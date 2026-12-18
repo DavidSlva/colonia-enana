@@ -36,20 +36,40 @@ describe("MAPA-02 y LUGAR-02: tarjeta de la casilla", () => {
     expect(b).toContain("rápida");
     expect(a).not.toBe(b);
   });
-  it("un huerto seco en tierra seca dice que da la cuarta parte y por qué", () => {
+  // Fase 6f: el suelo libre dice cuánto daría una casilla de bancal; el huerto ya hecho es un bancal con su tarjeta.
+  it("suelo seco en tierra seca: dice que la roca da la cuarta parte, y regando a mano tres cuartos", () => {
     const h = tileCardHtml({
-      ...base, tile: Tile.Farm, kind: "huerto",
-      farm: { planted: true, perDay: 2, full: 8, yearPct: 25, water: false, radius: 3, dryPct: 25, season: "primavera", seasonNote: "" },
+      ...base, tile: Tile.Open, kind: "suelo",
+      farm: { planted: false, perDay: 0.23, full: 0.31, yearPct: 75, water: false, radius: 3, dryPct: 25, season: "primavera", seasonNote: "" },
     });
-    expect(h).toContain("Da la cuarta parte: no hay agua a 3 casillas");
-    expect(h).toContain("uno entero da 8");
+    expect(h).toContain("Si haces un bancal aquí");
+    expect(h).toContain("Sin agua a 3 casillas: la roca da la cuarta parte, y regando a mano, tres cuartos.");
+    expect(h).toContain("una entera da 0,31");
+    expect(h).toContain("unas 3 casillas");
   });
-  it("con agua cerca rinde entero", () => {
+  it("suelo con agua cerca: crece entero", () => {
+    const h = tileCardHtml({
+      ...base, tile: Tile.Open, kind: "suelo",
+      farm: { planted: false, perDay: 0.31, full: 0.31, yearPct: 100, water: true, radius: 3, dryPct: 25, season: "verano", seasonNote: "" },
+    });
+    expect(h).toContain("crece entero");
+  });
+  it("el bancal: tres líneas, ¿Por qué?, Cultivo ▾ y Dejar vacío", () => {
     const h = tileCardHtml({
       ...base, tile: Tile.Farm, kind: "huerto",
-      farm: { planted: true, perDay: 8, full: 8, yearPct: 100, water: true, radius: 3, dryPct: 25, season: "verano", seasonNote: "" },
+      bancal: {
+        pos: 5, line1: "Bollo de cueva · crece · madura en ~3 días", line2: "Crece al 50 %: le falta agua", line3: "Lo cuida Orla (Cultivar 3) · cama para 2 cosechas",
+        pct: 50, icon: "agua", why: ["💧 Agua: mal.", "Arreglar otra cosa no lo hace crecer: manda la que falta."],
+        crops: [{ id: 0, text: "Bollo de cueva · 50 % (agua)" }, { id: 1, text: "Barba de roca · 75 % (agua)" }], cropId: 0, fixed: false, fallow: false,
+      },
     });
-    expect(h).toContain("rinde entero");
+    expect(h).toContain("🌱 Bancal");
+    expect(h).toContain("Crece al 50 %: le falta agua");
+    expect(h).toContain("¿Por qué?");
+    expect(h).toContain("manda la que falta");
+    expect(h).toContain('data-crop="1"');
+    expect(h).toContain('data-fallow="1"');
+    expect(h).not.toContain("Si haces un bancal aquí");
   });
 });
 

@@ -87,6 +87,8 @@ export type Command =
    * de la casilla y "Permitir" lo deshace. `pos` es el índice 3D de la casilla.
    */
   | { type: "obra"; pos: number; act: "quitar" | "noaqui" | "permitir" | "si" | "no" | "mover"; to?: number }
+  /** Fase 6f (huertos.ts): el cultivo de un bancal (crop: índice de CULTIVOS, -1 = no cambia) o dejarlo vacío. */
+  | { type: "bancal"; pos: number; crop: number; fallow?: boolean }
   /** Fase 6a: el ajuste "¿Cuánto hacen solos?" (0 preguntan todo, 1 lo básico solos, 2 hacen mucho). */
   | { type: "autonomia"; nivel: number }
   /**
@@ -430,4 +432,5 @@ export class Sim {
   }
 }
 
-export const FARM_COST = 5;
+/** Piedra por casilla de bancal (fase 6f: 2; una casilla ya no alimenta a 8 sino a un tercio de enano). */
+export const FARM_COST = 2;

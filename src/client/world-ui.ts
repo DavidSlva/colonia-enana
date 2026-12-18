@@ -427,6 +427,9 @@ export function placeStoreHtml(
           : `Todos con agua cerca: rinden enteros.`;
       rows.push(`<li><span class="fk">🌱 Huertos</span><span class="fv">${esc(t)}</span></li>`);
     }
+    // Fase 6f: la semilla guardada (lo que se vuelve a sembrar) y si faltan manos para los bancales.
+    if (pressure.seed !== undefined) rows.push(`<li><span class="fk">🫘 Semilla</span><span class="fv">${esc(pressure.seed)}${pressure.seed === "ninguna" ? ": nadie puede sembrar" : ""}</span></li>`);
+    if (pressure.hands) rows.push(`<li class="warn"><span class="fk">🧑‍🌾 Manos</span><span class="fv">${esc(pressure.hands)}</span></li>`);
     h += `<ul class="family">${rows.join("")}</ul>`;
   }
   if (mined?.length) {

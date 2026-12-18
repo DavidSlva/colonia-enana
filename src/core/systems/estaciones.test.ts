@@ -10,7 +10,8 @@ import { registerSystems, systemsState, winterOutlookOf, tuning, JOB_FORAGE } fr
 import { installPeople } from "../people";
 import { TICKS_PER_DAY, TICKS_PER_SEASON, dateOf } from "../calendar";
 import { wildRegrow, wildCap } from "./forage";
-import { farmOutput } from "./farms";
+import { huertosOf } from "./huertos";
+import { climateOf } from "./clima";
 
 const run = (sim: Sim, n: number) => {
   for (let i = 0; i < n; i++) sim.step();
@@ -25,7 +26,13 @@ const surfaceFungus = (sim: Sim) => {
 function colony(seed: number, days: number, farm: boolean) {
   const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10 });
   registerSystems(sim, { events: false });
-  if (farm) sim.apply({ type: "farm", x0: 26, y0: 26, x1: 37, y1: 29, z: 0 });
+  // Fase 6f: un bancal de la superficie da ~0,16 por casilla y día (la mitad que bajo tierra) y cada boca pide unas 3
+  // casillas bajo tierra: el huerto que alimenta a 10 en la ladera es de ~96 casillas, con su piedra (antes, 48
+  // casillas sin trabajo daban 384 por día).
+  if (farm) {
+    sim.stock.stone = 200;
+    sim.apply({ type: "farm", x0: 20, y0: 24, x1: 43, y1: 27, z: 0 });
+  }
   const cards: { title: string; gravity?: string; text: string; cause?: string; tick: number }[] = [];
   const deaths: number[] = [];
   let atWinter = -1;
@@ -72,7 +79,7 @@ describe("estaciones: sin órdenes se sufre, pero con aviso", () => {
       const { sim, cards } = colony(seed, 60, true);
       expect(sim.agents.alive).toBe(10);
       expect(cards.some((c) => c.title === "Se acerca el invierno" || c.title === "El invierno está cerca")).toBe(false);
-      // Un huerto deja holgura: más de 18 días de comida para los 10 el día 60 (hoy 200–216). Si baja de ahí, algo
+      // Un huerto deja holgura: más de 18 días de comida para los 10 el día 60 (fase 6f: 431–483). Si baja de ahí, algo
       // gasta comida sin que se vea (como el descanso extra de la 6a: ver "Cierre de la fase 6a" en decisiones.md).
       expect(sim.stock.food, `semilla ${seed}`).toBeGreaterThan(180);
       expect(winterOutlookOf(sim)!.enough).toBe(true);
@@ -152,27 +159,30 @@ describe("estaciones: hongos silvestres y huertos", () => {
     expect(food + 1).toBeGreaterThanOrEqual(tuning.FORAGE_CAVE_YIELD);
   });
 
-  it("en invierno los huertos de la superficie dan la mitad; los de abajo, igual", () => {
+  it("bancales: arriba crecen a la mitad (luz) y nada con la helada; los de abajo, enteros todo el año", () => {
     const sim = new Sim({ w: 32, h: 32, d: 2, seed: 3, colonists: 1 });
     const m = sim.map;
     for (let i = 0; i < m.size; i++) m.tiles[i] = Tile.Open;
+    m.tiles[m.idx(30, 30, 0)] = Tile.Water;
+    m.tiles[m.idx(30, 30, 1)] = Tile.Water;
     registerSystems(sim, { events: false });
-    for (let x = 0; x < 4; x++) m.setTile(m.idx(x, 2, 0), Tile.Farm);
-    for (let x = 0; x < 2; x++) m.setTile(m.idx(x, 2, 1), Tile.Farm);
+    for (let x = 27; x < 31; x++) m.setTile(m.idx(x, 28, 0), Tile.Farm);
+    for (let x = 27; x < 29; x++) m.setTile(m.idx(x, 28, 1), Tile.Farm);
     run(sim, 200);
     const st = systemsState(sim)!;
     expect(st.farms).toBe(6);
     expect(st.farmsSurface).toBe(4);
-    let summer = 0;
-    let winter = 0;
-    for (let k = 0; k < 8; k++) {
-      sim.tick = TICKS_PER_SEASON + k * tuning.FARM_PERIOD;
-      summer += farmOutput(sim, st);
-      sim.tick = 3 * TICKS_PER_SEASON + k * tuning.FARM_PERIOD;
-      winter += farmOutput(sim, st);
+    const h = huertosOf(sim)!;
+    h.ensure();
+    const up = h.bancales.find((b) => b.z === 0)!;
+    const down = h.bancales.find((b) => b.z === 1)!;
+    // Ley del mínimo: arriba manda la luz (50) salvo que la estación pegue más fuerte.
+    const every = climateOf(sim).farmSurfaceEvery;
+    for (let season = 0; season < 4; season++) {
+      const e = every[season] ?? 1;
+      expect(h.conditions(up, season)[0]).toBe(Math.min(50, e === 0 ? 0 : Math.floor(100 / e)));
+      expect(h.conditions(down, season)[0]).toBe(100);
     }
-    expect(summer).toBe(8 * 6);
-    expect(winter).toBe(8 * 2 + 4 * 4);
   });
 });
 

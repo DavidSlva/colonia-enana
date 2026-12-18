@@ -8,6 +8,7 @@ import type { AutoPauseSettings } from "./autopause";
 import type { GoalView } from "./events/goals";
 import type { StoryView, SpiritView } from "./lore";
 import type { WinterOutlook } from "./systems/seasons";
+import type { BancalView } from "./systems/huertos";
 import type { WorldView, SiteEval, SiteSuggestion } from "./world";
 import type { SaberView, LineaView, EraView, SaberCommand } from "./saber/api";
 import type { BiografiaView, CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./cronica/api";
@@ -22,7 +23,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "bancal" }
     >
   | SaberCommand;
 
@@ -261,6 +262,8 @@ export interface TileMsg {
   gives: string[];
   /** Huerto (o suelo donde se puede plantar): comida por día ahora, la de un huerto entero y por qué rinde menos. */
   farm?: FarmTileInfo;
+  /** Fase 6f: el bancal de la casilla (tres líneas, ¿Por qué?, Cultivo ▾, Dejar vacío) y su casilla de referencia. */
+  bancal?: BancalView & { pos: number };
   /** Fase 6b: si es agua, su cuenca (estado, días hasta secarse, peces, quién la usa, puesto de pesca). */
   water?: WaterTileInfo;
   /** Fase 6b: roca o tierra pegada al agua (aviso antes de picarla). */
@@ -316,6 +319,9 @@ export interface PlacePressure {
   farmsDry: number;
   dryFarmPct: number;
   waterRadius: number;
+  /** Fase 6f: la semilla guardada ("bollo 14, barba 3") y si faltan manos para los bancales (la línea, o vacío). */
+  seed?: string;
+  hands?: string;
 }
 
 /** Crecimiento de la colonia para el almacén (F3-VIDA-03). */
@@ -514,6 +520,13 @@ export interface Snapshot {
    * 2 = baja, 3 = seca). Solo viene cuando cambia (otro nivel, una cuenca o el agua del mapa); si falta, vale el anterior.
    */
   waterState?: Uint8Array;
+  /**
+   * Fase 6f ("Huertos vivos", systems/huertos.ts `plots`): por casilla de bancal del nivel visible, x, y, aspecto
+   * (LOOK_*), % y lo que falta (PLOT_STRIDE valores). Solo viene cuando cambia; si falta, vale el anterior.
+   */
+  plots?: Int32Array;
+  /** Fase 6f: el semillero del nivel visible (x, y, llenado 0..2), o vacío si no hay. Como `plots`. */
+  semillero?: Int32Array;
 }
 
 /**
@@ -683,3 +696,16 @@ export type FromSim =
   | TileMsg
   | CronicaMsg
   | { type: "error"; message: string; tag?: string };
+
+/** Fase 6f (systems/huertos.ts `plots`). */
+/** Lo que la pantalla dibuja: por casilla de huerto del nivel (x, y, aspecto, %, falta). */
+export const PLOT_STRIDE = 5;
+/** Bits del aspecto (Snapshot.plots): etapa (3), cultivo (2), peste (2), etapa de la peste (2), cama, maleza (2), sembrada, centro. */
+export const LOOK_STAGE = 0,
+  LOOK_CROP = 3,
+  LOOK_PEST = 5,
+  LOOK_PSTAGE = 7,
+  LOOK_BED = 9,
+  LOOK_WEED = 11,
+  LOOK_SOWN = 13,
+  LOOK_CENTER = 14;

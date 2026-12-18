@@ -31,8 +31,9 @@ import { surnameOf } from "../core/people/life";
 import { MATERIAL_DEFS } from "../core/materials";
 import { climateOf, pctOfPermille } from "../core/systems/clima";
 import { spoilageOf } from "../core/systems/lugar";
-import { FARM_WATER_RADIUS, FARM_YIELD, FARM_PERIOD, FUNGUS_FOOD, FUNGUS_FOOD_FROZEN, FUEL_PER_DIG } from "../core/systems/tuning";
-import { wetNear, farmTilePct } from "../core/systems/farms";
+import { FARM_WATER_RADIUS, FUNGUS_FOOD, FUNGUS_FOOD_FROZEN, FUEL_PER_DIG } from "../core/systems/tuning";
+import { wetNear } from "../core/systems/farms";
+import { huertosOf } from "../core/systems/huertos";
 import { aguaOf } from "../core/systems/agua";
 import { obrasOf } from "../core/systems/obras";
 import { waterMask } from "./farm-water";
@@ -132,6 +133,7 @@ function start(s: Sim): void {
   cavernReps = null;
   farmWaterKey = "";
   waterStateKey = "";
+  plotsKey = "";
   ff = null;
   idleSince.clear();
   doneSeen = eventsOf(s)?.state.done.length ?? 0;
@@ -293,10 +295,21 @@ function snapshot(): void {
     waterStateKey = wsKey;
     snap.waterState = aq ? aq.levelStates(z) : new Uint8Array(0);
   }
+  // Fase 6f: los bancales del nivel visible (etapas, cama, maleza, pestes) y el semillero, solo cuando cambian.
+  const hu = huertosOf(sim);
+  const plKey = hu ? `${z}|${hu.version}|${m.farmSeq}` : "-";
+  if (plKey !== plotsKey) {
+    plotsKey = plKey;
+    snap.plots = hu ? hu.plots(z) : new Int32Array(0);
+    const sv = hu?.seedView();
+    const si = sv ? sv.semillero : -1;
+    const plane = m.w * m.h;
+    snap.semillero = si >= 0 && Math.floor(si / plane) === z ? Int32Array.of(si % m.w, Math.floor((si % plane) / m.w), sv!.fill) : new Int32Array(0);
+  }
   post(snap, [
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
     snap.fauna!.buffer, snap.hearths!.buffer, ...(snap.obras ? [snap.obras.buffer] : []), ...(snap.noObras ? [snap.noObras.buffer] : []), ...(snap.mats ? [snap.mats.buffer] : []), ...(snap.farmWater ? [snap.farmWater.buffer] : []),
-    ...(snap.waterState ? [snap.waterState.buffer] : []),
+    ...(snap.waterState ? [snap.waterState.buffer] : []), ...(snap.plots ? [snap.plots.buffer] : []), ...(snap.semillero ? [snap.semillero.buffer] : []),
     ...(snap.vista ? [snap.vista.buffer] : []),
   ]);
   dirty = false;
@@ -667,6 +680,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "obra", pos: msg.pos, act: msg.act, ...(msg.act === "mover" ? { to: msg.to } : {}) });
       afterCommand();
       break;
+    case "bancal":
+      // Fase 6f: el cultivo de un bancal o "Dejar vacío" (lo valida systems/huertos.ts).
+      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !Number.isInteger(msg.crop)) break;
+      sim.apply({ type: "bancal", pos: msg.pos, crop: msg.crop, ...(msg.fallow !== undefined ? { fallow: !!msg.fallow } : {}) });
+      afterCommand();
+      break;
     case "autonomia":
       // Fase 6a: "¿Cuánto hacen solos?" (lo valida systems/obras.ts).
       if (!sim || !Number.isInteger(msg.nivel)) break;
@@ -985,6 +1004,8 @@ let farmWaterOn = false;
 let farmWaterKey = "";
 /** Nivel y versiones del último estado del agua enviado (fase 6b). */
 let waterStateKey = "";
+/** Fase 6f: clave de los bancales enviados (nivel, versión de los huertos, cambios de casillas de huerto). */
+let plotsKey = "";
 
 /** Casillas del nivel z con agua a FARM_WATER_RADIUS o menos (farm-water.ts, la misma regla que farms.ts waterNear). */
 function farmWaterMask(z: number): Uint8Array {
@@ -1030,7 +1051,13 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   const out: TileMsg = {
     type: "tile", x, y, z, tile: t, kind: TILE_INFO[t]?.name ?? "", mat: named ? def.name : "", desc: named ? def.desc : "", dig, gives,
   };
-  if (t === Tile.Farm || (t === Tile.Open && !m.marks[i])) out.farm = farmInfo(i, t === Tile.Farm);
+  if (t === Tile.Open && !m.marks[i]) out.farm = farmInfo(i, false);
+  if (t === Tile.Farm) {
+    // Fase 6f: el bancal (huertos.ts) en lugar del rinde fijo de antes.
+    const h = huertosOf(s);
+    const v = h?.view(i);
+    if (v) out.bancal = { ...v, pos: i };
+  }
   // Fase 6b: la cuenca del agua (estado, peces, puesto), y el aviso de la roca pegada al agua.
   const aq = aguaOf(s);
   if (t === Tile.Water && aq) {
@@ -1059,23 +1086,26 @@ function besideWater(m: Sim["map"], i: number): boolean {
   );
 }
 
-/** Cuánto rinde (o rendiría) un huerto en la casilla i: hoy, entero y en el año (LUGAR-02). */
+/**
+ * Cuánto rendiría por día una casilla de bancal en la casilla i (LUGAR-02, fase 6f: bollo de cueva cuidado por la
+ * colonia, menos la semilla): hoy, una entera y en el año.
+ */
 function farmInfo(i: number, planted: boolean): NonNullable<TileMsg["farm"]> {
   const s = sim!;
   const c = climateOf(s);
   const season = dateOf(s.tick).season;
   const surface = i < s.map.w * s.map.h;
-  const water = wetNear(s, i);
-  const full = (FARM_YIELD * TICKS_PER_DAY) / FARM_PERIOD;
+  const h = huertosOf(s);
+  const e = h ? h.expectTile(i, season) : { perDay: 0, full: 0, water: wetNear(s, i) };
   const every = surface ? c.farmSurfaceEvery[season] ?? 1 : 1;
-  const waterK = water ? 1 : c.dryFarmPct / 100;
-  const perDay = every === 0 ? 0 : (full / every) * waterK;
   let note = "";
   if (surface && every === 0) note = c.cold[season] ? "la helada lo frena: no da nada hasta que pase" : "la sequía lo frena: no da nada hasta que pase";
   else if (surface && every > 1) note = c.cold[season] || season === 3 ? "el frío lo frena: da la mitad" : season === 1 ? "la sequía del verano lo frena: da la mitad" : "rinde la mitad en esta estación";
+  let year = 0;
+  if (h) for (let q = 0; q < 4; q++) year += h.expectTile(i, q).perDay;
   return {
-    planted, perDay: Math.round(perDay * 10) / 10, full, yearPct: farmTilePct(s, i), water, radius: FARM_WATER_RADIUS, dryPct: c.dryFarmPct,
-    season: SEASONS[season], seasonNote: note,
+    planted, perDay: Math.round(e.perDay * 100) / 100, full: Math.round(e.full * 100) / 100, yearPct: e.full > 0 ? Math.round((year / 4 / e.full) * 100) : 0,
+    water: e.water, radius: FARM_WATER_RADIUS, dryPct: c.dryFarmPct, season: SEASONS[season], seasonNote: note,
   };
 }
 
@@ -1156,7 +1186,17 @@ function pressureInfo(): PlacePressure | null {
     farmsDry: st.farmsDry,
     dryFarmPct: c.dryFarmPct,
     waterRadius: FARM_WATER_RADIUS,
+    ...seedInfo(s),
   };
+}
+
+/** Fase 6f: la semilla guardada y la línea de "faltan manos" de los bancales, para el almacén. */
+function seedInfo(s: Sim): { seed?: string; hands?: string } {
+  const h = huertosOf(s);
+  if (!h || !h.bancales.length) return {};
+  const v = h.seedView();
+  const seed = v.byCrop.length ? v.byCrop.map((b) => `${b.name.toLowerCase()} ${b.n}`).join(", ") : "ninguna";
+  return { seed, hands: h.handsLine() ?? "" };
 }
 
 /** MAPA-03: lo excavado por material. */

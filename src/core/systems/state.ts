@@ -143,7 +143,7 @@ export class JobBoard {
     if (this.kind[id] === JOB_BURY) return BURY_WORK_TICKS;
     if (this.kind[id] === JOB_FORAGE) return FORAGE_TICKS;
     const c = this.custom[this.kind[id]];
-    if (c) return c.ticks;
+    if (c) return c.time ? c.time(this.target[id]) : c.ticks;
     const t = this.target[id];
     const info = TILE_INFO[this.map.tiles[t]];
     // Dureza del material (fase 4): el granito tarda más que la arenisca.

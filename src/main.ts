@@ -117,7 +117,7 @@ const feel = <K extends FeedbackType>(t: K, p: Parameters<typeof feedback.emit<K
 let watch = new SnapshotWatcher(feel);
 
 /** Piedra por casilla de huerto (FARM_COST de src/core/sim.ts). */
-const FARM_STONE = 5;
+const FARM_STONE = 2;
 const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66" };
 
 // --- Mensajes de la simulación ---
@@ -136,6 +136,11 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (m.waterState) {
       waterState = m.waterState.length ? m.waterState : null;
       waterStateZ = m.z;
+    }
+    if (m.plots) {
+      plots = m.plots.length ? m.plots : null;
+      semillero = m.semillero && m.semillero.length ? m.semillero : null;
+      plotsZ = m.z;
     }
     if (m.farmWater) {
       farmWater = m.farmWater.length ? m.farmWater : null;
@@ -809,6 +814,10 @@ let farmWaterZ = -1;
 /** Fase 6b: estado del agua del nivel visible (llena, baja, seca), del worker cuando cambia. */
 let waterState: Uint8Array | null = null;
 let waterStateZ = -1;
+/** Fase 6f: los bancales y el semillero del nivel visible (del worker cuando cambian). */
+let plots: Int32Array | null = null;
+let semillero: Int32Array | null = null;
+let plotsZ = -1;
 /** MAPA-02 y LUGAR-02: tocar una casilla con 👆 Elegir abre su tarjeta (el worker dice qué es y qué da). */
 let tileAsked: { x: number; y: number; z: number } | null = null;
 function tileInfo(i: number): void {
@@ -834,6 +843,23 @@ function onTileInfo(t: TileMsg): void {
     toast(on ? "🎣 Puesto de pesca: se pesca cuando falta comida." : "Se quitó el puesto de pesca.");
     dlgThing.close();
   });
+  // Fase 6f: Cultivo ▾ y "Dejar vacío" en la tarjeta del bancal.
+  thingBody.querySelectorAll<HTMLButtonElement>('[data-act="bancal"]').forEach((b) =>
+    b.addEventListener("click", () => {
+      const bc = t.bancal;
+      if (!bc) return;
+      feedback.emit("ui.tap", {});
+      dlgThing.close();
+      if (b.dataset.fallow !== undefined) {
+        const fallow = b.dataset.fallow === "1";
+        send({ type: "bancal", pos: bc.pos, crop: -1, fallow });
+        toast(fallow ? "El bancal queda vacío: descansa hasta que lo vuelvas a sembrar." : "🌱 Lo vuelven a sembrar.");
+      } else {
+        send({ type: "bancal", pos: bc.pos, crop: Number(b.dataset.crop) });
+        toast("🌱 Cultivo cambiado: entra en la próxima siembra.");
+      }
+    }),
+  );
   // Fase 6a: Quitar / No aquí sobre una obra sola, y Permitir en una zona "No aquí".
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="obra"]').forEach((b) =>
     b.addEventListener("click", () => {
@@ -1270,6 +1296,9 @@ function frame(now: number): void {
       animal: thing?.kind === "animal" ? thing.id : null, hearthTool: tool === "hearth",
       farmWater: tool === "farm" && farmWaterZ === viewZ ? farmWater : null,
       waterState: waterStateZ === viewZ ? waterState : null,
+      plots: plotsZ === viewZ ? plots : null,
+      semillero: plotsZ === viewZ ? semillero : null,
+      farmLens: tool === "farm",
       visitors: viewZ === 0 ? slow?.visitors : null,
       brillo,
     });

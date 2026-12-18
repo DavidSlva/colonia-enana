@@ -9,7 +9,8 @@
  *  4. necesidadesN1 (cada 40)   hambre gruesa de los N1 (comen del almacén al instante).
  *  5. asignación  (cada 5)      round-robin acotado sobre colonos ociosos.
  *  6. movimiento  (cada tick)   seguir el camino una casilla, trabajar en el sitio.
- *  7. huertos     (cada 10 / 150) recuento por fracciones y producción.
+ *  7. huertos-recuento (cada 10) recuento de casillas de huerto por fracciones (farms.ts); la comida sale de los
+ *     bancales (huertos.ts, fase 6f: una tajada cada 50 ticks, el día de cada bancal y sus trabajos).
  *  8. entierros   (cada 20)     trabajo de entierro (construcción) para cada cadáver sin uno (burial.ts).
  *  9. huida       (cada 10)     el enano en crisis de huida se aleja del grupo y vuelve al terminar (flight.ts).
  * 10. recoleccion (cada 50)     con poca comida, trabajos de recolección de hongos silvestres (forage.ts).
@@ -36,7 +37,7 @@ import { scanMarkPages } from "./marcas";
 import { needsDetailed, needsSimple, kill } from "./needs";
 import { Assigner } from "./assign";
 import { moveAndWork } from "./work";
-import { countAllFarms, countFarmsStep, produceFarms } from "./farms";
+import { countAllFarms, countFarmsStep } from "./farms";
 import { scanCorpses, BURY_SCAN_PERIOD } from "./burial";
 import { Flight, FLIGHT_PERIOD } from "./flight";
 import { Forager } from "./forage";
@@ -49,6 +50,7 @@ import { installCrew } from "./n1";
 import { installAgua, parseAguaBlob, AGUA_BLOB } from "./agua";
 import { installObras, parseObrasBlob, OBRAS_BLOB } from "./obras";
 import { installVista, parseVistaBlob, VISTA_BLOB } from "./vista";
+import { installHuertos, parseHuertosBlob, HUERTOS_BLOB } from "./huertos";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
 import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
@@ -71,7 +73,6 @@ import {
   NEEDS_PERIOD,
   SIMPLE_NEEDS_PERIOD,
   ASSIGN_PERIOD,
-  FARM_PERIOD,
   FARM_COUNT_PERIOD,
   FARM_COUNT_SLICES,
   FORAGE_PERIOD,
@@ -87,6 +88,7 @@ export { crewOf, type CrewView } from "./n1";
 export { aguaOf, type BasinInfo } from "./agua";
 export { obrasOf, type ObraInfo } from "./obras";
 export { vistaOf, type MomentoView } from "./vista";
+export { huertosOf, type BancalView } from "./huertos";
 export { type WinterOutlook } from "./seasons";
 
 const states = new WeakMap<Sim, SystemsState>();
@@ -183,6 +185,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[AGUA_BLOB]) parseAguaBlob(blobs[AGUA_BLOB]);
     if (blobs?.[OBRAS_BLOB]) parseObrasBlob(blobs[OBRAS_BLOB]);
     if (blobs?.[VISTA_BLOB]) parseVistaBlob(blobs[VISTA_BLOB]);
+    if (blobs?.[HUERTOS_BLOB]) parseHuertosBlob(blobs[HUERTOS_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -235,7 +238,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     },
   });
   sim.addSystem({ name: "huertos-recuento", period: FARM_COUNT_PERIOD, offset: 6, run: (s) => countFarmsStep(s, st) });
-  sim.addSystem({ name: "huertos", period: FARM_PERIOD, offset: 0, run: (s) => produceFarms(s, st) });
+  // Fase 6f, huertos vivos (huertos.ts): la comida ya no sale sola de cada casilla; la siembran, cuidan y cosechan.
   // Entierros (trabajo de construcción por cada cadáver) y huidas con efecto visible.
   sim.addSystem({ name: "entierros", period: BURY_SCAN_PERIOD, offset: 3, run: (s) => scanCorpses(s, st) });
   const flight = new Flight(sim, st, pf);
@@ -259,6 +262,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   installObras(sim, st, pf);
   // Fase 6e, lo que se sabe se ve (vista.ts): brasa dormida, primeras veces y tabla de muescas (bloque "vista").
   installVista(sim);
+  // Fase 6f, huertos vivos (huertos.ts): bancales con ciclo, granjero, semilla y pestes con señal (bloque "huertos").
+  installHuertos(sim, st);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];

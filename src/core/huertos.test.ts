@@ -1,0 +1,177 @@
+/**
+ * Fase 6f ("Huertos vivos", tramo 1; docs/diseno.md): bancales con ciclo, cama, ley del mínimo, granjero que cuida
+ * solo, semilla y pestes con señal. Las pruebas rápidas de lo que promete la ficha:
+ *  - la línea del % nombra lo que de verdad manda (la falta mínima) y arreglar otra cosa no la cambia;
+ *  - las tres líneas de la tarjeta caben en 52 letras;
+ *  - toda peste empieza en señal y no daña antes de un día entero (aunque nadie la ataje);
+ *  - un granjero de nivel 3 alimenta a 4 o 5 personas contándose;
+ *  - guardar a mitad de camino es igual a no guardar, y una partida vieja (sin bloque) carga con sus huertos
+ *    convertidos en bancales que ya crecen, con semilla.
+ * ECON-01 (la comida por cabeza en 20 semillas) está en comida.slow.test.ts.
+ */
+import { describe, it, expect } from "vitest";
+import { Sim } from "./sim";
+import { Tile } from "./map";
+import { registerSystems, systemsState } from "./systems";
+import { huertosOf, Etapa, Peste, PesteEtapa, Falta } from "./systems/huertos";
+import { NUM_SKILLS, SKILL_AGRICULTURA } from "./systems/worktypes";
+import { saveSim, loadSim } from "./save";
+import { TICKS_PER_DAY } from "./calendar";
+import { checkSaveResume } from "./testing/guardado";
+import { People } from "./people/people";
+
+const run = (sim: Sim, ticks: number) => {
+  for (let t = 0; t < ticks; t++) sim.step();
+};
+
+/**
+ * Una galería de 21×9 en el nivel 1 con roca alrededor, agua en la pared del oeste (rinde entero) y los enanos
+ * adentro; un bancal de `w`×`h` desde (12, 16). Comida de sobra, para medir solo el huerto.
+ */
+function gallery(seed: number, colonists: number, w: number, h: number): Sim {
+  const sim = new Sim({ w: 40, h: 40, d: 3, seed, colonists });
+  const m = sim.map;
+  for (let i = m.w * m.h; i < 2 * m.w * m.h; i++) m.tiles[i] = Tile.Rock;
+  for (let y = 15; y <= 23; y++) for (let x = 10; x <= 30; x++) m.tiles[m.idx(x, y, 1)] = Tile.Open;
+  m.tiles[m.idx(9, 17, 1)] = Tile.Water;
+  registerSystems(sim, { events: false });
+  for (let a = 0; a < sim.agents.count; a++) sim.agents.pos[a] = m.idx(20 + (a % 8), 22, 1);
+  m.version++;
+  sim.stock.stone = 200;
+  sim.stock.food = 2000;
+  sim.apply({ type: "farm", x0: 12, y0: 16, x1: 12 + w - 1, y1: 16 + h - 1, z: 1 });
+  return sim;
+}
+
+describe("huertos vivos (fase 6f)", () => {
+  it("la línea del % nombra la falta que manda; arreglar otra no lo hace crecer", () => {
+    const sim = gallery(3, 2, 4, 2);
+    run(sim, 2);
+    const h = huertosOf(sim)!;
+    h.ensure();
+    expect(h.bancales.length).toBe(1);
+    const b = h.bancales[0];
+    const pos = b.tiles[0];
+    // Cama muy gastada (50 %) y maleza a medias (75 %): manda la cama.
+    b.bed = 8;
+    b.weed = 7;
+    const [pct, lack] = h.conditions(b, 0);
+    expect(pct).toBe(50);
+    expect(lack).toBe(Falta.Cama);
+    (h as unknown as { measure(b: unknown, s: number): void }).measure(b, 0);
+    let v = h.view(pos)!;
+    expect(v.line2).toMatch(/50 %/);
+    expect(v.line2).toMatch(/cama/);
+    expect(v.why[v.why.length - 1]).toBe("Arreglar otra cosa no lo hace crecer: manda la que falta.");
+    // Se escarda (la maleza, que no mandaba): sigue al 50 % y sigue diciendo la cama.
+    b.weed = 0;
+    expect(h.conditions(b, 0)[0]).toBe(50);
+    (h as unknown as { measure(b: unknown, s: number): void }).measure(b, 0);
+    v = h.view(pos)!;
+    expect(v.line2).toMatch(/50 %.*cama/);
+    // Se rehace la cama: ahora sí crece entero.
+    b.bed = 0;
+    expect(h.conditions(b, 0)[0]).toBe(100);
+  });
+
+  it("las tres líneas de la tarjeta caben en 52 letras en todo el ciclo", () => {
+    const sim = gallery(5, 3, 6, 3);
+    const h = huertosOf(sim)!;
+    let checked = 0;
+    for (let d = 0; d < 30; d++) {
+      run(sim, TICKS_PER_DAY);
+      for (const b of h.bancales) {
+        const v = h.view(b.tiles[0])!;
+        for (const l of [v.line1, v.line2, v.line3]) expect(l.length, l).toBeLessThanOrEqual(52);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+    expect(h.harvests).toBeGreaterThan(0); // sembraron y cosecharon solos
+  }, 60_000);
+
+  it("toda peste empieza en señal y no daña antes de un día entero, aunque nadie la ataje", () => {
+    const sim = gallery(7, 3, 6, 2);
+    const h = huertosOf(sim)!;
+    // Que siembren y crezca.
+    run(sim, 3 * TICKS_PER_DAY);
+    expect(h.bancales.some((b) => b.stage >= Etapa.Sembrado)).toBe(true);
+    // Nadie cultiva desde ahora; el riesgo, al tope.
+    const st = systemsState(sim)!;
+    for (let a = 0; a < sim.agents.count; a++) st.extra.prio[a * NUM_SKILLS + SKILL_AGRICULTURA] = 0;
+    for (let d = 0; d < 20; d++) {
+      for (const b of h.bancales) if (b.pest === Peste.Ninguna) b.rMoho = b.rMosq = 100;
+      run(sim, TICKS_PER_DAY);
+    }
+    expect(h.log.length).toBeGreaterThan(0);
+    const brotes = h.log.filter((r) => r.brote >= 0);
+    expect(brotes.length).toBeGreaterThan(0);
+    for (const r of brotes) expect(r.brote - r.senal).toBeGreaterThanOrEqual(TICKS_PER_DAY);
+    expect(h.bancales.some((b) => b.pStage === PesteEtapa.Brote)).toBe(true);
+  }, 60_000);
+
+  it("un granjero de nivel 3 alimenta a 4 o 5 personas contándose", () => {
+    // Un solo enano, solo con Cultivar, sobre 14 casillas con agua (lo que un granjero llega a cuidar).
+    const sim = gallery(9, 1, 7, 2);
+    const people = sim.people as People;
+    const pid = sim.agents.nameId[0];
+    // Nivel 3 y sin pasión por el oficio (aprende despacio: la prueba mide el nivel 3, no lo que sube después).
+    const pp = people as unknown as { skill: Uint8Array; xp: Int32Array; passion: Uint8Array };
+    pp.skill[pid * NUM_SKILLS + SKILL_AGRICULTURA] = 3;
+    pp.xp[pid * NUM_SKILLS + SKILL_AGRICULTURA] = 0;
+    pp.passion[pid * NUM_SKILLS + SKILL_AGRICULTURA] = 0;
+    const st = systemsState(sim)!;
+    for (let s = 0; s < NUM_SKILLS; s++) st.extra.prio[s] = s === SKILL_AGRICULTURA ? 1 : 0;
+    const h = huertosOf(sim)!;
+    // Un ciclo para arrancar; después se mide lo cosechado en 40 días (5 ciclos del bollo).
+    run(sim, 10 * TICKS_PER_DAY);
+    const h0 = h.harvested - h.seedsUsed;
+    const days = 40;
+    for (let d = 0; d < days; d++) {
+      pp.skill[pid * NUM_SKILLS + SKILL_AGRICULTURA] = 3; // sigue de nivel 3 (lo que se mide)
+      run(sim, TICKS_PER_DAY);
+    }
+    // Lo que queda para comer: lo cosechado menos la semilla que se vuelve a sembrar.
+    const perDay = (h.harvested - h.seedsUsed - h0) / days;
+    console.log(`granjero nivel ${people.skillLevel(pid, SKILL_AGRICULTURA)}: ${perDay.toFixed(2)} de comida por día`);
+    expect(perDay).toBeGreaterThanOrEqual(4);
+    expect(perDay).toBeLessThanOrEqual(5);
+  }, 120_000);
+
+  it("guardar a mitad de camino (en la tajada del día, con trabajos de huerto) es igual a no guardar", () => {
+    const r = checkSaveResume({
+      sim: { w: 40, h: 40, d: 3, seed: 13, colonists: 4 },
+      register: { events: false as const },
+      setup: (sim: Sim) => {
+        const m = sim.map;
+        sim.stock.stone = 100;
+        sim.apply({ type: "farm", x0: 10, y0: 10, x1: 15, y1: 12, z: 0 });
+        m.version++;
+      },
+      ticks: 12 * TICKS_PER_DAY,
+      saves: [2 * TICKS_PER_DAY + 13, 5 * TICKS_PER_DAY + 663, 9 * TICKS_PER_DAY + 1100],
+      every: 50,
+    });
+    expect(r.diverged).toBeNull();
+    // Sembraron (en la superficie crece a la mitad: la cosecha llega después de lo que dura la prueba).
+    expect(huertosOf(r.reference)!.bancales.some((b) => b.sown > 0)).toBe(true);
+  }, 120_000);
+
+  it("una partida vieja (sin bloque de huertos) carga con bancales que ya crecen y semilla para resembrarlos", () => {
+    const sim = gallery(11, 3, 5, 3);
+    run(sim, 2 * TICKS_PER_DAY);
+    sim.saveHooks.delete("huertos");
+    const back = loadSim(saveSim(sim));
+    registerSystems(back, { events: false });
+    const h = huertosOf(back)!;
+    h.ensure();
+    expect(h.bancales.length).toBeGreaterThan(0);
+    for (const b of h.bancales) {
+      expect(b.stage).toBe(Etapa.Crece);
+      expect(b.sown).toBe(b.tiles.length);
+    }
+    expect(h.seeds[0]).toBeGreaterThanOrEqual(h.seedTarget(0));
+    run(back, 10 * TICKS_PER_DAY);
+    expect(h.harvests).toBeGreaterThan(0);
+  }, 60_000);
+});

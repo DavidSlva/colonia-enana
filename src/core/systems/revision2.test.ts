@@ -28,7 +28,12 @@ const forageJobs = (sim: Sim) => {
 function survival(seed: number, days: number, farm: boolean) {
   const sim = new Sim({ seed });
   registerSystems(sim, { events: false });
-  if (farm) sim.apply({ type: "farm", x0: 62, y0: 60, x1: 63, y1: 60, z: 0 });
+  // Fase 6f: un bancal de la superficie da ~0,16 por casilla y día después de un ciclo (el bollo, 16 días arriba):
+  // para 7 bocas, ~48 casillas y su piedra (antes, 2 casillas daban 16 por día sin trabajo).
+  if (farm) {
+    sim.stock.stone = 120;
+    sim.apply({ type: "farm", x0: 56, y0: 58, x1: 67, y1: 61, z: 0 });
+  }
   let maxFoodLate = 0;
   let foraged = 0;
   for (let t = 0; t < days * TICKS_PER_DAY; t++) {
@@ -41,7 +46,7 @@ function survival(seed: number, days: number, farm: boolean) {
 
 describe("REV2-01: recolección de hongos silvestres", () => {
   for (const seed of [11, 2026]) {
-    it(`semilla ${seed}: sin órdenes sobrevive 15 días al filo; con huerto prospera`, () => {
+    it(`semilla ${seed}: sin órdenes sobrevive 15 días al filo; con huerto deja de recolectar tras la primera cosecha`, () => {
       const bare = survival(seed, 15, false);
       expect(bare.sim.agents.alive).toBe(7);
       expect(bare.sim.cards.filter((c) => c.title.startsWith("Murió"))).toEqual([]);
@@ -50,10 +55,11 @@ describe("REV2-01: recolección de hongos silvestres", () => {
       expect(bare.maxFoodLate).toBeLessThan(3 * 7);
       expect(bare.sim.log.some((l) => l.includes("recolectar hongos silvestres"))).toBe(true);
 
-      const farmed = survival(seed, 15, true);
+      // Con huerto: la recolección cubre hasta la primera cosecha (un ciclo) y después ya nadie sale a recolectar.
+      const farmed = survival(seed, 30, true);
       expect(farmed.sim.agents.alive).toBe(7);
-      expect(farmed.sim.stock.food).toBeGreaterThan(100);
-      expect(forageJobs(farmed.sim)).toBe(0); // con huerto nadie sale a recolectar
+      expect(farmed.sim.stock.food).toBeGreaterThan(3 * 7);
+      expect(forageJobs(farmed.sim)).toBe(0); // con la cosecha, nadie sale a recolectar
     }, 60_000);
   }
 

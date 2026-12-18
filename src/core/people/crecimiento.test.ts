@@ -29,11 +29,13 @@ function firstYear(seed: number, days: number, careless: boolean) {
   registerSystems(sim);
   const people = sim.people as People;
   const s = newStrategy();
+  // Fase 6f: la descuidada es la del diseño (juega cada día pero nunca deja descansar un bancal); ver decisiones.
+  s.careless = careless;
   let pregnant = false;
   let fertileCouple = false;
   let wrongReason = 0;
   for (let d = 0; d < days; d++) {
-    if (!careless || d === 0) strategyDay(sim, s);
+    strategyDay(sim, s);
     for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
     for (let p = 0; p < people.count; p++) if (people.pregUntil[p] > 0 || people.mother[p] > 0) pregnant = true;
     const f = people.familyOutlook();

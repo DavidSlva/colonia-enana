@@ -8,8 +8,8 @@
  *
  * Por qué no le quita sentido al huerto: recolectar ocupa a los enanos (caminar y FORAGE_TICKS de trabajo
  * por casilla), cada casilla se agota (queda suelo), rinde poco y menos en otoño e invierno
- * (FORAGE_YIELD), y solo mantiene la colonia al filo (menos de 3 días de comida). Un huerto da 8 de comida
- * por día sin trabajo y, con él, la recolección se detiene sola.
+ * (FORAGE_YIELD), y solo mantiene la colonia al filo (menos de 3 días de comida). Los bancales (fase 6f, huertos.ts)
+ * dan más, con trabajo, y con ellos la recolección se detiene sola.
  *
  * Convive con la red de seguridad del director (events/director.ts, mapfx.ts `setas`): esas setas llegan
  * marcadas para excavar (minería). La recolección nunca toma una casilla marcada, cede la suya si el jugador
@@ -41,6 +41,7 @@ import {
 } from "./tuning";
 import { TICKS_PER_DAY } from "../calendar";
 import { climateOf } from "./clima";
+import { huertosOf } from "./huertos";
 
 /**
  * Comida que da una recolección hecha por el colono `a` en el tick actual, en la casilla `i` (si se da: los
@@ -63,6 +64,7 @@ export function completeForage(sim: Sim, i: number, a: number): boolean {
   if (sim.map.tiles[i] !== Tile.Fungus) return false;
   sim.map.setTile(i, Tile.Open);
   sim.stock.food += forageYield(sim, a, i);
+  huertosOf(sim)?.foraged(); // fase 6f: los hongos silvestres dan esporas de bollo de a poco
   sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
   return true;
 }
@@ -160,7 +162,7 @@ export class Forager {
         if (sim.tick - st.forageSaidTick >= FORAGE_SAY_DAYS * TICKS_PER_DAY) {
           st.forageSaidTick = sim.tick;
           if (food < Math.ceil(alive * FORAGE_TARGET_DAYS))
-            sim.say("Queda poca comida: los enanos salen a recolectar hongos silvestres. Un huerto 🌱 da más y sin trabajo.");
+            sim.say("Queda poca comida: los enanos salen a recolectar hongos silvestres. Un huerto 🌱 da más, con alguien que lo cuide.");
           else sim.say("Los enanos juntan hongos silvestres para el frío. Solo no alcanza para el invierno: un huerto 🌱 sí.");
         }
       }
