@@ -10,13 +10,16 @@ import { saveSim, loadSim } from "../core/save";
 import { formatDate, TICKS_PER_DAY } from "../core/calendar";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
 import { DEFAULT_AUTOPAUSE, decidePause, type AutoPauseSettings } from "../core/autopause";
-import { eventsOf, goalsView, hitosView, chronicleOf, colonyMetrics, METAS } from "../core/events";
-import { systemsState, JOB_FORAGE, stoneAgeOf, SPECIES, NUM_SPECIES, tuning } from "../core/systems";
+import {
+  eventsOf, goalsView, hitosView, chronicleOf, colonyMetrics, METAS, storiesOf, beliefOf, traditionView, pantheonView, loreOf,
+} from "../core/events";
+import { systemsState, JOB_FORAGE, stoneAgeOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf } from "../core/systems";
 import type { PathFinder } from "../core/path";
 import {
   BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
   FAUNA_STRIDE, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
+  type UICard, type GrowthInfo,
 } from "../core/protocol";
 
 /**
@@ -99,6 +102,7 @@ function start(s: Sim): void {
   deaths.clear();
   s.events.length = 0;
   lastCardId = s.cards.reduce((m, c) => Math.max(m, c.id), 0);
+  lifeCache = null;
   autoPause = undefined;
   lastSummary = -Infinity;
   viewZ = Math.min(viewZ, s.map.d - 1);
@@ -164,7 +168,7 @@ function snapshot(): void {
     paused,
     ticksPerSecond: tps,
     colonists: withSummary ? colonists() : undefined,
-    cards: withSummary ? sim.cards.map((c) => ({ ...c, options: c.options.slice() })) : undefined,
+    cards: withSummary ? sim.cards.map(uiCard) : undefined,
     events: drainEvents(),
     seed: sim.seed,
     hungry: countHungry(),
@@ -243,7 +247,7 @@ function stepAndCheck(): boolean {
   if (d.slowDown && tps >= BASE_TPS * 4) tps = BASE_TPS;
   if (d.pause || d.slowDown) ff = null;
   const card = d.openCard !== null ? s.cards.find((c) => c.id === d.openCard) : undefined;
-  autoPause = { ...d, card: card ? { ...card, options: card.options.slice() } : undefined };
+  autoPause = { ...d, card: card ? uiCard(card) : undefined };
   if (d.pause) {
     paused = true;
     acc = 0;
@@ -295,6 +299,11 @@ function drainEvents(): GameEvent[] {
         if (!deaths.has(e.agent)) deaths.set(e.agent, { cause: e.cause, tick: s.tick });
         out.push({ type: "death", ...at(e.agent), name: s.names[a.nameId[e.agent]] ?? "Un colono", cause: e.cause });
         break;
+      case "birth": {
+        const parents = [e.mother, e.father].filter((p) => p >= 0).map((p) => s.names[p] ?? "?").join(" y ");
+        out.push({ type: "birth", ...at(e.agent), name: s.names[e.person] ?? "Un niño", parents, gen: e.gen });
+        break;
+      }
     }
   }
   return out.reverse();
@@ -363,15 +372,15 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
     case "query":
       if (!sim) break;
       if (msg.what === "hitos") post({ type: "hitos", list: hitosView(sim) });
+      else if (msg.what === "tradition") post({ type: "tradition", ...traditionView(sim) });
+      else if (msg.what === "pantheon") post({ type: "pantheon", ...pantheonView(sim) });
       else {
         const names = sim.names;
-        post({
-          type: "chronicle",
-          entries: chronicleOf(sim)
-            .slice(-120)
-            .reverse()
-            .map((c) => ({ tick: c.t, text: c.x, importance: c.i, names: c.p.map((p) => names[p] ?? "").filter(Boolean) })),
-        });
+        const entries = chronicleOf(sim).map((c) => ({ tick: c.t, text: c.x, importance: c.i, names: c.p.map((p) => names[p] ?? "").filter(Boolean) }));
+        // Los nacimientos no pasan por la crónica del núcleo: se arman aquí con el linaje (F3-VIDA-04).
+        entries.push(...birthEntries());
+        entries.sort((x, y) => x.tick - y.tick);
+        post({ type: "chronicle", entries: entries.slice(-120).reverse() });
       }
       break;
     case "discard_goal":
@@ -492,7 +501,7 @@ function fastForwardCheck(newCards: EventCard[] | null, fresh: SimEvent[]): bool
   paused = true;
   acc = 0;
   const card = openCard !== null ? s.cards.find((c) => c.id === openCard) : undefined;
-  autoPause = { pause: true, reason: `⏩ ${reason}`, openCard, slowDown: false, card: card ? { ...card, options: card.options.slice() } : undefined };
+  autoPause = { pause: true, reason: `⏩ ${reason}`, openCard, slowDown: false, card: card ? uiCard(card) : undefined };
   lastSummary = -Infinity;
   dirty = true;
   lastSnap = 0;
@@ -611,7 +620,31 @@ function slowInfo(): SlowInfo {
     openJobs: systemsState(s)?.jobs.open ?? 0,
     unreachable: unreachableList(),
     stone: stoneInfo(),
+    ...lifeInfo(),
   };
+}
+
+/** Invierno y crecimiento: se recalculan como mucho cada 50 ticks (growthStatus recorre el mapa). */
+let lifeCache: { tick: number; seed: number; winter: SlowInfo["winter"]; growth: GrowthInfo | null } | null = null;
+function lifeInfo(): Pick<SlowInfo, "winter" | "growth"> {
+  const s = sim!;
+  if (!lifeCache || lifeCache.seed !== s.seed || Math.abs(s.tick - lifeCache.tick) >= 50) {
+    let winter: SlowInfo["winter"] = null;
+    let growth: GrowthInfo | null = null;
+    try {
+      winter = winterOutlookOf(s);
+    } catch {
+      /* sin sistemas */
+    }
+    const ppl = s.people as unknown as { growthStatus?: () => GrowthInfo } | null;
+    try {
+      growth = ppl?.growthStatus ? ppl.growthStatus() : null;
+    } catch {
+      /* sin módulo de vida */
+    }
+    lifeCache = { tick: s.tick, seed: s.seed, winter, growth };
+  }
+  return { winter: lifeCache.winter, growth: lifeCache.growth };
 }
 
 // --- Era de la Piedra Viva (fase 3): fauna, hogueras y almacén propio ---
@@ -880,7 +913,84 @@ function sendPerson(): void {
     card = minimalCard(agent);
   }
   const dead = sim.agents.activity[agent] === Activity.Dead;
-  post({ type: "person", agent, card, priorities: priorities(agent), drafted: drafted(agent), task: taskOf(agent), dead });
+  const person = sim.agents.nameId[agent];
+  let stories: ReturnType<typeof storiesOf> = [];
+  let belief: ReturnType<typeof beliefOf> = null;
+  try {
+    stories = storiesOf(sim, person);
+    belief = dead ? null : beliefOf(sim, person);
+  } catch {
+    /* sin tradición */
+  }
+  post({ type: "person", agent, card, priorities: priorities(agent), drafted: drafted(agent), task: taskOf(agent), dead, stories, belief, kin: kinAgents(card) });
+}
+
+/** Colono de cada pariente de la ficha (padres, hijos y pareja), para abrir su ficha con un toque. */
+function kinAgents(card: PersonCard): Record<number, number> {
+  const want = new Set<number>();
+  const l = card.lineage;
+  if (l) {
+    if (l.mother) want.add(l.mother.id);
+    if (l.father) want.add(l.father.id);
+    for (const c of l.children) want.add(c.id);
+  }
+  for (const r of card.relations) if (r.kind.startsWith("Pareja") || r.kind.startsWith("Familia")) want.add(r.id);
+  const out: Record<number, number> = {};
+  if (!want.size) return out;
+  const a = sim!.agents;
+  for (let i = 0; i < a.count; i++) if (a.tier[i] === 1 && want.has(a.nameId[i])) out[a.nameId[i]] = i;
+  return out;
+}
+
+/** Datos públicos del módulo de personas que usa la crónica (People en core/people/people.ts). */
+interface PeopleLineage {
+  count: number;
+  born: Int32Array;
+  mother: Uint16Array | Int32Array;
+  father: Uint16Array | Int32Array;
+  gen: Uint8Array;
+  sex?: Uint8Array;
+}
+
+/** Nacimientos en la colonia como líneas de la crónica: "Nació Runa Musgo, hija de … (2.ª generación)". */
+function birthEntries(): { tick: number; text: string; importance: number; names: string[] }[] {
+  const p = sim?.people as unknown as Partial<PeopleLineage> | undefined;
+  if (!p || !p.born || !p.mother || !p.father || !p.gen || typeof p.count !== "number") return [];
+  const names = sim!.names;
+  const out: { tick: number; text: string; importance: number; names: string[] }[] = [];
+  for (let k = 0; k < p.count; k++) {
+    const m = p.mother[k] - 1, f = p.father[k] - 1;
+    if (m < 0 || !names[k]) continue;
+    const fem = p.sex ? p.sex[k] === 0 : false;
+    const parents = [m, f].filter((q) => q >= 0).map((q) => names[q] ?? "?");
+    out.push({
+      tick: p.born[k],
+      text: `👶 Nació ${names[k]}, ${p.sex ? (fem ? "hija" : "hijo") : "de la familia"} de ${parents.join(" y ")}. Generación ${p.gen[k]} del clan.`,
+      importance: 2,
+      names: [names[k], ...parents],
+    });
+  }
+  return out;
+}
+
+/** Carta para la pantalla: con el espíritu al que se atribuye el hecho (F3-TRAD-04), si el evento fue una señal. */
+function uiCard(c: EventCard): UICard {
+  const out: UICard = { ...c, options: c.options.slice() };
+  const l = c.source ? loreOf(sim!) : undefined;
+  if (l) {
+    const sp = l.st.spirits.find((k) => k.ue === c.source && k.ut === c.tick);
+    if (sp) {
+      out.spirit = sp.n;
+      let believers = 0;
+      try {
+        believers = pantheonView(sim!).creyentes;
+      } catch {
+        /* sin datos */
+      }
+      out.spiritBelievers = believers;
+    }
+  }
+  return out;
 }
 
 /** Respuesta inmediata a una orden del jugador (sin esperar al próximo ciclo). */

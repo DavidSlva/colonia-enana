@@ -40,7 +40,9 @@ export type Metrica =
   | "artefactos" // obras de arrebatos creadores
   | "duermen_bajo_tierra" // % de colonos que durmieron la última noche en z >= 1
   | "riqueza" // ver jugabilidad.md, "Riqueza"
-  | "tension"; // 0..100, la mide el director
+  | "tension" // 0..100, la mide el director
+  | "lugar_libre" // enanos que todavía caben según lo excavado (cupo de lugar − población)
+  | "sin_pareja"; // adultos jóvenes sin pareja que no tienen en la colonia con quién formar familia
 
 export type Op = "<" | "<=" | ">" | ">=" | "==";
 
@@ -145,6 +147,11 @@ export type Efecto =
   /** Cambios en el mapa, siempre cerca de una causa real. */
   | { tipo: "mapa"; cambio: "derrumbe" | "inundacion" | "veta" | "hueco" | "setas"; radio: number }
   | { tipo: "llegaColono"; cantidad: number }
+  /**
+   * Llegan migrantes de un clan vecino: tantos como adultos sin pareja posible haya (sin_pareja), al menos 1,
+   * como mucho `max` y nunca más que el lugar libre. Cada uno equilibra el sexo y es adulto joven. {cantidad}.
+   */
+  | { tipo: "llegaMigrantes"; max: number }
   | { tipo: "bandera"; nombre: string; valor: boolean; dias?: number }
   | { tipo: "encadenar"; evento: string; enDias: [number, number]; prob?: number }
   | { tipo: "tension"; cambio: number }
@@ -225,6 +232,11 @@ export interface EventoPlantilla {
   /** Línea para la crónica (en pasado) y su importancia: 1 menor, 2 notable, 3 memorable. */
   cronica: string;
   importancia: 1 | 2 | 3;
+  /**
+   * Textos de la primera vez que sale en la partida ("la primera figura de la colonia"). Las siguientes usan
+   * los de siempre, que no deben decir "primera". Lo que falte, igual que siempre.
+   */
+  primeraVez?: { titulo?: string; texto?: string; cronica?: string };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -294,6 +306,11 @@ export const MOMENTOS = [
   "primera_hoguera",
   "hoguera_sin_combustible",
   "almacen_nuevo",
+  // Fase 3: tradición, espíritus y vida (los dispara main.ts)
+  "primer_relato",
+  "primera_senal",
+  "primer_nacimiento",
+  "cuenta_invierno",
 ] as const;
 export type Momento = (typeof MOMENTOS)[number];
 
@@ -316,12 +333,13 @@ export type Ancla =
   | "hud_comida"
   | "hud_piedra"
   | "ficha"
+  | "menu"
   | "mapa";
 
 export interface Pista {
   id: string;
   /** Agrupa pistas para "ya sé esto" (silencia la categoría). */
-  tema: "camara" | "excavar" | "niveles" | "comida" | "trabajo" | "colonos" | "cartas" | "ritmo" | "encargos" | "peligro" | "fuego" | "caza";
+  tema: "camara" | "excavar" | "niveles" | "comida" | "trabajo" | "colonos" | "cartas" | "ritmo" | "encargos" | "peligro" | "fuego" | "caza" | "tradicion" | "vida";
   /** Se dispara en este momento… */
   momento?: Momento;
   /** …o cuando se cumplen estas condiciones (se comprueba con el director). */

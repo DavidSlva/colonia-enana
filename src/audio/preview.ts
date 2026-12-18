@@ -53,6 +53,8 @@ const SAMPLE: { [K in FeedbackType]: FeedbackEvents[K] } = {
   crisis: { x: 7, y: 2, z: Z, name: "Tovik", kind: "rabieta" },
   "crisis.end": { x: 7, y: 2, z: Z, name: "Tovik" },
   death: { x: 7, y: 2, z: Z, name: "Tovik", cause: "hambre" },
+  "death.old": { x: 7, y: 2, z: Z, name: "Ulda" },
+  birth: { x: 5, y: 4, z: Z, name: "Runa Musgo", parents: "Hilda y Olaf", gen: 1 },
   draft: { x: 4, y: 3, z: Z, name: "Brunda" },
   undraft: { x: 4, y: 3, z: Z, name: "Brunda" },
   arrival: { x: 1, y: 1, z: Z, name: "Halda" },

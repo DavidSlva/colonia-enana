@@ -5,7 +5,7 @@
 import { Mark, Tile } from "./core/map";
 import {
   BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID,
-  type FromSim, type Snapshot, type ToSim, type ColonistSummary, type PersonMsg, type PendingItem, type SlowInfo,
+  type FromSim, type Snapshot, type ToSim, type ColonistSummary, type PersonMsg, type PendingItem, type SlowInfo, type UICard,
 } from "./core/protocol";
 import type { GoalView } from "./core/events/goals";
 import type { Ancla, Momento, Pista } from "./content/types";
@@ -30,6 +30,7 @@ import {
   StoneWatcher, animalNear, animalsOf, hearthAt, hearthRisk, renderAnimalCard, renderHearthCard, renderStore, HEARTH_STONE, type AnimalAt,
 } from "./client/stone-ui";
 import { FA_DANGEROUS } from "./core/protocol";
+import { renderTradition, renderPantheon, winterChip, lifeStoreHtml } from "./client/lore-ui";
 import { Kind, terrainPalette, flatColor, toHex } from "./art";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -99,6 +100,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     updatePending();
     onSnapshotHints(m);
     onStoneSnapshot(m);
+    onLifeSnapshot(m);
     if (m.alive === 0 && m.colonists && !chapterShown) showChapterEnd(m);
     if (m.autoPause) onAutoPause(m.autoPause);
     if (pendingIntro && m.colonists) showIntro(pendingIntro, m);
@@ -115,6 +117,10 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (infoKind === "chronicle") renderChronicle(infoBody, m.entries);
   } else if (m.type === "hitos") {
     if (infoKind === "hitos") renderHitos(infoBody, m.list);
+  } else if (m.type === "tradition") {
+    if (infoKind === "tradition") keepScroll(() => renderTradition(infoBody, m));
+  } else if (m.type === "pantheon") {
+    if (infoKind === "pantheon") keepScroll(() => renderPantheon(infoBody, m));
   } else if (m.type === "person") {
     onPerson(m);
   } else if (m.type === "saved") {
@@ -388,6 +394,10 @@ const sheet = new Sheet({
   center: () => selected !== null && centerOn(selected),
   priority: (skill, level) => selected !== null && send({ type: "priority", agent: selected, skill, level }),
   openPerson: (person) => openPerson(person),
+  openAgent: (agent) => {
+    select(agent);
+    centerOn(agent);
+  },
 });
 
 function select(agent: number | null): void {
@@ -559,6 +569,9 @@ function resetPeopleUi(): void {
   watch = new SnapshotWatcher(feel); // otra partida: nada de "llegadas" ni "muertes" por comparar con la anterior
   stoneWatch = new StoneWatcher(feel);
   fuelWarned = false;
+  growthWarned = false;
+  growthSeen = false;
+  winterKey = "";
   if (thing) dlgThing.close();
   if (selected !== null) select(null);
   seenCards.clear();
@@ -730,6 +743,8 @@ function setCards(list: EventCard[]): void {
   for (const c of fresh) seenCards.add(c.id);
   if (fresh.length) {
     hintMoment("primera_carta");
+    if (fresh.some((c) => c.source?.startsWith("tradicion_"))) hintMoment("primer_relato");
+    if (fresh.some((c) => (c as UICard).spirit || c.source?.startsWith("espiritu_"))) hintMoment("primera_senal");
     toast(`📜 ${fresh[fresh.length - 1].title}`);
     cardsBtn.classList.remove("pulse");
     void cardsBtn.offsetWidth; // reinicia la animación
@@ -1272,6 +1287,7 @@ const ANCHOR: Record<Ancla, () => HTMLElement | null> = {
   hud_comida: () => $("s-food"),
   hud_piedra: () => $("s-stone"),
   ficha: () => $("sheet"),
+  menu: () => $("menu-btn"),
   mapa: () => null,
 };
 function hintMoment(m: Momento): void {
@@ -1358,12 +1374,26 @@ function onSnapshotHints(m: Snapshot): void {
 // --- Menú: crónica (EXP-18), camino de la era (EXP-19) y guía de pistas (EXP-06) ---
 const dlgInfo = $<HTMLDialogElement>("dlg-info");
 const infoBody = $("info-body");
-let infoKind: "chronicle" | "hitos" | "guide" | null = null;
+type InfoKind = "chronicle" | "hitos" | "guide" | "tradition" | "pantheon";
+let infoKind: InfoKind | null = null;
+const INFO_TITLE: Record<InfoKind, string> = { chronicle: "Crónica", hitos: "Camino de la era", guide: "Guía", tradition: "Tradición", pantheon: "Espíritus" };
 dlgInfo.addEventListener("close", () => (infoKind = null));
-function openInfo(kind: "chronicle" | "hitos" | "guide"): void {
+/** Redibuja sin perder el desplazamiento ni los relatos abiertos (Tradición y Espíritus se refrescan solos). */
+function keepScroll(draw: () => void): void {
+  const top = infoBody.scrollTop;
+  const open = new Set(Array.from(infoBody.querySelectorAll<HTMLElement>("details[open][data-sid]")).map((d) => d.dataset.sid));
+  draw();
+  infoBody.querySelectorAll<HTMLDetailsElement>("details[data-sid]").forEach((d) => (d.open = open.has(d.dataset.sid)));
+  infoBody.scrollTop = top;
+}
+// Tradición y Espíritus abiertos se piden de nuevo cada 3 s (cambian despacio; no viajan en la foto).
+setInterval(() => {
+  if (dlgInfo.open && (infoKind === "tradition" || infoKind === "pantheon")) send({ type: "query", what: infoKind });
+}, 3000);
+function openInfo(kind: InfoKind): void {
   menu.close();
   infoKind = kind;
-  $("info-title").textContent = kind === "chronicle" ? "Crónica" : kind === "hitos" ? "Camino de la era" : "Guía";
+  $("info-title").textContent = INFO_TITLE[kind];
   infoBody.innerHTML = `<p class="empty">Cargando…</p>`;
   if (kind === "guide") {
     renderGuide(infoBody, hints.seenList(), hints.mutedCount);
@@ -1378,6 +1408,8 @@ function openInfo(kind: "chronicle" | "hitos" | "guide"): void {
 $("m-chronicle").addEventListener("click", () => openInfo("chronicle"));
 $("m-hitos").addEventListener("click", () => openInfo("hitos"));
 $("m-guide").addEventListener("click", () => openInfo("guide"));
+$("m-tradition").addEventListener("click", () => openInfo("tradition"));
+$("m-pantheon").addEventListener("click", () => openInfo("pantheon"));
 
 
 // --- Fase 3: animales, hogueras y almacén (F3-CAZA-01/02, F3-FUEGO-01/02/03) ---
@@ -1482,6 +1514,13 @@ function placeHearth(x: number, y: number, inside: boolean): void {
 function drawStore(): void {
   if (!snap) return;
   renderStore(storeBody, { food: snap.stock.food, stone: snap.stock.stone, ore: snap.stock.ore, alive: snap.alive, stone2: slow?.stone }, setPolicy);
+  // Invierno y familias (F3-VIDA-03 y la cuenta del invierno) van justo después de las reservas.
+  const life = lifeStoreHtml(slow?.winter, slow?.growth, dateOf(snap.tick).season);
+  if (life) {
+    const anchor = storeBody.querySelector("ul.store");
+    if (anchor) anchor.insertAdjacentHTML("afterend", `<div class="store-life">${life}</div>`);
+    else storeBody.insertAdjacentHTML("afterbegin", life);
+  }
 }
 let storeKey = "";
 function openStore(): void {
@@ -1505,7 +1544,7 @@ function onStoneSnapshot(m: Snapshot): void {
   if (thing) refreshThing();
   const st = m.slow?.stone;
   if (dlgStore.open && m.slow) {
-    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st]);
+    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st, m.slow.winter, m.slow.growth]);
     if (k !== storeKey) {
       storeKey = k;
       drawStore();
@@ -1529,3 +1568,36 @@ function onStoneSnapshot(m: Snapshot): void {
     toast("🔥 Las hogueras se apagan: falta combustible. Excavar tierra u hongos da raíces y tallos.");
   } else if (fuelWarned && (st.fuel >= FUEL_REARM || st.hearths === 0)) fuelWarned = false;
 }
+
+// --- Fase 3: vida (F3-VIDA-03/04) e invierno junto a la comida ---
+const winterEl = $("s-winter");
+let winterKey = "";
+/** Aviso de crecimiento frenado con histéresis: una vez al frenarse, y otra solo tras volver a haber lugar y comida. */
+let growthWarned = false;
+function onLifeSnapshot(m: Snapshot): void {
+  if (m.events?.some((e) => e.type === "birth")) hintMoment("primer_nacimiento");
+  if (!m.slow) return;
+  const season = dateOf(m.tick).season;
+  const chip = winterChip(m.slow.winter, season);
+  const k = chip ? `${chip.text}|${chip.warn}` : "";
+  if (k !== winterKey) {
+    winterKey = k;
+    winterEl.hidden = !chip;
+    if (chip) {
+      winterEl.textContent = chip.text;
+      winterEl.classList.toggle("warn", chip.warn);
+      winterEl.title = chip.label;
+      $("hud-left").setAttribute("aria-label", `Almacén: toca para ver todo lo guardado. ${chip.label}.`);
+      hintMoment("cuenta_invierno");
+    }
+  }
+  // Solo al pasar de "crece" a "frenado" (no al cargar): el almacén muestra la causa siempre.
+  const g = m.slow.growth;
+  if (!g) return;
+  if (g.reason && !growthWarned) {
+    growthWarned = true;
+    if (growthSeen && g.alive > 0) toast(`👶 Crecimiento frenado: ${g.reason}`);
+  } else if (growthWarned && !g.reason && g.space >= 100 && g.food >= 50) growthWarned = false;
+  growthSeen = true;
+}
+let growthSeen = false;

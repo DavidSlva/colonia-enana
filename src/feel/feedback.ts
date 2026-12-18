@@ -61,6 +61,10 @@ export interface FeedbackEvents {
   crisis: MaybePos & { name?: string; kind?: string };
   "crisis.end": MaybePos & { name?: string };
   death: MaybePos & { name?: string; cause?: string };
+  /** Muerte de vejez: neutra, sin sacudida (F3-VIDA-04). */
+  "death.old": MaybePos & { name?: string };
+  /** Nace alguien en la colonia (F3-VIDA-04). */
+  birth: MaybePos & { name?: string; parents?: string; gen?: number };
   draft: MaybePos & { name?: string };
   undraft: MaybePos & { name?: string };
   arrival: MaybePos & { name?: string };
@@ -238,6 +242,32 @@ export const EVENTS: Specs = {
       }
     },
     caption: (p) => `${who(p.name)} murió${p.cause ? ` de ${p.cause}` : ""}`,
+  },
+  "death.old": {
+    label: "Muerte de vejez",
+    sound: "death_old",
+    haptic: "confirm",
+    global: true,
+    visual: (fx, p) => {
+      if (!has(p)) return;
+      fx.burst("sparkle", p.x, p.y, p.z, 5, 0.3, 0.9, 1.8);
+      fx.pulse(p.x, p.y, p.z, "#d7c9a8", 2.2, 1.6);
+    },
+    caption: (p) => `${who(p.name)} murió de viejo, en paz`,
+  },
+  birth: {
+    label: "Nacimiento",
+    sound: "birth",
+    haptic: "good",
+    global: true,
+    visual: (fx, p) => {
+      fx.flash("rgba(255,236,180,1)", 0.1, 1.2);
+      if (!has(p)) return;
+      fx.burst("sparkle", p.x, p.y, p.z, 10, 0.7, 1.1, 1.4);
+      fx.pulse(p.x, p.y, p.z, "#ffe08a", 1.6, 1.8);
+      fx.popup("👶", p.x, p.y, p.z, "#ffe08a", 2);
+    },
+    caption: (p) => `Nació ${p.name ?? "alguien"}${p.parents ? `, de ${p.parents}` : ""}`,
   },
   draft: {
     label: "Reclutar",

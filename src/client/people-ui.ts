@@ -3,10 +3,11 @@
  * lista de colonos, tabla de prioridades y cartas de evento. Solo DOM; los datos llegan del worker.
  */
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
-import type { ColonistSummary, PersonMsg } from "../core/protocol";
+import type { ColonistSummary, PersonMsg, UICard } from "../core/protocol";
 import { formatDate } from "../core/calendar";
 import { moodColor } from "./render";
 import { ACTIVE_SKILLS } from "../core/systems/worktypes";
+import { ageLine, familyHtml, storiesHtml, spiritLine } from "./lore-ui";
 
 /**
  * Oficios con trabajos existentes (decisión 2026-12-18 en docs/decisiones.md): solo estos llevan botón
@@ -43,7 +44,7 @@ const needColor = (v: number) => (v >= 60 ? "#7fd36b" : v >= 30 ? "#e8b04a" : "#
 const prioClass = (p: number) => `prio p${p}`;
 const prioText = (p: number) => (p === 0 ? "–" : String(p));
 
-export const TABS = ["Ánimo", "Necesidades", "Personalidad", "Habilidades", "Relaciones", "Recuerdos"] as const;
+export const TABS = ["Ánimo", "Necesidades", "Personalidad", "Habilidades", "Familia", "Relatos", "Recuerdos"] as const;
 export type Tab = (typeof TABS)[number];
 
 export interface SheetCallbacks {
@@ -54,6 +55,8 @@ export interface SheetCallbacks {
   priority(skill: number, level: number): void;
   /** Abrir la ficha de otra persona (por PersonId). */
   openPerson(person: number): void;
+  /** Abrir la ficha de un colono (padres, pareja e hijos, aunque hayan muerto). */
+  openAgent(agent: number): void;
 }
 
 /** Hoja inferior con la ficha de un colono. Se arrastra entre plegada, media y completa. */
@@ -85,8 +88,9 @@ export class Sheet {
     document.getElementById("f-draft")!.addEventListener("click", () => this.msg && cb.draft(!this.msg.drafted));
     document.getElementById("f-center")!.addEventListener("click", () => cb.center());
     this.body.addEventListener("click", (e) => {
-      const t = (e.target as HTMLElement).closest<HTMLElement>("[data-skill],[data-person]");
+      const t = (e.target as HTMLElement).closest<HTMLElement>("[data-skill],[data-person],[data-agent]");
       if (!t) return;
+      if (t.dataset.agent !== undefined) return cb.openAgent(Number(t.dataset.agent));
       if (t.dataset.skill !== undefined && this.msg) {
         const k = Number(t.dataset.skill);
         const lvl = nextPriority(this.msg.priorities[k] ?? 3);
@@ -138,7 +142,8 @@ export class Sheet {
     this.msg = m;
     const c = m.card;
     document.getElementById("f-name")!.textContent = c.name;
-    document.getElementById("f-sub")!.textContent = `${c.age ? `${c.age} años · ` : ""}${m.task}`;
+    const al = ageLine(c);
+    document.getElementById("f-sub")!.textContent = `${al ? `${al}${c.pregnancy ? " 🤰" : ""} · ` : ""}${m.task}`;
     const fill = document.getElementById("f-moodfill")!;
     fill.style.width = `${(c.mood + 100) / 2}%`;
     fill.style.background = c.breakState ? "#ff3b2f" : moodColor(c.mood);
@@ -147,8 +152,10 @@ export class Sheet {
     draft.classList.toggle("active", m.drafted);
     draft.innerHTML = m.drafted ? "🛡 <span>Liberar</span>" : "🛡 <span>Reclutar</span>";
     // Un muerto no recibe órdenes: solo queda "Ver" y su ficha dice de qué murió.
-    document.getElementById("f-order")!.hidden = !!m.dead;
-    draft.hidden = !!m.dead;
+    // Los niños no reciben órdenes directas ni se reclutan (decisión "nacimientos, muertes y generaciones").
+    const child = c.stage?.id === "niño";
+    document.getElementById("f-order")!.hidden = !!m.dead || child;
+    draft.hidden = !!m.dead || child;
     if (m.dead) document.getElementById("f-moodlabel")!.textContent = c.death ? `🪦 Murió de ${c.death.cause}` : m.task;
     if (changedPerson) this.body.scrollTop = 0;
     this.render();
@@ -165,11 +172,15 @@ export class Sheet {
 
   private render(): void {
     if (!this.msg) return;
-    const key = this.tab + JSON.stringify(this.msg);
+    // Relatos: solo cuentan los relatos y la creencia (el ánimo cambia seguido y cerraría el relato abierto).
+    const { stories, belief, ...rest } = this.msg;
+    const key = this.tab + (this.tab === "Relatos" ? JSON.stringify([rest.agent, stories, belief]) : JSON.stringify(rest));
     if (key === this.lastKey) return; // sin cambios: no se toca el DOM (conserva el desplazamiento)
     this.lastKey = key;
     const top = this.body.scrollTop;
+    const open = new Set(Array.from(this.body.querySelectorAll<HTMLElement>("details[open][data-sid]")).map((d) => d.dataset.sid));
     this.body.innerHTML = this.tabHtml(this.tab, this.msg.card, this.msg);
+    if (open.size) this.body.querySelectorAll<HTMLDetailsElement>("details[data-sid]").forEach((d) => (d.open = open.has(d.dataset.sid)));
     this.body.scrollTop = top;
   }
 
@@ -227,15 +238,10 @@ export class Sheet {
         });
         return h + `</ul>`;
       }
-      case "Relaciones":
-        return c.relations.length
-          ? `<ul class="rels">${c.relations
-              .map(
-                (r) =>
-                  `<li><button class="link" data-person="${r.id}">${esc(r.name)}</button><small>${esc(r.kind)}</small><b class="${r.opinion >= 0 ? "pos" : "neg"}">${signed(r.opinion)}</b></li>`,
-              )
-              .join("")}</ul>`
-          : empty("Todavía no tiene relaciones importantes.");
+      case "Familia":
+        return familyHtml(c, m, signed);
+      case "Relatos":
+        return storiesHtml(m);
       case "Recuerdos":
         return c.memories.length
           ? `<ul class="mems">${c.memories.map((r) => `<li><span>${esc(r.label)}</span><small>${esc(formatDate(r.tick))}</small></li>`).join("")}</ul>`
@@ -410,6 +416,7 @@ export function renderCard(
     (card.cause
       ? `<button class="link card-why" aria-expanded="false">¿Por qué?</button><p class="card-cause" hidden>${esc(card.cause)}</p>`
       : "") +
+    spiritLine((card as UICard).spirit, (card as UICard).spiritBelievers) +
     (personName !== null ? `<button class="link person">👤 Ver ficha de ${esc(personName)}</button>` : "") +
     `<div class="card-opts">${opts.map((o, i) => `<button data-opt="${i}">${esc(o)}</button>`).join("")}</div>`;
   el.querySelector(".person")?.addEventListener("click", onPerson);

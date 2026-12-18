@@ -123,7 +123,11 @@ export class SnapshotWatcher {
           break;
         case "death":
           this.recentDeathTick = s.tick;
-          this.emit("death", { ...pos, name: e.name, cause: e.cause });
+          if (e.cause === "vejez") this.emit("death.old", { ...pos, name: e.name });
+          else this.emit("death", { ...pos, name: e.name, cause: e.cause });
+          break;
+        case "birth":
+          this.emit("birth", { ...pos, name: e.name, parents: e.parents, gen: e.gen });
           break;
       }
     }

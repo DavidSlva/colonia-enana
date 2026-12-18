@@ -55,6 +55,12 @@ export const PISTAS: readonly Pista[] = [
   { id: "pista_caza", tema: "caza", momento: "animal_a_la_vista", prioridad: 45, ancla: "mapa", texto: "Toca un animal para cazarlo. Con «Si falta comida» los cazan solos cuando haga falta." },
   { id: "pista_almacen", tema: "caza", momento: "almacen_nuevo", prioridad: 40, ancla: "almacen", texto: "Toca la barra de arriba para ver el almacén: cuero, hueso, herramientas y combustible." },
 
+  // --- Tradición, espíritus y vida (fase 3) ---
+  { id: "pista_tradicion", tema: "tradicion", momento: "primer_relato", prioridad: 62, ancla: "menu", texto: "Los relatos que cuentan tus enanos están en ☰ Menú › Tradición. Si solo uno lo sabe, puede perderse." },
+  { id: "pista_espiritus", tema: "tradicion", momento: "primera_senal", prioridad: 58, ancla: "menu", texto: "Los espíritus son lo que creen tus enanos. En ☰ Menú › Espíritus ves su favor y sus mitos." },
+  { id: "pista_nacimiento", tema: "vida", momento: "primer_nacimiento", prioridad: 66, ancla: "mapa", texto: "¡Nació un enano! Los niños juegan y aprenden de los adultos cercanos. En su ficha, Familia muestra a sus padres." },
+  { id: "pista_cuenta_invierno", tema: "vida", momento: "cuenta_invierno", prioridad: 64, ancla: "almacen", texto: "❄ junto a la comida: cuántos días del invierno cubre lo guardado. Toca la barra para ver la cuenta." },
+
   // --- Ritmo ---
   { id: "pista_velocidad", tema: "ritmo", prioridad: 55, ancla: "boton_velocidad", si: [{ m: "dia", op: ">=", v: 1 }, { m: "casillas_excavadas", op: ">=", v: 4 }], texto: "Toca la velocidad para acelerar. ⏩ avanza hasta que pase algo." },
   { id: "pista_pausa", tema: "ritmo", momento: "primera_carta", prioridad: 30, ancla: "boton_pausa", texto: "Pausa cuando quieras: puedes dar órdenes con el tiempo detenido." },

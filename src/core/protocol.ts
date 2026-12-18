@@ -4,6 +4,8 @@ import type { Command } from "./sim";
 import type { PersonCard, EventCard } from "./people/api";
 import type { AutoPauseSettings } from "./autopause";
 import type { GoalView } from "./events/goals";
+import type { StoryView, SpiritView } from "./lore";
+import type { WinterOutlook } from "./systems/seasons";
 
 /** Ticks por segundo a velocidad 1x. */
 export const BASE_TPS = 10;
@@ -24,8 +26,11 @@ export type ToSim =
   | { type: "speed"; ticksPerSecond: number }
   /** ⏩ "Hasta que pase algo" (EXP-05): corre a FAST_FORWARD_X y vuelve a pausa ante cualquier novedad o tras 2 días. */
   | { type: "fastforward"; on: boolean }
-  /** Pide datos que no viajan en cada foto: la crónica o los hitos de la era (responde "chronicle" o "hitos"). */
-  | { type: "query"; what: "chronicle" | "hitos" }
+  /**
+   * Pide datos que no viajan en cada foto: la crónica, los hitos de la era, la tradición oral o el panteón
+   * (responde "chronicle", "hitos", "tradition" o "pantheon").
+   */
+  | { type: "query"; what: "chronicle" | "hitos" | "tradition" | "pantheon" }
   | { type: "view"; z: number }
   | { type: "designate"; x0: number; y0: number; x1: number; y1: number; z: number; mark: Mark }
   /** Huertos en un rectángulo (cada casilla cuesta piedra; se plantan mientras alcance). */
@@ -79,7 +84,26 @@ export interface SlowInfo {
   unreachable: { z: number; x: number; y: number }[];
   /** Era de la Piedra Viva (systems/stoneage.ts): almacén propio, hogueras y política de caza. Null sin el módulo. */
   stone?: StoneInfo | null;
+  /** La cuenta del invierno (systems/seasons.ts, winterOutlookOf). Null sin el módulo de sistemas. */
+  winter?: WinterOutlook | null;
+  /** Crecimiento de la colonia (People.growthStatus): cupo por lugar, factores de comida y lugar, y la causa. */
+  growth?: GrowthInfo | null;
 }
+
+/** Crecimiento de la colonia para el almacén (F3-VIDA-03). */
+export interface GrowthInfo {
+  alive: number;
+  /** Cupo de familias por lugar excavado. */
+  housing: number;
+  /** Factores 0..100 de comida y lugar para los embarazos. */
+  food: number;
+  space: number;
+  /** Por qué no nacen niños, o null. */
+  reason: string | null;
+}
+
+/** Carta de evento tal como la ve la pantalla: con el espíritu al que los devotos atribuyen el hecho, si lo hay. */
+export type UICard = EventCard & { spirit?: string; spiritBelievers?: number };
 
 /** Almacén y estado de la edad de piedra, para la hoja de almacén, la tarjeta de animal y las pistas. */
 export interface StoneInfo {
@@ -144,7 +168,9 @@ export type GameEvent =
   | { type: "levelup"; x: number; y: number; z: number; name: string; skill: string; level: number }
   | { type: "crisis"; x: number; y: number; z: number; name: string; kind: string }
   | { type: "crisis.end"; x: number; y: number; z: number; name: string }
-  | { type: "death"; x: number; y: number; z: number; name: string; cause: string };
+  | { type: "death"; x: number; y: number; z: number; name: string; cause: string }
+  /** Nació alguien en la colonia (SimEvent "birth"): nombre, padres y generación. */
+  | { type: "birth"; x: number; y: number; z: number; name: string; parents: string; gen: number };
 
 export interface Snapshot {
   type: "snapshot";
@@ -169,7 +195,7 @@ export interface Snapshot {
   ticksPerSecond: number;
   /** Lista de colonos y cartas pendientes: solo en algunas fotos (~2 por segundo); si falta, vale la anterior. */
   colonists?: ColonistSummary[];
-  cards?: EventCard[];
+  cards?: UICard[];
   /** Hechos desde la foto anterior. El worker siempre lo manda; si está, SnapshotWatcher no deduce esos hechos. */
   events?: GameEvent[];
   /** Semilla de la partida ("Otra colonia en esta montaña" la reutiliza). */
@@ -177,7 +203,7 @@ export interface Snapshot {
   /** Colonos con hambre crítica (todos los niveles). */
   hungry?: number;
   /** La simulación se pausó (o frenó a 1×) sola en esta foto: por qué y qué carta abrir. */
-  autoPause?: { pause: boolean; reason: string; openCard: number | null; slowDown: boolean; card?: EventCard };
+  autoPause?: { pause: boolean; reason: string; openCard: number | null; slowDown: boolean; card?: UICard };
   /** ⏩ activo. */
   fastForward?: boolean;
   /** Datos para pendientes, pistas y encargos: solo en las fotos lentas (como `colonists`). */
@@ -202,6 +228,28 @@ export interface PersonMsg {
   task: string;
   /** Murió: la ficha no ofrece órdenes y `task` dice la causa. */
   dead?: boolean;
+  /** Relatos que sabe, su versión (F3-TRAD-01). */
+  stories?: StoryView[];
+  /** Su creencia ("Cree en Rigro"), o null sin espíritus. */
+  belief?: { devocion: number; etiqueta: string; espiritu: string; espirituId: number } | null;
+  /** Persona → colono, para abrir la ficha de padres, pareja e hijos desde la suya (solo los que tienen colono). */
+  kin?: Record<number, number>;
+}
+
+/** Tradición de la colonia (Menú → Tradición). */
+export interface TraditionMsg {
+  type: "tradition";
+  relatos: StoryView[];
+  perdidos: number;
+  ultimosPerdidos: string[];
+}
+
+/** Panteón de la colonia (Menú → Espíritus). */
+export interface PantheonMsg {
+  type: "pantheon";
+  espiritus: SpiritView[];
+  creyentes: number;
+  escepticos: number;
 }
 
 export type FromSim =
@@ -211,4 +259,6 @@ export type FromSim =
   | { type: "loaded"; tag?: string }
   | { type: "chronicle"; entries: { tick: number; text: string; importance: number; names: string[] }[] }
   | { type: "hitos"; list: GoalView[] }
+  | TraditionMsg
+  | PantheonMsg
   | { type: "error"; message: string; tag?: string };

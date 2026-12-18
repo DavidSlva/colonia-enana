@@ -349,3 +349,58 @@ ul.store .sl small { font-size: 12px; opacity: .75; }
 ul.store .sv { font-size: 18px; font-variant-numeric: tabular-nums; }
 .store-hunt { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
 .store-hunt small { opacity: .7; }
+
+/* --- Fase 3: vida, tradición y espíritus --- */
+#s-winter { font-style: normal; font-size: 13px; font-weight: 700; margin-left: 4px; padding: 0 5px; border-radius: 99px; background: #2e3a44; color: #cfe8ff; font-variant-numeric: tabular-nums; }
+#s-winter.warn { background: #5a3a16; color: #ffd08a; outline: 1px dashed #ffb347; }
+#s-winter[hidden] { display: none; }
+#menu .menu-row { display: flex; gap: 10px; }
+#menu .menu-row button { flex: 1; min-width: 0; }
+.stage-text { font-size: 14px; opacity: .85; line-height: 1.35; margin-bottom: 8px; }
+.preg { background: #3a2f3e; border: 1px solid #c9a0dc; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; font-size: 14px; }
+ul.family li { display: grid; grid-template-columns: 6.2em 1fr; align-items: center; gap: 6px; background: #2e271f; padding: 4px 10px; border-radius: 10px; min-height: 44px; }
+.fk { font-size: 13px; opacity: .75; }
+.fv { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; }
+.kin.plain { padding: 0 4px; opacity: .85; }
+.inherited { font-size: 14px; line-height: 1.4; margin: 8px 0 0; background: #2e271f; border-radius: 10px; padding: 8px 10px; }
+.belief { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; background: #2e2a1f; border: 1px solid #8a6f3a; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+.belief small { font-size: 12px; opacity: .75; }
+.stories { display: flex; flex-direction: column; gap: 6px; }
+details.story { background: #2e271f; border-radius: 10px; }
+details.story.danger { border-left: 4px solid #ffb347; }
+details.story summary { list-style: none; display: grid; grid-template-columns: 24px 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 8px;
+  min-height: 48px; padding: 6px 10px; cursor: pointer; }
+details.story summary::-webkit-details-marker { display: none; }
+.st-icon { font-size: 18px; grid-row: span 2; }
+.st-title { font-weight: 600; line-height: 1.25; }
+.st-sub { grid-column: 2 / 4; font-size: 12px; opacity: .75; }
+.etapa { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #1b1712; white-space: nowrap; }
+.etapa.e-exagerado { color: #ffd36b; }
+.etapa.e-confuso { color: #c9b8ff; }
+.etapa.e-mito { color: #ffb0e0; font-weight: 700; }
+.st-body { padding: 0 12px 10px 42px; }
+.st-text { font-size: 15px; line-height: 1.45; font-style: italic; }
+.st-meta, .st-know, .st-teach { font-size: 13px; opacity: .8; margin-top: 4px; }
+.warn { color: #ffb347; }
+.trad-sum { font-size: 15px; padding: 2px 4px 8px; }
+ul.lost { list-style: none; padding: 0 4px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; opacity: .8; }
+article.spirit { background: #2e271f; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+article.spirit header { display: flex; flex-direction: column; }
+article.spirit header b { font-size: 18px; }
+article.spirit header small { font-size: 13px; opacity: .8; }
+.sp-forma { font-size: 14px; opacity: .85; line-height: 1.35; }
+.sp-line { font-size: 13px; opacity: .85; }
+article.spirit .chip { font-size: 12px; padding: 2px 8px; background: #1b1712; }
+.favor { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
+.favor-bar { position: relative; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #5a1f18, #3a3128 40%, #3a3128 60%, #2e3a24); }
+.favor-bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: #6a5a48; }
+.favor-bar i { position: absolute; top: -4px; width: 12px; height: 20px; margin-left: -6px; border-radius: 4px; border: 2px solid #1b1712; z-index: 1; }
+.favor-label { font-size: 14px; font-weight: 700; white-space: nowrap; }
+details.sp-myth summary { min-height: 44px; display: flex; align-items: center; color: #ffd36b; cursor: pointer; font-size: 14px; }
+details.sp-myth p { font-size: 14px; line-height: 1.45; margin-bottom: 4px; }
+.card-spirit { background: #2e2a1f; border-left: 4px solid #c9a0dc; border-radius: 8px; padding: 8px 12px; font-size: 15px; line-height: 1.4; margin-bottom: 8px; }
+.store-life { margin-top: 4px; }
+.winter, .growth { background: #2e271f; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+.winter.warn, .growth.warn { border: 1px solid #ffb347; }
+.winter .hint, .growth .hint { font-size: 13px; }
+.growth-why { color: #ffd08a; font-size: 14px; }

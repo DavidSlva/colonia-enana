@@ -45,7 +45,9 @@ export type SoundId =
   | "fire_lit"
   | "fire_out"
   | "hunt_kill"
-  | "injury";
+  | "injury"
+  | "birth"
+  | "death_old";
 
 interface Recipe {
   /** Duración aproximada en segundos (para contar voces). */
@@ -466,6 +468,24 @@ export const RECIPES: Record<SoundId, Recipe> = {
       c.noise({ type: "lowpass", f: 800, decay: 0.08, gain: 0.18 });
       c.tone({ type: "triangle", f: st(7), at: 0.16, decay: 0.15, gain: 0.1 });
       c.tone({ type: "triangle", f: st(12), at: 0.26, decay: 0.25, gain: 0.1 });
+    },
+  },
+  birth: {
+    // Cuna: arpegio mayor ascendente, suave, con dos campanillas altas. Lo contrario de la campanada de muerte.
+    dur: 2.0, cooldown: 3000, vary: 0, echo: 0.6,
+    play: (c) => {
+      [0, 4, 7, 12].forEach((n, i) => c.tone({ type: "sine", f: st(12 + n), at: i * 0.12, attack: 0.03, decay: 0.6, gain: 0.1 }));
+      c.bell(st(31), 0.5, 1.1, 0.05);
+      c.bell(st(28), 0.72, 1.2, 0.04);
+    },
+  },
+  death_old: {
+    // Vejez: campana media, larga y en mayor (quinta abajo), sin ruido grave: despedida, no tragedia.
+    dur: 3.0, cooldown: 4000, vary: 0, echo: 0.9,
+    play: (c) => {
+      c.bell(st(-5), 0, 2.6, 0.14);
+      c.tone({ type: "triangle", f: st(-12), at: 0.4, attack: 0.3, decay: 1.6, gain: 0.07 });
+      c.tone({ type: "triangle", f: st(-5), at: 0.4, attack: 0.3, decay: 1.6, gain: 0.05 });
     },
   },
   injury: {
