@@ -7,6 +7,10 @@ description: Revisa si Colonia Enana cumple los criterios de jugabilidad en el c
 
 Evalúa el juego **tal como está en `main`** contra criterios medibles y deja el resultado en `docs/revisiones/`. Es una revisión, no una implementación: lo que falle se anota con una propuesta concreta y se manda al backlog (`docs/experiencia/backlog.md`).
 
+## Cimientos
+
+Antes de empezar, lee `docs/cimientos.md`. El informe incluye una tabla con ✅ / ❌ por cada cimiento que toque lo revisado, con una frase de evidencia. Un cimiento roto sin justificación registrada en `docs/decisiones.md` es un hallazgo P0.
+
 ## Preparación
 
 1. `npm test` y `npm run build` deben pasar. Si fallan, ese es el primer hallazgo (bloqueante).

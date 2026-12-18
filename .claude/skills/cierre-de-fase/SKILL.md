@@ -7,6 +7,7 @@ description: Procedimiento obligatorio para cerrar una fase de Colonia Enana (de
 
 Una fase de `docs/diseno.md` ("Orden de implementación por fases") solo se da por cerrada si pasa todos estos pasos.
 
+0. **Cimientos.** Lee `docs/cimientos.md`. La fase solo se cierra si respeta cada cimiento que toca; los dos revisores del paso 3 lo comprueban.
 1. **Verificación técnica**
    - `npm test` y `npm run build` en verde.
    - La prueba de determinismo (`src/core/determinism.test.ts`) en verde. Si la fase agregó estado a la simulación, ese estado debe entrar en `stateHash` y en el guardado (`src/core/save.ts`, con `SAVE_VERSION` incrementado si cambió el formato).
@@ -16,7 +17,8 @@ Una fase de `docs/diseno.md` ("Orden de implementación por fases") solo se da p
 3. **Revisiones en paralelo:** lanza dos subagentes a la vez:
    - uno con la skill `revision-jugabilidad`;
    - otro con la skill `auditoria-eliminar-mejorar`.
-   Cuando terminen, arregla los ❌ bloqueantes y los P0. Si algo bloqueante no se arregla, la fase no se cierra.
+   Pídeles explícitamente que lean `docs/cimientos.md` y anoten ✅ / ❌ por cada cimiento que toque la fase.
+   Cuando terminen, arregla los ❌ bloqueantes y los P0 (un cimiento roto sin justificación registrada es P0). Si algo bloqueante no se arregla, la fase no se cierra.
 4. **Registro**
    - Agrega a `docs/decisiones.md` una entrada "Fase N cerrada" con lo hecho, la condición cumplida, los enlaces a las dos revisiones y lo que quedó pendiente.
    - Actualiza `CLAUDE.md` (sección Estructura) si cambió la organización del código.

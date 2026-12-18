@@ -14,6 +14,10 @@ El objetivo es que el juego **no acumule** sistemas, pantallas ni código que no
 | **Mejorar** | La idea es buena y le faltan ajustes concretos |
 | **Mantener** | Revisado y bien. Lista solo lo que estaba en duda |
 
+## Cimientos
+
+Antes de empezar, lee `docs/cimientos.md`. El informe incluye una tabla con ✅ / ❌ por cada cimiento que toque lo revisado, con una frase de evidencia. Un cimiento roto sin justificación registrada en `docs/decisiones.md` es un hallazgo P0.
+
 ## Qué revisar (en paralelo con subagentes cuando convenga)
 
 1. **Sistemas de juego** (`src/core/systems`, `src/core/people` y los que vengan): aplica las tres pruebas de `docs/diseno.md`. Mide su costo con la prueba de rendimiento (`src/core/systems/perf.test.ts` o la página `bench.html`). Un sistema caro que pasa las pruebas a medias se simplifica.

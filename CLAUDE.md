@@ -2,6 +2,10 @@
 
 Juego de gestión de una colonia bajo tierra para celular (PWA en TypeScript + Vite, dibujado en canvas). El autor trabaja sin PC: todo se desarrolla en sesiones de Claude Code en la nube.
 
+## Antes de trabajar: los cimientos
+
+**Lee `docs/cimientos.md` antes de cualquier tarea.** Son las bases que toda solución debe respetar (escala, celular, agua viva, varias ciudades y mapas grandes, sucesos raros, construcción con autonomía, saber, crónica, avisos y causas). Si tu tarea choca con un cimiento, manda el cimiento; si crees que un cimiento está mal, regístralo en `docs/decisiones.md` y cámbialo allí primero. Cada fase se valida contra ellos al cerrar.
+
 ## Regla de diseño: investigar y decidir sin supervisión
 
 Cuando quede una duda de diseño o de mecánica (necesidades, trabajos, combate, economía, interfaz, ritmo, etc.):
@@ -72,6 +76,7 @@ npm run dev     # servidor local
 - `src/art/` (pixel art generado por código, vista en `art.html`), `src/audio/` y `src/feel/` (sonido sintetizado, vibración y efectos, vista en `sound.html`).
 - `src/main.ts`, `index.html`, `src/style.css`: interfaz.
 - `bench.html` y `src/bench/`: prueba de rendimiento para correr en el teléfono (`/colonia-enana/bench.html`).
+- `docs/cimientos.md`: las bases que toda tarea respeta (leer primero).
 - `docs/diseno.md`: documento de diseño general, con eras y fases. `docs/decisiones.md`: registro de decisiones. Cuando se contradicen, manda la decisión más reciente.
 
 ## Referencias
