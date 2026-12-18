@@ -5,27 +5,66 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1b1712" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg" />
   <title>Colonia Enana</title>
   <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
+  <canvas id="game" aria-label="Mapa de la colonia"></canvas>
+
   <header id="hud">
-    <span id="stats"></span>
-    <span>
-      <button id="restart" aria-label="Nueva partida">⟲</button>
+    <div id="stats">
+      <span title="Colonos vivos">👥 <b id="s-alive">0</b></span>
+      <span title="Comida">🍄 <b id="s-food">0</b></span>
+      <span title="Piedra">🪨 <b id="s-stone">0</b></span>
+      <span title="Mineral">✨ <b id="s-ore">0</b></span>
+      <small id="s-perf"></small>
+    </div>
+    <div class="hud-buttons">
+      <button id="speed" aria-label="Velocidad">1x</button>
       <button id="pause" aria-label="Pausar">⏸</button>
-    </span>
+      <button id="menu-btn" aria-label="Menú">☰</button>
+    </div>
   </header>
-  <canvas id="game"></canvas>
-  <footer id="tools">
-    <button data-tool="dig" class="active">⛏ Excavar</button>
-    <button data-tool="farm">🌱 Huerto (5🪨)</button>
-    <button data-tool="cancel">✖ Cancelar</button>
-    <button data-tool="pan">✋ Mover</button>
-  </footer>
-  <div id="log"></div>
+
+  <div id="zbar">
+    <button id="z-up" aria-label="Subir un nivel">▲</button>
+    <div id="z-label"><b>Nivel 0</b><small>superficie</small></div>
+    <button id="z-down" aria-label="Bajar un nivel">▼</button>
+  </div>
+
+  <div id="paused-tag" hidden>En pausa</div>
+  <div id="log" aria-live="polite"></div>
+
+  <nav id="tools">
+    <button data-tool="pan"><span>✋</span>Mover</button>
+    <button data-tool="dig" class="active"><span>⛏</span>Excavar</button>
+    <button data-tool="stair"><span>🪜</span>Escalera</button>
+    <button data-tool="farm"><span>🌱</span>Huerto</button>
+    <button data-tool="cancel"><span>✖</span>Cancelar</button>
+  </nav>
+
+  <dialog id="menu">
+    <form method="dialog">
+      <h2>Colonia Enana</h2>
+      <div id="menu-main">
+        <button type="button" id="m-new">Nueva partida</button>
+        <button type="button" id="m-export">Exportar partida</button>
+        <button type="button" id="m-import">Importar partida</button>
+        <button value="close">Volver al juego</button>
+        <p class="hint">La partida se guarda sola cada 30 segundos y al salir de la app.</p>
+      </div>
+      <div id="menu-confirm" hidden>
+        <p>¿Empezar una partida nueva? Se pierde la actual (expórtala antes si quieres conservarla).</p>
+        <button type="button" id="m-new-yes" class="danger">Sí, empezar de nuevo</button>
+        <button type="button" id="m-new-no">No, volver</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" hidden></div>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

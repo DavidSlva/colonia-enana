@@ -31,17 +31,25 @@ npm run dev     # servidor local
 
 - Antes de cada commit, `npm test` y `npm run build` deben pasar.
 - Verifica los cambios visuales con Playwright emulando un teléfono (por ejemplo, Pixel 7).
-- En el navegador, `juego()` en la consola devuelve el estado de la partida, para depurar.
+- En el navegador, `juego()` en la consola devuelve la última instantánea y la cámara.
 - Cada push a `main` publica el juego en GitHub Pages (`.github/workflows/deploy.yml`).
-- Si cambia el formato de `save()` en `src/sim.ts`, sube la versión `v` para no cargar partidas incompatibles.
 
 ## Estructura
 
-- `src/world.ts`: mapa, tipos de casilla y generación.
-- `src/path.ts`: búsqueda de caminos (BFS).
-- `src/sim.ts`: colonos, trabajos, hambre, recursos, huertos y guardado.
-- `src/render.ts`: dibujo en canvas.
-- `src/main.ts`: bucle del juego y controles táctiles.
+- `src/core/`: simulación pura, sin DOM. Corre en un Web Worker.
+  - `rng.ts`: azar determinista xoshiro128** con flujos por nombre (`sim.stream("nombre")`). Nunca `Math.random()` en `core`.
+  - `map.ts`: mapa 3D en arreglos planos. z = 0 es la superficie y z crece hacia abajo. `setTile` sube `map.version`.
+  - `agents.ts`: colonos en estructura de arreglos (SoA), con niveles de detalle (`Tier`).
+  - `sim.ts`: clase `Sim`, con sistemas escalonados (`addSystem` con periodo y desfase) y órdenes del jugador.
+  - `worldgen.ts`: generación del mapa.
+  - `path/`: conectividad por regiones (`reachable` en O(1)) y A*/BFS sin crear objetos.
+  - `systems/`: necesidades, tablero de trabajos, asignación, movimiento y huertos. Las constantes están en `tuning.ts`.
+  - `save.ts`: guardado binario versionado (`SAVE_VERSION`). Súbelo si cambia el formato.
+  - `protocol.ts`: mensajes entre el worker y la pantalla.
+- `src/client/`: worker, dibujo en canvas, gestos táctiles, cámara y almacenamiento (IndexedDB y exportar/importar).
+- `src/main.ts`, `index.html`, `src/style.css`: interfaz.
+- `bench.html` y `src/bench/`: prueba de rendimiento para correr en el teléfono (`/colonia-enana/bench.html`).
+- `docs/diseno.md`: documento de diseño general, con eras y fases. `docs/decisiones.md`: registro de decisiones. Cuando se contradicen, manda la decisión más reciente.
 
 ## Referencias
 

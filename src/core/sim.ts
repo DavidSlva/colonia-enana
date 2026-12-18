@@ -1,6 +1,6 @@
 import { GameMap, Tile, TILE_INFO, Mark } from "./map";
 import { Agents, Tier } from "./agents";
-import { rng } from "./rng";
+import { Rng } from "./rng";
 import { generateMap } from "./worldgen";
 
 /** Un sistema se ejecuta cada `period` ticks, desfasado por `offset` (para escalonar la carga). */
@@ -33,8 +33,11 @@ export class Sim {
   readonly agents: Agents;
   readonly names: string[] = [];
   readonly stock: Stock = { stone: 0, ore: 0, food: 30 };
+  /** Azar general de la simulación (flujo "general"). Para subsistemas, usar stream(nombre). */
   readonly random: () => number;
   readonly seed: number;
+  /** Flujos de azar con nombre; su estado se guarda con la partida. */
+  readonly rngs = new Map<string, Rng>();
   tick = 0;
   log: string[] = [];
   private systems: System[] = [];
@@ -42,17 +45,37 @@ export class Sim {
   constructor(opts: SimOptions = {}) {
     const { w = 128, h = 128, d = 10, seed = 1, colonists = 7 } = opts;
     this.seed = seed;
-    this.random = rng(seed ^ 0x9e3779b9);
+    const general = this.stream("general");
+    this.random = () => general.float();
     this.map = generateMap(w, h, d, seed);
     this.agents = new Agents(Math.max(64, colonists * 2));
-    const cx = w >> 1;
-    const cy = h >> 1;
-    for (let k = 0; k < colonists; k++) {
-      const x = cx - 3 + (k % 7);
-      const y = cy - 1 + Math.floor(k / 7);
-      this.spawn(this.map.idx(Math.min(w - 1, x), Math.min(h - 1, y), 0));
-    }
+    const spots = this.freeSpotsNear(w >> 1, h >> 1, 0, colonists);
+    for (const p of spots) this.spawn(p);
     this.say("La expedición llega a la montaña.");
+  }
+
+  /** Casillas caminables en espiral alrededor de (cx, cy) en el nivel z, hasta `n`. */
+  freeSpotsNear(cx: number, cy: number, z: number, n: number): number[] {
+    const m = this.map;
+    const out: number[] = [];
+    for (let r = 0; out.length < n && r < Math.max(m.w, m.h); r++)
+      for (let y = cy - r; y <= cy + r && out.length < n; y++)
+        for (let x = cx - r; x <= cx + r && out.length < n; x++) {
+          if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== r || !m.inBounds(x, y, z)) continue;
+          const i = m.idx(x, y, z);
+          if (m.walkable(i)) out.push(i);
+        }
+    return out;
+  }
+
+  /** Flujo de azar determinista con nombre estable (se crea la primera vez). */
+  stream(name: string): Rng {
+    let r = this.rngs.get(name);
+    if (!r) {
+      r = new Rng(this.seed, name);
+      this.rngs.set(name, r);
+    }
+    return r;
   }
 
   spawn(pos: number, tier: Tier = Tier.Detailed): number {
@@ -84,7 +107,7 @@ export class Sim {
       for (let x = Math.max(0, Math.min(x0, x1)); x <= Math.min(m.w - 1, Math.max(x0, x1)); x++) {
         const i = m.idx(x, y, z);
         if (mark === Mark.None) m.marks[i] = Mark.None;
-        else if (mark === Mark.Stair && m.tiles[i] !== Tile.Water && m.tiles[i] !== Tile.Stair) m.marks[i] = Mark.Stair;
+        else if (mark === Mark.Stair && (m.tiles[i] === Tile.Open || TILE_INFO[m.tiles[i]].digTime > 0)) m.marks[i] = Mark.Stair;
         else if (TILE_INFO[m.tiles[i]].digTime > 0) m.marks[i] = mark;
       }
   }

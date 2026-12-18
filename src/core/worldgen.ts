@@ -7,7 +7,7 @@ import { rng } from "./rng";
  */
 export function generateMap(w: number, h: number, d: number, seed: number): GameMap {
   const m = new GameMap(w, h, d);
-  const r = rng(seed);
+  const r = rng(seed, "terreno");
   for (let z = 0; z < d; z++) {
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {

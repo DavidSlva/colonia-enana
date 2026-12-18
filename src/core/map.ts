@@ -70,7 +70,8 @@ export class GameMap {
   }
   setTile(i: number, t: Tile): void {
     const was = this.walkable(i);
+    const old = this.tiles[i];
     this.tiles[i] = t;
-    if (was !== this.walkable(i) || t === Tile.Stair) this.version++;
+    if (was !== this.walkable(i) || t === Tile.Stair || old === Tile.Stair) this.version++;
   }
 }

@@ -63,9 +63,9 @@ export class Agents {
 
   remove(id: number): void {
     if (this.tier[id] === Tier.Free) return;
+    if (this.activity[id] !== Activity.Dead) this.alive--; // los muertos ya se descontaron al morir
     this.tier[id] = Tier.Free;
     this.job[id] = -1;
-    this.alive--;
     this.freeList.push(id);
   }
 

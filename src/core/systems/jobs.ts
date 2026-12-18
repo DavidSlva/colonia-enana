@@ -1,0 +1,107 @@
+/**
+ * Tablero de trabajos: alta desde las marcas del mapa, validación, cancelación y
+ * finalización (excavar / escalera) con sus recursos.
+ */
+import { GameMap, Tile, TILE_INFO, Mark } from "../map";
+import { Activity } from "../agents";
+import type { Sim } from "../sim";
+import type { SystemsState } from "./state";
+import { FUNGUS_FOOD } from "./tuning";
+
+/** ¿Puede trabajarse la casilla `target` estando parado en `pos`? */
+export function canWorkFrom(map: GameMap, pos: number, target: number, kind: number): boolean {
+  const W = map.w;
+  const plane = W * map.h;
+  const d = target - pos;
+  if (d === 1 || d === -1) return Math.floor(pos / W) === Math.floor(target / W);
+  if (d === W || d === -W) return Math.floor(pos / plane) === Math.floor(target / plane);
+  if (kind === Mark.Stair && (d === plane || d === -plane)) return map.tiles[pos] === Tile.Stair;
+  return false;
+}
+
+/** Suelta el trabajo del colono (sin borrarlo del tablero). */
+export function releaseJob(sim: Sim, st: SystemsState, a: number): void {
+  const ag = sim.agents;
+  const id = ag.job[a];
+  if (id >= 0) {
+    if (st.jobs.claim[id] === a) st.jobs.unclaim(id);
+    ag.job[a] = -1;
+  }
+  ag.progress[a] = 0;
+}
+
+/** Cancela un trabajo: lo borra y deja al colono que lo tenía libre y sin camino. */
+export function cancelJob(sim: Sim, st: SystemsState, id: number): void {
+  const a = st.jobs.claim[id];
+  if (a >= 0 && sim.agents.job[a] === id) {
+    sim.agents.job[a] = -1;
+    sim.agents.progress[a] = 0;
+    st.extra.clearPath(a);
+    if (sim.agents.activity[a] === Activity.Working || sim.agents.activity[a] === Activity.Walking)
+      sim.agents.activity[a] = Activity.Idle;
+  }
+  st.jobs.remove(id);
+}
+
+/** Barre una fracción del mapa buscando marcas nuevas (o inválidas). Cada tick. */
+export function scanMarks(sim: Sim, st: SystemsState, slices: number): void {
+  const m = sim.map;
+  const marks = m.marks;
+  const jobAt = st.jobs.jobAt;
+  const per = Math.ceil(m.size / slices);
+  const from = st.markSlice * per;
+  const to = Math.min(m.size, from + per);
+  st.markSlice = (st.markSlice + 1) % slices;
+  for (let i = from; i < to; i++) {
+    const mk = marks[i];
+    if (mk === 0 || jobAt[i] >= 0) continue;
+    if (validMark(m, i, mk)) st.jobs.create(i, mk);
+    else marks[i] = Mark.None;
+  }
+}
+
+/** ¿La marca describe un trabajo realizable sobre la casilla actual? */
+export function validMark(m: GameMap, i: number, mark: number): boolean {
+  const t = m.tiles[i];
+  const info = TILE_INFO[t];
+  if (mark === Mark.Dig) return info.solid && info.digTime > 0;
+  if (mark === Mark.Stair) return info.solid ? info.digTime > 0 : t === Tile.Open;
+  return false;
+}
+
+/** Cancela los trabajos cuya marca se quitó o cambió, o que ya no tienen sentido. */
+export function validateJobs(sim: Sim, st: SystemsState): void {
+  const jobs = st.jobs;
+  const m = sim.map;
+  for (let id = 0; id < jobs.high; id++) {
+    const i = jobs.target[id];
+    if (i < 0) continue;
+    const mk = m.marks[i];
+    if (mk !== jobs.kind[id]) cancelJob(sim, st, id);
+    else if (!validMark(m, i, mk)) {
+      m.marks[i] = Mark.None;
+      cancelJob(sim, st, id);
+    }
+  }
+}
+
+/** Termina el trabajo `id` hecho por el colono `a`. */
+export function completeJob(sim: Sim, st: SystemsState, id: number, a: number): void {
+  const m = sim.map;
+  const i = st.jobs.target[id];
+  const t = m.tiles[i];
+  const kind = st.jobs.kind[id];
+  m.setTile(i, kind === Mark.Stair ? Tile.Stair : Tile.Open);
+  m.marks[i] = Mark.None;
+  if (TILE_INFO[t].solid) {
+    if (t === Tile.Rock) sim.stock.stone++;
+    else if (t === Tile.Ore) {
+      sim.stock.ore++;
+      sim.say("¡Se encontró mineral!");
+    } else if (t === Tile.Fungus) sim.stock.food += FUNGUS_FOOD;
+  }
+  st.jobs.remove(id);
+  st.jobs.gen++;
+  sim.agents.job[a] = -1;
+  sim.agents.progress[a] = 0;
+}

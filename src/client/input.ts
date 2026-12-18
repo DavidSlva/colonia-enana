@@ -1,0 +1,138 @@
+/**
+ * Gestos táctiles sobre el mapa:
+ * - Un dedo con herramienta de órdenes: pinta un rectángulo (vista previa al arrastrar, se confirma al soltar).
+ * - Un dedo con "Mover": desplaza la cámara.
+ * - Dos dedos: desplazan y hacen zoom (pellizco). Si aparece un segundo dedo mientras se pinta,
+ *   la selección se cancela (el primer dedo casi siempre llega un poco antes).
+ * - Ratón: rueda para zoom, arrastre con botón derecho o central para mover.
+ */
+import { type Camera, pan, zoomAt, screenToTile, clampCamera } from "./camera";
+
+export type Tool = "pan" | "dig" | "stair" | "farm" | "cancel";
+
+export interface Rect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export interface InputHandlers {
+  tool(): Tool;
+  mapSize(): { w: number; h: number } | null;
+  /** Rectángulo en curso (null = sin selección). */
+  preview(r: Rect | null): void;
+  commit(r: Rect): void;
+  changed(): void;
+}
+
+interface Pt {
+  x: number;
+  y: number;
+}
+
+export function attachInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHandlers): void {
+  const pts = new Map<number, Pt>();
+  let mode: "none" | "paint" | "pan" | "multi" | "done" = "none";
+  let sel: Rect | null = null;
+  let lastMid: Pt = { x: 0, y: 0 };
+  let lastDist = 0;
+
+  const local = (e: PointerEvent | WheelEvent): Pt => {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const tileAt = (p: Pt) => {
+    const t = screenToTile(cam, p.x, p.y);
+    return { x: Math.floor(t.x), y: Math.floor(t.y) };
+  };
+  const midDist = () => {
+    const [a, b] = [...pts.values()];
+    return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+  const clamp = () => {
+    const m = h.mapSize();
+    if (m) clampCamera(cam, m.w, m.h);
+  };
+  const cancelSel = () => {
+    if (sel) h.preview(null);
+    sel = null;
+  };
+
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    const p = local(e);
+    pts.set(e.pointerId, p);
+    if (pts.size === 1) {
+      const tool = h.tool();
+      if (e.pointerType === "mouse" && e.button !== 0) mode = "pan";
+      else if (tool === "pan") mode = "pan";
+      else {
+        mode = "paint";
+        const t = tileAt(p);
+        sel = { x0: t.x, y0: t.y, x1: t.x, y1: t.y };
+        h.preview(sel);
+      }
+    } else if (pts.size === 2) {
+      cancelSel();
+      mode = "multi";
+      const md = midDist();
+      lastMid = md.mid;
+      lastDist = md.dist;
+    }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!pts.has(e.pointerId)) return;
+    const prev = pts.get(e.pointerId)!;
+    const p = local(e);
+    pts.set(e.pointerId, p);
+    if (mode === "paint" && sel) {
+      const t = tileAt(p);
+      if (t.x !== sel.x1 || t.y !== sel.y1) {
+        sel = { ...sel, x1: t.x, y1: t.y };
+        h.preview(sel);
+      }
+    } else if (mode === "pan") {
+      pan(cam, p.x - prev.x, p.y - prev.y);
+      clamp();
+      h.changed();
+    } else if (mode === "multi" && pts.size >= 2) {
+      const md = midDist();
+      pan(cam, md.mid.x - lastMid.x, md.mid.y - lastMid.y);
+      if (lastDist > 10 && md.dist > 10) zoomAt(cam, md.dist / lastDist, md.mid.x, md.mid.y);
+      clamp();
+      lastMid = md.mid;
+      lastDist = md.dist;
+      h.changed();
+    }
+  });
+
+  const end = (e: PointerEvent) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (mode === "paint" && sel && e.type === "pointerup") {
+      const r = sel;
+      cancelSel();
+      h.commit(r);
+    } else cancelSel();
+    // Tras un gesto de dos dedos, el dedo que queda no pinta: se espera a soltar todos.
+    mode = pts.size === 0 ? "none" : "done";
+  };
+  canvas.addEventListener("pointerup", end);
+  canvas.addEventListener("pointercancel", end);
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const p = local(e);
+      zoomAt(cam, Math.exp(-e.deltaY * 0.0015), p.x, p.y);
+      clamp();
+      h.changed();
+    },
+    { passive: false },
+  );
+}

@@ -1,0 +1,196 @@
+/**
+ * Asignación de trabajos (cada ASSIGN_PERIOD ticks, round-robin sobre los colonos N0 ociosos).
+ *
+ * Por pasada se examinan como máximo ASSIGN_SCAN colonos y se hacen como máximo ASSIGN_SEARCHES
+ * búsquedas `nearest` acotadas a ASSIGN_MAX_NODES nodos. La meta de la búsqueda es una casilla
+ * caminable desde la que se puede trabajar un trabajo libre (vecino en el mismo nivel, o la escalera
+ * justo encima/debajo para trabajos de escalera).
+ *
+ * La búsqueda acotada ofrece cualquier trabajo libre (también los que están en back-off: es barata y
+ * así un trabajo que se volvió accesible se toma enseguida). Si no encuentra nada, se sondea un trabajo libre cualquiera con `reachable()`
+ * (O(1) en la versión final de caminos) antes de pedir un camino completo; si es inalcanzable, el
+ * trabajo queda en espera (back-off exponencial) y no se reintenta en cada tick. El colono que no
+ * encontró nada también espera (back-off exponencial; si el tablero cambia, solo la espera base) y,
+ * mientras, a veces deambula.
+ */
+import { Activity, Tier } from "../agents";
+import { Mark, Tile } from "../map";
+import type { Sim } from "../sim";
+import type { PathFinder } from "../path";
+import type { Rng } from "../rng";
+import type { SystemsState } from "./state";
+import {
+  ASSIGN_SCAN,
+  ASSIGN_SEARCHES,
+  ASSIGN_MAX_NODES,
+  ASSIGN_PROBES,
+  AGENT_BACKOFF_TICKS,
+  WANDER_PERCENT,
+} from "./tuning";
+
+/** Trabajos del pool que mira un sondeo como máximo. */
+const PROBE_SCAN = 64;
+
+export class Assigner {
+  private tick = 0;
+  /** Trabajo encontrado por la última llamada a `goal` que devolvió true. */
+  private found = -1;
+  private probeCursor = 0;
+  private readonly one = new Int32Array(1);
+  private readonly rng: Rng;
+  /** Meta para PathFinder.nearest: creada una sola vez (sin cierres por búsqueda). */
+  readonly goal: (i: number) => boolean;
+
+  constructor(private readonly sim: Sim, private readonly st: SystemsState, private readonly pf: PathFinder) {
+    this.rng = sim.stream("trabajos");
+    const m = sim.map;
+    const W = m.w;
+    const H = m.h;
+    const plane = W * H;
+    const size = m.size;
+    const tiles = m.tiles;
+    const jobs = st.jobs;
+    const self = this;
+    const check = (j: number, stairOnly: boolean): boolean => {
+      const id = jobs.jobAt[j];
+      if (id < 0 || !jobs.free(id)) return false;
+      if (stairOnly && jobs.kind[id] !== Mark.Stair) return false;
+      self.found = id;
+      return true;
+    };
+    this.goal = (i: number): boolean => {
+      const x = i % W;
+      const y = ((i - x) / W) % H;
+      if (x > 0 && check(i - 1, false)) return true;
+      if (x < W - 1 && check(i + 1, false)) return true;
+      if (y > 0 && check(i - W, false)) return true;
+      if (y < H - 1 && check(i + W, false)) return true;
+      if (tiles[i] === Tile.Stair) {
+        if (i >= plane && check(i - plane, true)) return true;
+        if (i + plane < size && check(i + plane, true)) return true;
+      }
+      return false;
+    };
+  }
+
+  private claim(a: number, id: number, p: Int32Array, goal: number): void {
+    const ag = this.sim.agents;
+    const ex = this.st.extra;
+    this.st.jobs.setClaim(id, a);
+    ag.job[a] = id;
+    ag.progress[a] = 0;
+    ex.setPath(a, p, goal);
+    ex.searchFails[a] = 0;
+    ag.activity[a] = p.length > 0 ? Activity.Walking : Activity.Idle;
+  }
+
+  /** Casilla caminable desde la que se puede trabajar el trabajo, o -1. */
+  private access(id: number): number {
+    const m = this.sim.map;
+    const W = m.w;
+    const plane = W * m.h;
+    const t = this.st.jobs.target[id];
+    const x = t % W;
+    const y = ((t - x) / W) % m.h;
+    if (x > 0 && m.walkable(t - 1)) return t - 1;
+    if (x < m.w - 1 && m.walkable(t + 1)) return t + 1;
+    if (y > 0 && m.walkable(t - W)) return t - W;
+    if (y < m.h - 1 && m.walkable(t + W)) return t + W;
+    if (this.st.jobs.kind[id] === Mark.Stair) {
+      if (t >= plane && m.tiles[t - plane] === Tile.Stair) return t - plane;
+      if (t + plane < m.size && m.tiles[t + plane] === Tile.Stair) return t + plane;
+    }
+    return -1;
+  }
+
+  /** Sondea trabajos libres lejanos con reachable(); true si asignó uno. */
+  private probe(a: number): boolean {
+    const jobs = this.st.jobs;
+    const from = this.sim.agents.pos[a];
+    const n = jobs.high;
+    if (n === 0) return false;
+    for (let k = 0; k < PROBE_SCAN && k < n; k++) {
+      const id = this.probeCursor;
+      this.probeCursor = (this.probeCursor + 1) % n;
+      if (jobs.target[id] < 0 || !jobs.available(id, this.tick)) continue;
+      const acc = this.access(id);
+      if (acc < 0) {
+        jobs.backoff(id, this.tick); // encerrado: sin casilla desde donde trabajarlo
+        continue;
+      }
+      // Un solo sondeo caro por llamada.
+      if (this.pf.reachable(from, acc)) {
+        const p = acc === from ? new Int32Array(0) : this.pf.path(from, acc);
+        if (p) {
+          this.claim(a, id, p, acc);
+          return true;
+        }
+      }
+      jobs.backoff(id, this.tick);
+      return false;
+    }
+    return false;
+  }
+
+  private wander(a: number): void {
+    if (this.rng.int(100) >= WANDER_PERCENT) return;
+    const m = this.sim.map;
+    const pos = this.sim.agents.pos[a];
+    const W = m.w;
+    const x = pos % W;
+    const y = ((pos - x) / W) % m.h;
+    let n = -1;
+    switch (this.rng.int(4)) {
+      case 0: if (x > 0) n = pos - 1; break;
+      case 1: if (x < W - 1) n = pos + 1; break;
+      case 2: if (y > 0) n = pos - W; break;
+      default: if (y < m.h - 1) n = pos + W;
+    }
+    if (n < 0 || !m.walkable(n)) return;
+    this.one[0] = n;
+    this.st.extra.setPath(a, this.one, n);
+  }
+
+  run(): void {
+    const sim = this.sim;
+    const ag = sim.agents;
+    const ex = this.st.extra;
+    const jobs = this.st.jobs;
+    const n = ag.count;
+    if (n === 0) return;
+    this.tick = sim.tick;
+    let searches = 0;
+    let probes = 0;
+    const scan = Math.min(n, ASSIGN_SCAN);
+    for (let k = 0; k < scan; k++) {
+      const a = this.st.assignCursor % n;
+      this.st.assignCursor = a + 1;
+      if (ag.tier[a] !== Tier.Detailed || ag.activity[a] !== Activity.Idle) continue;
+      if (ag.job[a] >= 0 || ex.hasPath(a)) continue;
+      // Espera tras fallar; si el tablero cambió desde el fallo, solo la espera base.
+      if (ex.nextSearch[a] > this.tick && (ex.failGen[a] === jobs.gen || this.tick < ex.failTick[a] + AGENT_BACKOFF_TICKS))
+        continue;
+      if (jobs.open > 0) {
+        if (searches >= ASSIGN_SEARCHES) continue; // sin presupuesto: espera a la próxima pasada
+        searches++;
+        this.found = -1;
+        const pos = ag.pos[a];
+        const p = this.pf.nearest(pos, this.goal, ASSIGN_MAX_NODES);
+        if (p && this.found >= 0) {
+          this.claim(a, this.found, p, p.length ? p[p.length - 1] : pos);
+          continue;
+        }
+        if (probes < ASSIGN_PROBES) {
+          probes++;
+          if (this.probe(a)) continue;
+        }
+        const f = Math.min(ex.searchFails[a], 3);
+        ex.nextSearch[a] = this.tick + AGENT_BACKOFF_TICKS * (1 << f);
+        ex.failTick[a] = this.tick;
+        ex.failGen[a] = jobs.gen;
+        if (ex.searchFails[a] < 255) ex.searchFails[a]++;
+      }
+      this.wander(a);
+    }
+  }
+}
