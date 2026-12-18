@@ -96,6 +96,11 @@ export type Command =
   | { type: "brasa"; pos: number; luz: boolean; todas?: boolean }
   /** Fase 6b: marca el camino más corto desde los enanos hasta el agua viva más cercana (systems/agua.ts). */
   | { type: "water_path" }
+  /**
+   * Fase 7c (src/core/comercio): "otra" propuesta en la carta `card`; tratar de "nueva" con el clan acampado `clan`;
+   * poner (`on`) o sacar la categoría `cat` de la lista Nunca; "mover" la piedra del trato a `to` (índice 3D) o "noaqui".
+   */
+  | { type: "trato"; act: "otra" | "nueva" | "nunca" | "mover" | "noaqui"; card?: number; clan?: number; cat?: number; on?: boolean; to?: number }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
   | SaberCommand;
 

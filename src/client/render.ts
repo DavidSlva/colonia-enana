@@ -20,6 +20,7 @@ import {
 } from "../core/protocol";
 import { type Camera } from "./camera";
 import type { VisitorCamp } from "../core/protocol";
+import { drawPiedra, drawManta, enCamino } from "./trato-draw";
 import {
   type TileAtlas, type IconName, type Season, Kind, VARIANTS, ICON_SIZE, UI,
   buildAtlas, buildIconAtlas, DwarfCache, terrainPalette, kindOf, tileMask, variantOf, flatColor, ambient, dwarfLook, toHex,
@@ -64,6 +65,8 @@ export interface Overlay {
   waterState?: Uint8Array | null;
   /** REV4-11: visitantes acampados en la ladera (se dibujan solo en la superficie). */
   visitors?: VisitorCamp[] | null;
+  /** Fase 7c: la piedra del trato (superficie); estado 0 = fantasma. */
+  piedra?: { x: number; y: number; estado: number } | null;
   /** Fase 6e: brillo de primera vez sobre una casilla del nivel z (mientras el tick de la foto sea menor que `until`). */
   brillo?: { x: number; y: number; z: number; until: number } | null;
   /** Sacudida de la cámara en px CSS (src/feel). */
@@ -931,6 +934,8 @@ export class Renderer {
     if (sel) this.drawSelection(sel);
 
     if (this.drawBeasts(tx0, ty0, tx1, ty1, ov, far)) life = true;
+    const pd = s.z === 0 ? ov.piedra : null;
+    if (pd && !far && pd.x >= tx0 - 1 && pd.x <= tx1 && pd.y >= ty0 - 1 && pd.y <= ty1) drawPiedra(this.ctx, ox + pd.x * ts, oy + pd.y * ts, ts, pd.estado === 0);
     if (s.z === 0 && ov.visitors?.length && this.drawVisitors(ov.visitors, tx0, ty0, tx1, ty1, ov, far)) life = true;
     this.lifeVisible = life;
     if (far) this.drawDots(tx0, ty0, tx1, ty1);
@@ -1074,11 +1079,19 @@ export class Renderer {
     const inView = (x: number, y: number) => x >= tx0 - 1 && x <= tx1 && y >= ty0 - 1 && y <= ty1;
     const frame = dwarfFrame(ov.time + 70);
     let any = false;
+    const tick = this.snap?.tick ?? 0;
     for (const v of list) {
       const [tx, ty] = v.tent;
       const trader = v.kind === "comerciantes";
       const cloth = trader ? "#c9873a" : "#6f8fb0";
-      if (inView(tx, ty)) {
+      // Fase 7c: llegan caminando desde el borde y se van igual; la tienda y la manta están mientras acampan.
+      const camino = enCamino(tick, v.arrived, v.leaves);
+      const from = v.from;
+      if (camino >= 1 && v.manta && v.goods && !far && inView(v.manta[0], v.manta[1])) {
+        any = true;
+        drawManta(ctx, ox + v.manta[0] * ts, oy + v.manta[1] * ts, ts, v.goods, "#a0442e");
+      }
+      if (camino >= 1 && inView(tx, ty)) {
         any = true;
         const px = ox + tx * ts, py = oy + ty * ts;
         // Tienda: triángulo con borde oscuro, abertura y banderín (forma, no solo color).
@@ -1112,7 +1125,11 @@ export class Renderer {
       }
       if (far) continue;
       for (let k = 0; k + 1 < v.people.length; k += 2) {
-        const x = v.people[k], y = v.people[k + 1];
+        let x = v.people[k], y = v.people[k + 1];
+        if (camino < 1 && from) {
+          x = from[0] + (x - from[0]) * camino;
+          y = from[1] + (y - from[1]) * camino;
+        }
         if (!inView(x, y)) continue;
         any = true;
         const px = ox + x * ts, py = oy + y * ts;

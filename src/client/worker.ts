@@ -40,6 +40,7 @@ import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
 import { TILE_INFO } from "../core/map";
 import { Geology } from "../core/world";
+import { comercioOf } from "../core/comercio";
 import type { PathFinder } from "../core/path";
 import type { PlacePressure, TileMsg, DeepInfo, DangerInfo, VisitorCamp, PersonMsg } from "../core/protocol";
 import { relacionLabel } from "../content/mundo";
@@ -669,6 +670,20 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "obra", pos: msg.pos, act: msg.act, ...(msg.act === "mover" ? { to: msg.to } : {}) });
       afterCommand();
       break;
+    case "trato":
+      // Fase 7c: Otra propuesta, tratar otra vez, lista Nunca y la piedra del trato (lo valida src/core/comercio).
+      if (!sim || !["otra", "nueva", "nunca", "mover", "noaqui"].includes(msg.act)) break;
+      if (msg.act === "mover" && !(Number.isInteger(msg.to) && msg.to! >= 0 && msg.to! < sim.map.size)) break;
+      sim.apply({
+        type: "trato",
+        act: msg.act,
+        ...(Number.isInteger(msg.card) ? { card: msg.card } : {}),
+        ...(Number.isInteger(msg.clan) ? { clan: msg.clan } : {}),
+        ...(Number.isInteger(msg.cat) ? { cat: msg.cat, on: !!msg.on } : {}),
+        ...(msg.act === "mover" ? { to: msg.to } : {}),
+      });
+      afterCommand();
+      break;
     case "autonomia":
       // Fase 6a: "¿Cuánto hacen solos?" (lo valida systems/obras.ts).
       if (!sim || !Number.isInteger(msg.nivel)) break;
@@ -721,6 +736,25 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       }
       dirty = true;
       lastSnap = 0;
+      break;
+    }
+    case "demo_trato": {
+      // Solo con `?demo=trato` (main.ts): llegan comerciantes del clan más cercano ya. No es parte del juego.
+      const co = sim ? comercioOf(sim) : undefined;
+      if (!sim || !co) break;
+      sim.stock.stone += 80;
+      const sa = stoneAgeOf(sim);
+      if (sa) {
+        sa.tools += 3;
+        sa.fuel += 40;
+      }
+      const w = co.world;
+      const clan = w.world.clans.filter((k) => !w.gone[k.id]).sort((a, b) => w.distance(a) - w.distance(b) || a.id - b.id)[0];
+      if (!clan) break;
+      const v = { c: clan.id, k: 0, n: 3, a: sim.tick, l: sim.tick + 4 * TICKS_PER_DAY, card: -1, o: [0, 0, 0, 0] as [number, number, number, number] };
+      w.visitors.push(v);
+      v.card = co.llegan(v, clan, 4, w.regionName(clan.x, clan.y));
+      afterCommand();
       break;
     }
     case "demo_obras": {
@@ -943,6 +977,7 @@ function slowInfo(): SlowInfo {
     deep: deepInfo(),
     danger: dangerInfo(),
     visitors: visitorCamps(),
+    trato: comercioOf(sim!)?.slow() ?? null,
     thirst: aguaOf(s)?.thirstView() ?? null,
     obras: obrasSlow(),
     saberVe: { cuenta: s.saber?.unlocked("conteo") === true, brasa: s.saber?.unlocked("fuego_lento") === true, lunas: s.saber?.unlocked("calendario") === true },
@@ -957,7 +992,7 @@ function obrasSlow(): SlowInfo["obras"] {
 
 // --- REV4-11: los visitantes acampan en la ladera (z = 0), al borde del campamento y del lado de su clan ---
 /** Lugar elegido para cada visita (clan:llegada): no se mueve mientras dura, aunque cambien las casillas. */
-let campCache: { sim: Sim | null; camps: Map<string, { tent: [number, number]; people: number[] }> } = { sim: null, camps: new Map() };
+let campCache: { sim: Sim | null; camps: Map<string, { tent: [number, number]; people: number[]; manta?: [number, number]; from?: [number, number] }> } = { sim: null, camps: new Map() };
 
 function visitorCamps(): VisitorCamp[] {
   const s = sim!;
@@ -980,10 +1015,17 @@ function visitorCamps(): VisitorCamp[] {
     let camp = campCache.camps.get(key);
     if (!camp) {
       // Hacia el clan, a 7 casillas del centro (el borde del campamento de worldgen.ts); si está ocupado, la casilla libre más cercana.
+      // Fase 7c: con la piedra del trato, acampan a su lado (a dos casillas) y tienden la manta junto a ella.
       const clan = mod.world.clans[v.c];
       let dx = Math.sign(clan.x - mod.x), dy = Math.sign(clan.y - mod.y);
       if (!dx && !dy) dx = 1;
-      const cx = (m.w >> 1) + dx * 7, cy = (m.h >> 1) + dy * 7;
+      const piedra = comercioOf(s)?.piedra;
+      const px = piedra ? m.xOf(piedra.pos) : -1, py = piedra ? m.yOf(piedra.pos) : -1;
+      if (piedra) {
+        used.add(py * m.w + px);
+        for (let yy = py - 1; yy <= py + 1; yy++) for (let xx = px - 1; xx <= px + 1; xx++) used.add(yy * m.w + xx);
+      }
+      const cx = piedra ? px + dx * 2 : (m.w >> 1) + dx * 7, cy = piedra ? py + dy * 2 : (m.h >> 1) + dy * 7;
       let tent: [number, number] | null = null;
       for (let r = 0; r <= 6 && !tent; r++)
         for (let yy = cy - r; yy <= cy + r && !tent; yy++)
@@ -1000,11 +1042,26 @@ function visitorCamps(): VisitorCamp[] {
         used.add(y * m.w + x);
         people.push(x, y);
       }
-      camp = { tent, people };
+      // La manta, al pie de la piedra; llegan por el borde del lado de su clan.
+      const manta: [number, number] | undefined = piedra && v.k === 0 ? [px, py + 1] : undefined;
+      const from: [number, number] = [Math.max(0, Math.min(m.w - 1, (m.w >> 1) + dx * (m.w >> 1))), Math.max(0, Math.min(m.h - 1, (m.h >> 1) + dy * (m.h >> 1)))];
+      camp = { tent, people, manta, from };
       campCache.camps.set(key, camp);
     }
     const clan = mod.world.clans[v.c];
-    out.push({ clan: clan.id, name: clan.name, kind: v.k === 0 /* comerciantes (world/index.ts) */ ? "comerciantes" : "viajeros", card: v.card, tent: camp.tent, people: camp.people });
+    const co = comercioOf(s);
+    out.push({
+      clan: clan.id,
+      name: clan.name,
+      kind: v.k === 0 /* comerciantes (world/index.ts) */ ? "comerciantes" : "viajeros",
+      card: v.card,
+      tent: camp.tent,
+      people: camp.people,
+      arrived: v.a,
+      leaves: v.l,
+      ...(camp.from ? { from: camp.from } : {}),
+      ...(camp.manta && co ? { manta: camp.manta, goods: co.mantas(v.c) } : {}),
+    });
   }
   for (const k of [...campCache.camps.keys()]) if (!alive.has(k)) campCache.camps.delete(k);
   return out;
@@ -1535,6 +1592,8 @@ function uiCard(c: EventCard): UICard {
     out.donde = { x: m.xOf(c.lugar), y: m.yOf(c.lugar), z: m.zOf(c.lugar) };
   }
   if (c.pie === "autonomia") out.autonomia = obrasOf(sim!)?.autonomia ?? 1;
+  const tv = c.options.length && c.source === "mundo:comerciantes" ? comercioOf(sim!)?.vista(c.id) : null;
+  if (tv) out.trato = tv;
   if (c.options.length && c.source?.startsWith("era_crisis")) {
     const notes = crisisOptionNotes(c.source, c.options.length, erasOf(sim!)?.view().meters);
     if (notes) out.optionNotes = notes;

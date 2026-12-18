@@ -44,6 +44,8 @@ import { WorldMap, siteCardHtml, worldGameHtml, clanCardHtml, placeStoreHtml } f
 import type { SiteEval, SiteSuggestion } from "./core/world";
 import type { WorldMsg, WorldPick, ClanMembers, TileMsg } from "./core/protocol";
 import { tileCardHtml, dangerStoreHtml, cavernCardHtml } from "./client/place-ui";
+import { renderTrato, tratoStoreHtml, bindTratoStore, piedraEn, piedraCardHtml } from "./client/trato-ui";
+import { NUNCA, PIEDRA } from "./content/comercio";
 import type { SaberData, Candidate, MomentoMsg } from "./core/protocol";
 import { autonomiaHtml, autonomiaIcon } from "./client/obras-ui";
 import { AUTONOMIA, AUTONOMIA_TITULO, PROPUESTA_TALLADO } from "./content/obras";
@@ -734,6 +736,15 @@ function onMapTap(sx: number, sy: number): void {
   const i = y * snap.w + x;
   const pos = (viewZ * snap.h + y) * snap.w + x;
   // Fase 6a: "Mover" de la carta del rincón de tallado: el próximo toque dice dónde (la barra dice si no sirve).
+  // Fase 7c: "Mover" la piedra del trato: el próximo toque dice dónde.
+  if (moverPiedra) {
+    moverPiedra = false;
+    if (inside && viewZ === 0) {
+      send({ type: "trato", act: "mover", to: pos });
+      feedback.emit("ui.tap", {});
+    }
+    return;
+  }
   if (moverObra !== null) {
     const from = moverObra;
     setMoverObra(null);
@@ -761,6 +772,7 @@ function onMapTap(sx: number, sy: number): void {
     // Animales y hogueras (fase 3): tocar abre su tarjeta.
     const an = animalNear(snap, t.x, t.y, Math.max(0.6, 26 / cam.tile));
     if (an) return openAnimal(an);
+    if (inside && piedraEn(slow, x, y, viewZ)) return openPiedra();
     const vis = viewZ === 0 ? visitorNear(t.x, t.y, Math.max(0.7, 26 / cam.tile)) : null;
     if (vis) return openVisitor(vis);
     if (inside && hearthAt(snap, x, y)) return openHearth(x, y);
@@ -778,6 +790,42 @@ function onMapTap(sx: number, sy: number): void {
   }
   if (hit === null && selected !== null) select(null);
   else if (hit === null && tool === "select" && inside) tileInfo(i);
+}
+
+/** Fase 7c: el próximo toque en el mapa mueve la piedra del trato. */
+let moverPiedra = false;
+/** Fase 7c: la tarjeta de la piedra del trato (qué es, por qué ahí, quién acampa; Tratar, Mover, No aquí). */
+function openPiedra(): void {
+  const t = slow?.trato;
+  if (!t?.piedra) return;
+  feedback.emit("ui.tap", {});
+  closeDialogs();
+  thing = null;
+  thingBody.innerHTML = piedraCardHtml(t);
+  thingBody.querySelector<HTMLButtonElement>("[data-tr-mover]")?.addEventListener("click", () => {
+    dlgThing.close();
+    moverPiedra = true;
+    toast("Toca dónde va la piedra del trato.");
+  });
+  thingBody.querySelector<HTMLButtonElement>("[data-tr-noaqui]")?.addEventListener("click", () => {
+    dlgThing.close();
+    send({ type: "trato", act: "noaqui" });
+    toast(PIEDRA.noaqui);
+  });
+  thingBody.querySelectorAll<HTMLButtonElement>("[data-tr-card]").forEach((b) =>
+    b.addEventListener("click", () => {
+      dlgThing.close();
+      openCardById(Number(b.dataset.trCard));
+    }),
+  );
+  thingBody.querySelectorAll<HTMLButtonElement>("[data-tr-nueva]").forEach((b) =>
+    b.addEventListener("click", () => {
+      dlgThing.close();
+      send({ type: "trato", act: "nueva", clan: Number(b.dataset.trNueva) });
+      toast("La voz del trato arma otra propuesta.");
+    }),
+  );
+  dlgThing.showModal();
 }
 
 /** REV4-11: visita cuya tienda o figura está a `r` casillas o menos del punto tocado. */
@@ -1115,6 +1163,28 @@ function showCard(): void {
   if (gone !== null && !graves.some((g) => g.person === gone)) send({ type: "query", what: "graves" });
   const buriedName = gone !== null ? graves.find((g) => g.person === gone)?.name ?? (/^Murió /.test(c.title) ? c.title.replace(/^Murió /, "") : null) : null;
   const buried = buriedName !== null ? gone : null;
+  // Fase 7c: la carta de trato (Damos / Recibimos, balanza y "¿Por qué este precio?").
+  const trato = (c as UICard).trato;
+  if (trato) {
+    renderTrato(cardBody, c as UICard, trato, {
+      choose: (option) => {
+        send({ type: "choose", card: c.id, option });
+        feedback.emit("ui.tap", {});
+        if (option === 1) toast("🤝 Trato hecho.");
+        shownCard = null;
+        setCards(cards.filter((k) => k.id !== c.id));
+        if (unreadCardCount(cards, readCards) > 0) showCard();
+        else dlgCard.close();
+      },
+      otra: () => {
+        feedback.emit("ui.tap", {});
+        send({ type: "trato", act: "otra", card: c.id });
+      },
+      person: () => person && openPerson(person.person),
+      world: (clan) => openWorldMap(clan),
+    }, 0, cards.length, snap ? Math.floor((snap.tick - c.tick) / TICKS_PER_DAY) : 0);
+    return;
+  }
   renderCard(
     cardBody,
     c,
@@ -1271,6 +1341,7 @@ function frame(now: number): void {
       farmWater: tool === "farm" && farmWaterZ === viewZ ? farmWater : null,
       waterState: waterStateZ === viewZ ? waterState : null,
       visitors: viewZ === 0 ? slow?.visitors : null,
+      piedra: viewZ === 0 ? slow?.trato?.piedra ?? null : null,
       brillo,
     });
     fx.drawCanvas2D(renderer.ctx, viewZ, renderer.toScreen, cam.tile);
@@ -2099,6 +2170,16 @@ function drawStore(): void {
   if (place) storeBody.insertAdjacentHTML("beforeend", `<div class="store-place">${place}</div>`);
   const danger = dangerStoreHtml(slow?.danger);
   if (danger) storeBody.insertAdjacentHTML("beforeend", `<div class="store-place">${danger}</div>`);
+  // Fase 7c: lo apartado para tratar, por qué la reserva y la lista Nunca.
+  const trato = tratoStoreHtml(slow?.trato);
+  if (trato) {
+    storeBody.insertAdjacentHTML("beforeend", `<div class="store-place">${trato}</div>`);
+    bindTratoStore(storeBody, slow?.trato, (cat, on, titulo) => {
+      feedback.emit("ui.tap", {});
+      send({ type: "trato", act: "nunca", cat, on });
+      toast(on ? NUNCA.puesto(titulo) : NUNCA.quitado(titulo));
+    });
+  }
 }
 let storeKey = "";
 function openStore(): void {
@@ -2122,7 +2203,7 @@ function onStoneSnapshot(m: Snapshot): void {
   if (thing) refreshThing();
   const st = m.slow?.stone;
   if (dlgStore.open && m.slow) {
-    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st, m.slow.winter, m.slow.growth, m.slow.mined, m.slow.pressure, m.slow.danger]);
+    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st, m.slow.winter, m.slow.growth, m.slow.mined, m.slow.pressure, m.slow.danger, m.slow.trato?.reservas]);
     if (k !== storeKey) {
       storeKey = k;
       drawStore();
@@ -2509,6 +2590,10 @@ if (new URLSearchParams(location.search).get("demo") === "vista")
 // Fase 6a: `?demo=obras` deja en la consola demoObras(caso) ("fantasma", "tallado" o "dia") para revisar las obras.
 if (new URLSearchParams(location.search).get("demo") === "obras")
   (window as unknown as { demoObras: (caso: string) => void }).demoObras = (caso) => send({ type: "demo_obras", caso });
+
+// Fase 7c: `?demo=trato` deja en la consola demoTrato(): llegan comerciantes ya, con algo apartado para tratar.
+if (new URLSearchParams(location.search).get("demo") === "trato")
+  (window as unknown as { demoTrato: () => void }).demoTrato = () => send({ type: "demo_trato" });
 
 // --- Fase 5: saber, medidores y era (src/client/saber-ui.ts, eras-ui.ts; decisión "Interfaz de la fase 5") ---
 /** `?demo=saber`: datos de ejemplo (saber-fixtures.ts) para revisar la pantalla sin jugar; en la consola, demoEra(fase, {near, low, era}). */
