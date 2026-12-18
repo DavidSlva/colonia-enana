@@ -61,6 +61,18 @@ export const JOB_JERGON = 23;
 export const JOB_NICHO = 24;
 /** Armar el rincón de tallado que se aceptó con su carta (fase 6a): parado sobre la casilla. Construcción. */
 export const JOB_TALLADO = 25;
+/**
+ * Agua viva, segunda parte (fase 6b, systems/agua-obras.ts). Números altos a propósito: otras fases agregan trabajos
+ * desde el 26 en paralelo. Los crea y valida el agua; se trabajan desde una casilla vecina.
+ *  - JOB_NASA: tender la nasa en el agua y, después, vaciarla. Agricultura (como pescar).
+ *  - JOB_POZO: cavar un nivel del pozo. Minería.
+ *  - JOB_ACEQUIA: cavar una casilla de la acequia. Minería.
+ *  - JOB_TAPAR: echar piedra y barro donde entra el agua de una filtración. Construcción.
+ */
+export const JOB_NASA = 40;
+export const JOB_POZO = 41;
+export const JOB_ACEQUIA = 42;
+export const JOB_TAPAR = 43;
 /** Distancia (Chebyshev, mismo nivel) desde la que se puede cazar: lanza o piedra con honda. */
 export const HUNT_RANGE = 3;
 
@@ -89,8 +101,8 @@ export function isMarkJob(kind: number): boolean {
 
 /** Oficio de un tipo de trabajo (marca del mapa o JOB_BURY). */
 export function skillOfMark(mark: Mark | number): number {
-  if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO) return SKILL_CONSTRUCCION;
-  if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH) return SKILL_AGRICULTURA;
+  if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO || mark === JOB_TAPAR) return SKILL_CONSTRUCCION;
+  if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH || mark === JOB_NASA) return SKILL_AGRICULTURA;
   if (mark === JOB_HUNT) return SKILL_COMBATE;
   if (mark === JOB_COOK) return SKILL_COCINA;
   if (mark === JOB_CARVE) return SKILL_ARTESANIA;

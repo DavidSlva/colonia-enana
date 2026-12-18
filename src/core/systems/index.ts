@@ -47,6 +47,7 @@ import { TICKS_PER_DAY } from "../calendar";
 import { installStoneAge, stoneAgeOf, StoneAge, STONE_BLOB } from "./stoneage";
 import { installCrew } from "./n1";
 import { installAgua, parseAguaBlob, AGUA_BLOB } from "./agua";
+import { parseAguaObrasBlob, AGUA_OBRAS_BLOB } from "./agua-obras";
 import { installObras, parseObrasBlob, OBRAS_BLOB } from "./obras";
 import { installVista, parseVistaBlob, VISTA_BLOB } from "./vista";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
@@ -181,6 +182,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[ERAS_BLOB] && opts.events !== false && opts.eras !== false) parseErasBlob(blobs[ERAS_BLOB]);
     if (blobs?.[CRONICA_BLOB]) parseCronicaBlob(blobs[CRONICA_BLOB]);
     if (blobs?.[AGUA_BLOB]) parseAguaBlob(blobs[AGUA_BLOB]);
+    if (blobs?.[AGUA_OBRAS_BLOB]) parseAguaObrasBlob(blobs[AGUA_OBRAS_BLOB]);
     if (blobs?.[OBRAS_BLOB]) parseObrasBlob(blobs[OBRAS_BLOB]);
     if (blobs?.[VISTA_BLOB]) parseVistaBlob(blobs[VISTA_BLOB]);
   } catch (err) {

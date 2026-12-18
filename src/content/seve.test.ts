@@ -12,9 +12,9 @@ import { HAND_NAMES } from "../art/dwarf";
 
 /**
  * Historial: 21 de 27 al abrir la fase 6e (18-12-2026); 17 tras las herramientas en la mano (tajada 1); 14 tras la brasa
- * dormida, la tabla de muescas y la helada por las lunas (tajada 2).
+ * dormida, la tabla de muescas y la helada por las lunas (tajada 2); 12 con el pozo y la acequia trazada (6b, segunda parte).
  */
-const DEUDA_TOPE = 14;
+const DEUDA_TOPE = 12;
 
 const deuda = () => DESCUBRIMIENTOS.filter((d) => !d.seVe?.vista?.trim());
 

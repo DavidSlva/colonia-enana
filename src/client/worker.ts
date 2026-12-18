@@ -132,6 +132,7 @@ function start(s: Sim): void {
   cavernReps = null;
   farmWaterKey = "";
   waterStateKey = "";
+  aguaObjKey = "";
   ff = null;
   idleSince.clear();
   doneSeen = eventsOf(s)?.state.done.length ?? 0;
@@ -293,10 +294,17 @@ function snapshot(): void {
     waterStateKey = wsKey;
     snap.waterState = aq ? aq.levelStates(z) : new Uint8Array(0);
   }
+  // Fase 6b, segunda parte: puestos, nasas, pozos, acequias, gotas de "Detrás hay agua", vega y limo, grietas.
+  const aoKey = aq ? `${z}|${aq.obras.version}|${aq.version}|${m.waterSeq}|${Math.floor(sim.tick / TICKS_PER_DAY)}` : "-";
+  if (aoKey !== aguaObjKey) {
+    aguaObjKey = aoKey;
+    snap.aguaObj = aq ? aq.obras.objetos(z) : new Int16Array(0);
+  }
   post(snap, [
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
     snap.fauna!.buffer, snap.hearths!.buffer, ...(snap.obras ? [snap.obras.buffer] : []), ...(snap.noObras ? [snap.noObras.buffer] : []), ...(snap.mats ? [snap.mats.buffer] : []), ...(snap.farmWater ? [snap.farmWater.buffer] : []),
     ...(snap.waterState ? [snap.waterState.buffer] : []),
+    ...(snap.aguaObj ? [snap.aguaObj.buffer] : []),
     ...(snap.vista ? [snap.vista.buffer] : []),
   ]);
   dirty = false;
@@ -602,7 +610,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       snapshotSoon();
       break;
     case "designate":
-      sim?.apply({ type: "designate", x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z, mark: msg.mark as Mark });
+      sim?.apply({ type: "designate", x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z, mark: msg.mark as Mark, ...(msg.wet ? { wet: true } : {}) });
       snapshotSoon();
       break;
     case "farm":
@@ -658,6 +666,18 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
     case "fish":
       if (!sim || ![msg.x, msg.y, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x, msg.y, msg.z)) break;
       sim.apply({ type: "fish", x: msg.x, y: msg.y, z: msg.z, on: !!msg.on });
+      afterCommand();
+      break;
+    case "agua":
+      // Fase 6b, segunda parte (systems/agua-obras.ts): nasa, pozo, picar con agua detrás, tapar, quitar acequia.
+      if (!sim || ![msg.x, msg.y, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x, msg.y, msg.z)) break;
+      if (!["nasa", "pozo", "picar", "tapar", "quitar_acequia"].includes(msg.act)) break;
+      sim.apply({ type: "agua", act: msg.act, x: msg.x, y: msg.y, z: msg.z, on: msg.on !== false });
+      afterCommand();
+      break;
+    case "canal":
+      if (!sim || ![msg.x0, msg.y0, msg.x1, msg.y1, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x0, msg.y0, msg.z) || !sim.map.inBounds(msg.x1, msg.y1, msg.z)) break;
+      sim.apply({ type: "canal", x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z });
       afterCommand();
       break;
     case "obra":
@@ -985,6 +1005,8 @@ let farmWaterOn = false;
 let farmWaterKey = "";
 /** Nivel y versiones del último estado del agua enviado (fase 6b). */
 let waterStateKey = "";
+/** Nivel y versiones de los últimos objetos del agua enviados (fase 6b, segunda parte). */
+let aguaObjKey = "";
 
 /** Casillas del nivel z con agua a FARM_WATER_RADIUS o menos (farm-water.ts, la misma regla que farms.ts waterNear). */
 function farmWaterMask(z: number): Uint8Array {
@@ -1037,6 +1059,9 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
     const w = aq.info(i);
     if (w) out.water = w;
   } else if (dig && besideWater(m, i)) out.besideWater = true;
+  // Fase 6b, segunda parte: filtración con aviso, nasa, pozo, acequia, vega y limo.
+  const ag = aq?.obras.tileInfo(i);
+  if (ag) out.agua = ag;
   // Fase 6a: la obra sola de la casilla (fantasma, en obra o hecha) y la zona "No aquí".
   const ob = obrasOf(s);
   const obra = ob?.info(i);

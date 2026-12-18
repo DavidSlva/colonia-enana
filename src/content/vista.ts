@@ -25,6 +25,23 @@ export const PRIMERA_VEZ: Readonly<Record<string, { tira: (a: string) => string;
     tira: (a) => `${a} cava con el primer pico pulido`,
     cronica: (a) => `${a} cavó por primera vez con un pico de piedra pulida, que brilla y no se mella.`,
   },
+  // Fase 6b, agua viva (systems/agua.ts y agua-obras.ts).
+  arpon: {
+    tira: (a) => `${a} saca el primer pez con arpón de hueso`,
+    cronica: (a) => `${a} pescó por primera vez con un arpón de hueso: la púa no dejó escapar al pez.`,
+  },
+  trenzado: {
+    tira: (a) => `${a} tiende la primera nasa: pesca sola`,
+    cronica: (a) => `${a} trenzó la primera nasa y la tendió en el agua: desde entonces hay peces sin nadie en la orilla.`,
+  },
+  galeria: {
+    tira: (a) => `${a} saca el primer balde del pozo`,
+    cronica: (a) => `${a} apuntaló el primer pozo hasta el agua de abajo y sacó el primer balde.`,
+  },
+  acequia: {
+    tira: (a) => `El agua corre por la acequia de ${a}`,
+    cronica: (a) => `${a} abrió la última piedra y el agua corrió por la primera acequia hasta los huertos.`,
+  },
 };
 
 /** Cuando nadie en particular lo hizo (o ya no está): el sujeto de la frase. */
