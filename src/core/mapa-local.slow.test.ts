@@ -4,8 +4,9 @@
  * Diez lugares (cuatro armados a mano y seis celdas de mundos generados, src/core/testing/lugares.ts), jugados 5 años
  * con dos semillas por la estrategia simple y por la adaptada al lugar (src/core/testing/estrategia.ts). Se exige:
  *  - que los lugares difieran de forma clara (qué se excava, mineral, cuánto aprieta el invierno, qué se pudre);
- *  - que la estrategia simple sufra (hambre, muertes) justo donde la tarjeta del lugar avisa agua escasa o frío largo,
- *    y viva holgada donde no;
+ *  - que la estrategia simple sufra justo donde la tarjeta del lugar avisa agua escasa o frío largo, y viva holgada
+ *    donde no (fase 6f: "sufre" es `squeezed` de testing/estrategia.ts: hambre, sed, o el invierno con la mitad o
+ *    menos de lo que guarda la adaptada);
  *  - que la adaptada viva en todos, sin hambre;
  *  - que la comida tenga techo (un año de comida por enano, más lo que el saber deja de pudrir: foodCeiling);
  *  - que la tarjeta diga lo que pasa: más zarpazos donde marca más peligro, y lo que se pudre donde avisa calor y humedad.
@@ -13,7 +14,7 @@
  * rápida está en lugar-aprieta.test.ts.
  */
 import { describe, it, expect } from "vitest";
-import { playSite, foodCeiling, answerThirst, SMALL_SITE, type SiteRun } from "./testing/estrategia";
+import { playSite, foodCeiling, answerThirst, SMALL_SITE, suffered, squeezed, hungerDeaths as hunger, type SiteRun } from "./testing/estrategia";
 import { REAL_SITE } from "./testing/estrategia";
 import { CONTRAST_SITES, REAL_CELLS, realSite } from "./testing/lugares";
 import { aspectLevels } from "./world";
@@ -39,9 +40,6 @@ function line(name: string, kind: string, seed: number, r: SiteRun): string {
 }
 
 const sum = (rs: SiteRun[], f: (r: SiteRun) => number) => rs.reduce((a, r) => a + f(r), 0);
-const hunger = (r: SiteRun) => r.deaths["hambre"] ?? 0;
-/** Pasó hambre: muertes de hambre, días sin comida o un invierno con menos de 5 días de comida guardada. */
-const suffered = (r: SiteRun) => hunger(r) > 0 || r.famineDays > 0 || r.minWinterFood < 5 * Math.max(1, r.alive);
 const SITES: [string, () => SiteParams][] = [
   ...Object.entries(CONTRAST_SITES).map(([n, s]) => [`a mano: ${n}`, () => s] as [string, () => SiteParams]),
   ...Object.keys(REAL_CELLS).map((n) => [`mundo: ${n}`, () => realSite(n as keyof typeof REAL_CELLS)] as [string, () => SiteParams]),
@@ -98,8 +96,11 @@ describe("el lugar cambia qué se puede hacer (5 años, estrategia simple y adap
       // La simple sufre donde la tarjeta avisa (en al menos una semilla, y con menos comida en invierno que la
       // adaptada en todas), y en ninguna donde no. Pedir las dos semillas quedaba en el borde: en la pradera seca,
       // semilla 2026, la mínima de invierno sale 42–73 según cualquier cambio del saber, con el corte en 70.
+      // Fase 6f (decisión "Huertos vivos: la prueba del lugar con huertos de trabajo"): "sufre" es `squeezed`, la regla
+      // de lugar-aprieta.test.ts (hambre, sed, o el invierno con la mitad o menos que la adaptada).
       if (hard) {
-        expect(r.simple.some(suffered), `simple en ${name}`).toBe(true);
+        console.log(`${name}: simple / adaptada, mínima en invierno ${SEEDS.map((_, i) => `${r.simple[i].minWinterFood}/${r.adapted[i].minWinterFood}`).join(", ")}`);
+        expect(SEEDS.some((_, i) => squeezed(r.simple[i], r.adapted[i])), `simple en ${name}`).toBe(true);
         SEEDS.forEach((_, i) => expect(r.simple[i].minWinterFood).toBeLessThan(r.adapted[i].minWinterFood));
       } else expect(r.simple.map(suffered), `simple en ${name}`).toEqual(SEEDS.map(() => false));
       expect(r.adapted.map(suffered), `adaptada en ${name}`).toEqual(SEEDS.map(() => false));
@@ -174,6 +175,8 @@ describe("en el mapa del juego (128×128×10, 7 fundadores, 3 años)", () => {
       expect(a.extinctAt).toBeNull();
       expect(hunger(a)).toBe(0);
       expect(suffered(a)).toBe(false);
-      expect(suffered(s), `simple en ${name}`).toBe(hard);
+      // Fase 6f: donde la tarjeta avisa, la misma regla que arriba (squeezed); donde no, la simple no pasa hambre.
+      if (hard) expect(squeezed(s, a), `simple en ${name}`).toBe(true);
+      else expect(suffered(s), `simple en ${name}`).toBe(false);
     }, 900_000);
 });
