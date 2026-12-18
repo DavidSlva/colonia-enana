@@ -43,12 +43,15 @@ import type { EraView } from "./core/saber/api";
 import {
   saberPanelHtml, candidatesHtml, lineCandidates, unseenLines, learnersHtml, learnerOptions, teacherOf, saberBadge, saberChanges, personSaberes,
 } from "./client/saber-ui";
+import { SaberEraLoadGate, type SaberEraParts } from "./client/load-gate";
 import { eraChip, eraPanelHtml, eraNotices, eraMomentHtml } from "./client/eras-ui";
 import { DEMO_SABER, DEMO_CANDIDATES, demoEra } from "./client/saber-fixtures";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("game");
 const renderer = new Renderer(canvas);
+/** Lo que llega del saber y la era mientras se carga una partida (REV5-01). */
+const loadGate = new SaberEraLoadGate();
 const cam: Camera = { cx: 64, cy: 64, tile: 24, vw: 1, vh: 1 };
 
 const worker = new Worker(new URL("./client/worker.ts", import.meta.url), { type: "module" });
@@ -128,7 +131,10 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (pendingIntro && m.colonists) showIntro(pendingIntro, m);
     needsDraw = true;
   } else if (m.type === "loaded") {
+    // REV5-01: la foto de la partida cargada llegó antes que "loaded"; se reinicia y se vuelve a aplicar.
+    const parts = loadGate.end();
     resetSaberEra();
+    applySaberEra(parts);
     if (m.tag === "import") {
       resetPeopleUi();
       centered = false;
@@ -173,6 +179,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
       writeSave(m.data).catch((err) => console.warn("No se pudo guardar", err));
     }
   } else if (m.type === "error") {
+    if (m.tag === "boot" || m.tag === "import") applySaberEra(loadGate.end()); // sigue la partida de antes
     if (m.tag === "boot") void bootFailed(m.message);
     else if (m.tag === "import") toast(`No se pudo importar: ${m.message} Sigues con tu partida.`);
     else toast(m.message);
@@ -1014,6 +1021,7 @@ $("m-import").addEventListener("click", async () => {
   const data = await pickFile(".colonia,application/octet-stream");
   if (!data) return;
   // La partida actual sigue hasta que el worker confirme la carga ("loaded"); si falla, no se pierde nada.
+  loadGate.begin();
   send({ type: "load", data, tag: "import" }, [data]);
 });
 
@@ -1023,6 +1031,7 @@ function newGame(seed?: number, world?: WorldPick | null): void {
   chapterShown = false;
   foodWarned = 0;
   slow = null;
+  loadGate.clear();
   resetSaberEra();
   goalsDoneUnseen = [];
   readCards.clear();
@@ -1127,6 +1136,7 @@ requestAnimationFrame(frame);
   }
   if (data) {
     bootData = data.slice(0); // copia: si la carga falla, se respalda (la original viaja al worker)
+    loadGate.begin();
     send({ type: "load", data, tag: "boot" }, [data]);
   } else openWorldChoice();
   refreshBackupButton();
@@ -2246,8 +2256,12 @@ function onSaberEra(m: Snapshot): void {
       m.era = demoEra(0);
     }
   }
-  if (m.saber !== undefined) setSaber(m.saber);
-  if (m.era !== undefined) setEra(m.era);
+  applySaberEra(loadGate.take(m));
+}
+
+function applySaberEra(p: SaberEraParts): void {
+  if (p.saber !== undefined) setSaber(p.saber);
+  if (p.era !== undefined) setEra(p.era);
 }
 
 function setSaber(d: SaberData | null): void {
