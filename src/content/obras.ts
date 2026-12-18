@@ -182,9 +182,10 @@ export const MOMENTO = {
 
 /** Textos de la tarjeta, la barra y la crónica (fichas de la fase 6a en docs/diseno.md). */
 export const TEXTOS = {
-  sinTallos: "Sin tallos de sobra: el fuego va primero. Lo tienden con musgo del suelo.",
   conMusgo: "Se tendió con musgo del suelo: no sobraban tallos y el fuego va primero.",
   conTallos: "Lleva 2 tallos que sobraban del fuego.",
+  conTallosSecos: "Lleva 2 tallos secos.",
+  conMusgoSolo: "Se tendió con musgo del suelo.",
   hueco: "Lo cavado no se tapa: el hueco queda libre.",
   otroSitio: "Buscarán otro sitio mañana.",
   sinSitio: "No hay dónde hacer lugares para dormir: lo cercano está prohibido, es paso o está junto al agua.",
@@ -194,7 +195,7 @@ export const TEXTOS = {
   cronicaNoche: (a: string) => `${a} durmió por primera vez en un lugar suyo, el primero de la colonia.`,
   cronicaNicho: (a: string, b: string) => `${a} y ${b} ya no duermen entre todos: tienen su nicho.`,
   // ¿Por qué? (causa, ≤ 120)
-  causaSuelo: (a: string, n: number) => `${a} durmió ${n} ${n === 1 ? "noche" : "noches"} en la piedra pelada.`,
+  causaSuelo: (a: string, n: number, bajo: boolean) => `${a} durmió ${n} ${n === 1 ? "noche" : "noches"} ${bajo ? "en la piedra pelada" : "en el suelo pelado"}.`,
   causaPareja: (a: string, b: string) => `${a} y ${b} duermen entre todos desde que se juntaron.`,
   // La barra (mudanzas, con su motivo)
   pasanNicho: (a: string, b: string) => `${a} y ${b} pasan al nicho nuevo: ya son pareja.`,

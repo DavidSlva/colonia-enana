@@ -27,7 +27,7 @@ export function tiraHtml(m: Pick<MomentoMsg, "text" | "name">): string {
 }
 
 /** Una página del libro. */
-export function libroPaginaHtml(p: LibroPagina, k?: SaberUI): string {
+function libroPaginaHtml(p: LibroPagina, k?: SaberUI): string {
   const lost = p.state === 3;
   const d = k ? DOMINIO[k.domain] : undefined;
   let h = `<li class="pagina${lost ? " olvidado" : ""}" data-saber="${esc(p.id)}">`;

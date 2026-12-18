@@ -43,6 +43,8 @@ export type ToSim =
    * saben todo; la partida corre hasta `night` (de noche) o el próximo amanecer. Lo concedido no se guarda (la hoguera con leña que pone si no hay, sí).
    */
   | { type: "demo_vista"; night: boolean }
+  /** Fase 6a, `?demo=obras`: "fantasma" (todos piden lugar ya), "tallado" (alguien pide su rincón) o "dia" (avanza un día). */
+  | { type: "demo_obras"; caso: string }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   | { type: "pause"; paused: boolean }

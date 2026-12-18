@@ -32,7 +32,7 @@ import { saberOf } from "../saber";
 export const VISTA_BLOB = "vista";
 const VISTA_FORMAT = 1;
 /** Cada cuántos ticks se suelta un momento de la cola y se revisa la tabla (una vez por día). */
-export const VISTA_PERIOD = 50;
+const VISTA_PERIOD = 50;
 /** Radio (Chebyshev) donde se busca lugar para la tabla alrededor de la hoguera. */
 const TABLA_R = 4;
 
@@ -54,7 +54,7 @@ export interface MomentoView {
 }
 
 /** Primera vez de cada descubrimiento (para el Libro de inventos): tick, persona y casilla; -1 si todavía no. */
-export interface PrimeraVez {
+interface PrimeraVez {
   tick: number;
   person: number;
   pos: number;

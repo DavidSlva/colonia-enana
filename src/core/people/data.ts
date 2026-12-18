@@ -376,7 +376,7 @@ export const THOUGHTS = [
   { id: "comio_favorita", label: "Comió su plato favorito", mood: 8, duration: D, stack: 1, stackPct: 0, memory: null, pending: "comida variada (cocina)" },
   { id: "sin_comida", label: "No había nada que comer", mood: -8, duration: D, stack: 2, stackPct: 50, memory: "Los días de hambre", shift: [[F.generosidad, -2]] },
   { id: "comio_mal", label: "Tuvo que comer algo asqueroso", mood: -4, duration: D, stack: 2, stackPct: 50, memory: null, pending: "comida variada (cocina)" },
-  { id: "durmio_en_el_suelo", label: "Durmió sobre la piedra pelada", mood: -4, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "durmio_en_el_suelo", label: "Durmió en el suelo, sin lugar propio", mood: -4, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "durmio_bien", label: "Durmió en una buena cama", mood: 3, duration: D, stack: 1, stackPct: 0, memory: null },
   // Trabajo
   { id: "termino_trabajo", label: "Terminó un trabajo", mood: 2, duration: D / 2, stack: 3, stackPct: 50, memory: null },
@@ -440,6 +440,8 @@ export const THOUGHTS = [
   // Fase 6a: la carta del rincón de tallado (systems/obras.ts; agregado al final: el orden se guarda)
   { id: "le_dieron_rincon", label: "Le dieron el rincón que pidió", mood: 4, duration: (D * 3) / 2, stack: 1, stackPct: 0, memory: null },
   { id: "le_negaron_rincon", label: "Le negaron el rincón que pidió", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
+  // REV6A-06: un jergón propio lejos del fuego no es el corro (agregado al final: el orden se guarda)
+  { id: "durmio_en_su_jergon", label: "Durmió en su jergón", mood: 2, duration: D, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

@@ -50,9 +50,8 @@ describe("variedad del director", () => {
     console.log(`[variedad] distintas por semilla ${sizes.join(", ")}; Jaccard medio ${(jac / pairs).toFixed(2)}; en todas: ${inAll.join(", ")}`);
     expect(firsts).toEqual([]);
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(15);
-    // Fase 6a: dormir en su lugar sube el ánimo de todos y salen menos cartas de ánimo bajo (0,61 → 0,63). Ver
-    // "Fase 6a, primera tajada" en docs/decisiones.md: el director tiene que ganar plantillas de dormir y lugares.
-    expect(jac / pairs).toBeLessThan(0.64);
+    // Dos partidas no deben contar casi lo mismo: menos de 0,62 de plantillas en común, de media.
+    expect(jac / pairs).toBeLessThan(0.62);
     expect(inAll.length).toBeLessThanOrEqual(5);
   }, 120_000);
 

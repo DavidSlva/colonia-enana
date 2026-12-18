@@ -50,7 +50,7 @@ export function registerLiveState(sim: Sim, p: LiveParts): void {
     st,
     {
       deep: ["jobs", "extra"],
-      skip: ["marks32", "syncedTier", "syncedTierVersion"],
+      skip: ["syncedTier", "syncedTierVersion"],
       nested: { jobs: { refs: ["map"], skip: ["jobAt", "custom"] } },
     },
     () => {

@@ -168,6 +168,9 @@ export const F_ATAQUES_UNO = [
   "Las fieras hirieron a {a}{veces}.",
   "{a} volvió con marcas de garras{veces}.",
   "Las fieras rondaron cerca, y {a} lo pagó con heridas.",
+  "Un zarpazo alcanzó a {a}{veces}.",
+  "Lejos del fuego, una fiera alcanzó a {a}{veces}.",
+  "Las garras de una fiera dejaron su marca en {a}{veces}.",
 ] as const;
 
 /** Hambre. */

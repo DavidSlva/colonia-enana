@@ -2407,6 +2407,10 @@ if (new URLSearchParams(location.search).get("demo") === "vista")
     }
   };
 
+// Fase 6a: `?demo=obras` deja en la consola demoObras(caso) ("fantasma", "tallado" o "dia") para revisar las obras.
+if (new URLSearchParams(location.search).get("demo") === "obras")
+  (window as unknown as { demoObras: (caso: string) => void }).demoObras = (caso) => send({ type: "demo_obras", caso });
+
 // --- Fase 5: saber, medidores y era (src/client/saber-ui.ts, eras-ui.ts; decisión "Interfaz de la fase 5") ---
 /** `?demo=saber`: datos de ejemplo (saber-fixtures.ts) para revisar la pantalla sin jugar; en la consola, demoEra(fase, {near, low, era}). */
 const DEMO = new URLSearchParams(location.search).get("demo") === "saber";
@@ -2651,6 +2655,7 @@ function onMomento(m: MomentoMsg): void {
   clearTimeout(momentoTimer);
   momentoTimer = window.setTimeout(() => (momentoEl.hidden = true), TIRA_MS);
   feel("saber.first", { name: m.name, text: m.text, x: m.x, y: m.y, z: m.z });
+  if (m.id === "obra_sola") hintMoment("primera_obra"); // REV6A-04: qué es lo punteado y qué se puede hacer
   if (autoPause.firsts && !userPaused) {
     setPaused(true);
     showPauseReason(`Primera vez: ${m.name}`);
@@ -2661,9 +2666,10 @@ momentoEl.addEventListener("click", (e) => {
   const t = (e.target as HTMLElement).closest<HTMLElement>("[data-ver],[data-cerrar]");
   if (!t) return;
   if (t.dataset.ver !== undefined && momentoAt) {
-    // "Ver": la cámara va solo porque el jugador lo pidió.
+    // "Ver": la cámara va solo porque el jugador lo pidió. Lo deja un poco por debajo del centro (REV6A-04): arriba
+    // están los encargos y la carta, que tapaban el primer fantasma.
     cam.cx = momentoAt.x + 0.5;
-    cam.cy = momentoAt.y + 0.5;
+    cam.cy = momentoAt.y + 0.5 - (window.innerHeight * 0.1) / Math.max(1, cam.tile);
     if (momentoAt.z !== viewZ) setZ(momentoAt.z);
     needsDraw = true;
     feel("ui.tap", {});

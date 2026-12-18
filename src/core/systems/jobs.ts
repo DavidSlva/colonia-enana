@@ -58,48 +58,6 @@ export function cancelJob(sim: Sim, st: SystemsState, id: number): void {
   st.jobs.remove(id);
 }
 
-/**
- * Barre una fracción del mapa buscando marcas nuevas (o inválidas). Cada tick.
- *
- * Casi todas las casillas no tienen marca: se leen de a 4 (una palabra de 32 bits sobre el mismo buffer) y
- * solo se miran una por una las palabras con alguna marca. Las fracciones empiezan en múltiplos de 4. En un
- * siglo con el mapa de 64×64×4 esto bajó el barrido del 27 % al ~7 % del tiempo de la simulación.
- */
-export function scanMarks(sim: Sim, st: SystemsState, slices: number): void {
-  const m = sim.map;
-  const marks = m.marks;
-  const jobAt = st.jobs.jobAt;
-  const size = m.size;
-  const words = size >> 2;
-  let m32 = st.marks32;
-  if (!m32 || m32.buffer !== marks.buffer) {
-    m32 = st.marks32 = new Uint32Array(marks.buffer, marks.byteOffset, words);
-  }
-  const per = Math.ceil(words / slices);
-  const slice = st.markSlice;
-  const w0 = slice * per;
-  const w1 = Math.min(words, w0 + per);
-  st.markSlice = (slice + 1) % slices;
-  for (let w = w0; w < w1; w++) {
-    if (m32[w] === 0) continue;
-    const base = w << 2;
-    for (let i = base; i < base + 4; i++) {
-      const mk = marks[i];
-      if (mk === 0 || jobAt[i] >= 0) continue;
-      if (validMark(m, i, mk)) st.jobs.create(i, mk);
-      else marks[i] = Mark.None;
-    }
-  }
-  // Las casillas que no llenan una palabra (tamaño no múltiplo de 4) van con la última fracción.
-  if (slice === slices - 1)
-    for (let i = words << 2; i < size; i++) {
-      const mk = marks[i];
-      if (mk === 0 || jobAt[i] >= 0) continue;
-      if (validMark(m, i, mk)) st.jobs.create(i, mk);
-      else marks[i] = Mark.None;
-    }
-}
-
 /** ¿La marca describe un trabajo realizable sobre la casilla actual? */
 export function validMark(m: GameMap, i: number, mark: number): boolean {
   const t = m.tiles[i];

@@ -11,7 +11,7 @@ import type { Rng } from "../rng";
 import type { EventsCtx } from "./ctx";
 
 /** Casillas que pasaron a ser sólidas: mueve a los colonos que estaban ahí. Devuelve las personas movidas. */
-function evacuate(ctx: EventsCtx, changed: Set<number>): number[] {
+export function evacuate(ctx: EventsCtx, changed: Set<number>): number[] {
   const sim = ctx.sim;
   const ag = sim.agents;
   const map = sim.map;
@@ -19,11 +19,72 @@ function evacuate(ctx: EventsCtx, changed: Set<number>): number[] {
   for (let a = 0; a < ag.count; a++) {
     if (ag.tier[a] === 0 || ag.activity[a] === Activity.Dead || !changed.has(ag.pos[a])) continue;
     const i = ag.pos[a];
-    const spot = sim.freeSpotsNear(map.xOf(i), map.yOf(i), map.zOf(i), 1)[0];
-    if (spot !== undefined) ctx.hooks.relocate(a, spot);
+    const spot = salida(ctx, i, null);
+    if (spot >= 0) ctx.hooks.relocate(a, spot);
     moved.push(ag.nameId[a]);
   }
+  // Quien quedó junto a lo que cayó, en un hueco cerrado (sin salida ni escalera), también queda atrapado: lo sacan
+  // a la casilla libre más cercana de fuera, herido como los demás. Sin esto, un derrumbe podía dejar a alguien emparedado
+  // en un nicho de una casilla, sin llegar al agua ni a la comida (lo vio "la sed no frustra", desierto 2026).
+  if (changed.size === 0) return moved;
+  let x0 = 1 << 30,
+    x1 = -1,
+    y0 = 1 << 30,
+    y1 = -1;
+  const zs = new Set<number>();
+  for (const i of changed) {
+    x0 = Math.min(x0, map.xOf(i));
+    x1 = Math.max(x1, map.xOf(i));
+    y0 = Math.min(y0, map.yOf(i));
+    y1 = Math.max(y1, map.yOf(i));
+    zs.add(map.zOf(i));
+  }
+  const PAD = 3;
+  for (let a = 0; a < ag.count; a++) {
+    if (ag.tier[a] === 0 || ag.activity[a] === Activity.Dead) continue;
+    const i = ag.pos[a];
+    const x = map.xOf(i),
+      y = map.yOf(i);
+    if (!zs.has(map.zOf(i)) || x < x0 - PAD || x > x1 + PAD || y < y0 - PAD || y > y1 + PAD || !map.walkable(i)) continue;
+    const hole = pocket(map, i);
+    if (!hole) continue;
+    const spot = salida(ctx, i, hole);
+    if (spot < 0) continue;
+    ctx.hooks.relocate(a, spot);
+    if (!moved.includes(ag.nameId[a])) moved.push(ag.nameId[a]);
+  }
   return moved;
+}
+
+/** La casilla libre más cercana a `i` en su nivel que no queda en un hueco cerrado (ni en `hole`), o -1. */
+function salida(ctx: EventsCtx, i: number, hole: Set<number> | null): number {
+  const map = ctx.sim.map;
+  const spots = ctx.sim.freeSpotsNear(map.xOf(i), map.yOf(i), map.zOf(i), (hole?.size ?? 0) + 96);
+  for (const j of spots) if (!hole?.has(j) && !pocket(map, j)) return j;
+  return spots.find((j) => !hole?.has(j)) ?? -1;
+}
+
+/** Hueco cerrado alrededor de `start`: las casillas caminables de su nivel unidas a ella, si son POCKET_MAX o menos y ninguna es escalera; si no, null. */
+const POCKET_MAX = 64;
+function pocket(map: EventsCtx["sim"]["map"], start: number): Set<number> | null {
+  const w = map.w,
+    h = map.h;
+  const seen = new Set<number>([start]);
+  const q = [start];
+  for (let k = 0; k < q.length; k++) {
+    const i = q[k];
+    if (map.tiles[i] === Tile.Stair) return null;
+    const x = map.xOf(i),
+      y = map.yOf(i);
+    const nb = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1];
+    for (const j of nb) {
+      if (j < 0 || seen.has(j) || !map.walkable(j)) continue;
+      if (seen.size >= POCKET_MAX) return null;
+      seen.add(j);
+      q.push(j);
+    }
+  }
+  return seen;
 }
 
 function setSolid(ctx: EventsCtx, i: number, t: Tile, changed: Set<number>): void {

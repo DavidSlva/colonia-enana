@@ -639,6 +639,12 @@ export class Obras {
       }
       const o = this.byPos.get(this.cama[a]);
       if (o && o.tipo === ObraTipo.Jergon) {
+        // Corro solo junto al fuego (REV6A-06): un jergón lejos de una hoguera encendida es "su jergón", y esas
+        // noches no cuentan para que la pareja pida su nicho.
+        if (!this.esCorro(o.pos)) {
+          this.corro[a] = 0;
+          return "durmio_en_su_jergon";
+        }
         if (this.corro[a] < 255) this.corro[a]++;
         return "durmio_en_corro";
       }
@@ -649,6 +655,16 @@ export class Obras {
     if (this.suelo[a] < 255) this.suelo[a]++;
     this.enSuelo++;
     return "durmio_en_el_suelo";
+  }
+
+  /** ¿El jergón en `pos` es del corro: a HEARTH_RADIUS o menos de una hoguera encendida de su nivel? */
+  esCorro(pos: number): boolean {
+    const sa = stoneAgeOf(this.sim);
+    if (!sa) return false;
+    const m = this.sim.map;
+    const z = m.zOf(pos);
+    for (let h = 0; h < sa.hearthPos.length; h++) if (sa.hearthFuel[h] > 0 && m.zOf(sa.hearthPos[h]) === z && dist(m, sa.hearthPos[h], pos) <= HEARTH_RADIUS) return true;
+    return false;
   }
 
   /** Fatiga extra que recupera por pasada el que duerme en su lugar. */
@@ -2170,7 +2186,7 @@ export class Obras {
   /** Obras solas en marcha (fantasma o en obra), para el contador de la barra. */
   enMarcha(): number {
     let n = this.tall && this.tall.estado !== ObraEstado.Hecha && !this.tall.pide ? 1 : 0;
-    for (const o of this.obras) if (o.estado !== ObraEstado.Hecha) n++;
+    for (const o of this.obras) if (o.estado !== ObraEstado.Hecha && !o.pide) n++; // lo que espera tu sí no está en marcha
     return n;
   }
 
@@ -2208,7 +2224,7 @@ export class Obras {
     if (o.motivo === Motivo.Pareja) {
       const q = (sim.people as PeopleExtra | null)?.livingPartner?.(o.quien) ?? -1;
       causa = TEXTOS.causaPareja(quien, q >= 0 ? firstName(sim, q) : "su pareja");
-    } else causa = TEXTOS.causaSuelo(quien, o.noches);
+    } else causa = TEXTOS.causaSuelo(quien, o.noches, sim.map.zOf(o.pos) > 0);
     let cuando: string;
     if (o.estado === ObraEstado.Fantasma) cuando = o.inicio - sim.tick > TICKS_PER_DAY / 2 ? "Empiezan mañana." : "Empiezan en un rato.";
     else if (o.estado === ObraEstado.EnObra) cuando = o.tipo === ObraTipo.Nicho ? "Lo están cavando." : "Lo están tendiendo.";
@@ -2216,7 +2232,20 @@ export class Obras {
       const d = dateOf(o.dia);
       cuando = `Lo hizo ${o.autor >= 0 ? firstName(sim, o.autor) : "la colonia"} el día ${d.day} de ${SEASONS[d.season]}, año ${d.year}.`;
     }
-    let nota = o.estado === ObraEstado.Hecha ? (o.tallos ? TEXTOS.conTallos : TEXTOS.conMusgo) : o.tipo === ObraTipo.Nicho ? TEXTOS.hueco : "";
+    // Sin hoguera no se habla del fuego (REV6A-06): los tallos son "secos" y el musgo, solo musgo.
+    const fuego = (stoneAgeOf(sim)?.hearthPos.length ?? 0) > 0;
+    let nota =
+      o.estado === ObraEstado.Hecha
+        ? o.tallos
+          ? fuego
+            ? TEXTOS.conTallos
+            : TEXTOS.conTallosSecos
+          : fuego
+            ? TEXTOS.conMusgo
+            : TEXTOS.conMusgoSolo
+        : o.tipo === ObraTipo.Nicho
+          ? TEXTOS.hueco
+          : "";
     if (vacia) nota = TEXTOS.aquiDormia(o.difunto >= 0 ? firstName(sim, o.difunto) : "alguien");
     if (o.pide) nota = PIDEN.tarjeta;
     return {

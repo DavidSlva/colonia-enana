@@ -621,6 +621,52 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       lastSnap = 0;
       break;
     }
+    case "demo_obras": {
+      // Solo con `?demo=obras` (main.ts): arma el caso para revisar la pantalla sin jugar días. No es parte del juego.
+      if (!sim) break;
+      const ob = obrasOf(sim) as unknown as {
+        ensure(): void;
+        fresh(a: number): void;
+        suelo: Uint8Array;
+        planificar(): void;
+        tallas: Map<number, number>;
+        proponer(): void;
+      } | undefined;
+      if (!ob) break;
+      ob.ensure();
+      if (msg.caso === "fantasma") {
+        for (let a = 0; a < sim.agents.count; a++) {
+          ob.fresh(a);
+          ob.suelo[a] = 2;
+        }
+        ob.planificar();
+      } else if (msg.caso === "tallado") {
+        const sab = saberOf(sim);
+        if (sab) {
+          const was = sab.unlocked.bind(sab);
+          sab.unlocked = (k: string) => k === "tallar" || was(k);
+        }
+        const st = stoneAgeOf(sim);
+        if (st && !st.hearthPos.length && sim.agents.count) {
+          const m = sim.map, p0 = sim.agents.pos[0];
+          const x0 = m.xOf(p0), y0 = m.yOf(p0), z0 = m.zOf(p0);
+          for (let r = 3; r < 8 && !st.hearthPos.length; r++)
+            for (let dy = -r; dy <= r && !st.hearthPos.length; dy++)
+              for (let dx = -r; dx <= r && !st.hearthPos.length; dx++) {
+                if (!m.inBounds(x0 + dx, y0 + dy, z0) || m.tiles[m.idx(x0 + dx, y0 + dy, z0)] !== Tile.Open) continue;
+                sim.stock.stone += 10;
+                sim.apply({ type: "hearth", x: x0 + dx, y: y0 + dy, z: z0 });
+              }
+          st.fuel += 40;
+        }
+        if (st) for (let h = 0; h < st.hearthFuel.length; h++) st.hearthFuel[h] = Math.max(st.hearthFuel[h], 200);
+        ob.tallas.set(sim.agents.nameId[0], 5);
+        ob.proponer();
+      } else if (msg.caso === "dia") for (let n = 0; n < TICKS_PER_DAY; n++) sim.step();
+      dirty = true;
+      lastSnap = 0;
+      break;
+    }
     case "brasa":
       // Fase 6e: luz toda la noche o dormir, en una hoguera o en todas (lo valida systems/vista.ts).
       if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size) break;

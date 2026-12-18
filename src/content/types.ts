@@ -339,6 +339,8 @@ export const MOMENTOS = [
   "primera_linea",
   "saber_en_peligro",
   "era_medidores",
+  // Fase 6a: obras solas (main.ts, con el momento de la primera obra sola)
+  "primera_obra",
 ] as const;
 export type Momento = (typeof MOMENTOS)[number];
 
@@ -369,7 +371,7 @@ export type Ancla =
 export interface Pista {
   id: string;
   /** Agrupa pistas para "ya sé esto" (silencia la categoría). */
-  tema: "camara" | "excavar" | "niveles" | "comida" | "trabajo" | "colonos" | "cartas" | "ritmo" | "encargos" | "peligro" | "fuego" | "caza" | "tradicion" | "vida" | "saber";
+  tema: "camara" | "excavar" | "niveles" | "comida" | "trabajo" | "colonos" | "cartas" | "ritmo" | "encargos" | "peligro" | "fuego" | "caza" | "tradicion" | "vida" | "saber" | "obras";
   /** Se dispara en este momento… */
   momento?: Momento;
   /** …o cuando se cumplen estas condiciones (se comprueba con el director). */

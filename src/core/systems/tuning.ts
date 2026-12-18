@@ -294,14 +294,14 @@ export const VETO_TICKS = TICKS_PER_YEAR;
 /** "No aquí": zona de (2·NOAQUI_R+1)² casillas del nivel. */
 export const NOAQUI_R = 2;
 /** Fatiga extra que se recupera por pasada durmiendo en el lugar propio (SLEEP_RECOVERY es 4). */
-export const DESCANSO_EXTRA = 1;
+export const DESCANSO_EXTRA = 0;
 /** Nodos del camino hasta el lugar propio (si no alcanza, duerme donde está). */
 export const CAMA_NODOS = 6000;
 /**
  * Caminos al lugar propio por tick (AUD6A-02): cuando media colonia se cansa a la vez, los demás esperan a la pasada
  * siguiente de necesidades (NEEDS_PERIOD ticks), con sueño pero todavía despiertos.
  */
-export const CAMA_CAMINOS_TICK = 24;
+export const CAMA_CAMINOS_TICK = 8;
 /** Herramientas talladas en el borde del fuego que hacen pedir un rincón de tallado propio (la primera carta). */
 export const TALLADO_PIDE = 3;
 /** Rechazado el rincón de tallado ("No"), no se vuelve a pedir en este tiempo. */

@@ -10,7 +10,7 @@ import { PathFinder } from "./path";
 import { PagedI32 } from "./path/paged";
 import { Sim } from "./sim";
 import { registerSystems, systemsState } from "./systems";
-import { scanMarks } from "./systems/jobs";
+import { scanMarks } from "./testing/scanmarks";
 import { scanMarkPages } from "./systems/marcas";
 import { aguaOf } from "./systems/agua";
 import { ColonyMetrics } from "./events/metrics";

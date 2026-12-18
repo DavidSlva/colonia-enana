@@ -15,6 +15,14 @@ import { DETAIL_CAP } from "./people/life";
 import { kill } from "./systems/needs";
 import { RelKind } from "./people/data";
 import { perfLimit } from "./testing/perf";
+import { Autonomia, PROPUESTA_TALLADO } from "../content/obras";
+import { PRIMERA_VEZ } from "../content/vista";
+import { vistaOf } from "./systems/vista";
+import { saberOf } from "./saber";
+import { stoneAgeOf, stoneAgeSystemOf } from "./systems/stoneage";
+import { TALLADO_PIDE, HEARTH_RADIUS, HEARTH_COST } from "./systems/tuning";
+import { stateHash } from "./hash";
+import { saveSim, loadSim } from "./save";
 
 function days(sim: Sim, n: number): void {
   for (let k = 0; k < n * TICKS_PER_DAY; k++) sim.step();
@@ -36,11 +44,13 @@ describe("se acomodan solos: la condición de la fase", () => {
       pct.push(`semilla ${seed}: ${((100 * own) / Math.max(1, own + floor)).toFixed(1)} % (${own} de ${own + floor} noches)`);
       expect(own + floor).toBeGreaterThan(sim.agents.alive * 5); // durmieron de verdad
       expect(own * 10).toBeGreaterThanOrEqual((own + floor) * 9);
-      // Nada pisa lo del jugador ni queda fuera de lo permitido.
-      for (const o of ob.obras) {
-        expect(sim.map.marks[o.pos]).toBe(Mark.None);
-        expect(sim.map.tiles[o.pos]).not.toBe(Tile.Farm);
-      }
+      // Nada pisa lo del jugador ni queda fuera de lo permitido, en ninguna casilla de la obra (AUD6A-09).
+      for (const o of ob.obras)
+        for (const i of [o.pos, ...o.celdas, ...o.camas]) {
+          expect(sim.map.marks[i]).toBe(Mark.None);
+          expect(sim.map.tiles[i]).not.toBe(Tile.Farm);
+          expect(ob.prohibidas.has(i)).toBe(false);
+        }
     }
     console.log(`[6a] noches en lugar propio desde el día 10: ${pct.join("; ")}`);
   }, 120_000);
@@ -63,7 +73,7 @@ describe("reparto y lugares", () => {
     expect(o.estado).toBe(ObraEstado.Fantasma);
     const info = ob.info(o.pos)!;
     expect(info.estado).toBe("fantasma");
-    expect(info.causa).toMatch(/durmió 2 noches en la piedra pelada/);
+    expect(info.causa).toMatch(/durmió 2 noches en (la piedra|el suelo) pelad[oa]/);
     expect(info.porque.length).toBeGreaterThan(0);
     expect(info.para).toMatch(/^Para /);
     // Antes de un día no hay trabajo; después sí, y se termina.
@@ -190,8 +200,21 @@ describe("guardado y costo", () => {
     expect(obrasOf(r.reference)!.obras.length).toBeGreaterThan(0);
   }, 120_000);
 
-  /** 500 N0 + 10 000 N1 en la superficie (jergones) o bajo tierra, entre galerías (rincones): la vuelta de cada día. */
-  function vueltaCara(bajo: boolean): { med: number[]; p2: number[]; max: number; obras: number } {
+  /**
+   * Una recolección menor antes de cada medida (con `--expose-gc`, vitest.config.ts): una pausa del recolector por lo
+   * que asignó otra parte de la prueba no es del sistema. Sin la bandera, nada.
+   */
+  const gcMinor = (() => {
+    const g = (globalThis as unknown as { gc?: (o?: { type: string }) => void }).gc;
+    return g ? () => g({ type: "minor" }) : () => {};
+  })();
+
+  /**
+   * 500 N0 + 10 000 N1 en la superficie (jergones) o bajo tierra, entre galerías (rincones): la vuelta de cada día,
+   * `validar` y la noche en que todos se van a dormir a la vez (un tick de `irACama` para los 500, con sus camas hechas).
+   * Tiempos en ms por muestra.
+   */
+  function vueltaCara(bajo: boolean): { tajadas: number[][]; validar: number[]; cama: number; caminos: number; obras: number } {
     const sim = new Sim({ w: 128, h: 128, d: 4, seed: 7, colonists: DETAIL_CAP });
     const m = sim.map;
     const P = m.w * m.h;
@@ -216,7 +239,8 @@ describe("guardado y costo", () => {
     ob.ensure();
     let t0 = 0;
     while (obSliceAt(t0) !== 0) t0++;
-    const per: number[][] = Array.from({ length: OB_SLICES }, () => []);
+    const tajadas: number[][] = Array.from({ length: OB_SLICES }, () => []);
+    const validar: number[] = [];
     const DAYS = 14,
       WARM = 4;
     for (let day = 0; day < DAYS; day++) {
@@ -228,36 +252,66 @@ describe("guardado y costo", () => {
       for (let k = 0; k < OB_SLICES; k++) {
         const tick = t0 + day * TICKS_PER_DAY + k * OB_PERIOD;
         (sim as unknown as { tick: number }).tick = tick;
+        gcMinor();
         const t = performance.now();
         ob.tajada(tick);
-        if (day >= WARM) per[k].push(performance.now() - t); // los primeros días calientan
+        if (day >= WARM) tajadas[k].push(performance.now() - t); // los primeros días calientan
       }
+      gcMinor();
+      const t = performance.now();
       ob.validar();
+      if (day >= WARM) validar.push(performance.now() - t);
     }
-    // El peor caso: la segunda peor pasada de cada tajada (una sola puede ser una pausa del recolector de basura, que
-    // no es del sistema; dos en la misma tajada, no).
-    return {
-      med: per.map((v) => v.slice().sort((x, y) => x - y)[v.length >> 1]),
-      p2: per.map((v) => v.slice().sort((x, y) => y - x)[1]),
-      max: Math.max(...per.flat()),
-      obras: ob.obras.length,
-    };
+    // La noche: las obras quedan hechas, el reparto da a cada uno la suya y los 500 tienen sueño en el mismo tick.
+    for (const o of ob.obras) o.estado = ObraEstado.Hecha;
+    ob.reparto();
+    (sim as unknown as { tick: number }).tick += TICKS_PER_DAY;
+    // Cinco noches seguidas (la primera calienta el compilador): cuenta la más rápida.
+    const ex = systemsState(sim)!.extra;
+    let cama = Infinity,
+      caminos = 0;
+    for (let noche = 0; noche < 5; noche++) {
+      for (let a = 0; a < DETAIL_CAP; a++) ex.clearPath(a);
+      (sim as unknown as { tick: number }).tick++;
+      gcMinor();
+      const t = performance.now();
+      for (let a = 0; a < DETAIL_CAP; a++) ob.irACama(a);
+      cama = Math.min(cama, performance.now() - t);
+      caminos = 0;
+      for (let a = 0; a < DETAIL_CAP; a++) if (ex.hasPath(a)) caminos++;
+    }
+    return { tajadas, validar, cama, caminos, obras: ob.obras.length };
   }
 
   for (const bajo of [false, true])
-    it(`la vuelta del día por tajadas con 500 N0 y 10 000 N1 ${bajo ? "bajo tierra (rincones)" : "en la superficie (jergones)"}: cada tajada dentro de la meta, también la peor`, () => {
-      const r = vueltaCara(bajo);
-      const worstMed = Math.max(...r.med);
-      const worst = Math.max(...r.p2);
+    it(`la vuelta del día por tajadas con 500 N0 y 10 000 N1 ${bajo ? "bajo tierra (rincones)" : "en la superficie (jergones)"}: cada tajada, validar y la noche dentro de la meta, también la peor`, () => {
+      // Tres corridas iguales (es determinista): de cada muestra cuenta la más rápida, así lo que mide es el sistema y
+      // no que otro proceso le quitó la CPU justo ahí (AUD6A-04). Después se exige el máximo, no la mediana.
+      const runs = [vueltaCara(bajo), vueltaCara(bajo), vueltaCara(bajo)];
+      const r0 = runs[0];
+      const min = (f: (r: (typeof runs)[0]) => number) => Math.min(...runs.map(f));
+      const taj = r0.tajadas.map((v, k) => v.map((_, d) => min((r) => r.tajadas[k][d])));
+      const med = taj.map((v) => v.slice().sort((x, y) => x - y)[v.length >> 1]);
+      const max = taj.map((v) => Math.max(...v));
+      const val = r0.validar.map((_, d) => min((r) => r.validar[d]));
+      const cama = min((r) => r.cama);
+      const worstMed = Math.max(...med),
+        worst = Math.max(...max),
+        valMax = Math.max(...val);
       console.log(
-        `[6a] vuelta de obras ${bajo ? "bajo tierra" : "en la superficie"} con 500 N0 + 10 000 N1: peor mediana ${worstMed.toFixed(3)} ms (tajada ${r.med.indexOf(worstMed)}), ` +
-          `peor caso ${worst.toFixed(3)} ms (tajada ${r.p2.indexOf(worst)}), máx ${r.max.toFixed(2)} ms; ${r.obras} obras`,
+        `[6a] vuelta de obras ${bajo ? "bajo tierra" : "en la superficie"} con 500 N0 + 10 000 N1 (mínimo de 3 corridas por muestra): ` +
+          `peor mediana ${worstMed.toFixed(3)} ms (tajada ${med.indexOf(worstMed)}), máx ${worst.toFixed(3)} ms (tajada ${max.indexOf(worst)}); ` +
+          `validar máx ${valMax.toFixed(3)} ms; la noche: ${cama.toFixed(3)} ms en irACama para 500 (${r0.caminos} caminos); ${r0.obras} obras`,
       );
-      expect(r.obras).toBeGreaterThan(0);
-      // Meta del diseño (cimiento 7, con PERF=1): cada tajada ≤ 0,2 ms de mediana y ninguna pasa de 2 ms (el tick entero
-      // tiene 8). En `npm test` corren 50 archivos a la vez: el tope del peor caso es más holgado (×5).
+      expect(r0.obras).toBeGreaterThan(0);
+      expect(r0.caminos).toBeGreaterThan(0);
+      // Meta del diseño (cimiento 7, con PERF=1): cada tajada ≤ 0,2 ms de mediana y ninguna, ni validar, pasa de 2 ms
+      // (el tick entero tiene 8); irACama, ≤ 0,5 ms en el tick en que todos se van a dormir. En `npm test` corren 60
+      // archivos a la vez: los topes son más holgados (×5).
       expect(worstMed).toBeLessThan(perfLimit(0.2));
       expect(worst).toBeLessThan(perfLimit(2, 5));
+      expect(valMax).toBeLessThan(perfLimit(2, 5));
+      expect(cama).toBeLessThan(perfLimit(0.5, 5));
     }, 120_000);
 });
 
@@ -431,4 +485,269 @@ describe("rincones y nichos (tajada 2)", () => {
     ob.planificar();
     expect(ob.pendiente()).toBeNull();
   });
+});
+
+/** La colonia sabe además estas claves (el saber de verdad tarda en llegar). */
+function grant(sim: Sim, keys: string[]): void {
+  const s = saberOf(sim)!;
+  const unlocked = s.unlocked.bind(s);
+  s.unlocked = (k: string) => keys.includes(k) || unlocked(k);
+  s.knows = () => true;
+}
+
+type ObrasT = Omit<NonNullable<ReturnType<typeof obrasOf>>, "tallas" | "tall" | "tallCard" | "tallNo"> & {
+  tallas: Map<number, number>;
+  tall: { pos: number; pide: boolean; estado: ObraEstado; tipo: ObraTipo } | null;
+  tallCard: number;
+  tallNo: number;
+  proponer(): void;
+  sitioTallado(i: number, propia: unknown): string | null;
+};
+
+/** Todos durmieron en la piedra: piden lugar en la próxima vuelta. */
+function sinLugar(sim: Sim): NonNullable<ReturnType<typeof obrasOf>> {
+  const ob = obrasOf(sim)!;
+  for (let a = 0; a < sim.agents.count; a++) {
+    ob.ensure();
+    fresh(ob, a);
+    ob.suelo[a] = NOCHES_SUELO;
+  }
+  return ob;
+}
+
+describe("¿Cuánto hacen solos? (AUD6A-01, V6A-14)", () => {
+  it("con «Preguntan todo» ninguna obra sola empieza sin tu sí; con el sí se hace", () => {
+    const sim = new Sim({ w: 48, h: 48, d: 3, seed: 9, colonists: 4 });
+    registerSystems(sim, { events: false });
+    sim.apply({ type: "autonomia", nivel: Autonomia.Preguntan });
+    const ob = sinLugar(sim);
+    ob.planificar();
+    expect(ob.obras.length).toBeGreaterThan(0);
+    expect(ob.obras.every((o) => o.pide)).toBe(true);
+    expect(ob.piden()!.texto).toMatch(/esperan tu sí|espera tu sí/);
+    days(sim, 4);
+    // Nada empezó: ni trabajo, ni obra hecha, ni casilla cavada.
+    for (const o of ob.obras) {
+      expect(o.estado).toBe(ObraEstado.Fantasma);
+      expect(systemsState(sim)!.jobs.jobAt[o.pos]).toBe(-1);
+    }
+    expect(ob.enMarcha()).toBe(0);
+    const o = ob.obras[0];
+    sim.apply({ type: "obra", pos: o.pos, act: "si" });
+    expect(o.pide).toBe(false);
+    days(sim, 3);
+    expect(o.estado).toBe(ObraEstado.Hecha);
+    // Subir el ajuste suelta las que esperaban.
+    sim.apply({ type: "autonomia", nivel: Autonomia.Basico });
+    expect(ob.obras.some((x) => x.pide)).toBe(false);
+  });
+
+  it("la primera obra sola y la primera noche propia salen como momento, como mucho uno por día", () => {
+    const sim = new Sim({ w: 48, h: 48, d: 3, seed: 9, colonists: 4 });
+    registerSystems(sim, { events: false });
+    const v = vistaOf(sim)!;
+    const ob = sinLugar(sim);
+    const vistos: string[] = [];
+    const porDia = new Map<number, number>();
+    let seq = v.seq;
+    ob.planificar();
+    if (v.seq !== seq) {
+      seq = v.seq;
+      vistos.push(v.momentoView()!.id);
+      porDia.set(0, 1);
+    }
+    for (let t = 0; t < 8 * TICKS_PER_DAY; t++) {
+      sim.step();
+      if (v.seq !== seq) {
+        seq = v.seq;
+        const m = v.momentoView()!;
+        vistos.push(m.id);
+        const d = Math.floor(sim.tick / TICKS_PER_DAY);
+        porDia.set(d, (porDia.get(d) ?? 0) + 1);
+      }
+    }
+    expect(vistos).toContain("obra_sola");
+    expect(vistos).toContain("noche_propia");
+    for (const n of porDia.values()) expect(n).toBe(1);
+  });
+});
+
+/** Una galería con hoguera encendida y la colonia sabiendo tallar; quien talló TALLADO_PIDE veces pide su rincón. */
+function conTallador(seed = 4) {
+  const sim = galeria(seed, 4);
+  grant(sim, ["tallar"]);
+  stoneAgeOf(sim)!.hearthFuel[0] = 500;
+  const ob = obrasOf(sim)! as unknown as ObrasT;
+  const pid = sim.agents.nameId[0];
+  ob.tallas.set(pid, TALLADO_PIDE);
+  ob.proponer();
+  const card = sim.cards.find((c) => c.source === "obras:tallado");
+  return { sim, ob, pid, card };
+}
+
+describe("rincón de tallado: Sí / Mover / No (AUD6A-01, V6A-13)", () => {
+  it("la carta trae Sí, Mover y No, el lugar y, la primera, el ajuste al pie; sin respuesta no empieza", () => {
+    const { sim, ob, card } = conTallador();
+    expect(card).toBeDefined();
+    expect(card!.options).toEqual(PROPUESTA_TALLADO.opciones);
+    expect(card!.lugar).toBe(ob.tall!.pos);
+    expect(card!.pie).toBe("autonomia");
+    expect(card!.cause).toMatch(/talló/);
+    expect(ob.tall!.tipo).toBe(ObraTipo.Tallado);
+    for (let k = 0; k < TICKS_PER_DAY; k++) sim.step();
+    expect(systemsState(sim)!.jobs.jobAt[ob.tall!.pos]).toBe(-1);
+    expect(ob.tall!.estado).toBe(ObraEstado.Fantasma);
+  });
+
+  it("Sí: lo arman y desde entonces se talla ahí", () => {
+    const { sim, ob, card } = conTallador();
+    const pos = ob.tall!.pos;
+    sim.apply({ type: "choose", card: card!.id, option: 0 });
+    expect(sim.cards.some((c) => c.id === card!.id)).toBe(false);
+    days(sim, 3);
+    expect(ob.tall!.estado).toBe(ObraEstado.Hecha);
+    expect(ob.carveSpot()).toBe(pos);
+    expect(ob.info(pos)!.nombre).toMatch(/tallado/i);
+  });
+
+  it("No: se quita y no lo vuelven a pedir en un año", () => {
+    const { sim, ob, card } = conTallador();
+    sim.apply({ type: "choose", card: card!.id, option: 2 });
+    expect(ob.tall).toBeNull();
+    expect(ob.tallNo).toBeGreaterThan(sim.tick);
+    ob.proponer();
+    expect(sim.cards.some((c) => c.source === "obras:tallado")).toBe(false);
+  });
+
+  it("Mover: la carta se cierra, el gesto lo lleva a otro sitio que sirva y eso cuenta como sí", () => {
+    const { sim, ob, card } = conTallador();
+    const from = ob.tall!.pos;
+    sim.apply({ type: "choose", card: card!.id, option: 1 });
+    expect(ob.tall!.pide).toBe(true); // espera dónde
+    const m = sim.map;
+    // Un lugar que no sirve: la barra dice por qué y no se mueve.
+    sim.apply({ type: "obra", pos: from, act: "mover", to: m.idx(1, 1, 1) });
+    expect(ob.tall!.pos).toBe(from);
+    let to = -1;
+    for (let y = 18; y <= 22 && to < 0; y++)
+      for (let x = 16; x <= 24 && to < 0; x++) {
+        const i = m.idx(x, y, 1);
+        if (i !== from && ob.sitioTallado(i, ob.tall) === null) to = i;
+      }
+    expect(to).toBeGreaterThanOrEqual(0);
+    sim.apply({ type: "obra", pos: from, act: "mover", to });
+    expect(ob.tall!.pos).toBe(to);
+    expect(ob.tall!.pide).toBe(false);
+  });
+
+  it("sin respuesta en dos días, la carta se resuelve sola con Sí; con «Hacen mucho», no hay carta", () => {
+    const a = conTallador();
+    days(a.sim, 3);
+    expect(a.sim.cards.some((c) => c.source === "obras:tallado")).toBe(false);
+    expect(a.ob.tall!.pide).toBe(false);
+    const sim = galeria(4, 4);
+    grant(sim, ["tallar"]);
+    stoneAgeOf(sim)!.hearthFuel[0] = 500;
+    sim.apply({ type: "autonomia", nivel: Autonomia.Mucho });
+    const ob = obrasOf(sim)! as unknown as ObrasT;
+    ob.tallas.set(sim.agents.nameId[0], TALLADO_PIDE);
+    ob.proponer();
+    expect(sim.cards.some((c) => c.source === "obras:tallado")).toBe(false);
+    expect(ob.tall!.pide).toBe(false);
+  });
+
+  it("guardar con la carta abierta y seguir = no guardar", () => {
+    // El mapa a mano se repara al cargar: se parte de una carga.
+    const base = galeria(5, 4);
+    const sim = loadSim(saveSim(base));
+    registerSystems(sim, { events: false });
+    grant(sim, ["tallar"]);
+    stoneAgeOf(sim)!.hearthFuel[0] = 500;
+    const ob = obrasOf(sim)! as unknown as ObrasT;
+    ob.tallas.set(sim.agents.nameId[1], TALLADO_PIDE + 2);
+    ob.tallas.set(sim.agents.nameId[2], 1);
+    ob.proponer();
+    expect(ob.tallCard).toBeGreaterThanOrEqual(0);
+    const buf = saveSim(sim);
+    days(sim, 3);
+    const b = loadSim(buf);
+    registerSystems(b, { events: false });
+    grant(b, ["tallar"]);
+    const ob2 = obrasOf(b)! as unknown as ObrasT;
+    expect(ob2.tall!.pos).toBe(ob.tall!.pos);
+    expect(ob2.tallas.get(b.agents.nameId[1])).toBe(TALLADO_PIDE + 2);
+    days(b, 3);
+    expect(stateHash(b)).toBe(stateHash(sim));
+  }, 60_000);
+});
+
+describe("la brasa dormida alumbra el corro (AUD6A-03)", () => {
+  it("con «Fuego lento», de noche, todas las camas del corro quedan en la luz", () => {
+    const sim = new Sim({ w: 64, h: 64, d: 4, seed: 1, colonists: 10 });
+    registerSystems(sim);
+    grant(sim, ["fuego_lento"]);
+    const sys = stoneAgeSystemOf(sim)!;
+    const sa = stoneAgeOf(sim)!;
+    const ob = obrasOf(sim)!;
+    const m0 = sim.map;
+    const a0 = sim.agents.pos[0];
+    sim.stock.stone = HEARTH_COST;
+    sa.fuel = 5000;
+    sim.apply({ type: "hearth", x: m0.xOf(a0) + 2, y: m0.yOf(a0), z: m0.zOf(a0) });
+    expect(sa.hearthPos.length).toBe(1);
+    days(sim, 14);
+    while ((sim.tick % TICKS_PER_DAY) < TICKS_PER_DAY / 2 + 60) sim.step(); // de noche
+    const m = sim.map;
+    let corro = 0,
+      dormidas = 0;
+    for (let h = 0; h < sa.hearthPos.length; h++) {
+      if (!sys.dozing(h)) continue;
+      dormidas++;
+      const hp = sa.hearthPos[h];
+      for (const o of ob.obras) {
+        if (o.tipo !== ObraTipo.Jergon || o.estado !== ObraEstado.Hecha || m.zOf(o.pos) !== m.zOf(hp)) continue;
+        const d = Math.max(Math.abs(m.xOf(o.pos) - m.xOf(hp)), Math.abs(m.yOf(o.pos) - m.yOf(hp)));
+        if (d > HEARTH_RADIUS) continue;
+        for (const c of o.camas.length ? o.camas : [o.pos]) {
+          corro++;
+          expect(sys.lit(c), `cama ${c} a ${d} de la hoguera ${h}`).toBe(true);
+        }
+      }
+    }
+    console.log(`[6a] corro a la luz de la brasa dormida: ${corro} camas, ${dormidas} hogueras dormidas, día ${Math.floor(sim.tick / TICKS_PER_DAY)}`);
+    expect(dormidas).toBeGreaterThan(0);
+    expect(corro).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("la tira de la primera brasa dormida avisa de las fieras", () => {
+    expect(PRIMERA_VEZ.brasa_dormida.tira("Ana")).toMatch(/fieras/);
+  });
+});
+
+describe("el corro es junto al fuego; los textos dicen lo que hay (REV6A-06)", () => {
+  it("en la superficie sin hoguera nadie duerme «en el corro», ninguna pareja pide nicho por eso y la tarjeta no habla del fuego", () => {
+    const sim = new Sim({ w: 64, h: 64, d: 4, seed: 3, colonists: 10 });
+    registerSystems(sim, { events: false });
+    const ob = obrasOf(sim)!;
+    const sa = stoneAgeOf(sim)!;
+    expect(sa.hearthPos.length).toBe(0);
+    const dijo = new Map<string, number>();
+    const desp = ob.despertar.bind(ob);
+    ob.despertar = (a: number) => {
+      const th = desp(a);
+      dijo.set(th, (dijo.get(th) ?? 0) + 1);
+      return th;
+    };
+    sim.step(); // People anota quién es quién
+    juntar(sim);
+    days(sim, 20);
+    expect(sa.hearthPos.length).toBe(0);
+    expect(dijo.get("durmio_en_corro") ?? 0).toBe(0);
+    expect(dijo.get("durmio_en_su_jergon") ?? 0).toBeGreaterThan(0);
+    expect(ob.obras.some((o) => o.motivo === 1 /* Motivo.Pareja */)).toBe(false);
+    for (const o of ob.obras) {
+      const info = ob.info(o.pos)!;
+      expect(`${info.nota} ${info.causa}`).not.toMatch(/fuego|piedra pelada/);
+    }
+  }, 60_000);
 });
