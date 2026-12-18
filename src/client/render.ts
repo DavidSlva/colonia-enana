@@ -6,7 +6,7 @@
  */
 import { Tile, Mark } from "../core/map";
 import { Activity } from "../core/agents";
-import type { Snapshot } from "../core/protocol";
+import { type Snapshot, AGENT_STRIDE, A_X, A_Y, A_ACT, A_HUNGER, A_ID, A_MOOD, A_FLAGS, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK } from "../core/protocol";
 import { type Camera, tileToScreen } from "./camera";
 
 const T = 6; // píxeles por casilla en el lienzo horneado
@@ -63,6 +63,20 @@ export interface Selection {
   x1: number;
   y1: number;
   color: string;
+}
+
+/** Lo que la interfaz superpone al mapa: colono seleccionado y modo de orden directa. */
+export interface Overlay {
+  selected: number | null;
+  /** Resaltar las casillas marcadas (se está eligiendo el objetivo de una orden directa). */
+  orderMode: boolean;
+  /** Tiempo (ms) para animar el anillo de selección y las crisis. */
+  time: number;
+}
+
+/** Color del punto de ánimo: verde contento, amarillo neutro, naranja tenso, rojo mal. */
+export function moodColor(mood: number): string {
+  return mood >= 30 ? "#7fd36b" : mood >= 0 ? "#d9d36b" : mood >= -30 ? "#f0a040" : "#e0533d";
 }
 
 export class Renderer {
@@ -147,7 +161,7 @@ export class Renderer {
     }
   }
 
-  draw(cam: Camera, sel: Selection | null): void {
+  draw(cam: Camera, sel: Selection | null, ov: Overlay = { selected: null, orderMode: false, time: 0 }): void {
     const { ctx, canvas, snap: s } = this;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#0e0c0a";
@@ -213,6 +227,18 @@ export class Renderer {
         }
       }
 
+    // Orden directa: las casillas marcadas laten para indicar dónde tocar.
+    if (ov.orderMode) {
+      ctx.globalAlpha = 0.25 + 0.2 * Math.sin(ov.time / 180);
+      ctx.fillStyle = "#ffffff";
+      for (let y = ty0; y < ty1; y++)
+        for (let x = tx0; x < tx1; x++) {
+          if (!s.marks[y * s.w + x]) continue;
+          ctx.fillRect(o.x + (x - tx0) * ts, o.y + (y - ty0) * ts, ts, ts);
+        }
+      ctx.globalAlpha = 1;
+    }
+
     // Vista previa del rectángulo que se está pintando.
     if (sel) {
       const a = tileToScreen(cam, Math.min(sel.x0, sel.x1), Math.min(sel.y0, sel.y1));
@@ -237,20 +263,55 @@ export class Renderer {
       ctx.fillText(label, a.x + 5, ly + 15);
     }
 
-    // Colonos con indicador de actividad.
+    // Colonos con indicador de actividad, ánimo, reclutamiento y selección.
     const ag = s.agents;
-    for (let k = 0; k < ag.length; k += 4) {
-      const x = ag[k], y = ag[k + 1], act = ag[k + 2], hunger = ag[k + 3];
+    for (let k = 0; k < ag.length; k += AGENT_STRIDE) {
+      const x = ag[k + A_X], y = ag[k + A_Y], act = ag[k + A_ACT], hunger = ag[k + A_HUNGER];
+      const flags = ag[k + A_FLAGS], mood = ag[k + A_MOOD];
       if (x < tx0 - 1 || x > tx1 || y < ty0 - 1 || y > ty1) continue;
       const c = tileToScreen(cam, x + 0.5, y + 0.5);
       const r = Math.max(2.5, ts * 0.36);
+      const drafted = (flags & FLAG_DRAFTED) !== 0 && act !== Activity.Dead;
+      if (ag[k + A_ID] === ov.selected) {
+        const pulse = 1 + 0.08 * Math.sin(ov.time / 200);
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, Math.max(r + 5, ts * 0.62) * pulse, 0, Math.PI * 2);
+        ctx.lineWidth = Math.max(2, ts / 10);
+        ctx.strokeStyle = "#fff4c2";
+        ctx.stroke();
+      }
       ctx.beginPath();
-      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = ACT_COLOR[act] ?? "#f2e3c6";
+      if (drafted) {
+        // Reclutado: escudo (pentágono) rojo en vez de círculo.
+        ctx.moveTo(c.x - r, c.y - r * 0.85);
+        ctx.lineTo(c.x + r, c.y - r * 0.85);
+        ctx.lineTo(c.x + r, c.y + r * 0.1);
+        ctx.lineTo(c.x, c.y + r * 1.05);
+        ctx.lineTo(c.x - r, c.y + r * 0.1);
+        ctx.closePath();
+        ctx.fillStyle = "#d8574a";
+      } else {
+        ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = ACT_COLOR[act] ?? "#f2e3c6";
+      }
       ctx.fill();
       ctx.lineWidth = Math.max(1, ts / 12);
-      ctx.strokeStyle = hunger >= 180 && act !== Activity.Dead ? "#e0533d" : "#1b1712";
+      ctx.strokeStyle = drafted ? "#fff4c2" : hunger >= 180 && act !== Activity.Dead ? "#e0533d" : "#1b1712";
       ctx.stroke();
+      // Punto de ánimo encima de la cabeza (parpadea en crisis).
+      if (mood !== MOOD_UNKNOWN && act !== Activity.Dead && ts >= 8) {
+        const crisis = (flags & FLAG_BREAK) !== 0;
+        if (!crisis || Math.sin(ov.time / 150) > -0.3) {
+          const dr = Math.max(2.5, ts * (crisis ? 0.16 : 0.12));
+          ctx.beginPath();
+          ctx.arc(c.x, c.y - r - dr - 1.5, dr, 0, Math.PI * 2);
+          ctx.fillStyle = crisis ? "#ff3b2f" : moodColor(mood);
+          ctx.fill();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = "#1b1712";
+          ctx.stroke();
+        }
+      }
       if (ts < 12) continue;
       const bx = c.x + r * 0.8, by = c.y - r * 0.8, br = r * 0.45;
       ctx.lineWidth = Math.max(1, ts / 18);

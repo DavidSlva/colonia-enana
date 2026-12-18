@@ -15,12 +15,15 @@
   <canvas id="game" aria-label="Mapa de la colonia"></canvas>
 
   <header id="hud">
+    <div id="hud-left">
+    <div id="s-date"></div>
     <div id="stats">
       <span title="Colonos vivos">👥 <b id="s-alive">0</b></span>
       <span title="Comida">🍄 <b id="s-food">0</b></span>
       <span title="Piedra">🪨 <b id="s-stone">0</b></span>
       <span title="Mineral">✨ <b id="s-ore">0</b></span>
       <small id="s-perf"></small>
+    </div>
     </div>
     <div class="hud-buttons">
       <button id="speed" aria-label="Velocidad">1x</button>
@@ -35,16 +38,59 @@
     <button id="z-down" aria-label="Bajar un nivel">▼</button>
   </div>
 
+  <div id="sidebar">
+    <button id="b-colonists" aria-label="Colonos"><span>👥</span>Colonos</button>
+    <button id="b-prio" aria-label="Prioridades de trabajo"><span>📋</span>Trabajo</button>
+    <button id="b-cards" aria-label="Cartas de evento" hidden><span>📜</span>Cartas<i id="cards-badge">0</i></button>
+  </div>
+
+  <button id="alert" hidden></button>
+  <div id="hint" hidden><span id="hint-text"></span><button id="hint-btn">Cancelar</button></div>
+
   <div id="paused-tag" hidden>En pausa</div>
   <div id="log" aria-live="polite"></div>
 
   <nav id="tools">
-    <button data-tool="pan"><span>✋</span>Mover</button>
-    <button data-tool="dig" class="active"><span>⛏</span>Excavar</button>
+    <button data-tool="select" class="active"><span>👆</span>Seleccionar</button>
+    <button data-tool="dig"><span>⛏</span>Excavar</button>
     <button data-tool="stair"><span>🪜</span>Escalera</button>
     <button data-tool="farm"><span>🌱</span>Huerto</button>
     <button data-tool="cancel"><span>✖</span>Cancelar</button>
   </nav>
+
+  <section id="sheet" hidden aria-label="Ficha del colono">
+    <div id="sheet-drag">
+      <div class="grip"></div>
+      <div class="sheet-head">
+        <div class="sheet-title"><b id="f-name"></b><small id="f-sub"></small></div>
+        <button id="f-close" aria-label="Cerrar ficha">✕</button>
+      </div>
+      <div class="moodbar"><div id="f-moodfill"></div><span id="f-moodlabel"></span></div>
+      <div class="sheet-actions">
+        <button id="f-order">🎯 <span>Ordenar</span></button>
+        <button id="f-draft">🛡 <span>Reclutar</span></button>
+        <button id="f-center">📍 <span>Ver</span></button>
+      </div>
+    </div>
+    <div id="f-tabs" role="tablist"></div>
+    <div id="f-body"></div>
+  </section>
+
+  <dialog id="dlg-colonists" class="panel">
+    <div class="panel-head"><h2>Colonos</h2><button class="close" aria-label="Cerrar">✕</button></div>
+    <div id="colonist-list" class="panel-body"></div>
+  </dialog>
+
+  <dialog id="dlg-prio" class="panel wide">
+    <div class="panel-head"><h2>Prioridades de trabajo</h2><button class="close" aria-label="Cerrar">✕</button></div>
+    <p class="hint">Toca una casilla para cambiarla: <b>1</b> primero … <b>4</b> último, <b>–</b> no lo hace.</p>
+    <div id="prio-table" class="panel-body"></div>
+  </dialog>
+
+  <dialog id="dlg-card" class="panel">
+    <div class="panel-head"><span></span><button class="close" aria-label="Cerrar (responder después)">✕</button></div>
+    <div id="card-body"></div>
+  </dialog>
 
   <dialog id="menu">
     <form method="dialog">
