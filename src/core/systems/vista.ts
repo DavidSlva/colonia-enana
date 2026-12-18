@@ -12,6 +12,18 @@
  *    que la colonia tenga despensa, fase 6a), con una muesca por día contado. Mientras alguien sepa contar, el almacén
  *    da números exactos; si se olvida, la tabla queda y el almacén vuelve a las palabras.
  *
+ *  - OBJETOS DEL SABER (tajada 3): cosas en el mapa que salen de lo que la colonia sabe y de las que depende su efecto
+ *    (el multiplicador es consecuencia de algo que se ve, regla 2 de "Descubrimientos que se ven"):
+ *      ahumadero (Humo que guarda): humea si hay una hoguera encendida cerca; solo entonces lo crudo se pudre menos.
+ *      vasijas (Barro cocido): una pila que el alfarero llena de a una por día hasta cubrir lo crudo guardado; cada
+ *        vasija cubre VASIJA_CAP de comida, se rompen (de a una, con aviso) y si se olvida el barro quedan hasta romperse.
+ *      horno (Horno de barro): la tanda cocinada junto a la hoguera del horno da una ración más.
+ *      estantes (Despensa de roca): lejos del calor, contra la roca; mientras estén, lo crudo se pudre menos.
+ *      círculo (Ronda de los mayores): sin círculo, una discusión deja todo su rencor.
+ *      piedra de rito (Rito de la última piedra): la tumba de quien se entierra con el rito lleva su piedra.
+ *    Si se olvida el saber, la cosa queda (no se rehace si se pierde); el ahumadero y el horno piden a alguien que sepa.
+ *  - NOVEDADES: las primeras veces, las que ya salieron y las que esperan su día (panel Saber).
+ *
  * Costo: una pasada cada VISTA_PERIOD ticks que mira la cola y, una vez por día, la tabla (≤ 81 casillas). `usar` es
  * O(1) cuando ya se usó (lo normal); la primera vez busca a quien lo hizo (O(colonos), una vez por saber).
  *
@@ -28,6 +40,9 @@ import { ALGUIEN, PRIMERA_VEZ } from "../../content/vista";
 import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
 import { obrasOf } from "./obras";
 import { saberOf } from "../saber";
+import { SKILLS } from "../people/api";
+import { ponerVistaGanchos } from "./vista-ganchos";
+import { OBJETO } from "../../content/vista";
 
 export const VISTA_BLOB = "vista";
 const VISTA_FORMAT = 1;
@@ -35,6 +50,39 @@ const VISTA_FORMAT = 1;
 const VISTA_PERIOD = 50;
 /** Radio (Chebyshev) donde se busca lugar para la tabla alrededor de la hoguera. */
 const TABLA_R = 4;
+
+/** Objetos del saber en el mapa (tipo de `nivel`): 1 es la tabla de muescas (campos propios, tajada 2). */
+export const OBJ_TABLA = 1, OBJ_AHUMADERO = 2, OBJ_VASIJAS = 3, OBJ_HORNO = 4, OBJ_ESTANTES = 5, OBJ_CIRCULO = 6, OBJ_PIEDRA = 7;
+/** Comida cruda que guarda cada vasija; cuántas se hacen como mucho; una de cada VASIJA_ROMPE se rompe por día. */
+export const VASIJA_CAP = 25;
+export const VASIJAS_MAX = 12;
+export const VASIJA_ROMPE = 240;
+/** Hasta dónde (Chebyshev, mismo nivel) el horno y el ahumadero toman el fuego de una hoguera encendida. */
+export const FUEGO_CERCA = 4;
+/** Piedras de rito que se recuerdan (las más viejas se borran del mapa si hay más). */
+const PIEDRAS_MAX = 240;
+/** Lo que baja (%) cada objeto lo que se pudre (como antes daba el saber solo; nunca menos del 25 % en total). */
+export const CONSERVA_VASIJAS = 40, CONSERVA_HUMO = 25, CONSERVA_DESPENSA = 20;
+
+/** Un objeto del saber: tipo, casilla, número (vasijas, oficio de la piedra), persona (la de la piedra) y tick. */
+export interface Objeto {
+  t: number;
+  pos: number;
+  n: number;
+  p: number;
+  d: number;
+}
+
+/** Una novedad del panel Saber: un momento de primera vez (que salió o espera su día). */
+export interface NovedadView {
+  id: string;
+  name: string;
+  text: string;
+  tick: number;
+  pos: number;
+  agent: number;
+  espera: boolean;
+}
 
 const D = DESCUBRIMIENTOS.length;
 const IDX: ReadonlyMap<string, number> = new Map(DESCUBRIMIENTOS.map((d, i) => [d.id, i]));
@@ -87,6 +135,9 @@ interface SavedBlock {
   tabla: number;
   tablaN: number;
   tablaDia: number;
+  /** Tajada 3: objetos del saber [tipo, casilla, n, persona, tick] y el último día revisado. */
+  objs?: number[][];
+  objDia?: number;
 }
 
 const modules = new WeakMap<Sim, Vista>();
@@ -108,6 +159,10 @@ export class Vista {
   cola: number[] = [];
   /** Momentos que no son de un saber (fase 6a), en el orden en que pasaron. */
   otros: Otro[] = [];
+  /** Objetos del saber (tajada 3), en el orden en que aparecieron; `objDia` es el último día revisado. */
+  objs: Objeto[] = [];
+  objDia = -1;
+  private ocupadas = new Set<number>();
   /** Último momento que salió (índice o -1), el día en que salió y cuántos salieron. */
   momento = -1;
   momentoDia = -1;
@@ -257,6 +312,10 @@ export class Vista {
   private dia(): void {
     const sim = this.sim;
     const day = Math.floor(sim.tick / TICKS_PER_DAY);
+    if (day !== this.objDia) {
+      this.objDia = day;
+      this.objetosDelDia();
+    }
     if (day === this.tablaDia) return;
     const cuenta = sim.saber?.unlocked("conteo") === true;
     if (this.velar.length) this.syncVelar(); // hogueras quitadas o tapadas
@@ -267,10 +326,9 @@ export class Vista {
     if (!cuenta) return; // la tabla queda donde está, sin muescas nuevas
     this.tablaDia = day;
     if (this.tabla < 0) {
-      const st = stoneAgeOf(sim);
-      const h = st ? st.hearthPos.findIndex((_, k) => st.hearthFuel[k] > 0) : -1;
-      if (!st || h < 0) return;
-      this.tabla = this.lugar(st.hearthPos[h]);
+      const hp = this.hogueraVieja();
+      if (hp < 0) return;
+      this.tabla = this.lugar(hp, 2, TABLA_R, true);
       if (this.tabla < 0) return;
       this.version++;
     }
@@ -279,31 +337,240 @@ export class Vista {
     if (this.tablaN === 1) this.usar("muescas", -1, this.tabla);
   }
 
+  /** Casilla de la hoguera encendida más vieja (-1 si no hay ninguna encendida). */
+  private hogueraVieja(): number {
+    const st = stoneAgeOf(this.sim);
+    const h = st ? st.hearthPos.findIndex((_, k) => st.hearthFuel[k] > 0) : -1;
+    return h >= 0 ? st!.hearthPos[h] : -1;
+  }
+
+  // ---------------------------------------------------------------- objetos del saber (tajada 3)
+
+  /** ¿Hay un objeto del saber (o la tabla) en la casilla? Las obras solas no se ponen encima. */
+  ocupa(i: number): boolean {
+    return i === this.tabla || this.ocupadas.has(i);
+  }
+
+  private rehacerOcupadas(): void {
+    this.ocupadas = new Set(this.objs.map((o) => o.pos));
+  }
+
+  /** El objeto de tipo `t` (los de uno por colonia), o undefined. */
+  objeto(t: number): Objeto | undefined {
+    return this.objs.find((o) => o.t === t);
+  }
+
+  /** El objeto de la casilla (la tabla no: tiene campos propios), o undefined. */
+  objetoEn(i: number): Objeto | undefined {
+    if (!this.ocupadas.has(i)) return undefined;
+    return this.objs.find((o) => o.pos === i);
+  }
+
+  /** ¿Hay una hoguera encendida a FUEGO_CERCA casillas o menos de la casilla (mismo nivel)? */
+  fuegoCerca(i: number): boolean {
+    const st = stoneAgeOf(this.sim);
+    if (!st) return false;
+    const m = this.sim.map;
+    for (let h = 0; h < st.hearthPos.length; h++) {
+      const p = st.hearthPos[h];
+      if (st.hearthFuel[h] <= 0 || m.zOf(p) !== m.zOf(i)) continue;
+      if (Math.max(Math.abs(m.xOf(p) - m.xOf(i)), Math.abs(m.yOf(p) - m.yOf(i))) <= FUEGO_CERCA) return true;
+    }
+    return false;
+  }
+
+  /** ¿El ahumadero humea ahora? (existe, alguien sabe ahumar y tiene una hoguera encendida cerca). */
+  humea(): boolean {
+    const o = this.objeto(OBJ_AHUMADERO);
+    return !!o && this.sim.saber?.unlocked("conserva") === true && this.fuegoCerca(o.pos);
+  }
+
+  /** ¿La casilla (donde se cocina) está a 3 casillas o menos del horno, y el horno tiene fuego? */
+  hornoCerca(i: number): boolean {
+    const o = this.objeto(OBJ_HORNO);
+    if (!o) return false;
+    const m = this.sim.map;
+    if (m.zOf(o.pos) !== m.zOf(i) || Math.max(Math.abs(m.xOf(o.pos) - m.xOf(i)), Math.abs(m.yOf(o.pos) - m.yOf(i))) > 3) return false;
+    return this.fuegoCerca(o.pos);
+  }
+
+  /** Cuánto (%) se deja de pudrir lo crudo por lo que hay en el mapa (ver VistaGanchos.conserva). */
+  conserva(raw: number): number {
+    let red = 0;
+    const v = this.objeto(OBJ_VASIJAS);
+    if (v && v.n > 0) red += raw <= 0 ? CONSERVA_VASIJAS : Math.floor((CONSERVA_VASIJAS * Math.min(raw, v.n * VASIJA_CAP)) / raw);
+    if (this.humea()) red += CONSERVA_HUMO;
+    if (this.objeto(OBJ_ESTANTES)) red += CONSERVA_DESPENSA;
+    return red;
+  }
+
+  /** Pone un objeto (y lo cuenta); -1 si no hubo lugar. */
+  private poner(t: number, pos: number, n = 0, p = -1): Objeto | null {
+    if (pos < 0) return null;
+    const o = { t, pos, n, p, d: this.sim.tick };
+    this.objs.push(o);
+    this.ocupadas.add(pos);
+    this.version++;
+    return o;
+  }
+
+  private quitar(o: Objeto): void {
+    const k = this.objs.indexOf(o);
+    if (k < 0) return;
+    this.objs.splice(k, 1);
+    this.rehacerOcupadas();
+    this.version++;
+  }
+
+  /**
+   * Una vez por día: los objetos pisados se mudan (o se pierden si la roca cayó encima), aparecen los que la colonia
+   * sabe hacer y no tiene, el alfarero hace una vasija si faltan y alguna vasija se rompe.
+   */
+  private objetosDelDia(): void {
+    const sim = this.sim;
+    const m = sim.map;
+    const sab = sim.saber;
+    const hp = this.hogueraVieja();
+    // Lo pisado: si ya no es suelo (derrumbe, agua, una escalera) se pierde; si lo tapó una marca u obra, se muda.
+    for (const o of this.objs.slice()) {
+      if (m.tiles[o.pos] !== Tile.Open) {
+        if (o.t === OBJ_VASIJAS && o.n > 0) sim.say(OBJETO.vasijas.rotasTodas(o.n));
+        this.quitar(o);
+        continue;
+      }
+      if (o.t === OBJ_PIEDRA || this.libre(o.pos)) continue;
+      const near = hp >= 0 ? hp : o.pos;
+      this.ocupadas.delete(o.pos);
+      const to = o.t === OBJ_ESTANTES ? this.lugar(near, 3, 6, true) : this.lugar(near, 2, TABLA_R, o.t !== OBJ_HORNO);
+      if (to < 0) {
+        this.ocupadas.add(o.pos);
+        continue;
+      }
+      o.pos = to;
+      this.rehacerOcupadas();
+      this.version++;
+    }
+    if (hp < 0) return; // sin fuego encendido no se arma nada nuevo (todo nace junto a la hoguera más vieja)
+    const nuevo = (t: number, key: string, id: string, rmin: number, rmax: number, wall: boolean) => {
+      if (this.objeto(t) || sab?.unlocked(key) !== true) return;
+      const o = this.poner(t, this.lugar(hp, rmin, rmax, wall));
+      if (o && id) this.usar(id, -1, o.pos);
+    };
+    nuevo(OBJ_AHUMADERO, "conserva", "ahumado", 2, TABLA_R, true);
+    nuevo(OBJ_HORNO, "horno", "", 2, 3, false); // su primera vez es la primera tanda (stoneage.ts)
+    nuevo(OBJ_ESTANTES, "almacen", "despensa", 3, 6, true);
+    nuevo(OBJ_CIRCULO, "consejo", "", 2, TABLA_R, false); // su primera vez es la primera discusión que zanja
+    // Vasijas: el alfarero (quien sabe barro cocido) cuece una por día hasta cubrir lo crudo guardado.
+    let v = this.objeto(OBJ_VASIJAS);
+    if (sab?.unlocked("vasijas") === true) {
+      const st = stoneAgeOf(sim);
+      const raw = Math.max(0, Math.floor(sim.stock.food - (st?.cooked ?? 0)));
+      const want = Math.min(VASIJAS_MAX, Math.ceil(raw / VASIJA_CAP));
+      if ((v?.n ?? 0) < want) {
+        if (!v) v = this.poner(OBJ_VASIJAS, this.lugar(hp, 2, TABLA_R, true)) ?? undefined;
+        if (v) {
+          v.n++;
+          this.version++;
+          this.usar("barro", -1, v.pos);
+        }
+      }
+    }
+    // Se rompen de a una (un golpe, un niño, el frío): más vasijas, más roturas. Se dice.
+    if (v && v.n > 0 && this.rng().int(VASIJA_ROMPE) < v.n) {
+      v.n--;
+      this.version++;
+      sim.say(OBJETO.vasijas.rota(v.n, sab?.unlocked("vasijas") === true));
+      if (v.n === 0) this.quitar(v);
+    }
+  }
+
+  private rngV: ReturnType<Sim["stream"]> | null = null;
+  private rng(): ReturnType<Sim["stream"]> {
+    return (this.rngV ??= this.sim.stream("vista"));
+  }
+
+  /**
+   * Un entierro en `pos`: si la colonia sabe el rito, la tumba lleva su piedra (con el oficio del muerto). ¿Llevó?
+   */
+  tumba(pos: number, person: number, digger: number): boolean {
+    const sim = this.sim;
+    if (sim.saber?.unlocked("ritos") !== true) return false;
+    const i = sim.map.tiles[pos] === Tile.Open && !this.ocupa(pos) ? pos : this.lugar(pos, 1, 2, false);
+    if (i < 0) return false;
+    let oficio = 0, best = -1;
+    const pp = sim.people;
+    if (pp && person >= 0)
+      for (let k = 0; k < SKILLS.length; k++) {
+        const l = pp.skillLevel(person, k);
+        if (l > best) {
+          best = l;
+          oficio = k;
+        }
+      }
+    this.poner(OBJ_PIEDRA, i, oficio, person);
+    // Las más viejas se borran si hay demasiadas (el mapa no se llena de piedras).
+    let piedras = 0;
+    for (const o of this.objs) if (o.t === OBJ_PIEDRA) piedras++;
+    if (piedras > PIEDRAS_MAX) this.quitar(this.objs.find((o) => o.t === OBJ_PIEDRA)!);
+    this.usar("rito", digger, i);
+    return true;
+  }
+
+  /** Novedades del panel Saber: las primeras veces (las que salieron y las que esperan), de la más nueva a la más vieja. */
+  novedades(max = 6): NovedadView[] {
+    const sim = this.sim;
+    const out: NovedadView[] = [];
+    const espera = new Set(this.cola);
+    for (let d = 0; d < D; d++) {
+      if (this.usoT[d] < 0) continue;
+      const def = DESCUBRIMIENTOS[d];
+      const p = this.usoP[d];
+      const first = p >= 0 ? (sim.names[p] ?? ALGUIEN).split(" ")[0] : ALGUIEN;
+      const agent = p >= 0 ? (saberOf(sim)?.agentOf(p) ?? -1) : -1;
+      out.push({ id: def.id, name: def.name, text: PRIMERA_VEZ[def.id]?.tira(first) ?? def.name, tick: this.usoT[d], pos: this.usoPos[d], agent, espera: espera.has(d) });
+    }
+    const people = sim.people as (Sim["people"] & { agentOf?: Int32Array }) | null;
+    this.otros.forEach((o, k) => {
+      const agent = o.p >= 0 ? (people?.agentOf?.[o.p] ?? -1) : -1;
+      out.push({ id: o.id, name: o.name, text: o.text, tick: o.t, pos: o.pos, agent, espera: espera.has(-k - 2) });
+    });
+    return out.sort((a, b) => b.tick - a.tick || a.id.localeCompare(b.id)).slice(0, max);
+  }
+
   /** ¿La tabla puede estar en la casilla? Suelo libre, sin marca, sin obra, sin hoguera ni escalera. */
   private libre(i: number): boolean {
     const m = this.sim.map;
     return m.tiles[i] === Tile.Open && m.marks[i] === Mark.None && !obrasOf(this.sim)?.obraAt(i);
   }
 
-  /** Casilla para la tabla cerca de la hoguera `hp`: libre, a 2 casillas o más y, mejor, contra la roca. -1 si no hay. */
-  private lugar(hp: number): number {
+  /** ¿Libre y sin otro objeto del saber (ni la tabla)? */
+  private libreObj(i: number): boolean {
+    return this.libre(i) && !this.ocupa(i);
+  }
+
+  /**
+   * Casilla para un objeto cerca de `hp` (una hoguera, o la tumba): libre, sin otro objeto, entre `rmin` y `rmax`
+   * casillas y, si `wall`, mejor contra la roca (si no, mejor lejos de ella). -1 si no hay.
+   */
+  private lugar(hp: number, rmin: number, rmax: number, wall: boolean): number {
     const m = this.sim.map;
     const plane = m.w * m.h;
     const hx = hp % m.w, hy = Math.floor((hp % plane) / m.w), z = Math.floor(hp / plane);
     let best = -1, bestScore = -1;
-    for (let dy = -TABLA_R; dy <= TABLA_R; dy++)
-      for (let dx = -TABLA_R; dx <= TABLA_R; dx++) {
+    for (let dy = -rmax; dy <= rmax; dy++)
+      for (let dx = -rmax; dx <= rmax; dx++) {
         const r = Math.max(Math.abs(dx), Math.abs(dy));
-        if (r < 2) continue;
+        if (r < rmin) continue;
         const x = hx + dx, y = hy + dy;
         if (!m.inBounds(x, y, z)) continue;
         const i = m.idx(x, y, z);
-        if (!this.libre(i)) continue;
-        let wall = 0;
+        if (!this.libreObj(i)) continue;
+        let walls = 0;
         for (const [ex, ey] of [[0, -1], [-1, 0], [1, 0], [0, 1]])
-          if (m.inBounds(x + ex, y + ey, z) && !m.walkable(m.idx(x + ex, y + ey, z)) && m.tiles[m.idx(x + ex, y + ey, z)] !== Tile.Water) wall++;
-        // Contra la roca primero (la tabla se apoya), luego lo más cerca del fuego; empates por índice.
-        const score = (wall > 0 ? 100 : 0) + (TABLA_R - r) * 10 + Math.min(wall, 3);
+          if (m.inBounds(x + ex, y + ey, z) && !m.walkable(m.idx(x + ex, y + ey, z)) && m.tiles[m.idx(x + ex, y + ey, z)] !== Tile.Water) walls++;
+        // La tabla, el ahumadero y los estantes se apoyan contra la roca; el horno y el círculo quedan al aire (sin
+        // tapar el paso: lejos de la roca). Luego lo más cerca del fuego; empates por índice.
+        const score = (wall ? (walls > 0 ? 100 : 0) + Math.min(walls, 3) : walls === 0 ? 100 : 0) + (rmax - r) * 10;
         if (score > bestScore) {
           bestScore = score;
           best = i;
@@ -312,12 +579,22 @@ export class Vista {
     return best;
   }
 
-  /** Objetos del nivel z para la foto: de a cuatro (tipo, x, y, n). Tipo 1 = tabla de muescas (n = muescas). */
+  /**
+   * Objetos del nivel z para la foto: de a cuatro (tipo, x, y, n). Tipo 1 = tabla de muescas (n = muescas), 2 =
+   * ahumadero (n = 1 si humea), 3 = vasijas (n = cuántas), 4 = horno (n = 1 con fuego), 5 = estantes, 6 = círculo,
+   * 7 = piedra de rito (n = oficio del muerto).
+   */
   nivel(z: number): Int16Array {
     const m = this.sim.map;
     const plane = m.w * m.h;
-    if (this.tabla < 0 || Math.floor(this.tabla / plane) !== z) return new Int16Array(0);
-    return Int16Array.from([1, this.tabla % m.w, Math.floor((this.tabla % plane) / m.w), Math.min(this.tablaN, 32767)]);
+    const out: number[] = [];
+    if (this.tabla >= 0 && Math.floor(this.tabla / plane) === z) out.push(OBJ_TABLA, this.tabla % m.w, Math.floor((this.tabla % plane) / m.w), Math.min(this.tablaN, 32767));
+    for (const o of this.objs) {
+      if (Math.floor(o.pos / plane) !== z) continue;
+      const n = o.t === OBJ_AHUMADERO ? +this.humea() : o.t === OBJ_HORNO ? +this.fuegoCerca(o.pos) : o.n;
+      out.push(o.t, o.pos % m.w, Math.floor((o.pos % plane) / m.w), Math.min(n, 32767));
+    }
+    return Int16Array.from(out);
   }
 
   run(): void {
@@ -342,6 +619,8 @@ export class Vista {
       tabla: this.tabla,
       tablaN: this.tablaN,
       tablaDia: this.tablaDia,
+      objs: this.objs.map((o) => [o.t, o.pos, o.n, o.p, o.d]),
+      objDia: this.objDia,
     };
     const u8 = new TextEncoder().encode(JSON.stringify(block));
     return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
@@ -372,6 +651,12 @@ export class Vista {
     this.tabla = ok(o.tabla) ? o.tabla : -1;
     this.tablaN = Math.max(0, o.tablaN | 0);
     this.tablaDia = o.tablaDia | 0;
+    this.objs = (o.objs ?? [])
+      .filter((r) => Array.isArray(r) && r.length >= 5 && r[0] >= OBJ_AHUMADERO && r[0] <= OBJ_PIEDRA && ok(r[1]))
+      .map((r) => ({ t: r[0] | 0, pos: r[1], n: Math.max(0, r[2] | 0), p: r[3] | 0, d: r[4] | 0 }));
+    this.rehacerOcupadas();
+    // Partida vieja sin objetos: se revisan el día siguiente (como la tabla).
+    this.objDia = o.objDia ?? Math.floor(this.sim.tick / TICKS_PER_DAY);
     this.version++;
   }
 }
@@ -394,6 +679,8 @@ export function parseVistaBlob(buf: ArrayBuffer): SavedBlock {
     tabla: num(o.tabla, -1),
     tablaN: num(o.tablaN, 0),
     tablaDia: num(o.tablaDia, -1),
+    objs: Array.isArray(o.objs) ? (o.objs as number[][]).filter((r) => Array.isArray(r) && r.every((x) => typeof x === "number")) : [],
+    objDia: typeof o.objDia === "number" ? o.objDia : undefined,
   };
 }
 
@@ -410,7 +697,14 @@ export function installVista(sim: Sim): Vista {
   if (sys) {
     sys.velando = (pos) => v.velando(pos);
     sys.usoHook = (id, a, pos) => v.usar(id, a, pos);
+    sys.hornoCerca = (pos) => v.hornoCerca(pos);
   }
+  ponerVistaGanchos(sim, {
+    conserva: (raw) => v.conserva(raw),
+    circulo: () => v.objeto(OBJ_CIRCULO)?.pos ?? -1,
+    tumba: (pos, person, digger) => v.tumba(pos, person, digger),
+    usar: (id, a, pos) => v.usar(id, a, pos),
+  });
   sim.onCommand("brasa", (_s, c: Command) => {
     if (c.type !== "brasa" || !Number.isInteger(c.pos) || c.pos < 0 || c.pos >= sim.map.size) return;
     v.setVelar(c.pos, !!c.luz, !!c.todas);
