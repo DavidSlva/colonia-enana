@@ -42,7 +42,9 @@ export type Metrica =
   | "riqueza" // ver jugabilidad.md, "Riqueza"
   | "tension" // 0..100, la mide el director
   | "lugar_libre" // enanos que todavía caben según lo excavado (cupo de lugar − población)
-  | "sin_pareja"; // adultos jóvenes sin pareja que no tienen en la colonia con quién formar familia
+  | "sin_pareja" // adultos jóvenes sin pareja que no tienen en la colonia con quién formar familia
+  | "familias_posibles" // parejas en edad fértil + parejas que podrían formarse entre solteros en edad fértil
+  | "faltan_familias"; // sin_pareja + lo que le falta a familias_posibles para llegar a 2 (gente que haría crecer la colonia)
 
 export type Op = "<" | "<=" | ">" | ">=" | "==";
 
@@ -159,7 +161,7 @@ export type Efecto =
   | { tipo: "mapa"; cambio: "derrumbe" | "inundacion" | "veta" | "hueco" | "setas"; radio: number }
   | { tipo: "llegaColono"; cantidad: number }
   /**
-   * Llegan migrantes de un clan vecino: tantos como adultos sin pareja posible haya (sin_pareja), al menos 1,
+   * Llegan migrantes de un clan vecino: tantos como familias le falten a la colonia (faltan_familias), al menos 1,
    * como mucho `max` y nunca más que el lugar libre. Cada uno equilibra el sexo y es adulto joven. {cantidad}.
    */
   | { tipo: "llegaMigrantes"; max: number }

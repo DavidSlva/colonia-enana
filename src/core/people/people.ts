@@ -54,6 +54,9 @@ import {
   TEACH_GAP,
   TEACH_RANGE,
   fertility,
+  FOUNDER_AGE_MIN,
+  FOUNDER_AGE_DRAW,
+  FOOD_DAYS_MIN,
   foodFactor,
   housingFor,
   oldAgePpmPerDay,
@@ -238,6 +241,19 @@ const T_MAT = T("material_favorito");
 const T_CORPSE = T("vio_cadaver");
 const T_CORPSE_FEAR = T("miedo_cadaver");
 
+/**
+ * "En edad de tener hijos" para la causa y el director (familyOutlook): una pareja cuya fertilidad conjunta llega al
+ * FAMILY_FERTILITY_PCT % (una mujer de 58 da 8 %: en la práctica no tendrá hijos) y solteros con al menos
+ * FAMILY_SINGLE_PCT % propio (mujeres hasta 47, hombres hasta 70).
+ */
+const FAMILY_FERTILITY_PCT = 25;
+const FAMILY_SINGLE_PCT = 50;
+/** "1,5 días", "1 día". */
+function fmtDays(d: number): string {
+  const t = Number.isInteger(d) ? String(d) : d.toFixed(1).replace(".", ",");
+  return `${t} ${d === 1 ? "día" : "días"}`;
+}
+
 export class People implements PeopleAPI {
   readonly sim: Sim;
   /** Personas creadas (ids 0..count-1). */
@@ -399,8 +415,8 @@ export class People implements PeopleAPI {
     }
     const tri = () => idiv(r.int(101) + r.int(101) + r.int(101), 3);
 
-    // Expedición de adultos de 20 a 74 años (media 47): pocos ancianos y parejas aún fértiles (fase 3).
-    this.age0[p] = 20 + r.int(28) + r.int(28);
+    // Expedición de adultos de 18 a 56 años (media 37): parejas fértiles y algún mayor (decisión "La colonia no crecía").
+    this.age0[p] = FOUNDER_AGE_MIN + r.int(FOUNDER_AGE_DRAW) + r.int(FOUNDER_AGE_DRAW);
     // Recién llegados: la edad la decidió newcomer (adultos jóvenes).
     if (this.pendingArrival) this.age0[p] = this.pendingArrival.age;
     this.born[p] = sim.tick;
@@ -1523,21 +1539,102 @@ export class People implements PeopleAPI {
 
   /**
    * Estado del crecimiento de la colonia para la interfaz y las pruebas: vivos, cupo por lugar, factores de
-   * comida y lugar (%) y la causa principal si no nacen niños. `daily`: lugar medido una vez por día (pasada de vida).
+   * comida y lugar (%) y la causa principal si no pueden nacer niños (`reason`, con su forma corta `short` para
+   * Pendientes). `daily`: lugar medido una vez por día (pasada de vida). `withReason` = false: solo los factores (la
+   * pasada de vida no necesita la causa en cada tajada).
    */
-  growthStatus(daily = false): { alive: number; housing: number; food: number; space: number; reason: string | null } {
+  growthStatus(
+    daily = false,
+    withReason = true,
+  ): { alive: number; housing: number; food: number; space: number; reason: string | null; short: string | null } {
     const alive = this.sim.agents.alive;
     const housing = housingFor(this.dugSpace(daily));
     const food = foodFactor(this.sim.stock.food, alive);
     const space = spaceFactor(alive, housing);
-    const reason =
-      food === 0
-        ? "Con tan poca comida guardada, ninguna pareja busca tener hijos."
-        : space === 0
-          ? "No queda lugar para más familias: hay que excavar más salas."
-          : null;
-    return { alive, housing, food, space, reason };
+    const out = { alive, housing, food, space, reason: null as string | null, short: null as string | null };
+    if (!withReason || alive === 0) return out;
+    if (food === 0) {
+      const d = Math.trunc((this.sim.stock.food * 10) / alive) / 10;
+      out.reason = `Falta comida guardada: hay para ${fmtDays(d)} por cabeza y con menos de ${FOOD_DAYS_MIN} días ninguna pareja busca tener hijos.`;
+      out.short = "Sin hijos: falta comida guardada";
+      return out;
+    }
+    if (space === 0) {
+      out.reason = "No queda lugar para más familias: hay que excavar más salas.";
+      out.short = "Sin hijos: falta lugar (excava salas)";
+      return out;
+    }
+    const f = this.familyOutlook();
+    if (f.fertileCouples > 0) return out;
+    const n = this.sim.names;
+    if (f.pair) {
+      const [a, b] = f.pair;
+      out.reason = `No hay parejas en edad de tener hijos. ${n[a]} y ${n[b]} podrían formar una, pero todavía no se buscan: se acercan charlando y comiendo juntos.`;
+      out.short = "Sin hijos: todavía no hay parejas jóvenes";
+      return out;
+    }
+    const missing = f.missing === Sex.Mujer ? "mujeres jóvenes" : f.missing === Sex.Hombre ? "hombres jóvenes" : "jóvenes";
+    out.reason =
+      (f.couples > 0 ? "Las parejas que hay ya no están en edad de tener hijos, y no" : "No") +
+      ` hay con quién formar una familia nueva: faltan ${missing}. Pueden llegar de otros clanes en primavera y verano, si sobra comida y lugar.`;
+    out.short = `Sin hijos: faltan ${missing}`;
+    return out;
   }
+
+  /**
+   * Familias que pueden tener hijos (la causa de growthStatus y la métrica "familias_posibles" del director): parejas
+   * vivas en edad fértil, más los pares que podrían formarse entre solteros en edad fértil (sin parentesco ni mucha
+   * diferencia de edad), contados sin repetir a nadie. `pair`: el primero de esos pares; `missing`: el sexo que falta
+   * entre los solteros fértiles (−1 si ninguno). Una vez por tick; O(vivos + solteros²) con tope de 64 solteros.
+   */
+  familyOutlook(): { couples: number; fertileCouples: number; possible: number; pair: [number, number] | null; missing: number } {
+    const tick = this.sim.tick;
+    if (this.familyCache && this.familyTick === tick) return this.familyCache;
+    let couples = 0;
+    let fertileCouples = 0;
+    const women: number[] = [];
+    const men: number[] = [];
+    for (let p = 0; p < this.count; p++) {
+      if (this.livingAgent(p) < 0) continue;
+      const age = this.ageOf(p);
+      if (this.sex[p] === Sex.Mujer) {
+        const h = this.livingPartner(p);
+        if (h >= 0 && this.livingAgent(h) >= 0 && this.sex[h] === Sex.Hombre) {
+          couples++;
+          if (fertility(age, Sex.Mujer) * fertility(this.ageOf(h), Sex.Hombre) >= FAMILY_FERTILITY_PCT * 100) fertileCouples++;
+        }
+      }
+      if (!this.single(p) || fertility(age, this.sex[p]) < FAMILY_SINGLE_PCT) continue;
+      const list = this.sex[p] === Sex.Mujer ? women : men;
+      if (list.length < 64) list.push(p);
+    }
+    let possible = 0;
+    let pair: [number, number] | null = null;
+    const used = new Set<number>();
+    // Cada soltera con el soltero libre de edad más parecida (el par que se nombra es el más natural).
+    for (const w of women) {
+      let best = -1;
+      let gap = Infinity;
+      for (const h of men) {
+        if (used.has(h) || !this.couldPair(w, h)) continue;
+        const d = Math.abs(this.ageOf(w) - this.ageOf(h));
+        if (d < gap) {
+          gap = d;
+          best = h;
+        }
+      }
+      if (best < 0) continue;
+      used.add(best);
+      possible++;
+      pair ??= [w, best];
+    }
+    const missing = women.length > men.length ? Sex.Hombre : men.length > women.length ? Sex.Mujer : -1;
+    this.familyTick = tick;
+    this.familyCache = { couples, fertileCouples, possible, pair, missing };
+    return this.familyCache;
+  }
+  private familyTick = -1;
+  private familyCache: { couples: number; fertileCouples: number; possible: number; pair: [number, number] | null; missing: number } | null = null;
 
   /**
    * Pasada de vida, escalonada (LIFE_SLICES por día; ver life.ts): vejez, cambios de etapa, partos, cortejo y
@@ -1588,7 +1685,7 @@ export class People implements PeopleAPI {
     this.courtship(r, slice);
 
     // 4. Embarazos nuevos: parejas vivas de distinto sexo, frenadas por la comida y el lugar.
-    const g = this.growthStatus(true);
+    const g = this.growthStatus(true, false);
     if (slice === 0) this.lifeBlocked = 0;
     for (let w = slice; w < this.count; w += S) {
       if (this.sex[w] !== Sex.Mujer || this.pregUntil[w] !== 0 || tick < this.nextFertile[w]) continue;
@@ -1615,9 +1712,12 @@ export class People implements PeopleAPI {
       this.thought(h, "espera_hijo", w);
       sim.say(`${sim.names[w]} espera un hijo de ${sim.names[h]}.`);
     }
-    // La causa se ve: una vez por estación (al cerrar su primer día), si hay parejas que no buscan hijos por
-    // comida o lugar.
-    if (slice === S - 1 && this.lifeBlocked > 0 && g.reason && tick % TICKS_PER_SEASON < TICKS_PER_DAY) sim.say(g.reason);
+    // La causa se ve: una vez por estación (al cerrar su primer día), si no pueden nacer niños (comida, lugar o
+    // nadie en edad de formar familia). Con colonia grande, solo si hay parejas frenadas por comida o lugar.
+    if (slice === S - 1 && tick % TICKS_PER_SEASON < TICKS_PER_DAY && (this.lifeBlocked > 0 || sim.agents.alive <= CARD_POP_LIMIT)) {
+      const why = this.growthStatus(true).reason;
+      if (why) sim.say(why);
+    }
 
     // 5. Nivel de detalle (una vez por día): si sobra lugar en N0, los N1 vivos suben (en orden de colono).
     // Los que importan suben aunque no sobre lugar: lo decide systems/n1.ts, que además suelta su trabajo.
@@ -1800,7 +1900,10 @@ export class People implements PeopleAPI {
     }
     for (const p of singles) if (!singles.some((q) => q !== p && this.couldPair(p, q))) want[1 - this.sex[p]]++;
     let sex: number;
+    const miss = this.familyOutlook().missing;
     if (want[0] !== want[1]) sex = want[0] > want[1] ? Sex.Mujer : Sex.Hombre;
+    // Si no, el sexo que falta entre los solteros en edad de tener hijos (decisión "La colonia no crecía").
+    else if (miss >= 0) sex = miss;
     else if (adults[0] !== adults[1]) sex = adults[0] < adults[1] ? Sex.Mujer : Sex.Hombre;
     else sex = r.int(2);
     const age = MIGRANT_AGE_MIN + r.int(MIGRANT_AGE_SPAN);
@@ -1819,6 +1922,7 @@ export class People implements PeopleAPI {
     }
     this.noteName(name);
     this.lonelyTick = -1;
+    this.familyTick = -1;
     this.agentOf[ag.nameId[a]] = a;
     return a;
   }

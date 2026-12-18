@@ -751,19 +751,57 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     importancia: 2,
   },
   {
+    // Decisión "La colonia no crecía" (2026-12-18): como las dos primeras olas de Dwarf Fortress, una llegada segura en
+    // el primer año. El director la lanza solo (director.ts, promisedArrival) desde el día REZAGADOS_DESDE_DIA.
+    id: "social_rezagados",
+    familia: "social",
+    gravedad: "buena",
+    eras: E1,
+    peso: 0,
+    condiciones: [
+      { noOcurrio: "social_rezagados" },
+      { m: "anio", op: "<=", v: 3 },
+      { m: "poblacion", op: "<", v: 14 },
+      { m: "lugar_libre", op: ">=", v: 2 },
+      { m: "comida", op: ">=", v: 3, porColono: true },
+      { estacion: ["primavera", "verano", "otoño"] },
+    ],
+    enfriamiento: 0,
+    costo: 0,
+    titulo: "Los que venían detrás",
+    texto: "Dos enanos suben la ladera siguiendo las marcas que dejó la expedición en las piedras. No pudieron salir con ella y juraron alcanzarla en cuanto pudieran. Traen poco, pero tienen manos y ganas.",
+    causa: "Al partir la expedición quedaron rezagados que prometieron seguirla. Hay comida y lugar para recibirlos.",
+    opciones: [
+      {
+        texto: "Recibirlos",
+        efectos: [{ tipo: "llegaColono", cantidad: 2 }],
+        resultado: "{llegaron} de los rezagados: la expedición por fin está completa.",
+        cronica: "La colonia recibió a los rezagados y la expedición quedó completa.",
+      },
+      {
+        texto: "Decirles que no hay lugar",
+        efectos: [{ tipo: "animo", a: "todos", etiqueta: "Rechazó a los de su propia casa", valor: -3, dias: 3 }],
+        resultado: "Los rezagados bajaron la ladera sin decir nada.",
+        cronica: "La colonia les cerró la puerta, y los rezagados bajaron la ladera sin decir nada.",
+      },
+    ],
+    cronica: "Llegaron los rezagados de la expedición.",
+    importancia: 2,
+  },
+  {
     id: "social_migrantes",
     familia: "social",
     gravedad: "buena",
     eras: E12,
     peso: 4,
     modPeso: [
-      { si: [{ m: "sin_pareja", op: ">=", v: 3 }], x: 2 },
+      { si: [{ m: "faltan_familias", op: ">=", v: 3 }], x: 2 },
       { si: [{ m: "anios_con_excedente", op: ">=", v: 1 }], x: 1.5 },
       { si: [{ m: "poblacion", op: "<=", v: 8 }], x: 2 },
     ],
     condiciones: [
       { m: "dia", op: ">=", v: 20 },
-      { m: "sin_pareja", op: ">=", v: 1 },
+      { m: "faltan_familias", op: ">=", v: 1 },
       { m: "lugar_libre", op: ">=", v: 2 },
       { m: "comida", op: ">=", v: 5, porColono: true },
       { m: "dias_sin_hambre", op: ">=", v: 10 },
@@ -773,7 +811,7 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     costo: 0,
     titulo: "Gente de otro clan",
     texto: "Por el camino del valle sube un grupo de un clan vecino: su veta se agotó. Vieron el humo, saben que aquí sobra comida y preguntan si hay lugar para ellos.",
-    causa: "La colonia prospera, tiene lugar libre y hay jóvenes que no tienen con quién formar familia.",
+    causa: "La colonia prospera, tiene lugar libre y le faltan familias jóvenes que la hagan crecer.",
     opciones: [
       {
         texto: "Recibirlos",

@@ -178,7 +178,7 @@ export function applyEffect(ctx: EventsCtx, e: Efecto, run: EffectRun): void {
       // joven (People.newcomer); sin él, un colono cualquiera.
       const m = ctx.metrics;
       const n =
-        e.tipo === "llegaColono" ? e.cantidad : Math.max(1, Math.min(e.max, m.get("sin_pareja"), Math.max(1, m.get("lugar_libre"))));
+        e.tipo === "llegaColono" ? e.cantidad : Math.max(1, Math.min(e.max, m.get("faltan_familias"), Math.max(1, m.get("lugar_libre"))));
       const spots = sim.freeSpotsNear(sim.map.w >> 1, 1, 0, n);
       // Fase 4: con mundo, vienen todos de un clan real (apellido y cultura); sin mundo, apellidos de siempre.
       const origin = spots.length && ctx.people ? arrivalOrigin(sim, spots.length) : null;
