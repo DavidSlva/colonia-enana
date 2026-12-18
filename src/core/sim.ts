@@ -11,6 +11,16 @@ export interface System {
   run(sim: Sim): void;
 }
 
+/** Órdenes del jugador. Todas pasan por Sim.apply y quedan registradas para poder repetir la partida. */
+export type Command =
+  | { type: "designate"; x0: number; y0: number; x1: number; y1: number; z: number; mark: Mark }
+  | { type: "farm"; x0: number; y0: number; x1: number; y1: number; z: number };
+
+export interface LoggedCommand {
+  tick: number; // se aplicó justo antes del tick `tick + 1`
+  cmd: Command;
+}
+
 export interface Stock {
   stone: number;
   ore: number;
@@ -32,7 +42,7 @@ export class Sim {
   readonly map: GameMap;
   readonly agents: Agents;
   readonly names: string[] = [];
-  readonly stock: Stock = { stone: 0, ore: 0, food: 30 };
+  readonly stock: Stock = { stone: 10, ore: 0, food: 30 };
   /** Azar general de la simulación (flujo "general"). Para subsistemas, usar stream(nombre). */
   readonly random: () => number;
   readonly seed: number;
@@ -40,6 +50,8 @@ export class Sim {
   readonly rngs = new Map<string, Rng>();
   tick = 0;
   log: string[] = [];
+  /** Registro de órdenes del jugador (para repetir la partida exactamente). */
+  commandLog: LoggedCommand[] = [];
   private systems: System[] = [];
 
   constructor(opts: SimOptions = {}) {
@@ -98,7 +110,24 @@ export class Sim {
     for (const s of this.systems) if ((this.tick + s.offset) % s.period === 0) s.run(this);
   }
 
+  /** Número de sistemas registrados (lo usa la página de rendimiento). */
+  get systemCount(): number {
+    return this.systems.length;
+  }
+
   // --- Órdenes del jugador ---
+
+  /** Aplica y registra una orden del jugador. Se llama siempre entre ticks. */
+  apply(cmd: Command): void {
+    this.commandLog.push({ tick: this.tick, cmd });
+    if (cmd.type === "designate") this.designate(cmd.x0, cmd.y0, cmd.x1, cmd.y1, cmd.z, cmd.mark);
+    else if (cmd.type === "farm") {
+      let planted = 0;
+      for (let y = Math.min(cmd.y0, cmd.y1); y <= Math.max(cmd.y0, cmd.y1); y++)
+        for (let x = Math.min(cmd.x0, cmd.x1); x <= Math.max(cmd.x0, cmd.x1); x++) if (this.buildFarm(x, y, cmd.z)) planted++;
+      if (planted === 0) this.say("No se pudo plantar: hace falta suelo libre y piedra.");
+    }
+  }
 
   /** Marca (o desmarca con Mark.None) un rectángulo en el nivel z. */
   designate(x0: number, y0: number, x1: number, y1: number, z: number, mark: Mark): void {

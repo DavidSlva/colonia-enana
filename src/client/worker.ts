@@ -152,16 +152,11 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       snapshotSoon();
       break;
     case "designate":
-      sim?.designate(msg.x0, msg.y0, msg.x1, msg.y1, msg.z, msg.mark as Mark);
+      sim?.apply({ type: "designate", x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z, mark: msg.mark as Mark });
       snapshotSoon();
       break;
     case "farm":
-      if (sim) {
-        let planted = 0;
-        for (let y = Math.min(msg.y0, msg.y1); y <= Math.max(msg.y0, msg.y1); y++)
-          for (let x = Math.min(msg.x0, msg.x1); x <= Math.max(msg.x0, msg.x1); x++) if (sim.buildFarm(x, y, msg.z)) planted++;
-        if (planted === 0) sim.say("No se pudo plantar: hace falta suelo libre y piedra.");
-      }
+      sim?.apply({ type: "farm", x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z });
       snapshotSoon();
       break;
   }

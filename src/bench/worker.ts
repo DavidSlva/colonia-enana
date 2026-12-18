@@ -47,8 +47,7 @@ function countMarks(sim: Sim): number {
 }
 
 function systemCount(sim: Sim): number {
-  const s = (sim as unknown as { systems?: unknown[] }).systems;
-  return Array.isArray(s) ? s.length : -1;
+  return sim.systemCount;
 }
 
 /** Simulación completa con una zona grande designada para excavar, para que haya trabajo y caminos. */

@@ -94,3 +94,23 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
   - **Nuevo criterio para revisar la decisión:** reemplaza al de "100 colonos". Si en un Android de gama media no se logran 500 colonos N0 más 10 000 N1 a 10 ticks por segundo dentro de 6 ms por tick, primero se pasan los núcleos a WebAssembly. Si aun así no alcanza, se evalúa Godot.
   - Las metas de la tabla son estimaciones. Hay que confirmarlas pronto con una prueba de rendimiento en un teléfono real.
 - **Fuentes:** `docs/investigacion/escala.md`.
+
+## 2026-12-18 · Fase 1 cerrada: cimientos de la simulación
+
+- **Hecho:**
+  - Simulación en un Web Worker a 10 Hz con sistemas escalonados.
+  - Mapa 3D de 128×128×10 con escaleras.
+  - Colonos en arreglos planos.
+  - Caminos con conectividad por regiones y A*.
+  - Tablero de trabajos y necesidades (hambre y cansancio).
+  - Azar xoshiro128** con flujos por nombre.
+  - Guardado binario versionado en IndexedDB, con exportar e importar.
+  - Página de rendimiento (`bench.html`).
+- **Calendario:** 1 día = 1200 ticks, que a 1x son 2 minutos reales. 15 días por estación y 4 estaciones por año, así que un año dura 2 horas reales a 1x.
+  - RimWorld usa 60 000 ticks por día a 60 Hz (unos 17 minutos). En el celular conviene un ritmo más corto, con avance rápido cuando la colonia está estable.
+- **Registro de órdenes:** toda orden del jugador pasa por `Sim.apply` y queda en `sim.commandLog`. Repetir el registro con la misma semilla reproduce la partida exacta (probado en `determinism.test.ts`).
+  - **Pendiente:** guardar el registro dentro de la partida y guardar el estado interno de los sistemas (reclamos de trabajos, caminos). Hoy, al cargar, ese estado se reconstruye. La partida sigue siendo coherente, pero no idéntica tick a tick a una que no se cerró.
+- **Condición de la fase cumplida:** la misma semilla da la misma colonia después de 10 años simulados (huella del estado idéntica, en unos 2 segundos de prueba).
+- **Balance de supervivencia:** la prueba de 10 años mostró que la colonia moría de hambre en unos 10 minutos porque la superficie no tenía comida.
+  - Hasta que llegue la recolección de la fase 3: un 4% de la superficie son plantas comestibles (se cosechan como los hongos) y se empieza con 10 piedras para los primeros huertos.
+  - En la prueba, con 2 huertos, la colonia sobrevive 10 años.

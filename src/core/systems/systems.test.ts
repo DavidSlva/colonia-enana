@@ -8,6 +8,7 @@ import { HUNGER_EAT, FATIGUE_SLEEP } from "./tuning";
 /** Sim pequeña con la superficie (z = 0) despejada y los niveles inferiores de roca. */
 function smallSim(colonists = 3) {
   const sim = new Sim({ w: 32, h: 32, d: 3, seed: 1, colonists });
+  sim.stock.stone = 0; // las pruebas cuentan la piedra desde cero
   const m = sim.map;
   for (let z = 0; z < m.d; z++)
     for (let y = 0; y < m.h; y++)

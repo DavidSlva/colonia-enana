@@ -14,7 +14,7 @@ export function generateMap(w: number, h: number, d: number, seed: number): Game
         const i = m.idx(x, y, z);
         const v = r();
         if (z === 0) {
-          m.tiles[i] = v < 0.06 ? Tile.Rock : Tile.Open;
+          m.tiles[i] = v < 0.06 ? Tile.Rock : v < 0.1 ? Tile.Fungus : Tile.Open; // rocas y plantas comestibles
           continue;
         }
         const soilShare = Math.max(0, 0.5 - z * 0.12); // más tierra cerca de la superficie
