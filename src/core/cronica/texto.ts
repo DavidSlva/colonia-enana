@@ -155,6 +155,17 @@ function withPrefix(prefix: string, tb: TB, proper?: Set<string>, colon = false)
   return out;
 }
 
+/** La frase sin el comienzo que calza con `re` (las referencias se corren), o la misma si no calza. */
+function dropLead(tb: TB, re: RegExp): TB {
+  const m = re.exec(tb.text);
+  if (!m || m.index !== 0) return tb;
+  const n = m[0].length;
+  const out = new TB();
+  out.text = tb.text.slice(n);
+  out.refs = tb.refs.filter((r) => r.at >= n).map((r) => ({ ...r, at: r.at - n }));
+  return out;
+}
+
 /** Fin de la primera frase (después del punto), fuera de «…» (REV6-03), o -1. */
 export function sentenceEnd(text: string): number {
   let depth = 0;
@@ -1039,13 +1050,16 @@ export class Lector {
       quiet = 0;
       if (yy !== y0 || ch.why !== "fundacion") {
         // "Al año siguiente" y "Pasó el invierno" solo detrás del año anterior contado (no al abrir un capítulo).
-        const list = consecutive ? C.ANIO_APERTURA : C.ANIO_APERTURA.filter((x) => !x.startsWith("Al año") && !x.startsWith("Pasó el invierno"));
+        // Tampoco "Pasó el invierno" si lo primero del año ya habla del invierno (REV6-15: la estación una vez por frase).
+        const winter = /\binvierno\b/.test(paras[0]?.tb[0]?.text ?? "");
+        const list = C.ANIO_APERTURA.filter((x) => (consecutive || !x.startsWith("Al año")) && ((consecutive && !winter) || !x.startsWith("Pasó el invierno")));
         opener = fill(pick(list, yy), { anio }).text;
       }
       prevYear = yy;
       paras.forEach((p, k) => {
         if (k === 0 && opener) {
-          const first = p.tb[0];
+          // "Ya en el año 45, ese año nacieron…": con la apertura que nombra el año sobra el "Ese año" de la frase.
+          const first = dropLead(p.tb[0], /^Ese año /);
           p.tb[0] = withPrefix(opener, first, this.proper());
         }
         out.push(join(p.tb).para(p.tick));
