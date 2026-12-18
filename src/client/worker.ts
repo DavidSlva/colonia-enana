@@ -35,6 +35,7 @@ import { FARM_WATER_RADIUS, FARM_YIELD, FARM_PERIOD, FUNGUS_FOOD, FUNGUS_FOOD_FR
 import { wetNear, farmTilePct } from "../core/systems/farms";
 import { aguaOf } from "../core/systems/agua";
 import { obrasOf } from "../core/systems/obras";
+import { demoObras } from "./obras-demo";
 import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
 import { TILE_INFO } from "../core/map";
@@ -662,9 +663,11 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     case "obra":
       // Fase 6a: Quitar, No aquí o Permitir sobre una obra sola o una zona (lo valida systems/obras.ts).
-      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["quitar", "noaqui", "permitir", "si", "no", "mover"].includes(msg.act)) break;
+      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["quitar", "noaqui", "permitir", "si", "no", "mover", "asino", "solos"].includes(msg.act)) break;
       if (msg.act === "mover" && !(Number.isInteger(msg.to) && msg.to! >= 0 && msg.to! < sim.map.size)) break;
-      sim.apply({ type: "obra", pos: msg.pos, act: msg.act, ...(msg.act === "mover" ? { to: msg.to } : {}) });
+      // "solos" desde el ajuste: `to` es el tipo de obra (lo valida systems/obras.ts).
+      if (msg.act === "solos" && msg.to !== undefined && !(Number.isInteger(msg.to) && msg.to! >= 0 && msg.to! < 8)) break;
+      sim.apply({ type: "obra", pos: msg.pos, act: msg.act, ...(msg.act === "mover" || (msg.act === "solos" && msg.to !== undefined) ? { to: msg.to } : {}) });
       afterCommand();
       break;
     case "autonomia":
@@ -703,47 +706,9 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     }
     case "demo_obras": {
-      // Solo con `?demo=obras` (main.ts): arma el caso para revisar la pantalla sin jugar días. No es parte del juego.
+      // Solo con `?demo=obras` (main.ts): arma el caso para revisar la pantalla sin jugar días (obras-demo.ts).
       if (!sim) break;
-      const ob = obrasOf(sim) as unknown as {
-        ensure(): void;
-        fresh(a: number): void;
-        suelo: Uint8Array;
-        planificar(): void;
-        tallas: Map<number, number>;
-        proponer(): void;
-      } | undefined;
-      if (!ob) break;
-      ob.ensure();
-      if (msg.caso === "fantasma") {
-        for (let a = 0; a < sim.agents.count; a++) {
-          ob.fresh(a);
-          ob.suelo[a] = 2;
-        }
-        ob.planificar();
-      } else if (msg.caso === "tallado") {
-        const sab = saberOf(sim);
-        if (sab) {
-          const was = sab.unlocked.bind(sab);
-          sab.unlocked = (k: string) => k === "tallar" || was(k);
-        }
-        const st = stoneAgeOf(sim);
-        if (st && !st.hearthPos.length && sim.agents.count) {
-          const m = sim.map, p0 = sim.agents.pos[0];
-          const x0 = m.xOf(p0), y0 = m.yOf(p0), z0 = m.zOf(p0);
-          for (let r = 3; r < 8 && !st.hearthPos.length; r++)
-            for (let dy = -r; dy <= r && !st.hearthPos.length; dy++)
-              for (let dx = -r; dx <= r && !st.hearthPos.length; dx++) {
-                if (!m.inBounds(x0 + dx, y0 + dy, z0) || m.tiles[m.idx(x0 + dx, y0 + dy, z0)] !== Tile.Open) continue;
-                sim.stock.stone += 10;
-                sim.apply({ type: "hearth", x: x0 + dx, y: y0 + dy, z: z0 });
-              }
-          st.fuel += 40;
-        }
-        if (st) for (let h = 0; h < st.hearthFuel.length; h++) st.hearthFuel[h] = Math.max(st.hearthFuel[h], 200);
-        ob.tallas.set(sim.agents.nameId[0], 5);
-        ob.proponer();
-      } else if (msg.caso === "dia") for (let n = 0; n < TICKS_PER_DAY; n++) sim.step();
+      demoObras(sim, msg.caso);
       dirty = true;
       lastSnap = 0;
       break;
@@ -1041,6 +1006,11 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   const ob = obrasOf(s);
   const obra = ob?.info(i);
   if (obra) out.obra = obra;
+  else if (ob && m.walkable(i)) {
+    // Fase 6a-2: el cuarto deducido también en el suelo del cuarto, sin obra (cimiento 13d).
+    const c = ob.cuarto(i);
+    if (c) out.cuarto = c;
+  }
   const no = ob?.zonaProhibida(i);
   if (no) out.noObras = no;
   return out;

@@ -90,7 +90,10 @@ describe("brasa dormida (fase 6e)", () => {
     grant(sim, ["fuego_lento"]);
     until(sim, TICKS_PER_DAY / 2 + 200);
     expect(v.usado("brasa_dormida")).toBe(true);
-    expect(v.momentoView()).toMatchObject({ id: "brasa_dormida", seq: 1 });
+    // Fase 6a-2: la primera obra sola de los fundadores puede salir ese mismo día (un momento por día): entonces la
+    // brasa sale al día siguiente.
+    if (v.momentoView()?.id === "obra_sola") run(sim, TICKS_PER_DAY);
+    expect(v.momentoView()).toMatchObject({ id: "brasa_dormida" });
     const c = cronicaOf(sim)!.store;
     const rows = [];
     for (let r = 0; r < c.len; r++) if (c.k[r] === HechoTipo.Otro && c.getStr(c.s[r]) === "uso:brasa_dormida") rows.push(r);

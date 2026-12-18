@@ -51,6 +51,8 @@ export interface Overlay {
   orderMode: boolean;
   /** Tiempo (ms) para animar sprites, agua, el anillo de selección y las crisis. */
   time: number;
+  /** "Reducir movimiento": lo que late (el contorno del fantasma) queda quieto. */
+  still?: boolean;
   /** Animal elegido (tarjeta abierta): anillo como el del colono. */
   animal?: number | null;
   /** Herramienta Hoguera activa: se ve el radio de luz de cada hoguera. */
@@ -429,7 +431,7 @@ export class Renderer {
   private dashTs = -1;
   private dashWork: number[] = [];
   private dashGhost: number[] = [];
-  private drawObras(tx0: number, ty0: number, tx1: number, ty1: number): void {
+  private drawObras(tx0: number, ty0: number, tx1: number, ty1: number, time: number): void {
     const { ctx, snap: s } = this;
     if (!s) return;
     const ts = this.ts, ox = this.ox, oy = this.oy;
@@ -463,14 +465,32 @@ export class Renderer {
     if (!ob || !ob.length) return;
     for (let k = 0; k + 3 < ob.length; k += 4) {
       // Forma (systems/obras.ts, `nivel`): 0 hueco cavado sin jergón, 1 jergón del corro, 2 jergón de rincón o nicho,
-      // 3 jergón chico; +4 enrollado ("Aquí dormía"); 8 rincón de tallado.
-      const x = ob[k], y = ob[k + 1], tall = ob[k + 2] === 8, forma = ob[k + 2] & 3, roll = (ob[k + 2] & 4) !== 0, estado = ob[k + 3];
+      // 3 jergón chico; +4 enrollado ("Aquí dormía"); 8 rincón de tallado; 9 hoguera propuesta.
+      const x = ob[k], y = ob[k + 1], tall = ob[k + 2] === 8, hog = ob[k + 2] === 9, forma = ob[k + 2] & 3, roll = !hog && !tall && (ob[k + 2] & 4) !== 0, estado = ob[k + 3];
       if (x < tx0 || x >= tx1 || y < ty0 || y >= ty1) continue;
       const px = ox + x * ts, py = oy + y * ts;
       const ghost = estado !== 2;
       ctx.save();
       if (ghost) ctx.globalAlpha = 0.4;
-      if (tall) {
+      if (hog) {
+        // Hoguera propuesta: el anillo de piedras y la llama apenas dibujada (lo que pidieron, todavía no está).
+        ctx.fillStyle = "#8d8a84";
+        ctx.strokeStyle = "#3a3632";
+        ctx.lineWidth = Math.max(1, ts / 16);
+        for (let j = 0; j < 6; j++) {
+          const a = (j / 6) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(px + ts / 2 + Math.cos(a) * ts * 0.28, py + ts * 0.56 + Math.sin(a) * ts * 0.2, ts * 0.08, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#ff9a3c";
+        ctx.beginPath();
+        ctx.moveTo(px + ts * 0.5, py + ts * 0.22);
+        ctx.quadraticCurveTo(px + ts * 0.66, py + ts * 0.46, px + ts * 0.5, py + ts * 0.58);
+        ctx.quadraticCurveTo(px + ts * 0.34, py + ts * 0.46, px + ts * 0.5, py + ts * 0.22);
+        ctx.fill();
+      } else if (tall) {
         // Rincón de tallado: piedra plana de yunque, lascas claras alrededor y un percutor redondo.
         ctx.fillStyle = "#8d8a84";
         ctx.strokeStyle = "#3a3632";
@@ -490,7 +510,7 @@ export class Renderer {
         ctx.stroke();
       }
       // Hueco por cavar: la sombra del hueco sobre la roca.
-      else if (forma !== 1 && ghost) {
+      else if (forma !== 1 && ghost && !hog) {
         ctx.fillStyle = "#1c1814";
         ctx.fillRect(px + ts * 0.12, py + ts * 0.12, ts * 0.76, ts * 0.76);
       }
@@ -511,7 +531,7 @@ export class Renderer {
         ctx.moveTo(rx + rw * 0.5, ry);
         ctx.lineTo(rx + rw * 0.5, ry + rh);
         ctx.stroke();
-      } else if (forma !== 0 && !tall) {
+      } else if (forma !== 0 && !tall && !hog) {
         // Jergón: óvalo bajo y ancho en la mitad de abajo, paja con tallos claros y borde oscuro (el chico, más chico).
         const small = forma === 3;
         const cx = px + ts / 2, cy = py + ts * (small ? 0.7 : 0.64), rx = ts * (small ? 0.26 : 0.4), ry = ts * (small ? 0.15 : 0.2);
@@ -533,10 +553,16 @@ export class Renderer {
       }
       ctx.restore();
       if (ghost) {
-        // Contorno de puntos color hueso (más tupido cuando ya están trabajando).
+        // Contorno de puntos color hueso sobre un trazo oscuro (REV6A-10: se distingue en gris, sobre pasto y sobre
+        // roca), más tupido cuando ya están trabajando; late despacio salvo con "Reducir movimiento".
         ctx.save();
+        const lw = Math.max(1, ts / 12);
+        ctx.globalAlpha = time ? 0.8 + 0.2 * Math.sin(time / 420 + x * 0.7 + y * 0.3) : 1;
+        ctx.strokeStyle = "rgba(20, 15, 10, 0.75)";
+        ctx.lineWidth = lw * 2.2;
+        ctx.strokeRect(px + ts * 0.08, py + ts * 0.08, ts * 0.84, ts * 0.84);
         ctx.strokeStyle = "#efe4c8";
-        ctx.lineWidth = Math.max(1, ts / 12);
+        ctx.lineWidth = lw;
         ctx.lineCap = "round";
         // Guiones fijos (AUD6A-14): dos arreglos que se rehacen solo al cambiar el zoom, no uno por fantasma y cuadro.
         if (this.dashTs !== ts) {
@@ -716,7 +742,7 @@ export class Renderer {
     this.waterVisible = water;
 
     // Fase 6a: zonas "No aquí", jergones y rincones, y el fantasma de lo que harán solos.
-    if (!far) this.drawObras(tx0, ty0, tx1, ty1);
+    if (!far) this.drawObras(tx0, ty0, tx1, ty1, ov.still ? 0 : ov.time);
     // Fase 6e: la tabla de muescas y el brillo de la primera vez.
     if (!far) this.drawVista(tx0, ty0, tx1, ty1, ov);
 

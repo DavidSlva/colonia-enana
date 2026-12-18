@@ -218,7 +218,7 @@ export const TEXTOS = {
   primeraObra: (a: string) => `La colonia decidió sola su primera obra: un lugar para dormir para ${a}.`,
   primeraNoche: (a: string) => `${a} durmió en su propio lugar, el primero de la colonia.`,
   cronicaObra: (a: string, b: string) => (a === b ? `La colonia empezó a hacerse sus lugares: el primero lo hizo ${a}.` : `Nadie dio la orden: ${a} vio a ${b} dormir en la piedra y le hizo un lugar.`),
-  cronicaLlegada: (a: string) => `Nadie dio la orden: la primera tarde, ${a} tendió un jergón para los que llegaban.`,
+  cronicaLlegada: (a: string) => `Nadie dio la orden: el primer día, ${a} tendió un jergón para los que llegaban.`,
   cronicaNoche: (a: string) => `${a} durmió por primera vez en un lugar suyo, el primero de la colonia.`,
   cronicaNicho: (a: string, b: string) => `${a} y ${b} ya no duermen entre todos: tienen su nicho.`,
   // ¿Por qué? (causa, ≤ 120)
@@ -314,12 +314,14 @@ export const ASI_NO = {
   hecho: (que: string) => `Ya no hacen ${que} solos: te los pedirán y esperarán tu sí.`,
   vuelve: (que: string) => `Vuelven a hacer ${que} solos.`,
   tarjeta: (que: string) => `Pasaste los ${que} a pedido: no los empiezan sin tu sí.`,
+  ayuda: (que: string) => `Que no hagan ${que} solos: te los pedirán.`,
+  lista: "Pasaste a pedido",
 } as const;
 
 /** REV6A-07: los fundadores llegan sin lugar y la colonia les tiende el corro la primera tarde. */
 export const LLEGADA = {
-  causa: (n: number) => `Llegaron ${n === 1 ? "sin lugar" : `${n} sin lugar`} para dormir: la colonia les tiende el corro.`,
-  barra: "Esta tarde tienden jergones para los que llegaron: lo punteado es su lugar.",
+  causa: (n: number) => `Llegaron ${n === 1 ? "sin lugar" : `${n} sin lugar`} para dormir: la colonia les tiende jergones antes de la noche.`,
+  barra: "Hoy tienden jergones para los que llegaron: lo punteado es su lugar.",
   dias: 2,
 } as const;
 

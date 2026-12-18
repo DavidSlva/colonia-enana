@@ -400,6 +400,8 @@ export interface ObraInfo {
   mover?: boolean;
   /** Ícono de la tarjeta. */
   icono?: string;
+  /** Tipo de obra (ObraTipo). */
+  tipo?: number;
   /** Fase 6a-2: el cuarto donde está (la habitación deducida), si es una cama hecha. */
   cuarto?: CuartoInfo;
   /** Se puede mover (Mover): qué tocar. */
@@ -3180,8 +3182,12 @@ export class Obras {
     if (vacia) nota = TEXTOS.aquiDormia(o.difunto >= 0 ? firstName(sim, o.difunto) : "alguien");
     else {
       const k = o.camas.indexOf(pos);
+      // En la cama enrollada, o en otra casilla de la obra (la boca), la primera cama enrollada.
       for (let j = 0; j + 2 < o.rollo.length; j += 3)
-        if (o.rollo[j] === k && o.rollo[j + 1] > sim.tick) nota = DORMIA.cama(firstName(sim, o.rollo[j + 2]));
+        if ((o.rollo[j] === k || k < 0) && o.rollo[j + 1] > sim.tick) {
+          nota = DORMIA.cama(firstName(sim, o.rollo[j + 2]));
+          break;
+        }
     }
     const asi = ASI_NO.plural[o.tipo] ?? "";
     if (o.pide) nota = this.asiNo.has(o.tipo) ? ASI_NO.tarjeta(asi) : PIDEN.tarjeta;
@@ -3192,6 +3198,7 @@ export class Obras {
       ...(cuarto ? { cuarto } : {}),
       ...(movible ? { moverTxt: o.tipo === ObraTipo.Jergon ? MOVER.ayudaJergon : MOVER.ayudaNicho } : {}),
       asiNo: this.asiNo.has(o.tipo) ? "quitar" : "poner",
+      tipo: o.tipo,
       nombre: this.nombre(o),
       estado: o.estado === ObraEstado.Fantasma ? "fantasma" : o.estado === ObraEstado.EnObra ? "en obra" : "hecha",
       para,

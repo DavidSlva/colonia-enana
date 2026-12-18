@@ -297,31 +297,45 @@ const HAND_COLORS: Record<string, RGB> = {
 type HandSet = readonly [Template, Template, Template];
 const rows = (r: Record<number, string>): Template => Array.from({ length: 12 }, (_, i) => r[i] ?? "");
 /**
- * Lanza vertical en x = 11 (y 10 para el ancho de la punta). `tip` son las 3 filas de la punta, de arriba abajo,
- * como pares [x10, x11] ("." = nada); el asta sigue hasta abajo. Arriba al picar (estocada alta), abajo en el cuadro 1.
+ * Lanza vertical en x = 11. `tip` son las 3 filas de la punta, de arriba abajo, como ternas [x9, x10, x11] ("." =
+ * nada); el asta sigue hasta abajo. Arriba al picar (estocada alta), abajo en el cuadro 1. `drop` acorta el asta por
+ * arriba (la lanza de palo es más corta).
+ *
+ * REV6A-08: a 24 px y en gris, cada mano se distingue por la forma y no por el color: la lanza de lasca tiene la punta
+ * ancha (una hoja de tres), la endurecida es fina y oscura, la de palo es más corta y sin punta, el arpón tiene la púa
+ * hacia atrás separada del asta y el de cuerda, además, el rollo colgando.
  */
-const spear = (tip: readonly [string, string, string]): HandSet => {
+const spear = (tip: readonly [string, string, string], drop = 0): HandSet => {
   const at = (top: number, bottom: number): Template =>
-    rows(Object.fromEntries(Array.from({ length: bottom - top + 1 }, (_, k) => [top + k, ".........." + (k < 3 ? tip[k] : ".W")])));
-  return [at(0, 8), at(2, 11), at(1, 10)];
+    rows(Object.fromEntries(Array.from({ length: bottom - top + 1 }, (_, k) => [top + k, "........." + (k < 3 ? tip[k] : "..W")])));
+  return [at(drop, 8), at(2 + drop, 11), at(1 + drop, 10)];
 };
-const pick = (H: string, h: string): HandSet => [
-  rows({ 2: "........." + H + h + ".", 3: "........" + H + ".W" + H, 4: "..........W.", 5: "..........W." }),
-  rows({ 9: "...........W", 10: ".........." + H + h, 11: "..........." + H }),
-  rows({ 3: "..........." + H, 4: ".........." + h + H, 5: "...........W", 6: "...........W", 7: "...........W" }),
+/**
+ * Picos (REV6A-08): el de lasca es corto y de cabeza gruesa (un bloque de piedra oscura); el pulido, de mango largo
+ * y cabeza fina y larga, con la punta blanca que brilla.
+ */
+const PICK_STONE: HandSet = [
+  rows({ 0: ".........KK.", 1: ".........KkK", 2: "..........W.", 3: "..........W.", 4: "..........W." }),
+  rows({ 9: "..........W.", 10: ".........KKK", 11: ".........KkK" }),
+  rows({ 3: "..........KK", 4: "..........kK", 5: "...........W", 6: "...........W" }),
+];
+const PICK_POLISHED: HandSet = [
+  rows({ 1: ".......h....", 2: "........kk..", 3: "..........kW", 4: "..........W.", 5: "..........W.", 6: "..........W." }),
+  rows({ 7: "...........W", 8: "...........W", 9: "...........W", 10: ".........kkW", 11: ".......hk..." }),
+  rows({ 0: "..........h.", 1: "..........k.", 2: "...........k", 3: "...........W", 4: "...........W", 5: "...........W", 6: "...........W", 7: "...........W" }),
 ];
 const HAND_SETS: Record<Exclude<Hand, Hand.None | Hand.Carry>, HandSet> = {
   [Hand.Bare]: [rows({}), rows({ 10: "...........D", 11: ".........D.D" }), rows({})],
-  [Hand.PickStone]: pick("K", "k"),
-  [Hand.PickPolished]: pick("k", "h"),
-  // Lasca: punta gris clara y ancha. Endurecida: negra con brillo de brasa. Palo: aguzado, sin punta ancha.
-  [Hand.Spear]: spear([".k", "KK", ".K"]),
-  [Hand.SpearHard]: spear([".C", "eC", ".W"]),
-  [Hand.SpearWood]: spear([".w", ".W", ".W"]),
-  // Hueso: punta blanca con la púa hacia atrás.
-  [Hand.Harpoon]: spear([".B", ".B", "BW"]),
+  [Hand.PickStone]: PICK_STONE,
+  [Hand.PickPolished]: PICK_POLISHED,
+  // Lasca: punta ancha de tres (hoja). Endurecida: fina, negra con brillo de brasa. Palo: más corta, sin punta.
+  [Hand.Spear]: spear(["..k", ".kK", "kKK"]),
+  [Hand.SpearHard]: spear(["..C", "..C", ".eW"]),
+  [Hand.SpearWood]: spear(["...", "..w", "..W"], 2),
+  // Hueso: punta blanca y la púa hacia atrás, separada del asta.
+  [Hand.Harpoon]: spear(["..B", "B.B", ".BW"]),
   [Hand.HarpoonCord]: (() => {
-    const [a, b, c] = spear([".B", ".B", "BW"]);
+    const [a, b, c] = spear(["..B", "B.B", ".BW"]);
     // El rollo de cuerda cuelga del asta junto a la mano.
     const cord = (t: Template, y: number): Template =>
       t.map((r, i) => (i === y || i === y + 1 ? ".........RR" + (r[11] ?? ".") : r));

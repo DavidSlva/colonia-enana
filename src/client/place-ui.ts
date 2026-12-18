@@ -6,7 +6,7 @@
 import { Tile } from "../core/map";
 import type { TileMsg, DangerInfo, WaterTileInfo } from "../core/protocol";
 import { esc } from "./colony-ui";
-import { obraHtml, noObrasHtml } from "./obras-ui";
+import { obraHtml, noObrasHtml, obraTitulo, cuartoHtml } from "./obras-ui";
 
 const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
@@ -46,7 +46,10 @@ export function tileCardHtml(t: TileMsg): string {
   const { icon, name } = tileTitle(t);
   const plant = t.tile === Tile.Soil && t.z === 0 && (t.mat === "árbol" || t.mat === "matorral");
   const kind = plant ? "Planta · " : t.tile === Tile.Open || t.tile === Tile.Farm || t.tile === Tile.Stair || t.tile === Tile.Water || !t.mat ? "" : `${cap(t.kind)} · `;
-  let h = `<h2>${icon} ${esc(name)}</h2><p class="card-meta">${esc(kind)}${levelName(t.z)}</p>`;
+  // REV6A-11: con obra, el título es la obra y la casilla va de subtítulo.
+  let h = t.obra
+    ? `<h2>${obraTitulo(t.obra)}</h2><p class="card-meta">${icon} ${esc(name)} · ${esc(kind)}${levelName(t.z)}</p>`
+    : `<h2>${icon} ${esc(name)}</h2><p class="card-meta">${esc(kind)}${levelName(t.z)}</p>`;
   if (t.tile === Tile.Water) h += t.water ? waterHtml(t.water) : `<p class="card-text">No se excava. Un huerto a ${t.farm?.radius ?? 3} casillas o menos del agua, en este nivel, rinde entero.</p>`;
   else if (t.desc && t.tile !== Tile.Open && t.tile !== Tile.Farm) h += `<p class="card-text">${esc(t.desc)}</p>`;
   const rows: string[] = [];
@@ -60,6 +63,7 @@ export function tileCardHtml(t: TileMsg): string {
   if (f && (f.planted || f.dryPct < 100) && !t.obra) h += farmHtml(f);
   // Fase 6a: la obra sola de la casilla (¿Por qué?, Quitar, No aquí) y la zona "No aquí" (Permitir).
   if (t.obra) h += obraHtml(t.obra);
+  else if (t.cuarto) h += cuartoHtml(t.cuarto); // fase 6a-2: el suelo de un cuarto dice qué cuarto es
   if (t.noObras) h += noObrasHtml(t.noObras);
   return h;
 }
