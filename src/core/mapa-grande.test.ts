@@ -158,6 +158,14 @@ describe("barrido de marcas por páginas (PERF-MAPA-02)", () => {
       if (any) expect(hint[p], `página ${p}`).toBe(1);
     }
     expect([...hint].some((h) => h === 0)).toBe(true);
+    // AUD6A-15: tras una vuelta entera, también las páginas partidas entre dos fracciones (70 × 50 × 3 no es múltiplo
+    // de 256 por fracción) quedan sin pista si no tienen marcas.
+    for (let k = 0; k < 10; k++) scanMarkPages(b, systemsState(b)!, 10);
+    for (let p = 0; p < hint.length; p++) {
+      let any = false;
+      for (let i = p << TILE_PAGE_SHIFT; i < Math.min(b.map.size, (p + 1) << TILE_PAGE_SHIFT); i++) if (b.map.marks[i]) any = true;
+      expect(hint[p], `página ${p}`).toBe(any ? 1 : 0);
+    }
   });
 
   it("nadie pone una marca escribiendo map.marks directamente (debe usar setMark)", () => {

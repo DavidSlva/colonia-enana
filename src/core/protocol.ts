@@ -1,6 +1,6 @@
 /** Mensajes entre la pantalla (hilo principal) y la simulación (Web Worker). */
 import type { ThirstInfo } from "./systems/agua";
-import type { ObraInfo, ObrasSlow } from "./systems/obras";
+import type { ObraInfo, ObrasSlow, CuartoInfo } from "./systems/obras";
 import type { Mark } from "./map";
 import type { Command } from "./sim";
 import type { PersonCard, EventCard, KinRef } from "./people/api";
@@ -282,6 +282,8 @@ export interface TileMsg {
   besideWater?: boolean;
   /** Fase 6a: la obra que la colonia hizo (o va a hacer) sola en la casilla: para quién, por qué y por qué ahí. */
   obra?: ObraInfo;
+  /** Fase 6a-2: el cuarto deducido de una casilla de suelo sin obra (cimiento 13d). */
+  cuarto?: CuartoInfo;
   /** Fase 6a: la casilla está en una zona "No aquí" (el texto de la tarjeta). */
   noObras?: string;
   /** Fase 6e, tajada 3: el objeto del saber de la casilla (tabla, ahumadero, vasijas, horno, estantes, círculo, piedra). */

@@ -970,24 +970,74 @@ Al escribir estas fichas no hay código de la 6a en el repositorio, así que tod
 | V6A-01 | Jergones en el mapa, bajo los que duermen | 1 | Captura de noche, día 10 | Pendiente |
 | V6A-02 | Pose acurrucada en la piedra distinta de la pose en jergón | 1 | Capturas de noche, día 1 y día 10, lado a lado | Pendiente |
 | V6A-03 | Corro del fuego: jergones comunes en la luz, ninguno pegado a la hoguera | 1 | Captura junto a la hoguera | Pendiente |
-| V6A-04 | Rincón y nicho cavados con su jergón; la tarjeta de casilla dice de quién, quién lo cavó y por qué ahí | 1 | Captura de la tarjeta | Pendiente |
+| V6A-04 | Rincón y nicho cavados con su jergón; la tarjeta de casilla dice de quién, quién lo cavó y por qué ahí | 1 | Captura de la tarjeta | Hecho (6a-2: `?demo=obras` caso "bajo"; la tarjeta se titula con la obra y dice su cuarto) |
 | V6A-05 | "Su lugar" en la ficha, que lleva la cámara al jergón | 1 | Captura de la ficha | Pendiente |
 | V6A-06 | Fantasma de puntos un día antes, con línea en la barra y contador | 1 | Captura al atardecer | Pendiente |
 | V6A-07 | Tarjeta del fantasma con ¿Por qué? y ¿Por qué aquí? verdaderos, y Quitar y No aquí de 44 px | 1 | Captura en 384 px; la prueba vuelve a evaluar la causa | Pendiente |
 | V6A-08 | "No aquí" visible (rayado) y "Permitir" en la tarjeta de casilla | 1 | Captura | Pendiente |
-| V6A-09 | Aviso cuando no hay dónde construir, con causa | 1 | Partida armada con todo prohibido | Pendiente |
+| V6A-09 | Aviso cuando no hay dónde construir, con causa | 1 | Partida armada con todo prohibido | Hecho (6a-2: caso "prohibido"; a los dos días lo reemplaza el deseo de una sala nueva) |
 | V6A-10 | Momento de la primera obra sola (tira, Ver, pista) | 1 | Captura del día del primer fantasma | Hecho (cierre 6a: momento de la 6e, pista `pista_obras`) |
 | V6A-11 | Momento de la primera noche propia, con brillo de un día | 1 | Captura del alba siguiente | Hecho (cierre 6a) |
 | V6A-12 | Hechos en la crónica: primera obra sola, primer lugar propio, pareja que estrena nicho | 1 | Lector de la crónica tras 30 días | Pendiente (si el tipo "Obra" no está, va con `Otro` y se registra) |
-| V6A-13 | Carta del rincón de tallado con su fantasma y Sí / Mover / No; tras el Sí, el rincón en el mapa y quien lo pidió tallando allí | 1 | Capturas de la carta y del rincón | Hecho (cierre 6a; tallan allí todos los que tallan, no solo quien lo pidió) |
+| V6A-13 | Carta del rincón de tallado con su fantasma y Sí / Mover / No; tras el Sí, el rincón en el mapa y quien lo pidió tallando allí | 1 | Capturas de la carta y del rincón | Hecho (6a-2: ahora talla allí solo quien lo pidió; los demás, en el borde del fuego) |
 | V6A-14 | Ajuste de tres niveles en el menú y al pie de la primera carta, y el ícono de la barra que lo muestra | 1 | Captura | Hecho (cierre 6a) |
-| V6A-15 | La mudanza con motivo, en la barra | 1 | Partida con una unión | Pendiente |
-| V6A-16 | "Aquí dormía": jergón enrollado y rincón vacío unos días | 1 | Partida con una muerte | Pendiente |
+| V6A-15 | La mudanza con motivo, en la barra | 1 | Partida con una unión | Hecho (6a-2: caso "union") |
+| V6A-16 | "Aquí dormía": jergón enrollado y rincón vacío unos días | 1 | Partida con una muerte | Hecho (6a-2: caso "muerte"; en un nicho compartido se enrolla solo su jergón) |
 | V6A-17 | Pensamiento "Durmió en el corro, entre todos" en el panel de ánimo | 1 | Captura del ánimo | Pendiente |
 | V6A-18 | Jergón aplastado que se rehace; jergón quemado | Después | — | Deuda |
-| V6A-19 | Lente de cuartos; función "revuelta" con su motivo | Después (tramo 2) | — | Deuda |
-| V6A-20 | Nombre en la lengua del primer rincón; Mover y Así no; deseos en Pendientes | Después (tramo 2) | — | Deuda |
+| V6A-19 | Lente de cuartos; función "revuelta" con su motivo | Después (tramo 2) | — | La función revuelta está (6a-2, ficha 7) y se lee en la tarjeta; la lente de cuartos sigue en deuda |
+| V6A-20 | Nombre en la lengua del primer rincón; Mover y Así no; deseos en Pendientes | Después (tramo 2) | — | Mover, Así no y deseos: hecho (6a-2, fichas 8 y 9). El nombre en la lengua sigue en deuda |
 | V6A-21 | La vela de medianoche; hierba olorosa contra bichos; cortina; mito de la primera cama en la tradición | Después (tramo 2 o 6e) | — | Deuda |
+
+### Fichas de la fase 6a-2: cuartos, Mover, Así no y deseos
+
+Lo nuevo de la 6a-2 (decisión "Fase 6a-2", 2026-12-18). Mismo formato corto que las fichas de la 6a.
+
+#### Ficha 7 · El cuarto deducido (cimiento 13d)
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | En la tarjeta de una cama hecha, y del suelo de un cuarto: 🚪 **"Dormitorio de Durna y Ovo"**, "Dormitorio común", "Dormitorio común, junto al fuego", "El corro del fuego", "Taller de tallado de Bruni" o "Cuarto revuelto", con **¿Por qué?** (lo que lo hace ese cuarto) y **Al dormir** (el pensamiento que da). Sin dibujo nuevo: el cuarto es lo que ya se ve |
+| Mecánica | Se deduce del espacio, no se marca. Bajo tierra, un relleno desde la cama por el suelo caminable que no cruza las **bocas** (un paso de una casilla o una escalera): si cierra en ≤ 64 casillas con ≤ 4 bocas es un cuarto. Con las camas de un solo hogar, dormitorio de ese hogar ("Durmió en una buena cama", +3); de varios hogares o con una hoguera adentro, común ("Durmió en el dormitorio común", +1); con el rincón de tallado y camas, revuelto (+1); sin camas y con el rincón, taller. En la superficie no hay techo: al raso, o el corro si está en la luz de la hoguera |
+| Reemplaza | El efecto de dormir lo daba el tipo de obra (nicho = buena cama); ahora lo da el cuarto donde está la cama |
+| Historia | Nada nuevo: el cuarto no es un hecho. Los hechos siguen siendo las obras |
+| Costo | No se guarda: es una función del mapa y de las obras. Caché por cama que se invalida con el registro de casillas (`tileLog`); 0,003 ms por cama con caché |
+
+#### Ficha 8 · Mover y Así no, para lo que hacen solos
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | En la tarjeta de un jergón (hecho o no) y de un rincón o nicho sin empezar: **↔ Mover**, que pide el próximo toque en el mapa (la barra dice qué tocar y, si no sirve, por qué). Abajo, **Así no** ("Que no hagan jergones solos: te los pedirán"); pasado a pedido, **Que lo hagan solos**. La lista de lo pasado a pedido está en el ajuste "¿Cuánto hacen solos?" |
+| Mecánica | Mover vale como sí y deja "Donde lo pusiste tú" como su por qué. Un jergón va a suelo libre alcanzable; un hueco, a roca junto a una galería, con la misma forma que buscó la colonia. Así no es por tipo de obra (jergones; rincones y nichos): lo que esté sin empezar espera tu sí; lo empezado sigue. Quitar y No aquí siguen, ahora como botones secundarios (REV6A-11) |
+| Historia | Ninguna |
+| Costo | Los tipos pasados a pedido en el bloque `obras` |
+
+#### Ficha 9 · Los deseos: la sala nueva y la hoguera
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | **Sala nueva:** en Pendientes, "Ruda y 3 más piden que caves una sala nueva: ya no cabe nadie más cerca del fuego. Lo decides tú: marca dónde excavar…". **Hoguera:** una carta "Mirta pide fuego en su nivel" con Sí / Mover / No; el fantasma es un anillo de piedras con la llama apenas dibujada |
+| Mecánica | Lo trascendental lo decide el jugador (cimiento 13). La sala la piden quienes quedaron sin sitio dos días seguidos; si en cinco días nadie cava, les pesa ("Pidió una sala y nadie la cavó", −2); se cumple sola cuando vuelve a haber sitio. La hoguera la pide el mayor de quienes duermen en un nivel sin hoguera encendida (3 adultos o más, 3 días seguidos); Sí la arma si hay piedra ("Le dieron lo que pidió", +3); No: no la piden en un año. Como mucho una carta de propuesta por día; el rincón de tallado va primero |
+| Historia | La hoguera pedida y armada es un hecho en la crónica, con quién la pidió |
+| Costo | Unos números en el bloque `obras`; una cuenta por nivel una vez al día |
+
+#### Ficha 10 · "Aquí dormía" en un lugar compartido, y el rincón de tallado de quien lo pidió
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | En un nicho de pareja o de familia, al morir uno se enrolla **solo su jergón** (el otro sigue durmiendo al lado); la tarjeta dice "Aquí dormía Olaf. Su jergón sigue enrollado unos días." El rincón de tallado: allí talla solo quien lo pidió |
+| Mecánica | Cada cama recuerda quién durmió en ella la última vez; al morir, esa cama queda enrollada diez días y nadie la toma. El trabajo de tallar en el rincón es del dueño: si lo suelta, se borra, así nadie más lo toma |
+| Historia | En la biografía: "Olaf dormía en el nicho que cavó Ivar." |
+| Costo | Dos listas cortas por obra en el bloque |
+
+#### Ficha 11 · La llegada y quien no llega
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | El primer día, la barra: "Hoy tienden jergones para los que llegaron: lo punteado es su lugar". En Pendientes, si alguien con lugar duerme lejos tres noches: "Bruni no llega a su jergón: trabaja tan lejos que duerme donde lo agarra el sueño" |
+| Mecánica | REV6A-07: la vuelta del día corre entera en la mañana del primer día (una sola vez, con la colonia chica), con la necesidad "llegaron sin lugar"; el fantasma dura un cuarto de día y duermen en lo suyo la primera noche. AUD6A-08: quien no llega a su cama no cuenta como "sin lugar" ("No llegó a su lugar: durmió lejos", −2) |
+| Historia | "Nadie dio la orden: el primer día, Ivar tendió un jergón para los que llegaban." |
+| Costo | Un contador por colono en el bloque |
 
 ## Descubrimientos que se ven
 

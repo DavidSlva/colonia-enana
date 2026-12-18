@@ -48,7 +48,7 @@ import { renderTrato, tratoStoreHtml, bindTratoStore, piedraEn, piedraCardHtml }
 import { NUNCA, PIEDRA } from "./content/comercio";
 import type { SaberData, Candidate, MomentoMsg } from "./core/protocol";
 import { autonomiaHtml, autonomiaIcon } from "./client/obras-ui";
-import { AUTONOMIA, AUTONOMIA_TITULO, PROPUESTA_TALLADO } from "./content/obras";
+import { AUTONOMIA, AUTONOMIA_TITULO, PROPUESTA_TALLADO, PROPUESTA_HOGUERA } from "./content/obras";
 import { libroHtml, tiraHtml, TIRA_MS } from "./client/vista-ui";
 import { heladaEnDias } from "./content/vista";
 import type { EraView } from "./core/saber/api";
@@ -331,6 +331,7 @@ const hud = {
 };
 const obrasHud = { w: $<HTMLButtonElement>("s-obras-w"), n: $("s-obras"), ico: $("s-obras-ico") };
 let obrasNivel = -1;
+let obrasAsiNo = "";
 let lastLog = "";
 function updateHud(s: Snapshot): void {
   hud.alive.textContent = String(s.alive);
@@ -349,7 +350,12 @@ function updateHud(s: Snapshot): void {
     obrasNivel = nv;
     obrasHud.ico.innerHTML = autonomiaIcon(nv);
     obrasHud.w.setAttribute("aria-label", `${AUTONOMIA_TITULO} ${AUTONOMIA[nv]?.nombre ?? ""}`);
-    if (dlgAutonomia.open) $("autonomia-body").innerHTML = autonomiaHtml(nv);
+    if (dlgAutonomia.open) $("autonomia-body").innerHTML = autonomiaHtml(nv, ob6?.asiNo);
+  }
+  const asiKey = (ob6?.asiNo ?? []).join(",");
+  if (asiKey !== obrasAsiNo) {
+    obrasAsiNo = asiKey;
+    if (dlgAutonomia.open) $("autonomia-body").innerHTML = autonomiaHtml(nv, ob6?.asiNo);
   }
   obrasHud.w.hidden = !ob6;
   // Fecha corta (EXP: 384 px): "D4 · Prim. · A1"; la larga queda en el title y en el lector de pantalla.
@@ -359,10 +365,26 @@ function updateHud(s: Snapshot): void {
     hud.date.title = formatDate(s.tick);
     hud.date.setAttribute("aria-label", formatDate(s.tick));
   }
-  const logKey = s.log.join("\n");
+  // REV6A-10: la línea de las obras solas ("Mañana hacen…") lleva con un toque a lo que anuncia.
+  const an = slow?.obras?.anuncio;
+  const logKey = s.log.join("\n") + (an ? `\n${an.texto}@${an.x},${an.y},${an.z}` : "");
   if (logKey !== lastLog) {
     lastLog = logKey;
-    hud.log.replaceChildren(...s.log.slice(0, 3).map((l) => Object.assign(document.createElement("div"), { textContent: l })));
+    hud.log.replaceChildren(
+      ...s.log.slice(0, 3).map((l) => {
+        const el = Object.assign(document.createElement("div"), { textContent: l });
+        if (an && l === an.texto) {
+          el.className = "log-go";
+          el.setAttribute("role", "button");
+          el.setAttribute("aria-label", `${l} Ver dónde.`);
+          el.addEventListener("click", () => {
+            feedback.emit("ui.tap", {});
+            goTile(an.x, an.y, an.z);
+          });
+        }
+        return el;
+      }),
+    );
   }
   viewZ = s.z;
   updateZ(s.d);
@@ -552,12 +574,8 @@ const sheet = new Sheet({
   ref: (el) => onRefTap(el),
   place: (x, y, z) => {
     // Fase 6a: "Su lugar" lleva la cámara al jergón y lo señala.
-    cam.cx = x + 0.5;
-    cam.cy = y + 0.5;
-    if (z !== viewZ) setZ(z);
-    flashTarget = { x, y, until: performance.now() + 1200 };
+    goTile(x, y, z);
     sheet.snap("min");
-    needsDraw = true;
   },
   openAgent: (agent) => {
     select(agent);
@@ -869,7 +887,7 @@ function onTileInfo(t: TileMsg): void {
   if (!a || a.x !== t.x || a.y !== t.y || a.z !== t.z) return;
   tileAsked = null;
   // Suelo sin material ni nada que contar: no vale una tarjeta.
-  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras) return;
+  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto) return;
   closeDialogs();
   thing = { kind: "tile", x: t.x, y: t.y, z: t.z };
   thingKey = "";
@@ -885,14 +903,16 @@ function onTileInfo(t: TileMsg): void {
   // Fase 6a: Quitar / No aquí sobre una obra sola, y Permitir en una zona "No aquí".
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="obra"]').forEach((b) =>
     b.addEventListener("click", () => {
-      const act = b.dataset.do as "quitar" | "noaqui" | "permitir" | "si" | "no" | "mover";
+      const act = b.dataset.do as "quitar" | "noaqui" | "permitir" | "si" | "no" | "mover" | "asino" | "solos";
       const s = snap;
       if (!s) return;
       const pos = (t.z * s.h + t.y) * s.w + t.x;
       feedback.emit("ui.tap", {});
       dlgThing.close();
-      if (act === "mover") return setMoverObra(pos);
+      if (act === "mover") return setMoverObra(pos, t.obra?.moverTxt);
       send({ type: "obra", pos, act });
+      // "Así no" y "Que lo hagan solos" los dice la barra (con el tipo de obra); no hace falta otro aviso.
+      if (act === "asino" || act === "solos") return;
       toast(
         act === "quitar"
           ? t.obra?.icono
@@ -1196,7 +1216,7 @@ function showCard(): void {
       shownCard = null;
       setCards(cards.filter((k) => k.id !== c.id));
       // Fase 6a: "Mover" en la carta del rincón de tallado: el próximo toque en el mapa dice dónde.
-      if (c.source === "obras:tallado" && option === 1 && c.lugar !== undefined) {
+      if ((c.source === "obras:tallado" || c.source === "obras:hoguera") && option === 1 && c.lugar !== undefined) {
         dlgCard.close();
         const d = (c as UICard).donde;
         if (d) {
@@ -1204,7 +1224,7 @@ function showCard(): void {
           cam.cy = d.y + 0.5;
           if (d.z !== viewZ) setZ(d.z);
         }
-        setMoverObra(c.lugar);
+        setMoverObra(c.lugar, c.source === "obras:hoguera" ? PROPUESTA_HOGUERA.mover : PROPUESTA_TALLADO.mover);
         return;
       }
       // Sigue con la próxima solo si pide algo; las ya leídas quedan en la pila para releerlas con 📜.
@@ -1336,7 +1356,7 @@ function frame(now: number): void {
   if (needsDraw || animated || animKey !== lastAnimKey) {
     lastAnimKey = animKey;
     renderer.draw(cam, selection, {
-      selected, orderMode, time: now, shakeX: feedback.shake.x, shakeY: feedback.shake.y,
+      selected, orderMode, time: now, still: settings.reduceMotion(), shakeX: feedback.shake.x, shakeY: feedback.shake.y,
       animal: thing?.kind === "animal" ? thing.id : null, hearthTool: tool === "hearth",
       farmWater: tool === "farm" && farmWaterZ === viewZ ? farmWater : null,
       waterState: waterStateZ === viewZ ? waterState : null,
@@ -1406,7 +1426,7 @@ requestAnimationFrame(frame);
 updatePauseUi();
 
 // Para depurar desde la consola: juego() devuelve la última foto de la simulación y la cámara.
-(window as unknown as { juego: () => unknown }).juego = () => ({ snapshot: snap, camera: { ...cam }, tool, viewZ, selected, colonists, cards, paused: userPaused, eventos: recentFeel.slice() });
+(window as unknown as { juego: () => unknown }).juego = () => ({ snapshot: snap, camera: { ...cam }, tool, viewZ, selected, colonists, cards, slow, paused: userPaused, eventos: recentFeel.slice() });
 
 /**
  * Medición de dibujo desde la consola: medirDibujo(500) dibuja `frames` cuadros con `n` enanos falsos repartidos
@@ -2587,9 +2607,19 @@ if (new URLSearchParams(location.search).get("demo") === "vista")
     }
   };
 
-// Fase 6a: `?demo=obras` deja en la consola demoObras(caso) ("fantasma", "tallado" o "dia") para revisar las obras.
-if (new URLSearchParams(location.search).get("demo") === "obras")
+// Fase 6a: `?demo=obras` deja en la consola demoObras(caso) para revisar las obras (casos en src/client/obras-demo.ts).
+if (new URLSearchParams(location.search).get("demo") === "obras") {
   (window as unknown as { demoObras: (caso: string) => void }).demoObras = (caso) => send({ type: "demo_obras", caso });
+  // Para las capturas: llevar la cámara a una casilla (la del anuncio del caso, en juego().slow).
+  // `tarjeta`: además abre la tarjeta de la casilla (como tocarla con 👆 Elegir).
+  (window as unknown as { verCasilla: (x: number, y: number, z: number, tarjeta?: boolean) => void }).verCasilla = (x, y, z, tarjeta) => {
+    goTile(x, y, z);
+    if (tarjeta && snap) {
+      tileAsked = { x, y, z };
+      send({ type: "query", what: "tile", x, y, z });
+    }
+  };
+}
 
 // Fase 7c: `?demo=trato` deja en la consola demoTrato(): llegan comerciantes ya, con algo apartado para tratar.
 if (new URLSearchParams(location.search).get("demo") === "trato")
@@ -2788,7 +2818,7 @@ function setEra(v: EraView | null): void {
 const dlgAutonomia = $<HTMLDialogElement>("dlg-autonomia");
 function openAutonomia(): void {
   closeDialogs();
-  $("autonomia-body").innerHTML = autonomiaHtml(obrasNivel < 0 ? 1 : obrasNivel);
+  $("autonomia-body").innerHTML = autonomiaHtml(obrasNivel < 0 ? 1 : obrasNivel, slow?.obras?.asiNo);
   dlgAutonomia.showModal();
   feedback.emit("ui.tap", {});
 }
@@ -2801,9 +2831,16 @@ $("m-autonomia").addEventListener("click", () => {
   openAutonomia();
 });
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-autonomia],[data-autonomia-abrir],[data-obra-ver]");
+  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-autonomia],[data-autonomia-abrir],[data-obra-ver],[data-solos]");
   if (!t) return;
   if (t.dataset.autonomiaAbrir !== undefined) return openAutonomia();
+  if (t.dataset.solos !== undefined) {
+    // Fase 6a-2: "Que lo hagan solos" desde el ajuste (el tipo de obra va en `to`).
+    send({ type: "obra", pos: 0, act: "solos", to: Number(t.dataset.solos) });
+    feedback.emit("ui.tap", {});
+    t.closest("li")?.remove();
+    return;
+  }
   if (t.dataset.obraVer !== undefined) {
     // "Ver dónde": la cámara va solo porque el jugador lo pidió; la carta queda en la pila.
     const c = cards.find((k) => k.id === shownCard);
@@ -2822,15 +2859,25 @@ document.addEventListener("click", (e) => {
   send({ type: "autonomia", nivel: n });
   obrasNivel = n;
   obrasHud.ico.innerHTML = autonomiaIcon(n);
-  $("autonomia-body").innerHTML = autonomiaHtml(n);
+  $("autonomia-body").innerHTML = autonomiaHtml(n, slow?.obras?.asiNo);
   feedback.emit("ui.tap", {});
   toast(`${AUTONOMIA[n].nombre}: ${AUTONOMIA[n].linea}`);
 });
 /** Casilla de la obra que se está moviendo (el próximo toque en el mapa dice dónde) o null. */
 let moverObra: number | null = null;
-function setMoverObra(pos: number | null): void {
+/** Lleva la cámara a la casilla y la señala un momento ("Su lugar", la línea de las obras de la barra). */
+function goTile(x: number, y: number, z: number): void {
+  cam.cx = x + 0.5;
+  cam.cy = y + 0.5;
+  if (z !== viewZ) setZ(z);
+  flashTarget = { x, y, until: performance.now() + 1200 };
+  needsDraw = true;
+}
+
+/** "Mover" (fase 6a-2: para todo lo que hacen solos): el próximo toque en el mapa dice dónde; `ayuda`, qué tocar. */
+function setMoverObra(pos: number | null, ayuda: string = PROPUESTA_TALLADO.mover): void {
   moverObra = pos;
-  if (pos !== null) toast(PROPUESTA_TALLADO.mover);
+  if (pos !== null) toast(ayuda);
 }
 
 // --- Fase 6e: la primera vez que se usa un saber (tira con Ver, brillo de un día y sonido; pausa solo si se pidió) ---

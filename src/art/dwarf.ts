@@ -303,8 +303,13 @@ const HAND_COLORS: Record<string, RGB> = {
 type HandSet = readonly [Template, Template, Template];
 const rows = (r: Record<number, string>): Template => Array.from({ length: 12 }, (_, i) => r[i] ?? "");
 /**
- * Lanza vertical en x = 11 (y 10 para el ancho de la punta). `tip` son las 3 filas de la punta, de arriba abajo,
- * como pares [x10, x11] ("." = nada); el asta sigue hasta abajo. Arriba al picar (estocada alta), abajo en el cuadro 1.
+ * Lanza vertical en x = 11. `tip` son las 3 filas de la punta, de arriba abajo, como ternas [x9, x10, x11] ("." =
+ * nada); el asta sigue hasta abajo. Arriba al picar (estocada alta), abajo en el cuadro 1. `drop` acorta el asta por
+ * arriba (la lanza de palo es más corta).
+ *
+ * REV6A-08: a 24 px y en gris, cada mano se distingue por la forma y no por el color: la lanza de lasca tiene la punta
+ * ancha (una hoja de tres), la endurecida es fina y oscura, la de palo es más corta y sin punta, el arpón tiene la púa
+ * hacia atrás separada del asta y el de cuerda, además, el rollo colgando.
  */
 const spear = (tip: readonly string[]): HandSet => {
   // Tajada 3: la punta ocupa x9..x11 (3 columnas) y el asta baja por x10: las puntas se distinguen por la forma

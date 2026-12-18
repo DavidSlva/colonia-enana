@@ -1171,6 +1171,7 @@ Informe: `docs/revisiones/fase-6a-auditoria.md` (2026-12-18).
 ### AUD6A-08 · Quien no llega a su jergón no duerme en el suelo sin causa · P2 · S
 - Si el camino pasa de `CAMA_NODOS`, el enano duerme en el suelo cada noche con "piedra pelada", nadie le da otro lugar y nada lo dice.
 - **CA:** prueba en un mapa donde el jergón queda a más de 6000 nodos del trabajo: en 5 días, el enano recibe un lugar más cerca, o Pendientes dice por qué no llega.
+- ✅ **Hecho (6a-2, 2026-12-18).** Quien tiene lugar y no llega no cuenta como "sin lugar": pensamiento "No llegó a su lugar: durmió lejos" y, a las 3 noches, Pendientes lo dice con su causa (`Obras.avisos`, prueba en `obras-cuartos.test.ts`). No se le da otro lugar solo: lo decide el jugador.
 
 ### AUD6A-09 · La condición de la fase mira todas las casillas de la obra · P2 · S
 - **CA:** `obras.test.ts` recorre `celdas` y `camas` de cada obra, y comprueba marca, huerto y `prohibidas`.
@@ -1192,6 +1193,7 @@ Informe: `docs/revisiones/fase-6a-auditoria.md` (2026-12-18).
 
 ### AUD6A-15 · Pista de marcas en las páginas partidas · P3 · S
 - **CA:** en 384×384×56, después de una vuelta completa sin marcas, todas las pistas valen 0.
+- ✅ **Hecho (6a-2, 2026-12-18).** `marcas.ts` mira el principio ya recorrido de la página partida al pasar por su final; la prueba de `mapa-grande.test.ts` exige que todas las páginas sin marcas queden sin pista tras una vuelta.
 
 ### AUD6A-16 · La colonia no duerme toda a la vez · P3 · S
 - **CA:** en la colonia de 500 N0, ningún día tiene más del 60 % durmiendo a la vez, y el día siguiente tampoco tiene menos del 10 %.
@@ -1236,10 +1238,12 @@ Informe: `docs/revisiones/fase-6a-jugabilidad.md` (2026-12-18). Veredicto: **no 
 ### REV6A-07 · Los fundadores no esperan una semana · P2 · S
 - Hoy el primer fantasma sale el día 5 y la primera noche propia el día 7 (3 de 3 partidas). Propuesta: la expedición llega con "lo del viaje": el primer anochecer la colonia tiende el corro para los fundadores (necesidad "llegaron sin lugar", causa que se dice), o el umbral cuenta las noches de la llegada. Mantiene el cimiento 13(a), porque la necesidad es medible y se dice.
 - **CA:** en 5 semillas sin órdenes, el primer fantasma aparece a más tardar al final del día 2 y la primera noche propia es a más tardar la del día 3.
+- ✅ **Hecho (6a-2, 2026-12-18).** La vuelta de la llegada: fantasma a los 0,18 días y la primera noche ya en lo suyo, en 5 semillas (`obras-cuartos.test.ts`).
 
 ### REV6A-08 · Manos distinguibles en gris · P2 · S
 - `src/art/dwarf.ts`: a la escala del mapa (24 px) y en gris, a mano, pico de lasca y pico pulido deben diferir por la forma (largo del mango, cabeza ancha o fina, brillo blanco), no por 1 o 2 píxeles. Lo mismo lanza, lanza de palo y arpón (gancho, cuerda).
 - **CA:** fila nueva en `art.html` que compara las manos en gris a 24 px. En la revisión visual, cada par se distingue sin leer.
+- ✅ **Hecho (6a-2, 2026-12-18).** Picos y lanzas con forma distinta (`src/art/dwarf.ts`) y fila de pares en gris a 24 px en `art.html` (#manos). Falta la revisión visual del cierre.
 
 ### REV6A-09 · El Libro de inventos cuenta algo de cada saber · P2 · S
 - El nombre en la lengua sale de `hashString("invento:"+id)` y su traducción no tiene relación con el saber («Ojo para los hongos» = «el Primer Fuego»). Usar una gramática por dominio (fuego, hongo, piedra, caza) que tome una raíz del tema. Para los saberes de fundación, sumar una línea de origen ("Lo trajo del clan Pipunóz la abuela de…", o el mito de la tradición) en vez de la misma frase en todos.
@@ -1248,15 +1252,19 @@ Informe: `docs/revisiones/fase-6a-jugabilidad.md` (2026-12-18). Veredicto: **no 
 ### REV6A-10 · Fantasma visible a 24 px y que se puede encontrar · P2 · S
 - Contorno de puntos con más contraste (oscuro y claro alternados) y una leve pulsación (respetando "Reducir movimiento"). La línea de la barra "Mañana hacen…" lleva al fantasma con un toque.
 - **CA:** captura en 384 px de un fantasma sobre pasto y sobre roca, reconocible en gris. Tocar la línea centra la cámara.
+- ✅ **Hecho (6a-2, 2026-12-18).** Contorno oscuro bajo los puntos color hueso y latido lento (quieto con "Reducir movimiento"); la línea de las obras en la barra lleva con un toque (▸).
 
 ### REV6A-11 · Orden y tono de la tarjeta de la obra · P3 · S
 - Con obra, el título es la obra ("🛏 Jergón de Bastián") y la casilla va como subtítulo. Quitar va como botón secundario y no en dorado.
 - **CA:** captura de la tarjeta del fantasma y de la obra hecha con ese orden y estilo.
+- ✅ **Hecho (6a-2, 2026-12-18).** Título de la obra, la casilla de subtítulo; Quitar, No aquí y Así no como botones secundarios.
 
 ### REV6A-12 · Detalles de texto de las obras · P3 · S
 - `SIN_SITIO` sin "rincones" fijo: "lugares para dormir", o según lo que se buscaba. La primera obra que anuncia la barra y la que cuenta la crónica son la misma (o la crónica dice "la primera terminada").
 - **CA:** prueba de textos en la superficie y bajo tierra. En una partida, el nombre de la primera obra coincide entre la barra y la crónica.
+- ✅ **Hecho (6a-2, 2026-12-18).** "No hay dónde hacer jergones / rincones ni jergones" según dónde se buscó; la crónica cuenta la misma primera obra que anunció la barra.
 
 ### REV6A-13 · Escenarios de revisión de la 6a y bench · P3 · M
 - `?demo=obras` con `demoObras(caso)`: bajo tierra (rincón y nichos), unión (mudanza), muerte ("Aquí dormía", jergón enrollado), todo prohibido (aviso sin sitio) y una pareja que estrena nicho (crónica). Sin guardar, como `?demo=vista`. Pedir a David `bench.html` en su teléfono con la 6a y la 6e.
 - **CA:** capturas de V6A-04, 09, 12, 15 y 16 en el próximo cierre. Bench en ✅ en el teléfono de David.
+- ✅ **Hecho en parte (6a-2, 2026-12-18).** `?demo=obras` con bajo, union (o nicho), muerte, prohibido, hoguera y asino (`src/client/obras-demo.ts`), y `verCasilla(x, y, z, tarjeta)` en la consola. Falta el bench en el teléfono de David.

@@ -41,12 +41,13 @@
  * entra en stateHash. Una partida vieja sin bloque empieza sin obras: la colonia se acomoda en los días siguientes.
  */
 import { Activity, Tier } from "../agents";
-import { Mark, Tile, TILE_INFO, type GameMap } from "../map";
+import { Mark, Tile, TILE_INFO, TILE_LOG_SIZE, type GameMap } from "../map";
 import type { Sim, Command } from "../sim";
 import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
 import { cancelJob, releaseJob } from "./jobs";
-import { JOB_CARVE, JOB_JERGON, JOB_NICHO, JOB_TALLADO } from "./worktypes";
+import { JOB_CARVE, JOB_JERGON, JOB_NICHO, JOB_TALLADO, NUM_SKILLS, skillOfMark } from "./worktypes";
+import { refreshSpeed } from "./control";
 import { TICKS_PER_DAY, dateOf, SEASONS } from "../calendar";
 import { MATERIAL_DEFS } from "../materials";
 import { VALUES, VALUE_SHOWN } from "../people/data";
@@ -75,6 +76,8 @@ import {
   OB_P_AGUA as P_AGUA,
   OB_P_BAJO as P_BAJO,
   OB_P_PASO as P_PASO,
+  MAX_HEARTHS,
+  HEARTH_COST,
 } from "./tuning";
 import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
 import { vistaOf } from "./vista";
@@ -92,15 +95,26 @@ import {
   NOCHES_CORRO,
   DIAS_VACIO,
   SinSitio,
-  SIN_SITIO,
   Autonomia,
   PROPUESTA_TALLADO,
   PIDEN,
   MOMENTO,
+  CuartoFn,
+  CUARTO,
+  CUARTO_MAX,
+  CUARTO_BOCAS,
+  MOVER,
+  ASI_NO,
+  LLEGADA,
+  LEJOS,
+  DESEO,
+  PROPUESTA_HOGUERA,
+  DORMIA,
+  sinSitio,
 } from "../../content/obras";
 
 export const OBRAS_BLOB = "obras";
-const OBRAS_FORMAT = 2;
+const OBRAS_FORMAT = 3;
 
 // ------------------------------------------------------------------ números (los de ajuste, en tuning.ts)
 
@@ -137,6 +151,11 @@ const T_REPARTO = 29;
 const OB_T0 = (T_REPARTO - S_REPARTO * OB_PERIOD + TICKS_PER_DAY) % TICKS_PER_DAY;
 
 /** Tajada (0..OB_SLICES-1) que corre en `tick`. */
+/** REV6A-07: la vuelta de la llegada corre en la pasada del sistema "obras" que cae en [LLEGADA_TICK, +OB_PERIOD). */
+export const LLEGADA_TICK = 200;
+/** Hasta cuántos N0 corre la vuelta de la llegada de una vez (la expedición; una partida de prueba grande no). */
+const LLEGADA_MAX_N0 = 40;
+
 export function obSliceAt(tick: number): number {
   const d = (((tick - OB_T0) % TICKS_PER_DAY) + TICKS_PER_DAY) % TICKS_PER_DAY;
   return Math.floor(d / OB_PERIOD);
@@ -156,6 +175,8 @@ const V_ARTESANIA = VALUES.findIndex((v) => v.id === "artesania");
 export const enum Motivo {
   Suelo = 0,
   Pareja = 1,
+  /** REV6A-07: los fundadores llegaron sin lugar (los primeros LLEGADA.dias días). */
+  Llegada = 2,
 }
 
 /** Marcas por persona del censo (Obras.marcar). */
@@ -205,6 +226,10 @@ export interface Obra {
   difunto: number;
   /** Espera el sí del jugador (con "Preguntan todo", o la propuesta de una carta): no empieza sin él. */
   pide: boolean;
+  /** Fase 6a-2, "Aquí dormía" en un lugar compartido: ternas [cama (índice en `camas`), hasta el tick, quién dormía]. */
+  rollo: number[];
+  /** Quién durmió la última vez en cada cama (persona o -1): de ahí sale qué jergón se enrolla al morir alguien. */
+  ocup: number[];
 }
 
 /** Un hogar que pide lugar hoy (se guarda en la vuelta). */
@@ -344,6 +369,19 @@ interface SavedBlock {
   tallCard?: number;
   tallNo?: number;
   tallas?: number[];
+  /** Fase 6a-2 (formato 3): "Así no", quien no llega, la sala pedida, la hoguera propuesta y la primera obra. */
+  asiNo?: number[];
+  lejos?: number[];
+  lejosF?: number[];
+  sala?: number[];
+  salaQuien?: number[];
+  salaHoy?: number[];
+  hog?: unknown[] | null;
+  hogCard?: number;
+  hogNo?: number;
+  hogNoches?: number[];
+  hogDia?: number;
+  primera?: number;
 }
 
 /** Lo que la tarjeta de una casilla dice de su obra (lo arma el worker). */
@@ -362,6 +400,14 @@ export interface ObraInfo {
   mover?: boolean;
   /** Ícono de la tarjeta. */
   icono?: string;
+  /** Tipo de obra (ObraTipo). */
+  tipo?: number;
+  /** Fase 6a-2: el cuarto donde está (la habitación deducida), si es una cama hecha. */
+  cuarto?: CuartoInfo;
+  /** Se puede mover (Mover): qué tocar. */
+  moverTxt?: string;
+  /** "Así no" (poner: deja de hacerse solo) o "Que lo hagan solos" (quitar), según el tipo de obra. */
+  asiNo?: "poner" | "quitar";
 }
 
 /** El pendiente de "no hay sitio" (Pendientes): la causa y dónde mirar. */
@@ -380,6 +426,12 @@ export interface ObrasSlow {
   nivel: number;
   /** Obras que esperan tu sí y dónde está la primera. */
   piden: ObrasPendiente | null;
+  /** Fase 6a-2: deseos y avisos (quien no llega a su lugar) para Pendientes. */
+  avisos?: ObrasPendiente[];
+  /** Tipos de obra pasados a pedido con "Así no" (ObraTipo). */
+  asiNo?: number[];
+  /** Lo último que dijo la barra de las obras y dónde está (tocar la línea lleva ahí: REV6A-10). */
+  anuncio?: ObrasPendiente;
 }
 
 const modules = new WeakMap<Sim, Obras>();
@@ -396,6 +448,39 @@ const joinY = (a: string[]) => (a.length <= 1 ? (a[0] ?? "") : `${a.slice(0, -1)
 /** Tamaño de un hueco por su número de casillas (boca y fondo → 1, boca y sala de 2 × 2 → 2, boca y sala de 2 × 3 → 3;
  * el rincón de una casilla de la tajada 1 → 1). */
 const sizeOf = (o: Obra) => (o.celdas.length >= 7 ? 3 : o.celdas.length >= 5 ? 2 : 1);
+
+/**
+ * Geometría de un cuarto (caché por casilla clave; no se guarda). Vale mientras ninguna casilla de su caja (más un
+ * borde) cambie: se mira en `map.tileLog`. `cerrado`: suelo de CUARTO_MAX casillas o menos con CUARTO_BOCAS bocas o
+ * menos (una boca es un paso de una casilla de ancho hacia afuera). `tiles`: el suelo de adentro.
+ */
+interface Geo {
+  seq: number;
+  ver: number;
+  cseq: number;
+  cerrado: boolean;
+  tiles: Int32Array;
+  bocas: number;
+  fuego: boolean;
+  z: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** Lo que es un cuarto (la habitación deducida): su función, su nombre, por qué y qué efecto tiene. */
+export interface CuartoInfo {
+  fn: CuartoFn;
+  nombre: string;
+  porque: string;
+  efecto: string;
+}
+
+/** Cola del relleno de los cuartos y si cada casilla es boca (arreglos fijos del módulo: sin crear objetos). */
+const CQ = new Int32Array(CUARTO_MAX * 3);
+const CB = new Uint8Array(CUARTO_MAX * 3);
+const SIN_CASILLAS = new Int32Array(0);
 
 export class Obras {
   obras: Obra[] = [];
@@ -435,6 +520,36 @@ export class Obras {
   tallNo = 0;
   /** Herramientas talladas en el borde del fuego por persona (la necesidad medible del rincón de tallado). */
   tallas = new Map<number, number>();
+  /** Fase 6a-2, "Así no": tipos de obra (ObraTipo) que dejaron de hacerse solos y se piden. */
+  asiNo = new Set<number>();
+  /** AUD6A-08, por ranura: noches seguidas en que tenía lugar pero no llegó (el camino era muy largo), y si esta vez no
+   * llegó (lo pone `irACama`, lo lee `despertar`). */
+  lejos = new Uint8Array(0);
+  lejosF = new Uint8Array(0);
+  /** Deseo de una sala nueva (regla 8): días seguidos sin sitio, desde qué tick se pide, cuándo pesó por última vez y
+   * quiénes lo piden (personas). */
+  salaDias = 0;
+  salaDesde = -1;
+  salaPeso = -1;
+  salaQuien: number[] = [];
+  /** La carta de la hoguera para un nivel sin fuego: la propuesta (fantasma), su carta, el veto y las noches por nivel. */
+  hog: Obra | null = null;
+  hogCard = -1;
+  hogNo = 0;
+  /** Noches seguidas con al menos PROPUESTA_HOGUERA.minimo adultos durmiendo en el nivel z sin fuego (z → noches) y el
+   * día de la última cuenta. */
+  hogNoches = new Map<number, number>();
+  hogDia = -1;
+  /** Día de la última cuenta del deseo de sala y quiénes se quedaron sin lugar en la vuelta de hoy (vale una vuelta). */
+  salaDia = -1;
+  private salaHoy: number[] = [];
+  /** La primera obra sola (casilla clave): la crónica cuenta esa misma cuando la terminen (REV6A-12). -1 = ninguna. */
+  primera = -1;
+  /** Lo último que la barra dijo de las obras y adónde lleva tocarlo (REV6A-10). */
+  anuncio = "";
+  anuncioPos = -1;
+  /** Geometría de los cuartos por casilla clave (no se guarda: es una caché de lo que hay en el mapa). */
+  private geo = new Map<number, Geo>();
   /** Caminos al lugar propio pedidos en el tick `camTick` (tope CAMA_CAMINOS_TICK: AUD6A-02). No se guarda: vale un tick. */
   private camTick = -1;
   private camN = 0;
@@ -511,6 +626,12 @@ export class Obras {
     const r = new Uint8Array(n);
     r.set(this.corro);
     this.corro = r;
+    const l = new Uint8Array(n);
+    l.set(this.lejos);
+    this.lejos = l;
+    const lf = new Uint8Array(n);
+    lf.set(this.lejosF);
+    this.lejosF = lf;
     this.tmp = new Int32Array(n);
   }
 
@@ -522,6 +643,8 @@ export class Obras {
       this.cama[a] = -1;
       this.suelo[a] = 0;
       this.corro[a] = 0;
+      this.lejos[a] = 0;
+      this.lejosF[a] = 0;
     }
   }
 
@@ -583,8 +706,17 @@ export class Obras {
     const c = o.camas;
     if (c.length <= 1) return key;
     const pid = this.sim.agents.nameId[a];
-    if (pid === o.dueno) return c[0];
-    return this.stage(pid) === 0 ? c[Math.min(2, c.length - 1)] : c[1];
+    const k = pid === o.dueno ? 0 : this.stage(pid) === 0 ? Math.min(2, c.length - 1) : 1;
+    if (!o.rollo.length || !this.enrollada(o, k)) return c[k];
+    // Su cama es la de quien murió y está enrollada ("Aquí dormía"): duerme en otra del nicho.
+    for (const j of [1, 0, 2]) if (j < c.length && !this.enrollada(o, j)) return c[j];
+    return c[k];
+  }
+
+  /** ¿La cama `k` de la obra está enrollada (murió quien dormía ahí y todavía no pasan los días)? */
+  private enrollada(o: Obra, k: number): boolean {
+    for (let j = 0; j + 2 < o.rollo.length; j += 3) if (o.rollo[j] === k && o.rollo[j + 1] > this.sim.tick) return true;
+    return false;
   }
 
   // ---------------------------------------------------------------- dormir (ganchos de needs.ts)
@@ -610,48 +742,67 @@ export class Obras {
     if (this.camN >= CAMA_CAMINOS_TICK) return true;
     this.camN++;
     const p = this.pf.path(pos, bed, CAMA_NODOS);
-    if (!p || p.length === 0) return false;
+    if (!p || p.length === 0) {
+      // Se llega, pero el camino es más largo de lo que alcanza a buscar (AUD6A-08): esta noche duerme donde está, y
+      // se cuenta para decirlo en Pendientes.
+      this.ensure();
+      this.lejosF[a] = 1;
+      return false;
+    }
     releaseJob(sim, this.st, a);
     ex.setPath(a, p, bed);
     ag.activity[a] = Activity.Walking;
     return true;
   }
 
-  /** Al despertar: el pensamiento que corresponde y la cuenta de noches. */
+  /** Al despertar: el pensamiento que corresponde (lo dice el cuarto donde durmió) y la cuenta de noches. */
   despertar(a: number): string {
     this.ensure();
     this.fresh(a);
     const sim = this.sim;
     const bed = this.puestoDe(a);
+    const lejos = this.lejosF[a] === 1;
+    this.lejosF[a] = 0;
     if (bed >= 0 && bed === sim.agents.pos[a]) {
       this.suelo[a] = 0;
+      this.lejos[a] = 0;
       this.propias++;
+      const o = this.byPos.get(this.cama[a]);
+      const pid = sim.agents.nameId[a];
+      if (o) {
+        const k = o.camas.indexOf(bed);
+        if (k >= 0) {
+          while (o.ocup.length < o.camas.length) o.ocup.push(-1);
+          o.ocup[k] = pid;
+        }
+      }
       if (!(this.hitos & HITO_NOCHE)) {
         this.hitos |= HITO_NOCHE;
-        const pid = sim.agents.nameId[a];
         const who = firstName(sim, pid);
         sim.say(TEXTOS.primeraNoche(who));
         sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid, x: TEXTOS.cronicaNoche(sim.names[pid] ?? who) });
         // El momento de la primera noche propia (V6A-11): tira con Ver, brillo de un día sobre el jergón y sonido.
-        const lo = this.byPos.get(this.cama[a]);
-        const que = !lo || lo.tipo === ObraTipo.Jergon ? "jergón" : sizeOf(lo) > 1 ? "nicho" : "rincón";
+        const que = !o || o.tipo === ObraTipo.Jergon ? "jergón" : sizeOf(o) > 1 ? "nicho" : "rincón";
         vistaOf(sim)?.momentoOtro("noche_propia", MOMENTO.noche.nombre, MOMENTO.noche.tira(who, que), pid, bed);
       }
-      const o = this.byPos.get(this.cama[a]);
-      if (o && o.tipo === ObraTipo.Jergon) {
-        // Corro solo junto al fuego (REV6A-06): un jergón lejos de una hoguera encendida es "su jergón", y esas
-        // noches no cuentan para que la pareja pida su nicho.
-        if (!this.esCorro(o.pos)) {
-          this.corro[a] = 0;
-          return "durmio_en_su_jergon";
-        }
+      // El efecto lo da el cuarto deducido (cimiento 13d), no el tipo de obra: un jergón en un cuarto cerrado de su
+      // hogar es un dormitorio; un cuarto con varios hogares o con el fuego adentro, común; el corro, al raso junto al
+      // fuego (REV6A-06: un jergón lejos del fuego es "su jergón" y no cuenta para que la pareja pida nicho).
+      const fn = o ? this.funcion(bed) : CuartoFn.Familia;
+      if (fn === CuartoFn.Corro || fn === CuartoFn.Comun || fn === CuartoFn.Revuelto) {
         if (this.corro[a] < 255) this.corro[a]++;
-        return "durmio_en_corro";
+        return fn === CuartoFn.Corro ? "durmio_en_corro" : "durmio_en_comun";
       }
       this.corro[a] = 0;
-      return "durmio_bien";
+      return fn === CuartoFn.Familia ? "durmio_bien" : "durmio_en_su_jergon";
     }
     this.corro[a] = 0;
+    if (bed >= 0 && lejos) {
+      // Tenía lugar pero no llegó: no es "sin lugar propio" (AUD6A-08). Pendientes lo dice a las LEJOS.noches.
+      if (this.lejos[a] < 255) this.lejos[a]++;
+      this.enSuelo++;
+      return "durmio_lejos";
+    }
     if (this.suelo[a] < 255) this.suelo[a]++;
     this.enSuelo++;
     return "durmio_en_el_suelo";
@@ -667,6 +818,231 @@ export class Obras {
     return false;
   }
 
+  // ---------------------------------------------------------------- la habitación deducida (cimiento 13d)
+
+  /**
+   * Geometría del cuarto de la casilla `pos` (caché por casilla). Se rehace solo si cambió una casilla de su caja (o
+   * el mapa se escribió a mano): es una función del mapa, así que con caché o sin ella da lo mismo.
+   */
+  private geometria(pos: number): Geo {
+    const g0 = this.geo.get(pos);
+    if (g0 && this.geoVale(g0)) return g0;
+    const g = this.medir(pos);
+    if (this.geo.size > 4 * (this.obras.length + 16)) this.geo.clear();
+    this.geo.set(pos, g);
+    return g;
+  }
+
+  private geoVale(g: Geo): boolean {
+    const m = this.sim.map;
+    if (g.seq === m.tileSeq && g.ver === m.version) return true;
+    if (m.version - g.ver !== m.changeSeq - g.cseq || m.tileSeq - g.seq > TILE_LOG_SIZE) return false;
+    const W = m.w,
+      plane = W * m.h;
+    for (let q = g.seq; q < m.tileSeq; q++) {
+      const i = m.tileLog[q & (TILE_LOG_SIZE - 1)];
+      if (Math.floor(i / plane) !== g.z) continue;
+      const x = i % W,
+        y = Math.floor((i % plane) / W);
+      if (x >= g.x0 - 1 && x <= g.x1 + 1 && y >= g.y0 - 1 && y <= g.y1 + 1) return false;
+    }
+    g.seq = m.tileSeq;
+    g.ver = m.version;
+    g.cseq = m.changeSeq;
+    return true;
+  }
+
+  /** ¿La casilla caminable `i` es una boca: un paso de una casilla de ancho (dos vecinas caminables enfrentadas) o una escalera? */
+  private angosta(i: number): boolean {
+    const m = this.sim.map;
+    if (m.tiles[i] === Tile.Stair) return true;
+    const W = m.w,
+      H = m.h,
+      plane = W * H;
+    const x = i % W,
+      y = Math.floor((i % plane) / W);
+    const n = y > 0 && m.walkable(i - W),
+      s = y < H - 1 && m.walkable(i + W),
+      w = x > 0 && m.walkable(i - 1),
+      e = x < W - 1 && m.walkable(i + 1);
+    return (n && s && !w && !e) || (w && e && !n && !s);
+  }
+
+  /**
+   * Relleno acotado desde `pos` por el suelo de su nivel: se cuenta el suelo de adentro hasta CUARTO_MAX casillas y no
+   * se pasa por las bocas. En la superficie no hay techo: nada es cuarto.
+   */
+  private medir(pos: number): Geo {
+    const m = this.sim.map;
+    const W = m.w,
+      H = m.h,
+      plane = W * H;
+    const z = Math.floor(pos / plane);
+    const px = pos % W,
+      py = Math.floor((pos % plane) / W);
+    const g: Geo = { seq: m.tileSeq, ver: m.version, cseq: m.changeSeq, cerrado: false, tiles: SIN_CASILLAS, bocas: 0, fuego: false, z, x0: px, y0: py, x1: px, y1: py };
+    if (z === 0 || !m.walkable(pos)) return g;
+    const cap = CQ.length;
+    let tot = 1,
+      head = 0,
+      n = 0,
+      bocas = 0,
+      abierto = false;
+    CQ[0] = pos;
+    CB[0] = 0;
+    while (head < tot && !abierto) {
+      const t = CQ[head];
+      const boca = CB[head];
+      head++;
+      if (boca) continue;
+      if (++n > CUARTO_MAX) {
+        abierto = true;
+        break;
+      }
+      const x = t % W,
+        y = Math.floor((t % plane) / W);
+      for (let k = 0; k < 4; k++) {
+        const xx = x + DX[k],
+          yy = y + DY[k];
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const nb = t + DX[k] + DY[k] * W;
+        if (!m.walkable(nb)) continue;
+        let seen = false;
+        for (let j = 0; j < tot && !seen; j++) seen = CQ[j] === nb;
+        if (seen) continue;
+        if (tot >= cap) {
+          abierto = true;
+          break;
+        }
+        const b = this.angosta(nb) ? 1 : 0;
+        CQ[tot] = nb;
+        CB[tot] = b;
+        tot++;
+        bocas += b;
+        if (xx < g.x0) g.x0 = xx;
+        if (xx > g.x1) g.x1 = xx;
+        if (yy < g.y0) g.y0 = yy;
+        if (yy > g.y1) g.y1 = yy;
+      }
+    }
+    g.bocas = bocas;
+    g.cerrado = !abierto && bocas <= CUARTO_BOCAS;
+    if (!g.cerrado) return g;
+    g.tiles = new Int32Array(n);
+    let k = 0;
+    for (let j = 0; j < tot; j++)
+      if (!CB[j]) {
+        g.tiles[k++] = CQ[j];
+        if (m.tiles[CQ[j]] === Tile.Hearth) g.fuego = true;
+      }
+    return g;
+  }
+
+  /**
+   * Función del cuarto donde está la cama `pos` (sin crear objetos: corre al despertar). Cerrado: con las camas de un
+   * solo hogar, dormitorio de ese hogar; de varios, o con el fuego adentro, común; con el rincón de tallado y camas sin
+   * fuego, revuelto; con el rincón y sin camas, taller. Abierto: el corro si está en la luz de una hoguera encendida.
+   */
+  funcion(pos: number): CuartoFn {
+    const g = this.geometria(pos);
+    if (!g.cerrado) {
+      const o = this.byPos.get(pos);
+      return o && o.camas.includes(pos) && o !== this.tall && o !== this.hog && this.esCorro(pos) ? CuartoFn.Corro : CuartoFn.Ninguno;
+    }
+    let first: Obra | undefined;
+    let varios = false,
+      camas = 0,
+      tall = false;
+    const t = g.tiles;
+    for (let k = 0; k < t.length; k++) {
+      const o = this.byPos.get(t[k]);
+      if (!o || o === this.hog) continue;
+      if (o === this.tall) {
+        tall = true;
+        continue;
+      }
+      if (!o.camas.includes(t[k])) continue;
+      camas++;
+      if (!first) first = o;
+      else if (o !== first) varios = true;
+    }
+    if (!camas) return tall ? CuartoFn.Taller : CuartoFn.Ninguno;
+    if (g.fuego) return CuartoFn.Comun;
+    if (tall) return CuartoFn.Revuelto;
+    return varios ? CuartoFn.Comun : CuartoFn.Familia;
+  }
+
+  /**
+   * El cuarto de la casilla `pos` para la tarjeta y la ficha: función, nombre, por qué y efecto. null si no hay nada
+   * que decir (al raso sin cama, o un cuarto sin camas ni taller).
+   */
+  cuarto(pos: number): CuartoInfo | null {
+    const m = this.sim.map;
+    if (pos < 0 || pos >= m.size) return null;
+    const own = this.byPos.get(pos);
+    const key = own && own !== this.tall && own !== this.hog && own.camas.length ? own.camas[0] : pos;
+    if (!m.walkable(key)) return null;
+    const fn = this.funcion(key);
+    const g = this.geometria(key);
+    const sim = this.sim;
+    if (fn === CuartoFn.Ninguno) {
+      if (!own || own === this.hog || own === this.tall || !own.camas.includes(pos) || own.estado !== ObraEstado.Hecha) return null;
+      return { fn, nombre: "Al raso", porque: CUARTO.porNinguno, efecto: CUARTO.efNinguno };
+    }
+    if (fn === CuartoFn.Corro) return { fn, nombre: CUARTO.corro, porque: CUARTO.porCorro, efecto: CUARTO.efCorro };
+    if (fn === CuartoFn.Taller) {
+      const d = this.tall && this.tall.dueno >= 0 ? firstName(sim, this.tall.dueno) : "la colonia";
+      return { fn, nombre: CUARTO.taller(d), porque: CUARTO.porTaller, efecto: CUARTO.efTaller };
+    }
+    if (fn === CuartoFn.Revuelto) return { fn, nombre: CUARTO.revuelto, porque: CUARTO.porRevuelto, efecto: CUARTO.efComun };
+    // Los hogares con cama adentro.
+    const hs: Obra[] = [];
+    for (let k = 0; k < g.tiles.length; k++) {
+      const o = this.byPos.get(g.tiles[k]);
+      if (o && o !== this.tall && o !== this.hog && o.camas.includes(g.tiles[k]) && !hs.includes(o)) hs.push(o);
+    }
+    if (fn === CuartoFn.Comun)
+      return { fn, nombre: g.fuego ? CUARTO.comunFuego : CUARTO.comun, porque: g.fuego ? CUARTO.porComunFuego : CUARTO.porComun(hs.length), efecto: CUARTO.efComun };
+    const o = hs[0];
+    let nombre: string;
+    if (o.vacia > sim.tick) nombre = o.difunto >= 0 ? CUARTO.aquiDormia(firstName(sim, o.difunto)) : CUARTO.vacio;
+    else if (o.dueno < 0) nombre = CUARTO.vacio;
+    else nombre = CUARTO.familia(this.hogarDe(o));
+    return { fn, nombre, porque: CUARTO.porFamilia(g.tiles.length, g.bocas), efecto: CUARTO.efFamilia };
+  }
+
+  /** "Durna y Ovo", "Ruda y su hijo", "Durna, Ovo y sus hijos": el hogar que duerme en la obra. */
+  private hogarDe(o: Obra): string {
+    const sim = this.sim;
+    const ag = sim.agents;
+    const pids: number[] = [];
+    for (let a = 0; a < this.cama.length && a < ag.count; a++)
+      if (this.cama[a] === o.pos && ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && this.slot[a] === ag.nameId[a]) pids.push(ag.nameId[a]);
+    const head = o.dueno;
+    const q = (sim.people as PeopleExtra | null)?.livingPartner?.(head) ?? -1;
+    const adults = [head];
+    if (q >= 0 && pids.includes(q)) adults.push(q);
+    const kids = pids.filter((p) => !adults.includes(p)).length;
+    const names = adults.map((p) => firstName(sim, p));
+    if (!kids) return joinY(names);
+    return `${names.join(", ")} y ${kids === 1 ? "su hijo" : "sus hijos"}`;
+  }
+
+  /** La vida de quien murió cuenta dónde dormía ("Dormía en el nicho que cavó su padre"): un hecho menor en la crónica. */
+  private dormia(o: Obra, p: number): void {
+    const sim = this.sim;
+    const que = o.tipo === ObraTipo.Jergon ? "jergón" : sizeOf(o) > 1 ? "nicho" : "rincón";
+    const b = o.autor >= 0 && o.autor !== p ? o.autor : -1;
+    sim.cronica?.record({
+      t: sim.tick,
+      k: HechoTipo.Otro,
+      i: 1,
+      a: p,
+      ...(b >= 0 ? { b } : {}),
+      x: DORMIA.bio(sim.names[p] ?? firstName(sim, p), que, b >= 0 ? (sim.names[b] ?? firstName(sim, b)) : null, o.tipo === ObraTipo.Nicho),
+    });
+  }
+
   /** Fatiga extra que recupera por pasada el que duerme en su lugar. */
   descanso(a: number): number {
     const bed = this.puestoDe(a);
@@ -677,7 +1053,17 @@ export class Obras {
 
   /** Lo que corre el sistema en `tick`: la tajada de la vuelta que toca. */
   tajada(tick: number): void {
-    const k = obSliceAt(tick);
+    // REV6A-07: los fundadores no esperan a la primera vuelta del día. En el tick de la llegada, con la colonia recién
+    // hecha (chica, sin obras ni hitos), la vuelta entera corre de una vez: el fantasma de "lo de la llegada" sale en la
+    // primera mañana y el jergón está tendido antes del primer sueño. Es un solo tick: guardar a mitad no lo parte.
+    if (tick >= LLEGADA_TICK && tick < LLEGADA_TICK + OB_PERIOD && !this.obras.length && !this.hitos && this.sim.agents.count <= LLEGADA_MAX_N0) {
+      for (let k = 0; k < OB_SLICES; k++) this.tajadaK(k, tick);
+      return;
+    }
+    this.tajadaK(obSliceAt(tick), tick);
+  }
+
+  private tajadaK(k: number, tick: number): void {
     const v = this.v;
     if (k === 0) {
       this.ensure();
@@ -696,7 +1082,8 @@ export class Obras {
     else if (k === S_DESEOS || k === S_DESEOS + 1) this.deseos(v, k - S_DESEOS);
     else if (k === S_ANCLA) {
       this.anclar(v);
-      this.proponer();
+      // Como mucho una carta de propuesta por día: la del rincón de tallado va primero.
+      if (!this.proponer()) this.proponerHoguera();
     }
     else if (k >= S_BUSCAR0 && k < S_CREAR) this.buscar(v, k - S_BUSCAR0);
     else if (k === S_CREAR) this.crear(v, 0);
@@ -880,6 +1267,15 @@ export class Obras {
         o.difunto = -1;
         this.version++;
       }
+      if (o.rollo.length) {
+        // Los jergones enrollados de un lugar compartido se vuelven a tender pasados los días.
+        const keep: number[] = [];
+        for (let j = 0; j + 2 < o.rollo.length; j += 3) if (o.rollo[j + 1] > sim.tick) keep.push(o.rollo[j], o.rollo[j + 1], o.rollo[j + 2]);
+        if (keep.length !== o.rollo.length) {
+          o.rollo = keep;
+          this.version++;
+        }
+      }
       if (o.dueno < 0 || alive.has(o.dueno)) continue;
       const q = partner(o.dueno);
       if (q >= 0 && alive.has(q)) {
@@ -890,9 +1286,26 @@ export class Obras {
         o.vacia = sim.tick + VACIO_TICKS;
         o.difunto = o.dueno;
         msgs.push(TEXTOS.enrollan(firstName(sim, o.dueno)));
+        this.dormia(o, o.dueno);
+        const k = o.ocup.indexOf(o.dueno);
+        if (k >= 0) o.ocup[k] = -1;
         this.version++;
       }
       o.dueno = -1;
+    }
+    // "Aquí dormía" en un lugar que sigue habitado (la pareja, el niño de un nicho): se enrolla solo su jergón.
+    for (const o of this.obras) {
+      if (o.estado !== ObraEstado.Hecha || o.camas.length < 2 || o.vacia > sim.tick) continue;
+      for (let k = 0; k < o.ocup.length && k < o.camas.length; k++) {
+        const p = o.ocup[k];
+        if (p < 0 || alive.has(p)) continue;
+        o.ocup[k] = -1; // ya no duerme aquí: murió, se fue o pasó a la cuadrilla
+        if (!this.murio(p) || o.dueno < 0 || this.enrollada(o, k)) continue;
+        o.rollo.push(k, sim.tick + VACIO_TICKS, p);
+        msgs.push(DORMIA.enrollan(firstName(sim, p), firstName(sim, o.dueno)));
+        this.dormia(o, p);
+        this.version++;
+      }
     }
     // 2. Un dueño que ya no es cabeza (se juntó con alguien de id menor) pasa su lugar a la cabeza. Con dos lugares se
     //    queda el mejor hecho y el otro queda libre, salvo el nicho que todavía cavan para la pareja que duerme en el corro.
@@ -974,6 +1387,39 @@ export class Obras {
     }
     if (msgs.length) sim.say(msgs[0] + (msgs.length > 1 ? TEXTOS.yMas(msgs.length - 1) : ""));
     this.version++;
+    this.contarFrio(v);
+  }
+
+  /**
+   * La necesidad de la carta de la hoguera: cuántos adultos duermen en cada nivel (en su lugar o, sin él, donde están)
+   * y, en los niveles sin hoguera encendida, cuántos días seguidos van así (una cuenta por día, al alba).
+   */
+  private contarFrio(v: Vuelta): void {
+    const sim = this.sim;
+    const day = Math.floor(sim.tick / TICKS_PER_DAY);
+    if (this.hogDia === day) return;
+    this.hogDia = day;
+    const sa = stoneAgeOf(sim);
+    const m = sim.map;
+    const ag = sim.agents;
+    const lit = new Set<number>();
+    if (sa) for (let h = 0; h < sa.hearthPos.length; h++) if (sa.hearthFuel[h] > 0) lit.add(m.zOf(sa.hearthPos[h]));
+    const porZ = new Map<number, number>();
+    if (lit.size)
+      for (let i = 0; i < v.nh; i++) {
+        const nm = this.vivos(v, i);
+        for (let j = 0; j < nm; j++) {
+          const a = this.tmp[j];
+          if (v.stg[a] === 0) continue;
+          const c = this.camaDe(a);
+          const z = m.zOf(c >= 0 ? c : ag.pos[a]);
+          porZ.set(z, (porZ.get(z) ?? 0) + 1);
+        }
+      }
+    const next = new Map<number, number>();
+    for (const [z, n] of [...porZ].sort((x, y) => x[0] - y[0]))
+      if (n >= PROPUESTA_HOGUERA.minimo && !lit.has(z)) next.set(z, Math.min(255, (this.hogNoches.get(z) ?? 0) + 1));
+    this.hogNoches = next;
   }
 
   /** Deseos del día, en dos mitades (`parte` 0 y 1): hogares que piden lugar (o nicho) y, al final, el orden y el tope. */
@@ -1019,6 +1465,9 @@ export class Obras {
             quien = ag.nameId[ms[j]];
           }
         if (noches >= NOCHES_SUELO) v.want.push({ head, quien, noches, elder, size, motivo: Motivo.Suelo, hi: i });
+        // Los fundadores llegaron sin lugar (REV6A-07): la primera tarde la colonia les tiende el corro, sin esperar a
+        // que duerman dos noches en la piedra. La necesidad se mide igual: no tienen lugar y cae la noche.
+        else if (this.sim.tick < LLEGADA.dias * TICKS_PER_DAY) v.want.push({ head, quien: head, noches: nm, elder, size, motivo: Motivo.Llegada, hi: i });
       } else if (adults >= 2 && l.every((o) => o.tipo === ObraTipo.Jergon && o.estado === ObraEstado.Hecha)) {
         // La pareja que duerme en el corro pide un nicho propio.
         let noches = 0;
@@ -1027,8 +1476,9 @@ export class Obras {
       }
     }
     if (parte === 0) return;
-    // Primero el suelo (los mayores, luego por id); después las parejas del corro.
-    v.want.sort((x, y) => x.motivo - y.motivo || Number(y.elder) - Number(x.elder) || x.head - y.head);
+    // Primero quien no tiene lugar (el suelo y los recién llegados; los mayores, luego por id); después las parejas del corro.
+    const ord = (m: Motivo) => (m === Motivo.Pareja ? 1 : 0);
+    v.want.sort((x, y) => ord(x.motivo) - ord(y.motivo) || Number(y.elder) - Number(x.elder) || x.head - y.head);
     v.cap = OBRAS_DIA_BASE + Math.floor(v.cap / OBRAS_DIA_POR);
   }
 
@@ -1387,7 +1837,7 @@ export class Obras {
       const w = v.want[v.wi];
       if (left <= 0) {
         // Ya no quedan candidatas: los demás que pedían lugar tampoco lo tienen hoy.
-        if (w.motivo === Motivo.Suelo) v.faltan++;
+        if (w.motivo !== Motivo.Pareja) this.falta(v, w);
         continue;
       }
       // Los miembros que siguen (la vuelta empezó ayer a la tarde).
@@ -1417,24 +1867,32 @@ export class Obras {
         }
       }
       if (!obra) {
-        if (!soloNicho) v.faltan++;
+        if (!soloNicho) this.falta(v, w);
         continue;
       }
-      // "Preguntan todo" (cimiento 13e): el fantasma queda esperando el sí del jugador.
-      obra.pide = this.autonomia === Autonomia.Preguntan;
+      // "Preguntan todo" (cimiento 13e) o "Así no" para ese tipo: el fantasma queda esperando el sí del jugador.
+      obra.pide = this.autonomia === Autonomia.Preguntan || this.asiNo.has(obra.tipo);
+      // Los que llegaron sin lugar no esperan un día: se tiende esta tarde (REV6A-07).
+      if (w.motivo === Motivo.Llegada) obra.inicio = sim.tick + Math.floor(FANTASMA_TICKS / 4);
       this.obras.push(obra);
       this.index(obra);
       this.version++;
-      if (w.motivo === Motivo.Suelo) for (const a of ms) this.cama[a] = obra.pos; // el hogar ya tiene su lugar (fantasma) desde hoy
+      if (w.motivo !== Motivo.Pareja) for (const a of ms) this.cama[a] = obra.pos; // el hogar ya tiene su lugar (fantasma) desde hoy
+      const para = this.paraQuien(w.head, ms.map((a) => ag.nameId[a]));
       if (v.made === 0) {
-        v.m0para = this.paraQuien(w.head, ms.map((a) => ag.nameId[a]));
+        v.m0para = para;
         v.m0tipo = obra.tipo;
         v.m0motivo = w.motivo;
       }
-      // El momento de la primera obra sola (V6A-10): tira con Ver y brillo sobre el fantasma (uno por día, vista.ts).
       if (!(this.hitos & HITO_OBRA) && !obra.pide) {
+        // La primera obra sola: la barra lo dice en la misma tajada que nace el fantasma (REV6A-12), y la crónica
+        // contará esa misma cuando la terminen. El momento (V6A-10): tira con Ver y brillo (uno por día, vista.ts).
+        this.hitos |= HITO_OBRA;
+        this.primera = obra.pos;
+        this.dichoDia = day;
         const un = obra.tipo === ObraTipo.Jergon ? "un jergón" : sizeOf(obra) > 1 ? "un nicho" : "un rincón";
         const q = w.quien >= 0 ? w.quien : w.head;
+        this.anunciar(TEXTOS.primeraObra(para), obra.pos);
         vistaOf(sim)?.momentoOtro("obra_sola", MOMENTO.obra.nombre, MOMENTO.obra.tira(un, firstName(sim, q)), q, obra.pos);
       }
       v.made++;
@@ -1442,7 +1900,9 @@ export class Obras {
     if (parte === 0) return;
     // Sin sitio para alguien (y la búsqueda se quedó corta de verdad, no por el tope de candidatas): Pendientes lo dice
     // con la causa que más pesó (cimiento 16). Lo que puso el jugador pesa doble: es lo que él puede cambiar.
-    if (v.faltan > 0 && v.total < K_CANDIDATAS) {
+    const sinHoy = v.faltan > 0 && v.total < K_CANDIDATAS;
+    this.deseoSala(sinHoy, day);
+    if (sinHoy) {
       this.sinSitio = day;
       const rz = v.rz;
       const pesos = [rz[SinSitio.Prohibido] * 2, rz[SinSitio.Paso], rz[SinSitio.Agua]];
@@ -1459,32 +1919,85 @@ export class Obras {
     if (!v.made) {
       if (this.sinSitio >= 0 && this.dichoDia !== this.sinSitio) {
         this.dichoDia = this.sinSitio;
-        sim.say(SIN_SITIO[this.sinCausa]);
+        sim.say(this.textoSinSitio());
       }
       return;
     }
-    if (this.autonomia === Autonomia.Preguntan) {
+    const first = this.obras[this.obras.length - v.made]?.pos ?? -1;
+    if (this.autonomia === Autonomia.Preguntan || (this.asiNo.size && this.obras[this.obras.length - 1]?.pide)) {
       // Nada se empieza sin el sí: la barra lo dice una vez por día y Pendientes lleva a la primera.
       if (this.dichoDia !== day) {
         this.dichoDia = day;
-        sim.say(PIDEN.barra(v.m0para));
+        this.anunciar(PIDEN.barra(v.m0para), first);
       }
-    } else if (!(this.hitos & HITO_OBRA)) {
-      this.hitos |= HITO_OBRA;
-      this.dichoDia = day;
-      sim.say(TEXTOS.primeraObra(v.m0para));
     } else if (this.dichoDia !== day) {
-      // Una línea en el registro por día: qué van a hacer y para quién.
+      // Una línea en el registro por día: qué van a hacer y para quién (tocarla lleva al fantasma: REV6A-10).
       this.dichoDia = day;
-      sim.say(
-        v.made > 1
-          ? `Mañana hacen ${v.made} lugares para dormir: ${v.made} hogares los necesitan.`
-          : v.m0motivo === Motivo.Pareja
-            ? TEXTOS.mananaNicho(v.m0para)
-            : v.m0tipo === ObraTipo.Nicho
-              ? `Mañana cavan un rincón para ${v.m0para}.`
-              : `Mañana tienden un jergón${v.fuego ? " junto al fuego" : ""} para ${v.m0para}.`,
+      this.anunciar(
+        v.m0motivo === Motivo.Llegada
+          ? LLEGADA.barra
+          : v.made > 1
+            ? `Mañana hacen ${v.made} lugares para dormir: ${v.made} hogares los necesitan.`
+            : v.m0motivo === Motivo.Pareja
+              ? TEXTOS.mananaNicho(v.m0para)
+              : v.m0tipo === ObraTipo.Nicho
+                ? `Mañana cavan un rincón para ${v.m0para}.`
+                : `Mañana tienden un jergón${v.fuego ? " junto al fuego" : ""} para ${v.m0para}.`,
+        first,
       );
+    }
+  }
+
+  /** Un hogar que pedía lugar se quedó sin él hoy (para Pendientes y el deseo de una sala nueva). */
+  private falta(v: Vuelta, w: Want): void {
+    v.faltan++;
+    const q = w.quien >= 0 ? w.quien : w.head;
+    if (v.faltan <= 8 && !this.salaHoy.includes(q)) this.salaHoy.push(q);
+  }
+
+  /** Lo que la barra dice de las obras, con la casilla a la que lleva tocarla (REV6A-10). */
+  private anunciar(texto: string, pos: number): void {
+    this.sim.say(texto);
+    this.anuncio = texto;
+    this.anuncioPos = pos;
+  }
+
+  /** "No hay dónde…", según se buscara en la superficie o bajo tierra (REV6A-12). */
+  private textoSinSitio(): string {
+    return sinSitio(this.sinCausa, this.sinPos >= 0 && this.sim.map.zOf(this.sinPos) > 0);
+  }
+
+  /**
+   * Deseo de una sala nueva (regla 8 de "Construcción", cimiento 13: lo trascendental lo decide el jugador). Tras
+   * DESEO.diasSala días seguidos sin sitio, los que no tienen lugar lo piden en Pendientes; si en DESEO.pesa días nadie
+   * cava, les pesa en el ánimo (y vuelve a pesar cada tanto). Se cumple solo cuando vuelve a haber sitio.
+   */
+  private deseoSala(sinHoy: boolean, day: number): void {
+    const sim = this.sim;
+    const quien = this.salaHoy;
+    this.salaHoy = [];
+    if (!sinHoy) {
+      this.salaDias = 0;
+      if (this.salaDesde >= 0) {
+        this.salaDesde = -1;
+        this.salaPeso = -1;
+        this.salaQuien = [];
+        sim.say(DESEO.cumplido);
+      }
+      return;
+    }
+    if (this.salaDia === day) return;
+    this.salaDia = day;
+    this.salaDias = Math.min(255, this.salaDias + 1);
+    if (quien.length) this.salaQuien = quien.sort((x, y) => x - y);
+    if (this.salaDesde < 0) {
+      if (this.salaDias >= DESEO.diasSala) this.salaDesde = sim.tick;
+      return;
+    }
+    const pesa = DESEO.pesa * TICKS_PER_DAY;
+    if (sim.tick - this.salaDesde >= pesa && (this.salaPeso < 0 || sim.tick - this.salaPeso >= pesa)) {
+      this.salaPeso = sim.tick;
+      for (const p of this.salaQuien) if (this.n0Of(p) >= 0) sim.people?.addThought(p, "pidio_sala_nadie");
     }
   }
 
@@ -1527,6 +2040,8 @@ export class Obras {
       vacia: 0,
       difunto: -1,
       pide: false,
+      rollo: [],
+      ocup: [],
     };
   }
 
@@ -1644,6 +2159,12 @@ export class Obras {
       this.reindex();
       return;
     }
+    if (o === this.hog) {
+      this.hog = null;
+      this.cerrarCartaHoguera();
+      this.reindex();
+      return;
+    }
     const k = this.obras.indexOf(o);
     if (k >= 0) this.obras.splice(k, 1);
     if (o.tallos) {
@@ -1653,6 +2174,13 @@ export class Obras {
     const ag = this.sim.agents;
     for (let a = 0; a < this.cama.length && a < ag.count; a++) if (this.cama[a] === o.pos) this.cama[a] = -1;
     this.reindex();
+  }
+
+  /** ¿Ya cavaron alguna casilla del hueco? (entonces no se mueve: lo cavado no se tapa). */
+  private empezado(o: Obra): boolean {
+    const m = this.sim.map;
+    for (const c of o.celdas) if (!TILE_INFO[m.tiles[c]].solid) return true;
+    return false;
   }
 
   /** La siguiente casilla por cavar de un hueco (-1 si ya está todo cavado). */
@@ -1679,6 +2207,12 @@ export class Obras {
           this.version++;
         }
       }
+    }
+    const hog = this.hog;
+    if (hog) {
+      // La hoguera aceptada se arma en cuanto hay piedra; la que alguien pisó (una marca, "No aquí") se va.
+      if (this.pisada(hog) >= 0 || sim.map.tiles[hog.pos] !== Tile.Open) this.quitarObra(hog);
+      else if (!hog.pide) this.armarHoguera();
     }
     for (let k = this.obras.length - 1; k >= 0; k--) {
       const o = this.obras[k];
@@ -1778,17 +2312,19 @@ export class Obras {
     o.autor = a >= 0 ? sim.agents.nameId[a] : -1;
     this.version++;
     if (o.autor < 0) return;
-    if (!(this.hitos & HITO_HECHA)) {
-      // Primera obra sola terminada: hecho en la crónica (con quién la hizo y para quién).
+    // Primera obra sola terminada: hecho en la crónica, con quién la hizo y para quién. Es la misma que anunció la barra
+    // (REV6A-12); si esa se quitó, la primera que terminen.
+    if (!(this.hitos & HITO_HECHA) && (this.primera < 0 || o.pos === this.primera || !this.byPos.has(this.primera))) {
       this.hitos |= HITO_HECHA;
       const b = o.quien >= 0 ? o.quien : o.dueno;
+      const an = sim.names[o.autor] ?? "alguien";
       sim.cronica?.record({
         t: sim.tick,
         k: HechoTipo.Otro,
         i: 2,
         a: o.autor,
         ...(b >= 0 && b !== o.autor ? { b } : {}),
-        x: TEXTOS.cronicaObra(sim.names[o.autor] ?? "alguien", b >= 0 ? (sim.names[b] ?? "alguien") : (sim.names[o.autor] ?? "alguien")),
+        x: o.motivo === Motivo.Llegada ? TEXTOS.cronicaLlegada(an) : TEXTOS.cronicaObra(an, b >= 0 ? (sim.names[b] ?? "alguien") : an),
       });
     }
     sim.people?.addThought(o.autor, "termino_trabajo");
@@ -1800,6 +2336,7 @@ export class Obras {
   quitar(pos: number): void {
     const o = this.byPos.get(pos);
     if (!o) return;
+    if (o === this.hog) return this.rechazarHoguera();
     if (o === this.tall) {
       // Quitar el rincón de tallado es decirle que no: no lo pide de nuevo en un año.
       this.tallNo = this.sim.tick + TALLADO_NO_TICKS;
@@ -1850,11 +2387,41 @@ export class Obras {
     this.autonomia = n;
     if (n !== Autonomia.Preguntan)
       for (const o of this.obras)
-        if (o.pide) {
+        if (o.pide && !this.asiNo.has(o.tipo)) {
           o.pide = false;
           o.inicio = Math.max(o.inicio, this.sim.tick);
         }
     this.version++;
+  }
+
+  /**
+   * "Así no" (cimiento 13c): ese tipo de obra sola deja de hacerse solo y pasa a pedirse (espera tu sí, como con
+   * "Preguntan todo", pero solo ese tipo). Lo que todavía no empezaron de ese tipo queda esperando; lo hecho, queda.
+   */
+  asiNoPoner(pos: number): void {
+    const o = this.byPos.get(pos);
+    if (!o || (o.tipo !== ObraTipo.Jergon && o.tipo !== ObraTipo.Nicho) || this.asiNo.has(o.tipo)) return;
+    this.asiNo.add(o.tipo);
+    for (const x of this.obras)
+      if (x.tipo === o.tipo && x.estado === ObraEstado.Fantasma && !x.pide) {
+        x.pide = true;
+        this.cancelarTrabajos(x);
+      }
+    this.version++;
+    this.sim.say(ASI_NO.hecho(ASI_NO.plural[o.tipo]));
+  }
+
+  /** "Que lo hagan solos": el tipo vuelve a hacerse solo (salvo con "Preguntan todo"); lo que esperaba, empieza. */
+  asiNoQuitar(tipo: number): void {
+    if (!this.asiNo.delete(tipo)) return;
+    if (this.autonomia !== Autonomia.Preguntan)
+      for (const o of this.obras)
+        if (o.pide && o.tipo === tipo) {
+          o.pide = false;
+          o.inicio = Math.max(o.inicio, this.sim.tick);
+        }
+    this.version++;
+    this.sim.say(ASI_NO.vuelve(ASI_NO.plural[tipo] ?? "obras"));
   }
 
   /** Sí a una obra que espera tu sí (o a la propuesta del rincón de tallado): empieza en un rato. */
@@ -1862,6 +2429,7 @@ export class Obras {
     const o = this.byPos.get(pos);
     if (!o || !o.pide) return;
     if (o === this.tall) return this.aceptar();
+    if (o === this.hog) return this.aceptarHoguera();
     o.pide = false;
     o.inicio = this.sim.tick;
     this.version++;
@@ -1873,11 +2441,20 @@ export class Obras {
     const o = this.byPos.get(pos);
     if (!o || !o.pide) return;
     if (o === this.tall) return this.rechazar();
+    if (o === this.hog) return this.rechazarHoguera();
     this.quitar(pos);
   }
 
   /** Respuesta a la carta del rincón de tallado: 0 Sí, 1 Mover (queda esperando dónde), 2 No. */
   responder(card: number, option: number): void {
+    if (card >= 0 && card === this.hogCard) {
+      this.hogCard = -1;
+      if (!this.hog) return;
+      if (option === 0) this.aceptarHoguera();
+      else if (option === 2) this.rechazarHoguera();
+      else this.sim.say(PROPUESTA_HOGUERA.mover);
+      return;
+    }
     if (card !== this.tallCard || card < 0) return;
     this.tallCard = -1;
     if (!this.tall) return;
@@ -1921,12 +2498,52 @@ export class Obras {
     this.sim.cards = this.sim.cards.filter((c) => c.id !== id);
   }
 
-  /** Mover la propuesta a `to` (el gesto de la carta): si el sitio no sirve, la barra dice por qué. */
+  /**
+   * Mover (cimiento 13c) la obra de `pos` a `to`: la propuesta de una carta (rincón de tallado, hoguera) o lo que hacen
+   * solos (un jergón, hecho o no; un hueco que todavía no empezaron a cavar). Si el sitio no sirve, la barra dice por
+   * qué. Mover es decidir: lo que esperaba tu sí empieza.
+   */
   mover(pos: number, to: number): void {
     const o = this.byPos.get(pos);
     const sim = this.sim;
-    if (!o || o !== this.tall || o.estado === ObraEstado.Hecha || !Number.isInteger(to) || to < 0 || to >= sim.map.size) return;
-    const why = this.sitioTallado(to, o);
+    if (!o || !Number.isInteger(to) || to < 0 || to >= sim.map.size) return;
+    if (o === this.tall || o === this.hog) return this.moverPropuesta(o, pos, to);
+    if (o.vacia > sim.tick) return;
+    if (o.tipo === ObraTipo.Jergon) {
+      const why = this.sitioJergon(to, o);
+      if (why) return sim.say(why);
+      this.unindex(o);
+      if (o.tallos) {
+        // Se vuelve a tender allá: los tallos vuelven al montón y se toman de nuevo al terminar (el fuego va primero).
+        const sa = stoneAgeOf(sim);
+        if (sa) sa.fuel += o.tallos;
+        o.tallos = 0;
+      }
+      this.cancelarTrabajos(o);
+      this.recolocar(o, to, [], [to]);
+    } else {
+      if (o.estado === ObraEstado.Hecha || this.empezado(o)) return sim.say(MOVER.ahiNo.cavando);
+      this.cancelarTrabajos(o);
+      this.unindex(o);
+      const f = this.formaEn(to, o.motivo === Motivo.Pareja ? 2 : 1, sizeOf(o));
+      if (typeof f === "string") {
+        this.index(o);
+        return sim.say(f);
+      }
+      this.recolocar(o, f[0], f, Obras.camasDe(f, f.length >= 7 ? 3 : f.length >= 5 ? 2 : 1));
+    }
+    o.r1 = Regla.Jugador;
+    o.r2 = -1;
+    o.pide = false;
+    o.inicio = sim.tick;
+    sim.say(MOVER.movido);
+  }
+
+  /** Mover la propuesta de una carta (rincón de tallado u hoguera): eso cuenta como sí. */
+  private moverPropuesta(o: Obra, pos: number, to: number): void {
+    const sim = this.sim;
+    if (o.estado === ObraEstado.Hecha) return;
+    const why = o === this.hog ? this.sitioHoguera(to, o) : this.sitioTallado(to, o);
     if (why) {
       sim.say(why);
       return;
@@ -1937,9 +2554,84 @@ export class Obras {
     if (id >= 0 && this.st.jobs.kind[id] === JOB_TALLADO) cancelJob(sim, this.st, id);
     o.estado = ObraEstado.Fantasma;
     this.reindex();
-    sim.say(PROPUESTA_TALLADO.movido);
-    if (o.pide) this.aceptar();
-    else o.inicio = sim.tick;
+    sim.say(o === this.hog ? MOVER.movido : PROPUESTA_TALLADO.movido);
+    if (o.pide) {
+      if (o === this.hog) this.aceptarHoguera();
+      else this.aceptar();
+    } else o.inicio = sim.tick;
+  }
+
+  /** La obra pasa a `key` (la casilla clave) con esas casillas: los que dormían ahí siguen teniéndola como su lugar. */
+  private recolocar(o: Obra, key: number, celdas: number[], camas: number[]): void {
+    const old = o.pos;
+    o.pos = key;
+    o.celdas = celdas;
+    o.camas = camas;
+    o.ocup = [];
+    o.estado = ObraEstado.Fantasma;
+    for (let a = 0; a < this.cama.length; a++) if (this.cama[a] === old) this.cama[a] = key;
+    this.reindex();
+  }
+
+  /** Saca la obra del índice de casillas (para probar otro sitio sin chocar consigo misma). */
+  private unindex(o: Obra): void {
+    for (const [t, x] of this.byPos) if (x === o) this.byPos.delete(t);
+  }
+
+  /** Cancela los trabajos de la obra (los de jergón, hueco o tallado en sus casillas). */
+  private cancelarTrabajos(o: Obra): void {
+    const jobs = this.st.jobs;
+    for (const t of this.tilesOf(o)) {
+      const id = jobs.jobAt[t];
+      if (id >= 0 && (jobs.kind[id] === JOB_JERGON || jobs.kind[id] === JOB_NICHO || jobs.kind[id] === JOB_TALLADO)) cancelJob(this.sim, this.st, id);
+    }
+  }
+
+  /** ¿Sirve la casilla para un jergón? null si sí; si no, el porqué (las mismas reglas que la búsqueda). */
+  private sitioJergon(i: number, propia: Obra | null): string | null {
+    const m = this.sim.map;
+    const ahi = MOVER.ahiNo;
+    if (m.tiles[i] !== Tile.Open) return ahi.suelo;
+    if (this.delJugador(i)) return ahi.jugador;
+    const o = this.byPos.get(i);
+    if ((o && o !== propia) || (this.st.jobs.jobAt[i] >= 0 && !(propia && propia.camas.includes(i))) || i === this.tablaMuescas) return ahi.suelo;
+    if (this.esPaso(i)) return ahi.paso;
+    if (this.aguaCerca(i, 1)) return ahi.agua;
+    if (propia && propia.dueno >= 0) {
+      const a = this.n0Of(propia.dueno);
+      if (a >= 0 && !this.pf.reachable(this.sim.agents.pos[a], i)) return ahi.lejos;
+    }
+    return null;
+  }
+
+  /**
+   * Un hueco en la roca `to`, desde una galería vecina (la boca es `to`): el más grande que quepa entre `max` y `min`
+   * casillas de tamaño. Las casillas, o el porqué si no sirve.
+   */
+  private formaEn(to: number, min: number, max: number): number[] | string {
+    const m = this.sim.map;
+    const ahi = MOVER.ahiNo;
+    if (m.zOf(to) === 0 || (m.tiles[to] !== Tile.Rock && m.tiles[to] !== Tile.Soil)) return ahi.roca;
+    if (this.delJugador(to)) return ahi.jugador;
+    const W = m.w;
+    let galeria = false,
+      agua = false;
+    for (let size = max; size >= min; size--)
+      for (let d = 0; d < 4; d++) {
+        // La galería queda del lado opuesto a d: g + d = to.
+        const gx = m.xOf(to) - DX[d],
+          gy = m.yOf(to) - DY[d];
+        if (!m.inBounds(gx, gy, m.zOf(to))) continue;
+        const g = to - DX[d] - DY[d] * W;
+        if (m.tiles[g] !== Tile.Open) continue;
+        galeria = true;
+        for (const pp of size === 1 ? [1] : [1, -1]) {
+          const f = this.forma(g, d, pp, size);
+          if (typeof f !== "number") return f;
+          if (f === SinSitio.Agua) agua = true;
+        }
+      }
+    return !galeria ? ahi.roca : agua ? ahi.agua : ahi.cabe;
   }
 
   /**
@@ -1993,10 +2685,16 @@ export class Obras {
     this.tallas.set(pid, Math.min(9999, (this.tallas.get(pid) ?? 0) + 1));
   }
 
-  /** Dónde se talla: el rincón de tallado hecho (si sigue en pie y la colonia sabe tallar), o -1 (el borde del fuego). */
+  /**
+   * Dónde se talla: el rincón de tallado mientras su dueño tiene ahí el trabajo de tallar (lo lleva `tallar`), o -1 (el
+   * borde del fuego, para todos). Así el rincón es de quien lo pidió (fase 6a-2).
+   */
   carveSpot(): number {
     const o = this.tall;
-    return o && o.estado === ObraEstado.Hecha && this.sim.map.tiles[o.pos] === Tile.Open ? o.pos : -1;
+    if (!o || o.estado !== ObraEstado.Hecha || this.sim.map.tiles[o.pos] !== Tile.Open) return -1;
+    const jobs = this.st.jobs;
+    const id = jobs.jobAt[o.pos];
+    return id >= 0 && jobs.kind[id] === JOB_CARVE && jobs.claim[id] >= 0 && jobs.claim[id] === this.n0Of(o.dueno) ? o.pos : -1;
   }
 
   /**
@@ -2004,10 +2702,10 @@ export class Obras {
    * llegó a TALLADO_PIDE, la colonia sabe tallar, hay una hoguera encendida, nadie lo rechazó en el último año y no hay
    * otro. Sale una carta con Sí / Mover / No (la primera lleva al pie el ajuste); con "Hacen mucho", lo hacen solos.
    */
-  private proponer(): void {
+  private proponer(): boolean {
     const sim = this.sim;
-    if (this.tall || this.tallCard >= 0 || sim.tick < this.tallNo || !this.tallas.size) return;
-    if (sim.saber && !sim.saber.unlocked("tallar")) return;
+    if (this.tall || this.tallCard >= 0 || sim.tick < this.tallNo || !this.tallas.size) return false;
+    if (sim.saber && !sim.saber.unlocked("tallar")) return false;
     const people = sim.people as PeopleExtra | null;
     let who = -1,
       n = 0;
@@ -2018,9 +2716,9 @@ export class Obras {
         who = p;
       }
     }
-    if (who < 0) return;
+    if (who < 0) return false;
     const at = this.lugarTallado(this.n0Of(who));
-    if (at < 0) return;
+    if (at < 0) return false;
     const o: Obra = {
       pos: at,
       tipo: ObraTipo.Tallado,
@@ -2040,6 +2738,8 @@ export class Obras {
       vacia: 0,
       difunto: -1,
       pide: this.autonomia !== Autonomia.Mucho,
+      rollo: [],
+      ocup: [],
     };
     this.tall = o;
     this.index(o);
@@ -2047,7 +2747,7 @@ export class Obras {
     const a = firstName(sim, who);
     if (!o.pide) {
       sim.say(PROPUESTA_TALLADO.solos(a));
-      return;
+      return false;
     }
     const pie = !(this.hitos & HITO_CARTA);
     this.hitos |= HITO_CARTA;
@@ -2063,6 +2763,224 @@ export class Obras {
       lugar: at,
       ...(pie ? { pie: "autonomia" as const } : {}),
     });
+    return true;
+  }
+
+  /**
+   * La carta de la hoguera (lo intermedio con carta, como el rincón de tallado): en un nivel donde duermen
+   * PROPUESTA_HOGUERA.minimo adultos o más sin hoguera encendida, PROPUESTA_HOGUERA.noches días seguidos, pide fuego el
+   * mayor de ellos (o el de id menor). El fantasma va en suelo libre cerca de donde duermen. Sí la arma (si hay piedra);
+   * Mover elige otro sitio; No: no la piden en un año.
+   */
+  private proponerHoguera(): boolean {
+    const sim = this.sim;
+    if (this.hog || this.hogCard >= 0 || this.tallCard >= 0 || sim.tick < this.hogNo || !this.hogNoches.size) return false;
+    if (sim.saber && !sim.saber.unlocked("hogueras")) return false;
+    const sa = stoneAgeOf(sim);
+    if (!sa || sa.hearthPos.length >= MAX_HEARTHS) return false;
+    let z = -1,
+      noches = 0;
+    for (const [zz, n] of this.hogNoches) if (n >= PROPUESTA_HOGUERA.noches && n > noches) (z = zz), (noches = n);
+    if (z < 0) return false;
+    // Quiénes duermen ahí: el que pide (el mayor, luego el de id menor) y el centro de sus lugares.
+    const m = sim.map;
+    const ag = sim.agents;
+    ag.tierLists();
+    let who = -1,
+      eld = false,
+      n = 0,
+      sx = 0,
+      sy = 0;
+    for (let k = 0; k < ag.n0Count; k++) {
+      const a = ag.n0[k];
+      if (ag.activity[a] === Activity.Dead) continue;
+      const pid = ag.nameId[a];
+      const sg = this.stage(pid);
+      if (sg === 0) continue;
+      const c = this.camaDe(a);
+      const p = c >= 0 ? c : ag.pos[a];
+      if (m.zOf(p) !== z) continue;
+      n++;
+      sx += m.xOf(p);
+      sy += m.yOf(p);
+      const e = sg === 2;
+      if (who < 0 || (e && !eld) || (e === eld && pid < who)) (who = pid), (eld = e);
+    }
+    if (who < 0 || n < PROPUESTA_HOGUERA.minimo) return false;
+    const cx = Math.floor(sx / n),
+      cy = Math.floor(sy / n);
+    let at = -1,
+      bs = -1;
+    for (let r = 0; r <= 6 && at < 0; r++)
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !m.inBounds(cx + dx, cy + dy, z)) continue;
+          const i = m.idx(cx + dx, cy + dy, z);
+          if (this.sitioHoguera(i, null) || this.byPos.has(i)) continue;
+          if (!this.pf.reachable(i, ag.pos[this.n0Of(who)])) continue;
+          // Al abrigo: más vecinas sólidas, pero no en un rincón cerrado (necesita aire).
+          let sol = 0;
+          for (let yy = -1; yy <= 1; yy++)
+            for (let xx = -1; xx <= 1; xx++)
+              if ((xx || yy) && (!m.inBounds(cx + dx + xx, cy + dy + yy, z) || TILE_INFO[m.tiles[m.idx(cx + dx + xx, cy + dy + yy, z)]].solid)) sol++;
+          const sc = sol <= 4 ? sol : 8 - sol;
+          if (sc > bs) (bs = sc), (at = i);
+        }
+    if (at < 0) return false;
+    const o: Obra = {
+      pos: at,
+      tipo: ObraTipo.Hoguera,
+      estado: ObraEstado.Fantasma,
+      dueno: who,
+      autor: -1,
+      dia: sim.tick,
+      inicio: sim.tick,
+      r1: Regla.Abrigo,
+      r2: Regla.Agua,
+      quien: who,
+      noches: Math.min(n, 99) * 1000 + Math.min(noches, 99),
+      motivo: Motivo.Suelo,
+      tallos: 0,
+      celdas: [],
+      camas: [at],
+      vacia: 0,
+      difunto: -1,
+      pide: true,
+      rollo: [],
+      ocup: [],
+    };
+    this.hog = o;
+    this.index(o);
+    this.version++;
+    const a = firstName(sim, who);
+    const nivel = PROPUESTA_HOGUERA.nivel(z);
+    const pie = !(this.hitos & HITO_CARTA);
+    this.hitos |= HITO_CARTA;
+    this.hogCard = sim.addCard({
+      title: PROPUESTA_HOGUERA.titulo(a),
+      text: PROPUESTA_HOGUERA.texto(a, nivel, n),
+      options: PROPUESTA_HOGUERA.opciones.slice(),
+      personId: who,
+      gravity: "buena",
+      cause: PROPUESTA_HOGUERA.causa(n, nivel, noches),
+      source: "obras:hoguera",
+      auto: 0,
+      lugar: at,
+      ...(pie ? { pie: "autonomia" as const } : {}),
+    });
+    return true;
+  }
+
+  /** ¿Sirve la casilla para la hoguera propuesta? null si sí; si no, el porqué (para la barra). */
+  private sitioHoguera(i: number, propia: Obra | null): string | null {
+    const m = this.sim.map;
+    const ahi = PROPUESTA_HOGUERA.ahiNo;
+    if (m.tiles[i] !== Tile.Open) return ahi.suelo;
+    if (propia && m.zOf(i) !== m.zOf(propia.pos)) return ahi.nivel;
+    if (this.delJugador(i)) return ahi.jugador;
+    const o = this.byPos.get(i);
+    if ((o && o !== propia) || this.st.jobs.jobAt[i] >= 0 || i === this.tablaMuescas) return ahi.suelo;
+    if (this.esPaso(i)) return ahi.paso;
+    if (this.aguaCerca(i, 1)) return ahi.agua;
+    return null;
+  }
+
+  /** Sí a la hoguera: se arma ya si hay piedra; si no, espera la piedra (validar la arma cuando la haya). */
+  private aceptarHoguera(): void {
+    const o = this.hog;
+    if (!o) return;
+    this.cerrarCartaHoguera();
+    o.pide = false;
+    o.inicio = this.sim.tick;
+    this.version++;
+    if (o.dueno >= 0) this.sim.people?.addThought(o.dueno, "le_dieron_lo_pedido");
+    if (!this.armarHoguera() && this.sim.stock.stone < HEARTH_COST) this.sim.say(PROPUESTA_HOGUERA.sinPiedra(HEARTH_COST));
+  }
+
+  /** Arma la hoguera aceptada (true si quedó armada). */
+  private armarHoguera(): boolean {
+    const o = this.hog;
+    const sim = this.sim;
+    const sys = stoneAgeSystemOf(sim);
+    const sa = stoneAgeOf(sim);
+    if (!o || o.pide || !sys || !sa || sim.stock.stone < HEARTH_COST) return false;
+    const m = sim.map;
+    const n0 = sa.hearthPos.length;
+    this.unindex(o);
+    sys.buildHearth(m.xOf(o.pos), m.yOf(o.pos), m.zOf(o.pos), false);
+    if (sa.hearthPos.length === n0) {
+      this.index(o);
+      return false;
+    }
+    this.hog = null;
+    this.reindex();
+    if (o.dueno >= 0) {
+      sim.say(PROPUESTA_HOGUERA.si(firstName(sim, o.dueno)));
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, a: o.dueno, x: PROPUESTA_HOGUERA.cronica(sim.names[o.dueno] ?? "alguien", PROPUESTA_HOGUERA.nivel(m.zOf(o.pos))) });
+    }
+    return true;
+  }
+
+  private rechazarHoguera(): void {
+    const o = this.hog;
+    if (!o) return;
+    this.hogNo = this.sim.tick + TALLADO_NO_TICKS;
+    this.hogNoches.clear();
+    this.quitarObra(o);
+    if (o.dueno >= 0) this.sim.say(PROPUESTA_HOGUERA.no(firstName(this.sim, o.dueno)));
+  }
+
+  private cerrarCartaHoguera(): void {
+    const id = this.hogCard;
+    if (id < 0) return;
+    this.hogCard = -1;
+    this.sim.cards = this.sim.cards.filter((c) => c.id !== id);
+  }
+
+  /**
+   * El rincón de tallado es de quien lo pidió (fase 6a-2): cuando la colonia quiere tallar y su dueño está libre, el
+   * trabajo de tallar va al rincón y es suyo; los demás tallan en el borde del fuego. Corre cada pocos ticks y no crea
+   * objetos salvo el camino.
+   */
+  tallar(): void {
+    const o = this.tall;
+    const sim = this.sim;
+    if (!o || o.estado !== ObraEstado.Hecha || o.dueno < 0) return;
+    const jobs = this.st.jobs;
+    const spot = o.pos;
+    const a = this.n0Of(o.dueno);
+    const id0 = jobs.jobAt[spot];
+    if (id0 >= 0 && jobs.kind[id0] === JOB_CARVE) {
+      // Otro tomó el trabajo del rincón (se soltó un momento): se cancela antes de que talle.
+      if (jobs.claim[id0] >= 0 && jobs.claim[id0] !== a) cancelJob(sim, this.st, id0);
+      return;
+    }
+    if (a < 0 || id0 >= 0 || sim.map.tiles[spot] !== Tile.Open) return;
+    const ag = sim.agents;
+    if (ag.job[a] >= 0 || ag.activity[a] !== Activity.Idle || this.st.extra.drafted[a] === 1 || sim.people?.inBreak(o.dueno)) return;
+    if (!stoneAgeSystemOf(sim)?.quiereTallar()) return;
+    const sk = skillOfMark(JOB_CARVE);
+    if (this.st.extra.prio[a * NUM_SKILLS + sk] === 0 || (sim.people?.canWork && !sim.people.canWork(o.dueno, sk))) return;
+    // Si ya hay un trabajo de tallar sin dueño en el borde del fuego, se lo lleva al rincón; si alguien ya talla, espera.
+    let libre = -1;
+    for (let id = 0; id < jobs.high; id++) {
+      if (jobs.target[id] < 0 || jobs.kind[id] !== JOB_CARVE) continue;
+      if (jobs.claim[id] >= 0) return;
+      libre = id;
+    }
+    const pos = ag.pos[a];
+    if (!this.pf.reachable(pos, spot)) return;
+    const p = pos === spot ? new Int32Array(0) : this.pf.path(pos, spot, CAMA_NODOS);
+    if (!p) return;
+    if (libre >= 0) cancelJob(sim, this.st, libre);
+    const id = jobs.create(spot, JOB_CARVE);
+    jobs.setClaim(id, a);
+    ag.job[a] = id;
+    ag.progress[a] = 0;
+    this.st.extra.setPath(a, p, spot);
+    this.st.extra.searchFails[a] = 0;
+    ag.activity[a] = p.length > 0 ? Activity.Walking : Activity.Idle;
+    refreshSpeed(sim, this.st, a);
   }
 
   /** Casilla para el rincón de tallado junto a la hoguera encendida más cerca del colono `a`: contra la roca, a 2 o 3. */
@@ -2147,7 +3065,17 @@ export class Obras {
 
   /** Lo que viaja en la foto lenta. */
   slow(): ObrasSlow {
-    return { enMarcha: this.enMarcha(), pendiente: this.pendiente(), nivel: this.autonomia, piden: this.piden() };
+    const m = this.sim.map;
+    const ap = this.anuncioPos;
+    return {
+      enMarcha: this.enMarcha(),
+      pendiente: this.pendiente(),
+      nivel: this.autonomia,
+      piden: this.piden(),
+      avisos: this.avisos(),
+      asiNo: [...this.asiNo].sort((x, y) => x - y),
+      ...(this.anuncio && ap >= 0 && this.byPos.has(ap) ? { anuncio: { texto: this.anuncio, x: m.xOf(ap), y: m.yOf(ap), z: m.zOf(ap) } } : {}),
+    };
   }
 
   // ---------------------------------------------------------------- vistas
@@ -2155,7 +3083,7 @@ export class Obras {
   /**
    * Obras y zonas del nivel z para el dibujo: [x, y, forma, estado]… y [x, y]…. Forma: 0 hueco (casilla cavada sin
    * jergón), 1 jergón del corro, 2 jergón de un rincón o nicho, 3 jergón chico; +4 si está enrollado ("Aquí dormía");
-   * 8 el rincón de tallado.
+   * 8 el rincón de tallado; 9 la hoguera propuesta.
    */
   nivel(z: number): { obras: Int16Array; zonas: Int16Array } {
     const m = this.sim.map;
@@ -2163,12 +3091,15 @@ export class Obras {
     const tick = this.sim.tick;
     const t = this.tall;
     if (t && m.zOf(t.pos) === z) out.push(m.xOf(t.pos), m.yOf(t.pos), 8, t.estado);
+    const hg = this.hog;
+    if (hg && m.zOf(hg.pos) === z) out.push(m.xOf(hg.pos), m.yOf(hg.pos), 9, ObraEstado.Fantasma);
     for (const o of this.obras) {
       if (m.zOf(o.pos) !== z) continue;
-      const roll = o.vacia > tick ? 4 : 0;
+      const all = o.vacia > tick;
       for (const t of this.tilesOf(o)) {
         const k = o.camas.indexOf(t);
         const f = k < 0 ? 0 : o.tipo === ObraTipo.Jergon ? 1 : k === 2 ? 3 : 2;
+        const roll = all || (k >= 0 && o.rollo.length && this.enrollada(o, k)) ? 4 : 0;
         out.push(m.xOf(t), m.yOf(t), f === 0 ? 0 : f + roll, o.estado);
       }
     }
@@ -2185,19 +3116,19 @@ export class Obras {
 
   /** Obras solas en marcha (fantasma o en obra), para el contador de la barra. */
   enMarcha(): number {
-    let n = this.tall && this.tall.estado !== ObraEstado.Hecha && !this.tall.pide ? 1 : 0;
+    let n = (this.tall && this.tall.estado !== ObraEstado.Hecha && !this.tall.pide ? 1 : 0) + (this.hog && !this.hog.pide ? 1 : 0);
     for (const o of this.obras) if (o.estado !== ObraEstado.Hecha && !o.pide) n++; // lo que espera tu sí no está en marcha
     return n;
   }
 
   /** El pendiente "no hay sitio" (hoy o ayer), con su causa y el ancla donde se buscó; null si hubo sitio. */
   pendiente(): ObrasPendiente | null {
-    if (this.sinSitio < 0) return null;
+    if (this.sinSitio < 0 || this.salaDesde >= 0) return null; // con el deseo de una sala, lo dice el deseo
     const day = Math.floor(this.sim.tick / TICKS_PER_DAY);
     if (day - this.sinSitio > 1) return null;
     const m = this.sim.map;
     const p = this.sinPos;
-    return { texto: SIN_SITIO[this.sinCausa] ?? SIN_SITIO[SinSitio.Lleno], x: p >= 0 ? m.xOf(p) : -1, y: p >= 0 ? m.yOf(p) : -1, z: p >= 0 ? m.zOf(p) : -1 };
+    return { texto: this.textoSinSitio(), x: p >= 0 ? m.xOf(p) : -1, y: p >= 0 ? m.yOf(p) : -1, z: p >= 0 ? m.zOf(p) : -1 };
   }
 
   /** Nombre de la obra para la tarjeta y la ficha. */
@@ -2212,6 +3143,7 @@ export class Obras {
     const sim = this.sim;
     const def = OBRAS[o.tipo];
     if (o === this.tall) return this.infoTallado(o);
+    if (o === this.hog) return this.infoHoguera(o);
     const ag = sim.agents;
     const pids: number[] = [];
     for (let a = 0; a < this.cama.length && a < ag.count; a++)
@@ -2224,7 +3156,8 @@ export class Obras {
     if (o.motivo === Motivo.Pareja) {
       const q = (sim.people as PeopleExtra | null)?.livingPartner?.(o.quien) ?? -1;
       causa = TEXTOS.causaPareja(quien, q >= 0 ? firstName(sim, q) : "su pareja");
-    } else causa = TEXTOS.causaSuelo(quien, o.noches, sim.map.zOf(o.pos) > 0);
+    } else if (o.motivo === Motivo.Llegada) causa = LLEGADA.causa(o.noches);
+    else causa = TEXTOS.causaSuelo(quien, o.noches, sim.map.zOf(o.pos) > 0);
     let cuando: string;
     if (o.estado === ObraEstado.Fantasma) cuando = o.inicio - sim.tick > TICKS_PER_DAY / 2 ? "Empiezan mañana." : "Empiezan en un rato.";
     else if (o.estado === ObraEstado.EnObra) cuando = o.tipo === ObraTipo.Nicho ? "Lo están cavando." : "Lo están tendiendo.";
@@ -2247,9 +3180,25 @@ export class Obras {
           ? TEXTOS.hueco
           : "";
     if (vacia) nota = TEXTOS.aquiDormia(o.difunto >= 0 ? firstName(sim, o.difunto) : "alguien");
-    if (o.pide) nota = PIDEN.tarjeta;
+    else {
+      const k = o.camas.indexOf(pos);
+      // En la cama enrollada, o en otra casilla de la obra (la boca), la primera cama enrollada.
+      for (let j = 0; j + 2 < o.rollo.length; j += 3)
+        if ((o.rollo[j] === k || k < 0) && o.rollo[j + 1] > sim.tick) {
+          nota = DORMIA.cama(firstName(sim, o.rollo[j + 2]));
+          break;
+        }
+    }
+    const asi = ASI_NO.plural[o.tipo] ?? "";
+    if (o.pide) nota = this.asiNo.has(o.tipo) ? ASI_NO.tarjeta(asi) : PIDEN.tarjeta;
+    const cuarto = o.estado === ObraEstado.Hecha ? this.cuarto(pos) : null;
+    const movible = !vacia && (o.tipo === ObraTipo.Jergon || (o.estado !== ObraEstado.Hecha && !this.empezado(o)));
     return {
       ...(o.pide ? { pide: true } : {}),
+      ...(cuarto ? { cuarto } : {}),
+      ...(movible ? { moverTxt: o.tipo === ObraTipo.Jergon ? MOVER.ayudaJergon : MOVER.ayudaNicho } : {}),
+      asiNo: this.asiNo.has(o.tipo) ? "quitar" : "poner",
+      tipo: o.tipo,
       nombre: this.nombre(o),
       estado: o.estado === ObraEstado.Fantasma ? "fantasma" : o.estado === ObraEstado.EnObra ? "en obra" : "hecha",
       para,
@@ -2282,9 +3231,57 @@ export class Obras {
       causa: PROPUESTA_TALLADO.causa(a, o.noches),
       cuando,
       nota: o.pide ? "Lo pidió con una carta: tú decides." : o.estado === ObraEstado.Hecha ? "Aquí se talla; el borde del fuego queda para cocinar." : "",
-      ...(o.pide ? { pide: true, mover: true } : {}),
+      ...(o.pide ? { pide: true, mover: true, moverTxt: PROPUESTA_TALLADO.mover } : {}),
       icono: "🪨",
     };
+  }
+
+  /** La tarjeta de la hoguera propuesta: quién la pidió y por qué, con Sí / Mover / No mientras espera. */
+  private infoHoguera(o: Obra): ObraInfo {
+    const sim = this.sim;
+    const a = o.dueno >= 0 ? firstName(sim, o.dueno) : "alguien";
+    const nivel = PROPUESTA_HOGUERA.nivel(sim.map.zOf(o.pos));
+    return {
+      nombre: OBRAS[ObraTipo.Hoguera].nombre,
+      estado: "fantasma",
+      para: `La pide ${a}`,
+      texto: OBRAS[ObraTipo.Hoguera].texto,
+      porque: [o.r1, o.r2].filter((r) => r >= 0).map((r) => REGLAS[r]),
+      causa: PROPUESTA_HOGUERA.causa(Math.floor(o.noches / 1000), nivel, o.noches % 1000),
+      cuando: o.pide ? "Espera tu respuesta." : PROPUESTA_HOGUERA.sinPiedra(HEARTH_COST),
+      nota: o.pide ? "La pidió con una carta: tú decides." : "",
+      ...(o.pide ? { pide: true, mover: true, moverTxt: PROPUESTA_HOGUERA.mover } : {}),
+      icono: "🔥",
+    };
+  }
+
+  /**
+   * Avisos de las obras para Pendientes (además de "no hay sitio" y "esperan tu sí"): el deseo de una sala nueva y
+   * quien no llega a su lugar (AUD6A-08). Se arma en la foto lenta.
+   */
+  avisos(): ObrasPendiente[] {
+    const sim = this.sim;
+    const m = sim.map;
+    const out: ObrasPendiente[] = [];
+    if (this.salaDesde >= 0 && this.salaQuien.length) {
+      const p = this.sinPos;
+      out.push({ texto: `${DESEO.sala(firstName(sim, this.salaQuien[0]), this.salaQuien.length)} ${DESEO.salaCausa}`, x: p >= 0 ? m.xOf(p) : -1, y: p >= 0 ? m.yOf(p) : -1, z: p >= 0 ? m.zOf(p) : -1 });
+    }
+    const ag = sim.agents;
+    let n = 0,
+      first = -1;
+    for (let a = 0; a < this.lejos.length && a < ag.count; a++)
+      if (this.lejos[a] >= LEJOS.noches && this.slot[a] === ag.nameId[a] && ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && this.camaDe(a) >= 0) {
+        if (first < 0) first = a;
+        n++;
+      }
+    if (first >= 0) {
+      const c = this.camaDe(first);
+      const o = this.byPos.get(c);
+      const que = !o || o.tipo === ObraTipo.Jergon ? "jergón" : sizeOf(o) > 1 ? "nicho" : "rincón";
+      out.push({ texto: LEJOS.pendiente(firstName(sim, ag.nameId[first]), que) + (n > 1 ? ` (Y ${n - 1} más.)` : ""), x: m.xOf(c), y: m.yOf(c), z: m.zOf(c) });
+    }
+    return out;
   }
 
   /** "Su lugar" para la ficha de un colono. */
@@ -2362,7 +3359,7 @@ export class Obras {
     }
     v.want = (Array.isArray(s.want) ? s.want : [])
       .filter((r) => Array.isArray(r) && r.length >= 7)
-      .map((r) => ({ head: int(r[0]), quien: int(r[1]), noches: int(r[2]), elder: r[3] === 1, size: int(r[4]), motivo: int(r[5]) as Motivo, hi: r.length > 6 ? int(r[6]) : -1 }));
+      .map((r) => ({ head: int(r[0]), quien: int(r[1]), noches: int(r[2]), elder: r[3] === 1, size: int(r[4]), motivo: Math.max(0, Math.min(2, int(r[5]))) as Motivo, hi: r.length > 6 ? int(r[6]) : -1 }));
     v.anchor = int(s.anchor);
     v.fuego = !!s.fuego;
     v.cap = int(s.cap);
@@ -2376,7 +3373,7 @@ export class Obras {
     v.made = Math.max(0, int(cr[1]));
     v.faltan = Math.max(0, int(cr[2]));
     v.m0tipo = int(cr[3]) === ObraTipo.Nicho ? ObraTipo.Nicho : ObraTipo.Jergon;
-    v.m0motivo = int(cr[4]) === Motivo.Pareja ? Motivo.Pareja : Motivo.Suelo;
+    v.m0motivo = int(cr[4]) === Motivo.Pareja ? Motivo.Pareja : int(cr[4]) === Motivo.Llegada ? Motivo.Llegada : Motivo.Suelo;
     v.m0para = typeof s.m0 === "string" ? s.m0 : "";
   }
 
@@ -2384,7 +3381,7 @@ export class Obras {
     const ag = this.sim.agents;
     const n = Math.min(ag.count, this.cama.length);
     const fila = (o: Obra) => [
-      o.pos, o.tipo, o.estado, o.dueno, o.autor, o.dia, o.inicio, o.r1, o.r2, o.quien, o.noches, o.tallos, o.motivo, o.vacia, o.difunto, o.celdas, o.camas, o.pide ? 1 : 0,
+      o.pos, o.tipo, o.estado, o.dueno, o.autor, o.dia, o.inicio, o.r1, o.r2, o.quien, o.noches, o.tallos, o.motivo, o.vacia, o.difunto, o.celdas, o.camas, o.pide ? 1 : 0, o.rollo, o.ocup,
     ];
     const block: SavedBlock = {
       v: OBRAS_FORMAT,
@@ -2413,6 +3410,20 @@ export class Obras {
       sinCausa: this.sinCausa,
       sinPos: this.sinPos,
       vuelta: this.saveVuelta(),
+      asiNo: Array.from(this.asiNo).sort((x, y) => x - y),
+      lejos: Array.from(this.lejos.subarray(0, n)),
+      lejosF: Array.from(this.lejosF.subarray(0, n)),
+      sala: [this.salaDias, this.salaDesde, this.salaPeso, this.salaDia],
+      salaQuien: this.salaQuien.slice(),
+      salaHoy: this.salaHoy.slice(),
+      hog: this.hog ? fila(this.hog) : null,
+      hogCard: this.hogCard,
+      hogNo: this.hogNo,
+      hogNoches: Array.from(this.hogNoches.entries())
+        .sort((x, y) => x[0] - y[0])
+        .flat(),
+      hogDia: this.hogDia,
+      primera: this.primera,
     };
     const u8 = new TextEncoder().encode(JSON.stringify(block));
     return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
@@ -2446,12 +3457,14 @@ export class Obras {
           quien: int(r[9]),
           noches: int(r[10]),
           tallos: int(r[11]),
-          motivo: (int(r[12]) === Motivo.Pareja ? Motivo.Pareja : Motivo.Suelo) as Motivo,
+          motivo: (int(r[12]) === Motivo.Pareja ? Motivo.Pareja : int(r[12]) === Motivo.Llegada ? Motivo.Llegada : Motivo.Suelo) as Motivo,
           vacia: Math.max(0, int(r[13])),
           difunto: r[14] === undefined ? -1 : int(r[14]),
           celdas,
           camas,
           pide: r[17] === 1,
+          rollo: (Array.isArray(r[18]) ? (r[18] as unknown[]) : []).map(int),
+          ocup: (Array.isArray(r[19]) ? (r[19] as unknown[]) : []).map(int),
         };
     };
     this.obras = o.obras.filter((r) => r.length >= 11 && ok(r[0]) && (r[1] === ObraTipo.Jergon || r[1] === ObraTipo.Nicho)).map(leer);
@@ -2472,6 +3485,8 @@ export class Obras {
     this.slot = new Int32Array(0);
     this.suelo = new Uint8Array(0);
     this.corro = new Uint8Array(0);
+    this.lejos = new Uint8Array(0);
+    this.lejosF = new Uint8Array(0);
     this.ensure();
     const n = Math.min(o.cama.length, o.slot.length, o.suelo.length, this.cama.length);
     const corro = o.corro ?? [];
@@ -2492,6 +3507,35 @@ export class Obras {
     this.sinCausa = Math.max(0, Math.min(3, (o.sinCausa ?? SinSitio.Lleno) | 0));
     this.sinPos = ok(o.sinPos) ? o.sinPos : -1;
     this.loadVuelta(o.vuelta);
+    // Fase 6a-2 (formato 3; los viejos empiezan esto de cero).
+    this.asiNo = new Set((o.asiNo ?? []).filter((t) => t === ObraTipo.Jergon || t === ObraTipo.Nicho));
+    const lj = o.lejos ?? [],
+      lf = o.lejosF ?? [];
+    for (let a = 0; a < this.lejos.length; a++) {
+      this.lejos[a] = Math.max(0, Math.min(255, (lj[a] ?? 0) | 0));
+      this.lejosF[a] = lf[a] === 1 ? 1 : 0;
+    }
+    const sl = o.sala ?? [];
+    this.salaDias = Math.max(0, int(sl[0]));
+    this.salaDesde = sl[1] === undefined ? -1 : int(sl[1]);
+    this.salaPeso = sl[2] === undefined ? -1 : int(sl[2]);
+    this.salaDia = sl[3] === undefined ? -1 : int(sl[3]);
+    this.salaQuien = (o.salaQuien ?? []).map(int);
+    this.salaHoy = (o.salaHoy ?? []).map(int);
+    const hr = Array.isArray(o.hog) ? o.hog : null;
+    this.hog = hr && hr.length >= 11 && ok(hr[0]) && hr[1] === ObraTipo.Hoguera ? leer(hr) : null;
+    if (this.hog) {
+      this.hog.celdas = [];
+      this.hog.camas = [this.hog.pos];
+    }
+    this.hogCard = Number.isInteger(o.hogCard) && this.hog ? (o.hogCard as number) : -1;
+    this.hogNo = int(o.hogNo);
+    this.hogNoches = new Map();
+    const hn = o.hogNoches ?? [];
+    for (let k = 0; k + 1 < hn.length; k += 2) if (Number.isInteger(hn[k])) this.hogNoches.set(hn[k], Math.max(0, int(hn[k + 1])));
+    this.hogDia = o.hogDia === undefined ? -1 : int(o.hogDia);
+    this.primera = ok(o.primera) ? o.primera : -1;
+    this.geo.clear();
     this.reindex();
   }
 }
@@ -2509,7 +3553,7 @@ function dist(m: GameMap, a: number, b: number): number {
 /** Valida un bloque "obras" (formato 1 o 2; lanza si está dañado). */
 export function parseObrasBlob(buf: ArrayBuffer): SavedBlock {
   const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as Partial<SavedBlock>;
-  if (!o || typeof o !== "object" || (o.v !== 1 && o.v !== OBRAS_FORMAT)) throw new Error("bloque de obras inválido");
+  if (!o || typeof o !== "object" || (o.v !== 1 && o.v !== 2 && o.v !== OBRAS_FORMAT)) throw new Error("bloque de obras inválido");
   const arr = (v: unknown) => (Array.isArray(v) ? (v as number[]) : []);
   const num = (v: unknown, d: number) => (typeof v === "number" ? v : d);
   return {
@@ -2535,6 +3579,18 @@ export function parseObrasBlob(buf: ArrayBuffer): SavedBlock {
     tallCard: num(o.tallCard, -1),
     tallNo: num(o.tallNo, 0),
     tallas: arr(o.tallas),
+    asiNo: arr(o.asiNo),
+    lejos: arr(o.lejos),
+    lejosF: arr(o.lejosF),
+    sala: arr(o.sala),
+    salaQuien: arr(o.salaQuien),
+    salaHoy: arr(o.salaHoy),
+    hog: Array.isArray(o.hog) ? o.hog : null,
+    hogCard: num(o.hogCard, -1),
+    hogNo: num(o.hogNo, 0),
+    hogNoches: arr(o.hogNoches),
+    hogDia: num(o.hogDia, -1),
+    primera: num(o.primera, -1),
   };
 }
 
@@ -2573,6 +3629,15 @@ export function installObras(sim: Sim, st: SystemsState, pf: PathFinder): Obras 
       if (sa && sa.tools > before) ob.tallo(a, t);
     };
   }
+  // El trabajo de tallar en el rincón es de su dueño: si lo suelta (comer, dormir, una orden), se borra en el acto, así
+  // nadie más lo toma entre dos pasadas de `tallar` (fase 6a-2).
+  const jobs = st.jobs;
+  const unclaim = jobs.unclaim;
+  jobs.unclaim = function (id: number): void {
+    unclaim.call(this, id);
+    const t = ob.tall;
+    if (t && jobs.kind[id] === JOB_CARVE && jobs.target[id] === t.pos) jobs.remove(id);
+  };
   const sys = stoneAgeSystemOf(sim);
   if (sys) {
     sys.carveSpot = () => ob.carveSpot();
@@ -2595,9 +3660,17 @@ export function installObras(sim: Sim, st: SystemsState, pf: PathFinder): Obras 
     else if (c.act === "si") ob.si(c.pos);
     else if (c.act === "no") ob.no(c.pos);
     else if (c.act === "mover" && typeof c.to === "number") ob.mover(c.pos, c.to);
+    else if (c.act === "asino") ob.asiNoPoner(c.pos);
+    else if (c.act === "solos") {
+      const o = ob.obraAt(c.pos);
+      if (o) ob.asiNoQuitar(o.tipo);
+      else if (typeof c.to === "number") ob.asiNoQuitar(c.to); // desde el ajuste: `to` es el tipo
+    }
   });
   // La vuelta del día en OB_SLICES tajadas (censo, reparto al alba, deseos, búsqueda y crear) y la validación.
   sim.addSystem({ name: "obras", period: OB_PERIOD, offset: OB_T0 % OB_PERIOD, run: () => ob.tajada(sim.tick) });
+  // El rincón de tallado es de quien lo pidió: su trabajo se le da a él antes que al reparto general.
+  sim.addSystem({ name: "obras-tallar", period: 5, offset: 3, run: () => ob.tallar() });
   sim.addSystem({ name: "obras-validar", period: OBRAS_VALIDAR_PERIOD, offset: 21, run: () => ob.validar() });
   sim.saveHooks.set(OBRAS_BLOB, () => ob.serialize());
   return ob;

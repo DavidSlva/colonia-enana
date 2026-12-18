@@ -439,6 +439,14 @@ class StoneAgeSystem {
   emberLight: ((hearthPos: number) => number) | null = null;
   /** Fase 6e, tajada 3 (vista.ts): ¿la casilla donde se cocina está junto al horno, y el horno tiene fuego? */
   hornoCerca: ((pos: number) => boolean) | null = null;
+  /** Fase 6a-2: ¿la colonia quiere tallar ahora? (lo pregunta obras.ts para llevar a quien pidió el rincón a tallar
+   * ahí). La misma cuenta que `workAtHearths`, hecha al momento: no depende de cuándo corrió la última pasada. */
+  quiereTallar(): boolean {
+    const sim = this.sim;
+    const s = this.s;
+    const canCarve = sim.stock.stone >= TOOL_STONE || (sim.stock.stone >= 1 && s.bone >= 1);
+    return s.hearthPos.length > 0 && canCarve && s.tools + s.toolsInUse(sim) < Math.max(1, Math.ceil(livingDetailed(sim) / TOOLS_PER)) && can(sim, "tallar");
+  }
   /** Caché del tick: ¿es de noche y la colonia sabe dormir la brasa? (derivado del tick y del saber). */
   private nightTick = -1;
   private nightDoze = false;
