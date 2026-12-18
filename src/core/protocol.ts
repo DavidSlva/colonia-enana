@@ -324,8 +324,10 @@ export interface GrowthInfo {
   /** Factores 0..100 de comida y lugar para los embarazos. */
   food: number;
   space: number;
-  /** Por qué no nacen niños, o null. */
+  /** Por qué no pueden nacer niños (comida, lugar o nadie en edad de formar familia), o null. */
   reason: string | null;
+  /** La misma causa, corta, para Pendientes (null si no hay). */
+  short?: string | null;
 }
 
 /** Carta de evento tal como la ve la pantalla: con el espíritu al que los devotos atribuyen el hecho, si lo hay. */

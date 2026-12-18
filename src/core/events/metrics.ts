@@ -26,6 +26,8 @@
  *  - muertes_recientes: muertes en los últimos 5 días.
  *  - lugar_libre: cupo de lugar del módulo de personas (people/life.ts, housingFor) menos la población.
  *  - sin_pareja: adultos de 18 a 45 sin pareja que no tienen con quién formar familia (People.lonelyAdults).
+ *  - familias_posibles: parejas en edad fértil + pares posibles entre solteros fértiles (People.familyOutlook).
+ *  - faltan_familias: sin_pareja + max(0, FAMILIAS_META − familias_posibles). Los migrantes llegan si es ≥ 1.
  */
 import type { Sim } from "../sim";
 import { Activity } from "../agents";
@@ -64,9 +66,16 @@ export const METRICAS: readonly Metrica[] = [
   "tension",
   "lugar_libre",
   "sin_pareja",
+  "familias_posibles",
+  "faltan_familias",
 ];
 const METRIC_INDEX: Readonly<Record<Metrica, number>> = Object.fromEntries(METRICAS.map((m, i) => [m, i])) as Record<Metrica, number>;
 
+/**
+ * Familias que una colonia chica necesita para crecer sola (decisión "La colonia no crecía"): con menos, el director
+ * deja venir migrantes aunque todos tengan con quién emparejarse en teoría.
+ */
+export const FAMILIAS_META = 2;
 /** Mínimo de ticks entre dos recorridos del mapa. */
 const MAP_SCAN_MIN_TICKS = 20;
 /** Hambre (0..255) desde la que un colono "pasa hambre" (la ficha dice "Tiene hambre"). */
@@ -220,6 +229,11 @@ export class ColonyMetrics {
     // abiertas bajo tierra, también las cavernas) y adultos sin nadie con quien formar familia.
     v[M.lugar_libre] = housingFor(v[M.casillas_excavadas] + st.natural) - pop;
     v[M.sin_pareja] = this.people ? this.people.lonelyAdults() : 0;
+    if (this.people && pop > 0) {
+      const f = this.people.familyOutlook();
+      v[M.familias_posibles] = f.fertileCouples + f.possible;
+    } else v[M.familias_posibles] = 0;
+    v[M.faltan_familias] = pop > 0 ? v[M.sin_pareja] + Math.max(0, FAMILIAS_META - v[M.familias_posibles]) : 0;
   }
 
   /** Colonos: población, ánimo, crisis, hambre, sueño, muertes nuevas y profundidad. */

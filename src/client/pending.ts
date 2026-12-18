@@ -5,7 +5,7 @@
  * Rangos: 1 carta de amenaza · 2 crisis o muerte nueva · 3 comida casi agotada o hambre · 4 herido grave ·
  * 5 carta mala o con opciones · 6 marcas que nadie alcanza, comida para pocos días, hogueras sin combustible y
  * "no hay dónde hacer rincones" (fase 6a) ·
- * 7 colono ocioso ·
+ * 7 colono ocioso y por qué no nacen niños ("Sin hijos: …", desde el día 15) ·
  * (fase 5: 3 retroceso de era en curso · 5 crisis de la transición · 6 saber en peligro o medidor bajo el piso ·
  *  7 línea de indagación sin nadie) ·
  * 8 encargo o hito cumplido · 9 carta sin leer.
@@ -17,6 +17,8 @@ import type { EraView } from "../core/saber/api";
 import { saberPending } from "./saber-ui";
 import { eraPending } from "./eras-ui";
 
+/** "Sin hijos: …" entra en Pendientes desde este día de la partida. */
+export const GROWTH_FROM_DAY = 15;
 /** Días de comida (un enano come ~1 ración por día). */
 const FOOD_LOW_DAYS = 3;
 const FOOD_CRITICAL_DAYS = 0.5;
@@ -164,6 +166,11 @@ export function buildPending(p: PendingInput): PendingItem[] {
     const st = s.stone;
     if (st && st.hearths > 0 && st.hearthsLit < st.hearths && st.fuel === 0)
       out.push({ rank: 6, key: "fuel", icon: "🔥", text: "Las hogueras se apagan: falta combustible", action: { kind: "store" } });
+    // Por qué no crece (decisión "La colonia no crecía"): la causa corta; al tocar, el almacén dice la larga (Familias).
+    // No antes del día GROWTH_FROM_DAY: los primeros días mandan la llegada y el primer encargo.
+    const g = s.growth;
+    if (g?.short && g.alive > 0 && (p.day ?? GROWTH_FROM_DAY) >= GROWTH_FROM_DAY)
+      out.push({ rank: 7, key: "growth", icon: "👶", text: g.short, action: { kind: "store" } });
     // Ociosos: si no hay nada marcado, la solución es marcar (⛏); si hay trabajo, son sus prioridades (📋).
     if (s.idle.length) {
       const who = s.idle.length === 1 ? s.idle[0].name : `${s.idle.length} colonos`;
