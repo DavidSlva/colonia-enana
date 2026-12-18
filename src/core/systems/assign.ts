@@ -1,9 +1,10 @@
 /**
- * Asignación de trabajos (cada ASSIGN_PERIOD ticks, round-robin sobre los colonos N0 ociosos).
- *
- * Por pasada se examinan como máximo ASSIGN_SCAN colonos y se hacen como máximo ASSIGN_SEARCHES
- * búsquedas `nearest` acotadas a ASSIGN_MAX_NODES nodos, sin pasar de ASSIGN_NODE_BUDGET nodos
- * expandidos en total; al agotar el presupuesto la pasada se corta y la siguiente retoma desde el
+ * Asignación de trabajos (round-robin sobre los colonos N0 ociosos). Fase 6c, tramo 2 (PERF-MAPA-01): corre en cada
+ * tick; los ASSIGN_SCAN colonos de una ventana de ASSIGN_WINDOW ticks se reparten entre sus ticks (cada colono se
+ * visita tan seguido como cuando había una pasada cada 5 ticks), y cada tick hace como máximo ASSIGN_SEARCHES
+ * búsquedas `nearest` acotadas a ASSIGN_MAX_NODES nodos, sin pasar de ASSIGN_NODE_BUDGET nodos expandidos en total
+ * (la quinta parte de la pasada de antes: el pico de un tick con muchos ociosos en un mapa grande baja otro tanto).
+ * Al agotar el presupuesto el tick se corta y el siguiente retoma desde el
  * mismo colono. La meta de la búsqueda es una casilla
  * caminable desde la que se puede trabajar un trabajo libre (vecino en el mismo nivel, o la escalera
  * justo encima/debajo para trabajos de escalera).
@@ -34,7 +35,8 @@ import {
   ASSIGN_SCAN,
   ASSIGN_SEARCHES,
   ASSIGN_MAX_NODES,
-  ASSIGN_PROBES,
+  ASSIGN_PROBE_EVERY,
+  ASSIGN_WINDOW,
   ASSIGN_NODE_BUDGET,
   AGENT_BACKOFF_TICKS,
   WANDER_PERCENT,
@@ -52,6 +54,8 @@ export class Assigner {
   /** Trabajo encontrado por la última llamada a `goal` que devolvió true. */
   private found = -1;
   private probeCursor = 0;
+  /** Tick del último sondeo lejano (uno cada ASSIGN_PROBE_EVERY ticks). */
+  private probeTick = -ASSIGN_PROBE_EVERY;
   /** Nodos expandidos por el último sondeo (camino completo). */
   private probeSpent = 0;
   private readonly one = new Int32Array(1);
@@ -237,11 +241,15 @@ export class Assigner {
     if (n === 0) return;
     this.tick = sim.tick;
     let searches = 0;
-    let probes = 0;
     // Presupuesto de nodos expandidos por pasada: al agotarse, la pasada termina y la siguiente
     // retoma desde este mismo colono (todo se cuenta en nodos: determinista).
     let spent = 0;
-    const scan = Math.min(n, ASSIGN_SCAN);
+    // ASSIGN_SCAN colonos por ventana de ASSIGN_WINDOW ticks, repartidos entre sus ticks: cada colono se visita tan
+    // seguido como cuando la pasada era una sola cada ASSIGN_WINDOW ticks (deambular y seguir a quien lo cuida son
+    // por visita).
+    const all = Math.min(n, ASSIGN_SCAN);
+    const k0 = this.tick % ASSIGN_WINDOW;
+    const scan = Math.floor(((k0 + 1) * all) / ASSIGN_WINDOW) - Math.floor((k0 * all) / ASSIGN_WINDOW);
     for (let k = 0; k < scan; k++) {
       const a = this.st.assignCursor % n;
       this.st.assignCursor = a + 1;
@@ -283,8 +291,9 @@ export class Assigner {
           this.st.assignCursor = a;
           break;
         }
-        if (probes < ASSIGN_PROBES) {
-          probes++;
+        // Un sondeo lejano cada ASSIGN_PROBE_EVERY ticks, si la pasada no gastó su presupuesto en las búsquedas.
+        if (this.tick - this.probeTick >= ASSIGN_PROBE_EVERY && spent < ASSIGN_NODE_BUDGET) {
+          this.probeTick = this.tick;
           const ok = this.probe(a);
           spent += this.probeSpent;
           if (ok) continue;
