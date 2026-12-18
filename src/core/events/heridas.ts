@@ -171,6 +171,7 @@ export function runWounds(ctx: EventsCtx): void {
         options: [],
         personId: p,
         gravity: "mala",
+        source: "herida:fiebre", // de vida o muerte: pausa también en "Solo lo importante" (autopause.ts)
         cause: origin(ctx, p, now - 8 * DAY) || "Una herida grave que no sanó bien.",
       });
       ctx.sim.say(`${name} tiene fiebre: su herida empeoró.`);
@@ -221,6 +222,7 @@ export function exposeCold(ctx: EventsCtx, p: number, agent: number, exposed: bo
       options: [],
       personId: p,
       gravity: "mala",
+      source: "herida:frio", // de vida o muerte: pausa también en "Solo lo importante" (autopause.ts)
       cause: "Es mayor y pasa el invierno en la superficie, lejos de una hoguera y sin pieles.",
     });
     ctx.sim.say(`${name} se está helando en la superficie.`);

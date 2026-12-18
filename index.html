@@ -116,7 +116,7 @@
   </dialog>
 
   <dialog id="dlg-autonomia" class="panel">
-    <div class="panel-head"><h2>Obras solas</h2><button class="close" aria-label="Cerrar">✕</button></div>
+    <div class="panel-head"><h2>Autonomía</h2><button class="close" aria-label="Cerrar">✕</button></div>
     <div id="autonomia-body" class="panel-body"></div>
   </dialog>
 
@@ -224,12 +224,16 @@
         <button type="button" class="opt" id="o-haptics" aria-pressed="true">Vibración <b>Sí</b></button>
         <button type="button" class="opt" id="o-captions" aria-pressed="false">Subtítulos <b>No</b></button>
         <button type="button" class="opt" id="o-motion" aria-pressed="false">Reducir movimiento <b>No</b></button>
-        <h3>Pausar solo cuando…</h3>
-        <button type="button" class="opt" id="o-pause-bad" aria-pressed="true">llega una carta mala <b>Sí</b></button>
-        <button type="button" class="opt" id="o-pause-crisis" aria-pressed="true">un enano entra en crisis <b>Sí</b></button>
-        <button type="button" class="opt" id="o-pause-all" aria-pressed="false">llega cualquier carta <b>No</b></button>
-        <button type="button" class="opt" id="o-pause-firsts" aria-pressed="false">algo se usa por primera vez <b>No</b></button>
-        <p class="hint">Las amenazas, las muertes y las cartas con opciones pausan siempre.</p>
+        <!-- "¿Cuándo paran el juego?" (src/client/pausa-ui.ts): el mismo ajuste que en el panel de autonomía. -->
+        <div id="o-pausa"></div>
+        <div id="o-pausa-todo">
+          <h3>Con «Preguntar todo», pausar también cuando…</h3>
+          <button type="button" class="opt" id="o-pause-bad" aria-pressed="true">llega una carta mala <b>Sí</b></button>
+          <button type="button" class="opt" id="o-pause-crisis" aria-pressed="true">un enano entra en crisis <b>Sí</b></button>
+          <button type="button" class="opt" id="o-pause-all" aria-pressed="false">llega cualquier carta <b>No</b></button>
+        </div>
+        <button type="button" class="opt" id="o-pause-firsts" aria-pressed="false">Pausar cuando algo se usa por primera vez <b>No</b></button>
+        <p class="hint">En los dos modos pausan siempre las amenazas, el peligro de muerte, los ataques, la última comida y la era.</p>
         <button type="button" id="m-settings-back">Volver</button>
       </div>
       <!-- Registro de diagnóstico (src/client/registro.ts): para pegarlo en el chat cuando algo anda mal. -->

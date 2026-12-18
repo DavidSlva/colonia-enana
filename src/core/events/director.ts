@@ -437,14 +437,15 @@ export class Director {
   /**
    * Opción que se elige sola (carta sin respuesta o caída de la lista): la primera, la prudente, salvo que en una
    * hambruna gaste comida; entonces la primera visible que no gasta (o la que menos gasta). Índice visible.
+   * `refresh` = false: solo para mostrarla en la pantalla ("se elegirá…"), con las métricas que ya hay, sin tocar nada.
    */
-  autoOption(cardId: number): number {
+  autoOption(cardId: number, refresh = true): number {
     const pend = this.ctx.st.pending.get(cardId);
     const t = pend ? TEMPLATES.get(pend.t) : undefined;
     if (!pend || !t?.opciones || pend.o.length === 0) return 0;
     const cost = (k: number) => foodCost(t.opciones![pend.o[k]]?.efectos);
     if (cost(0) === 0) return 0;
-    this.ctx.metrics.refresh();
+    if (refresh) this.ctx.metrics.refresh();
     if (!this.famine()) return 0;
     let best = 0;
     for (let k = 1; k < pend.o.length; k++) if (cost(k) < cost(best)) best = k;

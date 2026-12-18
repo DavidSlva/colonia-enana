@@ -23,7 +23,7 @@ import type { CronicaMsg, CronicaReq } from "./core/protocol";
 import type { CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./core/cronica/api";
 import type { EventCard } from "./core/people/api";
 import { formatDate, dateOf, SEASONS, TICKS_PER_DAY, DAYS_PER_SEASON } from "./core/calendar";
-import { DEFAULT_AUTOPAUSE, type AutoPauseSettings } from "./core/autopause";
+import { DEFAULT_AUTOPAUSE, foodPauses, modeOf, type AutoPauseSettings } from "./core/autopause";
 import { Renderer, type Selection, FAR_TILE } from "./client/render";
 import { attachInput, type Tool, type Rect } from "./client/input";
 import { type Camera, clampRect, screenToTile, snapTile, snapZoom } from "./client/camera";
@@ -46,6 +46,8 @@ import type { WorldMsg, WorldPick, ClanMembers, TileMsg } from "./core/protocol"
 import { tileCardHtml, dangerStoreHtml, cavernCardHtml } from "./client/place-ui";
 import type { SaberData, Candidate, MomentoMsg } from "./core/protocol";
 import { autonomiaHtml, autonomiaIcon } from "./client/obras-ui";
+import { pausaHtml } from "./client/pausa-ui";
+import { PAUSA_MODOS } from "./content/pausa";
 import { AUTONOMIA, AUTONOMIA_TITULO, PROPUESTA_TALLADO } from "./content/obras";
 import { libroHtml, tiraHtml, TIRA_MS } from "./client/vista-ui";
 import { heladaEnDias } from "./content/vista";
@@ -289,7 +291,9 @@ function onAutoPause(a: NonNullable<Snapshot["autoPause"]>, speedBefore: number)
     feedback.emit("ui.pause", { paused: true }, { fromGesture: false });
     showPauseReason(a.reason);
   } else if (a.slowDown) {
-    toast("Velocidad a 1× por una carta importante: al cerrarla, vuelve a la de antes.");
+    // "Solo lo importante" (autopause.ts): una muerte no pausa; se dice y, a 4×, frena a 1×.
+    const fast = speedBefore !== FF && SPEEDS[speedBefore] >= 4;
+    toast(a.reason ? `${a.reason}.${fast ? " Velocidad a 1×." : ""}` : "Velocidad a 1× por una carta importante: al cerrarla, vuelve a la de antes.");
     if (speedBefore > 0 && speedBefore !== FF) {
       speedToRestore = speedBefore;
       clearTimeout(restoreTimer);
@@ -347,7 +351,7 @@ function updateHud(s: Snapshot): void {
     obrasNivel = nv;
     obrasHud.ico.innerHTML = autonomiaIcon(nv);
     obrasHud.w.setAttribute("aria-label", `${AUTONOMIA_TITULO} ${AUTONOMIA[nv]?.nombre ?? ""}`);
-    if (dlgAutonomia.open) $("autonomia-body").innerHTML = autonomiaHtml(nv);
+    if (dlgAutonomia.open) $("autonomia-body").innerHTML = autonomiaBody(nv);
   }
   obrasHud.w.hidden = !ob6;
   // Fecha corta (EXP: 384 px): "D4 · Prim. · A1"; la larga queda en el title y en el lector de pantalla.
@@ -948,6 +952,9 @@ const newDeaths = new Set<number>();
 const knownDead = new Set<number>();
 /** Encargos cumplidos sin ver (se borran al abrir la barra de encargos). */
 let goalsDoneUnseen: string[] = [];
+/** Cartas que se eligieron solas y todavía no se miraron (Pendientes "Se eligió solo"; como mucho DEFAULTS_KEEP). */
+let defaultsUnseen: { title: string; option: string }[] = [];
+const DEFAULTS_KEEP = 5;
 /** Aviso de comida con histéresis (pending.ts): pausa una vez y otra solo si empeora. */
 let foodWarned: FoodStage = 0;
 let pendingKey = "";
@@ -958,13 +965,17 @@ function updatePending(): void {
   const hungry = snap?.hungry ?? 0;
   const fw = foodWarning(foodWarned, food, alive, hungry);
   foodWarned = fw.warned;
-  if (fw.warn && autoPause.bad && !userPaused) {
+  if (fw.warn && !userPaused && foodPauses(fw.warned, autoPause)) {
     setPaused(true);
     showPauseReason(fw.warned === 2 ? "Casi sin comida" : "Queda poca comida");
     feedback.emit("need.warning", { need: "queda poca comida" });
+  } else if (fw.warn && fw.warned === 1 && (modeOf(autoPause) === "importante" || autoPause.bad)) {
+    // "Solo lo importante": poca comida (menos de 3 días) se dice y queda en Pendientes, sin pausar.
+    toast("Queda poca comida: mira Pendientes.");
+    feedback.emit("need.warning", { need: "queda poca comida" });
   }
   pending = buildPending({
-    cards, readCards, colonists, newDeaths, food, alive, hungry, slow, goalsDone: goalsDoneUnseen, saber: saberData, era: eraView,
+    cards, readCards, colonists, newDeaths, food, alive, hungry, slow, goalsDone: goalsDoneUnseen, saber: saberData, era: eraView, defaults: defaultsUnseen,
     day: snap ? Math.floor(snap.tick / TICKS_PER_DAY) : undefined, eraWeakDays: eraWeakDays(),
   });
   const key = pending.map((p) => `${p.key}:${p.text}`).join("|");
@@ -1025,6 +1036,12 @@ function onPendingTap(it: PendingItem): void {
       break;
     case "era":
       openEra();
+      break;
+    case "defaults":
+      // Lo que se eligió solo, dicho de una vez; se puede leer entero en el registro del juego (Menú → 🧾).
+      toast(defaultsUnseen.map((d) => `«${d.title}»: ${d.option}`).join(" · "));
+      defaultsUnseen = [];
+      updatePending();
       break;
     case "water_path":
       send({ type: "water_path" });
@@ -1198,6 +1215,7 @@ function newGame(seed?: number, world?: WorldPick | null): void {
   loadGate.clear();
   resetSaberEra();
   goalsDoneUnseen = [];
+  defaultsUnseen = [];
   readCards.clear();
   newDeaths.clear();
   knownDead.clear();
@@ -1499,6 +1517,8 @@ function renderSettings(): void {
   setToggle("o-haptics", st.haptics);
   setToggle("o-captions", settings.captions());
   setToggle("o-motion", settings.reduceMotion());
+  $("o-pausa").innerHTML = pausaHtml(modeOf(autoPause));
+  $("o-pausa-todo").hidden = modeOf(autoPause) !== "todo";
   setToggle("o-pause-bad", autoPause.bad);
   setToggle("o-pause-crisis", autoPause.crisis);
   setToggle("o-pause-all", autoPause.all);
@@ -1528,6 +1548,17 @@ $("o-pause-bad").addEventListener("click", () => setAutoPause({ bad: !autoPause.
 $("o-pause-crisis").addEventListener("click", () => setAutoPause({ crisis: !autoPause.crisis }));
 $("o-pause-all").addEventListener("click", () => setAutoPause({ all: !autoPause.all }));
 $("o-pause-firsts").addEventListener("click", () => setAutoPause({ firsts: !autoPause.firsts }));
+// "¿Cuándo paran el juego?" en el panel de autonomía y en Sonido y avisos (los dos se dibujan con pausaHtml).
+document.addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-pausa-modo]");
+  if (!t) return;
+  const modo = t.dataset.pausaModo === "todo" ? "todo" : "importante";
+  setAutoPause({ modo });
+  if (dlgAutonomia.open) $("autonomia-body").innerHTML = autonomiaBody(obrasNivel < 0 ? 1 : obrasNivel);
+  feedback.emit("ui.tap", {});
+  const m = PAUSA_MODOS.find((k) => k.modo === modo)!;
+  toast(`${m.nombre}: ${m.linea}`);
+});
 const showMenuView = (v: "main" | "confirm" | "settings" | "registro") => {
   $("menu-main").hidden = v !== "main";
   $("menu-confirm").hidden = v !== "confirm";
@@ -2160,6 +2191,7 @@ let winterKey = "";
 let growthWarned = false;
 function onLifeSnapshot(m: Snapshot): void {
   if (m.events?.some((e) => e.type === "birth")) hintMoment("primer_nacimiento");
+  for (const e of m.events ?? []) if (e.type === "default_choice") defaultsUnseen = [...defaultsUnseen, { title: e.title, option: e.option }].slice(-DEFAULTS_KEEP);
   if (!m.slow) return;
   const season = dateOf(m.tick).season;
   const chip = winterChip(m.slow.winter, season, m.slow.saberVe?.cuenta ?? true);
@@ -2694,9 +2726,13 @@ function setEra(v: EraView | null): void {
 
 // --- Fase 6a: el ajuste "¿Cuánto hacen solos?" (cimiento 13e) y mover la propuesta del rincón de tallado ---
 const dlgAutonomia = $<HTMLDialogElement>("dlg-autonomia");
+/** El panel de autonomía: cuánto hacen solos y, debajo, cuándo paran el juego (decisión "Solo lo importante pausa"). */
+function autonomiaBody(nivel: number): string {
+  return autonomiaHtml(nivel) + pausaHtml(modeOf(autoPause));
+}
 function openAutonomia(): void {
   closeDialogs();
-  $("autonomia-body").innerHTML = autonomiaHtml(obrasNivel < 0 ? 1 : obrasNivel);
+  $("autonomia-body").innerHTML = autonomiaBody(obrasNivel < 0 ? 1 : obrasNivel);
   dlgAutonomia.showModal();
   feedback.emit("ui.tap", {});
 }
@@ -2730,7 +2766,7 @@ document.addEventListener("click", (e) => {
   send({ type: "autonomia", nivel: n });
   obrasNivel = n;
   obrasHud.ico.innerHTML = autonomiaIcon(n);
-  $("autonomia-body").innerHTML = autonomiaHtml(n);
+  $("autonomia-body").innerHTML = autonomiaBody(n);
   feedback.emit("ui.tap", {});
   toast(`${AUTONOMIA[n].nombre}: ${AUTONOMIA[n].linea}`);
 });

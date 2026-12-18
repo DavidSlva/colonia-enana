@@ -2,7 +2,7 @@
  * Web Worker de la simulación: tick fijo (10 Hz a 1x), órdenes del jugador y fotos del nivel visible.
  * El hilo principal solo dibuja las fotos (Snapshot) y manda órdenes (ToSim).
  */
-import { Sim, type SimEvent } from "../core/sim";
+import { Sim, CARD_TIMEOUT, type SimEvent } from "../core/sim";
 import { Mark, Tile } from "../core/map";
 import { Activity } from "../core/agents";
 import { saveSim, loadSim } from "../core/save";
@@ -461,6 +461,11 @@ function drainEvents(): GameEvent[] {
         diagBorn.add(e.agent);
         break;
       }
+      case "default_choice":
+        // "Solo lo importante" (autopause.ts): lo que se eligió solo queda en el registro del juego.
+        diag.anotar("info", "carta", `Se eligió por defecto: «${e.option}» en «${e.title}» (se podía cambiar hasta ${formatDate(e.until).toLowerCase()})`, cuando());
+        out.push({ type: "default_choice", x: 0, y: 0, z: 0, title: e.title, option: e.option, until: e.until });
+        break;
     }
   }
   return out.reverse();
@@ -1499,6 +1504,12 @@ function uiCard(c: EventCard): UICard {
     out.donde = { x: m.xOf(c.lugar), y: m.yOf(c.lugar), z: m.zOf(c.lugar) };
   }
   if (c.pie === "autonomia") out.autonomia = obrasOf(sim!)?.autonomia ?? 1;
+  if (c.options.length) {
+    // Lo que se elegirá solo y hasta cuándo (Sim.expireCards). Sin tocar la simulación: el director lo calcula con las
+    // métricas que ya tiene (autoOption con refresh = false).
+    out.porDefecto = c.auto ?? eventsOf(sim!)?.director.autoOption(c.id, false) ?? 0;
+    out.vence = c.tick + CARD_TIMEOUT;
+  }
   if (c.options.length && c.source?.startsWith("era_crisis")) {
     const notes = crisisOptionNotes(c.source, c.options.length, erasOf(sim!)?.view().meters);
     if (notes) out.optionNotes = notes;
