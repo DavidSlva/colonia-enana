@@ -62,6 +62,8 @@ export interface Story {
   m: number;
   /** Última vez que alguien lo contó (tick). */
   u: number;
+  /** Fase 6d (sucesos raros): el mito propio en que se vuelve (si falta, el del tono). */
+  my?: string;
 }
 
 export class LoreState {

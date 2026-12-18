@@ -329,6 +329,7 @@ export class Lore {
       }
       return `${upperFirst(x)} ${pick(ATRIBUCION, s.id, 2).replace("{e}", e)}`;
     }
+    if (s.my) return `En los tiempos de antes, ${s.my}.`;
     return `En los tiempos de antes, ${pick(MITO[tono], s.id, 3).replace("{e}", e)}.`;
   }
 
@@ -450,6 +451,29 @@ export class Lore {
     const base = t ? fillTitle(this.sim, t.titulo.replace("{espiritu}", this.st.spirits[s]?.n ?? "los espíritus"), p) : meta!.titulo;
     const ti = this.uniqueTitle(base, p, c.t);
     this.addStory({ e: c.e, fam: t ? t.familia : "hito", t: c.t, x: c.x, ti, to: TONOS.indexOf(to), i: c.i, s, p, k, f, m: 0 });
+  }
+
+  /**
+   * Fase 6d: un suceso raro se vuelve relato (lo saben los protagonistas y, como con los hechos notables, la mitad de
+   * los demás; todos si es de importancia 3), con su mito propio para cuando se deforme del todo.
+   */
+  rareStory(r: { e: string; x: string; ti: string; tono: Tono; i: number; p: number[]; my: string }): void {
+    this.ctx.metrics.refresh();
+    const k: number[] = [];
+    const f: number[] = [];
+    for (const q of this.living()) {
+      if (r.p.includes(q)) {
+        k.push(q);
+        f.push(100);
+      } else if (r.i >= 3 || this.rng.int(2) === 0) {
+        k.push(q);
+        f.push(r.i >= 3 ? 90 : 85);
+      }
+    }
+    if (k.length === 0) return;
+    const s = r.e.length % Math.max(1, this.st.spirits.length);
+    const ti = this.uniqueTitle(r.ti, r.p, this.ctx.tick);
+    this.addStory({ e: r.e, fam: "rareza", t: this.ctx.tick, x: r.x, ti, to: TONOS.indexOf(r.tono), i: r.i, s, p: r.p, k, f, m: 0, my: r.my });
   }
 
   /**

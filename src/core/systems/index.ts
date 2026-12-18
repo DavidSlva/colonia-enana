@@ -59,7 +59,8 @@ import { Activity } from "../agents";
 import { friendlyLoadError } from "../save";
 import { liveRestore, parseLiveBlob, LIVE_BLOB } from "../vivo";
 import { registerLiveState } from "./vivo";
-import { installEvents, parseEventsBlob, parseLoreBlob, EVENTS_BLOB, LORE_BLOB, type EventsOptions } from "../events";
+import { installEvents, parseEventsBlob, parseLoreBlob, eventsOf, EVENTS_BLOB, LORE_BLOB, type EventsOptions } from "../events";
+import { installRarezas, parseRarezasBlob, RAREZAS_BLOB } from "../events/rarezas";
 import { installSaber, parseSaberBlob, SABER_BLOB } from "../saber";
 import { installEras, parseErasBlob, type ErasOptions } from "../eras";
 import { ERAS_BLOB } from "../saber/api";
@@ -161,6 +162,8 @@ export interface RegisterOptions {
   world?: false | WorldChoice;
   /** Eras (fase 5, src/core/eras): false las apaga; un objeto pasa opciones (saber de prueba, ajustes de prueba). */
   eras?: false | ErasOptions;
+  /** Sucesos raros (fase 6d): false los apaga (pruebas que miden solo las cartas de siempre). */
+  rarezas?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -186,6 +189,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[AGUA_OBRAS_BLOB]) parseAguaObrasBlob(blobs[AGUA_OBRAS_BLOB]);
     if (blobs?.[OBRAS_BLOB]) parseObrasBlob(blobs[OBRAS_BLOB]);
     if (blobs?.[VISTA_BLOB]) parseVistaBlob(blobs[VISTA_BLOB]);
+    if (blobs?.[RAREZAS_BLOB] && opts.events !== false) parseRarezasBlob(blobs[RAREZAS_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -306,6 +310,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Eras (fase 5, src/core/eras): medidores, transición con crisis y retroceso. Después del saber (sim.saber) y de
   // los eventos (métricas, director y crónica).
   if (opts.events !== false && opts.eras !== false) installEras(sim, opts.eras ?? {});
+  // Sucesos raros (fase 6d, src/core/events/rarezas): con el director, después de las eras (la era decide el catálogo).
+  const ev = opts.events !== false && opts.events?.director !== false ? eventsOf(sim) : undefined;
+  if (ev && opts.rarezas !== false) installRarezas(sim, ev.ctx);
   // La crónica (fase 6, src/core/cronica): al final, cuando ya están todas las fuentes. Una partida vieja sin bloque
   // la siembra con la crónica del director, People, la tradición y las eras.
   installCronica(sim);

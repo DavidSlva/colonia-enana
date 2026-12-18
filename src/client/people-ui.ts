@@ -546,13 +546,20 @@ export function renderCard(
   if (el.dataset.key === key && el.isConnected && el.childElementCount) return;
   el.dataset.key = key;
   el.dataset.gravity = g;
+  // Fase 6d: los sucesos raros tienen marco propio, cuán raro son y su sello de suerte; el "¿Por qué?" va por piezas.
+  const rz = card.rareza;
+  if (rz) el.dataset.rareza = rz.senal ? "senal" : (rz.suerte ?? "si");
+  else delete el.dataset.rareza;
+  const whyHtml = card.porque?.length
+    ? `<ul class="card-cause rz-why" hidden>${card.porque.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`
+    : `<p class="card-cause" hidden>${esc(card.cause ?? "")}</p>`;
   el.innerHTML =
+    (rz ? `<p class="rz-band">✧ ${esc(rz.grado)}${rz.senal ? " · señal" : ""}</p>` : "") +
     `<p class="card-meta"><span class="card-grav">${GRAVITY_TAG[g]}</span> · ${esc(formatDate(card.tick))}${ageDays >= 1 ? ` · <b>${ageDays === 1 ? "de ayer" : `de hace ${ageDays} días`}</b>` : ""}${total > 1 ? ` · carta ${index + 1} de ${total}` : ""}</p>` +
     `<h2>${visitIcon(card.source)}${esc(card.title)}</h2><p class="card-text">${esc(card.text)}</p>` +
     clanLine((card as UICard).clan) +
-    (card.cause
-      ? `<button class="link card-why" aria-expanded="false">¿Por qué?</button><p class="card-cause" hidden>${esc(card.cause)}</p>`
-      : "") +
+    (rz ? `<p class="rz-line">${esc(rz.linea)}${rz.sello ? `<br><b class="rz-sello">${esc(rz.sello)}</b>` : ""}</p>` : "") +
+    (card.cause ? `<button class="link card-why" aria-expanded="false">¿Por qué?</button>${whyHtml}` : "") +
     spiritLine((card as UICard).spirit, (card as UICard).spiritBelievers) +
     (personName !== null ? `<button class="link person">👤 Ver ficha de ${esc(personName)}</button>` : "") +
     // Fase 5: las cartas del saber y de la era llevan a su panel.

@@ -164,4 +164,11 @@ export interface EventCard {
   lugar?: number;
   /** Fase 6a: la primera carta de propuesta lleva al pie el ajuste "¿Cuánto hacen solos?". */
   pie?: "autonomia";
+  /**
+   * Fase 6d (sucesos raros, src/core/events/rarezas): las cláusulas del "¿Por qué?", una por pieza (causa, lugar,
+   * persona, desenlace), todas verdaderas al salir la carta. `cause` las trae juntas para las pantallas viejas.
+   */
+  porque?: string[];
+  /** Fase 6d: grado de rareza, cuán raro es en palabras, sello de suerte y si es la señal (todavía no pasó nada). */
+  rareza?: { grado: string; linea: string; sello?: string; suerte?: "buena" | "mala"; senal?: boolean };
 }
