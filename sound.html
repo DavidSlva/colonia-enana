@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b1712" />
+  <link rel="icon" href="./icon.svg" />
+  <title>Colonia Enana · Sonido y tacto</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    html, body { background: #1b1712; color: #f2e3c6; font-family: system-ui, sans-serif; }
+    body { padding: calc(12px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 20px; margin-bottom: 4px; }
+    h2 { font-size: 16px; margin: 18px 0 8px; color: #e8b04a; }
+    p { font-size: 14px; line-height: 1.4; opacity: .9; }
+    .note { font-size: 12px; opacity: .75; }
+    #state { font-size: 13px; margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: #2e271f; }
+    #state.on { background: #26361f; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+    button { min-height: 44px; font-size: 14px; padding: 8px 6px; border: 0; border-radius: 10px; background: #2e271f; color: #f2e3c6; font-weight: 600; touch-action: manipulation; }
+    button:active { transform: scale(.97); }
+    button.on { background: #e8b04a; color: #1b1712; }
+    button.ev { background: #3a2f23; }
+    label.row { display: grid; grid-template-columns: 92px 1fr 40px; align-items: center; gap: 8px; font-size: 14px; margin: 6px 0; }
+    input[type=range] { width: 100%; }
+    select { font-size: 14px; padding: 6px; border-radius: 8px; background: #2e271f; color: #f2e3c6; border: 0; }
+    #stage { width: 100%; height: 200px; display: block; background: #241d16; border-radius: 10px; touch-action: none; }
+    #captions { min-height: 2.6em; font-size: 14px; margin-top: 6px; }
+    #captions div { background: rgba(0,0,0,.55); border-left: 3px solid #e8b04a; padding: 4px 8px; margin-top: 4px; border-radius: 4px; }
+    #music-status { font-size: 13px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <h1>Sonido y tacto</h1>
+  <p>Vista previa de todos los sonidos, vibraciones, ambientes y la música de Colonia Enana. Todo se sintetiza en el teléfono: no hay archivos de audio.</p>
+  <div id="state">Toca cualquier botón para activar el sonido.</div>
+
+  <h2>Ajustes</h2>
+  <div class="grid">
+    <button id="mute">Silencio: no</button>
+    <button id="haptics-toggle">Vibración: sí</button>
+  </div>
+  <label class="row">General <input type="range" id="v-master" min="0" max="1" step="0.05" /><span></span></label>
+  <label class="row">Música <input type="range" id="v-music" min="0" max="1" step="0.05" /><span></span></label>
+  <label class="row">Efectos <input type="range" id="v-sfx" min="0" max="1" step="0.05" /><span></span></label>
+  <label class="row">Ambiente <input type="range" id="v-ambient" min="0" max="1" step="0.05" /><span></span></label>
+  <label class="row">Movimiento
+    <select id="reduce-motion"><option value="auto">Según el sistema</option><option value="on">Reducido</option><option value="off">Completo</option></select><span></span></label>
+  <label class="row">Subtítulos
+    <select id="captions-mode"><option value="auto">Si no hay sonido</option><option value="on">Siempre</option><option value="off">Nunca</option></select><span></span></label>
+
+  <h2>Eventos del juego (sonido + vibración + efecto)</h2>
+  <canvas id="stage"></canvas>
+  <div id="captions" aria-live="polite"></div>
+  <div class="grid" id="events"></div>
+
+  <h2>Efectos sueltos</h2>
+  <div class="grid" id="sounds"></div>
+
+  <h2>Vibración</h2>
+  <p class="note" id="haptic-note"></p>
+  <div class="grid" id="haptics"></div>
+
+  <h2>Ambiente por profundidad</h2>
+  <div class="grid" id="depths"></div>
+  <div class="grid" style="margin-top:6px"><button id="daylight">Día</button></div>
+
+  <h2>Música generativa</h2>
+  <div class="grid" id="moods"></div>
+  <div class="grid" style="margin-top:6px"><button id="music-toggle">Detener música</button><button id="music-now">Tocar ya</button></div>
+  <div id="music-status"></div>
+
+  <script type="module" src="/src/audio/preview.ts"></script>
+</body>
+</html>

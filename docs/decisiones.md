@@ -168,3 +168,39 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
   10. **Metas de vida** elegidas según valores y rasgos; algunas se cumplen solas (llegar a maestro, pareja, cuatro amigos, llegar al fondo, agricultura 12) y dan +20 durante 30 días y una carta.
 - **Rendimiento:** arreglos tipados por persona, sin objetos en los bucles; sistemas escalonados que nunca coinciden en el mismo tick (necesidades cada 10, social cada 20, crisis y entorno cada 50, habilidades cada 200, N1 cada 400). 500 enanos detallados cuestan unos 0,05 ms por tick de media en la prueba.
 - **Pendiente:** belleza de salas (pensamientos `lugar_hermoso` y `lugar_feo` ya definidos), comida favorita, valores que hagan negarse a órdenes, y maestros y aprendices.
+
+## 2026-12-18 · Sonido, vibración y sensación de juego
+
+- **Duda:** cómo dar inmersión con sonido y tacto en un juego de colonias para celular, sin archivos de audio y sin molestar.
+- **Qué hacen ellos:**
+  - RimWorld: música con silencios, música de tensión en combate y sonidos distintos según la gravedad de la carta.
+  - Dwarf Fortress (Steam): música dinámica.
+- **Decisión:**
+  - Audio 100 % sintetizado con Web Audio, en sesión "ambient" (respeta el silencio del iPhone y se mezcla con la música del jugador).
+  - Música generativa modal con silencios, guiada por el ánimo y la tensión de la colonia.
+  - Ambiente por profundidad.
+  - Efectos con posición en el mapa.
+  - Vibración escasa con 8 patrones (en iPhone solo toques de interfaz).
+  - Efectos visuales sutiles, con topes, que respetan "reducir movimiento".
+  - Subtítulos para los sonidos importantes.
+- **Por qué:**
+  - Cero bytes de descarga.
+  - Variedad infinita sin fatiga.
+  - El jugador sabe dónde está y qué pasó sin mirar.
+  - Bajo consumo: nada se programa en silencio ni con la página oculta.
+- **Detalle y fuentes:** `docs/experiencia/sonido-y-tacto.md`. Código en `src/audio/` y `src/feel/`; vista previa en `sound.html`.
+
+## 2026-12-18 · Primeros minutos, sesiones cortas y director de eventos
+
+- **Duda:** cómo enseñar el juego sin tutorial pesado, cómo encajar partidas de pocos minutos en el celular y cómo repartir los eventos para que haya historias sin castigos injustos.
+- **Qué hacen ellos:**
+  - RimWorld: "narradores" (Cassandra, Phoebe, Randy) que dosifican amenazas según la riqueza y el ritmo, con dificultades separadas; avisos con pausa automática.
+  - Dwarf Fortress: sin director; las amenazas salen de la riqueza y la fama de la fortaleza; la versión de Steam agregó un tutorial y consejos, pero el inicio sigue siendo duro.
+- **Decisión** (detalle y fuentes en `docs/experiencia/jugabilidad.md`; tareas EXP-01 a EXP-27 en `docs/experiencia/backlog.md`; contenido en `src/content/`):
+  - Sin pantallas de tutorial: carta de llegada de dos líneas, **encargos** (máximo 3, sin castigo por ignorarlos), **pistas** de contexto (una a la vez, separadas al menos 40 s, con "ya sé esto") y las cartas de evento.
+  - El juego **siempre abre en pausa** con un "Resumen al volver". Nueva velocidad ⏩ "Hasta que pase algo" (corre rápido y para ante cualquier novedad, o tras 2 días como máximo). Pausa automática según la gravedad de la carta.
+  - **Avance mientras la app está cerrada: descartado.** El resumen al volver y ⏩ cubren la necesidad sin servidor y sin sorpresas. Tampoco hay notificaciones: no hay nada que avisar con el juego cerrado.
+  - **Director v1 adelantado a la fase 3** (el diseño lo ponía en la 8): ritmos Madre Musgo / Viejo Martillo / Hueso Loco y durezas Refugio / Crónica / Leyenda / Polvo y Ceniza. La riqueza solo fija el tamaño de una amenaza; todo evento necesita una causa real en el mundo, explicada con "¿Por qué?". Red de seguridad en los primeros 5 días; si todos mueren, "Fin de un capítulo" en lugar de "game over".
+  - Tono por defecto: sobrio con humor seco, español neutro con "tú", textos cortos con límites de largo; la primera opción de una carta es siempre la prudente.
+- **Por qué:** los jugadores de ambos juegos se frustran con muertes sin causa clara y con inicios opacos. En el celular la partida se juega a ratos, así que el juego debe parar solo cuando importa y resumir lo que pasó.
+- **Para David (con valor por defecto mientras tanto):** tono, magia, final, legado entre partidas y nombre del juego. Están en el backlog.

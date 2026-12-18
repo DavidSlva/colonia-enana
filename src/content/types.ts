@@ -1,0 +1,315 @@
+/**
+ * Tipos del contenido jugable (eventos, encargos, hitos y pistas).
+ *
+ * Son datos puros: no dependen de la simulación ni del DOM. El director de eventos, el sistema de
+ * encargos y las pistas del motor los leen y evalúan; este módulo solo define el formato.
+ * Diseño y razones: docs/experiencia/jugabilidad.md.
+ *
+ * Reglas del formato:
+ *  - Los textos usan variables entre llaves: {a.nombre}, {b.oficio}, {cantidad}… (ver VARIABLES).
+ *  - Un rol (a, b, c) solo se puede usar en el texto si el evento lo declara en `actores`.
+ *  - Los ids son estables: se guardan en las partidas y en la crónica. No se renombran.
+ */
+
+// ---------------------------------------------------------------------------------------------
+// Medidas del estado de la colonia que el contenido puede consultar.
+// El motor las calcula una vez por pasada del director (son baratas: contadores ya existentes).
+// ---------------------------------------------------------------------------------------------
+
+export type Metrica =
+  | "dia" // días desde la llegada (1 = primer día)
+  | "anio"
+  | "comida"
+  | "piedra"
+  | "mineral"
+  | "poblacion"
+  | "huertos"
+  | "escaleras"
+  | "profundidad_max" // nivel z más hondo que la colonia alcanzó (0 = superficie)
+  | "casillas_excavadas" // casillas excavadas bajo tierra desde el inicio
+  | "sala_mayor" // casillas abiertas de la sala más grande bajo tierra (para derrumbes)
+  | "agua_expuesta" // casillas excavadas junto a agua
+  | "animo_medio" // -100..100
+  | "animo_min" // ánimo del colono más triste
+  | "en_crisis" // colonos en crisis ahora
+  | "heridos"
+  | "muertes" // muertes totales de la partida
+  | "muertes_recientes" // muertes en los últimos 5 días
+  | "dias_sin_hambre" // días seguidos sin que nadie pasara hambre
+  | "anios_con_excedente" // años seguidos cerrados con comida >= 10 por colono
+  | "artefactos" // obras de arrebatos creadores
+  | "duermen_bajo_tierra" // % de colonos que durmieron la última noche en z >= 1
+  | "riqueza" // ver jugabilidad.md, "Riqueza"
+  | "tension"; // 0..100, la mide el director
+
+export type Op = "<" | "<=" | ">" | ">=" | "==";
+
+export const ESTACIONES = ["primavera", "verano", "otoño", "invierno"] as const;
+export type Estacion = (typeof ESTACIONES)[number];
+
+/** Una condición sobre la colonia. Todas las condiciones de una lista deben cumplirse (Y). */
+export type Condicion =
+  /** Compara una métrica. Con `porColono` el valor se multiplica por la población. */
+  | { m: Metrica; op: Op; v: number; porColono?: boolean }
+  | { estacion: Estacion[] }
+  /** Una bandera puesta por un efecto (cadenas, tradiciones, decisiones del consejo). */
+  | { bandera: string; es: boolean }
+  /** Un evento ya ocurrió (en los últimos `dias`, si se indica). */
+  | { ocurrio: string; dias?: number }
+  | { noOcurrio: string; dias?: number }
+  /** Un encargo o hito ya se cumplió. */
+  | { cumplido: string }
+  | { noCumplido: string }
+  /** Hay al menos un colono que cumple el filtro. */
+  | { hayColono: FiltroActor };
+
+/** Multiplica el peso de una plantilla mientras se cumple la condición. */
+export interface ModPeso {
+  si: Condicion[];
+  x: number;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Actores
+// ---------------------------------------------------------------------------------------------
+
+/** Roles de actor que puede declarar un evento. */
+export const ROLES = ["a", "b", "c"] as const;
+export type Rol = (typeof ROLES)[number];
+
+/** Oficios: deben coincidir con SKILLS de src/core/people/api.ts (lo comprueba la prueba). */
+export type Oficio = "mineria" | "agricultura" | "construccion" | "cocina" | "artesania" | "combate" | "social" | "medicina";
+
+export interface FiltroActor {
+  /** Nivel mínimo de un oficio (0..20). */
+  oficio?: { id: Oficio; min: number };
+  /** Rasgo de FACETS (src/core/people/data.ts): "alto" >= 75, "bajo" <= 25. */
+  rasgo?: { id: string; es: "alto" | "bajo" };
+  /** Rango de ánimo. */
+  animo?: { op: Op; v: number };
+  /** Excluye a los que están en crisis, heridos o reclutados (por defecto: true). */
+  disponible?: boolean;
+  /** Relación con otro rol ya elegido. */
+  relacion?: { con: Rol; tipo: "amistad" | "rencor" | "familia" | "pareja" | "cualquiera" };
+  /** Está ahora bajo tierra a esta profundidad o más. */
+  profundidad?: number;
+  /** Tiene ese miedo (FEARS de people/data.ts). */
+  miedo?: string;
+}
+
+export interface Actor {
+  rol: Rol;
+  filtro: FiltroActor;
+  /** Cómo elegir entre los candidatos. Por defecto, al azar (flujo "director"). */
+  elegir?: "azar" | "mas_habil" | "mas_triste" | "mas_feliz" | "mas_viejo" | "mas_joven";
+  /** Oficio que usa "mas_habil" y que se muestra en {rol.oficio}. */
+  oficioClave?: Oficio;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Efectos
+// ---------------------------------------------------------------------------------------------
+
+export type Recurso = "comida" | "piedra" | "mineral";
+export type Objetivo = Rol | "todos" | "otros"; // "otros" = todos menos los actores
+
+export type Efecto =
+  | { tipo: "recurso"; recurso: Recurso; cantidad: number }
+  /** Cantidad al azar en [min, max]; se muestra como {cantidad}. */
+  | { tipo: "recursoAzar"; recurso: Recurso; min: number; max: number }
+  /** Pensamiento nuevo con su motivo visible en la ficha (como los de people/data.ts). */
+  | { tipo: "animo"; a: Objetivo; etiqueta: string; valor: number; dias: number; recuerdo?: string }
+  /** Pensamiento ya definido en people/data.ts (THOUGHTS), por id. */
+  | { tipo: "pensamiento"; a: Objetivo; id: string; otro?: Rol }
+  | { tipo: "experiencia"; a: Rol; oficio: Oficio; xp: number }
+  | { tipo: "herida"; a: Rol; gravedad: "leve" | "grave" }
+  | { tipo: "relacion"; a: Rol; b: Rol; cambio: number }
+  /** El colono deja de trabajar unos días (descanso, encierro, convalecencia). */
+  | { tipo: "pausa"; a: Rol; dias: number; motivo: string }
+  | { tipo: "crisis"; a: Rol }
+  /** Cambios en el mapa, siempre cerca de una causa real. */
+  | { tipo: "mapa"; cambio: "derrumbe" | "inundacion" | "veta" | "hueco" | "setas"; radio: number }
+  | { tipo: "llegaColono"; cantidad: number }
+  | { tipo: "bandera"; nombre: string; valor: boolean; dias?: number }
+  | { tipo: "encadenar"; evento: string; enDias: [number, number]; prob?: number }
+  | { tipo: "tension"; cambio: number }
+  | { tipo: "artefacto"; a: Rol }
+  /** Ofrece un encargo concreto (lo agrega a la lista si hay lugar). */
+  | { tipo: "encargo"; id: string };
+
+// ---------------------------------------------------------------------------------------------
+// Eventos
+// ---------------------------------------------------------------------------------------------
+
+export type Familia = "personal" | "natural" | "subsuelo" | "social" | "arrebato";
+
+/**
+ * Gravedad: decide el color de la carta, la pausa automática y el presupuesto del director.
+ *  - buena:   azul, nunca pausa.
+ *  - neutra:  gris, nunca pausa (salvo que tenga opciones).
+ *  - mala:    ámbar, pausa si el ajuste "pausar en malas" está activo (por defecto sí).
+ *  - amenaza: rojo, siempre pausa.
+ */
+export type Gravedad = "buena" | "neutra" | "mala" | "amenaza";
+
+export interface Opcion {
+  /** Verbo en infinitivo + costo visible si lo hay: "Apuntalar (−8 piedra)". */
+  texto: string;
+  /** La opción solo aparece si se cumplen (por ejemplo, tener piedra). */
+  requiere?: Condicion[];
+  efectos: Efecto[];
+  /** Línea que queda en el registro al elegir. */
+  resultado: string;
+}
+
+export interface EventoPlantilla {
+  id: string;
+  familia: Familia;
+  gravedad: Gravedad;
+  /** Eras en que puede salir (1 = Edad de Piedra Viva). */
+  eras: number[];
+  /** Peso base para el sorteo entre candidatos (1..10). */
+  peso: number;
+  modPeso?: ModPeso[];
+  /** Precondiciones: causa real en el mundo. Sin ellas el evento no puede salir. */
+  condiciones: Condicion[];
+  actores?: Actor[];
+  /** Días mínimos antes de que esta misma plantilla vuelva a salir. */
+  enfriamiento: number;
+  /** Solo por cadena (efecto "encadenar"), nunca por sorteo. */
+  soloEncadenado?: boolean;
+  /** Costo en el presupuesto de amenaza del director (0 para buenas/neutras). */
+  costo: number;
+  titulo: string;
+  texto: string;
+  /** Respuesta a "¿por qué pasó esto?": la causa en el mundo, en una frase. */
+  causa: string;
+  /** Sin opciones: efectos directos y un botón "Entendido". */
+  efectos?: Efecto[];
+  opciones?: Opcion[];
+  /** Línea para la crónica (en pasado) y su importancia: 1 menor, 2 notable, 3 memorable. */
+  cronica: string;
+  importancia: 1 | 2 | 3;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Encargos e hitos
+// ---------------------------------------------------------------------------------------------
+
+/** Lo que hay que lograr. */
+export type Meta =
+  /** Alcanzar un valor (con `relativo`, sobre el valor que tenía al ofrecerse). */
+  | { tipo: "alcanzar"; m: Metrica; op: Op; v: number; porColono?: boolean; relativo?: boolean }
+  /** Mantener todas las condiciones durante `dias` seguidos. */
+  | { tipo: "sostener"; si: Condicion[]; dias: number };
+
+export type CategoriaMeta = "refugio" | "comida" | "excavacion" | "gente" | "animo" | "oficio" | "era";
+
+export interface MetaPlantilla {
+  id: string;
+  /** encargo: corto, elegido según el estado. hito: permanente, de la era, queda en la crónica. */
+  clase: "encargo" | "hito";
+  categoria: CategoriaMeta;
+  eras: number[];
+  /** Cuándo se puede ofrecer (los hitos están siempre a la vista; esto los oculta hasta tener sentido). */
+  disponible: Condicion[];
+  /** Peso para elegir entre encargos disponibles (los hitos no se sortean). */
+  peso: number;
+  modPeso?: ModPeso[];
+  /** Urgencia: los encargos de necesidad se muestran primero. */
+  urgencia: "necesidad" | "progreso" | "curiosidad";
+  meta: Meta;
+  /** Días que dura ofrecido antes de retirarse sin castigo (solo encargos). */
+  plazoDias?: number;
+  titulo: string;
+  /** Qué hacer, en una línea accionable. */
+  descripcion: string;
+  /** Pista de cómo, ligada a la interfaz (id de pista de hints.ts). */
+  pista?: string;
+  recompensa: Efecto[];
+  /** Línea de crónica al cumplirse. */
+  cronica: string;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pistas contextuales
+// ---------------------------------------------------------------------------------------------
+
+/** Momentos de la interfaz que pueden disparar una pista (además de las condiciones). */
+export const MOMENTOS = [
+  "inicio", // primera vez que se ve el mapa
+  "primera_carta",
+  "primera_crisis",
+  "primera_muerte",
+  "primer_mineral",
+  "primer_encargo_cumplido",
+  "excavacion_inalcanzable",
+  "colono_ocioso",
+  "abrio_ficha",
+  "abrio_trabajo",
+  "bajo_nivel",
+  "vuelve_a_la_app",
+  "cambio_estacion",
+  "velocidad_maxima",
+  "huerto_sin_piedra",
+] as const;
+export type Momento = (typeof MOMENTOS)[number];
+
+/** Elemento de la interfaz al que apunta la pista (flecha o resaltado). */
+export type Ancla =
+  | "herramienta_excavar"
+  | "herramienta_escalera"
+  | "herramienta_huerto"
+  | "herramienta_cancelar"
+  | "boton_nivel"
+  | "boton_velocidad"
+  | "boton_pausa"
+  | "boton_colonos"
+  | "boton_trabajo"
+  | "boton_cartas"
+  | "pendientes"
+  | "encargos"
+  | "hud_comida"
+  | "hud_piedra"
+  | "ficha"
+  | "mapa";
+
+export interface Pista {
+  id: string;
+  /** Agrupa pistas para "ya sé esto" (silencia la categoría). */
+  tema: "camara" | "excavar" | "niveles" | "comida" | "trabajo" | "colonos" | "cartas" | "ritmo" | "encargos" | "peligro";
+  /** Se dispara en este momento… */
+  momento?: Momento;
+  /** …o cuando se cumplen estas condiciones (se comprueba con el director). */
+  si?: Condicion[];
+  /** Mayor = se muestra antes si compiten. */
+  prioridad: number;
+  ancla?: Ancla;
+  texto: string;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Límites de texto (pensados para 384 px de ancho; ver la guía de estilo en jugabilidad.md)
+// ---------------------------------------------------------------------------------------------
+
+export const LIMITES = {
+  titulo: 32,
+  texto: 230,
+  causa: 120,
+  opcion: 40,
+  resultado: 120,
+  cronica: 100,
+  etiquetaAnimo: 40,
+  metaTitulo: 32,
+  metaDescripcion: 90,
+  pista: 120,
+} as const;
+
+/**
+ * Variables admitidas en los textos. Las de rol ({a.…}, {b.…}, {c.…}) exigen que el rol exista.
+ *  - nombre: nombre del colono.
+ *  - oficio: su mejor oficio, o el `oficioClave` del actor ("minería").
+ *  - o: terminación de género ("o"/"a") para los pocos adjetivos inevitables. Prefiera evitarla.
+ */
+export const VARIABLES_ROL = ["nombre", "oficio", "o"] as const;
+export const VARIABLES_LIBRES = ["cantidad", "material", "nivel", "estacion", "colonia", "dias", "poblacion"] as const;

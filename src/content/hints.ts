@@ -1,0 +1,55 @@
+/**
+ * Pistas contextuales: aparecen cuando hacen falta, una por vez, en vez de un tutorial al inicio.
+ * Texto propio. Formato: src/content/types.ts. Reglas de aparición: docs/experiencia/jugabilidad.md §1.3.
+ *
+ * Reglas (las aplica la interfaz):
+ *  - Una pista a la vez, como burbuja de una o dos líneas junto a su `ancla`. Nunca tapa una carta.
+ *  - Al menos 40 s reales entre dos pistas; cada una sale una sola vez por partida.
+ *  - Se cierra tocándola. "Ya sé esto" silencia todo su `tema`.
+ *  - Todas quedan en Menú → Guía para releerlas.
+ */
+import type { Pista } from "./types";
+
+export const PISTAS: readonly Pista[] = [
+  // --- Cámara y mapa ---
+  { id: "pista_bienvenida", tema: "camara", momento: "inicio", prioridad: 100, ancla: "mapa", texto: "Esta es tu colonia. Arrastra con dos dedos para mirar alrededor y pellizca para acercar." },
+  { id: "pista_tocar_colono", tema: "colonos", momento: "inicio", prioridad: 60, ancla: "mapa", texto: "Con 👆 Seleccionar, toca a un colono para ver quién es y cómo se siente." },
+
+  // --- Excavar y niveles ---
+  { id: "pista_escalera", tema: "niveles", prioridad: 90, ancla: "herramienta_escalera", si: [{ m: "profundidad_max", op: "==", v: 0 }, { m: "dia", op: ">=", v: 1 }], texto: "Elige 🪜 Escalera y toca el suelo: tus colonos cavarán un paso hacia la roca." },
+  { id: "pista_niveles", tema: "niveles", momento: "bajo_nivel", prioridad: 80, ancla: "boton_nivel", texto: "Con ▲ y ▼ cambias de nivel. Lo de abajo se ve como una sombra." },
+  { id: "pista_excavar", tema: "excavar", prioridad: 85, ancla: "herramienta_excavar", si: [{ m: "profundidad_max", op: ">=", v: 1 }, { m: "casillas_excavadas", op: "<", v: 4 }], texto: "Elige ⛏ Excavar y arrastra un dedo sobre la roca para marcar lo que quieres abrir." },
+  { id: "pista_inalcanzable", tema: "excavar", momento: "excavacion_inalcanzable", prioridad: 70, ancla: "herramienta_escalera", texto: "Nadie llega a esa marca. Hace falta una escalera o un pasillo hasta ella." },
+  { id: "pista_cancelar", tema: "excavar", prioridad: 20, ancla: "herramienta_cancelar", si: [{ m: "casillas_excavadas", op: ">=", v: 20 }], texto: "¿Marcaste de más? ✖ Cancelar borra las marcas que arrastres." },
+  { id: "pista_mineral", tema: "excavar", momento: "primer_mineral", prioridad: 50, ancla: "hud_piedra", texto: "Las vetas brillantes dan mineral ✨. Hay más cuanto más hondo cavas." },
+  { id: "pista_derrumbe", tema: "peligro", prioridad: 75, ancla: "mapa", si: [{ m: "sala_mayor", op: ">=", v: 25 }], texto: "Las salas muy grandes pueden derrumbarse. Deja columnas de roca sin cavar." },
+  { id: "pista_agua", tema: "peligro", prioridad: 65, ancla: "mapa", si: [{ m: "agua_expuesta", op: ">=", v: 1 }], texto: "Cavaste junto al agua. Las paredes húmedas pueden filtrar y anegar la galería." },
+
+  // --- Comida ---
+  { id: "pista_huerto", tema: "comida", prioridad: 88, ancla: "herramienta_huerto", si: [{ m: "huertos", op: "==", v: 0 }, { m: "dia", op: ">=", v: 1 }], texto: "Elige 🌱 Huerto y marca suelo libre. Cada casilla gasta una piedra 🪨 y da hongos." },
+  { id: "pista_huerto_sin_piedra", tema: "comida", momento: "huerto_sin_piedra", prioridad: 70, ancla: "hud_piedra", texto: "Sin piedra no hay huerto. Excava roca para juntar más." },
+  { id: "pista_comida", tema: "comida", prioridad: 80, ancla: "hud_comida", si: [{ m: "comida", op: "<", v: 3, porColono: true }], texto: "La comida 🍄 baja. Más huertos, y que alguien tenga Agricultura en prioridad 1." },
+
+  // --- Trabajo y colonos ---
+  { id: "pista_prioridades", tema: "trabajo", momento: "colono_ocioso", prioridad: 60, ancla: "boton_trabajo", texto: "En 📋 Trabajo eliges quién hace qué: 1 es lo primero, – es nunca." },
+  { id: "pista_ficha", tema: "colonos", momento: "abrio_ficha", prioridad: 40, ancla: "ficha", texto: "El ánimo es la suma de sus motivos. Toca la barra para ver por qué está así." },
+  { id: "pista_ordenar", tema: "colonos", momento: "abrio_ficha", prioridad: 30, ancla: "ficha", texto: "🎯 Ordenar manda a este colono a un trabajo ya, antes que cualquier otro." },
+  { id: "pista_reclutar", tema: "colonos", prioridad: 35, ancla: "ficha", si: [{ m: "heridos", op: ">=", v: 1 }], texto: "🛡 Reclutar deja a alguien bajo tu mando directo. Toca el mapa para moverlo." },
+  { id: "pista_dormir", tema: "colonos", prioridad: 45, ancla: "mapa", si: [{ m: "duermen_bajo_tierra", op: "<", v: 50 }, { m: "casillas_excavadas", op: ">=", v: 12 }], texto: "Quien duerme bajo tierra descansa mejor que a la intemperie." },
+  { id: "pista_animo", tema: "colonos", prioridad: 70, ancla: "boton_colonos", si: [{ m: "animo_medio", op: "<", v: -10 }], texto: "El ánimo cae. Revisa los motivos en 👥 Colonos: hambre, cansancio, peleas." },
+  { id: "pista_crisis", tema: "colonos", momento: "primera_crisis", prioridad: 90, ancla: "pendientes", texto: "Alguien entró en crisis y no obedece. Se le pasa con el tiempo y buenos motivos." },
+  { id: "pista_heridos", tema: "colonos", prioridad: 55, ancla: "boton_colonos", si: [{ m: "heridos", op: ">=", v: 1 }], texto: "Los heridos sanan descansando. Bájales las prioridades mientras tanto." },
+  { id: "pista_muerte", tema: "colonos", momento: "primera_muerte", prioridad: 95, ancla: "pendientes", texto: "Una muerte golpea a toda la colonia. Cuida a quienes eran cercanos." },
+
+  // --- Cartas, pendientes y encargos ---
+  { id: "pista_carta", tema: "cartas", momento: "primera_carta", prioridad: 90, ancla: "boton_cartas", texto: "Las cartas cuentan lo que pasa. Toca «¿Por qué?» para ver la causa." },
+  { id: "pista_pendientes", tema: "cartas", prioridad: 50, ancla: "pendientes", si: [{ m: "dia", op: ">=", v: 2 }], texto: "Arriba ves lo que pide tu atención, de lo más urgente a lo menos." },
+  { id: "pista_encargos", tema: "encargos", momento: "inicio", prioridad: 80, ancla: "encargos", texto: "Los encargos son ideas de la colonia, no órdenes. Cúmplelos cuando quieras." },
+  { id: "pista_encargo_cumplido", tema: "encargos", momento: "primer_encargo_cumplido", prioridad: 40, ancla: "encargos", texto: "¡Encargo cumplido! Sale otro según lo que la colonia necesite." },
+
+  // --- Ritmo ---
+  { id: "pista_velocidad", tema: "ritmo", prioridad: 55, ancla: "boton_velocidad", si: [{ m: "dia", op: ">=", v: 1 }, { m: "casillas_excavadas", op: ">=", v: 4 }], texto: "Toca la velocidad para acelerar. ⏩ avanza hasta que pase algo." },
+  { id: "pista_pausa", tema: "ritmo", momento: "primera_carta", prioridad: 30, ancla: "boton_pausa", texto: "Pausa cuando quieras: puedes dar órdenes con el tiempo detenido." },
+  { id: "pista_volver", tema: "ritmo", momento: "vuelve_a_la_app", prioridad: 40, ancla: "pendientes", texto: "El tiempo se detuvo mientras no estabas. Nada se perdió." },
+  { id: "pista_estacion", tema: "ritmo", momento: "cambio_estacion", prioridad: 50, ancla: "mapa", texto: "Cambió la estación. Mira el resumen en la crónica: Menú → Crónica." },
+];
