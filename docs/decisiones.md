@@ -976,3 +976,10 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
 - **Por qué:** la era tiene que depender de jugar bien, no de la edad de los fundadores ni de un oficio que se tapa con otro. La pantalla no puede decir "falta" sin saber cuánto vale cada parte. Un aviso que sale siempre deja de leerse. Las decisiones de una crisis tienen que cambiar algo que los enanos hacen, o al menos no prometerlo.
 - **Pendiente para el equilibrio:** en el Asentamiento, la población de las semillas con fundadores viejos queda en 30–33 de 75 (el piso es 30): sin nacimientos, la era siguiente depende de los migrantes.
 
+
+## 2026-12-18 · Fase 5 cerrada: conocimiento y primera transición
+
+- **Condición:** se puede pasar de era, y también fallar y retroceder. Lo prueban `src/core/eras/eras.slow.test.ts` y `eras.test.ts`: en el mapa real, una colonia bien jugada llega a la Era del Asentamiento en los años 2,2–2,4 (6 de 6 partidas); una descuidada no llega en 5 años; matar a los portadores en plena transición la hace fracasar; una hambruna en el Asentamiento lo pierde con aviso y cuenta atrás. `saber.test.ts` prueba que el saber avanza sin órdenes del jugador (primer descubrimiento entre los días 30 y 45, por quien tuvo la idea, en 5 semillas).
+- **Verificación:** `npm test` 51 archivos y 493 pruebas; `npm run build`; `npm run test:lento` 6 archivos y 44 pruebas; `scripts/revision-ui.mjs` sin objetivos ni textos chicos ni desbordes.
+- **Revisiones:** `docs/revisiones/fase-5-jugabilidad.md` (P0 REV5-01, el indicador de era y Saber faltaban al abrir una partida: arreglado y publicado en 047d593) y `docs/revisiones/fase-5-auditoria.md` (sin P0; los P1 arreglados). Bench real en el teléfono de David: meta cumplida salvo el pico del saber (7,7 ms con 10k N1; 27,8 ms con 50k N1), que ahora corre en tajadas (en escritorio, de 1,37 a 0,32 ms y de 3,34 a 0,27 ms). Falta confirmarlo en el teléfono.
+- **Pendiente:** las colonias con fundadores viejos llegan al Asentamiento justo en el piso de población (30); el Asentamiento todavía no tiene salida (llega en la fase 10); AUD5-04/13 y algunos criterios REV5 se verifican en la próxima revisión.
