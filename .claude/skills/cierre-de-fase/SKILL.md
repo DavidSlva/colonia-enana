@@ -9,7 +9,7 @@ Una fase de `docs/diseno.md` ("Orden de implementación por fases") solo se da p
 
 0. **Cimientos.** Lee `docs/cimientos.md`. La fase solo se cierra si respeta cada cimiento que toca; los dos revisores del paso 3 lo comprueban.
 1. **Verificación técnica**
-   - `npm test` y `npm run build` en verde.
+   - `npm test` y `npm run build` en verde (aquí). Las pruebas lentas nunca corren en la máquina de los agentes: al cerrar una subfase se corren solo las partes lentas acotadas a lo que cambió, si hacen falta; al cerrar una fase completa (por ejemplo, la 6) se empuja la etiqueta `fase-N` y la batería completa corre en GitHub Actions (`pruebas-lentas.yml`). Actions informa y no bloquea la publicación; sus fallas pasan a ser tareas.
    - La prueba de determinismo (`src/core/determinism.test.ts`) en verde. Si la fase agregó estado a la simulación, ese estado debe entrar en `stateHash` y en el guardado (`src/core/save.ts`, con `SAVE_VERSION` incrementado si cambió el formato).
    - La prueba de rendimiento de la simulación en verde, sin una regresión notable frente a la fase anterior.
 2. **Condición de la fase**

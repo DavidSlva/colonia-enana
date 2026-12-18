@@ -1,0 +1,71 @@
+name: Pruebas lentas (batería completa)
+
+# Política (David, 2026-12-18): las pruebas largas nunca corren en la máquina de los agentes.
+# Corren aquí, al cerrar una fase completa (por ejemplo, la 6) o cuando se pida a mano.
+# No bloquean la integración ni la publicación: solo informan.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Rama, etiqueta o commit a probar"
+        required: false
+        default: main
+  push:
+    tags:
+      - "fase-*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-lentas-${{ github.event.inputs.ref || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lentas:
+    name: ${{ matrix.grupo }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - grupo: siglo
+            filtro: "siglo"
+          - grupo: mapa-local
+            filtro: "mapa-local"
+          - grupo: cronica-saber-eras
+            filtro: "cronica saber eras"
+          - grupo: partidas-y-comida
+            filtro: "revision3 guardar-seguir comida econ crecimiento"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Pruebas lentas (${{ matrix.grupo }})
+        env:
+          LENTO: "1"
+          REGISTRO: "0"
+        run: |
+          set -o pipefail
+          npx vitest run ${{ matrix.filtro }} --passWithNoTests 2>&1 | tee salida.txt
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "## ${{ matrix.grupo }}"
+            echo '```'
+            grep -E "✓|×|Test Files|Tests |Duration|expected|Error" salida.txt | tail -80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: salida-${{ matrix.grupo }}
+          path: salida.txt
