@@ -8,14 +8,18 @@
  *  4. Tira si toca un evento (eventosPorDia de la fase ÷ 4), elige la gravedad con los pesos de la
  *     fase filtrados (red de seguridad, primera amenaza, separación entre malas y amenazas, tensión,
  *     cartas que pausan) y junta candidatos; si no hay, baja de gravedad.
- *  5. Sortea con peso × modPeso, elige actores, muestra la carta (con "¿Por qué?") y aplica los
+ *  5. Sortea con peso × modPeso × afinidad con el clan × sabor de la semilla × novedad (y "nada" compite),
+ *     elige actores, muestra la carta (con "¿Por qué?") y aplica los
  *     efectos directos o espera la respuesta (orden "choose").
  */
 import { TICKS_PER_DAY } from "../calendar";
 import type { Rng } from "../rng";
 import type { EventoPlantilla, Gravedad } from "../../content/types";
 import { EVENTOS_ERA1 } from "../../content/events-era1";
-import { DIRECTOR_PRESETS } from "../../content/director";
+import { AFINIDAD, DIRECTOR_PRESETS, VARIEDAD } from "../../content/director";
+import { SENALES, TEMPERAMENTOS } from "../../content/tradicion";
+import { FACETS, NUM_FACETS, TRAIT_HIGH, TRAIT_LOW, VALUES } from "../people/data";
+import { hashString } from "../rng";
 import type { Fase } from "../../content/director";
 import type { EventsCtx } from "./ctx";
 import { cumpleTodas, elegirActores, pesoCon } from "./conditions";
@@ -28,6 +32,22 @@ export const TEMPLATES: ReadonlyMap<string, EventoPlantilla> = new Map(EVENTOS_E
 const ORDER: readonly Gravedad[] = ["amenaza", "mala", "neutra", "buena"];
 const P = DIRECTOR_PRESETS;
 const SAFETY_FOOD_EVENT = "natural_setas_tras_lluvia";
+const V = VARIEDAD;
+const VALUE_IDX = new Map<string, number>(VALUES.map((v, i) => [v.id, i]));
+const FACET_IDX = new Map<string, number>(FACETS.map((f, i) => [f.id, i]));
+const TEMPER_IDX = new Map<string, number>(TEMPERAMENTOS.map((t, i) => [t.id, i]));
+const idiv = (a: number, b: number) => Math.trunc(a / b);
+const clampI = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+
+/**
+ * Sabor de la semilla (%): cada plantilla pesa distinto en cada partida, fijo para toda la partida. Sale de la
+ * semilla y del id (no consume azar ni se guarda), así dos colonias no comparten el mismo "carácter".
+ */
+export function seedFlavor(seed: number, id: string): number {
+  const h = hashString(`${seed >>> 0}:${id}`);
+  const list = AFINIDAD[id] ? V.sabores : V.saboresMundo;
+  return list[h % list.length];
+}
 
 export function chronicle(ctx: EventsCtx, text: string, imp: number, id: string, persons: readonly number[]): void {
   const list = ctx.st.chronicle;
@@ -66,10 +86,96 @@ export function budget(ctx: EventsCtx): number {
 }
 
 export class Director {
+  /** Por rasgo: (% de colonos con el rasgo alto − % con el bajo), medido una vez por pasada. */
+  private traitScore = new Int16Array(NUM_FACETS);
+  private traitTick = -1;
+  private believersPct = 0;
+
   constructor(
     readonly ctx: EventsCtx,
     readonly rng: Rng,
   ) {}
+
+  /** Cuenta, una vez por tick, cuántos colonos tienen cada rasgo extremo y cuántos son creyentes. */
+  private census(): void {
+    const ctx = this.ctx;
+    if (this.traitTick === ctx.tick) return;
+    this.traitTick = ctx.tick;
+    const ts = this.traitScore;
+    ts.fill(0);
+    this.believersPct = 0;
+    const people = ctx.people;
+    const m = ctx.metrics;
+    if (!people || m.rosterN === 0) return;
+    let believers = 0;
+    for (let k = 0; k < m.rosterN; k++) {
+      const p = m.rosterPerson[k];
+      if (p < 0 || p >= people.count) continue;
+      const fb = p * NUM_FACETS;
+      for (let f = 0; f < NUM_FACETS; f++) {
+        const v = people.facet[fb + f];
+        if (v >= TRAIT_HIGH) ts[f]++;
+        else if (v <= TRAIT_LOW) ts[f]--;
+      }
+      if (ctx.lore?.believer(p)) believers++;
+    }
+    for (let f = 0; f < NUM_FACETS; f++) ts[f] = idiv(ts[f] * 100, m.rosterN);
+    this.believersPct = idiv(believers * 100, m.rosterN);
+  }
+
+  /**
+   * Afinidad (%) de una plantilla con este clan: su cultura (valores), su gente (rasgos que abundan), cuántos
+   * creen en los espíritus y el temperamento de estos (src/content/director.ts, AFINIDAD).
+   */
+  affinity(t: EventoPlantilla): number {
+    const af = AFINIDAD[t.id];
+    if (!af) return 100;
+    const ctx = this.ctx;
+    this.census();
+    let pct = 100;
+    const people = ctx.people;
+    if (af.valores && people) {
+      let s = 0;
+      for (const [id, w] of Object.entries(af.valores)) {
+        const vi = VALUE_IDX.get(id);
+        if (vi !== undefined) s += people.culture[vi] * w;
+      }
+      pct = idiv(pct * clampI(100 + s * V.pctPorPuntoValor, V.multMin, V.multMax), 100);
+    }
+    if (af.rasgos) {
+      let s = 0;
+      for (const [id, w] of Object.entries(af.rasgos)) {
+        const fi = FACET_IDX.get(id);
+        if (fi !== undefined) s += this.traitScore[fi] * w;
+      }
+      pct = idiv(pct * clampI(100 + idiv(s * V.decimasPorPuntoRasgo, 10), V.multMin, V.multMax), 100);
+    }
+    if (af.fe) pct = idiv(pct * (50 + idiv(this.believersPct * 3, 2)), 100);
+    if (af.temperamento && ctx.lore) {
+      const ti = TEMPER_IDX.get(af.temperamento);
+      if (ctx.lore.st.spirits.some((sp) => sp.te === ti)) pct = idiv(pct * 3, 2);
+    }
+    return pct;
+  }
+
+  /** Novedad (%): lo que nunca salió atrae; lo que salió hace poco pesa menos y recupera su peso con los días. */
+  novelty(t: EventoPlantilla): number {
+    const last = this.ctx.st.lastFired.get(t.id);
+    if (last === undefined) return V.primeraVez;
+    const days = idiv(this.ctx.tick - last, TICKS_PER_DAY);
+    return clampI(V.novedadBase + days * V.novedadPorDia, V.novedadBase, V.novedadMax);
+  }
+
+  /** Peso de sorteo (entero): el del contenido (con modPeso) × afinidad × sabor de la semilla × novedad. */
+  weightOf(t: EventoPlantilla): number {
+    const ctx = this.ctx;
+    let w = pesoCon(t.peso, t.modPeso, ctx);
+    if (w <= 0) return 0;
+    w = idiv(w * this.affinity(t), 100);
+    w = idiv(w * seedFlavor(ctx.sim.seed, t.id), 100);
+    w = idiv(w * this.novelty(t), 100);
+    return Math.max(1, w);
+  }
 
   /** Pasada del director (cada periodoTicks). */
   run(): void {
@@ -197,20 +303,20 @@ export class Director {
 
   /** Sortea una plantilla de esa gravedad entre las candidatas. */
   private pick(g: Gravedad): EventoPlantilla | null {
-    const ctx = this.ctx;
     const cands: EventoPlantilla[] = [];
     const weights: number[] = [];
     let total = 0;
     for (const t of EVENTOS_ERA1) {
       if (t.gravedad !== g || !this.candidate(t)) continue;
-      const w = pesoCon(t.peso, t.modPeso, ctx);
+      const w = this.weightOf(t);
       if (w <= 0) continue;
       cands.push(t);
       weights.push(w);
       total += w;
     }
     if (total === 0) return null;
-    let x = this.rng.int(total);
+    // "Nada" también compite: lo que es ajeno a este clan no sale solo por ser lo único posible.
+    let x = this.rng.int(total + V.pesoNada);
     for (let k = 0; k < cands.length; k++) if ((x -= weights[k]) < 0) return cands[k];
     return null;
   }
@@ -226,6 +332,11 @@ export class Director {
     if (!actors) actors = elegirActores(ctx, t.actores, this.rng, null, chained ? 0 : P.enfriamientoActor * TICKS_PER_DAY);
     if (!actors) return false;
     const now = ctx.tick;
+    // "Primeras veces" (la primera figura, la primera canción): su texto propio solo la primera vez.
+    const pv = !st.lastFired.has(t.id) ? t.primeraVez : undefined;
+    const titulo = pv?.titulo ?? t.titulo;
+    const texto = pv?.texto ?? t.texto;
+    const cronica = pv?.cronica ?? t.cronica;
     const vars = baseVars(ctx, actors);
     ctx.lore?.cardVars(t, actors, vars);
     const run = { actors, vars, rng: this.rng };
@@ -239,13 +350,14 @@ export class Director {
     if (!t.opciones) applyEffects(ctx, t.efectos, run);
     const fill = (s: string) => fillText(ctx, s, actors!, vars, t.actores);
     const cardId = sim.addCard({
-      title: fill(t.titulo),
-      text: fill(t.texto),
+      title: fill(titulo),
+      text: fill(texto),
       options: t.opciones ? optIdx.map((k) => fill(t.opciones![k].texto)) : [],
       personId: actors[0] >= 0 ? actors[0] : undefined,
       gravity: t.gravedad,
       cause: fill(t.causa),
       source: t.id,
+      spiritId: this.spiritOf(t, vars),
     });
     if (t.opciones) st.pending.set(cardId, { t: t.id, a: actors.slice(), o: optIdx, v: { ...vars } });
     st.eventsFired++;
@@ -255,11 +367,21 @@ export class Director {
     if (t.gravedad === "mala" || t.gravedad === "amenaza") st.lastBad = now;
     if (t.gravedad === "amenaza") st.lastThreat = now;
     if (pauses(t)) st.lastPause = now;
-    const line = fill(t.cronica);
+    const line = fill(cronica);
     chronicle(ctx, line, t.importancia, t.id, actors);
     if (!t.opciones) sim.say(line);
     ctx.metrics.refresh(true);
     return true;
+  }
+
+  /** Espíritu de la carta: el dueño de la esfera si es una señal; si no, el nombrado en {espiritu}. */
+  private spiritOf(t: EventoPlantilla, vars: Record<string, string>): number | undefined {
+    const lore = this.ctx.lore;
+    if (!lore || lore.st.spirits.length === 0) return undefined;
+    const sph = SENALES[t.id];
+    if (sph) return lore.ownerOf(sph);
+    const k = vars.espiritu ? lore.st.spirits.findIndex((sp) => sp.n === vars.espiritu) : -1;
+    return k >= 0 ? k : undefined;
   }
 
   /** Respuesta del jugador (o resolución automática) a una carta del director. */

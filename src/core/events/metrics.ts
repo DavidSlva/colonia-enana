@@ -18,6 +18,8 @@
  *  - profundidad_max: el z más hondo con escalera o con un colono vivo (nunca baja).
  *  - duermen_bajo_tierra: % de colonos vivos cuyo último sueño fue en z ≥ 1 (0 si nadie durmió).
  *  - muertes_recientes: muertes en los últimos 5 días.
+ *  - lugar_libre: cupo de lugar del módulo de personas (people/life.ts, housingFor) menos la población.
+ *  - sin_pareja: adultos de 18 a 45 sin pareja que no tienen con quién formar familia (People.lonelyAdults).
  */
 import type { Sim } from "../sim";
 import { Activity, Tier } from "../agents";
@@ -26,6 +28,7 @@ import { TICKS_PER_DAY, dateOf } from "../calendar";
 import type { Metrica } from "../../content/types";
 import { DIRECTOR_PRESETS } from "../../content/director";
 import type { People } from "../people";
+import { housingFor } from "../people/life";
 import type { EventsState } from "./state";
 
 export const METRICAS: readonly Metrica[] = [
@@ -53,6 +56,8 @@ export const METRICAS: readonly Metrica[] = [
   "duermen_bajo_tierra",
   "riqueza",
   "tension",
+  "lugar_libre",
+  "sin_pareja",
 ];
 export const METRIC_INDEX: Readonly<Record<Metrica, number>> = Object.fromEntries(METRICAS.map((m, i) => [m, i])) as Record<Metrica, number>;
 
@@ -170,6 +175,10 @@ export class ColonyMetrics {
     if (v[M.animo_medio] < 0) t += Math.floor((-v[M.animo_medio] * 4) / 10);
     t += 10 * heridos + 20 * recent + Math.floor(st.tensionExtra / 100);
     v[M.tension] = t < 0 ? 0 : t > 100 ? 100 : t;
+    // Demografía (migrantes del director): lugar libre según el cupo del módulo de personas (las casillas
+    // abiertas bajo tierra, también las cavernas) y adultos sin nadie con quien formar familia.
+    v[M.lugar_libre] = housingFor(v[M.casillas_excavadas] + st.natural) - pop;
+    v[M.sin_pareja] = this.people ? this.people.lonelyAdults() : 0;
   }
 
   /** Colonos: población, ánimo, crisis, hambre, sueño, muertes nuevas y profundidad. */

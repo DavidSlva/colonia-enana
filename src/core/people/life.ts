@@ -167,6 +167,16 @@ export const NAMES_M: readonly string[] = [
   "Gaspar", "Hodo", "Ilmo", "Kardo", "Lauro", "Morto", "Nardo", "Olgar", "Rurik", "Sedo",
 ];
 
+/** Apellidos de los clanes vecinos: los recién llegados (forasteros y migrantes) traen el suyo. */
+export const MIGRANT_SURNAMES: readonly string[] = [
+  "Peñasco", "Grisalba", "Hondonada", "Lajadura", "Fragua", "Cardo", "Escarcha", "Pedernal", "Roblehondo", "Guijarro",
+];
+/** Edad de los recién llegados: adultos jóvenes (MIGRANT_AGE_MIN … MIGRANT_AGE_MIN + MIGRANT_AGE_SPAN − 1). */
+export const MIGRANT_AGE_MIN = 18;
+export const MIGRANT_AGE_SPAN = 18;
+/** Edad hasta la que un adulto sin pareja cuenta como "sin pareja posible" (sin_pareja, para el director). */
+export const LONELY_MAX_AGE = 45;
+
 const ROMAN = ["", "", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
 /** Apellido de una persona ("Hilda Musgo II" → "Musgo"). */
@@ -179,7 +189,20 @@ export function surnameOf(name: string): string {
  * Nombre sin repetir para un recién nacido: nombre de pila elegido desde `start` (azar del llamador) y el
  * apellido heredado. Si todas las combinaciones están usadas, agrega un ordinal ("Runa Musgo II").
  */
-export function uniqueName(first: readonly string[], start: number, surname: string, used: ReadonlySet<string>): string {
+export function uniqueName(
+  first: readonly string[],
+  start: number,
+  surname: string,
+  used: ReadonlySet<string>,
+  livingFirst?: ReadonlySet<string>,
+): string {
+  // Primero, un nombre de pila que no lleve nadie vivo (REV-P2: tres "Hilda" a la vez confunden).
+  if (livingFirst)
+    for (let k = 0; k < first.length; k++) {
+      const f = first[(start + k) % first.length];
+      const n = `${f} ${surname}`;
+      if (!livingFirst.has(f) && !used.has(n)) return n;
+    }
   for (let k = 0; k < first.length; k++) {
     const n = `${first[(start + k) % first.length]} ${surname}`;
     if (!used.has(n)) return n;

@@ -109,3 +109,34 @@ d2("guardado de cartas y carga limpia (AUD2-01, AUD2 #4)", () => {
     }
   });
 });
+
+import { LoadError, DAMAGED_SAVE } from "./save";
+
+d2("mensajes al importar un archivo dañado (REV-P2)", () => {
+  const msgOf = (f: () => unknown): string => {
+    try {
+      f();
+    } catch (err) {
+      e2(err).toBeInstanceOf(LoadError);
+      return (err as Error).message;
+    }
+    return "";
+  };
+
+  i2("un archivo truncado o un bloque roto dan una frase simple, no el error técnico", () => {
+    const sim = new Sim2({ w: 24, h: 24, d: 2, seed: 8, colonists: 3 });
+    registerSystems(sim);
+    const buf = save2(sim);
+    // Truncado en medio del JSON: antes salía "Unterminated string in JSON at position …".
+    const cut = buf.slice(0, buf.byteLength - 40);
+    e2(msgOf(() => load2(cut))).toBe(DAMAGED_SAVE);
+    e2(msgOf(() => load2(buf.slice(0, 200)))).toBe(DAMAGED_SAVE);
+    e2(msgOf(() => load2(new Uint8Array([1, 2, 3, 4]).buffer))).toBe("El archivo no es una partida de Colonia Enana.");
+    // Bloque de un módulo dañado: lo detecta registerSystems.
+    const loaded = load2(buf);
+    loaded.restoreBlobs!["personas"] = new Uint8Array([1, 2, 3, 4, 5]).buffer;
+    const m = msgOf(() => registerSystems(loaded));
+    e2(m).toBe(DAMAGED_SAVE);
+    e2(m).not.toMatch(/JSON|offset|bounds|position|undefined/i);
+  });
+});

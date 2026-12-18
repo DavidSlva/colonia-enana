@@ -41,6 +41,7 @@ import { installCommands, syncAgents, readPriorities, taskLabel, serialize, rest
 import { releaseJob } from "./jobs";
 import { People } from "../people";
 import { Activity } from "../agents";
+import { friendlyLoadError } from "../save";
 import { installEvents, parseEventsBlob, parseLoreBlob, EVENTS_BLOB, LORE_BLOB, type EventsOptions } from "../events";
 import {
   MARK_SCAN_SLICES,
@@ -121,11 +122,17 @@ export interface RegisterOptions {
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
   // Partida cargada: se validan todos los bloques ANTES de tocar la simulación, para que un bloque
   // dañado lance aquí y nada quede a medio instalar (AUD2 #4).
+  // El error que sale de aquí tiene un mensaje simple para el jugador (LoadError); el técnico va en `detail`.
   const blobs = sim.restoreBlobs;
-  if (blobs?.["personas"] && !sim.people && opts.installPeople !== false) People.deserialize(blobs["personas"], sim);
-  if (blobs?.["sistemas"]) validateBlob(blobs["sistemas"]);
-  const eventsState = blobs?.[EVENTS_BLOB] && opts.events !== false ? parseEventsBlob(blobs[EVENTS_BLOB]) : undefined;
-  if (blobs?.[LORE_BLOB] && opts.events !== false) parseLoreBlob(blobs[LORE_BLOB]);
+  let eventsState: ReturnType<typeof parseEventsBlob> | undefined;
+  try {
+    if (blobs?.["personas"] && !sim.people && opts.installPeople !== false) People.deserialize(blobs["personas"], sim);
+    if (blobs?.["sistemas"]) validateBlob(blobs["sistemas"]);
+    eventsState = blobs?.[EVENTS_BLOB] && opts.events !== false ? parseEventsBlob(blobs[EVENTS_BLOB]) : undefined;
+    if (blobs?.[LORE_BLOB] && opts.events !== false) parseLoreBlob(blobs[LORE_BLOB]);
+  } catch (err) {
+    throw friendlyLoadError(err);
+  }
   // Personas primero: las prioridades iniciales leen sim.people.skillLevel en el tick 1.
   if (!sim.people && opts.installPeople !== false) {
     const peopleBlob = sim.restoreBlobs?.["personas"];

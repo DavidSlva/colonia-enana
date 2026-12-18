@@ -293,6 +293,7 @@ Tareas de `docs/revisiones/fase-2-jugabilidad.md` (revisión de jugabilidad del 
 - **CA:** con Playwright, en una partida sin comida, la primera muerte deja una carta con la palabra "hambre", y la ficha del muerto la muestra en 2 toques como máximo desde la lista de colonos. Con 0 vivos el tick deja de avanzar.
 - ✅ **Hecho en la simulación (2026-12-18).** Carta mala "Murió X" con la causa y quiénes lo lloran; `PersonCard.death` con "Murió de hambre el día N de …" (personas formato 2); carta amenaza "Fin de un capítulo" con 0 vivos. **Falta la interfaz:** mostrar `death` en la ficha y ocultar Ordenar y Reclutar.
 - ✅ **Parte del cliente hecha (2026-12-18).** La ficha de un muerto oculta Ordenar y Reclutar y dice "Murió de hambre, día 8 de primavera, año 1" (causa tomada de los hechos `death` del núcleo). Con 0 vivos el worker pausa y aparece "Fin de un capítulo" con las causas, la crónica y los botones "Otra colonia en esta montaña" (misma semilla) y "Otra montaña". La carta de muerte la agrega otro agente en el núcleo.
+- **Reverificación fase 2, P3 (2026-12-18):** la ficha del muerto ya no muestra barra de ánimo ni estrés ni "Nada en particular": la barra queda solo con "🪦 Murió de …" y la pestaña Ánimo, solo con la frase de la muerte.
 - **Interfaz (2026-12-18):** la ficha del muerto muestra `PersonCard.death` ("🪦 Murió de …" en la barra de ánimo y el texto con la fecha en la pestaña Ánimo); Ordenar y Reclutar siguen ocultos. La muerte nueva queda en Pendientes hasta abrir su ficha.
 
 ### REV2-06 · Nombres con mayúscula en las cartas · P1 · S
@@ -326,6 +327,7 @@ Tareas de `docs/revisiones/fase-2-jugabilidad.md` (revisión de jugabilidad del 
 ### REV2-12 · "Seleccionar" sin cortarse · P2 · S
 - La etiqueta "Seleccionar" se sale de su botón en 384 px. Cambiarla por un texto más corto ("Elegir") o ajustar su tamaño (`index.html`, `style.css`).
 - **CA:** en 384×832 ningún botón de `#tools` tiene `scrollWidth > clientWidth`.
+- ✅ **Hecho (2026-12-18).** La herramienta se llama "👆 Elegir" (y la pista `pista_tocar_colono` dice "Con 👆 Elegir…"). Comprobado con Playwright en 384×832, Pixel 7 y 832×384: ningún botón de `#tools` desborda.
 
 ## Fase 3: caza, fuego y piedra
 
@@ -364,43 +366,55 @@ La simulación está hecha (`src/core/lore`, decisión en `docs/decisiones.md`).
 ### F3-TRAD-01 · Relatos en la ficha · P1 · S
 - Pestaña o sección "Relatos" en la ficha del enano: título, etapa ("Fiel", "Exagerado", "Confuso", "Mito") con un ícono por tono (orgullo, miedo, pena, asombro) y el texto de su versión al tocar. Arriba, `beliefOf(...).etiqueta` ("Cree en Rigro").
 - **CA:** a 384 px, una ficha con 8 relatos muestra los títulos sin cortar y el texto completo en 1 toque. Un enano que no sabe relatos muestra "No sabe relatos todavía".
+- ✅ **Hecho (2026-12-18).** Pestaña **Relatos** en la ficha: arriba la creencia (`beliefOf`, "🗿 Cree en Krubil · devoción 71"), después cada relato plegable (`<details>`, 48 px) con ícono y palabra de tono, título y etapa con forma (● Fiel, ◐ Exagerado, ◌ Confuso, ✶ Mito); al tocar, su versión, tono, fidelidad y a quién se atribuye. Sin relatos: "No sabe relatos todavía". Viajan en `PersonMsg.stories/belief` (solo con la ficha abierta). Los relatos abiertos no se cierran con el refresco.
 
 ### F3-TRAD-02 · Menú "Tradición" · P1 · M
 - En el menú, junto a la Crónica: lista de relatos vivos (`traditionView`) ordenados por cuántos los saben, con "Lo saben N", la etapa, "Enseña: Valora el trabajo duro" si `ensena`, y una marca de "En peligro" (`enPeligro`). Al final, "Relatos perdidos: N" con los últimos títulos.
 - **CA:** con Playwright, en una partida de 30 días, el menú muestra al menos los 3 mitos de origen y un relato con la marca "En peligro" cuando solo lo sabe un enano.
+- ✅ **Hecho (2026-12-18).** Menú → **📜 Tradición** (consulta `query: "tradition"`, se repide cada 3 s con el panel abierto): resumen "N vivos · ⚠ M en peligro", relatos por cuántos los saben con "lo saben N · año A", etapa, "Enseña: …", marca "⚠ en peligro" con borde ámbar, y al final "Relatos perdidos: N" con los últimos títulos.
 
 ### F3-TRAD-03 · Panteón · P1 · M
 - Pantalla "Espíritus" (`pantheonView`): una tarjeta por espíritu con nombre, epíteto, esferas, forma, mito, temperamento, estado ("Enojado"…"Complacido") como barra con color y forma (no solo color), cuántos creen en él y la última señal. Arriba, creyentes y escépticos.
 - **CA:** a 384 px caben las tres tarjetas con 1 desplazamiento como máximo; el estado se distingue en escala de grises.
+- ✅ **Hecho (2026-12-18).** Menú → **🗿 Espíritus** (`query: "pantheon"`): creyentes y escépticos arriba; una tarjeta por espíritu con nombre, epíteto, forma, esferas, favor como marcador sobre una barra (−100..100) con forma y palabra (▼▼ Enojado … ▲▲ Complacido), cuántos lo veneran, temperamento, última señal y "Mito y carácter" plegado. A 384 px las tres caben con un desplazamiento (827 px de contenido en 656 visibles).
 
 ### F3-TRAD-04 · Señales visibles · P2 · S
 - Cuando un evento se lee como señal (registro "Los devotos ven aquí la mano de X."), la carta del evento muestra una línea extra "Los devotos lo leen como una señal de X" bajo "¿Por qué?". Hace falta que el núcleo agregue el espíritu a la carta (p. ej. `card.spirit`); hoy solo está en el registro y en `pantheonView().espiritus[i].ultimaSenal`.
 - **CA:** tras un temblor, la carta nombra al espíritu de la montaña de esa partida.
+- ✅ **Hecho (2026-12-18), sin tocar el núcleo.** El worker agrega `spirit` a la carta (`UICard` en `protocol.ts`) si un espíritu tiene `ue === card.source` y `ut === card.tick` (la señal se anota en el mismo tick que la carta). La carta muestra "🗿 Los devotos lo leen como una señal de X." bajo "¿Por qué?" (o "Sería una señal de X, pero hoy nadie en la colonia cree en los espíritus."). Comprobado con «Setas tras la lluvia».
 
 ### F3-TRAD-05 · Pistas de tradición · P2 · S
 - Pistas nuevas en `src/content/hints.ts`: la primera vez que aparece una carta de relato ("Los relatos que cuentan tus enanos están en Menú › Tradición") y la primera de un espíritu ("Los espíritus son lo que creen tus enanos: Menú › Espíritus"). Requieren momentos nuevos en `MOMENTOS` o condiciones `relatos`/`espiritu`.
 - **CA:** cada pista sale una sola vez y se puede silenciar con "ya sé esto".
+- ✅ **Hecho (2026-12-18).** Momentos `primer_relato` (primera carta `tradicion_*`) y `primera_senal` (carta con espíritu o `espiritu_*`), tema nuevo `tradicion`, ancla nueva `menu` (botón ☰).
 
 ## Fase 3: vida
+
+Interfaz hecha el 2026-12-18 (salvo F3-VIDA-05). Además: el pronóstico del invierno (`winterOutlookOf`) va en `SlowInfo.winter`; el HUD muestra "❄8/15" junto a la comida solo cuando no alcanza (desde el verano) y el Almacén da la cuenta entera (pista `pista_cuenta_invierno`).
 
 La simulación está hecha (`src/core/people/life.ts` y la sección "Vida" de `people.ts`; decisión en `docs/decisiones.md`). Faltan las pantallas. Todo viaja en `PersonCard` (campos opcionales) y en `People.growthStatus()`.
 
 ### F3-VIDA-01 · Etapa, linaje y embarazo en la ficha · P1 · S
 - Debajo del nombre: edad con la etapa ("12 años · Adulta") y `stage.text` en gris. Sección "Familia": `lineage.text`, con padres e hijos como enlaces que abren su ficha (los difuntos con †), y la generación. `pregnancy.text` si hay embarazo, y `inherited` como una línea "Heredó: …".
 - **CA:** a 384 px, la ficha de un niño con padres vivos muestra etapa y padres sin desplazar; tocar a un padre abre su ficha en 1 toque.
+- ✅ **Hecho (2026-12-18).** Cabecera: "10 años · Niña · tarea" (🤰 si espera un hijo). La pestaña Relaciones pasa a **Familia**: etapa y qué puede hacer, embarazo, Padres / Pareja / Hijos como enlaces (`PersonMsg.kin`, persona → colono; difuntos con †), generación, "Heredó: …" y debajo las demás relaciones. A los niños no se les ofrece Ordenar ni Reclutar. Comprobado con Playwright: la ficha de una niña muestra etapa y padres sin desplazar y tocar a la madre abre su ficha.
 
 ### F3-VIDA-02 · Niños en el mapa y en la lista · P1 · S
 - Dibujar a los niños más pequeños (escala 0,7) y, en la lista de enanos, separarlos ("Niños (3)") sin botones de prioridad ni de reclutar: no trabajan (los de 6 a 11 solo recolectan) y `draft` no tiene efecto con ellos. Tarea: "Jugando y aprendiendo" o "Siguiendo a los mayores".
 - **CA:** en una partida con niños, la lista no ofrece reclutar a un niño y el mapa los distingue sin leer texto.
+- ✅ **Hecho (2026-12-18).** La etapa viaja en la foto: bits `FLAG_CHILD` y `FLAG_ELDER` de `A_FLAGS` y `stage`/`age` en `ColonistSummary` (`protocol.ts`, `worker.ts`, desde `PeopleAPI.lifeStage`). **Mapa:** en vez de escalar a 0,7 (rompería la escala entera de píxeles), los niños tienen su propio sprite de 12×12 (`src/art/dwarf.ts`, opción `stage`): 7 px de alto en vez de 11, cabeza grande, sin barba y con gorrito del color de su sombrero; sombra de contacto más chica, ícono de estado más bajo y, en zoom lejano, un punto más chico. Nunca llevan casco ni escudo. Los ancianos tienen pelo y barba canosos (no se nota en quien ya era rubio claro). Se ven en `art.html` → "Etapas de la vida" (con versión en gris). **Lista:** con niños se agrupa en "Adultos (N)", "Niños (N)" (con una nota: juegan y aprenden, no se reclutan ni se ordenan) y "Muertos (N)"; cada fila dice la edad ("7 años · Jugando y aprendiendo", "82 años · mayor · …"). La tabla de Trabajo no muestra a los niños y lo aclara al pie. Comprobado con Playwright (Pixel 7, 384×832 y 832×384) sobre una partida con 3 niños, un anciano y un muerto: la ficha de una niña no ofrece Ordenar ni Reclutar y en la captura del mapa (también en gris) los niños se distinguen por tamaño. Prueba en `art.test.ts`.
 
 ### F3-VIDA-03 · Crecimiento de la colonia · P1 · S
 - En la hoja de reservas: "Familias: lugar para N (vivos M)" con `growthStatus().housing` y, si `reason` no es null, la causa en ámbar ("No queda lugar para más familias: hay que excavar más salas."). Con histéresis, como la alerta de comida.
 - **CA:** con la colonia en el cupo, la hoja muestra la causa; al excavar 8 casillas bajo tierra, sube el cupo en 1.
+- ✅ **Hecho (2026-12-18).** Almacén → **Familias**: "Lugar para N (vivos M)" y, con `reason`, "⚠ Crecimiento frenado: …" en ámbar; con poco lugar, cómo se gana (1 por cada 8 casillas). Un aviso único al pasar de "crece" a "frenado" (se rearma con lugar y comida). `SlowInfo.growth`, recalculado cada 50 ticks (recorre el mapa).
 
 ### F3-VIDA-04 · Sonido y efectos de nacimiento y muerte de vejez · P2 · S
 - Hoy no hay `SimEvent` para nacimientos (solo la carta y el registro). Agregar `{ type: "birth"; person }` en `sim.ts` (lo dispara `giveBirth`) y un sonido suave; la muerte de vejez ya emite `death` con `cause: "vejez"` y debería sonar distinto de una muerte mala.
 - **CA:** nacer y morir de viejo suenan distinto de un derrumbe o una muerte de hambre.
+- ✅ **Hecho (2026-12-18).** `GameEvent` `birth` (del `SimEvent`) → efecto `birth` (arpegio suave, destello cálido, chispas y 👶, subtítulo) y `death` con causa "vejez" → `death.old` (campana en mayor, sin sacudida ni destello negro). Los nacimientos entran en Menú → Crónica ("👶 Nació …, hija de … Generación N del clan."): el worker los arma desde `born`/`mother`/`father`/`gen` de People al pedir la crónica. Pista `pista_nacimiento`.
 
 ### F3-VIDA-05 · Árbol familiar en la crónica · P2 · M
 - Vista simple de linaje (padres → persona → hijos, sin árbol completo) desde `lineage(id)`, para la crónica de la fase 6.
 - **CA:** desde un fundador se llega a un tataranieto en ≤ 4 toques.
+- 🟡 **En parte (2026-12-18).** La pestaña Familia ya navega padres ↔ hijos con un toque cada uno (de un fundador a un tataranieto en 4 toques), pero solo para quien tiene colono detallado (N0); falta la vista de linaje en la crónica para difuntos lejanos y N1.

@@ -79,6 +79,29 @@ export const F = {
 } as const;
 export const NUM_FACETS = FACETS.length;
 
+/**
+ * Rasgos visibles como máximo por persona (REV-P2): con más, la ficha se vuelve una lista que no se lee
+ * en 384 px. Los que sobran se suavizan hasta quedar apenas dentro de lo neutro (siguen pesando un poco).
+ */
+export const MAX_SHOWN_TRAITS = 5;
+/**
+ * Pares de rasgos extremos que se contradicen en una misma ficha (p. ej. "Colérico" e "Imperturbable").
+ * Cada entrada: [rasgo, lado, rasgo, lado], con lado 1 = alto y -1 = bajo. Si aparecen los dos, el menos
+ * marcado se lleva hacia lo neutro.
+ */
+export const FACET_CONFLICTS: readonly (readonly [number, 1 | -1, number, 1 | -1])[] = [
+  [F.colera, 1, F.templanza, 1], // Colérico / Contenido
+  [F.colera, 1, F.ansiedad, -1], // Colérico / Imperturbable
+  [F.colera, -1, F.templanza, -1], // Sereno / Impulsivo
+  [F.ansiedad, 1, F.valentia, 1], // Ansioso / Valiente
+  [F.ansiedad, -1, F.valentia, -1], // Imperturbable / Temeroso
+  [F.ansiedad, -1, F.resiliencia, -1], // Imperturbable / Vulnerable
+  [F.alegria, -1, F.humor, 1], // Sombrío / Bromista
+  [F.paciencia, 1, F.templanza, -1], // Paciente / Impulsivo
+  [F.valentia, -1, F.aventura, 1], // Temeroso / Aventurero
+  [F.laboriosidad, -1, F.energia, 1], // Perezoso / Enérgico
+];
+
 // ---------------------------------------------------------------------------------------------
 // Valores (-50..50). Se muestran los de |v| >= VALUE_SHOWN. Cada colonia tiene una cultura
 // (valores medios) y cada enano se aparta de ella.

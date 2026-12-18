@@ -325,3 +325,36 @@ describe("escala", () => {
     expect((performance.now() - t0) / 8).toBeLessThan(60);
   });
 });
+
+describe("relatos repetidos y creyentes iniciales (hallazgos de la interfaz)", () => {
+  it("cinco derrumbes no llenan la tradición de «¡Derrumbe!»: títulos distintos y los repetidos se funden", () => {
+    const { sim, lore } = colony(5);
+    const ctx = eventsOf(sim)!.ctx;
+    for (let k = 0; k < 5; k++) {
+      sim.tick += 20 * TICKS_PER_DAY;
+      ctx.metrics.refresh(true);
+      chronicle(ctx, `Se derrumbó la sala grande; sacaron a ${sim.names[k]} de entre las piedras, con heridas.`, 3, "subsuelo_derrumbe", [k]);
+    }
+    const derr = lore.st.stories.filter((s) => s.e === "subsuelo_derrumbe");
+    expect(derr.length).toBe(2);
+    expect(new Set(derr.map((s) => s.ti)).size).toBe(2);
+    expect(derr[1].ti).toMatch(/^¡Derrumbe! \(.+, año \d+\)$/);
+    // Los textos no dicen que alguien murió o quedó enterrado.
+    for (const s of derr) expect(s.x).not.toMatch(/quedó bajo|murió/);
+  });
+
+  it("un clan con fe neutra o alta empieza con algunos creyentes", () => {
+    let withBelievers = 0;
+    let neutral = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const { sim, lore, people } = colony(seed, 7);
+      if (people.culture[V.fe] < -5) continue;
+      neutral++;
+      let b = 0;
+      for (let p = 0; p < 7; p++) if (lore.believer(p)) b++;
+      if (b > 0) withBelievers++;
+      void sim;
+    }
+    expect(withBelievers).toBe(neutral);
+  });
+});

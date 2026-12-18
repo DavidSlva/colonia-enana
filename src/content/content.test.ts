@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SKILLS } from "../core/people/api";
 import { FACETS, FEARS } from "../core/people/data";
-import { DUREZAS, RITMOS } from "./director";
+import { AFINIDAD, DUREZAS, RITMOS } from "./director";
+import { TEMPERAMENTOS } from "./tradicion";
 import { EVENTOS_ERA1 } from "./events-era1";
 import { METAS_ERA1 } from "./goals";
 import { PISTAS } from "./hints";
@@ -130,6 +131,15 @@ describe("contenido: eventos de la era 1", () => {
       errs.push(...lengthError(e.cronica, LIMITES.cronica, `${w} crónica`));
       for (const [k, t] of [["título", e.titulo], ["texto", e.texto], ["causa", e.causa], ["crónica", e.cronica]] as const)
         errs.push(...variableErrors(t, roles, `${w} ${k}`));
+      const pv = e.primeraVez;
+      if (pv) {
+        if (pv.titulo) errs.push(...lengthError(pv.titulo, LIMITES.titulo, `${w} título (primera vez)`), ...variableErrors(pv.titulo, roles, `${w} título 1.ª`));
+        if (pv.texto) errs.push(...lengthError(pv.texto, LIMITES.texto, `${w} texto (primera vez)`), ...variableErrors(pv.texto, roles, `${w} texto 1.ª`));
+        if (pv.cronica) errs.push(...lengthError(pv.cronica, LIMITES.cronica, `${w} crónica (primera vez)`), ...variableErrors(pv.cronica, roles, `${w} crónica 1.ª`));
+      }
+      // Lo que se repite no dice "primera": eso va en primeraVez (REV-P2).
+      if (e.enfriamiento > 0 && !e.condiciones.some((c) => "noOcurrio" in c && c.dias === undefined && c.noOcurrio === e.id))
+        for (const t of [e.titulo, e.texto, e.cronica]) if (/\bprimer[ao]?\b/i.test(t) && !/primero/i.test(t)) errs.push(`${w}: dice «primera» y se repite: «${t}»`);
       for (const [i, o] of (e.opciones ?? []).entries()) {
         errs.push(...lengthError(o.texto, LIMITES.opcion, `${w} opción ${i}`));
         errs.push(...lengthError(o.resultado, LIMITES.resultado, `${w} resultado ${i}`));
@@ -250,5 +260,25 @@ describe("contenido: tradición oral y espíritus", () => {
     expect(errs).toEqual([]);
     expect(EVENTOS_ERA1.filter((e) => e.condiciones.some((c) => "relatos" in c)).length).toBeGreaterThanOrEqual(5);
     expect(EVENTOS_ERA1.filter((e) => e.id.startsWith("espiritu_")).length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe("afinidades del director (cultura, gente y espíritus)", () => {
+  it("usan plantillas, valores, rasgos y temperamentos que existen", () => {
+    const errs: string[] = [];
+    const ids = new Set(EVENTOS_ERA1.map((e) => e.id));
+    const values = new Set(VALUES.map((v) => v.id));
+    const facets = new Set(FACETS.map((f) => f.id));
+    const tempers = new Set<string>(TEMPERAMENTOS.map((t) => t.id));
+    for (const [id, af] of Object.entries(AFINIDAD)) {
+      if (!ids.has(id)) errs.push(`${id}: no es una plantilla`);
+      for (const v of Object.keys(af.valores ?? {})) if (!values.has(v)) errs.push(`${id}: valor ${v}`);
+      for (const f of Object.keys(af.rasgos ?? {})) if (!facets.has(f)) errs.push(`${id}: rasgo ${f}`);
+      if (af.temperamento && !tempers.has(af.temperamento)) errs.push(`${id}: temperamento ${af.temperamento}`);
+    }
+    expect(errs).toEqual([]);
+    // La mayoría de lo que hace la gente tiene afinidad (si no, todas las colonias se parecen).
+    const human = EVENTOS_ERA1.filter((e) => /^(personal|social|tradicion|espiritu|arrebato)_/.test(e.id));
+    expect(human.filter((e) => AFINIDAD[e.id]).length).toBeGreaterThanOrEqual(Math.floor(human.length * 0.7));
   });
 });

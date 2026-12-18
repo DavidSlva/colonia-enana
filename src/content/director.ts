@@ -161,3 +161,93 @@ export const DIRECTOR_PRESETS = {
   /** Ánimo medio bajo el cual se suprimen eventos personales y sociales malos (evita espirales). */
   animoEspiral: -25,
 } as const;
+
+// ---------------------------------------------------------------------------------------------
+// Variedad (fase 3): que cada colonia reciba SUS eventos. Decisión en docs/decisiones.md,
+// "Director v2: eventos según la cultura, la gente y la semilla".
+// ---------------------------------------------------------------------------------------------
+
+/** Afinidad de una plantilla con el clan: multiplica su peso en el sorteo. */
+export interface Afinidad {
+  /** Valor de la cultura del clan (id de VALUES, −40..40) → peso (−2..2): + si el clan lo valora, − si lo desprecia. */
+  valores?: Readonly<Record<string, number>>;
+  /** Rasgo (id de FACETS) → peso: + si abunda gente con el rasgo alto, − si abunda el bajo. */
+  rasgos?: Readonly<Record<string, number>>;
+  /** Más probable cuantos más creyentes hay (de ×0,5 sin creyentes a ×2 con todos). */
+  fe?: boolean;
+  /** Más probable (×1,5) si algún espíritu de la colonia tiene este temperamento. */
+  temperamento?: "generoso" | "celoso" | "caprichoso";
+}
+
+/**
+ * Afinidades por plantilla. Los peligros físicos (derrumbe, crecida, aire viciado, temblor, helada, rayo)
+ * no tienen: los decide el mapa y su causa, no lo que el clan cree. Ids que falten = sin afinidad.
+ */
+export const AFINIDAD: Readonly<Record<string, Afinidad>> = {
+  personal_figura_tallada: { valores: { artesania: 2 }, rasgos: { estetica: 1, paciencia: 1 } },
+  personal_pesadilla: { rasgos: { ansiedad: 2, imaginacion: 1 } },
+  personal_amistad_de_pico: { valores: { paz: 1, trabajo: 1 }, rasgos: { sociabilidad: 1, cortesia: 1 } },
+  personal_rencilla: { valores: { paz: -2, ley: -1 }, rasgos: { colera: 2, templanza: -1, generosidad: -1 } },
+  personal_extrana_el_cielo: { valores: { naturaleza: 1 }, rasgos: { aventura: -1 } },
+  personal_canto_de_trabajo: { valores: { trabajo: 1, tradicion: 1 }, rasgos: { alegria: 2, humor: 1 } },
+  personal_preguntas_sin_fin: { valores: { saber: 2, familia: 1 }, rasgos: { curiosidad: 2 } },
+  natural_otono_generoso: { valores: { naturaleza: 1 } },
+  natural_bandada: { valores: { naturaleza: 2 }, rasgos: { curiosidad: 1 } },
+  subsuelo_veta_brillante: { valores: { riqueza: 2, trabajo: 1 } },
+  subsuelo_eco_hueco: { rasgos: { curiosidad: 1, aventura: 1 } },
+  subsuelo_caverna_hallada: { rasgos: { aventura: 2 } },
+  subsuelo_huesos_de_piedra: { valores: { saber: 1, fe: 1 }, rasgos: { curiosidad: 1 } },
+  subsuelo_geoda: { valores: { riqueza: 1, artesania: 1 }, rasgos: { estetica: 1 } },
+  subsuelo_rio_oscuro: { valores: { naturaleza: 1 }, rasgos: { aventura: 1 } },
+  subsuelo_hongos_de_luz: { valores: { naturaleza: 1 }, rasgos: { estetica: 1 } },
+  social_reparto_escaso: { valores: { ley: 1, familia: 1 }, rasgos: { generosidad: -1 } },
+  social_noche_de_cuentos: { valores: { tradicion: 2, familia: 1 }, rasgos: { sociabilidad: 1, humor: 1 } },
+  social_pico_disputado: { valores: { riqueza: 1, paz: -1 }, rasgos: { terquedad: 2, vanidad: 1 } },
+  social_consejo_del_rumbo: { valores: { ley: 1, tradicion: 1 } },
+  social_forastero: { valores: { paz: 1, familia: 1 }, rasgos: { confianza: 1, generosidad: 1 } },
+  social_migrantes: { valores: { familia: 1, paz: 1 }, rasgos: { confianza: 1 } },
+  arrebato_inicio: { valores: { artesania: 2 }, rasgos: { imaginacion: 2 } },
+  arrebato_vision: { valores: { artesania: 1, fe: 1 }, rasgos: { imaginacion: 1 }, fe: true },
+  tradicion_relato_al_fuego: { valores: { tradicion: 2 }, rasgos: { sociabilidad: 1 } },
+  tradicion_dos_versiones: { valores: { tradicion: 1, saber: 1 }, rasgos: { terquedad: 1, confianza: -1 } },
+  tradicion_relato_en_peligro: { valores: { tradicion: 2 } },
+  tradicion_cancion_de_hazana: { valores: { tradicion: 1, artesania: 1 }, rasgos: { vanidad: 1, alegria: 1 } },
+  tradicion_miedo_heredado: { valores: { tradicion: 1 }, rasgos: { valentia: -2, ansiedad: 1 } },
+  espiritu_ofrenda_pedida: { valores: { fe: 2 }, fe: true },
+  espiritu_enojo: { valores: { fe: 1 }, rasgos: { ansiedad: 1 }, fe: true, temperamento: "celoso" },
+  espiritu_buenas_senales: { valores: { fe: 1 }, fe: true, temperamento: "generoso" },
+  espiritu_sueno_revelado: { valores: { fe: 1 }, rasgos: { imaginacion: 1 }, fe: true, temperamento: "caprichoso" },
+  espiritu_burla: { valores: { fe: -2 }, rasgos: { humor: 1, piedad: -1 } },
+  espiritu_primer_altar: { valores: { fe: 2, tradicion: 1 }, fe: true },
+  espiritu_rito_difuntos: { valores: { fe: 1, tradicion: 1, familia: 1 }, fe: true },
+};
+
+/** Constantes del sorteo con variedad (todo en %, enteros). */
+export const VARIEDAD = {
+  pctPorPuntoValor: 4,
+  /** Cada punto de (% de gente con el rasgo alto − % con el bajo) × peso suma este % (en décimas). */
+  decimasPorPuntoRasgo: 15,
+  /** Límites del multiplicador de cultura y del de rasgos. */
+  multMin: 40,
+  multMax: 250,
+  /**
+   * Sabor de la semilla: cada plantilla recibe uno de estos % fijos según la semilla (sin guardarse). Las que
+   * tienen afinidad (lo que hace la gente) varían mucho: cada clan tiene costumbres que casi no se ven en otro.
+   * Las demás (peligros y hallazgos del mapa), poco: las decide el mundo.
+   */
+  sabores: [5, 15, 40, 100, 180, 300, 500],
+  saboresMundo: [60, 80, 100, 125, 160],
+  /** Cultura: cada punto de (valor × peso) suma este % (un valor de ±35 con peso 1 → ×2,4 o ×0,4). */
+  /**
+   * Peso de "nada de esta gravedad" en cada sorteo (un evento de peso 2 con todo neutro pesa 200): lo ajeno al
+   * clan (afinidad o sabor bajos) casi no sale aunque sea lo único posible; el director prueba la gravedad
+   * siguiente, más leve.
+   */
+  pesoNada: 400,
+  /** Novedad: una plantilla que nunca salió pesa este %. */
+  primeraVez: 100,
+  /** Después: base + por día desde la última vez, entre el mínimo y el máximo (rota las plantillas). */
+  novedadBase: 40,
+  novedadPorDia: 3,
+  novedadMax: 130,
+} as const;

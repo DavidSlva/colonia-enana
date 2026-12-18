@@ -19,6 +19,29 @@ import { Sim } from "./sim";
 import { Activity, Agents, Tier } from "./agents";
 
 export const SAVE_VERSION = 3;
+
+/** Mensaje para el jugador cuando una partida no se puede leer (REV-P2: nada de "Unterminated string in JSON…"). */
+export const DAMAGED_SAVE = "El archivo está dañado o incompleto.";
+
+/**
+ * Error al cargar una partida: `message` es una frase simple para mostrar tal cual en la pantalla; el detalle
+ * técnico (para depurar) queda en `detail`.
+ */
+export class LoadError extends Error {
+  constructor(
+    message: string,
+    readonly detail = "",
+  ) {
+    super(message);
+    this.name = "LoadError";
+  }
+}
+
+/** Convierte cualquier error de lectura en un LoadError con mensaje simple (los LoadError pasan tal cual). */
+export function friendlyLoadError(err: unknown): LoadError {
+  if (err instanceof LoadError) return err;
+  return new LoadError(DAMAGED_SAVE, err instanceof Error ? err.message : String(err));
+}
 const MAGIC = 0x414e4543; // "CENA" en little-endian
 
 export interface SaveHeader {
@@ -83,11 +106,11 @@ export function saveSim(sim: Sim): ArrayBuffer {
 
 /** Lee solo la cabecera (para validar antes de crear la simulación). Lanza Error si no es una partida válida. */
 export function readHeader(buf: ArrayBuffer): SaveHeader {
-  if (buf.byteLength < HEADER_BYTES) throw new Error("El archivo no es una partida de Colonia Enana.");
+  if (buf.byteLength < HEADER_BYTES) throw new LoadError("El archivo no es una partida de Colonia Enana.");
   const dv = new DataView(buf);
-  if (dv.getUint32(0, true) !== MAGIC) throw new Error("El archivo no es una partida de Colonia Enana.");
+  if (dv.getUint32(0, true) !== MAGIC) throw new LoadError("El archivo no es una partida de Colonia Enana.");
   const version = dv.getUint32(4, true);
-  if (version !== SAVE_VERSION) throw new Error(`Partida de otra versión (${version}); esta versión del juego usa la ${SAVE_VERSION}.`);
+  if (version !== SAVE_VERSION) throw new LoadError(`La partida es de otra versión del juego (${version}); esta usa la ${SAVE_VERSION}.`);
   return {
     version,
     w: dv.getUint32(8, true),
@@ -103,6 +126,14 @@ export function readHeader(buf: ArrayBuffer): SaveHeader {
  * Llamar ANTES de registerSystems(sim), para que los sistemas vean el estado restaurado.
  */
 export function loadSim(buf: ArrayBuffer): Sim {
+  try {
+    return readSim(buf);
+  } catch (err) {
+    throw friendlyLoadError(err);
+  }
+}
+
+function readSim(buf: ArrayBuffer): Sim {
   const hd = readHeader(buf);
   const size = hd.w * hd.h * hd.d;
   const dv = new DataView(buf);
@@ -114,7 +145,7 @@ export function loadSim(buf: ArrayBuffer): Sim {
   const ore = dv.getFloat64(o + 8, true);
   const food = dv.getFloat64(o + 16, true);
   o += 24;
-  if (buf.byteLength < o + size * 2 + 8) throw new Error("Partida incompleta o dañada.");
+  if (buf.byteLength < o + size * 2 + 8) throw new LoadError(DAMAGED_SAVE);
   const tiles = u8.subarray(o, o + size);
   o += size;
   const marks = u8.subarray(o, o + size);
@@ -122,7 +153,7 @@ export function loadSim(buf: ArrayBuffer): Sim {
   const count = dv.getUint32(o, true);
   const alive = dv.getUint32(o + 4, true);
   o += 8;
-  if (buf.byteLength < o + count * AGENT_BYTES + 4) throw new Error("Partida incompleta o dañada.");
+  if (buf.byteLength < o + count * AGENT_BYTES + 4) throw new LoadError(DAMAGED_SAVE);
   const agents = new Agents(Math.max(64, count * 2));
   for (let i = 0; i < count; i++) {
     const tier = dv.getUint8(o);

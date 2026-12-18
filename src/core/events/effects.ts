@@ -159,13 +159,20 @@ export function applyEffect(ctx: EventsCtx, e: Efecto, run: EffectRun): void {
       run.vars.cantidad ??= String(r.tiles);
       break;
     }
-    case "llegaColono": {
-      const map = sim.map;
-      const spots = sim.freeSpotsNear(map.w >> 1, 1, 0, e.cantidad);
+    case "llegaColono":
+    case "llegaMigrantes": {
+      // Llegan por la ladera (borde norte). Con módulo de personas, cada uno equilibra el sexo y es adulto
+      // joven (People.newcomer); sin él, un colono cualquiera.
+      const m = ctx.metrics;
+      const n =
+        e.tipo === "llegaColono" ? e.cantidad : Math.max(1, Math.min(e.max, m.get("sin_pareja"), Math.max(1, m.get("lugar_libre"))));
+      const spots = sim.freeSpotsNear(sim.map.w >> 1, 1, 0, n);
       for (const pos of spots) {
-        sim.spawn(pos);
+        if (ctx.people) ctx.people.newcomer(pos);
+        else sim.spawn(pos);
         sim.say(`${sim.names[sim.names.length - 1]} se une a la colonia.`);
       }
+      run.vars.cantidad = String(spots.length);
       ctx.metrics.refresh(true);
       break;
     }

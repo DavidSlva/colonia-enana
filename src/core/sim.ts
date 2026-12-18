@@ -4,6 +4,7 @@ import { Rng } from "./rng";
 import { generateMap } from "./worldgen";
 import type { PeopleAPI, EventCard } from "./people/api";
 import { TICKS_PER_DAY } from "./calendar";
+import { FOUNDER_SEX } from "./people/life";
 
 /**
  * Hechos puntuales para la pantalla (sonido, vibración, efectos). Se anotan donde ocurren, salen del
@@ -154,16 +155,32 @@ export class Sim {
 
   /** Crea un colono. `given`: nombre ya elegido (recién nacidos, people/life.ts); si falta, se sortea. */
   spawn(pos: number, tier: Tier = Tier.Detailed, given?: string): number {
-    // Nombre sin repetir mientras queden combinaciones (evita dos "Olaf Musgo" en la misma colonia).
-    let name = given ?? "";
-    for (let tries = 0; tries < 20 && given === undefined; tries++) {
-      name = `${FIRST[Math.floor(this.random() * FIRST.length)]} ${LAST[Math.floor(this.random() * LAST.length)]}`;
-      if (!this.names.includes(name)) break;
-    }
+    const name = given ?? this.founderName();
     this.names.push(name);
     const id = this.agents.add(pos, this.names.length - 1, tier);
     this.people?.create(this.names.length - 1);
     return id;
+  }
+
+  /**
+   * Nombre de un fundador (o de un colono creado sin módulo de personas): un nombre de pila que nadie lleve
+   * todavía (REV-P2: nada de tres "Hilda"), del sexo que menos hay entre los nombrados, para que la expedición
+   * llegue pareja en hombres y mujeres (fase 3: si no, hay clanes sin parejas con hijos). Apellido al azar.
+   */
+  private founderName(): string {
+    const used = new Set(this.names.map((n) => n.split(" ")[0]));
+    const bySex = [0, 0];
+    for (const f of used) if (FOUNDER_SEX[f] !== undefined) bySex[FOUNDER_SEX[f]]++;
+    const want = bySex[0] === bySex[1] ? -1 : bySex[0] < bySex[1] ? 0 : 1;
+    let pool = FIRST.filter((f) => !used.has(f) && (want < 0 || FOUNDER_SEX[f] === want));
+    if (pool.length === 0) pool = FIRST.filter((f) => !used.has(f));
+    if (pool.length === 0) pool = FIRST;
+    let name = "";
+    for (let tries = 0; tries < 20; tries++) {
+      name = `${pool[Math.floor(this.random() * pool.length)]} ${LAST[Math.floor(this.random() * LAST.length)]}`;
+      if (!this.names.includes(name)) break;
+    }
+    return name;
   }
 
   /** Registra un manejador para un tipo de orden. */

@@ -33,6 +33,10 @@ import {
   ELDER_SPEED_PCT,
   FOUNDER_SEX,
   GESTATION_TICKS,
+  LONELY_MAX_AGE,
+  MIGRANT_AGE_MIN,
+  MIGRANT_AGE_SPAN,
+  MIGRANT_SURNAMES,
   MOURNING_TICKS,
   NAMES_F,
   ROMANCE_AGE_GAP,
@@ -65,6 +69,7 @@ import {
   DECAY_FROM_LEVEL,
   F,
   FACETS,
+  FACET_CONFLICTS,
   FEAR,
   FEARS,
   FOODS,
@@ -77,6 +82,7 @@ import {
   LEVEL_TITLES,
   MATERIALS,
   MAX_LEVEL,
+  MAX_SHOWN_TRAITS,
   MEMORY_REPEAT,
   MEMORY_STRONG,
   MOOD_BASE,
@@ -273,6 +279,11 @@ export class People implements PeopleAPI {
   killHook: ((agent: number, cause: string) => void) | null = null;
   /** Padres y sexo del próximo recién nacido (los lee generate durante sim.spawn). */
   private pendingBirth: { mother: number; father: number; sex: number } | null = null;
+  /** Sexo y edad del próximo recién llegado (los lee generate durante sim.spawn; ver newcomer). */
+  private pendingArrival: { sex: number; age: number } | null = null;
+  /** Caché de lonelyAdults(): tick del cálculo y resultado (por tick exacto: una partida cargada da lo mismo). */
+  private lonelyTick = -1;
+  private lonelyN = 0;
 
   /** Colono de cada persona (-1 = ninguno). Se reconstruye en cada pasada; no se guarda. */
   agentOf = new Int32Array(0);
@@ -360,6 +371,8 @@ export class People implements PeopleAPI {
 
     // Expedición de adultos de 20 a 74 años (media 47): pocos ancianos y parejas aún fértiles (fase 3).
     this.age0[p] = 20 + r.int(28) + r.int(28);
+    // Recién llegados: la edad la decidió newcomer (adultos jóvenes).
+    if (this.pendingArrival) this.age0[p] = this.pendingArrival.age;
     this.born[p] = sim.tick;
     this.dead[p] = 0;
 
@@ -370,6 +383,7 @@ export class People implements PeopleAPI {
       const f = r.int(NUM_FACETS);
       this.facet[fb + f] = r.int(2) ? 80 + r.int(18) : 3 + r.int(18);
     }
+    this.tidyTraits(p);
 
     // Valores: la cultura del clan más una desviación personal, y una convicción propia.
     const vb = p * NUM_VALUES;
@@ -414,10 +428,42 @@ export class People implements PeopleAPI {
     // Sexo: el de su nombre de pila si se conoce (fundadores), si no al azar (después de todo lo demás,
     // para no correr las tiradas anteriores).
     const known = FOUNDER_SEX[(sim.names[p] ?? "").split(" ")[0]];
-    this.sex[p] = known ?? r.int(2);
+    this.sex[p] = this.pendingArrival ? this.pendingArrival.sex : (known ?? r.int(2));
     this.stageSeen[p] = this.stageOf(p);
     // El flujo de generación ya no se necesita: se borra para no engordar las partidas.
     sim.rngs.delete(name);
+  }
+
+  /**
+   * Ficha legible (REV-P2): sin pares de rasgos que se contradicen (el menos marcado vuelve hacia lo neutro)
+   * y como mucho MAX_SHOWN_TRAITS visibles (los menos marcados quedan apenas dentro de lo neutro). Sin azar.
+   */
+  private tidyTraits(p: number): void {
+    const fb = p * NUM_FACETS;
+    const fc = this.facet;
+    const side = (f: number) => (fc[fb + f] >= TRAIT_HIGH ? 1 : fc[fb + f] <= TRAIT_LOW ? -1 : 0);
+    for (const [f1, s1, f2, s2] of FACET_CONFLICTS) {
+      if (side(f1) !== s1 || side(f2) !== s2) continue;
+      // El menos marcado (a igual distancia, el segundo) se lleva a 60/40, de su lado.
+      const soft = Math.abs(fc[fb + f1] - 50) > Math.abs(fc[fb + f2] - 50) ? f2 : f1;
+      fc[fb + soft] = side(soft) > 0 ? 60 : 40;
+    }
+    for (;;) {
+      let shown = 0;
+      let weakest = -1;
+      let wd = 101;
+      for (let f = 0; f < NUM_FACETS; f++) {
+        if (side(f) === 0) continue;
+        shown++;
+        const d = Math.abs(fc[fb + f] - 50);
+        if (d < wd) {
+          wd = d;
+          weakest = f;
+        }
+      }
+      if (shown <= MAX_SHOWN_TRAITS) return;
+      fc[fb + weakest] = side(weakest) > 0 ? TRAIT_HIGH - 5 : TRAIT_LOW + 5;
+    }
   }
 
   /** Elige una meta de vida ponderada por valores y rasgos, sin la de tipo `skip`. */
@@ -1610,6 +1656,87 @@ export class People implements PeopleAPI {
     };
   }
 
+  /** Nombres de pila de los vivos (para no repetirlos mientras se pueda). */
+  private livingFirstNames(): Set<string> {
+    const out = new Set<string>();
+    const names = this.sim.names;
+    for (let p = 0; p < this.count; p++) if (!this.dead[p] && this.livingAgent(p) >= 0) out.add((names[p] ?? "").split(" ")[0]);
+    return out;
+  }
+
+  /** ¿p y q podrían formar una pareja con hijos? Adultos sin pareja, de distinto sexo, sin parentesco y de edad parecida. */
+  private couldPair(p: number, q: number): boolean {
+    return this.sex[p] !== this.sex[q] && this.single(q) && !this.isKin(p, q) && Math.abs(this.ageOf(p) - this.ageOf(q)) <= ROMANCE_AGE_GAP;
+  }
+
+  /**
+   * Adultos de ROMANCE_MIN_AGE a LONELY_MAX_AGE, sin pareja viva, que no tienen en la colonia a nadie con quien
+   * podrían formar una familia (distinto sexo, sin pareja, sin parentesco, edad parecida). Es la causa de que una
+   * colonia chica se estanque (hermanos entre sí, todos del mismo sexo): el director la usa para los migrantes.
+   * Se calcula como mucho una vez por tick; O(solteros²) con un tope de 64 × 64 comparaciones.
+   */
+  lonelyAdults(): number {
+    const tick = this.sim.tick;
+    if (tick === this.lonelyTick) return this.lonelyN;
+    this.lonelyTick = tick;
+    const singles: number[] = [];
+    for (let p = 0; p < this.count && singles.length < 64; p++) if (this.single(p) && this.ageOf(p) <= LONELY_MAX_AGE) singles.push(p);
+    let n = 0;
+    for (const p of singles) {
+      let ok = false;
+      for (const q of singles) if (q !== p && this.couldPair(p, q)) {
+        ok = true;
+        break;
+      }
+      if (!ok) n++;
+    }
+    this.lonelyN = n;
+    return n;
+  }
+
+  /**
+   * Recién llegado (forastero o migrante del director, efectos llegaColono y llegaMigrantes). Como en Dwarf
+   * Fortress, viene de un clan vecino; a diferencia de sus olas al azar, su sexo y su edad equilibran a la
+   * colonia: es un adulto joven del sexo que más falta a los solteros sin pareja posible (y, si no hay, del
+   * que menos hay entre los adultos). Trae apellido propio y un nombre de pila que no lleva nadie vivo.
+   * Azar del flujo "personas:llegadas". Devuelve el agente.
+   */
+  newcomer(pos: number): number {
+    const sim = this.sim;
+    const ag = sim.agents;
+    const r = sim.stream("personas:llegadas");
+    // Lo que falta: por cada soltero sin pareja posible, un voto para el sexo contrario.
+    const want = [0, 0];
+    const adults = [0, 0];
+    const singles: number[] = [];
+    for (let p = 0; p < this.count; p++) {
+      if (this.livingAgent(p) < 0 || this.ageOf(p) < ROMANCE_MIN_AGE) continue;
+      adults[this.sex[p]]++;
+      if (this.single(p) && this.ageOf(p) <= LONELY_MAX_AGE && singles.length < 64) singles.push(p);
+    }
+    for (const p of singles) if (!singles.some((q) => q !== p && this.couldPair(p, q))) want[1 - this.sex[p]]++;
+    let sex: number;
+    if (want[0] !== want[1]) sex = want[0] > want[1] ? Sex.Mujer : Sex.Hombre;
+    else if (adults[0] !== adults[1]) sex = adults[0] < adults[1] ? Sex.Mujer : Sex.Hombre;
+    else sex = r.int(2);
+    const age = MIGRANT_AGE_MIN + r.int(MIGRANT_AGE_SPAN);
+    const list = sex === Sex.Mujer ? NAMES_F : NAMES_M;
+    const surname = MIGRANT_SURNAMES[r.int(MIGRANT_SURNAMES.length)];
+    const name = uniqueName(list, r.int(list.length), surname, new Set(sim.names), this.livingFirstNames());
+    let n0 = 0;
+    for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) n0++;
+    this.pendingArrival = { sex, age };
+    let a: number;
+    try {
+      a = sim.spawn(pos, n0 >= DETAIL_CAP ? Tier.Simple : Tier.Detailed, name);
+    } finally {
+      this.pendingArrival = null;
+    }
+    this.lonelyTick = -1;
+    this.agentOf[ag.nameId[a]] = a;
+    return a;
+  }
+
   /** Parto: nace un colono junto a la madre, con nombre propio, lazos de familia y carta. */
   private giveBirth(m: number, f: number, ma: number, r: Rng): void {
     const sim = this.sim;
@@ -1618,7 +1745,7 @@ export class People implements PeopleAPI {
     // Apellido: las hijas el de la madre, los hijos el del padre (si no se conoce, el de la madre).
     const surname = surnameOf(sim.names[sex === Sex.Mujer || f < 0 ? m : f] ?? "");
     const list = sex === Sex.Mujer ? NAMES_F : NAMES_M;
-    const name = uniqueName(list, r.int(list.length), surname, new Set(sim.names));
+    const name = uniqueName(list, r.int(list.length), surname, new Set(sim.names), this.livingFirstNames());
     let n0 = 0;
     for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) n0++;
     this.pendingBirth = { mother: m, father: f, sex };
@@ -1695,6 +1822,7 @@ export class People implements PeopleAPI {
       const k = r.int(NUM_FACETS);
       this.facet[fb + k] = r.int(2) ? 80 + r.int(18) : 3 + r.int(18);
     }
+    this.tidyTraits(p);
 
     // Valores: los de casa (media de los padres) con poco ruido; 1 de 5 trae una convicción propia.
     const vb = p * NUM_VALUES;

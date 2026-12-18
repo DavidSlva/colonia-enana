@@ -30,7 +30,7 @@
 import type { Sim } from "../sim";
 import { Activity, Tier } from "../agents";
 import type { Rng } from "../rng";
-import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
+import { SEASONS, TICKS_PER_DAY, TICKS_PER_YEAR, dateOf } from "../calendar";
 import { SKILLS } from "../people/api";
 import { F, N, NEED_MAX, NUM_FACETS, NUM_NEEDS, NUM_VALUES, V, VALUES } from "../people/data";
 import type { Efecto, EventoPlantilla, Esfera, Gravedad, Tono } from "../../content/types";
@@ -67,6 +67,8 @@ export const LORE_BLOB = "tradicion";
 export const LORE_PERIOD = 300;
 const LORE_OFFSET = 298;
 export const MAX_STORIES = 40;
+/** Relatos vivos como mucho por cada hecho repetido (plantilla); los siguientes se funden con el último. */
+export const MAX_SAME_EVENT = 2;
 const MAX_LOST_TITLES = 12;
 /** Devoción mínima de un creyente y máxima de un escéptico. */
 export const BELIEVER = 50;
@@ -155,7 +157,10 @@ export class Lore {
     if (!people || p < 0 || p >= people.count) return 30;
     const piety = people.facet[p * NUM_FACETS + F.piedad];
     const fe = people.value[p * NUM_VALUES + V.fe];
-    return clamp(35 + Math.trunc((piety - 50) / 2) + Math.trunc(fe / 2), 0, 100);
+    // 42 + ¾ de la piedad + ½ del valor fe (que ya trae la cultura del clan): con fe neutra, ~3 de cada 10
+    // creen; un clan devoto (fe +25), más de la mitad; uno descreído (fe −25), casi nadie (antes, con 35 + ½
+    // piedad, muchos clanes empezaban sin un solo creyente y las cartas de señales quedaban sin nadie que las leyera).
+    return clamp(45 + Math.trunc(((piety - 50) * 3) / 4) + Math.trunc(fe / 2), 0, 100);
   }
 
   devotion(p: number): number {
@@ -353,8 +358,47 @@ export class Lore {
       }
     }
     if (k.length === 0) return;
-    const ti = t ? fillTitle(this.sim, t.titulo, p) : meta!.titulo;
+    // Repetidos (el quinto derrumbe): con MAX_SAME_EVENT relatos vivos del mismo hecho, el nuevo no hace relato
+    // propio; se funde con el más reciente ("otra vez la sala grande…"), que gana testigos y vuelve a estar fresco.
+    if (t) {
+      let last: Story | null = null;
+      let same = 0;
+      for (const x of this.st.stories)
+        if (x.e === c.e && !x.m) {
+          same++;
+          last = x;
+        }
+      if (last && same >= MAX_SAME_EVENT) {
+        for (let j = 0; j < k.length; j++) {
+          const at = last.k.indexOf(k[j]);
+          if (at < 0) {
+            last.k.push(k[j]);
+            last.f.push(f[j]);
+          } else if (f[j] > last.f[at]) last.f[at] = f[j];
+        }
+        last.u = this.ctx.tick;
+        this.touch();
+        return;
+      }
+    }
+    const base = t ? fillTitle(this.sim, t.titulo.replace("{espiritu}", this.st.spirits[s]?.n ?? "los espíritus"), p) : meta!.titulo;
+    const ti = this.uniqueTitle(base, p, c.t);
     this.addStory({ e: c.e, fam: t ? t.familia : "hito", t: c.t, x: c.x, ti, to: TONOS.indexOf(to), i: c.i, s, p, k, f, m: 0 });
+  }
+
+  /**
+   * Título que no repita el de otro relato vivo ni el de uno perdido hace poco: "¡Derrumbe!", luego
+   * "¡Derrumbe! (Elva, año 3)" con el protagonista y el año; si aún se repite, con la estación.
+   */
+  private uniqueTitle(base: string, p: readonly number[], tick: number): string {
+    const taken = (x: string) => this.st.stories.some((s) => s.ti === x) || this.st.lostTitles.includes(x);
+    if (!taken(base)) return base;
+    const d = dateOf(tick);
+    const who = p.length > 0 && this.sim.names[p[0]] ? `${this.sim.names[p[0]].split(" ")[0]}, ` : "";
+    const withYear = `${base} (${who}año ${d.year})`;
+    if (!taken(withYear)) return withYear;
+    const withSeason = `${base} (${who}${SEASONS[d.season]} del año ${d.year})`;
+    return taken(withSeason) ? `${withSeason} · ${this.st.nextStory}` : withSeason;
   }
 
   private deathStories(): void {

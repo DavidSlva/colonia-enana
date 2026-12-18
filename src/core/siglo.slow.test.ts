@@ -3,8 +3,9 @@
  * (personas y vida, trabajos, recolección, huertos, fauna, caza, fuego, tallado, director de eventos,
  * encargos y tradición) en el mapa de 64×64×4 con 10 colonos, jugado por la estrategia simple de
  * src/core/testing/estrategia.ts (huerto al inicio, escalera y sala, hoguera, más huerto bajo tierra y más
- * salas cuando falta lugar). Cada semilla tarda ~45–60 s. Imprime población, comida, nacimientos y muertes
- * por causa de cada década (los números están en docs/decisiones.md, "Economía de las estaciones").
+ * salas cuando falta lugar). Cada semilla tarda ~85–150 s (la colonia llega a 34–84 enanos). Imprime población, comida, nacimientos y muertes
+ * por causa de cada década (los números están en docs/decisiones.md, "Economía de las estaciones" y
+ * "Generaciones: migrantes que equilibran al clan").
  */
 import { describe, it, expect } from "vitest";
 import { playCentury, type CenturyResult } from "./testing/estrategia";
@@ -42,6 +43,15 @@ describe("un siglo con todos los sistemas (estrategia simple)", () => {
       if (!r || r.extinctAt !== null) continue;
       const last = r.decades[r.decades.length - 1];
       if (last.alive > 0 && last.maxGen >= 1) ok++;
+    }
+    expect(ok).toBeGreaterThanOrEqual(2);
+  });
+
+  it("generación 3 o más entre los vivos a los 100 años en al menos 2 de 3 semillas (migrantes que equilibran)", () => {
+    let ok = 0;
+    for (const seed of SEEDS) {
+      const r = results.get(seed);
+      if (r && r.decades[r.decades.length - 1].maxGen >= 3) ok++;
     }
     expect(ok).toBeGreaterThanOrEqual(2);
   });

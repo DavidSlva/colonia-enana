@@ -31,8 +31,9 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
       { tipo: "animo", a: "a", etiqueta: "Talló algo propio", valor: 6, dias: 2 },
       { tipo: "animo", a: "otros", etiqueta: "Vio la figura de {a.nombre}", valor: 2, dias: 1 },
     ],
-    cronica: "{a.nombre} talló la primera figura de la colonia.",
+    cronica: "{a.nombre} talló otra figura; ya hay varias mirando desde los nichos.",
     importancia: 1,
+    primeraVez: { cronica: "{a.nombre} talló la primera figura de la colonia." },
   },
   {
     id: "personal_pesadilla",
@@ -225,8 +226,9 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     texto: "{a.nombre} empezó a marcar el ritmo de los golpes con una canción. Para la tarde, la galería entera la tararea.",
     causa: "La colonia está de buen ánimo y {a.nombre} no sabe quedarse callado.",
     efectos: [{ tipo: "animo", a: "todos", etiqueta: "Trabajó con canciones", valor: 4, dias: 1 }],
-    cronica: "Nació la canción de {a.nombre}, que se canta al cavar.",
+    cronica: "{a.nombre} le sumó versos nuevos a las canciones de la galería.",
     importancia: 1,
+    primeraVez: { cronica: "Nació la canción de {a.nombre}, que se canta al cavar." },
   },
 
   // ===========================================================================================
@@ -331,7 +333,7 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
       { tipo: "animo", a: "otros", etiqueta: "Oyó caer el techo", valor: -6, dias: 3, recuerdo: "El día del derrumbe" },
       { tipo: "encargo", id: "enc_columnas" },
     ],
-    cronica: "Se derrumbó la sala grande; {a.nombre} quedó bajo las piedras.",
+    cronica: "Se derrumbó la sala grande; sacaron a {a.nombre} de entre las piedras, con heridas.",
     importancia: 3,
   },
   {
@@ -710,6 +712,45 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
       },
     ],
     cronica: "Un forastero llegó siguiendo el humo.",
+    importancia: 2,
+  },
+  {
+    id: "social_migrantes",
+    familia: "social",
+    gravedad: "buena",
+    eras: E1,
+    peso: 4,
+    modPeso: [
+      { si: [{ m: "sin_pareja", op: ">=", v: 3 }], x: 2 },
+      { si: [{ m: "anios_con_excedente", op: ">=", v: 1 }], x: 1.5 },
+      { si: [{ m: "poblacion", op: "<=", v: 8 }], x: 2 },
+    ],
+    condiciones: [
+      { m: "dia", op: ">=", v: 20 },
+      { m: "sin_pareja", op: ">=", v: 1 },
+      { m: "lugar_libre", op: ">=", v: 2 },
+      { m: "comida", op: ">=", v: 5, porColono: true },
+      { m: "dias_sin_hambre", op: ">=", v: 10 },
+      { estacion: ["primavera", "verano"] },
+    ],
+    enfriamiento: 40,
+    costo: 0,
+    titulo: "Gente de otro clan",
+    texto: "Por el camino del valle sube un grupo de un clan vecino: su veta se agotó. Vieron el humo, saben que aquí sobra comida y preguntan si hay lugar para ellos.",
+    causa: "La colonia prospera, tiene lugar libre y hay jóvenes que no tienen con quién formar familia.",
+    opciones: [
+      {
+        texto: "Recibirlos",
+        efectos: [{ tipo: "llegaMigrantes", max: 3 }],
+        resultado: "Llegaron {cantidad} del clan vecino. Esta noche hay caras nuevas junto al fuego.",
+      },
+      {
+        texto: "Que sigan su camino",
+        efectos: [{ tipo: "animo", a: "todos", etiqueta: "Cerró la puerta a unos viajeros", valor: -2, dias: 2 }],
+        resultado: "Los viajeros siguieron valle abajo sin mirar atrás.",
+      },
+    ],
+    cronica: "Gente de un clan vecino pidió un lugar en la colonia.",
     importancia: 2,
   },
 
@@ -1153,7 +1194,7 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
         resultado: "Las piedras volvieron al montón.",
       },
     ],
-    cronica: "{a.nombre} levantó el primer altar de la colonia.",
+    cronica: "{a.nombre} apiló piedras para un altar a los espíritus.",
     importancia: 2,
   },
   {

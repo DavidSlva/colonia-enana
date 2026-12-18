@@ -1,0 +1,63 @@
+/**
+ * Variedad de eventos entre semillas (fase 3, director v2): cada colonia recibe eventos según su cultura, su
+ * gente y su semilla. 10 semillas × 60 días con la estrategia simple de src/core/testing/estrategia.ts.
+ * Antes del cambio: 22,8 plantillas distintas por semilla, Jaccard medio 0,72 y 11 plantillas en todas.
+ */
+import { describe, it, expect } from "vitest";
+import { Sim } from "../sim";
+import { registerSystems } from "../systems";
+import { TICKS_PER_DAY } from "../calendar";
+import { newStrategy, strategyDay } from "../testing/estrategia";
+import { eventsOf } from ".";
+import { TEMPLATES, seedFlavor } from "./director";
+
+const SEEDS = [1, 2, 3, 4, 5, 6, 7, 11, 2026, 99];
+const DAYS = 60;
+
+describe("variedad del director", () => {
+  it(`${SEEDS.length} semillas × ${DAYS} días: ≥ 15 plantillas por semilla y poco solapamiento`, () => {
+    const sets: Set<string>[] = [];
+    const firsts: string[] = [];
+    for (const seed of SEEDS) {
+      const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10 });
+      registerSystems(sim);
+      const s = newStrategy();
+      for (let d = 0; d < DAYS; d++) {
+        strategyDay(sim, s);
+        for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
+      }
+      const chron = eventsOf(sim)!.state.chronicle;
+      sets.push(new Set(chron.filter((c) => TEMPLATES.has(c.e)).map((c) => c.e)));
+      // Las "primeras veces" no se repiten.
+      for (const [id, frase] of [
+        ["personal_figura_tallada", "la primera figura"],
+        ["personal_canto_de_trabajo", "Nació la canción"],
+      ]) {
+        const n = chron.filter((c) => c.e === id && c.x.includes(frase)).length;
+        if (n > 1) firsts.push(`semilla ${seed}: "${frase}" ${n} veces`);
+      }
+    }
+    let jac = 0;
+    let pairs = 0;
+    for (let i = 0; i < sets.length; i++)
+      for (let j = i + 1; j < sets.length; j++) {
+        const inter = [...sets[i]].filter((x) => sets[j].has(x)).length;
+        jac += inter / new Set([...sets[i], ...sets[j]]).size;
+        pairs++;
+      }
+    const sizes = sets.map((s) => s.size);
+    const inAll = [...new Set(sets.flatMap((s) => [...s]))].filter((x) => sets.every((s) => s.has(x)));
+    console.log(`[variedad] distintas por semilla ${sizes.join(", ")}; Jaccard medio ${(jac / pairs).toFixed(2)}; en todas: ${inAll.join(", ")}`);
+    expect(firsts).toEqual([]);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(15);
+    expect(jac / pairs).toBeLessThan(0.62);
+    expect(inAll.length).toBeLessThanOrEqual(5);
+  }, 120_000);
+
+  it("el sabor de la semilla es fijo por partida y cambia entre semillas", () => {
+    const ids = [...TEMPLATES.keys()];
+    expect(ids.map((id) => seedFlavor(11, id))).toEqual(ids.map((id) => seedFlavor(11, id)));
+    const differ = ids.filter((id) => seedFlavor(11, id) !== seedFlavor(2026, id)).length;
+    expect(differ).toBeGreaterThan(ids.length / 2);
+  });
+});

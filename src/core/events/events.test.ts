@@ -85,6 +85,17 @@ const TWEAKS: Record<string, (sim: Sim) => void> = {
     lore(sim);
     for (const sp of loreOf(sim)!.st.spirits) sp.fa = 50;
   },
+  // Día 21 (verano), sin hambre hace 10 días y todos mujeres jóvenes: nadie tiene con quién formar familia.
+  social_migrantes: (sim) => {
+    sim.tick = 20 * TICKS_PER_DAY + 600;
+    eventsOf(sim)!.state.daysNoHunger = 10;
+    const people = sim.people as People;
+    for (let p = 0; p < people.count; p++) {
+      people.sex[p] = 0;
+      people.age0[p] = 25;
+      people.agentOf[p] = p; // sin pasos de simulación, persona → colono no está armado
+    }
+  },
 };
 // Tradición y espíritus (fase 3): relatos de cada tono y estado, creyentes y escépticos.
 const lore = (sim: Sim) => seedLoreScenario(sim, eventsOf(sim)!.ctx);
@@ -415,5 +426,42 @@ describe("encargos", () => {
     const b = play(a.commandLog);
     expect(goalsView(b)).toEqual(goalsView(a));
     expect(stateHash(b)).toBe(stateHash(a));
+  });
+});
+
+describe("primeras veces (REV-P2)", () => {
+  it("la figura tallada dice «primera» solo la primera vez", () => {
+    const { ev } = armed();
+    expect(ev.director.trigger("personal_figura_tallada")).toBeGreaterThan(0);
+    const first = ev.state.chronicle[ev.state.chronicle.length - 1].x;
+    expect(first).toMatch(/primera figura/);
+    expect(ev.director.trigger("personal_figura_tallada")).toBeGreaterThan(0);
+    const second = ev.state.chronicle[ev.state.chronicle.length - 1].x;
+    expect(second).not.toMatch(/primer/);
+  });
+});
+
+describe("director v2: afinidad y novedad", () => {
+  it("la cultura del clan cambia el peso: un clan que valora la tradición cuenta más relatos", () => {
+    const { ev, people } = armed();
+    const t = [...EVENTOS_ERA1].find((e) => e.id === "tradicion_relato_al_fuego")!;
+    people.culture[0] = 35; // tradición
+    const hi = ev.director.affinity(t);
+    people.culture[0] = -35;
+    const lo = ev.director.affinity(t);
+    expect(hi).toBeGreaterThan(150);
+    expect(lo).toBeLessThan(60);
+  });
+
+  it("lo que salió hace poco pesa menos y recupera su peso con los días", () => {
+    const { sim, ev } = armed();
+    const t = EVENTOS_ERA1.find((e) => e.id === "personal_figura_tallada")!;
+    const never = ev.director.novelty(t);
+    ev.state.lastFired.set(t.id, sim.tick);
+    const now = ev.director.novelty(t);
+    ev.state.lastFired.set(t.id, sim.tick - 30 * TICKS_PER_DAY);
+    const later = ev.director.novelty(t);
+    expect(now).toBeLessThan(later);
+    expect(now).toBeLessThan(never);
   });
 });

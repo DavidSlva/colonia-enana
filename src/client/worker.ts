@@ -1001,7 +1001,10 @@ function uiCard(c: EventCard): UICard {
   const out: UICard = { ...c, options: c.options.slice() };
   const l = c.source ? loreOf(sim!) : undefined;
   if (l) {
-    const sp = l.st.spirits.find((k) => k.ue === c.source && k.ut === c.tick);
+    const sp =
+      c.spiritId !== undefined
+        ? l.st.spirits[c.spiritId]
+        : l.st.spirits.find((k) => k.ue === c.source && k.ut === c.tick);
     if (sp) {
       out.spirit = sp.n;
       let believers = 0;

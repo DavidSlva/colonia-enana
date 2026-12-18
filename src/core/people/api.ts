@@ -143,4 +143,9 @@ export interface EventCard {
   cause?: string;
   /** Id de la plantilla de evento o meta que generó la carta (src/content), si aplica. */
   source?: string;
+  /**
+   * Espíritu de la roca de la carta (índice en el panteón de src/core/lore, pantheonView), si aplica: el dueño
+   * de la esfera en las cartas que son señales (SENALES) y el espíritu nombrado en las de espíritus.
+   */
+  spiritId?: number;
 }
