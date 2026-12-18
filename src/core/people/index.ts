@@ -52,6 +52,10 @@ export function installPeople(sim: Sim, opts: { data?: ArrayBuffer } = {}): Peop
     people.foundFamilies(founders);
   }
   sim.people = people;
+  // Fase 6c (PERF-MAPA-03): al cargar, la cuenta de casillas abiertas bajo tierra se arma aquí y no en el primer tick
+  // (recorre el mapa entero); después se lleva al día por páginas. En una partida nueva se arma en la primera consulta
+  // (las pruebas abren casillas a mano después de instalar).
+  if (opts.data) people.openBelow();
   const S = PEOPLE_SYSTEMS;
   sim.addSystem({ name: "personas-necesidades", ...S.needs, run: () => people.runNeeds() });
   sim.addSystem({ name: "personas-social", ...S.social, run: () => people.runSocial() });

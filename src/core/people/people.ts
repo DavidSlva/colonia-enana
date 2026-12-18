@@ -17,7 +17,7 @@ import { HechoTipo } from "../cronica/api";
 import { vistaGanchos } from "../systems/vista-ganchos";
 import type { Sim } from "../sim";
 import { Activity, Tier } from "../agents";
-import { Tile, TILE_INFO } from "../map";
+import { Tile, TILE_INFO, CHANGE_LOG_SIZE } from "../map";
 import { nameIndex, firstNameOf } from "../names";
 import type { Rng } from "../rng";
 import { TICKS_PER_DAY, TICKS_PER_YEAR, dateOf, SEASONS } from "../calendar";
@@ -229,6 +229,10 @@ export function lowerFirst(label: string, names: readonly string[]): string {
 
 /** 1 = casilla sólida (por tipo), para contar casillas caminables sin llamar a walkable(). */
 const SOLID = Uint8Array.from(TILE_INFO.map((t) => (t.solid ? 1 : 0)));
+/** Páginas de la cuenta de casillas abiertas bajo tierra (openBelow): 256 casillas seguidas. */
+const OPEN_PAGE_SHIFT = 8;
+/** Llamadas de verifyOpen (una por pasada de necesidades, cada 10 ticks) para recontar todas las páginas: un día. */
+const OPEN_VERIFY_SLICES = 120;
 function decNeed(need: Uint16Array, i: number, d: number): void {
   need[i] = need[i] > d ? need[i] - d : 0;
 }
@@ -327,6 +331,13 @@ export class People implements PeopleAPI {
   /** Caché de dugSpace(true): casillas y día de la medición. */
   private dugN = 0;
   private dugDay = -1;
+  /** Cuenta al día de openBelow(): total, versión del mapa y posición del registro de cambios, y cuenta por página. */
+  private openN = 0;
+  private openVer = -1;
+  private openSeq = 0;
+  private openPg: Uint16Array | null = null;
+  /** Próxima página que recuenta verifyOpen. */
+  private openCursor = 0;
   /** Mujeres sin embarazo por falta de comida o lugar en el día en curso (para el aviso de la estación). */
   private lifeBlocked = 0;
   private firstTick = -1;
@@ -336,6 +347,9 @@ export class People implements PeopleAPI {
   agentOf = new Int32Array(0);
   private cellHead: Int32Array;
   private cellNext = new Int32Array(0);
+  /** Celdas de `cellHead` escritas en la última pasada social (las únicas que hay que vaciar en la siguiente). */
+  private cellUsed = new Int32Array(0);
+  private cellUsedN = 0;
   private cand = new Int32Array(32);
   private bodies: number[] = [];
   private cultureReady = false;
@@ -352,7 +366,7 @@ export class People implements PeopleAPI {
     this.sim = sim;
     this.alloc(Math.max(8, capacity));
     const m = sim.map;
-    this.cellHead = new Int32Array(((m.w + 3) >> CELL_SHIFT) * ((m.h + 3) >> CELL_SHIFT) * m.d);
+    this.cellHead = new Int32Array(((m.w + 3) >> CELL_SHIFT) * ((m.h + 3) >> CELL_SHIFT) * m.d).fill(-1);
   }
 
   private alloc(n: number): void {
@@ -367,6 +381,9 @@ export class People implements PeopleAPI {
     ag.set(this.agentOf);
     this.agentOf = ag;
     this.cellNext = new Int32Array(n);
+    const used = new Int32Array(n);
+    used.set(this.cellUsed.subarray(0, this.cellUsedN)); // las celdas escritas siguen por vaciar
+    this.cellUsed = used;
     this.capacity = n;
   }
 
@@ -1032,6 +1049,11 @@ export class People implements PeopleAPI {
   /** Necesidades, ánimo, estrés y fin de crisis. Cada 10 ticks. */
   runNeeds(): void {
     this.sync();
+    // Casillas abiertas bajo tierra: al día cada 10 ticks (así el registro de cambios del mapa no se desborda entre dos
+    // días) y, de paso, se recuenta una tajada de páginas: lo escrito en `map.tiles` sin `setTile` (pruebas) se ve en
+    // menos de un día, como con el recorrido diario de antes.
+    this.openBelow();
+    this.verifyOpen();
     const ag = this.sim.agents;
     const tick = this.sim.tick;
     for (let p = 0; p < this.count; p++) {
@@ -1193,7 +1215,13 @@ export class People implements PeopleAPI {
     const ch = (m.h + 3) >> CELL_SHIFT;
     const plane = m.w * m.h;
     const head = this.cellHead;
-    head.fill(-1);
+    // Fase 6c (PERF-MAPA-03): solo se vacían las celdas que se usaron la vez anterior (la rejilla entera son 2 MB en
+    // 384 × 384 × 56). Toda celda escrita queda en `cellUsed`.
+    const used = this.cellUsed;
+    // Sin lista (la primera pasada, o una partida guardada antes de la lista), se vacía entera.
+    if (this.cellUsedN === 0) head.fill(-1);
+    else for (let k = 0; k < this.cellUsedN; k++) head[used[k]] = -1;
+    let nu = 0;
     const next = this.cellNext;
     // Rejilla de personas despiertas (cada celda queda en orden de id).
     for (let p = this.count - 1; p >= 0; p--) {
@@ -1205,9 +1233,11 @@ export class People implements PeopleAPI {
       const y = (rem / m.w) | 0;
       const x = rem - y * m.w;
       const c = (z * ch + (y >> CELL_SHIFT)) * cw + (x >> CELL_SHIFT);
+      if (head[c] < 0) used[nu++] = c;
       next[p] = head[c];
       head[c] = p;
     }
+    this.cellUsedN = nu;
     const r = this.rng;
     const cand = this.cand;
     for (let p = 0; p < this.count; p++) {
@@ -1530,15 +1560,76 @@ export class People implements PeopleAPI {
    * cambie el día (la pasada de vida escalonada lo pide 24 veces por día; recorrer el mapa cuesta).
    */
   private dugSpace(daily = false): number {
-    const m = this.sim.map;
     const day = Math.floor(this.sim.tick / TICKS_PER_DAY);
     if (daily && this.dugDay === day) return this.dugN;
+    this.dugN = this.openBelow();
+    this.dugDay = day;
+    return this.dugN;
+  }
+
+  /**
+   * Casillas no sólidas bajo la superficie (z ≥ 1), al día. Fase 6c (PERF-MAPA-03): antes se recorría el mapa entero
+   * una vez por día (13 ms en 384 × 384 × 56); ahora se lleva una cuenta por página de 256 casillas y solo se recuentan
+   * las páginas de las casillas que cambiaron de caminabilidad (`map.changeLog`, como los caminos). Si el registro se
+   * desbordó o la versión cambió por otra vía (carga), se recuenta todo. Mismo número que el recorrido entero.
+   */
+  openBelow(): number {
+    const m = this.sim.map;
+    if (this.openVer === m.version && this.openSeq === m.changeSeq) return this.openN;
+    const dv = m.version - this.openVer;
+    const ds = m.changeSeq - this.openSeq;
+    const pages = this.openPg;
+    if (this.openVer >= 0 && pages && dv > 0 && dv === ds && ds <= CHANGE_LOG_SIZE) {
+      const log = m.changeLog;
+      let n = this.openN;
+      let last = -1;
+      for (let s = m.changeSeq - ds; s < m.changeSeq; s++) {
+        const pg = log[s & (CHANGE_LOG_SIZE - 1)] >>> OPEN_PAGE_SHIFT;
+        if (pg === last) continue;
+        last = pg;
+        const c = this.countOpenPage(pg);
+        n += c - pages[pg];
+        pages[pg] = c;
+      }
+      this.openN = n;
+    } else {
+      const np = (m.size + (1 << OPEN_PAGE_SHIFT) - 1) >>> OPEN_PAGE_SHIFT;
+      const pg = (this.openPg = pages && pages.length === np ? pages : new Uint16Array(np));
+      let n = 0;
+      for (let p = 0; p < np; p++) n += pg[p] = this.countOpenPage(p);
+      this.openN = n;
+    }
+    this.openVer = m.version;
+    this.openSeq = m.changeSeq;
+    return this.openN;
+  }
+
+  /** Recuenta la siguiente tajada de páginas de openBelow (todas en OPEN_VERIFY_SLICES llamadas). */
+  private verifyOpen(): void {
+    const pages = this.openPg;
+    if (!pages) return;
+    const np = pages.length;
+    let pg = this.openCursor % np;
+    let n = this.openN;
+    for (let k = Math.ceil(np / OPEN_VERIFY_SLICES); k > 0; k--) {
+      const c = this.countOpenPage(pg);
+      n += c - pages[pg];
+      pages[pg] = c;
+      if (++pg === np) pg = 0;
+    }
+    this.openN = n;
+    this.openCursor = pg;
+  }
+
+  /** Casillas no sólidas de la página `pg` que están bajo la superficie. */
+  private countOpenPage(pg: number): number {
+    const m = this.sim.map;
     const tiles = m.tiles;
     const solid = SOLID;
+    const a = Math.max(pg << OPEN_PAGE_SHIFT, m.w * m.h);
+    const b = Math.min((pg + 1) << OPEN_PAGE_SHIFT, m.size);
     let n = 0;
-    for (let i = m.w * m.h; i < m.size; i++) if (solid[tiles[i]] === 0) n++;
-    this.dugN = n;
-    this.dugDay = day;
+    for (let i = a; i < b; i++) n += solid[tiles[i]] ^ 1;
     return n;
   }
 
@@ -1599,19 +1690,29 @@ export class People implements PeopleAPI {
     let fertileCouples = 0;
     const women: number[] = [];
     const men: number[] = [];
+    // Fase 6c (PERF-MAPA-03): con 10 000 personas esta vuelta costaba 1,4 ms cada 10 ticks. Mismo resultado, más
+    // barato: los hombres solo importan para la lista de solteros (si ya está llena, no se miran), y las condiciones
+    // baratas (edad, fertilidad) van antes de buscar la pareja.
+    const sex = this.sex;
     for (let p = 0; p < this.count; p++) {
+      const fem = sex[p] === Sex.Mujer;
+      const list = fem ? women : men;
+      if (!fem && list.length >= 64) continue;
       if (this.livingAgent(p) < 0) continue;
       const age = this.ageOf(p);
-      if (this.sex[p] === Sex.Mujer) {
-        const h = this.livingPartner(p);
-        if (h >= 0 && this.livingAgent(h) >= 0 && this.sex[h] === Sex.Hombre) {
+      let partner = -2; // −2 = sin buscar todavía
+      if (fem) {
+        const h = (partner = this.livingPartner(p));
+        if (h >= 0 && this.livingAgent(h) >= 0 && sex[h] === Sex.Hombre) {
           couples++;
           if (fertility(age, Sex.Mujer) * fertility(this.ageOf(h), Sex.Hombre) >= FAMILY_FERTILITY_PCT * 100) fertileCouples++;
         }
       }
-      if (!this.single(p) || fertility(age, this.sex[p]) < FAMILY_SINGLE_PCT) continue;
-      const list = this.sex[p] === Sex.Mujer ? women : men;
-      if (list.length < 64) list.push(p);
+      // = single(p) && fertilidad propia ≥ FAMILY_SINGLE_PCT, en el orden más barato.
+      if (list.length >= 64 || age < ROMANCE_MIN_AGE || fertility(age, sex[p]) < FAMILY_SINGLE_PCT) continue;
+      if (this.mournUntil[p] > tick) continue;
+      if ((partner === -2 ? this.livingPartner(p) : partner) >= 0) continue;
+      list.push(p);
     }
     let possible = 0;
     let pair: [number, number] | null = null;

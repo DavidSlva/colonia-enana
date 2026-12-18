@@ -99,6 +99,13 @@ export class PathFinder {
   private regOff: Int32Array;
   private regXY = new Int16Array(RMAX * 2 * 16);
   private regXYUsed = 0;
+  /**
+   * Bloques que tuvieron regiones alguna vez, en orden creciente (fase 6c, tramo 2). Solo ellos pueden tener regiones o
+   * aristas (una arista del bloque c sale de una región de c), así que el union-find y el grafo abstracto recorren esta
+   * lista y no los 32 256 bloques del marco de 384 × 384 × 56. Mismo orden: mismos ids.
+   */
+  private live = new Int32Array(64);
+  private liveN = 0;
   /** Aristas (pares de regiones) de los bordes este y sur y de las escaleras hacia abajo de cada bloque (null = ninguna aún). */
   private edges: (Int32Array | null)[];
   private edgeLen: Int32Array;
@@ -120,6 +127,9 @@ export class PathFinder {
   private dirty: Int32Array;
   /** Pila del flood fill de un bloque (índices locales). */
   private readonly local = new Int32Array(CHUNK * CHUNK);
+  /** Copia local del bloque en `buildChunk`: caminable (1/0) y región de cada casilla. */
+  private readonly localWalk = new Uint8Array(CHUNK * CHUNK);
+  private readonly localLab = new Int32Array(CHUNK * CHUNK);
   private edgeDirty: Int32Array;
   // grafo abstracto (CSR sobre índices densos), construido solo si hace falta
   private adjStart = new Int32Array(1);
@@ -290,12 +300,18 @@ export class PathFinder {
     return true;
   }
 
-  /** Flood fill de las regiones locales de un bloque. Sin reservas (salvo la primera vez que el bloque tiene regiones). */
+  /**
+   * Flood fill de las regiones locales de un bloque. Sin reservas (salvo la primera vez que el bloque tiene regiones).
+   * Fase 6c, tramo 2: se trabaja sobre una copia local del bloque (caminable y etiqueta, 256 casillas) y se escribe la
+   * región de cada casilla una sola vez al final; antes cada lectura y escritura pasaba por las páginas (40 ns por
+   * casilla: 219 bloques de una helada, 2,5 ms). Mismos ids (se numeran en el mismo orden de filas) y mismos centros.
+   */
   private buildChunk(c: number, clear = true): void {
     const m = this.map;
     const tiles = m.tiles;
     const region = this.region;
     const stack = this.local; // índices locales y = ly * CHUNK + lx
+    const lw = this.localWalk, lab = this.localLab;
     const w = m.w, h = m.h, cw = this.cw, ch = this.ch;
     const cx = c % cw;
     const rest = (c - cx) / cw;
@@ -304,38 +320,52 @@ export class PathFinder {
     const x0 = cx << CHUNK_SHIFT, y0 = cy << CHUNK_SHIFT;
     const bw = Math.min(w, x0 + CHUNK) - x0, bh = Math.min(h, y0 + CHUNK) - y0;
     const origin = (z * h + y0) * w + x0; // casilla (x0, y0, z)
-    if (clear) {
-      for (let ly = 0; ly < bh; ly++) {
-        const row = origin + ly * w;
-        for (let lx = 0; lx < bw; lx++) region.set(row + lx, -1);
+    let any = 0;
+    for (let ly = 0; ly < bh; ly++) {
+      const row = origin + ly * w;
+      const lr = ly << CHUNK_SHIFT;
+      for (let lx = 0; lx < bw; lx++) {
+        const v = WALK[tiles[row + lx]];
+        lw[lr + lx] = v;
+        lab[lr + lx] = -1;
+        any |= v;
       }
     }
     const base = c * RMAX;
     let nr = 0;
-    let xy = this.regOff[c];
-    for (let ly = 0; ly < bh; ly++) {
-      for (let lx = 0; lx < bw; lx++) {
-        const s = origin + ly * w + lx;
-        if (WALK[tiles[s]] === 0 || region.get(s) !== -1) continue;
-        const id = base + nr++;
-        region.set(s, id);
-        let sp = 0, sx = 0, sy = 0, cnt = 0;
-        stack[sp++] = (ly << CHUNK_SHIFT) | lx;
-        while (sp > 0) {
-          const li = stack[--sp];
-          const ix = li & (CHUNK - 1), iy = li >> CHUNK_SHIFT;
-          const i = origin + iy * w + ix;
-          sx += ix; sy += iy; cnt++;
-          let j: number;
-          if (ix + 1 < bw) { j = i + 1; if (WALK[tiles[j]] !== 0 && region.get(j) === -1) { region.set(j, id); stack[sp++] = li + 1; } }
-          if (ix > 0) { j = i - 1; if (WALK[tiles[j]] !== 0 && region.get(j) === -1) { region.set(j, id); stack[sp++] = li - 1; } }
-          if (iy + 1 < bh) { j = i + w; if (WALK[tiles[j]] !== 0 && region.get(j) === -1) { region.set(j, id); stack[sp++] = li + CHUNK; } }
-          if (iy > 0) { j = i - w; if (WALK[tiles[j]] !== 0 && region.get(j) === -1) { region.set(j, id); stack[sp++] = li - CHUNK; } }
+    if (any !== 0) {
+      let xy = this.regOff[c];
+      for (let ly = 0; ly < bh; ly++) {
+        for (let lx = 0; lx < bw; lx++) {
+          const l0 = (ly << CHUNK_SHIFT) | lx;
+          if (lw[l0] === 0 || lab[l0] !== -1) continue;
+          const id = base + nr++;
+          lab[l0] = id;
+          let sp = 0, sx = 0, sy = 0, cnt = 0;
+          stack[sp++] = l0;
+          while (sp > 0) {
+            const li = stack[--sp];
+            const ix = li & (CHUNK - 1), iy = li >> CHUNK_SHIFT;
+            sx += ix; sy += iy; cnt++;
+            let j: number;
+            if (ix + 1 < bw) { j = li + 1; if (lw[j] !== 0 && lab[j] === -1) { lab[j] = id; stack[sp++] = j; } }
+            if (ix > 0) { j = li - 1; if (lw[j] !== 0 && lab[j] === -1) { lab[j] = id; stack[sp++] = j; } }
+            if (iy + 1 < bh) { j = li + CHUNK; if (lw[j] !== 0 && lab[j] === -1) { lab[j] = id; stack[sp++] = j; } }
+            if (iy > 0) { j = li - CHUNK; if (lw[j] !== 0 && lab[j] === -1) { lab[j] = id; stack[sp++] = j; } }
+          }
+          if (xy < 0) xy = this.allocXY(c);
+          const k = xy + 2 * (id - base);
+          this.regXY[k] = x0 + Math.round(sx / cnt);
+          this.regXY[k + 1] = y0 + Math.round(sy / cnt);
         }
-        if (xy < 0) xy = this.allocXY(c);
-        const k = xy + 2 * (id - base);
-        this.regXY[k] = x0 + Math.round(sx / cnt);
-        this.regXY[k + 1] = y0 + Math.round(sy / cnt);
+      }
+    }
+    // Una sola escritura por casilla (las páginas de fondo no se tocan al escribir −1).
+    if (nr > 0 || clear) {
+      for (let ly = 0; ly < bh; ly++) {
+        const row = origin + ly * w;
+        const lr = ly << CHUNK_SHIFT;
+        for (let lx = 0; lx < bw; lx++) region.set(row + lx, lab[lr + lx]);
       }
     }
     this.regCount[c] = nr;
@@ -352,7 +382,25 @@ export class PathFinder {
     const o = this.regXYUsed;
     this.regXYUsed = need;
     this.regOff[c] = o;
+    this.addLive(c);
     return o;
+  }
+
+  /** Agrega el bloque c a la lista ordenada de bloques con regiones (pasa una vez por bloque, la primera vez). */
+  private addLive(c: number): void {
+    let n = this.liveN;
+    if (n === this.live.length) {
+      const l2 = new Int32Array(Math.max(64, n * 2));
+      l2.set(this.live);
+      this.live = l2;
+    }
+    const L = this.live;
+    // Casi siempre va al final (el recálculo completo recorre los bloques en orden).
+    let i = n;
+    while (i > 0 && L[i - 1] > c) i--;
+    if (i < n) L.copyWithin(i + 1, i, n);
+    L[i] = c;
+    this.liveN = n + 1;
   }
 
   /** Centro x (k = 0) o y (k = 1) de la región global r. */
@@ -427,10 +475,12 @@ export class PathFinder {
   /** Union-find sobre el grafo de regiones; numera componentes en orden de bloque y región. */
   private unionAll(): void {
     const regCount = this.regCount, denseBase = this.denseBase;
-    const nc = this.chunkCount;
-    // Índices densos: las regiones en orden de bloque y de región local (el mismo orden que los ids globales).
+    const live = this.live, nl = this.liveN;
+    // Índices densos: las regiones en orden de bloque y de región local (el mismo orden que los ids globales). Los
+    // bloques que nunca tuvieron regiones no tienen ninguna: su base no se lee.
     let R = 0;
-    for (let c = 0; c < nc; c++) {
+    for (let k = 0; k < nl; k++) {
+      const c = live[k];
       denseBase[c] = R;
       R += regCount[c];
     }
@@ -443,7 +493,8 @@ export class PathFinder {
       this.corrGen = 0;
     }
     const uf = this.uf, regComp = this.regComp, denseReg = this.denseReg;
-    for (let c = 0; c < nc; c++) {
+    for (let q = 0; q < nl; q++) {
+      const c = live[q];
       const n = regCount[c];
       if (n === 0) continue;
       const d0 = denseBase[c], r0 = c * RMAX;
@@ -452,7 +503,8 @@ export class PathFinder {
         denseReg[d0 + k] = r0 + k;
       }
     }
-    for (let c = 0; c < nc; c++) {
+    for (let q = 0; q < nl; q++) {
+      const c = live[q];
       const len = this.edgeLen[c];
       if (len === 0) continue;
       const e = this.edges[c]!;
@@ -763,7 +815,9 @@ export class PathFinder {
     const start = this.adjStart;
     start.fill(0, 0, R + 1);
     let E = 0;
-    for (let c = 0; c < this.chunkCount; c++) {
+    const live = this.live, nl = this.liveN;
+    for (let q = 0; q < nl; q++) {
+      const c = live[q];
       const len = this.edgeLen[c];
       if (len === 0) continue;
       const e = this.edges[c]!;
@@ -779,7 +833,8 @@ export class PathFinder {
     // Llenado con cursores: se reusa aParent como cursor temporal.
     const cur = this.aParent;
     for (let u = 0; u < R; u++) cur[u] = start[u];
-    for (let c = 0; c < this.chunkCount; c++) {
+    for (let q = 0; q < nl; q++) {
+      const c = live[q];
       const len = this.edgeLen[c];
       if (len === 0) continue;
       const e = this.edges[c]!;

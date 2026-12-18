@@ -126,12 +126,20 @@ describe("auditoría fase 2: huida (#10)", () => {
     expect(people.inBreak(p)).toBe(true);
     run(sim, 150);
     expect(distToGroup()).toBeGreaterThanOrEqual(d0 + FLEE_DISTANCE - 2);
-    // Termina la crisis y vuelve a donde estaba.
-    run(sim, 400);
-    expect(people.inBreak(p)).toBe(false);
+    // Termina la crisis y vuelve a donde estaba. Después, sin trabajo, deambula al azar: por eso se mira lo más cerca
+    // que llegó de su lugar tras la crisis, no dónde quedó al final (fase 6c, tramo 2: con la asignación repartida en
+    // cada tick, el paseo al azar de la semilla 3 terminaba a 4 casillas; en 30 semillas, antes y después, siempre
+    // llega a su casilla).
     const [hx, hy] = xy(sim, home);
-    const [x, y] = xy(sim, sim.agents.pos[a]);
-    expect(Math.max(Math.abs(x - hx), Math.abs(y - hy))).toBeLessThanOrEqual(3);
+    let best = Infinity;
+    for (let i = 0; i < 400; i++) {
+      run(sim, 1);
+      if (people.inBreak(p)) continue;
+      const [x, y] = xy(sim, sim.agents.pos[a]);
+      best = Math.min(best, Math.max(Math.abs(x - hx), Math.abs(y - hy)));
+    }
+    expect(people.inBreak(p)).toBe(false);
+    expect(best).toBeLessThanOrEqual(1);
   });
 });
 

@@ -64,20 +64,31 @@ export const JOB_VALIDATE_PERIOD = 10;
 export const JOB_BACKOFF_TICKS = 100;
 
 // --- Asignación ---
-export const ASSIGN_PERIOD = 5;
-/** Colonos examinados por pasada (round-robin). */
+/**
+ * Fase 6c, tramo 2 (PERF-MAPA-01): la asignación corre en cada tick con la quinta parte del trabajo de antes (antes:
+ * una pasada cada 5 ticks con 128 colonos, 16 búsquedas y 18 000 nodos). Los colonos de una ventana de ASSIGN_WINDOW
+ * ticks se reparten entre sus ticks, así que cada uno se visita tan seguido como antes; el pico de un tick con muchos
+ * ociosos baja de 18 000 nodos (más una búsqueda) a 3 600 (más una búsqueda).
+ */
+export const ASSIGN_PERIOD = 1;
+/** Ticks de la ventana en la que se examinan ASSIGN_SCAN colonos (round-robin). */
+export const ASSIGN_WINDOW = 5;
+/** Colonos examinados por ventana de ASSIGN_WINDOW ticks (round-robin). */
 export const ASSIGN_SCAN = 128;
-/** Búsquedas `nearest` como máximo por pasada. */
-export const ASSIGN_SEARCHES = 16;
+/** Búsquedas `nearest` como máximo por tick. */
+export const ASSIGN_SEARCHES = 4;
 /** Nodos máximos de cada búsqueda `nearest`. */
 export const ASSIGN_MAX_NODES = 3000;
 /**
- * Nodos expandidos como máximo por pasada de asignación (suma de todas las búsquedas). Acota el
- * pico de un tick con muchos ociosos; los que no alcanzan se atienden en la pasada siguiente.
+ * Nodos expandidos como máximo por tick (suma de todas las búsquedas). Acota el pico de un tick con muchos
+ * ociosos; los que no alcanzan se atienden en el tick siguiente.
  */
-export const ASSIGN_NODE_BUDGET = 18000;
-/** Sondeos con `reachable` (y camino completo) por pasada cuando `nearest` no encuentra nada cerca. */
-export const ASSIGN_PROBES = 1;
+export const ASSIGN_NODE_BUDGET = 3600;
+/**
+ * Sondeos con `reachable` (y camino completo) cuando `nearest` no encuentra nada cerca: uno cada
+ * ASSIGN_PROBE_EVERY ticks, y solo si el tick no gastó ya su presupuesto de nodos.
+ */
+export const ASSIGN_PROBE_EVERY = 5;
 /** Espera base de un colono que no encontró trabajo (se duplica, hasta ×8). */
 export const AGENT_BACKOFF_TICKS = 20;
 /** Probabilidad (en %) de deambular en cada visita de asignación sin trabajo. */
