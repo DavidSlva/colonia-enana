@@ -2,6 +2,7 @@
  * Hilo principal: dibuja las fotos que manda la simulación (Web Worker) y le envía las órdenes.
  * Nada de la simulación corre aquí.
  */
+import { demoHuertosAt } from "./client/huertos-demo";
 import { Mark, Tile } from "./core/map";
 import {
   BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID, handFlags,
@@ -2647,6 +2648,28 @@ if (new URLSearchParams(location.search).get("demo") === "obras") {
       tileAsked = { x, y, z };
       send({ type: "query", what: "tile", x, y, z });
     }
+  };
+}
+
+// Fase 6f: `?demo=huertos` deja en la consola demoHuertos(): diez bancales en estados distintos en el nivel 1, con la
+// cámara encima (src/client/huertos-demo.ts); verBancal(k) abre la tarjeta del bancal k (0 a 9).
+if (new URLSearchParams(location.search).get("demo") === "huertos") {
+  const at = () => (snap ? demoHuertosAt(snap.w, snap.h) : null);
+  (window as unknown as { demoHuertos: () => void }).demoHuertos = () => {
+    send({ type: "demo_huertos" });
+    const a = at();
+    if (a) {
+      goTile(a.x + 7, a.y + 2, a.z);
+      cam.tile = 40;
+    }
+  };
+  (window as unknown as { verBancal: (k: number) => void }).verBancal = (k) => {
+    const a = at();
+    if (!a) return;
+    const x = a.x + 1 + (k % 5) * 3;
+    const y = a.y + 1 + Math.floor(k / 5) * 3;
+    tileAsked = { x, y, z: a.z };
+    send({ type: "query", what: "tile", x, y, z: a.z });
   };
 }
 

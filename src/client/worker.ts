@@ -38,6 +38,7 @@ import { aguaOf } from "../core/systems/agua";
 import { vistaGanchos } from "../core/systems/vista-ganchos";
 import { obrasOf } from "../core/systems/obras";
 import { demoObras } from "./obras-demo";
+import { demoHuertos } from "./huertos-demo";
 import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
 import { TILE_INFO } from "../core/map";
@@ -779,6 +780,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       afterCommand();
       break;
     }
+    case "demo_huertos":
+      // Solo con `?demo=huertos` (main.ts): bancales en estados distintos para revisar el dibujo y la tarjeta.
+      if (!sim) break;
+      demoHuertos(sim);
+      dirty = true;
+      lastSnap = 0;
+      break;
     case "demo_obras": {
       // Solo con `?demo=obras` (main.ts): arma el caso para revisar la pantalla sin jugar días (obras-demo.ts).
       if (!sim) break;

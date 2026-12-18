@@ -129,9 +129,8 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} notó que los hongos brotan donde se tiró la comida vieja."],
     seVe: {
-      vista: "Los huertos en el mapa, con su etapa de crecimiento.",
-      donde: ["mapa"],
-      pendiente: "El semillero de esporas.",
+      vista: "Los bancales en el mapa: la cama, las cinco etapas del bollo, la maleza y las pestes en señal; el semillero de cesto en la despensa (fase 6f).",
+      donde: ["mapa", "interfaz"],
     },
   },
   {
@@ -522,7 +521,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     rare: true,
     why: ["{n} bajó a lo más hondo y volvió con un hongo que brillaba en la mano."],
     seVe: {
-      pendiente: "Multiplicador invisible (raro, +25 % huerto). Faltan los huertos que brillan azul y alumbran.",
+      vista: "Se puede sembrar luz fría (Cultivo ▾ del bancal, solo en lo hondo): hongos azules claros que se distinguen de lejos (fase 6f).",
+      donde: ["mapa", "interfaz"],
+      pendiente: "Que alumbren de verdad el bancal y su alrededor (luz propia).",
     },
   },
   // Fase 6b, agua viva (src/core/systems/agua.ts): se pesca a mano desde el principio con "Rastro y lanza"; el arpón

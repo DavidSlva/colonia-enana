@@ -67,6 +67,11 @@ export interface StrategyState {
   paths: [number, number, number, number][];
   /** Fase 6f, descuidada: nunca deja un bancal vacío (sin descanso la cama se gasta y llegan las pestes). */
   careless?: boolean;
+  /**
+   * Simple que no lee la tarjeta del lugar (playSite, decisión "El lugar aprieta"): cuenta cada bancal como si tuviera
+   * agua cerca, como contaba la estrategia simple antes de la fase 6f.
+   */
+  naive?: boolean;
 }
 
 export function newStrategy(adapted = false): StrategyState {
@@ -268,13 +273,14 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
     // vuelve a sembrar y pide más huerto.
     const days = alive > 0 ? sim.stock.food / alive : 0;
     const h = huertosOf(sim);
+    const cu = s.naive ? "agua" : true;
     if (h && days > FOOD_FULL && !s.careless) {
       // Deja vacío un bancal por día (todos los que pueda si sobra mucho), mientras lo que queda sembrado alcance
       // para comer (FARM_KEEP por enano).
-      let left = h.foodPerDay(3);
+      let left = h.foodPerDay(3, false, cu);
       for (const b of h.bancales) {
         if (b.fallow) continue;
-        const f = h.bancalFood(b, 3);
+        const f = h.bancalFood(b, 3, cu);
         if (left - f < alive * FARM_KEEP) continue;
         sim.apply({ type: "bancal", pos: b.tiles[0], crop: -1, fallow: true });
         left -= f;
@@ -283,11 +289,11 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
     } else if (h && days < FOOD_LOW) {
       // Vuelve a sembrar los que hagan falta para comer (no todos de golpe: madurarían juntos).
       const want = alive * (days < FOOD_SHORT ? FARM_TARGET_SHORT : FARM_TARGET);
-      let sown = h.foodPerDay(3);
+      let sown = h.foodPerDay(3, false, cu);
       for (const b of h.bancales) {
         if (!b.fallow || sown >= want) continue;
         sim.apply({ type: "bancal", pos: b.tiles[0], crop: -1, fallow: false });
-        sown += h.bancalFood(b, 3);
+        sown += h.bancalFood(b, 3, cu);
       }
     }
     // Lee el "¿Por qué?" del riesgo: el bancal que lleva muchas siembras seguidas descansa una (sin hambre cerca).
@@ -296,7 +302,7 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
         if (!b.fallow && b.stage === 0 && b.same >= REST_AFTER) sim.apply({ type: "bancal", pos: b.tiles[0], crop: -1, fallow: true });
     const target = days < FOOD_SHORT ? FARM_TARGET_SHORT : FARM_TARGET;
     // Lo vacío por orden cuenta: se vuelve a sembrar (la orden entra en el próximo tick).
-    let food = h && days > FOOD_LOW ? alive * target : h ? h.foodPerDay(3, true) : 0;
+    let food = h && days > FOOD_LOW ? alive * target : h ? h.foodPerDay(3, true, cu) : 0;
     // Las filas de huerto: las primeras de cada sala, fila por fila.
     rows: for (const [x0, y0] of s.rooms)
       for (let y = y0; y < y0 + FARM_ROWS; y++)
@@ -305,7 +311,7 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
           const i = m.idx(x, y, 1);
           if (m.tiles[i] !== Tile.Open || m.marks[i] !== Mark.None) continue;
           sim.apply({ type: "farm", x0: x, y0: y, x1: x, y1: y, z: 1 });
-          if ((m.tiles[i] as Tile) === Tile.Farm) food += tileFood(wetNear(sim, i) ? 100 : climateOf(sim).dryFarmPct);
+          if ((m.tiles[i] as Tile) === Tile.Farm) food += tileFood(s.naive || wetNear(sim, i) ? 100 : climateOf(sim).dryFarmPct);
         }
     // Sin filas libres (o con el agua cortando el paso a las que hay) y con hambre cerca: otra sala para huertos.
     if (food < alive * target && days < FOOD_SHORT && sim.stock.stone >= FARM_COST) addRoom(sim, s);
@@ -513,6 +519,7 @@ export function playSite(
   const sim = new Sim({ ...size, seed, site });
   registerSystems(sim);
   const s = newStrategy(adapted);
+  s.naive = !adapted;
   const days = years * (TICKS_PER_YEAR / TICKS_PER_DAY);
   let minWinterFood = Infinity;
   const foodByYear: number[] = [];

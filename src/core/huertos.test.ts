@@ -19,6 +19,9 @@ import { saveSim, loadSim } from "./save";
 import { TICKS_PER_DAY } from "./calendar";
 import { checkSaveResume } from "./testing/guardado";
 import { People } from "./people/people";
+import { Tier } from "./agents";
+import { CONTRAST_SITES } from "./testing/lugares";
+import { perfLimit } from "./testing/perf";
 
 const run = (sim: Sim, ticks: number) => {
   for (let t = 0; t < ticks; t++) sim.step();
@@ -173,5 +176,48 @@ describe("huertos vivos (fase 6f)", () => {
     expect(h.seeds[0]).toBeGreaterThanOrEqual(h.seedTarget(0));
     run(back, 10 * TICKS_PER_DAY);
     expect(h.harvests).toBeGreaterThan(0);
+  }, 60_000);
+});
+
+describe("huertos vivos: costo (meta de la fase 6f)", () => {
+  it("500 N0 + 10 000 N1 en 128×128×10 con 1 200 casillas de bancal secas: < 0,02 ms por tick de media, ninguna pasada > 8 ms", () => {
+    // Desierto: todo bancal es seco y busca el agua para regar a mano (el peor caso de la tajada).
+    const sim = new Sim({ w: 128, h: 128, d: 10, seed: 7, colonists: 0, site: CONTRAST_SITES.desierto });
+    const m = sim.map;
+    const plane = m.w * m.h;
+    for (let i = plane; i < 2 * plane; i++) m.tiles[i] = Tile.Rock;
+    for (let y = 10; y < 110; y++) for (let x = 10; x < 110; x++) m.tiles[m.idx(x, y, 1)] = Tile.Open;
+    for (let k = 0; k < 500; k++) sim.spawn(m.idx(10 + (k % 100), 100 + Math.floor(k / 100), 1));
+    for (let k = 0; k < 10_000; k++) {
+      const i = m.idx(10 + (k % 100), 10 + Math.floor(k / 100), 0);
+      if (m.tiles[i] !== Tile.Open) m.tiles[i] = Tile.Open;
+      sim.spawn(i, Tier.Simple);
+    }
+    registerSystems(sim, { events: false });
+    sim.stock.stone = 10_000;
+    sim.stock.food = 100_000;
+    // 1 200 casillas en 30 filas de 40: los bancales que arma la colonia (hasta BANCAL_MAX casillas cada uno).
+    sim.apply({ type: "farm", x0: 20, y0: 20, x1: 59, y1: 49, z: 1 });
+    sim.step();
+    const h = huertosOf(sim)!;
+    h.ensure();
+    let farms = 0;
+    for (let i = plane; i < 2 * plane; i++) if (m.tiles[i] === Tile.Farm) farms++;
+    expect(farms).toBe(1200);
+    const period = TICKS_PER_DAY / 24;
+    h.run(); // calienta
+    const N = 24 * 20; // 20 días de tajadas
+    let worst = 0;
+    const t0 = performance.now();
+    for (let k = 0; k < N; k++) {
+      sim.tick += period;
+      const a = performance.now();
+      h.run();
+      worst = Math.max(worst, performance.now() - a);
+    }
+    const perTick = (performance.now() - t0) / (N * period);
+    console.log(`[perf] huertos: ${h.bancales.length} bancales (${farms} casillas), ${perTick.toFixed(4)} ms por tick, peor tajada ${worst.toFixed(2)} ms`);
+    expect(perTick).toBeLessThan(perfLimit(0.02));
+    expect(worst).toBeLessThan(8);
   }, 60_000);
 });

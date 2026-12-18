@@ -355,7 +355,13 @@ describe("eras: el director y los encargos siguen a la era", () => {
     expect(ev.ctx.eraNum()).toBe(2);
     const from = sim.tick;
     sim.stock.food += 400; // que la comida no sea lo único que pasa
-    for (let d = 0; d < 90; d++) day();
+    // Fase 6f: los bancales dan la comida justa (ECON-01: 10 a 60 días por cabeza), y esta colonia forzada a la era 2
+    // en el día 10 quedaba con la energía bajo el piso y volvía a la era 1 (un retroceso que la prueba no busca). Con
+    // la despensa a 50 días por enano (lo que pide la era) la energía se sostiene, como antes con el huerto que sobraba.
+    for (let d = 0; d < 90; d++) {
+      sim.stock.food = Math.max(sim.stock.food, sim.agents.alive * 50);
+      day();
+    }
     const fired = chronicleOf(sim).filter((c) => c.t >= from && TEMPLATES.has(c.e) && !c.e.startsWith("era_"));
     expect(fired.length).toBeGreaterThan(5);
     for (const c of fired) expect(TEMPLATES.get(c.e)!.eras, c.e).toContain(2);

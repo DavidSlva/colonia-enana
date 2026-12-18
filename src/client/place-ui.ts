@@ -98,7 +98,7 @@ export function bancalHtml(b: NonNullable<TileMsg["bancal"]>): string {
   let h = `<p class="card-text bancal-l1">${esc(b.line1)}</p>`;
   h += `<p class="card-text bancal-l2" style="color:${lensColor(b.pct)}">${esc(b.line2)}</p>`;
   h += `<p class="hint bancal-l3">${esc(b.line3)}</p>`;
-  h += `<details class="why"><summary>¿Por qué?</summary><ul class="family">${b.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></details>`;
+  h += `<details class="why"><summary>¿Por qué?</summary><ul class="bancal-why">${b.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></details>`;
   if (b.crops.length > 1) {
     h += `<details class="crops"><summary>Cultivo ▾</summary><div class="card-opts">`;
     for (const c of b.crops) h += `<button data-act="bancal" data-crop="${c.id}"${c.id === b.cropId ? " disabled" : ""}>${esc(c.text)}</button>`;

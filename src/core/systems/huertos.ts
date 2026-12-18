@@ -53,6 +53,8 @@ import {
   ESCARDAR_TICKS,
   CAMA_TICKS,
   REGAR_TICKS,
+  REGAR_LEJOS,
+  REGAR_POR_CASILLA,
   ESCARDA_CADA,
   MALEZA_JUSTA,
   MALEZA_MAL,
@@ -70,6 +72,14 @@ import {
 export const HUERTOS_BLOB = "huertos";
 /** Días con el trabajo esperando tras los que el bancal deja de contar en lo que se espera de los huertos. */
 const IDLE_NO_CUENTA = 3;
+/** `fetch` de un bancal sin agua viva a REGAR_LEJOS casillas: no se puede regar a mano. */
+export const NO_AGUA = 255;
+
+/**
+ * Cómo se cuentan las condiciones: false, las de hoy; true, con el cuidado que la colonia da sola (escarda y riego a
+ * mano); "agua", además como si tuviera agua cerca (la cuenta de quien no leyó la tarjeta del lugar: estrategia simple).
+ */
+export type Cuidado = boolean | "agua";
 const HUERTOS_FORMAT = 1;
 /** Cada cuántos ticks corre la tajada (1/24 del día) y la revisión de trabajos. */
 export const HUERTOS_PERIOD = TICKS_PER_DAY / 24;
@@ -158,6 +168,8 @@ interface Bancal {
   /** Días sin escardar y desde el último riego a mano (255 = nunca). */
   weed: number;
   watered: number;
+  /** Casillas hasta el agua viva más cercana de su nivel para regar a mano (NO_AGUA: más allá de REGAR_LEJOS). */
+  fetch: number;
   /** Riesgos (0..100) de moho y mosquilla. */
   rMoho: number;
   rMosq: number;
@@ -225,6 +237,7 @@ const fresh = (tiles: number[], z: number, x0: number, y0: number, x1: number, y
   bed: 0,
   weed: 0,
   watered: 255,
+  fetch: 0,
   rMoho: 0,
   rMosq: 0,
   pest: Peste.Ninguna,
@@ -241,7 +254,7 @@ const fresh = (tiles: number[], z: number, x0: number, y0: number, x1: number, y
 /** Campos del bancal que se guardan, en orden (el formato del bloque). */
 const FIELDS = [
   "crop", "fixed", "fallow", "stage", "growth", "ripe", "sown", "reaped", "mult", "sower", "carer", "bed", "weed",
-  "watered", "rMoho", "rMosq", "pest", "pStage", "pDays", "causes", "pct", "lack", "lack2", "idle", "same",
+  "watered", "rMoho", "rMosq", "pest", "pStage", "pDays", "causes", "pct", "lack", "lack2", "idle", "same", "fetch",
 ] as const;
 
 /** Hitos de una vez por partida (bits): primer bancal, primera cosecha, primera semilla, primera peste vista a tiempo. */
@@ -409,9 +422,10 @@ export class Huertos {
   // ------------------------------------------------------------------ condiciones (ley del mínimo)
 
   /** Agua del bancal (%): con agua no seca cerca de la mitad de sus casillas, 100; si no, la humedad del lugar. */
-  private waterPct(b: Bancal, crop: number, ignoreWatering = false, cared = false): number {
+  private waterPct(b: Bancal, crop: number, ignoreWatering = false, cared: Cuidado = false): number {
     const sim = this.sim;
     const c = CULTIVOS[crop];
+    if (cared === "agua" && !c.orilla) return 100;
     const m = sim.map;
     if (c.orilla) {
       // La oreja de charca: agua a 1 casilla de alguna casilla del bancal.
@@ -436,18 +450,46 @@ export class Huertos {
     const clim = climateOf(sim);
     // La acequia (saber) recupera la mitad de lo que pierde lo seco.
     let dry = sim.saber?.unlocked("huerto_riego") ? clim.dryFarmPct + Math.floor((100 - clim.dryFarmPct) / 2) : clim.dryFarmPct;
-    if (!ignoreWatering && (cared || b.watered < RIEGO_DURA)) dry = Math.max(dry, 75);
+    if (!ignoreWatering && ((cared && b.fetch !== NO_AGUA) || b.watered < RIEGO_DURA)) dry = Math.max(dry, 75);
     return Math.max(dry, c.aguaMin);
+  }
+
+  /**
+   * Casillas hasta el agua viva más cercana del nivel del bancal (distancia de tablero desde su primera casilla), o
+   * NO_AGUA si no hay a REGAR_LEJOS o menos. Solo se busca si el bancal es seco y el lugar no da 75 % solo (si no, 0).
+   */
+  private waterTrip(b: Bancal): number {
+    const sim = this.sim;
+    if (CULTIVOS[b.crop].orilla || this.waterPct(b, b.crop, true) >= 75) return 0;
+    const m = sim.map;
+    const aq = aguaOf(sim);
+    const t0 = b.tiles[0];
+    const W = m.w;
+    const plane = W * m.h;
+    const z = Math.floor(t0 / plane);
+    const x0 = t0 % W;
+    const y0 = Math.floor((t0 % plane) / W);
+    for (let r = 1; r <= REGAR_LEJOS; r++)
+      for (let y = y0 - r; y <= y0 + r; y++) {
+        if (y < 0 || y >= m.h) continue;
+        const edge = y === y0 - r || y === y0 + r;
+        for (let x = x0 - r; x <= x0 + r; x += edge ? 1 : 2 * r) {
+          if (x < 0 || x >= W) continue;
+          const j = z * plane + y * W + x;
+          if (m.tiles[j] === Tile.Water && (!aq || aq.liveWater(j))) return r;
+        }
+      }
+    return NO_AGUA;
   }
 
   /** ¿Necesita riego a mano? (seco, sin acequia que lo arregle y sin riego reciente) */
   private needsWater(b: Bancal): boolean {
-    if (b.watered < RIEGO_DURA - 1 || CULTIVOS[b.crop].orilla) return false;
+    if (b.watered < RIEGO_DURA - 1 || CULTIVOS[b.crop].orilla || b.fetch === NO_AGUA) return false;
     return this.waterPct(b, b.crop, true) < 75;
   }
 
   /** Las cinco condiciones del bancal con un cultivo y en una estación: [agua, luz, frío y calor, cama, cuidado]. */
-  private factors(b: Bancal, crop: number, season: number, cared = false): { f: number; v: number }[] {
+  private factors(b: Bancal, crop: number, season: number, cared: Cuidado = false): { f: number; v: number }[] {
     const out: { f: number; v: number }[] = [];
     out.push({ f: Falta.Agua, v: this.waterPct(b, crop, false, cared) });
     // Luz: los hongos bajo tierra crecen enteros; al sol, a la mitad. La luz fría pide lo hondo.
@@ -461,7 +503,7 @@ export class Huertos {
   }
 
   /** [%, falta, segunda falta que empata] con un cultivo y una estación (ley del mínimo). */
-  conditions(b: Bancal, season: number, crop = b.crop, cared = false): [number, number, number] {
+  conditions(b: Bancal, season: number, crop = b.crop, cared: Cuidado = false): [number, number, number] {
     if (crop === b.crop && b.pest === Peste.Moho && b.pStage === PesteEtapa.Brote) return [0, Falta.Moho, 0];
     const fs = this.factors(b, crop, season, cared);
     let pct = 100;
@@ -514,6 +556,7 @@ export class Huertos {
     const j = this.jobOf(b);
     b.idle = j >= 0 && this.st.jobs.claim[j] < 0 ? Math.min(255, b.idle + 1) : 0;
     if (b.watered < 255) b.watered++;
+    b.fetch = this.waterTrip(b);
     this.measure(b, season);
     const cyc = CULTIVOS[b.crop].ciclo * 100;
     if (b.stage >= Etapa.Sembrado && b.stage <= Etapa.Crece) {
@@ -766,7 +809,7 @@ export class Huertos {
     if (kind === JOB_COSECHAR) return COSECHAR_TICKS * Math.min(TANDA, b ? Math.max(1, b.sown - b.reaped) : 1);
     if (kind === JOB_ESCARDAR) return Math.ceil(((b && b.weed >= MALEZA_MAL ? 2 : 1) * ESCARDAR_TICKS * n) / half);
     if (kind === JOB_CAMA) return CAMA_TICKS * n;
-    return REGAR_TICKS;
+    return REGAR_TICKS + (b && b.fetch !== NO_AGUA ? b.fetch * REGAR_POR_CASILLA : 0);
   }
 
   /** Termina un trabajo del huerto (el trabajo ya se quitó del tablero). */
@@ -1068,13 +1111,13 @@ export class Huertos {
   // ------------------------------------------------------------------ lo que se espera (cuentas del invierno)
 
   /** Comida por día que se espera de los bancales en la estación `season` (con su cultivo, condiciones y mano). */
-  foodPerDay(season: number, withFallow = false): number {
+  foodPerDay(season: number, withFallow = false, cared: Cuidado = true): number {
     this.ensure();
     let sum = 0;
     for (const b of this.bancales) {
       // Lo vacío por orden y lo que nadie cuida hace días no cuenta: no va a dar.
       if ((b.fallow && !withFallow) || b.idle >= IDLE_NO_CUENTA) continue;
-      sum += this.bancalFood(b, season);
+      sum += this.bancalFood(b, season, cared);
     }
     return sum;
   }
@@ -1104,10 +1147,10 @@ export class Huertos {
    * Comida por día que se espera de un bancal en la estación (rinde menos la semilla, por su % y su ciclo), con el
    * cuidado que la colonia le da sola (escarda y riego a mano): la maleza de hoy y la falta de riego no cuentan.
    */
-  bancalFood(b: Bancal, season: number): number {
+  bancalFood(b: Bancal, season: number, cared: Cuidado = true): number {
     const bonus = this.sim.saber?.unlocked("huerto_rinde") ? 1.25 : 1;
     const c = CULTIVOS[b.crop];
-    const [pct] = this.conditions(b, season, b.crop, true);
+    const [pct] = this.conditions(b, season, b.crop, cared);
     const n = b.tiles.length;
     const perCycle = c.rinde * n * (b.mult / 100) * bonus - Math.ceil(n / SEMILLA_CASILLAS);
     return (Math.max(0, perCycle) * pct) / 100 / c.ciclo;

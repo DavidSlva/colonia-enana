@@ -115,6 +115,13 @@ export const MALEZA_JUSTA = 6;
 export const MALEZA_MAL = 12;
 /** Días que dura un riego a mano (el bancal seco crece al 75 % mientras tanto). */
 export const RIEGO_DURA = 3;
+/**
+ * Riego a mano (fase 6f, regla 6 del diseño: "llevar agua en vasija desde la cuenca"): solo hay agua para llevar si
+ * hay agua viva a REGAR_LEJOS casillas o menos del bancal, en su nivel; cada casilla de distancia suma
+ * REGAR_POR_CASILLA ticks al riego (ida y vuelta con la vasija llena).
+ */
+export const REGAR_LEJOS = 24;
+export const REGAR_POR_CASILLA = 10;
 /** Cosechas que da una cama nueva antes de gastarse. */
 export const CAMA_COSECHAS = 4;
 /** Días maduro sin cosechar hasta que se pasa (rinde la mitad) y hasta que se pudre en la cama. */

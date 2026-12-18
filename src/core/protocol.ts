@@ -49,6 +49,8 @@ export type ToSim =
   | { type: "demo_obras"; caso: string }
   /** Fase 7c, `?demo=trato`: llegan comerciantes del clan más cercano ya, con algo apartado para tratar. */
   | { type: "demo_trato" }
+  /** Fase 6f, `?demo=huertos`: diez bancales de 2×2 en estados distintos en el nivel 1 (src/client/huertos-demo.ts). */
+  | { type: "demo_huertos" }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   | { type: "pause"; paused: boolean }

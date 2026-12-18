@@ -274,6 +274,9 @@ describe("vida: en la colonia completa", () => {
     const people = sim.people as People;
     sim.apply({ type: "farm", x0: 10, y0: 10, x1: 21, y1: 13, z: 0 });
     sim.apply({ type: "designate", x0: 2, y0: 2, x1: 29, y1: 6, z: 0, mark: Mark.Dig });
+    // Fase 6f: el huerto ya no da comida sola desde el primer día (hay que sembrar y esperar la cosecha); la despensa
+    // llena hace lo que antes hacía el huerto, para que nadie salga a buscar comida (lo que se prueba aquí es el niño).
+    sim.stock.food = 2000;
     const { w, h } = youngCouple(people);
     const c = forceBirth(sim, people, w, h);
     const st = systemsState(sim)!;
