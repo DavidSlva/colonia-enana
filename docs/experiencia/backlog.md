@@ -1134,3 +1134,128 @@ Tareas de `docs/revisiones/fase-6-jugabilidad.md` (2026-12-18, commit `46e887f`)
 ### PERF-MAPA-04 · Caminos por bloque · fase 6c · L
 - 381 MB de caminos en 384×384×56: regiones y datos de A* por bloque 16×16, cargados cerca de la gente. Meta: el mapa grande bajo 150 MB para teléfonos de 4 GB.
 - **CA:** bench muestra caminos <100 MB en 384×384×56.
+
+## Auditoría fase 6a
+
+Informe: `docs/revisiones/fase-6a-auditoria.md` (2026-12-18).
+
+### AUD6A-01 · Tramo 1 de la 6a completo o partido con su motivo · P0 · S (decisión) / L (hacerlo)
+- Faltan el ajuste "¿Cuánto hacen solos?" (cimiento 13e, V6A-14), la carta del rincón de tallado con Sí / Mover / No (V6A-13) y los momentos de la primera obra sola y de la primera noche propia con tira, "Ver" y brillo (V6A-10, V6A-11). El tramo 2 no empezó. `decisiones.md` solo dice "Pendiente". O se hacen, o se registra en `decisiones.md` que la 6a cierra sin ellos, con el motivo y la fase a la que pasan, y se actualizan `diseno.md` (tabla V6A) y el cimiento 13.
+- **CA:** cada fila V6A del tramo 1 tiene captura o una línea de justificación en `decisiones.md` que nombra la fase nueva. Si se hacen: Playwright en 384 muestra el ajuste en Ajustes y al pie de la primera carta, con su ícono en la barra; `obras.test.ts` prueba que con "preguntan todo" no nace ninguna obra sola; la primera obra y la primera noche pasan por `vista.usar` (una tira por día).
+
+### AUD6A-02 · Sin tirón cuando la colonia se va a dormir · P1 · M
+- `irACama` pide un A* (hasta 6000 nodos) por cada enano que se duerme, y los 500 se duermen en la misma pasada: 3,2 ms en un tick en escritorio. Escalonar (como mucho N caminos al jergón por tick; los demás esperan con sueño a la pasada siguiente) o usar el camino desde el jergón, que es fijo y sirve para todo el hogar.
+- **CA:** con 500 N0 + 10 000 N1 en 128×128×10, durante 20 días, ningún tick gasta más de 0,5 ms en `irACama` (escritorio, `PERF=1`), y la condición de la fase (9 de 10 en su lugar) sigue pasando.
+
+### AUD6A-03 · El corro no duerme a oscuras con la brasa dormida · P1 · S
+- El corro se tiende entre 2 y 5 casillas de la hoguera, pero la brasa dormida alumbra solo 2 y las fieras agresivas acechan a quien está fuera de la luz. Que el corro se tienda dentro de `EMBER_RADIUS` cuando la colonia sabe "Fuego lento", o que la hoguera con corro duerma con más luz. La tira de la primera vez debe avisar que de noche alumbra menos, y el "¿Por qué aquí?" no debe prometer luz si no la hay.
+- **CA:** prueba: con "Fuego lento" y de noche, todas las casillas de jergón del corro cumplen `lit()`. La tira de `brasa_dormida` menciona a las fieras. En una partida de 2 años con fieras, los ataques de noche al corro no suben respecto de una partida sin "Fuego lento".
+
+### AUD6A-04 · La prueba de costo de obras mide el máximo, `validar` y los ganchos · P2 · S
+- Hoy controla el segundo peor caso de `tajada`. En `npm test` el máximo llegó a 20 ms, y en la colonia real `validar` tuvo 6,95 ms de máximo. Correrla con `--expose-gc`, exigir el máximo y medir también `validar` e `irACama`.
+- **CA:** `obras.test.ts` falla si alguna tajada, `validar` o un tick de `irACama` pasa de 2 ms con `PERF=1`. El bench del teléfono muestra los ticks de más de 8 ms con obras activas.
+
+### AUD6A-05 · Volver el tope de variedad a 0,62 · P2 · S
+- Hoy el Jaccard medio da 0,58. Quitar el comentario de la 6a.
+- **CA:** `variedad.test.ts` con `toBeLessThan(0.62)` en verde.
+
+### AUD6A-06 · Dormir en su lugar no cuesta 10 % de la comida · P2 · S
+- El día 60 hay 184–192 de comida, cuando antes había 204–216 (4 semillas). Subir el tope a 180 y probar un descanso mayor en el lugar propio, o un corro más cerca del trabajo. Registrar el costo en la decisión.
+- **CA:** `estaciones.test.ts` con `toBeGreaterThan(180)` en verde para las semillas 2026, 11, 7 y 42. La condición de la fase sigue pasando.
+
+### AUD6A-07 · Sacar `scanMarks` del juego · P2 · S
+- Solo lo usa `mapa-grande.test.ts` como referencia. Moverlo a `src/core/testing/`, quitar `SystemsState.marks32` (y su `skip` en `vivo.ts`) y corregir los comentarios de `map.ts:100` (dice `marcas.test.ts`) y `state.ts:264`.
+- **CA:** `grep -rn "scanMarks\|marks32" src` no encuentra nada fuera de `testing/` y de las pruebas. `npm test` en verde.
+
+### AUD6A-08 · Quien no llega a su jergón no duerme en el suelo sin causa · P2 · S
+- Si el camino pasa de `CAMA_NODOS`, el enano duerme en el suelo cada noche con "piedra pelada", nadie le da otro lugar y nada lo dice.
+- **CA:** prueba en un mapa donde el jergón queda a más de 6000 nodos del trabajo: en 5 días, el enano recibe un lugar más cerca, o Pendientes dice por qué no llega.
+
+### AUD6A-09 · La condición de la fase mira todas las casillas de la obra · P2 · S
+- **CA:** `obras.test.ts` recorre `celdas` y `camas` de cada obra, y comprueba marca, huerto y `prohibidas`.
+
+### AUD6A-10 · La decisión de la 6a con los máximos reales · P2 · S
+- **CA:** "Fase 6a, segunda tajada", punto 2, cita los máximos medidos (4–20 ms en la prueba, 5–7 ms en `validar`) y enlaza AUD6A-04.
+
+### AUD6A-11 · Constantes de obras en `tuning.ts` y sin exportaciones sobrantes · P3 · S
+- **CA:** las constantes de ajuste de `obras.ts` están en `tuning.ts`. `NECESIDAD_DORMIR` ya no existe. Ninguna exportación nueva de la 6a ni de la 6e queda sin uso fuera de su archivo, salvo las que usan las pruebas.
+
+### AUD6A-12 · `validar` sin crear objetos · P3 · S
+- **CA:** `validar` no llama a `tilesOf` ni crea arreglos ni cierres. Prueba de costo: mediana ≤ 0,05 ms con 400 obras.
+
+### AUD6A-13 · Podar `vetadas` en memoria · P3 · S
+- **CA:** después de un año de juego con 50 Quitar, `vetadas.size` no tiene entradas vencidas. Guardar a mitad sigue igual.
+
+### AUD6A-14 · Dibujo de obras sin objetos por cuadro · P3 · S
+- **CA:** `render.ts` usa arreglos de guiones fijos, y el worker envía `obras` y `noObras` solo cuando cambia `version` (o el nivel).
+
+### AUD6A-15 · Pista de marcas en las páginas partidas · P3 · S
+- **CA:** en 384×384×56, después de una vuelta completa sin marcas, todas las pistas valen 0.
+
+### AUD6A-16 · La colonia no duerme toda a la vez · P3 · S
+- **CA:** en la colonia de 500 N0, ningún día tiene más del 60 % durmiendo a la vez, y el día siguiente tampoco tiene menos del 10 %.
+
+### AUD6A-17 · Topes de prueba con su motivo, no con su historia · P3 · S
+- **CA:** los comentarios de `variedad.test.ts` y `estaciones.test.ts` dicen por qué existe el tope. El historial está en `decisiones.md`.
+
+### ECON-01 · Revisar el equilibrio de la comida · después de la población · M
+- David (2026-12-18): "Creo que la comida está un poco rota, aunque podriamos revisarlo luego". Su partida real tiene 41 460 de comida guardada para 7 enanos en el año 2 (unos 5 900 por cabeza): la comida no aprieta.
+- Revisar producción contra consumo por persona y por estación, si se pudre lo guardado (lugar.ts) y con qué ritmo, el techo de la despensa, y qué presión económica queda después del primer año. Comparar con cómo lo resuelven DF y RimWorld (comida que se echa a perder, capacidad de almacenaje, bocas nuevas).
+- **Se hace en la fase 6f, "Huertos vivos"** (diseño en `docs/diseno.md`, decisión del 2026-12-18): la causa es que un huerto da 8 de comida por casilla y día sin trabajo (`farms.ts`); pasa a bancales con ciclo, granjero, semilla y pestes, y este CA es la condición de la fase.
+- **CA:** prueba de varias semillas con estrategia normal y descuidada: la comida guardada por cabeza se mantiene en un rango que obliga a decidir (por ejemplo, entre 10 y 60 días por cabeza al final de cada otoño), sin hambrunas en la estrategia normal.
+
+## Revisión de jugabilidad fase 6a
+
+Informe: `docs/revisiones/fase-6a-jugabilidad.md` (2026-12-18). Veredicto: **no apta para cerrar** hasta resolver REV6A-01 a 03.
+
+### REV6A-01 · Ajuste "¿Cuánto hacen solos?" · P0 · M
+- Cimiento 13(e) y V6A-14. Los tres niveles (Preguntan todo / Lo básico solos / Hacen mucho) en el menú y al pie de la primera carta de propuesta, con un ícono en la barra que diga el nivel. Se guarda en el bloque `obras`. Si se aplaza, se registra en `docs/decisiones.md` con el motivo y la fase nueva, y se ajustan la lista V6A y "En qué fase entra".
+- **CA:** prueba: con "Preguntan todo", ninguna obra sola de dormir se crea sola (sale como carta) y reparar y enterrar siguen solos; con "Lo básico solos", todo igual que hoy. Captura en 384 px del menú y de la carta con el ajuste al pie, con objetivos de 44 px.
+
+### REV6A-02 · Carta del rincón de tallado (Sí / Mover / No) · P0 · M
+- Cimiento 13 ("lo intermedio lo proponen con una carta") y V6A-13. Carta con quién (quien más camina por piedra para tallar), qué y dónde (fantasma), por qué (una cláusula medida) y Sí / Mover / No. Como mucho una por día y una por persona por estación; si no cabe, espera en Pendientes. Tras el Sí, el rincón aparece en el mapa y quien lo pidió talla allí. O se registra el aplazamiento, como en REV6A-01.
+- **CA:** prueba: la causa de la carta se vuelve a evaluar y es verdadera; tras el Sí, el tallador usa el rincón (cambia su camino). Capturas de la carta y del rincón con su tallador.
+
+### REV6A-03 · Habitación deducida (dormitorio de familia o común) · P0 · M
+- Cimiento 13(d) y tramo 1 de `diseno.md`. Hoy no hay nada en el código ni en las decisiones. Relleno acotado a 64 casillas, función según lo que hay dentro, y la tarjeta de casilla dice "Dormitorio de Durna y Ovo" o "Dormitorio común". Sin guardar: se recalcula al cargar. O se registra el aplazamiento.
+- **CA:** prueba: un nicho de pareja da "dormitorio de familia" y el corro, "dormitorio común"; guardar y cargar da lo mismo. Captura de la tarjeta.
+
+### REV6A-04 · Momento de la primera obra sola y de la primera noche propia · P1 · S
+- V6A-10 y 11. Pasarlas por la cola de primeras veces de la 6e (`vistaOf(sim).usar`, o un equivalente para obras): tira con "Ver" que centra la cámara en el fantasma o en el jergón, brillo de un día y una pista (`hints.ts`) que explique "Quitar / No aquí". Respetar el tope de una por día junto con las de la 6e. La línea de "primera obra" sale en la misma tajada que crea el fantasma.
+- **CA:** Playwright, partida nueva sin órdenes: el día del primer fantasma sale la tira y "Ver" lo centra; al alba de la primera noche propia, el jergón brilla. Como mucho una tira por día (prueba).
+
+### REV6A-05 · Alcance del cierre de la 6a · P1 · S
+- `diseno.md` dice que el tramo 2 "sigue en la misma fase". Decidir y registrar en `docs/decisiones.md` si la 6a se cierra con el tramo 1 (y el tramo 2 pasa a 6a-2 u otra fase) o si sigue abierta.
+- **CA:** una entrada en `decisiones.md` y "En qué fase entra" actualizado. La condición de cierre que se revisa queda escrita.
+
+### REV6A-06 · Corro solo junto al fuego; textos verdaderos · P1 · S
+- `obras.ts` (`despertar`): "Durmió en el corro, entre todos" y la cuenta de noches en el corro solo si el jergón es del corro (regla Fuego, dentro de la luz de una hoguera encendida). Un jergón propio sin fuego da "Durmió en su jergón" (+2, entre el corro y el nicho) o "durmio_bien". La tarjeta no dice "sobraban del fuego" sin hoguera ("Lleva 2 tallos secos"). La causa dice "en el suelo" o "en el pasto" según la casilla, no siempre "en la piedra pelada".
+- **CA:** prueba en la superficie sin hoguera: nadie recibe el pensamiento del corro y ninguna pareja pide nicho por noches "en el corro". Captura de la ficha y de la tarjeta sin fuego con textos que coinciden.
+
+### REV6A-07 · Los fundadores no esperan una semana · P2 · S
+- Hoy el primer fantasma sale el día 5 y la primera noche propia el día 7 (3 de 3 partidas). Propuesta: la expedición llega con "lo del viaje": el primer anochecer la colonia tiende el corro para los fundadores (necesidad "llegaron sin lugar", causa que se dice), o el umbral cuenta las noches de la llegada. Mantiene el cimiento 13(a), porque la necesidad es medible y se dice.
+- **CA:** en 5 semillas sin órdenes, el primer fantasma aparece a más tardar al final del día 2 y la primera noche propia es a más tardar la del día 3.
+
+### REV6A-08 · Manos distinguibles en gris · P2 · S
+- `src/art/dwarf.ts`: a la escala del mapa (24 px) y en gris, a mano, pico de lasca y pico pulido deben diferir por la forma (largo del mango, cabeza ancha o fina, brillo blanco), no por 1 o 2 píxeles. Lo mismo lanza, lanza de palo y arpón (gancho, cuerda).
+- **CA:** fila nueva en `art.html` que compara las manos en gris a 24 px. En la revisión visual, cada par se distingue sin leer.
+
+### REV6A-09 · El Libro de inventos cuenta algo de cada saber · P2 · S
+- El nombre en la lengua sale de `hashString("invento:"+id)` y su traducción no tiene relación con el saber («Ojo para los hongos» = «el Primer Fuego»). Usar una gramática por dominio (fuego, hongo, piedra, caza) que tome una raíz del tema. Para los saberes de fundación, sumar una línea de origen ("Lo trajo del clan Pipunóz la abuela de…", o el mito de la tradición) en vez de la misma frase en todos.
+- **CA:** en 10 semillas, la traducción de cada saber comparte una palabra del tema (lista por dominio en `src/content/`) y ninguna página de fundación repite el mismo texto. Respeta `GEN_VERSION` si toca el generador.
+
+### REV6A-10 · Fantasma visible a 24 px y que se puede encontrar · P2 · S
+- Contorno de puntos con más contraste (oscuro y claro alternados) y una leve pulsación (respetando "Reducir movimiento"). La línea de la barra "Mañana hacen…" lleva al fantasma con un toque.
+- **CA:** captura en 384 px de un fantasma sobre pasto y sobre roca, reconocible en gris. Tocar la línea centra la cámara.
+
+### REV6A-11 · Orden y tono de la tarjeta de la obra · P3 · S
+- Con obra, el título es la obra ("🛏 Jergón de Bastián") y la casilla va como subtítulo. Quitar va como botón secundario y no en dorado.
+- **CA:** captura de la tarjeta del fantasma y de la obra hecha con ese orden y estilo.
+
+### REV6A-12 · Detalles de texto de las obras · P3 · S
+- `SIN_SITIO` sin "rincones" fijo: "lugares para dormir", o según lo que se buscaba. La primera obra que anuncia la barra y la que cuenta la crónica son la misma (o la crónica dice "la primera terminada").
+- **CA:** prueba de textos en la superficie y bajo tierra. En una partida, el nombre de la primera obra coincide entre la barra y la crónica.
+
+### REV6A-13 · Escenarios de revisión de la 6a y bench · P3 · M
+- `?demo=obras` con `demoObras(caso)`: bajo tierra (rincón y nichos), unión (mudanza), muerte ("Aquí dormía", jergón enrollado), todo prohibido (aviso sin sitio) y una pareja que estrena nicho (crónica). Sin guardar, como `?demo=vista`. Pedir a David `bench.html` en su teléfono con la 6a y la 6e.
+- **CA:** capturas de V6A-04, 09, 12, 15 y 16 en el próximo cierre. Bench en ✅ en el teléfono de David.
