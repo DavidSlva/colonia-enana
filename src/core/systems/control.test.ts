@@ -53,7 +53,7 @@ function smallSim(colonists = 1, people?: StubPeople) {
     for (let y = 0; y < m.h; y++)
       for (let x = 0; x < m.w; x++) m.tiles[m.idx(x, y, z)] = z === 0 ? Tile.Open : Tile.Rock;
   if (people) sim.people = people;
-  const pf = registerSystems(sim);
+  const pf = registerSystems(sim, { installPeople: false });
   const st = systemsState(sim)!;
   return { sim, m, pf, st, cx: m.w >> 1, cy: m.h >> 1 };
 }

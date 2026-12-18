@@ -30,5 +30,8 @@ export function stateHash(sim: Sim): number {
     for (let i = 0; i < name.length; i++) mix(name.charCodeAt(i));
     arr(r.s);
   }
+  // Personas (rasgos, ánimo, recuerdos, relaciones…), si el módulo está instalado.
+  const ser = (sim.people as unknown as { serialize?: () => ArrayBuffer } | null)?.serialize;
+  if (ser) arr(new Uint8Array(ser.call(sim.people)));
   return h >>> 0;
 }

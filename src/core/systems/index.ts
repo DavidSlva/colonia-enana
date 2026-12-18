@@ -18,6 +18,7 @@
  */
 import type { Sim } from "../sim";
 import { PathFinder } from "../path";
+import { installPeople } from "../people";
 import { SystemsState } from "./state";
 import { scanMarks, validateJobs } from "./jobs";
 import { needsDetailed, needsSimple } from "./needs";
@@ -84,9 +85,19 @@ export function restoreSystems(sim: Sim, buf: ArrayBuffer): void {
   restore(sim, st, buf);
 }
 
-export function registerSystems(sim: Sim): PathFinder {
-  // TODO(fase 2): llamar installPeople(sim) aquí cuando src/core/people/index.ts lo exporte
-  // (antes del primer tick: las prioridades iniciales leen sim.people.skillLevel en el tick 1).
+export interface RegisterOptions {
+  /** false: no instala el módulo de personas (pruebas con un módulo simulado o sin personas). */
+  installPeople?: boolean;
+}
+
+export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
+  // Personas primero: las prioridades iniciales leen sim.people.skillLevel en el tick 1.
+  if (!sim.people && opts.installPeople !== false) {
+    const peopleBlob = sim.restoreBlobs?.["personas"];
+    const people = installPeople(sim, peopleBlob ? { data: peopleBlob } : undefined);
+    if (peopleBlob) delete sim.restoreBlobs!["personas"];
+    sim.saveHooks.set("personas", () => people.serialize());
+  }
   const pf = new PathFinder(sim.map);
   const st = new SystemsState(sim.map, sim.agents, FARM_COUNT_SLICES);
   states.set(sim, st);

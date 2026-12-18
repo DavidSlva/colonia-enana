@@ -1,0 +1,1282 @@
+/**
+ * Módulo de personas (fase 2): rasgos, valores, gustos, miedos, habilidades, necesidades, ánimo,
+ * estrés, crisis, pensamientos, recuerdos y relaciones.
+ *
+ * Datos: arreglos tipados indexados por PersonId (= agents.nameId), con un paso fijo por persona
+ * para lo que es múltiple (rasgos, pensamientos, relaciones…). Crecen al doble cuando hace falta.
+ *
+ * Sistemas (escalonados, en orden de id, aritmética entera, azar solo de sim.stream("personas")):
+ *   personas-necesidades  cada 10   persona→colono, muertes, necesidades, ánimo, estrés, fin de crisis
+ *   personas-social       cada 20   charlas entre vecinos (≤ SOCIAL_RANGE casillas, mismo z), rabietas, soledad
+ *   personas-crisis       cada 50   tirada de crisis (estrés alto) e inspiraciones (ánimo alto)
+ *   personas-entorno      cada 50   miedos (oscuridad, agua, cielo) y cadáveres a la vista
+ *   personas-habilidades  cada 200  óxido de habilidades sin uso y metas de vida
+ *   personas-n1           cada 400  N1: solo caducan pensamientos y se recalcula el ánimo
+ */
+import type { Sim } from "../sim";
+import { Activity, Tier } from "../agents";
+import { Tile } from "../map";
+import type { Rng } from "../rng";
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
+import { SKILLS, SKILL_LABEL, type PeopleAPI, type PersonCard, type Reason } from "./api";
+import {
+  ANIMALS,
+  BREAKS,
+  Break,
+  COLORS,
+  CREATIVE_SKILLS,
+  DARK_DEPTH,
+  DECAY_AFTER,
+  DECAY_FROM_LEVEL,
+  F,
+  FACETS,
+  FEAR,
+  FEARS,
+  FOODS,
+  FRIEND_AT,
+  FRIEND_LOST,
+  GOALS,
+  GOAL_FARM_LEVEL,
+  GOAL_FRIENDS,
+  LEVEL_TITLES,
+  MATERIALS,
+  MAX_LEVEL,
+  MEMORY_REPEAT,
+  MEMORY_STRONG,
+  MOOD_BASE,
+  MOOD_STEP,
+  N,
+  NEEDS,
+  NEED_MAX,
+  NEED_MILD,
+  NEED_SEVERE,
+  NO_FEAR,
+  NUM_FACETS,
+  NUM_NEEDS,
+  NUM_VALUES,
+  PASSION_PCT,
+  REL_LABEL,
+  RIVAL_AT,
+  RIVAL_LOST,
+  RelKind,
+  THOUGHTS,
+  THOUGHT_INDEX,
+  TRAIT_HIGH,
+  TRAIT_LOW,
+  V,
+  VALUES,
+  VALUE_SHOWN,
+  moodLabel,
+  thoughtDef,
+  xpForLevel,
+  type ThoughtId,
+} from "./data";
+
+export const NUM_SKILLS = SKILLS.length;
+/** Pensamientos activos por persona (memoria corta). */
+export const MAX_THOUGHTS = 12;
+/** Recuerdos largos por persona. */
+export const MAX_MEMORIES = 8;
+/** Relaciones por persona. */
+export const MAX_RELATIONS = 16;
+/** Distancia (Chebyshev, mismo z) para charlar. */
+export const SOCIAL_RANGE = 3;
+/** Distancia a la que se ve un cadáver. */
+export const CORPSE_RANGE = 3;
+const CELL_SHIFT = 2; // celdas de 4×4 para la rejilla social
+const SKILL_SOCIAL = SKILLS.indexOf("social");
+const SKILL_FARM = SKILLS.indexOf("agricultura");
+/** Por debajo de este ánimo se acumula estrés. */
+export const STRESS_MOOD = -10;
+/** Ticks tras una crisis en los que no puede empezar otra. */
+export const BREAK_COOLDOWN = TICKS_PER_DAY * 2;
+/** Distancia a la que la compañía de otros llena un poco la necesidad social. */
+export const COMPANY_RANGE = 6;
+/** Cada cuántas pasadas de habilidades (200 ticks) las opiniones tibias se acercan 1 punto a 0. */
+const OPINION_FADE_EVERY = 5;
+
+type Arr = Uint8Array | Int8Array | Uint16Array | Int32Array | Uint32Array;
+type ArrCtor = { new (n: number): Arr; BYTES_PER_ELEMENT: number };
+
+/** Columnas guardadas: [nombre, tipo, paso por persona]. El ORDEN es el formato de guardado. */
+const COLUMNS: readonly (readonly [string, ArrCtor, number])[] = [
+  ["age0", Uint8Array, 1], // edad al crearse (años)
+  ["born", Int32Array, 1], // tick de creación
+  ["dead", Uint8Array, 1],
+  ["facet", Uint8Array, NUM_FACETS],
+  ["value", Int8Array, NUM_VALUES],
+  ["like", Uint8Array, 4], // material, comida, color, animal
+  ["fear", Uint8Array, 1],
+  ["goal", Uint8Array, 1],
+  ["goalDone", Uint8Array, 1],
+  ["skill", Uint8Array, NUM_SKILLS],
+  ["xp", Uint32Array, NUM_SKILLS], // centésimas de punto
+  ["passion", Uint8Array, NUM_SKILLS],
+  ["used", Int32Array, NUM_SKILLS], // último tick de uso
+  ["need", Uint16Array, NUM_NEEDS],
+  ["needRate", Uint8Array, NUM_NEEDS], // 0 = no tiene esa necesidad
+  ["moodV", Int8Array, 1],
+  ["stress", Uint16Array, 1], // 0..10000
+  ["brk", Uint8Array, 1],
+  ["brkUntil", Int32Array, 1],
+  ["thT", Uint16Array, MAX_THOUGHTS], // plantilla + 1 (0 = libre)
+  ["thUntil", Int32Array, MAX_THOUGHTS],
+  ["thOther", Int32Array, MAX_THOUGHTS], // persona + 1 (0 = ninguna); -(oficio + 1) para {skill}
+  ["thCount", Uint8Array, MAX_THOUGHTS],
+  ["thMem", Uint8Array, MAX_THOUGHTS], // 1 = ya pasó a la memoria larga
+  ["memT", Uint16Array, MAX_MEMORIES], // plantilla + 1
+  ["memTick", Int32Array, MAX_MEMORIES],
+  ["memOther", Int32Array, MAX_MEMORIES],
+  ["relO", Int32Array, MAX_RELATIONS], // persona + 1 (0 = libre)
+  ["relOp", Int8Array, MAX_RELATIONS], // opinión -100..100
+  ["relK", Uint8Array, MAX_RELATIONS], // RelKind
+];
+
+const SAVE_MAGIC = 0x314c5050; // "PPL1"
+const SAVE_FORMAT = 1;
+const HEADER = 24;
+
+const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+const idiv = (a: number, b: number) => Math.trunc(a / b);
+const T = (id: ThoughtId) => THOUGHT_INDEX.get(id)!;
+const T_MAT = T("material_favorito");
+const T_CORPSE = T("vio_cadaver");
+const T_CORPSE_FEAR = T("miedo_cadaver");
+
+export class People implements PeopleAPI {
+  readonly sim: Sim;
+  /** Personas creadas (ids 0..count-1). */
+  count = 0;
+  capacity = 0;
+  /** Cultura de la colonia: valores medios del clan (-35..35), sale de la semilla. */
+  culture = new Int8Array(NUM_VALUES);
+
+  // Columnas (se asignan en alloc).
+  age0!: Uint8Array;
+  born!: Int32Array;
+  dead!: Uint8Array;
+  facet!: Uint8Array;
+  value!: Int8Array;
+  like!: Uint8Array;
+  fear!: Uint8Array;
+  goal!: Uint8Array;
+  goalDone!: Uint8Array;
+  skill!: Uint8Array;
+  xp!: Uint32Array;
+  passion!: Uint8Array;
+  used!: Int32Array;
+  need!: Uint16Array;
+  needRate!: Uint8Array;
+  moodV!: Int8Array;
+  stress!: Uint16Array;
+  brk!: Uint8Array;
+  brkUntil!: Int32Array;
+  thT!: Uint16Array;
+  thUntil!: Int32Array;
+  thOther!: Int32Array;
+  thCount!: Uint8Array;
+  thMem!: Uint8Array;
+  memT!: Uint16Array;
+  memTick!: Int32Array;
+  memOther!: Int32Array;
+  relO!: Int32Array;
+  relOp!: Int8Array;
+  relK!: Uint8Array;
+
+  /** Colono de cada persona (-1 = ninguno). Se reconstruye en cada pasada; no se guarda. */
+  agentOf = new Int32Array(0);
+  private cellHead: Int32Array;
+  private cellNext = new Int32Array(0);
+  private cand = new Int32Array(32);
+  private bodies: number[] = [];
+  private cultureReady = false;
+  private goalWeights = new Int32Array(GOALS.length);
+
+  constructor(sim: Sim, capacity = 64) {
+    this.sim = sim;
+    this.alloc(Math.max(8, capacity));
+    const m = sim.map;
+    this.cellHead = new Int32Array(((m.w + 3) >> CELL_SHIFT) * ((m.h + 3) >> CELL_SHIFT) * m.d);
+  }
+
+  private alloc(n: number): void {
+    const self = this as unknown as Record<string, Arr | undefined>;
+    for (const [name, Ctor, stride] of COLUMNS) {
+      const b = new Ctor(n * stride);
+      const old = self[name];
+      if (old) b.set(old as never);
+      self[name] = b;
+    }
+    const ag = new Int32Array(n).fill(-1);
+    ag.set(this.agentOf);
+    this.agentOf = ag;
+    this.cellNext = new Int32Array(n);
+    this.capacity = n;
+  }
+
+  private ensure(n: number): void {
+    if (n <= this.capacity) return;
+    let c = this.capacity;
+    while (c < n) c *= 2;
+    this.alloc(c);
+  }
+
+  private get rng(): Rng {
+    return this.sim.stream("personas");
+  }
+
+  // ===========================================================================================
+  // Generación
+  // ===========================================================================================
+
+  /** Cultura del clan: dos colonias con distinta semilla empiezan con valores distintos. */
+  private ensureCulture(): void {
+    if (this.cultureReady) return;
+    this.cultureReady = true;
+    const r = this.sim.stream("personas:cultura");
+    for (let v = 0; v < NUM_VALUES; v++) this.culture[v] = r.int(41) - 20;
+    for (let k = 0; k < 2; k++) {
+      const v = r.int(NUM_VALUES);
+      this.culture[v] = r.int(2) ? 25 + r.int(11) : -25 - r.int(11);
+    }
+    this.sim.rngs.delete("personas:cultura");
+  }
+
+  create(id: number): void {
+    if (id < this.count) return;
+    this.ensureCulture();
+    this.ensure(id + 1);
+    while (this.count <= id) this.generate(this.count++);
+  }
+
+  private generate(p: number): void {
+    const sim = this.sim;
+    const name = `persona:${p}`;
+    const r = sim.stream(name);
+    const tri = () => idiv(r.int(101) + r.int(101) + r.int(101), 3);
+
+    this.age0[p] = 20 + r.int(40) + r.int(40);
+    this.born[p] = sim.tick;
+    this.dead[p] = 0;
+
+    // Rasgos: casi todos cerca de lo neutro, y dos extremos que definen a la persona.
+    const fb = p * NUM_FACETS;
+    for (let f = 0; f < NUM_FACETS; f++) this.facet[fb + f] = tri();
+    for (let k = 0; k < 2; k++) {
+      const f = r.int(NUM_FACETS);
+      this.facet[fb + f] = r.int(2) ? 80 + r.int(18) : 3 + r.int(18);
+    }
+
+    // Valores: la cultura del clan más una desviación personal, y una convicción propia.
+    const vb = p * NUM_VALUES;
+    for (let v = 0; v < NUM_VALUES; v++) this.value[vb + v] = clamp(this.culture[v] + r.int(31) - 15, -50, 50);
+    const own = r.int(NUM_VALUES);
+    this.value[vb + own] = clamp(this.value[vb + own] + (r.int(2) ? 30 : -30), -50, 50);
+
+    // Gustos y miedo (los temerosos cargan miedos más a menudo).
+    this.like[p * 4] = r.int(MATERIALS.length);
+    this.like[p * 4 + 1] = r.int(FOODS.length);
+    this.like[p * 4 + 2] = r.int(COLORS.length);
+    this.like[p * 4 + 3] = r.int(ANIMALS.length);
+    const brave = this.facet[fb + F.valentia];
+    this.fear[p] = r.int(100) < idiv(110 - brave, 2) ? r.int(FEARS.length) : NO_FEAR;
+
+    // Habilidades y pasiones: una pasión mayor, una o dos menores.
+    const sb = p * NUM_SKILLS;
+    this.passion[sb + r.int(NUM_SKILLS)] = 2;
+    for (let k = 1 + r.int(2); k > 0; k--) {
+      const s = r.int(NUM_SKILLS);
+      if (this.passion[sb + s] === 0) this.passion[sb + s] = 1;
+    }
+    const yearsBonus = idiv(this.age0[p] - 20, 15);
+    for (let s = 0; s < NUM_SKILLS; s++) {
+      const lv = r.int(3) + (r.int(3) === 0 ? yearsBonus : 0) + this.passion[sb + s] * (1 + r.int(3));
+      this.skill[sb + s] = Math.min(12, lv);
+      this.xp[sb + s] = r.int(xpForLevel(this.skill[sb + s])) * 100;
+      this.used[sb + s] = sim.tick;
+    }
+
+    // Meta de vida, ponderada por valores y rasgos.
+    let total = 0;
+    const w = this.goalWeights;
+    for (let g = 0; g < GOALS.length; g++) {
+      let x = 10;
+      for (const v of GOALS[g].values) x += Math.max(0, this.value[vb + v]);
+      for (const f of GOALS[g].facets) x += Math.max(0, this.facet[fb + f] - 50);
+      w[g] = x;
+      total += x;
+    }
+    let pick = r.int(total);
+    let g = 0;
+    while (pick >= w[g]) pick -= w[g++];
+    this.goal[p] = g;
+    this.goalDone[p] = 0;
+
+    this.computeNeedRates(p);
+    const nb = p * NUM_NEEDS;
+    for (let n = 0; n < NUM_NEEDS; n++) this.need[nb + n] = 600 + r.int(401);
+
+    this.stress[p] = r.int(15) * 100;
+    this.brk[p] = Break.None;
+    this.moodV[p] = this.baseline(p);
+    // El flujo de generación ya no se necesita: se borra para no engordar las partidas.
+    sim.rngs.delete(name);
+  }
+
+  /** Tasas de caída de las necesidades (por pasada de 10 ticks, sobre NEED_MAX). 0 = no la tiene. */
+  private computeNeedRates(p: number): void {
+    const fb = p * NUM_FACETS;
+    const nb = p * NUM_NEEDS;
+    const fa = (f: number) => this.facet[fb + f];
+    this.needRate[nb + N.social] = 1 + idiv(fa(F.sociabilidad) * 5, 100);
+    this.needRate[nb + N.ocio] = 1 + idiv((100 - fa(F.laboriosidad)) * 3, 100) + idiv(fa(F.energia), 60);
+    const piety = fa(F.piedad) + this.value[p * NUM_VALUES + V.fe];
+    this.needRate[nb + N.fe] = piety < 60 ? 0 : 1 + idiv(piety - 60, 25);
+    const creative = fa(F.imaginacion) + this.value[p * NUM_VALUES + V.artesania];
+    this.needRate[nb + N.crear] = creative < 55 ? 0 : 1 + idiv(creative - 55, 25);
+  }
+
+  private baseline(p: number): number {
+    return MOOD_BASE + idiv(this.facet[p * NUM_FACETS + F.alegria] - 50, 5);
+  }
+
+  /** Lazos familiares (y quizá una pareja) entre los fundadores. Determinista. */
+  foundFamilies(ids: number[]): void {
+    const r = this.sim.stream("personas:fundadores");
+    for (let i = 1; i < ids.length; i++) {
+      if (r.int(100) < 35) {
+        const j = ids[r.int(i)];
+        this.setRelation(ids[i], j, RelKind.Familia, 30 + r.int(41));
+        this.setRelation(j, ids[i], RelKind.Familia, 30 + r.int(41));
+      }
+    }
+    if (ids.length >= 4 && r.int(100) < 60) {
+      const a = ids[r.int(ids.length)];
+      const b = ids[r.int(ids.length)];
+      if (a !== b && this.relIndex(a, b) < 0) {
+        this.setRelation(a, b, RelKind.Pareja, 60 + r.int(31));
+        this.setRelation(b, a, RelKind.Pareja, 60 + r.int(31));
+      }
+    }
+    this.sim.rngs.delete("personas:fundadores");
+  }
+
+  // ===========================================================================================
+  // API pública
+  // ===========================================================================================
+
+  private valid(id: number): boolean {
+    return Number.isInteger(id) && id >= 0 && id < this.count;
+  }
+
+  skillLevel(id: number, skill: number): number {
+    return this.valid(id) && skill >= 0 && skill < NUM_SKILLS ? this.skill[id * NUM_SKILLS + skill] : 0;
+  }
+
+  /** Pasión por un oficio: 0 ninguna, 1 menor, 2 mayor. */
+  passionOf(id: number, skill: number): number {
+    return this.valid(id) && skill >= 0 && skill < NUM_SKILLS ? this.passion[id * NUM_SKILLS + skill] : 0;
+  }
+
+  addXp(id: number, skill: number, xp: number): void {
+    if (!this.valid(id) || skill < 0 || skill >= NUM_SKILLS || !(xp > 0) || this.dead[id]) return;
+    const k = id * NUM_SKILLS + skill;
+    this.used[k] = this.sim.tick;
+    const units = Math.floor(xp);
+    if (CREATIVE_SKILLS.includes(skill) && this.needRate[id * NUM_NEEDS + N.crear] > 0) {
+      const nk = id * NUM_NEEDS + N.crear;
+      this.need[nk] = Math.min(NEED_MAX, this.need[nk] + units * 2);
+    }
+    let level = this.skill[k];
+    if (level >= MAX_LEVEL) return;
+    // Pasión (35/100/150 %) × curiosidad (90..110 %), en centésimas de punto.
+    const learn = 90 + idiv(this.facet[id * NUM_FACETS + F.curiosidad], 5);
+    let x = this.xp[k] + idiv(units * PASSION_PCT[this.passion[k]] * learn, 100);
+    while (level < MAX_LEVEL && x >= xpForLevel(level) * 100) {
+      x -= xpForLevel(level) * 100;
+      level++;
+      this.skill[k] = level;
+      this.levelUp(id, skill, level);
+    }
+    this.xp[k] = level >= MAX_LEVEL ? 0 : x;
+  }
+
+  private levelUp(id: number, skill: number, level: number): void {
+    const sim = this.sim;
+    const name = sim.names[id] ?? "Alguien";
+    const label = SKILL_LABEL[SKILLS[skill]];
+    if (level >= MAX_LEVEL) {
+      this.thought(id, "domino_oficio", -1, skill);
+      sim.say(`${name} es ahora maestro en ${label}.`);
+      sim.addCard({
+        title: "Un nuevo maestro",
+        text: `${name} domina por fin el oficio de ${label.toLowerCase()}. Sus compañeros lo miran con respeto.`,
+        options: [],
+        personId: id,
+      });
+      if (GOALS[this.goal[id]].check === "maestro") this.completeGoal(id);
+    } else {
+      this.thought(id, "subio_nivel", -1, skill);
+      const title = LEVEL_TITLES[level];
+      if (title) sim.say(`${name} ya es ${title} en ${label}.`);
+    }
+  }
+
+  workSpeed(id: number, skill: number): number {
+    if (!this.valid(id)) return 100;
+    if (this.brk[id] !== Break.None) return 50;
+    return clamp(75 + this.skillLevel(id, skill) * 6 + idiv(this.moodV[id], 5), 50, 200);
+  }
+
+  inBreak(id: number): boolean {
+    return this.valid(id) && this.brk[id] !== Break.None;
+  }
+
+  /** Tipo de crisis actual (Break en data.ts; 0 = ninguna). */
+  breakKind(id: number): number {
+    return this.valid(id) ? this.brk[id] : 0;
+  }
+
+  /** Nombre de la crisis actual ("Rabieta", "Melancolía"…) o null. Barato (sin crear la ficha). */
+  breakLabel(id: number): string | null {
+    const b = this.breakKind(id);
+    return b === Break.None ? null : BREAKS[b].label;
+  }
+
+  mood(id: number): number {
+    return this.valid(id) ? this.moodV[id] : 0;
+  }
+
+  /** Estrés 0..100. */
+  stressOf(id: number): number {
+    return this.valid(id) ? idiv(this.stress[id], 100) : 0;
+  }
+
+  addThought(id: number, thought: string, otherId?: number): void {
+    const t = THOUGHT_INDEX.get(thought);
+    if (t === undefined) throw new Error(`Pensamiento desconocido: ${thought}`);
+    if (!this.valid(id) || this.dead[id]) return;
+    this.addThoughtIdx(id, t, otherId !== undefined && this.valid(otherId) ? otherId : -1, 0);
+  }
+
+  private thought(id: number, thought: ThoughtId, other = -1, extra = 0): void {
+    this.addThoughtIdx(id, T(thought), other, extra);
+  }
+
+  private addThoughtIdx(p: number, t: number, other: number, extra: number): void {
+    let def = thoughtDef(t);
+    // Gusto por el material: la misma tarea alegra más si es su material favorito.
+    if (def.likeKind && MATERIALS[this.like[p * 4]].kind === def.likeKind) def = thoughtDef((t = T_MAT));
+    // Miedo a los muertos: el cadáver pesa más.
+    if (t === T_CORPSE && this.fear[p] === FEAR.muertos) def = thoughtDef((t = T_CORPSE_FEAR));
+    const tick = this.sim.tick;
+    const base = p * MAX_THOUGHTS;
+    const otherStored = def.label.includes("{skill}") ? -(extra + 1) : other + 1;
+    let slot = -1;
+    let free = -1;
+    for (let k = 0; k < MAX_THOUGHTS; k++) {
+      const tt = this.thT[base + k];
+      if (tt === 0 || this.thUntil[base + k] <= tick) {
+        if (free < 0) free = k;
+        continue;
+      }
+      if (tt === t + 1 && (!def.perOther || this.thOther[base + k] === otherStored)) {
+        slot = k;
+        break;
+      }
+    }
+    if (slot >= 0) {
+      const i = base + slot;
+      if (this.thCount[i] < 255) this.thCount[i]++;
+      this.thUntil[i] = tick + def.duration;
+      this.thOther[i] = otherStored;
+    } else {
+      if (free < 0) {
+        // Lleno: reemplaza al más débil si el nuevo pesa al menos lo mismo.
+        let wv = 1 << 30;
+        for (let k = 0; k < MAX_THOUGHTS; k++) {
+          const e = Math.abs(this.effect(base + k));
+          if (e < wv) {
+            wv = e;
+            free = k;
+          }
+        }
+        if (Math.abs(def.mood) < wv) return;
+      }
+      slot = free;
+      const i = base + slot;
+      this.thT[i] = t + 1;
+      this.thUntil[i] = tick + def.duration;
+      this.thOther[i] = otherStored;
+      this.thCount[i] = 1;
+      this.thMem[i] = 0;
+    }
+    const i = base + slot;
+    if (!this.thMem[i] && def.memory && (Math.abs(def.mood) >= MEMORY_STRONG || this.thCount[i] >= MEMORY_REPEAT)) {
+      this.thMem[i] = 1;
+      this.remember(p, t, this.thOther[i]);
+    }
+  }
+
+  /** Aporte al ánimo del pensamiento en la ranura i (0 si está libre). */
+  private effect(i: number): number {
+    const tt = this.thT[i];
+    if (tt === 0) return 0;
+    const def = thoughtDef(tt - 1);
+    const n = Math.min(this.thCount[i], def.stack);
+    return idiv(def.mood * (100 + (n - 1) * def.stackPct), 100);
+  }
+
+  /** Pasa un pensamiento a la memoria larga; puede mover rasgos (como en Dwarf Fortress). */
+  private remember(p: number, t: number, other: number): void {
+    const def = thoughtDef(t);
+    const base = p * MAX_MEMORIES;
+    const tick = this.sim.tick;
+    let slot = -1;
+    for (let k = 0; k < MAX_MEMORIES; k++) {
+      const i = base + k;
+      if (this.memT[i] === t + 1 && this.memOther[i] === other) {
+        this.memTick[i] = tick; // se refresca: no se duplica ni vuelve a cambiar rasgos
+        return;
+      }
+      if (slot < 0 && this.memT[i] === 0) slot = k;
+    }
+    if (slot < 0) {
+      slot = 0; // lleno: se olvida el más antiguo
+      for (let k = 1; k < MAX_MEMORIES; k++) if (this.memTick[base + k] < this.memTick[base + slot]) slot = k;
+    }
+    this.memT[base + slot] = t + 1;
+    this.memTick[base + slot] = tick;
+    this.memOther[base + slot] = other;
+    if (def.shift) {
+      const fb = p * NUM_FACETS;
+      for (const [f, d] of def.shift) this.facet[fb + f] = clamp(this.facet[fb + f] + d, 0, 100);
+      this.computeNeedRates(p);
+    }
+  }
+
+  // ===========================================================================================
+  // Relaciones
+  // ===========================================================================================
+
+  private relIndex(a: number, b: number): number {
+    const base = a * MAX_RELATIONS;
+    for (let k = 0; k < MAX_RELATIONS; k++) if (this.relO[base + k] === b + 1) return base + k;
+    return -1;
+  }
+
+  /** Opinión de a sobre b (0 si no se conocen). */
+  opinion(a: number, b: number): number {
+    if (!this.valid(a) || !this.valid(b)) return 0;
+    const i = this.relIndex(a, b);
+    return i < 0 ? 0 : this.relOp[i];
+  }
+
+  /** Tipo de relación de a con b (RelKind) o -1. */
+  relationKind(a: number, b: number): number {
+    if (!this.valid(a) || !this.valid(b)) return -1;
+    const i = this.relIndex(a, b);
+    return i < 0 ? -1 : this.relK[i];
+  }
+
+  /** Crea o cambia la relación de a hacia b (en un sentido). Para eventos y fundadores. */
+  setRelation(a: number, b: number, kind: RelKind, opinion: number): void {
+    if (!this.valid(a) || !this.valid(b) || a === b) return;
+    let i = this.relIndex(a, b);
+    if (i < 0) i = this.newRelSlot(a);
+    if (i < 0) return;
+    this.relO[i] = b + 1;
+    this.relK[i] = kind;
+    this.relOp[i] = clamp(opinion, -100, 100);
+  }
+
+  /** Ranura libre; si no hay, se olvida al conocido con opinión más tibia. -1 si todas son lazos fuertes. */
+  private newRelSlot(a: number): number {
+    const base = a * MAX_RELATIONS;
+    let weakest = -1;
+    let wv = 1000;
+    for (let k = 0; k < MAX_RELATIONS; k++) {
+      const i = base + k;
+      if (this.relO[i] === 0) return i;
+      if (this.relK[i] === RelKind.Conocido && Math.abs(this.relOp[i]) < wv) {
+        wv = Math.abs(this.relOp[i]);
+        weakest = i;
+      }
+    }
+    if (weakest >= 0) this.relO[weakest] = 0;
+    return weakest;
+  }
+
+  /** Cambia la opinión de a sobre b y actualiza amistad/rencor con histéresis. */
+  private changeOpinion(a: number, b: number, delta: number): void {
+    let i = this.relIndex(a, b);
+    if (i < 0) {
+      i = this.newRelSlot(a);
+      if (i < 0) return;
+      this.relO[i] = b + 1;
+      this.relK[i] = RelKind.Conocido;
+      this.relOp[i] = 0;
+    }
+    // Rendimientos decrecientes: cuanto más extrema la opinión, más cuesta moverla en ese sentido.
+    const cur = this.relOp[i];
+    if ((delta > 0 && cur > 0) || (delta < 0 && cur < 0)) delta = idiv(delta * (100 - Math.abs(cur)) + 50 * Math.sign(delta), 100);
+    this.changeOpinionRaw(i, delta);
+  }
+
+  /** Aplica un cambio de opinión a la ranura i y ajusta amistad/rencor con histéresis. */
+  private changeOpinionRaw(i: number, delta: number): void {
+    const op = clamp(this.relOp[i] + delta, -100, 100);
+    this.relOp[i] = op;
+    const k = this.relK[i];
+    if (k === RelKind.Conocido) {
+      if (op >= FRIEND_AT) this.relK[i] = RelKind.Amistad;
+      else if (op <= RIVAL_AT) this.relK[i] = RelKind.Rencor;
+    } else if (k === RelKind.Amistad && op < FRIEND_LOST) this.relK[i] = op <= RIVAL_AT ? RelKind.Rencor : RelKind.Conocido;
+    else if (k === RelKind.Rencor && op > RIVAL_LOST) this.relK[i] = op >= FRIEND_AT ? RelKind.Amistad : RelKind.Conocido;
+  }
+
+  private countKind(p: number, kind: RelKind): number {
+    let n = 0;
+    const base = p * MAX_RELATIONS;
+    for (let k = 0; k < MAX_RELATIONS; k++) if (this.relO[base + k] !== 0 && this.relK[base + k] === kind) n++;
+    return n;
+  }
+
+  // ===========================================================================================
+  // Ánimo
+  // ===========================================================================================
+
+  /**
+   * Ánimo objetivo: base + pensamientos vigentes + necesidades insatisfechas. No modifica estado
+   * (la ficha lo usa en cualquier momento). Si `out` existe, agrega los motivos.
+   */
+  private targetMood(p: number, out?: Reason[]): number {
+    const tick = this.sim.tick;
+    let sum = this.baseline(p);
+    if (out && sum !== 0) out.push({ label: sum > 0 ? "Su buen carácter" : "Su carácter sombrío", value: sum });
+    const base = p * MAX_THOUGHTS;
+    for (let k = 0; k < MAX_THOUGHTS; k++) {
+      const i = base + k;
+      if (this.thT[i] === 0 || this.thUntil[i] <= tick) continue;
+      const e = this.effect(i);
+      sum += e;
+      if (out) out.push({ label: this.fill(thoughtDef(this.thT[i] - 1).label, p, this.thOther[i]), value: e, untilTick: this.thUntil[i] });
+    }
+    const nb = p * NUM_NEEDS;
+    for (let n = 0; n < NUM_NEEDS; n++) {
+      const v = this.need[nb + n];
+      if (this.needRate[nb + n] === 0 || v >= NEED_MILD) continue;
+      const d = NEEDS[n];
+      const pen = v < NEED_SEVERE ? d.severeV : d.mildV;
+      sum += pen;
+      if (out) out.push({ label: v < NEED_SEVERE ? d.severe : d.mild, value: pen });
+    }
+    const a = this.agentOf[p];
+    if (a >= 0) {
+      const ag = this.sim.agents;
+      const h = ag.hunger[a];
+      if (h >= 140) {
+        const pen = h >= 190 ? -20 : -6;
+        sum += pen;
+        if (out) out.push({ label: h >= 190 ? "Se muere de hambre" : "Tiene hambre", value: pen });
+      }
+      if (ag.fatigue[a] >= 190) {
+        sum -= 6;
+        if (out) out.push({ label: "Agotado", value: -6 });
+      }
+    }
+    return clamp(sum, -100, 100);
+  }
+
+  private fill(text: string, p: number, other: number): string {
+    if (!text.includes("{")) return text;
+    return text
+      .replace("{o}", other > 0 ? (this.sim.names[other - 1] ?? "alguien") : "alguien")
+      .replace("{skill}", other < 0 ? SKILL_LABEL[SKILLS[-other - 1]].toLowerCase() : "su oficio")
+      .replace("{mat}", MATERIALS[this.like[p * 4]].label.toLowerCase());
+  }
+
+  // ===========================================================================================
+  // Sistemas
+  // ===========================================================================================
+
+  /** Reconstruye persona→colono y detecta muertes nuevas (transición a Activity.Dead). */
+  private sync(): void {
+    const ag = this.sim.agents;
+    const map = this.agentOf;
+    map.fill(-1);
+    this.bodies.length = 0;
+    const newly: number[] = [];
+    for (let a = 0; a < ag.count; a++) {
+      if (ag.tier[a] === Tier.Free) continue;
+      const p = ag.nameId[a];
+      if (p < 0 || p >= this.count) continue;
+      map[p] = a;
+      if (ag.activity[a] === Activity.Dead) {
+        if (this.bodies.length < 64) this.bodies.push(ag.pos[a]);
+        if (!this.dead[p]) newly.push(p);
+      }
+    }
+    for (const p of newly) this.dead[p] = 1;
+    for (const p of newly) this.onDeath(p);
+  }
+
+  private alive(p: number, tier: Tier = Tier.Detailed): number {
+    const a = this.agentOf[p];
+    if (a < 0 || this.dead[p]) return -1;
+    const ag = this.sim.agents;
+    return ag.tier[a] === tier && ag.activity[a] !== Activity.Dead ? a : -1;
+  }
+
+  /** Muerte: pensamientos para quienes tenían relación (y un poco para toda la colonia). */
+  private onDeath(p: number): void {
+    this.brk[p] = Break.None;
+    const sim = this.sim;
+    let griever = -1;
+    let griefV = 0;
+    for (let q = 0; q < this.count; q++) {
+      if (q === p || this.dead[q] || this.agentOf[q] < 0) continue;
+      const kind = this.relationKind(q, p);
+      let t: ThoughtId = "murio_colono";
+      if (kind === RelKind.Pareja) t = "murio_pareja";
+      else if (kind === RelKind.Familia) t = "murio_familiar";
+      else if (kind === RelKind.Amistad) t = "murio_amigo";
+      else if (kind === RelKind.Rencor) t = "murio_rival";
+      this.thought(q, t, p);
+      // Los compasivos sienten más cualquier muerte.
+      if (t === "murio_colono" && this.facet[q * NUM_FACETS + F.empatia] >= TRAIT_HIGH) this.thought(q, t, p);
+      const v = -thoughtDef(T(t)).mood;
+      if (v > griefV) {
+        griefV = v;
+        griever = q;
+      }
+    }
+    if (griever >= 0 && griefV >= 14) {
+      const kind = this.relationKind(griever, p);
+      const what = kind === RelKind.Pareja ? "a su pareja" : kind === RelKind.Familia ? "a alguien de su sangre" : "a su amigo";
+      sim.say(`${sim.names[griever]} llora ${what}, ${sim.names[p]}.`);
+    }
+  }
+
+  /** Necesidades, ánimo, estrés y fin de crisis. Cada 10 ticks. */
+  runNeeds(): void {
+    this.sync();
+    const ag = this.sim.agents;
+    const tick = this.sim.tick;
+    for (let p = 0; p < this.count; p++) {
+      const a = this.alive(p);
+      if (a < 0) continue;
+      this.updateNeeds(p, ag.activity[a], ag.job[a] >= 0);
+      this.expireThoughts(p, tick);
+      this.updateMood(p);
+      if (this.brk[p] !== Break.None) {
+        if (tick >= this.brkUntil[p]) this.endBreak(p);
+      } else this.updateStress(p);
+    }
+  }
+
+  /** N1: solo caducan pensamientos y se recalcula el ánimo (sin estrés ni crisis). */
+  runSimple(): void {
+    this.sync();
+    const tick = this.sim.tick;
+    for (let p = 0; p < this.count; p++) {
+      if (this.alive(p, Tier.Simple) < 0) continue;
+      this.expireThoughts(p, tick);
+      this.moodV[p] = this.targetMood(p);
+    }
+  }
+
+  private expireThoughts(p: number, tick: number): void {
+    const base = p * MAX_THOUGHTS;
+    for (let k = 0; k < MAX_THOUGHTS; k++) {
+      const i = base + k;
+      if (this.thT[i] !== 0 && this.thUntil[i] <= tick) this.thT[i] = 0;
+    }
+  }
+
+  private updateNeeds(p: number, act: number, hasJob: boolean): void {
+    const nb = p * NUM_NEEDS;
+    const rate = this.needRate;
+    const need = this.need;
+    const dec = (n: number, d: number) => {
+      need[nb + n] = need[nb + n] > d ? need[nb + n] - d : 0;
+    };
+    const inc = (n: number, d: number) => {
+      need[nb + n] = Math.min(NEED_MAX, need[nb + n] + d);
+    };
+    const awake = act !== Activity.Sleeping;
+    // Compañía: cae despierto (cada 20 ticks); la llenan las charlas y, un poco, tener gente cerca.
+    if (awake && (this.sim.tick / 10) % 2 === 0) dec(N.social, rate[nb + N.social]);
+    // Ocio: cae trabajando; se recupera sin trabajo (pasear, descansar) y un poco durmiendo.
+    if (act === Activity.Working || hasJob) dec(N.ocio, rate[nb + N.ocio]);
+    else inc(N.ocio, act === Activity.Sleeping ? 2 : 8);
+    // Fe: los devotos rezan cuando están libres.
+    if (rate[nb + N.fe] > 0) {
+      if (awake) dec(N.fe, rate[nb + N.fe]);
+      if (act === Activity.Idle && !hasJob && need[nb + N.fe] < 500) {
+        inc(N.fe, 40);
+        if (need[nb + N.fe] >= 500) this.thought(p, "rezo");
+      }
+    }
+    // Crear: se llena con trabajos creativos (addXp), un poco en ratos libres (tallar, garabatear)
+    // y del todo con un ánimo creativo.
+    if (rate[nb + N.crear] > 0) {
+      if (awake) dec(N.crear, rate[nb + N.crear]);
+      if (act === Activity.Idle && !hasJob) inc(N.crear, 4);
+    }
+    if (this.brk[p] === Break.Creativo) inc(N.crear, 20);
+  }
+
+  private updateMood(p: number): void {
+    const target = this.targetMood(p);
+    const m = this.moodV[p];
+    this.moodV[p] = m < target ? Math.min(target, m + MOOD_STEP) : Math.max(target, m - MOOD_STEP);
+  }
+
+  /** Estrés: sube con ánimo bajo (filtrado por ansiedad y resiliencia), baja con ánimo alto. */
+  private updateStress(p: number): void {
+    const fb = p * NUM_FACETS;
+    const m = this.moodV[p];
+    let s = this.stress[p];
+    if (m < STRESS_MOOD) {
+      const vuln = 40 + idiv(this.facet[fb + F.ansiedad] * 6, 10) + idiv((100 - this.facet[fb + F.resiliencia]) * 6, 10);
+      s += idiv((STRESS_MOOD - m) * 2 * vuln, 100);
+    } else if (m > 10) s -= m - 5;
+    else s -= 3 + (m > 0 ? m : 0);
+    this.stress[p] = clamp(s, 0, 10000);
+  }
+
+  /** Crisis por estrés e inspiraciones por buen ánimo. Cada 50 ticks. */
+  runBreaks(): void {
+    const r = this.rng;
+    for (let p = 0; p < this.count; p++) {
+      if (this.alive(p) < 0 || this.brk[p] !== Break.None || this.sim.tick < this.brkUntil[p] + BREAK_COOLDOWN) continue;
+      const s = this.stress[p];
+      if (s >= 7000) {
+        if (r.int(100) < idiv(s - 6500, 100)) this.startBreak(p, this.pickBreak(p, r));
+      } else if (this.moodV[p] >= 60 && s < 1000 && this.facet[p * NUM_FACETS + F.imaginacion] >= 60) {
+        if (r.int(2000) < 3) this.startBreak(p, Break.Creativo);
+      }
+    }
+  }
+
+  /** La personalidad decide la crisis: coléricos → rabieta, sombríos → melancolía, temerosos → huida. */
+  private pickBreak(p: number, r: Rng): Break {
+    const fb = p * NUM_FACETS;
+    const fa = (f: number) => this.facet[fb + f];
+    const w0 = Math.max(1, 10 + (fa(F.colera) - 50) + idiv(50 - fa(F.templanza), 2));
+    const w1 = Math.max(1, 10 + (50 - fa(F.alegria)) + idiv(fa(F.ansiedad) - 50, 2));
+    const w2 = Math.max(1, 5 + (50 - fa(F.valentia)) + idiv(fa(F.aventura) - 50, 2));
+    const w3 = Math.max(0, fa(F.imaginacion) - 60 + idiv(Math.max(0, fa(F.curiosidad) - 60), 2));
+    let x = r.int(w0 + w1 + w2 + w3);
+    if ((x -= w0) < 0) return Break.Rabieta;
+    if ((x -= w1) < 0) return Break.Melancolia;
+    if ((x -= w2) < 0) return Break.Huida;
+    return Break.Creativo;
+  }
+
+  private startBreak(p: number, b: Break): void {
+    const sim = this.sim;
+    const def = BREAKS[b];
+    this.brk[p] = b;
+    this.brkUntil[p] = sim.tick + def.duration;
+    // Motivo principal: lo que más resta al ánimo.
+    const reasons: Reason[] = [];
+    this.targetMood(p, reasons);
+    let worst: Reason | null = null;
+    for (const r of reasons) if (r.value < 0 && (!worst || r.value < worst.value)) worst = r;
+    const name = sim.names[p] ?? "Alguien";
+    const text = def.text.replace("{n}", name).replace("{m}", worst ? worst.label.toLowerCase() : "todo a la vez");
+    sim.addCard({ title: `${def.title}: ${name}`, text, options: [], personId: p });
+    sim.say(b === Break.Creativo ? `${name} tiene un arrebato creador.` : `${name} sufre una crisis: ${def.label.toLowerCase()}.`);
+  }
+
+  private endBreak(p: number): void {
+    const b = this.brk[p];
+    this.brk[p] = Break.None;
+    if (b === Break.Creativo) {
+      this.stress[p] = idiv(this.stress[p], 4);
+      this.need[p * NUM_NEEDS + N.crear] = NEED_MAX;
+      this.thought(p, "obra_terminada");
+      this.sim.say(`${this.sim.names[p]} terminó la obra que imaginaba.`);
+    } else {
+      this.stress[p] = idiv(this.stress[p] * 4, 10);
+      this.thought(p, "desahogo");
+    }
+  }
+
+  /** Charlas, rabietas y miedo a la soledad. Cada 20 ticks. */
+  runSocial(): void {
+    const sim = this.sim;
+    const m = sim.map;
+    const ag = sim.agents;
+    const cw = (m.w + 3) >> CELL_SHIFT;
+    const ch = (m.h + 3) >> CELL_SHIFT;
+    const plane = m.w * m.h;
+    const head = this.cellHead;
+    head.fill(-1);
+    const next = this.cellNext;
+    // Rejilla de personas despiertas (cada celda queda en orden de id).
+    for (let p = this.count - 1; p >= 0; p--) {
+      const a = this.alive(p);
+      if (a < 0 || ag.activity[a] === Activity.Sleeping) continue;
+      const pos = ag.pos[a];
+      const z = (pos / plane) | 0;
+      const rem = pos - z * plane;
+      const y = (rem / m.w) | 0;
+      const x = rem - y * m.w;
+      const c = (z * ch + (y >> CELL_SHIFT)) * cw + (x >> CELL_SHIFT);
+      next[p] = head[c];
+      head[c] = p;
+    }
+    const r = this.rng;
+    const cand = this.cand;
+    for (let p = 0; p < this.count; p++) {
+      const a = this.alive(p);
+      if (a < 0 || ag.activity[a] === Activity.Sleeping) continue;
+      const raging = this.brk[p] === Break.Rabieta;
+      const wantsChat = raging
+        ? r.int(100) < 40
+        : this.brk[p] === Break.None && r.int(200) < 2 + idiv(this.facet[p * NUM_FACETS + F.sociabilidad], 10);
+      const pos = ag.pos[a];
+      const z = (pos / plane) | 0;
+      const rem = pos - z * plane;
+      const y = (rem / m.w) | 0;
+      const x = rem - y * m.w;
+      let n = 0; // vecinos a distancia de charla
+      let company = false; // alguien a distancia de compañía
+      const cx0 = Math.max(0, (x - COMPANY_RANGE) >> CELL_SHIFT);
+      const cx1 = Math.min(cw - 1, (x + COMPANY_RANGE) >> CELL_SHIFT);
+      const cy0 = Math.max(0, (y - COMPANY_RANGE) >> CELL_SHIFT);
+      const cy1 = Math.min(ch - 1, (y + COMPANY_RANGE) >> CELL_SHIFT);
+      for (let cy = cy0; cy <= cy1; cy++)
+        for (let cx = cx0; cx <= cx1; cx++)
+          for (let q = head[(z * ch + cy) * cw + cx]; q >= 0 && n < cand.length; q = next[q]) {
+            if (q === p) continue;
+            const qp = ag.pos[this.agentOf[q]] - z * plane;
+            const qy = (qp / m.w) | 0;
+            const dx = Math.abs(qp - qy * m.w - x);
+            const dy = Math.abs(qy - y);
+            if (dx > COMPANY_RANGE || dy > COMPANY_RANGE) continue;
+            company = true;
+            if (!wantsChat) break;
+            if (dx <= SOCIAL_RANGE && dy <= SOCIAL_RANGE) cand[n++] = q;
+          }
+      const sk = p * NUM_NEEDS + N.social;
+      if (company) this.need[sk] = Math.min(NEED_MAX, this.need[sk] + 6);
+      else if (this.fear[p] === FEAR.soledad) this.thought(p, "miedo_soledad");
+      if (!wantsChat || n === 0) continue;
+      const q = cand[r.int(n)];
+      if (raging) this.insult(p, q, true);
+      else this.chat(p, q, r);
+    }
+  }
+
+  private insult(p: number, q: number, rage: boolean): void {
+    this.thought(q, "insultado", p);
+    this.changeOpinion(q, p, -10);
+    this.changeOpinion(p, q, -3);
+    if (rage) this.thought(q, "presencio_rabieta", p);
+  }
+
+  /** Una charla: la calidad depende de valores compartidos, cortesía, cólera, humor y opinión previa. */
+  private chat(p: number, q: number, r: Rng): void {
+    const fp = p * NUM_FACETS;
+    const fq = q * NUM_FACETS;
+    let dist = 0;
+    for (let v = 0; v < NUM_VALUES; v++) dist += Math.abs(this.value[p * NUM_VALUES + v] - this.value[q * NUM_VALUES + v]);
+    const quality =
+      r.int(100) +
+      20 -
+      idiv(dist, 10) +
+      idiv(this.facet[fp + F.cortesia] - 50, 5) +
+      idiv(this.facet[fq + F.cortesia] - 50, 10) -
+      idiv(this.facet[fp + F.colera] - 50, 5) +
+      idiv(this.facet[fp + F.humor] - 50, 10) +
+      idiv(this.opinion(p, q) + this.opinion(q, p), 10);
+    for (const x of [p, q]) this.need[x * NUM_NEEDS + N.social] = Math.min(NEED_MAX, this.need[x * NUM_NEEDS + N.social] + 300);
+    this.addXp(p, SKILL_SOCIAL, 4);
+    if (quality < 10 && this.facet[fp + F.colera] >= 60) {
+      this.insult(p, q, false);
+    } else if (quality < 20) {
+      this.thought(p, "discusion", q);
+      this.thought(q, "discusion", p);
+      this.changeOpinion(p, q, -4 - r.int(4));
+      this.changeOpinion(q, p, -4 - r.int(4));
+    } else {
+      const gain = quality >= 60 ? 5 : 3;
+      this.changeOpinion(p, q, gain + idiv(this.facet[fp + F.empatia], 50));
+      this.changeOpinion(q, p, gain + idiv(this.facet[fq + F.empatia], 50));
+      const close = (k: number) => k === RelKind.Amistad || k === RelKind.Pareja || k === RelKind.Familia;
+      this.thought(p, close(this.relationKind(p, q)) ? "charla_amigo" : "charla_agradable", q);
+      this.thought(q, close(this.relationKind(q, p)) ? "charla_amigo" : "charla_agradable", p);
+      this.maybeCouple(p, q, r);
+    }
+  }
+
+  private maybeCouple(p: number, q: number, r: Rng): void {
+    if (this.relationKind(p, q) !== RelKind.Amistad || this.relationKind(q, p) !== RelKind.Amistad) return;
+    if (this.opinion(p, q) < 60 || this.opinion(q, p) < 60) return;
+    if (this.countKind(p, RelKind.Pareja) || this.countKind(q, RelKind.Pareja)) return;
+    if (this.ageOf(p) < 25 || this.ageOf(q) < 25 || r.int(100) >= 8) return;
+    this.relK[this.relIndex(p, q)] = RelKind.Pareja;
+    this.relK[this.relIndex(q, p)] = RelKind.Pareja;
+    this.thought(p, "pareja_nueva", q);
+    this.thought(q, "pareja_nueva", p);
+    const sim = this.sim;
+    sim.addCard({ title: "Nueva pareja", text: `${sim.names[p]} y ${sim.names[q]} se buscan a todas horas. Ahora son pareja.`, options: [], personId: p });
+    sim.say(`${sim.names[p]} y ${sim.names[q]} son pareja.`);
+    for (const x of [p, q]) if (GOALS[this.goal[x]].check === "pareja") this.completeGoal(x);
+  }
+
+  /** Miedos y cadáveres a la vista. Cada 50 ticks. */
+  runSurroundings(): void {
+    const sim = this.sim;
+    const m = sim.map;
+    const ag = sim.agents;
+    const plane = m.w * m.h;
+    const bodies = this.bodies;
+    for (let p = 0; p < this.count; p++) {
+      const a = this.alive(p);
+      if (a < 0) continue;
+      const pos = ag.pos[a];
+      const z = (pos / plane) | 0;
+      const x = pos % m.w;
+      const y = ((pos / m.w) | 0) % m.h;
+      const fear = this.fear[p];
+      if (fear === FEAR.oscuridad && z >= DARK_DEPTH) this.thought(p, "miedo_oscuridad");
+      else if (fear === FEAR.cielo && z === 0) this.thought(p, "miedo_cielo");
+      else if (
+        fear === FEAR.agua &&
+        ((x > 0 && m.tiles[pos - 1] === Tile.Water) ||
+          (x < m.w - 1 && m.tiles[pos + 1] === Tile.Water) ||
+          (y > 0 && m.tiles[pos - m.w] === Tile.Water) ||
+          (y < m.h - 1 && m.tiles[pos + m.w] === Tile.Water))
+      )
+        this.thought(p, "miedo_agua");
+      for (let k = 0; k < bodies.length; k++) {
+        const b = bodies[k];
+        if (((b / plane) | 0) !== z) continue;
+        const bx = b % m.w;
+        const by = ((b / m.w) | 0) % m.h;
+        if (Math.abs(bx - x) <= CORPSE_RANGE && Math.abs(by - y) <= CORPSE_RANGE) {
+          this.thought(p, "vio_cadaver");
+          break;
+        }
+      }
+    }
+  }
+
+  /** Óxido de habilidades sin uso y metas de vida que se cumplen solas. Cada 200 ticks. */
+  runSkills(): void {
+    const sim = this.sim;
+    const tick = sim.tick;
+    const plane = sim.map.w * sim.map.h;
+    const fade = Math.floor(tick / 200) % OPINION_FADE_EVERY === 0;
+    for (let p = 0; p < this.count; p++) {
+      const a = this.alive(p);
+      if (a < 0) continue;
+      const sb = p * NUM_SKILLS;
+      for (let s = 0; s < NUM_SKILLS; s++) {
+        const k = sb + s;
+        const lv = this.skill[k];
+        if (lv < DECAY_FROM_LEVEL || tick - this.used[k] < DECAY_AFTER) continue;
+        const loss = (lv - DECAY_FROM_LEVEL + 1) * 200; // centésimas
+        if (this.xp[k] >= loss) this.xp[k] -= loss;
+        else {
+          this.skill[k] = lv - 1;
+          this.xp[k] = idiv(xpForLevel(lv - 1) * 100 * 3, 4);
+        }
+      }
+      if (fade) this.fadeOpinions(p);
+      if (this.goalDone[p]) continue;
+      const check = GOALS[this.goal[p]].check;
+      if (
+        (check === "amigos" && this.countKind(p, RelKind.Amistad) >= GOAL_FRIENDS) ||
+        (check === "pareja" && this.countKind(p, RelKind.Pareja) > 0) ||
+        (check === "hondo" && ((sim.agents.pos[a] / plane) | 0) >= sim.map.d - 1) ||
+        (check === "tierra" && this.skill[sb + SKILL_FARM] >= GOAL_FARM_LEVEL)
+      )
+        this.completeGoal(p);
+    }
+  }
+
+  /** Sin trato, las opiniones de conocidos, amigos y rivales se enfrían (la familia y la pareja no). */
+  private fadeOpinions(p: number): void {
+    const base = p * MAX_RELATIONS;
+    for (let k = 0; k < MAX_RELATIONS; k++) {
+      const i = base + k;
+      const kind = this.relK[i];
+      if (this.relO[i] === 0 || kind === RelKind.Familia || kind === RelKind.Pareja) continue;
+      const o = this.relO[i] - 1;
+      const op = this.relOp[i];
+      if (op !== 0) this.changeOpinionRaw(i, op > 0 ? -1 : 1);
+      // Los conocidos muertos o indiferentes se olvidan.
+      if (kind === RelKind.Conocido && (this.relOp[i] === 0 || this.dead[o])) this.relO[i] = 0;
+    }
+  }
+
+  private completeGoal(p: number): void {
+    if (this.goalDone[p]) return;
+    this.goalDone[p] = 1;
+    this.thought(p, "meta_cumplida");
+    const sim = this.sim;
+    sim.addCard({
+      title: "Una meta cumplida",
+      text: `${sim.names[p]} cumplió lo que más deseaba en la vida: ${GOALS[this.goal[p]].label.toLowerCase()}. Hoy está en paz.`,
+      options: [],
+      personId: p,
+    });
+    sim.say(`${sim.names[p]} cumplió la meta de su vida.`);
+  }
+
+  // ===========================================================================================
+  // Ficha
+  // ===========================================================================================
+
+  ageOf(p: number): number {
+    return this.age0[p] + Math.floor((this.sim.tick - this.born[p]) / TICKS_PER_YEAR);
+  }
+
+  card(id: number): PersonCard {
+    if (!this.valid(id)) throw new Error(`Persona inexistente: ${id}`);
+    const p = id;
+    const sim = this.sim;
+    const dead = this.dead[p] === 1;
+    const reasons: Reason[] = [];
+    if (!dead) this.targetMood(p, reasons);
+    reasons.sort((a, b) => Math.abs(b.value) - Math.abs(a.value) || a.label.localeCompare(b.label));
+
+    const fb = p * NUM_FACETS;
+    const traits: PersonCard["traits"] = [];
+    for (let f = 0; f < NUM_FACETS; f++) {
+      const v = this.facet[fb + f];
+      if (v <= TRAIT_LOW) traits.push({ label: FACETS[f].low, value: v, description: FACETS[f].lowDesc });
+      else if (v >= TRAIT_HIGH) traits.push({ label: FACETS[f].high, value: v, description: FACETS[f].highDesc });
+    }
+    traits.sort((a, b) => Math.abs(b.value - 50) - Math.abs(a.value - 50));
+
+    const values: PersonCard["values"] = [];
+    for (let v = 0; v < NUM_VALUES; v++) {
+      const x = this.value[p * NUM_VALUES + v];
+      if (Math.abs(x) >= VALUE_SHOWN) values.push({ label: x > 0 ? VALUES[v].pos : VALUES[v].neg, value: x });
+    }
+    values.sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+
+    const skills: PersonCard["skills"] = SKILLS.map((s, i) => ({
+      skill: s,
+      label: SKILL_LABEL[s],
+      level: this.skill[p * NUM_SKILLS + i],
+      passion: this.passion[p * NUM_SKILLS + i] as 0 | 1 | 2,
+    }));
+
+    const needs: PersonCard["needs"] = [];
+    const a = this.agentOf[p];
+    if (a >= 0 && !dead) {
+      needs.push({ label: "Comida", value: 100 - Math.min(100, idiv(sim.agents.hunger[a] * 100, 200)) });
+      needs.push({ label: "Descanso", value: 100 - Math.min(100, idiv(sim.agents.fatigue[a] * 100, 200)) });
+    }
+    for (let n = 0; n < NUM_NEEDS; n++)
+      if (this.needRate[p * NUM_NEEDS + n] > 0) needs.push({ label: NEEDS[n].label, value: idiv(this.need[p * NUM_NEEDS + n], 10) });
+
+    const relations: PersonCard["relations"] = [];
+    for (let k = 0; k < MAX_RELATIONS; k++) {
+      const i = p * MAX_RELATIONS + k;
+      if (this.relO[i] === 0) continue;
+      const o = this.relO[i] - 1;
+      relations.push({ id: o, name: sim.names[o] ?? "?", opinion: this.relOp[i], kind: REL_LABEL[this.relK[i]] + (this.dead[o] ? " (difunto)" : "") });
+    }
+    relations.sort((x, y) => Math.abs(y.opinion) - Math.abs(x.opinion) || x.id - y.id);
+
+    const memories: PersonCard["memories"] = [];
+    for (let k = 0; k < MAX_MEMORIES; k++) {
+      const i = p * MAX_MEMORIES + k;
+      if (this.memT[i] === 0) continue;
+      memories.push({ label: this.fill(thoughtDef(this.memT[i] - 1).memory ?? "", p, this.memOther[i]), tick: this.memTick[i] });
+    }
+    memories.sort((x, y) => y.tick - x.tick || x.label.localeCompare(y.label));
+
+    const mood = this.moodV[p];
+    const stress = idiv(this.stress[p], 100);
+    const b = this.brk[p];
+    return {
+      id: p,
+      name: sim.names[p] ?? "?",
+      age: this.ageOf(p),
+      mood,
+      moodLabel: dead ? "Difunto" : b !== Break.None ? BREAKS[b].label : moodLabel(mood, stress),
+      stress,
+      reasons,
+      breakState: b === Break.None ? null : BREAKS[b].label,
+      traits,
+      values,
+      likes: [MATERIALS[this.like[p * 4]].label, FOODS[this.like[p * 4 + 1]], COLORS[this.like[p * 4 + 2]], ANIMALS[this.like[p * 4 + 3]]],
+      fears: this.fear[p] === NO_FEAR ? [] : [FEARS[this.fear[p]].label],
+      skills,
+      needs,
+      relations,
+      memories,
+      lifeGoal: GOALS[this.goal[p]].label + (this.goalDone[p] ? " (cumplida)" : ""),
+    };
+  }
+
+  // ===========================================================================================
+  // Guardado
+  // ===========================================================================================
+
+  /**
+   * Formato PPL1 (cabecera little-endian; las columnas se copian con el orden de bytes de la
+   * plataforma, little-endian en todos los teléfonos y PC actuales):
+   *   u32 magia "PPL1" · u32 formato (1) · u32 count · i8[12] cultura (10 + relleno)
+   *   por cada columna de COLUMNS, en orden: u32 bytes · datos (count × paso × tamaño) · relleno a 4
+   * El azar ("personas") vive en sim.rngs y lo guarda save.ts. agentOf y la rejilla se reconstruyen.
+   */
+  serialize(): ArrayBuffer {
+    const self = this as unknown as Record<string, Arr>;
+    let total = HEADER;
+    for (const [, Ctor, stride] of COLUMNS) total += 4 + ((this.count * stride * Ctor.BYTES_PER_ELEMENT + 3) & ~3);
+    const buf = new ArrayBuffer(total);
+    const dv = new DataView(buf);
+    const u8 = new Uint8Array(buf);
+    dv.setUint32(0, SAVE_MAGIC, true);
+    dv.setUint32(4, SAVE_FORMAT, true);
+    dv.setUint32(8, this.count, true);
+    for (let v = 0; v < NUM_VALUES; v++) dv.setInt8(12 + v, this.culture[v]);
+    let o = HEADER;
+    for (const [name, Ctor, stride] of COLUMNS) {
+      const bytes = this.count * stride * Ctor.BYTES_PER_ELEMENT;
+      dv.setUint32(o, bytes, true);
+      o += 4;
+      const arr = self[name];
+      u8.set(new Uint8Array(arr.buffer, arr.byteOffset, bytes), o);
+      o += (bytes + 3) & ~3;
+    }
+    return buf;
+  }
+
+  /** Restaura los datos de personas sin registrar sistemas (para eso, installPeople(sim, { data })). */
+  static deserialize(buf: ArrayBuffer, sim: Sim): People {
+    const dv = new DataView(buf);
+    if (buf.byteLength < HEADER || dv.getUint32(0, true) !== SAVE_MAGIC) throw new Error("Datos de personas inválidos.");
+    const fmt = dv.getUint32(4, true);
+    if (fmt !== SAVE_FORMAT) throw new Error(`Formato de personas desconocido: ${fmt}`);
+    const count = dv.getUint32(8, true);
+    const pp = new People(sim, Math.max(64, count * 2));
+    pp.count = count;
+    pp.cultureReady = true;
+    for (let v = 0; v < NUM_VALUES; v++) pp.culture[v] = dv.getInt8(12 + v);
+    const self = pp as unknown as Record<string, Arr>;
+    let o = HEADER;
+    for (const [name, Ctor, stride] of COLUMNS) {
+      const bytes = dv.getUint32(o, true);
+      o += 4;
+      if (bytes !== count * stride * Ctor.BYTES_PER_ELEMENT || o + bytes > buf.byteLength) throw new Error("Datos de personas dañados.");
+      new Uint8Array(self[name].buffer, 0, bytes).set(new Uint8Array(buf, o, bytes));
+      o += (bytes + 3) & ~3;
+    }
+    return pp;
+  }
+}
+
+/** Ids de pensamientos válidos para addThought. */
+export const THOUGHT_IDS: readonly ThoughtId[] = THOUGHTS.map((t) => t.id);

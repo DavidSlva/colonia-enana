@@ -117,7 +117,12 @@ export class Sim {
   }
 
   spawn(pos: number, tier: Tier = Tier.Detailed): number {
-    const name = `${FIRST[Math.floor(this.random() * FIRST.length)]} ${LAST[Math.floor(this.random() * LAST.length)]}`;
+    // Nombre sin repetir mientras queden combinaciones (evita dos "Olaf Musgo" en la misma colonia).
+    let name = "";
+    for (let tries = 0; tries < 20; tries++) {
+      name = `${FIRST[Math.floor(this.random() * FIRST.length)]} ${LAST[Math.floor(this.random() * LAST.length)]}`;
+      if (!this.names.includes(name)) break;
+    }
     this.names.push(name);
     const id = this.agents.add(pos, this.names.length - 1, tier);
     this.people?.create(this.names.length - 1);
