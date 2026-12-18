@@ -8,6 +8,7 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-18 22:30](corridas/2026-12-18_223050_rapidas.md) | ⚡ rápidas | 3616f07 | 719 / 0 | 2 min 13 s | −19 % |
 | [12-18 22:28](corridas/2026-12-18_222824_rapidas-parcial.md) | ⚡ rápidas (parcial) | f7579c6* | 3 / 0 | 365 ms | — |
 | [12-18 22:26](corridas/2026-12-18_222606_rapidas.md) | ⚡ rápidas | 4928714* | 688 / 0 | 2 min 4 s | −59 % |
 | [12-18 22:22](corridas/2026-12-18_222232_rapidas.md) | ⚡ rápidas | 02a766e | 711 / 0 | 2 min 43 s | +3 % |
