@@ -1,5 +1,5 @@
 /**
- * Barrido de marcas por páginas (fase 6c, PERF-MAPA-02): el mismo recorrido que `scanMarks` de jobs.ts (cada tick
+ * Barrido de marcas por páginas (fase 6c, PERF-MAPA-02): el mismo recorrido que `scanMarks` (hoy en testing/scanmarks.ts, solo para comparar) (cada tick
  * 1/`slices` del mapa, en orden de casilla, crea los trabajos de las marcas nuevas y borra las inválidas), pero salta
  * las páginas que según `GameMap.markHint` no tienen marcas. Como una página sin pista no tiene ninguna marca, saltarla
  * da exactamente lo mismo que recorrerla: los trabajos nacen en el mismo tick y en el mismo orden que antes.

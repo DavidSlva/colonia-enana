@@ -86,7 +86,9 @@ export type Command =
    * Fase 6a (systems/obras.ts): sobre una obra que la colonia hizo sola, Quitar; "No aquí" prohíbe obras solas alrededor
    * de la casilla y "Permitir" lo deshace. `pos` es el índice 3D de la casilla.
    */
-  | { type: "obra"; pos: number; act: "quitar" | "noaqui" | "permitir" }
+  | { type: "obra"; pos: number; act: "quitar" | "noaqui" | "permitir" | "si" | "no" | "mover"; to?: number }
+  /** Fase 6a: el ajuste "¿Cuánto hacen solos?" (0 preguntan todo, 1 lo básico solos, 2 hacen mucho). */
+  | { type: "autonomia"; nivel: number }
   /**
    * Fase 6e, brasa dormida (systems/vista.ts): `luz` = la hoguera en `pos` (índice 3D) alumbra entera toda la noche
    * (gasta más); false = de noche duerme con la brasa tapada. `todas`: lo mismo para todas las hogueras.

@@ -2,7 +2,7 @@
  * Constantes de ajuste de los sistemas. La simulación corre a 10 Hz:
  * 10 ticks = 1 s, 600 ticks = 1 min de juego.
  */
-import { TICKS_PER_DAY } from "../calendar";
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 
 // --- Necesidades (N0, sistema cada NEEDS_PERIOD ticks) ---
 export const NEEDS_PERIOD = 10;
@@ -274,3 +274,42 @@ export const WINTER_WARN_COVER_PCT = 100;
  * cuántos días alcanza la comida con la ladera seca. Antes del día 12, con margen para plantar un huerto.
  */
 export const DROUGHT_WARN_SPRING_DAY = 6;
+
+// --- Obras solas (fase 6a, systems/obras.ts; los textos y los datos de cada obra en src/content/obras.ts) ---
+/** Noches seguidas fuera de un lugar propio (de alguien del hogar) que disparan la obra. "2 de las últimas 3". */
+export const NOCHES_SUELO = 2;
+/** Radio (Chebyshev, casillas) del mapa de interés alrededor del ancla. */
+export const OBRAS_RADIO = 10;
+/** Candidatas que se guardan por día (las mejores). */
+export const K_CANDIDATAS = 32;
+/** Tope de obras solas nuevas por día: OBRAS_DIA_BASE + 1 por cada OBRAS_DIA_POR N0. */
+export const OBRAS_DIA_BASE = 6;
+export const OBRAS_DIA_POR = 10;
+/** El fantasma se ve un día antes de empezar. */
+export const FANTASMA_TICKS = TICKS_PER_DAY;
+/** Cada cuántos ticks se validan las obras y se empiezan las que ya cumplieron su día de fantasma. */
+export const OBRAS_VALIDAR_PERIOD = 50;
+/** Una obra quitada no vuelve a esa casilla en un año. */
+export const VETO_TICKS = TICKS_PER_YEAR;
+/** "No aquí": zona de (2·NOAQUI_R+1)² casillas del nivel. */
+export const NOAQUI_R = 2;
+/** Fatiga extra que se recupera por pasada durmiendo en el lugar propio (SLEEP_RECOVERY es 4). */
+export const DESCANSO_EXTRA = 0;
+/** Nodos del camino hasta el lugar propio (si no alcanza, duerme donde está). */
+export const CAMA_NODOS = 6000;
+/**
+ * Caminos al lugar propio por tick (AUD6A-02): cuando media colonia se cansa a la vez, los demás esperan a la pasada
+ * siguiente de necesidades (NEEDS_PERIOD ticks), con sueño pero todavía despiertos.
+ */
+export const CAMA_CAMINOS_TICK = 8;
+/** Herramientas talladas en el borde del fuego que hacen pedir un rincón de tallado propio (la primera carta). */
+export const TALLADO_PIDE = 3;
+/** Rechazado el rincón de tallado ("No"), no se vuelve a pedir en este tiempo. */
+export const TALLADO_NO_TICKS = TICKS_PER_YEAR;
+/** Pesos de las reglas de sitio de las obras (enteros). */
+export const OB_P_DIST = 12; // por casilla de cercanía al ancla
+export const OB_P_FUEGO = 70; // dentro de la luz de una hoguera encendida
+export const OB_P_ABRIGO = 14; // por vecina sólida (8 vecinas)
+export const OB_P_AGUA = 40; // sin agua a 3 casillas o menos
+export const OB_P_BAJO = 60; // rincón bajo tierra
+export const OB_P_PASO = 20; // lejos de una escalera

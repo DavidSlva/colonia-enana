@@ -261,8 +261,6 @@ export class SystemsState {
   farmPending = 0;
   farmSlice = 0;
   markSlice = 0;
-  /** Vista de 32 bits de map.marks para el barrido de marcas (jobs.ts scanMarks). */
-  marks32: Uint32Array | null = null;
   assignCursor = 0;
   /** Versión de los niveles de detalle (Agents.tierVersion) y arreglo de niveles vistos por syncAgents (-1 = rehacer). */
   syncedTierVersion = -1;

@@ -98,7 +98,7 @@ export class GameMap {
    * Pista de marcas por página de 2^TILE_PAGE_SHIFT casillas: 0 = seguro que la página no tiene marcas; 1 = puede
    * tenerlas. `setMark` la sube; el barrido de marcas (systems/marcas.ts) la baja cuando recorre una página entera y la
    * encuentra vacía. Nace en 1 (un mapa cargado o generado se recorre una vez). Por eso toda marca nueva se pone con
-   * `setMark`, nunca escribiendo `marks` directamente (lo vigila marcas.test.ts); borrar sí se puede escribir directo.
+   * `setMark`, nunca escribiendo `marks` directamente (lo vigila mapa-grande.test.ts); borrar sí se puede escribir directo.
    */
   readonly markHint: Uint8Array;
   /** Huertos por página (null hasta la primera consulta: `farmPages`). */

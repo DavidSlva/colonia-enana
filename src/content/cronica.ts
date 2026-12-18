@@ -20,6 +20,10 @@ export const F_NACIMIENTO = [
   "Llegó al mundo {a}, {hijo} de {b}{p}.",
   "En la colonia nació {a}; su madre era {b}.",
   "A {b} le nació {una_criatura}, {a}.",
+  "La familia de {b} creció: nació {a}.",
+  "Hubo una cuna nueva junto al fuego: {a}, {hijo} de {b}.",
+  "{a} llegó para {b}{p}.",
+  "Se oyó llorar a {a}, {hijo} de {b}, por primera vez.",
 ] as const;
 
 /** Nacimientos contados de a varios (un año con dos a cuatro). {lista} son nombres (siempre más de uno); {n} cuántos. */
@@ -168,6 +172,9 @@ export const F_ATAQUES_UNO = [
   "Las fieras hirieron a {a}{veces}.",
   "{a} volvió con marcas de garras{veces}.",
   "Las fieras rondaron cerca, y {a} lo pagó con heridas.",
+  "Un zarpazo alcanzó a {a}{veces}.",
+  "Lejos del fuego, una fiera alcanzó a {a}{veces}.",
+  "Las garras de una fiera dejaron su marca en {a}{veces}.",
 ] as const;
 
 /** Hambre. */

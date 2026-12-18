@@ -1,6 +1,6 @@
 /** Mensajes entre la pantalla (hilo principal) y la simulación (Web Worker). */
 import type { ThirstInfo } from "./systems/agua";
-import type { ObraInfo, ObrasPendiente } from "./systems/obras";
+import type { ObraInfo, ObrasSlow } from "./systems/obras";
 import type { Mark } from "./map";
 import type { Command } from "./sim";
 import type { PersonCard, EventCard, KinRef } from "./people/api";
@@ -22,7 +22,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" }
     >
   | SaberCommand;
 
@@ -43,6 +43,8 @@ export type ToSim =
    * saben todo; la partida corre hasta `night` (de noche) o el próximo amanecer. Lo concedido no se guarda (la hoguera con leña que pone si no hay, sí).
    */
   | { type: "demo_vista"; night: boolean }
+  /** Fase 6a, `?demo=obras`: "fantasma" (todos piden lugar ya), "tallado" (alguien pide su rincón) o "dia" (avanza un día). */
+  | { type: "demo_obras"; caso: string }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   | { type: "pause"; paused: boolean }
@@ -200,7 +202,7 @@ export interface SlowInfo {
   /** Fase 6b: enanos con sed (systems/agua.ts, thirstView). Null si nadie tiene sed. */
   thirst?: ThirstInfo | null;
   /** Fase 6a: obras solas en marcha (contador de la barra) y el pendiente "no hay sitio" con su causa. */
-  obras?: { enMarcha: number; pendiente: ObrasPendiente | null } | null;
+  obras?: ObrasSlow | null;
   /**
    * Fase 6e, el saber que revela: `cuenta` = alguien sabe "Muescas de cuenta" (el almacén da números y días exactos;
    * sin ella, palabras); `brasa` = alguien sabe "Brasa dormida" (la tarjeta de la hoguera ofrece luz o leña); `lunas` =
@@ -338,6 +340,9 @@ export type UICard = EventCard & {
   clan?: { id: number; name: string; relation: string; distance: number; region: string };
   /** Crisis de la era (REV5-07): una línea por opción con su efecto en los medidores y si dejaría alguno bajo el umbral. */
   optionNotes?: string[];
+  /** Fase 6a: dónde está la obra que propone la carta (para "Ver dónde") y el ajuste al pie (nivel actual). */
+  donde?: { x: number; y: number; z: number };
+  autonomia?: number;
 };
 
 /** Almacén y estado de la edad de piedra, para la hoja de almacén, la tarjeta de animal y las pistas. */
@@ -389,6 +394,8 @@ export const FLAG_HAND_SHIFT = 4, FLAG_HAND_MASK = 0xf;
 export const FLAG_BED = 0x100;
 /** Bits del tercer valor de `Snapshot.hearths` (fase 6e): encendida, dormida ahora (brasa) y con luz toda la noche. */
 export const HEARTH_LIT = 1, HEARTH_DOZING = 2, HEARTH_VELA = 4;
+/** Fase 6a (AUD6A-03): el radio de la luz de una hoguera va en los bits de arriba del estado (estado >> HEARTH_R_SHIFT). */
+export const HEARTH_R_SHIFT = 4;
 
 /** Resumen de un colono para la lista, las prioridades y las alertas (se manda ~2 veces por segundo). */
 export interface ColonistSummary {

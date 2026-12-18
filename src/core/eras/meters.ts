@@ -5,7 +5,8 @@
  *
  * Costo: un recorrido de los colonos N0 (habilidades, etapa de la vida, nacidos en la colonia) y uno de las muertes
  * guardadas, sin escribir nada en la simulación: se puede llamar desde la vista sin cambiar la partida. El módulo lo
- * llama una vez por día. Pesos de cada parte (de 100): energía = comida 20 + hogueras 35 + combustible 10 + excedente 35;
+ * llama una vez por día. Pesos de cada parte (de 100): energía = comida 20 + hogueras 30 + combustible 5 + excedente 45
+ * (sin ningún año con excedente no llega al umbral 60: lo que ata es el excedente, no que se acabe la leña);
  * población = enanos 50 + lugar 20 + nacidos 30; instituciones = especialistas 40 + relatos 20 + saber de costumbres 40;
  * estabilidad = ánimo 50 + días sin hambre 25 + calma 25 (menos muertes y crisis). Lee las métricas del motor de eventos tal como quedaron en su última medición.
  */
@@ -163,10 +164,10 @@ export function measureMeters(sim: Sim, ctx: EventsCtx, saber: SaberApi | null, 
   const foodDays = Math.floor(raw.food / pop);
   part2("energia", `comida guardada (${foodDays} de ${g.diasComida} días por enano)`, part(raw.food, pop * g.diasComida, 20), 20);
   const need = Math.max(1, Math.ceil(raw.pop / g.enanosPorHoguera));
-  part2("energia", `hogueras encendidas (${raw.lit} de ${need})`, part(raw.lit, need, 35), 35);
-  part2("energia", `combustible (${raw.fuel} de ${pop * g.combustiblePorEnano})`, part(raw.fuel, pop * g.combustiblePorEnano, 10), 10);
+  part2("energia", `hogueras encendidas (${raw.lit} de ${need})`, part(raw.lit, need, 30), 30);
+  part2("energia", `combustible (${raw.fuel} de ${pop * g.combustiblePorEnano})`, part(raw.fuel, pop * g.combustiblePorEnano, 5), 5);
   const surplus = ctx.st.surplusYears;
-  part2("energia", `años con excedente (${surplus} de ${g.aniosExcedente})`, part(surplus, g.aniosExcedente, 35), 35);
+  part2("energia", `años con excedente (${surplus} de ${g.aniosExcedente})`, part(surplus, g.aniosExcedente, 45), 45);
 
   // Sin ningún fuego encendido, la energía vale la mitad: sin fuego no hay excedente que sostenga quedarse.
   if (raw.lit === 0) {

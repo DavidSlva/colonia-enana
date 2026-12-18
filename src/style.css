@@ -786,3 +786,15 @@ ul.libro .palabra small { font-style: normal; color: var(--text); opacity: .75; 
 ul.libro p { font-size: 13px; margin: 4px 0 0; line-height: 1.35; }
 ul.libro .fk { opacity: .7; font-size: 12px; }
 ul.libro .why { font-style: italic; opacity: .85; }
+
+/* Fase 6a: el ícono "obra sola" de la barra (abre "¿Cuánto hacen solos?") y el ajuste. */
+.au-btn { display: inline-flex; align-items: center; gap: 2px; min-width: 44px; min-height: 44px; margin: -12px 0; padding: 0 6px; background: none; border: 0; color: inherit; font: inherit; }
+.au-btn[hidden] { display: none; }
+.au-ico { display: inline-block; vertical-align: middle; image-rendering: pixelated; }
+.au-opts { display: flex; flex-direction: column; gap: 8px; }
+.au-opt { display: flex; align-items: center; gap: 10px; min-height: 52px; text-align: left; }
+.au-opt span { display: flex; flex-direction: column; }
+.au-opt small { font-size: 13px; opacity: .85; }
+.au-opt[aria-pressed="true"] { outline: 2px solid #c9a55a; }
+.au-title { display: flex; align-items: center; gap: 6px; }
+.card-pie { display: flex; align-items: center; gap: 6px; margin-top: 10px; min-height: 44px; }

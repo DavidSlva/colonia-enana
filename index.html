@@ -22,7 +22,7 @@
       <span title="Comida">🍄 <b id="s-food">0</b><em id="s-winter" hidden></em></span>
       <span title="Piedra">🪨 <b id="s-stone">0</b></span>
       <span title="Mineral">✨ <b id="s-ore">0</b></span>
-      <span id="s-obras-w" title="Obras que hacen solos" hidden>🛏 <b id="s-obras">0</b></span>
+      <button type="button" id="s-obras-w" class="au-btn" title="¿Cuánto hacen solos?" aria-label="¿Cuánto hacen solos?" hidden><span id="s-obras-ico"></span><b id="s-obras"></b></button>
       <i id="store-more" aria-hidden="true">▾</i>
       <small id="s-perf"></small>
     </div>
@@ -115,6 +115,11 @@
     <div id="card-body"></div>
   </dialog>
 
+  <dialog id="dlg-autonomia" class="panel">
+    <div class="panel-head"><h2>Obras solas</h2><button class="close" aria-label="Cerrar">✕</button></div>
+    <div id="autonomia-body" class="panel-body"></div>
+  </dialog>
+
   <dialog id="dlg-pending" class="panel">
     <div class="panel-head"><h2>Pendientes</h2><button class="close" aria-label="Cerrar">✕</button></div>
     <div id="pending-list" class="panel-body"></div>
@@ -203,6 +208,7 @@
         <button type="button" id="m-new">Nueva partida</button>
         <button type="button" id="m-export">Exportar partida</button>
         <button type="button" id="m-import">Importar partida</button>
+        <button type="button" id="m-autonomia">🛏 ¿Cuánto hacen solos?</button>
         <button type="button" id="m-settings">Sonido y avisos</button>
         <button type="button" id="m-backup" hidden>Exportar partida anterior</button>
         <button value="close">Volver al juego</button>

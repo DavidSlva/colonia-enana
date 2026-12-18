@@ -15,7 +15,7 @@ import { dateOf } from "../core/calendar";
 import { TICKS_PER_DAY } from "../core/calendar";
 import {
   type Snapshot, AGENT_STRIDE, A_X, A_Y, A_ACT, A_HUNGER, A_ID, A_PERSON, A_MOOD, A_FLAGS, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER,
-  FLAG_HAND_SHIFT, FLAG_HAND_MASK, FLAG_BED, HEARTH_LIT, HEARTH_DOZING,
+  FLAG_HAND_SHIFT, FLAG_HAND_MASK, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_R_SHIFT,
   FAUNA_STRIDE, F_ID, F_SPECIES, F_X, F_Y, F_FLAGS, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK,
 } from "../core/protocol";
 import { type Camera } from "./camera";
@@ -92,6 +92,14 @@ function dayFracOf(tick: number): number {
 }
 
 const packRGB = (c: readonly number[]) => ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0; // RGBA little-endian
+
+/** Lascas del rincón de tallado (fracciones de la casilla). */
+const TALL_LASCAS: readonly (readonly [number, number])[] = [
+  [0.14, 0.72],
+  [0.66, 0.76],
+  [0.22, 0.38],
+  [0.58, 0.34],
+];
 
 export class Renderer {
   readonly ctx: CanvasRenderingContext2D;
@@ -418,6 +426,9 @@ export class Renderer {
    * selección (rayas con relleno), del borde de la luz (círculo naranja) y del peligro (elipse roja). Un rincón por
    * cavar se ve como la sombra del hueco sobre la roca.
    */
+  private dashTs = -1;
+  private dashWork: number[] = [];
+  private dashGhost: number[] = [];
   private drawObras(tx0: number, ty0: number, tx1: number, ty1: number): void {
     const { ctx, snap: s } = this;
     if (!s) return;
@@ -452,15 +463,34 @@ export class Renderer {
     if (!ob || !ob.length) return;
     for (let k = 0; k + 3 < ob.length; k += 4) {
       // Forma (systems/obras.ts, `nivel`): 0 hueco cavado sin jergón, 1 jergón del corro, 2 jergón de rincón o nicho,
-      // 3 jergón chico; +4 enrollado ("Aquí dormía").
-      const x = ob[k], y = ob[k + 1], forma = ob[k + 2] & 3, roll = (ob[k + 2] & 4) !== 0, estado = ob[k + 3];
+      // 3 jergón chico; +4 enrollado ("Aquí dormía"); 8 rincón de tallado.
+      const x = ob[k], y = ob[k + 1], tall = ob[k + 2] === 8, forma = ob[k + 2] & 3, roll = (ob[k + 2] & 4) !== 0, estado = ob[k + 3];
       if (x < tx0 || x >= tx1 || y < ty0 || y >= ty1) continue;
       const px = ox + x * ts, py = oy + y * ts;
       const ghost = estado !== 2;
       ctx.save();
       if (ghost) ctx.globalAlpha = 0.4;
+      if (tall) {
+        // Rincón de tallado: piedra plana de yunque, lascas claras alrededor y un percutor redondo.
+        ctx.fillStyle = "#8d8a84";
+        ctx.strokeStyle = "#3a3632";
+        ctx.lineWidth = Math.max(1, ts / 16);
+        ctx.beginPath();
+        ctx.ellipse(px + ts * 0.46, py + ts * 0.6, ts * 0.3, ts * 0.17, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#b3b0a8";
+        ctx.fillRect(px + ts * 0.28, py + ts * 0.5, ts * 0.3, ts * 0.06);
+        ctx.fillStyle = "#e4ddc8";
+        for (const [fx, fy] of TALL_LASCAS) ctx.fillRect(px + ts * fx, py + ts * fy, Math.max(1, ts * 0.09), Math.max(1, ts * 0.06));
+        ctx.fillStyle = "#6e5a48";
+        ctx.beginPath();
+        ctx.arc(px + ts * 0.8, py + ts * 0.42, ts * 0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       // Hueco por cavar: la sombra del hueco sobre la roca.
-      if (forma !== 1 && ghost) {
+      else if (forma !== 1 && ghost) {
         ctx.fillStyle = "#1c1814";
         ctx.fillRect(px + ts * 0.12, py + ts * 0.12, ts * 0.76, ts * 0.76);
       }
@@ -481,7 +511,7 @@ export class Renderer {
         ctx.moveTo(rx + rw * 0.5, ry);
         ctx.lineTo(rx + rw * 0.5, ry + rh);
         ctx.stroke();
-      } else if (forma !== 0) {
+      } else if (forma !== 0 && !tall) {
         // Jergón: óvalo bajo y ancho en la mitad de abajo, paja con tallos claros y borde oscuro (el chico, más chico).
         const small = forma === 3;
         const cx = px + ts / 2, cy = py + ts * (small ? 0.7 : 0.64), rx = ts * (small ? 0.26 : 0.4), ry = ts * (small ? 0.15 : 0.2);
@@ -508,8 +538,14 @@ export class Renderer {
         ctx.strokeStyle = "#efe4c8";
         ctx.lineWidth = Math.max(1, ts / 12);
         ctx.lineCap = "round";
-        const dot = Math.max(0.5, ts / 24);
-        ctx.setLineDash([dot, estado === 1 ? ts / 10 : ts / 6]);
+        // Guiones fijos (AUD6A-14): dos arreglos que se rehacen solo al cambiar el zoom, no uno por fantasma y cuadro.
+        if (this.dashTs !== ts) {
+          this.dashTs = ts;
+          const dot = Math.max(0.5, ts / 24);
+          this.dashWork = [dot, ts / 10];
+          this.dashGhost = [dot, ts / 6];
+        }
+        ctx.setLineDash(estado === 1 ? this.dashWork : this.dashGhost);
         ctx.strokeRect(px + ts * 0.08, py + ts * 0.08, ts * 0.84, ts * 0.84);
         ctx.setLineDash([]);
         // Chispa de "obra sola" en la esquina.
@@ -717,13 +753,14 @@ export class Renderer {
       const R = (HEARTH_LIGHT + 0.5) * ts;
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = s.z === 0 ? 0.1 + 0.3 * night : 0.14;
-      // Brasa dormida (fase 6e): luz roja y corta, de EMBER_RADIUS casillas (2): las fieras se acercan.
-      const RE = (2 + 0.5) * ts;
+      // Brasa dormida (fase 6e): luz roja y corta, de EMBER_RADIUS casillas (2), o hasta el corro que duerme alrededor
+      // (fase 6a, el radio viene en el estado): las fieras se acercan a lo que queda fuera.
+      const emberR = (st: number) => ((st >> HEARTH_R_SHIFT) || 2) + 0.5;
       for (let k = 0; k + 2 < hs.length; k += 3) {
         if (!(hs[k + 2] & HEARTH_LIT)) continue;
         const doze = (hs[k + 2] & HEARTH_DOZING) !== 0;
         const cx = ox + (hs[k] + 0.5) * ts, cy = oy + (hs[k + 1] + 0.5) * ts;
-        const r = doze ? RE : R;
+        const r = doze ? emberR(hs[k + 2]) * ts : R;
         if (cx + r < vx || cx - r > vx + vw || cy + r < vy || cy - r > vy + vh) continue;
         ctx.drawImage(doze ? this.ember : this.glow, cx - r, cy - r, r * 2, r * 2);
       }
@@ -736,7 +773,7 @@ export class Renderer {
         ctx.setLineDash([5, 5]);
         for (let k = 0; k + 2 < hs.length; k += 3) {
           ctx.beginPath();
-          ctx.arc(ox + (hs[k] + 0.5) * ts, oy + (hs[k + 1] + 0.5) * ts, ((hs[k + 2] & HEARTH_DOZING ? 2 : HEARTH_LIGHT) + 0.5) * ts, 0, Math.PI * 2);
+          ctx.arc(ox + (hs[k] + 0.5) * ts, oy + (hs[k + 1] + 0.5) * ts, (hs[k + 2] & HEARTH_DOZING ? emberR(hs[k + 2]) : HEARTH_LIGHT + 0.5) * ts, 0, Math.PI * 2);
           ctx.stroke();
         }
         ctx.setLineDash([]);

@@ -46,11 +46,37 @@ import type { Sim, Command } from "../sim";
 import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
 import { cancelJob, releaseJob } from "./jobs";
-import { JOB_JERGON, JOB_NICHO } from "./worktypes";
-import { TICKS_PER_DAY, TICKS_PER_YEAR, dateOf, SEASONS } from "../calendar";
+import { JOB_CARVE, JOB_JERGON, JOB_NICHO, JOB_TALLADO } from "./worktypes";
+import { TICKS_PER_DAY, dateOf, SEASONS } from "../calendar";
 import { MATERIAL_DEFS } from "../materials";
-import { HEARTH_RADIUS, FUEL_TARGET_DAYS, FUEL_TICKS } from "./tuning";
-import { stoneAgeOf } from "./stoneage";
+import { VALUES, VALUE_SHOWN } from "../people/data";
+import {
+  HEARTH_RADIUS,
+  FUEL_TARGET_DAYS,
+  FUEL_TICKS,
+  EMBER_RADIUS,
+  NOCHES_SUELO,
+  OBRAS_RADIO as RADIO,
+  K_CANDIDATAS,
+  OBRAS_DIA_BASE,
+  OBRAS_DIA_POR,
+  FANTASMA_TICKS,
+  OBRAS_VALIDAR_PERIOD,
+  VETO_TICKS,
+  NOAQUI_R,
+  DESCANSO_EXTRA,
+  CAMA_NODOS,
+  CAMA_CAMINOS_TICK,
+  TALLADO_PIDE,
+  TALLADO_NO_TICKS,
+  OB_P_DIST as P_DIST,
+  OB_P_FUEGO as P_FUEGO,
+  OB_P_ABRIGO as P_ABRIGO,
+  OB_P_AGUA as P_AGUA,
+  OB_P_BAJO as P_BAJO,
+  OB_P_PASO as P_PASO,
+} from "./tuning";
+import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
 import { vistaOf } from "./vista";
 import { HechoTipo } from "../cronica/api";
 import {
@@ -67,39 +93,23 @@ import {
   DIAS_VACIO,
   SinSitio,
   SIN_SITIO,
+  Autonomia,
+  PROPUESTA_TALLADO,
+  PIDEN,
+  MOMENTO,
 } from "../../content/obras";
 
 export const OBRAS_BLOB = "obras";
 const OBRAS_FORMAT = 2;
 
-// ------------------------------------------------------------------ números
+// ------------------------------------------------------------------ números (los de ajuste, en tuning.ts)
 
-/** Noches fuera de un lugar propio (seguidas, de alguien del hogar) que disparan la obra. "2 de las últimas 3". */
-export const NOCHES_SUELO = 2;
-export { NOCHES_CORRO };
-/** Radio (Chebyshev, casillas) del mapa de interés alrededor del ancla. */
-export const RADIO = 10;
-/** Candidatas que se guardan por día (las mejores). */
-export const K_CANDIDATAS = 32;
-/** Tope de obras solas nuevas por día: OBRAS_DIA_BASE + 1 por cada OBRAS_DIA_POR N0. */
-export const OBRAS_DIA_BASE = 6;
-export const OBRAS_DIA_POR = 10;
-/** El fantasma se ve un día antes de empezar. */
-export const FANTASMA_TICKS = TICKS_PER_DAY;
-/** Cada cuántos ticks se validan las obras y se empiezan las que ya cumplieron su día de fantasma. */
-export const VALIDAR_PERIODO = 50;
-/** Una obra quitada no vuelve a esa casilla en un año. */
-export const VETO_TICKS = TICKS_PER_YEAR;
-/** "No aquí": zona de (2·NOAQUI_R+1)² casillas del nivel. */
-export const NOAQUI_R = 2;
-/** Fatiga extra que se recupera por pasada durmiendo en el lugar propio (SLEEP_RECOVERY es 4). */
-export const DESCANSO_EXTRA = 1;
+export { NOCHES_SUELO, NOCHES_CORRO, RADIO };
 /** Ticks que un lugar queda vacío cuando muere quien dormía ahí. */
 export const VACIO_TICKS = DIAS_VACIO * TICKS_PER_DAY;
-/** Nodos del camino hasta el lugar propio (si no alcanza, duerme donde está). */
-const CAMA_NODOS = 6000;
 /** Ticks de trabajo de cada obra (de los datos); el nicho, por casilla cavada. */
 const JERGON_TICKS = OBRAS[ObraTipo.Jergon].ticks;
+const TALLADO_TICKS = OBRAS[ObraTipo.Tallado].ticks;
 const NICHO_TICKS = OBRAS[ObraTipo.Nicho].ticks + TILE_INFO[Tile.Rock].digTime;
 
 // ------------------------------------------------------------------ la vuelta del día por tajadas
@@ -132,19 +142,15 @@ export function obSliceAt(tick: number): number {
   return Math.floor(d / OB_PERIOD);
 }
 
-/** Pesos de las reglas de sitio (enteros). */
-const P_DIST = 12; // por casilla de cercanía al ancla
-const P_FUEGO = 70; // dentro de la luz de una hoguera encendida
-const P_ABRIGO = 14; // por vecina sólida (8 vecinas)
-const P_AGUA = 40; // sin agua a 3 casillas o menos
-const P_BAJO = 60; // rincón bajo tierra
-const P_PASO = 20; // lejos de una escalera
-
 /** Primeras veces que ya pasaron (bits): la primera obra sola, la primera noche en un lugar propio, el primer nicho. */
 const HITO_OBRA = 1;
 const HITO_NOCHE = 2;
 const HITO_HECHA = 4;
 const HITO_NICHO = 8;
+/** Ya salió la primera carta de propuesta (la que lleva al pie el ajuste "¿Cuánto hacen solos?"). */
+const HITO_CARTA = 16;
+/** Artesanía (índice en VALUES): rechazar el rincón de tallado pesa solo a quien la valora. */
+const V_ARTESANIA = VALUES.findIndex((v) => v.id === "artesania");
 
 /** Por qué se pidió la obra. */
 export const enum Motivo {
@@ -160,6 +166,8 @@ const MAYOR = 4;
 /** Direcciones del plano (norte, este, sur, oeste). */
 const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
+/** Vecinas de una casilla (las 4 del plano, arriba y abajo): arreglo de trabajo de `valida`, sin crear objetos. */
+const NB6 = new Int32Array(6);
 
 export const enum ObraEstado {
   Fantasma = 0,
@@ -195,6 +203,8 @@ export interface Obra {
   /** "Aquí dormía": vacío hasta este tick (0 = no) y quién dormía (persona o -1). */
   vacia: number;
   difunto: number;
+  /** Espera el sí del jugador (con "Preguntan todo", o la propuesta de una carta): no empieza sin él. */
+  pide: boolean;
 }
 
 /** Un hogar que pide lugar hoy (se guarda en la vuelta). */
@@ -328,6 +338,12 @@ interface SavedBlock {
   sinCausa?: number;
   sinPos?: number;
   vuelta?: SavedVuelta;
+  /** Fase 6a, cierre: el ajuste, el rincón de tallado (como una fila de `obras`), su carta, el veto y las tallas. */
+  au?: number;
+  tall?: unknown[] | null;
+  tallCard?: number;
+  tallNo?: number;
+  tallas?: number[];
 }
 
 /** Lo que la tarjeta de una casilla dice de su obra (lo arma el worker). */
@@ -341,6 +357,11 @@ export interface ObraInfo {
   cuando: string;
   /** Una nota más (tallos o musgo, el hueco que queda, "Aquí dormía"). */
   nota: string;
+  /** Espera tu sí (Sí / No en la tarjeta); `mover`: además se puede mover (la propuesta del rincón de tallado). */
+  pide?: boolean;
+  mover?: boolean;
+  /** Ícono de la tarjeta. */
+  icono?: string;
 }
 
 /** El pendiente de "no hay sitio" (Pendientes): la causa y dónde mirar. */
@@ -349,6 +370,16 @@ export interface ObrasPendiente {
   x: number;
   y: number;
   z: number;
+}
+
+/** Lo que la barra y Pendientes saben de las obras solas (foto lenta). */
+export interface ObrasSlow {
+  enMarcha: number;
+  pendiente: ObrasPendiente | null;
+  /** El ajuste "¿Cuánto hacen solos?" (0, 1 o 2). */
+  nivel: number;
+  /** Obras que esperan tu sí y dónde está la primera. */
+  piden: ObrasPendiente | null;
 }
 
 const modules = new WeakMap<Sim, Obras>();
@@ -394,6 +425,22 @@ export class Obras {
   sinPos = -1;
   /** Sube cuando cambia algo que la pantalla dibuja (obras, zonas). */
   version = 0;
+  /** El ajuste "¿Cuánto hacen solos?" (cimiento 13e): Autonomia.Preguntan, Basico (de fábrica) o Mucho. */
+  autonomia: number = Autonomia.Basico;
+  /** El rincón de tallado (la primera obra de carta), propuesto, aceptado o hecho; null si no hay. No está en `obras`
+   * (que son solo lugares para dormir), pero sí en `byPos`. */
+  tall: Obra | null = null;
+  /** Id de su carta mientras espera respuesta (-1 = ninguna) y hasta qué tick no se vuelve a pedir (lo rechazaron). */
+  tallCard = -1;
+  tallNo = 0;
+  /** Herramientas talladas en el borde del fuego por persona (la necesidad medible del rincón de tallado). */
+  tallas = new Map<number, number>();
+  /** Caminos al lugar propio pedidos en el tick `camTick` (tope CAMA_CAMINOS_TICK: AUD6A-02). No se guarda: vale un tick. */
+  private camTick = -1;
+  private camN = 0;
+  /** Radio de la luz de cada hoguera dormida con corro (caché por `version` de las obras y casilla de la hoguera). */
+  private corroVer = -1;
+  private corroR = new Map<number, number>();
   /** La vuelta del día en curso. */
   private v = new Vuelta();
   /** Arreglo de trabajo (miembros vivos de un hogar). */
@@ -497,6 +544,7 @@ export class Obras {
   private reindex(): void {
     this.byPos.clear();
     for (const o of this.obras) this.index(o);
+    if (this.tall) this.index(this.tall);
     this.version++;
   }
 
@@ -553,6 +601,14 @@ export class Obras {
     const ex = this.st.extra;
     if (ex.hasPath(a) && ex.pathGoal[a] === bed && ag.job[a] < 0) return true; // ya va
     if (!sim.map.walkable(bed) || !this.pf.reachable(pos, bed)) return false;
+    // Tope de caminos por tick (AUD6A-02): si media colonia se cansa a la vez, los demás esperan la pasada siguiente,
+    // con sueño pero despiertos (siguen con lo que hacían). En orden de id, así que es igual con o sin guardar.
+    if (sim.tick !== this.camTick) {
+      this.camTick = sim.tick;
+      this.camN = 0;
+    }
+    if (this.camN >= CAMA_CAMINOS_TICK) return true;
+    this.camN++;
     const p = this.pf.path(pos, bed, CAMA_NODOS);
     if (!p || p.length === 0) return false;
     releaseJob(sim, this.st, a);
@@ -576,9 +632,19 @@ export class Obras {
         const who = firstName(sim, pid);
         sim.say(TEXTOS.primeraNoche(who));
         sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid, x: TEXTOS.cronicaNoche(sim.names[pid] ?? who) });
+        // El momento de la primera noche propia (V6A-11): tira con Ver, brillo de un día sobre el jergón y sonido.
+        const lo = this.byPos.get(this.cama[a]);
+        const que = !lo || lo.tipo === ObraTipo.Jergon ? "jergón" : sizeOf(lo) > 1 ? "nicho" : "rincón";
+        vistaOf(sim)?.momentoOtro("noche_propia", MOMENTO.noche.nombre, MOMENTO.noche.tira(who, que), pid, bed);
       }
       const o = this.byPos.get(this.cama[a]);
       if (o && o.tipo === ObraTipo.Jergon) {
+        // Corro solo junto al fuego (REV6A-06): un jergón lejos de una hoguera encendida es "su jergón", y esas
+        // noches no cuentan para que la pareja pida su nicho.
+        if (!this.esCorro(o.pos)) {
+          this.corro[a] = 0;
+          return "durmio_en_su_jergon";
+        }
         if (this.corro[a] < 255) this.corro[a]++;
         return "durmio_en_corro";
       }
@@ -589,6 +655,16 @@ export class Obras {
     if (this.suelo[a] < 255) this.suelo[a]++;
     this.enSuelo++;
     return "durmio_en_el_suelo";
+  }
+
+  /** ¿El jergón en `pos` es del corro: a HEARTH_RADIUS o menos de una hoguera encendida de su nivel? */
+  esCorro(pos: number): boolean {
+    const sa = stoneAgeOf(this.sim);
+    if (!sa) return false;
+    const m = this.sim.map;
+    const z = m.zOf(pos);
+    for (let h = 0; h < sa.hearthPos.length; h++) if (sa.hearthFuel[h] > 0 && m.zOf(sa.hearthPos[h]) === z && dist(m, sa.hearthPos[h], pos) <= HEARTH_RADIUS) return true;
+    return false;
   }
 
   /** Fatiga extra que recupera por pasada el que duerme en su lugar. */
@@ -607,6 +683,8 @@ export class Obras {
       this.ensure();
       v.start(this.sim.agents.count);
       this.marcada = null;
+      // Los vetos de Quitar vencidos se olvidan (AUD6A-13): se leen con "> tick", así que podarlos no cambia nada.
+      for (const [i, t] of this.vetadas) if (t <= tick) this.vetadas.delete(i);
     }
     if (!v.ok) return;
     this.tablaMuescas = vistaOf(this.sim)?.tabla ?? -1;
@@ -616,7 +694,10 @@ export class Obras {
     else if (k === S_REPARTO) this.repartir(v);
     else if (k === S_CAMAS) this.camas(v);
     else if (k === S_DESEOS || k === S_DESEOS + 1) this.deseos(v, k - S_DESEOS);
-    else if (k === S_ANCLA) this.anclar(v);
+    else if (k === S_ANCLA) {
+      this.anclar(v);
+      this.proponer();
+    }
     else if (k >= S_BUSCAR0 && k < S_CREAR) this.buscar(v, k - S_BUSCAR0);
     else if (k === S_CREAR) this.crear(v, 0);
     else if (k === S_CREAR + 1) {
@@ -1339,6 +1420,8 @@ export class Obras {
         if (!soloNicho) v.faltan++;
         continue;
       }
+      // "Preguntan todo" (cimiento 13e): el fantasma queda esperando el sí del jugador.
+      obra.pide = this.autonomia === Autonomia.Preguntan;
       this.obras.push(obra);
       this.index(obra);
       this.version++;
@@ -1347,6 +1430,12 @@ export class Obras {
         v.m0para = this.paraQuien(w.head, ms.map((a) => ag.nameId[a]));
         v.m0tipo = obra.tipo;
         v.m0motivo = w.motivo;
+      }
+      // El momento de la primera obra sola (V6A-10): tira con Ver y brillo sobre el fantasma (uno por día, vista.ts).
+      if (!(this.hitos & HITO_OBRA) && !obra.pide) {
+        const un = obra.tipo === ObraTipo.Jergon ? "un jergón" : sizeOf(obra) > 1 ? "un nicho" : "un rincón";
+        const q = w.quien >= 0 ? w.quien : w.head;
+        vistaOf(sim)?.momentoOtro("obra_sola", MOMENTO.obra.nombre, MOMENTO.obra.tira(un, firstName(sim, q)), q, obra.pos);
       }
       v.made++;
     }
@@ -1374,7 +1463,13 @@ export class Obras {
       }
       return;
     }
-    if (!(this.hitos & HITO_OBRA)) {
+    if (this.autonomia === Autonomia.Preguntan) {
+      // Nada se empieza sin el sí: la barra lo dice una vez por día y Pendientes lleva a la primera.
+      if (this.dichoDia !== day) {
+        this.dichoDia = day;
+        sim.say(PIDEN.barra(v.m0para));
+      }
+    } else if (!(this.hitos & HITO_OBRA)) {
       this.hitos |= HITO_OBRA;
       this.dichoDia = day;
       sim.say(TEXTOS.primeraObra(v.m0para));
@@ -1431,6 +1526,7 @@ export class Obras {
       camas,
       vacia: 0,
       difunto: -1,
+      pide: false,
     };
   }
 
@@ -1478,23 +1574,34 @@ export class Obras {
   /** ¿La obra sigue teniendo sentido donde está? (si no, se desarma). */
   private valida(o: Obra): boolean {
     const m = this.sim.map;
-    for (const t of this.tilesOf(o)) if (m.marks[t] !== Mark.None || this.prohibidas.has(t)) return false;
-    if (o.tipo === ObraTipo.Jergon) return m.tiles[o.pos] === Tile.Open;
-    if (o.estado === ObraEstado.Hecha) return o.camas.every((c) => m.tiles[c] === Tile.Open);
+    // Sin copiar las casillas ni crear cierres (AUD6A-12): corre cada OBRAS_VALIDAR_PERIOD con cientos de obras.
+    if (this.pisada(o) >= 0) return false;
+    if (o.tipo !== ObraTipo.Nicho) return m.tiles[o.pos] === Tile.Open;
+    if (o.estado === ObraEstado.Hecha) {
+      for (let k = 0; k < o.camas.length; k++) if (m.tiles[o.camas[k]] !== Tile.Open) return false;
+      return true;
+    }
     // Hueco por cavar: cada casilla es suelo (ya cavada) o roca o tierra sin agua al lado; la primera por cavar tiene
     // una vecina caminable (la boca o lo ya cavado).
     const W = m.w,
       plane = W * m.h;
     let first = true;
-    for (const i of o.celdas) {
+    const nb = NB6;
+    for (let c = 0; c < o.celdas.length; c++) {
+      const i = o.celdas[c];
       const t = m.tiles[i];
       if (t === Tile.Open) continue;
       if (t !== Tile.Rock && t !== Tile.Soil) return false;
       const x = i % W,
         y = Math.floor((i % plane) / W);
-      const nb = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < m.h - 1 ? i + W : -1, i >= plane ? i - plane : -1, i + plane < m.size ? i + plane : -1];
+      nb[0] = x > 0 ? i - 1 : -1;
+      nb[1] = x < W - 1 ? i + 1 : -1;
+      nb[2] = y > 0 ? i - W : -1;
+      nb[3] = y < m.h - 1 ? i + W : -1;
+      nb[4] = i >= plane ? i - plane : -1;
+      nb[5] = i + plane < m.size ? i + plane : -1;
       let open = false;
-      for (let k = 0; k < nb.length; k++) {
+      for (let k = 0; k < 6; k++) {
         const j = nb[k];
         if (j < 0) continue;
         if (m.tiles[j] === Tile.Water) return false;
@@ -1506,12 +1613,36 @@ export class Obras {
     return true;
   }
 
+  /**
+   * Primera casilla de la obra pisada por algo del jugador (una marca o "No aquí"), o -1. Sin copiar ni crear objetos.
+   */
+  private pisada(o: Obra): number {
+    const m = this.sim.map;
+    for (let k = 0; k < o.celdas.length; k++) {
+      const t = o.celdas[k];
+      if (m.marks[t] !== Mark.None || this.prohibidas.has(t)) return t;
+    }
+    for (let k = 0; k < o.camas.length; k++) {
+      const t = o.camas[k];
+      if (m.marks[t] !== Mark.None || this.prohibidas.has(t)) return t;
+    }
+    if (!o.celdas.length && !o.camas.length && (m.marks[o.pos] !== Mark.None || this.prohibidas.has(o.pos))) return o.pos;
+    return -1;
+  }
+
   /** Quita la obra (cancela sus trabajos; devuelve sus tallos). No toca el mapa: lo cavado queda como hueco. */
   private quitarObra(o: Obra): void {
     const jobs = this.st.jobs;
     for (const t of this.tilesOf(o)) {
       const id = jobs.jobAt[t];
-      if (id >= 0 && (jobs.kind[id] === JOB_JERGON || jobs.kind[id] === JOB_NICHO)) cancelJob(this.sim, this.st, id);
+      if (id >= 0 && (jobs.kind[id] === JOB_JERGON || jobs.kind[id] === JOB_NICHO || jobs.kind[id] === JOB_TALLADO)) cancelJob(this.sim, this.st, id);
+    }
+    if (o === this.tall) {
+      // El rincón de tallado: su carta (si esperaba respuesta) se va con él.
+      this.tall = null;
+      this.cerrarCarta();
+      this.reindex();
+      return;
     }
     const k = this.obras.indexOf(o);
     if (k >= 0) this.obras.splice(k, 1);
@@ -1535,18 +1666,38 @@ export class Obras {
     const sim = this.sim;
     const jobs = this.st.jobs;
     let gone = 0;
+    const tall = this.tall;
+    if (tall) {
+      if (!this.valida(tall)) {
+        const p = this.pisada(tall);
+        if (p >= 0 && sim.map.marks[p] !== Mark.None) gone++;
+        this.quitarObra(tall);
+      } else if (tall.estado !== ObraEstado.Hecha && !tall.pide && sim.tick >= tall.inicio && jobs.jobAt[tall.pos] < 0) {
+        jobs.create(tall.pos, JOB_TALLADO);
+        if (tall.estado !== ObraEstado.EnObra) {
+          tall.estado = ObraEstado.EnObra;
+          this.version++;
+        }
+      }
+    }
     for (let k = this.obras.length - 1; k >= 0; k--) {
       const o = this.obras[k];
       if (!this.valida(o)) {
-        if (this.tilesOf(o).some((t) => sim.map.marks[t] !== Mark.None)) gone++;
+        const p = this.pisada(o);
+        if (p >= 0 && sim.map.marks[p] !== Mark.None) gone++;
         this.quitarObra(o);
         continue;
       }
-      if (o.estado === ObraEstado.Hecha) continue;
+      if (o.estado === ObraEstado.Hecha || o.pide) continue;
       if (o.estado === ObraEstado.Fantasma && sim.tick < o.inicio) continue;
       let target = o.pos;
       if (o.tipo === ObraTipo.Nicho) {
-        if (o.celdas.some((c) => jobs.jobAt[c] >= 0 && jobs.kind[jobs.jobAt[c]] === JOB_NICHO)) continue; // ya cavan
+        let cavan = false;
+        for (let c = 0; c < o.celdas.length && !cavan; c++) {
+          const id = jobs.jobAt[o.celdas[c]];
+          cavan = id >= 0 && jobs.kind[id] === JOB_NICHO;
+        }
+        if (cavan) continue; // ya cavan
         target = this.porCavar(o);
         if (target < 0) {
           this.acabar(o, -1); // lo cavó otro (el jugador): queda hecho
@@ -1563,8 +1714,8 @@ export class Obras {
     if (gone)
       sim.say(
         gone === 1
-          ? "Marcaste encima de un lugar para dormir: lo desarman y lo harán en otro lado."
-          : `Marcaste encima de ${gone} lugares para dormir: los desarman y los harán en otro lado.`,
+          ? "Marcaste encima de una obra que hacían solos: la desarman y la harán en otro lado."
+          : `Marcaste encima de ${gone} obras que hacían solos: las desarman y las harán en otro lado.`,
       );
   }
 
@@ -1604,6 +1755,18 @@ export class Obras {
   /** La obra queda hecha (`a` = quien la terminó, o -1). */
   private acabar(o: Obra, a: number): void {
     const sim = this.sim;
+    if (o.tipo === ObraTipo.Tallado) {
+      // El rincón de tallado: queda hecho; desde ahora se talla en él (stoneage.ts, `carveSpot`).
+      o.estado = ObraEstado.Hecha;
+      o.autor = a >= 0 ? sim.agents.nameId[a] : -1;
+      this.version++;
+      if (o.dueno >= 0) {
+        sim.say(PROPUESTA_TALLADO.hecho(firstName(sim, o.dueno)));
+        sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, a: o.dueno, ...(o.autor >= 0 && o.autor !== o.dueno ? { b: o.autor } : {}), x: PROPUESTA_TALLADO.cronica(sim.names[o.dueno] ?? "alguien") });
+      }
+      if (o.autor >= 0) sim.people?.addThought(o.autor, "termino_trabajo");
+      return;
+    }
     // El jergón lleva tallos si sobran por encima de la reserva del fuego; si no, musgo del suelo.
     const sa = stoneAgeOf(sim);
     const tallos = TALLOS_JERGON * Math.max(1, o.camas.length);
@@ -1637,6 +1800,13 @@ export class Obras {
   quitar(pos: number): void {
     const o = this.byPos.get(pos);
     if (!o) return;
+    if (o === this.tall) {
+      // Quitar el rincón de tallado es decirle que no: no lo pide de nuevo en un año.
+      this.tallNo = this.sim.tick + TALLADO_NO_TICKS;
+      this.quitarObra(o);
+      this.sim.say(`Quitaron el rincón de tallado. No lo pedirán en un año.`);
+      return;
+    }
     for (const t of this.tilesOf(o)) this.vetadas.set(t, this.sim.tick + VETO_TICKS);
     this.quitarObra(o);
     this.sim.say(`Quitaron ${o.tipo === ObraTipo.Nicho ? NICHO_UN[sizeOf(o)] : OBRAS[o.tipo].un}. ${TEXTOS.otroSitio}`);
@@ -1672,16 +1842,327 @@ export class Obras {
     );
   }
 
+  // ---------------------------------------------------------------- el ajuste, el sí y la carta de propuesta
+
+  /** "¿Cuánto hacen solos?": al dejar "Preguntan todo", lo que esperaba tu sí empieza solo. */
+  setAutonomia(n: number): void {
+    if (!Number.isInteger(n) || n < Autonomia.Preguntan || n > Autonomia.Mucho || n === this.autonomia) return;
+    this.autonomia = n;
+    if (n !== Autonomia.Preguntan)
+      for (const o of this.obras)
+        if (o.pide) {
+          o.pide = false;
+          o.inicio = Math.max(o.inicio, this.sim.tick);
+        }
+    this.version++;
+  }
+
+  /** Sí a una obra que espera tu sí (o a la propuesta del rincón de tallado): empieza en un rato. */
+  si(pos: number): void {
+    const o = this.byPos.get(pos);
+    if (!o || !o.pide) return;
+    if (o === this.tall) return this.aceptar();
+    o.pide = false;
+    o.inicio = this.sim.tick;
+    this.version++;
+    this.sim.say(PIDEN.hecho);
+  }
+
+  /** No a una obra que espera tu sí: como Quitar (el rincón de tallado, como el No de su carta). */
+  no(pos: number): void {
+    const o = this.byPos.get(pos);
+    if (!o || !o.pide) return;
+    if (o === this.tall) return this.rechazar();
+    this.quitar(pos);
+  }
+
+  /** Respuesta a la carta del rincón de tallado: 0 Sí, 1 Mover (queda esperando dónde), 2 No. */
+  responder(card: number, option: number): void {
+    if (card !== this.tallCard || card < 0) return;
+    this.tallCard = -1;
+    if (!this.tall) return;
+    if (option === 0) this.aceptar();
+    else if (option === 2) this.rechazar();
+    else this.sim.say(PROPUESTA_TALLADO.mover);
+  }
+
+  private aceptar(): void {
+    const o = this.tall;
+    if (!o) return;
+    this.cerrarCarta();
+    o.pide = false;
+    o.inicio = this.sim.tick;
+    this.version++;
+    if (o.dueno >= 0) {
+      this.sim.people?.addThought(o.dueno, "le_dieron_rincon");
+      this.sim.say(PROPUESTA_TALLADO.si(firstName(this.sim, o.dueno)));
+    }
+  }
+
+  private rechazar(): void {
+    const o = this.tall;
+    if (!o) return;
+    const sim = this.sim;
+    const d = o.dueno;
+    this.tallNo = sim.tick + TALLADO_NO_TICKS;
+    this.quitarObra(o);
+    if (d < 0) return;
+    // Pesa solo si tocaba un valor suyo (como las peticiones de Dwarf Fortress): a quien admira la artesanía.
+    const val = (sim.people as (Sim["people"] & { value?: Int8Array }) | null)?.value;
+    if (val && V_ARTESANIA >= 0 && (val[d * VALUES.length + V_ARTESANIA] ?? 0) >= VALUE_SHOWN) sim.people?.addThought(d, "le_negaron_rincon");
+    sim.say(PROPUESTA_TALLADO.no(firstName(sim, d)));
+  }
+
+  /** La carta de la propuesta, si sigue abierta, se cierra (se respondió desde la tarjeta o la obra ya no está). */
+  private cerrarCarta(): void {
+    const id = this.tallCard;
+    if (id < 0) return;
+    this.tallCard = -1;
+    this.sim.cards = this.sim.cards.filter((c) => c.id !== id);
+  }
+
+  /** Mover la propuesta a `to` (el gesto de la carta): si el sitio no sirve, la barra dice por qué. */
+  mover(pos: number, to: number): void {
+    const o = this.byPos.get(pos);
+    const sim = this.sim;
+    if (!o || o !== this.tall || o.estado === ObraEstado.Hecha || !Number.isInteger(to) || to < 0 || to >= sim.map.size) return;
+    const why = this.sitioTallado(to, o);
+    if (why) {
+      sim.say(why);
+      return;
+    }
+    o.pos = to;
+    o.camas = [to];
+    const id = this.st.jobs.jobAt[pos];
+    if (id >= 0 && this.st.jobs.kind[id] === JOB_TALLADO) cancelJob(sim, this.st, id);
+    o.estado = ObraEstado.Fantasma;
+    this.reindex();
+    sim.say(PROPUESTA_TALLADO.movido);
+    if (o.pide) this.aceptar();
+    else o.inicio = sim.tick;
+  }
+
+  /**
+   * ¿Sirve la casilla para el rincón de tallado? null si sí; si no, el porqué (para la barra). Suelo libre, a 2 a
+   * HEARTH_RADIUS casillas de una hoguera encendida de su nivel, fuera del paso y lejos del agua.
+   */
+  private sitioTallado(i: number, propia: Obra | null): string | null {
+    const m = this.sim.map;
+    const ahi = PROPUESTA_TALLADO.ahiNo;
+    if (m.tiles[i] !== Tile.Open) return ahi.suelo;
+    if (this.delJugador(i)) return ahi.jugador;
+    const o = this.byPos.get(i);
+    if ((o && o !== propia) || (this.st.jobs.jobAt[i] >= 0 && !(propia && i === propia.pos)) || i === this.tablaMuescas) return ahi.suelo;
+    const sa = stoneAgeOf(this.sim);
+    let d = 1 << 30;
+    if (sa) for (let h = 0; h < sa.hearthPos.length; h++) if (sa.hearthFuel[h] > 0 && m.zOf(sa.hearthPos[h]) === m.zOf(i)) d = Math.min(d, dist(m, sa.hearthPos[h], i));
+    if (d > HEARTH_RADIUS) return ahi.lejos;
+    if (d < 2) return ahi.pegado;
+    if (this.esPaso(i)) return ahi.paso;
+    if (this.aguaCerca(i, 1)) return ahi.agua;
+    return null;
+  }
+
+  /** ¿La casilla de suelo es paso (un pasillo de una casilla, una punta) o está junto a una escalera o una hoguera? */
+  private esPaso(i: number): boolean {
+    const m = this.sim.map;
+    const W = m.w,
+      H = m.h,
+      plane = W * H;
+    const base = i - (i % plane);
+    const x = i % W,
+      y = Math.floor((i % plane) / W);
+    const solid = (xx: number, yy: number) => xx < 0 || yy < 0 || xx >= W || yy >= H || TILE_INFO[m.tiles[base + yy * W + xx]].solid;
+    const n = solid(x, y - 1),
+      s = solid(x, y + 1),
+      wv = solid(x - 1, y),
+      e = solid(x + 1, y);
+    const walk = Number(!n) + Number(!s) + Number(!wv) + Number(!e);
+    if (walk <= 1 || (walk === 2 && ((n && s) || (wv && e))) || this.escaleraCerca(i, 1)) return true;
+    for (let yy = y - 1; yy <= y + 1; yy++)
+      for (let xx = x - 1; xx <= x + 1; xx++) if (xx >= 0 && yy >= 0 && xx < W && yy < H && m.tiles[base + yy * W + xx] === Tile.Hearth) return true;
+    return false;
+  }
+
+  /** Una herramienta tallada por el colono `a` en `t` (stoneage.ts): cuenta para pedir el rincón de tallado. */
+  tallo(a: number, t: number): void {
+    if (this.tall && this.tall.estado === ObraEstado.Hecha && t === this.tall.pos) return; // ya talla en su rincón
+    const ag = this.sim.agents;
+    if (a < 0 || a >= ag.count) return;
+    const pid = ag.nameId[a];
+    this.tallas.set(pid, Math.min(9999, (this.tallas.get(pid) ?? 0) + 1));
+  }
+
+  /** Dónde se talla: el rincón de tallado hecho (si sigue en pie y la colonia sabe tallar), o -1 (el borde del fuego). */
+  carveSpot(): number {
+    const o = this.tall;
+    return o && o.estado === ObraEstado.Hecha && this.sim.map.tiles[o.pos] === Tile.Open ? o.pos : -1;
+  }
+
+  /**
+   * Una vez por día (tajada del ancla): ¿alguien pide el rincón de tallado? Quien más talló en el borde del fuego, si
+   * llegó a TALLADO_PIDE, la colonia sabe tallar, hay una hoguera encendida, nadie lo rechazó en el último año y no hay
+   * otro. Sale una carta con Sí / Mover / No (la primera lleva al pie el ajuste); con "Hacen mucho", lo hacen solos.
+   */
+  private proponer(): void {
+    const sim = this.sim;
+    if (this.tall || this.tallCard >= 0 || sim.tick < this.tallNo || !this.tallas.size) return;
+    if (sim.saber && !sim.saber.unlocked("tallar")) return;
+    const people = sim.people as PeopleExtra | null;
+    let who = -1,
+      n = 0;
+    for (const [p, k] of this.tallas) {
+      if (k < TALLADO_PIDE || this.n0Of(p) < 0 || (people?.dead?.[p] ?? 0) === 1) continue;
+      if (k > n || (k === n && p < who)) {
+        n = k;
+        who = p;
+      }
+    }
+    if (who < 0) return;
+    const at = this.lugarTallado(this.n0Of(who));
+    if (at < 0) return;
+    const o: Obra = {
+      pos: at,
+      tipo: ObraTipo.Tallado,
+      estado: ObraEstado.Fantasma,
+      dueno: who,
+      autor: -1,
+      dia: sim.tick,
+      inicio: sim.tick + FANTASMA_TICKS,
+      r1: Regla.Fuego,
+      r2: Regla.Abrigo,
+      quien: who,
+      noches: Math.min(n, 99),
+      motivo: Motivo.Suelo,
+      tallos: 0,
+      celdas: [],
+      camas: [at],
+      vacia: 0,
+      difunto: -1,
+      pide: this.autonomia !== Autonomia.Mucho,
+    };
+    this.tall = o;
+    this.index(o);
+    this.version++;
+    const a = firstName(sim, who);
+    if (!o.pide) {
+      sim.say(PROPUESTA_TALLADO.solos(a));
+      return;
+    }
+    const pie = !(this.hitos & HITO_CARTA);
+    this.hitos |= HITO_CARTA;
+    this.tallCard = sim.addCard({
+      title: PROPUESTA_TALLADO.titulo(a),
+      text: PROPUESTA_TALLADO.texto(a),
+      options: PROPUESTA_TALLADO.opciones.slice(),
+      personId: who,
+      gravity: "buena",
+      cause: PROPUESTA_TALLADO.causa(a, n),
+      source: "obras:tallado",
+      auto: 0,
+      lugar: at,
+      ...(pie ? { pie: "autonomia" as const } : {}),
+    });
+  }
+
+  /** Casilla para el rincón de tallado junto a la hoguera encendida más cerca del colono `a`: contra la roca, a 2 o 3. */
+  private lugarTallado(a: number): number {
+    const sim = this.sim;
+    const m = sim.map;
+    const sa = stoneAgeOf(sim);
+    if (!sa || a < 0) return -1;
+    const pos = sim.agents.pos[a];
+    let hp = -1,
+      bd = 1 << 30;
+    for (let h = 0; h < sa.hearthPos.length; h++) {
+      if (sa.hearthFuel[h] <= 0) continue;
+      const d = dist(m, sa.hearthPos[h], pos) + Math.abs(m.zOf(sa.hearthPos[h]) - m.zOf(pos)) * 64;
+      if (d < bd) {
+        bd = d;
+        hp = sa.hearthPos[h];
+      }
+    }
+    if (hp < 0) return -1;
+    const z = m.zOf(hp),
+      hx = m.xOf(hp),
+      hy = m.yOf(hp);
+    let best = -1,
+      bs = -1;
+    for (let dy = -3; dy <= 3; dy++)
+      for (let dx = -3; dx <= 3; dx++) {
+        const r = Math.max(Math.abs(dx), Math.abs(dy));
+        if (r < 2 || !m.inBounds(hx + dx, hy + dy, z)) continue;
+        const i = m.idx(hx + dx, hy + dy, z);
+        if (this.sitioTallado(i, null)) continue;
+        let sol = 0;
+        for (let yy = -1; yy <= 1; yy++)
+          for (let xx = -1; xx <= 1; xx++)
+            if ((xx || yy) && (!m.inBounds(hx + dx + xx, hy + dy + yy, z) || TILE_INFO[m.tiles[m.idx(hx + dx + xx, hy + dy + yy, z)]].solid)) sol++;
+        const sc = sol * 10 + (r === 2 ? 5 : 0);
+        if (sc > bs) {
+          bs = sc;
+          best = i;
+        }
+      }
+    return best;
+  }
+
+  /**
+   * Luz de la brasa dormida de la hoguera `hp` (AUD6A-03): alcanza al corro que duerme a su alrededor. Es el radio del
+   * jergón del corro hecho más lejano a HEARTH_RADIUS o menos (nunca menos que EMBER_RADIUS). Caché por `version`.
+   */
+  luzBrasa(hp: number): number {
+    if (this.corroVer !== this.version) {
+      this.corroVer = this.version;
+      this.corroR.clear();
+    }
+    const c = this.corroR.get(hp);
+    if (c !== undefined) return c;
+    const m = this.sim.map;
+    const z = m.zOf(hp);
+    let r = EMBER_RADIUS;
+    for (let k = 0; k < this.obras.length; k++) {
+      const o = this.obras[k];
+      if (o.tipo !== ObraTipo.Jergon || o.estado !== ObraEstado.Hecha || m.zOf(o.pos) !== z) continue;
+      const d = dist(m, o.pos, hp);
+      if (d <= HEARTH_RADIUS && d > r) r = d;
+    }
+    this.corroR.set(hp, r);
+    return r;
+  }
+
+  /** Obras que esperan tu sí (lugares para dormir con "Preguntan todo"): cuántas y la primera, para Pendientes. */
+  piden(): ObrasPendiente | null {
+    let n = 0,
+      first = -1;
+    for (const o of this.obras)
+      if (o.pide) {
+        n++;
+        if (first < 0) first = o.pos;
+      }
+    if (!n) return null;
+    const m = this.sim.map;
+    return { texto: PIDEN.pendiente(n), x: m.xOf(first), y: m.yOf(first), z: m.zOf(first) };
+  }
+
+  /** Lo que viaja en la foto lenta. */
+  slow(): ObrasSlow {
+    return { enMarcha: this.enMarcha(), pendiente: this.pendiente(), nivel: this.autonomia, piden: this.piden() };
+  }
+
   // ---------------------------------------------------------------- vistas
 
   /**
    * Obras y zonas del nivel z para el dibujo: [x, y, forma, estado]… y [x, y]…. Forma: 0 hueco (casilla cavada sin
-   * jergón), 1 jergón del corro, 2 jergón de un rincón o nicho, 3 jergón chico; +4 si está enrollado ("Aquí dormía").
+   * jergón), 1 jergón del corro, 2 jergón de un rincón o nicho, 3 jergón chico; +4 si está enrollado ("Aquí dormía");
+   * 8 el rincón de tallado.
    */
   nivel(z: number): { obras: Int16Array; zonas: Int16Array } {
     const m = this.sim.map;
     const out: number[] = [];
     const tick = this.sim.tick;
+    const t = this.tall;
+    if (t && m.zOf(t.pos) === z) out.push(m.xOf(t.pos), m.yOf(t.pos), 8, t.estado);
     for (const o of this.obras) {
       if (m.zOf(o.pos) !== z) continue;
       const roll = o.vacia > tick ? 4 : 0;
@@ -1704,8 +2185,8 @@ export class Obras {
 
   /** Obras solas en marcha (fantasma o en obra), para el contador de la barra. */
   enMarcha(): number {
-    let n = 0;
-    for (const o of this.obras) if (o.estado !== ObraEstado.Hecha) n++;
+    let n = this.tall && this.tall.estado !== ObraEstado.Hecha && !this.tall.pide ? 1 : 0;
+    for (const o of this.obras) if (o.estado !== ObraEstado.Hecha && !o.pide) n++; // lo que espera tu sí no está en marcha
     return n;
   }
 
@@ -1730,6 +2211,7 @@ export class Obras {
     if (!o) return null;
     const sim = this.sim;
     const def = OBRAS[o.tipo];
+    if (o === this.tall) return this.infoTallado(o);
     const ag = sim.agents;
     const pids: number[] = [];
     for (let a = 0; a < this.cama.length && a < ag.count; a++)
@@ -1742,7 +2224,7 @@ export class Obras {
     if (o.motivo === Motivo.Pareja) {
       const q = (sim.people as PeopleExtra | null)?.livingPartner?.(o.quien) ?? -1;
       causa = TEXTOS.causaPareja(quien, q >= 0 ? firstName(sim, q) : "su pareja");
-    } else causa = TEXTOS.causaSuelo(quien, o.noches);
+    } else causa = TEXTOS.causaSuelo(quien, o.noches, sim.map.zOf(o.pos) > 0);
     let cuando: string;
     if (o.estado === ObraEstado.Fantasma) cuando = o.inicio - sim.tick > TICKS_PER_DAY / 2 ? "Empiezan mañana." : "Empiezan en un rato.";
     else if (o.estado === ObraEstado.EnObra) cuando = o.tipo === ObraTipo.Nicho ? "Lo están cavando." : "Lo están tendiendo.";
@@ -1750,9 +2232,24 @@ export class Obras {
       const d = dateOf(o.dia);
       cuando = `Lo hizo ${o.autor >= 0 ? firstName(sim, o.autor) : "la colonia"} el día ${d.day} de ${SEASONS[d.season]}, año ${d.year}.`;
     }
-    let nota = o.estado === ObraEstado.Hecha ? (o.tallos ? TEXTOS.conTallos : TEXTOS.conMusgo) : o.tipo === ObraTipo.Nicho ? TEXTOS.hueco : "";
+    // Sin hoguera no se habla del fuego (REV6A-06): los tallos son "secos" y el musgo, solo musgo.
+    const fuego = (stoneAgeOf(sim)?.hearthPos.length ?? 0) > 0;
+    let nota =
+      o.estado === ObraEstado.Hecha
+        ? o.tallos
+          ? fuego
+            ? TEXTOS.conTallos
+            : TEXTOS.conTallosSecos
+          : fuego
+            ? TEXTOS.conMusgo
+            : TEXTOS.conMusgoSolo
+        : o.tipo === ObraTipo.Nicho
+          ? TEXTOS.hueco
+          : "";
     if (vacia) nota = TEXTOS.aquiDormia(o.difunto >= 0 ? firstName(sim, o.difunto) : "alguien");
+    if (o.pide) nota = PIDEN.tarjeta;
     return {
+      ...(o.pide ? { pide: true } : {}),
       nombre: this.nombre(o),
       estado: o.estado === ObraEstado.Fantasma ? "fantasma" : o.estado === ObraEstado.EnObra ? "en obra" : "hecha",
       para,
@@ -1761,6 +2258,32 @@ export class Obras {
       causa,
       cuando,
       nota,
+    };
+  }
+
+  /** La tarjeta del rincón de tallado: quién lo pidió y por qué, con Sí / Mover / No mientras espera. */
+  private infoTallado(o: Obra): ObraInfo {
+    const sim = this.sim;
+    const a = o.dueno >= 0 ? firstName(sim, o.dueno) : "alguien";
+    let cuando: string;
+    if (o.pide) cuando = "Espera tu respuesta.";
+    else if (o.estado === ObraEstado.Fantasma) cuando = "Empiezan en un rato.";
+    else if (o.estado === ObraEstado.EnObra) cuando = "Lo están armando.";
+    else {
+      const d = dateOf(o.dia);
+      cuando = `Lo armó ${o.autor >= 0 ? firstName(sim, o.autor) : "la colonia"}; lo pidió el día ${d.day} de ${SEASONS[d.season]}, año ${d.year}.`;
+    }
+    return {
+      nombre: OBRAS[ObraTipo.Tallado].nombre,
+      estado: o.estado === ObraEstado.Fantasma ? "fantasma" : o.estado === ObraEstado.EnObra ? "en obra" : "hecha",
+      para: `De ${a}`,
+      texto: OBRAS[ObraTipo.Tallado].texto,
+      porque: [o.r1, o.r2].filter((r) => r >= 0).map((r) => REGLAS[r]),
+      causa: PROPUESTA_TALLADO.causa(a, o.noches),
+      cuando,
+      nota: o.pide ? "Lo pidió con una carta: tú decides." : o.estado === ObraEstado.Hecha ? "Aquí se talla; el borde del fuego queda para cocinar." : "",
+      ...(o.pide ? { pide: true, mover: true } : {}),
+      icono: "🪨",
     };
   }
 
@@ -1860,11 +2383,19 @@ export class Obras {
   serialize(): ArrayBuffer {
     const ag = this.sim.agents;
     const n = Math.min(ag.count, this.cama.length);
+    const fila = (o: Obra) => [
+      o.pos, o.tipo, o.estado, o.dueno, o.autor, o.dia, o.inicio, o.r1, o.r2, o.quien, o.noches, o.tallos, o.motivo, o.vacia, o.difunto, o.celdas, o.camas, o.pide ? 1 : 0,
+    ];
     const block: SavedBlock = {
       v: OBRAS_FORMAT,
-      obras: this.obras.map((o) => [
-        o.pos, o.tipo, o.estado, o.dueno, o.autor, o.dia, o.inicio, o.r1, o.r2, o.quien, o.noches, o.tallos, o.motivo, o.vacia, o.difunto, o.celdas, o.camas,
-      ]),
+      obras: this.obras.map(fila),
+      au: this.autonomia,
+      tall: this.tall ? fila(this.tall) : null,
+      tallCard: this.tallCard,
+      tallNo: this.tallNo,
+      tallas: Array.from(this.tallas.entries())
+        .sort((x, y) => x[0] - y[0])
+        .flat(),
       campo: this.campo,
       cama: Array.from(this.cama.subarray(0, n)),
       slot: Array.from(this.slot.subarray(0, n)),
@@ -1893,9 +2424,7 @@ export class Obras {
     const ok = (p: unknown): p is number => Number.isInteger(p) && (p as number) >= 0 && (p as number) < size;
     const int = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x | 0 : 0);
     const tiles = (x: unknown) => (Array.isArray(x) ? (x as unknown[]).filter(ok) : []);
-    this.obras = o.obras
-      .filter((r) => r.length >= 11 && ok(r[0]) && (r[1] === ObraTipo.Jergon || r[1] === ObraTipo.Nicho))
-      .map((r) => {
+    const leer = (r: unknown[]): Obra => {
         const pos = r[0] as number;
         const tipo = r[1] as ObraTipo;
         // Formato 1: el rincón era de una casilla (se cava y se duerme en ella).
@@ -1922,8 +2451,22 @@ export class Obras {
           difunto: r[14] === undefined ? -1 : int(r[14]),
           celdas,
           camas,
+          pide: r[17] === 1,
         };
-      });
+    };
+    this.obras = o.obras.filter((r) => r.length >= 11 && ok(r[0]) && (r[1] === ObraTipo.Jergon || r[1] === ObraTipo.Nicho)).map(leer);
+    const tr = Array.isArray(o.tall) ? o.tall : null;
+    this.tall = tr && tr.length >= 11 && ok(tr[0]) && tr[1] === ObraTipo.Tallado ? leer(tr) : null;
+    if (this.tall) {
+      this.tall.celdas = [];
+      this.tall.camas = [this.tall.pos];
+    }
+    this.autonomia = o.au === Autonomia.Preguntan || o.au === Autonomia.Mucho ? o.au : Autonomia.Basico;
+    this.tallCard = Number.isInteger(o.tallCard) && this.tall ? (o.tallCard as number) : -1;
+    this.tallNo = int(o.tallNo);
+    this.tallas = new Map();
+    const tl = Array.isArray(o.tallas) ? o.tallas : [];
+    for (let k = 0; k + 1 < tl.length; k += 2) if (Number.isInteger(tl[k]) && tl[k] >= 0) this.tallas.set(tl[k], Math.max(0, int(tl[k + 1])));
     this.campo = ok(o.campo) ? o.campo : -1;
     this.cama = new Int32Array(0);
     this.slot = new Int32Array(0);
@@ -1987,6 +2530,11 @@ export function parseObrasBlob(buf: ArrayBuffer): SavedBlock {
     sinCausa: num(o.sinCausa, SinSitio.Lleno),
     sinPos: num(o.sinPos, -1),
     vuelta: o.vuelta && typeof o.vuelta === "object" ? o.vuelta : undefined,
+    au: num(o.au, 1),
+    tall: Array.isArray(o.tall) ? o.tall : null,
+    tallCard: num(o.tallCard, -1),
+    tallNo: num(o.tallNo, 0),
+    tallas: arr(o.tallas),
   };
 }
 
@@ -2009,6 +2557,33 @@ export function installObras(sim: Sim, st: SystemsState, pf: PathFinder): Obras 
     complete: (_id, t, a) => ob.terminar(t, a),
     label: (w) => (w ? OBRAS[ObraTipo.Nicho].trabajando : OBRAS[ObraTipo.Nicho].yendo),
   };
+  st.jobs.custom[JOB_TALLADO] = {
+    ticks: TALLADO_TICKS,
+    complete: (_id, t, a) => ob.terminar(t, a),
+    label: (w) => (w ? OBRAS[ObraTipo.Tallado].trabajando : OBRAS[ObraTipo.Tallado].yendo),
+  };
+  // La necesidad del rincón de tallado: quién talla (y dónde), y desde dónde se talla cuando el rincón está hecho.
+  const carve = st.jobs.custom[JOB_CARVE];
+  if (carve) {
+    const done = carve.complete;
+    carve.complete = (id, t, a) => {
+      const sa = stoneAgeOf(sim);
+      const before = sa ? sa.tools : 0;
+      done(id, t, a);
+      if (sa && sa.tools > before) ob.tallo(a, t);
+    };
+  }
+  const sys = stoneAgeSystemOf(sim);
+  if (sys) {
+    sys.carveSpot = () => ob.carveSpot();
+    sys.emberLight = (hp) => ob.luzBrasa(hp);
+  }
+  sim.onCommand("choose", (_s, c: Command) => {
+    if (c.type === "choose") ob.responder(c.card, c.option);
+  });
+  sim.onCommand("autonomia", (_s, c: Command) => {
+    if (c.type === "autonomia") ob.setAutonomia(c.nivel);
+  });
   st.sleepHook = (a) => ob.irACama(a);
   st.wakeHook = (a) => ob.despertar(a);
   st.restHook = (a) => ob.descanso(a);
@@ -2017,10 +2592,13 @@ export function installObras(sim: Sim, st: SystemsState, pf: PathFinder): Obras 
     if (c.act === "quitar") ob.quitar(c.pos);
     else if (c.act === "noaqui") ob.zona(c.pos, true);
     else if (c.act === "permitir") ob.zona(c.pos, false);
+    else if (c.act === "si") ob.si(c.pos);
+    else if (c.act === "no") ob.no(c.pos);
+    else if (c.act === "mover" && typeof c.to === "number") ob.mover(c.pos, c.to);
   });
   // La vuelta del día en OB_SLICES tajadas (censo, reparto al alba, deseos, búsqueda y crear) y la validación.
   sim.addSystem({ name: "obras", period: OB_PERIOD, offset: OB_T0 % OB_PERIOD, run: () => ob.tajada(sim.tick) });
-  sim.addSystem({ name: "obras-validar", period: VALIDAR_PERIODO, offset: 21, run: () => ob.validar() });
+  sim.addSystem({ name: "obras-validar", period: OBRAS_VALIDAR_PERIOD, offset: 21, run: () => ob.validar() });
   sim.saveHooks.set(OBRAS_BLOB, () => ob.serialize());
   return ob;
 }

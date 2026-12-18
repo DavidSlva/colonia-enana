@@ -68,13 +68,16 @@ describe("estaciones: sin órdenes se sufre, pero con aviso", () => {
   }
 
   it("con un huerto (lo que alcanza la piedra) no hay aviso y nadie muere en un año", () => {
-    const { sim, cards } = colony(2026, 60, true);
-    expect(sim.agents.alive).toBe(10);
-    expect(cards.some((c) => c.title === "Se acerca el invierno" || c.title === "El invierno está cerca")).toBe(false);
-    // Fase 6a: caminar hasta el jergón para dormir quita un poco de tiempo de recolección (antes > 200; hoy ~190).
-    expect(sim.stock.food).toBeGreaterThan(170);
-    expect(winterOutlookOf(sim)!.enough).toBe(true);
-  }, 60_000);
+    for (const seed of [2026, 11, 7, 42]) {
+      const { sim, cards } = colony(seed, 60, true);
+      expect(sim.agents.alive).toBe(10);
+      expect(cards.some((c) => c.title === "Se acerca el invierno" || c.title === "El invierno está cerca")).toBe(false);
+      // Un huerto deja holgura: más de 18 días de comida para los 10 el día 60 (hoy 200–216). Si baja de ahí, algo
+      // gasta comida sin que se vea (como el descanso extra de la 6a: ver "Cierre de la fase 6a" en decisiones.md).
+      expect(sim.stock.food, `semilla ${seed}`).toBeGreaterThan(180);
+      expect(winterOutlookOf(sim)!.enough).toBe(true);
+    }
+  }, 120_000);
 });
 
 describe("estaciones: hongos silvestres y huertos", () => {

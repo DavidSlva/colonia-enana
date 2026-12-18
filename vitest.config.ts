@@ -5,7 +5,9 @@ import { defineConfig, configDefaults } from "vitest/config";
 const lento = !!process.env.LENTO;
 
 export default defineConfig({
-  test: lento
-    ? { include: ["src/**/*.slow.test.ts"], testTimeout: 900_000 }
-    : { exclude: [...configDefaults.exclude, "**/*.slow.test.ts"] },
+  test: {
+    ...(lento ? { include: ["src/**/*.slow.test.ts"], testTimeout: 900_000 } : { exclude: [...configDefaults.exclude, "**/*.slow.test.ts"] }),
+    // `gc()` para las pruebas de costo: recogen la basura antes de medir (AUD6A-04, obras.test.ts).
+    poolOptions: { forks: { execArgv: ["--expose-gc"] } },
+  },
 });
