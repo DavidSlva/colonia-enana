@@ -20,7 +20,10 @@
  * WET_AGAIN_PCT % (así no titila entre seca y no seca). Se ve en tres estados: llena, baja (< LOW_PCT %) y seca.
  *
  * Índice casilla → cuenca (`basinOf`, 2 bytes por casilla): se rehace solo cuando cambia alguna casilla de agua
- * (`GameMap.waterSeq`, que sube `setTile`), en la primera consulta después del cambio. Las cuencas nuevas heredan el
+ * (`GameMap.waterSeq`, que sube `setTile`), en la primera consulta después del cambio. Fase 6c (PERF-MAPA-02): solo se
+ * vuelven a rellenar las cuencas que tocan las casillas cambiadas (`GameMap.waterLog`); las demás conservan sus
+ * casillas y su orilla y solo se renumeran. El resultado es el mismo que el del recorrido del mapa entero, que queda
+ * para el primer armado y cuando el registro se desborda. Las cuencas nuevas heredan el
  * nivel y los peces de las viejas por su casilla representante (la primera en el orden del mapa): un resultado que
  * depende solo de lo guardado, así que guardar y seguir = no guardar.
  *
@@ -51,7 +54,7 @@
  * cuencas llenas desde el mapa. Sin azar: todo en enteros y en orden de índice.
  */
 import { Activity } from "../agents";
-import { Mark, Tile, TILE_INFO, type GameMap } from "../map";
+import { Mark, Tile, TILE_INFO, WATER_LOG_SIZE, type GameMap } from "../map";
 import type { Sim, Command } from "../sim";
 import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
@@ -241,6 +244,11 @@ export class Agua {
   farms = new Int32Array(0);
   private rimStart = new Int32Array(1);
   private rim = new Int32Array(0);
+  /** Casillas de cada cuenca en el orden del relleno desde su representante (para rehacer solo las tocadas). */
+  private memStart = new Int32Array(1);
+  private members = new Int32Array(0);
+  /** Armados del índice: completos (todo el mapa) y por cuencas tocadas (para el bench y las pruebas). */
+  readonly rebuilds = { full: 0, partial: 0 };
   /** Cuencas de cada tajada del recuento de huertos (una entrada por huerto regado). */
   slices: number[][] = [];
   posts: number[] = [];
@@ -276,7 +284,7 @@ export class Agua {
     if (this.built && this.seq === s) return;
     const old = this.pending ?? (this.built ? this.snapshot() : null);
     this.pending = null;
-    this.rebuild();
+    if (!(this.built && this.rebuildPartial(this.seq, s))) this.rebuild();
     const same = old !== null && old.seq === s && old.rep.length === this.n && old.rep.every((r, b) => r === this.rep[b]);
     if (same) this.adopt(old!);
     else if (old) this.inherit(old);
@@ -290,42 +298,195 @@ export class Agua {
     return this.toBlock();
   }
 
+  /** Índice entero: recorre todo el mapa. */
   private rebuild(): void {
+    this.rebuilds.full++;
     const m = this.sim.map;
-    const { w, h } = m;
-    const plane = w * h;
     const tiles = m.tiles;
     const WATER: number = Tile.Water;
     const bo = this.basinOf;
     bo.fill(0);
     const members: number[] = [];
     const starts: number[] = [0];
-    const stack: number[] = [];
     let n = 0;
     for (let i = 0; i < tiles.length; i++) {
       if (tiles[i] !== WATER || bo[i] !== 0) continue;
       if (n >= 0xfffe) break; // tope de 2 bytes: el resto queda sin cuenca (cuenta como agua viva)
       n++;
-      bo[i] = n;
-      stack.push(i);
-      while (stack.length) {
-        const t = stack.pop()!;
-        members.push(t);
-        const x = t % w;
-        const y = ((t - x) / w) % h;
-        const push = (j: number) => {
-          if (tiles[j] === WATER && bo[j] === 0) {
-            bo[j] = n;
-            stack.push(j);
-          }
-        };
-        if (x > 0) push(t - 1);
-        if (x < w - 1) push(t + 1);
-        if (y > 0) push(t - w);
-        if (y < h - 1) push(t + w);
-      }
+      this.fill(i, n, members);
       starts.push(members.length);
     }
+    const rim: number[] = [];
+    const rimStart: number[] = [0];
+    for (let b = 0; b < n; b++) {
+      this.rimOf(members, starts[b], starts[b + 1], rim);
+      rimStart.push(rim.length);
+    }
+    this.members = Int32Array.from(members);
+    this.memStart = Int32Array.from(starts);
+    this.rim = Int32Array.from(rim);
+    this.rimStart = Int32Array.from(rimStart);
+    this.setupBasins(n);
+  }
+
+  /**
+   * Relleno 4-conexo del nivel desde `start` (que debe ser la menor casilla de la cuenca): anota la cuenca `id` (1..)
+   * en `basinOf` y las casillas en `out`, siempre en el mismo orden para las mismas casillas.
+   */
+  private fill(start: number, id: number, out: number[]): void {
+    const m = this.sim.map;
+    const { w, h } = m;
+    const tiles = m.tiles;
+    const WATER: number = Tile.Water;
+    const bo = this.basinOf;
+    const stack = this.fillStack;
+    stack.length = 0;
+    bo[start] = id;
+    stack.push(start);
+    while (stack.length) {
+      const t = stack.pop()!;
+      out.push(t);
+      const x = t % w;
+      const y = ((t - x) / w) % h;
+      let j: number;
+      if (x > 0 && tiles[(j = t - 1)] === WATER && bo[j] === 0) { bo[j] = id; stack.push(j); }
+      if (x < w - 1 && tiles[(j = t + 1)] === WATER && bo[j] === 0) { bo[j] = id; stack.push(j); }
+      if (y > 0 && tiles[(j = t - w)] === WATER && bo[j] === 0) { bo[j] = id; stack.push(j); }
+      if (y < h - 1 && tiles[(j = t + w)] === WATER && bo[j] === 0) { bo[j] = id; stack.push(j); }
+    }
+  }
+  private fillStack: number[] = [];
+
+  /**
+   * Orilla de una cuenca (casillas `mem[a..b)`): vecinos del mismo nivel que no son agua, sin repetir, en el orden de
+   * sus casillas. Para no repetir se marca la orilla en `basinOf` con RIM_MARK (no es agua, así que vale 0) y se limpia.
+   */
+  private rimOf(mem: ArrayLike<number>, a: number, b: number, rim: number[]): void {
+    const m = this.sim.map;
+    const { w, h } = m;
+    const tiles = m.tiles;
+    const WATER: number = Tile.Water;
+    const bo = this.basinOf;
+    const from = rim.length;
+    for (let k = a; k < b; k++) {
+      const t = mem[k];
+      const x = t % w;
+      const y = ((t - x) / w) % h;
+      let j: number;
+      if (x > 0 && tiles[(j = t - 1)] !== WATER && bo[j] === 0) { bo[j] = RIM_MARK; rim.push(j); }
+      if (x < w - 1 && tiles[(j = t + 1)] !== WATER && bo[j] === 0) { bo[j] = RIM_MARK; rim.push(j); }
+      if (y > 0 && tiles[(j = t - w)] !== WATER && bo[j] === 0) { bo[j] = RIM_MARK; rim.push(j); }
+      if (y < h - 1 && tiles[(j = t + w)] !== WATER && bo[j] === 0) { bo[j] = RIM_MARK; rim.push(j); }
+    }
+    for (let k = from; k < rim.length; k++) bo[rim[k]] = 0;
+  }
+
+  /**
+   * Índice por cuencas tocadas: las casillas del registro de agua del mapa entre `seq0` y `seq1`. Vuelve a rellenar
+   * solo las cuencas viejas que tocan esas casillas (y las casillas que se volvieron agua); las demás conservan sus
+   * casillas y su orilla. Las cuencas se numeran por su menor casilla, como en el recorrido entero, así que el
+   * resultado es idéntico. Devuelve false (sin tocar nada) si no se puede: registro desbordado o tope de cuencas.
+   */
+  private rebuildPartial(seq0: number, seq1: number): boolean {
+    const m = this.sim.map;
+    const log = (m as { waterLog?: Int32Array }).waterLog;
+    if (!log || seq1 - seq0 > WATER_LOG_SIZE || seq1 < seq0 || this.memStart.length !== this.n + 1) return false;
+    const { w, h } = m;
+    const tiles = m.tiles;
+    const WATER: number = Tile.Water;
+    const bo = this.basinOf;
+    const oldN = this.n;
+    // 1. Cuencas viejas tocadas: las de las casillas cambiadas y sus vecinas del nivel.
+    const hit = new Uint8Array(oldN);
+    const changed: number[] = [];
+    const mark = (j: number) => {
+      const b = bo[j];
+      if (b > 0 && b <= oldN) hit[b - 1] = 1;
+    };
+    for (let k = seq0; k < seq1; k++) {
+      const t = log[k & (WATER_LOG_SIZE - 1)];
+      changed.push(t);
+      mark(t);
+      const x = t % w;
+      const y = ((t - x) / w) % h;
+      if (x > 0) mark(t - 1);
+      if (x < w - 1) mark(t + 1);
+      if (y > 0) mark(t - w);
+      if (y < h - 1) mark(t + w);
+    }
+    // 2. Se borran del índice y se juntan sus casillas (las que siguen siendo agua) con las que se volvieron agua.
+    const seeds: number[] = [];
+    const mem = this.members, ms = this.memStart;
+    for (let b = 0; b < oldN; b++) {
+      if (!hit[b]) continue;
+      for (let k = ms[b]; k < ms[b + 1]; k++) {
+        const t = mem[k];
+        bo[t] = 0;
+        if (tiles[t] === WATER) seeds.push(t);
+      }
+    }
+    for (const t of changed) if (tiles[t] === WATER && bo[t] === 0) seeds.push(t);
+    seeds.sort((a, b) => a - b);
+    // 3. Cuencas nuevas: cada relleno empieza en la menor casilla sin cuenca (todas sus casillas son semillas).
+    const NEW = 0xffff; // id provisorio (mayor que el tope)
+    const nMem: number[] = [];
+    const nStart: number[] = [0];
+    for (const t of seeds) {
+      if (bo[t] !== 0) continue;
+      this.fill(t, NEW, nMem);
+      nStart.push(nMem.length);
+    }
+    const nNew = nStart.length - 1;
+    // 4. Todas las cuencas (viejas sin tocar y nuevas) en orden de su menor casilla.
+    let kept = 0;
+    for (let b = 0; b < oldN; b++) if (!hit[b]) kept++;
+    const total = kept + nNew;
+    if (total > 0xfffe) {
+      // El recorrido entero cortaría en el tope: que lo haga él (limpia el índice entero).
+      return false;
+    }
+    this.rebuilds.partial++;
+    // Lista de (representante, fuente): fuente ≥ 0 = cuenca vieja; < 0 = nueva −1 − k.
+    const order: { r: number; src: number }[] = [];
+    for (let b = 0; b < oldN; b++) if (!hit[b]) order.push({ r: mem[ms[b]], src: b });
+    for (let k = 0; k < nNew; k++) order.push({ r: nMem[nStart[k]], src: -1 - k });
+    order.sort((a, b) => a.r - b.r);
+    const members: number[] = [];
+    const starts: number[] = [0];
+    const rim: number[] = [];
+    const rimStart: number[] = [0];
+    const oRim = this.rim, oRimStart = this.rimStart;
+    for (let id = 0; id < total; id++) {
+      const { src } = order[id];
+      const a = members.length;
+      if (src >= 0) {
+        for (let k = ms[src]; k < ms[src + 1]; k++) members.push(mem[k]);
+        for (let k = oRimStart[src]; k < oRimStart[src + 1]; k++) rim.push(oRim[k]);
+      } else {
+        const k0 = -1 - src;
+        for (let k = nStart[k0]; k < nStart[k0 + 1]; k++) members.push(nMem[k]);
+      }
+      for (let k = a; k < members.length; k++) bo[members[k]] = id + 1;
+      if (src < 0) this.rimOf(members, a, members.length, rim);
+      starts.push(members.length);
+      rimStart.push(rim.length);
+    }
+    this.members = Int32Array.from(members);
+    this.memStart = Int32Array.from(starts);
+    this.rim = Int32Array.from(rim);
+    this.rimStart = Int32Array.from(rimStart);
+    this.setupBasins(total);
+    return true;
+  }
+
+  /** Datos de cada cuenca desde sus casillas (lleno, peces al máximo; `ensure` hereda o adopta lo de antes). */
+  private setupBasins(n: number): void {
+    const m = this.sim.map;
+    const plane = m.w * m.h;
+    const tiles = m.tiles;
+    const WATER: number = Tile.Water;
+    const bo = this.basinOf;
+    const members = this.members, starts = this.memStart;
     this.n = n;
     this.kind = new Uint8Array(n);
     this.zOf = new Uint8Array(n);
@@ -342,9 +503,7 @@ export class Agua {
     this.farms = new Int32Array(n);
     const site = this.sim.site;
     for (let b = 0; b < n; b++) {
-      const r = members[starts[b]];
-      let minI = r;
-      for (let k = starts[b]; k < starts[b + 1]; k++) if (members[k] < minI) minI = members[k];
+      const minI = members[starts[b]]; // el relleno empieza siempre en la menor casilla
       const cnt = starts[b + 1] - starts[b];
       const z = Math.floor(minI / plane);
       this.rep[b] = minI;
@@ -357,32 +516,6 @@ export class Agua {
       this.level[b] = this.cap[b];
       this.fish[b] = this.fishMax[b];
     }
-    // Orillas: vecinos del mismo nivel que no son agua, sin repetir (se miran caminables cada día).
-    const rim: number[] = [];
-    const rimStart: number[] = [0];
-    const seen = new Uint8Array(tiles.length);
-    for (let b = 0; b < n; b++) {
-      const from = rim.length;
-      for (let k = starts[b]; k < starts[b + 1]; k++) {
-        const t = members[k];
-        const x = t % w;
-        const y = ((t - x) / w) % h;
-        const add = (j: number) => {
-          if (tiles[j] !== WATER && !seen[j]) {
-            seen[j] = 1;
-            rim.push(j);
-          }
-        };
-        if (x > 0) add(t - 1);
-        if (x < w - 1) add(t + 1);
-        if (y > 0) add(t - w);
-        if (y < h - 1) add(t + w);
-      }
-      for (let k = from; k < rim.length; k++) seen[rim[k]] = 0;
-      rimStart.push(rim.length);
-    }
-    this.rim = Int32Array.from(rim);
-    this.rimStart = Int32Array.from(rimStart);
     // Las tajadas de huertos guardan ids viejos: se vacían y el recuento las vuelve a llenar (ver `day`).
     for (const s of this.slices) s.length = 0;
     this.posts = this.posts.filter((p) => p >= 0 && p < tiles.length && tiles[p] === WATER && this.fishMax[bo[p] - 1] > 0);
@@ -1226,6 +1359,9 @@ function clampInt(v: number, lo: number, hi: number): number {
   v = Number.isFinite(v) ? Math.floor(v) : lo;
   return v < lo ? lo : v > hi ? hi : v;
 }
+
+/** Marca provisoria de orilla en `basinOf` (mayor que el tope de cuencas, en una casilla que no es agua). */
+const RIM_MARK = 0xffff;
 
 const cap0 = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 

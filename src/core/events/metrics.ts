@@ -8,6 +8,12 @@
  *    recalcula solo si cambió `map.version` o alguien marcó el mapa como sucio (huertos, efectos), y
  *    como mucho cada MAP_SCAN_MIN_TICKS. La sala mayor es un relleno por inundación de las casillas
  *    abiertas de cada nivel bajo tierra, con arreglos reutilizados.
+ *  - Fase 6c (PERF-MAPA-02): las cuentas van por bloques de 16 × 16 × 1 (`cFarm`, `cStair`, `cDug`, `cExposed`,
+ *    `cFloor`). Cada `refresh` lee el registro de casillas tocadas del mapa (`GameMap.tileLog`) y marca sus bloques
+ *    (y los vecinos, por el agua expuesta); el recorrido recuenta solo esos bloques y el nivel se suma de sus bloques.
+ *    La sala mayor recorre solo los bloques con suelo. Solo si el registro se desbordó se recuenta todo. Qué niveles
+ *    se actualizan y cuándo es lo mismo que antes (el registro de caminabilidad y `markDirty`), así que los valores
+ *    son idénticos a los del recorrido casilla por casilla.
  *
  * Definiciones:
  *  - sala_mayor: mayor grupo de casillas de suelo (abiertas o huerto, no escaleras), conexas en
@@ -23,7 +29,7 @@
  */
 import type { Sim } from "../sim";
 import { Activity } from "../agents";
-import { Tile } from "../map";
+import { Tile, TILE_LOG_SIZE } from "../map";
 import { TICKS_PER_DAY, dateOf } from "../calendar";
 import type { Metrica } from "../../content/types";
 import { DIRECTOR_PRESETS } from "../../content/director";
@@ -68,12 +74,17 @@ const HUNGRY_AT = 140;
 const RECENT_DEATHS = 5 * TICKS_PER_DAY;
 
 const M = METRIC_INDEX;
+/** Campos de las cuentas por bloque: derivados del mapa, no van en el estado vivo (systems/vivo.ts). */
+export const METRIC_CHUNK_FIELDS = ["cw", "ch", "cFarm", "cStair", "cDug", "cExposed", "cFloor", "cDirty", "dirtyList", "dirtyN", "recountAll", "tileSeq", "floodMin"] as const;
 // Copias locales de los valores de Tile: en los bucles calientes evitan leer el enum importado.
 const OPEN: number = Tile.Open;
 const FARM: number = Tile.Farm;
 const STAIR: number = Tile.Stair;
 const WATER: number = Tile.Water;
 const HEARTH: number = Tile.Hearth;
+/** Lado de los bloques de las cuentas del mapa (como los de path/). */
+const CB = 16;
+const CB_SHIFT = 4;
 
 export class ColonyMetrics {
   readonly v = new Int32Array(METRICAS.length);
@@ -102,17 +113,45 @@ export class ColonyMetrics {
   private lvExposed: Int32Array;
   private lvBest: Int32Array;
   private lvSeed: Int32Array;
+  /** Sellos del relleno de la sala mayor, de un nivel (se reusan en todos). */
   private stamp: Uint32Array;
   private stampId = 0;
   private stack: Int32Array;
+  // Cuentas por bloque de 16 × 16 × 1 (bloque = (z · ch + by) · cw + bx).
+  private readonly cw: number;
+  private readonly ch: number;
+  private cFarm: Uint16Array;
+  private cStair: Uint16Array;
+  private cDug: Uint16Array;
+  private cExposed: Uint16Array;
+  /** Casillas de suelo (abiertas o huerto) del bloque: semillas de la sala mayor. */
+  private cFloor: Uint16Array;
+  /** Bloques por recontar (sello 1) y su lista. */
+  private cDirty: Uint8Array;
+  private dirtyList: Int32Array;
+  private dirtyN = 0;
+  /** Hay que recontar todos los bloques (al empezar o si el registro de casillas se desbordó). */
+  private recountAll = true;
+  private tileSeq = 0;
 
   constructor(
     readonly sim: Sim,
     readonly st: EventsState,
     readonly people: People | null,
   ) {
-    this.stamp = new Uint32Array(sim.map.size);
-    const d = sim.map.d;
+    const map = sim.map;
+    this.stamp = new Uint32Array(map.w * map.h);
+    const d = map.d;
+    this.cw = (map.w + CB - 1) >> CB_SHIFT;
+    this.ch = (map.h + CB - 1) >> CB_SHIFT;
+    const nc = this.cw * this.ch * d;
+    this.cFarm = new Uint16Array(nc);
+    this.cStair = new Uint16Array(nc);
+    this.cDug = new Uint16Array(nc);
+    this.cExposed = new Uint16Array(nc);
+    this.cFloor = new Uint16Array(nc);
+    this.cDirty = new Uint8Array(nc);
+    this.dirtyList = new Int32Array(64);
     this.dirtyLevels = new Uint8Array(d);
     this.lvDug = new Int32Array(d);
     this.lvFarm = new Int32Array(d);
@@ -139,6 +178,7 @@ export class ColonyMetrics {
     if (!force && this.lastTick === sim.tick) return;
     this.lastTick = sim.tick;
     const map = sim.map;
+    this.drainTileLog();
     if ((this.dirtyAll || this.dirtyLevels.includes(1) || map.version !== this.mapVersion) && (force || sim.tick - this.lastScan >= MAP_SCAN_MIN_TICKS)) this.scanMap();
     this.scanColonists();
     const v = this.v;
@@ -276,10 +316,118 @@ export class ColonyMetrics {
     st.adapt += Math.round(DIRECTOR_PRESETS.adaptacion.porMuerte * 1000);
   }
 
+  /** Lee el registro de casillas tocadas del mapa y marca sus bloques (y los de al lado: el agua expuesta mira vecinos). */
+  private drainTileLog(): void {
+    const map = this.sim.map as { tileLog?: Int32Array; tileSeq?: number } & Sim["map"];
+    const seq = map.tileSeq;
+    if (seq === undefined || !map.tileLog) {
+      this.recountAll = true;
+      return;
+    }
+    if (this.recountAll || seq - this.tileSeq > TILE_LOG_SIZE) {
+      this.recountAll = true;
+      this.tileSeq = seq;
+      return;
+    }
+    const log = map.tileLog;
+    const w = map.w, h = map.h;
+    for (let k = this.tileSeq; k < seq; k++) {
+      const i = log[k & (TILE_LOG_SIZE - 1)];
+      const x = i % w;
+      const r = (i - x) / w;
+      const y = r % h;
+      const z = (r - y) / h;
+      const bx = x >> CB_SHIFT, by = y >> CB_SHIFT;
+      const base = z * this.ch;
+      this.touch((base + by) * this.cw + bx);
+      const lx = x & (CB - 1), ly = y & (CB - 1);
+      if (lx === 0 && bx > 0) this.touch((base + by) * this.cw + bx - 1);
+      if (lx === CB - 1 && bx + 1 < this.cw) this.touch((base + by) * this.cw + bx + 1);
+      if (ly === 0 && by > 0) this.touch((base + by - 1) * this.cw + bx);
+      if (ly === CB - 1 && by + 1 < this.ch) this.touch((base + by + 1) * this.cw + bx);
+    }
+    this.tileSeq = seq;
+  }
+
+  private touch(c: number): void {
+    if (this.cDirty[c] !== 0) return;
+    this.cDirty[c] = 1;
+    if (this.dirtyN === this.dirtyList.length) {
+      const l = new Int32Array(this.dirtyList.length * 2);
+      l.set(this.dirtyList);
+      this.dirtyList = l;
+    }
+    this.dirtyList[this.dirtyN++] = c;
+  }
+
+  /** Recuenta los bloques tocados (o todos). */
+  private recountChunks(): void {
+    if (this.recountAll) {
+      this.recountAll = false;
+      for (let k = 0; k < this.dirtyN; k++) this.cDirty[this.dirtyList[k]] = 0;
+      this.dirtyN = 0;
+      const nc = this.cFarm.length;
+      for (let c = 0; c < nc; c++) this.countChunk(c);
+      return;
+    }
+    for (let k = 0; k < this.dirtyN; k++) {
+      const c = this.dirtyList[k];
+      this.cDirty[c] = 0;
+      this.countChunk(c);
+    }
+    this.dirtyN = 0;
+  }
+
+  /** Cuentas de un bloque: huertos, escaleras, excavadas, agua expuesta y suelo (las mismas reglas que antes por casilla). */
+  private countChunk(c: number): void {
+    const map = this.sim.map;
+    const tiles = map.tiles;
+    const w = map.w, h = map.h, cw = this.cw;
+    const bx = c % cw;
+    const r = (c - bx) / cw;
+    const by = r % this.ch;
+    const z = (r - by) / this.ch;
+    const x0 = bx << CB_SHIFT, y0 = by << CB_SHIFT;
+    const x1 = Math.min(w, x0 + CB), y1 = Math.min(h, y0 + CB);
+    const base = z * w * h;
+    let farms = 0, stairs = 0, dug = 0, exposed = 0, floor = 0;
+    for (let y = y0; y < y1; y++) {
+      const row = base + y * w;
+      for (let x = x0; x < x1; x++) {
+        const i = row + x;
+        const t = tiles[i];
+        // Una hoguera también es lugar abierto: el cupo de people.ts cuenta toda casilla no sólida (AUD3-14 #21).
+        if (t === HEARTH) {
+          if (z > 0) dug++;
+          continue;
+        }
+        if (t !== OPEN && t !== FARM && t !== STAIR) continue;
+        if (t === FARM) farms++;
+        else if (t === STAIR) stairs++;
+        if (t !== STAIR) floor++;
+        if (z === 0) continue;
+        dug++;
+        if (
+          (x > 0 && tiles[i - 1] === WATER) ||
+          (x < w - 1 && tiles[i + 1] === WATER) ||
+          (y > 0 && tiles[i - w] === WATER) ||
+          (y < h - 1 && tiles[i + w] === WATER)
+        )
+          exposed++;
+      }
+    }
+    this.cFarm[c] = farms;
+    this.cStair[c] = stairs;
+    this.cDug[c] = dug;
+    this.cExposed[c] = exposed;
+    this.cFloor[c] = floor;
+  }
+
   /**
    * Recorre el mapa: huertos, escaleras, casillas excavadas, agua expuesta y sala mayor. Solo los
    * niveles que cambiaron: los marcados a mano y los de las casillas del registro de cambios del mapa
-   * (GameMap.changeLog, si existe); si el registro no alcanza, todo el mapa.
+   * (GameMap.changeLog, si existe); si el registro no alcanza, todo el mapa. Las cuentas salen de los
+   * bloques (recontados solo si se tocaron).
    */
   private scanMap(): void {
     const sim = this.sim;
@@ -298,10 +446,8 @@ export class ColonyMetrics {
     this.mapVersion = map.version;
     this.lastSeq = seq ?? -1;
     this.lastScan = sim.tick;
-    if (++this.stampId >= 0xffffffff) {
-      this.stamp.fill(0);
-      this.stampId = 1;
-    }
+    this.drainTileLog();
+    this.recountChunks();
     for (let z = 0; z < d; z++) {
       if (!all && !this.dirtyLevels[z]) continue;
       this.dirtyLevels[z] = 0;
@@ -335,47 +481,69 @@ export class ColonyMetrics {
     this.bigRoomSeed = bestSeed;
   }
 
+  /** Al cargar: las cuentas por bloque se rehacen del mapa en el próximo recorrido (dan lo mismo que las de antes). */
+  recountChunksLater(): void {
+    this.recountAll = true;
+    this.dirtyN = 0;
+    this.cDirty.fill(0);
+  }
+
+  /** Recuenta todo el mapa, casilla por casilla (para el bench: lo que costaba cada recorrido antes de la fase 6c). */
+  scanEverything(): void {
+    this.recountAll = true;
+    this.dirtyAll = true;
+    this.scanMap();
+  }
+
+  /** Suma las cuentas del nivel z desde sus bloques y busca su sala mayor recorriendo solo los bloques con suelo. */
   private scanLevel(z: number): void {
     const map = this.sim.map;
     const tiles = map.tiles;
     const w = map.w;
     const h = map.h;
-    const base = z * w * h;
+    const cw = this.cw, ch = this.ch;
+    const c0 = z * cw * ch, c1 = c0 + cw * ch;
     let farms = 0;
     let stairs = 0;
     let dug = 0;
     let exposed = 0;
+    for (let c = c0; c < c1; c++) {
+      farms += this.cFarm[c];
+      stairs += this.cStair[c];
+      dug += this.cDug[c];
+      exposed += this.cExposed[c];
+    }
     let best = 0;
     let bestSeed = -1;
-    const stampId = this.stampId;
-    const stamp = this.stamp;
-    for (let y = 0; y < h; y++) {
-      const row = base + y * w;
-      for (let x = 0; x < w; x++) {
-        const i = row + x;
-        const t = tiles[i];
-        // Una hoguera también es lugar abierto: el cupo de people.ts cuenta toda casilla no sólida (AUD3-14 #21).
-        if (t === HEARTH) {
-          if (z > 0) dug++;
-          continue;
-        }
-        if (t !== OPEN && t !== FARM && t !== STAIR) continue;
-        if (t === FARM) farms++;
-        else if (t === STAIR) stairs++;
-        if (z === 0) continue;
-        dug++;
-        if (
-          (x > 0 && tiles[i - 1] === WATER) ||
-          (x < w - 1 && tiles[i + 1] === WATER) ||
-          (y > 0 && tiles[i - w] === WATER) ||
-          (y < h - 1 && tiles[i + w] === WATER)
-        )
-          exposed++;
-        if (t === STAIR || stamp[i] === stampId) continue;
-        const size = this.flood(i, stampId);
-        if (size > best) {
-          best = size;
-          bestSeed = i;
+    if (z > 0) {
+      if (++this.stampId >= 0xffffffff) {
+        this.stamp.fill(0);
+        this.stampId = 1;
+      }
+      const stampId = this.stampId;
+      const stamp = this.stamp;
+      const base = z * w * h;
+      // Cada sala se rellena una vez desde su primera casilla encontrada; la mayor, y a igual tamaño la que empieza
+      // antes en el orden del mapa (lo mismo que daba el recorrido fila por fila).
+      for (let c = c0; c < c1; c++) {
+        if (this.cFloor[c] === 0) continue;
+        const k = c - c0;
+        const bx = k % cw, by = (k - bx) / cw;
+        const x0 = bx << CB_SHIFT, y0 = by << CB_SHIFT;
+        const x1 = Math.min(w, x0 + CB), y1 = Math.min(h, y0 + CB);
+        for (let y = y0; y < y1; y++) {
+          const row = y * w;
+          for (let x = x0; x < x1; x++) {
+            const li = row + x;
+            const t = tiles[base + li];
+            if ((t !== OPEN && t !== FARM) || stamp[li] === stampId) continue;
+            const size = this.flood(base, li, stampId);
+            const first = base + this.floodMin;
+            if (size > best || (size === best && first < bestSeed)) {
+              best = size;
+              bestSeed = first;
+            }
+          }
         }
       }
     }
@@ -387,40 +555,43 @@ export class ColonyMetrics {
     this.lvSeed[z] = bestSeed;
   }
 
-  /** Relleno 4-conexo de suelo (abierto o huerto) en el nivel de `start`. Devuelve el tamaño. */
-  private flood(start: number, id: number): number {
+  /** Menor índice (en el nivel) de la última sala rellenada. */
+  private floodMin = 0;
+
+  /** Relleno 4-conexo de suelo (abierto o huerto) en el nivel que empieza en `zBase`, desde `start` (índice en el nivel). Devuelve el tamaño. */
+  private flood(zBase: number, start: number, id: number): number {
     const map = this.sim.map;
     const tiles = map.tiles;
     const w = map.w;
     const plane = w * map.h;
-    const zBase = start - (start % plane);
     const stamp = this.stamp;
     let stack = this.stack;
     let sp = 0;
     stack[sp++] = start;
     stamp[start] = id;
     let size = 0;
+    let min = start;
     while (sp > 0) {
-      const i = stack[--sp];
+      const r = stack[--sp];
       size++;
-      const r = i - zBase;
+      if (r < min) min = r;
       const x = r % w;
       for (let k = 0; k < 4; k++) {
         let j: number;
         if (k === 0) {
           if (x === 0) continue;
-          j = i - 1;
+          j = r - 1;
         } else if (k === 1) {
           if (x === w - 1) continue;
-          j = i + 1;
+          j = r + 1;
         } else if (k === 2) {
           if (r < w) continue;
-          j = i - w;
+          j = r - w;
         } else {
           if (r >= plane - w) continue;
-          j = i + w;
+          j = r + w;
         }
-        const t = tiles[j];
+        const t = tiles[zBase + j];
         if ((t !== OPEN && t !== FARM) || stamp[j] === id) continue;
         stamp[j] = id;
         if (sp === stack.length) {
@@ -431,6 +602,7 @@ export class ColonyMetrics {
         stack[sp++] = j;
       }
     }
+    this.floodMin = min;
     return size;
   }
 

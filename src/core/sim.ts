@@ -399,18 +399,18 @@ export class Sim {
     for (let y = Math.max(0, Math.min(y0, y1)); y <= Math.min(m.h - 1, Math.max(y0, y1)); y++)
       for (let x = Math.max(0, Math.min(x0, x1)); x <= Math.min(m.w - 1, Math.max(x0, x1)); x++) {
         const i = m.idx(x, y, z);
-        if (mark === Mark.None) m.marks[i] = Mark.None;
+        if (mark === Mark.None) m.setMark(i, Mark.None);
         else if (mark === Mark.Stair && (m.tiles[i] === Tile.Open || TILE_INFO[m.tiles[i]].digTime > 0)) {
-          m.marks[i] = Mark.Stair;
+          m.setMark(i, Mark.Stair);
           // REV3-10: una escalera nueva (sin otra encima) baja un nivel: marca también la casilla de abajo si es
           // roca. Antes, la escalera marcada solo en la superficie no llevaba a ninguna parte y nadie bajaba.
           const above = z > 0 ? i - m.w * m.h : -1;
           const below = i + m.w * m.h;
           const top = above < 0 || (m.tiles[above] !== Tile.Stair && m.marks[above] !== Mark.Stair);
-          if (top && z + 1 < m.d && TILE_INFO[m.tiles[below]].solid && TILE_INFO[m.tiles[below]].digTime > 0) m.marks[below] = Mark.Stair;
+          if (top && z + 1 < m.d && TILE_INFO[m.tiles[below]].solid && TILE_INFO[m.tiles[below]].digTime > 0) m.setMark(below, Mark.Stair);
         }
         // Excavar no pisa una escalera marcada: la escalera ya incluye excavar (REV2-04).
-        else if (TILE_INFO[m.tiles[i]].digTime > 0 && !(mark === Mark.Dig && m.marks[i] === Mark.Stair)) m.marks[i] = mark;
+        else if (TILE_INFO[m.tiles[i]].digTime > 0 && !(mark === Mark.Dig && m.marks[i] === Mark.Stair)) m.setMark(i, mark);
       }
   }
 

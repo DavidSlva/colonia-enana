@@ -15,7 +15,7 @@
  * ticks se recuenta 1/FARM_COUNT_SLICES del mapa (así un ciclo completo dura 150 ticks). No se usa
  * map.version porque convertir suelo en huerto no cambia la caminabilidad.
  */
-import { Tile } from "../map";
+import { Tile, TILE_PAGE_SHIFT } from "../map";
 import type { Sim } from "../sim";
 import type { SystemsState } from "./state";
 import { FARM_YIELD, FARM_PERIOD, FARM_COUNT_PERIOD, FARM_WATER_RADIUS } from "./tuning";
@@ -79,20 +79,34 @@ function countSlice(sim: Sim, st: SystemsState, s: number): void {
     if (b >= 0) aq.noteFarm(s, b);
     return b === -1;
   };
+  // Fase 6c: se saltan las páginas sin huertos (GameMap.farmPages); el orden de las casillas es el mismo.
+  const pages = sim.map.farmPages();
   let cs = 0;
   let dry = 0;
-  for (let i = from; i < plane; i++)
+  for (let i = from; i < plane; ) {
+    if (pages[i >>> TILE_PAGE_SHIFT] === 0) {
+      i = ((i >>> TILE_PAGE_SHIFT) + 1) << TILE_PAGE_SHIFT;
+      continue;
+    }
     if (tiles[i] === FARM) {
       cs++;
       if (checkDry && dryAt(i)) dry++;
     }
+    i++;
+  }
   const ds = dry;
   let c = cs;
-  for (let i = plane; i < to; i++)
+  for (let i = plane; i < to; ) {
+    if (pages[i >>> TILE_PAGE_SHIFT] === 0) {
+      i = ((i >>> TILE_PAGE_SHIFT) + 1) << TILE_PAGE_SHIFT;
+      continue;
+    }
     if (tiles[i] === FARM) {
       c++;
       if (checkDry && dryAt(i)) dry++;
     }
+    i++;
+  }
   st.farmsSurfaceDry += ds - st.farmSurfaceDrySlices[s];
   st.farmSurfaceDrySlices[s] = ds;
   st.farms += c - st.farmSlices[s];

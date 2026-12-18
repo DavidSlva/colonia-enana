@@ -215,7 +215,7 @@ export function setas(ctx: EventsCtx, r: number, rng: Rng): MapFxResult {
     cand[k] = cand[cand.length - 1];
     cand.pop();
     map.setTile(i, Tile.Fungus);
-    map.marks[i] = Mark.Dig;
+    map.setMark(i, Mark.Dig);
     n++;
   }
   ctx.metrics.markDirty();
