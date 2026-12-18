@@ -125,13 +125,14 @@ export interface World {
   clans: ClanDef[];
   /**
    * Nombres de clanes y de sus espíritus: 0 = las listas de la fase 4 (partidas guardadas antes de la fase 6, que se
-   * rehacen igual); 1 = en la lengua de cada clan (src/core/idioma). Lo demás del mundo no cambia.
+   * rehacen igual); 1 = en la lengua de cada clan con el generador de lenguas 1; 2 = con el generador 2 (REV6-09).
+   * Lo demás del mundo no cambia.
    */
   naming: number;
 }
 
 /** Cómo se nombran hoy los clanes de un mundo nuevo (ver World.naming). */
-export const WORLD_NAMING = 1;
+export const WORLD_NAMING = 2;
 
 const NUM_PLATES = 7;
 const SEA_FRACTION = 30; // %
@@ -742,9 +743,9 @@ function clanLanguages(W: World): void {
   }
 }
 
-/** Clanes y espíritus con nombre en su propia lengua (World.naming 1). Sin repetir en el mundo. */
+/** Clanes y espíritus con nombre en su propia lengua (World.naming 1 o 2: el generador de lenguas). Sin repetir en el mundo. */
 function nameClansInTheirTongue(W: World): void {
-  const lenguas = new Lenguas(W.seed, (c) => W.clans[c - 1]?.lang);
+  const lenguas = new Lenguas(W.seed, (c) => W.clans[c - 1]?.lang, W.naming >= 2 ? 2 : 1);
   const r = new Rng(W.seed, "mundo:nombres-lengua");
   for (const c of W.clans) {
     c.name = lenguas.fresh(c.id + 1, "clan", r.nextU32()).word;

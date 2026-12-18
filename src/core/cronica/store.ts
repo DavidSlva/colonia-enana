@@ -19,6 +19,7 @@ export const MINOR_BUDGET = 4000;
 export const MINOR_SLACK = 1000;
 export const MINOR_HARD = 12000;
 export const STORE_FORMAT = 1;
+const EMPTY: readonly number[] = [];
 
 export interface StoreBlob {
   f: number;
@@ -40,6 +41,10 @@ export interface StoreBlob {
   agg: number[];
   /** Cuántos hechos se fundieron en total. */
   folded: number;
+  /** Umbral de la próxima compactación (AUD6-01; falta en bloques viejos: 0). */
+  nc?: number;
+  /** Ciudad de cada hecho +1 (0 = la principal). Solo si algún hecho la tiene. */
+  c?: number[];
 }
 
 export class HechoStore {
@@ -54,6 +59,8 @@ export class HechoStore {
   s = new Int32Array(0);
   s2 = new Int32Array(0);
   x = new Int32Array(0);
+  /** Ciudad (-1 = la principal o la única). */
+  c = new Int32Array(0);
   strs: string[] = [];
   private strIdx = new Map<string, number>();
   /** Cuentas de lo fundido: clave año * 64 + tipo. */
@@ -85,6 +92,7 @@ export class HechoStore {
     this.s = g(this.s, Int32Array);
     this.s2 = g(this.s2, Int32Array);
     this.x = g(this.x, Int32Array);
+    this.c = g(this.c, Int32Array);
     this.cap = cap;
   }
 
@@ -115,6 +123,8 @@ export class HechoStore {
     this.s[r] = this.str(h.s);
     this.s2[r] = this.str(h.s2);
     this.x[r] = this.str(h.x);
+    this.c[r] = h.c !== undefined && h.c >= 0 ? h.c | 0 : -1;
+    if (h.c !== undefined && h.c >= 0) this.hasCity = true;
     if (h.i === 1) this.minor++;
     this.rev++;
     return r;
@@ -131,15 +141,51 @@ export class HechoStore {
     if (s2 !== undefined) h.s2 = s2;
     const x = this.getStr(this.x[r]);
     if (x !== undefined) h.x = x;
+    if (this.c[r] >= 0) h.c = this.c[r];
     return h;
+  }
+
+  /** Algún hecho tiene ciudad (si no, el bloque no guarda la columna). */
+  hasCity = false;
+
+  // ------------------------------------------------------------------ índice por persona (AUD6-11)
+
+  /** Filas de cada persona (a, b, el padre de un nacimiento, los muertos de una hambruna). Derivado y perezoso. */
+  private idx: Map<number, number[]> | null = null;
+  private idxLen = 0;
+
+  /** Filas en que aparece p, en orden. Se extiende con lo nuevo; compactar lo rehace. No modificar el arreglo. */
+  rowsOf(p: number): readonly number[] {
+    if (!this.idx) {
+      this.idx = new Map();
+      this.idxLen = 0;
+    }
+    const idx = this.idx;
+    const add = (q: number, r: number) => {
+      if (q < 0) return;
+      const l = idx.get(q);
+      if (!l) idx.set(q, [r]);
+      else if (l[l.length - 1] !== r) l.push(r);
+    };
+    for (let r = this.idxLen; r < this.len; r++) {
+      add(this.a[r], r);
+      add(this.b[r], r);
+      if (this.k[r] === HechoTipo.Nacimiento && this.n[r] !== NONE) add(this.n[r], r);
+      if (this.k[r] === HechoTipo.Hambre && this.s2[r] >= 0) for (const v of (this.strs[this.s2[r]] ?? "").split(",")) if (v) add(Number(v), r);
+    }
+    this.idxLen = this.len;
+    return idx.get(p) ?? EMPTY;
   }
 
   /** ¿Hace falta compactar? (barato: una comparación). */
   needsCompaction(): boolean {
     return this.minor > MINOR_BUDGET + MINOR_SLACK && this.minor >= this.nextCheck;
   }
-  /** No se vuelve a intentar hasta que entren MINOR_SLACK menores más (si todos eran recientes, no se pudo fundir). */
-  private nextCheck = 0;
+  /**
+   * No se vuelve a intentar hasta que entren MINOR_SLACK menores más (si todos eran recientes, no se pudo fundir).
+   * Se guarda (`nc`): si no, una partida cargada compactaría en otro momento que la que no se guardó (AUD6-01).
+   */
+  nextCheck = 0;
 
   /**
    * Funde los hechos menores más viejos en cuentas por año y tipo. `now`: tick actual. Devuelve cuántos fundió.
@@ -174,6 +220,7 @@ export class HechoStore {
         this.s[w] = this.s[r];
         this.s2[w] = this.s2[r];
         this.x[w] = this.x[r];
+        this.c[w] = this.c[r];
       }
       w++;
     }
@@ -182,6 +229,7 @@ export class HechoStore {
     this.nextCheck = this.minor + MINOR_SLACK;
     this.folded += removed;
     if (removed > 0) {
+      this.idx = null;
       this.rev++;
       this.gcStrings();
     }
@@ -244,7 +292,14 @@ export class HechoStore {
     }
     const agg: number[] = [];
     for (const key of [...this.agg.keys()].sort((p, q) => p - q)) agg.push(Math.floor(key / 64), key % 64, this.agg.get(key)!);
-    return { f: STORE_FORMAT, t, k, i, a, b, n, s, s2, x, str: this.strs.slice(), agg, folded: this.folded };
+    const o: StoreBlob = { f: STORE_FORMAT, t, k, i, a, b, n, s, s2, x, str: this.strs.slice(), agg, folded: this.folded };
+    if (this.nextCheck > 0) o.nc = this.nextCheck;
+    if (this.hasCity) {
+      const c: number[] = new Array(L);
+      for (let r = 0; r < L; r++) c[r] = this.c[r] + 1;
+      o.c = c;
+    }
+    return o;
   }
 
   static fromBlob(o: StoreBlob): HechoStore {
@@ -271,6 +326,11 @@ export class HechoStore {
     st.len = L;
     for (let j = 0; j + 2 < o.agg.length; j += 3) st.agg.set(o.agg[j] * 64 + o.agg[j + 1], o.agg[j + 2]);
     st.folded = o.folded | 0;
+    st.nextCheck = Number.isInteger(o.nc) && o.nc! > 0 ? o.nc! : 0;
+    if (Array.isArray(o.c) && o.c.length === L) {
+      for (let r = 0; r < L; r++) st.c[r] = (o.c[r] | 0) - 1;
+      st.hasCity = o.c.some((v) => v > 0);
+    } else st.c.fill(-1);
     return st;
   }
 }

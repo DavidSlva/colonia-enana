@@ -692,11 +692,13 @@ dialog.panel.reader { width: min(100vw, 640px); height: min(100dvh, 960px); max-
 .rd-ct b { font-family: var(--rd-serif); font-size: 17px; line-height: 1.25; }
 .rd-ct small { font-size: 13px; opacity: .75; }
 .rd-ct em { font-family: var(--rd-serif); font-size: 15px; line-height: 1.4; opacity: .9; }
-/* Referencias dentro del texto: en línea (sin romper el renglón) con un área de toque de 44 px por debajo. */
-button.ref { display: inline; position: relative; z-index: 1; min-height: 0; min-width: 0; padding: 0 1px; margin: 0; border-radius: 4px; background: none; font: inherit; line-height: inherit;
+/*
+ * Referencias dentro del texto: en línea (sin romper el renglón). El área de toque de 44 px no es un ::after (se
+ * pisaba con la del renglón de al lado): la resuelve refNear (cronica-ui.ts), que da el toque a la referencia más cercana.
+ */
+button.ref { display: inline; position: relative; min-height: 0; min-width: 0; padding: 0 1px; margin: 0; border-radius: 4px; background: none; font: inherit; line-height: inherit;
   color: #ffd36b; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; text-align: inherit; -webkit-user-select: none; user-select: none; }
-button.ref::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
-button.ref:active { background: #e8b04a33; filter: none; }
+button.ref:active, button.ref.hit { background: #e8b04a33; filter: none; }
 button.ref.r-saber { color: #9fd3ff; }
 button.ref.r-saber span { font-size: .8em; margin-right: 1px; }
 button.ref.r-palabra, button.ref.r-lugar { font-style: italic; text-decoration-style: dotted; }
@@ -750,3 +752,10 @@ dialog.reader.paper .rd-myth { border-color: #d8c9ac; }
 dialog.reader.paper .rd-truth summary, dialog.reader.paper .link { color: #7a4a10; }
 dialog.reader.paper .rd-p.first::first-letter { color: #7a4a10; }
 dialog.reader.paper .rd-opts .opt b { background: #f3ead8; }
+/* AUD6-16: recuerdos (en Ánimo) y relatos que cuenta (en Historia), plegados. */
+details.fold { margin-top: 12px; background: #2e271f; border-radius: 10px; padding: 0 10px; }
+details.fold summary { min-height: 44px; display: flex; align-items: center; font-size: 15px; cursor: pointer; color: #ffd36b; }
+details.fold[open] { padding-bottom: 10px; }
+/* REV6-16: la crónica de ejemplo se nota en el título del lector. */
+.rd-demo { font-size: 13px; font-weight: 600; padding: 2px 8px; margin-left: 4px; border-radius: 99px; background: #6e5634; color: #ffe0a0; vertical-align: middle; }
+

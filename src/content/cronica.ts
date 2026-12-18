@@ -22,7 +22,7 @@ export const F_NACIMIENTO = [
   "A {b} le nació {una_criatura}, {a}.",
 ] as const;
 
-/** Nacimientos contados de a varios (un año con muchos). {lista} son nombres; {n} cuántos. */
+/** Nacimientos contados de a varios (un año con dos a cuatro). {lista} son nombres (siempre más de uno); {n} cuántos. */
 export const F_NACIMIENTOS_VARIOS = [
   "Ese año nacieron {lista}.",
   "Hubo cunas nuevas: nacieron {lista}.",
@@ -43,6 +43,9 @@ export const F_MUERTE: Readonly<Record<string, readonly string[]>> = {
     "{a} cerró los ojos por última vez a los {edad} años.",
     "A los {edad} años, {a} se durmió y no despertó.",
     "Con {edad} años a cuestas, {a} se fue en paz.",
+    "La vejez se llevó a {a}, a los {edad} años.",
+    "Murió {a}, {viejo} y en paz, a los {edad} años.",
+    "{a} llegó a los {edad} años, y ahí se le acabó el camino.",
   ],
   hambre: [
     "{a} murió de hambre.",
@@ -58,6 +61,7 @@ export const F_MUERTE: Readonly<Record<string, readonly string[]>> = {
   "un accidente": ["{a} murió en un accidente.", "Un accidente se llevó a {a}.", "{a} murió de golpe, en un accidente."],
   frío: ["{a} murió de frío.", "El frío se llevó a {a}.", "{a} se quedó a la intemperie y el frío no perdonó."],
   enfermedad: ["Una enfermedad se llevó a {a}.", "{a} murió {enfermo}, a los {edad} años.", "{a} cayó enfermo y no se levantó."],
+  sed: ["{a} murió de sed.", "La sed se llevó a {a}.", "{a} no encontró agua a tiempo y murió de sed, a los {edad} años."],
   otra: ["Murió {a}, de {causa}.", "{a} murió de {causa}, a los {edad} años."],
 };
 
@@ -77,7 +81,7 @@ export const F_PAREJA = [
   "{a} y {b} se hicieron pareja.",
   "{a} y {b} unieron sus vidas.",
   "{a} eligió a {b} para compartir el fuego.",
-  "Desde entonces, {a} y {b} no se separaron.",
+  "{a} y {b} se juntaron, y ya no se separaron.",
   "{a} y {b} empezaron a dormir junto a la misma brasa.",
 ] as const;
 export const F_PAREJAS_VARIAS = ["Se formaron parejas nuevas: {lista}.", "Hubo amores nuevos: {lista}."] as const;
@@ -88,7 +92,13 @@ export const F_LLEGADA = [
   "{a}, del clan {clan}, pidió un lugar junto al fuego.",
   "Del clan {clan} vino {a}, y se quedó para siempre.",
 ] as const;
-export const F_LLEGADA_SIN_CLAN = ["{a} llegó siguiendo el humo y se quedó.", "Un día apareció {a} en la ladera y se quedó."] as const;
+export const F_LLEGADA_SIN_CLAN = [
+  "{a} llegó siguiendo el humo y se quedó.",
+  "Un día apareció {a} en la ladera y se quedó.",
+  "{a} llegó de lejos, sin clan que {lo} reclamara, y encontró lugar junto al fuego.",
+  "Golpeó la roca {a}, que venía con lo puesto; le abrieron.",
+  "{a} subió por el valle buscando gente, y aquí se quedó.",
+] as const;
 export const F_LLEGADA_GRUPO = [
   "Del clan {clan} llegaron {lista}, y la colonia les hizo lugar.",
   "Llegaron {lista}, del clan {clan}, buscando dónde vivir.",
@@ -104,19 +114,27 @@ export const F_DESCUBRIMIENTO = [
   "{a} encontró la manera, y el clan ganó un saber: {saber}.",
   "Gracias a {a}, el clan aprendió algo que no sabía: {saber}.",
 ] as const;
+/** La chispa fue de {b} y quien terminó la línea fue {a} (REV6-01): se nombra a los dos con su papel. */
+export const F_DESCUBRIMIENTO_DOS = [
+  "{porque} {a} siguió esa idea hasta dar con un saber nuevo: {saber}.",
+  "{porque} La idea fue de {b}; quien la llevó al final fue {a}: {saber}.",
+  "{porque} {a} tomó la idea de {b} y la llevó hasta el final: {saber}.",
+  "{porque} Fue {a} quien convirtió esa idea en un saber: {saber}.",
+] as const;
 export const F_DESCUBRIMIENTO_PORQUE = [
   "{porque} De ahí sacó {a} un saber nuevo: {saber}.",
   "{porque} Así fue como {a} dio con un saber nuevo: {saber}.",
-  "Todo empezó porque {porque_min} Al final, {a} dio con un saber nuevo: {saber}.",
+  "{porque} De esa chispa sacó {a}, al final, un saber nuevo: {saber}.",
   "{porque} Lo pensó unos días, y así nació un saber nuevo: {saber}.",
   "{porque} Desde entonces el clan tiene un saber más: {saber}.",
   "{porque} Lo que {a} aprendió ese día tiene nombre: {saber}.",
 ] as const;
 export const F_RECUERDO = ["{a} recordó un saber que el clan había olvidado: {saber}.", "{a} volvió a dar con algo perdido hacía tiempo: {saber}."] as const;
+/** Sin una muerte justo antes (REV6-06: no se inventa la causa; para eso está F_SABER_PERDIDO_TRAS). */
 export const F_SABER_PERDIDO = [
   "El clan perdió un saber, {saber}: ya nadie quedaba que lo supiera.",
-  "Murió el último que lo sabía, y con él se fue un saber: {saber}.",
   "Se olvidó un saber del clan: {saber}.",
+  "Nadie volvió a practicarlo, y el clan olvidó un saber: {saber}.",
 ] as const;
 export const F_SABER_PERDIDO_TRAS = [
   "Poco después de la muerte de {a}, el clan olvidó un saber: {saber}.",
@@ -133,13 +151,23 @@ export const F_ATAQUE_GRAVE = [
   "{Fiera} atacó a {a} y {lo} dejó {malherido}.",
   "{a} quedó {malherido} después de que {fiera} {lo} atacara.",
   "Lejos de la luz del fuego, {fiera} hirió de gravedad a {a}.",
+  "A {a} {lo} trajeron {malherido} después de cruzarse con {fiera}.",
+  "Hubo que cargar a {a} hasta el fuego: {fiera} {lo} había dejado {malherido}.",
+  "{a} volvió {malherido}, con las marcas de {fiera} en el cuerpo.",
 ] as const;
+/** Ataques menores del año, de a varias personas distintas ({lista}: siempre más de una). */
 export const F_ATAQUES_VARIOS = [
   "Las fieras hirieron a {lista}.",
-  "Hubo zarpazos: {lista} salieron heridos.",
+  "{Lista} salieron heridos de un zarpazo.",
   "Lejos del fuego, las fieras alcanzaron a {lista}.",
   "{Lista} volvieron con marcas de garras.",
-  "Ese año las fieras rondaron cerca, y {lista} lo pagaron con heridas.",
+  "Las fieras rondaron cerca, y {lista} lo pagaron con heridas.",
+] as const;
+/** Lo mismo con una sola persona ({veces}: "", " dos veces"…). */
+export const F_ATAQUES_UNO = [
+  "Las fieras hirieron a {a}{veces}.",
+  "{a} volvió con marcas de garras{veces}.",
+  "Las fieras rondaron cerca, y {a} lo pagó con heridas.",
 ] as const;
 
 /** Hambre. */
@@ -165,7 +193,40 @@ export const F_ESPIRITUS = [
 ] as const;
 
 /** Respuesta a una carta: se pega al hecho anterior. */
-export const F_ELECCION = ["Se decidió así: ", "La colonia resolvió: ", "Lo que se eligió: "] as const;
+export const F_ELECCION = ["", "", "Se decidió así: ", "La colonia resolvió: "] as const;
+
+/** La segunda vez de algo en el mismo capítulo (AUD6-02). */
+export const OTRA_VEZ = ["Otra vez, ", "De nuevo, ", "Volvió a pasar: ", "Una vez más, "] as const;
+/**
+ * Lo que se repitió más en un capítulo, en una frase al final (AUD6-02). {que}: lo que pasó (ver REPETIDO), {veces}:
+ * "dos veces", "tres veces"; {con}: "; les tocó a A, B y C" o "".
+ */
+export const F_REPETIDO = [
+  "Además, {que} {veces} más{con}.",
+  "En esos años, {que} otras {veces}{con}.",
+  "No fue la única vez: {que} {veces} más{con}.",
+  "Y {que} {veces} más{con}.",
+] as const;
+/** Lo que ya es costumbre en la colonia, todo junto ({lista}: "se contaron relatos junto al fuego (52 veces)"…). */
+export const F_HABITUAL = ["Y lo de siempre siguió pasando: {lista}.", "Lo de cada año no faltó: {lista}.", "La vida de todos los días siguió igual: {lista}."] as const;
+export const F_REPETIDO_UNA = ["Además, {que} una vez más{con}.", "Y {que} otra vez{con}."] as const;
+/** Qué pasó, por plantilla del director, para juntar las repeticiones (en pasado, sin punto). Si falta, se arma de la crónica de la plantilla. */
+export const REPETIDO: Readonly<Record<string, string>> = {
+  subsuelo_derrumbe: "la sala grande se derrumbó",
+  natural_temblor: "la montaña tembló",
+  personal_amistad_de_pico: "nacieron amistades cavando",
+  espiritu_ofrenda_pedida: "los espíritus pidieron ofrendas",
+  personal_pesadilla: "alguien soñó que la roca respiraba",
+  tradicion_relato_al_fuego: "se contaron relatos junto al fuego",
+  tradicion_relato_en_peligro: "un relato estuvo a punto de perderse",
+  personal_figura_tallada: "salió una figura nueva de la piedra",
+  espiritu_sueno_revelado: "alguien soñó con los espíritus",
+  personal_mano_aplastada: "una piedra aplastó una mano",
+  natural_setas_tras_lluvia: "la lluvia trajo setas",
+  asent_lindes: "dos vecinos se disputaron un surco",
+  asent_lo_guardado: "se volvió a discutir de quién es lo guardado",
+  arrebato_vision: "alguien quiso tallar la cara de un espíritu",
+};
 
 /** Conectores al principio de una frase. Vacío = ninguno. */
 export const CONECTORES = [
@@ -177,7 +238,7 @@ export const CONECTORES = [
   "Mientras tanto, ",
   "Al poco tiempo, ",
   "Un día de {estacion}, ",
-  "Entonces ",
+  "Entonces, ",
 ] as const;
 /** Al cambiar de estación. */
 export const CONECTORES_ESTACION = ["En {estacion}, ", "Ese {estacion}, ", "Llegado el {estacion}, ", "Con el {estacion}, "] as const;
@@ -198,7 +259,13 @@ export const ANIOS_TRANQUILOS = [
   "Siguieron {n} años tranquilos, de trabajo y de cosecha.",
   "Durante {n} años la vida siguió su curso.",
 ] as const;
-export const ANIO_TRANQUILO = ["El año {anio} pasó sin grandes sobresaltos.", "El año {anio} fue de trabajo callado."] as const;
+export const ANIO_TRANQUILO = [
+  "El año {anio} pasó sin grandes sobresaltos.",
+  "El año {anio} fue de trabajo callado.",
+  "Del año {anio} no se cuenta nada: se cavó, se comió y se durmió.",
+  "En el año {anio} no pasó nada que valga una historia.",
+  "El año {anio} fue de los que se olvidan, y así está bien.",
+] as const;
 
 /** Apertura del primer capítulo. {lista}: fundadores; {n} cuántos. */
 export const FUNDACION = [
@@ -206,10 +273,10 @@ export const FUNDACION = [
   "Fueron {n} los que subieron a {lugar} con lo puesto y una brasa guardada.",
   "La historia empieza cuando {n} enanos eligieron {lugar} para vivir.",
 ] as const;
-export const FUNDADORES = ["Entre ellos estaban {lista}.", "Eran {lista}, y otros que la memoria no guardó tanto.", "Iban {lista}."] as const;
+export const FUNDADORES = ["Entre ellos estaban {lista}.", "Eran {lista}, y otros que la memoria no guardó tanto.", "Iban, entre otros, {lista}."] as const;
 
 /** Apertura de los demás capítulos. */
-export const APERTURA_ERA = ["Con la {era} empezó otro tiempo.", "La colonia había entrado en la {era}, y ya nada era igual.", "Era la {era}."] as const;
+export const APERTURA_ERA = ["Con la {era} empezó otro tiempo.", "La colonia había entrado en la {era}, y ya nada era igual.", "Empezaba la {era}."] as const;
 export const APERTURA = [
   "En el año {anio}, la colonia tenía {pop} almas.",
   "Cuando empezó el año {anio}, vivían {pop} enanos en {lugar}.",
@@ -256,14 +323,15 @@ export const T_DESCUBRIMIENTO = ["«{Saber}»", "El hallazgo de {a}", "Lo que de
 export const T_OBRA = ["{obra}", "La obra de {a}", "Las manos de {a}"] as const;
 export const T_GENERACION = ["Los hijos de los fundadores", "La generación {n}", "Los que nacieron aquí"] as const;
 export const T_LUGAR = ["Hacia lo hondo", "El nivel {n}", "Lo que había bajo la piedra"] as const;
+/** Capítulo que empieza con la crisis de una era: "difíciles" solo si hubo hambre, muertes violentas o pérdidas. */
 export const T_CRISIS = ["Los años difíciles", "El tiempo de las discusiones", "La prueba"] as const;
+export const T_CRISIS_CALMA = ["El tiempo de las discusiones", "La prueba", "Antes del cambio"] as const;
 export const T_PERSONA = ["Los años de {a}", "En tiempos de {a}", "La época de {a}"] as const;
-export const T_LENGUA = ["{palabra}", "El tiempo de {palabra}"] as const;
 export const T_TRANQUILO = ["Años de trabajo", "La paciencia de la piedra", "Tiempos callados", "Entre cosechas"] as const;
 
-/** Resumen de una línea para el índice. */
-export const RESUMEN = "Del año {desde} al {hasta}. {clave}";
-export const RESUMEN_EN_CURSO = "Desde el año {desde}. {clave}";
+/** Resumen de una línea para el índice (los años ya van en la línea de arriba: REV6-15). */
+export const RESUMEN = "{clave}";
+export const RESUMEN_EN_CURSO = "{clave}";
 
 /** Mitos. */
 export const MITO_MARCO = [
@@ -272,13 +340,17 @@ export const MITO_MARCO = [
   "Dicen que {texto_min}",
   "Los que lo oyeron de sus abuelos lo cuentan así: {texto_min}",
 ] as const;
+/** Colonia joven (menos de MITO_JOVEN_ANIOS): todavía no hay viejos ni abuelos que lo cuenten. */
+export const MITO_MARCO_JOVEN = ["Ya se cuenta que {texto_min}", "Junto al fuego ya se dice que {texto_min}", "Dicen que {texto_min}"] as const;
+export const MITO_JOVEN_ANIOS = 10;
 export const MITO_QUIEN = [
   "Hoy lo cuentan {n}; quien mejor lo sabe es {a}.",
   "Lo saben {n} en la colonia, y nadie lo cuenta como {a}.",
 ] as const;
+export const MITO_QUIEN_UNO = ["Ya solo lo cuenta {a}.", "Lo sabe {a}, y nadie más."] as const;
 export const MITO_NADIE = ["Ya casi nadie lo cuenta."] as const;
-export const MITO_VERDAD = "Lo que de verdad pasó: {x}";
-export const MITO_ESPIRITU = ["Se lo imaginan como {forma}.", "Quien dice haberlo visto habla de {forma}.", "Lo pintan como {forma}."] as const;
+/** {lo}: "lo" o "la", según el espíritu (REV6-08). */
+export const MITO_ESPIRITU = ["Se {lo} imaginan como {forma}.", "Quien dice haber{lo} visto habla de {forma}.", "{Lo} pintan como {forma}."] as const;
 
 /** Biografías. */
 export const BIO_NACIO = ["{a} nació en la colonia, {hijo} de {b}{p}, en {fecha}.", "{a} vino al mundo en {fecha}; {su_madre} era {b}{y_padre_bio}."] as const;
@@ -286,6 +358,14 @@ export const BIO_FUNDADOR = ["{a} fue de los que fundaron la colonia: llegó con
 export const BIO_LLEGO = ["{a} llegó a la colonia en {fecha}, con {edad_lleg} años{de_clan}.", "{a} no nació aquí: llegó en {fecha}{de_clan}, a los {edad_lleg} años."] as const;
 export const BIO_CARACTER = ["Se {lo} recuerda {rasgos}.", "Era {rasgos}.", "Quienes {lo} conocieron {lo} describen {rasgos}."] as const;
 export const BIO_OFICIO = ["Se ganó el respeto como {oficio}.", "Hacía de {oficio}, y lo hacía bien.", "En la colonia se {lo} conocía como {oficio}."] as const;
+/** Para quien vive (REV6-11): en presente. */
+export const BIO_CARACTER_VIVO = ["Es {rasgos}.", "Quienes {lo} conocen {lo} describen {rasgos}.", "Tiene fama de {rasgos}."] as const;
+export const BIO_OFICIO_VIVO = ["Se está ganando el respeto como {oficio}.", "Hace de {oficio}, y lo hace bien.", "En la colonia se {lo} conoce como {oficio}."] as const;
+/** Apertura de los hechos de un año en la biografía (REV6-11). */
+export const BIO_ANIO = ["En el año {anio}, ", "Para el año {anio}, ", "Ya en el año {anio}, ", "Durante el año {anio}, "] as const;
+export const BIO_ANIO_SIGUIENTE = ["Al año siguiente, ", "Un año después, "] as const;
+export const BIO_ANIO_PRIMERO = ["Su primer año en la colonia, ", "Ese primer año, "] as const;
+export const BIO_MISMO_ANIO = ["Ese mismo año, ", "Poco después, ", "", "Más tarde, "] as const;
 /** Oficio por habilidad (people/api SKILLS): [masculino, femenino]. */
 export const OFICIO: Readonly<Record<string, readonly [string, string]>> = {
   mineria: ["minero", "minera"],
@@ -297,16 +377,13 @@ export const OFICIO: Readonly<Record<string, readonly [string, string]>> = {
   social: ["hombre de palabra", "mujer de palabra"],
   medicina: ["curandero", "curandera"],
 };
-/** Lo mismo que ya se contó volvió a pasar: {n} "otra vez", "otras tres veces"; {m} "una", "tres". */
-export const BIO_REPITE = ["Pasó {n} después.", "No fue la única vez: hubo {m} más."] as const;
+/** Lo mismo que ya se contó volvió a pasar (al final de la frase): {n} "otra vez", "tres veces más". */
+export const BIO_REPITE = [", y pasó {n}.", ", y no fue la única vez: pasó {n}."] as const;
 export const BIO_PAREJA = ["En {fecha}, se unió a {b}.", "Compartió el fuego con {b} desde {fecha}."] as const;
 export const BIO_HIJOS = ["Tuvo {n} {hijos}: {lista}.", "Dejó {n} {hijos}: {lista}."] as const;
 export const BIO_VIVE = ["Hoy tiene {edad} años y sigue en la colonia.", "Vive todavía, con {edad} años."] as const;
 export const BIO_MURIO = ["Murió de {causa} en {fecha}, a los {edad} años.", "Su vida terminó en {fecha}: murió de {causa} a los {edad} años."] as const;
 export const BIO_RELATOS = ["De {el_ella} se cuenta {lista}.", "Su nombre vive en {lista}."] as const;
-
-/** Rasgos para la biografía, por etiqueta de la ficha (si falta, la etiqueta en minúscula). */
-export const RASGO_CORTO: Readonly<Record<string, string>> = {};
 
 /** Palabras del texto corrido que pueden ir en minúscula detrás de un conector. */
 export const MINUSCULA = new Set([

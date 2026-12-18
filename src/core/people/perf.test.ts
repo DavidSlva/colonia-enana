@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { perfLimit } from "../testing/perf";
 import { Sim } from "../sim";
 import { Tile } from "../map";
 import { installPeople } from "./index";
@@ -35,6 +36,6 @@ describe("personas: rendimiento", () => {
     let rel = 0;
     for (let p = 0; p < 500; p++) rel += people.card(p).relations.length;
     console.log(`[perf personas] 500 N0: ${avg.toFixed(4)} ms/tick de media (peor tick tras 200, ${worst.toFixed(2)} ms), ${rel} relaciones, ${sim.cards.length} cartas`);
-    expect(avg).toBeLessThan(1);
+    expect(avg).toBeLessThan(perfLimit(1));
   }, 60_000);
 });

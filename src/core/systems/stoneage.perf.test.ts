@@ -3,6 +3,7 @@
  * 16 hogueras encendidas con cocina y tallado. Mide solo los sistemas de stoneage.ts.
  */
 import { describe, it, expect } from "vitest";
+import { perfLimit } from "../testing/perf";
 import { Sim } from "../sim";
 import { Tile } from "../map";
 import { registerSystems } from "./index";
@@ -53,6 +54,6 @@ describe("rendimiento: fauna, caza y fuego", () => {
     const total = (performance.now() - t0) / N;
     const per = own / N;
     console.log(`[perf piedra] 500 N0: total ${total.toFixed(3)} ms/tick, fauna+caza+fuego ${per.toFixed(4)} ms/tick; animales (media) ${(live / N).toFixed(1)}, herramientas ${s.tools}, cocinadas ${s.cooked}`);
-    expect(per).toBeLessThan(0.5);
+    expect(per).toBeLessThan(perfLimit(0.5));
   }, 120_000);
 });

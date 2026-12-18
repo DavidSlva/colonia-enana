@@ -75,6 +75,11 @@ export class GameMap {
    * `tiles` directamente).
    */
   farmSeq = 0;
+  /**
+   * Cuenta los `setTile` que pusieron o quitaron agua (Tile.Water). El índice de cuencas (systems/agua.ts) se rehace
+   * solo cuando cambia.
+   */
+  waterSeq = 0;
 
   constructor(readonly w: number, readonly h: number, readonly d: number) {
     this.size = w * h * d;
@@ -115,6 +120,7 @@ export class GameMap {
       this.matsVersion++;
     }
     if (t === Tile.Farm || old === Tile.Farm) this.farmSeq++;
+    if ((t === Tile.Water) !== (old === Tile.Water)) this.waterSeq++;
     if (was !== this.walkable(i) || t === Tile.Stair || old === Tile.Stair) {
       this.version++;
       this.changeLog[this.changeSeq & (CHANGE_LOG_SIZE - 1)] = i;

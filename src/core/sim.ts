@@ -80,6 +80,10 @@ export type Command =
   | { type: "hunt_species"; species: number; level: number }
   /** Hoguera (systems/stoneage.ts): construir sobre suelo libre (cuesta piedra) o quitarla (remove). */
   | { type: "hearth"; x: number; y: number; z: number; remove?: boolean }
+  /** Pesca (systems/agua.ts, fase 6b): poner (on) o quitar un puesto de pesca en una casilla de agua. */
+  | { type: "fish"; x: number; y: number; z: number; on: boolean }
+  /** Fase 6b: marca el camino más corto desde los enanos hasta el agua viva más cercana (systems/agua.ts). */
+  | { type: "water_path" }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
   | SaberCommand;
 
@@ -333,7 +337,7 @@ export class Sim {
     if (this.cards.some(gone)) this.cards = this.cards.filter((c) => !gone(c));
     for (const c of this.cards.slice()) {
       if (c.options.length === 0 || this.tick - c.tick < CARD_TIMEOUT) continue;
-      const k = this.autoOption?.(c.id) ?? 0; // la prudente; el director evita gastar comida en una hambruna (REV3-09)
+      const k = c.auto ?? this.autoOption?.(c.id) ?? 0; // la prudente; el director evita gastar comida en una hambruna (REV3-09)
       this.say(`Sin respuesta a «${c.title}»: se eligió «${c.options[k] ?? c.options[0]}».`);
       this.resolve({ type: "choose", card: c.id, option: k });
     }

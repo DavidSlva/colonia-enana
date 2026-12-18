@@ -116,7 +116,22 @@ function spiritName(r: Rng): string {
  * `namer` (fase 6): nombre en la lengua de la colonia para el espíritu k (sim.lengua.fresh), con su forma en
  * castellano para el mito; sin él, las sílabas de la fase 3.
  */
-export function generateSpirits(r: Rng, count = NUM_ESPIRITUS, namer?: (index: number) => { word: string; spanish?: string }): Spirit[] {
+/** Primeras tres letras sin tildes (dos espíritus de la misma colonia no las comparten: REV6-08). */
+export const spiritPrefix = (w: string) => w.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").slice(0, 3);
+/** ¿El espíritu es femenino? Lo dice su epíteto ("la Madre de las Vetas"). */
+export const spiritFem = (ep: string) => /^la /i.test(ep);
+/** Forma que solo le va a un género ("una anciana", "un gigante"); las demás (animales, cosas) le van a cualquiera. */
+function formaFits(fo: string, fem: boolean): boolean {
+  if (/^una (anciana|vieja|mujer|madre|abuela)\b/.test(fo)) return fem;
+  if (/^un (gigante|enano|viejo|anciano|hombre)\b/.test(fo)) return !fem;
+  return true;
+}
+
+export function generateSpirits(
+  r: Rng,
+  count = NUM_ESPIRITUS,
+  namer?: (index: number, accept: (n: { word: string; spanish?: string }) => boolean) => { word: string; spanish?: string },
+): Spirit[] {
   const order = ESFERAS.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) {
     const j = r.int(i + 1);
@@ -131,12 +146,18 @@ export function generateSpirits(r: Rng, count = NUM_ESPIRITUS, namer?: (index: n
     // no cambia y una semilla da los mismos espíritus que antes, solo con otro nombre.
     let old = spiritName(r);
     for (let tries = 0; tries < 10 && (out.some((o) => o.n === old) || old.length < 4 || old.length > 10); tries++) old = spiritName(r);
-    const nm = namer ? namer(s) : { word: old };
-    const n = nm.word;
     const d0 = ESFERAS_DEF[es[0]];
     const d1 = ESFERAS_DEF[es[1] ?? es[0]];
     const ep = `${d0.epiteto[r.int(d0.epiteto.length)]} ${d0.epitetoFin[r.int(d0.epitetoFin.length)]}`;
-    const fo = d0.forma[r.int(d0.forma.length)];
+    // Un solo género en todo lo que se dice del espíritu (REV6-08): el del epíteto manda sobre el nombre en castellano y
+    // la forma. Con lengua, además, sin el mismo comienzo que otro espíritu de la colonia (Atidrú y Atiru).
+    const fem = spiritFem(ep);
+    const nm = namer
+      ? namer(s, (c) => (!c.spanish || /^(el|la) /.test(c.spanish) === false || c.spanish.startsWith(fem ? "la " : "el ")) && !out.some((o) => spiritPrefix(o.n) === spiritPrefix(c.word)))
+      : { word: old };
+    const n = nm.word;
+    const formas = d0.forma.filter((f) => formaFits(f, fem));
+    const fo = (formas.length ? formas : d0.forma)[r.int(formas.length || d0.forma.length)];
     const mi = `Dicen que ${nm.spanish ? `${n}, ${nm.spanish},` : n} ${d0.origen[r.int(d0.origen.length)]}. Por eso ${d1.costumbre[r.int(d1.costumbre.length)]}.`;
     out.push({ n, ep, fo, mi, es, te: r.int(TEMPERAMENTOS.length), fa: 0, se: 0, ue: "", ut: -1 });
   }
@@ -854,7 +875,19 @@ export function installLore(ctx: EventsCtx): Lore {
   } else {
     st = new LoreState();
     const lengua = sim.lengua;
-    st.spirits = generateSpirits(sim.stream("espiritus"), NUM_ESPIRITUS, lengua ? (k) => lengua.fresh(0, "espiritu", (Math.imul(k + 1, 0x27d4eb2d) ^ sim.seed) >>> 0) : undefined);
+    const namer = lengua
+      ? (k: number, accept: (n: { word: string; spanish?: string }) => boolean) => {
+          const base = (Math.imul(k + 1, 0x27d4eb2d) ^ sim.seed) >>> 0;
+          // El primero que sirve (género y comienzo: REV6-08), con las mismas semillas que prueba `fresh`.
+          for (let j = 0; j < 64; j++) {
+            const sd = (base + Math.imul(j, 0x9e3779b1)) >>> 0;
+            const c = lengua.name(0, "espiritu", sd);
+            if (!lengua.isUsed(c.word) && !lengua.blocked?.(c.word) && accept(c)) return lengua.fresh(0, "espiritu", sd);
+          }
+          return lengua.fresh(0, "espiritu", base);
+        }
+      : undefined;
+    st.spirits = generateSpirits(sim.stream("espiritus"), NUM_ESPIRITUS, namer);
     sim.rngs.delete("espiritus");
     // Las muertes anteriores a la tradición (partidas viejas) no se vuelven relato.
     st.deathsSeen = ctx.st.deaths.size;

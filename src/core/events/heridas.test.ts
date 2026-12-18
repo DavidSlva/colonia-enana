@@ -14,7 +14,7 @@ import { eventsOf } from ".";
 import { injure } from "./effects";
 import { arrebatoPosible, ARREBATO_ENTRE_DIAS } from "./conditions";
 import { exposeCold, runWounds, COLD } from "./heridas";
-import { gravesOf, graveOf, deathEntries } from "../../client/graves";
+import { gravesOf, graveOf } from "../../client/graves";
 
 const DAY = TICKS_PER_DAY;
 
@@ -65,7 +65,10 @@ describe("hambre escalonada y con causa de fondo (REV3-06, REV3-04)", () => {
       const first = ticks[0];
       const p0 = [...Array(10).keys()].find((p) => people.deathTick[p] - 1 === first)!;
       expect(people.card(p0).death!.why).toMatch(/última comida/);
-      expect(deathEntries(sim).some((e) => e.grave === p0 && /de hambre/.test(e.text) && /última comida/.test(e.text))).toBe(true);
+      // La lápida (y la crónica, que la nombra) dice de qué murió y su causa de fondo.
+      const g = graveOf(sim, p0)!;
+      expect(g.death.cause).toBe("hambre");
+      expect(g.death.why).toMatch(/última comida/);
     });
   }
 });
@@ -157,7 +160,7 @@ describe("registro de difuntos (REV3-03)", () => {
     expect(g.cause).toBe("vejez");
     const lap = graveOf(sim, 3)!;
     expect(lap.death.why).toMatch(/Vivió \d+ años/);
-    expect(deathEntries(sim).find((e) => e.grave === 3)!.text).toMatch(/^🪦 Murió .+, de vejez, a los \d+ años\./);
+    expect(lap.death.cause).toBe("vejez");
   });
 });
 

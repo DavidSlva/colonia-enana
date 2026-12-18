@@ -33,6 +33,7 @@ Cada cimiento resume una decisión de David o una regla de trabajo. El detalle v
 16. **Causas claras y avisos antes.** Ningún castigo sin aviso previo ni sin causa visible. Una carta dice por qué pasó.
 17. **Poco toque, decisiones con peso.** Lo cotidiano se resuelve solo; el jugador decide lo que cambia el rumbo. Si algo obliga a tocar mucho, se rediseña.
 18. **No frustrar.** Un lugar difícil se puede jugar respondiendo a los avisos; el fracaso se entiende y se puede volver a intentar.
+19. **Lo que se descubre se ve y cambia cómo se juega.** Todo descubrimiento o mejora nueva (y toda obra o máquina) se ve en la vista o en la interfaz: un objeto en el mapa, algo que los enanos llevan o hacen distinto, un lugar que cambia o un dato que la pantalla ahora sabe mostrar. Trae una mecánica (una decisión, una conducta, un riesgo o un uso nuevo; un multiplicador solo como consecuencia de algo que se ve) y una historia (quién tuvo la idea, cómo la nombra la colonia, qué queda en la crónica y qué pasa si se olvida: las cosas quedan, se pierde saber hacerlas y repararlas). Lo viejo que reemplaza no desaparece en silencio. La primera vez que se usa tiene un momento corto en pantalla, como mucho uno por día y sin pausa salvo que el jugador la pida. Cada fase tiene un agente de diseño de "vista y profundidad" que escribe la ficha de lo nuevo antes del código y la revisa al cierre. Ver "Descubrimientos que se ven" en diseno.md.
 
 ## Validación
 

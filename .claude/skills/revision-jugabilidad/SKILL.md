@@ -57,6 +57,15 @@ Si un sistema no pasa las tres, va a la auditoría (skill `auditoria-eliminar-me
 - `bench.html` sigue en ✅ (pide a David que lo corra en su teléfono si hubo cambios grandes de simulación o de dibujo).
 - Los fps del juego en la captura del script son estables (sin tirones visibles al mover la cámara).
 
+### H. Lo nuevo se ve y tiene historia (cimiento 19)
+Para cada descubrimiento, mejora, obra o máquina nueva de la fase (la lista sale de las fichas del agente de vista y profundidad y de `src/content/`):
+1. **Se ve.** Una captura donde aparece en el mapa (objeto, herramienta en la mano, pose, lugar que cambia) o en la interfaz (un dato nuevo, la tarjeta, el Libro de inventos), reconocible en gris y sin leer un texto largo.
+2. **Trae una mecánica.** Qué hace distinto algún enano o qué decisión nueva tiene el jugador. Un multiplicador que no está atado a algo visible es ❌.
+3. **Reemplaza con transición.** Lo viejo que deja de usarse sigue en el mapa hasta que se cambia (no desaparece de golpe), y la ficha dice qué queda si se olvida el saber.
+4. **Tiene historia y momento.** La primera vez que se usa sale la escena corta (tira con "Ver", brillo, sonido) y queda un hecho en la crónica con quién; el Libro de inventos lo muestra.
+5. **No abruma.** Como mucho una escena de primera vez por día en la partida de prueba; ninguna pausa que el jugador no pidió.
+Anota la tabla por cosa nueva (✅/⚠️/❌ en cada punto, con la captura). Un ❌ en 1 o 2 sin justificación registrada en `docs/decisiones.md` es P0. Si la fase no trae nada nuevo que se descubra o construya, anótalo y sigue.
+
 ## Resultado
 
 Escribe `docs/revisiones/<AAAA-MM-DD>-fase-<N>-jugabilidad.md` (en español) con:
@@ -65,4 +74,4 @@ Escribe `docs/revisiones/<AAAA-MM-DD>-fase-<N>-jugabilidad.md` (en español) con
 3. **Fricciones observadas al jugar**, en orden de gravedad.
 4. **Tareas nuevas** agregadas a `docs/experiencia/backlog.md`, cada una con criterio de aceptación.
 
-Una fase no se cierra con ❌ en A, B o F. Si los hay, arréglalos o deja documentado por qué se aceptan.
+Una fase no se cierra con ❌ en A, B o F, ni con un ❌ en H.1 o H.2 sin justificación registrada. Si los hay, arréglalos o deja documentado por qué se aceptan.

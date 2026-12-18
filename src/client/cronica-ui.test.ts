@@ -1,21 +1,28 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import {
   cleanRefs, parrafoHtml, yearsLabel, parseMarcador, firstVisible, consultaDe, juntarPagina, mismoFiltro, indiceHtml, relatoHtml,
-  registroHtml, mitosHtml, biografiaHtml, resumenLineas, roman, FILTRO_INICIAL, PAGE, MAX_LIMIT, GRUPOS,
+  registroHtml, mitosHtml, biografiaHtml, roman, FILTRO_INICIAL, PAGE, MAX_LIMIT, GRUPOS,
+  refNear,
 } from "./cronica-ui";
-import { answerCronica, sanitize, page, refsDeNombres, legacyCronica, type LegacyLine } from "./cronica-data";
-import { demoCronica, marcado, DEMO_PEOPLE } from "./cronica-fixtures";
-import { HechoTipo, type HechoView, type Parrafo } from "../core/cronica/api";
-import { TICKS_PER_YEAR, TICKS_PER_DAY } from "../core/calendar";
+import { answerCronica, sanitize } from "./cronica-data";
+import { demoPartida } from "./cronica-fixtures";
+import { HechoTipo, type CronicaApi, type HechoView, type Parrafo } from "../core/cronica/api";
+import { TICKS_PER_YEAR } from "../core/calendar";
+
+/** La crónica de ejemplo: una partida real corta (la misma que `?demo=cronica`, con menos años). */
+let api: CronicaApi;
+beforeAll(() => {
+  api = demoPartida({ years: 2 }).api;
+}, 60_000);
 
 /** Lo que queda del HTML como texto (para comparar sin etiquetas). */
 const plain = (h: string) => h.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
 describe("Fase 6: párrafos con referencias", () => {
   const p: Parrafo = {
-    text: "Hilda guardó el fuego en Dûm Karak.",
+    text: "Hilda guardó el fuego en Turmazek.",
     refs: [
-      { at: 25, len: 9, kind: "palabra", id: "Dûm Karak", gloss: "Dûm Karak: «hondo fuego»" },
+      { at: 25, len: 8, kind: "palabra", id: "Turmazek", gloss: "Turmazek: «hondo fuego»" },
       { at: 0, len: 5, kind: "persona", id: 7 },
       { at: 13, len: 8, kind: "saber", id: "fuego_guardado" },
     ],
@@ -25,7 +32,7 @@ describe("Fase 6: párrafos con referencias", () => {
     const h = parrafoHtml(p);
     expect(h.match(/data-ref="(\w+)"/g)).toEqual(['data-ref="persona"', 'data-ref="saber"', 'data-ref="palabra"']);
     expect(h).toContain('data-id="7"');
-    expect(h).toContain('data-gloss="Dûm Karak: «hondo fuego»"');
+    expect(h).toContain('data-gloss="Turmazek: «hondo fuego»"');
     expect(plain(h).replace("💭", "")).toBe(p.text);
   });
 
@@ -46,14 +53,6 @@ describe("Fase 6: párrafos con referencias", () => {
       { at: 6, len: 2, kind: "lugar", id: "x" },
     ]);
     expect(refs.map((r) => r.id)).toEqual([1, "x"]);
-  });
-
-  it("el marcado de los datos de ejemplo arma las posiciones bien", () => {
-    const m = marcado("Llegó [[p:4]] y habló de [[w:Ozrem]] en [[c:2|el invierno]].");
-    for (const r of m.refs) expect(m.text.slice(r.at, r.at + r.len).length).toBe(r.len);
-    expect(m.text).toBe("Llegó Tilsa Cobreviejo y habló de Ozrem en el invierno.");
-    expect(m.refs.map((r) => r.kind)).toEqual(["persona", "palabra", "capitulo"]);
-    expect(m.refs[1].gloss).toContain("la que guarda la brasa");
   });
 });
 
@@ -82,25 +81,24 @@ describe("Fase 6: índice, capítulo y marcador", () => {
   });
 
   it("el índice ofrece seguir donde quedó o empezar", () => {
-    const api = demoCronica();
     const ch = api.chapters();
+    expect(ch.length).toBeGreaterThan(0);
     expect(indiceHtml(ch, null)).toContain("Leer desde el principio");
-    const h = indiceHtml(ch, { chapter: 2, para: 3 });
+    const h = indiceHtml(ch, { chapter: ch[0].id, para: 3 });
     expect(h).toContain("Seguir leyendo");
-    expect(h).toContain('data-chapter="2" data-para="3"');
+    expect(h).toContain(`data-chapter="${ch[0].id}" data-para="3"`);
     expect(h).toContain("aquí quedaste");
     expect(indiceHtml([], null)).toContain("Todavía no hay nada");
   });
 
-  it("un capítulo lleva título, párrafos y el que sigue", () => {
-    const api = demoCronica();
+  it("un capítulo lleva título, párrafos y el que sigue; el último, volver al índice", () => {
     const ch = api.chapters();
-    const h = relatoHtml(api.relato(1), ch);
+    const h = relatoHtml(api.relato(ch[0].id), ch);
     expect(h).toContain("Capítulo I");
     expect(h).toContain('class="rd-p first"');
-    expect(h).toContain(`data-chapter="2" class="next"`);
-    const last = relatoHtml(api.relato(3), ch);
-    expect(last).toContain("Desde el año 2 · sigue");
+    if (ch.length > 1) expect(h).toContain(`data-chapter="${ch[1].id}" class="next"`);
+    const last = relatoHtml(api.relato(ch[ch.length - 1].id), ch);
+    expect(last).toContain("· sigue");
     expect(last).toContain('data-go="index"');
   });
 });
@@ -141,11 +139,10 @@ describe("Fase 6: registro paginado bajo pedido", () => {
     expect(sanitize(undefined)).toEqual({ limit: 25, offset: 0 });
   });
 
-  it("los datos de ejemplo paginan como el núcleo: páginas sin repetir hasta el total", () => {
-    const api = demoCronica();
+  it("la crónica de ejemplo pagina sin repetir hasta el total", () => {
     const q = consultaDe(FILTRO_INICIAL, 0);
     const total = api.count(q);
-    expect(total).toBeGreaterThan(PAGE * 2);
+    expect(total).toBeGreaterThan(PAGE);
     let have: { q: typeof q; facts: HechoView[] } | null = null;
     for (let off = 0; off < total; off += PAGE) {
       const r = answerCronica(api, { type: "cronica", q: { ...q, offset: off } });
@@ -159,22 +156,11 @@ describe("Fase 6: registro paginado bajo pedido", () => {
     expect([...ticks].sort((a, b) => b - a)).toEqual(ticks); // más nuevos primero
   });
 
-  it("filtrar por persona, tipo e importancia", () => {
-    const api = demoCronica();
-    const muertes = api.facts({ kinds: [HechoTipo.Muerte] });
-    expect(muertes.map((h) => h.grave)).toEqual([0, 3]);
-    const orm = api.facts({ person: 3, order: "cronologico" });
-    expect(orm.map((h) => h.kind)).toContain(HechoTipo.Muerte);
-    expect(orm.length).toBeLessThan(api.count({}));
-    expect(api.facts({ minImportance: 3, limit: 50 }).every((h) => h.importance === 3)).toBe(true);
-  });
-
   it("el registro dice cuántos quedan y ofrece la página que sigue", () => {
-    const api = demoCronica();
     const q = consultaDe(FILTRO_INICIAL, 0);
     const h = registroHtml(FILTRO_INICIAL, api.facts(q), api.count(q));
     expect(h).toContain('data-more="1"');
-    expect(h).toMatch(/Ver 25 más · quedan \d+/);
+    expect(h).toMatch(/Ver \d+ más · quedan \d+/);
     expect(registroHtml({ ...FILTRO_INICIAL, group: "muertes" }, [], 0)).toContain("Nada con este filtro");
     expect(registroHtml(FILTRO_INICIAL, null, 0)).toContain("Cargando");
   });
@@ -182,34 +168,41 @@ describe("Fase 6: registro paginado bajo pedido", () => {
 
 describe("Fase 6: versión para no rearmar", () => {
   it("si la pantalla ya tiene la versión, el worker no responde", () => {
-    const api = demoCronica();
     const r = answerCronica(api, { type: "relato", chapter: null });
     expect(r?.type).toBe("relato");
     if (r?.type !== "relato") return;
     expect(r.view).toBeNull();
-    expect(r.chapters).toHaveLength(3);
-    expect(answerCronica(api, { type: "relato", chapter: 2, v: r.v })).toBeNull();
+    const ch = api.chapters();
+    expect(r.chapters).toHaveLength(ch.length);
+    expect(answerCronica(api, { type: "relato", chapter: ch[0].id, v: r.v })).toBeNull();
     expect(answerCronica(api, { type: "mitos", v: r.v })).toBeNull();
     // -1: el último capítulo
     const last = answerCronica(api, { type: "relato", chapter: -1 });
-    expect(last?.type === "relato" && last.view?.chapter.id).toBe(3);
+    expect(last?.type === "relato" && last.view?.chapter.id).toBe(ch[ch.length - 1].id);
     // un capítulo que no existe: solo el índice
-    const none = answerCronica(api, { type: "relato", chapter: 99 });
+    const none = answerCronica(api, { type: "relato", chapter: 9999 });
     expect(none?.type === "relato" && none.view).toBeNull();
   });
 });
 
+const P = (text: string, refs: Parrafo["refs"] = []): Parrafo => ({ text, refs });
+/** Hecho de prueba; `persona`: [nombre, id] (la referencia se ubica en el texto). */
+const H = (tick: number, kind: HechoTipo, importance: 1 | 2 | 3, text: string, persona?: [string, number]): HechoView => ({
+  tick, date: `t${tick}`, kind, importance,
+  text: P(text, persona ? [{ at: text.indexOf(persona[0]), len: persona[0].length, kind: "persona", id: persona[1] }] : []),
+});
+
 describe("Fase 6: leyendas y biografías", () => {
-  it("cada mito trae lo que de verdad pasó", () => {
-    const list = demoCronica().myths();
-    const h = mitosHtml(list);
-    expect(h.match(/Lo que de verdad pasó/g)).toHaveLength(list.length);
+  it("cada mito trae lo que de verdad pasó, con su lápida si la hay", () => {
+    const origin = { ...H(40, HechoTipo.Muerte, 3, "Murió Orm, de frío.", ["Orm", 3]), grave: 3 };
+    const h = mitosHtml([{ id: "m", title: "Orm y el invierno", paragraphs: [P("Dicen que Orm venció al invierno.")], origin }]);
+    expect(h.match(/Lo que de verdad pasó/g)).toHaveLength(1);
     expect(h).toContain('data-grave="3"');
     expect(mitosHtml([])).toContain("Todavía no hay leyendas");
   });
 
   it("biografía con epíteto traducible, párrafos y hechos plegados", () => {
-    const b = demoCronica().biography(0);
+    const b = { person: 0, name: "Hilda Brasa", epithet: { word: "Ozrem", gloss: "la que guarda la brasa" }, paragraphs: [P("Hilda guardó el fuego.")], facts: [H(5, HechoTipo.Otro, 2, "Algo pasó.")] };
     const h = biografiaHtml(b, { registro: true });
     expect(h).toContain('data-ref="palabra" data-id="Ozrem"');
     expect(h).toContain("la que guarda la brasa");
@@ -217,53 +210,63 @@ describe("Fase 6: leyendas y biografías", () => {
     expect(h).toContain('data-bio-registro="0"');
   });
 
-  it("resumen al volver: los notables, con estrella los grandes", () => {
-    const facts = demoCronica().facts({ minImportance: 2, limit: 3 });
-    const l = resumenLineas(facts);
-    expect(l).toHaveLength(3);
-    expect(l.every((x) => typeof x === "string" && x.length > 0)).toBe(true);
-    expect(resumenLineas(demoCronica().facts({ minImportance: 3, limit: 1 }))[0].startsWith("★ ")).toBe(true);
+  it("las biografías de la partida de ejemplo se arman con sus hechos", () => {
+    const f = api.facts({ limit: 50 }).find((x) => x.text.refs.some((r) => r.kind === "persona"));
+    const id = f!.text.refs.find((r) => r.kind === "persona")!.id as number;
+    const b = api.biography(id);
+    expect(b.name.length).toBeGreaterThan(0);
+    expect(biografiaHtml(b)).toContain('class="bio reading"');
   });
 });
 
-describe("Fase 6: crónica de respaldo (partidas sin el núcleo)", () => {
-  const names = ["Agna Piedrahonda", "Agna", "Borin"];
-  const lines: LegacyLine[] = [
-    { tick: 5, text: "Agna Piedrahonda encuentra cobre.", importance: 2, names: [], persons: [0] },
-    { tick: 3 * TICKS_PER_DAY, text: "👶 Nació Borin, hijo de Agna Piedrahonda.", importance: 2, names: [], persons: [2, 0] },
-    { tick: TICKS_PER_YEAR + 7, text: "🪦 Murió Agna Piedrahonda, de vejez, a los 80 años.", importance: 2, names: [], persons: [0], grave: 0 },
-    { tick: TICKS_PER_YEAR + 9, text: "Encargo cumplido: piedra.", importance: 1, names: [], persons: [] },
-  ];
+describe("Fase 6: resumen al volver y fin de la partida (REV6-05)", () => {
+  it("el worker pasa la selección al núcleo: el fin empieza con la fundación y nada se repite", () => {
+    expect(sanitize({ seleccion: "fin", limit: 4 })).toMatchObject({ seleccion: "fin", limit: 4 });
+    expect(sanitize({ seleccion: "otra" as "fin" }).seleccion).toBeUndefined();
+    expect(sanitize({ city: 2 }).city).toBe(2);
+    expect(sanitize({ city: -1 }).city).toBeUndefined();
+    const fin = answerCronica(api, { type: "cronica", q: { seleccion: "fin", limit: 4 }, tag: "fin" });
+    if (fin?.type !== "cronica") throw new Error("sin respuesta");
+    expect(fin.tag).toBe("fin");
+    expect(fin.facts.length).toBeGreaterThan(0);
+    expect(fin.facts.length).toBeLessThanOrEqual(4);
+    expect(fin.facts[0].kind).toBe(HechoTipo.Fundacion);
+    expect(new Set(fin.facts.map((f) => f.text.text)).size).toBe(fin.facts.length);
+    const res = answerCronica(api, { type: "cronica", q: { seleccion: "resumen", limit: 3, fromTick: TICKS_PER_YEAR }, tag: "resumen" });
+    if (res?.type !== "cronica") throw new Error("sin respuesta");
+    expect(res.facts.length).toBeLessThanOrEqual(3);
+    expect(new Set(res.facts.map((f) => f.text.text)).size).toBe(res.facts.length);
+    expect(res.facts.every((f) => f.tick >= TICKS_PER_YEAR)).toBe(true);
+    expect(res.facts.some((f) => /volvieron a trabajar/.test(f.text.text))).toBe(false);
+  });
+});
 
-  it("nombres a referencias: el largo antes que el corto y sin pisarse", () => {
-    const r = refsDeNombres("Agna Piedrahonda vio a Agna y a Borin.", [{ id: 1, name: "Agna" }, { id: 0, name: "Agna Piedrahonda" }, { id: 2, name: "Borin" }]);
-    expect(r.map((x) => [x.at, x.len, x.id])).toEqual([[0, 16, 0], [23, 4, 1], [32, 5, 2]]);
+describe("Fase 6: área de toque de las referencias (REV6-12)", () => {
+  /** Referencias falsas con sus rectángulos (como getClientRects). */
+  const root = (rects: [number, number, number, number][]) => {
+    const els = rects.map(([left, top, width, height], i) => ({
+      i, getClientRects: () => [{ left, top, width, height, right: left + width, bottom: top + height }],
+    }));
+    return { querySelectorAll: () => ({ forEach: (fn: (e: unknown) => void) => els.forEach(fn) }) } as unknown as ParentNode;
+  };
+  const at = (r: ParentNode, x: number, y: number) => (refNear(r, x, y) as unknown as { i: number } | null)?.i ?? null;
+
+  it("una referencia de 24 px de alto y 20 de ancho se toca en 44 × 44", () => {
+    const r = root([[100, 100, 20, 24]]);
+    expect(at(r, 110, 112)).toBe(0);
+    expect(at(r, 110, 112 - 21)).toBe(0);
+    expect(at(r, 110, 112 + 21)).toBe(0);
+    expect(at(r, 110 - 21, 112)).toBe(0);
+    expect(at(r, 110, 112 + 23)).toBeNull();
   });
 
-  it("capítulo por año, relato por estación y biografía con sus hechos", () => {
-    const api = legacyCronica(() => lines, (p) => names[p]);
-    const ch = api.chapters();
-    expect(ch.map((c) => c.toTick === null)).toEqual([false, true]);
-    expect(api.count({})).toBe(4);
-    expect(api.facts({ kinds: [HechoTipo.Muerte] })[0].grave).toBe(0);
-    expect(api.facts({ kinds: [HechoTipo.Nacimiento] })).toHaveLength(1);
-    const rel = api.relato(1);
-    expect(rel.paragraphs).toHaveLength(1);
-    const p = rel.paragraphs[0];
-    expect(p.text.startsWith("En primavera, Agna Piedrahonda encuentra cobre.")).toBe(true);
-    for (const r of p.refs) expect(p.text.slice(r.at, r.at + r.len)).toBe(names[r.id as number]);
-    expect(api.biography(0).facts).toHaveLength(3);
-    const v = api.version();
-    expect(api.version()).toBe(v);
-  });
-
-  it("filtrar con page", () => {
-    const all = [0, 1, 2, 3].map((i) => ({ tick: i, kind: HechoTipo.Otro, importance: (i % 3) + 1, persons: [i] }));
-    expect(page(all, { order: "cronologico", limit: 2, offset: 1 }).items.map((x) => x.tick)).toEqual([1, 2]);
-    expect(page(all, { person: 2 }).total).toBe(1);
-  });
-
-  it("personas de ejemplo con nombre", () => {
-    expect(DEMO_PEOPLE.every((p) => p.name.includes(" "))).toBe(true);
+  it("en renglones juntos gana la más cercana: cada una se toca en su centro y su mitad", () => {
+    const r = root([[100, 100, 60, 24], [100, 124, 60, 24]]); // dos renglones seguidos de 24 px
+    for (let k = 0; k < 10; k++) {
+      expect(at(r, 130, 112 + k * 0.5)).toBe(0);
+      expect(at(r, 130, 136 - k * 0.5)).toBe(1);
+    }
+    expect(at(r, 130, 100 - 9)).toBe(0); // arriba del primero, todavía en sus 44 px
+    expect(at(r, 130, 148 + 9)).toBe(1);
   });
 });

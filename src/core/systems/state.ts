@@ -281,6 +281,8 @@ export class SystemsState {
   speedHook: ((a: number, skill: number, v: number) => number) | null = null;
   eatHook: ((a: number) => boolean) | null = null;
   digHook: ((tile: number, a: number, i: number, mat: number) => void) | null = null;
+  /** Fase 6b (agua.ts): el colono `a` trajo comida con agua (raíces, tunas, sangre): `n` sorbos para la sed. */
+  juiceHook: ((a: number, n: number) => void) | null = null;
 
   constructor(map: GameMap, agents: Agents, farmSlices: number) {
     this.jobs = new JobBoard(map);

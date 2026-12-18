@@ -14,6 +14,8 @@
  * del lugar y las cartas. Cuenta lo que rinde de verdad cada huerto (los secos rinden menos), elige la primera sala
  * junto al agua cuando el lugar es seco y planta primero donde hay agua cerca; no gasta piedra en un huerto de la
  * superficie donde hiela medio año o falta el agua; caza siempre la presa del lugar donde hace frío (pieles).
+ * Fase 6b ("Agua viva"): el pasillo hasta el agua del lugar seco es también lo que da de beber (la carta "Aquí no hay
+ * agua a mano" lo pide); la simple, que no lo cava, pasa sed en el desierto.
  */
 import { Sim, FARM_COST } from "../sim";
 import { Mark, Tile } from "../map";
@@ -24,7 +26,8 @@ import { DEATH_CAUSES } from "../people/people";
 import { faunaPlan } from "../systems/fauna";
 import type { SiteParams } from "../world/site";
 import { materialName } from "../materials";
-import { farmTilePct, waterNear } from "../systems/farms";
+import { farmTilePct, wetNear } from "../systems/farms";
+import { THIRST_CARD_SOURCE } from "../systems/agua";
 import { climateOf } from "../systems/clima";
 import { HUNT_ALWAYS } from "../systems/stoneage";
 import { spoilageOf, keepPct } from "../systems/lugar";
@@ -56,17 +59,19 @@ export interface StrategyState {
   adapted: boolean;
   /** Adaptada: huertas junto al agua (x0, y0, x1, y1 en el nivel −1), con su pasillo. */
   gardens: [number, number, number, number][];
+  /** Adaptada: los tramos del pasillo hasta el agua (x0, y0, x1, y1), que se vuelven a marcar tras un derrumbe (fase 6b). */
+  paths: [number, number, number, number][];
 }
 
 export function newStrategy(adapted = false): StrategyState {
-  return { rooms: [], stair: [0, 0], hearthAt: [0, 0], hearth: false, adapted, gardens: [] };
+  return { rooms: [], stair: [0, 0], hearthAt: [0, 0], hearth: false, adapted, gardens: [], paths: [] };
 }
 
 /**
  * Adaptada, en un lugar seco: el agua más cercana a la primera sala en el nivel −1, un pasillo hasta ella y una huerta
  * de 9×9 a su orilla (las casillas de agua no se excavan). Devuelve la huerta (x0, y0, x1, y1) o null si no hay agua.
  */
-function waterGarden(sim: Sim, room: [number, number]): [number, number, number, number] | null {
+function waterGarden(sim: Sim, s: StrategyState, room: [number, number]): [number, number, number, number] | null {
   const m = sim.map;
   const cx = room[0] + 6;
   const cy = room[1] + 6;
@@ -85,8 +90,8 @@ function waterGarden(sim: Sim, room: [number, number]): [number, number, number,
   const wx = best % m.w;
   const wy = Math.floor(best / m.w);
   // Pasillo en L desde el centro de la sala: primero en x, luego en y.
-  sim.apply({ type: "designate", x0: cx, y0: cy, x1: wx, y1: cy, z: 1, mark: Mark.Dig });
-  sim.apply({ type: "designate", x0: wx, y0: cy, x1: wx, y1: wy, z: 1, mark: Mark.Dig });
+  s.paths.push([cx, cy, wx, cy], [wx, cy, wx, wy]);
+  for (const [x0, y0, x1, y1] of s.paths) sim.apply({ type: "designate", x0, y0, x1, y1, z: 1, mark: Mark.Dig });
   const g: [number, number, number, number] = [Math.max(1, wx - 4), Math.max(1, wy - 4), Math.min(m.w - 2, wx + 4), Math.min(m.h - 2, wy + 4)];
   sim.apply({ type: "designate", x0: g[0], y0: g[1], x1: g[2], y1: g[3], z: 1, mark: Mark.Dig });
   return g;
@@ -165,7 +170,7 @@ function adaptedFarms(sim: Sim, s: StrategyState, perTile: number, alive: number
           const i = m.idx(x, y, 1);
           if (m.tiles[i] !== Tile.Open || m.marks[i] !== Mark.None) continue;
           if (Math.max(Math.abs(x - hx), Math.abs(y - hy)) <= 1 || Math.max(Math.abs(x - sx), Math.abs(y - sy)) <= 1) continue;
-          const pct = waterNear(m, i) ? 100 : climateOf(sim).dryFarmPct;
+          const pct = wetNear(sim, i) ? 100 : climateOf(sim).dryFarmPct; // fase 6b: el agua seca no cuenta
           if (wet !== (pct >= 100)) continue;
           sim.apply({ type: "farm", x0: x, y0: y, x1: x, y1: y, z: 1 });
           if ((m.tiles[i] as Tile) === Tile.Farm) food += (perTile * pct) / 100;
@@ -194,7 +199,7 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
     // Adaptada: donde hace frío se caza siempre (carne para el invierno y pieles que abrigan).
     sim.apply({ type: "hunt_species", species: faunaPlan(sim.site, 0, m.d).grazer, level: s.adapted && clim.cold[2] ? HUNT_ALWAYS : 1 });
     if (s.adapted && clim.dryFarmPct < 100) {
-      const g = waterGarden(sim, r);
+      const g = waterGarden(sim, s, r);
       if (g) s.gardens.push(g);
     }
     return;
@@ -202,6 +207,8 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
   // Mantenimiento (derrumbes, crecidas): la escalera siempre, y cada 5 días se vuelven a marcar las salas.
   ensureStair(sim, s);
   if (day % 5 === 0) for (const [x0, y0] of s.rooms) digRoom(sim, x0, y0);
+  // Fase 6b: también el pasillo hasta el agua (un derrumbe en él deja a la colonia con sed).
+  if (day % 5 === 0) for (const [x0, y0, x1, y1] of s.paths ?? []) sim.apply({ type: "designate", x0, y0, x1, y1, z: 1, mark: Mark.Dig });
   if (day % 5 === 0) for (const [x0, y0, x1, y1] of s.gardens) sim.apply({ type: "designate", x0, y0, x1, y1, z: 1, mark: Mark.Dig });
   // Hoguera en la primera sala, lejos de las filas de huerto.
   const [hx, hy] = s.hearthAt;
@@ -250,6 +257,14 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
       digRoom(sim, r[0], r[1]);
     }
   }
+}
+
+/**
+ * Fase 6b: la respuesta mínima a la sed. Si está la carta "no hay agua a mano", toca "Abrir camino al agua" (la
+ * primera opción). Nada más: la prueba "la sed no frustra" la suma a la estrategia simple.
+ */
+export function answerThirst(sim: Sim): void {
+  for (const c of sim.cards.slice()) if (c.source === THIRST_CARD_SOURCE && c.options.length > 0) sim.apply({ type: "choose", card: c.id, option: 0 });
 }
 
 /**
@@ -414,7 +429,15 @@ export interface SiteRun {
  * Juega `years` años en un lugar con la estrategia simple (mapa de 64×64×4, 10 colonos, todos los sistemas), como
  * playCentury, y resume comida, muertes y mineral. Lo usa la prueba que compara lugares (mapa-local.slow.test.ts).
  */
-export function playSite(seed: number, site: SiteParams | undefined, years: number, adapted = false, size: SiteSize = SMALL_SITE): SiteRun {
+export function playSite(
+  seed: number,
+  site: SiteParams | undefined,
+  years: number,
+  adapted = false,
+  size: SiteSize = SMALL_SITE,
+  /** Fase 6b: lo que hace el jugador después de cada día (p. ej. answerThirst: un toque a la carta de sed). */
+  respond?: (sim: Sim) => void,
+): SiteRun {
   const t0 = performance.now();
   const sim = new Sim({ ...size, seed, site });
   registerSystems(sim);
@@ -441,6 +464,7 @@ export function playSite(seed: number, site: SiteParams | undefined, years: numb
     strategyDay(sim, s);
     spoiled += spoilageOf(sim).loss;
     for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
+    respond?.(sim);
     keep = Math.min(keep, keepPct(sim));
     if (sim.tick > TICKS_PER_YEAR && sim.stock.food < sim.agents.alive) famineDays++;
     const inYear = sim.tick % TICKS_PER_YEAR;

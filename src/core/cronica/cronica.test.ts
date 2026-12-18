@@ -11,6 +11,7 @@ import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { newStrategy, strategyDay } from "../testing/estrategia";
 import { HechoStore, MINOR_BUDGET, MINOR_SLACK } from "./store";
 import { cronicaOf, setLengua, type Cronica } from ".";
+import { firstSentence, TB } from "./texto";
 import { chronicleOf } from "../events";
 import { CRONICA_BLOB, HechoTipo, SIGNIFICADOS, type ClaseNombre, type LenguaApi, type NombreGenerado, type Parrafo } from "./api";
 
@@ -265,4 +266,133 @@ describe("costo", () => {
     c.myths();
     expect(performance.now() - t1).toBeLessThan(500);
   }, 60_000);
+});
+
+describe("cierre de la fase 6: lo que pidieron la revisión y la auditoría", () => {
+  const first = (sim: Sim, p: number) => sim.names[p].split(" ")[0];
+  let sim: Sim;
+  let c: Cronica;
+  const last = () => c.facts({ limit: 1 })[0];
+
+  it("(REV6-01) un descubrimiento de dos nombra a quien tuvo la idea y a quien la terminó, con su papel", () => {
+    sim = play(3, 20);
+    c = cronicaOf(sim)!;
+    const why = `${sim.names[2]} vio humear un tronco mojado.`;
+    for (let k = 0; k < 8; k++) {
+      c.record({ t: sim.tick + k, k: HechoTipo.Descubrimiento, i: 3, a: 1, b: 2, s: "fuego", s2: why });
+      const h = last();
+      expect(h.text.text).toContain(first(sim, 1));
+      expect(h.text.text).toContain(first(sim, 2));
+      const ids = new Set(h.text.refs.filter((r) => r.kind === "persona").map((r) => r.id));
+      expect(ids.has(1) && ids.has(2)).toBe(true);
+      checkRefs(sim, h.text);
+    }
+    // Sin otra persona (o la misma): solo quien la terminó.
+    c.record({ t: sim.tick + 9, k: HechoTipo.Descubrimiento, i: 3, a: 1, s: "fuego", s2: `${sim.names[1]} vio humear un tronco mojado.` });
+    expect(last().text.text).not.toContain(first(sim, 2));
+  });
+
+  it("(REV6-06) un saber perdido sin muerte justo antes no inventa que alguien murió", () => {
+    for (let k = 0; k < 6; k++) {
+      c.record({ t: sim.tick + 20 + k, k: HechoTipo.SaberPerdido, i: 3, s: "fuego" });
+      expect(last().text.text).not.toMatch(/muri/i);
+    }
+  });
+
+  it("(REV6-03) la primera frase no se corta dentro de las comillas", () => {
+    const tb = new TB();
+    tb.text = "Lo llamaron «¡Derrumbe! ¿Otra vez?» los que estaban. Después hubo calma.";
+    expect(firstSentence(tb).text).toBe("Lo llamaron «¡Derrumbe! ¿Otra vez?» los que estaban.");
+  });
+
+  it("(AUD6-03) la misma carta de importancia 3 dos veces en poco tiempo: la segunda baja a 2", () => {
+    const t = sim.tick + 40;
+    c.record({ t, k: HechoTipo.Carta, i: 3, s: "subsuelo_derrumbe", x: "La sala grande se derrumbó." });
+    c.record({ t: t + TICKS_PER_DAY, k: HechoTipo.Carta, i: 3, s: "subsuelo_derrumbe", x: "La sala grande se derrumbó." });
+    const two = c.facts({ limit: 2 });
+    expect(two.map((h) => h.importance)).toEqual([2, 3]);
+    // Pasados unos años vuelve a contar como la primera vez.
+    c.record({ t: t + 6 * TICKS_PER_YEAR, k: HechoTipo.Carta, i: 3, s: "subsuelo_derrumbe", x: "La sala grande se derrumbó." });
+    expect(last().importance).toBe(3);
+  });
+
+  it("ciudad (varias ciudades): se guarda solo si aparece y se puede consultar", () => {
+    const st = new HechoStore();
+    st.push({ t: 1, k: HechoTipo.Nacimiento, i: 1, a: 0 });
+    expect("c" in st.toBlob()).toBe(false);
+    st.push({ t: 2, k: HechoTipo.Nacimiento, i: 1, a: 1, c: 2 });
+    const back = HechoStore.fromBlob(JSON.parse(JSON.stringify(st.toBlob())));
+    expect(back.get(0).c).toBeUndefined();
+    expect(back.get(1).c).toBe(2);
+    const t = sim.tick + 7 * TICKS_PER_YEAR;
+    c.record({ t, k: HechoTipo.Lugar, i: 1, s: "nivel", n: 9, c: 3 });
+    expect(c.facts({ city: 3 }).map((h) => h.tick)).toEqual([t]);
+    expect(c.facts({ city: 0 }).some((h) => h.tick === t)).toBe(false);
+    expect(c.count({ city: 0 }) + 1).toBe(c.count({}));
+  });
+
+  it("(AUD6-01) el registro guardado a mitad sigue igual que sin guardar (también cuándo compacta)", () => {
+    const PER_YEAR = 1400;
+    const step = Math.floor(TICKS_PER_YEAR / PER_YEAR);
+    const run = (saveAt: number | null) => {
+      let st = new HechoStore();
+      let t = 0;
+      for (let k = 0; k < PER_YEAR * 12; k++) {
+        t += step;
+        if (k === saveAt) st = HechoStore.fromBlob(JSON.parse(JSON.stringify(st.toBlob())));
+        st.push({ t, k: HechoTipo.Nacimiento, i: 1, a: k });
+        if (st.needsCompaction()) st.compact(t);
+      }
+      return JSON.stringify(st.toBlob());
+    };
+    const ref = run(null);
+    for (const at of [5200, 6100, 7300]) expect(run(at)).toBe(ref);
+  });
+
+  it("(REV6-05) lo que se contará al final y el resumen al volver: lo más pesado, sin repetir", () => {
+    const s = play(8, 200);
+    const cr = cronicaOf(s)!;
+    const victim = 3;
+    cr.record({ t: s.tick, k: HechoTipo.Muerte, i: 3, a: victim, n: 0 });
+    const fin = cr.facts({ seleccion: "fin" });
+    expect(fin.length).toBeGreaterThan(1);
+    expect(fin.length).toBeLessThanOrEqual(4);
+    expect(fin[0].kind).toBe(HechoTipo.Fundacion);
+    expect(fin[fin.length - 1].kind).toBe(HechoTipo.Muerte);
+    expect(new Set(fin.map((h) => h.text.text)).size).toBe(fin.length);
+    for (let k = 1; k < fin.length; k++) expect(fin[k].tick).toBeGreaterThanOrEqual(fin[k - 1].tick);
+    for (const from of [0, 60, 120]) {
+      const res = cr.facts({ seleccion: "resumen", fromTick: from * TICKS_PER_DAY });
+      expect(res.length).toBeLessThanOrEqual(3);
+      expect(new Set(res.map((h) => h.text.text)).size).toBe(res.length);
+      for (const h of res) expect(h.text.text).not.toMatch(/volvieron a trabajar/);
+    }
+    // Biografías (REV6-11): no todas las frases empiezan igual, y quien vive no "se recuerda".
+    const pe = s.people as unknown as { count: number; deathTick: Int32Array };
+    for (let p = 0; p < Math.min(pe.count, 12); p++) {
+      const text = cr.biography(p).paragraphs.map((q) => q.text).join(" ");
+      expect(text).not.toMatch(/(En el año [^.]*\. ){3}/);
+      if (pe.deathTick[p] === 0) expect(text).not.toMatch(/Se (lo|la) recuerda|(lo|la) conocieron/);
+    }
+  }, 120_000);
+});
+
+describe("causas de muerte (AUD6-06)", () => {
+  it("toda causa con la que el código mata está en DEATH_CAUSES y tiene su frase en la crónica", async () => {
+    const nodeFs = "node:fs";
+    const fs = (await import(/* @vite-ignore */ nodeFs)) as { readdirSync(p: URL, o: { recursive: boolean }): string[]; readFileSync(p: URL, e: string): string };
+    const { DEATH_CAUSES } = await import("../people/people");
+    const { F_MUERTE } = await import("../../content/cronica");
+    const root = new URL("../", import.meta.url);
+    const found = new Set<string>();
+    for (const f of fs.readdirSync(root, { recursive: true })) {
+      if (!f.endsWith(".ts") || f.endsWith(".test.ts")) continue;
+      const src = fs.readFileSync(new URL(f, root), "utf8");
+      for (const m of src.matchAll(/\b(?:kill|killHook)\(\s*(?:[\w.]+,\s*){1,3}"([^"]+)"/g)) found.add(m[1]);
+    }
+    expect(found.size).toBeGreaterThanOrEqual(4);
+    for (const c of found) expect(DEATH_CAUSES as readonly string[], `causa «${c}»`).toContain(c);
+    // Las de verdad tienen frase propia ("causas desconocidas" usa la genérica; "una prueba" es solo de las pruebas).
+    for (const c of DEATH_CAUSES) if (c !== "causas desconocidas" && c !== "una prueba") expect(F_MUERTE[c], `frase para «${c}»`).toBeDefined();
+  });
 });

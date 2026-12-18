@@ -8,6 +8,9 @@
  * con poca lluvia, la cuarta parte en tierra seca. Con agua cerca rinde entero en cualquier lugar (y en la
  * superficie, además, según la estación).
  *
+ * Fase 6b ("Agua viva", agua.ts): solo cuenta el agua de una cuenca que no está seca, y cada huerto regado se anota en
+ * su cuenca (gasta de ella cada día).
+ *
  * El número de huertos se mantiene barato con un recuento por fracciones: cada FARM_COUNT_PERIOD
  * ticks se recuenta 1/FARM_COUNT_SLICES del mapa (así un ciclo completo dura 150 ticks). No se usa
  * map.version porque convertir suelo en huerto no cambia la caminabilidad.
@@ -19,6 +22,7 @@ import { FARM_YIELD, FARM_PERIOD, FARM_COUNT_PERIOD, FARM_WATER_RADIUS } from ".
 import type { GameMap } from "../map";
 import { climateOf, type Climate } from "./clima";
 import { dateOf, TICKS_PER_DAY } from "../calendar";
+import { aguaOf } from "./agua";
 
 /** ¿Hay agua a FARM_WATER_RADIUS casillas o menos de la casilla i, en su mismo nivel? */
 export function waterNear(m: GameMap, i: number): boolean {
@@ -36,12 +40,21 @@ export function waterNear(m: GameMap, i: number): boolean {
 }
 
 /**
+ * Fase 6b ("Agua viva", agua.ts): ¿hay agua QUE NO ESTÁ SECA a FARM_WATER_RADIUS casillas de i? Con el módulo del agua
+ * cuenta solo el agua de cuencas con agua; sin él, toda el agua (`waterNear`).
+ */
+export function wetNear(sim: Sim, i: number): boolean {
+  const aq = aguaOf(sim);
+  return aq ? aq.farmBasin(i) !== -1 : waterNear(sim.map, i);
+}
+
+/**
  * % que rinde la casilla de huerto i en promedio a lo largo del año (para la interfaz y las estrategias de prueba):
  * 100 con agua cerca o lo que diga el lugar; en la superficie, además, el promedio de sus estaciones.
  */
 export function farmTilePct(sim: Sim, i: number): number {
   const c = climateOf(sim);
-  const water = waterNear(sim.map, i) ? 100 : c.dryFarmPct;
+  const water = wetNear(sim, i) ? 100 : c.dryFarmPct;
   if (i >= sim.map.w * sim.map.h) return water;
   let sum = 0;
   for (const e of c.farmSurfaceEvery) sum += e === 0 ? 0 : 1 / e;
@@ -57,19 +70,28 @@ function countSlice(sim: Sim, st: SystemsState, s: number): void {
   const plane = Math.max(from, Math.min(to, sim.map.w * sim.map.h));
   const FARM: number = Tile.Farm;
   const checkDry = climateOf(sim).dryFarmPct < 100;
+  // Fase 6b: cada huerto se riega de una cuenca con agua (agua.ts); el agua seca no cuenta.
+  const aq = checkDry ? aguaOf(sim) : undefined;
+  aq?.beginSlice(s);
+  const dryAt = (i: number): boolean => {
+    if (!aq) return !waterNear(sim.map, i);
+    const b = aq.farmBasin(i);
+    if (b >= 0) aq.noteFarm(s, b);
+    return b === -1;
+  };
   let cs = 0;
   let dry = 0;
   for (let i = from; i < plane; i++)
     if (tiles[i] === FARM) {
       cs++;
-      if (checkDry && !waterNear(sim.map, i)) dry++;
+      if (checkDry && dryAt(i)) dry++;
     }
   const ds = dry;
   let c = cs;
   for (let i = plane; i < to; i++)
     if (tiles[i] === FARM) {
       c++;
-      if (checkDry && !waterNear(sim.map, i)) dry++;
+      if (checkDry && dryAt(i)) dry++;
     }
   st.farmsSurfaceDry += ds - st.farmSurfaceDrySlices[s];
   st.farmSurfaceDrySlices[s] = ds;

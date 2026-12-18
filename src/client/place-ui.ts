@@ -4,7 +4,7 @@
  * que manda el worker (TileMsg, SlowInfo.danger).
  */
 import { Tile } from "../core/map";
-import type { TileMsg, DangerInfo } from "../core/protocol";
+import type { TileMsg, DangerInfo, WaterTileInfo } from "../core/protocol";
 import { esc } from "./colony-ui";
 
 const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : t);
@@ -46,16 +46,35 @@ export function tileCardHtml(t: TileMsg): string {
   const plant = t.tile === Tile.Soil && t.z === 0 && (t.mat === "árbol" || t.mat === "matorral");
   const kind = plant ? "Planta · " : t.tile === Tile.Open || t.tile === Tile.Farm || t.tile === Tile.Stair || t.tile === Tile.Water || !t.mat ? "" : `${cap(t.kind)} · `;
   let h = `<h2>${icon} ${esc(name)}</h2><p class="card-meta">${esc(kind)}${levelName(t.z)}</p>`;
-  if (t.tile === Tile.Water) h += `<p class="card-text">No se excava. Un huerto a ${t.farm?.radius ?? 3} casillas o menos del agua, en este nivel, rinde entero.</p>`;
+  if (t.tile === Tile.Water) h += t.water ? waterHtml(t.water) : `<p class="card-text">No se excava. Un huerto a ${t.farm?.radius ?? 3} casillas o menos del agua, en este nivel, rinde entero.</p>`;
   else if (t.desc && t.tile !== Tile.Open && t.tile !== Tile.Farm) h += `<p class="card-text">${esc(t.desc)}</p>`;
   const rows: string[] = [];
   const row = (k: string, v: string) => rows.push(`<li><span class="fk">${k}</span><span class="fv">${v}</span></li>`);
   if (t.dig)
     row(plant ? "🪓 Talar" : "⛏ Excavar", t.dig.label === "como la piedra común" ? `como la piedra común (${t.dig.pct} %)` : `<b>${esc(t.dig.label)}</b>: ${t.dig.pct} % de lo que tarda la piedra común`);
   if (t.gives.length) row("Da",  t.gives.map(esc).join("<br>"));
+  if (t.besideWater) row("💧 Agua", "Pegada al agua. Por ahora la roca la contiene: picarla no anega nada.");
   if (rows.length) h += `<ul class="family tile-facts">${rows.join("")}</ul>`;
   const f = t.farm;
   if (f && (f.planted || f.dryPct < 100)) h += farmHtml(f);
+  return h;
+}
+
+/**
+ * Fase 6b ("Agua viva"): la tarjeta de una cuenca en tres líneas (estado y cuándo se seca; quién la usa; peces) y el
+ * botón del puesto de pesca (data-act="fish", con data-on="1" para poner y "0" para quitar).
+ */
+export function waterHtml(w: WaterTileInfo): string {
+  const state = w.state === "seca" ? "<b>seca</b>" : w.state === "baja" ? `<b>baja</b> (${w.pct} %)` : `llena${w.pct < 100 ? ` (${w.pct} %)` : ""}`;
+  const when = w.endless ? (w.kind === "río" ? " · corre todo el año: no se agota" : " · no se acaba") : w.dryInDays !== null ? ` · se seca en ~${w.dryInDays} ${w.dryInDays === 1 ? "día" : "días"} si no llueve` : "";
+  let h = `<p class="card-text${w.state !== "llena" ? " warn" : ""}">${esc(cap(w.kind))} · ${state}${esc(when)}</p>`;
+  const uses: string[] = [];
+  if (w.drinkers) uses.push(`beben ${w.drinkers}`);
+  if (w.farms) uses.push(`riega ${w.farms} ${w.farms === 1 ? "huerto" : "huertos"}`);
+  h += `<p class="hint">${uses.length ? cap(uses.join(", ")) : "Nadie bebe ni riega de aquí"}. ${w.state === "seca" ? "Seca, no riega ni se bebe." : "Un huerto a 3 casillas o menos, en este nivel, rinde entero."}</p>`;
+  h += `<p class="hint">${w.fish ? `🐟 ${esc(cap(w.fish))}.` : esc(w.noFish)}</p>`;
+  if (w.post) h += `<div class="card-opts"><button data-act="fish" data-on="0">Dejar de pescar aquí</button></div>`;
+  else if (w.canFish) h += `<p class="hint">Se pesca cuando falta comida y se deja la mitad. Lo pescado se pudre rápido.</p><div class="card-opts"><button data-act="fish" data-on="1">🎣 Pescar aquí</button></div>`;
   return h;
 }
 

@@ -58,3 +58,62 @@ export function stats(samples: ArrayLike<number>, n = samples.length): TickStats
   const q = (p: number) => s[Math.min(n - 1, Math.floor(n * p))];
   return { ticks: n, mean: sum / n, p95: q(0.95), p99: q(0.99), max: s[n - 1] };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Mapas grandes (fase 6c): la colonia de la meta en mapas de 192 × 192 × 24 y 384 × 384 × 56 con el GameMap de hoy.
+
+/** Un tamaño de mapa a medir. */
+export interface BigCase {
+  label: string;
+  w: number;
+  h: number;
+  d: number;
+}
+
+/** Lo que el worker de mapas grandes mide en un tamaño (todo en ms y bytes salvo donde se dice). */
+export interface BigMapResult {
+  label: string;
+  w: number;
+  h: number;
+  d: number;
+  cells: number;
+  /** Memoria estimada antes de generar y el tope que se usó para cortar (MB). */
+  estMB: number;
+  capMB: number;
+  /** Si no se generó (no cabe) o reventó, por qué. */
+  skipped?: string;
+  error?: string;
+  /** Generar el mapa con 500 N0, crear 10 000 N1 e instalar los sistemas (incluye construir los caminos). */
+  genMs: number;
+  n1Ms: number;
+  registerMs: number;
+  /** Arreglos tipados que quedan vivos, por dueño (MB). */
+  mem: {
+    mapMB: number;
+    pathMB: number;
+    sistemasMB: number;
+    aguaMB: number;
+    /** Todo lo que se pidió en arreglos tipados al armar (incluye lo temporal de generar y los otros módulos). */
+    setupAllocMB: number;
+    /** performance.memory.usedJSHeapSize al final, si el navegador lo da (no cuenta los arreglos tipados). */
+    heapMB?: number;
+  };
+  /** Bytes por casilla de map.ts + path/ + estado de sistemas + agua. */
+  bytesPerCell: number;
+  stats?: TickStats;
+  over8: number;
+  days: number;
+  systems: SystemCost[];
+  worstTick?: { system: string; ms: number };
+  /** Barridos del mapa entero forzados después de medir (el mejor de 3), en ms. */
+  sweeps: { huertos: number; metricas: number; agua: number };
+  /** Guardar: la primera vez (rehace el mapa base de materiales), la segunda, y el tamaño del archivo. */
+  save?: { firstMs: number; ms: number; bytes: number };
+  /** Lo que pesa hoy una foto del worker a la pantalla en el nivel mirado (nivel, arriba, abajo y agua: 4 × w × h). */
+  snapshotKB: number;
+  wallS: number;
+}
+
+export type FromBigWorker =
+  | { type: "progress"; frac: number; label: string }
+  | { type: "result"; result: BigMapResult };

@@ -16,6 +16,7 @@
  * 11. acceso      (cada 100)    avisa si lo marcado en un nivel lleva 1 día sin que nadie pueda llegar (reach.ts).
  * 12. fauna, caza, fauna-vida, fuego (cada 5 / 10 / 300 / 100): Era de la Piedra Viva (stoneage.ts).
  * 13. n1-paso (cada tick, 1/8 de los N1), n1-trabajo (cada 50) y n1-importancia (cada 150): la cuadrilla N1 (n1.ts).
+ * 14. agua (cada día) y pesca (cada 50): cuencas con nivel, beber, sed ligera y puestos de pesca (agua.ts, fase 6b).
  *
  * Órdenes del jugador (control.ts): "priority", "order", "draft" y "move", registradas con sim.onCommand.
  * Las prioridades de cada colono nuevo se inicializan al principio de "movimiento" (cada tick).
@@ -41,6 +42,7 @@ import { checkCaverns } from "./cavernas";
 import { TICKS_PER_DAY } from "../calendar";
 import { installStoneAge, stoneAgeOf, StoneAge, STONE_BLOB } from "./stoneage";
 import { installCrew } from "./n1";
+import { installAgua, parseAguaBlob, AGUA_BLOB } from "./agua";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
 import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
@@ -76,6 +78,7 @@ export * as tuning from "./tuning";
 export { stoneAgeOf, foodLowForHunt, stoneAgeView, type StoneAgeView, type AnimalView, HUNT_NEVER, HUNT_WHEN_HUNGRY, HUNT_ALWAYS } from "./stoneage";
 export { SPECIES, NUM_SPECIES, Beast } from "./fauna";
 export { crewOf, type CrewView } from "./n1";
+export { aguaOf, type BasinInfo } from "./agua";
 export { type WinterOutlook } from "./seasons";
 
 const states = new WeakMap<Sim, SystemsState>();
@@ -169,6 +172,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[IDIOMA_BLOB]) parseIdiomaBlob(blobs[IDIOMA_BLOB]);
     if (blobs?.[ERAS_BLOB] && opts.events !== false && opts.eras !== false) parseErasBlob(blobs[ERAS_BLOB]);
     if (blobs?.[CRONICA_BLOB]) parseCronicaBlob(blobs[CRONICA_BLOB]);
+    if (blobs?.[AGUA_BLOB]) parseAguaBlob(blobs[AGUA_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -239,6 +243,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   const stone = installStoneAge(sim, st, pf);
   // N1 real y barato (n1.ts): paso, trabajo agregado de la cuadrilla y subidas por importancia.
   const crew = installCrew(sim, st, pf);
+  // Fase 6b, agua viva (agua.ts): cuencas con nivel, beber y sed ligera, pesca (bloque "agua").
+  installAgua(sim, st, pf);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];
@@ -247,7 +253,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     delete sim.restoreBlobs!["sistemas"];
   }
   // Lenguas (fase 6, src/core/idioma): antes de los eventos, que ya nombran espíritus, obras y cavernas con ella.
-  installLengua(sim);
+  installLengua(sim, opts.world ? opts.world.world : null);
   // Eventos (director, encargos, métricas): al final, para que vean personas y sistemas instalados.
   if (opts.events !== false) {
     installEvents(sim, opts.events ?? {}, {

@@ -3,6 +3,7 @@
  * cambian la simulación (salvo consumir el azar que se les pasa al elegir "al azar").
  */
 import { SKILLS } from "../people/api";
+import { ADULT_AGE } from "../people/life";
 import { FACETS, FEARS, RelKind, TRAIT_HIGH, TRAIT_LOW, NUM_FACETS } from "../people/data";
 import { Activity } from "../agents";
 import { SEASONS, TICKS_PER_DAY, dateOf } from "../calendar";
@@ -104,6 +105,8 @@ export function matches(ctx: EventsCtx, p: number, a: number, f: FiltroActor, ch
     if (!people || p >= people.count || people.fear[p] !== FEAR_INDEX.get(f.miedo)) return false;
   }
   if (f.edad && (!people || p >= people.count || !compare(people.ageOf(p), f.edad.op, f.edad.v))) return false;
+  // Oficio, obras y relatos son cosa de adultos (REV6-04): un niño no tiene arrebatos creadores ni discute un relato.
+  if ((f.arrebato || f.oficio || f.sabeRelatos !== undefined) && (!people || p >= people.count || people.ageOf(p) < ADULT_AGE)) return false;
   if (f.arrebato && !arrebatoPosible(ctx, p)) return false;
   if (f.creyente !== undefined || f.sabeRelatos !== undefined || f.custodio) {
     const lore = ctx.lore;

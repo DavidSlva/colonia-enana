@@ -43,8 +43,52 @@ export function parrafoHtml(p: Parrafo, tag = "p", cls = ""): string {
   return `<${tag}${cls ? ` class="${cls}"` : ""}${p.tick !== undefined ? ` data-tick="${p.tick}"` : ""}>${h}</${tag}>`;
 }
 
-/** Texto plano de un párrafo (para avisos y el resumen al volver). */
-export const parrafoText = (p: Parrafo): string => p.text;
+/** Alto y ancho mínimos del área de toque de una referencia (px). */
+export const REF_HIT = 44;
+
+/**
+ * REV6-12: la referencia que recibe un toque en (x, y). Cada referencia (cada renglón suyo, si se parte) tiene un área
+ * de al menos REF_HIT × REF_HIT centrada en su texto; si dos se pisan (renglones juntos), gana la más cercana al toque.
+ * Así el renglón no cambia y ningún toque cae en la del renglón de al lado.
+ */
+export function refNear(root: ParentNode, x: number, y: number, size = REF_HIT): HTMLElement | null {
+  let best: HTMLElement | null = null;
+  let bestD = Infinity;
+  root.querySelectorAll<HTMLElement>("[data-ref]").forEach((el) => {
+    for (const r of Array.from(el.getClientRects())) {
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const ax = Math.abs(x - cx);
+      const ay = Math.abs(y - cy);
+      if (ax > Math.max(r.width, size) / 2 || ay > Math.max(r.height, size) / 2) continue;
+      const dx = Math.max(0, ax - r.width / 2);
+      const dy = Math.max(0, ay - r.height / 2);
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = el;
+      }
+    }
+  });
+  return best;
+}
+
+/**
+ * La referencia de un toque dentro de `root`, o null: si se tocó otro botón (filtros, plegables, enlaces) no se roba
+ * el toque; si se tocó una referencia o el texto, gana la referencia más cercana.
+ */
+export function refFromTap(root: ParentNode, e: MouseEvent): HTMLElement | null {
+  const t = e.target as HTMLElement | null;
+  if (t?.closest?.("#gloss")) return null;
+  const other = t?.closest?.("button, summary, a, input, select, label");
+  if (other && !(other as HTMLElement).dataset?.ref) return null;
+  const el = refNear(root, e.clientX, e.clientY);
+  if (el) {
+    el.classList.add("hit");
+    setTimeout(() => el.classList.remove("hit"), 180);
+  }
+  return el;
+}
 
 // --- Fechas y años ---
 
@@ -182,7 +226,8 @@ export function consultaDe(f: FiltroRegistro, page: number): ConsultaHechos {
 
 /** Misma consulta salvo el desplazamiento (para saber si una respuesta sigue valiendo). */
 export function mismoFiltro(a: ConsultaHechos, b: ConsultaHechos): boolean {
-  const k = (q: ConsultaHechos) => JSON.stringify([q.person ?? null, q.kinds ?? null, q.minImportance ?? 1, q.order ?? "nuevos", q.fromTick ?? null, q.toTick ?? null]);
+  const k = (q: ConsultaHechos) =>
+    JSON.stringify([q.person ?? null, q.kinds ?? null, q.minImportance ?? 1, q.order ?? "nuevos", q.fromTick ?? null, q.toTick ?? null, q.city ?? null, q.seleccion ?? null]);
   return k(a) === k(b);
 }
 

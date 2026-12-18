@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import { SIGNIFICADOS, type ClaseNombre } from "../cronica/api";
 import { GRAMATICAS, SIGNIFICADO_ES } from "../../content/idioma";
 import { CLASES, Lenguas } from "./lengua";
-import { prohibida } from "./filtro";
+import { prohibida, legible } from "./filtro";
+import { GEN_VERSION } from "./gen";
+import { NOMBRES_EXISTENTES } from "../../content/idioma";
+import { generateSpirits, spiritFem, spiritPrefix } from "../lore";
+import { Rng } from "../rng";
 import { parseIdiomaBlob, lenguaOf, IDIOMA_FORMAT } from ".";
 import { Sim } from "../sim";
 import { registerSystems } from "../systems";
-import { saveSim, loadSim } from "../save";
+import { saveSim, loadSim, NEWER_SAVE, DAMAGED_SAVE } from "../save";
 import { stateHash } from "../hash";
 import { TICKS_PER_DAY } from "../calendar";
 import { loreOf } from "../lore";
@@ -225,7 +229,11 @@ describe("lengua en la partida", () => {
 
   it("el bloque rechaza un generador que este juego no tiene", () => {
     const bad = new TextEncoder().encode(JSON.stringify({ f: IDIOMA_FORMAT, v: 99, u: [] })).buffer as ArrayBuffer;
-    expect(() => parseIdiomaBlob(bad)).toThrow();
+    expect(() => parseIdiomaBlob(bad)).toThrow(NEWER_SAVE); // AUD6-08: de una versión más nueva, con su mensaje claro
+    const zero = new TextEncoder().encode(JSON.stringify({ f: IDIOMA_FORMAT, v: 0, u: [] })).buffer as ArrayBuffer;
+    expect(() => parseIdiomaBlob(zero)).toThrow(DAMAGED_SAVE);
+    const newer = new TextEncoder().encode(JSON.stringify({ f: IDIOMA_FORMAT + 1, v: GEN_VERSION, u: [] })).buffer as ArrayBuffer;
+    expect(() => parseIdiomaBlob(newer)).toThrow(NEWER_SAVE);
     const broken = new TextEncoder().encode(JSON.stringify({ f: IDIOMA_FORMAT, v: 1, u: [["x", "a", 0, 0]] })).buffer as ArrayBuffer;
     expect(() => parseIdiomaBlob(broken)).toThrow();
   });
@@ -261,7 +269,44 @@ describe("lengua en la partida", () => {
   });
 });
 
+async function partida(nombre: string): Promise<ArrayBuffer> {
+  const nodeFs = "node:fs";
+  const nodeZlib = "node:zlib";
+  const fs = (await import(/* @vite-ignore */ nodeFs)) as { readFileSync(p: URL): Uint8Array };
+  const zlib = (await import(/* @vite-ignore */ nodeZlib)) as { gunzipSync(b: Uint8Array): Uint8Array };
+  const raw = zlib.gunzipSync(fs.readFileSync(new URL(`../testing/partidas/${nombre}`, import.meta.url)));
+  return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
+}
+
 describe("lengua en partidas guardadas antes de la fase 6", () => {
+  it("(AUD6-10) la partida v5 de la fase 5 (con mundo) conserva sus nombres, siembra la crónica y sigue igual al guardar", async () => {
+    const sim = loadSim(await partida("v5-fase5.bin.gz"));
+    expect(sim.restoreBlobs?.["idioma"]).toBeUndefined();
+    expect(sim.restoreBlobs?.["cronica"]).toBeUndefined();
+    const { parseLoreBlob } = await import("../lore");
+    const savedSpirits = parseLoreBlob(sim.restoreBlobs!["tradicion"]).spirits.map((s) => s.n);
+    const savedClans = (JSON.parse(new TextDecoder().decode(new Uint8Array(sim.restoreBlobs!["mundo"]))) as { names: string[] }).names;
+    registerSystems(sim);
+    expect(loreOf(sim)!.st.spirits.map((s) => s.n)).toEqual(savedSpirits);
+    const w = worldOf(sim)!;
+    expect(w.world.clans.map((c) => c.name)).toEqual(savedClans);
+    expect(w.world.naming).toBe(0);
+    const { cronicaOf } = await import("../cronica");
+    const { HechoTipo } = await import("../cronica/api");
+    const c = cronicaOf(sim)!;
+    expect(c.count({ kinds: [HechoTipo.Fundacion] })).toBe(1);
+    expect(c.count({ kinds: [HechoTipo.Descubrimiento] })).toBeGreaterThan(0);
+    expect(c.chapters().length).toBeGreaterThanOrEqual(1);
+    const back = loadSim(saveSim(sim));
+    registerSystems(back);
+    expect(stateHash(back)).toBe(stateHash(sim));
+    for (let t = 0; t < 5 * TICKS_PER_DAY; t++) {
+      sim.step();
+      back.step();
+    }
+    expect(stateHash(back)).toBe(stateHash(sim));
+  }, 120_000);
+
   it("la partida v4 conserva los nombres de sus espíritus y de sus clanes, y sigue igual al guardar", async () => {
     const nodeFs = "node:fs";
     const nodeZlib = "node:zlib";
@@ -288,4 +333,96 @@ describe("lengua en partidas guardadas antes de la fase 6", () => {
     registerSystems(back);
     expect(stateHash(back)).toBe(stateHash(sim));
   }, 60_000);
+});
+
+/** Huella de lo que da un generador: si cambia, cambian los nombres de las partidas guardadas. */
+function huella(ver: number): string {
+  const parts: string[] = [];
+  for (const seed of [1, 2026, 31337]) {
+    const L = new Lenguas(seed, undefined, ver);
+    parts.push(L.colonia().word);
+    for (const c of [0, 2]) {
+      parts.push(SIGNIFICADOS.slice(0, 10).map((m) => L.word(c, m)).join(","));
+      for (const k of CLASES) for (const sd of [7, 12345]) {
+        const n = L.name(c, k, sd);
+        parts.push(`${n.word}/${n.gloss}/${n.spanish ?? ""}`);
+      }
+    }
+  }
+  return parts.join("|");
+}
+function fnv(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h;
+}
+
+describe("lengua: los generadores guardados no cambian (AUD6-07)", () => {
+  const AVISO = "si cambia a propósito, sube GEN_VERSION y conserva el generador anterior (gen.ts, content/idioma.ts y filtro.ts)";
+  it("el generador 1 da lo mismo que en la fase 6", () => {
+    const h = huella(1);
+    expect(h.split("|").slice(0, 3).join("|"), AVISO).toBe("Boserer|kô,ba,to,êd,pî,gube,gable,têd,ber,bebir|Tato/hambre-hondo/Hambre Honda");
+    expect(fnv(h), AVISO).toBe(4154410048);
+  });
+  it("el generador actual da lo mismo que al fijarlo", () => {
+    expect(GEN_VERSION).toBe(2);
+    const h = huella(2);
+    expect(h.split("|").slice(0, 3).join("|"), AVISO).toBe("Rubesledbe|kó,ba,to,éd,pí,gube,gable,téd,ber,bebir|Tato/hambre-hondo/Hambre Honda");
+    expect(fnv(h), AVISO).toBe(1989722184);
+  });
+});
+
+describe("lengua: nombres que se leen bien (REV6-08, REV6-09)", () => {
+  it("200 semillas: espíritus de un solo género y sin el mismo comienzo; sin nombres que ya existen; poco circunflejo", () => {
+    let diac = 0;
+    let letters = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const L = new Lenguas(seed);
+      const namer = (k: number, accept: (n: { word: string; spanish?: string }) => boolean) => {
+        const base = (Math.imul(k + 1, 0x27d4eb2d) ^ seed) >>> 0;
+        for (let j = 0; j < 64; j++) {
+          const sd = (base + Math.imul(j, 0x9e3779b1)) >>> 0;
+          const c = L.name(0, "espiritu", sd);
+          if (!L.isUsed(c.word) && accept(c)) return L.fresh(0, "espiritu", sd);
+        }
+        return L.fresh(0, "espiritu", base);
+      };
+      const sps = generateSpirits(new Rng(seed, "espiritus"), 3, namer);
+      expect(new Set(sps.map((x) => spiritPrefix(x.n))).size).toBe(sps.length);
+      for (const sp of sps) {
+        const m = /, (el|la) [^,]+,/.exec(sp.mi);
+        if (m) expect(m[1] === "la", `${sp.n} (${sp.ep}): ${sp.mi}`).toBe(spiritFem(sp.ep));
+      }
+      const words = [L.colonia().word, ...sps.map((x) => x.n)];
+      for (const k of CLASES) for (const sd of [3, 99]) words.push(L.name(0, k, sd).word);
+      for (const w of words) for (const part of w.split(/\s+/)) expect(NOMBRES_EXISTENTES.map((x) => x.toLowerCase())).not.toContain(part.toLowerCase());
+      for (const sd of [5, 17, 123]) expect(legible(L.name(0, "obra", sd).word), L.name(0, "obra", sd).word).toBe(true);
+      for (const m of SIGNIFICADOS) {
+        const w = L.word(0, m);
+        letters += w.length;
+        diac += (w.match(/[âêîôû]/g) ?? []).length;
+      }
+    }
+    expect(diac / letters).toBeLessThan(0.05);
+  });
+
+  it("(AUD6-15) los nombres de la colonia no chocan con los de los clanes vecinos", () => {
+    let hits = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const W = generateWorld(seed);
+      const taken = new Set<string>();
+      for (const c of W.clans) {
+        taken.add(c.name);
+        taken.add(c.spirit.name);
+      }
+      const L = new Lenguas(seed, (c) => W.clans[c - 1]?.lang);
+      L.blocked = (w) => taken.has(w);
+      for (let k = 0; k < 3; k++) if (taken.has(L.fresh(0, "espiritu", (Math.imul(k + 1, 0x27d4eb2d) ^ seed) >>> 0).word)) hits++;
+      for (let z = 1; z < 6; z++) if (taken.has(L.fresh(0, "lugar", (Math.imul(z + 1, 0x9e3779b1) ^ seed) >>> 0).word)) hits++;
+    }
+    expect(hits).toBe(0);
+  });
 });

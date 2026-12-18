@@ -937,3 +937,182 @@ Tareas de `docs/revisiones/fase-5-jugabilidad.md` (2026-12-18, commit `45f18c8`)
 - ✅ **Hecho (2026-12-18).** El panel y el aviso de etapa muestran solo "Primera crisis: …"; la era ya no pone "Crisis: …" en Pendientes; menú "⭐ Hitos". Capturas `rev5fix/n384-era-1-flaquea.png` y `n384-menu.png`.
 
 - [ ] PERF-50K: con 500 N0 + 50k N1 el sistema n1-trabajo da un tick de 6,5 ms en el teléfono (bench 2026-12-18). Repartir en tajadas si la escala de 50k pasa a ser meta.
+
+## Auditoría fase 6
+
+Tareas de `docs/revisiones/fase-6-auditoria.md` (2026-12-18, commit `46e887f`). Las medidas y los scripts están en `/tmp/claude-0/s/548215010341/scratchpad/aud6/`. No hay P0.
+
+### AUD6-01 · La compactación de la crónica no depende de cuándo se guardó · P1 · S
+- `HechoStore.nextCheck` (`cronica/store.ts`) no se guarda. Al cargar vuelve a 0 y, si hay más de 4000 hechos menores de menos de 5 años, la partida cargada compacta en otro momento que la que no se guardó, y el bloque `cronica` diverge (`nextcheck.ts`). Guardarlo en `StoreBlob` como campo opcional (`nc`; si falta, 0), o derivar el umbral de algo que ya se guarda. Sin subir `STORE_FORMAT`.
+- **CA:** prueba en `cronica.test.ts`: un registro con 1400 hechos menores por año durante 20 años, guardado y cargado en los hechos 5200, 6100 y 7300, termina con un `toBlob()` igual al de no guardar. Las pruebas de huella siguen en verde.
+- ✅ **Hecho en el núcleo (2026-12-18).** `StoreBlob.nc` (opcional). Prueba en `cronica.test.ts`.
+
+### AUD6-02 · El relato no repite los textos de las cartas · P1 · M
+- En el siglo de la semilla 2026, el relato dice 25 veces "se derrumbó la sala grande; sacaron a X…", 17 veces "quiso tallar la cara de", 12 veces "se hicieron amigos cavando" y 11 veces "dejó una ofrenda". `texto.ts` usa el texto `x` de la carta tal cual. Dentro de un capítulo, la segunda vez de una plantilla va con una variante "otra vez", y de la tercera en adelante se juntan en una frase con cuenta y nombres ("La sala grande se derrumbó cuatro veces más; sacaron heridos a A, B y C"). Lo mismo con las cartas personales repetidas.
+- **CA:** en `cronica.slow.test.ts` (semillas 2026 y 7), ninguna plantilla aparece más de 2 veces como frase propia en un mismo capítulo, ni más de 8 veces en todo el relato. La métrica de esqueletos quita el conector inicial ("Con el otoño, ", "Más tarde, "…) antes de comparar, y la frase más repetida queda bajo el 2 %.
+- ✅ **Hecho en el núcleo (2026-12-18).** Dos frases propias por capítulo y cuatro en el libro; después se juntan (`F_REPETIDO`) y desde la vez 12, en una frase de costumbres (`F_HABITUAL`). La métrica quita el conector; tope por capítulo en la prueba lenta.
+
+### AUD6-03 · Las plantillas repetidas bajan de importancia · P2 · S
+- `subsuelo_derrumbe` (importancia 3) salió 171 veces en un siglo y `natural_temblor` (2), 151. En `Cronica.record`, para `Carta` y `Otro` con `s`: si la misma plantilla entró con la misma importancia en los últimos 5 años, restar 1 (nunca de 1). El primero de cada plantilla conserva la suya.
+- **CA:** prueba: dos derrumbes en el mismo año dejan uno de importancia 3 y otro de 2. En el siglo de la semilla 2026, los hechos de importancia 3 de cartas bajan a menos de 40. "Lo que se contará" al terminar la partida no repite la misma plantilla.
+- ✅ **Hecho en el núcleo (2026-12-18).** `REPEAT_YEARS`: la misma carta de importancia 3 antes de 5 años baja a 2. Prueba en `cronica.test.ts` y tope en la lenta.
+
+### AUD6-04 · Borrar la crónica de respaldo y el mensaje `"chronicle"` · P2 · S
+- Nadie manda `query "chronicle"` y `main.ts` no maneja el mensaje `"chronicle"`. `legacyCronica` nunca se usa (`registerSystems` siempre instala la crónica). Borrar: la rama `else` de la consulta en `worker.ts`, `legacyLines`, `birthEntries`, `coreCronica`, `legacyCronica`, `LegacyLine`, `kindOfLine` y `refsDeNombres` (`cronica-data.ts`), `deathEntries` (`graves.ts`), `"chronicle"` en `protocol.ts` (consulta y mensaje), `ChronicleLine` si queda sin uso, y sus pruebas (dejar las de `page`, que usan los datos de ejemplo).
+- **CA:** `npm test` y `npm run build` en verde. Buscar `legacyCronica`, `LegacyLine` y `"chronicle"` en `src/client` y en `protocol.ts` no encuentra nada. El lector abre igual con una partida real y con `?demo=cronica`.
+- ✅ **Hecho (2026-12-18, pantalla).** Borrados la rama `else` de `query` en `worker.ts`, `legacyLines`, `birthEntries`, `coreCronica`, `legacyCronica`, `LegacyLine`, `kindOfLine`, `refsDeNombres`, `page` y `matches` (`cronica-data.ts`), `deathEntries` (`graves.ts`), `"chronicle"` en `protocol.ts` (consulta y mensaje) y `ChronicleLine`, con sus pruebas (`heridas.test.ts` mira la lápida). El worker usa siempre `cronicaOf(sim)`. Quedan dos comentarios que los nombran en `core/cronica/api.ts` (núcleo).
+- ◐ **Hecho en el núcleo (2026-12-18).** Del núcleo no queda nada que borrar sin tocar `worker.ts` a la vez: el mensaje `"chronicle"` de `protocol.ts` sale junto con la rama de `worker.ts` (pantalla).
+
+### AUD6-06 · Una sola lista de causas de muerte · P2 · S
+- `texto.ts:45` copia a mano `DEATH_CAUSES`. Usar la de `people.ts` (o `CAUSAS` de `cronica/index.ts`). La fase 6b mata por `"sed"`, que no está en la lista: hoy la crónica lo anota como "causas desconocidas". Que una causa desconocida en `kill` falle en las pruebas.
+- **CA:** `texto.ts` no tiene ninguna lista de causas propia. Una prueba recorre las causas que se pasan a `kill` y comprueba que todas están en `DEATH_CAUSES`. Una muerte de sed se lee "murió de sed" en la crónica (cuando la fase 6b agregue la causa).
+- ✅ **Hecho en el núcleo (2026-12-18).** `texto.ts` usa `DEATH_CAUSES`; "sed" agregada con su frase. Prueba que recorre cada `kill` del código.
+
+### AUD6-07 · Valores fijos del generador de lenguas · P2 · S
+- Un cambio en `content/idioma.ts`, en la lista de groserías de `filtro.ts` o en `gen.ts` cambia, en todas las partidas guardadas, la palabra de la colonia, las traducciones y los nombres que arma el lector, sin que ninguna prueba avise. Agregar una prueba que compare contra valores fijos: para 3 semillas, `colonia()`, `word()` de 10 significados y `name()` de cada clase con 2 semillas. El mensaje dice que, si el cambio es a propósito, hay que subir `GEN_VERSION` y conservar el generador anterior.
+- **CA:** la prueba existe y falla si se agrega una sílaba a `content/idioma.ts` (comprobarlo una vez a mano). `CLAUDE.md` tiene la regla (AUD6-13).
+- ✅ **Hecho en el núcleo (2026-12-18).** Prueba con valores fijos de los generadores 1 y 2 en `idioma.test.ts`.
+
+### AUD6-08 · Mensaje justo para una partida de una versión más nueva · P2 · S
+- Un bloque `idioma` de otro generador o un bloque `cronica`, `eras` o `saber` de un formato mayor hoy dicen "El archivo está dañado o incompleto". Rechazar está bien, pero con `LoadError("Esta partida se guardó con una versión más nueva del juego. Recarga la página para actualizar.")`.
+- **CA:** prueba en `save.test.ts`: una partida con `idioma.v = GEN_VERSION + 1` no carga y da ese mensaje. Una partida dañada sigue diciendo "dañado".
+- ✅ **Hecho en el núcleo (2026-12-18).** `NEWER_SAVE` en `save.ts`, usado por crónica, lengua, saber y eras. Prueba en `idioma.test.ts`.
+
+### AUD6-09 · Las pruebas de rendimiento no fallan por la carga de la máquina · P2 · S
+- `events/perf.test.ts` mide 38–40 µs sola y 70–120 µs con la suite en paralelo, contra un umbral de 100 µs. `people/perf.test.ts` tiene el mismo problema. Correr las `*perf*` en un grupo sin paralelismo (proyecto de vitest con `fileParallelism: false`, o `npm run test:perf`) y tomar la mediana de 3 mediciones. O bien: umbral estricto solo con `PERF=1` y holgado (0,25 ms) en `npm test`.
+- **CA:** 10 corridas seguidas de `npm test` sin ningún fallo de rendimiento. Con `PERF=1` (o en su grupo), el umbral de 0,1 ms sigue valiendo.
+- ✅ **Hecho en el núcleo (2026-12-18).** `testing/perf.ts` (`perfLimit`): estricto con `PERF=1`, holgado en `npm test`, en las tres pruebas de rendimiento.
+
+### AUD6-10 · Una partida de la fase 5 entre las de prueba · P2 · S
+- Agregar `src/core/testing/partidas/v5-fase5.bin.gz`: v5 con `mundo`, `saber` y `eras`, sin `cronica` ni `idioma`. Sirve `aud6/v5-fase5.bin` (semilla 21, 400 días, 24,7 KB), o se arma igual en un worktree de `9cd87ea` con `aud6/gen5.ts`.
+- **CA:** prueba: carga; los espíritus y los clanes conservan sus nombres (`naming` 0); la crónica se siembra con una Fundación y algún descubrimiento; el relato tiene al menos un capítulo; misma huella al guardar y cargar, y al seguir 5 días.
+- ✅ **Hecho en el núcleo (2026-12-18).** `testing/partidas/v5-fase5.bin.gz` y su prueba en `idioma.test.ts`.
+
+### AUD6-11 · Índice por persona en la crónica · P3 · M
+- `biography`, `facts({person})` y `count({person})` recorren todo el registro, y en cada hambruna hacen `split` de una cadena. Siglo: hasta 24 ms por biografía en escritorio (~100 ms en el teléfono, en el worker). Agregar un índice perezoso persona → filas, que se extiende con cada `push` y se rehace al compactar. Guardar los muertos de una hambruna sin cadena.
+- **CA:** en `siglo.ts`, la peor biografía baja a menos de 5 ms y la media a menos de 1 ms. Los textos y la huella no cambian.
+- ✅ **Hecho en el núcleo (2026-12-18).** `store.rowsOf(p)`: índice perezoso que se extiende con cada hecho y se rehace al compactar (incluye padres y muertos de hambruna). La prueba lenta mide la biografía.
+
+### AUD6-12 · El sondeo del lector solo rearma si cambió algo legible · P3 · S
+- El lector pregunta cada 4 s y `version()` sube con cualquier hecho (una pareja N1, una carta menor): el worker rearma capítulos y relato (11–18 ms en escritorio) y el año en curso puede reordenar sus frases mientras se lee. Llevar una versión de lo notable (importancia 2 o más, o cambio de año) para el sondeo, y borrar solo la caché del capítulo en curso.
+- **CA:** con la colonia de bench a ⏩ y el lector abierto en el capítulo en curso, el worker rearma el relato a lo sumo una vez por día de juego, salvo que entre un hecho notable.
+- ✅ **Pantalla hecha (2026-12-18).** `answerCronica` versiona el relato y las leyendas con `notableVersion()` del núcleo (si no está, `version()`): el sondeo de 4 s no rearma por cada hecho menor. El registro y las biografías siguen con `version()`.
+- ◐ **Hecho en el núcleo (2026-12-18).** Lado del núcleo: `notableVersion()` y caché del relato por capítulo cerrado. Falta que el lector sondee con ella.
+
+### AUD6-13 · `CLAUDE.md` con las reglas de la lengua y la crónica vieja · P2 · S
+- Agregar en "Estructura": la regla de `GEN_VERSION` (y que `content/idioma.ts` y `filtro.ts` la afectan); `World.naming` y `ln` en `world/`; que `state.chronicle` es la memoria reciente del director, las heridas y la tradición (la crónica para leer es `cronica/`); y las partidas de prueba en `testing/partidas/`. Corregir también el comentario de `events/state.ts:138`.
+- **CA:** cada punto aparece en `CLAUDE.md` con una línea.
+- ✅ **Hecho en el núcleo (2026-12-18).** Hecho en `CLAUDE.md` y en el comentario de `events/state.ts`.
+
+### AUD6-14 · Exportaciones sin uso de la fase 6 · P3 · S
+- Borrar `T_LENGUA`, `MITO_VERDAD` y `RASGO_CORTO` (`content/cronica.ts`), `OCLUSIVAS`, `NASALES` y `LIQUIDAS` (`content/idioma.ts`), `parrafoText` (`cronica-ui.ts`), y `CRONICA_STREAM` e `IDIOMA_STREAM` (`cronica/api.ts`). Para los flujos, el comentario dice "sin azar de la partida".
+- **CA:** buscar cada nombre en `src` no encuentra nada. `npm test` y `npm run build` en verde.
+- ✅ **Pantalla hecha (2026-12-18).** `parrafoText` borrado de `cronica-ui.ts`.
+- ◐ **Hecho en el núcleo (2026-12-18).** Quitados `T_LENGUA`, `MITO_VERDAD`, `RASGO_CORTO`, `OCLUSIVAS`, `NASALES`, `LIQUIDAS`, `CRONICA_STREAM` e `IDIOMA_STREAM`. Falta `parrafoText` (pantalla).
+
+### AUD6-15 · Los nombres de la colonia no chocan con los de los clanes · P3 · S
+- `installLengua` solo reserva `colonia()`. Con mundo, reservar también los nombres de los clanes y de sus espíritus (1 choque en 1600 nombres en 200 mundos, `colis.ts`).
+- **CA:** `colis.ts` da 0 choques en 200 mundos. Las partidas guardadas no cambian sus nombres ya dados.
+- ✅ **Hecho en el núcleo (2026-12-18).** `installLengua` bloquea los nombres de los clanes y de sus espíritus (`Lengua.blocked`). Prueba en `idioma.test.ts`.
+
+### AUD6-16 · Menos pestañas en la ficha · P3 · M
+- La ficha tiene 8 pestañas, y Historia, Relatos y Recuerdos cuentan su pasado en tres lugares. Poner Relatos dentro de Historia como sección plegada ("Relatos que cuenta"), o fusionar Recuerdos con Ánimo. Decidirlo con capturas de la revisión de jugabilidad.
+- **CA:** en 384×832, la tira de pestañas entra sin desplazar o con 6 pestañas como máximo, y lo que mostraban las que se fusionaron sigue a un toque.
+- ✅ **Hecho (2026-12-18).** Seis pestañas: Ánimo (con "Lo que recuerda" plegado), Necesidades, Historia (con "Relatos que cuenta" plegado), Familia, Habilidades y Personalidad. En 384 px, Historia (194–272 px) entra sin desplazar; Habilidades y Personalidad quedan a un desplazamiento. Decisión en `docs/decisiones.md`.
+
+## Revisión de jugabilidad fase 6
+
+Tareas de `docs/revisiones/fase-6-jugabilidad.md` (2026-12-18, commit `46e887f`). Los relatos de las partidas cortas y los scripts están en `/tmp/claude-0/s/548215010341/scratchpad/rev6/`. Hay 1 P0. La repetición de plantillas va en AUD6-02 y AUD6-03, y las pestañas de la ficha en AUD6-16.
+
+### REV6-01 · El descubrimiento no nombra a dos personas · P0 · S
+- La chispa (`s2`) está escrita con quien tuvo la idea, y `a` es quien terminó la línea (`saber/index.ts:1228`). Anotar a quien tuvo la chispa en `b`. En `texto.ts` (`HechoTipo.Descubrimiento`), si `b` no es `a`, usar plantillas de dos personas ("{porque} {a} siguió esa idea hasta dar con un saber nuevo: {saber}." / "La idea fue de {b}; quien la llevó al final fue {a}: {saber}."), y si es la misma, las de ahora. Lo mismo en las biografías, el registro y "Lo que se contará".
+- **CA:** prueba en `cronica.test.ts`: un descubrimiento con la chispa de B y terminado por A nombra a los dos con su papel, y uno con la misma persona usa las plantillas de siempre. En 3 partidas de 3 años con `strategyInquiries` (como `scratchpad/rev6/gen/cortas.ts`), ninguna frase de descubrimiento dice que alguien "aprendió" o "dio con" un saber que tuvo otro sin nombrar a los dos.
+- ✅ **Hecho en el núcleo (2026-12-18).** `saber/index.ts` anota `b` = quien tuvo la chispa; `F_DESCUBRIMIENTO_DOS` nombra a los dos con su papel. Pruebas en `cronica.test.ts` y en `cronica.slow.test.ts` (3 partidas cortas con `strategyInquiries`).
+
+### REV6-02 · Listas sin nombres repetidos y con concordancia · P1 · S
+- `texto.ts:1061`: juntar los ataques del año por persona (sin repetir) antes de armar `{lista}`. Con una sola persona, usar una plantilla en singular. `texto.ts:1045` y `1052`: con 1 nacimiento o 1 muerte, usar la frase de uno ("nació Runa Martillo"), no la de "varios". Arreglar también "Lo saben 1 en la colonia" (mitos) y "llegaron 1 del clan vecino" (resultado de carta).
+- **CA:** en el relato del siglo de las semillas 2026 y 7, ninguna lista tiene dos veces el mismo nombre de pila, ninguna frase con un solo sujeto tiene el verbo en plural ("volvieron", "salieron", "lo pagaron", "nacieron", "Llegaron al mundo") y no aparece "Lo saben 1" ni "llegaron 1". Se comprueba con expresiones en `cronica.slow.test.ts`.
+- ✅ **Hecho en el núcleo (2026-12-18).** Ataques con personas únicas y una frase por persona por año, `F_ATAQUES_UNO`, una sola cuna/tumba con su frase, `{llegaron}` ("Llegó uno"). Expresiones en `cronica.slow.test.ts`.
+
+### REV6-03 · Títulos de relatos enteros · P1 · S
+- `firstSentence` (`texto.ts:136`) no corta dentro de «…»: buscar el fin de frase fuera de las comillas.
+- **CA:** prueba: `firstSentence("Bastián contó «¡Derrumbe!» junto al fuego. Después…")` devuelve la primera frase completa. En el relato del siglo, cada « tiene su » en la misma frase.
+- ✅ **Hecho en el núcleo (2026-12-18).** `firstSentence` no corta dentro de « » (prueba en `cronica.test.ts`) y los títulos no llevan "(Nombre, año N)".
+
+### REV6-04 · Los niños no tienen arrebatos creadores · P1 · S
+- Agregar la edad adulta al filtro del arrebato (en `arrebatoPosible` o con `edad: { op: ">=", v: ADULT_AGE }` en las plantillas con `arrebato: true`). Revisar también otras plantillas de oficio (aprendiz que "discute cómo fue" un relato con 1 año).
+- **CA:** prueba: en 10 semillas × 20 años, ningún hecho "quiso tallar" ni "creó …, una obra" tiene como autor a alguien en etapa de niño. En el siglo de la semilla 2026, ningún título de capítulo es la obra de alguien nacido menos de 4 años antes.
+- ✅ **Hecho en el núcleo (2026-12-18).** `conditions.ts`: arrebato, oficio y relatos solo para adultos. La prueba lenta revisa que toda obra sea de un adulto.
+
+### REV6-05 · El fin de partida y el resumen cuentan lo vivido · P1 · M
+- **Fin ("Lo que se contará"):** en lugar de los 4 primeros de importancia 3, elegir 1 de la fundación, lo que terminó la partida (las últimas muertes o la hambruna en curso) y los 2 hechos más pesados del medio (era, primera muerte, obra, saber perdido), sin dos de la misma plantilla. Sacar "La colonia llegó a diez almas" cuando entraron 10 de una vez.
+- **Resumen al volver:** dejar fuera los hechos de rutina ("Los heridos de la colonia volvieron a trabajar", "La colonia mira hacia abajo"), no repetir el mismo texto y preferir lo que nombra a alguien.
+- **CA:** prueba con una partida descuidada que termina sin nadie: "Lo que se contará" incluye la última muerte. En las semillas 3, 8 y 21 de 3 años, el resumen no repite una línea ni muestra "volvieron a trabajar". Captura con Playwright de los dos en 384×832 con una partida real (no la demo).
+- ✅ **Pantalla hecha (2026-12-18).** El fin pide `seleccion: "fin"` y el resumen `seleccion: "resumen"` (desde el último tick visto); `cronica-data.ts` pasa `seleccion` y `city` al núcleo. Una partida guardada sin nadie vivo abre en su fin, no en el resumen. Capturas con partidas reales (3 años, y una que termina por hambre): `scratchpad/fase6fix-ui/shots/*-01-resumen.png` y `*-08-fin.png` (384 y Pixel 7). "Lo que se contará" da la fundación, un descubrimiento, la primera muerte y la hambruna final.
+- ◐ **Hecho en el núcleo (2026-12-18).** Lado del núcleo: `ConsultaHechos.seleccion` "fin" y "resumen" (prueba en `cronica.test.ts`). Falta la pantalla: pedirla en `main.ts`, pasarla en `cronica-data.ts` y la captura.
+
+### REV6-06 · Sin causas falsas ni hechos dos veces · P1 · S
+- Quitar "Murió el último que lo sabía…" de `F_SABER_PERDIDO` (ya existe `F_SABER_PERDIDO_TRAS` para cuando hubo una muerte).
+- No contar dos veces el mismo suceso cuando el director y el módulo anotan el mismo ataque o la misma llegada en el mismo día (por ejemplo, unirlos por persona y día en `fromChronicle`, o saltear la línea del director si ya hay un `Ataque` o una `Llegada` de esa persona).
+- **CA:** prueba: un saber perdido sin muerte cercana nunca dice "murió". En los relatos de las semillas 2026, 7 y 3 (descuidada), ninguna persona aparece herida por una fiera ni llegada dos veces en frases seguidas.
+- ✅ **Hecho en el núcleo (2026-12-18).** Saber perdido sin "murió el último" si no hubo muerte; la carta que trae gente o hiere no se cuenta otra vez; la misma persona herida una vez por año.
+
+### REV6-07 · Las cartas se cuentan con su elección y en pasado · P1 · M
+- Cuando un hecho de carta tiene la opción elegida, la frase la dice ("La colonia decidió de quién es lo que se guarda: los huertos siguen siendo de todos"). Los resultados de las cartas que entran al relato llevan un campo `cronica` en pasado en `src/content/` ("Se oían golpes día y noche", "Esa noche hubo caras nuevas junto al fuego"), o se dejan fuera del relato si no lo tienen. Complementa AUD6-02.
+- **CA:** prueba de contenido: cada opción con `resultado` que entra al relato tiene su versión en pasado. En el siglo de la semilla 2026, "decidió de quién es lo que se guarda" no aparece nunca sin lo que se decidió, y una lista de verbos en presente ("se oyen", "hay caras", "tiene aprendices", "mira hacia abajo", "le hablan", "no lo olvida") no aparece en el relato.
+- ✅ **Hecho en el núcleo (2026-12-18).** `Opcion.cronica` en pasado (61 opciones) y la elección siempre va con su carta. Prueba de contenido con verbos en presente.
+
+### REV6-08 · Espíritus con un solo género y nombres que no se confunden · P2 · S
+- El nombre, el epíteto, el segundo epíteto ("la Madre de Agua") y la imagen ("se lo/la imaginan como…") concuerdan en género. Los tres espíritus de una cultura no comparten las 3 primeras letras ni difieren en una sola sílaba (Atidrú/Atiru). Sin "Nadie recuerda ya qué pasó de verdad" en los espíritus (no tienen hecho de origen): usar "Es lo que se cuenta desde antes de llegar".
+- **CA:** prueba en `idioma.test.ts`: en 200 semillas, los espíritus de cada cultura concuerdan en género en todas sus frases y no comparten prefijo de 3 letras. Leyendas de un día 3 sin "Nadie recuerda".
+- ✅ **Hecho en el núcleo (2026-12-18).** Espíritus del género de su epíteto (nombre, forma y mito) y sin las mismas tres letras iniciales. Prueba de 200 semillas en `idioma.test.ts`.
+
+### REV6-09 · Nombres que no chocan y se pueden decir · P2 · S
+- Sumar al filtro una lista de nombres que ya existen (marcas, cordilleras y pueblos conocidos, palabras comunes en inglés): Nike, Pamir, Omot, Mean, Crap… Bajar el peso del circunflejo en `DIACRITICO_PESO` (o dejarlo solo para otras culturas, no para la de la colonia) y limitar los grupos de 3 consonantes en nombres de obras ("Trurtinke", "Drirneke"). La glosa de la montaña dice "montaña" o algo de montaña (no "el Camino del Hierro").
+- **CA:** prueba: en 200 semillas, ningún nombre de la lista aparece. El circunflejo sale en menos del 5 % de los nombres de la lengua 0. Ningún nombre de obra tiene 3 consonantes seguidas dentro de una sílaba.
+- ✅ **Hecho en el núcleo (2026-12-18).** Generador 2: `NOMBRES_EXISTENTES`, `legible`, menos circunflejo, colonia con nombre de montaña. Prueba de 200 semillas.
+
+### REV6-10 · Mitos sin mayúsculas sueltas ni metadatos · P2 · S
+- Bajar a minúscula la primera letra del hecho dentro de "Cuentan los viejos que…" (salvo nombres). Los títulos de relatos que entran al texto no llevan "(Hilda, año 5)" ni "(invierno del año 94)": usar el título base, o "el relato del año 5". En una colonia de menos de 10 años, decir "Ya se cuenta que…" en lugar de "Cuentan los viejos que…". No repetir el mismo título con un año distinto en la lista de Leyendas (agrupar o numerar "otra vez").
+- **CA:** prueba: ningún mito tiene una mayúscula después de "que " salvo en nombres propios, y ningún texto del relato tiene «…(… año N)». En una partida de 2 años no aparece "los viejos".
+- ✅ **Hecho en el núcleo (2026-12-18).** Mitos sin metadatos en los títulos, "(otra vez)" en los repetidos, marco joven si la colonia tiene menos de 10 años, uno o varios que lo cuentan, género del espíritu.
+
+### REV6-11 · Biografías que se leen como vida · P2 · M
+- Agrupar los hechos por etapa o por año ("Su primer año en la colonia: …"), sin repetir "En el año N," en cada frase. Solo hechos que la nombran. Los resultados de cartas van unidos a su carta. "Pasó otra vez" y "No fue la única vez" van al final de la frase, una vez. Para quien vive, "Es…" en lugar de "Se lo recuerda…".
+- **CA:** prueba: en 20 biografías del siglo, ninguna tiene más de 2 frases seguidas que empiecen con "En el año", todas las frases del cuerpo nombran a la persona o un pariente, y ninguna persona viva tiene "Se lo recuerda" o "Se la recuerda".
+- ✅ **Hecho en el núcleo (2026-12-18).** Biografías por año ("Ese mismo año", "Al año siguiente"), solo hechos que la nombran, respuestas con su carta, presente para quien vive. Prueba en `cronica.test.ts`.
+
+### REV6-12 · Referencias tocables de 44 px · P2 · S
+- Dar a `.ref` un área de toque de al menos 44 px de alto sin mover el texto (`::after` absoluto con `inset: -8px 0`, o `padding` y `margin` negativos). En el registro, como los renglones están juntos, pasar el nombre a una sola línea "👤 Tilsa" de 44 px debajo del texto, o aumentar el interlineado.
+- **CA:** en Playwright, 384×832: en el capítulo, el registro y las leyendas, el área de toque de cada `.ref` mide al menos 44 px de alto, y un toque en el centro entre dos referencias de renglones contiguos abre la correcta en 10 de 10 intentos.
+- ✅ **Hecho (2026-12-18).** Sin `::after` (se pisaba con el renglón de al lado y ganaba el último en el DOM): `refNear`/`refFromTap` (`cronica-ui.ts`) dan el toque a la referencia más cercana dentro de 44 × 44 px alrededor de su texto, en el lector, la ficha y la lápida. El renglón no cambia. Playwright con una partida real (384 y Pixel 7), tocando de verdad el centro, ±21 px en alto y (si es angosta) ±21 px en ancho: relato (renglón de 30 px) 0 errores en 42 toques (9–10 cayeron más cerca de la referencia del renglón de al lado y la abrieron a ella), registro (24 px) 0 errores en 21, leyendas 0 en 6. Prueba pura en `cronica-ui.test.ts` (renglones juntos: 10 de 10 al centro de cada una).
+
+### REV6-13 · Volver al lector después de ver una ficha · P2 · S
+- Al abrir la ficha desde el lector, recordarlo (`returnToReader`, como el Saber), y al cerrar la ficha volver al lector en el mismo párrafo.
+- **CA:** Playwright: en un capítulo, tocar a una persona viva abre su ficha; cerrarla vuelve al lector con el mismo párrafo visible.
+- ✅ **Hecho (2026-12-18).** Tocar a alguien vivo guarda dónde se leía (`readerSpot`: pestaña, capítulo, párrafo y desplazamiento) y abre su ficha sobre el mapa; al cerrarla (aunque se haya pasado a un pariente) vuelve al lector con el mismo desplazamiento. El Saber vuelve igual. Playwright: mismo párrafo y mismo `scrollTop` (281 → 281 en 384, 244 → 244 en Pixel 7).
+
+### REV6-14 · La Historia a mano · P3 · S
+- Mientras no se resuelva AUD6-16, al abrir la ficha desde la crónica, abrir directamente la pestaña Historia y desplazar la tira hasta ella. Opcional: un botón "📖" en el HUD cuando hay un capítulo nuevo sin leer.
+- **CA:** Playwright: tocar una persona viva en el relato abre su ficha en "Historia", visible sin desplazar.
+- ✅ **Hecho (2026-12-18).** Desde la crónica la ficha abre en Historia (`Sheet.showTab`), visible sin desplazar (con AUD6-16). Captura `*-04-ficha-historia.png`.
+
+### REV6-15 · Detalles de texto del relato · P3 · S
+- El resumen del capítulo no repite "Desde el año N" (ya está en la línea de años). Los capítulos no comparten año (el siguiente empieza en el año que sigue). El título "Los años difíciles" solo si hubo hambre, muertes o crisis. Sin "Un día de primavera, un día…" y sin la estación dos veces ("Con el invierno, … tembló en invierno"). Coma después de "Entonces" + complemento. Números hasta diez en letras.
+- **CA:** expresiones en `cronica.slow.test.ts` para cada caso, en las semillas 2026 y 7.
+- ✅ **Hecho en el núcleo (2026-12-18).** Capítulos cortados al empezar el año, "Los años difíciles" solo con hambre, muertes o crisis, sin "un día… un día" ni la estación dos veces, números hasta diez en letras. Expresiones en `cronica.slow.test.ts`.
+
+### REV6-16 · Datos de ejemplo que salen del juego · P3 · S
+- Generar `cronica-fixtures.ts` desde una partida real (el relato de unas semillas fijas, guardado como JSON) en lugar de prosa escrita a mano, para que la revisión visual vea lo que verá el jugador. Renombrar "Dûm Karak" con la lengua del juego.
+- **CA:** `?demo=cronica` muestra textos que coinciden con `cronicaOf(sim).relato()` de la semilla elegida. "Dûm" y "Karak" no aparecen en `src/`.
+- ✅ **Hecho (2026-12-18).** `cronica-fixtures.ts` juega una partida real (semilla 42, 4 años, estrategia de las pruebas) en un worker aparte (`cronica-demo.worker.ts`, fuera del bundle principal; lista en 1,3–1,9 s en escritorio) y responde con el mismo `answerCronica`: lo que se ve es `cronicaOf(sim)` tal cual. El lector dice "Crónica de ejemplo". Sin prosa a mano ni "Dûm Karak". Las pruebas de `cronica-ui.test.ts` usan la misma partida (2 años).
+
+### REV6-17 · "Leer la crónica" siempre en el resumen · P3 · S
+- Mostrar "📖 Leer la crónica" en el resumen al volver aunque no haya hechos notables nuevos (y abrir en Relato, en el marcador).
+- **CA:** Playwright: recargar una partida sin hechos nuevos muestra el enlace, y tocarlo abre el lector.
+- ✅ **Hecho (2026-12-18).** "📖 Leer la crónica" va siempre en el resumen al volver (no depende de que lleguen hechos) y abre el Relato en el marcador (`openCronica({ atMark })`).
+
+### VISTA-01 · Deuda de vista: que los 27 descubrimientos se vean · fase 6e · L
+- Cimiento 19 (`docs/cimientos.md`) y sección "Descubrimientos que se ven" de `docs/diseno.md`. Hoy 21 de 27 no se ven (14 son porcentajes invisibles, 5 solo cuentan para un medidor o abren otros saberes, 2 tienen efecto sin nada visible).
+- Orden: (1) campo `seVe` en cada descubrimiento con su prueba, para medir la deuda; (2) herramientas en la mano según lo que se sabe y pose de cargar; (3) brasa dormida y muescas de cuenta como primeras mecánicas; (4) escena de primera vez y "Libro de inventos" en el panel Saber.
+- **CA:** una prueba de vitest cuenta los descubrimientos sin `seVe` justificado y falla si sube; la cuenta baja a 0 al cerrar la fase 6e.

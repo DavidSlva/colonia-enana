@@ -11,7 +11,7 @@ import { formatDate, dateOf, TICKS_PER_DAY } from "../core/calendar";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
 import { DEFAULT_AUTOPAUSE, cardPauses, decidePause, type AutoPauseSettings } from "../core/autopause";
 import {
-  eventsOf, goalsView, hitosView, chronicleOf, colonyMetrics, METAS, storiesOf, beliefOf, traditionView, pantheonView, loreOf,
+  eventsOf, goalsView, hitosView, colonyMetrics, METAS, storiesOf, beliefOf, traditionView, pantheonView, loreOf,
 } from "../core/events";
 import {
   registerSystems, prioritiesOf, isDrafted, currentTaskLabel, unreachableLevels, foodLowForHunt, Beast, systemsState, JOB_FORAGE,
@@ -21,9 +21,9 @@ import {
   BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
   FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
-  type UICard, type GrowthInfo, type ChronicleLine, type WorldMsg, type ClanMembers,
+  type UICard, type GrowthInfo, type WorldMsg, type ClanMembers,
 } from "../core/protocol";
-import { gravesOf, graveOf, deathEntries } from "./graves";
+import { gravesOf, graveOf } from "./graves";
 import {
   newWorldChoice, generateWorld, evaluateSite, siteAt, canSettle, worldOf, worldViewOf, evaluateCellOf, type World, type WorldView,
 } from "../core/world";
@@ -32,7 +32,8 @@ import { MATERIAL_DEFS } from "../core/materials";
 import { climateOf, pctOfPermille } from "../core/systems/clima";
 import { spoilageOf } from "../core/systems/lugar";
 import { FARM_WATER_RADIUS, FARM_YIELD, FARM_PERIOD, FUNGUS_FOOD, FUNGUS_FOOD_FROZEN, FUEL_PER_DIG } from "../core/systems/tuning";
-import { waterNear, farmTilePct } from "../core/systems/farms";
+import { wetNear, farmTilePct } from "../core/systems/farms";
+import { aguaOf } from "../core/systems/agua";
 import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
 import { TILE_INFO } from "../core/map";
@@ -46,7 +47,7 @@ import { crisisOptionNotes } from "./crisis-notes";
 import { erasOf } from "../core/eras";
 import type { CronicaApi } from "../core/cronica/api";
 import { cronicaOf } from "../core/cronica";
-import { answerCronica, legacyCronica, type LegacyLine } from "./cronica-data";
+import { answerCronica } from "./cronica-data";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -107,6 +108,7 @@ function start(s: Sim): void {
   pf = p;
   cavernReps = null;
   farmWaterKey = "";
+  waterStateKey = "";
   ff = null;
   idleSince.clear();
   doneSeen = eventsOf(s)?.state.done.length ?? 0;
@@ -227,14 +229,22 @@ function snapshot(): void {
   }
   // LUGAR-01: dónde rinde entero un huerto, solo con 🌱 elegida y donde la falta de agua importa.
   const wantWater = farmWaterOn && climateOf(sim).dryFarmPct < 100;
-  const fwKey = wantWater ? `${z}|${m.version}` : "-";
+  const aq = aguaOf(sim);
+  const fwKey = wantWater ? `${z}|${m.version}|${aq?.version ?? 0}` : "-";
   if (fwKey !== farmWaterKey) {
     farmWaterKey = fwKey;
     snap.farmWater = wantWater ? farmWaterMask(z) : new Uint8Array(0);
   }
+  // Fase 6b: estado de cada casilla de agua del nivel (llena, baja, seca), solo cuando cambia.
+  const wsKey = aq ? `${z}|${aq.version}|${m.waterSeq}` : "-";
+  if (wsKey !== waterStateKey) {
+    waterStateKey = wsKey;
+    snap.waterState = aq ? aq.levelStates(z) : new Uint8Array(0);
+  }
   post(snap, [
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
     snap.fauna!.buffer, snap.hearths!.buffer, ...(snap.mats ? [snap.mats.buffer] : []), ...(snap.farmWater ? [snap.farmWater.buffer] : []),
+    ...(snap.waterState ? [snap.waterState.buffer] : []),
   ]);
   dirty = false;
   lastSnap = performance.now();
@@ -470,10 +480,6 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         if (g) post(g);
       } else if (msg.what === "candidates") {
         if (typeof msg.line === "string") post({ type: "candidates", line: msg.line, list: candidatesOf(sim, msg.line) });
-      } else {
-        // El panel viejo (antes de la fase 6): las mismas líneas que usa la crónica de respaldo.
-        const entries: ChronicleLine[] = legacyLines().map(({ persons: _p, kind: _k, ...l }) => l);
-        post({ type: "chronicle", entries: entries.slice(-120).reverse() });
       }
       break;
     case "discard_goal":
@@ -537,6 +543,16 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
     case "hearth":
       if (!sim || ![msg.x, msg.y, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x, msg.y, msg.z)) break;
       sim.apply({ type: "hearth", x: msg.x, y: msg.y, z: msg.z, remove: !!msg.remove });
+      afterCommand();
+      break;
+    case "fish":
+      if (!sim || ![msg.x, msg.y, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x, msg.y, msg.z)) break;
+      sim.apply({ type: "fish", x: msg.x, y: msg.y, z: msg.z, on: !!msg.on });
+      afterCommand();
+      break;
+    case "water_path":
+      if (!sim) break;
+      sim.apply({ type: "water_path" });
       afterCommand();
       break;
     case "inquiry_assign": {
@@ -690,6 +706,7 @@ function slowInfo(): SlowInfo {
     deep: deepInfo(),
     danger: dangerInfo(),
     visitors: visitorCamps(),
+    thirst: aguaOf(s)?.thirstView() ?? null,
   };
 }
 
@@ -754,11 +771,14 @@ function visitorCamps(): VisitorCamp[] {
 let farmWaterOn = false;
 /** Nivel y versión del mapa de la última máscara de agua enviada ("-" = sin máscara). */
 let farmWaterKey = "";
+/** Nivel y versiones del último estado del agua enviado (fase 6b). */
+let waterStateKey = "";
 
 /** Casillas del nivel z con agua a FARM_WATER_RADIUS o menos (farm-water.ts, la misma regla que farms.ts waterNear). */
 function farmWaterMask(z: number): Uint8Array {
   const m = sim!.map;
-  return waterMask(m.tiles, m.w, m.h, z, FARM_WATER_RADIUS);
+  const aq = aguaOf(sim!);
+  return waterMask(m.tiles, m.w, m.h, z, FARM_WATER_RADIUS, aq ? aq.levelStates(z) : undefined);
 }
 
 const DIG_BASE = TILE_INFO[Tile.Rock].digTime;
@@ -799,7 +819,26 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
     type: "tile", x, y, z, tile: t, kind: TILE_INFO[t]?.name ?? "", mat: named ? def.name : "", desc: named ? def.desc : "", dig, gives,
   };
   if (t === Tile.Farm || (t === Tile.Open && !m.marks[i])) out.farm = farmInfo(i, t === Tile.Farm);
+  // Fase 6b: la cuenca del agua (estado, peces, puesto), y el aviso de la roca pegada al agua.
+  const aq = aguaOf(s);
+  if (t === Tile.Water && aq) {
+    const w = aq.info(i);
+    if (w) out.water = w;
+  } else if (dig && besideWater(m, i)) out.besideWater = true;
   return out;
+}
+
+/** ¿La casilla i toca agua (4 vecinos del nivel, arriba o abajo)? */
+function besideWater(m: Sim["map"], i: number): boolean {
+  const w = m.w;
+  const plane = w * m.h;
+  const x = i % w;
+  const y = Math.floor((i % plane) / w);
+  const W: number = Tile.Water;
+  return (
+    (x > 0 && m.tiles[i - 1] === W) || (x < w - 1 && m.tiles[i + 1] === W) || (y > 0 && m.tiles[i - w] === W) || (y < m.h - 1 && m.tiles[i + w] === W) ||
+    (i >= plane && m.tiles[i - plane] === W) || (i + plane < m.size && m.tiles[i + plane] === W)
+  );
 }
 
 /** Cuánto rinde (o rendiría) un huerto en la casilla i: hoy, entero y en el año (LUGAR-02). */
@@ -808,7 +847,7 @@ function farmInfo(i: number, planted: boolean): NonNullable<TileMsg["farm"]> {
   const c = climateOf(s);
   const season = dateOf(s.tick).season;
   const surface = i < s.map.w * s.map.h;
-  const water = waterNear(s.map, i);
+  const water = wetNear(s, i);
   const full = (FARM_YIELD * TICKS_PER_DAY) / FARM_PERIOD;
   const every = surface ? c.farmSurfaceEvery[season] ?? 1 : 1;
   const waterK = water ? 1 : c.dryFarmPct / 100;
@@ -1150,54 +1189,13 @@ function kinAgents(card: PersonCard): Record<number, number> {
   return out;
 }
 
-/** Nacimientos en la colonia como líneas de la crónica: "Nació Runa Musgo, hija de … (2.ª generación)". */
-function birthEntries(): LegacyLine[] {
-  const p = sim?.people;
-  if (!(p instanceof People)) return [];
-  const names = sim!.names;
-  const out: LegacyLine[] = [];
-  for (let k = 0; k < p.count; k++) {
-    const m = p.mother[k] - 1, f = p.father[k] - 1;
-    if (m < 0 || !names[k]) continue;
-    const fem = p.sex[k] === 0;
-    const parents = [m, f].filter((q) => q >= 0).map((q) => names[q] ?? "?");
-    out.push({
-      tick: p.born[k],
-      text: `👶 Nació ${names[k]}, ${fem ? "hija" : "hijo"} de ${parents.join(" y ")}. Generación ${p.gen[k]} del clan.`,
-      importance: 2,
-      names: [names[k], ...parents],
-      persons: [k, ...[m, f].filter((q) => q >= 0)],
-    });
-  }
-  return out;
-}
-
-// --- Crónica (fase 6): el núcleo de src/core/cronica o, si la partida no lo tiene, la de respaldo ---
+// --- Crónica (fase 6): la de src/core/cronica (registerSystems la instala siempre; AUD6-04) ---
 
 let cronica: CronicaApi | null = null;
-/** Líneas de antes de la fase 6 (director, nacimientos y difuntos), en orden, con las personas que nombran. */
-function legacyLines(): LegacyLine[] {
-  if (!sim) return [];
-  const out: LegacyLine[] = chronicleOf(sim).map((c) => ({ tick: c.t, text: c.x, importance: c.i, names: [], persons: [...c.p] }));
-  // Los nacimientos no pasan por la crónica del núcleo: se arman aquí con el linaje (F3-VIDA-04).
-  out.push(...birthEntries());
-  // Las muertes tampoco: salen del registro de difuntos, con su causa de fondo (REV3-03).
-  out.push(...deathEntries(sim).map((l) => ({ ...l, persons: l.grave !== undefined ? [l.grave] : [] })));
-  const names = sim.names;
-  for (const l of out) if (!l.names.length) l.names = l.persons.map((p) => names[p] ?? "").filter(Boolean);
-  return out.sort((x, y) => x.tick - y.tick);
-}
 function cronicaApi(): CronicaApi | null {
   if (!sim) return null;
-  if (!cronica) {
-    const s = sim;
-    cronica = coreCronica(s) ?? legacyCronica(legacyLines, (p) => s.names[p] ?? "");
-  }
+  if (!cronica) cronica = cronicaOf(sim) ?? null;
   return cronica;
-}
-/** El núcleo de la crónica de la partida (lo instala registerSystems; una partida vieja arranca desde lo de antes). */
-function coreCronica(s: Sim): CronicaApi | null {
-  return cronicaOf(s) ?? null;
 }
 
 // --- Mundo (fase 4: MUNDO-01/02/03) ---

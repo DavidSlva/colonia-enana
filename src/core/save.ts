@@ -41,6 +41,8 @@ export const MIN_SAVE_VERSION = 3;
 
 /** Mensaje para el jugador cuando una partida no se puede leer (REV-P2: nada de "Unterminated string in JSON…"). */
 export const DAMAGED_SAVE = "El archivo está dañado o incompleto.";
+/** Mensaje para una partida guardada con una versión más nueva del juego (un bloque de un formato que esta no conoce). */
+export const NEWER_SAVE = "Esta partida se guardó con una versión más nueva del juego. Recarga la página para actualizar.";
 
 /**
  * Error al cargar una partida: `message` es una frase simple para mostrar tal cual en la pantalla; el detalle

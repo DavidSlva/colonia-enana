@@ -26,7 +26,8 @@
 import type { Sim } from "../sim";
 import { People, DEATH_CAUSES } from "../people/people";
 import { RelKind } from "../people/data";
-import { TICKS_PER_DAY } from "../calendar";
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
+import { LoadError, NEWER_SAVE } from "../save";
 import { eventsOf, chronicleOf } from "../events";
 import { TEMPLATES } from "../events/director";
 import { METAS } from "../events/goals";
@@ -34,7 +35,7 @@ import { loreOf } from "../lore";
 import { erasOf } from "../eras";
 import { ERAS_DEF } from "../../content/eras";
 import { CRONICA_BLOB, HechoTipo, type BiografiaView, type CapituloView, type ConsultaHechos, type CronicaApi, type Hecho, type HechoView, type LenguaApi, type MitoView, type RelatoView } from "./api";
-import { HechoStore, type StoreBlob } from "./store";
+import { HechoStore, NONE, STORE_FORMAT, type StoreBlob } from "./store";
 import { Lector } from "./texto";
 
 export { HechoStore } from "./store";
@@ -91,8 +92,25 @@ function lenguaId(l: LenguaApi): number {
   return id;
 }
 
+/** Años en que una plantilla que se repite baja un punto de importancia (AUD6-03). */
+export const REPEAT_YEARS = 5;
+/** Clave de plantilla de un hecho de carta, texto libre o espíritu (sin las respuestas elegidas), o null. */
+function templateKey(k: HechoTipo, s: string | undefined, s2: string | undefined, n: number | undefined): string | null {
+  if (k === HechoTipo.Carta) return s && n === undefined ? `c|${s}` : null;
+  if (k === HechoTipo.Otro) return s ? `o|${s}` : null;
+  if (k === HechoTipo.Espiritu) return s2 ? `e|${s2}` : null;
+  return null;
+}
+
 export class Cronica implements CronicaApi {
   private ver = 1;
+  /** Versión de lo notable (AUD6-12): sube con hechos de importancia 2 o 3 y con la tradición o la lengua. */
+  private nver = 1;
+  /**
+   * Por plantilla: la importancia de base (la mayor vista) y el último tick en que entró con ella (AUD6-03). Derivado
+   * del registro: se rehace al cargar, así que guardar y seguir da lo mismo.
+   */
+  private reps = new Map<string, { base: number; t: number }>();
   /** Personas con algún hecho notable (2 o 3): bit por PersonId. Derivado: se rehace al cargar. */
   private notable = new Uint8Array(64);
   private lector: Lector;
@@ -103,7 +121,18 @@ export class Cronica implements CronicaApi {
     readonly store: HechoStore,
     readonly w: Watch,
   ) {
-    for (let r = 0; r < store.len; r++) if (store.i[r] >= 2) this.markNotable(store.a[r], store.b[r]);
+    for (let r = 0; r < store.len; r++) {
+      if (store.i[r] >= 2) this.markNotable(store.a[r], store.b[r]);
+      const key = templateKey(store.k[r], store.getStr(store.s[r]), store.getStr(store.s2[r]), store.n[r] === NONE ? undefined : store.n[r]);
+      if (key) {
+        const e = this.reps.get(key);
+        if (!e) this.reps.set(key, { base: store.i[r], t: store.t[r] });
+        else if (store.i[r] > e.base) {
+          e.base = store.i[r];
+          e.t = store.t[r];
+        } else if (store.i[r] === e.base) e.t = store.t[r];
+      }
+    }
     this.lector = new Lector(sim, store, () => lenguaOfSim(sim));
   }
 
@@ -132,13 +161,15 @@ export class Cronica implements CronicaApi {
   // ------------------------------------------------------------------ registrar
 
   /**
-   * Agrega un hecho. Puede SUBIR la importancia según el contexto (nunca bajarla): en una colonia chica cada vida
-   * cuenta; el primer nacimiento y cada generación nueva son notables; una muerte violenta de alguien notable, más.
+   * Agrega un hecho. Puede SUBIR la importancia según el contexto: en una colonia chica cada vida cuenta; el primer
+   * nacimiento y cada generación nueva son notables; una muerte violenta de alguien notable, más. Y la BAJA un punto
+   * cuando la misma plantilla ya entró con su importancia hace menos de REPEAT_YEARS años (AUD6-03); la respuesta a una
+   * carta lleva la de su carta.
    */
   record(h: Hecho): void {
     const sim = this.sim;
     if (h.t === undefined || h.t === null) h = { ...h, t: sim.tick };
-    let i = h.i;
+    let i: number = h.i;
     const small = sim.agents.alive <= SMALL_COLONY;
     const pe = this.people;
     switch (h.k) {
@@ -166,9 +197,28 @@ export class Cronica implements CronicaApi {
         if (small && h.a !== undefined) i = Math.max(i, 2) as 2;
         break;
     }
-    if (i !== h.i) h = { ...h, i: i as 1 | 2 | 3 };
+    // La misma plantilla otra vez en pocos años (el vigésimo derrumbe): un punto menos; la primera conserva la suya.
+    const key = templateKey(h.k, h.s, h.s2, h.n);
+    if (key) {
+      const e = this.reps.get(key);
+      if (e && i <= e.base && i > 1 && h.t - e.t < REPEAT_YEARS * TICKS_PER_YEAR) i = Math.min(i, e.base - 1);
+      else if (!e || i >= e.base) this.reps.set(key, { base: Math.max(i, e?.base ?? 0), t: h.t });
+    }
+    // La respuesta a una carta va con la importancia de su carta.
+    if (h.k === HechoTipo.Carta && h.n !== undefined && h.s) {
+      const st = this.store;
+      for (let r = st.len - 1; r >= 0 && h.t - st.t[r] <= 4 * TICKS_PER_DAY; r--)
+        if (st.k[r] === HechoTipo.Carta && st.n[r] === NONE && st.getStr(st.s[r]) === h.s) {
+          i = st.i[r];
+          break;
+        }
+    }
+    if (i !== h.i) h = { ...h, i: Math.max(1, i) as 1 | 2 | 3 };
     this.store.push(h);
-    if (h.i >= 2) this.markNotable(h.a ?? -1, h.b ?? -1);
+    if (h.i >= 2) {
+      this.markNotable(h.a ?? -1, h.b ?? -1);
+      this.nver++;
+    }
     this.ver++;
     if (this.store.needsCompaction()) this.store.compact(sim.tick);
   }
@@ -259,9 +309,16 @@ export class Cronica implements CronicaApi {
     if (sig !== this.sig) {
       this.sig = sig;
       this.ver++;
+      this.nver++;
     }
-    this.lector.setVersion(this.ver, this.store.rev);
+    this.lector.setVersion(this.ver, this.store.rev, this.sig);
     return this.ver;
+  }
+
+  /** Sube con lo notable, la tradición, la lengua o el año (para el sondeo del lector: AUD6-12). */
+  notableVersion(): number {
+    this.version();
+    return this.nver * 4096 + Math.floor(this.sim.tick / TICKS_PER_YEAR);
   }
 
   serialize(): ArrayBuffer {
@@ -348,6 +405,8 @@ export function parseCronicaBlob(buf: ArrayBuffer): { w: Watch; store: HechoStor
   } catch {
     throw new Error("Bloque de la crónica dañado.");
   }
+  if (o && typeof o.f === "number" && o.f > CRONICA_FORMAT) throw new LoadError(NEWER_SAVE, `crónica: formato ${o.f}, este usa el ${CRONICA_FORMAT}`);
+  if (o?.h && typeof o.h.f === "number" && o.h.f > STORE_FORMAT) throw new LoadError(NEWER_SAVE, `crónica: registro ${o.h.f}`);
   if (!o || o.f !== CRONICA_FORMAT || !o.h || !o.w) throw new Error(`Bloque de la crónica de otro formato (${String(o?.f)}).`);
   return { w: { ...newWatch(), ...o.w }, store: HechoStore.fromBlob(o.h) };
 }

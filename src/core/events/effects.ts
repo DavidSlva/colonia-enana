@@ -190,6 +190,7 @@ export function applyEffect(ctx: EventsCtx, e: Efecto, run: EffectRun): void {
         sim.cronica?.record({ t: sim.tick, k: HechoTipo.Llegada, i: 1, a: sim.names.length - 1, s: origin?.clan });
       }
       run.vars.cantidad = String(spots.length);
+      run.vars.llegaron = spots.length === 1 ? "Llegó uno" : `Llegaron ${spots.length}`;
       if (origin) run.vars.clan = origin.clan;
       ctx.metrics.refresh(true);
       break;

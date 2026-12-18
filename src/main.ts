@@ -16,18 +16,18 @@ import {
   esc, shortDate, renderGoals, renderGoalDetail, renderPendingButton, renderPendingList, renderHitos, renderGuide,
 } from "./client/colony-ui";
 import {
-  indiceHtml, relatoHtml, registroHtml, mitosHtml, biografiaHtml, consultaDe, juntarPagina, mismoFiltro, parseMarcador, firstVisible, resumenLineas,
+  indiceHtml, relatoHtml, registroHtml, mitosHtml, biografiaHtml, consultaDe, juntarPagina, mismoFiltro, parseMarcador, firstVisible, resumenLineas, refFromTap,
   FILTRO_INICIAL, type FiltroRegistro, type Marcador,
 } from "./client/cronica-ui";
 import type { CronicaMsg, CronicaReq } from "./core/protocol";
-import type { CapituloView, ConsultaHechos, CronicaApi, HechoView, MitoView, RelatoView } from "./core/cronica/api";
+import type { CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./core/cronica/api";
 import type { EventCard } from "./core/people/api";
 import { formatDate, dateOf, SEASONS, TICKS_PER_DAY } from "./core/calendar";
 import { DEFAULT_AUTOPAUSE, type AutoPauseSettings } from "./core/autopause";
 import { Renderer, type Selection, FAR_TILE } from "./client/render";
 import { attachInput, type Tool, type Rect } from "./client/input";
 import { type Camera, clampRect, screenToTile, snapTile, snapZoom } from "./client/camera";
-import { Sheet, renderColonistList, renderPriorities, renderCard } from "./client/people-ui";
+import { Sheet, renderColonistList, renderPriorities, renderCard, type Tab } from "./client/people-ui";
 import {
   readSave, writeSave, clearSave, persistStorage, downloadFile, pickFile, backupSave, readBackup, lastSavedAt, type Backup,
 } from "./client/storage";
@@ -115,6 +115,10 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     snap = m;
     booting = false;
     if (m.world !== undefined) lastWorld = m.world;
+    if (m.waterState) {
+      waterState = m.waterState.length ? m.waterState : null;
+      waterStateZ = m.z;
+    }
     if (m.farmWater) {
       farmWater = m.farmWater.length ? m.farmWater : null;
       farmWaterZ = m.z;
@@ -497,12 +501,27 @@ const sheet = new Sheet({
   },
 });
 
+/** Dónde se leía la crónica (pestaña, capítulo, párrafo y desplazamiento), para volver a ese punto (REV6-13). */
+interface ReaderSpot {
+  tab: "relato" | "registro" | "leyendas";
+  chapter: number | null;
+  para: number;
+  top: number;
+}
+/** Ficha abierta desde el lector: al cerrarla se vuelve a él (REV6-13). */
+let returnFromSheet: ReaderSpot | null = null;
+
 function select(agent: number | null): void {
+  // REV6-13: la ficha abierta desde el lector vuelve a él al cerrarse (aunque se haya pasado a un pariente).
+  const back = agent === null ? returnFromSheet : null;
+  if (agent === null) returnFromSheet = null;
   selected = agent;
   setOrderMode(false);
   send({ type: "inspect", agent });
-  if (agent === null) sheet.close();
-  else {
+  if (agent === null) {
+    sheet.close();
+    if (back) backToReader(back);
+  } else {
     sheet.open();
     keepVisible(agent);
     hintMoment("abrio_ficha");
@@ -519,12 +538,13 @@ function onPerson(m: PersonMsg): void {
   updateHint();
 }
 
-function openPerson(person: number): void {
+function openPerson(person: number, tab?: Tab): void {
   const c = colonists.find((k) => k.person === person);
   if (!c) return toast("Esa persona no está en la colonia.");
   closeDialogs();
   setTool("select");
   select(c.agent);
+  if (tab) sheet.showTab(tab);
   centerOn(c.agent);
 }
 
@@ -714,6 +734,9 @@ function openVisitor(v: VisitorCamp): void {
 /** LUGAR-01: casillas del nivel visible con agua cerca (mientras 🌱 está elegida y el lugar tiene huertos secos). */
 let farmWater: Uint8Array | null = null;
 let farmWaterZ = -1;
+/** Fase 6b: estado del agua del nivel visible (llena, baja, seca), del worker cuando cambia. */
+let waterState: Uint8Array | null = null;
+let waterStateZ = -1;
 /** MAPA-02 y LUGAR-02: tocar una casilla con 👆 Elegir abre su tarjeta (el worker dice qué es y qué da). */
 let tileAsked: { x: number; y: number; z: number } | null = null;
 function tileInfo(i: number): void {
@@ -731,6 +754,14 @@ function onTileInfo(t: TileMsg): void {
   thing = { kind: "tile", x: t.x, y: t.y, z: t.z };
   thingKey = "";
   thingBody.innerHTML = tileCardHtml(t);
+  // Fase 6b: "Pescar aquí" / "Dejar de pescar aquí" en la tarjeta del agua.
+  thingBody.querySelector<HTMLButtonElement>('[data-act="fish"]')?.addEventListener("click", (e) => {
+    const on = (e.currentTarget as HTMLButtonElement).dataset.on === "1";
+    send({ type: "fish", x: t.x, y: t.y, z: t.z, on });
+    feedback.emit("ui.tap", {});
+    toast(on ? "🎣 Puesto de pesca: se pesca cuando falta comida." : "Se quitó el puesto de pesca.");
+    dlgThing.close();
+  });
   dlgThing.showModal();
   needsDraw = true;
 }
@@ -894,6 +925,11 @@ function onPendingTap(it: PendingItem): void {
       break;
     case "era":
       openEra();
+      break;
+    case "water_path":
+      send({ type: "water_path" });
+      feedback.emit("ui.tap", {});
+      toast("⛏ Se marcó el camino más corto hasta el agua: mientras lo caven, nadie muere de sed.");
       break;
   }
 }
@@ -1116,6 +1152,7 @@ function frame(now: number): void {
       selected, orderMode, time: now, shakeX: feedback.shake.x, shakeY: feedback.shake.y,
       animal: thing?.kind === "animal" ? thing.id : null, hearthTool: tool === "hearth",
       farmWater: tool === "farm" && farmWaterZ === viewZ ? farmWater : null,
+      waterState: waterStateZ === viewZ ? waterState : null,
       visitors: viewZ === 0 ? slow?.visitors : null,
     });
     fx.drawCanvas2D(renderer.ctx, viewZ, renderer.toScreen, cam.tile);
@@ -1223,6 +1260,8 @@ const summaryBody = $("summary-body");
 const summaryGo = $<HTMLButtonElement>("summary-go");
 function showIntro(kind: "new" | "resume", s: Snapshot): void {
   pendingIntro = null;
+  // Una partida guardada sin nadie vivo abre en su fin ("Lo que se contará"), no en el resumen al volver.
+  if (kind === "resume" && s.alive === 0 && chapterDlg.open) return;
   const d = dateOf(s.tick);
   if (kind === "new") {
     const b = backupToShow;
@@ -1251,11 +1290,17 @@ function showIntro(kind: "new" | "resume", s: Snapshot): void {
       `<h2>${esc(formatDate(s.tick))}</h2>` +
       `<p class="sum-stats">👥 ${s.alive} · 🍄 ${Math.floor(s.stock.food)} · 🪨 ${Math.floor(s.stock.stone)} · ✨ ${Math.floor(s.stock.ore)}</p>` +
       `<h4 id="sum-last-h">Lo último</h4><ul class="sum-list" id="sum-last">${s.log.slice(0, 3).map((l) => `<li>${esc(l)}</li>`).join("") || "<li>Nada nuevo.</li>"}</ul>` +
+      // REV6-17: "Leer la crónica" siempre, aunque no haya hechos nuevos (abre el relato donde quedó el marcador).
+      `<p class="sum-more"><button class="link" id="sum-read">📖 Leer la crónica</button></p>` +
       (pend || crisis ? `<h4>Pendiente</h4><ul class="sum-list">${crisis}${pend}</ul>` : "");
     summaryGo.textContent = "Seguir";
-    // Fase 6: lo notable de la crónica desde la última vez que se vio la partida (si la crónica lo tiene).
+    $("sum-read").addEventListener("click", () => {
+      summary.close(); // la partida sigue en pausa mientras se lee
+      openCronica({ tab: "relato", atMark: true });
+    });
+    // Fase 6: lo más significativo desde la última vez que se vio la partida (selección del núcleo, REV6-05).
     const seen = lastSeenTick(s.seed);
-    sendCronica({ type: "cronica", q: { minImportance: 2, limit: 3, order: "nuevos", ...(seen !== null ? { fromTick: seen + 1 } : {}) }, tag: "resumen" });
+    sendCronica({ type: "cronica", q: { seleccion: "resumen", limit: 3, ...(seen !== null ? { fromTick: seen + 1 } : {}) }, tag: "resumen" });
   }
   closeDialogs();
   summary.showModal();
@@ -1394,7 +1439,8 @@ function showChapterEnd(s: Snapshot): void {
   // REV4-12: la lista de difuntos de toda la partida (llega por "graves" y vuelve a dibujar el resumen).
   send({ type: "query", what: "graves" });
   // Fase 6: lo más grande de la crónica, para contar "lo que se recordará" (llega por "cronica", tag "fin").
-  sendCronica({ type: "cronica", q: { minImportance: 3, limit: 4, order: "cronologico" }, tag: "fin" });
+  // REV6-05: la fundación, lo más pesado del medio y lo que terminó la partida (la selección del núcleo).
+  sendCronica({ type: "cronica", q: { seleccion: "fin", limit: 4 }, tag: "fin" });
   closeDialogs();
   chapterDlg.showModal();
 }
@@ -1688,7 +1734,8 @@ function openGrave(person: number): void {
   gravePerson = person;
   $("info-title").textContent = INFO_TITLE.grave;
   infoBody.innerHTML = `<div id="grave-main"><p class="empty">Cargando…</p></div><h4 class="bio-h">Su vida</h4><div id="grave-bio"><p class="empty">Cargando su historia…</p></div>`;
-  send({ type: "query", what: "grave", person });
+  // Con la crónica de ejemplo, la persona no es de la partida en curso: solo su vida (sin lápida del juego).
+  if (!DEMO_CRONICA) send({ type: "query", what: "grave", person });
   sendCronica({ type: "biografia", person });
   if (dlgInfo.open) dlgInfo.close(); // vuelve a abrirse arriba de todo
   dlgInfo.showModal();
@@ -1696,8 +1743,11 @@ function openGrave(person: number): void {
 }
 // En una lápida: un difunto abre su lápida; un pariente vivo, su ficha; las referencias de su vida, lo suyo.
 infoBody.addEventListener("click", (e) => {
+  if (infoKind !== "grave") return;
+  const ref = refFromTap(infoBody, e); // REV6-12: área de 44 px, la más cercana
+  if (ref) return onRefTap(ref);
   const t = (e.target as HTMLElement).closest<HTMLElement>("[data-grave],[data-agent],[data-ref],[data-bio-registro]");
-  if (!t || infoKind !== "grave") return;
+  if (!t) return;
   if (t.dataset.ref !== undefined || t.dataset.bioRegistro !== undefined) return onRefTap(t);
   if (t.dataset.grave !== undefined) return openGrave(Number(t.dataset.grave));
   const agent = Number(t.dataset.agent);
@@ -2609,27 +2659,27 @@ $("era-moment-see").addEventListener("click", () => {
 
 // --- Fase 6: la crónica como relato (src/client/cronica-ui.ts; decisión "Interfaz de la fase 6: leer la historia") ---
 /**
- * `?demo=cronica`: datos de ejemplo (cronica-fixtures.ts, import aparte) que responden en la pantalla lo mismo que el
- * worker; los pedidos de la crónica no van al worker.
+ * `?demo=cronica` (REV6-16): la crónica de una partida de ejemplo REAL (cronica-fixtures.ts), jugada y respondida en un
+ * worker aparte (fuera del bundle principal). Los pedidos de la crónica no van al worker del juego, y el lector dice
+ * que es un ejemplo. En la consola, demoFin() muestra el fin de la partida con lo que se contaría.
  */
 const DEMO_CRONICA = new URLSearchParams(location.search).get("demo") === "cronica";
-let demoCron: { api: CronicaApi; answer: (api: CronicaApi, m: CronicaReq) => CronicaMsg | null; dead: (person: number) => boolean } | null = null;
-const demoCronReady = DEMO_CRONICA
-  ? import("./client/cronica-fixtures").then((f) => {
-      // En la consola: demoFin() muestra el fin de la partida con "Leer la historia de la colonia".
-      (window as unknown as { demoFin: () => void }).demoFin = () => snap && showChapterEnd(snap);
-      demoCron = {
-        api: f.demoCronica(), answer: f.answerCronica as (api: CronicaApi, m: CronicaReq) => CronicaMsg | null,
-        dead: (p) => !!f.DEMO_PEOPLE.find((x) => x.id === p)?.dead,
-      };
-    })
-  : null;
+const demoWorker = DEMO_CRONICA ? new Worker(new URL("./client/cronica-demo.worker.ts", import.meta.url), { type: "module" }) : null;
+if (demoWorker) {
+  demoWorker.onmessage = (e: MessageEvent<CronicaMsg | { type: "demo"; seed: number; years: number; ms: number }>) => {
+    const m = e.data;
+    if (m.type === "demo") {
+      console.info(`Crónica de ejemplo: partida real de ${m.years} años (semilla ${m.seed}), jugada en ${m.ms} ms.`);
+      return;
+    }
+    onCronica(m);
+  };
+  (window as unknown as { demoFin: () => void }).demoFin = () => snap && showChapterEnd(snap);
+  document.querySelector("#dlg-cronica .panel-head h2")!.innerHTML = `📖 Crónica <small class="rd-demo">de ejemplo</small>`;
+}
 function sendCronica(m: CronicaReq): void {
-  if (!demoCronReady) return send(m);
-  void demoCronReady.then(() => {
-    const r = demoCron && demoCron.answer(demoCron.api, m);
-    if (r) setTimeout(() => onCronica(r), 0);
-  });
+  if (demoWorker) return demoWorker.postMessage(m);
+  send(m);
 }
 
 const dlgCronica = $<HTMLDialogElement>("dlg-cronica");
@@ -2725,8 +2775,12 @@ $("rd-paper").addEventListener("click", () => {
   applyReadPrefs();
 });
 
-/** Abre el lector. Por defecto, donde quedó; `fromStart` va al índice (fin de la partida); `tab` elige la pestaña. */
-function openCronica(o: { tab?: ReaderTab; fromStart?: boolean; person?: { id: number; name: string } } = {}): void {
+/**
+ * Abre el lector. Por defecto, donde quedó; `fromStart` va al índice (fin de la partida); `tab` elige la pestaña;
+ * `atMark` abre el capítulo del marcador en su párrafo (resumen al volver, REV6-17).
+ */
+function openCronica(o: { tab?: ReaderTab; fromStart?: boolean; atMark?: boolean; person?: { id: number; name: string } } = {}): void {
+  returnFromSheet = null;
   if (reader.seed !== gameSeed()) {
     // Otra partida: se olvida lo que se estaba leyendo (el marcador guardado es por partida).
     Object.assign(reader, { chapter: null, chapters: [], view: null, relatoV: undefined, reg: null, regTotal: 0, myths: null, mythsV: undefined, filter: { ...FILTRO_INICIAL } });
@@ -2740,7 +2794,37 @@ function openCronica(o: { tab?: ReaderTab; fromStart?: boolean; person?: { id: n
   }
   hideGloss();
   if (!dlgCronica.open) dlgCronica.showModal();
+  const mark = o.atMark && reader.tab === "relato" ? loadMark() : null;
+  if (mark) return goChapter(mark.chapter, mark.para);
   showReaderTab(true);
+}
+
+/**
+ * REV6-13: el lector se cierra para mostrar la ficha (que vive sobre el mapa), recordando dónde se leía; al cerrar la
+ * ficha vuelve al lector en el mismo punto (párrafo del capítulo, o desplazamiento del registro y las leyendas).
+ */
+function readerSpot(): ReaderSpot {
+  const inChapter = reader.tab === "relato" && reader.chapter !== null && !!reader.view;
+  return { tab: reader.tab, chapter: reader.chapter, para: inChapter ? currentPara() : -1, top: cronBody.scrollTop };
+}
+function backToReader(spot: ReaderSpot): void {
+  reader.tab = spot.tab;
+  if (spot.tab === "relato" && spot.chapter !== null && spot.para >= 0) {
+    if (!dlgCronica.open) dlgCronica.showModal();
+    hideGloss();
+    // El capítulo está en memoria: se dibuja ya en su párrafo (y el pedido solo lo refresca si cambió).
+    reader.chapter = spot.chapter;
+    setReaderTabs();
+    drawRelato(true);
+    // Mismo texto: el mismo desplazamiento exacto; si el capítulo cambió de largo, al menos el mismo párrafo.
+    cronBody.scrollTop = spot.top;
+    if (currentPara() !== spot.para) scrollToPara(spot.para, false);
+    reader.jumpPara = -1;
+    sendCronica({ type: "relato", chapter: spot.chapter, v: reader.relatoV });
+    return;
+  }
+  openCronica();
+  cronBody.scrollTop = spot.top;
 }
 function setReaderTabs(): void {
   dlgCronica.querySelectorAll<HTMLElement>("[data-rtab]").forEach((b) => {
@@ -2877,6 +2961,8 @@ setInterval(() => {
 }, 4000);
 
 dlgCronica.addEventListener("click", (e) => {
+  const ref = refFromTap(cronBody, e); // REV6-12: área de 44 px, la más cercana al toque
+  if (ref) return onRefTap(ref);
   const t = (e.target as HTMLElement).closest<HTMLElement>(
     "[data-rtab],[data-chapter],[data-go],[data-group],[data-opt],[data-more],[data-ref],[data-grave],[data-bio-registro]",
   );
@@ -2927,16 +3013,19 @@ function onRefTap(t: HTMLElement): void {
     case "persona": {
       const person = Number(id);
       // Con los datos de ejemplo, los muertos de la demostración abren su lápida aunque la partida tenga a alguien con ese id.
-      const alive = !demoCron?.dead(person) && colonists.find((c) => c.person === person && !c.dead);
+      // Con los datos de ejemplo, nadie es de la partida en curso: se muestra su vida (como una lápida sin tumba).
+      const alive = !DEMO_CRONICA && colonists.find((c) => c.person === person && !c.dead);
       if (alive) {
-        if (dlgCronica.open) dlgCronica.close();
-        return openPerson(person);
+        const spot = dlgCronica.open ? readerSpot() : null;
+        openPerson(person, "Historia"); // REV6-14: la ficha abre en su Historia
+        if (spot) returnFromSheet = spot;
+        return;
       }
       return openGrave(person);
     }
     case "saber":
       if (!saberData) return toast("El saber todavía no se lleva en esta partida.");
-      returnToReader = dlgCronica.open;
+      returnToReader = dlgCronica.open ? readerSpot() : null;
       return openSaber();
     case "capitulo":
       if (!dlgCronica.open) openCronica();
@@ -2947,11 +3036,12 @@ function onRefTap(t: HTMLElement): void {
   }
 }
 /** Al cerrar el Saber abierto desde la crónica se vuelve a ella, donde estaba. */
-let returnToReader = false;
+let returnToReader: ReaderSpot | null = null;
 dlgSaber.addEventListener("close", () => {
-  if (!returnToReader) return;
-  returnToReader = false;
-  openCronica();
+  const spot = returnToReader;
+  if (!spot) return;
+  returnToReader = null;
+  backToReader(spot);
 });
 
 /** Globo con la traducción de una palabra, sobre ella (o debajo si no cabe arriba). */
@@ -2975,16 +3065,15 @@ document.addEventListener("pointerdown", (e) => {
   if (!glossEl.hidden && !(e.target as HTMLElement).closest?.("[data-ref],#gloss")) hideGloss();
 });
 
-/** Resumen al volver: lo notable que dejó la crónica (reemplaza a las últimas líneas del registro si hay). */
+/**
+ * Resumen al volver: lo más significativo que dejó la crónica desde la última vez (el worker lo elige sin rutina ni
+ * repetidos, REV6-05); reemplaza a las últimas líneas del registro si hay. El enlace a la crónica ya está (REV6-17).
+ */
 function onResumen(facts: HechoView[]): void {
   if (!summary.open || !facts.length) return;
-  const ul = $("sum-last");
-  const h = $("sum-last-h");
+  const ul = document.getElementById("sum-last");
+  const h = document.getElementById("sum-last-h");
   if (!ul || !h) return;
   h.textContent = lastSeenTick(snap?.seed) !== null ? "Mientras no estabas" : "Lo último";
-  ul.innerHTML = resumenLineas(facts).map((l) => `<li>${esc(l)}</li>`).join("") + `<li class="sum-more"><button class="link" id="sum-read">📖 Leer la crónica</button></li>`;
-  $("sum-read").addEventListener("click", () => {
-    summary.close(); // la partida sigue en pausa mientras se lee
-    openCronica({ tab: "registro" });
-  });
+  ul.innerHTML = resumenLineas(facts).map((l) => `<li>${esc(l)}</li>`).join("");
 }

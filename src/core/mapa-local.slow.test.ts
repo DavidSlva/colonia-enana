@@ -13,7 +13,8 @@
  * rápida está en lugar-aprieta.test.ts.
  */
 import { describe, it, expect } from "vitest";
-import { playSite, foodCeiling, REAL_SITE, type SiteRun } from "./testing/estrategia";
+import { playSite, foodCeiling, answerThirst, SMALL_SITE, type SiteRun } from "./testing/estrategia";
+import { REAL_SITE } from "./testing/estrategia";
 import { CONTRAST_SITES, REAL_CELLS, realSite } from "./testing/lugares";
 import { aspectLevels } from "./world";
 import type { SiteParams } from "./world/site";
@@ -130,6 +131,23 @@ describe("el lugar cambia qué se puede hacer (5 años, estrategia simple y adap
  * REV4-04: el mismo juicio en el tamaño del juego (128×128×10, 7 fundadores; en el mapa real el agua está más lejos:
  * mediana de 18 casillas en los lugares secos). 3 años, una semilla, los cuatro lugares del mundo.
  */
+// Fase 6b: la sed no frustra. La simple con una respuesta mínima (tocar "Abrir camino al agua" en la carta) no pierde
+// a nadie por sed en 3 años; la simple sin tocar nada sufre, pero no se extingue antes del año 1.
+describe("la sed no frustra (3 años, estrategia simple)", () => {
+  for (const name of ["desierto", "pradera_seca"] as const)
+    it(`mundo: ${name}`, () => {
+      const site = realSite(name);
+      for (const seed of SEEDS) {
+        const tap = playSite(seed, site, 3, false, SMALL_SITE, answerThirst);
+        const none = playSite(seed, site, 3, false);
+        console.log(`${line(`sed: ${name}`, "un toque ", seed, tap)}\n${line(`sed: ${name}`, "nada    ", seed, none)}`);
+        expect(tap.deaths["sed"] ?? 0, `${name} ${seed} con un toque`).toBe(0);
+        expect(none.extinctAt === null || none.extinctAt >= 1, `${name} ${seed} sin tocar: extinta en ${none.extinctAt}`).toBe(true);
+        expect(none.deaths["sed"] ?? 0, `${name} ${seed} sin tocar sufre`).toBeGreaterThan(0);
+      }
+    }, 900_000);
+});
+
 describe("en el mapa del juego (128×128×10, 7 fundadores, 3 años)", () => {
   for (const name of ["desierto", "tundra", "selva", "bosque"] as const)
     it(`${name}: la adaptada vive sin hambre; la simple sufre solo donde la tarjeta avisa`, () => {

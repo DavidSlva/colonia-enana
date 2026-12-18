@@ -42,6 +42,7 @@
  *
  * Guardado: bloque SABER_BLOB (JSON, en la huella). Azar: solo sim.stream(SABER_STREAM). Todo en enteros.
  */
+import { LoadError, NEWER_SAVE } from "../save";
 import { HechoTipo } from "../cronica/api";
 import type { Sim, Command } from "../sim";
 import { Activity, Tier } from "../agents";
@@ -1225,7 +1226,9 @@ export class SaberModule implements SaberApi {
     });
     sim.say(`${title}.`);
     const line = `${who} ${recovery ? "recordó" : "descubrió"} ${def.name.toLowerCase()}.`;
-    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Descubrimiento, i: 3, a: p >= 0 ? p : undefined, s: def.id, s2: why, n: recovery ? 1 : undefined, x: line });
+    // Quien tuvo la chispa (b) puede no ser quien terminó la línea (a): la crónica nombra a los dos (REV6-01).
+    const sparkB = why !== undefined && spark >= 0 && spark !== p ? spark : undefined;
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Descubrimiento, i: 3, a: p >= 0 ? p : undefined, b: sparkB, s: def.id, s2: why, n: recovery ? 1 : undefined, x: line });
     this.chron(line, 3, `saber:${def.id}`, p >= 0 ? [p] : []);
   }
 
@@ -1476,6 +1479,7 @@ export class SaberModule implements SaberApi {
 export function parseSaberBlob(buf: ArrayBuffer): SaberBlob {
   const b = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as SaberBlob;
   const arr = (v: unknown) => Array.isArray(v);
+  if (b && typeof b.f === "number" && b.f > FORMAT) throw new LoadError(NEWER_SAVE, `saber: formato ${b.f}, este usa el ${FORMAT}`);
   if (!b || (b.f !== FORMAT && b.f !== 1) || !Number.isInteger(b.n) || b.n < 0) throw new Error("saber: bloque dañado");
   if (![b.state, b.lost, b.warned, b.recover, b.known, b.learn, b.pct, b.teacher, b.seen, b.lines].every(arr)) throw new Error("saber: bloque dañado");
   if (b.learn.length !== b.n || b.known.length !== b.n * Math.max(1, Math.ceil(b.state.length / 32))) throw new Error("saber: bloque dañado (personas)");

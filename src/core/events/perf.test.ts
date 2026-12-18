@@ -7,6 +7,7 @@ import { Sim } from "../sim";
 import { Tile, Mark } from "../map";
 import { registerSystems } from "../systems";
 import { eventsOf } from ".";
+import { perfLimit } from "../testing/perf";
 
 describe("eventos: rendimiento", () => {
   it("500 colonos: métricas + encargos + director < 0,1 ms por tick de media, mientras se excava", () => {
@@ -44,6 +45,7 @@ describe("eventos: rendimiento", () => {
     for (let k = 0; k < TICKS; k++) sim.step();
     const perTick = spent / TICKS;
     console.log(`eventos: ${(perTick * 1000).toFixed(1)} µs por tick de media; ${ev.state.eventsFired} eventos`);
-    expect(perTick).toBeLessThan(0.1);
+    // 0,1 ms con PERF=1; con la suite en paralelo, holgado (AUD6-09: sola mide ~40 µs, con carga hasta ~120 µs).
+    expect(perTick).toBeLessThan(perfLimit(0.1));
   }, 120_000);
 });

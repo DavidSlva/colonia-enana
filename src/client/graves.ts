@@ -7,7 +7,7 @@ import type { Sim } from "../core/sim";
 import { Activity } from "../core/agents";
 import { People, DEATH_CAUSES } from "../core/people/people";
 import { loreOf } from "../core/lore";
-import type { GraveMsg, GraveSummary, ChronicleLine } from "../core/protocol";
+import type { GraveMsg, GraveSummary } from "../core/protocol";
 
 function peopleOf(sim: Sim): People | null {
   return sim.people instanceof People ? sim.people : null;
@@ -59,22 +59,4 @@ export function graveOf(sim: Sim, person: number): GraveMsg | null {
     stories,
     kin: livingAgents(sim, new Set(kin.filter((k) => !k.dead).map((k) => k.id))),
   };
-}
-
-/** Las muertes como líneas de la crónica: "🪦 Murió X, de hambre, a los 34 años. <causa de fondo>". */
-export function deathEntries(sim: Sim): ChronicleLine[] {
-  const p = peopleOf(sim);
-  if (!p) return [];
-  const out: ChronicleLine[] = [];
-  for (const g of gravesOf(sim)) {
-    const why = p.deathWhyHook?.(g.person);
-    out.push({
-      tick: g.tick,
-      text: `🪦 Murió ${g.name}, de ${g.cause}, a los ${g.age} años.${why ? ` ${why}` : ""}`,
-      importance: g.cause === "vejez" ? 2 : 3,
-      names: [g.name],
-      grave: g.person,
-    });
-  }
-  return out;
 }

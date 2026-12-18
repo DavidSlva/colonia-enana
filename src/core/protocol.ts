@@ -1,4 +1,5 @@
 /** Mensajes entre la pantalla (hilo principal) y la simulación (Web Worker). */
+import type { ThirstInfo } from "./systems/agua";
 import type { Mark } from "./map";
 import type { Command } from "./sim";
 import type { PersonCard, EventCard, KinRef } from "./people/api";
@@ -20,7 +21,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" }
     >
   | SaberCommand;
 
@@ -43,10 +44,10 @@ export type ToSim =
   /** ⏩ "Hasta que pase algo" (EXP-05): corre a FAST_FORWARD_X y vuelve a pausa ante cualquier novedad o tras 2 días. */
   | { type: "fastforward"; on: boolean }
   /**
-   * Pide datos que no viajan en cada foto: la crónica, los hitos de la era, la tradición oral o el panteón
-   * (responde "chronicle", "hitos", "tradition" o "pantheon").
+   * Pide datos que no viajan en cada foto: los hitos de la era, la tradición oral, el panteón o los difuntos
+   * (responde "hitos", "tradition", "pantheon" o "graves"). La crónica va por CronicaReq.
    */
-  | { type: "query"; what: "chronicle" | "hitos" | "tradition" | "pantheon" | "graves" }
+  | { type: "query"; what: "hitos" | "tradition" | "pantheon" | "graves" }
   /** Mapa del mundo durante la partida (MUNDO-02): responde "world" (purpose "game"), o "world" con view null sin mundo. */
   | { type: "query"; what: "world" }
   /** Lápida de un difunto (REV3-03): responde "grave". */
@@ -140,7 +141,9 @@ export type PendingAction =
   /** Fase 5: panel del Saber (con la línea a la vista, si la hay). */
   | { kind: "saber"; line?: string }
   /** Fase 5: panel de la era (retroceso en curso, medidor bajo el piso). */
-  | { kind: "era" };
+  | { kind: "era" }
+  /** Fase 6b: "Abrir camino al agua" (orden water_path). */
+  | { kind: "water_path" };
 export interface PendingItem {
   rank: number;
   /** Clave estable (para saber si es nuevo). */
@@ -188,6 +191,8 @@ export interface SlowInfo {
   danger?: DangerInfo | null;
   /** REV4-11: visitantes acampados en la ladera (superficie, z = 0) mientras dura la visita. */
   visitors?: VisitorCamp[];
+  /** Fase 6b: enanos con sed (systems/agua.ts, thirstView). Null si nadie tiene sed. */
+  thirst?: ThirstInfo | null;
 }
 
 /** REV4-11: campamento de una visita en el mapa local: la tienda y una casilla por figura (pares x, y). */
@@ -240,6 +245,25 @@ export interface TileMsg {
   gives: string[];
   /** Huerto (o suelo donde se puede plantar): comida por día ahora, la de un huerto entero y por qué rinde menos. */
   farm?: FarmTileInfo;
+  /** Fase 6b: si es agua, su cuenca (estado, días hasta secarse, peces, quién la usa, puesto de pesca). */
+  water?: WaterTileInfo;
+  /** Fase 6b: roca o tierra pegada al agua (aviso antes de picarla). */
+  besideWater?: boolean;
+}
+
+/** La cuenca de una casilla de agua, para su tarjeta (systems/agua.ts, BasinInfo). */
+export interface WaterTileInfo {
+  kind: string;
+  state: "llena" | "baja" | "seca";
+  pct: number;
+  dryInDays: number | null;
+  fish: string | null;
+  drinkers: number;
+  farms: number;
+  post: boolean;
+  canFish: boolean;
+  noFish: string;
+  endless: boolean;
 }
 
 export interface FarmTileInfo {
@@ -432,6 +456,11 @@ export interface Snapshot {
    * elegida y el lugar tiene huertos secos (dryFarmPct < 100). Solo viene cuando cambia; vacío = sin máscara.
    */
   farmWater?: Uint8Array;
+  /**
+   * Fase 6b ("Agua viva", systems/agua.ts): estado de cada casilla del nivel visible (0 = no es agua, 1 = llena,
+   * 2 = baja, 3 = seca). Solo viene cuando cambia (otro nivel, una cuenca o el agua del mapa); si falta, vale el anterior.
+   */
+  waterState?: Uint8Array;
 }
 
 /**
@@ -502,15 +531,6 @@ export interface PantheonMsg {
   escepticos: number;
 }
 
-/** Línea de la crónica para la pantalla. `grave`: la línea es una muerte; abre la lápida de esa persona. */
-export interface ChronicleLine {
-  tick: number;
-  text: string;
-  importance: number;
-  names: string[];
-  grave?: number;
-}
-
 /** Un difunto en la lista de colonos (REV3-03): sigue ahí después del entierro. */
 export interface GraveSummary {
   person: number;
@@ -546,7 +566,6 @@ export type FromSim =
   | PersonMsg
   | { type: "saved"; data: ArrayBuffer; tag?: string }
   | { type: "loaded"; tag?: string }
-  | { type: "chronicle"; entries: ChronicleLine[] }
   | { type: "graves"; list: GraveSummary[] }
   | GraveMsg
   | { type: "hitos"; list: GoalView[] }

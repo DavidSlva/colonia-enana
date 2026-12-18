@@ -11,6 +11,7 @@ import { EVENTOS_ASENTAMIENTO, METAS_ASENTAMIENTO } from "./asentamiento";
 const EVENTOS_ERA1 = [...SOLO_ERA1, ...EVENTOS_ASENTAMIENTO];
 const METAS_ERA1 = [...METAS_SOLO_ERA1, ...METAS_ASENTAMIENTO];
 import { PISTAS } from "./hints";
+import * as ERAS_CONTENT from "./eras";
 import { ESFERAS_DEF, SENALES, VALOR_DE_FAMILIA, VALOR_DE_TONO } from "./tradicion";
 import { VALUES } from "../core/people/data";
 import {
@@ -150,8 +151,22 @@ describe("contenido: eventos de la era 1", () => {
         errs.push(...lengthError(o.resultado, LIMITES.resultado, `${w} resultado ${i}`));
         errs.push(...variableErrors(o.texto, roles, `${w} opción ${i}`));
         errs.push(...variableErrors(o.resultado, roles, `${w} resultado ${i}`));
+        if (o.cronica) errs.push(...lengthError(o.cronica, LIMITES.resultado, `${w} crónica ${i}`), ...variableErrors(o.cronica, roles, `${w} crónica ${i}`));
       }
     }
+    expect(errs).toEqual([]);
+  });
+
+  it("lo que se eligió entra a la crónica en pasado (REV6-07)", () => {
+    // Formas en presente que delatan una línea de carta escrita para el momento ("se oyen", "hay caras", "mira hacia").
+    const PRESENTE = /\b(se oyen|hay caras|tiene aprendices|mira hacia|ya le hablan|no lo olvida|se queda|se encierra|se guarda lo|descansa con|vuelve al|desde hoy|esta noche|hoy no|se turnan|se raciona|se ahorra|se arman|se marcan|se hace como|ganan la|escuchan a|comen más|nadie hace|pasa la fiebre|pasa los días|empieza a|enseña de|no le perdona|ya no se hablan|duerme|siguen siendo|sigue cambiando|queda para|es de todos|tiene un altar|tiene una boca)\b/i;
+    const errs: string[] = [];
+    const { EVENTOS_ERAS } = ERAS_CONTENT;
+    for (const e of [...EVENTOS_ERA1, ...EVENTOS_ERAS])
+      for (const [i, o] of (e.opciones ?? []).entries()) {
+        const t = o.cronica ?? o.resultado;
+        if (PRESENTE.test(t)) errs.push(`${e.id} opción ${i}: «${t}»`);
+      }
     expect(errs).toEqual([]);
   });
 

@@ -401,4 +401,20 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     rare: true,
     why: ["{n} bajó a lo más hondo y volvió con un hongo que brillaba en la mano."],
   },
+  // Fase 6b, agua viva (src/core/systems/agua.ts): se pesca a mano desde el principio con "Rastro y lanza"; el arpón
+  // lo mejora (decisión "Agua viva" en docs/decisiones.md).
+  {
+    id: "arpon",
+    name: "Arpón de hueso",
+    domain: "subsistencia",
+    era: "asentamiento",
+    requires: [["caza"], ["piedra_tallada"]],
+    when: "agua_expuesta>=4", // la colonia ya llegó al agua bajo tierra
+    skill: "combate",
+    minLevel: 1,
+    cost: 10,
+    unlocks: ["arpon"],
+    text: "Una punta de hueso con dientes hacia atrás: el pez no se suelta. Cada pesca da una ración más.",
+    why: ["{n} vio que el pez se soltaba de la lanza lisa y le talló dientes a un hueso."],
+  },
 ];

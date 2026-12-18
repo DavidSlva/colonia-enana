@@ -14,6 +14,7 @@ Una fase de `docs/diseno.md` ("Orden de implementación por fases") solo se da p
    - La prueba de rendimiento de la simulación en verde, sin una regresión notable frente a la fase anterior.
 2. **Condición de la fase**
    - Escribe una prueba automática o una demostración reproducible (semilla y órdenes) que muestre que se cumple el *"Lista cuando"* de la fase.
+2b. **Vista y profundidad (cimiento 19).** Junta las fichas de lo nuevo de la fase (cada descubrimiento, mejora, obra o máquina: vista, mecánica, reemplazo y pérdida, historia, momento, según la plantilla de "Descubrimientos que se ven" en `docs/diseno.md`), que el agente de vista y profundidad escribió antes del código. Para cada cosa nueva comprueba en el juego (captura con `scripts/revision-ui.mjs` o Playwright) que se ve en el mapa o la interfaz sin leer un texto largo, que cambia lo que hace algún enano o pide una decisión, que su primera vez tiene momento y deja hecho en la crónica, y que lo que pasa si se olvida se ve. Si falta la ficha o algo nuevo es solo un número invisible sin justificación registrada en `docs/decisiones.md`, es P0 (cimiento roto). Pasa la tabla a la revisión de jugabilidad (criterio H).
 3. **Revisiones en paralelo:** lanza dos subagentes a la vez:
    - uno con la skill `revision-jugabilidad`;
    - otro con la skill `auditoria-eliminar-mejorar`.

@@ -19,9 +19,6 @@ import type { ClaseNombre, Significado } from "../core/cronica/api";
  */
 export const CONSONANTES = ["p", "t", "k", "b", "d", "g", "m", "n", "ñ", "l", "r", "R", "s", "z", "f", "x", "c", "S", "y"] as const;
 export const VOCALES = ["a", "e", "i", "o", "u"] as const;
-export const OCLUSIVAS = "ptkbdg";
-export const NASALES = "mnñ";
-export const LIQUIDAS = "lrR";
 
 /** Consonantes que toda familia tiene (las que más se oyen en castellano y en las lenguas inventadas de enanos). */
 export const CONSONANTES_BASE = ["t", "k", "d", "m", "n", "r"] as const;
@@ -47,7 +44,13 @@ export const DIACRITICOS = {
 } as const;
 export type Diacritico = keyof typeof DIACRITICOS;
 /** Peso de cada diacrítico al nacer una familia (la diéresis es rara: se lee peor). */
-export const DIACRITICO_PESO: readonly (readonly [Diacritico, number])[] = [["agudo", 5], ["circunflejo", 4], ["dieresis", 1]];
+/** Generador 1 (partidas de antes de la fase 6 cerrada): no cambiar. */
+export const DIACRITICO_PESO_V1: readonly (readonly [Diacritico, number])[] = [["agudo", 5], ["circunflejo", 4], ["dieresis", 1]];
+/**
+ * Generador 2 (REV6-09): el circunflejo no cambia cómo se dice en castellano y cuesta escribirlo; queda raro y solo en
+ * otras culturas (la colonia nunca lo usa).
+ */
+export const DIACRITICO_PESO: readonly (readonly [Diacritico, number])[] = [["agudo", 10], ["circunflejo", 1], ["dieresis", 1]];
 
 /**
  * Cambios de sonido de las lenguas hijas (como las leyes fonéticas que separan lenguas hermanas): cada cultura
@@ -225,3 +228,23 @@ export const PROHIBIDAS_PALABRAS = [
   "judio", "moro", "gitano", "chino", "cholo", "indio", "loco", "loca", "bobo", "boba", "gordo", "gorda", "mama", "papa",
   "teta", "caca", "pedo", "orto", "mear", "cola", "nabo", "huevo", "huevos", "bolas", "cagon", "puta", "puto", "sorra",
 ] as const;
+
+/**
+ * Generador 2 (REV6-09): nombres que ya significan algo (marcas, lugares, pueblos y personajes conocidos, palabras
+ * comunes del inglés y del castellano, y nombres que recuerdan a otros juegos). Como palabra entera.
+ */
+export const NOMBRES_EXISTENTES = [
+  "nike", "adidas", "puma", "sony", "nokia", "apple", "google", "amazon", "intel", "tesla", "lego", "ikea", "fanta", "coca",
+  "pepsi", "zara", "bimbo", "nestle", "toyota", "honda", "mazda", "fiat", "seat", "audi", "kia", "visa", "rolex", "omega",
+  "pamir", "andes", "alpes", "atlas", "tibet", "nepal", "kenia", "peru", "chile", "china", "india", "roma", "paris", "oslo",
+  "lima", "quito", "texas", "omot", "inca", "maya", "azteca", "tolteca", "zulu", "masai", "sioux", "hutu", "tutsi", "sami",
+  "ainu", "mapuche", "inuit", "apache", "navajo", "tamil", "kurdo", "tartaro", "mean", "love", "hate", "dead", "kill",
+  "dick", "cock", "porn", "sex", "kiss", "damn", "hell", "god", "jesus", "allah", "buda", "odin", "thor", "zeus", "mordor",
+  "sauron", "gandalf", "moria", "erebor", "durin", "khazad", "karak", "dum", "orco", "elfo", "troll", "goblin", "hobbit",
+  "mesa", "casa", "pato", "gato", "perro", "toro", "rata", "mono", "mona", "pera", "pipi", "popo", "cama", "sopa", "taco",
+  "tuna", "nada", "todo", "nene", "nena", "bebe", "malo", "mala", "duro", "dura", "caro", "cara", "pelo", "luna", "sol",
+  "mar", "rey", "dios", "diablo", "demonio", "papa", "nono", "tata", "coco", "lulu", "kaka", "dodo", "momo", "mimi",
+] as const;
+/** Generador 2: subcadenas que ya significan algo en inglés y no deben salir dentro de un nombre ("Crapo"). */
+export const NOMBRES_SUBCADENAS = ["crap", "shit", "fuck", "cunt", "piss", "bitch", "slut", "whor", "nigg", "fag"] as const;
+

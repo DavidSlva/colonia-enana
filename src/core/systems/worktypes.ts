@@ -48,6 +48,11 @@ export const JOB_CARVE = 20;
  * parado sobre el huerto (es caminable). Lo crea el fuego de stoneage.ts cuando baja el combustible.
  */
 export const JOB_FUEL = 21;
+/**
+ * Pescar a mano (fase 6b, systems/agua.ts): en un puesto marcado en el agua, parado en la orilla. Cuenta como
+ * recolección (agricultura). Lo crea y valida el agua.
+ */
+export const JOB_FISH = 22;
 /** Distancia (Chebyshev, mismo nivel) desde la que se puede cazar: lanza o piedra con honda. */
 export const HUNT_RANGE = 3;
 
@@ -77,7 +82,7 @@ export function isMarkJob(kind: number): boolean {
 /** Oficio de un tipo de trabajo (marca del mapa o JOB_BURY). */
 export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_BURY) return SKILL_CONSTRUCCION;
-  if (mark === JOB_FORAGE || mark === JOB_FUEL) return SKILL_AGRICULTURA;
+  if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH) return SKILL_AGRICULTURA;
   if (mark === JOB_HUNT) return SKILL_COMBATE;
   if (mark === JOB_COOK) return SKILL_COCINA;
   if (mark === JOB_CARVE) return SKILL_ARTESANIA;

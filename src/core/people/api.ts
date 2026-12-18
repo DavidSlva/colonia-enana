@@ -158,4 +158,6 @@ export interface EventCard {
    * (crisis de la transición). `meter` es el id del medidor (Medidor de saber/api). Vacío si la opción no los toca.
    */
   optionEffects?: { meter: string; label: string; value: number; days: number }[][];
+  /** Opción que se elige sola si nadie responde (índice; por defecto la que diga el director, o la primera). */
+  auto?: number;
 }

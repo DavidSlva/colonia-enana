@@ -1,6 +1,7 @@
 /** Página de prueba de rendimiento (bench.html): la colonia real en un Worker y luego el dibujo en canvas. */
 import type { ColonyResult, FromWorker, TickStats } from "./types";
 import { runRender, type RenderResult } from "./render";
+import { runBigMaps, bigHtml, bigSummary, takeCrashNote, memoryCapMB, type BigRun } from "./grande";
 
 /** Presupuesto por tick (decisión «Escala»): 6 ms deja aire a 10 ticks/s y a velocidad ×3. */
 const BUDGET_MS = 6;
@@ -11,6 +12,7 @@ const SIM_SHARE = 0.85; // parte de la barra que corresponde a la simulación
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const startBtn = $<HTMLButtonElement>("start");
+const bigBtn = $<HTMLButtonElement>("big");
 const copyBtn = $<HTMLButtonElement>("copy");
 const fill = $("fill");
 const status = $("status");
@@ -19,6 +21,13 @@ const stage = $("stage");
 const stageLabel = $("stagelabel");
 
 let summary = "";
+/** Lo último medido de cada sección (la corrida normal y la de mapas grandes se copian juntas). */
+let lastCases: ColonyResult[] = [];
+let lastDraws: RenderResult[] = [];
+let lastSecs = 0;
+let big: BigRun | null = null;
+const crashNote = takeCrashNote();
+if (crashNote) big = { maps: [], draws: [], crashedBefore: crashNote, capMB: memoryCapMB(), totalS: 0 };
 
 function setProgress(frac: number, label: string): void {
   fill.style.width = `${Math.round(Math.min(1, frac) * 100)}%`;
@@ -80,6 +89,7 @@ function render(cases: ColonyResult[], draws: RenderResult[], running: boolean):
       html += `<tr><td>${d.dots.toLocaleString("es")}</td><td>${d.fps.toFixed(0)}</td><td>${f(d.draw.mean)}</td><td>${fpsVerdict(d.fps)}</td></tr>`;
     html += `</table></section>`;
   }
+  html += bigHtml(big, running && !!big && !big.totalS);
   if (!running) {
     html += `<h2>Dispositivo</h2><table class="dev">`;
     for (const [k, v] of deviceInfo()) html += `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`;
@@ -92,10 +102,10 @@ function render(cases: ColonyResult[], draws: RenderResult[], running: boolean):
 function makeSummary(cases: ColonyResult[], draws: RenderResult[], totalS: number): string {
   const nav = navigator as Navigator & { deviceMemory?: number };
   const L: string[] = [];
-  L.push(`**Colonia Enana · bench (colonia real)** ${new Date().toISOString().slice(0, 16)}Z, ${totalS.toFixed(0)} s`);
+  L.push(`**Colonia Enana · bench (colonia real)** ${new Date().toISOString().slice(0, 16)}Z, ${cases.length ? `${totalS.toFixed(0)} s` : "solo mapas grandes"}`);
   L.push(`Disp: ${nav.userAgent}`);
   L.push(`núcleos ${nav.hardwareConcurrency ?? "?"} · RAM ${nav.deviceMemory ?? "?"} GB · dpr ${window.devicePixelRatio} · pantalla ${screen.width}×${screen.height}`);
-  L.push(`ms/tick media/p95/p99/máx · >8ms · días · armar:`);
+  if (cases.length) L.push(`ms/tick media/p95/p99/máx · >8ms · días · armar:`);
   for (const r of cases) {
     if (r.error || !r.stats) {
       L.push(`- ${r.label}: error ${r.error} ❌`);
@@ -111,6 +121,7 @@ function makeSummary(cases: ColonyResult[], draws: RenderResult[], totalS: numbe
     L.push(`Dibujo ${draws[0].canvas}px (fps, dibujo media ms):`);
     for (const d of draws) L.push(`- ${d.dots} puntos: ${d.fps.toFixed(0)} fps, ${f(d.draw.mean)} ${fpsVerdict(d.fps)}`);
   }
+  if (big && (big.maps.length || big.crashedBefore)) L.push(...bigSummary(big));
   return L.join("\n");
 }
 
@@ -139,6 +150,7 @@ function runWorker(onResult: (r: ColonyResult) => void): Promise<void> {
 
 async function start(): Promise<void> {
   startBtn.disabled = true;
+  bigBtn.disabled = true;
   copyBtn.disabled = true;
   summary = "";
   const t0 = performance.now();
@@ -159,6 +171,9 @@ async function start(): Promise<void> {
     fill.style.width = "100%";
     const secs = (performance.now() - t0) / 1000;
     status.textContent = `Terminado en ${secs.toFixed(0)} s.`;
+    lastCases = cases;
+    lastDraws = draws;
+    lastSecs = secs;
     summary = makeSummary(cases, draws, secs);
     copyBtn.disabled = false;
   } catch (e) {
@@ -166,8 +181,48 @@ async function start(): Promise<void> {
   } finally {
     stageLabel.style.display = "none";
     startBtn.disabled = false;
+    bigBtn.disabled = false;
     startBtn.textContent = "Repetir prueba";
     render(cases, draws, false);
+  }
+}
+
+/** Sección aparte «Mapas grandes (fase 6c)»: no toca la corrida normal; su texto se suma al que se copia. */
+async function startBig(): Promise<void> {
+  startBtn.disabled = true;
+  bigBtn.disabled = true;
+  copyBtn.disabled = true;
+  const t0 = performance.now();
+  big = { maps: [], draws: [], capMB: 0, totalS: 0, crashedBefore: big?.crashedBefore };
+  render(lastCases, lastDraws, true);
+  try {
+    stageLabel.style.display = "block";
+    const prevCrash = big.crashedBefore;
+    big = await runBigMaps(
+      stage,
+      (frac, label) => {
+        setProgress(frac, label);
+        stageLabel.textContent = label;
+      },
+      (partial) => {
+        big = { ...partial, crashedBefore: prevCrash };
+        render(lastCases, lastDraws, true);
+      },
+    );
+    big.crashedBefore = prevCrash;
+    fill.style.width = "100%";
+    status.textContent = `Mapas grandes: terminado en ${((performance.now() - t0) / 1000).toFixed(0)} s.`;
+  } catch (e) {
+    status.textContent = `Error: ${e instanceof Error ? e.message : String(e)}`;
+  } finally {
+    if (big && !big.totalS) big.totalS = (performance.now() - t0) / 1000;
+    summary = makeSummary(lastCases, lastDraws, lastSecs);
+    copyBtn.disabled = false;
+    stageLabel.style.display = "none";
+    startBtn.disabled = false;
+    bigBtn.disabled = false;
+    bigBtn.textContent = "Repetir mapas grandes";
+    render(lastCases, lastDraws, false);
   }
 }
 
@@ -187,5 +242,8 @@ async function copy(): Promise<void> {
 }
 
 startBtn.addEventListener("click", () => void start());
+bigBtn.addEventListener("click", () => void startBig());
 copyBtn.addEventListener("click", () => void copy());
-render([], [], true);
+if (crashNote) summary = makeSummary([], [], 0);
+render([], [], !crashNote);
+if (crashNote) copyBtn.disabled = false;

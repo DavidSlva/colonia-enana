@@ -18,7 +18,7 @@ export const enum HechoTipo {
   Llegada = 3, // migrante o visitante que se queda: a, s = clan. Sin a: visita de paso (s = clan, s2 = quiénes, n = cuántos)
   Partida = 4, // visita que se va: s = clan, s2 = quiénes
   Pareja = 5, // a y b; n = 0 si ya llegaron juntos (fundadores)
-  Descubrimiento = 6, // a = quien; s = id del saber; s2 = la chispa (el porqué); n = 1 si se recordó algo olvidado
+  Descubrimiento = 6, // a = quien terminó la línea; b = quien tuvo la chispa si es otra persona; s = id del saber; s2 = la chispa (el porqué, escrita con el nombre de b o, si falta, de a); n = 1 si se recordó algo olvidado
   SaberPerdido = 7, // s = id del saber
   Era = 8, // s = era nueva; n = 1 sube, -1 baja; legado en s2
   Crisis = 9, // s = id de crisis; n = opción elegida
@@ -45,6 +45,8 @@ export interface Hecho {
   n?: number;
   /** Texto ya escrito por quien lo registró (compatibilidad con la crónica de la fase 3: lo de events/director.ts `chronicle`). */
   x?: string;
+  /** Ciudad donde pasó (varias ciudades, docs/diseno.md). Ausente = la principal o la única. Se guarda solo si aparece. */
+  c?: number;
 }
 
 /** Consulta de hechos. Todo opcional; se combinan con Y. */
@@ -58,6 +60,18 @@ export interface ConsultaHechos {
   order?: "nuevos" | "cronologico";
   limit?: number;
   offset?: number;
+  /** Solo los hechos de esa ciudad (ausente: todas; 0 = la principal, que incluye los hechos sin ciudad). */
+  city?: number;
+  /**
+   * (REV6-05) En lugar de una lista, una selección para contar:
+   *  - "fin": lo que se contará al terminar la partida: la fundación, lo más pesado del medio (era, primera muerte,
+   *    obra, saber perdido…) y lo que la terminó (las últimas muertes, la hambruna), sin dos de la misma plantilla,
+   *    en orden cronológico (limit, por defecto 4).
+   *  - "resumen": lo que pasó desde `fromTick` para "Mientras no estabas": sin rutina ni textos repetidos, con
+   *    preferencia por lo que nombra a alguien, en orden cronológico (limit, por defecto 3).
+   * `count` con selección devuelve cuántos daría `facts` sin límite.
+   */
+  seleccion?: "fin" | "resumen";
 }
 
 /** Referencia dentro de un texto: la pantalla la vuelve tocable (abre ficha, lápida, saber o capítulo). */
@@ -67,7 +81,7 @@ export interface Ref {
   len: number;
   kind: "persona" | "saber" | "lugar" | "capitulo" | "palabra";
   id: number | string;
-  /** Para "palabra": la traducción ("Dûmrak: «hondo fuego»"). */
+  /** Para "palabra": la traducción ("Kud Gunuchi": «la Piedra del Cobre»). */
   gloss?: string;
 }
 
@@ -84,7 +98,7 @@ export interface HechoView {
   kind: HechoTipo;
   importance: 1 | 2 | 3;
   text: Parrafo;
-  /** Lápida si es una muerte con tumba (compatibilidad con ChronicleLine.grave). */
+  /** Lápida si es una muerte con tumba. */
   grave?: number;
 }
 
@@ -135,6 +149,11 @@ export interface CronicaApi {
   /** Sube cuando cambia algo legible (para que el worker no rearme vistas sin necesidad). */
   version(): number;
   /**
+   * (AUD6-12) Sube solo con lo que cambia el relato a la vista: un hecho de importancia 2 o más, un año nuevo, la
+   * tradición o la lengua. Para el sondeo del lector: con `version()` cambia también por cada hecho menor.
+   */
+  notableVersion?(): number;
+  /**
    * (Agregado por la crónica.) Lo que escribe events/director.ts `chronicle` (id de plantilla, encargo, hito, saber o
    * era; texto; importancia; personas) como hecho con su texto `x` y su tipo. Sin esto, esas líneas no llegan al registro.
    */
@@ -155,7 +174,7 @@ export type Significado = (typeof SIGNIFICADOS)[number];
 export type ClaseNombre = "persona" | "apellido" | "lugar" | "obra" | "espiritu" | "capitulo" | "mito" | "clan" | "epiteto";
 
 export interface NombreGenerado {
-  /** En la lengua ("Dûmrak Karaz"). */
+  /** En la lengua ("Kud Gunuchi"). */
   word: string;
   /** Traducción literal ("hondo fuego, piedra"). */
   gloss: string;
@@ -175,16 +194,14 @@ export interface LenguaApi {
   describe(culture: number): { name: string; sample: NombreGenerado[] };
 }
 
-/** Bloques de guardado (sim.saveHooks) y flujos de azar. */
+/** Bloques de guardado (sim.saveHooks). La crónica y la lengua no usan el azar de la partida. */
 export const CRONICA_BLOB = "cronica";
 export const IDIOMA_BLOB = "idioma";
-export const CRONICA_STREAM = "cronica";
-export const IDIOMA_STREAM = "idioma";
 
 /**
  * Mensajes nuevos (los agrega la pantalla en protocol.ts):
  *  ToSim: { type: "cronica"; q: ConsultaHechos } | { type: "relato"; chapter: number } | { type: "biografia"; person: number } | { type: "mitos" }
  *  FromSim: { type: "cronica"; facts: HechoView[]; total: number } | { type: "relato"; view: RelatoView; chapters: CapituloView[] }
  *           | { type: "biografia"; view: BiografiaView } | { type: "mitos"; list: MitoView[] }
- * (el mensaje viejo "chronicle" puede quedar mientras haga falta).
+ * (el mensaje viejo "chronicle" ya no existe).
  */

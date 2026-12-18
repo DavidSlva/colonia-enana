@@ -135,6 +135,11 @@ export class EventsState {
   hitoFrom = new Map<string, number>();
   lastDiscardDay = 0;
 
+  /**
+   * Memoria reciente del director (las últimas 300 líneas): no repetir plantillas ni actores, el origen de las heridas,
+   * los relatos que nacen en la tradición, y sembrar la crónica de una partida vieja. NO es la crónica para leer: esa
+   * es `cronica/` (AUD6-05).
+   */
   chronicle: ChronicleEntry[] = [];
 
   serialize(): ArrayBuffer {

@@ -249,6 +249,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "bandera", nombre: "era_racionan", valor: true, dias: 15 },
         ],
         resultado: "Se raciona parejo: nadie come bien, pero nadie se queja de los demás.",
+        cronica: "Se racionó parejo: nadie comió bien, pero nadie se quejó de los demás.",
       },
       {
         texto: "Que los jóvenes vuelvan a cazar",
@@ -258,6 +259,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "tension", cambio: 5 },
         ],
         resultado: "Los jóvenes dejan los oficios y vuelven al monte: traen {cantidad} de comida, y los talleres quedan a medias.",
+        cronica: "Los jóvenes dejaron los oficios y volvieron al monte; trajeron comida, y los talleres quedaron a medias.",
       },
       {
         texto: "Que cada familia se arregle",
@@ -266,6 +268,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "bandera", nombre: "era_cada_cual", valor: true, dias: 20 },
         ],
         resultado: "Cada familia guarda lo suyo. Las miradas en la mesa se vuelven frías.",
+        cronica: "Se decidió que cada familia guardara lo suyo, y las miradas en la mesa se volvieron frías.",
       },
     ],
     cronica: "Los que ya no cazaban pasaron hambre, y la colonia discutió quién debía alimentarlos.",
@@ -292,6 +295,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "animo", a: "todos", etiqueta: "Cargó leña después del trabajo", valor: -2, dias: 4 },
         ],
         resultado: "Se arman jornadas de leña después del trabajo: cansan, pero el fuego dura más.",
+        cronica: "Se armaron jornadas de leña después del trabajo; cansaron, pero el fuego duró más.",
       },
       {
         texto: "Una sola hoguera para todos",
@@ -300,6 +304,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "animo", a: "todos", etiqueta: "Duerme apiñado junto al fuego", valor: -3, dias: 4 },
         ],
         resultado: "La colonia duerme apiñada junto al fuego grande para ahorrar leña.",
+        cronica: "La colonia durmió apiñada junto al fuego grande para ahorrar leña.",
       },
       {
         texto: "Aguantar el frío",
@@ -308,6 +313,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "bandera", nombre: "era_frio", valor: true, dias: 15 },
         ],
         resultado: "Se ahorra cada brasa. Las noches se hacen largas.",
+        cronica: "Se ahorró cada brasa, y las noches se hicieron largas.",
       },
     ],
     cronica: "El combustible no alcanzó para todos, y el fuego se repartió.",
@@ -338,6 +344,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "bandera", nombre: "era_huerto_comun", valor: true, dias: 20 },
         ],
         resultado: "Los huertos siguen siendo de todos. {a.nombre} no lo olvida.",
+        cronica: "Los huertos siguieron siendo de todos, y {a.nombre} no lo olvidó.",
       },
       {
         texto: "Cada familia, su parcela",
@@ -346,6 +353,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "relacion", a: "a", b: "b", cambio: -20 },
         ],
         resultado: "Se marcan lindes con piedras. Las primeras peleas por una piedra movida no tardan.",
+        cronica: "Se marcaron lindes con piedras, y las primeras peleas por una piedra movida no tardaron.",
       },
       {
         texto: "Que decida un consejo de viejos",
@@ -355,6 +363,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "animo", a: "b", etiqueta: "El consejo falló en su contra", valor: -4, dias: 5 },
         ],
         resultado: "Los mayores escuchan a los dos y reparten. Nace la costumbre de preguntarles.",
+        cronica: "Los mayores escucharon a los dos y repartieron; así nació la costumbre de preguntarles.",
       },
     ],
     cronica: "{a.nombre} y {b.nombre} se pelearon por un huerto: la colonia tuvo que decidir de quién era.",
@@ -382,6 +391,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "bandera", nombre: "era_aislados", valor: true, dias: 10 },
         ],
         resultado: "{a.nombre} pasa la fiebre lejos de los demás. Nadie más cae.",
+        cronica: "{a.nombre} pasó la fiebre lejos de los demás, y nadie más cayó.",
       },
       {
         texto: "Separar los dormideros",
@@ -391,6 +401,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "bandera", nombre: "era_dormideros", valor: true, dias: 20 },
         ],
         resultado: "Cada familia duerme en su rincón. El aire corre mejor.",
+        cronica: "Cada familia pasó a dormir en su rincón, y el aire corrió mejor.",
       },
       {
         texto: "Que la fiebre pase sola",
@@ -399,6 +410,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "bandera", nombre: "era_fiebre", valor: true, dias: 15 },
         ],
         resultado: "Nadie hace nada. La fiebre se queda en las galerías.",
+        cronica: "Nadie hizo nada, y la fiebre se quedó en las galerías.",
       },
     ],
     cronica: "Una fiebre recorrió las galerías llenas; {a.nombre} fue de los primeros en caer.",
@@ -426,6 +438,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "bandera", nombre: "era_tradicion", valor: true, dias: 30 },
         ],
         resultado: "Se hace como siempre se hizo, por un tiempo. Los mayores asienten.",
+        cronica: "Se siguió haciendo como siempre, por un tiempo, y los mayores asintieron.",
       },
       {
         texto: "Seguir adelante sin ellos",
@@ -434,6 +447,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "bandera", nombre: "era_ruptura", valor: true, dias: 20 },
         ],
         resultado: "La colonia no espera. {a.nombre} deja de hablar en las comidas.",
+        cronica: "La colonia no esperó, y {a.nombre} dejó de hablar en las comidas.",
       },
       {
         texto: "Que enseñen lo que saben",
@@ -442,6 +456,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "bandera", nombre: "era_viejos_ensenan", valor: true, dias: 30 },
         ],
         resultado: "{a.nombre} pasa los días contando y mostrando. Mientras dure, los viejos enseñan más rápido.",
+        cronica: "{a.nombre} pasó los días contando y mostrando, y los viejos enseñaron más rápido.",
       },
     ],
     cronica: "{a.nombre} y los mayores se opusieron a la nueva forma de vivir.",
@@ -470,6 +485,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "bandera", nombre: "era_aprendices", valor: true, dias: 30 },
         ],
         resultado: "{a.nombre} tiene aprendices y mejor ración. Por un mes, los aprendices avanzan la mitad más rápido.",
+        cronica: "{a.nombre} tuvo aprendices y mejor ración, y los aprendices avanzaron rápido.",
       },
       {
         texto: "Obligarle a enseñar",
@@ -478,11 +494,13 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "bandera", nombre: "era_ensenanza", valor: true, dias: 30 },
         ],
         resultado: "{a.nombre} enseña de mala gana, y los demás que saben, también. Por un mes se aprende algo más rápido.",
+        cronica: "{a.nombre} enseñó de mala gana, y los demás que sabían, también.",
       },
       {
         texto: "Respetar su secreto",
         efectos: [{ tipo: "bandera", nombre: "era_secreto", valor: true, dias: 30 }],
         resultado: "{a.nombre} se guarda lo que sabe. Por un mes, se aprende más lento.",
+        cronica: "{a.nombre} se guardó lo que sabía, y por un tiempo se aprendió más lento.",
       },
     ],
     cronica: "La colonia descubrió que su saber colgaba de pocas cabezas, como la de {a.nombre}.",

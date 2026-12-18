@@ -10,7 +10,7 @@ import { moodColor } from "./render";
 import { ACTIVE_SKILLS } from "../core/systems/worktypes";
 import { ageLine, familyHtml, storiesHtml, spiritLine } from "./lore-ui";
 import { esc } from "./colony-ui";
-import { biografiaHtml } from "./cronica-ui";
+import { biografiaHtml, refFromTap } from "./cronica-ui";
 import type { BiografiaView } from "../core/cronica/api";
 
 /**
@@ -46,7 +46,11 @@ const needColor = (v: number) => (v >= 60 ? "#7fd36b" : v >= 30 ? "#e8b04a" : "#
 const prioClass = (p: number) => `prio p${p}`;
 const prioText = (p: number) => (p === 0 ? "–" : String(p));
 
-const TABS = ["Ánimo", "Necesidades", "Personalidad", "Habilidades", "Familia", "Historia", "Relatos", "Recuerdos"] as const;
+/**
+ * AUD6-16: seis pestañas (antes ocho). Los recuerdos van plegados en Ánimo (explican cómo se siente) y los relatos que
+ * cuenta, plegados en Historia (su pasado en un solo lugar). Historia va tercera: en 384 px se ve sin desplazar la tira.
+ */
+const TABS = ["Ánimo", "Necesidades", "Historia", "Familia", "Habilidades", "Personalidad"] as const;
 export type Tab = (typeof TABS)[number];
 
 export interface SheetCallbacks {
@@ -99,6 +103,9 @@ export class Sheet {
     document.getElementById("f-draft")!.addEventListener("click", () => this.msg && cb.draft(!this.msg.drafted));
     document.getElementById("f-center")!.addEventListener("click", () => cb.center());
     this.body.addEventListener("click", (e) => {
+      // REV6-12: las referencias de la biografía con su área de 44 px (la más cercana al toque).
+      const ref = refFromTap(this.body, e);
+      if (ref) return cb.ref(ref);
       const t = (e.target as HTMLElement).closest<HTMLElement>("[data-skill],[data-person],[data-agent],[data-grave],[data-ref],[data-bio-registro]");
       if (!t) return;
       if (t.dataset.ref !== undefined || t.dataset.bioRegistro !== undefined) return cb.ref(t);
@@ -189,6 +196,12 @@ export class Sheet {
     }
   }
 
+  /** Abre una pestaña y la deja a la vista en la tira (REV6-14: desde la crónica, la Historia). */
+  showTab(t: Tab): void {
+    this.setTab(t);
+    document.querySelector<HTMLElement>(`#f-tabs button[data-tab="${t}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
   setTab(t: Tab): void {
     if (t === "Historia") this.bioAsked = -1; // al volver a la pestaña se pide de nuevo (puede haber cambiado)
     this.tab = t;
@@ -201,7 +214,7 @@ export class Sheet {
 
   private render(): void {
     if (!this.msg) return;
-    // Relatos: solo cuentan los relatos y la creencia (el ánimo cambia seguido y cerraría el relato abierto).
+    // Historia: solo cuentan su vida, los relatos y la creencia (el ánimo cambia seguido y cerraría el relato abierto).
     const { stories, belief, ...rest } = this.msg;
     const person = this.msg.card.id;
     if (this.bio && this.bio.person !== person) this.bio = null;
@@ -212,11 +225,7 @@ export class Sheet {
     }
     const key =
       this.tab +
-      (this.tab === "Relatos"
-        ? JSON.stringify([rest.agent, stories, belief])
-        : this.tab === "Historia"
-          ? JSON.stringify([person, this.bio])
-          : JSON.stringify(rest));
+      (this.tab === "Historia" ? JSON.stringify([person, this.bio, stories, belief]) : JSON.stringify(rest));
     if (key === this.lastKey) return; // sin cambios: no se toca el DOM (conserva el desplazamiento)
     this.lastKey = key;
     const top = this.body.scrollTop;
@@ -244,6 +253,11 @@ export class Sheet {
               .map((r) => `<li><span>${esc(r.label)}</span><b class="${r.value >= 0 ? "pos" : "neg"}">${signed(r.value)}</b></li>`)
               .join("")}</ul>`
           : empty("Nada en particular.");
+        // AUD6-16: lo que recuerda, plegado (antes era una pestaña aparte).
+        h += c.memories.length
+          ? `<details class="fold" data-sid="recuerdos"><summary>Lo que recuerda (${c.memories.length})</summary>` +
+            `<ul class="mems">${c.memories.map((r) => `<li><span>${esc(r.label)}</span><small>${esc(formatDate(r.tick))}</small></li>`).join("")}</ul></details>`
+          : "";
         return h;
       }
       case "Necesidades":
@@ -287,14 +301,17 @@ export class Sheet {
       }
       case "Familia":
         return familyHtml(c, m, signed);
-      case "Historia":
-        return this.bio && this.bio.person === c.id ? biografiaHtml(this.bio, { registro: true }) : `<p class="empty">Cargando su historia…</p>`;
-      case "Relatos":
-        return storiesHtml(m);
-      case "Recuerdos":
-        return c.memories.length
-          ? `<ul class="mems">${c.memories.map((r) => `<li><span>${esc(r.label)}</span><small>${esc(formatDate(r.tick))}</small></li>`).join("")}</ul>`
-          : empty("Nada que recordar aún.");
+      case "Historia": {
+        const bio = this.bio && this.bio.person === c.id ? biografiaHtml(this.bio, { registro: true }) : `<p class="empty">Cargando su historia…</p>`;
+        // AUD6-16: los relatos que cuenta (y su creencia), plegados debajo de su vida.
+        const n = m.stories?.length ?? 0;
+        return (
+          bio +
+          (n || m.belief
+            ? `<details class="fold" data-sid="relatos"><summary>Relatos que cuenta (${n})</summary>${storiesHtml(m)}</details>`
+            : "")
+        );
+      }
     }
   }
 

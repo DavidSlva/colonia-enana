@@ -3,6 +3,7 @@
  * Si cambia el formato, sube ERAS_FORMAT: una partida con otro formato empieza un estado nuevo en la era guardada (con
  * su historial) y los medidores vuelven a medirse desde ese día (AUD5-12).
  */
+import { LoadError, NEWER_SAVE } from "../save";
 export const ERAS_FORMAT = 1;
 export const NEVER = -1_000_000_000;
 /** Índice más alto de era (ERAS en saber/api.ts tiene tres). */
@@ -72,6 +73,7 @@ export class ErasState {
       throw new Error("Bloque de eras dañado.");
     }
     if (!o || typeof o !== "object") throw new Error("Bloque de eras dañado.");
+    if (typeof o.f === "number" && o.f > ERAS_FORMAT) throw new LoadError(NEWER_SAVE, `eras: formato ${o.f}, este usa el ${ERAS_FORMAT}`);
     const s = new ErasState();
     if (o.f !== ERAS_FORMAT) {
       // Otro formato: se conserva lo que no depende de él (era e historial) y lo demás empieza de cero.
@@ -91,3 +93,4 @@ export class ErasState {
     return s;
   }
 }
+

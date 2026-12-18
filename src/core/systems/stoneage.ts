@@ -865,6 +865,7 @@ class StoneAgeSystem {
     sim.say(`${name} cazó ${art(def.name)} ${def.name}: +${meat} de comida${extra ? `, ${extra}` : ""}.`);
     const pid = sim.agents.nameId[a];
     sim.people?.addThought(pid, "cazo_presa");
+    this.st.juiceHook?.(a, 3); // fase 6b: la sangre de la presa calma la sed
     if (def.dangerous)
       sim.addCard({
         title: `${name} abatió ${art(def.name)} ${def.name}`,

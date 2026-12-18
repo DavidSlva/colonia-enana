@@ -433,6 +433,8 @@ export const THOUGHTS = [
   { id: "cazo_presa", label: "Volvió de cazar con una presa", mood: 5, duration: D, stack: 2, stackPct: 50, memory: null },
   { id: "ataque_fiera", label: "Lo atacó una fiera", mood: -8, duration: D * 2, stack: 2, stackPct: 50, memory: "El día en que lo atacó una fiera", shift: [[F.valentia, -1]] },
   { id: "vio_incendio", label: "Vio el fuego escaparse de la hoguera", mood: -5, duration: D, stack: 1, stackPct: 0, memory: null },
+  // Fase 6b: agua viva (src/core/systems/agua.ts; agregado al final: el orden se guarda)
+  { id: "sed", label: "Tiene sed: no hay agua a su alcance", mood: -7, duration: D, stack: 3, stackPct: 50, memory: "Los días de sed", shift: [[F.ansiedad, 1]] },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

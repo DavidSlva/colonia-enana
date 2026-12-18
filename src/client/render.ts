@@ -59,6 +59,8 @@ export interface Overlay {
    * Esas casillas se aclaran; el resto se oscurece un poco, para que la franja junto al agua salte a la vista.
    */
   farmWater?: Uint8Array | null;
+  /** Fase 6b: estado de cada casilla de agua del nivel (1 llena, 2 baja, 3 seca): la baja se aclara, la seca es barro. */
+  waterState?: Uint8Array | null;
   /** REV4-11: visitantes acampados en la ladera (se dibujan solo en la superficie). */
   visitors?: VisitorCamp[] | null;
   /** Sacudida de la cámara en px CSS (src/feel). */
@@ -401,10 +403,30 @@ export class Renderer {
         if (!mk && t !== Tile.Stair && t !== Tile.Water && t !== Tile.Hearth) continue;
         const px = ox + x * ts, py = oy + y * ts;
         if (t === Tile.Water) {
-          water = true;
-          if (!far && wf !== 0) {
+          const ws = ov.waterState && ov.waterState.length === s.w * s.h ? ov.waterState[i] : 1;
+          if (ws !== 3) water = true;
+          if (!far && wf !== 0 && ws !== 3) {
             const r = atlas.rect(Kind.Water, tileMask(tileAt, x, y, s.z), wf);
             ctx.drawImage(atlas.canvas, r.x, r.y, r.w, r.h, px, py, ts, ts);
+          }
+          // Fase 6b: baja (orilla de barro clara encima) o seca (barro cuarteado, sin brillo).
+          if (ws === 2) {
+            ctx.fillStyle = "rgba(196, 168, 120, 0.30)";
+            ctx.fillRect(px, py, ts, ts);
+          } else if (ws === 3) {
+            ctx.fillStyle = "rgba(104, 84, 60, 0.88)";
+            ctx.fillRect(px, py, ts, ts);
+            if (ts >= 8) {
+              ctx.strokeStyle = "rgba(60, 46, 32, 0.9)";
+              ctx.lineWidth = Math.max(1, ts / 16);
+              ctx.beginPath();
+              ctx.moveTo(px + ts * 0.2, py + ts * 0.3);
+              ctx.lineTo(px + ts * 0.5, py + ts * 0.5);
+              ctx.lineTo(px + ts * 0.8, py + ts * 0.35);
+              ctx.moveTo(px + ts * 0.5, py + ts * 0.5);
+              ctx.lineTo(px + ts * 0.45, py + ts * 0.85);
+              ctx.stroke();
+            }
           }
         }
         if (t === Tile.Hearth && !far) {

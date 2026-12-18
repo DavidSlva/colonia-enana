@@ -7,11 +7,13 @@
  * con la lengua de la colonia (LenguaApi, cultura 0) si está; sin ella, en castellano.
  */
 import type { Sim } from "../sim";
-import { People } from "../people/people";
+import { People, DEATH_CAUSES } from "../people/people";
+import { TEMPLATES } from "../events/director";
+import { METAS } from "../events/goals";
 import { ADULT_AGE, CHILD_GROWTH } from "../people/life";
 import { SEASONS, TICKS_PER_DAY, TICKS_PER_YEAR, dateOf, formatDate } from "../calendar";
 import { hashString } from "../rng";
-import { loreOf } from "../lore";
+import { loreOf, spiritFem } from "../lore";
 import { ETAPAS } from "../../content/tradicion";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { ERAS_DEF } from "../../content/eras";
@@ -42,7 +44,28 @@ const MAX_SENTENCES = 6;
 const MAX_YEAR_SENTENCES = 6;
 const SABER_NAME = new Map(DESCUBRIMIENTOS.map((d) => [d.id, d.name]));
 const ERA_NAME = new Map(ERAS_DEF.map((e) => [e.id as string, e.name]));
-const CAUSAS: readonly string[] = ["causas desconocidas", "hambre", "sus heridas", "un accidente", "vejez", "enfermedad", "frío", "una prueba"];
+/** Las causas de muerte son las de People (AUD6-06): una sola lista. */
+const CAUSAS: readonly string[] = DEATH_CAUSES;
+const CAUSA_VEJEZ = CAUSAS.indexOf("vejez");
+const CAUSA_HAMBRE = CAUSAS.indexOf("hambre");
+/** Hitos de población (alcanzar N almas): no se cuentan si la colonia ya llegó con N o más (REV6-06). */
+const HITO_POBLACION = new Map<string, number>();
+for (const [id, m] of METAS) if (m.meta.tipo === "alcanzar" && m.meta.m === "poblacion") HITO_POBLACION.set(id, m.meta.v);
+/** Plantillas cuyas opciones o efectos traen gente: su llegada ya se cuenta con el hecho Llegada (REV6-06). */
+const TRAE_GENTE = new Set<string>();
+for (const [id, t] of TEMPLATES) {
+  const efs = [...(t.efectos ?? []), ...(t.opciones ?? []).flatMap((o) => o.efectos)];
+  if (efs.some((e) => e.tipo === "llegaColono" || e.tipo === "llegaMigrantes")) TRAE_GENTE.add(id);
+}
+/** Títulos de relatos con datos para desempatar ("¡Derrumbe! (Elva, año 3)"): en el texto, solo el título (REV6-10). */
+const TITULO_CON_DATOS = /«([^«»]*?) \((?:[^()«»]*?, )?(?:(?:primavera|verano|otoño|invierno) del )?año \d+\)(?: · \d+)?»/g;
+export function cleanTitles(x: string): string {
+  return x.replace(TITULO_CON_DATOS, "«$1»");
+}
+/** Título de un relato sin los datos de desempate. */
+export function baseTitle(ti: string): string {
+  return ti.replace(/ \((?:[^()]*?, )?(?:(?:primavera|verano|otoño|invierno) del )?año \d+\)(?: · \d+)?$/, "");
+}
 
 // ---------------------------------------------------------------------------------------------
 // Armado de textos con referencias
@@ -132,15 +155,32 @@ function withPrefix(prefix: string, tb: TB, proper?: Set<string>, colon = false)
   return out;
 }
 
+/** Fin de la primera frase (después del punto), fuera de «…» (REV6-03), o -1. */
+export function sentenceEnd(text: string): number {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "«") depth++;
+    else if (ch === "»") depth = Math.max(0, depth - 1);
+    else if (depth === 0 && (ch === "." || ch === "!" || ch === "?") && /\s/.test(text[i + 1] ?? "")) return i + 1;
+  }
+  return -1;
+}
+
 /** Solo la primera frase (con sus referencias). */
-function firstSentence(tb: TB): TB {
-  const m = /[.!?](\s)/.exec(tb.text);
-  if (!m) return tb;
-  const end = m.index + 1;
+export function firstSentence(tb: TB): TB {
+  const end = sentenceEnd(tb.text);
+  if (end < 0) return tb;
   const out = new TB();
   out.text = tb.text.slice(0, end);
   out.refs = tb.refs.filter((r) => r.at + r.len <= end);
   return out;
+}
+
+/** Lo que antecede a una elección ("Se decidió así: "), salvo que ya diga que se decidió. */
+function eleccion(cx: Ctx, r: number, res: TB): string {
+  if (/^(Se decidió|Se resolvió|Se eligió|La colonia (decidió|resolvió|eligió))/.test(res.text)) return "";
+  return cx.ch.pick(C.F_ELECCION, r);
 }
 
 /** Une frases en un párrafo. */
@@ -159,6 +199,15 @@ const NUMEROS = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete
 export function numero(n: number, fem = false): string {
   if (n === 1) return fem ? "una" : "un";
   return n >= 0 && n < NUMEROS.length ? NUMEROS[n] : String(n);
+}
+/** Una cuenta suelta: en letras hasta diez ("uno", "siete"), en cifras desde 11 (REV6-15). */
+export function cuenta(n: number): string {
+  if (n === 1) return "uno";
+  return n >= 0 && n <= 10 ? NUMEROS[n] : String(n);
+}
+/** "una vez", "dos veces", "doce veces". */
+export function veces(n: number): string {
+  return n === 1 ? "una vez" : `${numero(n)} veces`;
 }
 
 class Chooser {
@@ -191,6 +240,19 @@ interface Chapter extends CapituloView {
   key: number;
 }
 
+/** Repeticiones de un capítulo (AUD6-02): frases propias por clave y filas que se juntan al final. */
+interface Repeticiones {
+  own: Map<string, number>;
+  fold: Map<string, number[]>;
+}
+/** Tipos que se juntan cuando se repiten. */
+const GROUPED = new Set<number>([HechoTipo.Carta, HechoTipo.Otro, HechoTipo.Espiritu, HechoTipo.Encargo, HechoTipo.Hito, HechoTipo.Lugar]);
+/** Veces que una misma cosa puede contarse como frase propia en todo el libro; después, solo junta (AUD6-02). */
+const OWN_IN_BOOK = 4;
+/** Desde esta vez en el libro, una repetición ya es costumbre: se junta con las otras en una frase sin nombres. */
+const HABITUAL = 12;
+const OTRA_VEZ_N = ["", "otra vez", "tercera vez", "cuarta vez", "quinta vez", "sexta vez"];
+
 /** Contexto de una vista: quién ya se nombró (la segunda vez va solo el nombre de pila) y las variantes. */
 class Ctx {
   mentioned = new Set<number>();
@@ -200,7 +262,10 @@ class Ctx {
 export class Lector {
   private ver = -1;
   private chaptersCache: Chapter[] | null = null;
-  private relatos = new Map<number, RelatoView>();
+  /** Relatos armados, con la firma de lo que los define (AUD6-12: los de capítulos cerrados sobreviven a hechos nuevos). */
+  private relatos = new Map<number, { sig: string; view: RelatoView }>();
+  /** Firma de la tradición y la lengua (si cambia, se rearma todo). */
+  private textSig = "";
   private bios = new Map<number, BiografiaView>();
   private mythsCache: MitoView[] | null = null;
 
@@ -210,13 +275,25 @@ export class Lector {
     readonly lengua: () => LenguaApi | null,
   ) {}
 
-  setVersion(ver: number, _rev: number): void {
+  setVersion(ver: number, _rev: number, textSig = ""): void {
     if (ver === this.ver) return;
     this.ver = ver;
     this.chaptersCache = null;
-    this.relatos.clear();
+    if (textSig !== this.textSig) {
+      this.textSig = textSig;
+      this.relatos.clear();
+    }
     this.bios.clear();
     this.mythsCache = null;
+  }
+
+  /** Firma de un capítulo: si no cambia, su relato tampoco (cerrado y sin respuestas pendientes de sus cartas). */
+  private relatoSig(ch: Chapter): string | null {
+    if (ch.toTick === null) return null;
+    const st = this.st;
+    const tail = st.lowerBound(ch.toTick + 4 * TICKS_PER_DAY + 1);
+    if (tail >= st.len && this.sim.tick <= ch.toTick + 4 * TICKS_PER_DAY) return null;
+    return `${ch.fromTick}|${ch.toTick}|${ch.r0}|${ch.r1}|${tail}|${st.folded}|${ch.title}|${ch.summary}`;
   }
 
   get people(): People | null {
@@ -305,7 +382,7 @@ export class Lector {
 
   /** Texto ya escrito por quien lo registró, con referencias a las personas que nombra. */
   private written(x: string, persons: number[], cx: Ctx): TB {
-    let text = x;
+    let text = cleanTitles(x);
     const hits: { at: number; len: number; p: number }[] = [];
     for (const p of persons) {
       if (p < 0) continue;
@@ -395,19 +472,23 @@ export class Lector {
         return fill(ch.pick(C.F_PAREJA, r), { a: this.person(a, cx), b: this.person(b, cx) });
       case HechoTipo.Llegada: {
         if (a < 0) return fill(ch.pick(C.F_VISITA, r), { n: String(n !== NONE ? n : 2), quienes: s2 ?? "viajeros", clan: s ?? "lejano" });
-        return s ? fill(ch.pick(C.F_LLEGADA, r), { a: this.person(a, cx, true), clan: s }) : fill(ch.pick(C.F_LLEGADA_SIN_CLAN, r), { a: this.person(a, cx, true) });
+        return s ? fill(ch.pick(C.F_LLEGADA, r), { a: this.person(a, cx, true), clan: s }) : fill(ch.pick(C.F_LLEGADA_SIN_CLAN, r), { ...gender, a: this.person(a, cx, true) });
       }
       case HechoTipo.Partida:
         return fill(ch.pick(C.F_VISITA_SE_VAN, r), { quienes: s2 ?? "viajeros", clan: s ?? "lejano" });
       case HechoTipo.Descubrimiento: {
-        const who: Piece = a >= 0 ? this.person(a, cx) : "alguien";
-        if (n === 1) return fill(ch.pick(C.F_RECUERDO, r), { a: who, saber: this.saber(s) });
+        if (n === 1) return fill(ch.pick(C.F_RECUERDO, r), { a: a >= 0 ? this.person(a, cx) : "alguien", saber: this.saber(s) });
         if (s2) {
-          const why = this.written(s2, a >= 0 ? [a] : [], cx);
+          // La chispa está escrita con quien tuvo la idea (b si es otra persona que a: REV6-01).
+          const two = b >= 0 && b !== a;
+          const why = this.written(s2, two ? [b, a] : a >= 0 ? [a] : [], cx);
           const min = new TB().add(why);
           min.text = /^[A-ZÁÉÍÓÚ][a-záéíóúñ]+ [a-z]/.test(min.text) && !min.refs.some((q) => q.at === 0) ? lowerFirst(min.text) : min.text;
+          const who: Piece = a >= 0 ? this.person(a, cx) : "alguien";
+          if (two) return fill(ch.pick(C.F_DESCUBRIMIENTO_DOS, r), { porque: why, porque_min: min, a: who, b: this.person(b, cx), saber: this.saber(s) });
           return fill(ch.pick(C.F_DESCUBRIMIENTO_PORQUE, r), { porque: why, porque_min: min, a: who, saber: this.saber(s) });
         }
+        const who: Piece = a >= 0 ? this.person(a, cx) : "alguien";
         return fill(ch.pick(C.F_DESCUBRIMIENTO, r), { a: who, saber: this.saber(s) });
       }
       case HechoTipo.SaberPerdido: {
@@ -416,7 +497,8 @@ export class Lector {
         return fill(ch.pick(C.F_SABER_PERDIDO, r), { saber: this.saber(s) });
       }
       case HechoTipo.Era:
-        if (x) return this.written(x, [], cx);
+        // El legado entre paréntesis de eras/ (REV5-13) se cuenta como frase: "(Edad Dorada)" → ", y fue una Edad Dorada".
+        if (x) return this.written(x.replace(/\s*\(sin legado especial\)/, "").replace(/\s*\((Edad Dorada|Edad Oscura)\)\./, (_m, e: string) => `: empezaba una ${e}.`), [], cx);
         return fill(n === -1 ? "La colonia volvió a la {era}." : "La colonia entró en la {era}.", { era: ERA_NAME.get(s ?? "") ?? "era nueva" });
       case HechoTipo.Obra: {
         const base = x ? this.written(x, [a, b], cx) : fill("{a} creó una obra.", { a: this.person(a, cx) });
@@ -431,7 +513,7 @@ export class Lector {
       }
       case HechoTipo.Hambre: {
         if (n === 0 || n === NONE) return fill(ch.pick(C.F_HAMBRE_INICIO, r), {});
-        const tb = fill(ch.pick(C.F_HAMBRE, r), { dias: `${n} ${n === 1 ? "día" : "días"}` });
+        const tb = fill(ch.pick(C.F_HAMBRE, r), { dias: n === 1 ? "un día" : `${cuenta(n)} días` });
         const dead = (s2 ?? "").split(",").filter(Boolean).map(Number);
         if (dead.length) tb.add(fill(ch.pick(C.F_HAMBRE_MUERTOS, r), { lista: dead.map((p) => this.person(p, cx)) }));
         return tb;
@@ -443,7 +525,7 @@ export class Lector {
         if (x) return this.written(x, [a, b], cx);
         return fill("Se hablaba de {s}, {s2}.", { s: s ?? "un espíritu", s2: s2 ?? "" });
       case HechoTipo.Fundacion:
-        return fill(ch.pick(C.FUNDACION, r), { n: String(n !== NONE ? n : 7), lugar: this.lugar().intro });
+        return fill(ch.pick(C.FUNDACION, r), { n: cuenta(n !== NONE ? n : 7), lugar: this.lugar().intro });
       default:
         if (x) return this.written(x, [a, b], cx);
         return new TB().add(s ?? "Pasó algo que nadie anotó bien.");
@@ -464,16 +546,12 @@ export class Lector {
 
   // ------------------------------------------------------------------ consultas
 
+  /** ¿La fila r cumple la consulta? (la persona se filtra con el índice: ver `candidates`). */
   private matches(r: number, q: ConsultaHechos): boolean {
     const st = this.st;
     if (q.kinds && q.kinds.length && !q.kinds.includes(st.k[r])) return false;
     if (q.minImportance && st.i[r] < q.minImportance) return false;
-    if (q.person !== undefined) {
-      const p = q.person;
-      if (st.a[r] !== p && st.b[r] !== p && !(st.k[r] === HechoTipo.Nacimiento && st.n[r] === p)) {
-        if (!(st.k[r] === HechoTipo.Hambre && (st.getStr(st.s2[r]) ?? "").split(",").includes(String(p)))) return false;
-      }
-    }
+    if (q.city !== undefined && Math.max(0, st.c[r]) !== q.city) return false;
     return true;
   }
 
@@ -483,7 +561,19 @@ export class Lector {
     return [lo, hi];
   }
 
+  /** Filas candidatas en orden cronológico: las de la persona (índice, AUD6-11) o todas las del rango. */
+  private candidates(q: ConsultaHechos): number[] {
+    const [lo, hi] = this.range(q);
+    const out: number[] = [];
+    if (q.person !== undefined) {
+      for (const r of this.st.rowsOf(q.person)) if (r >= lo && r < hi && this.matches(r, q)) out.push(r);
+    } else for (let r = lo; r < hi; r++) if (this.matches(r, q)) out.push(r);
+    return out;
+  }
+
   count(q: ConsultaHechos): number {
+    if (q.seleccion) return this.seleccion(q, Infinity).length;
+    if (q.person !== undefined) return this.candidates(q).length;
     const [lo, hi] = this.range(q);
     let n = 0;
     for (let r = lo; r < hi; r++) if (this.matches(r, q)) n++;
@@ -491,12 +581,19 @@ export class Lector {
   }
 
   facts(q: ConsultaHechos): HechoView[] {
-    const [lo, hi] = this.range(q);
+    if (q.seleccion) return this.seleccion(q, q.limit ?? (q.seleccion === "fin" ? 4 : 3)).map((r) => this.view(r, true));
     const off = Math.max(0, q.offset ?? 0);
     const lim = q.limit !== undefined ? Math.max(0, q.limit) : Infinity;
     const out: HechoView[] = [];
-    let skipped = 0;
     const newest = (q.order ?? "nuevos") === "nuevos";
+    if (q.person !== undefined) {
+      const rows = this.candidates(q);
+      if (newest) rows.reverse();
+      for (let j = off; j < rows.length && out.length < lim; j++) out.push(this.view(rows[j]));
+      return out;
+    }
+    const [lo, hi] = this.range(q);
+    let skipped = 0;
     for (let j = 0; j < hi - lo && out.length < lim; j++) {
       const r = newest ? hi - 1 - j : lo + j;
       if (!this.matches(r, q)) continue;
@@ -506,11 +603,134 @@ export class Lector {
     return out;
   }
 
+  // ------------------------------------------------------------------ lo que se cuenta (REV6-05)
+
+  /** ¿Es rutina? (no va en el resumen ni en lo que se contará: encargos cumplidos, respuestas sueltas, niveles). */
+  private routine(r: number): boolean {
+    const st = this.st;
+    const k = st.k[r];
+    if (k === HechoTipo.Encargo || k === HechoTipo.Partida || k === HechoTipo.Fundacion) return true;
+    if (k === HechoTipo.Carta && st.n[r] !== NONE) return true;
+    if (k === HechoTipo.Lugar && st.getStr(st.s[r]) === "nivel" && st.i[r] < 2) return true;
+    if (k === HechoTipo.Hito && this.foundersCovered(r)) return true;
+    return false;
+  }
+
+  /** Hito de población que ya cumplían los que fundaron la colonia ("llegó a diez almas" con diez fundadores). */
+  private foundersCovered(r: number): boolean {
+    const v = HITO_POBLACION.get(this.st.getStr(this.st.s[r]) ?? "");
+    if (v === undefined) return false;
+    const f = this.st.len > 0 && this.st.k[0] === HechoTipo.Fundacion && this.st.n[0] !== NONE ? this.st.n[0] : 0;
+    return f >= v;
+  }
+
+  /** Clave de "lo mismo otra vez": la plantilla (o el texto) del hecho. */
+  sameKey(r: number): string {
+    const st = this.st;
+    const k = st.k[r];
+    if (k === HechoTipo.Espiritu && st.s2[r] >= 0) return `e|${st.getStr(st.s2[r])}`;
+    if ((k === HechoTipo.Carta || k === HechoTipo.Otro || k === HechoTipo.Encargo || k === HechoTipo.Hito || k === HechoTipo.Crisis) && st.s[r] >= 0) return `s|${st.getStr(st.s[r])}`;
+    const x = st.getStr(st.x[r]);
+    if (x) return `x|${x}`;
+    if (k === HechoTipo.Descubrimiento || k === HechoTipo.SaberPerdido) return `${k}|${st.getStr(st.s[r])}`;
+    // La misma persona herida dos veces cuenta una en lo que se cuenta suelto (fin, resumen).
+    if (k === HechoTipo.Ataque && st.a[r] >= 0) return `${k}|a${st.a[r]}`;
+    return `${k}|${r}`;
+  }
+
+  /** Peso para contar: importancia, tipo, primeras veces y si nombra a alguien. */
+  private weight(r: number): number {
+    const st = this.st;
+    const k = st.k[r];
+    let w = st.i[r] * 100 + KIND_WEIGHT[k];
+    if (st.a[r] >= 0) w += 25;
+    if (k === HechoTipo.Muerte && st.n[r] !== CAUSA_VEJEZ) w += 20;
+    if (this.firstRows().has(r)) w += 15;
+    if (k === HechoTipo.Hito || k === HechoTipo.Carta) w -= 30;
+    return w;
+  }
+
+  /** Filas elegidas para "fin" o "resumen", en orden cronológico. */
+  seleccion(q: ConsultaHechos, limit: number): number[] {
+    const st = this.st;
+    const lim = Math.max(0, Math.min(limit, 50));
+    if (lim === 0) return [];
+    const [lo, hi] = this.range(q);
+    const keys = new Set<string>();
+    const texts = new Set<string>();
+    const chosen: number[] = [];
+    const take = (r: number): boolean => {
+      if (chosen.includes(r)) return false;
+      const key = this.sameKey(r);
+      const text = this.view(r).text.text;
+      if (keys.has(key) || texts.has(text)) return false;
+      keys.add(key);
+      texts.add(text);
+      chosen.push(r);
+      return true;
+    };
+    const pool: number[] = [];
+    for (let r = lo; r < hi; r++) if (st.i[r] >= 2 && !this.routine(r) && this.matches(r, q)) pool.push(r);
+    if (q.seleccion === "fin") {
+      // La fundación.
+      for (let r = lo; r < hi && chosen.length < 1; r++) if (st.k[r] === HechoTipo.Fundacion) take(r);
+      // Lo que terminó la partida: las últimas muertes y la hambruna de los últimos días.
+      const endSlots = Math.max(1, Math.min(2, lim - chosen.length - 1));
+      const last = hi > lo ? st.t[hi - 1] : 0;
+      const ending: number[] = [];
+      for (let r = hi - 1; r >= lo && ending.length < endSlots && last - st.t[r] <= Y; r--) {
+        const k = st.k[r];
+        if (k === HechoTipo.Muerte || k === HechoTipo.Hambre || k === HechoTipo.SaberPerdido || (k === HechoTipo.Era && st.n[r] === -1)) ending.push(r);
+      }
+      // Sin muertes ni hambre al final: lo último notable.
+      if (ending.length === 0) for (let r = hi - 1; r >= lo && ending.length < 1; r--) if (pool.includes(r) && st.k[r] !== HechoTipo.Fundacion) ending.push(r);
+      // Lo más pesado del medio, repartido en el tiempo (un año ya contado pesa menos).
+      const mid = pool.filter((r) => !ending.includes(r) && st.k[r] !== HechoTipo.Fundacion);
+      const room = lim - chosen.length - Math.min(ending.length, endSlots);
+      const years = new Set<number>();
+      for (const r of ending) years.add(Math.floor(st.t[r] / Y));
+      while (chosen.length < 1 + room) {
+        let best = -1;
+        let bw = -Infinity;
+        for (const r of mid) {
+          if (chosen.includes(r)) continue;
+          const w = this.weight(r) - (years.has(Math.floor(st.t[r] / Y)) ? 60 : 0);
+          if (w > bw) {
+            bw = w;
+            best = r;
+          }
+        }
+        if (best < 0) break;
+        mid.splice(mid.indexOf(best), 1);
+        if (take(best)) years.add(Math.floor(st.t[best] / Y));
+      }
+      for (const r of ending) if (chosen.length < lim) take(r);
+      for (const r of mid) if (chosen.length < lim) take(r);
+    } else {
+      const sorted = pool.slice().sort((x, y) => this.weight(y) - this.weight(x) || y - x);
+      for (const r of sorted) if (chosen.length < lim) take(r);
+      // Sin nada notable: lo que nombra a alguien, aunque sea menor.
+      if (chosen.length < lim)
+        for (let r = hi - 1; r >= lo && chosen.length < lim; r--) if (st.i[r] === 1 && st.a[r] >= 0 && !this.routine(r) && this.matches(r, q) && st.k[r] !== HechoTipo.Pareja) take(r);
+    }
+    return chosen.sort((x, y) => x - y);
+  }
+
   /** Un hecho como línea de la crónica. */
-  view(r: number): HechoView {
+  view(r: number, withChoice = false): HechoView {
     const st = this.st;
     const cx = new Ctx(new Chooser(`h${st.t[r]}:${r}`));
-    const tb = this.frase(r, cx);
+    let tb = this.frase(r, cx);
+    // En lo que se cuenta suelto (fin, resumen), la carta va con lo que se eligió (REV6-07); en el registro, la elección
+    // es su propia línea.
+    if (withChoice && (st.k[r] === HechoTipo.Carta || st.k[r] === HechoTipo.Crisis)) {
+      const c = this.choiceOf(r);
+      const x = c >= 0 ? st.getStr(st.x[c]) : undefined;
+      if (x) {
+        const res = firstSentence(this.written(x, [st.a[c], st.b[c]], cx));
+        tb = join([tb, withPrefix(eleccion(cx, r, res), res, this.proper(), true)]);
+      }
+    }
     const v: HechoView = { tick: st.t[r], date: formatDate(st.t[r]), kind: st.k[r] as HechoTipo, importance: st.i[r] as 1 | 2 | 3, text: tb.para(st.t[r]) };
     const pe = this.people;
     if (st.k[r] === HechoTipo.Muerte && pe && st.a[r] >= 0 && st.a[r] < pe.count && pe.deathTick[st.a[r]] > 0) v.grave = st.a[r];
@@ -540,43 +760,40 @@ export class Lector {
       }
       if (!any || alive) lastFounder = -1;
     }
-    const cuts: { t: number; r: number; why: string }[] = [{ t: 0, r: 0, why: "fundacion" }];
+    // Los cortes caen al empezar un año (REV6-15: dos capítulos no comparten año): una era nueva que llega a mitad de
+    // año abre el capítulo desde el principio de ese año; una gran hambruna o la muerte del último fundador lo cierran
+    // al terminar el año.
+    const cuts: { t: number; why: string }[] = [{ t: 0, why: "fundacion" }];
     let start = 0;
-    let pendingAfter: string | null = null;
+    let pendingAfter: { at: number; why: string } | null = null;
+    const cut = (t: number, why: string) => {
+      cuts.push({ t, why });
+      start = t;
+      pendingAfter = null;
+    };
     for (let r = 0; r < st.len; r++) {
       const t = st.t[r];
       const k = st.k[r];
+      if (pendingAfter && t >= pendingAfter.at) cut(pendingAfter.at, pendingAfter.why);
+      const yb = Math.floor(t / Y) * Y;
       const age = t - start;
-      let why: string | null = null;
-      if (pendingAfter && t > start) why = pendingAfter;
-      else if (k === HechoTipo.Era && st.n[r] !== 0 && st.n[r] !== NONE && t > start) why = st.n[r] > 0 ? "era" : "retroceso";
-      else if (k === HechoTipo.Crisis && st.getStr(st.s[r]) === "era_transicion_inicio" && age >= CHAPTER_MIN_YEARS * Y) why = "crisis";
-      else if (age >= CHAPTER_MAX_YEARS * Y) {
-        const yb = Math.floor(t / Y) * Y;
-        if (yb - start >= CHAPTER_MIN_YEARS * Y) {
-          cuts.push({ t: yb, r, why: "tiempo" });
-          start = yb;
-          pendingAfter = null;
-        }
-      }
-      if (why) {
-        cuts.push({ t, r, why });
-        start = t;
-        pendingAfter = null;
-      }
-      // Cortes "después de": una gran hambruna o la muerte del último fundador cierran el capítulo.
-      if (t - start >= CHAPTER_MIN_YEARS * Y) {
-        if (k === HechoTipo.Hambre && st.i[r] === 3 && st.n[r] > 0) pendingAfter = "hambre";
-        else if (k === HechoTipo.Muerte && t === lastFounder && this.founder(st.a[r])) pendingAfter = "generacion";
+      if (k === HechoTipo.Era && st.n[r] !== 0 && st.n[r] !== NONE && t > 0) {
+        const why = st.n[r] > 0 ? "era" : "retroceso";
+        if (yb > start) cut(yb, why);
+        else if (cuts.length > 1 && cuts[cuts.length - 1].t === start && cuts[cuts.length - 1].why !== "fundacion") cuts[cuts.length - 1].why = why;
+      } else if (k === HechoTipo.Crisis && st.getStr(st.s[r]) === "era_transicion_inicio" && age >= CHAPTER_MIN_YEARS * Y && yb > start) cut(yb, "crisis");
+      else if (age >= CHAPTER_MAX_YEARS * Y && yb - start >= CHAPTER_MIN_YEARS * Y) cut(yb, "tiempo");
+      // Cortes "después de": una gran hambruna o la muerte del último fundador cierran el capítulo con su año.
+      if (t - start >= CHAPTER_MIN_YEARS * Y && !pendingAfter) {
+        if (k === HechoTipo.Hambre && st.i[r] === 3 && st.n[r] > 0) pendingAfter = { at: yb + Y, why: "hambre" };
+        else if (k === HechoTipo.Muerte && t === lastFounder && this.founder(st.a[r])) pendingAfter = { at: yb + Y, why: "generacion" };
       }
     }
     // Capítulo abierto que se pasó de largo sin hechos nuevos: se corta igual por tiempo.
     const now = this.sim.tick;
-    while (now - start >= CHAPTER_MAX_YEARS * Y + Y) {
-      const yb = start + CHAPTER_MAX_YEARS * Y;
-      cuts.push({ t: yb, r: st.lowerBound(yb), why: "tiempo" });
-      start = yb;
-    }
+    const pa = pendingAfter as { at: number; why: string } | null;
+    if (pa && now >= pa.at) cut(pa.at, pa.why);
+    while (now - start >= CHAPTER_MAX_YEARS * Y + Y) cut(start + CHAPTER_MAX_YEARS * Y, "tiempo");
     const out: Chapter[] = [];
     const titles = new Set<string>();
     for (let c = 0; c < cuts.length; c++) {
@@ -598,9 +815,12 @@ export class Lector {
   private keyRow(r0: number, r1: number): number {
     const st = this.st;
     let best = -1;
-    let score = -1;
+    let score = -Infinity;
     for (let r = r0; r < r1; r++) {
-      const sc = st.i[r] * 100 + KIND_WEIGHT[st.k[r]] + (st.k[r] === HechoTipo.Muerte && st.n[r] !== 4 ? 20 : 0);
+      if (st.k[r] !== HechoTipo.Fundacion && this.routine(r)) continue;
+      // Lo que ya pasó antes (el derrumbe número diez) no define un capítulo si hay otra cosa: suele ir junto, no contado.
+      const again = GROUPED.has(st.k[r]) && this.sameOrdinal(r) >= 1 ? 150 : 0;
+      const sc = st.i[r] * 100 + KIND_WEIGHT[st.k[r]] + (st.k[r] === HechoTipo.Muerte && st.n[r] !== CAUSA_VEJEZ ? 20 : 0) - again;
       if (sc > score) {
         score = sc;
         best = r;
@@ -635,12 +855,12 @@ export class Lector {
     const add = (list: readonly string[], vars: Record<string, Piece>) => {
       for (let k = 0; k < list.length; k++) opts.push(plain(fill(chooser.pick(list, k), vars)));
     };
-    const era = this.eraAt(ch.fromTick);
+    const era = this.chapterEra(ch);
     if (ch.why === "fundacion") add(C.T_FUNDACION, { lugar: this.lugar().plain });
     else if (ch.why === "era") add(C.T_ERA, { era: ERA_NAME.get(era) ?? "era nueva" });
     else if (ch.why === "retroceso") add(C.T_RETROCESO, { era_vieja: ERA_NAME.get(this.eraAt(ch.fromTick - 1)) ?? "era" });
     else if (ch.why === "generacion") add(C.T_GENERACION, { n: String(this.maxGenAt(ch.fromTick)) });
-    else if (ch.why === "crisis") add(C.T_CRISIS, {});
+    else if (ch.why === "crisis") add(this.hard(ch.r0, ch.r1) ? C.T_CRISIS : C.T_CRISIS_CALMA, {});
     if (r >= 0 && st.i[r] >= 2) {
       const k = st.k[r];
       const a = st.a[r];
@@ -669,6 +889,17 @@ export class Lector {
     return `${base} (año ${dateOf(ch.fromTick).year})`;
   }
 
+  /** ¿Hubo hambre, muertes que no fueran de vejez o saber perdido entre esas filas? */
+  private hard(r0: number, r1: number): boolean {
+    const st = this.st;
+    for (let r = r0; r < r1; r++) {
+      const k = st.k[r];
+      if (k === HechoTipo.Hambre || k === HechoTipo.SaberPerdido || (k === HechoTipo.Era && st.n[r] === -1)) return true;
+      if (k === HechoTipo.Muerte && st.n[r] !== CAUSA_VEJEZ) return true;
+    }
+    return false;
+  }
+
   private summary(ch: Chapter): string {
     const from = dateOf(ch.fromTick).year;
     const to = ch.toTick !== null ? dateOf(Math.max(ch.fromTick, ch.toTick - 1)).year : null;
@@ -676,6 +907,14 @@ export class Lector {
     if (ch.key >= 0) clave = this.frase(ch.key, new Ctx(new Chooser(`s${ch.id}`))).text;
     const tpl = to === null ? C.RESUMEN_EN_CURSO : C.RESUMEN;
     return fill(tpl, { desde: String(from), hasta: String(to ?? from), clave }).text.trim();
+  }
+
+  /** La era del capítulo: la que empieza en él si es un capítulo de era (el corte va al principio del año). */
+  private chapterEra(ch: Chapter): string {
+    const st = this.st;
+    if (ch.why === "era" || ch.why === "retroceso")
+      for (let r = ch.r0; r < ch.r1; r++) if (st.k[r] === HechoTipo.Era && st.s[r] >= 0) return st.getStr(st.s[r])!;
+    return this.eraAt(ch.fromTick);
   }
 
   /** Era vigente en el tick t (según los hechos Era del registro). */
@@ -698,13 +937,14 @@ export class Lector {
   relato(chapterId: number): RelatoView {
     const list = this.chapterList();
     const ch = list.find((c) => c.id === chapterId) ?? list[list.length - 1];
+    const sig = this.relatoSig(ch) ?? `v${this.ver}`;
     const cached = this.relatos.get(ch.id);
-    if (cached) return cached;
+    if (cached && cached.sig === sig) return cached.view;
     const view: RelatoView = {
       chapter: { id: ch.id, title: ch.title, fromTick: ch.fromTick, toTick: ch.toTick, summary: ch.summary },
       paragraphs: this.tell(ch, list.length),
     };
-    this.relatos.set(ch.id, view);
+    this.relatos.set(ch.id, { sig, view });
     return view;
   }
 
@@ -729,7 +969,7 @@ export class Lector {
       if (pe) for (let p = 0; p < pe.count && founders.length < 64; p++) if (this.founder(p)) founders.push(p);
       const nf = fund >= 0 && st.n[fund] !== NONE ? st.n[fund] : founders.length;
       if (fund >= 0) used.add(fund);
-      open.push(fill(pick(C.FUNDACION), { n: String(nf), lugar: lugar.intro }));
+      open.push(fill(pick(C.FUNDACION), { n: cuenta(nf), lugar: lugar.intro }));
       if (founders.length) {
         const shown = founders.slice(0, 4).map((p) => this.person(p, cx, true));
         open.push(fill(pick(C.FUNDADORES), { lista: shown }));
@@ -751,8 +991,8 @@ export class Lector {
     } else {
       const d = dateOf(ch.fromTick);
       const pop = this.popAt(ch.fromTick);
-      if (ch.why === "era") open.push(fill(pick(C.APERTURA_ERA), { era: ERA_NAME.get(this.eraAt(ch.fromTick)) ?? "era nueva" }));
-      open.push(fill(pick(C.APERTURA), { anio: String(d.year), pop: String(pop), lugar: lugar.piece }));
+      if (ch.why === "era") open.push(fill(pick(C.APERTURA_ERA), { era: ERA_NAME.get(this.chapterEra(ch)) ?? "era nueva" }));
+      open.push(fill(pick(C.APERTURA), { anio: String(d.year), pop: cuenta(pop), lugar: lugar.piece }));
       if (pe) {
         const elders: { p: number; age: number }[] = [];
         for (let p = 0; p < pe.count; p++) if (this.aliveAt(p, ch.fromTick)) elders.push({ p, age: this.ageAt(p, ch.fromTick) });
@@ -771,11 +1011,11 @@ export class Lector {
     let prevYear = -10;
     let quiet = 0;
     const hungerWindows = this.hungerWindows(ch.r0, ch.r1);
-    const seen = new Map<string, number>();
+    const rep: Repeticiones = { own: new Map(), fold: new Map() };
     for (let yy = y0; yy <= y1; yy++) {
       const ra = Math.max(ch.r0, st.lowerBound(yy * Y));
       const rb = Math.min(ch.r1, st.lowerBound((yy + 1) * Y));
-      const sentences = this.yearSentences(ra, rb, yy, used, cx, hungerWindows, seen);
+      const sentences = this.yearSentences(ra, rb, yy, used, cx, hungerWindows, rep);
       if (sentences.length === 0) {
         quiet++;
         continue;
@@ -793,11 +1033,13 @@ export class Lector {
       if (cur.length) paras.push({ tb: cur, tick: yy * Y });
       // Apertura del año, con los años tranquilos de antes.
       let opener = "";
-      if (quiet >= 2) out.push(fill(pick(C.ANIOS_TRANQUILOS), { n: String(quiet) }).para(yy * Y));
+      if (quiet >= 2) out.push(fill(pick(C.ANIOS_TRANQUILOS), { n: cuenta(quiet) }).para(yy * Y));
       else if (quiet === 1) out.push(fill(pick(C.ANIO_TRANQUILO), { anio: String(yy) }).para((yy - 1) * Y));
+      const consecutive = prevYear === yy - 1 && quiet === 0;
       quiet = 0;
       if (yy !== y0 || ch.why !== "fundacion") {
-        const list = prevYear === yy - 1 ? C.ANIO_APERTURA : C.ANIO_APERTURA.filter((x) => !x.startsWith("Al año"));
+        // "Al año siguiente" y "Pasó el invierno" solo detrás del año anterior contado (no al abrir un capítulo).
+        const list = consecutive ? C.ANIO_APERTURA : C.ANIO_APERTURA.filter((x) => !x.startsWith("Al año") && !x.startsWith("Pasó el invierno"));
         opener = fill(pick(list, yy), { anio }).text;
       }
       prevYear = yy;
@@ -809,7 +1051,10 @@ export class Lector {
         out.push(join(p.tb).para(p.tick));
       });
     }
-    if (quiet >= 2 && ch.toTick !== null) out.push(fill(pick(C.ANIOS_TRANQUILOS), { n: String(quiet) }).para(end));
+    if (quiet >= 2 && ch.toTick !== null) out.push(fill(pick(C.ANIOS_TRANQUILOS), { n: cuenta(quiet) }).para(end));
+    // Lo que se repitió en el capítulo, junto al final (AUD6-02).
+    const folds = this.foldSentences(rep, cx);
+    if (folds.length) out.push(join(folds).para(end));
 
     // --- Cierre
     const close: TB[] = [];
@@ -818,13 +1063,13 @@ export class Lector {
     if (extinct) close.push(new TB().add(pick(C.EXTINTA)));
     else {
       const pop = ch.toTick !== null ? this.popAt(ch.toTick - 1) : this.sim.agents.alive;
-      if (ch.toTick !== null) close.push(fill(turn(C.CIERRE), { pop: String(pop), lugar: lugar.piece }));
+      if (ch.toTick !== null) close.push(fill(turn(C.CIERRE), { pop: cuenta(pop), lugar: lugar.piece }));
       const c = this.counts(ch.fromTick, end);
       const vars = {
-        nacieron: c.nac === 1 ? "nació una criatura" : `nacieron ${c.nac} criaturas`,
-        murieron: c.mue === 1 ? "murió uno" : `murieron ${c.mue}`,
-        cunas: c.nac === 1 ? "una cuna" : `${c.nac} cunas`,
-        tumbas: c.mue === 1 ? "una tumba" : `${c.mue} tumbas`,
+        nacieron: c.nac === 1 ? "nació una criatura" : `nacieron ${cuenta(c.nac)} criaturas`,
+        murieron: c.mue === 1 ? "murió uno" : `murieron ${cuenta(c.mue)}`,
+        cunas: c.nac === 1 ? "una cuna" : `${cuenta(c.nac)} cunas`,
+        tumbas: c.mue === 1 ? "una tumba" : `${cuenta(c.mue)} tumbas`,
       };
       if (c.nac > 0 && c.mue > 0) close.push(fill(pick(C.CIERRE_CUENTAS), vars));
       else if (c.nac > 0) close.push(fill(pick(C.CIERRE_SOLO_NAC), vars));
@@ -886,7 +1131,7 @@ export class Lector {
   }
 
   /** Frases de un año: lo notable una por una (lo más importante primero, sin repetir lo mismo), lo menor agrupado. */
-  private yearSentences(ra: number, rb: number, yy: number, used: Set<number>, cx: Ctx, hunger: [number, number][], seen: Map<string, number>): { tb: TB; t: number }[] {
+  private yearSentences(ra: number, rb: number, yy: number, used: Set<number>, cx: Ctx, hunger: [number, number][], rep: Repeticiones): { tb: TB; t: number }[] {
     const st = this.st;
     const births: number[] = [];
     const bornMajor: number[] = [];
@@ -896,6 +1141,11 @@ export class Lector {
     const minor: number[] = [];
     const major: number[] = [];
     const arrivals = new Map<string, number[]>();
+    // Un mismo ataque anotado dos veces (por la fiera y por la carta) se cuenta una vez (REV6-06).
+    const hurt = new Map<number, number>();
+    const hurtNear = (p: number, t: number) => p >= 0 && hurt.has(p) && Math.abs(t - hurt.get(p)!) <= 2 * TICKS_PER_DAY;
+    for (let r = ra; r < rb; r++) if (st.k[r] === HechoTipo.Ataque && st.a[r] >= 0 && !hurtNear(st.a[r], st.t[r])) hurt.set(st.a[r], st.t[r]);
+    const seenAttack = new Map<number, number>();
     for (let r = ra; r < rb; r++) {
       if (used.has(r)) continue;
       const k = st.k[r];
@@ -920,12 +1170,19 @@ export class Lector {
             arrivals.get(key)!.push(r);
           } else if (i >= 2) major.push(r);
           continue;
-        case HechoTipo.Ataque:
+        case HechoTipo.Ataque: {
+          const p = st.a[r];
+          const prev = seenAttack.get(p);
+          // La misma persona herida dos veces en el año se cuenta una (REV6-06: no "lo dejó malherido" y "quedó malherido").
+          if (p >= 0 && prev !== undefined) continue;
+          seenAttack.set(p, st.t[r]);
           if (i >= 2) major.push(r);
           else attacks.push(r);
           continue;
+        }
         case HechoTipo.Carta:
           if (st.n[r] !== NONE) continue; // la respuesta se cuenta con su carta
+          if (this.toldElsewhere(r, hurtNear)) continue;
           (i >= 2 ? major : minor).push(r);
           continue;
         case HechoTipo.Fundacion:
@@ -934,45 +1191,55 @@ export class Lector {
         case HechoTipo.Espiritu:
           (i >= 2 && st.getStr(st.x[r]) ? major : minor).push(r);
           continue;
+        case HechoTipo.Hito:
+          if (this.foundersCovered(r)) continue;
+          (i >= 2 ? major : minor).push(r);
+          continue;
         case HechoTipo.Lugar:
         case HechoTipo.Otro:
         case HechoTipo.Encargo:
+          if (this.toldElsewhere(r, hurtNear)) continue;
           if (i >= 2) major.push(r);
           continue;
         default:
           (i >= 2 ? major : minor).push(r);
       }
     }
-    // Lo mismo dos veces (la sala que se derrumba, los heridos que vuelven) no se vuelve a contar en el capítulo; una
-    // plantilla, a lo sumo dos veces.
-    const fresh = (r: number) => {
-      const x = st.getStr(st.x[r]);
-      const s = st.getStr(st.s[r]);
-      if (x && seen.has(`x|${x}`)) return false;
-      if (s && st.k[r] !== HechoTipo.Descubrimiento && st.k[r] !== HechoTipo.SaberPerdido && (seen.get(`s|${s}`) ?? 0) >= 2) return false;
-      return true;
-    };
-    const mark = (r: number) => {
-      const x = st.getStr(st.x[r]);
-      const s = st.getStr(st.s[r]);
-      if (x) seen.set(`x|${x}`, 1);
-      if (s) seen.set(`s|${s}`, (seen.get(`s|${s}`) ?? 0) + 1);
+    // Lo mismo otra vez (la sala que se derrumba, los heridos que vuelven): a lo sumo dos veces como frase propia en el
+    // capítulo y solo las primeras veces de la historia; lo demás se junta al final del capítulo (AUD6-02).
+    const own = (r: number): number => {
+      if (!GROUPED.has(st.k[r])) return 0;
+      const key = this.sameKey(r);
+      const told = rep.own.get(key) ?? 0;
+      if (told >= 2 || this.sameOrdinal(r) >= OWN_IN_BOOK) {
+        const l = rep.fold.get(key);
+        if (l) l.push(r);
+        else rep.fold.set(key, [r]);
+        return -1;
+      }
+      return told;
     };
     const score = (r: number) => {
       const k = st.k[r];
       let sc = st.i[r] * 100 + KIND_WEIGHT[k];
       if (k === HechoTipo.Hito || k === HechoTipo.Encargo) sc -= 60;
-      if (k === HechoTipo.Muerte && st.n[r] !== 4) sc += 20;
+      if (k === HechoTipo.Muerte && st.n[r] !== CAUSA_VEJEZ) sc += 20;
       if (st.a[r] >= 0 && cx.mentioned.has(st.a[r])) sc += 8; // personajes recurrentes
       return sc;
     };
     const room = Math.max(1, MAX_YEAR_SENTENCES - Math.min(2, arrivals.size));
-    // Lo más importante primero, sin repetir lo ya contado (se marca al elegir: dos derrumbes del mismo año cuentan).
+    const again = new Set<number>();
+    // Lo más importante primero (se marca al elegir: dos derrumbes del mismo año cuentan).
     const take = (list: number[], max: number, into: number[]) => {
       for (const r of list) {
         if (into.length >= max) break;
-        if (!fresh(r)) continue;
-        mark(r);
+        const o = own(r);
+        if (o < 0) continue;
+        if (GROUPED.has(st.k[r])) {
+          const key = this.sameKey(r);
+          rep.own.set(key, o + 1);
+          if (o === 1) again.add(r);
+        }
         into.push(r);
       }
     };
@@ -991,16 +1258,16 @@ export class Lector {
       const k = st.k[r];
       // Una carta que ya salió antes en la historia se cuenta corta: solo su primera frase.
       if ((k === HechoTipo.Carta || k === HechoTipo.Espiritu) && !this.firstRows().has(r)) tb = firstSentence(tb);
-      if (k === HechoTipo.Muerte && st.n[r] === 1 && hunger.some(([a, b]) => t >= a && t <= b)) tb = withPrefix(cx.ch.pick(C.EN_HAMBRUNA, r), tb, this.proper());
+      if (again.has(r)) tb = withPrefix(cx.ch.pick(C.OTRA_VEZ, r), tb, this.proper());
+      if (k === HechoTipo.Muerte && st.n[r] === CAUSA_HAMBRE && hunger.some(([a, b]) => t >= a && t <= b)) tb = withPrefix(cx.ch.pick(C.EN_HAMBRUNA, r), tb, this.proper());
       if (k === HechoTipo.Carta || k === HechoTipo.Crisis) {
+        // Lo que se eligió, siempre (REV6-07): entero la primera vez, después su primera frase.
         const c = this.choiceOf(r);
         if (c >= 0) {
           const x = st.getStr(st.x[c]);
-          // La primera vez, la respuesta entera.
           let res = x ? this.written(x, [st.a[c], st.b[c]], cx) : null;
-          // Las siguientes (hasta la tercera), solo si nombra a alguien y en una frase; después, nada.
-          if (res && !this.firstRows().has(c)) res = this.ordinal(c) < 3 && res.refs.some((q) => q.kind === "persona") ? firstSentence(res) : null;
-          if (res) tb.add(" ").add(withPrefix(cx.ch.pick(C.F_ELECCION, r), res, this.proper(), true));
+          if (res && !this.firstRows().has(c)) res = firstSentence(res);
+          if (res) tb.add(" ").add(withPrefix(eleccion(cx, r, res), res, this.proper(), true));
         }
       }
       out.push({ tb, t, season: dateOf(t).season, sad: k === HechoTipo.Muerte });
@@ -1012,7 +1279,7 @@ export class Lector {
       if (rows.length === 1) out.push({ tb: this.frase(r, cx), t: st.t[r], season: dateOf(st.t[r]).season });
       else {
         const shown = rows.slice(0, 4).map((q) => this.person(st.a[q], cx, true));
-        const lista: Piece = rows.length > 4 ? [...shown.slice(0, 3), `${rows.length - 3} más`] : shown;
+        const lista: Piece = rows.length > 4 ? [...shown.slice(0, 3), `${cuenta(rows.length - 3)} más`] : shown;
         out.push({ tb: fill(cx.ch.pick(C.F_LLEGADA_GRUPO, r), { lista, clan: clan ?? "lejano" }), t: st.t[r], season: dateOf(st.t[r]).season });
       }
     }
@@ -1025,11 +1292,13 @@ export class Lector {
       let tb = s.tb;
       if (k > 0) {
         const season = SEASONS[s.season];
+        const hasDay = /\bun día\b/i.test(tb.text);
         let pre = "";
         if (prevSad && cx.ch.chance(45, s.t)) pre = cx.ch.pick(C.CONECTORES_PENA, s.t);
         else if (s.season !== prevSeason && !tb.text.includes(season) && cx.ch.chance(60, s.t)) pre = cx.ch.pick(C.CONECTORES_ESTACION, s.t);
         else if (cx.ch.chance(45, s.t)) pre = cx.ch.pick(C.CONECTORES, s.t);
-        if (pre.includes("{estacion}") && tb.text.includes(season)) pre = "";
+        if (pre.includes("{estacion}") && (tb.text.includes(season) || hasDay)) pre = "";
+        if (/^(Otra vez|De nuevo|Volvió a pasar|Una vez más|Todo empezó)/.test(tb.text) && pre) pre = "";
         pre = pre.replace("{estacion}", season);
         tb = withPrefix(pre, tb, this.proper());
       }
@@ -1037,33 +1306,122 @@ export class Lector {
       prevSad = !!s.sad;
       res.push({ tb, t: s.t });
     });
-    // Lo menor, agrupado al final del año.
+    // Lo menor, agrupado al final del año (con una sola persona, su frase: REV6-02).
     const folded = (kind: HechoTipo) => this.st.foldedCount(yy, kind);
     const nb = births.length + folded(HechoTipo.Nacimiento);
     if (nb > 0) {
       const names = births.slice(0, 4).map((r) => this.person(st.a[r], cx, true));
-      if (nb <= 4 && names.length === nb) res.push({ tb: fill(cx.ch.pick(C.F_NACIMIENTOS_VARIOS, yy), { lista: names }), t: yy * Y });
-      else if (names.length) res.push({ tb: fill(cx.ch.pick(C.F_NACIMIENTOS_MUCHOS, yy), { n: String(nb), lista: names.slice(0, 3) }), t: yy * Y });
-      else res.push({ tb: new TB().add(`Nacieron ${nb} criaturas.`), t: yy * Y });
+      if (nb === 1 && births.length === 1) res.push({ tb: this.frase(births[0], cx), t: st.t[births[0]] });
+      else if (nb <= 4 && names.length === nb) res.push({ tb: fill(cx.ch.pick(C.F_NACIMIENTOS_VARIOS, yy), { lista: names }), t: yy * Y });
+      else if (names.length) res.push({ tb: fill(cx.ch.pick(C.F_NACIMIENTOS_MUCHOS, yy), { n: cuenta(nb), lista: names.slice(0, 3) }), t: yy * Y });
+      else res.push({ tb: new TB().add(nb === 1 ? "Nació una criatura." : `Nacieron ${cuenta(nb)} criaturas.`), t: yy * Y });
     }
     const nd = deaths.length + folded(HechoTipo.Muerte);
     if (nd > 0) {
       const names = deaths.slice(0, 4).map((r) => this.person(st.a[r], cx, true));
-      if (nd <= 4 && names.length === nd) res.push({ tb: fill(cx.ch.pick(C.F_MUERTES_VARIAS, yy), { lista: names }), t: yy * Y });
-      else if (names.length) res.push({ tb: fill(cx.ch.pick(C.F_MUERTES_MUCHAS, yy), { n: String(nd), lista: names.slice(0, 3) }), t: yy * Y });
-      else res.push({ tb: new TB().add(`Murieron ${nd}.`), t: yy * Y });
+      if (nd === 1 && deaths.length === 1) res.push({ tb: this.frase(deaths[0], cx), t: st.t[deaths[0]] });
+      else if (nd <= 4 && names.length === nd) res.push({ tb: fill(cx.ch.pick(C.F_MUERTES_VARIAS, yy), { lista: names }), t: yy * Y });
+      else if (names.length) res.push({ tb: fill(cx.ch.pick(C.F_MUERTES_MUCHAS, yy), { n: cuenta(nd), lista: names.slice(0, 3) }), t: yy * Y });
+      else res.push({ tb: new TB().add(nd === 1 ? "Murió uno." : `Murieron ${cuenta(nd)}.`), t: yy * Y });
     }
     if (couples.length === 1) res.push({ tb: this.frase(couples[0], cx), t: st.t[couples[0]] });
     else if (couples.length > 1) {
       const tbs = couples.slice(0, 3).map((r) => new TB().add(this.person(st.a[r], cx)).add(" con ").add(this.person(st.b[r], cx)));
       res.push({ tb: fill(cx.ch.pick(C.F_PAREJAS_VARIAS, yy), { lista: tbs }), t: yy * Y });
     }
-    if (attacks.length > 0) res.push({ tb: fill(cx.ch.pick(C.F_ATAQUES_VARIOS, yy), { lista: attacks.slice(0, 4).map((r) => this.person(st.a[r], cx)) }), t: yy * Y });
+    // Ataques menores: cada persona una vez en la lista (REV6-02).
+    const byPerson = new Map<number, number>();
+    for (const r of attacks) if (!pool.some((q) => st.k[q] === HechoTipo.Ataque && st.a[q] === st.a[r])) byPerson.set(st.a[r], (byPerson.get(st.a[r]) ?? 0) + 1);
+    const hurtList = [...byPerson.keys()];
+    if (hurtList.length === 1) {
+      const p = hurtList[0];
+      const n = byPerson.get(p)!;
+      res.push({ tb: fill(cx.ch.pick(C.F_ATAQUES_UNO, yy), { a: this.person(p, cx), veces: n > 1 ? ` ${veces(n)}` : "" }), t: yy * Y });
+    } else if (hurtList.length > 1) {
+      const shown: Piece[] = hurtList.slice(0, 4).map((p) => this.person(p, cx));
+      const lista: Piece = hurtList.length > 4 ? [...shown.slice(0, 3), `${cuenta(hurtList.length - 3)} más`] : shown;
+      res.push({ tb: fill(cx.ch.pick(C.F_ATAQUES_VARIOS, yy), { lista }), t: yy * Y });
+    }
     return res;
   }
 
+  /**
+   * ¿El hecho ya se cuenta con otro? (REV6-06) La carta de un forastero que se queda (su llegada es un hecho Llegada
+   * con nombre) y la carta que hiere a alguien que ya tiene su ataque contado.
+   */
+  private toldElsewhere(r: number, hurtNear: (p: number, t: number) => boolean): boolean {
+    const st = this.st;
+    const s = st.getStr(st.s[r]);
+    if (s && TRAE_GENTE.has(s)) {
+      for (let q = r + 1; q < st.len && st.t[q] - st.t[r] <= 4 * TICKS_PER_DAY; q++) if (st.k[q] === HechoTipo.Llegada && st.a[q] >= 0) return true;
+    }
+    if (st.a[r] >= 0 && hurtNear(st.a[r], st.t[r]) && /\b(atac|fiera|garr|zarp|mord)/i.test(st.getStr(st.x[r]) ?? "")) return true;
+    return false;
+  }
+
+  /** Las repeticiones de un capítulo en frases (las que más se repitieron primero; a lo sumo cuatro). */
+  private foldSentences(rep: Repeticiones, cx: Ctx): TB[] {
+    const st = this.st;
+    const keys = [...rep.fold.entries()].sort((x, y) => y[1].length - x[1].length || x[1][0] - y[1][0]).slice(0, 4);
+    const out: TB[] = [];
+    // Lo que ya se repitió muchas veces en el libro (HABITUAL) va en una sola frase, sin nombres (AUD6-02).
+    const habitual: string[] = [];
+    for (const [, rows] of keys) {
+      const que = this.repetido(rows[0]);
+      if (!que) continue;
+      if (this.sameOrdinal(rows[0]) >= HABITUAL) {
+        habitual.push(`${que} (${veces(rows.length)})`);
+        continue;
+      }
+      const people: number[] = [];
+      for (const r of rows) {
+        const p = st.a[r];
+        if (p >= 0 && !people.includes(p)) people.push(p);
+      }
+      let con: Piece = "";
+      if (people.length === 1) con = new TB().add("; le tocó a ").add(this.person(people[0], cx));
+      else if (people.length > 1) {
+        const shown: Piece[] = people.slice(0, 4).map((p) => this.person(p, cx));
+        const lista: Piece = people.length > 4 ? [...shown.slice(0, 3), `${cuenta(people.length - 3)} más`] : shown;
+        con = new TB().add("; les tocó a ").add(lista);
+      }
+      const n = rows.length;
+      const tpl = n === 1 ? C.F_REPETIDO_UNA : C.F_REPETIDO;
+      out.push(fill(cx.ch.pick(tpl, rows[0]), { que, veces: veces(n), con }));
+    }
+    if (habitual.length > 0) out.push(fill(cx.ch.pick(C.F_HABITUAL, keys[0][1][0]), { lista: habitual }));
+    return out;
+  }
+
+  /** Qué pasó, en minúscula y sin punto, para juntar las repeticiones ("la sala grande se derrumbó"). */
+  private repetido(r: number): string {
+    const st = this.st;
+    const k = st.k[r];
+    const id = k === HechoTipo.Espiritu ? st.getStr(st.s2[r]) : st.getStr(st.s[r]);
+    if (id && C.REPETIDO[id]) return C.REPETIDO[id];
+    let base = id ? TEMPLATES.get(id)?.cronica ?? METAS.get(id)?.cronica : undefined;
+    if (base) {
+      let first = true;
+      base = base
+        .replace(/ en \{estacion\}/g, "")
+        .replace(/\{[a-z]\.nombre\}/g, () => (first ? ((first = false), "alguien") : "otro"))
+        .replace(/\{espiritu\}/g, "un espíritu")
+        .replace(/\{relato\}/g, "un relato")
+        .replace(/\{obra\}/g, "una obra")
+        .replace(/\{[^{}]*\}/g, "algo");
+    } else {
+      base = cleanTitles(st.getStr(st.x[r]) ?? "");
+      for (const p of [st.a[r], st.b[r]]) if (p >= 0 && this.name(p) !== "alguien") base = base.split(this.name(p)).join("alguien");
+    }
+    const end = base.search(/[.;:!?]/);
+    const que = (end >= 0 ? base.slice(0, end) : base).trim();
+    if (!que) return "";
+    const w = /^[^\s,]+/.exec(que)?.[0] ?? "";
+    return this.proper().has(w) ? que : lowerFirst(que);
+  }
+
   /** Filas que son la primera vez de su plantilla (y opción) en toda la historia. Derivado: caché por versión. */
-  private firsts: { ver: number; set: Set<number>; ord: Map<number, number> } | null = null;
+  private firsts: { ver: number; set: Set<number>; ord: Map<number, number>; same: Map<number, number> } | null = null;
   firstRows(): Set<number> {
     return this.ordinals().set;
   }
@@ -1071,21 +1429,34 @@ export class Lector {
   ordinal(r: number): number {
     return this.ordinals().ord.get(r) ?? 0;
   }
-  private ordinals(): { set: Set<number>; ord: Map<number, number> } {
+  private ordinals(): { set: Set<number>; ord: Map<number, number>; same: Map<number, number> } {
     if (this.firsts && this.firsts.ver === this.ver) return this.firsts;
     const st = this.st;
     const seenKeys = new Map<string, number>();
+    const seenSame = new Map<string, number>();
     const set = new Set<number>();
     const ord = new Map<number, number>();
+    const same = new Map<number, number>();
     for (let r = 0; r < st.len; r++) {
       const key = `${st.k[r]}|${st.s[r]}|${st.n[r]}`;
       const c = seenKeys.get(key) ?? 0;
       seenKeys.set(key, c + 1);
       if (c === 0) set.add(r);
       else ord.set(r, c);
+      if (GROUPED.has(st.k[r])) {
+        const sk = this.sameKey(r);
+        const d = seenSame.get(sk) ?? 0;
+        seenSame.set(sk, d + 1);
+        if (d > 0) same.set(r, d);
+      }
     }
-    this.firsts = { ver: this.ver, set, ord };
+    this.firsts = { ver: this.ver, set, ord, same };
     return this.firsts;
+  }
+
+  /** Cuántas veces pasó antes lo mismo (misma plantilla o texto) en toda la historia. */
+  sameOrdinal(r: number): number {
+    return this.ordinals().same.get(r) ?? 0;
   }
 
   /** La respuesta elegida para la carta de la fila r (fila Carta con n, misma plantilla, en los días siguientes), o -1. */
@@ -1127,8 +1498,8 @@ export class Lector {
     const pick = <T extends string>(l: readonly T[], k: string | number = "") => cx.ch.pick(l, k);
     const name = this.name(p);
     const view: BiografiaView = { person: p, name, paragraphs: [], facts: [] };
-    const rows: number[] = [];
-    for (let r = 0; r < st.len; r++) if (this.matches(r, { person: p })) rows.push(r);
+    // Las filas de la persona salen del índice (AUD6-11), no de recorrer el registro.
+    const rows: readonly number[] = st.rowsOf(p);
     const notable = rows.some((r) => st.i[r] >= 2 && (st.a[r] === p || st.b[r] === p));
     if (notable) {
       const e = this.palabra("epiteto", `epiteto:${this.sim.seed}:${p}`, "");
@@ -1157,11 +1528,13 @@ export class Lector {
       }
       try {
         const card = pe!.card(p);
+        // Quien vive "es"; a quien murió "se lo recuerda" (REV6-11).
+        const alive = pe!.deathTick[p] === 0;
         const traits = card.traits.slice(0, 2).map((t) => (fem ? femenino(t.label) : t.label).toLowerCase());
-        if (traits.length) p1.push(fill(pick(C.BIO_CARACTER), { ...g, rasgos: traits }));
+        if (traits.length) p1.push(fill(pick(alive ? C.BIO_CARACTER_VIVO : C.BIO_CARACTER), { ...g, rasgos: traits }));
         const best = card.skills.slice().sort((x, y) => y.level - x.level)[0];
         const of = best ? C.OFICIO[best.skill] : undefined;
-        if (best && best.level >= 5) p1.push(fill(pick(C.BIO_OFICIO), { ...g, oficio: of ? of[fem ? 1 : 0] : best.label.toLowerCase() }));
+        if (best && best.level >= 5) p1.push(fill(pick(alive ? C.BIO_OFICIO_VIVO : C.BIO_OFICIO), { ...g, oficio: of ? of[fem ? 1 : 0] : best.label.toLowerCase() }));
       } catch {
         /* ficha no disponible */
       }
@@ -1178,6 +1551,7 @@ export class Lector {
       } else if (k === HechoTipo.Nacimiento && st.a[r] !== p) continue;
       else if (k === HechoTipo.Muerte || k === HechoTipo.Nacimiento || k === HechoTipo.Llegada || k === HechoTipo.Fundacion) continue;
       else if (k === HechoTipo.Pareja) continue;
+      else if (k === HechoTipo.Carta && st.n[r] !== NONE) continue; // la respuesta va con su carta
       else deeds.push(r);
     }
     if (valid) {
@@ -1202,11 +1576,32 @@ export class Lector {
     for (const l of reps.values()) if (l.length > 1) again.set(l[0], l.length - 1);
     uniq.sort((x, y) => st.i[y] - st.i[x] || x - y);
     const shown = uniq.slice(0, 8).sort((x, y) => x - y);
+    // Por año: el año va una vez, al principio de lo de ese año; solo lo que la nombra (REV6-11).
+    let prevYear = -1;
+    const arrived = valid ? Math.floor(Math.max(0, pe!.born[p]) / Y) : -1;
     for (const r of shown) {
-      const tb = this.frase(r, cx);
-      p2.push(withPrefix(`En el año ${dateOf(st.t[r]).year}, `, tb, this.proper()));
+      let tb = this.frase(r, cx);
+      if (!tb.refs.some((q) => q.kind === "persona" && q.id === p)) continue;
+      if (st.k[r] === HechoTipo.Carta) {
+        const c = this.choiceOf(r);
+        const x = c >= 0 ? st.getStr(st.x[c]) : undefined;
+        if (x) tb = join([tb, firstSentence(this.written(x, [st.a[c], st.b[c]], cx))]);
+      }
       const n = again.get(r);
-      if (n) p2.push(fill(pick(C.BIO_REPITE), { n: n === 1 ? "otra vez" : `otras ${numero(n, true)} veces`, m: numero(n, true) }));
+      if (n) {
+        const body = tb.text.replace(/[.!?]$/, "");
+        const tail = fill(pick(C.BIO_REPITE), { n: n === 1 ? "otra vez" : `${veces(n)} más` });
+        tb.text = body;
+        tb.add(tail);
+      }
+      const y = Math.floor(st.t[r] / Y);
+      let pre: string;
+      if (y === prevYear) pre = pick(C.BIO_MISMO_ANIO);
+      else if (y === arrived && prevYear < 0 && !this.founder(p) && pe!.mother[p] === 0) pre = pick(C.BIO_ANIO_PRIMERO);
+      else if (prevYear >= 0 && y === prevYear + 1) pre = pick(C.BIO_ANIO_SIGUIENTE);
+      else pre = fill(pick(C.BIO_ANIO), { anio: String(y + 1) }).text;
+      prevYear = y;
+      p2.push(withPrefix(pre, tb, this.proper()));
     }
     const rest = deeds.length - shown.reduce((acc, r) => acc + 1 + (again.get(r) ?? 0), 0);
     if (rest > 0) p2.push(new TB().add(`Y ${rest === 1 ? "una cosa" : `${numero(rest, true)} cosas`} más que la crónica guarda.`));
@@ -1223,7 +1618,7 @@ export class Lector {
     }
     const lore = loreOf(this.sim);
     if (lore) {
-      const titles = lore.st.stories.filter((s) => s.p.includes(p)).map((s) => `«${s.ti}»`);
+      const titles = [...new Set(lore.st.stories.filter((s) => s.p.includes(p)).map((s) => `«${baseTitle(s.ti)}»`))];
       if (titles.length) p3.push(fill(pick(C.BIO_RELATOS), { ...g, lista: titles.slice(0, 3) }));
     }
     if (p3.length) view.paragraphs.push(join(p3).para());
@@ -1263,12 +1658,19 @@ export class Lector {
       .map((e) => ({ ...e, stage: lore.stageOf(e.fid, e.s) }))
       .filter((e) => e.stage >= 1)
       .sort((x, y) => y.stage - x.stage || x.s.t - y.s.t || x.s.id - y.s.id);
+    // En una colonia joven todavía no hay viejos que lo cuenten (REV6-10).
+    const joven = this.sim.tick < C.MITO_JOVEN_ANIOS * Y;
+    const titles = new Map<string, number>();
     for (const { s, fid, stage } of deformed) {
       const cx = new Ctx(new Chooser(`m${s.id}`));
-      const texto = lore.storyText(s, fid);
-      const tpl = cx.ch.pick(C.MITO_MARCO, s.id);
+      let texto = cleanTitles(lore.storyText(s, fid));
+      if (joven) texto = texto.replace(/Los viejos juran que lo vieron/g, "Hay quien jura haberlo visto").replace(/Los viejos juran/g, "Hay quien jura");
+      const tpl = cx.ch.pick(joven ? C.MITO_MARCO_JOVEN : C.MITO_MARCO, s.id);
       const framed = /^(Dicen|Cuentan|En los tiempos)/.test(texto);
-      const body = framed ? new TB().add(texto) : fill(tpl, { texto_min: /^(En|Un|Una|La|El|Los|Las|Se|Ya)\b/.test(texto) ? lowerFirst(texto) : texto });
+      // Minúscula detrás de "que" salvo que empiece con un nombre propio ("Cuentan los viejos que apareció…").
+      const w0 = /^[^\s,.;:«»]+/.exec(texto)?.[0] ?? "";
+      const keepUpper = this.proper().has(w0) || /^[A-ZÁÉÍÓÚÑ]{2}/.test(w0);
+      const body = framed ? new TB().add(texto) : fill(tpl, { texto_min: keepUpper ? texto : lowerFirst(texto) });
       const paras: Parrafo[] = [body.para(s.t)];
       // Quién lo cuenta todavía.
       let best = -1;
@@ -1279,9 +1681,19 @@ export class Lector {
           best = q;
         }
       });
-      const who = best >= 0 ? fill(cx.ch.pick(C.MITO_QUIEN, s.id), { n: String(s.k.length), a: this.person(best, cx, true) }) : new TB().add(cx.ch.pick(C.MITO_NADIE));
+      const who =
+        best < 0
+          ? new TB().add(cx.ch.pick(C.MITO_NADIE))
+          : s.k.length === 1
+            ? fill(cx.ch.pick(C.MITO_QUIEN_UNO, s.id), { a: this.person(best, cx, true) })
+            : fill(cx.ch.pick(C.MITO_QUIEN, s.id), { n: cuenta(s.k.length), a: this.person(best, cx, true) });
       paras.push(who.add(` (${ETAPAS[stage]?.label ?? "Mito"}.)`).para());
-      const mv: MitoView = { id: `relato:${s.id}`, title: s.ti, paragraphs: paras };
+      // Sin los datos de desempate en el título; el mismo título otra vez se numera (REV6-10).
+      const base = baseTitle(s.ti);
+      const seen = titles.get(base) ?? 0;
+      titles.set(base, seen + 1);
+      const title = seen === 0 ? base : `${base} (${OTRA_VEZ_N[seen] ?? `vez ${seen + 1}`})`;
+      const mv: MitoView = { id: `relato:${s.id}`, title, paragraphs: paras };
       // El hecho real: el del registro con el mismo texto y tick.
       const r0 = st.lowerBound(s.t);
       for (let r = r0; r < st.len && st.t[r] === s.t; r++) {
@@ -1301,7 +1713,7 @@ export class Lector {
     lore.st.spirits.forEach((sp, i) => {
       const cx = new Ctx(new Chooser(`e${i}`));
       const paras: Parrafo[] = [new TB().add(sp.mi).para()];
-      paras.push(fill(cx.ch.pick(C.MITO_ESPIRITU, i), { forma: sp.fo }).para());
+      paras.push(fill(cx.ch.pick(C.MITO_ESPIRITU, i), { forma: sp.fo, lo: spiritFem(sp.ep) ? "la" : "lo" }).para());
       out.push({ id: `espiritu:${i}`, title: `${sp.n}, ${sp.ep}`, paragraphs: paras });
     });
     this.mythsCache = out;

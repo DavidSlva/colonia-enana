@@ -15,10 +15,17 @@
  *
  * Versión: GEN_VERSION. Si cambia lo que sale de una semilla, se agrega un generador nuevo y se conserva este
  * (el bloque "idioma" de cada partida dice cuál usa), para que una partida vieja siga mostrando sus mismos nombres.
+ * Lo que sale depende también de src/content/idioma.ts (sílabas, cambios, gramáticas) y de las listas de filtro.ts: un
+ * cambio ahí también pide versión nueva. idioma.test.ts compara contra valores fijos y avisa (AUD6-07).
+ *  - 1: la de la fase 6 al publicarse.
+ *  - 2 (REV6-09): circunflejo raro y nunca en la lengua de la colonia; filtro de nombres que ya existen; nombres que se
+ *    pueden decir (filtro.ts `legible`); el lugar de la colonia se traduce como algo de montaña. Los flujos de azar se
+ *    llaman igual que en la 1 ("idioma1:…"), así que casi todo lo demás coincide.
  */
 import { Rng } from "../rng";
 import { SIGNIFICADOS, type Significado } from "../cronica/api";
 import {
+  DIACRITICO_PESO_V1,
   CAMBIOS,
   CODAS_POSIBLES,
   CONSONANTES_BASE,
@@ -33,7 +40,11 @@ import {
 } from "../../content/idioma";
 import { prohibida } from "./filtro";
 
-export const GEN_VERSION = 1;
+export const GEN_VERSION = 2;
+/** Generadores que este juego sabe armar (nunca se quita uno: las partidas guardadas lo usan). */
+export const GEN_VERSIONS: readonly number[] = [1, 2];
+/** Prefijo de los flujos de azar (el mismo en todas las versiones). */
+export const STREAM = "idioma1";
 /** Familias de lenguas por mundo (los clanes se reparten entre ellas por cercanía; la colonia es de la 0). */
 export const NUM_FAMILIAS = 3;
 
@@ -241,7 +252,7 @@ function morpheme(r: Rng, f: Fonologia, link: string, avoid: Set<string>): strin
   return pickW(r, f.vows, f.vowW) + "n";
 }
 
-function fillLexicon(r: Rng, fon: Fonologia, link: string, L: Pick<LenguaDef, "diac" | "k">, keep?: Partial<Record<Significado, string>>): Record<Significado, string> {
+function fillLexicon(r: Rng, fon: Fonologia, link: string, L: Pick<LenguaDef, "diac" | "k">, keep: Partial<Record<Significado, string>> | undefined, version: number): Record<Significado, string> {
   const lex = {} as Record<Significado, string>;
   const used = new Set<string>();
   for (const m of SIGNIFICADOS) {
@@ -256,7 +267,7 @@ function fillLexicon(r: Rng, fon: Fonologia, link: string, L: Pick<LenguaDef, "d
       const syl = CORTOS.includes(m) ? 1 : r.int(100) < 65 ? 2 : 1;
       root = makeRoot(r, fon, syl, link);
       const w = spell(root, L);
-      if (w.length >= 2 && w.length <= 7 && !used.has(normForm(root)) && !prohibida(w) && [...root].some(isVowel)) break;
+      if (w.length >= 2 && w.length <= 7 && !used.has(normForm(root)) && !prohibida(w, version) && [...root].some(isVowel)) break;
     }
     lex[m] = root;
     used.add(normForm(root));
@@ -264,8 +275,10 @@ function fillLexicon(r: Rng, fon: Fonologia, link: string, L: Pick<LenguaDef, "d
   return lex;
 }
 
-export function makeProto(seed: number, family: number): Proto {
-  const r = new Rng(seed, `idioma${GEN_VERSION}:familia:${family}`);
+const diacPeso = (version: number) => (version >= 2 ? DIACRITICO_PESO : DIACRITICO_PESO_V1);
+
+export function makeProto(seed: number, family: number, version = GEN_VERSION): Proto {
+  const r = new Rng(seed, `${STREAM}:familia:${family}`);
   // Consonantes: las de base + 3 a 7 de las otras (por peso).
   const cons: string[] = [...CONSONANTES_BASE];
   const extra = CONSONANTES_EXTRA.map((x) => [...x] as [string, number]);
@@ -297,10 +310,11 @@ export function makeProto(seed: number, family: number): Proto {
     sil,
     marca: 6 + r.int(15),
   };
-  const diac = pickW(r, DIACRITICO_PESO.map((d) => d[0]), DIACRITICO_PESO.map((d) => d[1]));
+  const DP = diacPeso(version);
+  const diac = pickW(r, DP.map((d) => d[0]), DP.map((d) => d[1]));
   const k = r.int(10) < 6 ? "k" : "c";
   const link = vows[r.int(Math.min(2, vows.length))];
-  const lex = fillLexicon(r, fon, link, { diac, k });
+  const lex = fillLexicon(r, fon, link, { diac, k }, undefined, version);
   const roots = new Set(Object.values(lex));
   const gen = morpheme(r, fon, link, roots);
   const ag = morpheme(r, fon, link, new Set([...roots, gen]));
@@ -347,9 +361,9 @@ export function applyCambio(p: string, c: Cambio, root: boolean): string {
 const CONFLICTOS: [Cambio, Cambio][] = [["e>i", "i>e"], ["s>z", "z>s"]];
 
 /** Lengua de una cultura: hija de su familia con sus cambios de sonido. */
-export function makeLengua(seed: number, culture: number, family: number, proto?: Proto): LenguaDef {
-  const P = proto ?? makeProto(seed, family);
-  const r = new Rng(seed, `idioma${GEN_VERSION}:cultura:${culture}`);
+export function makeLengua(seed: number, culture: number, family: number, proto?: Proto, version = GEN_VERSION): LenguaDef {
+  const P = proto ?? makeProto(seed, family, version);
+  const r = new Rng(seed, `${STREAM}:cultura:${culture}`);
   const cambios: Cambio[] = [];
   const n = 1 + r.int(3);
   for (let t = 0; t < 20 && cambios.length < n; t++) {
@@ -357,7 +371,10 @@ export function makeLengua(seed: number, culture: number, family: number, proto?
     if (cambios.includes(c) || CONFLICTOS.some(([a, b]) => (c === a && cambios.includes(b)) || (c === b && cambios.includes(a)))) continue;
     cambios.push(c);
   }
-  const diac = r.int(100) < 20 ? pickW(r, DIACRITICO_PESO.map((d) => d[0]), DIACRITICO_PESO.map((d) => d[1])) : P.diac;
+  const DP = diacPeso(version);
+  let diac = r.int(100) < 20 ? pickW(r, DP.map((d) => d[0]), DP.map((d) => d[1])) : P.diac;
+  // Generador 2: la lengua de la colonia no usa circunflejo (REV6-09).
+  if (version >= 2 && culture === 0 && diac === "circunflejo") diac = "agudo";
   const k: "k" | "c" = r.int(100) < 20 ? (P.k === "k" ? "c" : "k") : P.k;
   const orden = r.int(100) < 10 ? (P.orden === "mh" ? "hm" : "mh") : P.orden;
   const L = { diac, k };
@@ -371,13 +388,13 @@ export function makeLengua(seed: number, culture: number, family: number, proto?
   // ~1 de cada 5 raíces es nueva (préstamo o palabra propia); las demás heredan con los cambios de sonido.
   const keep: Partial<Record<Significado, string>> = {};
   for (const m of SIGNIFICADOS) if (r.int(100) >= 20) keep[m] = change(P.lex[m], true);
-  const fresh = fillLexicon(r, fon, P.link, L, keep);
+  const fresh = fillLexicon(r, fon, P.link, L, keep, version);
   const lex = {} as Record<Significado, string>;
   for (const m of SIGNIFICADOS) lex[m] = m in keep && keep[m] === fresh[m] ? fresh[m] : change(fresh[m], true);
   // Si un cambio juntó dos raíces en la misma forma, la segunda se rehace.
   const seen = new Set<string>();
   for (const m of SIGNIFICADOS) {
-    for (let t = 0; t < 20 && (seen.has(normForm(lex[m])) || prohibida(spell(lex[m], L))); t++) lex[m] = change(makeRoot(r, fon, 1 + r.int(2), P.link), true);
+    for (let t = 0; t < 20 && (seen.has(normForm(lex[m])) || prohibida(spell(lex[m], L), version)); t++) lex[m] = change(makeRoot(r, fon, 1 + r.int(2), P.link), true);
     seen.add(normForm(lex[m]));
   }
   const gen = r.int(100) < 15 ? morpheme(r, fon, P.link, seen) : change(P.gen, false);

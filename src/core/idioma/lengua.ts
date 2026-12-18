@@ -23,8 +23,8 @@ import {
   SIGNIFICADO_ES,
   type PatronNombre,
 } from "../../content/idioma";
-import { GEN_VERSION, NUM_FAMILIAS, join, makeLengua, makeProto, normForm, spell, unspell, type LenguaDef } from "./gen";
-import { prohibida } from "./filtro";
+import { GEN_VERSION, GEN_VERSIONS, NUM_FAMILIAS, STREAM, join, makeLengua, makeProto, normForm, spell, unspell, type LenguaDef } from "./gen";
+import { legible, prohibida } from "./filtro";
 
 export const CLASES: readonly ClaseNombre[] = ["persona", "apellido", "lugar", "obra", "espiritu", "capitulo", "mito", "clan", "epiteto"];
 
@@ -46,10 +46,14 @@ export interface Lengua extends LenguaApi {
   related(a: number, b: number): boolean;
   /** Sube cuando cambia el registro (para no rearmar vistas sin necesidad). */
   version(): number;
+  /** Palabras que `fresh` no da aunque nadie las lleve (los clanes del mundo y sus espíritus: AUD6-15). */
+  blocked: ((word: string) => boolean) | null;
 }
 
 type Entry = [word: string, culture: number, kind: number, seed: number];
 
+/** Núcleos que nombran bien una montaña (generador 2). */
+const MONTANA = new Set(["cumbre", "piedra", "grieta"]);
 const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 function pickW(r: Rng, ps: readonly PatronNombre[]): PatronNombre {
@@ -105,12 +109,15 @@ export class Lenguas implements Lengua {
    * @param seed semilla del mundo (o de la partida si no hay mundo).
    * @param familyOf familia de una cultura c ≥ 1 (el `lang` de su clan); undefined → sale de la semilla.
    */
+  /** Palabras que no se dan aunque nadie las lleve en la partida (los clanes del mundo y sus espíritus: AUD6-15). */
+  blocked: ((word: string) => boolean) | null = null;
+
   constructor(
     readonly seed: number,
     private familyOf?: (culture: number) => number | undefined,
     genVersion = GEN_VERSION,
   ) {
-    if (genVersion !== GEN_VERSION) throw new Error(`idioma: generador ${genVersion}, este usa el ${GEN_VERSION}`);
+    if (!GEN_VERSIONS.includes(genVersion)) throw new Error(`idioma: generador ${genVersion}, este usa el ${GEN_VERSION}`);
     this.genVersion = genVersion;
   }
 
@@ -132,8 +139,8 @@ export class Lenguas implements Lengua {
     let d = this.defs.get(key);
     if (!d) {
       let p = this.protos.get(f);
-      if (!p) this.protos.set(f, (p = makeProto(this.seed, f)));
-      d = makeLengua(this.seed, culture, f, p);
+      if (!p) this.protos.set(f, (p = makeProto(this.seed, f, this.genVersion)));
+      d = makeLengua(this.seed, culture, f, p, this.genVersion);
       this.defs.set(key, d);
     }
     return d;
@@ -147,13 +154,15 @@ export class Lenguas implements Lengua {
   name(culture: number, kind: ClaseNombre, seed: number): NombreGenerado {
     const L = this.def(culture);
     const g = GRAMATICAS[kind];
-    const r = new Rng(this.seed, `idioma${this.genVersion}:nombre:${culture}:${kind}:${seed >>> 0}`);
+    const r = new Rng(this.seed, `${STREAM}:nombre:${culture}:${kind}:${seed >>> 0}`);
     const minLen = g.unaPalabra && kind !== "persona" ? 4 : 3;
+    const v = this.genVersion;
     let out: NombreGenerado | null = null;
     for (let attempt = 0; attempt < 30; attempt++) {
       const n = this.build(L, kind, r);
       const words = n.word.split(" ");
-      const ok = words.every((w) => w.length >= minLen && w.length <= g.maxLetras) && !prohibida(n.word) && (!g.unaPalabra || words.length === 1);
+      const ok =
+        words.every((w) => w.length >= minLen && w.length <= g.maxLetras) && !prohibida(n.word, v) && (!g.unaPalabra || words.length === 1) && (v < 2 || legible(n.word));
       out = n;
       if (ok) break;
     }
@@ -248,7 +257,7 @@ export class Lenguas implements Lengua {
     for (let k = 0; k < 64; k++) {
       s = (seed + Math.imul(k, 0x9e3779b1)) >>> 0;
       n = this.name(culture, kind, s);
-      if (!this.used.has(n.word.toLowerCase())) break;
+      if (!this.used.has(n.word.toLowerCase()) && !this.blocked?.(n.word)) break;
     }
     this.record([n!.word, culture, CLASES.indexOf(kind), s]);
     return n!;
@@ -271,7 +280,16 @@ export class Lenguas implements Lengua {
   }
 
   colonia(): NombreGenerado {
-    return this.name(0, "lugar", hashString(`colonia:${this.seed}`));
+    const base = hashString(`colonia:${this.seed}`);
+    if (this.genVersion < 2) return this.name(0, "lugar", base);
+    // Generador 2: la montaña se traduce como algo de montaña ("la Cumbre Honda"), no como un camino o un bosque.
+    for (let k = 0; k < 64; k++) {
+      const n = this.name(0, "lugar", (base + Math.imul(k, 0x9e3779b1)) >>> 0);
+      const words = (n.spanish ?? "").split(" ").filter((w) => !["el", "la", "los", "las"].includes(w));
+      const head = /^primer/i.test(words[0] ?? "") ? words[1] : words[0];
+      if (head && MONTANA.has(head.toLowerCase())) return n;
+    }
+    return this.name(0, "lugar", base);
   }
 
   gloss(culture: number, word: string): string | null {

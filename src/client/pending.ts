@@ -146,6 +146,16 @@ export function buildPending(p: PendingInput): PendingItem[] {
         text: u.z === 0 ? "Nadie llega a lo marcado arriba" : `Nadie llega al nivel −${u.z}`,
         action: { kind: "level", z: u.z, x: u.x, y: u.y },
       });
+    // Fase 6b: sed sin la carta abierta (se respondió "Ahora no"): un toque abre el camino al agua.
+    const th = s.thirst;
+    if (th && !th.card && th.digging === 0)
+      out.push({
+        rank: 1,
+        key: "thirst",
+        icon: "💧",
+        text: `${th.thirsty} ${plural(th.thirsty, "tiene", "tienen")} sed: abrir camino al agua`,
+        action: { kind: "water_path" },
+      });
     // Hogueras apagadas por falta de combustible (fase 3): la hoja de almacén dice de dónde sale.
     const st = s.stone;
     if (st && st.hearths > 0 && st.hearthsLit < st.hearths && st.fuel === 0)

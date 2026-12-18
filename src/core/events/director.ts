@@ -533,9 +533,10 @@ export class Director {
     applyEffects(ctx, opt.efectos, { actors: pend.a, vars, rng: this.rng });
     const result = fillText(ctx, opt.resultado, pend.a, vars, t.actores);
     ctx.sim.say(result);
-    // La crónica (fase 6): lo que se eligió, pegado a la carta (Carta con n = opción).
+    // La crónica (fase 6): lo que se eligió, pegado a la carta (Carta con n = opción), en pasado (REV6-07).
     const [ca, cb] = pend.a.filter((p) => p >= 0);
-    ctx.sim.cronica?.record({ t: ctx.tick, k: HechoTipo.Carta, i: t.importancia, s: t.id, n: orig, a: ca, b: cb, x: result });
+    const past = opt.cronica ? fillText(ctx, opt.cronica, pend.a, vars, t.actores) : result;
+    ctx.sim.cronica?.record({ t: ctx.tick, k: HechoTipo.Carta, i: t.importancia, s: t.id, n: orig, a: ca, b: cb, x: past });
     ctx.metrics.refresh(true);
   }
 

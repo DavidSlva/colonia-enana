@@ -213,8 +213,13 @@ export interface Opcion {
   /** La opción solo aparece si se cumplen (por ejemplo, tener piedra). */
   requiere?: Condicion[];
   efectos: Efecto[];
-  /** Línea que queda en el registro al elegir. */
+  /** Línea que queda en el registro al elegir (en presente, como la carta). */
   resultado: string;
+  /**
+   * La misma línea en pasado, para la crónica (REV6-07): el relato se cuenta en pasado. Sin ella se usa `resultado`,
+   * que entonces debe estar en pasado (content.test lo revisa).
+   */
+  cronica?: string;
 }
 
 export interface EventoPlantilla {
@@ -405,4 +410,4 @@ export const VARIABLES_ROL = ["nombre", "oficio", "o"] as const;
  *  - relato: título entre comillas del relato de la carta (el de la condición `relatos`, preferido si
  *    el actor a lo sabe).
  */
-export const VARIABLES_LIBRES = ["cantidad", "material", "nivel", "estacion", "colonia", "dias", "poblacion", "espiritu", "relato", "obra"] as const;
+export const VARIABLES_LIBRES = ["llegaron", "cantidad", "material", "nivel", "estacion", "colonia", "dias", "poblacion", "espiritu", "relato", "obra"] as const;
