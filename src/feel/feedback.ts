@@ -78,6 +78,12 @@ export interface FeedbackEvents {
   injury: MaybePos & { name?: string; by?: string; grave?: boolean };
   "hearth.lit": MaybePos;
   "hearth.out": MaybePos;
+  // Saber y eras (fase 5)
+  "saber.found": { name?: string };
+  "saber.lost": { name?: string };
+  "era.warning": { text?: string };
+  "era.change": { name?: string };
+  "era.fall": { name?: string };
   // Estado (solo música; sin sonido propio)
   colony: ColonyState;
 }
@@ -293,6 +299,23 @@ export const EVENTS: Specs = {
     global: true,
     caption: (p) => p.title ?? "Nuevo evento",
   },
+  "saber.found": {
+    label: "La colonia aprende algo nuevo",
+    sound: "level_up",
+    haptic: "good",
+    global: true,
+    caption: (p) => `Nuevo saber: ${p.name ?? "algo nuevo"}`,
+  },
+  "saber.lost": {
+    label: "Se pierde un saber",
+    sound: "card_bad",
+    haptic: "warning",
+    global: true,
+    caption: (p) => `Se perdió ${p.name ?? "un saber"}`,
+  },
+  "era.warning": { label: "Aviso de la era (se acerca un cambio o un retroceso)", sound: "need_warning", haptic: "warning", global: true, caption: (p) => p.text ?? "La era cambia" },
+  "era.change": { label: "Nueva era", sound: "card_good", haptic: "good", global: true, caption: (p) => `Comienza la ${p.name ?? "nueva era"}` },
+  "era.fall": { label: "Retroceso de era", sound: "card_bad", haptic: "alarm", global: true, shake: 0.2, caption: (p) => `La colonia volvió a la ${p.name ?? "era anterior"}` },
   day: { label: "Amanece", sound: "dawn", global: true },
   dusk: { label: "Anochece", sound: "dusk", global: true },
   season: {

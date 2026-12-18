@@ -267,6 +267,9 @@ export function taskLabel(sim: Sim, st: SystemsState, a: number): string {
   // Con hambre y el almacén vacío no está "sin hacer nada": busca qué comer (REV2-01).
   if (ag.hunger[a] >= HUNGER_EAT && sim.stock.food <= 0) return "Buscando comida";
   if (people?.lifeStage?.(ag.nameId[a]) === 0) return act === Activity.Walking ? "Siguiendo a los mayores" : "Jugando y aprendiendo";
+  // El saber (fase 5): quien está asignado a una línea, en sus ratos libres, indaga.
+  const inquiry = sim.saber?.inquiryOf?.(ag.nameId[a]);
+  if (inquiry) return `Indagando: ${inquiry.charAt(0).toLowerCase()}${inquiry.slice(1)}`;
   if (act === Activity.Walking) return "Paseando";
   return "Sin hacer nada";
 }

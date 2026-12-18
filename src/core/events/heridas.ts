@@ -87,7 +87,9 @@ export function woundInflicted(ctx: EventsCtx, p: number, reopened: boolean, ori
   if (!inj) return;
   if (origen) inj.o = origen;
   if (!lethal(ctx) || inj.w !== undefined) return;
-  const pct = reopened ? 100 : WOUND.empeoraPct + (elder(ctx, p) ? WOUND.empeoraAnciano : 0);
+  // Hierba de la herida (saber, fase 5): se complican 10 puntos menos.
+  const herb = ctx.sim.saber?.unlocked("curar") ? 10 : 0;
+  const pct = reopened ? 100 : Math.max(0, WOUND.empeoraPct + (elder(ctx, p) ? WOUND.empeoraAnciano : 0) - herb);
   if (ctx.sim.stream("heridas").int(100) < pct) inj.w = ctx.tick + Math.round(WOUND.fiebreTrasDias * DAY);
 }
 
@@ -130,6 +132,7 @@ export function feverRisk(ctx: EventsCtx, p: number): { pct: number; hearth: boo
   const h = healer(ctx, p);
   const old = elder(ctx, p);
   let pct = WOUND.muerteBase - (hearth ? WOUND.menosHoguera : 0) - (h >= 0 ? WOUND.menosCurandero : 0) + (old ? WOUND.masAnciano : 0);
+  if (ctx.sim.saber?.unlocked("curar")) pct -= 5; // hierba de la herida (saber, fase 5)
   pct = Math.max(WOUND.muerteMin, pct);
   return { pct, hearth, healer: h, elder: old };
 }

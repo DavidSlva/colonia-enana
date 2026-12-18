@@ -484,3 +484,159 @@ details.sp-myth p { font-size: 14px; line-height: 1.45; margin-bottom: 4px; }
 #thing-body .farm-yield.warn b { color: #ffb347; }
 #thing-body .hint { font-size: 14px; opacity: .8; }
 #thing-body .card-opts button { min-height: 44px; }
+
+/* --- Fase 5: saber, medidores y era (src/client/saber-ui.ts y eras-ui.ts) --- */
+#sidebar .badge { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; border-radius: 11px; background: #e8b04a; color: #1b1712;
+  font-style: normal; font-weight: 700; font-size: 12px; display: grid; place-items: center; padding: 0 5px; }
+#sidebar .badge.danger { background: #e0533d; color: #fff; }
+#sidebar .badge[hidden] { display: none; }
+/* Indicador de era: ícono, nombre corto y estado ("3/5", "→ 12 d", "↓ 8 d"); barra del período en curso. */
+#b-era { border: 2px solid #4a3e30; gap: 0; }
+#b-era span { font-size: 18px; }
+#b-era b { font-size: 12px; line-height: 1.1; text-align: center; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; hyphens: manual; }
+#b-era small { font-size: 12px; line-height: 1.1; font-variant-numeric: tabular-nums; opacity: .85; }
+#b-era.cerca { border-color: #e8b04a; }
+#b-era.transicion { border-color: #ffd36b; background: #4a3a1a; }
+#b-era.retroceso { border-color: #ff6f4f; background: #5a1f18; }
+#b-era.piso { border-color: #ff8a70; }
+#b-era.transicion small, #b-era.retroceso small, #b-era.piso small { opacity: 1; font-weight: 700; }
+#era-bar { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 4px; border-radius: 2px; background: #0006; overflow: hidden; }
+#era-bar > i { display: block; height: 100%; background: #ffd36b; }
+#b-era.retroceso #era-bar > i { background: #ff6f4f; }
+#era-bar[hidden] { display: none; }
+#b-era.flash { animation: pulse 1s ease-in-out 3; }
+#b-saber.flash { animation: pulse 1s ease-in-out 3; }
+
+h3.sec { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; margin: 16px 4px 6px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+h3.sec:first-child { margin-top: 4px; }
+h3.sec small { font-size: 13px; text-transform: none; letter-spacing: 0; opacity: .7; font-weight: 400; }
+h3.sec .r2t { color: #ff8a70; opacity: 1; }
+#saber-body > .hint, #era-body .hint { font-size: 13px; margin: 0 4px 8px; }
+
+/* Líneas de indagación: cartas grandes (como las tres cartas de Stellaris, una debajo de otra en vertical). */
+.lineas { display: flex; flex-direction: column; gap: 10px; }
+.linea { background: #2e271f; border: 2px solid #4a3e30; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.linea.sin-nadie { border-color: #e8b04a; border-style: dashed; }
+.linea.recuerdo { background: #2a2a24; }
+.linea.focus { box-shadow: 0 0 0 3px #ffd36b; }
+.linea header { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; opacity: .85; }
+.linea .tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.linea .tag { background: #3d4a3a; border-radius: 99px; padding: 0 8px; }
+.linea .tag.nueva { background: #e8b04a; color: #1b1712; font-weight: 700; }
+.linea .tag.rara { background: #4a3a5a; }
+.linea h3 { font-size: 18px; }
+.linea .why { font-size: 14px; font-style: italic; opacity: .85; line-height: 1.35; }
+.lprog { height: 10px; border-radius: 5px; background: #1b1712; overflow: hidden; margin-top: 4px; }
+.lprog > i { display: block; height: 100%; background: #e8b04a; }
+.lmeta { font-size: 14px; font-variant-numeric: tabular-nums; }
+.ltext { font-size: 14px; line-height: 1.35; }
+.lrisk { font-size: 14px; color: #ffb347; }
+.linea .assign { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; text-align: left; font-size: 14px; background: #3b2f24; margin-top: 4px; padding: 6px 12px; }
+.linea .assign span { flex: 1; min-width: 0; }
+.linea .assign i { font-style: normal; font-size: 22px; opacity: .7; }
+.linea .assign.none { background: #e8b04a; color: #1b1712; font-weight: 700; justify-content: center; }
+
+/* Lo sabido: lo frágil arriba, con forma + palabra (● seguro, ◐ frágil, ⚠ en peligro). */
+.saberes { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.saber { background: #2e271f; border-radius: 12px; padding: 8px 10px; border-left: 4px solid #5c7a4a; }
+.saber.r1 { border-left-color: #e8b04a; }
+.saber.r2 { border-left-color: #ff6f4f; background: #3a2420; }
+.saber .sh { display: flex; align-items: center; gap: 8px; }
+.saber .sh b { flex: 1; font-size: 16px; }
+.saber .rk { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #1b1712; white-space: nowrap; }
+.saber.r2 .rk { background: #6e2219; color: #fff; }
+.saber.r1 .rk { color: #ffd36b; }
+.saber .rt { font-size: 15px; font-weight: 600; margin-top: 4px; color: #ffcdb8; }
+.saber.r1 .rt { color: #ffe0a0; }
+.saber .st { font-size: 13px; opacity: .75; margin-top: 2px; }
+.saber .carriers { font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+.saber .fk { font-size: 12px; opacity: .7; margin-right: 4px; }
+.saber span.who { padding: 0 4px; }
+.saber .teach { width: 100%; min-height: 44px; margin-top: 6px; font-size: 14px; background: #3b2f24; border: 1px solid #e8b04a; }
+.saber.olvidado { opacity: .6; border-left-color: #4a3e30; border-left-style: dashed; background: #221c16; }
+.saber.olvidado .rk { opacity: .9; }
+
+/* Elegir quién indaga o aprende. */
+#saber-body .back { min-height: 44px; background: none; color: #ffd36b; padding: 0 6px; font-size: 15px; }
+.pick-title { font-size: 17px; margin: 6px 4px 4px; font-weight: 400; }
+.cands { display: flex; flex-direction: column; gap: 6px; }
+.cand { display: flex; align-items: center; gap: 8px; min-height: 56px; text-align: left; background: #2e271f; padding: 6px 12px; }
+.cand.on { border: 2px solid #ffd36b; }
+.cand.stop { background: #2a211b; margin-top: 8px; width: 100%; }
+.cand .cn { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cand .cn b { font-size: 16px; }
+.cand .cn small { font-size: 13px; opacity: .75; }
+.cand .cc { font-size: 13px; white-space: nowrap; color: #ffd36b; }
+#saber-body .more { width: 100%; min-height: 44px; margin-top: 6px; background: none; color: #ffd36b; }
+
+/* Saberes en la ficha (pestaña Habilidades). */
+.psaberes li { display: flex; justify-content: space-between; gap: 8px; background: #2e271f; padding: 8px 10px; border-radius: 10px; }
+.psaberes li.r2 { border-left: 4px solid #ff6f4f; }
+.psaberes li.r1 { border-left: 4px solid #e8b04a; }
+.psaberes small { font-size: 13px; opacity: .85; text-align: right; }
+
+/* Panel de la era. */
+.era-head { display: flex; align-items: center; gap: 12px; margin: 4px 4px 10px; }
+.era-head .ei { font-size: 36px; }
+.era-head b { display: block; font-size: 19px; }
+.era-head small { font-size: 13px; opacity: .7; }
+.fase { background: #2e271f; border-radius: 12px; padding: 10px 12px; border: 2px solid #4a3e30; }
+.fase.tr { border-color: #ffd36b; background: #3a3020; }
+.fase.rt { border-color: #ff6f4f; background: #3a2420; }
+.fase.piso { border-color: #ff8a70; }
+.fase.cerca { border-color: #e8b04a; }
+.fase .ft { font-size: 16px; font-weight: 700; }
+.fase .fd { font-size: 15px; margin-top: 4px; }
+.fase .fs { font-size: 15px; margin-top: 2px; color: #ffe0a0; }
+.fase .hint { margin: 6px 0 0 !important; }
+.fbar { position: relative; height: 12px; border-radius: 6px; background: #1b1712; margin: 10px 0 14px; }
+.fbar > i { display: block; height: 100%; border-radius: 6px; background: #ffd36b; }
+.fase.rt .fbar > i { background: #ff6f4f; }
+.fbar em { position: absolute; top: 14px; transform: translateX(-50%); font-style: normal; font-size: 12px; opacity: .6; }
+.fbar em::before { content: ""; position: absolute; left: 50%; top: -14px; width: 2px; height: 12px; background: #241e17; }
+.fbar em.on { opacity: 1; font-weight: 700; color: #ffd36b; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.lg { display: inline-block; width: 4px; height: 14px; vertical-align: middle; }
+.lg.thr { background: #fff; }
+.lg.floor { border-left: 3px dotted #ff8a70; }
+.medidores { display: flex; flex-direction: column; gap: 6px; }
+details.medidor { background: #2e271f; border-radius: 12px; }
+details.medidor summary { list-style: none; cursor: pointer; min-height: 48px; padding: 8px 10px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; gap: 4px 8px; align-items: center; }
+details.medidor summary::-webkit-details-marker { display: none; }
+details.medidor .ml { font-size: 15px; font-weight: 600; }
+details.medidor .mst { font-size: 13px; text-align: right; opacity: .8; }
+details.medidor .mst.ok { color: #8fdc78; opacity: 1; }
+details.medidor .mst.low { color: #ff8a70; opacity: 1; font-weight: 700; }
+details.medidor .mv { font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+.mbar { position: relative; height: 14px; border-radius: 7px; background: #1b1712; }
+.mbar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: #b98a3a; }
+details.medidor.ok .fill { background: #7fbf5f; }
+details.medidor.low .fill { background: #e0533d; }
+.mbar .thr { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; background: #fff; border-radius: 1px; }
+.mbar .floor { position: absolute; top: -3px; bottom: -3px; margin-left: -1px; border-left: 3px dotted #ff8a70; }
+details.medidor .reasons { list-style: none; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 4px; }
+details.medidor .reasons li { background: #241e17; font-size: 14px; }
+details.medidor .empty { padding: 0 10px 10px; }
+.legado { background: #2e271f; border-radius: 12px; padding: 10px 12px; font-size: 15px; line-height: 1.4; border-left: 4px solid #8a7a66; }
+.legado.dorada { border-left-color: #ffd36b; }
+.legado.oscura { border-left-color: #7a6cb0; }
+.era-hist { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.era-hist li { display: flex; flex-direction: column; background: #2e271f; padding: 6px 10px; border-radius: 10px; font-size: 14px; }
+.era-hist small { font-size: 12px; opacity: .7; }
+
+/* El cambio de era merece un momento: carta especial a pantalla casi completa. */
+#dlg-era-moment { width: min(94vw, 420px); }
+.era-moment { padding: 28px 20px 8px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.era-moment .em-icon { font-size: 72px; line-height: 1; animation: era-rise 1.6s ease-out both; }
+.era-moment .em-kicker { font-size: 14px; text-transform: uppercase; letter-spacing: .12em; opacity: .75; }
+.era-moment h2 { font-size: 26px; color: #ffd36b; }
+.era-moment.caida h2 { color: #ff8a70; }
+.era-moment .legado { text-align: left; width: 100%; }
+.era-moment .em-hist { font-size: 14px; opacity: .75; }
+#dlg-era-moment[open] { animation: era-glow 2s ease-out both; }
+@keyframes era-rise { from { transform: translateY(16px) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes era-glow { from { box-shadow: 0 0 0 0 #ffd36b00; } 40% { box-shadow: 0 0 60px 10px #ffd36b66; } to { box-shadow: 0 0 24px 2px #ffd36b22; } }
+@media (prefers-reduced-motion: reduce) { .era-moment .em-icon, #dlg-era-moment[open] { animation: none; } }
+body.reduce-motion .era-moment .em-icon, body.reduce-motion #dlg-era-moment[open] { animation: none; }
+/* Hay ideas nuevas sin ver: un punto ámbar en el botón Saber (además del número). */
+#b-saber.nuevo::after { content: "✦"; position: absolute; left: 4px; top: 2px; color: #ffd36b; font-size: 14px; }

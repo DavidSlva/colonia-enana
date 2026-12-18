@@ -42,8 +42,11 @@
   </div>
 
   <div id="sidebar">
+    <!-- Fase 5: la era siempre a la vista (transición o retroceso en curso) y el panel del Saber. Ocultos sin el núcleo. -->
+    <button id="b-era" hidden aria-haspopup="dialog" aria-label="Era"><span id="era-icon">🪨</span><b id="era-label"></b><small id="era-sub"></small><i id="era-bar" hidden><i></i></i></button>
     <button id="b-colonists" aria-label="Colonos"><span>👥</span>Colonos</button>
     <button id="b-prio" aria-label="Prioridades de trabajo"><span>📋</span>Trabajo</button>
+    <button id="b-saber" aria-label="Saber" aria-haspopup="dialog" hidden><span>💭</span>Saber<i id="saber-badge" class="badge" hidden>0</i></button>
     <button id="b-cards" aria-label="Cartas de evento" hidden><span>📜</span>Cartas<i id="cards-badge">0</i></button>
   </div>
 
@@ -129,6 +132,21 @@
   <dialog id="dlg-thing" class="panel">
     <div class="panel-head"><span></span><button class="close" aria-label="Cerrar">✕</button></div>
     <div id="thing-body" class="panel-body"></div>
+  </dialog>
+
+  <dialog id="dlg-saber" class="panel">
+    <div class="panel-head"><h2>💭 Saber</h2><button class="close" aria-label="Cerrar">✕</button></div>
+    <div id="saber-body" class="panel-body"></div>
+  </dialog>
+
+  <dialog id="dlg-era" class="panel">
+    <div class="panel-head"><h2 id="era-title">Era</h2><button class="close" aria-label="Cerrar">✕</button></div>
+    <div id="era-body" class="panel-body"></div>
+  </dialog>
+
+  <dialog id="dlg-era-moment" class="panel">
+    <div id="era-moment-body"></div>
+    <div class="chapter-btns"><button id="era-moment-go">Seguir</button><button id="era-moment-see">Ver los medidores</button></div>
   </dialog>
 
   <dialog id="dlg-store" class="panel">

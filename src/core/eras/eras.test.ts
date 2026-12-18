@@ -1,0 +1,327 @@
+/**
+ * Eras (fase 5): contenido, guardado, la máquina de estados (umbral, transición con crisis, fracaso, legado,
+ * retroceso), determinismo, guardar y seguir, y la condición de la fase en su versión corta (una semilla).
+ * La versión larga (varias semillas, descuidada, desastres forzados) está en eras.slow.test.ts.
+ */
+import { describe, it, expect } from "vitest";
+import { Sim } from "../sim";
+import { registerSystems } from "../systems";
+import { stateHash } from "../hash";
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
+import { DEATH_CAUSES } from "../people/people";
+import { SKILLS } from "../people/api";
+import { TEMPLATES } from "../events/director";
+import { chronicleOf, eventsOf } from "../events";
+import { ERAS, ERAS_BLOB, EraFase, MEDIDORES, type EraId, type MedidorView, type SaberApi } from "../saber/api";
+import { BANDERA_CRISIS_CERCA, CRISIS_ETAPA, ERAS_DEF, EVENTOS_ERAS, MODIFICADORES, RITMO_ERAS } from "../../content/eras";
+import { LIMITES, ROLES, VARIABLES_LIBRES, VARIABLES_ROL } from "../../content/types";
+import { erasOf, crisisSeverity, ErasState, type ErasOptions } from ".";
+import { emptyRaw } from "./meters";
+import { newStrategy, strategyDay } from "../testing/estrategia";
+import { checkSaveResume, strategyCase } from "../testing/guardado";
+import { playEras } from "../testing/eras";
+
+/** Doble simple del saber: cuenta claves por era y anota lo que se olvida. */
+class SaberDoble implements SaberApi {
+  known: Record<EraId, number> = { piedra_viva: 5, asentamiento: 4, bronce_runas: 0 };
+  total: Record<EraId, number> = { piedra_viva: 5, asentamiento: 10, bronce_runas: 6 };
+  lost = 0;
+  forgotten: { era: EraId; n: number }[] = [];
+  has(): boolean {
+    return true;
+  }
+  unlocked(): boolean {
+    return true;
+  }
+  keyCount(era: EraId) {
+    return { known: this.known[era], total: this.total[era] };
+  }
+  counts() {
+    return { known: this.known.piedra_viva + this.known.asentamiento, lost: this.lost };
+  }
+  views() {
+    return { known: [], lines: [] };
+  }
+  forget(era: EraId, n: number): string[] {
+    const k = Math.min(n, this.known[era]);
+    this.known[era] -= k;
+    this.lost += k;
+    this.forgotten.push({ era, n: k });
+    return Array.from({ length: k }, (_, i) => `${era}_${i}`);
+  }
+}
+
+// ------------------------------------------------------------------ contenido
+
+const VAR_RE = /\{([^{}]*)\}/g;
+function varErrors(text: string, roles: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const [, v] of text.matchAll(VAR_RE)) {
+    const parts = v.split(".");
+    if (parts.length === 2) {
+      if (!roles.includes(parts[0]) || !(VARIABLES_ROL as readonly string[]).includes(parts[1])) out.push(v);
+    } else if (!(VARIABLES_LIBRES as readonly string[]).includes(v)) out.push(v);
+  }
+  return out;
+}
+
+describe("eras: contenido", () => {
+  it("ERAS_DEF sigue a ERAS, con pisos bajo los umbrales y claves que suman 100", () => {
+    expect(ERAS_DEF.map((e) => e.id)).toEqual([...ERAS]);
+    for (const e of ERAS_DEF) {
+      for (const m of MEDIDORES) expect(e.piso[m]).toBeLessThan(e.umbral[m]);
+      expect(Object.values(e.metas.claves).reduce((a, b) => a + (b ?? 0), 0)).toBe(100);
+    }
+    expect(ERAS_DEF[0].salida).toBe(true);
+    expect(DEATH_CAUSES[4]).toBe("vejez"); // OLD_AGE_CAUSE de index.ts
+  });
+
+  it("las crisis: ids únicos, en el director, solo encadenadas, con textos dentro de los límites", () => {
+    const ids = new Set(EVENTOS_ERAS.map((t) => t.id));
+    expect(ids.size).toBe(EVENTOS_ERAS.length);
+    expect([...ids].sort()).toEqual(Object.keys(CRISIS_ETAPA).sort());
+    for (const t of EVENTOS_ERAS) {
+      expect(TEMPLATES.get(t.id)).toBe(t);
+      expect(t.soloEncadenado).toBe(true);
+      expect(t.opciones?.length).toBeGreaterThanOrEqual(2);
+      const roles = (t.actores ?? []).map((a) => a.rol);
+      for (const r of roles) expect(ROLES).toContain(r);
+      for (const a of t.actores ?? []) if (a.oficioClave) expect(SKILLS).toContain(a.oficioClave);
+      const texts: [string, number][] = [
+        [t.titulo, LIMITES.titulo],
+        [t.texto, LIMITES.texto],
+        [t.causa, LIMITES.causa],
+        [t.cronica, LIMITES.cronica],
+      ];
+      for (const o of t.opciones ?? []) {
+        texts.push([o.texto, LIMITES.opcion], [o.resultado, LIMITES.resultado]);
+        for (const e of o.efectos) {
+          if (e.tipo === "animo") texts.push([e.etiqueta, LIMITES.etiquetaAnimo]);
+          if ("a" in e && e.a !== "todos" && e.a !== "otros") expect(roles, `${t.id}: ${e.tipo}`).toContain(e.a);
+          if (e.tipo === "bandera") expect(MODIFICADORES.some((m) => m.bandera === e.nombre), e.nombre).toBe(true);
+        }
+      }
+      for (const [s, max] of texts) {
+        expect(s.length, `${t.id}: «${s}»`).toBeLessThanOrEqual(max);
+        expect(varErrors(s, roles), `${t.id}: «${s}»`).toEqual([]);
+      }
+    }
+    // Cada bandera de los modificadores la pone alguna decisión (o el legado).
+    const set = new Set(EVENTOS_ERAS.flatMap((t) => (t.opciones ?? []).flatMap((o) => o.efectos.filter((e) => e.tipo === "bandera").map((e) => (e as { nombre: string }).nombre))));
+    for (const m of MODIFICADORES) if (!m.bandera.startsWith("era_legado_")) expect(set.has(m.bandera), m.bandera).toBe(true);
+  });
+
+  it("la gravedad de cada crisis sale del estado", () => {
+    const def = ERAS_DEF[0];
+    const calm = { ...emptyRaw(), pop: 10, food: 400, lit: 2, fuel: 40, free: 10, adults: 10 };
+    const hungry = { ...calm, food: 10, specialists: 5 };
+    expect(crisisSeverity("era_crisis_hambre", hungry, def)).toBeGreaterThan(crisisSeverity("era_crisis_hambre", calm, def));
+    expect(crisisSeverity("era_crisis_densidad", { ...calm, free: -3, pop: 16 }, def)).toBeGreaterThan(crisisSeverity("era_crisis_densidad", calm, def));
+    expect(crisisSeverity("era_crisis_viejos", { ...calm, elders: 3 }, def)).toBeGreaterThan(crisisSeverity("era_crisis_viejos", calm, def));
+  });
+});
+
+describe("eras: guardado", () => {
+  it("el bloque ida y vuelta es idéntico; uno dañado lanza", () => {
+    const st = new ErasState();
+    st.era = 1;
+    st.phase = 2;
+    st.trUsed = ["era_crisis_hambre"];
+    st.history.push({ t: 5, x: "Año 1: algo" });
+    const buf = st.serialize();
+    const back = ErasState.deserialize(buf);
+    expect(new Uint8Array(back.serialize())).toEqual(new Uint8Array(buf));
+    expect(() => ErasState.deserialize(new TextEncoder().encode("{no").buffer as ArrayBuffer)).toThrow();
+    expect(() => ErasState.deserialize(new TextEncoder().encode('{"f":99}').buffer as ArrayBuffer)).toThrow();
+    expect(() => ErasState.deserialize(new TextEncoder().encode('{"f":1,"era":"x"}').buffer as ArrayBuffer)).toThrow();
+  });
+});
+
+// ------------------------------------------------------------------ máquina de estados (medidores forzados)
+
+type Mode = Partial<Record<(typeof MEDIDORES)[number], number>> | null;
+
+/** Partida chica jugada por la estrategia, con el saber de prueba y los medidores que pida `mode()`. */
+function forced(mode: () => Mode, saber = new SaberDoble(), setup?: (sim: Sim) => void) {
+  const opts: ErasOptions = {
+    saber: () => saber,
+    adjust: (ms: MedidorView[]) => {
+      const m = mode();
+      if (!m) return;
+      for (const x of ms) if (m[x.id] !== undefined) x.value = m[x.id]!;
+    },
+  };
+  const sim = new Sim({ w: 64, h: 64, d: 4, seed: 7, colonists: 10 });
+  registerSystems(sim, { eras: opts });
+  setup?.(sim);
+  const s = newStrategy();
+  const eras = erasOf(sim)!;
+  const day = () => {
+    strategyDay(sim, s);
+    for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
+  };
+  return { sim, eras, saber, day };
+}
+
+const ALL = (v: number) => ({ energia: v, poblacion: v, conocimiento: v, instituciones: v, estabilidad: v });
+
+describe("eras: transición, fracaso, legado y retroceso", () => {
+  it("todo sobre el umbral: tras unos días empieza la transición, salen tres crisis espaciadas y cambia la era", () => {
+    const { sim, eras, day } = forced(() => ALL(95));
+    let startDay = -1;
+    const crisisTicks: number[] = [];
+    let blockedDirector = false;
+    for (let d = 0; d < 60 && eras.current() === "piedra_viva"; d++) {
+      // Los primeros días de la transición el director acaba de sacar una carta que pausa: la crisis espera su turno.
+      if (startDay >= 0 && d <= startDay + 3) eventsOf(sim)!.ctx.st.lastPause = sim.tick;
+      day();
+      if (startDay < 0 && eras.st.phase === EraFase.Transicion) {
+        startDay = d;
+        const v = eras.view();
+        expect(v.totalDays).toBe(RITMO_ERAS.transicionDias);
+        expect(v.stageText).toBeTruthy();
+      }
+      if (eventsOf(sim)!.ctx.flag(BANDERA_CRISIS_CERCA)) blockedDirector = true;
+      for (const c of sim.cards) if (c.source?.startsWith("era_crisis_") && !crisisTicks.includes(c.tick)) crisisTicks.push(c.tick);
+    }
+    expect(startDay).toBeGreaterThanOrEqual(RITMO_ERAS.sostener - 1);
+    expect(startDay).toBeLessThan(RITMO_ERAS.sostener + 2);
+    expect(eras.current()).toBe("asentamiento");
+    expect(crisisTicks.length).toBe(3);
+    // Etapas separadas (días 2, 12 y 22 de la transición, como mínimo).
+    for (let k = 1; k < 3; k++) expect(crisisTicks[k] - crisisTicks[k - 1]).toBeGreaterThanOrEqual(8 * TICKS_PER_DAY);
+    expect(blockedDirector).toBe(true);
+    expect(eras.st.trUsed.length).toBe(3);
+    const v = eras.view();
+    expect(v.era).toBe("asentamiento");
+    expect(v.eraName).toBe("Era del Asentamiento");
+    expect(v.legacy).toBeDefined();
+    expect(v.history.length).toBeGreaterThanOrEqual(2);
+    expect(v.meters.length).toBe(5);
+    expect(v.meters[0].threshold).toBe(ERAS_DEF[1].umbral.energia);
+    const ids = chronicleOf(sim).map((c) => c.e);
+    expect(ids).toContain("era_transicion_inicio");
+    expect(ids).toContain("era_cambio");
+    expect(sim.cards.some((c) => c.source === "era_cambio") || sim.log.some((l) => /era/i.test(l))).toBe(true);
+  }, 60_000);
+
+  it("un medidor cae durante la transición: aviso, fracaso, se olvida un saber y hay que esperar", () => {
+    let drop = false;
+    const { sim, eras, saber, day } = forced(() => (drop ? { ...ALL(90), energia: 30 } : ALL(90)));
+    let d = 0;
+    for (; d < 20 && eras.st.phase !== EraFase.Transicion; d++) day();
+    expect(eras.st.phase).toBe(EraFase.Transicion);
+    for (let k = 0; k < 8; k++) day();
+    drop = true;
+    let warned = false;
+    for (let k = 0; k < RITMO_ERAS.flaquea + 1 && eras.st.phase === EraFase.Transicion; k++) {
+      day();
+      if (sim.cards.some((c) => c.source === "era_flaquea")) warned = true;
+    }
+    expect(warned).toBe(true);
+    expect(eras.st.phase).toBe(EraFase.Estable);
+    expect(eras.current()).toBe("piedra_viva");
+    expect(saber.forgotten).toEqual([{ era: "asentamiento", n: 1 }]);
+    expect(chronicleOf(sim).some((c) => c.e === "era_fracaso")).toBe(true);
+    // Enfriamiento: con todo alto otra vez, no vuelve a empezar hasta que pasen los días de espera.
+    drop = false;
+    for (let k = 0; k < RITMO_ERAS.enfriamiento - 2; k++) {
+      day();
+      expect(eras.st.phase).toBe(EraFase.Estable);
+    }
+    for (let k = 0; k < RITMO_ERAS.sostener + 4; k++) day();
+    expect(eras.st.phase).toBe(EraFase.Transicion);
+  }, 60_000);
+
+  it("bajo el piso en la segunda era: aviso, cuenta atrás visible y retroceso con saber olvidado", () => {
+    const saber = new SaberDoble();
+    saber.known.asentamiento = 6;
+    const { sim, eras, day } = forced(
+      () => ({ ...ALL(50), estabilidad: 10 }),
+      saber,
+      (s) => {
+        erasOf(s)!.st.era = 1;
+      },
+    );
+    let warnedAt = -1;
+    let countdownAt = -1;
+    for (let d = 0; d < 60 && eras.current() === "asentamiento"; d++) {
+      day();
+      if (warnedAt < 0 && sim.cards.some((c) => c.source === "era_aviso_piso")) warnedAt = d;
+      if (countdownAt < 0 && eras.st.phase === EraFase.Retroceso) {
+        countdownAt = d;
+        const v = eras.view();
+        expect(v.phase).toBe(EraFase.Retroceso);
+        expect(v.totalDays).toBe(RITMO_ERAS.retroceso);
+        expect(v.stageText).toMatch(/Faltan \d+ días/);
+      }
+    }
+    expect(warnedAt).toBeGreaterThanOrEqual(0);
+    expect(countdownAt).toBeGreaterThan(warnedAt);
+    expect(eras.current()).toBe("piedra_viva");
+    expect(saber.forgotten).toEqual([{ era: "asentamiento", n: 3 }]);
+    expect(eras.view().history.some((h) => /volvió a la Era de la Piedra Viva/.test(h.text))).toBe(true);
+    expect(chronicleOf(sim).some((c) => c.e === "era_retroceso")).toBe(true);
+  }, 60_000);
+
+  it("la cuenta atrás se cancela si todo vuelve sobre el piso unos días", () => {
+    let low = true;
+    const { eras, day } = forced(
+      () => (low ? { ...ALL(50), energia: 5 } : ALL(50)),
+      new SaberDoble(),
+      (s) => {
+        erasOf(s)!.st.era = 1;
+      },
+    );
+    for (let d = 0; d < 20 && eras.st.phase !== EraFase.Retroceso; d++) day();
+    expect(eras.st.phase).toBe(EraFase.Retroceso);
+    low = false;
+    for (let d = 0; d < RITMO_ERAS.recupera + 1; d++) day();
+    expect(eras.st.phase).toBe(EraFase.Estable);
+    expect(eras.current()).toBe("asentamiento");
+  }, 60_000);
+});
+
+// ------------------------------------------------------------------ determinismo y guardado
+
+describe("eras: determinismo y guardar y seguir", () => {
+  it("misma semilla, misma transición forzada: misma huella", () => {
+    const run = () => {
+      const sim = new Sim({ w: 64, h: 64, d: 4, seed: 11, colonists: 10 });
+      registerSystems(sim);
+      const s = newStrategy();
+      for (let d = 0; d < 20; d++) {
+        strategyDay(sim, s);
+        if (d === 2) erasOf(sim)!.forceTransition();
+        for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
+      }
+      return { h: stateHash(sim), st: new Uint8Array(sim.saveHooks.get(ERAS_BLOB)!()) };
+    };
+    const a = run();
+    const b = run();
+    expect(a.h).toBe(b.h);
+    expect(a.st).toEqual(b.st);
+  }, 60_000);
+
+  it("guardar a mitad de la transición (con una crisis pendiente) y seguir = no guardar", () => {
+    const base = strategyCase(5, 12 * TICKS_PER_DAY, [3 * TICKS_PER_DAY + 500, 9 * TICKS_PER_DAY + 77], 60);
+    const r = checkSaveResume({ ...base, setup: (sim) => erasOf(sim)!.forceTransition() });
+    expect(r.diverged).toBeNull();
+    const eras = erasOf(r.reference)!;
+    expect(eras.st.trUsed.length).toBeGreaterThanOrEqual(1);
+  }, 120_000);
+});
+
+// ------------------------------------------------------------------ condición de la fase (corta)
+
+describe("eras: condición de la fase 5 (versión corta)", () => {
+  it("una colonia bien jugada pasa a la Era del Asentamiento en pocos años", () => {
+    const r = playEras(2, 6, { inquire: true, daily: (_s, _d, eras) => eras.current() === "asentamiento" });
+    expect(r.extinctAt).toBeNull();
+    expect(r.settledAt, `transición: ${r.transitionAt}`).not.toBeNull();
+    expect(r.settledAt!).toBeLessThanOrEqual(6);
+    expect(r.log).toContain("era_transicion_inicio");
+    expect(r.log).toContain("era_cambio");
+    expect(r.sim.tick).toBeGreaterThan(TICKS_PER_YEAR);
+  }, 120_000);
+});

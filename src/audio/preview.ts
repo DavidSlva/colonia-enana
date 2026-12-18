@@ -66,6 +66,11 @@ const SAMPLE: { [K in FeedbackType]: FeedbackEvents[K] } = {
   injury: { x: 7, y: 2, z: Z, name: "Tovik", by: "Un garrón", grave: false },
   "hearth.lit": { x: 3, y: 2, z: Z },
   "hearth.out": { x: 3, y: 2, z: Z },
+  "saber.found": { name: "Barro cocido" },
+  "saber.lost": { name: "Fuego guardado" },
+  "era.warning": { text: "Se acerca otra era: falta Instituciones" },
+  "era.change": { name: "Era del Asentamiento" },
+  "era.fall": { name: "Era de la Piedra Viva" },
   colony: { avgMood: -20, alive: 7, inBreak: 1 },
 };
 

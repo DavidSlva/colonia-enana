@@ -42,7 +42,7 @@ import type { PathFinder } from "../path";
 import type { Rng } from "../rng";
 import type { SystemsState } from "./state";
 import { cancelJob, canWorkFrom, releaseJob } from "./jobs";
-import { JOB_HUNT, JOB_COOK, JOB_CARVE, JOB_FUEL, SKILL_MINERIA, SKILL_COMBATE, SKILL_COCINA } from "./worktypes";
+import { JOB_HUNT, JOB_COOK, JOB_CARVE, JOB_FUEL, SKILL_MINERIA, SKILL_COMBATE, SKILL_COCINA, SKILL_CONSTRUCCION } from "./worktypes";
 import { Beast, Fauna, NO_SPECIES, NUM_SPECIES, SPECIES, SP_TROTAHONGO, faunaPlan, type FaunaPlan } from "./fauna";
 import { climateOf } from "./clima";
 import { DEFAULT_SITE } from "../world/site";
@@ -377,6 +377,9 @@ function wantsHunt(s: StoneAge, k: number, hungry: boolean): boolean {
 }
 
 const nameOf = (sim: Sim, a: number) => sim.names[sim.agents.nameId[a]] ?? "Un colono";
+/** El saber (fase 5, src/core/saber): `can` habilita (sin módulo, todo vale); `better` mejora (sin módulo, nada). */
+const can = (sim: Sim, key: string) => sim.saber?.unlocked(key) ?? true;
+const better = (sim: Sim, key: string) => sim.saber?.unlocked(key) === true;
 const art = (name: string) => (name.endsWith("a") ? "una" : "un");
 
 // ------------------------------------------------------------------ módulo
@@ -782,7 +785,7 @@ class StoneAgeSystem {
         continue;
       }
       if (id < 0) {
-        if (jobs.jobAt[pos] < 0) f.job[k] = jobs.create(pos, JOB_HUNT);
+        if (jobs.jobAt[pos] < 0 && can(sim, "caza")) f.job[k] = jobs.create(pos, JOB_HUNT);
         continue;
       }
       jobs.move(id, pos);
@@ -824,7 +827,7 @@ class StoneAgeSystem {
     const skill = sim.people ? sim.people.skillLevel(pid, SKILL_COMBATE) | 0 : 0;
     const tool = a < this.s.toolDur.length && this.s.toolDur[a] > 0;
     const rng = this.huntRng;
-    const hitPct = Math.min(95, HUNT_HIT_BASE + 2 * skill + (tool ? 15 : 0));
+    const hitPct = Math.min(95, HUNT_HIT_BASE + 2 * skill + (tool ? 15 : 0) + (better(sim, "caza_certera") ? 10 : 0));
     if (rng.int(100) < hitPct) {
       const dmg = 2 + (tool ? 1 : 0) + (skill >= 10 ? 1 : 0);
       if (f.hp[k] <= dmg) {
@@ -848,7 +851,8 @@ class StoneAgeSystem {
     const def = SPECIES[f.species[k]];
     const young = sim.tick - f.born[k] < FAUNA_GROWN_TICKS;
     const part = (v: number) => (young ? Math.ceil(v / 2) : v);
-    const meat = part(def.meat);
+    // Corral (saber): las presas mansas dan la mitad más de carne.
+    const meat = part(def.meat) + (!def.dangerous && better(sim, "corral") ? Math.ceil(part(def.meat) / 2) : 0);
     const hide = young ? 0 : def.hide;
     const bone = part(def.bone);
     sim.stock.food += meat;
@@ -937,7 +941,7 @@ class StoneAgeSystem {
       s.hearthFuel[h] = Math.max(0, s.hearthFuel[h] - FIRE_PERIOD);
       if (s.hearthFuel[h] <= 0 && s.fuel > 0) {
         s.fuel--;
-        s.hearthFuel[h] += FUEL_TICKS;
+        s.hearthFuel[h] += better(sim, "fuego_lento") ? Math.floor((FUEL_TICKS * 4) / 3) : FUEL_TICKS;
       }
       if (s.hearthFuel[h] > 0) litCount++;
       else if (was) wentOut = true;
@@ -1102,10 +1106,10 @@ class StoneAgeSystem {
     const s = this.s;
     const alive = livingDetailed(sim);
     const raw = sim.stock.food - s.cooked;
-    const wantCook = litCount > 0 && raw >= COOK_RAW && s.cooked < Math.ceil(alive * COOK_TARGET_DAYS);
+    const wantCook = litCount > 0 && raw >= COOK_RAW && s.cooked < Math.ceil(alive * COOK_TARGET_DAYS) && can(sim, "cocinar");
     const tools = s.tools + s.toolsInUse(sim);
     const canCarve = sim.stock.stone >= TOOL_STONE || (sim.stock.stone >= 1 && s.bone >= 1);
-    const wantCarve = s.hearthPos.length > 0 && canCarve && tools < Math.max(1, Math.ceil(alive / TOOLS_PER));
+    const wantCarve = s.hearthPos.length > 0 && canCarve && tools < Math.max(1, Math.ceil(alive / TOOLS_PER)) && can(sim, "tallar");
     let cook = 0;
     let carve = 0;
     for (let id = 0; id < jobs.high; id++) {
@@ -1147,7 +1151,7 @@ class StoneAgeSystem {
     const s = this.s;
     if (sim.stock.food - s.cooked < COOK_RAW) return;
     const pid = sim.agents.nameId[a];
-    const y = COOK_YIELD + (sim.people && sim.people.skillLevel(pid, SKILL_COCINA) >= COOK_SKILL_BONUS ? 1 : 0);
+    const y = COOK_YIELD + (sim.people && sim.people.skillLevel(pid, SKILL_COCINA) >= COOK_SKILL_BONUS ? 1 : 0) + (better(sim, "horno") ? 1 : 0);
     sim.stock.food += y - COOK_RAW;
     s.cooked += y;
     sim.people?.addThought(pid, "termino_trabajo");
@@ -1168,12 +1172,15 @@ class StoneAgeSystem {
   // ---------------------------------------------------------------- herramientas y ganchos
 
   speed(a: number, skill: number, v: number): number {
+    // El saber (fase 5): galería apuntalada (excavar +15 %) y narria (construir +10 %).
+    if (skill === SKILL_MINERIA && better(this.sim, "excavar_rapido")) v = Math.floor((v * 115) / 100);
+    else if (skill === SKILL_CONSTRUCCION && better(this.sim, "acarreo")) v = Math.floor((v * 110) / 100);
     if (skill !== SKILL_MINERIA && skill !== SKILL_COMBATE) return v;
     const s = this.s;
     s.ensureAgents(this.sim.agents.capacity);
     if (s.toolDur[a] === 0 && s.tools > 0) {
       s.tools--;
-      s.toolDur[a] = TOOL_DURABILITY;
+      s.toolDur[a] = better(this.sim, "herramienta_dura") ? Math.floor((TOOL_DURABILITY * 3) / 2) : TOOL_DURABILITY;
     }
     if (s.toolDur[a] === 0) return v;
     if (this.sim.agents.activity[a] === Activity.Working && --s.toolDur[a] === 0)
@@ -1217,6 +1224,10 @@ class StoneAgeSystem {
     }
     if (m.tiles[i] !== Tile.Open || m.marks[i] !== Mark.None || this.st.jobs.jobAt[i] >= 0) {
       sim.say("La hoguera va sobre suelo libre, sin marcas ni trabajos.");
+      return;
+    }
+    if (!can(sim, "hogueras")) {
+      sim.say("Nadie en el clan sabe encender fuego: no se puede armar una hoguera nueva.");
       return;
     }
     if (s.hearthPos.length >= MAX_HEARTHS) {

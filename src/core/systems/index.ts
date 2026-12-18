@@ -50,6 +50,9 @@ import { friendlyLoadError } from "../save";
 import { liveRestore, parseLiveBlob, LIVE_BLOB } from "../vivo";
 import { registerLiveState } from "./vivo";
 import { installEvents, parseEventsBlob, parseLoreBlob, EVENTS_BLOB, LORE_BLOB, type EventsOptions } from "../events";
+import { installSaber, parseSaberBlob, SABER_BLOB } from "../saber";
+import { installEras, parseErasBlob, type ErasOptions } from "../eras";
+import { ERAS_BLOB } from "../saber/api";
 import {
   MARK_SCAN_SLICES,
   JOB_VALIDATE_PERIOD,
@@ -139,6 +142,8 @@ export interface RegisterOptions {
    * de la partida o de `sim.site.worldSeed`; sin nada de eso, no hay mundo (partidas viejas). false: sin mundo.
    */
   world?: false | WorldChoice;
+  /** Eras (fase 5, src/core/eras): false las apaga; un objeto pasa opciones (saber de prueba, ajustes de prueba). */
+  eras?: false | ErasOptions;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -156,6 +161,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     eventsState = blobs?.[EVENTS_BLOB] && opts.events !== false ? parseEventsBlob(blobs[EVENTS_BLOB]) : undefined;
     if (blobs?.[LORE_BLOB] && opts.events !== false) parseLoreBlob(blobs[LORE_BLOB]);
     if (blobs?.[WORLD_BLOB] && opts.world !== false) parseWorldBlob(blobs[WORLD_BLOB]);
+    if (blobs?.[SABER_BLOB]) parseSaberBlob(blobs[SABER_BLOB]);
+    if (blobs?.[ERAS_BLOB] && opts.events !== false && opts.eras !== false) parseErasBlob(blobs[ERAS_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -261,6 +268,11 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
       throw friendlyLoadError(err);
     }
   }
+  // El saber (fase 5, src/core/saber): portadores, enseñanza, pérdida y líneas de indagación. Después de personas y eventos.
+  installSaber(sim, st);
+  // Eras (fase 5, src/core/eras): medidores, transición con crisis y retroceso. Después del saber (sim.saber) y de
+  // los eventos (métricas, director y crónica).
+  if (opts.events !== false && opts.eras !== false) installEras(sim, opts.eras ?? {});
   // Estado vivo (vivo.ts): trabajos, caminos, cursores, cuadrilla… Guardar a mitad y seguir = no guardar.
   registerLiveState(sim, { st, assigner, flight, forager, reach, stone, crew });
   if (live) {

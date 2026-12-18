@@ -170,6 +170,8 @@ export interface SaberApi {
   eraCount?(era: EraId): { known: number; total: number };
   /** Ids de los sabidos en peligro (riesgo 2), para avisos y el medidor de estabilidad. */
   atRisk?(): string[];
+  /** Nombre de la línea que indaga una persona (PersonId), o null: para la tarea del colono ("Indagando …"). */
+  inquiryOf?(person: number): string | null;
 }
 
 /** API de las eras (implementada en src/core/eras/index.ts). */

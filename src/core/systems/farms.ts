@@ -122,10 +122,14 @@ export function farmOutput(sim: Sim, st: SystemsState): number {
   const pass = Math.floor(sim.tick / FARM_PERIOD);
   const every = c.farmSurfaceEvery[season] ?? 1;
   const surfaceOn = every !== 0 && pass % every === 0;
-  const dryOn = passHits(pass, c.dryFarmPct);
+  // El saber (fase 5): la acequia recupera la mitad de las pasadas que pierde un huerto seco.
+  const dryPct = sim.saber?.unlocked("huerto_riego") ? c.dryFarmPct + Math.floor((100 - c.dryFarmPct) / 2) : c.dryFarmPct;
+  const dryOn = passHits(pass, dryPct);
   const underDry = st.farmsDry - st.farmsSurfaceDry;
   let n = st.farms - st.farmsSurface - underDry + (dryOn ? underDry : 0);
   if (surfaceOn) n += st.farmsSurface - st.farmsSurfaceDry + (dryOn ? st.farmsSurfaceDry : 0);
+  // Surco de esporas u hongo de la luz fría (saber): un cuarto más, repartido parejo entre pasadas.
+  if (sim.saber?.unlocked("huerto_rinde") && passHits(pass, 25)) return n * FARM_YIELD * 2;
   return n * FARM_YIELD;
 }
 

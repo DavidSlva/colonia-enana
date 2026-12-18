@@ -2,6 +2,7 @@
  * Interfaz de la fase 2 ("enanos como personas"): ficha del colono (hoja inferior con pestañas),
  * lista de colonos, tabla de prioridades y cartas de evento. Solo DOM; los datos llegan del worker.
  */
+import { personSaberesHtml } from "./saber-ui";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
 import type { ColonistSummary, PersonMsg, UICard } from "../core/protocol";
 import { formatDate } from "../core/calendar";
@@ -232,7 +233,9 @@ export class Sheet {
       }
       case "Habilidades": {
         const byName = new Map(c.skills.map((s) => [s.skill, s]));
-        let h = `<p class="hint">Nivel 0–20 · 🔥 pasión · toca la prioridad para cambiarla (1 primero, 4 último, – no lo hace).</p>`;
+        // Fase 5: los saberes que porta van primero (si es el único portador, se nota).
+        let h = m.saberes?.length ? personSaberesHtml(m.saberes) + `<h4>Oficios</h4>` : "";
+        h += `<p class="hint">Nivel 0–20 · 🔥 pasión · toca la prioridad para cambiarla (1 primero, 4 último, – no lo hace).</p>`;
         h += `<ul class="skills">`;
         SKILLS.forEach((k, i) => {
           const s = byName.get(k);
@@ -474,6 +477,9 @@ export function renderCard(
       : "") +
     spiritLine((card as UICard).spirit, (card as UICard).spiritBelievers) +
     (personName !== null ? `<button class="link person">👤 Ver ficha de ${esc(personName)}</button>` : "") +
+    // Fase 5: las cartas del saber y de la era llevan a su panel.
+    (card.source?.startsWith("saber:") ? `<button class="link" data-open-saber="1">💭 Ver en Saber</button>` : "") +
+    (card.source?.startsWith("era_") ? `<button class="link" data-open-era="1">⏳ Ver la era y sus medidores</button>` : "") +
     `<div class="card-opts">${opts.map((o, i) => `<button data-opt="${i}">${esc(o)}</button>`).join("")}</div>`;
   el.querySelector(".person")?.addEventListener("click", onPerson);
   const why = el.querySelector<HTMLButtonElement>(".card-why");

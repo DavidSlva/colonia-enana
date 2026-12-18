@@ -38,6 +38,13 @@ import { WorldMap, siteCardHtml, worldGameHtml, clanCardHtml, placeStoreHtml } f
 import type { SiteEval, SiteSuggestion } from "./core/world";
 import type { WorldMsg, WorldPick, ClanMembers, TileMsg } from "./core/protocol";
 import { tileCardHtml, dangerStoreHtml, cavernCardHtml } from "./client/place-ui";
+import type { SaberData, Candidate } from "./core/protocol";
+import type { EraView } from "./core/saber/api";
+import {
+  saberPanelHtml, candidatesHtml, lineCandidates, unseenLines, learnersHtml, learnerOptions, teacherOf, saberBadge, saberChanges, personSaberes,
+} from "./client/saber-ui";
+import { eraChip, eraPanelHtml, eraNotices, eraMomentHtml } from "./client/eras-ui";
+import { DEMO_SABER, DEMO_CANDIDATES, demoEra } from "./client/saber-fixtures";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("game");
@@ -110,6 +117,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (m.slow) slow = m.slow;
     if (m.goalsDone) onGoalsDone(m.goalsDone);
     if (m.slow) updateGoals(m.slow);
+    onSaberEra(m);
     updatePending();
     onSnapshotHints(m);
     onStoneSnapshot(m);
@@ -120,6 +128,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (pendingIntro && m.colonists) showIntro(pendingIntro, m);
     needsDraw = true;
   } else if (m.type === "loaded") {
+    resetSaberEra();
     if (m.tag === "import") {
       resetPeopleUi();
       centered = false;
@@ -152,6 +161,8 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (infoKind === "pantheon") keepScroll(() => renderPantheon(infoBody, m));
   } else if (m.type === "person") {
     onPerson(m);
+  } else if (m.type === "candidates") {
+    onCandidates(m.line, m.list);
   } else if (m.type === "saved") {
     if (m.tag === "export") {
       const d = new Date();
@@ -229,6 +240,12 @@ function onAutoPause(a: NonNullable<Snapshot["autoPause"]>, speedBefore: number)
     }
   }
   if (a.pause) speedToRestore = null;
+  // El cambio de era (o la caída) tiene su carta especial: la del núcleo no se abre encima (absorbEraCards).
+  if (a.card && ERA_MOMENT_SOURCES.has(a.card.source ?? "")) {
+    setCards([a.card, ...cards.filter((c) => c.id !== a.card!.id)]);
+    if (dlgMoment.open) absorbEraCards();
+    return;
+  }
   if (a.card) {
     setCards([a.card, ...cards.filter((c) => c.id !== a.card!.id)]);
     openCardById(a.card.id);
@@ -477,6 +494,8 @@ function select(agent: number | null): void {
 
 function onPerson(m: PersonMsg): void {
   if (m.agent !== selected) return;
+  // Los saberes los arma el worker con personKnows; sin él (demostración), salen de la última vista.
+  if (!m.saberes && saberData) m.saberes = personSaberes(saberData, m.agent);
   sheet.update(m);
   updateHint();
 }
@@ -794,7 +813,7 @@ function updatePending(): void {
     showPauseReason(fw.warned === 2 ? "Casi sin comida" : "Queda poca comida");
     feedback.emit("need.warning", { need: "queda poca comida" });
   }
-  pending = buildPending({ cards, readCards, colonists, newDeaths, food, alive, hungry, slow, goalsDone: goalsDoneUnseen });
+  pending = buildPending({ cards, readCards, colonists, newDeaths, food, alive, hungry, slow, goalsDone: goalsDoneUnseen, saber: saberData, era: eraView });
   const key = pending.map((p) => `${p.key}:${p.text}`).join("|");
   if (key === pendingKey) return;
   pendingKey = key;
@@ -847,6 +866,12 @@ function onPendingTap(it: PendingItem): void {
       break;
     case "store":
       openStore();
+      break;
+    case "saber":
+      openSaber(a.line);
+      break;
+    case "era":
+      openEra();
       break;
   }
 }
@@ -998,6 +1023,7 @@ function newGame(seed?: number, world?: WorldPick | null): void {
   chapterShown = false;
   foodWarned = 0;
   slow = null;
+  resetSaberEra();
   goalsDoneUnseen = [];
   readCards.clear();
   newDeaths.clear();
@@ -2156,3 +2182,333 @@ document.addEventListener("click", (e) => {
 });
 window.addEventListener("resize", () => worldMode && layoutWorld());
 new ResizeObserver(() => worldMode && layoutWorld()).observe(worldBox);
+
+
+// --- Fase 5: saber, medidores y era (src/client/saber-ui.ts, eras-ui.ts; decisión "Interfaz de la fase 5") ---
+/** `?demo=saber`: datos de ejemplo (saber-fixtures.ts) mientras el núcleo no existe; en la consola, demoEra(fase, {near, low, era}). */
+const DEMO = new URLSearchParams(location.search).get("demo") === "saber";
+let saberData: SaberData | null = null;
+let eraView: EraView | null = null;
+/** La primera vista de la partida no avisa nada (al cargar no "empieza" una era). */
+let eraPrimed = false;
+let saberPrimed = false;
+/** Líneas de indagación ya vistas en el panel, por partida (localStorage): las nuevas llevan "✦ Nueva". */
+let seenLines = new Set<string>();
+let seenSeed = -1;
+/** Las nuevas mientras el panel está abierto (se marcan vistas al abrirlo, pero la marca dura hasta cerrarlo). */
+let showNew = new Set<string>();
+const SEEN_KEY = (seed: number) => `colonia-enana:lineas-vistas:${seed}`;
+function loadSeen(seed: number): void {
+  if (seed === seenSeed) return;
+  seenSeed = seed;
+  try {
+    seenLines = new Set(JSON.parse(localStorage.getItem(SEEN_KEY(seed)) ?? "[]") as string[]);
+  } catch {
+    seenLines = new Set();
+  }
+}
+function markLinesSeen(): void {
+  if (!saberData) return;
+  for (const l of saberData.lines) seenLines.add(l.id);
+  try {
+    localStorage.setItem(SEEN_KEY(seenSeed), JSON.stringify([...seenLines].slice(-60)));
+  } catch {
+    /* sin almacenamiento: solo en memoria */
+  }
+}
+const eraBtn = $<HTMLButtonElement>("b-era");
+const saberBtn = $<HTMLButtonElement>("b-saber");
+const saberBadgeEl = $("saber-badge");
+const dlgSaber = $<HTMLDialogElement>("dlg-saber");
+const saberBody = $("saber-body");
+const dlgEra = $<HTMLDialogElement>("dlg-era");
+const eraBody = $("era-body");
+const dlgMoment = $<HTMLDialogElement>("dlg-era-moment");
+
+function resetSaberEra(): void {
+  saberData = null;
+  eraView = null;
+  eraPrimed = false;
+  saberPrimed = false;
+  saberMode = { kind: "list" };
+  seenSeed = -1;
+  eraBtn.hidden = true;
+  saberBtn.hidden = true;
+}
+
+function onSaberEra(m: Snapshot): void {
+  if (DEMO) {
+    // La demostración no se mezcla con el núcleo: solo los datos de ejemplo.
+    delete m.saber;
+    delete m.era;
+    if (m.slow && !saberPrimed) {
+      m.saber = structuredClone(DEMO_SABER);
+      m.era = demoEra(0);
+    }
+  }
+  if (m.saber !== undefined) setSaber(m.saber);
+  if (m.era !== undefined) setEra(m.era);
+}
+
+function setSaber(d: SaberData | null): void {
+  const prev = saberData;
+  saberData = d;
+  saberBtn.hidden = !d;
+  const b = saberBadge(d);
+  saberBadgeEl.hidden = b.n === 0;
+  saberBadgeEl.textContent = String(b.n);
+  saberBadgeEl.classList.toggle("danger", b.tone === "danger");
+  saberBtn.setAttribute("aria-label", b.n ? `Saber: ${b.n} ${b.tone === "danger" ? "en peligro" : "sin nadie que indague"}` : "Saber");
+  if (saberPrimed && d) {
+    const ch = saberChanges(prev, d);
+    for (const s of ch.found) {
+      feel("saber.found", { name: s.name });
+      toast(`💭 La colonia aprendió: ${s.name}`);
+    }
+    for (const s of ch.lost) {
+      feel("saber.lost", { name: s.name });
+      toast(`✝ Se perdió: ${s.name}. Se puede recuperar.`);
+    }
+    if (ch.found.length || ch.lost.length) flash(saberBtn);
+  }
+  if (snap?.seed !== undefined) loadSeen(snap.seed);
+  // Línea nueva: no va al registro (decisión del saber), así que se avisa aquí, sin sonido.
+  const fresh = unseenLines(d, seenLines).filter((id) => !prev?.lines.some((l) => l.id === id));
+  if (saberPrimed && fresh.length && !dlgSaber.open) {
+    const l = d!.lines.find((x) => x.id === fresh[0])!;
+    toast(`💭 Nueva idea: ${l.name}${fresh.length > 1 ? ` (y ${fresh.length - 1} más)` : ""}`);
+    flash(saberBtn);
+  }
+  saberBtn.classList.toggle("nuevo", unseenLines(d, seenLines).length > 0);
+  saberPrimed = !!d;
+  if (dlgSaber.open) {
+    for (const id of fresh) showNew.add(id);
+    markLinesSeen();
+    drawSaber(true);
+  }
+  if (sheet.isOpen() && selected !== null) send({ type: "inspect", agent: selected }); // la ficha se rearma con sus saberes
+}
+
+function setEra(v: EraView | null): void {
+  const prev = eraView;
+  eraView = v;
+  eraBtn.hidden = !v;
+  if (!v) return;
+  const c = eraChip(v);
+  $("era-icon").textContent = c.icon;
+  $("era-label").textContent = c.label;
+  $("era-sub").textContent = c.sub;
+  eraBtn.className = c.tone;
+  eraBtn.setAttribute("aria-label", c.aria);
+  const bar = $("era-bar");
+  bar.hidden = c.pct === null;
+  (bar.firstElementChild as HTMLElement).style.width = `${c.pct ?? 0}%`;
+  if (dlgEra.open) drawEra();
+  if (!eraPrimed) {
+    eraPrimed = true;
+    return;
+  }
+  for (const n of eraNotices(prev, v)) {
+    if (n.big) {
+      feel(n.kind === "caida" ? "era.fall" : "era.change", { name: v.eraName });
+      showEraMoment(v, n.kind === "caida" ? "caida" : "cambio");
+    } else {
+      feel("era.warning", { text: n.text });
+      toast(`${n.kind === "retroceso" || n.kind === "piso" ? "⚠" : "⏳"} ${n.text}`);
+      flash(eraBtn);
+      // El comienzo de un período (transición o retroceso) pausa: el jugador debe verlo llegar.
+      if ((n.kind === "transicion" || n.kind === "retroceso") && !userPaused) {
+        setPaused(true);
+        showPauseReason(n.kind === "transicion" ? "Empieza el cambio de era" : "Retroceso de era");
+      }
+    }
+  }
+}
+
+function flash(el: HTMLElement): void {
+  el.classList.remove("flash");
+  void el.offsetWidth;
+  el.classList.add("flash");
+}
+
+// Panel Saber: lista, elegir quién indaga o elegir a quién enseñar.
+type SaberMode =
+  | { kind: "list"; focus?: string }
+  | { kind: "cands"; line: string; list: Candidate[] | null; all: boolean }
+  | { kind: "teach"; saber: string };
+let saberMode: SaberMode = { kind: "list" };
+
+function openSaber(line?: string): void {
+  closeDialogs();
+  showNew = new Set(unseenLines(saberData, seenLines));
+  markLinesSeen();
+  saberBtn.classList.remove("nuevo");
+  saberMode = { kind: "list", focus: line };
+  drawSaber(false);
+  dlgSaber.showModal();
+  saberBody.scrollTop = 0;
+  if (line) saberBody.querySelector(`.linea[data-line="${CSS.escape(line)}"]`)?.scrollIntoView({ block: "center" });
+}
+saberBtn.addEventListener("click", () => openSaber());
+
+/** Redibuja el panel. `keep`: conserva el desplazamiento (actualización de datos, no un toque). */
+function drawSaber(keep: boolean): void {
+  const top = saberBody.scrollTop;
+  const d = saberData;
+  if (saberMode.kind === "list") {
+    saberBody.innerHTML = saberPanelHtml(d, showNew);
+    if (saberMode.focus) saberBody.querySelector(`.linea[data-line="${CSS.escape(saberMode.focus)}"]`)?.classList.add("focus");
+  } else if (saberMode.kind === "cands") {
+    const id = saberMode.line;
+    const line = d?.lines.find((l) => l.id === id);
+    if (!line) {
+      saberMode = { kind: "list" };
+      return drawSaber(false);
+    }
+    saberBody.innerHTML = candidatesHtml(line, saberMode.list, saberMode.all);
+  } else {
+    const id = saberMode.saber;
+    const s = d?.known.find((k) => k.id === id);
+    if (!s) {
+      saberMode = { kind: "list" };
+      return drawSaber(false);
+    }
+    saberBody.innerHTML = learnersHtml(s, learnerOptions(s, colonists));
+  }
+  if (keep) saberBody.scrollTop = top;
+}
+
+function onCandidates(line: string, list: Candidate[]): void {
+  if (saberMode.kind !== "cands" || saberMode.line !== line) return;
+  saberMode.list = list;
+  drawSaber(true);
+}
+
+saberBody.addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-assign],[data-cand],[data-teach],[data-learner],[data-agent],[data-back],[data-more]");
+  if (!t || !saberData) return;
+  const ds = t.dataset;
+  if (ds.back !== undefined) {
+    saberMode = { kind: "list" };
+    drawSaber(false);
+    feel("ui.back", {});
+  } else if (ds.assign !== undefined) {
+    // Los sugeridos del núcleo vienen en la vista: la lista sale al instante; el resto llega del worker.
+    const ln = saberData.lines.find((l) => l.id === ds.assign);
+    saberMode = { kind: "cands", line: ds.assign, list: (ln && lineCandidates(ln)) || null, all: false };
+    drawSaber(false);
+    saberBody.scrollTop = 0;
+    feel("ui.tap", {});
+    if (DEMO) onCandidates(ds.assign, DEMO_CANDIDATES);
+    else send({ type: "query", what: "candidates", line: ds.assign });
+  } else if (ds.more !== undefined && saberMode.kind === "cands") {
+    saberMode.all = true;
+    drawSaber(true);
+  } else if (ds.cand !== undefined && saberMode.kind === "cands") {
+    const agent = Number(ds.cand);
+    const lineId = saberMode.line;
+    const line = saberData.lines.find((l) => l.id === lineId);
+    const c = saberMode.list?.find((k) => k.agent === agent);
+    send({ type: "inquiry_assign", line: lineId, agent });
+    // Respuesta inmediata: la carta cambia ya (la vista del núcleo llega en la próxima foto lenta y la confirma).
+    if (line) {
+      line.assigned = agent >= 0 && c ? { id: agent, name: c.name, note: c.note } : null;
+      line.assignedAgent = agent;
+      if (agent >= 0) for (const other of saberData.lines) if (other !== line && other.assignedAgent === agent) (other.assigned = null), (other.assignedAgent = -1);
+    }
+    feel("ui.toggle", { on: agent >= 0 });
+    toast(agent >= 0 && c ? `👤 ${c.name.split(" ")[0]} indaga ${line?.name ?? ""}` : `${line?.name ?? "La línea"} queda detenida`);
+    saberMode = { kind: "list", focus: lineId };
+    drawSaber(false);
+    saberBody.querySelector(`.linea[data-line="${CSS.escape(lineId)}"]`)?.scrollIntoView({ block: "center" });
+    setSaber(saberData);
+  } else if (ds.teach !== undefined) {
+    saberMode = { kind: "teach", saber: ds.teach };
+    drawSaber(false);
+    saberBody.scrollTop = 0;
+    feel("ui.tap", {});
+  } else if (ds.learner !== undefined && saberMode.kind === "teach") {
+    const id = saberMode.saber;
+    const s = saberData.known.find((k) => k.id === id);
+    const learner = Number(ds.learner);
+    const teacher = s ? teacherOf(s) : -1;
+    if (!s || teacher < 0) return toast("Nadie puede enseñarlo ahora.");
+    send({ type: "inquiry_teach", saber: s.id, teacher, learner });
+    const who = colonists.find((c) => c.agent === learner);
+    feel("ui.toggle", { on: true });
+    toast(`🧑‍🏫 ${s.carriers.find((c) => c.teacher)?.name.split(" ")[0] ?? "Alguien"} enseñará ${s.name} a ${who?.name.split(" ")[0] ?? "alguien"}`);
+    saberMode = { kind: "list" };
+    drawSaber(false);
+  } else if (ds.agent !== undefined) {
+    const c = colonists.find((k) => k.agent === Number(ds.agent));
+    if (c) {
+      dlgSaber.close();
+      pickColonist(c);
+    }
+  }
+});
+
+// Panel de la era.
+function drawEra(): void {
+  if (!eraView) return;
+  const open = new Set(Array.from(eraBody.querySelectorAll<HTMLElement>("details[open][data-m]")).map((d) => d.dataset.m));
+  const top = eraBody.scrollTop;
+  $("era-title").textContent = "Era y medidores";
+  eraBody.innerHTML = eraPanelHtml(eraView);
+  eraBody.querySelectorAll<HTMLDetailsElement>("details[data-m]").forEach((d) => (d.open = open.has(d.dataset.m)));
+  eraBody.scrollTop = top;
+}
+function openEra(): void {
+  closeDialogs();
+  eraBody.innerHTML = "";
+  drawEra();
+  dlgEra.showModal();
+  eraBody.scrollTop = 0;
+}
+eraBtn.addEventListener("click", openEra);
+
+/** Cartas del núcleo de eras que la carta especial reemplaza: se marcan leídas (siguen en la pila de cartas). */
+const ERA_MOMENT_SOURCES = new Set(["era_cambio", "era_retroceso"]);
+function absorbEraCards(): void {
+  for (const c of cards)
+    if (ERA_MOMENT_SOURCES.has(c.source ?? "") && c.options.length === 0 && !cardRead(c, readCards)) {
+      readCards.add(c.id);
+      send({ type: "read_card", card: c.id });
+    }
+  updateCardsBadge();
+  updatePending();
+}
+document.addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-open-saber],[data-open-era]");
+  if (!t) return;
+  if (t.dataset.openSaber !== undefined) openSaber();
+  else openEra();
+});
+
+/** El cambio de era merece un momento: carta especial, pausa, sonido y vibración (feel "era.change"/"era.fall"). */
+let momentResume = false;
+function showEraMoment(v: EraView, kind: "cambio" | "caida"): void {
+  document.body.classList.toggle("reduce-motion", settings.reduceMotion());
+  $("era-moment-body").innerHTML = eraMomentHtml(v, kind);
+  closeDialogs();
+  momentResume = !userPaused;
+  if (!userPaused) setPaused(true);
+  showPauseReason(kind === "cambio" ? "Nueva era" : "La colonia retrocede");
+  dlgMoment.showModal();
+  absorbEraCards();
+}
+$("era-moment-go").addEventListener("click", () => {
+  dlgMoment.close();
+  if (momentResume) setPaused(false);
+});
+$("era-moment-see").addEventListener("click", () => {
+  dlgMoment.close();
+  openEra();
+});
+
+// Demostración (`?demo=saber`): cambia la era de ejemplo desde la consola para ver avisos y la carta especial.
+if (DEMO)
+  (window as unknown as { demoEra: (phase?: 0 | 1 | 2, o?: Parameters<typeof demoEra>[1]) => void }).demoEra = (phase = 0, o = {}) => {
+    setEra(demoEra(phase, o));
+    updatePending();
+  };

@@ -7,15 +7,21 @@ import type { GoalView } from "./events/goals";
 import type { StoryView, SpiritView } from "./lore";
 import type { WinterOutlook } from "./systems/seasons";
 import type { WorldView, SiteEval, SiteSuggestion } from "./world";
+import type { SaberView, LineaView, EraView, SaberCommand } from "./saber/api";
 
 /** Ticks por segundo a velocidad 1x. */
 export const BASE_TPS = 10;
 
-/** Órdenes de la fase 2 que la pantalla reenvía tal cual a Sim.apply. */
-export type PlayerCommand = Extract<
-  Command,
-  { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" }
->;
+/**
+ * Órdenes que la pantalla reenvía tal cual a Sim.apply. Las del saber (fase 5: "inquiry_assign", "inquiry_teach")
+ * vienen del contrato src/core/saber/api.ts.
+ */
+export type PlayerCommand =
+  | Extract<
+      Command,
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" }
+    >
+  | SaberCommand;
 
 export type ToSim =
   /**
@@ -44,6 +50,8 @@ export type ToSim =
   | { type: "query"; what: "world" }
   /** Lápida de un difunto (REV3-03): responde "grave". */
   | { type: "query"; what: "grave"; person: number }
+  /** Fase 5: quiénes podrían indagar una línea, por chance (responde "candidates"). */
+  | { type: "query"; what: "candidates"; line: string }
   /** Qué es una casilla (MAPA-02, LUGAR-02): material, dureza, qué da y, si es huerto, cuánto rinde. Responde "tile". */
   | { type: "query"; what: "tile"; x: number; y: number; z: number }
   /**
@@ -107,7 +115,11 @@ export type PendingAction =
   | { kind: "dig" }
   | { kind: "goals" }
   /** Hoja de almacén (hogueras sin combustible). */
-  | { kind: "store" };
+  | { kind: "store" }
+  /** Fase 5: panel del Saber (con la línea a la vista, si la hay). */
+  | { kind: "saber"; line?: string }
+  /** Fase 5: panel de la era (retroceso en curso, medidor bajo el piso). */
+  | { kind: "era" };
 export interface PendingItem {
   rank: number;
   /** Clave estable (para saber si es nuevo). */
@@ -386,10 +398,49 @@ export interface Snapshot {
   /** Hogueras del nivel visible: x, y, encendida (1/0), de a tres. */
   hearths?: Int16Array;
   /**
+   * Fase 5: el saber de la colonia (lo sabido, lo olvidado y las líneas de indagación). Solo viene en las fotos lentas
+   * y cuando cambió; si falta, vale el anterior. `null` = la partida no tiene el módulo del saber.
+   */
+  saber?: SaberData | null;
+  /** Fase 5: la era, sus cinco medidores, la transición o el retroceso. Como `saber`: solo cuando cambia. */
+  era?: EraView | null;
+  /**
    * LUGAR-01: casillas del nivel visible con agua a FARM_WATER_RADIUS o menos (1/0), mientras la herramienta 🌱 está
    * elegida y el lugar tiene huertos secos (dryFarmPct < 100). Solo viene cuando cambia; vacío = sin máscara.
    */
   farmWater?: Uint8Array;
+}
+
+/**
+ * El saber tal como lo ve la pantalla (fase 5). Las vistas son las del contrato (src/core/saber/api.ts); el worker
+ * agrega el colono (`agent`) de cada portador, aprendiz y asignado, para abrir su ficha y mandar órdenes.
+ */
+export interface SaberData {
+  known: SaberUI[];
+  lines: LineaUI[];
+}
+export type SaberUI = SaberView & {
+  /** Colono de cada portador y aprendiz (mismo orden que `carriers` y `learners`); −1 si no tiene. */
+  carrierAgents?: number[];
+  learnerAgents?: number[];
+};
+export type LineaUI = LineaView & {
+  /** Colono del asignado (para la orden inquiry_assign), o −1. */
+  assignedAgent?: number;
+};
+
+/** Quien podría indagar una línea (fase 5), de más a menos chance. */
+export interface Candidate {
+  agent: number;
+  name: string;
+  /** 0..100: chance relativa de tener la idea (la usa solo el orden y la palabra). */
+  chance: number;
+  /** "Artesanía 6 · curiosa". */
+  note: string;
+  /** Lo que hace ahora, si ya indaga otra línea ("indaga Barro cocido"). */
+  busy?: string;
+  /** Días estimados si lo indaga (los sugeridos del núcleo, LineaView.candidates). */
+  etaDays?: number;
 }
 
 /** Ficha de un colono inspeccionado. */
@@ -410,6 +461,8 @@ export interface PersonMsg {
   kin?: Record<number, number>;
   /** Migrante (MUNDO-03): el clan del mundo del que llegó (id y apellido), o null si es fundador o nació aquí. */
   origin?: { clan: number; name: string } | null;
+  /** Fase 5: saberes que porta o aprende (lo arma la pantalla con la última vista del saber). */
+  saberes?: { id: string; name: string; role: "porta" | "aprende"; pct?: number; only: boolean; risk: 0 | 1 | 2 }[];
 }
 
 /** Tradición de la colonia (Menú → Tradición). */
@@ -480,5 +533,6 @@ export type FromSim =
   | PantheonMsg
   | WorldMsg
   | { type: "site"; eval: SiteEval }
+  | { type: "candidates"; line: string; list: Candidate[] }
   | TileMsg
   | { type: "error"; message: string; tag?: string };

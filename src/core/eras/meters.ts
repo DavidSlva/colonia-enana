@@ -1,0 +1,225 @@
+/**
+ * Los cinco medidores de la sociedad (docs/diseno.md, "Cómo ocurre una transición"), normalizados 0..100 con las
+ * metas de la era actual (src/content/eras.ts). Cada medidor se arma con partes que dicen de dónde sale cada punto
+ * ("+18 hogueras encendidas (2 de 3)"), más lo que suman o restan las decisiones de las crisis (MODIFICADORES).
+ *
+ * Costo: un recorrido de los colonos N0 (habilidades, etapa de la vida, nacidos en la colonia) y uno de las muertes
+ * guardadas, sin escribir nada en la simulación: se puede llamar desde la vista sin cambiar la partida. El módulo lo
+ * llama una vez por día. Pesos de cada parte (de 100): energía = comida 20 + hogueras 35 + combustible 10 + excedente 35;
+ * población = enanos 50 + lugar 20 + nacidos 30; instituciones = especialistas 40 + relatos 20 + saber de costumbres 40;
+ * estabilidad = ánimo 50 + días sin hambre 25 + calma 25 (menos muertes y crisis). Lee las métricas del motor de eventos tal como quedaron en su última medición.
+ */
+import type { Sim } from "../sim";
+import type { EventsCtx } from "../events/ctx";
+import type { EraDef } from "../../content/eras";
+import { MEDIDOR_LABEL, MODIFICADORES, RITMO_ERAS } from "../../content/eras";
+import { MEDIDORES, type Medidor, type MedidorView, type SaberApi, type EraId } from "../saber/api";
+import { TICKS_PER_DAY } from "../calendar";
+import { stoneAgeOf } from "../systems/stoneage";
+import { People, DEATH_CAUSES } from "../people/people";
+import { NUM_SKILLS } from "../systems/worktypes";
+import { SKILLS } from "../people/api";
+
+/** Oficios que dan comida (los demás hacen "especialistas que no producen comida"). */
+const FOOD_SKILLS = new Set(["agricultura", "cocina", "combate"].map((s) => (SKILLS as readonly string[]).indexOf(s)));
+/** Nivel desde el que un oficio cuenta como especialidad, y desde el que un enano es maestro (sin módulo del saber). */
+const SPECIALIST_LEVEL = 6;
+const MASTER_LEVEL = 10;
+/**
+ * Claves del saber (src/content/saber.ts, `unlocks`) que cuentan como instituciones: contar, ritos, consejo,
+ * calendario y almacén común. Una clave que el contenido no tenga simplemente no suma.
+ */
+const INSTITUTION_KEYS = ["conteo", "ritos", "consejo", "calendario", "almacen"] as const;
+const OLD_AGE = (DEATH_CAUSES as readonly string[]).indexOf("vejez");
+
+/** Lo que se midió (también lo usan las crisis para saber cuál aprieta más). */
+export interface RawState {
+  pop: number;
+  n0: number;
+  food: number;
+  lit: number;
+  hearths: number;
+  fuel: number;
+  free: number;
+  born: number;
+  adults: number;
+  specialists: number;
+  elders: number;
+  stories: number;
+  mood: number;
+  crisis: number;
+  hungerFree: number;
+  recentDeaths: number;
+  farms: number;
+  /** Saberes con riesgo 2 (un solo portador o en peligro), si hay módulo del saber. */
+  fragile: number;
+}
+
+export function emptyRaw(): RawState {
+  return { pop: 0, n0: 0, food: 0, lit: 0, hearths: 0, fuel: 0, free: 0, born: 0, adults: 0, specialists: 0, elders: 0, stories: 0, mood: 0, crisis: 0, hungerFree: 0, recentDeaths: 0, farms: 0, fragile: 0 };
+}
+
+const part = (got: number, full: number, max: number): number => (full <= 0 ? max : Math.max(0, Math.min(max, Math.floor((got * max) / full))));
+const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+const s = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Mide la colonia (solo lectura). */
+export function measureRaw(sim: Sim, ctx: EventsCtx, saber: SaberApi | null): RawState {
+  const r = emptyRaw();
+  const m = ctx.metrics;
+  r.pop = m.get("poblacion");
+  r.n0 = m.rosterN;
+  r.food = Math.max(0, Math.floor(sim.stock.food));
+  const sa = stoneAgeOf(sim);
+  if (sa) {
+    r.hearths = sa.hearthPos.length;
+    for (let h = 0; h < sa.hearthFuel.length; h++) if (sa.hearthFuel[h] > 0) r.lit++;
+    r.fuel = Math.max(0, Math.floor(sa.fuel));
+  }
+  r.free = m.get("lugar_libre");
+  r.mood = m.get("animo_medio");
+  r.crisis = m.get("en_crisis");
+  r.hungerFree = m.get("dias_sin_hambre");
+  r.farms = m.get("huertos");
+  const people = sim.people instanceof People ? sim.people : null;
+  if (people) {
+    for (let k = 0; k < m.rosterN; k++) {
+      const p = m.rosterPerson[k];
+      if (p < 0 || p >= people.count) continue;
+      if (people.mother[p] > 0) r.born++;
+      const stage = people.lifeStage(p);
+      if (stage === 0) continue;
+      r.adults++;
+      if (stage === 2) r.elders++;
+      let best = -1;
+      let lv = -1;
+      for (let sk = 0; sk < NUM_SKILLS; sk++) {
+        const l = people.skillLevel(p, sk);
+        if (l > lv) {
+          lv = l;
+          best = sk;
+        }
+      }
+      if (lv >= SPECIALIST_LEVEL && !FOOD_SKILLS.has(best)) r.specialists++;
+    }
+  }
+  r.stories = ctx.lore ? ctx.lore.countStories("cualquiera") : 0;
+  const since = sim.tick - RITMO_ERAS.ventanaMuertes * TICKS_PER_DAY;
+  ctx.st.deaths.forEach((t, p) => {
+    if (t < since) return;
+    if (people && p < people.count && people.deathCause[p] === OLD_AGE) return;
+    r.recentDeaths++;
+  });
+  if (saber) {
+    if (saber.atRisk) r.fragile = saber.atRisk().length;
+    else for (const v of saber.views().known) if (v.state === 2 && v.risk === 2) r.fragile++;
+  }
+  return r;
+}
+
+/** Maestros de oficio vivos (sin módulo del saber, el conocimiento se mide por ellos). */
+function masters(sim: Sim, ctx: EventsCtx): number {
+  const people = sim.people instanceof People ? sim.people : null;
+  if (!people) return 0;
+  const m = ctx.metrics;
+  let n = 0;
+  for (let k = 0; k < m.rosterN; k++) {
+    const p = m.rosterPerson[k];
+    if (p < 0 || p >= people.count) continue;
+    for (let sk = 0; sk < NUM_SKILLS; sk++)
+      if (people.skillLevel(p, sk) >= MASTER_LEVEL) {
+        n++;
+        break;
+      }
+  }
+  return n;
+}
+
+/** Hitos cumplidos (sin módulo del saber, cuentan como "saber de instituciones"). */
+function hitos(ctx: EventsCtx): number {
+  let n = 0;
+  for (const id of ctx.st.done) if (id.startsWith("hito_")) n++;
+  return n;
+}
+
+/** Los cinco medidores de la era `def` (en el orden de MEDIDORES). */
+export function measureMeters(sim: Sim, ctx: EventsCtx, saber: SaberApi | null, def: EraDef, raw: RawState): MedidorView[] {
+  const g = def.metas;
+  const pop = Math.max(1, raw.pop);
+  const out: MedidorView[] = [];
+  const reasons: Record<Medidor, { label: string; value: number }[]> = { energia: [], poblacion: [], conocimiento: [], instituciones: [], estabilidad: [] };
+  const add = (k: Medidor, label: string, value: number) => {
+    if (value !== 0) reasons[k].push({ label, value });
+  };
+
+  // Energía por enano: comida guardada, hogueras encendidas, combustible y años con excedente.
+  const foodDays = Math.floor(raw.food / pop);
+  add("energia", `comida guardada (${foodDays} días por enano)`, part(raw.food, pop * g.diasComida, 20));
+  const need = Math.max(1, Math.ceil(raw.pop / g.enanosPorHoguera));
+  add("energia", `hogueras encendidas (${raw.lit} de ${need})`, part(raw.lit, need, 35));
+  add("energia", `combustible (${raw.fuel})`, part(raw.fuel, pop * g.combustiblePorEnano, 10));
+  const surplus = ctx.st.surplusYears;
+  add("energia", s(surplus, "año con excedente", "años con excedente"), part(surplus, g.aniosExcedente, 35));
+
+  // Sin ningún fuego encendido, la energía vale la mitad: sin fuego no hay excedente que sostenga quedarse.
+  if (raw.lit === 0) {
+    let e = 0;
+    for (const r of reasons.energia) e += r.value;
+    add("energia", "ningún fuego encendido", -Math.ceil(e / 2));
+  }
+
+  // Población y densidad.
+  add("poblacion", s(raw.pop, "enano", "enanos"), part(raw.pop, g.poblacion, 50));
+  if (raw.free >= 0) add("poblacion", "lugar para todos", 20);
+  else add("poblacion", `hacinados (faltan ${-raw.free} lugares)`, clamp(20 + 4 * raw.free, 0, 20));
+  add("poblacion", s(raw.born, "nacido en la colonia", "nacidos en la colonia"), part(raw.born, g.nacidos, 30));
+
+  // Conocimiento: descubrimientos clave (o maestros de oficio si no hay módulo del saber).
+  if (saber) {
+    for (const [era, w] of Object.entries(g.claves) as [EraId, number][]) {
+      const kc = saber.keyCount(era);
+      add("conocimiento", `saberes clave (${kc.known} de ${kc.total})`, part(kc.known, kc.total, w));
+    }
+  } else {
+    const ms = masters(sim, ctx);
+    add("conocimiento", s(ms, "maestro de oficio", "maestros de oficio"), part(ms, g.maestros, 100));
+  }
+
+  // Complejidad institucional: especialistas que no producen comida, tradición y saber de instituciones.
+  add("instituciones", s(raw.specialists, "especialista", "especialistas"), part(raw.specialists * 100, Math.max(1, raw.adults) * g.especialistasPct, 40));
+  add("instituciones", s(raw.stories, "relato vivo", "relatos vivos"), part(raw.stories, g.relatos, 20));
+  if (saber) {
+    let inst = 0;
+    for (const k of INSTITUTION_KEYS) if (saber.unlocked(k)) inst++;
+    add("instituciones", s(inst, "institución sabida", "instituciones sabidas"), part(inst, g.saberInstitucional, 40));
+  } else {
+    const h = hitos(ctx);
+    add("instituciones", s(h, "hito cumplido", "hitos cumplidos"), part(h, g.saberInstitucional * 3, 40));
+  }
+
+  // Estabilidad: ánimo, hambre, muertes y crisis.
+  add("estabilidad", `ánimo medio (${raw.mood > 0 ? "+" : ""}${raw.mood})`, clamp(raw.mood + 30, 0, 50));
+  add("estabilidad", `${raw.hungerFree} días sin hambre`, part(raw.hungerFree, g.diasSinHambre, 25));
+  const dPen = 8 * raw.recentDeaths;
+  const cPen = 4 * raw.crisis;
+  const calm = 25;
+  if (dPen === 0 && cPen === 0) add("estabilidad", "sin muertes ni crisis", calm);
+  else {
+    add("estabilidad", "calma", calm);
+    const dv = -Math.min(calm, dPen);
+    add("estabilidad", `${s(raw.recentDeaths, "muerte", "muertes")} este mes`, dv);
+    add("estabilidad", s(raw.crisis, "enano en crisis", "enanos en crisis"), -Math.min(calm + dv, cPen));
+  }
+
+  // Lo que pesan las decisiones (banderas con días).
+  for (const md of MODIFICADORES) if (ctx.flag(md.bandera)) add(md.medidor, md.etiqueta, md.valor);
+
+  for (const id of MEDIDORES) {
+    const rs = reasons[id];
+    let v = 0;
+    for (const r of rs) v += r.value;
+    rs.sort((a, b) => Math.abs(b.value) - Math.abs(a.value) || (a.label < b.label ? -1 : 1));
+    out.push({ id, label: MEDIDOR_LABEL[id], value: clamp(v, 0, 100), threshold: def.umbral[id], floor: def.piso[id], reasons: rs });
+  }
+  return out;
+}

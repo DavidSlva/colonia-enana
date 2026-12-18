@@ -5,11 +5,16 @@
  * Rangos: 1 carta de amenaza · 2 crisis o muerte nueva · 3 comida casi agotada o hambre · 4 herido grave ·
  * 5 carta mala o con opciones · 6 marcas que nadie alcanza, comida para pocos días y hogueras sin combustible ·
  * 7 colono ocioso ·
+ * (fase 5: 3 retroceso de era en curso · 5 crisis de la transición · 6 saber en peligro o medidor bajo el piso ·
+ *  7 línea de indagación sin nadie) ·
  * 8 encargo o hito cumplido · 9 carta sin leer.
  * Una carta informativa (sin opciones) sale de la cola en cuanto se lee, aunque sea roja o ámbar (AUD3-01).
  */
 import type { EventCard } from "../core/people/api";
-import type { ColonistSummary, PendingItem, SlowInfo } from "../core/protocol";
+import type { ColonistSummary, PendingItem, SlowInfo, SaberData } from "../core/protocol";
+import type { EraView } from "../core/saber/api";
+import { saberPending } from "./saber-ui";
+import { eraPending } from "./eras-ui";
 
 /** Días de comida (un enano come ~1 ración por día). */
 const FOOD_LOW_DAYS = 3;
@@ -30,6 +35,9 @@ export interface PendingInput {
   slow: SlowInfo | null;
   /** Encargos e hitos cumplidos que el jugador no vio (títulos). */
   goalsDone: readonly string[];
+  /** Fase 5: el saber y la era (si la partida los tiene). */
+  saber?: SaberData | null;
+  era?: EraView | null;
 }
 
 export type FoodStage = 0 | 1 | 2;
@@ -156,6 +164,7 @@ export function buildPending(p: PendingInput): PendingItem[] {
       text: p.goalsDone.length === 1 ? `Cumplido: ${p.goalsDone[0]}` : `${p.goalsDone.length} encargos cumplidos`,
       action: { kind: "goals" },
     });
+  out.push(...eraPending(p.era ?? null), ...saberPending(p.saber ?? null));
   // Orden estable: por rango y, dentro del rango, como llegaron.
   return out.map((it, i) => ({ it, i })).sort((a, b) => a.it.rank - b.it.rank || a.i - b.i).map((x) => x.it);
 }

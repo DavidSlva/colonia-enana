@@ -16,6 +16,7 @@ import { TICKS_PER_DAY, DAYS_PER_SEASON } from "../calendar";
 import type { Rng } from "../rng";
 import type { EventoPlantilla, Gravedad } from "../../content/types";
 import { EVENTOS_ERA1 } from "../../content/events-era1";
+import { EVENTOS_ERAS, BANDERA_CRISIS_CERCA } from "../../content/eras";
 import { AFINIDAD, DIRECTOR_PRESETS, VARIEDAD } from "../../content/director";
 import { SENALES, TEMPERAMENTOS } from "../../content/tradicion";
 import { FACETS, NUM_FACETS, TRAIT_HIGH, TRAIT_LOW, VALUES } from "../people/data";
@@ -28,7 +29,8 @@ import { baseVars, fillText } from "./text";
 import { MAX_CHRONICLE, NEVER } from "./state";
 
 export const ERA = 1;
-export const TEMPLATES: ReadonlyMap<string, EventoPlantilla> = new Map(EVENTOS_ERA1.map((t) => [t.id, t]));
+/** Plantillas que el director sabe disparar y resolver: las de la era 1 y las crisis de las eras (solo encadenadas, fase 5). */
+export const TEMPLATES: ReadonlyMap<string, EventoPlantilla> = new Map([...EVENTOS_ERA1, ...EVENTOS_ERAS].map((t) => [t.id, t]));
 const ORDER: readonly Gravedad[] = ["amenaza", "mala", "neutra", "buena"];
 const P = DIRECTOR_PRESETS;
 const SAFETY_FOOD_EVENT = "natural_setas_tras_lluvia";
@@ -317,7 +319,8 @@ export class Director {
     const w: Record<Gravedad, number> = { ...fase.pesos };
     const firstThreat = Math.max(r.primeraAmenaza, ctx.dureza.redSeguridad + 1);
     if (ctx.day < firstThreat || now - ctx.st.lastThreat < r.minEntreAmenazas * TICKS_PER_DAY || tension >= P.tensionSinAmenazas) w.amenaza = 0;
-    if (now - ctx.st.lastBad < r.minEntreMalas * TICKS_PER_DAY || tension >= P.tensionSoloBuenas) {
+    // Fase 5: una crisis de cambio de era espera su turno (src/core/eras): no se le amontonan malas ni amenazas.
+    if (now - ctx.st.lastBad < r.minEntreMalas * TICKS_PER_DAY || tension >= P.tensionSoloBuenas || ctx.flag(BANDERA_CRISIS_CERCA)) {
       w.mala = 0;
       w.amenaza = 0;
     }

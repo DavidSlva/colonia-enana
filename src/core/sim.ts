@@ -3,6 +3,7 @@ import { Agents, Tier } from "./agents";
 import { Rng } from "./rng";
 import { coverOf, generateMap } from "./worldgen";
 import type { PeopleAPI, EventCard } from "./people/api";
+import type { SaberApi, SaberCommand } from "./saber/api";
 import { TICKS_PER_DAY } from "./calendar";
 import { FOUNDER_SEX } from "./people/life";
 import { nameIndex } from "./names";
@@ -76,7 +77,9 @@ export type Command =
   /** Política de caza de una especie: 0 = nunca, 1 = cuando falta comida, 2 = siempre. */
   | { type: "hunt_species"; species: number; level: number }
   /** Hoguera (systems/stoneage.ts): construir sobre suelo libre (cuesta piedra) o quitarla (remove). */
-  | { type: "hearth"; x: number; y: number; z: number; remove?: boolean };
+  | { type: "hearth"; x: number; y: number; z: number; remove?: boolean }
+  /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
+  | SaberCommand;
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;
@@ -150,6 +153,11 @@ export class Sim {
   commandLog: LoggedCommand[] = [];
   /** Módulo de personas (lo instala registerSystems). Null hasta entonces. */
   people: PeopleAPI | null = null;
+  /**
+   * El saber (fase 5, src/core/saber; lo instala registerSystems). Null sin él: todo se da por sabido. Los sistemas
+   * consultan `sim.saber?.unlocked(clave) ?? true` para habilitar y `sim.saber?.unlocked(clave) === true` para mejorar.
+   */
+  saber: SaberApi | null = null;
   /**
    * Bloques de estado de módulos (sistemas, personas…) leídos de una partida guardada.
    * Cada módulo restaura el suyo al instalarse y lo borra. Null en partidas nuevas.
@@ -350,7 +358,8 @@ export class Sim {
       let planted = 0;
       for (let y = Math.min(cmd.y0, cmd.y1); y <= Math.max(cmd.y0, cmd.y1); y++)
         for (let x = Math.min(cmd.x0, cmd.x1); x <= Math.max(cmd.x0, cmd.x1); x++) if (this.buildFarm(x, y, cmd.z)) planted++;
-      if (planted === 0) this.say("No se pudo plantar: hace falta suelo libre y piedra.");
+      if (planted === 0)
+        this.say(this.saber && !this.saber.unlocked("huertos") ? "No se pudo plantar: nadie en el clan sabe sembrar hongos." : "No se pudo plantar: hace falta suelo libre y piedra.");
     }
     for (const h of this.handlers.get(cmd.type) ?? []) h(this, cmd);
     // Una carta respondida se cierra después de que los módulos reaccionen a la elección.
@@ -385,6 +394,7 @@ export class Sim {
     if (!m.inBounds(x, y, z)) return false;
     const i = m.idx(x, y, z);
     if (m.tiles[i] !== Tile.Open || this.stock.stone < FARM_COST) return false;
+    if (this.saber && !this.saber.unlocked("huertos")) return false; // nadie sabe plantar (src/core/saber)
     this.stock.stone -= FARM_COST;
     m.setTile(i, Tile.Farm);
     this.say("Se plantó un huerto de hongos.");

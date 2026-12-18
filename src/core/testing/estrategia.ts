@@ -230,6 +230,26 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
   }
 }
 
+/**
+ * Fase 5: lo que haría un jugador que mira las líneas de indagación (src/core/saber). Una vez por día, cada línea
+ * sin nadie recibe al mejor candidato que no esté ya indagando, hasta `max` enanos a la vez (para no vaciar los
+ * oficios). Sin módulo del saber no hace nada. No la llama strategyDay: las pruebas que la quieren la llaman aparte.
+ */
+export function strategyInquiries(sim: Sim, max = 2): void {
+  if (!sim.saber) return;
+  const lines = sim.saber.views().lines;
+  const busy = new Set<number>();
+  for (const l of lines) if (l.assigned) busy.add(l.assigned.id);
+  for (const l of lines) {
+    if (l.assigned || busy.size >= max) continue;
+    const cands = (l as { candidates?: { id: number }[] }).candidates ?? [];
+    const c = cands.find((k) => !busy.has(k.id));
+    if (!c) continue;
+    sim.apply({ type: "inquiry_assign", line: l.id, agent: c.id });
+    busy.add(c.id);
+  }
+}
+
 /** Resumen de una década de una partida larga. */
 export interface DecadeReport {
   /** Año al final de la década (10, 20, …). */

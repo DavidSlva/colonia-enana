@@ -33,7 +33,18 @@ export function spoilageOf(sim: Sim): Spoilage {
   const pm = climateOf(sim).spoilPermille[dateOf(sim.tick).season] ?? 0;
   const cooked = stoneAgeOf(sim)?.cooked ?? 0;
   const raw = Math.max(0, Math.floor(sim.stock.food - cooked));
-  return { permille: pm, raw, loss: Math.floor((raw * pm) / 1000) };
+  return { permille: pm, raw, loss: Math.floor((raw * pm * keepPct(sim)) / 100_000) };
+}
+
+/**
+ * % de lo que se pudre que se sigue pudriendo según el saber (fase 5, src/core/saber): vasijas de barro cocido
+ * −40, humo que guarda −25, despensa de roca −20 (sumados, nunca menos del 25 %). Sin el módulo, 100.
+ */
+export function keepPct(sim: Sim): number {
+  const s = sim.saber;
+  if (!s) return 100;
+  const pct = 100 - (s.unlocked("vasijas") ? 40 : 0) - (s.unlocked("conserva") ? 25 : 0) - (s.unlocked("almacen") ? 20 : 0);
+  return Math.max(25, pct);
 }
 
 const FLAG_SPOIL = "lugar:pudre";
