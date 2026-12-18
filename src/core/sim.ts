@@ -2,6 +2,7 @@ import { GameMap, Tile, TILE_INFO, Mark } from "./map";
 import { Agents, Tier } from "./agents";
 import { Rng } from "./rng";
 import { generateMap } from "./worldgen";
+import type { PeopleAPI, EventCard } from "./people/api";
 
 /** Un sistema se ejecuta cada `period` ticks, desfasado por `offset` (para escalonar la carga). */
 export interface System {
@@ -14,7 +15,19 @@ export interface System {
 /** Órdenes del jugador. Todas pasan por Sim.apply y quedan registradas para poder repetir la partida. */
 export type Command =
   | { type: "designate"; x0: number; y0: number; x1: number; y1: number; z: number; mark: Mark }
-  | { type: "farm"; x0: number; y0: number; x1: number; y1: number; z: number };
+  | { type: "farm"; x0: number; y0: number; x1: number; y1: number; z: number }
+  /** Prioridad de un oficio para un colono: 0 = no lo hace, 1 = máxima … 4 = mínima. */
+  | { type: "priority"; agent: number; skill: number; level: number }
+  /** Orden directa: el colono va a hacer el trabajo de esa casilla ya. */
+  | { type: "order"; agent: number; pos: number }
+  /** Reclutar / liberar: un colono reclutado no toma trabajos y obedece "move". */
+  | { type: "draft"; agent: number; on: boolean }
+  | { type: "move"; agent: number; pos: number }
+  /** Respuesta a una carta de evento. */
+  | { type: "choose"; card: number; option: number };
+
+/** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
+export type CommandHandler = (sim: Sim, cmd: Command) => void;
 
 export interface LoggedCommand {
   tick: number; // se aplicó justo antes del tick `tick + 1`
@@ -52,6 +65,12 @@ export class Sim {
   log: string[] = [];
   /** Registro de órdenes del jugador (para repetir la partida exactamente). */
   commandLog: LoggedCommand[] = [];
+  /** Módulo de personas (lo instala registerSystems). Null hasta entonces. */
+  people: PeopleAPI | null = null;
+  /** Cartas de evento pendientes de respuesta del jugador. */
+  cards: EventCard[] = [];
+  private nextCardId = 1;
+  private handlers = new Map<Command["type"], CommandHandler[]>();
   private systems: System[] = [];
 
   constructor(opts: SimOptions = {}) {
@@ -93,7 +112,24 @@ export class Sim {
   spawn(pos: number, tier: Tier = Tier.Detailed): number {
     const name = `${FIRST[Math.floor(this.random() * FIRST.length)]} ${LAST[Math.floor(this.random() * LAST.length)]}`;
     this.names.push(name);
-    return this.agents.add(pos, this.names.length - 1, tier);
+    const id = this.agents.add(pos, this.names.length - 1, tier);
+    this.people?.create(this.names.length - 1);
+    return id;
+  }
+
+  /** Registra un manejador para un tipo de orden. */
+  onCommand(type: Command["type"], h: CommandHandler): void {
+    const list = this.handlers.get(type) ?? [];
+    list.push(h);
+    this.handlers.set(type, list);
+  }
+
+  /** Muestra una carta de evento al jugador. Devuelve su id. */
+  addCard(card: Omit<EventCard, "id" | "tick">): number {
+    const id = this.nextCardId++;
+    this.cards.push({ ...card, id, tick: this.tick });
+    if (this.cards.length > 20) this.cards.shift();
+    return id;
   }
 
   addSystem(s: System): void {
@@ -127,6 +163,9 @@ export class Sim {
         for (let x = Math.min(cmd.x0, cmd.x1); x <= Math.max(cmd.x0, cmd.x1); x++) if (this.buildFarm(x, y, cmd.z)) planted++;
       if (planted === 0) this.say("No se pudo plantar: hace falta suelo libre y piedra.");
     }
+    for (const h of this.handlers.get(cmd.type) ?? []) h(this, cmd);
+    // Una carta respondida se cierra después de que los módulos reaccionen a la elección.
+    if (cmd.type === "choose") this.cards = this.cards.filter((c) => c.id !== cmd.card);
   }
 
   /** Marca (o desmarca con Mark.None) un rectángulo en el nivel z. */
