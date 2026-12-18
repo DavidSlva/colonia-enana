@@ -13,6 +13,8 @@ export const enum ObraTipo {
   Nicho = 2,
   /** El rincón de tallado: la primera obra que se propone con carta (mano "carta"). */
   Tallado = 3,
+  /** Fase 6a-2: una hoguera en un nivel donde duermen sin fuego (la segunda carta, mano "carta"). */
+  Hoguera = 4,
 }
 
 /** Mano de una obra: solos (básico), carta (intermedio) o tuya (trascendental). */
@@ -64,6 +66,16 @@ export const OBRAS: Readonly<Record<ObraTipo, ObraDef>> = {
     yendo: "Va a armar un rincón de tallado",
     texto: "Una piedra plana de yunque con las lascas alrededor y un percutor: aquí se talla con todo a mano.",
   },
+  [ObraTipo.Hoguera]: {
+    tipo: ObraTipo.Hoguera,
+    nombre: "Hoguera nueva",
+    un: "una hoguera",
+    mano: "carta",
+    ticks: 0,
+    trabajando: "Armando una hoguera",
+    yendo: "Va a armar una hoguera",
+    texto: "Un círculo de piedras con brasas: calor y luz para quien duerme cerca. Hay que darle tallos cada día.",
+  },
 };
 
 /**
@@ -77,6 +89,8 @@ export const enum Regla {
   Paso = 3,
   Agua = 4,
   BajoTierra = 5,
+  /** Fase 6a-2: el jugador la movió ahí (Mover). */
+  Jugador = 6,
 }
 
 export const REGLAS: readonly string[] = [
@@ -86,6 +100,7 @@ export const REGLAS: readonly string[] = [
   "Fuera del paso",
   "Lejos del agua",
   "Bajo tierra, lejos del viento",
+  "Donde lo pusiste tú",
 ];
 
 /** Lo que dice la tarjeta de una zona donde el jugador no quiere obras solas. */
@@ -111,11 +126,22 @@ export const enum SinSitio {
   Lleno = 3,
 }
 export const SIN_SITIO: readonly string[] = [
-  "No hay dónde hacer rincones: lo cercano está prohibido o marcado.",
-  "No hay dónde hacer rincones: lo cercano es paso o está pegado al fuego.",
-  "No hay dónde hacer rincones: lo cercano está junto al agua.",
-  "No hay dónde hacer rincones: no queda suelo libre ni roca cerca del fuego.",
+  "No hay dónde hacer lugares para dormir: lo cercano está prohibido o marcado.",
+  "No hay dónde hacer lugares para dormir: lo cercano es paso o está pegado al fuego.",
+  "No hay dónde hacer lugares para dormir: lo cercano está junto al agua.",
+  "No hay dónde hacer lugares para dormir: no queda suelo libre ni roca cerca del fuego.",
 ];
+/** Lo mismo, según dónde se buscó (REV6A-12): en la superficie se tienden jergones; bajo tierra, también se cavan rincones. */
+export function sinSitio(causa: number, bajo: boolean): string {
+  const que = bajo ? "rincones ni jergones" : "jergones";
+  const por = [
+    "lo cercano está prohibido o marcado",
+    "lo cercano es paso o está pegado al fuego",
+    "lo cercano está junto al agua",
+    bajo ? "no queda suelo libre ni roca sin tocar cerca del fuego" : "no queda suelo libre cerca del fuego",
+  ][causa] ?? "no queda sitio";
+  return `No hay dónde hacer ${que}: ${por}.`;
+}
 
 /**
  * El ajuste "¿Cuánto hacen solos?" (cimiento 13e, ficha 6 de la fase 6a): tres niveles con una línea cada uno. Se
@@ -192,6 +218,7 @@ export const TEXTOS = {
   primeraObra: (a: string) => `La colonia decidió sola su primera obra: un lugar para dormir para ${a}.`,
   primeraNoche: (a: string) => `${a} durmió en su propio lugar, el primero de la colonia.`,
   cronicaObra: (a: string, b: string) => (a === b ? `La colonia empezó a hacerse sus lugares: el primero lo hizo ${a}.` : `Nadie dio la orden: ${a} vio a ${b} dormir en la piedra y le hizo un lugar.`),
+  cronicaLlegada: (a: string) => `Nadie dio la orden: la primera tarde, ${a} tendió un jergón para los que llegaban.`,
   cronicaNoche: (a: string) => `${a} durmió por primera vez en un lugar suyo, el primero de la colonia.`,
   cronicaNicho: (a: string, b: string) => `${a} y ${b} ya no duermen entre todos: tienen su nicho.`,
   // ¿Por qué? (causa, ≤ 120)
@@ -207,4 +234,146 @@ export const TEXTOS = {
   // "Aquí dormía"
   aquiDormia: (a: string) => `Aquí dormía ${a}. Queda vacío unos días más.`,
   enrollan: (a: string) => `Enrollaron el jergón de ${a}: su lugar queda vacío unos días.`,
+} as const;
+
+// ------------------------------------------------------------------ fase 6a-2: cuartos y obras de la colonia
+
+/**
+ * La habitación deducida (cimiento 13d, regla 4 de "Construcción"): lo que es un cuarto sale de lo que tiene adentro,
+ * sin marcar nada. No se guarda: se recalcula de lo que hay (guardar y cargar da lo mismo).
+ */
+export const enum CuartoFn {
+  /** Al raso o en una galería abierta, sin fuego cerca: no es un cuarto. */
+  Ninguno = 0,
+  /** Cuarto cerrado con las camas de un solo hogar. */
+  Familia = 1,
+  /** Cuarto cerrado con camas de varios hogares (o con el fuego adentro). */
+  Comun = 2,
+  /** Al raso o en una galería abierta, en la luz de una hoguera encendida: el corro. */
+  Corro = 3,
+  /** Cuarto cerrado con el rincón de tallado y sin camas. */
+  Taller = 4,
+  /** Camas en el taller, sin fuego que lo haga sala común. */
+  Revuelto = 5,
+}
+
+/** Casillas de suelo que puede tener un cuarto (el relleno se corta ahí: más grande es una galería abierta). */
+export const CUARTO_MAX = 64;
+/** Bocas (pasos de una casilla hacia afuera) que puede tener un cuarto. */
+export const CUARTO_BOCAS = 4;
+
+/** Nombres, porqués y efectos de los cuartos (tarjeta de casilla y ficha). Porqué y efecto ≤ 120. */
+export const CUARTO = {
+  familia: (quien: string) => `Dormitorio de ${quien}`,
+  comun: "Dormitorio común",
+  comunFuego: "Dormitorio común, junto al fuego",
+  corro: "El corro del fuego",
+  taller: (a: string) => `Taller de tallado de ${a}`,
+  revuelto: "Cuarto revuelto",
+  vacio: "Dormitorio vacío",
+  aquiDormia: (a: string) => `Aquí dormía ${a}`,
+  porFamilia: (n: number, b: number) =>
+    `Cuarto cerrado de ${n} ${n === 1 ? "casilla" : "casillas"} con ${b === 0 ? "la boca tapada" : b === 1 ? "una sola boca" : `${b} bocas`}: solo duermen los suyos.`,
+  porComun: (h: number) => `Cuarto cerrado donde duermen ${h} hogares: descansan, pero entre todos.`,
+  porComunFuego: "Cuarto cerrado con la hoguera adentro: es de todos, y se duerme entre todos.",
+  porCorro: "Sin paredes, en la luz de la hoguera: duermen entre todos.",
+  porTaller: "Cuarto cerrado con el rincón de tallado y sin camas.",
+  porRevuelto: "Camas en el taller, sin fuego: ni se descansa ni se talla a gusto.",
+  porNinguno: "Sin paredes y lejos del fuego: no es un cuarto.",
+  efFamilia: "Quien duerme aquí: «Durmió en una buena cama» (+3).",
+  efComun: "Quien duerme aquí: «Durmió en el dormitorio común» (+1). Una pareja pide su nicho a las 5 noches.",
+  efCorro: "Quien duerme aquí: «Durmió en el corro, entre todos» (+1). Una pareja pide su nicho a las 5 noches.",
+  efNinguno: "Quien duerme aquí: «Durmió en su jergón» (+2), menos que en un cuarto propio.",
+  efTaller: "Aquí talla quien lo pidió; los demás tallan en el borde del fuego.",
+  /** Para "Su lugar" de la ficha: "en el dormitorio común", "en el corro del fuego". */
+  en: ["en su jergón, al raso", "en su dormitorio", "en el dormitorio común", "en el corro del fuego", "en el taller", "en un cuarto revuelto"] as readonly string[],
+} as const;
+
+/** Mover (cimiento 13c) una obra que hacen solos: qué se toca y por qué no sirve un sitio (la barra lo dice). */
+export const MOVER = {
+  ayudaJergon: "Toca dónde lo quieres: suelo libre, fuera del paso y lejos del agua.",
+  ayudaNicho: "Toca la roca donde lo quieres: junto a una galería, bajo tierra.",
+  movido: "Lo movieron donde dijiste. Empiezan en un rato.",
+  ahiNo: {
+    suelo: "Ahí no: tiene que ser suelo libre.",
+    roca: "Ahí no: tiene que ser roca o tierra junto a una galería, bajo tierra.",
+    cabe: "Ahí no cabe: el hueco necesita roca alrededor y una sola boca.",
+    paso: "Ahí no: es paso y estorbaría.",
+    agua: "Ahí no: está junto al agua.",
+    jugador: "Ahí no: ahí marcaste otra cosa o dijiste «No aquí».",
+    lejos: "Ahí no: no se llega caminando desde donde viven.",
+    cavando: "Ya empezaron a cavar: el hueco no se mueve.",
+  },
+} as const;
+
+/** "Así no" (cimiento 13c): ese tipo de obra deja de hacerse solo y pasa a pedirse. */
+export const ASI_NO = {
+  boton: "Así no",
+  volver: "Que lo hagan solos",
+  plural: ["", "jergones", "rincones y nichos"] as readonly string[],
+  hecho: (que: string) => `Ya no hacen ${que} solos: te los pedirán y esperarán tu sí.`,
+  vuelve: (que: string) => `Vuelven a hacer ${que} solos.`,
+  tarjeta: (que: string) => `Pasaste los ${que} a pedido: no los empiezan sin tu sí.`,
+} as const;
+
+/** REV6A-07: los fundadores llegan sin lugar y la colonia les tiende el corro la primera tarde. */
+export const LLEGADA = {
+  causa: (n: number) => `Llegaron ${n === 1 ? "sin lugar" : `${n} sin lugar`} para dormir: la colonia les tiende el corro.`,
+  barra: "Esta tarde tienden jergones para los que llegaron: lo punteado es su lugar.",
+  dias: 2,
+} as const;
+
+/** AUD6A-08: tiene lugar, pero no llega a dormir ahí (lo lejos que trabaja). */
+export const LEJOS = {
+  noches: 3,
+  pendiente: (a: string, que: string) => `${a} no llega a su ${que}: trabaja tan lejos que duerme donde lo agarra el sueño.`,
+} as const;
+
+/**
+ * Deseos (regla 8 de "Construcción"): lo trascendental lo decide el jugador; ellos solo lo piden, en Pendientes y sin
+ * carta que pause. Si nadie responde en DESEO_PESA días, pesa en el ánimo de quienes lo piden.
+ */
+export const DESEO = {
+  /** Días seguidos sin sitio para dormir que hacen pedir una sala nueva. */
+  diasSala: 2,
+  /** Días que un deseo puede esperar antes de pesar en el ánimo (y cada cuánto vuelve a pesar). */
+  pesa: 5,
+  sala: (quien: string, n: number) =>
+    `${n === 1 ? `${quien} pide` : `${quien} y ${n - 1} más piden`} que caves una sala nueva: ya no cabe nadie más cerca del fuego.`,
+  salaCausa: "Lo decides tú: marca dónde excavar y ahí se harán sus lugares.",
+  cumplido: "Ya hay dónde dormir: se acabó el pedido de una sala nueva.",
+} as const;
+
+/** La carta de una hoguera para un nivel sin fuego (lo intermedio con carta). Título ≤ 32, texto ≤ 230, causa ≤ 120. */
+export const PROPUESTA_HOGUERA = {
+  /** Adultos que duermen en un nivel sin hoguera encendida, y noches seguidas, para pedirla. */
+  minimo: 3,
+  noches: 3,
+  titulo: (a: string) => `${a} pide fuego en su nivel`,
+  /** `nivel`: "el nivel −2" o "la superficie". */
+  texto: (a: string, nivel: string, n: number) =>
+    `${a} y otros ${n - 1} duermen en ${nivel}, lejos de todo fuego. Quieren una hoguera ahí: calor y luz de noche. Cuesta piedra y hay que darle tallos cada día.`,
+  causa: (n: number, nivel: string, d: number) => `${n} durmieron ${d} noches seguidas en ${nivel}, sin hoguera encendida ahí.`,
+  opciones: ["Sí", "Mover", "No"] as readonly string[],
+  si: (a: string) => `Arman la hoguera que pidió ${a}.`,
+  sinPiedra: (n: number) => `Falta piedra para la hoguera: la arman cuando haya ${n}.`,
+  mover: "Toca dónde la quieres: suelo libre, fuera del paso y lejos del agua.",
+  no: (a: string) => `No habrá hoguera ahí. ${a} no la pedirá en un año.`,
+  ahiNo: {
+    suelo: "Ahí no: tiene que ser suelo libre.",
+    nivel: "Ahí no: tiene que ser en el nivel donde duermen.",
+    paso: "Ahí no: es paso y estorbaría.",
+    agua: "Ahí no: está junto al agua.",
+    jugador: "Ahí no: ahí marcaste otra cosa.",
+  },
+  cronica: (a: string, nivel: string) => `${a} pidió fuego para ${nivel} y la colonia armó allí una hoguera.`,
+  nivel: (z: number) => (z === 0 ? "la superficie" : `el nivel −${z}`),
+} as const;
+
+/** "Aquí dormía" completo: el jergón de quien murió se enrolla también en un nicho compartido, y queda en su vida. */
+export const DORMIA = {
+  cama: (a: string) => `Aquí dormía ${a}. Su jergón sigue enrollado unos días.`,
+  enrollan: (a: string, b: string) => `Enrollaron el jergón de ${a}; ${b} sigue durmiendo a su lado.`,
+  bio: (a: string, que: string, b: string | null, cavado: boolean) =>
+    b ? `${a} dormía en el ${que} que ${cavado ? "cavó" : "tendió"} ${b}.` : `${a} dormía en su ${que}.`,
 } as const;

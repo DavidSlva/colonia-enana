@@ -23,6 +23,7 @@ import { stoneAgeOf, stoneAgeSystemOf } from "./systems/stoneage";
 import { TALLADO_PIDE, HEARTH_RADIUS, HEARTH_COST } from "./systems/tuning";
 import { stateHash } from "./hash";
 import { saveSim, loadSim } from "./save";
+import { JOB_CARVE } from "./systems/worktypes";
 
 function days(sim: Sim, n: number): void {
   for (let k = 0; k < n * TICKS_PER_DAY; k++) sim.step();
@@ -497,7 +498,7 @@ function grant(sim: Sim, keys: string[]): void {
 
 type ObrasT = Omit<NonNullable<ReturnType<typeof obrasOf>>, "tallas" | "tall" | "tallCard" | "tallNo"> & {
   tallas: Map<number, number>;
-  tall: { pos: number; pide: boolean; estado: ObraEstado; tipo: ObraTipo } | null;
+  tall: { pos: number; pide: boolean; estado: ObraEstado; tipo: ObraTipo; dueno: number } | null;
   tallCard: number;
   tallNo: number;
   proponer(): void;
@@ -606,8 +607,25 @@ describe("rincón de tallado: Sí / Mover / No (AUD6A-01, V6A-13)", () => {
     expect(sim.cards.some((c) => c.id === card!.id)).toBe(false);
     days(sim, 3);
     expect(ob.tall!.estado).toBe(ObraEstado.Hecha);
-    expect(ob.carveSpot()).toBe(pos);
     expect(ob.info(pos)!.nombre).toMatch(/tallado/i);
+    // Fase 6a-2: el rincón es de quien lo pidió: el trabajo de tallar ahí es siempre suyo, nunca de otro.
+    const jobs = systemsState(sim)!.jobs;
+    const due = ob.tall!.dueno;
+    let suyo = 0;
+    const sa = stoneAgeOf(sim)!;
+    sim.stock.stone += 20;
+    for (let k = 0; k < 4 * TICKS_PER_DAY; k++) {
+      if (k % 200 === 0) sa.tools = 0; // la colonia quiere tallar (se le gastan las herramientas)
+      sim.step();
+      const id = jobs.jobAt[pos];
+      if (id < 0 || jobs.kind[id] !== JOB_CARVE) continue;
+      const a = jobs.claim[id];
+      if (a < 0) continue;
+      expect(sim.agents.nameId[a]).toBe(due);
+      suyo++;
+      expect(ob.carveSpot()).toBe(pos);
+    }
+    expect(suyo).toBeGreaterThan(0);
   });
 
   it("No: se quita y no lo vuelven a pedir en un año", () => {

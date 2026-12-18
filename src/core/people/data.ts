@@ -442,6 +442,11 @@ export const THOUGHTS = [
   { id: "le_negaron_rincon", label: "Le negaron el rincón que pidió", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
   // REV6A-06: un jergón propio lejos del fuego no es el corro (agregado al final: el orden se guarda)
   { id: "durmio_en_su_jergon", label: "Durmió en su jergón", mood: 2, duration: D, stack: 1, stackPct: 0, memory: null },
+  // Fase 6a-2: el cuarto deducido, quien no llega a su lugar y los deseos (systems/obras.ts; agregado al final: el orden se guarda)
+  { id: "durmio_en_comun", label: "Durmió en el dormitorio común", mood: 1, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "durmio_lejos", label: "No llegó a su lugar: durmió lejos", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "pidio_sala_nadie", label: "Pidió una sala y nadie la cavó", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "le_dieron_lo_pedido", label: "Le dieron lo que pidió", mood: 3, duration: (D * 3) / 2, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];
