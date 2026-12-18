@@ -25,3 +25,20 @@ describe("simulación", () => {
     expect(p!.length).toBe(6);
   });
 });
+
+describe("huertos", () => {
+  it("cuestan piedra y producen comida", async () => {
+    const { buildFarm } = await import("./sim");
+    const g = newGame(7);
+    const cx = Math.floor(g.world.w / 2);
+    const cy = Math.floor(g.world.h / 2) - 2;
+    expect(buildFarm(g, cx, cy)).toBe(false); // sin piedra
+    g.stock.stone = 5;
+    expect(buildFarm(g, cx, cy)).toBe(true);
+    expect(g.stock.stone).toBe(0);
+    g.colonists.forEach((c) => (c.alive = false));
+    const before = g.stock.food;
+    for (let i = 0; i < 150; i++) step(g);
+    expect(g.stock.food).toBe(before + 1);
+  });
+});

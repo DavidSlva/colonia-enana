@@ -7,6 +7,7 @@ export enum Tile {
   Ore,
   Fungus,
   Water,
+  Farm,
 }
 
 export const TILE_INFO: Record<Tile, { name: string; solid: boolean; digTime: number }> = {
@@ -16,6 +17,7 @@ export const TILE_INFO: Record<Tile, { name: string; solid: boolean; digTime: nu
   [Tile.Ore]: { name: "mineral", solid: true, digTime: 60 },
   [Tile.Fungus]: { name: "hongos", solid: true, digTime: 10 },
   [Tile.Water]: { name: "agua", solid: true, digTime: 0 },
+  [Tile.Farm]: { name: "huerto", solid: false, digTime: 0 },
 };
 
 export interface World {

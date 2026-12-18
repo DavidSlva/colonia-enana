@@ -92,10 +92,28 @@ function tryTakeJob(g: Game, c: Colonist) {
   c.job = { kind: "dig", target: idx(w, n.x, n.y), progress: 0 };
 }
 
+export const FARM_COST = 5;
+const FARM_PERIOD = 150;
+
+/** Construye un huerto de hongos sobre suelo libre, a cambio de piedra. */
+export function buildFarm(g: Game, x: number, y: number): boolean {
+  const w = g.world;
+  if (!inBounds(w, x, y) || tileAt(w, x, y) !== Tile.Floor) return false;
+  if (g.stock.stone < FARM_COST) return false;
+  g.stock.stone -= FARM_COST;
+  w.tiles[idx(w, x, y)] = Tile.Farm;
+  say(g, "Se plantó un huerto de hongos.");
+  return true;
+}
+
 /** Avanza la simulación un paso. */
 export function step(g: Game) {
   g.tick++;
   const w = g.world;
+  if (g.tick % FARM_PERIOD === 0) {
+    const farms = w.tiles.reduce((n, t) => n + (t === Tile.Farm ? 1 : 0), 0);
+    g.stock.food += farms;
+  }
   for (const c of g.colonists) {
     if (!c.alive) continue;
     if (g.tick % 10 === 0) c.hunger += 1;
@@ -134,4 +152,41 @@ export function step(g: Game) {
       }
     }
   }
+}
+
+const SAVE_KEY = "colonia-enana:partida";
+
+export function save(g: Game) {
+  const data = {
+    v: 1,
+    world: { w: g.world.w, h: g.world.h, tiles: g.world.tiles, designated: [...g.world.designated] },
+    colonists: g.colonists.map((c) => ({ ...c, path: [], job: null })),
+    stock: g.stock,
+    tick: g.tick,
+    log: g.log,
+  };
+  localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+}
+
+export function load(): Game | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (d.v !== 1) return null;
+    return {
+      world: { w: d.world.w, h: d.world.h, tiles: d.world.tiles, designated: new Set(d.world.designated) },
+      colonists: d.colonists,
+      stock: d.stock,
+      tick: d.tick,
+      log: d.log,
+      random: rng(Date.now()),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearSave() {
+  localStorage.removeItem(SAVE_KEY);
 }

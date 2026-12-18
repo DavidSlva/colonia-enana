@@ -1,4 +1,4 @@
-import { newGame, step, designate } from "./sim";
+import { newGame, step, designate, buildFarm, save, load, clearSave} from "./sim";
 import { draw, Camera } from "./render";
 
 const canvas = document.getElementById("game") as HTMLCanvasElement;
@@ -7,9 +7,9 @@ const stats = document.getElementById("stats")!;
 const logEl = document.getElementById("log")!;
 const pauseBtn = document.getElementById("pause")!;
 
-const game = newGame();
+let game = load() ?? newGame();
 const cam: Camera = { x: 0, y: 0, size: 28 };
-let tool: "dig" | "cancel" | "pan" = "dig";
+let tool: "dig" | "cancel" | "pan" | "farm" = "dig";
 let paused = false;
 
 function resize() {
@@ -38,6 +38,16 @@ pauseBtn.addEventListener("click", () => {
   pauseBtn.textContent = paused ? "▶" : "⏸";
 });
 
+document.getElementById("restart")!.addEventListener("click", () => {
+  if (!confirm("¿Empezar una partida nueva? Se pierde la actual.")) return;
+  clearSave();
+  game = newGame();
+  centerCamera();
+});
+setInterval(() => save(game), 5000);
+(window as unknown as { juego: () => unknown }).juego = () => game; // para depurar desde la consola
+document.addEventListener("visibilitychange", () => document.hidden && save(game));
+
 // --- Toques: arrastrar para mover la cámara o pintar designaciones ---
 let dragging = false;
 let last = { x: 0, y: 0 };
@@ -51,7 +61,8 @@ const toTile = (e: PointerEvent) => {
 };
 const paint = (e: PointerEvent) => {
   const t = toTile(e);
-  designate(game, t.x, t.y, tool === "dig");
+  if (tool === "farm") buildFarm(game, t.x, t.y);
+  else designate(game, t.x, t.y, tool === "dig");
 };
 canvas.addEventListener("pointerdown", (e) => {
   dragging = true;

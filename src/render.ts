@@ -14,6 +14,7 @@ const COLORS: Record<Tile, string> = {
   [Tile.Ore]: "#c9a227",
   [Tile.Fungus]: "#7c4d8f",
   [Tile.Water]: "#2c5d8a",
+  [Tile.Farm]: "#4f6b3a",
 };
 
 export function draw(ctx: CanvasRenderingContext2D, g: Game, cam: Camera) {

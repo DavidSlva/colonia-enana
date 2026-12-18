@@ -7,6 +7,8 @@ Juego de gestión de una colonia bajo tierra para celular, inspirado en los simu
 - **⛏ Excavar:** toca o arrastra sobre la roca para marcarla. Los colonos van solos a excavarla.
 - **✖ Cancelar:** quita las marcas.
 - **✋ Mover:** arrastra para mover la cámara.
+- **🌱 Huerto:** cuesta 5 piedras y se pone sobre suelo excavado. Cada huerto produce comida con el tiempo.
+- La partida se guarda sola en el teléfono. ⟲ empieza una nueva.
 - La roca da 🪨 piedra, el mineral dorado da ✨ mineral y los hongos morados dan 🍄 comida.
 - Los colonos comen cuando tienen hambre. Si se acaba la comida, mueren.
 
