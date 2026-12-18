@@ -45,6 +45,8 @@ export interface PendingInput {
   day?: number;
   /** Días seguidos que la transición lleva flaqueando, contados por la pantalla (null: no se sabe). */
   eraWeakDays?: number | null;
+  /** Cartas que se eligieron solas y el jugador todavía no miró ("Solo lo importante pausa"). */
+  defaults?: readonly { title: string; option: string }[];
 }
 
 export type FoodStage = 0 | 1 | 2;
@@ -110,6 +112,16 @@ export function orderCards<T extends EventCard>(cards: readonly T[], readCards: 
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
+/**
+ * Texto de una carta con opciones en Pendientes: el título y lo que se elige solo si nadie responde (la pantalla
+ * recibe `porDefecto` del worker; sin él, solo el título).
+ */
+function optionsText(c: EventCard): string {
+  const k = (c as { porDefecto?: number }).porDefecto;
+  if (!c.options.length || k === undefined) return c.title;
+  return `${c.title} · si no, «${c.options[k] ?? c.options[0]}»`;
+}
+
 export function buildPending(p: PendingInput): PendingItem[] {
   const out: PendingItem[] = [];
   for (const c of p.cards) {
@@ -118,7 +130,7 @@ export function buildPending(p: PendingInput): PendingItem[] {
     const g = c.gravity ?? "neutra";
     if (g === "amenaza") out.push({ rank: 1, key: `c${c.id}`, icon: "⚠", text: c.title, action: { kind: "card", id: c.id } });
     else if (g === "mala" || c.options.length > 0)
-      out.push({ rank: 5, key: `c${c.id}`, icon: g === "mala" ? "▲" : "📜", text: c.title, action: { kind: "card", id: c.id } });
+      out.push({ rank: 5, key: `c${c.id}`, icon: g === "mala" ? "▲" : "📜", text: optionsText(c), action: { kind: "card", id: c.id } });
     else out.push({ rank: 9, key: `c${c.id}`, icon: g === "buena" ? "✦" : "📜", text: c.title, action: { kind: "card", id: c.id } });
   }
   for (const c of p.colonists) {
@@ -188,6 +200,16 @@ export function buildPending(p: PendingInput): PendingItem[] {
       );
     }
   }
+  // "Solo lo importante pausa": lo que se eligió solo queda para revisarlo sin pausar.
+  const df = p.defaults ?? [];
+  if (df.length)
+    out.push({
+      rank: 8,
+      key: "defaults",
+      icon: "⏳",
+      text: df.length === 1 ? `Se eligió solo: «${df[0].option}»` : `${df.length} cartas se eligieron solas`,
+      action: { kind: "defaults" },
+    });
   if (p.goalsDone.length)
     out.push({
       rank: 8,

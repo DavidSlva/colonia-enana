@@ -7,30 +7,33 @@ import type { EventCard } from "./people/api";
 
 const card = (over: Partial<EventCard>): EventCard => ({ id: 1, tick: 0, title: "Carta", text: "", options: [], ...over });
 
-describe("pausa automática (EXP-03)", () => {
+// Las reglas de siempre son las de «Preguntar todo»; «Solo lo importante» (de fábrica) se prueba en pausas.test.ts.
+const TODO = { ...DEFAULT_AUTOPAUSE, modo: "todo" as const };
+
+describe("pausa automática (EXP-03), «Preguntar todo»", () => {
   it("una carta roja pausa siempre y se abre", () => {
-    const off = { bad: false, crisis: false, all: false };
+    const off = { modo: "todo" as const, bad: false, crisis: false, all: false };
     expect(cardPauses(card({ gravity: "amenaza" }), off)).toBe(true);
     const d = decidePause([card({ id: 7, gravity: "amenaza", title: "Derrumbe" })], [], off);
     expect(d).toMatchObject({ pause: true, openCard: 7, slowDown: true, reason: "Derrumbe" });
   });
 
   it("una carta azul sin opciones no pausa (salvo 'pausar en todo')", () => {
-    expect(decidePause([card({ gravity: "buena" })], [], DEFAULT_AUTOPAUSE)).toBeNull();
-    expect(decidePause([card({ gravity: "buena" })], [], { ...DEFAULT_AUTOPAUSE, all: true })?.pause).toBe(true);
+    expect(decidePause([card({ gravity: "buena" })], [], TODO)).toBeNull();
+    expect(decidePause([card({ gravity: "buena" })], [], { ...TODO, all: true })?.pause).toBe(true);
   });
 
   it("una carta con opciones pausa siempre; una ámbar según el ajuste, y frena a 1×", () => {
-    expect(cardPauses(card({ gravity: "buena", options: ["a", "b"] }), { bad: false, crisis: false, all: false })).toBe(true);
-    expect(decidePause([card({ gravity: "mala" })], [], DEFAULT_AUTOPAUSE)).toMatchObject({ pause: true, slowDown: true });
-    expect(decidePause([card({ gravity: "mala" })], [], { ...DEFAULT_AUTOPAUSE, bad: false })).toMatchObject({ pause: false, slowDown: true });
+    expect(cardPauses(card({ gravity: "buena", options: ["a", "b"] }), { modo: "todo" as const, bad: false, crisis: false, all: false })).toBe(true);
+    expect(decidePause([card({ gravity: "mala" })], [], TODO)).toMatchObject({ pause: true, slowDown: true });
+    expect(decidePause([card({ gravity: "mala" })], [], { ...TODO, bad: false })).toMatchObject({ pause: false, slowDown: true });
   });
 
   it("la muerte pausa siempre; la crisis según el ajuste", () => {
-    const off = { bad: false, crisis: false, all: false };
+    const off = { modo: "todo" as const, bad: false, crisis: false, all: false };
     expect(decidePause([], [{ type: "death", agent: 0, cause: "hambre" }], off, () => "Erza")?.reason).toBe("Erza murió de hambre");
     expect(decidePause([], [{ type: "crisis", person: 0, label: "Rabieta" }], off)).toBeNull();
-    expect(decidePause([], [{ type: "crisis", person: 0, label: "Rabieta" }], DEFAULT_AUTOPAUSE)?.pause).toBe(true);
+    expect(decidePause([], [{ type: "crisis", person: 0, label: "Rabieta" }], TODO)?.pause).toBe(true);
   });
 });
 

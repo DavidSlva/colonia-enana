@@ -5,7 +5,7 @@
 import { personSaberesHtml } from "./saber-ui";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
 import type { ColonistSummary, PersonMsg, UICard } from "../core/protocol";
-import { formatDate } from "../core/calendar";
+import { formatDate, dateOf, SEASONS } from "../core/calendar";
 import { moodColor } from "./render";
 import { ACTIVE_SKILLS } from "../core/systems/worktypes";
 import { ageLine, familyHtml, storiesHtml, spiritLine } from "./lore-ui";
@@ -518,6 +518,12 @@ function clanLine(c: UICard["clan"]): string {
   );
 }
 
+/** "Si no respondes, el día 12 de verano se elige «Recibirlo»." (la fecha corta, sin año). */
+export function defaultLine(option: string, until: number): string {
+  const d = dateOf(until);
+  return `Si no respondes, el día ${d.day} de ${SEASONS[d.season]} se elige «${option}».`;
+}
+
 export function renderCard(
   el: HTMLElement,
   card: EventCard,
@@ -534,7 +540,9 @@ export function renderCard(
   // La lista de cartas llega ~2 veces por segundo: si es la misma carta, no se redibuja (no se cierra "¿Por qué?").
   const notes = (card as UICard).optionNotes;
   const au = (card as UICard).autonomia;
-  const key = `${card.id}|${index}|${total}|${personName ?? ""}|${ageDays}|${notes?.join("/") ?? ""}|${au ?? ""}`;
+  const def = (card as UICard).porDefecto;
+  const vence = (card as UICard).vence;
+  const key = `${card.id}|${index}|${total}|${personName ?? ""}|${ageDays}|${notes?.join("/") ?? ""}|${au ?? ""}|${def ?? ""}`;
   if (el.dataset.key === key && el.isConnected && el.childElementCount) return;
   el.dataset.key = key;
   el.dataset.gravity = g;
@@ -552,7 +560,9 @@ export function renderCard(
     (card.source?.startsWith("era_") ? `<button class="link" data-open-era="1">⏳ Ver la era y sus medidores</button>` : "") +
     // Fase 6a: la carta de propuesta muestra dónde (sin mover la cámara a la fuerza) y la primera lleva el ajuste al pie.
     ((card as UICard).donde ? `<button class="link" data-obra-ver="1">👁 Ver dónde</button>` : "") +
-    `<div class="card-opts">${opts.map((o, i) => `<button data-opt="${i}">${esc(o)}${notes?.[i] ? `<small class="opt-note">${esc(notes[i])}</small>` : ""}</button>`).join("")}</div>` +
+    `<div class="card-opts">${opts.map((o, i) => `<button data-opt="${i}">${esc(o)}${notes?.[i] ? `<small class="opt-note">${esc(notes[i])}</small>` : ""}${card.options.length && i === def ? `<small class="opt-note">por defecto</small>` : ""}</button>`).join("")}</div>` +
+    // "Solo lo importante pausa": la carta dice qué se elige solo y hasta cuándo se puede cambiar.
+    (card.options.length && def !== undefined && vence !== undefined ? `<p class="card-default">${esc(defaultLine(card.options[def] ?? card.options[0], vence))}</p>` : "") +
     (au !== undefined ? autonomiaPie(au) : "");
   el.querySelector(".person")?.addEventListener("click", onPerson);
   const why = el.querySelector<HTMLButtonElement>(".card-why");

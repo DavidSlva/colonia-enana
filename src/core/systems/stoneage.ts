@@ -582,6 +582,7 @@ class StoneAgeSystem {
         options: [],
         personId: pid,
         gravity: "mala",
+        source: "fauna:ataque", // un ataque: pausa también en "Solo lo importante" (autopause.ts)
         cause,
       });
     } else sim.say(`${by} hirió levemente a ${name}.`);

@@ -154,7 +154,9 @@ export type PendingAction =
   /** Fase 5: panel de la era (retroceso en curso, medidor bajo el piso). */
   | { kind: "era" }
   /** Fase 6b: "Abrir camino al agua" (orden water_path). */
-  | { kind: "water_path" };
+  | { kind: "water_path" }
+  /** Cartas que se eligieron solas (opción por defecto) y todavía no se miraron: al tocar, se dicen y se olvidan. */
+  | { kind: "defaults" };
 export interface PendingItem {
   rank: number;
   /** Clave estable (para saber si es nuevo). */
@@ -364,6 +366,12 @@ export type UICard = EventCard & {
   autonomia?: number;
   /** Fase 7c: la carta de trato (Damos / Recibimos, balanza, "¿Por qué este precio?"). */
   trato?: TratoView;
+  /**
+   * Carta con opciones: la que se elige sola si nadie responde (índice visible) y hasta qué tick se puede responder
+   * (decisión "Solo lo importante pausa": la carta no pausa, espera en Pendientes y lo dice).
+   */
+  porDefecto?: number;
+  vence?: number;
 };
 
 /** Almacén y estado de la edad de piedra, para la hoja de almacén, la tarjeta de animal y las pistas. */
@@ -458,7 +466,9 @@ export type GameEvent =
   | { type: "crisis.end"; x: number; y: number; z: number; name: string }
   | { type: "death"; x: number; y: number; z: number; name: string; cause: string }
   /** Nació alguien en la colonia (SimEvent "birth"): nombre, padres y generación. */
-  | { type: "birth"; x: number; y: number; z: number; name: string; parents: string; gen: number };
+  | { type: "birth"; x: number; y: number; z: number; name: string; parents: string; gen: number }
+  /** Una carta con opciones venció sin respuesta y se eligió la opción por defecto (sin lugar: x, y, z en 0). */
+  | { type: "default_choice"; x: number; y: number; z: number; title: string; option: string; until: number };
 
 export interface Snapshot {
   type: "snapshot";

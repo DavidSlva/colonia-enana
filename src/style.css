@@ -656,6 +656,7 @@ body.reduce-motion .era-moment .em-icon, body.reduce-motion #dlg-era-moment[open
 
 /* REV5-07: efecto de cada opción de una crisis de la era, debajo del texto de la opción. */
 .card-opts button .opt-note { display: block; font-size: 13px; font-weight: normal; opacity: .9; margin-top: 3px; line-height: 1.3; }
+.card-default { font-size: 13px; line-height: 1.35; opacity: .85; margin: 6px 2px 0; }
 
 /* REV5-03: lo que falta en cada medidor (partes incompletas primero, con su máximo). */
 details.medidor .reasons li.falta { border-left: 3px solid #e8b04a; color: #ffe0a0; }

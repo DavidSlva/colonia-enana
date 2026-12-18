@@ -6,7 +6,7 @@ import type { PeopleAPI, EventCard } from "./people/api";
 import type { SaberApi, SaberCommand } from "./saber/api";
 import type { Lengua } from "./idioma/lengua";
 import type { CronicaApi } from "./cronica/api";
-import { TICKS_PER_DAY } from "./calendar";
+import { TICKS_PER_DAY, SEASONS, dateOf } from "./calendar";
 import { FOUNDER_SEX } from "./people/life";
 import { nameIndex } from "./names";
 import { DEFAULT_SITE, type SiteParams } from "./world/site";
@@ -25,6 +25,11 @@ export type SimEvent =
   | { type: "crisis"; person: number; label: string }
   | { type: "crisis.end"; person: number }
   | { type: "death"; agent: number; cause: string }
+  /**
+   * Una carta con opciones venció sin respuesta y la simulación eligió la opción por defecto (`expireCards`): el
+   * worker lo anota en el registro del juego. `until` es el tick hasta el que se podía responder.
+   */
+  | { type: "default_choice"; card: number; title: string; option: string; until: number }
   /**
    * Nacimiento (people/life.ts): `agent` y `person` del recién nacido; `mother` y `father` son personas
    * (father = -1 si no se conoce); `gen` es su generación en el clan.
@@ -355,7 +360,12 @@ export class Sim {
     for (const c of this.cards.slice()) {
       if (c.options.length === 0 || this.tick - c.tick < CARD_TIMEOUT) continue;
       const k = c.auto ?? this.autoOption?.(c.id) ?? 0; // la prudente; el director evita gastar comida en una hambruna (REV3-09)
-      this.say(`Sin respuesta a «${c.title}»: se eligió «${c.options[k] ?? c.options[0]}».`);
+      const option = c.options[k] ?? c.options[0];
+      const until = c.tick + CARD_TIMEOUT;
+      const d = dateOf(until);
+      // "Solo lo importante" (autopause.ts): la carta no pausó; esto es lo que queda dicho de lo que se eligió solo.
+      this.say(`Se eligió por defecto: «${option}» en «${c.title}» (podías cambiarlo hasta el día ${d.day} de ${SEASONS[d.season]}).`);
+      this.emit({ type: "default_choice", card: c.id, title: c.title, option, until });
       this.resolve({ type: "choose", card: c.id, option: k });
     }
   }
