@@ -10,11 +10,17 @@
 import { describe, it, expect } from "vitest";
 import { playCentury, foodCeiling, type CenturyResult } from "./testing/estrategia";
 import { TICKS_PER_YEAR } from "./calendar";
+import { parte, principal, compartir, tomar } from "./testing/reparto";
 
 // Cinco semillas (antes tres): desde "El lugar aprieta" la comida tiene techo y las historias cambian; en 2026 y 7 los
 // adultos quedan todos en pareja sin hijos y no llegan migrantes (sin_pareja = 0), así que se mide la proporción.
 const SEEDS = [2026, 11, 7, 1, 2];
 const results = new Map<number, CenturyResult>();
+/** El siglo de una semilla: el de este archivo, o el que calculó su parte (partes/siglo.semilla-*.slow.test.ts). */
+const resultOf = (seed: number): CenturyResult | undefined => {
+  if (!results.has(seed)) results.set(seed, tomar("semilla", seed, () => playCentury(seed, 100)));
+  return results.get(seed);
+};
 
 function table(seed: number, r: CenturyResult): string {
   const rows = r.decades.map(
@@ -26,10 +32,11 @@ function table(seed: number, r: CenturyResult): string {
 }
 
 describe("un siglo con todos los sistemas (estrategia simple)", () => {
-  for (const seed of SEEDS) {
+  for (const seed of parte("semilla", SEEDS)) {
     it(`semilla ${seed}: corre 100 años sin colgarse y con nacimientos`, () => {
       const r = playCentury(seed, 100);
       results.set(seed, r);
+      compartir("semilla", seed, r);
       console.log(table(seed, r));
       let births = 0;
       for (const d of r.decades) births += d.births;
@@ -41,10 +48,10 @@ describe("un siglo con todos los sistemas (estrategia simple)", () => {
     }, 600_000);
   }
 
-  it("llega a los 100 años en al menos 2 de cada 3 semillas, con hijos de la colonia vivos", () => {
+  if (principal()) it("llega a los 100 años en al menos 2 de cada 3 semillas, con hijos de la colonia vivos", () => {
     let ok = 0;
     for (const seed of SEEDS) {
-      const r = results.get(seed);
+      const r = resultOf(seed);
       if (!r || r.extinctAt !== null) continue;
       const last = r.decades[r.decades.length - 1];
       if (last.alive > 0 && last.maxGen >= 1) ok++;
@@ -52,10 +59,10 @@ describe("un siglo con todos los sistemas (estrategia simple)", () => {
     expect(ok).toBeGreaterThanOrEqual(Math.ceil((SEEDS.length * 2) / 3));
   });
 
-  it("generación 3 o más entre los vivos a los 100 años en al menos la mitad de las semillas (migrantes que equilibran)", () => {
+  if (principal()) it("generación 3 o más entre los vivos a los 100 años en al menos la mitad de las semillas (migrantes que equilibran)", () => {
     let ok = 0;
     for (const seed of SEEDS) {
-      const r = results.get(seed);
+      const r = resultOf(seed);
       if (r && r.decades[r.decades.length - 1].maxGen >= 3) ok++;
     }
     expect(ok).toBeGreaterThanOrEqual(Math.ceil(SEEDS.length / 2));

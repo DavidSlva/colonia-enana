@@ -27,6 +27,7 @@ import { erasOf } from "../eras";
 import { CHILDHOOD_TICKS } from "../people/life";
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { HechoTipo } from "./api";
+import { parte } from "../testing/reparto";
 
 const nodeFs = "node:fs";
 const fs = (await import(/* @vite-ignore */ nodeFs)) as { writeFileSync(p: string, d: string): void; mkdirSync(p: string, o: { recursive: boolean }): void };
@@ -113,7 +114,7 @@ function book(sim: Sim, c: Cronica): { text: string; paras: Parrafo[] } {
 }
 
 describe("fase 6: un siglo se lee como un relato", () => {
-  for (const seed of [2026, 7]) {
+  for (const seed of parte("semilla", [2026, 7])) {
     it(`semilla ${seed}: capítulos legibles, variados y sin perder lo importante`, () => {
       let pushed23 = 0;
       const r = playCentury(seed, 100, undefined, (sim) => {
@@ -211,7 +212,7 @@ describe("fase 6: un siglo se lee como un relato", () => {
 });
 
 describe("fase 6: partidas cortas con las líneas de indagación asignadas (REV6-01)", () => {
-  for (const [seed, sug] of [[11, 0], [42, 1], [99, 2]]) {
+  for (const [seed, sug] of parte("corta", [[11, 0], [42, 1], [99, 2]], ([s]) => s)) {
     it(`semilla ${seed}: quien termina la idea de otro y quien la tuvo salen los dos`, () => {
       const { world, suggestions } = newWorldChoice(seed);
       const sg = suggestions[Math.min(sug, suggestions.length - 1)];

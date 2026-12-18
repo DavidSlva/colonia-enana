@@ -50,13 +50,24 @@ import type { CronicaApi } from "../core/cronica/api";
 import { cronicaOf } from "../core/cronica";
 import { answerCronica } from "./cronica-data";
 import { handOf } from "./hand";
+import { DiagWorker } from "./diag";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
 const scope = self as unknown as {
   postMessage(msg: unknown, transfer: Transferable[]): void;
   onmessage: ((e: MessageEvent<ToSim>) => void) | null;
+  addEventListener(type: "error" | "unhandledrejection", fn: (e: { message?: string; filename?: string; lineno?: number; error?: unknown; reason?: unknown }) => void): void;
 };
+
+/** Registro de diagnóstico (src/client/diag.ts y registro.ts): líneas que viajan a la pantalla en grupo. */
+const diag = new DiagWorker();
+const cuando = () => (sim ? formatDate(sim.tick) : undefined) as string;
+/** Era y cantidad de agentes de la última foto (para anotar cambios de era y llegadas). */
+let diagEra = "";
+let diagAgents = 0;
+scope.addEventListener("error", (e) => diag.error("worker", e.error ?? `${e.message ?? "error"} (${e.filename ?? "?"}:${e.lineno ?? "?"})`, sim ? cuando() : undefined));
+scope.addEventListener("unhandledrejection", (e) => diag.error("worker", e.reason ?? "promesa rechazada", sim ? cuando() : undefined));
 
 const SNAPSHOT_MS = 100; // ~10 fotos por segundo
 const SUMMARY_MS = 500; // lista de colonos, cartas y ficha abierta: ~2 por segundo
@@ -108,6 +119,16 @@ function start(s: Sim): void {
   const p = registerSystems(s);
   sim = s;
   pf = p;
+  diag.partidaNueva();
+  diagEra = erasOf(s)?.current() ?? "";
+  diagAgents = s.agents.count;
+  diag.anotar(
+    "info",
+    "partida",
+    `Semilla ${s.seed}, mapa ${s.map.w}×${s.map.h}×${s.map.d}, ${s.agents.alive} vivos, lugar ${s.site.placeName || "la montaña"}` +
+      `${diagEra ? `, era ${diagEra}` : ""}, tick ${s.tick}, ${s.systemCount} sistemas`,
+    cuando(),
+  );
   cavernReps = null;
   farmWaterKey = "";
   waterStateKey = "";
@@ -242,7 +263,10 @@ function snapshot(): void {
     snap.obras = lv.obras;
     snap.noObras = lv.zonas;
   }
-  if (withSummary) addSaberEra(snap);
+  if (withSummary) {
+    addSaberEra(snap);
+    diagCambios();
+  }
   autoPause = undefined;
   // MAPA-01: materiales del nivel visible. Al cambiar el mapa se comparan con los últimos enviados y solo viajan si
   // cambió alguno (auditoría fase 4, P3 #12: excavar no cambia materiales; talar sí podría).
@@ -280,6 +304,17 @@ function snapshot(): void {
 }
 
 function loop(): void {
+  try {
+    loopBody();
+  } catch (err) {
+    diag.error("worker", err, sim ? cuando() : undefined);
+    console.error(err);
+  }
+  const lines = diag.sacar();
+  if (lines) post({ type: "diag", lines });
+}
+
+function loopBody(): void {
   const now = performance.now();
   const dt = now - last;
   last = now;
@@ -293,9 +328,15 @@ function loop(): void {
     if (n > 0) {
       const t0 = performance.now();
       let done = 0;
+      let a0 = t0;
       while (done < n) {
         done++;
-        if (stepAndCheck()) break; // pausa automática: se detiene justo en este tick
+        diag.antesDelTick();
+        const stop = stepAndCheck(); // pausa automática: se detiene justo en este tick
+        const a1 = performance.now();
+        diag.despuesDelTick(sim, a1 - a0, cuando);
+        a0 = a1;
+        if (stop) break;
       }
       const per = (performance.now() - t0) / done;
       simMs = simMs === 0 ? per : simMs * 0.9 + per * 0.1;
@@ -318,6 +359,7 @@ function stepAndCheck(): boolean {
     if (c.id > lastCardId) {
       (newCards ??= []).push(c);
       lastCardId = c.id;
+      diag.anotar("info", "carta", `${c.title}${c.options.length ? ` (opciones: ${c.options.join(" / ")})` : ""}`, cuando());
     }
   if (ff && fastForwardCheck(newCards, fresh)) return true;
   if (!newCards && !fresh.some((e) => e.type === "death" || e.type === "crisis")) return false;
@@ -325,6 +367,7 @@ function stepAndCheck(): boolean {
   if (s.agents.alive <= 0) {
     // Fin de un capítulo: no queda nadie. Se pausa y la pantalla muestra la carta de cierre.
     autoPause = { pause: true, reason: "Fin de un capítulo", openCard: null, slowDown: false };
+    diag.anotar("aviso", "partida", "No queda nadie vivo: fin de un capítulo.", cuando());
     paused = true;
     acc = 0;
     lastSummary = -Infinity;
@@ -338,6 +381,7 @@ function stepAndCheck(): boolean {
   if (d.pause || d.slowDown) ff = null;
   const card = d.openCard !== null ? s.cards.find((c) => c.id === d.openCard) : undefined;
   autoPause = { ...d, card: card ? uiCard(card) : undefined };
+  diag.anotar("info", "pausa", `${d.pause ? "Pausa" : "Frena a 1×"} automática: ${d.reason}`, cuando());
   if (d.pause) {
     paused = true;
     acc = 0;
@@ -353,6 +397,26 @@ function countHungry(): number {
   let n = 0;
   for (let i = 0; i < a.count; i++) if (a.tier[i] !== 0 && a.activity[i] !== Activity.Dead && a.hunger[i] >= HUNGER_CRITICAL) n++;
   return n;
+}
+
+/** Agentes nacidos desde la última revisión (para no contarlos como llegadas). */
+const diagBorn = new Set<number>();
+/** Registro de diagnóstico: cambios de era y llegadas (agentes nuevos que no nacieron aquí), dos veces por segundo. */
+function diagCambios(): void {
+  const s = sim!;
+  const era = erasOf(s)?.current() ?? "";
+  if (era !== diagEra) {
+    diag.anotar("aviso", "era", `Cambio de era: ${diagEra || "—"} → ${era || "—"}`, cuando());
+    diagEra = era;
+  }
+  const a = s.agents;
+  if (a.count > diagAgents) {
+    const names: string[] = [];
+    for (let i = diagAgents; i < a.count; i++) if (a.tier[i] !== 0 && !diagBorn.has(i)) names.push(s.names[a.nameId[i]] ?? `#${i}`);
+    if (names.length) diag.anotar("info", "llegada", `${names.length === 1 ? "Llegó" : `Llegaron ${names.length}:`} ${names.slice(0, 8).join(", ")}${names.length > 8 ? "…" : ""}; son ${a.alive}`, cuando());
+  }
+  diagAgents = a.count;
+  diagBorn.clear();
 }
 
 /** Vacía los hechos de la simulación y les pone posición y nombre para la pantalla. */
@@ -388,10 +452,13 @@ function drainEvents(): GameEvent[] {
       case "death":
         if (!deaths.has(e.agent)) deaths.set(e.agent, { cause: e.cause, tick: s.tick });
         out.push({ type: "death", ...at(e.agent), name: s.names[a.nameId[e.agent]] ?? "Un colono", cause: e.cause });
+        diag.anotar("aviso", "muerte", `${s.names[a.nameId[e.agent]] ?? "Un colono"} (${e.cause}); quedan ${a.alive}`, cuando());
         break;
       case "birth": {
         const parents = [e.mother, e.father].filter((p) => p >= 0).map((p) => s.names[p] ?? "?").join(" y ");
         out.push({ type: "birth", ...at(e.agent), name: s.names[e.person] ?? "Un niño", parents, gen: e.gen });
+        diag.anotar("info", "nacimiento", `${s.names[e.person] ?? "Un niño"}, de ${parents || "?"} (generación ${e.gen}); son ${a.alive}`, cuando());
+        diagBorn.add(e.agent);
         break;
       }
     }
@@ -436,18 +503,32 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
     }
     case "load":
       try {
+        const t0 = performance.now();
+        const bytes = msg.data.byteLength;
         const loaded = loadSim(msg.data);
         paused = true;
         start(loaded);
+        diag.anotar("info", "guardado", `Partida cargada (${msg.tag ?? "?"}): ${Math.round(bytes / 1024)} KB en ${Math.round(performance.now() - t0)} ms`, cuando());
         post({ type: "loaded", tag: msg.tag });
       } catch (err) {
         // La partida en curso (si hay) sigue intacta: start no la reemplaza si algo falla.
+        diag.anotar("error", "guardado", `No se pudo cargar la partida (${msg.tag ?? "?"}): ${err instanceof Error ? err.message : String(err)}`);
         post({ type: "error", message: err instanceof Error ? err.message : String(err), tag: msg.tag });
       }
       break;
     case "save":
       if (sim) {
-        const data = saveSim(sim);
+        const t0 = performance.now();
+        let data: ArrayBuffer;
+        try {
+          data = saveSim(sim);
+        } catch (err) {
+          diag.anotar("error", "guardado", `No se pudo guardar (${msg.tag ?? "?"}): ${err instanceof Error ? err.message : String(err)}`, cuando());
+          throw err;
+        }
+        const ms = performance.now() - t0;
+        // El autoguardado (cada 30 s) solo se anota si tardó; exportar, siempre.
+        if (msg.tag !== "auto" || ms > 250) diag.anotar(ms > 250 ? "aviso" : "info", "guardado", `Guardar (${msg.tag ?? "?"}): ${Math.round(data.byteLength / 1024)} KB en ${Math.round(ms)} ms`, cuando());
         post({ type: "saved", data, tag: msg.tag }, [data]);
       }
       break;

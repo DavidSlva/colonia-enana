@@ -12,6 +12,7 @@ import { eventsOf } from "./events";
 import { loreOf } from "./lore";
 import { People, DEATH_CAUSES } from "./people/people";
 import type { Sim } from "./sim";
+import { parte, principal, compartir, tomar } from "./testing/reparto";
 
 const SEEDS = [777, 42, 3];
 
@@ -31,9 +32,17 @@ function storyShares(sim: Sim): { n: number; e: [string, number]; p: [string, nu
 }
 
 const totals: Record<string, number> = {};
+/** Muertes por causa de cada semilla (las de este archivo o las de su parte, partes/revision3.semilla-*.slow.test.ts). */
+const bySeed = new Map<number, Record<string, number>>();
+function deathCauses(sim: Sim): Record<string, number> {
+  const people = sim.people as People;
+  const causes: Record<string, number> = {};
+  for (let p = 0; p < people.count; p++) if (people.deathTick[p] > 0) causes[DEATH_CAUSES[people.deathCause[p]]] = (causes[DEATH_CAUSES[people.deathCause[p]]] ?? 0) + 1;
+  return causes;
+}
 
 describe("revisión fase 3: arrebatos, relatos y causas de muerte en un siglo", () => {
-  for (const seed of SEEDS) {
+  for (const seed of parte("semilla", SEEDS)) {
     it(`semilla ${seed}`, () => {
       let sim: Sim | null = null;
       const lonely: string[] = [];
@@ -70,6 +79,8 @@ describe("revisión fase 3: arrebatos, relatos y causas de muerte en un siglo", 
         totals[c] = (totals[c] ?? 0) + 1;
         if (!why.get(p)) noWhy.push(`${r.sim.names[p]} (${c})`);
       }
+      bySeed.set(seed, causes);
+      compartir("semilla", seed, causes);
       console.log(
         `semilla ${seed}: ${r.sim.agents.alive} vivos, muertes ${JSON.stringify(causes)}, obras perdidas máx. por persona ${Math.max(0, ...lost.values())}\n  ${shares.join("\n  ")}`,
       );
@@ -81,7 +92,10 @@ describe("revisión fase 3: arrebatos, relatos y causas de muerte en un siglo", 
     }, 900_000);
   }
 
-  it("la mayoría muere de vejez, pero hay muertes por otras causas", () => {
+  if (principal()) it("la mayoría muere de vejez, pero hay muertes por otras causas", () => {
+    // Las semillas que corrieron en sus partes suman aquí lo que dejaron (o se juegan aquí si no corrieron).
+    for (const seed of SEEDS)
+      if (!bySeed.has(seed)) for (const [c, n] of Object.entries(tomar("semilla", seed, () => deathCauses(playCentury(seed, 100).sim)))) totals[c] = (totals[c] ?? 0) + n;
     const old = totals["vejez"] ?? 0;
     const other = Object.entries(totals).reduce((s, [k, v]) => (k === "vejez" ? s : s + v), 0);
     console.log(`totales: ${JSON.stringify(totals)}`);

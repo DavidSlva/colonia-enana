@@ -18,6 +18,7 @@ import { REAL_SITE } from "./testing/estrategia";
 import { CONTRAST_SITES, REAL_CELLS, realSite } from "./testing/lugares";
 import { aspectLevels } from "./world";
 import type { SiteParams } from "./world/site";
+import { parte, principal, compartir, tomar } from "./testing/reparto";
 
 const SEEDS = [5, 2026];
 const YEARS = 5;
@@ -47,10 +48,23 @@ const SITES: [string, () => SiteParams][] = [
 ];
 
 /**
+ * Las corridas de un lugar: las de este archivo, o las que dejó su parte (partes/mapa-local.lugar-*.slow.test.ts,
+ * src/core/testing/reparto.ts), que corre en otro núcleo.
+ */
+function runsOf(name: string): Runs {
+  const done = runs.get(name);
+  if (done) return done;
+  const r = tomar("lugar", name, () => playRuns(name));
+  compartir("lugar", name, r);
+  runs.set(name, r);
+  return r;
+}
+
+/**
  * Las corridas de un lugar, hechas una sola vez y antes de cualquier expect: las pruebas de abajo las comparten y no
  * dependen del orden ni de que la prueba de cada lugar haya pasado.
  */
-function runsOf(name: string): Runs {
+function playRuns(name: string): Runs {
   const done = runs.get(name);
   if (done) return done;
   const site = SITES.find(([n]) => n === name)![1]();
@@ -67,7 +81,7 @@ function runsOf(name: string): Runs {
 }
 
 describe("el lugar cambia qué se puede hacer (5 años, estrategia simple y adaptada)", () => {
-  for (const [name] of SITES)
+  for (const [name] of parte("lugar", SITES, ([n]) => n))
     it(`${name}: la adaptada vive; la simple sufre solo donde la tarjeta avisa`, () => {
       const r = runsOf(name);
       const lv = aspectLevels(r.site);
@@ -91,7 +105,7 @@ describe("el lugar cambia qué se puede hacer (5 años, estrategia simple y adap
       expect(r.adapted.map(suffered), `adaptada en ${name}`).toEqual(SEEDS.map(() => false));
     }, 900_000);
 
-  it("los lugares difieren de forma significativa", () => {
+  if (principal()) it("los lugares difieren de forma significativa", () => {
     const g = (n: string) => runsOf(`a mano: ${n}`).simple;
     const mined = (n: string, mat: string) => sum(g(n), (r) => r.mined[mat] ?? 0);
     // Geología: cada lugar excava su propia piedra; la tundra ígnea no tiene esquisto, el bosque no tiene basalto.
@@ -105,7 +119,7 @@ describe("el lugar cambia qué se puede hacer (5 años, estrategia simple y adap
     expect(sum(g("selva"), (r) => r.minWinterFood)).toBeGreaterThan(sum(g("tundra"), (r) => r.minWinterFood));
   });
 
-  it("la tarjeta dice lo que pasa: peligro y comida que se pudre", () => {
+  if (principal()) it("la tarjeta dice lo que pasa: peligro y comida que se pudre", () => {
     // Peligro: los zarpazos de fieras crecen con el nivel de ⚔️ de la tarjeta (promedio por nivel, ambas estrategias).
     const byLevel = new Map<number, number[]>();
     for (const r of SITES.map(([n]) => runsOf(n))) {
@@ -134,7 +148,7 @@ describe("el lugar cambia qué se puede hacer (5 años, estrategia simple y adap
 // Fase 6b: la sed no frustra. La simple con una respuesta mínima (tocar "Abrir camino al agua" en la carta) no pierde
 // a nadie por sed en 3 años; la simple sin tocar nada sufre, pero no se extingue antes del año 1.
 describe("la sed no frustra (3 años, estrategia simple)", () => {
-  for (const name of ["desierto", "pradera_seca"] as const)
+  for (const name of parte("sed", ["desierto", "pradera_seca"] as const))
     it(`mundo: ${name}`, () => {
       const site = realSite(name);
       for (const seed of SEEDS) {
@@ -149,7 +163,7 @@ describe("la sed no frustra (3 años, estrategia simple)", () => {
 });
 
 describe("en el mapa del juego (128×128×10, 7 fundadores, 3 años)", () => {
-  for (const name of ["desierto", "tundra", "selva", "bosque"] as const)
+  for (const name of parte("real", ["desierto", "tundra", "selva", "bosque"] as const))
     it(`${name}: la adaptada vive sin hambre; la simple sufre solo donde la tarjeta avisa`, () => {
       const site = realSite(name);
       const lv = aspectLevels(site);

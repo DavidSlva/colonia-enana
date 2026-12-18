@@ -209,7 +209,10 @@
         <button type="button" id="m-export">Exportar partida</button>
         <button type="button" id="m-import">Importar partida</button>
         <button type="button" id="m-autonomia">🛏 ¿Cuánto hacen solos?</button>
-        <button type="button" id="m-settings">Sonido y avisos</button>
+        <div class="menu-row">
+          <button type="button" id="m-settings">Sonido y avisos</button>
+          <button type="button" id="m-registro">🧾 Registro</button>
+        </div>
         <button type="button" id="m-backup" hidden>Exportar partida anterior</button>
         <button value="close">Volver al juego</button>
         <p class="hint">La partida se guarda sola cada 30 segundos y al salir de la app.</p>
@@ -228,6 +231,14 @@
         <button type="button" class="opt" id="o-pause-firsts" aria-pressed="false">algo se usa por primera vez <b>No</b></button>
         <p class="hint">Las amenazas, las muertes y las cartas con opciones pausan siempre.</p>
         <button type="button" id="m-settings-back">Volver</button>
+      </div>
+      <!-- Registro de diagnóstico (src/client/registro.ts): para pegarlo en el chat cuando algo anda mal. -->
+      <div id="menu-registro" hidden>
+        <p class="hint">Lo que pasó en el juego y en el teléfono: cargas y guardados, errores, ticks lentos, cartas, eras, muertes y llegadas. Cópialo o descárgalo para pegarlo en el chat.</p>
+        <pre id="registro-vista" aria-label="Últimas líneas del registro"></pre>
+        <button type="button" id="m-reg-copy">📋 Copiar registro</button>
+        <button type="button" id="m-reg-down">⬇️ Descargar registro (.txt)</button>
+        <button type="button" id="m-reg-back">Volver</button>
       </div>
       <div id="menu-confirm" hidden>
         <p>¿Empezar una partida nueva? Se pierde la actual (expórtala antes si quieres conservarla).</p>

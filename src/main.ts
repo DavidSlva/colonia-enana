@@ -29,7 +29,7 @@ import { attachInput, type Tool, type Rect } from "./client/input";
 import { type Camera, clampRect, screenToTile, snapTile, snapZoom } from "./client/camera";
 import { Sheet, renderColonistList, renderPriorities, renderCard, type Tab } from "./client/people-ui";
 import {
-  readSave, writeSave, clearSave, persistStorage, downloadFile, pickFile, backupSave, readBackup, lastSavedAt, type Backup,
+  readSave, writeSave, clearSave, persistStorage, downloadFile, downloadText, pickFile, backupSave, readBackup, lastSavedAt, type Backup,
 } from "./client/storage";
 import { feedback, SnapshotWatcher, settings, type FeedbackType } from "./feel";
 import {
@@ -54,6 +54,7 @@ import {
   saberPanelHtml, candidatesHtml, unseenLines, learnersHtml, learnerOptions, teacherOf, saberBadge, saberChanges,
 } from "./client/saber-ui";
 import { SaberEraLoadGate, type SaberEraParts } from "./client/load-gate";
+import { Registro } from "./client/registro";
 import { eraChip, eraPanelHtml, eraNotices, eraMomentHtml } from "./client/eras-ui";
 // Los datos de ejemplo (`?demo=saber`) se cargan aparte, solo si se piden (AUD5-10): no van en el bundle principal.
 type Fixtures = typeof import("./client/saber-fixtures");
@@ -68,7 +69,16 @@ const loadGate = new SaberEraLoadGate();
 let weakSince: number | null = null;
 const cam: Camera = { cx: 64, cy: 64, tile: 24, vw: 1, vh: 1 };
 
+// --- Registro de diagnóstico (Menú → 🧾 Registro; src/client/registro.ts) ---
+const registro = new Registro();
+const APP_VERSION = `0.1.0 · ${typeof __APP_COMMIT__ === "string" ? __APP_COMMIT__ : "dev"} · ${typeof __APP_BUILD__ === "string" ? __APP_BUILD__ : "sin compilar"}`;
+registro.info("app", `Inicio: versión ${APP_VERSION}; ${navigator.userAgent}; pantalla ${innerWidth}×${innerHeight} a ${devicePixelRatio}x; ${navigator.hardwareConcurrency ?? "?"} núcleos`);
+window.addEventListener("error", (e) => registro.error("error", `${e.message}${e.filename ? ` (${e.filename.replace(/^.*\//, "")}:${e.lineno}:${e.colno})` : ""}${e.error?.stack ? ` ⏎ ${String(e.error.stack).split("\n").slice(1, 4).map((l: string) => l.trim()).join(" ⏎ ")}` : ""}`));
+window.addEventListener("unhandledrejection", (e) => registro.error("error", `Promesa rechazada: ${e.reason instanceof Error ? `${e.reason.message} ⏎ ${String(e.reason.stack ?? "").split("\n").slice(1, 3).join(" ⏎ ")}` : String(e.reason)}`));
+
 const worker = new Worker(new URL("./client/worker.ts", import.meta.url), { type: "module" });
+worker.addEventListener("error", (e) => registro.error("worker", `${e.message || "error en el worker"}${e.filename ? ` (${e.filename.replace(/^.*\//, "")}:${e.lineno})` : ""}`));
+worker.addEventListener("messageerror", () => registro.error("worker", "Un mensaje del worker no se pudo leer"));
 const send = (m: ToSim, transfer: Transferable[] = []) => worker.postMessage(m, transfer);
 
 let snap: Snapshot | null = null;
@@ -113,6 +123,10 @@ const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", st
 // --- Mensajes de la simulación ---
 worker.onmessage = (e: MessageEvent<FromSim>) => {
   const m = e.data;
+  if (m.type === "diag") {
+    for (const l of m.lines) registro.anotar(l.n, l.tema, l.texto, l.cuando);
+    return;
+  }
   if (m.type === "snapshot") {
     watch.update(m); // sonido, vibración y efectos (hechos explícitos del worker + deducciones de respaldo)
     stoneWatch.update(m, colonistPosByName);
@@ -196,9 +210,24 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
       downloadFile(m.data, `colonia-enana-${stamp}.colonia`);
       toast("Partida exportada.");
     } else {
-      writeSave(m.data).catch((err) => console.warn("No se pudo guardar", err));
+      const bytes = m.data.byteLength;
+      const t0 = performance.now();
+      writeSave(m.data)
+        .then(() => {
+          const ms = performance.now() - t0;
+          // Guardar en el teléfono: se anota si tardó, y si no, como mucho una vez cada 10 minutos.
+          if (ms > 500 || Date.now() - savedLogAt > 600_000) {
+            savedLogAt = Date.now();
+            registro.anotar(ms > 500 ? "aviso" : "info", "guardado", `Guardada en el teléfono (${m.tag ?? "auto"}): ${Math.round(bytes / 1024)} KB en ${Math.round(ms)} ms`);
+          }
+        })
+        .catch((err) => {
+          console.warn("No se pudo guardar", err);
+          registro.error("guardado", `No se pudo guardar en el teléfono: ${err instanceof Error ? err.message : String(err)}`);
+        });
     }
   } else if (m.type === "error") {
+    registro.error("worker", `${m.tag ? `(${m.tag}) ` : ""}${m.message}`);
     if (m.tag === "boot" || m.tag === "import") applySaberEra(loadGate.end()); // sigue la partida de antes
     if (m.tag === "boot") void bootFailed(m.message);
     else if (m.tag === "import") toast(`No se pudo importar: ${m.message} Sigues con tu partida.`);
@@ -211,6 +240,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
  * antes de empezar otra, para que el autoguardado no la pise, y se ofrece exportarla.
  */
 async function bootFailed(message: string): Promise<void> {
+  registro.error("guardado", `La partida guardada no abrió: ${message}. Se respalda y se elige lugar nuevo.`);
   let b: Backup | undefined;
   if (bootData) b = await backupSave(bootData, message).catch(() => undefined);
   bootData = null;
@@ -380,7 +410,9 @@ function setPaused(p: boolean): void {
 }
 
 let toastTimer = 0;
+let savedLogAt = 0;
 function toast(msg: string): void {
+  registro.info("aviso", msg);
   const t = $("toast");
   t.textContent = msg;
   t.hidden = false;
@@ -1131,6 +1163,7 @@ const showConfirm = (on: boolean) => {
   $("menu-main").hidden = on;
   $("menu-confirm").hidden = !on;
   $("menu-settings").hidden = true;
+  $("menu-registro").hidden = true;
 };
 $("menu-btn").addEventListener("click", () => {
   showConfirm(false);
@@ -1177,7 +1210,9 @@ function newGame(seed?: number, world?: WorldPick | null): void {
   updatePauseUi();
   pendingIntro = "new";
   lastWorld = world ? { ...world, place: "" } : null;
-  send({ type: "new", seed: seed ?? randomSeed(), world: world ?? undefined });
+  const sd = seed ?? randomSeed();
+  registro.info("partida", `Partida nueva: semilla ${sd}${world ? `, mundo ${world.seed} en (${world.x}, ${world.y})` : ""}`);
+  send({ type: "new", seed: sd, world: world ?? undefined });
 }
 
 // --- Guardado automático y segundo plano ---
@@ -1186,6 +1221,7 @@ setInterval(() => !document.hidden && snap && autosave(), 30_000);
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    registro.guardar();
     hiddenAt = Date.now();
     send({ type: "pause", paused: true });
     rememberSeen();
@@ -1198,6 +1234,7 @@ document.addEventListener("visibilitychange", () => {
   } else send({ type: "pause", paused: userPaused });
 });
 window.addEventListener("pagehide", () => {
+  registro.guardar();
   if (snap) autosave();
   rememberSeen();
 });
@@ -1239,6 +1276,8 @@ function frame(now: number): void {
     fx.drawCanvas2D(renderer.ctx, viewZ, renderer.toScreen, cam.tile);
     if (flashTarget && flashTarget.until > now) drawFlash(flashTarget, now);
     needsDraw = false;
+    const drawMs = performance.now() - now;
+    if (drawMs > SLOW_DRAW_MS) slowDraw(drawMs);
   }
   // El oyente del sonido sigue a la cámara.
   const vk = `${cam.cx.toFixed(1)}|${cam.cy.toFixed(1)}|${cam.tile.toFixed(1)}|${viewZ}`;
@@ -1247,6 +1286,19 @@ function frame(now: number): void {
     feedback.setView({ x: cam.cx, y: cam.cy, z: viewZ, halfW: cam.vw / 2 / cam.tile, halfH: cam.vh / 2 / cam.tile });
   }
   requestAnimationFrame(frame);
+}
+/** Un cuadro que tarda más que esto (ms de CPU en draw) se anota en el registro, espaciado. */
+const SLOW_DRAW_MS = 50;
+let slowDrawAt = 0;
+let slowDrawQuiet = 0;
+function slowDraw(ms: number): void {
+  if (Date.now() - slowDrawAt < 30_000) {
+    slowDrawQuiet++;
+    return;
+  }
+  slowDrawAt = Date.now();
+  registro.aviso("pantalla", `Cuadro lento: ${Math.round(ms)} ms (zoom ${cam.tile}, nivel ${viewZ}, ${snap ? snap.agents.length / AGENT_STRIDE : 0} enanos a la vista)${slowDrawQuiet ? `; ${slowDrawQuiet} más desde el anterior` : ""}`);
+  slowDrawQuiet = 0;
 }
 /** Marca breve en la casilla de destino de un colono reclutado. */
 function drawFlash(f: { x: number; y: number; until: number }, now: number): void {
@@ -1270,7 +1322,9 @@ requestAnimationFrame(frame);
     data = await readSave();
   } catch (err) {
     console.warn("No se pudo leer la partida guardada", err);
+    registro.error("guardado", `No se pudo leer la partida guardada: ${err instanceof Error ? err.message : String(err)}`);
   }
+  registro.info("guardado", data ? `Partida guardada encontrada: ${Math.round(data.byteLength / 1024)} KB` : "No hay partida guardada: se elige lugar");
   if (data) {
     bootData = data.slice(0); // copia: si la carga falla, se respalda (la original viaja al worker)
     loadGate.begin();
@@ -1474,11 +1528,56 @@ $("o-pause-bad").addEventListener("click", () => setAutoPause({ bad: !autoPause.
 $("o-pause-crisis").addEventListener("click", () => setAutoPause({ crisis: !autoPause.crisis }));
 $("o-pause-all").addEventListener("click", () => setAutoPause({ all: !autoPause.all }));
 $("o-pause-firsts").addEventListener("click", () => setAutoPause({ firsts: !autoPause.firsts }));
-const showMenuView = (v: "main" | "confirm" | "settings") => {
+const showMenuView = (v: "main" | "confirm" | "settings" | "registro") => {
   $("menu-main").hidden = v !== "main";
   $("menu-confirm").hidden = v !== "confirm";
   $("menu-settings").hidden = v !== "settings";
+  $("menu-registro").hidden = v !== "registro";
 };
+// Menú → 🧾 Registro: las últimas líneas a la vista, y el registro entero para copiar o descargar (.txt).
+registro.contexto = () => ({
+  Versión: APP_VERSION,
+  Navegador: navigator.userAgent,
+  Pantalla: `${innerWidth}×${innerHeight} a ${devicePixelRatio}x`,
+  Partida: snap ? `semilla ${snap.seed}, ${formatDate(snap.tick)} (tick ${snap.tick}), ${snap.alive} vivos, ${snap.w}×${snap.h}, era ${eraView?.eraName ?? "—"}` : "ninguna abierta",
+  Simulación: snap ? `${snap.simMs.toFixed(2)} ms por tick (media móvil), ${snap.ticksPerSecond} ticks/s${snap.paused ? ", en pausa" : ""}` : undefined,
+});
+$("m-registro").addEventListener("click", () => {
+  const v = $("registro-vista");
+  v.textContent = registro.ultimas(60).join("\n") || "Todavía no hay nada anotado.";
+  showMenuView("registro");
+  v.scrollTop = v.scrollHeight;
+});
+$("m-reg-back").addEventListener("click", () => showMenuView("main"));
+$("m-reg-copy").addEventListener("click", async () => {
+  const text = registro.texto();
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch {
+    // Sin permiso del portapapeles: se copia desde un cuadro de texto oculto.
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    ta.remove();
+  }
+  toast(ok ? `Registro copiado (${registro.cantidad} líneas): pégalo en el chat.` : "No se pudo copiar: usa Descargar registro.");
+});
+$("m-reg-down").addEventListener("click", () => {
+  const d = new Date();
+  const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}_${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}`;
+  downloadText(registro.texto(), `colonia-enana-registro-${stamp}.txt`);
+  toast("Registro descargado.");
+});
 $("m-settings").addEventListener("click", () => showMenuView("settings"));
 $("m-settings-back").addEventListener("click", () => showMenuView("main"));
 renderSettings();

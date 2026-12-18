@@ -1931,6 +1931,955 @@ Todo en enteros, con su flujo de azar propio (`huertos`). Meta con la escala (50
 3. **La semilla guardada** con su línea en el almacén y la carta de comerla.
 4. **Moho con señal**, rehacer la cama a mano y la ficha de **Ceniza en la tierra**: la primera peste y su primer remedio descubierto, de punta a punta.
 
+## Comercio: lo que se da, se cambia y se vende
+
+Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desarrollamos todo un sistema de elaboración de distintos tipos, aparte de herramientas de diferentes tipos y calidades según lo que arme, suerte y nivel de habilidad, necesitamos que si se aprende sobre barro, que eso desbloquee que alguien arme los recipientes por ejemplo y cosas asi. Esto es re complejo. Necesitamos investigarlo, y que se puedan vender cosas asi también. Será largo y quiero ser super ambicioso"*. Esta sección es **la parte del comercio y la venta**; la elaboración (objetos, materiales, calidades, talleres) la diseña otro agente en paralelo y aquí solo se dice **qué necesita de ella** el comercio. Decisión completa en `docs/decisiones.md` ("Comercio", 2026-12-18) y cimiento 22.
+
+### La idea en una frase
+
+**Comerciar es tratar con gente que recuerda, no abrir una tienda.** Cada intercambio es entre la colonia (por boca de una persona con nombre, **la voz del trato**) y alguien que también tiene nombre (un clan vecino, una ciudad propia, un mercader), que guarda **confianza, una cuenta de favores y agravios**, y por eso el comercio mueve la diplomacia y la guerra. Lo que se da **viaja de verdad** (caravanas que se ven llegar, rutas que se marcan en el mapa del mundo) y **conserva de dónde viene y quién lo hizo**: el cuchillo de obsidiana en la mano de un minero dice que lo trajo la caravana del año 12. El valor sale de **lo que la cosa es** (material, calidad, trabajo, autor) y de **quién la mira** (el gusto de su cultura, lo que falta en su tierra, la distancia), y todo precio se explica en una línea. **No hay regateo de toques**: la colonia arma una propuesta legible y el jugador acepta, pide otra o dice no. Y la manera de cambiar **avanza con lo que se sabe**: del regalo y el depósito mudo de la Piedra Viva a la vara partida y la junta del Asentamiento, el metal al peso del Bronce, la moneda del Hierro y la letra de cambio de los Gremios.
+
+### Qué hay hoy en el código
+
+Leído sin tocar (`src/core/world/index.ts`, `gen.ts`, `src/content/mundo.ts`):
+
+- El mundo es de 40 × 56 celdas con unos **10 clanes** (`clanCount` = celdas / 220, entre 4 y 40) como **cohortes N2** (niños, adultos, ancianos), con valores de cultura, espíritu, lengua, belicosidad y capacidad. Se simulan una vez por estación.
+- Cada clan tiene una **relación** de −100 a 100 que vuelve despacio a una base (cultura parecida y cercanía acercan; belicoso, −30) y un contador `trades`.
+- **Visitas:** una por estación con 65 % de probabilidad (nunca en invierno ni en la primera estación), de un clan a 12 celdas o menos y con relación ≥ −30. El 65 % de las visitas son **comerciantes**: acampan 3 a 5 días y traen **una oferta fija** entre tres recursos (`food`, `stone`, `ore`), armada según lo que le falta a la colonia, en una carta de dos botones ("Que descansen y sigan" / "Cambiar X por Y"). Aceptar sube la relación 6; rechazar, 1. Los viajeros piden comida a cambio de noticias de otro clan.
+- **No hay** objetos con valor, precios, calidad, gusto por cultura, escasez por región, caravanas que se vean, caravanas propias, deuda, agravios, rutas ni lugar del trato en el mapa. El almacén (`Stock`) son tres números.
+- Ya están **pedidos en otras secciones**: el objeto caravana y el comercio interno por precios de escasez (7b), la moneda y los mercaderes por su cuenta (Hierro, fase 10), la ruta del estaño y sus crisis (`era3_estano`, `era4_sin_estano`, "El estaño que no llegó"), las vasijas y los lingotes como **bien de caravana** (fichas del Bronce), la semilla que se compra y la peste que viaja con ella (Huertos vivos), "Comprar leña dormida" (`era5_monte`).
+
+### Qué funciona y qué frustra en otros juegos
+
+Dwarf Fortress y RimWorld leídos en sus wikis (dwarffortresswiki.org y rimworldwiki.com, con curl). De los demás, Wikipedia solo trae la descripción general; sus wikis de jugadores (fandom, paradoxwikis) **no abren desde aquí** (el proxy los rechaza), así que lo de Patrician, Mount & Blade, Kenshi, Banished y Victoria 3 es la mecánica conocida y general, sin cifras.
+
+| Juego | Qué hace | Qué funciona | Qué frustra |
+| --- | --- | --- | --- |
+| Dwarf Fortress | Cada civilización amiga manda **una caravana por año**, en su estación; llega por el borde, camina al **depósito de comercio** y se queda 25 a 33 días. Hay que **acarrear a mano** lo que se vende al depósito y que vaya el **corredor** (un noble con la habilidad de **tasador**; sin él, los valores salen "inexactos"). El valor de un objeto es **base de su forma × material × calidad** (de ×1 a ×12 para "magistral", ×120 para un **artefacto**) **+ decoraciones**. El mercader tiene un **humor** de 0 a 100 que empieza en 50; cada contraoferta lo baja (10 × los regateos fallidos); la ganancia de este año decide **cuánto traen el próximo**. Un **enlace** de la capital pide qué se quiere y qué se ofrece (acuerdos de importación). Los elfos se ofenden si se les ofrece madera o productos animales y se van; repetido, **guerra**. Una caravana **"nunca vista otra vez"**, con muertos, con **bienes incautados**, **ofendida** o con **pérdida** enoja a su civilización y puede traer **asedio**. Lo hecho en casa se puede **regalar**; lo ajeno, no. Hay **prohibiciones de exportar** dictadas por nobles. Si la fortaleza parece corta de comida, ropa o leña, la caravana **trae más** sola | La caravana es una **visita física** que se ve y se puede perder; el valor tiene **partes que se entienden** (forma, material, calidad); la cultura del comprador **pesa de verdad** (el tabú élfico); la caravana **recuerda** lo que pasó (los cinco problemas) y eso lleva a la guerra; el tasador hace que **saber valorar sea una habilidad**; el acuerdo de lo que se pide | **Acarrear** al depósito y armar el trato **objeto por objeto** en un menú largo; el **regateo** como explotación (negocios chicos para subir el humor y después el grande); el valor **opaco** sin tasador; el comercio **rompe la economía** (tallar jarras de piedra compra la caravana entera); el tabú élfico se aprende **ofendiendo**; la riqueza llama asedios sin que se lea por qué |
+| RimWorld | Comerciantes de paso, bases de facciones, naves en órbita. Se **compra al 140 %** y se **vende al 60 %** del valor de mercado, corregido por la **mejora de precio** que da la habilidad **Social** del que negocia. La **plata** es la moneda y cada comerciante tiene **plata limitada** (lo que pase de eso es regalo). Multiplicadores al vender: armas ×0,2, muebles ×0,7, esculturas ×1,1 (el juego empuja a **vender arte**). Las facciones tienen **buena voluntad** de −100 a 100 que vuelve a su rango natural (0,4 por día); los **regalos** suben 1 punto cada 40 a 160 de plata (cuanto más alta, más caro); **aliado** desde +75; pedir una caravana por radio cuesta 15 de buena voluntad. Las **caravanas propias** van por el mapa del mundo con días y comida a la vista; su velocidad baja con la carga | El precio depende de **quién negocia** (una persona, no un menú); los días, la comida y el riesgo del viaje se leen; la buena voluntad con regalos es simple; vender arte da una razón al taller | **Formar una caravana** es trámite (elegir cada cosa; puede tardar 8 horas de juego o más); la ventana de comercio es una **planilla** de cientos de filas; la plata vuelve todo un número; el **arte en serie** rompe la economía; la riqueza sube el tamaño de los asaltos sin que se vea la causa |
+| Patrician (II y III) | Ciudades de la Hansa con producción propia; el **precio baja a medida que se vende** en una misma ciudad (curva de oferta) y sube donde falta; rutas automáticas de barcos; oficinas comerciales | La **curva**: vender mucho de lo mismo en un lugar paga cada vez menos, y eso obliga a buscar otro mercado | Planilla pura; las rutas automáticas hay que vigilarlas una por una |
+| Anno (1404, 1800) | Las **necesidades** de la gente obligan a comerciar lo que la tierra no da (en 1404, especias y cuarzo solo del Oriente); rutas automáticas entre islas | El comercio nace de una **falta real** del lugar | Ya anotado en "Varias ciudades": 20 a 30 rutas que vigilar |
+| Mount & Blade | Cada pueblo tiene precios según lo que produce; los señores mandan **caravanas** que se pueden asaltar, y asaltarlas cambia las relaciones y puede iniciar guerras; la habilidad de comercio mejora el precio | La caravana ajena **en el mapa** es un objetivo y una causa de guerra | Comprar barato y vender caro de pueblo en pueblo se vuelve rutina de menús |
+| Kenshi | Los precios cambian por ciudad y facción; robar y vender lo robado; reputación con cada facción | Las facciones recuerdan | Se gana más saqueando que comerciando |
+| Banished | Un **puesto de comercio** junto al agua; los mercaderes llegan en bote y traen lo que el pueblo no puede tener (semillas, ganado); se paga con bienes por su valor | La **semilla y el animal que vienen de afuera** son lo más valioso del trato | Cuando hay excedente, el puesto vuelve trivial la economía; los mercaderes llegan al azar |
+| Victoria 3 | Mercados por bien con precio de oferta y demanda; rutas comerciales entre mercados | La economía **reacciona** (Eurogamer la elogió por eso) | Opaca y pesada: los jugadores leen gráficos para entender un precio |
+
+**Lo que tomamos:** de Dwarf Fortress, la caravana física que llega y se puede perder, el valor por partes, la cultura que pesa, la memoria de la caravana y el tasador; de RimWorld, que el precio dependa de **quién negocia**, la buena voluntad con regalos y el viaje con días y comida; de Patrician, la **curva** (vender lo mismo cansa); de Anno y Banished, que lo valioso sea **lo que el lugar no da**; de Mount & Blade, la caravana como **causa de guerra**. **Lo que evitamos:** acarrear a mano, el menú objeto por objeto, el regateo por toques, el valor escondido, la riqueza que llama asaltos sin causa visible, el arte en serie que compra todo, la planilla de rutas y el tabú que solo se aprende ofendiendo.
+
+**La historia real da la profundidad**, y casi todo es mecánica:
+
+- **El trueque no fue el comienzo.** Ningún estudio etnográfico encontró una sociedad que viviera del trueque sin otra medida; entre conocidos se vivía de **regalos y deudas vagas** ("te debo una"), y el trueque exacto se hacía **con extraños** (Graeber, *Debt*; Humphrey). Las deudas son anteriores a la moneda acuñada (unos 600 a. C.), y los reyes de Sumer **perdonaban las deudas** cuando ahogaban a la gente. *En el juego:* con un clan de confianza se lleva una **cuenta de favores** borrosa que se perdona; con un extraño, el trato es exacto.
+- **El regalo obliga.** En el *kula* de las islas Massim los collares rojos giran en un sentido y los brazaletes blancos en el otro, entre socios de toda la vida, y tenerlos un tiempo da prestigio (Malinowski; Mauss, *Ensayo sobre el don*). En el *potlatch* de la costa noroeste un jefe desafiaba a otro a dar o destruir más; si no devolvía de más, perdía la cara (Canadá lo prohibió de 1885 a 1951). *En el juego:* el regalo crea deuda y prestigio; un regalo demasiado grande es un desafío.
+- **El trato mudo.** Pueblos sin lengua común dejaban sus bienes en un lugar, avisaban con tambor o fuego, se alejaban, y el otro dejaba lo suyo al lado; si convenía, se llevaban lo ajeno (oro por sal en África occidental). *En el juego:* el **depósito mudo** con un clan cuya lengua no se habla.
+- **Rutas larguísimas antes de la rueda.** La obsidiana de Anatolia llegó al Néguev (Gilat) y la de Lípari a Sicilia y al Po, y cada volcán deja una huella química que dice de dónde vino cada lasca. El ámbar del Báltico ("el oro del norte") llegó a Micenas y al pectoral de Tutankamón. Las sendas de la sal unían a los que la tenían con los que no.
+- **El estaño hizo el Bronce y la dependencia.** Europa tiene muy pocas fuentes de estaño. El barco de Uluburun (siglo XIV a. C.) llevaba 354 lingotes de cobre (unas 10 toneladas) y una tonelada de estaño: lo justo para 11 toneladas de bronce de 9 a 1; parte de ese estaño venía de Asia central.
+- **El barrio de los forasteros.** En Kanesh (Kültepe, Anatolia) los mercaderes de Asiria vivieron siglos en un barrio propio, el *kārum*, sin pagar tributo mientras los bienes quedaran adentro; cambiaban **estaño y telas** por plata, y dejaron más de 22 000 tablillas de cartas y cuentas.
+- **El metal al peso antes que la moneda.** El siclo fue primero un **peso** (unos 9,6 gramos); se pagaba con **plata cortada** (trozos de joyas y lingotes que se pesaban y se marcaban). Las conchas de cauri sirvieron de moneda porque eran durables y casi imposibles de falsificar. Cuando circula moneda buena y mala con el mismo valor, la buena se guarda y la mala corre (ley de Gresham).
+- **La vara partida.** Una vara de avellano con muescas se partía a lo largo y cada parte guardaba su mitad: las muescas tenían que calzar. Inglaterra llevó así las cuentas del Tesoro hasta 1826, y quemar las varas viejas en 1834 incendió el Parlamento.
+- **Ferias, letras y gremios.** Las seis ferias de Champaña (siglos XII y XIII) giraban por el año en cruces de caminos, con una **ley de mercaderes** propia y pagos a crédito. La Hansa tuvo **casas propias** en tierra ajena (Londres, Brujas, Bergen, Nóvgorod). Las letras de cambio y de crédito hacían viajar la promesa en vez de la plata.
+- **Peajes con trampa.** Dinamarca cobró el paso del Sund desde 1429; en 1567 lo cambió por un 1 a 2 % del valor **declarado** de la carga, y para que nadie declarara de menos se reservó **el derecho de comprar la carga a ese valor**. El derecho de **escala** obligaba a descargar y ofrecer la mercancía unos tres días en ciertos puertos. Los caravasares se levantaban **a un día de camino** uno de otro (30 a 40 km).
+
+### Las reglas
+
+1. **El trato es entre gente.** Toda transacción tiene dos partes con nombre: la colonia, por boca de **la voz del trato** (quien tenga más **Trato social** entre los que el jugador no excluyó; en la Piedra Viva, el mayor del consejo si nadie sabe tratar), y la otra parte (un clan, una caravana, una ciudad propia, un mercader). La voz del trato decide cuán buena es la propuesta, cuánto ve de lo que vale cada cosa y si nota un tabú o una trampa. **Su habilidad hace el regateo; el jugador no regatea.** Cada trato le enseña Trato social, como en DF.
+
+2. **Por clan, tres números a la vista (y ninguno más):**
+   - **Confianza** (−100 a 100, la `relation` de hoy). Vuelve despacio a su base, como ahora. Sube con tratos cumplidos, regalos, ayuda en una hambruna, parientes y mudanzas; baja con agravios.
+   - **Cuenta de favores** (lo dado menos lo recibido, en la medida de valor de la regla 4). **Con confianza alta la cuenta es borrosa y se perdona**: se muestra en palabras ("nos deben un favor grande") y se acerca a cero un poco cada estación ("entre amigos no se lleva la cuenta"). **Con confianza baja es exacta y no se perdona.** Con "Muescas de cuenta" o la vara partida, la colonia ve el número. Si el clan nos debe, ayuda cuando se le pide (comida en la hambruna, gente, un aviso de peligro); si le debemos más de lo que su confianza tolera durante una estación, **pide** (una carta: "Los Peñahonda recuerdan el grano del invierno del año 8 y piden 20 de vuelta"). Negarse da un agravio.
+   - **Agravios** (hasta 4 vivos por clan, cada uno con causa, año y peso que baja con los años): un comerciante que murió en nuestra ladera, grano con uña negra que les vendimos, un tabú roto, una vara que no pagamos, ayuda negada en su hambruna, armas vendidas a su enemigo, una caravana suya asaltada o un peaje que les cobramos de más. Se leen en la ficha del clan con su frase. **La guerra de la fase 9 necesita agravios**, no solo confianza baja: un clan va a la guerra por algo que se puede leer.
+
+3. **Lo que se da y se cambia, por categorías.** El comercio no recorre objetos uno por uno: trabaja con **categorías comerciales** (unas 16: comida guardable, comida fresca, sal, piedra de filo, piedra de obra, mena, metal, leña y carbón, pieles y cuero, cuerda y tejido, vasijas, herramientas, armas, adornos y obras, semilla, animales) y con el **resumen del almacén** que da la elaboración (cuántos, valor sumado, mejor calidad, por categoría). Solo al armar una propuesta toma objetos concretos (como mucho 8 por lado). La gente **no se vende ni se compra**: las mudanzas, los migrantes y los casamientos entre clanes son tratos de confianza, nunca mercancía.
+
+4. **El valor: lo que la cosa es por quien la mira.** En enteros, con una medida sin nombre hasta que haya balanza o moneda:
+   - **Lo que es** (lo da la elaboración): **trabajo** que lleva (las horas de oficio: un hacha pulida vale más que una lasca), por **material** (obsidiana, sílex y cobre valen más que la piedra de la ladera; lo raro del mundo, más), por **calidad** (con los tramos que defina la elaboración, de menor a mayor: tosco ×0,6, común ×1, bueno ×1,5, fino ×2,5, de maestro ×4; si son otros, se ordenan igual). Una **obra con nombre** o con autor de epíteto suma **renombre** (×2 a ×8 según la fama del autor en la crónica). Nada llega al ×120 del artefacto de DF: una reliquia no tiene precio porque **no se vende** (regla 8).
+   - **Quién la mira** (lo pone el comercio): el **gusto de su cultura** (de 50 a 200 %: un clan que admira la artesanía paga más la calidad; uno de tradición alta paga más lo de su propio estilo y menos lo nuevo; uno de fe alta, lo ritual; uno que ama lo que crece desdeña lo que mata; y cada estilo ajeno vale más lejos de donde nació), la **escasez de su tierra** (de 50 a 300 %: lo que su bioma y su geología no dan), la **distancia** (lo que viene de lejos carga el viaje) y el **hartazgo** (regla 5).
+   - **El precio se explica en una línea por parte**, con palabras antes de las muescas y números después: "Vasija de barro, buena, de Hilda: 6 · Los Peñahonda admiran la buena hechura (+30 %) · En su tierra no hay arcilla (×1,5) · Ya les vendimos tres esta estación (−30 %) = 10". Esto es **"¿Por qué este precio?"**, y cada cláusula se vuelve a evaluar en las pruebas contra el estado (nunca miente, como los sucesos raros).
+
+5. **El comercio nunca rompe la economía.** Cinco frenos, todos visibles:
+   - **Hartazgo (la curva de Patrician):** cada lote de una categoría vendido a un clan en una estación baja su precio un 15 % para ese clan (con un piso del 25 %); se recupera un lote cada 10 días. Tallar cien jarras no compra el mundo: compra jarras baratas en Peñahonda y obliga a buscar otro comprador.
+   - **Bolsa del clan:** cada clan paga con **lo que su gente produce** (sus cohortes N2 y su región) y lo que trae una caravana cabe en sus **cargas** (persona 1, hozador 4, narria 4, carro 8, como en la ficha de la rueda). Un clan de 40 en la tundra no tiene sal para dar ni grano de sobra en invierno.
+   - **El viaje cuesta:** días y comida para los que van y riesgo por celda (7b).
+   - **La comida no vuelve a salir gratis (ECON-01):** los clanes tienen comida según su estación y su gente, y en sus años malos **vienen a comprar** comida (oportunidad y decisión moral). La prueba de la fase mide que el comercio no saque a la comida de la banda de 10 a 60 días por cabeza al final del otoño.
+   - **Codicia con causa:** un clan belicoso no se entera de "la riqueza de la colonia" (el número escondido de RimWorld), sino de **lo que vio**: lo que le vendimos, lo que mostramos en la junta, lo que contaron sus viajeros. La carta lo dice: "Los Durnak vieron nuestros lingotes en la junta y afilan hachas" (aviso antes, cimiento 16).
+
+6. **Oferta y demanda por región, en pocos números.** Cada clan (y cada ciudad propia, 7b) tiene por categoría un **tiene** y un **le falta** (0 a 3), que salen de su bioma, su geología, su población y la estación, y se actualizan una vez por estación con su simulación N2. Los clanes también **comercian entre ellos** (flujos N2: la sal de la costa sube por el río aunque la colonia no esté), y eso mueve sus escaseces y deja rutas tenues en el mapa del mundo. La pantalla lo dice en una frase: "En Peñahonda falta sal: la pagan el triple".
+
+7. **Gusto y tabúes que se aprenden sin castigo injusto.** Cada clan tiene **un estilo** (el de su cultura, que la elaboración pone en los objetos), **dos cosas que aprecia** y de **0 a 2 tabúes** generados de su espíritu y sus valores ("el hueso es de los muertos", "lo que sale del fuego hondo no se toca", "la semilla no se vende"). Un tabú **conocido** nunca entra en una propuesta. Uno **desconocido** puede romperse **una vez**: la carta lo explica ("Los Ulvar se fueron ofendidos: para ellos el hueso es de los muertos"), queda un agravio leve y desde ahí se sabe. Se pueden conocer antes por los viajeros (noticias), por un migrante de ese clan o por una voz del trato hábil (Trato social 5 o más: "Orla cree que a los Ulvar no les gusta el hueso").
+
+8. **Lo que hace la colonia sola y lo que decide el jugador.** Con el ajuste "¿Cuánto hacen solos?" de la 6a.
+
+   | Lo hacen solos siempre | Lo proponen con carta | Lo decide el jugador |
+   | --- | --- | --- |
+   | Calcular la **reserva mínima** por categoría (comida: lo que pide el invierno según Huertos vivos más la semilla; herramientas: una por trabajador más una de repuesto; materiales: lo que piden las obras en curso) y **apartar** lo que sobra como **"para tratar"**; llevar al puesto lo apartado cuando llega una caravana (sin acarreo ordenado); el **regalo de bienvenida** chico, según la costumbre; devolver lo que se debe cuando sobra; los tratos de rutina dentro del **mandato** si el ajuste es "mucho" | Un trato grande o que baja una reserva ("Orla propone dar 40 de grano a los Peñahonda por sal para el invierno: la reserva baja a 32 días"); pagar una deuda que duele; abrir una ruta nueva; un regalo grande para arreglar un agravio | **Qué nunca se da** (la lista **Nunca**: ya vienen las reliquias, las obras con nombre, **la última semilla de cada cepa**, lo que heredó alguien de un muerto y las herramientas del último portador de un saber; el jugador suma o quita); **con quién no se trata** (cerrar el trato con un clan); mandar **caravanas propias** y su mandato; aceptar o dar crédito; peajes; **la guerra y la paz** |
+
+   El **mandato** de una voz del trato tiene tres tonos: **lo justo** (parejo), **hacer amigos** (da un poco más: sube la confianza y la cuenta a favor) y **sacar ventaja** (pide más: a veces gana, a veces deja un agravio leve si el otro lo nota). Sale en la ficha de la voz y en la carta.
+
+9. **Se ve (cimiento 19).** El lugar del trato existe en el mapa local y cambia con las eras (la piedra del trato, el puesto, el patio de los forasteros, el mercado); los forasteros llegan por el borde con sus animales y sus fardos, **acampan** (tiendas con el color de su cultura) y **tienden sus mantas** con lo que traen (sprites de las categorías); los cargadores de la colonia llevan lo apartado. Después, **lo ajeno se queda en las manos**: cada objeto comprado guarda su **origen** (clan o ciudad, año, autor si se sabe, estilo), se dibuja con el estilo de su cultura y la ficha lo dice ("cuchillo de obsidiana, hecho en Peñahonda por Ulda; lo trajo la caravana del año 12"). En el mapa del mundo, las **rutas** se dibujan con su uso (senda, camino, calzada) y las caravanas se ven andar con sus días.
+
+10. **Tiene historia (cimientos 15 y 19).** El primer trato con cada clan, el primer regalo grande, la primera ruta, la primera moneda, una caravana perdida, un agravio que llevó a la guerra y **el viaje de un objeto** (vendido, revendido, vuelto a ver) quedan en la crónica. Con muchos tratos, **palabras de la lengua del clan entran en la nuestra** (préstamos: el módulo `idioma` ya tiene familias emparentadas), y la crónica lo anota ("Desde los años de la sal decimos *saukra* por 'trato hecho', como los Peñahonda").
+
+### Del regalo a la letra: cómo se cambia en cada era
+
+| Era | Cómo se cambia | Dónde | Qué ve la pantalla | Qué lo abre |
+| --- | --- | --- | --- | --- |
+| 1 · Piedra Viva | **Regalo** y **cuenta de favores** con los conocidos; **depósito mudo** con los que no hablan nuestra lengua; trueque exacto con extraños | **La piedra del trato** en la ladera | Palabras: "parejo", "nos deben un favor" | "Mano abierta" (lo sabe la expedición) |
+| 2 · Asentamiento | **Vara partida** (crédito con muescas); **la junta** de clanes una vez al año; **caravanas propias** ("Los que van"); la primera ruta en el mapa | **El puesto** (toldo y mantas) | Muescas: números exactos de la cuenta | "Vara partida", "La junta", "Los que van" |
+| 3 · Bronce y Runas | **Metal al peso** con balanza; la **ruta del estaño**; **el patio de los forasteros** (un barrio para mercaderes de afuera); deudas en tablillas; tributo (7b) | **El patio** con corral y depósito | Pesos de cobre: "vale 3 pesos" | "Piedra que pesa", "El patio de los forasteros", "Deuda en barro" |
+| 4 · Hierro y Reinos | **Moneda** con la marca de la colonia; **mercaderes por su cuenta** (7b); **peaje** con lo declarado; moneda liviana | **El mercado** con puestos; el puesto de peaje en un puente o un túnel | La moneda con su nombre en nuestra lengua | "Disco con marca", "Lo que se declara" |
+| 5 · Gremios | **Gremio mercante** (facción); **letra de cambio** (viaja la promesa, no el metal); **casa de tratos** en tierra ajena; la **gran feria** que gira entre las ciudades propias | La casa del gremio; la feria | Cuentas por ciudad y por casa | "Los del camino largo", "Palabra que paga", "Casa de tratos" |
+| 6 · Pólvora e Imprenta (breve) | Precios impresos que corren más rápido que los mercaderes; compañías | La imprenta y la hoja en la pared | Precios de otras ciudades con su fecha | "Hoja de precios" |
+| 7 · Vapor y después (breve) | El tren y el telégrafo acortan rutas y noticias; los precios se igualan entre ciudades unidas | La estación | Precios del día | Fase 11 |
+
+Lo viejo no desaparece: el regalo sigue entre amigos cuando hay moneda; la vara partida sigue en las aldeas que no la tienen; el depósito mudo vuelve con cada clan nuevo cuya lengua no se habla.
+
+### Caravanas que llegan
+
+- **Cuándo y quién:** como hoy (una visita por estación posible, nunca en invierno), pero la probabilidad sube con la **confianza**, la **cuenta a favor** del clan (quiere cobrar) y lo que el clan **necesita** (en sus años malos vienen a comprar comida), y baja con agravios, guerra cerca y rutas cortadas. Desde la vara partida, un clan con trato puede **prometer volver** ("volveremos en otoño con sal") y la promesa se ve en Pendientes.
+- **Cómo llegan:** se ven entrar por el borde del mapa local con sus cargas (personas con fardos en la Piedra Viva; hozadores y narrias en el Asentamiento; carros desde el Bronce), caminan al lugar del trato y acampan 3 a 6 días. Son **forasteros**, no colonos: agentes livianos sin necesidades ni trabajo, que solo caminan, se paran junto a su manta y se van (como mucho 6 a la vez).
+- **La carta de trato** sale cuando la voz del trato llega al puesto (ver "Con el dedo"). Si el jugador no la abre, la voz hace el trato de rutina según el mandato y el ajuste de autonomía, o no hace nada; nunca baja una reserva sin carta.
+- **Lo que traen además:** noticias (con retraso y a veces deformadas), un pedido ("buscamos vasijas grandes"), a veces una persona que quiere quedarse, a veces una peste (Huertos vivos, Salud) o un tabú que no conocíamos.
+- **Si algo sale mal**, la caravana lo cuenta en su clan, como en DF: **no volvió** (muertos, asalto), **sufrió** (un herido), **la robamos**, **la ofendimos** (tabú), **perdió** (se fue con menos de lo que trajo). Cada caso es un agravio con su peso.
+
+### Caravanas propias
+
+- **"Los que van"** (Asentamiento): el jugador toca un clan en el mapa del mundo y **"Ir a tratar"**. La colonia propone la carga (lo apartado que más vale **allá**, según lo que se sabe de su gusto y su escasez), la gente (la voz del trato, cargadores y, si hay peligro, guardias) y el mandato. Un toque para salir. Es el **mismo objeto caravana de la 7b**: días por celda, comida, riesgo de las celdas que cruza.
+- **Allá** tratan solos con el mandato y vuelven con lo que consiguieron, noticias, a veces una pareja o un aprendiz, y **exposición** para el saber (ver un lingote de estaño adelanta "Cobre casado", como ya dice la ficha del Bronce). La carta de vuelta cuenta el trato y su "¿Por qué?".
+- **Mientras viajan**, en la ciudad se nota su ausencia (sus camas vacías, su oficio sin hacer) y en el mapa del mundo se ven andar.
+- Propuesta para la 7b: **"Marcha larga" pide "Los que van"**, porque en la historia primero se va a tratar y después a fundar (Kanesh fue un barrio de mercaderes antes que cualquier colonia).
+
+### Relaciones: cómo el comercio cambia la diplomacia y la guerra
+
+- **Dependencia:** si un clan recibe de la colonia más de la mitad de algo que le falta (la sal, las vasijas, el cobre), **cuida la ruta** (avisa de peligros, no se alía con nuestros enemigos) y le cuesta ir a la guerra. Si la colonia depende de un clan (el estaño), ese clan puede **cerrar el paso** como presión ("Los Ulvar no traerán estaño hasta que nos devuelvan la vara"): un embargo que se lee y que tiene salida.
+- **La guerra con causa (fase 9):** las ganas de guerra de un clan hacia la colonia salen de sus **agravios**, su **codicia** (lo que vio), su belicosidad y su **dependencia** (que resta). Ninguna guerra llega sin que se haya visto subir: la ficha del clan muestra la cara (contenta, seria, enojada) y la carta "Los Durnak se arman" dice las tres causas más grandes.
+- **El comercio en la guerra:** asaltar una caravana ajena (decisión del jugador, con su agravio grave), cortar una ruta, cobrar un peaje de guerra, vender armas a un bando (agravio para el otro), y la **paz que se compra**: un regalo grande o el perdón de una deuda pueden cerrar una guerra (fase 9).
+- **Alianzas de trato:** dos clanes que comercian mucho con la colonia y entre sí forman un **círculo** (como el kula): regalos que giran, ayuda mutua, una junta compartida. Un clan del círculo atacado pide ayuda.
+
+### Comercio entre las ciudades propias (7b)
+
+- Antes de la moneda, lo que se mueve es por orden (envíos y tributo de la 7b). El comercio suma la **cuenta entre ciudades**: cuánto dio y cuánto recibió cada ciudad, en la misma medida de valor. Una ciudad que da mucho más de lo que recibe pierde apego **con la causa a la vista** ("Hondaroca dio 300 y recibió 40 en dos años").
+- Las ciudades se **especializan solas** por lo que su lugar da (la ciudad de la sal, la del cobre), y la carta "Hondaroca pide" puede pedir **un trato** ("que nos compren la sal a precio justo").
+- Con la moneda, los **mercaderes por su cuenta** de la 7b usan estos mismos precios de escasez. Con la letra de cambio (Gremios), el valor viaja sin caravana y baja el riesgo; con la gran feria, las ciudades propias se turnan para recibir a los clanes del mundo.
+
+### Rutas que se ven en el mapa del mundo
+
+- Una **ruta** nace con el primer trato que viaja entre dos lugares: un camino de celdas calculado una vez (A* sobre las 40 × 56 celdas, por el terreno de siempre), con un contador de **uso**, un **riesgo** (fieras, clanes belicosos, frío, crecidas) y un **estado** (abierta, peligrosa, cortada con su causa).
+- Se dibuja según el uso: **senda** (punteada), **camino** (línea), y desde el Bronce y el Hierro, **camino de carro** y **calzada** si se construyen (la mitad de días, como ya dice la 7b). Las rutas de los clanes entre sí se ven tenues.
+- Una ruta **cortada** se ve con su causa (una gota en la crecida, una hacha si hay guerra, un copo en la nevada) y la carta dice qué se deja de recibir.
+- **Lugares de paso** (desde el Bronce): una **posada de camino** a un día de marcha de otra baja el riesgo y la comida del viaje, como los caravasares.
+
+### Sucesos raros del comercio (6d)
+
+Piezas para el motor de la 6d (detonante con exposición × lugar × persona × objeto × desenlace), con su grado de rareza:
+
+| Suceso | Grado | Detonante (exposición) | Desenlace y lo que deja | Real |
+| --- | --- | --- | --- | --- |
+| **El que no hablaba** | Poco común | Primer contacto con un clan de otra familia de lengua | Depósito mudo: bienes dejados en la piedra del trato; el jugador deja algo o no; nace el trato o una desconfianza | El trato mudo del oro y la sal |
+| **La vasija que volvió** | Raro | Un objeto con autor vendido hace más de 10 años, y tratos con un clan lejano | Vuelve en otra caravana, gastado; la crónica cuenta su viaje; comprarlo de vuelta lo vuelve reliquia | La procedencia de la obsidiana |
+| **Sal con arena** | Raro | Trato con un clan de confianza baja y voz del trato de poca habilidad | La carga venía adulterada; una voz hábil lo ve antes; si no, agravio nuestro hacia ellos | Fraudes de peso y medida |
+| **La caravana que trajo la tos** | Raro | Muchas visitas y gente apiñada en el puesto | Enfermedad con causa; desde ahí, la colonia puede pedir que acampen lejos | Las pestes que viajan con el comercio |
+| **Semilla con huésped** | Poco común | Semilla comprada sin cuarentena (Huertos vivos, Hierro) | La peste aparece en el bancal nuevo con su señal; queda el saber de la cuarentena | Plagas de semilla importada |
+| **El mercader que se quedó** | Poco común | Un forastero acampado varias veces, una persona soltera y sociable | Se casa y se queda: trae su lengua, su estilo y su saber | Los mercaderes asirios que se casaban en Kanesh |
+| **Feria bajo la nieve** | Raro | Junta tardía y helada temprana | Los forasteros invernan en la colonia: comen de nuestro granero; si se les cuida, deuda de hospitalidad enorme | — |
+| **La vara quemada** | Rarísimo | Varas o tablillas de deuda guardadas junto a un fuego | Se pierde la cuenta: cada clan dice cuánto se le debía; hay que creerles o pelear | El incendio del Parlamento, 1834 |
+| **Un regalo demasiado grande** | Raro | Clan de prestigio y orgullo alto con mucha cuenta a favor | Nos regala de más: hay que devolver más o perder la cara (confianza y prestigio) | El potlatch |
+| **El peaje mentiroso** | Poco común (Hierro) | Peaje propio y mercaderes de confianza baja | Declaran de menos; el jugador puede comprar la carga a lo declarado | El Sund, 1567 |
+| **Moneda liviana** | Raro (Hierro) | Moneda propia con poca ley o una ciudad que acuña aparte | La moneda buena se esconde; los precios suben; hay que reacuñar o castigar | Gresham |
+| **El año de la sal cara** | Raro (Gremios) | Una ruta de la sal cortada y un acaparador en el gremio | Precios que se disparan, ley contra el acaparamiento o motín | Acaparamientos medievales |
+| **La mula que sabía el camino** | Poco común | Caravana propia perdida en la niebla o la nieve | Solo vuelve el animal de carga, con parte de la carga; un relato | — |
+| **Ámbar con un bicho adentro** | Raro, hallazgo | Ámbar en el mundo o en la geología, y tratos con quien lo tiene | Un objeto famoso que todos quieren; quien lo tenga gana prestigio; puede viajar de mano en mano | El ámbar báltico |
+
+### Con el dedo
+
+- **La carta de trato** (cabe en 384 px, sin desplazar):
+  - Arriba: el clan con su cara (contenta, seria, enojada) y la **voz del trato** con su retrato y su mandato ("Orla trata: lo justo").
+  - Dos columnas de hasta 4 líneas: **Damos** y **Recibimos**, cada línea con ícono, nombre, marca de calidad y cuánto ("2 vasijas buenas", "1 lingote de estaño").
+  - Una **barra de balance** con tres marcas: "a su favor", "parejo", "a nuestro favor", y una línea de lo que cambia ("La confianza sube un poco · nos quedan 32 días de comida").
+  - Tres botones de 44 px: **Aceptar**, **Otra propuesta** (rota entre 3 armadas de antemano: "más comida", "más herramientas", "hacer amigos") y **No por ahora**. Un cuarto, **Insistir**, una vez por visita: la voz prueba sacar algo más; la carta dice el riesgo en palabras ("Orla cree que puede sacar algo; los Peñahonda están serios").
+  - Tocar una línea abre **"¿Por qué este precio?"** con sus cláusulas (regla 4). Mantener apretada una línea la **saca** y la propuesta se rearma sola; nunca hay deslizadores de cantidad.
+- **El almacén** suma una columna: "Comida 340 · semilla 60 · **para tratar 80**". Tocar "para tratar" muestra las reservas mínimas y la lista **Nunca** (con un candado en cada cosa).
+- **La ficha de un clan** (desde el mapa del mundo o la carta): confianza con su cara, la cuenta de favores (palabras o número según el saber), los agravios con su frase, lo que aprecian, sus tabúes conocidos, lo que les falta y la ruta. Botones: **Ir a tratar**, **Regalar**, **Cerrar el trato** (embargo).
+- **El mapa del mundo** muestra las rutas por uso, las caravanas con sus días y las cortadas con su causa.
+- **La ficha de un objeto** dice su origen y su viaje ("Hecho en Peñahonda por Ulda, año 9 · vino con la caravana del año 12").
+- **Avisos que pausan** (si el jugador lo eligió): solo tres: llega una caravana con algo que falta, un clan pide lo que se le debe, y "se arman" (ganas de guerra en su tramo alto).
+
+### Lo que el comercio necesita de la elaboración
+
+El contrato, para que la otra sección lo tome o lo cambie de nombre:
+
+1. **Por objeto o lote:** forma (tipo), **categoría comercial** (la lista de la regla 3), **material**, **calidad** (tramo ordenado), **autor** (`PersonId` o −1) y si tiene **nombre propio** u obra de arrebato, **estilo** (id de cultura: 0 la colonia, `clan.id + 1` los clanes, como la lengua), **origen** (dónde se hizo: ciudad propia o clan) y **año**, **trabajo** (horas de oficio que lleva, para el valor base), **cargas** (cuánto pesa para una caravana) y **estado** (desgaste).
+2. **Un resumen por categoría en el almacén** (cuántos, valor sumado, mejor calidad), que se actualiza al crear, gastar o mover un objeto, para no recorrer objetos.
+3. **Lo ajeno sirve de insumo:** un lingote de estaño, una piel, una cuerda o un cuchillo comprados entran a los talleres como los propios, y **ver un estilo ajeno** puede ser exposición para que un artesano lo aprenda (chispa: "Ulda copió la boca ancha de las vasijas de los Peñahonda").
+4. **Las marcas "Nunca"** (reliquia, obra con nombre, heredado, última semilla) viven en el objeto, para que ningún sistema lo dé por error.
+
+### Descubrimientos como datos
+
+Se agregan **al final** de `src/content/saber.ts`. Las métricas con † no existen y las agrega la fase que los implemente. Todos en el dominio **instituciones** salvo "Los que van" (transporte).
+
+| # | id | Nombre | Era | Requiere | Condición (`when`) | Quién (oficio, nivel, rasgo; exposición) | Costo | Claves (`unlocks`) | Se enseña |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| C1 | `mano_abierta` | Mano abierta | piedra_viva | `relato` | — (lo sabe la expedición; una partida vieja lo recibe sabido) | — | — | `regalo`, `piedra_trato` | común |
+| C2 | `vara_partida` | Vara partida | asentamiento | `muescas` | `tratos>=3` † | trato social 3, ordenado; una cuenta de favores que no cierra | 16 | `vara`, `credito` | oficio |
+| C3 | `junta` | La junta de los clanes | asentamiento | `mano_abierta`, `consejo` | `clanes_con_trato>=2` † | trato social 4, sociable; dos caravanas de clanes distintos el mismo año | 22 | `junta` | común |
+| C4 | `los_que_van` | Los que van | asentamiento | `narria`, `corral` | `tratos>=5` † | trato social 3 o un viajero curioso; oír de un clan lejano que tiene lo que falta | 20 | `caravana_propia` | oficio |
+| C5 | `balanza` | Piedra que pesa | bronce_runas | `muescas`, `cobre_frio` | `lingotes>=10` † | trato social 5 o artesanía 5, ordenado; dos lingotes que parecían iguales y no lo eran | 26 | `balanza`, `metal_peso` | oficio |
+| C6 | `patio_forasteros` | El patio de los forasteros | bronce_runas | `junta`, `runas` | `visitas_año>=4` † | trato social 6; forasteros que acampan cada estación | 30 | `patio` | común |
+| C7 | `deuda_barro` | Deuda en barro | bronce_runas | `vara_partida`, `tablillas` | — | trato social 5, ordenado; una vara perdida | 20 | `tablilla_deuda` | oficio |
+| C8 | `moneda` | Disco con marca | hierro_reinos | `balanza`, `runas`, `fundicion` | `tratos_metal>=20` † | trato social 7 o artesanía 7, ordenado; cortar plata para pagar | 40 | `moneda`, `ceca` | taller; **clave de era** |
+| C9 | `peaje` | Lo que se declara | hierro_reinos | `moneda` | `ruta_propia_con_paso>=1` † (puente o túnel) | trato social 6, respeta la ley | 24 | `peaje` | común |
+| C10 | `gremio_mercante` | Los del camino largo | gremios | `moneda`, `los_que_van` | `mercaderes>=6` † | trato social 8, ambicioso | 40 | `gremio_mercante` | oficio |
+| C11 | `letra` | Palabra que paga | gremios | `moneda`, `deuda_barro` | `ciudades>=3` | trato social 8, ordenado; una caravana con plata asaltada | 36 | `letra` | oficio |
+| C12 | `casa_tratos` | Casa de tratos | gremios | `gremio_mercante` | `confianza_max>=60` † | trato social 7; un mercader que inverna en tierra ajena | 34 | `casa_tratos` | oficio |
+| C13 | `hoja_precios` | Hoja de precios | polvora_imprenta | `imprenta` | — | trato social 6 o el impresor | 24 | `precios_impresos` | libro |
+
+### Fichas
+
+Cada ficha sigue la plantilla de "Descubrimientos que se ven" (vista, mecánica, reemplaza, historia, momento, era y fase, costo). Son **25**: 5 de la Piedra Viva, 7 del Asentamiento, 5 del Bronce, 4 del Hierro y 4 de los Gremios; la Imprenta y el Vapor quedan breves en la tabla de eras.
+
+**Era de la Piedra Viva**
+
+**Ficha 1 · La piedra del trato** (`mano_abierta`).
+- *Vista:* una piedra plana en la ladera, a la vista de la boca, con una marca tallada; cuando hay visita, mantas con bienes a su lado y las tiendas de los forasteros.
+- *Mecánica:* es el lugar del trato; la pone la colonia sola la primera vez que llega una visita (obra básica de la 6a, con fantasma y No aquí); los forasteros acampan ahí y no entran; mover la piedra mueve el campamento.
+- *Reemplaza:* el campamento invisible de hoy. Queda aunque llegue el puesto: ahí se hace el depósito mudo.
+- *Historia:* se nombra en la lengua ("la Piedra de las Manos"); los relatos cuentan los tratos viejos hechos ahí.
+- *Momento:* "Los Peñahonda tienden sus mantas junto a la piedra" + Ver.
+- *Era y fase:* Piedra Viva; fase 7c, tramo 0. *Costo:* un objeto de casilla.
+
+**Ficha 2 · El regalo y la cuenta de favores** (`mano_abierta`).
+- *Vista:* la voz del trato entrega el regalo con una pose propia (manos abiertas); el objeto pasa a las manos del forastero; en la ficha del clan, la cuenta en palabras.
+- *Mecánica:* regalo de bienvenida solo (chico, según la costumbre); regalos grandes por carta o por el jugador; la cuenta borrosa entre amigos y exacta con extraños (regla 2); pedir lo que se debe; negar es un agravio.
+- *Reemplaza:* el +6 / +1 de relación de hoy por un trato que se recuerda.
+- *Historia:* cada regalo grande queda en la crónica con quién lo dio; un regalo de un clan puede volverse reliquia.
+- *Momento:* el primer regalo grande que vuelve con creces.
+- *Era y fase:* Piedra Viva; 7c, tramo 0. *Costo:* tres números por clan.
+
+**Ficha 3 · El depósito mudo**.
+- *Vista:* bienes dejados sobre la piedra del trato sin nadie al lado; humo de una fogata lejos (la señal); al día siguiente, otros bienes al lado.
+- *Mecánica:* con un clan de otra familia de lengua y sin nadie que la hable, el trato es en dos tiempos: ellos dejan, la colonia deja lo que cree justo (la propuesta de siempre, sin "Otra propuesta"), ellos aceptan llevándose o se van ofendidos. Un migrante o un casamiento que traiga su lengua lo vuelve trato normal.
+- *Reemplaza:* nada: es la forma de empezar con un extraño, en cualquier era.
+- *Historia:* gancho de sucesos raros ("El que no hablaba"); el primer trato con palabras se anota.
+- *Momento:* "Alguien dejó pieles junto a la piedra y se fue".
+- *Era y fase:* Piedra Viva; 7c, tramo 1. *Costo:* un estado por clan.
+
+**Ficha 4 · La carta de trato y "¿Por qué este precio?"**.
+- *Vista:* la carta de "Con el dedo"; las cantidades en palabras hasta tener muescas.
+- *Mecánica:* una propuesta armada por la voz del trato, tres alternativas, insistir una vez; cada precio con sus cláusulas verdaderas.
+- *Reemplaza:* la carta de dos botones de `VISITA_COMERCIO`.
+- *Historia:* el trato hecho queda en la crónica con la voz que lo hizo.
+- *Momento:* la primera carta muestra una vez, con una línea, cómo leer la barra.
+- *Era y fase:* todas; 7c, tramo 0. *Costo:* armar la propuesta, menos de 2 ms en el worker, una vez por visita.
+
+**Ficha 5 · Lo apartado y lo que nunca se da**.
+- *Vista:* en la despensa, un rincón con lo apartado para tratar (fardos atados); el candado en la lista Nunca; en el almacén, la columna "para tratar".
+- *Mecánica:* reservas mínimas solas; la lista Nunca la decide el jugador; vender por encima de la reserva pide carta.
+- *Reemplaza:* el "se paga con lo que haya" de hoy.
+- *Historia:* si alguien vende algo de la lista Nunca a la fuerza (un ladrón, una deuda en guerra), es un hecho grave.
+- *Momento:* ninguno: basta con que se vea.
+- *Era y fase:* todas; 7c, tramo 0. *Costo:* un número por categoría.
+
+**Era del Asentamiento**
+
+**Ficha 6 · La vara partida** (`vara_partida`).
+- *Vista:* varas con muescas colgadas junto a la puerta del consejo, una por clan; la otra mitad se va con la caravana; en la ficha del clan, la cuenta pasa de palabras a número.
+- *Mecánica:* **crédito**: se puede recibir hoy y pagar la próxima estación (o dar a crédito); la vara dice cuánto; el clan vuelve a cobrar. Una vara se puede **perder** (fuego, derrumbe, robo): sin ella, la cuenta vuelve a ser palabra y cada parte recuerda a su favor.
+- *Reemplaza:* la cuenta de memoria. Si se olvida el saber, las varas quedan y nadie sabe leerlas.
+- *Historia:* gancho de "La vara quemada"; la crónica anota la primera deuda cobrada.
+- *Momento:* "Orla parte la primera vara con los Peñahonda".
+- *Era y fase:* Asentamiento; 7c, tramo 2. *Costo:* un número por clan.
+
+**Ficha 7 · La junta de los clanes** (`junta`).
+- *Vista:* una vez al año, en una celda del mapa del mundo entre la colonia y los clanes con trato (o en la ladera si la colonia es la anfitriona), varias tiendas de colores, fuegos y mantas; en el mapa del mundo, un ícono de reunión.
+- *Mecánica:* una feria: varios clanes a la vez, tratos con cada uno en una sola carta por clan, casamientos y migrantes, noticias de todos; ser **anfitrión** cuesta comida y da prestigio; lo que se muestra en la junta lo ven todos (codicia, regla 5).
+- *Reemplaza:* la visita de a uno, que sigue.
+- *Historia:* cada junta tiene número y lugar; las grandes se recuerdan ("la Junta del Año Seco").
+- *Momento:* la primera junta propia.
+- *Era y fase:* Asentamiento; 7c, tramo 2. *Costo:* un hecho por año.
+
+**Ficha 8 · Los que van** (`los_que_van`).
+- *Vista:* la caravana propia sale por el borde con fardos, hozadores y la narria; en el mapa del mundo se la ve andar; las camas vacías en casa.
+- *Mecánica:* ver "Caravanas propias".
+- *Reemplaza:* esperar a que vengan.
+- *Historia:* la primera caravana tiene nombre; quien la guió gana epíteto ("Orla la que fue a la costa").
+- *Momento:* "Sale la primera caravana de la colonia".
+- *Era y fase:* Asentamiento; 7c, tramo 2, con el objeto caravana de la 7b. *Costo:* una caravana más en el mundo (una cuenta por hora).
+
+**Ficha 9 · La ruta**.
+- *Vista:* la línea en el mapa del mundo que se engrosa con el uso; posadas desde el Bronce.
+- *Mecánica:* días, riesgo y estado; cortes con causa; los clanes cuidan la ruta de la que dependen.
+- *Reemplaza:* la distancia como número de la carta de hoy ("vive a N días").
+- *Historia:* la ruta se nombra por lo que lleva ("el Camino de la Sal").
+- *Momento:* cuando una senda pasa a camino.
+- *Era y fase:* Asentamiento; 7c, tramo 2. *Costo:* hasta 64 rutas de 80 celdas.
+
+**Ficha 10 · La voz del trato**.
+- *Vista:* en la ficha de la persona, "Voz del trato de la colonia" y su mandato; en el puesto, su pose de mostrar.
+- *Mecánica:* habilidad que cambia la propuesta (±15 %), el ojo (tabúes, fraude, valor exacto) y el riesgo de insistir; sube con cada trato; el jugador puede excluir a alguien.
+- *Reemplaza:* el trato sin nadie de hoy.
+- *Historia:* biografía con sus tratos más grandes; una voz que muere deja a la colonia sin su red (la confianza personal con un clan baja un poco).
+- *Momento:* la primera vez que la voz ve un tabú antes de romperlo.
+- *Era y fase:* todas; 7c, tramo 0. *Costo:* nada nuevo: usa Trato social.
+
+**Ficha 11 · Confianza, cuenta y agravios en la ficha del clan**.
+- *Vista:* la ficha del clan con su cara y sus tres números, los agravios con su frase y su año.
+- *Mecánica:* regla 2 y "Relaciones".
+- *Reemplaza:* la etiqueta de relación de hoy (`relacionLabel`).
+- *Historia:* cada agravio y su perdón quedan en la crónica.
+- *Momento:* ninguno.
+- *Era y fase:* Asentamiento; 7c, tramo 1. *Costo:* menos de 100 bytes por clan.
+
+**Ficha 12 · El objeto ajeno en la mano**.
+- *Vista:* lo comprado se dibuja con el estilo y la paleta del clan de origen (el tinte de material que ya existe, más un tinte de estilo); en la mano de quien lo usa (`hand.ts`); la ficha dice de dónde viene.
+- *Mecánica:* lo ajeno se usa como lo propio, se gasta y no se sabe reparar si su saber no está (cimiento 19: las cosas quedan, se pierde saber repararlas); un estilo ajeno es exposición para copiarlo.
+- *Reemplaza:* el recurso sin cara.
+- *Historia:* el viaje del objeto (vendido, revendido, vuelto).
+- *Momento:* la primera vez que alguien usa algo de afuera: "Brann corta con un cuchillo de los Peñahonda".
+- *Era y fase:* Asentamiento; 7c, tramo 1, con la elaboración. *Costo:* 4 bytes por objeto (origen y año) y un tinte.
+
+**Era del Bronce y las Runas**
+
+**Ficha 13 · Piedra que pesa** (`balanza`).
+- *Vista:* una balanza de brazos con pesas de piedra en el puesto; trozos de cobre cortado; la pose de pesar.
+- *Mecánica:* el valor pasa a **pesos de cobre**: un número que todos entienden; los tratos con metal son exactos aun con extraños; la voz de poco ojo ya no se equivoca con el metal.
+- *Reemplaza:* las palabras de la cuenta; el regalo sigue entre amigos.
+- *Historia:* las pesas tienen marcas de la colonia; un juego de pesas falsas es un suceso.
+- *Momento:* "Orla pesa el primer cobre del trato".
+- *Era y fase:* Bronce; fase 10. *Costo:* un objeto de casilla.
+
+**Ficha 14 · La ruta del estaño**.
+- *Vista:* la ruta en el mapa del mundo con un ícono de lingote; los lingotes con orejas en el almacén.
+- *Mecánica:* la primera **dependencia de afuera** (ya en la ficha del bronce): se puede guardar estaño, buscar otra fuente, mandar a los que van o probar la veta gris; el clan del estaño gana poder sobre la colonia.
+- *Reemplaza:* —.
+- *Historia:* `era3_estano`, `era4_sin_estano` y "El estaño que no llegó" ya la cuentan.
+- *Momento:* el primer lingote de estaño.
+- *Era y fase:* Bronce; 10. *Costo:* una ruta.
+
+**Ficha 15 · El patio de los forasteros** (`patio_forasteros`).
+- *Vista:* un patio cerrado junto a la entrada, con corral, depósito y cuartos; forasteros que viven ahí semanas; telas y objetos de su estilo.
+- *Mecánica:* los mercaderes de un clan pueden **quedarse** (un barrio ajeno en la ciudad): más tratos, noticias y casamientos; ellos tienen sus reglas (no pagan tributo dentro del patio) y sus intereses (piden cosas, a veces espían para su clan); cerrarlo es un agravio grande.
+- *Reemplaza:* la visita corta.
+- *Historia:* el patio se nombra en la lengua de ellos; los niños de los dos lados aprenden las dos lenguas.
+- *Momento:* la primera familia forastera que se instala.
+- *Era y fase:* Bronce; 10. *Costo:* hasta 12 forasteros livianos.
+
+**Ficha 16 · Deuda en barro** (`deuda_barro`).
+- *Vista:* tablillas en el archivo con la cuenta de cada clan.
+- *Mecánica:* las deudas escritas no se pierden con una vara; pueden **heredarse** (la deuda de un muerto pasa a su casa, fase 7) y **cederse** (cobrar a un tercero lo que nos deben).
+- *Reemplaza:* la vara partida, que queda en las aldeas.
+- *Historia:* las tablillas se mojan y se queman; una deuda vieja puede aparecer en una ruina (fase 8).
+- *Momento:* ninguno.
+- *Era y fase:* Bronce; 10. *Costo:* nada nuevo.
+
+**Ficha 17 · El tributo que se ve**.
+- *Vista:* la caravana del tributo (7b) llega con carga y sin trato.
+- *Mecánica:* el tributo de las ciudades propias y, desde la fase 9, el que se impone o se paga a un clan; pesa en la cuenta y en el apego.
+- *Reemplaza:* —.
+- *Historia:* el año del primer tributo.
+- *Momento:* la primera caravana del tributo.
+- *Era y fase:* Bronce; 7b y 9. *Costo:* nada nuevo.
+
+**Era del Hierro y los Reinos**
+
+**Ficha 18 · Disco con marca** (`moneda`).
+- *Vista:* monedas con el signo de la colonia en su alfabeto (ícono propio por partida); la ceca con su yunque; en la carta, el valor en monedas con su nombre en nuestra lengua.
+- *Mecánica:* la moneda sirve para tratar con cualquiera que la acepte (los clanes que confían en nosotros o que comercian mucho); los **mercaderes por su cuenta** de la 7b; salarios y precios en el mercado propio (fase 10); la **ley** de la moneda (cuánto metal lleva) es una decisión: menos metal, más monedas y riesgo de "Moneda liviana".
+- *Reemplaza:* el metal al peso, que sigue con los extraños.
+- *Historia:* la primera moneda tiene nombre; una moneda vieja de la colonia aparece en una ruina siglos después.
+- *Momento:* "Se acuña la primera moneda de la colonia".
+- *Era y fase:* Hierro; 10. *Costo:* un número más en el almacén.
+
+**Ficha 19 · Lo que se declara** (`peaje`).
+- *Vista:* un puesto de peaje en un puente, un vado o un túnel; la barra que se levanta; el cobrador.
+- *Mecánica:* los mercaderes que cruzan **declaran** el valor de lo que llevan y pagan una parte; la colonia puede **comprar al valor declarado** (así nadie miente mucho); cobrar de más deja agravios; un peaje en una ruta ajena puede ser causa de guerra.
+- *Reemplaza:* —.
+- *Historia:* "El peaje mentiroso"; la crónica anota el peaje más rico del año.
+- *Momento:* la primera carga comprada a lo declarado.
+- *Era y fase:* Hierro; 10. *Costo:* un objeto de casilla y un estado por ruta.
+
+**Ficha 20 · El mercado**.
+- *Vista:* puestos en una plaza de la ciudad; gente que compra y vende entre sí.
+- *Mecánica:* desde la moneda, los enanos tienen lo suyo (fase 7, propiedad) y compran adornos y comida mejor según su riqueza; los precios del mercado propio salen de la escasez de la ciudad (7b); se ve quién puede comprar qué.
+- *Reemplaza:* el reparto del almacén común, que sigue para lo básico.
+- *Historia:* los días de mercado; el mercader más rico.
+- *Momento:* el primer día de mercado.
+- *Era y fase:* Hierro; 10. *Costo:* resúmenes por persona en N0; N1 por tasa.
+
+**Ficha 21 · Moneda liviana**.
+- *Vista:* monedas recortadas en el ícono; la carta de Gresham.
+- *Mecánica:* riesgo de la ley de la moneda y de las ciudades que acuñan aparte; precios que suben; reacuñar cuesta.
+- *Reemplaza:* —.
+- *Historia:* suceso raro con su "¿Por qué?".
+- *Momento:* ninguno.
+- *Era y fase:* Hierro; 10 (motor de la 6d). *Costo:* nada nuevo.
+
+**Era de los Gremios**
+
+**Ficha 22 · Los del camino largo** (`gremio_mercante`).
+- *Vista:* la casa del gremio con su insignia; los mercaderes con su ropa.
+- *Mecánica:* el gremio es una **facción** (fase 7) con intereses: pide rutas seguras, peajes bajos y leyes a su favor; se ocupa solo de los tratos de rutina; si se lo ignora, se queja o se va a otra ciudad.
+- *Reemplaza:* la voz del trato única: hay varias voces.
+- *Historia:* sus jefes con biografía; sus disputas con el gremio de artesanos.
+- *Momento:* la primera reunión del gremio.
+- *Era y fase:* Gremios; 10. *Costo:* una facción más.
+
+**Ficha 23 · Palabra que paga** (`letra`).
+- *Vista:* un papel sellado en la ficha de la caravana en lugar de los cofres.
+- *Mecánica:* el valor viaja como promesa: se paga en otra ciudad propia o en una casa de tratos; un asalto ya no se lleva la plata; si quien firmó no paga, agravio y crisis de confianza.
+- *Reemplaza:* llevar metal en la caravana.
+- *Historia:* la primera letra no pagada.
+- *Momento:* ninguno.
+- *Era y fase:* Gremios; 10. *Costo:* nada nuevo.
+
+**Ficha 24 · Casa de tratos** (`casa_tratos`).
+- *Vista:* en el mapa del mundo, un ícono en la tierra de un clan; en la ciudad de ellos (si se va a mirar con una caravana), la casa.
+- *Mecánica:* gente nuestra vive allá: noticias rápidas, tratos todo el año, precios mejores, pero quedan expuestos si hay guerra (rehenes, fase 9).
+- *Reemplaza:* —.
+- *Historia:* los que viven allá derivan de lengua y cultura, como las ciudades hijas.
+- *Momento:* la primera casa abierta.
+- *Era y fase:* Gremios; 10. *Costo:* unos pocos nombrados en una ciudad ajena (N2).
+
+**Ficha 25 · La gran feria**.
+- *Vista:* la junta crecida: semanas de tiendas en una ciudad propia, con todos los clanes del círculo.
+- *Mecánica:* las ciudades propias se turnan; la que recibe gana apego y riqueza, y gasta comida; la ley del mercader (reglas del gremio) resuelve pleitos.
+- *Reemplaza:* la junta, que sigue en las aldeas.
+- *Historia:* cada feria con nombre; capítulos de la crónica.
+- *Momento:* la primera feria grande.
+- *Era y fase:* Gremios; 10. *Costo:* un hecho por año.
+
+### Encargo de dibujos
+
+- **Objetos de casilla:** piedra del trato (con marca), manta con bienes (4 variantes de categoría), tienda de forasteros (base con tinte de cultura), puesto (toldo), patio con corral, balanza con pesas, ceca con yunque, puesto de peaje con barra (2 estados), puesto de mercado, casa del gremio con insignia.
+- **Criaturas y poses:** forastero (ropa con tinte de su cultura; poses de ofrecer y de mostrar), la voz del trato (manos abiertas, pesar), cargador con fardo, hozador con alforjas, narria cargada (ya pedida para el carro: reusar).
+- **Íconos de 9 × 9:** las 16 categorías comerciales; vara partida; lingote de estaño con orejas; trozo de cobre cortado; moneda (dibujada con una runa generada de la lengua); letra sellada; candado (Nunca); tres caras de clan (contenta, seria, enojada); agravio (una grieta).
+- **Mapa del mundo:** ruta en tres grosores (senda, camino, calzada), ruta cortada con su causa (gota, hacha, copo), caravana en marcha (propia y ajena), ícono de junta y de casa de tratos, posada de camino.
+- **Tintes de estilo:** una paleta corta por familia de lengua para que lo ajeno se distinga en la mano (coordinar con la elaboración).
+
+### Qué cuesta en el teléfono
+
+- **Por clan:** confianza (2 B), cuenta (4 B), 4 agravios (8 B cada uno), hartazgo y escasez por 16 categorías (32 B), tabúes y gustos (4 B): menos de 100 bytes. Con 10 a 40 clanes, menos de 4 KB.
+- **Rutas:** hasta 64, de hasta 80 celdas: unos 10 KB; se calculan una vez y al cambiar una celda (crecida, camino nuevo).
+- **Caravanas en el mundo:** como mucho 8 a la vez (visitas, propias, de ciudades), una cuenta por hora de juego, como la 7b.
+- **Forasteros en el mapa local:** como mucho 6 (12 con el patio), sin necesidades ni trabajos, solo caminar y quedarse: menos de 0,005 ms por tick.
+- **Precios:** se calculan **solo al armar una propuesta** (una vez por visita o por caravana propia) sobre el resumen por categoría, nunca por tick: menos de 2 ms en el worker. La pasada de los clanes (escasez, hartazgo, flujos entre clanes) va en la de la estación que ya existe: 40 clanes × 16 categorías.
+- **Objetos:** el comercio no recorre objetos; el origen y el año van en el registro de cada objeto de la elaboración (4 bytes).
+- **Escala:** los 10 000 N1 no comercian (el comercio es de la colonia); las ciudades dormidas tratan con sus vecinos por tasas; los clanes son N2. **Meta:** menos de 0,01 ms por tick de media con 500 N0 + 10 000 N1, bloque de guardado `comercio` de menos de 8 KB, medido en `bench.html`.
+
+### En qué fase entra
+
+Propuesta: una fase **7c. Tratos (comercio)**, en tramos que siguen a lo que cada uno necesita.
+
+- **Tramo 0, ya (sin objetos):** reemplaza la carta de dos botones de `world/index.ts` por la **carta de trato** sobre lo que hoy existe (comida por cultivo cuando llegue la 6f, piedra, mena), con **"¿Por qué este precio?"**, la **voz del trato**, la **reserva mínima** y "para tratar", la **cuenta de favores**, el **hartazgo** y la **piedra del trato** con los forasteros que se ven acampar. Puede ir en paralelo con la 6a a la 6f: toca el mundo y el contenido, no el mapa ni los huertos. *Listo cuando:* un trato completo se hace en 3 toques o menos; ninguna cláusula de "¿Por qué?" es falsa (prueba que las vuelve a evaluar); en 20 semillas × 30 años con la estrategia normal el comercio no saca la comida por cabeza de 10 a 60 días al final del otoño (ECON-01); vender el mismo lote cinco veces a un clan en una estación paga la mitad o menos que la primera; y el costo cumple la meta.
+- **Tramo 1, con el primer tramo de la elaboración (objetos con valor):** valor por partes, gusto por cultura, escasez por región, tabúes que se aprenden, agravios, lista Nunca, depósito mudo, el objeto ajeno en la mano y su origen, hechos de la crónica. *Listo cuando:* en una partida de 30 años al menos un objeto comprado se ve en una mano con su origen en la ficha; ningún tabú conocido entra en una propuesta; y la lista Nunca no se rompe en 100 semillas.
+- **Tramo 2, con la 7b (caravanas y ciudades):** caravanas propias ("Los que van"), rutas en el mapa del mundo, la junta, la vara partida, la cuenta entre ciudades, el comercio entre clanes (N2) y la dependencia. *Listo cuando:* una ruta se corta por una causa del mundo y la carta lo dice; un clan que depende de la colonia la avisa de un peligro sin que nadie lo programe; y el costo sigue en la meta.
+- **Fase 9 (guerra):** ganas de guerra por agravios, codicia y dependencia; asaltos, embargos, peaje de guerra, la paz comprada. *Listo cuando:* en 20 partidas de 100 años, al menos una guerra nace de un agravio de comercio que la crónica cuenta.
+- **Fase 10 (eras 3 a 6):** balanza, estaño, patio de los forasteros, deuda en barro, moneda, peaje, mercado, gremio mercante, letra, casa de tratos, gran feria, hoja de precios.
+- **Fase 6d (sucesos raros):** las piezas de comercio de la tabla entran con el catálogo de cada era.
+
+### Lo primero que se puede implementar
+
+1. **La carta de trato con "¿Por qué este precio?"** sobre los recursos de hoy, con la voz del trato y la reserva mínima: cambia la única interacción de comercio que existe y la vuelve legible.
+2. **La cuenta de favores** junto a la confianza de hoy, y el pedido de lo que se debe: el primer trato que se recuerda.
+3. **La piedra del trato** y los forasteros que acampan a la vista: el primer paso del cimiento 19 para el comercio, sin esperar objetos.
+
+## Elaboración: lo que se hace con las manos
+
+Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desarrollamos todo un sistema de elaboración de distintos tipos, aparte de herramientas de diferentes tipos y calidades según lo que arme, suerte y nivel de habilidad, necesitamos que si se aprende sobre barro, que eso desbloquee que alguien arme los recipientes por ejemplo y cosas asi. Esto es re complejo. Necesitamos investigarlo, y que se puedan vender cosas asi también. Será largo y quiero ser super ambicioso"*. Decisión completa en `docs/decisiones.md` ("Elaboración", 2026-12-18) y cimiento 21. **El comercio y la venta los diseñó otro agente a la vez** ("Comercio: lo que se da, se cambia y se vende", cimiento 22): esta sección cumple su contrato ("Lo que el comercio necesita de la elaboración") en "Ganchos para el comercio" y no decide precios ni rutas. Los factores de valor por grado son los que el comercio propuso.
+
+### La idea en una frase
+
+**Cada cosa hecha tiene de qué, quién, cómo y por qué salió así.** Un objeto es una **forma** (vasija, hacha, abrigo, banco) hecha de un **material** que cambia lo que sirve, por unas **manos** que lo firman, con una **herramienta** y en un **lugar** que lo ayudan o lo estorban; su **calidad** sale de esas causas, con una suerte chica y acotada, y la tarjeta dice las dos que más pesaron y la que faltó. **Saber abre oficio**: aprender el barro hace que alguien se siente a hacer vasijas, y cada descubrimiento suma formas y quién puede hacerlas. **La colonia hace sola lo de todos los días** para llenar **reservas que se ven** en estantes; **el jugador decide lo trascendental** (el material raro, la pieza de prueba, la obra, qué se vende y qué se hereda); **los artesanos piden con cartas**. Lo común se cuenta en **pilas**; solo lo que tiene historia (de maestro, obra, la primera de su forma, la heredada) es una **pieza con nombre** en la lengua de la colonia y queda en la crónica.
+
+### Qué hay hoy en el código
+
+- `src/core/systems/stoneage.ts`: junto a una hoguera se tallan herramientas de piedra (`JOB_CARVE`, 2 de piedra o 1 de piedra y 1 de hueso) hasta tener una por cada `TOOLS_PER` enanos. Son **un número** (`tools`) más el desgaste de la que lleva cada colono (`toolDur`, un `Uint16Array` por colono). Quien excava o caza toma una: trabaja `TOOL_SPEED_PCT` % más rápido y acierta más; se gasta trabajando y al romperse sale "A {n} se le rompió la herramienta de piedra". Con "Piedra pulida" duran ×1,5. **No hay material, ni calidad, ni autor, ni forma**: todas son la misma herramienta.
+- `src/client/hand.ts` y `src/art/dwarf.ts`: la mano sale del trabajo, de si tiene herramienta y de lo que sabe la persona (`Hand`, 4 bits: 15 manos como mucho): pico de lasca o pulido, lanza de palo, de lasca o endurecida, arpón con o sin cuerda, espetón, martillo de tallar, cesto, haz, palo de cavar, a mano. Es la base de "lo que se ve" en la mano.
+- No hay almacén de objetos: la colonia tiene `Stock` (piedra, mineral, comida, en `sim.ts`) y el almacén de la Edad de Piedra (cuero, hueso, combustible, herramientas, raciones cocinadas). Ninguna vasija, cesto, ropa o mueble existe como cosa.
+- Arrebato creador (`src/content/events-era1.ts`, `events/effects.ts`): un artista de artesanía 4+ con imaginación alta pide 4 de mineral; si se le da, sale **una obra con nombre en la lengua** (`st.artifacts`: persona, día, nombre), y si no, la pierde. Una obra por vida, dos perdidas como mucho. Es el único objeto con autor y nombre.
+- `src/core/materials.ts`: 40 materiales por casilla (piedras, menas, tierras, plantas, comida) con dureza **de excavar**. No dicen nada de qué tal sirven para hacer cosas (la obsidiana corta, el granito pesa, la arcilla roja se moldea).
+- Habilidades: ocho oficios de 0 a 20 (`people/api.ts`; `artesania` reúne todo lo que se hace con las manos), con títulos en 5, 10, 15 y 20. El saber (`src/content/saber.ts`) tiene "Barro cocido" como **multiplicador invisible** (−40 % podrido) sin una sola vasija en el mapa, y "Cuerda trenzada" que solo abre otros saberes.
+
+### Qué funciona y qué frustra en otros juegos
+
+| Juego | Cómo lo hace (leído en sus wikis, salvo donde se dice) | Qué funciona | Qué frustra |
+| --- | --- | --- | --- |
+| Dwarf Fortress: calidad | Seis grados marcados en el nombre: sin marca, `-bien hecho-` (×1,1 de valor), `+fino+` (×1,2), `*superior*` (×1,33), `≡excepcional≡` (×1,5) y `☼magistral☼` (×2); el artefacto vale ×20. La calidad sale de la habilidad y los atributos de quien lo hace, de sus gustos por la cosa o el material, y la bajan los estados malos (hambre, sed, tristeza); un magistral tiene como mucho 1 en 3 de salir aunque el enano sea legendario. Cambia el filo de las armas (50 a 100 %), el acierto y la velocidad de minar del pico | La calidad se lee en el nombre; el filo y el pico mejoran de verdad; el arte del retrato muestra la ropa más adornada cuanto mejor es | Los símbolos (`≡`, `☼`, `«»`, `x`, `()`) son un idioma aparte que hay que aprender; las causas no se dicen |
+| Dwarf Fortress: valor y adorno | Valor = base de la forma × material × calidad + el valor de cada adorno. Los adornos (hueso, concha, gemas engastadas, tachas de metal, vidriado, tinte) tienen **su propia calidad**: un objeto tosco con adornos magistrales vale mucho. El vidriado de ceniza (+50) o de estaño (+100) vuelve **impermeable** la jarra de barro | Material, mano y adorno suman y se ven separados; el vidriado tiene un uso, no solo valor | No se puede elegir **qué** se adorna: el artesano toma lo más cercano (la wiki recomienda encerrar al enano con lo que se quiere adornar); el tipo de vidriado tampoco se elige |
+| Dwarf Fortress: obra y pérdida | Cada magistral es un hecho en Leyendas y su autor se vuelve personaje histórico; perder, fundir o que roben un magistral entristece a su autor, menos cuantos más haya hecho; los arrebatos de una vez en la vida dan artefactos con nombre | Lo hecho tiene autor y memoria; la pérdida duele en proporción | Las Leyendas se leen fuera del juego, en listas |
+| Dwarf Fortress: desgaste y órdenes | La ropa se gasta en tres pasos (`x`, `X`, `XX`) y desaparece. Las **órdenes de trabajo** tienen frecuencia, condiciones de objeto (cantidad, tipo, material, adjetivos) y dependencias entre órdenes | El desgaste se ve en el nombre; las órdenes con condición permiten automatizar | El menú de órdenes es un lenguaje de programación: "si hay menos de 10 barras de acero, hacer 2…". Cada objeto es una entidad: miles de vasos, piedras y prendas viejas hunden los cuadros por segundo en fortalezas grandes (de memoria) |
+| RimWorld: calidad | Siete grados (horrible, pobre, normal, buena, excelente, obra maestra, legendaria). Valor de mercado ×0,5, 0,75, 1, 1,25, 1,5, 2,5 y 5; deterioro ×2 a ×0,1; protección de la ropa ×0,6 a ×1,8. Se tira **una curva por habilidad**: con nivel 6 la media es "normal"; con nivel 20, 9,5 % de obra maestra y nunca legendaria. La legendaria solo sale con la **inspiración creativa** (sube dos grados la próxima pieza, dura 8 días, pide 3 en el oficio) o con un especialista de producción | La tabla de efectos por grado es clara y la inspiración es una alegría | Un maestro saca "normal" 1 de cada 40 veces sin saber por qué: azar sin causa. La riqueza del asentamiento agranda los asaltos (de memoria), así que fabricar bien castiga |
+| RimWorld: recetas y materiales | **Órdenes** (*bills*) por mesa: "hacer X veces", "hasta tener X", "para siempre", con radio de ingredientes, rango de habilidad y filtros; la pieza a medio hacer tiene autor y solo él la termina. Los **materiales** (*stuff*) por categoría (cuero, tela, madera, metal, piedra) cambian lo que da la cosa (la piedra arde menos, la cama de piedra es menos cómoda) | "Hasta tener X" es la mejor idea de la automatización; el material elegido cambia algo de verdad | Listas largas de órdenes en cada mesa, filtros dentro de filtros; "un colono parado frente a una mesa"; la ropa que se deteriora al aire y llena el depósito de harapos |
+| RimWorld: arte | Cada escultura trae un relato armado con un hecho pasado de la colonia y frases sueltas | La obra **cuenta la historia de su gente** | El relato no tiene consecuencia |
+| Vintage Story (Wikipedia) | Recrea técnicas reales: cocer en **horno de fosa**, juntar cobre nativo, forjar en el yunque; los moldes y la cerámica se hacen **colocando barro vóxel por vóxel** en el suelo | Enseña el oficio con las manos: se entiende por qué el horno de fosa rompe piezas | Hacer cada pieza a mano no cabe en una colonia de cientos ni en un pulgar |
+| Kenshi, Stonehearth, Going Medieval, Banished, Anno 1800 (de memoria: sus wikis no abren desde la red de la sesión) | Kenshi: el grado de un arma lo da el plano investigado y el banco, y la habilidad el tiempo. Stonehearth: oficios con niveles que abren recetas, órdenes "mantener N". Going Medieval: calidad por habilidad y órdenes "hasta N". Banished: herramientas de hierro que se gastan y sin herramienta se trabaja más lento. Anno: cadenas de producción sin calidad, que se leen de un vistazo | Banished: la falta de herramientas se nota y se entiende; Stonehearth: el oficio sube y abre cosas; Anno: la cadena se lee | Kenshi: la calidad la da un papel, no la mano; Stonehearth y Going Medieval: listas de recetas en la mesa; Anno: sin manos ni historia |
+
+**Lo que tomamos:** de Dwarf Fortress, que **la calidad se lea en la cosa**, que valor = forma × material × calidad + adorno, que el vidriado **sirva** (impermeable) y que lo magistral tenga **autor y memoria** y su pérdida duela; de RimWorld, la tabla de efectos por grado, "**hasta tener X**" como única forma de pedir, el material que cambia lo que da la cosa, la inspiración que sube grados y **el arte que cuenta la historia de la colonia**; de Banished, que la falta de herramientas **se vea y se entienda**; de Stonehearth, que el oficio crezca y abra formas; de Vintage Story, que los pasos sean los reales (fosa, horno, molde). **Lo que evitamos:** el azar sin causa (aquí la suerte mueve como mucho un grado y se dice), los símbolos que hay que aprender (aquí puntos y una palabra), los menús de órdenes con condiciones y las listas de recetas por mesa (aquí reservas con tres niveles y un encargo de tres toques), no poder elegir qué se adorna (aquí el encargo dice qué y para quién), los inventarios de miles de entidades (aquí pilas contadas), y que fabricar bien castigue en silencio (si la riqueza llama a alguien, se avisa con su causa).
+
+**La historia real da la profundidad** (Wikipedia, leída con curl; fuentes al final). Los **cestos** más viejos (Faiyum, de 10 000 a 12 000 años) son anteriores a las vasijas en esos lugares, porque el barro pesa y se rompe para quien camina: primero el cesto, después la vasija. La cerámica es anterior a la agricultura (figuras de Dolní Věstonice, unos 28 000 a. C.; vasijas en Jiangxi hacia el 18 000 a. C. y en el Japón Jōmon); la **cocción en fosa** no pasa de unos 1100 °C y da loza porosa; la **loza dura** de horno, a 1100–1200 °C, ya no deja pasar el agua, y el **vidriado de ceniza** de leña (China, Corea, Japón) funde la superficie porque la ceniza baja el punto de fusión. El **torno lento** se usaba hacia 3500 a. C. en el Cercano Oriente por pocos alfareros; el **rápido**, con volante de piedra pateado, llegó a mediados o fines del III milenio. Los **husos con tortera** más viejos tienen 12 000 años (Nahal Ein Gev II) y el **telar de pesas** es neolítico (cultura Starčevo). El **curtido** antiguo ablandaba la piel en orina o la dejaba pudrir meses, la "rendía" con estiércol, y era un oficio tan hediondo que las curtidurías se mandaban a las afueras, con los pobres. El **enmangue** atado con fibras se afloja con el uso y la humedad; con resina o cola es firme y absorbe el golpe. Plinio atribuye el **tonel** de duelas y aros a los galos de los Alpes; los vikingos de Jórvík torneaban madera con **torno de pértiga**. El **vidrio soplado** nace a mediados del siglo I a. C., y los vidrieros de Murano, en Venecia, hicieron famoso su cristal soplado en molde. La **terra sigillata** romana se llama así por el **sello del alfarero** en el fondo de la vasija; las **marcas de cantero** se registraban (Escocia, 1598); la **marca de ley** en la plata (desde el siglo IV; estatuto de los orfebres de París, 1260) es la protección del comprador más vieja de Europa. La **obra maestra** era al principio la pieza que un aprendiz u oficial presentaba para entrar como maestro al gremio, que **se la quedaba**; el aprendiz trabajaba de 2 a 7 años o más por comida, techo y enseñanza; el **oficial** (*journeyman*, de *journée*, "jornada") cobraba por día y a veces andaba tres años de taller en taller; los gremios tenían monopolio local y había gremios con maestras mujeres (en Ruán, en 7 de 112 desde el siglo XIII). El **kintsugi** japonés arregla la loza rota con laca y oro y trata la rotura **como parte de la historia del objeto**. Las **leyes suntuarias** decían quién podía llevar qué color o metal (el borde púrpura en Grecia y Roma).
+
+### Las reglas
+
+1. **El objeto es forma × material × manos.** Una **forma** es un dato (como un descubrimiento): su familia, qué materiales acepta (por clase), cuánto trabajo pide, qué herramienta y qué lugar la ayudan, qué oficio la hace, qué saber la abre y qué hace la cosa (el **uso**: cava, guarda, abriga, adorna, corta, rueda). No hay recetas sueltas: cada forma es una línea de datos en `src/content/formas.ts` (propuesta) y el motor la lee.
+2. **Siete familias.** **Herramientas** (lo que se lleva en la mano para trabajar), **recipientes** (lo que guarda y lleva: cesto, odre, vasija, tinaja, tonel, botella), **ropa** (abrigo, calzado, delantal, tela), **muebles** (banco, mesa, arcón, cama, estante: lo que hace un cuarto), **armas y armaduras**, **adornos** (cuentas, collares, tallas, broches) y **máquinas y piezas** (rueda, eje, fuelle, muela, torno, telar: lo que se pone en el mapa como obra). Los **intermedios** (cuerda, cuero, hilo, tela en pieza, tabla, lingote, vidrio en bruto) tienen material pero **no calidad**: se cuentan y se gastan, como en Dwarf Fortress las barras y los bloques.
+3. **Materiales con propiedades que importan.** Cada material de objeto tiene seis números chicos (0 a 3) que la forma lee, y una frase: **filo** (corta y cava), **tenacidad** (no se raja con el golpe), **peso** (cansa al llevar, frena la narria), **cierre** (guarda líquido o no), **fuego** (aguanta el calor del horno o de la fragua) y **lujo** (lo que se admira y se paga). Ejemplos: la **obsidiana** tiene filo 3 y tenacidad 0 (corta mejor que nada y se quiebra); el **pedernal**, filo 2 y tenacidad 1; el **hueso**, filo 1, tenacidad 2, liviano; el **granito** sirve para muela y banco (peso 3), no para filo; la **arcilla roja** cocida en fosa tiene cierre 1 (rezuma) y vidriada 3; el **cuero crudo** se pudre con humedad y el **curtido** no; el **cobre** es blando (filo 1) y se repara refundiendo; el **bronce** tiene filo 2 y tenacidad 2; el **hierro** de forja, filo 2 y tenacidad 3; el **acero** templado, filo 3 y tenacidad 3; el **ámbar**, la **plata** y el **mármol veteado**, lujo 3. Los materiales de objeto se mapean a los `Mat` del mapa cuando vienen de él (la arcilla roja, la obsidiana, el ámbar que se pica), así que **el lugar decide qué oficios florecen** (cimiento 9): sin arcilla en el mapa, la colonia es de cestos, odres y madera hasta que llegue barro por caravana o se encuentre una veta; con obsidiana, sus lascas son las mejores de la región.
+4. **Seis grados de calidad, con una palabra y puntos.** **Tosco**, **común**, **bueno**, **fino**, **de maestro** y **obra** (única, con nombre). En la interfaz: tosco lleva una raya quebrada, común nada, bueno un punto, fino dos, de maestro tres, y la obra un rombo con su nombre; en el sprite, fino tiene un píxel de brillo, de maestro un borde claro y la obra un resplandor suave. Ningún símbolo que haya que aprender aparte: la palabra está siempre en la tarjeta.
+
+   | Grado | Valor (gancho del comercio) | Dura | Lo que hace su uso | Quién lo admira |
+   | --- | --- | --- | --- | --- |
+   | Tosco | ×0,6 | ×0,6 | −10 % | Nadie; "Usa una herramienta tosca" (pensamiento chico malo en quien la lleva si es del oficio) |
+   | Común | ×1 | ×1 | — | — |
+   | Bueno | ×1,5 | ×1,3 | +5 % | — |
+   | Fino | ×2,5 | ×1,6 | +10 % | Quien la lleva, si la usa en su oficio ("Trabaja con un hacha fina", chico bueno) |
+   | De maestro | ×4 | ×2 | +20 % | Quien la lleva y quien la ve en un cuarto (sube el tramo del cuarto, 6a) |
+   | Obra | No se vende (lista "Nunca" del comercio); renombre | ×3 | +30 % | Toda la colonia (ya hoy: "Vio la obra de {n}") |
+
+   "Lo que hace su uso" es la consecuencia de algo que se ve (regla 2 de "Descubrimientos que se ven"): cava más rápido el pico fino, guarda más tiempo la vasija buena, abriga más el abrigo de maestro, rinde más la muela de maestro.
+5. **La calidad tiene causa, y la suerte es chica.** Al terminar una pieza se suman **puntos de mano**: el **nivel** del oficio (0 a 20); la **herramienta** con que se hace (sin ella −4, tosca −2, común 0, buena +1, fina +2, de maestro o mejor +3: **un buen martillo hace buenas piezas**, como la cadena de Dwarf Fortress); el **lugar** (al aire o donde se pueda −2, rincón de su oficio 0, taller con lo suyo +1, taller con banco, luz y el material a mano +2); el **material** (malo para la forma −3, como barro con piedras o madera verde; común 0; escogido +2); el **ánimo** (de −3 en crisis o agotado a +2 contento); la **costumbre** (piezas de esa familia hechas en la vida: +1 desde 20, +2 desde 60, +3 desde 150); el **gusto** (le gusta la forma o el material: +1, como en Dwarf Fortress); y la **suerte**: dos tiradas de 0 a 2 menos 2, o sea de −2 a +2, y ±2 sale 1 de cada 9 veces. Grado: hasta 2, tosco; de 3 a 8, común; de 9 a 13, bueno; de 14 a 18, fino; desde 19, de maestro, **si el nivel es al menos 12** (si no, queda en fino y la tarjeta dice "le falta oficio para más"). La **obra** no sale de esta cuenta: sale del arrebato creador (ya existe) o de la mano encendida sobre una pieza de maestro (regla 6). Así, un nivel 5 en un rincón hace común casi siempre; un nivel 12 con herramienta buena y taller hace fino la mitad de las veces; un maestro de 20 con herramienta fina, taller completo y material escogido hace de maestro casi siempre. **La calidad alta se busca y se consigue**, no se ruega al dado, y cuesta: la pieza que apunta a maestro tarda la mitad más (el encargo "lo mejor que se pueda").
+   - **Por qué salió así:** la tarjeta de cada pieza dice en una línea **las dos causas que más sumaron y la que más restó**: "Fino: las manos de Hilda (nivel 13) y su torno bueno. Le restó: barro con piedras." Si la suerte movió el grado, lo dice: "Salió buena de casualidad" o "Se le rajó un poco al secar: quedó común". Así cada grado se puede mejorar sabiendo qué tocar (la condición que falta, como en "Huertos vivos").
+6. **Mano encendida y arrebato.** Quien lleva **tres días con ánimo alto** y trabaja en su oficio puede tener la **mano encendida** (como la inspiración de RimWorld, pero con causa dicha y sin azar de golpe: la probabilidad por día sube con el ánimo y con la costumbre): una chispa en la mano y un pensamiento ("Tiene la mano encendida"); sus próximas **tres piezas** suman +3, y una pieza que llegue a "de maestro" con la mano encendida se vuelve **obra** con nombre. El **arrebato creador** sigue como está (pide materiales concretos, una obra por vida o la locura), y ahora pide **el material de su oficio** que la colonia tenga (barro bueno, bronce, ámbar) en vez de mineral genérico, y la obra es **una forma de su familia** (la alfarera hace una vasija; el carpintero, un arcón), con su material y su uso.
+7. **Desgaste que se ve y se repara.** Lo que se usa se gasta (herramientas al trabajar, ropa al llevarla, muebles muy despacio, recipientes casi nada salvo **romperse**: temblor, derrumbe, un niño, el horno). El desgaste tiene **cuatro tramos** que se ven en la ficha y en la mano: **nuevo, usado, gastado** (aviso amarillo en la ficha) y **por romperse** (aviso, cimiento 16, y la colonia pone sola el trabajo de reparar o reponer). **Reparar** es un trabajo de su oficio en su taller: devuelve la mayor parte del desgaste por un cuarto del material, y **cada arreglo baja el máximo un poco** y se ve (una vuelta de cuerda en el mango, una grapa en la vasija). Lo que se rompe deja **resto**: el metal es chatarra que se **refunde**; la vasija rota es **tiesto** que, molido, se vuelve **chamota** y mejora el barro nuevo (material escogido); la madera es leña; el cuero, remiendos. Las piezas con nombre se reparan primero y su rotura es un hecho. Si se pierde el saber, las cosas quedan y **se gastan sin que nadie sepa repararlas** (regla 6 de "Descubrimientos que se ven"): la barra de desgaste baja en toda la colonia y la tarjeta lo dice.
+8. **La pieza con nombre.** Lo común es una pila sin historia. Se vuelve **pieza con nombre** (individual, con su ficha) lo que es **de maestro u obra**, la **primera de su forma** en la colonia (regla 7a de "Descubrimientos que se ven": "el Primer Horno", "la Primera Vasija"), la **pieza de prueba** de un maestro, lo **heredado** dos veces, y lo que fue **protagonista de un suceso** (el hacha que mató al oso, la vasija que guardó la semilla del año del hambre). Tiene: nombre en la lengua (la gramática "obra" que ya existe) con su traducción, **marca del autor**, año, lugar (taller y ciudad), material, estilo, **dueños** (los cuatro últimos) y sus **hechos** en la crónica (hecha, heredada, rota, reparada, perdida, robada, vendida, recuperada). Las **tallas y adornos con nombre representan un hecho real** de la crónica (como el arte de RimWorld, pero con consecuencia): "Una talla de hueso: Orla y el oso pardo del año 19". Perder una pieza con nombre entristece a su autor y a su dueño, menos si el autor hizo muchas (como en Dwarf Fortress); la herencia la pasa a un hijo o a un aprendiz y se ve en su mano.
+9. **La firma y el estilo.** Desde "La marca del que hace" (E9), cada artesano de nivel 5 o más tiene una **marca** propia (un glifo de 5 × 5 generado de su nombre en la lengua, como las marcas de cantero) que va en el fondo de cada pieza buena o mejor; los aprendices firman con la **marca del taller**. Cada cultura (cada lengua de `idioma/`) tiene un **estilo** generado de su semilla: un motivo (espiral, zigzag, puntos, ondas, rombos o cuerda), un color preferido y una forma de asa o de pie. El estilo va en cada pila y cada pieza (qué cultura, con el mismo id que la lengua y el comercio), se ve en el sprite de las vasijas, la ropa y los adornos, **deriva** con la lengua en las ciudades hijas (7b) y queda en las ruinas: los **tiestos** de una ruina dicen quién vivió ahí y son exposición para recordar sus saberes.
+10. **Saber abre oficio.** Un descubrimiento abre **formas** (sus claves de `unlocks`) y dice **quién puede hacerlas**: el portador del saber con el oficio y el nivel de la forma. Así, al aprenderse el barro, la persona que lo sabe y tiene artesanía 2 empieza a hacer vasijas sola cuando la despensa las pide (el momento de la primera vez sale con la primera vasija cocida); los que no lo saben no pueden aunque tengan oficio. Sin portador no se hacen formas nuevas, pero se usan las que hay (regla 6 de "Descubrimientos que se ven"). La tabla "Qué abre cada saber" lo dice para todos.
+11. **La costumbre hace al oficio.** Las ocho habilidades no cambian (`artesania` sigue siendo una): lo que distingue a la alfarera del cestero es su **costumbre**, un contador de piezas hechas por familia y por persona (un byte por familia), que suma puntos de mano (regla 5), elige quién hace qué (la colonia da el barro a quien más costumbre tiene) y le da **título** en la ficha ("alfarera" desde 60 vasijas, "maestra alfarera" con la pieza de prueba). Es barato (7 bytes por persona) y da especialistas sin multiplicar habilidades.
+12. **Se aprende en el taller.** (a) **Practicando**, como hoy. (b) **Junto a alguien mejor**: quien trabaja en el mismo taller que alguien de 5 o más niveles por encima gana experiencia ×1,5 y el de arriba trabaja un poco más lento (enseña); se ve: el aprendiz mira con la pose de ayudar. (c) El modo **"taller"** de enseñar un saber (ya propuesto en "Eras futuras"): quien trabaja tres jornadas junto a un portador lo aprende. (d) Con "Manos junto a manos" (E10), el **aprendiz** formal: una carta o la colonia sola asignan un joven a un maestro (asignar acelera: cimiento 14); hace las piezas toscas y comunes de la reserva con la marca del taller, y los **niños** de los artesanos juegan a hacer (vasijitas de barro, cestitos) y empiezan con +2 de costumbre. (e) Con "Pieza de prueba" (E17), la **pieza de maestría**: quien llega a nivel 12 y 60 de costumbre pide hacer su pieza; el jugador decide si le da el material bueno; si sale fina o mejor, gana el título de **maestro** (enseña su oficio a dos aprendices a la vez, sube su lugar en la sociedad de la fase 7) y la pieza **queda en el taller** con su nombre, como en los gremios; si no, lo vuelve a intentar al año. (f) Desde los Gremios, **secretos** (el modo "secreto" ya propuesto): el gremio solo enseña a los suyos.
+13. **Lo de todos los días lo hacen solos: reservas que se ven.** Cada familia tiene una **reserva**: cuánto hace falta, calculado de lo que la colonia necesita y medible (una herramienta por trabajador de cada oficio más una de repuesto cada cinco; vasijas por la comida y la semilla guardadas más una de cada diez por roturas; un cesto por recolector y granjero; un abrigo por persona donde hace frío; las camas, mesas y bancos que piden los cuartos de la 6a). La reserva **se ve**: el **estante del taller** se llena de sprites en cinco niveles y la tarjeta dice "Vasijas: 14 de 20 (la despensa pide 20 para la cosecha)". Los artesanos llenan la reserva solos, con el material común que haya, por orden de lo que más falta, en ratos de su oficio. El jugador ajusta cada reserva con **un toque y tres niveles**: **poco** (lo justo menos un margen: más manos para otra cosa), **lo justo**, **de sobra** (la mitad más: lo que sobra es **bien de caravana** para el comercio). Nada más que eso para lo cotidiano.
+14. **Lo raro no se gasta solo.** La colonia nunca usa sola un material marcado como **raro** (plata, ámbar, cuarzo, mármol veteado, vidrio, y el bronce o el hierro mientras sean escasos: el lugar decide) ni deshace una pieza con nombre. Eso pide **encargo** o **carta**.
+15. **Lo trascendental lo decides tú; los artesanos piden.** Decide el jugador: usar material raro, la pieza de prueba, armar a todos (fase 9), fundir o vender una pieza con nombre, dar a quién la herencia sin heredero, el material del arrebato. **Encargo** (tres toques, regla de "Con el dedo"): qué forma, de qué material y para quién; como mucho **tres encargos abiertos** por ciudad (no hay lista de órdenes). Los artesanos **sugieren con cartas** (cimiento 13, forma de la 6a: quién, por qué con una necesidad medida, dónde; Aceptar, Mover o Rechazar): "Hilda pide vidriar la despensa (el aceite se filtra: 3 vasijas perdidas esta luna)", "Bruni pide un banco de trabajo (sus piezas salen comunes por trabajar en el suelo)", "La curtiduría huele hasta el comedor: ¿llevarla afuera?", "Erza quiere usar el ámbar para el collar de su boda".
+16. **Lo nuevo se ve (cimiento 19).** Cada forma nueva tiene su sprite (en la mano, en el cuerpo, en el estante o en el mapa) con **tinte de su material** (el de `src/art/materials.ts`, que hoy tiñe las casillas por `Mat`, ampliado a los materiales de objeto: hueso, cuero, cobre, bronce, hierro, vidrio) y **brillo de su calidad**; cada taller nuevo es un objeto de casilla con su pose de trabajo; la primera pieza de cada forma nueva tiene su momento corto ("{n} saca del fuego la primera vasija de la colonia"), como mucho uno por día. **Una captura dice qué sabe hacer la colonia y qué tan bien**: picos de bronce con brillo, abrigos teñidos, estantes llenos de vasijas vidriadas con el motivo de la cultura.
+17. **Escala: pilas, no millones de cosas.** Ver "Qué cuesta en el teléfono". Lo común son **pilas contadas**; lo que alguien lleva es un hueco por persona; solo lo que tiene historia es individual.
+
+### Con el dedo
+
+- **Ver lo que hay:** la pestaña **Hecho a mano** del almacén: siete filas (una por familia) con su ícono, cuántas hay, una barra chica de calidades (cinco tramos de color con sus puntos) y la reserva ("14 de 20") con su ajuste de tres niveles en un chip. Tocar una fila abre sus formas con su cuenta (diez filas como mucho) y, arriba, las **piezas con nombre** de esa familia. Nada de recetas: las formas se ven como lo que hay, no como lo que se puede pedir.
+- **La tarjeta del taller** (tocar el taller en el mapa): tres líneas: qué hace ahora y quién (ícono de la forma y su cara), la reserva que alimenta (barra) y **lo que le falta para hacer mejor** ("Le falta: banco de trabajo", "Le falta: barro escogido", "Le falta: luz"), como la condición que falta del huerto. Y un botón: **Encargar**.
+- **Encargar en tres toques:** (1) una grilla de **ocho íconos como mucho**: las formas que ese taller sabe hacer ahora, ordenadas por lo que más falta; (2) el material, solo si hay más de uno, en **cuatro chips** con el común ya marcado (los raros con un candado abierto); (3) **para quién** (nadie, o una cara) y **cómo**: "rápido" o "lo mejor que se pueda". Desde la ficha de una persona, "Encargarle" hace lo mismo con esa mano. El encargo sale en Pendientes con quién lo hace y cuándo termina.
+- **La pieza:** tocarla (en la mano de alguien, en el estante, en un cuarto) abre su tarjeta: forma, material, grado con su porqué, desgaste, autor con su marca, año, dueños y hechos; si tiene nombre, el nombre en la lengua con su traducción y "Ver en la crónica".
+- **La ficha de la persona:** "Lleva: hacha de bronce, fina, de Orla, año 12 (gastada)"; su **costumbre** como títulos ("alfarera", "cestero") y su marca.
+- **La lente de oficios** (como la lente de cuartos): colorea los talleres por lo que les falta (verde completo, ocre le falta algo, gris sin artesano).
+- Objetivos de 44 px; textos de carta dentro de sus límites (título 31, texto 120).
+
+### Qué abre cada saber
+
+Las formas nuevas van como claves de `unlocks` (texto propio). "Quién" es el oficio y el nivel mínimo de la forma; el portador del saber hace falta siempre.
+
+| Saber (id) | Era | Formas y lugares que abre | Quién | Lo que cambia |
+| --- | --- | --- | --- | --- |
+| Lasca y filo (`piedra_tallada`, existe) | Piedra Viva | Lasca de cortar, raspador, pico de lasca, punta; rincón de tallado (6a) | artesanía 0 | Las herramientas de hoy pasan a tener material (pedernal, obsidiana, piedra común, hueso), calidad y autor |
+| Rastro y lanza (`caza`, existe) | Piedra Viva | Lanza de palo, lanza de lasca | artesanía 0 o combate 2 | Las lanzas son herramientas con desgaste que se pierden en la caza |
+| Ojo para los hongos (`recoleccion`, existe) | Piedra Viva | Cesto de mano (trenzado simple) | artesanía 0 | El recolector con cesto junta el doble que a mano |
+| Ojo en el hueso (`aguja_hueso`, E1) | Piedra Viva | Aguja, punzón; **ropa de piel cosida** | artesanía 1 | La ropa existe: abriga del frío del lugar |
+| Piel que no se pudre (`piel_raspada`, E2) | Piedra Viva | Cuero crudo (intermedio), odre, bolsa | artesanía 1 | El cuero que hoy es un número se vuelve material |
+| Barro cocido (`barro`, existe) | Asentamiento | Vasija a mano, cuenco, urna, **fosa de cocción** | artesanía 2 | El −40 % de lo podrido pasa a ser consecuencia de vasijas que se ven y se rompen |
+| Piedra pulida (`piedra_pulida`, existe) | Asentamiento | Hacha y azuela pulidas, muela de mano, banco de piedra | artesanía 4 | Las herramientas pulidas son otro material (más duras), no un ×1,5 |
+| Cuerda trenzada (`trenzado`, existe) | Asentamiento | Cuerda (intermedio), red, lazo, cortina | artesanía 1 | La cuerda se gasta y se repone; ata los mangos |
+| Mango con resina (`mango_resina`, E3) | Asentamiento | Mango firme en toda herramienta | artesanía 2 | Las herramientas no se sueltan con la humedad |
+| Mimbre que guarda (`cesteria`, E4) | Asentamiento | Cesto de cosecha, canasto de despensa, nasa (6b), escudo de mimbre | artesanía 1 | Primer recipiente liviano; la cosecha va más rápido |
+| Corteza que cura (`curtido`, E5) | Asentamiento | Cuero curtido, calzado, delantal, **curtiduría** | artesanía 3 | Cuero que no se pudre; el oficio hediondo pide lugar |
+| Piedra que gira (`huso`, E6) | Asentamiento | Hilo (intermedio), tortera | artesanía 2 | Abre el tejido |
+| Hilos colgados (`telar`, E7) | Asentamiento | Tela, ropa de tela, manta; **telar de pesas** (máquina) | artesanía 4 | Ropa liviana para lo caliente; mantas para las camas |
+| Madera que encaja (`carpinteria`, E8) | Asentamiento | Mesa, banco, arcón, cama de madera, estante, **banco de trabajo** | construcción 4 | Los cuartos de la 6a tienen muebles; los talleres, banco |
+| La marca del que hace (`marca_autor`, E9) | Asentamiento | Marca del autor y del taller | artesanía 5 | Las piezas se firman; el origen viaja con ellas |
+| Manos junto a manos (`taller_aprendiz`, E10) | Asentamiento | Aprendiz formal; niños que juegan a hacer | social 3 o artesanía 8 | Enseñar en el taller se vuelve decisión |
+| Disco que gira (`torno`, B1, existe en propuesta) | Bronce | Vasija torneada, tinaja, cántaro | artesanía 4 | Vasijas parejas y el doble de rápido; nace la alfarera |
+| Horno de barro (`horno`, existe) | Asentamiento | Cocer en horno en vez de fosa | artesanía 3 | Menos piezas rotas al cocer; más cierre |
+| Cobre a golpes, Piedra que sangra, Cobre casado (`cobre_frio`, `fundicion`, `bronce`) | Bronce | Adornos de cobre; herramientas, armas y piezas de cobre y de bronce; molde | artesanía 3 a 8 | Las herramientas de metal se refunden al gastarse |
+| Barro que no bebe (`vidriado`, E11) | Bronce | Vasija y cántaro vidriados | artesanía 6 | Guarda líquidos: aceite, salmuera, conservas |
+| Arco que gira (`torno_arco`, E12) | Bronce | Cuenco y plato de madera torneados, ejes y husos parejos, patas de mueble | construcción 6 | Madera pareja; piezas de máquina mejores |
+| Raíz que tiñe (`tinte`, E13) | Bronce | Tinte (intermedio): ropa y tela de color | artesanía 5 | El color dice de quién y de dónde |
+| Arena que llora (`cuentas_vidrio`, E14) | Bronce | Cuentas de vidrio, vidrio en bruto | artesanía 7 | Primer lujo hecho de arena: bien de caravana |
+| Esponja de hierro, Golpe que limpia, Agua que endurece (`hierro`, `forja`, `temple`) | Hierro | Herramientas, armas y armaduras de hierro y de acero; **tenazas**, clavos, aros | artesanía 8 a 12 | El herrero repara sin refundir |
+| Duelas y aros (`tonel`, E15) | Hierro | Tonel, cubo, tina | construcción 8 | Conservas y agua a granel, carga de carro |
+| Aliento que da forma (`soplado`, E16) | Hierro | Botella, vaso, vidrio de lámpara | artesanía 10 | Vidrio que guarda y alumbra |
+| Pieza de prueba (`pieza_prueba`, E17) | Hierro | Título de maestro por la pieza | — | Los maestros se forman y se nombran |
+| Sello de ley (`sello_gremio`, E18) | Gremios | Sello del gremio en lo que sale | social 10 | Lo sellado vale más afuera; se puede falsificar |
+| Barro que suena (`gres`, E19) | Gremios | Loza dura sin vidriar, vajilla fina | artesanía 12 | Recipientes que no se rompen al primer golpe |
+| Costura que brilla (`remiendo_oro`, E20) | Gremios | Remiendo lucido de una pieza rota | artesanía 12 | Lo roto y arreglado vale más que nuevo |
+| Cien iguales (`calibre`, E21) | Pólvora | Piezas en serie con calibre y plantilla | artesanía 14 | Calidad pareja y piezas que se cambian entre sí |
+| Taller de ejes (`taller_ejes`, E22) | Vapor | Taller movido por la fuerza | artesanía 14 o construcción 14 | Mucho y parejo; la mano de maestro se vuelve lujo |
+
+### Comida, huertos y agua
+
+- **Recipientes y comida.** La comida guardada **está en algo**: en cesto (grano seco, se moja), en vasija tapada (las alimañas no llegan, se pudre menos: el −40 % de hoy pasa a ser de las vasijas que se ven), en vasija vidriada (líquidos: aceite, salmuera, encurtidos), en tinaja (fermentar bebida, regla de la fase de la comida) y en tonel (conservas a granel y carga de carro). Cada vasija guarda unas 10 raciones: la despensa pide vasijas por lo que guarda, y la reserva lo dice. Una vasija rota pierde su contenido en parte (el temblor deja un charco de grano). **Conservas** nuevas (salazón en tinaja, encurtido en vidriado) **piden su recipiente** y sal (de la roca o de caravana †): son comida de viaje para las expediciones de la 7b y para el invierno.
+- **Huertos (cimiento 20).** El granjero lleva **azada** y **hoz** (de lasca, de piedra pulida, de bronce, de hierro): la calidad y el desgaste de su herramienta entran en la condición **cuidado** del bancal (con herramienta tosca o rota el cuidado baja a "justo" y la tarjeta lo dice); el **cesto de cosecha** acelera la siega; la **semilla en vasija sellada** no se enmohece ni la comen las alimañas (riesgo menor en el semillero); el espantajo pide cuerda y tela vieja (lo raído sirve).
+- **Agua (6b).** El **cántaro** lleva agua a lo hondo (vasija en la cabeza, ya en la ficha de Barro cocido), el **odre** la lleva de viaje, el **cubo con cuerda** saca agua del pozo más rápido, y desde el Hierro los **caños de barro cocido** llevan agua por las galerías. La rueda, la muela, el fuelle y los engranajes de madera de los molinos son **máquinas y piezas** con calidad y desgaste: una rueda de agua de maestro se rompe menos en la crecida.
+- **Frío y calor (`clima.ts`).** La ropa abriga según su forma, su material y su calidad: en la tundra, sin abrigos de piel, el frío pesa (con aviso antes del invierno: "Faltan 6 abrigos para el invierno"); la ropa raída da pensamiento malo y abriga menos.
+
+### Ganchos para el comercio
+
+Cumple punto por punto el contrato de "Lo que el comercio necesita de la elaboración" (sección "Comercio"), que decide precios, gustos, rutas y monedas:
+1. **Por pila o pieza:** forma; **categoría comercial** (cada forma dice la suya entre las 16 del comercio: herramientas → herramientas; recipientes → vasijas (y los toneles, cestos y odres también); ropa y cuero → pieles y cuero o cuerda y tejido; armas y armaduras → armas; adornos y piezas con nombre → adornos y obras; los intermedios → metal, cuerda y tejido, pieles y cuero o piedra de filo); **material**; **calidad** (los seis grados, ordenados; sus factores de valor son los del comercio: tosco ×0,6, común ×1, bueno ×1,5, fino ×2,5, de maestro ×4, y la obra no se vende); **autor** (`PersonId` o −1 para lo de la pila) y si es **pieza con nombre** u obra; **estilo** (id de cultura igual que la lengua: 0 la colonia, `clan.id + 1` cada clan); **origen** (ciudad propia o clan) y **año**; **trabajo** (las horas de oficio de su forma, un dato de `formas.ts`, más la mitad si se hizo "lo mejor que se pueda"); **cargas** (el peso de su material por la forma); y **estado** (el tramo de desgaste).
+2. **Resumen por categoría en el almacén** (cuántos, valor sumado sin el gusto del comprador, mejor calidad), que se suma y se resta al crear, gastar, romper o mover una pila, sin recorrer objetos.
+3. **Lo ajeno sirve de insumo:** un lingote, una piel o una cuerda comprados entran a la pila de su clase con su estilo y se gastan como los propios; una herramienta ajena se usa hasta que se gasta, y si la colonia no sabe hacerla **nadie sabe repararla** (regla 6 de "Descubrimientos que se ven"): estudiarla es exposición para el saber. **Ver un estilo ajeno** suma a la costumbre del artesano que lo mira y puede cambiar el motivo de su próxima pieza ("copió la boca ancha de las vasijas de los Peñahonda").
+4. **Las marcas "Nunca"** (reliquia, obra, pieza heredada, la vasija de la última semilla) son un bit de la pieza con nombre, que ningún sistema salta.
+5. **Lo que sobra:** la reserva "de sobra" (regla 13) aparta su excedente como **bien de caravana** sobre la reserva justa: es lo que la colonia ofrece sola.
+6. **La fama:** cuántas piezas con nombre de un autor andan fuera de la colonia y cuántas tiene en la crónica; el comercio la usa para el renombre.
+7. **La pieza vendida sigue en la crónica**: puede volver siglos después en una caravana o en una ruina ("el arcón de Orla, que se vendió el año 30, vuelve en la carreta de un clan del río").
+8. **Sello de ley** (E18): lo sellado se cree sin mirar; lo falsificado es un suceso.
+
+### Sucesos raros (6d)
+
+Los arma el motor de la 6d (causa × lugar × persona × objeto × desenlace) con objetos reales de la elaboración. Ejemplos:
+- **"La hornada que cantó"**: barro con aire mal amasado (material común, alfarera apurada) + horno lleno → las piezas revientan con un estampido; el que estaba cerca se quema. Aviso antes si la alfarera es de costumbre baja: "La tanda va muy llena".
+- **"El hacha que volvió del río"**: una pieza con nombre perdida en una crecida aparece años después en la nasa de un pescador; el nieto de la dueña la reconoce por la marca.
+- **"El aprendiz que firmó con la marca del maestro"**: pieza fina con la marca ajena; el maestro elige perdonar, echar o adoptar.
+- **"La curtiduría y la boda"**: el hedor sube al comedor el día de una fiesta (ubicación y viento de la 6b).
+- **"La vasija del año del hambre"**: una vasija sellada olvidada en la despensa honda guarda semilla buena después de una peste: se vuelve pieza con nombre y objeto de rito.
+- **"El sello falso"** (Gremios): lo sellado de otra ciudad resulta falso; la crónica recuerda al falsificador.
+- **"El vidriado que enferma"** (Gremios, con el vidriado de plomo †): quien come de cierta vajilla enferma de a poco; la causa la descubre un curandero (saber nuevo de la fase de medicina).
+- **"La talla que contó lo que no se decía"**: un adorno con nombre representa un hecho que alguien quería olvidar (una muerte en una pelea): rencor o perdón.
+
+### Varias ciudades (7b)
+
+Cada ciudad tiene **sus pilas, sus reservas y sus talleres**. El lugar hace especialidades sin que nadie las programe: la ciudad con arcilla será de alfareras; la de la mena, de herreros; la del bosque, de carpinteros. Los **envíos** mueven pilas (una carga = hasta N piezas de una pila). Las ciudades dormidas **producen por tasa**: talleres × manos × reserva, con la calidad como **reparto esperado** por grado (acumuladores enteros por grado, sin tiradas por pieza), y despiertan con sus estantes llenos a ese nivel. El **estilo deriva** con la lengua de cada ciudad hija, así que en cien años las vasijas de la hija ya se ven distintas de las de la madre. Las piezas con nombre viajan con su dueño.
+
+### Por era
+
+| Era | Familias y formas nuevas | Materiales | Talleres y lugares | Lo que se ve |
+| --- | --- | --- | --- | --- |
+| 1 · Piedra Viva | Lascas, raspador, pico, lanza, aguja; ropa de piel cosida; cesto de mano; odre; cuentas de hueso | Pedernal, obsidiana, piedra común, hueso, asta, madera, piel, cuero crudo | Rincón de tallado junto al fuego (6a); al aire | Herramientas con tinte de piedra y de hueso; abrigos de piel; collares de hueso |
+| 2 · Asentamiento | Vasijas, cuencos, urnas; cestos y canastos; cuerda, red, cortina; cuero curtido, calzado; hilo, tela, manta; muebles de madera; banco de trabajo; firma; aprendiz | Arcilla cocida en fosa y en horno, chamota, mimbre, cuero curtido, fibra, lana (corral), madera dura y blanda | Alfar con fosa, rincón de cestería, curtiduría (afuera), rincón de costura, carpintería | Estantes de vasijas con el motivo de la cultura; cuartos con muebles; delantales de cuero; marcas en el fondo de las piezas |
+| 3 · Bronce y Runas | Vasija torneada y vidriada; adornos y herramientas de cobre y bronce; molde; madera torneada; tinte; cuentas de vidrio | Cobre, bronce (de arsénico y de estaño), vidrio, tinte | Alfar con torno y horno, fundición, carpintería con torno de arco, taller de tinte | Resplandor de colada, brillo de bronce en las manos, ropa de color |
+| 4 · Hierro y Reinos | Herramientas y armas de hierro y acero; tenazas, clavos, aros; tonel; vidrio soplado; pieza de prueba | Hierro, acero, vidrio soplado | Herrería, tonelería, taller de vidrio | Gris de hierro en las manos; toneles en la despensa y en los carros; botellas; la pieza de prueba en el taller |
+| 5 · Gremios | Sello de ley; gres; remiendo lucido; secretos | Gres, plata trabajada | Barrio de talleres del gremio (trazado por zona, regla 4 de "Eras futuras") | Sellos en lo que sale; vajilla de gres; piezas remendadas con brillo |
+| 6 · Pólvora e Imprenta | Piezas en serie con calibre | — | Taller con plantillas | Filas de piezas iguales en el estante |
+| 7 · Vapor | Taller movido | Hierro colado | Taller de ejes con correas | Correas y ejes que giran; el maestro con su mesa aparte |
+
+**La calidad no tiene techo de era**: un maestro de la Piedra Viva hace una lasca de maestro. Lo que cambia con la era es el **material** (qué tan bien sirve) y la **forma** (qué hace). Lo viejo queda: la lasca de obsidiana sigue siendo la mejor cuchilla de cirugía para quien la sabe tallar.
+
+### Descubrimientos como datos
+
+Se agregan **al final** de `src/content/saber.ts` (los ids se guardan en partidas). Las métricas que no existen hoy van con † y las agrega la fase que implementa el descubrimiento. Los de la Piedra Viva los trae la expedición (su momento llega al perderlos, al recordarlos o la primera vez que un niño los aprende). Se pierden con la regla 6 de "Descubrimientos que se ven": lo hecho queda, se olvida hacerlo y repararlo.
+
+| # | id | Nombre | Dominio | Era | Requiere | Condición (`when`) | Quién (oficio, nivel, rasgo; exposición) | Costo | Claves (`unlocks`) | Se enseña |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| E1 | `aguja_hueso` | Ojo en el hueso (aguja de hueso) | materiales | piedra_viva | `caza` | — | artesanía 1 | 6 | `ropa_cosida`, `aguja` | común |
+| E2 | `piel_raspada` | Piel que no se pudre (raspar y ahumar pieles) | materiales | piedra_viva | `caza`, `fuego` | — | artesanía 1 | 6 | `cuero_crudo`, `odre` | común |
+| E3 | `mango_resina` | Mango con resina | materiales | asentamiento | `piedra_tallada`, `fuego` | `mangos_sueltos>=5` † | artesanía 2, paciente; una herramienta que se soltó del mango con la humedad | 10 | `mango_firme` | oficio |
+| E4 | `cesteria` | Mimbre que guarda (cestería) | materiales | asentamiento | `trenzado` | `recolectores>=3` † | artesanía 1 o agricultura 2, paciente; volver de recolectar con las manos llenas | 10 | `cestos` | común |
+| E5 | `curtido` | Corteza que cura (curtido) | materiales | asentamiento | `piel_raspada`, `barro` | `cuero_podrido>=3` † | artesanía 3, terco; una piel olvidada en un charco con corteza | 18 | `cuero`, `curtiduria` | taller |
+| E6 | `huso` | Piedra que gira (huso y tortera) | materiales | asentamiento | `trenzado` | (`sirve`: fibra o lana) | artesanía 2; trenzar mucho | 12 | `hilo` | oficio |
+| E7 | `telar` | Hilos colgados (telar de pesas) | materiales | asentamiento | `huso` | `hilo>=20` † | artesanía 4, ordenado; colgar el hilo con piedras para que no se enrede | 20 | `tela`, `telar` | oficio |
+| E8 | `carpinteria` | Madera que encaja (azuela y ensamble) | construcción | asentamiento | `piedra_pulida`, `mango_resina` | `arboles_talados>=10` † | construcción 4, curioso; un tronco partido que calzó en otro | 20 | `muebles_madera`, `banco_trabajo` | oficio |
+| E9 | `marca_autor` | La marca del que hace | instituciones | asentamiento | `muescas` | `piezas_buenas>=10` † | artesanía 5; dos piezas iguales que se confundieron | 12 | `firma` | común |
+| E10 | `taller_aprendiz` | Manos junto a manos (aprendices) | instituciones | asentamiento | `relato`, `marca_autor` | `especialistas>=4` † | artesanía 8 o social 3, paciente; un niño que no se iba del taller | 18 | `aprendiz` | común |
+| E11 | `vidriado` | Barro que no bebe (vidriado de ceniza) | materiales | bronce_runas | `horno`, `ceniza_tierra` | `vasijas_rezumaron>=3` † | artesanía 6, curioso; ceniza que cayó sobre una vasija en el horno y la dejó brillante | 26 | `vidriado` | oficio |
+| E12 | `torno_arco` | Arco que gira (torno de arco) | materiales | bronce_runas | `carpinteria`, `torno` | — | construcción 6, imaginativo; ver girar el torno del alfarero | 22 | `madera_torneada` | taller |
+| E13 | `tinte` | Raíz que tiñe (tinte y mordiente) | materiales | bronce_runas | `telar`, `ceniza_tierra` | — | artesanía 5, imaginativo; la ropa manchada de quien junta bayas | 20 | `tinte` | oficio |
+| E14 | `cuentas_vidrio` | Arena que llora (cuentas de vidrio) | materiales | bronce_runas | `fundicion` | (`sirve`: arena del mapa o de caravana) | artesanía 7, curioso; arena vuelta vidrio en el piso del horno de fundir | 30 | `vidrio`, `cuentas` | oficio |
+| E15 | `tonel` | Duelas y aros (tonelería) | materiales | hierro_reinos | `carpinteria`, `forja` | — | construcción 8, ordenado; un cesto de tablas atado con un aro | 34 | `tonel` | oficio |
+| E16 | `soplado` | Aliento que da forma (vidrio soplado) | materiales | hierro_reinos | `cuentas_vidrio`, `fuelle` | — | artesanía 10, imaginativo; soplar una gota de vidrio en el tubo del fuelle | 44 | `vidrio_soplado` | oficio (secreto desde los Gremios) |
+| E17 | `pieza_prueba` | Pieza de prueba (examen del maestro) | instituciones | hierro_reinos | `taller_aprendiz`, `runas` | `maestros>=3` † | social 8 o artesanía 12; dos maestros que discuten quién sabe más | 30 | `maestria` | común |
+| E18 | `sello_gremio` | Sello de ley | instituciones | gremios | `pieza_prueba`, `tablillas` | `piezas_vendidas>=50` † | social 10, ordenado; una caravana que devolvió piezas malas | 40 | `sello` | común |
+| E19 | `gres` | Barro que suena (loza dura) | materiales | gremios | `vidriado`, `fuelle_rueda` | — | artesanía 12, paciente; una vasija que se olvidó en el horno más caliente | 50 | `gres` | secreto |
+| E20 | `remiendo_oro` | Costura que brilla (remiendo lucido) | materiales | gremios | `pieza_prueba`, `bronce` | `pieza_nombre_rota>=1` † | artesanía 12, imaginativo; llorar una pieza rota | 30 | `remiendo_lucido` | oficio |
+| E21 | `calibre` | Cien iguales (calibre y plantilla) | materiales | polvora_imprenta | `prensa`, `forja` | — | artesanía 14, ordenado; la prensa que imprime cien hojas iguales | 70 | `serie` | taller |
+| E22 | `taller_ejes` | Taller de ejes (máquinas de taller) | energía | vapor | `bomba_fuego`, `calibre` | — | artesanía 14 o construcción 14 | 100 | `taller_movido` | taller |
+
+Y cambian estos existentes (su `seVe` se completa en la fase que los toque): **Lasca y filo** (herramientas con material, calidad, autor y desgaste), **Ojo para los hongos** (cesto de mano), **Barro cocido** (vasijas y fosa de cocción como cosas: el −40 % pasa a ser consecuencia), **Piedra pulida** (material pulido en vez de ×1,5; banco de piedra; muela), **Cuerda trenzada** (cuerda como intermedio que se gasta), **Horno de barro** (también cuece vasijas), **Disco que gira** (B1: vasija torneada con estilo), **Cobre a golpes**, **Piedra que sangra**, **Cobre casado**, **Golpe que limpia** y **Agua que endurece** (las formas de metal con calidad y reparación). El arrebato creador pide el material de su oficio (regla 6).
+
+### Fichas de sistema
+
+**S1 · Calidad con causa**
+- *Vista:* la palabra del grado y sus puntos en toda tarjeta; brillo en el sprite desde fino; la línea del porqué ("Fino: las manos de Hilda y su torno bueno. Le restó: barro con piedras").
+- *Mecánica:* puntos de mano (regla 5); buscar calidad es arreglar lo que falta (banco, luz, herramienta, material), no esperar al dado.
+- *Reemplaza:* la herramienta única de hoy.
+- *Historia:* la primera pieza de maestro de la colonia es pieza con nombre; su autor gana epíteto en la lengua.
+- *Momento:* "{n} hace la primera pieza de maestro de la colonia" + Ver + brillo de un día.
+- *Dibujos:* cinco marcas de grado 9 × 9 (raya quebrada, uno, dos y tres puntos, rombo); píxel de brillo y borde claro para el sprite.
+- *Costo:* una suma al terminar la pieza; nada por tick.
+
+**S2 · Reserva que se ve**
+- *Vista:* el **estante** de cada taller con cinco niveles de llenado; en la despensa, las vasijas en fila.
+- *Mecánica:* reservas por familia calculadas de la necesidad (regla 13), ajuste de tres niveles, "de sobra" para caravana.
+- *Reemplaza:* el "tallar hasta tener una por cada `TOOLS_PER`" de hoy, que pasa a ser la reserva de herramientas.
+- *Historia:* "El año en que no faltó un cesto" no se escribe: lo que queda en la crónica es la **falta** ("El invierno sin abrigos").
+- *Momento:* sin momento (es lo de todos los días).
+- *Dibujos:* estante en 5 niveles × 7 familias (sprites chicos de lo que hay encima).
+- *Costo:* la reserva se recalcula una vez por día en la pasada en tajadas; el estante se re-hornea al cambiar de nivel.
+
+**S3 · Desgaste y remiendo**
+- *Vista:* barra de cuatro tramos en la ficha y la tarjeta; la herramienta gastada se ve mellada en la mano; la remendada lleva su vuelta de cuerda o su grapa; los restos (tiestos, chatarra) en su montón.
+- *Mecánica:* regla 7: reparar por un cuarto del material, máximo que baja, restos que vuelven (chamota, chatarra).
+- *Reemplaza:* el "se le rompió la herramienta de piedra" sin aviso: ahora el aviso llega en "por romperse".
+- *Historia:* la pieza con nombre reparada muchas veces se vuelve más querida ("el hacha de los siete mangos").
+- *Momento:* sin momento propio.
+- *Dibujos:* tres variantes de mellado por familia de herramienta; vuelta de cuerda; grapa; montón de tiestos; montón de chatarra.
+- *Costo:* el desgaste ya se descuenta al trabajar (`toolDur`); un trabajo de reparar en el tablero.
+
+**S4 · Pieza con nombre y firma**
+- *Vista:* el nombre en la lengua en la tarjeta, la marca del autor (glifo 5 × 5) en el fondo de la pieza; en el mapa, la pieza con nombre en un cuarto tiene un brillo leve al tocarlo.
+- *Mecánica:* regla 8 y 9: dueños, herencia, pérdida que duele, tallas que representan un hecho de la crónica.
+- *Reemplaza:* la lista `st.artifacts` del arrebato, que pasa a ser el registro de piezas (las viejas se migran como obras).
+- *Historia:* cada hecho de la pieza es un hecho de la crónica (`HechoTipo.Pieza` †, con la pieza en el campo de objeto); las biografías dicen "Hizo 3 piezas de maestro".
+- *Momento:* la primera de cada forma nueva y la primera de maestro.
+- *Dibujos:* generador de marcas (glifos 5 × 5 con reglas de la lengua); marco de "pieza con nombre" en la tarjeta.
+- *Costo:* ver "Qué cuesta en el teléfono".
+
+**S5 · Encargo**
+- *Vista:* el encargo en Pendientes con la cara de quien lo hace y su avance; la pieza en el banco a medio hacer (sprite del taller con la forma encima).
+- *Mecánica:* tres toques; como mucho tres abiertos; el único camino para material raro y "lo mejor que se pueda".
+- *Reemplaza:* no hay órdenes ni recetas.
+- *Historia:* lo encargado para alguien es un regalo: pensamiento bueno en quien lo recibe ("Le hicieron un abrigo fino").
+- *Momento:* sin momento propio.
+- *Dibujos:* ninguno nuevo salvo la pieza a medio hacer (la forma al 50 % sobre el banco).
+- *Costo:* tres entradas por ciudad.
+
+**S6 · Mano encendida**
+- *Vista:* chispa dorada en la mano mientras dura; pensamiento en la ficha.
+- *Mecánica:* regla 6: +3 en tres piezas; la pieza de maestro con mano encendida se vuelve obra.
+- *Reemplaza:* complementa el arrebato (que sigue igual, con el material de su oficio).
+- *Historia:* las obras salidas de la mano encendida tienen su relato en la crónica ("Hilda pasó tres días cantando en el alfar").
+- *Momento:* "{n} tiene la mano encendida" (tira, sin pausa).
+- *Dibujos:* chispa en la mano (2 cuadros).
+- *Costo:* una tirada por persona por día en la pasada del ánimo.
+
+### Fichas de los descubrimientos
+
+**E1 · Ojo en el hueso** (`aguja_hueso`)
+- *Vista:* la **aguja** en la mano y la pose de **coser** sentado; los enanos pasan a llevar **abrigo de piel** cosido (capa sobre la hoja del enano, tinte de la piel) en lugares fríos.
+- *Mecánica:* la ropa existe: abriga según su forma, material y calidad; la reserva de abrigos se calcula por el frío del lugar; ropa raída abriga menos y da pensamiento malo.
+- *Reemplaza:* el "nadie lleva nada" de hoy. Si se olvida, los abrigos se gastan y nadie los repone: el aviso del invierno lo dice.
+- *Historia:* chispa "{n} pasó un tendón por el ojo de un hueso de pez"; nombre en la lengua; el primer abrigo cosido tiene nombre.
+- *Momento:* "{n} cose el primer abrigo de la colonia" (la primera vez que un niño lo aprende, en las partidas que lo traen de fábrica).
+- *Dibujos:* aguja (mano), pose de coser, abrigo de piel (capa, 3 tintes), abrigo raído.
+- *Costo:* un hueco de ropa por persona N0 (ver costo); el frío ya lo calcula `clima.ts`.
+
+**E2 · Piel que no se pudre** (`piel_raspada`)
+- *Vista:* **bastidores** con pieles estiradas junto a la hoguera (objeto de casilla) y la pose de **raspar**; el **odre** colgado del cinto de quien sale lejos.
+- *Mecánica:* el cuero que hoy es un número pasa a ser **cuero crudo** (intermedio) que se pudre con humedad si no se curte; el odre lleva agua de viaje (6b) y es el primer recipiente.
+- *Reemplaza:* `hide` del almacén de la Edad de Piedra pasa a ser la pila de cuero crudo.
+- *Historia:* "{n} ahumó una piel para que no oliera y no se pudrió".
+- *Momento:* con el primer odre que sale lleno ("{n} sale con agua en un odre").
+- *Dibujos:* bastidor con piel (objeto, 2 variantes), pose de raspar, odre (mano y cinto).
+- *Costo:* nada nuevo: se reemplaza un contador por una pila.
+
+**E3 · Mango con resina** (`mango_resina`)
+- *Vista:* las herramientas pasan a tener **mango oscuro** con un nudo de resina; un **pote de resina** humeando junto al rincón de tallado.
+- *Mecánica:* sin resina, en lugares húmedos las herramientas se **sueltan del mango** (un desgaste extra con aviso: "En la galería húmeda los mangos se aflojan"); con resina no.
+- *Reemplaza:* el mango atado solo con tendón, que queda para lo seco. Si se olvida, vuelve a aflojarse.
+- *Historia:* chispa del enunciado; gancho: la herramienta que se soltó del mango en plena caza.
+- *Momento:* sin momento (mejora de algo que ya se ve).
+- *Dibujos:* variante de mango en las manos (1 píxel oscuro), pote de resina (objeto).
+- *Costo:* un factor en el desgaste según la humedad de la casilla (ya existe en el agua de la 6b).
+
+**E4 · Mimbre que guarda** (`cesteria`)
+- *Vista:* el **rincón de cestería** con varas en remojo; **canastos** en la despensa; el recolector y el granjero con **cesto grande** a la espalda; la **nasa** en la orilla (6b).
+- *Mecánica:* el cesto de cosecha y de recolección dobla lo que se lleva por viaje; el canasto guarda lo seco (grano, hongos secos) pero se moja; primer recipiente liviano, antes que la vasija, como en la historia.
+- *Reemplaza:* el cesto de mano de "Ojo para los hongos" queda para los niños. Si se olvida, los cestos se deshacen y se vuelve a cargar a mano.
+- *Historia:* chispa del enunciado; mito "el primer cesto lo tejió una araña para una niña"; gancho: el cesto que se mojó con la semilla.
+- *Momento:* "{n} vuelve del campo con el primer canasto lleno".
+- *Dibujos:* rincón con varas en remojo (objeto), canasto (3 tamaños), cesto a la espalda (capa), pose de tejer mimbre.
+- *Costo:* una forma más; el viaje con más carga baja la cantidad de viajes (ahorra).
+
+**E5 · Corteza que cura** (`curtido`)
+- *Vista:* la **curtiduría**: tinas de barro con agua oscura y pieles colgando, **lejos** de las casas, con una nube verde pálida de olor que se ve sobre ella; el **delantal de cuero** del herrero y del alfarero; **calzado**.
+- *Mecánica:* el cuero crudo se vuelve **cuero curtido** en tandas de días (trabajo de taller); el cuero curtido no se pudre; calzado y delantal protegen (menos heridas en la fragua y el alfar, menos frío en los pies). **El olor**: la curtiduría da pensamiento malo a quien vive o come cerca, así que la colonia la propone **afuera** (carta) y el jugador elige dónde, como el humo (6b).
+- *Reemplaza:* el cuero crudo para lo que se moja. Si se olvida, las tinas quedan secas y el cuero se vuelve a pudrir.
+- *Historia:* chispa del enunciado; los curtidores son los primeros que viven "afuera" (semilla de clase en la fase 7); gancho "La curtiduría y la boda".
+- *Momento:* "{n} saca el primer cuero curtido de la tina".
+- *Dibujos:* curtiduría (objeto 2 × 1, tinas y pieles), nube de olor (partícula verde pálido), delantal (capa), calzado (2 píxeles).
+- *Costo:* un taller; el olor es un radio fijo que se mira al poner y al dormir (sin cálculo por tick).
+
+**E6 · Piedra que gira** (`huso`)
+- *Vista:* el **huso** girando en la mano de quien camina o descansa (pose de hilar en ratos libres, animada en 2 cuadros); ovillos en el estante.
+- *Mecánica:* el hilo (intermedio) se hace **en ratos libres**, caminando o en la velada, de la fibra que se junta o de la **lana** del corral (los hozadores dan pelo duro; animales nuevos en las eras siguientes); si no hay fibra, `sirve` dice por qué no sirve todavía.
+- *Reemplaza:* la cuerda trenzada para lo fino.
+- *Historia:* chispa "{n} hizo girar una piedra agujereada colgada de una hebra"; mito "el huso es la rueda más vieja".
+- *Momento:* "{n} hila el primer ovillo".
+- *Dibujos:* huso (mano, 2 cuadros), ovillo (estante).
+- *Costo:* un trabajo de ratos libres, sin camino propio.
+
+**E7 · Hilos colgados** (`telar`)
+- *Vista:* el **telar de pesas** apoyado en la pared (objeto 1 × 2 con piedras colgando abajo), la tejedora de pie; **mantas** en las camas; ropa de tela, más liviana, donde hace calor.
+- *Mecánica:* tela (intermedio) para ropa, mantas (la cama abriga más y sube el tramo del cuarto de la 6a), cortinas mejores, velas y bolsas. Las pesas de telar quedan en las ruinas (exposición).
+- *Reemplaza:* la ropa de piel en lo caliente; la piel sigue en el frío. Si se olvida, el telar queda con su tela a medio hacer.
+- *Historia:* chispa del enunciado; la primera manta con el motivo de la cultura tiene nombre.
+- *Momento:* "{n} corta la primera tela del telar".
+- *Dibujos:* telar de pesas (objeto, 2 cuadros), pose de tejer de pie, manta (variante de cama), ropa de tela (capa, 6 colores con el tinte).
+- *Costo:* una máquina quieta.
+
+**E8 · Madera que encaja** (`carpinteria`)
+- *Vista:* el **banco de carpintero** con virutas en el suelo y la **azuela** en la mano; los cuartos se llenan de **mesas, bancos, arcones, camas y estantes** de madera con el tinte de su madera.
+- *Mecánica:* los muebles hacen los cuartos (la función se deduce de lo que tienen, cimiento 13d) y su calidad sube el tramo; el **banco de trabajo** en un taller da +2 de lugar (regla 5) y es la carta más común de los artesanos; la madera verde es material malo (−3) y hay que dejarla secar (un montón de tablas que se ve).
+- *Reemplaza:* los bancos de piedra para lo que se mueve. Si se olvida, los muebles quedan y nadie los arregla.
+- *Historia:* chispa del enunciado; la primera mesa del comedor tiene nombre y es donde se firman las cosas importantes (fase 7).
+- *Momento:* "{n} termina la primera mesa de la colonia".
+- *Dibujos:* banco de carpintero (objeto), virutas, azuela (mano), mesa, banco, arcón, cama, estante (4 maderas × 2 calidades a la vista), montón de tablas secándose.
+- *Costo:* los muebles son objetos de casilla de la 6e.
+
+**E9 · La marca del que hace** (`marca_autor`)
+- *Vista:* la **marca** de cada artesano (glifo 5 × 5) en el fondo de sus piezas y en su ficha; en la tarjeta de la pieza, la marca grande con el nombre.
+- *Mecánica:* regla 9; el origen y la firma viajan con la pieza (comercio); las piezas firmadas de un mismo autor se juntan en su biografía.
+- *Reemplaza:* las piezas sin dueño. Si se olvida, las piezas nuevas salen sin marca y las viejas la conservan.
+- *Historia:* chispa del enunciado; la marca la elige el artesano con su gusto (sale de su nombre); las runas (B11) nacen de estas marcas.
+- *Momento:* "{n} graba su marca en una pieza".
+- *Dibujos:* generador de glifos 5 × 5 (reglas por cultura: trazos rectos o curvos según la lengua).
+- *Costo:* 2 bytes por persona (la semilla de su glifo).
+
+**E10 · Manos junto a manos** (`taller_aprendiz`)
+- *Vista:* el **aprendiz** junto al maestro con la pose de mirar y alcanzar; los **niños** jugando a hacer vasijitas y cestitos en el suelo del taller.
+- *Mecánica:* regla 12d: aprendiz formal con experiencia ×1,5, piezas de la reserva con la marca del taller; la colonia propone aprendices sola (carta) cuando un oficio tiene un solo portador ("Si muere Hilda, nadie sabe vidriar: ¿le damos un aprendiz?"), que es la defensa contra perder el saber (cimiento 14).
+- *Reemplaza:* el aprender solo mirando. Si se olvida, los talleres siguen pero nadie toma aprendices.
+- *Historia:* chispa del enunciado; los lazos maestro y aprendiz son relaciones (como amistad) que la crónica cuenta en las biografías.
+- *Momento:* "{n} toma a {m} de aprendiz".
+- *Dibujos:* pose de mirar y alcanzar; vasijita y cestito de juguete.
+- *Costo:* un campo "maestro" por persona N0 (4 bytes).
+
+**E11 · Barro que no bebe** (`vidriado`)
+- *Vista:* las vasijas **brillan** (sprite con reflejo) con el color de la ceniza de cada leña; **cántaros vidriados** en la despensa con aceite y salmuera; la alfarera esparciendo ceniza.
+- *Mecánica:* vidriar es una segunda cocción con **ceniza** (la de las hogueras: compite con la del huerto, la decisión que anuncia la ficha de "Ceniza en la tierra"); el cierre del barro sube a 3: abre **conservas líquidas** y guardar agua sin que se pierda. Con plomo (Gremios †) brilla más y enferma: suceso raro.
+- *Reemplaza:* la vasija sin vidriar para lo seco. Si se olvida, las vidriadas quedan; las nuevas rezuman.
+- *Historia:* chispa del enunciado; concepto "barro que no bebe"; mito "la ceniza es el fuego que se quedó a vivir en la vasija".
+- *Momento:* "{n} saca del horno la primera vasija vidriada" + brillo.
+- *Dibujos:* vasija y cántaro vidriados (3 colores de ceniza), pose de esparcir ceniza (ya en H2).
+- *Costo:* una forma y una cocción más.
+
+**E12 · Arco que gira** (`torno_arco`)
+- *Vista:* el **torno de arco** del carpintero (objeto con la cuerda que va y viene, 2 cuadros); cuencos y platos de madera en la mesa; patas torneadas en los muebles.
+- *Mecánica:* piezas de madera parejas: las ruedas, ejes, husos y patas de mueble salen con +2 de lugar; la vajilla de madera no se rompe al caer (contra la de barro).
+- *Reemplaza:* tallar la madera a mano para lo redondo.
+- *Historia:* chispa del enunciado; gancho: la cuerda del arco que se corta y salta.
+- *Momento:* "{n} tornea el primer cuenco de madera".
+- *Dibujos:* torno de arco (objeto, 2 cuadros), cuenco y plato de madera, pata torneada (variante de mueble).
+- *Costo:* un objeto de casilla animado solo en pantalla.
+
+**E13 · Raíz que tiñe** (`tinte`)
+- *Vista:* **tinas de color** y madejas colgadas a secar; la ropa de la colonia toma **colores** (el preferido de la cultura primero).
+- *Mecánica:* el tinte es un **adorno** con su calidad (como en Dwarf Fortress): sube el valor y el ánimo de quien lo lleva si le gusta el color. El color **marca** a quién pertenece cada uno (familia, oficio, rango): en la fase 7, las **leyes de colores** ("solo el consejo lleva el rojo") son una decisión con facciones.
+- *Reemplaza:* la ropa de color natural, que queda para el trabajo. Si se olvida, la ropa se destiñe con los años.
+- *Historia:* chispa del enunciado; el primer color propio tiene nombre en la lengua y se vuelve el color de la colonia en las banderas de la fase 9.
+- *Momento:* "{n} cuelga la primera madeja teñida".
+- *Dibujos:* tina de tinte (3 colores), madejas colgadas, paleta de 6 colores de ropa.
+- *Costo:* un byte de color en las pilas de ropa (entra en el estilo).
+
+**E14 · Arena que llora** (`cuentas_vidrio`)
+- *Vista:* **cuentas de vidrio** de colores en los collares; un crisol pequeño junto a la fundición.
+- *Mecánica:* el vidrio en bruto sale de arena y ceniza en el horno de fundir; las cuentas son el primer **lujo hecho de lo que no vale** (arena): el mejor bien de caravana de una colonia sin plata; pide arena (`sirve`).
+- *Reemplaza:* las cuentas de hueso para quien puede.
+- *Historia:* chispa del enunciado; mito "el vidrio son lágrimas de la arena que el fuego hizo llorar".
+- *Momento:* "{n} saca una gota de vidrio del crisol".
+- *Dibujos:* cuentas (adorno, 4 colores), crisol (objeto).
+- *Costo:* una forma.
+
+**E15 · Duelas y aros** (`tonel`)
+- *Vista:* **toneles** en la despensa y sobre los carros; el tonelero con el aro y el martillo; cubos de madera en el pozo.
+- *Mecánica:* el tonel guarda líquidos y conservas a granel (20 raciones), **rueda** (se carga en el carro sin romperse, a diferencia de la tinaja) y es la carga natural de las caravanas; el **cubo** saca agua del pozo más rápido.
+- *Reemplaza:* la tinaja de barro para viajar; queda para lo que no se mueve.
+- *Historia:* chispa del enunciado; gancho: el tonel que rodó por la rampa.
+- *Momento:* "{n} cierra el primer tonel".
+- *Dibujos:* tonel (objeto y carga de carro), cubo, aro (mano), pose de calzar aros.
+- *Costo:* una forma; la carga del carro es un tipo más de carga.
+
+**E16 · Aliento que da forma** (`soplado`)
+- *Vista:* el **horno del vidriero** con la boca roja y el soplador con la caña (pose de soplar, la gota que se infla); **botellas** y **vasos** en las mesas; más tarde, lámparas con vidrio (luz más limpia).
+- *Mecánica:* botellas (guardan y se ve lo que hay adentro: la despensa sabe más, como el saber que revela), vasos (lujo de mesa), vidrio de lámpara (luz sin humo en lo hondo, de la mano de la energía); el vidriero es un oficio caro y caliente (heridas de quemadura si es torpe).
+- *Reemplaza:* las cuentas como único vidrio.
+- *Historia:* chispa del enunciado; los vidrieros guardan el oficio (secreto desde los Gremios); la primera botella clara tiene nombre.
+- *Momento:* "{n} sopla la primera botella".
+- *Dibujos:* horno de vidrio (objeto, 2 cuadros), caña de soplar (mano), pose de soplar, botella, vaso, lámpara.
+- *Costo:* un taller.
+
+**E17 · Pieza de prueba** (`pieza_prueba`)
+- *Vista:* la **pieza de prueba** en un nicho del taller con su nombre; el maestro nuevo con un distintivo en la ficha (su marca con borde).
+- *Mecánica:* regla 12e: carta "{n} quiere hacer su pieza de prueba" (dar el material bueno o esperar); con título, enseña a dos aprendices y gana lugar en la sociedad; la pieza queda del taller (no se vende sin carta).
+- *Reemplaza:* el maestro de hecho por el maestro **nombrado**. Si se olvida, ya no se nombran maestros nuevos.
+- *Historia:* chispa del enunciado; la pieza fallida también queda en la crónica; los títulos entran en las biografías.
+- *Momento:* "{n} presenta su pieza de prueba" + el veredicto.
+- *Dibujos:* nicho con pieza (objeto), borde de maestro en la marca.
+- *Costo:* una carta por persona cuando cumple; nada por tick.
+
+**E18 · Sello de ley** (`sello_gremio`)
+- *Vista:* un **sello** junto a la marca en lo que sale de los talleres del gremio; el **barrio de talleres** con su enseña.
+- *Mecánica:* lo sellado se paga mejor afuera (gancho del comercio) y solo sale si es bueno o mejor (lo que no llega se vende sin sello o se rehace); el gremio pide **monopolio** del oficio en la ciudad (carta de la fase 7: dar o no) y guarda secretos.
+- *Reemplaza:* la confianza en la marca de cada uno.
+- *Historia:* chispa del enunciado; gancho "El sello falso".
+- *Momento:* "El gremio de {oficio} sella su primera tanda".
+- *Dibujos:* sello (9 × 9), enseña del gremio (objeto).
+- *Costo:* un bit por pila.
+
+**E19 · Barro que suena** (`gres`)
+- *Vista:* vajilla gris y dura que **suena** al tocarla (sonido propio); el horno del alfarero más alto, con su fuelle de rueda.
+- *Mecánica:* loza que no rezuma sin vidriar y **casi no se rompe** (menos roturas en temblores); pide más calor (fuelle de rueda) y más leña.
+- *Reemplaza:* la vasija vidriada para lo de todos los días.
+- *Historia:* chispa del enunciado; el primer juego de vajilla de gres es regalo de bodas del líder.
+- *Momento:* "{n} hace sonar la primera vasija de gres".
+- *Dibujos:* vasija y vajilla de gres, horno alto de alfarero (variante).
+- *Costo:* una forma.
+
+**E20 · Costura que brilla** (`remiendo_oro`)
+- *Vista:* las piezas rotas y arregladas llevan **costuras brillantes** de bronce o de plata.
+- *Mecánica:* una pieza con nombre rota puede **remendarse a la vista**: vuelve con su historia y **vale más** que antes (×1,25); el dueño y el autor no sienten la pérdida.
+- *Reemplaza:* tirar lo roto. Si se olvida, lo roto vuelve a ser tiesto.
+- *Historia:* chispa del enunciado; idea propia de que la rotura es parte de la historia de la cosa, como en la historia real.
+- *Momento:* "{n} remienda {pieza} con bronce".
+- *Dibujos:* costura brillante (variante de cada recipiente y adorno).
+- *Costo:* un trabajo.
+
+**E21 · Cien iguales** (`calibre`)
+- *Vista:* el **calibre** y las plantillas colgadas en el taller; filas de piezas **iguales** en el estante.
+- *Mecánica:* las piezas comunes salen más rápido y **parejas** (la suerte deja de mover el grado: siempre común o buena); las piezas de máquina se **cambian entre sí** (una rueda rota se cambia por otra del estante, sin hacerla a medida). El maestro sigue haciendo lo fino aparte.
+- *Reemplaza:* la pieza a medida para lo de todos los días.
+- *Historia:* chispa del enunciado; los artesanos viejos desconfían (pensamiento "Lo hecho con calibre no tiene alma").
+- *Momento:* "{n} hace la primera tanda de cien iguales".
+- *Dibujos:* calibre (mano), plantillas (objeto), estante en fila.
+- *Costo:* menos tiradas que antes.
+
+**E22 · Taller de ejes** (`taller_ejes`)
+- *Vista:* **correas y ejes** que giran sobre los talleres, movidos por la máquina; humo; el maestro con su mesa aparte.
+- *Mecánica:* un taller movido hace tres veces más piezas comunes con la mitad de manos; los oficios de mano pierden trabajo (crisis de era, como en "Eras futuras": la bestia y los mineros); lo hecho a mano de maestro se vuelve **lujo** con más valor afuera.
+- *Reemplaza:* el taller de mano para lo común.
+- *Historia:* chispa del enunciado; mito "el taller tiene un corazón de fuego".
+- *Momento:* "Las correas del taller de {lugar} giran por primera vez".
+- *Dibujos:* ejes y correas (objeto animado), máquina de taller.
+- *Costo:* una máquina en la red de fuerza.
+
+### Encargo de dibujos
+
+Todo sigue `docs/experiencia/visual.md` (12 × 12, silueta propia, el color solo refuerza) y las familias de "El arte: familias de sprites nuevas".
+
+| Familia | Qué | Cuántos |
+| --- | --- | --- |
+| Lo que llevan (mano) | Aguja, raspador, azuela, hacha, hoz, azada, sierra, martillo de herrero, tenazas, caña de soplar, huso, calibre, aro | 13 formas × tinte de material (8) × brillo (3), compuestas en la hoja |
+| Lo que llevan (cuerpo) | Abrigo de piel, ropa de tela (6 colores), delantal de cuero, calzado, ropa raída, collar (hueso, cobre, vidrio, ámbar), cesto a la espalda, odre | ~14 capas |
+| Poses | Coser, raspar, tejer mimbre, hilar caminando, tejer de pie, aserrar, soplar vidrio, calzar aros, mirar y alcanzar (aprendiz) | 9 |
+| Objetos de casilla | Estante en 5 niveles × 7 familias; bastidor de pieles; rincón de cestería; curtiduría; telar de pesas; banco de carpintero; torno de arco; tinas de tinte; crisol; horno de vidrio; nicho con pieza; enseña del gremio; ejes y correas; montones de tiestos, chatarra y tablas | ~25 |
+| Recipientes y muebles | Cesto, canasto (3 tamaños), odre, vasija a mano, torneada, vidriada (3 colores), gres, tinaja, tonel, cubo, botella, vaso; mesa, banco, arcón, cama, estante, silla (4 maderas) | ~30 |
+| Interfaz | 5 marcas de grado, 7 íconos de familia, glifos de marca (generador), sello, chispa de mano encendida, barra de desgaste de 4 tramos | ~16 y un generador |
+| Partículas | Olor de curtiduría, gota de vidrio, chispa de mano encendida | 3 |
+
+### Qué cuesta en el teléfono
+
+Con la escala de siempre (500 N0 + 10 000 N1, varias ciudades). La estructura de datos propuesta:
+
+- **Pilas** (lo común): una clave de 32 bits por clase de cosa: forma (8 bits), material (6), calidad (3), estilo (6: cultura, como la lengua), tinte (3), desgaste en tramo (2: nuevo, usado, gastado, por romperse), sellado (1), ajeno (1: hecho afuera), libre (2). Si un mundo tiene más de 63 culturas, la clave pasa a dos palabras. Por ciudad, dos arreglos ordenados (`Uint32Array` de claves y de cuentas) con búsqueda binaria: unas pocas centenas de clases por ciudad (2 KB). **Mover, gastar y contar es sumar y restar**: ningún objeto por vasija. Lo que está en uso en un lugar (vasijas de la despensa, muebles de un cuarto) son los **objetos de casilla** de la 6e (8 bytes) más 2 bytes de material y calidad.
+- **Lo que lleva cada uno** (N0): tres huecos por colono en estructura de arreglos: herramienta (forma, material, calidad, desgaste `u16`, pieza `u32` o 0), ropa (forma, material, calidad, color, desgaste) y adorno (clave corta `u16`, pieza `u32`): unos 24 bytes × 500 = **12 KB**. Reemplaza a `toolDur` (la migración: `toolDur > 0` → herramienta de piedra común con ese desgaste; `tools` → pila de herramientas de piedra comunes).
+- **Costumbre** por persona: 7 bytes (uno por familia); **marca**: 2 bytes; **maestro**: 4 bytes. Unos 13 bytes × los vivos con detalle.
+- **Piezas con nombre**: arreglos crecientes de ~32 bytes (forma, material, calidad, estilo, autor, año, ciudad, nombre en el registro de la lengua, dueño, estado, cuatro dueños previos en un anillo); sus hechos van a la crónica (que ya no tiene tope). Una partida larga junta unas 2000 a 3000: **~100 KB** como mucho. Como la crónica, las piezas **sin dueño vivo, sin hechos importantes y que no son obra** se funden en la pila de su clase después de 50 años (el nombre queda en la crónica).
+- **N1 y ciudades dormidas:** las cuadrillas N1 no tienen huecos: su rendimiento lee la **dotación** del barrio (herramientas de la pila ÷ trabajadores, y su calidad media), un multiplicador que es consecuencia de lo que se ve en el estante; gastan la pila a una tasa. Las ciudades dormidas producen y gastan por tasa con acumuladores enteros por grado (determinista, sin tiradas por pieza).
+- **Por tick:** nada nuevo. Hacer una pieza es un trabajo del tablero (como tallar hoy); la calidad se calcula **una vez al terminar** (O(1)); el desgaste se descuenta en el gancho que ya existe; las reservas se recalculan **una vez por día** en la pasada de 24 tajadas; la mano encendida es una tirada por persona en la pasada diaria del ánimo. Meta: **menos de 0,02 ms por tick de media** extra y **menos de 0,1 ms por cuadro**, medido en `bench.html`.
+- **Dibujo:** la mano pasa de 4 bits a una clave de mano (forma 5 bits, tinte 3, brillo 2) que va en un byte aparte de la foto si no cabe en `A_FLAGS`; las hojas de enano se cachean por clave con un tope (las combinaciones a la vista son pocas). Los estantes y los muebles se hornean en los mosaicos (6c) y solo cuestan al cambiar de nivel.
+- **Guardado:** bloque `elaboracion` con su `FORMAT` (pilas por ciudad, huecos por colono, costumbre, piezas). Una partida vieja sin bloque empieza con la migración de `toolDur` y `tools` y con las obras de `st.artifacts` como piezas con nombre. Con 3000 piezas y 500 colonos: unos 120 KB antes de comprimir.
+- **Lo que evitamos de Dwarf Fortress:** cada vaso una entidad que hay que acarrear, buscar y dibujar. Aquí el acarreo mueve **cargas** (hasta N piezas de una pila por viaje) y la búsqueda es "¿hay de esta clase en el estante más cercano?".
+
+### En qué fase entra
+
+- **6g, nueva: Hecho a mano.** Después de cerrar la 6e (mano y objetos de casilla) y el tramo 2 de la 6a (talleres deducidos y calidad de cuartos); puede ir en paralelo con la 6f (recipientes y herramientas del granjero se coordinan con ella) y con la 6b (odre, cántaro, cubo, nasa). Antes de la 7.
+  - **Tramo 1: herramientas y recipientes.** Formas como datos; materiales de objeto con sus seis propiedades; calidad con causa y su porqué; los huecos por colono (migración de `toolDur`); desgaste en cuatro tramos con aviso y reparar; restos (tiestos y chamota); pilas por ciudad; reservas de herramientas, cestos y vasijas con su estante y su ajuste de tres niveles; "Lo raro no se gasta solo"; Lasca y filo, Barro cocido, Piedra pulida y Cuerda trenzada con su `seVe` de elaboración; E1 a E4. *Listo cuando:* sin órdenes del jugador, en 20 semillas, desde el día 30 al menos 9 de cada 10 trabajadores llevan la herramienta de su oficio y la despensa tiene las vasijas que pide (±20 %); toda pieza dice sus dos causas y la que restó sin mentir; un artesano de nivel 12 con taller completo hace fino o mejor la mitad de las veces (±10 puntos) y uno de nivel 3 casi nunca pasa de común; la mano muestra el material y el brillo en una captura; y el costo cumple la meta en el teléfono.
+  - **Tramo 2: ropa, muebles, oficios y piezas con nombre.** Curtido, huso, telar, carpintería, marca del autor y aprendices (E5 a E10); ropa con frío y raída; muebles en los cuartos de la 6a; costumbre y títulos; aprender junto a alguien mejor; piezas con nombre, firma y estilo de la cultura; el registro de piezas reemplaza a `st.artifacts`; mano encendida y arrebato con el material de su oficio; la pestaña Hecho a mano, la tarjeta del taller y el encargo de tres toques; las cartas de los artesanos; hecho `Pieza` en la crónica. *Listo cuando:* en la estrategia normal el jugador toca la elaboración **como mucho una vez por día de juego** de media (encargos y cartas) y la colonia no se queda sin abrigos ni herramientas sin un aviso antes; cada pieza con nombre tiene autor, marca, año y al menos un hecho; en 20 semillas aparece al menos una pieza con nombre heredada o perdida en 30 años; la prueba de `seVe` pasa para todo lo nuevo; y el costo cumple la meta.
+- **7c (tratos, del comercio):** su tramo 1 (objetos con valor) va con el tramo 1 de la 6g o justo después: necesita pilas, calidad, origen y estilo.
+- **6d (sucesos raros):** los ganchos de "Sucesos raros" entran cuando la 6g tenga piezas y talleres; la 6d puede leer objetos desde su tramo de objetos.
+- **7 (sociedad):** dueños de talleres como clase, gremios como facción, leyes de colores (tinte), los curtidores "afuera", herencia de herramientas, sello y monopolio.
+- **7b (varias ciudades) y el comercio:** pilas por ciudad, envíos, especialidades por lugar, estilo que deriva, y los ganchos del comercio (valor, origen, firma, bien de caravana).
+- **9 (guerra):** armas y armaduras con calidad y material, armar a la gente como decisión.
+- **10 (eras 3 a 6):** E11 a E21 con sus eras, más la calidad de las máquinas de "Eras futuras" (rueda, muela, fuelle).
+- **11 (eras 7 a 9):** E22 y lo que sigue.
+
+### Lo primero que se puede implementar
+
+1. **El material y la calidad de las herramientas de piedra**, sin cambiar nada más: los huecos por colono reemplazan a `toolDur` (con la migración), la calidad con su porqué al tallar, el tinte de pedernal, obsidiana y hueso con su brillo en la mano, y el aviso de "por romperse". Toca `stoneage.ts`, `hand.ts` y `dwarf.ts`.
+2. **Vasijas como cosas:** la pila de vasijas, la fosa de cocción, el estante de la despensa con su reserva y las roturas; el −40 % de "Barro cocido" pasa a salir de las vasijas que hay.
+3. **El cesto** (E4) y el **odre** (E2): los dos recipientes más baratos y que más cambian (cosecha y agua).
+4. **La tarjeta del taller** con "lo que le falta" y el ajuste de tres niveles de cada reserva.
+
 ## Orden de implementación por fases
 
 El orden propuesto parte de lo que el repositorio ya tiene (colonia bajo tierra, piedra, huertos de hongos y guardado automático) y deja la Era de la Piedra Viva jugable y profunda antes de sumar eras. Cada fase termina con algo jugable y con una condición para darla por cerrada.
@@ -1948,8 +2897,10 @@ El orden propuesto parte de lo que el repositorio ya tiene (colonia bajo tierra,
    - **6d. Sucesos raros** (agregada el 18 de diciembre de 2026, ver "Sucesos raros y una historia que no se repite"). Sucesos compuestos (causa × lugar × persona × objeto × desenlace) armados desde el estado real, riesgo que crece con la exposición, presupuesto de rareza, memoria de lo ocurrido, cadenas que despiertan de decisiones viejas, peculiaridades del lugar como rumor, sello de buena o mala suerte en la carta, y la prueba de la huella de 100 semillas. Después de cerrar la 6; puede ir en paralelo con la 6b y la 6c. *Lista cuando:* el parecido medio entre las crónicas de 100 semillas es ≤ 0,25, la mitad tiene al menos 3 sucesos raros propios y ningún "¿Por qué?" dice algo falso.
    - **6e. Lo que se sabe se ve** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Descubrimientos que se ven"). Paga la deuda de los 27 descubrimientos de hoy (21 no se ven): campo `seVe` con su prueba, capa de objetos de casilla, herramientas en la mano y pose de cargar, escena de primera vez (una por día como mucho), Libro de inventos, el saber que revela (huellas, hongos venenosos, números del almacén, fecha de la helada), brasa dormida, narria con sendas, postes y grietas, vasijas que se rompen, velada y cortejo. Después de cerrar la 6; puede ir en paralelo con la 6a a la 6d, coordinando los objetos que comparten (horno y ahumadero con la 6a, acequia y arpón con la 6b). *Lista cuando:* ninguno de los 27 es solo un número (la prueba de `seVe` pasa y cada uno se ve en una captura del mapa o la interfaz), la escena de primera vez sale como mucho una vez por día y el costo cumple la meta en el teléfono.
    - **6f. Huertos vivos** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Huertos vivos: lo que se siembra vive, enferma y se cuida"; va con la revisión de la comida, ECON-01). Bancales con cultivos propios y ciclo de vida, condiciones con la ley del mínimo (manda la que falta), cama de hongos y fuerza de la tierra que se gastan, el granjero con rutinas solas y mano que cambia la cosecha, semilla guardada y la carta de comerla, pestes con señal antes del daño y causa que se lee, y diez remedios que se descubren viviéndolas. Después de la primera parte de la 6b y antes de la 7; puede ir en paralelo con la 6a, la 6c y la 6e; la saltona y los sucesos de peste van con el motor de la 6d. *Lista cuando:* con 20 semillas y la estrategia normal la comida por cabeza al final de cada otoño queda entre 10 y 60 días sin hambrunas, toda peste muestra su señal al menos 1 día antes del daño con un "¿Por qué?" que no miente, un granjero de nivel 3 alimenta a 4 o 5 personas, lo nuevo pasa la prueba de `seVe` y el costo cumple la meta en el teléfono.
+   - **6g. Hecho a mano** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Elaboración: lo que se hace con las manos"). Formas como datos, materiales de objeto con propiedades, seis grados de calidad con su porqué y suerte acotada, desgaste en cuatro tramos con aviso y reparación, pilas por ciudad y piezas con nombre, reservas que se ven en estantes con ajuste de tres niveles, encargo de tres toques y cartas de los artesanos, costumbre y aprendices, firma y estilo de la cultura. Después de la 6e y del tramo 2 de la 6a; en paralelo con la 6b y la 6f; antes de la 7. Tramo 1: herramientas y recipientes (con la migración de `toolDur`). Tramo 2: ropa, muebles, oficios y piezas con nombre. *Lista cuando:* sin órdenes, desde el día 30 al menos 9 de cada 10 trabajadores llevan la herramienta de su oficio y la despensa tiene las vasijas que pide; toda pieza dice sus dos causas y la que restó sin mentir; un artesano de nivel 12 con taller completo hace fino o mejor la mitad de las veces; el jugador toca la elaboración como mucho una vez por día de juego de media; lo nuevo pasa la prueba de `seVe`; y el costo cumple la meta en el teléfono.
 7. **Sociedad.** Religión con doctrinas, liderazgo y sucesión, facciones, leyes, propiedad y comercio por caravanas. *Lista cuando:* aparece un cisma o una disputa de sucesión sin que nadie la haya programado como evento fijo.
    - **7b. Varias ciudades** (agregada el 18 de diciembre de 2026, ver "Varias ciudades y mapas grandes"). Expedición y aldea hija (hasta 2 en el Asentamiento), ciudad dormida con tasas aprendidas y despertar con obras de sueño, envíos y mudanzas, caravanas con riesgo, apego con tramos y peticiones, gobernador, encargo y tributo, lengua que deriva. *Lista cuando:* un año dormida y uno despierta quedan a menos de 15 % en población y comida, despertar cuesta menos de 300 ms en el teléfono, y una ciudad hija pide algo sin que nadie lo haya programado.
+   - **7c. Tratos (comercio)** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Comercio: lo que se da, se cambia y se vende"). Tramo 0 (ya, en paralelo con la 6a a la 6f): carta de trato con "¿Por qué este precio?", voz del trato, reserva mínima y lista Nunca, cuenta de favores, hartazgo y la piedra del trato con forasteros que acampan a la vista. Tramo 1 (con los objetos de la elaboración): valor por material, calidad, trabajo y autor, gusto de cada cultura, escasez por región, tabúes, agravios, depósito mudo y el objeto ajeno en la mano. Tramo 2 (con la 7b): caravanas propias, rutas en el mapa del mundo, la junta, la vara partida, comercio entre ciudades y entre clanes. *Lista cuando:* un trato se hace en 3 toques o menos, ningún "¿Por qué?" miente, el comercio no saca la comida de la banda de ECON-01 en 20 semillas × 30 años, vender lo mismo cansa (la quinta venta paga la mitad o menos) y el costo cumple la meta en el teléfono.
 8. **Historia previa y director de eventos.** Simulación de siglos antes de empezar, ruinas y artefactos, y el director que dosifica eventos con causa. *Lista cuando:* cada mundo nuevo trae un pasado distinto que se descubre jugando.
 9. **Guerra y diplomacia.** Ejércitos de enanos con nombre, logística, asedios, tratados, rencores entre pueblos; independencia de una ciudad propia, guerra civil y reunificación. *Lista cuando:* una guerra deja consecuencias que duran generaciones.
 10. **Eras 3 a 6.** Bronce, hierro, gremios, imprenta y pólvora; el jugador pasa de dirigir una colonia a dirigir una red de ciudades (topes de ciudades y de mapa por era, moneda y mercaderes, ciudades libres, caverna honda y Mar de Brasa). Incluye la fuerza mecánica: noria, cisterna, rueda hidráulica, acueducto, presa, compuertas, molino de viento y bombas de mina. *Lista cuando:* se puede llegar a la Era de la Pólvora en una partida larga, y la mayoría no llega. Las fichas de sus descubrimientos, crisis y sucesos raros están en "Eras futuras: fichas listas para programar".
@@ -2010,3 +2961,6 @@ Estas decisiones cambian el diseño de fondo y son tuyas; la propuesta de arriba
 * Fichas de la fase 6a (leídas el 18 de diciembre de 2026). Wiki de Dwarf Fortress: [Sleep](https://dwarffortresswiki.org/index.php/Sleep), [Bedroom](https://dwarffortresswiki.org/index.php/Bedroom), [Dormitory](https://dwarffortresswiki.org/index.php/Dormitory), [Bedroom design](https://dwarffortresswiki.org/index.php/Bedroom_design). Wiki de RimWorld: [Bed](https://rimworldwiki.com/wiki/Bed), [Rest](https://rimworldwiki.com/wiki/Rest), [Room](https://rimworldwiki.com/wiki/Room), [Home area](https://rimworldwiki.com/wiki/Home_area). Wikipedia: [Bed](https://en.wikipedia.org/wiki/Bed), [Sibudu Cave](https://en.wikipedia.org/wiki/Sibudu_Cave), [Border Cave](https://en.wikipedia.org/wiki/Border_Cave), [Skara Brae](https://en.wikipedia.org/wiki/Skara_Brae), [Box-bed](https://en.wikipedia.org/wiki/Box-bed), [Polyphasic sleep](https://en.wikipedia.org/wiki/Polyphasic_sleep) (sueño en dos tramos, Ekirch), [Co-sleeping](https://en.wikipedia.org/wiki/Co-sleeping), [Hearth](https://en.wikipedia.org/wiki/Hearth). Los foros de jugadores (Reddit) no se alcanzan desde la red de la sesión: las quejas citadas salen de las propias wikis.
 * Eras futuras: fichas listas para programar (leídas el 18 de diciembre de 2026). Wiki de Dwarf Fortress: [Smelter](https://dwarffortresswiki.org/index.php/Smelter), [Fuel](https://dwarffortresswiki.org/index.php/Fuel), [Bronze](https://dwarffortresswiki.org/index.php/Bronze), [Steel](https://dwarffortresswiki.org/index.php/Steel), [Metal](https://dwarffortresswiki.org/index.php/Metal), [Magma forge](https://dwarffortresswiki.org/index.php/Magma_forge), [Wheelbarrow](https://dwarffortresswiki.org/index.php/Wheelbarrow), [Minecart](https://dwarffortresswiki.org/index.php/Minecart), [Water wheel](https://dwarffortresswiki.org/index.php/Water_wheel), [Windmill](https://dwarffortresswiki.org/index.php/Windmill), [Millstone](https://dwarffortresswiki.org/index.php/Millstone), [Quern](https://dwarffortresswiki.org/index.php/Quern), [Library](https://dwarffortresswiki.org/index.php/Library), [Scholar](https://dwarffortresswiki.org/index.php/Scholar). Wiki de RimWorld: [Research](https://rimworldwiki.com/wiki/Research), [Fueled smithy](https://rimworldwiki.com/wiki/Fueled_smithy), [Electric smelter](https://rimworldwiki.com/wiki/Electric_smelter), [Component](https://rimworldwiki.com/wiki/Component), [Watermill generator](https://rimworldwiki.com/wiki/Watermill_generator), [Wind turbine](https://rimworldwiki.com/wiki/Wind_turbine), [Books](https://rimworldwiki.com/wiki/Books), [Deep drill](https://rimworldwiki.com/wiki/Deep_drill). Wikipedia: [Wheel](https://en.wikipedia.org/wiki/Wheel), [Spoke](https://en.wikipedia.org/wiki/Spoke), [Cart](https://en.wikipedia.org/wiki/Cart), [Sweet Track](https://en.wikipedia.org/wiki/Sweet_Track), [Wagonway](https://en.wikipedia.org/wiki/Wagonway), [Bronze Age](https://en.wikipedia.org/wiki/Bronze_Age), [Arsenical bronze](https://en.wikipedia.org/wiki/Arsenical_bronze), [Timna Valley](https://en.wikipedia.org/wiki/Timna_Valley), [Great Orme](https://en.wikipedia.org/wiki/Great_Orme), [Uluburun shipwreck](https://en.wikipedia.org/wiki/Uluburun_shipwreck), [Late Bronze Age collapse](https://en.wikipedia.org/wiki/Late_Bronze_Age_collapse), [Fire-setting](https://en.wikipedia.org/wiki/Fire-setting), [Charcoal](https://en.wikipedia.org/wiki/Charcoal), [Charcoal pile](https://en.wikipedia.org/wiki/Charcoal_pile), [Bellows](https://en.wikipedia.org/wiki/Bellows), [Bloomery](https://en.wikipedia.org/wiki/Bloomery), [Trip hammer](https://en.wikipedia.org/wiki/Trip_hammer), [Hallstatt culture](https://en.wikipedia.org/wiki/Hallstatt_culture), [Watermill](https://en.wikipedia.org/wiki/Watermill), [Barbegal aqueduct and mills](https://en.wikipedia.org/wiki/Barbegal_aqueduct_and_mills), [Windmill](https://en.wikipedia.org/wiki/Windmill), [Panemone windmill](https://en.wikipedia.org/wiki/Panemone_windmill), [Post mill](https://en.wikipedia.org/wiki/Post_mill), [Dust explosion](https://en.wikipedia.org/wiki/Dust_explosion), [Falun Mine](https://en.wikipedia.org/wiki/Falun_Mine), [Cuneiform](https://en.wikipedia.org/wiki/Cuneiform), [Clay tablet](https://en.wikipedia.org/wiki/Clay_tablet), [Runes](https://en.wikipedia.org/wiki/Runes), [Bi Sheng](https://en.wikipedia.org/wiki/Bi_Sheng), [Movable type](https://en.wikipedia.org/wiki/Movable_type), [Printing press](https://en.wikipedia.org/wiki/Printing_press), [Newcomen atmospheric engine](https://en.wikipedia.org/wiki/Newcomen_atmospheric_engine), [Boiler explosion](https://en.wikipedia.org/wiki/Boiler_explosion). De memoria, sin abrir: la "Biblia malvada" de 1631 y los incendios de molinos de viento por el roce del freno. Los foros de jugadores no se alcanzan desde la red de la sesión: las quejas citadas salen de las propias wikis.
 * Huertos vivos (leídas el 18 de diciembre de 2026). Wiki de Dwarf Fortress: [Farming](https://dwarffortresswiki.org/index.php/DF2014:Farming), [Seed](https://dwarffortresswiki.org/index.php/DF2014:Seed), [Grower](https://dwarffortresswiki.org/index.php/DF2014:Grower), [Irrigation](https://dwarffortresswiki.org/index.php/DF2014:Irrigation), [Plump helmet](https://dwarffortresswiki.org/index.php/DF2014:Plump_helmet). Wiki de RimWorld: [Plants](https://rimworldwiki.com/wiki/Plants), [Blight](https://rimworldwiki.com/wiki/Blight), [Growing zone](https://rimworldwiki.com/wiki/Growing_zone), [Plant Harvest Yield](https://rimworldwiki.com/wiki/Plant_Harvest_Yield), [Rice plant](https://rimworldwiki.com/wiki/Rice_plant), [Hydroponics basin](https://rimworldwiki.com/wiki/Hydroponics_basin), [Light](https://rimworldwiki.com/wiki/Light). Wikipedia: [Crop rotation](https://en.wikipedia.org/wiki/Crop_rotation), [Fallow](https://en.wikipedia.org/wiki/Fallow), [Three-field system](https://en.wikipedia.org/wiki/Three-field_system), [Liebig's law of the minimum](https://en.wikipedia.org/wiki/Liebig%27s_law_of_the_minimum), [Wood ash](https://en.wikipedia.org/wiki/Wood_ash), [Potash](https://en.wikipedia.org/wiki/Potash), [Green manure](https://en.wikipedia.org/wiki/Green_manure), [Fungiculture](https://en.wikipedia.org/wiki/Fungiculture), [Stem rust](https://en.wikipedia.org/wiki/Stem_rust), [Robigalia](https://en.wikipedia.org/wiki/Robigalia), [Ergot](https://en.wikipedia.org/wiki/Ergot), [Great Famine (Ireland)](https://en.wikipedia.org/wiki/Great_Famine_(Ireland)), [Landrace](https://en.wikipedia.org/wiki/Landrace), [Locust](https://en.wikipedia.org/wiki/Locust), [Scarecrow](https://en.wikipedia.org/wiki/Scarecrow), [Four Pests campaign](https://en.wikipedia.org/wiki/Four_Pests_campaign), [Granary](https://en.wikipedia.org/wiki/Granary), [Three Sisters (agriculture)](https://en.wikipedia.org/wiki/Three_Sisters_(agriculture)), [Weed](https://en.wikipedia.org/wiki/Weed), [Hessian fly](https://en.wikipedia.org/wiki/Hessian_fly), [Smut (fungus)](https://en.wikipedia.org/wiki/Smut_(fungus)). No se pudieron abrir desde la red de la sesión la guía de Farthest Frontier ni las wikis de Stardew Valley y Oxygen Not Included: lo que se dice de ellos sale de la memoria.
+* Comercio: lo que se da, se cambia y se vende (leídas el 18 de diciembre de 2026, con curl). Wiki de Dwarf Fortress: [Trading](https://dwarffortresswiki.org/index.php/DF2014:Trading), [Caravan](https://dwarffortresswiki.org/index.php/DF2014:Caravan), [Trade depot](https://dwarffortresswiki.org/index.php/DF2014:Trade_depot), [Broker](https://dwarffortresswiki.org/index.php/DF2014:Broker), [Item value](https://dwarffortresswiki.org/index.php/DF2014:Item_value), [Diplomat](https://dwarffortresswiki.org/index.php/DF2014:Diplomat), [Outpost liaison](https://dwarffortresswiki.org/index.php/DF2014:Outpost_liaison), [Ethic](https://dwarffortresswiki.org/index.php/DF2014:Ethic). Wiki de RimWorld: [Trade](https://rimworldwiki.com/wiki/Trade), [Traders](https://rimworldwiki.com/wiki/Traders), [Silver](https://rimworldwiki.com/wiki/Silver), [Caravan](https://rimworldwiki.com/wiki/Caravan), [Goodwill](https://rimworldwiki.com/wiki/Goodwill), [Social](https://rimworldwiki.com/wiki/Social). Wikipedia: [Barter](https://en.wikipedia.org/wiki/Barter), [Debt: The First 5,000 Years](https://en.wikipedia.org/wiki/Debt:_The_First_5,000_Years), [Gift economy](https://en.wikipedia.org/wiki/Gift_economy), [Kula ring](https://en.wikipedia.org/wiki/Kula_ring), [Potlatch](https://en.wikipedia.org/wiki/Potlatch), [Silent trade](https://en.wikipedia.org/wiki/Silent_trade), [Obsidian](https://en.wikipedia.org/wiki/Obsidian), [Obsidian use in Mesoamerica](https://en.wikipedia.org/wiki/Obsidian_use_in_Mesoamerica), [Amber Road](https://en.wikipedia.org/wiki/Amber_Road), [Salt road](https://en.wikipedia.org/wiki/Salt_road), [Tin sources and trade during antiquity](https://en.wikipedia.org/wiki/Tin_sources_and_trade_during_antiquity), [Uluburun shipwreck](https://en.wikipedia.org/wiki/Uluburun_shipwreck), [Kültepe](https://en.wikipedia.org/wiki/K%C3%BCltepe), [Shekel](https://en.wikipedia.org/wiki/Shekel), [Hacksilver](https://en.wikipedia.org/wiki/Hacksilver), [Cowrie](https://en.wikipedia.org/wiki/Cowrie), [Gresham's law](https://en.wikipedia.org/wiki/Gresham%27s_law), [Tally stick](https://en.wikipedia.org/wiki/Tally_stick), [Champagne fairs](https://en.wikipedia.org/wiki/Champagne_fairs), [Lex mercatoria](https://en.wikipedia.org/wiki/Lex_mercatoria), [Hanseatic League](https://en.wikipedia.org/wiki/Hanseatic_League), [Merchant guild](https://en.wikipedia.org/wiki/Merchant_guild), [Negotiable instrument](https://en.wikipedia.org/wiki/Negotiable_instrument), [Letter of credit](https://en.wikipedia.org/wiki/Letter_of_credit), [Usury](https://en.wikipedia.org/wiki/Usury), [Sound Dues](https://en.wikipedia.org/wiki/Sound_Dues), [Staple right](https://en.wikipedia.org/wiki/Staple_right), [Caravanserai](https://en.wikipedia.org/wiki/Caravanserai), [Mississippian copper plates](https://en.wikipedia.org/wiki/Mississippian_copper_plates), [Patrician II: Quest for Power](https://en.wikipedia.org/wiki/Patrician_II:_Quest_for_Power), [Anno 1404](https://en.wikipedia.org/wiki/Anno_1404), [Anno 1800](https://en.wikipedia.org/wiki/Anno_1800), [Mount & Blade](https://en.wikipedia.org/wiki/Mount_%26_Blade), [Mount & Blade: Warband](https://en.wikipedia.org/wiki/Mount_%26_Blade:_Warband), [Kenshi](https://en.wikipedia.org/wiki/Kenshi_(video_game)), [Banished](https://en.wikipedia.org/wiki/Banished_(video_game)), [Victoria 3](https://en.wikipedia.org/wiki/Victoria_3). No abrieron desde aquí (el proxy los rechaza): los wikis de jugadores de fandom (Banished, Kenshi, Mount & Blade, Patrician, Anno 1800) y vic3.paradoxwikis.com; lo de esos juegos es su mecánica general.
+
+**Elaboración** (leídas con curl el 18 de diciembre de 2026). Dwarf Fortress Wiki: [Item quality](https://dwarffortresswiki.org/index.php/Item_quality), [Item value](https://dwarffortresswiki.org/index.php/Item_value), [Decoration](https://dwarffortresswiki.org/index.php/Decoration), [Glaze](https://dwarffortresswiki.org/index.php/Glaze), [Masterwork](https://dwarffortresswiki.org/index.php/Masterwork), [Strange mood](https://dwarffortresswiki.org/index.php/Strange_mood), [Wear](https://dwarffortresswiki.org/index.php/Wear), [Workshop](https://dwarffortresswiki.org/index.php/Workshop), [Work order](https://dwarffortresswiki.org/index.php/Work_order). RimWorld Wiki: [Quality](https://rimworldwiki.com/wiki/Quality), [Mental inspiration](https://rimworldwiki.com/wiki/Inspiration), [Stuff](https://rimworldwiki.com/wiki/Stuff), [Bill](https://rimworldwiki.com/wiki/Bills), [Crafting](https://rimworldwiki.com/wiki/Crafting), [Deterioration](https://rimworldwiki.com/wiki/Deterioration), [Art](https://rimworldwiki.com/wiki/Art), [Production specialist](https://rimworldwiki.com/wiki/Production_specialist). Wikipedia: [Pottery](https://en.wikipedia.org/wiki/Pottery), [Pit fired pottery](https://en.wikipedia.org/wiki/Pit_fired_pottery), [Kiln](https://en.wikipedia.org/wiki/Kiln), [Ceramic glaze](https://en.wikipedia.org/wiki/Ceramic_glaze), [Wood ash](https://en.wikipedia.org/wiki/Wood_ash), [Potter's wheel](https://en.wikipedia.org/wiki/Potter%27s_wheel), [Basket weaving](https://en.wikipedia.org/wiki/Basket_weaving), [Spindle whorl](https://en.wikipedia.org/wiki/Spindle_whorl), [Warp-weighted loom](https://en.wikipedia.org/wiki/Warp-weighted_loom), [Tanning (leather)](https://en.wikipedia.org/wiki/Tanning_(leather)), [Hafting](https://en.wikipedia.org/wiki/Hafting), [Flint knapping](https://en.wikipedia.org/wiki/Flint_knapping), [Cooperage](https://en.wikipedia.org/wiki/Cooperage), [Pole lathe](https://en.wikipedia.org/wiki/Pole_lathe), [Glassblowing](https://en.wikipedia.org/wiki/Glassblowing), [Terra sigillata](https://en.wikipedia.org/wiki/Terra_sigillata), [Mason's mark](https://en.wikipedia.org/wiki/Mason%27s_mark), [Hallmark](https://en.wikipedia.org/wiki/Hallmark), [Masterpiece](https://en.wikipedia.org/wiki/Masterpiece), [Apprenticeship](https://en.wikipedia.org/wiki/Apprenticeship), [Journeyman](https://en.wikipedia.org/wiki/Journeyman), [Guild](https://en.wikipedia.org/wiki/Guild), [Kintsugi](https://en.wikipedia.org/wiki/Kintsugi), [Sumptuary law](https://en.wikipedia.org/wiki/Sumptuary_law), [Craft production](https://en.wikipedia.org/wiki/Craft_production), [Vintage Story](https://en.wikipedia.org/wiki/Vintage_Story), [Stonehearth](https://en.wikipedia.org/wiki/Stonehearth), [Kenshi (video game)](https://en.wikipedia.org/wiki/Kenshi_(video_game)), [Anno 1800](https://en.wikipedia.org/wiki/Anno_1800). No se pudieron abrir desde la red de la sesión la wiki de Vintage Story ni las de Fandom (Kenshi, Stonehearth, Going Medieval, Banished, Anno), y la página de Wikipedia de Going Medieval y de Banished no respondió: lo que se dice de Kenshi, Stonehearth, Going Medieval, Banished y Anno sale de la memoria, y de Vintage Story, de su artículo en Wikipedia. La API de Wikipedia limitó los pedidos ("too many requests"); se leyeron las páginas comunes.

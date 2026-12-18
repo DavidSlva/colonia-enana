@@ -655,8 +655,20 @@ export interface GraveMsg {
   kin: Record<number, number>;
 }
 
+/**
+ * Una línea del registro de diagnóstico (src/client/registro.ts) que arma el worker: carga y guardado, ticks lentos
+ * con su sistema, cartas, eras, muertes, nacimientos y llegadas, errores. `cuando`: la fecha de la partida.
+ */
+export interface DiagLine {
+  n: "info" | "aviso" | "error";
+  tema: string;
+  texto: string;
+  cuando?: string;
+}
+
 export type FromSim =
   | Snapshot
+  | { type: "diag"; lines: DiagLine[] }
   | PersonMsg
   | { type: "saved"; data: ArrayBuffer; tag?: string }
   | { type: "loaded"; tag?: string }
