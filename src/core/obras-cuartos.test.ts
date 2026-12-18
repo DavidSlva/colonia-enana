@@ -290,7 +290,7 @@ describe("Aquí dormía, en un lugar compartido", () => {
 });
 
 describe("los fundadores y quien no llega", () => {
-  it("la primera noche: el fantasma de los que llegan sale antes de terminar el día 2 y duermen en lo suyo antes del día 5 (REV6A-07, 5 semillas)", () => {
+  it("la primera noche: el fantasma de los que llegan sale antes de terminar el día 2 y la primera noche (día 2) ya duermen en lo suyo (REV6A-07, 5 semillas)", () => {
     const out: string[] = [];
     for (const seed of [1, 2, 3, 4, 5]) {
       const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10 });
@@ -307,7 +307,7 @@ describe("los fundadores y quien no llega", () => {
       expect(primera).toBeGreaterThanOrEqual(0);
       expect(primera).toBeLessThan(2 * TICKS_PER_DAY);
       expect(propia).toBeGreaterThanOrEqual(0);
-      expect(propia).toBeLessThan(5 * TICKS_PER_DAY);
+      expect(propia).toBeLessThan(3 * TICKS_PER_DAY);
       const o = ob.obras.find((x) => x.pos === ob.primera) ?? ob.obras[0];
       expect(ob.info(o.pos)!.causa.length).toBeGreaterThan(0);
     }

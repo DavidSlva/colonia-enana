@@ -151,6 +151,11 @@ const T_REPARTO = 29;
 const OB_T0 = (T_REPARTO - S_REPARTO * OB_PERIOD + TICKS_PER_DAY) % TICKS_PER_DAY;
 
 /** Tajada (0..OB_SLICES-1) que corre en `tick`. */
+/** REV6A-07: la vuelta de la llegada corre en la pasada del sistema "obras" que cae en [LLEGADA_TICK, +OB_PERIOD). */
+export const LLEGADA_TICK = 200;
+/** Hasta cuántos N0 corre la vuelta de la llegada de una vez (la expedición; una partida de prueba grande no). */
+const LLEGADA_MAX_N0 = 40;
+
 export function obSliceAt(tick: number): number {
   const d = (((tick - OB_T0) % TICKS_PER_DAY) + TICKS_PER_DAY) % TICKS_PER_DAY;
   return Math.floor(d / OB_PERIOD);
@@ -1046,7 +1051,17 @@ export class Obras {
 
   /** Lo que corre el sistema en `tick`: la tajada de la vuelta que toca. */
   tajada(tick: number): void {
-    const k = obSliceAt(tick);
+    // REV6A-07: los fundadores no esperan a la primera vuelta del día. En el tick de la llegada, con la colonia recién
+    // hecha (chica, sin obras ni hitos), la vuelta entera corre de una vez: el fantasma de "lo de la llegada" sale en la
+    // primera mañana y el jergón está tendido antes del primer sueño. Es un solo tick: guardar a mitad no lo parte.
+    if (tick >= LLEGADA_TICK && tick < LLEGADA_TICK + OB_PERIOD && !this.obras.length && !this.hitos && this.sim.agents.count <= LLEGADA_MAX_N0) {
+      for (let k = 0; k < OB_SLICES; k++) this.tajadaK(k, tick);
+      return;
+    }
+    this.tajadaK(obSliceAt(tick), tick);
+  }
+
+  private tajadaK(k: number, tick: number): void {
     const v = this.v;
     if (k === 0) {
       this.ensure();
