@@ -66,7 +66,7 @@ const CAPPED_REST_16 = 3;
  */
 export const FAMINE_FOOD_DAYS = 3;
 /** Plantillas que traen gente (efecto llegaColono o llegaMigrantes, directo o en una opción). */
-const BRINGS_PEOPLE = new Set(
+export const BRINGS_PEOPLE = new Set(
   SORTEABLES.filter((t) =>
     [...(t.efectos ?? []), ...(t.opciones ?? []).flatMap((o) => o.efectos)].some((e) => e.tipo === "llegaColono" || e.tipo === "llegaMigrantes"),
   ).map((t) => t.id),

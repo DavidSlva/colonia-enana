@@ -20,6 +20,10 @@ export const F_NACIMIENTO = [
   "Llegó al mundo {a}, {hijo} de {b}{p}.",
   "En la colonia nació {a}; su madre era {b}.",
   "A {b} le nació {una_criatura}, {a}.",
+  "La familia de {b} creció: nació {a}.",
+  "Hubo una cuna nueva junto al fuego: {a}, {hijo} de {b}.",
+  "{a} llegó para {b}{p}.",
+  "Se oyó llorar a {a}, {hijo} de {b}, por primera vez.",
 ] as const;
 
 /** Nacimientos contados de a varios (un año con dos a cuatro). {lista} son nombres (siempre más de uno); {n} cuántos. */

@@ -9,7 +9,7 @@ import { registerSystems } from "../systems";
 import { TICKS_PER_DAY } from "../calendar";
 import { newStrategy, strategyDay } from "../testing/estrategia";
 import { eventsOf } from ".";
-import { TEMPLATES, seedFlavor } from "./director";
+import { TEMPLATES, seedFlavor, BRINGS_PEOPLE } from "./director";
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 11, 2026, 99];
 const DAYS = 60;
@@ -27,7 +27,9 @@ describe("variedad del director", () => {
         for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
       }
       const chron = eventsOf(sim)!.state.chronicle;
-      sets.push(new Set(chron.filter((c) => TEMPLATES.has(c.e)).map((c) => c.e)));
+      // Las llegadas no cuentan para la variedad: con la colonia chica salen en todas las partidas a propósito (los
+      // rezagados son una promesa y las demás llegadas no siguen el sabor de la semilla; decisión "La colonia no crecía").
+      sets.push(new Set(chron.filter((c) => TEMPLATES.has(c.e) && !BRINGS_PEOPLE.has(c.e)).map((c) => c.e)));
       // Las "primeras veces" no se repiten.
       for (const [id, frase] of [
         ["personal_figura_tallada", "la primera figura"],
