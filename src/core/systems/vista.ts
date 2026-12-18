@@ -6,6 +6,8 @@
  *  - LA PRIMERA VEZ que se usa un saber (`usar`): queda la fecha, quién y dónde, un hecho en la crónica y un MOMENTO
  *    en pantalla. Como mucho un momento por día: los demás esperan en la cola y salen en los días siguientes (el
  *    núcleo decide, así es igual con o sin guardar). La pantalla muestra la tira, el brillo y el sonido.
+ *    También los momentos de la fase 6a que no son de un saber (`momentoOtro`: la primera obra sola y la primera noche
+ *    en un lugar propio), con la misma cola, la misma tira, el mismo brillo y el mismo tope de uno por día.
  *  - LA TABLA DE MUESCAS ("Muescas de cuenta", clave conteo): un objeto en el mapa junto a la hoguera más vieja (hasta
  *    que la colonia tenga despensa, fase 6a), con una muesca por día contado. Mientras alguien sepa contar, el almacén
  *    da números exactos; si se olvida, la tabla queda y el almacén vuelve a las palabras.
@@ -58,8 +60,23 @@ export interface PrimeraVez {
   pos: number;
 }
 
+/**
+ * Un momento que no es de un saber (fase 6a): la primera obra sola, la primera noche en un lugar propio. Queda con su
+ * texto ya armado (el nombre de pila de ese día). En la cola y en `momento` se escribe como -(k + 2), k su índice.
+ */
+interface Otro {
+  id: string;
+  name: string;
+  text: string;
+  t: number;
+  p: number;
+  pos: number;
+}
+
 interface SavedBlock {
   v: number;
+  /** Momentos que no son de un saber: [id, nombre, texto, tick, persona, casilla]. */
+  otros?: unknown[][];
   velar: number[];
   /** Por descubrimiento usado: [índice, tick, persona, casilla]. */
   usos: number[][];
@@ -87,8 +104,10 @@ export class Vista {
   usoT = new Int32Array(D).fill(-1);
   usoP = new Int32Array(D).fill(-1);
   usoPos = new Int32Array(D).fill(-1);
-  /** Momentos que esperan su día (índices). */
+  /** Momentos que esperan su día: índice del saber, o -(k + 2) para el momento `otros[k]`. */
   cola: number[] = [];
+  /** Momentos que no son de un saber (fase 6a), en el orden en que pasaron. */
+  otros: Otro[] = [];
   /** Último momento que salió (índice o -1), el día en que salió y cuántos salieron. */
   momento = -1;
   momentoDia = -1;
@@ -185,6 +204,23 @@ export class Vista {
     this.soltar();
   }
 
+  /** ¿Ya pasó el momento `id` que no es de un saber? */
+  paso(id: string): boolean {
+    return this.otros.some((o) => o.id === id);
+  }
+
+  /**
+   * Un momento que no es de un saber (fase 6a: la primera obra sola, la primera noche en un lugar propio): una sola vez
+   * por partida, a la cola como los demás (uno por día). La crónica la escribe quien llama.
+   */
+  momentoOtro(id: string, name: string, text: string, person: number, pos: number): void {
+    if (this.paso(id)) return;
+    this.otros.push({ id, name, text, t: this.sim.tick, p: person, pos });
+    this.cola.push(-(this.otros.length - 1) - 2);
+    this.version++;
+    this.soltar();
+  }
+
   /** Suelta el próximo momento de la cola si hoy todavía no salió ninguno. */
   private soltar(): void {
     if (!this.cola.length) return;
@@ -199,8 +235,15 @@ export class Vista {
   /** El momento a la vista (null si todavía no hubo ninguno). */
   momentoView(): MomentoView | null {
     const d = this.momento;
-    if (d < 0) return null;
     const sim = this.sim;
+    if (d <= -2) {
+      const o = this.otros[-d - 2];
+      if (!o) return null;
+      const people = sim.people as (Sim["people"] & { agentOf?: Int32Array }) | null;
+      const agent = o.p >= 0 ? (people?.agentOf?.[o.p] ?? -1) : -1;
+      return { seq: this.seq, id: o.id, name: o.name, text: o.text, tick: o.t, pos: o.pos, agent };
+    }
+    if (d < 0) return null;
     const def = DESCUBRIMIENTOS[d];
     const p = this.usoP[d];
     const first = p >= 0 ? (sim.names[p] ?? ALGUIEN).split(" ")[0] : ALGUIEN;
@@ -289,6 +332,7 @@ export class Vista {
     for (let d = 0; d < D; d++) if (this.usoT[d] >= 0) usos.push([d, this.usoT[d], this.usoP[d], this.usoPos[d]]);
     const block: SavedBlock = {
       v: VISTA_FORMAT,
+      otros: this.otros.map((o) => [o.id, o.name, o.text, o.t, o.p, o.pos]),
       velar: this.velar.slice(),
       usos,
       cola: this.cola.slice(),
@@ -316,8 +360,13 @@ export class Vista {
       this.usoP[d] = u[2] | 0;
       this.usoPos[d] = ok(u[3]) ? u[3] : -1;
     }
-    this.cola = o.cola.filter((d) => Number.isInteger(d) && d >= 0 && d < D);
-    this.momento = o.momento >= 0 && o.momento < D ? o.momento | 0 : -1;
+    const str = (x: unknown) => (typeof x === "string" ? x : "");
+    this.otros = (o.otros ?? [])
+      .filter((r) => Array.isArray(r) && r.length >= 6 && typeof r[0] === "string")
+      .map((r) => ({ id: str(r[0]), name: str(r[1]), text: str(r[2]), t: Number(r[3]) | 0, p: Number(r[4]) | 0, pos: ok(r[5] as number) ? (r[5] as number) : -1 }));
+    const valid = (d: number) => Number.isInteger(d) && ((d >= 0 && d < D) || (d <= -2 && -d - 2 < this.otros.length));
+    this.cola = o.cola.filter(valid);
+    this.momento = valid(o.momento) ? o.momento | 0 : -1;
     this.momentoDia = o.momentoDia | 0;
     this.seq = Math.max(0, o.seq | 0);
     this.tabla = ok(o.tabla) ? o.tabla : -1;
@@ -337,6 +386,7 @@ export function parseVistaBlob(buf: ArrayBuffer): SavedBlock {
     v: VISTA_FORMAT,
     velar: arr(o.velar),
     usos: Array.isArray(o.usos) ? (o.usos as number[][]).filter((r) => Array.isArray(r) && r.length >= 4) : [],
+    otros: Array.isArray(o.otros) ? (o.otros as unknown[][]).filter((r) => Array.isArray(r)) : [],
     cola: arr(o.cola),
     momento: num(o.momento, -1),
     momentoDia: num(o.momentoDia, -1),

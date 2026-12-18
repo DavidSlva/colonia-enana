@@ -404,6 +404,12 @@ class StoneAgeSystem {
    */
   velando: ((pos: number) => boolean) | null = null;
   usoHook: ((id: string, a: number, pos: number) => void) | null = null;
+  /**
+   * Fase 6a (systems/obras.ts los pone): dónde se talla si hay rincón de tallado (-1: en el borde del fuego), y hasta
+   * dónde alumbra la brasa dormida de una hoguera (alcanza al corro que duerme alrededor: AUD6A-03).
+   */
+  carveSpot: (() => number) | null = null;
+  emberLight: ((hearthPos: number) => number) | null = null;
   /** Caché del tick: ¿es de noche y la colonia sabe dormir la brasa? (derivado del tick y del saber). */
   private nightTick = -1;
   private nightDoze = false;
@@ -457,8 +463,17 @@ class StoneAgeSystem {
   lit(i: number): boolean {
     const s = this.s;
     for (let h = 0; h < s.hearthPos.length; h++)
-      if (s.hearthFuel[h] > 0 && this.dist(i, s.hearthPos[h]) <= (this.dozing(h) ? EMBER_RADIUS : HEARTH_RADIUS)) return true;
+      if (s.hearthFuel[h] > 0 && this.dist(i, s.hearthPos[h]) <= this.lightRadius(h)) return true;
     return false;
+  }
+
+  /**
+   * Hasta dónde alumbra la hoguera h ahora: HEARTH_RADIUS encendida; dormida, EMBER_RADIUS, o hasta el corro que duerme
+   * a su alrededor (fase 6a, AUD6A-03: los que duermen en el corro quedan en la luz de la brasa).
+   */
+  lightRadius(h: number): number {
+    if (!this.dozing(h)) return HEARTH_RADIUS;
+    return Math.max(EMBER_RADIUS, this.emberLight?.(this.s.hearthPos[h]) ?? EMBER_RADIUS);
   }
 
   /** ¿La casilla está en el calor de una hoguera encendida? (la brasa dormida también calienta). */
@@ -1156,12 +1171,14 @@ class StoneAgeSystem {
     const wantCarve = s.hearthPos.length > 0 && canCarve && tools < Math.max(1, Math.ceil(alive / TOOLS_PER)) && can(sim, "tallar");
     let cook = 0;
     let carve = 0;
+    // Fase 6a: con el rincón de tallado hecho, se talla allí y no en el borde del fuego.
+    const spot = this.carveSpot?.() ?? -1;
     for (let id = 0; id < jobs.high; id++) {
       const t = jobs.target[id];
       if (t < 0) continue;
       const kind = jobs.kind[id];
       if (kind !== JOB_COOK && kind !== JOB_CARVE) continue;
-      const ok = this.hearthBeside(t, kind === JOB_COOK) >= 0 && sim.map.tiles[t] === Tile.Open;
+      const ok = (kind === JOB_CARVE && t === spot) || (this.hearthBeside(t, kind === JOB_COOK) >= 0 && sim.map.tiles[t] === Tile.Open);
       const useful = kind === JOB_COOK ? wantCook : wantCarve;
       if (!ok || (!useful && jobs.claim[id] < 0)) {
         cancelJob(sim, st, id);
@@ -1181,7 +1198,7 @@ class StoneAgeSystem {
         }
       }
       if (wantCarve && carve < 1) {
-        const j = this.freeSpot(h);
+        const j = spot >= 0 ? (jobs.jobAt[spot] < 0 ? spot : -1) : this.freeSpot(h);
         if (j >= 0) {
           jobs.create(j, JOB_CARVE);
           carve++;

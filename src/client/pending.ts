@@ -160,6 +160,9 @@ export function buildPending(p: PendingInput): PendingItem[] {
     // Fase 6a: la colonia no encontró dónde hacer un lugar para dormir; la causa y, al tocar, dónde buscó.
     const ob = s.obras?.pendiente;
     if (ob) out.push({ rank: 6, key: "obras-sitio", icon: "🛏", text: ob.texto, action: ob.z >= 0 ? { kind: "level", z: ob.z, x: ob.x, y: ob.y } : { kind: "dig" } });
+    // "Preguntan todo": lugares para dormir que esperan tu sí; al tocar, el primero.
+    const pd = s.obras?.piden;
+    if (pd) out.push({ rank: 5, key: "obras-piden", icon: "🛏", text: pd.texto, action: { kind: "level", z: pd.z, x: pd.x, y: pd.y } });
     // Hogueras apagadas por falta de combustible (fase 3): la hoja de almacén dice de dónde sale.
     const st = s.stone;
     if (st && st.hearths > 0 && st.hearthsLit < st.hearths && st.fuel === 0)

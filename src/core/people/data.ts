@@ -437,6 +437,9 @@ export const THOUGHTS = [
   { id: "sed", label: "Tiene sed: no hay agua a su alcance", mood: -7, duration: D, stack: 3, stackPct: 50, memory: "Los días de sed", shift: [[F.ansiedad, 1]] },
   // Fase 6a: el corro del fuego (systems/obras.ts; agregado al final: el orden se guarda)
   { id: "durmio_en_corro", label: "Durmió en el corro, entre todos", mood: 1, duration: D, stack: 1, stackPct: 0, memory: null },
+  // Fase 6a: la carta del rincón de tallado (systems/obras.ts; agregado al final: el orden se guarda)
+  { id: "le_dieron_rincon", label: "Le dieron el rincón que pidió", mood: 4, duration: (D * 3) / 2, stack: 1, stackPct: 0, memory: null },
+  { id: "le_negaron_rincon", label: "Le negaron el rincón que pidió", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

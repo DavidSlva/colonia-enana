@@ -59,6 +59,8 @@ export const JOB_FISH = 22;
  */
 export const JOB_JERGON = 23;
 export const JOB_NICHO = 24;
+/** Armar el rincón de tallado que se aceptó con su carta (fase 6a): parado sobre la casilla. Construcción. */
+export const JOB_TALLADO = 25;
 /** Distancia (Chebyshev, mismo nivel) desde la que se puede cazar: lanza o piedra con honda. */
 export const HUNT_RANGE = 3;
 
@@ -77,7 +79,7 @@ export interface CustomJob {
 
 /** ¿El trabajo se hace parado sobre su casilla (entierro, cocinar, tallar)? */
 export function worksOnTile(kind: number): boolean {
-  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_FUEL || kind === JOB_JERGON;
+  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO;
 }
 
 /** ¿El trabajo sale de una marca del mapa (Mark.Dig o Mark.Stair) y depende de ella? */
@@ -87,7 +89,7 @@ export function isMarkJob(kind: number): boolean {
 
 /** Oficio de un tipo de trabajo (marca del mapa o JOB_BURY). */
 export function skillOfMark(mark: Mark | number): number {
-  if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO) return SKILL_CONSTRUCCION;
+  if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO) return SKILL_CONSTRUCCION;
   if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH) return SKILL_AGRICULTURA;
   if (mark === JOB_HUNT) return SKILL_COMBATE;
   if (mark === JOB_COOK) return SKILL_COCINA;

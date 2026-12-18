@@ -10,7 +10,7 @@
 /** La primera vez que se usa un descubrimiento: la tira de abajo y la línea de la crónica. Clave = id del saber. */
 export const PRIMERA_VEZ: Readonly<Record<string, { tira: (a: string) => string; cronica: (a: string) => string }>> = {
   brasa_dormida: {
-    tira: (a) => `${a} tapa la brasa con ceniza: la hoguera duerme`,
+    tira: (a) => `${a} tapa la brasa: alumbra menos y las fieras se acercan`,
     cronica: (a) => `Esa noche ${a} tapó la brasa con ceniza y por primera vez una hoguera durmió hasta el alba.`,
   },
   muescas: {
@@ -34,7 +34,7 @@ export const ALGUIEN = "Alguien";
 export const BRASA = {
   titulo: "De noche",
   duerme:
-    "Duerme de noche: la brasa tapada con ceniza gasta la mitad, da calor y se asa en ella, pero alumbra solo 2 casillas: las fieras se acercan más.",
+    "Duerme de noche: la brasa tapada con ceniza gasta la mitad, da calor y se asa en ella, pero alumbra solo 2 casillas y al corro que duerme alrededor: las fieras se acercan al resto.",
   vela:
     "Alumbra entera toda la noche: las fieras no entran a 5 casillas, pero gasta el doble que dormida.",
   ahora: "Ahora duerme: brasa roja bajo la ceniza.",

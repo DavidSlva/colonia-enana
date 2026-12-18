@@ -11,6 +11,8 @@
 export const enum ObraTipo {
   Jergon = 1,
   Nicho = 2,
+  /** El rincón de tallado: la primera obra que se propone con carta (mano "carta"). */
+  Tallado = 3,
 }
 
 /** Mano de una obra: solos (básico), carta (intermedio) o tuya (trascendental). */
@@ -52,6 +54,16 @@ export const OBRAS: Readonly<Record<ObraTipo, ObraDef>> = {
     yendo: "Va a cavar un rincón",
     texto: "Un hueco picado en la roca, con un jergón adentro. Abrigado y fuera del paso; deja una piedra.",
   },
+  [ObraTipo.Tallado]: {
+    tipo: ObraTipo.Tallado,
+    nombre: "Rincón de tallado",
+    un: "un rincón de tallado",
+    mano: "carta",
+    ticks: 80,
+    trabajando: "Armando un rincón de tallado",
+    yendo: "Va a armar un rincón de tallado",
+    texto: "Una piedra plana de yunque con las lascas alrededor y un percutor: aquí se talla con todo a mano.",
+  },
 };
 
 /**
@@ -75,9 +87,6 @@ export const REGLAS: readonly string[] = [
   "Lejos del agua",
   "Bajo tierra, lejos del viento",
 ];
-
-/** Por qué se hizo: la necesidad medida (el texto se arma con nombres en systems/obras.ts). */
-export const NECESIDAD_DORMIR = "durmió en la piedra pelada";
 
 /** Lo que dice la tarjeta de una zona donde el jugador no quiere obras solas. */
 export const ZONA_PROHIBIDA = "Aquí no hacen obras solas: lo marcaste tú.";
@@ -107,6 +116,69 @@ export const SIN_SITIO: readonly string[] = [
   "No hay dónde hacer rincones: lo cercano está junto al agua.",
   "No hay dónde hacer rincones: no queda suelo libre ni roca cerca del fuego.",
 ];
+
+/**
+ * El ajuste "¿Cuánto hacen solos?" (cimiento 13e, ficha 6 de la fase 6a): tres niveles con una línea cada uno. Se
+ * guarda el índice en el bloque "obras" (agregar al final, nunca reordenar).
+ */
+export const enum Autonomia {
+  Preguntan = 0,
+  Basico = 1,
+  Mucho = 2,
+}
+export const AUTONOMIA_TITULO = "¿Cuánto hacen solos?";
+export const AUTONOMIA: readonly { nombre: string; linea: string }[] = [
+  { nombre: "Preguntan todo", linea: "Solo reparan y entierran; lo demás te lo piden." },
+  { nombre: "Lo básico solos", linea: "Se hacen sus camas y lo de cada día." },
+  { nombre: "Hacen mucho", linea: "También lo que nadie rechazó en un año." },
+];
+
+/**
+ * La primera carta de propuesta (ficha 5): el rincón de tallado. Título ≤ 32, texto ≤ 230, causa ≤ 120. Opciones en este
+ * orden: Sí, Mover, No (la que se elige sola si nadie responde es Sí: nadie se opuso).
+ */
+export const PROPUESTA_TALLADO = {
+  titulo: (a: string) => `${a} pide un rincón de tallado`,
+  texto: (a: string) =>
+    `${a} quiere tallar en un rincón suyo junto a la hoguera, con las lascas a mano. Lo arman en un día y no cuesta comida.`,
+  causa: (a: string, n: number) => `${a} ya talló ${n} herramientas en el borde del fuego, sin un lugar suyo.`,
+  opciones: ["Sí", "Mover", "No"] as readonly string[],
+  si: (a: string) => `${a} tendrá su rincón de tallado junto a la hoguera.`,
+  mover: "Toca dónde lo quieres: suelo libre a 2 a 5 casillas de la hoguera.",
+  no: (a: string) => `No habrá rincón de tallado: ${a} seguirá tallando en el borde del fuego. No lo pedirá en un año.`,
+  solos: (a: string) => `${a} se arma un rincón de tallado junto a la hoguera: nadie lo rechazó en el último año.`,
+  hecho: (a: string) => `${a} ya talla en su rincón, junto a la hoguera.`,
+  cronica: (a: string) => `${a} armó su rincón de tallado junto a la hoguera, como había pedido.`,
+  /** Por qué no se puede mover ahí (la barra lo dice). */
+  ahiNo: {
+    suelo: "Ahí no: tiene que ser suelo libre.",
+    lejos: "Ahí no: tiene que quedar a 2 a 5 casillas de una hoguera encendida.",
+    pegado: "Ahí no: pegado al fuego, las chispas queman las lascas.",
+    paso: "Ahí no: es paso y estorbaría.",
+    jugador: "Ahí no: ahí marcaste otra cosa.",
+    agua: "Ahí no: está junto al agua.",
+  },
+  movido: "Lo movieron donde dijiste. Empiezan en un rato.",
+} as const;
+
+/** Lo que dice una obra que espera tu sí (con "Preguntan todo", o la propuesta de la carta). */
+export const PIDEN = {
+  tarjeta: "Te lo piden: no lo empiezan sin tu sí.",
+  si: "Sí, que lo hagan",
+  no: "No",
+  hecho: "Lo empiezan en un rato.",
+  pendiente: (n: number) => (n === 1 ? "Un lugar para dormir espera tu sí." : `${n} lugares para dormir esperan tu sí.`),
+  barra: (a: string) => `Piden un lugar para dormir para ${a}: lo harán si dices que sí.`,
+} as const;
+
+/**
+ * Momentos de primera vez de la fase 6a (tira con Ver, brillo de un día y sonido; uno por día con los del saber, en
+ * systems/vista.ts). La tira, ≤ 60 letras con el nombre de pila.
+ */
+export const MOMENTO = {
+  obra: { nombre: "Obra sola", tira: (un: string, a: string) => `La colonia decidió sola su primera obra: ${un} para ${a}.` },
+  noche: { nombre: "Lugar propio", tira: (a: string, que: string) => `${a} durmió en su propio ${que}, el primero de la colonia.` },
+} as const;
 
 /** Textos de la tarjeta, la barra y la crónica (fichas de la fase 6a en docs/diseno.md). */
 export const TEXTOS = {

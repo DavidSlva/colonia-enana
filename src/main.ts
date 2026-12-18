@@ -45,6 +45,8 @@ import type { SiteEval, SiteSuggestion } from "./core/world";
 import type { WorldMsg, WorldPick, ClanMembers, TileMsg } from "./core/protocol";
 import { tileCardHtml, dangerStoreHtml, cavernCardHtml } from "./client/place-ui";
 import type { SaberData, Candidate, MomentoMsg } from "./core/protocol";
+import { autonomiaHtml, autonomiaIcon } from "./client/obras-ui";
+import { AUTONOMIA, AUTONOMIA_TITULO, PROPUESTA_TALLADO } from "./content/obras";
 import { libroHtml, tiraHtml, TIRA_MS } from "./client/vista-ui";
 import { heladaEnDias } from "./content/vista";
 import type { EraView } from "./core/saber/api";
@@ -295,7 +297,8 @@ const hud = {
   log: $("log"), zLabel: $("z-label"), zUp: $<HTMLButtonElement>("z-up"), zDown: $<HTMLButtonElement>("z-down"),
   pause: $("pause"), speed: $("speed"), pausedTag: $("paused-tag"), date: $("s-date"),
 };
-const obrasHud = { w: $("s-obras-w"), n: $("s-obras") };
+const obrasHud = { w: $<HTMLButtonElement>("s-obras-w"), n: $("s-obras"), ico: $("s-obras-ico") };
+let obrasNivel = -1;
 let lastLog = "";
 function updateHud(s: Snapshot): void {
   hud.alive.textContent = String(s.alive);
@@ -303,10 +306,20 @@ function updateHud(s: Snapshot): void {
   hud.stone.textContent = String(Math.floor(s.stock.stone));
   hud.ore.textContent = String(Math.floor(s.stock.ore));
   hud.perf.textContent = `${s.simMs.toFixed(2)} ms`;
-  // Fase 6a: obras solas en marcha (fantasma o en obra), con el ícono de la cama; se esconde en cero.
-  const om = s.slow?.obras?.enMarcha ?? slow?.obras?.enMarcha ?? 0;
-  if (obrasHud.n.textContent !== String(om)) obrasHud.n.textContent = String(om);
-  obrasHud.w.hidden = om <= 0;
+  // Fase 6a: el ícono "obra sola" dice cuánto hacen solos (vacío, medio, lleno) y cuenta las obras en marcha (oculta
+  // en cero); tocarlo abre el ajuste "¿Cuánto hacen solos?".
+  const ob6 = s.slow?.obras ?? slow?.obras;
+  const om = ob6?.enMarcha ?? 0;
+  const txt = om > 0 ? String(om) : "";
+  if (obrasHud.n.textContent !== txt) obrasHud.n.textContent = txt;
+  const nv = ob6?.nivel ?? 1;
+  if (nv !== obrasNivel) {
+    obrasNivel = nv;
+    obrasHud.ico.innerHTML = autonomiaIcon(nv);
+    obrasHud.w.setAttribute("aria-label", `${AUTONOMIA_TITULO} ${AUTONOMIA[nv]?.nombre ?? ""}`);
+    if (dlgAutonomia.open) $("autonomia-body").innerHTML = autonomiaHtml(nv);
+  }
+  obrasHud.w.hidden = !ob6;
   // Fecha corta (EXP: 384 px): "D4 · Prim. · A1"; la larga queda en el title y en el lector de pantalla.
   const dk = shortDate(s.tick);
   if (hud.date.textContent !== dk) {
@@ -688,6 +701,16 @@ function onMapTap(sx: number, sy: number): void {
   const inside = x >= 0 && y >= 0 && x < snap.w && y < snap.h;
   const i = y * snap.w + x;
   const pos = (viewZ * snap.h + y) * snap.w + x;
+  // Fase 6a: "Mover" de la carta del rincón de tallado: el próximo toque dice dónde (la barra dice si no sirve).
+  if (moverObra !== null) {
+    const from = moverObra;
+    setMoverObra(null);
+    if (inside) {
+      send({ type: "obra", pos: from, act: "mover", to: pos });
+      feedback.emit("ui.tap", {});
+    }
+    return;
+  }
   if (orderMode && selected !== null) {
     if (inside && snap.marks[i]) {
       send({ type: "order", agent: selected, pos });
@@ -782,13 +805,27 @@ function onTileInfo(t: TileMsg): void {
   // Fase 6a: Quitar / No aquí sobre una obra sola, y Permitir en una zona "No aquí".
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="obra"]').forEach((b) =>
     b.addEventListener("click", () => {
-      const act = b.dataset.do as "quitar" | "noaqui" | "permitir";
+      const act = b.dataset.do as "quitar" | "noaqui" | "permitir" | "si" | "no" | "mover";
       const s = snap;
       if (!s) return;
-      send({ type: "obra", pos: (t.z * s.h + t.y) * s.w + t.x, act });
+      const pos = (t.z * s.h + t.y) * s.w + t.x;
       feedback.emit("ui.tap", {});
-      toast(act === "quitar" ? "Quitado. Buscarán otro sitio mañana." : act === "noaqui" ? "⊘ Aquí no harán obras solas." : "Aquí pueden volver a hacer obras solas.");
       dlgThing.close();
+      if (act === "mover") return setMoverObra(pos);
+      send({ type: "obra", pos, act });
+      toast(
+        act === "quitar"
+          ? t.obra?.icono
+            ? "Quitado. No lo pedirán en un año."
+            : "Quitado. Buscarán otro sitio mañana."
+          : act === "noaqui"
+            ? "⊘ Aquí no harán obras solas."
+            : act === "si"
+              ? "Sí: lo empiezan en un rato."
+              : act === "no"
+                ? "No: no lo harán."
+                : "Aquí pueden volver a hacer obras solas.",
+      );
     }),
   );
   dlgThing.showModal();
@@ -1056,6 +1093,18 @@ function showCard(): void {
       send({ type: "choose", card: c.id, option });
       shownCard = null;
       setCards(cards.filter((k) => k.id !== c.id));
+      // Fase 6a: "Mover" en la carta del rincón de tallado: el próximo toque en el mapa dice dónde.
+      if (c.source === "obras:tallado" && option === 1 && c.lugar !== undefined) {
+        dlgCard.close();
+        const d = (c as UICard).donde;
+        if (d) {
+          cam.cx = d.x + 0.5;
+          cam.cy = d.y + 0.5;
+          if (d.z !== viewZ) setZ(d.z);
+        }
+        setMoverObra(c.lugar);
+        return;
+      }
       // Sigue con la próxima solo si pide algo; las ya leídas quedan en la pila para releerlas con 📜.
       if (unreadCardCount(cards, readCards) > 0) showCard();
       else dlgCard.close();
@@ -2538,6 +2587,55 @@ function setEra(v: EraView | null): void {
       }
     }
   }
+}
+
+// --- Fase 6a: el ajuste "¿Cuánto hacen solos?" (cimiento 13e) y mover la propuesta del rincón de tallado ---
+const dlgAutonomia = $<HTMLDialogElement>("dlg-autonomia");
+function openAutonomia(): void {
+  closeDialogs();
+  $("autonomia-body").innerHTML = autonomiaHtml(obrasNivel < 0 ? 1 : obrasNivel);
+  dlgAutonomia.showModal();
+  feedback.emit("ui.tap", {});
+}
+obrasHud.w.addEventListener("click", (e) => {
+  e.stopPropagation(); // está dentro del almacén de la barra
+  openAutonomia();
+});
+$("m-autonomia").addEventListener("click", () => {
+  menu.close();
+  openAutonomia();
+});
+document.addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-autonomia],[data-autonomia-abrir],[data-obra-ver]");
+  if (!t) return;
+  if (t.dataset.autonomiaAbrir !== undefined) return openAutonomia();
+  if (t.dataset.obraVer !== undefined) {
+    // "Ver dónde": la cámara va solo porque el jugador lo pidió; la carta queda en la pila.
+    const c = cards.find((k) => k.id === shownCard);
+    const d = (c as UICard | undefined)?.donde;
+    if (!d) return;
+    dlgCard.close();
+    cam.cx = d.x + 0.5;
+    cam.cy = d.y + 0.5;
+    if (d.z !== viewZ) setZ(d.z);
+    needsDraw = true;
+    feedback.emit("ui.tap", {});
+    return;
+  }
+  const n = Number(t.dataset.autonomia);
+  if (!Number.isInteger(n)) return;
+  send({ type: "autonomia", nivel: n });
+  obrasNivel = n;
+  obrasHud.ico.innerHTML = autonomiaIcon(n);
+  $("autonomia-body").innerHTML = autonomiaHtml(n);
+  feedback.emit("ui.tap", {});
+  toast(`${AUTONOMIA[n].nombre}: ${AUTONOMIA[n].linea}`);
+});
+/** Casilla de la obra que se está moviendo (el próximo toque en el mapa dice dónde) o null. */
+let moverObra: number | null = null;
+function setMoverObra(pos: number | null): void {
+  moverObra = pos;
+  if (pos !== null) toast(PROPUESTA_TALLADO.mover);
 }
 
 // --- Fase 6e: la primera vez que se usa un saber (tira con Ver, brillo de un día y sonido; pausa solo si se pidió) ---

@@ -12,6 +12,7 @@ import { ageLine, familyHtml, storiesHtml, spiritLine } from "./lore-ui";
 import { esc } from "./colony-ui";
 import { biografiaHtml, refFromTap } from "./cronica-ui";
 import type { BiografiaView } from "../core/cronica/api";
+import { autonomiaPie } from "./obras-ui";
 
 /**
  * Oficios con trabajos existentes (decisión 2026-12-18 en docs/decisiones.md): solo estos llevan botón
@@ -532,7 +533,8 @@ export function renderCard(
   const g = card.gravity ?? "neutra";
   // La lista de cartas llega ~2 veces por segundo: si es la misma carta, no se redibuja (no se cierra "¿Por qué?").
   const notes = (card as UICard).optionNotes;
-  const key = `${card.id}|${index}|${total}|${personName ?? ""}|${ageDays}|${notes?.join("/") ?? ""}`;
+  const au = (card as UICard).autonomia;
+  const key = `${card.id}|${index}|${total}|${personName ?? ""}|${ageDays}|${notes?.join("/") ?? ""}|${au ?? ""}`;
   if (el.dataset.key === key && el.isConnected && el.childElementCount) return;
   el.dataset.key = key;
   el.dataset.gravity = g;
@@ -548,7 +550,10 @@ export function renderCard(
     // Fase 5: las cartas del saber y de la era llevan a su panel.
     (card.source?.startsWith("saber:") ? `<button class="link" data-open-saber="1">💭 Ver en Saber</button>` : "") +
     (card.source?.startsWith("era_") ? `<button class="link" data-open-era="1">⏳ Ver la era y sus medidores</button>` : "") +
-    `<div class="card-opts">${opts.map((o, i) => `<button data-opt="${i}">${esc(o)}${notes?.[i] ? `<small class="opt-note">${esc(notes[i])}</small>` : ""}</button>`).join("")}</div>`;
+    // Fase 6a: la carta de propuesta muestra dónde (sin mover la cámara a la fuerza) y la primera lleva el ajuste al pie.
+    ((card as UICard).donde ? `<button class="link" data-obra-ver="1">👁 Ver dónde</button>` : "") +
+    `<div class="card-opts">${opts.map((o, i) => `<button data-opt="${i}">${esc(o)}${notes?.[i] ? `<small class="opt-note">${esc(notes[i])}</small>` : ""}</button>`).join("")}</div>` +
+    (au !== undefined ? autonomiaPie(au) : "");
   el.querySelector(".person")?.addEventListener("click", onPerson);
   const why = el.querySelector<HTMLButtonElement>(".card-why");
   why?.addEventListener("click", () => {

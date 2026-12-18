@@ -160,4 +160,8 @@ export interface EventCard {
   optionEffects?: { meter: string; label: string; value: number; days: number }[][];
   /** Opción que se elige sola si nadie responde (índice; por defecto la que diga el director, o la primera). */
   auto?: number;
+  /** Fase 6a: casilla de la obra que propone la carta (para "Ver dónde", sin mover la cámara a la fuerza). */
+  lugar?: number;
+  /** Fase 6a: la primera carta de propuesta lleva al pie el ajuste "¿Cuánto hacen solos?". */
+  pie?: "autonomia";
 }

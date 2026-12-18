@@ -18,7 +18,7 @@ import {
   stoneAgeOf, stoneAgeSystemOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf, vistaOf,
 } from "../core/systems";
 import {
-  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_HAND_SHIFT, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
+  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_HAND_SHIFT, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
   FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
   type UICard, type GrowthInfo, type WorldMsg, type ClanMembers,
@@ -581,8 +581,15 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     case "obra":
       // Fase 6a: Quitar, No aquí o Permitir sobre una obra sola o una zona (lo valida systems/obras.ts).
-      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["quitar", "noaqui", "permitir"].includes(msg.act)) break;
-      sim.apply({ type: "obra", pos: msg.pos, act: msg.act });
+      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["quitar", "noaqui", "permitir", "si", "no", "mover"].includes(msg.act)) break;
+      if (msg.act === "mover" && !(Number.isInteger(msg.to) && msg.to! >= 0 && msg.to! < sim.map.size)) break;
+      sim.apply({ type: "obra", pos: msg.pos, act: msg.act, ...(msg.act === "mover" ? { to: msg.to } : {}) });
+      afterCommand();
+      break;
+    case "autonomia":
+      // Fase 6a: "¿Cuánto hacen solos?" (lo valida systems/obras.ts).
+      if (!sim || !Number.isInteger(msg.nivel)) break;
+      sim.apply({ type: "autonomia", nivel: msg.nivel });
       afterCommand();
       break;
     case "demo_vista": {
@@ -785,7 +792,7 @@ function slowInfo(): SlowInfo {
 /** Fase 6a: obras solas en marcha y el pendiente "no hay sitio" (systems/obras.ts). */
 function obrasSlow(): SlowInfo["obras"] {
   const ob = obrasOf(sim!);
-  return ob ? { enMarcha: ob.enMarcha(), pendiente: ob.pendiente() } : null;
+  return ob ? ob.slow() : null;
 }
 
 // --- REV4-11: los visitantes acampan en la ladera (z = 0), al borde del campamento y del lado de su clan ---
@@ -1093,7 +1100,8 @@ function hearthsAt(z: number): Int16Array {
   for (let h = 0; h < st.hearthPos.length; h++) {
     const p = st.hearthPos[h];
     if (m.zOf(p) !== z) continue;
-    tmp.push(m.xOf(p), m.yOf(p), (st.hearthFuel[h] > 0 ? HEARTH_LIT : 0) | (sys?.dozing(h) ? HEARTH_DOZING : 0) | (vi?.velando(p) ? HEARTH_VELA : 0));
+    const r = sys ? sys.lightRadius(h) : 0;
+    tmp.push(m.xOf(p), m.yOf(p), (st.hearthFuel[h] > 0 ? HEARTH_LIT : 0) | (sys?.dozing(h) ? HEARTH_DOZING : 0) | (vi?.velando(p) ? HEARTH_VELA : 0) | (r << HEARTH_R_SHIFT));
   }
   return Int16Array.from(tmp);
 }
@@ -1359,6 +1367,11 @@ function uiCard(c: EventCard): UICard {
   const out: UICard = { ...c, options: c.options.slice() };
   const clan = cardClan(c);
   if (clan) out.clan = clan;
+  if (c.lugar !== undefined && c.lugar >= 0) {
+    const m = sim!.map;
+    out.donde = { x: m.xOf(c.lugar), y: m.yOf(c.lugar), z: m.zOf(c.lugar) };
+  }
+  if (c.pie === "autonomia") out.autonomia = obrasOf(sim!)?.autonomia ?? 1;
   if (c.options.length && c.source?.startsWith("era_crisis")) {
     const notes = crisisOptionNotes(c.source, c.options.length, erasOf(sim!)?.view().meters);
     if (notes) out.optionNotes = notes;
