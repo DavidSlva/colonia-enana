@@ -71,6 +71,12 @@ const BRINGS_PEOPLE = new Set(
     [...(t.efectos ?? []), ...(t.opciones ?? []).flatMap((o) => o.efectos)].some((e) => e.tipo === "llegaColono" || e.tipo === "llegaMigrantes"),
   ).map((t) => t.id),
 );
+/** La llegada prometida del primer año (promisedArrival): desde qué día y con qué tirada por pasada (4 por día). */
+export const REZAGADOS_EVENT = "social_rezagados";
+export const REZAGADOS_DESDE_DIA = 16;
+const REZAGADOS_TIRADA = 6;
+/** Hasta esta población, las plantillas que traen gente pesan al menos lo normal (sin el sabor bajo de la semilla). */
+export const ARRIVALS_SMALL_POP = 12;
 /**
  * Comida que gasta una lista de efectos: los efectos "recurso" de comida con cantidad negativa, y cada boca que
  * llega cuenta como lo que come en un invierno (DAYS_PER_SEASON raciones). En una hambruna, recibir a alguien
@@ -226,7 +232,11 @@ export class Director {
     let w = pesoCon(t.peso, t.modPeso, ctx);
     if (w <= 0) return 0;
     w = idiv(w * this.affinity(t), 100);
-    w = idiv(w * seedFlavor(ctx.sim.seed, t.id), 100);
+    let flavor = seedFlavor(ctx.sim.seed, t.id);
+    // Las llegadas no dependen de la suerte de la semilla mientras la colonia es chica (como la "intención de población"
+    // del narrador de RimWorld): con un sabor de 5 %, una colonia de 7 no veía a nadie en años.
+    if (BRINGS_PEOPLE.has(t.id) && ctx.metrics.get("poblacion") < ARRIVALS_SMALL_POP) flavor = Math.max(flavor, 100);
+    w = idiv(w * flavor, 100);
     w = idiv(w * this.novelty(t), 100);
     return Math.max(1, w);
   }
@@ -239,6 +249,7 @@ export class Director {
     this.resolveOrphans();
     this.fireChains();
     if (this.safetyFood()) return;
+    if (this.promisedArrival()) return;
     const { fase } = phaseOf(ctx, ctx.day);
     if (this.rng.int(1000) >= Math.round(fase.eventosPorDia * 250)) return;
     const g = this.pickGravity(fase);
@@ -316,6 +327,21 @@ export class Director {
     if (pop === 0 || ctx.metrics.get("comida") >= pop) return false;
     const t = TEMPLATES.get(SAFETY_FOOD_EVENT);
     if (!t || !this.candidate(t, true)) return false;
+    return this.fire(t, null, false);
+  }
+
+  /**
+   * La llegada prometida (decisión "La colonia no crecía"): desde el día REZAGADOS_DESDE_DIA, los rezagados de la
+   * expedición llegan una vez, sin sorteo de ritmo ni de "Nada", cuando la plantilla puede salir (sus condiciones, sin
+   * hambruna y respetando la separación entre cartas que pausan). Una tirada de 1 en REZAGADOS_TIRADA por pasada la
+   * reparte en unos días. Como las dos primeras olas de migrantes de Dwarf Fortress, no depende de la suerte.
+   */
+  private promisedArrival(): boolean {
+    const ctx = this.ctx;
+    if (ctx.day < REZAGADOS_DESDE_DIA || ctx.st.lastFired.has(REZAGADOS_EVENT)) return false;
+    const t = TEMPLATES.get(REZAGADOS_EVENT);
+    if (!t || !this.candidate(t)) return false;
+    if (this.rng.int(REZAGADOS_TIRADA) !== 0) return false;
     return this.fire(t, null, false);
   }
 

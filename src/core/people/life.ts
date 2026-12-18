@@ -58,7 +58,7 @@ export function fertility(age: number, sex: number): number {
 
 // --- Control de población (comida y lugar) ---
 /** Con menos días de comida por cabeza no se busca tener hijos; desde FOOD_DAYS_FULL, la fertilidad es plena. */
-const FOOD_DAYS_MIN = 2;
+export const FOOD_DAYS_MIN = 2;
 const FOOD_DAYS_FULL = 8;
 /** Lugar: el campamento inicial alcanza para HOUSING_BASE enanos; cada SPACE_PER_DWARF casillas excavadas bajo tierra, uno más. */
 const HOUSING_BASE = 10;
@@ -179,6 +179,13 @@ export const MIGRANT_SURNAMES: readonly string[] = [
 /** Edad de los recién llegados: adultos jóvenes (MIGRANT_AGE_MIN … MIGRANT_AGE_MIN + MIGRANT_AGE_SPAN − 1). */
 export const MIGRANT_AGE_MIN = 18;
 export const MIGRANT_AGE_SPAN = 18;
+/**
+ * Edad de los fundadores: FOUNDER_AGE_MIN + dos tiradas de 0 … FOUNDER_AGE_DRAW − 1 (18 a 56 años, media 37). Antes era
+ * 20 + dos de 0 … 27 (20 a 74, media 47): la mitad de las expediciones llegaba sin ninguna mujer de menos de 36 y nadie
+ * tenía hijos en años (decisión "La colonia no crecía" del 2026-12-18).
+ */
+export const FOUNDER_AGE_MIN = 18;
+export const FOUNDER_AGE_DRAW = 20;
 /** Edad hasta la que un adulto sin pareja cuenta como "sin pareja posible" (sin_pareja, para el director). */
 export const LONELY_MAX_AGE = 45;
 
