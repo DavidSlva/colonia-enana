@@ -96,6 +96,44 @@ const BODY_EAT_B: Template = [
   "............",
 ];
 
+// Niños (F3-VIDA-02): silueta de 7 píxeles de alto en vez de 11, cabeza grande, sin barba y con un gorrito
+// del color de su sombrero (la identidad se conserva). Se distinguen por forma, no por color: se leen en gris.
+// H gorro, h gorro en sombra, B pelo; el resto como los adultos.
+const CHILD_IDLE: Template = [
+  "............",
+  "............",
+  "............",
+  "............",
+  "............",
+  "....hHHh....",
+  "...BSSSSB...",
+  "...SESSES...",
+  "...STTTTS...",
+  "....TLLT....",
+  "....P..P....",
+  "............",
+];
+const CHILD_WALK_A: Template = [...CHILD_IDLE.slice(0, 8), "..STTTTT....", "....TLLTS...", "...P....P...", "............"];
+const CHILD_WALK_B: Template = [...CHILD_IDLE.slice(0, 8), "....TTTTTS..", "...STLLT....", ".....PP.....", "............"];
+// Juega o recolecta: brazos arriba.
+const CHILD_WORK_A: Template = [
+  "............",
+  "............",
+  "............",
+  "............",
+  "............",
+  "..S.hHHh.S..",
+  "..SBSSSSBS..",
+  "...SESSES...",
+  "....TTTT....",
+  "....TLLT....",
+  "....P..P....",
+  "............",
+];
+const CHILD_EAT: Template = [...CHILD_IDLE.slice(0, 8), "...TTSSTT...", "....TLLT....", "....P..P....", "............"];
+/** Canas de los ancianos: el pelo y la barba se aclaran hacia un gris cálido (forma igual, valor más claro). */
+const GRAY_HAIR: RGB = hex("#d9d4c8");
+
 // Barbas (B pelo, b pelo en sombra, S piel de la nariz).
 const BEARDS: Record<BeardStyle, Template> = {
   [BeardStyle.Long]: ["", "", "", "", "", "...BBSSBB...", "...BBBBBB...", "....BbbB....", ".....BB....."],
@@ -173,6 +211,8 @@ export interface DwarfOptions {
   drafted?: boolean;
   /** Mirar a la izquierda (espejo). */
   flip?: boolean;
+  /** Etapa de la vida (PeopleAPI.lifeStage): 0 niño (sprite chico, sin barba), 1 adulto (por defecto), 2 anciano (canas). */
+  stage?: number;
 }
 
 /**
@@ -180,7 +220,9 @@ export interface DwarfOptions {
  * cambiar de cuadro cada ~250 ms basta para que se lea la acción.
  */
 export function dwarfSprite(seedOrLook: number | DwarfLook, activity: number, frame = 0, opts: DwarfOptions = {}): Sprite {
-  const look = typeof seedOrLook === "number" ? dwarfLook(seedOrLook) : seedOrLook;
+  let look = typeof seedOrLook === "number" ? dwarfLook(seedOrLook) : seedOrLook;
+  if (opts.stage === 2) look = { ...look, hair: mix(look.hair, GRAY_HAIR, 0.75) };
+  const child = opts.stage === 0;
   const f = frame & 1;
   let body = BODY_IDLE;
   let tool: ToolPx[] = [];
@@ -204,6 +246,15 @@ export function dwarfSprite(seedOrLook: number | DwarfLook, activity: number, fr
     // Tendido con los brazos abiertos y sin color.
     stamp(out, DEAD, { S: skin, T: look.tunic, L: BELT, P: BOOTS, D: look.hair, H: hatC });
     out.map((c) => scale(mix(c, gray(c), 0.85), 0.75));
+  } else if (child) {
+    // Los niños no se reclutan: sin casco ni escudo aunque llegue drafted.
+    const cb = activity === Activity.Walking ? (f ? CHILD_WALK_B : CHILD_WALK_A)
+      : activity === Activity.Working ? (f ? CHILD_IDLE : CHILD_WORK_A)
+      : activity === Activity.Eating ? CHILD_EAT : CHILD_IDLE;
+    stamp(out, cb, {
+      S: skin, T: look.tunic, t: scale(look.tunic, 0.72), L: BELT, P: BOOTS, E: EYE,
+      H: look.hatStyle === HatStyle.Bare ? look.hair : look.hat, h: scale(look.hatStyle === HatStyle.Bare ? look.hair : look.hat, 0.66), B: look.hair,
+    });
   } else {
     stamp(out, body, { S: skin, T: look.tunic, t: scale(look.tunic, 0.72), L: BELT, P: BOOTS, E: EYE });
     stamp(out, BEARDS[look.beard], { B: look.hair, b: scale(look.hair, 0.7), S: skin });

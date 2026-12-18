@@ -140,6 +140,8 @@ export const A_X = 0, A_Y = 1, A_ACT = 2, A_HUNGER = 3, A_ID = 4, A_PERSON = 5, 
 export const MOOD_UNKNOWN = -32768;
 /** Bits de A_FLAGS. */
 export const FLAG_DRAFTED = 1, FLAG_BREAK = 2;
+/** Etapa de la vida en A_FLAGS (F3-VIDA-02): niño (sprite chico, sin barba) y anciano (barba canosa). Ninguno = adulto. */
+export const FLAG_CHILD = 4, FLAG_ELDER = 8;
 
 /** Resumen de un colono para la lista, las prioridades y las alertas (se manda ~2 veces por segundo). */
 export interface ColonistSummary {
@@ -157,6 +159,10 @@ export interface ColonistSummary {
   z: number;
   /** Prioridad por oficio (orden de SKILLS): 0 = no lo hace, 1..4. */
   priorities: number[];
+  /** Etapa de la vida (PeopleAPI.lifeStage): 0 niño, 1 adulto, 2 anciano. Falta sin módulo de personas. */
+  stage?: number;
+  /** Edad en años, si se conoce. */
+  age?: number;
 }
 
 /**

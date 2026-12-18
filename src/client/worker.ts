@@ -16,7 +16,7 @@ import {
 import { systemsState, JOB_FORAGE, stoneAgeOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf } from "../core/systems";
 import type { PathFinder } from "../core/path";
 import {
-  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
+  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
   FAUNA_STRIDE, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
   type UICard, type GrowthInfo,
@@ -144,7 +144,8 @@ function snapshot(): void {
     ag[k++] = i;
     ag[k++] = person;
     ag[k++] = mood === null ? MOOD_UNKNOWN : mood;
-    ag[k++] = (drafted(i) ? FLAG_DRAFTED : 0) | (inBreak(person) ? FLAG_BREAK : 0);
+    const st = stageOf(person);
+    ag[k++] = (drafted(i) ? FLAG_DRAFTED : 0) | (inBreak(person) ? FLAG_BREAK : 0) | (st === 0 ? FLAG_CHILD : st === 2 ? FLAG_ELDER : 0);
   }
   const now = performance.now();
   const withSummary = now - lastSummary >= SUMMARY_MS;
@@ -788,6 +789,26 @@ function moodOf(person: number): number | null {
     return null;
   }
 }
+/** Etapa de la vida (0 niño, 1 adulto, 2 anciano) o null sin módulo de personas (F3-VIDA-02). */
+function stageOf(person: number): number | null {
+  const p = sim?.people as { lifeStage?: (id: number) => number } | null | undefined;
+  if (!p?.lifeStage) return null;
+  try {
+    return p.lifeStage(person);
+  } catch {
+    return null;
+  }
+}
+function ageOf(person: number): number | undefined {
+  const p = sim?.people as unknown as { ageOf?: (id: number) => number } | null | undefined;
+  if (!p?.ageOf) return undefined;
+  try {
+    const v = p.ageOf(person);
+    return Number.isFinite(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
 function inBreak(person: number): boolean {
   if (!sim?.people) return false;
   try {
@@ -863,6 +884,8 @@ function colonists(): ColonistSummary[] {
       y: m.yOf(p),
       z: m.zOf(p),
       priorities: priorities(i),
+      stage: stageOf(person) ?? undefined,
+      age: ageOf(person),
     });
   }
   return out;

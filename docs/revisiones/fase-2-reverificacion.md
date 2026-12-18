@@ -70,10 +70,10 @@ Todo lo demás P0 y P1 está arreglado y comprobado. Con ese cambio y una nueva 
 
 1. **P2 · Eventos que repiten un "primero":** en una misma partida, "Ruda Cobrizo talló la **primera** figura de la colonia" sale dos veces (días 3 y 11). Lo mismo pasa con "Nació la canción de Gundo Vetaoscura" (días 6 y 13). Esos eventos deberían ser únicos, o su texto debería cambiar la segunda vez (`src/content/events-era1.ts:34` y `:228`).
 2. **P2 · Mensaje técnico al importar:** con un archivo truncado se ve "No se pudo importar: Unterminated string in JSON at position 6428". Debería decir algo como "El archivo está dañado".
-3. **P2 · "Seleccionar" sigue cortado** en 384 px (REV2-12, `vertical-384.png`).
-4. **P2 · En horizontal, la ficha tapa una pista** ("Esta es tu… pellizca"), que queda cortada debajo de la hoja (`h832-05-ficha-completa.png`).
+3. **P2 · "Seleccionar" sigue cortado** en 384 px (REV2-12, `vertical-384.png`). ✅ Resuelto el 2026-12-18: la herramienta pasa a llamarse "👆 Elegir".
+4. **P2 · En horizontal, la ficha tapa una pista** ("Esta es tu… pellizca"), que queda cortada debajo de la hoja (`h832-05-ficha-completa.png`). ✅ Resuelto el 2026-12-18: con la ficha abierta, una pista sin ancla se ubica en el mapa libre (a la izquierda de la hoja en horizontal, angostándose si hace falta; por encima en vertical) y se reubica cuando la hoja cambia de tamaño (`placeTip` en `main.ts`).
 5. **P2 · Nombres de pila repetidos y demasiados rasgos:** la semilla 2026 tiene tres "Hilda" y la 11, dos "Tórvalo". Tórvalo Piedrafría sigue con 9 rasgos, entre ellos "Colérico" e "Imperturbable".
-6. **P3 · La ficha de un muerto** sigue mostrando la barra de ánimo amarilla (+12), Estrés y "Nada en particular" (`e-04-ficha-muerto.png`).
+6. **P3 · La ficha de un muerto** sigue mostrando la barra de ánimo amarilla (+12), Estrés y "Nada en particular" (`e-04-ficha-muerto.png`). ✅ Resuelto el 2026-12-18: sin barra de ánimo ni estrés; solo la causa y la frase de la muerte.
 7. **P3 · La fecha** mide 13 px, no 14 (REV2-09). Está aceptado para dejar lugar al nivel.
 8. **Nota:** después de una pausa por carta, la partida de la semilla 11 terminó a 1× aunque la había puesto a 4×. Conviene revisar si una pausa automática vuelve la velocidad a 1×.
 

@@ -14,7 +14,7 @@ import { Activity } from "../core/agents";
 import { dateOf } from "../core/calendar";
 import { TICKS_PER_DAY } from "../core/calendar";
 import {
-  type Snapshot, AGENT_STRIDE, A_X, A_Y, A_ACT, A_HUNGER, A_ID, A_PERSON, A_MOOD, A_FLAGS, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK,
+  type Snapshot, AGENT_STRIDE, A_X, A_Y, A_ACT, A_HUNGER, A_ID, A_PERSON, A_MOOD, A_FLAGS, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER,
   FAUNA_STRIDE, F_ID, F_SPECIES, F_X, F_Y, F_FLAGS, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK,
 } from "../core/protocol";
 import { type Camera } from "./camera";
@@ -614,10 +614,12 @@ export class Renderer {
         ctx.fill();
         continue;
       }
+      // Niño: punto más chico (forma, no color), como su sprite (F3-VIDA-02).
+      const dd = ag[k + A_FLAGS] & FLAG_CHILD ? Math.max(2, Math.round(d * 0.6)) : d;
       ctx.fillStyle = "#15100c";
-      ctx.fillRect(cx - d / 2 - 1, cy - d / 2 - 1, d + 2, d + 2);
+      ctx.fillRect(cx - dd / 2 - 1, cy - dd / 2 - 1, dd + 2, dd + 2);
       ctx.fillStyle = dead ? "#7a7470" : this.hat(ag[k + A_PERSON]);
-      ctx.fillRect(cx - d / 2, cy - d / 2, d, d);
+      ctx.fillRect(cx - dd / 2, cy - dd / 2, dd, dd);
       if (dead) {
         // Muerto: cruz oscura sobre el punto gris.
         ctx.fillStyle = "#15100c";
@@ -661,8 +663,9 @@ export class Renderer {
     for (let k = 0; k < ag.length; k += AGENT_STRIDE) {
       if (!vis(k) || ag[k + A_ACT] === Activity.Dead || ag[k + A_ACT] === Activity.Sleeping) continue;
       const cx = ox + (ag[k + A_X] + 0.5) * ts, cy = oy + (ag[k + A_Y] + 1) * ts - ts * 0.125;
-      ctx.moveTo(cx + ts * 0.36, cy);
-      ctx.ellipse(cx, cy, ts * 0.36, ts * 0.12, 0, 0, Math.PI * 2);
+      const rx = ag[k + A_FLAGS] & FLAG_CHILD ? ts * 0.24 : ts * 0.36;
+      ctx.moveTo(cx + rx, cy);
+      ctx.ellipse(cx, cy, rx, ts * 0.12, 0, 0, Math.PI * 2);
     }
     ctx.fill();
     // Escala entera del arte (n píxeles del dispositivo por píxel de sprite) para los íconos.
@@ -675,7 +678,8 @@ export class Renderer {
       const id = ag[k + A_ID], act = ag[k + A_ACT], flags = ag[k + A_FLAGS];
       const px = ox + ag[k + A_X] * ts, py = oy + ag[k + A_Y] * ts;
       const dead = act === Activity.Dead;
-      const drafted = (flags & FLAG_DRAFTED) !== 0 && !dead;
+      const child = (flags & FLAG_CHILD) !== 0;
+      const drafted = (flags & FLAG_DRAFTED) !== 0 && !dead && !child;
       if (id === ov.selected) {
         const pulse = 1 + 0.08 * Math.sin(ov.time / 200);
         ctx.strokeStyle = UI.select;
@@ -684,7 +688,7 @@ export class Renderer {
         ctx.ellipse(px + ts / 2, py + ts - ts * 0.125, ts * 0.55 * pulse, ts * 0.24 * pulse, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
-      const sheet = this.dwarves.get(ag[k + A_PERSON]);
+      const sheet = this.dwarves.get(ag[k + A_PERSON], child ? 0 : flags & FLAG_ELDER ? 2 : 1);
       const r = sheet.rect(act, frame, drafted);
       if (this.facing.get(id)?.left && !dead && act !== Activity.Sleeping) {
         ctx.setTransform(-dpr, 0, 0, dpr, (px + ts) * dpr, py * dpr);
@@ -703,7 +707,7 @@ export class Renderer {
       else if (act === Activity.Sleeping) icon = "sleep";
       if (icon) {
         const ir = icons.rect(icon);
-        ctx.drawImage(icons.canvas, ir.x, ir.y, ir.w, ir.h, px + (ts - iconPx) / 2, py - iconPx + k1, iconPx, iconPx);
+        ctx.drawImage(icons.canvas, ir.x, ir.y, ir.w, ir.h, px + (ts - iconPx) / 2, py - iconPx + k1 + (child ? 4 * k1 : 0), iconPx, iconPx);
       }
     }
   }

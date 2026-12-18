@@ -156,6 +156,9 @@ export class Sheet {
     const child = c.stage?.id === "niño";
     document.getElementById("f-order")!.hidden = !!m.dead || child;
     draft.hidden = !!m.dead || child;
+    // El muerto no tiene ánimo: sin barra (solo queda la causa en su lugar).
+    fill.hidden = !!m.dead;
+    fill.parentElement!.classList.toggle("dead", !!m.dead);
     if (m.dead) document.getElementById("f-moodlabel")!.textContent = c.death ? `🪦 Murió de ${c.death.cause}` : m.task;
     if (changedPerson) this.body.scrollTop = 0;
     this.render();
@@ -189,7 +192,10 @@ export class Sheet {
     switch (tab) {
       case "Ánimo": {
         let h = "";
-        if (c.death) h += `<div class="crisis">🪦 ${esc(c.death.text)}</div>`;
+        if (c.death || m.dead) {
+          // Ficha de un muerto: ni ánimo ni estrés ni motivos, solo cómo murió.
+          return `<div class="crisis">🪦 ${esc(c.death?.text ?? m.task)}</div>`;
+        }
         if (c.breakState) h += `<div class="crisis">💢 En crisis: <b>${esc(c.breakState)}</b>. No acepta trabajos.</div>`;
         h += `<div class="row"><span>Ánimo</span>${bar(c.mood + 100, 200, moodColor(c.mood))}<b>${signed(c.mood)}</b></div>`;
         h += `<div class="row"><span>Estrés</span>${bar(c.stress, 100, c.stress > 60 ? "#e0533d" : c.stress > 30 ? "#e8b04a" : "#7fd36b")}<b>${Math.round(c.stress)}</b></div>`;
@@ -322,20 +328,46 @@ export function renderColonistList(el: HTMLElement, list: ColonistSummary[], onP
     el.innerHTML = `<p class="empty">No hay colonos.</p>`;
     return;
   }
-  const rows = list
+  const row = (c: ColonistSummary) => {
+    const b = document.createElement("button");
+    b.className = "colonist" + (c.inBreak ? " crisis" : "") + (c.dead ? " dead" : "") + (c.stage === 0 ? " child" : "");
+    const age = c.age !== undefined && !c.dead ? `${c.age} años${c.stage === 2 ? " · mayor" : ""} · ` : "";
+    b.innerHTML =
+      `<span class="mood" style="${c.mood !== null ? `border-color:${moodColor(c.mood)}` : ""}">${moodEmoji(c.mood, c.inBreak, c.dead)}</span>` +
+      `<span class="who"><b>${esc(c.name)}</b><small>${age}${c.drafted && c.stage !== 0 ? "🛡 Reclutado · " : ""}${esc(c.task)}</small></span>` +
+      `<span class="lvl">${c.z === 0 ? "sup." : `−${c.z}`}</span>`;
+    b.addEventListener("click", () => onPick(c));
+    return b;
+  };
+  const sorted = list
     .slice()
-    .sort((a, b) => Number(a.dead) - Number(b.dead) || Number(b.inBreak) - Number(a.inBreak) || a.name.localeCompare(b.name))
-    .map((c) => {
-      const b = document.createElement("button");
-      b.className = "colonist" + (c.inBreak ? " crisis" : "") + (c.dead ? " dead" : "");
-      b.innerHTML =
-        `<span class="mood" style="${c.mood !== null ? `border-color:${moodColor(c.mood)}` : ""}">${moodEmoji(c.mood, c.inBreak, c.dead)}</span>` +
-        `<span class="who"><b>${esc(c.name)}</b><small>${c.drafted ? "🛡 Reclutado · " : ""}${esc(c.task)}</small></span>` +
-        `<span class="lvl">${c.z === 0 ? "sup." : `−${c.z}`}</span>`;
-      b.addEventListener("click", () => onPick(c));
-      return b;
-    });
-  el.replaceChildren(...rows);
+    .sort((a, b) => Number(a.dead) - Number(b.dead) || Number(b.inBreak) - Number(a.inBreak) || a.name.localeCompare(b.name));
+  // F3-VIDA-02: los niños vivos van aparte ("Niños (3)"): no trabajan ni se reclutan, así que no se mezclan con
+  // quienes reciben órdenes. Sin niños, la lista queda como siempre (sin encabezados).
+  const kids = sorted.filter((c) => c.stage === 0 && !c.dead);
+  if (!kids.length) {
+    el.replaceChildren(...sorted.map(row));
+    return;
+  }
+  const head = (t: string) => {
+    const h = document.createElement("h4");
+    h.className = "list-group";
+    h.textContent = t;
+    return h;
+  };
+  const adults = sorted.filter((c) => c.stage !== 0 && !c.dead);
+  const dead = sorted.filter((c) => c.dead);
+  const note = document.createElement("p");
+  note.className = "hint";
+  note.textContent = "Juegan y aprenden de los mayores; desde los 6 años ayudan a recolectar. No se los puede reclutar ni ordenar.";
+  el.replaceChildren(
+    head(`Adultos (${adults.length})`),
+    ...adults.map(row),
+    head(`Niños (${kids.length})`),
+    note,
+    ...kids.map(row),
+    ...(dead.length ? [head(`Muertos (${dead.length})`), ...dead.map(row)] : []),
+  );
 }
 
 // --- Tabla de prioridades ---
@@ -346,7 +378,9 @@ export function renderPriorities(
   onSet: (c: ColonistSummary, skill: number, level: number) => void,
   onName: (c: ColonistSummary) => void,
 ): void {
-  const alive = list.filter((c) => !c.dead);
+  // Los niños no tienen prioridades (no trabajan; los de 6 a 11 solo recolectan solos): no van en la tabla.
+  const alive = list.filter((c) => !c.dead && c.stage !== 0);
+  const kids = list.filter((c) => !c.dead && c.stage === 0).length;
   const table = document.createElement("table");
   const cols = SKILLS.map((k, i) => [k, i] as const).filter(([, i]) => ACTIVE.has(i));
   const head = `<thead><tr><th class="corner">Enano</th>${cols.map(([k]) => `<th><span>${esc(SKILL_LABEL[k])}</span></th>`).join("")}</tr></thead>`;
@@ -385,7 +419,7 @@ export function renderPriorities(
   table.append(tb);
   const note = document.createElement("p");
   note.className = "hint";
-  note.textContent = `Aún sin trabajos: ${INACTIVE_LABELS()}.`;
+  note.textContent = `Aún sin trabajos: ${INACTIVE_LABELS()}.${kids ? ` Los niños (${kids}) no tienen prioridades: juegan y aprenden.` : ""}`;
   el.replaceChildren(table, note);
 }
 

@@ -13,7 +13,7 @@ import type { Pista } from "./types";
 export const PISTAS: readonly Pista[] = [
   // --- Cámara y mapa ---
   { id: "pista_bienvenida", tema: "camara", momento: "inicio", prioridad: 100, ancla: "mapa", texto: "Esta es tu colonia. Arrastra con dos dedos para mirar alrededor y pellizca para acercar." },
-  { id: "pista_tocar_colono", tema: "colonos", momento: "inicio", prioridad: 60, ancla: "mapa", texto: "Con 👆 Seleccionar, toca a un colono para ver quién es y cómo se siente." },
+  { id: "pista_tocar_colono", tema: "colonos", momento: "inicio", prioridad: 60, ancla: "mapa", texto: "Con 👆 Elegir, toca a un colono para ver quién es y cómo se siente." },
 
   // --- Excavar y niveles ---
   { id: "pista_escalera", tema: "niveles", prioridad: 90, ancla: "herramienta_escalera", si: [{ m: "profundidad_max", op: "==", v: 0 }, { m: "dia", op: ">=", v: 1 }], texto: "Elige 🪜 Escalera y toca el suelo: tus colonos cavarán un paso hacia la roca." },

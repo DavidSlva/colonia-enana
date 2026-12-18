@@ -101,17 +101,20 @@ export interface DwarfSheet {
   canvas: AnyCanvas;
   /** Cuadro de una actividad (Activity del núcleo), cuadro 0/1, reclutado o no. */
   rect(activity: number, frame?: number, drafted?: boolean): Rect;
+  /** Etapa de la vida con la que se dibujó (0 niño, 1 adulto, 2 anciano). */
+  stage: number;
 }
 
 /** Hoja de un enano: 6 actividades × 2 cuadros, fila 0 normal y fila 1 reclutado (144 × 24 px). */
-export function dwarfSheet(seedOrLook: number | DwarfLook): DwarfSheet {
+export function dwarfSheet(seedOrLook: number | DwarfLook, stage = 1): DwarfSheet {
   const S = DWARF_SIZE;
   const canvas = createCanvas(SHEET_ACTIVITIES * 2 * S, 2 * S);
   for (let d = 0; d < 2; d++)
     for (let a = 0; a < SHEET_ACTIVITIES; a++)
-      for (let f = 0; f < 2; f++) putSprite(canvas, dwarfSprite(seedOrLook, a, f, { drafted: d === 1 }), (a * 2 + f) * S, d * S);
+      for (let f = 0; f < 2; f++) putSprite(canvas, dwarfSprite(seedOrLook, a, f, { drafted: d === 1, stage }), (a * 2 + f) * S, d * S);
   return {
     canvas,
+    stage,
     rect: (activity, frame = 0, drafted = false) => ({ x: ((activity % SHEET_ACTIVITIES) * 2 + (frame & 1)) * S, y: drafted ? S : 0, w: S, h: S }),
   };
 }
@@ -119,9 +122,10 @@ export function dwarfSheet(seedOrLook: number | DwarfLook): DwarfSheet {
 /** Caché de hojas por semilla de persona. Las hojas se generan la primera vez que se dibuja a cada enano. */
 export class DwarfCache {
   private sheets = new Map<number, DwarfSheet>();
-  get(seed: number): DwarfSheet {
+  /** Hoja de un enano; si cambió de etapa (creció o envejeció), se rehace. */
+  get(seed: number, stage = 1): DwarfSheet {
     let s = this.sheets.get(seed);
-    if (!s) this.sheets.set(seed, (s = dwarfSheet(seed)));
+    if (!s || s.stage !== stage) this.sheets.set(seed, (s = dwarfSheet(seed, stage)));
     return s;
   }
   /** Olvida enanos que ya no existen (llamar de vez en cuando con los ids vivos). */

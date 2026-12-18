@@ -171,6 +171,7 @@ button.active { background: var(--btn-on); color: var(--bg); font-weight: 700; }
 #f-close { width: 44px; min-height: 44px; }
 .moodbar { position: relative; height: 22px; border-radius: 11px; background: #3a3128; margin: 6px 0; overflow: hidden; }
 #f-moodfill { height: 100%; transition: width .3s; }
+.moodbar.dead { background: transparent; }
 #f-moodlabel { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 700; text-shadow: 0 1px 2px #000; }
 .sheet-actions { display: flex; gap: 6px; margin-bottom: 6px; }
 .sheet-actions button { flex: 1; min-height: 44px; font-size: 15px; }
@@ -229,6 +230,9 @@ button.colonist .who small { opacity: .75; font-size: 13px; }
 button.colonist .lvl { font-size: 12px; opacity: .6; }
 button.colonist.crisis { background: #4a1d17; }
 button.colonist.dead { opacity: .5; }
+#colonist-list h4.list-group { margin: 8px 2px 0; font-size: 15px; color: var(--text-dim, #c4b296); }
+#colonist-list h4.list-group:first-child { margin-top: 0; }
+#colonist-list .hint { margin: 0 2px; font-size: 13px; }
 #prio-table table { border-collapse: separate; border-spacing: 3px; }
 #prio-table th { font-weight: 600; font-size: 12px; }
 #prio-table thead th { position: sticky; top: 0; background: #241e17; z-index: 1; vertical-align: bottom; padding-bottom: 4px; }

@@ -46,6 +46,27 @@ describe("arte procedural", () => {
     expect(paintTile(Kind.Hearth, 0, 1, 12, pal).px.every((p) => p >>> 24 === 255)).toBe(true);
   });
 
+  it("los niños son más bajos que los adultos y los ancianos tienen canas (F3-VIDA-02)", () => {
+    const height = (sp: ReturnType<typeof dwarfSprite>) => {
+      let top = -1, bottom = -1;
+      for (let y = 0; y < sp.h; y++)
+        for (let x = 0; x < sp.w; x++)
+          if (sp.alpha(x, y) > 0) {
+            if (top < 0) top = y;
+            bottom = y;
+          }
+      return bottom - top + 1;
+    };
+    for (const seed of [1, 7, 42]) {
+      const adult = height(dwarfSprite(seed, Activity.Idle));
+      const child = height(dwarfSprite(seed, Activity.Idle, 0, { stage: 0 }));
+      expect(child).toBeLessThanOrEqual(adult - 3);
+      // Un niño reclutado igual no lleva casco: no se lo puede reclutar.
+      expect(dwarfSprite(seed, Activity.Idle, 0, { stage: 0, drafted: true }).px).toEqual(dwarfSprite(seed, Activity.Idle, 0, { stage: 0 }).px);
+    }
+    expect(dwarfSprite(3, Activity.Idle, 0, { stage: 2 }).px).not.toEqual(dwarfSprite(3, Activity.Idle).px);
+  });
+
   it("hay un dibujo por especie de la fauna", () => {
     expect(CREATURE_KINDS).toBe(SPECIES.length);
   });

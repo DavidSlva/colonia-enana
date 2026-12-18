@@ -1,7 +1,7 @@
 /**
  * Gestos táctiles sobre el mapa:
  * - Un dedo con herramienta de órdenes: pinta un rectángulo (vista previa al arrastrar, se confirma al soltar).
- * - Un dedo con "Seleccionar": arrastrar desplaza la cámara; un toque corto (sin moverse) llama a `tap`.
+ * - Un dedo con "Elegir" (seleccionar): arrastrar desplaza la cámara; un toque corto (sin moverse) llama a `tap`.
  * - Dos dedos: desplazan y hacen zoom (pellizco). Si aparece un segundo dedo mientras se pinta,
  *   la selección se cancela (el primer dedo casi siempre llega un poco antes).
  * - Ratón: rueda para zoom, arrastre con botón derecho o central para mover.

@@ -337,6 +337,33 @@ function sceneCanvas(k: number, o: SceneOpts): HTMLCanvasElement {
   el.appendChild(blitScaled(sheet, k, "quieto · camina ×2 · pica ×2 · come ×2 · duerme · muerto · reclutado"));
 }
 
+{
+  // F3-VIDA-02: etapas de la vida. Por fila: niño, adulto y anciano de la misma persona; a la derecha, en gris.
+  const el = section("Etapas de la vida", "Niño: 7 px de alto en vez de 11, cabeza grande, sin barba y con gorrito de su color. Anciano: pelo y barba canosos. Debe leerse también en gris.");
+  const k = intScale(29);
+  const seeds = [11, 23, 37, 41];
+  const acts = [Activity.Idle, Activity.Walking, Activity.Working];
+  const sheet = document.createElement("canvas");
+  sheet.width = (acts.length * 3 * 2) * 13 + 1;
+  sheet.height = seeds.length * 13 + 1;
+  const g = sheet.getContext("2d")!;
+  g.fillStyle = "#332a22";
+  g.fillRect(0, 0, sheet.width, sheet.height);
+  const half = acts.length * 3;
+  seeds.forEach((s, j) =>
+    [0, 1, 2].forEach((stage, si) =>
+      acts.forEach((a, ai) => {
+        const i = si * acts.length + ai;
+        const sp = dwarfSprite(s, a, 0, { stage });
+        g.drawImage(spriteCanvas(sp), 1 + i * 13, 1 + j * 13);
+        sp.map((c) => { const v = Math.round(0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]); return [v, v, v]; });
+        g.drawImage(spriteCanvas(sp), 1 + (half + i) * 13, 1 + j * 13);
+      }),
+    ),
+  );
+  el.appendChild(blitScaled(sheet, k, "niño · adulto · anciano (quieto, camina, pica) · lo mismo en gris"));
+}
+
 // ------------------------------------------------------------------------------------------------
 // Íconos y marcas
 

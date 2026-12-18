@@ -1312,7 +1312,8 @@ function showTip(p: Pista, forced = false): void {
 function placeTip(): void {
   if (tipEl.hidden) return;
   const W = window.innerWidth, H = window.innerHeight;
-  const tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+  tipEl.style.width = "";
+  let tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
   tipEl.classList.remove("above", "below", "noarrow");
   let left: number, top: number;
   if (tipTarget) {
@@ -1332,6 +1333,26 @@ function placeTip(): void {
     left = (W - tw) / 2;
     top = H * 0.68 - th / 2;
     tipEl.classList.add("noarrow");
+    // Con la ficha abierta, la burbuja va al espacio libre del mapa: a su izquierda si la hoja está al costado
+    // (apaisado) o por encima si sube desde abajo (vertical). Así no queda tapada (reverificación fase 2, P2).
+    const sh = $("sheet");
+    if (!sh.hidden) {
+      const r = sh.getBoundingClientRect();
+      const tools = $("tools").getBoundingClientRect();
+      if (r.left > W / 3) {
+        const x0 = tools.right < W / 3 && tools.height > H / 2 ? tools.right : 0;
+        const room = r.left - x0 - 16;
+        if (room < tw && room >= 200) {
+          // Angosta la burbuja para que entre entera entre las herramientas y la hoja.
+          tipEl.style.width = `${Math.floor(room)}px`;
+          tw = tipEl.offsetWidth;
+          th = tipEl.offsetHeight;
+          top = H * 0.68 - th / 2;
+        }
+        left = Math.max(x0 + 8, Math.min(r.left - tw - 8, (x0 + r.left - tw) / 2));
+        top = Math.min(top, H - th - 8);
+      } else top = Math.min(top, r.top - th - 12);
+    }
   }
   tipEl.style.left = `${Math.round(left)}px`;
   tipEl.style.top = `${Math.round(Math.max(8, top))}px`;
@@ -1353,6 +1374,8 @@ $("tip-mute").addEventListener("click", () => {
   toast("Listo: no volverán pistas de ese tema. Puedes reactivarlas en Menú → Guía.");
 });
 window.addEventListener("resize", placeTip);
+// La ficha se abre, se cierra y cambia de alto: la burbuja sin ancla se reubica para no quedar debajo.
+new ResizeObserver(() => placeTip()).observe($("sheet"));
 let lastSeason = -1;
 function onSnapshotHints(m: Snapshot): void {
   if (m.seed !== undefined) hints.setGame(m.seed);
