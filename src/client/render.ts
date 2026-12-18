@@ -19,6 +19,7 @@ import {
   FAUNA_STRIDE, F_ID, F_SPECIES, F_X, F_Y, F_FLAGS, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK,
 } from "../core/protocol";
 import { type Camera } from "./camera";
+import { drawAguaObj, canalCells } from "./agua-ui";
 import type { VisitorCamp } from "../core/protocol";
 import { drawPiedra, drawManta, enCamino } from "./trato-draw";
 import {
@@ -43,6 +44,8 @@ export interface Selection {
   x1: number;
   y1: number;
   color: string;
+  /** Fase 6b: trazo en L de una acequia (en vez de un rectángulo). */
+  line?: boolean;
 }
 
 /** Lo que la interfaz superpone al mapa: colono seleccionado y modo de orden directa. */
@@ -65,6 +68,8 @@ export interface Overlay {
   farmWater?: Uint8Array | null;
   /** Fase 6b: estado de cada casilla de agua del nivel (1 llena, 2 baja, 3 seca): la baja se aclara, la seca es barro. */
   waterState?: Uint8Array | null;
+  /** Fase 6b, segunda parte: objetos del agua del nivel (agua-ui.ts, de a cuatro: tipo, x, y, estado). */
+  aguaObj?: Int16Array | null;
   /** REV4-11: visitantes acampados en la ladera (se dibujan solo en la superficie). */
   visitors?: VisitorCamp[] | null;
   /** Fase 7c: la piedra del trato (superficie); estado 0 = fantasma. */
@@ -882,6 +887,8 @@ export class Renderer {
     if (!far) this.drawObras(tx0, ty0, tx1, ty1, ov.still ? 0 : ov.time);
     // Fase 6e: la tabla de muescas y el brillo de la primera vez.
     if (!far) this.drawVista(tx0, ty0, tx1, ty1, ov);
+    // Fase 6b, segunda parte: puestos, nasas, pozos, acequias, gotas de aviso, vega, limo y grietas.
+    if (!far && ov.aguaObj && ov.aguaObj.length) drawAguaObj(this.ctx, ov.aguaObj, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, ov.time);
 
     // Recolección automática (sin marca del jugador): un punto discreto en la esquina de la casilla.
     const fo = s.forage;
@@ -1184,6 +1191,27 @@ export class Renderer {
 
   private drawSelection(sel: Selection): void {
     const ctx = this.ctx, ts = this.ts;
+    if (sel.line) {
+      // Acequia: las casillas del trazo en L, con el número de casillas.
+      const cells = canalCells(sel.x0, sel.y0, sel.x1, sel.y1);
+      ctx.fillStyle = sel.color;
+      for (const [x, y] of cells) {
+        const p = this.toScreen(x, y);
+        ctx.globalAlpha = 0.35;
+        ctx.fillRect(p.x + ts * 0.25, p.y + ts * 0.25, ts * 0.5, ts * 0.5);
+      }
+      ctx.globalAlpha = 1;
+      const e = this.toScreen(sel.x1, sel.y1);
+      const label = `〰 ${cells.length}`;
+      ctx.font = "bold 14px system-ui, sans-serif";
+      const lw = ctx.measureText(label).width + 10;
+      const ly = e.y - 24 < 0 ? e.y + ts + 4 : e.y - 24;
+      ctx.fillStyle = "rgba(14,12,10,.8)";
+      ctx.fillRect(e.x, ly, lw, 20);
+      ctx.fillStyle = sel.color;
+      ctx.fillText(label, e.x + 5, ly + 15);
+      return;
+    }
     const a = this.toScreen(Math.min(sel.x0, sel.x1), Math.min(sel.y0, sel.y1));
     const wdt = (Math.abs(sel.x1 - sel.x0) + 1) * ts;
     const hgt = (Math.abs(sel.y1 - sel.y0) + 1) * ts;

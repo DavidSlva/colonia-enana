@@ -122,7 +122,7 @@ let watch = new SnapshotWatcher(feel);
 
 /** Piedra por casilla de huerto (FARM_COST de src/core/sim.ts). */
 const FARM_STONE = 5;
-const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66" };
+const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0" };
 
 // --- Mensajes de la simulación ---
 worker.onmessage = (e: MessageEvent<FromSim>) => {
@@ -140,6 +140,10 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (m.waterState) {
       waterState = m.waterState.length ? m.waterState : null;
       waterStateZ = m.z;
+    }
+    if (m.aguaObj) {
+      aguaObj = m.aguaObj.length ? m.aguaObj : null;
+      aguaObjZ = m.z;
     }
     if (m.farmWater) {
       farmWater = m.farmWater.length ? m.farmWater : null;
@@ -185,6 +189,14 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     onSiteEval(m.eval);
   } else if (m.type === "tile") {
     onTileInfo(m);
+  } else if (m.type === "demo_agua") {
+    // `?demo=agua`: la cámara va a lo armado, de cerca.
+    if (m.look) {
+      cam.cx = m.look[0] + 0.5;
+      cam.cy = m.look[1] + 0.5;
+      cam.tile = 40;
+      if (m.look[2] !== viewZ) setZ(m.look[2]);
+    }
   } else if (m.type === "cronica" || m.type === "relato" || m.type === "biografia" || m.type === "mitos") {
     onCronica(m);
   } else if (m.type === "graves") {
@@ -450,7 +462,7 @@ function toast(msg: string): void {
 
 // --- Controles ---
 /** Herramientas del grupo 🔨 Construir (un botón que abre un menú, para que la barra no pase de 5 en 384 px). */
-const BUILD_TOOLS: Record<string, { icon: string; label: string }> = { farm: { icon: "🌱", label: "Huerto" }, hearth: { icon: "🔥", label: "Hoguera" } };
+const BUILD_TOOLS: Record<string, { icon: string; label: string }> = { farm: { icon: "🌱", label: "Huerto" }, hearth: { icon: "🔥", label: "Hoguera" }, canal: { icon: "〰", label: "Acequia" } };
 const buildBtn = $<HTMLButtonElement>("b-build");
 const buildMenu = $("build-menu");
 function setTool(t: Tool): void {
@@ -525,14 +537,17 @@ attachInput(canvas, cam, {
     // Cada casilla nueva al arrastrar suena (el sonido tiene enfriamiento propio).
     if (r && (!selection || selection.x1 !== r.x1 || selection.y1 !== r.y1) && tool !== "cancel" && tool !== "select")
       feedback.emit("designate", { x: r.x1, y: r.y1, z: viewZ });
-    selection = r ? { ...r, color: TOOL_COLOR[tool] } : null;
+    selection = r ? { ...r, color: TOOL_COLOR[tool], ...(tool === "canal" ? { line: true } : {}) } : null;
     needsDraw = true;
   },
   commit: (r: Rect) => {
     if (!snap) return;
     const c = clampRect(r.x0, r.y0, r.x1, r.y1, snap.w, snap.h);
     if (!c) return;
-    if (tool === "farm") {
+    if (tool === "canal") {
+      // Fase 6b: la acequia es un trazo en L desde donde empieza el dedo (r.x0, r.y0) hasta donde termina.
+      send({ type: "canal", x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, z: viewZ });
+    } else if (tool === "farm") {
       send({ type: "farm", ...c, z: viewZ });
       if ((snap.stock.stone ?? 0) < FARM_STONE) hintMoment("huerto_sin_piedra");
     }
@@ -694,6 +709,10 @@ function updateHint(): void {
     hint.text.textContent = `🔥 Toca suelo libre para armar una hoguera (${HEARTH_STONE} 🪨). La línea marca hasta dónde llega su luz.`;
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
+  } else if (tool === "canal") {
+    hint.text.textContent = "〰 Arrastra desde la orilla de una charca, un río o una bolsa: el agua va por suelo cavado del mismo nivel, nunca hacia arriba.";
+    hint.btn.textContent = "Listo";
+    hint.el.hidden = false;
   } else if (tool === "farm" && farmWater) {
     // LUGAR-01: la franja clara es donde un huerto rinde entero.
     const pr = slow?.pressure;
@@ -708,7 +727,7 @@ function updateHint(): void {
 }
 hint.btn.addEventListener("click", () => {
   if (orderMode) setOrderMode(false);
-  else if (tool === "hearth" || tool === "farm") setTool("select");
+  else if (tool === "hearth" || tool === "farm" || tool === "canal") setTool("select");
   else if (selected !== null) {
     send({ type: "draft", agent: selected, on: false });
     hint.el.hidden = true;
@@ -879,6 +898,9 @@ let farmWaterZ = -1;
 /** Fase 6b: estado del agua del nivel visible (llena, baja, seca), del worker cuando cambia. */
 let waterState: Uint8Array | null = null;
 let waterStateZ = -1;
+/** Fase 6b, segunda parte: objetos del agua del nivel visible (nasas, pozos, acequias, avisos), del worker cuando cambian. */
+let aguaObj: Int16Array | null = null;
+let aguaObjZ = -1;
 /** MAPA-02 y LUGAR-02: tocar una casilla con 👆 Elegir abre su tarjeta (el worker dice qué es y qué da). */
 let tileAsked: { x: number; y: number; z: number } | null = null;
 function tileInfo(i: number): void {
@@ -891,7 +913,7 @@ function onTileInfo(t: TileMsg): void {
   if (!a || a.x !== t.x || a.y !== t.y || a.z !== t.z) return;
   tileAsked = null;
   // Suelo sin material ni nada que contar: no vale una tarjeta.
-  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto) return;
+  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto && !t.agua) return;
   closeDialogs();
   thing = { kind: "tile", x: t.x, y: t.y, z: t.z };
   thingKey = "";
@@ -904,6 +926,28 @@ function onTileInfo(t: TileMsg): void {
     toast(on ? "🎣 Puesto de pesca: se pesca cuando falta comida." : "Se quitó el puesto de pesca.");
     dlgThing.close();
   });
+  // Fase 6b, segunda parte: nasa, pozo, picar con agua detrás, tapar la grieta, quitar o trazar una acequia.
+  thingBody.querySelectorAll<HTMLButtonElement>('[data-act="agua"]').forEach((b) =>
+    b.addEventListener("click", () => {
+      const act = b.dataset.do as "nasa" | "pozo" | "picar" | "tapar" | "quitar_acequia" | "canal";
+      const on = b.dataset.on === "1";
+      feedback.emit("ui.tap", {});
+      dlgThing.close();
+      if (act === "canal") {
+        setTool("canal");
+        toast("〰 Arrastra desde esta orilla hasta donde quieras llevar el agua.");
+        return;
+      }
+      send({ type: "agua", act, x: t.x, y: t.y, z: t.z, on });
+      toast(
+        act === "nasa" ? (on ? "🪤 Van a tender una nasa." : "Se levantó la nasa.")
+        : act === "pozo" ? (on ? "🪣 Empiezan el pozo." : "Se dejó el pozo.")
+        : act === "picar" ? "⛏ Marcada: al picarla, el agua entrará."
+        : act === "tapar" ? "🧱 Van a tapar la grieta."
+        : "Se quitó la acequia.",
+      );
+    }),
+  );
   // Fase 6a: Quitar / No aquí sobre una obra sola, y Permitir en una zona "No aquí".
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="obra"]').forEach((b) =>
     b.addEventListener("click", () => {
@@ -1378,6 +1422,7 @@ function frame(now: number): void {
       animal: thing?.kind === "animal" ? thing.id : null, hearthTool: tool === "hearth",
       farmWater: tool === "farm" && farmWaterZ === viewZ ? farmWater : null,
       waterState: waterStateZ === viewZ ? waterState : null,
+      aguaObj: aguaObjZ === viewZ ? aguaObj : null,
       visitors: viewZ === 0 ? slow?.visitors : null,
       piedra: viewZ === 0 ? slow?.trato?.piedra ?? null : null,
       brillo,
@@ -2638,6 +2683,10 @@ if (new URLSearchParams(location.search).get("demo") === "vista")
       cam.tile = 40;
     }
   };
+
+// Fase 6b: `?demo=agua` deja en la consola demoAgua(caso) ("obras", "aviso", "crecida" o "dia") para revisar el agua.
+if (new URLSearchParams(location.search).get("demo") === "agua")
+  (window as unknown as { demoAgua: (caso: string) => void }).demoAgua = (caso) => send({ type: "demo_agua", caso });
 
 // Fase 6a: `?demo=obras` deja en la consola demoObras(caso) para revisar las obras (casos en src/client/obras-demo.ts).
 if (new URLSearchParams(location.search).get("demo") === "obras") {

@@ -59,7 +59,9 @@ import type { Sim, Command } from "../sim";
 import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
 import { cancelJob } from "./jobs";
-import { JOB_FISH, SKILL_AGRICULTURA } from "./worktypes";
+import { JOB_ACEQUIA, JOB_FISH, JOB_NASA, JOB_POZO, JOB_TAPAR, SKILL_AGRICULTURA } from "./worktypes";
+import { AguaObras, AGUA_OBRAS_BLOB, HOUR_TICKS, NASA_TICKS, POZO_TICKS, ACEQUIA_TICKS, TAPAR_TICKS } from "./agua-obras";
+import { vistaOf } from "./vista";
 import { climateOf } from "./clima";
 import { keepPct } from "./lugar";
 import { stoneAgeOf } from "./stoneage";
@@ -279,10 +281,13 @@ export class Agua {
   version = 0;
   /** Lo guardado que espera el primer armado del índice (partida cargada). */
   private pending: SavedBlock | null = null;
+  /** Fase 6b, segunda parte (agua-obras.ts): filtraciones, nasas, pozos, acequias y crecidas. */
+  readonly obras: AguaObras;
 
   constructor(private readonly sim: Sim, private readonly st: SystemsState, private readonly pf: PathFinder) {
     this.basinOf = new Uint16Array(sim.map.size);
     this.slices = Array.from({ length: st.farmSlices.length }, () => []);
+    this.obras = new AguaObras(sim, st, this);
   }
 
   // ---------------------------------------------------------------- índice
@@ -583,6 +588,12 @@ export class Agua {
   // ---------------------------------------------------------------- consultas
 
   /** Cuenca (≥ 0) de la casilla de agua i, o −1. */
+  /** Las casillas de la cuenca b (vista del índice: no guardarla, cambia al rehacerse). */
+  casillas(b: number): Int32Array {
+    this.ensure();
+    return this.members.subarray(this.memStart[b], this.memStart[b + 1]);
+  }
+
   basinAt(i: number): number {
     this.ensure();
     return this.basinOf[i] - 1;
@@ -620,7 +631,56 @@ export class Agua {
         if (this.dry[b] === 0) return b;
       }
     }
-    return -1;
+    // Fase 6b: el agua que traen una acequia o un pozo.
+    const f = this.obras.farmSource(i);
+    return f ? f[0] : -1;
+  }
+
+  /**
+   * CONTRATO con la fase 6f (Huertos vivos; ver "Agua viva, segunda parte" en docs/decisiones.md): de dónde le llega
+   * agua a la casilla i (en su nivel): una cuenca con agua a FARM_WATER_RADIUS casillas, una acequia con agua a
+   * FARM_WATER_RADIUS de su cauce o un pozo pegado. `pct` es cuán llena está esa cuenca (1..100; el río y el acuífero,
+   * su nivel de hoy). null = no llega agua (o solo agua seca). Barato: un cuadrado de 7 × 7 y un mapa de las acequias.
+   */
+  fuenteAgua(i: number): { via: "cuenca" | "acequia" | "pozo"; cuenca: number; pct: number; nombre: string } | null {
+    this.ensure();
+    const m = this.sim.map;
+    const plane = m.w * m.h;
+    const z = Math.floor(i / plane);
+    const x = i % m.w;
+    const y = Math.floor((i % plane) / m.w);
+    const R = FARM_WATER_RADIUS;
+    let b = -1;
+    let via: "cuenca" | "acequia" | "pozo" = "cuenca";
+    for (let yy = Math.max(0, y - R); yy <= Math.min(m.h - 1, y + R) && b < 0; yy++) {
+      const row = z * plane + yy * m.w;
+      for (let xx = Math.max(0, x - R); xx <= Math.min(m.w - 1, x + R); xx++) {
+        const j = row + xx;
+        if (m.tiles[j] !== Tile.Water) continue;
+        const k = this.basinOf[j] - 1;
+        if (k >= 0 && this.dry[k] === 0) {
+          b = k;
+          break;
+        }
+      }
+    }
+    if (b < 0) {
+      const f = this.obras.farmSource(i);
+      if (!f) return null;
+      b = f[0];
+      via = f[1] === 2 ? "pozo" : "acequia";
+    }
+    return { via, cuenca: b, pct: Math.max(1, Math.min(100, Math.floor((this.level[b] * 100) / Math.max(1, this.cap[b])))), nombre: this.nameOf(b) };
+  }
+
+  /** CONTRATO 6f: agua disponible en la casilla i, 0 (nada) a 100 (su cuenca llena). Ver `fuenteAgua`. */
+  aguaDisponible(i: number): number {
+    return this.fuenteAgua(i)?.pct ?? 0;
+  }
+
+  /** CONTRATO 6f: ¿la casilla i tiene limo de la crecida (un huerto ahí da la mitad más)? */
+  limo(i: number): boolean {
+    return this.obras.limo(i);
   }
 
   /** Recuento de huertos (farms.ts): empieza la tajada s (se descuentan sus huertos anteriores). */
@@ -835,6 +895,8 @@ export class Agua {
     this.spoilFish(cold);
     // 6. Avisos de sed.
     this.thirstNotes(thirsty, worst, thirstApplies, guarded);
+    // 7. Fase 6b, segunda parte: nasas, obras del agua y la crecida de la vega.
+    this.obras.day();
   }
 
   private compBasin = new Int32Array(0);
@@ -845,7 +907,7 @@ export class Agua {
     const m = this.sim.map;
     const pf = this.pf;
     const comps = pf.componentCount();
-    const key = `${m.version}|${this.version}|${frozen}|${comps}|${this.drySig()}`;
+    const key = `${m.version}|${this.version}|${this.obras.version}|${frozen}|${comps}|${this.drySig()}`;
     if (key === this.compKey && this.compBasin.length === comps) return this.compBasin;
     this.compKey = key;
     if (this.compBasin.length !== comps) this.compBasin = new Int32Array(comps);
@@ -860,6 +922,12 @@ export class Agua {
         if (c >= 0 && cb[c] < 0) cb[c] = b;
       }
     }
+    // Fase 6b: también se bebe de un pozo y de una acequia con agua.
+    this.obras.drinkPoints((i, b) => {
+      if (this.dry[b] || (frozen && this.zOf[b] === 0)) return;
+      const c = pf.componentOf(i);
+      if (c >= 0 && cb[c] < 0) cb[c] = b;
+    });
     return cb;
   }
 
@@ -927,6 +995,11 @@ export class Agua {
     const s = this.sim.site;
     if (this.kind[b] === BasinKind.Charca) return `Llueve poco aquí (lluvia ${s.rainfall} de 100) y el calor la evapora${this.sim.site.rainfall < 25 ? ", sobre todo en el verano seco" : ""}.`;
     return "Se saca más agua de la que rezuma la roca.";
+  }
+
+  /** "la charca", "el río", "la bolsa de agua del nivel −2"… */
+  nombre(b: number): string {
+    return this.nameOf(b);
   }
 
   private nameOf(b: number): string {
@@ -1084,7 +1157,8 @@ export class Agua {
       if (y < H - 1 && liveWater(i + W)) return i + W;
       return -1;
     };
-    const diggable = (j: number): boolean => TILE_INFO[tiles[j]].solid && TILE_INFO[tiles[j]].digTime > 0;
+    // Nunca hacia el agua (fase 6b): lo que tiene agua viva encima o toca el acuífero no se pica solo.
+    const diggable = (j: number): boolean => TILE_INFO[tiles[j]].solid && TILE_INFO[tiles[j]].digTime > 0 && this.obras.riesgo(j) === 0;
     const cost = new Int32Array(N).fill(-1);
     const prev = new Int32Array(N).fill(-1);
     // Cola por costo (Dial): cubetas de casillas.
@@ -1265,7 +1339,12 @@ export class Agua {
     const batch = Math.min(this.fish[b], fishBatch(this.fish[b], this.fishMax[b]));
     this.fish[b] -= batch;
     let food = batch * FISH_FOOD;
-    if (sim.saber?.unlocked("arpon") === true) food += this.arpon(a, batch);
+    if (sim.saber?.unlocked("arpon") === true) {
+      const extra = this.arpon(a, batch);
+      // Fase 6b: la primera pesca con arpón de hueso, con su momento y su línea en la crónica.
+      if (extra > 0) vistaOf(sim)?.usar("arpon", a, t);
+      food += extra;
+    }
     if ((sim.people?.skillLevel(sim.agents.nameId[a], SKILL_AGRICULTURA) ?? 0) >= FORAGE_SKILL_BONUS_LEVEL) food++;
     sim.stock.food += food;
     this.fishStock += food;
@@ -1464,5 +1543,49 @@ export function installAgua(sim: Sim, st: SystemsState, pf: PathFinder): Agua {
   sim.addSystem({ name: "agua", period: TICKS_PER_DAY, offset: 13, run: () => aq.day() });
   sim.addSystem({ name: "pesca", period: FISH_PERIOD, offset: 17, run: () => aq.runFishing() });
   sim.saveHooks.set(AGUA_BLOB, () => aq.serialize());
+  installAguaObras(sim, st, aq);
   return aq;
+}
+
+/** Fase 6b, segunda parte (agua-obras.ts): trabajos, órdenes, la filtración por horas y su bloque de guardado. */
+function installAguaObras(sim: Sim, st: SystemsState, aq: Agua): void {
+  const ob = aq.obras;
+  const blob = sim.restoreBlobs?.[AGUA_OBRAS_BLOB];
+  if (blob) {
+    ob.restore(blob);
+    delete sim.restoreBlobs![AGUA_OBRAS_BLOB];
+  }
+  st.jobs.custom[JOB_NASA] = { ticks: NASA_TICKS, complete: (_id, t, a) => ob.completeNasa(t, a), label: (w) => (w ? "Con la nasa" : "Yendo a la nasa") };
+  st.jobs.custom[JOB_POZO] = { ticks: POZO_TICKS, complete: (_id, t, a) => ob.completePozo(t, a), label: (w) => (w ? "Cavando el pozo" : "Yendo al pozo") };
+  st.jobs.custom[JOB_ACEQUIA] = { ticks: ACEQUIA_TICKS, complete: (_id, t, a) => ob.completeAcequia(t, a), label: (w) => (w ? "Cavando la acequia" : "Yendo a la acequia") };
+  st.jobs.custom[JOB_TAPAR] = { ticks: TAPAR_TICKS, complete: (_id, t, a) => ob.completeTapar(t, a), label: (w) => (w ? "Tapando la grieta" : "Corriendo a tapar la grieta") };
+  sim.onCommand("designate", (_s, c: Command) => {
+    if (c.type === "designate") ob.onDesignate(c);
+  });
+  sim.onCommand("choose", (_s, c: Command) => {
+    if (c.type === "choose") ob.onChoose(c.card, c.option);
+  });
+  sim.onCommand("agua", (_s, c: Command) => {
+    if (c.type !== "agua" || ![c.x, c.y, c.z].every(Number.isInteger) || !sim.map.inBounds(c.x, c.y, c.z)) return;
+    const i = sim.map.idx(c.x, c.y, c.z);
+    if (c.act === "nasa") ob.setNasa(i, c.on !== false);
+    else if (c.act === "pozo") ob.setPozo(i, c.on !== false);
+    else if (c.act === "picar") ob.confirmar(i);
+    else if (c.act === "quitar_acequia") ob.quitarAcequia(i);
+    else if (c.act === "tapar") {
+      const br = ob.brechas.find((b) => b.pos === i || b.flooded.includes(i));
+      if (br) ob.tapar(br);
+    }
+  });
+  sim.onCommand("canal", (_s, c: Command) => {
+    if (c.type === "canal" && [c.x0, c.y0, c.x1, c.y1, c.z].every(Number.isInteger)) ob.trazar(c.x0, c.y0, c.x1, c.y1, c.z);
+  });
+  // Lo cavado con agua detrás (confirmado) abre la filtración.
+  const prev = st.digHook;
+  st.digHook = (t, a, i, mat) => {
+    prev?.(t, a, i, mat);
+    ob.dug(i);
+  };
+  sim.addSystem({ name: "filtracion", period: HOUR_TICKS, offset: 19, run: () => ob.hora() });
+  sim.saveHooks.set(AGUA_OBRAS_BLOB, () => ob.serialize());
 }

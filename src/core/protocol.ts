@@ -1,5 +1,6 @@
 /** Mensajes entre la pantalla (hilo principal) y la simulación (Web Worker). */
 import type { ThirstInfo } from "./systems/agua";
+import type { AguaTileInfo } from "./systems/agua-obras";
 import type { ObraInfo, ObrasSlow, CuartoInfo } from "./systems/obras";
 import type { Mark } from "./map";
 import type { Command } from "./sim";
@@ -23,7 +24,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" }
     >
   | SaberCommand;
 
@@ -48,6 +49,8 @@ export type ToSim =
   | { type: "demo_obras"; caso: string }
   /** Fase 7c, `?demo=trato`: llegan comerciantes del clan más cercano ya, con algo apartado para tratar. */
   | { type: "demo_trato" }
+  /** Fase 6b, `?demo=agua`: "obras" (nasa, pozo y acequia), "aviso" (picar bajo el agua), "crecida" o "dia". */
+  | { type: "demo_agua"; caso: string }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   | { type: "pause"; paused: boolean }
@@ -73,7 +76,7 @@ export type ToSim =
    */
   | { type: "farmwater"; on: boolean }
   | { type: "view"; z: number }
-  | { type: "designate"; x0: number; y0: number; x1: number; y1: number; z: number; mark: Mark }
+  | { type: "designate"; x0: number; y0: number; x1: number; y1: number; z: number; mark: Mark; wet?: boolean }
   /** Huertos en un rectángulo (cada casilla cuesta piedra; se plantan mientras alcance). */
   | { type: "farm"; x0: number; y0: number; x1: number; y1: number; z: number }
   | PlayerCommand
@@ -282,6 +285,8 @@ export interface TileMsg {
   water?: WaterTileInfo;
   /** Fase 6b: roca o tierra pegada al agua (aviso antes de picarla). */
   besideWater?: boolean;
+  /** Fase 6b, segunda parte: agua detrás (filtración), nasa, pozo, acequia, vega y limo (systems/agua-obras.ts). */
+  agua?: AguaTileInfo;
   /** Fase 6a: la obra que la colonia hizo (o va a hacer) sola en la casilla: para quién, por qué y por qué ahí. */
   obra?: ObraInfo;
   /** Fase 6a-2: el cuarto deducido de una casilla de suelo sin obra (cimiento 13d). */
@@ -553,6 +558,12 @@ export interface Snapshot {
    * 2 = baja, 3 = seca). Solo viene cuando cambia (otro nivel, una cuenca o el agua del mapa); si falta, vale el anterior.
    */
   waterState?: Uint8Array;
+  /**
+   * Fase 6b, segunda parte (systems/agua-obras.ts, AguaObj): objetos del agua del nivel visible, de a cuatro: tipo, x, y,
+   * estado (puesto de pesca, nasa, pozo, acequia, gota de "Detrás hay agua", vega avisada, limo, grieta). Solo viene
+   * cuando cambia; si falta, vale el anterior.
+   */
+  aguaObj?: Int16Array;
 }
 
 /**
@@ -735,4 +746,6 @@ export type FromSim =
   | { type: "candidates"; line: string; list: Candidate[] }
   | TileMsg
   | CronicaMsg
+  /** Respuesta a demo_agua: dónde mirar. */
+  | { type: "demo_agua"; look: [number, number, number] | null }
   | { type: "error"; message: string; tag?: string };

@@ -7,6 +7,7 @@ import { Tile } from "../core/map";
 import type { TileMsg, DangerInfo, WaterTileInfo } from "../core/protocol";
 import { esc } from "./colony-ui";
 import { obraHtml, noObrasHtml, obraTitulo, cuartoHtml } from "./obras-ui";
+import { aguaTileHtml } from "./agua-ui";
 
 const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
@@ -57,8 +58,10 @@ export function tileCardHtml(t: TileMsg): string {
   if (t.dig)
     row(plant ? "🪓 Talar" : "⛏ Excavar", t.dig.label === "como la piedra común" ? `como la piedra común (${t.dig.pct} %)` : `<b>${esc(t.dig.label)}</b>: ${t.dig.pct} % de lo que tarda la piedra común`);
   if (t.gives.length) row("Da",  t.gives.map(esc).join("<br>"));
-  if (t.besideWater) row("💧 Agua", "Pegada al agua. Por ahora la roca la contiene: picarla no anega nada.");
+  if (t.besideWater && !t.agua?.aviso) row("💧 Agua", "Pegada al agua.");
   if (rows.length) h += `<ul class="family tile-facts">${rows.join("")}</ul>`;
+  // Fase 6b, segunda parte: agua detrás, nasa, pozo, acequia, vega y limo.
+  if (t.agua) h += aguaTileHtml(t.agua);
   const f = t.farm;
   if (f && (f.planted || f.dryPct < 100) && !t.obra) h += farmHtml(f);
   // Fase 6a: la obra sola de la casilla (¿Por qué?, Quitar, No aquí) y la zona "No aquí" (Permitir).

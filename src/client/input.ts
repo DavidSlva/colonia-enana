@@ -8,7 +8,7 @@
  */
 import { type Camera, pan, zoomAt, screenToTile, clampCamera } from "./camera";
 
-export type Tool = "select" | "dig" | "stair" | "farm" | "hearth" | "cancel";
+export type Tool = "select" | "dig" | "stair" | "farm" | "hearth" | "cancel" | "canal";
 
 /** Herramientas de un toque (no pintan un rectángulo): arrastrar mueve la cámara y tocar llama a `tap`. */
 const TAP_TOOLS: readonly Tool[] = ["select", "hearth"];

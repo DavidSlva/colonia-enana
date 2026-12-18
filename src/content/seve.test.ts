@@ -13,9 +13,9 @@ import { HAND_NAMES } from "../art/dwarf";
 /**
  * Historial: 21 de 27 al abrir la fase 6e (18-12-2026); 17 tras las herramientas en la mano (tajada 1); 14 tras la brasa
  * dormida, la tabla de muescas y la helada por las lunas (tajada 2); 7 tras los objetos del saber junto a la hoguera
- * (ahumadero, vasijas, horno, estantes, círculo), la piedra del rito y la venda del herido (tajada 3).
+ * (ahumadero, vasijas, horno, estantes, círculo), la piedra del rito y la venda del herido (tajada 3); 5 al unir el pozo y la acequia trazada (6b, segunda parte).
  */
-const DEUDA_TOPE = 7;
+const DEUDA_TOPE = 5;
 
 const deuda = () => DESCUBRIMIENTOS.filter((d) => !d.seVe?.vista?.trim());
 

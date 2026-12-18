@@ -203,10 +203,12 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     minLevel: 2,
     cost: 20,
     unlocks: ["huerto_riego"],
-    text: "Canaletas que llevan el agua al huerto: los huertos secos pierden la mitad de lo que perdían.",
+    text: "Canales trazados desde la orilla llevan agua a los huertos; y los secos pierden la mitad de lo que perdían.",
     why: ["{n} siguió el hilo de agua que goteaba hasta el huerto más verde."],
     seVe: {
-      pendiente: "Multiplicador invisible en huertos secos. Falta el canal trazado con agua (fase 6b).",
+      vista: "La acequia trazada con el dedo desde la orilla (🔨 Construir → Acequia): un canal de piedra que se cava casilla por casilla y se llena de agua hasta la primera que falta; riega los huertos a 3 casillas de su cauce y se bebe de ella.",
+      donde: ["mapa", "interfaz"],
+      pendiente: "Lo que queda del multiplicador viejo (huertos secos pierden la mitad) lo reemplaza la 6f con el agua por casilla; que se tape si nadie la limpia.",
     },
   },
   {
@@ -292,13 +294,13 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     minLevel: 1,
     cost: 10,
     unlocks: [], // abre otros saberes por `requires` (con su id), no con una clave (AUD5-09)
-    text: "Fibras de tallo trenzadas: cuerdas para atar, colgar y arrastrar. Abre otros saberes.",
+    text: "Fibras trenzadas: cuerdas para atar y arrastrar, y la nasa que pesca sola en el agua. Abre otros saberes.",
     why: ["{n} trenzó tallos secos mientras esperaba que se apagara el fuego."],
     seVe: {
       vista: "Quien sabe trenzar y pescar con arpón lleva el arpón atado con un rollo de cuerda; sin cuerda, un pez grande a veces se lleva el arpón (se pierde la herramienta y lo dice el aviso).",
       donde: ["mano"],
       manos: ["arpon_cuerda"],
-      pendiente: "Cortinas en los nichos y cuerdas en las escaleras.",
+      pendiente: "Cortinas en los nichos y cuerdas en las escaleras. La nasa (6b) ya se ve: trampa de mimbre en el agua que pesca sola.",
     },
   },
   {
@@ -349,11 +351,13 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     minLevel: 3,
     cost: 16,
     unlocks: ["excavar_rapido"],
-    text: "Leer la veta y apuntalar el techo: se excava un 15 % más rápido.",
+    text: "Leer la veta y apuntalar: se excava un 15 % más rápido y se puede bajar un pozo hasta el agua.",
     key: true,
     why: ["{n} se dio cuenta de que la roca se parte mejor siguiendo la veta."],
     seVe: {
-      pendiente: "Multiplicador invisible (+15 % excavar). Faltan los postes en las galerías y las grietas antes del derrumbe.",
+      vista: "El pozo: sobre suelo con agua debajo (a 6 niveles o menos), un brocal de piedra que se cava nivel por nivel; hecho, se bebe de él y riega los huertos pegados.",
+      donde: ["mapa", "interfaz"],
+      pendiente: "El +15 % al excavar sigue invisible. Faltan los postes en las galerías y las grietas antes del derrumbe.",
     },
   },
   {

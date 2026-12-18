@@ -61,7 +61,8 @@ export interface System {
 
 /** Órdenes del jugador. Todas pasan por Sim.apply y quedan registradas para poder repetir la partida. */
 export type Command =
-  | { type: "designate"; x0: number; y0: number; x1: number; y1: number; z: number; mark: Mark }
+  /** `wet` (fase 6b): confirmar picar donde hay agua detrás (systems/agua-obras.ts); sin él, esas casillas esperan la carta. */
+  | { type: "designate"; x0: number; y0: number; x1: number; y1: number; z: number; mark: Mark; wet?: boolean }
   | { type: "farm"; x0: number; y0: number; x1: number; y1: number; z: number }
   /** Prioridad de un oficio para un colono: 0 = no lo hace, 1 = máxima … 4 = mínima. */
   | { type: "priority"; agent: number; skill: number; level: number }
@@ -106,6 +107,13 @@ export type Command =
    * poner (`on`) o sacar la categoría `cat` de la lista Nunca; "mover" la piedra del trato a `to` (índice 3D) o "noaqui".
    */
   | { type: "trato"; act: "otra" | "nueva" | "nunca" | "mover" | "noaqui"; card?: number; clan?: number; cat?: number; on?: boolean; to?: number }
+  /**
+   * Fase 6b, segunda parte (systems/agua-obras.ts), sobre la casilla (x, y, z): tender (on) o levantar una nasa, cavar
+   * (on) o dejar un pozo, confirmar picar con agua detrás, tapar la grieta de una filtración, quitar una acequia.
+   */
+  | { type: "agua"; act: "nasa" | "pozo" | "picar" | "tapar" | "quitar_acequia"; x: number; y: number; z: number; on?: boolean }
+  /** Fase 6b: trazar una acequia en L desde (x0, y0) hasta (x1, y1) en el nivel z (empieza en la orilla). */
+  | { type: "canal"; x0: number; y0: number; x1: number; y1: number; z: number }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
   | SaberCommand;
 

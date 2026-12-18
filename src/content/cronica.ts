@@ -65,7 +65,13 @@ export const F_MUERTE: Readonly<Record<string, readonly string[]>> = {
   "un accidente": ["{a} murió en un accidente.", "Un accidente se llevó a {a}.", "{a} murió de golpe, en un accidente."],
   frío: ["{a} murió de frío.", "El frío se llevó a {a}.", "{a} se quedó a la intemperie y el frío no perdonó."],
   enfermedad: ["Una enfermedad se llevó a {a}.", "{a} murió {enfermo}, a los {edad} años.", "{a} cayó enfermo y no se levantó."],
-  sed: ["{a} murió de sed.", "La sed se llevó a {a}.", "{a} no encontró agua a tiempo y murió de sed, a los {edad} años."],
+  sed: [
+    "{a} murió de sed.",
+    "La sed se llevó a {a}.",
+    "{a} no encontró agua a tiempo y murió de sed, a los {edad} años.",
+    "A {a} {lo} secó la sed, lejos de toda charca.",
+    "{a} buscó agua hasta el final y no la halló.",
+  ],
   otra: ["Murió {a}, de {causa}.", "{a} murió de {causa}, a los {edad} años."],
 };
 
