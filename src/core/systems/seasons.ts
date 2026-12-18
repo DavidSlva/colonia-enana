@@ -17,7 +17,7 @@ import type { Sim } from "../sim";
 import type { SystemsState } from "./state";
 import { Tile } from "../map";
 import { TICKS_PER_DAY, DAYS_PER_SEASON, TICKS_PER_SEASON, TICKS_PER_YEAR, dateOf } from "../calendar";
-import { farmFoodPerDay } from "./farms";
+import { huertosOf } from "./huertos";
 import { forageTargetDays, wildRegrow } from "./forage";
 import { WINTER_WARN_SUMMER_DAY, WINTER_WARN_AUTUMN_DAY, WINTER_WARN_COVER_PCT, HEARTH_COST, DROUGHT_WARN_SPRING_DAY } from "./tuning";
 import { stoneAgeOf } from "./stoneage";
@@ -25,6 +25,11 @@ import { climateOf } from "./clima";
 import { runPlace } from "./lugar";
 
 export const SEASONS_PERIOD = TICKS_PER_DAY;
+
+/** Comida por día que se espera de los bancales en una estación (fase 6f, huertos.ts; 0 sin el módulo). */
+function farmFoodPerDay(sim: Sim, season: number): number {
+  return huertosOf(sim)?.foodPerDay(season) ?? 0;
+}
 
 /** La cuenta del invierno (también para la interfaz). */
 export interface WinterOutlook {
@@ -76,8 +81,8 @@ export function winterOutlook(sim: Sim, st: SystemsState): WinterOutlook {
   const food = Math.max(0, Math.floor(sim.stock.food));
   const season = dateOf(tick).season;
   const clim = climateOf(sim);
-  const farmsNow = farmFoodPerDay(st, season, TICKS_PER_DAY, clim);
-  const farmsWinter = farmFoodPerDay(st, 3, TICKS_PER_DAY, clim);
+  const farmsNow = farmFoodPerDay(sim, season);
+  const farmsWinter = farmFoodPerDay(sim, 3);
   // Sin recolección: lo guardado más lo que sobra (o falta) de los huertos hasta el invierno.
   const bare = Math.max(0, food + (farmsNow - mouths) * daysToWinter);
   // La recolección acopia sola hasta la meta del otoño (si todavía no es invierno), pero no más que los
@@ -134,8 +139,8 @@ function droughtWarning(sim: Sim, st: SystemsState): void {
   const food = Math.max(0, Math.floor(sim.stock.food));
   const inYear = sim.tick % TICKS_PER_YEAR;
   const toSummer = Math.max(0, Math.ceil((TICKS_PER_SEASON - inYear) / TICKS_PER_DAY));
-  const farmsSpring = farmFoodPerDay(st, 0, TICKS_PER_DAY, clim);
-  const farmsSummer = farmFoodPerDay(st, 1, TICKS_PER_DAY, clim);
+  const farmsSpring = farmFoodPerDay(sim, 0);
+  const farmsSummer = farmFoodPerDay(sim, 1);
   // Días que dura la comida: hasta el verano (con los huertos de la primavera) y después con los del verano seco.
   let left = food;
   let lasts = 0;

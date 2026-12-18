@@ -41,6 +41,7 @@ import {
 } from "./tuning";
 import { TICKS_PER_DAY } from "../calendar";
 import { climateOf } from "./clima";
+import { huertosOf } from "./huertos";
 
 /**
  * Comida que da una recolección hecha por el colono `a` en el tick actual, en la casilla `i` (si se da: los
@@ -63,6 +64,7 @@ export function completeForage(sim: Sim, i: number, a: number): boolean {
   if (sim.map.tiles[i] !== Tile.Fungus) return false;
   sim.map.setTile(i, Tile.Open);
   sim.stock.food += forageYield(sim, a, i);
+  huertosOf(sim)?.foraged(); // fase 6f: los hongos silvestres dan esporas de bollo de a poco
   sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
   return true;
 }
