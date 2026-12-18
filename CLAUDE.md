@@ -12,6 +12,12 @@ Cuando quede una duda de diseño o de mecánica (necesidades, trabajos, combate,
 4. **Decide e implementa** sin esperar la aprobación de una persona. El desarrollo debe avanzar de forma independiente.
 5. **Registra la decisión** en `docs/decisiones.md`, con la fecha, la duda, lo que hacen los dos juegos, lo que decidimos y por qué.
 
+## Regla de trabajo: exhaustivos y en paralelo
+
+No hay que preocuparse por el uso de tokens. Hay que ser exhaustivos, pero también rápidos: todo lo que se pueda hacer en paralelo se hace en paralelo. Por ejemplo, lanzar varios subagentes a la vez para investigar, implementar y revisar partes independientes.
+
+## Límite de contenido
+
 Inspirarse en sus mecánicas está bien, pero los nombres, personajes, arte, textos y música deben ser propios. No se copia contenido de esos juegos.
 
 ## Desarrollo
