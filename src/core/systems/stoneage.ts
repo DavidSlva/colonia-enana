@@ -95,7 +95,10 @@ import {
   TOOLS_PER,
   TOOL_DURABILITY,
   TOOL_SPEED_PCT,
+  SOPLO_R,
+  SOPLO_TICKS,
 } from "./tuning";
+import { PRESA } from "../../content/vista";
 
 export const STONE_BLOB = "piedra";
 const STONE_SAVE_VERSION = 1;
@@ -134,6 +137,18 @@ export class StoneAge {
   attackYear = 0;
   attacksYear = 0;
   woundsYear = 0;
+  /**
+   * Fase 6e, tajada 3 (van en el bloque "vivo", como los ataques; partidas viejas empiezan vacías):
+   *  - `cargan`: presas a cuestas, de a 7 [colono, especie, carne, cuero, hueso, casilla meta, tick de la caza]. La carne
+   *    llega al almacén cuando el cazador la trae al fuego (o se pierde si muere en el camino).
+   *  - `sinSoplar`: hogueras (casillas) cuya brasa durmió y nadie sopló todavía: siguen dormidas de día hasta que
+   *    alguien pasa cerca y la sopla. `nocheAntes`: la última pasada del fuego fue de noche.
+   *  - `soplan`: de a 2 [colono, hasta qué tick] quien está soplando la brasa (la pose).
+   */
+  cargan: number[] = [];
+  sinSoplar: number[] = [];
+  nocheAntes = false;
+  soplan: number[] = [];
   // Colonos N0 vivos de la última pasada de movimiento (sin crear objetos).
   dN = 0;
   dAgent = new Int32Array(64);
@@ -152,6 +167,18 @@ export class StoneAge {
     const t = new Uint16Array(n);
     t.set(this.toolDur);
     this.toolDur = t;
+  }
+
+  /** Especie de la presa que carga el colono `a` (-1 si no carga nada). */
+  presaDe(a: number): number {
+    for (let k = 0; k < this.cargan.length; k += 7) if (this.cargan[k] === a) return this.cargan[k + 1];
+    return -1;
+  }
+
+  /** ¿El colono `a` está soplando la brasa en el tick `t`? */
+  soplando(a: number, t: number): boolean {
+    for (let k = 0; k < this.soplan.length; k += 2) if (this.soplan[k] === a && this.soplan[k + 1] > t) return true;
+    return false;
   }
 
   /** Herramientas en manos de colonos vivos. */
@@ -410,6 +437,8 @@ class StoneAgeSystem {
    */
   carveSpot: (() => number) | null = null;
   emberLight: ((hearthPos: number) => number) | null = null;
+  /** Fase 6e, tajada 3 (vista.ts): ¿la casilla donde se cocina está junto al horno, y el horno tiene fuego? */
+  hornoCerca: ((pos: number) => boolean) | null = null;
   /** Caché del tick: ¿es de noche y la colonia sabe dormir la brasa? (derivado del tick y del saber). */
   private nightTick = -1;
   private nightDoze = false;
@@ -456,7 +485,51 @@ class StoneAgeSystem {
       this.nightTick = sim.tick;
       this.nightDoze = isNightTick(sim.tick) && better(sim, "fuego_lento");
     }
-    return this.nightDoze && !(this.velando?.(s.hearthPos[h]) ?? false);
+    if (this.nightDoze) return !(this.velando?.(s.hearthPos[h]) ?? false);
+    // Tajada 3: de día sigue dormida hasta que alguien la sopla (o hasta la primera pasada del fuego del día).
+    const pos = s.hearthPos[h];
+    if (s.sinSoplar.length && s.sinSoplar.includes(pos)) return true;
+    return s.nocheAntes && better(sim, "fuego_lento") && !(this.velando?.(pos) ?? false);
+  }
+
+  /**
+   * Fase 6e, tajada 3: al amanecer cada brasa que durmió queda esperando que alguien la sople; quien pase despierto a
+   * SOPLO_R casillas o menos se agacha y la sopla (pose de SOPLO_TICKS). Hasta entonces sigue dormida: alumbra poco.
+   */
+  private soplar(): void {
+    const sim = this.sim;
+    const s = this.s;
+    const night = isNightTick(sim.tick);
+    if (!night && s.nocheAntes && better(sim, "fuego_lento"))
+      for (let h = 0; h < s.hearthPos.length; h++) {
+        const p = s.hearthPos[h];
+        if (s.hearthFuel[h] > 0 && !(this.velando?.(p) ?? false) && !s.sinSoplar.includes(p)) s.sinSoplar.push(p);
+      }
+    if (night) s.sinSoplar.length = 0;
+    s.nocheAntes = night;
+    for (let k = s.soplan.length - 2; k >= 0; k -= 2) if (s.soplan[k + 1] <= sim.tick) s.soplan.splice(k, 2);
+    if (!s.sinSoplar.length) return;
+    const ag = sim.agents;
+    const people = sim.people;
+    for (let q = s.sinSoplar.length - 1; q >= 0; q--) {
+      const p = s.sinSoplar[q];
+      const h = s.hearthPos.indexOf(p);
+      if (h < 0 || s.hearthFuel[h] <= 0) {
+        s.sinSoplar.splice(q, 1);
+        continue;
+      }
+      let who = -1;
+      for (let a = 0; a < ag.count && who < 0; a++) {
+        if (ag.tier[a] !== Tier.Detailed) continue;
+        const act = ag.activity[a];
+        if (act === Activity.Dead || act === Activity.Sleeping || act === Activity.Eating) continue;
+        if ((people?.lifeStage?.(ag.nameId[a]) ?? 1) === 0) continue;
+        if (this.dist(ag.pos[a], p) <= SOPLO_R) who = a;
+      }
+      if (who < 0) continue;
+      s.sinSoplar.splice(q, 1);
+      s.soplan.push(who, sim.tick + SOPLO_TICKS);
+    }
   }
 
   /** ¿La casilla está en la luz de una hoguera encendida? (una brasa dormida alumbra menos: EMBER_RADIUS). */
@@ -820,6 +893,7 @@ class StoneAgeSystem {
     const f = this.s.fauna;
     const ag = sim.agents;
     const ex = st.extra;
+    this.carry();
     if (f.live === 0) return;
     const hungry = foodLowForHunt(sim);
     let repaths = 0;
@@ -910,15 +984,22 @@ class StoneAgeSystem {
     const meat = part(def.meat) + (!def.dangerous && better(sim, "corral") ? Math.ceil(part(def.meat) / 2) : 0);
     const hide = young ? 0 : def.hide;
     const bone = part(def.bone);
-    sim.stock.food += meat;
-    this.s.hide += hide;
-    this.s.bone += bone;
     const extra = [hide ? `${hide} de cuero` : "", bone ? `${bone} de hueso` : ""].filter(Boolean).join(" y ");
     const name = nameOf(sim, a);
-    sim.say(`${name} cazó ${art(def.name)} ${def.name}: +${meat} de comida${extra ? `, ${extra}` : ""}.`);
     const pid = sim.agents.nameId[a];
-    sim.people?.addThought(pid, "cazo_presa");
     this.st.juiceHook?.(a, 3); // fase 6b: la sangre de la presa calma la sed
+    // Fase 6e, tajada 3: el cazador carga la presa hasta el fuego; la carne llega al almacén cuando la trae.
+    const goal = this.hearthGoal(sim.agents.pos[a]);
+    const path = goal >= 0 ? this.pf.path(sim.agents.pos[a], goal, HUNT_PATH_NODES) : null;
+    if (path && path.length > 0) {
+      this.s.cargan.push(a, f.species[k], meat, hide, bone, goal, sim.tick);
+      this.st.extra.setPath(a, path, goal);
+      sim.agents.activity[a] = Activity.Walking;
+      sim.say(PRESA.trae(name, art(def.name), def.name, meat, extra));
+    } else {
+      this.deliver(a, meat, hide, bone);
+      sim.say(`${name} cazó ${art(def.name)} ${def.name}: +${meat} de comida${extra ? `, ${extra}` : ""}.`);
+    }
     if (def.dangerous)
       sim.addCard({
         title: `${name} abatió ${art(def.name)} ${def.name}`,
@@ -929,6 +1010,58 @@ class StoneAgeSystem {
         cause: `${name} salió a cazarla.`,
       });
     f.remove(k);
+  }
+
+  /** La presa llega al almacén: carne, cuero y hueso, y el cazador vuelve contento. */
+  private deliver(a: number, meat: number, hide: number, bone: number): void {
+    const sim = this.sim;
+    sim.stock.food += meat;
+    this.s.hide += hide;
+    this.s.bone += bone;
+    sim.people?.addThought(sim.agents.nameId[a], "cazo_presa");
+  }
+
+  /** Casilla caminable junto a la hoguera más cercana (mismo nivel primero), o -1 si no hay hogueras. */
+  private hearthGoal(from: number): number {
+    const s = this.s;
+    const m = this.sim.map;
+    let best = -1, bd = Infinity;
+    for (let h = 0; h < s.hearthPos.length; h++) {
+      const d = this.dist(from, s.hearthPos[h]);
+      if (d < bd) {
+        bd = d;
+        best = h;
+      }
+    }
+    if (best < 0) return -1;
+    const p = s.hearthPos[best];
+    for (let dir = 0; dir < 4; dir++) {
+      const j = this.neighbor(p, dir);
+      if (j >= 0 && m.walkable(j)) return j;
+    }
+    return -1;
+  }
+
+  /** Las presas a cuestas: llegan al fuego (o el cazador se desvió: la deja en el almacén igual) o se pierden. */
+  private carry(): void {
+    const sim = this.sim;
+    const s = this.s;
+    if (!s.cargan.length) return;
+    const ag = sim.agents;
+    const ex = this.st.extra;
+    for (let k = s.cargan.length - 7; k >= 0; k -= 7) {
+      const a = s.cargan[k], goal = s.cargan[k + 5];
+      const dead = a >= ag.count || ag.tier[a] === Tier.Free || ag.activity[a] === Activity.Dead;
+      if (dead) {
+        sim.say(PRESA.perdida(sim.names[ag.nameId[a]] ?? "El cazador", SPECIES[s.cargan[k + 1]]?.name ?? "animal"));
+        s.cargan.splice(k, 7);
+        continue;
+      }
+      const there = !ex.hasPath(a) || ex.pathGoal[a] !== goal || sim.tick - s.cargan[k + 6] > TICKS_PER_DAY / 2;
+      if (!there) continue;
+      this.deliver(a, s.cargan[k + 2], s.cargan[k + 3], s.cargan[k + 4]);
+      s.cargan.splice(k, 7);
+    }
   }
 
   // ---------------------------------------------------------------- fuego
@@ -989,6 +1122,7 @@ class StoneAgeSystem {
         s.hearthPos.splice(h, 1);
         s.hearthFuel.splice(h, 1);
       }
+    this.soplar();
     // Combustible: cada hoguera consume del almacén; sin combustible se apaga y vuelve a prender sola.
     let wentOut = false;
     let litCount = 0;
@@ -1212,7 +1346,11 @@ class StoneAgeSystem {
     const s = this.s;
     if (sim.stock.food - s.cooked < COOK_RAW) return;
     const pid = sim.agents.nameId[a];
-    const y = COOK_YIELD + (sim.people && sim.people.skillLevel(pid, SKILL_COCINA) >= COOK_SKILL_BONUS ? 1 : 0) + (better(sim, "horno") ? 1 : 0);
+    // Horno de barro (tajada 3): la ración de más sale solo si se cocina junto al horno (y el horno tiene fuego).
+    const pos = sim.agents.pos[a];
+    const horno = better(sim, "horno") && (this.hornoCerca ? this.hornoCerca(pos) : true);
+    if (horno) this.usoHook?.("horno", a, pos);
+    const y = COOK_YIELD + (sim.people && sim.people.skillLevel(pid, SKILL_COCINA) >= COOK_SKILL_BONUS ? 1 : 0) + (horno ? 1 : 0);
     sim.stock.food += y - COOK_RAW;
     s.cooked += y;
     sim.people?.addThought(pid, "termino_trabajo");

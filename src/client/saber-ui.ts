@@ -5,7 +5,9 @@
  * qué hacer al tocar. Decisión del 2026-12-18 en docs/decisiones.md ("Interfaz de la fase 5: saber, medidores y era").
  */
 import type { Dominio } from "../core/saber/api";
-import type { SaberData, SaberUI, LineaUI, Candidate, PendingItem, ColonistSummary, PersonMsg } from "../core/protocol";
+import type { SaberData, SaberUI, LineaUI, Candidate, PendingItem, ColonistSummary, PersonMsg, NovedadMsg } from "../core/protocol";
+import { NOVEDADES } from "../content/vista";
+import { formatDate } from "../core/calendar";
 import { esc } from "./colony-ui";
 
 /** Estados del contrato (SaberEstado es `const enum` en el núcleo; aquí sus valores). */
@@ -133,13 +135,44 @@ export function forgottenHtml(s: SaberUI, lines: readonly LineaUI[]): string {
   );
 }
 
+/** Cuántas novedades se muestran arriba del panel. */
+export const NOVEDADES_SHOWN = 4;
+
+/** ¿Hay novedades que ya salieron y el jugador no vio? (`visto`: el tick de la última que vio). */
+export function novedadesSinVer(data: SaberData | null, visto: number): boolean {
+  return !!data?.novedades?.some((n) => !n.espera && n.tick > visto);
+}
+
+/** El tick de la novedad más nueva que ya salió (para marcarlas vistas al abrir el panel). */
+export function novedadMasNueva(data: SaberData | null): number {
+  let t = -1;
+  for (const n of data?.novedades ?? []) if (!n.espera) t = Math.max(t, n.tick);
+  return t;
+}
+
+/**
+ * Fase 6e, tajada 3: Novedades (regla 8 de "Descubrimientos que se ven"): las primeras veces de la colonia, la más nueva
+ * arriba, con "Ver"; las que esperan su día (sale una por día) dicen "llega pronto". `visto`: marca "✦" en las nuevas.
+ */
+export function novedadesHtml(list: readonly NovedadMsg[] | undefined, visto = Infinity): string {
+  if (!list?.length) return "";
+  let h = `<h3 class="sec">${NOVEDADES.titulo}</h3><ul class="novedades">`;
+  for (const n of list.slice(0, NOVEDADES_SHOWN)) {
+    const nueva = !n.espera && n.tick > visto;
+    h += `<li class="novedad${n.espera ? " espera" : ""}${nueva ? " nueva" : ""}"><span class="nt"><small>${nueva ? "✦ " : ""}${esc(n.name)} · ${n.espera ? NOVEDADES.espera : esc(formatDate(n.tick))}</small>${esc(n.text)}</span>`;
+    h += `<button type="button" class="nov-ver" data-nov="${n.x},${n.y},${n.z}">Ver</button></li>`;
+  }
+  return h + `</ul>`;
+}
+
 /** Cuerpo del panel Saber. */
-export function saberPanelHtml(data: SaberData | null, newLines: ReadonlySet<string> = new Set()): string {
+export function saberPanelHtml(data: SaberData | null, newLines: ReadonlySet<string> = new Set(), visto = Infinity): string {
   if (!data) return `<p class="empty">La colonia todavía no indaga nada.</p>`;
   const { sabido, olvidado } = sortKnown(data.known);
-  // Fase 6e: el Libro de inventos (vista-ui.ts), arriba de todo.
+  // Fase 6e: el Libro de inventos (vista-ui.ts), arriba de todo; debajo, las Novedades (tajada 3).
   const n = data.libro?.length ?? 0;
   let h = n ? `<button type="button" class="libro-btn" data-libro="1">📖 Libro de inventos <small>${n} ${n === 1 ? "página" : "páginas"}</small><i aria-hidden="true">›</i></button>` : "";
+  h += novedadesHtml(data.novedades, visto);
   h += `<h3 class="sec">💭 Indagando <small>${data.lines.length}</small></h3>`;
   h += data.lines.length
     ? `<p class="hint">Cada idea es una <b>línea de indagación</b>: si sale, la colonia sabe algo nuevo. Sin nadie, avanza despacio (quien tuvo la idea, en sus ratos libres). Quien indaga la saca antes y deja otros trabajos.</p><div class="lineas">${data.lines.map((l) => lineCardHtml(l, newLines.has(l.id))).join("")}</div>`

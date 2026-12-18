@@ -4,7 +4,7 @@ import { Mark } from "../core/map";
 import { JOB_BURY, JOB_CARVE, JOB_COOK, JOB_FISH, JOB_FORAGE, JOB_FUEL, JOB_HUNT } from "../core/systems/worktypes";
 import { Hand, HAND_COUNT, dwarfSprite } from "../art/dwarf";
 import { handFor } from "./hand";
-import { FLAG_CHILD, FLAG_DRAFTED, FLAG_ELDER, FLAG_HAND_MASK, FLAG_HAND_SHIFT, FLAG_BREAK } from "../core/protocol";
+import { FLAG_CHILD, FLAG_DRAFTED, FLAG_ELDER, FLAG_HAND_MASK, FLAG_HAND_SHIFT, FLAG_BREAK, FLAG_BED, FLAG_HAND_HI, FLAG_VENDA, handFlags, handOfFlags } from "../core/protocol";
 
 const knowsOf = (...ids: string[]) => (id: string) => ids.includes(id);
 
@@ -20,8 +20,9 @@ describe("lo que llevan en la mano (fase 6e)", () => {
     expect(handFor(JOB_HUNT, W, true, knowsOf())).toBe(Hand.Spear);
     expect(handFor(JOB_HUNT, Activity.Walking, true, knowsOf("punta_endurecida"))).toBe(Hand.SpearHard);
     expect(handFor(JOB_FISH, W, false, knowsOf())).toBe(Hand.Bare);
-    expect(handFor(JOB_FISH, W, false, knowsOf("arpon"))).toBe(Hand.Harpoon);
-    expect(handFor(JOB_FISH, W, false, knowsOf("arpon", "trenzado"))).toBe(Hand.HarpoonCord);
+    expect(handFor(JOB_FISH, W, false, knowsOf("arpon"))).toBe(Hand.Bare); // sin punta tallada, a mano
+    expect(handFor(JOB_FISH, W, true, knowsOf("arpon"))).toBe(Hand.Harpoon);
+    expect(handFor(JOB_FISH, W, true, knowsOf("arpon", "trenzado"))).toBe(Hand.HarpoonCord);
     expect(handFor(JOB_COOK, Activity.Walking, false, knowsOf())).toBe(Hand.Carry);
     expect(handFor(JOB_COOK, W, false, knowsOf())).toBe(Hand.Skewer);
     expect(handFor(JOB_CARVE, W, false, knowsOf())).toBe(Hand.Hammer);
@@ -32,20 +33,33 @@ describe("lo que llevan en la mano (fase 6e)", () => {
   });
 
   it("cabe en los bits libres de A_FLAGS", () => {
-    expect(HAND_COUNT - 1).toBeLessThanOrEqual(FLAG_HAND_MASK);
-    const low = FLAG_DRAFTED | FLAG_BREAK | FLAG_CHILD | FLAG_ELDER;
-    expect(low & (FLAG_HAND_MASK << FLAG_HAND_SHIFT)).toBe(0);
+    // Cinco bits (tajada 3): los cuatro de abajo y FLAG_HAND_HI.
+    expect(HAND_COUNT - 1).toBeLessThanOrEqual(31);
+    const low = FLAG_DRAFTED | FLAG_BREAK | FLAG_CHILD | FLAG_ELDER | FLAG_BED | FLAG_VENDA;
+    for (let h = 0; h < HAND_COUNT; h++) {
+      expect(handOfFlags(handFlags(h) | low)).toBe(h);
+      expect(handFlags(h) & low).toBe(0);
+    }
     // Int16: el bit más alto usado no llega al signo.
-    expect((FLAG_HAND_MASK << FLAG_HAND_SHIFT) < 1 << 15).toBe(true);
+    expect(Math.max(FLAG_HAND_MASK << FLAG_HAND_SHIFT, FLAG_HAND_HI, FLAG_VENDA) < 1 << 15).toBe(true);
   });
 
   it("cada mano se distingue de las demás y de la hoja base, al picar y al caminar", () => {
     for (const act of [Activity.Working, Activity.Walking])
       for (const f of [0, 1]) {
         const seen = new Map<string, number>();
+        const grays = new Map<string, number>();
         const base = dwarfSprite(9, act, f).px.join();
         for (let h = 1; h < HAND_COUNT; h++) {
           if (h === Hand.Carry && act !== Activity.Walking) continue;
+          // En gris también (tajada 3): la forma, no solo el color, distingue cada mano.
+          const g = dwarfSprite(9, act, f, { hand: h as Hand });
+          g.map((c) => { const v = Math.round(0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]); return [v, v, v]; });
+          const gk = g.px.join();
+          if (h !== Hand.Bare || act === Activity.Working) {
+            expect(grays.has(gk), `mano ${h} igual en gris a ${grays.get(gk)} (act ${act}, cuadro ${f})`).toBe(false);
+            grays.set(gk, h);
+          }
           const px = dwarfSprite(9, act, f, { hand: h as Hand }).px.join();
           if (h !== Hand.Bare || act === Activity.Working) expect(px, `mano ${h}`).not.toBe(base);
           if (h === Hand.Bare && act === Activity.Walking) continue; // a mano y caminando: como siempre

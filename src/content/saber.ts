@@ -108,10 +108,10 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} siguió las huellas de un corzuelo hasta el agua."],
     seVe: {
-      vista: "El cazador sale con la lanza en la mano (punta de lasca si tiene herramienta, palo aguzado si no).",
+      vista: "El cazador sale con la lanza en la mano (punta de lasca si tiene herramienta, palo aguzado si no) y vuelve a la hoguera con la presa al hombro: la carne entra al almacén cuando llega, y si muere en el camino se pierde.",
       donde: ["mano"],
-      manos: ["lanza", "lanza_palo"],
-      pendiente: "Las huellas de las presas en la superficie y el cazador que vuelve cargando la presa.",
+      manos: ["lanza", "lanza_palo", "cargar_presa"],
+      pendiente: "Las huellas de las presas en la superficie.",
     },
   },
   {
@@ -222,7 +222,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Colgar la comida sobre el humo: lo crudo guardado se pudre un cuarto menos.",
     why: ["{n} notó que la carne colgada sobre el fuego no se echó a perder."],
     seVe: {
-      pendiente: "Multiplicador invisible (−25 % podrido). Falta el ahumadero (objeto de casilla, fase 6e con la 6a).",
+      vista: "El ahumadero (varas con tiras de carne) aparece junto a la hoguera más vieja; humea solo si esa hoguera arde, y solo entonces quita una cuarta parte de lo que se pudre. Su tarjeta lo dice.",
+      donde: ["mapa", "interfaz"],
+      pendiente: "La carga de leña aparte y el olor a humo sobre la carne.",
     },
   },
   {
@@ -256,7 +258,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} vio el barro endurecerse junto al fuego.", "{n} encontró una huella de bota cocida en la tierra de la hoguera."],
     seVe: {
-      pendiente: "Multiplicador invisible (−40 % podrido). Faltan las vasijas en la despensa, que se rompen, y la fosa de cocción.",
+      vista: "Las vasijas junto al fuego, una nueva por día hasta cubrir lo crudo (cada una guarda 25 raciones): solo lo que cubren deja de pudrirse, y a veces se rompe una (lo dice el aviso). La tarjeta dice cuántas hay y cuánto cubren.",
+      donde: ["mapa", "interfaz"],
+      pendiente: "La fosa de cocción y el alfarero que las hace (pose).",
     },
   },
   {
@@ -291,10 +295,10 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Fibras de tallo trenzadas: cuerdas para atar, colgar y arrastrar. Abre otros saberes.",
     why: ["{n} trenzó tallos secos mientras esperaba que se apagara el fuego."],
     seVe: {
-      vista: "Quien sabe trenzar y pescar con arpón lleva el arpón atado con un rollo de cuerda.",
+      vista: "Quien sabe trenzar y pescar con arpón lleva el arpón atado con un rollo de cuerda; sin cuerda, un pez grande a veces se lleva el arpón (se pierde la herramienta y lo dice el aviso).",
       donde: ["mano"],
       manos: ["arpon_cuerda"],
-      pendiente: "Cortinas en los nichos, cuerdas en las escaleras y que el arpón sin cuerda se pierda con un pez grande.",
+      pendiente: "Cortinas en los nichos y cuerdas en las escaleras.",
     },
   },
   {
@@ -310,9 +314,10 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "De noche la brasa se tapa con ceniza: la hoguera duerme, gasta la mitad y calienta, pero alumbra poco y atrae fieras.",
     why: ["{n} encontró brasas vivas bajo la ceniza a la mañana."],
     seVe: {
-      vista: "De noche la hoguera duerme: sin llama, brasas rojas bajo la ceniza y una luz roja corta (2 casillas en vez de 5). Su tarjeta deja elegir luz toda la noche o dormir, en una hoguera o en todas.",
-      donde: ["mapa", "interfaz"],
-      pendiente: "La pose de soplar la brasa al alba y el gancho \"La noche que nadie sopló la brasa\".",
+      vista: "De noche la hoguera duerme: sin llama, brasas rojas bajo la ceniza y una luz roja corta (2 casillas en vez de 5). Al alba sigue dormida hasta que alguien cerca se arrodilla a soplarla. Su tarjeta deja elegir luz toda la noche o dormir, en una hoguera o en todas.",
+      donde: ["mapa", "interfaz", "mano"],
+      manos: ["soplar"],
+      pendiente: "El gancho \"La noche que nadie sopló la brasa\" (la brasa que se apaga si nadie la sopla).",
     },
   },
   {
@@ -329,7 +334,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} tapó una olla con otra y la comida salió mejor."],
     seVe: {
-      pendiente: "Multiplicador invisible (+1 ración por tanda). Falta el horno como objeto de casilla con su carta de propuesta (6e con la 6a).",
+      vista: "El horno de piedra con su boca encendida junto a la hoguera más vieja: la ración de más por tanda solo la saca quien cocina a 3 casillas de él y con el fuego vivo.",
+      donde: ["mapa", "interfaz"],
+      pendiente: "La carta que propone dónde ponerlo (con la 6a) y el pan que sale (pose).",
     },
   },
   {
@@ -364,7 +371,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} notó que la comida olvidada en la cueva honda seguía buena."],
     seVe: {
-      pendiente: "Multiplicador invisible (−20 % podrido). Falta la sala con estantes donde la comida está en un lugar (6a).",
+      vista: "Los estantes de la despensa (tablas con bultos) aparecen cerca de la hoguera más vieja y quitan una quinta parte de lo que se pudre; su tarjeta lo dice.",
+      donde: ["mapa", "interfaz"],
+      pendiente: "La sala de la despensa con la comida en un lugar (6a) y la tabla de muescas mudándose ahí.",
     },
   },
   {
@@ -381,7 +390,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} vio a un hozador herido revolcarse en el mismo musgo.", "{n} se puso musgo en un corte y no se le infectó."],
     seVe: {
-      pendiente: "Multiplicador invisible (menos complicaciones y fiebre). Faltan las vendas en el herido y el rincón del curandero.",
+      vista: "El herido con hierba lleva una venda en la frente (con la hoja verde) hasta que sana; la primera cura se anuncia.",
+      donde: ["mapa"],
+      pendiente: "El rincón del curandero con sus manojos.",
     },
   },
   {
@@ -453,7 +464,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} dejó una piedra tallada sobre una tumba y otros lo imitaron."],
     seVe: {
-      pendiente: "Efecto sin vista (la muerte lejana ya no apena a todos). Faltan las piedras talladas sobre las tumbas y el cortejo.",
+      vista: "Con el rito cada tumba lleva su piedra tallada con la marca del oficio del muerto; quien lo entierra lo despide con ella (recuerdo propio) y la tarjeta de la piedra dice quién yace.",
+      donde: ["mapa", "interfaz"],
+      pendiente: "El cortejo que acompaña al muerto.",
     },
   },
   {
@@ -471,7 +484,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} juntó a los viejos junto al fuego para zanjar una pelea."],
     seVe: {
-      pendiente: "Efecto sin vista (la discusión deja la mitad de rencor). Falta el círculo de piedras donde se juntan los mayores.",
+      vista: "El círculo de piedras junto a la hoguera más vieja: sin él, la discusión deja todo su rencor aunque se sepa el consejo; con él, la mitad (y la tarjeta lo explica).",
+      donde: ["mapa", "interfaz"],
+      pendiente: "Los mayores sentados en el círculo cuando se reúnen (pose).",
     },
   },
   {

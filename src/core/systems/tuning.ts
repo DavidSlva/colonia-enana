@@ -238,6 +238,12 @@ export const HEARTH_RADIUS = 5;
 export const EMBER_RADIUS = 2;
 export const EMBER_BURN_PCT = 50;
 /** ¿Es de noche? El día del juego empieza al amanecer y anochece a la mitad (la luz de render.ts y "Anochece"). */
+/**
+ * Soplar la brasa (fase 6e, tajada 3): al amanecer la brasa que durmió sigue dormida hasta que alguien despierto pasa a
+ * SOPLO_R casillas o menos y la sopla (la pose dura SOPLO_TICKS).
+ */
+export const SOPLO_R = 3;
+export const SOPLO_TICKS = 40;
 export const isNightTick = (tick: number): boolean => tick % TICKS_PER_DAY >= TICKS_PER_DAY / 2;
 /** En invierno pasa frío quien está en los niveles 0..COLD_MAX_Z sin una hoguera cerca (más hondo, la roca abriga). */
 export const COLD_MAX_Z = 2;

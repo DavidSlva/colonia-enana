@@ -4,7 +4,7 @@
  */
 import { Mark, Tile } from "./core/map";
 import {
-  BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID, FLAG_HAND_SHIFT,
+  BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID, handFlags,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type PersonMsg, type PendingItem, type SlowInfo, type UICard,
 } from "./core/protocol";
 import type { GoalView } from "./core/events/goals";
@@ -51,7 +51,7 @@ import { libroHtml, tiraHtml, TIRA_MS } from "./client/vista-ui";
 import { heladaEnDias } from "./content/vista";
 import type { EraView } from "./core/saber/api";
 import {
-  saberPanelHtml, candidatesHtml, unseenLines, learnersHtml, learnerOptions, teacherOf, saberBadge, saberChanges,
+  saberPanelHtml, novedadesSinVer, novedadMasNueva, candidatesHtml, unseenLines, learnersHtml, learnerOptions, teacherOf, saberBadge, saberChanges,
 } from "./client/saber-ui";
 import { SaberEraLoadGate, type SaberEraParts } from "./client/load-gate";
 import { Registro } from "./client/registro";
@@ -1356,8 +1356,8 @@ updatePauseUi();
     ag[k + 5] = i;
     ag[k + 6] = ((i * 13) % 200) - 100;
     ag[k + 7] = i % 17 === 0 ? 2 : i % 11 === 0 ? 1 : 0;
-    // Fase 6e: con `manos`, cada enano lleva una de las 14 manos (lo que cuesta de verdad: una fila más por mano usada).
-    if (manos) ag[k + 7] |= (1 + (i % 14)) << FLAG_HAND_SHIFT;
+    // Fase 6e: con `manos`, cada enano lleva una de las 16 manos (lo que cuesta de verdad: una fila más por mano usada).
+    if (manos) ag[k + 7] |= handFlags(1 + (i % 16));
   }
   measuring = true;
   renderer.setSnapshot({ ...real, agents: ag, tiles: real.tiles.slice(), marks: real.marks.slice() });
@@ -2540,6 +2540,9 @@ let seenLines = new Set<string>();
 let seenSeed = -1;
 /** Las nuevas mientras el panel está abierto (se marcan vistas al abrirlo, pero la marca dura hasta cerrarlo). */
 let showNew = new Set<string>();
+/** Fase 6e, tajada 3: tick de la novedad más nueva que el jugador ya vio (y el de la vez anterior, para marcar ✦). */
+let novVisto = -1;
+let novVistoAntes = -1;
 const SEEN_KEY = (seed: number) => `colonia-enana:lineas-vistas:${seed}`;
 function loadSeen(seed: number): void {
   if (seed === seenSeed) return;
@@ -2578,6 +2581,8 @@ function resetSaberEra(): void {
   weakSince = null;
   saberMode = { kind: "list" };
   seenSeed = -1;
+  novVisto = -1;
+  novVistoAntes = -1;
   eraBtn.hidden = true;
   saberBtn.hidden = true;
 }
@@ -2633,7 +2638,9 @@ function setSaber(d: SaberData | null): void {
     toast(`💭 Nueva idea: ${l.name}${fresh.length > 1 ? ` (y ${fresh.length - 1} más)` : ""}`);
     flash(saberBtn);
   }
-  saberBtn.classList.toggle("nuevo", unseenLines(d, seenLines).length > 0);
+  // Al cargar una partida, lo que ya había no es novedad (solo lo que sale desde ahora marca ✦).
+  if (!saberPrimed && d) novVisto = Math.max(novVisto, novedadMasNueva(d));
+  saberBtn.classList.toggle("nuevo", unseenLines(d, seenLines).length > 0 || novedadesSinVer(d, novVisto));
   // Pistas del saber (REV5-06): la primera idea y el primer saber en peligro.
   if (d?.lines.length) hintMoment("primera_linea");
   if (b.tone === "danger") hintMoment("saber_en_peligro");
@@ -2795,6 +2802,9 @@ function openSaber(line?: string): void {
   closeDialogs();
   showNew = new Set(unseenLines(saberData, seenLines));
   markLinesSeen();
+  // Fase 6e, tajada 3: las Novedades nuevas se marcan con ✦ esta vez y quedan vistas.
+  novVistoAntes = novVisto;
+  novVisto = Math.max(novVisto, novedadMasNueva(saberData));
   saberBtn.classList.remove("nuevo");
   saberMode = { kind: "list", focus: line };
   drawSaber(false);
@@ -2809,7 +2819,7 @@ function drawSaber(keep: boolean): void {
   const top = saberBody.scrollTop;
   const d = saberData;
   if (saberMode.kind === "list") {
-    saberBody.innerHTML = saberPanelHtml(d, showNew);
+    saberBody.innerHTML = saberPanelHtml(d, showNew, novVistoAntes);
     if (saberMode.focus) saberBody.querySelector(`.linea[data-line="${CSS.escape(saberMode.focus)}"]`)?.classList.add("focus");
   } else if (saberMode.kind === "cands") {
     const id = saberMode.line;
@@ -2840,10 +2850,19 @@ function onCandidates(line: string, list: Candidate[]): void {
 }
 
 saberBody.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-assign],[data-cand],[data-teach],[data-learner],[data-agent],[data-back],[data-more],[data-libro]");
+  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-assign],[data-cand],[data-teach],[data-learner],[data-agent],[data-back],[data-more],[data-libro],[data-nov]");
   if (!t || !saberData) return;
   const ds = t.dataset;
-  if (ds.libro !== undefined) {
+  if (ds.nov !== undefined) {
+    // Fase 6e, tajada 3: "Ver" de una novedad: la cámara va al lugar (solo porque el jugador lo pidió).
+    const [x, y, z] = ds.nov.split(",").map(Number);
+    dlgSaber.close();
+    cam.cx = x + 0.5;
+    cam.cy = y + 0.5;
+    if (z !== viewZ) setZ(z);
+    needsDraw = true;
+    feel("ui.tap", {});
+  } else if (ds.libro !== undefined) {
     // Fase 6e: el Libro de inventos.
     saberMode = { kind: "libro" };
     drawSaber(false);

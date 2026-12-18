@@ -6,7 +6,7 @@ import { Kind, KIND_COUNT, type TerrainPalette, terrainPalette } from "./palette
 import { Sprite } from "./sprite";
 import { VARIANTS, paintTile } from "./tiles";
 import { Activity } from "../core/agents";
-import { DWARF_SIZE, HAND_FRAMES, Hand, type DwarfLook, dwarfSprite } from "./dwarf";
+import { DWARF_SIZE, HAND_COUNT, HAND_FRAMES, Hand, type DwarfLook, dwarfSprite } from "./dwarf";
 import { ICON_NAMES, ICON_SIZE, type IconName, MARK_NAMES, type MarkName, iconSprite, markSprite } from "./icons";
 
 export type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
@@ -130,7 +130,7 @@ export function dwarfSheet(seedOrLook: number | DwarfLook, stage = 1): DwarfShee
     putSprite(canvas, dwarfSprite(seedOrLook, Activity.Sleeping, 0, { drafted: d === 1, stage, bed: true }), BED_COL * S, d * S);
   }
   /** Fila de cada mano ya dibujada (0 = sin fila). */
-  const rowOf = new Uint8Array(16);
+  const rowOf = new Uint8Array(HAND_COUNT);
   let nextRow = 2;
   const rect = (activity: number, frame = 0, drafted = false, bed = false): Rect =>
     activity === Activity.Sleeping && bed
@@ -144,7 +144,7 @@ export function dwarfSheet(seedOrLook: number | DwarfLook, stage = 1): DwarfShee
     rect,
     handRect(hand, activity, frame = 0) {
       // Los niños no llevan herramientas (juegan o recolectan con las manos).
-      if (hand <= Hand.None || hand > 15 || stage === 0) return rect(activity, frame);
+      if (hand <= Hand.None || hand >= HAND_COUNT || stage === 0) return rect(activity, frame);
       const col = activity === Activity.Working ? (frame & 1) : activity === Activity.Walking ? 2 + (frame & 1) : activity === Activity.Idle ? 4 : -1;
       if (col < 0) return rect(activity, frame);
       let row = rowOf[hand];

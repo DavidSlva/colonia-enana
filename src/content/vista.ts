@@ -25,7 +25,92 @@ export const PRIMERA_VEZ: Readonly<Record<string, { tira: (a: string) => string;
     tira: (a) => `${a} cava con el primer pico pulido`,
     cronica: (a) => `${a} cavó por primera vez con un pico de piedra pulida, que brilla y no se mella.`,
   },
+  // Tajada 3: los objetos del saber (systems/vista.ts) y lo que se ve en el herido.
+  ahumado: {
+    tira: (a) => `${a} cuelga las primeras tiras sobre el humo`,
+    cronica: (a) => `${a} armó la rejilla del ahumadero junto al fuego y colgó las primeras tiras al humo.`,
+  },
+  barro: {
+    tira: (a) => `${a} saca del fuego la primera vasija cocida`,
+    cronica: (a) => `${a} coció la primera vasija de barro en la brasa y guardó en ella lo crudo.`,
+  },
+  horno: {
+    tira: (a) => `${a} cocina la primera tanda en el horno`,
+    cronica: (a) => `${a} cocinó la primera tanda en el horno de barro: salió una ración más que en la brasa.`,
+  },
+  despensa: {
+    tira: (a) => `${a} arma los estantes de la despensa`,
+    cronica: (a) => `${a} armó estantes de piedra contra la roca fresca: la comida tiene su lugar.`,
+  },
+  consejo: {
+    tira: (a) => `${a} zanja la primera pelea en el círculo`,
+    cronica: (a) => `${a} juntó a los mayores en el círculo de piedras y la pelea se zanjó sin rencor.`,
+  },
+  rito: {
+    tira: (a) => `${a} pone la primera piedra de rito sobre una tumba`,
+    cronica: (a) => `${a} dejó sobre una tumba una piedra con el oficio del muerto: así se despide desde entonces.`,
+  },
+  hierba_herida: {
+    tira: (a) => `${a} venda con musgo la primera herida`,
+    cronica: (a) => `${a} vendó una herida grave con el musgo que limpia: la primera venda de la colonia.`,
+  },
 };
+
+/** Los objetos del saber (systems/vista.ts) en su tarjeta de casilla y sus avisos. */
+export const OBJETO = {
+  ahumadero: {
+    titulo: "🥓 Ahumadero",
+    texto: (humea: boolean) =>
+      humea
+        ? "Rejilla con tiras colgadas sobre el humo de la hoguera: mientras humea, lo crudo guardado se pudre un cuarto menos."
+        : "Sin una hoguera encendida cerca (o sin nadie que sepa ahumar) no humea: lo crudo se pudre como siempre.",
+  },
+  vasijas: {
+    titulo: "🏺 Vasijas",
+    texto: (n: number, cap: number, cubre: number) =>
+      `${n} ${n === 1 ? "vasija tapada guarda" : "vasijas tapadas guardan"} hasta ${n * cap} de comida cruda (hoy cubren el ${cubre} %): lo que está adentro se pudre casi la mitad menos. Se rompen de a una.`,
+    olvidado: "Nadie sabe ya cocer barro: las que quedan sirven hasta romperse.",
+    rota: (quedan: number, sabe: boolean) =>
+      `Se rompió una vasija de la despensa (quedan ${quedan})${sabe ? "; el alfarero cocerá otra." : "; nadie sabe hacer otra."}`,
+    rotasTodas: (n: number) => `La roca cayó sobre las vasijas: se rompieron ${n}.`,
+  },
+  horno: {
+    titulo: "🛖 Horno de barro",
+    texto: (fuego: boolean) =>
+      fuego
+        ? "Cúpula de barro junto a la hoguera: la tanda que se cocina a su lado da una ración más."
+        : "Frío: sin hoguera encendida cerca, la tanda sale como en la brasa.",
+  },
+  estantes: {
+    titulo: "🗄 Despensa de roca",
+    texto: "Estantes de piedra contra la roca, lejos del calor: mientras estén, lo crudo guardado se pudre un quinto menos.",
+  },
+  circulo: {
+    titulo: "⭕ Círculo de los mayores",
+    texto: "Aquí se sientan los mayores a zanjar las peleas: con el círculo, una discusión deja la mitad de rencor.",
+  },
+  piedra: {
+    titulo: "🪦 Piedra de rito",
+    texto: (quien: string, oficio: string) => `Aquí descansa ${quien}. La piedra lleva la marca de su oficio: ${oficio}.`,
+  },
+} as const;
+
+/** El cazador que trae la presa (stoneage.ts). */
+export const PRESA = {
+  trae: (quien: string, art: string, animal: string, carne: number, extra: string) =>
+    `${quien} cazó ${art} ${animal} y lo trae al fuego (+${carne} de comida${extra ? `, ${extra}` : ""}).`,
+  perdida: (quien: string, animal: string) => `${quien} murió con la presa a cuestas: la carne del ${animal} se perdió.`,
+} as const;
+
+/** El arpón sin cuerda que se lleva un pez grande (agua.ts). */
+export const ARPON_PERDIDO = (quien: string) =>
+  `Un pez grande se llevó el arpón de ${quien}: sin cuerda no hubo cómo sujetarlo. Hará falta tallar otra punta.`;
+
+/** Novedades del panel Saber. */
+export const NOVEDADES = {
+  titulo: "✦ Novedades",
+  espera: "llega pronto",
+} as const;
 
 /** Cuando nadie en particular lo hizo (o ya no está): el sujeto de la frase. */
 export const ALGUIEN = "Alguien";

@@ -269,6 +269,8 @@ export interface TileMsg {
   obra?: ObraInfo;
   /** Fase 6a: la casilla está en una zona "No aquí" (el texto de la tarjeta). */
   noObras?: string;
+  /** Fase 6e, tajada 3: el objeto del saber de la casilla (tabla, ahumadero, vasijas, horno, estantes, círculo, piedra). */
+  objeto?: { titulo: string; texto: string };
 }
 
 /** La cuenca de una casilla de agua, para su tarjeta (systems/agua.ts, BasinInfo). */
@@ -392,6 +394,13 @@ export const FLAG_HAND_SHIFT = 4, FLAG_HAND_MASK = 0xf;
  * Sin este bit, quien duerme lo hace acurrucado en la piedra.
  */
 export const FLAG_BED = 0x100;
+/**
+ * Fase 6e, tajada 3: la mano tiene 5 bits (17 manos): los 4 de abajo en FLAG_HAND_SHIFT y el quinto en FLAG_HAND_HI.
+ * Usar `handFlags` y `handOfFlags`. FLAG_VENDA: herido grave con la venda de musgo (Hierba de la herida).
+ */
+export const FLAG_HAND_HI = 0x1000, FLAG_VENDA = 0x2000;
+export const handFlags = (h: number): number => ((h & FLAG_HAND_MASK) << FLAG_HAND_SHIFT) | (h & 16 ? FLAG_HAND_HI : 0);
+export const handOfFlags = (f: number): number => ((f >> FLAG_HAND_SHIFT) & FLAG_HAND_MASK) | (f & FLAG_HAND_HI ? 16 : 0);
 /** Bits del tercer valor de `Snapshot.hearths` (fase 6e): encendida, dormida ahora (brasa) y con luz toda la noche. */
 export const HEARTH_LIT = 1, HEARTH_DOZING = 2, HEARTH_VELA = 4;
 /** Fase 6a (AUD6A-03): el radio de la luz de una hoguera va en los bits de arriba del estado (estado >> HEARTH_R_SHIFT). */
@@ -485,7 +494,8 @@ export interface Snapshot {
   hearths?: Int16Array;
   /**
    * Fase 6e (systems/vista.ts): objetos del nivel visible que muestran un saber, de a cuatro: tipo, x, y, n.
-   * Tipo 1 = tabla de muescas (n = muescas marcadas).
+   * Tipo 1 = tabla de muescas (n = muescas marcadas); tajada 3: 2 ahumadero (n = 1 si humea), 3 vasijas (n = cuántas),
+   * 4 horno (n = 1 con fuego), 5 estantes de la despensa, 6 círculo de los mayores, 7 piedra de rito (n = oficio).
    */
   vista?: Int16Array;
   /** Fase 6e: el último momento de primera vez (solo viene cuando cambia; la pantalla muestra la tira una vez). */
@@ -525,6 +535,20 @@ export interface SaberData {
   lines: LineaUI[];
   /** Fase 6e: el Libro de inventos (una página por saber sabido u olvidado), si hay crónica o primeras veces. */
   libro?: LibroPagina[];
+  /** Fase 6e, tajada 3: Novedades (las primeras veces, de la más nueva a la más vieja; `espera`: todavía no salió). */
+  novedades?: NovedadMsg[];
+}
+
+/** Fase 6e, tajada 3: una novedad del panel Saber. */
+export interface NovedadMsg {
+  id: string;
+  name: string;
+  text: string;
+  tick: number;
+  x: number;
+  y: number;
+  z: number;
+  espera: boolean;
 }
 
 /** Fase 6e: la primera vez que se usó un descubrimiento, para la tira, el brillo y "Ver". */

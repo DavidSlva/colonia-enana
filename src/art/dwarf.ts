@@ -261,12 +261,16 @@ export const enum Hand {
   DigStick = 13,
   /** Pose de cargar: va inclinado con el bulto de comida cruda a la espalda (rumbo a la brasa). */
   Carry = 14,
+  /** Tajada 3: el cazador trae la presa al fuego, cruzada sobre los hombros (patas colgando). */
+  CarryPrey = 15,
+  /** Tajada 3: de rodillas soplando la brasa al alba (ceniza y una chispa delante). */
+  Blow = 16,
 }
-export const HAND_COUNT = 15;
+export const HAND_COUNT = 17;
 /** Nombre de cada mano (para `seVe.sprites` de src/content/saber.ts y la vista previa). Índice = Hand. */
 export const HAND_NAMES = [
   "", "a_mano", "pico_lasca", "pico_pulido", "lanza", "lanza_endurecida", "lanza_palo", "arpon", "arpon_cuerda",
-  "espeton", "percutor", "cesto", "haz", "palo_cavar", "cargar",
+  "espeton", "percutor", "cesto", "haz", "palo_cavar", "cargar", "cargar_presa", "soplar",
 ] as const;
 
 /** Cuadros de una mano en la hoja: picar ×2, caminar ×2, quieto. */
@@ -287,10 +291,12 @@ const STRAW: RGB = hex("#e2c25a");
 const STRAW_DARK: RGB = hex("#9a7a2c");
 const DUST: RGB = hex("#a89c8c");
 const COOKED: RGB = hex("#c8743a");
+const FUR: RGB = hex("#9a7650");
+const FUR_DARK: RGB = hex("#4e3a28");
 
 const HAND_COLORS: Record<string, RGB> = {
   W: WOOD, w: WOOD_LIGHT, K: STONE, k: STONE_LIGHT, h: STONE_SHINE, C: CHAR, e: EMBER, B: BONE, R: ROPE,
-  F: MEAT, f: MEAT_DARK, M: SHROOM, Y: STRAW, y: STRAW_DARK, D: DUST, c: COOKED,
+  F: MEAT, f: MEAT_DARK, M: SHROOM, Y: STRAW, y: STRAW_DARK, D: DUST, c: COOKED, U: FUR, u: FUR_DARK,
 };
 
 /** Plantillas de 12 filas por mano: [arriba (picar 0), abajo (picar 1), en la mano al caminar o quieto]. */
@@ -300,32 +306,40 @@ const rows = (r: Record<number, string>): Template => Array.from({ length: 12 },
  * Lanza vertical en x = 11 (y 10 para el ancho de la punta). `tip` son las 3 filas de la punta, de arriba abajo,
  * como pares [x10, x11] ("." = nada); el asta sigue hasta abajo. Arriba al picar (estocada alta), abajo en el cuadro 1.
  */
-const spear = (tip: readonly [string, string, string]): HandSet => {
+const spear = (tip: readonly string[]): HandSet => {
+  // Tajada 3: la punta ocupa x9..x11 (3 columnas) y el asta baja por x10: las puntas se distinguen por la forma
+  // (hoja ancha, aguja con collar, palo sin punta, púas a un lado), no por uno o dos píxeles de color.
   const at = (top: number, bottom: number): Template =>
-    rows(Object.fromEntries(Array.from({ length: bottom - top + 1 }, (_, k) => [top + k, ".........." + (k < 3 ? tip[k] : ".W")])));
+    rows(Object.fromEntries(Array.from({ length: bottom - top + 1 }, (_, k) => [top + k, "........." + (k < tip.length ? tip[k] : ".W.")])));
   return [at(0, 8), at(2, 11), at(1, 10)];
 };
-const pick = (H: string, h: string): HandSet => [
-  rows({ 2: "........." + H + h + ".", 3: "........" + H + ".W" + H, 4: "..........W.", 5: "..........W." }),
-  rows({ 9: "...........W", 10: ".........." + H + h, 11: "..........." + H }),
-  rows({ 3: "..........." + H, 4: ".........." + h + H, 5: "...........W", 6: "...........W", 7: "...........W" }),
+/** Pico de lasca: cabeza maciza y roma (bloque de 2 × 2). */
+const PICK_STONE: HandSet = [
+  rows({ 2: "........KK..", 3: "........KkW.", 4: "..........W.", 5: "..........W." }),
+  rows({ 9: "...........W", 10: "..........KK", 11: "..........kK" }),
+  rows({ 3: "..........Kk", 4: "..........KK", 5: "...........W", 6: "...........W", 7: "...........W" }),
 ];
-const HAND_SETS: Record<Exclude<Hand, Hand.None | Hand.Carry>, HandSet> = {
+/** Pico pulido: cabeza larga y fina en arco, con la punta que brilla. */
+const PICK_POLISHED: HandSet = [
+  rows({ 1: "...........h", 2: "........kkk.", 3: ".......k..W.", 4: "..........W.", 5: "..........W." }),
+  rows({ 9: "...........W", 10: ".........kkh", 11: "........k..." }),
+  rows({ 2: "...........h", 3: "..........k.", 4: ".........k.W", 5: "........k..W", 6: "...........W", 7: "...........W" }),
+];
+const HAND_SETS: Record<Exclude<Hand, Hand.None | Hand.Carry | Hand.CarryPrey | Hand.Blow>, HandSet> = {
   [Hand.Bare]: [rows({}), rows({ 10: "...........D", 11: ".........D.D" }), rows({})],
-  [Hand.PickStone]: pick("K", "k"),
-  [Hand.PickPolished]: pick("k", "h"),
-  // Lasca: punta gris clara y ancha. Endurecida: negra con brillo de brasa. Palo: aguzado, sin punta ancha.
-  [Hand.Spear]: spear([".k", "KK", ".K"]),
-  [Hand.SpearHard]: spear([".C", "eC", ".W"]),
-  [Hand.SpearWood]: spear([".w", ".W", ".W"]),
-  // Hueso: punta blanca con la púa hacia atrás.
-  [Hand.Harpoon]: spear([".B", ".B", "BW"]),
+  [Hand.PickStone]: PICK_STONE,
+  [Hand.PickPolished]: PICK_POLISHED,
+  // Lasca: hoja de piedra ancha (rombo). Endurecida: aguja negra larga con un collar de brasa. Palo: sin punta.
+  [Hand.Spear]: spear([".k.", "kKk", "KKK", ".K."]),
+  [Hand.SpearHard]: spear([".C.", ".C.", ".C.", "eCe"]),
+  [Hand.SpearWood]: spear(["...", ".w.", ".W."]),
+  // Hueso: punta blanca con dos púas hacia atrás, de un solo lado.
+  [Hand.Harpoon]: spear([".B.", "BB.", ".B.", "BW."]),
   [Hand.HarpoonCord]: (() => {
-    const [a, b, c] = spear([".B", ".B", "BW"]);
-    // El rollo de cuerda cuelga del asta junto a la mano.
-    const cord = (t: Template, y: number): Template =>
-      t.map((r, i) => (i === y || i === y + 1 ? ".........RR" + (r[11] ?? ".") : r));
-    return [cord(a, 8), cord(b, 9), cord(c, 9)] as const;
+    const [a, b, c] = spear([".B.", "BB.", ".B.", "BW."]);
+    // El rollo de cuerda abraza el asta junto a la mano (a los dos lados).
+    const cord = (t: Template, y: number): Template => t.map((r, i) => (i === y || i === y + 1 ? ".........RWR" : r));
+    return [cord(a, 6), cord(b, 8), cord(c, 7)] as const;
   })(),
   [Hand.Skewer]: [
     rows({ 2: "...........W", 3: "..........cc", 4: "..........cc", 5: "...........W" }),
@@ -359,6 +373,24 @@ const CARRY_TOP: Template = ["............", "............", "............", "..
 const BODY_CARRY_A: Template = [...CARRY_TOP, "..TTTTTTTTS.", "..TtTTTTtT..", "..TLLLLLLT..", "..PP....PP..", "............"];
 const BODY_CARRY_B: Template = [...CARRY_TOP, "..TTTTTTTTS.", "..TtTTTTtT..", "..TLLLLLLT..", "....PPPP....", "............"];
 const CARRY_LOAD: Template = rows({ 3: ".M..........", 4: "MFf.........", 5: "FFFf........", 6: "fFFf........", 7: ".ff........." });
+// Tajada 3: la presa cruzada sobre los hombros, la cabeza a un lado y las patas colgando al otro (pelaje pardo).
+const PREY_LOAD: Template = rows({ 4: "uU......UUu.", 5: "UUUUUUUUUUUu", 6: "u.u......u.u", 7: "u........u.." });
+// De rodillas soplando la brasa: el cuerpo baja dos filas y se inclina; delante, ceniza que se levanta y una chispa.
+const BODY_KNEEL: Template = [
+  "............",
+  "............",
+  "............",
+  "............",
+  "............",
+  ".....SSSS...",
+  "....SESSES..",
+  "....SSSSSS..",
+  "...TTTTTTTS.",
+  "..TtTTTTtTS.",
+  "..PPLLLLPP..",
+  "............",
+];
+const PUFF: readonly [Template, Template] = [rows({ 9: "...........D", 10: "...........e" }), rows({ 8: "...........D", 10: "..........De" })];
 
 export interface DwarfOptions {
   /** Reclutado: casco de metal y escudo con su color (forma distinta, no solo color). */
@@ -427,19 +459,24 @@ export function dwarfSprite(seedOrLook: number | DwarfLook, activity: number, fr
     });
   } else {
     const hand = !opts.drafted && activity !== Activity.Eating ? opts.hand ?? Hand.None : Hand.None;
-    // Cargar: solo al caminar (quieto o picando vuelve a la pose de siempre).
-    const carry = hand === Hand.Carry && activity === Activity.Walking;
-    const dx = carry ? 1 : 0;
+    // Cargar: solo al caminar (quieto o picando vuelve a la pose de siempre). La presa va en los hombros siempre.
+    const carry = (hand === Hand.Carry || hand === Hand.CarryPrey) && activity === Activity.Walking;
+    const kneel = hand === Hand.Blow;
+    const dx = carry || kneel ? 1 : 0;
+    const dy = kneel ? 2 : 0;
     if (carry) body = f ? BODY_CARRY_B : BODY_CARRY_A;
+    if (kneel) body = BODY_KNEEL;
     stamp(out, body, { S: skin, T: look.tunic, t: scale(look.tunic, 0.72), L: BELT, P: BOOTS, E: EYE });
-    stamp(out, BEARDS[look.beard], { B: look.hair, b: scale(look.hair, 0.7), S: skin }, dx);
+    stamp(out, BEARDS[look.beard], { B: look.hair, b: scale(look.hair, 0.7), S: skin }, dx, dy);
     if (opts.drafted) {
       stamp(out, HELMET, { M: METAL, m: mix(METAL, [255, 255, 255], 0.5) });
       stamp(out, SHIELD, { M: scale(METAL, 0.8), X: look.hat });
     } else {
-      stamp(out, HATS[look.hatStyle], { H: look.hat, h: scale(look.hat, 0.66), k: mix(look.hat, [255, 255, 255], 0.35), B: look.hair }, dx);
+      stamp(out, HATS[look.hatStyle], { H: look.hat, h: scale(look.hat, 0.66), k: mix(look.hat, [255, 255, 255], 0.35), B: look.hair }, dx, dy);
     }
-    if (carry) stamp(out, CARRY_LOAD, HAND_COLORS);
+    if (kneel) stamp(out, PUFF[f], HAND_COLORS);
+    else if (hand === Hand.CarryPrey) stamp(out, PREY_LOAD, HAND_COLORS, 0, carry ? 0 : 1);
+    else if (carry) stamp(out, CARRY_LOAD, HAND_COLORS);
     else if (hand !== Hand.None && hand !== Hand.Carry) {
       const set = HAND_SETS[hand];
       // Picar: arriba en el cuadro 0, abajo en el 1. Caminar: la mano sube un píxel en el cuadro 1 (WALK_B).

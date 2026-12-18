@@ -14,6 +14,7 @@
  *   personas-n1           cada 400  N1: solo caducan pensamientos y se recalcula el ánimo
  */
 import { HechoTipo } from "../cronica/api";
+import { vistaGanchos } from "../systems/vista-ganchos";
 import type { Sim } from "../sim";
 import { Activity, Tier } from "../agents";
 import { Tile, TILE_INFO } from "../map";
@@ -1279,8 +1280,12 @@ export class People implements PeopleAPI {
     } else if (quality < 20) {
       this.thought(p, "discusion", q);
       this.thought(q, "discusion", p);
-      // Ronda de los mayores (saber del Asentamiento): la discusión deja la mitad de rencor.
-      const half = this.sim.saber?.unlocked("consejo") === true ? 2 : 1;
+      // Ronda de los mayores (saber del Asentamiento): la discusión deja la mitad de rencor, si hay círculo donde
+      // sentarse (fase 6e, tajada 3: systems/vista.ts lo pone junto al fuego; sin ese módulo, basta el saber).
+      const g = vistaGanchos(this.sim);
+      const circ = g ? g.circulo() : 0;
+      const half = this.sim.saber?.unlocked("consejo") === true && circ >= 0 ? 2 : 1;
+      if (half === 2 && g) g.usar("consejo", this.agentOf[p] ?? -1, circ);
       this.changeOpinion(p, q, -idiv(4 + r.int(4), half));
       this.changeOpinion(q, p, -idiv(4 + r.int(4), half));
     } else {

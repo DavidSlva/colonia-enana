@@ -14,6 +14,7 @@ import { Activity, Tier } from "../agents";
 import type { Sim } from "../sim";
 import type { SystemsState } from "./state";
 import { JOB_BURY } from "./worktypes";
+import { vistaGanchos } from "./vista-ganchos";
 
 /** Ticks de trabajo (a velocidad 100 %) para cavar la tumba. */
 export const BURY_WORK_TICKS = 30;
@@ -52,8 +53,10 @@ export function buryAt(sim: Sim, pos: number, digger: number): void {
   const dead = ag.nameId[body];
   const deadName = sim.names[dead] ?? "un colono";
   const diggerName = sim.names[ag.nameId[digger]] ?? "Un colono";
+  // Fase 6e, tajada 3: con el rito, la tumba lleva su piedra (systems/vista.ts) y los cercanos lo despiden con ella.
+  const rito = vistaGanchos(sim)?.tumba(pos, dead, digger) ?? false;
   ag.remove(body);
-  sim.say(`${diggerName} enterró a ${deadName}.`);
+  sim.say(rito ? `${diggerName} enterró a ${deadName} y le puso su piedra.` : `${diggerName} enterró a ${deadName}.`);
   const people = sim.people;
   if (!people) return;
   const m = sim.map;
@@ -68,6 +71,6 @@ export function buryAt(sim: Sim, pos: number, digger: number): void {
     const px = p % m.w;
     const py = ((p - pz * plane) / m.w) | 0;
     const near = pz === z && Math.abs(px - x) <= BURY_THOUGHT_RANGE && Math.abs(py - y) <= BURY_THOUGHT_RANGE;
-    if (near || a === digger) people.addThought(ag.nameId[a], "sepultura", dead);
+    if (near || a === digger) people.addThought(ag.nameId[a], rito ? "despedida_rito" : "sepultura", dead);
   }
 }

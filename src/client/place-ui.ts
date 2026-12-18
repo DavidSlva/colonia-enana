@@ -59,6 +59,7 @@ export function tileCardHtml(t: TileMsg): string {
   const f = t.farm;
   if (f && (f.planted || f.dryPct < 100) && !t.obra) h += farmHtml(f);
   // Fase 6a: la obra sola de la casilla (¿Por qué?, Quitar, No aquí) y la zona "No aquí" (Permitir).
+  if (t.objeto) h += `<h4>${esc(t.objeto.titulo)}</h4><p class="card-text">${esc(t.objeto.texto)}</p>`;
   if (t.obra) h += obraHtml(t.obra);
   if (t.noObras) h += noObrasHtml(t.noObras);
   return h;
