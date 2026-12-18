@@ -61,7 +61,14 @@ export type Condicion =
   | { cumplido: string }
   | { noCumplido: string }
   /** Hay al menos un colono que cumple el filtro. */
-  | { hayColono: FiltroActor };
+  | { hayColono: FiltroActor }
+  /**
+   * Tradición oral (src/core/lore): hay al menos `min` relatos vivos de ese tono. Con `estado`,
+   * solo cuentan los "deformado" (dos versiones muy distintas) o "en_peligro" (casi nadie lo sabe).
+   */
+  | { relatos: Tono | "cualquiera"; min: number; estado?: "deformado" | "en_peligro" }
+  /** Algún espíritu de la roca está así según lo que cree la colonia (favor <= -30 o >= 30). */
+  | { espiritu: "enojado" | "complacido" | "cualquiera" };
 
 /** Multiplica el peso de una plantilla mientras se cumple la condición. */
 export interface ModPeso {
@@ -95,6 +102,14 @@ export interface FiltroActor {
   profundidad?: number;
   /** Tiene ese miedo (FEARS de people/data.ts). */
   miedo?: string;
+  /** true: cree en los espíritus (devoción >= 50); false: escéptico (devoción < 25). */
+  creyente?: boolean;
+  /** Sabe al menos tantos relatos. */
+  sabeRelatos?: number;
+  /** Es de los pocos que guardan un relato en peligro de perderse. */
+  custodio?: boolean;
+  /** Edad en años. */
+  edad?: { op: Op; v: number };
 }
 
 export interface Actor {
@@ -135,11 +150,31 @@ export type Efecto =
   | { tipo: "tension"; cambio: number }
   | { tipo: "artefacto"; a: Rol }
   /** Ofrece un encargo concreto (lo agrega a la lista si hay lugar). */
-  | { tipo: "encargo"; id: string };
+  | { tipo: "encargo"; id: string }
+  // --- Tradición oral y espíritus (src/core/lore). "El relato" y "el espíritu" son los de la carta. ---
+  /** `a` cuenta el relato de la carta (o sus mejores relatos) a toda la colonia. */
+  | { tipo: "contarRelatos"; a: Rol }
+  /** La versión más fiel del relato de la carta pasa a ser la de todos. */
+  | { tipo: "fijarRelato" }
+  /** Ofrenda al espíritu de la carta: sube su favor, la devoción y la fe de los creyentes. */
+  | { tipo: "ofrenda"; favor: number }
+  /** Cambia la devoción (0..100) de los objetivos. */
+  | { tipo: "devocion"; a: Objetivo; cambio: number }
+  /** Empuja un valor de la cultura (id de VALUES) y el de cada colono, poco a poco. */
+  | { tipo: "valorCultura"; valor: string; cambio: number }
+  /** `a` sueña con el espíritu de la carta: nace un relato con su mito. */
+  | { tipo: "mito"; a: Rol };
 
 // ---------------------------------------------------------------------------------------------
 // Eventos
 // ---------------------------------------------------------------------------------------------
+
+/** Dominios de los espíritus de la roca (datos y gramáticas en tradicion.ts). */
+export const ESFERAS = ["piedra", "fuego", "muerte", "profundidad", "agua", "hongos", "oscuridad", "cielo", "montana", "sueno"] as const;
+export type Esfera = (typeof ESFERAS)[number];
+
+/** Tono de un relato de la tradición oral: decide el pensamiento que deja y el valor que enseña. */
+export type Tono = "orgullo" | "miedo" | "pena" | "asombro";
 
 export type Familia = "personal" | "natural" | "subsuelo" | "social" | "arrebato";
 
@@ -252,6 +287,13 @@ export const MOMENTOS = [
   "cambio_estacion",
   "velocidad_maxima",
   "huerto_sin_piedra",
+  // Fase 3: caza y fuego (los dispara main.ts con los datos de la foto)
+  "invierno_sin_hoguera",
+  "fiera_a_la_vista",
+  "animal_a_la_vista",
+  "primera_hoguera",
+  "hoguera_sin_combustible",
+  "almacen_nuevo",
 ] as const;
 export type Momento = (typeof MOMENTOS)[number];
 
@@ -261,6 +303,8 @@ export type Ancla =
   | "herramienta_escalera"
   | "herramienta_huerto"
   | "herramienta_cancelar"
+  | "herramienta_construir"
+  | "almacen"
   | "boton_nivel"
   | "boton_velocidad"
   | "boton_pausa"
@@ -277,7 +321,7 @@ export type Ancla =
 export interface Pista {
   id: string;
   /** Agrupa pistas para "ya sé esto" (silencia la categoría). */
-  tema: "camara" | "excavar" | "niveles" | "comida" | "trabajo" | "colonos" | "cartas" | "ritmo" | "encargos" | "peligro";
+  tema: "camara" | "excavar" | "niveles" | "comida" | "trabajo" | "colonos" | "cartas" | "ritmo" | "encargos" | "peligro" | "fuego" | "caza";
   /** Se dispara en este momento… */
   momento?: Momento;
   /** …o cuando se cumplen estas condiciones (se comprueba con el director). */
@@ -312,4 +356,10 @@ export const LIMITES = {
  *  - o: terminación de género ("o"/"a") para los pocos adjetivos inevitables. Prefiera evitarla.
  */
 export const VARIABLES_ROL = ["nombre", "oficio", "o"] as const;
-export const VARIABLES_LIBRES = ["cantidad", "material", "nivel", "estacion", "colonia", "dias", "poblacion"] as const;
+/**
+ *  - espiritu: nombre del espíritu de la carta (el de la señal, el enojado o complacido de la condición,
+ *    o el que venera el actor a).
+ *  - relato: título entre comillas del relato de la carta (el de la condición `relatos`, preferido si
+ *    el actor a lo sabe).
+ */
+export const VARIABLES_LIBRES = ["cantidad", "material", "nivel", "estacion", "colonia", "dias", "poblacion", "espiritu", "relato"] as const;

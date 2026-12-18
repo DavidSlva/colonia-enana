@@ -59,6 +59,8 @@ export const FARM_PERIOD = 150;
 export const FARM_COUNT_SLICES = 15;
 export const FARM_COUNT_PERIOD = 10;
 export const FARM_YIELD = 1;
+/** En invierno, los huertos de la superficie (z = 0) producen 1 de cada tantas pasadas; los de abajo, siempre. */
+export const FARM_WINTER_SURFACE_EVERY = 2;
 export const FUNGUS_FOOD = 3;
 
 // --- Recolección de hongos silvestres (REV2-01, forage.ts) ---
@@ -70,14 +72,39 @@ export const FORAGE_PERIOD = 50;
  * así al filo: siempre con menos de 3 días de comida.
  */
 export const FORAGE_TARGET_DAYS = 1.5;
+/**
+ * Economía estacional (decisión "Economía de las estaciones" en docs/decisiones.md): días de comida que la
+ * recolección busca tener según la estación (primavera, verano, otoño, invierno). En verano y otoño los
+ * enanos acopian para el frío, pero solo una parte: lo que la recolección sola junta no alcanza para todo el
+ * invierno, y la carta "Se acerca el invierno" lo avisa con tiempo. Se usa en lugar de FORAGE_TARGET_DAYS.
+ */
+export const FORAGE_TARGET_BY_SEASON: readonly number[] = [1.5, 5, 8, 1.5];
 /** Con la comida por debajo de FORAGE_URGENT_DAYS días, recolectar pasa a prioridad 1 para quien la tenga activada. */
 export const FORAGE_URGENT_DAYS = 0.5;
 /** Recolecciones abiertas a la vez como máximo: 1 por cada FORAGE_JOBS_PER colonos vivos (al menos 1). */
 export const FORAGE_JOBS_PER = 3;
 /** Ticks de trabajo (a velocidad 100 %) para recolectar una casilla de hongos silvestres. */
 export const FORAGE_TICKS = 60;
-/** Comida por casilla recolectada según la estación (primavera, verano, otoño, invierno). */
-export const FORAGE_YIELD: readonly number[] = [2, 2, 1, 1];
+/**
+ * Comida por casilla de hongos de la SUPERFICIE recolectada según la estación (primavera, verano, otoño,
+ * invierno). En invierno los hongos de la ladera están helados: no se recolectan (como las plantas que el
+ * frío mata en RimWorld o las que no están en temporada en Dwarf Fortress).
+ */
+export const FORAGE_YIELD: readonly number[] = [2, 2, 1, 0];
+/** Comida por casilla de hongos de cueva (z ≥ 1): bajo la roca no hay estaciones. */
+export const FORAGE_CAVE_YIELD = 2;
+/** Comida de una casilla de hongos de la superficie excavada (marcada) en invierno: helados, rinden poco. */
+export const FUNGUS_FOOD_FROZEN = 1;
+/**
+ * Rebrote de los hongos silvestres de la superficie: una vez por día, si hay menos de WILD_CAP_PCT % de la
+ * superficie con hongos, brotan WILD_REGROW_PCT[estación] % de ese tope (mínimo 1 si el porcentaje no es 0).
+ * En un mapa de 64×64 el tope es 163 casillas y brotan ~8 por día en primavera y verano (~16 de comida):
+ * la ladera mantiene unos 10–15 enanos mientras hace calor, nunca en invierno.
+ */
+export const WILD_CAP_PCT = 4;
+export const WILD_REGROW_PCT: readonly number[] = [5, 5, 2, 0];
+/** Intentos de sorteo de casilla por cada brote (las casillas no aptas se saltan). */
+export const WILD_REGROW_TRIES = 8;
 /** Con agricultura a este nivel o más, cada recolección da 1 de comida más. */
 export const FORAGE_SKILL_BONUS_LEVEL = 8;
 /** Nodos como máximo de la búsqueda de hongos silvestres desde un colono. */
@@ -110,3 +137,82 @@ export const DRAFTED_FATIGUE_SLEEP = 255;
 // --- Pensamientos ---
 /** Con hambre y sin comida se repite "sin_comida" cada tantos puntos de hambre (≈ 1 min de juego). */
 export const NO_FOOD_THOUGHT_EVERY = 30;
+
+// --- Era de la Piedra Viva: fauna, caza, fuego y piedra tallada (stoneage.ts, fauna.ts) ---
+/** Cada cuántos ticks se mueve la fauna (un paso por animal como mucho: los enanos son más rápidos). */
+export const FAUNA_MOVE_PERIOD = 5;
+/** Cada cuántos ticks se revisan las cazas (crear, seguir a la presa, replanificar al cazador). */
+export const HUNT_PERIOD = 10;
+/** Cada cuántos ticks corre la vida de la fauna (migraciones, llegadas, crías, apariciones en cavernas). */
+export const FAUNA_LIFE_PERIOD = 300;
+/** Animales vivos como máximo en el mapa (ranuras fijas). */
+export const FAUNA_CAP = 48;
+/** Probabilidad (en %) de cría por especie y pasada de vida, si hay al menos dos adultos y no está llena. */
+export const FAUNA_BREED_PCT = 6;
+/** Probabilidad (en %) por pasada de vida de que llegue una manada de una especie de la estación que falta. */
+export const FAUNA_ARRIVE_PCT = 12;
+/** Ticks que tarda una cría en ser adulta (rinde la mitad mientras tanto). */
+export const FAUNA_GROWN_TICKS = 6 * 1200;
+/** Las fieras no aparecen antes de este día (primeros minutos tranquilos). */
+export const FAUNA_DANGER_FROM_DAY = 10;
+/** Ticks entre dos ataques de la misma fiera. */
+export const FAUNA_ATTACK_COOLDOWN = 150;
+/** Probabilidad (en %) de que un ataque de fiera hiera (si no, el enano lo esquiva). */
+export const FAUNA_ATTACK_HIT_PCT = 45;
+/** Probabilidad (en %) de que una herida de fiera sea grave. */
+export const FAUNA_GRAVE_PCT = 25;
+/** Caza "cuando falta comida": se caza si la comida no llega a tantos días para los vivos. */
+export const HUNT_FOOD_DAYS = 3;
+/** Ticks de trabajo de un intento de caza (acercarse, apuntar y lanzar). */
+export const HUNT_TICKS = 30;
+/** Probabilidad base (en %) de acertar; +2 por nivel de combate, +15 con herramienta; tope 95. */
+export const HUNT_HIT_BASE = 50;
+/** Probabilidad (en %) de que la presa mansa responda a un fallo o golpe con una coz (herida leve). */
+export const HUNT_KICK_PCT = 4;
+/** Probabilidad (en %) de que una fiera responda a cada intento de caza con un ataque. */
+export const HUNT_REVENGE_PCT = 35;
+/** Cazas que pueden replanificar su camino por pasada. */
+export const HUNT_REPATHS = 4;
+
+/** Hogueras como máximo. */
+export const MAX_HEARTHS = 32;
+/** Piedra que cuesta una hoguera (un círculo de piedras). */
+export const HEARTH_COST = 3;
+/** Cada cuántos ticks se revisan las hogueras (combustible, frío, incendio, cocinar y tallar). */
+export const FIRE_PERIOD = 100;
+/** Ticks que dura encendida una unidad de combustible (2 por día y hoguera). */
+export const FUEL_TICKS = 600;
+/** Combustible por casilla de tierra (raíces y turba) o de hongos (tallos) excavada. */
+export const FUEL_PER_DIG = 1;
+/** Radio (Chebyshev, mismo nivel) de la luz y el calor de una hoguera. */
+export const HEARTH_RADIUS = 5;
+/** En invierno pasa frío quien está en los niveles 0..COLD_MAX_Z sin una hoguera cerca (más hondo, la roca abriga). */
+export const COLD_MAX_Z = 2;
+/** Cada cuántos ticks se reparte el frío o el calor del fuego en invierno. */
+export const COLD_PERIOD = 600;
+/** Probabilidad (en milésimas por pasada) de que una hoguera con hongos o huerto pegados suelte chispas. */
+export const FIRE_RISK_PERMILLE = 3;
+/** Comida cruda que usa una tanda de cocina y raciones cocinadas que da (+1 con cocina ≥ COOK_SKILL_BONUS). */
+export const COOK_RAW = 2;
+export const COOK_YIELD = 3;
+export const COOK_SKILL_BONUS = 8;
+export const COOK_TICKS = 60;
+/** Se cocina mientras las raciones cocinadas no lleguen a tantos días para los vivos. */
+export const COOK_TARGET_DAYS = 2;
+/** Tallar una herramienta: piedra que gasta (o 1 piedra y 1 hueso) y ticks de trabajo. */
+export const TOOL_STONE = 2;
+export const CARVE_TICKS = 80;
+/** Herramientas que se buscan tener (en uso y guardadas): 1 por cada TOOLS_PER colonos vivos. */
+export const TOOLS_PER = 2;
+/** Duración de una herramienta: pasadas de necesidades (10 ticks) trabajando con ella (unos 2 días de trabajo). */
+export const TOOL_DURABILITY = 240;
+/** Velocidad extra (en %) al excavar y cazar con herramienta. */
+export const TOOL_SPEED_PCT = 30;
+
+// --- Aviso del invierno (seasons.ts) ---
+/** Día del verano en que se hace la cuenta del invierno (carta "Se acerca el invierno" si no alcanza). */
+export const WINTER_WARN_SUMMER_DAY = 6;
+/** Día del otoño del recordatorio, si todavía no alcanza. */
+export const WINTER_WARN_AUTUMN_DAY = 6;
+/** Se avisa si lo previsto cubre menos de este porcentaje del invierno. */
+export const WINTER_WARN_COVER_PCT = 100;

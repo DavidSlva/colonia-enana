@@ -83,8 +83,8 @@ describe("auditoría fase 2: entierros (#8)", () => {
     expect(sim.agents.activity[0]).toBe(Activity.Dead);
   });
 
-  it("los oficios activos son minería, agricultura (recolección, REV2-01) y construcción", () => {
-    expect([...ACTIVE_SKILLS].sort()).toEqual([SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION].sort());
+  it("los oficios activos son minería, agricultura (recolección, REV2-01), construcción y los de la fase 3 (cocina, artesanía, combate)", () => {
+    expect([...ACTIVE_SKILLS].sort()).toEqual([SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, 3, 4, 5].sort());
   });
 
   it("entierro determinista: misma semilla, mismo resultado", () => {

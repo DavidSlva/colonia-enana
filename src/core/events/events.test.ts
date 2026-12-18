@@ -11,6 +11,8 @@ import { stateHash } from "../hash";
 import { saveSim, loadSim } from "../save";
 import { EVENTOS_ERA1 } from "../../content/events-era1";
 import { eventsOf, goalsView, colonyMetrics, cumple, elegirActores, type EventsModule } from ".";
+import { loreOf } from "../lore";
+import { seedLoreScenario } from "../lore/testkit";
 
 const S = (id: string) => SKILLS.indexOf(id as (typeof SKILLS)[number]);
 
@@ -68,7 +70,26 @@ const TWEAKS: Record<string, (sim: Sim) => void> = {
     sim.agents.activity[7] = Activity.Dead;
     sim.agents.alive--;
   },
+  natural_rayo_seco: (sim) => (sim.tick = TICKS_PER_SEASON + 9 * TICKS_PER_DAY),
+  espiritu_rito_difuntos: (sim) => {
+    lore(sim);
+    sim.agents.activity[7] = Activity.Dead;
+    sim.agents.alive--;
+    eventsOf(sim)!.state.lastFired.set("social_primer_entierro", sim.tick);
+  },
+  espiritu_enojo: (sim) => {
+    lore(sim);
+    for (const sp of loreOf(sim)!.st.spirits) sp.fa = -50;
+  },
+  espiritu_buenas_senales: (sim) => {
+    lore(sim);
+    for (const sp of loreOf(sim)!.st.spirits) sp.fa = 50;
+  },
 };
+// Tradición y espíritus (fase 3): relatos de cada tono y estado, creyentes y escépticos.
+const lore = (sim: Sim) => seedLoreScenario(sim, eventsOf(sim)!.ctx);
+for (const t of EVENTOS_ERA1)
+  if (!TWEAKS[t.id] && (/^(tradicion|espiritu)_/.test(t.id) || ["personal_preguntas_sin_fin", "arrebato_vision"].includes(t.id))) TWEAKS[t.id] = lore;
 
 const BRACES = /[{}]/;
 

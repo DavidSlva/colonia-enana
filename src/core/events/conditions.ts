@@ -49,6 +49,8 @@ export function cumple(c: Condicion, ctx: EventsCtx): boolean {
   if ("noOcurrio" in c) return !occurred(ctx, c.noOcurrio, c.dias);
   if ("cumplido" in c) return ctx.st.done.includes(c.cumplido);
   if ("noCumplido" in c) return !ctx.st.done.includes(c.noCumplido);
+  if ("relatos" in c) return !!ctx.lore && ctx.lore.countStories(c.relatos, c.estado) >= c.min;
+  if ("espiritu" in c) return !!ctx.lore && ctx.lore.spiritMood(c.espiritu);
   if ("hayColono" in c) {
     const m = ctx.metrics;
     for (let k = 0; k < m.rosterN; k++) if (matches(ctx, m.rosterPerson[k], m.rosterAgent[k], c.hayColono, null)) return true;
@@ -96,6 +98,15 @@ export function matches(ctx: EventsCtx, p: number, a: number, f: FiltroActor, ch
   }
   if (f.miedo) {
     if (!people || p >= people.count || people.fear[p] !== FEAR_INDEX.get(f.miedo)) return false;
+  }
+  if (f.edad && (!people || p >= people.count || !compare(people.ageOf(p), f.edad.op, f.edad.v))) return false;
+  if (f.creyente !== undefined || f.sabeRelatos !== undefined || f.custodio) {
+    const lore = ctx.lore;
+    if (!lore) return false;
+    if (f.creyente === true && !lore.believer(p)) return false;
+    if (f.creyente === false && lore.devotion(p) >= 25) return false;
+    if (f.sabeRelatos !== undefined && lore.storiesKnownBy(p) < f.sabeRelatos) return false;
+    if (f.custodio && !lore.custodian(p)) return false;
   }
   if (f.relacion) {
     const other = chosen ? chosen[ROLE_INDEX[f.relacion.con]] : -1;

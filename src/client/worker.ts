@@ -11,11 +11,12 @@ import { formatDate, TICKS_PER_DAY } from "../core/calendar";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
 import { DEFAULT_AUTOPAUSE, decidePause, type AutoPauseSettings } from "../core/autopause";
 import { eventsOf, goalsView, hitosView, chronicleOf, colonyMetrics, METAS } from "../core/events";
-import { systemsState, JOB_FORAGE } from "../core/systems";
+import { systemsState, JOB_FORAGE, stoneAgeOf, SPECIES, NUM_SPECIES, tuning } from "../core/systems";
 import type { PathFinder } from "../core/path";
 import {
   BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
-  type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo,
+  FAUNA_STRIDE, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
+  type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
 } from "../core/protocol";
 
 /**
@@ -172,9 +173,14 @@ function snapshot(): void {
     slow: withSummary ? slowInfo() : undefined,
     goalsDone: goalsDone(),
     forage: forageAt(z),
+    fauna: faunaAt(z),
+    hearths: hearthsAt(z),
   };
   autoPause = undefined;
-  post(snap, [snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer]);
+  post(snap, [
+    snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
+    snap.fauna!.buffer, snap.hearths!.buffer,
+  ]);
   dirty = false;
   lastSnap = performance.now();
 }
@@ -415,6 +421,21 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "choose", card: msg.card, option: msg.option | 0 });
       afterCommand();
       break;
+    case "hunt":
+      if (!sim || !Number.isInteger(msg.animal) || msg.animal < 0) break;
+      sim.apply({ type: "hunt", animal: msg.animal, on: !!msg.on });
+      afterCommand();
+      break;
+    case "hunt_species":
+      if (!sim || !Number.isInteger(msg.species) || msg.species < 0 || msg.species >= NUM_SPECIES) break;
+      sim.apply({ type: "hunt_species", species: msg.species, level: Math.max(0, Math.min(2, msg.level | 0)) });
+      afterCommand();
+      break;
+    case "hearth":
+      if (!sim || ![msg.x, msg.y, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x, msg.y, msg.z)) break;
+      sim.apply({ type: "hearth", x: msg.x, y: msg.y, z: msg.z, remove: !!msg.remove });
+      afterCommand();
+      break;
     case "inspect":
       inspected = sim && msg.agent !== null && validAgent(msg.agent) ? msg.agent : null;
       if (inspected !== null) sendPerson();
@@ -589,6 +610,96 @@ function slowInfo(): SlowInfo {
     idle: idleList(),
     openJobs: systemsState(s)?.jobs.open ?? 0,
     unreachable: unreachableList(),
+    stone: stoneInfo(),
+  };
+}
+
+// --- Era de la Piedra Viva (fase 3): fauna, hogueras y almacén propio ---
+
+/** Estado de un animal (Beast en systems/fauna.ts). */
+const BEAST_FLEE = 1, BEAST_STALK = 2, BEAST_LEAVE = 3;
+
+/** ¿La colonia "pasa hambre" para la política "si falta comida"? (misma regla que foodLow de stoneage.ts). */
+function huntHungry(s: Sim): boolean {
+  const a = s.agents;
+  let n = 0;
+  for (let i = 0; i < a.count; i++) if (a.tier[i] === 1 && a.activity[i] !== Activity.Dead) n++;
+  return s.stock.food < n * tuning.HUNT_FOOD_DAYS;
+}
+
+/** Animales del nivel visible: FAUNA_STRIDE valores por animal. */
+function faunaAt(z: number): Int16Array {
+  const st = sim ? stoneAgeOf(sim) : undefined;
+  if (!st) return new Int16Array(0);
+  const f = st.fauna;
+  const m = sim!.map;
+  const plane = m.w * m.h;
+  const lo = z * plane, hi = lo + plane;
+  let hungry: boolean | null = null;
+  const tmp: number[] = [];
+  for (let k = 0; k < f.cap; k++) {
+    const sp = f.species[k];
+    if (sp >= NUM_SPECIES) continue;
+    const p = f.pos[k];
+    if (p < lo || p >= hi) continue;
+    const def = SPECIES[sp];
+    const pol = st.policy[sp];
+    let hunted = f.mark[k] > 0 || pol === 2;
+    if (!hunted && pol === 1) hunted = hungry ??= huntHungry(sim!);
+    const state = f.state[k];
+    const flags =
+      (def.dangerous ? FA_DANGEROUS : 0) |
+      (hunted ? FA_HUNTED : 0) |
+      (sim!.tick - f.born[k] < tuning.FAUNA_GROWN_TICKS ? FA_YOUNG : 0) |
+      (state === BEAST_STALK ? FA_STALK : 0) |
+      (state === BEAST_FLEE ? FA_FLEE : 0) |
+      (state === BEAST_LEAVE ? FA_LEAVING : 0) |
+      (f.mark[k] === 1 ? FA_MARKED : 0) |
+      (f.mark[k] === 2 ? FA_DEFENSE : 0);
+    tmp.push(k, sp, m.xOf(p), m.yOf(p), flags);
+  }
+  return Int16Array.from(tmp);
+}
+
+/** Hogueras del nivel visible: x, y, encendida. */
+function hearthsAt(z: number): Int16Array {
+  const st = sim ? stoneAgeOf(sim) : undefined;
+  if (!st || !st.hearthPos.length) return new Int16Array(0);
+  const m = sim!.map;
+  const tmp: number[] = [];
+  for (let h = 0; h < st.hearthPos.length; h++) {
+    const p = st.hearthPos[h];
+    if (m.zOf(p) !== z) continue;
+    tmp.push(m.xOf(p), m.yOf(p), st.hearthFuel[h] > 0 ? 1 : 0);
+  }
+  return Int16Array.from(tmp);
+}
+
+function stoneInfo(): StoneInfo | null {
+  const s = sim!;
+  const st = stoneAgeOf(s);
+  if (!st) return null;
+  const animals = new Array<number>(NUM_SPECIES).fill(0);
+  for (let k = 0; k < st.fauna.cap; k++) if (st.fauna.species[k] < NUM_SPECIES) animals[st.fauna.species[k]]++;
+  const a = s.agents;
+  const plane = s.map.w * s.map.h;
+  let cold = 0;
+  for (let i = 0; i < a.count; i++)
+    if (a.tier[i] === 1 && a.activity[i] !== Activity.Dead && Math.floor(a.pos[i] / plane) <= tuning.COLD_MAX_Z) cold++;
+  let lit = 0;
+  for (const f of st.hearthFuel) if (f > 0) lit++;
+  return {
+    hide: st.hide,
+    bone: st.bone,
+    fuel: st.fuel,
+    tools: st.tools,
+    toolsInUse: st.toolsInUse(s),
+    cooked: Math.min(st.cooked, Math.floor(s.stock.food)),
+    hearths: st.hearthPos.length,
+    hearthsLit: lit,
+    policy: Array.from(st.policy),
+    animals,
+    coldLevels: cold,
   };
 }
 

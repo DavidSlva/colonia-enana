@@ -60,6 +60,10 @@ const SAMPLE: { [K in FeedbackType]: FeedbackEvents[K] } = {
   day: { day: 3 },
   dusk: {},
   season: { season: 1, name: "verano" },
+  "hunt.kill": { x: 6, y: 3, z: Z, name: "Brunda", species: "corzuelo", meat: 4 },
+  injury: { x: 7, y: 2, z: Z, name: "Tovik", by: "Un garrón", grave: false },
+  "hearth.lit": { x: 3, y: 2, z: Z },
+  "hearth.out": { x: 3, y: 2, z: Z },
   colony: { avgMood: -20, alive: 7, inBreak: 1 },
 };
 

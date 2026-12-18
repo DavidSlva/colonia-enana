@@ -6,8 +6,9 @@ import { GameMap, Tile, TILE_INFO, Mark } from "../map";
 import { Activity } from "../agents";
 import type { Sim } from "../sim";
 import type { SystemsState } from "./state";
-import { FUNGUS_FOOD } from "./tuning";
-import { JOB_BURY, JOB_FORAGE } from "./worktypes";
+import { FUNGUS_FOOD, FUNGUS_FOOD_FROZEN, FORAGE_YIELD } from "./tuning";
+import { dateOf } from "../calendar";
+import { JOB_BURY, JOB_FORAGE, JOB_HUNT, HUNT_RANGE, worksOnTile } from "./worktypes";
 import { completeForage } from "./forage";
 import { buryAt } from "./burial";
 
@@ -16,7 +17,15 @@ export function canWorkFrom(map: GameMap, pos: number, target: number, kind: num
   const W = map.w;
   const plane = W * map.h;
   const d = target - pos;
-  if (d === 0) return kind === JOB_BURY; // la tumba se cava parado sobre el cadáver
+  if (d === 0) return worksOnTile(kind); // la tumba se cava parado sobre el cadáver; cocinar y tallar, en el puesto
+  if (kind === JOB_HUNT) {
+    // Se caza a distancia: hasta HUNT_RANGE casillas en el mismo nivel.
+    const plane2 = W * map.h;
+    if (Math.floor(pos / plane2) !== Math.floor(target / plane2)) return false;
+    const dx = Math.abs((pos % W) - (target % W));
+    const dy = Math.abs(Math.floor(pos / W) - Math.floor(target / W));
+    return dx <= HUNT_RANGE && dy <= HUNT_RANGE;
+  }
   if (d === 1 || d === -1) return Math.floor(pos / W) === Math.floor(target / W);
   if (d === W || d === -W) return Math.floor(pos / plane) === Math.floor(target / plane);
   if (kind === Mark.Stair && (d === plane || d === -plane)) return map.tiles[pos] === Tile.Stair;
@@ -47,21 +56,46 @@ export function cancelJob(sim: Sim, st: SystemsState, id: number): void {
   st.jobs.remove(id);
 }
 
-/** Barre una fracción del mapa buscando marcas nuevas (o inválidas). Cada tick. */
+/**
+ * Barre una fracción del mapa buscando marcas nuevas (o inválidas). Cada tick.
+ *
+ * Casi todas las casillas no tienen marca: se leen de a 4 (una palabra de 32 bits sobre el mismo buffer) y
+ * solo se miran una por una las palabras con alguna marca. Las fracciones empiezan en múltiplos de 4. En un
+ * siglo con el mapa de 64×64×4 esto bajó el barrido del 27 % al ~7 % del tiempo de la simulación.
+ */
 export function scanMarks(sim: Sim, st: SystemsState, slices: number): void {
   const m = sim.map;
   const marks = m.marks;
   const jobAt = st.jobs.jobAt;
-  const per = Math.ceil(m.size / slices);
-  const from = st.markSlice * per;
-  const to = Math.min(m.size, from + per);
-  st.markSlice = (st.markSlice + 1) % slices;
-  for (let i = from; i < to; i++) {
-    const mk = marks[i];
-    if (mk === 0 || jobAt[i] >= 0) continue;
-    if (validMark(m, i, mk)) st.jobs.create(i, mk);
-    else marks[i] = Mark.None;
+  const size = m.size;
+  const words = size >> 2;
+  let m32 = st.marks32;
+  if (!m32 || m32.buffer !== marks.buffer) {
+    m32 = st.marks32 = new Uint32Array(marks.buffer, marks.byteOffset, words);
   }
+  const per = Math.ceil(words / slices);
+  const slice = st.markSlice;
+  const w0 = slice * per;
+  const w1 = Math.min(words, w0 + per);
+  st.markSlice = (slice + 1) % slices;
+  for (let w = w0; w < w1; w++) {
+    if (m32[w] === 0) continue;
+    const base = w << 2;
+    for (let i = base; i < base + 4; i++) {
+      const mk = marks[i];
+      if (mk === 0 || jobAt[i] >= 0) continue;
+      if (validMark(m, i, mk)) st.jobs.create(i, mk);
+      else marks[i] = Mark.None;
+    }
+  }
+  // Las casillas que no llenan una palabra (tamaño no múltiplo de 4) van con la última fracción.
+  if (slice === slices - 1)
+    for (let i = words << 2; i < size; i++) {
+      const mk = marks[i];
+      if (mk === 0 || jobAt[i] >= 0) continue;
+      if (validMark(m, i, mk)) st.jobs.create(i, mk);
+      else marks[i] = Mark.None;
+    }
 }
 
 /** ¿La marca describe un trabajo realizable sobre la casilla actual? */
@@ -80,6 +114,7 @@ export function validateJobs(sim: Sim, st: SystemsState): void {
   for (let id = 0; id < jobs.high; id++) {
     const i = jobs.target[id];
     if (i < 0 || jobs.kind[id] === JOB_BURY) continue; // los entierros no dependen de marcas
+    if (jobs.custom[jobs.kind[id]]) continue; // los valida su propio módulo (stoneage.ts)
     if (jobs.kind[id] === JOB_FORAGE) {
       // Recolección: se cancela si los hongos ya no están o si el jugador marcó la casilla (su marca manda).
       if (m.tiles[i] !== Tile.Fungus || m.marks[i] !== Mark.None) cancelJob(sim, st, id);
@@ -108,6 +143,15 @@ export function completeJob(sim: Sim, st: SystemsState, id: number, a: number): 
     buryAt(sim, i, a);
     return;
   }
+  const custom = st.jobs.custom[kind];
+  if (custom) {
+    st.jobs.remove(id);
+    st.jobs.gen++;
+    sim.agents.job[a] = -1;
+    sim.agents.progress[a] = 0;
+    custom.complete(id, i, a);
+    return;
+  }
   if (kind === JOB_FORAGE) {
     st.jobs.remove(id);
     st.jobs.gen++;
@@ -124,7 +168,10 @@ export function completeJob(sim: Sim, st: SystemsState, id: number, a: number): 
     else if (t === Tile.Ore) {
       sim.stock.ore++;
       sim.say("¡Se encontró mineral!");
-    } else if (t === Tile.Fungus) sim.stock.food += FUNGUS_FOOD;
+    } else if (t === Tile.Fungus)
+      // Hongos de la superficie en invierno: helados, rinden poco (los de cueva, siempre igual).
+      sim.stock.food += i < m.w * m.h && (FORAGE_YIELD[dateOf(sim.tick).season] ?? 1) <= 0 ? FUNGUS_FOOD_FROZEN : FUNGUS_FOOD;
+    st.digHook?.(t, a);
   }
   st.jobs.remove(id);
   st.jobs.gen++;

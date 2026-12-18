@@ -27,8 +27,9 @@ import type { Sim } from "../sim";
 import type { PathFinder } from "../path";
 import type { Rng } from "../rng";
 import type { SystemsState } from "./state";
-import { NUM_SKILLS, JOB_BURY, SKILL_AGRICULTURA } from "./worktypes";
+import { NUM_SKILLS, SKILL_AGRICULTURA, worksOnTile } from "./worktypes";
 import { refreshSpeed } from "./control";
+import { FOLLOW_RANGE } from "../people/life";
 import {
   ASSIGN_SCAN,
   ASSIGN_SEARCHES,
@@ -41,6 +42,9 @@ import {
 
 /** Trabajos del pool que mira un sondeo como máximo. */
 const PROBE_SCAN = 64;
+/** Niños (fase 3): probabilidad (%) de ir a buscar a quien los cuida en cada visita, y nodos del camino. */
+const FOLLOW_PERCENT = 25;
+const FOLLOW_MAX_NODES = 2000;
 
 export class Assigner {
   private tick = 0;
@@ -77,9 +81,9 @@ export class Assigner {
     this.goal = (i: number): boolean => {
       const x = i % W;
       const y = ((i - x) / W) % H;
-      // Entierro: se trabaja también parado sobre el cadáver.
+      // Entierro, cocinar y tallar: se trabajan también parados sobre la casilla.
       const own = jobs.jobAt[i];
-      if (own >= 0 && jobs.kind[own] === JOB_BURY && check(i, false)) return true;
+      if (own >= 0 && worksOnTile(jobs.kind[own]) && check(i, false)) return true;
       if (x > 0 && check(i - 1, false)) return true;
       if (x < W - 1 && check(i + 1, false)) return true;
       if (y > 0 && check(i - W, false)) return true;
@@ -110,7 +114,7 @@ export class Assigner {
     const W = m.w;
     const plane = W * m.h;
     const t = this.st.jobs.target[id];
-    if (this.st.jobs.kind[id] === JOB_BURY) return m.walkable(t) ? t : -1;
+    if (worksOnTile(this.st.jobs.kind[id])) return m.walkable(t) ? t : -1;
     const x = t % W;
     const y = ((t - x) / W) % m.h;
     if (x > 0 && m.walkable(t - 1)) return t - 1;
@@ -138,6 +142,7 @@ export class Assigner {
       this.probeCursor = (this.probeCursor + 1) % n;
       if (jobs.target[id] < 0 || !jobs.available(id, this.tick)) continue;
       if (prio[row + jobs.skill[id]] === 0) continue; // oficio desactivado para este colono
+      if (this.sim.people?.canWork && !this.sim.people.canWork(this.sim.agents.nameId[a], jobs.skill[id])) continue; // niño
       const acc = this.access(id);
       if (acc < 0) {
         jobs.backoff(id, this.tick); // encerrado: sin casilla desde donde trabajarlo
@@ -181,8 +186,31 @@ export class Assigner {
    * Prepara `mask` con los oficios de prioridad `level` que tienen trabajos abiertos (level 0 = todos los
    * activados). Devuelve si hay alguno.
    */
+  /** Niño: si quien lo cuida está lejos (u en otro nivel), a veces camina hasta él. true si salió. */
+  private follow(a: number): boolean {
+    const sim = this.sim;
+    const ag = sim.agents;
+    const g = sim.people?.guardianAgent?.(ag.nameId[a]) ?? -1;
+    if (g < 0 || this.rng.int(100) >= FOLLOW_PERCENT) return false;
+    const m = sim.map;
+    const from = ag.pos[a];
+    const to = ag.pos[g];
+    const plane = m.w * m.h;
+    const fx = from % m.w, tx = to % m.w;
+    const fy = ((from / m.w) | 0) % m.h, ty = ((to / m.w) | 0) % m.h;
+    if (((from / plane) | 0) === ((to / plane) | 0) && Math.abs(fx - tx) <= FOLLOW_RANGE && Math.abs(fy - ty) <= FOLLOW_RANGE) return false;
+    if (!m.walkable(to) || !this.pf.reachable(from, to)) return false;
+    const p = this.pf.path(from, to, FOLLOW_MAX_NODES);
+    if (!p || p.length === 0) return false;
+    this.st.extra.setPath(a, p, to);
+    ag.activity[a] = Activity.Walking;
+    return true;
+  }
+
   private setMask(a: number, level: number): boolean {
     const prio = this.st.extra.prio;
+    const people = this.sim.people;
+    const pid = this.sim.agents.nameId[a];
     const open = this.st.jobs.openBySkill;
     const row = a * NUM_SKILLS;
     let any = false;
@@ -191,7 +219,7 @@ export class Assigner {
     for (let s = 0; s < NUM_SKILLS; s++) {
       let p = prio[row + s];
       if (urgent && s === SKILL_AGRICULTURA && p > 0) p = 1;
-      const ok = open[s] > 0 && (level === 0 ? p > 0 : p === level);
+      const ok = open[s] > 0 && (level === 0 ? p > 0 : p === level) && (!people?.canWork || people.canWork(pid, s));
       this.mask[s] = ok ? 1 : 0;
       if (ok) any = true;
     }
@@ -220,6 +248,8 @@ export class Assigner {
       if (ag.job[a] >= 0 || ex.hasPath(a)) continue;
       if (ex.drafted[a] === 1) continue; // reclutado: ni trabaja ni deambula
       if (people && (people.inBreak(ag.nameId[a]) || people.resting?.(ag.nameId[a]))) continue;
+      // Fase 3: un niño lejos de quien lo cuida va a buscarlo (y así aprende de él: people/life.ts).
+      if (people?.lifeStage?.(ag.nameId[a]) === 0 && this.follow(a)) continue;
       // Espera tras fallar; si el tablero cambió desde el fallo, solo la espera base.
       if (ex.nextSearch[a] > this.tick && (ex.failGen[a] === jobs.gen || this.tick < ex.failTick[a] + AGENT_BACKOFF_TICKS))
         continue;

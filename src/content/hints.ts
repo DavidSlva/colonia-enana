@@ -26,7 +26,7 @@ export const PISTAS: readonly Pista[] = [
   { id: "pista_agua", tema: "peligro", prioridad: 65, ancla: "mapa", si: [{ m: "agua_expuesta", op: ">=", v: 1 }], texto: "Cavaste junto al agua. Las paredes húmedas pueden filtrar y anegar la galería." },
 
   // --- Comida ---
-  { id: "pista_huerto", tema: "comida", prioridad: 88, ancla: "herramienta_huerto", si: [{ m: "huertos", op: "==", v: 0 }, { m: "dia", op: ">=", v: 1 }], texto: "Elige 🌱 Huerto y marca suelo libre. Cada casilla gasta cinco piedras 🪨 y da hongos." },
+  { id: "pista_huerto", tema: "comida", prioridad: 88, ancla: "herramienta_huerto", si: [{ m: "huertos", op: "==", v: 0 }, { m: "dia", op: ">=", v: 1 }], texto: "En 🔨 Construir elige 🌱 Huerto y marca suelo libre. Cada casilla gasta cinco piedras 🪨 y da hongos." },
   { id: "pista_huerto_sin_piedra", tema: "comida", momento: "huerto_sin_piedra", prioridad: 70, ancla: "hud_piedra", texto: "Sin piedra no hay huerto. Excava roca para juntar más." },
   { id: "pista_comida", tema: "comida", prioridad: 80, ancla: "hud_comida", si: [{ m: "comida", op: "<", v: 3, porColono: true }], texto: "La comida 🍄 baja. Más huertos, y que alguien tenga Agricultura en prioridad 1." },
 
@@ -46,6 +46,14 @@ export const PISTAS: readonly Pista[] = [
   { id: "pista_pendientes", tema: "cartas", prioridad: 50, ancla: "pendientes", si: [{ m: "dia", op: ">=", v: 2 }], texto: "Arriba ves lo que pide tu atención, de lo más urgente a lo menos." },
   { id: "pista_encargos", tema: "encargos", momento: "inicio", prioridad: 80, ancla: "encargos", texto: "Los encargos son ideas de la colonia, no órdenes. Cúmplelos cuando quieras." },
   { id: "pista_encargo_cumplido", tema: "encargos", momento: "primer_encargo_cumplido", prioridad: 40, ancla: "encargos", texto: "¡Encargo cumplido! Sale otro según lo que la colonia necesite." },
+
+  // --- Fuego y caza (fase 3) ---
+  { id: "pista_invierno_fuego", tema: "fuego", momento: "invierno_sin_hoguera", prioridad: 92, ancla: "herramienta_construir", texto: "Hace frío arriba. En 🔨 Construir, una 🔥 Hoguera calienta, cocina y aleja a las fieras." },
+  { id: "pista_hoguera", tema: "fuego", momento: "primera_hoguera", prioridad: 60, ancla: "mapa", texto: "Junto a la hoguera se cocina y se tallan herramientas de piedra, sin que lo pidas. No la pegues a hongos ni huertos." },
+  { id: "pista_sin_combustible", tema: "fuego", momento: "hoguera_sin_combustible", prioridad: 85, ancla: "almacen", texto: "Una hoguera se apagó. Excavar tierra u hongos da raíces y tallos para el fuego 🪵." },
+  { id: "pista_fiera", tema: "caza", momento: "fiera_a_la_vista", prioridad: 93, ancla: "mapa", texto: "Una fiera ronda. Le teme al fuego: lejos de una 🔥 hoguera puede herir. Tócala para cazarla." },
+  { id: "pista_caza", tema: "caza", momento: "animal_a_la_vista", prioridad: 45, ancla: "mapa", texto: "Toca un animal para cazarlo. Con «Si falta comida» los cazan solos cuando haga falta." },
+  { id: "pista_almacen", tema: "caza", momento: "almacen_nuevo", prioridad: 40, ancla: "almacen", texto: "Toca la barra de arriba para ver el almacén: cuero, hueso, herramientas y combustible." },
 
   // --- Ritmo ---
   { id: "pista_velocidad", tema: "ritmo", prioridad: 55, ancla: "boton_velocidad", si: [{ m: "dia", op: ">=", v: 1 }, { m: "casillas_excavadas", op: ">=", v: 4 }], texto: "Toca la velocidad para acelerar. ⏩ avanza hasta que pase algo." },

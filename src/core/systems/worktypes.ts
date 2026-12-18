@@ -4,6 +4,7 @@
  *  - Enterrar un cadáver (cavar su tumba) → construcción.
  *  - Recolectar hongos silvestres (automático cuando falta comida, forage.ts) → agricultura.
  *  - Cosechar y plantar (cuando existan como trabajos) → agricultura.
+ *  - Cazar (JOB_HUNT) → combate; cocinar (JOB_COOK) → cocina; tallar herramientas (JOB_CARVE) → artesanía.
  *  - Acarrear: todavía no existe.
  */
 import { SKILLS, type SkillName } from "../people/api";
@@ -14,6 +15,9 @@ export const skillIndex = (s: SkillName): number => SKILLS.indexOf(s);
 export const SKILL_MINERIA = skillIndex("mineria");
 export const SKILL_AGRICULTURA = skillIndex("agricultura");
 export const SKILL_CONSTRUCCION = skillIndex("construccion");
+export const SKILL_COCINA = skillIndex("cocina");
+export const SKILL_ARTESANIA = skillIndex("artesania");
+export const SKILL_COMBATE = skillIndex("combate");
 
 /**
  * Tipo de trabajo que no sale de una marca del mapa: enterrar el cadáver que yace en la casilla.
@@ -28,6 +32,37 @@ export const JOB_BURY = 16;
  */
 export const JOB_FORAGE = 17;
 
+/**
+ * Trabajos de la Era de la Piedra Viva (stoneage.ts; decisión 2026-12-18 "Fauna y caza, fuego y piedra tallada").
+ * Sin marca: los crea y valida su propio sistema. Ninguno coincide con Mark.
+ *  - JOB_HUNT: cazar el animal que está en la casilla (el trabajo sigue al animal). Combate. Se trabaja a distancia.
+ *  - JOB_COOK: cocinar en el puesto junto a una hoguera encendida. Cocina. Se trabaja parado en la casilla.
+ *  - JOB_CARVE: tallar una herramienta de piedra en el puesto junto a una hoguera. Artesanía. Parado en la casilla.
+ */
+export const JOB_HUNT = 18;
+export const JOB_COOK = 19;
+export const JOB_CARVE = 20;
+/** Distancia (Chebyshev, mismo nivel) desde la que se puede cazar: lanza o piedra con honda. */
+export const HUNT_RANGE = 3;
+
+/**
+ * Trabajo cuyo tiempo, fin y etiqueta define un módulo (JobBoard.custom[kind]). validateJobs no lo toca:
+ * su módulo lo valida y lo cancela.
+ */
+export interface CustomJob {
+  /** Ticks de trabajo a velocidad 100 %. */
+  ticks: number;
+  /** Termina el trabajo `id` (ya quitado del tablero) en la casilla `target`, hecho por el colono `a`. */
+  complete(id: number, target: number, a: number): void;
+  /** Etiqueta para la ficha: trabajando o caminando hacia el trabajo. */
+  label(working: boolean): string;
+}
+
+/** ¿El trabajo se hace parado sobre su casilla (entierro, cocinar, tallar)? */
+export function worksOnTile(kind: number): boolean {
+  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE;
+}
+
 /** ¿El trabajo sale de una marca del mapa (Mark.Dig o Mark.Stair) y depende de ella? */
 export function isMarkJob(kind: number): boolean {
   return kind === Mark.Dig || kind === Mark.Stair;
@@ -37,6 +72,9 @@ export function isMarkJob(kind: number): boolean {
 export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_BURY) return SKILL_CONSTRUCCION;
   if (mark === JOB_FORAGE) return SKILL_AGRICULTURA;
+  if (mark === JOB_HUNT) return SKILL_COMBATE;
+  if (mark === JOB_COOK) return SKILL_COCINA;
+  if (mark === JOB_CARVE) return SKILL_ARTESANIA;
   return SKILL_MINERIA;
 }
 
@@ -45,4 +83,4 @@ export function skillOfMark(mark: Mark | number): number {
  * para estos (decisión 2026-12-18 en docs/decisiones.md); al agregar un trabajo de otro oficio, hay que
  * sumarlo aquí y su columna aparece sola.
  */
-export const ACTIVE_SKILLS: readonly number[] = [SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION];
+export const ACTIVE_SKILLS: readonly number[] = [SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, SKILL_COCINA, SKILL_ARTESANIA, SKILL_COMBATE];

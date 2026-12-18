@@ -223,7 +223,7 @@ export class Sheet {
           h += `<li><span class="sk">${esc(s?.label ?? SKILL_LABEL[k])} <span class="fl">${fl}</span></span>${bar(lvl, 20, "#e8b04a")}<b>${lvl}</b>`;
           h += ACTIVE.has(i)
             ? `<button class="${prioClass(p)}" data-skill="${i}" aria-label="Prioridad de ${esc(SKILL_LABEL[k])}">${prioText(p)}</button></li>`
-            : `<small class="hint" style="font-size:11px;text-align:right">aún sin<br>trabajos</small></li>`;
+            : `<small class="hint" style="font-size:12px;text-align:right">aún sin<br>trabajos</small></li>`;
         });
         return h + `</ul>`;
       }

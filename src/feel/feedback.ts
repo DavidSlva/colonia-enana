@@ -69,6 +69,11 @@ export interface FeedbackEvents {
   day: { day: number; season?: number };
   dusk: object;
   season: { season: number; name?: string };
+  // Edad de piedra (fase 3): caza, heridas y fuego
+  "hunt.kill": MaybePos & { name?: string; species?: string; meat?: number };
+  injury: MaybePos & { name?: string; by?: string; grave?: boolean };
+  "hearth.lit": MaybePos;
+  "hearth.out": MaybePos;
   // Estado (solo música; sin sonido propio)
   colony: ColonyState;
 }
@@ -266,6 +271,41 @@ export const EVENTS: Specs = {
     haptic: "confirm",
     global: true,
     caption: (p) => `Llega ${p.name ?? SEASON_NAMES[p.season] ?? "otra estación"}`,
+  },
+  "hunt.kill": {
+    label: "Presa abatida",
+    sound: "hunt_kill",
+    haptic: "confirm",
+    visual: (fx, p) => {
+      if (!has(p)) return;
+      fx.burst("dust", p.x, p.y, p.z, 8, 1.6, 0.4, 0.6);
+      if (p.meat) fx.popup(`+${p.meat} comida`, p.x, p.y, p.z, "#9ccc65");
+    },
+    caption: (p) => `${who(p.name)} cazó ${p.species ? `un ${p.species}` : "una presa"}`,
+  },
+  injury: {
+    label: "Una fiera hiere a alguien",
+    sound: "injury",
+    haptic: "warning",
+    global: true,
+    shake: 0.15,
+    visual: (fx, p) => has(p) && fx.pulse(p.x, p.y, p.z, "#e57373", 0.9, 1.2),
+    caption: (p) => `${p.by ?? "Una fiera"} hirió a ${who(p.name)}`,
+  },
+  "hearth.lit": {
+    label: "Se enciende una hoguera",
+    sound: "fire_lit",
+    visual: (fx, p) => {
+      if (!has(p)) return;
+      fx.burst("sparkle", p.x, p.y, p.z, 6, 0.8, 1.2, 0.7);
+      fx.pulse(p.x, p.y, p.z, "#ffb347", 0.8, 1);
+    },
+  },
+  "hearth.out": {
+    label: "Una hoguera se apaga",
+    sound: "fire_out",
+    visual: (fx, p) => has(p) && fx.burst("smoke", p.x, p.y, p.z, 5, 0.4, 0.6, 1.2),
+    caption: () => "Una hoguera se apagó",
   },
   colony: { label: "Estado de la colonia (ánimo de la música)" },
 };

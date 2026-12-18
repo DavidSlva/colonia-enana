@@ -18,7 +18,42 @@ import { Activity, Tier } from "../agents";
 import { Tile } from "../map";
 import type { Rng } from "../rng";
 import { TICKS_PER_DAY, TICKS_PER_YEAR, dateOf, SEASONS } from "../calendar";
-import { SKILLS, SKILL_LABEL, type PeopleAPI, type PersonCard, type Reason } from "./api";
+import { SKILLS, SKILL_LABEL, type PeopleAPI, type PersonCard, type Reason, type EventCard, type KinRef, type Lineage } from "./api";
+import {
+  ADULT_AGE,
+  BIRTH_SPACING_TICKS,
+  CARD_POP_LIMIT,
+  CHILD_GROWTH,
+  CHILD_SPEED_PCT,
+  CHILD_WORK_AGE,
+  CONCEIVE_PPM_PER_DAY,
+  DETAIL_CAP,
+  DETAIL_HYSTERESIS,
+  ELDER_AGE,
+  ELDER_SPEED_PCT,
+  FOUNDER_SEX,
+  GESTATION_TICKS,
+  MOURNING_TICKS,
+  NAMES_F,
+  ROMANCE_AGE_GAP,
+  ROMANCE_MIN_AGE,
+  ROMANCE_OPINION,
+  ROMANCE_PPM,
+  ROMANCE_PPM_PER_POINT,
+  NAMES_M,
+  Sex,
+  Stage,
+  TEACH_GAP,
+  TEACH_RANGE,
+  fertility,
+  foodFactor,
+  housingFor,
+  oldAgePpmPerDay,
+  spaceFactor,
+  surnameOf,
+  uniqueName,
+} from "./life";
+import { TICKS_PER_SEASON } from "../calendar";
 import {
   ANIMALS,
   BREAKS,
@@ -138,9 +173,21 @@ const COLUMNS: readonly (readonly [string, ArrCtor, number])[] = [
   // Formato 2 (REV2-05): causa y momento de la muerte. Al cargar una partida de formato 1 quedan en 0.
   ["deathTick", Int32Array, 1], // tick de la muerte + 1 (0 = vivo o sin registrar)
   ["deathCause", Uint8Array, 1], // índice en DEATH_CAUSES
+  // Formato 3 (fase 3, vida): sexo, linaje, embarazo, luto y etapa anunciada. De formatos viejos se deducen al cargar.
+  ["sex", Uint8Array, 1], // Sex (0 mujer, 1 hombre)
+  ["mother", Int32Array, 1], // persona + 1 (0 = desconocida: fundadores)
+  ["father", Int32Array, 1], // persona + 1
+  ["gen", Uint8Array, 1], // generación (0 = fundadores)
+  ["pregUntil", Int32Array, 1], // tick del parto + 1 (0 = no está embarazada)
+  ["pregBy", Int32Array, 1], // persona + 1 del otro progenitor
+  ["nextFertile", Int32Array, 1], // tick desde el que puede volver a concebir
+  ["mournUntil", Int32Array, 1], // luto por la pareja hasta este tick
+  ["stageSeen", Uint8Array, 1], // última etapa anunciada (255 = sin anunciar todavía)
 ];
 /** Columnas que no existían en el formato 1 de guardado. */
 const FORMAT2_COLUMNS = new Set(["deathTick", "deathCause"]);
+/** Columnas que no existían en los formatos 1 y 2. */
+const FORMAT3_COLUMNS = new Set(["sex", "mother", "father", "gen", "pregUntil", "pregBy", "nextFertile", "mournUntil", "stageSeen"]);
 /**
  * Causas de muerte conocidas (el orden se guarda: agregar al final). Una causa que no está en la lista se
  * guarda como 0 y se muestra como "causas desconocidas".
@@ -148,7 +195,7 @@ const FORMAT2_COLUMNS = new Set(["deathTick", "deathCause"]);
 export const DEATH_CAUSES = ["causas desconocidas", "hambre", "sus heridas", "un accidente", "vejez", "enfermedad", "frío", "una prueba"] as const;
 
 const SAVE_MAGIC = 0x314c5050; // "PPL1"
-const SAVE_FORMAT = 2;
+const SAVE_FORMAT = 3;
 const HEADER = 24;
 
 /**
@@ -209,6 +256,23 @@ export class People implements PeopleAPI {
   relK!: Uint8Array;
   deathTick!: Int32Array;
   deathCause!: Uint8Array;
+  sex!: Uint8Array;
+  mother!: Int32Array;
+  father!: Int32Array;
+  gen!: Uint8Array;
+  pregUntil!: Int32Array;
+  pregBy!: Int32Array;
+  nextFertile!: Int32Array;
+  mournUntil!: Int32Array;
+  stageSeen!: Uint8Array;
+
+  /**
+   * Mata a un colono por una causa (lo instala registerSystems con kill de systems/needs.ts, que suelta su
+   * trabajo y abre la carta). Sin sistemas, la muerte se anota directamente.
+   */
+  killHook: ((agent: number, cause: string) => void) | null = null;
+  /** Padres y sexo del próximo recién nacido (los lee generate durante sim.spawn). */
+  private pendingBirth: { mother: number; father: number; sex: number } | null = null;
 
   /** Colono de cada persona (-1 = ninguno). Se reconstruye en cada pasada; no se guarda. */
   agentOf = new Int32Array(0);
@@ -287,9 +351,15 @@ export class People implements PeopleAPI {
     const sim = this.sim;
     const name = `persona:${p}`;
     const r = sim.stream(name);
+    if (this.pendingBirth) {
+      this.generateChild(p, r, this.pendingBirth.mother, this.pendingBirth.father, this.pendingBirth.sex);
+      sim.rngs.delete(name);
+      return;
+    }
     const tri = () => idiv(r.int(101) + r.int(101) + r.int(101), 3);
 
-    this.age0[p] = 20 + r.int(40) + r.int(40);
+    // Expedición de adultos de 20 a 74 años (media 47): pocos ancianos y parejas aún fértiles (fase 3).
+    this.age0[p] = 20 + r.int(28) + r.int(28);
     this.born[p] = sim.tick;
     this.dead[p] = 0;
 
@@ -341,6 +411,11 @@ export class People implements PeopleAPI {
     this.stress[p] = r.int(15) * 100;
     this.brk[p] = Break.None;
     this.moodV[p] = this.baseline(p);
+    // Sexo: el de su nombre de pila si se conoce (fundadores), si no al azar (después de todo lo demás,
+    // para no correr las tiradas anteriores).
+    const known = FOUNDER_SEX[(sim.names[p] ?? "").split(" ")[0]];
+    this.sex[p] = known ?? r.int(2);
+    this.stageSeen[p] = this.stageOf(p);
     // El flujo de generación ya no se necesita: se borra para no engordar las partidas.
     sim.rngs.delete(name);
   }
@@ -394,7 +469,10 @@ export class People implements PeopleAPI {
     }
     if (ids.length >= 4 && r.int(100) < 60) {
       const a = ids[r.int(ids.length)];
-      const b = ids[r.int(ids.length)];
+      let bi = r.int(ids.length);
+      // Pareja de distinto sexo si la hay (sin tiradas extra): se busca la siguiente en orden.
+      for (let k = 0; k < ids.length && this.sex[ids[bi]] === this.sex[a]; k++) bi = (bi + 1) % ids.length;
+      const b = ids[bi];
       if (a !== b && this.relIndex(a, b) < 0) {
         this.setRelation(a, b, RelKind.Pareja, 60 + r.int(31));
         this.setRelation(b, a, RelKind.Pareja, 60 + r.int(31));
@@ -473,7 +551,10 @@ export class People implements PeopleAPI {
     if (!this.valid(id)) return 100;
     const b = this.brk[id];
     if (b !== Break.None && b !== Break.Creativo) return 50;
-    const v = clamp(75 + this.skillLevel(id, skill) * 6 + idiv(this.moodV[id], 5), 50, 200);
+    let v = clamp(75 + this.skillLevel(id, skill) * 6 + idiv(this.moodV[id], 5), 50, 200);
+    // Niños que ayudan y ancianos trabajan más lento (fase 3).
+    const stage = this.stageOf(id);
+    if (stage !== Stage.Adulto) v = Math.max(30, idiv(v * (stage === Stage.Nino ? CHILD_SPEED_PCT : ELDER_SPEED_PCT), 100));
     // Ánimo creativo (inspiración): trabaja un INSPIRED_SPEED_PCT % más rápido en cualquier oficio.
     return b === Break.Creativo ? idiv(v * (100 + INSPIRED_SPEED_PCT), 100) : v;
   }
@@ -809,11 +890,18 @@ export class People implements PeopleAPI {
     const sim = this.sim;
     let griever = -1;
     let griefV = 0;
+    // Una muerte de vejez pesa menos a parientes y amigos (no a la pareja ni a los padres).
+    const oldAge = DEATH_CAUSES[this.deathCause[p]] === "vejez" && this.deathTick[p] > 0;
     for (let q = 0; q < this.count; q++) {
       if (q === p || this.dead[q] || this.agentOf[q] < 0) continue;
       const kind = this.relationKind(q, p);
+      const parentOf = this.mother[p] === q + 1 || this.father[p] === q + 1;
       let t: ThoughtId = "murio_colono";
-      if (kind === RelKind.Pareja) t = "murio_pareja";
+      if (parentOf) t = "murio_hijo";
+      else if (kind === RelKind.Pareja) {
+        t = "murio_pareja";
+        this.mournUntil[q] = sim.tick + MOURNING_TICKS; // luto: un año sin nueva pareja
+      } else if (oldAge && (kind === RelKind.Familia || kind === RelKind.Amistad)) t = "murio_anciano";
       else if (kind === RelKind.Familia) t = "murio_familiar";
       else if (kind === RelKind.Amistad) t = "murio_amigo";
       else if (kind === RelKind.Rencor) t = "murio_rival";
@@ -828,7 +916,14 @@ export class People implements PeopleAPI {
     }
     if (griever >= 0 && griefV >= 14) {
       const kind = this.relationKind(griever, p);
-      const what = kind === RelKind.Pareja ? "a su pareja" : kind === RelKind.Familia ? "a alguien de su sangre" : "a su amigo";
+      const what =
+        this.mother[p] === griever + 1 || this.father[p] === griever + 1
+          ? "a su hijo"
+          : kind === RelKind.Pareja
+            ? "a su pareja"
+            : kind === RelKind.Familia
+              ? "a alguien de su sangre"
+              : "a su amigo";
       sim.say(`${sim.names[griever]} llora ${what}, ${sim.names[p]}.`);
     }
   }
@@ -1100,14 +1195,28 @@ export class People implements PeopleAPI {
   private maybeCouple(p: number, q: number, r: Rng): void {
     if (this.relationKind(p, q) !== RelKind.Amistad || this.relationKind(q, p) !== RelKind.Amistad) return;
     if (this.opinion(p, q) < 60 || this.opinion(q, p) < 60) return;
-    if (this.countKind(p, RelKind.Pareja) || this.countKind(q, RelKind.Pareja)) return;
+    if (this.livingPartner(p) >= 0 || this.livingPartner(q) >= 0) return;
+    // Luto por la pareja muerta, y nada de parejas entre padres e hijos o hermanos.
+    const tick = this.sim.tick;
+    if (this.mournUntil[p] > tick || this.mournUntil[q] > tick || this.isKin(p, q)) return;
     if (this.ageOf(p) < 25 || this.ageOf(q) < 25 || r.int(100) >= 8) return;
+    this.formCouple(p, q);
+  }
+
+  /** p y q pasan a ser pareja (charla o cortejo). Con colonia grande, solo el registro. */
+  private formCouple(p: number, q: number): void {
+    // La relación vieja con una pareja muerta queda como familia (sigue en la ficha como difunto).
+    for (const x of [p, q]) {
+      const old = this.deadPartnerSlot(x);
+      if (old >= 0) this.relK[old] = RelKind.Familia;
+    }
     this.relK[this.relIndex(p, q)] = RelKind.Pareja;
     this.relK[this.relIndex(q, p)] = RelKind.Pareja;
     this.thought(p, "pareja_nueva", q);
     this.thought(q, "pareja_nueva", p);
     const sim = this.sim;
-    sim.addCard({ title: "Nueva pareja", text: `${sim.names[p]} y ${sim.names[q]} se buscan a todas horas. Ahora son pareja.`, options: [], personId: p, gravity: "buena" });
+    if (sim.agents.alive <= CARD_POP_LIMIT)
+      sim.addCard({ title: "Nueva pareja", text: `${sim.names[p]} y ${sim.names[q]} se buscan a todas horas. Ahora son pareja.`, options: [], personId: p, gravity: "buena" });
     sim.say(`${sim.names[p]} y ${sim.names[q]} son pareja.`);
     for (const x of [p, q]) if (GOALS[this.goal[x]].check === "pareja") this.completeGoal(x);
   }
@@ -1215,11 +1324,579 @@ export class People implements PeopleAPI {
   }
 
   // ===========================================================================================
+  // Vida: etapas, embarazo, nacimientos, vejez, crianza y linaje (fase 3, people/life.ts)
+  // ===========================================================================================
+
+  /** Etapa de la vida según la edad. */
+  stageOf(p: number): Stage {
+    const age = this.ageOf(p);
+    return age < ADULT_AGE ? Stage.Nino : age >= ELDER_AGE ? Stage.Anciano : Stage.Adulto;
+  }
+
+  lifeStage(id: number): number {
+    return this.valid(id) ? this.stageOf(id) : Stage.Adulto;
+  }
+
+  /** Los niños pequeños no trabajan; desde CHILD_WORK_AGE ayudan a recolectar y cultivar. */
+  canWork(id: number, skill: number): boolean {
+    if (!this.valid(id)) return true;
+    const age = this.ageOf(id);
+    if (age >= ADULT_AGE) return true;
+    return age >= CHILD_WORK_AGE && skill === SKILL_FARM;
+  }
+
+  /** Pareja viva (persona) o -1. */
+  livingPartner(p: number): number {
+    const base = p * MAX_RELATIONS;
+    for (let k = 0; k < MAX_RELATIONS; k++) {
+      const i = base + k;
+      if (this.relO[i] !== 0 && this.relK[i] === RelKind.Pareja && !this.dead[this.relO[i] - 1]) return this.relO[i] - 1;
+    }
+    return -1;
+  }
+
+  private deadPartnerSlot(p: number): number {
+    const base = p * MAX_RELATIONS;
+    for (let k = 0; k < MAX_RELATIONS; k++) {
+      const i = base + k;
+      if (this.relO[i] !== 0 && this.relK[i] === RelKind.Pareja && this.dead[this.relO[i] - 1]) return i;
+    }
+    return -1;
+  }
+
+  /** ¿Son padre/madre e hijo, o hermanos (comparten un progenitor)? */
+  isKin(p: number, q: number): boolean {
+    const mp = this.mother[p], fp = this.father[p], mq = this.mother[q], fq = this.father[q];
+    if (mp === q + 1 || fp === q + 1 || mq === p + 1 || fq === p + 1) return true;
+    return (mp !== 0 && (mp === mq || mp === fq)) || (fp !== 0 && (fp === mq || fp === fq));
+  }
+
+  /** Hijos (personas) en orden de id. */
+  childrenOf(p: number): number[] {
+    const out: number[] = [];
+    for (let q = 0; q < this.count; q++) if (this.mother[q] === p + 1 || this.father[q] === p + 1) out.push(q);
+    return out;
+  }
+
+  lineage(id: number): Lineage {
+    if (!this.valid(id)) return { mother: -1, father: -1, children: [], generation: 0 };
+    return { mother: this.mother[id] - 1, father: this.father[id] - 1, children: this.childrenOf(id), generation: this.gen[id] };
+  }
+
+  /** Persona viva con colono (cualquier nivel de detalle), o -1. */
+  private livingAgent(p: number): number {
+    const a = this.agentOf[p];
+    if (a < 0 || this.dead[p]) return -1;
+    const ag = this.sim.agents;
+    return ag.tier[a] !== Tier.Free && ag.activity[a] !== Activity.Dead ? a : -1;
+  }
+
+  /** Colono que cuida al niño: madre, padre o el pariente adulto vivo de mayor opinión. -1 si no hay. */
+  guardianAgent(id: number): number {
+    if (!this.valid(id) || this.stageOf(id) !== Stage.Nino) return -1;
+    for (const par of [this.mother[id] - 1, this.father[id] - 1]) {
+      if (par >= 0) {
+        const a = this.livingAgent(par);
+        if (a >= 0 && this.sim.agents.tier[a] === Tier.Detailed) return a;
+      }
+    }
+    let best = -1;
+    let bv = -1000;
+    const base = id * MAX_RELATIONS;
+    for (let k = 0; k < MAX_RELATIONS; k++) {
+      const i = base + k;
+      if (this.relO[i] === 0 || this.relK[i] !== RelKind.Familia) continue;
+      const o = this.relO[i] - 1;
+      const a = this.livingAgent(o);
+      if (a < 0 || this.sim.agents.tier[a] !== Tier.Detailed || this.ageOf(o) < ADULT_AGE) continue;
+      if (this.relOp[i] > bv) {
+        bv = this.relOp[i];
+        best = a;
+      }
+    }
+    return best;
+  }
+
+  /** Lugar excavado bajo tierra (casillas caminables con z ≥ 1). */
+  private dugSpace(): number {
+    const m = this.sim.map;
+    let n = 0;
+    for (let i = m.w * m.h; i < m.size; i++) if (m.walkable(i)) n++;
+    return n;
+  }
+
+  /**
+   * Estado del crecimiento de la colonia para la interfaz y las pruebas: vivos, cupo por lugar, factores de
+   * comida y lugar (%) y la causa principal si no nacen niños.
+   */
+  growthStatus(): { alive: number; housing: number; food: number; space: number; reason: string | null } {
+    const alive = this.sim.agents.alive;
+    const housing = housingFor(this.dugSpace());
+    const food = foodFactor(this.sim.stock.food, alive);
+    const space = spaceFactor(alive, housing);
+    const reason =
+      food === 0
+        ? "Con tan poca comida guardada, ninguna pareja busca tener hijos."
+        : space === 0
+          ? "No queda lugar para más familias: hay que excavar más salas."
+          : null;
+    return { alive, housing, food, space, reason };
+  }
+
+  /**
+   * Pasada de vida (una vez por día): vejez, cambios de etapa, partos, embarazos nuevos y subida de N1 a N0.
+   * Azar solo de sim.stream("personas:vida"), en orden de id.
+   */
+  runLife(): void {
+    this.sync();
+    const sim = this.sim;
+    const ag = sim.agents;
+    const tick = sim.tick;
+    const r = sim.stream("personas:vida");
+
+    // 1. Vejez y etapas.
+    for (let p = 0; p < this.count; p++) {
+      const a = this.livingAgent(p);
+      if (a < 0) continue;
+      const age = this.ageOf(p);
+      const ppm = oldAgePpmPerDay(age);
+      if (ppm > 0 && r.int(1_000_000) < ppm) {
+        this.dieOfAge(p, a);
+        continue;
+      }
+      const st = this.stageOf(p);
+      const seen = this.stageSeen[p];
+      if (seen !== st) {
+        this.stageSeen[p] = st;
+        if (seen !== 255) this.announceStage(p, st);
+      }
+    }
+
+    // 2. Partos (también si el otro progenitor ya murió).
+    for (let p = 0; p < this.count; p++) {
+      if (this.pregUntil[p] === 0 || tick + 1 < this.pregUntil[p]) continue;
+      const a = this.livingAgent(p);
+      const by = this.pregBy[p] - 1;
+      this.pregUntil[p] = 0;
+      this.pregBy[p] = 0;
+      if (a < 0) continue;
+      this.nextFertile[p] = tick + BIRTH_SPACING_TICKS;
+      this.giveBirth(p, by, a, r);
+    }
+
+    // 3. Cortejo: adultos sin pareja que se aprecian mutuamente pueden formar una (además de las charlas).
+    this.courtship(r);
+
+    // 4. Embarazos nuevos: parejas vivas de distinto sexo, frenadas por la comida y el lugar.
+    const g = this.growthStatus();
+    let blocked = 0;
+    for (let w = 0; w < this.count; w++) {
+      if (this.sex[w] !== Sex.Mujer || this.pregUntil[w] !== 0 || tick < this.nextFertile[w]) continue;
+      if (this.livingAgent(w) < 0) continue;
+      const h = this.livingPartner(w);
+      if (h < 0 || this.sex[h] !== Sex.Hombre || this.livingAgent(h) < 0) continue;
+      const fert = idiv(fertility(this.ageOf(w), Sex.Mujer) * fertility(this.ageOf(h), Sex.Hombre), 100);
+      if (fert === 0) continue;
+      if (g.food === 0 || g.space === 0) {
+        blocked++;
+        continue;
+      }
+      if (this.inBreak(w) || this.inBreak(h)) continue;
+      // Deseo de hijos: el valor "familia" de los dos (50..150 %).
+      const desire = clamp(100 + this.value[w * NUM_VALUES + V.familia] + this.value[h * NUM_VALUES + V.familia], 50, 150);
+      let ppm = idiv(CONCEIVE_PPM_PER_DAY * fert, 100);
+      ppm = idiv(ppm * desire, 100);
+      ppm = idiv(ppm * g.food, 100);
+      ppm = idiv(ppm * g.space, 100);
+      if (r.int(1_000_000) >= ppm) continue;
+      this.pregUntil[w] = tick + GESTATION_TICKS + 1;
+      this.pregBy[w] = h + 1;
+      this.thought(w, "espera_hijo", h);
+      this.thought(h, "espera_hijo", w);
+      sim.say(`${sim.names[w]} espera un hijo de ${sim.names[h]}.`);
+    }
+    // La causa se ve: una vez por estación, si hay parejas que no buscan hijos por comida o lugar.
+    if (blocked > 0 && g.reason && tick % TICKS_PER_SEASON < TICKS_PER_DAY) sim.say(g.reason);
+
+    // 5. Nivel de detalle: si sobra lugar en N0, los N1 vivos suben (en orden de colono).
+    let n0 = 0;
+    for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) n0++;
+    if (n0 < DETAIL_CAP - DETAIL_HYSTERESIS)
+      for (let a = 0; a < ag.count && n0 < DETAIL_CAP - DETAIL_HYSTERESIS; a++)
+        if (ag.tier[a] === Tier.Simple && ag.activity[a] !== Activity.Dead) {
+          ag.tier[a] = Tier.Detailed;
+          n0++;
+        }
+  }
+
+  /** ¿Puede cortejar? Adulto en edad (ROMANCE_MIN_AGE+), vivo, sin pareja viva y sin luto. */
+  private single(p: number): boolean {
+    return this.livingAgent(p) >= 0 && this.ageOf(p) >= ROMANCE_MIN_AGE && this.mournUntil[p] <= this.sim.tick && this.livingPartner(p) < 0;
+  }
+
+  /**
+   * Cortejo diario (como el romance de RimWorld, pero sin pantalla aparte): cada hombre sin pareja mira a las
+   * mujeres sin pareja a las que aprecia (opinión mutua ≥ ROMANCE_OPINION, edades a ≤ ROMANCE_AGE_GAP años, sin
+   * parentesco). La probabilidad crece con el aprecio. A lo sumo una pareja nueva por persona y día.
+   */
+  private courtship(r: Rng): void {
+    for (let h = 0; h < this.count; h++) {
+      if (this.sex[h] !== Sex.Hombre || !this.single(h)) continue;
+      const base = h * MAX_RELATIONS;
+      const ah = this.ageOf(h);
+      for (let k = 0; k < MAX_RELATIONS; k++) {
+        const i = base + k;
+        if (this.relO[i] === 0) continue;
+        const w = this.relO[i] - 1;
+        if (this.sex[w] !== Sex.Mujer || this.relOp[i] < ROMANCE_OPINION) continue;
+        const back = this.opinion(w, h);
+        if (back < ROMANCE_OPINION || this.relIndex(w, h) < 0 || !this.single(w) || this.isKin(h, w)) continue;
+        if (Math.abs(this.ageOf(w) - ah) > ROMANCE_AGE_GAP) continue;
+        const avg = idiv(this.relOp[i] + back, 2);
+        if (r.int(1_000_000) >= ROMANCE_PPM + (avg - ROMANCE_OPINION) * ROMANCE_PPM_PER_POINT) continue;
+        this.formCouple(h, w);
+        break;
+      }
+    }
+  }
+
+  private announceStage(p: number, st: Stage): void {
+    const sim = this.sim;
+    const fem = this.sex[p] === Sex.Mujer;
+    if (st === Stage.Adulto) {
+      this.thought(p, "se_hizo_adulto");
+      sim.say(`${sim.names[p]} ya es ${fem ? "una adulta" : "un adulto"}: puede trabajar en cualquier oficio.`);
+    } else if (st === Stage.Anciano) sim.say(`${sim.names[p]} entra en la vejez: trabaja más despacio y enseña mejor.`);
+  }
+
+  /** Muerte de vejez: por kill (sistemas) si está instalado; si no, se anota aquí. */
+  private dieOfAge(p: number, a: number): void {
+    if (this.killHook) {
+      this.killHook(a, "vejez");
+      return;
+    }
+    const sim = this.sim;
+    const ag = sim.agents;
+    ag.activity[a] = Activity.Dead;
+    ag.alive--;
+    sim.say(`${sim.names[p]} murió de vejez.`);
+    const mourners = this.recordDeath(p, "vejez");
+    const card = this.deathCard(p, "vejez", mourners);
+    if (card) sim.addCard(card);
+  }
+
+  /** Carta de muerte: la de vejez es neutra y cuenta la descendencia; con colonia grande, sin carta. */
+  deathCard(id: number, cause: string, mourners: string[]): Omit<EventCard, "id" | "tick"> | null | false {
+    if (!this.valid(id) || cause !== "vejez") return null;
+    const sim = this.sim;
+    if (sim.agents.alive > CARD_POP_LIMIT) return false;
+    const name = sim.names[id] ?? "Alguien";
+    const kids = this.childrenOf(id);
+    let grand = 0;
+    for (const k of kids) grand += this.childrenOf(k).length;
+    const age = this.ageOf(id);
+    const desc =
+      kids.length === 0
+        ? "No deja hijos."
+        : `Deja ${kids.length} ${kids.length === 1 ? "hijo" : "hijos"}${grand > 0 ? ` y ${grand} ${grand === 1 ? "nieto" : "nietos"}` : ""}.`;
+    const who = mourners.length === 0 ? "" : ` Lo despiden ${mourners.length <= 3 ? mourners.join(", ") : `${mourners.slice(0, 3).join(", ")} y otros`}.`;
+    return {
+      title: `${name} murió de viejo`,
+      text: `${name} se apagó en paz a los ${age} años. ${desc}${who}`,
+      options: [],
+      personId: id,
+      gravity: "neutra",
+      cause: `Murió de vejez a los ${age} años.`,
+    };
+  }
+
+  /** Parto: nace un colono junto a la madre, con nombre propio, lazos de familia y carta. */
+  private giveBirth(m: number, f: number, ma: number, r: Rng): void {
+    const sim = this.sim;
+    const ag = sim.agents;
+    const sex = r.int(2);
+    // Apellido: las hijas el de la madre, los hijos el del padre (si no se conoce, el de la madre).
+    const surname = surnameOf(sim.names[sex === Sex.Mujer || f < 0 ? m : f] ?? "");
+    const list = sex === Sex.Mujer ? NAMES_F : NAMES_M;
+    const name = uniqueName(list, r.int(list.length), surname, new Set(sim.names));
+    let n0 = 0;
+    for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) n0++;
+    this.pendingBirth = { mother: m, father: f, sex };
+    let a: number;
+    try {
+      a = sim.spawn(ag.pos[ma], n0 >= DETAIL_CAP ? Tier.Simple : Tier.Detailed, name);
+    } finally {
+      this.pendingBirth = null;
+    }
+    const c = ag.nameId[a];
+    this.agentOf[c] = a;
+    // Lazos: padres e hijo, y hermanos vivos.
+    for (const par of [m, f]) {
+      if (par < 0) continue;
+      this.setRelation(c, par, RelKind.Familia, 70);
+      this.setRelation(par, c, RelKind.Familia, 90);
+    }
+    for (let q = 0; q < this.count; q++) {
+      if (q === c || this.dead[q] || !this.isKin(c, q) || q === m || q === f) continue;
+      this.setRelation(c, q, RelKind.Familia, 40);
+      this.setRelation(q, c, RelKind.Familia, 40);
+    }
+    // Alegría: padres, abuelos y, un poco, toda la colonia.
+    const grand = new Set<number>();
+    for (const par of [m, f]) if (par >= 0) for (const gp of [this.mother[par] - 1, this.father[par] - 1]) if (gp >= 0) grand.add(gp);
+    for (let q = 0; q < this.count; q++) {
+      if (q === c || this.dead[q] || this.livingAgent(q) < 0) continue;
+      if (q === m || q === f) this.thought(q, "nacio_hijo", c);
+      else if (grand.has(q)) this.thought(q, "nacio_nieto", c);
+      else this.thought(q, "nacio_en_colonia");
+    }
+    const fem = sex === Sex.Mujer;
+    const parents = f >= 0 ? `${sim.names[m]} y ${sim.names[f]}` : `${sim.names[m]}`;
+    const d = dateOf(sim.tick);
+    const inh = this.inheritedOf(c);
+    sim.say(`Nació ${name}, ${fem ? "hija" : "hijo"} de ${parents}.`);
+    // Para la pantalla (sonido, destello): no cambia la simulación.
+    sim.emit({ type: "birth", agent: a, person: c, mother: m, father: f, gen: this.gen[c] });
+    if (ag.alive <= CARD_POP_LIMIT)
+      sim.addCard({
+        title: `Nació ${name}`,
+        text:
+          `${name}, ${fem ? "hija" : "hijo"} de ${parents}, nació el día ${d.day} de ${SEASONS[d.season]}. ` +
+          (inh.length ? `Tiene ${lowerFirst(inh[0], sim.names)}. ` : "") +
+          `Es la generación ${this.gen[c]} del clan.`,
+        options: [],
+        personId: c,
+        gravity: "buena",
+        cause: `Nació de ${parents}.`,
+      });
+  }
+
+  /** Datos de un recién nacido: rasgos y valores heredados con mutación, gustos y pasiones de sus padres. */
+  private generateChild(p: number, r: Rng, m: number, f: number, sex: number): void {
+    const tick = this.sim.tick;
+    const tri = () => idiv(r.int(101) + r.int(101) + r.int(101), 3);
+    const fa = f >= 0 ? f : m;
+    this.age0[p] = 0;
+    this.born[p] = tick;
+    this.dead[p] = 0;
+    this.sex[p] = sex;
+    this.mother[p] = m + 1;
+    this.father[p] = f + 1;
+    this.gen[p] = Math.min(255, Math.max(this.gen[m], this.gen[fa]) + 1);
+
+    // Rasgos: 60 % la media de los padres, 40 % propio; a veces (1 de 10) uno muta del todo, y la mitad de los
+    // niños trae una seña extrema propia.
+    const fb = p * NUM_FACETS;
+    for (let k = 0; k < NUM_FACETS; k++) {
+      const avg = idiv(this.facet[m * NUM_FACETS + k] + this.facet[fa * NUM_FACETS + k], 2);
+      this.facet[fb + k] = r.int(10) === 0 ? tri() : clamp(idiv(avg * 6 + tri() * 4, 10), 0, 100);
+    }
+    if (r.int(2) === 0) {
+      const k = r.int(NUM_FACETS);
+      this.facet[fb + k] = r.int(2) ? 80 + r.int(18) : 3 + r.int(18);
+    }
+
+    // Valores: los de casa (media de los padres) con poco ruido; 1 de 5 trae una convicción propia.
+    const vb = p * NUM_VALUES;
+    for (let v = 0; v < NUM_VALUES; v++) {
+      const avg = idiv(this.value[m * NUM_VALUES + v] + this.value[fa * NUM_VALUES + v], 2);
+      this.value[vb + v] = clamp(avg + r.int(17) - 8, -50, 50);
+    }
+    if (r.int(5) === 0) {
+      const own = r.int(NUM_VALUES);
+      this.value[vb + own] = clamp(this.value[vb + own] + (r.int(2) ? 30 : -30), -50, 50);
+    }
+
+    // Gustos: cada uno, la mitad de las veces, el de un progenitor.
+    for (let k = 0; k < 4; k++) {
+      const from = r.int(2) ? m : fa;
+      const n = k === 0 ? MATERIALS.length : k === 1 ? FOODS.length : k === 2 ? COLORS.length : ANIMALS.length;
+      this.like[p * 4 + k] = r.int(2) ? this.like[from * 4 + k] : r.int(n);
+    }
+    // Miedo: a veces se aprende en casa; si no, depende de su valentía.
+    const parentFear = this.fear[m] !== NO_FEAR ? this.fear[m] : this.fear[fa];
+    const brave = this.facet[fb + F.valentia];
+    if (parentFear !== NO_FEAR && r.int(100) < 30) this.fear[p] = parentFear;
+    else this.fear[p] = r.int(100) < idiv(110 - brave, 2) ? r.int(FEARS.length) : NO_FEAR;
+
+    // Pasiones: cada pasión de un padre pasa con 40 %; si no queda ninguna mayor, nace una propia.
+    const sb = p * NUM_SKILLS;
+    let major = false;
+    for (let s = 0; s < NUM_SKILLS; s++) {
+      const inh = Math.max(this.passion[m * NUM_SKILLS + s], this.passion[fa * NUM_SKILLS + s]);
+      this.passion[sb + s] = inh > 0 && r.int(100) < 40 ? (r.int(100) < 40 ? inh : 1) : 0;
+      if (this.passion[sb + s] === 2) major = true;
+      this.skill[sb + s] = 0;
+      this.xp[sb + s] = 0;
+      this.used[sb + s] = tick;
+    }
+    if (!major) this.passion[sb + r.int(NUM_SKILLS)] = 2;
+
+    this.goal[p] = this.pickGoal(p, r, null);
+    this.goalDone[p] = 0;
+    this.computeNeedRates(p);
+    const nb = p * NUM_NEEDS;
+    for (let n = 0; n < NUM_NEEDS; n++) this.need[nb + n] = 800;
+    this.stress[p] = 0;
+    this.brk[p] = Break.None;
+    this.moodV[p] = this.baseline(p);
+    this.stageSeen[p] = Stage.Nino;
+  }
+
+  /** Frases de lo heredado: rasgos extremos que comparte con un progenitor del mismo lado. */
+  inheritedOf(p: number): string[] {
+    const out: string[] = [];
+    const fb = p * NUM_FACETS;
+    for (const [par, who] of [
+      [this.mother[p] - 1, "su madre"],
+      [this.father[p] - 1, "su padre"],
+    ] as const) {
+      if (par < 0 || out.length >= 3) continue;
+      let best = -1;
+      let bd = 0;
+      for (let k = 0; k < NUM_FACETS; k++) {
+        const c = this.facet[fb + k];
+        const q = this.facet[par * NUM_FACETS + k];
+        const side = c >= TRAIT_HIGH && q >= TRAIT_HIGH ? 1 : c <= TRAIT_LOW && q <= TRAIT_LOW ? -1 : 0;
+        if (side !== 0 && Math.abs(c - 50) > bd) {
+          bd = Math.abs(c - 50);
+          best = k;
+        }
+      }
+      if (best >= 0) {
+        const lbl = this.facet[fb + best] >= TRAIT_HIGH ? FACETS[best].high : FACETS[best].low;
+        out.push(`El carácter ${lbl.toLowerCase()} de ${who}, ${this.sim.names[par] ?? "?"}`);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Crianza (cada TEACH_PERIOD ticks): cada niño aprende los oficios de los adultos cercanos (mismo nivel,
+   * ≤ TEACH_RANGE), hasta un nivel menos que su maestro; si no hay nadie cerca, aprende a medias de sus padres.
+   * Los ancianos enseñan la mitad más. De vez en cuando, un valor del niño se acerca al de quien lo cría.
+   */
+  runTeach(): void {
+    const sim = this.sim;
+    const ag = sim.agents;
+    const m = sim.map;
+    const plane = m.w * m.h;
+    const r = sim.stream("personas:vida");
+    const near: number[] = this.teachBuf;
+    for (let c = 0; c < this.count; c++) {
+      const a = this.alive(c);
+      if (a < 0 || this.ageOf(c) >= ADULT_AGE) continue;
+      const pos = ag.pos[a];
+      const z = (pos / plane) | 0;
+      const x = pos % m.w;
+      const y = ((pos / m.w) | 0) % m.h;
+      near.length = 0;
+      for (let q = 0; q < this.count; q++) {
+        if (q === c) continue;
+        const b = this.alive(q);
+        if (b < 0 || ag.activity[b] === Activity.Sleeping) continue;
+        const qp = ag.pos[b];
+        if (((qp / plane) | 0) !== z) continue;
+        if (Math.abs((qp % m.w) - x) > TEACH_RANGE || Math.abs((((qp / m.w) | 0) % m.h) - y) > TEACH_RANGE) continue;
+        if (this.ageOf(q) >= ADULT_AGE) near.push(q);
+      }
+      const home = near.length === 0;
+      if (home) for (const par of [this.mother[c] - 1, this.father[c] - 1]) if (par >= 0 && this.livingAgent(par) >= 0) near.push(par);
+      if (near.length === 0) continue;
+      let mainTeacher = -1;
+      let mainGain = 0;
+      for (let s = 0; s < NUM_SKILLS; s++) {
+        let best = -1;
+        let bl = 0;
+        for (const q of near) {
+          const l = this.skill[q * NUM_SKILLS + s];
+          if (l > bl) {
+            bl = l;
+            best = q;
+          }
+        }
+        if (best < 0 || this.skill[c * NUM_SKILLS + s] >= bl - TEACH_GAP) continue;
+        let gain = 1 + idiv(bl, 4);
+        if (this.stageOf(best) === Stage.Anciano) gain = idiv(gain * 3, 2);
+        if (home) gain = Math.max(1, idiv(gain, 2));
+        this.addXp(c, s, gain);
+        if (gain > mainGain) {
+          mainGain = gain;
+          mainTeacher = best;
+        }
+      }
+      if (mainTeacher >= 0 && !home && r.int(10) === 0) this.thought(mainTeacher, "enseno", c);
+      // Los valores de casa: uno se acerca un punto al de quien lo cría.
+      if (r.int(10) === 0) {
+        const t = near[0];
+        const v = r.int(NUM_VALUES);
+        const cv = this.value[c * NUM_VALUES + v];
+        const tv = this.value[t * NUM_VALUES + v];
+        if (cv !== tv) this.value[c * NUM_VALUES + v] = cv + (tv > cv ? 1 : -1);
+      }
+    }
+  }
+  private teachBuf: number[] = [];
+
+  /** Partes de la ficha de la fase 3: sexo, etapa, linaje, embarazo y herencia. */
+  private lifeCard(p: number): Pick<PersonCard, "sex" | "stage" | "lineage" | "pregnancy" | "inherited"> {
+    const sim = this.sim;
+    const fem = this.sex[p] === Sex.Mujer;
+    const st = this.stageOf(p);
+    const age = this.ageOf(p);
+    const stage: NonNullable<PersonCard["stage"]> =
+      st === Stage.Nino
+        ? {
+            id: "niño",
+            label: fem ? "Niña" : "Niño",
+            text:
+              age < CHILD_WORK_AGE
+                ? "Juega y aprende de los adultos que tiene cerca; todavía no trabaja."
+                : "Aprende de los adultos que tiene cerca y ayuda a recolectar y cultivar, más despacio.",
+          }
+        : st === Stage.Anciano
+          ? { id: "anciano", label: fem ? "Anciana" : "Anciano", text: "Trabaja más despacio y enseña mejor a los niños." }
+          : { id: "adulto", label: fem ? "Adulta" : "Adulto", text: "Puede trabajar en cualquier oficio." };
+    const kin = (q: number): KinRef | null => (q < 0 ? null : { id: q, name: sim.names[q] ?? "?", dead: this.dead[q] === 1 });
+    const mother = kin(this.mother[p] - 1);
+    const father = kin(this.father[p] - 1);
+    const children = this.childrenOf(p).map((q) => kin(q)!);
+    const parts: string[] = [];
+    if (mother || father) parts.push(`${fem ? "Hija" : "Hijo"} de ${[mother, father].filter((x) => x).map((x) => x!.name).join(" y ")}.`);
+    else parts.push(fem ? "Fundadora del clan." : "Fundador del clan.");
+    if (children.length) parts.push(`Tiene ${children.length} ${children.length === 1 ? "hijo" : "hijos"}.`);
+    const out: Pick<PersonCard, "sex" | "stage" | "lineage" | "pregnancy" | "inherited"> = {
+      sex: fem ? "mujer" : "hombre",
+      stage,
+      lineage: { mother, father, children, generation: this.gen[p], text: parts.join(" ") },
+    };
+    if (this.pregUntil[p] > 0 && !this.dead[p]) {
+      const due = this.pregUntil[p] - 1;
+      const d = dateOf(due);
+      const by = sim.names[this.pregBy[p] - 1] ?? "?";
+      out.pregnancy = { father: by, dueTick: due, text: `Espera un hijo de ${by} para el día ${d.day} de ${SEASONS[d.season]}.` };
+    }
+    const inh = this.inheritedOf(p);
+    if (inh.length) out.inherited = inh;
+    return out;
+  }
+
+  // ===========================================================================================
   // Ficha
   // ===========================================================================================
 
+  /**
+   * Edad en años. Para quien nació en la colonia (edad inicial 0), la niñez corre CHILD_GROWTH veces más
+   * rápido que el calendario hasta ADULT_AGE; después, un año por año del calendario (people/life.ts).
+   */
   ageOf(p: number): number {
-    return this.age0[p] + Math.floor((this.sim.tick - this.born[p]) / TICKS_PER_YEAR);
+    const end = this.deathTick[p] > 0 ? this.deathTick[p] - 1 : this.sim.tick;
+    const t = Math.max(0, end - this.born[p]);
+    if (this.age0[p] >= ADULT_AGE) return this.age0[p] + Math.floor(t / TICKS_PER_YEAR);
+    const fast = this.age0[p] + Math.floor((t * CHILD_GROWTH) / TICKS_PER_YEAR);
+    if (fast < ADULT_AGE) return fast;
+    const used = Math.ceil(((ADULT_AGE - this.age0[p]) * TICKS_PER_YEAR) / CHILD_GROWTH);
+    return ADULT_AGE + Math.floor(Math.max(0, t - used) / TICKS_PER_YEAR);
   }
 
   /**
@@ -1335,6 +2012,7 @@ export class People implements PeopleAPI {
       memories,
       lifeGoal: GOALS[this.goal[p]].label + (this.goalDone[p] ? " (cumplida)" : ""),
       ...(this.deathTick[p] > 0 ? { death: this.deathInfo(p) } : {}),
+      ...this.lifeCard(p),
     };
   }
 
@@ -1345,7 +2023,7 @@ export class People implements PeopleAPI {
   /**
    * Formato PPL1 (cabecera little-endian; las columnas se copian con el orden de bytes de la
    * plataforma, little-endian en todos los teléfonos y PC actuales):
-   *   u32 magia "PPL1" · u32 formato (2; el 1 se sigue leyendo, sin las columnas de muerte) · u32 count · i8[12] cultura (10 + relleno)
+   *   u32 magia "PPL1" · u32 formato (3; el 2 se lee sin las columnas de vida y el 1 además sin las de muerte) · u32 count · i8[12] cultura (10 + relleno)
    *   por cada columna de COLUMNS, en orden: u32 bytes · datos (count × paso × tamaño) · relleno a 4
    * El azar ("personas") vive en sim.rngs y lo guarda save.ts. agentOf y la rejilla se reconstruyen.
    */
@@ -1377,7 +2055,7 @@ export class People implements PeopleAPI {
     const dv = new DataView(buf);
     if (buf.byteLength < HEADER || dv.getUint32(0, true) !== SAVE_MAGIC) throw new Error("Datos de personas inválidos.");
     const fmt = dv.getUint32(4, true);
-    if (fmt !== SAVE_FORMAT && fmt !== 1) throw new Error(`Formato de personas desconocido: ${fmt}`);
+    if (fmt < 1 || fmt > SAVE_FORMAT) throw new Error(`Formato de personas desconocido: ${fmt}`);
     const count = dv.getUint32(8, true);
     const pp = new People(sim, Math.max(64, count * 2));
     pp.count = count;
@@ -1387,11 +2065,21 @@ export class People implements PeopleAPI {
     let o = HEADER;
     for (const [name, Ctor, stride] of COLUMNS) {
       if (fmt === 1 && FORMAT2_COLUMNS.has(name)) continue; // partida vieja: sin datos de muerte
+      if (fmt < 3 && FORMAT3_COLUMNS.has(name)) continue; // sin datos de vida: se deducen abajo
       const bytes = dv.getUint32(o, true);
       o += 4;
       if (bytes !== count * stride * Ctor.BYTES_PER_ELEMENT || o + bytes > buf.byteLength) throw new Error("Datos de personas dañados.");
       new Uint8Array(self[name].buffer, 0, bytes).set(new Uint8Array(buf, o, bytes));
       o += (bytes + 3) & ~3;
+    }
+    if (fmt < 3) {
+      // Partida de antes de la fase 3: todos son fundadores; el sexo sale del nombre (o de la paridad del id)
+      // y la etapa actual se toma como ya anunciada.
+      for (let p = 0; p < count; p++) {
+        const known = FOUNDER_SEX[(sim.names[p] ?? "").split(" ")[0]];
+        pp.sex[p] = known ?? p % 2;
+        pp.stageSeen[p] = 255;
+      }
     }
     return pp;
   }

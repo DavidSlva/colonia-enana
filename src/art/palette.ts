@@ -19,10 +19,11 @@ export const Kind = {
   Water: 7,
   Farm: 8,
   Stair: 9,
+  Hearth: 10,
 } as const;
 export type Kind = (typeof Kind)[keyof typeof Kind];
-export const KIND_COUNT = 10;
-export const KIND_NAMES = ["vacío", "suelo", "césped", "roca", "tierra", "mineral", "hongos", "agua", "huerto", "escalera"] as const;
+export const KIND_COUNT = 11;
+export const KIND_NAMES = ["vacío", "suelo", "césped", "roca", "tierra", "mineral", "hongos", "agua", "huerto", "escalera", "hoguera"] as const;
 
 /** Clase de autotiling de cada tipo. */
 export const enum TileClass {
@@ -33,7 +34,7 @@ export const enum TileClass {
 }
 export const KIND_CLASS: readonly TileClass[] = [
   TileClass.Void, TileClass.Floor, TileClass.Floor, TileClass.Wall, TileClass.Wall,
-  TileClass.Wall, TileClass.Wall, TileClass.Liquid, TileClass.Floor, TileClass.Floor,
+  TileClass.Wall, TileClass.Wall, TileClass.Liquid, TileClass.Floor, TileClass.Floor, TileClass.Floor,
 ];
 
 /** Rampa de color de un tipo: del más oscuro (cara frontal) al detalle más claro. */
@@ -68,6 +69,7 @@ export const BASE_RAMPS: readonly Ramp[] = [
   /* Water  */ R("#0f2945", "#173c62", "#215482", "#3a74a6", "#8cc4e8", "#d4ecfa"),
   /* Farm   */ R("#2a1e14", "#3a2a1c", "#4c3726", "#5e4632", "#7fc451", "#c4ea86"),
   /* Stair  */ R("#1d1813", "#2c241d", "#463b30", "#66574a", "#c9b48a", "#eadbb8"),
+  /* Hearth */ R("#1a1410", "#2e241c", "#3a2e24", "#8a827a", "#f08a2a", "#ffe08a"), // ceniza, piedras y llama
 ];
 
 export const OUTLINE: RGB = hex("#15100c");

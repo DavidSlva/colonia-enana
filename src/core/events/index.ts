@@ -8,6 +8,7 @@
  * Sistemas (escalonados; tick mod 10 = 1, donde no corre ningún otro sistema de período 10):
  *   eventos-encargos   cada GOALS_PERIOD (10)    encargos e hitos (cumplidos, vencidos, relleno)
  *   eventos-director   cada periodoTicks (300)   director (ritmo, gravedad, candidatos, cartas)
+ *   tradicion          cada 300 (tick % 300 = 2)  relatos que se cuentan y olvidan, espíritus (src/core/lore)
  * Órdenes: "choose" (respuesta a una carta del director), "discard_goal" (descartar un encargo),
  * "farm" (solo marca el mapa como cambiado para las métricas).
  *
@@ -23,6 +24,7 @@ import { Director, phaseOf, budget } from "./director";
 import { Goals, GOALS_PERIOD, type GoalView } from "./goals";
 import { EventsState, type ChronicleEntry } from "./state";
 import { METRICAS } from "./metrics";
+import { installLore } from "../lore";
 
 export { EventsState, EVENTS_FORMAT } from "./state";
 export { Director, TEMPLATES, phaseOf, budget } from "./director";
@@ -32,6 +34,7 @@ export { cumple, cumpleTodas, elegirActores, matches } from "./conditions";
 export { applyEffects, applyEffect } from "./effects";
 export { fillText } from "./text";
 export type { EventHooks } from "./ctx";
+export { LORE_BLOB, parseLoreBlob, loreOf, storiesOf, traditionView, pantheonView, beliefOf, type StoryView, type SpiritView } from "../lore";
 
 export const EVENTS_BLOB = "eventos";
 /** Desfase de los sistemas de eventos: corren cuando tick % 10 === 5. */
@@ -89,6 +92,8 @@ export function installEvents(sim: Sim, opts: EventsOptions = {}, hooks: EventHo
   const ctx = new EventsCtx(sim, st, hooks);
   const mod = new EventsModule(sim, ctx);
   modules.set(sim, mod);
+  // Tradición oral y espíritus (bloque "tradicion"): ve la crónica y completa {espiritu} y {relato}.
+  ctx.lore = installLore(ctx);
   const people = ctx.people;
   if (people) {
     people.moodHook = (p: number, tick: number, out?: Reason[]) => {

@@ -31,11 +31,14 @@ const SAFETY_FOOD_EVENT = "natural_setas_tras_lluvia";
 
 export function chronicle(ctx: EventsCtx, text: string, imp: number, id: string, persons: readonly number[]): void {
   const list = ctx.st.chronicle;
-  list.push({ t: ctx.tick, x: text, i: imp, e: id, p: persons.filter((p) => p >= 0) });
+  const entry = { t: ctx.tick, x: text, i: imp, e: id, p: persons.filter((p) => p >= 0) };
+  list.push(entry);
   if (list.length > MAX_CHRONICLE) {
     const k = list.findIndex((c) => c.i === 1);
     list.splice(k >= 0 ? k : 0, 1);
   }
+  // Tradición oral: los hechos notables se vuelven relatos; algunos se leen como señales (src/core/lore).
+  ctx.lore?.onChronicle(entry);
 }
 
 /** ¿La carta de esta plantilla pausaría el juego? (mala, amenaza o con opciones). */
@@ -224,6 +227,7 @@ export class Director {
     if (!actors) return false;
     const now = ctx.tick;
     const vars = baseVars(ctx, actors);
+    ctx.lore?.cardVars(t, actors, vars);
     const run = { actors, vars, rng: this.rng };
     // Visibles: las opciones cuyo requisito se cumple (la primera, la prudente, siempre que se pueda).
     const optIdx: number[] = [];

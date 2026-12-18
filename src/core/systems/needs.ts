@@ -53,7 +53,10 @@ export function kill(sim: Sim, st: SystemsState, a: number, cause: string): void
     mourners.length === 0
       ? ""
       : ` ${mourners.length === 1 ? "Llora" : "Lloran"} su muerte: ${mourners.length <= 3 ? joinNames(mourners) : `${mourners.slice(0, 3).join(", ")} y otros`}.`;
-  sim.addCard({
+  // Una muerte con carta propia (la vejez: neutra y con su descendencia) o sin carta (colonia grande).
+  const own = sim.people?.deathCard?.(pid, cause, mourners) ?? null;
+  if (own) sim.addCard(own);
+  else if (own === null) sim.addCard({
     title: `Murió ${name}`,
     text: `${name} murió de ${cause}.${who}${cause === "hambre" ? " Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura." : ""}`,
     options: [],
@@ -132,7 +135,8 @@ export function needsDetailed(sim: Sim, st: SystemsState): void {
       ag.hunger[a] = 0;
       ag.activity[a] = Activity.Eating; // conserva trabajo y camino; los retoma al terminar
       ex.busyUntil[a] = sim.tick + EAT_TICKS;
-      people?.addThought(pid, "comio_bien");
+      // Con el módulo de la Piedra Viva, la ración puede ser cocinada (rinde más y alegra más).
+      people?.addThought(pid, st.eatHook?.(a) ? "comio_cocinado" : "comio_bien");
       continue;
     }
     if (ag.fatigue[a] >= (drafted ? DRAFTED_FATIGUE_SLEEP : FATIGUE_SLEEP)) {
@@ -161,6 +165,7 @@ export function needsSimple(sim: Sim, st: SystemsState): void {
     h += h < HUNGER_EAT ? SIMPLE_NEEDS_SCALE : starveInc;
     if (h >= HUNGER_EAT && sim.stock.food > 0) {
       sim.stock.food--;
+      st.eatHook?.(a);
       h = 0;
     }
     if (h >= 255) {

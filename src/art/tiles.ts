@@ -28,6 +28,7 @@ export function kindOf(tile: number, z: number): Kind {
     case Tile.Water: return Kind.Water;
     case Tile.Farm: return Kind.Farm;
     case Tile.Stair: return Kind.Stair;
+    case Tile.Hearth: return Kind.Hearth;
     default: return Kind.Void;
   }
 }
@@ -171,6 +172,27 @@ export function paintTile(kind: Kind, mask: number, variant: number, size: numbe
         for (let y = y0; y < y1; y++) for (let x = 1; x < size - 1; x++) sp.set(x, y, y === y0 ? r.accent : c);
       }
       for (let y = 0; y < size; y++) { sp.set(0, y, r.dark); sp.set(size - 1, y, r.dark); }
+      break;
+    }
+    case Kind.Hearth: {
+      // Hoguera: suelo de ceniza, anillo de piedras claras y llama en el centro (silueta propia: anillo + punta).
+      const c = (size - 1) / 2;
+      const ring = size * 0.42, inner = size * 0.28;
+      for (let y = 0; y < size; y++)
+        for (let x = 0; x < size; x++) {
+          const d = Math.hypot(x - c, y - c);
+          if (d <= ring && d > inner) sp.set(x, y, (x + y + variant) % 3 === 0 ? r.deep : r.light); // piedras con junta
+          else if (d <= inner) sp.set(x, y, r.dark); // brasas y ceniza
+        }
+      // Llama: base ancha naranja y punta amarilla clara; la punta se inclina según la variante (parpadeo).
+      const fx = Math.round(c), lean = (variant % 3) - 1;
+      const h = Math.max(3, Math.round(size * 0.45));
+      for (let k = 0; k < h; k++) {
+        const y = Math.round(c + inner * 0.6) - k;
+        const half = Math.max(0, Math.round(((h - k) / h) * inner * 0.8) - 1);
+        const x0 = fx + Math.round((lean * k) / h);
+        for (let dx = -half; dx <= half; dx++) sp.set(x0 + dx, y, k > h * 0.55 || dx === 0 ? r.accentLight : r.accent);
+      }
       break;
     }
   }

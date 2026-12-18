@@ -28,6 +28,11 @@ import { JOB_FORAGE, SKILL_AGRICULTURA } from "./worktypes";
 import { dateOf } from "../calendar";
 import {
   FORAGE_TARGET_DAYS,
+  FORAGE_TARGET_BY_SEASON,
+  FORAGE_CAVE_YIELD,
+  WILD_CAP_PCT,
+  WILD_REGROW_PCT,
+  WILD_REGROW_TRIES,
   FORAGE_URGENT_DAYS,
   FORAGE_JOBS_PER,
   FORAGE_YIELD,
@@ -39,9 +44,13 @@ import {
 } from "./tuning";
 import { TICKS_PER_DAY } from "../calendar";
 
-/** Comida que da una recolección hecha por el colono `a` en el tick actual. */
-export function forageYield(sim: Sim, a: number): number {
-  let y = FORAGE_YIELD[dateOf(sim.tick).season] ?? 1;
+/**
+ * Comida que da una recolección hecha por el colono `a` en el tick actual, en la casilla `i` (si se da: los
+ * hongos de cueva, z ≥ 1, rinden igual todo el año; los de la superficie, según la estación).
+ */
+export function forageYield(sim: Sim, a: number, i = 0): number {
+  let y = i >= sim.map.w * sim.map.h ? FORAGE_CAVE_YIELD : (FORAGE_YIELD[dateOf(sim.tick).season] ?? 1);
+  if (y <= 0) return 0;
   const people = sim.people;
   if (people && people.skillLevel(sim.agents.nameId[a], SKILL_AGRICULTURA) >= FORAGE_SKILL_BONUS_LEVEL) y++;
   return y;
@@ -51,7 +60,7 @@ export function forageYield(sim: Sim, a: number): number {
 export function completeForage(sim: Sim, i: number, a: number): void {
   if (sim.map.tiles[i] !== Tile.Fungus) return;
   sim.map.setTile(i, Tile.Open);
-  sim.stock.food += forageYield(sim, a);
+  sim.stock.food += forageYield(sim, a, i);
   sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
 }
 
@@ -67,6 +76,8 @@ export class Forager {
   /** Casilla de hongos encontrada por la última búsqueda. */
   private found = -1;
   private readonly goal: (i: number) => boolean;
+  /** Invierno: los hongos de la superficie están helados y no se recolectan (los de cueva, sí). */
+  private frozen = false;
 
   constructor(private readonly sim: Sim, private readonly st: SystemsState, private readonly pf: PathFinder) {
     const m = sim.map;
@@ -76,8 +87,10 @@ export class Forager {
     const marks = m.marks;
     const jobAt = st.jobs.jobAt;
     const self = this;
+    const plane = W * H;
     const ok = (j: number): boolean => {
       if (tiles[j] !== Tile.Fungus || marks[j] !== Mark.None || jobAt[j] >= 0) return false;
+      if (self.frozen && j < plane) return false;
       self.found = j;
       return true;
     };
@@ -97,6 +110,8 @@ export class Forager {
     const alive = livingDetailed(sim);
     const food = sim.stock.food;
     st.forageUrgent = alive > 0 && food < Math.ceil(alive * FORAGE_URGENT_DAYS);
+    const season = dateOf(sim.tick).season;
+    this.frozen = (FORAGE_YIELD[season] ?? 1) <= 0;
 
     // Recolecciones vivas y cuánta comida prometen.
     // Las setas marcadas para excavar (las del jugador o las de la red de seguridad del director, en
@@ -104,14 +119,21 @@ export class Forager {
     let open = 0;
     let marked = 0;
     const tiles = sim.map.tiles;
+    const plane = sim.map.w * sim.map.h;
     for (let id = 0; id < jobs.high; id++) {
       const t = jobs.target[id];
       if (t < 0) continue;
+      // Llegó el invierno: las recolecciones en la superficie se sueltan (los hongos se helaron).
+      if (this.frozen && t < plane && jobs.kind[id] === JOB_FORAGE) {
+        cancelJob(sim, st, id);
+        continue;
+      }
       if (jobs.kind[id] === JOB_FORAGE) open++;
       else if (jobs.kind[id] === Mark.Dig && tiles[t] === Tile.Fungus) marked++;
     }
-    const target = Math.ceil(alive * FORAGE_TARGET_DAYS);
-    const per = FORAGE_YIELD[dateOf(sim.tick).season] ?? 1;
+    // Meta según la estación: al filo en primavera e invierno, acopio (parcial) en verano y otoño.
+    const target = Math.ceil(alive * forageTargetDays(season));
+    const per = Math.max(1, FORAGE_YIELD[season] ?? 1);
 
     // Con comida de sobra (huerto, evento), se sueltan las recolecciones que nadie empezó.
     if (food >= target + alive) {
@@ -141,10 +163,72 @@ export class Forager {
         st.forageJobs = open + 1;
         if (sim.tick - st.forageSaidTick >= FORAGE_SAY_DAYS * TICKS_PER_DAY) {
           st.forageSaidTick = sim.tick;
-          sim.say("Queda poca comida: los enanos salen a recolectar hongos silvestres. Un huerto 🌱 da más y sin trabajo.");
+          if (food < Math.ceil(alive * FORAGE_TARGET_DAYS))
+            sim.say("Queda poca comida: los enanos salen a recolectar hongos silvestres. Un huerto 🌱 da más y sin trabajo.");
+          else sim.say("Los enanos juntan hongos silvestres para el frío. Solo no alcanza para el invierno: un huerto 🌱 sí.");
         }
       }
       return; // un intento por pasada aunque no encuentre nada (no se recorre la colonia entera)
     }
   }
+}
+
+/** Días de comida que la recolección busca tener en esa estación (0 = primavera … 3 = invierno). */
+export function forageTargetDays(season: number): number {
+  return FORAGE_TARGET_BY_SEASON[season] ?? FORAGE_TARGET_DAYS;
+}
+
+/** Tope de casillas de hongos silvestres en la superficie (WILD_CAP_PCT % del nivel 0). */
+export function wildCap(sim: Sim): number {
+  return Math.floor((sim.map.w * sim.map.h * WILD_CAP_PCT) / 100);
+}
+
+/**
+ * Rebrote diario de los hongos silvestres de la superficie (decisión "Economía de las estaciones"). Los hongos
+ * se esparcen: cada brote nace a 1–2 casillas de una mata que todavía existe (sin matas en la ladera, no brota
+ * nada: un claro pelado o un mapa sin hongos sigue así). Brotan en casillas de suelo libres, sin marca, sin
+ * colonos, sin escalera debajo y con sus 8 vecinos caminables y sin hoguera: una casilla sólida rodeada de suelo
+ * nunca corta un camino, y nunca brota un hongo pegado al fuego (el incendio tendría una causa que el jugador no
+ * puso). Azar del flujo "silvestre".
+ */
+export function wildRegrow(sim: Sim): number {
+  const pct = WILD_REGROW_PCT[dateOf(sim.tick).season] ?? 0;
+  if (pct <= 0) return 0;
+  const m = sim.map;
+  const W = m.w;
+  const H = m.h;
+  const plane = W * H;
+  const tiles = m.tiles;
+  const cap = wildCap(sim);
+  const seeds: number[] = [];
+  for (let i = 0; i < plane; i++) if (tiles[i] === Tile.Fungus) seeds.push(i);
+  if (seeds.length === 0 || seeds.length >= cap) return 0;
+  const want = Math.min(cap - seeds.length, Math.max(1, Math.floor((cap * pct) / 100)));
+  const ag = sim.agents;
+  const occupied = new Set<number>();
+  for (let a = 0; a < ag.count; a++) if (ag.tier[a] !== Tier.Free && ag.pos[a] < plane) occupied.add(ag.pos[a]);
+  const rng = sim.stream("silvestre");
+  const fit = (x: number, y: number): boolean => {
+    if (x < 1 || y < 1 || x > W - 2 || y > H - 2) return false;
+    const i = y * W + x;
+    if (tiles[i] !== Tile.Open || m.marks[i] !== Mark.None || occupied.has(i)) return false;
+    if (m.d > 1 && tiles[i + plane] === Tile.Stair) return false;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const j = i + dy * W + dx;
+        if (tiles[j] === Tile.Hearth || !m.walkable(j)) return false;
+      }
+    return true;
+  };
+  let grown = 0;
+  for (let k = 0; k < want * WILD_REGROW_TRIES && grown < want; k++) {
+    const from = seeds[rng.int(seeds.length)];
+    const x = (from % W) + rng.int(5) - 2;
+    const y = Math.floor(from / W) + rng.int(5) - 2;
+    if (!fit(x, y)) continue;
+    m.setTile(y * W + x, Tile.Fungus);
+    grown++;
+  }
+  return grown;
 }

@@ -271,6 +271,7 @@ describe("personas: habilidades", () => {
 
   it("workSpeed crece con la habilidad y el ánimo, entre 50 y 200", () => {
     const { people } = colony(19, 1);
+    people.age0[0] = 30; // adulto: los ancianos trabajan más lento (fase 3)
     people.skill[0] = 0;
     people.moodV[0] = -100;
     expect(people.workSpeed(0, 0)).toBe(55);

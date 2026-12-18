@@ -8,7 +8,10 @@
  */
 import { type Camera, pan, zoomAt, screenToTile, clampCamera } from "./camera";
 
-export type Tool = "select" | "dig" | "stair" | "farm" | "cancel";
+export type Tool = "select" | "dig" | "stair" | "farm" | "hearth" | "cancel";
+
+/** Herramientas de un toque (no pintan un rectángulo): arrastrar mueve la cámara y tocar llama a `tap`. */
+export const TAP_TOOLS: readonly Tool[] = ["select", "hearth"];
 
 /** Distancia (px CSS) que puede moverse el dedo y seguir contando como toque. */
 const TAP_SLOP = 10;
@@ -27,7 +30,7 @@ export interface InputHandlers {
   preview(r: Rect | null): void;
   commit(r: Rect): void;
   changed(): void;
-  /** Toque corto con la herramienta "Seleccionar" (coordenadas de pantalla, px CSS). */
+  /** Toque corto con una herramienta de toque (TAP_TOOLS; coordenadas de pantalla, px CSS). */
   tap(sx: number, sy: number): void;
   /** Terminó un pellizco o la rueda (para ajustar el zoom a una escala entera), con el punto fijo. */
   zoomEnd?(sx: number, sy: number): void;
@@ -79,7 +82,7 @@ export function attachInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHand
       down = p;
       moved = 0;
       if (e.pointerType === "mouse" && e.button !== 0) mode = "pan";
-      else if (tool === "select") mode = "select";
+      else if (TAP_TOOLS.includes(tool)) mode = "select";
       else {
         mode = "paint";
         const t = tileAt(p);

@@ -193,6 +193,10 @@ Todo el sonido se **sintetiza en el teléfono** con Web Audio. No hay archivos d
 | `card` | tone (good/bad/neutral), title? | card_good / card_bad / card | confirm | — | sí (título) |
 | `day` / `dusk` | day | dawn / dusk | — | — | — |
 | `season` | season, name? | season | confirm | — | sí |
+| `hunt.kill` | name?, species?, meat?, x,y,z? | hunt_kill (golpe sordo + dos notas que suben) | confirm | polvo + "+N comida" | sí |
+| `injury` | name?, by?, grave?, x,y,z? | injury (zarpazo + tono grave, global) | warning | anillo rojo + sacudida 0,15 | sí |
+| `hearth.lit` | x,y,z | fire_lit (soplo y chasquidos) | — | chispas + anillo naranja | — |
+| `hearth.out` | x,y,z | fire_out (siseo) | — | humo | sí |
 | `colony` | avgMood, alive, inBreak, hungry, drafted, recentDeath, food | — (cambia el ánimo de la música) | — | — | — |
 
 Los patrones de vibración, en ms (vibrar, pausa, vibrar...):

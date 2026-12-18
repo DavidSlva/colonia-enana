@@ -191,5 +191,13 @@ export function applyEffect(ctx: EventsCtx, e: Efecto, run: EffectRun): void {
     case "encargo":
       ctx.offerGoal(e.id);
       break;
+    case "contarRelatos":
+    case "fijarRelato":
+    case "ofrenda":
+    case "devocion":
+    case "valorCultura":
+    case "mito":
+      ctx.lore?.apply(e, run);
+      break;
   }
 }

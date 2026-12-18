@@ -24,6 +24,7 @@ Estas tareas usan lo que ya existe (cartas `EventCard`, registro, guardado al oc
 - Extender `EventCard` (`src/core/people/api.ts`) con `gravedad: "buena" | "neutra" | "mala" | "amenaza"`, `causa?: string`, `personIds?: number[]` y `optionCosts?: string[]`.
 - La carta muestra un borde y un ícono según la gravedad (no solo color: forma también, regla B de `revision-jugabilidad`) y un botón **¿Por qué?** que despliega la causa en la misma carta.
 - **CA:** prueba de protocolo que serializa una carta con todos los campos. Captura a 384 px con una carta de cada gravedad legible sin desborde. "¿Por qué?" se abre en un toque.
+- ✅ **Hecho (2026-12-18).** Botón **¿Por qué?** que despliega `card.cause` en la carta (no se cierra al llegar la lista nueva) y `cardTone` (`src/feel`) usa `gravity`; las palabras quedan de respaldo. Gravedad con color, forma y palabra desde EXP-03.
 
 ### EXP-03 · Pausa automática por gravedad y ajustes · fase 2 · S · depende de EXP-02
 - Reglas de la tabla de `jugabilidad.md` §3.4. Ajustes en el menú: "pausar en malas" (sí), "pausar en crisis" (sí), "pausar en todo" (no). Se guardan en `localStorage` (son preferencias del jugador, no de la partida).
@@ -35,16 +36,19 @@ Estas tareas usan lo que ya existe (cartas `EventCard`, registro, guardado al oc
 ### EXP-04 · Cola "Pendientes" · fase 2 · M · depende de EXP-02
 - El worker calcula la lista con los 9 rangos de `jugabilidad.md` §3.5 en la foto de ~2 veces por segundo (`Snapshot.pending: {rango, texto, accion}[]`). La pantalla reemplaza `#alert` por un botón con la primera línea y el total; al tocarlo abre la lista.
 - **CA:** con una partida de prueba sin comida aparece "Comida para menos de 1 día" en rango 3; al tocarlo se selecciona 🌱 Huerto. Cada elemento desaparece solo al resolverse. Objetivos táctiles de al menos 44 px.
+- ✅ **Hecho (2026-12-18).** `src/client/pending.ts` (pura, con pruebas) arma la cola en la pantalla con lo que manda el worker en `Snapshot.slow` (heridos graves, ociosos, marcas que nadie alcanza, encargos). `#alert` ya no existe: la crisis y la comida están en la cola. Aviso de comida con histéresis (pausa al bajar de 3 días y otra vez solo si baja de medio día o hay hambre crítica). Un elemento: el toque va directo; varios: lista. "Nadie llega al nivel −N" lleva la cámara a ese nivel y elige 🪜.
 
 ### EXP-05 · Botón ⏩ "Hasta que pase algo" · fase 2 · S · depende de EXP-04
 - Nueva velocidad en el ciclo del botón de velocidad: corre a 4× (u 8× si `simMs` medio < 1 ms) y vuelve a pausa ante un elemento nuevo de rango 1 a 6 en Pendientes, una carta que pausa, un encargo cumplido o tras 2 días de juego.
 - **CA:** prueba en el worker: con ⏩ activo y una carta ámbar en el tick T, la simulación queda en pausa en T. Sin novedades, se detiene a los 2400 ticks.
+- ✅ **Hecho (2026-12-18).** Cuarta posición del botón de velocidad, a 8× (`FAST_FORWARD_X`). El worker para ante carta nueva, muerte, crisis, encargo cumplido, herida grave, comida < 1 día, marcas nuevas inalcanzables o a los 2400 ticks. Comprobado con Playwright: para en el tick de la carta y a los 2400 ticks sin novedades. Falta una prueba automática del worker (hoy no se puede importar fuera del navegador).
 
 ### EXP-06 · Pistas contextuales v1 · fase 2 · M
 - Motor en el cliente que lee `PISTAS` (`src/content/hints.ts`): dispara por `momento` (eventos de la interfaz) o por `si` (métricas que manda el worker, ver EXP-08). Una a la vez, 40 s entre pistas, una vez por partida, "Ya sé esto" silencia el tema. Burbuja junto a su `ancla` (un mapa de ancla → id de elemento del DOM).
 - Menú → **Guía**: lista de pistas vistas.
 - Estado de pistas vistas y temas silenciados en `localStorage` (por jugador, no por partida).
 - **CA:** Playwright, partida nueva: en los primeros 30 s aparece `pista_bienvenida` y, tras cerrarla y esperar, `pista_escalera` señalando el botón 🪜. Nunca hay dos burbujas a la vez. Ninguna burbuja tapa una carta abierta.
+- ✅ **Hecho (2026-12-18).** `src/client/hints.ts` (motor con pruebas) y burbuja `#tip` con flecha hacia su ancla y "Ya sé esto". Momentos conectados: inicio, primera carta, crisis, muerte, mineral, encargo cumplido, ocioso, inalcanzable, ficha, trabajo, bajar de nivel, volver a la app, cambio de estación y huerto sin piedra. Menú → Guía. Falta `velocidad_maxima` (sin pista que la use).
 
 ### EXP-07 · Arreglo del registro para el teléfono · fase 2 · S
 - Líneas de hasta 60 caracteres con sujeto y verbo (guía de estilo §6.4). Tocar el registro abre el registro completo (últimas 100 líneas) con la fecha de cada una.
@@ -86,6 +90,7 @@ Estas tareas usan lo que ya existe (cartas `EventCard`, registro, guardado al oc
 - Interfaz: barra plegable con tres renglones y progreso; tocar uno muestra su descripción y dispara su `pista`.
 - **CA:** partida nueva ofrece `enc_primera_escalera` y `enc_primer_huerto`. Al cumplir uno se sortea otro en menos de 1 segundo real. Un descarte reproduce lo mismo al repetir el registro de órdenes.
 - ✅ **Hecho en la simulación (2026-12-18).** `src/core/events/goals.ts`, orden `discard_goal`, vistas `goalsView` y `hitosView`. **Falta la interfaz** (barra plegable, tocar → descripción y pista) y agregar `discard_goal` a `PlayerCommand` en `protocol.ts`.
+- ✅ **Interfaz hecha (2026-12-18).** Barra plegable `#goals` (hasta 3 renglones con progreso), detalle con descripción, plazo, pista, "Mostrar dónde" y "Descartar" (uno por día, según `lastDiscardDay` del motor). `discard_goal` está en `PlayerCommand` y el worker la valida.
 
 ### EXP-14 · Red de seguridad de comida y primeros días · fase 3 · S · depende de EXP-11
 - Comprobar en simulación lo de `jugabilidad.md` §2.4. Si la prueba muestra muertes de hambre en los primeros 5 días sin órdenes, ajustar `tuning.ts` (plantas de la superficie o el peso de "Setas tras la lluvia").
@@ -106,10 +111,12 @@ Estas tareas usan lo que ya existe (cartas `EventCard`, registro, guardado al oc
 ### EXP-18 · Crónica v0 y resumen de estación · fase 3 · M · depende de EXP-11
 - Registro de hechos con fecha, importancia, ids de actores y causa. Menú → **Crónica**, filtrable por colono. Al cambiar de estación, carta con los 3 hechos más importantes, colonos y comida (pausa, ajustable).
 - **CA:** tras una partida de prueba de 2 estaciones aparecen 2 resúmenes, cada uno con 3 hechos o menos. La crónica se guarda en la partida.
+- 🟡 **Parcial (2026-12-18).** Menú → Crónica con `chronicleOf` (por estación, ★ para importancia 3). Faltan el filtro por colono y la carta de resumen de estación.
 
 ### EXP-19 · Hitos y "Camino de la era" · fase 3 · S · depende de EXP-13
 - Panel en el menú con los 7 hitos de la era 1, su progreso y la explicación de la salida de la era.
 - **CA:** captura a 384 px. Al cumplirse un hito queda en la crónica con importancia 3.
+- ✅ **Hecho en la interfaz (2026-12-18).** Menú → Camino de la era con `hitosView` (progreso y cumplidos) y la explicación de la salida de la era.
 
 ### EXP-20 · Arrebato creador y obras · fase 3 · M · depende de EXP-10, EXP-17
 - Efecto `artefacto`: crea una obra con nombre (gramática simple: material + forma + nombre del autor), guardada en la partida y visible en la ficha del autor y en la crónica. Un colono tiene a lo sumo un arrebato en su vida.
@@ -142,6 +149,7 @@ Estas tareas usan lo que ya existe (cartas `EventCard`, registro, guardado al oc
 ### EXP-26 · Animación de recompensa de encargo · fase 3 · S
 - Un destello en la barra de encargos y los "+N motivo" flotando sobre los colonos durante 2 segundos. Es el "momento de alegría" de la primera sesión (sección 1.3).
 - **CA:** se ve en Playwright; no baja los fps del mapa.
+- 🟡 **Mínimo (2026-12-18).** Destello de la barra de encargos (respeta "reducir movimiento") y aviso con el título. Faltan los "+N motivo" flotando sobre los colonos.
 
 ### EXP-27 · Revisar los textos con la guía de estilo · cada fase · S
 - Revisar todo texto nuevo de la interfaz y del contenido con `jugabilidad.md` §6. Incluye los textos ya existentes de `people/data.ts` y de los avisos (`sim.say`).
@@ -262,6 +270,7 @@ Tareas de `docs/revisiones/fase-2-jugabilidad.md` (revisión de jugabilidad del 
 - **CA:** prueba de vitest con 50 semillas y sin órdenes: nadie muere antes del día 10. Con Playwright en 384×832, partida nueva sin órdenes a 4×: la alerta de comida aparece al menos 2 días de juego antes de la primera muerte y pausa el juego.
 - ✅ **Hecho en la simulación (2026-12-18), parte (a) y la etiqueta de (c).** `systems/forage.ts`: recolección automática de hongos silvestres (agricultura, en `ACTIVE_SKILLS`) cuando la comida no alcanza para 1,5 días; rinde 2 en primavera y verano y 1 en otoño e invierno. Con poca comida, la tarea dice "Buscando comida" en vez de "Sin hacer nada". Semillas 11 y 2026 sin órdenes ni director: los 7 viven 60 días con 11 a 13 de comida. En 50 semillas nadie muere antes del día 10 (`systems/revision2.test.ts`). **Falta la interfaz:** la alerta (b), con histéresis, y "Pasa hambre" como motivo en la ficha.
 - ✅ **Parte del cliente hecha (2026-12-18).** Alerta "🍄 Comida para ~N días: planta un huerto 🌱" (o "🍽 N con hambre y sin comida") cuando la comida alcanza para menos de 3 días o hay enanos con hambre crítica (`Snapshot.hungry`); la primera vez pausa si "pausar en malas" está activo; tocarla elige 🌱 Huerto. La ficha dice "Buscando comida" o "Hambriento: no hay comida" en lugar de "Sin hacer nada". La recolección automática la hace otro agente en el núcleo.
+- **Interfaz (2026-12-18):** el aviso de comida vive en Pendientes con histéresis (no repite la pausa mientras la recolección mantiene la comida bajo 3 días) y las casillas con recolección automática pendiente llevan un punto claro en el mapa.
 
 ### REV2-02 · Textos de al menos 12 px · P0 · S
 - `style.css`: `#z-label small`, `#sidebar button` y `#prio-table .pn small` a 12 px como mínimo. `#s-perf` solo se muestra con `?debug`.
@@ -277,12 +286,14 @@ Tareas de `docs/revisiones/fase-2-jugabilidad.md` (revisión de jugabilidad del 
 - Pintar Excavar sobre una casilla marcada como Escalera conserva la escalera (`sim.ts`, `designate`). Si quedan marcas que ningún enano puede alcanzar durante más de 1 día de juego, aparece un aviso "Nadie puede llegar a lo marcado en el nivel −N: falta una escalera" que lleva a ese lugar con un toque.
 - **CA:** en vitest, marcar la escalera en z=1 y después una sala que la cubre deja la marca de escalera intacta y la sala se cava en menos de 3000 ticks. Con marcas aisladas sin acceso, el aviso aparece antes de 1300 ticks.
 - ✅ **Hecho en la simulación (2026-12-18).** `Sim.designate` conserva la escalera marcada. `systems/reach.ts` avisa en el registro "Nadie puede llegar a lo marcado en el nivel −N: falta una escalera." tras 1000 ticks sin acceso. Las pruebas del CA están en `systems/revision2.test.ts`. **Falta la interfaz:** que el aviso lleve con un toque a ese lugar.
+- **Interfaz (2026-12-18):** "Nadie llega al nivel −N" aparece en Pendientes a medio día (el registro avisa a un día) y lleva la cámara a ese nivel con 🪜 elegida.
 
 ### REV2-05 · Muerte con causa: ficha y carta · P1 · S · se apoya en EXP-03
 - Cada muerte abre una carta "Murió X" con la causa y quiénes la lloran. La ficha de un muerto muestra "Murió de hambre el día 8 de primavera" en lugar de "Nada en particular", y oculta Ordenar y Reclutar (`people.ts`, `people-ui.ts`). Con 0 vivos aparece la carta "Fin de un capítulo" (adelantar lo mínimo de EXP-22) y la simulación se pausa.
 - **CA:** con Playwright, en una partida sin comida, la primera muerte deja una carta con la palabra "hambre", y la ficha del muerto la muestra en 2 toques como máximo desde la lista de colonos. Con 0 vivos el tick deja de avanzar.
 - ✅ **Hecho en la simulación (2026-12-18).** Carta mala "Murió X" con la causa y quiénes lo lloran; `PersonCard.death` con "Murió de hambre el día N de …" (personas formato 2); carta amenaza "Fin de un capítulo" con 0 vivos. **Falta la interfaz:** mostrar `death` en la ficha y ocultar Ordenar y Reclutar.
 - ✅ **Parte del cliente hecha (2026-12-18).** La ficha de un muerto oculta Ordenar y Reclutar y dice "Murió de hambre, día 8 de primavera, año 1" (causa tomada de los hechos `death` del núcleo). Con 0 vivos el worker pausa y aparece "Fin de un capítulo" con las causas, la crónica y los botones "Otra colonia en esta montaña" (misma semilla) y "Otra montaña". La carta de muerte la agrega otro agente en el núcleo.
+- **Interfaz (2026-12-18):** la ficha del muerto muestra `PersonCard.death` ("🪦 Murió de …" en la barra de ánimo y el texto con la fecha en la pestaña Ánimo); Ordenar y Reclutar siguen ocultos. La muerte nueva queda en Pendientes hasta abrir su ficha.
 
 ### REV2-06 · Nombres con mayúscula en las cartas · P1 · S
 - `people.ts:889` pasa a minúscula todo el motivo y con él los nombres ("murió ivar hondo"). Bajar solo la primera letra del motivo y solo si no empieza con un nombre propio, o mejor, no tocar las mayúsculas.
@@ -315,3 +326,81 @@ Tareas de `docs/revisiones/fase-2-jugabilidad.md` (revisión de jugabilidad del 
 ### REV2-12 · "Seleccionar" sin cortarse · P2 · S
 - La etiqueta "Seleccionar" se sale de su botón en 384 px. Cambiarla por un texto más corto ("Elegir") o ajustar su tamaño (`index.html`, `style.css`).
 - **CA:** en 384×832 ningún botón de `#tools` tiene `scrollWidth > clientWidth`.
+
+## Fase 3: caza, fuego y piedra
+
+Lo de la simulación está hecho (decisión del 2026-12-18 "Fase 3: fauna y caza, fuego y piedra tallada"). Falta la interfaz. Los datos salen de `stoneAgeView(sim)` (`src/core/systems/stoneage.ts`, exportada desde `systems/index.ts`); hay que sumarlos a la foto en `protocol.ts` y al worker.
+
+### F3-CAZA-01 · Dibujar los animales · P1 · S
+- `render.ts`: dibujar cada animal de `stoneAgeView().animals` con `creatureSprite(species, frame)` (`src/art/creatures.ts`, 12×12, dos cuadros de paso). Las fieras con un borde rojo o el ícono `alert` cuando acechan (`state === "acecha"`); los marcados para cazar, con una mira encima.
+- **CA:** captura a 384 px con un corzuelo, un garrón y un animal marcado, distinguibles en escala de grises.
+- ✅ **Hecho (2026-12-18).** `Snapshot.fauna` (5 valores por animal del nivel visible: ranura, especie, x, y y banderas `FA_*` de `protocol.ts`) y `Snapshot.hearths`, en cada foto. `render.ts` dibuja los animales con `creatureSprite` desde una hoja hecha una vez (crías más chicas, miran hacia donde caminan), fieras con anillo rojo discontinuo sobre uno oscuro, ícono `alert` si acechan y una mira nueva (`hunt` en `icons.ts`) si se van a cazar. Zoom lejano: rombo (fiera) o círculo (mansa). Comprobado en gris a 384 px (corzuelo, cría, garrón y corzuelo marcado).
+
+### F3-CAZA-02 · Marcar caza con un toque · P1 · S
+- Tocar un animal abre una tarjeta chica: nombre, descripción (`species[i].desc`), "Cazar" / "No cazar" (orden `{ type: "hunt", animal: id, on }`) y la política de la especie con tres botones: Nunca / Si falta comida / Siempre (orden `{ type: "hunt_species", species, level }`).
+- **CA:** con Playwright, tocar un corzuelo y "Cazar" crea un trabajo de caza (la ficha de un enano dice "Siguiendo el rastro de una presa" o "Cazando").
+- ✅ **Hecho (2026-12-18).** Tarjeta `dlg-thing` (`src/client/stone-ui.ts`): nombre, mansa/fiera con forma y palabra, qué hace, descripción, lo que da o el riesgo, "🎯 Cazar" / "Marcado · Quitar", aviso si la marcó la defensa o la regla, y Nunca / Si falta comida / Siempre para toda la especie. El colono tiene prioridad sobre el animal al tocar. Comprobado con Playwright: tocar un corzuelo y Cazar → un enano "Cazando" en unos segundos.
+
+### F3-FUEGO-01 · Herramienta "Hoguera" · P1 · S
+- Botón en `#tools` (ícono de llama). Tocar una casilla libre manda `{ type: "hearth", x, y, z }`; tocar una hoguera ofrece quitarla (`remove: true`). Mostrar el costo (3 de piedra) y el aviso si queda pegada a hongos o a un huerto.
+- `render.ts`: la casilla `Kind.Hearth` ya está en el atlas; animar la llama alternando variantes como el agua y dibujar un círculo de luz cálida (`HEARTH_RADIUS` = 5) bajo las hogueras encendidas (`hearths[i].lit`); apagada, sin luz y con la llama gris.
+- **CA:** captura nocturna en la superficie con una hoguera encendida y otra apagada, distinguibles.
+- ✅ **Hecho (2026-12-18).** La barra sigue con 5 botones: Huerto pasó a **🔨 Construir** (menú con 🌱 Huerto y 🔥 Hoguera, costo a la vista; el botón muestra la herramienta elegida). 🔥 es de toque (`TAP_TOOLS` en `input.ts`): arrastrar mueve la cámara; un toque en suelo libre manda `hearth` (aviso si queda pegada a hongos o huerto, "no se puede" si no es suelo libre o falta piedra); tocar una hoguera abre su tarjeta con "Quitar hoguera". Mientras está elegida, una barra lo explica y se ve el borde de la luz de cada hoguera. Llama animada con las variantes del atlas; apagada, ceniza gris y sin luz. Luz: un degradado prerrenderizado una vez, aditivo, 0,14 bajo tierra y hasta 0,4 de noche arriba. Captura nocturna en Pixel 7 comprobada.
+
+### F3-FUEGO-02 · Recursos nuevos en la barra · P2 · S
+- Mostrar combustible, cuero, hueso, herramientas (guardadas/en uso) y raciones cocinadas en la hoja de reservas (no en la barra principal: poca información a la vez). Aviso "Las hogueras se apagan: falta combustible" con histéresis.
+- **CA:** en 384 px la barra principal no gana elementos; la hoja muestra los 5 valores.
+- ✅ **Hecho (2026-12-18).** Tocar las reservas del HUD (con un ▾ como pista) abre **Almacén**: comida (y raciones cocinadas), piedra, mineral, combustible (hogueras encendidas de cuántas), cuero (cuántos abriga), hueso y herramientas (guardadas + en uso), cada uno con una línea de para qué sirve, y la caza por especie de las que hay en el mapa. `SlowInfo.stone` en la foto lenta. Hogueras apagadas sin combustible: aviso único (se rearma con 4 de combustible) y renglón en Pendientes que abre el Almacén.
+
+### F3-FUEGO-03 · Pistas de la fase 3 · P2 · S
+- Pistas (`src/content/hints.ts`, coordinar con el agente de contenido): primer invierno sin hoguera ("Hace frío arriba: una hoguera 🔥 calienta y aleja a las fieras"), primera fiera a la vista, primera hoguera sin combustible ("Excavar tierra u hongos da combustible").
+- **CA:** cada pista sale una vez y en el momento que dice.
+- ✅ **Hecho (2026-12-18).** Seis pistas nuevas (temas `fuego` y `caza`) con momentos que dispara `main.ts`: invierno sin hoguera encendida con gente en los niveles 0–2, primera fiera a la vista, primer animal a la vista, primera hoguera, hoguera apagada sin combustible y primer cuero/hueso/herramienta/ración. Anclas nuevas `herramienta_construir` y `almacen`; `herramienta_huerto` apunta ahora a 🔨. Sonido: eventos `hunt.kill`, `injury`, `hearth.lit` y `hearth.out` (recetas propias en `sfx.ts`), deducidos en la pantalla por `StoneWatcher` (registro, cartas y hogueras de la foto), con pruebas en `stone-ui.test.ts`.
+
+## Fase 3: tradición y espíritus
+
+La simulación está hecha (`src/core/lore`, decisión en `docs/decisiones.md`). Faltan las pantallas. Las vistas son datos simples y se exportan desde `src/core/events`: `storiesOf(sim, persona)`, `beliefOf(sim, persona)`, `traditionView(sim)` y `pantheonView(sim)`. Hay que mandarlas en la instantánea o pedirlas al abrir cada panel (protocolo).
+
+### F3-TRAD-01 · Relatos en la ficha · P1 · S
+- Pestaña o sección "Relatos" en la ficha del enano: título, etapa ("Fiel", "Exagerado", "Confuso", "Mito") con un ícono por tono (orgullo, miedo, pena, asombro) y el texto de su versión al tocar. Arriba, `beliefOf(...).etiqueta` ("Cree en Rigro").
+- **CA:** a 384 px, una ficha con 8 relatos muestra los títulos sin cortar y el texto completo en 1 toque. Un enano que no sabe relatos muestra "No sabe relatos todavía".
+
+### F3-TRAD-02 · Menú "Tradición" · P1 · M
+- En el menú, junto a la Crónica: lista de relatos vivos (`traditionView`) ordenados por cuántos los saben, con "Lo saben N", la etapa, "Enseña: Valora el trabajo duro" si `ensena`, y una marca de "En peligro" (`enPeligro`). Al final, "Relatos perdidos: N" con los últimos títulos.
+- **CA:** con Playwright, en una partida de 30 días, el menú muestra al menos los 3 mitos de origen y un relato con la marca "En peligro" cuando solo lo sabe un enano.
+
+### F3-TRAD-03 · Panteón · P1 · M
+- Pantalla "Espíritus" (`pantheonView`): una tarjeta por espíritu con nombre, epíteto, esferas, forma, mito, temperamento, estado ("Enojado"…"Complacido") como barra con color y forma (no solo color), cuántos creen en él y la última señal. Arriba, creyentes y escépticos.
+- **CA:** a 384 px caben las tres tarjetas con 1 desplazamiento como máximo; el estado se distingue en escala de grises.
+
+### F3-TRAD-04 · Señales visibles · P2 · S
+- Cuando un evento se lee como señal (registro "Los devotos ven aquí la mano de X."), la carta del evento muestra una línea extra "Los devotos lo leen como una señal de X" bajo "¿Por qué?". Hace falta que el núcleo agregue el espíritu a la carta (p. ej. `card.spirit`); hoy solo está en el registro y en `pantheonView().espiritus[i].ultimaSenal`.
+- **CA:** tras un temblor, la carta nombra al espíritu de la montaña de esa partida.
+
+### F3-TRAD-05 · Pistas de tradición · P2 · S
+- Pistas nuevas en `src/content/hints.ts`: la primera vez que aparece una carta de relato ("Los relatos que cuentan tus enanos están en Menú › Tradición") y la primera de un espíritu ("Los espíritus son lo que creen tus enanos: Menú › Espíritus"). Requieren momentos nuevos en `MOMENTOS` o condiciones `relatos`/`espiritu`.
+- **CA:** cada pista sale una sola vez y se puede silenciar con "ya sé esto".
+
+## Fase 3: vida
+
+La simulación está hecha (`src/core/people/life.ts` y la sección "Vida" de `people.ts`; decisión en `docs/decisiones.md`). Faltan las pantallas. Todo viaja en `PersonCard` (campos opcionales) y en `People.growthStatus()`.
+
+### F3-VIDA-01 · Etapa, linaje y embarazo en la ficha · P1 · S
+- Debajo del nombre: edad con la etapa ("12 años · Adulta") y `stage.text` en gris. Sección "Familia": `lineage.text`, con padres e hijos como enlaces que abren su ficha (los difuntos con †), y la generación. `pregnancy.text` si hay embarazo, y `inherited` como una línea "Heredó: …".
+- **CA:** a 384 px, la ficha de un niño con padres vivos muestra etapa y padres sin desplazar; tocar a un padre abre su ficha en 1 toque.
+
+### F3-VIDA-02 · Niños en el mapa y en la lista · P1 · S
+- Dibujar a los niños más pequeños (escala 0,7) y, en la lista de enanos, separarlos ("Niños (3)") sin botones de prioridad ni de reclutar: no trabajan (los de 6 a 11 solo recolectan) y `draft` no tiene efecto con ellos. Tarea: "Jugando y aprendiendo" o "Siguiendo a los mayores".
+- **CA:** en una partida con niños, la lista no ofrece reclutar a un niño y el mapa los distingue sin leer texto.
+
+### F3-VIDA-03 · Crecimiento de la colonia · P1 · S
+- En la hoja de reservas: "Familias: lugar para N (vivos M)" con `growthStatus().housing` y, si `reason` no es null, la causa en ámbar ("No queda lugar para más familias: hay que excavar más salas."). Con histéresis, como la alerta de comida.
+- **CA:** con la colonia en el cupo, la hoja muestra la causa; al excavar 8 casillas bajo tierra, sube el cupo en 1.
+
+### F3-VIDA-04 · Sonido y efectos de nacimiento y muerte de vejez · P2 · S
+- Hoy no hay `SimEvent` para nacimientos (solo la carta y el registro). Agregar `{ type: "birth"; person }` en `sim.ts` (lo dispara `giveBirth`) y un sonido suave; la muerte de vejez ya emite `death` con `cause: "vejez"` y debería sonar distinto de una muerte mala.
+- **CA:** nacer y morir de viejo suenan distinto de un derrumbe o una muerte de hambre.
+
+### F3-VIDA-05 · Árbol familiar en la crónica · P2 · M
+- Vista simple de linaje (padres → persona → hijos, sin árbol completo) desde `lineage(id)`, para la crónica de la fase 6.
+- **CA:** desde un fundador se llega a un tataranieto en ≤ 4 toques.

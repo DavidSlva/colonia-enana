@@ -15,13 +15,14 @@
   <canvas id="game" aria-label="Mapa de la colonia"></canvas>
 
   <header id="hud">
-    <div id="hud-left">
+    <div id="hud-left" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Almacén: toca para ver todo lo guardado">
     <div id="s-date-row"><span id="s-date"></span><b id="s-level">Superficie</b></div>
     <div id="stats">
       <span title="Colonos vivos">👥 <b id="s-alive">0</b></span>
       <span title="Comida">🍄 <b id="s-food">0</b></span>
       <span title="Piedra">🪨 <b id="s-stone">0</b></span>
       <span title="Mineral">✨ <b id="s-ore">0</b></span>
+      <i id="store-more" aria-hidden="true">▾</i>
       <small id="s-perf"></small>
     </div>
     </div>
@@ -67,9 +68,14 @@
     <button data-tool="select" class="active"><span>👆</span>Seleccionar</button>
     <button data-tool="dig"><span>⛏</span>Excavar</button>
     <button data-tool="stair"><span>🪜</span>Escalera</button>
-    <button data-tool="farm"><span>🌱</span>Huerto</button>
+    <button id="b-build" aria-haspopup="menu" aria-expanded="false"><span>🔨</span><em>Construir</em></button>
     <button data-tool="cancel"><span>✖</span>Cancelar</button>
   </nav>
+
+  <div id="build-menu" role="menu" hidden aria-label="Construir">
+    <button role="menuitem" data-tool="farm"><span>🌱</span><b>Huerto</b><small>5 🪨 por casilla · da hongos</small></button>
+    <button role="menuitem" data-tool="hearth"><span>🔥</span><b>Hoguera</b><small>3 🪨 · luz, calor, cocina y taller</small></button>
+  </div>
 
   <section id="sheet" hidden aria-label="Ficha del colono">
     <div id="sheet-drag">
@@ -118,6 +124,16 @@
   <dialog id="dlg-info" class="panel">
     <div class="panel-head"><h2 id="info-title"></h2><button class="close" aria-label="Cerrar">✕</button></div>
     <div id="info-body" class="panel-body"></div>
+  </dialog>
+
+  <dialog id="dlg-thing" class="panel">
+    <div class="panel-head"><span></span><button class="close" aria-label="Cerrar">✕</button></div>
+    <div id="thing-body" class="panel-body"></div>
+  </dialog>
+
+  <dialog id="dlg-store" class="panel">
+    <div class="panel-head"><h2>Almacén</h2><button class="close" aria-label="Cerrar">✕</button></div>
+    <div id="store-body" class="panel-body"></div>
   </dialog>
 
   <dialog id="dlg-summary" class="panel">

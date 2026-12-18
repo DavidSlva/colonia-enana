@@ -15,12 +15,17 @@ import { dateOf } from "../core/calendar";
 import { TICKS_PER_DAY } from "../core/calendar";
 import {
   type Snapshot, AGENT_STRIDE, A_X, A_Y, A_ACT, A_HUNGER, A_ID, A_PERSON, A_MOOD, A_FLAGS, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK,
+  FAUNA_STRIDE, F_ID, F_SPECIES, F_X, F_Y, F_FLAGS, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK,
 } from "../core/protocol";
 import { type Camera } from "./camera";
 import {
   type TileAtlas, type IconName, type Season, Kind, VARIANTS, ICON_SIZE, UI,
   buildAtlas, buildIconAtlas, DwarfCache, terrainPalette, kindOf, tileMask, variantOf, flatColor, ambient, dwarfLook, toHex,
+  KIND_COUNT, CREATURE_SIZE, CREATURE_KINDS, creatureSprite, createCanvas, putSprite,
 } from "../art";
+
+/** Radio de luz de una hoguera encendida, en casillas (HEARTH_RADIUS de systems/tuning.ts). */
+export const HEARTH_LIGHT = 5;
 
 /** Píxeles por casilla en el lienzo horneado (tamaño del arte). */
 export const T = 12;
@@ -42,6 +47,10 @@ export interface Overlay {
   orderMode: boolean;
   /** Tiempo (ms) para animar sprites, agua, el anillo de selección y las crisis. */
   time: number;
+  /** Animal elegido (tarjeta abierta): anillo como el del colono. */
+  animal?: number | null;
+  /** Herramienta Hoguera activa: se ve el radio de luz de cada hoguera. */
+  hearthTool?: boolean;
   /** Sacudida de la cámara en px CSS (src/feel). */
   shakeX?: number;
   shakeY?: number;
@@ -103,6 +112,30 @@ export class Renderer {
   dpr = 1;
   /** Hay agua visible: el mapa se anima aunque no pase nada más. */
   waterVisible = false;
+  /** Hay hogueras encendidas o animales a la vista (llama y paso de los animales). */
+  lifeVisible = false;
+  /** Hoja de animales: una fila por especie, dos cuadros de paso (12 px). */
+  private creatures = (() => {
+    const c = createCanvas(CREATURE_SIZE * 2, CREATURE_SIZE * CREATURE_KINDS);
+    for (let sp = 0; sp < CREATURE_KINDS; sp++) for (let f = 0; f < 2; f++) putSprite(c, creatureSprite(sp, f), f * CREATURE_SIZE, sp * CREATURE_SIZE);
+    return c as HTMLCanvasElement;
+  })();
+  /** Luz cálida de hoguera, prerrenderizada una vez (se dibuja escalada: barato). */
+  private glow = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d")!;
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(255,170,70,1)");
+    gr.addColorStop(0.45, "rgba(255,140,50,.55)");
+    gr.addColorStop(0.85, "rgba(255,120,40,.12)");
+    gr.addColorStop(1, "rgba(255,120,40,0)");
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    return c;
+  })();
+  /** Mira a la izquierda (animales): último paso de cada uno. */
+  private beastFacing = new Map<number, { x: number; left: boolean }>();
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext("2d", { alpha: false })!;
@@ -135,7 +168,7 @@ export class Renderer {
     this.atlasPix = new Uint32Array(data.data.buffer);
     this.atlasW = c.width;
     this.flatOf = [];
-    for (let k = 0; k < 10; k++) this.flatOf[k] = packRGB(flatColor(atlas.palette, k as Kind));
+    for (let k = 0; k < KIND_COUNT; k++) this.flatOf[k] = packRGB(flatColor(atlas.palette, k as Kind));
     return true;
   }
 
@@ -193,6 +226,7 @@ export class Renderer {
     this.prevTiles = s.tiles;
     this.snap = s;
     this.trackPeople(s);
+    this.trackBeasts(s);
   }
 
   private bakeTile(s: Snapshot, tileAt: (x: number, y: number) => number, x: number, y: number): void {
@@ -230,6 +264,29 @@ export class Renderer {
       this.seen = new Set();
       this.snapsSinceRetain = 0;
     }
+  }
+
+  private trackBeasts(s: Snapshot): void {
+    const fa = s.fauna;
+    if (!fa) return;
+    for (let k = 0; k + FAUNA_STRIDE <= fa.length; k += FAUNA_STRIDE) {
+      const id = fa[k + F_ID], x = fa[k + F_X];
+      const f = this.beastFacing.get(id);
+      if (!f) this.beastFacing.set(id, { x, left: false });
+      else if (x !== f.x) {
+        f.left = x < f.x;
+        f.x = x;
+      }
+    }
+    if (this.beastFacing.size > 96) this.beastFacing.clear();
+  }
+
+  /** ¿Hay una hoguera encendida en (x, y) del nivel visible? */
+  private litAt(x: number, y: number): boolean {
+    const h = this.snap?.hearths;
+    if (!h) return false;
+    for (let k = 0; k + 2 < h.length; k += 3) if (h[k] === x && h[k + 1] === y) return h[k + 2] === 1;
+    return false;
   }
 
   private hat(person: number): string {
@@ -280,18 +337,36 @@ export class Renderer {
     const tiles = s.tiles;
     const tileAt = (x: number, y: number) => (x < 0 || y < 0 || x >= s.w || y >= s.h ? -1 : tiles[y * s.w + x]);
     let water = false;
+    let life = false;
     for (let y = ty0; y < ty1; y++)
       for (let x = tx0; x < tx1; x++) {
         const i = y * s.w + x;
         const mk = s.marks[i];
         const t = tiles[i];
-        if (!mk && t !== Tile.Stair && t !== Tile.Water) continue;
+        if (!mk && t !== Tile.Stair && t !== Tile.Water && t !== Tile.Hearth) continue;
         const px = ox + x * ts, py = oy + y * ts;
         if (t === Tile.Water) {
           water = true;
           if (!far && wf !== 0) {
             const r = atlas.rect(Kind.Water, tileMask(tileAt, x, y, s.z), wf);
             ctx.drawImage(atlas.canvas, r.x, r.y, r.w, r.h, px, py, ts, ts);
+          }
+        }
+        if (t === Tile.Hearth && !far) {
+          if (this.litAt(x, y)) {
+            // Llama viva: alterna las variantes del atlas (la punta se inclina), como el agua.
+            life = true;
+            const r = atlas.rect(Kind.Hearth, tileMask(tileAt, x, y, s.z), Math.floor(ov.time / 220) % VARIANTS);
+            ctx.drawImage(atlas.canvas, r.x, r.y, r.w, r.h, px, py, ts, ts);
+          } else {
+            // Apagada: ceniza gris sobre la llama (forma de la hoguera igual, sin fuego ni luz).
+            ctx.fillStyle = "#3b3632";
+            ctx.beginPath();
+            ctx.arc(px + ts / 2, py + ts / 2, ts * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#8a827a";
+            ctx.fillRect(px + ts * 0.38, py + ts * 0.46, ts * 0.24, ts * 0.1);
+            ctx.fillRect(px + ts * 0.44, py + ts * 0.36, ts * 0.12, ts * 0.1);
           }
         }
         if (t === Tile.Stair && big) {
@@ -346,6 +421,35 @@ export class Renderer {
       ctx.globalCompositeOperation = "source-over";
     }
 
+    // Luz cálida de las hogueras encendidas (sutil; más fuerte de noche en la superficie). Marca la zona segura.
+    const hs = s.hearths;
+    if (hs && hs.length) {
+      const night = amb ? amb.k : 0;
+      const R = (HEARTH_LIGHT + 0.5) * ts;
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = s.z === 0 ? 0.1 + 0.3 * night : 0.14;
+      for (let k = 0; k + 2 < hs.length; k += 3) {
+        if (!hs[k + 2]) continue;
+        const cx = ox + (hs[k] + 0.5) * ts, cy = oy + (hs[k + 1] + 0.5) * ts;
+        if (cx + R < vx || cx - R > vx + vw || cy + R < vy || cy - R > vy + vh) continue;
+        ctx.drawImage(this.glow, cx - R, cy - R, R * 2, R * 2);
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      if (ov.hearthTool) {
+        // Al elegir 🔥: el borde de la luz de cada hoguera (hasta dónde no entran las fieras).
+        ctx.strokeStyle = "rgba(255,200,120,.7)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        for (let k = 0; k + 2 < hs.length; k += 3) {
+          ctx.beginPath();
+          ctx.arc(ox + (hs[k] + 0.5) * ts, oy + (hs[k + 1] + 0.5) * ts, (HEARTH_LIGHT + 0.5) * ts, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+    }
+
     // Orden directa: las casillas marcadas laten para indicar dónde tocar.
     if (ov.orderMode) {
       ctx.globalAlpha = 0.25 + 0.2 * Math.sin(ov.time / 180);
@@ -358,6 +462,8 @@ export class Renderer {
     // Vista previa del rectángulo que se está pintando.
     if (sel) this.drawSelection(sel);
 
+    if (this.drawBeasts(tx0, ty0, tx1, ty1, ov, far)) life = true;
+    this.lifeVisible = life;
     if (far) this.drawDots(tx0, ty0, tx1, ty1);
     else this.drawDwarves(tx0, ty0, tx1, ty1, ov);
 
@@ -369,6 +475,89 @@ export class Renderer {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
     }
+  }
+
+  /**
+   * Animales del nivel visible (F3-CAZA-01). Forma propia por especie (creatures.ts); las fieras llevan un
+   * anillo rojo discontinuo bajo las patas y, si acechan, el ícono de alerta; las presas marcadas, una mira.
+   * Devuelve true si hay alguno a la vista (para animar el paso).
+   */
+  private drawBeasts(tx0: number, ty0: number, tx1: number, ty1: number, ov: Overlay, far: boolean): boolean {
+    const fa = this.snap?.fauna;
+    if (!fa || !fa.length) return false;
+    const { ctx, ts, ox, oy, dpr } = this;
+    const frame = dwarfFrame(ov.time + 140);
+    const n = Math.max(1, Math.round((ts * dpr) / T));
+    const k1 = n / dpr;
+    const iconPx = ICON_SIZE * k1;
+    const icons = this.icons;
+    let any = false;
+    for (let k = 0; k + FAUNA_STRIDE <= fa.length; k += FAUNA_STRIDE) {
+      const x = fa[k + F_X], y = fa[k + F_Y];
+      if (x < tx0 - 1 || x > tx1 || y < ty0 - 1 || y > ty1) continue;
+      any = true;
+      const flags = fa[k + F_FLAGS];
+      const sp = fa[k + F_SPECIES];
+      const fierce = (flags & FA_DANGEROUS) !== 0;
+      const px = ox + x * ts, py = oy + y * ts;
+      if (far) {
+        // Zoom lejano: rombo (fiera) o círculo (mansa), con borde oscuro.
+        const r = Math.max(2, ts * 0.38), cx = px + ts / 2, cy = py + ts / 2;
+        ctx.beginPath();
+        if (fierce) {
+          ctx.moveTo(cx, cy - r - 1); ctx.lineTo(cx + r + 1, cy); ctx.lineTo(cx, cy + r + 1); ctx.lineTo(cx - r - 1, cy); ctx.closePath();
+        } else ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = fierce ? UI.danger : "#d8b88a";
+        ctx.strokeStyle = "#15100c";
+        ctx.lineWidth = 1.5;
+        ctx.fill();
+        ctx.stroke();
+        continue;
+      }
+      const young = (flags & FA_YOUNG) !== 0;
+      const sz = young ? Math.round(ts * 0.72) : ts;
+      const dx = px + (ts - sz) / 2, dy = py + (ts - sz);
+      // Sombra y, en las fieras, anillo rojo discontinuo (forma, no solo color).
+      ctx.fillStyle = "rgba(0,0,0,.4)";
+      ctx.beginPath();
+      ctx.ellipse(px + ts / 2, py + ts * 0.88, sz * 0.4, ts * 0.11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (fierce) {
+        // Anillo rojo discontinuo sobre uno oscuro: se lee en gris y sobre césped claro.
+        ctx.beginPath();
+        ctx.ellipse(px + ts / 2, py + ts * 0.88, ts * 0.5, ts * 0.2, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = "#15100c";
+        ctx.lineWidth = Math.max(3, ts / 7);
+        ctx.stroke();
+        ctx.strokeStyle = UI.danger;
+        ctx.lineWidth = Math.max(1.5, ts / 14);
+        ctx.setLineDash([ts / 6, ts / 10]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (fa[k + F_ID] === ov.animal) {
+        const pulse = 1 + 0.08 * Math.sin(ov.time / 200);
+        ctx.strokeStyle = UI.select;
+        ctx.lineWidth = Math.max(2, ts / 10);
+        ctx.beginPath();
+        ctx.ellipse(px + ts / 2, py + ts * 0.88, ts * 0.58 * pulse, ts * 0.26 * pulse, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const S = CREATURE_SIZE;
+      if (this.beastFacing.get(fa[k + F_ID])?.left) {
+        ctx.setTransform(-dpr, 0, 0, dpr, (dx + sz) * dpr, dy * dpr);
+        ctx.drawImage(this.creatures, frame * S, sp * S, S, S, 0, 0, sz, sz);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      } else ctx.drawImage(this.creatures, frame * S, sp * S, S, S, dx, dy, sz, sz);
+      let icon: IconName | null = null;
+      if (flags & FA_HUNTED) icon = "hunt";
+      else if (flags & FA_STALK) icon = Math.sin(ov.time / 150) > -0.3 ? "alert" : null;
+      if (icon) {
+        const ir = icons.rect(icon);
+        ctx.drawImage(icons.canvas, ir.x, ir.y, ir.w, ir.h, px + (ts - iconPx) / 2, dy - iconPx + k1, iconPx, iconPx);
+      }
+    }
+    return any;
   }
 
   private drawSelection(sel: Selection): void {

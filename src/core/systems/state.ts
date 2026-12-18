@@ -5,7 +5,7 @@
 import { GameMap, TILE_INFO, Mark } from "../map";
 import { Agents } from "../agents";
 import { STAIR_BUILD_TICKS, STAIR_EXTRA_TICKS, JOB_BACKOFF_TICKS, DEFAULT_PRIORITY, FORAGE_TICKS } from "./tuning";
-import { NUM_SKILLS, skillOfMark, JOB_BURY, JOB_FORAGE, isMarkJob } from "./worktypes";
+import { NUM_SKILLS, skillOfMark, JOB_BURY, JOB_FORAGE, isMarkJob, type CustomJob } from "./worktypes";
 import { BURY_WORK_TICKS } from "./burial";
 
 const growI32 = (a: Int32Array, n: number, fill = 0): Int32Array<ArrayBuffer> => {
@@ -48,6 +48,8 @@ export class JobBoard {
   private freeIds = new Int32Array(this.capacity);
   private freeTop = 0;
   readonly jobAt: Int32Array;
+  /** Tipos de trabajo definidos por módulos (stoneage.ts: cazar, cocinar, tallar), indexados por `kind`. */
+  readonly custom: (CustomJob | undefined)[] = [];
 
   constructor(readonly map: GameMap) {
     this.jobAt = new Int32Array(map.size).fill(-1);
@@ -90,6 +92,20 @@ export class JobBoard {
     this.freeIds[this.freeTop++] = id;
   }
 
+  /**
+   * Mueve el trabajo a otra casilla (la presa de una caza se desplaza). No cambia el reclamo. Devuelve false
+   * si la casilla nueva ya tiene otro trabajo (el trabajo se queda donde estaba).
+   */
+  move(id: number, i: number): boolean {
+    const old = this.target[id];
+    if (old < 0 || old === i) return old === i;
+    if (this.jobAt[i] >= 0) return false;
+    this.jobAt[old] = -1;
+    this.jobAt[i] = id;
+    this.target[id] = i;
+    return true;
+  }
+
   setClaim(id: number, agent: number): void {
     if (this.claim[id] < 0) {
       this.open--;
@@ -126,6 +142,8 @@ export class JobBoard {
   workTime(id: number): number {
     if (this.kind[id] === JOB_BURY) return BURY_WORK_TICKS;
     if (this.kind[id] === JOB_FORAGE) return FORAGE_TICKS;
+    const c = this.custom[this.kind[id]];
+    if (c) return c.ticks;
     const info = TILE_INFO[this.map.tiles[this.target[id]]];
     if (this.kind[id] === Mark.Stair) return info.solid ? info.digTime + STAIR_EXTRA_TICKS : STAIR_BUILD_TICKS;
     return info.digTime;
@@ -227,17 +245,35 @@ export class SystemsState {
   /** Conteo de huertos por fracción del mapa; `farms` es la suma. */
   farmSlices: Int32Array;
   farms = 0;
+  /** Lo mismo, solo los huertos de la superficie (z = 0), que en invierno rinden menos. */
+  farmSurfaceSlices: Int32Array;
+  farmsSurface = 0;
+  /** map.farmSeq visto por el recuento y fracciones que faltan barrer (farms.ts). */
+  farmSeq = -1;
+  farmPending = 0;
   farmSlice = 0;
   markSlice = 0;
+  /** Vista de 32 bits de map.marks para el barrido de marcas (jobs.ts scanMarks). */
+  marks32: Uint32Array | null = null;
   assignCursor = 0;
   /** Recolección (forage.ts): trabajos de recolección vivos, si es urgente y último aviso en el registro. */
   forageJobs = 0;
   forageUrgent = false;
   forageSaidTick = -1_000_000;
+  /**
+   * Ganchos de la Era de la Piedra Viva (stoneage.ts). Null sin ese módulo.
+   *  - speedHook: ajusta la velocidad de trabajo (herramientas de piedra) al refrescarla.
+   *  - eatHook: el colono `a` acaba de comer una ración; true si era comida cocinada.
+   *  - digHook: se excavó una casilla sólida de tipo `tile` (tierra y hongos dan combustible).
+   */
+  speedHook: ((a: number, skill: number, v: number) => number) | null = null;
+  eatHook: ((a: number) => boolean) | null = null;
+  digHook: ((tile: number, a: number) => void) | null = null;
 
   constructor(map: GameMap, agents: Agents, farmSlices: number) {
     this.jobs = new JobBoard(map);
     this.farmSlices = new Int32Array(farmSlices);
+    this.farmSurfaceSlices = new Int32Array(farmSlices);
     this.extra.ensure(agents);
   }
 }

@@ -99,6 +99,10 @@ export function setDrafted(sim: Sim, st: SystemsState, a: number, on: boolean): 
     sim.say(`${nameOf(sim, a)} está en crisis y no responde.`);
     return;
   }
+  if (on && sim.people?.lifeStage?.(sim.agents.nameId[a]) === 0) {
+    sim.say(`${nameOf(sim, a)} es un niño: no se recluta.`);
+    return;
+  }
   const was = st.extra.drafted[a] === 1;
   st.extra.drafted[a] = on ? 1 : 0;
   // Reclutar despierta y corta el trabajo; liberar lo detiene para que vuelva a su rutina.
@@ -132,6 +136,10 @@ export function orderJob(sim: Sim, st: SystemsState, pf: PathFinder, a: number, 
   ensurePriorities(sim, st, a);
   if (sim.people?.inBreak(ag.nameId[a])) {
     sim.say(`${nameOf(sim, a)} está en crisis y no obedece.`);
+    return;
+  }
+  if (sim.people?.lifeStage?.(ag.nameId[a]) === 0) {
+    sim.say(`${nameOf(sim, a)} es un niño: juega y aprende, no recibe órdenes.`);
     return;
   }
   let id = jobs.jobAt[pos];
@@ -176,6 +184,7 @@ export function refreshSpeed(sim: Sim, st: SystemsState, a: number): void {
   const people = sim.people;
   let v = 100;
   if (people && id >= 0) v = people.workSpeed(sim.agents.nameId[a], st.jobs.skill[id]) | 0;
+  if (st.speedHook && id >= 0) v = st.speedHook(a, st.jobs.skill[id], v) | 0;
   st.extra.speed[a] = Math.max(1, Math.min(1000, v));
 }
 
@@ -234,6 +243,8 @@ export function taskLabel(sim: Sim, st: SystemsState, a: number): string {
   if (id >= 0 && st.jobs.target[id] >= 0) {
     if (st.jobs.kind[id] === JOB_BURY) return act === Activity.Working ? "Cavando una tumba" : "Caminando hacia el difunto";
     if (st.jobs.kind[id] === JOB_FORAGE) return act === Activity.Working ? "Recolectando hongos silvestres" : "Buscando comida";
+    const custom = st.jobs.custom[st.jobs.kind[id]];
+    if (custom) return custom.label(act === Activity.Working);
     const name = TILE_INFO[sim.map.tiles[st.jobs.target[id]]].name;
     const stair = st.jobs.kind[id] === Mark.Stair;
     if (act === Activity.Working) return stair ? "Tallando escalera" : `Excavando ${name}`;
@@ -241,6 +252,7 @@ export function taskLabel(sim: Sim, st: SystemsState, a: number): string {
   }
   // Con hambre y el almacén vacío no está "sin hacer nada": busca qué comer (REV2-01).
   if (ag.hunger[a] >= HUNGER_EAT && sim.stock.food <= 0) return "Buscando comida";
+  if (people?.lifeStage?.(ag.nameId[a]) === 0) return act === Activity.Walking ? "Siguiendo a los mayores" : "Jugando y aprendiendo";
   if (act === Activity.Walking) return "Paseando";
   return "Sin hacer nada";
 }

@@ -25,6 +25,8 @@ const ICONS = {
   moodBad: { rows: [".FFFFF.", "FDFFFDF", "FFDFDFF", "FFFFFFF", "FFDDDFF", "FDFFFDF", ".FFFFF."], colors: { F: c(UI.moodBad), D: OUTLINE } },
   up: { rows: ["...A...", "..AAA..", ".AAAAA.", "AAAAAAA", "..AAA..", "..AAA..", "..AAA.."], colors: { A: c("#f2e3c6") } },
   down: { rows: ["..AAA..", "..AAA..", "..AAA..", "AAAAAAA", ".AAAAA.", "..AAA..", "...A..."], colors: { A: c("#f2e3c6") } },
+  // Mira de caza (animal marcado): anillo con cruz, forma propia (no solo color).
+  hunt: { rows: ["...X...", ".XXXXX.", ".X.X.X.", "XXX.XXX", ".X.X.X.", ".XXXXX.", "...X..."], colors: { X: c("#fff4c2") } },
   hungry: { rows: ["..s.s..", ".s.s...", ".......", "BBBBBBB", "BbbbbbB", ".BBBBB.", "..BBB.."], colors: { B: c(UI.warn), b: c("#7a4a1a"), s: c("#c4b296") } },
 } satisfies Record<string, IconDef>;
 

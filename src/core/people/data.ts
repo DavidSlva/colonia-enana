@@ -394,6 +394,22 @@ export const THOUGHTS = [
   { id: "lugar_feo", label: "El ambiente es feo y descuidado", mood: -4, duration: D / 2, stack: 1, stackPct: 0, memory: null, pending: "salas y belleza" },
   // Entierros (agregado al final: el orden se guarda)
   { id: "sepultura", label: "Le dimos sepultura a {o}", mood: 3, duration: D, stack: 2, stackPct: 50, memory: null },
+  // Fase 3: nacimientos, muertes y generaciones (agregados al final: el orden se guarda)
+  { id: "espera_hijo", label: "Espera un hijo con {o}", mood: 8, duration: D * 15, stack: 1, stackPct: 0, perOther: true, memory: null },
+  { id: "nacio_hijo", label: "Nació su hijo, {o}", mood: 16, duration: D * 10, stack: 2, stackPct: 50, perOther: true, memory: "El día en que nació {o}", shift: [[F.empatia, 2], [F.alegria, 1]] },
+  { id: "nacio_nieto", label: "Nació su nieto, {o}", mood: 8, duration: D * 5, stack: 2, stackPct: 50, perOther: true, memory: null },
+  { id: "nacio_en_colonia", label: "Nació un niño en la colonia", mood: 2, duration: D * 2, stack: 2, stackPct: 50, memory: null },
+  { id: "murio_hijo", label: "Murió su hijo, {o}", mood: -35, duration: D * 20, stack: 1, stackPct: 0, perOther: true, memory: "La muerte de su hijo {o}", shift: [[F.alegria, -6], [F.ansiedad, 3]] },
+  { id: "murio_anciano", label: "Despidió a {o}, que vivió largos años", mood: -6, duration: D * 4, stack: 2, stackPct: 50, perOther: true, memory: "La despedida de {o}" },
+  { id: "enseno", label: "Le enseñó lo que sabe a {o}", mood: 2, duration: D / 2, stack: 2, stackPct: 50, memory: null },
+  { id: "se_hizo_adulto", label: "Ya es adulto", mood: 10, duration: D * 5, stack: 1, stackPct: 0, memory: "El día en que dejó de ser niño" },
+  // Fase 3: caza, fuego y piedra tallada (src/core/systems/stoneage.ts; agregados al final: el orden se guarda)
+  { id: "comio_cocinado", label: "Comió algo cocinado al fuego", mood: 5, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "paso_frio", label: "Pasó frío: no había un fuego cerca", mood: -6, duration: D / 2, stack: 2, stackPct: 50, memory: "Los inviernos sin fuego", shift: [[F.alegria, -1]] },
+  { id: "calor_hoguera", label: "Se calentó junto al fuego", mood: 3, duration: D / 2, stack: 1, stackPct: 0, memory: null },
+  { id: "cazo_presa", label: "Volvió de cazar con una presa", mood: 5, duration: D, stack: 2, stackPct: 50, memory: null },
+  { id: "ataque_fiera", label: "Lo atacó una fiera", mood: -8, duration: D * 2, stack: 2, stackPct: 50, memory: "El día en que lo atacó una fiera", shift: [[F.valentia, -1]] },
+  { id: "vio_incendio", label: "Vio el fuego escaparse de la hoguera", mood: -5, duration: D, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

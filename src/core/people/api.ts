@@ -48,6 +48,32 @@ export interface PersonCard {
   lifeGoal: string;
   /** Solo si murió (REV2-05): causa ("hambre"), tick y frase para la ficha ("Murió de hambre el día 8 de primavera."). */
   death?: { cause: string; tick: number; text: string };
+  // --- Fase 3: vida, linaje y generaciones (opcionales: la interfaz puede ignorarlos) ---
+  /** "mujer" u "hombre" (solo importa para el embarazo). */
+  sex?: "mujer" | "hombre";
+  /** Etapa de la vida y qué puede hacer en ella ("Niña: juega y aprende de los adultos; no trabaja."). */
+  stage?: { id: "niño" | "adulto" | "anciano"; label: string; text: string };
+  /** Padres, hijos y generación (0 = fundadores). text: "Hija de Hilda Musgo y Olaf Brasa. Tiene 2 hijos." */
+  lineage?: { mother: KinRef | null; father: KinRef | null; children: KinRef[]; generation: number; text: string };
+  /** Embarazo en curso: el otro progenitor, el tick del parto y una frase ("Espera un hijo de Olaf para el día 4 de verano."). */
+  pregnancy?: { father: string; dueTick: number; text: string };
+  /** Lo heredado de sus padres, en frases ("El carácter colérico de su madre, Hilda Musgo"). */
+  inherited?: string[];
+}
+
+/** Referencia a un pariente para la ficha y la crónica. */
+export interface KinRef {
+  id: number;
+  name: string;
+  dead: boolean;
+}
+
+/** Linaje de una persona para la crónica (ids de persona; -1 = desconocido o fundador). */
+export interface Lineage {
+  mother: number;
+  father: number;
+  children: number[];
+  generation: number;
 }
 
 /** Lo que el módulo de personas expone a la simulación. */
@@ -79,6 +105,20 @@ export interface PeopleAPI {
   recordDeath?(id: number, cause: string): string[];
   /** Motivo por el que no acepta trabajos (pausa de un evento, herida) o null. Opcional. */
   resting?(id: number): string | null;
+  // --- Fase 3: vida (opcionales) ---
+  /** Etapa de la vida: 0 niño, 1 adulto, 2 anciano. */
+  lifeStage?(id: number): number;
+  /** ¿Puede hacer trabajos de este oficio a su edad? (los niños pequeños no trabajan; los mayores solo recolectan) */
+  canWork?(id: number, skill: number): boolean;
+  /** Colono que cuida a este niño (madre, padre u otro pariente adulto vivo), o -1. */
+  guardianAgent?(id: number): number;
+  /** Padres, hijos y generación, para la crónica. */
+  lineage?(id: number): Lineage;
+  /**
+   * Carta propia para una muerte (la de vejez es neutra y cuenta su descendencia). null = la carta por defecto
+   * de kill; false = sin carta (colonia grande: solo el registro). Lo llama systems/needs.ts (kill).
+   */
+  deathCard?(id: number, cause: string, mourners: string[]): Omit<EventCard, "id" | "tick"> | null | false;
 }
 
 /**

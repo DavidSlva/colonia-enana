@@ -313,3 +313,39 @@ body.sheet-open #log { display: none; }
 #chapter-body h4 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; margin: 12px 0 6px; }
 .chapter-btns { display: flex; flex-direction: column; gap: 8px; padding: 8px 18px 16px; }
 .chapter-btns button:first-child { background: #e8b04a; color: #1b1712; font-weight: 700; }
+
+/* --- Fase 3: Construir, almacén, animales y hogueras --- */
+#hud-left { cursor: pointer; border-radius: 10px; min-height: 44px; justify-content: center; padding-right: 4px; }
+#hud-left:active { background: #ffffff14; }
+#store-more { font-style: normal; opacity: .6; font-size: 13px; }
+#tools button em { font-style: normal; }
+#build-menu { position: fixed; z-index: 6; bottom: calc(var(--sab) + var(--tools-h) + 6px); display: flex; flex-direction: column; gap: 6px;
+  padding: 8px; background: #241e17; border-radius: 14px; box-shadow: 0 4px 16px #000a; width: min(260px, calc(100vw - 16px)); }
+#build-menu[hidden] { display: none; }
+#build-menu button { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; align-items: center; text-align: left; padding: 6px 10px; min-height: 56px; column-gap: 8px; }
+#build-menu button span { grid-row: span 2; font-size: 24px; text-align: center; }
+#build-menu button small { font-size: 12px; opacity: .8; }
+#build-menu button.active small { opacity: 1; }
+#thing-body { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 8px; }
+#thing-body h2 { font-size: 22px; }
+#thing-body h4, #store-body h4 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; margin: 8px 0 0; }
+.beast-tag { font-weight: 700; padding: 1px 8px; border-radius: 99px; }
+.beast-tag.fierce { background: #5a1f18; color: #ff8a70; }
+.beast-tag.tame { background: #2e3a24; color: #b8e08a; }
+.beast-risk { font-size: 14px; background: #2e271f; padding: 8px 10px; border-radius: 10px; }
+.beast-note { font-size: 14px; color: #ffd36b; }
+button.beast-hunt { width: 100%; min-height: 52px; font-weight: 700; background: #e8b04a; color: #1b1712; }
+button.beast-hunt.on { background: #5a4630; color: var(--text); }
+.seg { display: flex; gap: 4px; }
+.seg button { flex: 1; min-height: 44px; min-width: 0; padding: 0 6px; font-size: 14px; }
+.seg button.active { background: var(--btn-on); color: var(--bg); font-weight: 700; }
+#thing-body .card-opts button.danger { background: #8a2f22; width: 100%; }
+#store-body { padding: 0 12px 14px; }
+ul.store { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+ul.store li { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px; background: #2e271f; padding: 8px 10px; border-radius: 10px; }
+ul.store .si { font-size: 20px; text-align: center; }
+ul.store .sl { display: flex; flex-direction: column; min-width: 0; }
+ul.store .sl small { font-size: 12px; opacity: .75; }
+ul.store .sv { font-size: 18px; font-variant-numeric: tabular-nums; }
+.store-hunt { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.store-hunt small { opacity: .7; }

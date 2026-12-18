@@ -35,7 +35,7 @@ export function stateHash(sim: Sim): number {
   if (ser) arr(new Uint8Array(ser.call(sim.people)));
   // Bloques de módulos que no se reconstruyen solos: sistemas (prioridades, reclutados) y eventos
   // (director, encargos, efectos con duración, crónica). Más las cartas pendientes (AUD2-02).
-  for (const k of ["sistemas", "eventos"]) {
+  for (const k of ["sistemas", "eventos", "piedra", "tradicion"]) {
     const f = sim.saveHooks.get(k);
     if (f) {
       for (let i = 0; i < k.length; i++) mix(k.charCodeAt(i));

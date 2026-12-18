@@ -5,7 +5,10 @@ import { DUREZAS, RITMOS } from "./director";
 import { EVENTOS_ERA1 } from "./events-era1";
 import { METAS_ERA1 } from "./goals";
 import { PISTAS } from "./hints";
+import { ESFERAS_DEF, SENALES, VALOR_DE_FAMILIA, VALOR_DE_TONO } from "./tradicion";
+import { VALUES } from "../core/people/data";
 import {
+  ESFERAS,
   LIMITES,
   MOMENTOS,
   ROLES,
@@ -47,6 +50,7 @@ const metaIds = new Set(METAS_ERA1.map((m) => m.id));
 const pistaIds = new Set(PISTAS.map((p) => p.id));
 const facetIds = new Set(FACETS.map((f) => f.id));
 const fearIds = new Set(FEARS.map((f) => f.id));
+const valueIds = new Set(VALUES.map((v) => v.id));
 
 function filtroErrors(f: FiltroActor, declared: readonly Rol[], where: string): string[] {
   const errs: string[] = [];
@@ -89,6 +93,7 @@ function efectoErrors(es: readonly Efecto[], roles: readonly Rol[], where: strin
     }
     if (e.tipo === "encargo" && !metaIds.has(e.id)) errs.push(`${where}: encargo ${e.id} no existe`);
     if (e.tipo === "recursoAzar" && e.min > e.max) errs.push(`${where}: min > max`);
+    if (e.tipo === "valorCultura" && !valueIds.has(e.valor)) errs.push(`${where}: valor ${e.valor} no está en VALUES`);
   }
   return errs;
 }
@@ -106,8 +111,8 @@ describe("validador de variables", () => {
 });
 
 describe("contenido: eventos de la era 1", () => {
-  it("tiene unas 25 plantillas con ids únicos y de las cinco familias", () => {
-    expect(EVENTOS_ERA1.length).toBeGreaterThanOrEqual(25);
+  it("tiene al menos 40 plantillas con ids únicos y de las cinco familias", () => {
+    expect(EVENTOS_ERA1.length).toBeGreaterThanOrEqual(40);
     expect(eventIds.size).toBe(EVENTOS_ERA1.length);
     const familias = new Set(EVENTOS_ERA1.map((e) => e.familia));
     expect([...familias].sort()).toEqual(["arrebato", "natural", "personal", "social", "subsuelo"]);
@@ -218,5 +223,32 @@ describe("contenido: director", () => {
     for (const d of DUREZAS) expect(d.adaptMin).toBeLessThan(d.adaptMax);
     // Ningún evento puede costar más que el presupuesto máximo razonable de la era 1 en la dureza más alta.
     expect(Math.max(...EVENTOS_ERA1.map((e) => e.costo))).toBeLessThanOrEqual(40);
+  });
+});
+
+describe("contenido: tradición oral y espíritus", () => {
+  it("señales, esferas y valores válidos", () => {
+    const errs: string[] = [];
+    for (const [id, esfera] of Object.entries(SENALES)) {
+      if (!eventIds.has(id)) errs.push(`SENALES: ${id} no es un evento`);
+      if (!(ESFERAS as readonly string[]).includes(esfera)) errs.push(`SENALES: esfera ${esfera}`);
+    }
+    expect(ESFERAS_DEF.map((e) => e.id)).toEqual([...ESFERAS]);
+    for (const v of [...Object.values(VALOR_DE_TONO), ...Object.values(VALOR_DE_FAMILIA).flatMap((m) => Object.values(m))])
+      if (!valueIds.has(v)) errs.push(`valor ${v} no está en VALUES`);
+    expect(errs).toEqual([]);
+  });
+
+  it("{relato} solo en eventos que piden un relato, y hay de cada tipo", () => {
+    const errs: string[] = [];
+    for (const e of EVENTOS_ERA1) {
+      const textos = [e.titulo, e.texto, e.causa, e.cronica, ...(e.opciones ?? []).flatMap((o) => [o.texto, o.resultado])];
+      if (textos.some((t) => t.includes("{relato}")) && !e.condiciones.some((c) => "relatos" in c)) errs.push(`${e.id}: usa {relato} sin condición relatos`);
+      const efs = [...(e.efectos ?? []), ...(e.opciones ?? []).flatMap((o) => o.efectos)];
+      if (efs.some((f) => f.tipo === "fijarRelato") && !e.condiciones.some((c) => "relatos" in c)) errs.push(`${e.id}: fijarRelato sin relato`);
+    }
+    expect(errs).toEqual([]);
+    expect(EVENTOS_ERA1.filter((e) => e.condiciones.some((c) => "relatos" in c)).length).toBeGreaterThanOrEqual(5);
+    expect(EVENTOS_ERA1.filter((e) => e.id.startsWith("espiritu_")).length).toBeGreaterThanOrEqual(5);
   });
 });

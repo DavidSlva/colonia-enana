@@ -11,6 +11,7 @@ export const enum Tile {
   Water = 5,
   Farm = 6, // huerto: caminable
   Stair = 7, // escalera: caminable y conecta con z-1 y z+1 si allí también hay escalera
+  Hearth = 8, // hoguera (systems/stoneage.ts): caminable; luz, calor, cocina y taller de tallado
 }
 
 export interface TileInfo {
@@ -28,6 +29,7 @@ export const TILE_INFO: readonly TileInfo[] = [
   { name: "agua", solid: true, digTime: 0 },
   { name: "huerto", solid: false, digTime: 0 },
   { name: "escalera", solid: false, digTime: 0 },
+  { name: "hoguera", solid: false, digTime: 0 },
 ];
 
 /** Marcas de designación por casilla (bits). */
@@ -54,6 +56,12 @@ export class GameMap {
    */
   readonly changeLog = new Int32Array(CHANGE_LOG_SIZE);
   changeSeq = 0;
+  /**
+   * Cuenta los `setTile` que pusieron o quitaron un huerto (Tile.Farm). El recuento de huertos
+   * (systems/farms.ts) solo barre el mapa cuando cambia (y una vez por día, por si se escribió
+   * `tiles` directamente).
+   */
+  farmSeq = 0;
 
   constructor(readonly w: number, readonly h: number, readonly d: number) {
     this.size = w * h * d;
@@ -83,6 +91,7 @@ export class GameMap {
     const was = this.walkable(i);
     const old = this.tiles[i];
     this.tiles[i] = t;
+    if (t === Tile.Farm || old === Tile.Farm) this.farmSeq++;
     if (was !== this.walkable(i) || t === Tile.Stair || old === Tile.Stair) {
       this.version++;
       this.changeLog[this.changeSeq & (CHANGE_LOG_SIZE - 1)] = i;

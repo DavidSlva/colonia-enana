@@ -12,7 +12,9 @@
  *  8. entierros   (cada 20)     trabajo de entierro (construcción) para cada cadáver sin uno (burial.ts).
  *  9. huida       (cada 10)     el enano en crisis de huida se aleja del grupo y vuelve al terminar (flight.ts).
  * 10. recoleccion (cada 50)     con poca comida, trabajos de recolección de hongos silvestres (forage.ts).
+ *     estaciones  (cada día)    rebrote de hongos silvestres y aviso "Se acerca el invierno" (seasons.ts).
  * 11. acceso      (cada 100)    avisa si lo marcado en un nivel lleva 1 día sin que nadie pueda llegar (reach.ts).
+ * 12. fauna, caza, fauna-vida, fuego (cada 5 / 10 / 300 / 100): Era de la Piedra Viva (stoneage.ts).
  *
  * Órdenes del jugador (control.ts): "priority", "order", "draft" y "move", registradas con sim.onCommand.
  * Las prioridades de cada colono nuevo se inicializan al principio de "movimiento" (cada tick).
@@ -25,19 +27,21 @@ import { PathFinder } from "../path";
 import { installPeople } from "../people";
 import { SystemsState } from "./state";
 import { scanMarks, validateJobs } from "./jobs";
-import { needsDetailed, needsSimple } from "./needs";
+import { needsDetailed, needsSimple, kill } from "./needs";
 import { Assigner } from "./assign";
 import { moveAndWork } from "./work";
 import { countAllFarms, countFarmsStep, produceFarms } from "./farms";
 import { scanCorpses, BURY_SCAN_PERIOD } from "./burial";
 import { Flight, FLIGHT_PERIOD } from "./flight";
 import { Forager } from "./forage";
+import { runSeasons, winterOutlook, SEASONS_PERIOD, type WinterOutlook } from "./seasons";
 import { ReachWatch, REACH_CHECK_PERIOD } from "./reach";
+import { installStoneAge } from "./stoneage";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
 import { People } from "../people";
 import { Activity } from "../agents";
-import { installEvents, parseEventsBlob, EVENTS_BLOB, type EventsOptions } from "../events";
+import { installEvents, parseEventsBlob, parseLoreBlob, EVENTS_BLOB, LORE_BLOB, type EventsOptions } from "../events";
 import {
   MARK_SCAN_SLICES,
   JOB_VALIDATE_PERIOD,
@@ -54,6 +58,9 @@ export { SystemsState } from "./state";
 export { SYSTEMS_SAVE_VERSION } from "./control";
 export { NUM_SKILLS, SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, ACTIVE_SKILLS, JOB_BURY, JOB_FORAGE, skillOfMark } from "./worktypes";
 export * as tuning from "./tuning";
+export { stoneAgeOf, stoneAgeView, type StoneAgeView, type AnimalView, HUNT_NEVER, HUNT_WHEN_HUNGRY, HUNT_ALWAYS } from "./stoneage";
+export { SPECIES, NUM_SPECIES } from "./fauna";
+export { type WinterOutlook } from "./seasons";
 
 const states = new WeakMap<Sim, SystemsState>();
 
@@ -67,6 +74,12 @@ export function prioritiesOf(sim: Sim, agent: number): number[] {
   const st = states.get(sim);
   if (!st) return [];
   return readPriorities(sim, st, agent);
+}
+
+/** La cuenta del invierno (seasons.ts): comida prevista, días de invierno cubiertos y si alcanza. */
+export function winterOutlookOf(sim: Sim): WinterOutlook | null {
+  const st = states.get(sim);
+  return st ? winterOutlook(sim, st) : null;
 }
 
 /** ¿Está reclutado? */
@@ -112,6 +125,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (blobs?.["personas"] && !sim.people && opts.installPeople !== false) People.deserialize(blobs["personas"], sim);
   if (blobs?.["sistemas"]) validateBlob(blobs["sistemas"]);
   const eventsState = blobs?.[EVENTS_BLOB] && opts.events !== false ? parseEventsBlob(blobs[EVENTS_BLOB]) : undefined;
+  if (blobs?.[LORE_BLOB] && opts.events !== false) parseLoreBlob(blobs[LORE_BLOB]);
   // Personas primero: las prioridades iniciales leen sim.people.skillLevel en el tick 1.
   if (!sim.people && opts.installPeople !== false) {
     const peopleBlob = sim.restoreBlobs?.["personas"];
@@ -126,6 +140,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   const assigner = new Assigner(sim, st, pf);
   const ensure = () => st.extra.ensure(sim.agents);
   installCommands(sim, st, pf);
+  // Fase 3: la muerte de vejez pasa por kill (suelta el trabajo, anota la causa y abre la carta).
+  if (sim.people instanceof People) sim.people.killHook = (a, cause) => kill(sim, st, a, cause);
 
   sim.addSystem({ name: "marcas", period: 1, offset: 0, run: (s) => scanMarks(s, st, MARK_SCAN_SLICES) });
   sim.addSystem({ name: "trabajos", period: JOB_VALIDATE_PERIOD, offset: 4, run: (s) => validateJobs(s, st) });
@@ -166,8 +182,12 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   sim.addSystem({ name: "huida", period: FLIGHT_PERIOD, offset: 5, run: () => flight.run() });
   const forager = new Forager(sim, st, pf);
   sim.addSystem({ name: "recoleccion", period: FORAGE_PERIOD, offset: 8, run: () => forager.run() });
+  // Economía de las estaciones (seasons.ts): rebrote de hongos silvestres y la cuenta del invierno, al empezar cada día.
+  sim.addSystem({ name: "estaciones", period: SEASONS_PERIOD, offset: 0, run: (s) => runSeasons(s, st) });
   const reach = new ReachWatch(sim, st, pf);
   sim.addSystem({ name: "acceso", period: REACH_CHECK_PERIOD, offset: 9, run: () => reach.run() });
+  // Fase 3: fauna y caza, fuego y piedra tallada (bloque de guardado "piedra").
+  installStoneAge(sim, st, pf);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];

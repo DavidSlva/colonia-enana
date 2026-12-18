@@ -8,6 +8,7 @@ import { TICKS_PER_DAY } from "../calendar";
 import { DIRECTOR_PRESETS, DUREZAS, RITMOS, type Dureza, type Ritmo } from "../../content/director";
 import { ColonyMetrics } from "./metrics";
 import { EventsState } from "./state";
+import type { Lore } from "../lore";
 
 /** Lo que el módulo de eventos necesita de los sistemas (lo arma registerSystems). */
 export interface EventHooks {
@@ -27,6 +28,8 @@ export class EventsCtx {
   readonly metrics: ColonyMetrics;
   /** Escuchas del efecto "encargo" (los instala el sistema de encargos). */
   offerGoal: (id: string) => void = () => {};
+  /** Tradición oral y espíritus (src/core/lore). Lo instala installEvents; null en pruebas sin él. */
+  lore: Lore | null = null;
 
   constructor(
     readonly sim: Sim,

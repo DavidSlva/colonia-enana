@@ -3,8 +3,9 @@ import { Tile } from "../core/map";
 import { Activity } from "../core/agents";
 import {
   CONTRAST_RULES, Kind, KIND_COUNT, N, E, S, W, UI, VARIANTS, autoMask, contrast, dwarfLook, dwarfSprite, hex,
-  iconSprite, ICON_NAMES, kindOf, paintTile, terrainPalette, tileMask,
+  iconSprite, ICON_NAMES, kindOf, paintTile, terrainPalette, tileMask, creatureSprite, CREATURE_KINDS,
 } from "./index";
+import { SPECIES } from "../core/systems/fauna";
 
 describe("arte procedural", () => {
   it("es determinista", () => {
@@ -35,6 +36,18 @@ describe("arte procedural", () => {
     expect(d.px.some((p) => p >>> 24 === 0)).toBe(true);
     expect(d.px.some((p) => p >>> 24 === 255)).toBe(true);
     for (const n of ICON_NAMES) expect(iconSprite(n).px.some((p) => p >>> 24)).toBe(true);
+    for (let s = 0; s < CREATURE_KINDS; s++)
+      for (const f of [0, 1]) {
+        const sp = creatureSprite(s, f);
+        expect(sp.px.some((p) => p >>> 24 === 255)).toBe(true);
+        expect(sp.px.some((p) => p >>> 24 === 0)).toBe(true);
+      }
+    expect(kindOf(Tile.Hearth, 2)).toBe(Kind.Hearth);
+    expect(paintTile(Kind.Hearth, 0, 1, 12, pal).px.every((p) => p >>> 24 === 255)).toBe(true);
+  });
+
+  it("hay un dibujo por especie de la fauna", () => {
+    expect(CREATURE_KINDS).toBe(SPECIES.length);
   });
 
   it("los tokens de interfaz cumplen el contraste mínimo", () => {

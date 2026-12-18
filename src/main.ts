@@ -26,6 +26,10 @@ import {
   readSave, writeSave, clearSave, persistStorage, downloadFile, pickFile, backupSave, readBackup, lastSavedAt, type Backup,
 } from "./client/storage";
 import { feedback, SnapshotWatcher, settings, type FeedbackType } from "./feel";
+import {
+  StoneWatcher, animalNear, animalsOf, hearthAt, hearthRisk, renderAnimalCard, renderHearthCard, renderStore, HEARTH_STONE, type AnimalAt,
+} from "./client/stone-ui";
+import { FA_DANGEROUS } from "./core/protocol";
 import { Kind, terrainPalette, flatColor, toHex } from "./art";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -73,13 +77,14 @@ let watch = new SnapshotWatcher(feel);
 
 /** Piedra por casilla de huerto (FARM_COST de src/core/sim.ts). */
 const FARM_STONE = 5;
-const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", cancel: "#ff7a66" };
+const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66" };
 
 // --- Mensajes de la simulación ---
 worker.onmessage = (e: MessageEvent<FromSim>) => {
   const m = e.data;
   if (m.type === "snapshot") {
     watch.update(m); // sonido, vibración y efectos (hechos explícitos del worker + deducciones de respaldo)
+    stoneWatch.update(m, colonistPosByName);
     snap = m;
     booting = false;
     if (!measuring) renderer.setSnapshot(m);
@@ -93,6 +98,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (m.slow) updateGoals(m.slow);
     updatePending();
     onSnapshotHints(m);
+    onStoneSnapshot(m);
     if (m.alive === 0 && m.colonists && !chapterShown) showChapterEnd(m);
     if (m.autoPause) onAutoPause(m.autoPause);
     if (pendingIntro && m.colonists) showIntro(pendingIntro, m);
@@ -263,12 +269,47 @@ function toast(msg: string): void {
 }
 
 // --- Controles ---
+/** Herramientas del grupo 🔨 Construir (un botón que abre un menú, para que la barra no pase de 5 en 384 px). */
+const BUILD_TOOLS: Record<string, { icon: string; label: string }> = { farm: { icon: "🌱", label: "Huerto" }, hearth: { icon: "🔥", label: "Hoguera" } };
+const buildBtn = $<HTMLButtonElement>("b-build");
+const buildMenu = $("build-menu");
 function setTool(t: Tool): void {
   tool = t;
-  document.querySelectorAll<HTMLButtonElement>("#tools button").forEach((o) => o.classList.toggle("active", o.dataset.tool === t));
+  document.querySelectorAll<HTMLButtonElement>("#tools button[data-tool], #build-menu button").forEach((o) => o.classList.toggle("active", o.dataset.tool === t));
+  const b = BUILD_TOOLS[t];
+  buildBtn.classList.toggle("active", !!b);
+  buildBtn.innerHTML = b ? `<span>${b.icon}</span><em>${b.label}</em>` : `<span>🔨</span><em>Construir</em>`;
+  showBuildMenu(false);
   if (t !== "select") setOrderMode(false);
+  updateHint();
+  needsDraw = true;
 }
-document.querySelectorAll<HTMLButtonElement>("#tools button").forEach((b) => b.addEventListener("click", () => setTool(b.dataset.tool as Tool)));
+function showBuildMenu(on: boolean): void {
+  buildMenu.hidden = !on;
+  buildBtn.setAttribute("aria-expanded", String(on));
+  if (on) {
+    const r = buildBtn.getBoundingClientRect();
+    const w = buildMenu.offsetWidth, h = buildMenu.offsetHeight;
+    if (getComputedStyle($("tools")).flexDirection === "column") {
+      // Apaisado: la barra va a la izquierda y el menú sale a la derecha del botón.
+      buildMenu.style.left = `${Math.round(r.right + 8)}px`;
+      buildMenu.style.top = `${Math.round(Math.max(8, Math.min(window.innerHeight - h - 8, r.top + r.height / 2 - h / 2)))}px`;
+      buildMenu.style.bottom = "auto";
+    } else {
+      buildMenu.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)))}px`;
+      buildMenu.style.top = buildMenu.style.bottom = "";
+    }
+  }
+}
+document.querySelectorAll<HTMLButtonElement>("#tools button[data-tool], #build-menu button").forEach((b) => b.addEventListener("click", () => setTool(b.dataset.tool as Tool)));
+buildBtn.addEventListener("click", () => {
+  if (buildMenu.hidden && selected !== null) select(null); // la ficha taparía el mapa donde se va a construir
+  showBuildMenu(buildMenu.hidden);
+});
+// Tocar fuera del menú lo cierra (sin elegir nada).
+document.addEventListener("pointerdown", (e) => {
+  if (!buildMenu.hidden && !buildMenu.contains(e.target as Node) && !buildBtn.contains(e.target as Node)) showBuildMenu(false);
+}, true);
 function setZ(z: number): void {
   if (!snap) return;
   viewZ = Math.max(0, Math.min(snap.d - 1, z));
@@ -435,6 +476,10 @@ function updateHint(): void {
     hint.text.textContent = `Toca una casilla marcada para que ${sheet.name || "el colono"} la trabaje ya.`;
     hint.btn.textContent = "Cancelar";
     hint.el.hidden = false;
+  } else if (tool === "hearth") {
+    hint.text.textContent = `🔥 Toca suelo libre para armar una hoguera (${HEARTH_STONE} 🪨). La línea marca hasta dónde llega su luz.`;
+    hint.btn.textContent = "Listo";
+    hint.el.hidden = false;
   } else if (selected !== null && sheet.drafted) {
     hint.text.textContent = `🛡 ${sheet.name} reclutado: toca el mapa para moverlo.`;
     hint.btn.textContent = "Liberar";
@@ -443,6 +488,7 @@ function updateHint(): void {
 }
 hint.btn.addEventListener("click", () => {
   if (orderMode) setOrderMode(false);
+  else if (tool === "hearth") setTool("select");
   else if (selected !== null) {
     send({ type: "draft", agent: selected, on: false });
     hint.el.hidden = true;
@@ -486,8 +532,15 @@ function onMapTap(sx: number, sy: number): void {
     }
     return;
   }
+  if (tool === "hearth") return placeHearth(x, y, inside);
   const hit = colonistAt(sx, sy);
   if (hit !== null && hit !== selected) return select(hit);
+  if (hit === null && !(selected !== null && sheet.drafted)) {
+    // Animales y hogueras (fase 3): tocar abre su tarjeta.
+    const an = animalNear(snap, t.x, t.y, Math.max(0.6, 26 / cam.tile));
+    if (an) return openAnimal(an);
+    if (inside && hearthAt(snap, x, y)) return openHearth(x, y);
+  }
   if (selected !== null && sheet.drafted && inside) {
     const tile = snap.tiles[i];
     if (tile === Tile.Open || tile === Tile.Farm || tile === Tile.Stair) {
@@ -504,6 +557,9 @@ function onMapTap(sx: number, sy: number): void {
 /** Partida nueva o importada: se olvida la selección y las cartas vistas. */
 function resetPeopleUi(): void {
   watch = new SnapshotWatcher(feel); // otra partida: nada de "llegadas" ni "muertes" por comparar con la anterior
+  stoneWatch = new StoneWatcher(feel);
+  fuelWarned = false;
+  if (thing) dlgThing.close();
   if (selected !== null) select(null);
   seenCards.clear();
   colonists = [];
@@ -633,6 +689,9 @@ function onPendingTap(it: PendingItem): void {
       break;
     case "goals":
       setGoalsFolded(false);
+      break;
+    case "store":
+      openStore();
       break;
   }
 }
@@ -807,12 +866,15 @@ function frame(now: number): void {
   const fx = feedback.fx;
   const shaking = feedback.shake.x !== 0 || feedback.shake.y !== 0;
   // Anillo de selección, casillas de orden, crisis, efectos y sacudida: cada cuadro.
-  const animated = selected !== null || orderMode || pending.some((p) => p.key.startsWith("b")) || (flashTarget !== null && flashTarget.until > now) || fx.busy || shaking;
+  const animated = selected !== null || orderMode || thing?.kind === "animal" || pending.some((p) => p.key.startsWith("b")) || (flashTarget !== null && flashTarget.until > now) || fx.busy || shaking;
   // Sprites (280 ms) y agua (350 ms): solo cuando cambia el cuadro de animación, para gastar poca batería.
-  const animKey = cam.tile >= FAR_TILE && snap && (snap.agents.length || renderer.waterVisible) ? Math.floor(now / 140) : -1;
+  const animKey = cam.tile >= FAR_TILE && snap && (snap.agents.length || renderer.waterVisible || renderer.lifeVisible) ? Math.floor(now / 140) : -1;
   if (needsDraw || animated || animKey !== lastAnimKey) {
     lastAnimKey = animKey;
-    renderer.draw(cam, selection, { selected, orderMode, time: now, shakeX: feedback.shake.x, shakeY: feedback.shake.y });
+    renderer.draw(cam, selection, {
+      selected, orderMode, time: now, shakeX: feedback.shake.x, shakeY: feedback.shake.y,
+      animal: thing?.kind === "animal" ? thing.id : null, hearthTool: tool === "hearth",
+    });
     fx.drawCanvas2D(renderer.ctx, viewZ, renderer.toScreen, cam.tile);
     if (flashTarget && flashTarget.until > now) drawFlash(flashTarget, now);
     needsDraw = false;
@@ -1195,7 +1257,9 @@ let tipTimer = 0;
 const ANCHOR: Record<Ancla, () => HTMLElement | null> = {
   herramienta_excavar: () => document.querySelector('#tools [data-tool="dig"]'),
   herramienta_escalera: () => document.querySelector('#tools [data-tool="stair"]'),
-  herramienta_huerto: () => document.querySelector('#tools [data-tool="farm"]'),
+  herramienta_huerto: () => buildBtn,
+  herramienta_construir: () => buildBtn,
+  almacen: () => $("hud-left"),
   herramienta_cancelar: () => document.querySelector('#tools [data-tool="cancel"]'),
   boton_nivel: () => $("z-down"),
   boton_velocidad: () => $("speed"),
@@ -1314,3 +1378,154 @@ function openInfo(kind: "chronicle" | "hitos" | "guide"): void {
 $("m-chronicle").addEventListener("click", () => openInfo("chronicle"));
 $("m-hitos").addEventListener("click", () => openInfo("hitos"));
 $("m-guide").addEventListener("click", () => openInfo("guide"));
+
+
+// --- Fase 3: animales, hogueras y almacén (F3-CAZA-01/02, F3-FUEGO-01/02/03) ---
+let stoneWatch = new StoneWatcher(feel);
+const colonistPosByName = (name: string) => {
+  const c = colonists.find((k) => k.name === name);
+  return c ? { x: c.x, y: c.y, z: c.z } : null;
+};
+const dlgThing = $<HTMLDialogElement>("dlg-thing");
+const thingBody = $("thing-body");
+const dlgStore = $<HTMLDialogElement>("dlg-store");
+const storeBody = $("store-body");
+/** Lo que muestra la tarjeta abierta: un animal (por ranura) o una hoguera (casilla del nivel visible). */
+let thing: { kind: "animal"; id: number; species: number } | { kind: "hearth"; x: number; y: number; z: number } | null = null;
+let thingKey = "";
+dlgThing.addEventListener("close", () => {
+  thing = null;
+  thingKey = "";
+  needsDraw = true;
+});
+
+function openAnimal(a: AnimalAt): void {
+  closeDialogs();
+  if (selected !== null) select(null);
+  thing = { kind: "animal", id: a.id, species: a.species };
+  thingKey = "";
+  refreshThing();
+  dlgThing.showModal();
+  needsDraw = true;
+}
+function openHearth(x: number, y: number): void {
+  closeDialogs();
+  thing = { kind: "hearth", x, y, z: viewZ };
+  thingKey = "";
+  refreshThing();
+  dlgThing.showModal();
+}
+/** Redibuja la tarjeta solo si cambió lo que muestra (para no pisar un toque en curso). */
+function refreshThing(): void {
+  if (!thing || !snap) return;
+  const st = slow?.stone ?? null;
+  if (thing.kind === "animal") {
+    const th = thing;
+    const a = viewZ === snap.z ? animalsOf(snap).find((k) => k.id === th.id && k.species === th.species) ?? null : null;
+    const pol = st?.policy[th.species] ?? 0;
+    const key = `a${th.id}|${a ? a.flags : "x"}|${pol}`;
+    if (key === thingKey) return;
+    thingKey = key;
+    renderAnimalCard(thingBody, a, th.species, pol, {
+      hunt: (on) => {
+        send({ type: "hunt", animal: th.id, on });
+        feedback.emit(on ? "designate" : "designate.cancel", a ? { x: a.x, y: a.y, z: viewZ } : {});
+        toast(on ? "🎯 Marcado: irá a cazarlo quien tenga Combate." : "Ya no se caza ese animal.");
+        thingKey = "";
+      },
+      policy: (level) => setPolicy(th.species, level),
+    });
+  } else {
+    const th = thing;
+    const h = snap.z === th.z ? hearthAt(snap, th.x, th.y) : null;
+    if (!h) {
+      dlgThing.close();
+      return;
+    }
+    const key = `h${th.x},${th.y}|${h.lit}|${st?.fuel ?? "-"}`;
+    if (key === thingKey) return;
+    thingKey = key;
+    renderHearthCard(thingBody, h.lit, st ? st.fuel : null, () => {
+      send({ type: "hearth", x: th.x, y: th.y, z: th.z, remove: true });
+      dlgThing.close();
+    });
+  }
+}
+function setPolicy(species: number, level: number): void {
+  send({ type: "hunt_species", species, level });
+  // Se refleja al momento (la foto lenta lo confirma después).
+  if (slow?.stone) slow.stone.policy[species] = level;
+  thingKey = "";
+  refreshThing();
+  if (dlgStore.open) drawStore();
+}
+
+/** Herramienta 🔥: un toque en suelo libre arma una hoguera (o abre la tarjeta si ya hay una). */
+function placeHearth(x: number, y: number, inside: boolean): void {
+  if (!snap || !inside) return;
+  const i = y * snap.w + x;
+  if (hearthAt(snap, x, y)) return openHearth(x, y);
+  const deny = (reason: string) => {
+    feedback.emit("ui.denied", { x, y, z: viewZ, reason });
+    toast(reason);
+  };
+  if (snap.tiles[i] !== Tile.Open || snap.marks[i]) return deny("La hoguera va sobre suelo libre, sin marcas.");
+  if (snap.stock.stone < HEARTH_STONE) {
+    hintMoment("huerto_sin_piedra");
+    return deny(`Una hoguera necesita ${HEARTH_STONE} de piedra 🪨.`);
+  }
+  send({ type: "hearth", x, y, z: viewZ });
+  feedback.emit("build.done", { x, y, z: viewZ });
+  if (hearthRisk(snap, x, y)) toast("🔥 Ojo: quedó pegada a hongos o a un huerto y las chispas pueden prenderlos.");
+}
+
+function drawStore(): void {
+  if (!snap) return;
+  renderStore(storeBody, { food: snap.stock.food, stone: snap.stock.stone, ore: snap.stock.ore, alive: snap.alive, stone2: slow?.stone }, setPolicy);
+}
+let storeKey = "";
+function openStore(): void {
+  closeDialogs();
+  storeKey = "";
+  drawStore();
+  dlgStore.showModal();
+}
+const hudLeft = $("hud-left");
+hudLeft.addEventListener("click", () => {
+  feedback.emit("ui.tap", {});
+  openStore();
+});
+hudLeft.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && openStore());
+
+/** Aviso de combustible con histéresis: una vez al apagarse por falta, y otra solo tras juntar 4 o más. */
+let fuelWarned = false;
+const FUEL_REARM = 4;
+let seenFierce = false;
+function onStoneSnapshot(m: Snapshot): void {
+  if (thing) refreshThing();
+  const st = m.slow?.stone;
+  if (dlgStore.open && m.slow) {
+    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st]);
+    if (k !== storeKey) {
+      storeKey = k;
+      drawStore();
+    }
+  }
+  // Pistas de la fase 3 (F3-FUEGO-03).
+  const animals = animalsOf(m);
+  if (animals.some((a) => a.flags & FA_DANGEROUS)) {
+    if (!seenFierce) hintMoment("fiera_a_la_vista");
+    seenFierce = true;
+  } else if (animals.length) hintMoment("animal_a_la_vista");
+  if (m.hearths?.length) hintMoment("primera_hoguera");
+  if (!st) return;
+  if (st.hide + st.bone + st.tools + st.toolsInUse + st.cooked > 0) hintMoment("almacen_nuevo");
+  const winter = dateOf(m.tick).season === 3;
+  if (winter && st.hearthsLit === 0 && st.coldLevels > 0) hintMoment("invierno_sin_hoguera");
+  const out = st.hearths > 0 && st.hearthsLit < st.hearths && st.fuel === 0;
+  if (out && !fuelWarned) {
+    fuelWarned = true;
+    hintMoment("hoguera_sin_combustible");
+    toast("🔥 Las hogueras se apagan: falta combustible. Excavar tierra u hongos da raíces y tallos.");
+  } else if (fuelWarned && (st.fuel >= FUEL_REARM || st.hearths === 0)) fuelWarned = false;
+}

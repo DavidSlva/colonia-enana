@@ -1,0 +1,414 @@
+{
+ "pixel7": {
+  "inicio": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     98,
+     6,
+     66,
+     16
+    ],
+    "visible": true,
+    "hit": "s-level"
+   },
+   "dateFs": "13px"
+  },
+  "lista": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     98,
+     6,
+     66,
+     16
+    ],
+    "visible": false,
+    "hit": "dlg-colonists"
+   },
+   "dateFs": "13px"
+  },
+  "ficha": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     98,
+     6,
+     66,
+     16
+    ],
+    "visible": true,
+    "hit": "s-level"
+   },
+   "dateFs": "13px"
+  },
+  "tabs": [
+   {
+    "tab": "Ánimo",
+    "tiny": [],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Necesidades",
+    "tiny": [],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Personalidad",
+    "tiny": [],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Habilidades",
+    "tiny": [
+     "\"aún sintrabajos\" 11px",
+     "\"aún sintrabajos\" 11px",
+     "\"aún sintrabajos\" 11px"
+    ],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Relaciones",
+    "tiny": [],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Recuerdos",
+    "tiny": [],
+    "small": [],
+    "level": true
+   }
+  ],
+  "fichaCompleta": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     98,
+     6,
+     66,
+     16
+    ],
+    "visible": true,
+    "hit": "s-level"
+   },
+   "dateFs": "13px"
+  },
+  "prio": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     98,
+     6,
+     66,
+     16
+    ],
+    "visible": false,
+    "hit": "dlg-prio"
+   },
+   "dateFs": "13px"
+  },
+  "prioScroll": {
+   "sw": 412,
+   "cw": 412
+  },
+  "errors": []
+ },
+ "v384": {
+  "inicio": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     8,
+     22,
+     66,
+     16
+    ],
+    "visible": true,
+    "hit": "s-level"
+   },
+   "dateFs": "13px"
+  },
+  "lista": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     8,
+     22,
+     66,
+     16
+    ],
+    "visible": false,
+    "hit": "dlg-colonists"
+   },
+   "dateFs": "13px"
+  },
+  "ficha": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     8,
+     22,
+     66,
+     16
+    ],
+    "visible": true,
+    "hit": "s-level"
+   },
+   "dateFs": "13px"
+  },
+  "tabs": [
+   {
+    "tab": "Ánimo",
+    "tiny": [],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Necesidades",
+    "tiny": [],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Personalidad",
+    "tiny": [],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Habilidades",
+    "tiny": [
+     "\"aún sintrabajos\" 11px",
+     "\"aún sintrabajos\" 11px"
+    ],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Relaciones",
+    "tiny": [],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Recuerdos",
+    "tiny": [],
+    "small": [],
+    "level": true
+   }
+  ],
+  "fichaCompleta": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     8,
+     22,
+     66,
+     16
+    ],
+    "visible": true,
+    "hit": "s-level"
+   },
+   "dateFs": "13px"
+  },
+  "prio": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     8,
+     22,
+     66,
+     16
+    ],
+    "visible": false,
+    "hit": "dlg-prio"
+   },
+   "dateFs": "13px"
+  },
+  "prioScroll": {
+   "sw": 384,
+   "cw": 384
+  },
+  "errors": []
+ },
+ "h832": {
+  "inicio": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     188,
+     11,
+     66,
+     16
+    ],
+    "visible": true,
+    "hit": "s-level"
+   },
+   "dateFs": "13px"
+  },
+  "lista": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     188,
+     11,
+     66,
+     16
+    ],
+    "visible": false,
+    "hit": "dlg-colonists"
+   },
+   "dateFs": "13px"
+  },
+  "ficha": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     188,
+     11,
+     66,
+     16
+    ],
+    "visible": true,
+    "hit": "s-level"
+   },
+   "dateFs": "13px"
+  },
+  "tabs": [
+   {
+    "tab": "Ánimo",
+    "tiny": [],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Necesidades",
+    "tiny": [],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Personalidad",
+    "tiny": [],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Habilidades",
+    "tiny": [],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Relaciones",
+    "tiny": [],
+    "small": [],
+    "level": true
+   },
+   {
+    "tab": "Recuerdos",
+    "tiny": [],
+    "small": [],
+    "level": true
+   }
+  ],
+  "fichaCompleta": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     188,
+     11,
+     66,
+     16
+    ],
+    "visible": true,
+    "hit": "s-level"
+   },
+   "dateFs": "13px"
+  },
+  "prio": {
+   "small": [],
+   "tiny": [],
+   "overflow": false,
+   "level": {
+    "text": "Superficie",
+    "fs": "13px",
+    "rect": [
+     188,
+     11,
+     66,
+     16
+    ],
+    "visible": false,
+    "hit": "dlg-prio"
+   },
+   "dateFs": "13px"
+  },
+  "prioScroll": {
+   "sw": 760,
+   "cw": 760
+  },
+  "errors": []
+ }
+}

@@ -17,7 +17,12 @@ export type SimEvent =
   | { type: "levelup"; person: number; skill: number; level: number }
   | { type: "crisis"; person: number; label: string }
   | { type: "crisis.end"; person: number }
-  | { type: "death"; agent: number; cause: string };
+  | { type: "death"; agent: number; cause: string }
+  /**
+   * Nacimiento (people/life.ts): `agent` y `person` del recién nacido; `mother` y `father` son personas
+   * (father = -1 si no se conoce); `gen` es su generación en el clan.
+   */
+  | { type: "birth"; agent: number; person: number; mother: number; father: number; gen: number };
 
 export const MAX_EVENTS = 256;
 /** Una carta con opciones sin responder se resuelve sola (con la primera opción, la prudente) tras 2 días. */
@@ -46,7 +51,13 @@ export type Command =
   /** Respuesta a una carta de evento. */
   | { type: "choose"; card: number; option: number }
   /** Descartar un encargo a la vista (uno por día; sale otro). Ver src/core/events/goals.ts. */
-  | { type: "discard_goal"; goal: string };
+  | { type: "discard_goal"; goal: string }
+  /** Caza (systems/stoneage.ts): marcar (on) o desmarcar un animal por su ranura en la fauna. */
+  | { type: "hunt"; animal: number; on: boolean }
+  /** Política de caza de una especie: 0 = nunca, 1 = cuando falta comida, 2 = siempre. */
+  | { type: "hunt_species"; species: number; level: number }
+  /** Hoguera (systems/stoneage.ts): construir sobre suelo libre (cuesta piedra) o quitarla (remove). */
+  | { type: "hearth"; x: number; y: number; z: number; remove?: boolean };
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;
@@ -141,10 +152,11 @@ export class Sim {
     return r;
   }
 
-  spawn(pos: number, tier: Tier = Tier.Detailed): number {
+  /** Crea un colono. `given`: nombre ya elegido (recién nacidos, people/life.ts); si falta, se sortea. */
+  spawn(pos: number, tier: Tier = Tier.Detailed, given?: string): number {
     // Nombre sin repetir mientras queden combinaciones (evita dos "Olaf Musgo" en la misma colonia).
-    let name = "";
-    for (let tries = 0; tries < 20; tries++) {
+    let name = given ?? "";
+    for (let tries = 0; tries < 20 && given === undefined; tries++) {
       name = `${FIRST[Math.floor(this.random() * FIRST.length)]} ${LAST[Math.floor(this.random() * LAST.length)]}`;
       if (!this.names.includes(name)) break;
     }

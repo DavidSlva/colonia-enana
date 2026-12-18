@@ -5,11 +5,14 @@
  *                                      sus lazos familiares, y registra los sistemas de personas.
  *   installPeople(sim, { data })       igual, pero restaura los datos guardados (People.serialize()).
  *
+ * Fase 3: "personas-vida" (vejez, partos, embarazos, N1→N0) y "personas-crianza" (los niños aprenden).
+ *
  * Después, sim.spawn llama a sim.people.create(id) para cada colono nuevo.
  */
 import { Tier } from "../agents";
 import type { Sim } from "../sim";
 import { People } from "./people";
+import { LIFE_PERIOD, TEACH_PERIOD } from "./life";
 
 export { People, THOUGHT_IDS, MAX_THOUGHTS, MAX_MEMORIES, MAX_RELATIONS } from "./people";
 export { Break, RelKind, THOUGHTS, type ThoughtId } from "./data";
@@ -26,6 +29,9 @@ export const PEOPLE_SYSTEMS = {
   surroundings: { period: 50, offset: 44 },
   skills: { period: 200, offset: 191 },
   simple: { period: 400, offset: 399 },
+  // Fase 3 (people/life.ts): vida una vez por día (tick ≡ 5 mod 1200) y crianza cada 200 (tick ≡ 103 mod 200).
+  life: { period: LIFE_PERIOD, offset: LIFE_PERIOD - 5 },
+  teach: { period: TEACH_PERIOD, offset: TEACH_PERIOD - 103 },
 } as const;
 
 export function installPeople(sim: Sim, opts: { data?: ArrayBuffer } = {}): People {
@@ -51,5 +57,7 @@ export function installPeople(sim: Sim, opts: { data?: ArrayBuffer } = {}): Peop
   sim.addSystem({ name: "personas-entorno", ...S.surroundings, run: () => people.runSurroundings() });
   sim.addSystem({ name: "personas-habilidades", ...S.skills, run: () => people.runSkills() });
   sim.addSystem({ name: "personas-n1", ...S.simple, run: () => people.runSimple() });
+  sim.addSystem({ name: "personas-vida", ...S.life, run: () => people.runLife() });
+  sim.addSystem({ name: "personas-crianza", ...S.teach, run: () => people.runTeach() });
   return people;
 }

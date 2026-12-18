@@ -3,7 +3,8 @@
  * Función pura: la pantalla le pasa lo que sabe (foto, cartas leídas, muertes sin ver…) y recibe la lista.
  *
  * Rangos: 1 carta de amenaza · 2 crisis o muerte nueva · 3 comida casi agotada o hambre · 4 herido grave ·
- * 5 carta mala o con opciones · 6 marcas que nadie alcanza y comida para pocos días · 7 colono ocioso ·
+ * 5 carta mala o con opciones · 6 marcas que nadie alcanza, comida para pocos días y hogueras sin combustible ·
+ * 7 colono ocioso ·
  * 8 encargo o hito cumplido · 9 carta sin leer.
  */
 import type { EventCard } from "../core/people/api";
@@ -93,6 +94,10 @@ export function buildPending(p: PendingInput): PendingItem[] {
         text: u.z === 0 ? "Nadie llega a lo marcado arriba" : `Nadie llega al nivel −${u.z}`,
         action: { kind: "level", z: u.z, x: u.x, y: u.y },
       });
+    // Hogueras apagadas por falta de combustible (fase 3): la hoja de almacén dice de dónde sale.
+    const st = s.stone;
+    if (st && st.hearths > 0 && st.hearthsLit < st.hearths && st.fuel === 0)
+      out.push({ rank: 6, key: "fuel", icon: "🔥", text: "Las hogueras se apagan: falta combustible", action: { kind: "store" } });
     // Ociosos: si no hay nada marcado, la solución es marcar (⛏); si hay trabajo, son sus prioridades (📋).
     if (s.idle.length) {
       const who = s.idle.length === 1 ? s.idle[0].name : `${s.idle.length} colonos`;

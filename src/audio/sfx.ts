@@ -41,7 +41,11 @@ export type SoundId =
   | "card_bad"
   | "dawn"
   | "dusk"
-  | "season";
+  | "season"
+  | "fire_lit"
+  | "fire_out"
+  | "hunt_kill"
+  | "injury";
 
 interface Recipe {
   /** Duración aproximada en segundos (para contar voces). */
@@ -437,6 +441,39 @@ export const RECIPES: Record<SoundId, Recipe> = {
     dur: 2.2, cooldown: 5000, vary: 0, echo: 0.6,
     play: (c) => {
       [0, 7, 12, 14, 19].forEach((n, i) => c.bell(st(n), i * 0.22, 1.4, 0.07));
+    },
+  },
+
+  // ---------- Edad de piedra (fase 3) ----------
+  fire_lit: {
+    // Soplo que prende y unos chasquidos de leña.
+    dur: 0.7, cooldown: 800, vary: 1, echo: 0.3,
+    play: (c) => {
+      c.noise({ type: "lowpass", f: 300, f1: 1800, attack: 0.12, decay: 0.3, gain: 0.18, brown: true });
+      for (let i = 0; i < 4; i++) c.noise({ type: "highpass", f: 2500 + i * 600, q: 2, at: 0.15 + i * 0.09 + Math.random() * 0.04, decay: 0.025, gain: 0.1 });
+    },
+  },
+  fire_out: {
+    // Siseo que se apaga.
+    dur: 0.6, cooldown: 1500, vary: 0, echo: 0.3,
+    play: (c) => c.noise({ type: "highpass", f: 3000, f1: 900, attack: 0.02, decay: 0.5, gain: 0.08 }),
+  },
+  hunt_kill: {
+    // Golpe sordo y dos notas que suben: presa abatida.
+    dur: 0.6, cooldown: 600, vary: 0, echo: 0.4,
+    play: (c) => {
+      c.tone({ f: 110, f1: 60, decay: 0.18, gain: 0.35, sweep: 0.12 });
+      c.noise({ type: "lowpass", f: 800, decay: 0.08, gain: 0.18 });
+      c.tone({ type: "triangle", f: st(7), at: 0.16, decay: 0.15, gain: 0.1 });
+      c.tone({ type: "triangle", f: st(12), at: 0.26, decay: 0.25, gain: 0.1 });
+    },
+  },
+  injury: {
+    // Zarpazo (ruido que barre hacia abajo) y un tono grave corto.
+    dur: 0.6, cooldown: 1200, vary: 1, echo: 0.5,
+    play: (c) => {
+      c.noise({ f: 3200, f1: 700, q: 1.2, attack: 0.005, decay: 0.16, gain: 0.16 });
+      c.tone({ type: "triangle", f: st(-9), f1: st(-12), at: 0.1, attack: 0.01, decay: 0.35, gain: 0.16 });
     },
   },
 };

@@ -9,7 +9,10 @@ import type { GoalView } from "./events/goals";
 export const BASE_TPS = 10;
 
 /** Órdenes de la fase 2 que la pantalla reenvía tal cual a Sim.apply. */
-export type PlayerCommand = Extract<Command, { type: "priority" | "order" | "draft" | "move" | "choose" | "discard_goal" }>;
+export type PlayerCommand = Extract<
+  Command,
+  { type: "priority" | "order" | "draft" | "move" | "choose" | "discard_goal" | "hunt" | "hunt_species" | "hearth" }
+>;
 
 export type ToSim =
   | { type: "new"; seed: number }
@@ -46,7 +49,9 @@ export type PendingAction =
   | { kind: "level"; z: number; x: number; y: number }
   | { kind: "work" }
   | { kind: "dig" }
-  | { kind: "goals" };
+  | { kind: "goals" }
+  /** Hoja de almacén (hogueras sin combustible). */
+  | { kind: "store" };
 export interface PendingItem {
   rank: number;
   /** Clave estable (para saber si es nuevo). */
@@ -72,7 +77,36 @@ export interface SlowInfo {
   openJobs: number;
   /** Niveles con marcas que nadie alcanza (z y una casilla marcada para centrar la cámara). */
   unreachable: { z: number; x: number; y: number }[];
+  /** Era de la Piedra Viva (systems/stoneage.ts): almacén propio, hogueras y política de caza. Null sin el módulo. */
+  stone?: StoneInfo | null;
 }
+
+/** Almacén y estado de la edad de piedra, para la hoja de almacén, la tarjeta de animal y las pistas. */
+export interface StoneInfo {
+  hide: number;
+  bone: number;
+  fuel: number;
+  /** Herramientas guardadas y en uso. */
+  tools: number;
+  toolsInUse: number;
+  /** Raciones cocinadas (ya incluidas en stock.food). */
+  cooked: number;
+  /** Hogueras en todo el mapa y cuántas están encendidas. */
+  hearths: number;
+  hearthsLit: number;
+  /** Política de caza por especie (0 nunca, 1 si falta comida, 2 siempre), en el orden de SPECIES. */
+  policy: number[];
+  /** Animales vivos por especie (todos los niveles). */
+  animals: number[];
+  /** Colonos vivos en los niveles fríos (0..COLD_MAX_Z), para la pista del invierno. */
+  coldLevels: number;
+}
+
+/** Animales del nivel visible en `Snapshot.fauna` (Int16, FAUNA_STRIDE valores por animal). */
+export const FAUNA_STRIDE = 5;
+export const F_ID = 0, F_SPECIES = 1, F_X = 2, F_Y = 3, F_FLAGS = 4;
+/** Bits de F_FLAGS. HUNTED = se va a cazar (marca del jugador, defensa o política); MARKED = marca del jugador. */
+export const FA_DANGEROUS = 1, FA_HUNTED = 2, FA_YOUNG = 4, FA_STALK = 8, FA_FLEE = 16, FA_MARKED = 32, FA_DEFENSE = 64, FA_LEAVING = 128;
 
 /** Datos por colono visible en `Snapshot.agents` (Int16, AGENT_STRIDE valores por colono). */
 export const AGENT_STRIDE = 8;
@@ -152,6 +186,10 @@ export interface Snapshot {
   goalsDone?: { id: string; titulo: string; clase: "encargo" | "hito" }[];
   /** Casillas con recolección automática pendiente en el nivel visible (x, y alternados). Sin marca en el mapa. */
   forage?: Int16Array;
+  /** Animales del nivel visible (FAUNA_STRIDE valores por animal, ver F_* y FA_*). */
+  fauna?: Int16Array;
+  /** Hogueras del nivel visible: x, y, encendida (1/0), de a tres. */
+  hearths?: Int16Array;
 }
 
 /** Ficha de un colono inspeccionado. */
