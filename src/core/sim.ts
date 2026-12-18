@@ -67,6 +67,13 @@ export class Sim {
   commandLog: LoggedCommand[] = [];
   /** Módulo de personas (lo instala registerSystems). Null hasta entonces. */
   people: PeopleAPI | null = null;
+  /**
+   * Bloques de estado de módulos (sistemas, personas…) leídos de una partida guardada.
+   * Cada módulo restaura el suyo al instalarse y lo borra. Null en partidas nuevas.
+   */
+  restoreBlobs: Record<string, ArrayBuffer> | null = null;
+  /** Serializadores de módulos para el guardado: nombre → función que devuelve su bloque. */
+  readonly saveHooks = new Map<string, () => ArrayBuffer>();
   /** Cartas de evento pendientes de respuesta del jugador. */
   cards: EventCard[] = [];
   private nextCardId = 1;

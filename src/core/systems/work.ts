@@ -1,6 +1,8 @@
 /**
  * Movimiento (una casilla por tick siguiendo el camino) y trabajo en el sitio.
  * Si la siguiente casilla del camino se volvió sólida, se descarta el camino y se replanifica.
+ * El progreso avanza `extra.speed[a]` (velocidad de trabajo en %, de people.workSpeed) por tick;
+ * el trabajo termina en workTime × WORK_UNIT.
  * Recorre los colonos en orden de id (determinismo).
  */
 import { Activity, Tier } from "../agents";
@@ -8,6 +10,7 @@ import type { Sim } from "../sim";
 import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
 import { canWorkFrom, cancelJob, completeJob, releaseJob } from "./jobs";
+import { WORK_UNIT } from "./tuning";
 
 function replan(sim: Sim, st: SystemsState, pf: PathFinder, a: number): void {
   const ag = sim.agents;
@@ -16,12 +19,13 @@ function replan(sim: Sim, st: SystemsState, pf: PathFinder, a: number): void {
   ex.clearPath(a);
   ag.activity[a] = Activity.Idle;
   const id = ag.job[a];
-  if (id < 0) return; // deambulando: simplemente se detiene
+  const drafted = ex.drafted[a] === 1;
+  if (id < 0 && !drafted) return; // deambulando: simplemente se detiene
   const p = goal >= 0 && sim.map.walkable(goal) ? pf.path(ag.pos[a], goal) : null;
   if (p) {
     ex.setPath(a, p, goal);
     ag.activity[a] = Activity.Walking;
-  } else {
+  } else if (id >= 0) {
     releaseJob(sim, st, a);
     st.jobs.backoff(id, sim.tick);
   }
@@ -80,9 +84,11 @@ export function moveAndWork(sim: Sim, st: SystemsState, pf: PathFinder): void {
       continue;
     }
     ag.activity[a] = Activity.Working;
-    const pr = ag.progress[a] + 1;
+    // Progreso en centésimas de tick de trabajo: velocidad 100% = WORK_UNIT por tick.
+    const need = jobs.workTime(id) * WORK_UNIT;
+    const pr = Math.min(need, ag.progress[a] + ex.speed[a]);
     ag.progress[a] = pr;
-    if (pr >= jobs.workTime(id)) {
+    if (pr >= need) {
       completeJob(sim, st, id, a);
       ag.activity[a] = Activity.Idle;
     }

@@ -133,3 +133,18 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
 - **El pico de 11,6 ms:** lo más probable es el recálculo completo de la conectividad del mapa al excavar (0,86 ms en el servidor, varias veces más en el teléfono), sumado a una ráfaga de búsquedas de trabajo en el mismo tick.
   - Es un tick aislado, por debajo de lo que se notaría con la simulación en el worker a 10 Hz.
   - **Acción:** pasar la conectividad a recálculo por trozos de 16×16, lo que ya figura como pendiente del módulo de caminos. También limitar las búsquedas por tick según el tiempo transcurrido, no solo por cantidad. Se hace al cerrar la fase 2.
+
+## 2026-12-18 · Fase 2: prioridades, órdenes directas y reclutar
+
+- **Duda:** cómo elige trabajo un enano, qué pasa con una orden directa y cómo se comporta un enano reclutado.
+- **Cómo lo resuelven ellos:**
+  - RimWorld: tabla de trabajo por colono con prioridades 1 a 4 o desactivado; primero se hace todo lo de prioridad 1 y, dentro de un nivel, lo más cercano. "Priorizar" obliga a un colono a hacer un trabajo concreto ya. Reclutar corta la tarea en curso y despierta; el reclutado no busca comida ni cama por su cuenta, y si el descanso llega a cero se desploma donde esté. Una crisis mental impide controlarlo.
+  - Dwarf Fortress: oficios (labores) activados o no por enano, sin niveles de prioridad; las escuadras militares se mueven con órdenes y dejan de trabajar.
+- **Decisión:**
+  - Oficios de `SKILLS`; excavar y tallar escaleras son **minería**; cosechar y plantar serán **agricultura**; acarrear aún no existe.
+  - Matriz por colono, 0 = no lo hace, 1 a 4 (3 por defecto). Al llegar, cada enano tiene sus 2 mejores oficios (a lo sumo 2 niveles por debajo del mejor) en 2, para que la colonia se organice sola y el jugador solo retoque.
+  - Asignación: niveles 1 → 4; en cada nivel, el trabajo libre más cercano de esos oficios. Un nivel mejor gana aunque uno peor tenga algo más cerca (como RimWorld). Desactivar un oficio suelta el trabajo en curso de ese oficio.
+  - Orden directa: toma el trabajo de la casilla (también una marca que el barrido aún no vio), se lo quita a quien lo tuviera y va. Saca al enano del reclutamiento y lo despierta. Sin trabajo en la casilla, aviso y nada más. Un enano en crisis no obedece.
+  - Reclutar: suelta el trabajo, despierta y deja de deambular. **Mover** a un enano no reclutado lo recluta (un toque menos en el celular). El reclutado solo come con hambre crítica (200 de 255) y solo duerme si se desploma (fatiga al máximo); al despertar sigue reclutado. Una crisis lo libera del reclutamiento.
+  - Velocidad de trabajo en % (`people.workSpeed`), experiencia mientras trabaja (1 por tick) y pensamientos en los momentos clave (comer, pasar hambre, dormir en el suelo, encontrar mineral, terminar un trabajo).
+- **Por qué:** es el control de RimWorld, que el diseño ya eligió, con menos toques: valores iniciales útiles, mover recluta solo y la orden directa no exige soltar antes al reclutado. Que un reclutado no coma ni duerma por su cuenta mantiene la tensión de RimWorld sin matarlo por descuido: come y se desploma en el último momento.

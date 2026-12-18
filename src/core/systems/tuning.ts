@@ -55,3 +55,29 @@ export const FARM_COUNT_SLICES = 15;
 export const FARM_COUNT_PERIOD = 10;
 export const FARM_YIELD = 1;
 export const FUNGUS_FOOD = 3;
+
+// --- Prioridades de trabajo (fase 2) ---
+/** Prioridad por defecto de cada oficio (1 = máxima … 4 = mínima, 0 = desactivado). */
+export const DEFAULT_PRIORITY = 3;
+/** Prioridad inicial de los mejores oficios de cada colono. */
+export const BEST_SKILL_PRIORITY = 2;
+/** Cuántos oficios como máximo empiezan en BEST_SKILL_PRIORITY. */
+export const BEST_SKILL_COUNT = 2;
+/** Un oficio cuenta entre los mejores si su nivel está a lo sumo a esta distancia del mejor. */
+export const BEST_SKILL_MARGIN = 2;
+
+// --- Velocidad y experiencia ---
+/** Unidades de progreso por tick a velocidad 100%: el trabajo termina en workTime × WORK_UNIT. */
+export const WORK_UNIT = 100;
+/** Experiencia por pasada de necesidades (NEEDS_PERIOD ticks) trabajando: 1 por tick de trabajo. */
+export const WORK_XP_PER_PASS = 10;
+
+// --- Reclutados ---
+/** Un reclutado solo come con hambre crítica (desde aquí, sin pasar por HUNGER_EAT). */
+export const DRAFTED_HUNGER_EAT = 200;
+/** Un reclutado solo duerme cuando se desploma de cansancio (fatiga al máximo). */
+export const DRAFTED_FATIGUE_SLEEP = 255;
+
+// --- Pensamientos ---
+/** Con hambre y sin comida se repite "sin_comida" cada tantos puntos de hambre (≈ 1 min de juego). */
+export const NO_FOOD_THOUGHT_EVERY = 30;

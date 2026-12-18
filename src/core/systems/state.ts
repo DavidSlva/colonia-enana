@@ -4,7 +4,8 @@
  */
 import { GameMap, TILE_INFO, Mark } from "../map";
 import { Agents } from "../agents";
-import { STAIR_BUILD_TICKS, STAIR_EXTRA_TICKS, JOB_BACKOFF_TICKS } from "./tuning";
+import { STAIR_BUILD_TICKS, STAIR_EXTRA_TICKS, JOB_BACKOFF_TICKS, DEFAULT_PRIORITY } from "./tuning";
+import { NUM_SKILLS, skillOfMark } from "./worktypes";
 
 const growI32 = (a: Int32Array, n: number, fill = 0): Int32Array<ArrayBuffer> => {
   const b = new Int32Array(n);
@@ -34,6 +35,10 @@ export class JobBoard {
   open = 0;
   target = new Int32Array(this.capacity).fill(-1); // casilla, -1 = ranura libre
   kind = new Uint8Array(this.capacity); // Mark.Dig | Mark.Stair
+  /** Oficio (índice en SKILLS) del trabajo. */
+  skill = new Uint8Array(this.capacity);
+  /** Trabajos sin reclamar por oficio (para no buscar oficios sin trabajos). */
+  readonly openBySkill = new Int32Array(NUM_SKILLS);
   claim = new Int32Array(this.capacity).fill(-1); // colono, -1 = libre
   retryAt = new Int32Array(this.capacity); // tick desde el que se vuelve a ofrecer
   fails = new Uint8Array(this.capacity);
@@ -54,6 +59,9 @@ export class JobBoard {
     }
     this.target[id] = i;
     this.kind[id] = mark;
+    const sk = skillOfMark(mark);
+    this.skill[id] = sk;
+    this.openBySkill[sk]++;
     this.claim[id] = -1;
     this.retryAt[id] = 0;
     this.fails[id] = 0;
@@ -68,7 +76,10 @@ export class JobBoard {
   remove(id: number): void {
     const i = this.target[id];
     if (i < 0) return;
-    if (this.claim[id] < 0) this.open--;
+    if (this.claim[id] < 0) {
+      this.open--;
+      this.openBySkill[this.skill[id]]--;
+    }
     this.jobAt[i] = -1;
     this.target[id] = -1;
     this.claim[id] = -1;
@@ -77,7 +88,10 @@ export class JobBoard {
   }
 
   setClaim(id: number, agent: number): void {
-    if (this.claim[id] < 0) this.open--;
+    if (this.claim[id] < 0) {
+      this.open--;
+      this.openBySkill[this.skill[id]]--;
+    }
     this.claim[id] = agent;
   }
 
@@ -85,6 +99,7 @@ export class JobBoard {
     if (this.target[id] < 0 || this.claim[id] < 0) return;
     this.claim[id] = -1;
     this.open++;
+    this.openBySkill[this.skill[id]]++;
   }
 
   /** Aplaza el trabajo (inalcanzable). Espera exponencial. */
@@ -115,6 +130,7 @@ export class JobBoard {
     const n = this.capacity * 2;
     this.target = growI32(this.target, n, -1);
     this.kind = growU8(this.kind, n);
+    this.skill = growU8(this.skill, n);
     this.claim = growI32(this.claim, n, -1);
     this.retryAt = growI32(this.retryAt, n);
     this.fails = growU8(this.fails, n);
@@ -140,6 +156,17 @@ export class AgentExtra {
   /** Tick y generación del tablero del último fallo de búsqueda. */
   failTick = new Int32Array(0);
   failGen = new Int32Array(0);
+  /**
+   * Prioridades de trabajo: matriz colonos × SKILLS (fila de NUM_SKILLS bytes por colono).
+   * 0 = desactivado, 1 = máxima … 4 = mínima.
+   */
+  prio = new Uint8Array(0);
+  /** nameId para el que se inicializó la fila de prioridades (-1 = sin inicializar; detecta ranuras reutilizadas). */
+  prioName = new Int32Array(0);
+  /** 1 = reclutado (no toma trabajos, no deambula, obedece "move"). */
+  drafted = new Uint8Array(0);
+  /** Velocidad de trabajo en % (caché de people.workSpeed; 100 sin módulo de personas). */
+  speed = new Uint16Array(0);
 
   ensure(agents: Agents): void {
     const n = agents.capacity;
@@ -152,6 +179,14 @@ export class AgentExtra {
     this.searchFails = growU8(this.searchFails, n);
     this.failTick = growI32(this.failTick, n);
     this.failGen = growI32(this.failGen, n);
+    const prio = new Uint8Array(n * NUM_SKILLS).fill(DEFAULT_PRIORITY);
+    prio.set(this.prio);
+    this.prio = prio;
+    this.prioName = growI32(this.prioName, n, -1);
+    this.drafted = growU8(this.drafted, n);
+    const speed = new Uint16Array(n).fill(100);
+    speed.set(this.speed);
+    this.speed = speed;
     for (let a = this.capacity; a < n; a++) this.paths.push(new Int32Array(16));
     this.capacity = n;
   }

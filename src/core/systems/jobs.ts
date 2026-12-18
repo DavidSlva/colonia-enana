@@ -104,4 +104,10 @@ export function completeJob(sim: Sim, st: SystemsState, id: number, a: number): 
   st.jobs.gen++;
   sim.agents.job[a] = -1;
   sim.agents.progress[a] = 0;
+  const people = sim.people;
+  if (people) {
+    const pid = sim.agents.nameId[a];
+    if (t === Tile.Ore) people.addThought(pid, "excavo_mineral");
+    people.addThought(pid, "termino_trabajo");
+  }
 }

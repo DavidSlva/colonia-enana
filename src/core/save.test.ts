@@ -61,3 +61,23 @@ describe("guardado binario", () => {
     expect(() => loadSim(junk)).toThrow();
   });
 });
+
+import { registerSystems, prioritiesOf, isDrafted } from "./systems";
+import { Sim as Sim2 } from "./sim";
+import { saveSim as save2, loadSim as load2 } from "./save";
+import { describe as d2, it as i2, expect as e2 } from "vitest";
+
+d2("guardado de módulos", () => {
+  i2("conserva prioridades, reclutados y el registro de órdenes", () => {
+    const sim = new Sim2({ w: 24, h: 24, d: 2, seed: 3, colonists: 3 });
+    registerSystems(sim);
+    for (let t = 0; t < 5; t++) sim.step();
+    sim.apply({ type: "priority", agent: 0, skill: 0, level: 1 });
+    sim.apply({ type: "draft", agent: 1, on: true });
+    const loaded = load2(save2(sim));
+    registerSystems(loaded);
+    e2(prioritiesOf(loaded, 0)[0]).toBe(1);
+    e2(isDrafted(loaded, 1)).toBe(true);
+    e2(loaded.commandLog.length).toBe(2);
+  });
+});

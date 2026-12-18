@@ -10,6 +10,9 @@
  *  6. movimiento  (cada tick)   seguir el camino una casilla, trabajar en el sitio.
  *  7. huertos     (cada 10 / 150) recuento por fracciones y producción.
  *
+ * Órdenes del jugador (control.ts): "priority", "order", "draft" y "move", registradas con sim.onCommand.
+ * Las prioridades de cada colono nuevo se inicializan al principio de "movimiento" (cada tick).
+ *
  * Determinismo: colonos y trabajos siempre en orden de id; azar solo del flujo sim.stream("trabajos");
  * aritmética entera.
  */
@@ -21,6 +24,7 @@ import { needsDetailed, needsSimple } from "./needs";
 import { Assigner } from "./assign";
 import { moveAndWork } from "./work";
 import { countAllFarms, countFarmsStep, produceFarms } from "./farms";
+import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore } from "./control";
 import {
   MARK_SCAN_SLICES,
   JOB_VALIDATE_PERIOD,
@@ -33,6 +37,8 @@ import {
 } from "./tuning";
 
 export { SystemsState } from "./state";
+export { SYSTEMS_SAVE_VERSION } from "./control";
+export { NUM_SKILLS, SKILL_MINERIA, SKILL_AGRICULTURA, skillOfMark } from "./worktypes";
 export * as tuning from "./tuning";
 
 const states = new WeakMap<Sim, SystemsState>();
@@ -42,13 +48,52 @@ export function systemsState(sim: Sim): SystemsState | undefined {
   return states.get(sim);
 }
 
+/** Prioridades de trabajo del colono, una por oficio de SKILLS (0 = no lo hace, 1 = máxima … 4 = mínima). */
+export function prioritiesOf(sim: Sim, agent: number): number[] {
+  const st = states.get(sim);
+  if (!st) return [];
+  return readPriorities(sim, st, agent);
+}
+
+/** ¿Está reclutado? */
+export function isDrafted(sim: Sim, agent: number): boolean {
+  const st = states.get(sim);
+  return !!st && agent >= 0 && agent < st.extra.capacity && st.extra.drafted[agent] === 1;
+}
+
+/** Qué está haciendo el colono, en una frase corta ("Excavando roca", "Durmiendo", "Reclutado"…). */
+export function currentTaskLabel(sim: Sim, agent: number): string {
+  const st = states.get(sim);
+  return st ? taskLabel(sim, st, agent) : "";
+}
+
+/**
+ * Estado propio de los sistemas que no se reconstruye solo: prioridades y reclutados.
+ * Formato documentado en control.ts (magia "SIST", SYSTEMS_SAVE_VERSION). Llamar después de registerSystems.
+ */
+export function serializeSystems(sim: Sim): ArrayBuffer {
+  const st = states.get(sim);
+  if (!st) throw new Error("registerSystems no se llamó para esta simulación.");
+  return serialize(sim, st);
+}
+
+/** Restaura lo guardado por serializeSystems (después de registerSystems y de cargar los colonos). */
+export function restoreSystems(sim: Sim, buf: ArrayBuffer): void {
+  const st = states.get(sim);
+  if (!st) throw new Error("registerSystems no se llamó para esta simulación.");
+  restore(sim, st, buf);
+}
+
 export function registerSystems(sim: Sim): PathFinder {
+  // TODO(fase 2): llamar installPeople(sim) aquí cuando src/core/people/index.ts lo exporte
+  // (antes del primer tick: las prioridades iniciales leen sim.people.skillLevel en el tick 1).
   const pf = new PathFinder(sim.map);
   const st = new SystemsState(sim.map, sim.agents, FARM_COUNT_SLICES);
   states.set(sim, st);
   countAllFarms(sim, st);
   const assigner = new Assigner(sim, st, pf);
   const ensure = () => st.extra.ensure(sim.agents);
+  installCommands(sim, st, pf);
 
   sim.addSystem({ name: "marcas", period: 1, offset: 0, run: (s) => scanMarks(s, st, MARK_SCAN_SLICES) });
   sim.addSystem({ name: "trabajos", period: JOB_VALIDATE_PERIOD, offset: 4, run: (s) => validateJobs(s, st) });
@@ -77,10 +122,18 @@ export function registerSystems(sim: Sim): PathFinder {
     offset: 0,
     run: (s) => {
       ensure();
+      syncAgents(s, st);
       moveAndWork(s, st, pf);
     },
   });
   sim.addSystem({ name: "huertos-recuento", period: FARM_COUNT_PERIOD, offset: 6, run: (s) => countFarmsStep(s, st) });
   sim.addSystem({ name: "huertos", period: FARM_PERIOD, offset: 0, run: (s) => produceFarms(s, st) });
+  // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
+  sim.saveHooks.set("sistemas", () => serialize(sim, st));
+  const blob = sim.restoreBlobs?.["sistemas"];
+  if (blob) {
+    restore(sim, st, blob);
+    delete sim.restoreBlobs!["sistemas"];
+  }
   return pf;
 }

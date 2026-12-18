@@ -12,6 +12,12 @@
  * trabajo queda en espera (back-off exponencial) y no se reintenta en cada tick. El colono que no
  * encontró nada también espera (back-off exponencial; si el tablero cambia, solo la espera base) y,
  * mientras, a veces deambula.
+ *
+ * Prioridades (estilo RimWorld): para cada colono se recorren los niveles 1 → 4; en cada nivel se busca
+ * el trabajo libre más cercano entre los oficios con esa prioridad (y con trabajos abiertos). El primer
+ * nivel que encuentra algo gana, aunque un nivel peor tenga un trabajo más cerca. El sondeo lejano acepta
+ * cualquier oficio activado (prioridad > 0). No toman trabajos ni deambulan los reclutados ni los que
+ * están en crisis (people.inBreak).
  */
 import { Activity, Tier } from "../agents";
 import { Mark, Tile } from "../map";
@@ -19,6 +25,8 @@ import type { Sim } from "../sim";
 import type { PathFinder } from "../path";
 import type { Rng } from "../rng";
 import type { SystemsState } from "./state";
+import { NUM_SKILLS } from "./worktypes";
+import { refreshSpeed } from "./control";
 import {
   ASSIGN_SCAN,
   ASSIGN_SEARCHES,
@@ -37,6 +45,8 @@ export class Assigner {
   private found = -1;
   private probeCursor = 0;
   private readonly one = new Int32Array(1);
+  /** Oficios aceptados por la búsqueda en curso (1 = sí). */
+  private readonly mask = new Uint8Array(NUM_SKILLS);
   private readonly rng: Rng;
   /** Meta para PathFinder.nearest: creada una sola vez (sin cierres por búsqueda). */
   readonly goal: (i: number) => boolean;
@@ -55,6 +65,7 @@ export class Assigner {
       const id = jobs.jobAt[j];
       if (id < 0 || !jobs.free(id)) return false;
       if (stairOnly && jobs.kind[id] !== Mark.Stair) return false;
+      if (self.mask[jobs.skill[id]] === 0) return false;
       self.found = id;
       return true;
     };
@@ -82,6 +93,7 @@ export class Assigner {
     ex.setPath(a, p, goal);
     ex.searchFails[a] = 0;
     ag.activity[a] = p.length > 0 ? Activity.Walking : Activity.Idle;
+    refreshSpeed(this.sim, this.st, a);
   }
 
   /** Casilla caminable desde la que se puede trabajar el trabajo, o -1. */
@@ -107,12 +119,15 @@ export class Assigner {
   private probe(a: number): boolean {
     const jobs = this.st.jobs;
     const from = this.sim.agents.pos[a];
+    const prio = this.st.extra.prio;
+    const row = a * NUM_SKILLS;
     const n = jobs.high;
     if (n === 0) return false;
     for (let k = 0; k < PROBE_SCAN && k < n; k++) {
       const id = this.probeCursor;
       this.probeCursor = (this.probeCursor + 1) % n;
       if (jobs.target[id] < 0 || !jobs.available(id, this.tick)) continue;
+      if (prio[row + jobs.skill[id]] === 0) continue; // oficio desactivado para este colono
       const acc = this.access(id);
       if (acc < 0) {
         jobs.backoff(id, this.tick); // encerrado: sin casilla desde donde trabajarlo
@@ -151,11 +166,30 @@ export class Assigner {
     this.st.extra.setPath(a, this.one, n);
   }
 
+  /**
+   * Prepara `mask` con los oficios de prioridad `level` que tienen trabajos abiertos (level 0 = todos los
+   * activados). Devuelve si hay alguno.
+   */
+  private setMask(a: number, level: number): boolean {
+    const prio = this.st.extra.prio;
+    const open = this.st.jobs.openBySkill;
+    const row = a * NUM_SKILLS;
+    let any = false;
+    for (let s = 0; s < NUM_SKILLS; s++) {
+      const p = prio[row + s];
+      const ok = open[s] > 0 && (level === 0 ? p > 0 : p === level);
+      this.mask[s] = ok ? 1 : 0;
+      if (ok) any = true;
+    }
+    return any;
+  }
+
   run(): void {
     const sim = this.sim;
     const ag = sim.agents;
     const ex = this.st.extra;
     const jobs = this.st.jobs;
+    const people = sim.people;
     const n = ag.count;
     if (n === 0) return;
     this.tick = sim.tick;
@@ -167,19 +201,31 @@ export class Assigner {
       this.st.assignCursor = a + 1;
       if (ag.tier[a] !== Tier.Detailed || ag.activity[a] !== Activity.Idle) continue;
       if (ag.job[a] >= 0 || ex.hasPath(a)) continue;
+      if (ex.drafted[a] === 1) continue; // reclutado: ni trabaja ni deambula
+      if (people && people.inBreak(ag.nameId[a])) continue;
       // Espera tras fallar; si el tablero cambió desde el fallo, solo la espera base.
       if (ex.nextSearch[a] > this.tick && (ex.failGen[a] === jobs.gen || this.tick < ex.failTick[a] + AGENT_BACKOFF_TICKS))
         continue;
-      if (jobs.open > 0) {
+      if (jobs.open > 0 && this.setMask(a, 0)) {
         if (searches >= ASSIGN_SEARCHES) continue; // sin presupuesto: espera a la próxima pasada
-        searches++;
-        this.found = -1;
+        let done = false;
+        let starved = false;
         const pos = ag.pos[a];
-        const p = this.pf.nearest(pos, this.goal, ASSIGN_MAX_NODES);
-        if (p && this.found >= 0) {
-          this.claim(a, this.found, p, p.length ? p[p.length - 1] : pos);
-          continue;
+        for (let level = 1; level <= 4 && !done; level++) {
+          if (!this.setMask(a, level)) continue;
+          if (searches >= ASSIGN_SEARCHES) {
+            starved = true;
+            break;
+          }
+          searches++;
+          this.found = -1;
+          const p = this.pf.nearest(pos, this.goal, ASSIGN_MAX_NODES);
+          if (p && this.found >= 0) {
+            this.claim(a, this.found, p, p.length ? p[p.length - 1] : pos);
+            done = true;
+          }
         }
+        if (done || starved) continue;
         if (probes < ASSIGN_PROBES) {
           probes++;
           if (this.probe(a)) continue;
