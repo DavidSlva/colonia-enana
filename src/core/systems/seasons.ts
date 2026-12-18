@@ -21,6 +21,7 @@ import { farmFoodPerDay } from "./farms";
 import { forageTargetDays, wildRegrow } from "./forage";
 import { WINTER_WARN_SUMMER_DAY, WINTER_WARN_AUTUMN_DAY, WINTER_WARN_COVER_PCT, HEARTH_COST } from "./tuning";
 import { stoneAgeOf } from "./stoneage";
+import { climateOf } from "./clima";
 
 export const SEASONS_PERIOD = TICKS_PER_DAY;
 
@@ -73,8 +74,9 @@ export function winterOutlook(sim: Sim, st: SystemsState): WinterOutlook {
   const winterDays = inYear >= winterStart ? Math.ceil((TICKS_PER_YEAR - inYear) / TICKS_PER_DAY) : DAYS_PER_SEASON;
   const food = Math.max(0, Math.floor(sim.stock.food));
   const season = dateOf(tick).season;
-  const farmsNow = farmFoodPerDay(st, season, TICKS_PER_DAY);
-  const farmsWinter = farmFoodPerDay(st, 3, TICKS_PER_DAY);
+  const clim = climateOf(sim);
+  const farmsNow = farmFoodPerDay(st, season, TICKS_PER_DAY, clim);
+  const farmsWinter = farmFoodPerDay(st, 3, TICKS_PER_DAY, clim);
   // Sin recolección: lo guardado más lo que sobra (o falta) de los huertos hasta el invierno.
   const bare = Math.max(0, food + (farmsNow - mouths) * daysToWinter);
   // La recolección acopia sola hasta la meta del otoño (si todavía no es invierno), pero no más que los
@@ -128,7 +130,11 @@ export function runSeasons(sim: Sim, st: SystemsState): void {
   wildRegrow(sim);
   const d = dateOf(sim.tick);
   if (sim.agents.alive === 0) return;
+  const clim = climateOf(sim);
   if (d.season === 0 && d.day === 1 && sim.tick > 0) sim.say("Llegó la primavera: los hongos silvestres vuelven a brotar en la ladera.");
+  // Fase 4: el clima del lugar avisa lo suyo (otoño helado en la tundra, sequía en el desierto).
+  if (d.season === 2 && d.day === 1 && clim.cold[2]) sim.say("Llegó el otoño y aquí ya hiela: la ladera no da más hasta la primavera.");
+  if (d.season === 1 && d.day === 1 && clim.forageYield[1] <= 0) sim.say("Llegó el verano seco: la ladera no da nada hasta que vuelvan las lluvias.");
   const summer = d.season === 1 && d.day === WINTER_WARN_SUMMER_DAY;
   const autumn = d.season === 2 && d.day === WINTER_WARN_AUTUMN_DAY;
   const winter = d.season === 3 && d.day === 1;
@@ -137,11 +143,8 @@ export function runSeasons(sim: Sim, st: SystemsState): void {
   if (winter) {
     // El pronóstico ya no vale: llegó el invierno (REV3-05). La línea del registro dice cómo empieza.
     dropForecast(sim);
-    sim.say(
-      o.enough
-        ? "Llegó el invierno: los hongos de la ladera se helaron. La comida guardada alcanza."
-        : `Llegó el invierno: los hongos de la ladera se helaron. La comida alcanza para unos ${days(Math.floor(o.coverDays))} de 15.`,
-    );
+    const how = clim.forageYield[3] > 0 ? "Llegó el invierno, suave: la ladera sigue dando algo." : "Llegó el invierno: los hongos de la ladera se helaron.";
+    sim.say(o.enough ? `${how} La comida guardada alcanza.` : `${how} La comida alcanza para unos ${days(Math.floor(o.coverDays))} de 15.`);
     return;
   }
   if (o.enough) return;

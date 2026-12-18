@@ -6,6 +6,8 @@ import type { PeopleAPI, EventCard } from "./people/api";
 import { TICKS_PER_DAY } from "./calendar";
 import { FOUNDER_SEX } from "./people/life";
 import { nameIndex } from "./names";
+import { DEFAULT_SITE, type SiteParams } from "./world/site";
+import { SITE_BLOB, NUM_MATERIALS_CAP, cleanSite, encodeSiteBlob } from "./lugar";
 
 /**
  * Hechos puntuales para la pantalla (sonido, vibración, efectos). Se anotan donde ocurren, salen del
@@ -96,6 +98,8 @@ export interface SimOptions {
   d?: number;
   seed?: number;
   colonists?: number;
+  /** Lugar elegido en el mundo (fase 4). Sin él, la montaña templada de siempre (DEFAULT_SITE). */
+  site?: SiteParams;
   /** Partida guardada (save.ts): se adopta tal cual, sin generar mapa ni colonos (AUD3-09). */
   restore?: SimRestoreData;
 }
@@ -116,6 +120,11 @@ export interface SimRestoreData {
   /** Estado de cada flujo de azar (nombre, 4 palabras de xoshiro128**). */
   rngs: [string, number[]][];
   stock: Stock;
+  /** Material de cada casilla (GameMap.mats). Partidas de antes de la fase 4: se rehace con el mapa original. */
+  mats?: Uint8Array;
+  /** Lugar y excavado por material (bloque "sitio"). Sin él, DEFAULT_SITE. */
+  site?: SiteParams;
+  mined?: Uint32Array;
 }
 
 const FIRST = ["Brunilda", "Tórvalo", "Erza", "Gundo", "Mirta", "Olaf", "Ruda", "Bastián", "Hilda", "Doran", "Selma", "Ivar"];
@@ -129,6 +138,10 @@ export class Sim {
   /** Azar general de la simulación (flujo "general"). Para subsistemas, usar stream(nombre). */
   readonly random: () => number;
   readonly seed: number;
+  /** El lugar de la colonia (fase 4): bioma, geología, clima, cavernas… Lo leen worldgen y los sistemas. */
+  readonly site: SiteParams;
+  /** Casillas excavadas por material (materials.ts): cuánto granito, hulla, cobre… sacó la colonia. */
+  readonly mined = new Uint32Array(NUM_MATERIALS_CAP);
   /** Flujos de azar con nombre; su estado se guarda con la partida. */
   readonly rngs = new Map<string, Rng>();
   tick = 0;
@@ -160,6 +173,8 @@ export class Sim {
     const { w = 128, h = 128, d = 10, colonists = 7 } = opts;
     const seed = r ? r.seed : (opts.seed ?? 1);
     this.seed = seed;
+    this.site = cleanSite(r ? r.site : (opts.site ?? DEFAULT_SITE));
+    this.saveHooks.set(SITE_BLOB, () => encodeSiteBlob(this.site, this.mined));
     const general = this.stream("general");
     this.random = () => general.float();
     if (r) {
@@ -167,6 +182,8 @@ export class Sim {
       this.map = new GameMap(r.w, r.h, r.d);
       this.map.tiles.set(r.tiles);
       this.map.marks.set(r.marks);
+      if (r.mats) this.map.mats.set(r.mats);
+      if (r.mined) this.mined.set(r.mined.subarray(0, this.mined.length));
       this.map.version = r.mapVersion + 1; // distinto de 0: ninguna caché nueva la da por vista
       this.agents = r.agents;
       this.agents.rebuildFreeList();
@@ -177,11 +194,11 @@ export class Sim {
       for (const [k, st] of r.rngs) this.stream(k).setState(st);
       return;
     }
-    this.map = generateMap(w, h, d, seed);
+    this.map = generateMap(w, h, d, seed, this.site);
     this.agents = new Agents(Math.max(64, colonists * 2));
     const spots = this.freeSpotsNear(w >> 1, h >> 1, 0, colonists);
     for (const p of spots) this.spawn(p);
-    this.say("La expedición llega a la montaña.");
+    this.say(this.site.placeName ? `La expedición llega a ${this.site.placeName}.` : "La expedición llega a la montaña.");
   }
 
   /** Casillas caminables en espiral alrededor de (cx, cy) en el nivel z, hasta `n`. */

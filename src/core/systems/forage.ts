@@ -15,7 +15,7 @@
  * marcadas para excavar (minería). La recolección nunca toma una casilla marcada, cede la suya si el jugador
  * o un evento la marca (validateJobs) y cuenta las setas marcadas como comida en camino.
  *
- * Los trabajos de recolección no se guardan: este sistema los vuelve a crear tras cargar una partida.
+ * Los trabajos de recolección van con el tablero en el bloque "vivo" (src/core/vivo.ts).
  * Determinismo: colonos y trabajos en orden de id, sin azar.
  */
 import { Activity, Tier } from "../agents";
@@ -30,12 +30,9 @@ import {
   FORAGE_TARGET_DAYS,
   FORAGE_TARGET_BY_SEASON,
   FORAGE_CAVE_YIELD,
-  WILD_CAP_PCT,
-  WILD_REGROW_PCT,
   WILD_REGROW_TRIES,
   FORAGE_URGENT_DAYS,
   FORAGE_JOBS_PER,
-  FORAGE_YIELD,
   FORAGE_SKILL_BONUS_LEVEL,
   FORAGE_SEARCH_NODES,
   FORAGE_SAY_DAYS,
@@ -43,13 +40,15 @@ import {
   FUNGUS_FOOD,
 } from "./tuning";
 import { TICKS_PER_DAY } from "../calendar";
+import { climateOf } from "./clima";
 
 /**
  * Comida que da una recolección hecha por el colono `a` en el tick actual, en la casilla `i` (si se da: los
  * hongos de cueva, z ≥ 1, rinden igual todo el año; los de la superficie, según la estación).
  */
 function forageYield(sim: Sim, a: number, i = 0): number {
-  let y = i >= sim.map.w * sim.map.h ? FORAGE_CAVE_YIELD : (FORAGE_YIELD[dateOf(sim.tick).season] ?? 1);
+  // Superficie: según la estación y el clima del lugar (clima.ts).
+  let y = i >= sim.map.w * sim.map.h ? FORAGE_CAVE_YIELD : (climateOf(sim).forageYield[dateOf(sim.tick).season] ?? 1);
   if (y <= 0) return 0;
   const people = sim.people;
   if (people && people.skillLevel(sim.agents.nameId[a], SKILL_AGRICULTURA) >= FORAGE_SKILL_BONUS_LEVEL) y++;
@@ -107,7 +106,8 @@ export class Forager {
     const food = sim.stock.food;
     st.forageUrgent = alive > 0 && food < Math.ceil(alive * FORAGE_URGENT_DAYS);
     const season = dateOf(sim.tick).season;
-    this.frozen = (FORAGE_YIELD[season] ?? 1) <= 0;
+    const fy = climateOf(sim).forageYield;
+    this.frozen = (fy[season] ?? 1) <= 0;
 
     // Recolecciones vivas y cuánta comida prometen.
     // Las setas marcadas para excavar (las del jugador o las de la red de seguridad del director, en
@@ -129,7 +129,7 @@ export class Forager {
     }
     // Meta según la estación: al filo en primavera e invierno, acopio (parcial) en verano y otoño.
     const target = Math.ceil(alive * forageTargetDays(season));
-    const per = Math.max(1, FORAGE_YIELD[season] ?? 1);
+    const per = Math.max(1, fy[season] ?? 1);
 
     // Con comida de sobra (huerto, evento), se sueltan las recolecciones que nadie empezó.
     if (food >= target + alive) {
@@ -174,9 +174,9 @@ export function forageTargetDays(season: number): number {
   return FORAGE_TARGET_BY_SEASON[season] ?? FORAGE_TARGET_DAYS;
 }
 
-/** Tope de casillas de hongos silvestres en la superficie (WILD_CAP_PCT % del nivel 0). */
+/** Tope de casillas de hongos silvestres en la superficie (WILD_CAP_PCT % del nivel 0, según el clima del lugar). */
 export function wildCap(sim: Sim): number {
-  return Math.floor((sim.map.w * sim.map.h * WILD_CAP_PCT) / 100);
+  return Math.floor((sim.map.w * sim.map.h * climateOf(sim).wildCapPct) / 100);
 }
 
 /**
@@ -188,7 +188,7 @@ export function wildCap(sim: Sim): number {
  * puso). Azar del flujo "silvestre".
  */
 export function wildRegrow(sim: Sim): number {
-  const pct = WILD_REGROW_PCT[dateOf(sim.tick).season] ?? 0;
+  const pct = climateOf(sim).regrowPct[dateOf(sim.tick).season] ?? 0;
   if (pct <= 0) return 0;
   const m = sim.map;
   const W = m.w;

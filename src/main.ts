@@ -2,7 +2,8 @@
  * Hilo principal: dibuja las fotos que manda la simulación (Web Worker) y le envía las órdenes.
  * Nada de la simulación corre aquí.
  */
-import { Mark, Tile } from "./core/map";
+import { Mark, Tile, TILE_INFO } from "./core/map";
+import { MATERIAL_DEFS } from "./core/materials";
 import {
   BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type PersonMsg, type PendingItem, type SlowInfo, type UICard,
@@ -34,6 +35,9 @@ import { renderTradition, renderPantheon, winterChip, lifeStoreHtml } from "./cl
 import { renderGrave, graveRows } from "./client/grave-ui";
 import type { GraveSummary } from "./core/protocol";
 import { Kind, terrainPalette, flatColor, toHex } from "./art";
+import { WorldMap, siteCardHtml, worldGameHtml, clanCardHtml, placeStoreHtml } from "./client/world-ui";
+import type { SiteEval, SiteSuggestion } from "./core/world";
+import type { WorldMsg, WorldPick, ClanMembers } from "./core/protocol";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("game");
@@ -90,6 +94,8 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     stoneWatch.update(m, colonistPosByName);
     snap = m;
     booting = false;
+    if (m.world !== undefined) lastWorld = m.world;
+    if (m.mats) lastMats = m.mats;
     if (!measuring) renderer.setSnapshot(m);
     if (!centered) centerOnColony(m);
     updateHud(m);
@@ -116,6 +122,10 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
       toast("Partida importada.");
     }
     pendingIntro = "resume";
+  } else if (m.type === "world") {
+    onWorld(m);
+  } else if (m.type === "site") {
+    onSiteEval(m.eval);
   } else if (m.type === "chronicle") {
     if (infoKind === "chronicle") renderChronicle(infoBody, m.entries);
   } else if (m.type === "graves") {
@@ -158,7 +168,7 @@ async function bootFailed(message: string): Promise<void> {
   let b: Backup | undefined;
   if (bootData) b = await backupSave(bootData, message).catch(() => undefined);
   bootData = null;
-  newGame();
+  openWorldChoice();
   refreshBackupButton();
   if (b) showBackupNotice(b);
   else toast(message);
@@ -601,6 +611,20 @@ function onMapTap(sx: number, sy: number): void {
     return;
   }
   if (hit === null && selected !== null) select(null);
+  else if (hit === null && tool === "select" && inside) tileInfo(i);
+}
+
+/** Materiales del nivel visible (MAPA-01: llegan solo cuando cambian). */
+let lastMats: Uint8Array | null = null;
+/** MAPA-02: qué es la casilla tocada (material, frase y si se pica rápido o lento). */
+function tileInfo(i: number): void {
+  const mat = lastMats && lastMats.length === snap!.tiles.length ? lastMats[i] : 0;
+  const def = MATERIAL_DEFS[mat];
+  if (!mat || !def?.name) return;
+  const name = def.name[0].toUpperCase() + def.name.slice(1);
+  const dig = TILE_INFO[snap!.tiles[i]]?.digTime > 0;
+  const speed = !dig ? "" : def.hardness >= 125 ? " Se pica muy lento." : def.hardness >= 110 ? " Se pica lento." : def.hardness <= 75 ? " Se pica rápido." : "";
+  toast(`${name}: ${def.desc}${speed}`);
 }
 /** Partida nueva o importada: se olvida la selección y las cartas vistas. */
 function resetPeopleUi(): void {
@@ -881,11 +905,10 @@ $("menu-btn").addEventListener("click", () => {
 });
 $("m-new").addEventListener("click", () => showConfirm(true));
 $("m-new-no").addEventListener("click", () => showConfirm(false));
-$("m-new-yes").addEventListener("click", async () => {
+$("m-new-yes").addEventListener("click", () => {
   menu.close();
-  await clearSave().catch(() => undefined);
-  newGame();
-  toast("Partida nueva.");
+  // MUNDO-01: la partida nueva empieza eligiendo el lugar. La actual sigue guardada hasta fundar (se puede volver).
+  openWorldChoice(undefined, true);
 });
 $("m-export").addEventListener("click", () => {
   menu.close();
@@ -899,7 +922,9 @@ $("m-import").addEventListener("click", async () => {
   send({ type: "load", data, tag: "import" }, [data]);
 });
 
-function newGame(seed?: number): void {
+const randomSeed = () => (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
+/** Partida nueva. `world`: el lugar elegido en el mundo (sin él, la montaña templada de siempre). */
+function newGame(seed?: number, world?: WorldPick | null): void {
   chapterShown = false;
   foodWarned = 0;
   slow = null;
@@ -915,7 +940,8 @@ function newGame(seed?: number): void {
   userPaused = true;
   updatePauseUi();
   pendingIntro = "new";
-  send({ type: "new", seed: seed ?? (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0 });
+  lastWorld = world ? { ...world, place: "" } : null;
+  send({ type: "new", seed: seed ?? randomSeed(), world: world ?? undefined });
 }
 
 // --- Guardado automático y segundo plano ---
@@ -1004,7 +1030,7 @@ requestAnimationFrame(frame);
   if (data) {
     bootData = data.slice(0); // copia: si la carga falla, se respalda (la original viaja al worker)
     send({ type: "load", data, tag: "boot" }, [data]);
-  } else newGame();
+  } else openWorldChoice();
   refreshBackupButton();
 })();
 updatePauseUi();
@@ -1079,7 +1105,7 @@ function showIntro(kind: "new" | "resume", s: Snapshot): void {
         ? `<div class="backup-box">Tu partida anterior no se pudo abrir en esta versión del juego (${esc(b.reason)}). ` +
           `Quedó a salvo: puedes exportarla ahora o después desde el menú.<button id="backup-export">Exportar la partida anterior</button></div>`
         : "") +
-      `<h2>Llegada a la montaña</h2>` +
+      `<h2>Llegada a ${esc(s.world?.place || "la montaña")}</h2>` +
       `<p class="card-text">Es ${SEASONS[d.season]}. ${s.alive} enanos llegan con poca comida y muchas ganas de cavar.\n` +
       `Marca roca para excavar (⛏) y planta huertos (🌱) antes de que falte comida.</p>`;
     summaryGo.textContent = "Empezar";
@@ -1249,11 +1275,13 @@ function showChapterEnd(s: Snapshot): void {
 chapterDlg.addEventListener("cancel", (e) => e.preventDefault());
 $("chapter-same").addEventListener("click", () => {
   chapterDlg.close();
-  newGame(snap?.seed);
+  // Mismo mapa y mismo lugar del mundo: la semilla de la partida y la celda (MUNDO-01).
+  newGame(snap?.seed, lastWorld ? { seed: lastWorld.seed, x: lastWorld.x, y: lastWorld.y } : null);
 });
 $("chapter-new").addEventListener("click", () => {
   chapterDlg.close();
-  newGame();
+  // Otro lugar del mismo mundo (o "Otro mundo" desde esa pantalla).
+  openWorldChoice(lastWorld?.seed);
 });
 
 
@@ -1643,6 +1671,8 @@ function drawStore(): void {
     if (anchor) anchor.insertAdjacentHTML("afterend", `<div class="store-life">${life}</div>`);
     else storeBody.insertAdjacentHTML("afterbegin", life);
   }
+  const place = placeStoreHtml(slow?.place, slow?.climate, slow?.mined);
+  if (place) storeBody.insertAdjacentHTML("beforeend", `<div class="store-place">${place}</div>`);
 }
 let storeKey = "";
 function openStore(): void {
@@ -1666,7 +1696,7 @@ function onStoneSnapshot(m: Snapshot): void {
   if (thing) refreshThing();
   const st = m.slow?.stone;
   if (dlgStore.open && m.slow) {
-    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st, m.slow.winter, m.slow.growth]);
+    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st, m.slow.winter, m.slow.growth, m.slow.mined]);
     if (k !== storeKey) {
       storeKey = k;
       drawStore();
@@ -1723,3 +1753,251 @@ function onLifeSnapshot(m: Snapshot): void {
   growthSeen = true;
 }
 let growthSeen = false;
+
+
+// --- Mundo (fase 4): elegir dónde fundar (MUNDO-01) y el mapa del mundo en la partida (MUNDO-02) ---
+// El mundo se genera en el worker y llega como vista compacta (WorldMsg). Tocar o deslizar el dedo sobre el mapa
+// elige la celda; la tarjeta de abajo dice qué significa fundar ahí. Decisión en docs/decisiones.md.
+const worldScreen = $("world-screen");
+const worldBox = $("w-map-box");
+const worldCard = $("w-card");
+const worldSugs = $("w-sugs");
+const worldFound = $<HTMLButtonElement>("w-found");
+const worldStatus = $("w-status");
+const worldMap = new WorldMap($<HTMLCanvasElement>("w-map"));
+let worldMode: "choose" | "game" | null = null;
+/** Lugar de la partida en curso (llega con las fotos): "Otra colonia en esta montaña" lo reutiliza. */
+let lastWorld: Snapshot["world"] = null;
+let wSugs: (SiteSuggestion & { eval: SiteEval })[] = [];
+let wSel: { x: number; y: number } | null = null;
+let wEval: SiteEval | null = null;
+let wAspect: string | null = null;
+let wFocus: number | null = null;
+let wGame: { colony: SiteEval | null; members: ClanMembers; tick: number } = { colony: null, members: {}, tick: 0 };
+let wWasPaused = true;
+let wCanBack = false;
+
+function showWorld(mode: "choose" | "game", back: boolean): void {
+  worldMode = mode;
+  wCanBack = back;
+  closeDialogs();
+  hideTip(false);
+  worldScreen.hidden = false;
+  $("w-close").hidden = !back;
+  $("w-reroll").hidden = mode === "game";
+  $("w-title").textContent = mode === "choose" ? "Elige dónde fundar" : "El mundo";
+  $("w-foot").hidden = mode === "game";
+  worldSugs.innerHTML = "";
+  worldCard.innerHTML = "";
+  worldStatus.hidden = false;
+  worldStatus.textContent = mode === "choose" ? "Generando el mundo…" : "Cargando el mapa…";
+  worldMap.view = null;
+  worldMap.canvas.style.visibility = "hidden";
+  wSel = null;
+  wEval = null;
+  wAspect = null;
+  worldFound.disabled = true;
+  worldFound.textContent = "Fundar aquí";
+}
+
+/** Pantalla de elegir lugar. `back`: hay una partida a la que se puede volver sin fundar. */
+function openWorldChoice(seed?: number, back = false): void {
+  if (snap && back && !worldMode) {
+    wWasPaused = userPaused;
+    setPaused(true);
+  }
+  showWorld("choose", back && !!snap);
+  send({ type: "world", seed: seed ?? randomSeed() });
+}
+
+/** Menú → Mundo: el mapa con la colonia, los clanes y las visitas. `focusClan` resalta un clan y abre su ficha. */
+function openWorldMap(focusClan: number | null = null): void {
+  if (!snap) return;
+  if (!worldMode) wWasPaused = userPaused;
+  setPaused(true);
+  showWorld("game", true);
+  wFocus = focusClan;
+  send({ type: "query", what: "world" });
+}
+
+function closeWorld(): void {
+  worldScreen.hidden = true;
+  worldMode = null;
+  if (snap) setPaused(wWasPaused);
+}
+
+function onWorld(m: WorldMsg): void {
+  if (m.purpose !== worldMode) return;
+  worldStatus.hidden = true;
+  if (!m.view) {
+    worldCard.innerHTML = `<p class="hint">Esta partida empezó antes de que hubiera mundo: su montaña no tiene mapa ni vecinos.</p>`;
+    return;
+  }
+  worldMap.setView(m.view);
+  worldMap.canvas.style.visibility = "";
+  if (m.purpose === "choose") {
+    wSugs = m.suggestions;
+    worldSugs.innerHTML = wSugs
+      .map((g, i) => `<button data-sug="${i}" aria-label="Sugerencia ${i + 1}: ${esc(g.label)}"><b>${i + 1}</b><span>${esc(g.label)}</span></button>`)
+      .join("");
+    // La primera sugerencia ya elegida: de abrir el juego a fundar alcanza con un toque.
+    if (wSugs.length) pickCell(wSugs[0].x, wSugs[0].y);
+  } else {
+    wGame = { colony: m.colony ?? null, members: m.members ?? {}, tick: m.tick ?? 0 };
+    wSel = null;
+    renderWorldGame();
+  }
+  layoutWorld();
+}
+
+function layoutWorld(): void {
+  if (!worldMode || !worldMap.view) return;
+  const r = worldBox.getBoundingClientRect();
+  worldMap.fit(r.width - 12, r.height - 12);
+  drawWorld();
+}
+
+function drawWorld(): void {
+  if (!worldMode) return;
+  worldMap.draw({ mode: worldMode, selected: wSel, suggestions: worldMode === "choose" ? wSugs : [], focusClan: wFocus });
+}
+
+/** Elige una celda al elegir lugar: la evaluación de una sugerencia ya está; la de otra celda la pide al worker. */
+function pickCell(x: number, y: number): void {
+  if (wSel && wSel.x === x && wSel.y === y) return;
+  wSel = { x, y };
+  const sug = wSugs.find((g) => g.x === x && g.y === y);
+  if (sug) onSiteEval(sug.eval);
+  else send({ type: "site", x, y });
+  worldSugs.querySelectorAll<HTMLButtonElement>("[data-sug]").forEach((b) => b.classList.toggle("on", wSugs[Number(b.dataset.sug)] === sug));
+  drawWorld();
+}
+
+function onSiteEval(ev: SiteEval): void {
+  if (worldMode !== "choose" || !wSel || ev.x !== wSel.x || ev.y !== wSel.y) return;
+  wEval = ev;
+  renderSiteCard();
+}
+
+function renderSiteCard(): void {
+  if (!wEval) return;
+  const sug = wSugs.findIndex((g) => g.x === wEval!.x && g.y === wEval!.y);
+  worldCard.innerHTML = siteCardHtml(wEval, sug >= 0 ? `${sug + 1} · ${wSugs[sug].label}` : null, wAspect);
+  worldFound.disabled = !wEval.canSettle;
+  worldFound.textContent = wEval.canSettle ? "Fundar aquí" : (wEval.reason ?? "No se puede fundar aquí");
+}
+
+function renderWorldGame(): void {
+  const v = worldMap.view;
+  if (!v) return;
+  const c = wFocus !== null ? v.clans.find((k) => k.id === wFocus) : undefined;
+  let html = "";
+  if (wSel && !c) {
+    // Celda tocada sin clan: dónde queda y a cuántos días.
+    const i = wSel.y * v.w + wSel.x;
+    const region = v.regions.find((r) => r.id === v.region[i]);
+    const dist = v.colony ? Math.max(Math.abs(v.colony.x - wSel.x), Math.abs(v.colony.y - wSel.y)) : -1;
+    html += `<p class="asp-note">📍 ${esc(region?.name ?? "Tierras sin nombre")}${dist > 0 ? ` · a ${dist === 1 ? "1 día" : `${dist} días`} de la colonia` : dist === 0 ? " · tu colonia" : ""}</p>`;
+  }
+  html += c ? clanCardHtml(c, wGame.members[c.id] ?? []) : worldGameHtml(v, wGame.colony, wGame.members, wGame.tick);
+  worldCard.innerHTML = html;
+  worldCard.scrollTop = 0;
+  drawWorld();
+}
+
+// Tocar y deslizar sobre el mapa: al elegir lugar, la selección sigue al dedo (celdas chicas, pulgar grande).
+let wDown = false;
+let wMoved = 0;
+let wStart = { x: 0, y: 0 };
+function worldPointer(e: PointerEvent, final: boolean): void {
+  const v = worldMap.view;
+  if (!v || !worldMode) return;
+  if (worldMode === "choose") {
+    // Cerca del círculo de una sugerencia, se toma la sugerencia.
+    const rCells = (11 * worldMap.dpr) / worldMap.cell;
+    const sug = wSugs.find((g) => worldMap.distanceTo(e.clientX, e.clientY, g.x, g.y) <= rCells);
+    const c = sug ?? worldMap.cellAt(e.clientX, e.clientY);
+    if (c) pickCell(c.x, c.y);
+    return;
+  }
+  if (!final || wMoved > 12) return;
+  const c = worldMap.cellAt(e.clientX, e.clientY);
+  if (!c) return;
+  const near = (x: number, y: number) => worldMap.distanceTo(e.clientX, e.clientY, x, y) <= Math.max(1.6, (14 * worldMap.dpr) / worldMap.cell);
+  const clan = v.clans.filter((k) => near(k.x, k.y)).sort((a, b) => worldMap.distanceTo(e.clientX, e.clientY, a.x, a.y) - worldMap.distanceTo(e.clientX, e.clientY, b.x, b.y))[0];
+  if (clan) {
+    wFocus = clan.id;
+    wSel = null;
+  } else {
+    wFocus = null;
+    wSel = v.colony && near(v.colony.x, v.colony.y) ? null : c;
+  }
+  feedback.emit("ui.tap", {});
+  renderWorldGame();
+}
+worldBox.addEventListener("pointerdown", (e) => {
+  wDown = true;
+  wMoved = 0;
+  wStart = { x: e.clientX, y: e.clientY };
+  worldBox.setPointerCapture(e.pointerId);
+  if (worldMode === "choose") worldPointer(e, false);
+});
+worldBox.addEventListener("pointermove", (e) => {
+  if (!wDown) return;
+  wMoved = Math.max(wMoved, Math.hypot(e.clientX - wStart.x, e.clientY - wStart.y));
+  if (worldMode === "choose") worldPointer(e, false);
+});
+worldBox.addEventListener("pointerup", (e) => {
+  if (!wDown) return;
+  wDown = false;
+  worldPointer(e, true);
+});
+worldBox.addEventListener("pointercancel", () => (wDown = false));
+
+worldSugs.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-sug]");
+  const g = b ? wSugs[Number(b.dataset.sug)] : undefined;
+  if (g) pickCell(g.x, g.y);
+});
+worldCard.addEventListener("click", (e) => {
+  const t = e.target as HTMLElement;
+  const asp = t.closest<HTMLElement>("[data-asp]");
+  if (asp) {
+    wAspect = wAspect === asp.dataset.asp ? null : asp.dataset.asp!;
+    renderSiteCard();
+    return;
+  }
+  const clan = t.closest<HTMLElement>("[data-clan]");
+  if (clan) {
+    wFocus = Number(clan.dataset.clan);
+    wSel = null;
+    renderWorldGame();
+    return;
+  }
+  if (t.closest("#w-back")) {
+    wFocus = null;
+    renderWorldGame();
+  }
+});
+worldFound.addEventListener("click", async () => {
+  const v = worldMap.view;
+  if (worldMode !== "choose" || !v || !wEval?.canSettle) return;
+  const pick: WorldPick = { seed: v.seed, x: wEval.x, y: wEval.y };
+  worldScreen.hidden = true;
+  worldMode = null;
+  await clearSave().catch(() => undefined);
+  newGame(undefined, pick);
+});
+$("w-reroll").addEventListener("click", () => openWorldChoice(undefined, wCanBack));
+$("w-close").addEventListener("click", closeWorld);
+$("m-world").addEventListener("click", () => {
+  menu.close();
+  openWorldMap();
+});
+// "Ver en el mapa" desde una carta de visita o la ficha de un migrante (MUNDO-03): abre el mundo con su clan resaltado.
+document.addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-world-clan]");
+  if (t) openWorldMap(Number(t.dataset.worldClan));
+});
+window.addEventListener("resize", () => worldMode && layoutWorld());
+new ResizeObserver(() => worldMode && layoutWorld()).observe(worldBox);

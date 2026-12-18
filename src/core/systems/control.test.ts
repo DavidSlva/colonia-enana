@@ -118,7 +118,7 @@ describe("órdenes directas", () => {
     expect(st.jobs.claim[id]).toBe(other);
     expect(sim.agents.job[other]).toBe(id);
     expect(sim.agents.job[first]).toBe(-1);
-    expect(currentTaskLabel(sim, other)).toMatch(/Caminando hacia la roca|Excavando roca/);
+    expect(currentTaskLabel(sim, other)).toMatch(/Caminando hacia la roca|Excavando (roca|esquisto|pizarra|mármol veteado|gneis|cuarcita)/);
     // Durante el trabajo nadie se lo vuelve a quitar; lo termina el ordenado.
     let worker = -1;
     for (let k = 0; k < 400 && m.tiles[i] === Tile.Rock; k++) {

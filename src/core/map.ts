@@ -1,3 +1,5 @@
+import { hardDigTime } from "./materials";
+
 /**
  * Mapa 3D en arreglos planos. Cada nivel z es una capa 2D.
  * Convención: z = 0 es la superficie y z crece hacia abajo (más profundo).
@@ -46,6 +48,11 @@ export class GameMap {
   readonly size: number;
   readonly tiles: Uint8Array;
   readonly marks: Uint8Array;
+  /**
+   * Material de cada casilla (materials.ts: qué piedra, mena, tierra o cubierta; 0 = sin material). Lo pone
+   * worldgen.ts; `setTile` no lo cambia (lo excavado conserva su piedra). Un byte por casilla.
+   */
+  readonly mats: Uint8Array;
   /** Se incrementa cada vez que cambia la caminabilidad (para invalidar cachés de caminos). */
   version = 0;
   /**
@@ -67,6 +74,12 @@ export class GameMap {
     this.size = w * h * d;
     this.tiles = new Uint8Array(this.size);
     this.marks = new Uint8Array(this.size);
+    this.mats = new Uint8Array(this.size);
+  }
+
+  /** Ticks para excavar la casilla, según su tipo y la dureza de su material (0 = no excavable). */
+  digTimeAt(i: number): number {
+    return hardDigTime(TILE_INFO[this.tiles[i]].digTime, this.mats[i]);
   }
 
   idx(x: number, y: number, z: number): number {

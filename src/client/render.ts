@@ -21,7 +21,7 @@ import { type Camera } from "./camera";
 import {
   type TileAtlas, type IconName, type Season, Kind, VARIANTS, ICON_SIZE, UI,
   buildAtlas, buildIconAtlas, DwarfCache, terrainPalette, kindOf, tileMask, variantOf, flatColor, ambient, dwarfLook, toHex,
-  KIND_COUNT, CREATURE_SIZE, CREATURE_KINDS, creatureSprite, createCanvas, putSprite,
+  KIND_COUNT, CREATURE_SIZE, CREATURE_KINDS, creatureSprite, createCanvas, putSprite, paintMaterialTile, MATERIAL_TINT, mix,
 } from "../art";
 
 /** Radio de luz de una hoguera encendida, en casillas (HEARTH_RADIUS de systems/tuning.ts). */
@@ -95,6 +95,10 @@ export class Renderer {
   private atlasW = 0;
   private atlasKey = "";
   private flatOf: number[] = [];
+  /** Material de cada casilla del nivel visible (MAPA-01) y casillas teñidas por (tipo, máscara, variante, material). */
+  private mats: Uint8Array | null = null;
+  private matTiles = new Map<number, Uint32Array>();
+  private matFlat = new Map<number, number>();
   private prevTiles: Uint8Array | null = null;
   private dirty: Uint8Array | null = null;
   readonly icons = buildIconAtlas();
@@ -168,6 +172,8 @@ export class Renderer {
     this.atlasPix = new Uint32Array(data.data.buffer);
     this.atlasW = c.width;
     this.flatOf = [];
+    this.matTiles.clear();
+    this.matFlat.clear();
     for (let k = 0; k < KIND_COUNT; k++) this.flatOf[k] = packRGB(flatColor(atlas.palette, k as Kind));
     return true;
   }
@@ -186,7 +192,14 @@ export class Renderer {
       this.flatPix = new Uint32Array(this.flatImg.data.buffer);
       this.dirty = new Uint8Array(s.w * s.h);
     }
-    const full = resized || newAtlas || !this.prevTiles || this.prevTiles.length !== s.tiles.length;
+    // Materiales (MAPA-01): llegan solo cuando cambian; las casillas que cambiaron de material se rehornean.
+    const pm = this.mats;
+    let matsFull = false;
+    if (s.mats) {
+      matsFull = !pm || pm.length !== s.mats.length;
+      this.mats = s.mats;
+    } else if (pm && pm.length !== s.tiles.length) this.mats = null;
+    const full = resized || newAtlas || matsFull || !this.prevTiles || this.prevTiles.length !== s.tiles.length;
     const pt = this.prevTiles;
     const dirty = this.dirty!;
     const w = s.w, h = s.h;
@@ -209,6 +222,8 @@ export class Renderer {
         // La máscara depende de los vecinos: se rehornean la casilla y sus 4 vecinas.
         mark(x, y); mark(x + 1, y); mark(x - 1, y); mark(x, y + 1); mark(x, y - 1);
       }
+      if (s.mats && pm && pm !== s.mats)
+        for (let i = 0; i < s.mats.length; i++) if (pm[i] !== s.mats[i]) mark(i % w, (i / w) | 0);
     }
     if (x1 >= 0) {
       const tiles = s.tiles;
@@ -234,9 +249,23 @@ export class Renderer {
     const kind = kindOf(t, s.z);
     const mask = tileMask(tileAt, x, y, s.z);
     const v = kind === Kind.Water ? 0 : variantOf(x, y, s.z); // el agua se anima encima
+    const dst = this.pix!, stride = s.w * T;
+    const mat = this.mats ? this.mats[y * s.w + x] : 0;
+    const tint = mat ? MATERIAL_TINT[mat] : null;
+    if (tint) {
+      // Casilla con el tono de su material (y copa en árboles y matas), cacheada por tipo, máscara, variante y material.
+      const key = ((kind * 16 + mask) * VARIANTS + v) * 256 + mat;
+      let px = this.matTiles.get(key);
+      if (!px) this.matTiles.set(key, (px = paintMaterialTile(kind, mask, v, T, this.atlas!.palette, mat).px));
+      for (let py = 0; py < T; py++) dst.set(px.subarray(py * T, py * T + T), (y * T + py) * stride + x * T);
+      const fk = kind * 256 + mat;
+      let f = this.matFlat.get(fk);
+      if (f === undefined) this.matFlat.set(fk, (f = packRGB(mix(flatColor(this.atlas!.palette, kind), tint, kind === Kind.Water ? 0 : 0.45).map(Math.round))));
+      this.flatPix![y * s.w + x] = f;
+      return;
+    }
     const r = this.atlas!.rect(kind, mask, v);
     const src = this.atlasPix!, aw = this.atlasW;
-    const dst = this.pix!, stride = s.w * T;
     for (let py = 0; py < T; py++) {
       const so = (r.y + py) * aw + r.x;
       dst.set(src.subarray(so, so + T), (y * T + py) * stride + x * T);

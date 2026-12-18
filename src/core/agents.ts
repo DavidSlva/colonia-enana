@@ -57,7 +57,7 @@ export class Agents {
     this.nameId = new Int32Array(capacity);
   }
 
-  /** Rehace la lista de ranuras libres desde `tier` (al cargar una partida: la lista no se guarda). */
+  /** Rehace la lista de ranuras libres desde `tier` (al cargar una partida sin bloque "vivo"; con él, vivo.ts restaura la lista en su orden). */
   rebuildFreeList(): void {
     this.freeList.length = 0;
     for (let i = this.count - 1; i >= 0; i--) if (this.tier[i] === Tier.Free) this.freeList.push(i);

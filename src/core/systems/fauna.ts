@@ -3,8 +3,10 @@
  *
  * Pocas decenas de animales (FAUNA_CAP ranuras fijas, sin crecer): cada uno es un índice. La lógica
  * (moverse, huir, acechar, atacar, migrar, criar) está en stoneage.ts; aquí solo los datos.
- * Decisión del 2026-12-18 en docs/decisiones.md ("Fauna y caza, fuego y piedra tallada").
+ * Decisión del 2026-12-18 en docs/decisiones.md ("Fauna y caza, fuego y piedra tallada"); fauna por lugar en
+ * "Mapa local según el lugar" (fase 4).
  */
+import { Biome, type SiteParams } from "../world/site";
 
 /** Estado de un animal. */
 export const enum Beast {
@@ -131,8 +133,137 @@ export const SPECIES: readonly SpeciesDef[] = [
     roam: 20,
     desc: "Reptador pálido de lo hondo. Caza en la oscuridad y huye de la luz.",
   },
+  // --- Fase 4: fauna según el lugar (ver faunaPlan). ---
+  {
+    id: "lanudo",
+    name: "lanudo",
+    plural: "lanudos",
+    cave: false,
+    minZ: 0,
+    dangerous: false,
+    hp: 5,
+    meat: 6,
+    hide: 2,
+    bone: 2,
+    cap: 6,
+    herd: [2, 4],
+    seasons: [true, true, true, true],
+    flee: 3,
+    aggro: 0,
+    shy: false,
+    roam: 20,
+    desc: "Rumiante pesado de lana espesa. No se va con el frío: escarba la nieve para comer liquen.",
+  },
+  {
+    id: "saltarena",
+    name: "saltarena",
+    plural: "saltarenas",
+    cave: false,
+    minZ: 0,
+    dangerous: false,
+    hp: 2,
+    meat: 2,
+    hide: 1,
+    bone: 0,
+    cap: 6,
+    herd: [2, 3],
+    seasons: [true, true, true, true],
+    flee: 5,
+    aggro: 0,
+    shy: false,
+    roam: 40,
+    desc: "Bicho flaco de patas largas que salta entre las dunas. Rápido y asustadizo.",
+  },
+  {
+    id: "ojoverde",
+    name: "ojoverde",
+    plural: "ojoverdes",
+    cave: false,
+    minZ: 0,
+    dangerous: true,
+    hp: 5,
+    meat: 3,
+    hide: 2,
+    bone: 1,
+    cap: 2,
+    herd: [1, 1],
+    seasons: [true, true, true, true],
+    flee: 0,
+    aggro: 5,
+    shy: true,
+    roam: 25,
+    desc: "Fiera manchada que acecha entre la espesura húmeda. Solo se le ven los ojos. Le teme al fuego.",
+  },
+  {
+    id: "trotahongo",
+    name: "trotahongo",
+    plural: "trotahongos",
+    cave: true,
+    minZ: 1,
+    dangerous: false,
+    hp: 3,
+    meat: 3,
+    hide: 1,
+    bone: 1,
+    cap: 6,
+    herd: [1, 2],
+    seasons: [true, true, true, true],
+    flee: 3,
+    aggro: 0,
+    shy: true,
+    roam: 25,
+    desc: "Bestia ciega de las cavernas que pace setas. Vive en los estratos abiertos de lo hondo.",
+  },
 ];
 export const NUM_SPECIES = SPECIES.length;
+
+/** Índices de especie (los de SPECIES). */
+export const SP_CORZUELO = 0, SP_HOZADOR = 1, SP_GARRON = 2, SP_TRAGALUZ = 3, SP_LANUDO = 4, SP_SALTARENA = 5, SP_OJOVERDE = 6, SP_TROTAHONGO = 7;
+
+/** Qué fauna hay en un lugar: tope por especie (0 = no vive allí), % de llegada por pasada y presa principal. */
+export interface FaunaPlan {
+  caps: number[];
+  arrivePct: number;
+  /** Especie de presa que pasta cerca al llegar la expedición (la que la estrategia caza). */
+  grazer: number;
+  /** Niveles de cavernas abiertas (los animales de caverna salen allí; si no hay, en lo excavado). */
+  caverns: number[];
+}
+
+/**
+ * Plan de fauna del lugar (fase 4). Por bioma, las especies y sus topes de base; la vida del lugar escala a las
+ * presas y el peligro a las fieras. Con DEFAULT_SITE da los topes de la fase 3 ([10, 6, 3, 3], sin las nuevas).
+ * Los estratos de cavernas traen fauna de lo hondo (trotahongos y más tragaluces).
+ */
+export function faunaPlan(site: SiteParams, arrivePct: number, depth: number): FaunaPlan {
+  // [corzuelo, hozador, garrón, tragaluz, lanudo, saltarena, ojoverde, trotahongo]
+  const BY_BIOME: Record<number, number[]> = {
+    [Biome.Bosque]: [10, 6, 3, 3, 0, 0, 0, 0],
+    [Biome.Pradera]: [14, 6, 3, 3, 0, 0, 0, 0],
+    [Biome.Tundra]: [0, 4, 4, 3, 8, 0, 0, 0],
+    [Biome.Desierto]: [0, 4, 0, 3, 0, 6, 0, 0],
+    [Biome.Pantano]: [6, 6, 0, 3, 0, 0, 2, 0],
+    [Biome.Montaña]: [4, 6, 3, 3, 5, 0, 0, 0],
+    [Biome.Selva]: [8, 6, 0, 3, 0, 0, 3, 0],
+  };
+  const base = (BY_BIOME[site.biome] ?? BY_BIOME[Biome.Bosque]).slice();
+  const caverns = site.cavernDepths.filter((z) => z >= 1 && z < depth);
+  if (caverns.length > 0) {
+    base[SP_TROTAHONGO] = 4 + 2 * caverns.length;
+    base[SP_TRAGALUZ] += caverns.length;
+  }
+  const lifeK = (site.life + 50) / 100;
+  const dangerK = (site.danger + 30) / 60;
+  const caps = base.map((c, sp) => {
+    if (c === 0) return 0;
+    const def = SPECIES[sp];
+    const k = def.dangerous ? dangerK : def.cave ? 1 : lifeK;
+    return Math.max(def.dangerous ? 0 : 1, Math.round(c * k));
+  });
+  let grazer = SP_CORZUELO;
+  for (const sp of [SP_CORZUELO, SP_LANUDO, SP_SALTARENA]) if (caps[sp] > caps[grazer]) grazer = sp;
+  return { caps, arrivePct: Math.max(2, Math.round((arrivePct * (site.life + 50)) / 100)), grazer, caverns };
+}
 /** Ranura libre en `Fauna.species`. */
 export const NO_SPECIES = 255;
 
@@ -148,7 +279,7 @@ export class Fauna {
   readonly born: Int32Array;
   /** 1 = marcado para cazar por el jugador; 2 = marcado por defensa (atacó a alguien). */
   readonly mark: Uint8Array;
-  /** Trabajo de caza (id del tablero) o -1. No se guarda: se recrea. */
+  /** Trabajo de caza (id del tablero) o -1. Va en el bloque "vivo" (src/core/vivo.ts). */
   readonly job: Int32Array;
   /** Animales vivos. */
   live = 0;

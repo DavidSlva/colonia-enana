@@ -41,9 +41,12 @@ import { installStoneAge, stoneAgeOf, StoneAge, STONE_BLOB } from "./stoneage";
 import { installCrew } from "./n1";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
+import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
 import { People } from "../people";
 import { Activity } from "../agents";
 import { friendlyLoadError } from "../save";
+import { liveRestore, parseLiveBlob, LIVE_BLOB } from "../vivo";
+import { registerLiveState } from "./vivo";
 import { installEvents, parseEventsBlob, parseLoreBlob, EVENTS_BLOB, LORE_BLOB, type EventsOptions } from "../events";
 import {
   MARK_SCAN_SLICES,
@@ -129,6 +132,11 @@ export interface RegisterOptions {
   installPeople?: boolean;
   /** false: sin módulo de eventos (director, encargos). Un objeto elige ritmo, dureza o apaga partes. */
   events?: false | EventsOptions;
+  /**
+   * Mundo (fase 4, src/core/world): la elección del jugador (mundo y celda). Si falta, se rehace del bloque "mundo"
+   * de la partida o de `sim.site.worldSeed`; sin nada de eso, no hay mundo (partidas viejas). false: sin mundo.
+   */
+  world?: false | WorldChoice;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -137,12 +145,15 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // El error que sale de aquí tiene un mensaje simple para el jugador (LoadError); el técnico va en `detail`.
   const blobs = sim.restoreBlobs;
   let eventsState: ReturnType<typeof parseEventsBlob> | undefined;
+  let live: ReturnType<typeof parseLiveBlob> | undefined;
   try {
+    if (blobs?.[LIVE_BLOB]) live = parseLiveBlob(blobs[LIVE_BLOB]);
     if (blobs?.["personas"] && !sim.people && opts.installPeople !== false) People.deserialize(blobs["personas"], sim);
     if (blobs?.["sistemas"]) validateBlob(blobs["sistemas"]);
     if (blobs?.[STONE_BLOB]) StoneAge.deserialize(blobs[STONE_BLOB], sim.map.size); // AUD3-03: "piedra" también
     eventsState = blobs?.[EVENTS_BLOB] && opts.events !== false ? parseEventsBlob(blobs[EVENTS_BLOB]) : undefined;
     if (blobs?.[LORE_BLOB] && opts.events !== false) parseLoreBlob(blobs[LORE_BLOB]);
+    if (blobs?.[WORLD_BLOB] && opts.world !== false) parseWorldBlob(blobs[WORLD_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -208,9 +219,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   reaches.set(sim, reach);
   sim.addSystem({ name: "acceso", period: REACH_CHECK_PERIOD, offset: 9, run: () => reach.run() });
   // Fase 3: fauna y caza, fuego y piedra tallada (bloque de guardado "piedra").
-  installStoneAge(sim, st, pf);
+  const stone = installStoneAge(sim, st, pf);
   // N1 real y barato (n1.ts): paso, trabajo agregado de la cuadrilla y subidas por importancia.
-  installCrew(sim, st, pf);
+  const crew = installCrew(sim, st, pf);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];
@@ -237,6 +248,20 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
         return false;
       },
     }, eventsState);
+  }
+  // Mundo (fase 4): clanes vecinos, migrantes con origen y visitantes. Después de personas y eventos.
+  if (opts.world !== false) {
+    try {
+      installWorld(sim, opts.world);
+    } catch (err) {
+      throw friendlyLoadError(err);
+    }
+  }
+  // Estado vivo (vivo.ts): trabajos, caminos, cursores, cuadrilla… Guardar a mitad y seguir = no guardar.
+  registerLiveState(sim, { st, assigner, flight, forager, reach, stone, crew });
+  if (live) {
+    delete sim.restoreBlobs![LIVE_BLOB];
+    liveRestore(sim, live);
   }
   return pf;
 }

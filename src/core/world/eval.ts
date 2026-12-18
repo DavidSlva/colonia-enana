@@ -1,0 +1,228 @@
+/**
+ * Del mundo al lugar: `siteAt` traduce una celda a SiteParams (sin generar el mapa local) y `evaluateSite`
+ * la resume para el jugador en "Ventajas / Riesgos" (seis aspectos, 0..3), pensado para la pantalla chica:
+ * pocas líneas, cada una con su causa en el mundo.
+ */
+import { Rng } from "../rng";
+import { Biome, Geology, type SiteParams } from "./site";
+import { Water, type World, type ClanDef } from "./gen";
+import { hash3 } from "./noise";
+import {
+  ASPECTOS,
+  ASPECTO_TEXTO,
+  ASPECTO_ICONO,
+  ASPECTO_LABEL,
+  BIOMA_LABEL,
+  GEOLOGIA_LABEL,
+  GEOLOGIA_TEXTO,
+  TEXTO_CALOR,
+  TEXTO_CAVERNAS,
+  TEXTO_CLAN_AMIGO,
+  TEXTO_CLAN_BELICOSO,
+  TEXTO_SOLO,
+  SUGERENCIA_LABEL,
+  type Aspecto,
+} from "../../content/mundo";
+
+const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+
+/** Distancia en celdas (Chebyshev): una celda ≈ un día de camino. */
+export const cellDistance = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+
+/** Clanes a menos de `radius` celdas, del más cercano al más lejano. */
+export function clansNear(world: World, x: number, y: number, radius: number): ClanDef[] {
+  return world.clans
+    .filter((c) => cellDistance(c.x, c.y, x, y) <= radius)
+    .sort((a, b) => cellDistance(a.x, a.y, x, y) - cellDistance(b.x, b.y, x, y) || a.id - b.id);
+}
+
+/** Niveles (z) de los estratos de cavernas de la celda (para un mapa de 10 niveles: 4–5, 6–7 y 8). */
+export function cavernDepthsAt(world: World, x: number, y: number): number[] {
+  const n = world.caverns[y * world.w + x];
+  const out: number[] = [];
+  for (let k = 0; k < n; k++) out.push([4, 6, 8][k] + (k < 2 ? hash3(world.seed, x, y, 30 + k) & 1 : 0));
+  return out;
+}
+
+/** ¿Se puede fundar aquí? No en el agua ni donde ya vive un clan. */
+export function canSettle(world: World, x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x >= world.w || y >= world.h) return false;
+  const wt = world.water[y * world.w + x];
+  if (wt === Water.Mar || wt === Water.Lago) return false;
+  return !world.clans.some((c) => c.x === x && c.y === y);
+}
+
+/** ¿Hay agua dulce en la celda o al lado (río o lago)? */
+function freshWaterAt(world: World, x: number, y: number): boolean {
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= world.w || ny >= world.h) continue;
+      const wt = world.water[ny * world.w + nx];
+      if (wt === Water.Rio || wt === Water.Lago) return true;
+    }
+  return false;
+}
+
+/** Peligro 0..100: salvajismo, cavernas, clima duro y clanes belicosos a menos de 6 días. */
+export function dangerAt(world: World, x: number, y: number): number {
+  const i = y * world.w + x;
+  const HARSH = [0, 0, 10, 10, 6, 6, 10];
+  let d = (world.savagery[i] * 55) / 100 + world.caverns[i] * 6 + HARSH[world.biome[i]];
+  for (const c of world.clans) {
+    const dist = cellDistance(c.x, c.y, x, y);
+    if (c.warlike && dist <= 6) d += (7 - dist) * 5;
+  }
+  return clamp(Math.floor(d), 0, 100);
+}
+
+/** Parámetros del lugar de la celda (x, y). No genera nada: el mapa local lo arma worldgen.ts. */
+export function siteAt(world: World, x: number, y: number): SiteParams {
+  const i = y * world.w + x;
+  const name = world.regions[world.region[i]]?.name;
+  return {
+    seed: new Rng(world.seed, `sitio:${x},${y}`).nextU32(),
+    biome: world.biome[i] as Biome,
+    geology: world.geology[i] as Geology,
+    temperature: world.temperature[i],
+    rainfall: world.rainfall[i],
+    elevation: world.elevation[i],
+    cavernDepths: cavernDepthsAt(world, x, y),
+    surfaceWater: freshWaterAt(world, x, y),
+    life: world.life[i],
+    danger: dangerAt(world, x, y),
+    worldX: x,
+    worldY: y,
+    worldSeed: world.seed,
+    placeName: name,
+  };
+}
+
+/** Un aspecto evaluado: nivel 0..3 y su frase. `bueno`: este nivel es una ventaja (si no, un riesgo o neutro). */
+export interface AspectNote {
+  id: Aspecto;
+  icon: string;
+  label: string;
+  level: number;
+  text: string;
+}
+
+export interface SiteEval {
+  x: number;
+  y: number;
+  /** "Bosque Callado" (la región) y, si hay, el río. */
+  title: string;
+  /** "Bosque · Roca metamórfica · 8 °C": una línea. */
+  summary: string;
+  /** Se puede fundar aquí; si no, `reason` dice por qué. */
+  canSettle: boolean;
+  reason?: string;
+  /** Hasta 3 líneas de cada lado: lo que más pesa primero. */
+  advantages: string[];
+  risks: string[];
+  /** Los seis aspectos, en orden fijo (para una fila de íconos con 0..3 puntos). */
+  notes: AspectNote[];
+  /** Nombre de la geología y qué significa al excavar. */
+  rock: string;
+}
+
+/** Niveles 0..3 de los seis aspectos de un lugar, a partir de sus parámetros. */
+export function aspectLevels(site: SiteParams): Record<Aspecto, number> {
+  const comida = site.life >= 70 ? 3 : site.life >= 45 ? 2 : site.life >= 25 ? 1 : 0;
+  let piedra = site.elevation >= 75 ? 3 : site.elevation >= 45 ? 2 : 1;
+  if (site.geology === Geology.Sedimentaria && site.elevation < 45) piedra = 0;
+  if (site.biome === Biome.Montaña) piedra = 3;
+  const MIN = [0, 2, 2, 1];
+  let mineral = MIN[site.geology] + (site.elevation >= 70 ? 1 : 0);
+  mineral = clamp(mineral, 0, 3);
+  const agua = site.surfaceWater ? 3 : site.rainfall >= 60 || (site.geology === Geology.Caliza && site.cavernDepths.length > 0) ? 2 : site.rainfall >= 25 ? 1 : 0;
+  const t = site.temperature;
+  const frio = t <= -5 ? 3 : t <= 4 ? 2 : t <= 11 ? 1 : 0;
+  const peligro = site.danger >= 65 ? 3 : site.danger >= 40 ? 2 : site.danger >= 20 ? 1 : 0;
+  return { comida, piedra, mineral, agua, frio, peligro };
+}
+
+/** Evaluación legible de la celda para elegir dónde fundar. */
+export function evaluateSite(world: World, x: number, y: number): SiteEval {
+  const site = siteAt(world, x, y);
+  const i = y * world.w + x;
+  const region = world.regions[world.region[i]];
+  const river = world.river[i] >= 0 && world.rivers[world.river[i]].name ? world.rivers[world.river[i]] : null;
+  const ok = canSettle(world, x, y);
+  const lv = aspectLevels(site);
+  const notes: AspectNote[] = ASPECTOS.map((id) => ({ id, icon: ASPECTO_ICONO[id], label: ASPECTO_LABEL[id], level: lv[id], text: ASPECTO_TEXTO[id][lv[id]] }));
+  // Ventajas: recursos en 2–3 y frío/peligro en 0. Riesgos: recursos en 0 y frío/peligro en 2–3.
+  const adv: { s: number; t: string }[] = [];
+  const risk: { s: number; t: string }[] = [];
+  for (const nt of notes) {
+    const bad = nt.id === "frio" || nt.id === "peligro";
+    if (!bad && nt.level >= 2) adv.push({ s: nt.level, t: nt.text });
+    if (!bad && nt.level === 0) risk.push({ s: 3, t: nt.text });
+    if (bad && nt.level >= 2) risk.push({ s: nt.level, t: nt.text });
+    if (bad && nt.level === 0) adv.push({ s: 1, t: nt.text });
+  }
+  if (site.temperature >= 26) risk.push({ s: 2, t: TEXTO_CALOR });
+  if (site.cavernDepths.length) (lv.peligro >= 2 ? risk : adv).push({ s: 1, t: TEXTO_CAVERNAS(site.cavernDepths.length) });
+  const near = clansNear(world, x, y, 6).filter((c) => c.x !== x || c.y !== y);
+  const warlike = near.find((c) => c.warlike);
+  const friend = near.find((c) => !c.warlike);
+  if (warlike) risk.push({ s: 2, t: TEXTO_CLAN_BELICOSO(warlike.name) });
+  if (friend) adv.push({ s: 2, t: TEXTO_CLAN_AMIGO(friend.name, world.regions[world.region[friend.y * world.w + friend.x]].name) });
+  if (!near.length) risk.push({ s: 1, t: TEXTO_SOLO });
+  const top = (l: { s: number; t: string }[]) =>
+    l
+      .map((e, k) => ({ ...e, k }))
+      .sort((a, b) => b.s - a.s || a.k - b.k)
+      .slice(0, 3)
+      .map((e) => e.t);
+  const wt = world.water[i];
+  return {
+    x,
+    y,
+    title: river ? `${region.name}, junto al ${river.name}` : region.name,
+    summary: `${BIOMA_LABEL[site.biome]} · ${GEOLOGIA_LABEL[site.geology]} · ${site.temperature} °C`,
+    canSettle: ok,
+    reason: ok ? undefined : wt === Water.Mar || wt === Water.Lago ? "Es agua: no se puede fundar aquí." : "Aquí ya vive un clan.",
+    advantages: top(adv),
+    risks: top(risk),
+    notes,
+    rock: `${GEOLOGIA_LABEL[site.geology]}: ${GEOLOGIA_TEXTO[site.geology]}`,
+  };
+}
+
+export interface SiteSuggestion {
+  x: number;
+  y: number;
+  kind: keyof typeof SUGERENCIA_LABEL;
+  label: string;
+}
+
+/**
+ * Tres lugares sugeridos para no tener que revisar el mapa celda por celda: uno tranquilo (comida y agua,
+ * poco peligro), uno rico en la roca (mineral y piedra) y un desafío (frío o peligro, con algo que ganar).
+ */
+export function suggestSites(world: World): SiteSuggestion[] {
+  const out: SiteSuggestion[] = [];
+  const score: Record<SiteSuggestion["kind"], (l: Record<Aspecto, number>) => number> = {
+    tranquilo: (l) => l.comida * 3 + l.agua * 2 + l.piedra - l.peligro * 3 - l.frio * 2,
+    rico: (l) => l.mineral * 4 + l.piedra * 2 + l.agua - l.peligro,
+    duro: (l) => l.frio * 2 + l.peligro * 2 + l.mineral * 2 - (l.comida === 0 ? 3 : 0),
+  };
+  for (const kind of ["tranquilo", "rico", "duro"] as const) {
+    let best = -1;
+    let bs = -Infinity;
+    for (let y = 0; y < world.h; y++)
+      for (let x = 0; x < world.w; x++) {
+        if (!canSettle(world, x, y)) continue;
+        if (out.some((o) => cellDistance(o.x, o.y, x, y) < 6)) continue;
+        const s = score[kind](aspectLevels(siteAt(world, x, y))) * 64 + (hash3(world.seed, x, y, 40) & 63);
+        if (s > bs) {
+          bs = s;
+          best = y * world.w + x;
+        }
+      }
+    if (best >= 0) out.push({ x: best % world.w, y: (best / world.w) | 0, kind, label: SUGERENCIA_LABEL[kind] });
+  }
+  return out;
+}

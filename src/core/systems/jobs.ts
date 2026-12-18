@@ -6,7 +6,9 @@ import { GameMap, Tile, TILE_INFO, Mark } from "../map";
 import { Activity } from "../agents";
 import type { Sim } from "../sim";
 import type { SystemsState } from "./state";
-import { FUNGUS_FOOD, FUNGUS_FOOD_FROZEN, FORAGE_YIELD } from "./tuning";
+import { FUNGUS_FOOD, FUNGUS_FOOD_FROZEN } from "./tuning";
+import { climateOf } from "./clima";
+import { MATERIAL_DEFS } from "../materials";
 import { dateOf } from "../calendar";
 import { JOB_BURY, JOB_FORAGE, JOB_HUNT, HUNT_RANGE, worksOnTile } from "./worktypes";
 import { completeForage } from "./forage";
@@ -157,21 +159,31 @@ export function completeJob(sim: Sim, st: SystemsState, id: number, a: number): 
     st.jobs.gen++;
     sim.agents.job[a] = -1;
     sim.agents.progress[a] = 0;
-    if (completeForage(sim, i, a)) st.digHook?.(Tile.Fungus, a); // los tallos van al fuego (AUD3-02)
+    if (completeForage(sim, i, a)) st.digHook?.(Tile.Fungus, a, i); // los tallos van al fuego (AUD3-02)
     return;
   }
   m.setTile(i, kind === Mark.Stair ? Tile.Stair : Tile.Open);
   m.marks[i] = Mark.None;
   if (TILE_INFO[t].solid) sim.emit({ type: "dig", pos: i, tile: t });
+  const mat = m.mats[i];
   if (TILE_INFO[t].solid) {
+    // Cuenta de lo excavado por material (la cubierta del suelo no cuenta: un hongo que brotó sobre la hierba).
+    if (mat < sim.mined.length && MATERIAL_DEFS[mat]?.kind !== "cubierta") sim.mined[mat]++;
     if (t === Tile.Rock) sim.stock.stone++;
     else if (t === Tile.Ore) {
-      sim.stock.ore++;
-      sim.say("¡Se encontró mineral!");
+      // Fase 4: la mena dice qué es. La hulla no es mineral: da combustible (digHook, stoneage.ts).
+      // Una casilla de mineral puesta a mano sobre otro material (pruebas, eventos) es mineral común.
+      const named = MATERIAL_DEFS[mat];
+      const isOre = !!named && (named.kind === "mineral" || named.kind === "gema" || named.kind === "carbon");
+      const def = isOre ? named : MATERIAL_DEFS[0];
+      sim.stock.ore += def.ore;
+      sim.say(
+        !isOre ? "¡Se encontró mineral!" : def.kind === "carbon" ? `Se encontró ${def.name}: arde mejor que la leña.` : def.kind === "gema" ? `¡Una gema: ${def.name}!` : `¡Se encontró ${def.name}!`,
+      );
     } else if (t === Tile.Fungus)
       // Hongos de la superficie en invierno: helados, rinden poco (los de cueva, siempre igual).
-      sim.stock.food += i < m.w * m.h && (FORAGE_YIELD[dateOf(sim.tick).season] ?? 1) <= 0 ? FUNGUS_FOOD_FROZEN : FUNGUS_FOOD;
-    st.digHook?.(t, a);
+      sim.stock.food += i < m.w * m.h && (climateOf(sim).forageYield[dateOf(sim.tick).season] ?? 1) <= 0 ? FUNGUS_FOOD_FROZEN : FUNGUS_FOOD;
+    st.digHook?.(t, a, i);
   }
   st.jobs.remove(id);
   st.jobs.gen++;
@@ -184,6 +196,8 @@ export function completeJob(sim: Sim, st: SystemsState, id: number, a: number): 
     // gusta ese tipo de material (roca o mineral).
     if (t === Tile.Ore) people.addThought(pid, "excavo_mineral");
     else if (t === Tile.Rock) people.addThought(pid, "excavo");
+    // Fase 4: si la piedra o la mena es justo la que más le gusta ("granito", "plata"…), lo nota más.
+    if ((t === Tile.Ore || t === Tile.Rock) && mat !== 0 && people.likesMaterial?.(pid, MATERIAL_DEFS[mat]?.name ?? "")) people.addThought(pid, "material_favorito");
     people.addThought(pid, "termino_trabajo");
   }
 }

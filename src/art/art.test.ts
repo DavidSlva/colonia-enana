@@ -6,6 +6,8 @@ import {
   iconSprite, ICON_NAMES, kindOf, paintTile, terrainPalette, tileMask, creatureSprite, CREATURE_KINDS,
 } from "./index";
 import { SPECIES } from "../core/systems/fauna";
+import { MATERIAL_TINT, paintMaterialTile } from "./index";
+import { Mat, NUM_MATERIALS } from "../core/materials";
 
 describe("arte procedural", () => {
   it("es determinista", () => {
@@ -69,6 +71,19 @@ describe("arte procedural", () => {
 
   it("hay un dibujo por especie de la fauna", () => {
     expect(CREATURE_KINDS).toBe(SPECIES.length);
+  });
+
+  it("los materiales tiñen la casilla y los árboles llevan copa (fase 4)", () => {
+    expect(MATERIAL_TINT.length).toBe(NUM_MATERIALS);
+    const pal = terrainPalette({ z: 2, maxZ: 9 });
+    const plain = paintTile(Kind.Rock, N, 1, 12, pal).px;
+    const granito = paintMaterialTile(Kind.Rock, N, 1, 12, pal, Mat.Granito).px;
+    const basalto = paintMaterialTile(Kind.Rock, N, 1, 12, pal, Mat.Basalto).px;
+    expect(granito).not.toEqual(plain);
+    expect(granito).not.toEqual(basalto);
+    expect(paintMaterialTile(Kind.Rock, N, 1, 12, pal, Mat.None).px).toEqual(plain);
+    const grass = paintTile(Kind.Grass, 0, 1, 12, terrainPalette()).px;
+    expect(paintMaterialTile(Kind.Soil, 0, 1, 12, terrainPalette(), Mat.Arbol).px).not.toEqual(grass);
   });
 
   it("los tokens de interfaz cumplen el contraste mínimo", () => {

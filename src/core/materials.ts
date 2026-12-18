@@ -1,0 +1,139 @@
+/**
+ * Materiales del mapa local (fase 4, decisión "Mapa local según el lugar" en docs/decisiones.md).
+ *
+ * Cada casilla tiene un tipo (Tile: roca, tierra, mineral…) y además un material (`GameMap.mats`, un byte): qué
+ * piedra, qué mena, qué tierra o qué cubre el suelo. El tipo decide qué se puede hacer con la casilla; el material
+ * ajusta cuánto cuesta (dureza → tiempo de excavar) y qué da (mineral, combustible, gemas). Al excavar, la casilla
+ * queda abierta pero conserva el material: el suelo de una sala de granito sigue siendo de granito (para el arte).
+ *
+ * Material 0 (`Mat.None`) es "sin material": se comporta como las fases 1 a 3 (dureza 100 %, mineral 1).
+ *
+ * Los ids se guardan con la partida: agregar al final, nunca reordenar.
+ */
+
+export const enum Mat {
+  None = 0,
+  // Piedras (Tile.Rock y el suelo excavado en ellas).
+  Arenisca = 1,
+  Lutita = 2,
+  Conglomerado = 3,
+  Caliza = 4,
+  Dolomia = 5,
+  Toba = 6,
+  Granito = 7,
+  Basalto = 8,
+  Obsidiana = 9,
+  Diorita = 10,
+  Pizarra = 11,
+  Marmol = 12,
+  Gneis = 13,
+  Esquisto = 14,
+  Cuarcita = 15,
+  // Menas (Tile.Ore).
+  Cobre = 16,
+  Estano = 17,
+  Hierro = 18,
+  Plata = 19,
+  Hulla = 20,
+  Cuarzo = 21,
+  Ambar = 22,
+  // Tierras (Tile.Soil).
+  TierraNegra = 23,
+  Arcilla = 24,
+  Arena = 25,
+  Turba = 26,
+  Grava = 27,
+  Barro = 28,
+  // Cubierta del suelo de la superficie (Tile.Open en z = 0).
+  Hierba = 29,
+  Nieve = 30,
+  Pedregal = 31,
+  Hojarasca = 32,
+  // Plantas leñosas de la superficie (Tile.Soil en z = 0: se talan como se excava la tierra y dan combustible).
+  Arbol = 33,
+  Matorral = 34,
+  // Comida silvestre (Tile.Fungus).
+  SetaCaverna = 35,
+  Bayas = 36,
+  Liquen = 37,
+  CardoDulce = 38,
+  TierraHelada = 39,
+  HongoLadera = 40,
+}
+
+export type MatKind = "ninguno" | "roca" | "mineral" | "gema" | "carbon" | "tierra" | "cubierta" | "planta" | "comida";
+
+export interface MaterialDef {
+  /** Nombre para el jugador (minúsculas salvo nombre propio; se usa en frases). */
+  name: string;
+  kind: MatKind;
+  /** Dureza en % del tiempo base de excavar de su tipo de casilla (100 = como siempre). */
+  hardness: number;
+  /** Mineral que da al excavarla (solo menas). */
+  ore: number;
+  /** Combustible extra que da al excavarla (además del de la tierra y los hongos). */
+  fuel: number;
+  /** Frase corta para la ficha de la casilla. */
+  desc: string;
+}
+
+const D = (name: string, kind: MatKind, hardness: number, desc: string, ore = 0, fuel = 0): MaterialDef => ({ name, kind, hardness, ore, fuel, desc });
+
+/** Por id de Mat. */
+export const MATERIAL_DEFS: readonly MaterialDef[] = [
+  D("", "ninguno", 100, "", 1),
+  D("arenisca", "roca", 70, "Piedra de granos de arena apretados. Se pica rápido."),
+  D("lutita", "roca", 75, "Barro antiguo hecho piedra, en lajas finas."),
+  D("conglomerado", "roca", 90, "Cantos rodados pegados por el tiempo."),
+  D("caliza", "roca", 75, "Piedra blanda y clara; el agua la come y deja cuevas."),
+  D("dolomía", "roca", 95, "Pariente dura de la caliza, de brillo perlado."),
+  D("toba", "roca", 60, "Piedra porosa y liviana, llena de huecos."),
+  D("granito", "roca", 140, "Piedra moteada y durísima. Cuesta, pero no se cae."),
+  D("basalto", "roca", 130, "Piedra negra de los fuegos viejos de la tierra."),
+  D("obsidiana", "roca", 115, "Vidrio negro de la montaña. Corta como un cuchillo."),
+  D("diorita", "roca", 150, "Piedra sal y pimienta, la más dura de todas."),
+  D("pizarra", "roca", 90, "Se abre en láminas lisas y oscuras."),
+  D("mármol veteado", "roca", 105, "Piedra clara con vetas, la que los enanos más admiran."),
+  D("gneis", "roca", 115, "Piedra a franjas, retorcida por el peso de la montaña."),
+  D("esquisto", "roca", 85, "Piedra que brilla en escamas y se desgrana."),
+  D("cuarcita", "roca", 135, "Arena vuelta piedra por el calor: dura y blanca."),
+  D("cobre", "mineral", 100, "Mena verde de cobre.", 1),
+  D("estaño", "mineral", 100, "Mena oscura y pesada de estaño.", 1),
+  D("hierro", "mineral", 110, "Mena rojiza de hierro.", 1),
+  D("plata", "mineral", 100, "Mena gris que brilla al partirla.", 1),
+  D("hulla", "carbon", 70, "Piedra negra que arde. No es mineral, pero da mucho fuego.", 0, 4),
+  D("cuarzo ahumado", "gema", 100, "Cristales oscuros en una grieta. Una gema.", 1),
+  D("ámbar", "gema", 80, "Resina de árboles viejos hecha piedra. Una gema.", 1),
+  D("tierra negra", "tierra", 100, "Tierra oscura y fértil."),
+  D("arcilla roja", "tierra", 110, "Tierra pegajosa que se moldea."),
+  D("arena", "tierra", 60, "Arena suelta: se cava enseguida."),
+  D("turba", "tierra", 90, "Tierra de raíces podridas. Arde.", 0, 1),
+  D("grava", "tierra", 130, "Piedritas sueltas y tierra dura."),
+  D("barro", "tierra", 80, "Tierra empapada."),
+  D("hierba", "cubierta", 100, "Pasto de la ladera."),
+  D("nieve", "cubierta", 100, "Nieve apretada sobre la tierra helada."),
+  D("pedregal", "cubierta", 100, "Suelo de piedras sueltas."),
+  D("hojarasca", "cubierta", 100, "Hojas húmedas que nunca terminan de caer."),
+  D("árbol", "planta", 200, "Un árbol. Talarlo da leña para el fuego.", 0, 3),
+  D("matorral", "planta", 70, "Arbustos secos: un poco de leña.", 0, 1),
+  D("setas de caverna", "comida", 100, "Setas grandes que crecen en la oscuridad húmeda de las cavernas."),
+  D("bayas", "comida", 100, "Arbustos con bayas comestibles."),
+  D("liquen", "comida", 100, "Liquen comestible que crece sobre la piedra fría."),
+  D("cardo dulce", "comida", 100, "Planta espinosa de pulpa dulce: aguanta la sequía."),
+  D("tierra helada", "tierra", 160, "Tierra que nunca se deshiela del todo. Cuesta picarla."),
+  D("hongos de ladera", "comida", 100, "Hongos silvestres de la ladera."),
+];
+
+export const NUM_MATERIALS = MATERIAL_DEFS.length;
+
+/** Nombre del material (vacío si no tiene). */
+export function materialName(mat: number): string {
+  return MATERIAL_DEFS[mat]?.name ?? "";
+}
+
+/** Tiempo de excavar ajustado por dureza (entero, al menos 1 si la base no es 0). */
+export function hardDigTime(base: number, mat: number): number {
+  if (base <= 0 || mat === 0) return base;
+  const h = MATERIAL_DEFS[mat]?.hardness ?? 100;
+  return Math.max(1, Math.floor((base * h + 50) / 100));
+}

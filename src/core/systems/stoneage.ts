@@ -31,8 +31,8 @@
  * 1 de piedra y 1 de hueso) hasta tener 1 por cada TOOLS_PER enanos. Quien excava o caza toma una del
  * almacén: trabaja TOOL_SPEED_PCT % más rápido y acierta más. Se gasta con el uso y se rompe.
  *
- * Estado en el bloque de guardado "piedra" (formato abajo) y en stateHash. Los trabajos no se guardan: se
- * recrean. Determinismo: azar de sim.stream("fauna"), ("caza") y ("fuego"); animales, hogueras y colonos en
+ * Estado en el bloque de guardado "piedra" (formato abajo) y en stateHash. Los trabajos (y fauna.job) van en el
+ * bloque "vivo" (src/core/vivo.ts). Determinismo: azar de sim.stream("fauna"), ("caza") y ("fuego"); animales, hogueras y colonos en
  * orden de índice; enteros.
  */
 import { Activity, Tier } from "../agents";
@@ -43,7 +43,10 @@ import type { Rng } from "../rng";
 import type { SystemsState } from "./state";
 import { cancelJob, canWorkFrom, releaseJob } from "./jobs";
 import { JOB_HUNT, JOB_COOK, JOB_CARVE, JOB_FUEL, SKILL_MINERIA, SKILL_COMBATE, SKILL_COCINA } from "./worktypes";
-import { Beast, Fauna, NO_SPECIES, NUM_SPECIES, SPECIES } from "./fauna";
+import { Beast, Fauna, NO_SPECIES, NUM_SPECIES, SPECIES, SP_TROTAHONGO, faunaPlan, type FaunaPlan } from "./fauna";
+import { climateOf } from "./clima";
+import { DEFAULT_SITE } from "../world/site";
+import { MATERIAL_DEFS } from "../materials";
 import { TICKS_PER_DAY, dateOf } from "../calendar";
 import { eventsOf } from "../events";
 import { injure } from "../events/effects";
@@ -373,6 +376,8 @@ class StoneAgeSystem {
   private readonly faunaRng: Rng;
   private readonly huntRng: Rng;
   private readonly fireRng: Rng;
+  /** Fauna del lugar (fase 4): qué especies, cuántas y dónde están las cavernas. */
+  private readonly plan: FaunaPlan;
 
   constructor(
     private readonly sim: Sim,
@@ -386,6 +391,7 @@ class StoneAgeSystem {
     this.faunaRng = sim.stream("fauna");
     this.huntRng = sim.stream("caza");
     this.fireRng = sim.stream("fuego");
+    this.plan = faunaPlan(sim.site ?? DEFAULT_SITE, FAUNA_ARRIVE_PCT, sim.map.d);
   }
 
   private xOf(i: number): number {
@@ -665,8 +671,10 @@ class StoneAgeSystem {
     const m = this.sim.map;
     const def = SPECIES[sp];
     if (def.minZ >= m.d) return;
+    const caverns = this.plan.caverns;
     for (let t = 0; t < 24; t++) {
-      const z = def.minZ + rng.int(m.d - def.minZ);
+      // Los trotahongos viven en los estratos de cavernas abiertas (fase 4); los demás, en cualquier túnel hondo.
+      const z = sp === SP_TROTAHONGO && caverns.length > 0 ? caverns[rng.int(caverns.length)] : def.minZ + rng.int(m.d - def.minZ);
       const i = m.idx(rng.int(this.W), rng.int(this.H), z);
       if (m.tiles[i] !== Tile.Open || !this.canStep(sp, i) || this.lit(i)) continue;
       if (this.nearestDwarf(i, 6, false) >= 0) continue;
@@ -688,9 +696,12 @@ class StoneAgeSystem {
       const sp = f.species[k];
       if (sp !== NO_SPECIES && !SPECIES[sp].seasons[season] && f.state[k] !== Beast.Leave) f.state[k] = Beast.Leave;
     }
+    const plan = this.plan;
+    const cold = climateOf(sim).cold[season];
     for (let sp = 0; sp < NUM_SPECIES; sp++) {
       const def = SPECIES[sp];
-      if (!def.seasons[season]) continue;
+      const cap = plan.caps[sp]; // fauna del lugar (fase 4); 0 = no vive aquí
+      if (cap <= 0 || !def.seasons[season]) continue;
       if (def.dangerous && day < FAUNA_DANGER_FROM_DAY) continue;
       let n = 0;
       let adults = 0;
@@ -699,15 +710,15 @@ class StoneAgeSystem {
           n++;
           if (sim.tick - f.born[k] >= FAUNA_GROWN_TICKS) adults++;
         }
-      if (n >= def.cap || f.live >= f.cap) continue;
-      if (n === 0 || (def.cave && n < Math.ceil(def.cap / 2))) {
-        if (rng.int(100) >= FAUNA_ARRIVE_PCT) continue;
+      if (n >= cap || f.live >= f.cap) continue;
+      if (n === 0 || (def.cave && n < Math.ceil(cap / 2))) {
+        if (rng.int(100) >= plan.arrivePct) continue;
         if (def.cave) this.emergeCave(sp);
         else this.arriveSurface(sp, def.herd[0] + rng.int(def.herd[1] - def.herd[0] + 1));
         continue;
       }
-      // Cría: dos adultos, fuera del invierno (las de caverna crían todo el año).
-      if (adults < 2 || (season === 3 && !def.cave) || rng.int(100) >= FAUNA_BREED_PCT) continue;
+      // Cría: dos adultos, fuera del frío del lugar (las de caverna crían todo el año).
+      if (adults < 2 || (cold && !def.cave) || rng.int(100) >= FAUNA_BREED_PCT) continue;
       let pick = rng.int(adults);
       for (let k = 0; k < f.cap; k++) {
         if (f.species[k] !== sp || f.state[k] === Beast.Leave || sim.tick - f.born[k] < FAUNA_GROWN_TICKS) continue;
@@ -1034,7 +1045,7 @@ class StoneAgeSystem {
   /** En invierno: calor junto al fuego o frío en los niveles altos (las pieles abrigan a uno cada una). */
   private warmth(): void {
     const sim = this.sim;
-    if (dateOf(sim.tick).season !== 3) return;
+    if (!climateOf(sim).cold[dateOf(sim.tick).season]) return; // el frío del lugar (fase 4: más largo en la tundra)
     const people = sim.people;
     if (!people) return;
     const ag = sim.agents;
@@ -1153,8 +1164,11 @@ class StoneAgeSystem {
     return true;
   }
 
-  dug(tile: number): void {
+  dug(tile: number, i: number): void {
     if (tile === Tile.Soil || tile === Tile.Fungus) this.s.fuel += FUEL_PER_DIG;
+    // Fase 4: árboles, matorral, turba y hulla dan más fuego.
+    const m = this.sim.map;
+    if (i >= 0 && i < m.size) this.s.fuel += MATERIAL_DEFS[m.mats[i]]?.fuel ?? 0;
   }
 
   // ---------------------------------------------------------------- órdenes
@@ -1229,7 +1243,7 @@ class StoneAgeSystem {
     const cx = this.W >> 1;
     const cy = this.H >> 1;
     const far = Math.min(10, Math.max(3, this.W >> 2));
-    const sp = 0; // corzuelo
+    const sp = this.plan.grazer; // la presa del lugar (corzuelo en la montaña de siempre)
     for (let t = 0; t < 40; t++) {
       const x = rng.int(this.W);
       const y = rng.int(this.H);
@@ -1282,7 +1296,7 @@ export function installStoneAge(sim: Sim, st: SystemsState, pf: PathFinder): Sto
   };
   st.speedHook = (a, skill, v) => sys.speed(a, skill, v);
   st.eatHook = () => sys.eat();
-  st.digHook = (t) => sys.dug(t);
+  st.digHook = (t, _a, i) => sys.dug(t, i);
 
   sim.onCommand("hunt", (_s, c: Command) => {
     if (c.type === "hunt") sys.setHunt(c.animal, !!c.on);

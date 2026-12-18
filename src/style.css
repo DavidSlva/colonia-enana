@@ -412,3 +412,66 @@ details.sp-myth p { font-size: 14px; line-height: 1.45; margin-bottom: 4px; }
 .grave p { margin: 6px 0; }
 .grave-name { font-size: 1.15em; }
 .grave-why { background: #2e271f; padding: 8px 10px; border-radius: 10px; line-height: 1.4; }
+
+/* --- Mundo (fase 4): elegir lugar (MUNDO-01) y mapa del mundo en la partida (MUNDO-02) --- */
+#world-screen { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: #0e0c0a; color: var(--text);
+  padding: var(--sat) var(--sar) 0 var(--sal); }
+#world-screen[hidden] { display: none; }
+.w-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: #1b1712; flex-shrink: 0; }
+.w-head h1 { flex: 1; min-width: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
+.w-head button { min-height: 44px; padding: 0 12px; font-size: 15px; }
+#w-close { font-size: 26px; width: 48px; padding: 0; }
+#w-close[hidden], #w-reroll[hidden] { display: none; }
+.w-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#w-map-box { flex: 1 1 auto; min-height: 160px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; touch-action: none; }
+#w-map { display: block; image-rendering: pixelated; border-radius: 6px; box-shadow: 0 0 0 1px #3a3026; }
+#w-status { position: absolute; inset: auto 0 45% 0; text-align: center; font-size: 15px; opacity: .85; }
+.w-side { flex: 0 1 auto; min-height: 0; max-height: 52dvh; display: flex; flex-direction: column; background: #241e17; border-radius: 16px 16px 0 0; box-shadow: 0 -4px 16px #0008; }
+#w-sugs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px 8px 0; flex-shrink: 0; }
+#w-sugs:empty { display: none; }
+#w-sugs button { min-height: 48px; padding: 4px 6px; font-size: 13px; line-height: 1.2; display: flex; align-items: center; gap: 6px; text-align: left; border: 2px solid transparent; }
+#w-sugs button b { flex-shrink: 0; width: 24px; height: 24px; border-radius: 12px; display: grid; place-items: center; background: #1b1712; color: #ffd36b; border: 2px solid #ffd36b; font-size: 13px; }
+#w-sugs button.on { border-color: #ffd36b; background: #3b2f24; }
+#w-sugs button.on b { background: #ffd36b; color: #1b1712; }
+#w-card { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 12px 8px; }
+#w-card h4 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; margin: 10px 0 4px; }
+#w-card .hint { font-size: 13px; }
+.site-head { padding: 4px 0 2px; }
+.site-head h2 { font-size: 17px; line-height: 1.25; }
+.site-tag { display: inline-block; font-size: 12px; font-weight: 700; color: #ffd36b; text-transform: uppercase; letter-spacing: .04em; }
+.site-sum { font-size: 13px; color: #c4b296; }
+.aspects { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 6px 0 4px; }
+.asp { min-width: 0; min-height: 52px; padding: 2px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; background: #2e271f; border: 2px solid transparent; }
+.asp .ai { font-size: 18px; line-height: 1.1; }
+.asp .ap { font-size: 12px; letter-spacing: 1px; line-height: 1.1; color: #c4b296; }
+.asp small { font-size: 12px; line-height: 1.1; opacity: .9; }
+.asp.good .ap { color: #5fd0a0; }
+.asp.bad .ap { color: #ffb347; }
+.asp.on { border-color: #fff4c2; }
+.asp-note { font-size: 13px; background: #1b1712; border-radius: 10px; padding: 6px 10px; margin-bottom: 4px; }
+.site-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 3px; margin: 4px 0; }
+.site-list li { display: flex; gap: 8px; font-size: 14px; line-height: 1.3; }
+.site-list li b { flex-shrink: 0; width: 18px; text-align: center; }
+.site-list li.adv b { color: #5fd0a0; }
+.site-list li.risk b { color: #ffb347; }
+.site-rock { font-size: 13px; color: #c4b296; margin: 4px 0 2px; }
+#w-foot { flex-shrink: 0; padding: 6px 12px calc(var(--sab) + 8px); }
+#w-foot[hidden] { display: none; }
+#w-found { width: 100%; min-height: 52px; font-size: 17px; font-weight: 700; background: #ffd36b; color: #1b1712; }
+#w-found:disabled { background: #3b2f24; color: #c4b296; font-weight: 600; font-size: 14px; }
+.clan-list { display: flex; flex-direction: column; gap: 6px; }
+.clan-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 10px; text-align: left; border-left: 5px solid var(--rel, #6a5a48); }
+.clan-row .ci { font-size: 20px; }
+.clan-row .cw { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.clan-row .cw small { font-size: 13px; color: #c4b296; }
+.clan-row .chev { font-size: 22px; opacity: .6; }
+.site-list li.visit b { width: 22px; }
+/* Apaisado: el mapa a la izquierda y la tarjeta a la derecha. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .w-main { flex-direction: row; }
+  .w-side { max-height: none; width: min(56vw, 460px); flex: 0 0 auto; border-radius: 16px 0 0 0; }
+  .w-head { padding: 2px 8px; }
+}
+.card-clan { font-size: 14px; line-height: 1.35; background: #2e271f; border-left: 4px solid #c4b296; border-radius: 8px; padding: 6px 10px 2px; margin-bottom: 8px; }
+.card-clan .link { display: block; }
+#w-card ul.family, .store-place ul.family { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }

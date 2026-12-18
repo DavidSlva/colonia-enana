@@ -1,0 +1,420 @@
+/**
+ * Mapa del mundo (fase 4): la pantalla de elegir lugar antes de fundar (MUNDO-01) y el mapa durante la partida
+ * (MUNDO-02). Dibuja la vista compacta que manda el worker (WorldView) en un lienzo con las teselas de src/art/world.ts,
+ * y arma el HTML de la tarjeta del lugar, la lista de clanes y la ficha de un clan.
+ * Decisión del 2026-12-18 en docs/decisiones.md ("Pantalla de elegir lugar y mapa del mundo").
+ */
+import type { WorldView, ClanView, SiteEval, SiteSuggestion } from "../core/world";
+import type { ClanMembers } from "../core/protocol";
+import { buildWorldTiles, worldIconSprite, spriteCanvas, WORLD_ICON_SIZE, hex, type WorldTiles, type WorldIconName, type AnyCanvas } from "../art";
+import { esc } from "./colony-ui";
+import { TICKS_PER_DAY } from "../core/calendar";
+
+/** Agua por celda (Water en src/core/world/gen.ts). */
+const MAR = 1, LAGO = 2, RIO = 3;
+
+/** Color del techo de un clan según su relación con la colonia (refuerza la palabra; la forma dice paz o guerra). */
+export function relationColor(rel: number): string {
+  if (rel >= 50) return "#5fd0a0";
+  if (rel >= 15) return "#a8d67a";
+  if (rel > -15) return "#c4b296";
+  if (rel > -50) return "#ffb347";
+  return "#ff6f4f";
+}
+/** Forma de la relación, para leerla sin color: ♥ amigos, + cordial, · indiferente, − recelosa, ✕ hostil. */
+export function relationMark(rel: number): string {
+  if (rel >= 50) return "♥";
+  if (rel >= 15) return "+";
+  if (rel > -15) return "≈";
+  if (rel > -50) return "−";
+  return "✕";
+}
+
+export interface WorldDrawState {
+  mode: "choose" | "game";
+  selected: { x: number; y: number } | null;
+  /** Sugerencias numeradas (1..3) y cuál está elegida. */
+  suggestions: SiteSuggestion[];
+  /** Clan resaltado (ficha abierta o migrante). */
+  focusClan: number | null;
+}
+
+interface Placed {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** Lienzo del mapa del mundo: celdas de tamaño entero en píxeles del teléfono, teselas por forma, ríos y nombres. */
+export class WorldMap {
+  view: WorldView | null = null;
+  /** Píxeles de dispositivo por celda. */
+  cell = 8;
+  dpr = 1;
+  private tiles: WorldTiles | null = null;
+  private base: AnyCanvas | null = null;
+  private baseKey = "";
+  private icons = new Map<string, AnyCanvas>();
+  readonly ctx: CanvasRenderingContext2D;
+
+  constructor(readonly canvas: HTMLCanvasElement) {
+    this.ctx = canvas.getContext("2d")!;
+  }
+
+  setView(v: WorldView): void {
+    this.view = v;
+    this.baseKey = "";
+  }
+
+  /** Ajusta el lienzo al espacio disponible (px CSS). Devuelve el tamaño CSS del mapa. */
+  fit(cssW: number, cssH: number): { w: number; h: number } {
+    const v = this.view;
+    if (!v) return { w: 0, h: 0 };
+    this.dpr = window.devicePixelRatio || 1;
+    this.cell = Math.max(3, Math.floor(Math.min((cssW * this.dpr) / v.w, (cssH * this.dpr) / v.h)));
+    const W = v.w * this.cell, H = v.h * this.cell;
+    if (this.canvas.width !== W || this.canvas.height !== H) {
+      this.canvas.width = W;
+      this.canvas.height = H;
+    }
+    const w = W / this.dpr, h = H / this.dpr;
+    this.canvas.style.width = `${w}px`;
+    this.canvas.style.height = `${h}px`;
+    return { w, h };
+  }
+
+  /** Celda bajo un punto de la pantalla (null fuera del mapa). */
+  cellAt(clientX: number, clientY: number): { x: number; y: number } | null {
+    const v = this.view;
+    if (!v) return null;
+    const r = this.canvas.getBoundingClientRect();
+    const x = Math.floor(((clientX - r.left) * this.dpr) / this.cell);
+    const y = Math.floor(((clientY - r.top) * this.dpr) / this.cell);
+    return x >= 0 && y >= 0 && x < v.w && y < v.h ? { x, y } : null;
+  }
+
+  /** Distancia en celdas (redondeada) desde un punto de la pantalla hasta el centro de una celda. */
+  distanceTo(clientX: number, clientY: number, cx: number, cy: number): number {
+    const r = this.canvas.getBoundingClientRect();
+    const px = ((clientX - r.left) * this.dpr) / this.cell - (cx + 0.5);
+    const py = ((clientY - r.top) * this.dpr) / this.cell - (cy + 0.5);
+    return Math.hypot(px, py);
+  }
+
+  private icon(name: WorldIconName, roof: string): AnyCanvas {
+    const k = `${name}|${roof}`;
+    let c = this.icons.get(k);
+    if (!c) this.icons.set(k, (c = spriteCanvas(worldIconSprite(name, hex(roof)))));
+    return c;
+  }
+
+  /** Terreno, agua y ríos: se hornean una vez por vista y tamaño. */
+  private bake(): AnyCanvas {
+    const v = this.view!;
+    const key = `${v.seed}|${this.cell}`;
+    if (this.base && key === this.baseKey) return this.base;
+    this.baseKey = key;
+    if (!this.tiles || this.tiles.size !== this.cell) this.tiles = buildWorldTiles(this.cell);
+    const t = this.tiles;
+    const s = this.cell;
+    const c = document.createElement("canvas");
+    c.width = v.w * s;
+    c.height = v.h * s;
+    const ctx = c.getContext("2d")!;
+    ctx.imageSmoothingEnabled = false;
+    for (let y = 0; y < v.h; y++)
+      for (let x = 0; x < v.w; x++) {
+        const i = y * v.w + x;
+        const wt = v.water[i];
+        const kind = wt === MAR ? 7 : wt === LAGO ? 8 : v.biome[i];
+        const e = v.elevation[i];
+        const band = wt === MAR || wt === LAGO ? 1 : e < 40 ? 0 : e < 75 ? 1 : 2;
+        const r = t.rect(kind, (x * 7 + y * 13) & 1, band);
+        ctx.drawImage(t.canvas, r.x, r.y, r.w, r.h, x * s, y * s, s, s);
+      }
+    // Costa: una línea clara donde el mar toca la tierra (se lee el borde aunque los colores se parezcan).
+    ctx.fillStyle = "#cfe6f5";
+    const lw = Math.max(1, Math.round(s / 8));
+    for (let y = 0; y < v.h; y++)
+      for (let x = 0; x < v.w; x++) {
+        const i = y * v.w + x;
+        if (v.water[i] !== MAR && v.water[i] !== LAGO) continue;
+        const land = (nx: number, ny: number) => nx >= 0 && ny >= 0 && nx < v.w && ny < v.h && v.water[ny * v.w + nx] !== MAR && v.water[ny * v.w + nx] !== LAGO;
+        if (land(x, y - 1)) ctx.fillRect(x * s, y * s, s, lw);
+        if (land(x, y + 1)) ctx.fillRect(x * s, (y + 1) * s - lw, s, lw);
+        if (land(x - 1, y)) ctx.fillRect(x * s, y * s, lw, s);
+        if (land(x + 1, y)) ctx.fillRect((x + 1) * s - lw, y * s, lw, s);
+      }
+    // Ríos: cada celda de río se une a su vecina mojada más baja (río, lago o mar), como el agua que baja:
+    // queda un árbol de cauces sin lazos.
+    const wet = (x: number, y: number) => x >= 0 && y >= 0 && x < v.w && y < v.h && v.water[y * v.w + x] !== 0;
+    const low = (x: number, y: number) => {
+      const i = y * v.w + x;
+      return v.water[i] === MAR || v.water[i] === LAGO ? -1 : v.elevation[i];
+    };
+    const segs: [number, number, number, number][] = [];
+    for (let y = 0; y < v.h; y++)
+      for (let x = 0; x < v.w; x++) {
+        if (v.water[y * v.w + x] !== RIO) continue;
+        let best: [number, number] | null = null;
+        let be = Infinity;
+        for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+          if (!wet(x + dx, y + dy)) continue;
+          // Las diagonales pesan un poco más: el cauce prefiere ir recto.
+          const e = low(x + dx, y + dy) * 2 + (dx && dy ? 1 : 0);
+          if (e < be) {
+            be = e;
+            best = [x + dx, y + dy];
+          }
+        }
+        if (best) segs.push([x, y, best[0], best[1]]);
+      }
+    const line = (w: number, col: string) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = w;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      for (const [ax, ay, bx, by] of segs) {
+        ctx.moveTo((ax + 0.5) * s, (ay + 0.5) * s);
+        ctx.lineTo((bx + 0.5) * s, (by + 0.5) * s);
+      }
+      ctx.stroke();
+    };
+    const rw = Math.max(2, Math.round(s * 0.3));
+    line(rw + 2 * Math.max(1, Math.round(s / 10)), "#15304a");
+    line(rw, "#6ab4e8");
+    this.base = c;
+    return c;
+  }
+
+  draw(st: WorldDrawState): void {
+    const v = this.view;
+    if (!v) return;
+    const ctx = this.ctx;
+    const s = this.cell;
+    const d = this.dpr;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.drawImage(this.bake() as CanvasImageSource, 0, 0);
+    const placed: Placed[] = [];
+    const cx = (x: number) => (x + 0.5) * s;
+    const cy = (y: number) => (y + 0.5) * s;
+    // Íconos: escala entera, del tamaño de una celda y media (mínimo 1 px de arte = 1 px del teléfono).
+    const k = Math.max(1, Math.round((Math.max(s * 1.4, 14 * d)) / WORLD_ICON_SIZE));
+    const ik = WORLD_ICON_SIZE * k;
+    const drawIcon = (name: WorldIconName, roof: string, x: number, y: number, kk = k) => {
+      const sz = WORLD_ICON_SIZE * kk;
+      const px = Math.round(cx(x) - sz / 2), py = Math.round(cy(y) - sz / 2);
+      ctx.drawImage(this.icon(name, roof) as CanvasImageSource, px, py, sz, sz);
+      placed.push({ x0: px, y0: py, x1: px + sz, y1: py + sz });
+    };
+    // Clanes.
+    for (const c of v.clans) {
+      const name: WorldIconName = c.gone ? "ruin" : c.warlike ? "fort" : "clan";
+      drawIcon(name, st.mode === "game" ? relationColor(c.relation) : "#c4b296", c.x, c.y);
+    }
+    // La colonia y los visitantes acampados.
+    if (v.colony) {
+      ctx.beginPath();
+      ctx.arc(cx(v.colony.x), cy(v.colony.y), WORLD_ICON_SIZE * (k + 1) * 0.75, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(21,16,12,.55)";
+      ctx.fill();
+      ctx.lineWidth = Math.max(2, Math.round(2 * d));
+      ctx.strokeStyle = "#ffd36b";
+      ctx.stroke();
+      drawIcon("colony", "#c4b296", v.colony.x, v.colony.y, k + 1);
+      if (v.visitors.length) drawIcon("camp", "#c4b296", v.colony.x + 1.2, v.colony.y - 0.6);
+    }
+    // Sugerencias numeradas (círculo con número: se ve por forma y por cifra).
+    const rad = Math.round(11 * d);
+    st.suggestions.forEach((g, i) => {
+      placed.push({ x0: cx(g.x) - rad, y0: cy(g.y) - rad, x1: cx(g.x) + rad, y1: cy(g.y) + rad });
+    });
+    // Nombres de las regiones más grandes (sin pisarse ni tapar íconos): texto de 12 px con contorno oscuro.
+    this.labels(placed);
+    // Clan resaltado.
+    if (st.focusClan !== null) {
+      const c = v.clans.find((q) => q.id === st.focusClan);
+      if (c) {
+        ctx.strokeStyle = "#ffd36b";
+        ctx.lineWidth = Math.max(2, Math.round(2 * d));
+        ctx.setLineDash([Math.round(4 * d), Math.round(3 * d)]);
+        ctx.beginPath();
+        ctx.arc(cx(c.x), cy(c.y), ik * 0.9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    st.suggestions.forEach((g, i) => {
+      const on = st.selected && st.selected.x === g.x && st.selected.y === g.y;
+      ctx.beginPath();
+      ctx.arc(cx(g.x), cy(g.y), rad, 0, Math.PI * 2);
+      ctx.fillStyle = on ? "#ffd36b" : "#1b1712";
+      ctx.fill();
+      ctx.lineWidth = Math.max(2, Math.round(2 * d));
+      ctx.strokeStyle = on ? "#1b1712" : "#ffd36b";
+      ctx.stroke();
+      ctx.fillStyle = on ? "#1b1712" : "#ffd36b";
+      ctx.font = `700 ${Math.round(13 * d)}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(i + 1), cx(g.x), cy(g.y) + d);
+    });
+    // Selección: esquinas claras alrededor de la celda (con margen, para que se vea en celdas chicas).
+    if (st.selected) {
+      const half = Math.max(s * 0.9, 10 * d);
+      const x0 = cx(st.selected.x) - half, y0 = cy(st.selected.y) - half, x1 = cx(st.selected.x) + half, y1 = cy(st.selected.y) + half;
+      const arm = half * 0.7;
+      ctx.lineCap = "square";
+      for (const [w, col] of [[Math.max(4, 4 * d), "#15100c"], [Math.max(2, 2 * d), "#fff4c2"]] as const) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        for (const [ax, ay, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
+          ctx.moveTo(ax + sx * arm, ay);
+          ctx.lineTo(ax, ay);
+          ctx.lineTo(ax, ay + sy * arm);
+        }
+        ctx.stroke();
+      }
+    }
+  }
+
+  private labels(placed: Placed[]): void {
+    const v = this.view!;
+    const ctx = this.ctx;
+    const s = this.cell;
+    const d = this.dpr;
+    const W = this.canvas.width, H = this.canvas.height;
+    const fs = Math.round(12 * d);
+    const cands = [
+      ...v.regions.filter((r) => r.size >= 14).map((r) => ({ name: r.name, x: r.x, y: r.y, size: r.size, water: r.kind === "mar" || r.kind === "lago" })),
+      ...v.rivers.filter((r) => r.size >= 6).map((r) => ({ name: r.name, x: r.x, y: r.y, size: r.size / 2, water: true })),
+    ].sort((a, b) => b.size - a.size);
+    let n = 0;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const c of cands) {
+      if (n >= 7) break;
+      ctx.font = `${c.water ? "italic " : ""}600 ${fs}px system-ui, sans-serif`;
+      const tw = ctx.measureText(c.name).width;
+      if (tw > W - 8) continue;
+      let x = (c.x + 0.5) * s;
+      const y = Math.max(fs, Math.min(H - fs, (c.y + 0.5) * s));
+      x = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, x));
+      const box = { x0: x - tw / 2 - 3, y0: y - fs * 0.7, x1: x + tw / 2 + 3, y1: y + fs * 0.7 };
+      if (placed.some((p) => p.x0 < box.x1 && p.x1 > box.x0 && p.y0 < box.y1 && p.y1 > box.y0)) continue;
+      placed.push(box);
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 3 * d;
+      ctx.strokeStyle = "#15100c";
+      ctx.strokeText(c.name, x, y);
+      ctx.fillStyle = c.water ? "#cfe6f5" : "#f2e3c6";
+      ctx.fillText(c.name, x, y);
+      n++;
+    }
+  }
+}
+
+// --- Tarjetas (HTML) ---
+
+/** Puntos de nivel 0..3 (forma: llenos y vacíos). */
+const pips = (n: number) => "●".repeat(n) + "○".repeat(3 - n);
+
+/** Tarjeta del lugar: título, resumen, seis aspectos (tocar uno explica su nivel), ventajas y riesgos. */
+export function siteCardHtml(ev: SiteEval, label: string | null, openAspect: string | null): string {
+  const note = ev.notes.find((n) => n.id === openAspect);
+  const bad = (id: string) => id === "frio" || id === "peligro";
+  return (
+    `<div class="site-head">${label ? `<span class="site-tag">${esc(label)}</span>` : ""}<h2>${esc(ev.title)}</h2>` +
+    `<p class="site-sum">${esc(ev.summary)}</p></div>` +
+    `<div class="aspects" role="group" aria-label="Seis aspectos del lugar">` +
+    ev.notes
+      .map(
+        (n) =>
+          `<button class="asp${n.id === openAspect ? " on" : ""}${bad(n.id) && n.level >= 2 ? " bad" : ""}${!bad(n.id) && n.level >= 2 ? " good" : ""}" data-asp="${n.id}" ` +
+          `aria-label="${esc(n.label)}: nivel ${n.level} de 3. ${esc(n.text)}"><span class="ai">${n.icon}</span><span class="ap">${pips(n.level)}</span><small>${esc(n.label)}</small></button>`,
+      )
+      .join("") +
+    `</div>` +
+    (note ? `<p class="asp-note">${note.icon} <b>${esc(note.label)}:</b> ${esc(note.text)}</p>` : "") +
+    `<ul class="site-list">` +
+    ev.advantages.map((t) => `<li class="adv"><b aria-label="Ventaja">✓</b>${esc(t)}</li>`).join("") +
+    ev.risks.map((t) => `<li class="risk"><b aria-label="Riesgo">⚠</b>${esc(t)}</li>`).join("") +
+    `</ul>` +
+    `<p class="site-rock">${esc(ev.rock)}</p>`
+  );
+}
+
+const days = (n: number) => (n === 1 ? "1 día" : `${n} días`);
+
+/** Línea de un clan en la lista: ícono por forma, nombre, relación (palabra + signo) y distancia. */
+function clanRow(c: ClanView, members: string[]): string {
+  const icon = c.gone ? "🏚" : c.warlike ? "🏰" : "🏠";
+  const sub = c.gone
+    ? "Se dispersó"
+    : `${relationMark(c.relation)} ${c.relationLabel} · a ${days(c.distance)}${members.length ? ` · ${members.length} ${members.length === 1 ? "vino" : "vinieron"} de aquí` : ""}`;
+  return (
+    `<button class="clan-row" data-clan="${c.id}" style="--rel:${relationColor(c.relation)}"><span class="ci">${icon}</span>` +
+    `<span class="cw"><b>Clan ${esc(c.name)}</b><small>${esc(sub)}</small></span><span class="chev">›</span></button>`
+  );
+}
+
+/** Panel del mundo en la partida: la colonia, los visitantes y los clanes del más cercano al más lejano. */
+export function worldGameHtml(v: WorldView, colony: SiteEval | null, members: ClanMembers, tick: number): string {
+  const vis = v.visitors.length
+    ? `<ul class="site-list">${v.visitors
+        .map((x) => {
+          const left = Math.max(1, Math.ceil((x.leavesTick - tick) / TICKS_PER_DAY));
+          return `<li class="visit"><b>${x.kind === "comerciantes" ? "🐂" : "🎒"}</b>${x.count} ${x.kind} del clan ${esc(x.clan)} acampan en la ladera · se van en ${days(left)}</li>`;
+        })
+        .join("")}</ul>`
+    : `<p class="hint">Nadie acampa en la ladera ahora. Las visitas llegan en primavera, verano y otoño.</p>`;
+  const clans = v.clans.slice().sort((a, b) => Number(a.gone) - Number(b.gone) || a.distance - b.distance || a.id - b.id);
+  return (
+    (colony ? `<div class="site-head"><span class="site-tag">Tu colonia</span><h2>${esc(colony.title)}</h2><p class="site-sum">${esc(colony.summary)}</p></div>` : "") +
+    `<h4>Visitas</h4>${vis}` +
+    `<h4>Clanes vecinos</h4><p class="hint">🏠 en paz · 🏰 belicoso · ♥ amigos · + cordial · ≈ indiferente · − recelosa · ✕ hostil</p>` +
+    `<div class="clan-list">${clans.map((c) => clanRow(c, members[c.id] ?? [])).join("")}</div>`
+  );
+}
+
+/** Ficha de un clan: población (niños, adultos, ancianos), cultura, espíritu, distancia, migrantes y tratos. */
+export function clanCardHtml(c: ClanView, members: string[]): string {
+  const [kids, adults, old] = c.cohorts;
+  const rows: string[] = [];
+  const row = (k: string, val: string) => rows.push(`<li><span class="fk">${k}</span><span class="fv">${val}</span></li>`);
+  row("Relación", `<b style="color:${relationColor(c.relation)}">${relationMark(c.relation)}</b> ${esc(c.relationLabel)} (${c.relation > 0 ? "+" : ""}${c.relation})`);
+  row("Población", c.gone ? "Se dispersó" : `${c.population}: ${kids} niños, ${adults} adultos, ${old} ancianos`);
+  if (c.distance >= 0) row("Camino", `a ${days(c.distance)} de la colonia`);
+  row("Tierra", `${esc(c.biome)} · ${esc(c.region)}`);
+  if (c.migrants || members.length) row("Migrantes", `${c.migrants} llegaron a la colonia${members.length ? `: ${members.map(esc).join(", ")}` : ""}`);
+  if (c.trades) row("Tratos", `${c.trades} con la colonia`);
+  return (
+    `<button class="link" id="w-back">‹ Todos los clanes</button>` +
+    `<div class="site-head"><span class="site-tag">${c.warlike ? "🏰 Clan belicoso" : "🏠 Clan"}</span><h2>Clan ${esc(c.name)}</h2></div>` +
+    `<ul class="family">${rows.join("")}</ul>` +
+    (c.values.length ? `<h4>Su cultura</h4><div class="chips">${c.values.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : "") +
+    `<p class="site-rock">🗿 ${esc(c.spirit)}</p>`
+  );
+}
+
+/** Almacén (MAPA-03 y MAPA-04): el lugar y su clima, y lo excavado por tipo de material. */
+export function placeStoreHtml(place: string | undefined, climate: string | undefined, mined: { name: string; kind: string; n: number }[] | undefined): string {
+  let h = "";
+  if (place || climate) h += `<h4>El lugar</h4><p class="site-rock">${place ? `📍 ${esc(place)}` : ""}${place && climate ? " · " : ""}${climate ? `Clima ${esc(climate)}` : ""}</p>`;
+  if (mined?.length) {
+    const groups: [string, string[]][] = [["Piedra", ["roca"]], ["Mineral y gemas", ["mineral", "gema"]], ["Para el fuego", ["carbon", "planta"]], ["Tierra", ["tierra"]]];
+    const rows = groups
+      .map(([label, kinds]) => {
+        const l = mined.filter((m) => kinds.includes(m.kind));
+        if (!l.length) return "";
+        const tot = l.reduce((a, m) => a + m.n, 0);
+        return `<li><span class="fk">${label}</span><span class="fv">${tot} (${l.slice(0, 4).map((m) => `${esc(m.name)} ${m.n}`).join(", ")}${l.length > 4 ? "…" : ""})</span></li>`;
+      })
+      .join("");
+    if (rows) h += `<h4>Excavado hasta ahora</h4><ul class="family">${rows}</ul>`;
+  }
+  return h;
+}

@@ -1,7 +1,8 @@
 /**
  * Huertos: cada FARM_PERIOD ticks, +FARM_YIELD de comida por huerto (8 por día). En invierno, los huertos de la
  * superficie (z = 0) producen solo 1 de cada FARM_WINTER_SURFACE_EVERY pasadas (la helada); los de abajo, al
- * abrigo de la roca, igual todo el año (decisión "Economía de las estaciones").
+ * abrigo de la roca, igual todo el año (decisión "Economía de las estaciones"). Fase 4: el clima del lugar
+ * (clima.ts) decide en qué estaciones descansa la superficie y cuánto rinden los huertos donde falta agua.
  *
  * El número de huertos se mantiene barato con un recuento por fracciones: cada FARM_COUNT_PERIOD
  * ticks se recuenta 1/FARM_COUNT_SLICES del mapa (así un ciclo completo dura 150 ticks). No se usa
@@ -10,7 +11,8 @@
 import { Tile } from "../map";
 import type { Sim } from "../sim";
 import type { SystemsState } from "./state";
-import { FARM_YIELD, FARM_WINTER_SURFACE_EVERY, FARM_PERIOD, FARM_COUNT_PERIOD } from "./tuning";
+import { FARM_YIELD, FARM_PERIOD, FARM_COUNT_PERIOD } from "./tuning";
+import { climateOf, type Climate } from "./clima";
 import { dateOf, TICKS_PER_DAY } from "../calendar";
 
 function countSlice(sim: Sim, st: SystemsState, s: number): void {
@@ -58,18 +60,25 @@ export function produceFarms(sim: Sim, st: SystemsState): void {
   sim.stock.food += farmOutput(sim, st);
 }
 
-/** Comida que dan los huertos en esta pasada (la superficie descansa a ratos en invierno). */
+/**
+ * Comida que dan los huertos en esta pasada. La superficie descansa a ratos según el clima del lugar (clima.ts: la
+ * helada del invierno, la sequía del verano); donde falta agua, todos los huertos se saltan algunas pasadas.
+ */
 export function farmOutput(sim: Sim, st: SystemsState): number {
-  const winter = dateOf(sim.tick).season === 3;
+  const c = climateOf(sim);
+  const season = dateOf(sim.tick).season;
   const pass = Math.floor(sim.tick / FARM_PERIOD);
-  const surface = winter && pass % FARM_WINTER_SURFACE_EVERY !== 0 ? 0 : st.farmsSurface;
+  const every = c.farmSurfaceEvery[season] ?? 1;
+  const surface = every === 0 || pass % every !== 0 ? 0 : st.farmsSurface;
+  if (c.farmPct < 100 && Math.floor(((pass + 1) * c.farmPct) / 100) === Math.floor((pass * c.farmPct) / 100)) return 0;
   return (st.farms - st.farmsSurface + surface) * FARM_YIELD;
 }
 
-/** Comida por día de los huertos en la estación `season` (para las cuentas del invierno). */
-export function farmFoodPerDay(st: SystemsState, season: number, ticksPerDay: number): number {
+/** Comida por día de los huertos en la estación `season` (para las cuentas del invierno), con el clima del lugar. */
+export function farmFoodPerDay(st: SystemsState, season: number, ticksPerDay: number, c: Climate): number {
   const passes = ticksPerDay / FARM_PERIOD;
   const under = st.farms - st.farmsSurface;
-  const surf = season === 3 ? st.farmsSurface / FARM_WINTER_SURFACE_EVERY : st.farmsSurface;
-  return (under + surf) * FARM_YIELD * passes;
+  const every = c.farmSurfaceEvery[season] ?? 1;
+  const surf = every === 0 ? 0 : st.farmsSurface / every;
+  return ((under + surf) * FARM_YIELD * passes * c.farmPct) / 100;
 }

@@ -153,7 +153,10 @@
     <form method="dialog">
       <h2>Colonia Enana</h2>
       <div id="menu-main">
-        <button type="button" id="m-chronicle">📖 Crónica</button>
+        <div class="menu-row">
+          <button type="button" id="m-chronicle">📖 Crónica</button>
+          <button type="button" id="m-world">🗺 Mundo</button>
+        </div>
         <div class="menu-row">
           <button type="button" id="m-tradition">📜 Tradición</button>
           <button type="button" id="m-pantheon">🗿 Espíritus</button>
@@ -189,6 +192,23 @@
       </div>
     </form>
   </dialog>
+
+  <!-- Mundo (fase 4): elegir lugar antes de fundar (MUNDO-01) y mapa del mundo en la partida (MUNDO-02). -->
+  <section id="world-screen" hidden aria-label="Mapa del mundo">
+    <header class="w-head">
+      <button id="w-close" aria-label="Volver a la partida" hidden>‹</button>
+      <h1 id="w-title">Elige dónde fundar</h1>
+      <button id="w-reroll">🎲 Otro mundo</button>
+    </header>
+    <div class="w-main">
+      <div id="w-map-box"><canvas id="w-map" aria-label="Mapa del mundo: toca una celda para ver el lugar"></canvas><p id="w-status" hidden>Generando el mundo…</p></div>
+      <div class="w-side">
+        <div id="w-sugs" role="group" aria-label="Lugares sugeridos"></div>
+        <div id="w-card" aria-live="polite"></div>
+        <div id="w-foot"><button id="w-found" disabled>Fundar aquí</button></div>
+      </div>
+    </div>
+  </section>
 
   <div id="toast" role="status" hidden></div>
   <script type="module" src="./src/main.ts"></script>

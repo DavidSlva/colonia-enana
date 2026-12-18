@@ -144,9 +144,12 @@ export class JobBoard {
     if (this.kind[id] === JOB_FORAGE) return FORAGE_TICKS;
     const c = this.custom[this.kind[id]];
     if (c) return c.ticks;
-    const info = TILE_INFO[this.map.tiles[this.target[id]]];
-    if (this.kind[id] === Mark.Stair) return info.solid ? info.digTime + STAIR_EXTRA_TICKS : STAIR_BUILD_TICKS;
-    return info.digTime;
+    const t = this.target[id];
+    const info = TILE_INFO[this.map.tiles[t]];
+    // Dureza del material (fase 4): el granito tarda más que la arenisca.
+    const dig = this.map.digTimeAt(t);
+    if (this.kind[id] === Mark.Stair) return info.solid ? dig + STAIR_EXTRA_TICKS : STAIR_BUILD_TICKS;
+    return dig;
   }
 
   private grow(): void {
@@ -267,11 +270,12 @@ export class SystemsState {
    * Ganchos de la Era de la Piedra Viva (stoneage.ts). Null sin ese módulo.
    *  - speedHook: ajusta la velocidad de trabajo (herramientas de piedra) al refrescarla.
    *  - eatHook: el colono `a` acaba de comer una ración; true si era comida cocinada.
-   *  - digHook: se excavó una casilla sólida de tipo `tile` (tierra y hongos dan combustible).
+   *  - digHook: se excavó la casilla `i`, sólida de tipo `tile` (tierra y hongos dan combustible; el material
+   *    puede dar más: árbol, turba, hulla).
    */
   speedHook: ((a: number, skill: number, v: number) => number) | null = null;
   eatHook: ((a: number) => boolean) | null = null;
-  digHook: ((tile: number, a: number) => void) | null = null;
+  digHook: ((tile: number, a: number, i: number) => void) | null = null;
 
   constructor(map: GameMap, agents: Agents, farmSlices: number) {
     this.jobs = new JobBoard(map);

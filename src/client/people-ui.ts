@@ -433,6 +433,20 @@ export function renderPriorities(
 /** Gravedad de la carta: forma + palabra (no solo color). */
 const GRAVITY_TAG: Record<string, string> = { buena: "✦ Buena", neutra: "● Aviso", mala: "▲ Mala", amenaza: "⚠ Amenaza" };
 
+/** Ícono de las visitas del mundo (MUNDO-03): caravana de bueyes (comerciantes) o morral (viajeros). */
+function visitIcon(source: string | undefined): string {
+  return source === "mundo:comerciantes" ? "🐂 " : source === "mundo:viajeros" ? "🎒 " : "";
+}
+
+/** De dónde vienen los visitantes: clan, relación y camino, con un enlace al mapa del mundo que lo resalta. */
+function clanLine(c: UICard["clan"]): string {
+  if (!c) return "";
+  return (
+    `<p class="card-clan">Del clan <b>${esc(c.name)}</b>, de ${esc(c.region)} · a ${c.distance === 1 ? "1 día" : `${c.distance} días`} · trato: ${esc(c.relation.toLowerCase())}` +
+    `<button class="link" data-world-clan="${c.id}">🗺 Ver en el mapa</button></p>`
+  );
+}
+
 export function renderCard(
   el: HTMLElement,
   card: EventCard,
@@ -453,7 +467,8 @@ export function renderCard(
   el.dataset.gravity = g;
   el.innerHTML =
     `<p class="card-meta"><span class="card-grav">${GRAVITY_TAG[g]}</span> · ${esc(formatDate(card.tick))}${ageDays >= 1 ? ` · <b>${ageDays === 1 ? "de ayer" : `de hace ${ageDays} días`}</b>` : ""}${total > 1 ? ` · carta ${index + 1} de ${total}` : ""}</p>` +
-    `<h2>${esc(card.title)}</h2><p class="card-text">${esc(card.text)}</p>` +
+    `<h2>${visitIcon(card.source)}${esc(card.title)}</h2><p class="card-text">${esc(card.text)}</p>` +
+    clanLine((card as UICard).clan) +
     (card.cause
       ? `<button class="link card-why" aria-expanded="false">¿Por qué?</button><p class="card-cause" hidden>${esc(card.cause)}</p>`
       : "") +

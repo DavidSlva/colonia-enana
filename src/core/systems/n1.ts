@@ -19,7 +19,7 @@
  *     vida, people.ts, por promoteHook).
  *
  * Determinismo: N1 en orden de id, aritmética entera; el paseo sortea con un hash de (colono, tick), sin flujo de azar. El estado propio (frentes,
- * destinos, tick del último cambio de nivel) no se guarda: al cargar se rehace solo, como los reclamos de los N0.
+ * destinos, tick del último cambio de nivel) va en el bloque "vivo" (src/core/vivo.ts), como los reclamos de los N0.
  */
 import { Activity, Tier } from "../agents";
 import { TILE_INFO } from "../map";
@@ -29,6 +29,7 @@ import type { SystemsState } from "./state";
 import { canWorkFrom, completeJob, releaseJob } from "./jobs";
 import { worksOnTile } from "./worktypes";
 import { TICKS_PER_DAY, dateOf } from "../calendar";
+import { climateOf } from "./clima";
 import { DETAIL_CAP, DETAIL_HYSTERESIS, Stage } from "../people/life";
 import { People } from "../people/people";
 import {
@@ -41,7 +42,6 @@ import {
   N1_HANDS_PER_FRONT,
   N1_MAX_FRONTS,
   N1_JOB_SCAN,
-  N1_GATHER_MILLI,
   N1_SWAP_PERIOD,
   N1_SWAP_SLICES,
   N1_MIN_TIER_TICKS,
@@ -255,7 +255,7 @@ export class Crew {
     // 4. Recolección menuda de los que no están en un frente. Se reparte por pasada sin guardar restos: la cuenta
     // acumulada hasta esta pasada menos la de la anterior (con la misma cantidad de gente da el total exacto).
     const gatherers = Math.max(0, s.adults - busy);
-    const rate = N1_GATHER_MILLI[dateOf(tick).season] ?? 0;
+    const rate = climateOf(sim).n1GatherMilli[dateOf(tick).season] ?? 0; // según el clima del lugar (fase 4)
     if (gatherers > 0 && rate > 0) {
       const pass = Math.floor(tick / N1_WORK_PERIOD);
       const D = 1000 * (TICKS_PER_DAY / N1_WORK_PERIOD);

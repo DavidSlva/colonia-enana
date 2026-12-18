@@ -197,6 +197,8 @@ const COLUMNS: readonly (readonly [string, ArrCtor, number])[] = [
   ["stageSeen", Uint8Array, 1], // última etapa anunciada (255 = sin anunciar todavía)
 ];
 /** Columnas que no existían en el formato 1 de guardado. */
+/** Columnas que guarda serialize() (el estado vivo, src/core/vivo.ts, no las repite). */
+export const SAVED_COLUMNS: readonly string[] = COLUMNS.map((c) => c[0]);
 const FORMAT2_COLUMNS = new Set(["deathTick", "deathCause"]);
 /** Columnas que no existían en los formatos 1 y 2. */
 const FORMAT3_COLUMNS = new Set(["sex", "mother", "father", "gen", "pregUntil", "pregBy", "nextFertile", "mournUntil", "stageSeen"]);
@@ -298,7 +300,7 @@ export class People implements PeopleAPI {
   /** Padres y sexo del próximo recién nacido (los lee generate durante sim.spawn). */
   private pendingBirth: { mother: number; father: number; sex: number } | null = null;
   /** Sexo y edad del próximo recién llegado (los lee generate durante sim.spawn; ver newcomer). */
-  private pendingArrival: { sex: number; age: number } | null = null;
+  private pendingArrival: { sex: number; age: number; values?: readonly number[] } | null = null;
   /** Caché de lonelyAdults(): tick del cálculo y resultado (por tick exacto: una partida cargada da lo mismo). */
   private lonelyTick = -1;
   private lonelyN = 0;
@@ -312,7 +314,7 @@ export class People implements PeopleAPI {
   private firstTick = -1;
   private firstLen = -1;
 
-  /** Colono de cada persona (-1 = ninguno). Se reconstruye en cada pasada; no se guarda. */
+  /** Colono de cada persona (-1 = ninguno). Se reconstruye en cada pasada (va en el bloque "vivo"). */
   agentOf = new Int32Array(0);
   private cellHead: Int32Array;
   private cellNext = new Int32Array(0);
@@ -414,7 +416,9 @@ export class People implements PeopleAPI {
 
     // Valores: la cultura del clan más una desviación personal, y una convicción propia.
     const vb = p * NUM_VALUES;
-    for (let v = 0; v < NUM_VALUES; v++) this.value[vb + v] = clamp(this.culture[v] + r.int(31) - 15, -50, 50);
+    // Un recién llegado de un clan del mundo (fase 4) trae la cultura de su clan, no la de la colonia.
+    const base = this.pendingArrival?.values ?? this.culture;
+    for (let v = 0; v < NUM_VALUES; v++) this.value[vb + v] = clamp((base[v] ?? 0) + r.int(31) - 15, -50, 50);
     const own = r.int(NUM_VALUES);
     this.value[vb + own] = clamp(this.value[vb + own] + (r.int(2) ? 30 : -30), -50, 50);
 
@@ -678,6 +682,10 @@ export class People implements PeopleAPI {
   /** Estrés 0..100. */
   stressOf(id: number): number {
     return this.valid(id) ? idiv(this.stress[id], 100) : 0;
+  }
+
+  likesMaterial(id: number, name: string): boolean {
+    return this.valid(id) && name !== "" && MATERIALS[this.like[id * 4]].label.toLowerCase() === name.toLowerCase();
   }
 
   addThought(id: number, thought: string, otherId?: number): void {
@@ -1771,7 +1779,7 @@ export class People implements PeopleAPI {
    * que menos hay entre los adultos). Trae apellido propio y un nombre de pila que no lleva nadie vivo.
    * Azar del flujo "personas:llegadas". Devuelve el agente.
    */
-  newcomer(pos: number): number {
+  newcomer(pos: number, origin?: { surname: string; values?: readonly number[] }): number {
     const sim = this.sim;
     const ag = sim.agents;
     const r = sim.stream("personas:llegadas");
@@ -1791,10 +1799,12 @@ export class People implements PeopleAPI {
     else sex = r.int(2);
     const age = MIGRANT_AGE_MIN + r.int(MIGRANT_AGE_SPAN);
     const list = sex === Sex.Mujer ? NAMES_F : NAMES_M;
-    const surname = MIGRANT_SURNAMES[r.int(MIGRANT_SURNAMES.length)];
+    // Fase 4: con mundo, el apellido y la cultura son los de su clan de origen (world/index.ts, arrivalOrigin).
+    const drawn = MIGRANT_SURNAMES[r.int(MIGRANT_SURNAMES.length)];
+    const surname = origin?.surname || drawn;
     const name = uniqueName(list, r.int(list.length), surname, nameIndex(sim.names).full, this.livingFirstNames());
     const n0 = this.countN0();
-    this.pendingArrival = { sex, age };
+    this.pendingArrival = { sex, age, values: origin?.values };
     let a: number;
     try {
       a = sim.spawn(pos, n0 >= DETAIL_CAP ? Tier.Simple : Tier.Detailed, name);

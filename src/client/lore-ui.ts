@@ -51,8 +51,17 @@ export function familyHtml(c: PersonCard, m: PersonMsg, signed: (v: number) => s
   const row = (k: string, v: string) => rows.push(`<li><span class="fk">${k}</span><span class="fv">${v}</span></li>`);
   if (l) {
     const parents = [l.mother, l.father].filter((x): x is KinRef => !!x);
-    row("Padres", parents.length ? parents.map((p) => kinLink(p, m.kin)).join(" ") : `<span class="kin plain">${c.sex === "mujer" ? "Fundadora" : "Fundador"} del clan</span>`);
+    row(
+      "Padres",
+      parents.length
+        ? parents.map((p) => kinLink(p, m.kin)).join(" ")
+        : m.origin
+          ? `<span class="kin plain">${c.sex === "mujer" ? "Llegada" : "Llegado"} de afuera</span>`
+          : `<span class="kin plain">${c.sex === "mujer" ? "Fundadora" : "Fundador"} del clan</span>`,
+    );
   }
+  // MUNDO-03: el migrante dice de qué clan del mundo llegó (con su cultura); el enlace resalta el clan en el mapa.
+  if (m.origin) row("Origen", `<span class="kin plain">Llegó del clan ${esc(m.origin.name)}</span><button class="link" data-world-clan="${m.origin.clan}">🗺 Ver</button>`);
   const partners = c.relations.filter((r) => r.kind.startsWith("Pareja"));
   if (partners.length)
     row(

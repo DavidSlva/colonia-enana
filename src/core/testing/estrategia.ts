@@ -16,6 +16,9 @@ import { registerSystems, systemsState, tuning } from "../systems";
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { People } from "../people";
 import { DEATH_CAUSES } from "../people/people";
+import { faunaPlan } from "../systems/fauna";
+import type { SiteParams } from "../world/site";
+import { materialName } from "../materials";
 
 const ROOM = 12;
 /** Cuadrícula de salas posibles en el nivel −1 (esquinas), para un mapa de al menos 52×52. */
@@ -93,7 +96,8 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
     sim.apply({ type: "farm", x0: cx - 6, y0: cy - 6, x1: cx - 1, y1: cy - 5, z: 0 });
     ensureStair(sim, s);
     digRoom(sim, r[0], r[1]);
-    sim.apply({ type: "hunt_species", species: 0, level: 1 });
+    // La presa del lugar (fase 4): corzuelo en la montaña de siempre, lanudo en la tundra, saltarena en el desierto.
+    sim.apply({ type: "hunt_species", species: faunaPlan(sim.site, 0, m.d).grazer, level: 1 });
     return;
   }
   // Mantenimiento (derrumbes, crecidas): la escalera siempre, y cada 5 días se vuelven a marcar las salas.
@@ -165,9 +169,15 @@ export interface CenturyResult {
  * Una partida larga con TODOS los sistemas (personas, trabajos, fauna, fuego, eventos con director, tradición)
  * en el mapa de 64×64×4 con 10 colonos, jugada por la estrategia simple. Devuelve un resumen por década.
  */
-export function playCentury(seed: number, years = 100, onDecade?: (d: DecadeReport) => void, watch?: (sim: Sim) => void): CenturyResult {
+export function playCentury(
+  seed: number,
+  years = 100,
+  onDecade?: (d: DecadeReport) => void,
+  watch?: (sim: Sim) => void,
+  site?: SiteParams,
+): CenturyResult {
   const t0 = performance.now();
-  const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10 });
+  const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10, site });
   registerSystems(sim);
   watch?.(sim);
   const s = newStrategy();
@@ -216,4 +226,78 @@ export function playCentury(seed: number, years = 100, onDecade?: (d: DecadeRepo
     }
   }
   return { sim, years, decades, extinctAt, ms: performance.now() - t0 };
+}
+
+/** Resultado de unos años en un lugar (fase 4: comparar lugares con la misma estrategia). */
+export interface SiteRun {
+  sim: Sim;
+  /** Vivos al final, nacimientos y muertes por causa. */
+  alive: number;
+  births: number;
+  deaths: Record<string, number>;
+  /** Comida, piedra y mineral al final. */
+  food: number;
+  stone: number;
+  ore: number;
+  /** Comida guardada más baja vista al final de cada día de invierno (la estrechez del año). */
+  minWinterFood: number;
+  /** Comida al final de cada año. */
+  foodByYear: number[];
+  /** Casillas excavadas por material (nombre → cuenta). */
+  mined: Record<string, number>;
+  /** Año (con decimales) en que murió el último, o null. */
+  extinctAt: number | null;
+  ms: number;
+}
+
+/**
+ * Juega `years` años en un lugar con la estrategia simple (mapa de 64×64×4, 10 colonos, todos los sistemas), como
+ * playCentury, y resume comida, muertes y mineral. Lo usa la prueba que compara lugares (mapa-local.slow.test.ts).
+ */
+export function playSite(seed: number, site: SiteParams | undefined, years: number): SiteRun {
+  const t0 = performance.now();
+  const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10, site });
+  registerSystems(sim);
+  const s = newStrategy();
+  const days = years * (TICKS_PER_YEAR / TICKS_PER_DAY);
+  let minWinterFood = Infinity;
+  const foodByYear: number[] = [];
+  let extinctAt: number | null = null;
+  for (let d = 0; d < days; d++) {
+    strategyDay(sim, s);
+    for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
+    const inYear = sim.tick % TICKS_PER_YEAR;
+    if (inYear > (3 * TICKS_PER_YEAR) / 4 || inYear === 0) minWinterFood = Math.min(minWinterFood, Math.floor(sim.stock.food));
+    if (inYear === 0) foodByYear.push(Math.floor(sim.stock.food));
+    if (sim.agents.alive === 0) {
+      extinctAt = sim.tick / TICKS_PER_YEAR;
+      break;
+    }
+  }
+  const people = sim.people as People;
+  const deaths: Record<string, number> = {};
+  let births = 0;
+  for (let p = 0; p < people.count; p++) {
+    if (people.dead[p]) {
+      const c = DEATH_CAUSES[people.deathCause[p]] ?? "?";
+      deaths[c] = (deaths[c] ?? 0) + 1;
+    }
+    if (people.mother[p] > 0) births++;
+  }
+  const mined: Record<string, number> = {};
+  for (let k = 1; k < sim.mined.length; k++) if (sim.mined[k] > 0) mined[materialName(k) || `#${k}`] = sim.mined[k];
+  return {
+    sim,
+    alive: sim.agents.alive,
+    births,
+    deaths,
+    food: Math.floor(sim.stock.food),
+    stone: Math.floor(sim.stock.stone),
+    ore: Math.floor(sim.stock.ore),
+    minWinterFood: minWinterFood === Infinity ? 0 : minWinterFood,
+    foodByYear,
+    mined,
+    extinctAt,
+    ms: performance.now() - t0,
+  };
 }

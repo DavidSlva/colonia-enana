@@ -21,9 +21,16 @@ import {
   BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
   FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
-  type UICard, type GrowthInfo, type ChronicleLine,
+  type UICard, type GrowthInfo, type ChronicleLine, type WorldMsg, type ClanMembers,
 } from "../core/protocol";
 import { gravesOf, graveOf, deathEntries } from "./graves";
+import {
+  newWorldChoice, generateWorld, evaluateSite, siteAt, canSettle, worldOf, worldViewOf, evaluateCellOf, type World, type WorldView,
+} from "../core/world";
+import { surnameOf } from "../core/people/life";
+import { MATERIAL_DEFS } from "../core/materials";
+import { climateOf } from "../core/systems/clima";
+import { relacionLabel } from "../content/mundo";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -87,6 +94,7 @@ function start(s: Sim): void {
   s.events.length = 0;
   lastCardId = s.cards.reduce((m, c) => Math.max(m, c.id), 0);
   lifeCache = null;
+  lastMatsKey = "";
   autoPause = undefined;
   lastSummary = -Infinity;
   viewZ = Math.min(viewZ, s.map.d - 1);
@@ -95,6 +103,9 @@ function start(s: Sim): void {
   dirty = true;
   snapshot();
 }
+
+/** Nivel y versión del mapa de los últimos materiales enviados (MAPA-01). */
+let lastMatsKey = "";
 
 function levelCopy(z: number, src: Uint8Array): Uint8Array {
   const m = sim!.map;
@@ -156,6 +167,7 @@ function snapshot(): void {
     cards: withSummary ? sim.cards.map(uiCard) : undefined,
     events: drainEvents(),
     seed: sim.seed,
+    world: withSummary ? worldPick() : undefined,
     hungry: countHungry(),
     autoPause,
     fastForward: ff !== null,
@@ -166,9 +178,15 @@ function snapshot(): void {
     hearths: hearthsAt(z),
   };
   autoPause = undefined;
+  // MAPA-01: materiales del nivel visible, solo si cambió el nivel o el mapa (una copia de w·h bytes).
+  const matsKey = `${z}|${m.version}`;
+  if (matsKey !== lastMatsKey) {
+    lastMatsKey = matsKey;
+    snap.mats = levelCopy(z, m.mats);
+  }
   post(snap, [
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
-    snap.fauna!.buffer, snap.hearths!.buffer,
+    snap.fauna!.buffer, snap.hearths!.buffer, ...(snap.mats ? [snap.mats.buffer] : []),
   ]);
   dirty = false;
   lastSnap = performance.now();
@@ -297,11 +315,38 @@ function drainEvents(): GameEvent[] {
 scope.onmessage = (e: MessageEvent<ToSim>) => {
   const msg = e.data;
   switch (msg.type) {
-    case "new":
+    case "new": {
       viewZ = 0;
       paused = true;
-      start(new Sim({ w: 128, h: 128, d: 10, colonists: 7, seed: msg.seed >>> 0 }));
+      // MUNDO-01: el lugar elegido en la pantalla del mundo. El mundo se instala solo desde sim.site.worldSeed.
+      const pick = msg.world;
+      let site;
+      if (pick && Number.isInteger(pick.x) && Number.isInteger(pick.y)) {
+        const w = choice && choice.seed === pick.seed >>> 0 ? choice : generateWorld(pick.seed >>> 0);
+        if (canSettle(w, pick.x, pick.y)) site = siteAt(w, pick.x, pick.y);
+      }
+      choice = null;
+      start(new Sim({ w: 128, h: 128, d: 10, colonists: FOUNDERS, seed: msg.seed >>> 0, site }));
       break;
+    }
+    case "world": {
+      // Pantalla de elegir lugar: el mundo se genera aquí (15–30 ms) y viaja como vista compacta.
+      const c = newWorldChoice(msg.seed >>> 0);
+      choice = c.world;
+      postWorld({
+        type: "world",
+        purpose: "choose",
+        view: c.view,
+        suggestions: c.suggestions.map((g) => ({ ...g, eval: evaluateSite(c.world, g.x, g.y) })),
+      });
+      break;
+    }
+    case "site": {
+      const w: World | undefined = choice ?? (sim ? worldOf(sim)?.world : undefined);
+      if (!w || !Number.isInteger(msg.x) || !Number.isInteger(msg.y) || msg.x < 0 || msg.y < 0 || msg.x >= w.w || msg.y >= w.h) break;
+      post({ type: "site", eval: evaluateSite(w, msg.x, msg.y) });
+      break;
+    }
     case "load":
       try {
         const loaded = loadSim(msg.data);
@@ -360,6 +405,15 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       else if (msg.what === "tradition") post({ type: "tradition", ...traditionView(sim) });
       else if (msg.what === "pantheon") post({ type: "pantheon", ...pantheonView(sim) });
       else if (msg.what === "graves") post({ type: "graves", list: gravesOf(sim) });
+      else if (msg.what === "world") {
+        const mod = worldOf(sim);
+        if (!mod) post({ type: "world", purpose: "game", view: null, suggestions: [] });
+        else
+          postWorld({
+            type: "world", purpose: "game", view: worldViewOf(sim), suggestions: [], colony: evaluateCellOf(sim, mod.x, mod.y),
+            members: clanMembers(), tick: sim.tick,
+          });
+      }
       else if (msg.what === "grave") {
         const g = graveOf(sim, msg.person);
         if (g) post(g);
@@ -551,7 +605,19 @@ function slowInfo(): SlowInfo {
     unreachable: unreachableList(),
     stone: stoneInfo(),
     ...lifeInfo(),
+    mined: minedList(),
+    climate: climateOf(s).label,
+    place: s.site.placeName,
   };
+}
+
+/** MAPA-03: lo excavado por material. */
+function minedList(): NonNullable<SlowInfo["mined"]> {
+  const out: NonNullable<SlowInfo["mined"]> = [];
+  const m = sim!.mined;
+  for (let k = 1; k < m.length && k < MATERIAL_DEFS.length; k++)
+    if (m[k] > 0 && MATERIAL_DEFS[k].name) out.push({ name: MATERIAL_DEFS[k].name, kind: MATERIAL_DEFS[k].kind, n: m[k] });
+  return out.sort((a, b) => b.n - a.n);
 }
 
 /** Invierno y crecimiento: se recalculan como mucho cada 50 ticks (growthStatus recorre el mapa). */
@@ -770,7 +836,10 @@ function sendPerson(): void {
   const person = sim.agents.nameId[agent];
   const stories = storiesOf(sim, person);
   const belief = dead ? null : beliefOf(sim, person);
-  post({ type: "person", agent, card, priorities: priorities(agent), drafted: drafted(agent), task: taskOf(agent), dead, stories, belief, kin: kinAgents(card) });
+  post({
+    type: "person", agent, card, priorities: priorities(agent), drafted: drafted(agent), task: taskOf(agent), dead, stories, belief,
+    kin: kinAgents(card), origin: originOf(person),
+  });
 }
 
 /** Colono de cada pariente de la ficha (padres, hijos y pareja), para abrir su ficha con un toque. */
@@ -811,9 +880,69 @@ function birthEntries(): { tick: number; text: string; importance: number; names
   return out;
 }
 
+// --- Mundo (fase 4: MUNDO-01/02/03) ---
+
+/** Colonos con que empieza cada partida (los primeros FOUNDERS nombres son los fundadores). */
+const FOUNDERS = 7;
+/** Mundo de la pantalla de elegir lugar (antes de fundar). */
+let choice: World | null = null;
+
+function postWorld(m: WorldMsg): void {
+  const v: WorldView | null = m.view;
+  post(m, v ? [v.biome.buffer, v.elevation.buffer, v.water.buffer, v.region.buffer, v.river.buffer] : []);
+}
+
+/** Lugar del mundo de la partida, para "Otra colonia en esta montaña" (null sin mundo). */
+function worldPick(): Snapshot["world"] {
+  const st = sim!.site;
+  if (st.worldSeed === undefined || st.worldX < 0 || st.worldY < 0) return null;
+  return { seed: st.worldSeed, x: st.worldX, y: st.worldY, place: st.placeName ?? "" };
+}
+
+/**
+ * Clan de origen de una persona: llegó de afuera (no es fundadora ni nació en la colonia) y lleva el apellido de un
+ * clan del mundo (People.newcomer le da el apellido de su clan). Null si no.
+ */
+function originOf(person: number): { clan: number; name: string } | null {
+  const s = sim!;
+  const mod = worldOf(s);
+  const p = s.people;
+  if (!mod || !(p instanceof People) || person < FOUNDERS || person >= p.count) return null;
+  if (p.mother[person] > 0 || p.father[person] > 0) return null;
+  const sur = surnameOf(s.names[person] ?? "");
+  const c = mod.world.clans.find((k) => k.name === sur);
+  return c ? { clan: c.id, name: c.name } : null;
+}
+
+/** Colonos vivos que llegaron de cada clan. */
+function clanMembers(): ClanMembers {
+  const s = sim!;
+  const a = s.agents;
+  const out: ClanMembers = {};
+  for (let i = 0; i < a.count; i++) {
+    if (a.tier[i] === 0 || a.activity[i] === Activity.Dead) continue;
+    const o = originOf(a.nameId[i]);
+    if (o) (out[o.clan] ??= []).push(s.names[a.nameId[i]]);
+  }
+  return out;
+}
+
+/** Clan de una carta de visita (MUNDO-03): por la visita que la mandó o, si ya se respondió, por el título. */
+function cardClan(c: EventCard): UICard["clan"] {
+  if (!c.source?.startsWith("mundo:")) return undefined;
+  const mod = worldOf(sim!);
+  if (!mod) return undefined;
+  const v = mod.visitors.find((k) => k.card === c.id);
+  const clan = v ? mod.world.clans[v.c] : mod.world.clans.find((k) => c.title.endsWith(`clan ${k.name}`));
+  if (!clan) return undefined;
+  return { id: clan.id, name: clan.name, relation: relacionLabel(mod.relation[clan.id]), distance: mod.distance(clan), region: mod.regionName(clan.x, clan.y) };
+}
+
 /** Carta para la pantalla: con el espíritu al que se atribuye el hecho (F3-TRAD-04), si el evento fue una señal. */
 function uiCard(c: EventCard): UICard {
   const out: UICard = { ...c, options: c.options.slice() };
+  const clan = cardClan(c);
+  if (clan) out.clan = clan;
   const l = c.source ? loreOf(sim!) : undefined;
   if (l) {
     const sp =

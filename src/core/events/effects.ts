@@ -20,6 +20,8 @@ import { fillText } from "./text";
 import { MAX_DYN_THOUGHTS, type Injury } from "./state";
 import { woundInflicted } from "./heridas";
 import * as fx from "./mapfx";
+import { arrivalOrigin } from "../world";
+import { MIGRANTE_DE } from "../../content/mundo";
 
 export interface EffectRun {
   actors: number[];
@@ -177,12 +179,16 @@ export function applyEffect(ctx: EventsCtx, e: Efecto, run: EffectRun): void {
       const n =
         e.tipo === "llegaColono" ? e.cantidad : Math.max(1, Math.min(e.max, m.get("sin_pareja"), Math.max(1, m.get("lugar_libre"))));
       const spots = sim.freeSpotsNear(sim.map.w >> 1, 1, 0, n);
+      // Fase 4: con mundo, vienen todos de un clan real (apellido y cultura); sin mundo, apellidos de siempre.
+      const origin = spots.length && ctx.people ? arrivalOrigin(sim, spots.length) : null;
       for (const pos of spots) {
-        if (ctx.people) ctx.people.newcomer(pos);
+        if (ctx.people) ctx.people.newcomer(pos, origin ?? undefined);
         else sim.spawn(pos);
-        sim.say(`${sim.names[sim.names.length - 1]} se une a la colonia.`);
+        const name = sim.names[sim.names.length - 1];
+        sim.say(origin ? MIGRANTE_DE(name, origin.clan) : `${name} se une a la colonia.`);
       }
       run.vars.cantidad = String(spots.length);
+      if (origin) run.vars.clan = origin.clan;
       ctx.metrics.refresh(true);
       break;
     }

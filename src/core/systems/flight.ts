@@ -7,8 +7,8 @@
  * hacia allá. Anota de dónde salió; cuando la crisis termina, si está quieto, sin trabajo y sin
  * reclutar, vuelve a ese punto. Una sola huida por crisis.
  *
- * El punto de partida no se guarda en la partida: si se carga a mitad de una huida, el enano se queda
- * donde está y retoma su rutina al terminar la crisis (el asignador le da trabajo).
+ * El punto de partida va en el bloque "vivo" (src/core/vivo.ts): cargar a mitad de una huida no la cambia. En una
+ * partida sin ese bloque, el enano se queda donde está y retoma su rutina al terminar la crisis.
  *
  * Recorre los colonos en orden de id; sin azar (determinista).
  */

@@ -4,21 +4,28 @@
  * Formato (little-endian), versión SAVE_VERSION:
  *   u32 magia "CENA" · u32 versión · u32 w · u32 h · u32 d · f64 semilla · f64 tick · u32 versión del mapa
  *   f64 piedra · f64 mineral · f64 comida
- *   u8[w*h*d] casillas · u8[w*h*d] marcas
+ *   u8[w*h*d] casillas · u8[w*h*d] marcas · u8[w*h*d] materiales (v4, fase 4: GameMap.mats)
  *   u32 count · u32 alive · por colono: u8 tier, u8 actividad, i32 pos, u8 hambre, u8 cansancio, u16 progreso, i32 nombre
  *   u32 bytes + JSON UTF-8 { names, log, rngs: [nombre, [4 × u32]][], commandLog, cards, nextCardId, blobs: { módulo: base64 } }
  *   (v3: cartas pendientes y el contador de ids de carta; bloque "eventos" del director y los encargos)
  *   (estado exacto de cada flujo de azar, registro de órdenes y bloques de módulos de sim.saveHooks)
  *
- * Los trabajos (`job`) no se guardan: son índices en tablas internas de los sistemas, que se
- * reconstruyen al cargar. Al restaurar, todos los colonos vivos quedan sin trabajo y en reposo.
+ * Los trabajos (`job`), caminos, esperas y demás estado de los sistemas van en el bloque "vivo" (src/core/vivo.ts,
+ * decisión "Guardar a mitad y seguir = no guardar"): al cargar se restauran tal cual y la partida sigue igual que si
+ * no se hubiera guardado. Una partida sin ese bloque (anterior) se carga como antes: los colonos vivos quedan sin
+ * trabajo y en reposo.
  *
- * Si cambia el formato, sube SAVE_VERSION: las partidas de otra versión se rechazan.
+ * Si cambia el formato, sube SAVE_VERSION. Se leen también las de MIN_SAVE_VERSION en adelante: una partida v3 no
+ * tiene materiales (se rehacen con el mapa original de su semilla, DEFAULT_SITE) ni bloque "sitio" (DEFAULT_SITE).
  */
 import { Sim } from "./sim";
 import { Activity, Agents } from "./agents";
+import { generateMap } from "./worldgen";
+import { SITE_BLOB, decodeSiteBlob } from "./lugar";
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
+/** La versión más vieja que todavía se puede leer. */
+export const MIN_SAVE_VERSION = 3;
 
 /** Mensaje para el jugador cuando una partida no se puede leer (REV-P2: nada de "Unterminated string in JSON…"). */
 export const DAMAGED_SAVE = "El archivo está dañado o incompleto.";
@@ -64,7 +71,7 @@ export function saveSim(sim: Sim): ArrayBuffer {
   const json = new TextEncoder().encode(
     JSON.stringify({ names: sim.names, log: sim.log, rngs: [...sim.rngs].map(([k, r]) => [k, r.getState()]), commandLog: sim.commandLog, cards: sim.cards, nextCardId: sim.nextCardId, blobs })
   );
-  const total = HEADER_BYTES + m.size * 2 + 8 + a.count * AGENT_BYTES + 4 + json.length;
+  const total = HEADER_BYTES + m.size * 3 + 8 + a.count * AGENT_BYTES + 4 + json.length;
   const buf = new ArrayBuffer(total);
   const dv = new DataView(buf);
   const u8 = new Uint8Array(buf);
@@ -86,6 +93,8 @@ export function saveSim(sim: Sim): ArrayBuffer {
   u8.set(m.tiles, o);
   o += m.size;
   u8.set(m.marks, o);
+  o += m.size;
+  u8.set(m.mats, o);
   o += m.size;
   u32(a.count);
   u32(a.alive);
@@ -110,7 +119,7 @@ export function readHeader(buf: ArrayBuffer): SaveHeader {
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== MAGIC) throw new LoadError("El archivo no es una partida de Colonia Enana.");
   const version = dv.getUint32(4, true);
-  if (version !== SAVE_VERSION) throw new LoadError(`La partida es de otra versión del juego (${version}); esta usa la ${SAVE_VERSION}.`);
+  if (version < MIN_SAVE_VERSION || version > SAVE_VERSION) throw new LoadError(`La partida es de otra versión del juego (${version}); esta usa la ${SAVE_VERSION}.`);
   return {
     version,
     w: dv.getUint32(8, true),
@@ -145,11 +154,17 @@ function readSim(buf: ArrayBuffer): Sim {
   const ore = dv.getFloat64(o + 8, true);
   const food = dv.getFloat64(o + 16, true);
   o += 24;
-  if (buf.byteLength < o + size * 2 + 8) throw new LoadError(DAMAGED_SAVE);
+  const layers = hd.version >= 4 ? 3 : 2;
+  if (buf.byteLength < o + size * layers + 8) throw new LoadError(DAMAGED_SAVE);
   const tiles = u8.subarray(o, o + size);
   o += size;
   const marks = u8.subarray(o, o + size);
   o += size;
+  let mats: Uint8Array;
+  if (layers === 3) {
+    mats = u8.subarray(o, o + size);
+    o += size;
+  } else mats = generateMap(hd.w, hd.h, hd.d, hd.seed).mats; // v3: la piedra del mapa original de la semilla
   const count = dv.getUint32(o, true);
   const alive = dv.getUint32(o + 4, true);
   o += 8;
@@ -159,7 +174,7 @@ function readSim(buf: ArrayBuffer): Sim {
     const tier = dv.getUint8(o);
     let act = dv.getUint8(o + 1);
     agents.tier[i] = tier;
-    // Sin trabajo tras cargar: quien caminaba o trabajaba vuelve a reposo.
+    // Sin trabajo tras cargar (partidas sin bloque "vivo"; con él, vivo.ts restaura trabajo, actividad y progreso).
     if (act === Activity.Walking || act === Activity.Working) act = Activity.Idle;
     agents.activity[i] = act;
     agents.pos[i] = dv.getInt32(o + 2, true);
@@ -184,8 +199,16 @@ function readSim(buf: ArrayBuffer): Sim {
     blobs?: Record<string, string>;
   };
 
+  // El lugar (fase 4) se lee antes de crear la Sim: lo necesita el constructor. Sin bloque: DEFAULT_SITE.
+  const siteB64 = blobs?.[SITE_BLOB];
+  const place = siteB64 ? decodeSiteBlob(fromBase64(siteB64)) : undefined;
+  if (blobs) delete blobs[SITE_BLOB];
+
   const sim = new Sim({
-    restore: { w: hd.w, h: hd.h, d: hd.d, seed: hd.seed, tick: hd.tick, mapVersion, tiles, marks, agents, names, log, rngs, stock: { stone, ore, food } },
+    restore: {
+      w: hd.w, h: hd.h, d: hd.d, seed: hd.seed, tick: hd.tick, mapVersion, tiles, marks, mats, agents, names, log, rngs,
+      stock: { stone, ore, food }, site: place?.site, mined: place?.mined,
+    },
   });
 
   sim.commandLog = commandLog ?? [];

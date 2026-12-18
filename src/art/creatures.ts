@@ -51,6 +51,38 @@ const CREATURES: readonly CreatureDef[] = [
     ],
     colors: { P: c("#d8d0e0"), p: c("#a8a0b8"), L: c("#7a7088"), e: EYE_WILD },
   },
+  // lanudo (fase 4, tundra y montaña): cuerpo de lana grande y claro, cabeza oscura con cuernos
+  {
+    frames: [
+      ["..........", "........hh", ".WWWWWW.HH", "WWWWWWWWHe", "WWWWWWWWHH", "WWWWWWWW..", "wwwwwwww..", ".L.L..L.L.", ".L.L..L.L.", ".........."],
+      ["..........", "........hh", ".WWWWWW.HH", "WWWWWWWWHe", "WWWWWWWWHH", "WWWWWWWW..", "wwwwwwww..", "..L.L.L.L.", ".L..L..L..", ".........."],
+    ],
+    colors: { W: c("#d6c6a6"), w: c("#a08c6c"), H: c("#5a4a3a"), h: c("#efe4cf"), L: c("#3e3228"), e: EYE },
+  },
+  // saltarena (fase 4, desierto): chico, orejas largas y patas de atrás largas
+  {
+    frames: [
+      ["..........", "..........", ".......EE.", ".......EE.", "......HHHe", "..BBBBBHH.", ".BBBBBBB..", "..bbbbb...", "..L...LL..", ".L....L.L."],
+      ["..........", ".......EE.", ".......EE.", "......HHHe", "..BBBBBHH.", ".BBBBBBB..", "..bbbbb...", "...L..L...", "..L....L..", ".........."],
+    ],
+    colors: { B: c("#d9b26a"), b: c("#f0dcb0"), H: c("#d9b26a"), E: c("#b0804a"), L: c("#8a6a3a"), e: EYE },
+  },
+  // ojoverde (fase 4, selva y pantano): fiera manchada y baja, dientes claros y ojos rojos
+  {
+    frames: [
+      ["..........", "..........", "........HH", "SBSBBSBBHe", "BBBSBBBBTT", "BSBBBSBB..", "b.L.L.L.L.", "..L.L.L.L.", "..........", ".........."],
+      ["..........", "..........", "........HH", "SBSBBSBBHe", "BBBSBBBBTT", "BSBBBSBB..", "b..L.L.LL.", ".L...L...L", "..........", ".........."],
+    ],
+    colors: { B: c("#6f7f3c"), S: c("#343c1c"), H: c("#6f7f3c"), T: c("#f2e3c6"), b: c("#4a5428"), L: c("#2e3418"), e: EYE_WILD },
+  },
+  // trotahongo (fase 4, cavernas): pálido y ciego, con un sombrero de hongo en el lomo
+  {
+    frames: [
+      ["..........", "..........", "...CCCCC..", "..CcCCcCC.", "..PPPPPPPP", ".PPPPPPPPS", ".pppppppp.", "..L.L.L.L.", "..L.L.L.L.", ".........."],
+      ["..........", "..........", "...CCCCC..", "..CcCCcCC.", "..PPPPPPPP", ".PPPPPPPPS", ".pppppppp.", ".L.L..L.L.", ".L..L..L..", ".........."],
+    ],
+    colors: { C: c("#b85a3a"), c: c("#f0e0d0"), P: c("#d8c8b8"), p: c("#a89888"), S: c("#e8b0a0"), L: c("#6a5a50") },
+  },
 ];
 
 export const CREATURE_KINDS = CREATURES.length;

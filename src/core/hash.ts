@@ -19,6 +19,7 @@ export function stateHash(sim: Sim): number {
   mix(sim.tick);
   arr(sim.map.tiles);
   arr(sim.map.marks);
+  arr(sim.map.mats);
   const ag = sim.agents;
   mix(ag.count);
   mix(ag.alive);

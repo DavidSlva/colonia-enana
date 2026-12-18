@@ -552,3 +552,48 @@ Tareas de `docs/revisiones/fase-3-jugabilidad.md` (revisión de jugabilidad del 
 - Después de algunas cartas, la pausa automática deja el juego en 1× y no vuelve a 4× (`autoPause.slowDown` en `src/main.ts`). Al cerrar la carta, ofrecer "Seguir a 4×" o recordar la velocidad anterior.
 - **CA:** a 4×, después de "Algo para Mibo" y "Entendido", el juego sigue a 4×.
 - ✅ **Hecho (2026-12-18).** Si una carta baja la velocidad a 1×, la pantalla recuerda la velocidad anterior y vuelve a ella al cerrar la carta (o a los 8 s, si no se abrió ninguna carta), con un aviso "Sigue a 4x". Si el jugador cambia la velocidad o pausa mientras tanto, no se restaura.
+
+## Fase 4: mundo
+
+### MUNDO-01 · Pantalla de elegir lugar · P0 · M
+- Antes de la partida nueva: mapa del mundo (`newWorldChoice(seed)` en `src/core/world`: `view.biome`, `view.elevation`, `view.water`, `view.river`, nombres de regiones, ríos y clanes) a pantalla completa en vertical (40 × 56 celdas, ≈ 9 px). Tres botones grandes con las sugerencias ("Lugar tranquilo", "Riqueza en la roca", "Desafío") y tocar cualquier celda. Al elegir, una hoja de abajo con `evaluateSite(world, x, y)`: título, una línea de resumen, fila de 6 íconos con 0..3 puntos y hasta 3 ventajas y 3 riesgos; botón "Fundar aquí" (deshabilitado con `reason` si `canSettle` es falso). Fundar crea la `Sim` con `site: siteAt(world, x, y)`; el mundo se instala solo desde `sim.site.worldSeed`.
+- **CA:** en 384×832, de abrir el juego a fundar en menos de 3 toques usando una sugerencia; ningún texto de la hoja pasa de 2 líneas; los colores del bioma se distinguen también en gris (patrón por bioma).
+- ✅ **Hecho (2026-12-18).** Pantalla `#world-screen` (`src/client/world-ui.ts`, `src/art/world.ts`): el worker genera el mundo (`ToSim` "world" → `WorldMsg` con la vista compacta transferida y las 3 sugerencias ya evaluadas) y evalúa cualquier celda ("site"). Mapa a escala entera de píxeles del teléfono, una tesela de 8×8 con forma propia por bioma (pinos, matas en V, rayas de nieve, dunas, juncos, picos nevados, copas redondas, olas) y tres bandas de brillo por altura; costa clara, ríos como árbol de cauces, nombres de 12 px con contorno, clanes como casa (en paz) o torre (belicoso). La primera sugerencia viene elegida: abrir el juego → "Fundar aquí" es **un toque**. Tocar o deslizar el dedo mueve la selección; tocar un aspecto explica su nivel. "🎲 Otro mundo" da otra semilla; Menú → Nueva partida abre esta pantalla con "‹" para volver (la partida se borra solo al fundar). Fin de capítulo: "Otra colonia en esta montaña" repite semilla y celda (`Snapshot.world`); "Otra montaña" abre el mismo mundo para elegir otro lugar. Comprobado con Playwright (Pixel 7, 384×832, 832×384): sin objetivos < 44 px ni textos < 12 px; `scripts/revision-ui.mjs` mide la pantalla del mundo y, tras fundar, la del juego. Pruebas: `src/art/world.test.ts` (formas distintas en gris) y `src/client/world-ui.test.ts`.
+
+### MUNDO-02 · Mapa del mundo durante la partida · P1 · S
+- Un botón "Mundo" abre `worldViewOf(sim)`: la colonia marcada, los clanes con su relación (`relationLabel`) y los visitantes acampados. Tocar un clan: ficha corta con población, valores (`values`), espíritu, distancia, migrantes y tratos.
+- **CA:** se entiende de dónde vino cada migrante (su clan se resalta al abrir su ficha).
+- ✅ **Hecho (2026-12-18).** Menú → 🗺 Mundo (pausa mientras está abierto): el mapa con la colonia (puerta con bandera y anillo), tienda si hay visitantes, clanes con el techo del color de su relación; abajo, la colonia, las visitas ("se van en N días") y los clanes por distancia con relación en signo y palabra (♥ + ≈ − ✕) y cuántos vinieron de cada uno. Tocar un clan (en el mapa o la lista) abre su ficha: relación, población por cohortes, camino, tierra, migrantes con nombres, tratos, cultura y espíritu.
+
+### MUNDO-03 · Visitantes y migrantes legibles · P2 · S
+- Las cartas `source` "mundo:comerciantes" y "mundo:viajeros" usan el ícono de caravana; "¿Por qué?" muestra `cause`. La ficha de un migrante dice "Llegó del clan X" (apellido del clan; la cultura es la de su clan).
+- **CA:** en 2 años de la semilla 31 se ven al menos 3 visitas y cada una explica de dónde viene.
+- ✅ **Hecho (2026-12-18).** Las cartas `mundo:comerciantes` (🐂) y `mundo:viajeros` (🎒) llevan una línea "Del clan X, de su región · a N días · trato: …" con "🗺 Ver en el mapa" (`UICard.clan`, armado en el worker). La ficha de un migrante (`PersonMsg.origin`: sin padres, no fundador y con el apellido de un clan del mundo) dice en Familia "Origen: Llegó del clan X" con "🗺 Ver", que abre el mapa con su clan resaltado. Semilla 31, primera sugerencia, 2 años: 5 visitas, cada una con su causa (script de verificación, no queda como prueba porque vive en `src/core`). Falta verlo en pantalla con una visita real (tarda una estación de juego).
+
+## Fase 4: mapa local
+
+Tareas de interfaz que salen de "Mapa local según el lugar" (`docs/decisiones.md`). El núcleo ya genera y guarda un material por casilla (`GameMap.mats`, `src/core/materials.ts`), el clima del lugar (`src/core/systems/clima.ts`) y la fauna del lugar; falta mostrarlo.
+
+### MAPA-01 · Materiales en la foto y en el dibujo · P1 · M
+- `src/client/worker.ts` debe mandar `mats` del nivel visible en la foto (como `tiles`; agregar el campo opcional a `Snapshot` en `src/core/protocol.ts`), y `src/client/render.ts` debe pintar con `paintMaterialTile(kind, mask, variant, size, pal, mat)` (`src/art/materials.ts`), cacheando por (tipo, material). Los árboles y matorrales son `Tile.Soil` en la superficie con material árbol o matorral: se dibujan como césped con copa.
+- **CA:** en 384 px, un mapa de tundra ígnea se ve con nieve y roca oscura (basalto), uno de desierto con arena y arenisca rojiza; las paredes se siguen leyendo como paredes (misma forma, solo cambia el tono). El costo de dibujo no sube más de 10 % en `bench.html`.
+- ✅ **Hecho (2026-12-18).** `Snapshot.mats` (solo cuando cambia el nivel o `map.version`; se transfiere) y `Renderer.bakeTile` pinta con `paintMaterialTile`, cacheado por (tipo, máscara, variante, material); el color plano del zoom lejano se mezcla con el tinte. Falta medir el costo en `bench.html` en el teléfono.
+
+### MAPA-02 · Qué es esta casilla · P1 · S
+- Al tocar una casilla, la ficha dice el material ("Granito: piedra moteada y durísima. Cuesta, pero no se cae.", `MATERIAL_DEFS[m].desc`) y cuánto tarda excavarla comparado con la piedra común ("lenta", "rápida"). Un árbol dice "Árbol: talarlo da leña"; la hulla, que da fuego y no mineral. Las tareas ya dicen "Excavando granito" y "Talando un árbol" (`currentTaskLabel`).
+- **CA:** tocar una pared de diorita y una de arenisca muestra dos frases distintas con su dureza.
+- ✅ **Hecho en parte (2026-12-18).** Con la herramienta Elegir y nada seleccionado, tocar una casilla muestra un aviso con el material, su frase (`MATERIAL_DEFS[m].desc`) y si se pica rápido o lento. Falta una tarjeta propia en vez del aviso.
+
+### MAPA-03 · El almacén cuenta la piedra y el mineral por tipo · P2 · S
+- `sim.mined` (casillas excavadas por material) se puede mostrar en el almacén: "Mineral: 12 (cobre 7, plata 3, cuarzo ahumado 2)". Va en la foto lenta.
+- **CA:** después de excavar una veta de cobre, el almacén lo nombra.
+- ✅ **Hecho (2026-12-18).** `SlowInfo.mined`; el almacén muestra "Excavado hasta ahora" por grupo (piedra, mineral y gemas, para el fuego, tierra) con los 4 materiales principales.
+
+### MAPA-04 · Clima del lugar visible · P2 · S
+- La pantalla de la colonia muestra el clima del lugar (`climateFor(site).label`: "frío: otoño helado e invierno largo", "cálido, sin invierno", "sequía en verano"). La cuenta del invierno ("Se acerca el invierno") ya usa el clima; la pista del invierno debe decir "aquí el otoño también hiela" en la tundra y no hablar de helada en la selva.
+- **CA:** en una partida de selva no aparece ningún texto de helada; en la tundra, el primer día del otoño hay una línea en el registro y una pista.
+- ✅ **Hecho en parte (2026-12-18).** El almacén muestra el lugar y su clima (`SlowInfo.place`, `climateOf(sim).label`) y la llegada dice "Llegada a {región}". Falta revisar los textos de la pista del invierno por bioma.
+
+### MAPA-05 · Cavernas y acuífero a la vista · P2 · M
+- Los estratos de cavernas y el acuífero solo se descubren excavando. Al llegar a un nivel con cavernas (primer hueco abierto en la roca), carta "Una caverna" que explique setas, trotahongos y tragaluces; el agua del acuífero, una pista "La roca está empapada: rodéala o baja por otro lado".
+- **CA:** la primera vez que se abre una caverna sale una carta con qué hay y qué cuidar; el nivel del acuífero tiene una pista que no se repite.

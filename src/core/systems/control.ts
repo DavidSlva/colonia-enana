@@ -8,6 +8,7 @@
  */
 import { Activity, Tier } from "../agents";
 import { Mark, TILE_INFO } from "../map";
+import { MATERIAL_DEFS } from "../materials";
 import type { Sim, Command } from "../sim";
 import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
@@ -254,6 +255,12 @@ export function taskLabel(sim: Sim, st: SystemsState, a: number): string {
     if (custom) return custom.label(act === Activity.Working);
     const name = TILE_INFO[sim.map.tiles[st.jobs.target[id]]].name;
     const stair = st.jobs.kind[id] === Mark.Stair;
+    if (act === Activity.Working && !stair) {
+      // Fase 4: dice qué piedra o qué planta (materials.ts).
+      const md = MATERIAL_DEFS[sim.map.mats[st.jobs.target[id]]];
+      if (md?.kind === "planta") return md.name === "árbol" ? "Talando un árbol" : `Cortando ${md.name}`;
+      if (md && md.kind !== "ninguno" && md.kind !== "comida" && md.kind !== "cubierta") return `Excavando ${md.name}`;
+    }
     if (act === Activity.Working) return stair ? "Tallando escalera" : `Excavando ${name}`;
     return `Caminando hacia ${stair ? "la escalera" : (NOUN[name] ?? name)}`;
   }
@@ -270,7 +277,7 @@ export function taskLabel(sim: Sim, st: SystemsState, a: number): string {
  * Formato de serializeSystems (little-endian), versión SYSTEMS_SAVE_VERSION:
  *   u32 magia "SIST" · u16 versión · u16 nSkills · u32 count
  *   por colono (count): i32 prioName · u8 reclutado · u8[nSkills] prioridades
- * Los reclamos de trabajos, caminos y esperas no se guardan: se reconstruyen solos.
+ * Los reclamos de trabajos, caminos y esperas van en el bloque "vivo" (src/core/vivo.ts, systems/vivo.ts).
  * Si al cargar hay más oficios que en la partida, los nuevos quedan en DEFAULT_PRIORITY.
  */
 export const SYSTEMS_SAVE_VERSION = 1;

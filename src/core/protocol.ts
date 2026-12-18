@@ -6,6 +6,7 @@ import type { AutoPauseSettings } from "./autopause";
 import type { GoalView } from "./events/goals";
 import type { StoryView, SpiritView } from "./lore";
 import type { WinterOutlook } from "./systems/seasons";
+import type { WorldView, SiteEval, SiteSuggestion } from "./world";
 
 /** Ticks por segundo a velocidad 1x. */
 export const BASE_TPS = 10;
@@ -17,7 +18,15 @@ export type PlayerCommand = Extract<
 >;
 
 export type ToSim =
-  | { type: "new"; seed: number }
+  /**
+   * Partida nueva. `world`: el lugar elegido en la pantalla del mundo (MUNDO-01): semilla del mundo y celda.
+   * Sin `world`, la montaña templada de siempre (DEFAULT_SITE).
+   */
+  | { type: "new"; seed: number; world?: WorldPick }
+  /** Pantalla de elegir lugar (MUNDO-01): genera el mundo de esa semilla y responde "world" (purpose "choose"). */
+  | { type: "world"; seed: number }
+  /** Evaluación de una celda del mundo en pantalla (el de elegir lugar o el de la partida): responde "site". */
+  | { type: "site"; x: number; y: number }
   /** Carga una partida. `tag` vuelve en "loaded" o "error" ("boot" al arrancar, "import" al importar). */
   | { type: "load"; data: ArrayBuffer; tag?: string }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
@@ -31,6 +40,8 @@ export type ToSim =
    * (responde "chronicle", "hitos", "tradition" o "pantheon").
    */
   | { type: "query"; what: "chronicle" | "hitos" | "tradition" | "pantheon" | "graves" }
+  /** Mapa del mundo durante la partida (MUNDO-02): responde "world" (purpose "game"), o "world" con view null sin mundo. */
+  | { type: "query"; what: "world" }
   /** Lápida de un difunto (REV3-03): responde "grave". */
   | { type: "query"; what: "grave"; person: number }
   | { type: "view"; z: number }
@@ -42,6 +53,37 @@ export type ToSim =
   | { type: "autopause"; settings: AutoPauseSettings }
   /** Abre (agent) o cierra (null) la ficha de un colono: el worker responde con "person" ~2 veces por segundo. */
   | { type: "inspect"; agent: number | null };
+
+/** Lugar elegido en el mundo: semilla del mundo y celda. */
+export interface WorldPick {
+  seed: number;
+  x: number;
+  y: number;
+}
+
+/** Datos de un clan que solo tiene sentido durante la partida: quiénes de la colonia vinieron de él. */
+export interface ClanMembers {
+  /** Nombres de los colonos vivos que llegaron de cada clan (por id de clan). */
+  [clan: number]: string[];
+}
+
+/**
+ * Mapa del mundo para la pantalla (MUNDO-01 y MUNDO-02). La vista (WorldView) es compacta: cinco arreglos de
+ * 40 × 56 bytes (se transfieren) más los nombres de regiones, ríos y clanes.
+ */
+export interface WorldMsg {
+  type: "world";
+  /** "choose": elegir lugar antes de fundar; "game": el mundo de la partida en curso. */
+  purpose: "choose" | "game";
+  view: WorldView | null;
+  /** Tres sugerencias (solo al elegir) con su evaluación ya hecha: tocar una no espera al worker. */
+  suggestions: (SiteSuggestion & { eval: SiteEval })[];
+  /** En la partida: la evaluación de la celda de la colonia y quiénes llegaron de cada clan. */
+  colony?: SiteEval | null;
+  members?: ClanMembers;
+  /** En la partida: tick actual (para "se van en N días"). */
+  tick?: number;
+}
 
 /** Multiplicador de ⏩ "Hasta que pase algo". */
 export const FAST_FORWARD_X = 8;
@@ -90,6 +132,12 @@ export interface SlowInfo {
   winter?: WinterOutlook | null;
   /** Crecimiento de la colonia (People.growthStatus): cupo por lugar, factores de comida y lugar, y la causa. */
   growth?: GrowthInfo | null;
+  /** MAPA-03: casillas excavadas por material (solo los que tienen nombre), de más a menos. */
+  mined?: { name: string; kind: string; n: number }[];
+  /** MAPA-04: clima del lugar en palabras ("frío: otoño helado e invierno largo"). */
+  climate?: string;
+  /** Nombre del lugar (región del mundo), si la partida tiene mundo. */
+  place?: string;
 }
 
 /** Crecimiento de la colonia para el almacén (F3-VIDA-03). */
@@ -105,7 +153,12 @@ export interface GrowthInfo {
 }
 
 /** Carta de evento tal como la ve la pantalla: con el espíritu al que los devotos atribuyen el hecho, si lo hay. */
-export type UICard = EventCard & { spirit?: string; spiritBelievers?: number };
+export type UICard = EventCard & {
+  spirit?: string;
+  spiritBelievers?: number;
+  /** Visitas del mundo (MUNDO-03): el clan del que vienen, su relación y a cuántos días vive. */
+  clan?: { id: number; name: string; relation: string; distance: number; region: string };
+};
 
 /** Almacén y estado de la edad de piedra, para la hoja de almacén, la tarjeta de animal y las pistas. */
 export interface StoneInfo {
@@ -208,6 +261,8 @@ export interface Snapshot {
   events?: GameEvent[];
   /** Semilla de la partida ("Otra colonia en esta montaña" la reutiliza). */
   seed?: number;
+  /** Lugar del mundo de la partida (fase 4), o null sin mundo: "Otra colonia en esta montaña" lo reutiliza. */
+  world?: (WorldPick & { place: string }) | null;
   /** Colonos con hambre crítica (todos los niveles). */
   hungry?: number;
   /** La simulación se pausó (o frenó a 1×) sola en esta foto: por qué y qué carta abrir. */
@@ -222,6 +277,11 @@ export interface Snapshot {
   forage?: Int16Array;
   /** Animales del nivel visible (FAUNA_STRIDE valores por animal, ver F_* y FA_*). */
   fauna?: Int16Array;
+  /**
+   * Material de cada casilla del nivel visible (GameMap.mats, MAPA-01). Solo viene cuando cambió (otro nivel o el mapa
+   * cambió); si falta, vale el anterior.
+   */
+  mats?: Uint8Array;
   /** Hogueras del nivel visible: x, y, encendida (1/0), de a tres. */
   hearths?: Int16Array;
 }
@@ -242,6 +302,8 @@ export interface PersonMsg {
   belief?: { devocion: number; etiqueta: string; espiritu: string; espirituId: number } | null;
   /** Persona → colono, para abrir la ficha de padres, pareja e hijos desde la suya (solo los que tienen colono). */
   kin?: Record<number, number>;
+  /** Migrante (MUNDO-03): el clan del mundo del que llegó (id y apellido), o null si es fundador o nació aquí. */
+  origin?: { clan: number; name: string } | null;
 }
 
 /** Tradición de la colonia (Menú → Tradición). */
@@ -310,4 +372,6 @@ export type FromSim =
   | { type: "hitos"; list: GoalView[] }
   | TraditionMsg
   | PantheonMsg
+  | WorldMsg
+  | { type: "site"; eval: SiteEval }
   | { type: "error"; message: string; tag?: string };
