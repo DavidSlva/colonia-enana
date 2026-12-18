@@ -34,6 +34,7 @@ Ambas revisiones se corren en paralelo al cerrar cada fase, o al terminar una ta
 ```bash
 npm install
 npm test        # pruebas (vitest)
+npm run test:lento  # pruebas largas (100 años)
 npm run build   # tsc + vite build, salida en dist/
 npm run dev     # servidor local
 ```
@@ -52,10 +53,16 @@ npm run dev     # servidor local
   - `sim.ts`: clase `Sim`, con sistemas escalonados (`addSystem` con periodo y desfase) y órdenes del jugador.
   - `worldgen.ts`: generación del mapa.
   - `path/`: conectividad por regiones (`reachable` en O(1)) y A*/BFS sin crear objetos.
-  - `systems/`: necesidades, tablero de trabajos, asignación, movimiento y huertos. Las constantes están en `tuning.ts`.
+  - `systems/`: necesidades, tablero de trabajos, asignación, movimiento, huertos, recolección, estaciones, entierros, huida, cuadrilla N1 (`n1.ts`) y Edad de Piedra (`stoneage.ts`, `fauna.ts`: caza, hogueras, piedra tallada). Las constantes están en `tuning.ts`.
+  - `people/`: vida interior de cada enano (rasgos, valores, ánimo, estrés, crisis, recuerdos, relaciones, habilidades) y vida (`life.ts`: edad, nacimientos, herencia, vejez).
+  - `events/`: métricas, condiciones, efectos, director (ritmos y durezas), encargos, hitos, heridas. El contenido (plantillas, encargos, pistas, gramáticas) está en `src/content/`.
+  - `lore/`: tradición oral (relatos que se deforman) y espíritus de la roca.
+  - `names.ts`: índice de nombres sin repetir. `testing/estrategia.ts`: estrategia scriptada para pruebas largas.
+  - Cada módulo guarda su bloque con `sim.saveHooks`; `stateHash` los recorre todos.
   - `save.ts`: guardado binario versionado (`SAVE_VERSION`). Súbelo si cambia el formato.
   - `protocol.ts`: mensajes entre el worker y la pantalla.
-- `src/client/`: worker, dibujo en canvas, gestos táctiles, cámara y almacenamiento (IndexedDB y exportar/importar).
+- `src/client/`: worker, dibujo en canvas, gestos táctiles, cámara, almacenamiento (IndexedDB, respaldo y exportar/importar) y paneles (ficha, Pendientes, pistas, tradición, lápidas).
+- `src/art/` (pixel art generado por código, vista en `art.html`), `src/audio/` y `src/feel/` (sonido sintetizado, vibración y efectos, vista en `sound.html`).
 - `src/main.ts`, `index.html`, `src/style.css`: interfaz.
 - `bench.html` y `src/bench/`: prueba de rendimiento para correr en el teléfono (`/colonia-enana/bench.html`).
 - `docs/diseno.md`: documento de diseño general, con eras y fases. `docs/decisiones.md`: registro de decisiones. Cuando se contradicen, manda la decisión más reciente.

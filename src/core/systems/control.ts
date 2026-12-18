@@ -18,7 +18,7 @@ import { DEFAULT_PRIORITY, BEST_SKILL_PRIORITY, BEST_SKILL_COUNT, BEST_SKILL_MAR
 // ------------------------------------------------------------------ prioridades
 
 /** Prioridades iniciales de un colono: todo en 3 y sus mejores oficios en 2. */
-export function defaultPriorities(sim: Sim, a: number, out: Uint8Array, at = 0): void {
+function defaultPriorities(sim: Sim, a: number, out: Uint8Array, at = 0): void {
   for (let s = 0; s < NUM_SKILLS; s++) out[at + s] = DEFAULT_PRIORITY;
   const people = sim.people;
   if (!people) return;
@@ -37,7 +37,7 @@ export function defaultPriorities(sim: Sim, a: number, out: Uint8Array, at = 0):
 }
 
 /** Inicializa la fila de prioridades si el colono es nuevo (o la ranura se reutilizó). */
-export function ensurePriorities(sim: Sim, st: SystemsState, a: number): void {
+function ensurePriorities(sim: Sim, st: SystemsState, a: number): void {
   const ex = st.extra;
   const nid = sim.agents.nameId[a];
   if (ex.prioName[a] === nid) return;
@@ -47,15 +47,22 @@ export function ensurePriorities(sim: Sim, st: SystemsState, a: number): void {
   ex.speed[a] = 100;
 }
 
-/** Inicializa las prioridades de los colonos nuevos (cada tick; es una comparación por colono). */
+/**
+ * Inicializa las prioridades de los colonos nuevos. Corre cada tick, pero solo recorre a todos si se creó
+ * alguien o cambió un nivel de detalle (Agents.tierVersion): con 10 000 N1, recorrerlos en cada tick costaba
+ * unos 120 µs por tick sin hacer nada.
+ */
 export function syncAgents(sim: Sim, st: SystemsState): void {
   const ag = sim.agents;
+  if (st.syncedTierVersion === ag.tierVersion && st.syncedTier === ag.tier) return;
+  st.syncedTierVersion = ag.tierVersion;
+  st.syncedTier = ag.tier;
   const ex = st.extra;
   for (let a = 0; a < ag.count; a++)
     if (ag.tier[a] !== Tier.Free && ex.prioName[a] !== ag.nameId[a]) ensurePriorities(sim, st, a);
 }
 
-export function setPriority(sim: Sim, st: SystemsState, a: number, skill: number, level: number): void {
+function setPriority(sim: Sim, st: SystemsState, a: number, skill: number, level: number): void {
   if (!validAgent(sim, a) || !(skill >= 0 && skill < NUM_SKILLS)) return;
   ensurePriorities(sim, st, a);
   const lv = Math.max(0, Math.min(4, Math.floor(level) || 0));
@@ -92,7 +99,7 @@ function startPath(sim: Sim, st: SystemsState, a: number, p: Int32Array, goal: n
 
 // ------------------------------------------------------------------ reclutar, mover, ordenar
 
-export function setDrafted(sim: Sim, st: SystemsState, a: number, on: boolean): void {
+function setDrafted(sim: Sim, st: SystemsState, a: number, on: boolean): void {
   if (!validAgent(sim, a)) return;
   ensurePriorities(sim, st, a);
   if (on && sim.people?.inBreak(sim.agents.nameId[a])) {
@@ -110,7 +117,7 @@ export function setDrafted(sim: Sim, st: SystemsState, a: number, on: boolean): 
   if (on && !was) sim.people?.addThought(sim.agents.nameId[a], "reclutado");
 }
 
-export function moveDrafted(sim: Sim, st: SystemsState, pf: PathFinder, a: number, pos: number): void {
+function moveDrafted(sim: Sim, st: SystemsState, pf: PathFinder, a: number, pos: number): void {
   if (!validAgent(sim, a)) return;
   const m = sim.map;
   if (!Number.isInteger(pos) || pos < 0 || pos >= m.size) return;
@@ -127,7 +134,7 @@ export function moveDrafted(sim: Sim, st: SystemsState, pf: PathFinder, a: numbe
 }
 
 /** Orden directa: el colono toma el trabajo de la casilla (quitándoselo a otro si hace falta) y va. */
-export function orderJob(sim: Sim, st: SystemsState, pf: PathFinder, a: number, pos: number): void {
+function orderJob(sim: Sim, st: SystemsState, pf: PathFinder, a: number, pos: number): void {
   if (!validAgent(sim, a)) return;
   const m = sim.map;
   const ag = sim.agents;
@@ -310,6 +317,7 @@ export function restore(sim: Sim, st: SystemsState, buf: ArrayBuffer): void {
   if (buf.byteLength < 12 + n * per) throw new Error("Estado de sistemas truncado.");
   const ex = st.extra;
   ex.ensure(sim.agents);
+  st.syncedTierVersion = -1; // las filas cargadas se vuelven a comparar en el próximo tick
   const lim = Math.min(n, ex.capacity);
   let o = 12;
   for (let a = 0; a < lim; a++) {

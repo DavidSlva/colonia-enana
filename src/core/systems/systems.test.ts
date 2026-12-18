@@ -151,7 +151,8 @@ describe("necesidades", () => {
     sim.stock.food = 0;
     run(sim, 3000);
     expect(sim.agents.alive).toBe(3);
-    run(sim, 2000);
+    // Cada adulto aguanta distinto (REV3-06): entre ~2,25 y ~4,5 días de hambre sobre el umbral.
+    run(sim, 4000);
     expect(sim.agents.alive).toBe(0);
     for (let a = 0; a < 3; a++) expect(sim.agents.activity[a]).toBe(Activity.Dead);
     expect(sim.log.some((l) => l.includes(sim.names[sim.agents.nameId[0]]) && l.includes("hambre"))).toBe(true);

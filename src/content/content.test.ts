@@ -184,6 +184,40 @@ describe("contenido: eventos de la era 1", () => {
   });
 });
 
+describe("contenido: opciones posibles (REV3-01)", () => {
+  /** ¿La lista de condiciones garantiza la condición `r`? (mismo `m` con un umbral igual o más exigente, o idéntica). */
+  function implica(cs: readonly Condicion[], r: Condicion): boolean {
+    if (!("m" in r)) return cs.some((c) => JSON.stringify(c) === JSON.stringify(r));
+    return cs.some((c) => {
+      if (!("m" in c) || c.m !== r.m || !!c.porColono !== !!r.porColono) return false;
+      const lo = (x: { op: string; v: number }) => (x.op === ">" ? x.v + 1 : x.op === ">=" || x.op === "==" ? x.v : -Infinity);
+      const hi = (x: { op: string; v: number }) => (x.op === "<" ? x.v - 1 : x.op === "<=" || x.op === "==" ? x.v : Infinity);
+      return lo(c) >= lo(r) && hi(c) <= hi(r);
+    });
+  }
+
+  it("toda carta con opciones ofrece al menos 2 en cualquier estado en que puede salir", () => {
+    // El arrebato salía con 3 de mineral y pedía 6: con 3 a 5 la única respuesta era "No hay mineral para eso"
+    // (el mismo enano perdió "la obra de su vida" 82 veces en un siglo). Una carta con una sola salida no es
+    // una decisión: o la condición de la plantilla garantiza lo que pide la opción, o hay otra opción real.
+    const errs: string[] = [];
+    for (const e of EVENTOS_ERA1) {
+      if (!e.opciones) continue;
+      const posibles = e.opciones.filter((o) => (o.requiere ?? []).every((r) => implica(e.condiciones, r)));
+      if (posibles.length < 2)
+        errs.push(`${e.id}: con sus condiciones puede salir con ${posibles.length} opción(es) posible(s): ${posibles.map((o) => o.texto).join(" / ")}`);
+    }
+    expect(errs).toEqual([]);
+  });
+
+  it("el detector encuentra el arrebato de antes (3 de mineral para una opción de 6)", () => {
+    const viejo = [{ m: "mineral", op: ">=", v: 3 }] as Condicion[];
+    expect(implica(viejo, { m: "mineral", op: ">=", v: 6 })).toBe(false);
+    expect(implica([{ m: "mineral", op: ">=", v: 6 }], { m: "mineral", op: ">=", v: 6 })).toBe(true);
+    expect(implica([{ m: "comida", op: ">", v: 5 }], { m: "comida", op: ">=", v: 4 })).toBe(true);
+  });
+});
+
 describe("contenido: encargos e hitos", () => {
   it("unos 20, ids únicos, textos cortos y referencias válidas", () => {
     expect(METAS_ERA1.length).toBeGreaterThanOrEqual(20);

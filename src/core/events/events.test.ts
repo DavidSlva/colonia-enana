@@ -261,7 +261,8 @@ describe("contenido: cada evento puede dispararse", () => {
     const { sim, ev } = armed();
     sim.stock.stone = 2;
     const card = ev.director.trigger("subsuelo_filtracion");
-    expect(sim.cards.find((c) => c.id === card)!.options).toEqual(["Dejarla correr"]);
+    // Sin piedra para sellar queda una decisión real (REV3-01): cavar una zanja o dejarla correr.
+    expect(sim.cards.find((c) => c.id === card)!.options).toEqual(["Cavarle una zanja", "Dejarla correr"]);
     sim.apply({ type: "choose", card, option: 0 });
     expect(sim.stock.stone).toBe(2); // no pagó lo que no tenía
     expect(colonyMetrics(sim).agua_expuesta).toBeGreaterThan(0);
@@ -271,7 +272,7 @@ describe("contenido: cada evento puede dispararse", () => {
     const { sim, ev } = armed();
     const card = ev.director.trigger("arrebato_inicio");
     sim.apply({ type: "choose", card, option: 0 });
-    expect(sim.stock.ore).toBe(44);
+    expect(sim.stock.ore).toBe(46);
     expect(ev.state.chains.map((c) => c.e)).toEqual(["arrebato_obra"]);
     sim.tick += 2 * TICKS_PER_DAY + 1;
     ev.director.run();

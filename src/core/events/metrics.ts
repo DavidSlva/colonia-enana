@@ -22,7 +22,7 @@
  *  - sin_pareja: adultos de 18 a 45 sin pareja que no tienen con quién formar familia (People.lonelyAdults).
  */
 import type { Sim } from "../sim";
-import { Activity, Tier } from "../agents";
+import { Activity } from "../agents";
 import { Tile } from "../map";
 import { TICKS_PER_DAY, dateOf } from "../calendar";
 import type { Metrica } from "../../content/types";
@@ -59,12 +59,12 @@ export const METRICAS: readonly Metrica[] = [
   "lugar_libre",
   "sin_pareja",
 ];
-export const METRIC_INDEX: Readonly<Record<Metrica, number>> = Object.fromEntries(METRICAS.map((m, i) => [m, i])) as Record<Metrica, number>;
+const METRIC_INDEX: Readonly<Record<Metrica, number>> = Object.fromEntries(METRICAS.map((m, i) => [m, i])) as Record<Metrica, number>;
 
 /** Mínimo de ticks entre dos recorridos del mapa. */
-export const MAP_SCAN_MIN_TICKS = 20;
+const MAP_SCAN_MIN_TICKS = 20;
 /** Hambre (0..255) desde la que un colono "pasa hambre" (la ficha dice "Tiene hambre"). */
-export const HUNGRY_AT = 140;
+const HUNGRY_AT = 140;
 const RECENT_DEATHS = 5 * TICKS_PER_DAY;
 
 const M = METRIC_INDEX;
@@ -73,14 +73,15 @@ const OPEN: number = Tile.Open;
 const FARM: number = Tile.Farm;
 const STAIR: number = Tile.Stair;
 const WATER: number = Tile.Water;
+const HEARTH: number = Tile.Hearth;
 
 export class ColonyMetrics {
   readonly v = new Int32Array(METRICAS.length);
-  /** Colonos vivos N0/N1 en orden de agente: agente y persona. */
+  /** Colonos N0 vivos en orden de agente: agente y persona (los N1 no protagonizan cartas ni relatos). */
   rosterAgent = new Int32Array(64);
   rosterPerson = new Int32Array(64);
   rosterN = 0;
-  /** Persona → agente vivo (-1 = ninguno). */
+  /** Persona → agente N0 vivo (-1 = ninguno o N1). */
   personAgent = new Int32Array(64).fill(-1);
   /** Hambrientos en la última medición. */
   hungry = 0;
@@ -204,16 +205,15 @@ export class ColonyMetrics {
     let depth = st.maxDepth;
     const prevCrisis = st.crisis;
     let newCrisis: number[] | null = null;
-    for (let a = 0; a < ag.count; a++) {
-      const tier = ag.tier[a];
-      if (tier === Tier.Free) continue;
+    // Solo los N0 entran en la nómina (actores, censo de rasgos, relatos): los N1 no protagonizan cartas
+    // (decisión "N1 real y barato"). De los N1 solo se cuentan población, hambre y muertes, en una pasada liviana.
+    ag.tierLists();
+    const n0 = ag.n0;
+    for (let q = 0, n0n = ag.n0Count; q < n0n; q++) {
+      const a = n0[q];
       const p = ag.nameId[a];
       if (ag.activity[a] === Activity.Dead) {
-        if (p >= 0 && !st.deaths.has(p)) {
-          st.deaths.set(p, sim.tick);
-          st.dayLoss = true;
-          st.adapt += Math.round(DIRECTOR_PRESETS.adaptacion.porMuerte * 1000);
-        }
+        if (p >= 0 && !st.deaths.has(p)) this.noteDeath(p);
         continue;
       }
       this.rosterAgent[n] = a;
@@ -245,16 +245,35 @@ export class ColonyMetrics {
     }
     st.crisis = newCrisis ?? (prevCrisis.length ? [] : prevCrisis);
     this.rosterN = n;
+    let pop = n;
+    const n1 = ag.n1;
+    for (let q = 0, n1n = ag.n1Count; q < n1n; q++) {
+      const a = n1[q];
+      if (ag.activity[a] === Activity.Dead) {
+        const p = ag.nameId[a];
+        if (p >= 0 && !st.deaths.has(p)) this.noteDeath(p);
+        continue;
+      }
+      pop++;
+      if (ag.hunger[a] >= HUNGRY_AT) hungry++;
+    }
     this.hungry = hungry;
     if (hungry > 0) st.hungryToday = true;
     st.maxDepth = depth;
     const v = this.v;
-    v[M.poblacion] = n;
+    v[M.poblacion] = pop;
     v[M.animo_medio] = n > 0 ? Math.trunc(moodSum / n) : 0;
     v[M.animo_min] = moodMin;
     v[M.en_crisis] = crisis;
     v[M.duermen_bajo_tierra] = slept > 0 ? Math.floor((under * 100) / slept) : 0;
     v[M.profundidad_max] = depth;
+  }
+
+  private noteDeath(p: number): void {
+    const st = this.st;
+    st.deaths.set(p, this.sim.tick);
+    st.dayLoss = true;
+    st.adapt += Math.round(DIRECTOR_PRESETS.adaptacion.porMuerte * 1000);
   }
 
   /**
@@ -335,6 +354,11 @@ export class ColonyMetrics {
       for (let x = 0; x < w; x++) {
         const i = row + x;
         const t = tiles[i];
+        // Una hoguera también es lugar abierto: el cupo de people.ts cuenta toda casilla no sólida (AUD3-14 #21).
+        if (t === HEARTH) {
+          if (z > 0) dug++;
+          continue;
+        }
         if (t !== OPEN && t !== FARM && t !== STAIR) continue;
         if (t === FARM) farms++;
         else if (t === STAIR) stairs++;

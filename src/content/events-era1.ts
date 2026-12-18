@@ -357,6 +357,14 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
         resultado: "Sellaron la pared. Por ahora aguanta.",
       },
       {
+        texto: "Cavarle una zanja",
+        efectos: [
+          { tipo: "pausa", a: "a", dias: 1, motivo: "Cava una zanja" },
+          { tipo: "mapa", cambio: "inundacion", radio: 1 },
+        ],
+        resultado: "{a.nombre} pasó el día cavando. El agua corre por la zanja y solo se perdió un rincón.",
+      },
+      {
         texto: "Dejarla correr",
         efectos: [{ tipo: "mapa", cambio: "inundacion", radio: 3 }, { tipo: "animo", a: "a", etiqueta: "Se mojó hasta las rodillas", valor: -3, dias: 1 }],
         resultado: "El agua ganó unas casillas de galería.",
@@ -755,7 +763,7 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
   },
 
   // ===========================================================================================
-  // ARREBATO CREADOR (una vez en la vida de cada colono)
+  // ARREBATO CREADOR (una obra por vida; como mucho 2 obras perdidas, separadas por 2 años: filtro `arrebato`)
   // ===========================================================================================
   {
     id: "arrebato_inicio",
@@ -764,11 +772,12 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     eras: E1,
     peso: 2,
     modPeso: [{ si: [{ m: "artefactos", op: "==", v: 0 }, { m: "dia", op: ">=", v: 15 }], x: 2 }],
-    condiciones: [{ m: "dia", op: ">=", v: 10 }, { m: "mineral", op: ">=", v: 3 }, { m: "animo_medio", op: ">=", v: -10 }],
+    // Pide 4 de mineral y sale solo con 4 o más (REV3-01: antes salía con 3 y pedía 6: solo se podía negar).
+    condiciones: [{ m: "dia", op: ">=", v: 10 }, { m: "mineral", op: ">=", v: 4 }, { m: "animo_medio", op: ">=", v: -10 }],
     actores: [
       {
         rol: "a",
-        filtro: { oficio: { id: "artesania", min: 4 }, rasgo: { id: "imaginacion", es: "alto" } },
+        filtro: { oficio: { id: "artesania", min: 4 }, rasgo: { id: "imaginacion", es: "alto" }, arrebato: true },
         elegir: "mas_habil",
         oficioClave: "artesania",
       },
@@ -780,10 +789,10 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     causa: "{a.nombre} es artista de {a.oficio} y lleva tiempo sin crear nada.",
     opciones: [
       {
-        texto: "Darle el mineral (−6 mineral)",
-        requiere: [{ m: "mineral", op: ">=", v: 6 }],
+        texto: "Darle el mineral (−4 mineral)",
+        requiere: [{ m: "mineral", op: ">=", v: 4 }],
         efectos: [
-          { tipo: "recurso", recurso: "mineral", cantidad: -6 },
+          { tipo: "recurso", recurso: "mineral", cantidad: -4 },
           { tipo: "pausa", a: "a", dias: 2, motivo: "Crea algo" },
           { tipo: "encadenar", evento: "arrebato_obra", enDias: [2, 2] },
         ],
@@ -837,6 +846,7 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     causa: "La colonia le negó el mineral durante su arrebato.",
     efectos: [
       { tipo: "crisis", a: "a" },
+      { tipo: "obraPerdida", a: "a" },
       { tipo: "animo", a: "a", etiqueta: "Perdió la obra de su vida", valor: -15, dias: 10, recuerdo: "La obra que no pudo hacer" },
     ],
     cronica: "{a.nombre} perdió la obra de su vida por falta de mineral.",
@@ -1039,6 +1049,11 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
         resultado: "El cuenco quedó en la grieta. A la mañana estaba vacío, y nadie pregunta.",
       },
       {
+        texto: "Que le cante en vez de dar",
+        efectos: [{ tipo: "ofrenda", favor: 5 }, { tipo: "pausa", a: "a", dias: 0.5, motivo: "Le canta a un espíritu" }],
+        resultado: "{a.nombre} cantó junto a la grieta hasta quedarse ronco. No es comida, pero algo es.",
+      },
+      {
         texto: "La comida es para los vivos",
         efectos: [{ tipo: "animo", a: "a", etiqueta: "No le dejaron hacer su ofrenda", valor: -4, dias: 2 }],
         resultado: "{a.nombre} guardó el cuenco, de mala gana.",
@@ -1070,6 +1085,15 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
           { tipo: "animo", a: "a", etiqueta: "Hicieron el rito que pedía", valor: 4, dias: 2 },
         ],
         resultado: "Todos se juntaron alrededor del fuego. Los creyentes durmieron en paz.",
+      },
+      {
+        texto: "Rezar todos, sin ofrendas",
+        efectos: [
+          { tipo: "ofrenda", favor: 10 },
+          { tipo: "pausa", a: "a", dias: 1, motivo: "Guía el rezo" },
+          { tipo: "animo", a: "a", etiqueta: "Rezaron con él", valor: 2, dias: 2 },
+        ],
+        resultado: "Rezaron hasta tarde, con las manos vacías. Algunos creyentes durmieron mejor.",
       },
       {
         texto: "Son cosas de la montaña",
@@ -1187,6 +1211,15 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
           { tipo: "valorCultura", valor: "fe", cambio: 1 },
         ],
         resultado: "La colonia tiene un altar. Pequeño, torcido y lleno de cosas.",
+      },
+      {
+        texto: "Que junte piedras sueltas",
+        efectos: [
+          { tipo: "pausa", a: "a", dias: 1, motivo: "Junta piedras para un altar" },
+          { tipo: "bandera", nombre: "altar_de_piedra", valor: true },
+          { tipo: "ofrenda", favor: 5 },
+        ],
+        resultado: "{a.nombre} pasó el día juntando cascajo. El altar es más chico, pero es un altar.",
       },
       {
         texto: "Esas piedras hacen falta",
@@ -1332,11 +1365,11 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     gravedad: "neutra",
     eras: E1,
     peso: 2,
-    condiciones: [{ m: "dia", op: ">=", v: 10 }, { m: "mineral", op: ">=", v: 3 }, { hayColono: { creyente: true } }],
+    condiciones: [{ m: "dia", op: ">=", v: 10 }, { m: "mineral", op: ">=", v: 4 }, { hayColono: { creyente: true } }],
     actores: [
       {
         rol: "a",
-        filtro: { oficio: { id: "artesania", min: 4 }, creyente: true },
+        filtro: { oficio: { id: "artesania", min: 4 }, creyente: true, arrebato: true },
         elegir: "mas_habil",
         oficioClave: "artesania",
       },
@@ -1348,10 +1381,10 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     causa: "{a.nombre} cree en {espiritu}, es artista de {a.oficio} y hace tiempo que no crea nada.",
     opciones: [
       {
-        texto: "Darle el mineral (−6 mineral)",
-        requiere: [{ m: "mineral", op: ">=", v: 6 }],
+        texto: "Darle el mineral (−4 mineral)",
+        requiere: [{ m: "mineral", op: ">=", v: 4 }],
         efectos: [
-          { tipo: "recurso", recurso: "mineral", cantidad: -6 },
+          { tipo: "recurso", recurso: "mineral", cantidad: -4 },
           { tipo: "pausa", a: "a", dias: 2, motivo: "Talla una visión" },
           { tipo: "ofrenda", favor: 10 },
           { tipo: "encadenar", evento: "arrebato_obra", enDias: [2, 2] },

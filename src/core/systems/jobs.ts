@@ -157,7 +157,7 @@ export function completeJob(sim: Sim, st: SystemsState, id: number, a: number): 
     st.jobs.gen++;
     sim.agents.job[a] = -1;
     sim.agents.progress[a] = 0;
-    completeForage(sim, i, a);
+    if (completeForage(sim, i, a)) st.digHook?.(Tile.Fungus, a); // los tallos van al fuego (AUD3-02)
     return;
   }
   m.setTile(i, kind === Mark.Stair ? Tile.Stair : Tile.Open);

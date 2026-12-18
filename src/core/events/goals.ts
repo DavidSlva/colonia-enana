@@ -22,7 +22,7 @@ import { chronicle, ERA } from "./director";
 
 export const MAX_OFFERED = 3;
 export const GOALS_PERIOD = 10;
-export const GOAL_COOLDOWN_DAYS = 3;
+const GOAL_COOLDOWN_DAYS = 3;
 export const METAS: ReadonlyMap<string, MetaPlantilla> = new Map(METAS_ERA1.map((m) => [m.id, m]));
 const URGENCY_ORDER = { necesidad: 0, progreso: 1, curiosidad: 2 } as const;
 const NO_ACTORS = [-1, -1, -1];

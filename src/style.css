@@ -408,3 +408,7 @@ details.sp-myth p { font-size: 14px; line-height: 1.45; margin-bottom: 4px; }
 .winter.warn, .growth.warn { border: 1px solid #ffb347; }
 .winter .hint, .growth .hint { font-size: 13px; }
 .growth-why { color: #ffd08a; font-size: 14px; }
+/* Lápida de un difunto (REV3-03) */
+.grave p { margin: 6px 0; }
+.grave-name { font-size: 1.15em; }
+.grave-why { background: #2e271f; padding: 8px 10px; border-radius: 10px; line-height: 1.4; }

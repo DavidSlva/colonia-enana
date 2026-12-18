@@ -7,7 +7,9 @@ import type { PendingItem } from "../core/protocol";
 import type { Pista } from "../content/types";
 import { SEASONS, dateOf } from "../core/calendar";
 
-export const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+/** Escapa texto para meterlo en HTML. La única copia de la interfaz (AUD3-10). */
+export const esc = (s: unknown): string =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 const SEASON_SHORT = ["Prim.", "Ver.", "Oto.", "Inv."];
 /** Fecha corta para el HUD en pantallas chicas: "D4 · Prim. · A1". La larga va en el title. */
@@ -17,7 +19,7 @@ export function shortDate(tick: number): string {
 }
 
 const CAT_ICON: Record<string, string> = { refugio: "🏠", comida: "🍄", excavacion: "⛏", gente: "👥", animo: "🙂", oficio: "🔨", era: "⭐" };
-export const goalIcon = (g: GoalView) => CAT_ICON[g.categoria] ?? "🎯";
+const goalIcon = (g: GoalView) => CAT_ICON[g.categoria] ?? "🎯";
 const URGENCY: Record<GoalView["urgencia"], string> = { necesidad: "Necesidad", progreso: "Progreso", curiosidad: "Curiosidad" };
 
 /** Renglones de la barra de encargos (hasta 3). */
@@ -79,7 +81,7 @@ export function renderPendingList(el: HTMLElement, items: readonly PendingItem[]
   );
 }
 
-export function renderChronicle(el: HTMLElement, entries: readonly { tick: number; text: string; importance: number; names: string[] }[]): void {
+export function renderChronicle(el: HTMLElement, entries: readonly { tick: number; text: string; importance: number; names: string[]; grave?: number }[]): void {
   if (!entries.length) {
     el.innerHTML = `<p class="empty">Todavía no pasó nada digno de contarse.</p>`;
     return;
@@ -93,7 +95,9 @@ export function renderChronicle(el: HTMLElement, entries: readonly { tick: numbe
       lastSeason = season;
       h += `<h4>${esc(season[0].toUpperCase() + season.slice(1))}</h4>`;
     }
-    h += `<div class="chron i${e.importance}"><small>Día ${d.day}</small><span>${e.importance >= 3 ? "★ " : ""}${esc(e.text)}</span></div>`;
+    // Una muerte lleva a la lápida del difunto (REV3-03).
+    const grave = e.grave !== undefined ? ` <button class="link" data-grave="${e.grave}">Lápida</button>` : "";
+    h += `<div class="chron i${e.importance}"><small>Día ${d.day}</small><span>${e.importance >= 3 && e.grave === undefined ? "★ " : ""}${esc(e.text)}${grave}</span></div>`;
   }
   el.innerHTML = h;
 }

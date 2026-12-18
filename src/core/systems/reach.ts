@@ -20,12 +20,12 @@ import { TICKS_PER_DAY } from "../calendar";
 
 export const REACH_CHECK_PERIOD = 100;
 /** Ticks seguidos sin acceso antes de avisar (algo menos de 1 día de juego). */
-export const REACH_WARN_AFTER = TICKS_PER_DAY - 2 * REACH_CHECK_PERIOD;
+const REACH_WARN_AFTER = TICKS_PER_DAY - 2 * REACH_CHECK_PERIOD;
 /** Ticks mínimos entre dos avisos del mismo nivel. */
-export const REACH_WARN_REPEAT = 2 * TICKS_PER_DAY;
+const REACH_WARN_REPEAT = 2 * TICKS_PER_DAY;
 
 /** Nombre del nivel para los textos: "la superficie" o "el nivel −3". */
-export function levelName(z: number): string {
+function levelName(z: number): string {
   return z === 0 ? "la superficie" : `el nivel −${z}`;
 }
 
@@ -34,6 +34,8 @@ export class ReachWatch {
   readonly since: Int32Array;
   /** Por nivel: tick del último aviso. */
   readonly warned: Int32Array;
+  /** Por nivel: una casilla marcada (la del primer trabajo de marca), para llevar la cámara; -1 sin marcas. */
+  readonly sample: Int32Array;
   private readonly hasJobs: Uint8Array;
   private readonly reach: Uint8Array;
   private readonly alive: number[] = [];
@@ -42,6 +44,7 @@ export class ReachWatch {
     const d = sim.map.d;
     this.since = new Int32Array(d).fill(-1);
     this.warned = new Int32Array(d).fill(-1_000_000);
+    this.sample = new Int32Array(d).fill(-1);
     this.hasJobs = new Uint8Array(d);
     this.reach = new Uint8Array(d);
   }
@@ -64,6 +67,19 @@ export class ReachWatch {
     return -1;
   }
 
+  /**
+   * Niveles con marcas que nadie alcanza desde hace al menos `minTicks` (para Pendientes y ⏩, antes que el aviso
+   * del registro), con una casilla marcada de cada uno. Solo lee: no cambia la partida.
+   */
+  unreachable(minTicks: number): { z: number; x: number; y: number }[] {
+    const m = this.sim.map;
+    const out: { z: number; x: number; y: number }[] = [];
+    for (let z = 0; z < m.d; z++)
+      if (this.since[z] >= 0 && this.sample[z] >= 0 && this.sim.tick - this.since[z] >= minTicks)
+        out.push({ z, x: m.xOf(this.sample[z]), y: m.yOf(this.sample[z]) });
+    return out;
+  }
+
   run(): void {
     const sim = this.sim;
     const ag = sim.agents;
@@ -74,6 +90,7 @@ export class ReachWatch {
     alive.length = 0;
     for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) alive.push(ag.pos[a]);
     this.hasJobs.fill(0);
+    this.sample.fill(-1);
     this.reach.fill(0);
     if (alive.length > 0)
       for (let id = 0; id < jobs.high; id++) {
@@ -81,6 +98,7 @@ export class ReachWatch {
         if (t < 0 || !isMarkJob(jobs.kind[id])) continue;
         const z = (t / plane) | 0;
         this.hasJobs[z] = 1;
+        if (this.sample[z] < 0) this.sample[z] = t;
         if (this.reach[z]) continue;
         if (jobs.claim[id] >= 0) {
           this.reach[z] = 1;

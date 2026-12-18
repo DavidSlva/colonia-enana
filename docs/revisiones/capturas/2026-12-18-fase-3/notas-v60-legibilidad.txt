@@ -1,0 +1,27 @@
+estado {"date":"D1 · Prim. · A61","alive":41,"stock":{"stone":3348,"ore":5,"food":73267}}
+⏱ abrir m-tradition: 85.7 ms (incluye el viaje de Playwright)
+50-tradicion {"root":"dlg-info","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ tocar ítem en m-tradition: 72.1 ms (incluye el viaje de Playwright)
+detalle ["Tradición\n✕\n\nLos relatos pasan de boca en boca: los mayores se los cuentan a los jóvenes y cada versión cambia un poco.\n\n📜 40 vivos · ⚠ 1 en peligro\n\n💧\nLa primera tumba\n✶ Mito\n👥 lo saben 41 · año 32\n\nEn los tiempos de antes, Maska se llevó a alguien de los primeros a lo hondo, y todavía lo cuida.\n\nTono: pena · fidelidad 1 % · lo atribuyen a Maska\n\nEnseña: Pone a la familia primero\n\n🌑\n¡Derrumbe! (Quira, año 53)\n● Fiel\n👥 lo saben 41 · año 53\n💧\nManos vacías\n◐ Exagerado\n👥 lo saben 41 · año 54\n✨\nUn fuego en las manos (Hilda, año 55)\n● Fiel\n👥 lo saben 41 · año 55\n💧\nManos vacías (Hilda, año 55)\n● Fiel\n👥 lo saben 41 · año 55\n✨\nLa cara de Maska (Amba, año 56)\n● Fiel\n👥 lo saben 41 · año 56\n🌑\nLa montaña se sacude\n● Fiel\n👥 lo saben 41 · año 57\n✨\nLo que soñó Pelmo Cardo\n✶ Mito\n👥 lo saben 40 · año 48\n🌑\n¡Derrumbe! (Adal, año 50)\n◐ Exagerado\n👥 lo saben 40 · año 50\n🌑\nHelada negra (año 53"]
+50-tradicion detalle {"root":"dlg-info","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ abrir m-pantheon: 69.8 ms (incluye el viaje de Playwright)
+51-espiritus {"root":"dlg-info","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ tocar ítem en m-pantheon: 43.9 ms (incluye el viaje de Playwright)
+detalle ["Espíritus\n✕\n\n🗿 38 creyentes · 0 escépticos\n\nEs lo que creen tus enanos: el favor sube y baja con señales y ofrendas, y solo cambia el ánimo de los devotos.\n\nMaska\nla Paciente de las Sombras Tibias\n\nun tejón que huele a tierra mojada\n\nlos hongos\nla muerte\nel cielo\nel fuego\n● Indiferente\n\n👥 13 lo veneran · Generoso\n\nÚltima señal: «Pájaros de paso»\n\nMito y carácter\n\nDicen que Maska dio de comer a los primeros cuando no había nada. Por eso a los muertos se los nombra tres veces.\n\nAgradece las ofrendas más de lo que se enoja.\n\nSerakdrur\nel Que Mira sin Luz\n\nuna capa negra sin nadie adentro\n\nla oscuridad\nla piedra\nel agua\n▼ Molesto\n\n👥 3 lo veneran · Caprichoso\n\nÚltima señal: «¡Derrumbe!»\n\nMito y carácter\nVedel\nla Soñadora de la Noche\n\nuna polilla del tamaño de una mano\n\nlos sueños\nlo hondo\nla montaña\n● Indiferente\n\n👥 22 lo veneran · Generoso\n\nÚltima señal: «Un sueño con dueño»\n\nMito y cará"]
+51-espiritus detalle {"root":"dlg-info","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ abrir m-chronicle: 49.8 ms (incluye el viaje de Playwright)
+52-cronica {"root":"dlg-info","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ abrir almacén: 63.7 ms (incluye el viaje de Playwright)
+almacén {"root":"dlg-store","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ abrir lista de colonos: 70.3 ms (incluye el viaje de Playwright)
+lista {"root":"dlg-colonists","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ tocar colono en la lista: 110.2 ms (incluye el viaje de Playwright)
+⏱ pestaña Familia: 55.9 ms (incluye el viaje de Playwright)
+ficha Familia {"root":"sheet","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ pestaña Relatos: 75.6 ms (incluye el viaje de Playwright)
+ficha Relatos {"root":"sheet","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ pestaña Recuerdos: 52.1 ms (incluye el viaje de Playwright)
+ficha Recuerdos {"root":"sheet","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+fauna visible {"z":1,"out":[{"id":0,"sp":1,"x":33,"y":17,"f":0},{"id":4,"sp":1,"x":30,"y":28,"f":0},{"id":17,"sp":1,"x":34,"y":24,"f":0},{"id":20,"sp":1,"x":28,"y":30,"f":0},{"id":21,"sp":1,"x":32,"y":31,"f":0},{"id":22,"sp":1,"x":30,"y":16,"f":0}]}
+animal en pantalla {"x":120,"y":104}
+errores []

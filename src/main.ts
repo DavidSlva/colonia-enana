@@ -10,13 +10,13 @@ import {
 import type { GoalView } from "./core/events/goals";
 import type { Ancla, Momento, Pista } from "./content/types";
 import { PISTAS } from "./content/hints";
-import { buildPending, foodWarning, type FoodStage } from "./client/pending";
+import { buildPending, foodWarning, cardRead, orderCards, unreadCardCount, type FoodStage } from "./client/pending";
 import { HintEngine } from "./client/hints";
 import {
-  shortDate, renderGoals, renderGoalDetail, renderPendingButton, renderPendingList, renderChronicle, renderHitos, renderGuide,
+  esc, shortDate, renderGoals, renderGoalDetail, renderPendingButton, renderPendingList, renderChronicle, renderHitos, renderGuide,
 } from "./client/colony-ui";
 import type { EventCard } from "./core/people/api";
-import { formatDate, dateOf, SEASONS } from "./core/calendar";
+import { formatDate, dateOf, SEASONS, TICKS_PER_DAY } from "./core/calendar";
 import { DEFAULT_AUTOPAUSE, type AutoPauseSettings } from "./core/autopause";
 import { Renderer, type Selection, FAR_TILE } from "./client/render";
 import { attachInput, type Tool, type Rect } from "./client/input";
@@ -31,6 +31,8 @@ import {
 } from "./client/stone-ui";
 import { FA_DANGEROUS } from "./core/protocol";
 import { renderTradition, renderPantheon, winterChip, lifeStoreHtml } from "./client/lore-ui";
+import { renderGrave, graveRows } from "./client/grave-ui";
+import type { GraveSummary } from "./core/protocol";
 import { Kind, terrainPalette, flatColor, toHex } from "./art";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -93,6 +95,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     updateHud(m);
     if (m.colonists) setColonists(m.colonists);
     if (m.cards) setCards(m.cards);
+    const speedBefore = speedIdx;
     syncSimState(m);
     if (m.slow) slow = m.slow;
     if (m.goalsDone) onGoalsDone(m.goalsDone);
@@ -102,7 +105,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     onStoneSnapshot(m);
     onLifeSnapshot(m);
     if (m.alive === 0 && m.colonists && !chapterShown) showChapterEnd(m);
-    if (m.autoPause) onAutoPause(m.autoPause);
+    if (m.autoPause) onAutoPause(m.autoPause, speedBefore);
     if (pendingIntro && m.colonists) showIntro(pendingIntro, m);
     needsDraw = true;
   } else if (m.type === "loaded") {
@@ -115,6 +118,14 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     pendingIntro = "resume";
   } else if (m.type === "chronicle") {
     if (infoKind === "chronicle") renderChronicle(infoBody, m.entries);
+  } else if (m.type === "graves") {
+    graves = m.list;
+    if (dlgColonists.open) drawColonistList();
+  } else if (m.type === "grave") {
+    if (infoKind === "grave") {
+      $("info-title").textContent = `Lápida de ${m.name.split(" ")[0]}`;
+      renderGrave(infoBody, m);
+    }
   } else if (m.type === "hitos") {
     if (infoKind === "hitos") renderHitos(infoBody, m.list);
   } else if (m.type === "tradition") {
@@ -164,20 +175,45 @@ function syncSimState(m: Snapshot): void {
   }
 }
 
-function onAutoPause(a: NonNullable<Snapshot["autoPause"]>): void {
+/**
+ * Velocidad a la que volver cuando se cierra la carta que hizo frenar a 1× (REV3-12); null = nada que restaurar.
+ * Se olvida si el jugador cambia la velocidad o pausa mientras tanto.
+ */
+let speedToRestore: number | null = null;
+/** Sin carta que abrir, la velocidad vuelve sola tras SLOWDOWN_MS (lo justo para leer el aviso). */
+let restoreTimer = 0;
+const SLOWDOWN_MS = 8000;
+function restoreSpeedAfterCard(): void {
+  if (speedToRestore === null || dlgCard.open) return; // con la carta abierta, espera a que se cierre
+  clearTimeout(restoreTimer);
+  const idx = speedToRestore;
+  speedToRestore = null;
+  if (userPaused || speedIdx !== 0 || idx === FF || idx <= 0) return;
+  speedIdx = idx;
+  hud.speed.textContent = speedLabel(speedIdx);
+  hud.speed.classList.toggle("active", false);
+  send({ type: "speed", ticksPerSecond: BASE_TPS * SPEEDS[speedIdx] });
+  toast(`Sigue a ${speedLabel(speedIdx)}.`);
+}
+
+function onAutoPause(a: NonNullable<Snapshot["autoPause"]>, speedBefore: number): void {
   if (a.pause) {
     userPaused = true;
     updatePauseUi();
     feedback.emit("ui.pause", { paused: true }, { fromGesture: false });
     showPauseReason(a.reason);
-  } else if (a.slowDown) toast("Velocidad a 1× por una carta importante.");
+  } else if (a.slowDown) {
+    toast("Velocidad a 1× por una carta importante: al cerrarla, vuelve a la de antes.");
+    if (speedBefore > 0 && speedBefore !== FF) {
+      speedToRestore = speedBefore;
+      clearTimeout(restoreTimer);
+      if (!a.card) restoreTimer = window.setTimeout(restoreSpeedAfterCard, SLOWDOWN_MS);
+    }
+  }
+  if (a.pause) speedToRestore = null;
   if (a.card) {
-    if (!cards.some((c) => c.id === a.card!.id)) cards = [a.card, ...cards];
-    else cards = [a.card, ...cards.filter((c) => c.id !== a.card!.id)];
-    setCards(cards);
-    closeDialogs();
-    showCard();
-    dlgCard.showModal();
+    setCards([a.card, ...cards.filter((c) => c.id !== a.card!.id)]);
+    openCardById(a.card.id);
   }
 }
 
@@ -327,6 +363,7 @@ hud.zUp.addEventListener("click", () => setZ(viewZ - 1));
 hud.zDown.addEventListener("click", () => setZ(viewZ + 1));
 hud.pause.addEventListener("click", () => setPaused(!userPaused));
 hud.speed.addEventListener("click", () => {
+  speedToRestore = null;
   speedIdx = (speedIdx + 1) % SPEEDS.length;
   hud.speed.textContent = speedLabel(speedIdx);
   hud.speed.classList.toggle("active", speedIdx === FF);
@@ -394,6 +431,7 @@ const sheet = new Sheet({
   center: () => selected !== null && centerOn(selected),
   priority: (skill, level) => selected !== null && send({ type: "priority", agent: selected, skill, level }),
   openPerson: (person) => openPerson(person),
+  openGrave: (person) => openGrave(person),
   openAgent: (agent) => {
     select(agent);
     centerOn(agent);
@@ -595,8 +633,15 @@ const pickColonist = (c: ColonistSummary) => {
   select(c.agent);
   centerOn(c.agent);
 };
+/** Difuntos de la partida (REV3-03): los enterrados siguen en la lista, con un toque hacia su lápida. */
+let graves: GraveSummary[] = [];
+function drawColonistList(): void {
+  const bodies = new Set(colonists.map((c) => c.person));
+  renderColonistList(listEl, colonists, pickColonist, graveRows(graves.filter((g) => !bodies.has(g.person)), openGrave));
+}
 $("b-colonists").addEventListener("click", () => {
-  renderColonistList(listEl, colonists, pickColonist);
+  drawColonistList();
+  send({ type: "query", what: "graves" });
   dlgColonists.showModal();
 });
 
@@ -630,7 +675,10 @@ const dlgPending = $<HTMLDialogElement>("dlg-pending");
 const pendingListEl = $("pending-list");
 let slow: SlowInfo | null = null;
 let pending: PendingItem[] = [];
-/** Cartas que el jugador ya abrió (las grises y azules sin leer van a Pendientes). */
+/**
+ * Cartas informativas que el jugador abrió en esta sesión, mientras la orden "read_card" vuelve en una foto. Lo
+ * que vale es la marca `read` de la carta: viene de la simulación y se guarda con la partida (AUD3-01).
+ */
 const readCards = new Set<number>();
 /** Muertes que el jugador todavía no vio (se borran al abrir la ficha). */
 const newDeaths = new Set<number>();
@@ -714,7 +762,7 @@ let prioDirtyKey = "";
 let seededDeaths = false;
 function setColonists(list: ColonistSummary[]): void {
   colonists = list;
-  if (dlgColonists.open) renderColonistList(listEl, colonists, pickColonist);
+  if (dlgColonists.open) drawColonistList();
   // La tabla de prioridades solo se redibuja si cambió quién está (para no pisar toques en curso).
   const key = list.filter((c) => !c.dead).map((c) => `${c.agent}:${c.priorities.join("")}:${c.inBreak}`).join("|");
   if (dlgPrio.open && key !== prioDirtyKey) drawPrio();
@@ -732,13 +780,19 @@ function setColonists(list: ColonistSummary[]): void {
 
 // Cartas de evento
 const dlgCard = $<HTMLDialogElement>("dlg-card");
+dlgCard.addEventListener("close", restoreSpeedAfterCard);
 const cardsBtn = $<HTMLButtonElement>("b-cards");
 const cardsBadge = $("cards-badge");
 const cardBody = $("card-body");
+/** Carta a la vista en el diálogo: no cambia de lugar aunque llegue otra más urgente mientras se lee. */
+let shownCard: number | null = null;
 function setCards(list: EventCard[]): void {
-  cards = list;
+  const ordered = orderCards(list, readCards);
+  const pin = dlgCard.open && shownCard !== null ? ordered.findIndex((c) => c.id === shownCard) : -1;
+  if (pin > 0) ordered.unshift(...ordered.splice(pin, 1));
+  cards = ordered;
   cardsBtn.hidden = list.length === 0;
-  cardsBadge.textContent = String(list.length);
+  updateCardsBadge();
   const fresh = list.filter((c) => !seenCards.has(c.id));
   for (const c of fresh) seenCards.add(c.id);
   if (fresh.length) {
@@ -762,28 +816,50 @@ function openCardById(id: number): void {
   showCard();
   dlgCard.showModal();
 }
+/** El número del botón de cartas: solo las que piden algo (con opciones o sin leer); las leídas siguen en la pila. */
+function updateCardsBadge(): void {
+  const n = unreadCardCount(cards, readCards);
+  cardsBadge.textContent = String(n);
+  cardsBadge.hidden = n === 0;
+}
 function showCard(): void {
   const c = cards[0];
   if (!c) return dlgCard.close();
-  if (!readCards.has(c.id)) {
+  shownCard = c.id;
+  if (c.options.length === 0 && !cardRead(c, readCards)) {
     readCards.add(c.id);
+    send({ type: "read_card", card: c.id }); // queda leída en la partida (sobrevive a cerrar la app)
+    updateCardsBadge();
     queueMicrotask(updatePending);
   }
   const person = c.personId !== undefined ? colonists.find((k) => k.person === c.personId) : undefined;
+  // REV3-03: si ya lo enterraron, "Ver ficha" abre su lápida (el registro de difuntos sigue teniéndolo).
+  const gone = c.personId !== undefined && !person ? c.personId : null;
+  if (gone !== null && !graves.some((g) => g.person === gone)) send({ type: "query", what: "graves" });
+  const buriedName = gone !== null ? graves.find((g) => g.person === gone)?.name ?? (/^Murió /.test(c.title) ? c.title.replace(/^Murió /, "") : null) : null;
+  const buried = buriedName !== null ? gone : null;
   renderCard(
     cardBody,
     c,
     0,
     cards.length,
-    person ? person.name : null,
+    person ? person.name : buriedName,
     (option) => {
       send({ type: "choose", card: c.id, option });
-      cards = cards.filter((k) => k.id !== c.id);
-      setCards(cards);
-      if (cards.length) showCard();
+      shownCard = null;
+      setCards(cards.filter((k) => k.id !== c.id));
+      // Sigue con la próxima solo si pide algo; las ya leídas quedan en la pila para releerlas con 📜.
+      if (unreadCardCount(cards, readCards) > 0) showCard();
       else dlgCard.close();
     },
-    () => person && openPerson(person.person),
+    () => {
+      if (person) openPerson(person.person);
+      else if (buried !== null) {
+        dlgCard.close();
+        openGrave(buried);
+      }
+    },
+    snap ? Math.floor((snap.tick - c.tick) / TICKS_PER_DAY) : 0,
   );
 }
 cardsBtn.addEventListener("click", () => {
@@ -995,7 +1071,6 @@ const summaryGo = $<HTMLButtonElement>("summary-go");
 function showIntro(kind: "new" | "resume", s: Snapshot): void {
   pendingIntro = null;
   const d = dateOf(s.tick);
-  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   if (kind === "new") {
     const b = backupToShow;
     backupToShow = null;
@@ -1012,7 +1087,11 @@ function showIntro(kind: "new" | "resume", s: Snapshot): void {
   } else {
     const away = lastSavedAt();
     const mins = away ? Math.round((Date.now() - away) / 60000) : null;
-    const pend = cards.slice(0, 2).map((c) => `<li>📜 ${esc(c.title)}</li>`).join("");
+    const pend = cards
+      .filter((c) => c.options.length > 0 || !cardRead(c, readCards))
+      .slice(0, 2)
+      .map((c) => `<li>📜 ${esc(c.title)}</li>`)
+      .join("");
     const crisis = colonists.filter((c) => c.inBreak && !c.dead).map((c) => `<li>💢 ${esc(c.name)} está en crisis</li>`).join("");
     summaryBody.innerHTML =
       `<p class="card-meta">${mins !== null && mins >= 2 ? `Guardada hace ${mins < 120 ? `${mins} min` : `${Math.round(mins / 60)} h`}` : "Resumen al volver"}</p>` +
@@ -1153,7 +1232,6 @@ const chapterDlg = $<HTMLDialogElement>("dlg-chapter");
 function showChapterEnd(s: Snapshot): void {
   chapterShown = true;
   setPaused(true);
-  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   const causes = new Map<string, number>();
   for (const l of s.log) {
     const m = l.match(/murió de (.+?)\.?$/);
@@ -1378,7 +1456,7 @@ window.addEventListener("resize", placeTip);
 new ResizeObserver(() => placeTip()).observe($("sheet"));
 let lastSeason = -1;
 function onSnapshotHints(m: Snapshot): void {
-  if (m.seed !== undefined) hints.setGame(m.seed);
+  if (m.seed !== undefined) hints.setGame(m.seed, m.tick);
   const season = Math.floor(m.tick / (1200 * 15));
   if (lastSeason >= 0 && season !== lastSeason) hintMoment("cambio_estacion");
   lastSeason = season;
@@ -1397,9 +1475,9 @@ function onSnapshotHints(m: Snapshot): void {
 // --- Menú: crónica (EXP-18), camino de la era (EXP-19) y guía de pistas (EXP-06) ---
 const dlgInfo = $<HTMLDialogElement>("dlg-info");
 const infoBody = $("info-body");
-type InfoKind = "chronicle" | "hitos" | "guide" | "tradition" | "pantheon";
+type InfoKind = "chronicle" | "hitos" | "guide" | "tradition" | "pantheon" | "grave";
 let infoKind: InfoKind | null = null;
-const INFO_TITLE: Record<InfoKind, string> = { chronicle: "Crónica", hitos: "Camino de la era", guide: "Guía", tradition: "Tradición", pantheon: "Espíritus" };
+const INFO_TITLE: Record<InfoKind, string> = { chronicle: "Crónica", hitos: "Camino de la era", guide: "Guía", tradition: "Tradición", pantheon: "Espíritus", grave: "Lápida" };
 dlgInfo.addEventListener("close", () => (infoKind = null));
 /** Redibuja sin perder el desplazamiento ni los relatos abiertos (Tradición y Espíritus se refrescan solos). */
 function keepScroll(draw: () => void): void {
@@ -1413,7 +1491,28 @@ function keepScroll(draw: () => void): void {
 setInterval(() => {
   if (dlgInfo.open && (infoKind === "tradition" || infoKind === "pantheon")) send({ type: "query", what: infoKind });
 }, 3000);
-function openInfo(kind: InfoKind): void {
+/** Lápida de un difunto (REV3-03): desde la lista, Familia, la crónica u otra lápida. */
+function openGrave(person: number): void {
+  document.querySelectorAll<HTMLDialogElement>("dialog[open]").forEach((d) => d !== dlgInfo && d.close());
+  infoKind = "grave";
+  $("info-title").textContent = INFO_TITLE.grave;
+  infoBody.innerHTML = `<p class="empty">Cargando…</p>`;
+  send({ type: "query", what: "grave", person });
+  if (!dlgInfo.open) dlgInfo.showModal();
+  infoBody.scrollTop = 0;
+}
+// En la crónica y en una lápida: un difunto abre su lápida; un pariente vivo, su ficha.
+infoBody.addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-grave],[data-agent]");
+  if (!t || (infoKind !== "grave" && infoKind !== "chronicle")) return;
+  if (t.dataset.grave !== undefined) return openGrave(Number(t.dataset.grave));
+  const agent = Number(t.dataset.agent);
+  dlgInfo.close();
+  setTool("select");
+  select(agent);
+  centerOn(agent);
+});
+function openInfo(kind: Exclude<InfoKind, "grave">): void {
   menu.close();
   infoKind = kind;
   $("info-title").textContent = INFO_TITLE[kind];
@@ -1588,7 +1687,7 @@ function onStoneSnapshot(m: Snapshot): void {
   if (out && !fuelWarned) {
     fuelWarned = true;
     hintMoment("hoguera_sin_combustible");
-    toast("🔥 Las hogueras se apagan: falta combustible. Excavar tierra u hongos da raíces y tallos.");
+    toast("🔥 Las hogueras se apagan: falta combustible. Con un huerto 🌱 juntan tallos secos; excavar tierra u hongos también da.");
   } else if (fuelWarned && (st.fuel >= FUEL_REARM || st.hearths === 0)) fuelWarned = false;
 }
 

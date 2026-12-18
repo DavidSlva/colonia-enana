@@ -25,7 +25,7 @@ import {
 } from "../art";
 
 /** Radio de luz de una hoguera encendida, en casillas (HEARTH_RADIUS de systems/tuning.ts). */
-export const HEARTH_LIGHT = 5;
+const HEARTH_LIGHT = 5;
 
 /** Píxeles por casilla en el lienzo horneado (tamaño del arte). */
 export const T = 12;
@@ -62,15 +62,15 @@ export function moodColor(mood: number): string {
 }
 
 /** Cuadro de animación de los enanos (cada 280 ms) y del agua (cada 350 ms). */
-export const dwarfFrame = (time: number) => Math.floor(time / 280) & 1;
-export const waterFrame = (time: number) => Math.floor(time / 350) % VARIANTS;
+const dwarfFrame = (time: number) => Math.floor(time / 280) & 1;
+const waterFrame = (time: number) => Math.floor(time / 350) % VARIANTS;
 
 /**
  * Hora del día para la luz de la superficie (0 = medianoche, 0,5 = mediodía). El día del juego empieza al
  * amanecer (tick 0 de cada día: ahí suena "Amanece") y anochece a mitad del día (suena "Anochece"), así que
  * la primera mitad del día recorre de amanecer (0,27) a atardecer (0,78) y la segunda, la noche.
  */
-export function dayFracOf(tick: number): number {
+function dayFracOf(tick: number): number {
   const p = (tick % TICKS_PER_DAY) / TICKS_PER_DAY;
   const DAWN = 0.27, DUSK = 0.78;
   return p < 0.5 ? DAWN + (p / 0.5) * (DUSK - DAWN) : (DUSK + ((p - 0.5) / 0.5) * (1 + DAWN - DUSK)) % 1;

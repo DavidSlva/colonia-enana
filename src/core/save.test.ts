@@ -99,7 +99,7 @@ d2("guardado de cartas y carga limpia (AUD2-01, AUD2 #4)", () => {
   i2("un bloque dañado hace fallar registerSystems antes de tocar la simulación", () => {
     const sim = new Sim2({ w: 24, h: 24, d: 2, seed: 8, colonists: 3 });
     registerSystems(sim);
-    for (const bad of ["personas", "sistemas", "eventos"]) {
+    for (const bad of ["personas", "sistemas", "eventos", "piedra", "tradicion"]) {
       const loaded = load2(save2(sim));
       loaded.restoreBlobs![bad] = new Uint8Array([1, 2, 3, 4, 5]).buffer;
       e2(() => registerSystems(loaded), bad).toThrow();
@@ -138,5 +138,18 @@ d2("mensajes al importar un archivo dañado (REV-P2)", () => {
     const m = msgOf(() => registerSystems(loaded));
     e2(m).toBe(DAMAGED_SAVE);
     e2(m).not.toMatch(/JSON|offset|bounds|position|undefined/i);
+  });
+
+  i2("un bloque \"piedra\" dañado o truncado da el mismo mensaje simple (AUD3-03)", () => {
+    const sim = new Sim2({ w: 24, h: 24, d: 2, seed: 8, colonists: 3 });
+    registerSystems(sim);
+    const buf = save2(sim);
+    for (const bad of [new Uint8Array([1, 2, 3, 4, 5]).buffer, load2(buf).restoreBlobs!["piedra"].slice(0, 12)]) {
+      const loaded = load2(buf);
+      loaded.restoreBlobs!["piedra"] = bad;
+      const m = msgOf(() => registerSystems(loaded));
+      e2(m).toBe(DAMAGED_SAVE);
+      e2(loaded.systemCount).toBe(0);
+    }
   });
 });

@@ -13,7 +13,7 @@ export function unpack(p: number): [number, number, number, number] {
   return [p & 255, (p >>> 8) & 255, (p >>> 16) & 255, p >>> 24];
 }
 
-export function clamp255(v: number): number {
+function clamp255(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
 }
 
@@ -35,7 +35,7 @@ export function scale(c: RGB, k: number): RGB {
   return [clamp255(c[0] * k), clamp255(c[1] * k), clamp255(c[2] * k)];
 }
 
-export function rgbToHsl(c: RGB): [number, number, number] {
+function rgbToHsl(c: RGB): [number, number, number] {
   const r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
   const max = Math.max(r, g, b), min = Math.min(r, g, b);
   const l = (max + min) / 2;
@@ -49,7 +49,7 @@ export function rgbToHsl(c: RGB): [number, number, number] {
   return [h * 60, s, l];
 }
 
-export function hslToRgb(h: number, s: number, l: number): RGB {
+function hslToRgb(h: number, s: number, l: number): RGB {
   h = ((h % 360) + 360) % 360;
   s = Math.max(0, Math.min(1, s));
   l = Math.max(0, Math.min(1, l));
@@ -68,7 +68,7 @@ export function shift(c: RGB, dh: number, ks: number, kl: number): RGB {
 }
 
 /** Luminancia relativa WCAG 2.x. */
-export function luminance(c: RGB): number {
+function luminance(c: RGB): number {
   const f = (v: number) => {
     const x = v / 255;
     return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);

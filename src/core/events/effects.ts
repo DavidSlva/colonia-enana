@@ -6,7 +6,7 @@
  *  - "animo": pensamiento con etiqueta propia (lo suma People.moodHook); el mismo texto se refresca.
  *  - "relacion": cambia la opinión de a sobre b por completo y la de b sobre a a la mitad.
  *  - "herida": leve = −4 de ánimo 2 días; grave = −10 de ánimo y sin trabajar 4 días. Dentro de la
- *    red de seguridad una herida grave se vuelve leve. Ninguna herida mata todavía (EXP-17).
+ *    red de seguridad una herida grave se vuelve leve. Una grave puede complicarse y matar (heridas.ts).
  *  - "pausa": deja de tomar trabajos esos días (People.restHook); suelta el trabajo en curso.
  *  - "encadenar": la probabilidad se tira al programar; la cadena hereda los actores.
  */
@@ -17,7 +17,8 @@ import { DIRECTOR_PRESETS } from "../../content/director";
 import type { EventsCtx } from "./ctx";
 import { ROLE_INDEX, skillIndex } from "./conditions";
 import { fillText } from "./text";
-import { MAX_DYN_THOUGHTS } from "./state";
+import { MAX_DYN_THOUGHTS, type Injury } from "./state";
+import { woundInflicted } from "./heridas";
 import * as fx from "./mapfx";
 
 export interface EffectRun {
@@ -63,16 +64,25 @@ export function addMoodThought(ctx: EventsCtx, p: number, label: string, value: 
   list.push({ l: label, v: value, u: now + ticks });
 }
 
-export function injure(ctx: EventsCtx, p: number, grave: boolean): void {
+/**
+ * Hiere a `p`. Una grave puede complicarse con fiebre y, sin cuidados, matar (heridas.ts, REV3-07); `origen` es la
+ * frase con lo que la causó, para la carta. Una segunda herida grave antes de sanar la complica siempre.
+ */
+export function injure(ctx: EventsCtx, p: number, grave: boolean, origen = ""): void {
   if (grave && ctx.safetyNet) grave = false;
   const days = grave ? 4 : 2;
   const until = ctx.tick + days * TICKS_PER_DAY;
   const cur = ctx.st.injuries.get(p);
-  if (cur && cur.u > ctx.tick && cur.g === 1 && !grave) return; // una leve no tapa una grave
-  ctx.st.injuries.set(p, { g: grave ? 1 : 0, u: Math.max(until, cur && cur.u > ctx.tick ? cur.u : 0) });
+  const active = !!cur && cur.u > ctx.tick;
+  if (active && cur!.g === 1 && !grave) return; // una leve no tapa una grave
+  const reopened = active && cur!.g === 1;
+  const next: Injury = reopened ? cur! : { g: grave ? 1 : 0, u: 0 };
+  next.u = Math.max(until, active ? cur!.u : 0);
+  ctx.st.injuries.set(p, next);
   if (grave) {
     ctx.st.dayLoss = true;
     ctx.st.adapt += Math.round(DIRECTOR_PRESETS.adaptacion.porHeridaGrave * 1000);
+    woundInflicted(ctx, p, reopened, origen);
   }
 }
 
@@ -193,6 +203,11 @@ export function applyEffect(ctx: EventsCtx, e: Efecto, run: EffectRun): void {
     case "artefacto": {
       const p = role(e.a);
       if (p >= 0) st.artifacts.push({ p, t: ctx.tick });
+      break;
+    }
+    case "obraPerdida": {
+      const p = role(e.a);
+      if (p >= 0) st.lostWorks.push({ p, t: ctx.tick });
       break;
     }
     case "encargo":

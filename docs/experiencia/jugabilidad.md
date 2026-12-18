@@ -13,7 +13,7 @@ Manda sobre este documento lo que diga `docs/decisiones.md` con fecha posterior,
 3. **Sesiones que caben en un rato.** El juego siempre abre en pausa con un resumen de dónde quedó. El botón **⏩ Hasta que pase algo** avanza rápido y se detiene solo. Hay cortes naturales: encargo cumplido, fin de estación.
 4. **Una sola cola de "Pendientes"** ordenada por urgencia reemplaza las alertas sueltas: lo que necesita atención está siempre en el mismo lugar, a un toque.
 5. **Encargos elegidos por el estado de la colonia**, tres a la vista como máximo, sin castigo por ignorarlos y sin moneda de recompensa. **Hitos** permanentes por era, dos de ellos son la salida de la era.
-6. **Director de eventos v1 desde la fase 3**, no desde la fase 8: sin él, las 40 plantillas de la fase 3 no tienen ritmo. Tres ritmos (Madre Musgo, Viejo Martillo, Hueso Loco) y cuatro durezas (Refugio, Crónica, Leyenda, Polvo y Ceniza). El director solo elige entre eventos con causa real y la muestra con "¿Por qué?".
+6. **Director de eventos v1 desde la fase 3**, no desde la fase 8: sin él, las 40 plantillas de la fase 3 no tienen ritmo. Tres ritmos (Madre Musgo, Viejo Martillo, Hueso Loco) y cuatro durezas (Refugio, Crónica, Leyenda, Montaña Hambrienta). El director solo elige entre eventos con causa real y la muestra con "¿Por qué?".
 7. **Sin patrones oscuros:** sin energía, sin temporizadores que avanzan con la app cerrada, sin recompensas diarias, sin rachas que se pierden, sin notificaciones que llamen a volver.
 8. **Cartas cortas para el pulgar:** título de 32 caracteres, texto de 230 (cuatro líneas a 384 px), hasta tres opciones con el costo a la vista, y la causa en una frase.
 
@@ -104,7 +104,7 @@ Con el calendario actual (`src/core/calendar.ts`), un día de juego dura 1200 ti
 
 ### 2.4 Red de seguridad
 
-Con la dureza Crónica, durante los primeros 5 días de juego (Refugio: 15; Leyenda: 3; Polvo y Ceniza: 0):
+Con la dureza Crónica, durante los primeros 5 días de juego (Refugio: 15; Leyenda: 3; Montaña Hambrienta: 0):
 
 1. **Ningún evento puede matar** ni dejar una herida que mate.
 2. **La comida tiene salida.** Si la comida cae por debajo de 1 ración por colono, el evento "Setas tras la lluvia" sube su peso ×10 (no en invierno). No es una trampa del director: la superficie ya tiene plantas comestibles y el evento las hace crecer.
@@ -261,7 +261,7 @@ Seis días de Viejo Martillo son 12 minutos a 1× o 3 minutos a 4×: en una sesi
 | **Refugio** | ×0,4 | 15 días | No | 0,5 a 1,0 | ×0,5 |
 | **Crónica** (recomendada) | ×1,0 | 5 días | Sí | 0,6 a 1,2 | ×1,0 |
 | **Leyenda** | ×1,4 | 3 días | Sí | 0,7 a 1,4 | ×1,25 |
-| **Polvo y Ceniza** | ×2,0 | Ninguna | Sí | 0,8 a 1,6 | ×1,5 |
+| **Montaña Hambrienta** | ×2,0 | Ninguna | Sí | 0,8 a 1,6 | ×1,5 |
 
 La pantalla de partida nueva muestra dos filas de tarjetas grandes (ritmo y dureza) con su lema, ya elegidas en Viejo Martillo y Crónica: se puede empezar sin leer nada.
 

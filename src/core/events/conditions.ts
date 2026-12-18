@@ -100,6 +100,7 @@ export function matches(ctx: EventsCtx, p: number, a: number, f: FiltroActor, ch
     if (!people || p >= people.count || people.fear[p] !== FEAR_INDEX.get(f.miedo)) return false;
   }
   if (f.edad && (!people || p >= people.count || !compare(people.ageOf(p), f.edad.op, f.edad.v))) return false;
+  if (f.arrebato && !arrebatoPosible(ctx, p)) return false;
   if (f.creyente !== undefined || f.sabeRelatos !== undefined || f.custodio) {
     const lore = ctx.lore;
     if (!lore) return false;
@@ -121,6 +122,26 @@ export function matches(ctx: EventsCtx, p: number, a: number, f: FiltroActor, ch
     }
   }
   return true;
+}
+
+/** Arrebatos perdidos como mucho por vida (REV3-01): después, esa persona ya no tiene arrebatos. */
+export const ARREBATO_MAX_PERDIDAS = 2;
+/** Días (2 años) sin otro arrebato después de perder una obra. */
+export const ARREBATO_ENTRE_DIAS = 120;
+
+/** ¿Puede tener un arrebato? No hizo su obra, perdió menos de ARREBATO_MAX_PERDIDAS y no hace poco. */
+export function arrebatoPosible(ctx: EventsCtx, p: number): boolean {
+  const st = ctx.st;
+  for (const w of st.artifacts) if (w.p === p) return false;
+  let lost = 0;
+  let last = -1;
+  for (const w of st.lostWorks)
+    if (w.p === p) {
+      lost++;
+      last = Math.max(last, w.t);
+    }
+  if (lost >= ARREBATO_MAX_PERDIDAS) return false;
+  return last < 0 || ctx.tick - last >= ARREBATO_ENTRE_DIAS * TICKS_PER_DAY;
 }
 
 /** Puntaje para las formas de elegir que no son al azar (mayor gana; empate: el primero en orden de agente). */
@@ -160,10 +181,52 @@ export function elegirActores(
   rng: Rng | null,
   inherited: readonly number[] | null,
   cooldownTicks: number,
+  avoid: ReadonlySet<number> | null = null,
 ): number[] | null {
   const chosen = [-1, -1, -1];
   if (!actores) return chosen;
-  return pickFrom(ctx, actores, 0, chosen, rng, inherited, cooldownTicks) ? chosen : null;
+  return pickFrom(ctx, actores, 0, chosen, rng, inherited, cooldownTicks, avoid) ? chosen : null;
+}
+
+/**
+ * ¿Hay actores para el evento? Da lo mismo que `elegirActores(ctx, actores, null, null, cooldownTicks) !== null`,
+ * pero sin juntar ni ordenar la lista entera de candidatos: el último rol se conforma con el primero que pasa el
+ * filtro y los anteriores prueban en orden de agente (los mismos MAX_TRIES que la versión completa). El director
+ * lo pregunta por cada plantilla en cada pasada: con muchos colonos era lo más caro de su sorteo (AUD3 #5).
+ */
+export function hayActores(ctx: EventsCtx, actores: readonly Actor[] | undefined, cooldownTicks: number, avoid: ReadonlySet<number> | null = null): boolean {
+  if (!actores) return true;
+  const chosen = [-1, -1, -1];
+  return existsFrom(ctx, actores, 0, chosen, cooldownTicks, avoid);
+}
+
+function existsFrom(ctx: EventsCtx, actores: readonly Actor[], k: number, chosen: number[], cooldownTicks: number, avoid: ReadonlySet<number> | null): boolean {
+  if (k === actores.length) return true;
+  const actor = actores[k];
+  const last = k === actores.length - 1;
+  // Un rol intermedio que elige por puntaje prueba primero a los mejores: ahí sí hace falta la lista ordenada.
+  if (!last && actor.elegir && actor.elegir !== "azar") return pickFrom(ctx, actores, k, chosen, null, null, cooldownTicks, avoid);
+  const ri = ROLE_INDEX[actor.rol];
+  const m = ctx.metrics;
+  let tries = 0;
+  for (let j = 0; j < m.rosterN && tries < MAX_TRIES; j++) {
+    const p = m.rosterPerson[j];
+    if (chosen.includes(p) || avoid?.has(p)) continue;
+    if (cooldownTicks > 0) {
+      const lastT = ctx.st.lastActor.get(p);
+      if (lastT !== undefined && ctx.tick - lastT < cooldownTicks) continue;
+    }
+    if (!matches(ctx, p, m.rosterAgent[j], actor.filtro, chosen)) continue;
+    if (last) return true;
+    tries++;
+    chosen[ri] = p;
+    if (existsFrom(ctx, actores, k + 1, chosen, cooldownTicks, avoid)) {
+      chosen[ri] = -1;
+      return true;
+    }
+  }
+  chosen[ri] = -1;
+  return false;
 }
 
 function pickFrom(
@@ -174,6 +237,7 @@ function pickFrom(
   rng: Rng | null,
   inherited: readonly number[] | null,
   cooldownTicks: number,
+  avoid: ReadonlySet<number> | null = null,
 ): boolean {
   if (k === actores.length) return true;
   const actor = actores[k];
@@ -181,7 +245,7 @@ function pickFrom(
   const inh = inherited ? inherited[ri] : -1;
   if (inh !== undefined && inh >= 0 && ctx.agentOf(inh) >= 0 && !chosen.includes(inh)) {
     chosen[ri] = inh;
-    if (pickFrom(ctx, actores, k + 1, chosen, rng, inherited, cooldownTicks)) return true;
+    if (pickFrom(ctx, actores, k + 1, chosen, rng, inherited, cooldownTicks, avoid)) return true;
     chosen[ri] = -1;
     return false;
   }
@@ -189,7 +253,7 @@ function pickFrom(
   const cand: number[] = [];
   for (let j = 0; j < m.rosterN; j++) {
     const p = m.rosterPerson[j];
-    if (chosen.includes(p)) continue;
+    if (chosen.includes(p) || avoid?.has(p)) continue;
     if (cooldownTicks > 0) {
       const last = ctx.st.lastActor.get(p);
       if (last !== undefined && ctx.tick - last < cooldownTicks) continue;
@@ -214,7 +278,7 @@ function pickFrom(
   const tries = Math.min(cand.length, MAX_TRIES);
   for (let i = 0; i < tries; i++) {
     chosen[ri] = cand[i];
-    if (pickFrom(ctx, actores, k + 1, chosen, rng, inherited, cooldownTicks)) return true;
+    if (pickFrom(ctx, actores, k + 1, chosen, rng, inherited, cooldownTicks, avoid)) return true;
   }
   chosen[ri] = -1;
   return false;

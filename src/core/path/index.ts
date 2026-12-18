@@ -42,7 +42,7 @@ for (let t = 0; t < TILE_INFO.length; t++) WALK[t] = TILE_INFO[t].solid ? 0 : 1;
 const STAIR = Tile.Stair as number;
 
 /** Lado de un bloque de conectividad (potencia de 2). */
-export const CHUNK = 16;
+const CHUNK = 16;
 const CHUNK_SHIFT = 4;
 /** Regiones máximas en un bloque de 16×16 (tablero de ajedrez con 4 vecinos). */
 const RMAX = (CHUNK * CHUNK) >> 1;
@@ -515,7 +515,7 @@ export class PathFinder {
     stamp[from] = gen;
     g[from] = 0;
     parent[from] = -1;
-    this.heapPush(from, this.key(from, 0, tx, ty, tz, w, h, plane));
+    this.heapPush(from, this.key(from, 0, tx, ty, tz, w, h));
 
     let expanded = 0;
     while (this.heapLen > 0) {
@@ -540,7 +540,7 @@ export class PathFinder {
         } else stamp[j] = gen;
         g[j] = gc;
         parent[j] = c;
-        this.heapPush(j, this.key(j, gc, tx, ty, tz, w, h, plane));
+        this.heapPush(j, this.key(j, gc, tx, ty, tz, w, h));
       }
     }
     this.stats.lastExpanded = expanded;
@@ -661,7 +661,7 @@ export class PathFinder {
   }
 
   /** Clave del montículo: f = g + h; a igual f se prefiere mayor g (más cerca del destino). */
-  private key(j: number, gj: number, tx: number, ty: number, tz: number, w: number, h: number, plane: number): number {
+  private key(j: number, gj: number, tx: number, ty: number, tz: number, w: number, h: number): number {
     const x = j % w;
     const rest = (j - x) / w;
     const y = rest % h;

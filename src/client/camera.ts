@@ -51,7 +51,7 @@ export function clampRect(
 }
 
 /** Píxeles del arte por casilla (src/art). */
-export const ART_PX = 12;
+const ART_PX = 12;
 
 /**
  * Tamaño de casilla (px CSS) más cercano a `tile` con el que cada píxel del arte mide un número entero de

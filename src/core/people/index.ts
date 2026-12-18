@@ -11,7 +11,7 @@
  */
 import { Tier } from "../agents";
 import type { Sim } from "../sim";
-import { People } from "./people";
+import { People, PEOPLE_SIMPLE_PERIOD } from "./people";
 import { LIFE_PERIOD, TEACH_PERIOD } from "./life";
 
 export { People, THOUGHT_IDS, MAX_THOUGHTS, MAX_MEMORIES, MAX_RELATIONS } from "./people";
@@ -22,14 +22,16 @@ export { Break, RelKind, THOUGHTS, type ThoughtId } from "./data";
  * === 0; los desfases están elegidos para que no coincidan nunca dos en el mismo tick
  * (tick mod 10: necesidades 7, social 2, crisis 4, entorno 6, habilidades 9, N1 1).
  */
-export const PEOPLE_SYSTEMS = {
+const PEOPLE_SYSTEMS = {
   needs: { period: 10, offset: 3 },
   social: { period: 20, offset: 8 },
   breaks: { period: 50, offset: 46 },
   surroundings: { period: 50, offset: 44 },
   skills: { period: 200, offset: 191 },
-  simple: { period: 400, offset: 399 },
-  // Fase 3 (people/life.ts): vida una vez por día (tick ≡ 5 mod 1200) y crianza cada 200 (tick ≡ 103 mod 200).
+  // N1: 1/8 de los N1 cada 50 ticks (cada uno cada 400, como antes, pero sin el pico de recorrerlos a todos).
+  simple: { period: PEOPLE_SIMPLE_PERIOD, offset: PEOPLE_SIMPLE_PERIOD - 1 },
+  // Fase 3 (people/life.ts): vida escalonada (cada 50 ticks, tick ≡ 5 mod 50; cada persona una vez por día)
+  // y crianza cada 200 (tick ≡ 103 mod 200).
   life: { period: LIFE_PERIOD, offset: LIFE_PERIOD - 5 },
   teach: { period: TEACH_PERIOD, offset: TEACH_PERIOD - 103 },
 } as const;

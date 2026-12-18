@@ -376,7 +376,7 @@ export const THOUGHTS = [
   { id: "comio_favorita", label: "Comió su plato favorito", mood: 8, duration: D, stack: 1, stackPct: 0, memory: null, pending: "comida variada (cocina)" },
   { id: "sin_comida", label: "No había nada que comer", mood: -8, duration: D, stack: 2, stackPct: 50, memory: "Los días de hambre", shift: [[F.generosidad, -2]] },
   { id: "comio_mal", label: "Tuvo que comer algo asqueroso", mood: -4, duration: D, stack: 2, stackPct: 50, memory: null, pending: "comida variada (cocina)" },
-  { id: "durmio_en_el_suelo", label: "Durmió en el suelo", mood: -4, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "durmio_en_el_suelo", label: "Durmió sobre la piedra pelada", mood: -4, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "durmio_bien", label: "Durmió en una buena cama", mood: 3, duration: D, stack: 1, stackPct: 0, memory: null, pending: "camas" },
   // Trabajo
   { id: "termino_trabajo", label: "Terminó un trabajo", mood: 2, duration: D / 2, stack: 3, stackPct: 50, memory: null },
@@ -388,7 +388,7 @@ export const THOUGHTS = [
   { id: "creo_algo", label: "Creó algo con sus propias manos", mood: 6, duration: D, stack: 2, stackPct: 50, memory: null },
   { id: "reclutado", label: "Lo llamaron a las armas", mood: -3, duration: D / 2, stack: 1, stackPct: 0, memory: null },
   // Muerte
-  { id: "vio_cadaver", label: "Vio un cadáver", mood: -6, duration: D * 2, stack: 3, stackPct: 50, memory: "Los cuerpos sin enterrar", shift: [[F.valentia, -1]] },
+  { id: "vio_cadaver", label: "Pasó junto a un muerto sin sepultura", mood: -6, duration: D * 2, stack: 3, stackPct: 50, memory: "Los cuerpos sin enterrar", shift: [[F.valentia, -1]] },
   { id: "murio_colono", label: "Murió alguien de la colonia", mood: -3, duration: D * 3, stack: 3, stackPct: 50, memory: null },
   { id: "murio_amigo", label: "Murió su amigo {o}", mood: -14, duration: D * 8, stack: 3, stackPct: 70, perOther: true, memory: "La muerte de su amigo {o}", shift: [[F.alegria, -2]] },
   { id: "murio_familiar", label: "Murió {o}, de su sangre", mood: -20, duration: D * 10, stack: 3, stackPct: 70, perOther: true, memory: "La muerte de {o}, de su sangre", shift: [[F.alegria, -3], [F.sociabilidad, -2]] },
@@ -405,16 +405,16 @@ export const THOUGHTS = [
   { id: "miedo_oscuridad", label: "Le aterra la oscuridad de lo hondo", mood: -8, duration: D / 4, stack: 1, stackPct: 0, memory: null },
   { id: "miedo_agua", label: "Hay agua cerca y le da pánico", mood: -8, duration: D / 4, stack: 1, stackPct: 0, memory: null },
   { id: "miedo_cielo", label: "El cielo abierto lo abruma", mood: -5, duration: D / 4, stack: 1, stackPct: 0, memory: null },
-  { id: "miedo_cadaver", label: "Vio un cadáver y no lo puede olvidar", mood: -12, duration: D * 2, stack: 2, stackPct: 50, memory: "Los muertos que vio", shift: [[F.ansiedad, 2]] },
+  { id: "miedo_cadaver", label: "No se saca de la cabeza al muerto", mood: -12, duration: D * 2, stack: 2, stackPct: 50, memory: "Los muertos que vio", shift: [[F.ansiedad, 2]] },
   { id: "miedo_soledad", label: "Se quedó solo y tiene miedo", mood: -6, duration: D / 4, stack: 1, stackPct: 0, memory: null },
   // Crisis y metas
-  { id: "desahogo", label: "Se desahogó", mood: 10, duration: D * 2, stack: 1, stackPct: 0, memory: null },
+  { id: "desahogo", label: "Soltó lo que llevaba adentro", mood: 10, duration: D * 2, stack: 1, stackPct: 0, memory: null },
   { id: "obra_terminada", label: "Terminó la obra que imaginaba", mood: 14, duration: D * 4, stack: 1, stackPct: 0, memory: "La obra que creó en su arrebato", shift: [[F.imaginacion, 2]] },
   { id: "presencio_rabieta", label: "Vio la rabieta de {o}", mood: -3, duration: D / 2, stack: 2, stackPct: 50, memory: null },
   { id: "meta_cumplida", label: "Cumplió la meta de su vida", mood: 20, duration: D * 30, stack: 1, stackPct: 0, memory: "El día en que cumplió su meta", shift: [[F.alegria, 3], [F.ambicion, -2]] },
   // Entorno (para cuando haya salas y belleza)
-  { id: "lugar_hermoso", label: "Estuvo en un lugar hermoso", mood: 5, duration: D / 2, stack: 1, stackPct: 0, memory: null, pending: "salas y belleza" },
-  { id: "lugar_feo", label: "El ambiente es feo y descuidado", mood: -4, duration: D / 2, stack: 1, stackPct: 0, memory: null, pending: "salas y belleza" },
+  { id: "lugar_hermoso", label: "Una sala digna de los ancestros", mood: 5, duration: D / 2, stack: 1, stackPct: 0, memory: null, pending: "salas y belleza" },
+  { id: "lugar_feo", label: "Le pesa vivir entre escombros", mood: -4, duration: D / 2, stack: 1, stackPct: 0, memory: null, pending: "salas y belleza" },
   // Entierros (agregado al final: el orden se guarda)
   { id: "sepultura", label: "Le dimos sepultura a {o}", mood: 3, duration: D, stack: 2, stackPct: 50, memory: null },
   // Fase 3: nacimientos, muertes y generaciones (agregados al final: el orden se guarda)

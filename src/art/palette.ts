@@ -58,7 +58,7 @@ const R = (deep: string, dark: string, base: string, light: string, accent: stri
 });
 
 /** Paleta base (nivel subterráneo poco profundo, verano). */
-export const BASE_RAMPS: readonly Ramp[] = [
+const BASE_RAMPS: readonly Ramp[] = [
   /* Void   */ R("#060505", "#0a0908", "#0e0c0a", "#141210", "#1b1712", "#26201a"),
   /* Floor  */ R("#17130f", "#251e18", "#332a22", "#3f352b", "#52453a", "#655648"),
   /* Grass  */ R("#2a3d1d", "#3a5228", "#4b6833", "#5e7f3e", "#86a852", "#b4cf78"),
@@ -73,7 +73,7 @@ export const BASE_RAMPS: readonly Ramp[] = [
 ];
 
 export const OUTLINE: RGB = hex("#15100c");
-export const SHADOW: RGB = hex("#0a0806");
+const SHADOW: RGB = hex("#0a0806");
 
 export const enum Season {
   Spring = 0,
@@ -83,7 +83,7 @@ export const enum Season {
 }
 
 /** Césped de la superficie por estación (la estación solo cambia la superficie: abajo no hay estaciones). */
-export const GRASS_BY_SEASON: readonly Ramp[] = [
+const GRASS_BY_SEASON: readonly Ramp[] = [
   R("#2b411c", "#3c5826", "#4f7232", "#64903f", "#9cc860", "#e8f0a0"), // primavera: verde fresco con flores claras
   BASE_RAMPS[Kind.Grass], // verano
   R("#3d3218", "#5a4a22", "#76622e", "#927a3a", "#c98a3a", "#e8b860"), // otoño: ocre

@@ -13,7 +13,7 @@ import { ease, clamp01 } from "./tween";
 export type ParticleKind = "dust" | "chips" | "sparkle" | "spores" | "leaves" | "smoke";
 
 /** Colores por tipo [r, g, b]. Material de excavación → partículas en feedback.ts. */
-export const PARTICLE_COLORS: Record<ParticleKind, [number, number, number]> = {
+const PARTICLE_COLORS: Record<ParticleKind, [number, number, number]> = {
   dust: [168, 152, 132],
   chips: [128, 118, 110],
   sparkle: [255, 214, 92],

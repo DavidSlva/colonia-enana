@@ -58,11 +58,11 @@ export function fertility(age: number, sex: number): number {
 
 // --- Control de población (comida y lugar) ---
 /** Con menos días de comida por cabeza no se busca tener hijos; desde FOOD_DAYS_FULL, la fertilidad es plena. */
-export const FOOD_DAYS_MIN = 2;
-export const FOOD_DAYS_FULL = 8;
+const FOOD_DAYS_MIN = 2;
+const FOOD_DAYS_FULL = 8;
 /** Lugar: el campamento inicial alcanza para HOUSING_BASE enanos; cada SPACE_PER_DWARF casillas excavadas bajo tierra, uno más. */
-export const HOUSING_BASE = 10;
-export const SPACE_PER_DWARF = 8;
+const HOUSING_BASE = 10;
+const SPACE_PER_DWARF = 8;
 /**
  * Enanos detallados (N0) como máximo (decisión de escala: 500 en un teléfono de gama media). Los que nacen
  * con el cupo lleno quedan en N1; cuando se libera lugar (con DETAIL_HYSTERESIS de margen), los N1 suben a N0.
@@ -93,7 +93,7 @@ export function spaceFactor(pop: number, housing: number): number {
 
 // --- Vejez ---
 /** Desde esta edad hay riesgo de morir de viejo; crece con el cuadrado de los años de más. */
-export const OLD_AGE_FROM = 65;
+const OLD_AGE_FROM = 65;
 /** A esta edad la muerte es segura. */
 export const MAX_AGE = 140;
 /**
@@ -134,8 +134,13 @@ export const MOURNING_TICKS = TICKS_PER_YEAR;
 /** Con más vivos que esto, nacimientos y muertes de viejo solo van al registro (sin carta). */
 export const CARD_POP_LIMIT = 40;
 
-/** Pasada de vida: una vez por día. */
-export const LIFE_PERIOD = TICKS_PER_DAY;
+/**
+ * Pasada de vida: cada persona, una vez por día, pero escalonada (AUD3 #5): el sistema corre cada LIFE_PERIOD
+ * ticks y cada pasada mira a 1 de cada LIFE_SLICES personas (p % LIFE_SLICES). Con 10 000 personas, la pasada
+ * de una vez costaba 5 ms en el servidor (de 15 a 25 en el teléfono).
+ */
+export const LIFE_SLICES = 24;
+export const LIFE_PERIOD = TICKS_PER_DAY / LIFE_SLICES;
 
 // --- Nombres (propios del juego) ---
 /** Nombres de los fundadores (sim.ts) con su sexo, para asignarlo sin azar. */

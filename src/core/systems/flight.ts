@@ -21,7 +21,7 @@ import { Break } from "../people/data";
 /** Cuántas casillas más lejos del grupo tiene que terminar. */
 export const FLEE_DISTANCE = 10;
 /** Nodos máximos de la búsqueda de la huida. */
-export const FLEE_MAX_NODES = 4000;
+const FLEE_MAX_NODES = 4000;
 /** Periodo del sistema (ticks). */
 export const FLIGHT_PERIOD = 10;
 

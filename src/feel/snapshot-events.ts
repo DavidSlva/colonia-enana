@@ -28,7 +28,7 @@ const T_OPEN = 0, T_FARM = 6, T_STAIR = 7;
 const ACT_WORKING = 2;
 const MARK_DIG = 1, MARK_STAIR = 2;
 /** Hambre (0..255) desde la que se avisa; con histéresis para no repetir. */
-export const HUNGER_WARN = 200;
+const HUNGER_WARN = 200;
 const HUNGER_CLEAR = 150;
 /** Máximo de eventos ubicados por instantánea (el resto se resume en uno). */
 const MAX_POS_EVENTS = 6;

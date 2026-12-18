@@ -1,0 +1,237 @@
+/**
+ * Heridas que empeoran y frío extremo: causas de muerte con causa clara y aviso previo (REV3-07).
+ * Decisión del 2026-12-18 en docs/decisiones.md ("Morir de otra cosa que de viejo").
+ *
+ * HERIDA GRAVE (fieras, derrumbes, eventos; `injure` en effects.ts). La ficha dice "Herida grave: necesita
+ * reposo" y el herido no trabaja. Al herirse se decide (azar del flujo "heridas") si la herida se complica:
+ * WOUND.empeoraPct %, más si es anciano, y siempre si se vuelve a herir de gravedad antes de sanar.
+ *  1. Aviso: WOUND.fiebreTrasDias después, carta mala "X tiene fiebre" con lo que ayuda (hoguera encendida y
+ *     alguien que sepa de medicina) y lo que hay ahora. La convalecencia se alarga.
+ *  2. Desenlace: WOUND.fiebreDias más tarde, muere con probabilidad WOUND.muerteBase % − hoguera − curandero
+ *     (+ anciano), nunca menos de WOUND.muerteMin %. La carta de muerte nombra el origen de la herida y lo que
+ *     faltó. Si sobrevive, queda en el registro.
+ * FRÍO EXTREMO (lo llama stoneage.ts en invierno, cada COLD_PERIOD): un ANCIANO que pasa las revisiones seguidas
+ * a la intemperie (superficie, sin la luz de una hoguera y sin pieles) junta frío. A COLD.aviso revisiones (un
+ * día), carta de aviso; a COLD.muerte (dos días), muere de frío. Bajar a la roca, el fuego o una piel lo borran.
+ * Los demás solo lo pasan mal ("Pasó frío"): los enanos no buscan abrigo solos, así que un frío que matara a
+ * cualquiera vaciaba la colonia en su primer invierno (medido: 13 de 13 en la semilla 2026).
+ *
+ * Nada de esto mata dentro de la red de seguridad ni con una dureza sin `eventosMatan` (Refugio).
+ * Determinismo: azar solo de sim.stream("heridas"); personas en el orden del mapa de heridas (inserción).
+ */
+import { TICKS_PER_DAY } from "../calendar";
+import { Activity } from "../agents";
+import type { EventsCtx } from "./ctx";
+import { skillIndex } from "./conditions";
+import { EVENTOS_ERA1 } from "../../content/events-era1";
+
+const CAUSAS = new Map(EVENTOS_ERA1.map((t) => [t.id, t.causa]));
+
+export const WOUND = {
+  /** % de heridas graves que se complican (fiebre). */
+  empeoraPct: 4,
+  /** % extra para un anciano. */
+  empeoraAnciano: 20,
+  /** Días entre la herida y la fiebre (el aviso). */
+  fiebreTrasDias: 1.5,
+  /** Días de fiebre antes del desenlace (tiempo para reaccionar). */
+  fiebreDias: 2,
+  /** % de morir con fiebre, y lo que lo baja o lo sube. */
+  muerteBase: 45,
+  menosHoguera: 15,
+  menosCurandero: 20,
+  masAnciano: 15,
+  muerteMin: 10,
+  /** Nivel de medicina desde el que alguien sabe cuidar una herida. */
+  curanderoNivel: 3,
+} as const;
+
+export const COLD = {
+  /** Revisiones seguidas a la intemperie (cada medio día) hasta el aviso y hasta la muerte. */
+  aviso: 2,
+  muerte: 4,
+} as const;
+
+/** Bandera (con vencimiento) de la última muerte de frío: una por día como mucho. */
+const COLD_FLAG = "_muerte_frio";
+
+/** Periodo del sistema de heridas (ticks). */
+export const WOUNDS_PERIOD = 100;
+
+const DAY = TICKS_PER_DAY;
+const SKILL_MED = skillIndex("medicina");
+
+function nameOf(ctx: EventsCtx, p: number): string {
+  return ctx.sim.names[p] ?? "Alguien";
+}
+
+function firstName(ctx: EventsCtx, p: number): string {
+  return nameOf(ctx, p).split(" ")[0];
+}
+
+/** ¿Puede morir por esto ahora? (fuera de la red de seguridad y con una dureza en la que los eventos matan). */
+function lethal(ctx: EventsCtx): boolean {
+  return !ctx.safetyNet && ctx.dureza.eventosMatan;
+}
+
+function elder(ctx: EventsCtx, p: number): boolean {
+  return (ctx.people?.lifeStage?.(p) ?? 1) === 2;
+}
+
+/**
+ * Herida grave recién hecha (la llama `injure`): decide si se complica. `reopened`: ya tenía una grave sin sanar.
+ * `origen`: frase con lo que la causó ("Un garrón lo hirió: andaba lejos de la luz de una hoguera.").
+ */
+export function woundInflicted(ctx: EventsCtx, p: number, reopened: boolean, origen: string): void {
+  const inj = ctx.st.injuries.get(p);
+  if (!inj) return;
+  if (origen) inj.o = origen;
+  if (!lethal(ctx) || inj.w !== undefined) return;
+  const pct = reopened ? 100 : WOUND.empeoraPct + (elder(ctx, p) ? WOUND.empeoraAnciano : 0);
+  if (ctx.sim.stream("heridas").int(100) < pct) inj.w = ctx.tick + Math.round(WOUND.fiebreTrasDias * DAY);
+}
+
+/** El mejor curandero vivo (adulto, sano, con medicina ≥ curanderoNivel), sin contar a `p`; -1 si no hay. */
+function healer(ctx: EventsCtx, p: number): number {
+  const people = ctx.people;
+  if (!people) return -1;
+  const m = ctx.metrics;
+  let best = -1;
+  let lv = WOUND.curanderoNivel - 1;
+  for (let k = 0; k < m.rosterN; k++) {
+    const q = m.rosterPerson[k];
+    if (q < 0 || q === p || ctx.injured(q) || (people.lifeStage?.(q) ?? 1) === 0) continue;
+    const l = people.skillLevel(q, SKILL_MED);
+    if (l > lv) {
+      lv = l;
+      best = q;
+    }
+  }
+  return best;
+}
+
+/** Lo que originó la herida: lo anotado al herir o, si no, la última línea de la crónica que lo nombra. */
+function origin(ctx: EventsCtx, p: number, since: number): string {
+  const inj = ctx.st.injuries.get(p);
+  if (inj?.o) return inj.o;
+  const list = ctx.st.chronicle;
+  for (let k = list.length - 1; k >= 0 && list[k].t >= since; k--) {
+    const c = list[k];
+    if (!c.p.includes(p)) continue;
+    const causa = CAUSAS.get(c.e) ?? "";
+    return causa && !causa.includes("{") ? `${c.x} ${causa}` : c.x;
+  }
+  return "";
+}
+
+/** Probabilidad (%) de morir de la fiebre ahora, con las razones a la vista. */
+export function feverRisk(ctx: EventsCtx, p: number): { pct: number; hearth: boolean; healer: number; elder: boolean } {
+  const hearth = !!ctx.hooks.litHearth?.();
+  const h = healer(ctx, p);
+  const old = elder(ctx, p);
+  let pct = WOUND.muerteBase - (hearth ? WOUND.menosHoguera : 0) - (h >= 0 ? WOUND.menosCurandero : 0) + (old ? WOUND.masAnciano : 0);
+  pct = Math.max(WOUND.muerteMin, pct);
+  return { pct, hearth, healer: h, elder: old };
+}
+
+/** Avance de las heridas complicadas: fiebre (aviso) y desenlace. Lo corre installEvents cada WOUNDS_PERIOD. */
+export function runWounds(ctx: EventsCtx): void {
+  const st = ctx.st;
+  if (st.injuries.size === 0) return;
+  const now = ctx.tick;
+  let refreshed = false;
+  for (const [p, inj] of st.injuries) {
+    if (inj.w === undefined || now < inj.w) continue;
+    if (!refreshed) {
+      ctx.metrics.refresh();
+      refreshed = true;
+    }
+    const a = ctx.agentOf(p);
+    if (a < 0 || ctx.sim.agents.activity[a] === Activity.Dead) {
+      delete inj.w;
+      delete inj.f;
+      continue;
+    }
+    const name = nameOf(ctx, p);
+    if (inj.f === undefined) {
+      // Aviso: fiebre. La convalecencia dura hasta el desenlace y un día más.
+      inj.f = now;
+      inj.u = Math.max(inj.u, now + Math.round((WOUND.fiebreDias + 1) * DAY));
+      const r = feverRisk(ctx, p);
+      const help =
+        `${r.hearth ? "Hay una hoguera encendida" : "No hay ninguna hoguera encendida"} y ` +
+        `${r.healer >= 0 ? `${firstName(ctx, r.healer)} sabe de medicina` : "nadie sabe de medicina"}.`;
+      ctx.sim.addCard({
+        title: `${firstName(ctx, p)} tiene fiebre`,
+        text: `La herida de ${name} empeoró. Si en ${WOUND.fiebreDias} días no mejora, puede morir. Ayudan el calor de una hoguera y alguien que sepa de medicina. ${help}`,
+        options: [],
+        personId: p,
+        gravity: "mala",
+        cause: origin(ctx, p, now - 8 * DAY) || "Una herida grave que no sanó bien.",
+      });
+      ctx.sim.say(`${name} tiene fiebre: su herida empeoró.`);
+      continue;
+    }
+    if (now < inj.f + Math.round(WOUND.fiebreDias * DAY)) continue;
+    // Desenlace.
+    const r = feverRisk(ctx, p);
+    const roll = ctx.sim.stream("heridas").int(100);
+    const from = origin(ctx, p, inj.f - 8 * DAY);
+    delete inj.w;
+    delete inj.f;
+    if (roll >= r.pct || !lethal(ctx) || !ctx.hooks.kill) {
+      inj.u = Math.min(inj.u, now + DAY);
+      ctx.sim.say(`${name} venció la fiebre y se recupera.`);
+      continue;
+    }
+    const missing: string[] = [];
+    if (!r.hearth) missing.push("no había una hoguera encendida");
+    if (r.healer < 0) missing.push("nadie en la colonia sabía de medicina");
+    const why =
+      `${from ? `${from} ` : ""}La herida se le infectó y la fiebre no cedió` +
+      (missing.length ? `: ${missing.join(" y ")}.` : ", aun con fuego y cuidados.") +
+      (r.elder ? " A su edad, las heridas sanan mal." : "");
+    st.injuries.delete(p);
+    ctx.hooks.kill(a, "sus heridas", why);
+  }
+}
+
+/**
+ * Frío extremo (lo llama stoneage.ts en cada revisión de invierno, por colono): `exposed` = a la intemperie
+ * (superficie, sin la luz de una hoguera y sin pieles). Junta revisiones seguidas; avisa y, si sigue, mata.
+ */
+export function exposeCold(ctx: EventsCtx, p: number, agent: number, exposed: boolean, period: number): void {
+  const st = ctx.st;
+  if (!exposed || !lethal(ctx) || !elder(ctx, p)) {
+    if (st.cold.size > 0) st.cold.delete(p);
+    return;
+  }
+  const prev = st.cold.get(p);
+  const n = prev && ctx.tick - prev.t <= period * 2 ? prev.n + 1 : 1;
+  st.cold.set(p, { n, t: ctx.tick });
+  const name = nameOf(ctx, p);
+  if (n === COLD.aviso) {
+    ctx.sim.addCard({
+      title: `${firstName(ctx, p)} se está helando`,
+      text: `${name} es mayor y lleva un día a la intemperie en pleno invierno, sin fuego ni pieles. Si sigue así, puede morir de frío. Lo abrigan una hoguera encendida o una piel de cuero; bajo tierra, la roca.`,
+      options: [],
+      personId: p,
+      gravity: "mala",
+      cause: "Es mayor y pasa el invierno en la superficie, lejos de una hoguera y sin pieles.",
+    });
+    ctx.sim.say(`${name} se está helando en la superficie.`);
+  }
+  // Nunca masivo: como mucho una muerte de frío por día en toda la colonia (los demás siguen avisados).
+  const last = st.flags.get(COLD_FLAG);
+  if (n >= COLD.muerte && last !== undefined && ctx.tick - (last - DAY) < DAY) st.cold.set(p, { n: COLD.muerte - 1, t: ctx.tick });
+  else if (n >= COLD.muerte && ctx.hooks.kill) {
+    st.flags.set(COLD_FLAG, ctx.tick + DAY);
+    st.cold.delete(p);
+    const days = Math.round((n * period) / DAY);
+    ctx.hooks.kill(
+      agent,
+      "frío",
+      `Era mayor y pasó ${days} días a la intemperie en pleno invierno, sin una hoguera cerca ni pieles que lo abrigaran. Bajo tierra, junto al fuego o con una piel de cuero, se habría salvado.`,
+    );
+  }
+}

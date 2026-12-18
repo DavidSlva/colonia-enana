@@ -46,7 +46,7 @@ export type Metrica =
 
 export type Op = "<" | "<=" | ">" | ">=" | "==";
 
-export const ESTACIONES = ["primavera", "verano", "otoño", "invierno"] as const;
+const ESTACIONES = ["primavera", "verano", "otoño", "invierno"] as const;
 export type Estacion = (typeof ESTACIONES)[number];
 
 /** Una condición sobre la colonia. Todas las condiciones de una lista deben cumplirse (Y). */
@@ -112,6 +112,11 @@ export interface FiltroActor {
   custodio?: boolean;
   /** Edad en años. */
   edad?: { op: Op; v: number };
+  /**
+   * Puede tener un arrebato creador (REV3-01): todavía no hizo su obra, perdió menos de ARREBATO_MAX_PERDIDAS
+   * y el último arrebato perdido fue hace ARREBATO_ENTRE_DIAS días o más (src/core/events/conditions.ts).
+   */
+  arrebato?: true;
 }
 
 export interface Actor {
@@ -156,6 +161,8 @@ export type Efecto =
   | { tipo: "encadenar"; evento: string; enDias: [number, number]; prob?: number }
   | { tipo: "tension"; cambio: number }
   | { tipo: "artefacto"; a: Rol }
+  /** `a` perdió la obra de su arrebato: cuenta para el tope de arrebatos por vida (filtro `arrebato`). */
+  | { tipo: "obraPerdida"; a: Rol }
   /** Ofrece un encargo concreto (lo agrega a la lista si hay lugar). */
   | { tipo: "encargo"; id: string }
   // --- Tradición oral y espíritus (src/core/lore). "El relato" y "el espíritu" son los de la carta. ---

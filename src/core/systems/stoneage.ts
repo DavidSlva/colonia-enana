@@ -18,7 +18,9 @@
  * intento con un ataque (HUNT_REVENGE_PCT); una presa mansa, rara vez con una coz leve.
  *
  * FUEGO (Tile.Hearth, orden "hearth"). Una hoguera cuesta HEARTH_COST de piedra y quema combustible del
- * almacén (FUEL_TICKS por unidad). El combustible sale de excavar tierra (raíces y turba) y hongos (tallos).
+ * almacén (FUEL_TICKS por unidad). El combustible sale de excavar tierra (raíces y turba) y de excavar o recolectar
+ * hongos (tallos); y, sobre todo, de los huertos: cuando el combustible baja de FUEL_TARGET_DAYS días por hoguera,
+ * alguien va a juntar los tallos secos de un huerto (JOB_FUEL, agricultura, FUEL_PER_STALKS por tanda; AUD3-02).
  * Encendida da: luz (aleja a las fieras), calor (en invierno, quien vive en los niveles 0..COLD_MAX_Z pasa
  * frío sin un fuego cerca; las pieles de cuero abrigan a uno cada una), cocina (JOB_COOK: 2 de comida cruda
  * → 3 raciones cocinadas, "Comió algo cocinado al fuego") y es el taller donde se talla. Riesgo de incendio:
@@ -40,11 +42,12 @@ import type { PathFinder } from "../path";
 import type { Rng } from "../rng";
 import type { SystemsState } from "./state";
 import { cancelJob, canWorkFrom, releaseJob } from "./jobs";
-import { JOB_HUNT, JOB_COOK, JOB_CARVE, SKILL_MINERIA, SKILL_COMBATE, SKILL_COCINA } from "./worktypes";
+import { JOB_HUNT, JOB_COOK, JOB_CARVE, JOB_FUEL, SKILL_MINERIA, SKILL_COMBATE, SKILL_COCINA } from "./worktypes";
 import { Beast, Fauna, NO_SPECIES, NUM_SPECIES, SPECIES } from "./fauna";
 import { TICKS_PER_DAY, dateOf } from "../calendar";
 import { eventsOf } from "../events";
 import { injure } from "../events/effects";
+import { exposeCold } from "../events/heridas";
 import {
   FAUNA_CAP,
   FAUNA_MOVE_PERIOD,
@@ -68,6 +71,9 @@ import {
   FIRE_PERIOD,
   FUEL_TICKS,
   FUEL_PER_DIG,
+  FUEL_PER_STALKS,
+  STALKS_TICKS,
+  FUEL_TARGET_DAYS,
   HEARTH_RADIUS,
   COLD_MAX_Z,
   COLD_PERIOD,
@@ -85,7 +91,7 @@ import {
 } from "./tuning";
 
 export const STONE_BLOB = "piedra";
-export const STONE_SAVE_VERSION = 1;
+const STONE_SAVE_VERSION = 1;
 const STONE_MAGIC = 0x44454950; // "PIED"
 
 /** Política de caza por especie. */
@@ -308,7 +314,7 @@ export function stoneAgeView(sim: Sim): StoneAgeView | null {
   const s = states.get(sim);
   if (!s) return null;
   const f = s.fauna;
-  const hungry = foodLow(sim);
+  const hungry = foodLowForHunt(sim);
   const animals: AnimalView[] = [];
   for (let k = 0; k < f.cap; k++) {
     const sp = f.species[k];
@@ -340,14 +346,13 @@ export function stoneAgeView(sim: Sim): StoneAgeView | null {
 
 // ------------------------------------------------------------------ utilidades
 
-function livingDetailed(sim: Sim): number {
-  const ag = sim.agents;
-  let n = 0;
-  for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) n++;
-  return n;
-}
+const livingDetailed = (sim: Sim): number => sim.agents.livingDetailed();
 
-function foodLow(sim: Sim): boolean {
+/**
+ * ¿La colonia "pasa hambre" para la política de caza "cuando falta comida"? La usan la caza y la pantalla (marca
+ * de presa en el mapa): una sola regla (AUD3-10).
+ */
+export function foodLowForHunt(sim: Sim): boolean {
   return sim.stock.food < livingDetailed(sim) * HUNT_FOOD_DAYS;
 }
 
@@ -361,7 +366,7 @@ const art = (name: string) => (name.endsWith("a") ? "una" : "un");
 
 // ------------------------------------------------------------------ módulo
 
-export class StoneAgeSystem {
+class StoneAgeSystem {
   private readonly W: number;
   private readonly H: number;
   private readonly plane: number;
@@ -412,7 +417,7 @@ export class StoneAgeSystem {
     const sim = this.sim;
     const pid = sim.agents.nameId[a];
     const mod = eventsOf(sim);
-    if (mod) injure(mod.ctx, pid, grave);
+    if (mod) injure(mod.ctx, pid, grave, `Fue el ataque de ${by.toLowerCase()}. ${cause}`);
     sim.people?.addThought(pid, "ataque_fiera");
     const name = nameOf(sim, a);
     if (grave) {
@@ -650,7 +655,7 @@ export class StoneAgeSystem {
     }
     if (placed > 0) {
       const d = SPECIES[sp];
-      this.sim.say(d.dangerous ? `Llegaron ${placed === 1 ? `${art(d.name)} ${d.name}` : `${placed} ${d.plural}`} a la montaña. Cuidado lejos del fuego.` : `Una manada de ${d.plural} llegó a la ladera.`);
+      this.sim.say(d.dangerous ? `${placed === 1 ? `Llegó ${art(d.name)} ${d.name}` : `Llegaron ${placed} ${d.plural}`} a la montaña. Cuidado lejos del fuego.` : `Una manada de ${d.plural} llegó a la ladera.`);
     }
   }
 
@@ -724,7 +729,7 @@ export class StoneAgeSystem {
     const ag = sim.agents;
     const ex = st.extra;
     if (f.live === 0) return;
-    const hungry = foodLow(sim);
+    const hungry = foodLowForHunt(sim);
     let repaths = 0;
     for (let k = 0; k < f.cap; k++) {
       if (f.species[k] === NO_SPECIES) continue;
@@ -903,7 +908,11 @@ export class StoneAgeSystem {
     }
     if (wentOut && sim.tick - s.saidOutTick >= TICKS_PER_DAY) {
       s.saidOutTick = sim.tick;
-      sim.say("Una hoguera se apagó: no queda combustible. Excavar tierra u hongos da raíces y tallos para el fuego.");
+      sim.say(
+        this.st.farms > 0
+          ? "Una hoguera se apagó: no queda combustible. Ya van a juntar tallos secos de los huertos."
+          : "Una hoguera se apagó: no queda combustible. Un huerto 🌱 da tallos secos para el fuego; excavar tierra u hongos, raíces y tallos.",
+      );
     }
     // Incendio: solo una hoguera encendida pegada a hongos o a un huerto.
     for (let h = 0; h < s.hearthPos.length; h++) {
@@ -915,6 +924,74 @@ export class StoneAgeSystem {
     s.cooked = Math.min(s.cooked, Math.max(0, sim.stock.food));
     if (Math.floor(sim.tick / FIRE_PERIOD) % Math.max(1, Math.round(COLD_PERIOD / FIRE_PERIOD)) === 0) this.warmth();
     this.workAtHearths(litCount);
+    this.gatherFuel();
+  }
+
+  /**
+   * Tallos secos para el fuego (AUD3-02): con hogueras y el combustible (guardado y en camino) por debajo de
+   * FUEL_TARGET_DAYS días, se crea un trabajo de juntar tallos sobre el huerto más cercano a una hoguera (hasta
+   * uno por hoguera, máximo 2). Con combustible de sobra se sueltan los que nadie empezó.
+   */
+  private gatherFuel(): void {
+    const sim = this.sim;
+    const st = this.st;
+    const jobs = st.jobs;
+    const s = this.s;
+    const m = sim.map;
+    const hearths = s.hearthPos.length;
+    const need = hearths * FUEL_TARGET_DAYS * Math.ceil(TICKS_PER_DAY / FUEL_TICKS);
+    let open = 0;
+    for (let id = 0; id < jobs.high; id++) {
+      const t = jobs.target[id];
+      if (t < 0 || jobs.kind[id] !== JOB_FUEL) continue;
+      if (m.tiles[t] !== Tile.Farm || m.marks[t] !== Mark.None || (jobs.claim[id] < 0 && s.fuel >= need)) {
+        cancelJob(sim, st, id);
+        continue;
+      }
+      open++;
+    }
+    if (hearths === 0 || livingDetailed(sim) === 0) return;
+    const max = Math.min(2, hearths);
+    while (open < max && s.fuel + open * FUEL_PER_STALKS < need) {
+      const j = this.farmNearHearth();
+      if (j < 0) return;
+      jobs.create(j, JOB_FUEL);
+      open++;
+    }
+  }
+
+  /** Huerto libre (sin marca ni trabajo) más cercano a una hoguera de su nivel; si no hay, -1. Orden fijo. */
+  private farmNearHearth(): number {
+    const m = this.sim.map;
+    const s = this.s;
+    const jobAt = this.st.jobs.jobAt;
+    const plane = this.W * this.H;
+    let best = -1;
+    let bestD = Infinity;
+    const seen = new Set<number>();
+    for (const hp of s.hearthPos) {
+      const z = this.zOf(hp);
+      if (seen.has(z)) continue;
+      seen.add(z);
+      const lo = z * plane;
+      for (let i = lo; i < lo + plane; i++) {
+        if (m.tiles[i] !== Tile.Farm || m.marks[i] !== Mark.None || jobAt[i] >= 0) continue;
+        let d = Infinity;
+        for (const h of s.hearthPos) if (this.zOf(h) === z) d = Math.min(d, this.dist(i, h));
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+    }
+    return best;
+  }
+
+  completeFuel(a: number, t: number): void {
+    const sim = this.sim;
+    if (sim.map.tiles[t] !== Tile.Farm) return;
+    this.s.fuel += FUEL_PER_STALKS;
+    sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
   }
 
   wildfire(i: number): void {
@@ -961,16 +1038,23 @@ export class StoneAgeSystem {
     const people = sim.people;
     if (!people) return;
     const ag = sim.agents;
+    const ev = eventsOf(sim);
     let covered = 0;
     for (let a = 0; a < ag.count; a++) {
       if (ag.tier[a] !== Tier.Detailed || ag.activity[a] === Activity.Dead) continue;
       const p = ag.pos[a];
       const pid = ag.nameId[a];
+      // Frío extremo (REV3-07): a la intemperie (superficie, sin fuego ni piel) junta frío; si no, se le pasa.
+      let exposed = false;
       if (this.lit(p)) people.addThought(pid, "calor_hoguera");
       else if (this.zOf(p) <= COLD_MAX_Z) {
         if (covered < this.s.hide) covered++;
-        else people.addThought(pid, "paso_frio");
+        else {
+          people.addThought(pid, "paso_frio");
+          exposed = this.zOf(p) === 0;
+        }
       }
+      if (ev) exposeCold(ev.ctx, pid, a, exposed, COLD_PERIOD);
     }
   }
 
@@ -1115,7 +1199,7 @@ export class StoneAgeSystem {
     }
     s.hearthFuel.push(fuel);
     const risk = this.flammableAround(i, false) > 0 ? " Ojo: hay hongos o un huerto pegados, y las chispas pueden prenderlos." : "";
-    sim.say(fuel > 0 ? `Se encendió una hoguera.${risk}` : `Se armó una hoguera, pero falta combustible: excavar tierra u hongos da raíces y tallos.${risk}`);
+    sim.say(fuel > 0 ? `Se encendió una hoguera.${risk}` : `Se armó una hoguera, pero falta combustible: los huertos 🌱 dan tallos secos, y excavar tierra u hongos, raíces y tallos.${risk}`);
   }
 
   setHunt(k: number, on: boolean): void {
@@ -1185,6 +1269,11 @@ export function installStoneAge(sim: Sim, st: SystemsState, pf: PathFinder): Sto
     ticks: COOK_TICKS,
     complete: (_id, _t, a) => sys.completeCook(a),
     label: (w) => (w ? "Cocinando junto al fuego" : "Yendo a cocinar a la hoguera"),
+  };
+  jobs.custom[JOB_FUEL] = {
+    ticks: STALKS_TICKS,
+    complete: (_id, t, a) => sys.completeFuel(a, t),
+    label: (w) => (w ? "Juntando tallos secos para el fuego" : "Yendo a juntar tallos al huerto"),
   };
   jobs.custom[JOB_CARVE] = {
     ticks: CARVE_TICKS,

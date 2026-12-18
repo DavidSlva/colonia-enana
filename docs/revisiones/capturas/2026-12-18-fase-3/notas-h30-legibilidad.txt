@@ -1,0 +1,27 @@
+estado {"date":"D1 · Prim. · A31","alive":32,"stock":{"stone":1610,"ore":1,"food":28986}}
+⏱ abrir m-tradition: 122.5 ms (incluye el viaje de Playwright)
+50-tradicion {"root":"dlg-info","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ tocar ítem en m-tradition: 72.9 ms (incluye el viaje de Playwright)
+detalle ["Tradición\n✕\n\nLos relatos pasan de boca en boca: los mayores se los cuentan a los jóvenes y cada versión cambia un poco.\n\n📜 38 vivos · ⚠ 5 en peligro\n\n✨\nEl mito de Gresul\n✶ Mito\n👥 lo saben 32 · año 1\n\nDicen que Gresul escupió esporas en la oscuridad para que nadie pasara hambre. Por eso se baja callado a los niveles nuevos.\n\nTono: asombro · fidelidad 5 % · lo atribuyen a Gresul\n\nEnseña: Vive para su fe\n\n🌑\n¡Derrumbe! (Mirta, año 1)\n● Fiel\n👥 lo saben 32 · año 1\n⭐\nUn año sin hambre\n✶ Mito\n👥 lo saben 32 · año 2\n✨\nLo que soñó Tórvalo Cobrizo\n✶ Mito\n👥 lo saben 32 · año 11\n✨\nLo que soñó Tórvalo Cobrizo\n✶ Mito\n👥 lo saben 32 · año 16\n✨\nEl consejo del fuego (Doran, año 17)\n● Fiel\n👥 lo saben 32 · año 17\n✨\nLo que soñó Brunilda Piedrafría\n✶ Mito\n👥 lo saben 32 · año 18\n✨\nLo que soñó Brunilda Piedrafría\n✶ Mito\n👥 lo saben 32 · año 20\n⭐\nUna obra sin igual\n◐ Exagerado\n👥 lo saben 32 · año 21\n🌑\nH"]
+50-tradicion detalle {"root":"dlg-info","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ abrir m-pantheon: 74.1 ms (incluye el viaje de Playwright)
+51-espiritus {"root":"dlg-info","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ tocar ítem en m-pantheon: 89.7 ms (incluye el viaje de Playwright)
+detalle ["Espíritus\n✕\n\n🗿 32 creyentes · 0 escépticos\n\nEs lo que creen tus enanos: el favor sube y baja con señales y ofrendas, y solo cambia el ánimo de los devotos.\n\nKrubil\nla Espalda de las Raíces\n\nun oso que se acomoda en sueños\n\nla montaña\nlos sueños\nla oscuridad\nla piedra\n▼ Molesto\n\n👥 24 lo veneran · Celoso\n\nÚltima señal: «Grietas en el sueño»\n\nMito y carácter\n\nDicen que Krubil dejó que los enanos vivieran en su panza. Por eso los sueños se cuentan antes del desayuno.\n\nSe ofende fácil y tarda en olvidar.\n\nGresul\nla Paciente de la Humedad\n\nun tejón que huele a tierra mojada\n\nlos hongos\nlo hondo\nla muerte\n● Indiferente\n\n👥 2 lo veneran · Generoso\n\nÚltima señal: «Setas tras la lluvia»\n\nMito y carácter\nEimnuk\nla Lavandera de las Grietas\n\nun sapo viejo que nunca parpadea\n\nel agua\nel cielo\nel fuego\n● Indiferente\n\n👥 6 lo veneran · Caprichoso\n\nÚltima señal: «Helada negra»\n\nMito y carácter"]
+51-espiritus detalle {"root":"dlg-info","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ abrir m-chronicle: 82.5 ms (incluye el viaje de Playwright)
+52-cronica {"root":"dlg-info","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ abrir almacén: 86.9 ms (incluye el viaje de Playwright)
+almacén {"root":"dlg-store","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ abrir lista de colonos: 89.7 ms (incluye el viaje de Playwright)
+lista {"root":"dlg-colonists","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ tocar colono en la lista: 182.7 ms (incluye el viaje de Playwright)
+⏱ pestaña Familia: 88.7 ms (incluye el viaje de Playwright)
+ficha Familia {"root":"sheet","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ pestaña Relatos: 93.2 ms (incluye el viaje de Playwright)
+ficha Relatos {"root":"sheet","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+⏱ pestaña Recuerdos: 69.5 ms (incluye el viaje de Playwright)
+ficha Recuerdos {"root":"sheet","small":[],"nSmall":0,"tiny":[],"nTiny":0,"overflowX":false}
+fauna visible {"z":1,"out":[{"id":1,"sp":1,"x":30,"y":32,"f":0},{"id":2,"sp":1,"x":33,"y":32,"f":0},{"id":4,"sp":1,"x":29,"y":21,"f":0},{"id":9,"sp":1,"x":37,"y":32,"f":0},{"id":13,"sp":1,"x":33,"y":25,"f":0},{"id":16,"sp":1,"x":28,"y":29,"f":0}]}
+animal en pantalla {"x":344,"y":384}
+errores []

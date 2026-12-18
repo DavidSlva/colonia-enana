@@ -3,6 +3,7 @@
  *  - Excavar y tallar escaleras → minería.
  *  - Enterrar un cadáver (cavar su tumba) → construcción.
  *  - Recolectar hongos silvestres (automático cuando falta comida, forage.ts) → agricultura.
+ *  - Juntar tallos secos de los huertos para el fuego (JOB_FUEL, automático cuando baja el combustible) → agricultura.
  *  - Cosechar y plantar (cuando existan como trabajos) → agricultura.
  *  - Cazar (JOB_HUNT) → combate; cocinar (JOB_COOK) → cocina; tallar herramientas (JOB_CARVE) → artesanía.
  *  - Acarrear: todavía no existe.
@@ -16,7 +17,7 @@ export const SKILL_MINERIA = skillIndex("mineria");
 export const SKILL_AGRICULTURA = skillIndex("agricultura");
 export const SKILL_CONSTRUCCION = skillIndex("construccion");
 export const SKILL_COCINA = skillIndex("cocina");
-export const SKILL_ARTESANIA = skillIndex("artesania");
+const SKILL_ARTESANIA = skillIndex("artesania");
 export const SKILL_COMBATE = skillIndex("combate");
 
 /**
@@ -42,6 +43,11 @@ export const JOB_FORAGE = 17;
 export const JOB_HUNT = 18;
 export const JOB_COOK = 19;
 export const JOB_CARVE = 20;
+/**
+ * Juntar tallos secos (AUD3-02): cortar los tallos viejos de un huerto para el fuego. Agricultura. Se trabaja
+ * parado sobre el huerto (es caminable). Lo crea el fuego de stoneage.ts cuando baja el combustible.
+ */
+export const JOB_FUEL = 21;
 /** Distancia (Chebyshev, mismo nivel) desde la que se puede cazar: lanza o piedra con honda. */
 export const HUNT_RANGE = 3;
 
@@ -60,7 +66,7 @@ export interface CustomJob {
 
 /** ¿El trabajo se hace parado sobre su casilla (entierro, cocinar, tallar)? */
 export function worksOnTile(kind: number): boolean {
-  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE;
+  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_FUEL;
 }
 
 /** ¿El trabajo sale de una marca del mapa (Mark.Dig o Mark.Stair) y depende de ella? */
@@ -71,7 +77,7 @@ export function isMarkJob(kind: number): boolean {
 /** Oficio de un tipo de trabajo (marca del mapa o JOB_BURY). */
 export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_BURY) return SKILL_CONSTRUCCION;
-  if (mark === JOB_FORAGE) return SKILL_AGRICULTURA;
+  if (mark === JOB_FORAGE || mark === JOB_FUEL) return SKILL_AGRICULTURA;
   if (mark === JOB_HUNT) return SKILL_COMBATE;
   if (mark === JOB_COOK) return SKILL_COCINA;
   if (mark === JOB_CARVE) return SKILL_ARTESANIA;

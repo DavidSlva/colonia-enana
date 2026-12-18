@@ -143,9 +143,9 @@ export function renderHearthCard(el: HTMLElement, lit: boolean, fuel: number | n
     `<p class="card-text">${
       lit
         ? "Da luz (las fieras no entran a 5 casillas), calor en invierno, y junto a ella se cocina y se tallan herramientas de piedra."
-        : "Sin fuego no hay luz, ni calor, ni cocina. Vuelve a prender sola cuando haya combustible: excavar tierra u hongos da raíces y tallos."
+        : "Sin fuego no hay luz, ni calor, ni cocina. Vuelve a prender sola cuando haya combustible: con un huerto 🌱, alguien junta tallos secos; excavar tierra u hongos también da."
     }</p>` +
-    (fuel !== null ? `<p class="beast-risk">🪵 Combustible en el almacén: <b>${fuel}</b> · cada hoguera gasta 2 por día.</p>` : "") +
+    (fuel !== null ? `<p class="beast-risk">🪵 Combustible en el almacén: <b>${fuel}</b> · cada hoguera gasta 2 por día. Con poco, alguien junta tallos secos de los huertos.</p>` : "") +
     `<div class="card-opts"><button data-act="remove" class="danger">Quitar hoguera</button></div>`;
   el.querySelector('[data-act="remove"]')!.addEventListener("click", onRemove);
 }
@@ -174,7 +174,7 @@ export function renderStore(el: HTMLElement, p: StoreInput, onPolicy: (species: 
   if (st) {
     const lit = st.hearths ? `${st.hearthsLit} de ${st.hearths} hogueras encendidas · ` : "";
     html +=
-      row("🪵", "Combustible", String(st.fuel), `${lit}sale de excavar tierra y hongos`) +
+      row("🪵", "Combustible", String(st.fuel), `${lit}tallos secos de los huertos, tierra y hongos`) +
       row("🟫", "Cuero", String(st.hide), `Cada cuero abriga a un enano en invierno${p.alive ? ` (${Math.min(st.hide, p.alive)} de ${p.alive})` : ""}`) +
       row("🦴", "Hueso", String(st.bone), "Con 1 de piedra hace una herramienta") +
       row("🪓", "Herramientas", `${st.tools}+${st.toolsInUse}`, `${st.tools} guardadas, ${st.toolsInUse} en uso: excavar y cazar rinde más`);

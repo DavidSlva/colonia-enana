@@ -22,7 +22,7 @@ export const SKILL_LABEL: Record<SkillName, string> = {
 };
 
 export interface Reason {
-  label: string; // "Comió algo decente", "Durmió en el suelo"
+  label: string; // "Comió algo decente", "Durmió sobre la piedra pelada"
   value: number; // aporte al ánimo, por ejemplo -10 o +5
   untilTick?: number; // cuándo se olvida (si es temporal)
 }
@@ -47,7 +47,8 @@ export interface PersonCard {
   memories: { label: string; tick: number }[];
   lifeGoal: string;
   /** Solo si murió (REV2-05): causa ("hambre"), tick y frase para la ficha ("Murió de hambre el día 8 de primavera."). */
-  death?: { cause: string; tick: number; text: string };
+  /** Muerte: causa, tick, frase para la ficha y la causa de fondo si se sabe (REV3-04). */
+  death?: { cause: string; tick: number; text: string; why?: string };
   // --- Fase 3: vida, linaje y generaciones (opcionales: la interfaz puede ignorarlos) ---
   /** "mujer" u "hombre" (solo importa para el embarazo). */
   sex?: "mujer" | "hombre";
@@ -148,4 +149,6 @@ export interface EventCard {
    * de la esfera en las cartas que son señales (SENALES) y el espíritu nombrado en las de espíritus.
    */
   spiritId?: number;
+  /** Carta informativa ya leída (orden "read_card", AUD3-01): no pide atención y se va sola a los 2 días. */
+  read?: boolean;
 }

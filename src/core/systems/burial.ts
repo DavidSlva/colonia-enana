@@ -3,7 +3,7 @@
  *
  * Cada cadáver (colono con Activity.Dead) recibe un trabajo JOB_BURY sobre su casilla, del oficio
  * construcción: un enano va hasta él, cava una tumba simple en el sitio durante BURY_WORK_TICKS y el
- * cuerpo se retira del mapa (su ranura de colono queda libre). Así deja de dar "Vio un cadáver", y
+ * cuerpo se retira del mapa (su ranura de colono queda libre). Así deja de dar "Pasó junto a un muerto sin sepultura", y
  * quienes están cerca (y el sepulturero) reciben "Le dimos sepultura a {o}".
  *
  * Los trabajos de entierro no salen de marcas ni se guardan: este sistema los vuelve a crear (por
@@ -20,7 +20,7 @@ export const BURY_WORK_TICKS = 30;
 /** Cada cuántos ticks se buscan cadáveres sin trabajo de entierro. */
 export const BURY_SCAN_PERIOD = 20;
 /** Distancia (Chebyshev, mismo nivel) a la que se recibe "Le dimos sepultura". */
-export const BURY_THOUGHT_RANGE = 8;
+const BURY_THOUGHT_RANGE = 8;
 
 /** Crea un trabajo de entierro para cada cadáver que no lo tenga (si su casilla está libre de trabajos). */
 export function scanCorpses(sim: Sim, st: SystemsState): void {
@@ -35,7 +35,7 @@ export function scanCorpses(sim: Sim, st: SystemsState): void {
 }
 
 /** Cadáver (colono muerto) en la casilla, el de menor id; -1 si no hay. */
-export function corpseAt(sim: Sim, pos: number): number {
+function corpseAt(sim: Sim, pos: number): number {
   const ag = sim.agents;
   for (let a = 0; a < ag.count; a++) if (ag.tier[a] !== Tier.Free && ag.activity[a] === Activity.Dead && ag.pos[a] === pos) return a;
   return -1;

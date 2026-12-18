@@ -12,7 +12,7 @@ import { esc } from "./colony-ui";
 import { dateOf } from "../core/calendar";
 
 /** Tono del relato: ícono + palabra (se distingue sin color). */
-export const TONO: Record<string, { icon: string; label: string }> = {
+const TONO: Record<string, { icon: string; label: string }> = {
   orgullo: { icon: "⭐", label: "orgullo" },
   miedo: { icon: "🌑", label: "miedo" },
   pena: { icon: "💧", label: "pena" },
@@ -32,13 +32,13 @@ export function ageLine(c: PersonCard): string {
   return parts.join(" · ");
 }
 
-/** Enlace a un pariente: abre su ficha si tiene colono (los difuntos con †). */
+/** Enlace a un pariente: abre su ficha si tiene colono; un difunto ya enterrado abre su lápida (REV3-03). */
 function kinLink(k: KinRef, agents: Record<number, number> | undefined): string {
   const label = `${esc(k.name)}${k.dead ? " †" : ""}`;
   const a = agents?.[k.id];
-  return a !== undefined
-    ? `<button class="link kin" data-agent="${a}">${label}</button>`
-    : `<span class="kin plain">${label}</span>`;
+  if (a !== undefined) return `<button class="link kin" data-agent="${a}">${label}</button>`;
+  if (k.dead) return `<button class="link kin" data-grave="${k.id}">${label}</button>`;
+  return `<span class="kin plain">${label}</span>`;
 }
 
 /** Pestaña "Familia": etapa, embarazo, padres, pareja, hijos, generación, herencia y el resto de las relaciones. */

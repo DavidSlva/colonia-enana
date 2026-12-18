@@ -63,7 +63,7 @@ export interface Backup {
 }
 
 /** Versión de formato escrita en la cabecera de un guardado (u32 en el byte 4), o 0. */
-export function saveVersionOf(data: ArrayBuffer): number {
+function saveVersionOf(data: ArrayBuffer): number {
   return data.byteLength >= 8 ? new DataView(data).getUint32(4, true) : 0;
 }
 

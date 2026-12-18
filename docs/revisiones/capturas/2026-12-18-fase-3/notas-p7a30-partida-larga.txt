@@ -1,0 +1,359 @@
+al importar ["Resumen al volver\n\nDía 1 de primavera, año 31\n\n👥 32 · 🍄 28986 · 🪨 1610 · ✨ 1\n\nLO ÚLTIMO\nLlegó la primavera: los hongos silvestres vuelven a brotar en la ladera.\nEl sueño de Tórvalo Cobrizo ya es parte de lo que se cuenta.\nSin respuesta a «Un sueño con dueño»: se eligió «Escucharlo junto al fuego».\nPENDIENTE\n📜 La voz de los viejos\n📜 Amistad de pico y pala\nSeguir"]
+estado {"date":"D1 · Prim. · A31","alive":32,"stock":{"stone":1610,"ore":1,"food":28986},"z":0}
+lista (ms 87 ) Colonos
+✕
+Adultos (30)
+🙂
+Bastián Hondo
+83 años · mayor · Comiendo
+−1
+🙂
+Berta Roblehondo
+60 años · Sin hacer nada
+−1
+🙂
+Brena Hondo
+34 años · Sin hacer nada
+−1
+🙂
+Brunilda Piedrafría
+81 años · mayor · Comiendo
+−1
+🙂
+Dita Guijarro
+16 años · Durmiendo
+−1
+🙂
+Doran Hondo
+90 años · mayor · Comiendo
+−1
+🙂
+Fenra Guijarro
+27 años · Sin hacer nada
+−1
+🙂
+Gerda Hondo
+32 años · Durmiendo
+−1
+🙂
+Grisa Guijarro
+13 años · Sin hacer nada
+−1
+🙂
+Halvar Grisalba
+46 años · Sin hacer nada
+−1
+🙂
+Ingo Piedrafría
+17 años · Sin hacer nada
+−1
+🙂
+Ivar Piedrafría
+76 años · mayor · Comiendo
+−1
+🙂
+Jorund Hondo
+29 años · Sin hacer nada
+−1
+😄
+Kálor Escarcha
+50 años · Sin hacer nada
+−1
+🙂
+Kardo Grisalba
+19 años · Sin hacer nada
+−1
+🙂
+Karla Guijarro
+32 años · Sin hacer nada
+−1
+😄
+Lodur Hondonada
+38 años · Durmiendo
+−1
+🙂
+Lunda Guijarro
+18 años · Sin hacer nada
+−1
+🙂
+Magnar Hondo
+18 años · Sin hacer nada
+−1
+🙂
+Magra Guijarro
+13 años · Sin hacer nada
+−1
+🙂
+Mirta Hondo
+60 años · Comiendo
+−1
+🙂
+Morto Grisalba
+30 años · Comiendo
+−1
+🙂
+Nelda Guijarro
+55 años · Sin hacer nada
+−1
+🙂
+Olaf Piedrafría
+94 años · mayor · Comiendo
+−1
+🙂
+Orla Guijarro
+17 años · Sin hacer nada
+−1
+🙂
+Ruda Cobrizo
+52 años · Comiendo
+−1
+🙂
+Runa Pedernal
+34 años · Durmiendo
+−1
+🙂
+Tilda Guijarro
+21 años · Sin hacer nada
+−1
+🙂
+Tórvalo Cobrizo
+72 años · Comiendo
+−1
+🙂
+Valdo Escarcha
+15 años · Sin hacer nada
+−1
+Niños (2)
+
+Juegan y aprenden de los mayores; desde los 6 años ayudan a recolectar. No se los puede reclutar ni ordenar.
+
+🙂
+Nora Cobrizo
+8 a
+niño 🙂Nora Cobrizo8 años · Comiendo−1
+ficha niño Nora Cobrizo
+8 años · Niña · Comiendo
+✕
+Contento (+30)
+📍 Ver
+Ánimo
+Necesidades
+Personalidad
+Habilidades
+Familia
+Relatos
+Recuerdos
+Ánimo
++30
+Estrés
+0
+POR QUÉ SE SIENTE ASÍ
+Su buen carácter
++13
+Pasó un buen rato con Ruda Cobrizo
++6
+Rezó en calma
++4
+Comió algo decente
++3
+Nadie quedó atrás
++3
+Orgullo por los relatos del clan
++3
+Le pesan los relatos de miedo
+−2
+familia Niña. Aprende de los adultos que tiene cerca y ayuda a recolectar y cultivar, más despacio.
+
+Padres
+Ruda Cobrizo
+Ivar Piedrafría
+Generación
+1.ª del clan
+RELACIONES
+Ruda Cobrizo
+Familia
++91
+Ivar Piedrafría
+Familia
++89
+Ingo Piedrafría
+Familia
++74
+Kálor Escarcha
+Conocido
++11
+Tilda Guijarro
+Conocido
++9
+Jorund Hondo
+Conocido
++6
+Magra Guijarro
+Conocido
++6
+Bastián Hondo
+Conocido
++5
+Karla Guijarro
+Conocido
++4
+Olaf Piedrafría
+Conocido
++3
+Magnar Hondo
+Conocido
++2
+Orla Guijarro
+Conocido
++1
+tocó pariente Ruda Cobrizo -> Ruda Cobrizo
+relatos ficha 🗿
+Cree en Eimnuk
+devoción 50
+
+26 relatos · toca uno para oír su versión.
+
+✨
+El consejo del fuego (Doran, año 17)
+● Fiel
+🌑
+¡Derrumbe! (Mirta, año 1)
+● Fiel
+🌑
+La montaña se sacude (otoño del año 16)
+● Fiel
+🌑
+Helada negra (año 21)
+● Fiel
+✨
+Lo que soñó Tórvalo Cobrizo
+● Fiel
+🌑
+El enojo de Eimnuk (Bastián, año 22)
+◐ Exagerado
+✨
+Lo que soñó Tórvalo Cobrizo
+◐ Exagerado
+⭐
+Una obra sin igual
+◐ Exagerado
+✨
+Lo que soñó Tórvalo Cobrizo
+◌ Confuso
+⭐
+La primera obra
+◌ Confuso
+✨
+Lo que soñó Tórvalo Cobrizo
+◌ Confuso
+✨
+Lo que soñó Tórvalo Cobrizo
+◌ Confuso
+✨
+Lo que soñó Brunilda Piedrafría
+✶ Mito
+✨
+Huesos de piedra (Runa, año 22)
+✶ Mito
+✨
+Lo que soñó Brunilda Piedrafría
+✶ Mito
+✨
+Lo que soñó Tórvalo Cobrizo
+✶ Mito
+✨
+Lo que soñó Brunilda Piedrafría
+✶ Mito
+✨
+Lo que soñó Brunilda Piedrafría
+✶ Mito
+✨
+Lo qu
+muertos en lista 0
+muerto null
+ficha muerto 
+    
+      
+      
+        Ruda Cobrizo52 años · Adulta · Sin hacer nada
+        ✕
+      
+      Tranquilo (+21)
+      
+        🎯 Ordenar
+        🛡 Reclutar
+        📍 Ver
+      
+    
+    ÁnimoNecesidadesPersonalidadHabilidadesFamiliaRelatosRecuerdos
+    🗿 Cree en Eimnuk devoción 5026 relatos · toca uno para oír su versión.✨El consejo del fuego (Doran, año 17)● FielEn el consejo del fuego, la colonia eligió su rumbo.Tono: asombro · fidelidad 97 %🌑¡Derrumbe! (Mirta, año 1)● FielSe derrumbó la sala grande; sacaron a Mirta Hondo de entre las piedras, con heridas.Tono: miedo · fidelidad 96 %🌑
+39-tradicion ["Tradición\n✕\n\nLos relatos pasan de boca en boca: los mayores se los cuentan a los jóvenes y cada versión cambia un poco.\n\n📜 38 vivos · ⚠ 5 en peligro\n\n✨\nEl mito de Gresul\n✶ Mito\n👥 lo saben 32 · año 1\n🌑\n¡Derrumbe! (Mirta, año 1)\n● Fiel\n👥 lo saben 32 · año 1\n⭐\nUn año sin hambre\n✶ Mito\n👥 lo saben 32 · año 2\n✨\nLo que soñó Tórvalo Cobrizo\n✶ Mito\n👥 lo saben 32 · año 11\n✨\nLo que soñó Tórvalo Cobrizo\n✶ Mito\n👥 lo saben 32 · año 16\n✨\nEl consejo del fuego (Doran, año 17)\n● Fiel\n👥 lo saben 32 · año 17\n✨\nLo que soñó Brunilda Piedrafría\n✶ Mito\n👥 lo saben 32 · año 18\n✨\nLo que soñó Brunilda Piedrafría\n✶ Mito\n👥 lo saben 32 · año 20\n⭐\nUna obra sin igual\n◐ Exagerado\n👥 lo saben 32 · año 21\n🌑\nHelada negra (año 21)\n● Fiel\n👥 lo saben 32 · año 21\n✨\nLo que soñó Tórvalo Cobrizo\n◐ Exagerado\n👥 lo saben 32 · año 27\n✨\nLo que soñó Tórvalo Cobrizo\n● Fiel\n👥 lo saben 32 · año 29\n⭐\nLa primera obra\n◌ Confuso\n"]
+40-espiritus ["Espíritus\n✕\n\n🗿 32 creyentes · 0 escépticos\n\nEs lo que creen tus enanos: el favor sube y baja con señales y ofrendas, y solo cambia el ánimo de los devotos.\n\nKrubil\nla Espalda de las Raíces\n\nun oso que se acomoda en sueños\n\nla montaña\nlos sueños\nla oscuridad\nla piedra\n▼ Molesto\n\n👥 24 lo veneran · Celoso\n\nÚltima señal: «Grietas en el sueño»\n\nMito y carácter\nGresul\nla Paciente de la Humedad\n\nun tejón que huele a tierra mojada\n\nlos hongos\nlo hondo\nla muerte\n● Indiferente\n\n👥 2 lo veneran · Generoso\n\nÚltima señal: «Setas tras la lluvia»\n\nMito y carácter\nEimnuk\nla Lavandera de las Grietas\n\nun sapo viejo que nunca parpadea\n\nel agua\nel cielo\nel fuego\n● Indiferente\n\n👥 6 lo veneran · Caprichoso\n\nÚltima señal: «Helada negra»\n\nMito y carácter"]
+41-cronica ["Crónica\n✕\nINVIERNO DEL AÑO 30\nDía 14\nLos heridos de la colonia volvieron a trabajar.\nDía 9\n★ Se derrumbó la sala grande; sacaron a Lunda Guijarro de entre las piedras, con heridas.\nDía 8\nLa montaña tembló en invierno.\nDía 7\nUna helada arrasó la superficie en invierno.\nDía 7\nLos heridos de la colonia volvieron a trabajar.\nDía 2\n★ Se derrumbó la sala grande; sacaron a Gerda Hondo de entre las piedras, con heridas.\nOTOÑO DEL AÑO 30\nDía 14\nLos heridos de la colonia volvieron a trabajar.\nDía 10\nLos heridos de la colonia volvieron a trabajar.\nDía 10\nEn el consejo del fuego, la colonia eligió su rumbo.\nDía 5\n★ Se derrumbó la sala grande; sacaron a Berta Roblehondo de entre las piedras, con heridas.\nVERANO DEL AÑO 30\nDía 12\nLos heridos de la colonia volvieron a trabajar.\nDía 7\n★ Se derrumbó la sala grande; sacaron a Doran Hondo de entre las piedras, con heridas.\nDía 1\nLos heridos de la colonia v"]
+42-hitos ["Camino de la era\n✕\n\nEra de los fundadores: 5 de 6 hitos cumplidos. La era termina con Años de abundancia y Un hogar en la roca.\n\n✔\nEl primer invierno\nSobrevive al primer año completo.\n✔\nDiez bocas\nLlega a 10 colonos.\n✔\nLa primera obra\nQue alguien termine una obra en un arrebato creador.\n✔\nUn año sin hambre\nPasa 60 días seguidos sin que nadie pase hambre.\n✔\nAños de abundancia\nCierra 3 años seguidos con 10 raciones por colono.\n⭐\nUn hogar en la roca\nUna estación entera con todos bajo tierra y huertos para todos."]
+almacén Almacén
+✕
+🍄
+Comida
+Huertos, recolección y caza
+28984
+🪨
+Piedra
+Huertos (5 por casilla), hogueras (3) y herramientas (2)
+1610
+✨
+Mineral
+Se guarda para lo que viene
+1
+🪵
+Combustible
+0 de 1 hogueras encendidas · sale de excavar tierra y hongos
+0
+🟫
+Cuero
+Cada cuero abriga a un enano en invierno (32 de 32)
+122
+🦴
+Hueso
+Con 1 de piedra hace una herramienta
+103
+🪓
+Herramientas
+0 guardadas, 16 en uso: excavar y cazar rinde más
+0+16
+INVIERNO
+
+✔ Alcanza: la comida cubrirá 15 de 15 días de invierno.
+
+Faltan 45 días para el invierno. Al llegar habrá unos 29698 de comida y hacen falta 0 para 32 enanos. Los huertos dan 48 por día (40 con la helada).
+
+FAMILIAS
+
+Lugar para 46 (vivos 32)
+
+Hay lugar y comida para que las parejas tengan hijos.
+
+CAZA
+Corzuelos (7)
+Nunca
+Si falta
+Siempre
+Hozadores (6)
+Nunca
+Si falta
+Siempre
+⚠ Garrones (2)
+Nunca
+Si falta
+Siempre
+
+Toca un animal en el mapa para cazar solo ese.
+⏩0 22.9s D2 · Prim. · A31 vivos 32 tag ⏩ Novedad: Un mal golpe | ["✕ / ▲ Mala · Día 2 de primavera, año 31 · carta 1 de 19 / Un mal golpe / Una piedra suelta cayó sobre la mano de Ivar Piedrafría. Nada roto, dice, pero no puede cerrar el puño. / ¿Por qué? / 🗿 Los devotos lo leen como una señal de Eimnuk. / 👤 Ver ficha de Ivar Piedrafría / Que descanse dos días / Que siga, con cuidado"]
+⏩1 22.9s D4 · Prim. · A31 vivos 32 tag ⏩ Novedad: Miedo de segunda mano | ["✕ / ▲ Mala · Día 4 de primavera, año 31 · carta 1 de 19 / Miedo de segunda mano / Petra Guijarro se niega a entrar a la galería nueva. Le contaron «¡Derrumbe! (Mirta, año 1)» y jura que la roca de ahí suena igual. / ¿Por qué? / 🗿 Los devotos lo leen como una señal de Krubil. / 👤 Ver ficha de Petra Guijarro / Que hoy trabaje lejos de ahí / Que entre igual"]
+⏩2 7.7s D4 · Prim. · A31 vivos 32 tag ⏩ Novedad: La voz de los viejos | ["✕ / ✦ Buena · Día 4 de primavera, año 31 · carta 1 de 20 / La voz de los viejos / Cuando baja el fuego, Olaf Piedrafría cuenta otra vez «¡Derrumbe! (Mirta, año 1)». Los jóvenes ya se lo saben de memoria y lo corrigen en cada detalle. / ¿Por qué? / 🗿 Los devotos lo leen como una señal de Krubil. / 👤 Ver ficha de Olaf Piedrafría / Entendido"]
+⏩3 0.5s D4 · Prim. · A31 vivos 32 tag En pausa | ["✕ / ✦ Buena · Día 8 de verano, año 30 · carta 1 de 19 / La voz de los viejos / Cuando baja el fuego, Olaf Piedrafría cuenta otra vez «El consejo del fuego (Doran, año 17)». Los jóvenes ya se lo saben de memoria y lo corrigen en cada detalle. / ¿Por qué? / 🗿 Los devotos lo leen como una señal de Krubil. / 👤 Ver ficha de Olaf Piedrafría / Entendido"]
+⏩4 0.5s D4 · Prim. · A31 vivos 32 tag En pausa | ["✕ / ✦ Buena · Día 14 de verano, año 30 · carta 1 de 17 / Amistad de pico y pala / Gerda Hondo y Lodur Hondonada pasaron la jornada en la misma galería. Terminaron riéndose de un chiste que nadie más entiende. / ¿Por qué? / 🗿 Los devotos lo leen como una señal de Eimnuk. / 👤 Ver ficha de Gerda Hondo / Entendido"]
+⏩5 0.5s D4 · Prim. · A31 vivos 32 tag En pausa | ["✕ / ✦ Buena · Día 3 de otoño, año 30 · carta 1 de 16 / La voz de los viejos / Cuando baja el fuego, Olaf Piedrafría cuenta otra vez «El consejo del fuego (Doran, año 17)». Los jóvenes ya se lo saben de memoria y lo corrigen en cada detalle. / ¿Por qué? / 🗿 Los devotos lo leen como una señal de Krubil. / 👤 Ver ficha de Olaf Piedrafría / Entendido"]
+⏩6 0.5s D4 · Prim. · A31 vivos 32 tag En pausa | ["✕ / ⚠ Amenaza · Día 5 de otoño, año 30 · carta 1 de 15 / ¡Derrumbe! / Con un crujido largo, el techo de la sala grande se vino abajo. Berta Roblehondo estaba debajo. / ¿Por qué? / 🗿 Los devotos lo leen como una señal de Krubil. / 👤 Ver ficha de Berta Roblehondo / Entendido"]
+⏩7 0.5s D4 · Prim. · A31 vivos 32 tag En pausa | ["✕ / ✦ Buena · Día 1 de invierno, año 30 · carta 1 de 14 / Una figura en la piedra / En un descanso, Ruda Cobrizo talló una pequeña figura con un resto de roca. La pasa de mano en mano y todos opinan sobre a quién se parece. / ¿Por qué? / 🗿 Los devotos lo leen como una señal de Eimnuk. / 👤 Ver ficha de Ruda Cobrizo / Entendido"]
+errores []

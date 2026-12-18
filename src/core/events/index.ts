@@ -20,11 +20,12 @@ import type { Reason } from "../people/api";
 import { DIRECTOR_PRESETS, DUREZAS, RITMOS } from "../../content/director";
 import type { Metrica } from "../../content/types";
 import { EventsCtx, NO_HOOKS, type EventHooks } from "./ctx";
-import { Director, phaseOf, budget } from "./director";
+import { Director } from "./director";
 import { Goals, GOALS_PERIOD, type GoalView } from "./goals";
 import { EventsState, type ChronicleEntry } from "./state";
 import { METRICAS } from "./metrics";
 import { installLore } from "../lore";
+import { runWounds, WOUNDS_PERIOD } from "./heridas";
 
 export { EventsState, EVENTS_FORMAT } from "./state";
 export { Director, TEMPLATES, phaseOf, budget } from "./director";
@@ -60,6 +61,7 @@ export class EventsModule {
     readonly ctx: EventsCtx,
   ) {
     this.director = new Director(ctx, sim.stream("director"));
+    sim.autoOption = (cardId) => this.director.autoOption(cardId);
     this.goals = new Goals(ctx, sim.stream("encargos"));
   }
   get state(): EventsState {
@@ -109,11 +111,13 @@ export function installEvents(sim: Sim, opts: EventsOptions = {}, hooks: EventHo
       if (inj && inj.u > tick) {
         const v = inj.g ? -10 : -4;
         s += v;
-        if (out) out.push({ label: inj.g ? "Tiene una herida grave" : "Está herido", value: v, untilTick: inj.u });
+        const label = inj.f !== undefined ? "Tiene fiebre: la herida empeoró" : inj.g ? "Herida grave: necesita reposo" : "Está herido";
+        if (out) out.push({ label, value: v, untilTick: inj.u });
       }
       return s;
     };
     people.restHook = (p: number) => ctx.resting(p);
+    people.deathWhyHook = (p: number) => st!.deathWhy.get(p);
   }
   sim.onCommand("choose", (_s, cmd) => {
     if (cmd.type === "choose") mod.director.choose(cmd.card, cmd.option);
@@ -127,6 +131,8 @@ export function installEvents(sim: Sim, opts: EventsOptions = {}, hooks: EventHo
   if (opts.goals !== false) sim.addSystem({ name: "eventos-encargos", period: GOALS_PERIOD, offset: GOALS_OFFSET, run: () => mod.goals.run() });
   if (opts.director !== false)
     sim.addSystem({ name: "eventos-director", period: DIRECTOR_PRESETS.periodoTicks, offset: DIRECTOR_OFFSET, run: () => mod.director.run() });
+  // Heridas que se complican (fiebre) y su desenlace (REV3-07, heridas.ts).
+  sim.addSystem({ name: "eventos-heridas", period: WOUNDS_PERIOD, offset: 37, run: () => runWounds(ctx) });
   sim.saveHooks.set(EVENTS_BLOB, () => st!.serialize());
   return mod;
 }
@@ -160,19 +166,3 @@ export function colonyMetrics(sim: Sim): Record<Metrica, number> {
   return out;
 }
 
-/** Estado del director para la interfaz y la depuración. */
-export function directorView(sim: Sim): { ritmo: string; dureza: string; fase: number; tension: number; presupuesto: number; adaptacion: number; eventos: number } | null {
-  const mod = modules.get(sim);
-  if (!mod) return null;
-  const ctx = mod.ctx;
-  ctx.metrics.refresh();
-  return {
-    ritmo: ctx.ritmo.nombre,
-    dureza: ctx.dureza.nombre,
-    fase: phaseOf(ctx, ctx.day).index,
-    tension: ctx.metrics.get("tension"),
-    presupuesto: budget(ctx),
-    adaptacion: ctx.st.adapt / 1000,
-    eventos: ctx.st.eventsFired,
-  };
-}

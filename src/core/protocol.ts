@@ -1,7 +1,7 @@
 /** Mensajes entre la pantalla (hilo principal) y la simulación (Web Worker). */
 import type { Mark } from "./map";
 import type { Command } from "./sim";
-import type { PersonCard, EventCard } from "./people/api";
+import type { PersonCard, EventCard, KinRef } from "./people/api";
 import type { AutoPauseSettings } from "./autopause";
 import type { GoalView } from "./events/goals";
 import type { StoryView, SpiritView } from "./lore";
@@ -13,7 +13,7 @@ export const BASE_TPS = 10;
 /** Órdenes de la fase 2 que la pantalla reenvía tal cual a Sim.apply. */
 export type PlayerCommand = Extract<
   Command,
-  { type: "priority" | "order" | "draft" | "move" | "choose" | "discard_goal" | "hunt" | "hunt_species" | "hearth" }
+  { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" }
 >;
 
 export type ToSim =
@@ -30,7 +30,9 @@ export type ToSim =
    * Pide datos que no viajan en cada foto: la crónica, los hitos de la era, la tradición oral o el panteón
    * (responde "chronicle", "hitos", "tradition" o "pantheon").
    */
-  | { type: "query"; what: "chronicle" | "hitos" | "tradition" | "pantheon" }
+  | { type: "query"; what: "chronicle" | "hitos" | "tradition" | "pantheon" | "graves" }
+  /** Lápida de un difunto (REV3-03): responde "grave". */
+  | { type: "query"; what: "grave"; person: number }
   | { type: "view"; z: number }
   | { type: "designate"; x0: number; y0: number; x1: number; y1: number; z: number; mark: Mark }
   /** Huertos en un rectángulo (cada casilla cuesta piedra; se plantan mientras alcance). */
@@ -258,12 +260,53 @@ export interface PantheonMsg {
   escepticos: number;
 }
 
+/** Línea de la crónica para la pantalla. `grave`: la línea es una muerte; abre la lápida de esa persona. */
+export interface ChronicleLine {
+  tick: number;
+  text: string;
+  importance: number;
+  names: string[];
+  grave?: number;
+}
+
+/** Un difunto en la lista de colonos (REV3-03): sigue ahí después del entierro. */
+export interface GraveSummary {
+  person: number;
+  name: string;
+  cause: string;
+  /** Tick de la muerte. */
+  tick: number;
+  age: number;
+}
+
+/** Lápida de un difunto (REV3-03): fechas, causa con su causa de fondo, linaje y relatos que lo nombran. */
+export interface GraveMsg {
+  type: "grave";
+  person: number;
+  name: string;
+  age: number;
+  /** Tick de nacimiento (negativo o 0 para los fundadores, que llegaron ya grandes). */
+  born: number;
+  death: { cause: string; tick: number; text: string; why?: string };
+  mother: KinRef | null;
+  father: KinRef | null;
+  partners: KinRef[];
+  children: KinRef[];
+  generation: number;
+  /** Títulos de los relatos vivos que lo nombran. */
+  stories: string[];
+  /** Persona → colono de los parientes vivos (abren su ficha); los muertos abren su lápida. */
+  kin: Record<number, number>;
+}
+
 export type FromSim =
   | Snapshot
   | PersonMsg
   | { type: "saved"; data: ArrayBuffer; tag?: string }
   | { type: "loaded"; tag?: string }
-  | { type: "chronicle"; entries: { tick: number; text: string; importance: number; names: string[] }[] }
+  | { type: "chronicle"; entries: ChronicleLine[] }
+  | { type: "graves"; list: GraveSummary[] }
+  | GraveMsg
   | { type: "hitos"; list: GoalView[] }
   | TraditionMsg
   | PantheonMsg

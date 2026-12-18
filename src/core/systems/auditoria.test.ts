@@ -45,7 +45,7 @@ const xy = (sim: Sim, pos: number) => {
 };
 
 describe("auditoría fase 2: entierros (#8)", () => {
-  it("un cadáver genera un trabajo de construcción; lo entierran y deja de dar 'Vio un cadáver'", () => {
+  it("un cadáver genera un trabajo de construcción; lo entierran y deja de dar 'Pasó junto a un muerto sin sepultura'", () => {
     const { sim, st, people } = flat(4);
     const deadPid = sim.agents.nameId[0];
     run(sim, 10);
@@ -69,7 +69,7 @@ describe("auditoría fase 2: entierros (#8)", () => {
     let buried = 0;
     for (let a = 1; a < 4; a++) if (reasons(people, sim.agents.nameId[a]).some((r) => r.startsWith("Le dimos sepultura"))) buried++;
     expect(buried).toBeGreaterThan(0);
-    // 3 días después de la muerte nadie tiene "Vio un cadáver".
+    // 3 días después de la muerte nadie tiene "Pasó junto a un muerto sin sepultura" (vio_cadaver).
     run(sim, 3 * TICKS_PER_DAY - t);
     for (let a = 1; a < 4; a++) expect(reasons(people, sim.agents.nameId[a]).some((r) => r.includes("cadáver"))).toBe(false);
   });

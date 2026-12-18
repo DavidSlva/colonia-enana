@@ -16,6 +16,15 @@ export interface EventHooks {
   relocate(agent: number, pos: number): void;
   /** ¿Está reclutado? */
   drafted(agent: number): boolean;
+  /**
+   * ¿Hay pronóstico de invierno con déficit (systems/seasons.ts, desde el aviso del verano; con `fromSummerStart`,
+   * desde el primer día del verano)? Sin el gancho, no se sabe (false).
+   */
+  winterShort?(fromSummerStart?: boolean): boolean;
+  /** Mata al colono (systems/needs.ts kill) con su causa y la causa de fondo (REV3-07: heridas y frío). */
+  kill?(agent: number, cause: string, why: string): void;
+  /** ¿Hay alguna hoguera encendida? (calor para un herido con fiebre; REV3-07). */
+  litHearth?(): boolean;
 }
 
 export const NO_HOOKS: EventHooks = {

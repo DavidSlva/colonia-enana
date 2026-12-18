@@ -33,14 +33,13 @@ export function stateHash(sim: Sim): number {
   // Personas (rasgos, ánimo, recuerdos, relaciones…), si el módulo está instalado.
   const ser = (sim.people as unknown as { serialize?: () => ArrayBuffer } | null)?.serialize;
   if (ser) arr(new Uint8Array(ser.call(sim.people)));
-  // Bloques de módulos que no se reconstruyen solos: sistemas (prioridades, reclutados) y eventos
-  // (director, encargos, efectos con duración, crónica). Más las cartas pendientes (AUD2-02).
-  for (const k of ["sistemas", "eventos", "piedra", "tradicion"]) {
-    const f = sim.saveHooks.get(k);
-    if (f) {
-      for (let i = 0; i < k.length; i++) mix(k.charCodeAt(i));
-      arr(new Uint8Array(f()));
-    }
+  // Bloques de TODOS los módulos registrados en saveHooks (sistemas, eventos, piedra, tradición y los que vengan),
+  // por nombre, salvo "personas", que ya entró arriba (AUD3-04: sin lista fija, un módulo nuevo no puede quedar
+  // fuera de la huella). Más las cartas pendientes (AUD2-02).
+  for (const k of [...sim.saveHooks.keys()].sort()) {
+    if (k === "personas") continue;
+    for (let i = 0; i < k.length; i++) mix(k.charCodeAt(i));
+    arr(new Uint8Array(sim.saveHooks.get(k)!()));
   }
   const cards = new TextEncoder().encode(JSON.stringify(sim.cards));
   mix(sim.nextCardId);

@@ -5,7 +5,7 @@
  * el trabajo termina en workTime × WORK_UNIT.
  * Recorre los colonos en orden de id (determinismo).
  */
-import { Activity, Tier } from "../agents";
+import { Activity } from "../agents";
 import type { Sim } from "../sim";
 import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
@@ -38,8 +38,10 @@ export function moveAndWork(sim: Sim, st: SystemsState, pf: PathFinder): void {
   const jobs = st.jobs;
   const m = sim.map;
   const tick = sim.tick;
-  for (let a = 0; a < ag.count; a++) {
-    if (ag.tier[a] !== Tier.Detailed) continue;
+  ag.tierLists();
+  const n0 = ag.n0;
+  for (let q = 0, n = ag.n0Count; q < n; q++) {
+    const a = n0[q]; // solo N0, en orden de id (los N1 los mueve systems/n1.ts)
     const act = ag.activity[a];
     if (act === Activity.Dead || act === Activity.Sleeping) continue;
     if (act === Activity.Eating) {

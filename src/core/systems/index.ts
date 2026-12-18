@@ -5,7 +5,7 @@
  *  1. marcas      (cada tick)   barre 1/MARK_SCAN_SLICES del mapa y crea trabajos de marcas nuevas.
  *  2. trabajos    (cada 10)     cancela trabajos cuya marca se quitó o que ya no son válidos.
  *  3. necesidades (cada 10)     hambre, fatiga, comer, dormir, morir (N0).
- *  4. necesidadesN1 (cada 40)   marcador de posición para N1: solo hambre gruesa.
+ *  4. necesidadesN1 (cada 40)   hambre gruesa de los N1 (comen del almacén al instante).
  *  5. asignación  (cada 5)      round-robin acotado sobre colonos ociosos.
  *  6. movimiento  (cada tick)   seguir el camino una casilla, trabajar en el sitio.
  *  7. huertos     (cada 10 / 150) recuento por fracciones y producción.
@@ -15,6 +15,7 @@
  *     estaciones  (cada día)    rebrote de hongos silvestres y aviso "Se acerca el invierno" (seasons.ts).
  * 11. acceso      (cada 100)    avisa si lo marcado en un nivel lleva 1 día sin que nadie pueda llegar (reach.ts).
  * 12. fauna, caza, fauna-vida, fuego (cada 5 / 10 / 300 / 100): Era de la Piedra Viva (stoneage.ts).
+ * 13. n1-paso (cada tick, 1/8 de los N1), n1-trabajo (cada 50) y n1-importancia (cada 150): la cuadrilla N1 (n1.ts).
  *
  * Órdenes del jugador (control.ts): "priority", "order", "draft" y "move", registradas con sim.onCommand.
  * Las prioridades de cada colono nuevo se inicializan al principio de "movimiento" (cada tick).
@@ -34,9 +35,10 @@ import { countAllFarms, countFarmsStep, produceFarms } from "./farms";
 import { scanCorpses, BURY_SCAN_PERIOD } from "./burial";
 import { Flight, FLIGHT_PERIOD } from "./flight";
 import { Forager } from "./forage";
-import { runSeasons, winterOutlook, SEASONS_PERIOD, type WinterOutlook } from "./seasons";
+import { runSeasons, winterOutlook, winterShortNow, SEASONS_PERIOD, type WinterOutlook } from "./seasons";
 import { ReachWatch, REACH_CHECK_PERIOD } from "./reach";
-import { installStoneAge } from "./stoneage";
+import { installStoneAge, stoneAgeOf, StoneAge, STONE_BLOB } from "./stoneage";
+import { installCrew } from "./n1";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
 import { People } from "../people";
@@ -59,11 +61,21 @@ export { SystemsState } from "./state";
 export { SYSTEMS_SAVE_VERSION } from "./control";
 export { NUM_SKILLS, SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, ACTIVE_SKILLS, JOB_BURY, JOB_FORAGE, skillOfMark } from "./worktypes";
 export * as tuning from "./tuning";
-export { stoneAgeOf, stoneAgeView, type StoneAgeView, type AnimalView, HUNT_NEVER, HUNT_WHEN_HUNGRY, HUNT_ALWAYS } from "./stoneage";
-export { SPECIES, NUM_SPECIES } from "./fauna";
+export { stoneAgeOf, foodLowForHunt, stoneAgeView, type StoneAgeView, type AnimalView, HUNT_NEVER, HUNT_WHEN_HUNGRY, HUNT_ALWAYS } from "./stoneage";
+export { SPECIES, NUM_SPECIES, Beast } from "./fauna";
+export { crewOf, type CrewView } from "./n1";
 export { type WinterOutlook } from "./seasons";
 
 const states = new WeakMap<Sim, SystemsState>();
+const reaches = new WeakMap<Sim, ReachWatch>();
+
+/**
+ * Niveles con marcas que nadie alcanza desde hace `minTicks` o más, con una casilla marcada de cada uno (la regla
+ * de reach.ts: la misma para el aviso del registro y para Pendientes, AUD3-10).
+ */
+export function unreachableLevels(sim: Sim, minTicks: number): { z: number; x: number; y: number }[] {
+  return reaches.get(sim)?.unreachable(minTicks) ?? [];
+}
 
 /** Estado interno de los sistemas de una Sim (para depurar, pruebas y la interfaz). */
 export function systemsState(sim: Sim): SystemsState | undefined {
@@ -128,6 +140,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   try {
     if (blobs?.["personas"] && !sim.people && opts.installPeople !== false) People.deserialize(blobs["personas"], sim);
     if (blobs?.["sistemas"]) validateBlob(blobs["sistemas"]);
+    if (blobs?.[STONE_BLOB]) StoneAge.deserialize(blobs[STONE_BLOB], sim.map.size); // AUD3-03: "piedra" también
     eventsState = blobs?.[EVENTS_BLOB] && opts.events !== false ? parseEventsBlob(blobs[EVENTS_BLOB]) : undefined;
     if (blobs?.[LORE_BLOB] && opts.events !== false) parseLoreBlob(blobs[LORE_BLOB]);
   } catch (err) {
@@ -148,7 +161,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   const ensure = () => st.extra.ensure(sim.agents);
   installCommands(sim, st, pf);
   // Fase 3: la muerte de vejez pasa por kill (suelta el trabajo, anota la causa y abre la carta).
-  if (sim.people instanceof People) sim.people.killHook = (a, cause) => kill(sim, st, a, cause);
+  if (sim.people instanceof People) sim.people.killHook = (a, cause, why) => kill(sim, st, a, cause, why);
 
   sim.addSystem({ name: "marcas", period: 1, offset: 0, run: (s) => scanMarks(s, st, MARK_SCAN_SLICES) });
   sim.addSystem({ name: "trabajos", period: JOB_VALIDATE_PERIOD, offset: 4, run: (s) => validateJobs(s, st) });
@@ -192,9 +205,12 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Economía de las estaciones (seasons.ts): rebrote de hongos silvestres y la cuenta del invierno, al empezar cada día.
   sim.addSystem({ name: "estaciones", period: SEASONS_PERIOD, offset: 0, run: (s) => runSeasons(s, st) });
   const reach = new ReachWatch(sim, st, pf);
+  reaches.set(sim, reach);
   sim.addSystem({ name: "acceso", period: REACH_CHECK_PERIOD, offset: 9, run: () => reach.run() });
   // Fase 3: fauna y caza, fuego y piedra tallada (bloque de guardado "piedra").
   installStoneAge(sim, st, pf);
+  // N1 real y barato (n1.ts): paso, trabajo agregado de la cuadrilla y subidas por importancia.
+  installCrew(sim, st, pf);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];
@@ -213,6 +229,13 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
         if (ag.activity[a] === Activity.Walking || ag.activity[a] === Activity.Working) ag.activity[a] = Activity.Idle;
       },
       drafted: (a) => a < st.extra.capacity && st.extra.drafted[a] === 1,
+      winterShort: (fromSummerStart) => winterShortNow(sim, st, fromSummerStart),
+      kill: (a, cause, why) => kill(sim, st, a, cause, why),
+      litHearth: () => {
+        const sa = stoneAgeOf(sim);
+        if (sa) for (let h = 0; h < sa.hearthPos.length; h++) if (sa.hearthFuel[h] > 0) return true;
+        return false;
+      },
     }, eventsState);
   }
   return pf;

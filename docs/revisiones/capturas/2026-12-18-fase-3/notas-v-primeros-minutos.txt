@@ -1,0 +1,61 @@
+dialogos iniciales: [{"id":"dlg-summary","text":"Llegada a la montaña\n\nEs primavera. 7 enanos llegan con poca comida y muchas ganas de cavar.\nMarca roca para excavar (⛏) y planta huertos (🌱) antes de que falte comida.\n\nEmpezar"}]
+estado inicial {"tick":5,"paused":false,"date":"D1 · Prim. · A1","level":"Superficie","cam":{"cx":64.35714285714286,"cy":64.21428571428572,"tile":24,"vw":384,"vh":832}}
+tip: Esta es tu colonia. Arrastra con dos dedos para mirar alrededor y pellizca para acercar.
+
+Ya sé esto
+Entendido hint: Cancelar
+dialogos a los 30s: []
+30s: {"tick":7,"date":"D1 · Prim. · A1","log":["La expedición llega a la montaña."],"goals":["Sembrar hongos","Entrar en la montaña"],"paused":true}
+tip: 
+    Esta es tu colonia. Arrastra con dos dedos para mirar alrededor y pellizca para acercar.
+    Ya sé estoEntendido
+   hint: Cancelar
+centro colonos 64 64 tile 24
+tras huerto: piedra {"stone":0,"ore":0,"food":30} log ["Se plantó un huerto de hongos.","Se plantó un huerto de hongos.","La expedición llega a la montaña."] toast 
+tras escalera log ["Se plantó un huerto de hongos.","Se plantó un huerto de hongos."] 
+nivel 1 Nivel −1 Nivel −1
+bajo tierra
+speed 4x
+t+15s {"date":"D1 · Prim. · A1","tick":7,"alive":7,"stock":{"stone":0,"ore":0,"food":30},"paused":true,"hungry":0,"goals":["Sembrar hongos","Entrar en la montaña"],"cards":[],"log":["Se plantó un huerto de hongos.","Se plantó un huerto de hongos.","La expedición llega a la montaña."],"winter":{"mouths":7,"daysToWinter":45,"winterDays":15,"food":30,"farmsNow":0,"farmsWinter":0,"atWinter":56,"need":105,"coverDays":8,"enough":false},"tag":"En pausa"}
+t+30s {"date":"D1 · Prim. · A1","tick":604,"alive":7,"stock":{"stone":0,"ore":0,"food":41},"paused":false,"hungry":0,"cards":[],"log":["Encargo cumplido: Sembrar hongos.","Se plantó un huerto de hongos.","Se plantó un huerto de hongos."],"tag":"En pausa"}
+t+45s {"date":"D2 · Prim. · A1","tick":1207,"alive":7,"stock":{"stone":0,"ore":0,"food":42},"paused":false,"hungry":0,"cards":[],"log":["Nadie puede llegar a lo marcado en el nivel −1: falta una escalera.","Encargo cumplido: Sembrar hongos.","Se plantó un huerto de hongos."],"tag":"En pausa"}
+t+60s {"date":"D2 · Prim. · A1","tick":1804,"alive":7,"stock":{"stone":0,"ore":0,"food":50},"paused":false,"hungry":0,"cards":["Una figura en la piedra"],"log":["Tórvalo Martillo talló la primera figura de la colonia.","Nadie puede llegar a lo marcado en el nivel −1: falta una escalera.","Encargo cumplido: Sembrar hongos."],"tag":"En pausa"}
+t+75s {"date":"D3 · Prim. · A1","tick":2404,"alive":7,"stock":{"stone":0,"ore":0,"food":58},"paused":false,"hungry":0,"cards":["Una figura en la piedra"],"log":["Tórvalo Martillo talló la primera figura de la colonia.","Nadie puede llegar a lo marcado en el nivel −1: falta una escalera.","Encargo cumplido: Sembrar hongos."],"tag":"En pausa"}
+t+90s {"date":"D3 · Prim. · A1","tick":3007,"alive":7,"stock":{"stone":0,"ore":0,"food":59},"paused":false,"hungry":0,"cards":["Una figura en la piedra","Amistad de pico y pala"],"log":["Hilda Raíz y Mirta Cobrizo se hicieron amigos cavando.","Tórvalo Martillo talló la primera figura de la colonia.","Nadie puede llegar a lo marcado en el nivel −1: falta una escalera."],"tag":"En pausa"}
+t+105s {"date":"D4 · Prim. · A1","tick":3609,"alive":7,"stock":{"stone":0,"ore":0,"food":67},"paused":false,"hungry":0,"cards":["Una figura en la piedra","Amistad de pico y pala"],"log":["Nadie puede llegar a lo marcado en el nivel −1: falta una escalera.","Hilda Raíz y Mirta Cobrizo se hicieron amigos cavando.","Tórvalo Martillo talló la primera figura de la colonia."],"tag":"En pausa"}
+t+120s {"date":"D4 · Prim. · A1","tick":4212,"alive":7,"stock":{"stone":0,"ore":0,"food":68},"paused":false,"hungry":0,"cards":["Una figura en la piedra","Amistad de pico y pala"],"log":["Nadie puede llegar a lo marcado en el nivel −1: falta una escalera.","Hilda Raíz y Mirta Cobrizo se hicieron amigos cavando.","Tórvalo Martillo talló la primera figura de la colonia."],"tag":"En pausa"}
+t+135s {"date":"D5 · Prim. · A1","tick":4810,"alive":7,"stock":{"stone":0,"ore":0,"food":76},"paused":false,"hungry":0,"cards":["Una figura en la piedra","Amistad de pico y pala","Cuentos junto al fuego"],"log":["Doran Musgo contó la historia del viejo clan junto al fuego.","Doran Musgo ya es hábil en Trato social.","Nadie puede llegar a lo marcado en el nivel −1: falta una escalera."],"tag":"En pausa"}
+t+150s {"date":"D5 · Prim. · A1","tick":5411,"alive":7,"stock":{"stone":0,"ore":0,"food":77},"paused":false,"hungry":0,"goals":["Un huerto por boca","Entrar en la montaña","Piedra para trabajar"],"cards":["Una figura en la piedra","Amistad de pico y pala","Cuentos junto al fuego"],"log":["Doran Musgo contó la historia del viejo clan junto al fuego.","Doran Musgo ya es hábil en Trato social.","Nadie puede llegar a lo marcado en el nivel −1: falta una escalera."],"winter":{"mouths":7,"daysToWinter":41,"winterDays":15,"food":75,"farmsNow":16,"farmsWinter":8,"atWinter":444,"need":0,"coverDays":null,"enough":true},"tag":"En pausa"}
+t+165s {"date":"D6 · Prim. · A1","tick":6014,"alive":7,"stock":{"stone":0,"ore":0,"food":85},"paused":false,"hungry":0,"cards":["Una figura en la piedra","Amistad de pico y pala","Cuentos junto al fuego"],"log":["Nadie puede llegar a lo marcado en el nivel −1: falta una escalera.","Doran Musgo contó la historia del viejo clan junto al fuego.","Doran Musgo ya es hábil en Trato social."],"tag":"En pausa"}
+t+180s {"date":"D6 · Prim. · A1","tick":6615,"alive":7,"stock":{"stone":0,"ore":0,"food":86},"paused":false,"hungry":0,"goals":["Un huerto por boca","Entrar en la montaña","Piedra para trabajar"],"cards":["Una figura en la piedra","Amistad de pico y pala","Cuentos junto al fuego","La voz de los viejos"],"log":["Tórvalo Martillo contó «El mito de Mabrird» junto al fuego.","Nadie puede llegar a lo marcado en el nivel −1: falta una escalera.","Doran Musgo contó la historia del viejo clan junto al fuego."],"winter":{"mouths":7,"daysToWinter":40,"winterDays":15,"food":84,"farmsNow":16,"farmsWinter":8,"atWinter":444,"need":0,"coverDays":null,"enough":true},"tag":"En pausa"}
+final {"date":"D6 · Prim. · A1","alive":7,"stock":{"stone":0,"ore":0,"food":86},"ag":7}
+ficha Ruda Vetaoscura
+47 años · Adulta · Sin hacer nada
+✕
+Tranquilo (+22)
+🎯 Ordenar
+🛡 Reclutar
+📍 Ver
+Ánimo
+Necesidades
+Personalidad
+Habilidades
+Familia
+Relatos
+Recuerdos
+Ánimo
++22
+Estrés
+0
+POR QUÉ SE SIENTE ASÍ
+Su buen carácter
++8
+Noche de cuentos
++5
+Charló con Mirta Cobrizo
++4
+Comió algo decente
++3
+Escuchó a los viejos junto al fuego
++2
+errores []

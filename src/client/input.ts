@@ -11,7 +11,7 @@ import { type Camera, pan, zoomAt, screenToTile, clampCamera } from "./camera";
 export type Tool = "select" | "dig" | "stair" | "farm" | "hearth" | "cancel";
 
 /** Herramientas de un toque (no pintan un rectángulo): arrastrar mueve la cámara y tocar llama a `tap`. */
-export const TAP_TOOLS: readonly Tool[] = ["select", "hearth"];
+const TAP_TOOLS: readonly Tool[] = ["select", "hearth"];
 
 /** Distancia (px CSS) que puede moverse el dedo y seguir contando como toque. */
 const TAP_SLOP = 10;

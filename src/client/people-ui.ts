@@ -8,6 +8,7 @@ import { formatDate } from "../core/calendar";
 import { moodColor } from "./render";
 import { ACTIVE_SKILLS } from "../core/systems/worktypes";
 import { ageLine, familyHtml, storiesHtml, spiritLine } from "./lore-ui";
+import { esc } from "./colony-ui";
 
 /**
  * Oficios con trabajos existentes (decisión 2026-12-18 en docs/decisiones.md): solo estos llevan botón
@@ -20,16 +21,14 @@ const INACTIVE_LABELS = () =>
     .map((k) => SKILL_LABEL[k])
     .join(", ");
 
-const esc = (s: unknown) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const signed = (v: number) => (v > 0 ? `+${Math.round(v)}` : v < 0 ? `−${Math.abs(Math.round(v))}` : "0");
 
 /** Ciclo al tocar una prioridad: 3 → 2 → 1 → no → 4 → 3 (como bajar/subir un dial). */
-export function nextPriority(level: number): number {
+function nextPriority(level: number): number {
   return ({ 3: 2, 2: 1, 1: 0, 0: 4, 4: 3 } as Record<number, number>)[level] ?? 3;
 }
 
-export function moodEmoji(mood: number | null, inBreak: boolean, dead = false): string {
+function moodEmoji(mood: number | null, inBreak: boolean, dead = false): string {
   if (dead) return "🪦";
   if (inBreak) return "💢";
   if (mood === null) return "🙂";
@@ -44,7 +43,7 @@ const needColor = (v: number) => (v >= 60 ? "#7fd36b" : v >= 30 ? "#e8b04a" : "#
 const prioClass = (p: number) => `prio p${p}`;
 const prioText = (p: number) => (p === 0 ? "–" : String(p));
 
-export const TABS = ["Ánimo", "Necesidades", "Personalidad", "Habilidades", "Familia", "Relatos", "Recuerdos"] as const;
+const TABS = ["Ánimo", "Necesidades", "Personalidad", "Habilidades", "Familia", "Relatos", "Recuerdos"] as const;
 export type Tab = (typeof TABS)[number];
 
 export interface SheetCallbacks {
@@ -57,6 +56,8 @@ export interface SheetCallbacks {
   openPerson(person: number): void;
   /** Abrir la ficha de un colono (padres, pareja e hijos, aunque hayan muerto). */
   openAgent(agent: number): void;
+  /** Abrir la lápida de un difunto ya enterrado (REV3-03). */
+  openGrave(person: number): void;
 }
 
 /** Hoja inferior con la ficha de un colono. Se arrastra entre plegada, media y completa. */
@@ -69,7 +70,7 @@ export class Sheet {
   private height = 0;
   private state: "min" | "half" | "full" = "half";
 
-  constructor(private cb: SheetCallbacks) {
+  constructor(cb: SheetCallbacks) {
     this.el = document.getElementById("sheet")!;
     this.body = document.getElementById("f-body")!;
     const tabs = document.getElementById("f-tabs")!;
@@ -88,9 +89,10 @@ export class Sheet {
     document.getElementById("f-draft")!.addEventListener("click", () => this.msg && cb.draft(!this.msg.drafted));
     document.getElementById("f-center")!.addEventListener("click", () => cb.center());
     this.body.addEventListener("click", (e) => {
-      const t = (e.target as HTMLElement).closest<HTMLElement>("[data-skill],[data-person],[data-agent]");
+      const t = (e.target as HTMLElement).closest<HTMLElement>("[data-skill],[data-person],[data-agent],[data-grave]");
       if (!t) return;
       if (t.dataset.agent !== undefined) return cb.openAgent(Number(t.dataset.agent));
+      if (t.dataset.grave !== undefined) return cb.openGrave(Number(t.dataset.grave));
       if (t.dataset.skill !== undefined && this.msg) {
         const k = Number(t.dataset.skill);
         const lvl = nextPriority(this.msg.priorities[k] ?? 3);
@@ -323,8 +325,8 @@ export class Sheet {
 
 // --- Lista de colonos ---
 
-export function renderColonistList(el: HTMLElement, list: ColonistSummary[], onPick: (c: ColonistSummary) => void): void {
-  if (!list.length) {
+export function renderColonistList(el: HTMLElement, list: ColonistSummary[], onPick: (c: ColonistSummary) => void, graves: HTMLElement[] = []): void {
+  if (!list.length && !graves.length) {
     el.innerHTML = `<p class="empty">No hay colonos.</p>`;
     return;
   }
@@ -345,16 +347,18 @@ export function renderColonistList(el: HTMLElement, list: ColonistSummary[], onP
   // F3-VIDA-02: los niños vivos van aparte ("Niños (3)"): no trabajan ni se reclutan, así que no se mezclan con
   // quienes reciben órdenes. Sin niños, la lista queda como siempre (sin encabezados).
   const kids = sorted.filter((c) => c.stage === 0 && !c.dead);
-  if (!kids.length) {
-    el.replaceChildren(...sorted.map(row));
-    return;
-  }
   const head = (t: string) => {
     const h = document.createElement("h4");
     h.className = "list-group";
     h.textContent = t;
     return h;
   };
+  // REV3-03: los ya enterrados siguen al final ("Difuntos (N)"), con un toque hacia su lápida.
+  const buried = graves.length ? [head(`Difuntos (${graves.length})`), ...graves] : [];
+  if (!kids.length) {
+    el.replaceChildren(...sorted.map(row), ...buried);
+    return;
+  }
   const adults = sorted.filter((c) => c.stage !== 0 && !c.dead);
   const dead = sorted.filter((c) => c.dead);
   const note = document.createElement("p");
@@ -367,6 +371,7 @@ export function renderColonistList(el: HTMLElement, list: ColonistSummary[], onP
     note,
     ...kids.map(row),
     ...(dead.length ? [head(`Muertos (${dead.length})`), ...dead.map(row)] : []),
+    ...buried,
   );
 }
 
@@ -436,16 +441,18 @@ export function renderCard(
   personName: string | null,
   onChoose: (option: number) => void,
   onPerson: () => void,
+  /** Días desde que llegó la carta: desde 1, la fecha dice "hace N días" (REV3-05: se nota que es vieja). */
+  ageDays = 0,
 ): void {
   const opts = card.options.length ? card.options : ["Entendido"];
   const g = card.gravity ?? "neutra";
   // La lista de cartas llega ~2 veces por segundo: si es la misma carta, no se redibuja (no se cierra "¿Por qué?").
-  const key = `${card.id}|${index}|${total}|${personName ?? ""}`;
+  const key = `${card.id}|${index}|${total}|${personName ?? ""}|${ageDays}`;
   if (el.dataset.key === key && el.isConnected && el.childElementCount) return;
   el.dataset.key = key;
   el.dataset.gravity = g;
   el.innerHTML =
-    `<p class="card-meta"><span class="card-grav">${GRAVITY_TAG[g]}</span> · ${esc(formatDate(card.tick))}${total > 1 ? ` · carta ${index + 1} de ${total}` : ""}</p>` +
+    `<p class="card-meta"><span class="card-grav">${GRAVITY_TAG[g]}</span> · ${esc(formatDate(card.tick))}${ageDays >= 1 ? ` · <b>${ageDays === 1 ? "de ayer" : `de hace ${ageDays} días`}</b>` : ""}${total > 1 ? ` · carta ${index + 1} de ${total}` : ""}</p>` +
     `<h2>${esc(card.title)}</h2><p class="card-text">${esc(card.text)}</p>` +
     (card.cause
       ? `<button class="link card-why" aria-expanded="false">¿Por qué?</button><p class="card-cause" hidden>${esc(card.cause)}</p>`

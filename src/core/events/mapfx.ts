@@ -193,7 +193,7 @@ export function hueco(ctx: EventsCtx, actor: number, r: number, rng: Rng): MapFx
 }
 
 /** Setas: hasta 12 matas de hongos en la superficie, cerca de la llegada, ya marcadas para cosechar. */
-export const SETAS_MAX = 12;
+const SETAS_MAX = 12;
 export function setas(ctx: EventsCtx, r: number, rng: Rng): MapFxResult {
   const sim = ctx.sim;
   const map = sim.map;

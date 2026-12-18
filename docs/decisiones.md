@@ -109,7 +109,7 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
 - **Calendario:** 1 día = 1200 ticks, que a 1x son 2 minutos reales. 15 días por estación y 4 estaciones por año, así que un año dura 2 horas reales a 1x.
   - RimWorld usa 60 000 ticks por día a 60 Hz (unos 17 minutos). En el celular conviene un ritmo más corto, con avance rápido cuando la colonia está estable.
 - **Registro de órdenes:** toda orden del jugador pasa por `Sim.apply` y queda en `sim.commandLog`. Repetir el registro con la misma semilla reproduce la partida exacta (probado en `determinism.test.ts`).
-  - **Pendiente:** guardar el registro dentro de la partida y guardar el estado interno de los sistemas (reclamos de trabajos, caminos). Hoy, al cargar, ese estado se reconstruye. La partida sigue siendo coherente, pero no idéntica tick a tick a una que no se cerró.
+  - **Pendiente:** ~~guardar el registro dentro de la partida~~ (✅ resuelto: el registro y las órdenes van en el guardado desde `SAVE_VERSION` 2) y guardar el estado interno de los sistemas (reclamos de trabajos, caminos). Hoy, al cargar, ese estado se reconstruye. La partida sigue siendo coherente, pero no idéntica tick a tick a una que no se cerró.
 - **Condición de la fase cumplida:** la misma semilla da la misma colonia después de 10 años simulados (huella del estado idéntica, en unos 2 segundos de prueba).
 - **Balance de supervivencia:** la prueba de 10 años mostró que la colonia moría de hambre en unos 10 minutos porque la superficie no tenía comida.
   - Hasta que llegue la recolección de la fase 3: un 4% de la superficie son plantas comestibles (se cosechan como los hongos) y se empieza con 10 piedras para los primeros huertos.
@@ -265,7 +265,7 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
   10. **Guardado:** bloque JSON "eventos" con su propio formato y **`SAVE_VERSION` 3**, que además guarda las cartas pendientes y el contador de ids (AUD2-01). La huella de estado incluye "sistemas", "eventos" y las cartas (AUD2-02). `registerSystems` valida todos los bloques antes de tocar la simulación (AUD2 #4).
 - **Por qué:** cada evento sigue saliendo de una causa visible y queda explicado en la carta. El rescate de comida y las heridas que no matan cumplen la promesa de los primeros días sin depender de que el jugador conozca el juego. Lo caro (recorrer el mapa) se hace solo donde cambió.
 - **Comprobado:** 200 semillas × 20 días sin órdenes: nadie muere antes del día 6 y no hay amenazas antes del día 8. Viejo Martillo da entre 0,6 y 1,2 eventos por día en una colonia que trabaja. Cada una de las 29 plantillas y cada opción se dispara en un escenario armado, sin llaves sin resolver.
-- **Pendiente:** interfaz de encargos, de hitos y de crónica; "¿Por qué?" en la carta; elegir ritmo y dureza en la partida nueva (EXP-12). Columnas para partir salas (EXP-16), heridas completas (EXP-17) y obras con nombre (EXP-20).
+- **Pendiente:** ~~interfaz de encargos, de hitos y de crónica; "¿Por qué?" en la carta~~ (✅ resuelto en "Interfaz de la fase 3: Pendientes, ⏩, encargos, pistas, "¿Por qué?" y fecha corta"); elegir ritmo y dureza en la partida nueva (EXP-12). Columnas para partir salas (EXP-16), heridas completas (EXP-17) y obras con nombre (EXP-20).
 
 ## 2026-12-18 · Integración del arte, el sonido y las sesiones
 
@@ -321,7 +321,7 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
   11. **Guardado y determinismo:** bloque "piedra" (formato en `stoneage.ts`, versión propia) vía `saveHooks`, sin subir `SAVE_VERSION`; entra en `stateHash`. Azar de los flujos "fauna", "caza" y "fuego".
 - **Por qué:** cada cosa nueva se maneja con uno o dos toques (marcar, política por especie, poner una hoguera) y todo lo demás es automático. Cada riesgo tiene una causa que se ve y una respuesta: encender fuego, no cazar fieras, no poner la hoguera junto al huerto. La hoguera junta luz, calor, cocina y taller en un solo objeto: en una pantalla chica, un objeto que sirve para mucho es mejor que cinco edificios.
 - **Comprobado:** 16 pruebas en `systems/stoneage.test.ts` (hoguera y combustible, cocina, frío, pieles, incendio, tallado y desgaste, caza, política, ataque, luz, migración, cría, guardado, repetición del registro de órdenes). Con 500 enanos, 48 animales cazados y 16 hogueras: unos 0,06 ms por tick para fauna, caza y fuego (`stoneage.perf.test.ts`). Las pruebas de REV2-01 siguen pasando: sin órdenes, la colonia sigue al filo.
-- **Pendiente:** interfaz (ver backlog, "Fase 3: caza, fuego y piedra"). Reclutados que atacan animales. Cuero para ropa y hueso para algo más que herramientas en la era 2. El combustible no tiene otra fuente que excavar: si una colonia de superficie lo pide, agregar recoger ramas secas.
+- **Pendiente:** ~~interfaz~~ (✅ resuelto en "Interfaz de la fase 3: caza, fuego y almacén"). Reclutados que atacan animales. Cuero para ropa y hueso para algo más que herramientas en la era 2. ~~El combustible no tiene otra fuente que excavar~~ (✅ resuelto en "Combustible que alcance: tallos secos de los huertos", AUD3-02).
 
 ## 2026-12-18 · Interfaz de la fase 3: Pendientes, ⏩, encargos, pistas, "¿Por qué?" y fecha corta
 
@@ -356,10 +356,10 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
   7. **Señales sin magia (decisión por defecto de la pregunta 4: ambiguo, solo creencia).** Los eventos de `SENALES` (temblor, derrumbe, crecida, setas, veta…) suben o bajan el **favor** que la colonia le atribuye al espíritu de esa esfera. El favor solo cambia creencias y ánimo: los creyentes temen al espíritu enojado y se alegran con el complacido. Nunca cambia el mapa ni las reservas.
   8. **Creencia por enano:** devoción 0..100 con base en la piedad y el valor fe; creyente desde 50. Cada uno venera al espíritu de la esfera de su mejor oficio (minería → piedra, agricultura → hongos…). Las ofrendas suben el favor y la devoción y satisfacen la necesidad de fe ya existente.
   9. **Sin rituales obligatorios ni pantallas de configuración.** Las ofrendas y los ritos llegan como cartas con dos opciones y costo visible ("Dejar la ofrenda (−3 comida)"); negarse cuesta poco ánimo a uno solo. Es lo contrario de la microgestión que critican en Ideology.
-  10. **48 plantillas de la era 1** (antes 29): 6 de tradición (relato junto al fuego, dos versiones, relato en peligro, canción de hazaña, miedo heredado, preguntas sin fin), 7 de espíritus (ofrenda pedida, enojo, buenas señales, sueño con dueño, burla, primer altar, palabras para el muerto) y 6 naturales, del subsuelo y de arrebato (rayo seco, bandada, geoda, río oscuro, hongos que brillan, arrebato por una visión). Todas con causa en `condiciones` y "¿Por qué?". Condiciones nuevas: `relatos` (por tono y estado deformado o en peligro) y `espiritu` (enojado, complacido). Filtros nuevos: `creyente`, `sabeRelatos`, `custodio`, `edad`. Efectos nuevos: `contarRelatos`, `fijarRelato`, `ofrenda`, `devocion`, `valorCultura`, `mito`. Variables nuevas: `{espiritu}` y `{relato}`.
+  10. **49 plantillas de la era 1** (antes 29; 4 solo salen encadenadas; el texto decía 48, corregido en la auditoría de la fase 3): 6 de tradición (relato junto al fuego, dos versiones, relato en peligro, canción de hazaña, miedo heredado, preguntas sin fin), 7 de espíritus (ofrenda pedida, enojo, buenas señales, sueño con dueño, burla, primer altar, palabras para el muerto) y 6 naturales, del subsuelo y de arrebato (rayo seco, bandada, geoda, río oscuro, hongos que brillan, arrebato por una visión). Todas con causa en `condiciones` y "¿Por qué?". Condiciones nuevas: `relatos` (por tono y estado deformado o en peligro) y `espiritu` (enojado, complacido). Filtros nuevos: `creyente`, `sabeRelatos`, `custodio`, `edad`. Efectos nuevos: `contarRelatos`, `fijarRelato`, `ofrenda`, `devocion`, `valorCultura`, `mito`. Variables nuevas: `{espiritu}` y `{relato}`.
   11. **Estado y determinismo:** bloque propio "tradicion" en el guardado (`LoreState`, JSON), en `stateHash` y validado antes de instalar (un bloque dañado no carga). Azar de los flujos "tradicion" y "espiritus". Vistas para la interfaz: `storiesOf` (ficha), `beliefOf` (ficha), `traditionView` y `pantheonView` (menú).
 - **Por qué:** en el teléfono no cabe un modo Leyendas; la tradición tiene que verse en la ficha y en cartas cortas. Que los relatos se deformen solos da la variedad de "un hecho, muchas versiones" sin escribir cada versión, y que los mayores los pasen a los jóvenes conecta con las generaciones de la fase 3. Mantener lo sobrenatural como creencia deja abierta la pregunta 4 sin romper nada si después se decide que los espíritus actúan.
-- **Pendiente:** la interfaz (backlog, "Fase 3: tradición y espíritus"); un lugar de rezo construible (hoy, la bandera `altar_de_piedra`); cismas cuando la devoción de muchos se aleje de la cultura (fase 7).
+- **Pendiente:** ~~la interfaz~~ (✅ resuelto en "Interfaz de la fase 3: vida, tradición y espíritus"); un lugar de rezo construible (hoy, la bandera `altar_de_piedra`); cismas cuando la devoción de muchos se aleje de la cultura (fase 7).
 
 ## 2026-12-18 · Fase 3: nacimientos, muertes y generaciones
 
@@ -442,9 +442,9 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
     Ninguna muerte de hambre, frío ni heridas en un siglo; todas de vejez. La población la sostienen los nacimientos y los recién llegados del director.
 - **Rendimiento:** perfilado con `node --cpu-prof`. Dominaban dos barridos de mapa que corrían aunque no hubiera nada que ver: el de marcas (`scanMarks`, cada tick, 27 % del tiempo) y el recuento de huertos (12 %). Arreglos: (1) el barrido de marcas lee de a 4 casillas con una vista `Uint32Array` sobre `map.marks` y salta las palabras en cero (27 % → ~8 %, el resto es por salas marcadas); (2) `GameMap.farmSeq` cuenta los `setTile` que ponen o quitan un huerto, y el recuento solo barre cuando cambió (más un ciclo completo por día, por si alguien escribe `tiles` a mano). Con 16–20 enanos el año bajó de ~0,8 s a ~0,45–0,55 s (unos 50 s el siglo). Lo que queda está repartido: necesidades y ánimo de personas (~20 %), movimiento (~12 %), asignación (~11 %), fauna (~7 %). Más de 60 s con 3 semillas: por eso es prueba lenta aparte.
 - **Pendiente:**
-  - **Pocas generaciones:** en 2 de 3 semillas la generación máxima es 1. No es la comida (sobra) ni el lugar: entre los fundadores se forman parejas del mismo sexo por las charlas, los hijos de una misma pareja son hermanos y los recién llegados del director son pocos y al azar. Para el módulo de personas o de eventos: equilibrar el sexo de los recién llegados, traerlos más seguido con la colonia estancada, o migrantes (fase 4).
+  - ✅ *Resuelto en "Generaciones: migrantes que equilibran al clan y expedición pareja".* **Pocas generaciones:** en 2 de 3 semillas la generación máxima es 1. No es la comida (sobra) ni el lugar: entre los fundadores se forman parejas del mismo sexo por las charlas, los hijos de una misma pareja son hermanos y los recién llegados del director son pocos y al azar. Para el módulo de personas o de eventos: equilibrar el sexo de los recién llegados, traerlos más seguido con la colonia estancada, o migrantes (fase 4).
   - **Comida sin techo:** con huertos bajo tierra y cocina, la estrategia simple junta ~800 de comida por año (83 000 al cabo del siglo). No rompe nada, pero en la era 2 conviene que la comida se eche a perder sin un lugar para guardarla (como en los dos juegos).
-  - **Interfaz:** mostrar `winterOutlookOf(sim)` ("Invierno: 8 de 15 días") junto a la comida, y sonar o mostrar el hecho `birth`.
+  - ✅ *Resuelto en "Interfaz de la fase 3: vida, tradición y espíritus" (F3-VIDA-04 para `birth`).* **Interfaz:** mostrar `winterOutlookOf(sim)` ("Invierno: 8 de 15 días") junto a la comida, y sonar o mostrar el hecho `birth`.
 
 ## 2026-12-18 · Interfaz de la fase 3: vida, tradición y espíritus
 
@@ -462,7 +462,7 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
   7. **Pistas:** relato (Menú › Tradición), espíritus, primer nacimiento y la cuenta del invierno (ancla nueva `menu`; temas `tradicion` y `vida`).
 - **Por qué:** todo lo nuevo aparece donde se toca (la ficha, la carta, la barra de reservas) o detrás de un botón del menú, y nada agrega elementos fijos a la pantalla salvo el chip del invierno, que solo sale como aviso. Los datos pesados viajan bajo pedido (ficha abierta, panel abierto) o en la foto lenta.
 - **Comprobado:** Playwright en Pixel 7 y 384×832 con dos partidas armadas sin pantalla (semilla 11 con la estrategia simple, 12 años, 3 nacimientos; y semilla 2026 en el verano sin órdenes): sin errores, sin objetivos < 44 px ni textos < 12 px en HUD, Almacén, Tradición, Espíritus, carta y ficha; los relatos abiertos siguen abiertos tras el refresco; tocar a la madre en Familia abre su ficha. `scripts/revision-ui.mjs` limpio. Pruebas en `src/client/lore-ui.test.ts`.
-- **Pendiente:** niños más chicos en el mapa y separados en la lista (F3-VIDA-02); linaje de difuntos y N1 en la crónica (F3-VIDA-05). Visto en la partida de prueba (núcleo, no interfaz): un relato de derrumbe dice que una niña viva "quedó bajo las piedras", y en una colonia con muchos derrumbes la Tradición se llena de relatos con el mismo título "¡Derrumbe!".
+- **Pendiente:** ~~niños más chicos en el mapa y separados en la lista (F3-VIDA-02)~~ (✅ resuelto en "Niños y ancianos en el mapa y en la lista"); linaje de difuntos y N1 en la crónica (F3-VIDA-05). Visto en la partida de prueba (núcleo, no interfaz): un relato de derrumbe dice que una niña viva "quedó bajo las piedras", y en una colonia con muchos derrumbes la Tradición se llena de relatos con el mismo título "¡Derrumbe!".
 
 ## 2026-12-18 · Niños y ancianos en el mapa y en la lista (F3-VIDA-02)
 
@@ -540,3 +540,138 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
   5. **Creyentes iniciales:** devoción de base = 45 + ¾ (piedad − 50) + ½ valor fe (antes 35 + ½ (piedad − 50) + ½ fe). Con 7 fundadores, clanes sin ningún creyente: 53 de 100 → 12 de 100, y todos esos 12 tienen la fe del clan en negativo (−9 a −35): un clan descreído sigue pudiendo serlo. Media de creyentes: 0,85 → 2,46 de 7.
   6. **`EventCard.spiritId`:** índice del espíritu (el de `pantheonView`) en las cartas que son señales (`SENALES`: el dueño de la esfera) y en las de espíritus (el nombrado en `{espiritu}`). Se llama `spiritId` y no `spirit` porque `UICard` de `protocol.ts` ya usa `spirit` para el nombre.
 - **Comprobado:** `src/core/people/demografia.test.ts` (200 expediciones sin nombres repetidos, 5 y 5 en sexo, sin pares contradictorios y con ≤ 5 rasgos; recién llegados), `save.test.ts` (truncado, basura y bloque roto dan la frase simple), `lore.test.ts` (5 derrumbes → 2 relatos con títulos distintos; clanes de fe neutra o alta con creyentes), `events.test.ts` (primera vez, afinidad, novedad) y `content.test.ts` (afinidades válidas, textos de primera vez).
+
+## 2026-12-18 · Combustible que alcance: tallos secos de los huertos (AUD3-02)
+
+- **Duda:** con una colonia normal la hoguera pasaba apagada la mayor parte del tiempo (encendida el 24 % con la semilla 11 y el 31 % con la 2026, en 240 días). El único combustible eran los tallos de los hongos silvestres al excavar, que se agotan; y la carta del invierno aconsejaba cocinar aunque no hubiera fuego posible.
+- **Dwarf Fortress:** la madera viene de talar árboles; bajo tierra se cultivan hongos árbol (*tower-caps*) en cavernas o granjas subterráneas para tener madera sin salir, y el carbón se hace quemando troncos en un horno. La fuente es renovable si el jugador la planta.
+- **RimWorld:** una fogata gasta unas 10 maderas al día y los cargadores la recargan solos; la madera viene de talar, y el jugador planta árboles cuando se acaban. El problema típico es olvidarse de la reserva antes del invierno.
+- **Decidimos:** una fuente renovable que ya existe en la colonia: **los huertos de hongos**. Trabajo nuevo "Juntar tallos secos" (`JOB_FUEL`, agricultura, parado sobre un huerto, 60 ticks, +3 de combustible; el huerto no se pierde). El fuego lo pide solo cuando el combustible guardado y en camino no alcanza para 3 días por hoguera (2 por día), sobre el huerto más cercano a una hoguera del mismo nivel, uno por hoguera y como mucho 2 a la vez; cancela los que sobran. Recolectar hongos silvestres también da sus tallos (+1). Sin hoguera, la carta del invierno aconseja armarla si alcanza la piedra; sin fuego ni huertos, solo cazar.
+- **Por qué:** en el celular no queremos otra cadena de producción (talar, cargar, apilar) que vigilar. Como en RimWorld, la recarga es automática; como en Dwarf Fortress, la fuente se cultiva bajo tierra. El jugador solo tiene que tener huertos, que ya necesita para comer, y la hoguera queda ligada a algo que entiende.
+- **Medido** (`src/core/testing/estrategia.ts`, 240 días): encendida el 100 % del tiempo y del invierno con las semillas 11, 2026 y 7. Prueba: `src/core/systems/combustible.test.ts` (≥ 80 % en total y en invierno, 3 semillas; muestrea solo mientras vive la colonia).
+- **Hallazgo para otro agente:** con la muerte de frío nueva (`needs.ts`), la semilla 2026 pierde unos 12 colonos de frío casi a la vez en los días 47-48 aun con la hoguera encendida. Revisar si el frío considera bien el calor de la hoguera.
+
+## 2026-12-18 · Cartas leídas, caducas y en orden (AUD3-01, REV3-05, REV3-12)
+
+- **Duda:** las cartas informativas nunca se cerraban (Pendientes las mostraba para siempre), la pila se abría por la más vieja con datos ya pasados y, tras una carta, el juego quedaba en 1×.
+- **Dwarf Fortress** apila anuncios en una lista que se lee y se archiva sola; los importantes pausan. **RimWorld** usa cartas en el borde que se descartan al leerlas y caducan; las amenazas quedan arriba.
+- **Decidimos:**
+  1. Orden `read_card` (queda en el registro de órdenes y en la huella; se guarda con la partida). La pantalla la manda al mostrar una carta informativa. Pendientes y el número del botón 📜 solo cuentan cartas sin leer o con opciones.
+  2. Una informativa leída caduca a los 2 días; sin leer, a los 4. Con más de 20 cartas se descarta primero una leída, luego una informativa sin leer y al final la más vieja.
+  3. La pila se abre en este orden: amenazas, muertes, cartas con opciones, informativas sin leer y leídas; la más nueva primero en cada grupo. Una carta de más de un día dice "de ayer" o "de hace N días". Los pronósticos del invierno se reemplazan entre sí y se quitan al llegar el invierno.
+  4. Si una carta baja la velocidad, al cerrarla (o a los 8 s si no hubo carta) vuelve la velocidad anterior, salvo que el jugador la haya cambiado.
+  5. Las pistas de primeros pasos no salen en partidas de más de un año (importadas o avanzadas).
+- **Por qué:** en el celular la pila tiene que vaciarse sola y mostrar primero lo que importa ahora; un toque para leer basta.
+
+## 2026-12-18 · Huella, restauración y reglas en una sola copia (AUD3-03, 04, 08, 09, 10, 14)
+
+- `stateHash` recorre todos los bloques de `saveHooks` (ordenados por nombre); una prueba falla si un bloque nuevo no cambia la huella. "piedra" se valida antes de instalar nada.
+- `new Sim({ restore })` reemplaza el adaptador `restoreSimAdapter`.
+- El worker usa las reglas del núcleo (`foodLowForHunt`, `Beast`, `unreachableLevels`, `currentTaskLabel`) en vez de copias, y no tiene `try/catch` vacíos. Un solo `esc` en `colony-ui.ts`.
+- `designate`/`farm` con coordenadas fuera del mapa no se aplican ni se registran.
+- `noUnusedLocals` activado; se quitaron los `export` sin uso fuera de su archivo.
+- Textos de pensamientos con voz propia ("Durmió sobre la piedra pelada", "Pasó junto a un muerto sin sepultura", "Soltó lo que llevaba adentro", etc.). Queda renombrar la dureza "Polvo y Ceniza" (`src/content/director.ts`, de otro agente).
+
+## 2026-12-18 · Revisión fase 3: arrebatos, relatos, difuntos y otras muertes (REV3-01, 02, 03, 04, 06, 07, 10)
+
+### El arrebato siempre tiene salida (REV3-01)
+- **Duda:** `arrebato_inicio` y `arrebato_vision` salían con 3 de mineral, pero "Darle el mineral" pedía 6. Con 3 a 5, la única opción llevaba a `arrebato_fracaso`, y el mismo artesano perdía "la obra de su vida" decenas de veces (Tilda Pedernal, 82).
+- **Dwarf Fortress:** el humor extraño le da al enano un taller y él junta los materiales; si no hay, espera, y si no los consigue enloquece. Le pasa a cada enano **una sola vez en la vida**: quien ya hizo un artefacto no vuelve a tener otro. **RimWorld:** la inspiración creativa dura unos días y vence sin castigo si no se usa; no hay un pedido que no se pueda cumplir.
+- **Decidimos:** la condición y la opción piden lo mismo (≥ 4 de mineral; "Darle el mineral (−4 mineral)"). Bajamos de 6 a 4 en vez de subir la condición, porque con 6 la carta casi no salía y el solapamiento de `variedad.test.ts` subía a 0,626; con 4 queda en 0,59. Filtro nuevo `arrebato: true` (`arrebatoPosible` en `conditions.ts`): no le da arrebatos a quien ya tiene un artefacto (como Dwarf Fortress), a quien ya perdió 2 obras (`ARREBATO_MAX_PERDIDAS`), ni antes de 120 días desde su última pérdida (`ARREBATO_ENTRE_DIAS`). El efecto nuevo `obraPerdida` lo anota en `lostWorks`.
+- **Las demás plantillas:** se revisaron todas. Otras 4 tenían una sola opción posible en algún caso, y les dimos una salida gratis propia: filtración ("Cavarle una zanja"), ofrenda pedida ("Que le cante en vez de dar"), enojo del espíritu ("Rezar todos, sin ofrendas") y primer altar ("Que junte piedras sueltas"). Prueba de contenido (`content.test.ts`): toda carta con opciones tiene al menos 2 cuyo `requiere` queda garantizado por las condiciones de la plantilla, y otra prueba comprueba que ese detector encuentra el caso viejo de 3 contra 6.
+
+### Los sueños pasan por los topes (REV3-02)
+- **Duda:** el efecto `mito` agregaba relatos sin `MAX_SAME_EVENT` ni `uniqueTitle`, y "Lo que soñó X" llegaba a 27 de 40.
+- **Dwarf Fortress y RimWorld:** las leyendas de Dwarf Fortress guardan todo, pero el jugador las lee por filtros. El registro de RimWorld (*Tale*) descarta los cuentos viejos y repetidos con un tope por tipo.
+- **Decidimos:** como RimWorld, con topes chicos porque la pantalla es chica. Como mucho 2 sueños vivos por soñador (el tercero se funde con el último) y 3 en total (`MAX_DREAMS`), con título único. Como mucho 3 relatos de muerte (`MAX_DEATH_STORIES`). Un mismo protagonista principal no tiene más de 3 relatos vivos sin ser mito: se olvida el más viejo (`MAX_PER_PERSON`).
+- **Medido** (`revision3.slow.test.ts`, 100 años, semillas 777, 42 y 3, cada 10 años): ninguna plantilla ni protagonista pasa de 3 relatos vivos entre 15 y 28 (≤ 15 % o 3).
+
+### Registro de difuntos y su "¿por qué?" (REV3-03, REV3-04)
+- **Duda:** los muertos desaparecían de la interfaz al enterrarlos, y la causa decía solo "Murió de hambre".
+- **Dwarf Fortress** guarda a todo muerto en las leyendas y en la lista de unidades ("muertos/desaparecidos"), con causa y fecha. **RimWorld** deja la tumba con el nombre y una carta con la causa, pero la cadena de causas casi nunca se explica.
+- **Decidimos:** el registro de difuntos se arma desde People (`deathTick`, `deathCause`, edad y linaje; `src/client/graves.ts`). En la interfaz:
+  - La lista de colonos termina con "Difuntos (N)".
+  - Cada difunto tiene una **lápida** (`grave-ui.ts`) con nombre, fecha, causa, el "¿Por qué?" completo, la familia y los relatos que lo nombran.
+  - En Familia, un pariente muerto (†) abre su lápida.
+  - La Crónica tiene una línea "🪦 Murió X, de causa, a los N años. …" con un botón "Lápida".
+  - En una carta de muerte, "Ver ficha" abre la lápida si el cuerpo ya se enterró.
+- **La causa de fondo:** `kill` arma el porqué y lo guarda en `deathWhy`.
+  - Hambre: cuántos días sin comer, la fecha de la última comida, cuántos huertos había y que un huerto bajo tierra da comida todo el año.
+  - Vejez: la edad y que "la mitad de los enanos no llega a los 100".
+  - Heridas: el origen y por qué no sanó.
+  - Con más de 40 vivos, la vejez sigue sin carta, pero queda en la Crónica y en la lápida.
+
+### Cada uno aguanta el hambre distinto (REV3-06)
+- **Decidimos:** los niños y los ancianos se debilitan con el ritmo de siempre (cada 2 pasadas). A cada adulto le toca un ritmo fijo entre 2 y 4, sacado del hash de su id y de la semilla. Con eso, las muertes de hambre se reparten en varios días sin agregar azar. Prueba (`heridas.test.ts`): semillas 3 y 42 sin comida, con al menos 2 días entre la primera y la última muerte.
+
+### Morir de otra cosa que de viejo (REV3-07)
+- **Duda:** en 5 semillas × 100 años, las 86 muertes eran de vejez. Los derrumbes, las fieras y el frío nunca mataban.
+- **RimWorld:** una herida sin tratar sangra y se puede infectar. La infección avanza con la inmunidad; sin medicina ni descanso mata en uno o dos días, y el juego la muestra en la salud del colono. La hipotermia pasa por etapas (leve, seria, extrema) antes de matar, y el colono busca calor solo. El aviso llega tarde, y los jugadores se quejan de enterarse cuando ya no hay nada que hacer (rimworldwiki.com/wiki/Infect, rimworldwiki.com/wiki/Hypothermia, hilos de Steam).
+- **Dwarf Fortress:** los derrumbes y las fieras matan en el acto. El frío casi no importa. La muerte es parte de la gracia ("Losing is fun"), pero la causa se entiende solo leyendo el registro (dwarffortresswiki.org/cave-in, dwarffortresswiki.org/Fun).
+- **Decidimos (adaptado al celular: aviso antes, una causa clara, algo que hacer):**
+  1. **Heridas que se complican** (`src/core/events/heridas.ts`): una herida grave de un derrumbe o de una fiera se complica con un 4 % de probabilidad (24 % si es un anciano), y siempre si se vuelve a herir de gravedad antes de sanar. A los 1,5 días sale la carta "X tiene fiebre", que dice qué ayuda: una hoguera encendida y alguien con medicina 3 o más. Dos días después muere con un 45 % de probabilidad, −15 con hoguera, −20 con curandero y +15 si es anciano, nunca menos del 10 %. Si no muere, la carta dice que venció la fiebre. La ficha dice "Tiene fiebre: la herida empeoró". El porqué de la muerte nombra el origen de la herida (por ejemplo, "La sala más grande no tiene columnas") y lo que faltó.
+  2. **Frío, solo para ancianos y nunca en masa:** la primera versión dejaba juntar frío a todos en la superficie y mató a 13 de 13 colonos en los días 47 y 48 con la semilla 2026, aun con la hoguera encendida, porque la cuenta era de quien estaba fuera de su radio. Ahora solo los ancianos (`lifeStage` 2) a la intemperie (superficie, sin la luz de una hoguera ni pieles) juntan frío, que se borra al bajar a la roca, al acercarse al fuego o con una piel. A las 2 revisiones (un día) sale la carta "X se está helando"; a las 4 (dos días), muere de frío. Como mucho muere uno de frío por día en toda la colonia.
+  3. **Siempre se respetan** la red de seguridad de los primeros días (`ctx.safetyNet`) y la dureza: en Refugio (`eventosMatan: false`) nada de esto mata.
+- **Medido** (`revision3.slow.test.ts`, 100 años con `testing/estrategia.ts`, que no deja columnas; semillas 777, 42 y 3): en la última corrida, vejez 42 y heridas 14 (777: 13 y 5; 42: 16 y 3; 3: 13 y 6). En 4 corridas, mientras otros agentes cambiaban el director, la vejez varió entre 38 y 46 y las heridas entre 9 y 14. Ninguna colonia se extinguió, nadie murió de frío en estas semillas y toda muerte tiene su porqué.
+
+### Escalera marcada solo en la superficie (REV3-10, la parte de la escalera)
+- **Decidimos:** al marcar una escalera en un nivel que no tiene escalera ni marca encima, si la casilla de abajo es roca que se puede cavar, también se marca abajo (`designate` en `sim.ts`). Así la escalera baja de verdad y los colonos llegan a la sala. Lo mismo hace RimWorld con sus planos: lo que el jugador quiso decir queda completo, sin otro paso.
+
+### Nombre de la dureza
+- "Polvo y Ceniza" pasa a llamarse **"Montaña Hambrienta"** (solo el texto; el id sigue siendo `polvo_y_ceniza` por las partidas guardadas). El cambio también se hizo en `docs/experiencia/jugabilidad.md`.
+
+## 2026-12-18 · N1 real y barato: la cuadrilla (AUD3-07)
+
+- **Duda:** pasados los 500 N0, los colonos N1 solo comían y quedaban quietos. Qué deben hacer, cuánto puede costar y cuándo suben a N0.
+- **Dwarf Fortress:** fuera de la fortaleza, la población es una cuenta por sitio; una persona pasa a "figura histórica" (detalle completo) cuando importa. Dentro de la fortaleza todos son detallados, y por eso se vuelve lenta pasados unos 200.
+- **RimWorld:** los personajes que no están en el mapa quedan dormidos (guardados, sin simular); los que están en el mapa se simulan todos, y con muchos el juego se arrastra.
+- **Victoria 3 / Songs of Syx:** el trabajo de muchos se calcula en grupo (por oficio y lugar), no persona por persona; lo individual se genera al mirar.
+- **Decidimos:** los N1 son una **cuadrilla** (`src/core/systems/n1.ts`), con tres sistemas baratos:
+  1. **`n1-paso`** (cada tick, 1/8 de los N1, `N1_MOVE_STRIDE`): paseo corto alrededor de un frente de trabajo reciente o de su lugar (radio 5, mismo nivel), un paso por eje sin A*; si algo bloquea, desiste. Sin azar de un flujo: un hash de (id, tick), así no se gasta el flujo de nadie y sigue siendo determinista.
+  2. **`n1-trabajo`** (cada 50 ticks): trabajo **agregado**. Abre hasta 32 frentes (uno por cada 2 adultos N1) sobre los trabajos del tablero que nadie tomó (excavar, escaleras, etc., no los propios de N0) y alcanzables; cada frente tiene dos manos y avanza al 50 % del ritmo de un N0. Al terminar, el trabajo se completa como cualquier otro (piedra, mapa, conectividad). Los adultos sin frente recolectan comida a ritmo de estación (`N1_GATHER_MILLI`), sin cargar ni caminar.
+  3. **`n1-importancia`** (cada 150 ticks, 1/8 por vez): **sube a N0 a quien importa** cuando N0 está lleno: embarazada, pareja de un N0 o niño con su madre o padre en N0. Baja a cambio al último adulto N0 que no esté reclutado, embarazado, en pareja, en descanso ni herido, y que lleve al menos 2 días en su nivel (histéresis `N1_MIN_TIER_TICKS`). Con lugar libre en N0, sube sin bajar a nadie (lo hacía ya personas/vida).
+- **Lo que siguen haciendo los N1:** comen, duermen y envejecen por turnos (`necesidadesN1`, `personas-n1`), forman pareja y tienen hijos (vida por tajadas). No tienen ficha detallada de pensamientos ni toman encargos.
+- **Por qué:** en el teléfono no se puede pagar A* y búsqueda de trabajo para 10 000. Mover 1/8 por tick y trabajar en grupo cuesta unos 60 µs por tick con 10 000 N1 (servidor), y la colonia grande se ve viva: se mueven, cavan y juntan comida. Quien importa para la historia (familias, nacimientos) se ve en detalle, como las figuras históricas de Dwarf Fortress.
+- **Comprobado:** `src/core/systems/n1.test.ts` (los N1 cavan 10 casillas y suman 10 de piedra, juntan comida; una N1 embarazada sube y baja el último N0 libre; sube sin bajar a nadie si hay lugar; determinismo con huella).
+
+## 2026-12-18 · Escala real: picos del director, nombres y vida por tajadas (AUD3-05, AUD3-06)
+
+- **Duda:** con 500 N0 y 10 000 N1 reales, la media era buena pero había ticks de 50 a 84 ms (el director, la tradición, la vida diaria) y crear 10 000 colonos tardaba 8,7 s (`founderName` O(n²)). El bench medía N1 falsos y solo 250 ticks, sin los sistemas diarios.
+- **Qué hacen ellos:** Dwarf Fortress reparte sus tareas caras (temperatura, búsqueda de caminos, "historia") en turnos espaciados, y los picos de los meses se notan igual. RimWorld usa *TickRare* (cada 250 ticks) y *TickLong* (2000) y reparte las cosas por id para que no caigan juntas.
+- **Decidimos:**
+  1. **Listas por nivel** en `Agents` (`n0`, `n1`, con `tierVersion`): los sistemas de N0 recorren solo los 500, no los 10 500. `syncAgents` solo se rehace si cambió algún nivel.
+  2. **Director y métricas:** el censo con roster y actores es solo de N0; los N1 se cuentan aparte (población, hambre, muertes) en una pasada ligera. Para saber si una plantilla tiene actores, `hayActores` corta en el primer candidato válido en vez de armar la lista completa. Menos basura: sin cierres en `updateNeeds`, `forEach` en los mapas del director, poda de relatos en su lugar (antes `splice` O(n²)).
+  3. **Nombres:** `NameIndex` (`src/core/names.ts`), un índice incremental de nombres y nombres de pila; `founderName`, nacimientos y llegadas lo usan. Crear 10 000 colonos: **8,7 s → 0,13 s**.
+  4. **Vida por tajadas:** `personas-vida` corre 24 veces por día y cada vez atiende a 1/24 de las personas (vejez, partos, cortejo, embarazos); el estado de crecimiento se calcula una vez por día. `personas-n1` en 8 tajadas cada 50 ticks. La tradición iniciaba los mitos con todos: ahora solo con N0.
+  5. **Bench:** `bench.html` arma la colonia real (todos los sistemas, 500 N0 + 10 000 N1 de `Tier.Simple`, excavación grande, hogueras y caza), calienta 1 día y mide **2 días de juego** a máxima velocidad. Muestra media, p95, p99, máximo, ticks de más de 8 ms, el peor sistema y el costo por sistema. Agrega dos casos de referencia (500 N0 sin N1 y 500 N0 + 50 000 N1). Veredicto: ✅ si el p99 ≤ 6 ms y ningún tick pasa de 16 ms.
+- **Números en el servidor (500 N0 + 10 000 N1, todos los sistemas, 2 días tras 1 de calentamiento):**
+
+| | Antes | Después |
+|---|---|---|
+| Crear 10 000 N1 | 8 859 ms | 125–190 ms |
+| Media por tick | 0,76 ms | 0,21–0,25 ms |
+| p95 | 1,59 ms | 0,80–0,86 ms |
+| p99 | 2,30 ms | 1,2–1,8 ms |
+| Máximo | 50,7 ms (director 49 ms) | 2,7–8,3 ms (ruido y GC; sin ruido, 2,6 ms) |
+| Basura en 2 días | ~50 MB | ~12 MB |
+
+  "Antes" se midió con vite-node; "después", con el paquete de esbuild (el de vite-node exagera los bucles calientes, pero el pico del director era real en ambos). "Sin ruido": mínimo de 4 corridas por tick. Lo más caro que queda: `asignacion` (~67 µs por tick), `n1-paso` (~50 µs) y `personas-necesidades` (~27 µs). El peor tick ya no tiene un dueño fijo: varía entre corridas (asignación, n1-paso, director al empezar el día), lo que indica ruido o GC más que un sistema. En Chrome emulando un Pixel 7 en el servidor: media 0,36 ms, p99 3,1 ms, máximo 6,3 ms.
+- **Pendiente:** que David corra `/colonia-enana/bench.html` en su teléfono y pegar aquí el resultado.
+
+## 2026-12-18 · Cartas que no se repiten y hambruna sin gastos automáticos (REV3-08, REV3-09)
+
+- **Duda:** "La voz de los viejos" y "Amistad de pico y pala" salían unas 6 veces por año; en una hambruna, la respuesta automática de una carta gastaba comida y llegaban migrantes con el pronóstico de invierno en déficit.
+- **RimWorld:** cada incidente tiene un enfriamiento propio y el narrador evita repetir; los visitantes llegan aunque la colonia pase hambre (molestia frecuente en foros). **Dwarf Fortress:** los migrantes llegan por oleadas según la riqueza, sin mirar la comida, y la "hambruna de migrantes" es un clásico que frustra.
+- **Decidimos:**
+  1. **Tope anual:** una plantilla sale por sorteo como mucho `MAX_PER_YEAR` = 2 veces en `REPEAT_WINDOW_DAYS` = 60 días (un año), contado desde la crónica (sin estado nuevo). Mientras descansa, 3/16 de su peso pasa a "Nada" (`CAPPED_REST_16`): con 0, el tope empujaba todo a las demás y todas las colonias veían lo mismo (Jaccard entre semillas 0,67); con el peso completo salían pocas cartas. Con 3/16: 16 a 24 plantillas por semilla y Jaccard 0,55.
+  2. **Por persona:** nadie protagoniza la misma plantilla dos veces en 60 días (`avoid` en `elegirActores`/`hayActores`).
+  3. **Hambruna** (`Director.famine`): menos de 3 raciones por colono, alguien con hambre o pronóstico de invierno con déficit vigente (desde el aviso del día 6 del verano hasta el fin del invierno; `winterShortNow` en `seasons.ts`). En hambruna no salen las plantillas que traen gente (desde el primer día del verano si el invierno no alcanza, para que una carta no se resuelva ya con el aviso). La respuesta automática elige la opción que menos comida cuesta; recibir a alguien cuenta como lo que come en un invierno (15 por boca).
+- **Medido** (`testing/estrategia.ts`, 20 años): en las semillas 11, 2026 y 777 ninguna carta de sorteo supera 2 por año. Superan 2 solo "relato perdido" (una línea del registro de la tradición, sin carta) y "Derrumbe" encadenado a sus grietas (consecuencia, no sorteo). Semilla 3 sin órdenes: después del pronóstico con déficit, ninguna respuesta automática gasta comida y no llega nadie ese verano ni otoño (antes: "Pasos en la ladera" respondido con "Recibirlo"). Prueba: `src/core/events/repeticion.test.ts`.
+- **Queda:** "Cuidar a los heridos" (un encargo, no una carta del director) sale hasta 7 veces por año porque hay muchas heridas; es parte de REV3-07.
+
+## 2026-12-18 · Fase 3 cerrada: Era de la Piedra Viva completa
+
+- **Hecho:** nacimientos, crianza, herencia, vejez y linajes; fauna propia, caza a pedido, heridas que pueden complicarse, hogueras (luz, calor, cocina) con combustible sostenible, piedra tallada; tradición oral que se deforma y se olvida; tres espíritus de la roca por colonia (solo creencia); 49 plantillas de eventos con causa y "¿Por qué?"; director v2 con variedad por semilla y cultura, migrantes que equilibran el clan, freno en hambrunas; economía de estaciones con aviso de invierno; lápidas y registro de difuntos; cuadrilla N1 real y escala sin picos (servidor: 500 N0 + 10 000 N1, media 0,21–0,25 ms, p99 1,2–1,8 ms).
+- **Condición ("una colonia puede vivir 100 años con historias propias, o morir por causas que se entienden"):** `npm run test:lento` (`src/core/siglo.slow.test.ts`, `src/core/revision3.slow.test.ts`): las semillas probadas llegan a 100 años con generación 5; mueren de vejez y de heridas complicadas, cada muerte con su causa; sin órdenes, la colonia muere de hambre en el primer invierno tras 25 días de aviso. Cada semilla tiene panteón, mitos y eventos propios (solapamiento entre semillas 0,55).
+- **Revisiones:** `docs/revisiones/fase-3-jugabilidad.md` (2 P0: arrebato sin salida y sueños que llenaban la tradición, arreglados) y `docs/revisiones/fase-3-auditoria.md` (sin P0; P1 de cartas y hoguera arreglados).
+- **Pendiente (no bloquea):** medir el nuevo `bench.html` en el teléfono de David; comida sin techo a largo plazo (AUD3-11, para la era 2); aviso cuando el primer huerto deja la piedra en 0 (REV3-10); un evento puede llegar con 0 vivos; "Cuidar a los heridos" sale muy seguido; registro de órdenes sin tope.

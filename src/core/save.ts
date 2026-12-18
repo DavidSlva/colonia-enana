@@ -16,7 +16,7 @@
  * Si cambia el formato, sube SAVE_VERSION: las partidas de otra versión se rechazan.
  */
 import { Sim } from "./sim";
-import { Activity, Agents, Tier } from "./agents";
+import { Activity, Agents } from "./agents";
 
 export const SAVE_VERSION = 3;
 
@@ -184,21 +184,10 @@ function readSim(buf: ArrayBuffer): Sim {
     blobs?: Record<string, string>;
   };
 
-  const sim = restoreSimAdapter({
-    w: hd.w,
-    h: hd.h,
-    d: hd.d,
-    seed: hd.seed,
-    tick: hd.tick,
-    mapVersion,
-    tiles,
-    marks,
-    agents,
-    names,
-    log,
-    rngs,
-    stock: { stone, ore, food },
+  const sim = new Sim({
+    restore: { w: hd.w, h: hd.h, d: hd.d, seed: hd.seed, tick: hd.tick, mapVersion, tiles, marks, agents, names, log, rngs, stock: { stone, ore, food } },
   });
+
   sim.commandLog = commandLog ?? [];
   sim.cards = cards ?? [];
   sim.nextCardId = Math.max(nextCardId ?? 1, ...sim.cards.map((c) => c.id + 1));
@@ -219,82 +208,4 @@ function fromBase64(b64: string): ArrayBuffer {
   const u = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
   return u.buffer;
-}
-
-export interface SimRestoreData {
-  w: number;
-  h: number;
-  d: number;
-  seed: number;
-  tick: number;
-  mapVersion: number;
-  tiles: Uint8Array;
-  marks: Uint8Array;
-  agents: Agents;
-  names: string[];
-  log: string[];
-  /** Estado de cada flujo de azar (nombre, 4 palabras de xoshiro128**). */
-  rngs: [string, number[]][];
-  stock: { stone: number; ore: number; food: number };
-}
-
-/**
- * ===================== ADAPTADOR: cablear con src/core/sim.ts =====================
- * Hoy `Sim` siempre genera un mapa nuevo y sus campos `map`/`agents` son readonly.
- * Cambio mínimo propuesto en sim.ts:
- *
- *   export interface SimOptions { ...; restore?: SimRestoreData }
- *   constructor(opts) {
- *     if (opts.restore) {
- *       const r = opts.restore;
- *       this.seed = r.seed;
- *       this.map = new GameMap(r.w, r.h, r.d); this.map.tiles.set(r.tiles); this.map.marks.set(r.marks);
- *       this.map.version = r.mapVersion;
- *       this.agents = r.agents; this.agents.rebuildFreeList();   // agents.ts: freeList = ranuras Tier.Free
- *       this.names.push(...r.names); Object.assign(this.stock, r.stock);
- *       this.tick = r.tick; this.log = r.log.slice();
- *       for (const [k, st] of r.rngs) this.stream(k).setState(st);  // azar exacto, sin re-sembrar
- *       return;                                                   // sin generación ni colonos nuevos
- *     }
- *     ...
- *   }
- *
- * Cuando exista, reemplazar el cuerpo de esta función por `return new Sim({ restore: r });`.
- *
- * Mientras tanto, la versión de abajo funciona con la API actual SIN reemplazar campos readonly:
- * crea una Sim de las mismas dimensiones y 0 colonos (genera un mapa que se sobrescribe, costo
- * de unos ms) y copia el contenido en los arreglos existentes; el estado de cada flujo de azar
- * se restaura exacto con stream(nombre).setState(). Limitación: la lista de ranuras libres de
- * Agents (privada) se reconstruye con un cast. Se guardan todos los flujos de sim.rngs, así que
- * los creados al generar el mapa de relleno quedan sobrescritos con el estado guardado.
- * ==================================================================================
- */
-export function restoreSimAdapter(r: SimRestoreData): Sim {
-  const sim = new Sim({ w: r.w, h: r.h, d: r.d, seed: r.seed, colonists: 0 });
-  sim.map.tiles.set(r.tiles);
-  sim.map.marks.set(r.marks);
-  sim.map.version = r.mapVersion + 1; // distinto del generado: invalida cachés
-  const dst = sim.agents;
-  const src = r.agents;
-  dst.capacity = src.capacity;
-  dst.tier = src.tier;
-  dst.activity = src.activity;
-  dst.pos = src.pos;
-  dst.hunger = src.hunger;
-  dst.fatigue = src.fatigue;
-  dst.job = src.job;
-  dst.progress = src.progress;
-  dst.nameId = src.nameId;
-  dst.count = src.count;
-  dst.alive = src.alive;
-  const free: number[] = [];
-  for (let i = src.count - 1; i >= 0; i--) if (src.tier[i] === Tier.Free) free.push(i);
-  (dst as unknown as { freeList: number[] }).freeList = free;
-  sim.names.length = 0;
-  sim.names.push(...r.names);
-  Object.assign(sim.stock, r.stock);
-  sim.tick = r.tick;
-  sim.log = r.log.slice();
-  for (const [k, st] of r.rngs) sim.stream(k).setState(st);
-  return sim;
 }

@@ -15,7 +15,8 @@
  */
 import type { Sim } from "../sim";
 import { Activity, Tier } from "../agents";
-import { Tile } from "../map";
+import { Tile, TILE_INFO } from "../map";
+import { nameIndex, firstNameOf } from "../names";
 import type { Rng } from "../rng";
 import { TICKS_PER_DAY, TICKS_PER_YEAR, dateOf, SEASONS } from "../calendar";
 import { SKILLS, SKILL_LABEL, type PeopleAPI, type PersonCard, type Reason, type EventCard, type KinRef, type Lineage } from "./api";
@@ -29,6 +30,8 @@ import {
   CONCEIVE_PPM_PER_DAY,
   DETAIL_CAP,
   DETAIL_HYSTERESIS,
+  LIFE_PERIOD,
+  LIFE_SLICES,
   ELDER_AGE,
   ELDER_SPEED_PCT,
   FOUNDER_SEX,
@@ -117,6 +120,9 @@ import {
 export const NUM_SKILLS = SKILLS.length;
 /** Pensamientos activos por persona (memoria corta). */
 export const MAX_THOUGHTS = 12;
+/** Pasada N1 de personas (people/index.ts: personas-n1) y en cuántas partes se reparte a los N1. */
+export const PEOPLE_SIMPLE_PERIOD = 50;
+export const SIMPLE_SLICES = 8;
 /** Recuerdos largos por persona. */
 export const MAX_MEMORIES = 8;
 /** Relaciones por persona. */
@@ -214,6 +220,14 @@ export function lowerFirst(label: string, names: readonly string[]): string {
   return label[0].toLowerCase() + label.slice(1);
 }
 
+/** 1 = casilla sólida (por tipo), para contar casillas caminables sin llamar a walkable(). */
+const SOLID = Uint8Array.from(TILE_INFO.map((t) => (t.solid ? 1 : 0)));
+function decNeed(need: Uint16Array, i: number, d: number): void {
+  need[i] = need[i] > d ? need[i] - d : 0;
+}
+function incNeed(need: Uint16Array, i: number, d: number): void {
+  need[i] = Math.min(NEED_MAX, need[i] + d);
+}
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const idiv = (a: number, b: number) => Math.trunc(a / b);
 const T = (id: ThoughtId) => THOUGHT_INDEX.get(id)!;
@@ -276,7 +290,11 @@ export class People implements PeopleAPI {
    * Mata a un colono por una causa (lo instala registerSystems con kill de systems/needs.ts, que suelta su
    * trabajo y abre la carta). Sin sistemas, la muerte se anota directamente.
    */
-  killHook: ((agent: number, cause: string) => void) | null = null;
+  killHook: ((agent: number, cause: string, why?: string) => void) | null = null;
+  /** Causa de fondo de una muerte (la guarda el módulo de eventos; REV3-04). La instala installEvents. */
+  deathWhyHook: ((id: number) => string | undefined) | null = null;
+  /** Sube un N1 a N0 (lo instala systems/n1.ts para soltar su trabajo de cuadrilla). Sin él, solo cambia el nivel. */
+  promoteHook: ((agent: number) => void) | null = null;
   /** Padres y sexo del próximo recién nacido (los lee generate durante sim.spawn). */
   private pendingBirth: { mother: number; father: number; sex: number } | null = null;
   /** Sexo y edad del próximo recién llegado (los lee generate durante sim.spawn; ver newcomer). */
@@ -284,6 +302,15 @@ export class People implements PeopleAPI {
   /** Caché de lonelyAdults(): tick del cálculo y resultado (por tick exacto: una partida cargada da lo mismo). */
   private lonelyTick = -1;
   private lonelyN = 0;
+  /** Caché de livingFirstNames(): tick, largo de sim.names y nombres de pila vivos. */
+  private firstCache: Set<string> | null = null;
+  /** Caché de dugSpace(true): casillas y día de la medición. */
+  private dugN = 0;
+  private dugDay = -1;
+  /** Mujeres sin embarazo por falta de comida o lugar en el día en curso (para el aviso de la estación). */
+  private lifeBlocked = 0;
+  private firstTick = -1;
+  private firstLen = -1;
 
   /** Colono de cada persona (-1 = ninguno). Se reconstruye en cada pasada; no se guarda. */
   agentOf = new Int32Array(0);
@@ -991,11 +1018,16 @@ export class People implements PeopleAPI {
     }
   }
 
-  /** N1: solo caducan pensamientos y se recalcula el ánimo (sin estrés ni crisis). */
+  /**
+   * N1: solo caducan pensamientos y se recalcula el ánimo (sin estrés ni crisis). Escalonado: cada pasada mira
+   * 1 de cada SIMPLE_SLICES personas, así cada N1 se actualiza cada period × SIMPLE_SLICES ticks sin el pico
+   * de recorrer a 10 000 de una vez (AUD3 #5).
+   */
   runSimple(): void {
     this.sync();
     const tick = this.sim.tick;
-    for (let p = 0; p < this.count; p++) {
+    const slice = Math.floor(tick / PEOPLE_SIMPLE_PERIOD) % SIMPLE_SLICES;
+    for (let p = slice; p < this.count; p += SIMPLE_SLICES) {
       if (this.alive(p, Tier.Simple) < 0) continue;
       this.expireThoughts(p, tick);
       this.moodV[p] = this.targetMood(p);
@@ -1014,38 +1046,33 @@ export class People implements PeopleAPI {
     const nb = p * NUM_NEEDS;
     const rate = this.needRate;
     const need = this.need;
-    const dec = (n: number, d: number) => {
-      need[nb + n] = need[nb + n] > d ? need[nb + n] - d : 0;
-    };
-    const inc = (n: number, d: number) => {
-      need[nb + n] = Math.min(NEED_MAX, need[nb + n] + d);
-    };
+    // Sin cierres por llamada (antes, dos por persona y pasada: unos 15 MB de basura por día de juego con 500 N0).
     const awake = act !== Activity.Sleeping;
     // Compañía: cae despierto (cada 20 ticks); la llenan las charlas y, un poco, tener gente cerca.
     // (Esta pasada corre con tick ≡ 7 mod 10: hace falta el Math.floor para que alterne.)
-    if (awake && Math.floor(this.sim.tick / 10) % 2 === 0) dec(N.social, rate[nb + N.social]);
+    if (awake && Math.floor(this.sim.tick / 10) % 2 === 0) decNeed(need, nb + N.social, rate[nb + N.social]);
     // Ocio: cae trabajando; se recupera sin trabajo (pasear, descansar) y un poco durmiendo.
-    if (act === Activity.Working || hasJob) dec(N.ocio, rate[nb + N.ocio]);
-    else inc(N.ocio, act === Activity.Sleeping ? 2 : 8);
+    if (act === Activity.Working || hasJob) decNeed(need, nb + N.ocio, rate[nb + N.ocio]);
+    else incNeed(need, nb + N.ocio, act === Activity.Sleeping ? 2 : 8);
     // Fe: los devotos rezan cuando están libres.
     if (rate[nb + N.fe] > 0) {
-      if (awake) dec(N.fe, rate[nb + N.fe]);
+      if (awake) decNeed(need, nb + N.fe, rate[nb + N.fe]);
       if (act === Activity.Idle && !hasJob && need[nb + N.fe] < 500) {
-        inc(N.fe, 40);
+        incNeed(need, nb + N.fe, 40);
         if (need[nb + N.fe] >= 500) this.thought(p, "rezo");
       }
     }
     // Crear: se llena con trabajos creativos (addXp), un poco en ratos libres (tallar, garabatear)
     // y del todo con un ánimo creativo.
     if (rate[nb + N.crear] > 0) {
-      if (awake) dec(N.crear, rate[nb + N.crear]);
+      if (awake) decNeed(need, nb + N.crear, rate[nb + N.crear]);
       if (act === Activity.Idle && !hasJob && need[nb + N.crear] < CREATE_SATISFIED) {
-        inc(N.crear, 4);
+        incNeed(need, nb + N.crear, 4);
         // Terminó una figurita tallada en sus ratos libres.
         if (need[nb + N.crear] >= CREATE_SATISFIED) this.thought(p, "creo_algo");
       }
     }
-    if (this.brk[p] === Break.Creativo) inc(N.crear, 20);
+    if (this.brk[p] === Break.Creativo) incNeed(need, nb + N.crear, 20);
   }
 
   private updateMood(p: number): void {
@@ -1463,21 +1490,30 @@ export class People implements PeopleAPI {
     return best;
   }
 
-  /** Lugar excavado bajo tierra (casillas caminables con z ≥ 1). */
-  private dugSpace(): number {
+  /**
+   * Lugar excavado bajo tierra (casillas caminables con z ≥ 1). Con `daily`, el valor se reusa mientras no
+   * cambie el día (la pasada de vida escalonada lo pide 24 veces por día; recorrer el mapa cuesta).
+   */
+  private dugSpace(daily = false): number {
     const m = this.sim.map;
+    const day = Math.floor(this.sim.tick / TICKS_PER_DAY);
+    if (daily && this.dugDay === day) return this.dugN;
+    const tiles = m.tiles;
+    const solid = SOLID;
     let n = 0;
-    for (let i = m.w * m.h; i < m.size; i++) if (m.walkable(i)) n++;
+    for (let i = m.w * m.h; i < m.size; i++) if (solid[tiles[i]] === 0) n++;
+    this.dugN = n;
+    this.dugDay = day;
     return n;
   }
 
   /**
    * Estado del crecimiento de la colonia para la interfaz y las pruebas: vivos, cupo por lugar, factores de
-   * comida y lugar (%) y la causa principal si no nacen niños.
+   * comida y lugar (%) y la causa principal si no nacen niños. `daily`: lugar medido una vez por día (pasada de vida).
    */
-  growthStatus(): { alive: number; housing: number; food: number; space: number; reason: string | null } {
+  growthStatus(daily = false): { alive: number; housing: number; food: number; space: number; reason: string | null } {
     const alive = this.sim.agents.alive;
-    const housing = housingFor(this.dugSpace());
+    const housing = housingFor(this.dugSpace(daily));
     const food = foodFactor(this.sim.stock.food, alive);
     const space = spaceFactor(alive, housing);
     const reason =
@@ -1490,8 +1526,10 @@ export class People implements PeopleAPI {
   }
 
   /**
-   * Pasada de vida (una vez por día): vejez, cambios de etapa, partos, embarazos nuevos y subida de N1 a N0.
-   * Azar solo de sim.stream("personas:vida"), en orden de id.
+   * Pasada de vida, escalonada (LIFE_SLICES por día; ver life.ts): vejez, cambios de etapa, partos, cortejo y
+   * embarazos nuevos de las personas de esta fracción (p % LIFE_SLICES); en la primera fracción del día, además,
+   * la subida de N1 a N0. Cada persona pasa una vez por día, siempre a la misma hora. Azar solo de
+   * sim.stream("personas:vida"), en orden de id dentro de la fracción.
    */
   runLife(): void {
     this.sync();
@@ -1499,9 +1537,11 @@ export class People implements PeopleAPI {
     const ag = sim.agents;
     const tick = sim.tick;
     const r = sim.stream("personas:vida");
+    const slice = Math.floor(tick / LIFE_PERIOD) % LIFE_SLICES;
+    const S = LIFE_SLICES;
 
     // 1. Vejez y etapas.
-    for (let p = 0; p < this.count; p++) {
+    for (let p = slice; p < this.count; p += S) {
       const a = this.livingAgent(p);
       if (a < 0) continue;
       const age = this.ageOf(p);
@@ -1518,8 +1558,8 @@ export class People implements PeopleAPI {
       }
     }
 
-    // 2. Partos (también si el otro progenitor ya murió).
-    for (let p = 0; p < this.count; p++) {
+    // 2. Partos (también si el otro progenitor ya murió). El parto llega en la fracción de la madre.
+    for (let p = slice; p < this.count; p += S) {
       if (this.pregUntil[p] === 0 || tick + 1 < this.pregUntil[p]) continue;
       const a = this.livingAgent(p);
       const by = this.pregBy[p] - 1;
@@ -1531,12 +1571,12 @@ export class People implements PeopleAPI {
     }
 
     // 3. Cortejo: adultos sin pareja que se aprecian mutuamente pueden formar una (además de las charlas).
-    this.courtship(r);
+    this.courtship(r, slice);
 
     // 4. Embarazos nuevos: parejas vivas de distinto sexo, frenadas por la comida y el lugar.
-    const g = this.growthStatus();
-    let blocked = 0;
-    for (let w = 0; w < this.count; w++) {
+    const g = this.growthStatus(true);
+    if (slice === 0) this.lifeBlocked = 0;
+    for (let w = slice; w < this.count; w += S) {
       if (this.sex[w] !== Sex.Mujer || this.pregUntil[w] !== 0 || tick < this.nextFertile[w]) continue;
       if (this.livingAgent(w) < 0) continue;
       const h = this.livingPartner(w);
@@ -1544,7 +1584,7 @@ export class People implements PeopleAPI {
       const fert = idiv(fertility(this.ageOf(w), Sex.Mujer) * fertility(this.ageOf(h), Sex.Hombre), 100);
       if (fert === 0) continue;
       if (g.food === 0 || g.space === 0) {
-        blocked++;
+        this.lifeBlocked++;
         continue;
       }
       if (this.inBreak(w) || this.inBreak(h)) continue;
@@ -1561,18 +1601,24 @@ export class People implements PeopleAPI {
       this.thought(h, "espera_hijo", w);
       sim.say(`${sim.names[w]} espera un hijo de ${sim.names[h]}.`);
     }
-    // La causa se ve: una vez por estación, si hay parejas que no buscan hijos por comida o lugar.
-    if (blocked > 0 && g.reason && tick % TICKS_PER_SEASON < TICKS_PER_DAY) sim.say(g.reason);
+    // La causa se ve: una vez por estación (al cerrar su primer día), si hay parejas que no buscan hijos por
+    // comida o lugar.
+    if (slice === S - 1 && this.lifeBlocked > 0 && g.reason && tick % TICKS_PER_SEASON < TICKS_PER_DAY) sim.say(g.reason);
 
-    // 5. Nivel de detalle: si sobra lugar en N0, los N1 vivos suben (en orden de colono).
-    let n0 = 0;
-    for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) n0++;
-    if (n0 < DETAIL_CAP - DETAIL_HYSTERESIS)
-      for (let a = 0; a < ag.count && n0 < DETAIL_CAP - DETAIL_HYSTERESIS; a++)
-        if (ag.tier[a] === Tier.Simple && ag.activity[a] !== Activity.Dead) {
-          ag.tier[a] = Tier.Detailed;
-          n0++;
-        }
+    // 5. Nivel de detalle (una vez por día): si sobra lugar en N0, los N1 vivos suben (en orden de colono).
+    // Los que importan suben aunque no sobre lugar: lo decide systems/n1.ts, que además suelta su trabajo.
+    if (slice !== 0) return;
+    let n0 = this.countN0();
+    if (n0 < DETAIL_CAP - DETAIL_HYSTERESIS) {
+      const n1 = ag.n1.slice(0, ag.n1Count);
+      for (let k = 0; k < n1.length && n0 < DETAIL_CAP - DETAIL_HYSTERESIS; k++) {
+        const a = n1[k];
+        if (ag.activity[a] === Activity.Dead) continue;
+        if (this.promoteHook) this.promoteHook(a);
+        else ag.setTier(a, Tier.Detailed);
+        n0++;
+      }
+    }
   }
 
   /** ¿Puede cortejar? Adulto en edad (ROMANCE_MIN_AGE+), vivo, sin pareja viva y sin luto. */
@@ -1585,8 +1631,8 @@ export class People implements PeopleAPI {
    * mujeres sin pareja a las que aprecia (opinión mutua ≥ ROMANCE_OPINION, edades a ≤ ROMANCE_AGE_GAP años, sin
    * parentesco). La probabilidad crece con el aprecio. A lo sumo una pareja nueva por persona y día.
    */
-  private courtship(r: Rng): void {
-    for (let h = 0; h < this.count; h++) {
+  private courtship(r: Rng, slice: number): void {
+    for (let h = slice; h < this.count; h += LIFE_SLICES) {
       if (this.sex[h] !== Sex.Hombre || !this.single(h)) continue;
       const base = h * MAX_RELATIONS;
       const ah = this.ageOf(h);
@@ -1656,12 +1702,36 @@ export class People implements PeopleAPI {
     };
   }
 
-  /** Nombres de pila de los vivos (para no repetirlos mientras se pueda). */
+  /**
+   * Nombres de pila de los vivos (para no repetirlos mientras se pueda). Se arma una vez por tick y se le suman
+   * los recién creados (noteName): con 10 000 personas, armarlo en cada parto costaba milisegundos (AUD3 #5).
+   * En un mismo tick nadie muere entre dos partos, así que da lo mismo que recorrer a todos cada vez.
+   */
   private livingFirstNames(): Set<string> {
-    const out = new Set<string>();
     const names = this.sim.names;
-    for (let p = 0; p < this.count; p++) if (!this.dead[p] && this.livingAgent(p) >= 0) out.add((names[p] ?? "").split(" ")[0]);
+    if (this.firstCache && this.firstTick === this.sim.tick && this.firstLen === names.length) return this.firstCache;
+    const out = new Set<string>();
+    for (let p = 0; p < this.count; p++) if (!this.dead[p] && this.livingAgent(p) >= 0) out.add(firstNameOf(names[p] ?? ""));
+    this.firstCache = out;
+    this.firstTick = this.sim.tick;
+    this.firstLen = names.length;
     return out;
+  }
+
+  /** Suma a la caché de nombres de pila vivos el del colono que se acaba de crear. */
+  private noteName(name: string): void {
+    if (!this.firstCache || this.firstTick !== this.sim.tick) return;
+    this.firstCache.add(firstNameOf(name));
+    this.firstLen = this.sim.names.length;
+  }
+
+  /** N0 vivos (recorre solo la lista de N0). */
+  private countN0(): number {
+    const ag = this.sim.agents;
+    ag.tierLists();
+    let n = 0;
+    for (let k = 0; k < ag.n0Count; k++) if (ag.activity[ag.n0[k]] !== Activity.Dead) n++;
+    return n;
   }
 
   /** ¿p y q podrían formar una pareja con hijos? Adultos sin pareja, de distinto sexo, sin parentesco y de edad parecida. */
@@ -1722,9 +1792,8 @@ export class People implements PeopleAPI {
     const age = MIGRANT_AGE_MIN + r.int(MIGRANT_AGE_SPAN);
     const list = sex === Sex.Mujer ? NAMES_F : NAMES_M;
     const surname = MIGRANT_SURNAMES[r.int(MIGRANT_SURNAMES.length)];
-    const name = uniqueName(list, r.int(list.length), surname, new Set(sim.names), this.livingFirstNames());
-    let n0 = 0;
-    for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) n0++;
+    const name = uniqueName(list, r.int(list.length), surname, nameIndex(sim.names).full, this.livingFirstNames());
+    const n0 = this.countN0();
     this.pendingArrival = { sex, age };
     let a: number;
     try {
@@ -1732,6 +1801,7 @@ export class People implements PeopleAPI {
     } finally {
       this.pendingArrival = null;
     }
+    this.noteName(name);
     this.lonelyTick = -1;
     this.agentOf[ag.nameId[a]] = a;
     return a;
@@ -1745,9 +1815,8 @@ export class People implements PeopleAPI {
     // Apellido: las hijas el de la madre, los hijos el del padre (si no se conoce, el de la madre).
     const surname = surnameOf(sim.names[sex === Sex.Mujer || f < 0 ? m : f] ?? "");
     const list = sex === Sex.Mujer ? NAMES_F : NAMES_M;
-    const name = uniqueName(list, r.int(list.length), surname, new Set(sim.names), this.livingFirstNames());
-    let n0 = 0;
-    for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) n0++;
+    const name = uniqueName(list, r.int(list.length), surname, nameIndex(sim.names).full, this.livingFirstNames());
+    const n0 = this.countN0();
     this.pendingBirth = { mother: m, father: f, sex };
     let a: number;
     try {
@@ -1755,6 +1824,7 @@ export class People implements PeopleAPI {
     } finally {
       this.pendingBirth = null;
     }
+    this.noteName(name);
     const c = ag.nameId[a];
     this.agentOf[c] = a;
     // Lazos: padres e hijo, y hermanos vivos.
@@ -1772,10 +1842,13 @@ export class People implements PeopleAPI {
     const grand = new Set<number>();
     for (const par of [m, f]) if (par >= 0) for (const gp of [this.mother[par] - 1, this.father[par] - 1]) if (gp >= 0) grand.add(gp);
     for (let q = 0; q < this.count; q++) {
-      if (q === c || this.dead[q] || this.livingAgent(q) < 0) continue;
+      if (q === c || this.dead[q]) continue;
+      const qa = this.livingAgent(q);
+      if (qa < 0) continue;
       if (q === m || q === f) this.thought(q, "nacio_hijo", c);
       else if (grand.has(q)) this.thought(q, "nacio_nieto", c);
-      else this.thought(q, "nacio_en_colonia");
+      // La alegría de toda la colonia, solo en los N0: los N1 llevan un ánimo grueso (decisión "N1 real y barato").
+      else if (ag.tier[qa] === Tier.Detailed) this.thought(q, "nacio_en_colonia");
     }
     const fem = sex === Sex.Mujer;
     const parents = f >= 0 ? `${sim.names[m]} y ${sim.names[f]}` : `${sim.names[m]}`;
@@ -2056,7 +2129,8 @@ export class People implements PeopleAPI {
     const cause = DEATH_CAUSES[this.deathCause[p]] ?? DEATH_CAUSES[0];
     const d = dateOf(tick);
     const when = `el día ${d.day} de ${SEASONS[d.season]}${d.year > 1 ? ` del año ${d.year}` : ""}`;
-    return { cause, tick, text: `Murió de ${cause} ${when}.` };
+    const why = this.deathWhyHook?.(p);
+    return { cause, tick, text: `Murió de ${cause} ${when}.`, ...(why ? { why } : {}) };
   }
 
   card(id: number): PersonCard {

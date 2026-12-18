@@ -191,7 +191,7 @@ Cada enano del asentamiento que juegas es una persona completa, y el juego simul
 
 ### Nivel de detalle según distancia
 
-1. **Detalle completo:** el asentamiento activo, con un tope de unos 150 a 200 enanos simulados uno por uno.
+1. **Detalle completo:** el asentamiento activo, con un tope de unos 150 a 200 enanos simulados uno por uno. *(Superado: la decisión "Escala: muchísimos colonos" en `docs/decisiones.md` sube el tope a 500 en detalle (N0) más 10 000 en simulación gruesa (N1). Manda la decisión.)*
 2. **Figuras históricas:** líderes, héroes, sabios y enemigos de otros lugares. Tienen nombre, rasgos y biografía, pero se simulan con eventos de años, no de minutos.
 3. **Poblaciones:** el resto del mundo, como números por cultura, oficio y clase. Cuando alguien de una población se vuelve importante (migra a tu colonia, lidera una revuelta), se genera como individuo con una historia coherente con su origen.
 
@@ -327,7 +327,7 @@ Todo lo anterior cabe en una web app para celular si se cuidan tres cosas: cuán
 | Tema | Decisión propuesta |
 | --- | --- |
 | Dónde corre | La simulación en un Web Worker, separada de la pantalla, para que la interfaz no se trabe |
-| Escala | Asentamiento activo de 150 a 200 enanos en detalle; mundo de unas 65 × 65 regiones (el tamaño “pequeño” de Dwarf Fortress); el resto, figuras históricas y poblaciones |
+| Escala | Asentamiento activo de 150 a 200 enanos en detalle (hoy 500 N0 + 10 000 N1: ver la decisión "Escala" en `docs/decisiones.md`); mundo de unas 65 × 65 regiones (el tamaño “pequeño” de Dwarf Fortress); el resto, figuras históricas y poblaciones |
 | Historia previa | Entre 200 y 1000 años, con meta de menos de un minuto de generación y una pantalla que muestre la crónica mientras se escribe |
 | App cerrada | Una web app no puede simular mientras está cerrada: el navegador detiene su código en segundo plano y la sincronización periódica puede no ocurrir nunca ([MDN](https://developer.mozilla.org/en-US/docs/Web/Progressive_Web_Apps/Guides/Offline_and_background_operation)). Al abrir, se calcula el tiempo transcurrido y se avanza en modo resumido |
 | Guardado | IndexedDB, guardado automático frecuente y exportación de partida a archivo |

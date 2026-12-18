@@ -25,6 +25,18 @@ export interface PendingCard {
   v: Record<string, string>;
 }
 
+/**
+ * Herida: gravedad (0 leve, 1 grave) y tick en que sana. Las graves que se complican (heridas.ts) llevan
+ * `w` (tick de la fiebre), `f` (tick en que empezó) y `o` (qué la causó, para la carta).
+ */
+export interface Injury {
+  g: number;
+  u: number;
+  w?: number;
+  f?: number;
+  o?: string;
+}
+
 /** Evento encadenado programado: plantilla, tick y actores heredados. */
 export interface Chain {
   e: string;
@@ -80,6 +92,13 @@ export class EventsState {
   natural = 0;
   /** Obras de arrebatos creadores: autor (persona) y tick. */
   artifacts: { p: number; t: number }[] = [];
+  /** Obras perdidas en arrebatos (sin mineral): persona y tick (REV3-01, tope por vida). */
+  lostWorks: { p: number; t: number }[] = [];
+  /**
+   * Causa de fondo de cada muerte (REV3-04): persona → frase ("Su última comida fue el día 9 de invierno…").
+   * La anota kill (systems/needs.ts) por People.deathNote; la muestran la carta, la ficha y la crónica.
+   */
+  deathWhy = new Map<number, string>();
   eventsFired = 0;
 
   lastFired = new Map<string, number>();
@@ -94,7 +113,9 @@ export class EventsState {
   pending = new Map<number, PendingCard>();
   thoughts = new Map<number, DynThought[]>();
   /** Heridas: persona → gravedad (0 leve, 1 grave) y tick en que sana. */
-  injuries = new Map<number, { g: number; u: number }>();
+  injuries = new Map<number, Injury>();
+  /** Frío extremo (REV3-07, heridas.ts): persona → revisiones seguidas a la intemperie y la última. */
+  cold = new Map<number, { n: number; t: number }>();
   /** Pausas de trabajo: persona → tick final y motivo visible. */
   rests = new Map<number, { u: number; m: string }>();
   /** Muertes vistas: persona → tick. */
@@ -132,6 +153,8 @@ export class EventsState {
       maxDepth: this.maxDepth,
       natural: this.natural,
       artifacts: this.artifacts,
+      lostWorks: this.lostWorks,
+      deathWhy: [...this.deathWhy],
       eventsFired: this.eventsFired,
       lastFired: [...this.lastFired],
       lastFamily: [...this.lastFamily],
@@ -144,6 +167,7 @@ export class EventsState {
       pending: [...this.pending],
       thoughts: [...this.thoughts],
       injuries: [...this.injuries],
+      cold: [...this.cold],
       rests: [...this.rests],
       deaths: [...this.deaths],
       crisis: this.crisis,

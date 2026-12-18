@@ -5,33 +5,26 @@
 import { Sim, type SimEvent } from "../core/sim";
 import { Mark, Tile } from "../core/map";
 import { Activity } from "../core/agents";
-import * as systems from "../core/systems";
 import { saveSim, loadSim } from "../core/save";
+import { People } from "../core/people";
 import { formatDate, TICKS_PER_DAY } from "../core/calendar";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
 import { DEFAULT_AUTOPAUSE, decidePause, type AutoPauseSettings } from "../core/autopause";
 import {
   eventsOf, goalsView, hitosView, chronicleOf, colonyMetrics, METAS, storiesOf, beliefOf, traditionView, pantheonView, loreOf,
 } from "../core/events";
-import { systemsState, JOB_FORAGE, stoneAgeOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf } from "../core/systems";
-import type { PathFinder } from "../core/path";
+import {
+  registerSystems, prioritiesOf, isDrafted, currentTaskLabel, unreachableLevels, foodLowForHunt, Beast, systemsState, JOB_FORAGE,
+  stoneAgeOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf,
+} from "../core/systems";
 import {
   BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
-  FAUNA_STRIDE, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
+  FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
-  type UICard, type GrowthInfo,
+  type UICard, type GrowthInfo, type ChronicleLine,
 } from "../core/protocol";
+import { gravesOf, graveOf, deathEntries } from "./graves";
 
-/**
- * Funciones opcionales de los sistemas (fase 2). Se buscan en tiempo de ejecución para que la
- * pantalla funcione aunque el módulo todavía no las exporte.
- */
-const sys = systems as unknown as {
-  registerSystems: typeof systems.registerSystems;
-  prioritiesOf?: (sim: Sim, agent: number) => number[];
-  isDrafted?: (sim: Sim, agent: number) => boolean;
-  currentTaskLabel?: (sim: Sim, agent: number) => string;
-};
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
 const scope = self as unknown as {
@@ -64,8 +57,6 @@ let lastCardId = 0;
 let autoPause: Snapshot["autoPause"] = undefined;
 /** Máximo de excavaciones por foto (a 8× con cientos de colonos serían demasiadas). */
 const MAX_DIG_EVENTS = 48;
-/** Buscador de caminos de la partida (para saber qué marcas nadie alcanza). */
-let pf: PathFinder | null = null;
 /**
  * ⏩ "Hasta que pase algo" (EXP-05): tick de inicio y lo que había al empezar cada pasada, para detectar novedades.
  * null = apagado.
@@ -75,11 +66,7 @@ let ff: { start: number; injured: number; unreach: number; foodLow: boolean } | 
 let doneSeen = 0;
 /** Colono → tick desde el que no hace nada (para "sin nada que hacer por más de medio día"). */
 const idleSince = new Map<number, number>();
-/** Por nivel: tick desde el que lo marcado no lo alcanza nadie (-1 = sí se alcanza o no hay marcas). */
-const unreachSince = new Int32Array(64).fill(-1);
 const IDLE_PENDING_TICKS = 600, UNREACH_PENDING_TICKS = 600;
-/** Prioridades recordadas aquí solo mientras los sistemas no exporten prioritiesOf. */
-const fallbackPrio = new Map<number, number[]>();
 
 function post(msg: FromSim, transfer: Transferable[] = []): void {
   scope.postMessage(msg, transfer);
@@ -90,15 +77,12 @@ function post(msg: FromSim, transfer: Transferable[] = []): void {
  * (registerSystems lanza al restaurar un bloque), se conserva la partida actual (AUD2 #4).
  */
 function start(s: Sim): void {
-  const p = sys.registerSystems(s);
+  registerSystems(s);
   sim = s;
-  pf = p ?? null;
   ff = null;
   idleSince.clear();
-  unreachSince.fill(-1);
   doneSeen = eventsOf(s)?.state.done.length ?? 0;
   inspected = null;
-  fallbackPrio.clear();
   deaths.clear();
   s.events.length = 0;
   lastCardId = s.cards.reduce((m, c) => Math.max(m, c.id), 0);
@@ -375,11 +359,17 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (msg.what === "hitos") post({ type: "hitos", list: hitosView(sim) });
       else if (msg.what === "tradition") post({ type: "tradition", ...traditionView(sim) });
       else if (msg.what === "pantheon") post({ type: "pantheon", ...pantheonView(sim) });
-      else {
+      else if (msg.what === "graves") post({ type: "graves", list: gravesOf(sim) });
+      else if (msg.what === "grave") {
+        const g = graveOf(sim, msg.person);
+        if (g) post(g);
+      } else {
         const names = sim.names;
-        const entries = chronicleOf(sim).map((c) => ({ tick: c.t, text: c.x, importance: c.i, names: c.p.map((p) => names[p] ?? "").filter(Boolean) }));
+        const entries: ChronicleLine[] = chronicleOf(sim).map((c) => ({ tick: c.t, text: c.x, importance: c.i, names: c.p.map((p) => names[p] ?? "").filter(Boolean) }));
         // Los nacimientos no pasan por la crónica del núcleo: se arman aquí con el linaje (F3-VIDA-04).
         entries.push(...birthEntries());
+        // Las muertes tampoco: salen del registro de difuntos, con su causa de fondo (REV3-03).
+        entries.push(...deathEntries(sim));
         entries.sort((x, y) => x.tick - y.tick);
         post({ type: "chronicle", entries: entries.slice(-120).reverse() });
       }
@@ -404,11 +394,6 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
     case "priority":
       if (!sim || !validAgent(msg.agent) || msg.skill < 0 || msg.skill >= SKILLS.length) break;
       sim.apply({ type: "priority", agent: msg.agent, skill: msg.skill | 0, level: Math.max(0, Math.min(4, msg.level | 0)) });
-      if (!sys.prioritiesOf) {
-        const p = fallbackPrio.get(msg.agent) ?? SKILLS.map(() => 3);
-        p[msg.skill] = Math.max(0, Math.min(4, msg.level | 0));
-        fallbackPrio.set(msg.agent, p);
-      }
       afterCommand();
       break;
     case "order":
@@ -429,6 +414,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
     case "choose":
       if (!sim || !sim.cards.some((c) => c.id === msg.card)) break;
       sim.apply({ type: "choose", card: msg.card, option: msg.option | 0 });
+      afterCommand();
+      break;
+    case "read_card":
+      // Solo cartas informativas sin leer: no se llena el registro de órdenes con lecturas repetidas.
+      if (!sim || !sim.cards.some((c) => c.id === msg.card && c.options.length === 0 && !c.read)) break;
+      sim.apply({ type: "read_card", card: msg.card });
       afterCommand();
       break;
     case "hunt":
@@ -523,71 +514,9 @@ function injuredList(): { agent: number; name: string }[] {
   return out;
 }
 
-/** Casilla desde la que se trabaja una marca (misma regla que la asignación y que reach.ts), o -1. */
-function accessOf(t: number, kind: number): number {
-  const m = sim!.map;
-  const W = m.w;
-  const plane = W * m.h;
-  const x = t % W;
-  const y = ((t - x) / W) % m.h;
-  if (x > 0 && m.walkable(t - 1)) return t - 1;
-  if (x < W - 1 && m.walkable(t + 1)) return t + 1;
-  if (y > 0 && m.walkable(t - W)) return t - W;
-  if (y < m.h - 1 && m.walkable(t + W)) return t + W;
-  if (kind === Mark.Stair) {
-    if (t >= plane && m.tiles[t - plane] === Tile.Stair) return t - plane;
-    if (t + plane < m.size && m.tiles[t + plane] === Tile.Stair) return t + plane;
-  }
-  return -1;
-}
-
-/**
- * Niveles con marcas que nadie alcanza desde hace UNREACH_PENDING_TICKS (como el aviso del registro de reach.ts,
- * pero antes, para Pendientes). Una casilla marcada de cada nivel, para llevar la cámara.
- */
+/** Niveles con marcas que nadie alcanza desde hace UNREACH_PENDING_TICKS (regla de reach.ts, en el núcleo). */
 function unreachableList(): { z: number; x: number; y: number }[] {
-  const s = sim!;
-  const st = systemsState(s);
-  const out: { z: number; x: number; y: number }[] = [];
-  if (!st || !pf) return out;
-  const m = s.map;
-  const a = s.agents;
-  const plane = m.w * m.h;
-  const d = Math.min(m.d, unreachSince.length);
-  const has = new Int32Array(d).fill(-1);
-  const reach = new Uint8Array(d);
-  const alive: number[] = [];
-  for (let i = 0; i < a.count; i++) if (a.tier[i] === 1 && a.activity[i] !== Activity.Dead) alive.push(a.pos[i]);
-  const jobs = st.jobs;
-  if (alive.length)
-    for (let id = 0; id < jobs.high; id++) {
-      const t = jobs.target[id];
-      const k = jobs.kind[id];
-      if (t < 0 || (k !== Mark.Dig && k !== Mark.Stair)) continue;
-      const z = (t / plane) | 0;
-      if (z >= d || reach[z]) continue;
-      if (has[z] < 0) has[z] = t;
-      if (jobs.claim[id] >= 0) {
-        reach[z] = 1;
-        continue;
-      }
-      const acc = accessOf(t, k);
-      if (acc < 0) continue;
-      for (const p of alive)
-        if (pf.reachable(p, acc)) {
-          reach[z] = 1;
-          break;
-        }
-    }
-  for (let z = 0; z < d; z++) {
-    if (has[z] < 0 || reach[z]) {
-      unreachSince[z] = -1;
-      continue;
-    }
-    if (unreachSince[z] < 0) unreachSince[z] = s.tick;
-    if (s.tick - unreachSince[z] >= UNREACH_PENDING_TICKS) out.push({ z, x: m.xOf(has[z]), y: m.yOf(has[z]) });
-  }
-  return out;
+  return unreachableLevels(sim!, UNREACH_PENDING_TICKS);
 }
 
 function idleList(): { agent: number; name: string }[] {
@@ -630,36 +559,14 @@ let lifeCache: { tick: number; seed: number; winter: SlowInfo["winter"]; growth:
 function lifeInfo(): Pick<SlowInfo, "winter" | "growth"> {
   const s = sim!;
   if (!lifeCache || lifeCache.seed !== s.seed || Math.abs(s.tick - lifeCache.tick) >= 50) {
-    let winter: SlowInfo["winter"] = null;
-    let growth: GrowthInfo | null = null;
-    try {
-      winter = winterOutlookOf(s);
-    } catch {
-      /* sin sistemas */
-    }
-    const ppl = s.people as unknown as { growthStatus?: () => GrowthInfo } | null;
-    try {
-      growth = ppl?.growthStatus ? ppl.growthStatus() : null;
-    } catch {
-      /* sin módulo de vida */
-    }
+    const winter = winterOutlookOf(s);
+    const growth: GrowthInfo | null = s.people instanceof People ? s.people.growthStatus() : null;
     lifeCache = { tick: s.tick, seed: s.seed, winter, growth };
   }
   return { winter: lifeCache.winter, growth: lifeCache.growth };
 }
 
 // --- Era de la Piedra Viva (fase 3): fauna, hogueras y almacén propio ---
-
-/** Estado de un animal (Beast en systems/fauna.ts). */
-const BEAST_FLEE = 1, BEAST_STALK = 2, BEAST_LEAVE = 3;
-
-/** ¿La colonia "pasa hambre" para la política "si falta comida"? (misma regla que foodLow de stoneage.ts). */
-function huntHungry(s: Sim): boolean {
-  const a = s.agents;
-  let n = 0;
-  for (let i = 0; i < a.count; i++) if (a.tier[i] === 1 && a.activity[i] !== Activity.Dead) n++;
-  return s.stock.food < n * tuning.HUNT_FOOD_DAYS;
-}
 
 /** Animales del nivel visible: FAUNA_STRIDE valores por animal. */
 function faunaAt(z: number): Int16Array {
@@ -679,15 +586,15 @@ function faunaAt(z: number): Int16Array {
     const def = SPECIES[sp];
     const pol = st.policy[sp];
     let hunted = f.mark[k] > 0 || pol === 2;
-    if (!hunted && pol === 1) hunted = hungry ??= huntHungry(sim!);
+    if (!hunted && pol === 1) hunted = hungry ??= foodLowForHunt(sim!);
     const state = f.state[k];
     const flags =
       (def.dangerous ? FA_DANGEROUS : 0) |
       (hunted ? FA_HUNTED : 0) |
       (sim!.tick - f.born[k] < tuning.FAUNA_GROWN_TICKS ? FA_YOUNG : 0) |
-      (state === BEAST_STALK ? FA_STALK : 0) |
-      (state === BEAST_FLEE ? FA_FLEE : 0) |
-      (state === BEAST_LEAVE ? FA_LEAVING : 0) |
+      (state === Beast.Stalk ? FA_STALK : 0) |
+      (state === Beast.Flee ? FA_FLEE : 0) |
+      (state === Beast.Leave ? FA_LEAVING : 0) |
       (f.mark[k] === 1 ? FA_MARKED : 0) |
       (f.mark[k] === 2 ? FA_DEFENSE : 0);
     tmp.push(k, sp, m.xOf(p), m.yOf(p), flags);
@@ -782,65 +689,27 @@ function afterCommand(): void {
 }
 
 function moodOf(person: number): number | null {
-  if (!sim?.people) return null;
-  try {
-    return Math.round(sim.people.mood(person));
-  } catch {
-    return null;
-  }
+  return sim?.people ? Math.round(sim.people.mood(person)) : null;
 }
 /** Etapa de la vida (0 niño, 1 adulto, 2 anciano) o null sin módulo de personas (F3-VIDA-02). */
 function stageOf(person: number): number | null {
-  const p = sim?.people as { lifeStage?: (id: number) => number } | null | undefined;
-  if (!p?.lifeStage) return null;
-  try {
-    return p.lifeStage(person);
-  } catch {
-    return null;
-  }
+  return sim?.people instanceof People ? sim.people.lifeStage(person) : null;
 }
 function ageOf(person: number): number | undefined {
-  const p = sim?.people as unknown as { ageOf?: (id: number) => number } | null | undefined;
-  if (!p?.ageOf) return undefined;
-  try {
-    const v = p.ageOf(person);
-    return Number.isFinite(v) ? v : undefined;
-  } catch {
-    return undefined;
-  }
+  if (!(sim?.people instanceof People)) return undefined;
+  const v = sim.people.ageOf(person);
+  return Number.isFinite(v) ? v : undefined;
 }
 function inBreak(person: number): boolean {
-  if (!sim?.people) return false;
-  try {
-    return sim.people.inBreak(person);
-  } catch {
-    return false;
-  }
+  return sim?.people ? sim.people.inBreak(person) : false;
 }
 function drafted(agent: number): boolean {
-  try {
-    return sys.isDrafted ? sys.isDrafted(sim!, agent) : false;
-  } catch {
-    return false;
-  }
+  return isDrafted(sim!, agent);
 }
 function priorities(agent: number): number[] {
-  try {
-    if (sys.prioritiesOf) return sys.prioritiesOf(sim!, agent).slice(0, SKILLS.length);
-  } catch {
-    /* se usa el respaldo */
-  }
-  return (fallbackPrio.get(agent) ?? SKILLS.map(() => 3)).slice();
+  return prioritiesOf(sim!, agent).slice(0, SKILLS.length);
 }
 
-const ACTIVITY_LABEL: Record<number, string> = {
-  [Activity.Idle]: "Sin hacer nada",
-  [Activity.Walking]: "Caminando",
-  [Activity.Working]: "Trabajando",
-  [Activity.Eating]: "Comiendo",
-  [Activity.Sleeping]: "Durmiendo",
-  [Activity.Dead]: "Muerto",
-};
 /** Causa y día de cada muerte vista en esta sesión (para la ficha: "Murió de hambre, día 8 de primavera"). */
 const deaths = new Map<number, { cause: string; tick: number }>();
 /** Hambre desde la que la ficha dice "Buscando comida" y desde la que cuenta como hambre crítica. */
@@ -854,12 +723,7 @@ function taskOf(agent: number): string {
   }
   if (a.activity[agent] === Activity.Idle && a.hunger[agent] >= HUNGER_SEEK)
     return sim!.stock.food < 1 ? "Hambriento: no hay comida" : "Buscando comida";
-  try {
-    if (sys.currentTaskLabel) return sys.currentTaskLabel(sim!, agent);
-  } catch {
-    /* se usa la actividad */
-  }
-  return ACTIVITY_LABEL[a.activity[agent]] ?? "—";
+  return currentTaskLabel(sim!, agent) || "—";
 }
 
 function colonists(): ColonistSummary[] {
@@ -891,35 +755,6 @@ function colonists(): ColonistSummary[] {
   return out;
 }
 
-/** Ficha mínima cuando el módulo de personas todavía no está instalado. */
-function minimalCard(agent: number): PersonCard {
-  const s = sim!;
-  const a = s.agents;
-  const person = a.nameId[agent];
-  const pct = (v: number) => Math.round(100 - (v * 100) / 255);
-  return {
-    id: person,
-    name: s.names[person] ?? `Colono ${agent}`,
-    age: 0,
-    mood: 0,
-    moodLabel: "Sin datos",
-    stress: 0,
-    reasons: [],
-    breakState: null,
-    traits: [],
-    values: [],
-    likes: [],
-    fears: [],
-    skills: SKILLS.map((k) => ({ skill: k, label: SKILL_LABEL[k], level: 0, passion: 0 as const })),
-    needs: [
-      { label: "Comida", value: pct(a.hunger[agent]) },
-      { label: "Descanso", value: pct(a.fatigue[agent]) },
-    ],
-    relations: [],
-    memories: [],
-    lifeGoal: "",
-  };
-}
 
 function sendPerson(): void {
   lastPerson = performance.now();
@@ -929,22 +764,12 @@ function sendPerson(): void {
     return;
   }
   const agent = inspected;
-  let card: PersonCard;
-  try {
-    card = sim.people ? sim.people.card(sim.agents.nameId[agent]) : minimalCard(agent);
-  } catch {
-    card = minimalCard(agent);
-  }
+  if (!sim.people) return; // registerSystems siempre instala el módulo de personas
+  const card = sim.people.card(sim.agents.nameId[agent]);
   const dead = sim.agents.activity[agent] === Activity.Dead;
   const person = sim.agents.nameId[agent];
-  let stories: ReturnType<typeof storiesOf> = [];
-  let belief: ReturnType<typeof beliefOf> = null;
-  try {
-    stories = storiesOf(sim, person);
-    belief = dead ? null : beliefOf(sim, person);
-  } catch {
-    /* sin tradición */
-  }
+  const stories = storiesOf(sim, person);
+  const belief = dead ? null : beliefOf(sim, person);
   post({ type: "person", agent, card, priorities: priorities(agent), drafted: drafted(agent), task: taskOf(agent), dead, stories, belief, kin: kinAgents(card) });
 }
 
@@ -965,30 +790,20 @@ function kinAgents(card: PersonCard): Record<number, number> {
   return out;
 }
 
-/** Datos públicos del módulo de personas que usa la crónica (People en core/people/people.ts). */
-interface PeopleLineage {
-  count: number;
-  born: Int32Array;
-  mother: Uint16Array | Int32Array;
-  father: Uint16Array | Int32Array;
-  gen: Uint8Array;
-  sex?: Uint8Array;
-}
-
 /** Nacimientos en la colonia como líneas de la crónica: "Nació Runa Musgo, hija de … (2.ª generación)". */
 function birthEntries(): { tick: number; text: string; importance: number; names: string[] }[] {
-  const p = sim?.people as unknown as Partial<PeopleLineage> | undefined;
-  if (!p || !p.born || !p.mother || !p.father || !p.gen || typeof p.count !== "number") return [];
+  const p = sim?.people;
+  if (!(p instanceof People)) return [];
   const names = sim!.names;
   const out: { tick: number; text: string; importance: number; names: string[] }[] = [];
   for (let k = 0; k < p.count; k++) {
     const m = p.mother[k] - 1, f = p.father[k] - 1;
     if (m < 0 || !names[k]) continue;
-    const fem = p.sex ? p.sex[k] === 0 : false;
+    const fem = p.sex[k] === 0;
     const parents = [m, f].filter((q) => q >= 0).map((q) => names[q] ?? "?");
     out.push({
       tick: p.born[k],
-      text: `👶 Nació ${names[k]}, ${p.sex ? (fem ? "hija" : "hijo") : "de la familia"} de ${parents.join(" y ")}. Generación ${p.gen[k]} del clan.`,
+      text: `👶 Nació ${names[k]}, ${fem ? "hija" : "hijo"} de ${parents.join(" y ")}. Generación ${p.gen[k]} del clan.`,
       importance: 2,
       names: [names[k], ...parents],
     });
@@ -1007,13 +822,7 @@ function uiCard(c: EventCard): UICard {
         : l.st.spirits.find((k) => k.ue === c.source && k.ut === c.tick);
     if (sp) {
       out.spirit = sp.n;
-      let believers = 0;
-      try {
-        believers = pantheonView(sim!).creyentes;
-      } catch {
-        /* sin datos */
-      }
-      out.spiritBelievers = believers;
+      out.spiritBelievers = pantheonView(sim!).creyentes;
     }
   }
   return out;

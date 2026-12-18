@@ -165,10 +165,11 @@ export interface CenturyResult {
  * Una partida larga con TODOS los sistemas (personas, trabajos, fauna, fuego, eventos con director, tradición)
  * en el mapa de 64×64×4 con 10 colonos, jugada por la estrategia simple. Devuelve un resumen por década.
  */
-export function playCentury(seed: number, years = 100, onDecade?: (d: DecadeReport) => void): CenturyResult {
+export function playCentury(seed: number, years = 100, onDecade?: (d: DecadeReport) => void, watch?: (sim: Sim) => void): CenturyResult {
   const t0 = performance.now();
   const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10 });
   registerSystems(sim);
+  watch?.(sim);
   const s = newStrategy();
   const decades: DecadeReport[] = [];
   let tDec = performance.now();

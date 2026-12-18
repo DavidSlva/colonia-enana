@@ -13,16 +13,17 @@
  *  - Pensamientos: "comio_bien" al comer, "sin_comida" con hambre y sin comida (se repite),
  *    "durmio_en_el_suelo" al despertar (todavía no hay camas).
  *
- * N1 (Tier.Simple, cada SIMPLE_NEEDS_PERIOD ticks) — MARCADOR DE POSICIÓN hasta tener la simulación N1 real:
- *  solo hambre, procesada cada SIMPLE_NEEDS_PERIOD ticks con incrementos escalados para conservar la
- *  misma escala de tiempo; come al instante del almacén (sin actividad) y muere de hambre igual.
- *  No duermen ni trabajan todavía.
+ * N1 (Tier.Simple, cada SIMPLE_NEEDS_PERIOD ticks), necesidades gruesas: solo hambre, con incrementos escalados
+ *  para conservar la misma escala de tiempo; come al instante del almacén (sin actividad) y muere de hambre igual.
+ *  No duermen. Trabajan y se mueven en la cuadrilla (n1.ts).
  */
-import { Activity, Tier } from "../agents";
+import { Activity } from "../agents";
 import type { Sim } from "../sim";
 import type { SystemsState } from "./state";
 import { releaseJob } from "./jobs";
 import { refreshSpeed } from "./control";
+import { TICKS_PER_DAY, SEASONS, dateOf } from "../calendar";
+import { eventsOf } from "../events";
 import {
   HUNGER_EAT,
   STARVE_SLOWDOWN,
@@ -31,13 +32,52 @@ import {
   SLEEP_RECOVERY,
   NEEDS_PERIOD,
   SIMPLE_NEEDS_SCALE,
+  SIMPLE_NEEDS_PERIOD,
   DRAFTED_HUNGER_EAT,
   DRAFTED_FATIGUE_SLEEP,
   WORK_XP_PER_PASS,
   NO_FOOD_THOUGHT_EVERY,
 } from "./tuning";
 
-export function kill(sim: Sim, st: SystemsState, a: number, cause: string): void {
+/**
+ * Resistencia al hambre (REV3-06): sobre HUNGER_EAT, el hambre sube +1 cada `starveEvery` pasadas. Niños y
+ * ancianos aguantan lo de siempre (STARVE_SLOWDOWN); cada adulto, entre STARVE_SLOWDOWN y STARVE_SLOWDOWN + 2,
+ * según una huella fija de la persona y la semilla (no gasta azar). Sin comida, la primera muerte llega cuando
+ * siempre y las demás se reparten en ~2 días más: la primera es el último aviso.
+ */
+export function starveEvery(sim: Sim, pid: number): number {
+  if ((sim.people?.lifeStage?.(pid) ?? 1) !== 1) return STARVE_SLOWDOWN;
+  const h = (Math.imul(pid + 1, 0x9e3779b1) ^ Math.imul((sim.seed | 0) + 7, 0x85ebca6b)) >>> 0;
+  return STARVE_SLOWDOWN + ((h >>> 13) % 3);
+}
+
+/**
+ * La causa de fondo de una muerte de hambre (REV3-04), con datos: desde cuándo no comía, qué huertos había y
+ * por qué no alcanzaron. Se estima la última comida por la resistencia de la persona (no hace falta guardarla).
+ */
+export function hungerWhy(sim: Sim, st: SystemsState, a: number): string {
+  const pid = sim.agents.nameId[a];
+  const since = Math.max(0, sim.tick - (HUNGER_EAT + (255 - HUNGER_EAT) * starveEvery(sim, pid)) * NEEDS_PERIOD);
+  const d = dateOf(since);
+  const days = Math.max(1, Math.round((sim.tick - since) / TICKS_PER_DAY));
+  const out = [`Llevaba ${days} ${days === 1 ? "día" : "días"} sin comer: su última comida fue el día ${d.day} de ${SEASONS[d.season]}.`];
+  const winter = dateOf(sim.tick).season === 3;
+  const n = st.farms;
+  const under = n - st.farmsSurface;
+  if (n === 0) out.push("La colonia no tenía ni un huerto.");
+  else if (winter && under * 2 < n)
+    out.push(`De ${n} ${n === 1 ? "huerto" : "huertos"}, ${under === 0 ? "ninguno estaba" : `solo ${under} estaba${under === 1 ? "" : "n"}`} bajo tierra, y en invierno la helada frena los de arriba.`);
+  else out.push(`${n} ${n === 1 ? "huerto no alcanzaba" : "huertos no alcanzaban"} para ${sim.agents.alive} bocas.`);
+  out.push("Un huerto bajo tierra da comida todo el año.");
+  return out.join(" ");
+}
+
+export function kill(sim: Sim, st: SystemsState, a: number, cause: string, why = ""): void {
+  if (!why && cause === "hambre") why = hungerWhy(sim, st, a);
+  if (!why && cause === "vejez" && sim.people) {
+    const age = sim.people.card(sim.agents.nameId[a]).age;
+    why = `Vivió ${age} años: la mitad de los enanos no llega a los 100.`;
+  }
   const ag = sim.agents;
   releaseJob(sim, st, a);
   st.extra.clearPath(a);
@@ -47,6 +87,8 @@ export function kill(sim: Sim, st: SystemsState, a: number, cause: string): void
   const name = sim.names[pid] ?? "Un colono";
   sim.say(`${name} murió de ${cause}.`);
   sim.emit({ type: "death", agent: a, cause });
+  // La causa de fondo queda en el estado de eventos (la muestran la carta, la ficha y la crónica; REV3-04).
+  if (why) eventsOf(sim)?.state.deathWhy.set(pid, why);
   // Carta de muerte (REV2-05): mala (pausa), con la causa y quiénes la lloran. La ficha guarda la causa.
   const mourners = sim.people?.recordDeath?.(pid, cause) ?? [];
   const who =
@@ -58,11 +100,11 @@ export function kill(sim: Sim, st: SystemsState, a: number, cause: string): void
   if (own) sim.addCard(own);
   else if (own === null) sim.addCard({
     title: `Murió ${name}`,
-    text: `${name} murió de ${cause}.${who}${cause === "hambre" ? " Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura." : ""}`,
+    text: `${name} murió de ${cause}.${who}${why ? ` ${why}` : ""}`,
     options: [],
     personId: pid,
     gravity: "mala",
-    cause: `Murió de ${cause}.`,
+    cause: `Murió de ${cause}.${why ? ` ${why}` : ""}`,
   });
   // Sin nadie vivo, una carta de cierre (lo mínimo de EXP-22): amenaza, así la pausa automática detiene el juego.
   if (ag.alive === 0)
@@ -85,16 +127,17 @@ export function needsDetailed(sim: Sim, st: SystemsState): void {
   const ex = st.extra;
   const people = sim.people;
   const pass = Math.floor(sim.tick / NEEDS_PERIOD);
-  const slowTurn = pass % STARVE_SLOWDOWN === 0;
-  for (let a = 0; a < ag.count; a++) {
-    if (ag.tier[a] !== Tier.Detailed) continue;
+  ag.tierLists();
+  const n0 = ag.n0;
+  for (let k = 0, n = ag.n0Count; k < n; k++) {
+    const a = n0[k]; // solo N0, en orden de id
     const act = ag.activity[a];
     if (act === Activity.Dead) continue;
     const pid = ag.nameId[a];
 
     // Hambre
     let h = ag.hunger[a];
-    const rose = h < HUNGER_EAT || slowTurn;
+    const rose = h < HUNGER_EAT || (pass + pid) % starveEvery(sim, pid) === 0;
     if (rose) h++;
     if (h >= 255) {
       ag.hunger[a] = 255;
@@ -157,12 +200,20 @@ export function needsDetailed(sim: Sim, st: SystemsState): void {
 
 export function needsSimple(sim: Sim, st: SystemsState): void {
   const ag = sim.agents;
-  // Equivalente a SIMPLE_NEEDS_SCALE pasadas N0: bajo el umbral +scale; sobre él, +scale/STARVE_SLOWDOWN.
-  const starveInc = Math.max(1, Math.floor(SIMPLE_NEEDS_SCALE / STARVE_SLOWDOWN)) | 0;
-  for (let a = 0; a < ag.count; a++) {
-    if (ag.tier[a] !== Tier.Simple || ag.activity[a] === Activity.Dead) continue;
+  // Equivalente a SIMPLE_NEEDS_SCALE pasadas N0: bajo el umbral +scale; sobre él, +scale/starveEvery (REV3-06).
+  const q = Math.floor(sim.tick / SIMPLE_NEEDS_PERIOD);
+  ag.tierLists();
+  const n1 = ag.n1;
+  for (let k = 0, n = ag.n1Count; k < n; k++) {
+    const a = n1[k];
+    if (ag.activity[a] === Activity.Dead) continue;
     let h = ag.hunger[a];
-    h += h < HUNGER_EAT ? SIMPLE_NEEDS_SCALE : starveInc;
+    if (h < HUNGER_EAT) h += SIMPLE_NEEDS_SCALE;
+    else {
+      const e = starveEvery(sim, ag.nameId[a]);
+      const qq = q + ag.nameId[a];
+      h += Math.floor(((qq + 1) * SIMPLE_NEEDS_SCALE) / e) - Math.floor((qq * SIMPLE_NEEDS_SCALE) / e);
+    }
     if (h >= HUNGER_EAT && sim.stock.food > 0) {
       sim.stock.food--;
       st.eatHook?.(a);

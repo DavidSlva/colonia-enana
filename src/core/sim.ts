@@ -5,6 +5,7 @@ import { generateMap } from "./worldgen";
 import type { PeopleAPI, EventCard } from "./people/api";
 import { TICKS_PER_DAY } from "./calendar";
 import { FOUNDER_SEX } from "./people/life";
+import { nameIndex } from "./names";
 
 /**
  * Hechos puntuales para la pantalla (sonido, vibración, efectos). Se anotan donde ocurren, salen del
@@ -26,8 +27,18 @@ export type SimEvent =
   | { type: "birth"; agent: number; person: number; mother: number; father: number; gen: number };
 
 export const MAX_EVENTS = 256;
-/** Una carta con opciones sin responder se resuelve sola (con la primera opción, la prudente) tras 2 días. */
+/**
+ * Una carta con opciones sin responder se resuelve sola (con la primera opción, la prudente) tras 2 días;
+ * una informativa ya leída se quita sola al cumplir la misma edad (AUD3-01).
+ */
 export const CARD_TIMEOUT = 2 * TICKS_PER_DAY;
+/**
+ * Una carta informativa sin leer caduca a esta edad (REV3-05): sus datos ya no valen ("Hoy hay 107 de comida").
+ * Lo importante queda en el registro y en la crónica.
+ */
+export const INFO_CARD_MAX_AGE = 4 * TICKS_PER_DAY;
+/** Tope de cartas guardadas: al pasarlo se descartan primero las informativas leídas, luego las sin leer. */
+const MAX_CARDS = 20;
 const CARD_CHECK_EVERY = 20;
 
 /** Un sistema se ejecuta cada `period` ticks, desfasado por `offset` (para escalonar la carga). */
@@ -51,6 +62,11 @@ export type Command =
   | { type: "move"; agent: number; pos: number }
   /** Respuesta a una carta de evento. */
   | { type: "choose"; card: number; option: number }
+  /**
+   * Carta informativa (sin opciones) leída (AUD3-01): queda marcada `read`, deja de pedir atención y se va sola
+   * CARD_TIMEOUT después de su llegada. En una carta con opciones no hace nada (esa se cierra con "choose").
+   */
+  | { type: "read_card"; card: number }
   /** Descartar un encargo a la vista (uno por día; sale otro). Ver src/core/events/goals.ts. */
   | { type: "discard_goal"; goal: string }
   /** Caza (systems/stoneage.ts): marcar (on) o desmarcar un animal por su ranura en la fauna. */
@@ -80,6 +96,26 @@ export interface SimOptions {
   d?: number;
   seed?: number;
   colonists?: number;
+  /** Partida guardada (save.ts): se adopta tal cual, sin generar mapa ni colonos (AUD3-09). */
+  restore?: SimRestoreData;
+}
+
+/** Lo que save.ts lee de una partida y la Sim adopta sin generar nada (el resto lo ponen los módulos). */
+export interface SimRestoreData {
+  w: number;
+  h: number;
+  d: number;
+  seed: number;
+  tick: number;
+  mapVersion: number;
+  tiles: Uint8Array;
+  marks: Uint8Array;
+  agents: Agents;
+  names: string[];
+  log: string[];
+  /** Estado de cada flujo de azar (nombre, 4 palabras de xoshiro128**). */
+  rngs: [string, number[]][];
+  stock: Stock;
 }
 
 const FIRST = ["Brunilda", "Tórvalo", "Erza", "Gundo", "Mirta", "Olaf", "Ruda", "Bastián", "Hilda", "Doran", "Selma", "Ivar"];
@@ -106,6 +142,8 @@ export class Sim {
    * Cada módulo restaura el suyo al instalarse y lo borra. Null en partidas nuevas.
    */
   restoreBlobs: Record<string, ArrayBuffer> | null = null;
+  /** Opción que se elige sola en una carta sin respuesta (lo instala el director; sin él, la primera). */
+  autoOption: ((cardId: number) => number) | null = null;
   /** Serializadores de módulos para el guardado: nombre → función que devuelve su bloque. */
   readonly saveHooks = new Map<string, () => ArrayBuffer>();
   /** Cartas de evento pendientes de respuesta del jugador. */
@@ -118,10 +156,27 @@ export class Sim {
   private systems: System[] = [];
 
   constructor(opts: SimOptions = {}) {
-    const { w = 128, h = 128, d = 10, seed = 1, colonists = 7 } = opts;
+    const r = opts.restore;
+    const { w = 128, h = 128, d = 10, colonists = 7 } = opts;
+    const seed = r ? r.seed : (opts.seed ?? 1);
     this.seed = seed;
     const general = this.stream("general");
     this.random = () => general.float();
+    if (r) {
+      // Partida guardada: el mapa, los colonos y el azar quedan exactamente como estaban.
+      this.map = new GameMap(r.w, r.h, r.d);
+      this.map.tiles.set(r.tiles);
+      this.map.marks.set(r.marks);
+      this.map.version = r.mapVersion + 1; // distinto de 0: ninguna caché nueva la da por vista
+      this.agents = r.agents;
+      this.agents.rebuildFreeList();
+      for (const n of r.names) this.names.push(n); // sin spread: decenas de miles de nombres
+      Object.assign(this.stock, r.stock);
+      this.tick = r.tick;
+      this.log = r.log.slice();
+      for (const [k, st] of r.rngs) this.stream(k).setState(st);
+      return;
+    }
     this.map = generateMap(w, h, d, seed);
     this.agents = new Agents(Math.max(64, colonists * 2));
     const spots = this.freeSpotsNear(w >> 1, h >> 1, 0, colonists);
@@ -168,7 +223,8 @@ export class Sim {
    * llegue pareja en hombres y mujeres (fase 3: si no, hay clanes sin parejas con hijos). Apellido al azar.
    */
   private founderName(): string {
-    const used = new Set(this.names.map((n) => n.split(" ")[0]));
+    const index = nameIndex(this.names); // O(1) por colono en vez de recorrer todos los nombres (AUD3 #5)
+    const used = index.first;
     const bySex = [0, 0];
     for (const f of used) if (FOUNDER_SEX[f] !== undefined) bySex[FOUNDER_SEX[f]]++;
     const want = bySex[0] === bySex[1] ? -1 : bySex[0] < bySex[1] ? 0 : 1;
@@ -178,7 +234,7 @@ export class Sim {
     let name = "";
     for (let tries = 0; tries < 20; tries++) {
       name = `${pool[Math.floor(this.random() * pool.length)]} ${LAST[Math.floor(this.random() * LAST.length)]}`;
-      if (!this.names.includes(name)) break;
+      if (!index.full.has(name)) break;
     }
     return name;
   }
@@ -194,8 +250,18 @@ export class Sim {
   addCard(card: Omit<EventCard, "id" | "tick">): number {
     const id = this.nextCardId++;
     this.cards.push({ ...card, id, tick: this.tick });
-    if (this.cards.length > 20) this.cards.shift();
+    if (this.cards.length > MAX_CARDS) this.dropOneCard();
     return id;
+  }
+
+  /**
+   * Quita la carta más vieja que menos importa: primero una informativa leída, luego una informativa sin leer y
+   * solo si no queda otra, la más vieja con opciones (el director la resuelve con la opción prudente).
+   */
+  private dropOneCard(): void {
+    let i = this.cards.findIndex((c) => c.options.length === 0 && c.read);
+    if (i < 0) i = this.cards.findIndex((c) => c.options.length === 0);
+    this.cards.splice(Math.max(0, i), 1);
   }
 
   /** Anota un hecho para la pantalla (no afecta la simulación). */
@@ -220,14 +286,18 @@ export class Sim {
   }
 
   /**
+   * Cartas informativas viejas: leídas, a CARD_TIMEOUT; sin leer, a INFO_CARD_MAX_AGE (AUD3-01, REV3-05).
    * Cartas con opciones sin responder tras CARD_TIMEOUT: se aplica la primera opción y se anota en el registro.
    * No pasa por el registro de órdenes: al repetir la partida se vuelve a resolver igual, en el mismo tick.
    */
   private expireCards(): void {
+    const gone = (c: EventCard) => c.options.length === 0 && this.tick - c.tick >= (c.read ? CARD_TIMEOUT : INFO_CARD_MAX_AGE);
+    if (this.cards.some(gone)) this.cards = this.cards.filter((c) => !gone(c));
     for (const c of this.cards.slice()) {
       if (c.options.length === 0 || this.tick - c.tick < CARD_TIMEOUT) continue;
-      this.say(`Sin respuesta a «${c.title}»: se eligió «${c.options[0]}».`);
-      this.resolve({ type: "choose", card: c.id, option: 0 });
+      const k = this.autoOption?.(c.id) ?? 0; // la prudente; el director evita gastar comida en una hambruna (REV3-09)
+      this.say(`Sin respuesta a «${c.title}»: se eligió «${c.options[k] ?? c.options[0]}».`);
+      this.resolve({ type: "choose", card: c.id, option: k });
     }
   }
 
@@ -240,13 +310,24 @@ export class Sim {
 
   /** Aplica y registra una orden del jugador. Se llama siempre entre ticks. */
   apply(cmd: Command): void {
+    if (!this.validArea(cmd)) return; // AUD3-14: una zona fuera del mapa no se aplica ni se registra
     this.commandLog.push({ tick: this.tick, cmd });
     this.resolve(cmd);
   }
 
+  /** "designate" y "farm" piden coordenadas enteras y un nivel dentro del mapa (x e y se recortan al dibujar). */
+  private validArea(cmd: Command): boolean {
+    if (cmd.type !== "designate" && cmd.type !== "farm") return true;
+    const { x0, y0, x1, y1, z } = cmd;
+    return [x0, y0, x1, y1, z].every(Number.isInteger) && z >= 0 && z < this.map.d;
+  }
+
   /** Ejecuta una orden sin registrarla (la usan apply y las cartas que se resuelven solas). */
   private resolve(cmd: Command): void {
-    if (cmd.type === "designate") this.designate(cmd.x0, cmd.y0, cmd.x1, cmd.y1, cmd.z, cmd.mark);
+    if (cmd.type === "read_card") {
+      const c = this.cards.find((k) => k.id === cmd.card);
+      if (c && c.options.length === 0) c.read = true;
+    } else if (cmd.type === "designate") this.designate(cmd.x0, cmd.y0, cmd.x1, cmd.y1, cmd.z, cmd.mark);
     else if (cmd.type === "farm") {
       let planted = 0;
       for (let y = Math.min(cmd.y0, cmd.y1); y <= Math.max(cmd.y0, cmd.y1); y++)
@@ -261,11 +342,20 @@ export class Sim {
   /** Marca (o desmarca con Mark.None) un rectángulo en el nivel z. Excavar conserva las escaleras marcadas. */
   designate(x0: number, y0: number, x1: number, y1: number, z: number, mark: Mark): void {
     const m = this.map;
+    if (!Number.isInteger(z) || z < 0 || z >= m.d) return;
     for (let y = Math.max(0, Math.min(y0, y1)); y <= Math.min(m.h - 1, Math.max(y0, y1)); y++)
       for (let x = Math.max(0, Math.min(x0, x1)); x <= Math.min(m.w - 1, Math.max(x0, x1)); x++) {
         const i = m.idx(x, y, z);
         if (mark === Mark.None) m.marks[i] = Mark.None;
-        else if (mark === Mark.Stair && (m.tiles[i] === Tile.Open || TILE_INFO[m.tiles[i]].digTime > 0)) m.marks[i] = Mark.Stair;
+        else if (mark === Mark.Stair && (m.tiles[i] === Tile.Open || TILE_INFO[m.tiles[i]].digTime > 0)) {
+          m.marks[i] = Mark.Stair;
+          // REV3-10: una escalera nueva (sin otra encima) baja un nivel: marca también la casilla de abajo si es
+          // roca. Antes, la escalera marcada solo en la superficie no llevaba a ninguna parte y nadie bajaba.
+          const above = z > 0 ? i - m.w * m.h : -1;
+          const below = i + m.w * m.h;
+          const top = above < 0 || (m.tiles[above] !== Tile.Stair && m.marks[above] !== Mark.Stair);
+          if (top && z + 1 < m.d && TILE_INFO[m.tiles[below]].solid && TILE_INFO[m.tiles[below]].digTime > 0) m.marks[below] = Mark.Stair;
+        }
         // Excavar no pisa una escalera marcada: la escalera ya incluye excavar (REV2-04).
         else if (TILE_INFO[m.tiles[i]].digTime > 0 && !(mark === Mark.Dig && m.marks[i] === Mark.Stair)) m.marks[i] = mark;
       }

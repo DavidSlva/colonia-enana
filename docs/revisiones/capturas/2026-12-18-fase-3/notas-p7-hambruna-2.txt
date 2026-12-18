@@ -1,0 +1,110 @@
+#0 D7 · Inv. · A1 vivos 11 comida 12 hungry 0 tag ⏩ Novedad: Una figura en la piedra hambre agentes 89,89,89,89,89,89,89,89,89,89,117 | carta: ✦ Buena · Día 7 de invierno, año 1 · carta 1 de 20 / Una figura en la piedra
+#1 D7 · Inv. · A1 vivos 11 comida 12 hungry 0 tag En pausa hambre agentes 92,92,92,92,92,92,92,92,92,92,120 | carta: ✦ Buena · Día 7 de primavera, año 1 · carta 1 de 19 / Amistad de pico y pala
+#2 D7 · Inv. · A1 vivos 11 comida 12 hungry 0 tag En pausa hambre agentes 96,96,96,96,96,96,96,96,96,96,122 | carta: ✦ Buena · Día 10 de primavera, año 1 · carta 1 de 18 / Una figura en la piedra
+#3 D7 · Inv. · A1 vivos 11 comida 12 hungry 0 tag En pausa hambre agentes 101,101,101,101,101,101,101,101,101,101,124 | carta: ✦ Buena · Día 10 de primavera, año 1 · carta 1 de 17 / Setas tras la lluvia
+#4 D7 · Inv. · A1 vivos 11 comida 11 hungry 0 tag En pausa hambre agentes 105,105,105,105,105,105,105,105,105,105,3 | carta: ✦ Buena · Día 1 de verano, año 1 · carta 1 de 16 / Preguntas sin fin
+#5 D7 · Inv. · A1 vivos 11 comida 11 hungry 0 tag En pausa hambre agentes 109,109,109,109,109,109,109,109,109,109,7 | carta: ● Aviso · Día 4 de verano, año 1 · carta 1 de 15 / Un rayo sin lluvia
+#6 D7 · Inv. · A1 vivos 11 comida 11 hungry 0 tag En pausa hambre agentes 113,113,113,113,113,113,113,113,113,113,11 | carta: ⚠ Amenaza · Día 6 de verano, año 1 · carta 1 de 14 / Se acerca el invierno
+#7 D7 · Inv. · A1 vivos 11 comida 11 hungry 0 tag En pausa hambre agentes 117,117,117,117,117,117,117,117,117,117,15 | carta: ✦ Buena · Día 4 de otoño, año 1 · carta 1 de 13 / Setas tras la lluvia
+#8 D8 · Inv. · A1 vivos 11 comida 11 hungry 0 tag En pausa hambre agentes 121,121,121,121,121,121,121,121,121,121,20 | carta: ▲ Mala · Día 6 de otoño, año 1 · carta 1 de 12 / El invierno está cerca
+#9 D8 · Inv. · A1 vivos 11 comida 11 hungry 0 tag En pausa hambre agentes 123,123,123,123,123,123,123,123,123,123,24 | carta: ✦ Buena · Día 6 de otoño, año 1 · carta 1 de 11 / Una figura en la piedra
+#10 D8 · Inv. · A1 vivos 11 comida 1 hungry 0 tag ⏸ Casi sin comida hambre agentes 0,0,0,0,0,0,0,0,0,0,28 | carta: ✦ Buena · Día 7 de otoño, año 1 · carta 1 de 10 / Cuentos junto al fuego
+   COMPLETO: ["✕\n\n✦ Buena · Día 7 de otoño, año 1 · carta 1 de 10\n\nCuentos junto al fuego\n\nCon la panza llena, Tórvalo Hondo contó cómo era la vieja casa del clan. Nadie se fue a dormir hasta que se apagó la última brasa.\n\n¿Por qué?\n\n🗿 Los devotos lo leen como una señal de Vurern.\n\n👤 Ver ficha de Tórvalo Hondo\nEntendido"]
+   pendientes: 🍽
+Casi sin comida: planta huertos
+10
+   porqué: ["✕\n\n✦ Buena · Día 7 de otoño, año 1 · carta 1 de 10\n\nCuentos junto al fuego\n\nCon la panza llena, Tórvalo Hondo contó cómo era la vieja casa del clan. Nadie se fue a dormir hasta que se apagó la última brasa.\n\nOcultar la causa\n\nHubo comida de sobra y una noche tranquila.\n\n🗿 Los devotos lo leen como una señal de Vurern.\n\n👤 Ver ficha de Tórvalo Hondo\nEntendido"]
+#11 D8 · Inv. · A1 vivos 11 comida 1 hungry 0 tag En pausa hambre agentes 3,3,3,3,3,3,3,3,3,3,31 | carta: ✦ Buena · Día 8 de otoño, año 1 · carta 1 de 9 / Un otoño generoso
+#12 D8 · Inv. · A1 vivos 11 comida 1 hungry 0 tag En pausa hambre agentes 7,7,7,7,7,7,7,7,7,7,35 | carta: ✦ Buena · Día 10 de otoño, año 1 · carta 1 de 8 / Pájaros de paso
+#13 D8 · Inv. · A1 vivos 11 comida 1 hungry 0 tag En pausa hambre agentes 12,12,12,12,12,12,12,12,12,12,40 | carta: ✦ Buena · Día 12 de otoño, año 1 · carta 1 de 7 / Setas tras la lluvia
+#14 D8 · Inv. · A1 vivos 11 comida 1 hungry 0 tag En pausa hambre agentes 16,16,16,16,16,16,16,16,16,16,44 | carta: ✦ Buena · Día 14 de otoño, año 1 · carta 1 de 6 / Una figura en la piedra
+#15 D8 · Inv. · A1 vivos 11 comida 1 hungry 0 tag En pausa hambre agentes 20,20,20,20,20,20,20,20,20,20,48 | carta: ▲ Mala · Día 2 de invierno, año 1 · carta 1 de 5 / Helada negra
+#16 D8 · Inv. · A1 vivos 11 comida 1 hungry 0 tag En pausa hambre agentes 24,24,24,24,24,24,24,24,24,24,52 | carta: ✦ Buena · Día 2 de invierno, año 1 · carta 1 de 4 / Cuentos junto al fuego
+#17 D8 · Inv. · A1 vivos 11 comida 1 hungry 0 tag En pausa hambre agentes 28,28,28,28,28,28,28,28,28,28,56 | carta: ▲ Mala · Día 3 de invierno, año 1 · carta 1 de 3 / Un garrón hirió a Halvar Cardo
+#18 D8 · Inv. · A1 vivos 11 comida 1 hungry 0 tag En pausa hambre agentes 32,32,32,32,32,32,32,32,32,32,60 | carta: ✦ Buena · Día 3 de invierno, año 1 · carta 1 de 2 / Bastián Hondo abatió un garrón
+#19 D8 · Inv. · A1 vivos 11 comida 1 hungry 0 tag En pausa hambre agentes 36,36,36,36,36,36,36,36,36,36,64 | carta: ● Aviso · Día 6 de invierno, año 1 / El consejo del fuego
+#20 D8 · Inv. · A1 vivos 11 comida 1 hungry 0 tag ⏩ Encargo cumplido hambre agentes 91,91,91,91,91,91,91,91,91,91,119 | carta: 
+#21 D10 · Inv. · A1 vivos 11 comida 0 hungry 0 tag En pausa hambre agentes 186,186,186,186,186,186,186,186,186,186,140 | carta: 
+#22 D10 · Inv. · A1 vivos 11 comida 0 hungry 10 tag ⏩ Pasaron 2 días hambre agentes 225,225,225,225,225,225,225,225,225,225,179 | carta: 
+#23 D11 · Inv. · A1 vivos 1 comida 0 hungry 1 tag ⏩ Novedad: Murió Bastián Hondo hambre agentes 255,255,255,255,255,255,255,255,255,255,209 | carta: ▲ Mala · Día 11 de invierno, año 1 · carta 1 de 10 / Murió Bastián Hondo
+   COMPLETO: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 10\n\nMurió Bastián Hondo\n\nBastián Hondo murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\n¿Por qué?👤 Ver ficha de Bastián Hondo\nEntendido"]
+   pendientes: 🪦
+Murió Bastián Hondo
+21
+   porqué: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 10\n\nMurió Bastián Hondo\n\nBastián Hondo murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\nOcultar la causa\n\nMurió de hambre.\n\n👤 Ver ficha de Bastián Hondo\nEntendido"]
+#24 D11 · Inv. · A1 vivos 1 comida 0 hungry 1 tag En pausa hambre agentes 255,255,255,255,255,255,255,255,255,255,210 | carta: ▲ Mala · Día 11 de invierno, año 1 · carta 1 de 9 / Murió Mirta Hondo
+   COMPLETO: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 9\n\nMurió Mirta Hondo\n\nMirta Hondo murió de hambre. Llora su muerte: Brunilda Piedrafría. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\n¿Por qué?👤 Ver ficha de Mirta Hondo\nEntendido"]
+   pendientes: 🪦
+Murió Bastián Hondo
+19
+   porqué: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 9\n\nMurió Mirta Hondo\n\nMirta Hondo murió de hambre. Llora su muerte: Brunilda Piedrafría. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\nOcultar la causa\n\nMurió de hambre.\n\nEntendido"]
+#25 D11 · Inv. · A1 vivos 1 comida 0 hungry 1 tag En pausa hambre agentes 255,255,255,255,255,255,255,255,215 | carta: ▲ Mala · Día 11 de invierno, año 1 · carta 1 de 8 / Murió Ivar Brasa
+   COMPLETO: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 8\n\nMurió Ivar Brasa\n\nIvar Brasa murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\n¿Por qué?👤 Ver ficha de Ivar Brasa\nEntendido"]
+   pendientes: 🪦
+Murió Ivar Brasa
+17
+   porqué: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 8\n\nMurió Ivar Brasa\n\nIvar Brasa murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\nOcultar la causa\n\nMurió de hambre.\n\n👤 Ver ficha de Ivar Brasa\nEntendido"]
+#26 D11 · Inv. · A1 vivos 1 comida 0 hungry 1 tag En pausa hambre agentes 255,255,255,255,255,255,219 | carta: ▲ Mala · Día 11 de invierno, año 1 · carta 1 de 7 / Murió Erza Hondo
+   COMPLETO: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 7\n\nMurió Erza Hondo\n\nErza Hondo murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\n¿Por qué?👤 Ver ficha de Erza Hondo\nEntendido"]
+   pendientes: 🪦
+Murió Ivar Brasa
+14
+   porqué: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 7\n\nMurió Erza Hondo\n\nErza Hondo murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\nOcultar la causa\n\nMurió de hambre.\n\n👤 Ver ficha de Erza Hondo\nEntendido"]
+#27 D11 · Inv. · A1 vivos 1 comida 0 hungry 1 tag En pausa hambre agentes 255,255,255,255,224 | carta: ▲ Mala · Día 11 de invierno, año 1 · carta 1 de 6 / Murió Hilda Hondo
+   COMPLETO: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 6\n\nMurió Hilda Hondo\n\nHilda Hondo murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\n¿Por qué?👤 Ver ficha de Hilda Hondo\nEntendido"]
+   pendientes: 🪦
+Murió Ivar Brasa
+11
+   porqué: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 6\n\nMurió Hilda Hondo\n\nHilda Hondo murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\nOcultar la causa\n\nMurió de hambre.\n\n👤 Ver ficha de Hilda Hondo\nEntendido"]
+#28 D11 · Inv. · A1 vivos 1 comida 0 hungry 1 tag En pausa hambre agentes 255,255,255,255,228 | carta: ▲ Mala · Día 11 de invierno, año 1 · carta 1 de 5 / Murió Tórvalo Hondo
+   COMPLETO: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 5\n\nMurió Tórvalo Hondo\n\nTórvalo Hondo murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\n¿Por qué?\nEntendido"]
+   pendientes: 🪦
+Murió Ivar Brasa
+10
+   porqué: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 5\n\nMurió Tórvalo Hondo\n\nTórvalo Hondo murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\nOcultar la causa\n\nMurió de hambre.\n\nEntendido"]
+#29 D11 · Inv. · A1 vivos 1 comida 0 hungry 1 tag En pausa hambre agentes 255,255,255,255,232 | carta: ▲ Mala · Día 11 de invierno, año 1 · carta 1 de 4 / Murió Gundo Raíz
+   COMPLETO: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 4\n\nMurió Gundo Raíz\n\nGundo Raíz murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\n¿Por qué?\nEntendido"]
+   pendientes: 🪦
+Murió Ivar Brasa
+9
+   porqué: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 4\n\nMurió Gundo Raíz\n\nGundo Raíz murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\nOcultar la causa\n\nMurió de hambre.\n\nEntendido"]
+#30 D11 · Inv. · A1 vivos 1 comida 0 hungry 1 tag En pausa hambre agentes 255,255,255,255,236 | carta: ▲ Mala · Día 11 de invierno, año 1 · carta 1 de 3 / Murió Brunilda Piedrafría
+   COMPLETO: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 3\n\nMurió Brunilda Piedrafría\n\nBrunilda Piedrafría murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\n¿Por qué?👤 Ver ficha de Brunilda Piedrafría\nEntendido"]
+   pendientes: 🪦
+Murió Ivar Brasa
+8
+   porqué: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 3\n\nMurió Brunilda Piedrafría\n\nBrunilda Piedrafría murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\nOcultar la causa\n\nMurió de hambre.\n\n👤 Ver ficha de Brunilda Piedrafría\nEntendido"]
+#31 D11 · Inv. · A1 vivos 1 comida 0 hungry 1 tag En pausa hambre agentes 255,255,255,255,241 | carta: ▲ Mala · Día 11 de invierno, año 1 · carta 1 de 2 / Murió Doran Musgo
+   COMPLETO: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 2\n\nMurió Doran Musgo\n\nDoran Musgo murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\n¿Por qué?👤 Ver ficha de Doran Musgo\nEntendido"]
+   pendientes: 🪦
+Murió Ivar Brasa
+7
+   porqué: ["✕\n\n▲ Mala · Día 11 de invierno, año 1 · carta 1 de 2\n\nMurió Doran Musgo\n\nDoran Musgo murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\nOcultar la causa\n\nMurió de hambre.\n\n👤 Ver ficha de Doran Musgo\nEntendido"]
+#32 D11 · Inv. · A1 vivos 1 comida 0 hungry 1 tag En pausa hambre agentes 255,255,255,255,245 | carta: ▲ Mala · Día 11 de invierno, año 1 / Murió Selma Vetaoscura
+   COMPLETO: ["✕\n\n▲ Mala · Día 11 de invierno, año 1\n\nMurió Selma Vetaoscura\n\nSelma Vetaoscura murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\n¿Por qué?\nEntendido"]
+   pendientes: 🪦
+Murió Ivar Brasa
+6
+   porqué: ["✕\n\n▲ Mala · Día 11 de invierno, año 1\n\nMurió Selma Vetaoscura\n\nSelma Vetaoscura murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\nOcultar la causa\n\nMurió de hambre.\n\nEntendido"]
+#33 D12 · Inv. · A1 vivos 0 comida 0 hungry 0 tag ⏩ Novedad: Murió Halvar Cardo hambre agentes 255,255,255 | carta: ▲ Mala · Día 12 de invierno, año 1 · carta 1 de 2 / Murió Halvar Cardo
+   COMPLETO: ["✕\n\n▲ Mala · Día 12 de invierno, año 1 · carta 1 de 2\n\nMurió Halvar Cardo\n\nHalvar Cardo murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\n¿Por qué?👤 Ver ficha de Halvar Cardo\nEntendido"]
+   pendientes: ⚠
+Fin de un capítulo
+5
+   porqué: ["✕\n\n▲ Mala · Día 12 de invierno, año 1 · carta 1 de 2\n\nMurió Halvar Cardo\n\nHalvar Cardo murió de hambre. Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura.\n\nOcultar la causa\n\nMurió de hambre.\n\n👤 Ver ficha de Halvar Cardo\nEntendido"]
+fin [{"id":"dlg-card","text":"✕\n\n⚠ Amenaza · Día 12 de invierno, año 1\n\nFin de un capítulo\n\nCon Halvar Cardo se apagó el último fuego de la colonia. La montaña guarda sus nombres.\n\n¿Por qué?\nEntendido"}]
+lista Colonos
+✕
+🪦
+Brunilda Piedrafría
+Murió de hambre, día 11 de invierno, año 1
+sup.
+🪦
+Doran Musgo
+Murió de hambre, día 11 de invierno, año 1
+sup.
+🪦
+Halvar Cardo
+Murió de hambre, día 12 de invierno, año 1
+sup.
+errores []

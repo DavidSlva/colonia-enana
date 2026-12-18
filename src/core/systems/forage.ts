@@ -48,7 +48,7 @@ import { TICKS_PER_DAY } from "../calendar";
  * Comida que da una recolección hecha por el colono `a` en el tick actual, en la casilla `i` (si se da: los
  * hongos de cueva, z ≥ 1, rinden igual todo el año; los de la superficie, según la estación).
  */
-export function forageYield(sim: Sim, a: number, i = 0): number {
+function forageYield(sim: Sim, a: number, i = 0): number {
   let y = i >= sim.map.w * sim.map.h ? FORAGE_CAVE_YIELD : (FORAGE_YIELD[dateOf(sim.tick).season] ?? 1);
   if (y <= 0) return 0;
   const people = sim.people;
@@ -56,20 +56,16 @@ export function forageYield(sim: Sim, a: number, i = 0): number {
   return y;
 }
 
-/** Termina una recolección en la casilla `i` (el trabajo ya se quitó del tablero). */
-export function completeForage(sim: Sim, i: number, a: number): void {
-  if (sim.map.tiles[i] !== Tile.Fungus) return;
+/**
+ * Termina una recolección en la casilla `i` (el trabajo ya se quitó del tablero). Devuelve true si había hongos:
+ * quien llama suma los tallos al combustible, igual que al excavarlos (AUD3-02).
+ */
+export function completeForage(sim: Sim, i: number, a: number): boolean {
+  if (sim.map.tiles[i] !== Tile.Fungus) return false;
   sim.map.setTile(i, Tile.Open);
   sim.stock.food += forageYield(sim, a, i);
   sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
-}
-
-/** Colonos N0 vivos. */
-function livingDetailed(sim: Sim): number {
-  const ag = sim.agents;
-  let n = 0;
-  for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) n++;
-  return n;
+  return true;
 }
 
 export class Forager {
@@ -107,7 +103,7 @@ export class Forager {
     const st = this.st;
     const jobs = st.jobs;
     const ag = sim.agents;
-    const alive = livingDetailed(sim);
+    const alive = sim.agents.livingDetailed();
     const food = sim.stock.food;
     st.forageUrgent = alive > 0 && food < Math.ceil(alive * FORAGE_URGENT_DAYS);
     const season = dateOf(sim.tick).season;

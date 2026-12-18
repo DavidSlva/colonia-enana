@@ -21,6 +21,35 @@ export const SLEEP_RECOVERY = 4;
 export const SIMPLE_NEEDS_PERIOD = 40;
 export const SIMPLE_NEEDS_SCALE = SIMPLE_NEEDS_PERIOD / NEEDS_PERIOD;
 
+// --- N1: la cuadrilla (systems/n1.ts; decisión "N1 real y barato") ---
+/** Paso de los N1: cada tick se mueve 1 de cada N1_MOVE_STRIDE (cada N1 da un paso cada N1_MOVE_STRIDE ticks). */
+export const N1_MOVE_STRIDE = 8;
+/** Radio (casillas) del paseo de un N1 alrededor de un frente de trabajo reciente o de donde está. */
+export const N1_WANDER_RADIUS = 5;
+/** % de las veces que un N1 sin destino elige uno (si no, se queda quieto ese turno). */
+export const N1_WANDER_PERCENT = 35;
+/** Pasada de trabajo agregado de la cuadrilla (ticks). */
+export const N1_WORK_PERIOD = 50;
+/** Rendimiento de un N1 adulto frente a un N0 (%): sin caminos ni búsquedas, pero tampoco tiene oficio fino. */
+export const N1_EFFORT_PCT = 50;
+/** Manos por frente: cuántos N1 trabajan a la vez sobre un mismo trabajo del tablero. */
+export const N1_HANDS_PER_FRONT = 2;
+/** Frentes (trabajos del tablero tomados por la cuadrilla a la vez) como máximo. */
+export const N1_MAX_FRONTS = 32;
+/** Trabajos del tablero que mira una pasada como máximo para abrir frentes. */
+export const N1_JOB_SCAN = 96;
+/**
+ * Recolección menuda de los N1 que no están en un frente (raíces, bichos, hongos sueltos): milésimas de ración
+ * por N1 y por día, según la estación (primavera, verano, otoño, invierno). Un N1 come 1 ración por día: la
+ * cuadrilla cubre como mucho la mitad de lo que come y en invierno depende del almacén.
+ */
+export const N1_GATHER_MILLI: readonly number[] = [500, 500, 300, 0];
+/** Subidas por importancia: cada N1_SWAP_PERIOD ticks se mira 1/N1_SWAP_SLICES de los N1 y se sube a 1 como mucho. */
+export const N1_SWAP_PERIOD = 150;
+export const N1_SWAP_SLICES = 8;
+/** Mínimo de ticks en un nivel antes de cambiar por importancia (histéresis): 2 días. */
+export const N1_MIN_TIER_TICKS = 2 * 1200;
+
 // --- Trabajos ---
 /** Ticks extra para excavar y dejar escalera sobre una casilla sólida. */
 export const STAIR_EXTRA_TICKS = 10;
@@ -182,8 +211,16 @@ export const HEARTH_COST = 3;
 export const FIRE_PERIOD = 100;
 /** Ticks que dura encendida una unidad de combustible (2 por día y hoguera). */
 export const FUEL_TICKS = 600;
-/** Combustible por casilla de tierra (raíces y turba) o de hongos (tallos) excavada. */
+/** Combustible por casilla de tierra (raíces y turba) o de hongos (tallos) excavada o recolectada. */
 export const FUEL_PER_DIG = 1;
+/**
+ * Juntar tallos secos de un huerto (AUD3-02): combustible que da cada tanda y ticks de trabajo. Una tanda
+ * mantiene una hoguera día y medio.
+ */
+export const FUEL_PER_STALKS = 3;
+export const STALKS_TICKS = 60;
+/** Se juntan tallos mientras el combustible (guardado y en camino) no llegue a tantos días por hoguera. */
+export const FUEL_TARGET_DAYS = 3;
 /** Radio (Chebyshev, mismo nivel) de la luz y el calor de una hoguera. */
 export const HEARTH_RADIUS = 5;
 /** En invierno pasa frío quien está en los niveles 0..COLD_MAX_Z sin una hoguera cerca (más hondo, la roca abriga). */

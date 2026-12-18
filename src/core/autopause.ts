@@ -38,7 +38,7 @@ export interface PauseDecision {
   slowDown: boolean;
 }
 
-export function gravityOf(c: Pick<EventCard, "gravity">): CardGravity {
+function gravityOf(c: Pick<EventCard, "gravity">): CardGravity {
   return c.gravity ?? "neutra";
 }
 

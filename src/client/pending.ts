@@ -6,19 +6,20 @@
  * 5 carta mala o con opciones · 6 marcas que nadie alcanza, comida para pocos días y hogueras sin combustible ·
  * 7 colono ocioso ·
  * 8 encargo o hito cumplido · 9 carta sin leer.
+ * Una carta informativa (sin opciones) sale de la cola en cuanto se lee, aunque sea roja o ámbar (AUD3-01).
  */
 import type { EventCard } from "../core/people/api";
 import type { ColonistSummary, PendingItem, SlowInfo } from "../core/protocol";
 
 /** Días de comida (un enano come ~1 ración por día). */
-export const FOOD_LOW_DAYS = 3;
-export const FOOD_CRITICAL_DAYS = 0.5;
+const FOOD_LOW_DAYS = 3;
+const FOOD_CRITICAL_DAYS = 0.5;
 /** Desde aquí el aviso de comida se olvida (histéresis: puede volver a pausar si vuelve a bajar). */
-export const FOOD_CLEAR_DAYS = 4;
+const FOOD_CLEAR_DAYS = 4;
 
 export interface PendingInput {
   cards: readonly EventCard[];
-  /** Cartas ya abiertas por el jugador. */
+  /** Cartas ya abiertas por el jugador en esta sesión (las de partidas guardadas traen `read`). */
   readCards: ReadonlySet<number>;
   colonists: readonly ColonistSummary[];
   /** Agentes muertos que el jugador todavía no vio (su ficha no se abrió). */
@@ -55,16 +56,55 @@ export function foodWarning(warned: FoodStage, food: number, alive: number, hung
   return { warned, warn: false };
 }
 
+/**
+ * ¿Ya se leyó? La marca `read` viene de la simulación (orden "read_card": se guarda con la partida); `readCards`
+ * es lo que la pantalla abrió y todavía no volvió en una foto.
+ */
+export function cardRead(c: EventCard, readCards: ReadonlySet<number>): boolean {
+  return !!c.read || readCards.has(c.id);
+}
+
+/** Cartas que piden atención (el número del botón de cartas): con opciones o informativas sin leer. */
+export function unreadCardCount(cards: readonly EventCard[], readCards: ReadonlySet<number>): number {
+  let n = 0;
+  for (const c of cards) if (c.options.length > 0 || !cardRead(c, readCards)) n++;
+  return n;
+}
+
+/** ¿Carta de una muerte? (needs.ts y la vejez de people.ts: con persona y causa "Murió …"). */
+const isDeathCard = (c: EventCard) => c.personId !== undefined && !!c.cause?.startsWith("Murió");
+
+/**
+ * Orden de la pila de cartas (REV3-05): primero lo que pide atención y, dentro de cada grupo, LA MÁS NUEVA, para
+ * que al volver no se abra un pronóstico viejo antes que lo que pasa ahora. Grupos: amenazas, muertes, cartas con
+ * opciones, informativas sin leer y, al final, las ya leídas.
+ */
+export function orderCards<T extends EventCard>(cards: readonly T[], readCards: ReadonlySet<number>): T[] {
+  const group = (c: EventCard): number => {
+    const open = c.options.length > 0 || !cardRead(c, readCards);
+    if (!open) return 4;
+    if (c.gravity === "amenaza") return 0;
+    if (isDeathCard(c)) return 1;
+    return c.options.length > 0 ? 2 : 3;
+  };
+  return cards
+    .map((c) => ({ c, g: group(c) }))
+    .sort((a, b) => a.g - b.g || b.c.tick - a.c.tick || b.c.id - a.c.id)
+    .map((x) => x.c);
+}
+
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 export function buildPending(p: PendingInput): PendingItem[] {
   const out: PendingItem[] = [];
   for (const c of p.cards) {
+    // Una carta informativa leída ya no pide nada, sea del color que sea (AUD3-01): su causa ya se vio.
+    if (c.options.length === 0 && cardRead(c, p.readCards)) continue;
     const g = c.gravity ?? "neutra";
     if (g === "amenaza") out.push({ rank: 1, key: `c${c.id}`, icon: "⚠", text: c.title, action: { kind: "card", id: c.id } });
     else if (g === "mala" || c.options.length > 0)
       out.push({ rank: 5, key: `c${c.id}`, icon: g === "mala" ? "▲" : "📜", text: c.title, action: { kind: "card", id: c.id } });
-    else if (!p.readCards.has(c.id)) out.push({ rank: 9, key: `c${c.id}`, icon: g === "buena" ? "✦" : "📜", text: c.title, action: { kind: "card", id: c.id } });
+    else out.push({ rank: 9, key: `c${c.id}`, icon: g === "buena" ? "✦" : "📜", text: c.title, action: { kind: "card", id: c.id } });
   }
   for (const c of p.colonists) {
     if (c.dead && p.newDeaths.has(c.agent)) out.push({ rank: 2, key: `d${c.agent}`, icon: "🪦", text: `Murió ${c.name}`, action: { kind: "person", agent: c.agent } });

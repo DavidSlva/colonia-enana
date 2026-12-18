@@ -9,9 +9,10 @@
  * El estado va en localStorage (es del jugador, no de la partida).
  */
 import type { Condicion, Momento, Pista } from "../content/types";
+import { TICKS_PER_YEAR } from "../core/calendar";
 
 export const GAP_MS = 40_000;
-export const MOMENT_TTL_MS = 180_000;
+const MOMENT_TTL_MS = 180_000;
 
 export interface HintState {
   /** Pistas vistas alguna vez (para la guía), en orden. */
@@ -27,9 +28,9 @@ export interface HintStorage {
   save(s: HintState): void;
 }
 
-export const HINTS_KEY = "colonia-enana:pistas";
+const HINTS_KEY = "colonia-enana:pistas";
 
-export const localHintStorage: HintStorage = {
+const localHintStorage: HintStorage = {
   load() {
     try {
       const raw = localStorage.getItem(HINTS_KEY);
@@ -68,6 +69,25 @@ export function holds(c: Condicion, m: Record<string, number>): boolean {
   return false;
 }
 
+/** Desde aquí (un año de juego) una partida es "avanzada": quien la juega ya pasó los primeros pasos. */
+const ADVANCED_GAME_TICKS = TICKS_PER_YEAR;
+/**
+ * Momentos de primeros pasos (REV3-11): en una partida avanzada (importada o de otro teléfono) sus pistas no salen,
+ * porque taparían la pantalla con lo que la colonia ya sabe hacer. Las de un problema concreto (marca inalcanzable,
+ * hoguera sin combustible, huerto sin piedra, invierno sin hoguera, fiera a la vista…) sí siguen saliendo.
+ */
+const FIRST_STEPS: ReadonlySet<Momento> = new Set<Momento>([
+  "inicio", "bajo_nivel", "primer_mineral", "abrio_ficha", "primera_carta", "primer_encargo_cumplido", "primer_relato",
+  "primera_senal", "primer_nacimiento", "cambio_estacion", "colono_ocioso", "animal_a_la_vista", "almacen_nuevo",
+  "primera_hoguera", "primera_crisis", "primera_muerte",
+]);
+
+/** Pistas de primeros pasos que salen por métricas (sin momento): cómo excavar, acelerar, cancelar… */
+const FIRST_STEPS_IDS: ReadonlySet<string> = new Set([
+  "pista_escalera", "pista_excavar", "pista_huerto", "pista_cancelar", "pista_pendientes", "pista_velocidad", "pista_dormir",
+]);
+const isFirstStep = (p: Pista): boolean => (p.momento ? FIRST_STEPS.has(p.momento) : FIRST_STEPS_IDS.has(p.id));
+
 export class HintEngine {
   private st: HintState;
   private moments = new Map<Momento, number>();
@@ -87,10 +107,14 @@ export class HintEngine {
     };
   }
 
-  /** Partida actual (otra semilla = las pistas vuelven a salir, salvo los temas silenciados). */
-  setGame(seed: number): void {
+  /**
+   * Partida actual (otra semilla = las pistas vuelven a salir, salvo los temas silenciados). `tick`: dónde va la
+   * partida al abrirla; una partida de más de un año (importada, REV3-11) no muestra las pistas de primeros pasos.
+   */
+  setGame(seed: number, tick = 0): void {
     if (this.st.game.seed === seed) return;
-    this.st.game = { seed, ids: [] };
+    const advanced = tick >= ADVANCED_GAME_TICKS;
+    this.st.game = { seed, ids: advanced ? this.pistas.filter(isFirstStep).map((p) => p.id) : [] };
     this.moments.clear();
     this.save();
   }

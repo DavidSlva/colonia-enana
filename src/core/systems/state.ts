@@ -163,7 +163,7 @@ export class JobBoard {
 }
 
 /** Datos por colono propios de los sistemas, alineados con `Agents` (misma capacidad). */
-export class AgentExtra {
+class AgentExtra {
   capacity = 0;
   /** Camino actual: buffer propio por colono, reutilizado (crece por potencias de 2). */
   paths: Int32Array[] = [];
@@ -256,6 +256,9 @@ export class SystemsState {
   /** Vista de 32 bits de map.marks para el barrido de marcas (jobs.ts scanMarks). */
   marks32: Uint32Array | null = null;
   assignCursor = 0;
+  /** Versión de los niveles de detalle (Agents.tierVersion) y arreglo de niveles vistos por syncAgents (-1 = rehacer). */
+  syncedTierVersion = -1;
+  syncedTier: Uint8Array | null = null;
   /** Recolección (forage.ts): trabajos de recolección vivos, si es urgente y último aviso en el registro. */
   forageJobs = 0;
   forageUrgent = false;

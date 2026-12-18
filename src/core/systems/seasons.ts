@@ -19,7 +19,8 @@ import { Tile } from "../map";
 import { TICKS_PER_DAY, DAYS_PER_SEASON, TICKS_PER_SEASON, TICKS_PER_YEAR, dateOf } from "../calendar";
 import { farmFoodPerDay } from "./farms";
 import { forageTargetDays, wildRegrow } from "./forage";
-import { WINTER_WARN_SUMMER_DAY, WINTER_WARN_AUTUMN_DAY, WINTER_WARN_COVER_PCT } from "./tuning";
+import { WINTER_WARN_SUMMER_DAY, WINTER_WARN_AUTUMN_DAY, WINTER_WARN_COVER_PCT, HEARTH_COST } from "./tuning";
+import { stoneAgeOf } from "./stoneage";
 
 export const SEASONS_PERIOD = TICKS_PER_DAY;
 
@@ -44,6 +45,18 @@ export interface WinterOutlook {
   coverDays: number;
   /** ¿Alcanza? */
   enough: boolean;
+}
+
+/**
+ * ¿Hay un pronóstico de invierno con déficit vigente? Desde el día del primer aviso (verano, WINTER_WARN_SUMMER_DAY)
+ * hasta el fin del invierno, si la cuenta no alcanza. Lo usa el director (REV3-09): sin migrantes ni respuestas
+ * automáticas que gasten comida. En primavera no cuenta: una colonia nueva todavía no tiene huertos.
+ * `fromSummerStart`: desde el primer día del verano (para no sacar una carta que se resolvería ya con el aviso).
+ */
+export function winterShortNow(sim: Sim, st: SystemsState, fromSummerStart = false): boolean {
+  const d = dateOf(sim.tick);
+  if (d.season === 0 || (d.season === 1 && d.day < (fromSummerStart ? 1 : WINTER_WARN_SUMMER_DAY))) return false;
+  return !winterOutlook(sim, st).enough;
 }
 
 /**
@@ -88,6 +101,27 @@ function wildFoodLeft(sim: Sim): number {
   return n;
 }
 
+/**
+ * Consejo de caza y cocina para la carta del invierno, solo con lo que se puede hacer hoy (AUD3-02): cocinar si
+ * hay una hoguera con combustible (o huertos que den tallos), armarla si alcanza la piedra; si no, nada de fuego.
+ */
+function cookAdvice(sim: Sim, st: SystemsState): string {
+  const hunt = ", cazar corzuelos antes de que se vayan";
+  const stone = stoneAgeOf(sim);
+  if (!stone) return hunt;
+  const fuelSource = stone.fuel > 0 || stone.hearthFuel.some((f) => f > 0) || st.farms > 0;
+  if (stone.hearthPos.length > 0)
+    return fuelSource ? `${hunt} y cocinar en la hoguera 🔥 (2 crudas dan 3 raciones)` : `${hunt} y juntar combustible para la hoguera (excavar tierra)`;
+  if (sim.stock.stone >= HEARTH_COST) return `${hunt} y armar una hoguera 🔥 (${HEARTH_COST} de piedra) para cocinar: 2 crudas dan 3 raciones`;
+  return hunt;
+}
+
+/** Origen de las cartas de pronóstico del invierno: se reemplazan entre sí y se quitan al llegar el invierno. */
+export const FORECAST_SOURCE = "pronostico_invierno";
+function dropForecast(sim: Sim): void {
+  if (sim.cards.some((c) => c.source === FORECAST_SOURCE)) sim.cards = sim.cards.filter((c) => c.source !== FORECAST_SOURCE);
+}
+
 const days = (n: number) => (n === 1 ? "1 día" : `${n} días`);
 
 export function runSeasons(sim: Sim, st: SystemsState): void {
@@ -101,6 +135,8 @@ export function runSeasons(sim: Sim, st: SystemsState): void {
   if (!summer && !autumn && !winter) return;
   const o = winterOutlook(sim, st);
   if (winter) {
+    // El pronóstico ya no vale: llegó el invierno (REV3-05). La línea del registro dice cómo empieza.
+    dropForecast(sim);
     sim.say(
       o.enough
         ? "Llegó el invierno: los hongos de la ladera se helaron. La comida guardada alcanza."
@@ -115,8 +151,10 @@ export function runSeasons(sim: Sim, st: SystemsState): void {
   const text =
     `Faltan ${days(o.daysToWinter)} para el invierno. En invierno no hay hongos silvestres y los huertos de la superficie dan la mitad. ` +
     `Hoy hay ${o.food} de comida para ${o.mouths} enanos${farmTxt}. Al ritmo de ahora, la comida alcanzará para ${days(cover)} de los 15 del invierno: faltan unos ${short}. ` +
-    "Qué hacer: plantar un huerto 🌱 (bajo tierra no se hiela), cazar corzuelos antes de que se vayan y cocinar en una hoguera 🔥 (2 crudas dan 3 raciones).";
+    `Qué hacer: plantar un huerto 🌱 (bajo tierra no se hiela)${cookAdvice(sim, st)}.`;
+  dropForecast(sim); // la cuenta nueva reemplaza a la vieja: nunca dos pronósticos con números distintos
   sim.addCard({
+    source: FORECAST_SOURCE,
     title: summer ? "Se acerca el invierno" : "El invierno está cerca",
     text,
     options: [],

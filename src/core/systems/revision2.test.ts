@@ -244,7 +244,7 @@ describe("REV2-05: carta y ficha de muerte", () => {
 
 describe("REV2-06: nombres con mayúscula en las cartas", () => {
   it("lowerFirst baja solo la primera letra y respeta los nombres propios", () => {
-    expect(lowerFirst("Durmió en el suelo", ["Ivar Hondo"])).toBe("durmió en el suelo");
+    expect(lowerFirst("Durmió sobre la piedra pelada", ["Ivar Hondo"])).toBe("durmió sobre la piedra pelada");
     expect(lowerFirst("Murió Ivar Hondo, de su sangre", ["Ivar Hondo"])).toBe("murió Ivar Hondo, de su sangre");
     expect(lowerFirst("Ivar Hondo lo insultó", ["Ivar Hondo"])).toBe("Ivar Hondo lo insultó");
   });

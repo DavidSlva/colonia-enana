@@ -127,7 +127,7 @@ export const DUREZAS: readonly Dureza[] = [
   },
   {
     id: "polvo_y_ceniza",
-    nombre: "Polvo y Ceniza",
+    nombre: "Montaña Hambrienta",
     lema: "La montaña no perdona. Casi todas las historias terminan mal.",
     multAmenaza: 2.0,
     redSeguridad: 0,

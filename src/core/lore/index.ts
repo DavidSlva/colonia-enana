@@ -64,15 +64,25 @@ export { LoreState, LORE_FORMAT, type Spirit, type Story } from "./state";
 
 export const LORE_BLOB = "tradicion";
 /** Cada cuarto de día, dos ticks después del director (que corre cuando tick % 300 === 1). */
-export const LORE_PERIOD = 300;
+const LORE_PERIOD = 300;
 const LORE_OFFSET = 298;
-export const MAX_STORIES = 40;
+const MAX_STORIES = 40;
 /** Relatos vivos como mucho por cada hecho repetido (plantilla); los siguientes se funden con el último. */
-export const MAX_SAME_EVENT = 2;
+const MAX_SAME_EVENT = 2;
+/**
+ * Topes por clase de relato (REV3-02): sueños ("mito") y muertes ("muerte") no pasan por la crónica, así que
+ * tienen su propio tope; con más, se olvida el más viejo de esa clase. Con 20 a 40 relatos vivos, 3 es ≤ 15 %.
+ */
+const MAX_DREAMS = 3;
+const MAX_DEATH_STORIES = 3;
+/** Relatos vivos como mucho por protagonista: con uno más, se olvida su relato más viejo (REV3-02). */
+const MAX_PER_PERSON = 3;
+/** Sueños vivos como mucho por soñador: el siguiente se funde con el último (lo vuelve a contar). */
+const MAX_DREAMS_PER_PERSON = 2;
 const MAX_LOST_TITLES = 12;
 /** Devoción mínima de un creyente y máxima de un escéptico. */
-export const BELIEVER = 50;
-export const SKEPTIC = 25;
+const BELIEVER = 50;
+const SKEPTIC = 25;
 /** Favor desde el que un espíritu se cree enojado o complacido. */
 export const ANGRY = -30;
 export const PLEASED = 30;
@@ -308,6 +318,18 @@ export class Lore {
     const story: Story = { ...s, id: this.st.nextStory++, n: 0, v: -1, c: 0, u: this.ctx.tick };
     this.touch();
     this.st.stories.push(story);
+    // Nadie protagoniza más de MAX_PER_PERSON relatos vivos: con uno más, se olvida su relato más viejo.
+    const who = story.p[0];
+    if (who !== undefined && who >= 0) {
+      let n = 0;
+      let old = -1;
+      this.st.stories.forEach((x, k) => {
+        if (x === story || x.m || x.p[0] !== who) return;
+        n++;
+        if (old < 0 || x.t < this.st.stories[old].t) old = k;
+      });
+      if (n >= MAX_PER_PERSON && old >= 0) this.lose(old);
+    }
     if (this.st.stories.length > MAX_STORIES) {
       // Se olvida el que menos gente sabe (a igualdad, el menos importante y el más viejo).
       let w = 0;
@@ -316,6 +338,21 @@ export class Lore {
       this.lose(w);
     }
     return story;
+  }
+
+  /** Con más de `max` relatos vivos del hecho `e`, se olvida el más viejo (el de `t` menor). */
+  private capKind(e: string, max: number): void {
+    for (;;) {
+      let n = 0;
+      let old = -1;
+      this.st.stories.forEach((x, k) => {
+        if (x.e !== e || x.m) return;
+        n++;
+        if (old < 0 || x.t < this.st.stories[old].t) old = k;
+      });
+      if (n <= max || old < 0) return;
+      this.lose(old);
+    }
   }
 
   private lose(index: number): void {
@@ -423,7 +460,10 @@ export class Lore {
         k.push(q);
         f.push(90);
       }
-      if (k.length > 0) this.addStory({ e: "muerte", fam: "muerte", t, x, ti: `La muerte de ${name}`, to: TONOS.indexOf("pena"), i: 2, s: this.ownerOf("muerte"), p: [p], k, f, m: 0 });
+      if (k.length > 0) {
+        this.addStory({ e: "muerte", fam: "muerte", t, x, ti: this.uniqueTitle(`La muerte de ${name}`, [], t), to: TONOS.indexOf("pena"), i: 2, s: this.ownerOf("muerte"), p: [p], k, f, m: 0 });
+        this.capKind("muerte", MAX_DEATH_STORIES);
+      }
     }
     this.st.deathsSeen = deaths.size;
   }
@@ -554,14 +594,21 @@ export class Lore {
     ctx.metrics.refresh();
     this.touch();
     const st = this.st;
-    // Los muertos se llevan lo que sabían.
+    // Los muertos (y los que bajaron a N1: no cuentan relatos) se llevan lo que sabían. Compacta en el lugar,
+    // en O(n): con splice uno por uno, 10 000 N1 que dejan un relato costaban O(n²) (AUD3 #5).
     for (let i = st.stories.length - 1; i >= 0; i--) {
       const s = st.stories[i];
-      for (let k = s.k.length - 1; k >= 0; k--)
-        if (ctx.agentOf(s.k[k]) < 0) {
-          s.k.splice(k, 1);
-          s.f.splice(k, 1);
+      let w = 0;
+      for (let k = 0; k < s.k.length; k++)
+        if (ctx.agentOf(s.k[k]) >= 0) {
+          s.k[w] = s.k[k];
+          s.f[w] = s.f[k];
+          w++;
         }
+      if (w < s.k.length) {
+        s.k.length = w;
+        s.f.length = w;
+      }
       if (s.k.length === 0) this.lose(i);
     }
     this.deathStories();
@@ -739,11 +786,27 @@ export class Lore {
         const sp = this.st.spirits[this.cardSpirit(run)];
         if (a < 0 || !sp) break;
         const name = this.sim.names[a] ?? "alguien";
+        // REV3-02: como los demás hechos, los sueños tienen tope. Con MAX_DREAMS_PER_PERSON sueños vivos del
+        // mismo soñador, el nuevo se funde con el último (lo vuelve a contar: queda fresco).
+        let mine = 0;
+        let last: Story | null = null;
+        for (const x of this.st.stories)
+          if (x.e === "mito" && x.p[0] === a) {
+            mine++;
+            last = x;
+          }
+        if (last && mine >= MAX_DREAMS_PER_PERSON) {
+          last.u = ctx.tick;
+          this.touch();
+          break;
+        }
         // Cada sueño trae un mito nuevo, armado con las esferas del espíritu.
         const d0 = ESFERAS_DEF[sp.es[run.rng.int(sp.es.length)]];
         const d1 = ESFERAS_DEF[sp.es[run.rng.int(sp.es.length)]];
         const x = `${name} soñó que ${sp.n} ${d0.origen[run.rng.int(d0.origen.length)]}. Desde entonces, ${d1.costumbre[run.rng.int(d1.costumbre.length)]}.`;
-        this.addStory({ e: "mito", fam: "mito", t: ctx.tick, x, ti: `Lo que soñó ${name}`, to: TONOS.indexOf("asombro"), i: 2, s: this.cardSpirit(run), p: [a], k: [a], f: [90], m: 0 });
+        const ti = this.uniqueTitle(`Lo que soñó ${name}`, [], ctx.tick);
+        this.addStory({ e: "mito", fam: "mito", t: ctx.tick, x, ti, to: TONOS.indexOf("asombro"), i: 2, s: this.cardSpirit(run), p: [a], k: [a], f: [90], m: 0 });
+        this.capKind("mito", MAX_DREAMS);
         break;
       }
       default:
@@ -790,7 +853,8 @@ export function installLore(ctx: EventsCtx): Lore {
     // El clan llega con los mitos de origen de sus espíritus: los saben todos los vivos.
     const ag = sim.agents;
     const living: number[] = [];
-    for (let a = 0; a < ag.count; a++) if (ag.tier[a] !== Tier.Free && ag.activity[a] !== Activity.Dead && ag.nameId[a] >= 0) living.push(ag.nameId[a]);
+    // Solo los N0: los N1 no cuentan relatos (decisión "N1 real y barato").
+    for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && ag.nameId[a] >= 0) living.push(ag.nameId[a]);
     if (living.length > 0)
       st.spirits.forEach((sp, i) => {
         st.stories.push({

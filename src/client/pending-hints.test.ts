@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildPending, foodStage, foodWarning, type PendingInput } from "./pending";
+import { buildPending, foodStage, foodWarning, orderCards, unreadCardCount, type PendingInput } from "./pending";
 import { HintEngine, GAP_MS, holds, type HintState } from "./hints";
 import { PISTAS } from "../content/hints";
+import { TICKS_PER_YEAR } from "../core/calendar";
 import type { ColonistSummary } from "../core/protocol";
 import type { EventCard } from "../core/people/api";
 
@@ -32,6 +33,26 @@ describe("Pendientes (EXP-04)", () => {
   it("una carta leída sin opciones sale de la cola; una con opciones se queda", () => {
     const l = buildPending(base({ cards: [card(1), card(2, { options: ["a", "b"] })], readCards: new Set([1, 2]) }));
     expect(l.map((p) => p.key)).toEqual(["c2"]);
+  });
+  it("una carta roja o ámbar sin opciones sale de la cola al leerla; la marca `read` de la partida también cuenta (AUD3-01)", () => {
+    const cards = [card(1, { gravity: "amenaza" }), card(2, { gravity: "mala" }), card(3, { gravity: "mala", read: true }), card(4, { gravity: "amenaza", options: ["a"] })];
+    expect(buildPending(base({ cards })).map((p) => p.key)).toEqual(["c1", "c4", "c2"]);
+    expect(buildPending(base({ cards, readCards: new Set([1, 2, 4]) })).map((p) => p.key)).toEqual(["c4"]);
+    expect(unreadCardCount(cards, new Set())).toBe(3);
+    expect(unreadCardCount(cards, new Set([1, 2]))).toBe(1);
+  });
+  it("la pila de cartas abre primero amenazas, muertes y lo más nuevo; las leídas al final (REV3-05)", () => {
+    const cards = [
+      card(1, { tick: 10, gravity: "mala", title: "El invierno está cerca" }),
+      card(2, { tick: 20, title: "Cuentos junto al fuego" }),
+      card(3, { tick: 30, gravity: "mala", personId: 4, cause: "Murió de hambre." }),
+      card(4, { tick: 40, gravity: "amenaza" }),
+      card(5, { tick: 50, options: ["a"] }),
+      card(6, { tick: 60, read: true }),
+      card(7, { tick: 70 }),
+    ];
+    expect(orderCards(cards, new Set()).map((c) => c.id)).toEqual([4, 3, 5, 7, 2, 1, 6]);
+    expect(orderCards(cards, new Set([7])).map((c) => c.id)).toEqual([4, 3, 5, 2, 1, 7, 6]);
   });
   it("muertes nuevas, heridos, marcas inalcanzables, ociosos y encargos", () => {
     const l = buildPending(
@@ -98,6 +119,21 @@ describe("Pistas (EXP-06)", () => {
     const b = h.pick({}, 1000 + GAP_MS, false)!;
     expect(b.id).toBe("pista_encargos");
     expect(h.pick({}, 1000 + GAP_MS, true)).toBeNull(); // con una carta abierta, nunca
+  });
+  it("una partida importada de más de un año no muestra pistas de primeros pasos (REV3-11)", () => {
+    const h = new HintEngine(PISTAS, mem());
+    h.setGame(5, 30 * TICKS_PER_YEAR);
+    h.moment("inicio", 0);
+    h.moment("bajo_nivel", 0);
+    h.moment("primera_carta", 0);
+    const m = { dia: 1, profundidad_max: 0, huertos: 0, casillas_excavadas: 30, poblacion: 7, comida: 30 };
+    expect(h.pick(m, 0, false)).toBeNull();
+    h.moment("hoguera_sin_combustible", 0); // un problema concreto sí se explica
+    expect(h.pick(m, 0, false)!.id).toBe("pista_sin_combustible");
+    const fresh = new HintEngine(PISTAS, mem());
+    fresh.setGame(6, 0);
+    fresh.moment("inicio", 0);
+    expect(fresh.pick({}, 0, false)!.id).toBe("pista_bienvenida");
   });
   it("las condiciones disparan pistas y 'Ya sé esto' silencia el tema", () => {
     const store = mem();

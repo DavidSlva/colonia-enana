@@ -12,7 +12,7 @@
  *     elige actores, muestra la carta (con "¿Por qué?") y aplica los
  *     efectos directos o espera la respuesta (orden "choose").
  */
-import { TICKS_PER_DAY } from "../calendar";
+import { TICKS_PER_DAY, DAYS_PER_SEASON } from "../calendar";
 import type { Rng } from "../rng";
 import type { EventoPlantilla, Gravedad } from "../../content/types";
 import { EVENTOS_ERA1 } from "../../content/events-era1";
@@ -22,7 +22,7 @@ import { FACETS, NUM_FACETS, TRAIT_HIGH, TRAIT_LOW, VALUES } from "../people/dat
 import { hashString } from "../rng";
 import type { Fase } from "../../content/director";
 import type { EventsCtx } from "./ctx";
-import { cumpleTodas, elegirActores, pesoCon } from "./conditions";
+import { cumpleTodas, elegirActores, hayActores, pesoCon } from "./conditions";
 import { applyEffects } from "./effects";
 import { baseVars, fillText } from "./text";
 import { MAX_CHRONICLE, NEVER } from "./state";
@@ -37,6 +37,46 @@ const VALUE_IDX = new Map<string, number>(VALUES.map((v, i) => [v.id, i]));
 const FACET_IDX = new Map<string, number>(FACETS.map((f, i) => [f.id, i]));
 const TEMPER_IDX = new Map<string, number>(TEMPERAMENTOS.map((t, i) => [t.id, i]));
 const idiv = (a: number, b: number) => Math.trunc(a / b);
+
+/**
+ * REV3-08 (menos repetición): ninguna plantilla sale por sorteo más de MAX_PER_YEAR veces en REPEAT_WINDOW_DAYS
+ * días (un año): con enfriamientos de 5 o 6 días y un sabor de semilla alto, "La voz de los viejos" y "Amistad de
+ * pico y pala" salían unas 6 veces por año. Y nadie protagoniza la misma plantilla dos veces en ese lapso. Las dos
+ * cuentas salen de la crónica (sin estado nuevo en la partida).
+ */
+export const MAX_PER_YEAR = 2;
+export const REPEAT_WINDOW_DAYS = 60;
+/**
+ * Dieciseisavos del peso de una plantilla en descanso que pasan a "Nada". Con 0, el tope empuja a las demás y
+ * todas las colonias terminan viendo las mismas (Jaccard entre semillas 0,67); con 16, salen menos eventos y
+ * alguna semilla baja de 15 plantillas distintas. Con 3: 16 a 24 plantillas por semilla y Jaccard 0,55.
+ */
+const CAPPED_REST_16 = 3;
+/**
+ * REV3-09: en una hambruna (comida por debajo de FAMINE_FOOD_DAYS raciones por colono, alguien con hambre o la
+ * cuenta del invierno en déficit) la respuesta automática de una carta no gasta comida y nadie llega a la colonia.
+ */
+export const FAMINE_FOOD_DAYS = 3;
+/** Plantillas que traen gente (efecto llegaColono o llegaMigrantes, directo o en una opción). */
+const BRINGS_PEOPLE = new Set(
+  EVENTOS_ERA1.filter((t) =>
+    [...(t.efectos ?? []), ...(t.opciones ?? []).flatMap((o) => o.efectos)].some((e) => e.tipo === "llegaColono" || e.tipo === "llegaMigrantes"),
+  ).map((t) => t.id),
+);
+/**
+ * Comida que gasta una lista de efectos: los efectos "recurso" de comida con cantidad negativa, y cada boca que
+ * llega cuenta como lo que come en un invierno (DAYS_PER_SEASON raciones). En una hambruna, recibir a alguien
+ * cuesta más que darle unas raciones y despedirlo.
+ */
+function foodCost(efectos: EventoPlantilla["efectos"]): number {
+  let c = 0;
+  for (const e of efectos ?? []) {
+    if (e.tipo === "recurso" && e.recurso === "comida" && e.cantidad < 0) c -= e.cantidad;
+    else if (e.tipo === "llegaColono") c += e.cantidad * DAYS_PER_SEASON;
+    else if (e.tipo === "llegaMigrantes") c += DAYS_PER_SEASON;
+  }
+  return c;
+}
 const clampI = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
 /**
@@ -90,6 +130,10 @@ export class Director {
   private traitScore = new Int16Array(NUM_FACETS);
   private traitTick = -1;
   private believersPct = 0;
+  /** Caché de firedThisYear: tick, largo de la crónica y veces por plantilla. */
+  private yearTick = -1;
+  private yearLen = -1;
+  private readonly yearCount = new Map<string, number>();
 
   constructor(
     readonly ctx: EventsCtx,
@@ -217,20 +261,27 @@ export class Director {
     }
     st.adapt = Math.max(Math.round(d.adaptMin * 1000), Math.min(Math.round(d.adaptMax * 1000), st.adapt));
     const now = ctx.tick;
-    for (const [k, u] of st.flags) if (u >= 0 && u <= now) st.flags.delete(k);
-    for (const [p, list] of st.thoughts) {
+    // forEach y no for…of: no crea un par [clave, valor] por entrada (menos basura con muchos colonos).
+    st.flags.forEach((u, k) => {
+      if (u >= 0 && u <= now) st.flags.delete(k);
+    });
+    st.thoughts.forEach((list, p) => {
       for (let k = list.length - 1; k >= 0; k--) if (list[k].u <= now) list.splice(k, 1);
       if (list.length === 0) st.thoughts.delete(p);
-    }
-    for (const [p, r] of st.rests) if (r.u <= now) st.rests.delete(p);
-    for (const [p, i] of st.injuries) if (i.u <= now) st.injuries.delete(p);
+    });
+    st.rests.forEach((r, p) => {
+      if (r.u <= now) st.rests.delete(p);
+    });
+    st.injuries.forEach((i, p) => {
+      if (i.u <= now) st.injuries.delete(p);
+    });
     ctx.metrics.refresh(true);
   }
 
   /** Cartas pendientes que ya no están en sim.cards (se cayeron de la lista): se aplica la opción prudente. */
   private resolveOrphans(): void {
     const ctx = this.ctx;
-    for (const id of [...ctx.st.pending.keys()]) if (!ctx.sim.cards.some((c) => c.id === id)) this.choose(id, 0);
+    for (const id of [...ctx.st.pending.keys()]) if (!ctx.sim.cards.some((c) => c.id === id)) this.choose(id, this.autoOption(id));
   }
 
   private fireChains(): void {
@@ -290,6 +341,7 @@ export class Director {
     if (last !== undefined && now - last < t.enfriamiento * TICKS_PER_DAY) return false;
     const bad = t.gravedad === "mala" || t.gravedad === "amenaza";
     if (!ignoreGlobal) {
+      if (BRINGS_PEOPLE.has(t.id) && (this.famine() || ctx.hooks.winterShort?.(true))) return false;
       const lf = st.lastFamily.get(t.familia);
       if (lf !== undefined && now - lf < P.enfriamientoFamilia * TICKS_PER_DAY) return false;
       if (pauses(t) && now - st.lastPause < P.minEntreCartasConPausa * TICKS_PER_DAY) return false;
@@ -298,7 +350,68 @@ export class Director {
       if (t.gravedad === "amenaza" && ctx.safetyNet) return false;
     }
     if (!cumpleTodas(t.condiciones, ctx)) return false;
-    return elegirActores(ctx, t.actores, null, null, P.enfriamientoActor * TICKS_PER_DAY) !== null;
+    if (!hayActores(ctx, t.actores, P.enfriamientoActor * TICKS_PER_DAY, this.recentActors(t))) return false;
+    // El tope anual va al final: pick() solo pasa a "Nada" el peso de las que de verdad podían salir.
+    if (!ignoreGlobal && last !== undefined && this.firedThisYear(t.id) >= MAX_PER_YEAR) {
+      this.capped = true;
+      return false;
+    }
+    return true;
+  }
+
+  /** La última llamada a candidate() la rechazó solo por el tope anual (lo lee pick). */
+  private capped = false;
+
+  /** Veces que salió la plantilla en los últimos REPEAT_WINDOW_DAYS días (según la crónica; se cuenta una vez por tick). */
+  firedThisYear(id: string): number {
+    const ctx = this.ctx;
+    if (this.yearTick !== ctx.tick || this.yearLen !== ctx.st.chronicle.length) {
+      this.yearTick = ctx.tick;
+      this.yearLen = ctx.st.chronicle.length;
+      this.yearCount.clear();
+      const since = ctx.tick - REPEAT_WINDOW_DAYS * TICKS_PER_DAY;
+      const list = ctx.st.chronicle;
+      for (let k = list.length - 1; k >= 0 && list[k].t >= since; k--) this.yearCount.set(list[k].e, (this.yearCount.get(list[k].e) ?? 0) + 1);
+    }
+    return this.yearCount.get(id) ?? 0;
+  }
+
+  /** Personas que protagonizaron esta plantilla en los últimos REPEAT_WINDOW_DAYS días (según la crónica). */
+  recentActors(t: EventoPlantilla): ReadonlySet<number> | null {
+    if (!t.actores) return null;
+    const ctx = this.ctx;
+    const since = ctx.tick - REPEAT_WINDOW_DAYS * TICKS_PER_DAY;
+    let out: Set<number> | null = null;
+    const list = ctx.st.chronicle;
+    for (let k = list.length - 1; k >= 0 && list[k].t >= since; k--) {
+      const c = list[k];
+      if (c.e !== t.id) continue;
+      for (const p of c.p) (out ??= new Set()).add(p);
+    }
+    return out;
+  }
+
+  /** ¿Hambruna? Menos de FAMINE_FOOD_DAYS raciones por colono, alguien con hambre o el invierno no alcanza. */
+  famine(): boolean {
+    const m = this.ctx.metrics;
+    return m.hungry > 0 || m.get("comida") < FAMINE_FOOD_DAYS * m.get("poblacion") || !!this.ctx.hooks.winterShort?.();
+  }
+
+  /**
+   * Opción que se elige sola (carta sin respuesta o caída de la lista): la primera, la prudente, salvo que en una
+   * hambruna gaste comida; entonces la primera visible que no gasta (o la que menos gasta). Índice visible.
+   */
+  autoOption(cardId: number): number {
+    const pend = this.ctx.st.pending.get(cardId);
+    const t = pend ? TEMPLATES.get(pend.t) : undefined;
+    if (!pend || !t?.opciones || pend.o.length === 0) return 0;
+    const cost = (k: number) => foodCost(t.opciones![pend.o[k]]?.efectos);
+    if (cost(0) === 0) return 0;
+    this.ctx.metrics.refresh();
+    if (!this.famine()) return 0;
+    let best = 0;
+    for (let k = 1; k < pend.o.length; k++) if (cost(k) < cost(best)) best = k;
+    return best;
   }
 
   /** Sortea una plantilla de esa gravedad entre las candidatas. */
@@ -306,8 +419,16 @@ export class Director {
     const cands: EventoPlantilla[] = [];
     const weights: number[] = [];
     let total = 0;
+    let resting = 0;
     for (const t of EVENTOS_ERA1) {
-      if (t.gravedad !== g || !this.candidate(t)) continue;
+      if (t.gravedad !== g) continue;
+      this.capped = false;
+      if (!this.candidate(t)) {
+        // La que ya salió MAX_PER_YEAR veces descansa, y parte de su peso (CAPPED_REST_16/16) va a "Nada": así no
+        // empuja todo su peso a las demás de la gravedad y cada clan conserva sus plantillas propias.
+        if (this.capped) resting += (Math.max(0, this.weightOf(t)) * CAPPED_REST_16) >> 4;
+        continue;
+      }
       const w = this.weightOf(t);
       if (w <= 0) continue;
       cands.push(t);
@@ -316,7 +437,7 @@ export class Director {
     }
     if (total === 0) return null;
     // "Nada" también compite: lo que es ajeno a este clan no sale solo por ser lo único posible.
-    let x = this.rng.int(total + V.pesoNada);
+    let x = this.rng.int(total + V.pesoNada + resting);
     for (let k = 0; k < cands.length; k++) if ((x -= weights[k]) < 0) return cands[k];
     return null;
   }
@@ -329,7 +450,7 @@ export class Director {
     const ctx = this.ctx;
     const st = ctx.st;
     const sim = ctx.sim;
-    if (!actors) actors = elegirActores(ctx, t.actores, this.rng, null, chained ? 0 : P.enfriamientoActor * TICKS_PER_DAY);
+    if (!actors) actors = elegirActores(ctx, t.actores, this.rng, null, chained ? 0 : P.enfriamientoActor * TICKS_PER_DAY, chained ? null : this.recentActors(t));
     if (!actors) return false;
     const now = ctx.tick;
     // "Primeras veces" (la primera figura, la primera canción): su texto propio solo la primera vez.

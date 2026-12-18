@@ -1,0 +1,102 @@
+dialogos tras importar [{"id":"dlg-summary","text":"Resumen al volver\n\nDía 6 de invierno, año 1\n\n👥 11 · 🍄 22 · 🪨 10 · ✨ 0\n\nLO ÚLTIMO\nBrunilda Piedrafría pasó la tarde contando. Ahora el relato tiene más dueños.\nSin respuesta a «Lo que se va con los viejos»: se eligió «Que lo enseñe (medio día)».\nLlegaron un garrón a la montaña. Cuidado lejos del fuego.\nPENDIENTE\n📜 Setas tras la lluvia\n📜 Amistad de pico y pala\nSeguir"}]
+estado {"date":"D6 · Inv. · A1","alive":11,"stock":{"stone":10,"ore":0,"food":22},"hungry":0,"winter":{"mouths":11,"daysToWinter":0,"winterDays":10,"food":22,"farmsNow":0,"farmsWinter":0,"atWinter":22,"need":110,"coverDays":2,"enough":false},"paused":false}
+winter label ❄2/10 pending ⚠
+Se acerca el invierno
+22
+almacén Almacén
+✕
+🍄
+Comida
+Huertos, recolección y caza
+22
+🪨
+Piedra
+Huertos (5 por casilla), hogueras (3) y herramientas (2)
+10
+✨
+Mineral
+Se guarda para lo que viene
+0
+🪵
+Combustible
+sale de excavar tierra y hongos
+48
+🟫
+Cuero
+Cada cuero abriga a un enano en invierno (2 de 11)
+2
+🦴
+Hueso
+Con 1 de piedra hace una herramienta
+2
+🪓
+Herramientas
+0 guardadas, 0 en uso: excavar y cazar rinde más
+0+0
+INVIERNO
+
+⚠ No alcanza: la comida cubrirá 2 de 10 días de invierno.
+
+Quedan 10 días de invierno. Al llegar habrá unos 22 de comida y hacen falta 110 para 11 enanos.
+
+Huertos 🌱 bajo tierra (no se hielan), caza y cocina en una hoguera 🔥.
+
+FAMILIAS
+
+Lugar para 10 (vivos 11)
+
+⚠ Crecimiento frenado: Con tan poca comida guardada, ninguna pareja busca tener hijos.
+
+CAZA
+⚠ Garrones (1)
+Nunca
+Si falta
+Siempre
+
+Toca un animal en el mapa para cazar solo ese.
+parada 0 tras 14s {"date":"D7 · Inv. · A1","alive":11,"food":12,"hungry":0,"ff":false,"paused":true,"tag":"⏩ Novedad: Una figura en la piedra","log":["Selma Vetaoscura talló otra figura; ya hay varias mirando desde los nichos.","Brunilda Piedrafría pasó la tarde contando. Ahora el relato tiene más dueños.","Sin respuesta a «Lo que se va con los viejos»: se eligió «Que lo enseñe (medio día)»."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 7 de invierno, año 1 · carta 1 de 20\n\nUna figura en la piedra\n\nEn un descanso, Selma Vetaoscura talló una pequeña figura con un resto de roca. La pasa de mano en mano y todos opinan sobre a quién se parece.\n\n¿Por qué?\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\n👤 Ver ficha de Selma Vetaoscura\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 7 de invierno, año 1 · carta 1 de 20\n\nUna figura en la piedra\n\nEn un descanso, Selma Vetaoscura talló una pequeña figura con un resto de roca. La pasa de mano en mano y todos opinan sobre a quién se parece.\n\nOcultar la causa\n\nLe sobró piedra y tuvo un rato libre; tiene mano para la artesanía.\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\n👤 Ver ficha de Selma Vetaoscura\nEntendido"}]
+parada 1 tras 1s {"date":"D7 · Inv. · A1","alive":11,"food":12,"hungry":0,"ff":true,"paused":false,"tag":"En pausa","log":["Selma Vetaoscura talló otra figura; ya hay varias mirando desde los nichos.","Brunilda Piedrafría pasó la tarde contando. Ahora el relato tiene más dueños.","Sin respuesta a «Lo que se va con los viejos»: se eligió «Que lo enseñe (medio día)»."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 10 de primavera, año 1 · carta 1 de 19\n\nUna figura en la piedra\n\nEn un descanso, Selma Vetaoscura talló una pequeña figura con un resto de roca. La pasa de mano en mano y todos opinan sobre a quién se parece.\n\n¿Por qué?\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\n👤 Ver ficha de Selma Vetaoscura\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 10 de primavera, año 1 · carta 1 de 19\n\nUna figura en la piedra\n\nEn un descanso, Selma Vetaoscura talló una pequeña figura con un resto de roca. La pasa de mano en mano y todos opinan sobre a quién se parece.\n\nOcultar la causa\n\nLe sobró piedra y tuvo un rato libre; tiene mano para la artesanía.\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\n👤 Ver ficha de Selma Vetaoscura\nEntendido"}]
+parada 2 tras 1s {"date":"D7 · Inv. · A1","alive":11,"food":11,"hungry":0,"ff":true,"paused":false,"tag":"En pausa","log":["Selma Vetaoscura talló otra figura; ya hay varias mirando desde los nichos.","Brunilda Piedrafría pasó la tarde contando. Ahora el relato tiene más dueños.","Sin respuesta a «Lo que se va con los viejos»: se eligió «Que lo enseñe (medio día)»."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 10 de primavera, año 1 · carta 1 de 18\n\nSetas tras la lluvia\n\nLlovió de noche y la ladera amaneció cubierta de setas. Hay que juntarlas antes de que se pudran.\n\n¿Por qué?\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 10 de primavera, año 1 · carta 1 de 18\n\nSetas tras la lluvia\n\nLlovió de noche y la ladera amaneció cubierta de setas. Hay que juntarlas antes de que se pudran.\n\nOcultar la causa\n\nLluvia sobre suelo húmedo en primavera.\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\nEntendido"}]
+parada 3 tras 1s {"date":"D8 · Inv. · A1","alive":11,"food":11,"hungry":0,"ff":true,"paused":false,"tag":"En pausa","log":["Selma Vetaoscura talló otra figura; ya hay varias mirando desde los nichos.","Brunilda Piedrafría pasó la tarde contando. Ahora el relato tiene más dueños.","Sin respuesta a «Lo que se va con los viejos»: se eligió «Que lo enseñe (medio día)»."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 1 de verano, año 1 · carta 1 de 17\n\nPreguntas sin fin\n\nHilda Hondo sigue a Doran Musgo a todas partes y le pide relatos de los primeros días. Doran Musgo finge fastidio, pero no para de contar.\n\n¿Por qué?\n\n🗿 Los devotos lo leen como una señal de Kegraug.\n\n👤 Ver ficha de Doran Musgo\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 1 de verano, año 1 · carta 1 de 17\n\nPreguntas sin fin\n\nHilda Hondo sigue a Doran Musgo a todas partes y le pide relatos de los primeros días. Doran Musgo finge fastidio, pero no para de contar.\n\nOcultar la causa\n\nDoran Musgo es de los mayores y Hilda Hondo, de los más jóvenes del clan.\n\n🗿 Los devotos lo leen como una señal de Kegraug.\n\n👤 Ver ficha de Doran Musgo\nEntendido"}]
+parada 4 tras 1s {"date":"D8 · Inv. · A1","alive":11,"food":1,"hungry":0,"ff":false,"paused":true,"tag":"⏸ Casi sin comida","log":["Selma Vetaoscura talló otra figura; ya hay varias mirando desde los nichos.","Brunilda Piedrafría pasó la tarde contando. Ahora el relato tiene más dueños.","Sin respuesta a «Lo que se va con los viejos»: se eligió «Que lo enseñe (medio día)»."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n● Aviso · Día 4 de verano, año 1 · carta 1 de 16\n\nUn rayo sin lluvia\n\nUna tormenta seca pasó sobre la montaña. Un rayo partió un árbol de la ladera y dejó olor a quemado. Algunos miran el cielo con desconfianza.\n\n¿Por qué?\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n● Aviso · Día 4 de verano, año 1 · carta 1 de 16\n\nUn rayo sin lluvia\n\nUna tormenta seca pasó sobre la montaña. Un rayo partió un árbol de la ladera y dejó olor a quemado. Algunos miran el cielo con desconfianza.\n\nOcultar la causa\n\nTormenta de verano: nubes cargadas y nada de lluvia.\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\nEntendido"}]
+parada 5 tras 1s {"date":"D8 · Inv. · A1","alive":11,"food":1,"hungry":0,"ff":true,"paused":false,"tag":"En pausa","log":["Selma Vetaoscura talló otra figura; ya hay varias mirando desde los nichos.","Brunilda Piedrafría pasó la tarde contando. Ahora el relato tiene más dueños.","Sin respuesta a «Lo que se va con los viejos»: se eligió «Que lo enseñe (medio día)»."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n⚠ Amenaza · Día 6 de verano, año 1 · carta 1 de 15\n\nSe acerca el invierno\n\nFaltan 25 días para el invierno. En invierno no hay hongos silvestres y los huertos de la superficie dan la mitad. Hoy hay 48 de comida para 10 enanos. Al ritmo de ahora, la comida alcanzará para 8 días de los 15 del invierno: faltan unos 70. Qué hacer: plantar un huerto 🌱 (bajo tierra no se hiela), cazar corzuelos antes de que se vayan y cocinar en una hoguera 🔥 (2 crudas dan 3 raciones).\n\n¿Por qué?\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n⚠ Amenaza · Día 6 de verano, año 1 · carta 1 de 15\n\nSe acerca el invierno\n\nFaltan 25 días para el invierno. En invierno no hay hongos silvestres y los huertos de la superficie dan la mitad. Hoy hay 48 de comida para 10 enanos. Al ritmo de ahora, la comida alcanzará para 8 días de los 15 del invierno: faltan unos 70. Qué hacer: plantar un huerto 🌱 (bajo tierra no se hiela), cazar corzuelos antes de que se vayan y cocinar en una hoguera 🔥 (2 crudas dan 3 raciones).\n\nOcultar la causa\n\nComida prevista al empezar el invierno: ~80. Para 15 días con 10 enanos hacen falta ~150.\n\nEntendido"}]
+parada 6 tras 1s {"date":"D8 · Inv. · A1","alive":11,"food":1,"hungry":0,"ff":true,"paused":false,"tag":"En pausa","log":["Selma Vetaoscura talló otra figura; ya hay varias mirando desde los nichos.","Brunilda Piedrafría pasó la tarde contando. Ahora el relato tiene más dueños.","Sin respuesta a «Lo que se va con los viejos»: se eligió «Que lo enseñe (medio día)»."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 4 de otoño, año 1 · carta 1 de 14\n\nSetas tras la lluvia\n\nLlovió de noche y la ladera amaneció cubierta de setas. Hay que juntarlas antes de que se pudran.\n\n¿Por qué?\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 4 de otoño, año 1 · carta 1 de 14\n\nSetas tras la lluvia\n\nLlovió de noche y la ladera amaneció cubierta de setas. Hay que juntarlas antes de que se pudran.\n\nOcultar la causa\n\nLluvia sobre suelo húmedo en otoño.\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\nEntendido"}]
+parada 7 tras 1s {"date":"D8 · Inv. · A1","alive":11,"food":1,"hungry":0,"ff":true,"paused":false,"tag":"En pausa","log":["Selma Vetaoscura talló otra figura; ya hay varias mirando desde los nichos.","Brunilda Piedrafría pasó la tarde contando. Ahora el relato tiene más dueños.","Sin respuesta a «Lo que se va con los viejos»: se eligió «Que lo enseñe (medio día)»."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n▲ Mala · Día 6 de otoño, año 1 · carta 1 de 13\n\nEl invierno está cerca\n\nFaltan 10 días para el invierno. En invierno no hay hongos silvestres y los huertos de la superficie dan la mitad. Hoy hay 107 de comida para 10 enanos. Al ritmo de ahora, la comida alcanzará para 8 días de los 15 del invierno: faltan unos 70. Qué hacer: plantar un huerto 🌱 (bajo tierra no se hiela), cazar corzuelos antes de que se vayan y cocinar en una hoguera 🔥 (2 crudas dan 3 raciones).\n\n¿Por qué?\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n▲ Mala · Día 6 de otoño, año 1 · carta 1 de 13\n\nEl invierno está cerca\n\nFaltan 10 días para el invierno. En invierno no hay hongos silvestres y los huertos de la superficie dan la mitad. Hoy hay 107 de comida para 10 enanos. Al ritmo de ahora, la comida alcanzará para 8 días de los 15 del invierno: faltan unos 70. Qué hacer: plantar un huerto 🌱 (bajo tierra no se hiela), cazar corzuelos antes de que se vayan y cocinar en una hoguera 🔥 (2 crudas dan 3 raciones).\n\nOcultar la causa\n\nComida prevista al empezar el invierno: ~80. Para 15 días con 10 enanos hacen falta ~150.\n\nEntendido"}]
+parada 8 tras 1s {"date":"D8 · Inv. · A1","alive":11,"food":1,"hungry":0,"ff":true,"paused":false,"tag":"En pausa","log":["Selma Vetaoscura talló otra figura; ya hay varias mirando desde los nichos.","Brunilda Piedrafría pasó la tarde contando. Ahora el relato tiene más dueños.","Sin respuesta a «Lo que se va con los viejos»: se eligió «Que lo enseñe (medio día)»."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 6 de otoño, año 1 · carta 1 de 12\n\nUna figura en la piedra\n\nEn un descanso, Selma Vetaoscura talló una pequeña figura con un resto de roca. La pasa de mano en mano y todos opinan sobre a quién se parece.\n\n¿Por qué?\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\n👤 Ver ficha de Selma Vetaoscura\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 6 de otoño, año 1 · carta 1 de 12\n\nUna figura en la piedra\n\nEn un descanso, Selma Vetaoscura talló una pequeña figura con un resto de roca. La pasa de mano en mano y todos opinan sobre a quién se parece.\n\nOcultar la causa\n\nLe sobró piedra y tuvo un rato libre; tiene mano para la artesanía.\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\n👤 Ver ficha de Selma Vetaoscura\nEntendido"}]
+parada 9 tras 1s {"date":"D8 · Inv. · A1","alive":11,"food":1,"hungry":0,"ff":true,"paused":false,"tag":"En pausa","log":["Selma Vetaoscura talló otra figura; ya hay varias mirando desde los nichos.","Brunilda Piedrafría pasó la tarde contando. Ahora el relato tiene más dueños.","Sin respuesta a «Lo que se va con los viejos»: se eligió «Que lo enseñe (medio día)»."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 7 de otoño, año 1 · carta 1 de 11\n\nCuentos junto al fuego\n\nCon la panza llena, Tórvalo Hondo contó cómo era la vieja casa del clan. Nadie se fue a dormir hasta que se apagó la última brasa.\n\n¿Por qué?\n\n🗿 Los devotos lo leen como una señal de Vurern.\n\n👤 Ver ficha de Tórvalo Hondo\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 7 de otoño, año 1 · carta 1 de 11\n\nCuentos junto al fuego\n\nCon la panza llena, Tórvalo Hondo contó cómo era la vieja casa del clan. Nadie se fue a dormir hasta que se apagó la última brasa.\n\nOcultar la causa\n\nHubo comida de sobra y una noche tranquila.\n\n🗿 Los devotos lo leen como una señal de Vurern.\n\n👤 Ver ficha de Tórvalo Hondo\nEntendido"}]
+parada 10 tras 1s {"date":"D8 · Inv. · A1","alive":11,"food":1,"hungry":0,"ff":true,"paused":false,"tag":"En pausa","log":["Selma Vetaoscura talló otra figura; ya hay varias mirando desde los nichos.","Brunilda Piedrafría pasó la tarde contando. Ahora el relato tiene más dueños.","Sin respuesta a «Lo que se va con los viejos»: se eligió «Que lo enseñe (medio día)»."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 8 de otoño, año 1 · carta 1 de 10\n\nUn otoño generoso\n\nLos arbustos de la ladera se doblan de frutos. Si alguien los junta ahora, el invierno será menos largo.\n\n¿Por qué?\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 8 de otoño, año 1 · carta 1 de 10\n\nUn otoño generoso\n\nLos arbustos de la ladera se doblan de frutos. Si alguien los junta ahora, el invierno será menos largo.\n\nOcultar la causa\n\nFue un verano templado y llovió lo justo.\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\nEntendido"}]
+parada 11 tras 1s {"date":"D8 · Inv. · A1","alive":11,"food":1,"hungry":0,"ff":true,"paused":false,"tag":"En pausa","log":["La colonia mira hacia abajo.","Sin respuesta a «El consejo del fuego»: se eligió «Cavar más hondo».","Selma Vetaoscura talló otra figura; ya hay varias mirando desde los nichos."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 10 de otoño, año 1 · carta 1 de 8\n\nPájaros de paso\n\nUna bandada enorme se posó a descansar en la ladera. Con piedras y redes de raíces, la colonia juntó 6 raciones antes de que levantaran vuelo.\n\n¿Por qué?\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 10 de otoño, año 1 · carta 1 de 8\n\nPájaros de paso\n\nUna bandada enorme se posó a descansar en la ladera. Con piedras y redes de raíces, la colonia juntó 6 raciones antes de que levantaran vuelo.\n\nOcultar la causa\n\nEs tiempo de migración y la ladera queda en su camino.\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\nEntendido"}]
+parada 12 tras 1s {"date":"D8 · Inv. · A1","alive":11,"food":0,"hungry":0,"ff":true,"paused":false,"tag":"En pausa","log":["Encargo cumplido: Que sanen.","La colonia mira hacia abajo.","Sin respuesta a «El consejo del fuego»: se eligió «Cavar más hondo»."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 12 de otoño, año 1 · carta 1 de 7\n\nSetas tras la lluvia\n\nLlovió de noche y la ladera amaneció cubierta de setas. Hay que juntarlas antes de que se pudran.\n\n¿Por qué?\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 12 de otoño, año 1 · carta 1 de 7\n\nSetas tras la lluvia\n\nLlovió de noche y la ladera amaneció cubierta de setas. Hay que juntarlas antes de que se pudran.\n\nOcultar la causa\n\nLluvia sobre suelo húmedo en otoño.\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\nEntendido"}]
+parada 13 tras 1s {"date":"D9 · Inv. · A1","alive":11,"food":0,"hungry":0,"ff":true,"paused":false,"tag":"En pausa","log":["Encargo cumplido: Que sanen.","La colonia mira hacia abajo.","Sin respuesta a «El consejo del fuego»: se eligió «Cavar más hondo»."]}
+  diálogo: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 14 de otoño, año 1 · carta 1 de 6\n\nUna figura en la piedra\n\nEn un descanso, Selma Vetaoscura talló una pequeña figura con un resto de roca. La pasa de mano en mano y todos opinan sobre a quién se parece.\n\n¿Por qué?\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\n👤 Ver ficha de Selma Vetaoscura\nEntendido"}]
+  ¿Por qué?: [{"id":"dlg-card","text":"✕\n\n✦ Buena · Día 14 de otoño, año 1 · carta 1 de 6\n\nUna figura en la piedra\n\nEn un descanso, Selma Vetaoscura talló una pequeña figura con un resto de roca. La pasa de mano en mano y todos opinan sobre a quién se parece.\n\nOcultar la causa\n\nLe sobró piedra y tuvo un rato libre; tiene mano para la artesanía.\n\n🗿 Los devotos lo leen como una señal de Valvaul.\n\n👤 Ver ficha de Selma Vetaoscura\nEntendido"}]
+pendientes 🍽
+Casi sin comida: planta huertos
+6
+errores []

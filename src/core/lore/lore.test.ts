@@ -343,6 +343,34 @@ describe("relatos repetidos y creyentes iniciales (hallazgos de la interfaz)", (
     for (const s of derr) expect(s.x).not.toMatch(/quedó bajo|murió/);
   });
 
+  it("los sueños de una misma persona no llenan la tradición (REV3-02): 2 por soñador y 4 en total", () => {
+    const { sim, lore } = colony(5);
+    const ctx = eventsOf(sim)!.ctx;
+    const rng = new Rng(4);
+    for (let k = 0; k < 30; k++) {
+      sim.tick += 20 * TICKS_PER_DAY;
+      ctx.metrics.refresh(true);
+      // Casi siempre sueña la persona 1; a veces, otras.
+      const who = k % 5 === 4 ? (k % 7) + 2 : 1;
+      applyEffect(ctx, { tipo: "mito", a: "a" }, { actors: [who, -1, -1], vars: { _esp: "0" }, rng });
+    }
+    const dreams = lore.st.stories.filter((s) => s.e === "mito");
+    expect(dreams.filter((s) => s.p[0] === 1).length).toBeLessThanOrEqual(2);
+    expect(dreams.length).toBeLessThanOrEqual(4);
+    const titles = lore.st.stories.map((s) => s.ti);
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it("las muertes no llenan la tradición: como mucho 5 relatos de muerte vivos", () => {
+    const { sim, lore } = colony(5, 10);
+    const ev = eventsOf(sim)!;
+    for (let k = 0; k < 9; k++) {
+      ev.state.deaths.set(k, sim.tick);
+      days(sim, 1);
+    }
+    expect(lore.st.stories.filter((s) => s.e === "muerte").length).toBeLessThanOrEqual(5);
+  });
+
   it("un clan con fe neutra o alta empieza con algunos creyentes", () => {
     let withBelievers = 0;
     let neutral = 0;

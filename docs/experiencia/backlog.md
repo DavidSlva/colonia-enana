@@ -418,3 +418,137 @@ La simulación está hecha (`src/core/people/life.ts` y la sección "Vida" de `p
 - Vista simple de linaje (padres → persona → hijos, sin árbol completo) desde `lineage(id)`, para la crónica de la fase 6.
 - **CA:** desde un fundador se llega a un tataranieto en ≤ 4 toques.
 - 🟡 **En parte (2026-12-18).** La pestaña Familia ya navega padres ↔ hijos con un toque cada uno (de un fundador a un tataranieto en 4 toques), pero solo para quien tiene colono detallado (N0); falta la vista de linaje en la crónica para difuntos lejanos y N1.
+
+## Auditoría fase 3
+
+Origen: `docs/revisiones/fase-3-auditoria.md` (2026-12-18). El número entre paréntesis es la fila de la tabla. No hubo P0.
+
+### AUD3-01 · Cerrar las cartas informativas · P1 · S (#1)
+- Orden `dismiss_card` en el núcleo (registrada) para quitar de `sim.cards` una carta sin opciones; el cliente la manda al cerrar una carta leída. Las cartas sin opciones con más de 2 días se quitan solas. Al llenarse el tope de 20, se descartan primero las informativas.
+- **CA:** tras leer todas las cartas, Pendientes no muestra ninguna carta sin opciones (prueba como `pendientes.ts`, 240 días y 3 semillas). El contador de cartas baja al cerrarlas. Al volver a abrir la app, las cartas leídas no vuelven como "sin leer".
+- ✅ **Hecho (2026-12-18).** Orden nueva `read_card` (en `Sim.apply`, queda en el registro): marca `read` en la carta informativa, que se guarda con la partida (va en el JSON de cartas y en la huella). Una informativa leída se va sola a los 2 días; una sin leer, a los 4 (REV3-05). Al pasar el tope de 20 se descartan primero las leídas, luego las informativas sin leer y solo al final una con opciones. La pantalla manda `read_card` al mostrar la carta; Pendientes no muestra ninguna informativa leída, sea roja o ámbar (`pending.ts`, `cardRead`); el número del botón 📜 cuenta solo lo que pide algo (`unreadCardCount`) y se oculta en 0; las leídas siguen en la pila para releerlas. Pruebas: `src/core/cartas.test.ts` (240 días × semillas 11, 2026 y 7 leyendo cada día: ninguna informativa queda en Pendientes y nunca se llega al tope) y `pending-hints.test.ts`. Comprobado con Playwright (Pixel 7): se importan 4 cartas, se leen, el contador baja 5→4→3→2→1 y tras el autoguardado y recargar la página siguen leídas.
+
+### AUD3-02 · Combustible que alcance para la hoguera · P1 · S (#2)
+- Recolectar un hongo silvestre da 1 de combustible (los tallos), igual que excavarlo; cosechar un huerto da algo cada N pasadas. Si no alcanza, agregar "ramas secas" en la superficie.
+- **CA:** con `testing/estrategia.ts`, la hoguera está encendida al menos el 80 % del tiempo durante 2 años en las semillas 11, 2026 y 7. "Las hogueras se apagan" no queda fijo en Pendientes.
+- ✅ **Hecho (2026-12-18).** Trabajo nuevo `JOB_FUEL` "Juntar tallos secos" (agricultura, parado sobre un huerto, 60 ticks, +3 de combustible, el huerto queda): el fuego lo crea cuando el combustible guardado y en camino no llega a 3 días por hoguera, sobre el huerto más cercano a una hoguera, hasta 1 por hoguera (máx. 2). Además, recolectar hongos silvestres da sus tallos (+1, como excavarlos). La carta del invierno solo aconseja cocinar si hay hoguera con combustible o huertos para tallos; si no hay hoguera y alcanza la piedra, aconseja armarla. Medido con `testing/estrategia.ts` en 240 días: encendida el 100 % del tiempo y del invierno en las semillas 11, 2026 y 7 (antes 24–31 %). Prueba: `systems/combustible.test.ts` (≥ 80 % en 2 años y en invierno, 3 semillas). Ver la decisión "Combustible que alcance".
+
+### AUD3-03 · Validar el bloque "piedra" antes de instalar · P2 · S (#3)
+- `parseStoneBlob` en la validación previa de `registerSystems`.
+- **CA:** en `save.test.ts`, un bloque "piedra" dañado da `LoadError` con "El archivo está dañado o incompleto.".
+- ✅ **Hecho (2026-12-18).** `registerSystems` valida "piedra" (`StoneAge.deserialize`) junto a los demás antes de instalar nada; el error sale por `friendlyLoadError`. `save.test.ts`: "piedra" dañado o truncado da `DAMAGED_SAVE` y no instala sistemas; el bucle de bloques dañados cubre también "piedra" y "tradicion".
+
+### AUD3-04 · `stateHash` con todos los bloques · P2 · S (#4)
+- Recorrer `sim.saveHooks` ordenado por nombre, en vez de usar una lista fija.
+- **CA:** una prueba registra un hook nuevo y la huella cambia.
+- ✅ **Hecho (2026-12-18).** `stateHash` recorre `sim.saveHooks` ordenado por nombre (salvo "personas", que entra por `serialize`). Pruebas en `determinism.test.ts`: un hook nuevo cambia la huella sin tocar `hash.ts`, y cambiar el contenido de cualquier bloque registrado cambia la huella.
+
+### AUD3-05 · Director, métricas y nombres a la escala meta · P2 · M (#5)
+- Actores y censo solo entre los N0, censo incremental o diario y muestreo acotado de candidatos. Un `Set` de nombres en la `Sim` para `founderName`.
+- **CA:** con 500 N0 y 10 000 N1 reales, ningún tick pasa de 10 ms en el servidor, y crear 10 000 colonos tarda menos de 1 s.
+- ✅ **Hecho (2026-12-18).** Listas por nivel en `Agents`, censo y actores solo de N0 (`hayActores` corta al primer candidato), `NameIndex` para nombres, vida y N1 por tajadas, menos basura. Servidor, 500 N0 + 10 000 N1, 2 días: máximo 2,7–8,3 ms según el ruido (antes 50,7 ms), media 0,21–0,25 ms; crear 10 000 colonos 0,13 s (antes 8,7 s). Ver `decisiones.md`, «Escala real».
+
+### AUD3-06 · Bench con N1 reales y un día completo · P2 · S (#6)
+- La meta de `bench.html` usa `Tier.Simple` de la simulación (no `N1World`). Calentar 1 día y medir al menos 1 día. Pedir a David la medición en el teléfono.
+- **CA:** el resumen del bench incluye pasadas del director, de la tradición y de la vida, y queda anotado en `decisiones.md` con el resultado del teléfono.
+- ✅ **Hecho (2026-12-18)**, salvo la medición en el teléfono. `bench.html` arma la colonia real con todos los sistemas y N1 de la simulación, calienta 1 día y mide 2; reporta media, p95, p99, máximo, ticks de más de 8 ms y costo por sistema (director, tradición y vida incluidos). Falta que David lo corra y anotar el resultado.
+
+### AUD3-07 · Qué hace un N1 en la era 1 · P2 · M (#7)
+- Registrar la decisión ("en reposo", contados en el HUD) o implementar el movimiento grueso. Mientras tanto, la foto no dibuja a los N1 quietos.
+- **CA:** `decisiones.md` y el código dicen lo mismo sobre N1; una colonia con más de 500 no muestra enanos inmóviles.
+- ✅ **Hecho (2026-12-18).** La cuadrilla N1 (`src/core/systems/n1.ts`): pasean cerca de su frente, trabajan en grupo los trabajos libres del tablero, recolectan comida y suben a N0 cuando importan. Decisión en `decisiones.md`, «N1 real y barato».
+
+### AUD3-08 · Quitar los respaldos del worker (resto de AUD2-12) · P2 · S (#8)
+- Borrar el `sys` opcional, `fallbackPrio`, `ACTIVITY_LABEL`, `minimalCard` y los `try/catch` vacíos.
+- **CA:** `worker.ts` importa directamente de los sistemas. `npm test` y `npm run build` en verde.
+- ✅ **Hecho (2026-12-18).** `worker.ts` importa `registerSystems`, `prioritiesOf`, `isDrafted` y `currentTaskLabel` directamente; se borraron `sys`, `fallbackPrio`, `ACTIVITY_LABEL`, `minimalCard` y todos los `try/catch` vacíos (personas, etapa, edad, crisis, invierno, crecimiento, relatos, creencia y creyentes). Las comprobaciones de módulo usan `instanceof People`.
+
+### AUD3-09 · Reemplazar `restoreSimAdapter` (AUD2-13) · P2 · M (#9)
+- **CA:** cargar no genera ningún mapa. `save.test.ts` en verde.
+- ✅ **Hecho (2026-12-18).** `new Sim({ restore })` adopta el mapa, los colonos, los nombres, el azar y la reserva sin generar nada; `Agents.rebuildFreeList()` rehace las ranuras libres. `restoreSimAdapter` y su comentario ADAPTADOR se borraron; `SimRestoreData` vive en `sim.ts`.
+
+### AUD3-10 · Una sola copia de cada regla · P2 · S (#10)
+- El worker usa del núcleo la regla de caza con hambre, el enum `Beast`, las marcas que nadie alcanza y el conteo de N0. Un solo `esc`.
+- **CA:** la búsqueda de `function livingDetailed`, `huntHungry`, `BEAST_FLEE` y `const esc` da una sola definición de cada una.
+- ✅ **Hecho (2026-12-18).** Una sola copia: `foodLowForHunt` (stoneage.ts) para la caza y la marca de presa del worker; `Beast` exportado desde `systems` (el worker ya no copia el enum); `ReachWatch.unreachable(minTicks)` + `unreachableLevels(sim, minTicks)` reemplazan `accessOf`/`unreachableList` del worker (guarda una casilla de muestra por nivel); `Agents.livingDetailed()` reemplaza las dos `livingDetailed` (forage y stoneage); un solo `esc` en `colony-ui.ts` (people-ui y main lo importan). Queda: el conteo de N0 de `people.ts` (`:1569`, `:1727`, `:1750`), no tocado porque otro agente trabaja ahí en la escala de N1; cuando termine, que use `ag.livingDetailed()`.
+
+### AUD3-11 · Presión de comida después del primer año · P2 · M (#11)
+- Decidir e implementar una merma simple de la comida guardada (menos con una despensa cavada), registrar la decisión y medir el siglo.
+- **CA:** en `npm run test:lento`, la comida a los 10 años no pasa de 60 días por enano y la población sigue creciendo.
+
+### AUD3-12 · `SimEvent` de caza, herida e incendio · P2 · S (#12)
+- Emitirlos en `stoneage.ts` y quitar las deducciones equivalentes de `feel/snapshot-events.ts`.
+- **CA:** la herida suena y se ve en la casilla donde ocurrió.
+
+### AUD3-13 · `CLAUDE.md` al día · P2 · S (#15)
+- Estructura con `people`, `events`, `lore`, `testing`, `content`, `art`, `audio` y `feel`; `npm run test:lento`; la regla de `saveHooks` y `stateHash`.
+- **CA:** cada carpeta de `src/` aparece en la sección Estructura.
+
+### AUD3-14 · Limpieza menor (P3) · S (#13, #14, #16, #17, #18, #19, #20, #21)
+- `commandLog` acotado o fuera del guardado (#13). Validar `z` y las coordenadas en `designate` y `farm` antes de registrar la orden (#14). Marcar en `decisiones.md` los pendientes resueltos, corregir 48 → 49 plantillas y aclarar la escala en `diseno.md` (#16). Cabeceras de `systems/index.ts` y `events/index.ts` (#17). Borrar `directorView` y las variables sin uso, y activar `noUnusedLocals` (#18). Textos propios en lugar de "Durmió en el suelo", "Vio un cadáver", "Estuvo en un lugar hermoso", "Se desahogó" y "Polvo y Ceniza" (#19). Órdenes de la fase 3 en `determinism.test.ts` (#20). Lugar libre del director igual al cupo de la ficha (#21).
+- **CA:** `npx tsc --noEmit --noUnusedLocals` sin avisos; `fuzz.ts` sin excepciones con `z` fuera del mapa; la prueba de determinismo usa `hearth`, `hunt_species` y `choose`.
+
+## Revisión fase 3
+
+Tareas de `docs/revisiones/fase-3-jugabilidad.md` (revisión de jugabilidad del 2026-12-18, commit `07d4795`). Las P0 bloquean el cierre de la fase 3.
+- 🟡 **En parte (2026-12-18).** Hecho: #14 (`Sim.apply` descarta `designate`/`farm` con `z` fuera de `0..d-1` o coordenadas no enteras antes de registrarlas; `designate` también se protege; prueba en `cartas.test.ts`), #16 (pendientes resueltos marcados con ✅ en `decisiones.md`, 48 → 49 plantillas, nota de escala en `diseno.md`), #18 (`directorView` borrada; `cb` y `plane` quitadas; 66 `export` sin uso fuera de su archivo quitados, sin tocar `director.ts`, `people.ts`, `names.ts` ni `src/bench`; `noUnusedLocals` activado en `tsconfig.json`), #19 en parte (pensamientos con voz propia: "Durmió sobre la piedra pelada", "Pasó junto a un muerto sin sepultura", "No se saca de la cabeza al muerto", "Soltó lo que llevaba adentro", "Una sala digna de los ancestros", "Le pesa vivir entre escombros"; renombrar la dureza "Polvo y Ceniza" en `src/content/director.ts` **hecho el 2026-12-18: "Montaña Hambrienta"**, que no toqué porque otro agente trabaja en `src/content`; propuesta: "Montaña Hambrienta", manteniendo el id `polvo_y_ceniza` por las partidas guardadas, y actualizar `jugabilidad.md`), #20 (`determinism.test.ts` usa `hearth`, `hunt`, `hunt_species`, `discard_goal`, `choose` y `read_card`, comprueba que se aplicaron, que cambian la huella y que el registro las repite), #21 (la métrica cuenta las hogueras como lugar abierto, igual que `growthStatus`: `lugar_libre + población` = cupo; prueba en `cartas.test.ts`). Falta: #13 (`commandLog` sin tope) y #17 (cabeceras).
+
+### REV3-01 · El arrebato solo sale si se puede cumplir · P0 · S
+- `arrebato_inicio` y `arrebato_vision` (`src/content/events-era1.ts`) piden `mineral >= 3`, pero "Darle el mineral" pide 6. Con 3 a 5 de mineral, la carta solo ofrece "No hay mineral para eso" y la cadena termina en `arrebato_fracaso` (crisis y −15 de ánimo). Hay que subir la condición a `mineral >= 6` y agregar un enfriamiento **por persona** (por ejemplo, 2 años sin otro arrebato para quien fracasó) para que el mismo artesano no fracase una vez y otra.
+- **CA:** con `testing/estrategia.ts`, 100 años en las semillas 777, 2026 y 42: nadie pierde "la obra de su vida" más de 2 veces, y ninguna carta de arrebato aparece con una sola opción. (Hoy: Tilda Pedernal 82 veces, Tormo Vetaoscura 66 y Coldo Guijarro 63.)
+- ✅ **Hecho (2026-12-18).** La condición y la opción piden lo mismo (≥ 4 de mineral, "Darle el mineral (−4 mineral)"). Con 6, la carta casi no salía y `variedad.test.ts` llegaba a 0,626. Filtro `arrebato: true` (`arrebatoPosible`, `conditions.ts`): nadie con artefacto, nadie con 2 obras perdidas y nadie antes de 120 días desde la última pérdida. Otras 4 plantillas tenían una sola opción posible y ahora tienen una salida gratis (filtración, ofrenda pedida, enojo del espíritu, primer altar). Prueba de contenido en `content.test.ts` (≥ 2 opciones garantizadas por las condiciones). Medido en `revision3.slow.test.ts` (777, 42 y 3; 100 años): ninguna carta de arrebato con menos de 2 opciones; obras perdidas por persona, máximo 0.
+
+### REV3-02 · Los sueños respetan el tope de relatos repetidos · P0 · S
+- El efecto `mito` de `src/core/lore/index.ts` (los sueños de "Un sueño con dueño") llama directo a `addStory`, sin el tope `MAX_SAME_EVENT` ni `uniqueTitle`. Hay que pasarlo por el mismo camino que los demás hechos: como mucho 2 relatos vivos de sueños de la misma persona; el siguiente se funde con el último. Además, la plantilla no debería elegir al mismo soñador si ya tiene un relato vivo.
+- **CA:** 100 años en las semillas 3, 42, 777 y 2026: ningún título (sin el paréntesis del año) se repite más de 2 veces entre los relatos vivos. (Hoy: "Lo que soñó Gaspar Roblehondo" 27 de 40 y "Lo que soñó Nardo Guijarro" 22 de 40.)
+- ✅ **Hecho (2026-12-18).** El efecto `mito` funde el sueño en el último del mismo soñador si ya tiene 2, usa `uniqueTitle` y un tope de 3 sueños en total. Además, como mucho 3 relatos de muerte y 3 relatos vivos por protagonista principal. Medido (100 años, 777, 42 y 3, cada década): ninguna plantilla ni protagonista pasa de 3 relatos vivos (de 15 a 28 relatos; tope ≤ 15 % o 3). Pruebas: `lore.test.ts` y `revision3.slow.test.ts`.
+
+### REV3-03 · Muertes en la Crónica y lápida del difunto · P1 · M
+- La Crónica arma los nacimientos en el worker (`birthEntries` en `src/client/worker.ts`), pero no las muertes. Hay que agregar `deathEntries` con "🪦 Murió X, de <causa>, a los N años. Lo lloran …" desde `deathTick`/`deathCause` de People. En la pestaña Familia (`src/client/lore-ui.ts`, `kinLink`), un difunto se abre en una **ficha de lápida**: nombre, fechas, causa, padres, hijos y relatos que lo nombran. La lista de colonos conserva "Muertos (N)" después del entierro, con un toque hacia la lápida.
+- **CA:** en la partida armada del año 30 (semilla 11), Menú › Crónica muestra la muerte de Hilda Martillo (año 5) con su causa, y desde Familia de un nieto se llega a su lápida en 2 toques o menos.
+- ✅ **Hecho (2026-12-18).** Registro de difuntos (`src/client/graves.ts`, consultas `graves` y `grave`). "Difuntos (N)" al final de la lista de colonos. Lápida (`grave-ui.ts`) con causa, "¿Por qué?", familia y relatos. En Familia, el pariente con † abre su lápida. Crónica con "🪦 Murió …" y un botón "Lápida". "Ver ficha" en una carta de muerte abre la lápida si ya se enterró. Comprobado con Playwright (Pixel 7) en una partida de la semilla 42 al año 45: "Difuntos (6)", la lápida desde la lista, desde Familia de un vivo (2 toques), desde la pareja muerta y desde la Crónica; "Ver ficha" de "Murió Erza Vetaoscura" ya enterrada; sin errores, botones ≥ 44 px, texto ≥ 12 px y sin desborde.
+
+### REV3-04 · "¿Por qué?" de una muerte con la cadena de causas · P1 · S
+- Hoy dice "Murió de hambre." en la carta y en "¿Por qué?". `kill` (`src/core/systems/needs.ts`) debe armar la causa con datos: para el hambre, "La comida se acabó el día N de invierno; había X huertos y ninguno bajo tierra"; para la vejez, la edad y la esperanza de vida. Con más de 40 vivos (`CARD_POP_LIMIT`, `src/core/people/life.ts`), las muertes por vejez de la estación se juntan en una sola carta neutra.
+- **CA:** la carta de muerte por hambre de la semilla 3 sin órdenes nombra el día en que se acabó la comida y qué faltó. En una colonia de 60, una estación con 2 muertes por vejez deja 1 carta con los 2 nombres.
+- ✅ **Hecho (2026-12-18).** `kill` arma el porqué y lo guarda (`deathWhy`; lo muestran la carta, la ficha, la lápida y la Crónica). Hambre: días sin comer, fecha de la última comida, huertos y "un huerto bajo tierra da comida todo el año". Vejez: edad y esperanza de vida. Heridas: origen y lo que faltó. Con más de 40 vivos, la vejez no tiene carta, pero queda en la Crónica y en la lápida (no se juntan en una carta por estación). Prueba en `heridas.test.ts`.
+
+### REV3-05 · Cartas pendientes: la más nueva primero y sin datos vencidos · P1 · S
+- Al volver o con ⏩, las cartas se abren de la más vieja a la más nueva, aunque tengan datos que ya no valen ("con la panza llena" durante una hambruna; "Hoy hay 107 de comida" con 1). En `src/main.ts`, abrir primero las amenazas y las muertes, después las más nuevas. Las cartas de pronóstico ("Se acerca el invierno", "El invierno está cerca", `src/core/systems/seasons.ts`) se reemplazan con la nueva o se quitan al empezar el invierno. Se complementa con AUD3-01.
+- **CA:** importar `nada-3` en el día 50 y usar ⏩: la primera carta que se abre es la de comida o la de invierno vigente; ninguna carta abierta durante la hambruna habla de comida de sobra.
+- ✅ **Hecho (2026-12-18).** La pila de cartas se ordena (`orderCards` en `pending.ts`): amenazas, muertes, cartas con opciones e informativas sin leer, **la más nueva primero** en cada grupo; las leídas al final. La carta a la vista no se mueve aunque llegue otra. Una carta de más de un día dice "de ayer" o "de hace N días" junto a la fecha. Las informativas sin leer caducan a los 4 días (leídas, a los 2). Los pronósticos del invierno (`source: "pronostico_invierno"`) se reemplazan entre sí y se quitan el primer día del invierno. Tras "Entendido", sigue con la próxima solo si pide algo. El resumen al volver solo nombra cartas sin leer o con opciones. Comprobado con Playwright: con 4 cartas importadas se abre primero "¡Derrumbe!" (la más nueva y amenaza), después la muerte, después "Helada negra"; "Cuentos junto al fuego" (la más vieja) sale última con "de ayer".
+
+### REV3-06 · El hambre no mata a todos en el mismo tick · P1 · S
+- Sin comida, los 10 de la semilla 3 mueren en el tick 66 409, y los 10 de la semilla 42 en el año 0,90. La resistencia al hambre debe variar por persona: edad, rasgos y una semilla por persona en `src/core/systems/needs.ts`. Así las muertes se reparten en 2 o 3 días, y la primera es el último aviso real.
+- **CA:** semillas 3 y 42 sin órdenes: entre la primera y la última muerte de hambre pasan al menos 2 días de juego, y la primera pausa el juego.
+- ✅ **Hecho (2026-12-18).** Los adultos se debilitan cada 2 a 4 pasadas según un hash de su id y de la semilla. Los niños y los ancianos, cada 2. Prueba `heridas.test.ts` (semillas 3 y 42 sin comida): al menos 2 días entre la primera y la última muerte, y la primera carta es mala, así que pausa.
+
+### REV3-07 · Una tercera causa de muerte que se entienda · P1 · M
+- En 5 semillas × 100 años, las 86 muertes son todas de vejez. Los 1170 derrumbes, los garrones y el frío nunca matan (`injure` en `src/core/events/effects.ts`; `kill` solo se llama con "hambre" y "vejez"). Hay que terminar EXP-17: una herida grave sin descanso (o un segundo derrumbe en la misma sala sin columnas) puede matar fuera de la red de seguridad, con aviso en la ficha ("Herida grave: necesita reposo") y una carta que nombre la causa evitable ("La sala grande no tenía columnas"). Registrar la decisión en `docs/decisiones.md`.
+- **CA:** con `testing/estrategia.ts` (que no deja columnas), en 3 semillas × 100 años hay al menos una muerte que no es de vejez, y su carta dice qué la habría evitado. Con columnas, ninguna muerte por derrumbe.
+- ✅ **Hecho (2026-12-18).** `src/core/events/heridas.ts`: una herida grave puede complicarse con fiebre (aviso con carta y en la ficha, qué ayuda) y matar 2 días después, menos con hoguera o curandero. Un anciano a la intemperie en invierno recibe la carta "se está helando" y muere de frío al segundo día, como mucho uno por día. Respeta la red de seguridad y Refugio. Medido (777, 42 y 3; 100 años): vejez 42 y heridas 14 en la última corrida (entre 38–46 y 9–14 en 4 corridas); sin extinciones y con porqué en cada muerte. Decisión en `decisiones.md`.
+
+### REV3-08 · Menos repetición de cartas sociales · P2 · S
+- Por siglo, "La voz de los viejos" sale entre 460 y 631 veces, "Amistad de pico y pala" entre 517 y 606, y "Una figura en la piedra" hasta 500. Subir el enfriamiento de esas plantillas en `src/content/events-era1.ts` y `src/content/director.ts`, o que a partir de la tercera vez solo dejen una línea en el registro, sin carta.
+- **CA:** ninguna plantilla supera 2 cartas por año de juego en las semillas 11, 2026 y 777.
+- ✅ **Hecho (2026-12-18).** Tope de 2 por plantilla en 60 días y nadie repite protagonista de una plantilla en ese lapso (`director.ts`). En 20 años de las semillas 11, 2026 y 777, ninguna carta de sorteo supera 2 por año (solo la línea "relato perdido" y el derrumbe encadenado). Prueba en `events/repeticion.test.ts`.
+
+### REV3-09 · La respuesta automática no gasta comida en una hambruna · P2 · S
+- "Sin respuesta a «Algo para Valvaul»: se eligió «Dejar la ofrenda (−3 comida)»" con la comida en 0. Con comida para menos de 3 días, la opción automática (`src/core/events/director.ts`) debe ser la que no cuesta comida. Además, "Pasos en la ladera" ("la colonia tiene comida de sobra") no debe salir si el pronóstico de invierno no alcanza (`src/core/events/conditions.ts`).
+- **CA:** semilla 3 sin órdenes: ninguna respuesta automática resta comida desde que aparece "Se acerca el invierno" con déficit, y no llegan migrantes en ese otoño.
+- ✅ **Hecho (2026-12-18).** En hambruna (menos de 3 raciones por colono, hambre o pronóstico de invierno con déficit) la respuesta automática elige la opción que menos comida cuesta (recibir a alguien cuenta 15 por boca) y no salen cartas que traen gente. Semilla 3 sin órdenes: ninguna automática gasta comida después del pronóstico y nadie llega ese otoño.
+
+### REV3-10 · Escalera de dos niveles y piedra del primer huerto · P2 · S
+- Si se marca la escalera solo en la superficie y la sala abajo, "Nadie llega al nivel −1" dura días y la pista dice "Hace falta una escalera" aunque ya se ve una. Al tocar 🪜 en la superficie, agregar la marca de escalera en el nivel −1 de la misma casilla, o decir "Marca también la escalera de abajo" (`src/main.ts`, `src/content/hints.ts`). El huerto que deja la piedra en 0 debe avisar: "Quedan 0 🪨: excava roca para tener más".
+- **CA:** partida nueva en 384×832: escalera en la superficie y sala en −1, sin más órdenes; la sala empieza a cavarse en menos de 1 día de juego, o el aviso dice exactamente qué falta.
+- 🟡 **En parte (2026-12-18).** Escalera: al marcarla en un nivel sin escalera encima, también se marca la casilla de abajo si es roca que se puede cavar (`designate`, `sim.ts`; prueba en `heridas.test.ts`). Falta el aviso de piedra en 0 del primer huerto.
+
+### REV3-11 · Textos y pistas sueltos · P2 · S
+- "Llegaron un garrón a la montaña" → "Llegó un garrón…" (`src/core/systems/stoneage.ts:653`). Las pistas de principiante ("Esta es tu colonia…", "Con ▲ y ▼ cambias de nivel") no deben salir en una partida importada con más de un año (`src/client/hints.ts`, `setGame`). Todas las cartas de muerte deben tener "Ver ficha", aunque el cuerpo ya no esté (`src/main.ts`).
+- **CA:** importar la partida del año 30: no aparece ninguna pista de primeros pasos; las 11 cartas de la hambruna de la semilla 3 tienen "Ver ficha".
+- 🟡 **En parte (2026-12-18).** "Llegó un garrón a la montaña" (singular y plural). Las pistas de primeros pasos (momentos de inicio, primer nivel, primera carta, ficha, etc., y las de métricas como cómo excavar o acelerar) no salen en una partida que se abre con más de un año (`HintEngine.setGame(seed, tick)`); las de problemas concretos sí (prueba en `pending-hints.test.ts`). **"Ver ficha" en cartas de muerte de enterrados: hecho el 2026-12-18 (abre la lápida, REV3-03).** Antes: en el núcleo todas las cartas de muerte traen `personId` y el colono existe al morir (comprobado con la semilla 3 sin órdenes, 10 muertes); el botón falta cuando el cuerpo ya se enterró y el colono salió de la lista. Abrir la ficha de un difunto enterrado es lo mismo que REV3-03/04 (otro agente): cuando exista, `renderCard` puede mostrar el botón siempre que haya `personId`.
+
+### REV3-12 · Volver a la velocidad anterior después de frenar · P2 · S
+- Después de algunas cartas, la pausa automática deja el juego en 1× y no vuelve a 4× (`autoPause.slowDown` en `src/main.ts`). Al cerrar la carta, ofrecer "Seguir a 4×" o recordar la velocidad anterior.
+- **CA:** a 4×, después de "Algo para Mibo" y "Entendido", el juego sigue a 4×.
+- ✅ **Hecho (2026-12-18).** Si una carta baja la velocidad a 1×, la pantalla recuerda la velocidad anterior y vuelve a ella al cerrar la carta (o a los 8 s, si no se abrió ninguna carta), con un aviso "Sigue a 4x". Si el jugador cambia la velocidad o pausa mientras tanto, no se restaura.
