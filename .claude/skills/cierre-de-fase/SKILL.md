@@ -1,0 +1,26 @@
+---
+name: cierre-de-fase
+description: Procedimiento obligatorio para cerrar una fase de Colonia Enana (de docs/diseno.md). Verifica las pruebas y la condición de la fase, corre en paralelo la revisión de jugabilidad y la auditoría, registra todo y publica. Úsala cuando una fase parezca terminada.
+---
+
+# Cierre de fase
+
+Una fase de `docs/diseno.md` ("Orden de implementación por fases") solo se da por cerrada si pasa todos estos pasos.
+
+1. **Verificación técnica**
+   - `npm test` y `npm run build` en verde.
+   - La prueba de determinismo (`src/core/determinism.test.ts`) en verde. Si la fase agregó estado a la simulación, ese estado debe entrar en `stateHash` y en el guardado (`src/core/save.ts`, con `SAVE_VERSION` incrementado si cambió el formato).
+   - La prueba de rendimiento de la simulación en verde, sin una regresión notable frente a la fase anterior.
+2. **Condición de la fase**
+   - Escribe una prueba automática o una demostración reproducible (semilla y órdenes) que muestre que se cumple el *"Lista cuando"* de la fase.
+3. **Revisiones en paralelo:** lanza dos subagentes a la vez:
+   - uno con la skill `revision-jugabilidad`;
+   - otro con la skill `auditoria-eliminar-mejorar`.
+   Cuando terminen, arregla los ❌ bloqueantes y los P0. Si algo bloqueante no se arregla, la fase no se cierra.
+4. **Registro**
+   - Agrega a `docs/decisiones.md` una entrada "Fase N cerrada" con lo hecho, la condición cumplida, los enlaces a las dos revisiones y lo que quedó pendiente.
+   - Actualiza `CLAUDE.md` (sección Estructura) si cambió la organización del código.
+5. **Publicación**
+   - Haz commit y push a `main`, y confirma que el despliegue de GitHub Pages terminó bien (`gh run list -R DavidSlva/colonia-enana -L 1`).
+   - Si hubo cambios grandes de simulación o de dibujo, pide a David que corra `bench.html` en su teléfono y anota el resultado cuando llegue.
+6. **Aviso:** manda un resumen corto (3 a 5 frases simples) de lo que ya se puede hacer en el juego y de lo que viene. Después pasa a la fase siguiente sin esperar respuesta.

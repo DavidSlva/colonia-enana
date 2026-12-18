@@ -20,6 +20,15 @@ No hay que preocuparse por el uso de tokens. Hay que ser exhaustivos, pero tambi
 
 Inspirarse en sus mecánicas está bien, pero los nombres, personajes, arte, textos y música deben ser propios. No se copia contenido de esos juegos.
 
+## Revisiones y cierre de fase
+
+Skills del proyecto, en `.claude/skills/`:
+- `cierre-de-fase`: procedimiento obligatorio para dar por cerrada una fase de `docs/diseno.md`.
+- `revision-jugabilidad`: criterios medibles de jugabilidad en el celular (las tres pruebas del diseño, legibilidad en 384 px, respuesta al toque, ritmo, claridad de causas y primeros minutos). Se apoya en `scripts/revision-ui.mjs`.
+- `auditoria-eliminar-mejorar`: lista lo que conviene eliminar, mejorar o reemplazar, con su prioridad.
+
+Ambas revisiones se corren en paralelo al cerrar cada fase, o al terminar una tarea grande. Sus hallazgos quedan en `docs/revisiones/` y las tareas que salen, en `docs/experiencia/backlog.md`.
+
 ## Desarrollo
 
 ```bash
