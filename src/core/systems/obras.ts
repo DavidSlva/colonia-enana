@@ -781,7 +781,7 @@ export class Obras {
       // El efecto lo da el cuarto deducido (cimiento 13d), no el tipo de obra: un jergón en un cuarto cerrado de su
       // hogar es un dormitorio; un cuarto con varios hogares o con el fuego adentro, común; el corro, al raso junto al
       // fuego (REV6A-06: un jergón lejos del fuego es "su jergón" y no cuenta para que la pareja pida nicho).
-      const fn = o ? this.funcion(o.pos) : CuartoFn.Familia;
+      const fn = o ? this.funcion(bed) : CuartoFn.Familia;
       if (fn === CuartoFn.Corro || fn === CuartoFn.Comun || fn === CuartoFn.Revuelto) {
         if (this.corro[a] < 255) this.corro[a]++;
         return fn === CuartoFn.Corro ? "durmio_en_corro" : "durmio_en_comun";
