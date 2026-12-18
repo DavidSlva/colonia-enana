@@ -1,11 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
-  sortKnown, lineCardHtml, saberPanelHtml, rankCandidates, candidatesHtml, personSaberes, saberBadge, saberPending,
-  saberChanges, learnerOptions, teacherOf, riskPhrase, CANDIDATES_SHOWN, lineCandidates, mergeCandidates, knownHtml,
+  sortKnown, lineCardHtml, saberPanelHtml, candidatesHtml, saberBadge, saberPending,
+  saberChanges, learnerOptions, teacherOf, riskPhrase, CANDIDATES_SHOWN, knownHtml, chanceNote,
 } from "./saber-ui";
-import { eraChip, eraNotices, eraPending, eraPanelHtml, meterHtml, shortEra, eraMomentHtml } from "./eras-ui";
+import { eraChip, eraNotices, eraPending, eraPanelHtml, meterHtml, shortEra, eraMomentHtml, sortedReasons, phaseHtml } from "./eras-ui";
+import { crisisOptionNotes } from "./crisis-notes";
+import type { EraView } from "../core/saber/api";
 import { buildPending } from "./pending";
-import { DEMO_SABER, DEMO_CANDIDATES, demoEra } from "./saber-fixtures";
+import { DEMO_SABER, DEMO_CANDIDATES, DEMO_CRISES, demoCrisisCard, demoEra } from "./saber-fixtures";
 import type { ColonistSummary, SaberData } from "../core/protocol";
 
 const clone = <T>(x: T): T => structuredClone(x);
@@ -23,13 +25,13 @@ describe("Fase 5: panel Saber", () => {
     delete s.riskText;
     expect(riskPhrase(s)).toBe("Solo lo sabe Agna Vetaclara.");
   });
-  it("la carta de una línea dice quién, el progreso y el riesgo; sin nadie, invita a elegir", () => {
+  it("la carta de una línea dice quién y el progreso; sin nadie, invita a elegir", () => {
     const h = lineCardHtml(DEMO_SABER.lines[0]);
     expect(h).toContain("Barro cocido");
     expect(h).toContain("42 %");
     expect(h).toContain("Hilda Brasaroja");
     expect(h).toContain("~5 días");
-    expect(h).toContain("puede quemar la despensa");
+    expect(h).not.toContain("⚠"); // indagar no tiene riesgo (AUD5-06)
     const none = lineCardHtml(DEMO_SABER.lines[1]);
     expect(none).toContain("sin-nadie");
     expect(none).toContain("elegir quién");
@@ -53,18 +55,6 @@ describe("Fase 5: panel Saber", () => {
 });
 
 describe("Fase 5: elegir quién indaga", () => {
-  const people = [
-    { agent: 1, name: "Ana", skills: { artesania: 2 }, traits: [] },
-    { agent: 2, name: "Bo", skills: { artesania: 8 }, traits: ["Tozudo"] },
-    { agent: 3, name: "Cira", skills: { artesania: 4 }, traits: ["Curiosa"], busy: "Hongo" },
-  ];
-  it("ordena por oficio del dominio y curiosidad", () => {
-    const r = rankCandidates(people, "materiales");
-    expect(r.map((c) => c.name)).toEqual(["Cira", "Bo", "Ana"]);
-    expect(r[0].note).toContain("curiosa");
-    expect(r[0].busy).toBe("Hongo");
-    expect(r.every((c, i) => i === 0 || r[i - 1].chance >= c.chance)).toBe(true);
-  });
   it("la lista es corta, marca al asignado y ofrece 'Nadie'", () => {
     const many = Array.from({ length: 9 }, (_, i) => ({ ...DEMO_CANDIDATES[0], agent: 10 + i, name: `N${i}` }));
     const line = { ...DEMO_SABER.lines[0], assignedAgent: 11 };
@@ -78,24 +68,16 @@ describe("Fase 5: elegir quién indaga", () => {
   });
 });
 
-describe("Fase 5: sugeridos del núcleo", () => {
-  const line = { ...DEMO_SABER.lines[1], candidates: [{ id: 4, name: "Agna", note: "curiosa", etaDays: 4 }, { id: 5, name: "Ruda", note: "", etaDays: 8 }] };
-  it("la chance sale de los días (el más rápido = 100) y se muestran los días", () => {
-    const c = lineCandidates(line)!;
-    expect(c.map((x) => [x.agent, x.chance])).toEqual([[4, 100], [5, 50]]);
-    expect(candidatesHtml(line, c)).toContain("~4 días");
-    expect(lineCandidates(DEMO_SABER.lines[0])).toBeNull();
-  });
-  it("el resto va después, sin repetir ni el asignado, y por debajo de los sugeridos", () => {
-    const rest = [{ agent: 5, name: "Ruda", chance: 90, note: "" }, { agent: 6, name: "Kael", chance: 80, note: "" }, { agent: 0, name: "Hilda", chance: 99, note: "" }];
-    const m = mergeCandidates(lineCandidates(line)!, rest, 0);
-    expect(m.map((c) => c.agent)).toEqual([4, 5, 6]);
-    expect(m[2].chance).toBeLessThan(50);
+describe("Fase 5: lista del núcleo", () => {
+  it("muestra los días de cada uno y quién deja otra línea", () => {
+    const h = candidatesHtml(DEMO_SABER.lines[1], DEMO_CANDIDATES);
+    expect(h).toContain("~4 días");
+    expect(h).toContain("deja «Barro cocido»");
   });
   it("el asignado sale primero marcado aunque el núcleo no lo sugiera", () => {
-    const h = candidatesHtml({ ...DEMO_SABER.lines[0], candidates: [] }, []);
+    const h = candidatesHtml(DEMO_SABER.lines[0], []);
     expect(h).toContain("No hay nadie libre");
-    const h2 = candidatesHtml(DEMO_SABER.lines[0], [{ agent: 9, name: "Otro", chance: 50, note: "" }]);
+    const h2 = candidatesHtml(DEMO_SABER.lines[0], [{ agent: 9, name: "Otro", note: "", etaDays: 3 }]);
     expect(h2.indexOf("Hilda")).toBeLessThan(h2.indexOf("Otro"));
     expect(h2).toContain("✓ indaga esto");
   });
@@ -117,12 +99,6 @@ describe("Fase 5: enseñar, ficha y avisos", () => {
     const list = learnerOptions(s, [col(5, "Ruda Musgosa", 40), col(3, "Nela Musgosa", 20), col(7, "Viejo", 70), col(8, "Joven", 18), col(9, "Niño", 5, 0), col(10, "Muerto", 30, 1, true)]);
     expect(list.map((c) => c.name)).toEqual(["Joven", "Viejo"]);
     expect(teacherOf(s)).toBe(5);
-  });
-  it("la ficha dice qué saberes porta (único portador primero) y cuáles aprende", () => {
-    expect(personSaberes(DEMO_SABER, 4)).toEqual([{ id: "curar_cuero", name: "Curtir con ceniza", role: "porta", only: true, risk: 2 }]);
-    const nela = personSaberes(DEMO_SABER, 3);
-    expect(nela.map((s) => s.role).sort()).toEqual(["aprende", "porta"]);
-    expect(personSaberes(null, 3)).toEqual([]);
   });
   it("el botón avisa primero lo en peligro y después las líneas sin nadie", () => {
     expect(saberBadge(DEMO_SABER)).toEqual({ n: 1, tone: "danger" });
@@ -172,18 +148,24 @@ describe("Fase 5: era y medidores", () => {
     expect(h).toContain(`left:${m.floor}%`);
     expect(h).toContain("✓ listo");
     expect(h).toContain("hogueras encendidas");
-    expect(h).toContain("−6");
+    expect(meterHtml(demoEra(1, { weak: true }).meters[0])).toContain("−10");
     expect(meterHtml(demoEra(0).meters[3])).toContain("falta 20");
     expect(meterHtml(demoEra(0, { low: true }).meters[4])).toContain("bajo el piso");
   });
   it("el panel muestra la etapa de crisis, los días que faltan, el legado y la historia", () => {
     const t = eraPanelHtml(demoEra(1));
     expect(t).toContain("21 días");
-    expect(t).toContain("Etapa 1 de 3: el hambre de los que ya no cazan");
+    // REV5-16: el texto de la etapa ya dice "Primera crisis": sin "Etapa 1 de 3:" delante.
+    expect(t).toContain("Primera crisis: el hambre de los que ya no cazan");
+    expect(t).not.toContain("Etapa 1 de 3: Primera");
     const a = eraPanelHtml(demoEra(0, { era: "asentamiento" }));
     expect(a).toContain("Edad Dorada");
     expect(a.indexOf("Entró en la Era del Asentamiento")).toBeLessThan(a.indexOf("fundó la colonia"));
-    expect(eraPanelHtml(demoEra(0))).toContain("Falta: Población, Instituciones");
+    const e0 = eraPanelHtml(demoEra(0));
+    expect(e0).toContain("Qué falta");
+    // REV5-03: lo que más puede sumar de cada medidor incompleto.
+    expect(e0).toContain("0 instituciones sabidas: hasta +40");
+    expect(e0).toContain("0 nacidos en la colonia: hasta +30");
   });
   it("avisa antes: se acerca otra era, un medidor bajo el piso; y luego el comienzo y la etapa", () => {
     expect(eraNotices(null, demoEra(0))).toEqual([]);
@@ -193,7 +175,7 @@ describe("Fase 5: era y medidores", () => {
     expect(eraNotices(demoEra(0), demoEra(0, { low: true })).map((n) => n.kind)).toEqual(["piso"]);
     expect(eraNotices(demoEra(0), demoEra(1)).map((n) => n.kind)).toEqual(["transicion"]);
     const st2 = { ...demoEra(1), stage: 2, stageText: "la ronda" };
-    expect(eraNotices(demoEra(1), st2)).toEqual([{ kind: "etapa", text: "Etapa 2: la ronda" }]);
+    expect(eraNotices(demoEra(1), st2)).toEqual([{ kind: "etapa", text: "la ronda" }]);
     expect(eraNotices(demoEra(0), demoEra(2)).map((n) => n.kind)).toEqual(["retroceso"]);
     expect(eraNotices(demoEra(2), demoEra(0)).map((n) => n.kind)).toEqual(["frena"]);
   });
@@ -207,8 +189,77 @@ describe("Fase 5: era y medidores", () => {
   });
   it("Pendientes de la era", () => {
     expect(eraPending(demoEra(0))).toEqual([]);
-    expect(eraPending(demoEra(1))[0]).toMatchObject({ rank: 5, key: "era:st1" });
+    // REV5-14: la crisis ya está en Pendientes como carta mientras no se responde; la era no la repite.
+    expect(eraPending(demoEra(1))).toEqual([]);
+    // REV5-07: si flaquea, los días que quedan para recuperarlo.
+    expect(eraPending(demoEra(1, { weak: true }), 2)[0]).toMatchObject({ rank: 4, key: "era:weak", text: "Energía bajo el umbral: 4 días para recuperarlo" });
     expect(eraPending(demoEra(2))[0]).toMatchObject({ rank: 3, text: "Retroceso de era: quedan 16 días" });
     expect(eraPending(demoEra(0, { low: true }))[0]).toMatchObject({ rank: 6, key: "era:piso" });
+  });
+});
+
+describe("Revisión fase 5: textos de la pantalla", () => {
+  it("REV5-03: las partes en 0 salen primero, con su máximo y lo que falta", () => {
+    const m = demoEra(0).meters.find((x) => x.id === "poblacion")!;
+    const rs = sortedReasons(m);
+    expect(rs[0].label).toBe("0 nacidos en la colonia");
+    const h = meterHtml(m);
+    expect(h).toContain("→ 0 nacidos en la colonia");
+    expect(h).toContain("0 / 30");
+    expect(h).toContain("falta 30");
+    // Sin máximo (núcleo viejo), una parte en 0 también cuenta como lo que falta.
+    const old = { ...m, reasons: [{ label: "a", value: 10 }, { label: "b", value: 0 }] };
+    expect(sortedReasons(old)[0].label).toBe("b");
+  });
+  it("REV5-07: en la transición que flaquea, el panel dice los días que quedan", () => {
+    const h = phaseHtml(demoEra(1, { weak: true }), 1);
+    expect(h).toContain("Energía bajo el umbral");
+    expect(h).toContain("5 días");
+    expect(phaseHtml({ ...demoEra(1, { weak: true }), weakDaysLeft: 2 } as EraView)).toContain("2 días");
+  });
+  it("REV5-07: cada opción de las crisis muestra su efecto en los medidores", () => {
+    const fire = crisisOptionNotes("era_crisis_fuego", 3, demoEra(1).meters)!;
+    expect(fire[2]).toContain("🔥 −10 energía · 15 días");
+    expect(fire[0]).toContain("🔥 +8 energía, 🛡 −4 estabilidad · 15 días");
+    expect(fire[2]).toContain("😞 ánimo −6");
+    expect(crisisOptionNotes("era_crisis_fuego", 3, demoEra(1, { weak: true }).meters)![2]).toContain("⚠ energía quedaría en 43/60");
+    for (const id of DEMO_CRISES) {
+      const n = crisisOptionNotes(id, demoCrisisCard(id, demoEra(1).meters, 0)!.options.length)!;
+      expect(n.length).toBeGreaterThan(1);
+      for (const line of n) expect(line).not.toBe("");
+    }
+    expect(crisisOptionNotes("otra_cosa", 2)).toBeUndefined();
+  });
+  it("REV5-13: la carta de nueva era dice qué cambia y no se contradice", () => {
+    const n = eraMomentHtml(demoEra(0, { era: "asentamiento", legacy: "normal" }), "cambio");
+    expect(n).toContain("cada medidor ahora pide <b>75</b>");
+    expect(n).toContain("retroceso");
+    expect(n).not.toContain("sin legado especial");
+    expect(n).not.toContain("◇ Legado");
+    const g = eraMomentHtml(demoEra(0, { era: "asentamiento", legacy: "dorada" }), "cambio");
+    expect(g).toContain("☀ Edad Dorada");
+    expect(g).not.toContain("Edad Dorada: el saber");
+  });
+  it("REV5-05: una línea sin nadie avanza despacio, no está detenida", () => {
+    const l = { ...DEMO_SABER.lines[0], assigned: null, assignedAgent: -1, etaDays: null, progress: 27 };
+    const h = lineCardHtml(l);
+    expect(h).not.toContain("detenida");
+    expect(h).toContain("despacio");
+    expect(lineCardHtml({ ...l, idleEtaDays: 12 } as typeof l)).toContain("despacio (~12 días)");
+    expect(saberPanelHtml(DEMO_SABER)).toContain("avanza despacio");
+    expect(candidatesHtml({ ...DEMO_SABER.lines[0], assignedAgent: 3 }, DEMO_CANDIDATES)).not.toContain("detenida");
+  });
+  it("REV5-11: todas las filas de quién indaga con la misma escala (puntos, palabra y días)", () => {
+    const h = candidatesHtml(DEMO_SABER.lines[0], DEMO_CANDIDATES);
+    expect(h).toContain("Agricultura 9 · ●●● buena");
+    expect(h).toContain("Agricultura 3 · ●●○ regular");
+    expect(h).toContain("Agricultura 1 · ●○○ poca");
+    expect(h).not.toMatch(/: (puede|le cuesta|buena mano)/);
+    expect(chanceNote("Medicina 2 · ●○○ poca")).toBe("Medicina 2 · ●○○ poca");
+  });
+  it("REV5-14: las ideas sin nadie no van a Pendientes antes del día 10", () => {
+    const idle = { ...DEMO_SABER, lines: DEMO_SABER.lines.map((l) => ({ ...l, assigned: null })) };
+    expect(saberPending(idle, 3).some((p) => p.key.startsWith("sl"))).toBe(false);
+    expect(saberPending(idle, 10).some((p) => p.key.startsWith("sl"))).toBe(true);
   });
 });

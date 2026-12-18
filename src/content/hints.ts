@@ -66,9 +66,33 @@ export const PISTAS: readonly Pista[] = [
   { id: "pista_acuifero", tema: "peligro", momento: "acuifero", prioridad: 84, ancla: "boton_nivel", texto: "Más abajo la roca está empapada: el agua no se excava. Rodéala o baja por otro lado." },
   { id: "pista_cuenta_invierno", tema: "vida", momento: "cuenta_invierno", prioridad: 64, ancla: "almacen", texto: "❄ junto a la comida: cuántos días del invierno cubre lo guardado. Toca la barra para ver la cuenta." },
 
+  // --- Saber y eras (fase 5, REV5-06) ---
+  { id: "pista_saber_lineas", tema: "saber", momento: "primera_linea", prioridad: 87, ancla: "boton_saber", texto: "Tus enanos tienen ideas. En 💭 Saber elige quién indaga cada una: la saca antes y deja otros trabajos." },
+  { id: "pista_saber_peligro", tema: "saber", momento: "saber_en_peligro", prioridad: 83, ancla: "boton_saber", texto: "Lo que sabe un solo enano se pierde si muere. En 💭 Saber pídele que lo enseñe." },
+  { id: "pista_era", tema: "saber", momento: "era_medidores", prioridad: 72, ancla: "indicador_era", texto: "La colonia cambia de era cuando sus cinco medidores llegan al umbral. «3/5» dice cuántos llegan: tócalo." },
+
   // --- Ritmo ---
   { id: "pista_velocidad", tema: "ritmo", prioridad: 55, ancla: "boton_velocidad", si: [{ m: "dia", op: ">=", v: 1 }, { m: "casillas_excavadas", op: ">=", v: 4 }], texto: "Toca la velocidad para acelerar. ⏩ avanza hasta que pase algo." },
   { id: "pista_pausa", tema: "ritmo", momento: "primera_carta", prioridad: 30, ancla: "boton_pausa", texto: "Pausa cuando quieras: puedes dar órdenes con el tiempo detenido." },
   { id: "pista_volver", tema: "ritmo", momento: "vuelve_a_la_app", prioridad: 40, ancla: "pendientes", texto: "El tiempo se detuvo mientras no estabas. Nada se perdió." },
   { id: "pista_estacion", tema: "ritmo", momento: "cambio_estacion", prioridad: 50, ancla: "mapa", texto: "Cambió la estación. Mira el resumen en la crónica: Menú → Crónica." },
+];
+
+/**
+ * La Guía (Menú → Guía) explica siempre el saber y la era, aunque sus pistas no hayan salido todavía (REV5-06).
+ * Cada entrada: título corto y una o dos frases.
+ */
+export const GUIA_FIJA: readonly { titulo: string; texto: string }[] = [
+  {
+    titulo: "💭 Líneas de indagación",
+    texto: "Cada idea que tiene la colonia es una línea: si sale, la colonia sabe algo nuevo (cocer barro, curar heridas…). Sin nadie, avanza despacio, en los ratos libres de quien tuvo la idea. Si eliges quién indaga, la saca antes, pero deja otros trabajos.",
+  },
+  {
+    titulo: "📚 Lo que sabemos",
+    texto: "Un saber vive en quienes lo saben. Si muere el único que lo sabe, se pierde. Los enanos enseñan solos cuando tienen tiempo; en 💭 Saber puedes pedir que lo enseñen ya.",
+  },
+  {
+    titulo: "⏳ La era y sus medidores",
+    texto: "El indicador de arriba muestra la era y cuántos de sus cinco medidores pasan el umbral («3/5»). Cuando pasan los cinco unos días, empieza el cambio de era: un mes con tres crisis. Si un medidor cae bajo el umbral, el cambio flaquea y puede fracasar. Toca el indicador para ver qué falta.",
+  },
 ];

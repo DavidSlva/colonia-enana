@@ -27,9 +27,18 @@ import { materialName } from "../materials";
 import { farmTilePct, waterNear } from "../systems/farms";
 import { climateOf } from "../systems/clima";
 import { HUNT_ALWAYS } from "../systems/stoneage";
-import { spoilageOf } from "../systems/lugar";
+import { spoilageOf, keepPct } from "../systems/lugar";
 
-const ROOM = 12;
+/**
+ * Techo de la comida guardada (decisión "El lugar aprieta"): un año por enano con lo que se pudre sin ayuda. El saber
+ * que conserva (vasijas, humo, despensa: `keepPct`) lo sube en proporción: si se pudre la mitad, el techo es el doble.
+ * `keep` es el menor keepPct visto en el período medido.
+ */
+export function foodCeiling(alive: number, keep: number): number {
+  return Math.floor((365 * Math.max(1, alive) * 100) / Math.max(1, keep));
+}
+
+export const ROOM = 12;
 /**
  * Cuadrícula de salas posibles en el nivel −1 (esquinas), relativa al centro del mapa (el campamento): en 64×64 da
  * 4, 16, 28 y 40, como antes; en el mapa del juego (128×128) queda alrededor de la llegada (REV4-04).
@@ -206,6 +215,19 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
   // Más huerto bajo tierra mientras dé menos de 1,5 raciones por enano y día.
   const perTile = (tuning.FARM_YIELD * TICKS_PER_DAY) / tuning.FARM_PERIOD;
   if (s.adapted) adaptedFarms(sim, s, perTile, alive);
+  // Adaptada: aunque la comida venga de la caza, unos huertos junto a la hoguera dan los tallos del combustible
+  // (sin ellos el fuego se apaga y la energía de la era no sube): uno por cada 3 enanos, al menos 3.
+  if (s.adapted) {
+    let near = 0;
+    for (const [x0, y0] of s.rooms) for (let x = x0; x < x0 + ROOM; x++) if (m.tiles[m.idx(x, y0, 1)] === Tile.Farm) near++;
+    const want = Math.max(3, Math.ceil(alive / 3));
+    for (const [x0, y0] of s.rooms)
+      for (let x = x0; x < x0 + ROOM && near < want && sim.stock.stone >= FARM_COST; x++) {
+        if (m.tiles[m.idx(x, y0, 1)] !== Tile.Open) continue;
+        sim.apply({ type: "farm", x0: x, y0, x1: x, y1: y0, z: 1 });
+        if (m.tiles[m.idx(x, y0, 1)] === Tile.Farm) near++;
+      }
+  }
   let farms = s.adapted ? Infinity : st.farms;
   for (const [x0, y0] of s.rooms) {
     // La fila de huerto: la primera de cada sala.
@@ -242,8 +264,8 @@ export function strategyInquiries(sim: Sim, max = 2): void {
   for (const l of lines) if (l.assigned) busy.add(l.assigned.id);
   for (const l of lines) {
     if (l.assigned || busy.size >= max) continue;
-    const cands = (l as { candidates?: { id: number }[] }).candidates ?? [];
-    const c = cands.find((k) => !busy.has(k.id));
+    const saber = sim.saber as { candidates?(line: string): { id: number; busy?: string }[] };
+    const c = (saber.candidates?.(l.id) ?? []).find((k) => !k.busy && !busy.has(k.id));
     if (!c) continue;
     sim.apply({ type: "inquiry_assign", line: l.id, agent: c.id });
     busy.add(c.id);
@@ -265,6 +287,8 @@ export interface DecadeReport {
   maxGen: number;
   /** Agentes en el arreglo (vivos, cuerpos y ranuras usadas): para vigilar el costo. */
   agents: number;
+  /** Menor % de lo que se pudre que siguió pudriéndose hasta el fin de la década (keepPct: el saber que conserva). */
+  keep: number;
   ms: number;
 }
 
@@ -296,10 +320,12 @@ export function playCentury(
   const decades: DecadeReport[] = [];
   let tDec = performance.now();
   let extinctAt: number | null = null;
+  let keep = 100;
   const days = years * (TICKS_PER_YEAR / TICKS_PER_DAY);
   for (let d = 0; d < days; d++) {
     strategyDay(sim, s);
     for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
+    keep = Math.min(keep, keepPct(sim));
     const over = sim.agents.alive === 0;
     if ((sim.tick % (10 * TICKS_PER_YEAR) === 0) || over) {
       const year = Math.ceil(sim.tick / TICKS_PER_YEAR);
@@ -326,6 +352,7 @@ export function playCentury(
         deaths,
         maxGen,
         agents: sim.agents.count,
+        keep,
         ms: Math.round(performance.now() - tDec),
       };
       tDec = performance.now();
@@ -378,6 +405,8 @@ export interface SiteRun {
   farmsDry: number;
   /** Año (con decimales) en que murió el último, o null. */
   extinctAt: number | null;
+  /** Menor keepPct visto en la partida (el saber que conserva sube el techo de la comida). */
+  keep: number;
   ms: number;
 }
 
@@ -407,10 +436,12 @@ export function playSite(seed: number, site: SiteParams | undefined, years: numb
     if (/^(Un|Una) (garrón|tragaluz|ojoverde) hirió a /.test(c.title)) attacks++;
     return addCard(c);
   };
+  let keep = 100;
   for (let d = 0; d < days; d++) {
     strategyDay(sim, s);
     spoiled += spoilageOf(sim).loss;
     for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
+    keep = Math.min(keep, keepPct(sim));
     if (sim.tick > TICKS_PER_YEAR && sim.stock.food < sim.agents.alive) famineDays++;
     const inYear = sim.tick % TICKS_PER_YEAR;
     if (inYear > (3 * TICKS_PER_YEAR) / 4 || inYear === 0) minWinterFood = Math.min(minWinterFood, Math.floor(sim.stock.food));
@@ -449,6 +480,7 @@ export function playSite(seed: number, site: SiteParams | undefined, years: numb
     farms: systemsState(sim)?.farms ?? 0,
     farmsDry: systemsState(sim)?.farmsDry ?? 0,
     extinctAt,
+    keep,
     ms: performance.now() - t0,
   };
 }

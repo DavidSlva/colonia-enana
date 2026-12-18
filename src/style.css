@@ -640,3 +640,19 @@ details.medidor .empty { padding: 0 10px 10px; }
 body.reduce-motion .era-moment .em-icon, body.reduce-motion #dlg-era-moment[open] { animation: none; }
 /* Hay ideas nuevas sin ver: un punto ámbar en el botón Saber (además del número). */
 #b-saber.nuevo::after { content: "✦"; position: absolute; left: 4px; top: 2px; color: #ffd36b; font-size: 14px; }
+
+/* REV5-07: efecto de cada opción de una crisis de la era, debajo del texto de la opción. */
+.card-opts button .opt-note { display: block; font-size: 13px; font-weight: normal; opacity: .9; margin-top: 3px; line-height: 1.3; }
+
+/* REV5-03: lo que falta en cada medidor (partes incompletas primero, con su máximo). */
+details.medidor .reasons li.falta { border-left: 3px solid #e8b04a; color: #ffe0a0; }
+details.medidor .reasons li.falta b { color: #ffe0a0; }
+details.medidor .reasons small { font-size: 12px; opacity: .85; }
+.fase .falta-list { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.fase .falta-list li { font-size: 15px; line-height: 1.35; }
+.fase .falta-list small { display: block; font-size: 14px; color: #ffe0a0; padding-left: 4px; }
+/* REV5-07: la transición flaquea. */
+.fase .fweak { font-size: 15px; margin-top: 6px; color: #ffb59e; font-weight: 600; }
+/* REV5-13: qué cambia con la era nueva. */
+.era-moment .em-new { text-align: left; width: 100%; padding-left: 20px; margin: 0; font-size: 15px; line-height: 1.4; display: flex; flex-direction: column; gap: 6px; }
+.guia-fija li { line-height: 1.4; }

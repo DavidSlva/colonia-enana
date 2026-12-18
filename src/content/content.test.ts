@@ -3,8 +3,13 @@ import { SKILLS } from "../core/people/api";
 import { FACETS, FEARS } from "../core/people/data";
 import { AFINIDAD, DUREZAS, RITMOS } from "./director";
 import { TEMPERAMENTOS } from "./tradicion";
-import { EVENTOS_ERA1 } from "./events-era1";
-import { METAS_ERA1 } from "./goals";
+import { EVENTOS_ERA1 as SOLO_ERA1 } from "./events-era1";
+import { METAS_ERA1 as METAS_SOLO_ERA1 } from "./goals";
+import { EVENTOS_ASENTAMIENTO, METAS_ASENTAMIENTO } from "./asentamiento";
+
+// Las validaciones cubren las plantillas de todas las eras (AUD5-07: el Asentamiento suma las suyas).
+const EVENTOS_ERA1 = [...SOLO_ERA1, ...EVENTOS_ASENTAMIENTO];
+const METAS_ERA1 = [...METAS_SOLO_ERA1, ...METAS_ASENTAMIENTO];
 import { PISTAS } from "./hints";
 import { ESFERAS_DEF, SENALES, VALOR_DE_FAMILIA, VALOR_DE_TONO } from "./tradicion";
 import { VALUES } from "../core/people/data";
@@ -236,7 +241,10 @@ describe("contenido: encargos e hitos", () => {
       for (const r of m.recompensa) if ("a" in r && r.a !== "todos") errs.push(`${m.id}: la recompensa no tiene actores`);
     }
     expect(errs).toEqual([]);
-    expect(METAS_ERA1.filter((m) => m.clase === "hito" && m.categoria === "era").length).toBeGreaterThanOrEqual(2);
+    // La era sale por los medidores (fase 5): ningún hito es "de salida" de la era, y cada era tiene los suyos.
+    expect(METAS_ERA1.filter((m) => m.categoria === "era")).toEqual([]);
+    for (const era of [1, 2]) expect(METAS_ERA1.filter((m) => m.clase === "hito" && m.eras.includes(era)).length, `hitos de la era ${era}`).toBeGreaterThanOrEqual(4);
+    expect(EVENTOS_ERA1.filter((e) => e.eras.includes(2) && !e.eras.includes(1)).length).toBeGreaterThanOrEqual(5);
   });
 });
 

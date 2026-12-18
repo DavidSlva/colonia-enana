@@ -65,8 +65,10 @@ export const ERAS_DEF: readonly EraDef[] = [
       enanosPorHoguera: 8,
       combustiblePorEnano: 2,
       aniosExcedente: 3,
-      poblacion: 16,
-      nacidos: 2,
+      // REV5-02: crecer de 7 a 10 enanos, o un hijo nacido en la colonia (antes 16 y 2: con fundadores viejos no
+      // nace nadie y la era dependía de la suerte de los nacimientos).
+      poblacion: 10,
+      nacidos: 1,
       // Para salir de la Piedra Viva hay que conservar lo de siempre y descubrir parte de lo nuevo.
       // (con 30/70 y umbral 60 hacen falta 5 de las 10 claves del Asentamiento).
       claves: { piedra_viva: 30, asentamiento: 70 },
@@ -188,7 +190,7 @@ export const MODIFICADORES: readonly Modificador[] = [
   { bandera: "era_fiebre", medidor: "estabilidad", valor: -10, etiqueta: "miedo a contagiarse" },
   // Los viejos y la tradición
   { bandera: "era_tradicion", medidor: "estabilidad", valor: 8, etiqueta: "se escuchó a los viejos" },
-  { bandera: "era_tradicion", medidor: "instituciones", valor: -10, etiqueta: "lo nuevo espera" },
+  { bandera: "era_tradicion", medidor: "instituciones", valor: -6, etiqueta: "lo nuevo espera" },
   { bandera: "era_ruptura", medidor: "estabilidad", valor: -12, etiqueta: "los viejos, ofendidos" },
   { bandera: "era_ruptura", medidor: "instituciones", valor: 8, etiqueta: "costumbres nuevas" },
   { bandera: "era_viejos_ensenan", medidor: "conocimiento", valor: 8, etiqueta: "los viejos enseñan" },
@@ -252,9 +254,10 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
         texto: "Que los jóvenes vuelvan a cazar",
         efectos: [
           { tipo: "bandera", nombre: "era_vuelven_cazar", valor: true, dias: 20 },
+          { tipo: "recursoAzar", recurso: "comida", min: 15, max: 30 },
           { tipo: "tension", cambio: 5 },
         ],
-        resultado: "Los jóvenes dejan los oficios y vuelven al monte con las lanzas.",
+        resultado: "Los jóvenes dejan los oficios y vuelven al monte: traen {cantidad} de comida, y los talleres quedan a medias.",
       },
       {
         texto: "Que cada familia se arregle",
@@ -284,8 +287,11 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
     opciones: [
       {
         texto: "Todos a juntar combustible",
-        efectos: [{ tipo: "bandera", nombre: "era_talan", valor: true, dias: 15 }],
-        resultado: "Durante días, toda mano libre carga tallos y leña hacia las hogueras.",
+        efectos: [
+          { tipo: "bandera", nombre: "era_talan", valor: true, dias: 15 },
+          { tipo: "animo", a: "todos", etiqueta: "Cargó leña después del trabajo", valor: -2, dias: 4 },
+        ],
+        resultado: "Se arman jornadas de leña después del trabajo: cansan, pero el fuego dura más.",
       },
       {
         texto: "Una sola hoguera para todos",
@@ -293,7 +299,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "bandera", nombre: "era_una_hoguera", valor: true, dias: 20 },
           { tipo: "animo", a: "todos", etiqueta: "Duerme apiñado junto al fuego", valor: -3, dias: 4 },
         ],
-        resultado: "Se apagan las hogueras pequeñas y la colonia duerme alrededor de una sola.",
+        resultado: "La colonia duerme apiñada junto al fuego grande para ahorrar leña.",
       },
       {
         texto: "Aguantar el frío",
@@ -435,7 +441,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "pausa", a: "a", dias: 3, motivo: "Enseña a los jóvenes" },
           { tipo: "bandera", nombre: "era_viejos_ensenan", valor: true, dias: 30 },
         ],
-        resultado: "{a.nombre} pasa los días contando y mostrando. Los jóvenes escuchan a medias.",
+        resultado: "{a.nombre} pasa los días contando y mostrando. Mientras dure, los viejos enseñan más rápido.",
       },
     ],
     cronica: "{a.nombre} y los mayores se opusieron a la nueva forma de vivir.",
@@ -463,7 +469,7 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "animo", a: "a", etiqueta: "Su saber vale algo", valor: 6, dias: 6 },
           { tipo: "bandera", nombre: "era_aprendices", valor: true, dias: 30 },
         ],
-        resultado: "{a.nombre} tiene aprendices y mejor ración. Enseña sin apuro.",
+        resultado: "{a.nombre} tiene aprendices y mejor ración. Por un mes, los aprendices avanzan la mitad más rápido.",
       },
       {
         texto: "Obligarle a enseñar",
@@ -471,12 +477,12 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
           { tipo: "animo", a: "a", etiqueta: "Le obligaron a enseñar", valor: -8, dias: 8 },
           { tipo: "bandera", nombre: "era_ensenanza", valor: true, dias: 30 },
         ],
-        resultado: "{a.nombre} enseña de mala gana. Algo aprenden igual.",
+        resultado: "{a.nombre} enseña de mala gana, y los demás que saben, también. Por un mes se aprende algo más rápido.",
       },
       {
         texto: "Respetar su secreto",
         efectos: [{ tipo: "bandera", nombre: "era_secreto", valor: true, dias: 30 }],
-        resultado: "{a.nombre} se guarda lo que sabe. Por ahora, sigue vivo.",
+        resultado: "{a.nombre} se guarda lo que sabe. Por un mes, se aprende más lento.",
       },
     ],
     cronica: "La colonia descubrió que su saber colgaba de pocas cabezas, como la de {a.nombre}.",

@@ -14,16 +14,19 @@ import { TICKS_PER_DAY } from "../calendar";
 import type { Rng } from "../rng";
 import type { MetaPlantilla } from "../../content/types";
 import { METAS_ERA1 } from "../../content/goals";
+import { METAS_ASENTAMIENTO } from "../../content/asentamiento";
 import type { EventsCtx } from "./ctx";
 import { compare, cumpleTodas, pesoCon, target } from "./conditions";
 import { applyEffects } from "./effects";
 import { baseVars, fillText } from "./text";
-import { chronicle, ERA } from "./director";
+import { chronicle } from "./director";
 
 export const MAX_OFFERED = 3;
 export const GOALS_PERIOD = 10;
 const GOAL_COOLDOWN_DAYS = 3;
-export const METAS: ReadonlyMap<string, MetaPlantilla> = new Map(METAS_ERA1.map((m) => [m.id, m]));
+/** Encargos e hitos de todas las eras; cada uno dice en cuáles (`eras`), y se comparan con ctx.eraNum (AUD5-07). */
+const TODAS: readonly MetaPlantilla[] = [...METAS_ERA1, ...METAS_ASENTAMIENTO];
+export const METAS: ReadonlyMap<string, MetaPlantilla> = new Map(TODAS.map((m) => [m.id, m]));
 const URGENCY_ORDER = { necesidad: 0, progreso: 1, curiosidad: 2 } as const;
 const NO_ACTORS = [-1, -1, -1];
 
@@ -58,10 +61,12 @@ export class Goals {
     ctx.metrics.refresh();
     const st = ctx.st;
     const now = ctx.tick;
+    const era = ctx.eraNum();
     for (let k = 0; k < st.offered.length; k++) {
       const o = st.offered[k];
       const g = METAS.get(o.id);
-      if (!g) {
+      // Un encargo de otra era (la colonia cambió de era o retrocedió) deja de estar a la vista, sin castigo.
+      if (!g || !g.eras.includes(era)) {
         st.offered.splice(k--, 1);
         continue;
       }
@@ -73,8 +78,8 @@ export class Goals {
         st.goalCool.set(g.id, now + GOAL_COOLDOWN_DAYS * TICKS_PER_DAY);
       }
     }
-    for (const g of METAS_ERA1) {
-      if (g.clase !== "hito" || !g.eras.includes(ERA) || st.done.includes(g.id)) continue;
+    for (const g of TODAS) {
+      if (g.clase !== "hito" || !g.eras.includes(era) || st.done.includes(g.id)) continue;
       if (this.met(g, null)) this.complete(g);
     }
     this.fill();
@@ -116,7 +121,7 @@ export class Goals {
 
   private available(g: MetaPlantilla): boolean {
     const st = this.ctx.st;
-    if (g.clase !== "encargo" || !g.eras.includes(ERA)) return false;
+    if (g.clase !== "encargo" || !g.eras.includes(this.ctx.eraNum())) return false;
     if (st.offered.some((o) => o.id === g.id)) return false;
     if (st.done.includes(g.id) && g.urgencia !== "necesidad") return false;
     const cool = st.goalCool.get(g.id);
@@ -133,7 +138,7 @@ export class Goals {
   fill(): void {
     const st = this.ctx.st;
     while (st.offered.length < MAX_OFFERED) {
-      let cands = METAS_ERA1.filter((g) => this.available(g));
+      let cands = TODAS.filter((g) => this.available(g));
       if (cands.length === 0) return;
       // La última plaza: si todo es "necesidad", que haya algo de progreso o curiosidad.
       if (st.offered.length === MAX_OFFERED - 1 && st.offered.every((o) => METAS.get(o.id)?.urgencia === "necesidad")) {
@@ -234,7 +239,8 @@ export class Goals {
   hitosView(): GoalView[] {
     const ctx = this.ctx;
     ctx.metrics.refresh();
-    return METAS_ERA1.filter((g) => g.clase === "hito" && g.eras.includes(ERA) && (ctx.st.done.includes(g.id) || cumpleTodas(g.disponible, ctx))).map((g) =>
+    const era = ctx.eraNum();
+    return TODAS.filter((g) => g.clase === "hito" && g.eras.includes(era) && (ctx.st.done.includes(g.id) || cumpleTodas(g.disponible, ctx))).map((g) =>
       this.view(g, null),
     );
   }

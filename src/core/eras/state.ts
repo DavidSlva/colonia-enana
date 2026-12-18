@@ -1,9 +1,12 @@
 /**
  * Estado guardado de las eras (bloque ERAS_BLOB de sim.saveHooks, entra en stateHash). Todo entero, en JSON.
- * Si cambia el formato, sube ERAS_FORMAT (una partida con otro formato empieza las eras de cero en la era guardada).
+ * Si cambia el formato, sube ERAS_FORMAT: una partida con otro formato empieza un estado nuevo en la era guardada (con
+ * su historial) y los medidores vuelven a medirse desde ese día (AUD5-12).
  */
 export const ERAS_FORMAT = 1;
 export const NEVER = -1_000_000_000;
+/** Índice más alto de era (ERAS en saber/api.ts tiene tres). */
+const ERA_MAX = 2;
 
 export class ErasState {
   /** Índice en ERAS (0 = Piedra Viva). */
@@ -60,7 +63,7 @@ export class ErasState {
     return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
   }
 
-  /** Lee un bloque guardado. Lanza Error si está dañado o es de otro formato. */
+  /** Lee un bloque guardado. Lanza Error si está dañado; con otro formato, un estado nuevo en la era guardada. */
   static deserialize(buf: ArrayBuffer): ErasState {
     let o: Record<string, unknown>;
     try {
@@ -69,8 +72,14 @@ export class ErasState {
       throw new Error("Bloque de eras dañado.");
     }
     if (!o || typeof o !== "object") throw new Error("Bloque de eras dañado.");
-    if (o.f !== ERAS_FORMAT) throw new Error(`Bloque de eras de otro formato (${String(o.f)}).`);
     const s = new ErasState();
+    if (o.f !== ERAS_FORMAT) {
+      // Otro formato: se conserva lo que no depende de él (era e historial) y lo demás empieza de cero.
+      if (Number.isInteger(o.era) && (o.era as number) >= 0 && (o.era as number) <= ERA_MAX) s.era = o.era as number;
+      if (Array.isArray(o.history))
+        s.history = (o.history as unknown[]).filter((h): h is { t: number; x: string } => !!h && typeof (h as { t: unknown }).t === "number" && typeof (h as { x: unknown }).x === "string");
+      return s;
+    }
     const self = s as unknown as Record<string, unknown>;
     for (const k of Object.keys(self)) {
       if (!(k in o)) continue;

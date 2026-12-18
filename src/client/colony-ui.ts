@@ -118,8 +118,9 @@ export function renderHitos(el: HTMLElement, list: readonly GoalView[]): void {
       : `<p class="empty">Los hitos aparecen cuando tienen sentido.</p>`);
 }
 
-export function renderGuide(el: HTMLElement, seen: readonly Pista[], mutedCount: number): void {
+export function renderGuide(el: HTMLElement, seen: readonly Pista[], mutedCount: number, fixed: readonly { titulo: string; texto: string }[] = []): void {
   el.innerHTML =
+    (fixed.length ? `<ul class="sum-list guia-fija">${fixed.map((f) => `<li><b>${esc(f.titulo)}</b><br>${esc(f.texto)}</li>`).join("")}</ul>` : "") +
     (seen.length
       ? `<ul class="sum-list">${seen.map((p) => `<li>💡 ${esc(p.texto)}</li>`).join("")}</ul>`
       : `<p class="empty">Las pistas que veas quedan aquí para releerlas.</p>`) +

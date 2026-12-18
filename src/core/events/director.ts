@@ -16,7 +16,8 @@ import { TICKS_PER_DAY, DAYS_PER_SEASON } from "../calendar";
 import type { Rng } from "../rng";
 import type { EventoPlantilla, Gravedad } from "../../content/types";
 import { EVENTOS_ERA1 } from "../../content/events-era1";
-import { EVENTOS_ERAS, BANDERA_CRISIS_CERCA } from "../../content/eras";
+import { EVENTOS_ASENTAMIENTO } from "../../content/asentamiento";
+import { EVENTOS_ERAS, BANDERA_CRISIS_CERCA, MODIFICADORES } from "../../content/eras";
 import { AFINIDAD, DIRECTOR_PRESETS, VARIEDAD } from "../../content/director";
 import { SENALES, TEMPERAMENTOS } from "../../content/tradicion";
 import { FACETS, NUM_FACETS, TRAIT_HIGH, TRAIT_LOW, VALUES } from "../people/data";
@@ -28,9 +29,13 @@ import { applyEffects } from "./effects";
 import { baseVars, fillText } from "./text";
 import { MAX_CHRONICLE, NEVER } from "./state";
 
-export const ERA = 1;
-/** Plantillas que el director sabe disparar y resolver: las de la era 1 y las crisis de las eras (solo encadenadas, fase 5). */
-export const TEMPLATES: ReadonlyMap<string, EventoPlantilla> = new Map([...EVENTOS_ERA1, ...EVENTOS_ERAS].map((t) => [t.id, t]));
+/**
+ * Plantillas que salen por sorteo, de todas las eras: cada una dice en cuáles (`eras`) y el director compara con la
+ * era actual (ctx.eraNum, AUD5-07). Las del Asentamiento van al final: no cambian el sorteo de la era 1.
+ */
+export const SORTEABLES: readonly EventoPlantilla[] = [...EVENTOS_ERA1, ...EVENTOS_ASENTAMIENTO];
+/** Plantillas que el director sabe disparar y resolver: las sorteables y las crisis de las eras (solo encadenadas, fase 5). */
+export const TEMPLATES: ReadonlyMap<string, EventoPlantilla> = new Map([...SORTEABLES, ...EVENTOS_ERAS].map((t) => [t.id, t]));
 const ORDER: readonly Gravedad[] = ["amenaza", "mala", "neutra", "buena"];
 const P = DIRECTOR_PRESETS;
 const SAFETY_FOOD_EVENT = "natural_setas_tras_lluvia";
@@ -61,7 +66,7 @@ const CAPPED_REST_16 = 3;
 export const FAMINE_FOOD_DAYS = 3;
 /** Plantillas que traen gente (efecto llegaColono o llegaMigrantes, directo o en una opción). */
 const BRINGS_PEOPLE = new Set(
-  EVENTOS_ERA1.filter((t) =>
+  SORTEABLES.filter((t) =>
     [...(t.efectos ?? []), ...(t.opciones ?? []).flatMap((o) => o.efectos)].some((e) => e.tipo === "llegaColono" || e.tipo === "llegaMigrantes"),
   ).map((t) => t.id),
 );
@@ -339,7 +344,7 @@ export class Director {
     const ctx = this.ctx;
     const st = ctx.st;
     const now = ctx.tick;
-    if (t.soloEncadenado || !t.eras.includes(ERA)) return false;
+    if (t.soloEncadenado || !t.eras.includes(ctx.eraNum())) return false;
     const last = st.lastFired.get(t.id);
     if (last !== undefined && now - last < t.enfriamiento * TICKS_PER_DAY) return false;
     const bad = t.gravedad === "mala" || t.gravedad === "amenaza";
@@ -423,7 +428,7 @@ export class Director {
     const weights: number[] = [];
     let total = 0;
     let resting = 0;
-    for (const t of EVENTOS_ERA1) {
+    for (const t of SORTEABLES) {
       if (t.gravedad !== g) continue;
       this.capped = false;
       if (!this.candidate(t)) {
@@ -482,6 +487,7 @@ export class Director {
       cause: fill(t.causa),
       source: t.id,
       spiritId: this.spiritOf(t, vars),
+      optionEffects: t.opciones ? meterEffects(t, optIdx) : undefined,
     });
     if (t.opciones) st.pending.set(cardId, { t: t.id, a: actors.slice(), o: optIdx, v: { ...vars } });
     st.eventsFired++;
@@ -543,3 +549,21 @@ export class Director {
 }
 
 export { NEVER };
+
+/**
+ * REV5-07: lo que cada opción visible hace a los medidores de la era (sus banderas en MODIFICADORES, con sus días).
+ * Undefined si ninguna los toca (cartas de siempre).
+ */
+function meterEffects(t: EventoPlantilla, optIdx: number[]): { meter: string; label: string; value: number; days: number }[][] | undefined {
+  let any = false;
+  const out = optIdx.map((k) => {
+    const list: { meter: string; label: string; value: number; days: number }[] = [];
+    for (const e of t.opciones![k].efectos) {
+      if (e.tipo !== "bandera" || !e.valor) continue;
+      for (const m of MODIFICADORES) if (m.bandera === e.nombre) list.push({ meter: m.medidor, label: m.etiqueta, value: m.valor, days: e.dias ?? 0 });
+    }
+    if (list.length) any = true;
+    return list;
+  });
+  return any ? out : undefined;
+}

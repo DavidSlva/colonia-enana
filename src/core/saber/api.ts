@@ -1,10 +1,9 @@
 /**
- * CONTRATO de la fase 5 ("Conocimiento y primera transición"), entre tres partes que se escriben en paralelo:
+ * CONTRATO de la fase 5 ("Conocimiento y primera transición") entre sus tres partes:
  *  - El saber (src/core/saber/): descubrimientos como datos, portadores, enseñanza, pérdida y líneas de indagación.
  *  - Las eras (src/core/eras/): los cinco medidores, la transición con su crisis, el legado y el retroceso.
- *  - La pantalla (src/client/saber-ui.ts y eras-ui.ts): paneles y cartas.
- * Cada parte usa SOLO lo de este archivo para hablar con las otras. Si hace falta cambiar algo, se agrega aquí
- * (campos opcionales, nunca renombrar) y se avisa en docs/decisiones.md.
+ *  - La pantalla (src/client/saber-ui.ts, eras-ui.ts y saber-data.ts, que arma los datos en el worker).
+ * Las vistas y las órdenes que cruzan de una parte a otra se definen aquí. Los cambios se anotan en docs/decisiones.md.
  *
  * Todo en enteros. Los ids se guardan en partidas: agregar al final, nunca reordenar ni reutilizar.
  */
@@ -107,10 +106,27 @@ export interface LineaView {
   /** Recuerdo: ya se supo y se perdió (más barato). */
   recovery?: boolean;
   // --- Opcionales (agente del saber) ---
-  /** Hasta 3 enanos sugeridos para asignar (los de mejor chance), con su nota y días estimados. `id` = colono. */
-  candidates?: { id: number; name: string; note: string; etaDays: number }[];
   /** Raro: salió por una situación (profundidad, ruina, desastre). */
   rare?: boolean;
+  /**
+   * REV5-05: sin nadie asignado, quien tuvo la idea (`slowBy`) indaga solo, más despacio: días estimados a ese ritmo.
+   * Solo cuando `assigned` es null. La pantalla puede mostrar "Sin asignar: Hilda lo termina sola en ~30 días".
+   */
+  idleEtaDays?: number;
+  slowBy?: string;
+}
+
+/**
+ * Quien podría indagar una línea (SaberModule.candidates, AUD5-05): `id` = colono, `person` = persona, la nota de su
+ * chance, los días que tardaría (los mismos que la carta de la línea si se lo asigna) y, si ya indaga otra, cuál.
+ */
+export interface SaberCandidate {
+  id: number;
+  person: number;
+  name: string;
+  note: string;
+  etaDays: number;
+  busy?: string;
 }
 
 /** Los cinco medidores de la sociedad (docs/diseno.md, "Cómo ocurre una transición"), 0..100 frente al umbral. */
@@ -123,8 +139,13 @@ export interface MedidorView {
   value: number; // valor de 0..100 normalizado a esta era
   threshold: number; // umbral para salir de la era actual
   floor: number; // por debajo de esto mucho tiempo: retroceso
-  /** Qué lo mueve, en frases cortas, de mayor a menor ("+18 hogueras encendidas", "−10 dos muertes este mes"). */
-  reasons: { label: string; value: number }[];
+  /**
+   * Qué lo mueve, en frases cortas, de mayor a menor ("+18 hogueras encendidas", "−10 dos muertes este mes").
+   * REV5-03: las partes que se pueden llenar van siempre, aunque valgan 0, con `max` (lo que suman llenas) y lo que
+   * hay frente a la meta en la etiqueta ("nacidos en la colonia (0 de 2)", valor 0, max 30): lo que falta es
+   * `max - value`. Las que no tienen `max` son ajustes (decisiones, muertes, crisis).
+   */
+  reasons: { label: string; value: number; max?: number }[];
 }
 
 export const enum EraFase {
@@ -142,6 +163,12 @@ export interface EraView {
   totalDays?: number;
   stage?: number;
   stageText?: string; // "Primera crisis: el hambre de los que ya no cazan"
+  /**
+   * REV5-07: en la transición, si algún medidor está bajo el umbral, los días que quedan para recuperarlo antes de
+   * que el cambio fracase (la cuenta de `flaquea`) y cuáles están bajo el umbral (ids).
+   */
+  weakDaysLeft?: number;
+  under?: Medidor[];
   meters: MedidorView[];
   /** Legado de la última transición: "Edad Dorada: el saber se conservó" / "Edad Oscura: …". */
   legacy?: { kind: "dorada" | "oscura" | "normal"; text: string };

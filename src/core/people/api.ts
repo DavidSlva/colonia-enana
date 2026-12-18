@@ -153,4 +153,9 @@ export interface EventCard {
   spiritId?: number;
   /** Carta informativa ya leída (orden "read_card", AUD3-01): no pide atención y se va sola a los 2 días. */
   read?: boolean;
+  /**
+   * REV5-07: lo que cada opción (mismo orden que `options`) le hace a los medidores de la era, por unos días
+   * (crisis de la transición). `meter` es el id del medidor (Medidor de saber/api). Vacío si la opción no los toca.
+   */
+  optionEffects?: { meter: string; label: string; value: number; days: number }[][];
 }

@@ -23,7 +23,7 @@ import { SKILLS } from "../people/api";
 /** Oficios que dan comida (los demás hacen "especialistas que no producen comida"). */
 const FOOD_SKILLS = new Set(["agricultura", "cocina", "combate"].map((s) => (SKILLS as readonly string[]).indexOf(s)));
 /** Nivel desde el que un oficio cuenta como especialidad, y desde el que un enano es maestro (sin módulo del saber). */
-const SPECIALIST_LEVEL = 6;
+const SPECIALIST_LEVEL = 5;
 const MASTER_LEVEL = 10;
 /**
  * Claves del saber (src/content/saber.ts, `unlocks`) que cuentan como instituciones: contar, ritos, consejo,
@@ -62,6 +62,10 @@ export function emptyRaw(): RawState {
 const part = (got: number, full: number, max: number): number => (full <= 0 ? max : Math.max(0, Math.min(max, Math.floor((got * max) / full))));
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const s = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** Lo que suman los enanos y los nacidos al medidor de población (lugar para todos: 20). */
+export const PESO_ENANOS = 50;
+export const PESO_NACIDOS = 30;
+const ERA_SHORT: Partial<Record<EraId, string>> = { piedra_viva: "Piedra Viva", asentamiento: "era del Asentamiento", bronce_runas: "era del Bronce" };
 
 /** Mide la colonia (solo lectura). */
 export function measureRaw(sim: Sim, ctx: EventsCtx, saber: SaberApi | null): RawState {
@@ -91,16 +95,14 @@ export function measureRaw(sim: Sim, ctx: EventsCtx, saber: SaberApi | null): Ra
       if (stage === 0) continue;
       r.adults++;
       if (stage === 2) r.elders++;
-      let best = -1;
-      let lv = -1;
+      // REV5-02: especialista = tiene un oficio que no da comida (nivel >= 5), aunque también cultive o cace.
+      // Antes contaba solo su mejor oficio, y el que además araba dejaba de contar sin que se viera por qué.
       for (let sk = 0; sk < NUM_SKILLS; sk++) {
-        const l = people.skillLevel(p, sk);
-        if (l > lv) {
-          lv = l;
-          best = sk;
+        if (!FOOD_SKILLS.has(sk) && people.skillLevel(p, sk) >= SPECIALIST_LEVEL) {
+          r.specialists++;
+          break;
         }
       }
-      if (lv >= SPECIALIST_LEVEL && !FOOD_SKILLS.has(best)) r.specialists++;
     }
   }
   r.stories = ctx.lore ? ctx.lore.countStories("cualquiera") : 0;
@@ -147,19 +149,24 @@ export function measureMeters(sim: Sim, ctx: EventsCtx, saber: SaberApi | null, 
   const g = def.metas;
   const pop = Math.max(1, raw.pop);
   const out: MedidorView[] = [];
-  const reasons: Record<Medidor, { label: string; value: number }[]> = { energia: [], poblacion: [], conocimiento: [], instituciones: [], estabilidad: [] };
+  const reasons: Record<Medidor, { label: string; value: number; max?: number }[]> = { energia: [], poblacion: [], conocimiento: [], instituciones: [], estabilidad: [] };
+  /** Un ajuste (solo si pesa algo). */
   const add = (k: Medidor, label: string, value: number) => {
     if (value !== 0) reasons[k].push({ label, value });
+  };
+  /** Una parte con máximo (REV5-03: va siempre, aunque valga 0, para que se vea lo que falta). */
+  const part2 = (k: Medidor, label: string, value: number, max: number) => {
+    reasons[k].push({ label, value, max });
   };
 
   // Energía por enano: comida guardada, hogueras encendidas, combustible y años con excedente.
   const foodDays = Math.floor(raw.food / pop);
-  add("energia", `comida guardada (${foodDays} días por enano)`, part(raw.food, pop * g.diasComida, 20));
+  part2("energia", `comida guardada (${foodDays} de ${g.diasComida} días por enano)`, part(raw.food, pop * g.diasComida, 20), 20);
   const need = Math.max(1, Math.ceil(raw.pop / g.enanosPorHoguera));
-  add("energia", `hogueras encendidas (${raw.lit} de ${need})`, part(raw.lit, need, 35));
-  add("energia", `combustible (${raw.fuel})`, part(raw.fuel, pop * g.combustiblePorEnano, 10));
+  part2("energia", `hogueras encendidas (${raw.lit} de ${need})`, part(raw.lit, need, 35), 35);
+  part2("energia", `combustible (${raw.fuel} de ${pop * g.combustiblePorEnano})`, part(raw.fuel, pop * g.combustiblePorEnano, 10), 10);
   const surplus = ctx.st.surplusYears;
-  add("energia", s(surplus, "año con excedente", "años con excedente"), part(surplus, g.aniosExcedente, 35));
+  part2("energia", `años con excedente (${surplus} de ${g.aniosExcedente})`, part(surplus, g.aniosExcedente, 35), 35);
 
   // Sin ningún fuego encendido, la energía vale la mitad: sin fuego no hay excedente que sostenga quedarse.
   if (raw.lit === 0) {
@@ -169,43 +176,44 @@ export function measureMeters(sim: Sim, ctx: EventsCtx, saber: SaberApi | null, 
   }
 
   // Población y densidad.
-  add("poblacion", s(raw.pop, "enano", "enanos"), part(raw.pop, g.poblacion, 50));
-  if (raw.free >= 0) add("poblacion", "lugar para todos", 20);
-  else add("poblacion", `hacinados (faltan ${-raw.free} lugares)`, clamp(20 + 4 * raw.free, 0, 20));
-  add("poblacion", s(raw.born, "nacido en la colonia", "nacidos en la colonia"), part(raw.born, g.nacidos, 30));
+  part2("poblacion", `enanos (${raw.pop} de ${g.poblacion})`, part(raw.pop, g.poblacion, PESO_ENANOS), PESO_ENANOS);
+  if (raw.free >= 0) part2("poblacion", "lugar para todos", 20, 20);
+  else part2("poblacion", `hacinados (faltan ${-raw.free} lugares)`, clamp(20 + 4 * raw.free, 0, 20), 20);
+  part2("poblacion", `nacidos en la colonia (${raw.born} de ${g.nacidos})`, part(raw.born, g.nacidos, PESO_NACIDOS), PESO_NACIDOS);
 
   // Conocimiento: descubrimientos clave (o maestros de oficio si no hay módulo del saber).
   if (saber) {
     for (const [era, w] of Object.entries(g.claves) as [EraId, number][]) {
       const kc = saber.keyCount(era);
-      add("conocimiento", `saberes clave (${kc.known} de ${kc.total})`, part(kc.known, kc.total, w));
+      part2("conocimiento", `saberes clave de la ${ERA_SHORT[era] ?? era} (${kc.known} de ${kc.total})`, part(kc.known, kc.total, w), w);
     }
   } else {
     const ms = masters(sim, ctx);
-    add("conocimiento", s(ms, "maestro de oficio", "maestros de oficio"), part(ms, g.maestros, 100));
+    part2("conocimiento", `maestros de oficio (${ms} de ${g.maestros})`, part(ms, g.maestros, 100), 100);
   }
 
   // Complejidad institucional: especialistas que no producen comida, tradición y saber de instituciones.
-  add("instituciones", s(raw.specialists, "especialista", "especialistas"), part(raw.specialists * 100, Math.max(1, raw.adults) * g.especialistasPct, 40));
-  add("instituciones", s(raw.stories, "relato vivo", "relatos vivos"), part(raw.stories, g.relatos, 20));
+  const specGoal = Math.max(1, Math.ceil((Math.max(1, raw.adults) * g.especialistasPct) / 100));
+  part2("instituciones", `especialistas (${raw.specialists} de ${specGoal})`, part(raw.specialists * 100, Math.max(1, raw.adults) * g.especialistasPct, 40), 40);
+  part2("instituciones", `relatos vivos (${raw.stories} de ${g.relatos})`, part(raw.stories, g.relatos, 20), 20);
   if (saber) {
     let inst = 0;
     for (const k of INSTITUTION_KEYS) if (saber.unlocked(k)) inst++;
-    add("instituciones", s(inst, "institución sabida", "instituciones sabidas"), part(inst, g.saberInstitucional, 40));
+    part2("instituciones", `instituciones sabidas (${inst} de ${g.saberInstitucional})`, part(inst, g.saberInstitucional, 40), 40);
   } else {
     const h = hitos(ctx);
-    add("instituciones", s(h, "hito cumplido", "hitos cumplidos"), part(h, g.saberInstitucional * 3, 40));
+    part2("instituciones", `hitos cumplidos (${h} de ${g.saberInstitucional * 3})`, part(h, g.saberInstitucional * 3, 40), 40);
   }
 
   // Estabilidad: ánimo, hambre, muertes y crisis.
-  add("estabilidad", `ánimo medio (${raw.mood > 0 ? "+" : ""}${raw.mood})`, clamp(raw.mood + 30, 0, 50));
-  add("estabilidad", `${raw.hungerFree} días sin hambre`, part(raw.hungerFree, g.diasSinHambre, 25));
+  part2("estabilidad", `ánimo medio (${raw.mood > 0 ? "+" : ""}${raw.mood})`, clamp(raw.mood + 30, 0, 50), 50);
+  part2("estabilidad", `días sin hambre (${raw.hungerFree} de ${g.diasSinHambre})`, part(raw.hungerFree, g.diasSinHambre, 25), 25);
   const dPen = 8 * raw.recentDeaths;
   const cPen = 4 * raw.crisis;
   const calm = 25;
-  if (dPen === 0 && cPen === 0) add("estabilidad", "sin muertes ni crisis", calm);
+  if (dPen === 0 && cPen === 0) part2("estabilidad", "sin muertes ni crisis", calm, calm);
   else {
-    add("estabilidad", "calma", calm);
+    part2("estabilidad", "calma", calm, calm);
     const dv = -Math.min(calm, dPen);
     add("estabilidad", `${s(raw.recentDeaths, "muerte", "muertes")} este mes`, dv);
     add("estabilidad", s(raw.crisis, "enano en crisis", "enanos en crisis"), -Math.min(calm + dv, cPen));

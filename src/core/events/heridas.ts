@@ -24,8 +24,9 @@ import { Activity } from "../agents";
 import type { EventsCtx } from "./ctx";
 import { skillIndex } from "./conditions";
 import { EVENTOS_ERA1 } from "../../content/events-era1";
+import { EVENTOS_ASENTAMIENTO } from "../../content/asentamiento";
 
-const CAUSAS = new Map(EVENTOS_ERA1.map((t) => [t.id, t.causa]));
+const CAUSAS = new Map([...EVENTOS_ERA1, ...EVENTOS_ASENTAMIENTO].map((t) => [t.id, t.causa]));
 
 export const WOUND = {
   /** % de heridas graves que se complican (fiebre). */

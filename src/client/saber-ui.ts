@@ -1,6 +1,6 @@
 /**
  * Interfaz de la fase 5, el saber: panel "Saber" (líneas de indagación como cartas grandes, lo sabido con su riesgo,
- * lo olvidado), elegir quién indaga (por chance), elegir a quién enseñar, saberes en la ficha y avisos de Pendientes.
+ * lo olvidado), elegir quién indaga (lista del núcleo, por velocidad), elegir a quién enseñar, saberes en la ficha y avisos de Pendientes.
  * Solo funciones puras que arman HTML o listas; los datos llegan del worker (protocol.ts: SaberData) y main.ts decide
  * qué hacer al tocar. Decisión del 2026-12-18 en docs/decisiones.md ("Interfaz de la fase 5: saber, medidores y era").
  */
@@ -33,19 +33,6 @@ export const RIESGO = [
   { icon: "⚠", label: "En peligro", cls: "r2" },
 ] as const;
 
-/** Oficio que más ayuda a indagar cada dominio (cuando el núcleo no da su propia lista de candidatos). */
-export const DOMINIO_OFICIO: Record<Dominio, string> = {
-  subsistencia: "agricultura",
-  materiales: "artesania",
-  energia: "artesania",
-  construccion: "construccion",
-  salud: "medicina",
-  transporte: "construccion",
-  guerra: "combate",
-  instituciones: "social",
-  pensamiento: "social",
-};
-
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 const count = (s: SaberUI) => (s.carrierCount ?? s.carriers.length) + (s.learnerCount ?? s.learners.length);
@@ -69,6 +56,22 @@ export function riskPhrase(s: SaberUI): string {
   return `Lo saben ${n} enanos.`;
 }
 
+/**
+ * Chance en una sola escala (REV5-11): la nota del núcleo termina en un veredicto ("Medicina 2: puede"); aquí pasa a
+ * puntos y palabra ("Medicina 2 · ●●○ regular"). Una nota sin veredicto conocido queda igual.
+ */
+const VERDICT: Record<string, string> = { "buena mano": "●●● buena", puede: "●●○ regular", "le cuesta": "●○○ poca", "le falta oficio": "○○○ le falta oficio" };
+export function chanceNote(note: string): string {
+  const m = /^(.*?):\s*(buena mano|puede|le cuesta|le falta oficio)$/.exec(note);
+  return m ? `${m[1]} · ${VERDICT[m[2]]}` : note;
+}
+
+/** Días estimados sin nadie asignado (el núcleo puede mandarlos como `idleEtaDays`; si no, null). */
+export function idleEta(l: LineaUI): number | null {
+  const v = (l as LineaUI & { idleEtaDays?: number | null }).idleEtaDays;
+  return typeof v === "number" && v > 0 ? v : null;
+}
+
 /** Línea de indagación como carta grande: nombre, por qué, progreso, quién y su chance, riesgo. */
 export function lineCardHtml(l: LineaUI, isNew = false): string {
   const d = dom(l.domain);
@@ -80,12 +83,14 @@ export function lineCardHtml(l: LineaUI, isNew = false): string {
   h += `<h3>${esc(l.name)}</h3>`;
   if (l.why) h += `<p class="why">${esc(l.why)}</p>`;
   h += `<div class="lprog" role="img" aria-label="Progreso ${pct} %"><i style="width:${pct}%"></i></div>`;
-  h += `<p class="lmeta"><b>${pct} %</b>${l.etaDays !== null && l.assigned ? ` · ~${l.etaDays} ${plural(l.etaDays, "día", "días")}` : nobody ? " · detenida" : ""}</p>`;
+  // REV5-05: sin nadie, la línea avanza despacio (quien tuvo la idea, en sus ratos libres); no está detenida.
+  const slow = idleEta(l);
+  h += `<p class="lmeta"><b>${pct} %</b>${l.etaDays !== null && l.assigned ? ` · ~${l.etaDays} ${plural(l.etaDays, "día", "días")}` : nobody ? ` · despacio${slow !== null ? ` (~${slow} ${plural(slow, "día", "días")})` : ""}` : ""}</p>`;
   if (l.text) h += `<p class="ltext">Si sale: ${esc(l.text)}</p>`;
   if (l.risk) h += `<p class="lrisk">⚠ ${esc(l.risk)}</p>`;
   h += nobody
     ? `<button class="assign none" data-assign="${esc(l.id)}">＋ Nadie indaga: elegir quién</button>`
-    : `<button class="assign" data-assign="${esc(l.id)}"><span>👤 <b>${esc(l.assigned!.name)}</b>${l.assigned!.note ? ` · ${esc(l.assigned!.note)}` : ""}</span><i aria-hidden="true">›</i></button>`;
+    : `<button class="assign" data-assign="${esc(l.id)}"><span>👤 <b>${esc(l.assigned!.name)}</b>${l.assigned!.note ? ` · ${esc(chanceNote(l.assigned!.note))}` : ""}</span><i aria-hidden="true">›</i></button>`;
   return h + `</article>`;
 }
 
@@ -134,7 +139,7 @@ export function saberPanelHtml(data: SaberData | null, newLines: ReadonlySet<str
   const { sabido, olvidado } = sortKnown(data.known);
   let h = `<h3 class="sec">💭 Indagando <small>${data.lines.length}</small></h3>`;
   h += data.lines.length
-    ? `<p class="hint">Toca quién indaga para cambiarlo. Sin nadie, la línea no avanza.</p><div class="lineas">${data.lines.map((l) => lineCardHtml(l, newLines.has(l.id))).join("")}</div>`
+    ? `<p class="hint">Cada idea es una <b>línea de indagación</b>: si sale, la colonia sabe algo nuevo. Sin nadie, avanza despacio (quien tuvo la idea, en sus ratos libres). Quien indaga la saca antes y deja otros trabajos.</p><div class="lineas">${data.lines.map((l) => lineCardHtml(l, newLines.has(l.id))).join("")}</div>`
     : `<p class="empty">Ninguna idea abierta por ahora. Las líneas nacen de lo que la colonia vive y hace.</p>`;
   const danger = sabido.filter((s) => s.risk === 2).length;
   h += `<h3 class="sec">📚 Lo que sabemos <small>${sabido.length}${danger ? ` · <span class="r2t">⚠ ${danger} en peligro</span>` : ""}</small></h3>`;
@@ -148,91 +153,27 @@ export function saberPanelHtml(data: SaberData | null, newLines: ReadonlySet<str
 
 // --- Elegir quién indaga ---
 
-export interface CandidateInput {
-  agent: number;
-  name: string;
-  /** Niveles por oficio (nombre de SKILLS → nivel 0..20). */
-  skills: Record<string, number>;
-  /** Etiquetas de rasgos ("Curiosa", "Tozudo"…). */
-  traits: string[];
-  /** Nombre de la línea que ya indaga, si alguna. */
-  busy?: string;
-}
-
-const SKILL_WORD: Record<string, string> = {
-  mineria: "Minería", agricultura: "Agricultura", construccion: "Construcción", cocina: "Cocina",
-  artesania: "Artesanía", combate: "Combate", social: "Trato", medicina: "Medicina",
-};
-
-/**
- * Orden de respaldo cuando el núcleo no da candidatos: el oficio del dominio (nivel × 4) y la curiosidad (+25);
- * un rasgo cerrado ("tradicional", "tozudo") resta. Devuelve de más a menos chance.
- */
-export function rankCandidates(people: readonly CandidateInput[], domain: Dominio): Candidate[] {
-  const skill = DOMINIO_OFICIO[domain] ?? "social";
-  return people
-    .map((p) => {
-      const lvl = p.skills[skill] ?? 0;
-      const curious = p.traits.find((t) => /curios|inventiv|creativ/i.test(t));
-      const closed = p.traits.find((t) => /tradicional|tozud|testarud/i.test(t));
-      const chance = Math.max(0, Math.min(100, 10 + lvl * 4 + (curious ? 25 : 0) - (closed ? 15 : 0)));
-      const note = [`${SKILL_WORD[skill] ?? skill} ${lvl}`, curious?.toLowerCase(), closed?.toLowerCase()].filter(Boolean).join(" · ");
-      const c: Candidate = { agent: p.agent, name: p.name, chance, note };
-      if (p.busy) c.busy = p.busy;
-      return c;
-    })
-    .sort((a, b) => b.chance - a.chance || a.name.localeCompare(b.name));
-}
-
-/**
- * Sugeridos del núcleo (LineaView.candidates, hasta 3, ya ordenados) como candidatos: la chance sale de los días
- * estimados (el más rápido = 100). Null si el núcleo no los da.
- */
-export function lineCandidates(line: LineaUI): Candidate[] | null {
-  const cs = line.candidates;
-  if (!cs) return null;
-  const best = Math.max(1, Math.min(...cs.map((c) => c.etaDays || 1)));
-  return cs.map((c) => ({ agent: c.id, name: c.name, note: c.note, etaDays: c.etaDays, chance: Math.round((100 * best) / Math.max(1, c.etaDays)) }));
-}
-
-/**
- * Lista completa: primero los sugeridos del núcleo (con sus días), después el resto por el orden de respaldo, sin
- * repetir, sin el asignado actual y siempre por debajo de los sugeridos.
- */
-export function mergeCandidates(core: readonly Candidate[], rest: readonly Candidate[], exclude: number): Candidate[] {
-  const seen = new Set(core.map((c) => c.agent));
-  seen.add(exclude);
-  const floor = core.length ? Math.min(...core.map((c) => c.chance)) : 101;
-  const tail = rest.filter((c) => !seen.has(c.agent)).map((c) => ({ ...c, chance: Math.min(c.chance, floor - 1) }));
-  return [...core.filter((c) => c.agent !== exclude), ...tail];
-}
-
-/** Palabra de la chance (forma + palabra: ●●● buena, ●●○ regular, ●○○ poca). */
-export function chanceWord(chance: number): string {
-  return chance >= 55 ? "●●● buena" : chance >= 30 ? "●●○ regular" : "●○○ poca";
-}
-
 /** Lista corta para elegir quién indaga una línea (CANDIDATES_SHOWN primero; "Ver más" el resto). */
 export const CANDIDATES_SHOWN = 6;
 export function candidatesHtml(line: LineaUI, list: readonly Candidate[] | null, all = false): string {
   let h = `<button class="back" data-back="1">‹ Volver</button>`;
   h += `<h3 class="pick-title">¿Quién indaga <b>${esc(line.name)}</b>?</h3>`;
-  h += `<p class="hint">Primero los de mejor chance, con los días que tardarían. Quien indaga deja otros trabajos.</p>`;
+  h += `<p class="hint">Primero los más rápidos, con los días que tardarían. Quien indaga deja otros trabajos.</p>`;
   if (!list) return h + `<p class="empty">Buscando…</p>`;
   if (!list.length) return h + `<p class="empty">No hay nadie libre que pueda indagar.</p>`;
   const cur = line.assignedAgent ?? -1;
   const shown = all ? list : list.slice(0, CANDIDATES_SHOWN);
   h += `<div class="cands">`;
-  // El asignado actual va primero, marcado (el núcleo no lo incluye entre los sugeridos).
+  // El asignado actual va primero, marcado (el núcleo no lo incluye en la lista).
   if (cur >= 0 && line.assigned && !shown.some((c) => c.agent === cur))
-    h += `<button class="cand on" data-cand="${cur}"><span class="cn"><b>${esc(line.assigned.name)}</b> ✓ indaga esto<small>${esc(line.assigned.note)}</small></span><span class="cc">${line.etaDays !== null ? `~${line.etaDays} ${plural(line.etaDays, "día", "días")}` : ""}</span></button>`;
+    h += `<button class="cand on" data-cand="${cur}"><span class="cn"><b>${esc(line.assigned.name)}</b> ✓ indaga esto<small>${esc(chanceNote(line.assigned.note))}</small></span><span class="cc">${line.etaDays !== null ? `~${line.etaDays} ${plural(line.etaDays, "día", "días")}` : ""}</span></button>`;
   for (const c of shown) {
     const on = c.agent === cur;
-    h += `<button class="cand${on ? " on" : ""}" data-cand="${c.agent}"><span class="cn"><b>${esc(c.name)}</b>${on ? " ✓ indaga esto" : ""}<small>${esc(c.note)}${c.busy && !on ? ` · deja «${esc(c.busy)}»` : ""}</small></span><span class="cc">${c.etaDays !== undefined ? `~${c.etaDays} ${plural(c.etaDays, "día", "días")}` : chanceWord(Math.max(0, c.chance))}</span></button>`;
+    h += `<button class="cand${on ? " on" : ""}" data-cand="${c.agent}"><span class="cn"><b>${esc(c.name)}</b>${on ? " ✓ indaga esto" : ""}<small>${esc(chanceNote(c.note))}${c.busy && !on ? ` · deja «${esc(c.busy)}»` : ""}</small></span><span class="cc">~${c.etaDays} ${plural(c.etaDays, "día", "días")}</span></button>`;
   }
   h += `</div>`;
   if (!all && list.length > shown.length) h += `<button class="more" data-more="1">Ver ${list.length - shown.length} más</button>`;
-  if (cur >= 0) h += `<button class="cand stop" data-cand="-1"><span class="cn"><b>Nadie</b><small>La línea queda detenida</small></span></button>`;
+  if (cur >= 0) h += `<button class="cand stop" data-cand="-1"><span class="cn"><b>Nadie</b><small>Avanza despacio, en los ratos libres de quien tuvo la idea</small></span></button>`;
   return h;
 }
 
@@ -267,20 +208,6 @@ export function learnersHtml(s: SaberUI, list: readonly ColonistSummary[]): stri
 
 // --- Ficha, botón y Pendientes ---
 
-/** Saberes que porta o aprende un colono (para su ficha). */
-export function personSaberes(data: SaberData | null, agent: number): NonNullable<PersonMsg["saberes"]> {
-  if (!data) return [];
-  const out: NonNullable<PersonMsg["saberes"]> = [];
-  for (const s of data.known) {
-    if (s.state === OLVIDADO) continue;
-    const ci = (s.carrierAgents ?? []).indexOf(agent);
-    if (ci >= 0) out.push({ id: s.id, name: s.name, role: "porta", only: s.carriers.length === 1, risk: s.risk });
-    const li = (s.learnerAgents ?? []).indexOf(agent);
-    if (li >= 0) out.push({ id: s.id, name: s.name, role: "aprende", pct: Math.round(s.learners[li].pct), only: false, risk: s.risk });
-  }
-  return out.sort((a, b) => Number(b.only) - Number(a.only) || b.risk - a.risk || a.name.localeCompare(b.name));
-}
-
 export function personSaberesHtml(list: NonNullable<PersonMsg["saberes"]>): string {
   if (!list.length) return "";
   const items = list.map((s) => {
@@ -300,14 +227,17 @@ export function saberBadge(data: SaberData | null): { n: number; tone: "" | "war
   return idle ? { n: idle, tone: "warn" } : { n: 0, tone: "" };
 }
 
-/** Avisos para Pendientes: un saber en peligro (rango 6) y líneas sin nadie asignado (rango 7). */
-export function saberPending(data: SaberData | null): PendingItem[] {
+/** Las ideas sin nadie no van a Pendientes antes de este día: los primeros días mandan la llegada y el encargo (REV5-14). */
+export const SABER_IDLE_FROM_DAY = 10;
+
+/** Avisos para Pendientes: un saber en peligro (rango 6) y líneas sin nadie asignado (rango 7, desde el día 10). */
+export function saberPending(data: SaberData | null, day?: number): PendingItem[] {
   if (!data) return [];
   const out: PendingItem[] = [];
   const danger = sortKnown(data.known).sabido.filter((s) => s.risk === 2);
   if (danger.length === 1) out.push({ rank: 6, key: `sp:${danger[0].id}`, icon: "🕯", text: `${danger[0].name}: ${riskPhrase(danger[0])}`, action: { kind: "saber" } });
   else if (danger.length > 1) out.push({ rank: 6, key: "sp", icon: "🕯", text: `${danger.length} saberes en peligro de perderse`, action: { kind: "saber" } });
-  const idle = data.lines.filter((l) => !l.assigned);
+  const idle = day !== undefined && day < SABER_IDLE_FROM_DAY ? [] : data.lines.filter((l) => !l.assigned);
   if (idle.length === 1) out.push({ rank: 7, key: `sl:${idle[0].id}`, icon: "💭", text: `Nadie indaga «${idle[0].name}»`, action: { kind: "saber", line: idle[0].id } });
   else if (idle.length > 1) out.push({ rank: 7, key: "sl", icon: "💭", text: `${idle.length} ideas sin nadie que las indague`, action: { kind: "saber" } });
   return out;

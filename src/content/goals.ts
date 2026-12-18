@@ -1,6 +1,6 @@
 /**
  * Encargos (objetivos cortos elegidos según el estado de la colonia) e hitos de la Edad de Piedra
- * Viva. Texto propio. Formato: src/content/types.ts. Diseño: docs/experiencia/jugabilidad.md §4.
+ * Viva. Los del Asentamiento están en asentamiento.ts. Texto propio. Formato: src/content/types.ts. Diseño: docs/experiencia/jugabilidad.md §4.
  *
  * Reglas del sistema (las aplica el motor, no estos datos):
  *  - A la vista, como máximo 3 encargos. Primero los de "necesidad", luego "progreso" y "curiosidad".
@@ -11,6 +11,8 @@
 import type { MetaPlantilla } from "./types";
 
 const E1 = [1];
+/** Encargos que siguen teniendo sentido en el Asentamiento (AUD5-07). Los hitos son de su era. */
+const E12 = [1, 2];
 
 export const METAS_ERA1: readonly MetaPlantilla[] = [
   // ===========================================================================================
@@ -69,7 +71,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     id: "enc_mas_huertos",
     clase: "encargo",
     categoria: "comida",
-    eras: E1,
+    eras: E12,
     disponible: [{ m: "huertos", op: ">=", v: 1 }, { m: "huertos", op: "<", v: 1, porColono: true }],
     peso: 30,
     modPeso: [{ si: [{ m: "comida", op: "<", v: 3, porColono: true }], x: 3 }],
@@ -86,7 +88,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     id: "enc_despensa",
     clase: "encargo",
     categoria: "comida",
-    eras: E1,
+    eras: E12,
     disponible: [{ m: "comida", op: "<", v: 10, porColono: true }, { m: "dia", op: ">=", v: 3 }],
     peso: 25,
     modPeso: [{ si: [{ bandera: "rumbo_despensa", es: true }], x: 3 }],
@@ -103,7 +105,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     id: "enc_invierno",
     clase: "encargo",
     categoria: "comida",
-    eras: E1,
+    eras: E12,
     disponible: [{ estacion: ["otoño"] }, { m: "comida", op: "<", v: 15, porColono: true }],
     peso: 60,
     urgencia: "necesidad",
@@ -119,7 +121,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     id: "enc_piedra",
     clase: "encargo",
     categoria: "excavacion",
-    eras: E1,
+    eras: E12,
     disponible: [{ m: "piedra", op: "<", v: 10 }, { m: "dia", op: ">=", v: 2 }],
     peso: 20,
     urgencia: "progreso",
@@ -135,7 +137,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     id: "enc_bajar_un_nivel",
     clase: "encargo",
     categoria: "excavacion",
-    eras: E1,
+    eras: E12,
     disponible: [{ m: "profundidad_max", op: ">=", v: 1 }, { m: "profundidad_max", op: "<", v: 9 }, { m: "dia", op: ">=", v: 3 }],
     peso: 25,
     modPeso: [{ si: [{ bandera: "rumbo_hondo", es: true }], x: 3 }],
@@ -152,7 +154,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     id: "enc_mineral",
     clase: "encargo",
     categoria: "excavacion",
-    eras: E1,
+    eras: E12,
     disponible: [{ m: "profundidad_max", op: ">=", v: 2 }, { m: "mineral", op: "<", v: 6 }],
     peso: 20,
     urgencia: "curiosidad",
@@ -168,7 +170,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     id: "enc_ampliar_refugio",
     clase: "encargo",
     categoria: "refugio",
-    eras: E1,
+    eras: E12,
     disponible: [{ m: "casillas_excavadas", op: ">=", v: 12 }, { m: "casillas_excavadas", op: "<", v: 6, porColono: true }],
     peso: 20,
     urgencia: "progreso",
@@ -184,7 +186,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     id: "enc_dormir_abrigados",
     clase: "encargo",
     categoria: "refugio",
-    eras: E1,
+    eras: E12,
     disponible: [{ m: "casillas_excavadas", op: ">=", v: 12 }, { m: "duermen_bajo_tierra", op: "<", v: 100 }],
     peso: 15,
     modPeso: [{ si: [{ estacion: ["invierno"] }], x: 3 }],
@@ -201,7 +203,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     id: "enc_levantar_animo",
     clase: "encargo",
     categoria: "animo",
-    eras: E1,
+    eras: E12,
     disponible: [{ m: "animo_medio", op: "<", v: -10 }],
     peso: 50,
     modPeso: [{ si: [{ bandera: "rumbo_cuidado", es: true }], x: 2 }],
@@ -218,7 +220,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     id: "enc_cuidar_heridos",
     clase: "encargo",
     categoria: "gente",
-    eras: E1,
+    eras: E12,
     disponible: [{ m: "heridos", op: ">=", v: 1 }],
     peso: 40,
     urgencia: "necesidad",
@@ -234,7 +236,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     id: "enc_columnas",
     clase: "encargo",
     categoria: "refugio",
-    eras: E1,
+    eras: E12,
     disponible: [{ m: "sala_mayor", op: ">=", v: 30 }],
     peso: 20,
     modPeso: [{ si: [{ ocurrio: "subsuelo_derrumbe", dias: 10 }], x: 5 }],
@@ -265,7 +267,8 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
   },
 
   // ===========================================================================================
-  // HITOS DE LA ERA (permanentes; los dos últimos son la salida de la era, ver diseno.md)
+  // HITOS DE LA ERA DE LA PIEDRA VIVA (permanentes; los del Asentamiento están en asentamiento.ts). La era ya no sale
+  // por hitos sino por los cinco medidores (fase 5, src/core/eras).
   // ===========================================================================================
   {
     id: "hito_primer_invierno",
@@ -340,7 +343,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
   {
     id: "hito_excedente",
     clase: "hito",
-    categoria: "era",
+    categoria: "comida",
     eras: E1,
     disponible: [],
     peso: 0,
@@ -354,7 +357,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
   {
     id: "hito_hogar_fijo",
     clase: "hito",
-    categoria: "era",
+    categoria: "refugio",
     eras: E1,
     disponible: [],
     peso: 0,

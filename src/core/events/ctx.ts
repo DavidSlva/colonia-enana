@@ -39,6 +39,11 @@ export class EventsCtx {
   offerGoal: (id: string) => void = () => {};
   /** Tradición oral y espíritus (src/core/lore). Lo instala installEvents; null en pruebas sin él. */
   lore: Lore | null = null;
+  /**
+   * Era actual, 1 = Piedra Viva (la de `eras` en plantillas, encargos e hitos). La conecta installEras; sin módulo de
+   * eras, siempre 1 (AUD5-07).
+   */
+  eraNum: () => number = () => 1;
 
   constructor(
     readonly sim: Sim,

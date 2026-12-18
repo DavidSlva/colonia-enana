@@ -330,6 +330,10 @@ export const MOMENTOS = [
   // Fase 4: el clima y lo hondo del lugar (MAPA-04, MAPA-05)
   "otono_helado",
   "acuifero",
+  // Fase 5: el saber y la era (REV5-06; los dispara main.ts con la vista del saber y de la era)
+  "primera_linea",
+  "saber_en_peligro",
+  "era_medidores",
 ] as const;
 export type Momento = (typeof MOMENTOS)[number];
 
@@ -353,12 +357,14 @@ export type Ancla =
   | "hud_piedra"
   | "ficha"
   | "menu"
+  | "boton_saber"
+  | "indicador_era"
   | "mapa";
 
 export interface Pista {
   id: string;
   /** Agrupa pistas para "ya sé esto" (silencia la categoría). */
-  tema: "camara" | "excavar" | "niveles" | "comida" | "trabajo" | "colonos" | "cartas" | "ritmo" | "encargos" | "peligro" | "fuego" | "caza" | "tradicion" | "vida";
+  tema: "camara" | "excavar" | "niveles" | "comida" | "trabajo" | "colonos" | "cartas" | "ritmo" | "encargos" | "peligro" | "fuego" | "caza" | "tradicion" | "vida" | "saber";
   /** Se dispara en este momento… */
   momento?: Momento;
   /** …o cuando se cumplen estas condiciones (se comprueba con el director). */

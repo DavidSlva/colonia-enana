@@ -44,6 +44,8 @@ import { ERAS, ERAS_BLOB, ERAS_STREAM, EraFase, type EraId, type EraView, type E
 import { ErasState, NEVER } from "./state";
 import { measureMeters, measureRaw, type RawState } from "./meters";
 import type { CardGravity } from "../people/api";
+import { DEATH_CAUSES } from "../people/people";
+import { DESCUBRIMIENTOS } from "../../content/saber";
 
 export { ErasState, ERAS_FORMAT } from "./state";
 export { measureMeters, measureRaw, type RawState } from "./meters";
@@ -77,11 +79,6 @@ export function erasOf(sim: Sim): ErasModule | undefined {
   return modules.get(sim);
 }
 
-/** Vista de las eras para la pantalla (undefined si no hay módulo). */
-export function eraView(sim: Sim): EraView | undefined {
-  return modules.get(sim)?.view();
-}
-
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const listEs = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
 
@@ -89,6 +86,8 @@ export class ErasModule implements ErasApi {
   private readonly rng: Rng;
   /** Medidores de la última medición (solo para la vista; se rehace al cargar). */
   private cache: { tick: number; era: number; meters: MedidorView[] } | null = null;
+  /** Sube cada vez que cambia lo que muestra la vista (pasada diaria, transición forzada). No se guarda (AUD5-01). */
+  version = 0;
 
   constructor(
     readonly sim: Sim,
@@ -133,6 +132,12 @@ export class ErasModule implements ErasApi {
       v.totalDays = R.transicionDias;
       v.stage = st.trStage;
       v.stageText = this.stageText();
+      // REV5-07: si algo está bajo el umbral, cuántos días quedan para recuperarlo (fracasa a los R.flaquea seguidos).
+      const under = v.meters.filter((m) => m.value < m.threshold).map((m) => m.id);
+      if (under.length > 0) {
+        v.under = under;
+        v.weakDaysLeft = Math.max(1, R.flaquea - st.trWeak);
+      }
     } else if (st.phase === EraFase.Retroceso) {
       const total = R.retroceso + st.grace;
       v.progressDays = Math.min(total, Math.floor((now - st.retroStart) / DAY));
@@ -160,6 +165,7 @@ export class ErasModule implements ErasApi {
     const st = this.st;
     if (st.phase !== EraFase.Estable || !this.def.salida || st.era + 1 >= ERAS_DEF.length) return false;
     this.ctx.metrics.refresh();
+    this.version++;
     this.startTransition(this.meters());
     return true;
   }
@@ -173,6 +179,7 @@ export class ErasModule implements ErasApi {
     const day = Math.floor(sim.tick / DAY) + 1;
     if (day <= st.lastDay) return;
     st.lastDay = day;
+    this.version++;
     this.ctx.metrics.refresh();
     const raw = measureRaw(sim, this.ctx, this.saber);
     const meters = measureMeters(sim, this.ctx, this.saber, this.def, raw);
@@ -275,7 +282,7 @@ export class ErasModule implements ErasApi {
         st.trWarned = 1;
         st.weakCardAt = now;
         const names = listEs(under.map((m) => m.label.toLowerCase()));
-        this.card("mala", "El cambio flaquea", `${cap(names)} ${plural(under.length, "cayó", "cayeron")} bajo el umbral. Si no se recupera en ${R.flaquea - st.trWeak + 1} días, el paso de era fracasa.`, "era_flaquea");
+        this.card("mala", "El cambio flaquea", `${cap(names)} ${plural(under.length, "cayó", "cayeron")} bajo el umbral. Si no se recupera en ${R.flaquea - st.trWeak} ${plural(R.flaquea - st.trWeak, "día", "días")}, el paso de era fracasa.`, "era_flaquea");
       }
       if (st.trWeak >= R.flaquea) return this.failTransition(under);
     } else {
@@ -285,20 +292,35 @@ export class ErasModule implements ErasApi {
     if (d >= R.transicionDias && st.trFired === (1 << R.etapas.length) - 1) this.completeTransition(meters);
   }
 
-  /** Dispara la crisis de la etapa: la que más aprieta según el estado (y la que encaja con la etapa). */
+  /**
+   * Dispara la crisis de la etapa (AUD5-08). La elige sobre todo el estado: se sortea con peso = gravedad (0..60,
+   * crisisSeverity) + CRISIS_ETAPA_BONO si encaja con la etapa. Una crisis sin gravedad (hambre con las vasijas
+   * llenas) no sale mientras haya otra con gravedad; la que más aprieta sale casi siempre, pero no siempre, y la
+   * historia del cambio de era varía entre semillas y entre estrategias. Una que no puede salir (sus condiciones o
+   * sus actores) deja su lugar a otra del sorteo.
+   */
   private fireCrisis(raw: RawState): void {
     const st = this.st;
     const director = eventsOf(this.sim)?.director;
     if (!director) return;
-    const scored: { id: string; s: number }[] = [];
+    const cands: { id: string; w: number }[] = [];
     for (const t of EVENTOS_ERAS) {
       if (st.trUsed.includes(t.id)) continue;
-      const s = crisisSeverity(t.id, raw, this.def) + (CRISIS_ETAPA[t.id] === st.trStage ? 40 : 0) + this.rng.int(10);
-      scored.push({ id: t.id, s });
+      const sev = crisisSeverity(t.id, raw, this.def);
+      cands.push({ id: t.id, w: sev > 0 ? sev + (CRISIS_ETAPA[t.id] === st.trStage ? CRISIS_ETAPA_BONO : 0) : 0 });
     }
-    scored.sort((a, b) => b.s - a.s || (a.id < b.id ? -1 : 1));
+    // Si nada aprieta, todas valen lo mismo, con el bono de la etapa.
+    if (cands.every((c) => c.w === 0)) for (const c of cands) c.w = 1 + (CRISIS_ETAPA[c.id] === st.trStage ? CRISIS_ETAPA_BONO : 0);
     this.ctx.metrics.refresh(true);
-    for (const c of scored) {
+    while (cands.length > 0) {
+      let total = 0;
+      for (const c of cands) total += c.w;
+      let k = 0;
+      if (total > 0) {
+        let x = this.rng.int(total);
+        while ((x -= cands[k].w) >= 0) k++;
+      }
+      const c = cands.splice(k, 1)[0];
       const t = TEMPLATES.get(c.id);
       if (!t || !cumpleTodas(t.condiciones, this.ctx)) continue;
       if (director.fire(t, null, true)) {
@@ -322,7 +344,8 @@ export class ErasModule implements ErasApi {
     if (lost.length === 0) lost = this.forgetNames(this.current(), 1);
     this.moodAll("El cambio de era fracasó", -8, 10);
     const names = listEs(under.map((m) => m.label.toLowerCase()));
-    const lostText = lost.length ? ` Se perdió ${listEs(lost)}.` : "";
+    // REV5-10 y REV5-12: lo olvidado va en esta carta (el saber no saca otra) y dice qué pasó de verdad.
+    const lostText = lost.length ? ` Con el cambio fallido, el clan dejó de practicar ${listEs(lost.map((x) => x.toLowerCase()))} y se olvidó: vuelve como idea, a mitad de esfuerzo.` : "";
     this.card("mala", "El cambio de era fracasó", `${cap(names)} no se ${plural(under.length, "sostuvo", "sostuvieron")}. La colonia sigue en la ${this.def.name}.${lostText} Podrá intentarlo de nuevo en ${R.enfriamiento} días.`, "era_fracaso");
     this.note(`Fracasó el paso a la ${ERAS_DEF[st.era + 1].name}: ${names} no se ${plural(under.length, "sostuvo", "sostuvieron")}.`, 3, "era_fracaso");
   }
@@ -428,7 +451,7 @@ export class ErasModule implements ErasApi {
     st.legacyText = "";
     st.coolUntil = this.sim.tick + 2 * R.enfriamiento * DAY;
     this.moodAll(`Se perdió la ${fromName}`, -10, 15);
-    const lostText = lost.length ? ` Se olvidó ${listEs(lost)}.` : "";
+    const lostText = lost.length ? ` Con la caída, el clan dejó de practicar ${listEs(lost.map((x) => x.toLowerCase()))} y se olvidó: vuelve${lost.length > 1 ? "n" : ""} como idea${lost.length > 1 ? "s" : ""}, a mitad de esfuerzo.` : "";
     this.card("amenaza", "La colonia retrocede", `Se perdió la ${fromName}: la colonia vuelve a la ${this.def.name}.${lostText} Se puede volver a subir.`, "era_retroceso");
     this.note(`La colonia perdió la ${fromName} y volvió a la ${this.def.name}.${lostText}`, 3, "era_retroceso");
   }
@@ -451,10 +474,7 @@ export class ErasModule implements ErasApi {
     const saber = this.saber;
     if (!saber || n <= 0) return [];
     const ids = saber.forget(era, n);
-    if (ids.length === 0) return [];
-    const names = new Map<string, string>();
-    for (const v of saber.views().known) names.set(v.id, v.name);
-    return ids.map((id) => names.get(id) ?? id);
+    return ids.map((id) => SABER_NAME.get(id) ?? id);
   }
 
   private moodAll(label: string, value: number, days: number): void {
@@ -485,7 +505,10 @@ export class ErasModule implements ErasApi {
   }
 }
 
-const OLD_AGE_CAUSE = 4; // DEATH_CAUSES[4] === "vejez" (lo comprueba la prueba)
+const OLD_AGE_CAUSE = (DEATH_CAUSES as readonly string[]).indexOf("vejez");
+/** Peso extra de la crisis que encaja con la etapa (antes +40, que pesaba más que el estado; AUD5-08). */
+const CRISIS_ETAPA_BONO = 10;
+const SABER_NAME = new Map(DESCUBRIMIENTOS.map((d) => [d.id, d.name]));
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function causeOf(source: string): string {
@@ -498,6 +521,8 @@ function causeOf(source: string): string {
       return "Durante el cambio de era, todos los medidores deben seguir sobre el umbral.";
     case "era_cambio":
       return "La colonia sostuvo sus medidores durante todo el cambio de era.";
+    case "era_retroceso_evitado":
+      return `Todos los medidores pasaron ${R.recupera} días seguidos sobre el piso de la era.`;
     default:
       return "Algún medidor de la colonia lleva días bajo el piso de su era.";
   }
@@ -521,17 +546,15 @@ export function crisisSeverity(id: string, raw: RawState, def: EraDef): number {
       return raw.farms >= 4 ? lim(20 + raw.farms * 2) : 5;
     case "era_crisis_densidad":
       return lim((raw.free < 3 ? 30 + (3 - raw.free) * 8 : 0) + (raw.pop >= 15 ? 10 : 0));
+    // Sin mayores no hay quien defienda lo de siempre, y sin saberes frágiles no hay saber en pocas manos: apenas
+    // aprietan (AUD5-08; antes valían 15 y 10 siempre y salían sin causa).
     case "era_crisis_viejos":
-      return lim(Math.min(45, raw.elders * 15) + Math.min(15, raw.stories * 2));
+      return raw.elders > 0 ? lim(Math.min(45, raw.elders * 15) + Math.min(15, raw.stories)) : lim(Math.min(6, raw.stories));
     case "era_crisis_saber":
-      return lim(raw.fragile * 20 + 10);
+      return raw.fragile > 0 ? lim(15 + raw.fragile * 15) : 3;
     default:
       return 0;
   }
-}
-
-export interface InstalledEras {
-  module: ErasModule;
 }
 
 /**
@@ -547,6 +570,7 @@ export function installEras(sim: Sim, opts: ErasOptions = {}, restored?: ErasSta
   if (blob) delete sim.restoreBlobs![ERAS_BLOB];
   const mod = new ErasModule(sim, ev.ctx, st ?? new ErasState(), opts.saber ?? (() => sim.saber), opts.adjust);
   modules.set(sim, mod);
+  ev.ctx.eraNum = () => mod.st.era + 1; // el director, los encargos y los hitos saben en qué era están (AUD5-07)
   sim.addSystem({ name: "eras", period: DAY, offset: ERAS_OFFSET, run: () => mod.run() });
   sim.saveHooks.set(ERAS_BLOB, () => mod.st.serialize());
   return mod;

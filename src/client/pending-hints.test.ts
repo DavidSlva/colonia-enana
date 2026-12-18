@@ -5,6 +5,7 @@ import { PISTAS } from "../content/hints";
 import { TICKS_PER_YEAR } from "../core/calendar";
 import type { ColonistSummary } from "../core/protocol";
 import type { EventCard } from "../core/people/api";
+import { DEMO_SABER, demoEra } from "./saber-fixtures";
 
 const col = (agent: number, o: Partial<ColonistSummary> = {}): ColonistSummary => ({
   agent, person: agent, name: `C${agent}`, mood: 0, task: "", drafted: false, inBreak: false, dead: false, x: 0, y: 0, z: 0, priorities: [], ...o,
@@ -151,5 +152,24 @@ describe("Pistas (EXP-06)", () => {
     h2.setGame(2);
     expect(h2.pick(m, 0, false)!.id).toBe("pista_huerto");
     expect(h2.seenList().map((p) => p.id)).toContain("pista_escalera");
+  });
+});
+
+describe("Pendientes sin ruido de la era y del saber (REV5-14)", () => {
+  const idle = { ...DEMO_SABER, lines: DEMO_SABER.lines.map((l) => ({ ...l, assigned: null })) };
+  it("en una partida nueva no hay ideas sin nadie antes del día 10", () => {
+    expect(buildPending(base({ saber: idle, day: 3 })).some((p) => p.key.startsWith("sl"))).toBe(false);
+    expect(buildPending(base({ saber: idle, day: 12 })).some((p) => p.key.startsWith("sl"))).toBe(true);
+  });
+  it("una crisis ya respondida no queda en Pendientes; sin responder, está una sola vez (su carta)", () => {
+    const era = demoEra(1);
+    expect(buildPending(base({ era })).length).toBe(0);
+    const crisis = card(5, { options: ["a", "b"], source: "era_crisis_fuego", gravity: "mala" });
+    const l = buildPending(base({ era, cards: [crisis] }));
+    expect(l.map((p) => p.key)).toEqual(["c5"]);
+  });
+  it("si la transición flaquea, dice los días que quedan", () => {
+    const l = buildPending(base({ era: demoEra(1, { weak: true }), eraWeakDays: 1 }));
+    expect(l[0].text).toBe("Energía bajo el umbral: 5 días para recuperarlo");
   });
 });

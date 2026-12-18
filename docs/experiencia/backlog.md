@@ -768,3 +768,170 @@ Tareas de `docs/revisiones/fase-4-jugabilidad.md` (2026-12-18, commit `87995f5`)
 - **CA:** en el desierto con las órdenes de la carta de llegada, "Fin de un capítulo" dice "7 murieron de hambre" y no aparece ningún encargo cumplido después de la última muerte.
 - ◐ **Núcleo hecho (2026-12-18).** Con 0 vivos no corren los sistemas "eventos-encargos" ni "eventos-director" (`events/index.ts`). Prueba en `auditoria4.test.ts`: sin la guarda, una colonia muerta recibía "Pájaros de paso", "Pasos en la ladera"…; con ella, nada. El recuento de muertes de la carta es de la interfaz (`grave-ui.ts`).
 - ◐ **Hecho en la interfaz (2026-12-18).** `chapterSummary` (`grave-ui.ts`): las causas salen de la lista de difuntos de toda la partida (consulta "graves"; antes, de las 8 líneas del registro), con "N más por otras causas" si hay más de 3, y la crónica oculta "Encargo/Hito cumplido" posteriores a la última muerte. Con 0 vivos no se muestra el aviso de encargo cumplido. Prueba en `src/client/chapter.test.ts`. **Falta en el núcleo:** que `goals.ts` no cumpla encargos con 0 vivos (hoy "Un huerto por boca" se cumple con 0 bocas; basta con salir de la revisión de metas si no queda nadie vivo).
+
+## Auditoría fase 5
+
+Tareas de `docs/revisiones/fase-5-auditoria.md` (2026-12-18). Las medidas y los scripts están en `/tmp/claude-0/s/548215010341/scratchpad/aud5/`. No hay P0.
+
+### AUD5-01 · El saber y la era viajan a la pantalla solo cuando cambian · P1 · M
+- Hoy `addSaberEra` (`worker.ts`) recalcula `saber.views()`, `eras.view()` y dos `JSON.stringify` en cada foto lenta (2 por segundo). Con 500 N0 + 10 000 N1 son 3,5–8 ms por foto en escritorio, entre el 18 y el 41 % del costo de la simulación con ⏩. Agregar un contador `version` al saber (sube en `run`, `command`, `lose`, `regain` y `complete`) y otro a las eras. El worker arma los datos solo si cambió el contador. Los candidatos de las líneas se calculan solo al pedirlos (consulta `candidates`).
+- **CA:** con `perf5.ts` (500 N0 + 10 000 N1), el costo medio de la foto lenta por el saber y la era baja a menos de 0,3 ms en los segundos sin cambios. El panel sigue mostrando el avance del día. La huella de la partida no cambia.
+- ✅ **Hecho (2026-12-18).** `version` en el saber y en las eras; `SaberEraFeed` (`src/client/saber-data.ts`) arma los datos solo si cambió; candidatos al pedirlos. Foto sin cambios: 0,006 ms de media (500 N0 + 10 000 N1). La huella no cambia (prueba en `saber-data.test.ts`). Ver "Auditoría fase 5 en el saber y las eras" en `docs/decisiones.md`.
+
+### AUD5-02 · `CLAUDE.md` con la estructura de la fase 5 · P1 · S
+- Hacer commit del cambio en curso (`saber/`, `eras/`, `saber-ui.ts`, `eras-ui.ts`) y agregar `saber-bridge.ts` (provisional, ver AUD5-04), `saber-fixtures.ts`, `testing/eras.ts` (`playEras`), `saber/testkit.ts` y `strategyInquiries`. Agregar la regla: "un bloque nuevo en `saveHooks` no obliga a subir `SAVE_VERSION`; si cambia el formato de un bloque, sube su `FORMAT`".
+- **CA:** cada archivo nuevo de la fase 5 aparece en Estructura con una línea.
+- ✅ **Hecho (2026-12-18).** Estructura de `CLAUDE.md` con `saber-data.ts`, `saber-fixtures.ts`, `testing/eras.ts`, `saber/testkit.ts`, `strategyInquiries`, `foodCeiling`, `content/asentamiento.ts` y la regla de los bloques (`FORMAT` por bloque). Falta el commit (lo hace el coordinador).
+
+### AUD5-03 · `autoTeach` sin recorridos vacíos · P2 · S
+- En `saber/index.ts`, cortar `visit` cuando no quedan maestros libres (suma de `freeN` en 0) y saltar a las personas para quienes ningún descubrimiento tiene maestro. No hace falta repartir la pasada en tajadas.
+- **CA:** en `perf-fases.ts`, la pasada diaria con 500 N0 + 10 000 N1 baja de ~3,4 ms a ≤ 1,5 ms de media (sin contar los dos primeros días). Las pruebas de huella y de guardar y seguir siguen iguales.
+- ✅ **Hecho (2026-12-18), más allá del CA.** Primero el corte de `autoTeach` (pasada diaria de ~3,4 a 1,34 ms de media en `perf-fases.ts`, misma huella); después, por el bench del teléfono, la pasada va en 24 tajadas con el estado de la vuelta en el bloque (formato 2): peor llamada sin ruido 0,32 ms con 10 000 N1 y 0,27 ms con 50 000 N1 (antes 1,4 y 3,3 ms). Guardar entre tajadas y seguir = no guardar (prueba). Ver "Auditoría fase 5 en el saber y las eras" en `docs/decisiones.md`.
+
+### AUD5-04 · Imports directos en lugar de `saber-bridge.ts` · P2 · S
+- El worker importa `saberOf` y `erasOf`. Borrar `saber-bridge.ts` y `agentResolver` (que traduce ids por nombre), usar `id` (colono) y `person` de las vistas y quitar los `as unknown as Command`. Marcar como superado el punto 9 de "Interfaz de la fase 5" en `docs/decisiones.md`.
+- **CA:** `saber-bridge.ts` ya no existe y `import.meta.glob` no aparece en `src/client`. `npm test` y `npm run build` pasan. En Pixel 7, la ficha de un portador, la orden de enseñar y la de asignar siguen funcionando.
+- ◐ **Hecho en el código (2026-12-18).** `saber-bridge.ts` borrado; sin `import.meta.glob` en `src/client`; sin `agentResolver` ni casts. `npm test` y `npm run build` pasan. **Falta:** comprobar en Pixel 7 con Playwright la ficha de un portador, enseñar y asignar.
+
+### AUD5-05 · Una sola fuente para candidatos y saberes de la ficha · P2 · M
+- La consulta `candidates` la responde el núcleo, con todos los adultos N0 libres ordenados por `speedOf`, con `noteOf` y `etaDays`. Borrar `rankCandidates`, `DOMINIO_OFICIO`, `mergeCandidates` y `Candidate.chance`. Dejar una sola lista de saberes para la ficha (`personSaberesOf` del worker) y borrar `personSaberes` de `saber-ui.ts`.
+- **CA:** en las líneas Humo que guarda, Corral, Acequia, Brasa dormida y Galería apuntalada, la lista completa usa el oficio del descubrimiento (cocina, combate, construcción, cocina y minería). Los días de cada candidato coinciden con los de las tarjetas de sugeridos. Hay una prueba que lo comprueba.
+- ✅ **Hecho (2026-12-18).** `candidates` en el núcleo (todos los adultos N0, libres primero, por `speedOf`, con `noteOf` y `etaDays`); `personSaberesOf` en el worker. Prueba en `saber.test.ts` con las cinco líneas.
+
+### AUD5-06 · Textos del saber que dicen lo que pasa · P2 · S
+- Quitar (o no mostrar) `risk` de Barro cocido y Horno de barro mientras indagar no tenga riesgo. Reescribir los textos de Rito de la última piedra y Ronda de los mayores para que digan su efecto real (suman al medidor de instituciones), o darles efecto: `ritos` baja el estrés del duelo y `consejo` acorta las peleas.
+- **CA:** ningún texto de `content/saber.ts` promete un efecto que no tenga una prueba. `saber.test.ts` lista las claves con efecto y las que solo cuentan para el medidor.
+- ✅ **Hecho (2026-12-18).** Sin `risk` en barro y horno; `ritos` quita el duelo colectivo por una muerte lejana y `consejo` deja la mitad de rencor en una discusión (pruebas); muescas y lunas dicen que cuentan para instituciones. `saber.test.ts` lista las claves con efecto y las de solo medidor.
+
+### AUD5-07 · El director sabe en qué era está · P2 · M
+- `director.ts` y `goals.ts` toman la era de `erasOf(sim)?.current()` en vez de `ERA = 1`. Etiquetar como `[1, 2]` los eventos y encargos de la era 1 que siguen teniendo sentido en el Asentamiento. Sacar `hito_excedente` y `hito_hogar_fijo` de la categoría "era" y quitar el comentario de "salida". Registrar en `docs/decisiones.md` que el contenido propio del Asentamiento llega con la fase 7 (Sociedad).
+- **CA:** prueba que fuerza el cambio de era y comprueba que el director sigue sacando cartas, que ningún hito de la Piedra Viva queda como "de la era" y que los nuevos se filtran con la era 2.
+- ✅ **Hecho (2026-12-18).** `ctx.eraNum()`; plantillas, encargos e hitos por era; sin hitos de "era"; `era_transicion` la usa "Dos caminos"; `content/asentamiento.ts` (6 eventos, 2 encargos y 4 hitos de la era 2). Prueba en `eras.test.ts`.
+
+### AUD5-08 · Crisis de la transición más variadas · P2 · S
+- En `fireCrisis`, bajar el sesgo por etapa (+40) a +15, o elegir solo entre las dos crisis de la etapa, por gravedad. Medir con `playEras` en el desierto, la tundra y la selva.
+- **CA:** en 6 partidas (3 lugares × 2 semillas) salen al menos 4 crisis distintas en la primera etapa o en la segunda. Hoy, en 3 semillas del lugar de prueba, la secuencia siempre es fuego, propiedad y viejos.
+- ✅ **Hecho (2026-12-18).** Sorteo con peso por gravedad (+10 a la etapa). En 8 partidas (4 lugares × 2 semillas): 4 crisis distintas en las dos primeras etapas (antes siempre fuego → propiedad → viejos). Ver "Auditoría fase 5 en el saber y las eras" en `docs/decisiones.md`.
+
+### AUD5-09 · Sin claves de `unlocks` huérfanas · P3 · S
+- `recolectar`, `relatos` y `cuerda` no los consulta nadie: dejar `unlocks: []` o anotar que son solo de datos. Anotar que `conteo`, `ritos`, `consejo` y `calendario` solo cuentan para el medidor de instituciones.
+- **CA:** prueba en `saber.test.ts` que falla si una clave de `unlocks` no aparece en ningún sistema ni en `INSTITUTION_KEYS`.
+- ✅ **Hecho (2026-12-18).** `recoleccion`, `relato` y `trenzado` con `unlocks: []`; prueba que falla con una clave huérfana.
+
+### AUD5-10 · La demostración del saber fuera del bundle · P3 · S
+- `main.ts` carga `saber-fixtures.ts` con `import()` solo si la URL tiene `?demo=saber`. Corregir los comentarios que dicen "mientras el núcleo no existe".
+- **CA:** después de `npm run build`, `main-*.js` no contiene "Brasaroja". `?demo=saber` sigue mostrando los datos de ejemplo.
+- ✅ **Hecho (2026-12-18).** `import()` de `saber-fixtures.ts` solo con `?demo=saber`; "Brasaroja" solo en el trozo `saber-fixtures-*.js`.
+
+### AUD5-11 · Limpieza de código muerto de la fase 5 · P3 · S
+- Borrar `eraView(sim)` e `InstalledEras` (`eras/index.ts`), `void pe;` (`saber/index.ts`) y el respaldo `installSaber` de `testing/eras.ts`. Usar `DEATH_CAUSES.indexOf("vejez")` en `eras/index.ts` en lugar de `OLD_AGE_CAUSE = 4`. Usar el id de colono en `killCarriers` (`eras.slow.test.ts`). Actualizar los comentarios "se escriben en paralelo".
+- **CA:** `npx tsc --noEmit --noUnusedLocals --noUnusedParameters` no da ningún aviso nuevo y la búsqueda de cada símbolo borrado no encuentra nada. Las pruebas siguen en verde.
+- ✅ **Hecho (2026-12-18).** Borrados los símbolos; `tsc --noUnusedLocals --noUnusedParameters` solo da el aviso viejo de `world-ui.ts:231`.
+
+### AUD5-12 · Bloque de eras de otro formato · P3 · S
+- `ErasState.deserialize` lanza un error con otro `ERAS_FORMAT`, y la partida no carga. El comentario dice que debería empezar de cero. Hacer lo que dice el comentario: un estado nuevo y, si se puede, conservar `era` y `history`.
+- **CA:** una partida con el bloque `eras` en `f: 0` carga, sigue y su era vuelve a medirse desde ese día. Hay una prueba.
+- ✅ **Hecho (2026-12-18).** Otro formato: estado nuevo en la era guardada con su historial; prueba en `eras.test.ts`.
+
+### AUD5-13 · Un aviso por descubrimiento · P3 · S
+- Si hay una carta del núcleo con `source` `saber:…`, la pantalla no muestra la tostada "La colonia aprendió…" ni "Se perdió…".
+- **CA:** con Playwright, un descubrimiento muestra la carta y un solo sonido, sin tostada. Una línea nueva sigue mostrando su tostada.
+- ◐ **Hecho en el código (2026-12-18).** Sin tostada ni sonido de la pantalla si hay carta `saber:` o `saber:perdido:`. **Falta:** la comprobación con Playwright.
+
+### AUD5-14 · Una línea no queda huérfana · P3 · S
+- En `runLines`, si la chispa murió y nadie indaga, se elige otra chispa (`pickSpark`) o se cierra la línea para que se abra otra.
+- **CA:** prueba que mata a la chispa de una línea sin asignar: a los 2 días la línea avanza con otra chispa o fue reemplazada. La huella es determinista.
+- ✅ **Hecho (2026-12-18).** La línea sin chispa vuelve a sortearla en la vuelta siguiente o se cierra; prueba determinista en `saber.test.ts`.
+
+### AUD5-15 · Documentos de la fase 5 al día · P3 · S
+- En `docs/decisiones.md`, poner los costos medidos del saber (después de AUD5-01 y AUD5-03) y marcar como superado el puente con `import.meta.glob`. Borrar `.rev5-play.ts` de la raíz antes del commit de cierre (o agregar `.rev*` a `.gitignore`).
+- **CA:** las cifras de la decisión coinciden con `perf-fases.ts`, y `git status` está limpio después del cierre.
+- ✅ **Hecho (2026-12-18).** Costos en `docs/decisiones.md` ("Auditoría fase 5 en el saber y las eras") y el punto 9 de "Interfaz de la fase 5" marcado como superado. `.rev*` y `.aud*` en `.gitignore` (no se borró `.rev5-play.ts`).
+
+## Revisión fase 5
+
+Tareas de `docs/revisiones/fase-5-jugabilidad.md` (2026-12-18, commit `45f18c8`). Las capturas y las partidas están en `/tmp/claude-0/s/548215010341/scratchpad/rev5/`. 1 P0.
+
+### REV5-01 · El indicador de era y Saber al abrir una partida · P0 · S
+- En `main.ts`, el mensaje `loaded` llama a `resetSaberEra()` **después** de que llegó la foto con `saber` y `era` (el worker la manda en `start`). El worker no vuelve a mandarla mientras la vista no cambie, así que el indicador y el botón quedan ocultos: en pausa, siempre; corriendo, hasta que cambie un medidor (7–12 s a 4× al recargar, más de 5 min a 1× tras importar). Resetear antes de cargar (al mandar `load`), o que el worker reenvíe el saber y la era después de `loaded`, o pedirlos con una consulta al recibir `loaded`.
+- **CA:** con Playwright en Pixel 7: (a) recargar la app con una partida guardada muestra el indicador de era y el botón Saber en menos de 1 s, **en pausa**; (b) importar una partida hace lo mismo; (c) una prueba del cliente simula el orden foto → `loaded` y comprueba que los datos siguen.
+- ✅ **Hecho (2026-12-18).** `SaberEraLoadGate` (`src/client/load-gate.ts`): al pedir la carga se guarda lo que llega del saber y la era, y con `loaded` se reinicia la pantalla y se aplica lo de la partida nueva. Playwright (Pixel 7 y 384×832): al importar, el indicador y Saber a los 16–32 ms del aviso; al recargar, a ~0,5 s, en pausa, y siguen tras 3 s en pausa (`rev5fix/rev01.txt`). Prueba en `load-gate.test.ts`.
+
+### REV5-02 · El ritmo de la primera transición en el mapa real · P1 · M
+- En el mapa del juego (7 fundadores, lugar sugerido 1), la era cambia en el año 3,8–4,0 en 2 de 5 partidas, y en 3 de 5 no cambia en 6 años, porque la población queda entre 45 y 57 de 60 (meta: 16 enanos y 2 nacidos). La decisión midió 2,6 años con el mapa chico y 10 colonos. Opciones: bajar `poblacion` a ~12 o `nacidos` a 1 en `ERAS_DEF[0].metas`, pesar menos los nacidos, o que los migrantes cuenten. Medir con `playEras` y `REAL_SITE` en el lugar sugerido de 3 mundos y con 3 semillas, y corregir el ritmo en `docs/decisiones.md`. Revisar también que ⏩ no se detenga con cartas buenas o neutras sin opciones (hoy avanza ~3 días por minuto real).
+- **CA:** con `REAL_SITE` y el lugar sugerido 1 de los mundos 777, 1 y 2026, la estrategia que indaga cambia de era entre los años 2 y 3,5 en al menos 4 de 6 partidas, y la descuidada no llega en 5 años. El tiempo real a ⏩ queda anotado en la decisión.
+- ◐ **Lado pantalla hecho (2026-12-18).** ⏩ ya no se detiene en cartas buenas o neutras sin opciones (sí en las que piden decisión, las malas, las amenazas y las que pausan con "pausar en todo"): `fastForwardCheck` en `worker.ts` usa `cardPauses`. En una partida nueva a ⏩ (384×832, 19 días) todas las cartas que lo detuvieron tenían opciones o eran malas. **Falta (núcleo):** el ritmo de la primera transición.
+- ✅ **Núcleo hecho (2026-12-18).** Población de la Piedra Viva 10 enanos y 1 nacido; especialista = cualquier oficio que no da comida con nivel ≥ 5; la estrategia que indaga arma hogueras según las razones y elige las crisis por `optionEffects`. Mapa real (mundos 777, 1, 2026 × semillas 1, 2): Asentamiento en los años 2,18–2,42 en 6 de 6; la descuidada no llega en 5 años. Ver "Revisión fase 5, el núcleo" en `docs/decisiones.md`.
+
+### REV5-03 · Las razones del medidor muestran lo que falta · P1 · S
+- `measureMeters` (`eras/meters.ts`) descarta las partes que valen 0, y ninguna parte dice su máximo. Mostrar todas las partes con su máximo y lo que falta: "nacidos en la colonia (0 de 2) 0 / 30", "años con excedente (1 de 3) 12 / 35", "enanos (11 de 16) 34 / 50". En la pantalla, las partes incompletas van primero y en otro estilo (por ejemplo, "→ falta").
+- **CA:** prueba en `eras.test.ts`: con 0 nacidos, las razones de Población incluyen "nacidos" con valor 0 y máximo 30. En Pixel 7, al tocar un medidor que no pasa el umbral, la primera línea es la parte que más puntos puede sumar.
+- ◐ **Pantalla hecha (2026-12-18).** Partes incompletas primero (la que más puede sumar arriba), con "→", borde ámbar, "valor / máximo" y "falta N"; el recuadro de la fase dice qué falta por medidor ("Población falta 12 → 0 nacidos en la colonia: hasta +30"). Lee `max` de cada razón si llega; sin él, una parte en 0 cuenta como incompleta. Captura `rev5fix/pixel7-era-0-poblacion.png` (con datos de ejemplo). **Falta (núcleo):** que `measureMeters` mande las partes en 0 y su `max`.
+- ✅ **Núcleo hecho (2026-12-18).** Todas las partes que se llenan van aunque valgan 0, con `max` y "(hay de meta)" en la etiqueta. Prueba en `eras.test.ts`.
+
+### REV5-04 · El aviso de "Solo X sabe" sin falsas alarmas · P1 · S
+- `warnLast` (`saber/index.ts`) avisa justo después de cada descubrimiento (el descubridor es el único portador) y da como causa "Murieron o se fueron los demás que sabían…". En 9 partidas de 6 años salió 6 a 9 veces por partida, con pausa, y nunca se perdió un saber por muerte. Avisar solo si (a) el saber **tuvo** 2 o más portadores y quedó 1, o (b) el único portador tiene 60 o más años o está herido grave, sin aprendiz o con un aprendiz por debajo del 50 %. La causa debe decir lo que pasó ("Murió Olaf, el otro que lo sabía" o "Selma tiene 61 años y nadie lo aprende todavía").
+- **CA:** en 3 partidas sin pantalla de 3 años (mapa real), ninguna carta `saber:peligro:` sale en los 3 días siguientes a un descubrimiento, y ninguna dice "murieron" sin una muerte de un portador en los 30 días anteriores. Una prueba que mata al segundo portador sí produce la carta.
+- ◐ **Núcleo hecho (2026-12-18).** Avisa solo si tuvo ≥ 2 portadores y quedó 1 (causa con el muerto de los últimos 30 días) o si el único es viejo sin aprendiz al 50 %. Pruebas en `saber.test.ts` (un descubrimiento nuevo no avisa; matar a los demás portadores sí, con su causa). Falta: las 3 partidas de 3 años del CA.
+
+### REV5-05 · Lo que hace una línea sin nadie · P1 · S
+- El panel dice "Sin nadie, la línea no avanza" y marca "· detenida", pero la línea avanza despacio (quien tuvo la idea, en sus ratos libres). En Pixel 7: 27 % "detenida" al día 14. Cambiar a "· despacio (~N días)" con la estimación sin asignado, y la ayuda a "Sin nadie, avanza despacio. Quien indaga la saca en ~N días y deja otros trabajos". En la lista de candidatos, "Nadie" dice "Avanza despacio".
+- **CA:** en `saber-ui.test.ts`, una línea sin asignado y con avance > 0 no muestra "detenida". Con Playwright, el texto de la ayuda coincide con lo que pasa: tras 5 días sin asignado, el % subió.
+- ✅ **Hecho (2026-12-18).** "· despacio" (con "~N días" si el núcleo manda `idleEtaDays`), ayuda y "Nadie" nuevos; prueba en `saber-ui.test.ts`. En la partida a ⏩ del día 19, las líneas sin nadie estaban en 43 % y 56 % · despacio.
+- ✅ **Núcleo (2026-12-18):** `LineaView.idleEtaDays` y `slowBy`, con prueba de que la línea avanza a ese ritmo.
+
+### REV5-06 · Pistas del Saber y de la era · P1 · S
+- No hay pista ni entrada en la Guía para el Saber, las líneas de indagación ni el indicador de era. Agregar a `src/content/hints.ts`: (a) "Tus enanos tienen ideas. En 💭 Saber, elige quién indaga cada una: la saca antes y deja otros trabajos", con el ancla en el botón Saber y el momento "primera línea"; (b) "Lo que sabe un solo enano se pierde si muere. Pídele que lo enseñe", con el primer saber en peligro; (c) "La colonia pasa de era cuando sus cinco medidores llegan al umbral. Tócalo para ver qué falta", con el ancla en el indicador cuando llegan 3/5 (o el día 10).
+- **CA:** con Playwright en 384×832, en una partida nueva a 4×, la pista (a) sale el día de la primera línea, apunta al botón Saber y no tapa la carta de llegada. Las tres aparecen en Menú → Guía.
+- ✅ **Hecho (2026-12-18).** Tres pistas (tema "saber") y tres entradas fijas en la Guía. En 384×832 a ⏩, la pista (a) salió apuntando a Saber sin ninguna carta abierta (día 10: la regla de 40 s entre pistas la demoró) y la (c), al indicador el día 18 (`rev5fix/n384-pista-saber.png`). Las ideas sin nadie entraron a Pendientes el día 15.
+
+### REV5-07 · Las crisis muestran lo que pesan · P1 · S
+- Debajo de cada opción de una crisis de la era, una línea corta con su efecto sobre los medidores y los días ("🔥 −10 energía · 15 días"), sacada de `MODIFICADORES`. Si la opción dejaría un medidor bajo el umbral, se marca ("⚠ la energía quedaría en 53/60"). En el recuadro de la transición, cuando algún medidor está bajo el umbral: "⚠ Energía bajo el umbral: N días para recuperarla", con la cuenta de `flaquea`.
+- **CA:** con `demoEra(1)` y una partida en transición, cada opción de las 6 crisis muestra su efecto. Al flaquear, el panel y Pendientes dicen los días que quedan. Prueba de `eras-ui.test.ts` con el texto.
+- ✅ **Hecho (2026-12-18).** `crisis-notes.ts` → `UICard.optionNotes` (efecto agrupado por decisión y aviso de umbral); "Energía bajo el umbral: N días para recuperarlo" en el recuadro y en Pendientes (rango 4), con `weakDaysLeft` del núcleo si llega o la cuenta de la pantalla. `demoCrisis(0..5)`: las 6 crisis con su efecto (`rev5fix/demo.txt`, `*-crisis-1.png`, `*-era-1-flaquea.png`). Pruebas en `saber-ui.test.ts` y `pending-hints.test.ts`.
+- ✅ **Núcleo (2026-12-18):** `EraView.weakDaysLeft` y `under` (prueba en `eras.test.ts`); `EventCard.optionEffects` con los efectos por opción (compatible con `crisis-notes.ts`, que sale de la misma tabla). La carta "El cambio flaquea" dice los mismos días que `weakDaysLeft`.
+
+### REV5-08 · Ideas para todo el camino hasta la transición · P1 · M
+- Con la estrategia que indaga, no quedan líneas desde el día 80–280 (año 1,3–4,7), y la transición llega en el año 3,8 o más. Opciones: frenar el ritmo de descubrimientos del Asentamiento (más `cost`, condiciones `when` más exigentes), sumar descubrimientos de la Piedra Viva y del Asentamiento que no sean clave, o abrir líneas de "perfeccionar" (un saber ya sabido sube un nivel). La meta es que siempre haya 2 o más líneas hasta que empiece la transición.
+- **CA:** en 3 partidas sin pantalla del mapa real con la estrategia que indaga, hay al menos 2 líneas abiertas el 80 % de los días hasta la transición, y el medidor de conocimiento no pasa el umbral antes del año 1,5.
+- ✅ **Hecho (2026-12-18).** Costos del Asentamiento al doble y chispa al 35 % (mínimo 20). Mapa real con la estrategia que indaga: ≥ 2 líneas el 98–100 % de los días hasta la transición; conocimiento sobre el umbral en el año 1,62–1,80. Sin órdenes, primer descubrimiento entre los días 30 y 45.
+
+### REV5-09 · Las crisis cambian algo en la colonia · P2 · M
+- Las opciones de las crisis solo ponen banderas que mueven los medidores y el ánimo, y los resultados prometen cosas que no pasan ("Se apagan las hogueras pequeñas"). Darles un efecto que se vea: "Todos a juntar combustible", la prioridad de recolección alta por 5 días; "Una sola hoguera", apagar las demás; "Que los jóvenes vuelvan a cazar", la caza siempre por 10 días; "Separar los dormideros", marcar una sala para excavar. O reescribir los resultados. Pasar por la auditoría.
+- **CA:** para cada opción, una prueba comprueba el efecto en el mundo, o el texto del resultado ya no lo promete.
+- ✅ **Hecho (2026-12-18).** Volver a cazar trae comida; las decisiones de la enseñanza cambian `teachRate` mientras dura la bandera (+50 %, +30 %, −25 %, +10 con maestro viejo); los resultados que prometían cosas que no pasan se reescribieron.
+
+### REV5-10 · Retroceso en una sola carta · P2 · S
+- Al retroceder salen 5 cartas "Se perdió: …" y "La colonia retrocede", todas con pausa y en el mismo tick, y después la carta de la caída. Juntar las pérdidas forzadas en la carta del retroceso (o del fracaso), que ya las nombra, y no mandar cartas `saber:perdido:` cuando la pérdida es parte de un retroceso o de un fracaso. Lo mismo para el fracaso (hoy son 2 cartas).
+- **CA:** en la partida con hambruna (mundo 777, semilla 2), el retroceso produce una carta que pausa más la carta especial de la caída. Los saberes perdidos se listan en ella y en la crónica.
+- ✅ **Núcleo hecho (2026-12-18).** Las pérdidas forzadas no sacan carta (las nombra la del retroceso o el fracaso). Prueba en `saber.test.ts`.
+
+### REV5-11 · Una sola escala de chance en "¿Quién indaga?" · P2 · S
+- Los sugeridos dicen "curiosa, Medicina 2: puede · ~6 días" y el resto, "Medicina 2 · ●○○ poca", sin días. Usar el mismo formato para todos: puntos más palabra (●●● buena, ●●○ regular, ●○○ poca) y "~N días". "Puede" y "le cuesta" no dicen nada sin la escala. (AUD5-05 ya unificó los datos en el núcleo.)
+- **CA:** en 384×832, todas las filas de la lista tienen puntos, palabra y días. Prueba en `saber-ui.test.ts`.
+- ✅ **Hecho (2026-12-18).** `chanceNote` pasa el veredicto a ●●● buena / ●●○ regular / ●○○ poca / ○○○ le falta oficio en todas las filas; prueba en `saber-ui.test.ts` y captura `rev5fix/n384-quien.png`.
+
+### REV5-12 · Pérdidas forzadas con texto justo · P2 · S
+- La carta dice "En el desorden de estos días y nadie más aprendió X" de saberes que sabían 14 enanos. Cambiar a "Con el cambio fallido, el clan dejó de practicar X y se olvidó" (fracaso) y "Con la caída, el clan dejó de practicar X" (retroceso). Decir cuántos lo sabían y que vuelve como línea a mitad de esfuerzo. En el fracaso, decir cuál se perderá antes de que pase: el aviso "El cambio flaquea" nombra lo que se olvidaría.
+- **CA:** prueba de texto en `eras.test.ts`. Con Playwright, la carta "El cambio flaquea" nombra el saber que se perdería, y si fracasa se pierde ese mismo saber.
+- ◐ **Núcleo hecho (2026-12-18).** "Con el cambio fallido / Con la caída, el clan dejó de practicar X y se olvidó: vuelve como idea, a mitad de esfuerzo." Prueba en `eras.test.ts`. Falta: que "El cambio flaquea" nombre lo que se perdería.
+
+### REV5-13 · La carta "Una nueva era" dice qué cambia · P2 · S
+- Agregar 2 o 3 líneas: "Ahora las metas son más altas (umbral 75)", "Si un medidor cae bajo 30 mucho tiempo, la colonia retrocede" y lo nuevo que trae la era (encargos, eventos). Con legado normal, no mostrar "◇ Legado" junto a "(sin legado especial)": poner "Un cambio con costos, sin heridas hondas" como texto del legado y sacar la línea del historial.
+- **CA:** captura en 384×832 de la carta con legado normal y con Edad Dorada: dice qué cambia y no se contradice.
+- ✅ **Hecho (2026-12-18).** Lo nuevo de la era, el umbral, el piso y el retroceso, y si es la última era jugable; el legado normal es su texto, sin "◇ Legado" ni "(sin legado especial)". Capturas `rev5fix/n384-momento-normal.png` y `n384-momento-dorada.png`.
+
+### REV5-14 · Pendientes sin ruido de la era y del saber · P2 · S
+- Al día 3, "💭 3 ideas sin nadie que las indague" queda primero en Pendientes, encima del encargo y de "marca qué excavar". La crisis de la transición queda en Pendientes durante toda la etapa (10 días), aunque ya se respondió. Opciones: las líneas sin nadie solo desde el día 10 o si llevan 5 días sin nadie, y la crisis solo mientras su carta está sin responder (después basta el indicador "→ N d").
+- **CA:** en una partida nueva, Pendientes no muestra ideas sin nadie antes del día 10. Con una crisis ya respondida, Pendientes no la muestra. Prueba en `pending-hints.test.ts`.
+- ✅ **Hecho (2026-12-18).** Ideas sin nadie desde el día 10; la era no repite la crisis (su carta ya está mientras no se responde). Pruebas en `pending-hints.test.ts`.
+
+### REV5-15 · "¿Por qué?" de "La era se sostuvo" · P3 · S
+- Responde "Algún medidor de la colonia lleva días bajo el piso de su era", que es la causa del problema. Cambiar a "Todos los medidores pasaron 5 días sobre el piso" y nombrar el que se recuperó.
+- **CA:** prueba de texto en `eras.test.ts`.
+- ✅ **Hecho (2026-12-18).** "Todos los medidores pasaron N días seguidos sobre el piso de la era." Prueba en `eras.test.ts`.
+
+### REV5-16 · Textos repetidos y nombres que chocan · P3 · S
+- "Crisis: Primera crisis: el fuego no alcanza" (Pendientes) y "Etapa 1 de 3: Primera crisis: el fuego no alcanza" (panel): quitar uno de los dos prefijos. En el menú, "⭐ Camino de la era" abre los hitos y se confunde con el panel de la era: renombrarlo a "⭐ Hitos".
+- **CA:** captura del panel en transición y del menú, sin prefijos repetidos y con "Hitos".
+- ✅ **Hecho (2026-12-18).** El panel y el aviso de etapa muestran solo "Primera crisis: …"; la era ya no pone "Crisis: …" en Pendientes; menú "⭐ Hitos". Capturas `rev5fix/n384-era-1-flaquea.png` y `n384-menu.png`.

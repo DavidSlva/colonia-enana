@@ -128,13 +128,20 @@ describe("tradición oral", () => {
     s.f = [100];
     const trabajo0 = people.culture[V.trabajo];
     ctx.st.flags.set("costumbre_cuentos", -1);
+    // El registro guarda solo 8 líneas: se anota todo lo dicho para no depender de qué más pasó en esos 40 días.
+    const said: string[] = [];
+    const say = sim.say.bind(sim);
+    sim.say = (m: string) => {
+      said.push(m);
+      say(m);
+    };
     days(sim, 40);
     expect(s.k.length).toBe(10);
     expect(s.n).toBeGreaterThanOrEqual(6);
     expect(Math.min(...s.f)).toBeLessThan(100);
     expect(s.v).toBe(V.trabajo);
     expect(people.culture[V.trabajo]).toBeGreaterThan(trabajo0);
-    expect(sim.log.some((l) => l.includes("enseñanza del clan"))).toBe(true);
+    expect(said.some((l) => l.includes("enseñanza del clan"))).toBe(true);
     // Oír un relato deja un pensamiento con motivo visible.
     expect([...ctx.st.thoughts.values()].flat().some((t) => t.l === "Oyó una hazaña del clan" || t.l === "Orgullo por los relatos del clan")).toBe(true);
   });

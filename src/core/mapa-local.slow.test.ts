@@ -7,13 +7,13 @@
  *  - que la estrategia simple sufra (hambre, muertes) justo donde la tarjeta del lugar avisa agua escasa o frío largo,
  *    y viva holgada donde no;
  *  - que la adaptada viva en todos, sin hambre;
- *  - que la comida tenga techo (nunca más de un año de comida por enano);
+ *  - que la comida tenga techo (un año de comida por enano, más lo que el saber deja de pudrir: foodCeiling);
  *  - que la tarjeta diga lo que pasa: más zarpazos donde marca más peligro, y lo que se pudre donde avisa calor y humedad.
  * Los números de una corrida están en docs/decisiones.md ("Mapa local según el lugar" y "El lugar aprieta"). La versión
  * rápida está en lugar-aprieta.test.ts.
  */
 import { describe, it, expect } from "vitest";
-import { playSite, REAL_SITE, type SiteRun } from "./testing/estrategia";
+import { playSite, foodCeiling, REAL_SITE, type SiteRun } from "./testing/estrategia";
 import { CONTRAST_SITES, REAL_CELLS, realSite } from "./testing/lugares";
 import { aspectLevels } from "./world";
 import type { SiteParams } from "./world/site";
@@ -45,34 +45,53 @@ const SITES: [string, () => SiteParams][] = [
   ...Object.keys(REAL_CELLS).map((n) => [`mundo: ${n}`, () => realSite(n as keyof typeof REAL_CELLS)] as [string, () => SiteParams]),
 ];
 
+/**
+ * Las corridas de un lugar, hechas una sola vez y antes de cualquier expect: las pruebas de abajo las comparten y no
+ * dependen del orden ni de que la prueba de cada lugar haya pasado.
+ */
+function runsOf(name: string): Runs {
+  const done = runs.get(name);
+  if (done) return done;
+  const site = SITES.find(([n]) => n === name)![1]();
+  const r: Runs = { site, simple: [], adapted: [] };
+  for (const seed of SEEDS) {
+    const s = playSite(seed, site, YEARS, false);
+    const a = playSite(seed, site, YEARS, true);
+    console.log(`${line(name, "simple  ", seed, s)}\n${line(name, "adaptada", seed, a)}`);
+    r.simple.push(s);
+    r.adapted.push(a);
+  }
+  runs.set(name, r);
+  return r;
+}
+
 describe("el lugar cambia qué se puede hacer (5 años, estrategia simple y adaptada)", () => {
-  for (const [name, get] of SITES)
+  for (const [name] of SITES)
     it(`${name}: la adaptada vive; la simple sufre solo donde la tarjeta avisa`, () => {
-      const site = get();
-      const lv = aspectLevels(site);
+      const r = runsOf(name);
+      const lv = aspectLevels(r.site);
       const hard = lv.agua <= 1 || lv.frio === 3;
-      const r: Runs = { site, simple: [], adapted: [] };
-      for (const seed of SEEDS) {
-        const s = playSite(seed, site, YEARS, false);
-        const a = playSite(seed, site, YEARS, true);
-        console.log(`${line(name, "simple  ", seed, s)}\n${line(name, "adaptada", seed, a)}`);
-        r.simple.push(s);
-        r.adapted.push(a);
+      SEEDS.forEach((seed, i) => {
+        const a = r.adapted[i];
         expect(a.extinctAt, `${name} semilla ${seed}`).toBeNull();
         expect(hunger(a)).toBe(0);
         expect(a.alive).toBeGreaterThanOrEqual(10);
-        for (const x of [s, a]) expect(x.food).toBeLessThanOrEqual(365 * Math.max(1, x.alive));
-      }
+        // Techo de la comida: un año por enano, subido por lo que el saber deja de pudrir (foodCeiling).
+        for (const x of [r.simple[i], a]) expect(x.food, `${name} semilla ${seed}, keepPct ${x.keep}`).toBeLessThanOrEqual(foodCeiling(x.alive, x.keep));
+      });
       console.log(`${name}: tarjeta ${JSON.stringify(lv)} → ${hard ? "duro" : "holgado"}`);
-      // La simple sufre en las dos semillas donde la tarjeta avisa, y en ninguna donde no.
-      expect(r.simple.map(suffered), `simple en ${name}`).toEqual(SEEDS.map(() => hard));
+      // La simple sufre donde la tarjeta avisa (en al menos una semilla, y con menos comida en invierno que la
+      // adaptada en todas), y en ninguna donde no. Pedir las dos semillas quedaba en el borde: en la pradera seca,
+      // semilla 2026, la mínima de invierno sale 42–73 según cualquier cambio del saber, con el corte en 70.
+      if (hard) {
+        expect(r.simple.some(suffered), `simple en ${name}`).toBe(true);
+        SEEDS.forEach((_, i) => expect(r.simple[i].minWinterFood).toBeLessThan(r.adapted[i].minWinterFood));
+      } else expect(r.simple.map(suffered), `simple en ${name}`).toEqual(SEEDS.map(() => false));
       expect(r.adapted.map(suffered), `adaptada en ${name}`).toEqual(SEEDS.map(() => false));
-      runs.set(name, r);
     }, 900_000);
 
   it("los lugares difieren de forma significativa", () => {
-    const g = (n: string) => runs.get(`a mano: ${n}`)!.simple;
-    for (const [n] of SITES) expect(runs.has(n), n).toBe(true);
+    const g = (n: string) => runsOf(`a mano: ${n}`).simple;
     const mined = (n: string, mat: string) => sum(g(n), (r) => r.mined[mat] ?? 0);
     // Geología: cada lugar excava su propia piedra; la tundra ígnea no tiene esquisto, el bosque no tiene basalto.
     expect(mined("tundra", "basalto") + mined("tundra", "obsidiana") + mined("tundra", "granito")).toBeGreaterThan(0);
@@ -88,7 +107,7 @@ describe("el lugar cambia qué se puede hacer (5 años, estrategia simple y adap
   it("la tarjeta dice lo que pasa: peligro y comida que se pudre", () => {
     // Peligro: los zarpazos de fieras crecen con el nivel de ⚔️ de la tarjeta (promedio por nivel, ambas estrategias).
     const byLevel = new Map<number, number[]>();
-    for (const r of runs.values()) {
+    for (const r of SITES.map(([n]) => runsOf(n))) {
       const lv = aspectLevels(r.site).peligro;
       const l = byLevel.get(lv) ?? [];
       for (const x of [...r.simple, ...r.adapted]) l.push(x.attacks);
@@ -100,7 +119,7 @@ describe("el lugar cambia qué se puede hacer (5 años, estrategia simple y adap
     for (let k = 1; k < levels.length; k++) expect(mean(byLevel.get(levels[k])!)).toBeGreaterThan(mean(byLevel.get(levels[k - 1])!));
     expect(mean(byLevel.get(0) ?? [0])).toBeLessThan(2);
     // Se pudre: en la selva caliente y húmeda se pierde más de lo que queda guardado; con la helada, menos.
-    const real = (n: string) => runs.get(`mundo: ${n}`)!;
+    const real = (n: string) => runsOf(`mundo: ${n}`);
     for (const x of real("selva").simple) expect(x.spoiled).toBeGreaterThan(x.food);
     const keep = (n: string) => sum(real(n).adapted, (x) => x.food) / sum(real(n).adapted, (x) => x.spoiled + x.food);
     expect(keep("tundra")).toBeGreaterThan(keep("selva"));

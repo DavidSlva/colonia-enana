@@ -8,7 +8,7 @@
  * "Generaciones: migrantes que equilibran al clan").
  */
 import { describe, it, expect } from "vitest";
-import { playCentury, type CenturyResult } from "./testing/estrategia";
+import { playCentury, foodCeiling, type CenturyResult } from "./testing/estrategia";
 import { TICKS_PER_YEAR } from "./calendar";
 
 // Cinco semillas (antes tres): desde "El lugar aprieta" la comida tiene techo y las historias cambian; en 2026 y 7 los
@@ -35,8 +35,9 @@ describe("un siglo con todos los sistemas (estrategia simple)", () => {
       for (const d of r.decades) births += d.births;
       expect(births).toBeGreaterThan(0); // hay generaciones nuevas
       if (r.extinctAt === null) expect(r.sim.tick).toBe(100 * TICKS_PER_YEAR);
-      // La comida tiene techo (decisión "El lugar aprieta": se echa a perder): nunca más de un año por enano.
-      for (const d of r.decades) expect(d.food).toBeLessThanOrEqual(365 * Math.max(1, d.alive));
+      // La comida tiene techo (decisión "El lugar aprieta": se echa a perder): un año por enano, que el saber que
+      // conserva (vasijas, humo, despensa) sube en proporción a lo que deja de pudrirse (foodCeiling).
+      for (const d of r.decades) expect(d.food, `año ${d.year}, keepPct ${d.keep}`).toBeLessThanOrEqual(foodCeiling(d.alive, d.keep));
     }, 600_000);
   }
 

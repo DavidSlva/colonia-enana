@@ -12,14 +12,20 @@ import { saveSim, loadSim } from "../save";
 import { installPeople, People } from "../people";
 import { TICKS_PER_DAY } from "../calendar";
 import { checkSaveResume } from "../testing/guardado";
-import { assigningCase } from "./testkit";
+import { assigningCase, firstUnassigned } from "./testkit";
 import { DESCUBRIMIENTOS } from "../../content/saber";
-import { saberOf, installSaber, parseWhen, MIN_LINES, MAX_LINES, FIRST_LINE_DAY, type SaberModule } from "./index";
+import { saberOf, installSaber, parseWhen, sliceAt, MIN_LINES, MAX_LINES, FIRST_LINE_DAY, SABER_SLICES, SABER_PERIOD, type SaberModule } from "./index";
+import { SABER_BLOB } from "./api";
 import { SaberEstado, DOMINIOS, ERAS } from "./api";
+import { SKILLS, SKILL_LABEL } from "../people/api";
+import { F, NUM_FACETS, THOUGHT_INDEX } from "../people/data";
 
 const days = (sim: Sim, n: number) => {
   for (let t = 0; t < n * TICKS_PER_DAY; t++) sim.step();
 };
+
+/** Colono del primer candidato libre de una línea (la lista del núcleo), o undefined. */
+const free = (s: SaberModule, line: string) => s.candidates(line).find((c) => !c.busy)?.id;
 
 function newGame(seed = 5, colonists = 7): { sim: Sim; s: SaberModule } {
   const sim = new Sim({ w: 48, h: 48, d: 3, seed, colonists });
@@ -98,7 +104,7 @@ describe("saber: partida", () => {
       expect(s.has(l.id)).toBe(false);
       for (const g of def.requires) expect(g.some((r) => s.has(r)), `${l.id}: ${g}`).toBe(true);
       expect([...living].some((n) => l.why.startsWith(n)), l.why).toBe(true);
-      expect(l.candidates!.length).toBeGreaterThan(0);
+      expect(s.candidates(l.id).length).toBeGreaterThan(0);
       expect(l.progress).toBeGreaterThanOrEqual(0);
     }
   });
@@ -109,7 +115,7 @@ describe("saber: partida", () => {
     let done: string | null = null;
     for (let day = 0; day < 80 && !done; day++) {
       const l = s.views().lines[0];
-      if (l && !l.assigned && l.candidates?.length) sim.apply({ type: "inquiry_assign", line: l.id, agent: l.candidates[0].id });
+      if (l && !l.assigned && free(s, l.id)) sim.apply({ type: "inquiry_assign", line: l.id, agent: free(s, l.id)! });
       const before = new Set(DESCUBRIMIENTOS.filter((d) => s.has(d.id)).map((d) => d.id));
       days(sim, 1);
       done = DESCUBRIMIENTOS.find((d) => s.has(d.id) && !before.has(d.id))?.id ?? null;
@@ -150,7 +156,7 @@ describe("saber: partida", () => {
     expect(s.lineCost[k]).toBeLessThanOrEqual(DESCUBRIMIENTOS[d].cost * 100);
     for (let day = 0; day < 60 && !s.has("piedra_tallada"); day++) {
       const l = s.views().lines.find((x) => x.id === "piedra_tallada");
-      if (l && !l.assigned && l.candidates?.length) sim.apply({ type: "inquiry_assign", line: l.id, agent: l.candidates[0].id });
+      if (l && !l.assigned && free(s, l.id)) sim.apply({ type: "inquiry_assign", line: l.id, agent: free(s, l.id)! });
       days(sim, 1);
     }
     expect(s.has("piedra_tallada")).toBe(true);
@@ -199,7 +205,7 @@ describe("saber: determinismo y guardado", () => {
       const { sim, s } = newGame(21, 8);
       for (let day = 0; day < 25; day++) {
         const l = s.views().lines[day % 2];
-        if (l && !l.assigned && l.candidates?.length) sim.apply({ type: "inquiry_assign", line: l.id, agent: l.candidates[0].id });
+        if (l && !l.assigned && free(s, l.id)) sim.apply({ type: "inquiry_assign", line: l.id, agent: free(s, l.id)! });
         days(sim, 1);
       }
       return { h: stateHash(sim), lines: s.views().lines.map((l) => l.id).join() };
@@ -268,11 +274,256 @@ describe("saber: vista y tarea desde el principio", () => {
     expect(v.find((k) => k.id === "fuego")!.riskText).toBe("Lo sabe todo el clan.");
     days(sim, FIRST_LINE_DAY);
     const l = s.views().lines[0];
-    const a = l.candidates![0].id;
+    const a = free(s, l.id)!;
     sim.apply({ type: "inquiry_assign", line: l.id, agent: a });
     expect(s.inquiryOf(sim.agents.nameId[a])).toBe(l.name);
     sim.agents.job[a] = -1;
     sim.agents.activity[a] = Activity.Idle;
     expect(currentTaskLabel(sim, a)).toMatch(/^Indagando: /);
   });
+});
+
+// ------------------------------------------------------------------ auditoría de la fase 5
+
+describe("saber: auditoría de la fase 5", () => {
+  type Priv = { openLine(d: number, rec: boolean): boolean; closeLine(k: number): void };
+  const idx = (id: string) => DESCUBRIMIENTOS.findIndex((x) => x.id === id);
+
+  it("AUD5-05: la lista de quién indaga es del núcleo, con el oficio del descubrimiento y los días de la carta", () => {
+    const { sim, s } = newGame(9, 12);
+    days(sim, 1);
+    const priv = s as unknown as Priv;
+    const cases: [string, string][] = [["ahumado", "cocina"], ["corral", "combate"], ["acequia", "construccion"], ["brasa_dormida", "cocina"], ["galeria", "mineria"]];
+    for (const [id, skill] of cases) {
+      expect(DESCUBRIMIENTOS[idx(id)].skill, id).toBe(skill);
+      for (let k = 0; k < MAX_LINES; k++) priv.closeLine(k);
+      expect(priv.openLine(idx(id), false), id).toBe(true);
+      // La chispa se sortea en las tajadas del día; aquí se fija a mano para ver la línea ya.
+      const lk = s.lineD.indexOf(idx(id));
+      s.lineSpark[lk] = sim.agents.nameId[sim.agents.n0[0]];
+      s.lineWait[lk] = 0;
+      const list = s.candidates(id);
+      const adults = new Set<number>();
+      for (let a = 0; a < sim.agents.count; a++) if (sim.agents.tier[a] === Tier.Detailed && s.canInquire(sim.agents.nameId[a])) adults.add(a);
+      // Todos los adultos N0 que pueden indagar, de más rápido a más lento, con la nota del oficio del descubrimiento.
+      expect(new Set(list.map((c) => c.id))).toEqual(adults);
+      for (let i = 1; i < list.length; i++) expect(list[i].etaDays, id).toBeGreaterThanOrEqual(list[i - 1].etaDays);
+      const label = SKILL_LABEL[skill as (typeof SKILLS)[number]];
+      for (const c of list) expect(c.note, `${id}: ${c.note}`).toContain(label);
+      // Asignado, la carta de la línea da los mismos días que la lista.
+      const c = list[0];
+      sim.apply({ type: "inquiry_assign", line: id, agent: c.id });
+      const line = s.views().lines.find((l) => l.id === id)!;
+      expect(line.assigned!.id).toBe(c.id);
+      expect(line.etaDays).toBe(c.etaDays);
+      // El asignado ya no está en la lista de su línea.
+      expect(s.candidates(id).some((x) => x.id === c.id)).toBe(false);
+    }
+  });
+
+  it("AUD5-14: si muere quien tuvo la idea y nadie indaga, la idea pasa a otro (o la línea se cierra)", () => {
+    const run = () => {
+      const { sim, s } = newGame(13, 9);
+      days(sim, FIRST_LINE_DAY + 1);
+      const k = s.lineD.findIndex((d, i) => d >= 0 && s.lineWho[i] < 0);
+      expect(k).toBeGreaterThanOrEqual(0);
+      const d = s.lineD[k];
+      const spark = s.lineSpark[k];
+      const a = s.agentOf(spark);
+      (sim.people as People).killHook!(a, "accidente");
+      const prog = s.lineProg[k];
+      days(sim, 2);
+      const same = s.lineD[k] === d;
+      if (same) {
+        expect(s.lineSpark[k]).not.toBe(spark);
+        expect(s.canInquire(s.lineSpark[k])).toBe(true);
+        expect(s.lineProg[k]).toBeGreaterThan(prog);
+      }
+      return { same, h: stateHash(sim) };
+    };
+    const a = run();
+    expect(run()).toEqual(a);
+  });
+
+  it("AUD5-09: toda clave de `unlocks` la lee algún sistema o el medidor de instituciones", () => {
+    // Fuentes del núcleo (sin las pruebas ni el propio saber), como texto.
+    const raw = import.meta.glob<string>(["../**/*.ts", "!../**/*.test.ts", "!./**"], { query: "?raw", import: "default", eager: true });
+    const src = Object.entries(raw);
+    const effect: string[] = [];
+    const meterOnly: string[] = [];
+    const orphans: string[] = [];
+    for (const key of new Set(DESCUBRIMIENTOS.flatMap((d) => d.unlocks))) {
+      const where = src.filter(([, t]) => t.includes(`"${key}"`)).map(([f]) => f);
+      const systems = where.filter((f) => !f.endsWith("eras/meters.ts"));
+      if (systems.length) effect.push(key);
+      else if (where.length) meterOnly.push(key);
+      else orphans.push(key);
+    }
+    expect(orphans).toEqual([]);
+    // Las que solo cuentan para el medidor (su texto lo dice) y las que además tienen efecto.
+    expect(meterOnly.sort()).toEqual(["calendario", "conteo"]);
+    expect(effect).toEqual(expect.arrayContaining(["ritos", "consejo", "almacen", "hogueras", "huertos", "curar"]));
+    for (const d of DESCUBRIMIENTOS) if (d.unlocks.some((k) => meterOnly.includes(k))) expect(d.text, d.id).toContain("institución");
+  });
+
+  it("AUD5-06: indagar no promete riesgos que no existen", () => {
+    expect(DESCUBRIMIENTOS.filter((d) => d.risk).map((d) => d.id)).toEqual([]);
+  });
+
+  it("AUD5-06: con el Rito de la última piedra, la muerte de alguien lejano ya no apena a todo el clan", () => {
+    const grief = (ritos: boolean) => {
+      const { sim, s } = newGame(6, 10);
+      days(sim, 1);
+      const orig = s.unlocked.bind(s);
+      s.unlocked = (k: string) => (k === "ritos" ? ritos : orig(k));
+      const pe = sim.people as People;
+      const t = THOUGHT_INDEX.get("murio_colono")! + 1;
+      const count = () => {
+        let n = 0;
+        for (let i = 0; i < pe.thT.length; i++) if (pe.thT[i] === t) n++;
+        return n;
+      };
+      const before = count();
+      let a = -1;
+      for (let i = 0; i < sim.agents.count && a < 0; i++) if (sim.agents.tier[i] === Tier.Detailed) a = i;
+      pe.killHook!(a, "accidente");
+      days(sim, 1);
+      return count() - before;
+    };
+    expect(grief(false)).toBeGreaterThan(0);
+    expect(grief(true)).toBe(0);
+  });
+
+  it("AUD5-06: con la Ronda de los mayores, una discusión deja la mitad de rencor", () => {
+    const loss = (consejo: boolean) => {
+      const { sim, s } = newGame(6, 6);
+      const orig = s.unlocked.bind(s);
+      s.unlocked = (k: string) => (k === "consejo" ? consejo : orig(k));
+      const pe = sim.people as People;
+      const chat = (pe as unknown as { chat(p: number, q: number, r: { int(n: number): number }): void }).chat.bind(pe);
+      const [p, q] = [0, 1];
+      pe.facet[p * NUM_FACETS + F.colera] = 50;
+      const before = pe.opinion(q, p);
+      chat(p, q, { int: () => 0 }); // la peor charla posible sin insulto: una discusión
+      return before - pe.opinion(q, p);
+    };
+    expect(loss(false)).toBe(4);
+    expect(loss(true)).toBe(2);
+  });
+});
+
+// ------------------------------------------------------------------ la pasada por tajadas
+
+describe("saber: revisión de jugabilidad de la fase 5", () => {
+  it("REV5-04: un descubrimiento nuevo (un solo portador) no avisa \"Solo X sabe\"; quedar en uno tras tener dos, sí, con su causa", () => {
+    const { sim, s } = newGame(5);
+    days(sim, FIRST_LINE_DAY + 1);
+    const line = s.views().lines[0];
+    expect(line).toBeDefined();
+    sim.apply({ type: "inquiry_assign", line: line.id, agent: free(s, line.id)! });
+    for (let d = 0; d < 120 && !s.has(line.id); d++) days(sim, 1);
+    expect(s.has(line.id)).toBe(true);
+    days(sim, 2);
+    const name = DESCUBRIMIENTOS.find((x) => x.id === line.id)!.name.toLowerCase();
+    expect(sim.cards.some((c) => c.title.startsWith("Solo ") && c.title.endsWith(name))).toBe(false);
+    // Lo común de los fundadores (varios portadores): al quedar uno, avisa y dice quién murió.
+    const d = DESCUBRIMIENTOS.findIndex((x) => x.id === "piedra_tallada");
+    const carriers: number[] = [];
+    for (let a = 0; a < sim.agents.count; a++) if (sim.agents.activity[a] !== Activity.Dead && s.knows(sim.agents.nameId[a], d)) carriers.push(a);
+    expect(carriers.length).toBeGreaterThanOrEqual(2);
+    for (let p = 0; p < s.cap; p++) if (s.learn[p] === d + 1) s.learn[p] = 0;
+    for (const a of carriers.slice(1)) (sim.people as People).killHook!(a, "accidente");
+    s.run();
+    const card = sim.cards.find((c) => c.title.startsWith("Solo ") && c.title.includes("lasca"));
+    expect(card).toBeDefined();
+    expect(card!.cause).toMatch(/^Murió |^Ya no está/);
+  });
+
+  it("REV5-10: un saber perdido por la caída o el fracaso (forzado) no saca carta; uno por muerte, sí", () => {
+    const { sim, s } = newGame(5);
+    days(sim, 1);
+    const before = sim.cards.length;
+    s.lose(DESCUBRIMIENTOS.findIndex((x) => x.id === "piedra_tallada"), true);
+    expect(sim.cards.length).toBe(before);
+    expect(sim.cards.some((c) => c.title.startsWith("Se perdió"))).toBe(false);
+  });
+
+  it("REV5-05: una línea sin asignar dice en cuántos días la termina sola quien tuvo la idea", () => {
+    const { sim, s } = newGame(5);
+    days(sim, FIRST_LINE_DAY + 1);
+    const l = s.views().lines.find((x) => !x.assigned)!;
+    expect(l.slowBy).toBeTruthy();
+    expect(l.idleEtaDays).toBeGreaterThan(0);
+    // Sin nadie asignado avanza al ritmo dicho (±1 día por la tajada del día).
+    const k = s.lineD.indexOf(DESCUBRIMIENTOS.findIndex((x) => x.id === l.id));
+    const p0 = s.lineProg[k];
+    days(sim, 1);
+    if (s.lineD[k] >= 0 && s.lineWho[k] < 0) {
+      const left = s.lineCost[k] - p0;
+      expect(Math.abs(Math.ceil(left / (s.lineProg[k] - p0)) - l.idleEtaDays!)).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe("saber: la pasada del día por tajadas", () => {
+  it("cada día corre las 24 tajadas una vez, y la última a la hora de la pasada de antes", () => {
+    for (const day of [0, 1, 7]) {
+      const seen = new Set<number>();
+      for (let t = day * TICKS_PER_DAY + 331 + 1 - TICKS_PER_DAY; t <= day * TICKS_PER_DAY + 331; t++) {
+        if (t < 0 || (t + ((SABER_PERIOD - (331 % SABER_PERIOD)) % SABER_PERIOD)) % SABER_PERIOD !== 0) continue;
+        seen.add(sliceAt(t));
+      }
+      if (day > 0) expect(seen.size).toBe(SABER_SLICES);
+      expect(sliceAt(day * TICKS_PER_DAY + 331)).toBe(SABER_SLICES - 1);
+      expect(sliceAt(day * TICKS_PER_DAY + 331 + SABER_PERIOD)).toBe(0);
+    }
+  });
+
+  it("guardar entre dos tajadas y seguir = no guardar; un bloque del formato 1 carga, recuenta y sigue igual dos veces", () => {
+    const { sim } = newGame(31, 9);
+    days(sim, FIRST_LINE_DAY + 1);
+    for (let k = 0; k < 7 * SABER_PERIOD + 13; k++) sim.step(); // a mitad de la vuelta
+    const b = loadSim(saveSim(sim));
+    registerSystems(b);
+    expect(stateHash(b)).toBe(stateHash(sim));
+    days(sim, 3);
+    days(b, 3);
+    expect(stateHash(b)).toBe(stateHash(sim));
+    // Bloque viejo (formato 1, sin la vuelta): carga, recuenta y dos cargas siguen igual.
+    const hook = sim.saveHooks.get(SABER_BLOB)!;
+    sim.saveHooks.set(SABER_BLOB, () => {
+      const o = JSON.parse(new TextDecoder().decode(new Uint8Array(hook())));
+      o.f = 1;
+      delete o.cyc;
+      o.lines = o.lines.map((l: number[]) => l.slice(0, 8));
+      return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
+    });
+    const old = saveSim(sim);
+    sim.saveHooks.set(SABER_BLOB, hook);
+    const [x, y] = [loadSim(old), loadSim(old)];
+    registerSystems(x);
+    registerSystems(y);
+    days(x, 2);
+    days(y, 2);
+    expect(stateHash(x)).toBe(stateHash(y));
+    expect(saberOf(x)!.counts().known).toBeGreaterThan(0);
+  }, 60_000);
+});
+
+// ------------------------------------------------------------------ sin órdenes
+
+describe("saber: avanza sin órdenes del jugador", () => {
+  // Pedido de David. Medido (2026-12-18, con los costos del Asentamiento al doble de REV5-08 y la chispa al 35 %):
+  // primer descubrimiento entre los días 30 y 45, 27–41 días después de verse la línea (antes de la chispa, con 15
+  // centésimas por día y los costos viejos, entre los días 66 y 93).
+  for (const seed of [1, 2, 3, 4, 5]) {
+    it(`semilla ${seed}: sin indagar ni enseñar por orden, una línea termina en un descubrimiento de quien tuvo la idea`, () => {
+      const r = firstUnassigned(seed, 90);
+      expect(r, "ningún descubrimiento en 90 días").not.toBeNull();
+      expect(r!.orders).toBe(0);
+      expect(r!.by).toBe(r!.spark);
+      expect(r!.took).toBeLessThanOrEqual(50);
+      expect(r!.day).toBeLessThanOrEqual(55);
+    }, 60_000);
+  }
 });

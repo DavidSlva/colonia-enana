@@ -986,6 +986,8 @@ export class People implements PeopleAPI {
       else if (kind === RelKind.Familia) t = "murio_familiar";
       else if (kind === RelKind.Amistad) t = "murio_amigo";
       else if (kind === RelKind.Rencor) t = "murio_rival";
+      // Rito de la última piedra (saber del Asentamiento): la muerte de alguien lejano ya no apena a todo el clan.
+      if (t === "murio_colono" && sim.saber?.unlocked("ritos") === true) continue;
       this.thought(q, t, p);
       // Los compasivos sienten más cualquier muerte.
       if (t === "murio_colono" && this.facet[q * NUM_FACETS + F.empatia] >= TRAIT_HIGH) this.thought(q, t, p);
@@ -1260,8 +1262,10 @@ export class People implements PeopleAPI {
     } else if (quality < 20) {
       this.thought(p, "discusion", q);
       this.thought(q, "discusion", p);
-      this.changeOpinion(p, q, -4 - r.int(4));
-      this.changeOpinion(q, p, -4 - r.int(4));
+      // Ronda de los mayores (saber del Asentamiento): la discusión deja la mitad de rencor.
+      const half = this.sim.saber?.unlocked("consejo") === true ? 2 : 1;
+      this.changeOpinion(p, q, -idiv(4 + r.int(4), half));
+      this.changeOpinion(q, p, -idiv(4 + r.int(4), half));
     } else {
       const gain = quality >= 60 ? 5 : 3;
       this.changeOpinion(p, q, gain + idiv(this.facet[fp + F.empatia], 50));

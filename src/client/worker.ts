@@ -9,7 +9,7 @@ import { saveSim, loadSim } from "../core/save";
 import { People } from "../core/people";
 import { formatDate, dateOf, TICKS_PER_DAY } from "../core/calendar";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
-import { DEFAULT_AUTOPAUSE, decidePause, type AutoPauseSettings } from "../core/autopause";
+import { DEFAULT_AUTOPAUSE, cardPauses, decidePause, type AutoPauseSettings } from "../core/autopause";
 import {
   eventsOf, goalsView, hitosView, chronicleOf, colonyMetrics, METAS, storiesOf, beliefOf, traditionView, pantheonView, loreOf,
 } from "../core/events";
@@ -40,11 +40,10 @@ import { Geology } from "../core/world";
 import type { PathFinder } from "../core/path";
 import type { PlacePressure, TileMsg, DeepInfo, DangerInfo, VisitorCamp } from "../core/protocol";
 import { relacionLabel } from "../content/mundo";
-import type { Command } from "../core/sim";
-import type { EraView } from "../core/saber/api";
-import type { SaberData, Candidate, PersonMsg } from "../core/protocol";
-import { saberApi, erasApi } from "./saber-bridge";
-import { rankCandidates, lineCandidates, mergeCandidates, type CandidateInput } from "./saber-ui";
+import { saberOf } from "../core/saber";
+import { SaberEraFeed, candidatesOf, personSaberesOf } from "./saber-data";
+import { crisisOptionNotes } from "./crisis-notes";
+import { erasOf } from "../core/eras";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -117,8 +116,7 @@ function start(s: Sim): void {
   lastMats = null;
   autoPause = undefined;
   lastSummary = -Infinity;
-  lastSaberKey = "";
-  lastEraKey = "";
+  saberFeed.reset();
   viewZ = Math.min(viewZ, s.map.d - 1);
   acc = 0;
   last = performance.now();
@@ -467,7 +465,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         const g = graveOf(sim, msg.person);
         if (g) post(g);
       } else if (msg.what === "candidates") {
-        if (typeof msg.line === "string") post({ type: "candidates", line: msg.line, list: candidatesFor(msg.line) });
+        if (typeof msg.line === "string") post({ type: "candidates", line: msg.line, list: candidatesOf(sim, msg.line) });
       } else {
         const names = sim.names;
         const entries: ChronicleLine[] = chronicleOf(sim).map((c) => ({ tick: c.t, text: c.x, importance: c.i, names: c.p.map((p) => names[p] ?? "").filter(Boolean) }));
@@ -544,16 +542,14 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     case "inquiry_assign": {
       // Fase 5 (contrato src/core/saber/api.ts): asignar un enano a una línea (−1 = nadie). La valida el saber.
-      if (!sim || !saberApi(sim) || typeof msg.line !== "string" || !Number.isInteger(msg.agent) || (msg.agent !== -1 && !validAgent(msg.agent))) break;
-      sim.apply({ type: "inquiry_assign", line: msg.line, agent: msg.agent } as unknown as Command);
-      lastSaberKey = "";
+      if (!sim || !saberOf(sim) || typeof msg.line !== "string" || !Number.isInteger(msg.agent) || (msg.agent !== -1 && !validAgent(msg.agent))) break;
+      sim.apply({ type: "inquiry_assign", line: msg.line, agent: msg.agent });
       afterCommand();
       break;
     }
     case "inquiry_teach": {
-      if (!sim || !saberApi(sim) || typeof msg.saber !== "string" || !validAgent(msg.teacher) || !validAgent(msg.learner) || msg.teacher === msg.learner) break;
-      sim.apply({ type: "inquiry_teach", saber: msg.saber, teacher: msg.teacher, learner: msg.learner } as unknown as Command);
-      lastSaberKey = "";
+      if (!sim || !saberOf(sim) || typeof msg.saber !== "string" || !validAgent(msg.teacher) || !validAgent(msg.learner) || msg.teacher === msg.learner) break;
+      sim.apply({ type: "inquiry_teach", saber: msg.saber, teacher: msg.teacher, learner: msg.learner });
       afterCommand();
       break;
     }
@@ -588,9 +584,12 @@ function fastForwardCheck(newCards: EventCard[] | null, fresh: SimEvent[]): bool
   const f = ff!;
   let reason: string | null = null;
   let openCard: number | null = null;
-  if (newCards) {
-    reason = `Novedad: ${newCards[0].title}`;
-    openCard = newCards[0].id;
+  // REV5-02: las cartas buenas o neutras sin opciones no detienen ⏩ (quedan en la pila de cartas); sí las que piden
+  // decisión, las malas, las amenazas y las que pausan con los ajustes del jugador ("pausar en todo").
+  const stop = newCards?.find((c) => c.gravity === "mala" || c.gravity === "amenaza" || cardPauses(c, autoSettings));
+  if (stop) {
+    reason = `Novedad: ${stop.title}`;
+    openCard = stop.id;
   } else if (fresh.some((e) => e.type === "death")) reason = "Murió un colono";
   else if (fresh.some((e) => e.type === "crisis")) reason = "Un enano entró en crisis";
   else if ((eventsOf(s)?.state.done.length ?? 0) > doneSeen) reason = "Encargo cumplido";
@@ -1122,7 +1121,7 @@ function sendPerson(): void {
   const belief = dead ? null : beliefOf(sim, person);
   post({
     type: "person", agent, card, priorities: priorities(agent), drafted: drafted(agent), task: taskOf(agent), dead, stories, belief,
-    kin: kinAgents(card), origin: originOf(person), saberes: dead ? undefined : personSaberesOf(person, agent),
+    kin: kinAgents(card), origin: originOf(person), saberes: dead ? undefined : personSaberesOf(sim, person, saberFeed.data),
   });
 }
 
@@ -1227,6 +1226,10 @@ function uiCard(c: EventCard): UICard {
   const out: UICard = { ...c, options: c.options.slice() };
   const clan = cardClan(c);
   if (clan) out.clan = clan;
+  if (c.options.length && c.source?.startsWith("era_crisis")) {
+    const notes = crisisOptionNotes(c.source, c.options.length, erasOf(sim!)?.view().meters);
+    if (notes) out.optionNotes = notes;
+  }
   const l = c.source ? loreOf(sim!) : undefined;
   if (l) {
     const sp =
@@ -1248,111 +1251,14 @@ function snapshotSoon(): void {
   snapshot();
 }
 
-// --- Fase 5: el saber y la era (contrato src/core/saber/api.ts; puente en saber-bridge.ts) ---
+// --- Fase 5: el saber y la era (contrato src/core/saber/api.ts; datos en saber-data.ts) ---
 
-/** Últimas vistas enviadas (JSON): el saber y la era viajan solo cuando cambian, en las fotos lentas. */
-let lastSaberKey = "";
-let lastEraKey = "";
-
-/** Colono vivo con detalle de una persona del saber: el id puede ser de colono o de persona; si no, por nombre. */
-function agentResolver(): (id: number, name: string) => number {
-  const s = sim!;
-  const a = s.agents;
-  const byPerson = new Map<number, number>();
-  const byName = new Map<string, number>();
-  for (let i = 0; i < a.count; i++) {
-    if (a.tier[i] !== 1 || a.activity[i] === Activity.Dead) continue;
-    byPerson.set(a.nameId[i], i);
-    byName.set(s.names[a.nameId[i]] ?? "", i);
-  }
-  return (id, name) => {
-    if (validAgent(id) && s.names[a.nameId[id]] === name) return id;
-    return byPerson.get(id) ?? byName.get(name) ?? -1;
-  };
-}
-
-function saberData(): SaberData | null {
-  const api = sim && saberApi(sim);
-  if (!api) return null;
-  const v = api.views();
-  const ag = agentResolver();
-  return {
-    known: v.known.map((k) => ({ ...k, carrierAgents: k.carriers.map((c) => ag(c.id, c.name)), learnerAgents: k.learners.map((l) => ag(l.id, l.name)) })),
-    lines: v.lines.map((l) => ({
-      ...l,
-      assignedAgent: l.assigned ? ag(l.assigned.id, l.assigned.name) : -1,
-      ...(l.candidates ? { candidates: l.candidates.map((c) => ({ ...c, id: ag(c.id, c.name) })).filter((c) => c.id >= 0) } : {}),
-    })),
-  };
-}
-
-function eraView(): EraView | null {
-  const api = sim && erasApi(sim);
-  return api ? api.view() : null;
-}
+/** El saber y la era viajan en las fotos lentas solo cuando cambian (AUD5-01). */
+const saberFeed = new SaberEraFeed();
 
 /** Agrega `saber` y `era` a la foto lenta si cambiaron desde la última enviada. */
 function addSaberEra(snap: Snapshot): void {
-  const sd = saberData();
-  const sk = JSON.stringify(sd);
-  if (sk !== lastSaberKey) {
-    lastSaberKey = sk;
-    snap.saber = sd;
-  }
-  const ev = eraView();
-  const ek = JSON.stringify(ev);
-  if (ek !== lastEraKey) {
-    lastEraKey = ek;
-    snap.era = ev;
-  }
-}
-
-/**
- * Quién podría indagar una línea: los sugeridos del núcleo (LineaView.candidates, con días) y después el resto de los
- * adultos por el orden de respaldo (oficio del dominio y curiosidad, saber-ui.ts).
- */
-function candidatesFor(lineId: string): Candidate[] {
-  const s = sim!;
-  const data = saberData();
-  const line = data?.lines.find((l) => l.id === lineId);
-  if (!data || !line) return [];
-  const busy = new Map<number, string>();
-  for (const l of data.lines) if (l.assignedAgent !== undefined && l.assignedAgent >= 0 && l.id !== lineId) busy.set(l.assignedAgent, l.name);
-  const core = (lineCandidates(line) ?? []).filter((c) => validAgent(c.agent));
-  const people = s.people;
-  const input: CandidateInput[] = [];
-  if (people)
-    for (const c of colonists()) {
-      if (c.dead || c.stage === 0) continue;
-      const card = people.card(c.person);
-      const skills: Record<string, number> = {};
-      for (const k of card.skills) skills[k.skill] = k.level;
-      input.push({ agent: c.agent, name: c.name, skills, traits: card.traits.map((t) => t.label) });
-    }
-  const list = mergeCandidates(core, rankCandidates(input, line.domain), line.assignedAgent ?? -1);
-  for (const c of list) {
-    const b = busy.get(c.agent);
-    if (b) c.busy = b;
-  }
-  return list;
-}
-
-/** Saberes de una persona para su ficha: lo que porta (SaberApi.personKnows) y lo que aprende (vistas). */
-function personSaberesOf(person: number, agent: number): PersonMsg["saberes"] {
-  const api = sim && saberApi(sim);
-  if (!api) return undefined;
-  const v = api.views();
-  const byId = new Map(v.known.map((k) => [k.id, k]));
-  const out: NonNullable<PersonMsg["saberes"]> = [];
-  const ids = api.personKnows ? api.personKnows(person) : v.known.filter((k) => k.carriers.some((c) => c.id === agent)).map((k) => k.id);
-  for (const id of ids) {
-    const k = byId.get(id);
-    if (!k) continue;
-    out.push({ id, name: k.name, role: "porta", only: (k.carrierCount ?? k.carriers.length) === 1, risk: k.risk });
-  }
-  for (const k of v.known) {
-    const l = k.learners.find((x) => x.id === agent || x.person === person);
-    if (l && !ids.includes(k.id)) out.push({ id: k.id, name: k.name, role: "aprende", pct: Math.round(l.pct), only: false, risk: k.risk });
-  }
-  return out.sort((a, b) => Number(b.only) - Number(a.only) || b.risk - a.risk || a.name.localeCompare(b.name));
+  const ch = saberFeed.next(sim!);
+  if (ch.saber !== undefined) snap.saber = ch.saber;
+  if (ch.era !== undefined) snap.era = ch.era;
 }

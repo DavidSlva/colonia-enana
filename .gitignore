@@ -1,2 +1,5 @@
 node_modules
 dist
+# Scripts sueltos de revisiones y auditorías (no van al repositorio)
+/.rev*
+/.aud*

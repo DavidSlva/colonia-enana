@@ -1,9 +1,12 @@
 /**
- * Datos de ejemplo de la fase 5 (saber y era) con la forma del contrato, para las pruebas de la pantalla y para la vista
- * de demostración (`?demo=saber` en la URL), mientras el núcleo se escribe en paralelo. Textos propios.
+ * Datos de ejemplo de la fase 5 (saber y era) con la forma del contrato, para las pruebas de la pantalla y para revisar
+ * la pantalla sin jugar (`?demo=saber` en la URL; main.ts carga este archivo solo entonces, en un trozo aparte del
+ * bundle). Textos propios.
  */
 import type { EraView, MedidorView } from "../core/saber/api";
-import type { SaberData, Candidate } from "../core/protocol";
+import type { SaberData, Candidate, UICard } from "../core/protocol";
+import { EVENTOS_ERAS } from "../content/eras";
+import { crisisOptionNotes } from "./crisis-notes";
 
 export const DEMO_SABER: SaberData = {
   lines: [
@@ -17,7 +20,6 @@ export const DEMO_SABER: SaberData = {
       assigned: { id: 0, name: "Hilda Brasaroja", note: "curiosa · Artesanía 6: buena mano" },
       assignedAgent: 0,
       etaDays: 5,
-      risk: "puede quemar la despensa",
     },
     {
       id: "hongo_sembrado",
@@ -111,27 +113,51 @@ export const DEMO_SABER: SaberData = {
 };
 
 export const DEMO_CANDIDATES: Candidate[] = [
-  { agent: 4, name: "Agna Vetaclara", chance: 72, note: "Agricultura 9 · curiosa" },
-  { agent: 0, name: "Hilda Brasaroja", chance: 60, note: "Agricultura 4 · curiosa", busy: "Barro cocido" },
-  { agent: 5, name: "Ruda Musgosa", chance: 38, note: "Agricultura 7" },
-  { agent: 1, name: "Torvald Pizarra", chance: 22, note: "Agricultura 3" },
-  { agent: 6, name: "Kael Pizarra", chance: 14, note: "Agricultura 1 · tradicional" },
+  { agent: 4, name: "Agna Vetaclara", note: "curiosa, Agricultura 9: buena mano", etaDays: 4 },
+  { agent: 5, name: "Ruda Musgosa", note: "Agricultura 7: buena mano", etaDays: 5 },
+  { agent: 1, name: "Torvald Pizarra", note: "Agricultura 3: puede", etaDays: 7 },
+  { agent: 6, name: "Kael Pizarra", note: "Agricultura 1: le cuesta", etaDays: 9 },
+  { agent: 0, name: "Hilda Brasaroja", note: "curiosa, Agricultura 4: puede", etaDays: 6, busy: "Barro cocido" },
 ];
 
-const meter = (id: MedidorView["id"], label: string, value: number, threshold: number, floor: number, reasons: MedidorView["reasons"]): MedidorView => ({
+/** Partes con su máximo (`max`): si el núcleo lo manda, la pantalla muestra lo que falta (REV5-03). */
+type R = { label: string; value: number; max?: number };
+const meter = (id: MedidorView["id"], label: string, value: number, threshold: number, floor: number, reasons: R[]): MedidorView => ({
   id, label, value, threshold, floor, reasons,
 });
 
-/** Era estable con 3 de 5 medidores listos. */
-export function demoEra(phase: 0 | 1 | 2 = 0, opts: { near?: boolean; low?: boolean; era?: EraView["era"] } = {}): EraView {
+/**
+ * Era de ejemplo: estable con 3 de 5 medidores listos; `near` (4 de 5), `low` (estabilidad bajo el piso), `weak` (en la
+ * transición, energía bajo el umbral), `era` y `legacy` (el legado de la última transición).
+ */
+export function demoEra(
+  phase: 0 | 1 | 2 = 0,
+  opts: { near?: boolean; low?: boolean; weak?: boolean; era?: EraView["era"]; legacy?: "dorada" | "normal" | "oscura" } = {},
+): EraView {
   const meters: MedidorView[] = [
-    meter("energia", "Energía", 71, 60, 15, [{ label: "hogueras encendidas", value: 18 }, { label: "leña de los huertos", value: 9 }, { label: "invierno largo", value: -6 }]),
-    meter("poblacion", "Población", opts.near ? 66 : 48, 60, 20, [{ label: "14 vivos", value: 40 }, { label: "dos nacimientos este año", value: 12 }, { label: "dos muertes este mes", value: -10 }]),
-    meter("conocimiento", "Conocimiento", 64, 55, 10, [{ label: "4 de 6 saberes clave", value: 55 }, { label: "un saber en peligro", value: -5 }]),
-    meter("instituciones", "Instituciones", 30, 50, 10, [{ label: "sin consejo ni jefe", value: 0 }, { label: "relatos compartidos", value: 30 }]),
-    meter("estabilidad", "Estabilidad", opts.low ? 12 : 58, 50, 20, opts.low ? [{ label: "hambre", value: -30 }, { label: "tres crisis este mes", value: -18 }] : [{ label: "ánimo medio bueno", value: 40 }, { label: "sin crisis este mes", value: 18 }]),
+    meter("energia", "Energía", opts.weak ? 53 : 71, 60, 15, [
+      { label: "hogueras encendidas (2 de 2)", value: 35, max: 35 },
+      { label: "comida guardada (24 días por enano)", value: 16, max: 20 },
+      { label: "combustible (14)", value: 8, max: 10 },
+      { label: "1 año con excedente", value: 12, max: 35 },
+      ...(opts.weak ? [{ label: "se aguanta el frío", value: -10 }] : []),
+    ]),
+    meter("poblacion", "Población", opts.near ? 66 : 48, 60, 20, [
+      { label: "11 enanos", value: 34, max: 50 },
+      { label: "lugar para todos", value: 20, max: 20 },
+      { label: "0 nacidos en la colonia", value: 0, max: 30 },
+      { label: "dos muertes este mes", value: -6 },
+    ]),
+    meter("conocimiento", "Conocimiento", 64, 55, 10, [{ label: "saberes clave (4 de 6)", value: 64, max: 100 }]),
+    meter("instituciones", "Instituciones", 30, 50, 10, [
+      { label: "0 instituciones sabidas", value: 0, max: 40 },
+      { label: "relatos vivos", value: 20, max: 20 },
+      { label: "2 especialistas", value: 10, max: 40 },
+    ]),
+    meter("estabilidad", "Estabilidad", opts.low ? 12 : 58, 50, 20, opts.low ? [{ label: "hambre", value: -30 }, { label: "tres crisis este mes", value: -18 }] : [{ label: "ánimo medio (+10)", value: 40, max: 50 }, { label: "sin muertes ni crisis", value: 18, max: 25 }]),
   ];
   if (opts.near) meters[3].value = 52;
+  if (phase === 1) for (const m of meters) if (!(opts.weak && m.id === "energia")) m.value = Math.max(m.value, m.threshold + 4);
   const v: EraView = {
     era: opts.era ?? "piedra_viva",
     eraName: opts.era === "asentamiento" ? "Era del Asentamiento" : "Era de la Piedra Viva",
@@ -143,14 +169,38 @@ export function demoEra(phase: 0 | 1 | 2 = 0, opts: { near?: boolean; low?: bool
     v.progressDays = 9;
     v.totalDays = 30;
     v.stage = 1;
-    v.stageText = "el hambre de los que ya no cazan";
+    v.stageText = "Primera crisis: el hambre de los que ya no cazan";
   } else if (phase === 2) {
     v.progressDays = 4;
     v.totalDays = 20;
   }
   if (opts.era === "asentamiento") {
-    v.legacy = { kind: "dorada", text: "El saber se conservó: nadie olvidó nada en el paso." };
-    v.history.push({ tick: 120000, text: "Entró en la Era del Asentamiento" });
+    for (const m of meters) (m.threshold = 75), (m.floor = 30);
+    const kind = opts.legacy ?? "dorada";
+    v.legacy = {
+      kind,
+      text:
+        kind === "dorada"
+          ? "Edad Dorada: el saber se conservó, nadie murió y todo se sostuvo con holgura."
+          : kind === "oscura"
+            ? "Edad Oscura: se perdieron 2 saberes."
+            : "Un cambio con costos, pero sin heridas hondas.",
+    };
+    v.history.push({ tick: 120000, text: `La colonia entró en la Era del Asentamiento (${kind === "dorada" ? "Edad Dorada" : kind === "oscura" ? "Edad Oscura" : "sin legado especial"}).` });
   }
   return v;
 }
+
+/** Carta de una crisis de la transición (`demoCrisis(id)` en la consola), con lo que pesa cada opción (REV5-07). */
+export function demoCrisisCard(id: string, meters: readonly MedidorView[], tick: number): UICard | null {
+  const t = EVENTOS_ERAS.find((e) => e.id === id);
+  if (!t?.opciones) return null;
+  const options = t.opciones.map((o) => o.texto);
+  const card: UICard = { id: 900000 + EVENTOS_ERAS.indexOf(t), tick, title: t.titulo, text: t.texto, options, gravity: "mala", source: t.id, cause: t.causa };
+  const notes = crisisOptionNotes(t.id, options.length, meters);
+  if (notes) card.optionNotes = notes;
+  return card;
+}
+
+/** Ids de las crisis de la transición, para recorrerlas en la demostración. */
+export const DEMO_CRISES: readonly string[] = EVENTOS_ERAS.filter((e) => e.opciones?.length).map((e) => e.id);

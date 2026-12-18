@@ -271,6 +271,8 @@ export type UICard = EventCard & {
   spiritBelievers?: number;
   /** Visitas del mundo (MUNDO-03): el clan del que vienen, su relación y a cuántos días vive. */
   clan?: { id: number; name: string; relation: string; distance: number; region: string };
+  /** Crisis de la era (REV5-07): una línea por opción con su efecto en los medidores y si dejaría alguno bajo el umbral. */
+  optionNotes?: string[];
 };
 
 /** Almacén y estado de la edad de piedra, para la hoja de almacén, la tarjeta de animal y las pistas. */
@@ -429,18 +431,16 @@ export type LineaUI = LineaView & {
   assignedAgent?: number;
 };
 
-/** Quien podría indagar una línea (fase 5), de más a menos chance. */
+/** Quien podría indagar una línea (fase 5), de más a menos rápido: la lista del núcleo (SaberModule.candidates). */
 export interface Candidate {
   agent: number;
   name: string;
-  /** 0..100: chance relativa de tener la idea (la usa solo el orden y la palabra). */
-  chance: number;
-  /** "Artesanía 6 · curiosa". */
+  /** "curiosa, Artesanía 6: buena mano". */
   note: string;
-  /** Lo que hace ahora, si ya indaga otra línea ("indaga Barro cocido"). */
+  /** La línea que ya indaga, si alguna (la dejaría). */
   busy?: string;
-  /** Días estimados si lo indaga (los sugeridos del núcleo, LineaView.candidates). */
-  etaDays?: number;
+  /** Días que tardaría si lo indaga (los mismos que mostraría la carta de la línea). */
+  etaDays: number;
 }
 
 /** Ficha de un colono inspeccionado. */
@@ -461,7 +461,7 @@ export interface PersonMsg {
   kin?: Record<number, number>;
   /** Migrante (MUNDO-03): el clan del mundo del que llegó (id y apellido), o null si es fundador o nació aquí. */
   origin?: { clan: number; name: string } | null;
-  /** Fase 5: saberes que porta o aprende (lo arma la pantalla con la última vista del saber). */
+  /** Fase 5: saberes que porta o aprende (lo arma el worker, saber-data.ts). */
   saberes?: { id: string; name: string; role: "porta" | "aprende"; pct?: number; only: boolean; risk: 0 | 1 | 2 }[];
 }
 

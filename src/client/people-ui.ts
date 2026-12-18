@@ -464,7 +464,8 @@ export function renderCard(
   const opts = card.options.length ? card.options : ["Entendido"];
   const g = card.gravity ?? "neutra";
   // La lista de cartas llega ~2 veces por segundo: si es la misma carta, no se redibuja (no se cierra "¿Por qué?").
-  const key = `${card.id}|${index}|${total}|${personName ?? ""}|${ageDays}`;
+  const notes = (card as UICard).optionNotes;
+  const key = `${card.id}|${index}|${total}|${personName ?? ""}|${ageDays}|${notes?.join("/") ?? ""}`;
   if (el.dataset.key === key && el.isConnected && el.childElementCount) return;
   el.dataset.key = key;
   el.dataset.gravity = g;
@@ -480,7 +481,7 @@ export function renderCard(
     // Fase 5: las cartas del saber y de la era llevan a su panel.
     (card.source?.startsWith("saber:") ? `<button class="link" data-open-saber="1">💭 Ver en Saber</button>` : "") +
     (card.source?.startsWith("era_") ? `<button class="link" data-open-era="1">⏳ Ver la era y sus medidores</button>` : "") +
-    `<div class="card-opts">${opts.map((o, i) => `<button data-opt="${i}">${esc(o)}</button>`).join("")}</div>`;
+    `<div class="card-opts">${opts.map((o, i) => `<button data-opt="${i}">${esc(o)}${notes?.[i] ? `<small class="opt-note">${esc(notes[i])}</small>` : ""}</button>`).join("")}</div>`;
   el.querySelector(".person")?.addEventListener("click", onPerson);
   const why = el.querySelector<HTMLButtonElement>(".card-why");
   why?.addEventListener("click", () => {

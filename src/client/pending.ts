@@ -38,6 +38,10 @@ export interface PendingInput {
   /** Fase 5: el saber y la era (si la partida los tiene). */
   saber?: SaberData | null;
   era?: EraView | null;
+  /** Día de la partida (las ideas sin nadie no salen antes del día SABER_IDLE_FROM_DAY: REV5-14). */
+  day?: number;
+  /** Días seguidos que la transición lleva flaqueando, contados por la pantalla (null: no se sabe). */
+  eraWeakDays?: number | null;
 }
 
 export type FoodStage = 0 | 1 | 2;
@@ -164,7 +168,7 @@ export function buildPending(p: PendingInput): PendingItem[] {
       text: p.goalsDone.length === 1 ? `Cumplido: ${p.goalsDone[0]}` : `${p.goalsDone.length} encargos cumplidos`,
       action: { kind: "goals" },
     });
-  out.push(...eraPending(p.era ?? null), ...saberPending(p.saber ?? null));
+  out.push(...eraPending(p.era ?? null, p.eraWeakDays ?? null), ...saberPending(p.saber ?? null, p.day));
   // Orden estable: por rango y, dentro del rango, como llegaron.
   return out.map((it, i) => ({ it, i })).sort((a, b) => a.it.rank - b.it.rank || a.i - b.i).map((x) => x.it);
 }
