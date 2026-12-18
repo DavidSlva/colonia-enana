@@ -51,17 +51,20 @@ npm run dev     # servidor local
   - `map.ts`: mapa 3D en arreglos planos. z = 0 es la superficie y z crece hacia abajo. `setTile` sube `map.version`.
   - `agents.ts`: colonos en estructura de arreglos (SoA), con niveles de detalle (`Tier`).
   - `sim.ts`: clase `Sim`, con sistemas escalonados (`addSystem` con periodo y desfase) y órdenes del jugador.
-  - `worldgen.ts`: generación del mapa.
+  - `world/`: el mundo de la partida (fase 4): generador en enteros (`gen.ts`, `noise.ts`), del mundo al lugar (`eval.ts`: `siteAt`, ventajas y riesgos, sugerencias), clanes vecinos como cohortes N2 (`index.ts`) y el contrato `SiteParams` (`site.ts`).
+  - `worldgen.ts`: mapa local según el lugar (bioma, geología, ríos, cavernas). `materials.ts`: 40 materiales por casilla (`GameMap.mats`).
+  - `vivo.ts`: estado vivo (trabajos, caminos, esperas) que se guarda genérico para que guardar y seguir sea igual a no guardar.
+  - `deflate.ts`: DEFLATE determinista para el guardado v5.
   - `path/`: conectividad por regiones (`reachable` en O(1)) y A*/BFS sin crear objetos.
-  - `systems/`: necesidades, tablero de trabajos, asignación, movimiento, huertos, recolección, estaciones, entierros, huida, cuadrilla N1 (`n1.ts`) y Edad de Piedra (`stoneage.ts`, `fauna.ts`: caza, hogueras, piedra tallada). Las constantes están en `tuning.ts`.
+  - `systems/`: necesidades, tablero de trabajos, asignación, movimiento, huertos, recolección, estaciones, entierros, huida, cuadrilla N1 (`n1.ts`), Edad de Piedra (`stoneage.ts`, `fauna.ts`: caza, hogueras, piedra tallada), clima del lugar (`clima.ts`), lo que el lugar aprieta (`lugar.ts`: huertos secos, comida que se pudre, fieras) y cavernas (`cavernas.ts`). Las constantes están en `tuning.ts`.
   - `people/`: vida interior de cada enano (rasgos, valores, ánimo, estrés, crisis, recuerdos, relaciones, habilidades) y vida (`life.ts`: edad, nacimientos, herencia, vejez).
   - `events/`: métricas, condiciones, efectos, director (ritmos y durezas), encargos, hitos, heridas. El contenido (plantillas, encargos, pistas, gramáticas) está en `src/content/`.
   - `lore/`: tradición oral (relatos que se deforman) y espíritus de la roca.
   - `names.ts`: índice de nombres sin repetir. `testing/estrategia.ts`: estrategia scriptada para pruebas largas.
   - Cada módulo guarda su bloque con `sim.saveHooks`; `stateHash` los recorre todos.
-  - `save.ts`: guardado binario versionado (`SAVE_VERSION`). Súbelo si cambia el formato.
+  - `save.ts`: guardado binario versionado (`SAVE_VERSION`). Súbelo si cambia el formato (hoy v5, comprimido; lee v3 y v4).
   - `protocol.ts`: mensajes entre el worker y la pantalla.
-- `src/client/`: worker, dibujo en canvas, gestos táctiles, cámara, almacenamiento (IndexedDB, respaldo y exportar/importar) y paneles (ficha, Pendientes, pistas, tradición, lápidas).
+- `src/client/`: worker, dibujo en canvas, gestos táctiles, cámara, almacenamiento (IndexedDB, respaldo y exportar/importar) y paneles (ficha, Pendientes, pistas, tradición, lápidas, mapa del mundo y elegir lugar en `world-ui.ts`, tarjeta de casilla en `place-ui.ts`, agua de huertos en `farm-water.ts`).
 - `src/art/` (pixel art generado por código, vista en `art.html`), `src/audio/` y `src/feel/` (sonido sintetizado, vibración y efectos, vista en `sound.html`).
 - `src/main.ts`, `index.html`, `src/style.css`: interfaz.
 - `bench.html` y `src/bench/`: prueba de rendimiento para correr en el teléfono (`/colonia-enana/bench.html`).

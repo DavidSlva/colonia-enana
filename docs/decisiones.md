@@ -832,3 +832,11 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
   5. **Pruebas en el tamaño del juego** (REV4-04): `playSite` acepta el tamaño (`REAL_SITE` = 128×128×10, 7 fundadores) y la cuadrícula de salas de la estrategia va centrada en el campamento. La prueba lenta juega desierto, tundra, selva y bosque 3 años en ese tamaño.
   6. **⚔️ sin cambiar todavía** (REV4-05): medido en tamaño real, 5 años, los zarpazos fueron selva 3, bosque 0, tundra 10 (29 con la estrategia que caza), desierto 0. Todos los de la tundra son garrones en invierno: la superficie no da nada y los colonos salen a cazar justo entonces. Contar "el riesgo de cazar" en la tarjeta no lo explica (solo las fieras peligrosas se vengan, no el lanudo). Alinear pide cambiar la fauna en todos los biomas (topes según el área del mapa, peso de las fieras de invierno según la comida de la ladera) y recalibrar las pruebas del lugar; queda en el backlog con esa recomendación.
 - **Por qué:** una muerte que el jugador no pudo ver venir se siente injusta en una partida corta en el celular; con la cuenta de días a tiempo, el desierto sigue siendo duro, pero tiene salida. La tarjeta tiene 3 líneas de riesgo: deben ser las que deciden la partida.
+
+## 2026-12-18 · Fase 4 cerrada: mundo generado
+
+- **Condición:** la ubicación elegida cambia de verdad qué se puede hacer. Lo prueban `lugar-aprieta.test.ts` y `mapa-local.slow.test.ts` (desierto, tundra, selva y bosque a tamaño real durante 3 años: la estrategia adaptada al lugar vive sin hambre; la simple sufre solo donde la tarjeta del lugar avisa).
+- **Verificación:** `npm test` 46 archivos y 414 pruebas; `npm run build`; `npm run test:lento` 4 archivos y 32 pruebas (siglo, guardar y seguir, mapa real). Todo en verde.
+- **Revisiones:** `docs/revisiones/fase-4-jugabilidad.md` y `fase-4-auditoria.md`. El único P0 (REV4-01, cartas de lugar que pausaban cada día) quedó arreglado y publicado. Los P1 de la auditoría (árbol talado, árboles fantasma en guardados v3 y CLAUDE.md) también.
+- **Pendiente al backlog:** REV4-05 (fieras de la tundra en invierno, con recomendación), LUGAR-03 (ahumadero) y el resto de REV4-08.
+- **Lección:** las capturas de las revisiones (36 MB) no van al repositorio; desde la fase 5 se guardan en el scratchpad.
