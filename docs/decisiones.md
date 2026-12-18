@@ -49,3 +49,48 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
   - La simulación se pausa cuando la app se cierra o queda en segundo plano, y la partida se guarda.
   - No se avanza tiempo ausente por defecto.
   - **Pendiente de evaluar más adelante:** un avance "seguro" y opcional, que solo haga crecer cosechas y acumular producción sin eventos peligrosos, si las pruebas muestran que las sesiones cortas en el celular lo necesitan.
+
+## 2026-12-18 · Escala: muchísimos colonos, de tribu a naciones
+
+- **Duda:** cómo tener un juego a gran escala en el celular, con muchísimos colonos y eras que van de tribu a ciudades y naciones.
+- **Cómo lo resuelven ellos:**
+  - **Dwarf Fortress:** sigue en detalle solo a las "figuras históricas" (hasta 500 por civilización y 50 por sitio). El resto de la población es una cuenta abstracta por sitio, y alguien pasa a figura histórica cuando empieza a importar. En la práctica su fortaleza se vuelve lenta pasados unos 200 enanos. Caravanas y asedios son eventos generados, no viajes simulados.
+  - **RimWorld:** los personajes fuera del mapa quedan "dormidos" (se guardan pero no se simulan) y los que no importan se borran. Con demasiados acumulados el juego se vuelve lento: un jugador pasó de 200–300 a 900 ticks por segundo borrando unos 1300.
+- **Juegos más grandes:**
+  - **Songs of Syx:** simula de 5000 a 12 000 ciudadanos fluidos en PC.
+  - **Victoria 3:** agrupa la población en "pops" (grupos con el mismo oficio, cultura y lugar). El costo crece con el número de grupos, no de personas.
+  - **Cities: Skylines:** muestra un millón de habitantes, pero solo 65 535 caminan como agentes.
+- **Medición propia:** en JavaScript con arreglos planos, mover y actualizar necesidades de 100 000 agentes simples toma unos 1 ms por tick en un servidor (en el celular, estimado de 3 a 5 veces más). Los caminos y la búsqueda de trabajo cuestan mucho más, y por eso se reparten entre ticks.
+- **Decisión: simulación por niveles de detalle (LOD), todos en el mismo Web Worker**
+
+| Nivel | Qué es | Frecuencia | Meta en celular de gama media |
+|---|---|---|---|
+| N0 Detallado | Colonos en la zona activa: necesidades completas, caminos, trabajos, relaciones | Cada tick (10 Hz), caminos repartidos entre ticks | **500** (hasta 1500 en teléfonos potentes) |
+| N1 Simplificado | Mismo mapa, fuera de la zona activa: campos de flujo, necesidades gruesas, progreso de trabajo abstracto | Por turnos, de 1/4 a 1/10 por tick | **10 000** |
+| N2 Agregado | Pueblos, ciudades y naciones como grupos por oficio, cultura, edad y lugar, al estilo de los pops | Diario o mensual (del juego) | **De 1000 a 5000 grupos, que representan de 100 000 a 10 millones de personas** |
+| Registro de nombrados | Líderes, héroes, familia y personajes con historia, como fichas compactas en cualquier nivel | Por eventos | **5000** |
+
+- **Reglas de este diseño:**
+  - **Subir y bajar de nivel:**
+    - Al bajar de nivel, un colono se funde en su grupo, pero si importa conserva su ficha en el registro.
+    - Al subir, se crea desde la estadística del grupo o se restaura su ficha.
+    - Se usa histéresis (unos segundos mínimos) para que nadie cambie de nivel una y otra vez.
+  - **Grupos:** se limita su fragmentación. Grupos similares se fusionan y hay un tamaño mínimo, que es la lección de Victoria 3.
+  - **Lo que pasa fuera del mapa** (caravanas, incursiones) se genera desde el estado del mundo. Solo se simula como una ficha que viaja por el mapa cuando el juego lo necesite.
+  - **La unidad de simulación cambia con la era:**
+    - Tribu: individuos.
+    - Pueblo: hogares.
+    - Ciudad: grupos y edificios.
+    - Nación: pops.
+  - En cualquier era se puede tocar a una persona y ver su ficha, generada desde los datos de su grupo si no estaba en el registro.
+  - **Trabajos:** cola de prioridad por zona. Los colonos N1 toman trabajos sin buscar uno por uno.
+  - **Dibujo:**
+    - A lo sumo unos 5000 sprites en pantalla, usando WebGL (PixiJS ParticleContainer) cuando haga falta.
+    - Al alejar la cámara, mapas de calor e íconos con cantidades en vez de personas.
+  - **Rendimiento:**
+    - Presupuesto de simulación de 4 a 6 ms por tick en el worker.
+    - Nada de crear objetos en los bucles calientes, para evitar pausas de recolección de basura.
+- **¿Cambia la decisión de tecnología?** No. Con niveles de detalle, la escala depende de la arquitectura más que del lenguaje, y se mantiene la PWA en TypeScript.
+  - **Nuevo criterio para revisar la decisión:** reemplaza al de "100 colonos". Si en un Android de gama media no se logran 500 colonos N0 más 10 000 N1 a 10 ticks por segundo dentro de 6 ms por tick, primero se pasan los núcleos a WebAssembly. Si aun así no alcanza, se evalúa Godot.
+  - Las metas de la tabla son estimaciones. Hay que confirmarlas pronto con una prueba de rendimiento en un teléfono real.
+- **Fuentes:** `docs/investigacion/escala.md`.
