@@ -34,3 +34,18 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
   10. **Interfaz táctil desde el inicio:** botones grandes, órdenes por zonas y prioridades, y jugar pausando para planear.
 - **Cuándo revisar esta decisión:** si un Android de gama media o un iPhone antiguo no sostiene unos 100 colonos en un mapa de 128×128×16 a 10 ticks por segundo después de optimizar. La alternativa entonces es Godot (GDScript), con APK para Android.
 - **Detalle y fuentes:** `docs/investigacion/tecnologia.md`.
+
+## 2026-12-18 · ¿Servidor para la simulación?
+
+- **Duda:** si la simulación debería correr en un servidor (mundo vivo con la app cerrada, más potencia) o en el celular.
+- **Decisión de David:** sin servidor por ahora. La simulación corre entera en el celular y el juego funciona sin conexión. Un servidor se puede reconsiderar más adelante, por ejemplo para mundos compartidos entre jugadores.
+
+## 2026-12-18 · ¿Avanzar la colonia mientras la app está cerrada?
+
+- **Duda:** si al volver a abrir el juego la colonia debería avanzar en resumen el tiempo que estuvo cerrado.
+- **Cómo lo resuelven ellos:** Dwarf Fortress y RimWorld se detienen cuando no juegas. Su diseño se basa en pausar y planear: las crisis ocurren mientras el jugador puede reaccionar.
+- **En celular:** los juegos de progreso pasivo, como los "idle", avanzan con la app cerrada. En un juego de colonias eso deja que muera gente o se pierda la fortaleza sin que el jugador pueda hacer nada, y eso frustra.
+- **Decisión:**
+  - La simulación se pausa cuando la app se cierra o queda en segundo plano, y la partida se guarda.
+  - No se avanza tiempo ausente por defecto.
+  - **Pendiente de evaluar más adelante:** un avance "seguro" y opcional, que solo haga crecer cosechas y acumular producción sin eventos peligrosos, si las pruebas muestran que las sesiones cortas en el celular lo necesitan.
