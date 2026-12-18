@@ -86,7 +86,7 @@ export type Command =
    * Fase 6a (systems/obras.ts): sobre una obra que la colonia hizo sola, Quitar; "No aquí" prohíbe obras solas alrededor
    * de la casilla y "Permitir" lo deshace. `pos` es el índice 3D de la casilla.
    */
-  | { type: "obra"; pos: number; act: "quitar" | "noaqui" | "permitir" | "si" | "no" | "mover"; to?: number }
+  | { type: "obra"; pos: number; act: "quitar" | "noaqui" | "permitir" | "si" | "no" | "mover" | "asino" | "solos"; to?: number }
   /** Fase 6f (huertos.ts): el cultivo de un bancal (crop: índice de CULTIVOS, -1 = no cambia) o dejarlo vacío. */
   | { type: "bancal"; pos: number; crop: number; fallow?: boolean }
   /** Fase 6a: el ajuste "¿Cuánto hacen solos?" (0 preguntan todo, 1 lo básico solos, 2 hacen mucho). */
@@ -98,6 +98,11 @@ export type Command =
   | { type: "brasa"; pos: number; luz: boolean; todas?: boolean }
   /** Fase 6b: marca el camino más corto desde los enanos hasta el agua viva más cercana (systems/agua.ts). */
   | { type: "water_path" }
+  /**
+   * Fase 7c (src/core/comercio): "otra" propuesta en la carta `card`; tratar de "nueva" con el clan acampado `clan`;
+   * poner (`on`) o sacar la categoría `cat` de la lista Nunca; "mover" la piedra del trato a `to` (índice 3D) o "noaqui".
+   */
+  | { type: "trato"; act: "otra" | "nueva" | "nunca" | "mover" | "noaqui"; card?: number; clan?: number; cat?: number; on?: boolean; to?: number }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
   | SaberCommand;
 

@@ -396,6 +396,38 @@ function sceneCanvas(k: number, o: SceneOpts): HTMLCanvasElement {
     row.appendChild(blitScaled(sheet, intScale(24)));
     el.appendChild(row);
   }
+  // REV6A-08: los pares que se confunden, lado a lado, en gris y a la escala del mapa (casilla de 24 px): quieto y
+  // picando. Cada uno debe distinguirse por la forma, sin leer.
+  const pares: [string, Hand[]][] = [
+    ["picos: lasca · pulido", [Hand.PickStone, Hand.PickPolished]],
+    ["lanzas: lasca · endurecida · palo", [Hand.Spear, Hand.SpearHard, Hand.SpearWood]],
+    ["arpones: hueso · con cuerda", [Hand.Harpoon, Hand.HarpoonCord]],
+  ];
+  const t = document.createElement("p");
+  t.textContent = "En gris a 24 px, por pares (quieto · pica · camina):";
+  el.appendChild(t);
+  for (const [label, hs] of pares) {
+    const sheet = document.createElement("canvas");
+    sheet.width = hs.length * 3 * 13 + (hs.length - 1) * 6 + 1;
+    sheet.height = 14;
+    const g = sheet.getContext("2d")!;
+    g.fillStyle = "#555";
+    g.fillRect(0, 0, sheet.width, sheet.height);
+    hs.forEach((h, j) => {
+      ([[Activity.Idle, 0], [Activity.Working, 0], [Activity.Walking, 0]] as [number, number][]).forEach(([a, f], i) => {
+        const sp = dwarfSprite(seed, a, f, { hand: h });
+        sp.map((c) => { const v = Math.round(0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]); return [v, v, v]; });
+        g.drawImage(spriteCanvas(sp), 1 + (j * 3 + i) * 13 + j * 6, 1);
+      });
+    });
+    const name = document.createElement("p");
+    name.textContent = label;
+    el.appendChild(name);
+    const row = document.createElement("div");
+    row.className = "row manos-gris";
+    row.appendChild(blitScaled(sheet, intScale(24)));
+    el.appendChild(row);
+  }
 }
 
 // ------------------------------------------------------------------------------------------------

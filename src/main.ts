@@ -4,7 +4,7 @@
  */
 import { Mark, Tile } from "./core/map";
 import {
-  BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID, FLAG_HAND_SHIFT,
+  BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID, handFlags,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type PersonMsg, type PendingItem, type SlowInfo, type UICard,
 } from "./core/protocol";
 import type { GoalView } from "./core/events/goals";
@@ -44,14 +44,16 @@ import { WorldMap, siteCardHtml, worldGameHtml, clanCardHtml, placeStoreHtml } f
 import type { SiteEval, SiteSuggestion } from "./core/world";
 import type { WorldMsg, WorldPick, ClanMembers, TileMsg } from "./core/protocol";
 import { tileCardHtml, dangerStoreHtml, cavernCardHtml } from "./client/place-ui";
+import { renderTrato, tratoStoreHtml, bindTratoStore, piedraEn, piedraCardHtml } from "./client/trato-ui";
+import { NUNCA, PIEDRA } from "./content/comercio";
 import type { SaberData, Candidate, MomentoMsg } from "./core/protocol";
 import { autonomiaHtml, autonomiaIcon } from "./client/obras-ui";
-import { AUTONOMIA, AUTONOMIA_TITULO, PROPUESTA_TALLADO } from "./content/obras";
+import { AUTONOMIA, AUTONOMIA_TITULO, PROPUESTA_TALLADO, PROPUESTA_HOGUERA } from "./content/obras";
 import { libroHtml, tiraHtml, TIRA_MS } from "./client/vista-ui";
 import { heladaEnDias } from "./content/vista";
 import type { EraView } from "./core/saber/api";
 import {
-  saberPanelHtml, candidatesHtml, unseenLines, learnersHtml, learnerOptions, teacherOf, saberBadge, saberChanges,
+  saberPanelHtml, novedadesSinVer, novedadMasNueva, candidatesHtml, unseenLines, learnersHtml, learnerOptions, teacherOf, saberBadge, saberChanges,
 } from "./client/saber-ui";
 import { SaberEraLoadGate, type SaberEraParts } from "./client/load-gate";
 import { Registro } from "./client/registro";
@@ -334,6 +336,7 @@ const hud = {
 };
 const obrasHud = { w: $<HTMLButtonElement>("s-obras-w"), n: $("s-obras"), ico: $("s-obras-ico") };
 let obrasNivel = -1;
+let obrasAsiNo = "";
 let lastLog = "";
 function updateHud(s: Snapshot): void {
   hud.alive.textContent = String(s.alive);
@@ -352,7 +355,12 @@ function updateHud(s: Snapshot): void {
     obrasNivel = nv;
     obrasHud.ico.innerHTML = autonomiaIcon(nv);
     obrasHud.w.setAttribute("aria-label", `${AUTONOMIA_TITULO} ${AUTONOMIA[nv]?.nombre ?? ""}`);
-    if (dlgAutonomia.open) $("autonomia-body").innerHTML = autonomiaHtml(nv);
+    if (dlgAutonomia.open) $("autonomia-body").innerHTML = autonomiaHtml(nv, ob6?.asiNo);
+  }
+  const asiKey = (ob6?.asiNo ?? []).join(",");
+  if (asiKey !== obrasAsiNo) {
+    obrasAsiNo = asiKey;
+    if (dlgAutonomia.open) $("autonomia-body").innerHTML = autonomiaHtml(nv, ob6?.asiNo);
   }
   obrasHud.w.hidden = !ob6;
   // Fecha corta (EXP: 384 px): "D4 · Prim. · A1"; la larga queda en el title y en el lector de pantalla.
@@ -362,10 +370,26 @@ function updateHud(s: Snapshot): void {
     hud.date.title = formatDate(s.tick);
     hud.date.setAttribute("aria-label", formatDate(s.tick));
   }
-  const logKey = s.log.join("\n");
+  // REV6A-10: la línea de las obras solas ("Mañana hacen…") lleva con un toque a lo que anuncia.
+  const an = slow?.obras?.anuncio;
+  const logKey = s.log.join("\n") + (an ? `\n${an.texto}@${an.x},${an.y},${an.z}` : "");
   if (logKey !== lastLog) {
     lastLog = logKey;
-    hud.log.replaceChildren(...s.log.slice(0, 3).map((l) => Object.assign(document.createElement("div"), { textContent: l })));
+    hud.log.replaceChildren(
+      ...s.log.slice(0, 3).map((l) => {
+        const el = Object.assign(document.createElement("div"), { textContent: l });
+        if (an && l === an.texto) {
+          el.className = "log-go";
+          el.setAttribute("role", "button");
+          el.setAttribute("aria-label", `${l} Ver dónde.`);
+          el.addEventListener("click", () => {
+            feedback.emit("ui.tap", {});
+            goTile(an.x, an.y, an.z);
+          });
+        }
+        return el;
+      }),
+    );
   }
   viewZ = s.z;
   updateZ(s.d);
@@ -555,12 +579,8 @@ const sheet = new Sheet({
   ref: (el) => onRefTap(el),
   place: (x, y, z) => {
     // Fase 6a: "Su lugar" lleva la cámara al jergón y lo señala.
-    cam.cx = x + 0.5;
-    cam.cy = y + 0.5;
-    if (z !== viewZ) setZ(z);
-    flashTarget = { x, y, until: performance.now() + 1200 };
+    goTile(x, y, z);
     sheet.snap("min");
-    needsDraw = true;
   },
   openAgent: (agent) => {
     select(agent);
@@ -739,6 +759,15 @@ function onMapTap(sx: number, sy: number): void {
   const i = y * snap.w + x;
   const pos = (viewZ * snap.h + y) * snap.w + x;
   // Fase 6a: "Mover" de la carta del rincón de tallado: el próximo toque dice dónde (la barra dice si no sirve).
+  // Fase 7c: "Mover" la piedra del trato: el próximo toque dice dónde.
+  if (moverPiedra) {
+    moverPiedra = false;
+    if (inside && viewZ === 0) {
+      send({ type: "trato", act: "mover", to: pos });
+      feedback.emit("ui.tap", {});
+    }
+    return;
+  }
   if (moverObra !== null) {
     const from = moverObra;
     setMoverObra(null);
@@ -766,6 +795,7 @@ function onMapTap(sx: number, sy: number): void {
     // Animales y hogueras (fase 3): tocar abre su tarjeta.
     const an = animalNear(snap, t.x, t.y, Math.max(0.6, 26 / cam.tile));
     if (an) return openAnimal(an);
+    if (inside && piedraEn(slow, x, y, viewZ)) return openPiedra();
     const vis = viewZ === 0 ? visitorNear(t.x, t.y, Math.max(0.7, 26 / cam.tile)) : null;
     if (vis) return openVisitor(vis);
     if (inside && hearthAt(snap, x, y)) return openHearth(x, y);
@@ -783,6 +813,42 @@ function onMapTap(sx: number, sy: number): void {
   }
   if (hit === null && selected !== null) select(null);
   else if (hit === null && tool === "select" && inside) tileInfo(i);
+}
+
+/** Fase 7c: el próximo toque en el mapa mueve la piedra del trato. */
+let moverPiedra = false;
+/** Fase 7c: la tarjeta de la piedra del trato (qué es, por qué ahí, quién acampa; Tratar, Mover, No aquí). */
+function openPiedra(): void {
+  const t = slow?.trato;
+  if (!t?.piedra) return;
+  feedback.emit("ui.tap", {});
+  closeDialogs();
+  thing = null;
+  thingBody.innerHTML = piedraCardHtml(t);
+  thingBody.querySelector<HTMLButtonElement>("[data-tr-mover]")?.addEventListener("click", () => {
+    dlgThing.close();
+    moverPiedra = true;
+    toast("Toca dónde va la piedra del trato.");
+  });
+  thingBody.querySelector<HTMLButtonElement>("[data-tr-noaqui]")?.addEventListener("click", () => {
+    dlgThing.close();
+    send({ type: "trato", act: "noaqui" });
+    toast(PIEDRA.noaqui);
+  });
+  thingBody.querySelectorAll<HTMLButtonElement>("[data-tr-card]").forEach((b) =>
+    b.addEventListener("click", () => {
+      dlgThing.close();
+      openCardById(Number(b.dataset.trCard));
+    }),
+  );
+  thingBody.querySelectorAll<HTMLButtonElement>("[data-tr-nueva]").forEach((b) =>
+    b.addEventListener("click", () => {
+      dlgThing.close();
+      send({ type: "trato", act: "nueva", clan: Number(b.dataset.trNueva) });
+      toast("La voz del trato arma otra propuesta.");
+    }),
+  );
+  dlgThing.showModal();
 }
 
 /** REV4-11: visita cuya tienda o figura está a `r` casillas o menos del punto tocado. */
@@ -830,7 +896,7 @@ function onTileInfo(t: TileMsg): void {
   if (!a || a.x !== t.x || a.y !== t.y || a.z !== t.z) return;
   tileAsked = null;
   // Suelo sin material ni nada que contar: no vale una tarjeta.
-  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras) return;
+  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto) return;
   closeDialogs();
   thing = { kind: "tile", x: t.x, y: t.y, z: t.z };
   thingKey = "";
@@ -863,14 +929,16 @@ function onTileInfo(t: TileMsg): void {
   // Fase 6a: Quitar / No aquí sobre una obra sola, y Permitir en una zona "No aquí".
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="obra"]').forEach((b) =>
     b.addEventListener("click", () => {
-      const act = b.dataset.do as "quitar" | "noaqui" | "permitir" | "si" | "no" | "mover";
+      const act = b.dataset.do as "quitar" | "noaqui" | "permitir" | "si" | "no" | "mover" | "asino" | "solos";
       const s = snap;
       if (!s) return;
       const pos = (t.z * s.h + t.y) * s.w + t.x;
       feedback.emit("ui.tap", {});
       dlgThing.close();
-      if (act === "mover") return setMoverObra(pos);
+      if (act === "mover") return setMoverObra(pos, t.obra?.moverTxt);
       send({ type: "obra", pos, act });
+      // "Así no" y "Que lo hagan solos" los dice la barra (con el tipo de obra); no hace falta otro aviso.
+      if (act === "asino" || act === "solos") return;
       toast(
         act === "quitar"
           ? t.obra?.icono
@@ -1141,6 +1209,28 @@ function showCard(): void {
   if (gone !== null && !graves.some((g) => g.person === gone)) send({ type: "query", what: "graves" });
   const buriedName = gone !== null ? graves.find((g) => g.person === gone)?.name ?? (/^Murió /.test(c.title) ? c.title.replace(/^Murió /, "") : null) : null;
   const buried = buriedName !== null ? gone : null;
+  // Fase 7c: la carta de trato (Damos / Recibimos, balanza y "¿Por qué este precio?").
+  const trato = (c as UICard).trato;
+  if (trato) {
+    renderTrato(cardBody, c as UICard, trato, {
+      choose: (option) => {
+        send({ type: "choose", card: c.id, option });
+        feedback.emit("ui.tap", {});
+        if (option === 1) toast("🤝 Trato hecho.");
+        shownCard = null;
+        setCards(cards.filter((k) => k.id !== c.id));
+        if (unreadCardCount(cards, readCards) > 0) showCard();
+        else dlgCard.close();
+      },
+      otra: () => {
+        feedback.emit("ui.tap", {});
+        send({ type: "trato", act: "otra", card: c.id });
+      },
+      person: () => person && openPerson(person.person),
+      world: (clan) => openWorldMap(clan),
+    }, 0, cards.length, snap ? Math.floor((snap.tick - c.tick) / TICKS_PER_DAY) : 0);
+    return;
+  }
   renderCard(
     cardBody,
     c,
@@ -1152,7 +1242,7 @@ function showCard(): void {
       shownCard = null;
       setCards(cards.filter((k) => k.id !== c.id));
       // Fase 6a: "Mover" en la carta del rincón de tallado: el próximo toque en el mapa dice dónde.
-      if (c.source === "obras:tallado" && option === 1 && c.lugar !== undefined) {
+      if ((c.source === "obras:tallado" || c.source === "obras:hoguera") && option === 1 && c.lugar !== undefined) {
         dlgCard.close();
         const d = (c as UICard).donde;
         if (d) {
@@ -1160,7 +1250,7 @@ function showCard(): void {
           cam.cy = d.y + 0.5;
           if (d.z !== viewZ) setZ(d.z);
         }
-        setMoverObra(c.lugar);
+        setMoverObra(c.lugar, c.source === "obras:hoguera" ? PROPUESTA_HOGUERA.mover : PROPUESTA_TALLADO.mover);
         return;
       }
       // Sigue con la próxima solo si pide algo; las ya leídas quedan en la pila para releerlas con 📜.
@@ -1292,7 +1382,7 @@ function frame(now: number): void {
   if (needsDraw || animated || animKey !== lastAnimKey) {
     lastAnimKey = animKey;
     renderer.draw(cam, selection, {
-      selected, orderMode, time: now, shakeX: feedback.shake.x, shakeY: feedback.shake.y,
+      selected, orderMode, time: now, still: settings.reduceMotion(), shakeX: feedback.shake.x, shakeY: feedback.shake.y,
       animal: thing?.kind === "animal" ? thing.id : null, hearthTool: tool === "hearth",
       farmWater: tool === "farm" && farmWaterZ === viewZ ? farmWater : null,
       waterState: waterStateZ === viewZ ? waterState : null,
@@ -1300,6 +1390,7 @@ function frame(now: number): void {
       semillero: plotsZ === viewZ ? semillero : null,
       farmLens: tool === "farm",
       visitors: viewZ === 0 ? slow?.visitors : null,
+      piedra: viewZ === 0 ? slow?.trato?.piedra ?? null : null,
       brillo,
     });
     fx.drawCanvas2D(renderer.ctx, viewZ, renderer.toScreen, cam.tile);
@@ -1364,7 +1455,7 @@ requestAnimationFrame(frame);
 updatePauseUi();
 
 // Para depurar desde la consola: juego() devuelve la última foto de la simulación y la cámara.
-(window as unknown as { juego: () => unknown }).juego = () => ({ snapshot: snap, camera: { ...cam }, tool, viewZ, selected, colonists, cards, paused: userPaused, eventos: recentFeel.slice() });
+(window as unknown as { juego: () => unknown }).juego = () => ({ snapshot: snap, camera: { ...cam }, tool, viewZ, selected, colonists, cards, slow, paused: userPaused, eventos: recentFeel.slice() });
 
 /**
  * Medición de dibujo desde la consola: medirDibujo(500) dibuja `frames` cuadros con `n` enanos falsos repartidos
@@ -1385,8 +1476,8 @@ updatePauseUi();
     ag[k + 5] = i;
     ag[k + 6] = ((i * 13) % 200) - 100;
     ag[k + 7] = i % 17 === 0 ? 2 : i % 11 === 0 ? 1 : 0;
-    // Fase 6e: con `manos`, cada enano lleva una de las 14 manos (lo que cuesta de verdad: una fila más por mano usada).
-    if (manos) ag[k + 7] |= (1 + (i % 14)) << FLAG_HAND_SHIFT;
+    // Fase 6e: con `manos`, cada enano lleva una de las 16 manos (lo que cuesta de verdad: una fila más por mano usada).
+    if (manos) ag[k + 7] |= handFlags(1 + (i % 16));
   }
   measuring = true;
   renderer.setSnapshot({ ...real, agents: ag, tiles: real.tiles.slice(), marks: real.marks.slice() });
@@ -2128,6 +2219,16 @@ function drawStore(): void {
   if (place) storeBody.insertAdjacentHTML("beforeend", `<div class="store-place">${place}</div>`);
   const danger = dangerStoreHtml(slow?.danger);
   if (danger) storeBody.insertAdjacentHTML("beforeend", `<div class="store-place">${danger}</div>`);
+  // Fase 7c: lo apartado para tratar, por qué la reserva y la lista Nunca.
+  const trato = tratoStoreHtml(slow?.trato);
+  if (trato) {
+    storeBody.insertAdjacentHTML("beforeend", `<div class="store-place">${trato}</div>`);
+    bindTratoStore(storeBody, slow?.trato, (cat, on, titulo) => {
+      feedback.emit("ui.tap", {});
+      send({ type: "trato", act: "nunca", cat, on });
+      toast(on ? NUNCA.puesto(titulo) : NUNCA.quitado(titulo));
+    });
+  }
 }
 let storeKey = "";
 function openStore(): void {
@@ -2151,7 +2252,7 @@ function onStoneSnapshot(m: Snapshot): void {
   if (thing) refreshThing();
   const st = m.slow?.stone;
   if (dlgStore.open && m.slow) {
-    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st, m.slow.winter, m.slow.growth, m.slow.mined, m.slow.pressure, m.slow.danger]);
+    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st, m.slow.winter, m.slow.growth, m.slow.mined, m.slow.pressure, m.slow.danger, m.slow.trato?.reservas]);
     if (k !== storeKey) {
       storeKey = k;
       drawStore();
@@ -2535,9 +2636,23 @@ if (new URLSearchParams(location.search).get("demo") === "vista")
     }
   };
 
-// Fase 6a: `?demo=obras` deja en la consola demoObras(caso) ("fantasma", "tallado" o "dia") para revisar las obras.
-if (new URLSearchParams(location.search).get("demo") === "obras")
+// Fase 6a: `?demo=obras` deja en la consola demoObras(caso) para revisar las obras (casos en src/client/obras-demo.ts).
+if (new URLSearchParams(location.search).get("demo") === "obras") {
   (window as unknown as { demoObras: (caso: string) => void }).demoObras = (caso) => send({ type: "demo_obras", caso });
+  // Para las capturas: llevar la cámara a una casilla (la del anuncio del caso, en juego().slow).
+  // `tarjeta`: además abre la tarjeta de la casilla (como tocarla con 👆 Elegir).
+  (window as unknown as { verCasilla: (x: number, y: number, z: number, tarjeta?: boolean) => void }).verCasilla = (x, y, z, tarjeta) => {
+    goTile(x, y, z);
+    if (tarjeta && snap) {
+      tileAsked = { x, y, z };
+      send({ type: "query", what: "tile", x, y, z });
+    }
+  };
+}
+
+// Fase 7c: `?demo=trato` deja en la consola demoTrato(): llegan comerciantes ya, con algo apartado para tratar.
+if (new URLSearchParams(location.search).get("demo") === "trato")
+  (window as unknown as { demoTrato: () => void }).demoTrato = () => send({ type: "demo_trato" });
 
 // --- Fase 5: saber, medidores y era (src/client/saber-ui.ts, eras-ui.ts; decisión "Interfaz de la fase 5") ---
 /** `?demo=saber`: datos de ejemplo (saber-fixtures.ts) para revisar la pantalla sin jugar; en la consola, demoEra(fase, {near, low, era}). */
@@ -2569,6 +2684,9 @@ let seenLines = new Set<string>();
 let seenSeed = -1;
 /** Las nuevas mientras el panel está abierto (se marcan vistas al abrirlo, pero la marca dura hasta cerrarlo). */
 let showNew = new Set<string>();
+/** Fase 6e, tajada 3: tick de la novedad más nueva que el jugador ya vio (y el de la vez anterior, para marcar ✦). */
+let novVisto = -1;
+let novVistoAntes = -1;
 const SEEN_KEY = (seed: number) => `colonia-enana:lineas-vistas:${seed}`;
 function loadSeen(seed: number): void {
   if (seed === seenSeed) return;
@@ -2607,6 +2725,8 @@ function resetSaberEra(): void {
   weakSince = null;
   saberMode = { kind: "list" };
   seenSeed = -1;
+  novVisto = -1;
+  novVistoAntes = -1;
   eraBtn.hidden = true;
   saberBtn.hidden = true;
 }
@@ -2662,7 +2782,9 @@ function setSaber(d: SaberData | null): void {
     toast(`💭 Nueva idea: ${l.name}${fresh.length > 1 ? ` (y ${fresh.length - 1} más)` : ""}`);
     flash(saberBtn);
   }
-  saberBtn.classList.toggle("nuevo", unseenLines(d, seenLines).length > 0);
+  // Al cargar una partida, lo que ya había no es novedad (solo lo que sale desde ahora marca ✦).
+  if (!saberPrimed && d) novVisto = Math.max(novVisto, novedadMasNueva(d));
+  saberBtn.classList.toggle("nuevo", unseenLines(d, seenLines).length > 0 || novedadesSinVer(d, novVisto));
   // Pistas del saber (REV5-06): la primera idea y el primer saber en peligro.
   if (d?.lines.length) hintMoment("primera_linea");
   if (b.tone === "danger") hintMoment("saber_en_peligro");
@@ -2725,7 +2847,7 @@ function setEra(v: EraView | null): void {
 const dlgAutonomia = $<HTMLDialogElement>("dlg-autonomia");
 function openAutonomia(): void {
   closeDialogs();
-  $("autonomia-body").innerHTML = autonomiaHtml(obrasNivel < 0 ? 1 : obrasNivel);
+  $("autonomia-body").innerHTML = autonomiaHtml(obrasNivel < 0 ? 1 : obrasNivel, slow?.obras?.asiNo);
   dlgAutonomia.showModal();
   feedback.emit("ui.tap", {});
 }
@@ -2738,9 +2860,16 @@ $("m-autonomia").addEventListener("click", () => {
   openAutonomia();
 });
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-autonomia],[data-autonomia-abrir],[data-obra-ver]");
+  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-autonomia],[data-autonomia-abrir],[data-obra-ver],[data-solos]");
   if (!t) return;
   if (t.dataset.autonomiaAbrir !== undefined) return openAutonomia();
+  if (t.dataset.solos !== undefined) {
+    // Fase 6a-2: "Que lo hagan solos" desde el ajuste (el tipo de obra va en `to`).
+    send({ type: "obra", pos: 0, act: "solos", to: Number(t.dataset.solos) });
+    feedback.emit("ui.tap", {});
+    t.closest("li")?.remove();
+    return;
+  }
   if (t.dataset.obraVer !== undefined) {
     // "Ver dónde": la cámara va solo porque el jugador lo pidió; la carta queda en la pila.
     const c = cards.find((k) => k.id === shownCard);
@@ -2759,15 +2888,25 @@ document.addEventListener("click", (e) => {
   send({ type: "autonomia", nivel: n });
   obrasNivel = n;
   obrasHud.ico.innerHTML = autonomiaIcon(n);
-  $("autonomia-body").innerHTML = autonomiaHtml(n);
+  $("autonomia-body").innerHTML = autonomiaHtml(n, slow?.obras?.asiNo);
   feedback.emit("ui.tap", {});
   toast(`${AUTONOMIA[n].nombre}: ${AUTONOMIA[n].linea}`);
 });
 /** Casilla de la obra que se está moviendo (el próximo toque en el mapa dice dónde) o null. */
 let moverObra: number | null = null;
-function setMoverObra(pos: number | null): void {
+/** Lleva la cámara a la casilla y la señala un momento ("Su lugar", la línea de las obras de la barra). */
+function goTile(x: number, y: number, z: number): void {
+  cam.cx = x + 0.5;
+  cam.cy = y + 0.5;
+  if (z !== viewZ) setZ(z);
+  flashTarget = { x, y, until: performance.now() + 1200 };
+  needsDraw = true;
+}
+
+/** "Mover" (fase 6a-2: para todo lo que hacen solos): el próximo toque en el mapa dice dónde; `ayuda`, qué tocar. */
+function setMoverObra(pos: number | null, ayuda: string = PROPUESTA_TALLADO.mover): void {
   moverObra = pos;
-  if (pos !== null) toast(PROPUESTA_TALLADO.mover);
+  if (pos !== null) toast(ayuda);
 }
 
 // --- Fase 6e: la primera vez que se usa un saber (tira con Ver, brillo de un día y sonido; pausa solo si se pidió) ---
@@ -2824,6 +2963,9 @@ function openSaber(line?: string): void {
   closeDialogs();
   showNew = new Set(unseenLines(saberData, seenLines));
   markLinesSeen();
+  // Fase 6e, tajada 3: las Novedades nuevas se marcan con ✦ esta vez y quedan vistas.
+  novVistoAntes = novVisto;
+  novVisto = Math.max(novVisto, novedadMasNueva(saberData));
   saberBtn.classList.remove("nuevo");
   saberMode = { kind: "list", focus: line };
   drawSaber(false);
@@ -2838,7 +2980,7 @@ function drawSaber(keep: boolean): void {
   const top = saberBody.scrollTop;
   const d = saberData;
   if (saberMode.kind === "list") {
-    saberBody.innerHTML = saberPanelHtml(d, showNew);
+    saberBody.innerHTML = saberPanelHtml(d, showNew, novVistoAntes);
     if (saberMode.focus) saberBody.querySelector(`.linea[data-line="${CSS.escape(saberMode.focus)}"]`)?.classList.add("focus");
   } else if (saberMode.kind === "cands") {
     const id = saberMode.line;
@@ -2869,10 +3011,19 @@ function onCandidates(line: string, list: Candidate[]): void {
 }
 
 saberBody.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-assign],[data-cand],[data-teach],[data-learner],[data-agent],[data-back],[data-more],[data-libro]");
+  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-assign],[data-cand],[data-teach],[data-learner],[data-agent],[data-back],[data-more],[data-libro],[data-nov]");
   if (!t || !saberData) return;
   const ds = t.dataset;
-  if (ds.libro !== undefined) {
+  if (ds.nov !== undefined) {
+    // Fase 6e, tajada 3: "Ver" de una novedad: la cámara va al lugar (solo porque el jugador lo pidió).
+    const [x, y, z] = ds.nov.split(",").map(Number);
+    dlgSaber.close();
+    cam.cx = x + 0.5;
+    cam.cy = y + 0.5;
+    if (z !== viewZ) setZ(z);
+    needsDraw = true;
+    feel("ui.tap", {});
+  } else if (ds.libro !== undefined) {
     // Fase 6e: el Libro de inventos.
     saberMode = { kind: "libro" };
     drawSaber(false);

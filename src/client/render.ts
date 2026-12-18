@@ -15,7 +15,7 @@ import { dateOf } from "../core/calendar";
 import { TICKS_PER_DAY } from "../core/calendar";
 import {
   type Snapshot, AGENT_STRIDE, A_X, A_Y, A_ACT, A_HUNGER, A_ID, A_PERSON, A_MOOD, A_FLAGS, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER,
-  FLAG_HAND_SHIFT, FLAG_HAND_MASK, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_R_SHIFT,
+  handOfFlags, FLAG_VENDA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_R_SHIFT,
   FAUNA_STRIDE, F_ID, F_SPECIES, F_X, F_Y, F_FLAGS, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK,
 } from "../core/protocol";
 import { type Camera } from "./camera";
@@ -26,6 +26,7 @@ import {
   type AnyCanvas, type Sprite,
 } from "../art";
 import type { VisitorCamp } from "../core/protocol";
+import { drawPiedra, drawManta, enCamino } from "./trato-draw";
 import {
   type TileAtlas, type IconName, type Season, Kind, VARIANTS, ICON_SIZE, UI,
   buildAtlas, buildIconAtlas, DwarfCache, terrainPalette, kindOf, tileMask, variantOf, flatColor, ambient, dwarfLook, toHex,
@@ -57,6 +58,8 @@ export interface Overlay {
   orderMode: boolean;
   /** Tiempo (ms) para animar sprites, agua, el anillo de selección y las crisis. */
   time: number;
+  /** "Reducir movimiento": lo que late (el contorno del fantasma) queda quieto. */
+  still?: boolean;
   /** Animal elegido (tarjeta abierta): anillo como el del colono. */
   animal?: number | null;
   /** Herramienta Hoguera activa: se ve el radio de luz de cada hoguera. */
@@ -74,6 +77,8 @@ export interface Overlay {
   farmLens?: boolean;
   /** REV4-11: visitantes acampados en la ladera (se dibujan solo en la superficie). */
   visitors?: VisitorCamp[] | null;
+  /** Fase 7c: la piedra del trato (superficie); estado 0 = fantasma. */
+  piedra?: { x: number; y: number; estado: number } | null;
   /** Fase 6e: brillo de primera vez sobre una casilla del nivel z (mientras el tick de la foto sea menor que `until`). */
   brillo?: { x: number; y: number; z: number; until: number } | null;
   /** Sacudida de la cámara en px CSS (src/feel). */
@@ -389,8 +394,12 @@ export class Renderer {
     if (vi && vi.length)
       for (let k = 0; k + 3 < vi.length; k += 4) {
         const tipo = vi[k], x = vi[k + 1], y = vi[k + 2], n = vi[k + 3];
-        if (tipo !== 1 || x < tx0 || x >= tx1 || y < ty0 || y >= ty1) continue;
+        if (x < tx0 || x >= tx1 || y < ty0 || y >= ty1) continue;
         const px = ox + x * ts, py = oy + y * ts;
+        if (tipo !== 1) {
+          this.drawObjeto(tipo, px, py, n, ov.time);
+          continue;
+        }
         // Tabla: rectángulo de madera clara con borde oscuro y una pata; las muescas, rayas oscuras de 4 + 1 cruzada.
         const bx = px + ts * 0.14, by = py + ts * 0.22, bw = ts * 0.72, bh = ts * 0.46;
         ctx.fillStyle = "#3a2a1c";
@@ -508,6 +517,136 @@ export class Renderer {
   }
 
   /**
+   * Fase 6e, tajada 3 (systems/vista.ts): los objetos del saber, con siluetas propias que se leen en gris: ahumadero
+   * (dos postes, travesaño y tiras colgando; humo bajo y gris si humea), vasijas (de 1 a 4 panzas con cuello, y la
+   * cuenta si hay más), horno (cúpula con boca; brasa y humo recto si tiene fuego), estantes (dos tablas con bultos),
+   * círculo (anillo de piedras) y piedra de rito (lápida redonda con la marca del oficio). Pocos por pantalla: unos
+   * rectángulos y arcos por objeto.
+   */
+  private drawObjeto(tipo: number, px: number, py: number, n: number, time: number): void {
+    const ctx = this.ctx, ts = this.ts;
+    const u = ts / 12;
+    const lw = Math.max(1, ts / 16);
+    ctx.save();
+    if (tipo === 2) {
+      ctx.fillStyle = "#3a2a1c";
+      ctx.fillRect(px + u * 2, py + u * 3, u, u * 8);
+      ctx.fillRect(px + u * 9, py + u * 3, u, u * 8);
+      ctx.fillRect(px + u * 1, py + u * 3, u * 10, u);
+      ctx.fillStyle = "#9c4a34";
+      for (const sx of [4, 6, 8]) ctx.fillRect(px + u * sx - u * 0.5, py + u * 4, u, u * (sx === 6 ? 4 : 3));
+      if (n > 0) {
+        // Humo bajo y denso, gris, que se arrastra de lado (distinto de las chispas de la hoguera).
+        const t = (time / 900) % 1;
+        ctx.fillStyle = "rgba(170, 166, 158, 0.55)";
+        for (let j = 0; j < 3; j++) {
+          const f = (t + j / 3) % 1;
+          ctx.beginPath();
+          ctx.ellipse(px + u * (3 + f * 7), py + u * (2.5 - f * 1.5), u * (1.2 + f), u * (0.7 + f * 0.4), 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (tipo === 3) {
+      const shown = Math.max(1, Math.min(4, n));
+      const spots = [[3.5, 7.5], [8.5, 7.5], [6, 4.5], [6, 9]].slice(0, shown);
+      for (const [cx, cy] of spots) {
+        ctx.fillStyle = "#b8683a";
+        ctx.beginPath();
+        ctx.ellipse(px + u * cx, py + u * cy, u * 1.9, u * 2.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#6e3a20";
+        ctx.fillRect(px + u * (cx - 0.9), py + u * (cy - 3), u * 1.8, u * 1.2);
+        ctx.strokeStyle = "#4a2614";
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(px + u * (cx - 1.6), py + u * cy);
+        ctx.lineTo(px + u * (cx + 1.6), py + u * cy);
+        ctx.stroke();
+      }
+      if (n > 4 && ts >= 16) {
+        ctx.fillStyle = "#f4ecd8";
+        ctx.font = `bold ${Math.round(ts * 0.36)}px system-ui, sans-serif`;
+        ctx.textAlign = "right";
+        ctx.fillText(String(n), px + ts - u * 0.5, py + u * 3.5);
+      }
+    } else if (tipo === 4) {
+      // Cúpula de barro claro sobre una base de piedra oscura: se distingue del pasto también en gris.
+      ctx.fillStyle = "#d8a070";
+      ctx.beginPath();
+      ctx.ellipse(px + u * 6, py + u * 10, u * 5, u * 6.5, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.strokeStyle = "#3a2214";
+      ctx.lineWidth = lw * 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#3a3430";
+      ctx.fillRect(px + u * 0.5, py + u * 10, u * 11, u * 1.5);
+      ctx.fillStyle = n > 0 ? (Math.sin(time / 300) > 0 ? "#f08a3a" : "#d0582a") : "#2a1a12";
+      ctx.beginPath();
+      ctx.ellipse(px + u * 6, py + u * 10, u * 1.8, u * 2.2, 0, Math.PI, 0);
+      ctx.fill();
+      if (n > 0) {
+        // Humo recto desde la cúpula.
+        const t = (time / 700) % 1;
+        ctx.fillStyle = "rgba(200, 196, 188, 0.5)";
+        for (let j = 0; j < 3; j++) {
+          const f = (t + j / 3) % 1;
+          ctx.beginPath();
+          ctx.arc(px + u * 6, py + u * (3 - f * 4), u * (0.7 + f * 0.6), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (tipo === 5) {
+      ctx.fillStyle = "#3a2a1c";
+      ctx.fillRect(px + u * 1, py + u * 2, u, u * 9);
+      ctx.fillRect(px + u * 10, py + u * 2, u, u * 9);
+      ctx.fillStyle = "#9a8a72";
+      ctx.fillRect(px + u * 1, py + u * 5, u * 10, u);
+      ctx.fillRect(px + u * 1, py + u * 9, u * 10, u);
+      ctx.fillStyle = "#c08a52";
+      // Bultos y vasijas chicas sobre cada tabla.
+      for (const [bx, by, bh] of [[2.5, 3, 2], [5.5, 3.5, 1.5], [7.8, 3, 2], [3, 7, 2], [6.5, 7.5, 1.5]]) ctx.fillRect(px + u * bx, py + u * by, u * 1.5, u * bh);
+    } else if (tipo === 6) {
+      ctx.fillStyle = "#8c867c";
+      ctx.strokeStyle = "#3a352e";
+      ctx.lineWidth = lw;
+      for (let j = 0; j < 7; j++) {
+        const a = (j / 7) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.ellipse(px + u * (6 + Math.cos(a) * 4.2), py + u * (6.5 + Math.sin(a) * 3.6), u * 1.1, u * 0.9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (tipo === 7) {
+      // Lápida: piedra alta de canto redondo, con la marca del oficio (una figura distinta por oficio).
+      ctx.fillStyle = "#9a948a";
+      ctx.beginPath();
+      ctx.moveTo(px + u * 3.5, py + u * 11);
+      ctx.lineTo(px + u * 3.5, py + u * 5);
+      ctx.arc(px + u * 6, py + u * 5, u * 2.5, Math.PI, 0);
+      ctx.lineTo(px + u * 8.5, py + u * 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#3a352e";
+      ctx.lineWidth = lw;
+      ctx.stroke();
+      ctx.beginPath();
+      const cx = px + u * 6, cy = py + u * 7;
+      switch (n) {
+        case 0: ctx.moveTo(cx - u * 1.5, cy + u); ctx.lineTo(cx, cy - u); ctx.lineTo(cx + u * 1.5, cy + u); break; // minería: pico
+        case 1: ctx.moveTo(cx, cy + u * 1.5); ctx.lineTo(cx, cy - u); ctx.moveTo(cx - u, cy); ctx.lineTo(cx, cy - u); ctx.lineTo(cx + u, cy); break; // brote
+        case 2: ctx.rect(cx - u, cy - u, u * 2, u * 2); break; // piedra de obra
+        case 3: ctx.arc(cx, cy, u * 1.2, 0, Math.PI); break; // cuenco
+        case 4: ctx.moveTo(cx - u * 1.5, cy - u); ctx.lineTo(cx + u * 1.5, cy + u); ctx.moveTo(cx - u * 1.5, cy + u); ctx.lineTo(cx + u * 1.5, cy - u); break; // lascas
+        case 5: ctx.moveTo(cx, cy + u * 1.5); ctx.lineTo(cx, cy - u * 1.5); ctx.lineTo(cx - u * 0.8, cy - u * 0.5); break; // lanza
+        case 6: ctx.arc(cx, cy, u * 1.2, 0, Math.PI * 2); break; // trato: ronda
+        default: ctx.moveTo(cx - u * 1.3, cy); ctx.lineTo(cx + u * 1.3, cy); ctx.moveTo(cx, cy - u * 1.3); ctx.lineTo(cx, cy + u * 1.3); // medicina
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /**
    * Fase 6a (systems/obras.ts; fichas de la 6a en docs/diseno.md): el rayado ocre tenue de "No aquí", el jergón (óvalo
    * bajo color paja, horizontal) y el fantasma: la obra al 40 % con un contorno de puntos color hueso, distinto de la
    * selección (rayas con relleno), del borde de la luz (círculo naranja) y del peligro (elipse roja). Un rincón por
@@ -516,7 +655,7 @@ export class Renderer {
   private dashTs = -1;
   private dashWork: number[] = [];
   private dashGhost: number[] = [];
-  private drawObras(tx0: number, ty0: number, tx1: number, ty1: number): void {
+  private drawObras(tx0: number, ty0: number, tx1: number, ty1: number, time: number): void {
     const { ctx, snap: s } = this;
     if (!s) return;
     const ts = this.ts, ox = this.ox, oy = this.oy;
@@ -550,14 +689,32 @@ export class Renderer {
     if (!ob || !ob.length) return;
     for (let k = 0; k + 3 < ob.length; k += 4) {
       // Forma (systems/obras.ts, `nivel`): 0 hueco cavado sin jergón, 1 jergón del corro, 2 jergón de rincón o nicho,
-      // 3 jergón chico; +4 enrollado ("Aquí dormía"); 8 rincón de tallado.
-      const x = ob[k], y = ob[k + 1], tall = ob[k + 2] === 8, forma = ob[k + 2] & 3, roll = (ob[k + 2] & 4) !== 0, estado = ob[k + 3];
+      // 3 jergón chico; +4 enrollado ("Aquí dormía"); 8 rincón de tallado; 9 hoguera propuesta.
+      const x = ob[k], y = ob[k + 1], tall = ob[k + 2] === 8, hog = ob[k + 2] === 9, forma = ob[k + 2] & 3, roll = !hog && !tall && (ob[k + 2] & 4) !== 0, estado = ob[k + 3];
       if (x < tx0 || x >= tx1 || y < ty0 || y >= ty1) continue;
       const px = ox + x * ts, py = oy + y * ts;
       const ghost = estado !== 2;
       ctx.save();
       if (ghost) ctx.globalAlpha = 0.4;
-      if (tall) {
+      if (hog) {
+        // Hoguera propuesta: el anillo de piedras y la llama apenas dibujada (lo que pidieron, todavía no está).
+        ctx.fillStyle = "#8d8a84";
+        ctx.strokeStyle = "#3a3632";
+        ctx.lineWidth = Math.max(1, ts / 16);
+        for (let j = 0; j < 6; j++) {
+          const a = (j / 6) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(px + ts / 2 + Math.cos(a) * ts * 0.28, py + ts * 0.56 + Math.sin(a) * ts * 0.2, ts * 0.08, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#ff9a3c";
+        ctx.beginPath();
+        ctx.moveTo(px + ts * 0.5, py + ts * 0.22);
+        ctx.quadraticCurveTo(px + ts * 0.66, py + ts * 0.46, px + ts * 0.5, py + ts * 0.58);
+        ctx.quadraticCurveTo(px + ts * 0.34, py + ts * 0.46, px + ts * 0.5, py + ts * 0.22);
+        ctx.fill();
+      } else if (tall) {
         // Rincón de tallado: piedra plana de yunque, lascas claras alrededor y un percutor redondo.
         ctx.fillStyle = "#8d8a84";
         ctx.strokeStyle = "#3a3632";
@@ -577,7 +734,7 @@ export class Renderer {
         ctx.stroke();
       }
       // Hueco por cavar: la sombra del hueco sobre la roca.
-      else if (forma !== 1 && ghost) {
+      else if (forma !== 1 && ghost && !hog) {
         ctx.fillStyle = "#1c1814";
         ctx.fillRect(px + ts * 0.12, py + ts * 0.12, ts * 0.76, ts * 0.76);
       }
@@ -598,7 +755,7 @@ export class Renderer {
         ctx.moveTo(rx + rw * 0.5, ry);
         ctx.lineTo(rx + rw * 0.5, ry + rh);
         ctx.stroke();
-      } else if (forma !== 0 && !tall) {
+      } else if (forma !== 0 && !tall && !hog) {
         // Jergón: óvalo bajo y ancho en la mitad de abajo, paja con tallos claros y borde oscuro (el chico, más chico).
         const small = forma === 3;
         const cx = px + ts / 2, cy = py + ts * (small ? 0.7 : 0.64), rx = ts * (small ? 0.26 : 0.4), ry = ts * (small ? 0.15 : 0.2);
@@ -620,10 +777,16 @@ export class Renderer {
       }
       ctx.restore();
       if (ghost) {
-        // Contorno de puntos color hueso (más tupido cuando ya están trabajando).
+        // Contorno de puntos color hueso sobre un trazo oscuro (REV6A-10: se distingue en gris, sobre pasto y sobre
+        // roca), más tupido cuando ya están trabajando; late despacio salvo con "Reducir movimiento".
         ctx.save();
+        const lw = Math.max(1, ts / 12);
+        ctx.globalAlpha = time ? 0.8 + 0.2 * Math.sin(time / 420 + x * 0.7 + y * 0.3) : 1;
+        ctx.strokeStyle = "rgba(20, 15, 10, 0.75)";
+        ctx.lineWidth = lw * 2.2;
+        ctx.strokeRect(px + ts * 0.08, py + ts * 0.08, ts * 0.84, ts * 0.84);
         ctx.strokeStyle = "#efe4c8";
-        ctx.lineWidth = Math.max(1, ts / 12);
+        ctx.lineWidth = lw;
         ctx.lineCap = "round";
         // Guiones fijos (AUD6A-14): dos arreglos que se rehacen solo al cambiar el zoom, no uno por fantasma y cuadro.
         if (this.dashTs !== ts) {
@@ -805,7 +968,7 @@ export class Renderer {
     // Fase 6f: los bancales (cama, cultivo, maleza, pestes, un ícono por bancal), el semillero y la lente 🌱.
     if ((ov.plots || ov.semillero) && this.drawBancales(tx0, ty0, tx1, ty1, ov, far)) life = true;
     // Fase 6a: zonas "No aquí", jergones y rincones, y el fantasma de lo que harán solos.
-    if (!far) this.drawObras(tx0, ty0, tx1, ty1);
+    if (!far) this.drawObras(tx0, ty0, tx1, ty1, ov.still ? 0 : ov.time);
     // Fase 6e: la tabla de muescas y el brillo de la primera vez.
     if (!far) this.drawVista(tx0, ty0, tx1, ty1, ov);
 
@@ -886,6 +1049,8 @@ export class Renderer {
     if (sel) this.drawSelection(sel);
 
     if (this.drawBeasts(tx0, ty0, tx1, ty1, ov, far)) life = true;
+    const pd = s.z === 0 ? ov.piedra : null;
+    if (pd && !far && pd.x >= tx0 - 1 && pd.x <= tx1 && pd.y >= ty0 - 1 && pd.y <= ty1) drawPiedra(this.ctx, ox + pd.x * ts, oy + pd.y * ts, ts, pd.estado === 0);
     if (s.z === 0 && ov.visitors?.length && this.drawVisitors(ov.visitors, tx0, ty0, tx1, ty1, ov, far)) life = true;
     this.lifeVisible = life;
     if (far) this.drawDots(tx0, ty0, tx1, ty1);
@@ -1029,11 +1194,19 @@ export class Renderer {
     const inView = (x: number, y: number) => x >= tx0 - 1 && x <= tx1 && y >= ty0 - 1 && y <= ty1;
     const frame = dwarfFrame(ov.time + 70);
     let any = false;
+    const tick = this.snap?.tick ?? 0;
     for (const v of list) {
       const [tx, ty] = v.tent;
       const trader = v.kind === "comerciantes";
       const cloth = trader ? "#c9873a" : "#6f8fb0";
-      if (inView(tx, ty)) {
+      // Fase 7c: llegan caminando desde el borde y se van igual; la tienda y la manta están mientras acampan.
+      const camino = enCamino(tick, v.arrived, v.leaves);
+      const from = v.from;
+      if (camino >= 1 && v.manta && v.goods && !far && inView(v.manta[0], v.manta[1])) {
+        any = true;
+        drawManta(ctx, ox + v.manta[0] * ts, oy + v.manta[1] * ts, ts, v.goods, "#a0442e");
+      }
+      if (camino >= 1 && inView(tx, ty)) {
         any = true;
         const px = ox + tx * ts, py = oy + ty * ts;
         // Tienda: triángulo con borde oscuro, abertura y banderín (forma, no solo color).
@@ -1067,7 +1240,11 @@ export class Renderer {
       }
       if (far) continue;
       for (let k = 0; k + 1 < v.people.length; k += 2) {
-        const x = v.people[k], y = v.people[k + 1];
+        let x = v.people[k], y = v.people[k + 1];
+        if (camino < 1 && from) {
+          x = from[0] + (x - from[0]) * camino;
+          y = from[1] + (y - from[1]) * camino;
+        }
         if (!inView(x, y)) continue;
         any = true;
         const px = ox + x * ts, py = oy + y * ts;
@@ -1224,7 +1401,7 @@ export class Renderer {
       }
       const sheet = this.dwarves.get(ag[k + A_PERSON], child ? 0 : flags & FLAG_ELDER ? 2 : 1);
       // Fase 6e: lo que lleva en la mano (src/client/hand.ts); reclutado manda el escudo.
-      const hand = (flags >> FLAG_HAND_SHIFT) & FLAG_HAND_MASK;
+      const hand = handOfFlags(flags);
       const r = hand && !drafted ? sheet.handRect(hand, act, frame) : sheet.rect(act, frame, drafted, (flags & FLAG_BED) !== 0);
       if (this.facing.get(id)?.left && !dead && act !== Activity.Sleeping) {
         ctx.setTransform(-dpr, 0, 0, dpr, (px + ts) * dpr, py * dpr);
@@ -1232,6 +1409,18 @@ export class Renderer {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       } else ctx.drawImage(sheet.canvas, r.x, r.y, r.w, r.h, px, py, ts, ts);
       if (dead) continue;
+      if (flags & FLAG_VENDA) {
+        // Fase 6e, tajada 3: venda de musgo en la frente del herido grave (Hierba de la herida): una franja clara con
+        // un punto verde, en píxeles del arte. Solo los vendados (pocos): no cambia el costo del cuadro.
+        const u = ts / 12;
+        const left = this.facing.get(id)?.left && act !== Activity.Sleeping;
+        const bx = act === Activity.Sleeping ? 8 : 3, by = act === Activity.Sleeping ? 5 : child ? 6 : 3, bw = act === Activity.Sleeping ? 4 : 6;
+        const x0 = left ? px + (12 - bx - bw) * u : px + bx * u;
+        ctx.fillStyle = "#efe6cf";
+        ctx.fillRect(x0, py + by * u, bw * u, u);
+        ctx.fillStyle = "#5f8a3a";
+        ctx.fillRect(left ? x0 + u : x0 + (bw - 2) * u, py + by * u, u, u);
+      }
       // Un solo ícono, por prioridad: crisis > reclutado > hambre > ánimo bajo > durmiendo.
       const mood = ag[k + A_MOOD];
       let icon: IconName | null = null;

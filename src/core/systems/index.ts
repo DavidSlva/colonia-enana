@@ -54,6 +54,7 @@ import { installHuertos, parseHuertosBlob, HUERTOS_BLOB } from "./huertos";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
 import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
+import { installComercio } from "../comercio";
 import { People } from "../people";
 import { Activity } from "../agents";
 import { friendlyLoadError } from "../save";
@@ -297,6 +298,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.world !== false) {
     try {
       installWorld(sim, opts.world);
+      // Fase 7c, tratos (src/core/comercio): la carta de trato, la cuenta de favores y la piedra del trato.
+      installComercio(sim, () => winterOutlook(sim, st).need);
     } catch (err) {
       throw friendlyLoadError(err);
     }

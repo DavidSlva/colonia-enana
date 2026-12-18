@@ -7,7 +7,7 @@
  * Costo: lo que cuesta leer la pista de la fracción (1 byte por página de 256 casillas) más las páginas con marcas. En
  * 384 × 384 × 56 pasa de recorrer 826 000 casillas por tick a unas 3 200 pistas y las pocas páginas marcadas.
  *
- * La pista solo baja aquí: cuando se recorre una página entera (dentro de la fracción) y quedó sin marcas.
+ * La pista solo baja aquí: cuando se recorre el final de una página y la página entera quedó sin marcas.
  */
 import type { Sim } from "../sim";
 import { Mark, TILE_PAGE_SHIFT } from "../map";
@@ -47,7 +47,13 @@ export function scanMarkPages(sim: Sim, st: SystemsState, slices: number): void 
         left++;
       } else marks[i] = Mark.None;
     }
-    // Página entera recorrida y vacía: se baja la pista.
-    if (left === 0 && a === ps && b === pe) hint[p] = 0;
+    // Página entera recorrida y vacía: se baja la pista. Una página partida entre dos fracciones (el tamaño de la
+    // fracción no es múltiplo de 256, AUD6A-15) se mira al recorrer su final: su principio ya pasó en la fracción
+    // anterior, así que basta con ver que no le quedaron marcas (leer, sin tocar nada: da lo mismo).
+    if (left === 0 && b === pe) {
+      let vacia = true;
+      for (let i = ps; i < a && vacia; i++) vacia = marks[i] === 0;
+      if (vacia) hint[p] = 0;
+    }
   }
 }

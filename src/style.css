@@ -51,6 +51,9 @@ button.active { background: var(--btn-on); color: var(--bg); font-weight: 700; }
 #log { position: fixed; left: calc(var(--sal) + 8px); right: 90px; bottom: calc(var(--sab) + var(--tools-h) + 50px); font-size: 13px; line-height: 1.35; pointer-events: none; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 #log div:nth-child(2) { opacity: .75; }
 #log div:nth-child(3) { opacity: .5; }
+/* REV6A-10: la línea de las obras solas lleva a lo que anuncia (un toque). */
+#log .log-go { pointer-events: auto; cursor: pointer; padding: 6px 0; margin: -6px 0; }
+#log .log-go::after { content: " ▸"; color: #ffd27a; }
 #paused-tag { position: fixed; left: 50%; bottom: calc(var(--sab) + var(--tools-h) + 10px); z-index: 3; transform: translateX(-50%); background: #e8b04a; color: var(--bg); font-weight: 700; padding: 4px 14px; border-radius: 99px; pointer-events: none; max-width: calc(100vw - 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 8px #0008; }
 #toast { position: fixed; left: 50%; top: calc(var(--sat) + 180px); z-index: 10; transform: translateX(-50%); background: #3b2f24; padding: 10px 16px; border-radius: 12px; max-width: 90vw; text-align: center; box-shadow: 0 4px 16px #0008; }
 
@@ -252,6 +255,12 @@ button.colonist.dead { opacity: .5; }
 .card-opts { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .card-opts button { font-size: 16px; padding: 8px 12px; }
 .card-opts button:first-child { background: #6b4a1f; }
+/* Fase 6a-2 (REV6A-11): lo que deshace (Quitar, No aquí, Así no) va como botón secundario, nunca en dorado. */
+.card-opts button.secondary, .card-opts button.secondary:first-child { background: transparent; border: 1px solid #6a5a45; }
+.cuarto { margin-top: 10px; padding: 8px 10px; border-left: 3px solid #c9a55a; background: #2a231b; border-radius: 0 10px 10px 0; }
+.cuarto-nombre { font-size: 16px; margin-bottom: 4px; }
+.obra-tag { margin: -2px 0 6px; }
+.asino-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 /* "¿Por qué?" (EXP-02): la causa se despliega en la misma carta */
 .card-why { margin: 2px 0 6px; }
 .card-cause { background: #2e271f; border-left: 4px solid #e8b04a; border-radius: 8px; padding: 8px 12px; font-size: 15px; line-height: 1.4; margin-bottom: 8px; }
@@ -776,6 +785,13 @@ details.fold[open] { padding-bottom: 10px; }
 #momento .mt-x { min-height: 44px; min-width: 44px; background: transparent; font-size: 16px; }
 @keyframes momento-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #momento { animation: none; } }
+.novedades { list-style: none; margin: 0 0 8px; padding: 0; }
+.novedad { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+.novedad .nt { flex: 1; font-size: 14px; }
+.novedad .nt small { display: block; font-size: 12px; opacity: .75; }
+.novedad.nueva .nt small { color: #ffd36b; opacity: 1; }
+.novedad.espera { opacity: .65; }
+.novedad .nov-ver { min-height: 44px; min-width: 56px; font-size: 14px; }
 .libro-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; margin: 4px 0 10px; font-size: 15px; text-align: left; }
 .libro-btn small { opacity: .75; font-size: 12px; }
 .libro-btn i { margin-left: auto; font-style: normal; }
@@ -800,3 +816,37 @@ ul.libro .why { font-style: italic; opacity: .85; }
 .au-opt[aria-pressed="true"] { outline: 2px solid #c9a55a; }
 .au-title { display: flex; align-items: center; gap: 6px; }
 .card-pie { display: flex; align-items: center; gap: 6px; margin-top: 10px; min-height: 44px; }
+
+/* Fase 7c: la carta de trato (cabe en 384 px sin desplazar), "Para tratar" del almacén y la lista Nunca. */
+.tr-clan, .tr-voz { font-size: 13px; line-height: 1.35; margin: 0 0 4px; display: flex; align-items: center; gap: 6px; }
+.tr-voz { flex-wrap: wrap; column-gap: 4px; row-gap: 0; }
+.tr-clan { background: #2e271f; border-left: 4px solid #c4b296; border-radius: 8px; padding: 0 0 0 8px; }
+.tr-clan > span:nth-child(2) { flex: 1; min-width: 0; }
+.tr-clan .link { min-height: 44px; min-width: 44px; padding: 0; }
+.tr-cara { font-size: 18px; }
+.tr-voz .link { padding: 0 2px; min-height: 44px; }
+.tr-var { opacity: .85; }
+.tr-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0; }
+.tr-cols h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; opacity: .8; margin: 0 0 3px; }
+.tr-l { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 40px; margin-bottom: 4px; padding: 3px 6px; font-size: 13px; text-align: left; background: #2e271f; border: 1px solid #4a3e30; }
+.tr-l[aria-expanded="true"] { border-color: #e8b04a; }
+.tr-i { font-size: 16px; }
+.tr-t { flex: 1; line-height: 1.2; }
+.tr-v { font-variant-numeric: tabular-nums; opacity: .85; }
+.tr-bar { display: block; width: 100%; padding: 6px 4px 2px; background: none; border: 0; min-height: 44px; }
+.tr-track { display: block; position: relative; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #6bc4ff 0%, #3a3128 35%, #3a3128 65%, #e8b04a 100%); border: 1px solid #15100c; }
+.tr-track i { position: absolute; top: -5px; width: 6px; height: 18px; margin-left: -3px; background: #f2e3c6; border: 1px solid #15100c; border-radius: 2px; }
+.tr-marks { display: flex; justify-content: space-between; font-size: 12px; opacity: .85; margin-top: 3px; }
+.tr-bar[aria-expanded="true"] .tr-track { outline: 2px solid #e8b04a; }
+.tr-efecto { font-size: 13px; margin: 2px 0 4px; line-height: 1.3; }
+.tr-primera { font-size: 12px; margin: 0 0 4px; opacity: .85; font-style: italic; }
+.tr-why { background: #241e17; border-radius: 8px; padding: 6px 10px; margin: 4px 0; font-size: 13px; line-height: 1.35; }
+.tr-why h4 { font-size: 13px; margin: 0 0 3px; }
+.tr-why ul { margin: 0; padding-left: 16px; }
+.tr-opts { flex-direction: row; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tr-opts button { flex: 1 1 30%; min-height: 44px; font-size: 15px; padding: 6px 8px; }
+.tr-opts button:first-child.tr-ok { background: #3f6b2a; font-weight: 700; }
+.tr-store li:has(.tr-nunca) { display: block; padding: 2px 10px; }
+.tr-store .sv { font-size: 14px; text-align: right; }
+.tr-store .tr-nunca { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px; width: 100%; min-height: 44px; background: none; border: 0; padding: 0; text-align: left; color: inherit; }
+.tr-store .tr-nunca[aria-pressed="true"] { opacity: .75; }

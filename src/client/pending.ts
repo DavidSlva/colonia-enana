@@ -165,6 +165,10 @@ export function buildPending(p: PendingInput): PendingItem[] {
     // "Preguntan todo": lugares para dormir que esperan tu sí; al tocar, el primero.
     const pd = s.obras?.piden;
     if (pd) out.push({ rank: 5, key: "obras-piden", icon: "🛏", text: pd.texto, action: { kind: "level", z: pd.z, x: pd.x, y: pd.y } });
+    // Fase 6a-2: el deseo de una sala nueva (lo trascendental lo decide el jugador) y quien no llega a su lugar.
+    (s.obras?.avisos ?? []).forEach((av, k) =>
+      out.push({ rank: 6, key: `obras-aviso-${k}`, icon: "🛏", text: av.texto, action: av.z >= 0 ? { kind: "level", z: av.z, x: av.x, y: av.y } : { kind: "dig" } }),
+    );
     // Hogueras apagadas por falta de combustible (fase 3): la hoja de almacén dice de dónde sale.
     const st = s.stone;
     if (st && st.hearths > 0 && st.hearthsLit < st.hearths && st.fuel === 0)

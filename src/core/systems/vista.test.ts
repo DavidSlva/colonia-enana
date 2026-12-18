@@ -5,6 +5,7 @@
 import { describe, it, expect } from "vitest";
 import { Sim } from "../sim";
 import { Tile } from "../map";
+import { Activity } from "../agents";
 import { registerSystems } from "./index";
 import { stoneAgeOf, stoneAgeSystemOf, stoneAgeView } from "./stoneage";
 import { vistaOf, VISTA_BLOB } from "./vista";
@@ -60,7 +61,20 @@ describe("brasa dormida (fase 6e)", () => {
     expect(sys.lit(far)).toBe(false); // las fieras se acercan en lo oscuro
     expect(sys.warm(edge)).toBe(true); // la brasa sigue dando calor
     expect(stoneAgeView(sim)!.hearths[0]).toMatchObject({ lit: true, dozing: true });
-    until(sim, TICKS_PER_DAY + 10); // amanece
+    until(sim, TICKS_PER_DAY + 10); // amanece: la brasa sigue dormida hasta que alguien la sopla (tajada 3)
+    expect(sys.dozing(0)).toBe(true);
+    expect(sys.lit(edge)).toBe(false);
+    // Alguien despierto pasa junto a la hoguera: la sopla (pose) y vuelve a arder entera.
+    const ag = sim.agents;
+    const s = stoneAgeOf(sim)!;
+    let blew = -1;
+    for (let t = 0; t < 400 && blew < 0; t++) {
+      ag.pos[0] = m.idx(cx + 1, cy, 0);
+      if (ag.activity[0] === Activity.Sleeping) ag.activity[0] = Activity.Idle;
+      sim.step();
+      if (s.soplando(0, sim.tick)) blew = sim.tick;
+    }
+    expect(blew).toBeGreaterThan(0);
     expect(sys.dozing(0)).toBe(false);
     expect(sys.lit(edge)).toBe(true);
   });
@@ -90,7 +104,10 @@ describe("brasa dormida (fase 6e)", () => {
     grant(sim, ["fuego_lento"]);
     until(sim, TICKS_PER_DAY / 2 + 200);
     expect(v.usado("brasa_dormida")).toBe(true);
-    expect(v.momentoView()).toMatchObject({ id: "brasa_dormida", seq: 1 });
+    // Fase 6a-2: la primera obra sola de los fundadores puede salir ese mismo día (un momento por día): entonces la
+    // brasa sale al día siguiente.
+    if (v.momentoView()?.id === "obra_sola") run(sim, TICKS_PER_DAY);
+    expect(v.momentoView()).toMatchObject({ id: "brasa_dormida" });
     const c = cronicaOf(sim)!.store;
     const rows = [];
     for (let r = 0; r < c.len; r++) if (c.k[r] === HechoTipo.Otro && c.getStr(c.s[r]) === "uso:brasa_dormida") rows.push(r);

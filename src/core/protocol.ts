@@ -1,6 +1,6 @@
 /** Mensajes entre la pantalla (hilo principal) y la simulación (Web Worker). */
 import type { ThirstInfo } from "./systems/agua";
-import type { ObraInfo, ObrasSlow } from "./systems/obras";
+import type { ObraInfo, ObrasSlow, CuartoInfo } from "./systems/obras";
 import type { Mark } from "./map";
 import type { Command } from "./sim";
 import type { PersonCard, EventCard, KinRef } from "./people/api";
@@ -10,6 +10,7 @@ import type { StoryView, SpiritView } from "./lore";
 import type { WinterOutlook } from "./systems/seasons";
 import type { BancalView } from "./systems/huertos";
 import type { WorldView, SiteEval, SiteSuggestion } from "./world";
+import type { TratoView, TratoSlow } from "./comercio";
 import type { SaberView, LineaView, EraView, SaberCommand } from "./saber/api";
 import type { BiografiaView, CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./cronica/api";
 
@@ -23,7 +24,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "bancal" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "bancal" }
     >
   | SaberCommand;
 
@@ -46,6 +47,8 @@ export type ToSim =
   | { type: "demo_vista"; night: boolean }
   /** Fase 6a, `?demo=obras`: "fantasma" (todos piden lugar ya), "tallado" (alguien pide su rincón) o "dia" (avanza un día). */
   | { type: "demo_obras"; caso: string }
+  /** Fase 7c, `?demo=trato`: llegan comerciantes del clan más cercano ya, con algo apartado para tratar. */
+  | { type: "demo_trato" }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   | { type: "pause"; paused: boolean }
@@ -210,6 +213,8 @@ export interface SlowInfo {
    * alguien sabe "Cuenta de las lunas" (el almacén dice en cuántos días llega la primera helada).
    */
   saberVe?: { cuenta: boolean; brasa: boolean; lunas: boolean };
+  /** Fase 7c: la piedra del trato, las reservas, lo apartado para tratar y la lista Nunca (null sin comercio). */
+  trato?: TratoSlow | null;
 }
 
 /** REV4-11: campamento de una visita en el mapa local: la tienda y una casilla por figura (pares x, y). */
@@ -221,6 +226,16 @@ export interface VisitorCamp {
   card: number;
   tent: [number, number];
   people: number[];
+  /**
+   * Fase 7c: la manta junto a la piedra del trato (casilla) con lo que traen (categorías de src/content/comercio.ts),
+   * y cuándo llegaron y se van (ticks): la pantalla los hace entrar caminando desde el borde y salir.
+   */
+  manta?: [number, number];
+  goods?: number[];
+  arrived?: number;
+  leaves?: number;
+  /** Borde del mapa por el que llegan (casilla). */
+  from?: [number, number];
 }
 
 /** MAPA-05: estratos hondos del lugar y si la colonia ya llegó. */
@@ -270,8 +285,12 @@ export interface TileMsg {
   besideWater?: boolean;
   /** Fase 6a: la obra que la colonia hizo (o va a hacer) sola en la casilla: para quién, por qué y por qué ahí. */
   obra?: ObraInfo;
+  /** Fase 6a-2: el cuarto deducido de una casilla de suelo sin obra (cimiento 13d). */
+  cuarto?: CuartoInfo;
   /** Fase 6a: la casilla está en una zona "No aquí" (el texto de la tarjeta). */
   noObras?: string;
+  /** Fase 6e, tajada 3: el objeto del saber de la casilla (tabla, ahumadero, vasijas, horno, estantes, círculo, piedra). */
+  objeto?: { titulo: string; texto: string };
 }
 
 /** La cuenca de una casilla de agua, para su tarjeta (systems/agua.ts, BasinInfo). */
@@ -349,6 +368,8 @@ export type UICard = EventCard & {
   /** Fase 6a: dónde está la obra que propone la carta (para "Ver dónde") y el ajuste al pie (nivel actual). */
   donde?: { x: number; y: number; z: number };
   autonomia?: number;
+  /** Fase 7c: la carta de trato (Damos / Recibimos, balanza, "¿Por qué este precio?"). */
+  trato?: TratoView;
 };
 
 /** Almacén y estado de la edad de piedra, para la hoja de almacén, la tarjeta de animal y las pistas. */
@@ -398,6 +419,13 @@ export const FLAG_HAND_SHIFT = 4, FLAG_HAND_MASK = 0xf;
  * Sin este bit, quien duerme lo hace acurrucado en la piedra.
  */
 export const FLAG_BED = 0x100;
+/**
+ * Fase 6e, tajada 3: la mano tiene 5 bits (17 manos): los 4 de abajo en FLAG_HAND_SHIFT y el quinto en FLAG_HAND_HI.
+ * Usar `handFlags` y `handOfFlags`. FLAG_VENDA: herido grave con la venda de musgo (Hierba de la herida).
+ */
+export const FLAG_HAND_HI = 0x1000, FLAG_VENDA = 0x2000;
+export const handFlags = (h: number): number => ((h & FLAG_HAND_MASK) << FLAG_HAND_SHIFT) | (h & 16 ? FLAG_HAND_HI : 0);
+export const handOfFlags = (f: number): number => ((f >> FLAG_HAND_SHIFT) & FLAG_HAND_MASK) | (f & FLAG_HAND_HI ? 16 : 0);
 /** Bits del tercer valor de `Snapshot.hearths` (fase 6e): encendida, dormida ahora (brasa) y con luz toda la noche. */
 export const HEARTH_LIT = 1, HEARTH_DOZING = 2, HEARTH_VELA = 4;
 /** Fase 6a (AUD6A-03): el radio de la luz de una hoguera va en los bits de arriba del estado (estado >> HEARTH_R_SHIFT). */
@@ -491,7 +519,8 @@ export interface Snapshot {
   hearths?: Int16Array;
   /**
    * Fase 6e (systems/vista.ts): objetos del nivel visible que muestran un saber, de a cuatro: tipo, x, y, n.
-   * Tipo 1 = tabla de muescas (n = muescas marcadas).
+   * Tipo 1 = tabla de muescas (n = muescas marcadas); tajada 3: 2 ahumadero (n = 1 si humea), 3 vasijas (n = cuántas),
+   * 4 horno (n = 1 con fuego), 5 estantes de la despensa, 6 círculo de los mayores, 7 piedra de rito (n = oficio).
    */
   vista?: Int16Array;
   /** Fase 6e: el último momento de primera vez (solo viene cuando cambia; la pantalla muestra la tira una vez). */
@@ -538,6 +567,20 @@ export interface SaberData {
   lines: LineaUI[];
   /** Fase 6e: el Libro de inventos (una página por saber sabido u olvidado), si hay crónica o primeras veces. */
   libro?: LibroPagina[];
+  /** Fase 6e, tajada 3: Novedades (las primeras veces, de la más nueva a la más vieja; `espera`: todavía no salió). */
+  novedades?: NovedadMsg[];
+}
+
+/** Fase 6e, tajada 3: una novedad del panel Saber. */
+export interface NovedadMsg {
+  id: string;
+  name: string;
+  text: string;
+  tick: number;
+  x: number;
+  y: number;
+  z: number;
+  espera: boolean;
 }
 
 /** Fase 6e: la primera vez que se usó un descubrimiento, para la tira, el brillo y "Ver". */

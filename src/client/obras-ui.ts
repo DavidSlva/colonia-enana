@@ -2,38 +2,63 @@
  * Fase 6a ("Se acomodan solos"): la parte de la tarjeta de casilla que habla de una obra que la colonia hizo (o va a
  * hacer) sola, de una zona "No aquí" y de lo que espera tu sí; y el ajuste "¿Cuánto hacen solos?" (cimiento 13e) con su
  * ícono de la barra. Sin estado: HTML a partir de TileMsg.obra / TileMsg.noObras (systems/obras.ts).
- * Botones de 44 px: data-act="obra" con data-do="quitar" | "noaqui" | "permitir" | "si" | "no" | "mover";
- * data-autonomia="0" | "1" | "2".
+ * Botones de 44 px: data-act="obra" con data-do="quitar" | "noaqui" | "permitir" | "si" | "no" | "mover" | "asino" |
+ * "solos"; data-autonomia="0" | "1" | "2"; en el ajuste, data-solos="<tipo>" ("Que lo hagan solos").
+ * Fase 6a-2: el cuarto deducido (cimiento 13d) con su nombre, su porqué y su efecto; Mover y Así no para todo lo que
+ * hacen solos; con obra, la tarjeta se titula con la obra (REV6A-11, el título lo pone place-ui.ts).
  */
-import type { ObraInfo } from "../core/systems/obras";
-import { AUTONOMIA, AUTONOMIA_TITULO, PIDEN } from "../content/obras";
+import type { ObraInfo, CuartoInfo } from "../core/systems/obras";
+import { AUTONOMIA, AUTONOMIA_TITULO, PIDEN, ASI_NO } from "../content/obras";
 import { esc } from "./colony-ui";
 
-/** Tarjeta de la obra sola: qué es, para quién, cuándo, ¿Por qué? y ¿Por qué aquí?, con Quitar y No aquí (o Sí / No). */
-export function obraHtml(o: ObraInfo): string {
-  const tag = o.pide
-    ? "Te lo piden"
-    : o.estado === "fantasma"
-      ? "Lo harán solos"
-      : o.estado === "en obra"
-        ? "Lo están haciendo solos"
-        : "Lo hicieron solos";
-  let h = `<h4>${o.icono ?? "🛏"} ${esc(o.nombre)} <small>· ${tag}</small></h4>`;
+/** El título de la tarjeta de una casilla con obra (REV6A-11): la obra, no la casilla. */
+export function obraTitulo(o: ObraInfo): string {
+  return `${o.icono ?? "🛏"} ${esc(o.nombre)}`;
+}
+
+/** Qué dice la etiqueta de estado de la obra. */
+function obraTag(o: ObraInfo): string {
+  return o.pide ? "Te lo piden" : o.estado === "fantasma" ? "Lo harán solos" : o.estado === "en obra" ? "Lo están haciendo solos" : "Lo hicieron solos";
+}
+
+/** El cuarto deducido: nombre, por qué se llama así y qué da dormir ahí (cimiento 13d). */
+export function cuartoHtml(c: CuartoInfo): string {
+  return (
+    `<div class="cuarto"><p class="cuarto-nombre">🚪 <b>${esc(c.nombre)}</b></p>` +
+    `<ul class="family tile-facts"><li><span class="fk">¿Por qué?</span><span class="fv">${esc(c.porque)}</span></li>` +
+    `<li><span class="fk">Al dormir</span><span class="fv">${esc(c.efecto)}</span></li></ul></div>`
+  );
+}
+
+/**
+ * Tarjeta de la obra sola: para quién, cuándo, ¿Por qué? y ¿Por qué aquí?, el cuarto donde está; con Mover, Quitar y
+ * No aquí (o Sí / Mover / No si espera tu sí) y, abajo, "Así no" para ese tipo de obra. El título (la obra) va arriba,
+ * en `obraTitulo`; `conTitulo` lo repite aquí (cuando la casilla tiene su propio título).
+ */
+export function obraHtml(o: ObraInfo, conTitulo = false): string {
+  let h = conTitulo ? `<h4>${obraTitulo(o)} <small>· ${obraTag(o)}</small></h4>` : `<p class="card-meta obra-tag">${obraTag(o)}</p>`;
   h += `<p class="card-text">${esc(o.para)}. ${esc(o.cuando)}</p>`;
   h += `<ul class="family tile-facts">`;
   h += `<li><span class="fk">¿Por qué?</span><span class="fv">${esc(o.causa)}</span></li>`;
   if (o.porque.length) h += `<li><span class="fk">¿Por qué aquí?</span><span class="fv">${o.porque.map(esc).join(" · ")}</span></li>`;
   h += `</ul>`;
   h += `<p class="hint">${esc(o.texto)}${o.nota ? ` ${esc(o.nota)}` : ""}</p>`;
+  if (o.cuarto) h += cuartoHtml(o.cuarto);
+  const mover = o.mover || o.moverTxt ? `<button data-act="obra" data-do="mover">↔ Mover</button>` : "";
   if (o.pide)
     h +=
       `<div class="card-opts"><button data-act="obra" data-do="si">${o.mover ? "Sí" : PIDEN.si}</button>` +
-      (o.mover ? `<button data-act="obra" data-do="mover">Mover</button>` : "") +
-      `<button data-act="obra" data-do="no">${PIDEN.no}</button></div>`;
+      mover +
+      `<button data-act="obra" data-do="no" class="secondary">${PIDEN.no}</button></div>`;
   else
     h +=
-      `<div class="card-opts"><button data-act="obra" data-do="quitar">Quitar</button>` +
-      `<button data-act="obra" data-do="noaqui">⊘ No aquí</button></div>`;
+      `<div class="card-opts obra-opts">${mover}` +
+      `<button data-act="obra" data-do="quitar" class="secondary">Quitar</button>` +
+      `<button data-act="obra" data-do="noaqui" class="secondary">⊘ No aquí</button></div>`;
+  if (o.asiNo === "poner")
+    h += `<div class="card-opts obra-asino"><button data-act="obra" data-do="asino" class="secondary">${esc(ASI_NO.boton)}<span class="opt-note">${esc(ASI_NO.ayuda(ASI_NO.plural[o.tipo ?? 0] ?? ""))}</span></button></div>`;
+  else if (o.asiNo === "quitar")
+    h += `<div class="card-opts obra-asino"><button data-act="obra" data-do="solos" class="secondary">${esc(ASI_NO.volver)}</button></div>`;
   return h;
 }
 
@@ -57,13 +82,24 @@ export function autonomiaIcon(nivel: number): string {
   );
 }
 
-/** El ajuste "¿Cuánto hacen solos?": tres botones de 44 px con su línea; el elegido, marcado. */
-export function autonomiaHtml(nivel: number): string {
+/** El ajuste "¿Cuánto hacen solos?": tres botones de 44 px con su línea; el elegido, marcado; y lo que pasaste a pedido. */
+export function autonomiaHtml(nivel: number, asiNo: number[] = []): string {
   let h = `<h3 class="au-title">${autonomiaIcon(nivel)} ${esc(AUTONOMIA_TITULO)}</h3><div class="au-opts">`;
   AUTONOMIA.forEach((a, i) => {
     h += `<button type="button" class="opt au-opt" data-autonomia="${i}" aria-pressed="${i === nivel}">${autonomiaIcon(i)}<span><b>${esc(a.nombre)}</b><small>${esc(a.linea)}</small></span></button>`;
   });
-  return h + `</div><p class="hint">Lo grande lo decides siempre tú: ellos solo pueden pedirlo.</p>`;
+  h += `</div><p class="hint">Lo grande lo decides siempre tú: ellos solo pueden pedirlo.</p>`;
+  if (asiNo.length) {
+    h += `<h4>${esc(ASI_NO.lista)}</h4><ul class="family asino-list">`;
+    for (const t of asiNo)
+      h += `<li><span class="fk">${esc(cap(ASI_NO.plural[t] ?? ""))}</span><button type="button" class="link" data-solos="${t}">${esc(ASI_NO.volver)}</button></li>`;
+    h += `</ul>`;
+  }
+  return h;
+}
+
+function cap(s: string): string {
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
 /** El pie de la primera carta de propuesta: el ajuste, con el nivel de ahora. */

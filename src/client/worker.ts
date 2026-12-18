@@ -18,7 +18,7 @@ import {
   stoneAgeOf, stoneAgeSystemOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf, vistaOf,
 } from "../core/systems";
 import {
-  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_HAND_SHIFT, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
+  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, handFlags, FLAG_VENDA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
   FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
   type UICard, type GrowthInfo, type WorldMsg, type ClanMembers,
@@ -35,11 +35,14 @@ import { FARM_WATER_RADIUS, FUNGUS_FOOD, FUNGUS_FOOD_FROZEN, FUEL_PER_DIG } from
 import { wetNear } from "../core/systems/farms";
 import { huertosOf } from "../core/systems/huertos";
 import { aguaOf } from "../core/systems/agua";
+import { vistaGanchos } from "../core/systems/vista-ganchos";
 import { obrasOf } from "../core/systems/obras";
+import { demoObras } from "./obras-demo";
 import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
 import { TILE_INFO } from "../core/map";
 import { Geology } from "../core/world";
+import { comercioOf } from "../core/comercio";
 import type { PathFinder } from "../core/path";
 import type { PlacePressure, TileMsg, DeepInfo, DangerInfo, VisitorCamp, PersonMsg } from "../core/protocol";
 import { relacionLabel } from "../content/mundo";
@@ -210,7 +213,8 @@ function snapshot(): void {
     ag[k++] = mood === null ? MOOD_UNKNOWN : mood;
     const st = stageOf(person);
     ag[k++] = (drafted(i) ? FLAG_DRAFTED : 0) | (inBreak(person) ? FLAG_BREAK : 0) | (st === 0 ? FLAG_CHILD : st === 2 ? FLAG_ELDER : 0)
-      | (st === 0 ? 0 : handOf(sim, i) << FLAG_HAND_SHIFT)
+      | (st === 0 ? 0 : handFlags(handOf(sim, i)))
+      | (vendado(person) ? FLAG_VENDA : 0)
       | (a.activity[i] === Activity.Sleeping && beds && beds.camaDe(i) === p ? FLAG_BED : 0);
   }
   const now = performance.now();
@@ -675,9 +679,25 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     case "obra":
       // Fase 6a: Quitar, No aquí o Permitir sobre una obra sola o una zona (lo valida systems/obras.ts).
-      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["quitar", "noaqui", "permitir", "si", "no", "mover"].includes(msg.act)) break;
+      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["quitar", "noaqui", "permitir", "si", "no", "mover", "asino", "solos"].includes(msg.act)) break;
       if (msg.act === "mover" && !(Number.isInteger(msg.to) && msg.to! >= 0 && msg.to! < sim.map.size)) break;
-      sim.apply({ type: "obra", pos: msg.pos, act: msg.act, ...(msg.act === "mover" ? { to: msg.to } : {}) });
+      // "solos" desde el ajuste: `to` es el tipo de obra (lo valida systems/obras.ts).
+      if (msg.act === "solos" && msg.to !== undefined && !(Number.isInteger(msg.to) && msg.to! >= 0 && msg.to! < 8)) break;
+      sim.apply({ type: "obra", pos: msg.pos, act: msg.act, ...(msg.act === "mover" || (msg.act === "solos" && msg.to !== undefined) ? { to: msg.to } : {}) });
+      afterCommand();
+      break;
+    case "trato":
+      // Fase 7c: Otra propuesta, tratar otra vez, lista Nunca y la piedra del trato (lo valida src/core/comercio).
+      if (!sim || !["otra", "nueva", "nunca", "mover", "noaqui"].includes(msg.act)) break;
+      if (msg.act === "mover" && !(Number.isInteger(msg.to) && msg.to! >= 0 && msg.to! < sim.map.size)) break;
+      sim.apply({
+        type: "trato",
+        act: msg.act,
+        ...(Number.isInteger(msg.card) ? { card: msg.card } : {}),
+        ...(Number.isInteger(msg.clan) ? { clan: msg.clan } : {}),
+        ...(Number.isInteger(msg.cat) ? { cat: msg.cat, on: !!msg.on } : {}),
+        ...(msg.act === "mover" ? { to: msg.to } : {}),
+      });
       afterCommand();
       break;
     case "bancal":
@@ -696,7 +716,9 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (!sim) break;
       const sab = saberOf(sim);
       if (!sab) break;
-      const keys = ["fuego_lento", "conteo", "calendario", "caza_certera", "herramienta_dura"];
+      // Tajada 3: también los objetos del saber (vasijas, ahumadero, horno, estantes, círculo, piedra del rito).
+      const keys = ["fuego_lento", "conteo", "calendario", "caza_certera", "herramienta_dura", "vasijas", "conserva", "horno", "almacen", "consejo", "ritos", "curar"];
+      sim.stock.food = Math.max(sim.stock.food, 160);
       const was = sab.unlocked.bind(sab);
       sab.unlocked = (k: string) => keys.includes(k) || was(k);
       sab.knows = () => true;
@@ -717,52 +739,50 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       const day = TICKS_PER_DAY;
       const target = msg.night ? day / 2 + 100 : day + 50;
       for (let n = 0; n < 3 * day && (sim.tick % day !== target % day || n < 1); n++) sim.step();
+      // Tajada 3: una tumba con su piedra, un herido vendado y, de día, uno que sopla y otro que trae la presa.
+      const g = vistaGanchos(sim), ag = sim.agents, hp0 = st?.hearthPos[0] ?? -1;
+      if (g && hp0 >= 0) {
+        const m = sim.map, hx = m.xOf(hp0), hy = m.yOf(hp0), hz = m.zOf(hp0);
+        for (let r = 4; r < 8; r++) {
+          const t = m.idx(hx - r, hy + 1, hz);
+          if (m.inBounds(hx - r, hy + 1, hz) && m.tiles[t] === Tile.Open && g.tumba(t, ag.nameId[0] ?? 0, -1)) break;
+        }
+        const ev = eventsOf(sim);
+        if (ev && ag.count > 1) ev.state.injuries.set(ag.nameId[1], { g: 1, u: sim.tick + day });
+        if (st && !msg.night && ag.count > 3) {
+          ag.pos[2] = m.idx(hx + 1, hy, hz);
+          st.soplan.push(2, sim.tick + 400);
+          st.cargan.push(3, 0, 4, 1, 1, hp0, sim.tick);
+          paused = true; // quieto para la captura: sin camino, la presa se entregaría en la próxima vuelta
+        }
+      }
       dirty = true;
       lastSnap = 0;
       break;
     }
+    case "demo_trato": {
+      // Solo con `?demo=trato` (main.ts): llegan comerciantes del clan más cercano ya. No es parte del juego.
+      const co = sim ? comercioOf(sim) : undefined;
+      if (!sim || !co) break;
+      sim.stock.stone += 80;
+      const sa = stoneAgeOf(sim);
+      if (sa) {
+        sa.tools += 3;
+        sa.fuel += 40;
+      }
+      const w = co.world;
+      const clan = w.world.clans.filter((k) => !w.gone[k.id]).sort((a, b) => w.distance(a) - w.distance(b) || a.id - b.id)[0];
+      if (!clan) break;
+      const v = { c: clan.id, k: 0, n: 3, a: sim.tick, l: sim.tick + 4 * TICKS_PER_DAY, card: -1, o: [0, 0, 0, 0] as [number, number, number, number] };
+      w.visitors.push(v);
+      v.card = co.llegan(v, clan, 4, w.regionName(clan.x, clan.y));
+      afterCommand();
+      break;
+    }
     case "demo_obras": {
-      // Solo con `?demo=obras` (main.ts): arma el caso para revisar la pantalla sin jugar días. No es parte del juego.
+      // Solo con `?demo=obras` (main.ts): arma el caso para revisar la pantalla sin jugar días (obras-demo.ts).
       if (!sim) break;
-      const ob = obrasOf(sim) as unknown as {
-        ensure(): void;
-        fresh(a: number): void;
-        suelo: Uint8Array;
-        planificar(): void;
-        tallas: Map<number, number>;
-        proponer(): void;
-      } | undefined;
-      if (!ob) break;
-      ob.ensure();
-      if (msg.caso === "fantasma") {
-        for (let a = 0; a < sim.agents.count; a++) {
-          ob.fresh(a);
-          ob.suelo[a] = 2;
-        }
-        ob.planificar();
-      } else if (msg.caso === "tallado") {
-        const sab = saberOf(sim);
-        if (sab) {
-          const was = sab.unlocked.bind(sab);
-          sab.unlocked = (k: string) => k === "tallar" || was(k);
-        }
-        const st = stoneAgeOf(sim);
-        if (st && !st.hearthPos.length && sim.agents.count) {
-          const m = sim.map, p0 = sim.agents.pos[0];
-          const x0 = m.xOf(p0), y0 = m.yOf(p0), z0 = m.zOf(p0);
-          for (let r = 3; r < 8 && !st.hearthPos.length; r++)
-            for (let dy = -r; dy <= r && !st.hearthPos.length; dy++)
-              for (let dx = -r; dx <= r && !st.hearthPos.length; dx++) {
-                if (!m.inBounds(x0 + dx, y0 + dy, z0) || m.tiles[m.idx(x0 + dx, y0 + dy, z0)] !== Tile.Open) continue;
-                sim.stock.stone += 10;
-                sim.apply({ type: "hearth", x: x0 + dx, y: y0 + dy, z: z0 });
-              }
-          st.fuel += 40;
-        }
-        if (st) for (let h = 0; h < st.hearthFuel.length; h++) st.hearthFuel[h] = Math.max(st.hearthFuel[h], 200);
-        ob.tallas.set(sim.agents.nameId[0], 5);
-        ob.proponer();
-      } else if (msg.caso === "dia") for (let n = 0; n < TICKS_PER_DAY; n++) sim.step();
+      demoObras(sim, msg.caso);
       dirty = true;
       lastSnap = 0;
       break;
@@ -870,6 +890,18 @@ function fastForwardCheck(newCards: EventCard[] | null, fresh: SimEvent[]): bool
   return true;
 }
 
+/**
+ * Fase 6e, tajada 3: ¿lleva venda de musgo? Herido grave sin sanar y la colonia sabe "Hierba de la herida" (la hierba es
+ * lo que hace que se complique menos: events/heridas.ts). Sin heridos, una lectura.
+ */
+function vendado(person: number): boolean {
+  const s = sim!;
+  const inj = eventsOf(s)?.state.injuries;
+  if (!inj || inj.size === 0) return false;
+  const h = inj.get(person);
+  return !!h && h.g > 0 && h.u > s.tick && s.saber?.unlocked("curar") === true;
+}
+
 function injuredList(): { agent: number; name: string }[] {
   const s = sim!;
   const inj = eventsOf(s)?.state.injuries;
@@ -929,6 +961,7 @@ function slowInfo(): SlowInfo {
     deep: deepInfo(),
     danger: dangerInfo(),
     visitors: visitorCamps(),
+    trato: comercioOf(sim!)?.slow() ?? null,
     thirst: aguaOf(s)?.thirstView() ?? null,
     obras: obrasSlow(),
     saberVe: { cuenta: s.saber?.unlocked("conteo") === true, brasa: s.saber?.unlocked("fuego_lento") === true, lunas: s.saber?.unlocked("calendario") === true },
@@ -943,7 +976,7 @@ function obrasSlow(): SlowInfo["obras"] {
 
 // --- REV4-11: los visitantes acampan en la ladera (z = 0), al borde del campamento y del lado de su clan ---
 /** Lugar elegido para cada visita (clan:llegada): no se mueve mientras dura, aunque cambien las casillas. */
-let campCache: { sim: Sim | null; camps: Map<string, { tent: [number, number]; people: number[] }> } = { sim: null, camps: new Map() };
+let campCache: { sim: Sim | null; camps: Map<string, { tent: [number, number]; people: number[]; manta?: [number, number]; from?: [number, number] }> } = { sim: null, camps: new Map() };
 
 function visitorCamps(): VisitorCamp[] {
   const s = sim!;
@@ -966,10 +999,17 @@ function visitorCamps(): VisitorCamp[] {
     let camp = campCache.camps.get(key);
     if (!camp) {
       // Hacia el clan, a 7 casillas del centro (el borde del campamento de worldgen.ts); si está ocupado, la casilla libre más cercana.
+      // Fase 7c: con la piedra del trato, acampan a su lado (a dos casillas) y tienden la manta junto a ella.
       const clan = mod.world.clans[v.c];
       let dx = Math.sign(clan.x - mod.x), dy = Math.sign(clan.y - mod.y);
       if (!dx && !dy) dx = 1;
-      const cx = (m.w >> 1) + dx * 7, cy = (m.h >> 1) + dy * 7;
+      const piedra = comercioOf(s)?.piedra;
+      const px = piedra ? m.xOf(piedra.pos) : -1, py = piedra ? m.yOf(piedra.pos) : -1;
+      if (piedra) {
+        used.add(py * m.w + px);
+        for (let yy = py - 1; yy <= py + 1; yy++) for (let xx = px - 1; xx <= px + 1; xx++) used.add(yy * m.w + xx);
+      }
+      const cx = piedra ? px + dx * 2 : (m.w >> 1) + dx * 7, cy = piedra ? py + dy * 2 : (m.h >> 1) + dy * 7;
       let tent: [number, number] | null = null;
       for (let r = 0; r <= 6 && !tent; r++)
         for (let yy = cy - r; yy <= cy + r && !tent; yy++)
@@ -986,11 +1026,26 @@ function visitorCamps(): VisitorCamp[] {
         used.add(y * m.w + x);
         people.push(x, y);
       }
-      camp = { tent, people };
+      // La manta, al pie de la piedra; llegan por el borde del lado de su clan.
+      const manta: [number, number] | undefined = piedra && v.k === 0 ? [px, py + 1] : undefined;
+      const from: [number, number] = [Math.max(0, Math.min(m.w - 1, (m.w >> 1) + dx * (m.w >> 1))), Math.max(0, Math.min(m.h - 1, (m.h >> 1) + dy * (m.h >> 1)))];
+      camp = { tent, people, manta, from };
       campCache.camps.set(key, camp);
     }
     const clan = mod.world.clans[v.c];
-    out.push({ clan: clan.id, name: clan.name, kind: v.k === 0 /* comerciantes (world/index.ts) */ ? "comerciantes" : "viajeros", card: v.card, tent: camp.tent, people: camp.people });
+    const co = comercioOf(s);
+    out.push({
+      clan: clan.id,
+      name: clan.name,
+      kind: v.k === 0 /* comerciantes (world/index.ts) */ ? "comerciantes" : "viajeros",
+      card: v.card,
+      tent: camp.tent,
+      people: camp.people,
+      arrived: v.a,
+      leaves: v.l,
+      ...(camp.from ? { from: camp.from } : {}),
+      ...(camp.manta && co ? { manta: camp.manta, goods: co.mantas(v.c) } : {}),
+    });
   }
   for (const k of [...campCache.camps.keys()]) if (!alive.has(k)) campCache.camps.delete(k);
   return out;
@@ -1058,6 +1113,9 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
     const v = h?.view(i);
     if (v) out.bancal = { ...v, pos: i };
   }
+  // Fase 6e, tajada 3: el objeto del saber de la casilla.
+  const obj = vistaOf(s)?.tarjetaEn(i);
+  if (obj) out.objeto = obj;
   // Fase 6b: la cuenca del agua (estado, peces, puesto), y el aviso de la roca pegada al agua.
   const aq = aguaOf(s);
   if (t === Tile.Water && aq) {
@@ -1068,6 +1126,11 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   const ob = obrasOf(s);
   const obra = ob?.info(i);
   if (obra) out.obra = obra;
+  else if (ob && m.walkable(i)) {
+    // Fase 6a-2: el cuarto deducido también en el suelo del cuarto, sin obra (cimiento 13d).
+    const c = ob.cuarto(i);
+    if (c) out.cuarto = c;
+  }
   const no = ob?.zonaProhibida(i);
   if (no) out.noObras = no;
   return out;
@@ -1539,6 +1602,8 @@ function uiCard(c: EventCard): UICard {
     out.donde = { x: m.xOf(c.lugar), y: m.yOf(c.lugar), z: m.zOf(c.lugar) };
   }
   if (c.pie === "autonomia") out.autonomia = obrasOf(sim!)?.autonomia ?? 1;
+  const tv = c.options.length && c.source === "mundo:comerciantes" ? comercioOf(sim!)?.vista(c.id) : null;
+  if (tv) out.trato = tv;
   if (c.options.length && c.source?.startsWith("era_crisis")) {
     const notes = crisisOptionNotes(c.source, c.options.length, erasOf(sim!)?.view().meters);
     if (notes) out.optionNotes = notes;

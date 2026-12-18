@@ -25,6 +25,7 @@ import type { EventsCtx } from "./ctx";
 import { skillIndex } from "./conditions";
 import { EVENTOS_ERA1 } from "../../content/events-era1";
 import { EVENTOS_ASENTAMIENTO } from "../../content/asentamiento";
+import { vistaGanchos } from "../systems/vista-ganchos";
 
 const CAUSAS = new Map([...EVENTOS_ERA1, ...EVENTOS_ASENTAMIENTO].map((t) => [t.id, t.causa]));
 
@@ -90,6 +91,11 @@ export function woundInflicted(ctx: EventsCtx, p: number, reopened: boolean, ori
   if (!lethal(ctx) || inj.w !== undefined) return;
   // Hierba de la herida (saber, fase 5): se complican 10 puntos menos.
   const herb = ctx.sim.saber?.unlocked("curar") ? 10 : 0;
+  // Fase 6e, tajada 3: la hierba se ve como venda de musgo en el herido grave (worker.ts, FLAG_VENDA); la primera vez.
+  if (herb) {
+    const a = ctx.agentOf(p);
+    if (a >= 0) vistaGanchos(ctx.sim)?.usar("hierba_herida", -1, ctx.sim.agents.pos[a]);
+  }
   const pct = reopened ? 100 : Math.max(0, WOUND.empeoraPct + (elder(ctx, p) ? WOUND.empeoraAnciano : 0) - herb);
   if (ctx.sim.stream("heridas").int(100) < pct) inj.w = ctx.tick + Math.round(WOUND.fiebreTrasDias * DAY);
 }
