@@ -190,6 +190,8 @@ button.active { background: var(--btn-on); color: var(--bg); font-weight: 700; }
 .empty, .hint { opacity: .65; font-size: 14px; }
 .crisis { background: #5a1f18; border: 1px solid #e0533d; padding: 8px 10px; border-radius: 10px; margin-bottom: 6px; }
 .goal { background: #2e271f; padding: 8px 10px; border-radius: 10px; }
+.lugar { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 44px; background: #2e271f; border: 1px solid #5a4a36; color: inherit; font: inherit; font-size: 14px; text-align: left; padding: 6px 10px; border-radius: 10px; margin-bottom: 8px; }
+button.lugar { cursor: pointer; }
 .reasons li, .mems li, .rels li { display: flex; align-items: center; gap: 8px; background: #2e271f; padding: 8px 10px; border-radius: 10px; }
 .reasons li span, .mems li span { flex: 1; }
 .reasons b, .rels b { font-variant-numeric: tabular-nums; }
@@ -759,3 +761,28 @@ details.fold[open] { padding-bottom: 10px; }
 /* REV6-16: la crónica de ejemplo se nota en el título del lector. */
 .rd-demo { font-size: 13px; font-weight: 600; padding: 2px 8px; margin-left: 4px; border-radius: 99px; background: #6e5634; color: #ffe0a0; vertical-align: middle; }
 
+
+/* Fase 6e: la tira de primera vez (abajo, sobre la barra; no tapa el centro del mapa) y el Libro de inventos. */
+#momento { position: fixed; left: calc(var(--sal) + 8px); right: calc(var(--sar) + 8px); bottom: calc(var(--sab) + var(--tools-h) + 8px); z-index: 9;
+  display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 12px; background: #3b2f24; border: 1px solid #e8c878;
+  box-shadow: 0 0 14px #e8c87855, 0 4px 16px #0008; animation: momento-in .35s ease-out; }
+#momento[hidden] { display: none; }
+#momento .mt-ico { color: #f0d890; font-size: 18px; }
+#momento .mt-txt { flex: 1; font-size: 14px; line-height: 1.25; min-width: 0; }
+#momento .mt-txt small { display: block; font-size: 12px; color: #e8c878; }
+#momento .mt-ver { min-height: 44px; min-width: 56px; font-size: 14px; }
+#momento .mt-x { min-height: 44px; min-width: 44px; background: transparent; font-size: 16px; }
+@keyframes momento-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #momento { animation: none; } }
+.libro-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; margin: 4px 0 10px; font-size: 15px; text-align: left; }
+.libro-btn small { opacity: .75; font-size: 12px; }
+.libro-btn i { margin-left: auto; font-style: normal; }
+ul.libro { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+ul.libro .pagina { background: #2e261e; border-radius: 10px; padding: 10px 12px; border-left: 3px solid #e8c878; }
+ul.libro .pagina.olvidado { opacity: .6; filter: grayscale(1); border-left-color: #777; }
+ul.libro .ph { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 15px; }
+ul.libro .palabra { font-style: italic; color: #f0d890; font-size: 14px; }
+ul.libro .palabra small { font-style: normal; color: var(--text); opacity: .75; font-size: 12px; }
+ul.libro p { font-size: 13px; margin: 4px 0 0; line-height: 1.35; }
+ul.libro .fk { opacity: .7; font-size: 12px; }
+ul.libro .why { font-style: italic; opacity: .85; }

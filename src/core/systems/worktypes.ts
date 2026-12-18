@@ -53,6 +53,12 @@ export const JOB_FUEL = 21;
  * recolección (agricultura). Lo crea y valida el agua.
  */
 export const JOB_FISH = 22;
+/**
+ * Obras solas (fase 6a, systems/obras.ts): tender un jergón (parado sobre la casilla) y cavar un rincón para dormir
+ * (desde la galería, como excavar). Construcción. Los crea y valida el módulo de obras.
+ */
+export const JOB_JERGON = 23;
+export const JOB_NICHO = 24;
 /** Distancia (Chebyshev, mismo nivel) desde la que se puede cazar: lanza o piedra con honda. */
 export const HUNT_RANGE = 3;
 
@@ -71,7 +77,7 @@ export interface CustomJob {
 
 /** ¿El trabajo se hace parado sobre su casilla (entierro, cocinar, tallar)? */
 export function worksOnTile(kind: number): boolean {
-  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_FUEL;
+  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_FUEL || kind === JOB_JERGON;
 }
 
 /** ¿El trabajo sale de una marca del mapa (Mark.Dig o Mark.Stair) y depende de ella? */
@@ -81,7 +87,7 @@ export function isMarkJob(kind: number): boolean {
 
 /** Oficio de un tipo de trabajo (marca del mapa o JOB_BURY). */
 export function skillOfMark(mark: Mark | number): number {
-  if (mark === JOB_BURY) return SKILL_CONSTRUCCION;
+  if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO) return SKILL_CONSTRUCCION;
   if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH) return SKILL_AGRICULTURA;
   if (mark === JOB_HUNT) return SKILL_COMBATE;
   if (mark === JOB_COOK) return SKILL_COCINA;

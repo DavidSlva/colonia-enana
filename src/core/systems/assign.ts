@@ -38,6 +38,7 @@ import {
   ASSIGN_NODE_BUDGET,
   AGENT_BACKOFF_TICKS,
   WANDER_PERCENT,
+  FATIGUE_SLEEP,
 } from "./tuning";
 
 /** Trabajos del pool que mira un sondeo como máximo. */
@@ -247,6 +248,7 @@ export class Assigner {
       if (ag.tier[a] !== Tier.Detailed || ag.activity[a] !== Activity.Idle) continue;
       if (ag.job[a] >= 0 || ex.hasPath(a)) continue;
       if (ex.drafted[a] === 1) continue; // reclutado: ni trabaja ni deambula
+      if (ag.fatigue[a] >= FATIGUE_SLEEP) continue; // con sueño no toma trabajo: va a dormir (fase 6a, obras.ts)
       if (people && (people.inBreak(ag.nameId[a]) || people.resting?.(ag.nameId[a]))) continue;
       // Fase 3: un niño lejos de quien lo cuida va a buscarlo (y así aprende de él: people/life.ts).
       if (people?.lifeStage?.(ag.nameId[a]) === 0 && this.follow(a)) continue;

@@ -15,10 +15,10 @@ import {
 } from "../core/events";
 import {
   registerSystems, prioritiesOf, isDrafted, currentTaskLabel, unreachableLevels, foodLowForHunt, Beast, systemsState, JOB_FORAGE,
-  stoneAgeOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf,
+  stoneAgeOf, stoneAgeSystemOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf, vistaOf,
 } from "../core/systems";
 import {
-  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
+  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_HAND_SHIFT, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
   FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
   type UICard, type GrowthInfo, type WorldMsg, type ClanMembers,
@@ -34,12 +34,13 @@ import { spoilageOf } from "../core/systems/lugar";
 import { FARM_WATER_RADIUS, FARM_YIELD, FARM_PERIOD, FUNGUS_FOOD, FUNGUS_FOOD_FROZEN, FUEL_PER_DIG } from "../core/systems/tuning";
 import { wetNear, farmTilePct } from "../core/systems/farms";
 import { aguaOf } from "../core/systems/agua";
+import { obrasOf } from "../core/systems/obras";
 import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
 import { TILE_INFO } from "../core/map";
 import { Geology } from "../core/world";
 import type { PathFinder } from "../core/path";
-import type { PlacePressure, TileMsg, DeepInfo, DangerInfo, VisitorCamp } from "../core/protocol";
+import type { PlacePressure, TileMsg, DeepInfo, DangerInfo, VisitorCamp, PersonMsg } from "../core/protocol";
 import { relacionLabel } from "../content/mundo";
 import { saberOf } from "../core/saber";
 import { SaberEraFeed, candidatesOf, personSaberesOf } from "./saber-data";
@@ -48,6 +49,7 @@ import { erasOf } from "../core/eras";
 import type { CronicaApi } from "../core/cronica/api";
 import { cronicaOf } from "../core/cronica";
 import { answerCronica } from "./cronica-data";
+import { handOf } from "./hand";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -122,6 +124,8 @@ function start(s: Sim): void {
   autoPause = undefined;
   lastSummary = -Infinity;
   saberFeed.reset();
+  // Fase 6e: el momento que ya salió antes de guardar no vuelve a salir al cargar.
+  momentoSeq = vistaOf(s)?.seq ?? -1;
   cronica = null;
   viewZ = Math.min(viewZ, s.map.d - 1);
   acc = 0;
@@ -129,6 +133,9 @@ function start(s: Sim): void {
   dirty = true;
   snapshot();
 }
+
+/** Fase 6e: último momento de primera vez enviado (seq). */
+let momentoSeq = -1;
 
 /** Nivel y versión del mapa de los últimos materiales enviados (MAPA-01), y una copia de ellos. */
 let lastMatsKey = "";
@@ -161,6 +168,8 @@ function snapshot(): void {
   const hi = lo + n;
   let k = 0;
   for (let i = 0; i < a.count; i++) if (a.tier[i] !== 0 && a.pos[i] >= lo && a.pos[i] < hi) k++;
+  // Fase 6e: quien duerme en su lugar (fase 6a) se dibuja con manta; el resto, acurrucado en la piedra.
+  const beds = obrasOf(sim);
   const ag = new Int16Array(k * AGENT_STRIDE);
   k = 0;
   for (let i = 0; i < a.count; i++) {
@@ -177,7 +186,9 @@ function snapshot(): void {
     ag[k++] = person;
     ag[k++] = mood === null ? MOOD_UNKNOWN : mood;
     const st = stageOf(person);
-    ag[k++] = (drafted(i) ? FLAG_DRAFTED : 0) | (inBreak(person) ? FLAG_BREAK : 0) | (st === 0 ? FLAG_CHILD : st === 2 ? FLAG_ELDER : 0);
+    ag[k++] = (drafted(i) ? FLAG_DRAFTED : 0) | (inBreak(person) ? FLAG_BREAK : 0) | (st === 0 ? FLAG_CHILD : st === 2 ? FLAG_ELDER : 0)
+      | (st === 0 ? 0 : handOf(sim, i) << FLAG_HAND_SHIFT)
+      | (a.activity[i] === Activity.Sleeping && beds && beds.camaDe(i) === p ? FLAG_BED : 0);
   }
   const now = performance.now();
   const withSummary = now - lastSummary >= SUMMARY_MS;
@@ -214,6 +225,23 @@ function snapshot(): void {
     fauna: faunaAt(z),
     hearths: hearthsAt(z),
   };
+  // Fase 6e: objetos que muestran un saber (la tabla de muescas) y el momento de primera vez, si cambió.
+  const vi = vistaOf(sim);
+  if (vi) {
+    snap.vista = vi.nivel(z);
+    if (vi.seq !== momentoSeq) {
+      momentoSeq = vi.seq;
+      const mv = vi.momentoView();
+      if (mv && mv.pos >= 0) snap.momento = { seq: mv.seq, id: mv.id, name: mv.name, text: mv.text, tick: mv.tick, x: m.xOf(mv.pos), y: m.yOf(mv.pos), z: m.zOf(mv.pos), agent: mv.agent };
+    }
+  }
+  // Fase 6a: obras solas y zonas "No aquí" del nivel visible (pocas: viajan en cada foto, como las hogueras).
+  const ob = obrasOf(sim);
+  if (ob) {
+    const lv = ob.nivel(z);
+    snap.obras = lv.obras;
+    snap.noObras = lv.zonas;
+  }
   if (withSummary) addSaberEra(snap);
   autoPause = undefined;
   // MAPA-01: materiales del nivel visible. Al cambiar el mapa se comparan con los últimos enviados y solo viajan si
@@ -243,8 +271,9 @@ function snapshot(): void {
   }
   post(snap, [
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
-    snap.fauna!.buffer, snap.hearths!.buffer, ...(snap.mats ? [snap.mats.buffer] : []), ...(snap.farmWater ? [snap.farmWater.buffer] : []),
+    snap.fauna!.buffer, snap.hearths!.buffer, ...(snap.obras ? [snap.obras.buffer] : []), ...(snap.noObras ? [snap.noObras.buffer] : []), ...(snap.mats ? [snap.mats.buffer] : []), ...(snap.farmWater ? [snap.farmWater.buffer] : []),
     ...(snap.waterState ? [snap.waterState.buffer] : []),
+    ...(snap.vista ? [snap.vista.buffer] : []),
   ]);
   dirty = false;
   lastSnap = performance.now();
@@ -550,6 +579,47 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "fish", x: msg.x, y: msg.y, z: msg.z, on: !!msg.on });
       afterCommand();
       break;
+    case "obra":
+      // Fase 6a: Quitar, No aquí o Permitir sobre una obra sola o una zona (lo valida systems/obras.ts).
+      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["quitar", "noaqui", "permitir"].includes(msg.act)) break;
+      sim.apply({ type: "obra", pos: msg.pos, act: msg.act });
+      afterCommand();
+      break;
+    case "demo_vista": {
+      if (!sim) break;
+      const sab = saberOf(sim);
+      if (!sab) break;
+      const keys = ["fuego_lento", "conteo", "calendario", "caza_certera", "herramienta_dura"];
+      const was = sab.unlocked.bind(sab);
+      sab.unlocked = (k: string) => keys.includes(k) || was(k);
+      sab.knows = () => true;
+      // Una hoguera junto al primero de la colonia si no hay ninguna (la partida nueva empieza sin fuego).
+      const st = stoneAgeOf(sim);
+      if (st && !st.hearthPos.length && sim.agents.count) {
+        const m = sim.map, p0 = sim.agents.pos[0];
+        const x0 = m.xOf(p0), y0 = m.yOf(p0), z0 = m.zOf(p0);
+        for (let r = 2; r < 6 && !st.hearthPos.length; r++)
+          for (let dy = -r; dy <= r && !st.hearthPos.length; dy++)
+            for (let dx = -r; dx <= r && !st.hearthPos.length; dx++) {
+              if (!m.inBounds(x0 + dx, y0 + dy, z0) || m.tiles[m.idx(x0 + dx, y0 + dy, z0)] !== Tile.Open) continue;
+              sim.stock.stone += 10;
+              sim.apply({ type: "hearth", x: x0 + dx, y: y0 + dy, z: z0 });
+            }
+        st.fuel += 40;
+      }
+      const day = TICKS_PER_DAY;
+      const target = msg.night ? day / 2 + 100 : day + 50;
+      for (let n = 0; n < 3 * day && (sim.tick % day !== target % day || n < 1); n++) sim.step();
+      dirty = true;
+      lastSnap = 0;
+      break;
+    }
+    case "brasa":
+      // Fase 6e: luz toda la noche o dormir, en una hoguera o en todas (lo valida systems/vista.ts).
+      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size) break;
+      sim.apply({ type: "brasa", pos: msg.pos, luz: !!msg.luz, todas: !!msg.todas });
+      afterCommand();
+      break;
     case "water_path":
       if (!sim) break;
       sim.apply({ type: "water_path" });
@@ -707,7 +777,15 @@ function slowInfo(): SlowInfo {
     danger: dangerInfo(),
     visitors: visitorCamps(),
     thirst: aguaOf(s)?.thirstView() ?? null,
+    obras: obrasSlow(),
+    saberVe: { cuenta: s.saber?.unlocked("conteo") === true, brasa: s.saber?.unlocked("fuego_lento") === true, lunas: s.saber?.unlocked("calendario") === true },
   };
+}
+
+/** Fase 6a: obras solas en marcha y el pendiente "no hay sitio" (systems/obras.ts). */
+function obrasSlow(): SlowInfo["obras"] {
+  const ob = obrasOf(sim!);
+  return ob ? { enMarcha: ob.enMarcha(), pendiente: ob.pendiente() } : null;
 }
 
 // --- REV4-11: los visitantes acampan en la ladera (z = 0), al borde del campamento y del lado de su clan ---
@@ -825,6 +903,12 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
     const w = aq.info(i);
     if (w) out.water = w;
   } else if (dig && besideWater(m, i)) out.besideWater = true;
+  // Fase 6a: la obra sola de la casilla (fantasma, en obra o hecha) y la zona "No aquí".
+  const ob = obrasOf(s);
+  const obra = ob?.info(i);
+  if (obra) out.obra = obra;
+  const no = ob?.zonaProhibida(i);
+  if (no) out.noObras = no;
   return out;
 }
 
@@ -998,16 +1082,18 @@ function faunaAt(z: number): Int16Array {
   return Int16Array.from(tmp);
 }
 
-/** Hogueras del nivel visible: x, y, encendida. */
+/** Hogueras del nivel visible: x, y, estado (encendida, dormida ahora con la brasa tapada, luz toda la noche). */
 function hearthsAt(z: number): Int16Array {
   const st = sim ? stoneAgeOf(sim) : undefined;
   if (!st || !st.hearthPos.length) return new Int16Array(0);
   const m = sim!.map;
+  const sys = stoneAgeSystemOf(sim!);
+  const vi = vistaOf(sim!);
   const tmp: number[] = [];
   for (let h = 0; h < st.hearthPos.length; h++) {
     const p = st.hearthPos[h];
     if (m.zOf(p) !== z) continue;
-    tmp.push(m.xOf(p), m.yOf(p), st.hearthFuel[h] > 0 ? 1 : 0);
+    tmp.push(m.xOf(p), m.yOf(p), (st.hearthFuel[h] > 0 ? HEARTH_LIT : 0) | (sys?.dozing(h) ? HEARTH_DOZING : 0) | (vi?.velando(p) ? HEARTH_VELA : 0));
   }
   return Int16Array.from(tmp);
 }
@@ -1169,7 +1255,19 @@ function sendPerson(): void {
   post({
     type: "person", agent, card, priorities: priorities(agent), drafted: drafted(agent), task: taskOf(agent), dead, stories, belief,
     kin: kinAgents(card), origin: originOf(person), saberes: dead ? undefined : personSaberesOf(sim, person, saberFeed.data),
+    lugar: dead ? null : lugarOf(agent),
   });
+}
+
+/** Fase 6a: "su lugar" para la ficha (frase y casilla para llevar la cámara). */
+function lugarOf(agent: number): PersonMsg["lugar"] {
+  const ob = sim ? obrasOf(sim) : undefined;
+  if (!ob) return null;
+  const text = ob.lugarDe(agent);
+  if (!text) return null;
+  const p = ob.lugarAsignado(agent);
+  const m = sim!.map;
+  return { text, x: p >= 0 ? m.xOf(p) : -1, y: p >= 0 ? m.yOf(p) : -1, z: p >= 0 ? m.zOf(p) : -1 };
 }
 
 /** Colono de cada pariente de la ficha (padres, hijos y pareja), para abrir su ficha con un toque. */

@@ -2,6 +2,7 @@
  * Constantes de ajuste de los sistemas. La simulación corre a 10 Hz:
  * 10 ticks = 1 s, 600 ticks = 1 min de juego.
  */
+import { TICKS_PER_DAY } from "../calendar";
 
 // --- Necesidades (N0, sistema cada NEEDS_PERIOD ticks) ---
 export const NEEDS_PERIOD = 10;
@@ -228,6 +229,16 @@ export const STALKS_TICKS = 60;
 export const FUEL_TARGET_DAYS = 3;
 /** Radio (Chebyshev, mismo nivel) de la luz y el calor de una hoguera. */
 export const HEARTH_RADIUS = 5;
+/**
+ * Brasa dormida (fase 6e, saber "Brasa dormida", clave fuego_lento): de noche (la segunda mitad del día) la hoguera
+ * tapada con ceniza gasta EMBER_BURN_PCT % del fuego y alumbra solo EMBER_RADIUS casillas (las fieras se acercan),
+ * pero sigue dando calor y se puede asar en ella. Media noche a la mitad = un cuarto menos por día, lo mismo que
+ * daba antes el "+1/3 por carga" invisible.
+ */
+export const EMBER_RADIUS = 2;
+export const EMBER_BURN_PCT = 50;
+/** ¿Es de noche? El día del juego empieza al amanecer y anochece a la mitad (la luz de render.ts y "Anochece"). */
+export const isNightTick = (tick: number): boolean => tick % TICKS_PER_DAY >= TICKS_PER_DAY / 2;
 /** En invierno pasa frío quien está en los niveles 0..COLD_MAX_Z sin una hoguera cerca (más hondo, la roca abriga). */
 export const COLD_MAX_Z = 2;
 /** Cada cuántos ticks se reparte el frío o el calor del fuego en invierno. */

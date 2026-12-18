@@ -10,6 +10,7 @@ import type { StoryView, SpiritView } from "../core/lore";
 import type { WinterOutlook } from "../core/systems/seasons";
 import { esc } from "./colony-ui";
 import { dateOf } from "../core/calendar";
+import { heladaTexto, inviernoEnPalabras } from "../content/vista";
 
 /** Tono del relato: ícono + palabra (se distingue sin color). */
 const TONO: Record<string, { icon: string; label: string }> = {
@@ -177,20 +178,37 @@ export function spiritLine(spirit: string | undefined, believers: number | undef
 }
 
 /** Texto corto del invierno para el HUD: "❄ 8/15" (días de invierno cubiertos), o "" si no hace falta. */
-export function winterChip(w: WinterOutlook | null | undefined, season: number): { text: string; warn: boolean; label: string } | null {
+export function winterChip(w: WinterOutlook | null | undefined, season: number, cuenta = true): { text: string; warn: boolean; label: string } | null {
   if (!w || w.mouths <= 0) return null;
   // Solo cuando importa (poca información a la vez): desde el verano, si la comida no alcanza para el invierno.
   // Si alcanza, la cuenta queda en el almacén.
   if (season === 0 || w.enough) return null;
   const cover = Math.floor(Math.min(w.coverDays, w.winterDays));
+  // Fase 6e: sin "Muescas de cuenta" el aviso sale igual (cimiento 16), pero sin el número de días.
+  if (!cuenta) return { text: "❄ falta", warn: true, label: `Invierno: la comida cubrirá ${inviernoEnPalabras(cover, w.winterDays)}` };
   const label = `Invierno: la comida alcanza para ${cover} de ${w.winterDays} días`;
   return { text: `❄${cover}/${w.winterDays}`, warn: !w.enough, label };
 }
 
 /** Filas del almacén: la cuenta del invierno y el crecimiento de la colonia. */
-export function lifeStoreHtml(w: WinterOutlook | null | undefined, g: GrowthInfo | null | undefined, season: number, coldWinter = true): string {
-  let h = "";
-  if (w && w.mouths > 0) {
+export function lifeStoreHtml(
+  w: WinterOutlook | null | undefined, g: GrowthInfo | null | undefined, season: number, coldWinter = true, cuenta = true,
+  /** Fase 6e, Cuenta de las lunas: días hasta la primera helada (undefined = nadie cuenta las lunas). */
+  helada?: number | null,
+): string {
+  let h = helada !== undefined ? `<p class="hint helada">${esc(heladaTexto(helada))}</p>` : "";
+  if (w && w.mouths > 0 && !cuenta) {
+    const cover = Math.floor(Math.min(w.coverDays, w.winterDays));
+    h += `<h4>Invierno</h4><div class="winter${w.enough ? "" : " warn"}">`;
+    {
+      // Fase 6e: sin "Muescas de cuenta", la colonia no cuenta los días: el veredicto sale igual, en palabras.
+      h += `<p><b>${w.enough ? "✔ Alcanza" : "⚠ No alcanza"}:</b> la comida cubrirá ${inviernoEnPalabras(cover, w.winterDays)}.</p>`;
+      h += `<p class="hint">${season === 3 ? "Es invierno." : w.daysToWinter <= 7 ? "El invierno está cerca." : "El invierno llegará."} Sin las muescas de cuenta nadie sabe decir cuántos días.</p>`;
+      if (!w.enough) h += `<p class="hint">${coldWinter ? "Huertos 🌱 bajo tierra (no se hielan)" : "Más huertos 🌱"}, caza y cocina en una hoguera 🔥.</p>`;
+      h += `</div>`;
+    }
+  }
+  if (w && w.mouths > 0 && cuenta) {
     const cover = Math.floor(Math.min(w.coverDays, w.winterDays));
     const when = season === 3 ? `Quedan ${w.winterDays} días de invierno.` : `Faltan ${w.daysToWinter} días para el invierno.`;
     h += `<h4>Invierno</h4><div class="winter${w.enough ? "" : " warn"}">`;

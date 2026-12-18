@@ -5,7 +5,8 @@
 import { Kind, KIND_COUNT, type TerrainPalette, terrainPalette } from "./palette";
 import { Sprite } from "./sprite";
 import { VARIANTS, paintTile } from "./tiles";
-import { DWARF_SIZE, type DwarfLook, dwarfSprite } from "./dwarf";
+import { Activity } from "../core/agents";
+import { DWARF_SIZE, HAND_FRAMES, Hand, type DwarfLook, dwarfSprite } from "./dwarf";
 import { ICON_NAMES, ICON_SIZE, type IconName, MARK_NAMES, type MarkName, iconSprite, markSprite } from "./icons";
 
 export type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
@@ -98,24 +99,65 @@ export function buildIconAtlas(): IconAtlas {
 export const SHEET_ACTIVITIES = 6;
 
 export interface DwarfSheet {
-  canvas: AnyCanvas;
-  /** Cuadro de una actividad (Activity del núcleo), cuadro 0/1, reclutado o no. */
-  rect(activity: number, frame?: number, drafted?: boolean): Rect;
+  /** Lienzo de la hoja. Puede cambiar (crece una fila la primera vez que se pide una mano nueva): leerlo después de `rect`/`handRect`. */
+  readonly canvas: AnyCanvas;
+  /**
+   * Cuadro de una actividad (Activity del núcleo), cuadro 0/1, reclutado o no. Durmiendo: acurrucado en la piedra, o
+   * con manta y almohada si `bed` (duerme en su lugar, fase 6a; las dos columnas del final de la hoja).
+   */
+  rect(activity: number, frame?: number, drafted?: boolean, bed?: boolean): Rect;
+  /**
+   * Cuadro con lo que lleva en la mano (fase 6e). Solo cambia picar, caminar y quieto; para comer, dormir y muerto
+   * (o Hand.None) da el mismo cuadro que `rect`. La fila de cada mano se arma la primera vez que se pide.
+   */
+  handRect(hand: number, activity: number, frame?: number): Rect;
   /** Etapa de la vida con la que se dibujó (0 niño, 1 adulto, 2 anciano). */
   stage: number;
 }
 
-/** Hoja de un enano: 6 actividades × 2 cuadros, fila 0 normal y fila 1 reclutado (144 × 24 px). */
+/**
+ * Hoja de un enano: 6 actividades × 2 cuadros más la columna de dormir en su lugar (fase 6e), fila 0 normal y fila 1
+ * reclutado (156 × 24 px). Las manos (fase 6e) suman una fila de 5 cuadros por mano usada, al pedirla: un enano que
+ * solo cava suma una fila, no quince.
+ */
 export function dwarfSheet(seedOrLook: number | DwarfLook, stage = 1): DwarfSheet {
   const S = DWARF_SIZE;
-  const canvas = createCanvas(SHEET_ACTIVITIES * 2 * S, 2 * S);
-  for (let d = 0; d < 2; d++)
+  const BED_COL = SHEET_ACTIVITIES * 2;
+  let canvas = createCanvas((BED_COL + 1) * S, 2 * S);
+  for (let d = 0; d < 2; d++) {
     for (let a = 0; a < SHEET_ACTIVITIES; a++)
       for (let f = 0; f < 2; f++) putSprite(canvas, dwarfSprite(seedOrLook, a, f, { drafted: d === 1, stage }), (a * 2 + f) * S, d * S);
+    putSprite(canvas, dwarfSprite(seedOrLook, Activity.Sleeping, 0, { drafted: d === 1, stage, bed: true }), BED_COL * S, d * S);
+  }
+  /** Fila de cada mano ya dibujada (0 = sin fila). */
+  const rowOf = new Uint8Array(16);
+  let nextRow = 2;
+  const rect = (activity: number, frame = 0, drafted = false, bed = false): Rect =>
+    activity === Activity.Sleeping && bed
+      ? { x: BED_COL * S, y: drafted ? S : 0, w: S, h: S }
+      : { x: ((activity % SHEET_ACTIVITIES) * 2 + (frame & 1)) * S, y: drafted ? S : 0, w: S, h: S };
   return {
-    canvas,
+    get canvas() {
+      return canvas;
+    },
     stage,
-    rect: (activity, frame = 0, drafted = false) => ({ x: ((activity % SHEET_ACTIVITIES) * 2 + (frame & 1)) * S, y: drafted ? S : 0, w: S, h: S }),
+    rect,
+    handRect(hand, activity, frame = 0) {
+      // Los niños no llevan herramientas (juegan o recolectan con las manos).
+      if (hand <= Hand.None || hand > 15 || stage === 0) return rect(activity, frame);
+      const col = activity === Activity.Working ? (frame & 1) : activity === Activity.Walking ? 2 + (frame & 1) : activity === Activity.Idle ? 4 : -1;
+      if (col < 0) return rect(activity, frame);
+      let row = rowOf[hand];
+      if (!row) {
+        row = rowOf[hand] = nextRow++;
+        const grown = createCanvas(canvas.width, (row + 1) * S);
+        (grown.getContext("2d") as CanvasRenderingContext2D).drawImage(canvas as CanvasImageSource, 0, 0);
+        canvas = grown;
+        const acts = [Activity.Working, Activity.Working, Activity.Walking, Activity.Walking, Activity.Idle];
+        for (let c = 0; c < HAND_FRAMES; c++) putSprite(canvas, dwarfSprite(seedOrLook, acts[c], c & 1, { stage, hand: hand as Hand }), c * S, row * S);
+      }
+      return { x: col * S, y: row * S, w: S, h: S };
+    },
   };
 }
 

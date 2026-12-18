@@ -82,6 +82,16 @@ export type Command =
   | { type: "hearth"; x: number; y: number; z: number; remove?: boolean }
   /** Pesca (systems/agua.ts, fase 6b): poner (on) o quitar un puesto de pesca en una casilla de agua. */
   | { type: "fish"; x: number; y: number; z: number; on: boolean }
+  /**
+   * Fase 6a (systems/obras.ts): sobre una obra que la colonia hizo sola, Quitar; "No aquí" prohíbe obras solas alrededor
+   * de la casilla y "Permitir" lo deshace. `pos` es el índice 3D de la casilla.
+   */
+  | { type: "obra"; pos: number; act: "quitar" | "noaqui" | "permitir" }
+  /**
+   * Fase 6e, brasa dormida (systems/vista.ts): `luz` = la hoguera en `pos` (índice 3D) alumbra entera toda la noche
+   * (gasta más); false = de noche duerme con la brasa tapada. `todas`: lo mismo para todas las hogueras.
+   */
+  | { type: "brasa"; pos: number; luz: boolean; todas?: boolean }
   /** Fase 6b: marca el camino más corto desde los enanos hasta el agua viva más cercana (systems/agua.ts). */
   | { type: "water_path" }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */

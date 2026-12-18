@@ -47,7 +47,8 @@ export type SoundId =
   | "hunt_kill"
   | "injury"
   | "birth"
-  | "death_old";
+  | "death_old"
+  | "first_use";
 
 interface Recipe {
   /** Duración aproximada en segundos (para contar voces). */
@@ -447,6 +448,15 @@ export const RECIPES: Record<SoundId, Recipe> = {
   },
 
   // ---------- Edad de piedra (fase 3) ----------
+  first_use: {
+    // Fase 6e, la primera vez que se usa un saber: un golpe de madera y tres campanitas que suben, más suave que
+    // descubrir (level_up) para que no compitan.
+    dur: 1.3, cooldown: 1500, vary: 0, echo: 0.5,
+    play: (c) => {
+      c.noise({ type: "bandpass", f: 900, q: 3, attack: 0.005, decay: 0.08, gain: 0.12, brown: true });
+      [7, 11, 14].forEach((n, i) => c.bell(st(12 + n), 0.12 + i * 0.13, 0.7, 0.06));
+    },
+  },
   fire_lit: {
     // Soplo que prende y unos chasquidos de leña.
     dur: 0.7, cooldown: 800, vary: 1, echo: 0.3,

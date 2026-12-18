@@ -22,6 +22,7 @@
       <span title="Comida">🍄 <b id="s-food">0</b><em id="s-winter" hidden></em></span>
       <span title="Piedra">🪨 <b id="s-stone">0</b></span>
       <span title="Mineral">✨ <b id="s-ore">0</b></span>
+      <span id="s-obras-w" title="Obras que hacen solos" hidden>🛏 <b id="s-obras">0</b></span>
       <i id="store-more" aria-hidden="true">▾</i>
       <small id="s-perf"></small>
     </div>
@@ -218,6 +219,7 @@
         <button type="button" class="opt" id="o-pause-bad" aria-pressed="true">llega una carta mala <b>Sí</b></button>
         <button type="button" class="opt" id="o-pause-crisis" aria-pressed="true">un enano entra en crisis <b>Sí</b></button>
         <button type="button" class="opt" id="o-pause-all" aria-pressed="false">llega cualquier carta <b>No</b></button>
+        <button type="button" class="opt" id="o-pause-firsts" aria-pressed="false">algo se usa por primera vez <b>No</b></button>
         <p class="hint">Las amenazas, las muertes y las cartas con opciones pausan siempre.</p>
         <button type="button" id="m-settings-back">Volver</button>
       </div>
@@ -246,6 +248,7 @@
     </div>
   </section>
 
+  <div id="momento" role="status" aria-live="polite" hidden></div>
   <div id="toast" role="status" hidden></div>
   <script type="module" src="./src/main.ts"></script>
 </body>

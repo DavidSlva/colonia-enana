@@ -18,7 +18,10 @@ describe("interfaz de la fase 3", () => {
     const s = snap({ fauna: Int16Array.from([7, 0, 3, 4, FA_HUNTED]), hearths: Int16Array.from([1, 1, 1]) });
     expect(animalNear(s, 3.6, 4.4, 0.6)?.id).toBe(7);
     expect(animalNear(s, 6, 6, 0.6)).toBeNull();
-    expect(hearthAt(s, 1, 1)).toEqual({ lit: true });
+    expect(hearthAt(s, 1, 1)).toEqual({ lit: true, dozing: false, vela: false });
+    // Fase 6e: los bits de la brasa dormida y de la luz toda la noche.
+    expect(hearthAt(snap({ hearths: Int16Array.from([1, 1, 1 | 2]) }), 1, 1)).toEqual({ lit: true, dozing: true, vela: false });
+    expect(hearthAt(snap({ hearths: Int16Array.from([1, 1, 1 | 4]) }), 1, 1)).toEqual({ lit: true, dozing: false, vela: true });
     expect(hearthAt(s, 2, 1)).toBeNull();
     expect(FAUNA_STRIDE).toBe(5);
   });

@@ -17,6 +17,8 @@
  * 12. fauna, caza, fauna-vida, fuego (cada 5 / 10 / 300 / 100): Era de la Piedra Viva (stoneage.ts).
  * 13. n1-paso (cada tick, 1/8 de los N1), n1-trabajo (cada 50) y n1-importancia (cada 150): la cuadrilla N1 (n1.ts).
  * 14. agua (cada día) y pesca (cada 50): cuencas con nivel, beber, sed ligera y puestos de pesca (agua.ts, fase 6b).
+ * 15. obras-reparto y obras-plan (cada día, en ticks distintos) y obras-validar (cada 50): lugares para dormir que la
+ *     colonia hace sola y el reparto diario (obras.ts, fase 6a).
  *
  * Órdenes del jugador (control.ts): "priority", "order", "draft" y "move", registradas con sim.onCommand.
  * Las prioridades de cada colono nuevo se inicializan al principio de "movimiento" (cada tick).
@@ -43,6 +45,8 @@ import { TICKS_PER_DAY } from "../calendar";
 import { installStoneAge, stoneAgeOf, StoneAge, STONE_BLOB } from "./stoneage";
 import { installCrew } from "./n1";
 import { installAgua, parseAguaBlob, AGUA_BLOB } from "./agua";
+import { installObras, parseObrasBlob, OBRAS_BLOB } from "./obras";
+import { installVista, parseVistaBlob, VISTA_BLOB } from "./vista";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
 import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
@@ -75,10 +79,12 @@ export { SystemsState } from "./state";
 export { SYSTEMS_SAVE_VERSION } from "./control";
 export { NUM_SKILLS, SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, ACTIVE_SKILLS, JOB_BURY, JOB_FORAGE, skillOfMark } from "./worktypes";
 export * as tuning from "./tuning";
-export { stoneAgeOf, foodLowForHunt, stoneAgeView, type StoneAgeView, type AnimalView, HUNT_NEVER, HUNT_WHEN_HUNGRY, HUNT_ALWAYS } from "./stoneage";
+export { stoneAgeOf, stoneAgeSystemOf, foodLowForHunt, stoneAgeView, type StoneAgeView, type AnimalView, HUNT_NEVER, HUNT_WHEN_HUNGRY, HUNT_ALWAYS } from "./stoneage";
 export { SPECIES, NUM_SPECIES, Beast } from "./fauna";
 export { crewOf, type CrewView } from "./n1";
 export { aguaOf, type BasinInfo } from "./agua";
+export { obrasOf, type ObraInfo } from "./obras";
+export { vistaOf, type MomentoView } from "./vista";
 export { type WinterOutlook } from "./seasons";
 
 const states = new WeakMap<Sim, SystemsState>();
@@ -173,6 +179,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[ERAS_BLOB] && opts.events !== false && opts.eras !== false) parseErasBlob(blobs[ERAS_BLOB]);
     if (blobs?.[CRONICA_BLOB]) parseCronicaBlob(blobs[CRONICA_BLOB]);
     if (blobs?.[AGUA_BLOB]) parseAguaBlob(blobs[AGUA_BLOB]);
+    if (blobs?.[OBRAS_BLOB]) parseObrasBlob(blobs[OBRAS_BLOB]);
+    if (blobs?.[VISTA_BLOB]) parseVistaBlob(blobs[VISTA_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -245,6 +253,10 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   const crew = installCrew(sim, st, pf);
   // Fase 6b, agua viva (agua.ts): cuencas con nivel, beber y sed ligera, pesca (bloque "agua").
   installAgua(sim, st, pf);
+  // Fase 6a, se acomodan solos (obras.ts): lugares para dormir hechos solos y reparto diario (bloque "obras").
+  installObras(sim, st, pf);
+  // Fase 6e, lo que se sabe se ve (vista.ts): brasa dormida, primeras veces y tabla de muescas (bloque "vista").
+  installVista(sim);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];

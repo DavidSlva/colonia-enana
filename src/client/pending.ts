@@ -3,7 +3,8 @@
  * Función pura: la pantalla le pasa lo que sabe (foto, cartas leídas, muertes sin ver…) y recibe la lista.
  *
  * Rangos: 1 carta de amenaza · 2 crisis o muerte nueva · 3 comida casi agotada o hambre · 4 herido grave ·
- * 5 carta mala o con opciones · 6 marcas que nadie alcanza, comida para pocos días y hogueras sin combustible ·
+ * 5 carta mala o con opciones · 6 marcas que nadie alcanza, comida para pocos días, hogueras sin combustible y
+ * "no hay dónde hacer rincones" (fase 6a) ·
  * 7 colono ocioso ·
  * (fase 5: 3 retroceso de era en curso · 5 crisis de la transición · 6 saber en peligro o medidor bajo el piso ·
  *  7 línea de indagación sin nadie) ·
@@ -156,6 +157,9 @@ export function buildPending(p: PendingInput): PendingItem[] {
         text: `${th.thirsty} ${plural(th.thirsty, "tiene", "tienen")} sed: abrir camino al agua`,
         action: { kind: "water_path" },
       });
+    // Fase 6a: la colonia no encontró dónde hacer un lugar para dormir; la causa y, al tocar, dónde buscó.
+    const ob = s.obras?.pendiente;
+    if (ob) out.push({ rank: 6, key: "obras-sitio", icon: "🛏", text: ob.texto, action: ob.z >= 0 ? { kind: "level", z: ob.z, x: ob.x, y: ob.y } : { kind: "dig" } });
     // Hogueras apagadas por falta de combustible (fase 3): la hoja de almacén dice de dónde sale.
     const st = s.stone;
     if (st && st.hearths > 0 && st.hearthsLit < st.hearths && st.fuel === 0)

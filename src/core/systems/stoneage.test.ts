@@ -50,7 +50,7 @@ describe("fuego", () => {
     sim.apply({ type: "hearth", x: cx + 3, y: cy, z: 0 });
     expect(m.tiles[m.idx(cx + 3, cy, 0)]).toBe(Tile.Hearth);
     expect(sim.stock.stone).toBe(0);
-    expect(stoneAgeView(sim)!.hearths).toEqual([{ pos: m.idx(cx + 3, cy, 0), lit: true }]);
+    expect(stoneAgeView(sim)!.hearths).toEqual([{ pos: m.idx(cx + 3, cy, 0), lit: true, dozing: false }]);
     run(sim, FUEL_TICKS + 200);
     expect(stoneAgeView(sim)!.hearths[0].lit).toBe(false);
     expect(sim.log.some((l) => l.includes("se apagó"))).toBe(true);

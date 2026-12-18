@@ -837,6 +837,158 @@ David pidió verlo pronto. Por eso entra **apenas se cierre la fase 6**, como la
 
 **Jergones y nichos que cavan solos.** Un sistema diario en `src/core/systems/obras.ts` con su contenido en `src/content/obras.ts`: cuenta quién durmió en el suelo, elige con las reglas de sitio un nicho junto a la galería más cercana al calor de una hoguera (sin pisar marcas ni huertos, sin cortar caminos), crea el trabajo de cavar y poner el jergón (oficio construcción, como el entierro), y reparte los lugares una vez por día. Usa solo lo que ya existe (hogueras, regiones de caminos, tablero de trabajos, pensamientos pendientes), se ve en el juego en la primera noche de una partida nueva y es la base de todo lo demás: despensa, talleres, cartas y obras de sueño usan el mismo planificador.
 
+### Fichas de la fase 6a: lo que se ve, lo que cambia y lo que se cuenta
+
+Escritas el 18 de diciembre de 2026 por el agente de vista y profundidad (cimiento 19), mientras se programa el tramo 1. Cada ficha sigue la plantilla de "Descubrimientos que se ven" y suma el **encargo de dibujos**. "Tramo 1" quiere decir que se revisa al cerrar la 6a con capturas (paso 2b de `cierre-de-fase`); "después" es deuda de vista permitida, que queda en la lista del final. Los textos son propuestas para `src/content/obras.ts`, `src/content/cronica.ts` y `src/content/hints.ts`; respetan los límites de `LIMITES` (título 32, texto 230, causa 120, crónica 100, ánimo 40). Decisión en `docs/decisiones.md` ("Fase 6a, vista y profundidad", 2026-12-18).
+
+#### Dormir, repartir camas y obras solas con veto: qué funciona y qué frustra
+
+| Fuente | Qué pasa | Qué tomamos | Qué evitamos |
+| --- | --- | --- | --- |
+| Dwarf Fortress (wiki: *Sleep*, *Bedroom*, *Dormitory*, *Bedroom design*) | Cada enano duerme según su propio reloj, sin noche. Cansado, termina lo que hace y busca cama; si no hay, se tira al suelo donde está. A veces prefiere una cama libre más cercana que su cuarto. El ruido le quita o le corta el sueño. Los cazadores duermen en cualquier parte y se amargan. El dormitorio común da menos alegría que el cuarto propio, pero es mejor que el suelo, y la wiki aconseja tenerlo para los recién llegados. Un enano reclama solo el cuarto sin dueño donde duerme; la pareja comparte cama y el bebé duerme con la madre. Asignar un cuarto nuevo no quita el viejo: hay que buscarlo y desasignarlo a mano. La wiki de diseño de dormitorios muestra trucos para inflar el valor (cuartos de 1 × 1, cuartos superpuestos) y dice que hoy el cuarto propio sirve "sobre todo para rolear". Como a todos les da sueño a la vez, se atascan en el pasillo: la wiki aconseja repartir dormitorios y comedores | El dormitorio común como primer paso; la familia que comparte; el ruido como regla de sitio; repartir para no atascar | La cama "más cercana" que desordena quién duerme dónde; desasignar a mano; un valor que se gana con trucos de planta |
+| RimWorld (wiki: *Bed*, *Rest*, *Room*, *Home area*) | Dormir en el suelo da −4 un día. Con el descanso en cero, el colono cae dormido en el suelo donde esté. Un cuarto es dormitorio solo si sus camas son de una pareja y los niños tienen asignado a un padre; con una cama de más sin dueño, deja de serlo. Codicioso, envidioso y asceta reaccionan al cuarto. La **zona hogar** crece sola al construir, se apaga con un interruptor, y dentro de ella se repara y se apaga el fuego sin órdenes | Un automatismo con **un solo interruptor** a la vista; la función deducida; el −4 de la piedra (ya lo tenemos) | Reglas invisibles que rompen un cuarto (la cama de más); asignar cada cama a mano |
+| La historia real (Wikipedia) | Los lechos de pasto más viejos están en Border Cave (unos 200 000 años). En Sibudu, hace 77 000 años, los lechos eran de juncia con hojas aromáticas de laurel del Cabo encima, cuyas sustancias matan insectos y larvas: **la cama nace contra los bichos**. En Skara Brae (Orcadas, 3180–2500 a. C.) cada casa tiene el hogar al centro y una cama de piedra a cada lado; la grande, a la derecha de la puerta. La cama cerrada bretona daba intimidad y calor en casas de una sola pieza, con patas contra la humedad; en las de dos pisos, los jóvenes dormían arriba. Antes de la industria se dormía en dos tramos (Ekirch: "primer sueño" y "segundo sueño"), con una hora despierto a medianoche para rezar, pensar o visitar. Dormir con los hijos varía por cultura más que por riqueza (estudio de 19 países) | El **corro del fuego** (camas alrededor del hogar), la cama contra los bichos como mito y gancho, el rincón cerrado como intimidad, la vela de medianoche | Nada: son hechos, no contenido de un juego |
+
+**Lo que frustra, en cinco cosas, y cómo lo evitamos:** (1) "¿por qué duerme ahí?": su lugar está en la ficha con la causa; (2) el trámite de asignar y desasignar: el reparto del alba lo hace solo y nadie se muda sin motivo; (3) reglas escondidas que rompen un cuarto: la tarjeta dice la función y, si es "revuelta", por qué; (4) el valor que se gana con trucos: en el tramo 1 no hay valor, y en el tramo 2 los tramos son anchos y no premian apilar; (5) la obra que aparece sin aviso: fantasma un día antes, "¿Por qué?" y Quitar.
+
+#### Ficha 1 · El jergón (la cama)
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Un **jergón** de tallos en el suelo: óvalo bajo, color paja, objeto de casilla. Quien duerme en él se ve **acostado, con manta y almohada** (la pose de dormir de hoy). Quien duerme en la piedra se ve **acurrucado**, de lado, sin almohada y tapado con su túnica (pose nueva). De noche, una captura dice cuántos tienen lugar sin leer nada |
+| Mecánica | Dormir en jergón da "Durmió en una buena cama" (+3, deja de estar pendiente); en la piedra, "Durmió sobre la piedra pelada" (−4), solo si de verdad no había lugar. El jergón se hace con los **tallos y raíces que ya se juntan para el fuego** (2 de combustible por jergón): si el combustible está bajo su reserva, **el fuego va primero** y la causa lo dice ("Sin tallos de sobra: el fuego va primero"). Nunca pegado a la hoguera (las chispas ya queman lo que está al lado) ni en un paso |
+| Reemplaza / si se pierde | Reemplaza dormir donde se cae; la pose acurrucada sigue para quien no tiene lugar (recién llegados, la primera noche). No depende de un saber, así que no se olvida: la cama es más vieja que cualquier saber de la colonia (Border Cave, Sibudu). *Después:* el jergón se aplasta en una estación y se rehace solo (obra "reparar"); uno quemado deja "El fuego quemó el jergón de Bruni" |
+| Historia | Mito para la tradición (propio): *"La primera cama fue una hierba amarga que los bichos no querían; quien durmió en ella soñó con la roca."* *Después:* con "Hierba de la herida", jergones con hierba olorosa que espantan los bichos (y el gancho de una plaga de bichos en los jergones viejos para los sucesos raros) |
+| Momento | El de la primera noche en lugar propio (ficha 2) |
+| Era y fase | Piedra Viva; 6a, tramo 1 |
+| Costo | Un objeto de casilla (unos 8 bytes); la pose acurrucada es una variante más en la caché de la hoja de cada enano (`dwarfSheet`) |
+
+#### Ficha 2 · El rincón para dormir y el corro del fuego
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Dos formas, de la más simple a la más íntima. **El corro del fuego:** jergones comunes en anillo alrededor de la hoguera, a 2 o 3 casillas (dentro de la luz, nunca pegados), como las camas a cada lado del hogar de Skara Brae: es el dormitorio común. **El rincón:** un hueco de 1 × 2 cavado desde una galería, con su jergón dentro y una abertura; el de una pareja, **nicho** de 2 × 2; con hijos, 2 × 3 (el jergón chico pegado al de la madre). La tarjeta de casilla dice "Rincón de Bruni · lo cavó Ovo el año 1 · Cerca del calor · fuera del paso" |
+| Mecánica | Rincones y nichos quedan **fuera del paso** (en ramas sin tránsito) y **lejos del ruido** (cantera o excavación activa), como el ruido que corta el sueño en Dwarf Fortress; cavarlos suma al cupo de lugar y deja piedra. Las parejas pasan del corro a un nicho propio (5 noches entre todos lo disparan). **"Aquí dormía":** cuando alguien muere, su jergón se **enrolla** y el rincón queda vacío 10 días antes de repartirse; la tarjeta lo dice |
+| Reemplaza / si se pierde | El corro queda siempre para solteros y recién llegados (como aconseja la wiki de Dwarf Fortress); el rincón no reemplaza al corro, lo vacía de a poco. Un rincón abandonado sigue siendo hueco: lo cavado no se tapa |
+| Historia | En la biografía: "Dormía en el rincón que cavó {b}" o "en el nicho que cavó su padre". *Después:* el primer rincón de la colonia recibe nombre en la lengua; con "Cuerda trenzada", la cortina en la abertura (la intimidad de la cama cerrada) |
+| Momento | **Primera noche en lugar propio:** al alba siguiente, tira "Bruni durmió en su propio rincón, el primero de la colonia." + **Ver** + brillo de un día sobre el jergón. Deja hecho en la crónica |
+| Era y fase | Piedra Viva; 6a, tramo 1 (nichos más grandes con "Galería apuntalada") |
+| Costo | La habitación no se guarda: se deduce con el relleno de 64 casillas; el reparto es O(personas) al día |
+
+#### Ficha 3 · El reparto del alba (cama asignada a diario)
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | No se anima nada: lo que se ve es **dónde amanece cada uno**. En la ficha, una línea **"Su lugar"** que se toca y lleva la cámara al jergón: "Duerme en su rincón, junto al fuego", "Duerme en el corro del fuego", "Duerme en el nicho de Durna, con Ovo y sus dos hijos", "Duerme con su madre", "No tiene lugar: duerme en la piedra". Si alguien se muda, una línea en la barra **con el motivo** ("Ovo y Durna pasan al nicho nuevo: ya son pareja"); si no cambia nada, silencio |
+| Mecánica | Una vez al alba, con reglas fijas y en orden de id: parejas juntas, niños con su madre (o su padre), ancianos y heridos más cerca del fuego, solteros al corro hasta tener rincón, nadie se muda sin motivo (unión, nacimiento, muerte, crecer). *Después (tramo 2 o 6e):* **la vela**: quien duerme más cerca del fuego despierta a medianoche a echarle tallos (el "primer sueño" y el "segundo sueño" de antes de la industria); se ve un enano sentado junto a la hoguera de noche, y por eso los ancianos, que duermen menos, quieren ese lugar |
+| Reemplaza / si se pierde | Reemplaza asignar camas a mano (Dwarf Fortress, Songs of Syx). No se olvida |
+| Historia | Solo los cambios con historia van a la crónica, nunca el reparto de cada día: la pareja que estrena nicho, el hijo que deja el rincón de la madre al crecer |
+| Momento | No tiene uno propio: lo pone el primer rincón (ficha 2) |
+| Era y fase | Piedra Viva; 6a, tramo 1. Rango y rasgos desde la fase 7 |
+| Costo | O(personas) una vez al día; un entero por persona (su lugar) en el bloque `obras` |
+
+#### Ficha 4 · El fantasma de obra (y Quitar, No aquí)
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | **Contorno de puntos** (no rayas) color hueso que sigue la forma exacta de la obra, con la obra dentro al 40 % y el ícono 9 × 9 de "obra sola" en una esquina. Se distingue de las tres cosas punteadas que ya hay: la selección al arrastrar (rectángulo de rayas con relleno y medida), el borde de luz de la hoguera (círculo naranja) y el peligro bajo una fiera (elipse roja). Sobre roca, el contorno va sobre la roca con una sombra del hueco. Aparece **al atardecer del día antes**, con una línea en la barra ("Mañana cavan un rincón para Bruni") y un contador con el ícono en la barra (obras solas en marcha). **"No aquí"** se ve como un rayado cruzado ocre, tenue siempre y fuerte al elegir la herramienta, con el ícono ⊘ en las casillas del borde: así el jugador recuerda por qué ahí no hacen nada |
+| Mecánica | Tocar el fantasma abre su tarjeta: el estado ("mañana", "cavando", "falta el jergón"), **¿Por qué?** (la necesidad: "Bruni durmió en la piedra 2 de las últimas 3 noches") y **¿Por qué aquí?** (las dos reglas que más pesaron: "Cerca del calor · fuera del paso"). Botones de 44 px: **Quitar** y **No aquí** (Mover y Así no, después). *Quitar un fantasma:* no se cava, esas casillas no se vuelven a proponer en un año, y la barra dice "Buscarán otro sitio mañana" (la necesidad sigue: es verdad). *Quitar una obra hecha:* se levanta el jergón (los tallos vuelven) y la tarjeta avisa "Lo cavado no se tapa: el hueco queda libre". *No aquí:* se pinta arrastrando, como excavar; la tarjeta de casilla dice "Aquí no hacen obras solas · lo marcaste el año 2" con el botón **Permitir**. **Si no queda dónde** (todo prohibido, en el paso o junto al agua), sale un pendiente con la causa, nunca un silencio: "No hay dónde hacer rincones: lo cercano está prohibido o es paso" (cimiento 16) |
+| Reemplaza / si se pierde | Nada viejo: es la cara de toda obra sola de aquí en adelante (despensa, leña, tumbas y obras de sueño usan el mismo fantasma) |
+| Historia | Quitar y No aquí no van a la crónica (son órdenes del jugador, no hechos de la colonia). La crónica guarda quién cavó cada obra |
+| Momento | **Primera obra sola:** al aparecer el primer fantasma, tira "La colonia decidió sola su primera obra: un rincón para Bruni." + **Ver**, y la pista nueva de la tabla de textos. Al terminar la obra, hecho en la crónica |
+| Era y fase | Todas; 6a, tramo 1 |
+| Costo | El fantasma se dibuja por cuadro solo en pantalla (6 por día como mucho, por el tope de obras); "No aquí" es un bit por casilla en los bloques que tienen alguna |
+
+#### Ficha 5 · Las sugerencias de los enanos (carta de propuesta; después, deseos)
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | La **carta** con el fantasma de la obra en el mapa detrás (la cámara lo encuadra sin moverse a la fuerza: botón Ver). La primera es el **rincón de tallado**: una piedra plana de yunque con lascas claras alrededor y un percutor, junto a la hoguera pero no pegado. Una vez aceptado, quien lo pidió **talla allí** (se lo ve en su rincón, no en el borde del fuego) |
+| Mecánica | Quién: quien más camina por piedra para tallar (gana quien cumple más condiciones). Botones **Sí / Mover / No**; al decir No, la casilla "No pedir esto en un año". Ritmo: una carta de propuesta por día como mucho y una por persona por estación. Aceptar: "Le dieron el rincón que pidió" (+, quien pidió). Rechazar: "Le negaron el rincón que pidió" (−, chico, solo si tocaba un valor suyo) y queda un **gancho** para los sucesos raros. La **primera** carta de propuesta lleva al pie el ajuste "¿Cuánto hacen solos?" |
+| Reemplaza / si se pierde | Reemplaza tallar en el borde de la hoguera (sigue para quien no tiene rincón). Si se pierde "Lasca y filo", el rincón queda con sus lascas y nadie talla en él |
+| Historia | Aceptado: hecho en la crónica con quién lo pidió. Rechazado: sin hecho, pero el gancho dura ("Hace 9 años le negaron el rincón") |
+| Momento | Ninguno extra: la carta ya es el momento |
+| Era y fase | Piedra Viva; 6a, tramo 1 (una carta). Los **deseos** en Pendientes y las demás cartas, tramo 2 |
+| Costo | Una propuesta pendiente en el bloque `obras`; la carta se arma al mostrarse |
+
+#### Ficha 6 · El ajuste "¿Cuánto hacen solos?"
+
+En el menú y al pie de la primera carta de propuesta. Tres niveles con una línea cada uno: **Preguntan todo** ("Solo reparan y entierran; lo demás te lo piden"), **Lo básico solos** ("Se hacen sus camas y lo de cada día", por defecto) y **Hacen mucho** ("También lo que nadie rechazó en un año"). Se ve qué nivel hay por el ícono de "obra sola" de la barra (vacío, medio, lleno). Es el "un solo interruptor" de la zona hogar de RimWorld, pero con tres posiciones y dicho en palabras.
+
+#### Textos propuestos
+
+| Dónde | Texto |
+| --- | --- |
+| Barra (fantasma) | "Mañana cavan un rincón para {a}" · "Mañana tienden un jergón junto al fuego" · "Cavando el nicho de {a} y {b}" · "Buscarán otro sitio mañana" |
+| Barra (reparto) | "{a} y {b} pasan al nicho nuevo: ya son pareja" · "{a} pasa al corro: ya no es un niño" · "{a} duerme junto al fuego mientras sana" |
+| ¿Por qué? (causa, ≤ 120) | "{a} durmió en la piedra 2 de las últimas 3 noches." · "Anoche 3 durmieron en la piedra y no queda lugar libre." · "{a} y {b} duermen entre todos desde que se juntaron." · "Con {a}, la familia de {b} ya no cabe en su nicho." · "Sin tallos de sobra: el fuego va primero." |
+| ¿Por qué aquí? (etiquetas) | "Cerca del calor" · "Dentro de la luz" · "Fuera del paso" · "Lejos de la cantera" · "Roca seca" · "Junto a su familia" · "Cerca de la piedra" |
+| Tarjeta | "Rincón de {a} · lo cavó {b} el año {n}" · "Aquí dormía {a}. Queda vacío unos días más." · "Lo cavado no se tapa: el hueco queda libre." · "Aquí no hacen obras solas · lo marcaste el año {n}" |
+| Pendiente | "No hay dónde hacer rincones: lo cercano está prohibido o es paso." |
+| Ficha, "Su lugar" | "Duerme en su rincón, junto al fuego" · "Duerme en el corro del fuego" · "Duerme en el nicho de {b}, con {c} y sus dos hijos" · "Duerme con su madre" · "No tiene lugar: duerme en la piedra" |
+| Ánimo (≤ 40) | Ya existen "Durmió en una buena cama" (+3) y "Durmió sobre la piedra pelada" (−4). Nuevos: "Durmió en el corro, entre todos" (+1) · "Le dieron el rincón que pidió" (+4, un día y medio) · "Le negaron el rincón que pidió" (−2) |
+| Carta de propuesta | Título (31): "Bruni pide un rincón de tallado". Texto: "Bruni quiere tallar en un rincón suyo junto a la hoguera, con las lascas a mano. Lo cava en 2 días y no cuesta comida." Causa: "Bruni camina 40 casillas por piedra para cada herramienta." Botones: Sí · Mover · No. Pie: "¿Cuánto hacen solos? Lo básico solos ▸" |
+| Momento: primera obra sola | "La colonia decidió sola su primera obra: un rincón para {a}." + Ver |
+| Momento: primera noche propia | "{a} durmió en su propio rincón, el primero de la colonia." + Ver |
+| Pistas | `pista_fantasma` (momento: primer fantasma): "Lo punteado lo harán tus enanos mañana. Tócalo para ver por qué; si no te gusta, Quitar." · `pista_no_aqui` (momento: primer Quitar): "¿No quieres obras solas en un lugar? Con ⊘ No aquí lo pintas, como al excavar." |
+| Crónica: primera obra sola (≤ 100) | "Sin que nadie lo mandara, {a} cavó el primer rincón para dormir." · "Nadie dio la orden: {a} vio a {b} dormir en la piedra y le cavó un rincón." · "La colonia empezó a hacerse sus lugares: el primero lo cavó {a}." |
+| Crónica: primer lugar propio | "{a} durmió por primera vez en un rincón suyo, el primero de la colonia." · "Esa noche {a} no durmió en la piedra: tenía rincón propio, el primero de todos." · "{a} estrenó el primer rincón de la colonia." |
+| Crónica: familia | "{a} y {b} estrenaron un nicho para los dos." · "{a} y {b} ya no duermen entre todos: tienen su nicho." · "{a} dejó el rincón de su madre y durmió por primera vez en el corro." |
+| Crónica: sugerencia aceptada | "{a} armó su rincón de tallado junto a la hoguera, como había pedido." · "A {a} le dieron el rincón de tallado que pedía." |
+| Biografía | "Dormía en el rincón que cavó {b}." · "Dormía en el nicho que cavó su padre." · "Pidió un rincón para tallar y se lo dieron." · "Pidió un rincón para tallar y se lo negaron." |
+| Tradición (mito) | "La primera cama fue una hierba amarga que los bichos no querían; quien durmió en ella soñó con la roca." |
+
+Las frases de "primera vez" se usan una sola vez por partida (como los hitos). Ninguna dice algo que la simulación no hizo: si el rincón lo cavó otro que el que lo usa, va la forma con {b}.
+
+#### Encargo de dibujos
+
+Todo en `src/art/`, de 12 × 12 como el resto, visible en `art.html` y con su prueba en gris y con daltonismo (`docs/experiencia/visual.md`).
+
+| Sprite | Familia | Silueta y color, en palabras | Variantes | Tramo |
+| --- | --- | --- | --- | --- |
+| Jergón | Objeto de casilla | Óvalo bajo y ancho en los 7 px de abajo, color paja con trazos más claros (los tallos) y borde oscuro; horizontal, para no confundirse con el huerto (hileras) ni con la hoguera (vertical). En gris se separa del suelo por el borde | Fresco; aplastado (más plano y pardo, después) | 1 |
+| Jergón de pareja | Objeto de casilla | Dos medias piezas que se unen (izquierda y derecha) en un solo jergón ancho | — | 1 |
+| Jergón chico | Objeto de casilla | Medio jergón pegado al de la madre | — | 1 |
+| Jergón enrollado | Objeto de casilla | Cilindro atado con una cuerda, en una esquina: "aquí dormía" | — | 1 |
+| Enano acurrucado en la piedra | Lo que llevan (pose) | De lado, rodillas al pecho, sin almohada ni manta, la túnica tapando; un tono más oscuro que la pose en jergón. Debe distinguirse a simple vista de **dormir en jergón** (manta y almohada) y de **muerto** (brazos abiertos, gris) | — | 1 |
+| Fantasma | Regla de dibujo | Puntos color hueso de 1 px de arte cada 2, por el borde del molde; la obra dentro al 40 %; sobre roca, la sombra del hueco | — | 1 |
+| Ícono "obra sola" | Ícono 9 × 9 | Un jergón chico visto de lado con una chispa encima; vacío, medio o lleno según el ajuste | 3 | 1 |
+| Ícono "No aquí" | Ícono 9 × 9 | Círculo tachado | — | 1 |
+| Rayado "No aquí" | Marca de casilla | Rayas cruzadas finas en ocre apagado, al 35 %; más fuertes con la herramienta elegida | 2 intensidades | 1 |
+| Rincón de tallado | Objeto de casilla | Piedra plana de yunque con 3 o 4 lascas claras alrededor y un percutor redondo | 2 | 1 |
+| Ícono "rincón de tallado" | Ícono 9 × 9 | Lasca y percutor | — | 1 |
+| Sonidos (`src/audio/`) | — | Crujido suave de tallos al tender un jergón; para la primera noche propia, un soplo bajo, sin fanfarria | — | 1 |
+| Enano en vela | Pose | Sentado de espaldas junto a la hoguera, de noche | — | Después |
+| Cortina | Objeto de casilla | Tela colgada en la abertura del nicho | — | Después |
+
+#### Lo que todavía no se ve de la 6a (lista para el cierre)
+
+Al escribir estas fichas no hay código de la 6a en el repositorio, así que todo está **pendiente**. Al cerrar, el agente de vista marca cada fila con una captura (de noche en el día 1 y en el día 10 de una partida sin órdenes, y con el fantasma a la vista). Una fila de tramo 1 sin hacer y sin justificación en `docs/decisiones.md` es P0 (cimiento 19).
+
+| Id | Qué tiene que verse | Tramo | Cómo se comprueba | Estado |
+| --- | --- | --- | --- | --- |
+| V6A-01 | Jergones en el mapa, bajo los que duermen | 1 | Captura de noche, día 10 | Pendiente |
+| V6A-02 | Pose acurrucada en la piedra distinta de la pose en jergón | 1 | Capturas de noche, día 1 y día 10, lado a lado | Pendiente |
+| V6A-03 | Corro del fuego: jergones comunes en la luz, ninguno pegado a la hoguera | 1 | Captura junto a la hoguera | Pendiente |
+| V6A-04 | Rincón y nicho cavados con su jergón; la tarjeta de casilla dice de quién, quién lo cavó y por qué ahí | 1 | Captura de la tarjeta | Pendiente |
+| V6A-05 | "Su lugar" en la ficha, que lleva la cámara al jergón | 1 | Captura de la ficha | Pendiente |
+| V6A-06 | Fantasma de puntos un día antes, con línea en la barra y contador | 1 | Captura al atardecer | Pendiente |
+| V6A-07 | Tarjeta del fantasma con ¿Por qué? y ¿Por qué aquí? verdaderos, y Quitar y No aquí de 44 px | 1 | Captura en 384 px; la prueba vuelve a evaluar la causa | Pendiente |
+| V6A-08 | "No aquí" visible (rayado) y "Permitir" en la tarjeta de casilla | 1 | Captura | Pendiente |
+| V6A-09 | Aviso cuando no hay dónde construir, con causa | 1 | Partida armada con todo prohibido | Pendiente |
+| V6A-10 | Momento de la primera obra sola (tira, Ver, pista) | 1 | Captura del día del primer fantasma | Pendiente |
+| V6A-11 | Momento de la primera noche propia, con brillo de un día | 1 | Captura del alba siguiente | Pendiente |
+| V6A-12 | Hechos en la crónica: primera obra sola, primer lugar propio, pareja que estrena nicho | 1 | Lector de la crónica tras 30 días | Pendiente (si el tipo "Obra" no está, va con `Otro` y se registra) |
+| V6A-13 | Carta del rincón de tallado con su fantasma y Sí / Mover / No; tras el Sí, el rincón en el mapa y quien lo pidió tallando allí | 1 | Capturas de la carta y del rincón | Pendiente |
+| V6A-14 | Ajuste de tres niveles en el menú y al pie de la primera carta, y el ícono de la barra que lo muestra | 1 | Captura | Pendiente |
+| V6A-15 | La mudanza con motivo, en la barra | 1 | Partida con una unión | Pendiente |
+| V6A-16 | "Aquí dormía": jergón enrollado y rincón vacío unos días | 1 | Partida con una muerte | Pendiente |
+| V6A-17 | Pensamiento "Durmió en el corro, entre todos" en el panel de ánimo | 1 | Captura del ánimo | Pendiente |
+| V6A-18 | Jergón aplastado que se rehace; jergón quemado | Después | — | Deuda |
+| V6A-19 | Lente de cuartos; función "revuelta" con su motivo | Después (tramo 2) | — | Deuda |
+| V6A-20 | Nombre en la lengua del primer rincón; Mover y Así no; deseos en Pendientes | Después (tramo 2) | — | Deuda |
+| V6A-21 | La vela de medianoche; hierba olorosa contra bichos; cortina; mito de la primera cama en la tradición | Después (tramo 2 o 6e) | — | Deuda |
+
 ## Descubrimientos que se ven
 
 Pedido de David (18 de diciembre de 2026), en sus palabras: *"Me interesa también que dentro del juego, por ejemplo, cosas que se vayan mejorando, obviamente quizá no vamos a poder abarcar todo, pero que siempre hayan agentes de diseño, que si por ejemplo se descubre algo nuevo, en la UI se pueda ver algo de eso. Por ejemplo, que se descubre que se puede mover cosas con... Se descubre la rueda, por ejemplo. Que eso implique que de repente no se vayan carruajes, donde se vayan moviendo cosas. Y eso introduce mecánicas nuevas [...] que cada punto tenga una historia súper, súper profunda. Y que además, en la medida de lo posible, que siempre ojalá se vaya colocando cosas nuevas en la UI, en la vista, sobre lo nuevo que se está haciendo. Por ejemplo, si es que se elimina la hoguera y se empiezan a hacer cocinas a leña [...]"*. Decisión completa en `docs/decisiones.md` ("Descubrimientos que se ven", 2026-12-18) y cimiento 19.
@@ -961,6 +1113,8 @@ Los 27 descubrimientos de `src/content/saber.ts` (26 de la fase 5 más el "Arpó
 
 **Vapor** (Era del Vapor; fase 11). Se ve la **máquina de bombeo** junto al pozo de la mina (un balancín que sube y baja), humo negro, vagonetas sobre vías tiradas por cable. Mecánica: sacar agua del acuífero para minar hondo (como la máquina de Newcomen), carbón, **presión con aviso** y la válvula como saber (la caldera sin válvula revienta con causa). Reemplaza a la noria de tiro y a los animales de mina; si se olvida, las máquinas quedan oxidándose como monumentos, y los viejos las llaman "la bestia que respira".
 
+Las fichas completas de estas eras, con sus descubrimientos como datos, crisis de transición, sucesos raros y quién decide qué, están en "Eras futuras: fichas listas para programar".
+
 ### El arte: familias de sprites nuevas
 
 Todo sigue la guía de `docs/experiencia/visual.md` (pixel art de 12 × 12 generado por código, silueta propia por cosa, el color solo refuerza). Hacen falta seis familias:
@@ -1008,6 +1162,493 @@ Cada ficha de descubrimiento dice qué sprites de qué familia pide; el agente d
 3. **Dos descubrimientos que pasan de número a mecánica:** **Brasa dormida** (la hoguera duerme de noche: luz o leña) y **Muescas de cuenta** (el almacén pasa de palabras a números). Tocan `stoneage.ts` y la pantalla del almacén, nada más.
 4. **La escena de primera vez y el Libro de inventos** en el panel Saber, leyendo los hechos de la crónica que ya existen.
 
+## Eras futuras: fichas listas para programar
+
+Encargo del coordinador (18 de diciembre de 2026): diseñar, antes del código de las fases 10 y 11, las eras que siguen al Asentamiento con sus descubrimientos como datos y la ficha del cimiento 19 para cada uno: la Era del Bronce con la rueda y el transporte, los molinos de agua y de viento (sobre "Agua, viento y energía"), el metal (minería, fundición, herrería y aleaciones) y, más breve, la escritura, la imprenta y el vapor. Decisión completa en `docs/decisiones.md` ("Eras futuras", 2026-12-18). Esta sección amplía "Ejemplos de eras posteriores" de "Descubrimientos que se ven" sin cambiar lo que allí se decidió: la rueda y el carro, los molinos, la escritura, el metal, la imprenta y el vapor siguen siendo como dicen esos ejemplos, y aquí se vuelven datos, crisis y sucesos.
+
+### La idea en una frase
+
+Cada era futura es **un cambio en cómo se mueve, se calienta y se recuerda la colonia**, y cada uno se ve: en el Bronce la carga empieza a **rodar**, el fuego aprende a **fundir** y la palabra queda **tallada**; en el Hierro el **río trabaja** (rueda, molino, martillo) y el metal se vuelve de todos; en los Gremios **el viento muele**, el horno crece hasta comerse el bosque y los carros corren por **vías**; con la imprenta **el saber deja de necesitar maestro**; con el vapor **el fuego saca el agua** de la mina. Ningún paso es un porcentaje: cada uno pone algo en el mapa, cambia quién hace qué y deja una historia con nombre.
+
+### Qué funciona y qué frustra en otros juegos
+
+| Juego | Cómo lo hace (leído en sus wikis) | Qué funciona | Qué frustra |
+| --- | --- | --- | --- |
+| Dwarf Fortress: metal | El fundidor convierte mena en barras con combustible; el combustible es carbón de leña (horno de leña, un tronco da una barra) o coque de hulla, y el juego los llama igual ("fuel", "coal", "refined coal"); el bronce es cobre + estaño (o casiterita + mena de cobre); el acero pide hierro, arrabio, fundente (caliza, dolomía, mármol…) y combustible en dos pasos; las menas de hierro y los fundentes salen casi solo en capas sedimentarias, así que sin ellas el acero depende del comercio o de fundir lo que traen los invasores; la forja de magma no gasta combustible | El lugar decide qué metal se puede hacer; la cadena tiene pasos que se ven (mena, barra, objeto); fundir lo ajeno es una salida | Tres nombres para lo mismo (combustible, carbón, carbón refinado) confunden; descubrir tarde que el lugar no sirve para el acero; las órdenes de trabajo en menús |
+| Dwarf Fortress: transporte | La carretilla lleva una pieza pesada sin que el peso frene a quien la empuja, sube escaleras, pero solo se usa para piezas de 75 Γ o más y solo hacia el montón que la tiene asignada; el carro de mina lleva cinco veces más, pero pide vía, paradas y rutas con condiciones, y atropella a quien se cruza | El transporte se ve y tiene accidentes con causa | Reglas escondidas (por qué esta carretilla no se usa); rutas y condiciones en menús: "una fase de planificación compleja" según su propia wiki |
+| Dwarf Fortress: molinos | Rueda de agua de 3 casillas sobre agua que "corre" con 4/7 de hondo; molino de viento de 40, 20 o 0 de fuerza según la latitud, solo al aire libre y no sobre hielo; la muela pide 10 de fuerza; la muela de mano la mueve el enano; si se corta la fuerza, el trabajo de la muela se pierde y hay que volver a pedirlo; existe una "máquina de movimiento perpetuo" con una bomba que alimenta su propia rueda | Cada fuente depende del lugar; la muela de mano sigue sirviendo | "Corre" no es intuitivo; un mapa sin viento no tiene molinos nunca y nadie lo dice antes; perder el trabajo al cortarse la fuerza; el truco del movimiento perpetuo |
+| Dwarf Fortress: escritura | Bibliotecas con eruditos que meditan y discuten temas; un contador invisible cada medio año da puntos; la investigación tarda décadas y su propia wiki dice que hoy tiene poco efecto en el juego; los libros se copian, se roban y es difícil saber cuáles se tienen | El saber vive en personas y en libros que se pueden robar | Décadas para algo que casi no cambia nada; todo es invisible |
+| RimWorld | Investigación en una mesa, un proyecto a la vez, por puntos; una tribu paga 1,5 veces lo medieval y 2 veces lo industrial; herrería a leña o eléctrica (lo mismo, con otro combustible); los componentes son el cuello de botella de todo lo eléctrico y los aparatos se descomponen y piden un componente para volver a andar; molino de viento proporcional al viento con una franja libre de 7 × 18 (cada obstáculo quita 20 %); rueda de agua de 1100 W constante que se para si el río se hiela; los libros (novelas, manuales, planos) se leen por gusto y algunos suman investigación | La tecnología es un mueble que se construye; el lugar decide la energía; el costo extra de la tribu dice que saltar etapas cuesta | "Un colono parado frente a una mesa"; la mayoría de los proyectos son números; las descomposiciones al azar; la investigación no la tiene nadie (no se pierde si muere el investigador) |
+| Civilization VII, Humankind | Edades con crisis y legados; la ciudad cambia de aspecto por edad | La transición como etapa con crisis (ya la usamos desde la fase 5) | El aspecto lo da la etiqueta de la edad, no lo que se sabe |
+| Manor Lords, The Settlers | Animales de tiro que arrastran la obra; cada mercancía se ve viajar | El tiro limita y se ve | Atascos que cuesta leer en grande |
+
+**Lo que tomamos:** de Dwarf Fortress, que el lugar mande (sin estaño, sin hierro sedimentario o sin viento, cambia el camino), los pasos visibles de la cadena del metal, la carretilla que sube por donde el carro no y los accidentes con causa; de RimWorld, que cada saber sea un mueble con reglas, que el lugar elija la energía y que saltar etapas cueste; de las dos, la muela de mano que sigue sirviendo. **Lo que evitamos:** los nombres que se pisan (aquí "carbón" es la hulla de la roca y "leña dormida" el de la carbonera, y la tarjeta lo dice), descubrir tarde que el lugar no sirve (la tarjeta de elegir lugar ya muestra menas y viento: aquí además dice qué eras aprieta), las reglas escondidas de uso (cada carro, carretilla y muela dice por qué se usa o no), las rutas en menús (se traza con el dedo), perder trabajo al cortarse la fuerza (la red va más lenta, no se corta), el movimiento perpetuo (la rueda pide cuenca con corriente, no agua que ella misma sube), la investigación invisible que tarda décadas y la descomposición al azar.
+
+**La historia real da la profundidad** (Wikipedia, leída con curl; fuentes al final). El torno de alfarero (4500–3300 a. C.) es anterior a las primeras ruedas macizas de disco con agujero para el eje; la rueda más vieja con eje, de los pantanos de Liubliana, es de hacia 3130 a. C.; la de rayos aparece con la cultura Sintashta hacia 2000 a. C. y trae el carro de guerra; un carro de dos ruedas pide cerca de un 40 % menos de tiro que uno de cuatro con el mismo peso. En la ciénaga de Somerset se tendió en 3807 a. C. un camino de tablones (el Sweet Track) para cruzar el barro. El cobre de Timna se mina desde el V milenio a. C. y la arena se vuelve verde y azul cerca de las minas; la mina de Great Orme dio cobre para unas 2000 toneladas de bronce. El primer bronce fue de **cobre con arsénico** (meseta iraní, V milenio a. C.): la mena ya lo trae, el metal sale más duro y se funde mejor, y quien lo funde respira humo venenoso. El bronce de estaño ató a pueblos lejanos: el barco de Uluburun (siglo XIV a. C.) llevaba unas 20 toneladas, sobre todo lingotes de cobre y de estaño "con orejas". Hacia 1200 a. C. el **colapso de la Edad del Bronce** derrumbó palacios y rutas (sequías, terremotos, invasiones, rutas cortadas) y después el hierro, que no necesita estaño, se extendió. Para picar roca dura se usó **fuego contra la roca** desde la Edad del Cobre: calentar la pared y enfriarla para que se raje. El **carbón de leña** se hace en una pila tapada con tierra que el carbonero cuida días o semanas: por el **color del humo** sabe cómo va (blanco y denso, todavía verde; azulado y casi transparente, listo); fue una de las grandes causas de la tala de Europa central, y la respuesta fue el **monte de rebrote**, que se corta por turnos. El **horno bajo** de hierro no funde el metal: da una "esponja" de hierro y escoria que hay que martillar; el aire entra por toberas con fuelles; en el Levante hubo fuelles de olla con un cuero atado. El **martinete** movido por agua aparece en China hacia el siglo I. La rueda de agua y los engranajes son griegos (Filón de Bizancio, siglo III a. C.); en **Barbegal** (Arlés, siglos II y III) 16 ruedas en dos filas molían unas 4,5 toneladas de harina al día, pan para unas 10 000 personas. El primer **molino de viento** (Persia, siglos VII a IX) tenía aspas horizontales y se hizo para **subir agua** antes que para moler; el de poste europeo (siglo XII) se volcaba con viento fuerte hasta que se enterró su pie en un montículo. Una **nube de harina** voló el molino Washburn A de Minneapolis en 1878 (18 muertos). En la mina de **Falun** la montaña rugió todo el verano de 1687 y se hundió la noche de San Juan, cuando nadie trabajaba; en 1719 se encontró allí el cuerpo intacto de un minero muerto 42 años antes, conservado por el agua de vitriolo, y lo reconoció su antigua novia. Los mineros alemanes de 1556 llamaban "perros" a sus carros sobre tablones por el ruido. La **escritura** cuneiforme nace de fichas de barro para contar ganado y mercancías (desde el IX milenio a. C.; tablillas en Uruk a fines del IV); las tablillas sin cocer se mojaban y se reciclaban, y muchas llegaron a nosotros porque **un incendio las coció**. "Runa" viene de una palabra germánica que quiere decir "secreto, misterio". Bi Sheng, un artesano sin estudios, hizo tipos móviles de barro cocido hacia 1040; Gutenberg (hacia 1440) juntó la prensa de tornillo del vino y el aceite, los tipos sueltos de una aleación de plomo, estaño y antimonio, el códice y el papel. La primera máquina de vapor útil (Newcomen, 1712) servía para **sacar agua de las minas**; la "amiga del minero" de Savery (1698) prometió más de lo que dio; las calderas reventaban por válvula trabada, poca agua, óxido o un fogonero mal enseñado.
+
+### Reglas comunes de las eras futuras
+
+1. **Datos, no código.** Cada descubrimiento es una `DescubrimientoDef` (`src/content/saber.ts`) con los campos de siempre (`requires`, `when`, `skill`, `minLevel`, `cost`, `unlocks`, `why`, `key`, `rare`) y su `seVe`. Se agregan **al final** de la lista (los ids se guardan en partidas) y `ERAS` (`src/core/saber/api.ts`) crece al final: `"hierro_reinos"`, `"gremios"`, `"polvora_imprenta"`, `"vapor"`. Las condiciones de `when` usan la gramática del motor de eventos; las métricas que hoy no existen van marcadas con † y las agrega la fase que implementa el descubrimiento.
+2. **Campos nuevos propuestos** (los agrega la fase 10, todos opcionales):
+   - `ensena`: cómo pasa de una persona a otra. **"comun"** (lo aprende todo el clan, como hoy); **"oficio"** (de maestro a aprendiz, que es la enseñanza de hoy); **"taller"** (se aprende **ayudando**: quien trabaja tres veces junto a un portador en su obra lo aprende, sin asignar maestro: así se aprende a cuidar la carbonera o a fundir); **"secreto"** (desde los Gremios: solo enseña a quien es del gremio, salvo que el jugador lo abra en la carta del gremio).
+   - `escrito`: si se puede guardar en una **tablilla** (desde las runas) o un **libro** (desde la imprenta). Un saber escrito cuyo último portador muere no queda "olvidado" sino **dormido** mientras exista su tablilla: cualquiera que sepa leer runas lo recupera a un cuarto del costo (hoy recordar cuesta la mitad). La tablilla se moja, se quema o se roba, y eso se ve.
+   - `sirve`: la condición para que el saber **sirva** (no para saberlo). Si falta, el saber está y la tarjeta dice "no sirve todavía" con la causa (la rueda sin animal de tiro, el bronce sin estaño, el molino de aspas sin viento en el lugar). Es la regla 7e de "Descubrimientos que se ven" vuelta dato.
+   - `concepto`: la idea con la que la lengua de la colonia lo nombra (un compuesto, como ya arma `idioma/`): "tronco que camina" para la rueda, "leña dormida" para el carbón, "cobre casado" para el bronce. De ahí sale el nombre propio del saber y del primer objeto, con su traducción.
+   - `primeraVez`: el texto de la tira del momento (con `{n}` = quien la usa), como mucho 60 caracteres.
+3. **Chispa con quién.** El `skill` y el `minLevel` dicen qué oficio tiene la idea; además cada ficha dice qué **rasgo** la hace más probable (curioso, terco, imaginativo, paciente) y qué **exposición** la adelanta (ver algo, trabajar en un lugar, comerciar con quien ya lo sabe, estudiar una ruina o un objeto roto). La exposición es un contador barato que la línea de indagación ya puede leer (`candidates`).
+4. **Lo básico lo hacen solos; lo trascendental lo decides tú; los enanos sugieren con cartas** (cimiento 13). Cada era trae su tabla de quién decide qué. Las cartas de sugerencia siguen la forma de la 6a: dicen quién lo pide, por qué (una necesidad medida) y dónde, con Aceptar, Mover o Rechazar. Lo que cambia por era es la **escala**: en el Bronce todavía se decide por obra; desde el Hierro se decide por **trazo y zona** (camino, vía, bosque de tala, barrio de talleres) y la colonia llena lo trazado.
+5. **El momento** sale la primera vez que el saber se **usa**, como mucho uno por día (regla 8 de "Descubrimientos que se ven"); lo demás espera en Novedades. Lo que solo mejora algo que ya se ve no tiene momento.
+6. **Lo que reemplaza queda.** La narria sigue en la nieve, la muela de mano en las casas pobres, la piedra pulida en las herramientas de quien no tiene metal, la tablilla en el archivo cuando llega el libro. Cada ficha dice qué queda y quién lo extraña.
+7. **Costo por era**, con la escala de siempre (500 N0 + 10 000 N1): lo nuevo de cada era suma **menos de 0,02 ms por tick de media** y **menos de 0,1 ms por cuadro**, medido en `bench.html` con un mapa de esa era. Las cuadrillas N1 no empujan carros ni cuidan carboneras: su rendimiento usa lo que **existe y se ve** en su barrio (cuántos carros, si hay molino, si hay herrero), como un multiplicador que es consecuencia de algo visible (regla 2 de "Descubrimientos que se ven").
+
+### Era 3 · Bronce y Runas: la carga rueda, el fuego funde, la palabra queda
+
+**Qué la abre.** Salir del Asentamiento pide sostener los cinco medidores sobre 75 (ya en `src/content/eras.ts`). Propuesta para la fase 10: el conocimiento del Asentamiento pasa a pesar las claves como en la Piedra Viva, **una parte de la era que viene**: `claves: { piedra_viva: 20, asentamiento: 50, bronce_runas: 30 }`, y las claves del Bronce que cuentan son **Piedra que sangra**, **Tronco que camina**, **Muesca que habla** y **Leña dormida** (con 30 % de peso y umbral 75 hacen falta al menos dos de las cuatro). El medidor de energía cuenta la leña dormida como combustible doble (calienta más). `salida: true` en el Asentamiento cuando entre la fase 10.
+
+**Descubrimientos como datos**
+
+| # | id | Nombre | Dominio | Requiere | Condición (`when`) | Quién (oficio, nivel, rasgo; exposición) | Costo | Claves (`unlocks`) | Se enseña | Clave de era |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| B1 | `torno` | Disco que gira (torno de alfarero) | materiales | `barro` | `vasijas>=20` † | artesanía 4, paciente; hacer vasijas | 24 | `torno` | oficio | no |
+| B2 | `rueda` | Tronco que camina (rueda y eje) | transporte | `narria` o `torno` | — (`sirve`: animal de tiro y suelo allanado o duro) | construcción 4 o artesanía 4, curioso; ver rodar un tronco bajo la narria, el torno | 30 | `carro` | oficio (carretero) | sí |
+| B3 | `allanar` | Piso de carro (camino allanado y rampa) | construcción | `rueda` | `carros>=1` † | construcción 5, terco; carros atascados | 26 | `camino_carro`, `rampa_carro`, `tablones` | taller | no |
+| B4 | `carbon_lena` | Leña dormida (carbonera) | energía | `brasa_dormida`, `galeria` | `combustible>=20` | cocina 4 o construcción 4, paciente; hogueras dormidas con brasa al alba | 28 | `carbonera` | taller | sí |
+| B5 | `fuego_roca` | Fuego contra la roca | construcción | `fuego`, `galeria` | `profundidad_max>=6` | minería 5, terco; picar granito o diorita | 24 | `fuego_roca` | taller | no |
+| B6 | `cobre_frio` | Cobre a golpes (cobre martillado en frío) | materiales | `piedra_pulida` | `mena_cobre_vista>=1` † | artesanía 3, curioso; picar una casilla de cobre | 20 | `cobre_frio` | oficio | no |
+| B7 | `fuelle` | Odre que sopla (fuelle de piel) | energía | `corral`, `horno` | — | cocina 5 o artesanía 5; avivar el horno | 22 | `fuelle` | taller | no |
+| B8 | `fundicion` | Piedra que sangra (fundir cobre) | materiales | `cobre_frio`, `fuelle`, `carbon_lena` | `mena_cobre_vista>=3` † | artesanía 6, curioso; una mena verde que cayó al horno | 36 | `fundicion`, `cobre` | taller | sí |
+| B9 | `cobre_ajo` | Cobre que huele a ajo (bronce de arsénico) | materiales | `fundicion` | `veta_gris>=1` † | artesanía 6, imprudente; fundir la veta gris | 28 | `bronce_gris` | oficio | no (raro) |
+| B10 | `bronce` | Cobre casado (bronce de estaño) | materiales | `fundicion` | (`sirve`: estaño del mapa o de una caravana) | artesanía 8, paciente; ver estaño en un lingote de caravana o en la roca | 40 | `bronce`, `colada` | oficio | no |
+| B11 | `runas` | Muesca que habla (runas) | instituciones | `muescas` | `poblacion>=50` | social 6 o artesanía 6, imaginativo; tallar marcas de dueño en vasijas | 34 | `runas`, `piedra_runica` | oficio (escuela de runas, carta) | sí |
+| B12 | `tablillas` | Barro que recuerda (tablillas y archivo) | instituciones | `runas`, `barro` | `especialistas>=10` † | social 6, ordenado; contar el almacén | 30 | `archivo`, `escrito` | oficio | no |
+| B13 | `cigonal` | Cigoñal | energía | `pozo` (6b) | `huertos>=6` | agricultura 5; regar a mano desde el pozo | 22 | `cigonal` | taller | no |
+| B14 | `rayos` | Rueda de rayos | transporte | `rueda`, `bronce` | `carros>=4` † | construcción 7, curioso; rueda maciza rajada | 36 | `carro_ligero` | oficio (carretero) | no |
+
+Se pierden todos igual (regla 6 de "Descubrimientos que se ven"): muere el último portador y lo hecho queda; lo que se olvida es hacer y reparar. Lo propio de cada uno va en su ficha.
+
+**Fichas**
+
+**B1 · Disco que gira** (`torno`)
+- *Vista:* el **torno** junto al rincón del barro (objeto de casilla, disco que gira en 2 cuadros) y la alfarera sentada con las manos en el barro (pose de tornear); las vasijas de la despensa pasan a verse **iguales en fila**, con la decoración de la cultura.
+- *Mecánica:* las vasijas salen el doble de rápido y parejas; nace el oficio de alfarero, que deja de recolectar; vasijas de sobra se vuelven **bien de caravana** (7b). Abre la ruta del barro hacia la rueda.
+- *Reemplaza:* la vasija a mano queda para lo ritual (urnas, ofrendas: se ven distintas). Si se olvida, el torno queda quieto con barro seco encima.
+- *Historia:* crónica "El año en que el barro empezó a girar"; mito "el torno es una rueda que no quiso irse"; concepto "disco que gira"; gancho: el niño que pone el torno de costado (chispa de la rueda).
+- *Momento:* "{n} hace girar el primer torno" + Ver + golpeteo rítmico.
+- *Dibujos:* torno (objeto, 2 cuadros); pose de tornear; vasija torneada (variante de la vasija de la despensa).
+- *Costo:* un objeto de casilla quieto; la vasija torneada es la misma cuenta de vasijas con otro sprite.
+
+**B2 · Tronco que camina** (`rueda`). La ficha completa está en "Ejemplos de eras posteriores" (capacidad 1, 4 y 8; suelo; sin rutas en menús; tiro; desgaste; accidentes con aviso; carretero; economía). Se suma:
+- *Datos:* dos rutas como en la historia (narria o torno); `sirve` pide un animal de tiro adulto del corral (o dos enanos que empujan, a media carga) y suelo allanado o roca lisa. Sin eso es **juguete**: los niños empujan carritos de barro y la carta dice "Saben hacer ruedas, pero no hay animal que tire ni camino donde rueden".
+- *Decisión nueva:* **quién tira**. El jugador elige en la tarjeta del corral cuántos animales se usan para tirar (cansan y comen más, dan menos crías) y cuántos para carne: la primera pregunta de logística de la partida, con un toque.
+- *Concepto:* "tronco que camina". *Mito:* "la rueda la trajo el río" (ya escrito).
+- *Costo:* vehículos con el tope de "Descubrimientos que se ven" (uno cada 8 enanos, 64 por ciudad), sin camino propio: siguen al carretero.
+
+**B3 · Piso de carro** (`allanar`)
+- *Vista:* el **camino allanado** (variante de casilla, piedra apisonada con bordes) y las **rampas de carro** (rampa ancha con rodadas) donde hoy hay escaleras; en el barro, **tablones** tendidos (otra variante); las **rodadas** se marcan con el uso.
+- *Mecánica:* se traza con el dedo como la acequia; allanar cuesta trabajo por casilla y deja paso rápido a todos (no solo a los carros); un carro fuera del camino va a la mitad y gasta la rueda el doble. Las galerías de 2 de ancho dejan cruzarse; en las de 1, el carro espera y la tarjeta lo dice. **Los enanos sugieren**: cuando un tramo junta muchos atascos, sale la carta "Los carros se traban en la cuesta del pozo: ¿allanar 12 casillas?" con el trazo en fantasma.
+- *Reemplaza:* la senda pisada de la narria (6e) sigue donde no hay camino. Si se olvida, el camino queda pero se rompe con los años (baches que nadie tapa).
+- *Historia:* el primer camino tiene nombre ("el Camino de Orla", en la lengua); los tablones en el barro guardan su año ("la madera se cortó el año 9"), como el camino de la ciénaga de Somerset; gancho del carro sin cuña en la rampa.
+- *Momento:* "El primer carro rueda por el Camino de Orla" (al terminar el primer tramo con un carro encima).
+- *Dibujos:* camino allanado (autoconexión de 16), rampa de carro, tablones en el barro, bache; marca de "trazo imposible" en rojo (ya existe para la acequia).
+- *Costo:* variantes del atlas de casillas horneadas en los mosaicos; la cuenta de atascos es un contador por bloque que sube al esperar un carro (O(1)) y se mira una vez por día.
+
+**B4 · Leña dormida** (`carbon_lena`)
+- *Vista:* la **carbonera**: un montículo de tierra con humo saliendo por agujeros, en la superficie o en una caverna con tiro; el **carbonero** con la pala que abre y tapa agujeros (pose); el humo cambia de color: **blanco y espeso** (todavía verde), **gris**, **azulado y casi transparente** (listo); al abrirla, montones de **leña dormida** negros. En el bosque se ven los **tocones** de lo talado.
+- *Mecánica:* convierte leña en un combustible que calienta el doble (el único que sirve para fundir); una tanda tarda unos días y **hay que cuidarla**: si nadie la atiende (el carbonero se fue a comer, una tormenta) puede **arder entera** (se pierde la tanda, humo negro y un aviso) o **hundirse**. La tala para carbón **ralea el bosque** del mapa: la decisión es **qué bosque se tala** (zona "no tocar" con el dedo). El jugador lee el humo sin abrir nada: lo que el carbonero sabe, la pantalla lo muestra.
+- *Reemplaza:* la leña sigue para hogueras y horno. Si se olvida, las carboneras quedan como manchas negras en el suelo y la fundición se apaga.
+- *Historia:* el carbonero vive aparte (es un oficio solitario: los rasgos de soledad lo buscan); crónica "El bosque de {lugar} se volvió humo"; mito "la leña se duerme bajo la tierra y despierta más caliente"; gancho del bosque raleado (crisis de transición).
+- *Momento:* "{n} abre la primera carbonera: la leña salió negra y liviana".
+- *Dibujos:* carbonera en 3 estados de humo (objeto 2 × 2 con partículas de 3 colores), tocón (huella en el terreno), montón de leña dormida, pose de palear.
+- *Costo:* una carbonera es un objeto con un temporizador y un estado (cuidada o no) revisado una vez por hora; tope de 8 por ciudad. Los tocones son una variante de casilla.
+
+**B5 · Fuego contra la roca** (`fuego_roca`)
+- *Vista:* una **hoguera pegada a la pared** de la galería, la roca enrojecida y luego **rajada** (variante de casilla), vapor al echar agua.
+- *Mecánica:* en roca muy dura (granito, diorita, cuarcita) picar con fuego es más rápido que a pico, pero **llena de humo la región** (6b): sin chimenea hay tos y, más hondo, desmayos. La decisión es **por galería**: fuego (rápido, ahumado, gasta leña) o pico (lento, limpio). Con el bronce, el pico gana en roca media; el fuego queda para la más dura.
+- *Reemplaza:* nada; convive con el pico hasta la pólvora. Si se olvida, la roca dura vuelve a ser lenta.
+- *Historia:* crónica "Se abrió la galería del granito con fuego"; gancho: el aire muerto después del fuego en una galería cerrada (suceso de la Piedra Viva que se vuelve más probable).
+- *Momento:* "{n} echa agua a la roca caliente y la piedra se raja".
+- *Dibujos:* fuego de pared (reusa la hoguera con otro encuadre), roca rajada, vapor (partícula).
+- *Costo:* una orden de excavar con otra duración y una suma de humo por región; nada nuevo por tick.
+
+**B6 · Cobre a golpes** (`cobre_frio`)
+- *Vista:* **cuentas y punzones de cobre** en la mano y al cuello (lo que llevan: cuentas rojizas), la mena verde con **tierra verde** alrededor de la boca de la galería (como la arena verde de Timna).
+- *Mecánica:* el cobre de la veta se martilla en frío: punzones, anzuelos y adornos, no herramientas de trabajo (es blando). Los adornos son lo primero que **marca quién tiene** (semilla de clase de la fase 7) y dan buen ánimo a quien los lleva. La mena verde se vuelve visible en la lente de minería: el saber revela.
+- *Reemplaza:* las cuentas de hueso, que quedan para los niños.
+- *Historia:* el primer adorno de cobre tiene nombre y dueño; mito "el cobre es la sangre seca de la montaña"; gancho: un adorno perdido que aparece en una tumba.
+- *Momento:* "{n} lleva al cuello la primera cuenta de cobre".
+- *Dibujos:* cuentas al cuello (capa de 12 × 12 en la hoja del enano), punzón de cobre (mano), tierra verde (huella).
+- *Costo:* una capa en la hoja cacheada del enano; ningún costo por cuadro.
+
+**B7 · Odre que sopla** (`fuelle`)
+- *Vista:* un **fuelle de cuero sobre una olla** junto al horno, y alguien que lo pisa o lo aprieta con ritmo (pose de soplar); el fuego del horno pasa de naranja a **amarillo blanco** mientras sopla.
+- *Mecánica:* el fuelle es **trabajo**: el horno de fundir pide un soplador mientras funde (dos personas por tanda). Así fundir compite con otros trabajos y el oficio se ve. Más tarde la rueda del agua lo mueve sola (G2) y el soplador queda libre.
+- *Reemplaza:* soplar con la boca o con un tubo (los niños lo siguen haciendo en la hoguera).
+- *Historia:* sale de la piel del corral: si se olvida el corral, se acaban los cueros nuevos; mito del viento encerrado en un odre.
+- *Momento:* sin momento propio (es mejora del horno); su primera vez va dentro del momento de B8.
+- *Dibujos:* fuelle de olla (objeto 1 × 1, 2 cuadros), pose de pisar el fuelle.
+- *Costo:* un objeto de casilla y un trabajo más en el tablero.
+
+**B8 · Piedra que sangra** (`fundicion`)
+- *Vista:* el **horno de fundir** (más alto que el de pan, con tobera y fuelle), el **resplandor naranja** en la galería, la **colada** que corre roja al molde, la **escoria** amontonada afuera (huella que queda para siempre), y las herramientas que se tiñen de **cobre** (tinte de `src/art/materials.ts`).
+- *Mecánica:* mena de cobre + leña dormida + soplador = lingotes; los lingotes son el primer **bien que vale lejos** (caravanas). Las herramientas de cobre duran más que las de piedra pulida y se **refunden** cuando se gastan (nada se tira). La fundición **siempre entra con carta** (humo: la colonia propone dónde, lejos de los dormitorios y con tiro). Riesgos con causa: humo (6b), **quemaduras** de colada, el horno que se raja si se enfría de golpe.
+- *Reemplaza:* la piedra pulida queda para quien no tiene metal: **se ve quién lleva cobre** (fase 7). Si se olvida, el horno queda frío y las herramientas de cobre se gastan sin reponerse (la barra de desgaste lo avisa).
+- *Historia:* "el Primer Lingote" con nombre; quien la logró gana epíteto ("Hilda la de la Piedra que Sangra"); crónica "La montaña sangró cobre"; mito "el cobre estaba dormido en la piedra verde y el fuego lo despertó"; gancho: la escoria como señal en una ruina (los montones de escoria dicen que ahí se fundió).
+- *Momento:* "{n} ve correr el primer cobre de la colonia" + Ver + siseo + resplandor de un día.
+- *Dibujos:* horno de fundir (objeto 2 × 2, 3 cuadros de fuego), colada (partícula), montón de escoria (huella, 3 variantes), lingote en la despensa, tinte de cobre en todas las manos de herramienta.
+- *Costo:* un estado por horno (calor, tanda, soplador), revisado por tanda, no por tick; la luz reusa la de la hoguera con otro color; tope de 32 animados visibles.
+
+**B9 · Cobre que huele a ajo** (`cobre_ajo`, raro)
+- *Vista:* algunas vetas de cobre se ven **grises** en la lente de minería (marca por veta sacada de la semilla, sin material nuevo); al fundirlas, el humo sale **blanco** y la tarjeta dice "huele a ajo".
+- *Mecánica:* da un metal más duro que el cobre sin estaño (una salida para el lugar sin estaño), pero quien funde sin chimenea acumula **daño lento** (temblor de manos, piel manchada) que la ficha muestra y que acorta su vida. La decisión: fundir la veta gris con buen tiro, fundirla igual o dejarla. Abre el suceso "El estaño que no llegó" (ya escrito).
+- *Reemplaza:* nada; se deja de usar cuando llega el estaño o el hierro.
+- *Historia:* la causa de muerte entra en la biografía ("murió del humo blanco"); mito del herrero cojo que la tradición cuenta de un fundidor real; gancho por persona.
+- *Momento:* sin escena alegre: la primera tanda sale con una línea de advertencia "Humo blanco en la fundición: huele a ajo".
+- *Dibujos:* veta gris (variante de la mena), humo blanco (partícula), manos con temblor (pose sutil en el sprite).
+- *Costo:* un bit por veta y un contador por persona (exposición), revisado una vez por día.
+
+**B10 · Cobre casado** (`bronce`)
+- *Vista:* herramientas y objetos con **tinte de bronce** (dorado oscuro); **moldes** de piedra en el taller; la **colada en molde** (objeto que pasa de rojo a dorado en 2 días); lingotes de estaño llegando con la caravana (si viene de afuera).
+- *Mecánica:* el bronce pide **estaño**: del mapa (pocas vetas) o de una **caravana** (7b). Eso crea la primera **dependencia de afuera**: la ruta del estaño se ve en el mapa del mundo, puede cortarse (crecida, guerra, colapso) y el jugador decide cuánto guardar. Con molde, el mismo objeto sale igual muchas veces (herramientas en serie); el pico de bronce cava más rápido (se ve en la mano). Lo que se gasta se refunde.
+- *Reemplaza:* el cobre queda para adornos y ollas; la piedra pulida, para los pobres. Si se olvida, quedan herramientas de bronce que nadie sabe rehacer: la barra de desgaste baja en toda la colonia a la vez.
+- *Historia:* concepto "cobre casado" (la boda de dos metales: rito posible en la fase 7); crónica "Llegó el estaño y el cobre se casó"; gancho de la ruta del estaño ("El estaño que no llegó", "El año sin estaño").
+- *Momento:* "{n} rompe el molde: sale la primera hacha de bronce".
+- *Dibujos:* tinte de bronce, molde (objeto 1 × 1 con 2 estados), lingote de estaño (con "orejas", forma propia), mula o hozador de caravana con carga.
+- *Costo:* el estaño es un recurso más del almacén; la ruta es una caravana de la 7b (una cuenta por hora).
+
+**B11 · Muesca que habla** (`runas`)
+- *Vista:* **piedras rúnicas** (dueños, tumbas, caminos), los **nombres de las salas sobre la puerta** en el alfabeto de la lengua generada (la lengua ya existe en `idioma/`), el escriba con el punzón; la **crónica cambia de voz**: antes, relatos que se deforman; después, registro con fechas ("Desde aquí, lo escrito", ya decidido).
+- *Mecánica:* (1) **Escuela de runas** por carta: un maestro enseña a varios a la vez, pero esos no producen mientras aprenden (decisión de cuántos); (2) la **piedra rúnica** de un muerto lo hace recordado (el duelo baja y su nombre no se deforma en la tradición); (3) las **marcas de dueño** en vasijas y lingotes bajan los robos (fase 7); (4) los saberes con `escrito` pueden guardarse en tablilla (B12).
+- *Reemplaza:* las muescas siguen para contar rápido; la tradición oral sigue, pero lo escrito la corrige (y los mayores pueden ofenderse: crisis "Lo dicho y lo escrito").
+- *Historia:* el alfabeto lo inventa una persona y lleva su nombre en la crónica; concepto "muesca que habla"; la palabra para "runa" sale del concepto de **secreto**, como en las lenguas germánicas; mito "las runas las tallaron los espíritus de la roca y una niña las copió".
+- *Momento:* "{n} talla la primera piedra con runas: dice {nombre}".
+- *Dibujos:* piedra rúnica (objeto, 3 variantes), cartel de sala (capa sobre la puerta, texto generado en píxeles de 3 × 5), punzón (mano), pose de tallar sentado.
+- *Costo:* las piedras son objetos quietos; el texto de los carteles se arma una vez por sala y se hornea en el mosaico.
+
+**B12 · Barro que recuerda** (`tablillas`)
+- *Vista:* el **archivo**: estantes con tablillas de barro, un escriba que cuenta; las tablillas **crudas** (pardas) y **cocidas** (rojizas) se distinguen.
+- *Mecánica:* el **saber dormido**: un saber `escrito` cuya última persona muere queda en su tablilla y se recupera a un cuarto del costo por quien lea runas. Las tablillas crudas **se mojan** (una filtración del 6b las borra: aviso antes) y se reciclan; cocerlas cuesta leña y las hace durar. Un **incendio** en el archivo destruye lo cocido a medias… y cuece lo crudo (suceso raro "El fuego que guardó"). El archivo cuenta para el medidor de instituciones. Desde aquí el almacén guarda **cuentas escritas**: la ficha de la despensa muestra lo que entró y salió por estación.
+- *Reemplaza:* la memoria de los mayores, que sigue en la tradición. Si se olvida leer las runas, el archivo queda como **ruina que enseña**: estudiarlo recupera las runas.
+- *Historia:* el archivo tiene nombre; cada tablilla nombra a quien la escribió; crónica "Se escribió el saber de {x} antes de que muriera {y}".
+- *Momento:* "{n} guarda la primera tablilla en el archivo".
+- *Dibujos:* estante de tablillas (objeto, 4 grados de lleno), tablilla cruda y cocida (íconos), escriba con punzón (reusa B11).
+- *Costo:* una cuenta de tablillas por saber y archivo (bytes) y un bit "dormido" por descubrimiento en el bloque del saber.
+
+**B13 · Cigoñal** (`cigonal`). Ficha de agua en "Agua, viento y energía" (por era). Se suma: *Vista:* la pértiga con contrapeso de piedra que sube y baja junto al pozo (2 cuadros) y el regador que la tira. *Mecánica:* sube agua **un nivel** a la acequia con una persona (sin animal): huertos en terraza sobre el río. *Momento:* "{n} sube el primer balde con el cigoñal". *Costo:* un objeto animado solo en pantalla.
+
+**B14 · Rueda de rayos** (`rayos`)
+- *Vista:* el **carro ligero** de dos ruedas con rayos (otro sprite que el macizo), más rápido y con menos tiro; la rueda maciza rajada junto al taller del carretero (exposición).
+- *Mecánica:* el carro ligero va más rápido y pide un solo animal, pero **lleva menos** (6 cargas) y se rompe en el camino malo: la decisión es **qué carro para qué tramo** (macizo para la cantera, ligero para la caravana). Abre el carro de guerra en la fase 9.
+- *Reemplaza:* el carro macizo, que queda para la carga pesada.
+- *Historia:* crónica "El carro que corría como el viento"; gancho: carreras de carros en las fiestas (fase 7).
+- *Momento:* "{n} saca el primer carro de rayos".
+- *Dibujos:* carro ligero (vehículo, 2 cuadros de rueda), rueda rajada (objeto).
+- *Costo:* otro tipo de vehículo dentro del mismo tope.
+
+**Crisis de la transición** (del Asentamiento al Bronce; formato de `EVENTOS_ERAS`, `soloEncadenado`, una por etapa como hoy)
+
+| id | Etapa | Título | Nace de (estado real) | Opciones → bandera (efecto en medidores) |
+| --- | --- | --- | --- | --- |
+| `era3_bosque` | 1 | El bosque que se come el horno | Tocones / árboles del mapa > 40 %, carboneras activas | **Talar por turnos** → `era_turnos` (energía −6, estabilidad +6); **Talar donde haya** → `era_tala_libre` (energía +10, estabilidad −8, y el bosque se acaba); **Buscar hulla** → `era_hulla` (conocimiento +6, energía −4; adelanta "Hulla cocida" siglos antes como línea rara) |
+| `era3_estano` | 1 | El estaño que viene de lejos | Bronce sabido sin estaño en el mapa; una sola caravana trae estaño | **Guardar estaño** → `era_reserva` (energía −4, estabilidad +6); **Fundir la veta gris** → `era_gris` (energía +6, población −4 por el humo blanco); **Mandar una expedición** → `era_expedicion` (7b, instituciones +8, población −4) |
+| `era3_carreteros` | 2 | Los que arrastraban | Carros ≥ 3 y portadores de la narria sin oficio nuevo | **Que aprendan a llevar carros** → `era_carreteros` (instituciones +8, energía −4); **Que sigan con la narria en la nieve** → `era_narria` (estabilidad +6, instituciones −4); **Nada** → `era_sin_oficio` (estabilidad −10) |
+| `era3_humo` | 2 | Humo sobre los dormideros | Humo de la región de los dormitorios alto por la fundición | **Mudar la fundición** → `era_mudanza` (energía −8 unos días, población +6); **Cavar chimenea** → `era_chimenea` (instituciones +4); **Aguantar** → `era_humo` (población −8, estabilidad −6) |
+| `era3_escrito` | 3 | Lo dicho y lo escrito | Runas sabidas y un relato de la tradición que contradice una tablilla | **Que mande lo escrito** → `era_escrito` (instituciones +10, estabilidad −8); **Que mande la palabra de los mayores** → `era_palabra` (estabilidad +8, conocimiento −6); **Escribir los relatos** → `era_relatos` (conocimiento +6, instituciones +4, cuesta escribas) |
+| `era3_metal` | 3 | El metal tiene dueño | Herramientas de metal < enanos que trabajan | **Metal para el oficio** → `era_metal_oficio` (energía +6, estabilidad −4); **Metal para quien lo hizo** → `era_metal_dueno` (instituciones +8, estabilidad −10: semilla de clase); **Metal del clan, se presta** → `era_metal_comun` (estabilidad +6, instituciones −4) |
+
+**Sucesos raros propios** (piezas para la 6d; las muestras 9 "El estaño que no llegó" y 10 "La lluvia roja" ya están escritas)
+
+| Suceso (título propio) | Grado | Detonante y exposición | Señales antes | Desenlaces | De la vida real |
+| --- | --- | --- | --- | --- | --- |
+| La carbonera que se abrió | Poco común | Carbonera sin cuidar más de medio día; viento fuerte | Humo que pasa de blanco a negro; la tarjeta "nadie la cuida" | Arde la tanda; si hay bosque seco pegado, prende el borde del bosque; el carbonero, si vuelve a tiempo, la tapa y gana epíteto | Las pilas de carbón que se abren y arden |
+| El carro que bajó solo | Raro | Rampa de carro con pendiente y carro cargado sin cuña; niños en el camino | "Rampa sin cuña" en la tarjeta del camino | El carro se va cuesta abajo: se rompe, hiere a alguien o se para contra el muro; nace la regla de la cuña (o una ley en la 7) | Atropellos de carros en minas y cuestas |
+| La colada que saltó | Raro | Molde húmedo (cerca de agua o recién lavado) y colada | "Molde mojado" en el taller | El metal salpica: quemaduras al fundidor; si se aprende, "molde seco" pasa a ser parte del oficio | Las explosiones de vapor de agua en moldes |
+| El fuego que guardó | Rarísimo | Incendio cerca del archivo con tablillas crudas | Humo en la sala del archivo | Se pierde lo cocido roto, pero lo crudo queda **cocido**: el saber dormido vuelve más fuerte; la crónica lo cuenta como la desgracia que salvó la memoria | Las tablillas de Mesopotamia cocidas por incendios |
+| El lingote del río | Raro, hallazgo | Río con crecida y un clan del mundo que comerció metal (historia previa, fase 8) | — | Un lingote de forma extraña aparece en la vega: chispa del bronce (exposición) y un relato de "los que venían por el agua" | El cargamento de lingotes de Uluburun |
+| El agua verde | Raro, salud | Galería de cobre sobre una cuenca que se bebe (6b) | El agua del pozo se ve verdosa | Dolor de vientre en quienes beben; el sanador encuentra la causa; decidir cerrar el pozo o desviar la mina | Las aguas ácidas de las minas de cobre (como el río Tinto) |
+
+**Quién decide qué en el Bronce**
+
+| Solos | Carta (los enanos sugieren) | Tuya |
+| --- | --- | --- |
+| Reponer la carbonera cuando baja la leña dormida (solo en bosque permitido); reparar carros y ruedas; poner cuñas; cocer tablillas; refundir herramientas gastadas; llevar carros entre cantera, huertos y despensa | La fundición (siempre, por el humo); un tramo de camino allanado donde se traban los carros; la escuela de runas; la piedra rúnica de un muerto querido; una carbonera nueva en un bosque; el archivo | Qué bosque se tala y cuál no; comprar o guardar estaño; abrir la galería de la veta gris; a quién va el metal (crisis); cuántos animales tiran; el lugar del templo y la muralla |
+
+### Era 4 · Hierro y Reinos: el río trabaja y el metal se vuelve de todos
+
+**Qué la abre.** Salir del Bronce pide sostener los medidores sobre 80 (ya en `eras.ts`). Propuesta: `claves: { asentamiento: 20, bronce_runas: 50, hierro_reinos: 30 }`, con las claves del Hierro **Esponja de hierro**, **Golpe que limpia**, **Rueda del agua** y **Rueda sola**. Desde esta era el medidor de energía suma la **fuerza por enano** (redes de "Agua, viento y energía", regla 12). El salto tiene una puerta histórica: si la ruta del estaño se corta (crisis `era4_sin_estano`), el hierro deja de ser opción y pasa a ser **salida**.
+
+**Descubrimientos como datos**
+
+| # | id | Nombre | Dominio | Requiere | Condición | Quién; exposición | Costo | Claves | Se enseña | Clave de era |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| H1 | `hierro` | Esponja de hierro (horno bajo) | materiales | `fundicion` | `mena_hierro_vista>=1` † | artesanía 8, terco; fundir cobre con piedra roja mezclada | 44 | `horno_bajo`, `esponja` | taller | sí |
+| H2 | `forja` | Golpe que limpia (herrería) | materiales | `hierro` | — | artesanía 8, fuerte; martillar una esponja | 40 | `herreria`, `reparar_metal` | oficio | sí |
+| H3 | `temple` | Agua que endurece (acero de forja) | materiales | `forja` | `herreros>=2` † | artesanía 12, curioso; una hoja que cayó al balde | 52 | `filo_duro` | secreto (desde los Gremios) | no |
+| H4 | `carretilla` | Rueda sola (carretilla) | transporte | `rueda`, `forja` | `galerias_estrechas>=10` † | construcción 6; un carro atascado en una galería de 1 | 34 | `carretilla` | oficio | sí |
+| H5 | `noria_tiro` | Noria de tiro | energía | `corral`, `cigonal` | `animales_tiro>=2` † | agricultura 6 | 38 | `noria_tiro`, `fuerza` | taller | no |
+| H6 | `rueda_agua` | Rueda del agua | energía | `noria_tiro`, `forja` | `rio_en_mapa>=1` † | construcción 8, imaginativo; ver la noria y el río | 48 | `rueda_agua`, `fuerza` | oficio | sí |
+| H7 | `molino_agua` | Muela del río (molino de agua) | subsistencia | `rueda_agua`, `muela` (6b) | — | construcción 8 o agricultura 8 | 42 | `molino` | oficio (molinero) | no |
+| H8 | `martinete` | Martillo del río (martinete) | materiales | `rueda_agua`, `forja` | `herreros>=2` † | artesanía 10 | 46 | `martinete` | taller | no |
+
+Las fichas de **Tornillo de agua**, **Acueducto** y **Presa de piedra** quedan en "Agua, viento y energía" (por era) y las escribe el agente de vista de la fase 10 con la misma plantilla.
+
+**Fichas**
+
+**H1 · Esponja de hierro** (`hierro`)
+- *Vista:* el **horno bajo**: una chimenea corta de barro con toberas; al terminar la tanda **se rompe la boca** y sale una masa negra y roja que humea (la esponja); al lado, **escoria negra** distinta de la del cobre. La mena de hierro (rojiza) es común: la lente de minería se llena de vetas.
+- *Mecánica:* el hierro **no necesita estaño** y su mena abunda, así que el metal deja de ser escaso; pero la esponja **no sirve sin martillar** (H2): la cadena tiene un paso más que se ve. El horno bajo se rehace en parte en cada tanda (barro y trabajo).
+- *Reemplaza:* el bronce queda para lo que se cuela (campanas, adornos, ollas finas); el estaño deja de mandar. Si se olvida, los hornos bajos quedan como chimeneas rotas.
+- *Historia:* concepto "esponja de hierro"; crónica "La piedra roja dio un hierro feo que nadie quería" (y después, todos); mito "el hierro cayó del cielo" (si hubo un meteorito en la historia del mundo, es verdad); gancho: la mena que atrae el hierro (suceso de la Piedra Viva).
+- *Momento:* "{n} rompe el horno: sale la primera esponja de hierro".
+- *Dibujos:* horno bajo (objeto 1 × 2 con 3 estados: ardiendo, roto, frío), esponja (objeto chico), escoria negra, vetas rojas en la lente.
+- *Costo:* como la fundición: un estado por horno por tanda.
+
+**H2 · Golpe que limpia** (`forja`)
+- *Vista:* la **herrería**: yunque, fragua con fuelle, el herrero con martillo y tenazas (pose de martillar con **chispas**), el balde de agua; las herramientas pasan a **gris hierro**; el sonido del martillo se oye desde lejos (sonido por distancia).
+- *Mecánica:* el herrero convierte la esponja en hierro y luego en herramientas con **calidad** (la del oficio); **repara** herramientas de metal sin refundir; el ruido de la herrería molesta a los que duermen cerca (la ubicación importa, como el humo). Herramientas de hierro para todos: **el metal deja de marcar clase** y pasa a marcarla su calidad.
+- *Reemplaza:* el bronce en las herramientas de trabajo; el fundidor del Bronce se vuelve herrero o queda para el bronce colado (tensión de oficio).
+- *Historia:* el primer pico de hierro tiene nombre; los herreros ganan epítetos por sus obras; mito del herrero que forjó en la oscuridad; gancho: la herramienta maestra que pasa de padre a hija.
+- *Momento:* "{n} templa en el balde el primer pico de hierro".
+- *Dibujos:* yunque y fragua (objeto 2 × 1), martillo y tenazas (manos), chispas (partícula), tinte de hierro.
+- *Costo:* un taller con estado por trabajo; las chispas tienen el tope de partículas.
+
+**H3 · Agua que endurece** (`temple`)
+- *Vista:* hojas y picos con **filo brillante** (borde claro de 1 píxel sobre el tinte de hierro); el herrero que hunde el metal rojo en el balde (vapor).
+- *Mecánica:* el acero de forja (hierro que pasó mucho tiempo en la leña dormida y luego al agua) da picos y filos que duran mucho más; es **lento y caro** y lo sabe poca gente: es el primer saber que un gremio querrá guardar en **secreto**. En la fase 9, las armas de filo duro.
+- *Reemplaza:* el hierro dulce queda para lo común.
+- *Historia:* las hojas de filo duro tienen nombre y genealogía (quién las hizo, quién las heredó); mito del agua de una fuente que "da el temple"; gancho: el secreto que muere con el último que lo sabía.
+- *Momento:* "{n} prueba la hoja templada contra la roca: no se mella".
+- *Dibujos:* borde de filo (variante de las manos de hierro), vapor de temple.
+- *Costo:* nada nuevo: otro trabajo del taller.
+
+**H4 · Rueda sola** (`carretilla`)
+- *Vista:* la **carretilla** de una rueda empujada por un enano en las **galerías estrechas** y por las rampas (vehículo, 2 cuadros); el que la empuja no se encorva como el que carga.
+- *Mecánica:* lleva **2 cargas** y el peso no frena a quien la empuja (como en Dwarf Fortress) y pasa por **galerías de 1** y **rampas**, no por escaleras. Sin reglas escondidas: se usa **siempre** que la carga sea pesada (piedra, mena, lingotes) y haya carretilla libre a menos de una distancia, y la tarjeta de la carretilla lo dice ("Se usa para piedra y mena"). Los carros siguen en los caminos anchos: **cada vehículo gana en su lugar**.
+- *Reemplaza:* cargar a mano lo pesado. Si se olvida, las carretillas siguen hasta romperse.
+- *Historia:* concepto "rueda sola"; crónica "Desde el año {x} la piedra salió de la mina rodando"; gancho: carreras de carretillas.
+- *Momento:* "{n} saca la primera carretilla de piedra de la mina".
+- *Dibujos:* carretilla (vehículo, vacía y cargada), pose de empujar.
+- *Costo:* vehículos dentro del tope; sin camino propio.
+
+**H5 · Noria de tiro** (`noria_tiro`)
+- *Vista:* el **animal que da vueltas** atado a una pértiga, la rueda de cangilones que sube agua (animada en pantalla), el agua cayendo a la acequia.
+- *Mecánica:* la **primera fuerza** que no es de un enano: sube agua un nivel sin trabajo y abre la **red de fuerza** (regla 10 de "Agua, viento y energía"); puede mover también una muela. El animal come, se cansa y hay que cambiarlo: la decisión de cuántos animales tiran vuelve a importar.
+- *Reemplaza:* el cigoñal, que queda en los huertos chicos.
+- *Historia:* el animal de la noria tiene nombre y la crónica lo cuenta si muere viejo; mito de la bestia que nunca deja de caminar.
+- *Momento:* "El primer agua sube sin manos: {animal} hace girar la noria".
+- *Dibujos:* noria de tiro (objeto 3 × 3, 4 cuadros), animal con arnés en círculo.
+- *Costo:* una red de fuerza (componentes conexas al construir, balance una vez por hora).
+
+**H6 · Rueda del agua** (`rueda_agua`)
+- *Vista:* la **rueda que gira** en el río, más lenta con la cuenca baja y **quieta** si se seca o se hiela; la **línea de ejes** trazada con el dedo hasta el taller; la barra de fuerza "Fuerza 70/100: la rueda va floja, el río está bajo".
+- *Mecánica:* (regla 10 de "Agua, viento y energía") fuerza constante mientras haya corriente; **sin movimiento perpetuo**: solo cuenta agua que corre en una cuenca con caudal (río o acequia que baja de una cuenca más alta), nunca agua que la propia red sube. Dos ruedas en el mismo tramo se quitan agua y la tarjeta lo dice antes de construir. La crecida puede **llevársela** (aviso de crecida de la 6b: "sacar la rueda" es una orden de un toque).
+- *Reemplaza:* la noria de tiro, que queda donde no hay río.
+- *Historia:* la primera rueda tiene nombre; nace la pregunta **de quién es el agua** (crisis `era4_agua`); mito del río que trabaja para quien lo honra.
+- *Momento:* "La rueda del río gira por primera vez" + chapoteo + Ver.
+- *Dibujos:* rueda (objeto 1 × 3, 4 cuadros, velocidad según fuerza), línea de ejes (autoconexión), barra de fuerza (interfaz).
+- *Costo:* animación solo en pantalla, a 4 velocidades; la red ya está costeada.
+
+**H7 · Muela del río** (`molino_agua`)
+- *Vista:* el **molino** junto a la rueda: la muela grande que gira, sacos de **harina**, el molinero **blanco de polvo**; gente que viene con sus sacos (el molino es un **lugar** donde se junta gente).
+- *Mecánica:* muele por diez sin brazos; la harina dura y viaja (como el pan del horno). Si falta fuerza, la muela **va más lenta**, nunca pierde lo que molía (a diferencia de Dwarf Fortress). El molino tiene **dueño** (fase 7): quien lo controla cobra una parte (la **maquila**, que se ve como sacos que se quedan); la muela de mano queda en las casas. Riesgo con causa: el **polvo de harina** (suceso raro).
+- *Reemplaza:* la muela de mano (6b), que queda para quien no quiere pagar la maquila: **se ve quién muele a mano**. Si se olvida, el molino queda y nadie sabe picar la muela cuando se gasta (aviso "muela lisa").
+- *Historia:* concepto "muela del río"; el molinero es personaje de cuentos (pícaro o justo, según su rasgo real); mito del enano que molió la sal del mar; gancho: la muela de mano escondida.
+- *Momento:* "{n} muele el primer saco en el molino del río".
+- *Dibujos:* molino (objeto 2 × 2 unido a la rueda), sacos de harina, molinero blanco (variante de color del sprite), pose de cargar saco.
+- *Costo:* una máquina en la red; la maquila es una cuenta por día.
+
+**H8 · Martillo del río** (`martinete`)
+- *Vista:* un **martillo enorme** que sube y cae movido por la rueda, golpe que se oye en todo el nivel; la esponja que pasa de bola a barra.
+- *Mecánica:* martilla la esponja sin brazos (la herrería rinde el triple con el mismo herrero) y hace **ruido**: nadie duerme bien a pocas casillas. Decisión: dónde ponerlo (lejos de casas, cerca del río).
+- *Reemplaza:* el golpe a mano para lo grueso; el herrero queda para lo fino.
+- *Historia:* crónica "El río empezó a golpear"; mito del gigante que trabaja bajo el agua.
+- *Momento:* "El martillo del río da su primer golpe".
+- *Dibujos:* martinete (objeto 1 × 3, 2 cuadros), onda de golpe (partícula de polvo).
+- *Costo:* una máquina en la red; el ruido es un radio que suma a un pensamiento malo, calculado al construir.
+
+**Crisis de la transición** (del Bronce al Hierro)
+
+| id | Etapa | Título | Nace de | Opciones → bandera (efecto) |
+| --- | --- | --- | --- | --- |
+| `era4_sin_estano` | 1 | El año sin estaño | Caravanas de estaño cortadas en el mundo (clanes N2 en guerra, sequía, colapso de una ruta) y bronce en uso | **Racionar el bronce** → `era_bronce_racion` (estabilidad +4, energía −8); **Probar con la piedra roja** → `era_hierro_ya` (conocimiento +10, estabilidad −6); **Ir a buscarlo** → `era_ruta` (instituciones +6, población −6) |
+| `era4_agua` | 2 | De quién es el río | Dos ruedas o rueda y huertos que toman de la misma cuenca | **Turnos de agua** → `era_turnos_agua` (instituciones +10, energía −4); **El río es de quien lo usó primero** → `era_primero` (energía +6, estabilidad −8); **El consejo decide cada sequía** → `era_ronda` (estabilidad +6, instituciones +4, es la ronda del agua de la fase 7) |
+| `era4_maquila` | 2 | La muela de casa | Molino con dueño y muelas de mano en uso | **Prohibir las muelas de casa** → `era_muela_prohibida` (energía +8, estabilidad −12; se pueden romper muelas a escondidas); **Dejar las dos** → `era_dos_muelas` (estabilidad +6, energía −4); **Molino del clan sin maquila** → `era_molino_comun` (estabilidad +8, instituciones −6) |
+| `era4_seco` | 1 | La rueda quieta | Cuenca de la rueda baja más de 20 días seguidos (sequía del 6b) | **Volver a la noria y al brazo** → `era_noria` (energía −6, estabilidad +4); **Represar** → `era_presa` (instituciones +6, energía −4 unos días; abre la presa); **Esperar la lluvia** → `era_espera` (energía −10) |
+| `era4_armas` | 3 | Hierro para cualquiera | Herramientas de hierro ≥ enanos y tensión alta | **Solo los guardias llevan hoja** → `era_ley_armas` (instituciones +8, estabilidad −4); **Cada casa su hoja** → `era_armados` (estabilidad −10, población +4 en defensa); **Las hojas se guardan en el arsenal** → `era_arsenal` (instituciones +4, estabilidad +4) |
+| `era4_ley` | 3 | La ley grabada | Runas extendidas y una pelea que el consejo resolvió dos veces distinto | **Grabar la ley en piedra** → `era_ley_piedra` (instituciones +12, estabilidad −4); **Que siga la ronda de los mayores** → `era_mayores` (estabilidad +6, instituciones −6); **Escribirla en tablillas, que cambien** → `era_ley_tablilla` (instituciones +6, conocimiento +4) |
+
+**Sucesos raros propios** (la muestra 11 "El nudo de ratas" ya está escrita)
+
+| Suceso | Grado | Detonante y exposición | Señales | Desenlaces | Real |
+| --- | --- | --- | --- | --- | --- |
+| La rueda que se llevó el río | Raro | Crecida de la vega con la rueda puesta | Aviso de crecida de 3 días (6b) | Si se sacó la rueda, nada; si no, la rueda baja flotando y aparece rota río abajo (o en otro clan, que la devuelve o no: gancho diplomático) | Las crecidas que se llevan molinos |
+| La esponja que cantó | Poco común, curioso | Horno bajo con mena de un lugar con peculiaridad (piedra imán) | — | El hierro de esa veta atrae agujas: chispa de la brújula para eras más altas; un relato | La magnetita |
+| El polvo blanco | Raro, accidental | Molino de agua con harina seca y una lámpara (la muestra 12 lo pone en los Gremios; aquí puede pasar desde el primer molino, con menos daño) | Polvo en el aire de la tarjeta del molino | Llamarada que quema al molinero; la colonia aprende a barrer (regla del molino) | El molino Washburn A, 1878 |
+| La herradura del forastero | Raro, social | Herrero hábil y un visitante de un clan que no sabe forjar | — | El forastero pide aprender; si se le enseña, el saber pasa a su clan (difusión) y se gana un aliado; si no, quizás vuelve a robarlo | La difusión del hierro por artesanos |
+| El martillo que no paraba | Raro | Martinete sin freno y crecida (más caudal) | El golpe se oye más rápido | El martillo va tan rápido que se raja el yunque o hiere al herrero; nace "el freno del martinete" | Martinetes desbocados en las crecidas |
+
+**Quién decide qué en el Hierro**
+
+| Solos | Carta | Tuya |
+| --- | --- | --- |
+| Usar carretillas en lo pesado; reparar herramientas de metal; llevar al molino; cambiar el animal cansado de la noria; sacar la rueda con aviso de crecida si el ajuste está en "lo hacen todo" | La rueda en un tramo del río (dice cuánto agua le quita a la otra); el molino junto a la rueda; el martinete (por el ruido); la herrería; un turno de agua cuando dos se pelean | Trazar la línea de ejes; quién es dueño del molino y del agua; la ley de armas; el barrio de talleres (zona); la presa y el acueducto |
+
+### Era 5 · Gremios: el viento muele, el horno crece, los carros corren por vías
+
+**Qué la abre.** Salir del Hierro: `claves: { bronce_runas: 20, hierro_reinos: 50, gremios: 30 }`, con las claves de los Gremios **Brazos del aire**, **Horno que no duerme**, **Monte que rebrota** y **Perros de tablón**. Se suma una condición de instituciones: al menos un **gremio** formado (fase 7) o un archivo con 20 tablillas.
+
+**Descubrimientos como datos**
+
+| # | id | Nombre | Dominio | Requiere | Condición | Quién; exposición | Costo | Claves | Se enseña | Clave de era |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| G1 | `molino_aspas` | Brazos del aire (molino de aspas) | energía | `molino_agua` o `cigonal` | (`sirve`: viento del lugar ≥ 1 y casilla al aire libre) | construcción 10, imaginativo; ver una tela que el viento hincha | 60 | `molino_viento`, `fuerza` | oficio (molinero) | sí |
+| G2 | `fuelle_rueda` | Fuelle de rueda | energía | `rueda_agua`, `fuelle` | — | artesanía 10 | 52 | `fuelle_movido` | taller | no |
+| G3 | `horno_alto` | Horno que no duerme (horno alto, hierro colado) | materiales | `fuelle_rueda`, `hierro` | `herreros>=4` † | artesanía 12, terco; un horno bajo que se calentó de más y chorreó | 70 | `horno_alto`, `hierro_colado` | secreto | sí |
+| G4 | `monte_rebrote` | Monte que rebrota | subsistencia | `carbon_lena` | `tala_raleada>=1` † (el bosque del mapa bajó) | agricultura 8, paciente; ver rebrotar un tocón | 48 | `tala_turnos` | común | sí |
+| G5 | `vias` | Perros de tablón (vías de mina) | transporte | `carretilla`, `galeria` | `mina_honda>=1` † | minería 10, construcción 8; carretillas que se cruzan en la galería | 58 | `via`, `vagoneta` | taller | sí |
+| G6 | `compuerta` | Compuerta | energía | `rueda_agua` | `acequias>=10` † | construcción 8 | 44 | `compuerta` | taller | no |
+
+**Fichas**
+
+**G1 · Brazos del aire** (`molino_aspas`)
+- *Vista:* el **molino de aspas** en la superficie (objeto 2 × 2 con aspas de 4 cuadros que giran **según el viento del día**), puesto sobre un **montículo** de tierra (como los primeros molinos de poste que se volcaban); quieto en la helada y con las velas recogidas en la tormenta. La tarjeta del lugar ya muestra el viento 0 a 3 (6b).
+- *Mecánica:* fuerza variable (la del viento del día) en lugares sin río, o para sumar a la rueda; como el primer molino de la historia, **sube agua** antes que moler (puede mover el tornillo o la noria de la acequia). **Sin franja libre que vigilar casilla por casilla** (lo que frustra en RimWorld): la tarjeta, al ponerlo, dice "Aquí rinde poco: lo tapa la ladera" con una sola palabra (bueno, regular, malo). En tormenta, si nadie recoge las velas, **se rompe un aspa** (aviso: "Viene tormenta: recoger las velas del molino", orden de un toque o sola en el nivel alto del ajuste).
+- *Reemplaza:* en lugares sin río, la muela de mano y la noria de tiro. Si se olvida, el molino queda girando hasta que se rompe un aspa y nadie la cambia.
+- *Historia:* concepto "brazos del aire"; mito "el molino le roba el viento al cielo"; los molineros son dueños (fase 7, crisis); gancho: el molino que corre sin freno en la tormenta y se prende por el roce (suceso raro).
+- *Momento:* "Las aspas de {nombre} giran por primera vez" + crujido.
+- *Dibujos:* molino de aspas (objeto 2 × 2, aspas en 4 cuadros y 3 velocidades, velas recogidas, aspa rota), montículo (huella).
+- *Costo:* la velocidad sale del viento del día (ya calculado en la 6b): ningún cálculo nuevo por tick; animación solo en pantalla.
+
+**G2 · Fuelle de rueda** (`fuelle_rueda`)
+- *Vista:* el fuelle grande del taller que **sube y baja solo** movido por el eje de la rueda; el soplador de la fundición desaparece (se ve que ya no hace falta).
+- *Mecánica:* el horno ya no pide soplador y alcanza más calor: abre el horno alto. Quien soplaba queda libre (otra vez, un oficio que se pierde).
+- *Reemplaza:* el odre que sopla (B7), que queda en los talleres sin río.
+- *Momento:* sin momento propio (mejora): se nota en el taller vacío del soplador.
+- *Dibujos:* fuelle grande (objeto 1 × 2, 2 cuadros).
+- *Costo:* una máquina en la red.
+
+**G3 · Horno que no duerme** (`horno_alto`)
+- *Vista:* una **torre de piedra** con resplandor arriba que **no se apaga nunca** (día y noche), carros de leña dormida y mena que suben por la rampa, el **hierro colado** que corre en canales en el suelo; nube de humo constante.
+- *Mecánica:* produce mucho hierro de una vez, **pero no se puede parar**: apagarlo lo arruina (decisión trascendental, del jugador). Se come el bosque (leña dormida por carros enteros): o hay monte de rebrote o hay hulla. El **hierro colado** es barato y **quebradizo** (ollas, rejas, cañones; no picos); para picos hay que refinarlo en la herrería. El secreto del horno es del gremio (`ensena: secreto`).
+- *Reemplaza:* el horno bajo, que queda en las aldeas. Si se olvida, la torre queda como ruina y su escoria es un cerro.
+- *Historia:* el horno tiene nombre y se cuenta en años ("el horno de Orla ardió 31 años"); mito "la torre tiene hambre"; ganchos: el día que se apagó, el bosque que se acabó.
+- *Momento:* "Se enciende el horno que no duerme: no se apagará en años".
+- *Dibujos:* torre de horno (objeto 2 × 3, 3 cuadros de resplandor), canal de colada (huella animada solo cuando cuela), nube (partícula).
+- *Costo:* un estado por horno (combustible, días encendido); el consumo es una cuenta por hora.
+
+**G4 · Monte que rebrota** (`monte_rebrote`)
+- *Vista:* el bosque cortado **por parcelas** en distintas edades (tocón, rebrote, monte joven, monte listo: 4 variantes de casilla); el carbonero que corta solo la parcela lista.
+- *Mecánica:* la respuesta al bosque que se acaba: el jugador traza un **monte de turnos** y la colonia lo corta en orden, una parcela por año; da menos leña por año que talar todo, pero **para siempre**. Es una decisión de largo plazo que se ve crecer.
+- *Reemplaza:* la tala libre.
+- *Historia:* crónica "Se cortó el monte de {lugar} por octava vez"; mito del bosque que perdona; gancho: un año de fuego en el monte.
+- *Momento:* "{n} corta la primera parcela del monte de turnos".
+- *Dibujos:* 4 variantes del árbol (huella en el terreno), borde de parcela (marca de zona).
+- *Costo:* una edad por parcela, revisada una vez por estación.
+
+**G5 · Perros de tablón** (`vias`)
+- *Vista:* **vías de tablones** en las galerías de la mina (autoconexión), **vagonetas** que van y vienen con un ruido de ladridos (el sonido propio), el montón de mena en la boca.
+- *Mecánica:* la vía se **traza con el dedo** de la frente de la mina a la boca (como la acequia y el camino); la colonia pone vagonetas y las lleva **sola** entre los dos extremos, sin paradas, condiciones ni rutas en menús (lo que frustra en Dwarf Fortress). Una vagoneta lleva 10 cargas. Quien cruza la vía mientras pasa una vagoneta puede ser **atropellado**: la tarjeta avisa "cruce con mucho paso" y el jugador puede marcar un paso seguro (la vía se cierra un momento).
+- *Reemplaza:* la carretilla en la mina larga; la carretilla sigue en lo corto y lo estrecho.
+- *Historia:* concepto "perros de tablón" (el ruido); crónica "La mina empezó a ladrar"; gancho del atropello.
+- *Momento:* "La primera vagoneta sale de la mina ladrando".
+- *Dibujos:* vía (autoconexión de 16, recta y curva, con rampa), vagoneta (vehículo, vacía y cargada), cruce marcado.
+- *Costo:* las vagonetas siguen la vía (sin buscar camino), dentro del tope de vehículos; la vía es una variante de casilla.
+
+**G6 · Compuerta** (`compuerta`). Ficha de agua en "Agua, viento y energía". Se suma: *Vista:* la tabla que sube y baja en la acequia. *Mecánica:* abrir o cerrar con un toque decide qué huertos riegan en la sequía (la ronda del agua de la fase 7 la usa sola). *Momento:* "{n} abre la primera compuerta". *Costo:* un bit por compuerta que cambia una cuenca.
+
+**Crisis de la transición** (del Hierro a los Gremios)
+
+| id | Etapa | Título | Nace de | Opciones → bandera (efecto) |
+| --- | --- | --- | --- | --- |
+| `era5_monte` | 1 | No queda monte | Bosque del mapa < 20 % y horno alto o carboneras | **Monte de turnos** → `era_monte` (energía −8, estabilidad +6); **Ir por hulla** → `era_hulla2` (energía +10, población −4 por el humo); **Comprar leña dormida** → `era_compra_carbon` (instituciones +4, energía +4, depende de caravanas) |
+| `era5_secreto` | 2 | El gremio cierra el taller | Un gremio que guarda un saber `secreto` y pocos portadores | **Abrir el secreto** → `era_abierto` (conocimiento +10, instituciones −8); **Respetar el gremio** → `era_gremio` (instituciones +10, conocimiento −6, riesgo de perder el saber); **Aprendices por ley** → `era_aprendices_ley` (conocimiento +6, estabilidad −4) |
+| `era5_viento` | 2 | El viento tiene dueño | Molino de aspas con dueño y vecinos con muela | (como `era4_maquila`, con el viento; las banderas cambian de nombre) |
+| `era5_mina` | 1 | La mina que bebe | Mina honda que llega al acuífero (6b) | **Noria y tornillo en la mina** → `era_desague` (energía −6, instituciones +4); **Parar a esa hondura** → `era_mina_quieta` (energía −4, estabilidad +4); **Seguir picando con agua** → `era_mina_agua` (población −6) |
+| `era5_ruido` | 3 | Los que no duermen | Martinetes, vías y molinos cerca de los barrios | **Barrio de talleres aparte** → `era_barrios` (instituciones +8, energía −4); **Horas de silencio** → `era_silencio` (estabilidad +6, energía −6); **Aguantar** → `era_ruido` (estabilidad −8) |
+| `era5_viejos` | 3 | Los del bronce | Fundidores de bronce sin trabajo | **Que hagan campanas** → `era_campanas` (estabilidad +6); **Que aprendan hierro** → `era_reciclaje` (instituciones +6, estabilidad −4); **Nada** → `era_rencor_oficio` (estabilidad −8) |
+
+**Sucesos raros propios** (la muestra 12 "El molino que estalló sin fuego" ya está escrita)
+
+| Suceso | Grado | Detonante y exposición | Señales | Desenlaces | Real |
+| --- | --- | --- | --- | --- | --- |
+| El molino que corrió solo | Raro | Tormenta y molino de aspas con las velas puestas | Aviso de tormenta | El freno roza y se prende el molino; se quema o se salva con baldes; nace la regla de recoger las velas | Los incendios de molinos por el roce del freno |
+| La montaña que rugió | Rarísimo | Mina con muchas galerías sin apuntalar y un día de fiesta (los mineros no están) | La mina **ruge** días antes (sonido y tarjeta "La montaña cruje") | La mina se hunde con la mina vacía: nadie muere si la fiesta se respetó; si el jugador mandó a picar en la fiesta, la carta lo cita | El hundimiento de Falun, 1687 |
+| El minero del agua verde | Rarísimo, hallazgo | Mina vieja con agua de cobre y un desaparecido en la crónica (gancho de décadas) | — | Aparece el cuerpo intacto de alguien perdido hace decenios; si vive quien lo amó, lo reconoce: cierre de su biografía y un relato | El minero de Falun hallado en 1719 |
+| La campana rajada | Raro | Bronce colado en frío y una helada | — | La campana del templo se raja; presagio o arreglo según quién la lea | Las campanas rajadas por fundición |
+
+**Quién decide qué en los Gremios**
+
+| Solos | Carta | Tuya |
+| --- | --- | --- |
+| Llevar vagonetas por la vía trazada; cortar la parcela lista del monte; recoger velas con aviso (si el ajuste lo deja); poner pasos seguros en vías muy cruzadas | El gremio pide su casa, su molino o su secreto; un tramo de vía nuevo; una parcela de monte nueva | Encender el horno que no duerme (y apagarlo); el monte de turnos; el barrio de talleres; abrir o guardar un secreto; hasta dónde se pica la mina |
+
+### Era 6 · Pólvora e Imprenta: el saber deja de necesitar maestro (breve)
+
+**Qué la abre.** Salir de los Gremios: claves de la era 6 **Hoja de pulpa**, **Letras sueltas** y **Bomba de émbolo**, más una institución de ciencia (academia, fase 7). La pólvora y la cartografía quedan para la fase 9 (guerra) y la 7b (mundo); aquí solo lo que toca el saber y el agua.
+
+| # | id | Nombre | Requiere | Quién | Costo | Se ve | Mecánica | Reemplaza; si se pierde | Historia y momento | Dibujos; costo |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| P1 | `papel` | Hoja de pulpa | `tablillas`, `molino_agua` | artesanía 12 | 70 | Tinas de pulpa y hojas secándose colgadas junto al molino | El papel pesa poco y guarda mucho: un libro es un portador liviano que se puede llevar a otra ciudad (7b) | La tablilla queda en el archivo viejo; el papel se moja y arde más fácil que la tablilla cocida | "{n} saca la primera hoja de la tina"; mito de la hoja que nació del agua | Tina y cuerda con hojas (objetos); quietos, horneados |
+| P2 | `prensa` | Letras sueltas (tipos móviles y prensa de tornillo) | `papel`, `bronce` o `horno_alto` (aleación de tipos) | artesanía 14 o social 12, imaginativo; ver la prensa del aceite | 90 | La **prensa** (animada) con el impresor, **hojas pegadas en las paredes**, libros en las casas; la carta de noticias pasa a verse como una hoja impresa | Los libros **enseñan sin maestro** (`ensena` × 0,5 del ritmo con maestro) y el saber casi no se pierde, salvo por fuego o censura; los rumores pasan a **hojas** con el sesgo de quien imprime (crónica con punto de vista, ya decidido); los copistas pierden su oficio | La tablilla y el escriba; si se olvida, los libros quedan y nadie hace nuevos | "Sale la primera hoja impresa: dice {título}"; el primer impresor puede ser alguien sin estudios (Bi Sheng); gancho: **la errata** (suceso) | Prensa (objeto 2 × 2, 2 cuadros), hoja en la pared (huella), libro en estante; los libros son una cuenta por casa y por saber |
+| P3 | `bomba_embolo` | Bomba de émbolo | `rueda_agua`, `horno_alto` | minería 12 | 80 | Bombas con varillas largas que suben y bajan por el pozo de la mina | Deja **cavar el acuífero** (regla 7 de "Agua, viento y energía"): el agua sale mientras haya fuerza; si la red flojea, la mina se anega **de a poco y con aviso** | Tornillo y noria en la mina | "La bomba saca el agua de la galería honda" | Varillas (objeto animado en el pozo); una máquina en la red |
+
+**Crisis de la transición** (de los Gremios a la Pólvora): `era6_hojas` "Las hojas que corren" (un rumor impreso contra el líder: censurar, responder con otra hoja o dejar correr), `era6_copistas` "Los copistas sin pan" (los escribas sin oficio), `era6_libro` "El libro prohibido" (un libro con una idea peligrosa: quemarlo, guardarlo bajo llave o dejarlo leer). Mismas tres etapas y formato de banderas.
+
+**Suceso raro propio:** **"La errata"** (raro, social). *Detonante:* prensa con un impresor apurado (muchos encargos) y un texto de ley o de rito. *Desenlace:* una palabra que falta cambia el sentido (el permiso donde iba la prohibición); unos la siguen al pie de la letra, el impresor paga una multa o se vuelve leyenda; la hoja con la errata se vuelve reliquia buscada. Real: la "Biblia malvada" de 1631, a la que le faltó un "no" en el mandamiento del adulterio.
+
+### Era 7 · Vapor: el fuego saca el agua (breve)
+
+**Qué la abre.** Salir de la Pólvora: claves de la era 7 **Bomba de fuego**, **Hulla cocida** y **Válvula que avisa**; la energía suma la potencia de la red. Los tres caminos de la energía (carbón, vapor de la roca, gran rueda) están en "Agua, viento y energía".
+
+| # | id | Nombre | Requiere | Costo | Se ve | Mecánica | Reemplaza; si se pierde | Historia y momento | Dibujos; costo |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V1 | `bomba_fuego` | Bomba de fuego | `bomba_embolo`, `horno_alto` | 110 | La **máquina de bombeo** junto al pozo de la mina: un **balancín** enorme que sube y baja, humo negro, la caldera | Saca agua del acuífero sin río ni viento, con combustible: la mina honda se vuelve posible en cualquier lugar; gasta mucho combustible | La noria y la bomba de rueda en la mina; si se olvida, la máquina queda oxidándose como monumento y los viejos la llaman "la bestia que respira" (ya escrito) | Concepto "bestia que respira"; "La bestia respira por primera vez"; la primera, como la de Savery, puede fallar y quedar como juguete caro | Balancín (objeto 2 × 3, 4 cuadros), humo negro; una máquina en la red |
+| V2 | `valvula` | Válvula que avisa | `bomba_fuego` | 90 | Un silbido y un **chorro blanco** en la caldera cuando la presión sube | **Presión con aviso**: sin válvula, la caldera que se pasa revienta con causa (la muestra de la caldera ya está en sucesos raros); con válvula, silba antes y el fogonero baja el fuego. Las causas de reventón son las reales: válvula trabada, poca agua, óxido, fogonero sin enseñar | — | "Por primera vez la caldera silba en vez de reventar" | Chorro de vapor (partícula); un número por caldera |
+| V3 | `coque` | Hulla cocida | `carbon_lena`, hulla en el mapa | 80 | Hornos de coque en fila, humo amarillo | La hulla se vuelve combustible de fundir: el bosque deja de ser el límite, pero sube el humo y las enfermedades de pulmón (6b) | La leña dormida queda para la herrería fina | "El fuego de piedra funde el primer hierro" | Horno de coque (objeto); una cuenta por hora |
+| V4 | `vagoneta_cable` | Vagonetas de cable | `vias`, `bomba_fuego` | 100 | Vagonetas subidas por un cable desde el fondo de la mina | La vía sube rampas largas sin animales | Los animales de mina | "La mina sube sola" | Cable y torno (objetos); vagonetas dentro del tope |
+
+**Crisis de la transición** (de la Pólvora al Vapor): `era7_bestia` "La bestia y los mineros" (la máquina deja sin trabajo a los que sacaban agua), `era7_humo` "El cielo negro" (humo industrial sobre los barrios), `era7_ciudad` "Los que se van a la ciudad" (las aldeas se vacían). **Sucesos raros:** las muestras 14 "La veta que no se apaga" y 15 "El canario calló" ya están escritas; se suma **"La bestia sola"** (raro): una máquina vieja sin válvula que alguien vuelve a encender sin saber, con la carta que cita cuándo se olvidó la válvula.
+
+### Encargo de dibujos de las eras 3 a 7
+
+Todo en `src/art/`, con la guía de `docs/experiencia/visual.md` (12 × 12, silueta propia, el color solo refuerza; prueba en gris y con daltonismo en `art.html`).
+
+| Familia | Era 3 (Bronce) | Era 4 (Hierro) | Era 5 (Gremios) | Eras 6 y 7 |
+| --- | --- | --- | --- | --- |
+| Lo que llevan | Cuentas de cobre al cuello; punzón; tintes de cobre y bronce para todas las manos; punzón de runas; pose de tornear, de soplar, de palear | Martillo y tenazas; tinte de hierro; borde de filo; pose de martillar y de empujar carretilla; molinero blanco | — | Impresor con tinta en las manos; fogonero con pala |
+| Objetos de casilla | Torno; carbonera (3 humos); fuelle de olla; horno de fundir; molde; piedra rúnica (3); cartel de sala; estante de tablillas (4 grados); cigoñal; rueda rajada | Horno bajo (3 estados); esponja; yunque y fragua; noria de tiro; rueda del agua (4 cuadros, 4 velocidades); molino; martinete; línea de ejes | Molino de aspas (aspas en 4 cuadros, velas, aspa rota); fuelle grande; torre de horno; compuerta | Tina y hojas; prensa; bombas de varilla; balancín; caldera; horno de coque; torno de cable |
+| Vehículos y tiro | Carro macizo (ya pedido); carro ligero de rayos; animal con arnés | Carretilla vacía y cargada | Vagoneta vacía y cargada | Vagoneta de cable |
+| Fuegos y humos | Humo de carbonera blanco, gris, azulado y negro; resplandor de colada; humo blanco de ajo; vapor de roca | Chispas de forja; vapor de temple | Resplandor de torre que no se apaga; nube constante | Humo negro; humo amarillo de coque; chorro de válvula |
+| Huella en el terreno | Camino allanado (16); rampa de carro; tablones; bache; rodadas; tocones; escoria; tierra verde; roca rajada; veta gris | Escoria negra; vetas rojas en la lente | Monte en 4 edades; montículo; canal de colada; vía (16) | Hoja pegada en la pared |
+| Íconos de saber (9 × 9) | 14 | 8 | 6 | 7 |
+
+Sonidos propios (sintetizados en `src/audio/`): golpeteo del torno, chirrido del carro (ya pedido), siseo de la colada, martillo de forja (por distancia), chapoteo de la rueda, golpe del martinete, crujido de las aspas, ladrido de la vagoneta, golpe de la prensa, respiración del balancín, silbido de la válvula.
+
+### Qué cuesta en el teléfono
+
+Meta de cada era: **menos de 0,02 ms por tick de media** extra y **menos de 0,1 ms por cuadro** con 500 N0 + 10 000 N1, medido en `bench.html` con el mapa de la era (256 × 256 × 32 en el Bronce, 320 × 320 × 48 en los Gremios).
+
+| Parte | Cálculo | Cuándo | Memoria y guardado |
+| --- | --- | --- | --- |
+| Talleres con tanda (horno de fundir, horno bajo, herrería, prensa) | Un estado por taller (calor, tanda, quién) | Al empezar y terminar cada tanda | 8 bytes por taller |
+| Carboneras y horno alto | Temporizador y "cuidada o no" | Una vez por hora | 8 bytes cada uno; tope de 8 carboneras por ciudad |
+| Vehículos (carros, carretillas, vagonetas) | Siguen a su enano o a su vía, sin búsqueda propia | Con el movimiento que ya existe | 20 bytes cada uno; tope 1 cada 8 enanos y 64 por ciudad |
+| Caminos, vías, tocones, monte | Variantes de casilla horneadas en los mosaicos | Al cambiar; el monte, una vez por estación | 1 byte por casilla tocada, en sus bloques |
+| Atascos y exposición (para las cartas de sugerencia y la chispa) | Contadores que suben en O(1) | Se miran una vez por día por tajadas | Unos cientos de bytes |
+| Redes de fuerza | Componentes conexas al construir, balance por hora (ya costeado en "Agua, viento y energía") | Al construir y una vez por hora | Por red |
+| Saber escrito | Un bit "dormido" y una cuenta de tablillas o libros por descubrimiento | Al morir el último portador | Unos bytes por descubrimiento |
+| N1 | La cuadrilla lee cuántos carros, molinos y herreros hay en su barrio y ajusta su tasa | Una vez por día | Nada nuevo |
+| Dibujo | Lo quieto horneado; lo animado (ruedas, aspas, colada, balancín) solo en pantalla, dentro del tope de 32 animados | Por cuadro | Atlas de objetos de las eras 3 a 7: unos 90 sprites × 4 variantes, ~200 KB, que se arman al entrar en la era |
+
+### Lo primero que se puede implementar
+
+Cuando se abra la fase 10, en este orden (cada paso cambia algo que se ve y no espera al siguiente):
+
+1. **Leña dormida y la carbonera** (B4): un objeto con humo de colores y una decisión de bosque. Solo pide la capa de objetos de la 6e y la cuenta de combustible que ya existe.
+2. **Tronco que camina y Piso de carro** (B2, B3): la ficha más pedida por David; usa los vehículos y las sendas de la 6e.
+3. **Piedra que sangra** con el **Odre que sopla** (B7, B8): la cadena del metal que se ve (mena, carbonera, horno, lingote, herramienta teñida), con su carta de la fundición.
+4. **Muesca que habla y Barro que recuerda** (B11, B12): el saber dormido en tablillas, la crónica que cambia de voz y los carteles de las salas en la lengua.
+5. Las crisis del Asentamiento al Bronce y los seis sucesos raros del Bronce (con el motor de la 6d).
+
 ## Orden de implementación por fases
 
 El orden propuesto parte de lo que el repositorio ya tiene (colonia bajo tierra, piedra, huertos de hongos y guardado automático) y deja la Era de la Piedra Viva jugable y profunda antes de sumar eras. Cada fase termina con algo jugable y con una condición para darla por cerrada.
@@ -1027,7 +1668,7 @@ El orden propuesto parte de lo que el repositorio ya tiene (colonia bajo tierra,
    - **7b. Varias ciudades** (agregada el 18 de diciembre de 2026, ver "Varias ciudades y mapas grandes"). Expedición y aldea hija (hasta 2 en el Asentamiento), ciudad dormida con tasas aprendidas y despertar con obras de sueño, envíos y mudanzas, caravanas con riesgo, apego con tramos y peticiones, gobernador, encargo y tributo, lengua que deriva. *Lista cuando:* un año dormida y uno despierta quedan a menos de 15 % en población y comida, despertar cuesta menos de 300 ms en el teléfono, y una ciudad hija pide algo sin que nadie lo haya programado.
 8. **Historia previa y director de eventos.** Simulación de siglos antes de empezar, ruinas y artefactos, y el director que dosifica eventos con causa. *Lista cuando:* cada mundo nuevo trae un pasado distinto que se descubre jugando.
 9. **Guerra y diplomacia.** Ejércitos de enanos con nombre, logística, asedios, tratados, rencores entre pueblos; independencia de una ciudad propia, guerra civil y reunificación. *Lista cuando:* una guerra deja consecuencias que duran generaciones.
-10. **Eras 3 a 6.** Bronce, hierro, gremios, imprenta y pólvora; el jugador pasa de dirigir una colonia a dirigir una red de ciudades (topes de ciudades y de mapa por era, moneda y mercaderes, ciudades libres, caverna honda y Mar de Brasa). Incluye la fuerza mecánica: noria, cisterna, rueda hidráulica, acueducto, presa, compuertas, molino de viento y bombas de mina. *Lista cuando:* se puede llegar a la Era de la Pólvora en una partida larga, y la mayoría no llega.
+10. **Eras 3 a 6.** Bronce, hierro, gremios, imprenta y pólvora; el jugador pasa de dirigir una colonia a dirigir una red de ciudades (topes de ciudades y de mapa por era, moneda y mercaderes, ciudades libres, caverna honda y Mar de Brasa). Incluye la fuerza mecánica: noria, cisterna, rueda hidráulica, acueducto, presa, compuertas, molino de viento y bombas de mina. *Lista cuando:* se puede llegar a la Era de la Pólvora en una partida larga, y la mayoría no llega. Las fichas de sus descubrimientos, crisis y sucesos raros están en "Eras futuras: fichas listas para programar".
 11. **Eras 7 a 9.** Vapor, electricidad y futuro, con un nivel de abstracción mayor (ciudades y naciones como unidades, enanos destacados como individuos). La energía va por los tres caminos (carbón, vapor de magma, ruedas) y la electricidad por barrios con acumuladores, sin cortes al azar. *Lista cuando:* la última era es alcanzable pero rara.
 
 Las fases 1 a 3 son la base de todo y conviene pulirlas bien antes de seguir: si la Era de la Piedra Viva no es entretenida por sí sola, las demás tampoco lo serán.
@@ -1082,3 +1723,5 @@ Estas decisiones cambian el diseño de fondo y son tuyas; la propuesta de arriba
 * Sucesos reales usados como modelo (Wikipedia): [erupción límnica](https://en.wikipedia.org/wiki/Limnic_eruption), [temblor de hielo](https://en.wikipedia.org/wiki/Cryoseism), [lluvia de sangre](https://en.wikipedia.org/wiki/Blood_rain), [año sin verano](https://en.wikipedia.org/wiki/Year_Without_a_Summer), [arcoíris lunar](https://en.wikipedia.org/wiki/Moonbow), [rayo globular](https://en.wikipedia.org/wiki/Ball_lightning), [luces de terremoto](https://en.wikipedia.org/wiki/Earthquake_light), [evento Carrington](https://en.wikipedia.org/wiki/Carrington_Event), [grisú](https://en.wikipedia.org/wiki/Firedamp), [aire de después](https://en.wikipedia.org/wiki/Afterdamp), [incendio de vetas de carbón](https://en.wikipedia.org/wiki/Coal-seam_fire), [desastres mineros](https://en.wikipedia.org/wiki/List_of_mining_disasters), [dolinas](https://en.wikipedia.org/wiki/Sinkhole), [perlas de caverna](https://en.wikipedia.org/wiki/Cave_pearl), [piedras que se deslizan](https://en.wikipedia.org/wiki/Sailing_stones), [llama natural](https://en.wikipedia.org/wiki/Eternal_flame_(natural)), [radón](https://en.wikipedia.org/wiki/Radon), [intoxicación por monóxido](https://en.wikipedia.org/wiki/CO_poisoning), [baile de 1518](https://en.wikipedia.org/wiki/Dancing_plague_of_1518), [enfermedad psicógena masiva](https://en.wikipedia.org/wiki/Mass_psychogenic_illness), [trastorno psicótico compartido](https://en.wikipedia.org/wiki/Folie_%C3%A0_deux), [triquinosis](https://en.wikipedia.org/wiki/Trichinosis), [bocio](https://en.wikipedia.org/wiki/Goitre), [langosta](https://en.wikipedia.org/wiki/Locust), [migración animal](https://en.wikipedia.org/wiki/Animal_migration), [varamientos](https://en.wikipedia.org/wiki/Cetacean_stranding), [rey de ratas](https://en.wikipedia.org/wiki/Rat_king_(folklore)), [lluvia de animales](https://en.wikipedia.org/wiki/Raining_animals), [madera que brilla](https://en.wikipedia.org/wiki/Foxfire), [fuegos fatuos](https://en.wikipedia.org/wiki/Will-o%27-the-wisp), [corros de brujas](https://en.wikipedia.org/wiki/Fairy_ring).
 * Construcción con autonomía (leídas el 18 de diciembre de 2026). Wiki de Dwarf Fortress: [Bedroom](https://dwarffortresswiki.org/index.php/Bedroom), [Dining room](https://dwarffortresswiki.org/index.php/Dining_room), [Zone](https://dwarffortresswiki.org/index.php/Zone), [Tomb](https://dwarffortresswiki.org/index.php/Tomb), [Noble](https://dwarffortresswiki.org/index.php/Noble), [Petition](https://dwarffortresswiki.org/index.php/Petition), [Room (versiones viejas)](https://dwarffortresswiki.org/index.php/DF2014:Room). Wiki de RimWorld: [Rooms](https://rimworldwiki.com/wiki/Rooms) (funciones, impresión y su fórmula), [Bed](https://rimworldwiki.com/wiki/Bed), [Thoughts](https://rimworldwiki.com/wiki/Thoughts), [Ideoligion](https://rimworldwiki.com/wiki/Ideoligion) (requisitos de los altares), [Colony Building Guide](https://rimworldwiki.com/wiki/Colony_Building_Guide); [discusión sobre cómo construyen los colonos](https://steamcommunity.com/app/294100/discussions/0/594023073721667339). Wikipedia: [Cities: Skylines](https://en.wikipedia.org/wiki/Cities:_Skylines), [SimCity](https://en.wikipedia.org/wiki/SimCity), [Townscaper](https://en.wikipedia.org/wiki/Townscaper), [Banished](https://en.wikipedia.org/wiki/Banished_(video_game)), [Going Medieval](https://en.wikipedia.org/wiki/Going_Medieval), [The Sims](https://en.wikipedia.org/wiki/The_Sims), [Space syntax](https://en.wikipedia.org/wiki/Space_syntax), [Model synthesis (colapso de función de onda)](https://en.wikipedia.org/wiki/Model_synthesis). Por resúmenes de búsqueda: [Going Medieval, cuartos](https://goingmedieval.fandom.com/wiki/Rooms) y [gran salón](https://www.escapistmagazine.com/going-medieval-great-hall-guide/), [Songs of Syx, vivienda](https://songsofsyx.com/wiki/index.php/Home) y [foro](https://steamcommunity.com/app/1162750/discussions/0/3414306773851607235), [Manor Lords, parcelas](https://wiki.hoodedhorse.com/Manor_Lords/Burgage_plots), [Townscaper por dentro](https://www.gamedeveloper.com/game-platforms/how-townscaper-works-a-story-four-games-in-the-making), [Emilien y otros, "Procedural generation of villages on arbitrary terrains", 2012](https://perso.liris.cnrs.fr/egalin/Articles/2012-villages.pdf), [Merrell, Schkufza y Koltun, "Computer-generated residential building layouts", 2010](https://doi.org/10.1145/1866158.1866203) y la competencia GDMC (Generative Design in Minecraft; el artículo no abre desde la red de la sesión).
 * Descubrimientos que se ven (leídas el 18 de diciembre de 2026). Wikipedia: [Wheel](https://en.wikipedia.org/wiki/Wheel), [Ljubljana Marshes Wheel](https://en.wikipedia.org/wiki/Ljubljana_Marshes_Wheel), [Bronocice pot](https://en.wikipedia.org/wiki/Bronocice_pot), [Travois](https://en.wikipedia.org/wiki/Travois), [Cart](https://en.wikipedia.org/wiki/Cart), [Wheelbarrow](https://en.wikipedia.org/wiki/Wheelbarrow), [Wagonway](https://en.wikipedia.org/wiki/Wagonway) (los *Hunde* de Agricola), [Domestication of the horse](https://en.wikipedia.org/wiki/Domestication_of_the_horse), [Pottery](https://en.wikipedia.org/wiki/Pottery), [Kiln](https://en.wikipedia.org/wiki/Kiln), [Plough](https://en.wikipedia.org/wiki/Plough), [History of writing](https://en.wikipedia.org/wiki/History_of_writing), [Tally stick](https://en.wikipedia.org/wiki/Tally_stick), [Ferrous metallurgy](https://en.wikipedia.org/wiki/Ferrous_metallurgy), [Bloomery](https://en.wikipedia.org/wiki/Bloomery), [Watermill](https://en.wikipedia.org/wiki/Watermill), [Quern-stone](https://en.wikipedia.org/wiki/Quern-stone), [Harpoon](https://en.wikipedia.org/wiki/Harpoon), [Rope](https://en.wikipedia.org/wiki/Rope), [Smoked fish](https://en.wikipedia.org/wiki/Smoked_fish), [Printing press](https://en.wikipedia.org/wiki/Printing_press), [Steam engine](https://en.wikipedia.org/wiki/Steam_engine); juegos: [Civilization VI](https://en.wikipedia.org/wiki/Civilization_VI), [Anno 1800](https://en.wikipedia.org/wiki/Anno_1800), [Northgard](https://en.wikipedia.org/wiki/Northgard), [The Settlers](https://en.wikipedia.org/wiki/The_Settlers), [Banished](https://en.wikipedia.org/wiki/Banished_(video_game)), [Manor Lords](https://en.wikipedia.org/wiki/Manor_Lords), [Against the Storm](https://en.wikipedia.org/wiki/Against_the_Storm_(video_game)), [Frostpunk](https://en.wikipedia.org/wiki/Frostpunk), [Age of Empires II](https://en.wikipedia.org/wiki/Age_of_Empires_II), [Age of Empires IV](https://en.wikipedia.org/wiki/Age_of_Empires_IV), [Factorio](https://en.wikipedia.org/wiki/Factorio). Wiki de Dwarf Fortress: [Wheelbarrow](https://dwarffortresswiki.org/index.php/Wheelbarrow), [Minecart](https://dwarffortresswiki.org/index.php/Minecart), [Hauling](https://dwarffortresswiki.org/index.php/Hauling), [Kitchen](https://dwarffortresswiki.org/index.php/Kitchen). Wiki de RimWorld: [Research](https://rimworldwiki.com/wiki/Research), [Campfire](https://rimworldwiki.com/wiki/Campfire), [Fueled stove](https://rimworldwiki.com/wiki/Fueled_stove), [Electric stove](https://rimworldwiki.com/wiki/Electric_stove). De memoria, sin poder abrirlas desde la red de la sesión (las wikis de fandom, Factorio, Manor Lords y Against the Storm están bloqueadas): el aspecto de los edificios por era en Civilization y Age of Empires, las casas por nivel y las calles de Anno 1800, los burros en los tramos cargados de The Settlers II, los bueyes de tiro de Manor Lords, los bonos de temporada de Against the Storm, las tecnologías en porcentajes de Songs of Syx y Northgard, y la carretilla y el carro de mano de Age of Empires II como bonos de los aldeanos.
+* Fichas de la fase 6a (leídas el 18 de diciembre de 2026). Wiki de Dwarf Fortress: [Sleep](https://dwarffortresswiki.org/index.php/Sleep), [Bedroom](https://dwarffortresswiki.org/index.php/Bedroom), [Dormitory](https://dwarffortresswiki.org/index.php/Dormitory), [Bedroom design](https://dwarffortresswiki.org/index.php/Bedroom_design). Wiki de RimWorld: [Bed](https://rimworldwiki.com/wiki/Bed), [Rest](https://rimworldwiki.com/wiki/Rest), [Room](https://rimworldwiki.com/wiki/Room), [Home area](https://rimworldwiki.com/wiki/Home_area). Wikipedia: [Bed](https://en.wikipedia.org/wiki/Bed), [Sibudu Cave](https://en.wikipedia.org/wiki/Sibudu_Cave), [Border Cave](https://en.wikipedia.org/wiki/Border_Cave), [Skara Brae](https://en.wikipedia.org/wiki/Skara_Brae), [Box-bed](https://en.wikipedia.org/wiki/Box-bed), [Polyphasic sleep](https://en.wikipedia.org/wiki/Polyphasic_sleep) (sueño en dos tramos, Ekirch), [Co-sleeping](https://en.wikipedia.org/wiki/Co-sleeping), [Hearth](https://en.wikipedia.org/wiki/Hearth). Los foros de jugadores (Reddit) no se alcanzan desde la red de la sesión: las quejas citadas salen de las propias wikis.
+* Eras futuras: fichas listas para programar (leídas el 18 de diciembre de 2026). Wiki de Dwarf Fortress: [Smelter](https://dwarffortresswiki.org/index.php/Smelter), [Fuel](https://dwarffortresswiki.org/index.php/Fuel), [Bronze](https://dwarffortresswiki.org/index.php/Bronze), [Steel](https://dwarffortresswiki.org/index.php/Steel), [Metal](https://dwarffortresswiki.org/index.php/Metal), [Magma forge](https://dwarffortresswiki.org/index.php/Magma_forge), [Wheelbarrow](https://dwarffortresswiki.org/index.php/Wheelbarrow), [Minecart](https://dwarffortresswiki.org/index.php/Minecart), [Water wheel](https://dwarffortresswiki.org/index.php/Water_wheel), [Windmill](https://dwarffortresswiki.org/index.php/Windmill), [Millstone](https://dwarffortresswiki.org/index.php/Millstone), [Quern](https://dwarffortresswiki.org/index.php/Quern), [Library](https://dwarffortresswiki.org/index.php/Library), [Scholar](https://dwarffortresswiki.org/index.php/Scholar). Wiki de RimWorld: [Research](https://rimworldwiki.com/wiki/Research), [Fueled smithy](https://rimworldwiki.com/wiki/Fueled_smithy), [Electric smelter](https://rimworldwiki.com/wiki/Electric_smelter), [Component](https://rimworldwiki.com/wiki/Component), [Watermill generator](https://rimworldwiki.com/wiki/Watermill_generator), [Wind turbine](https://rimworldwiki.com/wiki/Wind_turbine), [Books](https://rimworldwiki.com/wiki/Books), [Deep drill](https://rimworldwiki.com/wiki/Deep_drill). Wikipedia: [Wheel](https://en.wikipedia.org/wiki/Wheel), [Spoke](https://en.wikipedia.org/wiki/Spoke), [Cart](https://en.wikipedia.org/wiki/Cart), [Sweet Track](https://en.wikipedia.org/wiki/Sweet_Track), [Wagonway](https://en.wikipedia.org/wiki/Wagonway), [Bronze Age](https://en.wikipedia.org/wiki/Bronze_Age), [Arsenical bronze](https://en.wikipedia.org/wiki/Arsenical_bronze), [Timna Valley](https://en.wikipedia.org/wiki/Timna_Valley), [Great Orme](https://en.wikipedia.org/wiki/Great_Orme), [Uluburun shipwreck](https://en.wikipedia.org/wiki/Uluburun_shipwreck), [Late Bronze Age collapse](https://en.wikipedia.org/wiki/Late_Bronze_Age_collapse), [Fire-setting](https://en.wikipedia.org/wiki/Fire-setting), [Charcoal](https://en.wikipedia.org/wiki/Charcoal), [Charcoal pile](https://en.wikipedia.org/wiki/Charcoal_pile), [Bellows](https://en.wikipedia.org/wiki/Bellows), [Bloomery](https://en.wikipedia.org/wiki/Bloomery), [Trip hammer](https://en.wikipedia.org/wiki/Trip_hammer), [Hallstatt culture](https://en.wikipedia.org/wiki/Hallstatt_culture), [Watermill](https://en.wikipedia.org/wiki/Watermill), [Barbegal aqueduct and mills](https://en.wikipedia.org/wiki/Barbegal_aqueduct_and_mills), [Windmill](https://en.wikipedia.org/wiki/Windmill), [Panemone windmill](https://en.wikipedia.org/wiki/Panemone_windmill), [Post mill](https://en.wikipedia.org/wiki/Post_mill), [Dust explosion](https://en.wikipedia.org/wiki/Dust_explosion), [Falun Mine](https://en.wikipedia.org/wiki/Falun_Mine), [Cuneiform](https://en.wikipedia.org/wiki/Cuneiform), [Clay tablet](https://en.wikipedia.org/wiki/Clay_tablet), [Runes](https://en.wikipedia.org/wiki/Runes), [Bi Sheng](https://en.wikipedia.org/wiki/Bi_Sheng), [Movable type](https://en.wikipedia.org/wiki/Movable_type), [Printing press](https://en.wikipedia.org/wiki/Printing_press), [Newcomen atmospheric engine](https://en.wikipedia.org/wiki/Newcomen_atmospheric_engine), [Boiler explosion](https://en.wikipedia.org/wiki/Boiler_explosion). De memoria, sin abrir: la "Biblia malvada" de 1631 y los incendios de molinos de viento por el roce del freno. Los foros de jugadores no se alcanzan desde la red de la sesión: las quejas citadas salen de las propias wikis.

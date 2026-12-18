@@ -4,7 +4,7 @@
  */
 import { Mark, Tile } from "./core/map";
 import {
-  BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID,
+  BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID, FLAG_HAND_SHIFT,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type PersonMsg, type PendingItem, type SlowInfo, type UICard,
 } from "./core/protocol";
 import type { GoalView } from "./core/events/goals";
@@ -22,7 +22,7 @@ import {
 import type { CronicaMsg, CronicaReq } from "./core/protocol";
 import type { CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./core/cronica/api";
 import type { EventCard } from "./core/people/api";
-import { formatDate, dateOf, SEASONS, TICKS_PER_DAY } from "./core/calendar";
+import { formatDate, dateOf, SEASONS, TICKS_PER_DAY, DAYS_PER_SEASON } from "./core/calendar";
 import { DEFAULT_AUTOPAUSE, type AutoPauseSettings } from "./core/autopause";
 import { Renderer, type Selection, FAR_TILE } from "./client/render";
 import { attachInput, type Tool, type Rect } from "./client/input";
@@ -44,7 +44,9 @@ import { WorldMap, siteCardHtml, worldGameHtml, clanCardHtml, placeStoreHtml } f
 import type { SiteEval, SiteSuggestion } from "./core/world";
 import type { WorldMsg, WorldPick, ClanMembers, TileMsg } from "./core/protocol";
 import { tileCardHtml, dangerStoreHtml, cavernCardHtml } from "./client/place-ui";
-import type { SaberData, Candidate } from "./core/protocol";
+import type { SaberData, Candidate, MomentoMsg } from "./core/protocol";
+import { libroHtml, tiraHtml, TIRA_MS } from "./client/vista-ui";
+import { heladaEnDias } from "./content/vista";
 import type { EraView } from "./core/saber/api";
 import {
   saberPanelHtml, candidatesHtml, unseenLines, learnersHtml, learnerOptions, teacherOf, saberBadge, saberChanges,
@@ -135,6 +137,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (m.goalsDone) onGoalsDone(m.goalsDone);
     if (m.slow) updateGoals(m.slow);
     onSaberEra(m);
+    if (m.momento) onMomento(m.momento);
     updatePending();
     onSnapshotHints(m);
     onStoneSnapshot(m);
@@ -292,6 +295,7 @@ const hud = {
   log: $("log"), zLabel: $("z-label"), zUp: $<HTMLButtonElement>("z-up"), zDown: $<HTMLButtonElement>("z-down"),
   pause: $("pause"), speed: $("speed"), pausedTag: $("paused-tag"), date: $("s-date"),
 };
+const obrasHud = { w: $("s-obras-w"), n: $("s-obras") };
 let lastLog = "";
 function updateHud(s: Snapshot): void {
   hud.alive.textContent = String(s.alive);
@@ -299,6 +303,10 @@ function updateHud(s: Snapshot): void {
   hud.stone.textContent = String(Math.floor(s.stock.stone));
   hud.ore.textContent = String(Math.floor(s.stock.ore));
   hud.perf.textContent = `${s.simMs.toFixed(2)} ms`;
+  // Fase 6a: obras solas en marcha (fantasma o en obra), con el ícono de la cama; se esconde en cero.
+  const om = s.slow?.obras?.enMarcha ?? slow?.obras?.enMarcha ?? 0;
+  if (obrasHud.n.textContent !== String(om)) obrasHud.n.textContent = String(om);
+  obrasHud.w.hidden = om <= 0;
   // Fecha corta (EXP: 384 px): "D4 · Prim. · A1"; la larga queda en el title y en el lector de pantalla.
   const dk = shortDate(s.tick);
   if (hud.date.textContent !== dk) {
@@ -495,6 +503,15 @@ const sheet = new Sheet({
   openGrave: (person) => openGrave(person),
   biography: (person) => sendCronica({ type: "biografia", person }),
   ref: (el) => onRefTap(el),
+  place: (x, y, z) => {
+    // Fase 6a: "Su lugar" lleva la cámara al jergón y lo señala.
+    cam.cx = x + 0.5;
+    cam.cy = y + 0.5;
+    if (z !== viewZ) setZ(z);
+    flashTarget = { x, y, until: performance.now() + 1200 };
+    sheet.snap("min");
+    needsDraw = true;
+  },
   openAgent: (agent) => {
     select(agent);
     centerOn(agent);
@@ -749,7 +766,7 @@ function onTileInfo(t: TileMsg): void {
   if (!a || a.x !== t.x || a.y !== t.y || a.z !== t.z) return;
   tileAsked = null;
   // Suelo sin material ni nada que contar: no vale una tarjeta.
-  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100)) return;
+  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras) return;
   closeDialogs();
   thing = { kind: "tile", x: t.x, y: t.y, z: t.z };
   thingKey = "";
@@ -762,6 +779,18 @@ function onTileInfo(t: TileMsg): void {
     toast(on ? "🎣 Puesto de pesca: se pesca cuando falta comida." : "Se quitó el puesto de pesca.");
     dlgThing.close();
   });
+  // Fase 6a: Quitar / No aquí sobre una obra sola, y Permitir en una zona "No aquí".
+  thingBody.querySelectorAll<HTMLButtonElement>('[data-act="obra"]').forEach((b) =>
+    b.addEventListener("click", () => {
+      const act = b.dataset.do as "quitar" | "noaqui" | "permitir";
+      const s = snap;
+      if (!s) return;
+      send({ type: "obra", pos: (t.z * s.h + t.y) * s.w + t.x, act });
+      feedback.emit("ui.tap", {});
+      toast(act === "quitar" ? "Quitado. Buscarán otro sitio mañana." : act === "noaqui" ? "⊘ Aquí no harán obras solas." : "Aquí pueden volver a hacer obras solas.");
+      dlgThing.close();
+    }),
+  );
   dlgThing.showModal();
   needsDraw = true;
 }
@@ -837,6 +866,8 @@ const pendingBtn = $<HTMLButtonElement>("pending");
 const dlgPending = $<HTMLDialogElement>("dlg-pending");
 const pendingListEl = $("pending-list");
 let slow: SlowInfo | null = null;
+/** Brillo de un día de juego sobre lo que se usó por primera vez (lo dibuja render.ts). */
+let brillo: { x: number; y: number; z: number; until: number } | null = null;
 let pending: PendingItem[] = [];
 /**
  * Cartas informativas que el jugador abrió en esta sesión, mientras la orden "read_card" vuelve en una foto. Lo
@@ -1154,6 +1185,7 @@ function frame(now: number): void {
       farmWater: tool === "farm" && farmWaterZ === viewZ ? farmWater : null,
       waterState: waterStateZ === viewZ ? waterState : null,
       visitors: viewZ === 0 ? slow?.visitors : null,
+      brillo,
     });
     fx.drawCanvas2D(renderer.ctx, viewZ, renderer.toScreen, cam.tile);
     if (flashTarget && flashTarget.until > now) drawFlash(flashTarget, now);
@@ -1206,7 +1238,7 @@ updatePauseUi();
  * Medición de dibujo desde la consola: medirDibujo(500) dibuja `frames` cuadros con `n` enanos falsos repartidos
  * en la vista y devuelve los ms por cuadro (media y p95). No toca la simulación.
  */
-(window as unknown as { medirDibujo: (n?: number, frames?: number) => unknown }).medirDibujo = (n = 500, frames = 120) => {
+(window as unknown as { medirDibujo: (n?: number, frames?: number, manos?: boolean) => unknown }).medirDibujo = (n = 500, frames = 120, manos = true) => {
   if (!snap) return null;
   const real = snap;
   const ag = new Int16Array(n * AGENT_STRIDE);
@@ -1221,6 +1253,8 @@ updatePauseUi();
     ag[k + 5] = i;
     ag[k + 6] = ((i * 13) % 200) - 100;
     ag[k + 7] = i % 17 === 0 ? 2 : i % 11 === 0 ? 1 : 0;
+    // Fase 6e: con `manos`, cada enano lleva una de las 14 manos (lo que cuesta de verdad: una fila más por mano usada).
+    if (manos) ag[k + 7] |= (1 + (i % 14)) << FLAG_HAND_SHIFT;
   }
   measuring = true;
   renderer.setSnapshot({ ...real, agents: ag, tiles: real.tiles.slice(), marks: real.marks.slice() });
@@ -1365,6 +1399,7 @@ function renderSettings(): void {
   setToggle("o-pause-bad", autoPause.bad);
   setToggle("o-pause-crisis", autoPause.crisis);
   setToggle("o-pause-all", autoPause.all);
+  setToggle("o-pause-firsts", !!autoPause.firsts);
   $<HTMLInputElement>("o-music").value = String(Math.round(st.music * 100));
   $<HTMLInputElement>("o-sfx").value = String(Math.round(st.sfx * 100));
 }
@@ -1389,6 +1424,7 @@ const setAutoPause = (patch: Partial<AutoPauseSettings>) => {
 $("o-pause-bad").addEventListener("click", () => setAutoPause({ bad: !autoPause.bad }));
 $("o-pause-crisis").addEventListener("click", () => setAutoPause({ crisis: !autoPause.crisis }));
 $("o-pause-all").addEventListener("click", () => setAutoPause({ all: !autoPause.all }));
+$("o-pause-firsts").addEventListener("click", () => setAutoPause({ firsts: !autoPause.firsts }));
 const showMenuView = (v: "main" | "confirm" | "settings") => {
   $("menu-main").hidden = v !== "main";
   $("menu-confirm").hidden = v !== "confirm";
@@ -1849,12 +1885,21 @@ function refreshThing(): void {
       dlgThing.close();
       return;
     }
-    const key = `h${th.x},${th.y}|${h.lit}|${st?.fuel ?? "-"}`;
+    const sabe = slow?.saberVe?.brasa ?? false;
+    const key = `h${th.x},${th.y}|${h.lit}|${h.dozing}|${h.vela}|${sabe}|${st?.fuel ?? "-"}`;
     if (key === thingKey) return;
     thingKey = key;
     renderHearthCard(thingBody, h.lit, st ? st.fuel : null, () => {
       send({ type: "hearth", x: th.x, y: th.y, z: th.z, remove: true });
       dlgThing.close();
+    }, {
+      // Fase 6e, brasa dormida: luz o leña, en esta hoguera o en todas.
+      sabe, dozing: h.dozing, vela: h.vela,
+      onSet: (luz, todas) => {
+        send({ type: "brasa", pos: (th.z * snap!.h + th.y) * snap!.w + th.x, luz, todas });
+        feel("ui.toggle", { on: luz });
+        toast(luz ? (todas ? "🔥 Todas las hogueras alumbran toda la noche." : "🔥 Esta hoguera alumbra toda la noche.") : todas ? "🌙 De noche, todas duermen con la brasa tapada." : "🌙 De noche, esta hoguera duerme con la brasa tapada.");
+      },
     });
   }
 }
@@ -1888,9 +1933,15 @@ function placeHearth(x: number, y: number, inside: boolean): void {
 
 function drawStore(): void {
   if (!snap) return;
-  renderStore(storeBody, { food: snap.stock.food, stone: snap.stock.stone, ore: snap.stock.ore, alive: snap.alive, stone2: slow?.stone }, setPolicy);
+  // Fase 6e: para cuántos días alcanza la comida, en número con "Muescas de cuenta" y en palabras sin ella.
+  const w = slow?.winter;
+  const cuenta = slow?.saberVe?.cuenta ?? true;
+  const eat = w ? w.mouths - w.farmsNow : 0;
+  const foodDays = w && w.mouths > 0 ? { days: eat > 0 ? snap.stock.food / eat : Infinity, cuenta } : null;
+  renderStore(storeBody, { food: snap.stock.food, stone: snap.stock.stone, ore: snap.stock.ore, alive: snap.alive, stone2: slow?.stone, foodDays }, setPolicy);
   // Invierno y familias (F3-VIDA-03 y la cuenta del invierno) van justo después de las reservas.
-  const life = lifeStoreHtml(slow?.winter, slow?.growth, dateOf(snap.tick).season, slow?.cold?.[3] ?? true);
+  const helada = slow?.saberVe?.lunas && slow.cold ? heladaEnDias(snap.tick, slow.cold, TICKS_PER_DAY, DAYS_PER_SEASON) : undefined;
+  const life = lifeStoreHtml(slow?.winter, slow?.growth, dateOf(snap.tick).season, slow?.cold?.[3] ?? true, cuenta, helada);
   if (life) {
     const anchor = storeBody.querySelector("ul.store");
     if (anchor) anchor.insertAdjacentHTML("afterend", `<div class="store-life">${life}</div>`);
@@ -1963,7 +2014,7 @@ function onLifeSnapshot(m: Snapshot): void {
   if (m.events?.some((e) => e.type === "birth")) hintMoment("primer_nacimiento");
   if (!m.slow) return;
   const season = dateOf(m.tick).season;
-  const chip = winterChip(m.slow.winter, season);
+  const chip = winterChip(m.slow.winter, season, m.slow.saberVe?.cuenta ?? true);
   const k = chip ? `${chip.text}|${chip.warn}` : "";
   if (k !== winterKey) {
     winterKey = k;
@@ -2294,6 +2345,19 @@ window.addEventListener("resize", () => worldMode && layoutWorld());
 new ResizeObserver(() => worldMode && layoutWorld()).observe(worldBox);
 
 
+// Fase 6e: `?demo=vista` deja en la consola demoVista(noche) para revisar la brasa, la tabla, la tira y el Libro.
+if (new URLSearchParams(location.search).get("demo") === "vista")
+  (window as unknown as { demoVista: (night?: boolean) => void }).demoVista = (night = true) => {
+    send({ type: "demo_vista", night });
+    // Cámara sobre la primera hoguera del nivel, de cerca.
+    const h = snap?.hearths;
+    if (h && h.length >= 3) {
+      cam.cx = h[0] + 0.5;
+      cam.cy = h[1] + 0.5;
+      cam.tile = 40;
+    }
+  };
+
 // --- Fase 5: saber, medidores y era (src/client/saber-ui.ts, eras-ui.ts; decisión "Interfaz de la fase 5") ---
 /** `?demo=saber`: datos de ejemplo (saber-fixtures.ts) para revisar la pantalla sin jugar; en la consola, demoEra(fase, {near, low, era}). */
 const DEMO = new URLSearchParams(location.search).get("demo") === "saber";
@@ -2353,6 +2417,8 @@ const eraBody = $("era-body");
 const dlgMoment = $<HTMLDialogElement>("dlg-era-moment");
 
 function resetSaberEra(): void {
+  brillo = null; // fase 6e: el brillo y la tira de la partida anterior
+  momentoEl.hidden = true;
   saberData = null;
   eraView = null;
   eraPrimed = false;
@@ -2474,6 +2540,40 @@ function setEra(v: EraView | null): void {
   }
 }
 
+// --- Fase 6e: la primera vez que se usa un saber (tira con Ver, brillo de un día y sonido; pausa solo si se pidió) ---
+const momentoEl = $("momento");
+let momentoTimer = 0;
+let momentoAt: MomentoMsg | null = null;
+function onMomento(m: MomentoMsg): void {
+  if (DEMO || !snap) return;
+  momentoAt = m;
+  brillo = { x: m.x, y: m.y, z: m.z, until: snap.tick + TICKS_PER_DAY };
+  momentoEl.innerHTML = tiraHtml(m);
+  momentoEl.hidden = false;
+  clearTimeout(momentoTimer);
+  momentoTimer = window.setTimeout(() => (momentoEl.hidden = true), TIRA_MS);
+  feel("saber.first", { name: m.name, text: m.text, x: m.x, y: m.y, z: m.z });
+  if (autoPause.firsts && !userPaused) {
+    setPaused(true);
+    showPauseReason(`Primera vez: ${m.name}`);
+  }
+  needsDraw = true;
+}
+momentoEl.addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-ver],[data-cerrar]");
+  if (!t) return;
+  if (t.dataset.ver !== undefined && momentoAt) {
+    // "Ver": la cámara va solo porque el jugador lo pidió.
+    cam.cx = momentoAt.x + 0.5;
+    cam.cy = momentoAt.y + 0.5;
+    if (momentoAt.z !== viewZ) setZ(momentoAt.z);
+    needsDraw = true;
+    feel("ui.tap", {});
+  }
+  momentoEl.hidden = true;
+  clearTimeout(momentoTimer);
+});
+
 function flash(el: HTMLElement): void {
   el.classList.remove("flash");
   void el.offsetWidth;
@@ -2484,7 +2584,8 @@ function flash(el: HTMLElement): void {
 type SaberMode =
   | { kind: "list"; focus?: string }
   | { kind: "cands"; line: string; list: Candidate[] | null; all: boolean }
-  | { kind: "teach"; saber: string };
+  | { kind: "teach"; saber: string }
+  | { kind: "libro" };
 let saberMode: SaberMode = { kind: "list" };
 
 function openSaber(line?: string): void {
@@ -2515,6 +2616,8 @@ function drawSaber(keep: boolean): void {
       return drawSaber(false);
     }
     saberBody.innerHTML = candidatesHtml(line, saberMode.list, saberMode.all);
+  } else if (saberMode.kind === "libro") {
+    saberBody.innerHTML = libroHtml(d?.libro, d?.known);
   } else {
     const id = saberMode.saber;
     const s = d?.known.find((k) => k.id === id);
@@ -2534,10 +2637,16 @@ function onCandidates(line: string, list: Candidate[]): void {
 }
 
 saberBody.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-assign],[data-cand],[data-teach],[data-learner],[data-agent],[data-back],[data-more]");
+  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-assign],[data-cand],[data-teach],[data-learner],[data-agent],[data-back],[data-more],[data-libro]");
   if (!t || !saberData) return;
   const ds = t.dataset;
-  if (ds.back !== undefined) {
+  if (ds.libro !== undefined) {
+    // Fase 6e: el Libro de inventos.
+    saberMode = { kind: "libro" };
+    drawSaber(false);
+    saberBody.scrollTop = 0;
+    feel("ui.tap", {});
+  } else if (ds.back !== undefined) {
     saberMode = { kind: "list" };
     drawSaber(false);
     feel("ui.back", {});

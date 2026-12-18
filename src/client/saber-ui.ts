@@ -137,7 +137,10 @@ export function forgottenHtml(s: SaberUI, lines: readonly LineaUI[]): string {
 export function saberPanelHtml(data: SaberData | null, newLines: ReadonlySet<string> = new Set()): string {
   if (!data) return `<p class="empty">La colonia todavía no indaga nada.</p>`;
   const { sabido, olvidado } = sortKnown(data.known);
-  let h = `<h3 class="sec">💭 Indagando <small>${data.lines.length}</small></h3>`;
+  // Fase 6e: el Libro de inventos (vista-ui.ts), arriba de todo.
+  const n = data.libro?.length ?? 0;
+  let h = n ? `<button type="button" class="libro-btn" data-libro="1">📖 Libro de inventos <small>${n} ${n === 1 ? "página" : "páginas"}</small><i aria-hidden="true">›</i></button>` : "";
+  h += `<h3 class="sec">💭 Indagando <small>${data.lines.length}</small></h3>`;
   h += data.lines.length
     ? `<p class="hint">Cada idea es una <b>línea de indagación</b>: si sale, la colonia sabe algo nuevo. Sin nadie, avanza despacio (quien tuvo la idea, en sus ratos libres). Quien indaga la saca antes y deja otros trabajos.</p><div class="lineas">${data.lines.map((l) => lineCardHtml(l, newLines.has(l.id))).join("")}</div>`
     : `<p class="empty">Ninguna idea abierta por ahora. Las líneas nacen de lo que la colonia vive y hace.</p>`;

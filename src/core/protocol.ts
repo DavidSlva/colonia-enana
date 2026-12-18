@@ -1,5 +1,6 @@
 /** Mensajes entre la pantalla (hilo principal) y la simulación (Web Worker). */
 import type { ThirstInfo } from "./systems/agua";
+import type { ObraInfo, ObrasPendiente } from "./systems/obras";
 import type { Mark } from "./map";
 import type { Command } from "./sim";
 import type { PersonCard, EventCard, KinRef } from "./people/api";
@@ -21,7 +22,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" }
     >
   | SaberCommand;
 
@@ -37,6 +38,11 @@ export type ToSim =
   | { type: "site"; x: number; y: number }
   /** Carga una partida. `tag` vuelve en "loaded" o "error" ("boot" al arrancar, "import" al importar). */
   | { type: "load"; data: ArrayBuffer; tag?: string }
+  /**
+   * Solo `?demo=vista` (fase 6e, para revisar la pantalla): la colonia sabe tapar la brasa, contar y las lunas, y todos
+   * saben todo; la partida corre hasta `night` (de noche) o el próximo amanecer. Lo concedido no se guarda (la hoguera con leña que pone si no hay, sí).
+   */
+  | { type: "demo_vista"; night: boolean }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   | { type: "pause"; paused: boolean }
@@ -193,6 +199,14 @@ export interface SlowInfo {
   visitors?: VisitorCamp[];
   /** Fase 6b: enanos con sed (systems/agua.ts, thirstView). Null si nadie tiene sed. */
   thirst?: ThirstInfo | null;
+  /** Fase 6a: obras solas en marcha (contador de la barra) y el pendiente "no hay sitio" con su causa. */
+  obras?: { enMarcha: number; pendiente: ObrasPendiente | null } | null;
+  /**
+   * Fase 6e, el saber que revela: `cuenta` = alguien sabe "Muescas de cuenta" (el almacén da números y días exactos;
+   * sin ella, palabras); `brasa` = alguien sabe "Brasa dormida" (la tarjeta de la hoguera ofrece luz o leña); `lunas` =
+   * alguien sabe "Cuenta de las lunas" (el almacén dice en cuántos días llega la primera helada).
+   */
+  saberVe?: { cuenta: boolean; brasa: boolean; lunas: boolean };
 }
 
 /** REV4-11: campamento de una visita en el mapa local: la tienda y una casilla por figura (pares x, y). */
@@ -249,6 +263,10 @@ export interface TileMsg {
   water?: WaterTileInfo;
   /** Fase 6b: roca o tierra pegada al agua (aviso antes de picarla). */
   besideWater?: boolean;
+  /** Fase 6a: la obra que la colonia hizo (o va a hacer) sola en la casilla: para quién, por qué y por qué ahí. */
+  obra?: ObraInfo;
+  /** Fase 6a: la casilla está en una zona "No aquí" (el texto de la tarjeta). */
+  noObras?: string;
 }
 
 /** La cuenca de una casilla de agua, para su tarjeta (systems/agua.ts, BasinInfo). */
@@ -357,6 +375,18 @@ export const MOOD_UNKNOWN = -32768;
 export const FLAG_DRAFTED = 1, FLAG_BREAK = 2;
 /** Etapa de la vida en A_FLAGS (F3-VIDA-02): niño (sprite chico, sin barba) y anciano (barba canosa). Ninguno = adulto. */
 export const FLAG_CHILD = 4, FLAG_ELDER = 8;
+/**
+ * Fase 6e (cimiento 19): lo que lleva en la mano, en 4 bits de A_FLAGS desde FLAG_HAND_SHIFT (Hand de src/art/dwarf.ts;
+ * 0 = sin dato). Lo arma el worker (src/client/hand.ts) con el trabajo y lo que sabe la persona; el núcleo no lo usa.
+ */
+export const FLAG_HAND_SHIFT = 4, FLAG_HAND_MASK = 0xf;
+/**
+ * Fase 6e: duerme en su lugar (jergón o rincón de la fase 6a, systems/obras.ts `camaDe`): pose con manta y almohada.
+ * Sin este bit, quien duerme lo hace acurrucado en la piedra.
+ */
+export const FLAG_BED = 0x100;
+/** Bits del tercer valor de `Snapshot.hearths` (fase 6e): encendida, dormida ahora (brasa) y con luz toda la noche. */
+export const HEARTH_LIT = 1, HEARTH_DOZING = 2, HEARTH_VELA = 4;
 
 /** Resumen de un colono para la lista, las prioridades y las alertas (se manda ~2 veces por segundo). */
 export interface ColonistSummary {
@@ -442,8 +472,22 @@ export interface Snapshot {
    * cambió); si falta, vale el anterior.
    */
   mats?: Uint8Array;
-  /** Hogueras del nivel visible: x, y, encendida (1/0), de a tres. */
+  /** Hogueras del nivel visible: x, y, estado (bits HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA), de a tres. */
   hearths?: Int16Array;
+  /**
+   * Fase 6e (systems/vista.ts): objetos del nivel visible que muestran un saber, de a cuatro: tipo, x, y, n.
+   * Tipo 1 = tabla de muescas (n = muescas marcadas).
+   */
+  vista?: Int16Array;
+  /** Fase 6e: el último momento de primera vez (solo viene cuando cambia; la pantalla muestra la tira una vez). */
+  momento?: MomentoMsg;
+  /**
+   * Fase 6a (systems/obras.ts): obras solas del nivel visible, de a cuatro: x, y, tipo (ObraTipo: 1 jergón, 2 rincón) y
+   * estado (0 fantasma, 1 en obra, 2 hecha).
+   */
+  obras?: Int16Array;
+  /** Fase 6a: casillas "No aquí" del nivel visible (x, y alternados). */
+  noObras?: Int16Array;
   /**
    * Fase 5: el saber de la colonia (lo sabido, lo olvidado y las líneas de indagación). Solo viene en las fotos lentas
    * y cuando cambió; si falta, vale el anterior. `null` = la partida no tiene el módulo del saber.
@@ -470,6 +514,45 @@ export interface Snapshot {
 export interface SaberData {
   known: SaberUI[];
   lines: LineaUI[];
+  /** Fase 6e: el Libro de inventos (una página por saber sabido u olvidado), si hay crónica o primeras veces. */
+  libro?: LibroPagina[];
+}
+
+/** Fase 6e: la primera vez que se usó un descubrimiento, para la tira, el brillo y "Ver". */
+export interface MomentoMsg {
+  seq: number;
+  id: string;
+  name: string;
+  text: string;
+  tick: number;
+  x: number;
+  y: number;
+  z: number;
+  agent: number;
+}
+
+/** Fase 6e: una página del Libro de inventos. */
+export interface LibroPagina {
+  id: string;
+  name: string;
+  /** 2 sabido, 3 olvidado. */
+  state: number;
+  /** El nombre en la lengua de la colonia y su traducción (si hay lengua). */
+  word?: string;
+  gloss?: string;
+  /** Quién tuvo la idea y quién la terminó (nombres), el año y la chispa. Sin ellos: lo sabían los fundadores. */
+  idea?: string;
+  hecho?: string;
+  year?: number;
+  why?: string;
+  /** Lo que dejó en la crónica: la primera vez que se usó ("Día 3 de otoño, año 4: …"). */
+  primera?: string;
+  /** Lo que se ve de él hoy (seVe.vista). */
+  vista?: string;
+  /** Portadores vivos. */
+  carriers: number;
+  /** Año en que se olvidó (si está olvidado). */
+  lostYear?: number;
 }
 export type SaberUI = SaberView & {
   /** Colono de cada portador y aprendiz (mismo orden que `carriers` y `learners`); −1 si no tiene. */
@@ -513,6 +596,8 @@ export interface PersonMsg {
   origin?: { clan: number; name: string } | null;
   /** Fase 5: saberes que porta o aprende (lo arma el worker, saber-data.ts). */
   saberes?: { id: string; name: string; role: "porta" | "aprende"; pct?: number; only: boolean; risk: 0 | 1 | 2 }[];
+  /** Fase 6a: su lugar para dormir, en una frase ("Duerme en su jergón, junto al fuego, con Ovo"), y su casilla (o -1). */
+  lugar?: { text: string; x: number; y: number; z: number } | null;
 }
 
 /** Tradición de la colonia (Menú → Tradición). */

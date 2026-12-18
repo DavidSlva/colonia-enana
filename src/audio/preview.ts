@@ -68,6 +68,7 @@ const SAMPLE: { [K in FeedbackType]: FeedbackEvents[K] } = {
   "hearth.out": { x: 3, y: 2, z: Z },
   "saber.found": { name: "Barro cocido" },
   "saber.lost": { name: "Fuego guardado" },
+  "saber.first": { name: "Brasa dormida", text: "Hilda tapa la brasa con ceniza: la hoguera duerme", x: 0, y: 0, z: 0 },
   "era.warning": { text: "Se acerca otra era: falta Instituciones" },
   "era.change": { name: "Era del Asentamiento" },
   "era.fall": { name: "Era de la Piedra Viva" },

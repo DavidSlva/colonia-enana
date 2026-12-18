@@ -11,7 +11,8 @@
  *  - Crisis (people.inBreak): suelta el trabajo y deja de estar reclutado.
  *  - Trabajando: experiencia (people.addXp) y refresco de la velocidad de trabajo en caché.
  *  - Pensamientos: "comio_bien" al comer, "sin_comida" con hambre y sin comida (se repite),
- *    "durmio_en_el_suelo" al despertar (todavía no hay camas).
+ *    al despertar, "durmio_bien" si durmió en su lugar o "durmio_en_el_suelo" si no (fase 6a, obras.ts: con sueño,
+ *    quien tiene lugar camina hasta él antes de dormirse; ahí descansa un poco más rápido).
  *
  * N1 (Tier.Simple, cada SIMPLE_NEEDS_PERIOD ticks), necesidades gruesas: solo hambre, con incrementos escalados
  *  para conservar la misma escala de tiempo; come al instante del almacén (sin actividad) y muere de hambre igual.
@@ -163,11 +164,12 @@ export function needsDetailed(sim: Sim, st: SystemsState): void {
 
     // Fatiga
     if (act === Activity.Sleeping) {
-      const f = ag.fatigue[a] - SLEEP_RECOVERY;
+      const f = ag.fatigue[a] - SLEEP_RECOVERY - (st.restHook ? st.restHook(a) : 0);
       ag.fatigue[a] = f > 0 ? f : 0;
       if (f <= 0) {
         ag.activity[a] = Activity.Idle;
-        people?.addThought(pid, "durmio_en_el_suelo");
+        const th = st.wakeHook ? st.wakeHook(a) : "durmio_en_el_suelo";
+        people?.addThought(pid, th);
       }
       continue;
     }
@@ -196,6 +198,7 @@ export function needsDetailed(sim: Sim, st: SystemsState): void {
       continue;
     }
     if (ag.fatigue[a] >= (drafted ? DRAFTED_FATIGUE_SLEEP : FATIGUE_SLEEP)) {
+      if (!drafted && st.sleepHook?.(a)) continue; // fase 6a: va caminando a su lugar
       releaseJob(sim, st, a);
       ex.clearPath(a);
       ag.activity[a] = Activity.Sleeping;

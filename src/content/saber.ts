@@ -45,6 +45,11 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     common: true,
     key: true,
     why: ["{n} vio humear un tronco que alcanzó el rayo."],
+    seVe: {
+      vista: "Las hogueras encendidas en el mapa, con su llama y su círculo de luz.",
+      donde: ["mapa"],
+      pendiente: "El guardián que lleva la brasa a una hoguera nueva y la última llama con borde de alerta.",
+    },
   },
   {
     id: "recoleccion",
@@ -60,6 +65,12 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     common: true,
     key: true,
     why: ["{n} vio a los hozadores escarbar siempre los mismos hongos."],
+    seVe: {
+      vista: "Quien sabe distinguir los hongos sale a recolectar con un cesto; quien no, junta con las manos.",
+      donde: ["mano"],
+      manos: ["cesto", "a_mano"],
+      pendiente: "La marca de los hongos venenosos en la lente de huertos y la intoxicación sin portador.",
+    },
   },
   {
     id: "piedra_tallada",
@@ -75,6 +86,12 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     founders: 2,
     key: true,
     why: ["{n} se cortó con una piedra partida y se quedó mirándola."],
+    seVe: {
+      vista: "El que tiene herramienta tallada cava con un pico de lasca y el que no, a mano (polvo en el suelo); el tallador golpea con la piedra junto al fuego.",
+      donde: ["mano"],
+      manos: ["pico_lasca", "a_mano", "percutor", "lanza"],
+      pendiente: "El rincón de tallado con lascas en el suelo y el desgaste de la herramienta en la ficha.",
+    },
   },
   {
     id: "caza",
@@ -90,6 +107,12 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     founders: 3,
     key: true,
     why: ["{n} siguió las huellas de un corzuelo hasta el agua."],
+    seVe: {
+      vista: "El cazador sale con la lanza en la mano (punta de lasca si tiene herramienta, palo aguzado si no).",
+      donde: ["mano"],
+      manos: ["lanza", "lanza_palo"],
+      pendiente: "Las huellas de las presas en la superficie y el cazador que vuelve cargando la presa.",
+    },
   },
   {
     id: "huerto",
@@ -105,6 +128,11 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     founders: 3,
     key: true,
     why: ["{n} notó que los hongos brotan donde se tiró la comida vieja."],
+    seVe: {
+      vista: "Los huertos en el mapa, con su etapa de crecimiento.",
+      donde: ["mapa"],
+      pendiente: "El semillero de esporas.",
+    },
   },
   {
     id: "asar",
@@ -119,6 +147,12 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Saben asar la carne y los hongos: lo cocinado no se pudre y alimenta mejor.",
     founders: 3,
     why: ["{n} dejó caer un hongo en la brasa y le gustó el olor."],
+    seVe: {
+      vista: "El cocinero va a la hoguera inclinado con lo crudo a la espalda y asa con un espetón.",
+      donde: ["mano"],
+      manos: ["cargar", "espeton"],
+      pendiente: "El humo con olor sobre la hoguera.",
+    },
   },
   {
     id: "relato",
@@ -133,6 +167,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Saben contar lo que pasó para que no se olvide.",
     common: true,
     why: ["{n} repitió junto al fuego lo que le contó su abuela."],
+    seVe: {
+      pendiente: "Solo de datos. La velada junto a la hoguera (corro y un mayor que cuenta) llega con la escena de la tradición oral, más adelante en la fase 6e.",
+    },
   },
 
   // =============================================================================================
@@ -151,6 +188,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Sembrar en surcos y guardar la mejor espora: los huertos rinden un cuarto más.",
     key: true,
     why: ["{n} vio que el huerto que regó con cuidado dio el doble.", "{n} guardó las esporas del hongo más grande para ver qué pasaba."],
+    seVe: {
+      pendiente: "Multiplicador invisible (+25 % huerto). Faltan los huertos en hileras y la cepa con nombre.",
+    },
   },
   {
     id: "acequia",
@@ -165,6 +205,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     unlocks: ["huerto_riego"],
     text: "Canaletas que llevan el agua al huerto: los huertos secos pierden la mitad de lo que perdían.",
     why: ["{n} siguió el hilo de agua que goteaba hasta el huerto más verde."],
+    seVe: {
+      pendiente: "Multiplicador invisible en huertos secos. Falta el canal trazado con agua (fase 6b).",
+    },
   },
   {
     id: "ahumado",
@@ -178,6 +221,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     unlocks: ["conserva"],
     text: "Colgar la comida sobre el humo: lo crudo guardado se pudre un cuarto menos.",
     why: ["{n} notó que la carne colgada sobre el fuego no se echó a perder."],
+    seVe: {
+      pendiente: "Multiplicador invisible (−25 % podrido). Falta el ahumadero (objeto de casilla, fase 6e con la 6a).",
+    },
   },
   {
     id: "corral",
@@ -192,6 +238,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Encerrar a los mansos y dejarlos crecer: las presas mansas dan la mitad más de carne.",
     key: true,
     why: ["{n} trajo una cría de hozador viva y no hubo quien la comiera."],
+    seVe: {
+      pendiente: "Multiplicador invisible (+50 % carne mansa). Falta el corral con valla y los hozadores con nombre.",
+    },
   },
   {
     id: "barro",
@@ -206,6 +255,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Vasijas de barro horneado y tapadas: lo crudo guardado se pudre casi la mitad menos.",
     key: true,
     why: ["{n} vio el barro endurecerse junto al fuego.", "{n} encontró una huella de bota cocida en la tierra de la hoguera."],
+    seVe: {
+      pendiente: "Multiplicador invisible (−40 % podrido). Faltan las vasijas en la despensa, que se rompen, y la fosa de cocción.",
+    },
   },
   {
     id: "piedra_pulida",
@@ -219,6 +271,12 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     unlocks: ["herramienta_dura"],
     text: "Frotar la piedra con arena y agua: las herramientas duran la mitad más.",
     why: ["{n} se pasó una tarde frotando una piedra contra la arena del río."],
+    seVe: {
+      vista: "Quien sabe pulir la piedra cava con un pico de cabeza clara y brillante.",
+      donde: ["mano"],
+      manos: ["pico_pulido"],
+      pendiente: "Las paredes alisadas (calidad de los cuartos, 6a) y la barra de desgaste en la ficha.",
+    },
   },
   {
     id: "trenzado",
@@ -232,6 +290,12 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     unlocks: [], // abre otros saberes por `requires` (con su id), no con una clave (AUD5-09)
     text: "Fibras de tallo trenzadas: cuerdas para atar, colgar y arrastrar. Abre otros saberes.",
     why: ["{n} trenzó tallos secos mientras esperaba que se apagara el fuego."],
+    seVe: {
+      vista: "Quien sabe trenzar y pescar con arpón lleva el arpón atado con un rollo de cuerda.",
+      donde: ["mano"],
+      manos: ["arpon_cuerda"],
+      pendiente: "Cortinas en los nichos, cuerdas en las escaleras y que el arpón sin cuerda se pierda con un pez grande.",
+    },
   },
   {
     id: "brasa_dormida",
@@ -243,8 +307,13 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     minLevel: 1,
     cost: 12,
     unlocks: ["fuego_lento"],
-    text: "Tapar la brasa con ceniza para que dure: cada carga de combustible rinde un tercio más.",
+    text: "De noche la brasa se tapa con ceniza: la hoguera duerme, gasta la mitad y calienta, pero alumbra poco y atrae fieras.",
     why: ["{n} encontró brasas vivas bajo la ceniza a la mañana."],
+    seVe: {
+      vista: "De noche la hoguera duerme: sin llama, brasas rojas bajo la ceniza y una luz roja corta (2 casillas en vez de 5). Su tarjeta deja elegir luz toda la noche o dormir, en una hoguera o en todas.",
+      donde: ["mapa", "interfaz"],
+      pendiente: "La pose de soplar la brasa al alba y el gancho \"La noche que nadie sopló la brasa\".",
+    },
   },
   {
     id: "horno",
@@ -259,6 +328,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Una cúpula de barro que guarda el calor: cada tanda cocinada da una ración más.",
     key: true,
     why: ["{n} tapó una olla con otra y la comida salió mejor."],
+    seVe: {
+      pendiente: "Multiplicador invisible (+1 ración por tanda). Falta el horno como objeto de casilla con su carta de propuesta (6e con la 6a).",
+    },
   },
   {
     id: "galeria",
@@ -273,6 +345,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Leer la veta y apuntalar el techo: se excava un 15 % más rápido.",
     key: true,
     why: ["{n} se dio cuenta de que la roca se parte mejor siguiendo la veta."],
+    seVe: {
+      pendiente: "Multiplicador invisible (+15 % excavar). Faltan los postes en las galerías y las grietas antes del derrumbe.",
+    },
   },
   {
     id: "despensa",
@@ -288,6 +363,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Una cámara fresca y seca para lo guardado: lo crudo se pudre un quinto menos.",
     key: true,
     why: ["{n} notó que la comida olvidada en la cueva honda seguía buena."],
+    seVe: {
+      pendiente: "Multiplicador invisible (−20 % podrido). Falta la sala con estantes donde la comida está en un lugar (6a).",
+    },
   },
   {
     id: "hierba_herida",
@@ -302,6 +380,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Un musgo que limpia las heridas: las graves se complican menos y la fiebre mata menos.",
     key: true,
     why: ["{n} vio a un hozador herido revolcarse en el mismo musgo.", "{n} se puso musgo en un corte y no se le infectó."],
+    seVe: {
+      pendiente: "Multiplicador invisible (menos complicaciones y fiebre). Faltan las vendas en el herido y el rincón del curandero.",
+    },
   },
   {
     id: "narria",
@@ -315,6 +396,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     unlocks: ["acarreo"],
     text: "Dos palos atados para arrastrar la carga: se construye un 10 % más rápido.",
     why: ["{n} arrastró una piedra grande sobre unas ramas atadas."],
+    seVe: {
+      pendiente: "Multiplicador invisible (+10 % construir). Faltan la narria arrastrada y las sendas en el suelo.",
+    },
   },
   {
     id: "punta_endurecida",
@@ -328,6 +412,12 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     unlocks: ["caza_certera"],
     text: "Endurecer la punta de la lanza en la brasa: se acierta más al cazar.",
     why: ["{n} dejó una lanza junto al fuego y la punta quedó dura como hueso."],
+    seVe: {
+      vista: "Quien sabe endurecer la punta caza con una lanza de punta negra, quemada al fuego.",
+      donde: ["mano"],
+      manos: ["lanza_endurecida"],
+      pendiente: "Que las lanzas se rompan y las endurecidas permitan cazar fieras grandes.",
+    },
   },
   {
     id: "muescas",
@@ -342,6 +432,11 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Un palo con una muesca por cada canasta: el clan lleva la cuenta. Cuenta como institución para cambiar de era.",
     key: true,
     why: ["{n} empezó a marcar en la pared cuántos días faltan para el invierno."],
+    seVe: {
+      vista: "La tabla de muescas junto a la hoguera más vieja, con una muesca por día contado; el almacén dice para cuántos días alcanza la comida y el invierno en números (sin ella, en palabras).",
+      donde: ["mapa", "interfaz"],
+      pendiente: "Mudar la tabla a la despensa cuando exista (6a), el contador marcando (pose) y que la tabla se pueda quemar.",
+    },
   },
   {
     id: "rito",
@@ -357,6 +452,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Despedir a los muertos con una piedra de su oficio: la muerte de alguien lejano ya no apena a todo el clan.",
     key: true,
     why: ["{n} dejó una piedra tallada sobre una tumba y otros lo imitaron."],
+    seVe: {
+      pendiente: "Efecto sin vista (la muerte lejana ya no apena a todos). Faltan las piedras talladas sobre las tumbas y el cortejo.",
+    },
   },
   {
     id: "consejo",
@@ -372,6 +470,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Los mayores se sientan en ronda a decidir: una discusión deja la mitad de rencor.",
     key: true,
     why: ["{n} juntó a los viejos junto al fuego para zanjar una pelea."],
+    seVe: {
+      pendiente: "Efecto sin vista (la discusión deja la mitad de rencor). Falta el círculo de piedras donde se juntan los mayores.",
+    },
   },
   {
     id: "cuenta_lunas",
@@ -385,6 +486,11 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     unlocks: ["calendario"],
     text: "Contar las lunas entre heladas: se sabe cuándo vuelve cada estación. Cuenta como institución para cambiar de era.",
     why: ["{n} se fijó en que la helada llega siempre tras el mismo número de lunas."],
+    seVe: {
+      vista: "El almacén dice en cuántos días llega la primera helada (\"Por las lunas: la primera helada llega en 12 días\").",
+      donde: ["interfaz"],
+      pendiente: "Las marcas de lunas en una pared donde entra la luz, el aviso de invierno más temprano y la fiesta de estación.",
+    },
   },
   {
     id: "hongo_luz",
@@ -400,6 +506,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Un hongo de lo hondo que brilla y crece sin parar: los huertos rinden un cuarto más (otra ruta al surco).",
     rare: true,
     why: ["{n} bajó a lo más hondo y volvió con un hongo que brillaba en la mano."],
+    seVe: {
+      pendiente: "Multiplicador invisible (raro, +25 % huerto). Faltan los huertos que brillan azul y alumbran.",
+    },
   },
   // Fase 6b, agua viva (src/core/systems/agua.ts): se pesca a mano desde el principio con "Rastro y lanza"; el arpón
   // lo mejora (decisión "Agua viva" en docs/decisiones.md).
@@ -416,5 +525,11 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     unlocks: ["arpon"],
     text: "Una punta de hueso con dientes hacia atrás: el pez no se suelta. Cada pesca da una ración más.",
     why: ["{n} vio que el pez se soltaba de la lanza lisa y le talló dientes a un hueso."],
+    seVe: {
+      vista: "El pescador que lo sabe pesca con un arpón de punta de hueso con púa; el que no, a mano.",
+      donde: ["mano"],
+      manos: ["arpon", "a_mano"],
+      pendiente: "La pose de lanzar en la orilla y los peces grandes de las cuencas hondas.",
+    },
   },
 ];

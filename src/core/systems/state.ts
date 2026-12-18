@@ -283,6 +283,14 @@ export class SystemsState {
   digHook: ((tile: number, a: number, i: number, mat: number) => void) | null = null;
   /** Fase 6b (agua.ts): el colono `a` trajo comida con agua (raíces, tunas, sangre): `n` sorbos para la sed. */
   juiceHook: ((a: number, n: number) => void) | null = null;
+  /**
+   * Fase 6a (obras.ts): dormir en su lugar. sleepHook: el colono `a` tiene sueño; true si se fue caminando a su lugar
+   * (todavía no duerme). wakeHook: despertó; devuelve el pensamiento ("durmio_bien" o "durmio_en_el_suelo").
+   * restHook: fatiga extra que recupera por pasada (más en su lugar).
+   */
+  sleepHook: ((a: number) => boolean) | null = null;
+  wakeHook: ((a: number) => string) | null = null;
+  restHook: ((a: number) => number) | null = null;
 
   constructor(map: GameMap, agents: Agents, farmSlices: number) {
     this.jobs = new JobBoard(map);

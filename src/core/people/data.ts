@@ -377,7 +377,7 @@ export const THOUGHTS = [
   { id: "sin_comida", label: "No había nada que comer", mood: -8, duration: D, stack: 2, stackPct: 50, memory: "Los días de hambre", shift: [[F.generosidad, -2]] },
   { id: "comio_mal", label: "Tuvo que comer algo asqueroso", mood: -4, duration: D, stack: 2, stackPct: 50, memory: null, pending: "comida variada (cocina)" },
   { id: "durmio_en_el_suelo", label: "Durmió sobre la piedra pelada", mood: -4, duration: D, stack: 1, stackPct: 0, memory: null },
-  { id: "durmio_bien", label: "Durmió en una buena cama", mood: 3, duration: D, stack: 1, stackPct: 0, memory: null, pending: "camas" },
+  { id: "durmio_bien", label: "Durmió en una buena cama", mood: 3, duration: D, stack: 1, stackPct: 0, memory: null },
   // Trabajo
   { id: "termino_trabajo", label: "Terminó un trabajo", mood: 2, duration: D / 2, stack: 3, stackPct: 50, memory: null },
   { id: "excavo", label: "Terminó una excavación", mood: 2, duration: D / 2, stack: 3, stackPct: 50, memory: null, likeKind: "roca" },
@@ -435,6 +435,8 @@ export const THOUGHTS = [
   { id: "vio_incendio", label: "Vio el fuego escaparse de la hoguera", mood: -5, duration: D, stack: 1, stackPct: 0, memory: null },
   // Fase 6b: agua viva (src/core/systems/agua.ts; agregado al final: el orden se guarda)
   { id: "sed", label: "Tiene sed: no hay agua a su alcance", mood: -7, duration: D, stack: 3, stackPct: 50, memory: "Los días de sed", shift: [[F.ansiedad, 1]] },
+  // Fase 6a: el corro del fuego (systems/obras.ts; agregado al final: el orden se guarda)
+  { id: "durmio_en_corro", label: "Durmió en el corro, entre todos", mood: 1, duration: D, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

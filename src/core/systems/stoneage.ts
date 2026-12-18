@@ -79,6 +79,9 @@ import {
   STALKS_TICKS,
   FUEL_TARGET_DAYS,
   HEARTH_RADIUS,
+  EMBER_RADIUS,
+  EMBER_BURN_PCT,
+  isNightTick,
   COLD_MAX_Z,
   COLD_PERIOD,
   FIRE_RISK_PERMILLE,
@@ -311,7 +314,8 @@ export interface StoneAgeView {
   toolsInUse: number;
   /** Raciones cocinadas (incluidas en la comida). */
   cooked: number;
-  hearths: { pos: number; lit: boolean }[];
+  /** Hogueras: encendida y, de noche, si duerme con la brasa tapada (fase 6e). */
+  hearths: { pos: number; lit: boolean; dozing: boolean }[];
   animals: AnimalView[];
   /** Política de caza por especie (0 nunca, 1 cuando falta comida, 2 siempre). */
   policy: number[];
@@ -351,7 +355,7 @@ export function stoneAgeView(sim: Sim): StoneAgeView | null {
     tools: s.tools,
     toolsInUse: s.toolsInUse(sim),
     cooked: s.cooked,
-    hearths: s.hearthPos.map((p, h) => ({ pos: p, lit: s.hearthFuel[h] > 0 })),
+    hearths: s.hearthPos.map((p, h) => ({ pos: p, lit: s.hearthFuel[h] > 0, dozing: systems.get(sim)?.dozing(h) ?? false })),
     animals,
     policy: Array.from(s.policy),
     attacksYear: s.attackYear === dateOf(sim.tick).year ? s.attacksYear : 0,
@@ -394,6 +398,15 @@ class StoneAgeSystem {
   private readonly fireRng: Rng;
   /** Fauna del lugar (fase 4): qué especies, cuántas y dónde están las cavernas. */
   private readonly plan: FaunaPlan;
+  /**
+   * Fase 6e (systems/vista.ts los pone): ¿el jugador pidió luz toda la noche en esa hoguera? y la primera vez que se
+   * usa un saber (id del descubrimiento, colono o -1, casilla). Sin vista.ts, ninguna vela y nada se anota.
+   */
+  velando: ((pos: number) => boolean) | null = null;
+  usoHook: ((id: string, a: number, pos: number) => void) | null = null;
+  /** Caché del tick: ¿es de noche y la colonia sabe dormir la brasa? (derivado del tick y del saber). */
+  private nightTick = -1;
+  private nightDoze = false;
 
   constructor(
     private readonly sim: Sim,
@@ -425,8 +438,31 @@ class StoneAgeSystem {
     return Math.max(Math.abs(this.xOf(i) - this.xOf(j)), Math.abs(this.yOf(i) - this.yOf(j)));
   }
 
-  /** ¿La casilla está en la luz de una hoguera encendida? */
+  /**
+   * Brasa dormida (fase 6e): ¿la hoguera h duerme ahora? De noche, si la colonia sabe tapar la brasa (fuego_lento) y
+   * nadie pidió luz toda la noche en esa hoguera. Dormida: gasta EMBER_BURN_PCT % y alumbra EMBER_RADIUS casillas.
+   */
+  dozing(h: number): boolean {
+    const s = this.s;
+    if (s.hearthFuel[h] <= 0) return false;
+    const sim = this.sim;
+    if (this.nightTick !== sim.tick) {
+      this.nightTick = sim.tick;
+      this.nightDoze = isNightTick(sim.tick) && better(sim, "fuego_lento");
+    }
+    return this.nightDoze && !(this.velando?.(s.hearthPos[h]) ?? false);
+  }
+
+  /** ¿La casilla está en la luz de una hoguera encendida? (una brasa dormida alumbra menos: EMBER_RADIUS). */
   lit(i: number): boolean {
+    const s = this.s;
+    for (let h = 0; h < s.hearthPos.length; h++)
+      if (s.hearthFuel[h] > 0 && this.dist(i, s.hearthPos[h]) <= (this.dozing(h) ? EMBER_RADIUS : HEARTH_RADIUS)) return true;
+    return false;
+  }
+
+  /** ¿La casilla está en el calor de una hoguera encendida? (la brasa dormida también calienta). */
+  warm(i: number): boolean {
     const s = this.s;
     for (let h = 0; h < s.hearthPos.length; h++) if (s.hearthFuel[h] > 0 && this.dist(i, s.hearthPos[h]) <= HEARTH_RADIUS) return true;
     return false;
@@ -830,6 +866,8 @@ class StoneAgeSystem {
     const tool = a < this.s.toolDur.length && this.s.toolDur[a] > 0;
     const rng = this.huntRng;
     const hitPct = Math.min(95, HUNT_HIT_BASE + 2 * skill + (tool ? 15 : 0) + (better(sim, "caza_certera") ? 10 : 0));
+    // Fase 6e: la primera cacería con la punta endurecida (vista.ts mira si esa persona lo sabe).
+    if (this.usoHook && better(sim, "caza_certera")) this.usoHook("punta_endurecida", a, sim.agents.pos[a]);
     if (rng.int(100) < hitPct) {
       const dmg = 2 + (tool ? 1 : 0) + (skill >= 10 ? 1 : 0);
       if (f.hp[k] <= dmg) {
@@ -941,10 +979,13 @@ class StoneAgeSystem {
     let litCount = 0;
     for (let h = 0; h < s.hearthPos.length; h++) {
       const was = s.hearthFuel[h] > 0;
-      s.hearthFuel[h] = Math.max(0, s.hearthFuel[h] - FIRE_PERIOD);
+      // Brasa dormida (fase 6e): de noche, tapada con ceniza, gasta menos (y alumbra menos: lit).
+      const doze = this.dozing(h);
+      if (doze) this.usoHook?.("brasa_dormida", -1, s.hearthPos[h]);
+      s.hearthFuel[h] = Math.max(0, s.hearthFuel[h] - (doze ? Math.floor((FIRE_PERIOD * EMBER_BURN_PCT) / 100) : FIRE_PERIOD));
       if (s.hearthFuel[h] <= 0 && s.fuel > 0) {
         s.fuel--;
-        s.hearthFuel[h] += better(sim, "fuego_lento") ? Math.floor((FUEL_TICKS * 4) / 3) : FUEL_TICKS;
+        s.hearthFuel[h] += FUEL_TICKS;
       }
       if (s.hearthFuel[h] > 0) litCount++;
       else if (was) wentOut = true;
@@ -957,9 +998,9 @@ class StoneAgeSystem {
           : "Una hoguera se apagó: no queda combustible. Un huerto 🌱 da tallos secos para el fuego; excavar tierra u hongos, raíces y tallos.",
       );
     }
-    // Incendio: solo una hoguera encendida pegada a hongos o a un huerto.
+    // Incendio: solo una hoguera encendida pegada a hongos o a un huerto (la brasa tapada con ceniza no salta).
     for (let h = 0; h < s.hearthPos.length; h++) {
-      if (s.hearthFuel[h] <= 0) continue;
+      if (s.hearthFuel[h] <= 0 || this.dozing(h)) continue;
       const i = s.hearthPos[h];
       if (this.flammableAround(i, false) === 0 || this.fireRng.int(1000) >= FIRE_RISK_PERMILLE) continue;
       this.wildfire(i);
@@ -1089,7 +1130,7 @@ class StoneAgeSystem {
       const pid = ag.nameId[a];
       // Frío extremo (REV3-07): a la intemperie (superficie, sin fuego ni piel) junta frío; si no, se le pasa.
       let exposed = false;
-      if (this.lit(p)) people.addThought(pid, "calor_hoguera");
+      if (this.warm(p)) people.addThought(pid, "calor_hoguera");
       else if (this.zOf(p) <= COLD_MAX_Z) {
         if (covered < this.s.hide) covered++;
         else {
@@ -1335,7 +1376,11 @@ export function installStoneAge(sim: Sim, st: SystemsState, pf: PathFinder): Sto
   };
   st.speedHook = (a, skill, v) => sys.speed(a, skill, v);
   st.eatHook = () => sys.eat();
-  st.digHook = (t, _a, _i, mat) => sys.dug(t, mat);
+  st.digHook = (t, a, i, mat) => {
+    sys.dug(t, mat);
+    // Fase 6e: el primer pico de piedra pulida (quien lo sabe y cava con herramienta).
+    if (sys.usoHook && a >= 0 && a < s.toolDur.length && s.toolDur[a] > 0 && better(sim, "herramienta_dura")) sys.usoHook("piedra_pulida", a, i);
+  };
 
   sim.onCommand("hunt", (_s, c: Command) => {
     if (c.type === "hunt") sys.setHunt(c.animal, !!c.on);

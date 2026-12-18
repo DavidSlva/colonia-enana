@@ -69,6 +69,8 @@ export interface SheetCallbacks {
   biography(person: number): void;
   /** Fase 6: tocar una referencia de la biografía (persona, saber, palabra, capítulo) o "Ver sus hechos". */
   ref(el: HTMLElement): void;
+  /** Fase 6a: tocar "Su lugar" lleva la cámara a su jergón. */
+  place?(x: number, y: number, z: number): void;
 }
 
 /** Hoja inferior con la ficha de un colono. Se arrastra entre plegada, media y completa. */
@@ -106,8 +108,12 @@ export class Sheet {
       // REV6-12: las referencias de la biografía con su área de 44 px (la más cercana al toque).
       const ref = refFromTap(this.body, e);
       if (ref) return cb.ref(ref);
-      const t = (e.target as HTMLElement).closest<HTMLElement>("[data-skill],[data-person],[data-agent],[data-grave],[data-ref],[data-bio-registro]");
+      const t = (e.target as HTMLElement).closest<HTMLElement>("[data-skill],[data-person],[data-agent],[data-grave],[data-ref],[data-bio-registro],[data-lugar]");
       if (!t) return;
+      if (t.dataset.lugar !== undefined) {
+        const [x, y, z] = t.dataset.lugar.split(",").map(Number);
+        return cb.place?.(x, y, z);
+      }
       if (t.dataset.ref !== undefined || t.dataset.bioRegistro !== undefined) return cb.ref(t);
       if (t.dataset.agent !== undefined) return cb.openAgent(Number(t.dataset.agent));
       if (t.dataset.grave !== undefined) return cb.openGrave(Number(t.dataset.grave));
@@ -245,6 +251,12 @@ export class Sheet {
           return `<div class="crisis">🪦 ${esc(c.death?.text ?? m.task)}</div>`;
         }
         if (c.breakState) h += `<div class="crisis">💢 En crisis: <b>${esc(c.breakState)}</b>. No acepta trabajos.</div>`;
+        // Fase 6a: su lugar para dormir (tocarlo lleva la cámara al jergón).
+        const lg = m.lugar;
+        if (lg)
+          h += lg.x >= 0
+            ? `<button class="lugar" data-lugar="${lg.x},${lg.y},${lg.z}">🛏 <span>${esc(lg.text)}</span></button>`
+            : `<div class="lugar">🛏 <span>${esc(lg.text)}</span></div>`;
         h += `<div class="row"><span>Ánimo</span>${bar(c.mood + 100, 200, moodColor(c.mood))}<b>${signed(c.mood)}</b></div>`;
         h += `<div class="row"><span>Estrés</span>${bar(c.stress, 100, c.stress > 60 ? "#e0533d" : c.stress > 30 ? "#e8b04a" : "#7fd36b")}<b>${Math.round(c.stress)}</b></div>`;
         h += `<h4>Por qué se siente así</h4>`;

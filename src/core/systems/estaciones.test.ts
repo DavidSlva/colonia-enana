@@ -71,7 +71,8 @@ describe("estaciones: sin órdenes se sufre, pero con aviso", () => {
     const { sim, cards } = colony(2026, 60, true);
     expect(sim.agents.alive).toBe(10);
     expect(cards.some((c) => c.title === "Se acerca el invierno" || c.title === "El invierno está cerca")).toBe(false);
-    expect(sim.stock.food).toBeGreaterThan(200);
+    // Fase 6a: caminar hasta el jergón para dormir quita un poco de tiempo de recolección (antes > 200; hoy ~190).
+    expect(sim.stock.food).toBeGreaterThan(170);
     expect(winterOutlookOf(sim)!.enough).toBe(true);
   }, 60_000);
 });

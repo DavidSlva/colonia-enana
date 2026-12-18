@@ -12,7 +12,9 @@ export * from "./color";
 export * from "./palette";
 export { Sprite, hash4, rng, valueNoise } from "./sprite";
 export { N, E, S, W, VARIANTS, kindOf, autoMask, tileMask, variantOf, faceHeight, paintTile } from "./tiles";
-export { DWARF_SIZE, HatStyle, BeardStyle, type DwarfLook, type DwarfOptions, dwarfLook, dwarfSprite } from "./dwarf";
+export {
+  DWARF_SIZE, HatStyle, BeardStyle, type DwarfLook, type DwarfOptions, dwarfLook, dwarfSprite, Hand, HAND_COUNT, HAND_NAMES, HAND_FRAMES,
+} from "./dwarf";
 export { CREATURE_SIZE, CREATURE_KINDS, creatureSprite } from "./creatures";
 export { ICON_SIZE, ICON_NAMES, type IconName, iconSprite, moodIcon, MARK_NAMES, type MarkName, markSprite } from "./icons";
 export {

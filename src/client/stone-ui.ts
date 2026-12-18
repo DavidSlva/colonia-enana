@@ -6,8 +6,9 @@
  */
 import {
   type Snapshot, type StoneInfo, FAUNA_STRIDE, F_ID, F_SPECIES, F_X, F_Y, F_FLAGS,
-  FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
+  FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA,
 } from "../core/protocol";
+import { BRASA, diasEnPalabras } from "../content/vista";
 import type { FeedbackEvents, FeedbackType } from "../feel";
 import { SPECIES } from "../core/systems/fauna";
 import { esc } from "./colony-ui";
@@ -51,11 +52,15 @@ export function animalNear(s: Snapshot | null, tx: number, ty: number, radius: n
   return best;
 }
 
-/** Hoguera del nivel visible en (x, y): encendida o no; null si no hay. */
-export function hearthAt(s: Snapshot | null, x: number, y: number): { lit: boolean } | null {
+/**
+ * Hoguera del nivel visible en (x, y): encendida o no, dormida ahora (brasa tapada, fase 6e) y con luz toda la noche;
+ * null si no hay.
+ */
+export function hearthAt(s: Snapshot | null, x: number, y: number): { lit: boolean; dozing: boolean; vela: boolean } | null {
   const h = s?.hearths;
   if (!h) return null;
-  for (let k = 0; k + 2 < h.length; k += 3) if (h[k] === x && h[k + 1] === y) return { lit: h[k + 2] === 1 };
+  for (let k = 0; k + 2 < h.length; k += 3)
+    if (h[k] === x && h[k + 1] === y) return { lit: (h[k + 2] & HEARTH_LIT) !== 0, dozing: (h[k + 2] & HEARTH_DOZING) !== 0, vela: (h[k + 2] & HEARTH_VELA) !== 0 };
   return null;
 }
 
@@ -135,19 +140,48 @@ export function renderAnimalCard(
   el.querySelectorAll<HTMLButtonElement>('[data-act="policy"]').forEach((b) => b.addEventListener("click", () => on.policy(Number(b.dataset.level))));
 }
 
-/** Tarjeta de hoguera: qué hace, si está encendida y botón para quitarla. */
-export function renderHearthCard(el: HTMLElement, lit: boolean, fuel: number | null, onRemove: () => void): void {
+/** Brasa dormida en la tarjeta de la hoguera (fase 6e): la decisión luz o leña, para esta hoguera o para todas. */
+export interface HearthNight {
+  /** ¿Alguien sabe "Brasa dormida"? Sin ella no hay decisión (y la tarjeta lo dice). */
+  sabe: boolean;
+  dozing: boolean;
+  vela: boolean;
+  /** `luz`: alumbra entera toda la noche; `todas`: para todas las hogueras. */
+  onSet: (luz: boolean, todas: boolean) => void;
+}
+
+/** Sección "De noche" de la tarjeta de la hoguera (HTML). */
+export function hearthNightHtml(n: HearthNight): string {
+  if (!n.sabe) return "";
+  return (
+    `<h4>🌙 ${BRASA.titulo}</h4>` +
+    `<p class="card-text">${n.vela ? BRASA.vela : BRASA.duerme}${n.dozing ? ` <b>${BRASA.ahora}</b>` : ""}</p>` +
+    `<div class="seg" role="radiogroup" aria-label="De noche">` +
+    `<button role="radio" data-brasa="0" aria-checked="${!n.vela}" class="${!n.vela ? "active" : ""}">${BRASA.dormir}</button>` +
+    `<button role="radio" data-brasa="1" aria-checked="${n.vela}" class="${n.vela ? "active" : ""}">${BRASA.velar}</button>` +
+    `</div>` +
+    `<div class="card-opts"><button data-brasa-todas="0">${BRASA.todasDormir}</button><button data-brasa-todas="1">${BRASA.todasVelar}</button></div>`
+  );
+}
+
+/** Tarjeta de hoguera: qué hace, si está encendida, de noche (brasa dormida, fase 6e) y botón para quitarla. */
+export function renderHearthCard(el: HTMLElement, lit: boolean, fuel: number | null, onRemove: () => void, night?: HearthNight): void {
   el.innerHTML =
     `<h2>🔥 Hoguera</h2>` +
-    `<p class="card-meta">${lit ? "Encendida" : "Apagada: falta combustible"}</p>` +
+    `<p class="card-meta">${lit ? (night?.dozing ? "Encendida: duerme con la brasa tapada" : "Encendida") : "Apagada: falta combustible"}</p>` +
     `<p class="card-text">${
       lit
         ? "Da luz (las fieras no entran a 5 casillas), calor en invierno, y junto a ella se cocina y se tallan herramientas de piedra."
         : "Sin fuego no hay luz, ni calor, ni cocina. Vuelve a prender sola cuando haya combustible: con un huerto 🌱, alguien junta tallos secos; excavar tierra u hongos también da."
     }</p>` +
-    (fuel !== null ? `<p class="beast-risk">🪵 Combustible en el almacén: <b>${fuel}</b> · cada hoguera gasta 2 por día. Con poco, alguien junta tallos secos de los huertos.</p>` : "") +
+    (fuel !== null ? `<p class="beast-risk">🪵 Combustible en el almacén: <b>${fuel}</b> · cada hoguera gasta 2 por día${night?.sabe ? " (menos si duerme de noche)" : ""}. Con poco, alguien junta tallos secos de los huertos.</p>` : "") +
+    (night ? hearthNightHtml(night) : "") +
     `<div class="card-opts"><button data-act="remove" class="danger">Quitar hoguera</button></div>`;
   el.querySelector('[data-act="remove"]')!.addEventListener("click", onRemove);
+  if (night) {
+    el.querySelectorAll<HTMLButtonElement>("[data-brasa]").forEach((b) => b.addEventListener("click", () => night.onSet(b.dataset.brasa === "1", false)));
+    el.querySelectorAll<HTMLButtonElement>("[data-brasa-todas]").forEach((b) => b.addEventListener("click", () => night.onSet(b.dataset.brasaTodas === "1", true)));
+  }
 }
 
 export interface StoreInput {
@@ -156,6 +190,19 @@ export interface StoreInput {
   ore: number;
   alive: number;
   stone2: StoneInfo | null | undefined;
+  /**
+   * Fase 6e, Muescas de cuenta: para cuántos días alcanza la comida (comida ÷ lo que se come de más por día; Infinity si
+   * los huertos dan más de lo que se come) y si la colonia cuenta (número exacto) o no (palabras).
+   */
+  foodDays?: { days: number; cuenta: boolean } | null;
+}
+
+/** Para cuántos días alcanza la comida, en número (sabiendo contar) o en palabras (fase 6e). */
+export function foodDaysText(days: number, cuenta: boolean): string {
+  if (!Number.isFinite(days)) return "Los huertos dan más de lo que se come";
+  if (!cuenta) return `Alcanza ${diasEnPalabras(days)}`;
+  const d = Math.floor(days);
+  return `Alcanza para ${d} ${d === 1 ? "día" : "días"} (cuenta de la tabla de muescas)`;
 }
 
 /**
@@ -168,7 +215,7 @@ export function renderStore(el: HTMLElement, p: StoreInput, onPolicy: (species: 
     `<li><span class="si">${icon}</span><span class="sl"><b>${label}</b><small>${note}</small></span><b class="sv">${value}</b></li>`;
   let html =
     `<ul class="store">` +
-    row("🍄", "Comida", String(Math.floor(p.food)), st && st.cooked > 0 ? `${st.cooked} raciones cocinadas al fuego (se comen primero)` : "Huertos, recolección y caza") +
+    row("🍄", "Comida", String(Math.floor(p.food)), (p.foodDays ? `${esc(foodDaysText(p.foodDays.days, p.foodDays.cuenta))} · ` : "") + (st && st.cooked > 0 ? `${st.cooked} raciones cocinadas al fuego (se comen primero)` : "Huertos, recolección y caza")) +
     row("🪨", "Piedra", String(Math.floor(p.stone)), "Huertos (5 por casilla), hogueras (3) y herramientas (2)") +
     row("✨", "Mineral", String(Math.floor(p.ore)), "Se guarda para lo que viene");
   if (st) {
@@ -225,8 +272,10 @@ export class StoneWatcher {
       for (let k = 0; k + 2 < h.length; k += 3) {
         const before = was.get(h[k + 1] * s.w + h[k]);
         const pos = { x: h[k], y: h[k + 1], z: s.z };
-        if (h[k + 2] === 1 && before !== 1) this.emit("hearth.lit", pos);
-        else if (h[k + 2] === 0 && before === 1) this.emit("hearth.out", pos);
+        // Dormir o despertar la brasa no es prender ni apagar (fase 6e): solo cuenta el bit de encendida.
+        const on = (h[k + 2] & HEARTH_LIT) !== 0, wasOn = before !== undefined && (before & HEARTH_LIT) !== 0;
+        if (on && !wasOn) this.emit("hearth.lit", pos);
+        else if (!on && wasOn) this.emit("hearth.out", pos);
       }
     }
     if (p && p.tick !== s.tick) {

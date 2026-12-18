@@ -6,6 +6,7 @@
 import { Tile } from "../core/map";
 import type { TileMsg, DangerInfo, WaterTileInfo } from "../core/protocol";
 import { esc } from "./colony-ui";
+import { obraHtml, noObrasHtml } from "./obras-ui";
 
 const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
@@ -56,7 +57,10 @@ export function tileCardHtml(t: TileMsg): string {
   if (t.besideWater) row("💧 Agua", "Pegada al agua. Por ahora la roca la contiene: picarla no anega nada.");
   if (rows.length) h += `<ul class="family tile-facts">${rows.join("")}</ul>`;
   const f = t.farm;
-  if (f && (f.planted || f.dryPct < 100)) h += farmHtml(f);
+  if (f && (f.planted || f.dryPct < 100) && !t.obra) h += farmHtml(f);
+  // Fase 6a: la obra sola de la casilla (¿Por qué?, Quitar, No aquí) y la zona "No aquí" (Permitir).
+  if (t.obra) h += obraHtml(t.obra);
+  if (t.noObras) h += noObrasHtml(t.noObras);
   return h;
 }
 

@@ -51,6 +51,23 @@ export interface DescubrimientoDef {
   why?: string[];
   /** Riesgo de indagarlo, en una frase ("puede quemar el taller"), para LineaView.risk. */
   risk?: string;
+  /**
+   * Fase 6e (cimiento 19, "lo que se descubre se ve"): qué se ve en el mapa o la interfaz por saber esto, o por qué
+   * todavía no. Solo datos: el núcleo no lo lee. La prueba de contenido (content.test.ts) cuenta la deuda de vista.
+   */
+  seVe?: SeVe;
+}
+
+/** Lo que se ve de un descubrimiento (fase 6e). Ver "Descubrimientos que se ven" en docs/diseno.md. */
+export interface SeVe {
+  /** Lo que se ve HOY en el juego, implementado (una frase, verdadera). Sin esto, el descubrimiento es deuda de vista. */
+  vista?: string;
+  /** Dónde se ve: lo que llevan los enanos, algo en el mapa, o un dato o panel de la interfaz. */
+  donde?: ("mano" | "mapa" | "interfaz")[];
+  /** Manos del arte que lo muestran (HAND_NAMES de src/art/dwarf.ts): la prueba comprueba que existan. */
+  manos?: string[];
+  /** Lo que falta para verse (o para verse entero) y qué parte de la fase 6e (u otra) lo trae. Obligatorio sin `vista`. */
+  pendiente?: string;
 }
 
 /** Estado de un descubrimiento en la colonia. */

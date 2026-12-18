@@ -23,9 +23,14 @@ export interface AutoPauseSettings {
   crisis: boolean;
   /** Pausar con cualquier carta, también las buenas y neutras. */
   all: boolean;
+  /**
+   * Fase 6e: pausar cuando algo se usa por primera vez (la tira de abajo). No por defecto (cimiento 19: el momento es
+   * corto y sin pausa salvo que el jugador lo pida). Lo aplica la pantalla al mostrar la tira.
+   */
+  firsts?: boolean;
 }
 
-export const DEFAULT_AUTOPAUSE: Readonly<AutoPauseSettings> = { bad: true, crisis: true, all: false };
+export const DEFAULT_AUTOPAUSE: Readonly<AutoPauseSettings> = { bad: true, crisis: true, all: false, firsts: false };
 
 export interface PauseDecision {
   /** Pausar (puede ser false si solo hay que frenar a 1×). */

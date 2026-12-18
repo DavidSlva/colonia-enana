@@ -361,8 +361,9 @@ describe("saber: auditoría de la fase 5", () => {
     }
     expect(orphans).toEqual([]);
     // Las que solo cuentan para el medidor (su texto lo dice) y las que además tienen efecto.
-    expect(meterOnly.sort()).toEqual(["calendario", "conteo"]);
-    expect(effect).toEqual(expect.arrayContaining(["ritos", "consejo", "almacen", "hogueras", "huertos", "curar"]));
+    // Fase 6e: "conteo" ya tiene efecto (la tabla de muescas y los números del almacén, systems/vista.ts).
+    expect(meterOnly.sort()).toEqual(["calendario"]);
+    expect(effect).toEqual(expect.arrayContaining(["ritos", "consejo", "almacen", "hogueras", "huertos", "curar", "conteo"]));
     for (const d of DESCUBRIMIENTOS) if (d.unlocks.some((k) => meterOnly.includes(k))) expect(d.text, d.id).toContain("institución");
   });
 

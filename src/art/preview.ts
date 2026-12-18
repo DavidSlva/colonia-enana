@@ -8,7 +8,7 @@ import {
   type RGB, type TileAtlas, type IconName, type MarkName, Kind, KIND_COUNT, KIND_NAMES, VARIANTS, UI, CONTRAST_RULES, Season,
   buildAtlas, buildIconAtlas, DwarfCache, terrainPalette, kindOf, tileMask, variantOf, flatColor, ambient, dwarfLook,
   contrast, hex, toHex, gray, simulateCVD, ICON_NAMES, MARK_NAMES, ICON_SIZE, iconSprite, spriteCanvas,
-  dwarfSprite, paintTile, toImageData, type AnyCanvas,
+  dwarfSprite, paintTile, toImageData, type AnyCanvas, Hand, HAND_COUNT, HAND_NAMES,
 } from "./index";
 
 const app = document.getElementById("app")!;
@@ -362,6 +362,40 @@ function sceneCanvas(k: number, o: SceneOpts): HTMLCanvasElement {
     ),
   );
   el.appendChild(blitScaled(sheet, k, "niño · adulto · anciano (quieto, camina, pica) · lo mismo en gris"));
+}
+
+{
+  // Fase 6e (cimiento 19): lo que llevan en la mano según el trabajo y lo que sabe cada persona (src/client/hand.ts).
+  const el = section(
+    "Lo que llevan en la mano",
+    "Una fila por mano: pica ×2, camina ×2, quieto, y a la derecha a la escala del mapa (casilla de 24 px) y en gris. Cargar inclina el cuerpo y lleva el bulto a la espalda.",
+  );
+  el.id = "manos";
+  const k = intScale(29);
+  const seed = 23;
+  const cols: [number, number][] = [[Activity.Working, 0], [Activity.Working, 1], [Activity.Walking, 0], [Activity.Walking, 1], [Activity.Idle, 0]];
+  for (let h = 1; h < HAND_COUNT; h++) {
+    const sheet = document.createElement("canvas");
+    sheet.width = (cols.length * 2) * 13 + 1;
+    sheet.height = 14;
+    const g = sheet.getContext("2d")!;
+    g.fillStyle = "#332a22";
+    g.fillRect(0, 0, sheet.width, sheet.height);
+    cols.forEach(([a, f], i) => {
+      const sp = dwarfSprite(seed, a, f, { hand: h as Hand });
+      g.drawImage(spriteCanvas(sp), 1 + i * 13, 1);
+      sp.map((c) => { const v = Math.round(0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]); return [v, v, v]; });
+      g.drawImage(spriteCanvas(sp), 1 + (cols.length + i) * 13, 1);
+    });
+    const name = document.createElement("p");
+    name.textContent = `${h} · ${HAND_NAMES[h]}`;
+    el.appendChild(name);
+    const row = document.createElement("div");
+    row.className = "row";
+    row.appendChild(blitScaled(sheet, k));
+    row.appendChild(blitScaled(sheet, intScale(24)));
+    el.appendChild(row);
+  }
 }
 
 // ------------------------------------------------------------------------------------------------

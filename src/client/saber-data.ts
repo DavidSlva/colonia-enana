@@ -13,7 +13,15 @@ import { Tier } from "../core/agents";
 import { saberOf } from "../core/saber";
 import { erasOf } from "../core/eras";
 import type { EraView } from "../core/saber/api";
-import type { SaberData, Candidate, PersonMsg } from "../core/protocol";
+import type { SaberData, Candidate, PersonMsg, LibroPagina } from "../core/protocol";
+import { cronicaOf } from "../core/cronica";
+import { HechoTipo } from "../core/cronica/api";
+import { lenguaOf } from "../core/idioma";
+import { hashString } from "../core/rng";
+import { dateOf, formatDate } from "../core/calendar";
+import { vistaOf } from "../core/systems";
+import { DESCUBRIMIENTOS } from "../content/saber";
+import { ALGUIEN, PRIMERA_VEZ } from "../content/vista";
 
 /** Colono con detalle (N0) del id de una vista, o −1: solo esos tienen ficha y reciben órdenes. */
 function n0(sim: Sim, a: number): number {
@@ -28,7 +36,69 @@ export function saberDataOf(sim: Sim): SaberData | null {
   return {
     known: v.known.map((k) => ({ ...k, carrierAgents: k.carriers.map((c) => n0(sim, c.id)), learnerAgents: k.learners.map((l) => n0(sim, l.id)) })),
     lines: v.lines.map((l) => ({ ...l, assignedAgent: l.assigned ? n0(sim, l.assigned.id) : -1 })),
+    libro: libroOf(sim, v.known),
   };
+}
+
+const DEF = new Map(DESCUBRIMIENTOS.map((d) => [d.id, d]));
+
+/**
+ * Fase 6e: el Libro de inventos (docs/diseno.md, "Descubrimientos que se ven", regla 9). Una página por saber sabido u
+ * olvidado: su nombre en la lengua de la colonia, quién tuvo la idea y quién la terminó (hecho Descubrimiento de la
+ * crónica), la primera vez que se usó (systems/vista.ts) y lo que se ve de él. Recorre los hechos importantes una vez
+ * por cambio del saber (los menores no cuentan: se compactan y aquí no se leen).
+ */
+export function libroOf(sim: Sim, known: readonly { id: string; name: string; state: number; carrierCount?: number; carriers: unknown[] }[]): LibroPagina[] {
+  const cr = cronicaOf(sim);
+  const st = cr?.store;
+  const found = new Map<string, number>();
+  const lost = new Map<string, number>();
+  if (st)
+    for (let r = 0; r < st.len; r++) {
+      const k = st.k[r];
+      if (k !== HechoTipo.Descubrimiento && k !== HechoTipo.SaberPerdido) continue;
+      const id = st.getStr(st.s[r]);
+      if (!id) continue;
+      if (k === HechoTipo.Descubrimiento) {
+        if (!found.has(id)) found.set(id, r); // la primera vez que se supo (no un recuerdo)
+      } else lost.set(id, r);
+    }
+  const L = lenguaOf(sim);
+  const vi = vistaOf(sim);
+  const nm = (p: number) => (p >= 0 ? sim.names[p] ?? "alguien" : undefined);
+  return known.map((k) => {
+    const pg: LibroPagina = { id: k.id, name: k.name, state: k.state, carriers: k.carrierCount ?? k.carriers.length };
+    if (L) {
+      try {
+        const g = L.name(0, "obra", hashString(`invento:${k.id}`));
+        if (g?.word) {
+          pg.word = g.word;
+          pg.gloss = g.spanish ?? g.gloss;
+        }
+      } catch {
+        /* sin nombre en la lengua */
+      }
+    }
+    const r = found.get(k.id);
+    if (st && r !== undefined) {
+      const a = st.a[r], b = st.b[r];
+      pg.hecho = nm(a);
+      pg.idea = nm(b >= 0 ? b : a);
+      pg.year = dateOf(st.t[r]).year;
+      pg.why = st.getStr(st.s2[r]);
+    }
+    const pv = vi?.primera(k.id);
+    if (pv) {
+      const who = pv.person >= 0 ? sim.names[pv.person] : undefined;
+      const txt = PRIMERA_VEZ[k.id]?.cronica(who ?? ALGUIEN);
+      if (txt) pg.primera = `${formatDate(pv.tick)}. ${txt}`;
+    }
+    const lr = lost.get(k.id);
+    if (st && k.state === 3 && lr !== undefined) pg.lostYear = dateOf(st.t[lr]).year;
+    const ve = DEF.get(k.id)?.seVe?.vista;
+    if (ve) pg.vista = ve;
+    return pg;
+  });
 }
 
 export class SaberEraFeed {
@@ -48,7 +118,7 @@ export class SaberEraFeed {
   next(sim: Sim): { saber?: SaberData | null; era?: EraView | null } {
     const out: { saber?: SaberData | null; era?: EraView | null } = {};
     const s = saberOf(sim);
-    const sk = s ? `${s.version}|${sim.agents.alive}|${sim.agents.count}` : "none";
+    const sk = s ? `${s.version}|${sim.agents.alive}|${sim.agents.count}|${vistaOf(sim)?.version ?? 0}` : "none";
     if (sk !== this.saberKey) {
       this.saberKey = sk;
       this.data = saberDataOf(sim);

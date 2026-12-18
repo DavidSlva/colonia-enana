@@ -1116,3 +1116,21 @@ Tareas de `docs/revisiones/fase-6-jugabilidad.md` (2026-12-18, commit `46e887f`)
 - Cimiento 19 (`docs/cimientos.md`) y sección "Descubrimientos que se ven" de `docs/diseno.md`. Hoy 21 de 27 no se ven (14 son porcentajes invisibles, 5 solo cuentan para un medidor o abren otros saberes, 2 tienen efecto sin nada visible).
 - Orden: (1) campo `seVe` en cada descubrimiento con su prueba, para medir la deuda; (2) herramientas en la mano según lo que se sabe y pose de cargar; (3) brasa dormida y muescas de cuenta como primeras mecánicas; (4) escena de primera vez y "Libro de inventos" en el panel Saber.
 - **CA:** una prueba de vitest cuenta los descubrimientos sin `seVe` justificado y falla si sube; la cuenta baja a 0 al cerrar la fase 6e.
+- 🟡 **Avance (2026-12-18, tajada 1):** (1) hecho: `seVe` en los 27 y `src/content/seve.test.ts` con el tope `DEUDA_TOPE` (trinquete). (2) hecho: 14 manos en `src/art/dwarf.ts` (con pose de cargar), elegidas en el worker por trabajo, herramienta y saber de cada persona (`src/client/hand.ts`), dibujadas con una fila por mano usada en la hoja de cada enano. **Deuda: 21 → 17.** Falta: (3) brasa dormida y muescas, (4) escena de primera vez y Libro de inventos, y el resto de los 17 (decisión en `docs/decisiones.md`, "Fase 6e, tajada 1").
+- 🟡 **Avance (2026-12-18, tajada 2):** (3) hecho: **brasa dormida** (de noche, con "Fuego lento", la hoguera duerme: gasta la mitad, sigue dando calor y alumbra 2 casillas en vez de 5, así las fieras se acercan; en su ficha "Que duerma" o "Luz toda la noche", por hoguera o para todas; en el mapa, ceniza con brasas rojas que laten y un resplandor rojo chico) y **muescas de cuenta** (con "Conteo", una tabla de muescas junto a la hoguera más vieja, una muesca por día, en grupos de cinco; el almacén dice "alcanza para N días (cuenta de la tabla de muescas)" y, sin contar, "para unos días"; con "Calendario", la primera helada en días). (4) hecho: **primera vez** (tira con "Ver", brillo dorado de un día sobre el lugar y sonido `first_use`, como mucho una por día, sin pausar salvo la opción "algo se usa por primera vez" de la pausa automática; hecho en la crónica) para brasa dormida, muescas, punta endurecida y piedra pulida, y **Libro de inventos** en el panel Saber (quién tuvo la idea, nombre en la lengua de la colonia, lo que dejó en la crónica, la primera vez que se usó y cómo se ve). Pose **acurrucada** para quien duerme en la piedra; la manta y la almohada quedan para quien duerme en su jergón o rincón (`FLAG_BED`). **Deuda: 17 → 14** (brasa dormida, muescas de cuenta y cuenta de lunas). Falta: los 14 que quedan (porcentajes invisibles y saberes de medidor), primera vez del arpón (el gancho va en `agua.ts`), la tabla en la despensa cuando la 6a la tenga y que las obras solas no la pisen.
+
+### PERF-MAPA-01 · Asignación sin picos en mapas grandes · fase 6c · M
+- La asignación busca trabajo por bloques cercanos y corta la búsqueda en tajadas (pico de 16.3 ms en 192×192×24 en el teléfono).
+- **CA:** bench "Mapas grandes" en 192×192×24 sin ticks >8 ms por asignación; prueba de perf con umbral en escritorio.
+
+### PERF-MAPA-02 · Barridos enteros en tajadas · fase 6c · M
+- Agua (39 ms en 384), métricas (19 ms) y huertos recorren todo el mapa de una vez: pasarlos a tajadas por bloque o a listas de casillas sucias. Marcas (412 µs/tick de media en 384): solo bloques cambiados.
+- **CA:** ningún barrido >4 ms en 384×384×56 en el bench del teléfono.
+
+### PERF-MAPA-03 · Necesidades, social y vida sin picos · fase 6c · S
+- Picos de 9–13 ms en búsquedas de lugar (comer, dormir, socializar) y en personas-vida: limitar la búsqueda a la región y bloque, y escalonar.
+- **CA:** p99 <3 ms y 0 ticks >8 ms en 192 y 384.
+
+### PERF-MAPA-04 · Caminos por bloque · fase 6c · L
+- 381 MB de caminos en 384×384×56: regiones y datos de A* por bloque 16×16, cargados cerca de la gente. Meta: el mapa grande bajo 150 MB para teléfonos de 4 GB.
+- **CA:** bench muestra caminos <100 MB en 384×384×56.

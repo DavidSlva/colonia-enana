@@ -81,6 +81,8 @@ export interface FeedbackEvents {
   // Saber y eras (fase 5)
   "saber.found": { name?: string };
   "saber.lost": { name?: string };
+  /** Fase 6e: un saber se usa por primera vez (la tira de abajo). */
+  "saber.first": MaybePos & { name?: string; text?: string };
   "era.warning": { text?: string };
   "era.change": { name?: string };
   "era.fall": { name?: string };
@@ -312,6 +314,18 @@ export const EVENTS: Specs = {
     haptic: "warning",
     global: true,
     caption: (p) => `Se perdió ${p.name ?? "un saber"}`,
+  },
+  "saber.first": {
+    label: "Un saber se usa por primera vez",
+    sound: "first_use",
+    haptic: "good",
+    global: true,
+    visual: (fx, p) => {
+      if (!has(p)) return;
+      fx.pulse(p.x, p.y, p.z, "#f0d890", 0.4, 1.1);
+      fx.burst("sparkle", p.x, p.y, p.z, 8, 1.4, 0.4, 0.8);
+    },
+    caption: (p) => p.text ?? `Primera vez: ${p.name ?? "algo nuevo"}`,
   },
   "era.warning": { label: "Aviso de la era (se acerca un cambio o un retroceso)", sound: "need_warning", haptic: "warning", global: true, caption: (p) => p.text ?? "La era cambia" },
   "era.change": { label: "Nueva era", sound: "card_good", haptic: "good", global: true, caption: (p) => `Comienza la ${p.name ?? "nueva era"}` },
