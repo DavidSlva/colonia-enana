@@ -1101,7 +1101,7 @@ export class Obras {
 
   /** ¿Se puede poner una obra sola en la casilla (no pisa nada del jugador ni otra obra ni un trabajo)? */
   private libre(i: number): boolean {
-    return !this.delJugador(i) && !this.byPos.has(i) && this.st.jobs.jobAt[i] < 0 && i !== this.tablaMuescas;
+    return !this.delJugador(i) && !this.byPos.has(i) && this.st.jobs.jobAt[i] < 0 && i !== this.tablaMuescas && !vistaOf(this.sim)?.ocupa(i);
   }
 
   /** Casilla de la tabla de muescas (fase 6e, solo lectura) al empezar la búsqueda: no se propone obra encima. */
@@ -1952,7 +1952,7 @@ export class Obras {
     if (m.tiles[i] !== Tile.Open) return ahi.suelo;
     if (this.delJugador(i)) return ahi.jugador;
     const o = this.byPos.get(i);
-    if ((o && o !== propia) || (this.st.jobs.jobAt[i] >= 0 && !(propia && i === propia.pos)) || i === this.tablaMuescas) return ahi.suelo;
+    if ((o && o !== propia) || (this.st.jobs.jobAt[i] >= 0 && !(propia && i === propia.pos)) || i === this.tablaMuescas || vistaOf(this.sim)?.ocupa(i)) return ahi.suelo;
     const sa = stoneAgeOf(this.sim);
     let d = 1 << 30;
     if (sa) for (let h = 0; h < sa.hearthPos.length; h++) if (sa.hearthFuel[h] > 0 && m.zOf(sa.hearthPos[h]) === m.zOf(i)) d = Math.min(d, dist(m, sa.hearthPos[h], i));

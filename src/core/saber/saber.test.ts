@@ -19,6 +19,7 @@ import { SABER_BLOB } from "./api";
 import { SaberEstado, DOMINIOS, ERAS } from "./api";
 import { SKILLS, SKILL_LABEL } from "../people/api";
 import { F, NUM_FACETS, THOUGHT_INDEX } from "../people/data";
+import { vistaGanchos } from "../systems/vista-ganchos";
 
 const days = (sim: Sim, n: number) => {
   for (let t = 0; t < n * TICKS_PER_DAY; t++) sim.step();
@@ -395,11 +396,13 @@ describe("saber: auditoría de la fase 5", () => {
     expect(grief(true)).toBe(0);
   });
 
-  it("AUD5-06: con la Ronda de los mayores, una discusión deja la mitad de rencor", () => {
-    const loss = (consejo: boolean) => {
+  it("AUD5-06: con la Ronda de los mayores (y su círculo de piedras), una discusión deja la mitad de rencor", () => {
+    const loss = (consejo: boolean, circulo = true) => {
       const { sim, s } = newGame(6, 6);
       const orig = s.unlocked.bind(s);
       s.unlocked = (k: string) => (k === "consejo" ? consejo : orig(k));
+      // Fase 6e, tajada 3: el efecto pide el círculo de piedras en el mapa (systems/vista.ts).
+      vistaGanchos(sim)!.circulo = () => (circulo ? 0 : -1);
       const pe = sim.people as People;
       const chat = (pe as unknown as { chat(p: number, q: number, r: { int(n: number): number }): void }).chat.bind(pe);
       const [p, q] = [0, 1];
@@ -410,6 +413,8 @@ describe("saber: auditoría de la fase 5", () => {
     };
     expect(loss(false)).toBe(4);
     expect(loss(true)).toBe(2);
+    expect(loss(true, false)).toBe(4); // se sabe, pero el círculo todavía no está
+
   });
 });
 

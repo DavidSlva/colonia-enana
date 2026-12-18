@@ -42,7 +42,8 @@ import { obrasOf } from "./obras";
 import { saberOf } from "../saber";
 import { SKILLS } from "../people/api";
 import { ponerVistaGanchos } from "./vista-ganchos";
-import { OBJETO } from "../../content/vista";
+import { OBJETO, TABLA } from "../../content/vista";
+import { SKILL_LABEL } from "../people/api";
 
 export const VISTA_BLOB = "vista";
 const VISTA_FORMAT = 1;
@@ -516,6 +517,38 @@ export class Vista {
     return true;
   }
 
+  /** La tarjeta del objeto de la casilla (tabla incluida), o null. */
+  tarjetaEn(i: number): { titulo: string; texto: string } | null {
+    const sim = this.sim;
+    if (i === this.tabla)
+      return { titulo: TABLA.titulo, texto: sim.saber?.unlocked("conteo") === true ? TABLA.texto(this.tablaN) : TABLA.olvidada };
+    const o = this.objetoEn(i);
+    if (!o) return null;
+    switch (o.t) {
+      case OBJ_AHUMADERO:
+        return { titulo: OBJETO.ahumadero.titulo, texto: OBJETO.ahumadero.texto(this.humea()) };
+      case OBJ_VASIJAS: {
+        const st = stoneAgeOf(sim);
+        const raw = Math.max(0, Math.floor(sim.stock.food - (st?.cooked ?? 0)));
+        const cubre = raw <= 0 ? 100 : Math.min(100, Math.floor((100 * o.n * VASIJA_CAP) / raw));
+        const t = OBJETO.vasijas.texto(o.n, VASIJA_CAP, cubre);
+        return { titulo: OBJETO.vasijas.titulo, texto: sim.saber?.unlocked("vasijas") === true ? t : `${t} ${OBJETO.vasijas.olvidado}` };
+      }
+      case OBJ_HORNO:
+        return { titulo: OBJETO.horno.titulo, texto: OBJETO.horno.texto(this.fuegoCerca(o.pos)) };
+      case OBJ_ESTANTES:
+        return { titulo: OBJETO.estantes.titulo, texto: OBJETO.estantes.texto };
+      case OBJ_CIRCULO:
+        return { titulo: OBJETO.circulo.titulo, texto: OBJETO.circulo.texto };
+      case OBJ_PIEDRA:
+        return {
+          titulo: OBJETO.piedra.titulo,
+          texto: OBJETO.piedra.texto(o.p >= 0 ? (sim.names[o.p] ?? ALGUIEN) : ALGUIEN, SKILL_LABEL[SKILLS[o.n] ?? "mineria"].toLowerCase()),
+        };
+    }
+    return null;
+  }
+
   /** Novedades del panel Saber: las primeras veces (las que salieron y las que esperan), de la más nueva a la más vieja. */
   novedades(max = 6): NovedadView[] {
     const sim = this.sim;
@@ -534,7 +567,8 @@ export class Vista {
       const agent = o.p >= 0 ? (people?.agentOf?.[o.p] ?? -1) : -1;
       out.push({ id: o.id, name: o.name, text: o.text, tick: o.t, pos: o.pos, agent, espera: espera.has(-k - 2) });
     });
-    return out.sort((a, b) => b.tick - a.tick || a.id.localeCompare(b.id)).slice(0, max);
+    // Las que ya salieron primero (la más nueva arriba); las que esperan su día, después.
+    return out.sort((a, b) => +a.espera - +b.espera || b.tick - a.tick || a.id.localeCompare(b.id)).slice(0, max);
   }
 
   /** ¿La tabla puede estar en la casilla? Suelo libre, sin marca, sin obra, sin hoguera ni escalera. */

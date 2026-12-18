@@ -18,7 +18,7 @@ import {
   stoneAgeOf, stoneAgeSystemOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf, vistaOf,
 } from "../core/systems";
 import {
-  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_HAND_SHIFT, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
+  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, handFlags, FLAG_VENDA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
   FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
   type UICard, type GrowthInfo, type WorldMsg, type ClanMembers,
@@ -34,6 +34,7 @@ import { spoilageOf } from "../core/systems/lugar";
 import { FARM_WATER_RADIUS, FARM_YIELD, FARM_PERIOD, FUNGUS_FOOD, FUNGUS_FOOD_FROZEN, FUEL_PER_DIG } from "../core/systems/tuning";
 import { wetNear, farmTilePct } from "../core/systems/farms";
 import { aguaOf } from "../core/systems/agua";
+import { vistaGanchos } from "../core/systems/vista-ganchos";
 import { obrasOf } from "../core/systems/obras";
 import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
@@ -208,7 +209,8 @@ function snapshot(): void {
     ag[k++] = mood === null ? MOOD_UNKNOWN : mood;
     const st = stageOf(person);
     ag[k++] = (drafted(i) ? FLAG_DRAFTED : 0) | (inBreak(person) ? FLAG_BREAK : 0) | (st === 0 ? FLAG_CHILD : st === 2 ? FLAG_ELDER : 0)
-      | (st === 0 ? 0 : handOf(sim, i) << FLAG_HAND_SHIFT)
+      | (st === 0 ? 0 : handFlags(handOf(sim, i)))
+      | (vendado(person) ? FLAG_VENDA : 0)
       | (a.activity[i] === Activity.Sleeping && beds && beds.camaDe(i) === p ? FLAG_BED : 0);
   }
   const now = performance.now();
@@ -677,7 +679,9 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (!sim) break;
       const sab = saberOf(sim);
       if (!sab) break;
-      const keys = ["fuego_lento", "conteo", "calendario", "caza_certera", "herramienta_dura"];
+      // Tajada 3: también los objetos del saber (vasijas, ahumadero, horno, estantes, círculo, piedra del rito).
+      const keys = ["fuego_lento", "conteo", "calendario", "caza_certera", "herramienta_dura", "vasijas", "conserva", "horno", "almacen", "consejo", "ritos", "curar"];
+      sim.stock.food = Math.max(sim.stock.food, 160);
       const was = sab.unlocked.bind(sab);
       sab.unlocked = (k: string) => keys.includes(k) || was(k);
       sab.knows = () => true;
@@ -698,6 +702,23 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       const day = TICKS_PER_DAY;
       const target = msg.night ? day / 2 + 100 : day + 50;
       for (let n = 0; n < 3 * day && (sim.tick % day !== target % day || n < 1); n++) sim.step();
+      // Tajada 3: una tumba con su piedra, un herido vendado y, de día, uno que sopla y otro que trae la presa.
+      const g = vistaGanchos(sim), ag = sim.agents, hp0 = st?.hearthPos[0] ?? -1;
+      if (g && hp0 >= 0) {
+        const m = sim.map, hx = m.xOf(hp0), hy = m.yOf(hp0), hz = m.zOf(hp0);
+        for (let r = 4; r < 8; r++) {
+          const t = m.idx(hx - r, hy + 1, hz);
+          if (m.inBounds(hx - r, hy + 1, hz) && m.tiles[t] === Tile.Open && g.tumba(t, ag.nameId[0] ?? 0, -1)) break;
+        }
+        const ev = eventsOf(sim);
+        if (ev && ag.count > 1) ev.state.injuries.set(ag.nameId[1], { g: 1, u: sim.tick + day });
+        if (st && !msg.night && ag.count > 3) {
+          ag.pos[2] = m.idx(hx + 1, hy, hz);
+          st.soplan.push(2, sim.tick + 400);
+          st.cargan.push(3, 0, 4, 1, 1, hp0, sim.tick);
+          paused = true; // quieto para la captura: sin camino, la presa se entregaría en la próxima vuelta
+        }
+      }
       dirty = true;
       lastSnap = 0;
       break;
@@ -849,6 +870,18 @@ function fastForwardCheck(newCards: EventCard[] | null, fresh: SimEvent[]): bool
   dirty = true;
   lastSnap = 0;
   return true;
+}
+
+/**
+ * Fase 6e, tajada 3: ¿lleva venda de musgo? Herido grave sin sanar y la colonia sabe "Hierba de la herida" (la hierba es
+ * lo que hace que se complique menos: events/heridas.ts). Sin heridos, una lectura.
+ */
+function vendado(person: number): boolean {
+  const s = sim!;
+  const inj = eventsOf(s)?.state.injuries;
+  if (!inj || inj.size === 0) return false;
+  const h = inj.get(person);
+  return !!h && h.g > 0 && h.u > s.tick && s.saber?.unlocked("curar") === true;
 }
 
 function injuredList(): { agent: number; name: string }[] {
@@ -1031,6 +1064,9 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
     type: "tile", x, y, z, tile: t, kind: TILE_INFO[t]?.name ?? "", mat: named ? def.name : "", desc: named ? def.desc : "", dig, gives,
   };
   if (t === Tile.Farm || (t === Tile.Open && !m.marks[i])) out.farm = farmInfo(i, t === Tile.Farm);
+  // Fase 6e, tajada 3: el objeto del saber de la casilla.
+  const obj = vistaOf(s)?.tarjetaEn(i);
+  if (obj) out.objeto = obj;
   // Fase 6b: la cuenca del agua (estado, peces, puesto), y el aviso de la roca pegada al agua.
   const aq = aguaOf(s);
   if (t === Tile.Water && aq) {

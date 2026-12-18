@@ -17,6 +17,7 @@ import { SEASONS, dateOf } from "../calendar";
 import { climateOf, pctOfPermille, SPOIL_FROZEN } from "./clima";
 export { pctOfPermille };
 import { stoneAgeOf } from "./stoneage";
+import { vistaGanchos } from "./vista-ganchos";
 import { eventsOf } from "../events";
 import { FARM_WATER_RADIUS } from "./tuning";
 import { worldOf } from "../world";
@@ -43,6 +44,13 @@ export function spoilageOf(sim: Sim): Spoilage {
 export function keepPct(sim: Sim): number {
   const s = sim.saber;
   if (!s) return 100;
+  // Fase 6e, tajada 3: con los objetos del saber (systems/vista.ts) lo que conserva es lo que se ve: las vasijas que
+  // cubren lo crudo, el ahumadero que humea y los estantes de la despensa. Sin ese módulo, la regla del saber solo.
+  const g = vistaGanchos(sim);
+  if (g) {
+    const raw = Math.max(0, Math.floor(sim.stock.food - (stoneAgeOf(sim)?.cooked ?? 0)));
+    return Math.max(25, 100 - g.conserva(raw));
+  }
   const pct = 100 - (s.unlocked("vasijas") ? 40 : 0) - (s.unlocked("conserva") ? 25 : 0) - (s.unlocked("almacen") ? 20 : 0);
   return Math.max(25, pct);
 }

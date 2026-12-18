@@ -62,6 +62,15 @@ import { cancelJob } from "./jobs";
 import { JOB_FISH, SKILL_AGRICULTURA } from "./worktypes";
 import { climateOf } from "./clima";
 import { keepPct } from "./lugar";
+import { stoneAgeOf } from "./stoneage";
+import { saberOf } from "../saber";
+import { DESCUBRIMIENTOS } from "../../content/saber";
+import { ARPON_PERDIDO } from "../../content/vista";
+/** Fase 6e, tajada 3: el arpón sin cuerda se pierde con un pez grande (ver Agua.arpon). */
+export const ARPON_PEZ_GRANDE = 4;
+export const ARPON_PIERDE = 3;
+const ARPON_IDX = DESCUBRIMIENTOS.findIndex((d) => d.id === "arpon");
+const CUERDA_IDX = DESCUBRIMIENTOS.findIndex((d) => d.id === "trenzado");
 import { kill } from "./needs";
 import { TICKS_PER_DAY, dateOf } from "../calendar";
 import { waterLevel } from "../world/site";
@@ -1256,11 +1265,32 @@ export class Agua {
     const batch = Math.min(this.fish[b], fishBatch(this.fish[b], this.fishMax[b]));
     this.fish[b] -= batch;
     let food = batch * FISH_FOOD;
-    if (sim.saber?.unlocked("arpon") === true) food++;
+    if (sim.saber?.unlocked("arpon") === true) food += this.arpon(a, batch);
     if ((sim.people?.skillLevel(sim.agents.nameId[a], SKILL_AGRICULTURA) ?? 0) >= FORAGE_SKILL_BONUS_LEVEL) food++;
     sim.stock.food += food;
     this.fishStock += food;
     sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
+  }
+
+  /**
+   * Fase 6e, tajada 3: el arpón da una ración más si quien pesca lo sabe hacer y tiene punta (su herramienta de piedra
+   * tallada, stoneage.ts). Con un pez grande (tanda de ARPON_PEZ_GRANDE o más) y sin cuerda (Cuerda trenzada), uno de
+   * cada ARPON_PIERDE se lleva el arpón: no hay ración de más y se pierde la herramienta.
+   */
+  private arpon(a: number, batch: number): number {
+    const sim = this.sim;
+    const sab = saberOf(sim);
+    const p = sim.agents.nameId[a];
+    if (sab && !sab.knows(p, ARPON_IDX)) return 0;
+    const st = stoneAgeOf(sim);
+    if (!st || a >= st.toolDur.length || st.toolDur[a] <= 0) return 0;
+    const cuerda = !sab || sab.knows(p, CUERDA_IDX);
+    if (!cuerda && batch >= ARPON_PEZ_GRANDE && sim.stream("arpon").int(ARPON_PIERDE) === 0) {
+      st.toolDur[a] = 0;
+      sim.say(ARPON_PERDIDO(sim.names[p] ?? "un pescador"));
+      return 0;
+    }
+    return 1;
   }
 
   // ---------------------------------------------------------------- guardado

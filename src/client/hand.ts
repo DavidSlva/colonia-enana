@@ -32,7 +32,8 @@ export function handFor(kind: number, activity: number, hasTool: boolean, knows:
       // Punta endurecida al fuego (se ve negra); si no, punta de lasca con herramienta o palo aguzado sin ella.
       return knows("punta_endurecida") ? Hand.SpearHard : hasTool ? Hand.Spear : Hand.SpearWood;
     case JOB_FISH:
-      return knows("arpon") ? (knows("trenzado") ? Hand.HarpoonCord : Hand.Harpoon) : Hand.Bare;
+      // Tajada 3: el arpón necesita su punta (la herramienta tallada); sin ella, a mano (agua.ts: Agua.arpon).
+      return knows("arpon") && hasTool ? (knows("trenzado") ? Hand.HarpoonCord : Hand.Harpoon) : Hand.Bare;
     case JOB_COOK:
       // Rumbo a la hoguera lleva lo crudo a la espalda; junto al fuego, el espetón.
       return activity === Activity.Walking ? Hand.Carry : Hand.Skewer;
@@ -51,12 +52,20 @@ export function handFor(kind: number, activity: number, hasTool: boolean, knows:
 /** La mano del colono `a` (0 = sin dato). */
 export function handOf(sim: Sim, a: number): Hand {
   const ag = sim.agents;
+  const stone = stoneAgeOf(sim);
+  // Tajada 3 (stoneage.ts): soplando la brasa al alba, o trayendo la presa al fuego.
+  if (stone && (stone.soplan.length || stone.cargan.length)) {
+    const act = ag.activity[a];
+    if (act !== Activity.Sleeping && act !== Activity.Eating && act !== Activity.Dead) {
+      if (stone.soplando(a, sim.tick)) return Hand.Blow;
+      if (stone.presaDe(a) >= 0) return Hand.CarryPrey;
+    }
+  }
   const job = ag.job[a];
   if (job < 0) return Hand.None;
   const st = systemsState(sim);
   if (!st) return Hand.None;
   const kind = st.jobs.kind[job];
-  const stone = stoneAgeOf(sim);
   const hasTool = !!stone && a < stone.toolDur.length && stone.toolDur[a] > 0;
   cur = saberOf(sim);
   curPerson = ag.nameId[a];

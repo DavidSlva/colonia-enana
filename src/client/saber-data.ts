@@ -13,7 +13,7 @@ import { Tier } from "../core/agents";
 import { saberOf } from "../core/saber";
 import { erasOf } from "../core/eras";
 import type { EraView } from "../core/saber/api";
-import type { SaberData, Candidate, PersonMsg, LibroPagina } from "../core/protocol";
+import type { SaberData, Candidate, PersonMsg, LibroPagina, NovedadMsg } from "../core/protocol";
 import { cronicaOf } from "../core/cronica";
 import { HechoTipo } from "../core/cronica/api";
 import { lenguaOf } from "../core/idioma";
@@ -37,7 +37,19 @@ export function saberDataOf(sim: Sim): SaberData | null {
     known: v.known.map((k) => ({ ...k, carrierAgents: k.carriers.map((c) => n0(sim, c.id)), learnerAgents: k.learners.map((l) => n0(sim, l.id)) })),
     lines: v.lines.map((l) => ({ ...l, assignedAgent: l.assigned ? n0(sim, l.assigned.id) : -1 })),
     libro: libroOf(sim, v.known),
+    novedades: novedadesOf(sim),
   };
+}
+
+/** Fase 6e, tajada 3: las Novedades del panel Saber (las primeras veces con su lugar, para "Ver"). */
+export function novedadesOf(sim: Sim): NovedadMsg[] {
+  const vi = vistaOf(sim);
+  if (!vi) return [];
+  const m = sim.map;
+  return vi
+    .novedades()
+    .filter((n) => n.pos >= 0)
+    .map((n) => ({ id: n.id, name: n.name, text: n.text, tick: n.tick, x: m.xOf(n.pos), y: m.yOf(n.pos), z: m.zOf(n.pos), espera: n.espera }));
 }
 
 const DEF = new Map(DESCUBRIMIENTOS.map((d) => [d.id, d]));
