@@ -5,8 +5,16 @@
 import { Mark, Tile } from "./core/map";
 import {
   BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID,
-  type FromSim, type Snapshot, type ToSim, type ColonistSummary, type PersonMsg,
+  type FromSim, type Snapshot, type ToSim, type ColonistSummary, type PersonMsg, type PendingItem, type SlowInfo,
 } from "./core/protocol";
+import type { GoalView } from "./core/events/goals";
+import type { Ancla, Momento, Pista } from "./content/types";
+import { PISTAS } from "./content/hints";
+import { buildPending, foodWarning, type FoodStage } from "./client/pending";
+import { HintEngine } from "./client/hints";
+import {
+  shortDate, renderGoals, renderGoalDetail, renderPendingButton, renderPendingList, renderChronicle, renderHitos, renderGuide,
+} from "./client/colony-ui";
 import type { EventCard } from "./core/people/api";
 import { formatDate, dateOf, SEASONS } from "./core/calendar";
 import { DEFAULT_AUTOPAUSE, type AutoPauseSettings } from "./core/autopause";
@@ -33,7 +41,10 @@ let viewZ = 0;
 let tool: Tool = "select";
 /** La partida siempre abre en pausa (EXP-01): se sigue desde el resumen o la carta de llegada. */
 let userPaused = true;
-const SPEEDS = [1, 2, 4];
+/** Velocidades del botón; la última es ⏩ "Hasta que pase algo" (EXP-05). */
+const SPEEDS = [1, 2, 4, 0];
+const FF = SPEEDS.length - 1;
+const speedLabel = (i: number) => (i === FF ? "⏩" : `${SPEEDS[i]}x`);
 let speedIdx = 0;
 let selection: Selection | null = null;
 let needsDraw = true;
@@ -60,6 +71,8 @@ const feel = <K extends FeedbackType>(t: K, p: Parameters<typeof feedback.emit<K
 };
 let watch = new SnapshotWatcher(feel);
 
+/** Piedra por casilla de huerto (FARM_COST de src/core/sim.ts). */
+const FARM_STONE = 5;
 const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", cancel: "#ff7a66" };
 
 // --- Mensajes de la simulación ---
@@ -75,7 +88,11 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (m.colonists) setColonists(m.colonists);
     if (m.cards) setCards(m.cards);
     syncSimState(m);
-    updateAlert();
+    if (m.slow) slow = m.slow;
+    if (m.goalsDone) onGoalsDone(m.goalsDone);
+    if (m.slow) updateGoals(m.slow);
+    updatePending();
+    onSnapshotHints(m);
     if (m.alive === 0 && m.colonists && !chapterShown) showChapterEnd(m);
     if (m.autoPause) onAutoPause(m.autoPause);
     if (pendingIntro && m.colonists) showIntro(pendingIntro, m);
@@ -88,6 +105,10 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
       toast("Partida importada.");
     }
     pendingIntro = "resume";
+  } else if (m.type === "chronicle") {
+    if (infoKind === "chronicle") renderChronicle(infoBody, m.entries);
+  } else if (m.type === "hitos") {
+    if (infoKind === "hitos") renderHitos(infoBody, m.list);
   } else if (m.type === "person") {
     onPerson(m);
   } else if (m.type === "saved") {
@@ -123,10 +144,11 @@ async function bootFailed(message: string): Promise<void> {
 /** Pausa y velocidad tal como las tiene el worker (la pausa automática puede cambiarlas). */
 function syncSimState(m: Snapshot): void {
   if (document.hidden) return; // en segundo plano el worker está en pausa a propósito
-  const idx = SPEEDS.indexOf(Math.round(m.ticksPerSecond / BASE_TPS));
+  const idx = m.fastForward ? FF : SPEEDS.indexOf(Math.round(m.ticksPerSecond / BASE_TPS));
   if (idx >= 0 && idx !== speedIdx) {
     speedIdx = idx;
-    hud.speed.textContent = `${SPEEDS[speedIdx]}x`;
+    hud.speed.textContent = speedLabel(speedIdx);
+    hud.speed.classList.toggle("active", speedIdx === FF);
   }
 }
 
@@ -172,7 +194,13 @@ function updateHud(s: Snapshot): void {
   hud.stone.textContent = String(Math.floor(s.stock.stone));
   hud.ore.textContent = String(Math.floor(s.stock.ore));
   hud.perf.textContent = `${s.simMs.toFixed(2)} ms`;
-  hud.date.textContent = formatDate(s.tick);
+  // Fecha corta (EXP: 384 px): "D4 · Prim. · A1"; la larga queda en el title y en el lector de pantalla.
+  const dk = shortDate(s.tick);
+  if (hud.date.textContent !== dk) {
+    hud.date.textContent = dk;
+    hud.date.title = formatDate(s.tick);
+    hud.date.setAttribute("aria-label", formatDate(s.tick));
+  }
   const logKey = s.log.join("\n");
   if (logKey !== lastLog) {
     lastLog = logKey;
@@ -216,7 +244,7 @@ function updatePauseUi(): void {
 }
 /** Muestra por qué se pausó sola la partida (en la etiqueta de pausa, hasta seguir). */
 function showPauseReason(reason: string): void {
-  hud.pausedTag.textContent = `⏸ ${reason}`;
+  hud.pausedTag.textContent = reason.startsWith("⏩") ? reason : `⏸ ${reason}`;
   hud.pausedTag.hidden = false;
 }
 function setPaused(p: boolean): void {
@@ -245,6 +273,7 @@ function setZ(z: number): void {
   if (!snap) return;
   viewZ = Math.max(0, Math.min(snap.d - 1, z));
   updateZ(snap.d);
+  if (viewZ > 0) hintMoment("bajo_nivel");
   send({ type: "view", z: viewZ });
 }
 hud.zUp.addEventListener("click", () => setZ(viewZ - 1));
@@ -252,8 +281,15 @@ hud.zDown.addEventListener("click", () => setZ(viewZ + 1));
 hud.pause.addEventListener("click", () => setPaused(!userPaused));
 hud.speed.addEventListener("click", () => {
   speedIdx = (speedIdx + 1) % SPEEDS.length;
-  hud.speed.textContent = `${SPEEDS[speedIdx]}x`;
-  send({ type: "speed", ticksPerSecond: BASE_TPS * SPEEDS[speedIdx] });
+  hud.speed.textContent = speedLabel(speedIdx);
+  hud.speed.classList.toggle("active", speedIdx === FF);
+  if (speedIdx === FF) {
+    // ⏩ arranca aunque esté en pausa: es "avanzar hasta que pase algo".
+    send({ type: "fastforward", on: true });
+    userPaused = false;
+    updatePauseUi();
+    toast("⏩ Avanza hasta que pase algo (máximo 2 días).");
+  } else send({ type: "speed", ticksPerSecond: BASE_TPS * SPEEDS[speedIdx] });
 });
 
 attachInput(canvas, cam, {
@@ -270,7 +306,10 @@ attachInput(canvas, cam, {
     if (!snap) return;
     const c = clampRect(r.x0, r.y0, r.x1, r.y1, snap.w, snap.h);
     if (!c) return;
-    if (tool === "farm") send({ type: "farm", ...c, z: viewZ });
+    if (tool === "farm") {
+      send({ type: "farm", ...c, z: viewZ });
+      if ((snap.stock.stone ?? 0) < FARM_STONE) hintMoment("huerto_sin_piedra");
+    }
     else if (tool === "cancel") {
       send({ type: "designate", ...c, z: viewZ, mark: Mark.None });
       feedback.emit("designate.cancel", { x: c.x1, y: c.y1, z: viewZ });
@@ -318,6 +357,8 @@ function select(agent: number | null): void {
   else {
     sheet.open();
     keepVisible(agent);
+    hintMoment("abrio_ficha");
+    if (newDeaths.delete(agent)) updatePending();
   }
   updateHint();
   needsDraw = true;
@@ -467,6 +508,12 @@ function resetPeopleUi(): void {
   seenCards.clear();
   colonists = [];
   cards = [];
+  readCards.clear();
+  newDeaths.clear();
+  knownDead.clear();
+  seededDeaths = false;
+  goalsDoneUnseen = [];
+  slow = null;
 }
 let flashTarget: { x: number; y: number; until: number } | null = null;
 
@@ -498,6 +545,7 @@ const drawPrio = () =>
     },
   );
 $("b-prio").addEventListener("click", () => {
+  hintMoment("abrio_trabajo");
   drawPrio();
   dlgPrio.showModal();
 });
@@ -507,56 +555,91 @@ document.querySelectorAll<HTMLDialogElement>("dialog.panel").forEach((d) => {
   d.addEventListener("click", (e) => e.target === d && d.close()); // tocar fuera cierra
 });
 
-// Alerta de crisis
-const alertEl = $<HTMLButtonElement>("alert");
-let alertKind: "crisis" | "food" | null = null;
-alertEl.addEventListener("click", () => {
-  if (alertKind === "food") {
-    setTool("farm");
-    toast("🌱 Pinta un huerto sobre suelo libre: cada casilla cuesta 5 de piedra.");
-    return;
-  }
-  const crisis = colonists.filter((c) => c.inBreak && !c.dead);
-  if (crisis.length === 1) pickColonist(crisis[0]);
-  else $("b-colonists").click();
-});
+// --- Pendientes (EXP-04): reemplaza a la alerta de crisis; la alerta de comida vive dentro de la cola ---
+const pendingBtn = $<HTMLButtonElement>("pending");
+const dlgPending = $<HTMLDialogElement>("dlg-pending");
+const pendingListEl = $("pending-list");
+let slow: SlowInfo | null = null;
+let pending: PendingItem[] = [];
+/** Cartas que el jugador ya abrió (las grises y azules sin leer van a Pendientes). */
+const readCards = new Set<number>();
+/** Muertes que el jugador todavía no vio (se borran al abrir la ficha). */
+const newDeaths = new Set<number>();
+const knownDead = new Set<number>();
+/** Encargos cumplidos sin ver (se borran al abrir la barra de encargos). */
+let goalsDoneUnseen: string[] = [];
+/** Aviso de comida con histéresis (pending.ts): pausa una vez y otra solo si empeora. */
+let foodWarned: FoodStage = 0;
+let pendingKey = "";
 
-/** Días de comida (un enano come ~1 ración por día) desde los que se avisa, y desde los que el aviso se apaga. */
-const FOOD_WARN_DAYS = 3, FOOD_CLEAR_DAYS = 4;
-let foodWarned = false;
-/**
- * Alerta de arriba (REV2-01): crisis primero; si no, hambre crítica o comida para menos de 3 días.
- * La primera vez que aparece el aviso de comida pausa como una carta mala (si "pausar en malas" está activo).
- */
-function updateAlert(): void {
-  const crisis = colonists.filter((c) => c.inBreak && !c.dead);
+function updatePending(): void {
   const alive = snap?.alive ?? 0;
-  const days = alive > 0 && snap ? snap.stock.food / alive : Infinity;
+  const food = snap?.stock.food ?? 0;
   const hungry = snap?.hungry ?? 0;
-  const lowFood = alive > 0 && (days < FOOD_WARN_DAYS || hungry > 0);
-  if (lowFood && !foodWarned) {
-    foodWarned = true;
-    if (autoPause.bad && !userPaused) {
-      setPaused(true);
-      showPauseReason("Queda poca comida");
-      feedback.emit("need.warning", { need: "queda poca comida" });
+  const fw = foodWarning(foodWarned, food, alive, hungry);
+  foodWarned = fw.warned;
+  if (fw.warn && autoPause.bad && !userPaused) {
+    setPaused(true);
+    showPauseReason(fw.warned === 2 ? "Casi sin comida" : "Queda poca comida");
+    feedback.emit("need.warning", { need: "queda poca comida" });
+  }
+  pending = buildPending({ cards, readCards, colonists, newDeaths, food, alive, hungry, slow, goalsDone: goalsDoneUnseen });
+  const key = pending.map((p) => `${p.key}:${p.text}`).join("|");
+  if (key === pendingKey) return;
+  pendingKey = key;
+  renderPendingButton(pendingBtn, pending);
+  if (dlgPending.open) renderPendingList(pendingListEl, pending, onPendingTap);
+  if (pending.some((p) => p.key === "idle")) hintMoment("colono_ocioso");
+  if (pending.some((p) => p.key.startsWith("u"))) hintMoment("excavacion_inalcanzable");
+}
+pendingBtn.addEventListener("click", () => {
+  // Con un solo elemento, el toque va directo a donde se arregla.
+  if (pending.length === 1) return onPendingTap(pending[0]);
+  renderPendingList(pendingListEl, pending, onPendingTap);
+  dlgPending.showModal();
+});
+function onPendingTap(it: PendingItem): void {
+  dlgPending.close();
+  const a = it.action;
+  switch (a.kind) {
+    case "card":
+      openCardById(a.id);
+      break;
+    case "person": {
+      const c = colonists.find((k) => k.agent === a.agent);
+      if (c) pickColonist(c);
+      break;
     }
-  } else if (!lowFood && days >= FOOD_CLEAR_DAYS) foodWarned = false;
-  if (crisis.length) {
-    alertKind = "crisis";
-    alertEl.textContent = crisis.length === 1 ? `💢 ${crisis[0].name} está en crisis` : `💢 ${crisis.length} enanos en crisis`;
-  } else if (lowFood) {
-    alertKind = "food";
-    const d = Math.floor(days);
-    alertEl.textContent = hungry > 0 && days < 1
-      ? `🍽 ${hungry} con hambre y sin comida: planta un huerto 🌱`
-      : `🍄 Comida para ~${d} día${d === 1 ? "" : "s"}: planta un huerto 🌱`;
-  } else alertKind = null;
-  alertEl.hidden = alertKind === null;
-  alertEl.classList.toggle("food", alertKind === "food");
+    case "farm":
+      setTool("farm");
+      toast(`🌱 Pinta un huerto sobre suelo libre: cada casilla cuesta ${FARM_STONE} de piedra.`);
+      break;
+    case "level":
+      closeDialogs();
+      cam.cx = a.x + 0.5;
+      cam.cy = a.y + 0.5;
+      setZ(a.z);
+      setTool("stair");
+      toast("🪜 Marca una escalera hasta ese nivel para que lleguen.");
+      needsDraw = true;
+      break;
+    case "work":
+      $("b-prio").click();
+      break;
+    case "dig":
+      closeDialogs();
+      setTool("dig");
+      toast("⛏ Arrastra sobre la roca para marcar qué excavar.");
+      break;
+    case "goals":
+      setGoalsFolded(false);
+      break;
+  }
 }
 
 let prioDirtyKey = "";
+/** Las muertes que ya estaban al cargar no cuentan como nuevas. */
+let seededDeaths = false;
 function setColonists(list: ColonistSummary[]): void {
   colonists = list;
   if (dlgColonists.open) renderColonistList(listEl, colonists, pickColonist);
@@ -564,7 +647,14 @@ function setColonists(list: ColonistSummary[]): void {
   const key = list.filter((c) => !c.dead).map((c) => `${c.agent}:${c.priorities.join("")}:${c.inBreak}`).join("|");
   if (dlgPrio.open && key !== prioDirtyKey) drawPrio();
   prioDirtyKey = key;
-  updateAlert();
+  for (const c of list)
+    if (c.dead && !knownDead.has(c.agent)) {
+      knownDead.add(c.agent);
+      if (seededDeaths) newDeaths.add(c.agent);
+    }
+  seededDeaths = true;
+  if (list.some((c) => c.inBreak && !c.dead)) hintMoment("primera_crisis");
+  if (newDeaths.size) hintMoment("primera_muerte");
   if (selected !== null && !list.some((c) => c.agent === selected)) select(null);
 }
 
@@ -580,16 +670,31 @@ function setCards(list: EventCard[]): void {
   const fresh = list.filter((c) => !seenCards.has(c.id));
   for (const c of fresh) seenCards.add(c.id);
   if (fresh.length) {
+    hintMoment("primera_carta");
     toast(`📜 ${fresh[fresh.length - 1].title}`);
     cardsBtn.classList.remove("pulse");
     void cardsBtn.offsetWidth; // reinicia la animación
     cardsBtn.classList.add("pulse");
   }
   if (dlgCard.open) showCard();
+  updatePending();
+}
+/** Abre la carta `id` (la pone primera en la pila). */
+function openCardById(id: number): void {
+  const c = cards.find((k) => k.id === id);
+  if (!c) return;
+  cards = [c, ...cards.filter((k) => k.id !== id)];
+  closeDialogs();
+  showCard();
+  dlgCard.showModal();
 }
 function showCard(): void {
   const c = cards[0];
   if (!c) return dlgCard.close();
+  if (!readCards.has(c.id)) {
+    readCards.add(c.id);
+    queueMicrotask(updatePending);
+  }
   const person = c.personId !== undefined ? colonists.find((k) => k.person === c.personId) : undefined;
   renderCard(
     cardBody,
@@ -646,7 +751,14 @@ $("m-import").addEventListener("click", async () => {
 
 function newGame(seed?: number): void {
   chapterShown = false;
-  foodWarned = false;
+  foodWarned = 0;
+  slow = null;
+  goalsDoneUnseen = [];
+  readCards.clear();
+  newDeaths.clear();
+  knownDead.clear();
+  seededDeaths = false;
+  pendingKey = "";
   centered = false;
   resetPeopleUi();
   viewZ = 0;
@@ -669,6 +781,7 @@ document.addEventListener("visibilitychange", () => {
     // Volvió tras un rato: sigue en pausa y ve el resumen (EXP-01).
     setPaused(true);
     showIntro("resume", snap);
+    hintMoment("vuelve_a_la_app");
   } else send({ type: "pause", paused: userPaused });
 });
 window.addEventListener("pagehide", () => snap && autosave());
@@ -694,7 +807,7 @@ function frame(now: number): void {
   const fx = feedback.fx;
   const shaking = feedback.shake.x !== 0 || feedback.shake.y !== 0;
   // Anillo de selección, casillas de orden, crisis, efectos y sacudida: cada cuadro.
-  const animated = selected !== null || orderMode || alertKind === "crisis" || (flashTarget !== null && flashTarget.until > now) || fx.busy || shaking;
+  const animated = selected !== null || orderMode || pending.some((p) => p.key.startsWith("b")) || (flashTarget !== null && flashTarget.until > now) || fx.busy || shaking;
   // Sprites (280 ms) y agua (350 ms): solo cuando cambia el cuadro de animación, para gastar poca batería.
   const animKey = cam.tile >= FAR_TILE && snap && (snap.agents.length || renderer.waterVisible) ? Math.floor(now / 140) : -1;
   if (needsDraw || animated || animKey !== lastAnimKey) {
@@ -838,6 +951,7 @@ function showIntro(kind: "new" | "resume", s: Snapshot): void {
 summaryGo.addEventListener("click", () => {
   summary.close();
   setPaused(false);
+  hintMoment("inicio");
 });
 summary.addEventListener("cancel", (e) => e.preventDefault()); // se cierra con el botón (y sigue la partida)
 
@@ -946,7 +1060,7 @@ document.addEventListener(
     let t: FeedbackType = "ui.tap";
     if (b.id === "z-up" || b.id === "z-down") return; // el cambio de nivel suena al llegar la foto (ui.depth)
     if (b.id === "pause") return feedback.emit("ui.pause", { paused: !userPaused });
-    if (b.id === "speed") return feedback.emit("ui.speed", { speed: SPEEDS[(speedIdx + 1) % SPEEDS.length] });
+    if (b.id === "speed") return feedback.emit("ui.speed", { speed: SPEEDS[(speedIdx + 1) % SPEEDS.length] || 8 });
     if (b.dataset.tool) t = "ui.tool";
     else if (b.classList.contains("close") || b.id === "f-close" || b.id === "m-new-no" || b.id === "m-settings-back" || b.value === "close") t = "ui.back";
     else if (b.hasAttribute("aria-pressed")) t = "ui.toggle";
@@ -986,3 +1100,217 @@ $("chapter-new").addEventListener("click", () => {
   chapterDlg.close();
   newGame();
 });
+
+
+// --- Borde del HUD: la fecha puede ocupar una o dos líneas; lo de abajo se acomoda (CSS --hud-b) ---
+const hudEl = $("hud");
+const setHudBottom = () => document.documentElement.style.setProperty("--hud-b", `${Math.ceil(hudEl.getBoundingClientRect().bottom)}px`);
+new ResizeObserver(setHudBottom).observe(hudEl);
+window.addEventListener("resize", setHudBottom);
+setHudBottom();
+
+// --- Encargos (EXP-13): barra plegable con hasta 3 renglones; tocar uno abre su descripción y su pista ---
+const goalsEl = $("goals");
+const goalsHead = $<HTMLButtonElement>("goals-head");
+const goalsList = $("goals-list");
+const goalsCount = $("goals-count");
+const dlgGoal = $<HTMLDialogElement>("dlg-goal");
+const goalBody = $("goal-body");
+const GOALS_FOLD_KEY = "colonia-enana:encargos-plegados";
+let goals: GoalView[] = [];
+let goalsKey = "";
+let canDiscard = true;
+let openGoal: string | null = null;
+function setGoalsFolded(folded: boolean): void {
+  goalsEl.classList.toggle("folded", folded);
+  goalsHead.setAttribute("aria-expanded", String(!folded));
+  try {
+    localStorage.setItem(GOALS_FOLD_KEY, folded ? "1" : "0");
+  } catch {
+    /* vale para esta sesión */
+  }
+  if (!folded && goalsDoneUnseen.length) {
+    goalsDoneUnseen = [];
+    updatePending();
+  }
+}
+setGoalsFolded(localStorage.getItem(GOALS_FOLD_KEY) === "1");
+goalsHead.addEventListener("click", () => setGoalsFolded(!goalsEl.classList.contains("folded")));
+function updateGoals(s: SlowInfo): void {
+  goals = s.goals;
+  canDiscard = s.canDiscard;
+  goalsCount.textContent = goals.length ? String(goals.length) : "";
+  const key = goals.map((g) => `${g.id}:${g.progreso}`).join("|");
+  if (key !== goalsKey) {
+    goalsKey = key;
+    renderGoals(goalsList, goals, showGoal);
+  }
+  if (dlgGoal.open && openGoal) {
+    const g = goals.find((k) => k.id === openGoal);
+    if (g) showGoal(g, false);
+    else dlgGoal.close();
+  }
+}
+function showGoal(g: GoalView, open = true): void {
+  openGoal = g.id;
+  const pista = g.pista ? hints.get(g.pista) : null;
+  renderGoalDetail(goalBody, g, pista, canDiscard);
+  goalBody.querySelector('[data-act="discard"]')?.addEventListener("click", () => {
+    send({ type: "discard_goal", goal: g.id });
+    dlgGoal.close();
+    toast("Encargo descartado. La colonia pensará en otro.");
+  });
+  goalBody.querySelector('[data-act="show"]')?.addEventListener("click", () => {
+    dlgGoal.close();
+    if (pista) showTip(pista, true);
+  });
+  if (open) {
+    closeDialogs();
+    dlgGoal.showModal();
+  }
+}
+dlgGoal.addEventListener("close", () => (openGoal = null));
+function onGoalsDone(list: NonNullable<Snapshot["goalsDone"]>): void {
+  for (const g of list) {
+    toast(`${g.clase === "hito" ? "⭐ Hito" : "🎯 Encargo cumplido"}: ${g.titulo}`);
+    if (g.clase === "encargo") goalsDoneUnseen.push(g.titulo);
+  }
+  // Destello en la barra (EXP-26, versión mínima): el momento de alegría se ve donde está el encargo.
+  if (!settings.reduceMotion()) {
+    goalsEl.classList.remove("flash");
+    void goalsEl.offsetWidth;
+    goalsEl.classList.add("flash");
+  }
+  if (!goalsEl.classList.contains("folded")) goalsDoneUnseen = [];
+  hintMoment("primer_encargo_cumplido");
+}
+
+// --- Pistas contextuales (EXP-06): una burbuja a la vez junto a su ancla, ≥ 40 s entre pistas ---
+const hints = new HintEngine(PISTAS);
+const tipEl = $("tip");
+const tipText = $("tip-text");
+let tipPista: Pista | null = null;
+let tipTarget: HTMLElement | null = null;
+let tipTimer = 0;
+const ANCHOR: Record<Ancla, () => HTMLElement | null> = {
+  herramienta_excavar: () => document.querySelector('#tools [data-tool="dig"]'),
+  herramienta_escalera: () => document.querySelector('#tools [data-tool="stair"]'),
+  herramienta_huerto: () => document.querySelector('#tools [data-tool="farm"]'),
+  herramienta_cancelar: () => document.querySelector('#tools [data-tool="cancel"]'),
+  boton_nivel: () => $("z-down"),
+  boton_velocidad: () => $("speed"),
+  boton_pausa: () => $("pause"),
+  boton_colonos: () => $("b-colonists"),
+  boton_trabajo: () => $("b-prio"),
+  boton_cartas: () => $("b-cards"),
+  pendientes: () => $("pending"),
+  encargos: () => goalsEl,
+  hud_comida: () => $("s-food"),
+  hud_piedra: () => $("s-stone"),
+  ficha: () => $("sheet"),
+  mapa: () => null,
+};
+function hintMoment(m: Momento): void {
+  hints.moment(m, performance.now());
+}
+/** Hay algo abierto que la burbuja no debe tapar ni interrumpir. */
+const tipBlocked = () => !!document.querySelector("dialog[open]") || orderMode;
+function showTip(p: Pista, forced = false): void {
+  hideTip(false);
+  tipPista = p;
+  if (!forced) hints.shown(p);
+  tipText.textContent = p.texto;
+  tipEl.hidden = false;
+  const vis = (el: HTMLElement | null) => !!el && !el.hidden && el.getBoundingClientRect().width > 0;
+  const target = p.ancla ? ANCHOR[p.ancla]() : null;
+  tipTarget = vis(target) ? target : null;
+  tipTarget?.classList.add("tip-target");
+  placeTip();
+  clearTimeout(tipTimer);
+  tipTimer = window.setTimeout(() => hideTip(true), 20_000);
+}
+function placeTip(): void {
+  if (tipEl.hidden) return;
+  const W = window.innerWidth, H = window.innerHeight;
+  const tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+  tipEl.classList.remove("above", "below", "noarrow");
+  let left: number, top: number;
+  if (tipTarget) {
+    const r = tipTarget.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    left = Math.max(8, Math.min(W - tw - 8, cx - tw / 2));
+    if (r.top + r.height / 2 > H / 2) {
+      top = r.top - th - 12;
+      tipEl.classList.add("above");
+    } else {
+      top = r.bottom + 12;
+      tipEl.classList.add("below");
+    }
+    tipEl.style.setProperty("--ax", `${Math.max(16, Math.min(tw - 16, cx - left))}px`);
+  } else {
+    // Sin ancla visible (el mapa): centrada, en el tercio de abajo, para no tapar a la colonia (que va al centro).
+    left = (W - tw) / 2;
+    top = H * 0.68 - th / 2;
+    tipEl.classList.add("noarrow");
+  }
+  tipEl.style.left = `${Math.round(left)}px`;
+  tipEl.style.top = `${Math.round(Math.max(8, top))}px`;
+}
+function hideTip(done: boolean): void {
+  if (tipEl.hidden) return;
+  tipEl.hidden = true;
+  tipTarget?.classList.remove("tip-target");
+  tipTarget = null;
+  clearTimeout(tipTimer);
+  if (done) hints.closed(performance.now());
+  tipPista = null;
+}
+$("tip-ok").addEventListener("click", () => hideTip(true));
+tipEl.addEventListener("click", (e) => e.target === tipEl || e.target === tipText ? hideTip(true) : undefined);
+$("tip-mute").addEventListener("click", () => {
+  if (tipPista) hints.mute(tipPista, performance.now());
+  hideTip(false);
+  toast("Listo: no volverán pistas de ese tema. Puedes reactivarlas en Menú → Guía.");
+});
+window.addEventListener("resize", placeTip);
+let lastSeason = -1;
+function onSnapshotHints(m: Snapshot): void {
+  if (m.seed !== undefined) hints.setGame(m.seed);
+  const season = Math.floor(m.tick / (1200 * 15));
+  if (lastSeason >= 0 && season !== lastSeason) hintMoment("cambio_estacion");
+  lastSeason = season;
+  if (m.events?.some((e) => e.type === "dig" && e.ore)) hintMoment("primer_mineral");
+  // Una carta abierta tapa la burbuja: se esconde (sin contar como vista cerrada) y vuelve a salir después.
+  if (!tipEl.hidden && tipBlocked() && tipPista) {
+    const p = tipPista;
+    hideTip(false);
+    hints.requeue(p);
+  }
+  if (!m.slow || !tipEl.hidden) return;
+  const p = hints.pick(slow?.metrics ?? null, performance.now(), tipBlocked() || booting || !!pendingIntro);
+  if (p) showTip(p);
+}
+
+// --- Menú: crónica (EXP-18), camino de la era (EXP-19) y guía de pistas (EXP-06) ---
+const dlgInfo = $<HTMLDialogElement>("dlg-info");
+const infoBody = $("info-body");
+let infoKind: "chronicle" | "hitos" | "guide" | null = null;
+dlgInfo.addEventListener("close", () => (infoKind = null));
+function openInfo(kind: "chronicle" | "hitos" | "guide"): void {
+  menu.close();
+  infoKind = kind;
+  $("info-title").textContent = kind === "chronicle" ? "Crónica" : kind === "hitos" ? "Camino de la era" : "Guía";
+  infoBody.innerHTML = `<p class="empty">Cargando…</p>`;
+  if (kind === "guide") {
+    renderGuide(infoBody, hints.seenList(), hints.mutedCount);
+    $("guide-unmute")?.addEventListener("click", () => {
+      hints.unmuteAll();
+      renderGuide(infoBody, hints.seenList(), 0);
+      toast("Las pistas silenciadas vuelven a salir.");
+    });
+  } else send({ type: "query", what: kind });
+  dlgInfo.showModal();
+}
+$("m-chronicle").addEventListener("click", () => openInfo("chronicle"));
+$("m-hitos").addEventListener("click", () => openInfo("hitos"));
+$("m-guide").addEventListener("click", () => openInfo("guide"));

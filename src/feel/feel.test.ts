@@ -175,5 +175,9 @@ describe("lector de instantáneas", () => {
     expect(newLogLines([], ["c"])).toEqual([]);
     expect(cardTone({ title: "Llega una caravana", text: "" })).toBe("good");
     expect(cardTone({ title: "Algo raro", text: "" })).toBe("neutral");
+    // La gravedad manda sobre las palabras (EXP-02).
+    expect(cardTone({ title: "Murió el viejo pozo", text: "", gravity: "buena" })).toBe("good");
+    expect(cardTone({ title: "Llega una caravana", text: "", gravity: "amenaza" })).toBe("bad");
+    expect(cardTone({ title: "Llega una caravana", text: "", gravity: "neutra" })).toBe("neutral");
   });
 });

@@ -3,12 +3,13 @@ import type { Mark } from "./map";
 import type { Command } from "./sim";
 import type { PersonCard, EventCard } from "./people/api";
 import type { AutoPauseSettings } from "./autopause";
+import type { GoalView } from "./events/goals";
 
 /** Ticks por segundo a velocidad 1x. */
 export const BASE_TPS = 10;
 
 /** Órdenes de la fase 2 que la pantalla reenvía tal cual a Sim.apply. */
-export type PlayerCommand = Extract<Command, { type: "priority" | "order" | "draft" | "move" | "choose" }>;
+export type PlayerCommand = Extract<Command, { type: "priority" | "order" | "draft" | "move" | "choose" | "discard_goal" }>;
 
 export type ToSim =
   | { type: "new"; seed: number }
@@ -18,6 +19,10 @@ export type ToSim =
   | { type: "save"; tag?: string }
   | { type: "pause"; paused: boolean }
   | { type: "speed"; ticksPerSecond: number }
+  /** ⏩ "Hasta que pase algo" (EXP-05): corre a FAST_FORWARD_X y vuelve a pausa ante cualquier novedad o tras 2 días. */
+  | { type: "fastforward"; on: boolean }
+  /** Pide datos que no viajan en cada foto: la crónica o los hitos de la era (responde "chronicle" o "hitos"). */
+  | { type: "query"; what: "chronicle" | "hitos" }
   | { type: "view"; z: number }
   | { type: "designate"; x0: number; y0: number; x1: number; y1: number; z: number; mark: Mark }
   /** Huertos en un rectángulo (cada casilla cuesta piedra; se plantan mientras alcance). */
@@ -27,6 +32,47 @@ export type ToSim =
   | { type: "autopause"; settings: AutoPauseSettings }
   /** Abre (agent) o cierra (null) la ficha de un colono: el worker responde con "person" ~2 veces por segundo. */
   | { type: "inspect"; agent: number | null };
+
+/** Multiplicador de ⏩ "Hasta que pase algo". */
+export const FAST_FORWARD_X = 8;
+/** Ticks máximos de un ⏩ (2 días de juego). */
+export const FAST_FORWARD_MAX_TICKS = 2400;
+
+/** Algo que pide atención para la cola "Pendientes" (EXP-04), ya con su rango (1 = lo más urgente). */
+export type PendingAction =
+  | { kind: "card"; id: number }
+  | { kind: "person"; agent: number }
+  | { kind: "farm" }
+  | { kind: "level"; z: number; x: number; y: number }
+  | { kind: "work" }
+  | { kind: "dig" }
+  | { kind: "goals" };
+export interface PendingItem {
+  rank: number;
+  /** Clave estable (para saber si es nuevo). */
+  key: string;
+  icon: string;
+  text: string;
+  action: PendingAction;
+}
+
+/** Datos lentos (~2 por segundo) que el worker agrega para la cola de pendientes, las pistas y los encargos. */
+export interface SlowInfo {
+  /** Encargos a la vista (hasta 3), por urgencia. */
+  goals: GoalView[];
+  /** ¿Se puede descartar un encargo hoy? */
+  canDiscard: boolean;
+  /** Métricas de la colonia (src/content/types.ts, Metrica). */
+  metrics: Record<string, number>;
+  /** Colonos con herida grave (agente y nombre). */
+  injured: { agent: number; name: string }[];
+  /** Colonos sin nada que hacer desde hace más de medio día. */
+  idle: { agent: number; name: string }[];
+  /** Trabajos sin reclamar (0 = no hay nada marcado que hacer). */
+  openJobs: number;
+  /** Niveles con marcas que nadie alcanza (z y una casilla marcada para centrar la cámara). */
+  unreachable: { z: number; x: number; y: number }[];
+}
 
 /** Datos por colono visible en `Snapshot.agents` (Int16, AGENT_STRIDE valores por colono). */
 export const AGENT_STRIDE = 8;
@@ -98,6 +144,14 @@ export interface Snapshot {
   hungry?: number;
   /** La simulación se pausó (o frenó a 1×) sola en esta foto: por qué y qué carta abrir. */
   autoPause?: { pause: boolean; reason: string; openCard: number | null; slowDown: boolean; card?: EventCard };
+  /** ⏩ activo. */
+  fastForward?: boolean;
+  /** Datos para pendientes, pistas y encargos: solo en las fotos lentas (como `colonists`). */
+  slow?: SlowInfo;
+  /** Encargos o hitos cumplidos desde la foto anterior (títulos). */
+  goalsDone?: { id: string; titulo: string; clase: "encargo" | "hito" }[];
+  /** Casillas con recolección automática pendiente en el nivel visible (x, y alternados). Sin marca en el mapa. */
+  forage?: Int16Array;
 }
 
 /** Ficha de un colono inspeccionado. */
@@ -117,4 +171,6 @@ export type FromSim =
   | PersonMsg
   | { type: "saved"; data: ArrayBuffer; tag?: string }
   | { type: "loaded"; tag?: string }
+  | { type: "chronicle"; entries: { tick: number; text: string; importance: number; names: string[] }[] }
+  | { type: "hitos"; list: GoalView[] }
   | { type: "error"; message: string; tag?: string };

@@ -7,12 +7,15 @@ import { Mark, Tile } from "../core/map";
 import { Activity } from "../core/agents";
 import * as systems from "../core/systems";
 import { saveSim, loadSim } from "../core/save";
-import { formatDate } from "../core/calendar";
+import { formatDate, TICKS_PER_DAY } from "../core/calendar";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
 import { DEFAULT_AUTOPAUSE, decidePause, type AutoPauseSettings } from "../core/autopause";
+import { eventsOf, goalsView, hitosView, chronicleOf, colonyMetrics, METAS } from "../core/events";
+import { systemsState, JOB_FORAGE } from "../core/systems";
+import type { PathFinder } from "../core/path";
 import {
-  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK,
-  type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent,
+  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
+  type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo,
 } from "../core/protocol";
 
 /**
@@ -57,6 +60,20 @@ let lastCardId = 0;
 let autoPause: Snapshot["autoPause"] = undefined;
 /** Máximo de excavaciones por foto (a 8× con cientos de colonos serían demasiadas). */
 const MAX_DIG_EVENTS = 48;
+/** Buscador de caminos de la partida (para saber qué marcas nadie alcanza). */
+let pf: PathFinder | null = null;
+/**
+ * ⏩ "Hasta que pase algo" (EXP-05): tick de inicio y lo que había al empezar cada pasada, para detectar novedades.
+ * null = apagado.
+ */
+let ff: { start: number; injured: number; unreach: number; foodLow: boolean } | null = null;
+/** Encargos e hitos cumplidos ya avisados a la pantalla. */
+let doneSeen = 0;
+/** Colono → tick desde el que no hace nada (para "sin nada que hacer por más de medio día"). */
+const idleSince = new Map<number, number>();
+/** Por nivel: tick desde el que lo marcado no lo alcanza nadie (-1 = sí se alcanza o no hay marcas). */
+const unreachSince = new Int32Array(64).fill(-1);
+const IDLE_PENDING_TICKS = 600, UNREACH_PENDING_TICKS = 600;
 /** Prioridades recordadas aquí solo mientras los sistemas no exporten prioritiesOf. */
 const fallbackPrio = new Map<number, number[]>();
 
@@ -69,8 +86,13 @@ function post(msg: FromSim, transfer: Transferable[] = []): void {
  * (registerSystems lanza al restaurar un bloque), se conserva la partida actual (AUD2 #4).
  */
 function start(s: Sim): void {
-  sys.registerSystems(s);
+  const p = sys.registerSystems(s);
   sim = s;
+  pf = p ?? null;
+  ff = null;
+  idleSince.clear();
+  unreachSince.fill(-1);
+  doneSeen = eventsOf(s)?.state.done.length ?? 0;
   inspected = null;
   fallbackPrio.clear();
   deaths.clear();
@@ -146,9 +168,13 @@ function snapshot(): void {
     seed: sim.seed,
     hungry: countHungry(),
     autoPause,
+    fastForward: ff !== null,
+    slow: withSummary ? slowInfo() : undefined,
+    goalsDone: goalsDone(),
+    forage: forageAt(z),
   };
   autoPause = undefined;
-  post(snap, [snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer]);
+  post(snap, [snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer]);
   dirty = false;
   lastSnap = performance.now();
 }
@@ -193,6 +219,7 @@ function stepAndCheck(): boolean {
       (newCards ??= []).push(c);
       lastCardId = c.id;
     }
+  if (ff && fastForwardCheck(newCards, fresh)) return true;
   if (!newCards && !fresh.some((e) => e.type === "death" || e.type === "crisis")) return false;
   for (const e of fresh) if (e.type === "death" && !deaths.has(e.agent)) deaths.set(e.agent, { cause: e.cause, tick: s.tick });
   if (s.agents.alive <= 0) {
@@ -208,6 +235,7 @@ function stepAndCheck(): boolean {
   const d = decidePause(newCards ?? [], fresh, autoSettings, (a) => s.names[s.agents.nameId[a]] ?? "Un colono", (p) => s.names[p] ?? "Un colono");
   if (!d) return false;
   if (d.slowDown && tps >= BASE_TPS * 4) tps = BASE_TPS;
+  if (d.pause || d.slowDown) ff = null;
   const card = d.openCard !== null ? s.cards.find((c) => c.id === d.openCard) : undefined;
   autoPause = { ...d, card: card ? { ...card, options: card.options.slice() } : undefined };
   if (d.pause) {
@@ -293,6 +321,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     case "pause":
       paused = msg.paused;
+      // Pausar (a mano, por el aviso de comida o al ir a segundo plano) termina el ⏩: al seguir, va a 1×.
+      if (paused && ff) {
+        ff = null;
+        tps = BASE_TPS;
+        lastSnap = 0;
+      }
       last = performance.now();
       acc = 0;
       dirty = true;
@@ -301,8 +335,43 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       autoSettings = { ...DEFAULT_AUTOPAUSE, ...msg.settings };
       break;
     case "speed":
-      tps = Math.max(1, Math.min(BASE_TPS * 8, msg.ticksPerSecond));
+      tps = Math.max(1, Math.min(BASE_TPS * FAST_FORWARD_X, msg.ticksPerSecond));
+      ff = null;
       dirty = true;
+      break;
+    case "fastforward":
+      if (!sim) break;
+      if (msg.on) {
+        ff = fastForwardBase();
+        tps = BASE_TPS * FAST_FORWARD_X;
+        paused = false;
+        last = performance.now();
+        acc = 0;
+      } else if (ff) {
+        ff = null;
+        tps = BASE_TPS;
+      }
+      dirty = true;
+      lastSnap = 0;
+      break;
+    case "query":
+      if (!sim) break;
+      if (msg.what === "hitos") post({ type: "hitos", list: hitosView(sim) });
+      else {
+        const names = sim.names;
+        post({
+          type: "chronicle",
+          entries: chronicleOf(sim)
+            .slice(-120)
+            .reverse()
+            .map((c) => ({ tick: c.t, text: c.x, importance: c.i, names: c.p.map((p) => names[p] ?? "").filter(Boolean) })),
+        });
+      }
+      break;
+    case "discard_goal":
+      if (!sim || typeof msg.goal !== "string" || !goalsView(sim).some((g) => g.id === msg.goal)) break;
+      sim.apply({ type: "discard_goal", goal: msg.goal });
+      afterCommand();
       break;
     case "view":
       if (sim) viewZ = Math.max(0, Math.min(sim.map.d - 1, msg.z | 0));
@@ -352,6 +421,204 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
   }
 };
+
+// --- ⏩, pendientes, encargos y pistas (EXP-04, EXP-05, EXP-06, EXP-13) ---
+
+function foodLow(s: Sim): boolean {
+  return s.agents.alive > 0 && s.stock.food < s.agents.alive;
+}
+
+function fastForwardBase(): NonNullable<typeof ff> {
+  const s = sim!;
+  return { start: s.tick, injured: injuredList().length, unreach: unreachableList().length, foodLow: foodLow(s) };
+}
+
+/**
+ * ⏩: se detiene ante cualquier novedad (carta, muerte, crisis, encargo cumplido, herida grave, comida para menos
+ * de un día, marcas que nadie alcanza) o tras FAST_FORWARD_MAX_TICKS. Devuelve true si pausó.
+ */
+function fastForwardCheck(newCards: EventCard[] | null, fresh: SimEvent[]): boolean {
+  const s = sim!;
+  const f = ff!;
+  let reason: string | null = null;
+  let openCard: number | null = null;
+  if (newCards) {
+    reason = `Novedad: ${newCards[0].title}`;
+    openCard = newCards[0].id;
+  } else if (fresh.some((e) => e.type === "death")) reason = "Murió un colono";
+  else if (fresh.some((e) => e.type === "crisis")) reason = "Un enano entró en crisis";
+  else if ((eventsOf(s)?.state.done.length ?? 0) > doneSeen) reason = "Encargo cumplido";
+  else if (s.tick % 50 === 0) {
+    // Lo más caro se mira cada 50 ticks (5 s de juego).
+    const low = foodLow(s);
+    if (low && !f.foodLow) reason = "Queda comida para menos de un día";
+    f.foodLow = low;
+    if (!reason) {
+      const inj = injuredList().length;
+      if (inj > f.injured) reason = "Hay un herido grave";
+      f.injured = inj;
+    }
+    if (!reason && s.tick % 100 === 0) {
+      const un = unreachableList().length;
+      if (un > f.unreach) reason = "Nadie llega a lo marcado";
+      f.unreach = un;
+    }
+  }
+  if (!reason && s.tick - f.start >= FAST_FORWARD_MAX_TICKS) reason = "Pasaron 2 días";
+  if (!reason) return false;
+  ff = null;
+  tps = BASE_TPS;
+  paused = true;
+  acc = 0;
+  const card = openCard !== null ? s.cards.find((c) => c.id === openCard) : undefined;
+  autoPause = { pause: true, reason: `⏩ ${reason}`, openCard, slowDown: false, card: card ? { ...card, options: card.options.slice() } : undefined };
+  lastSummary = -Infinity;
+  dirty = true;
+  lastSnap = 0;
+  return true;
+}
+
+function injuredList(): { agent: number; name: string }[] {
+  const s = sim!;
+  const inj = eventsOf(s)?.state.injuries;
+  if (!inj || inj.size === 0) return [];
+  const a = s.agents;
+  const out: { agent: number; name: string }[] = [];
+  for (let i = 0; i < a.count; i++) {
+    if (a.tier[i] === 0 || a.activity[i] === Activity.Dead) continue;
+    const h = inj.get(a.nameId[i]);
+    if (h && h.g && h.u > s.tick) out.push({ agent: i, name: s.names[a.nameId[i]] ?? "Un colono" });
+  }
+  return out;
+}
+
+/** Casilla desde la que se trabaja una marca (misma regla que la asignación y que reach.ts), o -1. */
+function accessOf(t: number, kind: number): number {
+  const m = sim!.map;
+  const W = m.w;
+  const plane = W * m.h;
+  const x = t % W;
+  const y = ((t - x) / W) % m.h;
+  if (x > 0 && m.walkable(t - 1)) return t - 1;
+  if (x < W - 1 && m.walkable(t + 1)) return t + 1;
+  if (y > 0 && m.walkable(t - W)) return t - W;
+  if (y < m.h - 1 && m.walkable(t + W)) return t + W;
+  if (kind === Mark.Stair) {
+    if (t >= plane && m.tiles[t - plane] === Tile.Stair) return t - plane;
+    if (t + plane < m.size && m.tiles[t + plane] === Tile.Stair) return t + plane;
+  }
+  return -1;
+}
+
+/**
+ * Niveles con marcas que nadie alcanza desde hace UNREACH_PENDING_TICKS (como el aviso del registro de reach.ts,
+ * pero antes, para Pendientes). Una casilla marcada de cada nivel, para llevar la cámara.
+ */
+function unreachableList(): { z: number; x: number; y: number }[] {
+  const s = sim!;
+  const st = systemsState(s);
+  const out: { z: number; x: number; y: number }[] = [];
+  if (!st || !pf) return out;
+  const m = s.map;
+  const a = s.agents;
+  const plane = m.w * m.h;
+  const d = Math.min(m.d, unreachSince.length);
+  const has = new Int32Array(d).fill(-1);
+  const reach = new Uint8Array(d);
+  const alive: number[] = [];
+  for (let i = 0; i < a.count; i++) if (a.tier[i] === 1 && a.activity[i] !== Activity.Dead) alive.push(a.pos[i]);
+  const jobs = st.jobs;
+  if (alive.length)
+    for (let id = 0; id < jobs.high; id++) {
+      const t = jobs.target[id];
+      const k = jobs.kind[id];
+      if (t < 0 || (k !== Mark.Dig && k !== Mark.Stair)) continue;
+      const z = (t / plane) | 0;
+      if (z >= d || reach[z]) continue;
+      if (has[z] < 0) has[z] = t;
+      if (jobs.claim[id] >= 0) {
+        reach[z] = 1;
+        continue;
+      }
+      const acc = accessOf(t, k);
+      if (acc < 0) continue;
+      for (const p of alive)
+        if (pf.reachable(p, acc)) {
+          reach[z] = 1;
+          break;
+        }
+    }
+  for (let z = 0; z < d; z++) {
+    if (has[z] < 0 || reach[z]) {
+      unreachSince[z] = -1;
+      continue;
+    }
+    if (unreachSince[z] < 0) unreachSince[z] = s.tick;
+    if (s.tick - unreachSince[z] >= UNREACH_PENDING_TICKS) out.push({ z, x: m.xOf(has[z]), y: m.yOf(has[z]) });
+  }
+  return out;
+}
+
+function idleList(): { agent: number; name: string }[] {
+  const s = sim!;
+  const a = s.agents;
+  const out: { agent: number; name: string }[] = [];
+  for (let i = 0; i < a.count; i++) {
+    if (a.tier[i] !== 1) continue;
+    const idle = a.activity[i] === Activity.Idle && !drafted(i) && !inBreak(a.nameId[i]) && a.hunger[i] < HUNGER_SEEK;
+    if (!idle) {
+      idleSince.delete(i);
+      continue;
+    }
+    const since = idleSince.get(i);
+    if (since === undefined) idleSince.set(i, s.tick);
+    else if (s.tick - since >= IDLE_PENDING_TICKS) out.push({ agent: i, name: s.names[a.nameId[i]] ?? "Un colono" });
+  }
+  return out;
+}
+
+function slowInfo(): SlowInfo {
+  const s = sim!;
+  const st = eventsOf(s)?.state;
+  const day = Math.floor(s.tick / TICKS_PER_DAY) + 1;
+  return {
+    goals: goalsView(s),
+    canDiscard: !!st && st.lastDiscardDay !== day,
+    metrics: colonyMetrics(s),
+    injured: injuredList(),
+    idle: idleList(),
+    openJobs: systemsState(s)?.jobs.open ?? 0,
+    unreachable: unreachableList(),
+  };
+}
+
+/** Encargos e hitos cumplidos desde la última foto. */
+function goalsDone(): Snapshot["goalsDone"] {
+  const done = eventsOf(sim!)?.state.done;
+  if (!done || done.length <= doneSeen) return undefined;
+  const out = done.slice(doneSeen).map((id) => {
+    const g = METAS.get(id);
+    return { id, titulo: g?.titulo ?? id, clase: g?.clase ?? ("encargo" as const) };
+  });
+  doneSeen = done.length;
+  return out;
+}
+
+/** Recolecciones automáticas pendientes del nivel visible (sin marca en el mapa): x, y alternados. */
+function forageAt(z: number): Int16Array {
+  const st = systemsState(sim!);
+  if (!st) return new Int16Array(0);
+  const m = sim!.map;
+  const plane = m.w * m.h;
+  const jobs = st.jobs;
+  const tmp: number[] = [];
+  for (let id = 0; id < jobs.high && tmp.length < 400; id++) {
+    const t = jobs.target[id];
+    if (t < 0 || jobs.kind[id] !== JOB_FORAGE || ((t / plane) | 0) !== z) continue;
+    tmp.push(m.xOf(t), m.yOf(t));
+  }
+  return Int16Array.from(tmp);
+}
 
 // --- Fase 2: personas, prioridades y fichas ---
 

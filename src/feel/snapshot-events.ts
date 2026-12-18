@@ -36,7 +36,14 @@ const MAX_POS_EVENTS = 6;
 const BAD_WORDS = /incursi|ataque|muri|muerte|enferm|plaga|derrumb|hambre|incendio|crisis|robo|pelea|herid/i;
 const GOOD_WORDS = /llega|naci|boda|regalo|cosecha|descubr|inspir|tesoro|mineral|celebr|amist/i;
 
-export function cardTone(c: Pick<EventCard, "title" | "text">): "good" | "bad" | "neutral" {
+/**
+ * Tono del sonido de una carta. Manda la gravedad que pone la simulación (EXP-02); las palabras solo se usan
+ * con cartas viejas o de módulos que todavía no la ponen.
+ */
+export function cardTone(c: Pick<EventCard, "title" | "text" | "gravity">): "good" | "bad" | "neutral" {
+  if (c.gravity === "buena") return "good";
+  if (c.gravity === "mala" || c.gravity === "amenaza") return "bad";
+  if (c.gravity === "neutra") return "neutral";
   const s = `${c.title} ${c.text}`;
   if (BAD_WORDS.test(s)) return "bad";
   if (GOOD_WORDS.test(s)) return "good";

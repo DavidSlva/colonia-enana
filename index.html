@@ -16,7 +16,7 @@
 
   <header id="hud">
     <div id="hud-left">
-    <div id="s-date-row"><span id="s-date"></span><b id="s-level">Nivel 0</b></div>
+    <div id="s-date-row"><span id="s-date"></span><b id="s-level">Superficie</b></div>
     <div id="stats">
       <span title="Colonos vivos">👥 <b id="s-alive">0</b></span>
       <span title="Comida">🍄 <b id="s-food">0</b></span>
@@ -46,7 +46,17 @@
     <button id="b-cards" aria-label="Cartas de evento" hidden><span>📜</span>Cartas<i id="cards-badge">0</i></button>
   </div>
 
-  <button id="alert" hidden></button>
+  <button id="pending" hidden aria-haspopup="dialog"></button>
+
+  <section id="goals" aria-label="Encargos">
+    <button id="goals-head" aria-expanded="true" aria-controls="goals-list"><span>🎯 Encargos</span><b id="goals-count"></b><i id="goals-caret" aria-hidden="true">▾</i></button>
+    <div id="goals-list"></div>
+  </section>
+
+  <div id="tip" role="status" hidden>
+    <p id="tip-text"></p>
+    <div class="tip-btns"><button id="tip-mute">Ya sé esto</button><button id="tip-ok">Entendido</button></div>
+  </div>
   <div id="hint" hidden><span id="hint-text"></span><button id="hint-btn">Cancelar</button></div>
 
   <div id="paused-tag" hidden>En pausa</div>
@@ -95,6 +105,21 @@
     <div id="card-body"></div>
   </dialog>
 
+  <dialog id="dlg-pending" class="panel">
+    <div class="panel-head"><h2>Pendientes</h2><button class="close" aria-label="Cerrar">✕</button></div>
+    <div id="pending-list" class="panel-body"></div>
+  </dialog>
+
+  <dialog id="dlg-goal" class="panel">
+    <div class="panel-head"><span></span><button class="close" aria-label="Cerrar">✕</button></div>
+    <div id="goal-body"></div>
+  </dialog>
+
+  <dialog id="dlg-info" class="panel">
+    <div class="panel-head"><h2 id="info-title"></h2><button class="close" aria-label="Cerrar">✕</button></div>
+    <div id="info-body" class="panel-body"></div>
+  </dialog>
+
   <dialog id="dlg-summary" class="panel">
     <div id="summary-body"></div>
     <button id="summary-go">Seguir</button>
@@ -112,6 +137,9 @@
     <form method="dialog">
       <h2>Colonia Enana</h2>
       <div id="menu-main">
+        <button type="button" id="m-chronicle">📖 Crónica</button>
+        <button type="button" id="m-hitos">⭐ Camino de la era</button>
+        <button type="button" id="m-guide">💡 Guía</button>
         <button type="button" id="m-new">Nueva partida</button>
         <button type="button" id="m-export">Exportar partida</button>
         <button type="button" id="m-import">Importar partida</button>

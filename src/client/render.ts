@@ -320,6 +320,22 @@ export class Renderer {
       }
     this.waterVisible = water;
 
+    // Recolección automática (sin marca del jugador): un punto discreto en la esquina de la casilla.
+    const fo = s.forage;
+    if (fo && fo.length && ts >= 6) {
+      ctx.fillStyle = "rgba(255, 236, 170, 0.75)";
+      const r = Math.max(1.5, ts * 0.1);
+      ctx.beginPath();
+      for (let k = 0; k + 1 < fo.length; k += 2) {
+        const x = fo[k], y = fo[k + 1];
+        if (x < tx0 || x >= tx1 || y < ty0 || y >= ty1) continue;
+        const cx = ox + x * ts + ts * 0.82, cy = oy + y * ts + ts * 0.18;
+        ctx.moveTo(cx + r, cy);
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+
     // Luz del día: solo en la superficie (bajo tierra la cueva es estable).
     const amb = s.z === 0 ? ambient(dayFracOf(s.tick)) : null;
     const ambColor = amb && amb.k > 0 ? toHex(amb.color) : null;

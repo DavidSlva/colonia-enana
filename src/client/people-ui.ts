@@ -149,7 +149,7 @@ export class Sheet {
     // Un muerto no recibe órdenes: solo queda "Ver" y su ficha dice de qué murió.
     document.getElementById("f-order")!.hidden = !!m.dead;
     draft.hidden = !!m.dead;
-    if (m.dead) document.getElementById("f-moodlabel")!.textContent = m.task;
+    if (m.dead) document.getElementById("f-moodlabel")!.textContent = c.death ? `🪦 Murió de ${c.death.cause}` : m.task;
     if (changedPerson) this.body.scrollTop = 0;
     this.render();
   }
@@ -178,6 +178,7 @@ export class Sheet {
     switch (tab) {
       case "Ánimo": {
         let h = "";
+        if (c.death) h += `<div class="crisis">🪦 ${esc(c.death.text)}</div>`;
         if (c.breakState) h += `<div class="crisis">💢 En crisis: <b>${esc(c.breakState)}</b>. No acepta trabajos.</div>`;
         h += `<div class="row"><span>Ánimo</span>${bar(c.mood + 100, 200, moodColor(c.mood))}<b>${signed(c.mood)}</b></div>`;
         h += `<div class="row"><span>Estrés</span>${bar(c.stress, 100, c.stress > 60 ? "#e0533d" : c.stress > 30 ? "#e8b04a" : "#7fd36b")}<b>${Math.round(c.stress)}</b></div>`;
@@ -398,12 +399,26 @@ export function renderCard(
 ): void {
   const opts = card.options.length ? card.options : ["Entendido"];
   const g = card.gravity ?? "neutra";
+  // La lista de cartas llega ~2 veces por segundo: si es la misma carta, no se redibuja (no se cierra "¿Por qué?").
+  const key = `${card.id}|${index}|${total}|${personName ?? ""}`;
+  if (el.dataset.key === key && el.isConnected && el.childElementCount) return;
+  el.dataset.key = key;
   el.dataset.gravity = g;
   el.innerHTML =
     `<p class="card-meta"><span class="card-grav">${GRAVITY_TAG[g]}</span> · ${esc(formatDate(card.tick))}${total > 1 ? ` · carta ${index + 1} de ${total}` : ""}</p>` +
     `<h2>${esc(card.title)}</h2><p class="card-text">${esc(card.text)}</p>` +
+    (card.cause
+      ? `<button class="link card-why" aria-expanded="false">¿Por qué?</button><p class="card-cause" hidden>${esc(card.cause)}</p>`
+      : "") +
     (personName !== null ? `<button class="link person">👤 Ver ficha de ${esc(personName)}</button>` : "") +
     `<div class="card-opts">${opts.map((o, i) => `<button data-opt="${i}">${esc(o)}</button>`).join("")}</div>`;
   el.querySelector(".person")?.addEventListener("click", onPerson);
+  const why = el.querySelector<HTMLButtonElement>(".card-why");
+  why?.addEventListener("click", () => {
+    const cause = el.querySelector<HTMLElement>(".card-cause")!;
+    cause.hidden = !cause.hidden;
+    why.setAttribute("aria-expanded", String(!cause.hidden));
+    why.textContent = cause.hidden ? "¿Por qué?" : "Ocultar la causa";
+  });
   el.querySelectorAll<HTMLButtonElement>("[data-opt]").forEach((b) => b.addEventListener("click", () => onChoose(Number(b.dataset.opt))));
 }
