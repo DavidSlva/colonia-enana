@@ -15,9 +15,10 @@
  * Bloque de guardado "mundo" (JSON): semilla, celda, versión del generador y el estado que cambia.
  * El mapa del mundo no se guarda: se rehace de la semilla (determinista, < 50 ms).
  */
+import { HechoTipo } from "../cronica/api";
 import type { Sim } from "../sim";
 import { TICKS_PER_DAY, TICKS_PER_SEASON } from "../calendar";
-import { generateWorld, WORLD_GEN_VERSION, WORLD_W as WORLD_W_DEFAULT, WORLD_H as WORLD_H_DEFAULT, type World, type ClanDef } from "./gen";
+import { generateWorld, WORLD_GEN_VERSION, WORLD_NAMING, WORLD_W as WORLD_W_DEFAULT, WORLD_H as WORLD_H_DEFAULT, type World, type ClanDef } from "./gen";
 import { LoadError } from "../save";
 import { VISIT_RANGE, cellDistance, evaluateSite, siteAt, suggestSites, type SiteEval, type SiteSuggestion } from "./eval";
 import type { SiteParams } from "./site";
@@ -32,7 +33,7 @@ import {
 } from "../../content/mundo";
 import { VALUES, NUM_VALUES } from "../people/data";
 
-export { generateWorld, biomeOf, WORLD_W, WORLD_H, WORLD_GEN_VERSION, Water, type World, type ClanDef, type Region, type River } from "./gen";
+export { generateWorld, biomeOf, WORLD_W, WORLD_H, WORLD_GEN_VERSION, WORLD_NAMING, Water, type World, type ClanDef, type Region, type River } from "./gen";
 export { siteAt, evaluateSite, suggestSites, canSettle, aspectLevels, dangerAt, clansNear, cellDistance, type SiteEval, type SiteSuggestion, type AspectNote } from "./eval";
 export { Biome, Geology, DEFAULT_SITE, type SiteParams } from "./site";
 
@@ -163,6 +164,7 @@ export class WorldModule {
       if (this.total(c.id) < 8) {
         this.gone[c.id] = 1;
         this.sim.say(CLAN_DISPERSO(c.name));
+        this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 2, s: "clan_disperso", x: CLAN_DISPERSO(c.name).replace(/^Llega la noticia: /, "Llegó la noticia: ") });
       }
     }
   }
@@ -234,6 +236,7 @@ export class WorldModule {
       });
     }
     this.visitors.push(v);
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Llegada, i: 1, s: clan.name, s2: v.k === TRADER ? "comerciantes" : "viajeros", n: v.n });
   }
 
   /**
@@ -310,7 +313,10 @@ export class WorldModule {
     const keep: Visitor[] = [];
     for (const v of this.visitors) {
       if (v.l > t) keep.push(v);
-      else this.sim.say(VISITA_SE_VAN(this.world.clans[v.c].name, v.k === TRADER));
+      else {
+        this.sim.say(VISITA_SE_VAN(this.world.clans[v.c].name, v.k === TRADER));
+        this.sim.cronica?.record({ t: t, k: HechoTipo.Partida, i: 1, s: this.world.clans[v.c].name, s2: v.k === TRADER ? "comerciantes" : "viajeros", n: v.n });
+      }
     }
     this.visitors = keep;
   }
@@ -372,6 +378,7 @@ export class WorldModule {
       x: this.x,
       y: this.y,
       names: this.world.clans.map((c) => c.name),
+      ln: this.world.naming ?? 0,
       pop: Array.from(this.pop),
       rel: Array.from(this.relation),
       mig: Array.from(this.migrants),
@@ -405,6 +412,8 @@ interface WorldBlob {
   y: number;
   g: number;
   names: string[];
+  /** Cómo se nombraron los clanes (World.naming). Falta en partidas de antes de la fase 6: 0. */
+  ln?: number;
   pop: number[];
   rel: number[];
   mig: number[];
@@ -423,6 +432,7 @@ export function parseWorldBlob(buf: ArrayBuffer): WorldBlob {
   if (d.w < 8 || d.h < 8 || d.w * d.h >= 65536 || d.x < 0 || d.y < 0 || d.x >= d.w || d.y >= d.h) throw new Error("mundo: tamaño fuera de rango");
   const n = d.names?.length ?? -1;
   if (n < 0 || d.pop?.length !== n * 3 || d.rel?.length !== n || d.mig?.length !== n || d.tr?.length !== n || d.gone?.length !== n) throw new Error("mundo: clanes dañados");
+  if (d.ln !== undefined && (!int(d.ln) || d.ln < 0 || d.ln > WORLD_NAMING)) throw new Error(`mundo: nombres ${d.ln}`);
   if (!Array.isArray(d.vis) || d.vis.some((v) => !Array.isArray(v) || v.length !== 10 || !v.every(int) || v[0] < 0 || v[0] >= n)) throw new Error("mundo: visitas dañadas");
   return d;
 }
@@ -436,9 +446,9 @@ export function worldOf(sim: Sim): WorldModule | undefined {
 
 /** Caché del último mundo generado (al cargar se rehace de la semilla; la interfaz suele pedir el mismo). */
 let lastWorld: World | null = null;
-function worldFor(seed: number, w: number, h: number): World {
-  if (lastWorld && lastWorld.seed === seed >>> 0 && lastWorld.w === w && lastWorld.h === h) return lastWorld;
-  return (lastWorld = generateWorld(seed, w, h));
+function worldFor(seed: number, w: number, h: number, naming = WORLD_NAMING): World {
+  if (lastWorld && lastWorld.seed === seed >>> 0 && lastWorld.w === w && lastWorld.h === h && lastWorld.naming === naming) return lastWorld;
+  return (lastWorld = generateWorld(seed, w, h, naming));
 }
 
 /**
@@ -456,7 +466,8 @@ export function installWorld(sim: Sim, choice?: WorldChoice | null): WorldModule
     // en otras celdas: mejor no cargar (la partida queda en el respaldo) que cambiarle el mundo sin avisar.
     if (d.g !== WORLD_GEN_VERSION)
       throw new LoadError("La partida es de un mundo hecho con otra versión del juego y no se puede abrir con esta.", `mundo: generador ${d.g}, este usa el ${WORLD_GEN_VERSION}`);
-    const world = worldFor(d.seed, d.w, d.h);
+    // Fase 6: una partida de antes (sin `ln`) rehace su mundo con los nombres de entonces (los de sus espíritus).
+    const world = worldFor(d.seed, d.w, d.h, d.ln ?? 0);
     if (world.clans.length !== d.names.length) throw new Error("mundo: los clanes no coinciden con la semilla");
     // Los nombres de los clanes son los guardados (si el contenido cambió, la partida no los renombra).
     const clans = world.clans.map((c, i) => ({ ...c, name: d.names[i] }));

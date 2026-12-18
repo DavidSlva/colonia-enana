@@ -44,6 +44,9 @@ import { saberOf } from "../core/saber";
 import { SaberEraFeed, candidatesOf, personSaberesOf } from "./saber-data";
 import { crisisOptionNotes } from "./crisis-notes";
 import { erasOf } from "../core/eras";
+import type { CronicaApi } from "../core/cronica/api";
+import { cronicaOf } from "../core/cronica";
+import { answerCronica, legacyCronica, type LegacyLine } from "./cronica-data";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -117,6 +120,7 @@ function start(s: Sim): void {
   autoPause = undefined;
   lastSummary = -Infinity;
   saberFeed.reset();
+  cronica = null;
   viewZ = Math.min(viewZ, s.map.d - 1);
   acc = 0;
   last = performance.now();
@@ -467,13 +471,8 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       } else if (msg.what === "candidates") {
         if (typeof msg.line === "string") post({ type: "candidates", line: msg.line, list: candidatesOf(sim, msg.line) });
       } else {
-        const names = sim.names;
-        const entries: ChronicleLine[] = chronicleOf(sim).map((c) => ({ tick: c.t, text: c.x, importance: c.i, names: c.p.map((p) => names[p] ?? "").filter(Boolean) }));
-        // Los nacimientos no pasan por la crónica del núcleo: se arman aquí con el linaje (F3-VIDA-04).
-        entries.push(...birthEntries());
-        // Las muertes tampoco: salen del registro de difuntos, con su causa de fondo (REV3-03).
-        entries.push(...deathEntries(sim));
-        entries.sort((x, y) => x.tick - y.tick);
+        // El panel viejo (antes de la fase 6): las mismas líneas que usa la crónica de respaldo.
+        const entries: ChronicleLine[] = legacyLines().map(({ persons: _p, kind: _k, ...l }) => l);
         post({ type: "chronicle", entries: entries.slice(-120).reverse() });
       }
       break;
@@ -561,6 +560,15 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       inspected = sim && msg.agent !== null && validAgent(msg.agent) ? msg.agent : null;
       if (inspected !== null) sendPerson();
       break;
+    case "cronica":
+    case "relato":
+    case "biografia":
+    case "mitos": {
+      const api = cronicaApi();
+      const r = api && answerCronica(api, msg);
+      if (r) post(r);
+      break;
+    }
   }
 };
 
@@ -1143,11 +1151,11 @@ function kinAgents(card: PersonCard): Record<number, number> {
 }
 
 /** Nacimientos en la colonia como líneas de la crónica: "Nació Runa Musgo, hija de … (2.ª generación)". */
-function birthEntries(): { tick: number; text: string; importance: number; names: string[] }[] {
+function birthEntries(): LegacyLine[] {
   const p = sim?.people;
   if (!(p instanceof People)) return [];
   const names = sim!.names;
-  const out: { tick: number; text: string; importance: number; names: string[] }[] = [];
+  const out: LegacyLine[] = [];
   for (let k = 0; k < p.count; k++) {
     const m = p.mother[k] - 1, f = p.father[k] - 1;
     if (m < 0 || !names[k]) continue;
@@ -1158,9 +1166,38 @@ function birthEntries(): { tick: number; text: string; importance: number; names
       text: `👶 Nació ${names[k]}, ${fem ? "hija" : "hijo"} de ${parents.join(" y ")}. Generación ${p.gen[k]} del clan.`,
       importance: 2,
       names: [names[k], ...parents],
+      persons: [k, ...[m, f].filter((q) => q >= 0)],
     });
   }
   return out;
+}
+
+// --- Crónica (fase 6): el núcleo de src/core/cronica o, si la partida no lo tiene, la de respaldo ---
+
+let cronica: CronicaApi | null = null;
+/** Líneas de antes de la fase 6 (director, nacimientos y difuntos), en orden, con las personas que nombran. */
+function legacyLines(): LegacyLine[] {
+  if (!sim) return [];
+  const out: LegacyLine[] = chronicleOf(sim).map((c) => ({ tick: c.t, text: c.x, importance: c.i, names: [], persons: [...c.p] }));
+  // Los nacimientos no pasan por la crónica del núcleo: se arman aquí con el linaje (F3-VIDA-04).
+  out.push(...birthEntries());
+  // Las muertes tampoco: salen del registro de difuntos, con su causa de fondo (REV3-03).
+  out.push(...deathEntries(sim).map((l) => ({ ...l, persons: l.grave !== undefined ? [l.grave] : [] })));
+  const names = sim.names;
+  for (const l of out) if (!l.names.length) l.names = l.persons.map((p) => names[p] ?? "").filter(Boolean);
+  return out.sort((x, y) => x.tick - y.tick);
+}
+function cronicaApi(): CronicaApi | null {
+  if (!sim) return null;
+  if (!cronica) {
+    const s = sim;
+    cronica = coreCronica(s) ?? legacyCronica(legacyLines, (p) => s.names[p] ?? "");
+  }
+  return cronica;
+}
+/** El núcleo de la crónica de la partida (lo instala registerSystems; una partida vieja arranca desde lo de antes). */
+function coreCronica(s: Sim): CronicaApi | null {
+  return cronicaOf(s) ?? null;
 }
 
 // --- Mundo (fase 4: MUNDO-01/02/03) ---

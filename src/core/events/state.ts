@@ -91,7 +91,7 @@ export class EventsState {
   /** Casillas abiertas bajo tierra que no cavó la colonia (cavernas de eventos): se restan de casillas_excavadas. */
   natural = 0;
   /** Obras de arrebatos creadores: autor (persona) y tick. */
-  artifacts: { p: number; t: number }[] = [];
+  artifacts: { p: number; t: number; n?: string }[] = [];
   /** Obras perdidas en arrebatos (sin mineral): persona y tick (REV3-01, tope por vida). */
   lostWorks: { p: number; t: number }[] = [];
   /**

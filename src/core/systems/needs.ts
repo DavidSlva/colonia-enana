@@ -17,7 +17,9 @@
  *  para conservar la misma escala de tiempo; come al instante del almacén (sin actividad) y muere de hambre igual.
  *  No duermen. Trabajan y se mueven en la cuadrilla (n1.ts).
  */
-import { Activity } from "../agents";
+import { Activity, Tier } from "../agents";
+import { DEATH_CAUSES } from "../people/people";
+import { HechoTipo } from "../cronica/api";
 import type { Sim } from "../sim";
 import type { SystemsState } from "./state";
 import { releaseJob } from "./jobs";
@@ -99,6 +101,9 @@ export function kill(sim: Sim, st: SystemsState, a: number, cause: string, why =
   if (why) eventsOf(sim)?.state.deathWhy.set(pid, why);
   // Carta de muerte (REV2-05): mala (pausa), con la causa y quiénes la lloran. La ficha guarda la causa.
   const mourners = sim.people?.recordDeath?.(pid, cause) ?? [];
+  // La crónica (fase 6): la muerte como hecho (n = causa en DEATH_CAUSES; los N0 cuentan más).
+  const causeIdx = (DEATH_CAUSES as readonly string[]).indexOf(cause);
+  sim.cronica?.record({ t: sim.tick, k: HechoTipo.Muerte, i: ag.tier[a] === Tier.Detailed ? 2 : 1, a: pid, n: causeIdx < 0 ? 0 : causeIdx });
   const who =
     mourners.length === 0
       ? ""

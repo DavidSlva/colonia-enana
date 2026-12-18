@@ -35,6 +35,7 @@
  * bloque "vivo" (src/core/vivo.ts). Determinismo: azar de sim.stream("fauna"), ("caza") y ("fuego"); animales, hogueras y colonos en
  * orden de índice; enteros.
  */
+import { HechoTipo } from "../cronica/api";
 import { Activity, Tier } from "../agents";
 import { Mark, Tile } from "../map";
 import type { Sim, Command } from "../sim";
@@ -440,6 +441,7 @@ class StoneAgeSystem {
     const mod = eventsOf(sim);
     if (mod) injure(mod.ctx, pid, grave, `Fue el ataque de ${by.toLowerCase()}. ${cause}`);
     sim.people?.addThought(pid, "ataque_fiera");
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Ataque, i: grave ? 2 : 1, a: pid, s: by, n: grave ? 1 : 0 });
     const name = nameOf(sim, a);
     if (grave) {
       sim.addCard({

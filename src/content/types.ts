@@ -405,4 +405,4 @@ export const VARIABLES_ROL = ["nombre", "oficio", "o"] as const;
  *  - relato: título entre comillas del relato de la carta (el de la condición `relatos`, preferido si
  *    el actor a lo sabe).
  */
-export const VARIABLES_LIBRES = ["cantidad", "material", "nivel", "estacion", "colonia", "dias", "poblacion", "espiritu", "relato"] as const;
+export const VARIABLES_LIBRES = ["cantidad", "material", "nivel", "estacion", "colonia", "dias", "poblacion", "espiritu", "relato", "obra"] as const;

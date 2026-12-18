@@ -28,6 +28,7 @@ import { cumpleTodas, elegirActores, hayActores, pesoCon } from "./conditions";
 import { applyEffects } from "./effects";
 import { baseVars, fillText } from "./text";
 import { MAX_CHRONICLE, NEVER } from "./state";
+import { HechoTipo } from "../cronica/api";
 
 /**
  * Plantillas que salen por sorteo, de todas las eras: cada una dice en cuáles (`eras`) y el director compara con la
@@ -106,6 +107,8 @@ export function chronicle(ctx: EventsCtx, text: string, imp: number, id: string,
   }
   // Tradición oral: los hechos notables se vuelven relatos; algunos se leen como señales (src/core/lore).
   ctx.lore?.onChronicle(entry);
+  // La crónica de la fase 6 (src/core/cronica): sin tope, como hecho con su tipo.
+  ctx.sim.cronica?.fromChronicle?.(id, text, imp, entry.p);
 }
 
 /** ¿La carta de esta plantilla pausaría el juego? (mala, amenaza o con opciones). */
@@ -528,7 +531,11 @@ export class Director {
     ctx.metrics.refresh(true);
     const vars = { ...pend.v };
     applyEffects(ctx, opt.efectos, { actors: pend.a, vars, rng: this.rng });
-    ctx.sim.say(fillText(ctx, opt.resultado, pend.a, vars, t.actores));
+    const result = fillText(ctx, opt.resultado, pend.a, vars, t.actores);
+    ctx.sim.say(result);
+    // La crónica (fase 6): lo que se eligió, pegado a la carta (Carta con n = opción).
+    const [ca, cb] = pend.a.filter((p) => p >= 0);
+    ctx.sim.cronica?.record({ t: ctx.tick, k: HechoTipo.Carta, i: t.importancia, s: t.id, n: orig, a: ca, b: cb, x: result });
     ctx.metrics.refresh(true);
   }
 

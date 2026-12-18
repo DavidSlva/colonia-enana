@@ -33,6 +33,8 @@ import {
 } from "../../content/mundo";
 import { ESFERAS_DEF, SILABAS } from "../../content/tradicion";
 import { NUM_VALUES, V } from "../people/data";
+import { Lenguas } from "../idioma/lengua";
+import { NUM_FAMILIAS } from "../idioma/gen";
 
 /** Tamaño por defecto: vertical, para la pantalla del teléfono (≈ 9 px por celda en 360 px de ancho). */
 export const WORLD_W = 40;
@@ -84,6 +86,11 @@ export interface ClanDef {
   warlike: boolean;
   /** Población inicial: niños, adultos y ancianos (cohortes N2). */
   pop: [number, number, number];
+  /**
+   * Familia de su lengua (fase 6, src/core/idioma): los clanes se reparten por cercanía entre NUM_FAMILIAS cunas;
+   * la colonia es de la familia 0. Su cultura en la lengua es `id + 1`.
+   */
+  lang: number;
   /** Cuánta gente sostiene su tierra. */
   capacity: number;
 }
@@ -116,7 +123,15 @@ export interface World {
   regions: Region[];
   rivers: River[];
   clans: ClanDef[];
+  /**
+   * Nombres de clanes y de sus espíritus: 0 = las listas de la fase 4 (partidas guardadas antes de la fase 6, que se
+   * rehacen igual); 1 = en la lengua de cada clan (src/core/idioma). Lo demás del mundo no cambia.
+   */
+  naming: number;
 }
+
+/** Cómo se nombran hoy los clanes de un mundo nuevo (ver World.naming). */
+export const WORLD_NAMING = 1;
 
 const NUM_PLATES = 7;
 const SEA_FRACTION = 30; // %
@@ -125,7 +140,7 @@ const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi 
 const N4 = [1, 0, -1, 0, 0, 1, 0, -1];
 const N8 = [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, -1, 1, 1, -1, -1, -1];
 
-export function generateWorld(seed: number, w = WORLD_W, h = WORLD_H): World {
+export function generateWorld(seed: number, w = WORLD_W, h = WORLD_H, naming = WORLD_NAMING): World {
   seed = seed >>> 0;
   const n = w * h;
   const W: World = {
@@ -133,6 +148,7 @@ export function generateWorld(seed: number, w = WORLD_W, h = WORLD_H): World {
     w,
     h,
     version: WORLD_GEN_VERSION,
+    naming,
     elevation: new Uint8Array(n),
     temperature: new Int8Array(n),
     rainfall: new Uint8Array(n),
@@ -345,6 +361,8 @@ export function generateWorld(seed: number, w = WORLD_W, h = WORLD_H): World {
 
   // --- 9. Clanes ---
   placeClans(W, names, new Rng(seed, "mundo:clanes"));
+  clanLanguages(W);
+  if (naming >= 1) nameClansInTheirTongue(W);
   return W;
 }
 
@@ -676,12 +694,12 @@ function placeClans(W: World, names: Namer, r: Rng): void {
       const own = r.int(NUM_VALUES);
       values[own] = clamp(values[own] + (r.int(2) ? 25 : -25), -50, 50);
       const sph = ESFERAS_DEF[r.int(ESFERAS_DEF.length)];
-      const spirit = { name: names.spirit(), epithet: `${sph.epiteto[r.int(sph.epiteto.length)]} ${sph.epitetoFin[r.int(sph.epitetoFin.length)]}` };
+      const spirit = { name: W.naming >= 1 ? "" : names.spirit(), epithet: `${sph.epiteto[r.int(sph.epiteto.length)]} ${sph.epitetoFin[r.int(sph.epitetoFin.length)]}` };
       const life = W.life[c.i];
       const adults = 30 + (life >> 1) + r.int(40);
       W.clans.push({
         id: W.clans.length,
-        name: names.clan(),
+        name: W.naming >= 1 ? "" : names.clan(),
         x,
         y,
         values,
@@ -689,6 +707,47 @@ function placeClans(W: World, names: Namer, r: Rng): void {
         warlike: values[V.paz] <= -15,
         pop: [Math.floor((adults * 35) / 100), adults, Math.floor((adults * 15) / 100)],
         capacity: 60 + life * 3 + (W.river[c.i] >= 0 ? 60 : 0),
+        lang: 0,
       });
     }
+}
+
+/**
+ * Familias de lenguas (fase 6): NUM_FAMILIAS clanes al azar son las cunas y cada clan habla una lengua de la familia
+ * de la cuna más cercana (los vecinos se entienden a medias; los lejanos, nada). Flujo propio: no cambia lo demás.
+ */
+function clanLanguages(W: World): void {
+  const n = W.clans.length;
+  if (n === 0) return;
+  const r = new Rng(W.seed, "mundo:lenguas");
+  const ids = W.clans.map((c) => c.id);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = r.int(i + 1);
+    const t = ids[i];
+    ids[i] = ids[j];
+    ids[j] = t;
+  }
+  const cradles = ids.slice(0, Math.min(NUM_FAMILIAS, n)).map((id) => W.clans[id]);
+  for (const c of W.clans) {
+    let best = 0;
+    let bestD = Infinity;
+    cradles.forEach((k, f) => {
+      const d = (k.x - c.x) * (k.x - c.x) + (k.y - c.y) * (k.y - c.y);
+      if (d < bestD) {
+        bestD = d;
+        best = f;
+      }
+    });
+    c.lang = best;
+  }
+}
+
+/** Clanes y espíritus con nombre en su propia lengua (World.naming 1). Sin repetir en el mundo. */
+function nameClansInTheirTongue(W: World): void {
+  const lenguas = new Lenguas(W.seed, (c) => W.clans[c - 1]?.lang);
+  const r = new Rng(W.seed, "mundo:nombres-lengua");
+  for (const c of W.clans) {
+    c.name = lenguas.fresh(c.id + 1, "clan", r.nextU32()).word;
+    c.spirit.name = lenguas.fresh(c.id + 1, "espiritu", r.nextU32()).word;
+  }
 }

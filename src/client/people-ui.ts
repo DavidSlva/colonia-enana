@@ -10,6 +10,8 @@ import { moodColor } from "./render";
 import { ACTIVE_SKILLS } from "../core/systems/worktypes";
 import { ageLine, familyHtml, storiesHtml, spiritLine } from "./lore-ui";
 import { esc } from "./colony-ui";
+import { biografiaHtml } from "./cronica-ui";
+import type { BiografiaView } from "../core/cronica/api";
 
 /**
  * Oficios con trabajos existentes (decisión 2026-12-18 en docs/decisiones.md): solo estos llevan botón
@@ -44,7 +46,7 @@ const needColor = (v: number) => (v >= 60 ? "#7fd36b" : v >= 30 ? "#e8b04a" : "#
 const prioClass = (p: number) => `prio p${p}`;
 const prioText = (p: number) => (p === 0 ? "–" : String(p));
 
-const TABS = ["Ánimo", "Necesidades", "Personalidad", "Habilidades", "Familia", "Relatos", "Recuerdos"] as const;
+const TABS = ["Ánimo", "Necesidades", "Personalidad", "Habilidades", "Familia", "Historia", "Relatos", "Recuerdos"] as const;
 export type Tab = (typeof TABS)[number];
 
 export interface SheetCallbacks {
@@ -59,6 +61,10 @@ export interface SheetCallbacks {
   openAgent(agent: number): void;
   /** Abrir la lápida de un difunto ya enterrado (REV3-03). */
   openGrave(person: number): void;
+  /** Fase 6: pedir la biografía de una persona (llega por setBio). */
+  biography(person: number): void;
+  /** Fase 6: tocar una referencia de la biografía (persona, saber, palabra, capítulo) o "Ver sus hechos". */
+  ref(el: HTMLElement): void;
 }
 
 /** Hoja inferior con la ficha de un colono. Se arrastra entre plegada, media y completa. */
@@ -67,11 +73,14 @@ export class Sheet {
   private body: HTMLElement;
   private tab: Tab = "Ánimo";
   private msg: PersonMsg | null = null;
+  /** Biografía de la persona de la ficha (pestaña Historia), y para quién se pidió la última. */
+  private bio: BiografiaView | null = null;
+  private bioAsked = -1;
   private lastKey = "";
   private height = 0;
   private state: "min" | "half" | "full" = "half";
 
-  constructor(cb: SheetCallbacks) {
+  constructor(private cb: SheetCallbacks) {
     this.el = document.getElementById("sheet")!;
     this.body = document.getElementById("f-body")!;
     const tabs = document.getElementById("f-tabs")!;
@@ -90,8 +99,9 @@ export class Sheet {
     document.getElementById("f-draft")!.addEventListener("click", () => this.msg && cb.draft(!this.msg.drafted));
     document.getElementById("f-center")!.addEventListener("click", () => cb.center());
     this.body.addEventListener("click", (e) => {
-      const t = (e.target as HTMLElement).closest<HTMLElement>("[data-skill],[data-person],[data-agent],[data-grave]");
+      const t = (e.target as HTMLElement).closest<HTMLElement>("[data-skill],[data-person],[data-agent],[data-grave],[data-ref],[data-bio-registro]");
       if (!t) return;
+      if (t.dataset.ref !== undefined || t.dataset.bioRegistro !== undefined) return cb.ref(t);
       if (t.dataset.agent !== undefined) return cb.openAgent(Number(t.dataset.agent));
       if (t.dataset.grave !== undefined) return cb.openGrave(Number(t.dataset.grave));
       if (t.dataset.skill !== undefined && this.msg) {
@@ -122,6 +132,8 @@ export class Sheet {
   close(): void {
     this.el.hidden = true;
     this.msg = null;
+    this.bio = null;
+    this.bioAsked = -1;
     this.lastKey = "";
     document.body.classList.remove("sheet-open");
   }
@@ -167,7 +179,18 @@ export class Sheet {
     this.render();
   }
 
+  /** Llega la biografía pedida (solo se muestra si es de la persona de la ficha). */
+  setBio(b: BiografiaView): void {
+    if (!this.msg || b.person !== this.msg.card.id) return;
+    this.bio = b;
+    if (this.tab === "Historia") {
+      this.lastKey = "";
+      this.render();
+    }
+  }
+
   setTab(t: Tab): void {
+    if (t === "Historia") this.bioAsked = -1; // al volver a la pestaña se pide de nuevo (puede haber cambiado)
     this.tab = t;
     document.querySelectorAll<HTMLElement>("#f-tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
     this.lastKey = "";
@@ -180,7 +203,20 @@ export class Sheet {
     if (!this.msg) return;
     // Relatos: solo cuentan los relatos y la creencia (el ánimo cambia seguido y cerraría el relato abierto).
     const { stories, belief, ...rest } = this.msg;
-    const key = this.tab + (this.tab === "Relatos" ? JSON.stringify([rest.agent, stories, belief]) : JSON.stringify(rest));
+    const person = this.msg.card.id;
+    if (this.bio && this.bio.person !== person) this.bio = null;
+    // Historia: se pide al abrir la pestaña (una vez por persona; el worker no responde si no cambió nada).
+    if (this.tab === "Historia" && this.bioAsked !== person) {
+      this.bioAsked = person;
+      this.cb.biography(person);
+    }
+    const key =
+      this.tab +
+      (this.tab === "Relatos"
+        ? JSON.stringify([rest.agent, stories, belief])
+        : this.tab === "Historia"
+          ? JSON.stringify([person, this.bio])
+          : JSON.stringify(rest));
     if (key === this.lastKey) return; // sin cambios: no se toca el DOM (conserva el desplazamiento)
     this.lastKey = key;
     const top = this.body.scrollTop;
@@ -251,6 +287,8 @@ export class Sheet {
       }
       case "Familia":
         return familyHtml(c, m, signed);
+      case "Historia":
+        return this.bio && this.bio.person === c.id ? biografiaHtml(this.bio, { registro: true }) : `<p class="empty">Cargando su historia…</p>`;
       case "Relatos":
         return storiesHtml(m);
       case "Recuerdos":

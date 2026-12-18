@@ -826,7 +826,7 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     enfriamiento: 0,
     costo: 0,
     titulo: "Una obra sin igual",
-    texto: "{a.nombre} salió del rincón con los ojos rojos y algo envuelto en cuero. Cuando lo destapa, la colonia entera se queda en silencio.",
+    texto: "{a.nombre} salió del rincón con los ojos rojos y algo envuelto en cuero. Cuando lo destapa, la colonia entera se queda en silencio. Lo llamarán {obra}.",
     causa: "Le dieron a {a.nombre} lo que pidió durante su arrebato.",
     efectos: [
       { tipo: "artefacto", a: "a" },
@@ -834,7 +834,7 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
       { tipo: "animo", a: "a", etiqueta: "Creó su obra maestra", valor: 20, dias: 15, recuerdo: "El día de su obra" },
       { tipo: "animo", a: "otros", etiqueta: "Vio la obra de {a.nombre}", valor: 5, dias: 5 },
     ],
-    cronica: "{a.nombre} creó una obra que la colonia guardará por generaciones.",
+    cronica: "{a.nombre} creó {obra}, una obra que la colonia guardará por generaciones.",
     importancia: 3,
   },
   {

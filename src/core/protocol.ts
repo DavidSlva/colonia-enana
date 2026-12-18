@@ -8,6 +8,7 @@ import type { StoryView, SpiritView } from "./lore";
 import type { WinterOutlook } from "./systems/seasons";
 import type { WorldView, SiteEval, SiteSuggestion } from "./world";
 import type { SaberView, LineaView, EraView, SaberCommand } from "./saber/api";
+import type { BiografiaView, CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./cronica/api";
 
 /** Ticks por segundo a velocidad 1x. */
 export const BASE_TPS = 10;
@@ -67,7 +68,27 @@ export type ToSim =
   /** Preferencias de pausa automática del jugador (se guardan en localStorage, no en la partida). */
   | { type: "autopause"; settings: AutoPauseSettings }
   /** Abre (agent) o cierra (null) la ficha de un colono: el worker responde con "person" ~2 veces por segundo. */
-  | { type: "inspect"; agent: number | null };
+  | { type: "inspect"; agent: number | null }
+  | CronicaReq;
+
+/**
+ * Fase 6, la crónica (contrato en src/core/cronica/api.ts). Todo bajo pedido y paginado (a lo sumo 50 hechos por
+ * respuesta). `v`: la versión de la crónica que la pantalla ya tiene; si no cambió, el worker no responde (no rearma).
+ *  - "cronica": hechos del registro (responde "cronica"); `tag` vuelve en la respuesta ("resumen" al volver).
+ *  - "relato": capítulo (`chapter`: id, -1 el último, null solo el índice). Responde "relato" con el índice.
+ *  - "biografia": la vida de una persona (ficha y lápida). "mitos": las leyendas.
+ */
+export type CronicaReq =
+  | { type: "cronica"; q: ConsultaHechos; v?: number; tag?: string }
+  | { type: "relato"; chapter: number | null; v?: number }
+  | { type: "biografia"; person: number; v?: number }
+  | { type: "mitos"; v?: number };
+
+export type CronicaMsg =
+  | { type: "cronica"; q: ConsultaHechos; facts: HechoView[]; total: number; v: number; tag?: string }
+  | { type: "relato"; view: RelatoView | null; chapters: CapituloView[]; v: number }
+  | { type: "biografia"; person: number; view: BiografiaView; v: number }
+  | { type: "mitos"; list: MitoView[]; v: number };
 
 /** Lugar elegido en el mundo: semilla del mundo y celda. */
 export interface WorldPick {
@@ -535,4 +556,5 @@ export type FromSim =
   | { type: "site"; eval: SiteEval }
   | { type: "candidates"; line: string; list: Candidate[] }
   | TileMsg
+  | CronicaMsg
   | { type: "error"; message: string; tag?: string };

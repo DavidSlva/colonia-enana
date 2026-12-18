@@ -45,7 +45,10 @@ export function checkCaverns(sim: Sim, pf: PathFinder): void {
       if (ag.tier[a] !== Tier.Detailed || ag.activity[a] === Activity.Dead || pf.componentOf(ag.pos[a]) !== best) continue;
       flags.set(FLAG + z, -1); // -1: para siempre (un número es hasta qué tick dura)
       const where = `a ${z} ${z === 1 ? "nivel" : "niveles"} bajo la superficie`;
-      chronicle(ev.ctx, `La colonia llegó a una caverna ${where}: galerías con setas, charcas y bichos de lo hondo.`, 2, "caverna_abierta", [ag.nameId[a]]);
+      // Fase 6: la caverna recibe nombre en la lengua de la colonia (sin azar de la partida: no cambia nada más).
+      const nm = sim.lengua?.fresh(0, "lugar", (Math.imul(z + 1, 0x9e3779b1) ^ sim.seed) >>> 0);
+      const called = nm ? ` y la llamó ${nm.word}, «${nm.spanish ?? nm.gloss}»` : "";
+      chronicle(ev.ctx, `La colonia llegó a una caverna ${where}${called}: galerías con setas, charcas y bichos de lo hondo.`, 2, "caverna_abierta", [ag.nameId[a]]);
       sim.say(`Se abrió paso a una caverna ${where}. Hay setas de caverna y charcas; en lo oscuro rondan bichos de lo hondo.`);
       break;
     }

@@ -129,6 +129,24 @@
     <div id="info-body" class="panel-body"></div>
   </dialog>
 
+  <dialog id="dlg-cronica" class="panel reader" aria-label="Crónica de la colonia">
+    <div class="panel-head">
+      <h2>📖 Crónica</h2>
+      <div class="rd-tools">
+        <button id="rd-size" class="rd-tool" aria-label="Tamaño de letra">A<small>A</small></button>
+        <button id="rd-paper" class="rd-tool" aria-pressed="false" aria-label="Modo papel">📄</button>
+        <button class="close" aria-label="Cerrar">✕</button>
+      </div>
+    </div>
+    <div class="rd-tabs seg" role="tablist">
+      <button role="tab" data-rtab="relato">Relato</button>
+      <button role="tab" data-rtab="registro">Registro</button>
+      <button role="tab" data-rtab="leyendas">Leyendas</button>
+    </div>
+    <div id="cronica-body" class="panel-body"></div>
+  </dialog>
+  <div id="gloss" role="tooltip" hidden></div>
+
   <dialog id="dlg-thing" class="panel">
     <div class="panel-head"><span></span><button class="close" aria-label="Cerrar">✕</button></div>
     <div id="thing-body" class="panel-body"></div>

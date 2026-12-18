@@ -53,6 +53,10 @@ import { installEvents, parseEventsBlob, parseLoreBlob, EVENTS_BLOB, LORE_BLOB, 
 import { installSaber, parseSaberBlob, SABER_BLOB } from "../saber";
 import { installEras, parseErasBlob, type ErasOptions } from "../eras";
 import { ERAS_BLOB } from "../saber/api";
+import { installLengua, parseIdiomaBlob } from "../idioma";
+import { installCronica, parseCronicaBlob } from "../cronica";
+import { CRONICA_BLOB } from "../cronica/api";
+import { IDIOMA_BLOB } from "../cronica/api";
 import {
   MARK_SCAN_SLICES,
   JOB_VALIDATE_PERIOD,
@@ -162,7 +166,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[LORE_BLOB] && opts.events !== false) parseLoreBlob(blobs[LORE_BLOB]);
     if (blobs?.[WORLD_BLOB] && opts.world !== false) parseWorldBlob(blobs[WORLD_BLOB]);
     if (blobs?.[SABER_BLOB]) parseSaberBlob(blobs[SABER_BLOB]);
+    if (blobs?.[IDIOMA_BLOB]) parseIdiomaBlob(blobs[IDIOMA_BLOB]);
     if (blobs?.[ERAS_BLOB] && opts.events !== false && opts.eras !== false) parseErasBlob(blobs[ERAS_BLOB]);
+    if (blobs?.[CRONICA_BLOB]) parseCronicaBlob(blobs[CRONICA_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -240,6 +246,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     restore(sim, st, blob);
     delete sim.restoreBlobs!["sistemas"];
   }
+  // Lenguas (fase 6, src/core/idioma): antes de los eventos, que ya nombran espíritus, obras y cavernas con ella.
+  installLengua(sim);
   // Eventos (director, encargos, métricas): al final, para que vean personas y sistemas instalados.
   if (opts.events !== false) {
     installEvents(sim, opts.events ?? {}, {
@@ -273,6 +281,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Eras (fase 5, src/core/eras): medidores, transición con crisis y retroceso. Después del saber (sim.saber) y de
   // los eventos (métricas, director y crónica).
   if (opts.events !== false && opts.eras !== false) installEras(sim, opts.eras ?? {});
+  // La crónica (fase 6, src/core/cronica): al final, cuando ya están todas las fuentes. Una partida vieja sin bloque
+  // la siembra con la crónica del director, People, la tradición y las eras.
+  installCronica(sim);
   // Estado vivo (vivo.ts): trabajos, caminos, cursores, cuadrilla… Guardar a mitad y seguir = no guardar.
   registerLiveState(sim, { st, assigner, flight, forager, reach, stone, crew });
   if (live) {

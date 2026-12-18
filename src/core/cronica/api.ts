@@ -13,23 +13,23 @@
 /** Tipos de hecho. Lo que pasa en la partida se registra como hecho estructurado; el texto se arma al leer. */
 export const enum HechoTipo {
   Fundacion = 0,
-  Nacimiento = 1,
+  Nacimiento = 1, // a = criatura; b = madre; n = padre (-1 si no se sabe)
   Muerte = 2, // a = difunto; n = causa (índice en CAUSAS de la crónica); b = responsable si hay
-  Llegada = 3, // migrante o visitante que se queda
-  Partida = 4,
-  Pareja = 5, // a y b
-  Descubrimiento = 6, // a = quien; s = id del saber
+  Llegada = 3, // migrante o visitante que se queda: a, s = clan. Sin a: visita de paso (s = clan, s2 = quiénes, n = cuántos)
+  Partida = 4, // visita que se va: s = clan, s2 = quiénes
+  Pareja = 5, // a y b; n = 0 si ya llegaron juntos (fundadores)
+  Descubrimiento = 6, // a = quien; s = id del saber; s2 = la chispa (el porqué); n = 1 si se recordó algo olvidado
   SaberPerdido = 7, // s = id del saber
   Era = 8, // s = era nueva; n = 1 sube, -1 baja; legado en s2
   Crisis = 9, // s = id de crisis; n = opción elegida
   Carta = 10, // evento del director: s = id de plantilla; n = opción
   Encargo = 11, // s = id del encargo
   Hito = 12,
-  Obra = 13, // arrebato creador: a = autor; s = nombre de la obra
+  Obra = 13, // arrebato creador: a = autor; s = id de la plantilla (el nombre de la obra lo da la lengua al leer)
   Espiritu = 14, // s = nombre del espíritu
-  Ataque = 15, // fiera o enemigo: s = especie o pueblo; n = heridos
-  Hambre = 16, // hambruna: n = días
-  Lugar = 17, // primera vez en una caverna, una sala grande, etc.: s = qué
+  Ataque = 15, // fiera o enemigo: a = herido; s = quién ("Un garrón"); n = 1 grave, 0 leve
+  Hambre = 16, // hambruna: n = días (0 = empezó); a, b y s2 ("3,8,12") = muertos de hambre en ella
+  Lugar = 17, // primera vez en una caverna, una sala grande, etc.: s = qué ("nivel": n = el nivel)
   Otro = 18, // texto libre (s) para lo que todavía no tiene tipo
 }
 
@@ -134,6 +134,11 @@ export interface CronicaApi {
   myths(): MitoView[];
   /** Sube cuando cambia algo legible (para que el worker no rearme vistas sin necesidad). */
   version(): number;
+  /**
+   * (Agregado por la crónica.) Lo que escribe events/director.ts `chronicle` (id de plantilla, encargo, hito, saber o
+   * era; texto; importancia; personas) como hecho con su texto `x` y su tipo. Sin esto, esas líneas no llegan al registro.
+   */
+  fromChronicle?(id: string, text: string, imp: number, persons: readonly number[]): void;
 }
 
 /** Significados del léxico. La lengua da una palabra para cada uno (y la crónica arma nombres con ellos). */

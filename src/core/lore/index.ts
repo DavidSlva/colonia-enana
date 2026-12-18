@@ -111,8 +111,12 @@ function spiritName(r: Rng): string {
   return upperFirst(s);
 }
 
-/** Genera los espíritus de una colonia con el azar dado. Reparte todas las esferas entre ellos. */
-export function generateSpirits(r: Rng, count = NUM_ESPIRITUS): Spirit[] {
+/**
+ * Genera los espíritus de una colonia con el azar dado. Reparte todas las esferas entre ellos.
+ * `namer` (fase 6): nombre en la lengua de la colonia para el espíritu k (sim.lengua.fresh), con su forma en
+ * castellano para el mito; sin él, las sílabas de la fase 3.
+ */
+export function generateSpirits(r: Rng, count = NUM_ESPIRITUS, namer?: (index: number) => { word: string; spanish?: string }): Spirit[] {
   const order = ESFERAS.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) {
     const j = r.int(i + 1);
@@ -123,13 +127,17 @@ export function generateSpirits(r: Rng, count = NUM_ESPIRITUS): Spirit[] {
   const out: Spirit[] = [];
   for (let s = 0; s < count; s++) {
     const es = order.filter((_, j) => j % count === s);
-    let n = spiritName(r);
-    for (let tries = 0; tries < 10 && (out.some((o) => o.n === n) || n.length < 4 || n.length > 10); tries++) n = spiritName(r);
+    // Las sílabas de la fase 3 se sortean igual aunque haya lengua: así el azar del resto (forma, mito, temperamento)
+    // no cambia y una semilla da los mismos espíritus que antes, solo con otro nombre.
+    let old = spiritName(r);
+    for (let tries = 0; tries < 10 && (out.some((o) => o.n === old) || old.length < 4 || old.length > 10); tries++) old = spiritName(r);
+    const nm = namer ? namer(s) : { word: old };
+    const n = nm.word;
     const d0 = ESFERAS_DEF[es[0]];
     const d1 = ESFERAS_DEF[es[1] ?? es[0]];
     const ep = `${d0.epiteto[r.int(d0.epiteto.length)]} ${d0.epitetoFin[r.int(d0.epitetoFin.length)]}`;
     const fo = d0.forma[r.int(d0.forma.length)];
-    const mi = `Dicen que ${n} ${d0.origen[r.int(d0.origen.length)]}. Por eso ${d1.costumbre[r.int(d1.costumbre.length)]}.`;
+    const mi = `Dicen que ${nm.spanish ? `${n}, ${nm.spanish},` : n} ${d0.origen[r.int(d0.origen.length)]}. Por eso ${d1.costumbre[r.int(d1.costumbre.length)]}.`;
     out.push({ n, ep, fo, mi, es, te: r.int(TEMPERAMENTOS.length), fa: 0, se: 0, ue: "", ut: -1 });
   }
   return out;
@@ -845,7 +853,8 @@ export function installLore(ctx: EventsCtx): Lore {
     delete sim.restoreBlobs![LORE_BLOB];
   } else {
     st = new LoreState();
-    st.spirits = generateSpirits(sim.stream("espiritus"));
+    const lengua = sim.lengua;
+    st.spirits = generateSpirits(sim.stream("espiritus"), NUM_ESPIRITUS, lengua ? (k) => lengua.fresh(0, "espiritu", (Math.imul(k + 1, 0x27d4eb2d) ^ sim.seed) >>> 0) : undefined);
     sim.rngs.delete("espiritus");
     // Las muertes anteriores a la tradición (partidas viejas) no se vuelven relato.
     st.deathsSeen = ctx.st.deaths.size;

@@ -13,6 +13,7 @@
  *   personas-habilidades  cada 200  óxido de habilidades sin uso y metas de vida
  *   personas-n1           cada 400  N1: solo caducan pensamientos y se recalcula el ánimo
  */
+import { HechoTipo } from "../cronica/api";
 import type { Sim } from "../sim";
 import { Activity, Tier } from "../agents";
 import { Tile, TILE_INFO } from "../map";
@@ -1300,6 +1301,7 @@ export class People implements PeopleAPI {
     this.thought(p, "pareja_nueva", q);
     this.thought(q, "pareja_nueva", p);
     const sim = this.sim;
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Pareja, i: 1, a: Math.min(p, q), b: Math.max(p, q) });
     if (sim.agents.alive <= CARD_POP_LIMIT)
       sim.addCard({ title: "Nueva pareja", text: `${sim.names[p]} y ${sim.names[q]} se buscan a todas horas. Ahora son pareja.`, options: [], personId: p, gravity: "buena" });
     sim.say(`${sim.names[p]} y ${sim.names[q]} son pareja.`);
@@ -1871,6 +1873,7 @@ export class People implements PeopleAPI {
     sim.say(`Nació ${name}, ${fem ? "hija" : "hijo"} de ${parents}.`);
     // Para la pantalla (sonido, destello): no cambia la simulación.
     sim.emit({ type: "birth", agent: a, person: c, mother: m, father: f, gen: this.gen[c] });
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Nacimiento, i: 1, a: c, b: m, n: f });
     if (ag.alive <= CARD_POP_LIMIT)
       sim.addCard({
         title: `Nació ${name}`,

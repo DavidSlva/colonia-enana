@@ -13,8 +13,14 @@ import { PISTAS, GUIA_FIJA } from "./content/hints";
 import { buildPending, foodWarning, cardRead, orderCards, unreadCardCount, type FoodStage } from "./client/pending";
 import { HintEngine } from "./client/hints";
 import {
-  esc, shortDate, renderGoals, renderGoalDetail, renderPendingButton, renderPendingList, renderChronicle, renderHitos, renderGuide,
+  esc, shortDate, renderGoals, renderGoalDetail, renderPendingButton, renderPendingList, renderHitos, renderGuide,
 } from "./client/colony-ui";
+import {
+  indiceHtml, relatoHtml, registroHtml, mitosHtml, biografiaHtml, consultaDe, juntarPagina, mismoFiltro, parseMarcador, firstVisible, resumenLineas,
+  FILTRO_INICIAL, type FiltroRegistro, type Marcador,
+} from "./client/cronica-ui";
+import type { CronicaMsg, CronicaReq } from "./core/protocol";
+import type { CapituloView, ConsultaHechos, CronicaApi, HechoView, MitoView, RelatoView } from "./core/cronica/api";
 import type { EventCard } from "./core/people/api";
 import { formatDate, dateOf, SEASONS, TICKS_PER_DAY } from "./core/calendar";
 import { DEFAULT_AUTOPAUSE, type AutoPauseSettings } from "./core/autopause";
@@ -152,16 +158,17 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     onSiteEval(m.eval);
   } else if (m.type === "tile") {
     onTileInfo(m);
-  } else if (m.type === "chronicle") {
-    if (infoKind === "chronicle") renderChronicle(infoBody, m.entries);
+  } else if (m.type === "cronica" || m.type === "relato" || m.type === "biografia" || m.type === "mitos") {
+    onCronica(m);
   } else if (m.type === "graves") {
     graves = m.list;
     if (chapterDlg.open) renderChapterEnd(m.list);
     if (dlgColonists.open) drawColonistList();
   } else if (m.type === "grave") {
-    if (infoKind === "grave") {
+    if (infoKind === "grave" && gravePerson === m.person) {
       $("info-title").textContent = `Lápida de ${m.name.split(" ")[0]}`;
-      renderGrave(infoBody, m);
+      const main = $("grave-main");
+      if (main) renderGrave(main, m);
     }
   } else if (m.type === "hitos") {
     if (infoKind === "hitos") renderHitos(infoBody, m.list);
@@ -482,6 +489,8 @@ const sheet = new Sheet({
   priority: (skill, level) => selected !== null && send({ type: "priority", agent: selected, skill, level }),
   openPerson: (person) => openPerson(person),
   openGrave: (person) => openGrave(person),
+  biography: (person) => sendCronica({ type: "biografia", person }),
+  ref: (el) => onRefTap(el),
   openAgent: (agent) => {
     select(agent);
     centerOn(agent);
@@ -1063,6 +1072,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     hiddenAt = Date.now();
     send({ type: "pause", paused: true });
+    rememberSeen();
     if (snap) autosave();
   } else if (snap && Date.now() - hiddenAt > AWAY_MS && !summary.open) {
     // Volvió tras un rato: sigue en pausa y ve el resumen (EXP-01).
@@ -1071,7 +1081,10 @@ document.addEventListener("visibilitychange", () => {
     hintMoment("vuelve_a_la_app");
   } else send({ type: "pause", paused: userPaused });
 });
-window.addEventListener("pagehide", () => snap && autosave());
+window.addEventListener("pagehide", () => {
+  if (snap) autosave();
+  rememberSeen();
+});
 
 // --- Dibujo ---
 function resize(): void {
@@ -1237,9 +1250,12 @@ function showIntro(kind: "new" | "resume", s: Snapshot): void {
       `<p class="card-meta">${mins !== null && mins >= 2 ? `Guardada hace ${mins < 120 ? `${mins} min` : `${Math.round(mins / 60)} h`}` : "Resumen al volver"}</p>` +
       `<h2>${esc(formatDate(s.tick))}</h2>` +
       `<p class="sum-stats">👥 ${s.alive} · 🍄 ${Math.floor(s.stock.food)} · 🪨 ${Math.floor(s.stock.stone)} · ✨ ${Math.floor(s.stock.ore)}</p>` +
-      `<h4>Lo último</h4><ul class="sum-list">${s.log.slice(0, 3).map((l) => `<li>${esc(l)}</li>`).join("") || "<li>Nada nuevo.</li>"}</ul>` +
+      `<h4 id="sum-last-h">Lo último</h4><ul class="sum-list" id="sum-last">${s.log.slice(0, 3).map((l) => `<li>${esc(l)}</li>`).join("") || "<li>Nada nuevo.</li>"}</ul>` +
       (pend || crisis ? `<h4>Pendiente</h4><ul class="sum-list">${crisis}${pend}</ul>` : "");
     summaryGo.textContent = "Seguir";
+    // Fase 6: lo notable de la crónica desde la última vez que se vio la partida (si la crónica lo tiene).
+    const seen = lastSeenTick(s.seed);
+    sendCronica({ type: "cronica", q: { minImportance: 2, limit: 3, order: "nuevos", ...(seen !== null ? { fromTick: seen + 1 } : {}) }, tag: "resumen" });
   }
   closeDialogs();
   summary.showModal();
@@ -1373,14 +1389,21 @@ function showChapterEnd(s: Snapshot): void {
   chapterShown = true;
   chapterSnap = s;
   setPaused(true);
+  chapterFacts = [];
   renderChapterEnd([]);
   // REV4-12: la lista de difuntos de toda la partida (llega por "graves" y vuelve a dibujar el resumen).
   send({ type: "query", what: "graves" });
+  // Fase 6: lo más grande de la crónica, para contar "lo que se recordará" (llega por "cronica", tag "fin").
+  sendCronica({ type: "cronica", q: { minImportance: 3, limit: 4, order: "cronologico" }, tag: "fin" });
   closeDialogs();
   chapterDlg.showModal();
 }
 let chapterSnap: Snapshot | null = null;
+/** Los hechos más grandes de la partida, de la crónica (fase 6). */
+let chapterFacts: HechoView[] = [];
+let lastGraves: GraveSummary[] = [];
 function renderChapterEnd(list: GraveSummary[]): void {
+  lastGraves = list;
   const s = chapterSnap;
   if (!s) return;
   const sum = chapterSummary(list, s.log);
@@ -1393,8 +1416,15 @@ function renderChapterEnd(list: GraveSummary[]): void {
     (top.length
       ? `<h4>Por qué</h4><ul class="sum-list">${top.map(line).join("")}${rest ? `<li>${rest > 1 ? `${rest} más` : "Uno más"} por otras causas</li>` : ""}</ul>`
       : "") +
-    `<h4>Crónica</h4><ul class="sum-list">${sum.chronicle.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`;
+    (chapterFacts.length
+      ? `<h4>Lo que se contará</h4><ul class="sum-list">${resumenLineas(chapterFacts, 4).map((l) => `<li>${esc(l.replace(/^★ /, ""))}</li>`).join("")}</ul>`
+      : `<h4>Crónica</h4><ul class="sum-list">${sum.chronicle.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`) +
+    // Fase 6: el final ofrece leer la historia entera, desde el primer capítulo.
+    `<button id="chapter-read" class="wide-btn rd-cta">📖 Leer la historia de la colonia</button>`;
 }
+$("chapter-body").addEventListener("click", (e) => {
+  if ((e.target as HTMLElement).closest("#chapter-read")) openCronica({ tab: "relato", fromStart: true });
+});
 chapterDlg.addEventListener("cancel", (e) => e.preventDefault());
 $("chapter-same").addEventListener("click", () => {
   chapterDlg.close();
@@ -1630,9 +1660,9 @@ function onSnapshotHints(m: Snapshot): void {
 // --- Menú: crónica (EXP-18), camino de la era (EXP-19) y guía de pistas (EXP-06) ---
 const dlgInfo = $<HTMLDialogElement>("dlg-info");
 const infoBody = $("info-body");
-type InfoKind = "chronicle" | "hitos" | "guide" | "tradition" | "pantheon" | "grave";
+type InfoKind = "hitos" | "guide" | "tradition" | "pantheon" | "grave";
 let infoKind: InfoKind | null = null;
-const INFO_TITLE: Record<InfoKind, string> = { chronicle: "Crónica", hitos: "Hitos", guide: "Guía", tradition: "Tradición", pantheon: "Espíritus", grave: "Lápida" };
+const INFO_TITLE: Record<InfoKind, string> = { hitos: "Hitos", guide: "Guía", tradition: "Tradición", pantheon: "Espíritus", grave: "Lápida" };
 dlgInfo.addEventListener("close", () => (infoKind = null));
 /** Redibuja sin perder el desplazamiento ni los relatos abiertos (Tradición y Espíritus se refrescan solos). */
 function keepScroll(draw: () => void): void {
@@ -1646,20 +1676,29 @@ function keepScroll(draw: () => void): void {
 setInterval(() => {
   if (dlgInfo.open && (infoKind === "tradition" || infoKind === "pantheon")) send({ type: "query", what: infoKind });
 }, 3000);
-/** Lápida de un difunto (REV3-03): desde la lista, Familia, la crónica u otra lápida. */
+/** Difunto de la lápida abierta (las respuestas de otra lápida no la pisan). */
+let gravePerson = -1;
+/**
+ * Lápida de un difunto (REV3-03): desde la lista, Familia, la crónica u otra lápida. Fase 6: debajo, su biografía.
+ * La crónica y el fin de la partida quedan abiertos debajo: al cerrar la lápida se vuelve a ellos.
+ */
 function openGrave(person: number): void {
-  document.querySelectorAll<HTMLDialogElement>("dialog[open]").forEach((d) => d !== dlgInfo && d.close());
+  document.querySelectorAll<HTMLDialogElement>("dialog[open]").forEach((d) => d !== dlgInfo && d !== dlgCronica && d !== chapterDlg && d.close());
   infoKind = "grave";
+  gravePerson = person;
   $("info-title").textContent = INFO_TITLE.grave;
-  infoBody.innerHTML = `<p class="empty">Cargando…</p>`;
+  infoBody.innerHTML = `<div id="grave-main"><p class="empty">Cargando…</p></div><h4 class="bio-h">Su vida</h4><div id="grave-bio"><p class="empty">Cargando su historia…</p></div>`;
   send({ type: "query", what: "grave", person });
-  if (!dlgInfo.open) dlgInfo.showModal();
+  sendCronica({ type: "biografia", person });
+  if (dlgInfo.open) dlgInfo.close(); // vuelve a abrirse arriba de todo
+  dlgInfo.showModal();
   infoBody.scrollTop = 0;
 }
-// En la crónica y en una lápida: un difunto abre su lápida; un pariente vivo, su ficha.
+// En una lápida: un difunto abre su lápida; un pariente vivo, su ficha; las referencias de su vida, lo suyo.
 infoBody.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-grave],[data-agent]");
-  if (!t || (infoKind !== "grave" && infoKind !== "chronicle")) return;
+  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-grave],[data-agent],[data-ref],[data-bio-registro]");
+  if (!t || infoKind !== "grave") return;
+  if (t.dataset.ref !== undefined || t.dataset.bioRegistro !== undefined) return onRefTap(t);
   if (t.dataset.grave !== undefined) return openGrave(Number(t.dataset.grave));
   const agent = Number(t.dataset.agent);
   dlgInfo.close();
@@ -1682,7 +1721,10 @@ function openInfo(kind: Exclude<InfoKind, "grave">): void {
   } else send({ type: "query", what: kind });
   dlgInfo.showModal();
 }
-$("m-chronicle").addEventListener("click", () => openInfo("chronicle"));
+$("m-chronicle").addEventListener("click", () => {
+  menu.close();
+  openCronica();
+});
 $("m-hitos").addEventListener("click", () => openInfo("hitos"));
 $("m-guide").addEventListener("click", () => openInfo("guide"));
 $("m-tradition").addEventListener("click", () => openInfo("tradition"));
@@ -2563,3 +2605,386 @@ $("era-moment-see").addEventListener("click", () => {
   openEra();
 });
 
+
+
+// --- Fase 6: la crónica como relato (src/client/cronica-ui.ts; decisión "Interfaz de la fase 6: leer la historia") ---
+/**
+ * `?demo=cronica`: datos de ejemplo (cronica-fixtures.ts, import aparte) que responden en la pantalla lo mismo que el
+ * worker; los pedidos de la crónica no van al worker.
+ */
+const DEMO_CRONICA = new URLSearchParams(location.search).get("demo") === "cronica";
+let demoCron: { api: CronicaApi; answer: (api: CronicaApi, m: CronicaReq) => CronicaMsg | null; dead: (person: number) => boolean } | null = null;
+const demoCronReady = DEMO_CRONICA
+  ? import("./client/cronica-fixtures").then((f) => {
+      // En la consola: demoFin() muestra el fin de la partida con "Leer la historia de la colonia".
+      (window as unknown as { demoFin: () => void }).demoFin = () => snap && showChapterEnd(snap);
+      demoCron = {
+        api: f.demoCronica(), answer: f.answerCronica as (api: CronicaApi, m: CronicaReq) => CronicaMsg | null,
+        dead: (p) => !!f.DEMO_PEOPLE.find((x) => x.id === p)?.dead,
+      };
+    })
+  : null;
+function sendCronica(m: CronicaReq): void {
+  if (!demoCronReady) return send(m);
+  void demoCronReady.then(() => {
+    const r = demoCron && demoCron.answer(demoCron.api, m);
+    if (r) setTimeout(() => onCronica(r), 0);
+  });
+}
+
+const dlgCronica = $<HTMLDialogElement>("dlg-cronica");
+const cronBody = $("cronica-body");
+const glossEl = $("gloss");
+type ReaderTab = "relato" | "registro" | "leyendas";
+/** Estado del lector: se conserva al cerrarlo, así al volver sigue donde estaba. */
+const reader = {
+  tab: "relato" as ReaderTab,
+  /** null = índice de capítulos. */
+  chapter: null as number | null,
+  chapters: [] as CapituloView[],
+  view: null as RelatoView | null,
+  relatoV: undefined as number | undefined,
+  filter: { ...FILTRO_INICIAL } as FiltroRegistro,
+  reg: null as { q: ConsultaHechos; facts: HechoView[] } | null,
+  regTotal: 0,
+  myths: null as MitoView[] | null,
+  mythsV: undefined as number | undefined,
+  /** Párrafo al que saltar cuando llegue el capítulo ("Seguir leyendo"). */
+  jumpPara: -1,
+  seed: -1,
+};
+const MARK_KEY = (seed: number) => `colonia-enana:marcador:${seed}`;
+const READ_KEY = "colonia-enana:lectura";
+const SEEN_TICK_KEY = "colonia-enana:visto";
+const gameSeed = () => snap?.seed ?? -1;
+
+function loadMark(): Marcador | null {
+  try {
+    return parseMarcador(localStorage.getItem(MARK_KEY(gameSeed())));
+  } catch {
+    return null;
+  }
+}
+function saveMark(m: Marcador): void {
+  try {
+    localStorage.setItem(MARK_KEY(gameSeed()), JSON.stringify(m));
+  } catch {
+    /* sin almacenamiento: el marcador dura lo que la sesión */
+  }
+}
+/** Tick que el jugador vio por última vez (para "Mientras no estabas" en el resumen al volver). */
+function rememberSeen(): void {
+  if (!snap) return;
+  try {
+    localStorage.setItem(SEEN_TICK_KEY, JSON.stringify({ seed: snap.seed ?? -1, tick: snap.tick }));
+  } catch {
+    /* nada */
+  }
+}
+function lastSeenTick(seed: number | undefined): number | null {
+  try {
+    const o = JSON.parse(localStorage.getItem(SEEN_TICK_KEY) ?? "null") as { seed: number; tick: number } | null;
+    return o && o.seed === (seed ?? -1) && Number.isFinite(o.tick) ? o.tick : null;
+  } catch {
+    return null;
+  }
+}
+
+// Lectura cómoda: tres tamaños de letra (16, 18, 21 px) y "papel" (fondo claro y letra con serifa).
+const READ_SIZES = [16, 18, 21];
+let readPrefs = (() => {
+  try {
+    const o = JSON.parse(localStorage.getItem(READ_KEY) ?? "{}") as { size?: number; paper?: boolean };
+    return { size: Math.max(0, Math.min(READ_SIZES.length - 1, o.size ?? 1)), paper: !!o.paper };
+  } catch {
+    return { size: 1, paper: false };
+  }
+})();
+function applyReadPrefs(): void {
+  dlgCronica.style.setProperty("--rd-size", `${READ_SIZES[readPrefs.size]}px`);
+  document.documentElement.style.setProperty("--rd-size", `${READ_SIZES[readPrefs.size]}px`);
+  dlgCronica.classList.toggle("paper", readPrefs.paper);
+  const paper = $("rd-paper");
+  paper.setAttribute("aria-pressed", String(readPrefs.paper));
+  $("rd-size").setAttribute("aria-label", `Tamaño de letra: ${READ_SIZES[readPrefs.size]} px`);
+  try {
+    localStorage.setItem(READ_KEY, JSON.stringify(readPrefs));
+  } catch {
+    /* nada */
+  }
+}
+applyReadPrefs();
+$("rd-size").addEventListener("click", () => {
+  const para = reader.tab === "relato" && reader.chapter !== null ? currentPara() : -1;
+  readPrefs = { ...readPrefs, size: (readPrefs.size + 1) % READ_SIZES.length };
+  applyReadPrefs();
+  if (para >= 0) scrollToPara(para, false); // no pierde el renglón al cambiar la letra
+});
+$("rd-paper").addEventListener("click", () => {
+  readPrefs = { ...readPrefs, paper: !readPrefs.paper };
+  applyReadPrefs();
+});
+
+/** Abre el lector. Por defecto, donde quedó; `fromStart` va al índice (fin de la partida); `tab` elige la pestaña. */
+function openCronica(o: { tab?: ReaderTab; fromStart?: boolean; person?: { id: number; name: string } } = {}): void {
+  if (reader.seed !== gameSeed()) {
+    // Otra partida: se olvida lo que se estaba leyendo (el marcador guardado es por partida).
+    Object.assign(reader, { chapter: null, chapters: [], view: null, relatoV: undefined, reg: null, regTotal: 0, myths: null, mythsV: undefined, filter: { ...FILTRO_INICIAL } });
+    reader.seed = gameSeed();
+  }
+  if (o.tab) reader.tab = o.tab;
+  if (o.fromStart) reader.chapter = null;
+  if (o.person) {
+    reader.filter = { ...reader.filter, person: o.person, group: "todo" };
+    reader.reg = null;
+  }
+  hideGloss();
+  if (!dlgCronica.open) dlgCronica.showModal();
+  showReaderTab(true);
+}
+function setReaderTabs(): void {
+  dlgCronica.querySelectorAll<HTMLElement>("[data-rtab]").forEach((b) => {
+    const on = b.dataset.rtab === reader.tab;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", String(on));
+  });
+}
+/** Dibuja la pestaña actual con lo que hay y pide lo que falta. */
+function showReaderTab(request: boolean): void {
+  setReaderTabs();
+  if (reader.tab === "relato") {
+    drawRelato(true);
+    if (request) sendCronica({ type: "relato", chapter: reader.chapter });
+  } else if (reader.tab === "registro") {
+    drawRegistro();
+    if (request && !reader.reg) sendCronica({ type: "cronica", q: consultaDe(reader.filter, 0) });
+  } else {
+    cronBody.innerHTML = reader.myths ? mitosHtml(reader.myths) : `<p class="empty">Cargando…</p>`;
+    cronBody.scrollTop = 0;
+    if (request) sendCronica({ type: "mitos", v: reader.myths ? reader.mythsV : undefined });
+  }
+}
+function drawRelato(top: boolean): void {
+  if (reader.chapter === null) {
+    cronBody.innerHTML = reader.chapters.length || reader.relatoV !== undefined ? indiceHtml(reader.chapters, loadMark()) : `<p class="empty">Cargando…</p>`;
+  } else if (reader.view && reader.view.chapter.id === reader.chapter) {
+    cronBody.innerHTML = relatoHtml(reader.view, reader.chapters);
+  } else cronBody.innerHTML = `<p class="empty">Cargando…</p>`;
+  if (top) cronBody.scrollTop = 0;
+}
+function drawRegistro(): void {
+  const top = cronBody.scrollTop;
+  cronBody.innerHTML = registroHtml(reader.filter, reader.reg?.facts ?? null, reader.regTotal);
+  cronBody.scrollTop = top;
+}
+/** Abre un capítulo; `para` salta a ese párrafo cuando llegue. */
+function goChapter(id: number, para = 0): void {
+  reader.tab = "relato";
+  reader.chapter = id;
+  reader.jumpPara = para;
+  setReaderTabs();
+  drawRelato(true);
+  sendCronica({ type: "relato", chapter: id });
+}
+
+function onCronica(m: CronicaMsg): void {
+  if (m.type === "cronica") {
+    if (m.tag === "resumen") return onResumen(m.facts);
+    if (m.tag === "fin") {
+      chapterFacts = m.facts;
+      if (chapterDlg.open) renderChapterEnd(lastGraves);
+      return;
+    }
+    // Solo vale si es del filtro de ahora y la página que sigue (o la primera).
+    if (!mismoFiltro(m.q, consultaDe(reader.filter, 0))) return;
+    const next = juntarPagina(reader.reg, m.q, m.facts);
+    if (!next) return;
+    reader.reg = next;
+    reader.regTotal = m.total;
+    if (dlgCronica.open && reader.tab === "registro") drawRegistro();
+  } else if (m.type === "relato") {
+    const changed = reader.relatoV !== m.v;
+    reader.relatoV = m.v;
+    reader.chapters = m.chapters;
+    if (m.view) reader.view = m.view;
+    if (!dlgCronica.open || reader.tab !== "relato") return;
+    if (reader.chapter === null) {
+      if (changed || !cronBody.querySelector(".rd-index")) keepReaderScroll(() => drawRelato(false));
+    } else if (m.view && m.view.chapter.id === reader.chapter) {
+      const jump = reader.jumpPara;
+      reader.jumpPara = -1;
+      if (jump >= 0) {
+        drawRelato(true);
+        if (jump > 0) scrollToPara(jump, false);
+      } else keepReaderScroll(() => drawRelato(false));
+    }
+  } else if (m.type === "mitos") {
+    reader.myths = m.list;
+    reader.mythsV = m.v;
+    if (dlgCronica.open && reader.tab === "leyendas") keepReaderScroll(() => (cronBody.innerHTML = mitosHtml(m.list)));
+  } else if (m.type === "biografia") {
+    sheet.setBio(m.view);
+    if (dlgInfo.open && infoKind === "grave" && gravePerson === m.person) {
+      const bio = $("grave-bio");
+      if (bio) bio.innerHTML = biografiaHtml(m.view, { registro: true });
+      // Sin lápida (persona que se fue o datos de ejemplo): se muestra solo su vida, con su nombre.
+      const main = $("grave-main");
+      if (main && main.querySelector(".empty")) {
+        main.innerHTML = `<p class="grave-name">📖 <b>${esc(m.view.name)}</b></p>`;
+        $("info-title").textContent = m.view.name.split(" ")[0];
+      }
+    }
+  }
+}
+/** Redibuja sin mover lo que se está leyendo ni cerrar los "Lo que de verdad pasó" abiertos. */
+function keepReaderScroll(draw: () => void): void {
+  const top = cronBody.scrollTop;
+  const open = new Set(Array.from(cronBody.querySelectorAll<HTMLElement>("details[open][data-sid]")).map((d) => d.dataset.sid));
+  draw();
+  cronBody.querySelectorAll<HTMLDetailsElement>("details[data-sid]").forEach((d) => (d.open = open.has(d.dataset.sid)));
+  cronBody.scrollTop = top;
+}
+function paraEls(): HTMLElement[] {
+  return Array.from(cronBody.querySelectorAll<HTMLElement>(".rd-article .rd-p"));
+}
+function currentPara(): number {
+  const top = cronBody.getBoundingClientRect().top;
+  return firstVisible(paraEls().map((p) => p.getBoundingClientRect().bottom), top);
+}
+function scrollToPara(i: number, smooth: boolean): void {
+  const p = paraEls()[i];
+  if (!p) return;
+  cronBody.scrollTo({ top: cronBody.scrollTop + p.getBoundingClientRect().top - cronBody.getBoundingClientRect().top - 12, behavior: smooth ? "smooth" : "auto" });
+}
+// El marcador se guarda al leer (con una pausa corta) y al cerrar.
+let markTimer = 0;
+cronBody.addEventListener("scroll", () => {
+  hideGloss();
+  if (reader.tab !== "relato" || reader.chapter === null || !reader.view) return;
+  clearTimeout(markTimer);
+  markTimer = window.setTimeout(() => saveMark({ chapter: reader.chapter!, para: currentPara() }), 250);
+}, { passive: true });
+dlgCronica.addEventListener("close", () => {
+  hideGloss();
+  if (reader.tab === "relato" && reader.chapter !== null && reader.view) saveMark({ chapter: reader.chapter, para: currentPara() });
+});
+// El capítulo en curso y el índice se preguntan cada 4 s mientras se leen: el worker solo responde si cambió algo.
+setInterval(() => {
+  if (dlgCronica.open && reader.tab === "relato" && reader.relatoV !== undefined) {
+    const ch = reader.chapter === null ? null : reader.chapters.find((c) => c.id === reader.chapter);
+    if (reader.chapter === null || ch?.toTick === null) sendCronica({ type: "relato", chapter: reader.chapter, v: reader.relatoV });
+  }
+}, 4000);
+
+dlgCronica.addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement).closest<HTMLElement>(
+    "[data-rtab],[data-chapter],[data-go],[data-group],[data-opt],[data-more],[data-ref],[data-grave],[data-bio-registro]",
+  );
+  if (!t) return hideGloss();
+  const d = t.dataset;
+  if (d.ref !== undefined) return onRefTap(t);
+  hideGloss();
+  if (d.rtab) {
+    reader.tab = d.rtab as ReaderTab;
+    showReaderTab(true);
+  } else if (d.chapter !== undefined) goChapter(Number(d.chapter), Number(d.para ?? 0));
+  else if (d.go === "index") {
+    reader.chapter = null;
+    drawRelato(true);
+    sendCronica({ type: "relato", chapter: null });
+  } else if (d.group) setFilter({ group: d.group as FiltroRegistro["group"] });
+  else if (d.opt === "important") setFilter({ important: !reader.filter.important });
+  else if (d.opt === "order") setFilter({ order: reader.filter.order === "nuevos" ? "cronologico" : "nuevos" });
+  else if (d.opt === "person") setFilter({ person: null });
+  else if (d.more !== undefined && reader.reg) {
+    const pageN = Math.round(reader.reg.facts.length / consultaDe(reader.filter, 0).limit!);
+    t.setAttribute("disabled", "");
+    t.textContent = "Cargando…";
+    sendCronica({ type: "cronica", q: { ...consultaDe(reader.filter, pageN), offset: reader.reg.facts.length } });
+  } else if (d.grave !== undefined) openGrave(Number(d.grave));
+});
+function setFilter(p: Partial<FiltroRegistro>): void {
+  reader.filter = { ...reader.filter, ...p };
+  reader.reg = null;
+  reader.regTotal = 0;
+  drawRegistro();
+  cronBody.scrollTop = 0;
+  sendCronica({ type: "cronica", q: consultaDe(reader.filter, 0) });
+}
+
+/**
+ * Toque en una referencia (lector, ficha o lápida): persona → su ficha si vive, si no su lápida; saber → panel Saber;
+ * palabra o lugar → su traducción en un globo; capítulo → ir a leerlo; "Ver sus hechos" → el registro filtrado.
+ */
+function onRefTap(t: HTMLElement): void {
+  const d = t.dataset;
+  if (d.bioRegistro !== undefined) {
+    if (dlgInfo.open) dlgInfo.close();
+    return openCronica({ tab: "registro", person: { id: Number(d.bioRegistro), name: d.name ?? "" } });
+  }
+  const id = d.id ?? "";
+  switch (d.ref) {
+    case "persona": {
+      const person = Number(id);
+      // Con los datos de ejemplo, los muertos de la demostración abren su lápida aunque la partida tenga a alguien con ese id.
+      const alive = !demoCron?.dead(person) && colonists.find((c) => c.person === person && !c.dead);
+      if (alive) {
+        if (dlgCronica.open) dlgCronica.close();
+        return openPerson(person);
+      }
+      return openGrave(person);
+    }
+    case "saber":
+      if (!saberData) return toast("El saber todavía no se lleva en esta partida.");
+      returnToReader = dlgCronica.open;
+      return openSaber();
+    case "capitulo":
+      if (!dlgCronica.open) openCronica();
+      return goChapter(Number(id));
+    case "palabra":
+    case "lugar":
+      return showGloss(t, d.gloss || (d.ref === "lugar" ? `${t.textContent ?? ""}: un lugar de la colonia` : t.textContent ?? ""));
+  }
+}
+/** Al cerrar el Saber abierto desde la crónica se vuelve a ella, donde estaba. */
+let returnToReader = false;
+dlgSaber.addEventListener("close", () => {
+  if (!returnToReader) return;
+  returnToReader = false;
+  openCronica();
+});
+
+/** Globo con la traducción de una palabra, sobre ella (o debajo si no cabe arriba). */
+function showGloss(anchor: HTMLElement, text: string): void {
+  const host = anchor.closest("dialog") ?? document.body;
+  if (glossEl.parentElement !== host) host.append(glossEl);
+  glossEl.textContent = text;
+  glossEl.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const hostR = host === document.body ? { left: 0, top: 0 } : host.getBoundingClientRect();
+  const w = glossEl.offsetWidth, h = glossEl.offsetHeight;
+  const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+  const top = r.top - h - 8 > 8 ? r.top - h - 8 : r.bottom + 8;
+  glossEl.style.left = `${left - hostR.left}px`;
+  glossEl.style.top = `${top - hostR.top}px`;
+}
+function hideGloss(): void {
+  glossEl.hidden = true;
+}
+document.addEventListener("pointerdown", (e) => {
+  if (!glossEl.hidden && !(e.target as HTMLElement).closest?.("[data-ref],#gloss")) hideGloss();
+});
+
+/** Resumen al volver: lo notable que dejó la crónica (reemplaza a las últimas líneas del registro si hay). */
+function onResumen(facts: HechoView[]): void {
+  if (!summary.open || !facts.length) return;
+  const ul = $("sum-last");
+  const h = $("sum-last-h");
+  if (!ul || !h) return;
+  h.textContent = lastSeenTick(snap?.seed) !== null ? "Mientras no estabas" : "Lo último";
+  ul.innerHTML = resumenLineas(facts).map((l) => `<li>${esc(l)}</li>`).join("") + `<li class="sum-more"><button class="link" id="sum-read">📖 Leer la crónica</button></li>`;
+  $("sum-read").addEventListener("click", () => {
+    summary.close(); // la partida sigue en pausa mientras se lee
+    openCronica({ tab: "registro" });
+  });
+}

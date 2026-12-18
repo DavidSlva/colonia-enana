@@ -42,6 +42,7 @@
  *
  * Guardado: bloque SABER_BLOB (JSON, en la huella). Azar: solo sim.stream(SABER_STREAM). Todo en enteros.
  */
+import { HechoTipo } from "../cronica/api";
 import type { Sim, Command } from "../sim";
 import { Activity, Tier } from "../agents";
 import { People } from "../people/people";
@@ -1198,6 +1199,10 @@ export class SaberModule implements SaberApi {
     const def = DEFS[d];
     const p = this.lineWho[k] >= 0 ? this.lineWho[k] : this.lineSpark[k];
     const recovery = this.state[d] === SaberEstado.Olvidado;
+    // La chispa (el porqué) para la crónica, antes de cerrar la línea.
+    const spark = this.lineSpark[k];
+    const whyIx = this.lineWhy[k];
+    const why = !recovery && whyIx !== NONE && def.why?.length && spark >= 0 ? (def.why[whyIx] ?? def.why[0]).replace("{n}", this.name(spark)) : undefined;
     this.version++;
     this.closeLine(k);
     this.state[d] = SaberEstado.Sabido;
@@ -1219,7 +1224,9 @@ export class SaberModule implements SaberApi {
       source: `saber:${def.id}`,
     });
     sim.say(`${title}.`);
-    this.chron(`${who} ${recovery ? "recordó" : "descubrió"} ${def.name.toLowerCase()}.`, 3, `saber:${def.id}`, p >= 0 ? [p] : []);
+    const line = `${who} ${recovery ? "recordó" : "descubrió"} ${def.name.toLowerCase()}.`;
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Descubrimiento, i: 3, a: p >= 0 ? p : undefined, s: def.id, s2: why, n: recovery ? 1 : undefined, x: line });
+    this.chron(line, 3, `saber:${def.id}`, p >= 0 ? [p] : []);
   }
 
   // ------------------------------------------------------------------ vistas

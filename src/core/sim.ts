@@ -4,6 +4,8 @@ import { Rng } from "./rng";
 import { coverOf, generateMap } from "./worldgen";
 import type { PeopleAPI, EventCard } from "./people/api";
 import type { SaberApi, SaberCommand } from "./saber/api";
+import type { Lengua } from "./idioma/lengua";
+import type { CronicaApi } from "./cronica/api";
 import { TICKS_PER_DAY } from "./calendar";
 import { FOUNDER_SEX } from "./people/life";
 import { nameIndex } from "./names";
@@ -158,6 +160,16 @@ export class Sim {
    * consultan `sim.saber?.unlocked(clave) ?? true` para habilitar y `sim.saber?.unlocked(clave) === true` para mejorar.
    */
   saber: SaberApi | null = null;
+  /**
+   * Las lenguas del mundo (fase 6, src/core/idioma; lo instala registerSystems antes de los eventos). Null sin ellas.
+   * `sim.lengua?.fresh(0, "lugar", semilla)` da un nombre nuevo en la lengua de la colonia, con su traducción.
+   */
+  lengua: Lengua | null = null;
+  /**
+   * La crónica (fase 6, src/core/cronica; la instala registerSystems al final). Null sin ella. Los módulos anotan sus
+   * hechos con `sim.cronica?.record({...})`: no cambia la simulación (no usa azar), pero su registro entra en la huella.
+   */
+  cronica: CronicaApi | null = null;
   /**
    * Bloques de estado de módulos (sistemas, personas…) leídos de una partida guardada.
    * Cada módulo restaura el suyo al instalarse y lo borra. Null en partidas nuevas.
