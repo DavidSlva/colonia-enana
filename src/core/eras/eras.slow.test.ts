@@ -123,7 +123,11 @@ describe("fase 5: pasar de era, fallar y retroceder", () => {
         if (settled >= 0 && e.current() === "asentamiento") {
           // Plaga en el almacén y crecidas que apagan los fuegos: la comida y el combustible se pierden cada día
           // (la colonia bien jugada caza y arma hogueras: sin quitarle el fuego, la hambruna sola no la baja del piso).
-          sim.stock.food = 0;
+          // De la plaga se salva media ración por cabeza al día. Con los huertos vivos (6f) la comida entra a tandas
+          // en la cosecha y nada en invierno; vaciar del todo el almacén cada mañana mataba de hambre a toda la
+          // colonia antes de que terminara la cuenta atrás (40 días con legado dorado), y una colonia extinta no
+          // retrocede. La prueba mira la era perdida, no la extinción (decisiones.md, "Hambruna forzada y huertos vivos").
+          sim.stock.food = Math.floor(sim.agents.alive / 2);
           // Se apagan y se derrumban las hogueras (la estrategia las vuelve a armar cada mañana, y caen otra vez).
           const sa = stoneAgeOf(sim)!;
           sa.fuel = 0;
@@ -141,6 +145,7 @@ describe("fase 5: pasar de era, fallar y retroceder", () => {
     console.log(`forzada (hambruna): asentamiento el día ${settled}, retroceso el año ${fmt(r.sim.tick / TICKS_PER_YEAR)}; ${r.log.join(", ")}`);
     expect(settled).toBeGreaterThanOrEqual(0);
     expect(countdownSeen).toBe(true);
+    expect(r.extinctAt).toBeNull();
     expect(r.eras.current()).toBe("piedra_viva");
     expect(r.log).toContain("era_retroceso_inicio");
     expect(r.log).toContain("era_retroceso");
