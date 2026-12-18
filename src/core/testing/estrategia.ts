@@ -31,7 +31,9 @@ import { THIRST_CARD_SOURCE } from "../systems/agua";
 import { climateOf } from "../systems/clima";
 import { HUNT_ALWAYS } from "../systems/stoneage";
 import { spoilageOf, keepPct } from "../systems/lugar";
-import { huertosOf } from "../systems/huertos";
+import { huertosOf, BOLLO } from "../systems/huertos";
+import { aguaOf } from "../systems/agua";
+import { REGAR_LEJOS } from "../systems/tuning";
 import { CULTIVOS } from "../../content/huertos";
 import { newWorldChoice, siteAt } from "../world";
 import { HechoTipo } from "../cronica/api";
@@ -65,6 +67,12 @@ export interface StrategyState {
   gardens: [number, number, number, number][];
   /** Adaptada: los tramos del pasillo hasta el agua (x0, y0, x1, y1), que se vuelven a marcar tras un derrumbe (fase 6b). */
   paths: [number, number, number, number][];
+  /**
+   * Adaptada (fase 6f): cuántos rodeos se cavaron ya hasta cada huerta junto al agua (cuando la tarjeta del bancal dice
+   * "Hace N días que nadie llega", el pasillo quedó bajo el agua) y el día del último.
+   */
+  detours?: number[];
+  detourDay?: number;
   /** Fase 6f, descuidada: nunca deja un bancal vacío (sin descanso la cama se gasta y llegan las pestes). */
   careless?: boolean;
   /**
@@ -187,28 +195,179 @@ function ensureStair(sim: Sim, s: StrategyState): void {
 }
 
 /**
+ * Fase 6f: casillas del nivel −1 con agua viva a REGAR_LEJOS casillas o menos (la regla del riego a mano de
+ * huertos.ts: 1 = se puede regar a mano). Distancia de tablero en dos pasadas sobre el plano.
+ */
+function handWaterPlane(sim: Sim): Uint8Array {
+  const m = sim.map;
+  const W = m.w;
+  const H = m.h;
+  const aq = aguaOf(sim);
+  const far = REGAR_LEJOS + 1;
+  const d = new Uint8Array(W * H).fill(far);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const j = m.idx(x, y, 1);
+      if (m.tiles[j] === Tile.Water && (!aq || aq.liveWater(j))) d[y * W + x] = 0;
+    }
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      let v = d[y * W + x];
+      if (x > 0) v = Math.min(v, d[y * W + x - 1] + 1);
+      if (y > 0) {
+        v = Math.min(v, d[(y - 1) * W + x] + 1);
+        if (x > 0) v = Math.min(v, d[(y - 1) * W + x - 1] + 1);
+        if (x < W - 1) v = Math.min(v, d[(y - 1) * W + x + 1] + 1);
+      }
+      d[y * W + x] = Math.min(far, v);
+    }
+  for (let y = H - 1; y >= 0; y--)
+    for (let x = W - 1; x >= 0; x--) {
+      let v = d[y * W + x];
+      if (x < W - 1) v = Math.min(v, d[y * W + x + 1] + 1);
+      if (y < H - 1) {
+        v = Math.min(v, d[(y + 1) * W + x] + 1);
+        if (x < W - 1) v = Math.min(v, d[(y + 1) * W + x + 1] + 1);
+        if (x > 0) v = Math.min(v, d[(y + 1) * W + x - 1] + 1);
+      }
+      d[y * W + x] = Math.min(far, v);
+    }
+  const out = new Uint8Array(W * H);
+  for (let k = 0; k < W * H; k++) out[k] = d[k] > 0 && d[k] <= REGAR_LEJOS ? 1 : 0;
+  return out;
+}
+
+/**
  * Huertos de la variante adaptada: cuenta lo que rinden de verdad y planta en las salas, primero donde hay agua
- * cerca (rinde entero), lejos de la hoguera (chispas) y de la escalera, hasta 1,5 raciones por enano y día.
+ * cerca (rinde entero), lejos de la hoguera (chispas) y de la escalera, hasta FARM_TARGET raciones por enano y día.
+ *
+ * Fase 6f ("Huertos vivos"): lo que lee quien mira la tarjeta del bancal y la lente 🌱. Después del agua cerca planta
+ * donde se puede regar a mano (75 %: agua viva a REGAR_LEJOS casillas en su nivel); lo seco sin agua a mano (lo que da
+ * el lugar solo, la cuarta parte en el desierto) solo si no tiene huerta junto al agua en camino: allí gastaría la
+ * piedra, la semilla y las manos del primer año en casillas que casi no dan. Y no abre más casillas de las que su
+ * semilla puede sembrar (un bancal sin semilla no da nada).
  */
 function adaptedFarms(sim: Sim, s: StrategyState, alive: number): void {
   const m = sim.map;
   let food = realFarmFood(sim);
   const [hx, hy] = s.hearthAt;
   const [sx, sy] = s.stair;
+  const h = huertosOf(sim);
+  // Casillas que la semilla guardada todavía puede sembrar, menos las de bancales vacíos que ya la esperan.
+  let seedTiles = Infinity;
+  if (h) {
+    let waiting = 0;
+    for (const b of h.bancales) if (!b.fallow && b.stage === 0) waiting += b.tiles.length;
+    seedTiles = h.seeds[BOLLO] * tuning.SEMILLA_CASILLAS - waiting;
+  }
+  const dryPct = climateOf(sim).dryFarmPct;
+  const hand = dryPct < 75 ? handWaterPlane(sim) : null;
   const areas: [number, number, number, number][] = [...s.gardens, ...s.rooms.map(([x0, y0]) => [x0, y0, x0 + ROOM - 1, y0 + ROOM - 1] as [number, number, number, number])];
-  for (const wet of [true, false])
+  for (const pass of [100, 75, 0]) {
+    if (pass === 0 && s.gardens.length > 0) return;
     for (const [x0, y0, x1, y1] of areas)
       for (let y = y0; y <= y1; y++)
         for (let x = x0; x <= x1; x++) {
-          if (food >= alive * FARM_TARGET || sim.stock.stone < FARM_COST) return;
+          if (food >= alive * FARM_TARGET || sim.stock.stone < FARM_COST || seedTiles <= 0) return;
           const i = m.idx(x, y, 1);
           if (m.tiles[i] !== Tile.Open || m.marks[i] !== Mark.None) continue;
           if (Math.max(Math.abs(x - hx), Math.abs(y - hy)) <= 1 || Math.max(Math.abs(x - sx), Math.abs(y - sy)) <= 1) continue;
-          const pct = wetNear(sim, i) ? 100 : climateOf(sim).dryFarmPct; // fase 6b: el agua seca no cuenta
-          if (wet !== (pct >= 100)) continue;
+          // fase 6b: el agua seca no cuenta; fase 6f: el riego a mano da 75 %.
+          const wet = wetNear(sim, i);
+          const cls = wet ? 100 : !hand || hand[y * m.w + x] ? 75 : 0;
+          if (cls !== pass) continue;
+          const pct = wet ? 100 : hand ? (cls === 75 ? 75 : dryPct) : dryPct;
           sim.apply({ type: "farm", x0: x, y0: y, x1: x, y1: y, z: 1 });
-          if ((m.tiles[i] as Tile) === Tile.Farm) food += tileFood(pct);
+          if ((m.tiles[i] as Tile) === Tile.Farm) {
+            food += tileFood(pct);
+            seedTiles--;
+          }
         }
+  }
+}
+
+/**
+ * Adaptada (fase 6f): con los huertos que dan trabajo, que nadie llegue a la huerta junto al agua es hambre. Cuando la
+ * tarjeta de un bancal de la huerta dice "Hace N días que nadie llega" (el agua de una filtración o de una crecida
+ * tapó el pasillo), cava un rodeo: el otro codo del pasillo y después pasillos corridos unas filas o columnas (como
+ * mucho uno cada 5 días; el agua no se cava, así que alguno queda seco).
+ */
+function rerouteGardens(sim: Sim, s: StrategyState, day: number): void {
+  const h = huertosOf(sim);
+  if (!h || s.gardens.length === 0 || s.rooms.length === 0) return;
+  if (s.detourDay !== undefined && day - s.detourDay < 5) return;
+  const m = sim.map;
+  const W = m.w;
+  const plane = W * m.h;
+  s.detours ??= s.gardens.map(() => 0);
+  const [rx, ry] = s.rooms[0];
+  const cx = rx + 6;
+  const cy = ry + 6;
+  s.gardens.forEach(([gx0, gy0, gx1, gy1], k) => {
+    const cut = h.bancales.some((b) => {
+      if (b.idle < 2) return false;
+      const t = b.tiles[0];
+      const x = t % W;
+      const y = Math.floor((t % plane) / W);
+      return Math.floor(t / plane) === 1 && x >= gx0 && x <= gx1 && y >= gy0 && y <= gy1;
+    });
+    if (!cut) return;
+    const n = s.detours![k]++;
+    const wx = (gx0 + gx1) >> 1;
+    const wy = (gy0 + gy1) >> 1;
+    const off = [0, -3, 3, -5, 5][Math.floor(n / 2) % 5];
+    const clampX = (v: number) => Math.max(1, Math.min(W - 2, v));
+    const clampY = (v: number) => Math.max(1, Math.min(m.h - 2, v));
+    // Par: primero en y y luego en x; impar: primero en x y luego en y; cada par, corrido unas filas o columnas.
+    const ax = clampX(cx + off);
+    const ay = clampY(cy + off);
+    const tx = clampX(wx + off);
+    const ty = clampY(wy + off);
+    const route: [number, number, number, number][] = n % 2 === 0 ? [[ax, cy, ax, ty], [ax, ty, tx, ty]] : [[cx, ay, tx, ay], [tx, ay, tx, ty]];
+    for (const [x0, y0, x1, y1] of route) {
+      // Los rodeos se repiten cada 10 (cinco desplazamientos, dos codos): uno ya anotado no se vuelve a anotar.
+      if (!s.paths.some(([a, b, c, e]) => a === x0 && b === y0 && c === x1 && e === y1)) s.paths.push([x0, y0, x1, y1]);
+      sim.apply({ type: "designate", x0, y0, x1, y1, z: 1, mark: Mark.Dig });
+    }
+    s.detourDay = day;
+  });
+}
+
+/**
+ * Adaptada (fase 6f): si el agua tapó la escalera (una crecida o una filtración la dejó en el agua), cava otra en la
+ * parte seca de la primera sala: el aviso "Nadie puede llegar a lo marcado en el nivel −1: falta una escalera".
+ */
+function moveStairIfFlooded(sim: Sim, s: StrategyState): void {
+  const m = sim.map;
+  const [x, y] = s.stair;
+  const wet = (xx: number, yy: number) => {
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const a = xx + dx;
+        const b = yy + dy;
+        if (a < 0 || b < 0 || a >= m.w || b >= m.h) continue;
+        if (m.tiles[m.idx(a, b, 1)] === Tile.Water || m.tiles[m.idx(a, b, 0)] === Tile.Water) return true;
+      }
+    return false;
+  };
+  if (!wet(x, y)) return;
+  // El paso de la escalera a la sala: alguna casilla vecina en el nivel −1 que no sea agua.
+  let open = false;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const t = m.tiles[m.idx(x + dx, y + dy, 1)];
+    if (t !== Tile.Water && t !== Tile.Rock && t !== Tile.Soil) open = true;
+  }
+  const z1 = m.tiles[m.idx(x, y, 1)];
+  if (open && z1 !== Tile.Water && m.tiles[m.idx(x, y, 0)] !== Tile.Water) return;
+  for (const [x0, y0] of s.rooms)
+    for (let yy = y0 + 1; yy < y0 + ROOM - 1; yy++)
+      for (let xx = x0 + 1; xx < x0 + ROOM - 1; xx++) {
+        const i = m.idx(xx, yy, 1);
+        if (m.tiles[i] !== Tile.Open || m.marks[i] !== Mark.None || wet(xx, yy)) continue;
+        if (Math.max(Math.abs(xx - s.hearthAt[0]), Math.abs(yy - s.hearthAt[1])) <= 1) continue;
+        s.stair = [xx, yy];
+        return;
+      }
 }
 
 /** Un paso de la estrategia: llamarlo una vez por día de juego (entre ticks). */
@@ -239,7 +398,9 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
     return;
   }
   // Mantenimiento (derrumbes, crecidas): la escalera siempre, y cada 5 días se vuelven a marcar las salas.
+  if (s.adapted) moveStairIfFlooded(sim, s);
   ensureStair(sim, s);
+  if (s.adapted) rerouteGardens(sim, s, day);
   if (day % 5 === 0) for (const [x0, y0] of s.rooms) digRoom(sim, x0, y0);
   // Fase 6b: también el pasillo hasta el agua (un derrumbe en él deja a la colonia con sed).
   if (day % 5 === 0) for (const [x0, y0, x1, y1] of s.paths ?? []) sim.apply({ type: "designate", x0, y0, x1, y1, z: 1, mark: Mark.Dig });
@@ -500,6 +661,28 @@ export interface SiteRun {
   /** Menor keepPct visto en la partida (el saber que conserva sube el techo de la comida). */
   keep: number;
   ms: number;
+}
+
+/** Muertes de hambre de una corrida de playSite. */
+export const hungerDeaths = (r: SiteRun): number => r.deaths["hambre"] ?? 0;
+
+/** Pasó hambre: muertes de hambre, días sin comida o un invierno con menos de 5 días de comida guardada. */
+export function suffered(r: SiteRun): boolean {
+  return hungerDeaths(r) > 0 || r.famineDays > 0 || r.minWinterFood < 5 * Math.max(1, r.alive);
+}
+
+/**
+ * El lugar le aprieta a la estrategia simple (decisiones "El lugar aprieta" y "Huertos vivos"; lugar-aprieta.test.ts y
+ * mapa-local.slow.test.ts usan esta misma regla). Antes de la fase 6f era solo `suffered`. Con los huertos de trabajo
+ * el bancal seco se riega a mano (75 %) y la estrategia mira la despensa, así que donde la tarjeta avisa la simple
+ * puede no llegar al hambre; el lugar aprieta igual si:
+ *  - pasa hambre (`suffered`), o
+ *  - alguien muere de sed (lo que la tarjeta avisa con agua escasa: la prueba "la sed no frustra" ya exige que la
+ *    simple que no toca nada pierda a alguien por sed en el desierto y la pradera seca), o
+ *  - pasa el invierno con la mitad o menos de la comida que guarda la adaptada en la misma semilla.
+ */
+export function squeezed(simple: SiteRun, adapted: SiteRun): boolean {
+  return suffered(simple) || (simple.deaths["sed"] ?? 0) > 0 || simple.minWinterFood * 2 <= adapted.minWinterFood;
 }
 
 /**

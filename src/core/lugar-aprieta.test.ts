@@ -4,14 +4,14 @@
  * estrategia simple y la adaptada al lugar (src/core/testing/estrategia.ts). La larga, con más lugares, dos semillas y
  * cinco años, está en mapa-local.slow.test.ts.
  *
- *  - Donde la tarjeta dice agua escasa o frío largo, la estrategia simple pasa hambre o muere (fase 6f: o pasa el
- *    invierno con la mitad o menos que la adaptada); la adaptada (huerto junto al agua, sin huerto arriba donde hiela,
- *    caza de pieles) vive holgada.
+ *  - Donde la tarjeta dice agua escasa o frío largo, la estrategia simple pasa hambre o muere (fase 6f: o muere
+ *    alguien de sed, o pasa el invierno con la mitad o menos que la adaptada: `squeezed`); la adaptada (huerto junto
+ *    al agua, sin huerto arriba donde hiela, caza de pieles) vive holgada.
  *  - Donde la tarjeta no avisa de eso, la simple vive holgada.
  *  - La comida tiene techo: nunca más de un año de comida por enano.
  */
 import { describe, it, expect } from "vitest";
-import { playSite, type SiteRun } from "./testing/estrategia";
+import { playSite, suffered, squeezed, hungerDeaths as hunger, type SiteRun } from "./testing/estrategia";
 import { realSite, REAL_CELLS } from "./testing/lugares";
 import { aspectLevels } from "./world";
 import { climateFor } from "./systems/clima";
@@ -24,9 +24,6 @@ const YEARS = 2;
  */
 const SEED = 3;
 const SITES: (keyof typeof REAL_CELLS)[] = ["desierto", "tundra", "selva", "bosque"];
-const hunger = (r: SiteRun) => r.deaths["hambre"] ?? 0;
-/** Pasó hambre: muertes de hambre, días sin comida o un invierno con menos de 5 días de comida guardada. */
-const suffered = (r: SiteRun) => hunger(r) > 0 || r.famineDays > 0 || r.minWinterFood < 5 * Math.max(1, r.alive);
 
 describe("el lugar aprieta (2 años, estrategia simple y adaptada)", () => {
   for (const name of SITES)
@@ -47,8 +44,9 @@ describe("el lugar aprieta (2 años, estrategia simple y adaptada)", () => {
       // La simple sufre justo donde la tarjeta avisa (agua escasa o frío largo), y solo allí. Fase 6f (decisión "Huertos
       // vivos: el lugar aprieta en manos y piedra"): el bancal seco se riega a mano (75 %, con agua viva a 24 casillas)
       // y la estrategia normal mira la despensa, así que donde avisa la tarjeta la simple puede no llegar al hambre;
-      // aprieta igual si pasa el invierno con la mitad o menos de lo que guarda la adaptada.
-      if (hard) expect(suffered(simple) || simple.minWinterFood * 2 <= adapted.minWinterFood, `la simple sufre en ${name}`).toBe(true);
+      // aprieta igual si pasa el invierno con la mitad o menos de lo que guarda la adaptada, o si alguien muere de sed
+      // (`squeezed`, la misma regla de mapa-local.slow.test.ts).
+      if (hard) expect(squeezed(simple, adapted), `la simple sufre en ${name}`).toBe(true);
       else expect(suffered(simple), `la simple vive holgada en ${name}`).toBe(false);
       // Techo: nunca más de un año de comida por enano.
       for (const r of [simple, adapted]) expect(r.food).toBeLessThanOrEqual(365 * Math.max(1, r.alive));
