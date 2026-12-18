@@ -114,3 +114,22 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
 - **Balance de supervivencia:** la prueba de 10 años mostró que la colonia moría de hambre en unos 10 minutos porque la superficie no tenía comida.
   - Hasta que llegue la recolección de la fase 3: un 4% de la superficie son plantas comestibles (se cosechan como los hongos) y se empieza con 10 piedras para los primeros huertos.
   - En la prueba, con 2 huertos, la colonia sobrevive 10 años.
+
+## 2026-12-18 · Rendimiento medido en el teléfono de David: escala confirmada
+
+- **Teléfono:** Android 10, 8 núcleos, 8 GB de RAM, Chrome 159. Resultado de `bench.html` con 8 sistemas registrados.
+- **Meta 500 N0 + 10 000 N1:** ✅ media de 0,58 ms por tick, p95 de 2,80 ms, máximo de 3,70 ms. El presupuesto es de 6 ms.
+- **Simulación completa:**
+  - 100 N0: media 0,07 ms.
+  - 250 N0: 0,16 ms.
+  - 500 N0: 0,47 ms, con p95 de 3,4 ms y un pico de 11,6 ms.
+  - 1000 N0: 0,42 ms.
+- **N1 solo:** 10 000 en 0,16 ms, 50 000 en 0,26 ms y 100 000 en 0,38 ms.
+- **Dibujo:** 60 fps con 10 000 puntos en movimiento (2,4 ms de dibujo por cuadro).
+- **Decisión:** se confirman la PWA en TypeScript y las metas de escala. Hay margen de unas 10 veces sobre el presupuesto medio.
+- **Advertencias:**
+  - La prueba mide solo 200 ticks al inicio, con la versión de la fase 1. Que 1000 N0 cueste menos que 500 indica que no todos alcanzan a tener trabajo en ese tramo.
+  - Los sistemas de personas de la fase 2 sumarán costo. Hay que repetir la prueba al cerrar cada fase.
+- **El pico de 11,6 ms:** lo más probable es el recálculo completo de la conectividad del mapa al excavar (0,86 ms en el servidor, varias veces más en el teléfono), sumado a una ráfaga de búsquedas de trabajo en el mismo tick.
+  - Es un tick aislado, por debajo de lo que se notaría con la simulación en el worker a 10 Hz.
+  - **Acción:** pasar la conectividad a recálculo por trozos de 16×16, lo que ya figura como pendiente del módulo de caminos. También limitar las búsquedas por tick según el tiempo transcurrido, no solo por cantidad. Se hace al cerrar la fase 2.
