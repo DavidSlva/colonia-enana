@@ -363,6 +363,72 @@ export class Renderer {
   }
 
   /**
+   * Fase 6d (sucesos raros): la señal antes del daño, en su casilla. Un anillo violeta que late (lo mismo para todas,
+   * para que se aprenda a buscarlo) y el dibujo de lo que se ve: el aire dulce que sube de la veta (ondas verdes), alguien
+   * perdido (una antorcha), grietas en el huerto, manchas negras en lo guardado y la carne con manchas verdes.
+   */
+  private drawRarezas(tx0: number, ty0: number, tx1: number, ty1: number, ov: Overlay): void {
+    const { ctx, snap: s } = this;
+    const rz = s?.rarezas;
+    if (!rz || !rz.length) return;
+    const ts = this.ts, ox = this.ox, oy = this.oy;
+    for (let k = 0; k + 2 < rz.length; k += 3) {
+      const x = rz[k], y = rz[k + 1], marca = rz[k + 2];
+      if (x < tx0 - 1 || x > tx1 || y < ty0 - 1 || y > ty1) continue;
+      const px = ox + x * ts, py = oy + y * ts, cx = px + ts / 2, cy = py + ts / 2;
+      const a = 0.45 + 0.3 * Math.sin(ov.time / 300);
+      ctx.save();
+      ctx.strokeStyle = `rgba(190, 160, 255, ${a.toFixed(2)})`;
+      ctx.lineWidth = Math.max(2, ts / 7);
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(6, ts * (0.85 + 0.1 * Math.sin(ov.time / 300))), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = Math.max(1, ts / 12);
+      if (marca === 1) {
+        // Aire dulce: tres ondas verdes que suben.
+        ctx.strokeStyle = "#9be07a";
+        const rise = ((ov.time / 40) % ts) * 0.3;
+        for (let j = 0; j < 3; j++) {
+          const bx = px + ts * (0.25 + j * 0.25), by = py + ts * 0.8 - rise;
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.quadraticCurveTo(bx - ts * 0.1, by - ts * 0.2, bx, by - ts * 0.4);
+          ctx.quadraticCurveTo(bx + ts * 0.1, by - ts * 0.55, bx, by - ts * 0.65);
+          ctx.stroke();
+        }
+      } else if (marca === 2) {
+        // Alguien perdido: una antorcha clavada con su llama.
+        ctx.fillStyle = "#6e4a2a";
+        ctx.fillRect(cx - ts * 0.05, cy - ts * 0.05, ts * 0.1, ts * 0.4);
+        ctx.fillStyle = Math.sin(ov.time / 90) > 0 ? "#ffb347" : "#ffd27a";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - ts * 0.15, ts * 0.12, ts * 0.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (marca === 3) {
+        // Grietas: zigzag oscuro sobre el huerto.
+        ctx.strokeStyle = "#2a1a10";
+        ctx.lineWidth = Math.max(1, ts / 10);
+        ctx.beginPath();
+        ctx.moveTo(px + ts * 0.15, py + ts * 0.3);
+        ctx.lineTo(px + ts * 0.4, py + ts * 0.5);
+        ctx.lineTo(px + ts * 0.3, py + ts * 0.7);
+        ctx.lineTo(px + ts * 0.65, py + ts * 0.55);
+        ctx.lineTo(px + ts * 0.85, py + ts * 0.8);
+        ctx.stroke();
+      } else {
+        // Moho o carne mala: un bulto con manchas (negras o verdes).
+        ctx.fillStyle = marca === 5 ? "#b0574a" : "#c9a55a";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + ts * 0.1, ts * 0.3, ts * 0.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = marca === 5 ? "#6fbf5a" : "#1a1410";
+        for (const [dx, dy] of [[-0.12, 0.05], [0.08, 0.12], [0.15, 0.0]] as const) ctx.fillRect(cx + dx * ts, cy + dy * ts, Math.max(1, ts * 0.08), Math.max(1, ts * 0.08));
+      }
+      ctx.restore();
+    }
+  }
+
+  /**
    * Fase 6e (systems/vista.ts): la tabla de muescas (tabla de madera apoyada, con las muescas en grupos de cinco, una
    * por día contado: hasta 2 grupos a la vista) y el brillo de un día sobre lo que se usó por primera vez.
    */
@@ -719,6 +785,7 @@ export class Renderer {
     if (!far) this.drawObras(tx0, ty0, tx1, ty1);
     // Fase 6e: la tabla de muescas y el brillo de la primera vez.
     if (!far) this.drawVista(tx0, ty0, tx1, ty1, ov);
+    this.drawRarezas(tx0, ty0, tx1, ty1, ov);
 
     // Recolección automática (sin marca del jugador): un punto discreto en la esquina de la casilla.
     const fo = s.forage;

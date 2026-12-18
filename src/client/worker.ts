@@ -28,13 +28,14 @@ import {
   newWorldChoice, generateWorld, evaluateSite, siteAt, canSettle, worldOf, worldViewOf, evaluateCellOf, type World, type WorldView,
 } from "../core/world";
 import { surnameOf } from "../core/people/life";
-import { MATERIAL_DEFS } from "../core/materials";
+import { MATERIAL_DEFS, Mat } from "../core/materials";
 import { climateOf, pctOfPermille } from "../core/systems/clima";
 import { spoilageOf } from "../core/systems/lugar";
 import { FARM_WATER_RADIUS, FARM_YIELD, FARM_PERIOD, FUNGUS_FOOD, FUNGUS_FOOD_FROZEN, FUEL_PER_DIG } from "../core/systems/tuning";
 import { wetNear, farmTilePct } from "../core/systems/farms";
 import { aguaOf } from "../core/systems/agua";
 import { obrasOf } from "../core/systems/obras";
+import { rarezasOf } from "../core/events/rarezas";
 import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
 import { TILE_INFO } from "../core/map";
@@ -247,6 +248,9 @@ function snapshot(): void {
     hearths: hearthsAt(z),
   };
   // Fase 6e: objetos que muestran un saber (la tabla de muescas) y el momento de primera vez, si cambió.
+  // Fase 6d: las señales de los sucesos raros del nivel visible (marca en el mapa antes del daño).
+  const rz = rarezasOf(sim)?.marcas(z);
+  if (rz) snap.rarezas = rz;
   const vi = vistaOf(sim);
   if (vi) {
     snap.vista = vi.nivel(z);
@@ -298,6 +302,7 @@ function snapshot(): void {
     snap.fauna!.buffer, snap.hearths!.buffer, ...(snap.obras ? [snap.obras.buffer] : []), ...(snap.noObras ? [snap.noObras.buffer] : []), ...(snap.mats ? [snap.mats.buffer] : []), ...(snap.farmWater ? [snap.farmWater.buffer] : []),
     ...(snap.waterState ? [snap.waterState.buffer] : []),
     ...(snap.vista ? [snap.vista.buffer] : []),
+    ...(snap.rarezas ? [snap.rarezas.buffer] : []),
   ]);
   dirty = false;
   lastSnap = performance.now();
@@ -700,6 +705,29 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       for (let n = 0; n < 3 * day && (sim.tick % day !== target % day || n < 1); n++) sim.step();
       dirty = true;
       lastSnap = 0;
+      break;
+    }
+    case "demo_rareza": {
+      // Solo con `?demo=rarezas` (main.ts): no es parte del juego.
+      const rz = sim && rarezasOf(sim);
+      if (!sim || !rz) break;
+      const mat = msg.caso === "gas" ? Mat.Hulla : msg.caso === "iman" ? Mat.Hierro : -1;
+      if (mat >= 0 && sim.agents.count) {
+        const m = sim.map, p0 = sim.agents.pos[0];
+        const i = m.idx(m.xOf(p0) + 2, m.yOf(p0), 1);
+        m.setTile(i, Tile.Open);
+        m.mats[i] = mat;
+        sim.mined[mat] += 12;
+        const ev = eventsOf(sim);
+        if (ev) ev.state.maxDepth = Math.max(ev.state.maxDepth, 1);
+      }
+      const id = msg.caso === "gas" ? "gas_veta" : msg.caso === "iman" ? "piedra_iman" : msg.caso;
+      try {
+        rz.forzar(id);
+      } catch {
+        /* id desconocido */
+      }
+      afterCommand();
       break;
     }
     case "demo_obras": {

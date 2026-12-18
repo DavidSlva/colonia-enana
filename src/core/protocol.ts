@@ -45,6 +45,11 @@ export type ToSim =
   | { type: "demo_vista"; night: boolean }
   /** Fase 6a, `?demo=obras`: "fantasma" (todos piden lugar ya), "tallado" (alguien pide su rincón) o "dia" (avanza un día). */
   | { type: "demo_obras"; caso: string }
+  /**
+   * Fase 6d, `?demo=rarezas`: fuerza un suceso raro para revisar la pantalla. "gas" y "iman" cavan antes una casilla
+   * de hulla o de hierro en el nivel 1 junto a la colonia (su causa); cualquier otro id se fuerza si su causa ya está.
+   */
+  | { type: "demo_rareza"; caso: string }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   | { type: "pause"; paused: boolean }
@@ -488,6 +493,11 @@ export interface Snapshot {
    * Tipo 1 = tabla de muescas (n = muescas marcadas).
    */
   vista?: Int16Array;
+  /**
+   * Fase 6d (sucesos raros, src/core/events/rarezas): señales en curso del nivel visible, de a tres: x, y, marca
+   * (MarcaRara de src/content/rarezas.ts: 1 gas, 2 alguien perdido, 3 grietas, 4 moho, 5 carne). Viajan en cada foto.
+   */
+  rarezas?: Int16Array;
   /** Fase 6e: el último momento de primera vez (solo viene cuando cambia; la pantalla muestra la tira una vez). */
   momento?: MomentoMsg;
   /**

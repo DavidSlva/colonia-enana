@@ -256,6 +256,15 @@ button.colonist.dead { opacity: .5; }
 .card-why { margin: 2px 0 6px; }
 .card-cause { background: #2e271f; border-left: 4px solid #e8b04a; border-radius: 8px; padding: 8px 12px; font-size: 15px; line-height: 1.4; margin-bottom: 8px; }
 .card-cause[hidden] { display: none; }
+/* Fase 6d: sucesos raros (marco propio, rareza en palabras y sello de suerte). */
+[data-rareza] { border: 2px solid #b7a3e0 !important; box-shadow: 0 0 0 3px #2b2440 inset; }
+[data-rareza="senal"] { border-style: dashed !important; }
+.rz-band { margin: 6px 0 4px; font-size: 13px; letter-spacing: 0.04em; color: #cdb9f5; font-weight: bold; }
+.rz-line { font-size: 14px; color: #d8cfe8; margin: 4px 0 6px; line-height: 1.35; }
+.rz-sello { color: #f0d27a; }
+[data-rareza="mala"] .rz-sello { color: #f09a7a; }
+.rz-why { margin: 0 0 8px; padding-left: 26px; }
+.rz-why li { margin: 2px 0; }
 
 body.sheet-open #log { display: none; }
 

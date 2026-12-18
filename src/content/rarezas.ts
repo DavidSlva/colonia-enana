@@ -12,7 +12,7 @@
  *  - Lo que hace daño (`danio`) llega siempre después de una SEÑAL de al menos un día, que se ve en el mapa y en una
  *    carta con su decisión (cimiento 16). La primera opción de la señal es la prudente (la que se elige sola).
  *  - Firma = detonante × desenlace. Una firma no se repite en la partida salvo los peligros físicos (`peligro`), que
- *    citan al anterior. Entre desenlaces posibles gana el más específico (el que cumple más condiciones).
+ *    citan al anterior. Entre desenlaces posibles sale uno al azar, y el que cumple más condiciones pesa más.
  *  - Los ids se guardan en las partidas y en la crónica: no se renombran.
  *  - Textos y nombres propios (cimiento 3). Límites: título 32, texto 230, cláusula 120, opción 40, crónica 100.
  */
@@ -123,6 +123,8 @@ export interface Senal {
   texto: string;
   /** Lo que se ve en el mapa durante la señal. */
   marca: MarcaRara;
+  /** Lo que pasa al empezar la señal (sin daño: alguien se pierde, deja de trabajar…). */
+  alEmpezar?: EfectoRaro[];
   /** La primera es la prudente (la que se elige sola si nadie responde). La última, "no hacer nada". */
   opciones: [OpcionRara, OpcionRara];
 }
@@ -138,7 +140,7 @@ export const enum MarcaRara {
 
 export interface Desenlace {
   id: string;
-  /** Condiciones extra (las cuenta "el más específico"); cada una es una cláusula más del "¿Por qué?". */
+  /** Condiciones extra (cada una suma peso al elegir el desenlace); cada una es una cláusula más del "¿Por qué?". */
   requiere?: Clausula[];
   gravedad: Gravedad;
   /** Hace daño (herida, enfermedad, pérdida): exige señal antes. */
@@ -198,6 +200,8 @@ export const PRESUPUESTO = {
   tope: 120,
   /** Días mínimos entre dos sucesos raros cualesquiera. */
   entreSucesos: 12,
+  /** Años en que el mismo detonante no vuelve (salvo los peligros físicos): una generación. La novedad manda. */
+  aniosPorDetonante: 30,
   /** Años en que nadie protagoniza otro suceso raro (salvo por cadena). */
   aniosPorPersona: 10,
   /** Un prodigio como mucho por década. */
@@ -419,6 +423,7 @@ export const RAREZAS: readonly Detonante[] = [
       titulo: "{a.nombre} no volvió",
       texto: "{a.nombre} no volvió a dormir. Lo vieron bajar a la caverna con una antorcha. Si nadie lo busca, puede pasar días de frío allá abajo.",
       marca: MarcaRara.Perdido,
+      alEmpezar: [{ tipo: "rz_llevar", a: "a", dias: 3, motivo: "Perdido en la caverna" }],
       opciones: [
         {
           texto: "Salir a buscarlo",
@@ -568,8 +573,8 @@ export const RAREZAS: readonly Detonante[] = [
     familia: "hallazgo",
     grado: "poco_comun",
     eras: [1, 2],
-    tasa: 60,
-    exp: { m: "hierro", base: 4 },
+    tasa: 20,
+    exp: { m: "hierro", base: 10 },
     causas: [{ si: { minado: "hierro", min: 2 }, t: "Se cavaron {v} casillas de mena de hierro." }],
     lugar: "veta_hierro",
     lugarTexto: "Salió de la veta de hierro del nivel {nivel}.",
@@ -625,7 +630,7 @@ export const RAREZAS: readonly Detonante[] = [
     grado: "raro",
     eras: [1, 2],
     tasa: 40,
-    exp: { m: "ambar", base: 2 },
+    exp: { m: "ambar", base: 6 },
     causas: [{ si: { minado: "ambar", min: 1 }, t: "Se sacaron {v} casillas de ámbar, la piedra de miel." }],
     lugar: "veta_ambar",
     lugarTexto: "Salió de la veta de ámbar del nivel {nivel}.",
@@ -801,8 +806,8 @@ export const RAREZAS: readonly Detonante[] = [
     familia: "natural",
     grado: "poco_comun",
     eras: [1, 2],
-    tasa: 50,
-    exp: { m: "sala", base: 40 },
+    tasa: 3,
+    exp: { m: "sala", base: 200 },
     causas: [{ si: { c: { m: "sala_mayor", op: ">=", v: 30 } }, t: "La sala grande tiene {v} casillas abiertas: la roca devuelve la voz." }],
     lugar: "sala",
     lugarTexto: "Pasó en la sala grande del nivel {nivel}.",

@@ -2510,6 +2510,10 @@ if (new URLSearchParams(location.search).get("demo") === "vista")
 if (new URLSearchParams(location.search).get("demo") === "obras")
   (window as unknown as { demoObras: (caso: string) => void }).demoObras = (caso) => send({ type: "demo_obras", caso });
 
+// Fase 6d: `?demo=rarezas` deja en la consola demoRareza(caso) ("gas", "iman" o el id de un detonante).
+if (new URLSearchParams(location.search).get("demo") === "rarezas")
+  (window as unknown as { demoRareza: (caso: string) => void }).demoRareza = (caso) => send({ type: "demo_rareza", caso });
+
 // --- Fase 5: saber, medidores y era (src/client/saber-ui.ts, eras-ui.ts; decisión "Interfaz de la fase 5") ---
 /** `?demo=saber`: datos de ejemplo (saber-fixtures.ts) para revisar la pantalla sin jugar; en la consola, demoEra(fase, {near, low, era}). */
 const DEMO = new URLSearchParams(location.search).get("demo") === "saber";
