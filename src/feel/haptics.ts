@@ -63,6 +63,9 @@ export class Haptics {
     if (now - this.last < this.minGapMs) return false;
     this.last = now;
     if (Haptics.canVibrate()) {
+      // Antes del primer toque el navegador bloquea la vibración (y lo anota como error en la consola).
+      const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+      if (ua && !ua.hasBeenActive) return false;
       try {
         return navigator.vibrate(HAPTIC_PATTERNS[id]);
       } catch {

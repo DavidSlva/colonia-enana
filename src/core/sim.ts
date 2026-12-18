@@ -3,6 +3,26 @@ import { Agents, Tier } from "./agents";
 import { Rng } from "./rng";
 import { generateMap } from "./worldgen";
 import type { PeopleAPI, EventCard } from "./people/api";
+import { TICKS_PER_DAY } from "./calendar";
+
+/**
+ * Hechos puntuales para la pantalla (sonido, vibración, efectos). Se anotan donde ocurren, salen del
+ * estado (nunca del azar) y no cambian la simulación: no se guardan ni entran en la huella de estado.
+ * El worker los vacía con cada foto; si nadie los lee, se guardan solo los últimos MAX_EVENTS.
+ */
+export type SimEvent =
+  /** Casilla sólida excavada: `pos` es el índice 3D y `tile` lo que había (Tile.Ore = mineral). */
+  | { type: "dig"; pos: number; tile: number }
+  /** Subida a un nivel con título (5, 10, 15, 20). `skill` es el índice en SKILLS. */
+  | { type: "levelup"; person: number; skill: number; level: number }
+  | { type: "crisis"; person: number; label: string }
+  | { type: "crisis.end"; person: number }
+  | { type: "death"; agent: number; cause: string };
+
+export const MAX_EVENTS = 256;
+/** Una carta con opciones sin responder se resuelve sola (con la primera opción, la prudente) tras 2 días. */
+export const CARD_TIMEOUT = 2 * TICKS_PER_DAY;
+const CARD_CHECK_EVERY = 20;
 
 /** Un sistema se ejecuta cada `period` ticks, desfasado por `offset` (para escalonar la carga). */
 export interface System {
@@ -24,7 +44,9 @@ export type Command =
   | { type: "draft"; agent: number; on: boolean }
   | { type: "move"; agent: number; pos: number }
   /** Respuesta a una carta de evento. */
-  | { type: "choose"; card: number; option: number };
+  | { type: "choose"; card: number; option: number }
+  /** Descartar un encargo a la vista (uno por día; sale otro). Ver src/core/events/goals.ts. */
+  | { type: "discard_goal"; goal: string };
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;
@@ -76,7 +98,10 @@ export class Sim {
   readonly saveHooks = new Map<string, () => ArrayBuffer>();
   /** Cartas de evento pendientes de respuesta del jugador. */
   cards: EventCard[] = [];
-  private nextCardId = 1;
+  /** Hechos para la pantalla desde la última foto (ver SimEvent). */
+  events: SimEvent[] = [];
+  /** Id de la próxima carta (se guarda con la partida para no repetir ids). */
+  nextCardId = 1;
   private handlers = new Map<Command["type"], CommandHandler[]>();
   private systems: System[] = [];
 
@@ -144,6 +169,12 @@ export class Sim {
     return id;
   }
 
+  /** Anota un hecho para la pantalla (no afecta la simulación). */
+  emit(e: SimEvent): void {
+    this.events.push(e);
+    if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
+  }
+
   addSystem(s: System): void {
     this.systems.push(s);
   }
@@ -156,6 +187,19 @@ export class Sim {
   step(): void {
     this.tick++;
     for (const s of this.systems) if ((this.tick + s.offset) % s.period === 0) s.run(this);
+    if (this.cards.length && this.tick % CARD_CHECK_EVERY === 0) this.expireCards();
+  }
+
+  /**
+   * Cartas con opciones sin responder tras CARD_TIMEOUT: se aplica la primera opción y se anota en el registro.
+   * No pasa por el registro de órdenes: al repetir la partida se vuelve a resolver igual, en el mismo tick.
+   */
+  private expireCards(): void {
+    for (const c of this.cards.slice()) {
+      if (c.options.length === 0 || this.tick - c.tick < CARD_TIMEOUT) continue;
+      this.say(`Sin respuesta a «${c.title}»: se eligió «${c.options[0]}».`);
+      this.resolve({ type: "choose", card: c.id, option: 0 });
+    }
   }
 
   /** Número de sistemas registrados (lo usa la página de rendimiento). */
@@ -168,6 +212,11 @@ export class Sim {
   /** Aplica y registra una orden del jugador. Se llama siempre entre ticks. */
   apply(cmd: Command): void {
     this.commandLog.push({ tick: this.tick, cmd });
+    this.resolve(cmd);
+  }
+
+  /** Ejecuta una orden sin registrarla (la usan apply y las cartas que se resuelven solas). */
+  private resolve(cmd: Command): void {
     if (cmd.type === "designate") this.designate(cmd.x0, cmd.y0, cmd.x1, cmd.y1, cmd.z, cmd.mark);
     else if (cmd.type === "farm") {
       let planted = 0;
@@ -180,7 +229,7 @@ export class Sim {
     if (cmd.type === "choose") this.cards = this.cards.filter((c) => c.id !== cmd.card);
   }
 
-  /** Marca (o desmarca con Mark.None) un rectángulo en el nivel z. */
+  /** Marca (o desmarca con Mark.None) un rectángulo en el nivel z. Excavar conserva las escaleras marcadas. */
   designate(x0: number, y0: number, x1: number, y1: number, z: number, mark: Mark): void {
     const m = this.map;
     for (let y = Math.max(0, Math.min(y0, y1)); y <= Math.min(m.h - 1, Math.max(y0, y1)); y++)
@@ -188,7 +237,8 @@ export class Sim {
         const i = m.idx(x, y, z);
         if (mark === Mark.None) m.marks[i] = Mark.None;
         else if (mark === Mark.Stair && (m.tiles[i] === Tile.Open || TILE_INFO[m.tiles[i]].digTime > 0)) m.marks[i] = Mark.Stair;
-        else if (TILE_INFO[m.tiles[i]].digTime > 0) m.marks[i] = mark;
+        // Excavar no pisa una escalera marcada: la escalera ya incluye excavar (REV2-04).
+        else if (TILE_INFO[m.tiles[i]].digTime > 0 && !(mark === Mark.Dig && m.marks[i] === Mark.Stair)) m.marks[i] = mark;
       }
   }
 

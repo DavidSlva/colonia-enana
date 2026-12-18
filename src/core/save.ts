@@ -6,7 +6,8 @@
  *   f64 piedra · f64 mineral · f64 comida
  *   u8[w*h*d] casillas · u8[w*h*d] marcas
  *   u32 count · u32 alive · por colono: u8 tier, u8 actividad, i32 pos, u8 hambre, u8 cansancio, u16 progreso, i32 nombre
- *   u32 bytes + JSON UTF-8 { names, log, rngs: [nombre, [4 × u32]][], commandLog, blobs: { módulo: base64 } }
+ *   u32 bytes + JSON UTF-8 { names, log, rngs: [nombre, [4 × u32]][], commandLog, cards, nextCardId, blobs: { módulo: base64 } }
+ *   (v3: cartas pendientes y el contador de ids de carta; bloque "eventos" del director y los encargos)
  *   (estado exacto de cada flujo de azar, registro de órdenes y bloques de módulos de sim.saveHooks)
  *
  * Los trabajos (`job`) no se guardan: son índices en tablas internas de los sistemas, que se
@@ -17,7 +18,7 @@
 import { Sim } from "./sim";
 import { Activity, Agents, Tier } from "./agents";
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 const MAGIC = 0x414e4543; // "CENA" en little-endian
 
 export interface SaveHeader {
@@ -38,7 +39,7 @@ export function saveSim(sim: Sim): ArrayBuffer {
   const blobs: Record<string, string> = {};
   for (const [k, f] of sim.saveHooks) blobs[k] = toBase64(f());
   const json = new TextEncoder().encode(
-    JSON.stringify({ names: sim.names, log: sim.log, rngs: [...sim.rngs].map(([k, r]) => [k, r.getState()]), commandLog: sim.commandLog, blobs })
+    JSON.stringify({ names: sim.names, log: sim.log, rngs: [...sim.rngs].map(([k, r]) => [k, r.getState()]), commandLog: sim.commandLog, cards: sim.cards, nextCardId: sim.nextCardId, blobs })
   );
   const total = HEADER_BYTES + m.size * 2 + 8 + a.count * AGENT_BYTES + 4 + json.length;
   const buf = new ArrayBuffer(total);
@@ -142,11 +143,13 @@ export function loadSim(buf: ArrayBuffer): Sim {
   agents.alive = alive;
   const jlen = dv.getUint32(o, true);
   o += 4;
-  const { names, log, rngs, commandLog, blobs } = JSON.parse(new TextDecoder().decode(u8.subarray(o, o + jlen))) as {
+  const { names, log, rngs, commandLog, cards, nextCardId, blobs } = JSON.parse(new TextDecoder().decode(u8.subarray(o, o + jlen))) as {
     names: string[];
     log: string[];
     rngs: [string, number[]][];
     commandLog?: Sim["commandLog"];
+    cards?: Sim["cards"];
+    nextCardId?: number;
     blobs?: Record<string, string>;
   };
 
@@ -166,6 +169,8 @@ export function loadSim(buf: ArrayBuffer): Sim {
     stock: { stone, ore, food },
   });
   sim.commandLog = commandLog ?? [];
+  sim.cards = cards ?? [];
+  sim.nextCardId = Math.max(nextCardId ?? 1, ...sim.cards.map((c) => c.id + 1));
   sim.restoreBlobs = {};
   for (const [k, v] of Object.entries(blobs ?? {})) sim.restoreBlobs[k] = fromBase64(v);
   return sim;

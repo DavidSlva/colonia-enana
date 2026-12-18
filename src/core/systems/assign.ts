@@ -2,7 +2,9 @@
  * Asignación de trabajos (cada ASSIGN_PERIOD ticks, round-robin sobre los colonos N0 ociosos).
  *
  * Por pasada se examinan como máximo ASSIGN_SCAN colonos y se hacen como máximo ASSIGN_SEARCHES
- * búsquedas `nearest` acotadas a ASSIGN_MAX_NODES nodos. La meta de la búsqueda es una casilla
+ * búsquedas `nearest` acotadas a ASSIGN_MAX_NODES nodos, sin pasar de ASSIGN_NODE_BUDGET nodos
+ * expandidos en total; al agotar el presupuesto la pasada se corta y la siguiente retoma desde el
+ * mismo colono. La meta de la búsqueda es una casilla
  * caminable desde la que se puede trabajar un trabajo libre (vecino en el mismo nivel, o la escalera
  * justo encima/debajo para trabajos de escalera).
  *
@@ -25,13 +27,14 @@ import type { Sim } from "../sim";
 import type { PathFinder } from "../path";
 import type { Rng } from "../rng";
 import type { SystemsState } from "./state";
-import { NUM_SKILLS } from "./worktypes";
+import { NUM_SKILLS, JOB_BURY, SKILL_AGRICULTURA } from "./worktypes";
 import { refreshSpeed } from "./control";
 import {
   ASSIGN_SCAN,
   ASSIGN_SEARCHES,
   ASSIGN_MAX_NODES,
   ASSIGN_PROBES,
+  ASSIGN_NODE_BUDGET,
   AGENT_BACKOFF_TICKS,
   WANDER_PERCENT,
 } from "./tuning";
@@ -44,6 +47,8 @@ export class Assigner {
   /** Trabajo encontrado por la última llamada a `goal` que devolvió true. */
   private found = -1;
   private probeCursor = 0;
+  /** Nodos expandidos por el último sondeo (camino completo). */
+  private probeSpent = 0;
   private readonly one = new Int32Array(1);
   /** Oficios aceptados por la búsqueda en curso (1 = sí). */
   private readonly mask = new Uint8Array(NUM_SKILLS);
@@ -72,6 +77,9 @@ export class Assigner {
     this.goal = (i: number): boolean => {
       const x = i % W;
       const y = ((i - x) / W) % H;
+      // Entierro: se trabaja también parado sobre el cadáver.
+      const own = jobs.jobAt[i];
+      if (own >= 0 && jobs.kind[own] === JOB_BURY && check(i, false)) return true;
       if (x > 0 && check(i - 1, false)) return true;
       if (x < W - 1 && check(i + 1, false)) return true;
       if (y > 0 && check(i - W, false)) return true;
@@ -102,6 +110,7 @@ export class Assigner {
     const W = m.w;
     const plane = W * m.h;
     const t = this.st.jobs.target[id];
+    if (this.st.jobs.kind[id] === JOB_BURY) return m.walkable(t) ? t : -1;
     const x = t % W;
     const y = ((t - x) / W) % m.h;
     if (x > 0 && m.walkable(t - 1)) return t - 1;
@@ -122,6 +131,7 @@ export class Assigner {
     const prio = this.st.extra.prio;
     const row = a * NUM_SKILLS;
     const n = jobs.high;
+    this.probeSpent = 0;
     if (n === 0) return false;
     for (let k = 0; k < PROBE_SCAN && k < n; k++) {
       const id = this.probeCursor;
@@ -136,6 +146,7 @@ export class Assigner {
       // Un solo sondeo caro por llamada.
       if (this.pf.reachable(from, acc)) {
         const p = acc === from ? new Int32Array(0) : this.pf.path(from, acc);
+        if (acc !== from) this.probeSpent = this.pf.stats.lastExpanded;
         if (p) {
           this.claim(a, id, p, acc);
           return true;
@@ -175,8 +186,11 @@ export class Assigner {
     const open = this.st.jobs.openBySkill;
     const row = a * NUM_SKILLS;
     let any = false;
+    // Comida casi agotada (forage.ts): recolectar vale como prioridad 1 para quien tenga agricultura activada.
+    const urgent = this.st.forageUrgent;
     for (let s = 0; s < NUM_SKILLS; s++) {
-      const p = prio[row + s];
+      let p = prio[row + s];
+      if (urgent && s === SKILL_AGRICULTURA && p > 0) p = 1;
       const ok = open[s] > 0 && (level === 0 ? p > 0 : p === level);
       this.mask[s] = ok ? 1 : 0;
       if (ok) any = true;
@@ -195,6 +209,9 @@ export class Assigner {
     this.tick = sim.tick;
     let searches = 0;
     let probes = 0;
+    // Presupuesto de nodos expandidos por pasada: al agotarse, la pasada termina y la siguiente
+    // retoma desde este mismo colono (todo se cuenta en nodos: determinista).
+    let spent = 0;
     const scan = Math.min(n, ASSIGN_SCAN);
     for (let k = 0; k < scan; k++) {
       const a = this.st.assignCursor % n;
@@ -202,33 +219,43 @@ export class Assigner {
       if (ag.tier[a] !== Tier.Detailed || ag.activity[a] !== Activity.Idle) continue;
       if (ag.job[a] >= 0 || ex.hasPath(a)) continue;
       if (ex.drafted[a] === 1) continue; // reclutado: ni trabaja ni deambula
-      if (people && people.inBreak(ag.nameId[a])) continue;
+      if (people && (people.inBreak(ag.nameId[a]) || people.resting?.(ag.nameId[a]))) continue;
       // Espera tras fallar; si el tablero cambió desde el fallo, solo la espera base.
       if (ex.nextSearch[a] > this.tick && (ex.failGen[a] === jobs.gen || this.tick < ex.failTick[a] + AGENT_BACKOFF_TICKS))
         continue;
       if (jobs.open > 0 && this.setMask(a, 0)) {
-        if (searches >= ASSIGN_SEARCHES) continue; // sin presupuesto: espera a la próxima pasada
+        if (searches >= ASSIGN_SEARCHES || spent >= ASSIGN_NODE_BUDGET) {
+          this.st.assignCursor = a; // sin presupuesto: la próxima pasada empieza por este colono
+          break;
+        }
         let done = false;
         let starved = false;
         const pos = ag.pos[a];
         for (let level = 1; level <= 4 && !done; level++) {
           if (!this.setMask(a, level)) continue;
-          if (searches >= ASSIGN_SEARCHES) {
+          if (searches >= ASSIGN_SEARCHES || spent >= ASSIGN_NODE_BUDGET) {
             starved = true;
             break;
           }
           searches++;
           this.found = -1;
           const p = this.pf.nearest(pos, this.goal, ASSIGN_MAX_NODES);
+          spent += this.pf.stats.lastExpanded;
           if (p && this.found >= 0) {
             this.claim(a, this.found, p, p.length ? p[p.length - 1] : pos);
             done = true;
           }
         }
-        if (done || starved) continue;
+        if (done) continue;
+        if (starved) {
+          this.st.assignCursor = a;
+          break;
+        }
         if (probes < ASSIGN_PROBES) {
           probes++;
-          if (this.probe(a)) continue;
+          const ok = this.probe(a);
+          spent += this.probeSpent;
+          if (ok) continue;
         }
         const f = Math.min(ex.searchFails[a], 3);
         ex.nextSearch[a] = this.tick + AGENT_BACKOFF_TICKS * (1 << f);

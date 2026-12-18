@@ -1,0 +1,195 @@
+/**
+ * Aplicación de efectos (EXP-10). Los cambios de mapa están en mapfx.ts.
+ *
+ * Reglas propias del motor:
+ *  - Pérdidas de recursos × multPerdidas de la dureza; las reservas nunca quedan negativas.
+ *  - "animo": pensamiento con etiqueta propia (lo suma People.moodHook); el mismo texto se refresca.
+ *  - "relacion": cambia la opinión de a sobre b por completo y la de b sobre a a la mitad.
+ *  - "herida": leve = −4 de ánimo 2 días; grave = −10 de ánimo y sin trabajar 4 días. Dentro de la
+ *    red de seguridad una herida grave se vuelve leve. Ninguna herida mata todavía (EXP-17).
+ *  - "pausa": deja de tomar trabajos esos días (People.restHook); suelta el trabajo en curso.
+ *  - "encadenar": la probabilidad se tira al programar; la cadena hereda los actores.
+ */
+import { TICKS_PER_DAY } from "../calendar";
+import type { Rng } from "../rng";
+import type { Efecto, Objetivo } from "../../content/types";
+import { DIRECTOR_PRESETS } from "../../content/director";
+import type { EventsCtx } from "./ctx";
+import { ROLE_INDEX, skillIndex } from "./conditions";
+import { fillText } from "./text";
+import { MAX_DYN_THOUGHTS } from "./state";
+import * as fx from "./mapfx";
+
+export interface EffectRun {
+  actors: number[];
+  vars: Record<string, string>;
+  rng: Rng;
+}
+
+/** Personas a las que apunta un objetivo ("todos", "otros" o un rol). */
+export function targets(ctx: EventsCtx, a: Objetivo, actors: readonly number[]): number[] {
+  if (a === "todos" || a === "otros") {
+    const m = ctx.metrics;
+    const out: number[] = [];
+    for (let k = 0; k < m.rosterN; k++) {
+      const p = m.rosterPerson[k];
+      if (p < 0 || (a === "otros" && actors.includes(p))) continue;
+      out.push(p);
+    }
+    return out;
+  }
+  const p = actors[ROLE_INDEX[a]];
+  return p !== undefined && p >= 0 && ctx.agentOf(p) >= 0 ? [p] : [];
+}
+
+export function addMoodThought(ctx: EventsCtx, p: number, label: string, value: number, ticks: number): void {
+  const st = ctx.st;
+  const now = ctx.tick;
+  let list = st.thoughts.get(p);
+  if (!list) st.thoughts.set(p, (list = []));
+  for (let k = list.length - 1; k >= 0; k--) if (list[k].u <= now) list.splice(k, 1);
+  const same = list.find((t) => t.l === label);
+  if (same) {
+    same.v = value;
+    same.u = now + ticks;
+    return;
+  }
+  if (list.length >= MAX_DYN_THOUGHTS) {
+    let weak = 0;
+    for (let k = 1; k < list.length; k++) if (Math.abs(list[k].v) < Math.abs(list[weak].v)) weak = k;
+    if (Math.abs(list[weak].v) > Math.abs(value)) return;
+    list.splice(weak, 1);
+  }
+  list.push({ l: label, v: value, u: now + ticks });
+}
+
+export function injure(ctx: EventsCtx, p: number, grave: boolean): void {
+  if (grave && ctx.safetyNet) grave = false;
+  const days = grave ? 4 : 2;
+  const until = ctx.tick + days * TICKS_PER_DAY;
+  const cur = ctx.st.injuries.get(p);
+  if (cur && cur.u > ctx.tick && cur.g === 1 && !grave) return; // una leve no tapa una grave
+  ctx.st.injuries.set(p, { g: grave ? 1 : 0, u: Math.max(until, cur && cur.u > ctx.tick ? cur.u : 0) });
+  if (grave) {
+    ctx.st.dayLoss = true;
+    ctx.st.adapt += Math.round(DIRECTOR_PRESETS.adaptacion.porHeridaGrave * 1000);
+  }
+}
+
+function lossMult(ctx: EventsCtx, amount: number): number {
+  return amount < 0 ? Math.round(amount * ctx.dureza.multPerdidas) : amount;
+}
+
+function addStock(ctx: EventsCtx, recurso: "comida" | "piedra" | "mineral", amount: number): void {
+  const s = ctx.sim.stock;
+  const key = recurso === "comida" ? "food" : recurso === "piedra" ? "stone" : "ore";
+  s[key] = Math.max(0, s[key] + amount);
+}
+
+/** Aplica una lista de efectos en orden. */
+export function applyEffects(ctx: EventsCtx, effects: readonly Efecto[] | undefined, run: EffectRun): void {
+  if (!effects) return;
+  for (const e of effects) applyEffect(ctx, e, run);
+}
+
+export function applyEffect(ctx: EventsCtx, e: Efecto, run: EffectRun): void {
+  const sim = ctx.sim;
+  const people = ctx.people;
+  const st = ctx.st;
+  const role = (r: string) => run.actors[ROLE_INDEX[r as "a"]] ?? -1;
+  switch (e.tipo) {
+    case "recurso":
+      addStock(ctx, e.recurso, lossMult(ctx, e.cantidad));
+      break;
+    case "recursoAzar": {
+      const n = lossMult(ctx, e.min + run.rng.int(e.max - e.min + 1));
+      run.vars.cantidad = String(Math.abs(n));
+      addStock(ctx, e.recurso, n);
+      break;
+    }
+    case "animo": {
+      const label = fillText(ctx, e.etiqueta, run.actors, run.vars);
+      for (const p of targets(ctx, e.a, run.actors)) addMoodThought(ctx, p, label, e.valor, Math.round(e.dias * TICKS_PER_DAY));
+      break;
+    }
+    case "pensamiento": {
+      if (!people) break;
+      const other = e.otro ? role(e.otro) : -1;
+      for (const p of targets(ctx, e.a, run.actors)) people.addThought(p, e.id, other >= 0 ? other : undefined);
+      break;
+    }
+    case "experiencia": {
+      const p = role(e.a);
+      if (people && p >= 0) people.addXp(p, skillIndex(e.oficio), e.xp);
+      break;
+    }
+    case "herida": {
+      const p = role(e.a);
+      if (p >= 0) injure(ctx, p, e.gravedad === "grave");
+      break;
+    }
+    case "relacion": {
+      const a = role(e.a);
+      const b = role(e.b);
+      if (people && a >= 0 && b >= 0) {
+        people.adjustOpinion(a, b, e.cambio);
+        people.adjustOpinion(b, a, Math.trunc(e.cambio / 2));
+      }
+      break;
+    }
+    case "pausa": {
+      const p = role(e.a);
+      if (p >= 0) st.rests.set(p, { u: ctx.tick + Math.round(e.dias * TICKS_PER_DAY), m: e.motivo });
+      break;
+    }
+    case "crisis": {
+      const p = role(e.a);
+      if (people && p >= 0) people.forceBreak(p);
+      break;
+    }
+    case "mapa": {
+      const a = role("a");
+      let r: fx.MapFxResult;
+      if (e.cambio === "derrumbe") r = fx.derrumbe(ctx, a, e.radio, run.rng);
+      else if (e.cambio === "inundacion") r = fx.inundacion(ctx, a, e.radio, run.rng);
+      else if (e.cambio === "veta") r = fx.veta(ctx, a, e.radio, run.rng);
+      else if (e.cambio === "hueco") r = fx.hueco(ctx, a, e.radio, run.rng);
+      else r = fx.setas(ctx, e.radio, run.rng);
+      for (const p of r.trapped) if (!run.actors.includes(p)) injure(ctx, p, false);
+      run.vars.cantidad ??= String(r.tiles);
+      break;
+    }
+    case "llegaColono": {
+      const map = sim.map;
+      const spots = sim.freeSpotsNear(map.w >> 1, 1, 0, e.cantidad);
+      for (const pos of spots) {
+        sim.spawn(pos);
+        sim.say(`${sim.names[sim.names.length - 1]} se une a la colonia.`);
+      }
+      ctx.metrics.refresh(true);
+      break;
+    }
+    case "bandera":
+      if (e.valor) st.flags.set(e.nombre, e.dias !== undefined ? ctx.tick + Math.round(e.dias * TICKS_PER_DAY) : -1);
+      else st.flags.delete(e.nombre);
+      break;
+    case "encadenar": {
+      if (e.prob !== undefined && run.rng.int(1000) >= Math.round(e.prob * 1000)) break;
+      const lo = Math.round(e.enDias[0] * TICKS_PER_DAY);
+      const hi = Math.round(e.enDias[1] * TICKS_PER_DAY);
+      st.chains.push({ e: e.evento, t: ctx.tick + lo + (hi > lo ? run.rng.int(hi - lo + 1) : 0), a: run.actors.slice() });
+      break;
+    }
+    case "tension":
+      st.tensionExtra = Math.max(0, st.tensionExtra + e.cambio * 100);
+      break;
+    case "artefacto": {
+      const p = role(e.a);
+      if (p >= 0) st.artifacts.push({ p, t: ctx.tick });
+      break;
+    }
+    case "encargo":
+      ctx.offerGoal(e.id);
+      break;
+  }
+}

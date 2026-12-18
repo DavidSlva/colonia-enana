@@ -81,3 +81,31 @@ d2("guardado de módulos", () => {
     e2(loaded.commandLog.length).toBe(2);
   });
 });
+
+d2("guardado de cartas y carga limpia (AUD2-01, AUD2 #4)", () => {
+  i2("una carta con opciones sobrevive con su id y una carta nueva no repite id", () => {
+    const sim = new Sim2({ w: 24, h: 24, d: 2, seed: 8, colonists: 3 });
+    registerSystems(sim, { events: false });
+    sim.addCard({ title: "Vieja", text: "Ya respondida", options: [] });
+    const id = sim.addCard({ title: "Una decisión", text: "¿Qué hacemos?", options: ["Lo prudente", "Lo otro"], gravity: "mala", cause: "Porque sí." });
+    sim.cards = sim.cards.filter((c) => c.id === id);
+    const loaded = load2(save2(sim));
+    e2(loaded.cards).toEqual(sim.cards);
+    e2(loaded.cards[0].id).toBe(id);
+    const next = loaded.addCard({ title: "Nueva", text: "", options: [] });
+    e2(next).toBeGreaterThan(id);
+  });
+
+  i2("un bloque dañado hace fallar registerSystems antes de tocar la simulación", () => {
+    const sim = new Sim2({ w: 24, h: 24, d: 2, seed: 8, colonists: 3 });
+    registerSystems(sim);
+    for (const bad of ["personas", "sistemas", "eventos"]) {
+      const loaded = load2(save2(sim));
+      loaded.restoreBlobs![bad] = new Uint8Array([1, 2, 3, 4, 5]).buffer;
+      e2(() => registerSystems(loaded), bad).toThrow();
+      e2(loaded.systemCount, bad).toBe(0);
+      e2(loaded.people, bad).toBeNull();
+      e2(loaded.saveHooks.size, bad).toBe(0);
+    }
+  });
+});

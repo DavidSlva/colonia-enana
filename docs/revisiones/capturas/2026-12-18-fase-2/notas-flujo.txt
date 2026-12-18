@@ -1,0 +1,18 @@
+[latencia pintar] ms hasta el siguiente dibujo del canvas: ["44.0","24.1","46.6","47.5","41.6"]
+[cancelar zona] marcas tras cancelar: 0 ¿pide confirmación?: no hay diálogo
+[captura] 23-nivel-1-antes.png
+[marca de escalera en nivel 1] antes de pintar la sala: 2 después: 1 LA SALA PISÓ LA ESCALERA (Mark 2 -> 1)
+[captura] 24-nivel-1-sala-y-escalera.png
+[t+5s] tick 255 marcas 30 piedra 10 comida 30 tareas: Sin hacer nada | log La expedición llega a la montaña.
+[t+10s] tick 459 marcas 30 piedra 10 comida 30 tareas: Sin hacer nada | log La expedición llega a la montaña.
+[t+15s] tick 657 marcas 30 piedra 10 comida 30 tareas: Sin hacer nada | log La expedición llega a la montaña.
+[t+20s] tick 860 marcas 30 piedra 10 comida 30 tareas: Sin hacer nada | log La expedición llega a la montaña.
+[t+25s] tick 1058 marcas 30 piedra 10 comida 30 tareas: Sin hacer nada | log La expedición llega a la montaña.
+[t+30s] tick 1259 marcas 30 piedra 10 comida 23 tareas: Sin hacer nada | log La expedición llega a la montaña.
+[t+35s] tick 1460 marcas 30 piedra 10 comida 23 tareas: Sin hacer nada | log La expedición llega a la montaña.
+[t+40s] tick 1658 marcas 30 piedra 10 comida 23 tareas: Sin hacer nada | log La expedición llega a la montaña.
+[captura] 25-nivel-1-excavando.png
+[reclutar] hoja ocupa desde y = 377 de 832 → 55 % de la pantalla; hint visible: true 🛡 Bastián Cobrizo reclutado: toca el mapa para moverlo.
+[captura] 26-reclutado-hoja-media.png
+[reclutar] destino [63,63] colono en [63,65] Reclutado
+[captura] 27-reclutado-movido.png

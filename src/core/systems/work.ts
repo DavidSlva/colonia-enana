@@ -11,6 +11,7 @@ import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
 import { canWorkFrom, cancelJob, completeJob, releaseJob } from "./jobs";
 import { WORK_UNIT } from "./tuning";
+import { isMarkJob } from "./worktypes";
 
 function replan(sim: Sim, st: SystemsState, pf: PathFinder, a: number): void {
   const ag = sim.agents;
@@ -74,7 +75,7 @@ export function moveAndWork(sim: Sim, st: SystemsState, pf: PathFinder): void {
       ag.activity[a] = Activity.Idle;
       continue;
     }
-    if (m.marks[target] !== jobs.kind[id]) {
+    if (isMarkJob(jobs.kind[id]) && m.marks[target] !== jobs.kind[id]) {
       cancelJob(sim, st, id); // marca quitada: se cancela al instante
       continue;
     }

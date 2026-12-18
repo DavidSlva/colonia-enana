@@ -46,6 +46,8 @@ export interface PersonCard {
   relations: { id: number; name: string; opinion: number; kind: string }[];
   memories: { label: string; tick: number }[];
   lifeGoal: string;
+  /** Solo si murió (REV2-05): causa ("hambre"), tick y frase para la ficha ("Murió de hambre el día 8 de primavera."). */
+  death?: { cause: string; tick: number; text: string };
 }
 
 /** Lo que el módulo de personas expone a la simulación. */
@@ -56,17 +58,34 @@ export interface PeopleAPI {
   skillLevel(id: number, skill: number): number;
   /** Suma experiencia (puede subir de nivel y avisar con sim.say). */
   addXp(id: number, skill: number, xp: number): void;
-  /** Multiplicador de velocidad de trabajo en porcentaje entero (50..200), según habilidad y ánimo. */
+  /** Multiplicador de velocidad de trabajo en porcentaje entero (50..250), según habilidad, ánimo e inspiración. */
   workSpeed(id: number, skill: number): number;
-  /** ¿Está en crisis y no acepta trabajos? */
+  /** ¿Está en crisis (rabieta, melancolía, huida) y no acepta trabajos? El ánimo creativo no cuenta. */
   inBreak(id: number): boolean;
+  /** Tipo de crisis o inspiración en curso (Break de people/data; 0 = ninguna). Opcional. */
+  breakKind?(id: number): number;
+  /** ¿Tiene un ánimo creativo (estado bueno: trabaja más rápido)? Opcional. */
+  inspired?(id: number): boolean;
   /** Registra un recuerdo/pensamiento que afecta el ánimo (por id de plantilla de people/data). */
   addThought(id: number, thought: string, otherId?: number): void;
   /** Ánimo actual -100..100. */
   mood(id: number): number;
   /** Ficha completa para la interfaz. */
   card(id: number): PersonCard;
+  /**
+   * Anota la muerte con su causa (para la ficha) y devuelve quiénes la lloran (nombres de pareja, familia y
+   * amigos vivos). Lo llama systems/needs.ts (kill). Opcional.
+   */
+  recordDeath?(id: number, cause: string): string[];
+  /** Motivo por el que no acepta trabajos (pausa de un evento, herida) o null. Opcional. */
+  resting?(id: number): string | null;
 }
+
+/**
+ * Gravedad de una carta (EXP-02/EXP-03): decide el color, el ícono y si la carta pausa el juego.
+ * buena = azul, neutra = gris, mala = ámbar, amenaza = roja. Si falta, vale "neutra".
+ */
+export type CardGravity = "buena" | "neutra" | "mala" | "amenaza";
 
 /** Carta de evento: una notificación con opciones, al estilo de RimWorld. */
 export interface EventCard {
@@ -78,4 +97,10 @@ export interface EventCard {
   options: string[];
   /** Persona relacionada (para abrir su ficha), si aplica. */
   personId?: number;
+  /** Gravedad (por defecto "neutra"). */
+  gravity?: CardGravity;
+  /** Respuesta a "¿Por qué pasó esto?": la causa en el mundo, en una frase (cartas del director). */
+  cause?: string;
+  /** Id de la plantilla de evento o meta que generó la carta (src/content), si aplica. */
+  source?: string;
 }

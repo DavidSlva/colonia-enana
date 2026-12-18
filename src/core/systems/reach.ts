@@ -1,0 +1,109 @@
+/**
+ * Aviso de marcas que nadie alcanza (REV2-04; decisión del 2026-12-18 en docs/decisiones.md).
+ *
+ * Cada REACH_CHECK_PERIOD ticks se revisa, nivel por nivel, si hay trabajos de marcas (excavar o escalera)
+ * sin reclamar y ninguno de ellos tiene una casilla de acceso a la que pueda llegar algún colono vivo. Si un
+ * nivel sigue así durante REACH_WARN_AFTER ticks, el registro avisa "Nadie puede llegar a lo marcado en el
+ * nivel −N: falta una escalera." (y lo repite como mucho cada REACH_WARN_REPEAT ticks mientras dure).
+ *
+ * Un nivel con al menos un trabajo alcanzable o reclamado no cuenta: las casillas interiores de una sala se
+ * vuelven accesibles a medida que se cava. Nada de esto se guarda (se vuelve a medir tras cargar).
+ * Determinista: colonos y trabajos en orden de id; `reachable` es O(1).
+ */
+import { Activity, Tier } from "../agents";
+import { Mark, Tile } from "../map";
+import type { Sim } from "../sim";
+import type { PathFinder } from "../path";
+import type { SystemsState } from "./state";
+import { isMarkJob } from "./worktypes";
+import { TICKS_PER_DAY } from "../calendar";
+
+export const REACH_CHECK_PERIOD = 100;
+/** Ticks seguidos sin acceso antes de avisar (algo menos de 1 día de juego). */
+export const REACH_WARN_AFTER = TICKS_PER_DAY - 2 * REACH_CHECK_PERIOD;
+/** Ticks mínimos entre dos avisos del mismo nivel. */
+export const REACH_WARN_REPEAT = 2 * TICKS_PER_DAY;
+
+/** Nombre del nivel para los textos: "la superficie" o "el nivel −3". */
+export function levelName(z: number): string {
+  return z === 0 ? "la superficie" : `el nivel −${z}`;
+}
+
+export class ReachWatch {
+  /** Por nivel: tick desde el que está sin acceso (-1 = tiene acceso o no hay marcas). */
+  readonly since: Int32Array;
+  /** Por nivel: tick del último aviso. */
+  readonly warned: Int32Array;
+  private readonly hasJobs: Uint8Array;
+  private readonly reach: Uint8Array;
+  private readonly alive: number[] = [];
+
+  constructor(private readonly sim: Sim, private readonly st: SystemsState, private readonly pf: PathFinder) {
+    const d = sim.map.d;
+    this.since = new Int32Array(d).fill(-1);
+    this.warned = new Int32Array(d).fill(-1_000_000);
+    this.hasJobs = new Uint8Array(d);
+    this.reach = new Uint8Array(d);
+  }
+
+  /** Casilla caminable desde la que se trabaja la marca `t` (la misma regla que la asignación), o -1. */
+  private access(t: number, kind: number): number {
+    const m = this.sim.map;
+    const W = m.w;
+    const plane = W * m.h;
+    const x = t % W;
+    const y = ((t - x) / W) % m.h;
+    if (x > 0 && m.walkable(t - 1)) return t - 1;
+    if (x < W - 1 && m.walkable(t + 1)) return t + 1;
+    if (y > 0 && m.walkable(t - W)) return t - W;
+    if (y < m.h - 1 && m.walkable(t + W)) return t + W;
+    if (kind === Mark.Stair) {
+      if (t >= plane && m.tiles[t - plane] === Tile.Stair) return t - plane;
+      if (t + plane < m.size && m.tiles[t + plane] === Tile.Stair) return t + plane;
+    }
+    return -1;
+  }
+
+  run(): void {
+    const sim = this.sim;
+    const ag = sim.agents;
+    const jobs = this.st.jobs;
+    const m = sim.map;
+    const plane = m.w * m.h;
+    const alive = this.alive;
+    alive.length = 0;
+    for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) alive.push(ag.pos[a]);
+    this.hasJobs.fill(0);
+    this.reach.fill(0);
+    if (alive.length > 0)
+      for (let id = 0; id < jobs.high; id++) {
+        const t = jobs.target[id];
+        if (t < 0 || !isMarkJob(jobs.kind[id])) continue;
+        const z = (t / plane) | 0;
+        this.hasJobs[z] = 1;
+        if (this.reach[z]) continue;
+        if (jobs.claim[id] >= 0) {
+          this.reach[z] = 1;
+          continue;
+        }
+        const acc = this.access(t, jobs.kind[id]);
+        if (acc < 0) continue;
+        for (const p of alive)
+          if (this.pf.reachable(p, acc)) {
+            this.reach[z] = 1;
+            break;
+          }
+      }
+    for (let z = 0; z < m.d; z++) {
+      if (!this.hasJobs[z] || this.reach[z]) {
+        this.since[z] = -1;
+        continue;
+      }
+      if (this.since[z] < 0) this.since[z] = sim.tick;
+      if (sim.tick - this.since[z] >= REACH_WARN_AFTER && sim.tick - this.warned[z] >= REACH_WARN_REPEAT) {
+        this.warned[z] = sim.tick;
+        sim.say(`Nadie puede llegar a lo marcado en ${levelName(z)}: falta una escalera.`);
+      }
+    }
+  }
+}

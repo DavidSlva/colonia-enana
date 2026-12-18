@@ -1,0 +1,180 @@
+/**
+ * Estado guardado del módulo de eventos (director, encargos, efectos con duración y crónica).
+ *
+ * Todo es entero y se serializa como JSON (bloque "eventos" de sim.saveHooks). Los mapas se guardan
+ * como listas de pares EN ORDEN DE INSERCIÓN, para que una partida cargada itere igual que la original.
+ * Si cambia el formato, sube EVENTS_FORMAT (las partidas con otro formato empiezan el director de cero).
+ */
+export const EVENTS_FORMAT = 1;
+
+/** "Nunca": un tick muy anterior a cualquier partida. */
+export const NEVER = -1_000_000_000;
+
+/** Pensamiento con etiqueta propia (efecto "animo"): etiqueta, valor y tick en que se olvida. */
+export interface DynThought {
+  l: string;
+  v: number;
+  u: number;
+}
+
+/** Carta de evento a la espera de respuesta: plantilla, actores (persona por rol a/b/c, -1 = ninguno), opciones visibles → originales, variables. */
+export interface PendingCard {
+  t: string;
+  a: number[];
+  o: number[];
+  v: Record<string, string>;
+}
+
+/** Evento encadenado programado: plantilla, tick y actores heredados. */
+export interface Chain {
+  e: string;
+  t: number;
+  a: number[];
+}
+
+/** Encargo ofrecido: id, tick en que se ofreció, valor base (metas relativas) y desde cuándo se sostiene (-1 = no). */
+export interface OfferedGoal {
+  id: string;
+  s: number;
+  b: number;
+  f: number;
+}
+
+export interface ChronicleEntry {
+  /** Tick. */
+  t: number;
+  /** Texto en pasado. */
+  x: string;
+  /** Importancia 1..3. */
+  i: number;
+  /** Id de la plantilla (evento, encargo o hito). */
+  e: string;
+  /** Personas protagonistas. */
+  p: number[];
+}
+
+/** Máximo de entradas de crónica guardadas (las más viejas de importancia 1 se olvidan primero). */
+export const MAX_CHRONICLE = 300;
+/** Pensamientos de eventos por persona. */
+export const MAX_DYN_THOUGHTS = 6;
+
+export class EventsState {
+  ritmo = "viejo_martillo";
+  dureza = "cronica";
+  /** Adaptación × 1000 (0,8 = 800). */
+  adapt = 800;
+  /** Tensión agregada por efectos, × 100 (se desvanece un 10 % por día). */
+  tensionExtra = 0;
+  /** Último día y año procesados por el director (1 = primero). */
+  lastDay = 1;
+  lastYear = 1;
+  /** Hubo pérdidas hoy (muerte, herida grave, crisis): la adaptación no sube. */
+  dayLoss = false;
+  /** Alguien pasó hambre hoy. */
+  hungryToday = false;
+  daysNoHunger = 0;
+  surplusYears = 0;
+  /** Nivel z más hondo alcanzado (monótono). */
+  maxDepth = 0;
+  /** Casillas abiertas bajo tierra que no cavó la colonia (cavernas de eventos): se restan de casillas_excavadas. */
+  natural = 0;
+  /** Obras de arrebatos creadores: autor (persona) y tick. */
+  artifacts: { p: number; t: number }[] = [];
+  eventsFired = 0;
+
+  lastFired = new Map<string, number>();
+  lastFamily = new Map<string, number>();
+  lastActor = new Map<number, number>();
+  lastBad = NEVER;
+  lastThreat = NEVER;
+  lastPause = NEVER;
+  /** Banderas: nombre → tick de vencimiento (-1 = permanente). */
+  flags = new Map<string, number>();
+  chains: Chain[] = [];
+  pending = new Map<number, PendingCard>();
+  thoughts = new Map<number, DynThought[]>();
+  /** Heridas: persona → gravedad (0 leve, 1 grave) y tick en que sana. */
+  injuries = new Map<number, { g: number; u: number }>();
+  /** Pausas de trabajo: persona → tick final y motivo visible. */
+  rests = new Map<number, { u: number; m: string }>();
+  /** Muertes vistas: persona → tick. */
+  deaths = new Map<number, number>();
+  /** Personas en crisis en la última medición (para contar crisis nuevas). */
+  crisis: number[] = [];
+  /** Dónde durmió cada colono la última vez: agente → 1 superficie, 2 bajo tierra. */
+  sleep = new Map<number, number>();
+
+  // Encargos e hitos
+  offered: OfferedGoal[] = [];
+  /** Encargos e hitos cumplidos (en orden). */
+  done: string[] = [];
+  /** Encargo → tick desde el que puede volver a ofrecerse (tras vencer o descartarse). */
+  goalCool = new Map<string, number>();
+  /** Hito "sostener" → tick desde el que se cumple sin cortes. */
+  hitoFrom = new Map<string, number>();
+  lastDiscardDay = 0;
+
+  chronicle: ChronicleEntry[] = [];
+
+  serialize(): ArrayBuffer {
+    const o = {
+      f: EVENTS_FORMAT,
+      ritmo: this.ritmo,
+      dureza: this.dureza,
+      adapt: this.adapt,
+      tensionExtra: this.tensionExtra,
+      lastDay: this.lastDay,
+      lastYear: this.lastYear,
+      dayLoss: this.dayLoss,
+      hungryToday: this.hungryToday,
+      daysNoHunger: this.daysNoHunger,
+      surplusYears: this.surplusYears,
+      maxDepth: this.maxDepth,
+      natural: this.natural,
+      artifacts: this.artifacts,
+      eventsFired: this.eventsFired,
+      lastFired: [...this.lastFired],
+      lastFamily: [...this.lastFamily],
+      lastActor: [...this.lastActor],
+      lastBad: this.lastBad,
+      lastThreat: this.lastThreat,
+      lastPause: this.lastPause,
+      flags: [...this.flags],
+      chains: this.chains,
+      pending: [...this.pending],
+      thoughts: [...this.thoughts],
+      injuries: [...this.injuries],
+      rests: [...this.rests],
+      deaths: [...this.deaths],
+      crisis: this.crisis,
+      sleep: [...this.sleep],
+      offered: this.offered,
+      done: this.done,
+      goalCool: [...this.goalCool],
+      hitoFrom: [...this.hitoFrom],
+      lastDiscardDay: this.lastDiscardDay,
+      chronicle: this.chronicle,
+    };
+    return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
+  }
+
+  /** Lee un bloque guardado. Lanza Error si está dañado o es de otro formato. */
+  static deserialize(buf: ArrayBuffer): EventsState {
+    let o: Record<string, unknown>;
+    try {
+      o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf)));
+    } catch {
+      throw new Error("Bloque de eventos dañado.");
+    }
+    if (!o || o.f !== EVENTS_FORMAT) throw new Error(`Bloque de eventos de otro formato (${String(o?.f)}).`);
+    const s = new EventsState();
+    const self = s as unknown as Record<string, unknown>;
+    for (const k of Object.keys(o)) {
+      if (k === "f") continue;
+      const cur = self[k];
+      if (cur instanceof Map) self[k] = new Map(o[k] as [unknown, unknown][]);
+      else if (k in self) self[k] = o[k];
+    }
+    return s;
+  }
+}

@@ -53,3 +53,26 @@ describe("determinismo", () => {
     expect(stateHash(b)).not.toBe(stateHash(a));
   });
 });
+
+describe("huella de estado (AUD2-02)", () => {
+  const play = (cmds: Command[]) => {
+    const sim = new Sim({ w: 32, h: 32, d: 3, seed: 2026, colonists: 5 });
+    registerSystems(sim);
+    sim.step();
+    for (const c of cmds) sim.apply(c);
+    return stateHash(sim);
+  };
+  it("una prioridad o un reclutamiento distinto cambia la huella; la misma secuencia da la misma", () => {
+    const base = play([{ type: "priority", agent: 0, skill: 0, level: 1 }]);
+    expect(play([{ type: "priority", agent: 0, skill: 0, level: 1 }])).toBe(base);
+    expect(play([{ type: "priority", agent: 0, skill: 0, level: 4 }])).not.toBe(base);
+    expect(play([{ type: "priority", agent: 0, skill: 0, level: 1 }, { type: "draft", agent: 1, on: true }])).not.toBe(base);
+  });
+  it("las cartas pendientes entran en la huella", () => {
+    const a = new Sim({ w: 16, h: 16, d: 2, seed: 1, colonists: 2 });
+    const b = new Sim({ w: 16, h: 16, d: 2, seed: 1, colonists: 2 });
+    expect(stateHash(a)).toBe(stateHash(b));
+    b.addCard({ title: "x", text: "y", options: [] });
+    expect(stateHash(b)).not.toBe(stateHash(a));
+  });
+});

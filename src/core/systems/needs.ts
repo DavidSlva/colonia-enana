@@ -43,7 +43,38 @@ export function kill(sim: Sim, st: SystemsState, a: number, cause: string): void
   st.extra.clearPath(a);
   ag.activity[a] = Activity.Dead;
   ag.alive--; // el cuerpo conserva su ranura (tier) con actividad Dead
-  sim.say(`${sim.names[ag.nameId[a]] ?? "Un colono"} murió de ${cause}.`);
+  const pid = ag.nameId[a];
+  const name = sim.names[pid] ?? "Un colono";
+  sim.say(`${name} murió de ${cause}.`);
+  sim.emit({ type: "death", agent: a, cause });
+  // Carta de muerte (REV2-05): mala (pausa), con la causa y quiénes la lloran. La ficha guarda la causa.
+  const mourners = sim.people?.recordDeath?.(pid, cause) ?? [];
+  const who =
+    mourners.length === 0
+      ? ""
+      : ` ${mourners.length === 1 ? "Llora" : "Lloran"} su muerte: ${mourners.length <= 3 ? joinNames(mourners) : `${mourners.slice(0, 3).join(", ")} y otros`}.`;
+  sim.addCard({
+    title: `Murió ${name}`,
+    text: `${name} murió de ${cause}.${who}${cause === "hambre" ? " Sin comida, la colonia no aguanta: un huerto 🌱 da comida segura." : ""}`,
+    options: [],
+    personId: pid,
+    gravity: "mala",
+    cause: `Murió de ${cause}.`,
+  });
+  // Sin nadie vivo, una carta de cierre (lo mínimo de EXP-22): amenaza, así la pausa automática detiene el juego.
+  if (ag.alive === 0)
+    sim.addCard({
+      title: "Fin de un capítulo",
+      text: `Con ${name} se apagó el último fuego de la colonia. La montaña guarda sus nombres.`,
+      options: [],
+      gravity: "amenaza",
+      cause: `El último colono murió de ${cause}.`,
+    });
+}
+
+/** "A", "A y B", "A, B y C". */
+function joinNames(n: string[]): string {
+  return n.length <= 1 ? (n[0] ?? "") : `${n.slice(0, -1).join(", ")} y ${n[n.length - 1]}`;
 }
 
 export function needsDetailed(sim: Sim, st: SystemsState): void {
@@ -83,9 +114,10 @@ export function needsDetailed(sim: Sim, st: SystemsState): void {
     }
     if (ag.fatigue[a] < 255) ag.fatigue[a]++;
 
-    // Crisis: no trabaja ni obedece el reclutamiento.
-    if (people && people.inBreak(pid)) {
-      ex.drafted[a] = 0;
+    // Crisis: no trabaja ni obedece el reclutamiento. Pausa de un evento o herida: solo deja el trabajo.
+    const brk = !!people && people.inBreak(pid);
+    if (people && (brk || people.resting?.(pid))) {
+      if (brk) ex.drafted[a] = 0;
       if (ag.job[a] >= 0) {
         releaseJob(sim, st, a);
         ex.clearPath(a);

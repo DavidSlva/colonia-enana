@@ -41,6 +41,11 @@ export const ASSIGN_SCAN = 128;
 export const ASSIGN_SEARCHES = 16;
 /** Nodos máximos de cada búsqueda `nearest`. */
 export const ASSIGN_MAX_NODES = 3000;
+/**
+ * Nodos expandidos como máximo por pasada de asignación (suma de todas las búsquedas). Acota el
+ * pico de un tick con muchos ociosos; los que no alcanzan se atienden en la pasada siguiente.
+ */
+export const ASSIGN_NODE_BUDGET = 18000;
 /** Sondeos con `reachable` (y camino completo) por pasada cuando `nearest` no encuentra nada cerca. */
 export const ASSIGN_PROBES = 1;
 /** Espera base de un colono que no encontró trabajo (se duplica, hasta ×8). */
@@ -55,6 +60,30 @@ export const FARM_COUNT_SLICES = 15;
 export const FARM_COUNT_PERIOD = 10;
 export const FARM_YIELD = 1;
 export const FUNGUS_FOOD = 3;
+
+// --- Recolección de hongos silvestres (REV2-01, forage.ts) ---
+/** Cada cuántos ticks se revisa si hace falta recolectar. */
+export const FORAGE_PERIOD = 50;
+/**
+ * Se recolecta mientras la comida (más lo que darán las recolecciones ya abiertas) no llegue a
+ * FORAGE_TARGET_DAYS días de comida para los vivos (cada enano come 1 por día). La colonia sin huerto vive
+ * así al filo: siempre con menos de 3 días de comida.
+ */
+export const FORAGE_TARGET_DAYS = 1.5;
+/** Con la comida por debajo de FORAGE_URGENT_DAYS días, recolectar pasa a prioridad 1 para quien la tenga activada. */
+export const FORAGE_URGENT_DAYS = 0.5;
+/** Recolecciones abiertas a la vez como máximo: 1 por cada FORAGE_JOBS_PER colonos vivos (al menos 1). */
+export const FORAGE_JOBS_PER = 3;
+/** Ticks de trabajo (a velocidad 100 %) para recolectar una casilla de hongos silvestres. */
+export const FORAGE_TICKS = 60;
+/** Comida por casilla recolectada según la estación (primavera, verano, otoño, invierno). */
+export const FORAGE_YIELD: readonly number[] = [2, 2, 1, 1];
+/** Con agricultura a este nivel o más, cada recolección da 1 de comida más. */
+export const FORAGE_SKILL_BONUS_LEVEL = 8;
+/** Nodos como máximo de la búsqueda de hongos silvestres desde un colono. */
+export const FORAGE_SEARCH_NODES = 6000;
+/** Días mínimos entre dos avisos de "salen a recolectar" en el registro. */
+export const FORAGE_SAY_DAYS = 3;
 
 // --- Prioridades de trabajo (fase 2) ---
 /** Prioridad por defecto de cada oficio (1 = máxima … 4 = mínima, 0 = desactivado). */

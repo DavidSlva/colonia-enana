@@ -6,6 +6,18 @@ import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/pe
 import type { ColonistSummary, PersonMsg } from "../core/protocol";
 import { formatDate } from "../core/calendar";
 import { moodColor } from "./render";
+import { ACTIVE_SKILLS } from "../core/systems/worktypes";
+
+/**
+ * Oficios con trabajos existentes (decisión 2026-12-18 en docs/decisiones.md): solo estos llevan botón
+ * de prioridad. Los demás muestran su nivel y "aún sin trabajos"; su columna aparece sola cuando se
+ * agregue un trabajo de ese oficio a ACTIVE_SKILLS.
+ */
+const ACTIVE = new Set(ACTIVE_SKILLS);
+const INACTIVE_LABELS = () =>
+  SKILLS.filter((_, i) => !ACTIVE.has(i))
+    .map((k) => SKILL_LABEL[k])
+    .join(", ");
 
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -134,6 +146,10 @@ export class Sheet {
     const draft = document.getElementById("f-draft")!;
     draft.classList.toggle("active", m.drafted);
     draft.innerHTML = m.drafted ? "🛡 <span>Liberar</span>" : "🛡 <span>Reclutar</span>";
+    // Un muerto no recibe órdenes: solo queda "Ver" y su ficha dice de qué murió.
+    document.getElementById("f-order")!.hidden = !!m.dead;
+    draft.hidden = !!m.dead;
+    if (m.dead) document.getElementById("f-moodlabel")!.textContent = m.task;
     if (changedPerson) this.body.scrollTop = 0;
     this.render();
   }
@@ -204,7 +220,9 @@ export class Sheet {
           const fl = s?.passion === 2 ? "🔥🔥" : s?.passion === 1 ? "🔥" : "";
           const p = m.priorities[i] ?? 3;
           h += `<li><span class="sk">${esc(s?.label ?? SKILL_LABEL[k])} <span class="fl">${fl}</span></span>${bar(lvl, 20, "#e8b04a")}<b>${lvl}</b>`;
-          h += `<button class="${prioClass(p)}" data-skill="${i}" aria-label="Prioridad de ${esc(SKILL_LABEL[k])}">${prioText(p)}</button></li>`;
+          h += ACTIVE.has(i)
+            ? `<button class="${prioClass(p)}" data-skill="${i}" aria-label="Prioridad de ${esc(SKILL_LABEL[k])}">${prioText(p)}</button></li>`
+            : `<small class="hint" style="font-size:11px;text-align:right">aún sin<br>trabajos</small></li>`;
         });
         return h + `</ul>`;
       }
@@ -323,7 +341,8 @@ export function renderPriorities(
 ): void {
   const alive = list.filter((c) => !c.dead);
   const table = document.createElement("table");
-  const head = `<thead><tr><th class="corner">Enano</th>${SKILLS.map((k) => `<th><span>${esc(SKILL_LABEL[k])}</span></th>`).join("")}</tr></thead>`;
+  const cols = SKILLS.map((k, i) => [k, i] as const).filter(([, i]) => ACTIVE.has(i));
+  const head = `<thead><tr><th class="corner">Enano</th>${cols.map(([k]) => `<th><span>${esc(SKILL_LABEL[k])}</span></th>`).join("")}</tr></thead>`;
   table.innerHTML = head;
   const tb = document.createElement("tbody");
   for (const c of alive) {
@@ -337,7 +356,7 @@ export function renderPriorities(
     nb.addEventListener("click", () => onName(c));
     th.append(nb);
     tr.append(th);
-    SKILLS.forEach((k, i) => {
+    cols.forEach(([k, i]) => {
       const td = document.createElement("td");
       const b = document.createElement("button");
       const p = c.priorities[i] ?? 3;
@@ -357,10 +376,16 @@ export function renderPriorities(
     tb.append(tr);
   }
   table.append(tb);
-  el.replaceChildren(table);
+  const note = document.createElement("p");
+  note.className = "hint";
+  note.textContent = `Aún sin trabajos: ${INACTIVE_LABELS()}.`;
+  el.replaceChildren(table, note);
 }
 
 // --- Cartas de evento ---
+
+/** Gravedad de la carta: forma + palabra (no solo color). */
+const GRAVITY_TAG: Record<string, string> = { buena: "✦ Buena", neutra: "● Aviso", mala: "▲ Mala", amenaza: "⚠ Amenaza" };
 
 export function renderCard(
   el: HTMLElement,
@@ -372,8 +397,10 @@ export function renderCard(
   onPerson: () => void,
 ): void {
   const opts = card.options.length ? card.options : ["Entendido"];
+  const g = card.gravity ?? "neutra";
+  el.dataset.gravity = g;
   el.innerHTML =
-    `<p class="card-meta">${esc(formatDate(card.tick))}${total > 1 ? ` · carta ${index + 1} de ${total}` : ""}</p>` +
+    `<p class="card-meta"><span class="card-grav">${GRAVITY_TAG[g]}</span> · ${esc(formatDate(card.tick))}${total > 1 ? ` · carta ${index + 1} de ${total}` : ""}</p>` +
     `<h2>${esc(card.title)}</h2><p class="card-text">${esc(card.text)}</p>` +
     (personName !== null ? `<button class="link person">👤 Ver ficha de ${esc(personName)}</button>` : "") +
     `<div class="card-opts">${opts.map((o, i) => `<button data-opt="${i}">${esc(o)}</button>`).join("")}</div>`;

@@ -13,7 +13,7 @@ function smallSim(colonists = 3) {
   for (let z = 0; z < m.d; z++)
     for (let y = 0; y < m.h; y++)
       for (let x = 0; x < m.w; x++) m.tiles[m.idx(x, y, z)] = z === 0 ? Tile.Open : Tile.Rock;
-  const pf = registerSystems(sim);
+  const pf = registerSystems(sim, { events: false }); // sin director: se miden los sistemas solos
   const st = systemsState(sim)!;
   return { sim, m, pf, st, cx: m.w >> 1, cy: m.h >> 1 };
 }

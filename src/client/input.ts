@@ -29,6 +29,8 @@ export interface InputHandlers {
   changed(): void;
   /** Toque corto con la herramienta "Seleccionar" (coordenadas de pantalla, px CSS). */
   tap(sx: number, sy: number): void;
+  /** Terminó un pellizco o la rueda (para ajustar el zoom a una escala entera), con el punto fijo. */
+  zoomEnd?(sx: number, sy: number): void;
 }
 
 interface Pt {
@@ -44,6 +46,7 @@ export function attachInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHand
   let sel: Rect | null = null;
   let lastMid: Pt = { x: 0, y: 0 };
   let lastDist = 0;
+  let wheelTimer = 0;
 
   const local = (e: PointerEvent | WheelEvent): Pt => {
     const r = canvas.getBoundingClientRect();
@@ -126,6 +129,7 @@ export function attachInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHand
   const end = (e: PointerEvent) => {
     if (!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId);
+    if (mode === "multi" && pts.size < 2) h.zoomEnd?.(lastMid.x, lastMid.y);
     if (mode === "paint" && sel && e.type === "pointerup") {
       const r = sel;
       cancelSel();
@@ -149,6 +153,8 @@ export function attachInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHand
       zoomAt(cam, Math.exp(-e.deltaY * 0.0015), p.x, p.y);
       clamp();
       h.changed();
+      clearTimeout(wheelTimer);
+      wheelTimer = window.setTimeout(() => h.zoomEnd?.(p.x, p.y), 160);
     },
     { passive: false },
   );

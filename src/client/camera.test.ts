@@ -39,3 +39,24 @@ describe("cámara", () => {
     expect(clampRect(12, 0, 15, 3, 10, 10)).toBeNull();
   });
 });
+
+import { snapTile, snapZoom, MIN_TILE as MINT, MAX_TILE as MAXT } from "./camera";
+describe("zoom entero", () => {
+  it("cada píxel del arte mide un número entero de píxeles del dispositivo", () => {
+    for (const dpr of [1, 2, 2.625, 3])
+      for (let t = MINT; t <= MAXT; t += 0.7) {
+        const s = snapTile(t, dpr);
+        expect(Math.abs((s * dpr) / 12 - Math.round((s * dpr) / 12))).toBeLessThan(1e-9);
+        expect(s).toBeGreaterThanOrEqual(MINT - 1e-9);
+        expect(s).toBeLessThanOrEqual(MAXT + 1e-9);
+      }
+    expect(snapTile(24, 1)).toBe(24);
+    expect(snapTile(23, 2.625)).toBeCloseTo(22.857, 2);
+  });
+  it("mantiene fijo el punto bajo el dedo", () => {
+    const cam = { cx: 10, cy: 10, tile: 25, vw: 400, vh: 800 };
+    snapZoom(cam, 2, 100, 100);
+    expect(cam.tile).toBe(24);
+    expect((100 - 200) / 25 + 10).toBeCloseTo((100 - 200) / 24 + cam.cx, 9);
+  });
+});

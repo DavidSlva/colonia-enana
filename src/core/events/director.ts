@@ -1,0 +1,295 @@
+/**
+ * Director de eventos v1 (EXP-11), según docs/experiencia/jugabilidad.md §5 y src/content/director.ts.
+ *
+ * Cada DIRECTOR_PRESETS.periodoTicks (300 = un cuarto de día), con el flujo de azar "director":
+ *  1. Mide la colonia (métricas) y lleva las cuentas del día (hambre, adaptación, tensión, banderas).
+ *  2. Lanza los eventos encadenados que vencieron (sin mirar el ciclo; con su causa y sus actores).
+ *  3. Red de seguridad: en los primeros días, sin comida para todos, salen las setas.
+ *  4. Tira si toca un evento (eventosPorDia de la fase ÷ 4), elige la gravedad con los pesos de la
+ *     fase filtrados (red de seguridad, primera amenaza, separación entre malas y amenazas, tensión,
+ *     cartas que pausan) y junta candidatos; si no hay, baja de gravedad.
+ *  5. Sortea con peso × modPeso, elige actores, muestra la carta (con "¿Por qué?") y aplica los
+ *     efectos directos o espera la respuesta (orden "choose").
+ */
+import { TICKS_PER_DAY } from "../calendar";
+import type { Rng } from "../rng";
+import type { EventoPlantilla, Gravedad } from "../../content/types";
+import { EVENTOS_ERA1 } from "../../content/events-era1";
+import { DIRECTOR_PRESETS } from "../../content/director";
+import type { Fase } from "../../content/director";
+import type { EventsCtx } from "./ctx";
+import { cumpleTodas, elegirActores, pesoCon } from "./conditions";
+import { applyEffects } from "./effects";
+import { baseVars, fillText } from "./text";
+import { MAX_CHRONICLE, NEVER } from "./state";
+
+export const ERA = 1;
+export const TEMPLATES: ReadonlyMap<string, EventoPlantilla> = new Map(EVENTOS_ERA1.map((t) => [t.id, t]));
+const ORDER: readonly Gravedad[] = ["amenaza", "mala", "neutra", "buena"];
+const P = DIRECTOR_PRESETS;
+const SAFETY_FOOD_EVENT = "natural_setas_tras_lluvia";
+
+export function chronicle(ctx: EventsCtx, text: string, imp: number, id: string, persons: readonly number[]): void {
+  const list = ctx.st.chronicle;
+  list.push({ t: ctx.tick, x: text, i: imp, e: id, p: persons.filter((p) => p >= 0) });
+  if (list.length > MAX_CHRONICLE) {
+    const k = list.findIndex((c) => c.i === 1);
+    list.splice(k >= 0 ? k : 0, 1);
+  }
+}
+
+/** ¿La carta de esta plantilla pausaría el juego? (mala, amenaza o con opciones). */
+export function pauses(t: EventoPlantilla): boolean {
+  return t.gravedad === "mala" || t.gravedad === "amenaza" || (t.opciones?.length ?? 0) > 0;
+}
+
+/** Fase del ciclo del ritmo para el día dado. */
+export function phaseOf(ctx: EventsCtx, day: number): { fase: Fase; index: number } {
+  const r = ctx.ritmo;
+  if (r.ciclo.length === 0) return { fase: r.plana!, index: 0 };
+  const len = r.ciclo.reduce((s, f) => s + f.dias, 0);
+  let d = (day - 1) % len;
+  for (let k = 0; k < r.ciclo.length; k++) {
+    if (d < r.ciclo[k].dias) return { fase: r.ciclo[k], index: k };
+    d -= r.ciclo[k].dias;
+  }
+  return { fase: r.ciclo[0], index: 0 };
+}
+
+/** Presupuesto de amenaza (jugabilidad.md §5.3). */
+export function budget(ctx: EventsCtx): number {
+  const riq = ctx.metrics.get("riqueza");
+  return Math.floor(((P.presupuestoBase + riq / P.presupuestoDivisor) * ctx.dureza.multAmenaza * ctx.st.adapt) / 1000);
+}
+
+export class Director {
+  constructor(
+    readonly ctx: EventsCtx,
+    readonly rng: Rng,
+  ) {}
+
+  /** Pasada del director (cada periodoTicks). */
+  run(): void {
+    const ctx = this.ctx;
+    ctx.metrics.refresh(true);
+    this.bookkeeping();
+    this.resolveOrphans();
+    this.fireChains();
+    if (this.safetyFood()) return;
+    const { fase } = phaseOf(ctx, ctx.day);
+    if (this.rng.int(1000) >= Math.round(fase.eventosPorDia * 250)) return;
+    const g = this.pickGravity(fase);
+    if (!g) return;
+    for (let k = ORDER.indexOf(g); k < ORDER.length; k++) {
+      const t = this.pick(ORDER[k]);
+      if (t && this.fire(t, null, false)) return;
+    }
+  }
+
+  /** Cuentas que cambian al pasar el día o el año. */
+  private bookkeeping(): void {
+    const ctx = this.ctx;
+    const st = ctx.st;
+    const d = ctx.dureza;
+    const day = ctx.day;
+    while (st.lastDay < day) {
+      st.lastDay++;
+      st.daysNoHunger = st.hungryToday ? 0 : st.daysNoHunger + 1;
+      st.hungryToday = ctx.metrics.hungry > 0;
+      if (!st.dayLoss) st.adapt += Math.round(P.adaptacion.porDiaSinPerdidas * 1000);
+      st.dayLoss = false;
+      st.tensionExtra = Math.floor((st.tensionExtra * 9) / 10);
+    }
+    const year = ctx.metrics.get("anio");
+    while (st.lastYear < year) {
+      st.lastYear++;
+      const pop = ctx.metrics.get("poblacion");
+      st.surplusYears = pop > 0 && ctx.metrics.get("comida") >= 10 * pop ? st.surplusYears + 1 : 0;
+    }
+    st.adapt = Math.max(Math.round(d.adaptMin * 1000), Math.min(Math.round(d.adaptMax * 1000), st.adapt));
+    const now = ctx.tick;
+    for (const [k, u] of st.flags) if (u >= 0 && u <= now) st.flags.delete(k);
+    for (const [p, list] of st.thoughts) {
+      for (let k = list.length - 1; k >= 0; k--) if (list[k].u <= now) list.splice(k, 1);
+      if (list.length === 0) st.thoughts.delete(p);
+    }
+    for (const [p, r] of st.rests) if (r.u <= now) st.rests.delete(p);
+    for (const [p, i] of st.injuries) if (i.u <= now) st.injuries.delete(p);
+    ctx.metrics.refresh(true);
+  }
+
+  /** Cartas pendientes que ya no están en sim.cards (se cayeron de la lista): se aplica la opción prudente. */
+  private resolveOrphans(): void {
+    const ctx = this.ctx;
+    for (const id of [...ctx.st.pending.keys()]) if (!ctx.sim.cards.some((c) => c.id === id)) this.choose(id, 0);
+  }
+
+  private fireChains(): void {
+    const st = this.ctx.st;
+    if (st.chains.length === 0) return;
+    const due = st.chains.filter((c) => c.t <= this.ctx.tick);
+    if (due.length === 0) return;
+    st.chains = st.chains.filter((c) => c.t > this.ctx.tick);
+    for (const c of due) {
+      const t = TEMPLATES.get(c.e);
+      if (!t || !cumpleTodas(t.condiciones, this.ctx)) continue;
+      const actors = elegirActores(this.ctx, t.actores, this.rng, c.a, 0);
+      if (actors) this.fire(t, actors, true);
+    }
+  }
+
+  /** Red de seguridad de comida (jugabilidad.md §2.4): sin una ración por colono, setas. */
+  private safetyFood(): boolean {
+    const ctx = this.ctx;
+    if (!ctx.safetyNet) return false;
+    const pop = ctx.metrics.get("poblacion");
+    if (pop === 0 || ctx.metrics.get("comida") >= pop) return false;
+    const t = TEMPLATES.get(SAFETY_FOOD_EVENT);
+    if (!t || !this.candidate(t, true)) return false;
+    return this.fire(t, null, false);
+  }
+
+  private pickGravity(fase: Fase): Gravedad | null {
+    const ctx = this.ctx;
+    const r = ctx.ritmo;
+    const now = ctx.tick;
+    const tension = ctx.metrics.get("tension");
+    const w: Record<Gravedad, number> = { ...fase.pesos };
+    const firstThreat = Math.max(r.primeraAmenaza, ctx.dureza.redSeguridad + 1);
+    if (ctx.day < firstThreat || now - ctx.st.lastThreat < r.minEntreAmenazas * TICKS_PER_DAY || tension >= P.tensionSinAmenazas) w.amenaza = 0;
+    if (now - ctx.st.lastBad < r.minEntreMalas * TICKS_PER_DAY || tension >= P.tensionSoloBuenas) {
+      w.mala = 0;
+      w.amenaza = 0;
+    }
+    const total = Math.round((w.buena + w.neutra + w.mala + w.amenaza) * 100);
+    if (total <= 0) return null;
+    let x = this.rng.int(total);
+    for (const g of ["buena", "neutra", "mala", "amenaza"] as const) {
+      x -= Math.round(w[g] * 100);
+      if (x < 0) return g;
+    }
+    return null;
+  }
+
+  /** ¿Puede salir esta plantilla ahora por sorteo? (`ignoreCooldowns` solo para la red de seguridad). */
+  candidate(t: EventoPlantilla, ignoreGlobal = false): boolean {
+    const ctx = this.ctx;
+    const st = ctx.st;
+    const now = ctx.tick;
+    if (t.soloEncadenado || !t.eras.includes(ERA)) return false;
+    const last = st.lastFired.get(t.id);
+    if (last !== undefined && now - last < t.enfriamiento * TICKS_PER_DAY) return false;
+    const bad = t.gravedad === "mala" || t.gravedad === "amenaza";
+    if (!ignoreGlobal) {
+      const lf = st.lastFamily.get(t.familia);
+      if (lf !== undefined && now - lf < P.enfriamientoFamilia * TICKS_PER_DAY) return false;
+      if (pauses(t) && now - st.lastPause < P.minEntreCartasConPausa * TICKS_PER_DAY) return false;
+      if (bad && t.costo > budget(ctx)) return false;
+      if (bad && (t.familia === "personal" || t.familia === "social") && ctx.metrics.get("animo_medio") < P.animoEspiral) return false;
+      if (t.gravedad === "amenaza" && ctx.safetyNet) return false;
+    }
+    if (!cumpleTodas(t.condiciones, ctx)) return false;
+    return elegirActores(ctx, t.actores, null, null, P.enfriamientoActor * TICKS_PER_DAY) !== null;
+  }
+
+  /** Sortea una plantilla de esa gravedad entre las candidatas. */
+  private pick(g: Gravedad): EventoPlantilla | null {
+    const ctx = this.ctx;
+    const cands: EventoPlantilla[] = [];
+    const weights: number[] = [];
+    let total = 0;
+    for (const t of EVENTOS_ERA1) {
+      if (t.gravedad !== g || !this.candidate(t)) continue;
+      const w = pesoCon(t.peso, t.modPeso, ctx);
+      if (w <= 0) continue;
+      cands.push(t);
+      weights.push(w);
+      total += w;
+    }
+    if (total === 0) return null;
+    let x = this.rng.int(total);
+    for (let k = 0; k < cands.length; k++) if ((x -= weights[k]) < 0) return cands[k];
+    return null;
+  }
+
+  /**
+   * Dispara una plantilla: elige actores (si no vienen), crea la carta y aplica los efectos directos.
+   * Devuelve false si no hubo actores.
+   */
+  fire(t: EventoPlantilla, actors: number[] | null, chained: boolean): boolean {
+    const ctx = this.ctx;
+    const st = ctx.st;
+    const sim = ctx.sim;
+    if (!actors) actors = elegirActores(ctx, t.actores, this.rng, null, chained ? 0 : P.enfriamientoActor * TICKS_PER_DAY);
+    if (!actors) return false;
+    const now = ctx.tick;
+    const vars = baseVars(ctx, actors);
+    const run = { actors, vars, rng: this.rng };
+    // Visibles: las opciones cuyo requisito se cumple (la primera, la prudente, siempre que se pueda).
+    const optIdx: number[] = [];
+    t.opciones?.forEach((o, k) => {
+      if (!o.requiere || cumpleTodas(o.requiere, ctx)) optIdx.push(k);
+    });
+    if (t.opciones && optIdx.length === 0) optIdx.push(t.opciones.length - 1);
+    // Los efectos directos van antes de armar los textos ({cantidad} sale de ellos).
+    if (!t.opciones) applyEffects(ctx, t.efectos, run);
+    const fill = (s: string) => fillText(ctx, s, actors!, vars, t.actores);
+    const cardId = sim.addCard({
+      title: fill(t.titulo),
+      text: fill(t.texto),
+      options: t.opciones ? optIdx.map((k) => fill(t.opciones![k].texto)) : [],
+      personId: actors[0] >= 0 ? actors[0] : undefined,
+      gravity: t.gravedad,
+      cause: fill(t.causa),
+      source: t.id,
+    });
+    if (t.opciones) st.pending.set(cardId, { t: t.id, a: actors.slice(), o: optIdx, v: { ...vars } });
+    st.eventsFired++;
+    st.lastFired.set(t.id, now);
+    st.lastFamily.set(t.familia, now);
+    if (!chained) for (const p of actors) if (p >= 0) st.lastActor.set(p, now);
+    if (t.gravedad === "mala" || t.gravedad === "amenaza") st.lastBad = now;
+    if (t.gravedad === "amenaza") st.lastThreat = now;
+    if (pauses(t)) st.lastPause = now;
+    const line = fill(t.cronica);
+    chronicle(ctx, line, t.importancia, t.id, actors);
+    if (!t.opciones) sim.say(line);
+    ctx.metrics.refresh(true);
+    return true;
+  }
+
+  /** Respuesta del jugador (o resolución automática) a una carta del director. */
+  choose(cardId: number, option: number): void {
+    const ctx = this.ctx;
+    const pend = ctx.st.pending.get(cardId);
+    if (!pend) return;
+    ctx.st.pending.delete(cardId);
+    const t = TEMPLATES.get(pend.t);
+    if (!t?.opciones) return;
+    const orig = pend.o[option] ?? pend.o[0];
+    const opt = t.opciones[orig];
+    if (!opt) return;
+    ctx.metrics.refresh(true);
+    const vars = { ...pend.v };
+    applyEffects(ctx, opt.efectos, { actors: pend.a, vars, rng: this.rng });
+    ctx.sim.say(fillText(ctx, opt.resultado, pend.a, vars, t.actores));
+    ctx.metrics.refresh(true);
+  }
+
+  /**
+   * Fuerza una plantilla si su causa existe (condiciones y actores), sin mirar ciclo, presupuesto ni
+   * enfriamientos. Para pruebas y depuración. Devuelve el id de la carta o -1.
+   */
+  trigger(id: string): number {
+    const ctx = this.ctx;
+    const t = TEMPLATES.get(id);
+    if (!t) throw new Error(`Evento desconocido: ${id}`);
+    ctx.metrics.refresh(true);
+    if (!cumpleTodas(t.condiciones, ctx)) return -1;
+    const actors = elegirActores(ctx, t.actores, this.rng, null, 0);
+    if (!actors || !this.fire(t, actors, true)) return -1;
+    return ctx.sim.cards.length ? ctx.sim.cards[ctx.sim.cards.length - 1].id : -1;
+  }
+}
+
+export { NEVER };

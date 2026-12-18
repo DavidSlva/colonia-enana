@@ -246,25 +246,26 @@ export const BREAKS: readonly BreakDef[] = [
     label: "Rabieta",
     duration: TICKS_PER_DAY / 2,
     title: "Rabieta",
-    text: "{n} no aguanta más y estalla: grita, patea las herramientas e insulta a quien se cruce. Lo que más le pesa: {m}.",
+    text: "{n} no aguanta más y estalla: deja el trabajo y le grita e insulta a quien se cruce. Lo que más le pesa: {m}.",
   },
   {
     label: "Melancolía",
     duration: TICKS_PER_DAY * 2,
     title: "Melancolía",
-    text: "{n} se sienta en un rincón y no quiere hacer nada. Lo que más le pesa: {m}.",
+    text: "{n} se queda quieto donde está, sin ánimo para nada. Lo que más le pesa: {m}.",
   },
   {
     label: "Huida",
     duration: (TICKS_PER_DAY * 3) / 4,
     title: "Huida",
-    text: "{n} deja todo y se aleja sin rumbo para estar solo. Lo que más le pesa: {m}.",
+    text: "{n} deja todo y se aleja de los demás para estar solo; volverá cuando se calme. Lo que más le pesa: {m}.",
   },
   {
+    // No es una crisis: es una inspiración (people.inspired). Trabaja y obedece, más rápido de lo normal.
     label: "Ánimo creativo",
-    duration: TICKS_PER_DAY * 3,
+    duration: TICKS_PER_DAY,
     title: "Ánimo creativo",
-    text: "{n} se encierra en sus ideas y no acepta otro trabajo hasta terminar lo que imagina.",
+    text: "{n} rebosa de ideas: durante un día trabajará más rápido y, al terminar, dejará una obra propia.",
   },
 ];
 export const enum Break {
@@ -335,6 +336,11 @@ export interface ThoughtDef {
   shift?: readonly (readonly [number, number])[];
   /** Si el enano tiene como material favorito uno de este tipo, se convierte en "material_favorito". */
   likeKind?: "roca" | "mineral";
+  /**
+   * Pendiente: ningún sistema lo emite todavía porque falta lo que lo dispara (se indica qué). Se
+   * conserva para no correr los índices guardados. Una prueba comprueba que solo estos quedan sin uso.
+   */
+  pending?: string;
 }
 
 const D = TICKS_PER_DAY;
@@ -344,11 +350,11 @@ export const MEMORY_REPEAT = 3;
 export const THOUGHTS = [
   // Comida y descanso (los llaman los sistemas de necesidades)
   { id: "comio_bien", label: "Comió algo decente", mood: 3, duration: D, stack: 1, stackPct: 0, memory: null },
-  { id: "comio_favorita", label: "Comió su plato favorito", mood: 8, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "comio_favorita", label: "Comió su plato favorito", mood: 8, duration: D, stack: 1, stackPct: 0, memory: null, pending: "comida variada (cocina)" },
   { id: "sin_comida", label: "No había nada que comer", mood: -8, duration: D, stack: 2, stackPct: 50, memory: "Los días de hambre", shift: [[F.generosidad, -2]] },
-  { id: "comio_mal", label: "Tuvo que comer algo asqueroso", mood: -4, duration: D, stack: 2, stackPct: 50, memory: null },
+  { id: "comio_mal", label: "Tuvo que comer algo asqueroso", mood: -4, duration: D, stack: 2, stackPct: 50, memory: null, pending: "comida variada (cocina)" },
   { id: "durmio_en_el_suelo", label: "Durmió en el suelo", mood: -4, duration: D, stack: 1, stackPct: 0, memory: null },
-  { id: "durmio_bien", label: "Durmió en una buena cama", mood: 3, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "durmio_bien", label: "Durmió en una buena cama", mood: 3, duration: D, stack: 1, stackPct: 0, memory: null, pending: "camas" },
   // Trabajo
   { id: "termino_trabajo", label: "Terminó un trabajo", mood: 2, duration: D / 2, stack: 3, stackPct: 50, memory: null },
   { id: "excavo", label: "Terminó una excavación", mood: 2, duration: D / 2, stack: 3, stackPct: 50, memory: null, likeKind: "roca" },
@@ -384,8 +390,10 @@ export const THOUGHTS = [
   { id: "presencio_rabieta", label: "Vio la rabieta de {o}", mood: -3, duration: D / 2, stack: 2, stackPct: 50, memory: null },
   { id: "meta_cumplida", label: "Cumplió la meta de su vida", mood: 20, duration: D * 30, stack: 1, stackPct: 0, memory: "El día en que cumplió su meta", shift: [[F.alegria, 3], [F.ambicion, -2]] },
   // Entorno (para cuando haya salas y belleza)
-  { id: "lugar_hermoso", label: "Estuvo en un lugar hermoso", mood: 5, duration: D / 2, stack: 1, stackPct: 0, memory: null },
-  { id: "lugar_feo", label: "El ambiente es feo y descuidado", mood: -4, duration: D / 2, stack: 1, stackPct: 0, memory: null },
+  { id: "lugar_hermoso", label: "Estuvo en un lugar hermoso", mood: 5, duration: D / 2, stack: 1, stackPct: 0, memory: null, pending: "salas y belleza" },
+  { id: "lugar_feo", label: "El ambiente es feo y descuidado", mood: -4, duration: D / 2, stack: 1, stackPct: 0, memory: null, pending: "salas y belleza" },
+  // Entierros (agregado al final: el orden se guarda)
+  { id: "sepultura", label: "Le dimos sepultura a {o}", mood: 3, duration: D, stack: 2, stackPct: 50, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

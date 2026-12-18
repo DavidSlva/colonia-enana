@@ -12,8 +12,8 @@ import type { Sim, Command } from "../sim";
 import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
 import { canWorkFrom, releaseJob, validMark } from "./jobs";
-import { NUM_SKILLS } from "./worktypes";
-import { DEFAULT_PRIORITY, BEST_SKILL_PRIORITY, BEST_SKILL_COUNT, BEST_SKILL_MARGIN } from "./tuning";
+import { NUM_SKILLS, JOB_BURY, JOB_FORAGE } from "./worktypes";
+import { DEFAULT_PRIORITY, BEST_SKILL_PRIORITY, BEST_SKILL_COUNT, BEST_SKILL_MARGIN, HUNGER_EAT } from "./tuning";
 
 // ------------------------------------------------------------------ prioridades
 
@@ -103,6 +103,7 @@ export function setDrafted(sim: Sim, st: SystemsState, a: number, on: boolean): 
   st.extra.drafted[a] = on ? 1 : 0;
   // Reclutar despierta y corta el trabajo; liberar lo detiene para que vuelva a su rutina.
   if (on || was) dropTask(sim, st, a);
+  if (on && !was) sim.people?.addThought(sim.agents.nameId[a], "reclutado");
 }
 
 export function moveDrafted(sim: Sim, st: SystemsState, pf: PathFinder, a: number, pos: number): void {
@@ -225,15 +226,21 @@ export function taskLabel(sim: Sim, st: SystemsState, a: number): string {
   const people = sim.people;
   if (people?.inBreak(ag.nameId[a])) return `En crisis: ${people.card(ag.nameId[a]).breakState ?? "fuera de sí"}`;
   if (act === Activity.Sleeping) return "Durmiendo";
+  const rest = people?.resting?.(ag.nameId[a]);
+  if (rest && act !== Activity.Eating && !(a < st.extra.capacity && st.extra.drafted[a] === 1)) return rest;
   if (act === Activity.Eating) return "Comiendo";
   if (a < st.extra.capacity && st.extra.drafted[a] === 1) return st.extra.hasPath(a) ? "Reclutado: moviéndose" : "Reclutado";
   const id = ag.job[a];
   if (id >= 0 && st.jobs.target[id] >= 0) {
+    if (st.jobs.kind[id] === JOB_BURY) return act === Activity.Working ? "Cavando una tumba" : "Caminando hacia el difunto";
+    if (st.jobs.kind[id] === JOB_FORAGE) return act === Activity.Working ? "Recolectando hongos silvestres" : "Buscando comida";
     const name = TILE_INFO[sim.map.tiles[st.jobs.target[id]]].name;
     const stair = st.jobs.kind[id] === Mark.Stair;
     if (act === Activity.Working) return stair ? "Tallando escalera" : `Excavando ${name}`;
     return `Caminando hacia ${stair ? "la escalera" : (NOUN[name] ?? name)}`;
   }
+  // Con hambre y el almacén vacío no está "sin hacer nada": busca qué comer (REV2-01).
+  if (ag.hunger[a] >= HUNGER_EAT && sim.stock.food <= 0) return "Buscando comida";
   if (act === Activity.Walking) return "Paseando";
   return "Sin hacer nada";
 }
@@ -269,6 +276,15 @@ export function serialize(sim: Sim, st: SystemsState): ArrayBuffer {
     o += per;
   }
   return buf;
+}
+
+/** Comprueba un bloque de serialize() sin aplicarlo. Lanza Error si está dañado. */
+export function validateBlob(buf: ArrayBuffer): void {
+  const dv = new DataView(buf);
+  if (buf.byteLength < 12 || dv.getUint32(0, true) !== SYS_MAGIC) throw new Error("Estado de sistemas inválido.");
+  const ver = dv.getUint16(4, true);
+  if (ver !== SYSTEMS_SAVE_VERSION) throw new Error(`Versión de estado de sistemas no soportada: ${ver}.`);
+  if (buf.byteLength < 12 + dv.getUint32(8, true) * (4 + 1 + dv.getUint16(6, true))) throw new Error("Estado de sistemas truncado.");
 }
 
 export function restore(sim: Sim, st: SystemsState, buf: ArrayBuffer): void {

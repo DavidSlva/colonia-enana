@@ -1,0 +1,60 @@
+[arranque] mapa y colonos listos en 624 ms
+[captura] 01-inicio-384.png
+[estado inicial] {"tick":9,"alive":7,"food":30,"stone":10,"cam":{"cx":64.35714285714286,"cy":64.21428571428572,"tile":24,"vw":384,"vh":832},"colonos":["Bastián Hondo (64,63) Sin hacer nada","Erza Hondo (63,63) Sin hacer nada","Olaf Musgo (64,63) Sin hacer nada","Selma Cobrizo (65,63) Sin hacer nada","Ruda Martillo (63,64) Sin hacer nada","Hilda Hondo (65,64) Sin hacer nada","Tórvalo Musgo (63,65) Sin hacer nada"]}
+[audit inicio] {"overflowX":false,"small":[],"tiny":["\"0.70 ms\" 11px","\"superficie\" 11px","\"👥Colonos\" 11px","\"📋Trabajo\" 11px"],"clipped":[],"scrollers":[]}
+[latencia] tocar colono -> ficha: DOM/canvas 9.5 ms, cuadro 14.6 ms
+[captura] 02-ficha-animo.png
+[audit ficha] {"overflowX":false,"small":["button.active \"Ánimo\" 68x40","button. \"Necesidades\" 110x40","button. \"Personalidad\" 110x40","button. \"Habilidades\" 102x40"],"tiny":["\"0.24 ms\" 11px","\"superficie\" 11px","\"👥Colonos\" 11px","\"📋Trabajo\" 11px"],"clipped":[],"scrollers":["div#f-tabs. 601/364"]}
+[latencia] pestaña Necesidades: DOM/canvas 3.7 ms, cuadro 10.0 ms
+[captura] 03-ficha-1-necesidades.png
+[latencia] pestaña Personalidad: DOM/canvas 3.9 ms, cuadro 10.9 ms
+[captura] 03-ficha-2-personalidad.png
+[latencia] pestaña Habilidades: DOM/canvas 8.8 ms, cuadro 9.2 ms
+[captura] 03-ficha-3-habilidades.png
+[audit ficha habilidades] {"overflowX":false,"small":["button. \"Ánimo\" 66x40","button. \"Necesidades\" 110x40","button. \"Personalidad\" 110x40","button.active \"Habilidades\" 105x40","button. \"Relaciones\" 96x40"],"tiny":["\"0.08 ms\" 11px","\"superficie\" 11px","\"👥Colonos\" 11px","\"📋Trabajo\" 11px"],"clipped":[],"scrollers":["div#f-tabs. 602/364"]}
+[latencia] pestaña Relaciones: DOM/canvas 2.4 ms, cuadro 10.9 ms
+[captura] 03-ficha-4-relaciones.png
+[latencia] pestaña Recuerdos: DOM/canvas 1.9 ms, cuadro 13.0 ms
+[captura] 03-ficha-5-recuerdos.png
+[pestañas] {"scrollW":601,"clientW":364,"overflowX":"auto","botones":["Ánimo -227..-161","Necesidades -157..-47","Personalidad -43..67","Habilidades 71..173","Relaciones 177..273","Recuerdos 277..374"]}
+[captura] 04-ficha-completa.png
+[latencia] Reclutar: DOM/canvas 23.2 ms, cuadro 31.3 ms
+[captura] 05-reclutado.png
+[mover reclutado] destino en pantalla {"x":267.42857142857133,"y":150.0000000000001} hoja tapa? true
+[mover reclutado] colono ahora {"a":2,"n":"Olaf Musgo","m":15,"t":"Reclutado","x":65,"y":63,"z":0,"br":false,"d":false} log ["La expedición llega a la montaña."]
+[captura] 06-reclutado-movido.png
+[captura] 07-ordenar-sin-marcas.png
+[ordenar] pista: Toca una casilla marcada para que Olaf Musgo la trabaje ya.
+[latencia] botón Colonos -> lista: DOM/canvas 16.9 ms, cuadro 17.3 ms
+[captura] 08-lista-colonos.png
+[audit lista colonos] {"overflowX":false,"small":[],"tiny":["\"0.06 ms\" 11px","\"superficie\" 11px","\"👥Colonos\" 11px","\"📋Trabajo\" 11px"],"clipped":[],"scrollers":[]}
+[latencia] botón Trabajo -> prioridades: DOM/canvas 13.1 ms, cuadro 15.8 ms
+[captura] 09-prioridades.png
+[audit prioridades] {"overflowX":false,"small":[],"tiny":["\"0.04 ms\" 11px","\"superficie\" 11px","\"👥Colonos\" 11px","\"📋Trabajo\" 11px","\"Hondo\" 11px","\"Musgo\" 11px","\"Cobrizo\" 11px","\"Martillo\" 11px"],"clipped":[],"scrollers":["div#prio-table.panel-body 510/384"]}
+[tabla prioridades] {"tablaW":490,"cajaW":384,"overflowX":"auto","nombres":["😐BastiánHondo","😐ErzaHondo","🙂OlafMusgo","🙂SelmaCobrizo","🙂RudaMartillo","🙂HildaHondo","🙂TórvaloMusgo"],"cabeceras":["Enano","Minería","Agricultura","Construcción","Cocina","Artesanía","Combate","Trato social","Medicina"]}
+[latencia] tocar prioridad: DOM/canvas 4.9 ms, cuadro 15.4 ms
+[captura] 10-prioridades-derecha.png
+[latencia] velocidad: DOM/canvas 2.4 ms, cuadro 15.2 ms
+[velocidad] 4x
+[huerto] {"stone":0,"log":["Se plantó un huerto de hongos.","Se plantó un huerto de hongos."]}
+[captura] 11-huerto.png
+[escalera] marcas en nivel 0: 1
+[captura] 12-escalera-marcada.png
+[latencia] pintar (vista previa en canvas): null
+[gestos] dos dedos con Excavar: marcas 1 -> 1 cámara ["64.36","71.58"] -> ["61.02","69.08"]
+[un dedo Excavar sobre roca] [70,63] marcas 1 cámara 61.02
+[escalera] cavada: true tick 266
+[latencia] bajar nivel: DOM/canvas 1.8 ms, cuadro 15.9 ms
+[captura] 13-nivel-1.png
+[nivel 1] escalera de arriba en [67,62] colonos en nivel 0
+[captura] 14-nivel-1-sala-marcada.png
+[pausa al ocultar] ticks 372 372 372 PAUSADO
+[fps quieto] {"cuadros":89,"media":16.66516853932581,"p95":16.700000000000728,"max":16.80000000000291}
+[fps moviendo cámara] {"cuadros":89,"media":16.66629213483145,"p95":16.700000000000728,"max":16.799999999999272}
+[jugar] 4x durante 150 s
+[t+5s tick 798] vivos 7 comida 36 piedra 0 pausa false | log: Se plantó un huerto de hongos. | Se plantó un huerto de hongos. | La expedición llega a la montaña.
+[fin juego] tick 6605 vivos 7 comida 79 ánimos ["Bastián Hondo:20:Sin hacer nada","Erza Hondo:12:Sin hacer nada","Olaf Musgo:26:Sin hacer nada","Selma Cobrizo:15:Sin hacer nada","Ruda Martillo:18:Sin hacer nada","Hilda Hondo:14:Sin hacer nada","Tórvalo Musgo:17:Sin hacer nada"]
+[captura] 16-tras-jugar.png
+[captura] 18-menu.png
+[captura] 19-confirmar-nueva.png
+[errores de página] []

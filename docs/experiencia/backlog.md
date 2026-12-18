@@ -18,6 +18,7 @@ Estas tareas usan lo que ya existe (cartas `EventCard`, registro, guardado al oc
 - Al cargar una partida, la simulación arranca en pausa. Si pasaron más de 2 minutos reales desde el último guardado, se muestra una carta sin opciones con la fecha, la estación, las últimas 3 líneas del registro y lo primero de Pendientes (o las cartas sin resolver, mientras no exista EXP-04). Botón **Seguir**.
 - La partida nueva arranca en pausa con la **carta de llegada** (título "Llegada a la montaña", texto de dos líneas con la estación y el número de colonos) y el botón **Empezar**.
 - **CA:** con Playwright, recargar la página deja el juego en pausa y muestra la carta; tocar Seguir la cierra y el tick avanza. Guardar la hora real en el guardado no cambia la simulación (prueba de determinismo intacta).
+- ✅ **Hecho (2026-12-18).** El worker siempre arranca en pausa (`new` y `load`). La partida nueva abre con la carta "Llegada a la montaña" (botón Empezar); la guardada, con el "Resumen al volver" (fecha, reservas, las 3 últimas líneas del registro, crisis y cartas pendientes; botón Seguir). Se muestra al abrir la app siempre (así lo pide el CA al recargar) y al volver de segundo plano tras más de 2 minutos. La hora real del último guardado va en `localStorage` (`colonia-enana:guardado-en`), fuera de la partida: no toca la simulación. Comprobado con Playwright en Pixel 7: al recargar, el tick no avanza hasta tocar Seguir.
 
 ### EXP-02 · Cartas v2: gravedad, color y "¿Por qué?" · fase 2 · M
 - Extender `EventCard` (`src/core/people/api.ts`) con `gravedad: "buena" | "neutra" | "mala" | "amenaza"`, `causa?: string`, `personIds?: number[]` y `optionCosts?: string[]`.
@@ -29,6 +30,7 @@ Estas tareas usan lo que ya existe (cartas `EventCard`, registro, guardado al oc
 - A 4× o más, una carta ámbar o roja también vuelve la velocidad a 1×.
 - Carta con opciones sin responder: tras 2 días de juego se aplica la primera opción, y queda anotado en el registro.
 - **CA:** pruebas de la simulación: una carta roja pausa siempre; una azul no pausa; una carta con opciones sin respuesta aplica la primera a los 2400 ticks. Repetir con la misma semilla y las mismas órdenes da el mismo resultado.
+- ✅ **Hecho (2026-12-18).** `src/core/autopause.ts` (funciones puras con pruebas en `autopause.test.ts`) y `stepAndCheck` en `worker.ts`: el worker pausa en el mismo tick de la carta, muerte o crisis, y a 4× o más vuelve a 1× con cartas ámbar o rojas. Las amenazas abren su carta. Ajustes "pausar en malas", "en crisis" y "en todo" en Menú → Sonido y avisos (`localStorage`). Las cartas con opciones sin respuesta se resuelven solas con la primera opción a los 2400 ticks (`Sim.expireCards`, sin pasar por `commandLog`; prueba de determinismo). `EventCard.gravity` (de EXP-02) ya existe; la carta muestra gravedad con forma y palabra (✦ Buena, ● Aviso, ▲ Mala, ⚠ Amenaza) y borde de color. Falta de EXP-02 el botón "¿Por qué?".
 
 ### EXP-04 · Cola "Pendientes" · fase 2 · M · depende de EXP-02
 - El worker calcula la lista con los 9 rangos de `jugabilidad.md` §3.5 en la foto de ~2 veces por segundo (`Snapshot.pending: {rango, texto, accion}[]`). La pantalla reemplaza `#alert` por un botón con la primera línea y el total; al tocarlo abre la lista.
@@ -56,20 +58,24 @@ Estas tareas usan lo que ya existe (cartas `EventCard`, registro, guardado al oc
 - Módulo `src/core/colony/metrics.ts`: calcula todas las `Metrica` de `src/content/types.ts` cada 300 ticks a partir de contadores (no recorrer el mapa entero en cada pasada). `sala_mayor` y `agua_expuesta` se actualizan al cambiar el mapa (`map.version`), reutilizando las regiones de `src/core/path`.
 - Se envían a la pantalla en la foto lenta (para pistas y encargos).
 - **CA:** pruebas por métrica con mapas pequeños hechos a mano. Costo medio menor a 0,1 ms por pasada en `perf.test.ts` con 500 colonos.
+- ✅ **Hecho (2026-12-18).** `src/core/events/metrics.ts` (no en `core/colony`): recorre solo los niveles que cambiaron (registro de cambios del mapa), sin usar las regiones de `path`. Pruebas en `events/events.test.ts`; `events/perf.test.ts` mide unos 22 µs por tick para eventos completos con 500 colonos. Falta mandarlas en la foto lenta (interfaz): `colonyMetrics(sim)`.
 
 ### EXP-09 · Evaluador de condiciones y elección de actores · fase 3 · M · depende de EXP-08
 - Funciones puras: `cumple(cond: Condicion, ctx)`, `elegirActores(actores, ctx, rng)`. Sin crear objetos en bucles calientes. El rng es `sim.stream("director")`.
 - **CA:** pruebas de cada tipo de `Condicion` y de cada forma de `elegir`. Misma semilla → mismos actores.
+- ✅ **Hecho (2026-12-18).** `src/core/events/conditions.ts`, con vuelta atrás cuando un rol depende de otro (`relacion`). Pruebas en `events/events.test.ts`.
 
 ### EXP-10 · Aplicar efectos · fase 3 · M · depende de EXP-09
 - Implementar los `Efecto` que no tocan el mapa: recurso, recursoAzar, animo (pensamiento dinámico con etiqueta y duración), pensamiento, experiencia, relación, pausa, crisis, bandera (con vencimiento), encadenar, tensión, encargo.
 - Sustitución de variables en los textos (§6.3), con `{a.o}` resuelto si el módulo de personas guarda el género; si no, "o".
 - **CA:** prueba que aplica cada efecto de las 29 plantillas sin errores. Una carta generada no contiene llaves sin resolver.
+- ✅ **Hecho (2026-12-18).** `events/effects.ts`, `events/text.ts` y, adelantando EXP-15, `events/mapfx.ts` (los 5 cambios de mapa). Heridas, pausas y obras mínimas (EXP-17, EXP-20 y EXP-21 siguen abiertas para su versión completa). La prueba dispara cada plantilla y cada opción en un escenario armado.
 
 ### EXP-11 · Director v1 · fase 3 · L · depende de EXP-09, EXP-10, EXP-02
 - Sistema en `src/core/systems/director.ts` cada 300 ticks: ciclo del ritmo, riqueza, presupuesto, adaptación, tensión, enfriamientos y red de seguridad, exactamente como `jugabilidad.md` §5 y `src/content/director.ts`.
 - Su estado (fase del ciclo, adaptación, últimos eventos por id, familia y actor, cadenas pendientes, banderas) se guarda en la partida: subir `SAVE_VERSION`.
 - **CA:** (1) prueba de 200 semillas × 20 días sin órdenes en Crónica: ningún evento mata antes del día 5 y ninguna amenaza sale antes del día 8. (2) Con Viejo Martillo, entre 0,6 y 1,2 eventos por día de media. (3) Con ánimo medio bajo −25 no salen malas personales ni sociales. (4) Determinismo: misma semilla, mismos eventos, también tras guardar y cargar.
+- ✅ **Hecho (2026-12-18).** `src/core/events/director.ts` (no en `systems/`), instalado por `registerSystems` (opción `events`). Estado en el bloque "eventos" del guardado (partida v3) y en `stateHash`. Pruebas: `events/seguridad.test.ts` (200 semillas) y `events/events.test.ts` (ritmo, espiral, determinismo, guardar y cargar).
 
 ### EXP-12 · Pantalla de partida nueva: ritmo y dureza · fase 3 · S · depende de EXP-11
 - Dos filas de tarjetas con nombre y lema, ya elegidas en Viejo Martillo y Crónica. Se puede empezar en un toque.
@@ -79,6 +85,7 @@ Estas tareas usan lo que ya existe (cartas `EventCard`, registro, guardado al oc
 - Sistema que mantiene hasta 3 encargos de `METAS_ERA1` según §4.1: sorteo con `sim.stream("encargos")`, orden por urgencia, vencimiento sin castigo, descarte de uno por día (nueva orden `{type: "discard_goal"}` registrada en `commandLog`), recompensas y crónica.
 - Interfaz: barra plegable con tres renglones y progreso; tocar uno muestra su descripción y dispara su `pista`.
 - **CA:** partida nueva ofrece `enc_primera_escalera` y `enc_primer_huerto`. Al cumplir uno se sortea otro en menos de 1 segundo real. Un descarte reproduce lo mismo al repetir el registro de órdenes.
+- ✅ **Hecho en la simulación (2026-12-18).** `src/core/events/goals.ts`, orden `discard_goal`, vistas `goalsView` y `hitosView`. **Falta la interfaz** (barra plegable, tocar → descripción y pista) y agregar `discard_goal` a `PlayerCommand` en `protocol.ts`.
 
 ### EXP-14 · Red de seguridad de comida y primeros días · fase 3 · S · depende de EXP-11
 - Comprobar en simulación lo de `jugabilidad.md` §2.4. Si la prueba muestra muertes de hambre en los primeros 5 días sin órdenes, ajustar `tuning.ts` (plantas de la superficie o el peso de "Setas tras la lluvia").
@@ -162,3 +169,149 @@ Preguntas abiertas de `docs/diseno.md` y pendientes de `docs/decisiones.md` que 
 ## Tareas de revisiones
 
 (Las agregan `revision-jugabilidad` y `auditoria-eliminar-mejorar`.)
+
+## Auditoría fase 2
+
+Origen: `docs/revisiones/fase-2-auditoria.md` (2026-12-18). El número entre paréntesis es la fila de la tabla.
+
+### AUD2-01 · Guardar las cartas de evento · P0 · S (#1)
+- Agregar `cards` y `nextCardId` al guardado (`save.ts`) y subir `SAVE_VERSION`.
+- **CA:** prueba en `save.test.ts`: una carta con opciones sobrevive a guardar y cargar, con el mismo id. Una carta nueva después de cargar no repite el id.
+- ✅ **Hecho (2026-12-18).** `SAVE_VERSION` 3 (junto con el bloque "eventos").
+
+### AUD2-02 · `stateHash` con el estado de la fase 2 · P0 · S (#2)
+- Mezclar el bloque "sistemas" (prioridades y reclutados) y las cartas en `hash.ts`.
+- **CA:** en `determinism.test.ts`, una orden `priority` o `draft` distinta cambia la huella, y la misma secuencia da la misma huella.
+- ✅ **Hecho (2026-12-18).** La huella mezcla los bloques "sistemas" y "eventos", las cartas y `nextCardId`.
+
+### AUD2-03 · Respaldo de la partida incompatible · P0 · S (#3)
+- Si la carga falla al arrancar, copiar los datos a una ranura `respaldo` antes de `newGame()` y ofrecer "Exportar partida anterior" en el menú.
+- **CA:** con un guardado de otra versión, después de 60 s el respaldo sigue en IndexedDB y se puede exportar.
+- ✅ **Hecho (2026-12-18).** `storage.ts`: ranura `respaldo` con `{data, at, version, reason}` que nunca se pisa con una partida más vieja. Si la carga falla al arrancar, `main.ts` respalda los bytes antes de `newGame()`, la carta de llegada lo avisa con un botón "Exportar la partida anterior" y el menú muestra "Exportar partida anterior (versión N)". Comprobado con Playwright (guardado de versión 1 → respaldo en IndexedDB y descarga).
+
+### AUD2-04 · Importar no deja una simulación rota · P1 · S (#4)
+- En `worker.ts`, asignar `sim` solo si `registerSystems` terminó sin error. Autoguardar la partida importada al recibir la primera foto, no con `setTimeout`.
+- **CA:** importar un archivo con el bloque de personas dañado deja la partida anterior intacta en pantalla y en IndexedDB.
+- ✅ **Parte de la simulación hecha (2026-12-18):** `registerSystems` valida los bloques "personas", "sistemas" y "eventos" antes de tocar la simulación y lanza sin dejar nada a medio instalar (prueba en `save.test.ts`). El `worker.ts` ya adopta la sim solo si `registerSystems` termina; queda revisar el autoguardado de la importada.
+- ✅ **Hecho (2026-12-18) (cliente).** El worker solo adopta la sim si `loadSim` y `registerSystems` terminan; responde `loaded` o `error` con la etiqueta (`boot`/`import`). Al importar, la partida actual sigue si falla ("Sigues con tu partida") y el autoguardado de la importada se hace recién al llegar `loaded`.
+
+### AUD2-05 · Arreglar la necesidad de compañía · P1 · S (#5)
+- ✅ **Hecho (2026-12-18).** `Math.floor`; prueba en `src/core/people/auditoria.test.ts`.
+- `people.ts`, `updateNeeds`: `Math.floor(tick / 10) % 2 === 0`.
+- **CA:** un colono aislado durante 2000 ticks baja su compañía. Una prueba lo cubre.
+
+### AUD2-06 · Prioridades solo de oficios con trabajos · P1 · S (#6)
+- ✅ **Hecho (2026-12-18).** `ACTIVE_SKILLS` en `systems/worktypes.ts` (minería y construcción); `people-ui.ts` muestra solo esas columnas y "Aún sin trabajos: …". En 384 px la tabla entra sin desplazamiento horizontal (comprobado con Playwright).
+- La tabla y la pestaña Habilidades muestran botones de prioridad solo para los oficios que tienen tipos de trabajo (hoy, minería).
+- **CA:** en Pixel 7 (412 px) y en 384 px, la tabla entra sin desplazamiento horizontal. Al agregar un trabajo de agricultura, aparece su columna sin tocar la interfaz.
+
+### AUD2-07 · El ánimo creativo no bloquea al enano · P1 · S (#7)
+- ✅ **Hecho (2026-12-18).** Inspiración: +25 % de velocidad durante 1 día, carta buena, sin alerta ni evento de crisis; ya no sale del estrés. Pruebas en `src/core/systems/auditoria.test.ts`.
+- Separar la inspiración de la crisis: trabaja, obedece y no dispara la alerta 💢.
+- **CA:** un enano con ánimo creativo toma trabajos y se puede reclutar. La alerta roja no aparece.
+
+### AUD2-08 · Cadáveres: entierro mínimo · P1 · M (#8)
+- ✅ **Hecho (2026-12-18), como trabajo:** entierro `JOB_BURY` de construcción que retira el cuerpo, con aviso y "Le dimos sepultura" (`systems/burial.ts`). Queda pendiente la casilla de tumba visible.
+- El cuerpo se convierte en tumba 1 día después de la muerte, con un aviso. "Vio un cadáver" deja de repetirse.
+- **CA:** 3 días después de una muerte, ningún vivo tiene el motivo "Vio un cadáver".
+
+### AUD2-09 · Verificar la conectividad por bloques · P1 · L (#9)
+- Otro agente está cambiando `path/index.ts`. Correr `path.test.ts` y `perf.test.ts`, comparar el peor tick con los 17,9 ms y registrar la decisión. Agregar el tope de búsquedas por tiempo.
+- **CA:** el peor tick de `perf.test.ts` baja de 17,9 ms y queda registrado en `decisiones.md`.
+
+### AUD2-10 · Huida con efecto visible · P1 · S (#10, #26)
+- ✅ **Hecho (2026-12-18).** `systems/flight.ts`: se aleja 10 casillas más del grupo y vuelve al terminar. Textos de Rabieta y Melancolía ajustados.
+- El enano en huida se aleja de los demás. Ajustar los textos de Rabieta y Melancolía a lo que se ve.
+- **CA:** durante una huida, la distancia del enano al grupo aumenta. Cada texto de crisis describe algo visible en el mapa.
+
+### AUD2-11 · Pensamientos sin uso · P1 · S (#11)
+- ✅ **Hecho (2026-12-18).** Se emiten `excavo`, `reclutado` y `creo_algo`; los demás quedan `pending` en `data.ts` (no se borran: el índice se guarda). Prueba que lo verifica.
+- Emitir `excavo` al excavar roca y `reclutado` al reclutar. Quitar `comio_favorita`, `comio_mal` y `creo_algo` hasta que existan sus sistemas.
+- **CA:** un enano al que le gusta el granito recibe "material favorito" al excavar roca. La búsqueda de pensamientos sin uso devuelve solo los anotados como pendientes.
+
+### AUD2-12 · Quitar los respaldos del worker · P2 · S (#12)
+- Borrar `fallbackPrio`, `minimalCard`, `ACTIVITY_LABEL`, el `sys` opcional y los `try/catch`.
+- **CA:** `worker.ts` importa las funciones de los sistemas directamente. `npm test` y `npm run build` en verde.
+
+### AUD2-13 · Reemplazar `restoreSimAdapter` · P2 · M (#13)
+- `new Sim({ restore })` y `Agents.rebuildFreeList()`.
+- **CA:** cargar no genera ningún mapa. `save.test.ts` en verde.
+
+### AUD2-14 · `commandLog` acotado · P2 · S (#14, #25)
+- Guardar solo las órdenes desde la última carga, junto con la huella de la partida al cargar. Guardar los cursores y `busyUntil`.
+- **CA:** el tamaño del guardado no crece con las órdenes antiguas. Queda registrada la decisión.
+
+### AUD2-15 · Ajustes baratos de rendimiento · P2 · S (#15, #16, #18, #28)
+- `taskLabel` con `breakLabel`. Cuadros animados por crisis a 15 fps. La orden directa comprueba antes si el objetivo se alcanza. Búferes reutilizables en `sync` y `chat`.
+- **CA:** con un enano en crisis, el redibujo baja a 15 fps o menos. Una orden directa a un objetivo inalcanzable no expande nodos.
+
+### AUD2-16 · Autoguardado desde el worker · P2 · S (#17)
+- El worker escribe en IndexedDB directamente.
+- **CA:** cerrar la app justo después de un cambio conserva el cambio al volver (prueba en Playwright con `visibilitychange`).
+
+### AUD2-17 · Pulido de datos de personas · P2/P3 · S (#19, #20, #21, #23, #24, #27)
+- Limpiar `drafted` al morir. El tope de cartas descarta primero las que no tienen opciones. Metas imposibles con peso 0 en esta fase. Un solo `NUM_SKILLS`. Borrar las exportaciones sin uso. Gustos que no pesan, fuera de la ficha.
+- **CA:** ningún muerto aparece como reclutado. Ninguna meta asignada es imposible con los sistemas actuales.
+
+## Revisión fase 2
+
+Tareas de `docs/revisiones/fase-2-jugabilidad.md` (revisión de jugabilidad del 2026-12-18, commit `4e4ddc7`). Las P0 bloquean el cierre de la fase 2.
+
+### REV2-01 · No morir de hambre sin aviso · P0 · S
+- Hoy, sin huerto, los 7 enanos mueren de hambre entre los días 8 y 9 (~4 min a 4×), sin alerta ni pausa. Hay que hacer tres cosas: (a) un enano con hambre come los hongos de la superficie que tenga a mano, sin necesidad de marca, como recolección mínima (`src/core/systems/needs.ts` y `jobs.ts`); (b) una alerta "🍄 Comida para ~N días: planta un huerto 🌱" cuando la comida alcance para menos de 3 días, que pausa como una carta mala (`main.ts`, `#alert`); (c) en la ficha, "Pasa hambre" como motivo y "Buscando comida" como tarea en vez de "Sin hacer nada".
+- **CA:** prueba de vitest con 50 semillas y sin órdenes: nadie muere antes del día 10. Con Playwright en 384×832, partida nueva sin órdenes a 4×: la alerta de comida aparece al menos 2 días de juego antes de la primera muerte y pausa el juego.
+- ✅ **Hecho en la simulación (2026-12-18), parte (a) y la etiqueta de (c).** `systems/forage.ts`: recolección automática de hongos silvestres (agricultura, en `ACTIVE_SKILLS`) cuando la comida no alcanza para 1,5 días; rinde 2 en primavera y verano y 1 en otoño e invierno. Con poca comida, la tarea dice "Buscando comida" en vez de "Sin hacer nada". Semillas 11 y 2026 sin órdenes ni director: los 7 viven 60 días con 11 a 13 de comida. En 50 semillas nadie muere antes del día 10 (`systems/revision2.test.ts`). **Falta la interfaz:** la alerta (b), con histéresis, y "Pasa hambre" como motivo en la ficha.
+- ✅ **Parte del cliente hecha (2026-12-18).** Alerta "🍄 Comida para ~N días: planta un huerto 🌱" (o "🍽 N con hambre y sin comida") cuando la comida alcanza para menos de 3 días o hay enanos con hambre crítica (`Snapshot.hungry`); la primera vez pausa si "pausar en malas" está activo; tocarla elige 🌱 Huerto. La ficha dice "Buscando comida" o "Hambriento: no hay comida" en lugar de "Sin hacer nada". La recolección automática la hace otro agente en el núcleo.
+
+### REV2-02 · Textos de al menos 12 px · P0 · S
+- `style.css`: `#z-label small`, `#sidebar button` y `#prio-table .pn small` a 12 px como mínimo. `#s-perf` solo se muestra con `?debug`.
+- **CA:** `scripts/revision-ui.mjs` devuelve `textosChicos: []` en vertical y en horizontal, también con la ficha y la tabla de prioridades abiertas.
+- ✅ **Hecho (2026-12-18).** Todos a 12 px o más; `#s-perf` solo con `?debug`. Playwright en 384×832 y 832×384 con la ficha abierta: sin textos chicos.
+
+### REV2-03 · Nivel siempre visible · P0 · S
+- Hoy la ficha tapa la etiqueta del nivel (`#z-label`) en vertical y en horizontal. Mostrar "Nivel −N" en el HUD junto a la fecha (`index.html`, `main.ts`, `updateZ`), o mantener `#zbar` por encima de la hoja.
+- **CA:** con Playwright en 384×832 y en 832×384, con la ficha abierta en media y en completa, el texto del nivel está dentro de la pantalla y no lo cubre ningún otro elemento (`elementFromPoint` sobre su centro devuelve el propio elemento).
+- ✅ **Hecho (2026-12-18).** "Superficie" o "Nivel −N" junto a la fecha en el HUD (`#s-level`). Playwright: `elementFromPoint` devuelve el propio elemento con la ficha abierta, en vertical y en horizontal.
+
+### REV2-04 · Avisar de marcas que nadie alcanza y no pisar escaleras · P1 · S
+- Pintar Excavar sobre una casilla marcada como Escalera conserva la escalera (`sim.ts`, `designate`). Si quedan marcas que ningún enano puede alcanzar durante más de 1 día de juego, aparece un aviso "Nadie puede llegar a lo marcado en el nivel −N: falta una escalera" que lleva a ese lugar con un toque.
+- **CA:** en vitest, marcar la escalera en z=1 y después una sala que la cubre deja la marca de escalera intacta y la sala se cava en menos de 3000 ticks. Con marcas aisladas sin acceso, el aviso aparece antes de 1300 ticks.
+- ✅ **Hecho en la simulación (2026-12-18).** `Sim.designate` conserva la escalera marcada. `systems/reach.ts` avisa en el registro "Nadie puede llegar a lo marcado en el nivel −N: falta una escalera." tras 1000 ticks sin acceso. Las pruebas del CA están en `systems/revision2.test.ts`. **Falta la interfaz:** que el aviso lleve con un toque a ese lugar.
+
+### REV2-05 · Muerte con causa: ficha y carta · P1 · S · se apoya en EXP-03
+- Cada muerte abre una carta "Murió X" con la causa y quiénes la lloran. La ficha de un muerto muestra "Murió de hambre el día 8 de primavera" en lugar de "Nada en particular", y oculta Ordenar y Reclutar (`people.ts`, `people-ui.ts`). Con 0 vivos aparece la carta "Fin de un capítulo" (adelantar lo mínimo de EXP-22) y la simulación se pausa.
+- **CA:** con Playwright, en una partida sin comida, la primera muerte deja una carta con la palabra "hambre", y la ficha del muerto la muestra en 2 toques como máximo desde la lista de colonos. Con 0 vivos el tick deja de avanzar.
+- ✅ **Hecho en la simulación (2026-12-18).** Carta mala "Murió X" con la causa y quiénes lo lloran; `PersonCard.death` con "Murió de hambre el día N de …" (personas formato 2); carta amenaza "Fin de un capítulo" con 0 vivos. **Falta la interfaz:** mostrar `death` en la ficha y ocultar Ordenar y Reclutar.
+- ✅ **Parte del cliente hecha (2026-12-18).** La ficha de un muerto oculta Ordenar y Reclutar y dice "Murió de hambre, día 8 de primavera, año 1" (causa tomada de los hechos `death` del núcleo). Con 0 vivos el worker pausa y aparece "Fin de un capítulo" con las causas, la crónica y los botones "Otra colonia en esta montaña" (misma semilla) y "Otra montaña". La carta de muerte la agrega otro agente en el núcleo.
+
+### REV2-06 · Nombres con mayúscula en las cartas · P1 · S
+- `people.ts:889` pasa a minúscula todo el motivo y con él los nombres ("murió ivar hondo"). Bajar solo la primera letra del motivo y solo si no empieza con un nombre propio, o mejor, no tocar las mayúsculas.
+- **CA:** prueba de vitest: la carta de crisis causada por la muerte de un familiar contiene el nombre del muerto con sus mayúsculas.
+- ✅ **Hecho (2026-12-18).** `lowerFirst` en `people.ts`, con prueba de la carta de crisis.
+
+### REV2-07 · Metas de vida que no se cumplen al llegar · P1 · S
+- Hoy "Formar una familia" se cumple en el tick 161 para los fundadores que ya llegan con pareja. Esa meta no se asigna a quien ya tiene pareja, o solo cuenta una pareja formada en la colonia (`people.ts`, metas).
+- **CA:** en 50 semillas, ninguna meta se cumple antes del día 3.
+- ✅ **Hecho (2026-12-18).** Quien llega con pareja no recibe "Formar una familia", y nadie recibe "Hacer florecer la tierra" si ya llega con el nivel que la cumple. Prueba con 50 semillas en `systems/revision2.test.ts`.
+
+### REV2-08 · Crisis y hambre en el mapa con forma, no solo color · P1 · S
+- `render.ts`: un ícono o forma propia para la crisis (por ejemplo, un rayo sobre la cabeza) y para el hambre grave (plato vacío), además del color.
+- **CA:** captura a 384 px en escala de grises en la que se distinguen un enano en crisis, uno con hambre, uno reclutado y uno muerto.
+- ✅ **Hecho (2026-12-18).** Con el arte nuevo cada estado tiene su ícono sobre la cabeza (crisis: signo de exclamación que parpadea; hambre: plato; reclutado: escudo; ánimo bajo: cara), y el sprite cambia de forma (reclutado con casco y escudo, muerto tendido en gris). En zoom lejano: crisis = rombo, hambre = punto hueco, muerto = cruz.
+
+### REV2-09 · Fecha a 14 px y pestañas de 44 px · P2 · S
+- `#s-date` a 14 px y `#f-tabs button` con `min-height: 44px`.
+- **CA:** `revision-ui.mjs`, con la ficha abierta, no lista ninguna pestaña en `objetivosChicos`.
+- ✅ **Pestañas hechas (2026-12-18):** `#f-tabs button` a 44 px. La fecha sigue a 13 px para dejar lugar al nivel.
+
+### REV2-10 · Tocar para mover con un reclutado · P2 · S
+- En `onMapTap` (`main.ts`), con un reclutado elegido, tocar a otro enano solo lo elige si el toque cae dentro de su casilla. Si cae afuera, el reclutado se mueve.
+- **CA:** con Playwright, reclutado elegido y otro enano a 1 casilla del destino: tocar el destino mueve al reclutado.
+
+### REV2-11 · Deshacer al cancelar una zona grande · P2 · S
+- Al cancelar más de 9 marcas aparece un aviso con un botón "Deshacer" durante 5 s (`main.ts`).
+- **CA:** con Playwright, cancelar 30 marcas y tocar Deshacer devuelve las 30.
+
+### REV2-12 · "Seleccionar" sin cortarse · P2 · S
+- La etiqueta "Seleccionar" se sale de su botón en 384 px. Cambiarla por un texto más corto ("Elegir") o ajustar su tamaño (`index.html`, `style.css`).
+- **CA:** en 384×832 ningún botón de `#tools` tiene `scrollWidth > clientWidth`.

@@ -1,0 +1,38 @@
+[tick 161 Día 1 de primavera, año 1] vivos 7 comida 30 pausa false cartas 1 | Tórvalo Musgo cumplió la meta de su vida. | La expedición llega a la montaña.
+[captura] 34-carta-meta-cumplida.png
+[carta] Día 1 de primavera, año 1
+
+Una meta cumplida
+
+Tórvalo Musgo cumplió lo que más deseaba en la vida: formar una familia. Hoy está en paz.
+
+👤 Ver ficha de Tórvalo Musgo
+Entendido
+[tick 9033 Día 8 de primavera, año 1] vivos 2 comida 0 pausa false cartas 1 | Hilda Cobrizo llora a alguien de su sangre, Ivar Hondo. | Selma Raíz murió de hambre. | Ivar Hondo murió de hambre.
+[captura] 31-primera-muerte.png
+[primera muerte] pausa automática? false cartas ["Una meta cumplida — Tórvalo Musgo cumplió lo que más deseaba en la vida: formar una familia. Hoy está en paz."] alerta false
+[captura] 32-lista-con-muerto.png
+[captura] 33-ficha-muerto.png
+[ficha muerto] visible: true texto: Gundo Vetaoscura
+59 años · Muerto
+✕
+Difunto (−15)
+🎯 Ordenar
+🛡 Reclutar
+📍 Ver
+Ánimo
+Necesidades
+Personalidad
+Habilidades
+Relaciones
+Recuerdos
+Ánimo
+−15
+Estrés
+17
+POR QUÉ SE SIENTE ASÍ
+
+Nada en particular.
+[tick 10123 Día 9 de primavera, año 1] vivos 0 comida 0 pausa false cartas 2 | Doran Brasa murió de hambre. | Hilda Cobrizo murió de hambre. | Hilda Cobrizo sufre una crisis: rabieta.
+[fin hambre] tick 10123 vivos 0 log ["Doran Brasa murió de hambre.","Hilda Cobrizo murió de hambre.","Hilda Cobrizo sufre una crisis: rabieta.","Hilda Cobrizo llora a alguien de su sangre, Ivar Hondo.","Selma Raíz murió de hambre.","Ivar Hondo murió de hambre.","Tórvalo Cobrizo murió de hambre.","Gundo Vetaoscura murió de hambre."] cartas ["Una meta cumplida — Tórvalo Musgo cumplió lo que más deseaba en la vida: formar una familia. Hoy está en paz.","Rabieta: Hilda Cobrizo — Hilda Cobrizo no aguanta más y estalla: grita, patea las herramientas e insulta a quien se cruce. Lo que más le pesa: murió ivar hondo, de su sangre."]
+[captura] 35-colonia-muerta.png

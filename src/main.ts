@@ -8,12 +8,17 @@ import {
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type PersonMsg,
 } from "./core/protocol";
 import type { EventCard } from "./core/people/api";
-import { formatDate } from "./core/calendar";
-import { Renderer, type Selection } from "./client/render";
+import { formatDate, dateOf, SEASONS } from "./core/calendar";
+import { DEFAULT_AUTOPAUSE, type AutoPauseSettings } from "./core/autopause";
+import { Renderer, type Selection, FAR_TILE } from "./client/render";
 import { attachInput, type Tool, type Rect } from "./client/input";
-import { type Camera, clampRect, screenToTile } from "./client/camera";
+import { type Camera, clampRect, screenToTile, snapTile, snapZoom } from "./client/camera";
 import { Sheet, renderColonistList, renderPriorities, renderCard } from "./client/people-ui";
-import { readSave, writeSave, clearSave, persistStorage, downloadFile, pickFile } from "./client/storage";
+import {
+  readSave, writeSave, clearSave, persistStorage, downloadFile, pickFile, backupSave, readBackup, lastSavedAt, type Backup,
+} from "./client/storage";
+import { feedback, SnapshotWatcher, settings, type FeedbackType } from "./feel";
+import { Kind, terrainPalette, flatColor, toHex } from "./art";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("game");
@@ -26,7 +31,8 @@ const send = (m: ToSim, transfer: Transferable[] = []) => worker.postMessage(m, 
 let snap: Snapshot | null = null;
 let viewZ = 0;
 let tool: Tool = "select";
-let userPaused = false;
+/** La partida siempre abre en pausa (EXP-01): se sigue desde el resumen o la carta de llegada. */
+let userPaused = true;
 const SPEEDS = [1, 2, 4];
 let speedIdx = 0;
 let selection: Selection | null = null;
@@ -34,20 +40,54 @@ let needsDraw = true;
 let centered = false;
 let booting = true;
 
+/** Tiempo real fuera de la app desde el que se muestra el resumen al volver (EXP-01). */
+const AWAY_MS = 2 * 60_000;
+/** Carta que se muestra con la próxima foto: llegada (partida nueva) o resumen al volver. */
+let pendingIntro: "new" | "resume" | null = null;
+/** Copia de la partida guardada mientras se intenta cargar al arrancar (para respaldarla si falla). */
+let bootData: ArrayBuffer | null = null;
+
+// --- Sonido, vibración y efectos (src/feel) ---
+feedback.start();
+/** Mientras medirDibujo() dibuja enanos falsos, las fotos del worker no reemplazan a la de prueba. */
+let measuring = false;
+/** Últimos eventos de sensación (para depurar con juego()). */
+const recentFeel: { t: string; p: unknown; tick: number }[] = [];
+const feel = <K extends FeedbackType>(t: K, p: Parameters<typeof feedback.emit<K>>[1]) => {
+  recentFeel.push({ t, p, tick: snap?.tick ?? -1 });
+  if (recentFeel.length > 30) recentFeel.shift();
+  feedback.emit(t, p);
+};
+let watch = new SnapshotWatcher(feel);
+
 const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", cancel: "#ff7a66" };
 
 // --- Mensajes de la simulación ---
 worker.onmessage = (e: MessageEvent<FromSim>) => {
   const m = e.data;
   if (m.type === "snapshot") {
+    watch.update(m); // sonido, vibración y efectos (hechos explícitos del worker + deducciones de respaldo)
     snap = m;
     booting = false;
-    renderer.setSnapshot(m);
+    if (!measuring) renderer.setSnapshot(m);
     if (!centered) centerOnColony(m);
     updateHud(m);
     if (m.colonists) setColonists(m.colonists);
     if (m.cards) setCards(m.cards);
+    syncSimState(m);
+    updateAlert();
+    if (m.alive === 0 && m.colonists && !chapterShown) showChapterEnd(m);
+    if (m.autoPause) onAutoPause(m.autoPause);
+    if (pendingIntro && m.colonists) showIntro(pendingIntro, m);
     needsDraw = true;
+  } else if (m.type === "loaded") {
+    if (m.tag === "import") {
+      resetPeopleUi();
+      centered = false;
+      autosave(); // la importada pasa a ser la partida actual
+      toast("Partida importada.");
+    }
+    pendingIntro = "resume";
   } else if (m.type === "person") {
     onPerson(m);
   } else if (m.type === "saved") {
@@ -60,10 +100,52 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
       writeSave(m.data).catch((err) => console.warn("No se pudo guardar", err));
     }
   } else if (m.type === "error") {
-    toast(m.message);
-    if (booting) newGame(); // la partida guardada no sirve: se empieza una nueva
+    if (m.tag === "boot") void bootFailed(m.message);
+    else if (m.tag === "import") toast(`No se pudo importar: ${m.message} Sigues con tu partida.`);
+    else toast(m.message);
   }
 };
+
+/**
+ * La partida guardada no se pudo cargar (p. ej. cambió SAVE_VERSION): se copia a la ranura de respaldo
+ * antes de empezar otra, para que el autoguardado no la pise, y se ofrece exportarla.
+ */
+async function bootFailed(message: string): Promise<void> {
+  let b: Backup | undefined;
+  if (bootData) b = await backupSave(bootData, message).catch(() => undefined);
+  bootData = null;
+  newGame();
+  refreshBackupButton();
+  if (b) showBackupNotice(b);
+  else toast(message);
+}
+
+/** Pausa y velocidad tal como las tiene el worker (la pausa automática puede cambiarlas). */
+function syncSimState(m: Snapshot): void {
+  if (document.hidden) return; // en segundo plano el worker está en pausa a propósito
+  const idx = SPEEDS.indexOf(Math.round(m.ticksPerSecond / BASE_TPS));
+  if (idx >= 0 && idx !== speedIdx) {
+    speedIdx = idx;
+    hud.speed.textContent = `${SPEEDS[speedIdx]}x`;
+  }
+}
+
+function onAutoPause(a: NonNullable<Snapshot["autoPause"]>): void {
+  if (a.pause) {
+    userPaused = true;
+    updatePauseUi();
+    feedback.emit("ui.pause", { paused: true }, { fromGesture: false });
+    showPauseReason(a.reason);
+  } else if (a.slowDown) toast("Velocidad a 1× por una carta importante.");
+  if (a.card) {
+    if (!cards.some((c) => c.id === a.card!.id)) cards = [a.card, ...cards];
+    else cards = [a.card, ...cards.filter((c) => c.id !== a.card!.id)];
+    setCards(cards);
+    closeDialogs();
+    showCard();
+    dlgCard.showModal();
+  }
+}
 
 function centerOnColony(s: Snapshot): void {
   let sx = 0, sy = 0, n = 0;
@@ -99,15 +181,48 @@ function updateHud(s: Snapshot): void {
   viewZ = s.z;
   updateZ(s.d);
 }
+if (new URLSearchParams(location.search).has("debug")) hud.perf.style.display = "inline";
+const levelEl = $("s-level");
 function updateZ(d: number): void {
+  levelEl.textContent = viewZ === 0 ? "Superficie" : `Nivel −${viewZ}`;
   hud.zLabel.innerHTML = viewZ === 0 ? "<b>Nivel 0</b><small>superficie</small>" : `<b>Nivel −${viewZ}</b><small>bajo tierra</small>`;
   hud.zUp.disabled = viewZ <= 0;
   hud.zDown.disabled = viewZ >= d - 1;
+  updateGauge(d);
+}
+
+/** Indicador de profundidad: un segmento por nivel con el color de la roca de ese nivel (más frío y oscuro abajo). */
+const gauge = $("z-gauge");
+let gaugeD = -1;
+function updateGauge(d: number): void {
+  if (d !== gaugeD) {
+    gaugeD = d;
+    gauge.replaceChildren(
+      ...Array.from({ length: d }, (_, z) => {
+        const seg = document.createElement("i");
+        seg.style.background = toHex(flatColor(terrainPalette({ z, maxZ: Math.max(1, d - 1) }), z === 0 ? Kind.Grass : Kind.Rock));
+        return seg;
+      }),
+    );
+  }
+  gauge.querySelectorAll("i").forEach((seg, z) => seg.classList.toggle("on", z === viewZ));
+  gauge.setAttribute("aria-label", `Profundidad: nivel ${viewZ} de ${d - 1}`);
 }
 function updatePauseUi(): void {
   hud.pause.textContent = userPaused ? "▶" : "⏸";
   hud.pause.setAttribute("aria-label", userPaused ? "Seguir" : "Pausar");
   hud.pausedTag.hidden = !userPaused;
+  if (!userPaused) hud.pausedTag.textContent = "En pausa";
+}
+/** Muestra por qué se pausó sola la partida (en la etiqueta de pausa, hasta seguir). */
+function showPauseReason(reason: string): void {
+  hud.pausedTag.textContent = `⏸ ${reason}`;
+  hud.pausedTag.hidden = false;
+}
+function setPaused(p: boolean): void {
+  userPaused = p;
+  send({ type: "pause", paused: p });
+  updatePauseUi();
 }
 
 let toastTimer = 0;
@@ -134,11 +249,7 @@ function setZ(z: number): void {
 }
 hud.zUp.addEventListener("click", () => setZ(viewZ - 1));
 hud.zDown.addEventListener("click", () => setZ(viewZ + 1));
-hud.pause.addEventListener("click", () => {
-  userPaused = !userPaused;
-  send({ type: "pause", paused: userPaused });
-  updatePauseUi();
-});
+hud.pause.addEventListener("click", () => setPaused(!userPaused));
 hud.speed.addEventListener("click", () => {
   speedIdx = (speedIdx + 1) % SPEEDS.length;
   hud.speed.textContent = `${SPEEDS[speedIdx]}x`;
@@ -149,6 +260,9 @@ attachInput(canvas, cam, {
   tool: () => (orderMode ? "select" : tool),
   mapSize: () => (snap ? { w: snap.w, h: snap.h } : null),
   preview: (r: Rect | null) => {
+    // Cada casilla nueva al arrastrar suena (el sonido tiene enfriamiento propio).
+    if (r && (!selection || selection.x1 !== r.x1 || selection.y1 !== r.y1) && tool !== "cancel" && tool !== "select")
+      feedback.emit("designate", { x: r.x1, y: r.y1, z: viewZ });
     selection = r ? { ...r, color: TOOL_COLOR[tool] } : null;
     needsDraw = true;
   },
@@ -157,13 +271,20 @@ attachInput(canvas, cam, {
     const c = clampRect(r.x0, r.y0, r.x1, r.y1, snap.w, snap.h);
     if (!c) return;
     if (tool === "farm") send({ type: "farm", ...c, z: viewZ });
-    else if (tool !== "select") {
+    else if (tool === "cancel") {
+      send({ type: "designate", ...c, z: viewZ, mark: Mark.None });
+      feedback.emit("designate.cancel", { x: c.x1, y: c.y1, z: viewZ });
+    } else if (tool !== "select") {
       const mark = tool === "dig" ? Mark.Dig : tool === "stair" ? Mark.Stair : Mark.None;
       send({ type: "designate", ...c, z: viewZ, mark });
     }
   },
   changed: () => (needsDraw = true),
   tap: (sx, sy) => onMapTap(sx, sy),
+  zoomEnd: (sx, sy) => {
+    snapZoom(cam, renderer.dpr, sx, sy);
+    needsDraw = true;
+  },
 });
 
 // --- Fase 2: colonos, ficha, prioridades, órdenes y cartas ---
@@ -180,6 +301,8 @@ const sheet = new Sheet({
   draft: (on) => {
     if (selected === null) return;
     send({ type: "draft", agent: selected, on });
+    const c = colonists.find((k) => k.agent === selected);
+    feedback.emit(on ? "draft" : "undraft", c ? { name: c.name, x: c.x, y: c.y, z: c.z } : {});
     if (!on) toast(`${sheet.name} vuelve a su rutina.`);
   },
   center: () => selected !== null && centerOn(selected),
@@ -316,7 +439,10 @@ function onMapTap(sx: number, sy: number): void {
       send({ type: "order", agent: selected, pos });
       toast(`${sheet.name} va para allá.`);
       setOrderMode(false);
-    } else toast("Toca una casilla marcada (excavar o escalera).");
+    } else {
+      feedback.emit("ui.denied", { x, y, z: viewZ });
+      toast("Toca una casilla marcada (excavar o escalera).");
+    }
     return;
   }
   const hit = colonistAt(sx, sy);
@@ -326,13 +452,17 @@ function onMapTap(sx: number, sy: number): void {
     if (tile === Tile.Open || tile === Tile.Farm || tile === Tile.Stair) {
       send({ type: "move", agent: selected, pos });
       flashTarget = { x, y, until: performance.now() + 600 };
-    } else toast("No se puede caminar ahí.");
+    } else {
+      feedback.emit("ui.denied", { x, y, z: viewZ });
+      toast("No se puede caminar ahí.");
+    }
     return;
   }
   if (hit === null && selected !== null) select(null);
 }
 /** Partida nueva o importada: se olvida la selección y las cartas vistas. */
 function resetPeopleUi(): void {
+  watch = new SnapshotWatcher(feel); // otra partida: nada de "llegadas" ni "muertes" por comparar con la anterior
   if (selected !== null) select(null);
   seenCards.clear();
   colonists = [];
@@ -379,11 +509,52 @@ document.querySelectorAll<HTMLDialogElement>("dialog.panel").forEach((d) => {
 
 // Alerta de crisis
 const alertEl = $<HTMLButtonElement>("alert");
+let alertKind: "crisis" | "food" | null = null;
 alertEl.addEventListener("click", () => {
+  if (alertKind === "food") {
+    setTool("farm");
+    toast("🌱 Pinta un huerto sobre suelo libre: cada casilla cuesta 5 de piedra.");
+    return;
+  }
   const crisis = colonists.filter((c) => c.inBreak && !c.dead);
   if (crisis.length === 1) pickColonist(crisis[0]);
   else $("b-colonists").click();
 });
+
+/** Días de comida (un enano come ~1 ración por día) desde los que se avisa, y desde los que el aviso se apaga. */
+const FOOD_WARN_DAYS = 3, FOOD_CLEAR_DAYS = 4;
+let foodWarned = false;
+/**
+ * Alerta de arriba (REV2-01): crisis primero; si no, hambre crítica o comida para menos de 3 días.
+ * La primera vez que aparece el aviso de comida pausa como una carta mala (si "pausar en malas" está activo).
+ */
+function updateAlert(): void {
+  const crisis = colonists.filter((c) => c.inBreak && !c.dead);
+  const alive = snap?.alive ?? 0;
+  const days = alive > 0 && snap ? snap.stock.food / alive : Infinity;
+  const hungry = snap?.hungry ?? 0;
+  const lowFood = alive > 0 && (days < FOOD_WARN_DAYS || hungry > 0);
+  if (lowFood && !foodWarned) {
+    foodWarned = true;
+    if (autoPause.bad && !userPaused) {
+      setPaused(true);
+      showPauseReason("Queda poca comida");
+      feedback.emit("need.warning", { need: "queda poca comida" });
+    }
+  } else if (!lowFood && days >= FOOD_CLEAR_DAYS) foodWarned = false;
+  if (crisis.length) {
+    alertKind = "crisis";
+    alertEl.textContent = crisis.length === 1 ? `💢 ${crisis[0].name} está en crisis` : `💢 ${crisis.length} enanos en crisis`;
+  } else if (lowFood) {
+    alertKind = "food";
+    const d = Math.floor(days);
+    alertEl.textContent = hungry > 0 && days < 1
+      ? `🍽 ${hungry} con hambre y sin comida: planta un huerto 🌱`
+      : `🍄 Comida para ~${d} día${d === 1 ? "" : "s"}: planta un huerto 🌱`;
+  } else alertKind = null;
+  alertEl.hidden = alertKind === null;
+  alertEl.classList.toggle("food", alertKind === "food");
+}
 
 let prioDirtyKey = "";
 function setColonists(list: ColonistSummary[]): void {
@@ -393,9 +564,7 @@ function setColonists(list: ColonistSummary[]): void {
   const key = list.filter((c) => !c.dead).map((c) => `${c.agent}:${c.priorities.join("")}:${c.inBreak}`).join("|");
   if (dlgPrio.open && key !== prioDirtyKey) drawPrio();
   prioDirtyKey = key;
-  const crisis = list.filter((c) => c.inBreak && !c.dead);
-  alertEl.hidden = crisis.length === 0;
-  alertEl.textContent = crisis.length === 1 ? `💢 ${crisis[0].name} está en crisis` : `💢 ${crisis.length} enanos en crisis`;
+  updateAlert();
   if (selected !== null && !list.some((c) => c.agent === selected)) select(null);
 }
 
@@ -449,6 +618,7 @@ const menu = $<HTMLDialogElement>("menu");
 const showConfirm = (on: boolean) => {
   $("menu-main").hidden = on;
   $("menu-confirm").hidden = !on;
+  $("menu-settings").hidden = true;
 };
 $("menu-btn").addEventListener("click", () => {
   showConfirm(false);
@@ -470,26 +640,35 @@ $("m-import").addEventListener("click", async () => {
   menu.close();
   const data = await pickFile(".colonia,application/octet-stream");
   if (!data) return;
-  centered = false;
-  resetPeopleUi();
-  send({ type: "load", data }, [data]);
-  setTimeout(() => send({ type: "save", tag: "auto" }), 500); // guarda la importada como partida actual
+  // La partida actual sigue hasta que el worker confirme la carga ("loaded"); si falla, no se pierde nada.
+  send({ type: "load", data, tag: "import" }, [data]);
 });
 
-function newGame(): void {
+function newGame(seed?: number): void {
+  chapterShown = false;
+  foodWarned = false;
   centered = false;
   resetPeopleUi();
   viewZ = 0;
-  send({ type: "new", seed: (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0 });
+  userPaused = true;
+  updatePauseUi();
+  pendingIntro = "new";
+  send({ type: "new", seed: seed ?? (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0 });
 }
 
 // --- Guardado automático y segundo plano ---
 const autosave = () => send({ type: "save", tag: "auto" });
 setInterval(() => !document.hidden && snap && autosave(), 30_000);
+let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    hiddenAt = Date.now();
     send({ type: "pause", paused: true });
     if (snap) autosave();
+  } else if (snap && Date.now() - hiddenAt > AWAY_MS && !summary.open) {
+    // Volvió tras un rato: sigue en pausa y ve el resumen (EXP-01).
+    setPaused(true);
+    showIntro("resume", snap);
   } else send({ type: "pause", paused: userPaused });
 });
 window.addEventListener("pagehide", () => snap && autosave());
@@ -500,17 +679,36 @@ function resize(): void {
   const r = canvas.getBoundingClientRect();
   cam.vw = r.width;
   cam.vh = r.height;
+  cam.tile = snapTile(cam.tile, renderer.dpr); // zoom entero: cada píxel del arte, igual de ancho
   needsDraw = true;
 }
 window.addEventListener("resize", resize);
 resize();
+let lastFrame = performance.now();
+let lastAnimKey = -1;
+let viewKey = "";
 function frame(now: number): void {
-  // Anillo de selección, casillas de orden y crisis laten: se redibuja cada cuadro mientras haya algo animado.
-  const animated = selected !== null || orderMode || !alertEl.hidden || (flashTarget !== null && flashTarget.until > now);
-  if (needsDraw || animated) {
-    renderer.draw(cam, selection, { selected, orderMode, time: now });
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  feedback.update(dt);
+  const fx = feedback.fx;
+  const shaking = feedback.shake.x !== 0 || feedback.shake.y !== 0;
+  // Anillo de selección, casillas de orden, crisis, efectos y sacudida: cada cuadro.
+  const animated = selected !== null || orderMode || alertKind === "crisis" || (flashTarget !== null && flashTarget.until > now) || fx.busy || shaking;
+  // Sprites (280 ms) y agua (350 ms): solo cuando cambia el cuadro de animación, para gastar poca batería.
+  const animKey = cam.tile >= FAR_TILE && snap && (snap.agents.length || renderer.waterVisible) ? Math.floor(now / 140) : -1;
+  if (needsDraw || animated || animKey !== lastAnimKey) {
+    lastAnimKey = animKey;
+    renderer.draw(cam, selection, { selected, orderMode, time: now, shakeX: feedback.shake.x, shakeY: feedback.shake.y });
+    fx.drawCanvas2D(renderer.ctx, viewZ, renderer.toScreen, cam.tile);
     if (flashTarget && flashTarget.until > now) drawFlash(flashTarget, now);
     needsDraw = false;
+  }
+  // El oyente del sonido sigue a la cámara.
+  const vk = `${cam.cx.toFixed(1)}|${cam.cy.toFixed(1)}|${cam.tile.toFixed(1)}|${viewZ}`;
+  if (vk !== viewKey) {
+    viewKey = vk;
+    feedback.setView({ x: cam.cx, y: cam.cy, z: viewZ, halfW: cam.vw / 2 / cam.tile, halfH: cam.vh / 2 / cam.tile });
   }
   requestAnimationFrame(frame);
 }
@@ -518,7 +716,7 @@ function frame(now: number): void {
 function drawFlash(f: { x: number; y: number; until: number }, now: number): void {
   const ctx = renderer.ctx;
   const ts = cam.tile;
-  const px = (f.x - cam.cx) * ts + cam.vw / 2, py = (f.y - cam.cy) * ts + cam.vh / 2;
+  const { x: px, y: py } = renderer.toScreen(f.x, f.y);
   ctx.globalAlpha = Math.max(0, (f.until - now) / 600);
   ctx.strokeStyle = "#d8574a";
   ctx.lineWidth = 3;
@@ -537,14 +735,254 @@ requestAnimationFrame(frame);
   } catch (err) {
     console.warn("No se pudo leer la partida guardada", err);
   }
-  if (data) send({ type: "load", data }, [data]);
-  else newGame();
+  if (data) {
+    bootData = data.slice(0); // copia: si la carga falla, se respalda (la original viaja al worker)
+    send({ type: "load", data, tag: "boot" }, [data]);
+  } else newGame();
+  refreshBackupButton();
 })();
 updatePauseUi();
 
 // Para depurar desde la consola: juego() devuelve la última foto de la simulación y la cámara.
-(window as unknown as { juego: () => unknown }).juego = () => ({ snapshot: snap, camera: { ...cam }, tool, viewZ, selected, colonists, cards });
+(window as unknown as { juego: () => unknown }).juego = () => ({ snapshot: snap, camera: { ...cam }, tool, viewZ, selected, colonists, cards, paused: userPaused, eventos: recentFeel.slice() });
+
+/**
+ * Medición de dibujo desde la consola: medirDibujo(500) dibuja `frames` cuadros con `n` enanos falsos repartidos
+ * en la vista y devuelve los ms por cuadro (media y p95). No toca la simulación.
+ */
+(window as unknown as { medirDibujo: (n?: number, frames?: number) => unknown }).medirDibujo = (n = 500, frames = 120) => {
+  if (!snap) return null;
+  const real = snap;
+  const ag = new Int16Array(n * AGENT_STRIDE);
+  const hw = Math.ceil(cam.vw / cam.tile / 2), hh = Math.ceil(cam.vh / cam.tile / 2);
+  for (let i = 0; i < n; i++) {
+    const k = i * AGENT_STRIDE;
+    ag[k] = Math.max(0, Math.min(real.w - 1, Math.floor(cam.cx - hw + ((i * 7919) % (2 * hw)))));
+    ag[k + 1] = Math.max(0, Math.min(real.h - 1, Math.floor(cam.cy - hh + ((i * 104729) % (2 * hh)))));
+    ag[k + 2] = i % 5; // actividades vivas
+    ag[k + 3] = (i * 37) % 255; // hambre
+    ag[k + 4] = 10000 + i;
+    ag[k + 5] = i;
+    ag[k + 6] = ((i * 13) % 200) - 100;
+    ag[k + 7] = i % 17 === 0 ? 2 : i % 11 === 0 ? 1 : 0;
+  }
+  measuring = true;
+  renderer.setSnapshot({ ...real, agents: ag, tiles: real.tiles.slice(), marks: real.marks.slice() });
+  // Se mide dentro de requestAnimationFrame: CPU de draw() y tiempo entre cuadros.
+  return new Promise((resolve) => {
+    const cpu: number[] = [];
+    const gaps: number[] = [];
+    let prev = 0;
+    const step = (now: number) => {
+      if (prev) gaps.push(now - prev);
+      prev = now;
+      const a = performance.now();
+      renderer.draw(cam, null, { selected: null, orderMode: false, time: now });
+      cpu.push(performance.now() - a);
+      if (cpu.length < frames) return requestAnimationFrame(step);
+      measuring = false;
+      if (snap) renderer.setSnapshot({ ...snap, tiles: snap.tiles.slice(), marks: snap.marks.slice() });
+      needsDraw = true;
+      const stat = (v: number[]) => {
+        const s = [...v].sort((x, y) => x - y);
+        return { media: +(s.reduce((x, y) => x + y, 0) / s.length).toFixed(2), p95: +s[Math.floor(s.length * 0.95)].toFixed(2) };
+      };
+      resolve({ enanos: n, cuadros: frames, tile: cam.tile, drawMs: stat(cpu), entreCuadrosMs: stat(gaps) });
+    };
+    requestAnimationFrame(step);
+  });
+};
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register("./sw.js").catch((err) => console.warn("Service worker", err));
 }
+
+
+// --- Sesiones: carta de llegada y resumen al volver (EXP-01) ---
+const summary = $<HTMLDialogElement>("dlg-summary");
+const summaryBody = $("summary-body");
+const summaryGo = $<HTMLButtonElement>("summary-go");
+function showIntro(kind: "new" | "resume", s: Snapshot): void {
+  pendingIntro = null;
+  const d = dateOf(s.tick);
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  if (kind === "new") {
+    const b = backupToShow;
+    backupToShow = null;
+    summaryBody.innerHTML =
+      (b
+        ? `<div class="backup-box">Tu partida anterior no se pudo abrir en esta versión del juego (${esc(b.reason)}). ` +
+          `Quedó a salvo: puedes exportarla ahora o después desde el menú.<button id="backup-export">Exportar la partida anterior</button></div>`
+        : "") +
+      `<h2>Llegada a la montaña</h2>` +
+      `<p class="card-text">Es ${SEASONS[d.season]}. ${s.alive} enanos llegan con poca comida y muchas ganas de cavar.\n` +
+      `Marca roca para excavar (⛏) y planta huertos (🌱) antes de que falte comida.</p>`;
+    summaryGo.textContent = "Empezar";
+    if (b) $("backup-export").addEventListener("click", () => exportBackup(b));
+  } else {
+    const away = lastSavedAt();
+    const mins = away ? Math.round((Date.now() - away) / 60000) : null;
+    const pend = cards.slice(0, 2).map((c) => `<li>📜 ${esc(c.title)}</li>`).join("");
+    const crisis = colonists.filter((c) => c.inBreak && !c.dead).map((c) => `<li>💢 ${esc(c.name)} está en crisis</li>`).join("");
+    summaryBody.innerHTML =
+      `<p class="card-meta">${mins !== null && mins >= 2 ? `Guardada hace ${mins < 120 ? `${mins} min` : `${Math.round(mins / 60)} h`}` : "Resumen al volver"}</p>` +
+      `<h2>${esc(formatDate(s.tick))}</h2>` +
+      `<p class="sum-stats">👥 ${s.alive} · 🍄 ${Math.floor(s.stock.food)} · 🪨 ${Math.floor(s.stock.stone)} · ✨ ${Math.floor(s.stock.ore)}</p>` +
+      `<h4>Lo último</h4><ul class="sum-list">${s.log.slice(0, 3).map((l) => `<li>${esc(l)}</li>`).join("") || "<li>Nada nuevo.</li>"}</ul>` +
+      (pend || crisis ? `<h4>Pendiente</h4><ul class="sum-list">${crisis}${pend}</ul>` : "");
+    summaryGo.textContent = "Seguir";
+  }
+  closeDialogs();
+  summary.showModal();
+}
+summaryGo.addEventListener("click", () => {
+  summary.close();
+  setPaused(false);
+});
+summary.addEventListener("cancel", (e) => e.preventDefault()); // se cierra con el botón (y sigue la partida)
+
+// --- Respaldo de una partida que no se pudo cargar (auditoría fase 2, P0 #3) ---
+const backupBtn = $<HTMLButtonElement>("m-backup");
+function exportBackup(b: Backup): void {
+  downloadFile(b.data, `colonia-enana-respaldo-v${b.version}.colonia`);
+}
+function refreshBackupButton(): void {
+  readBackup()
+    .then((b) => {
+      backupBtn.hidden = !b;
+      if (b) backupBtn.textContent = `Exportar partida anterior (versión ${b.version})`;
+    })
+    .catch(() => (backupBtn.hidden = true));
+}
+backupBtn.addEventListener("click", async () => {
+  const b = await readBackup().catch(() => undefined);
+  if (b) exportBackup(b);
+});
+/** Respaldo que se anuncia en la próxima carta de llegada. */
+let backupToShow: Backup | null = null;
+function showBackupNotice(b: Backup): void {
+  backupToShow = b;
+}
+
+// --- Ajustes: sonido, vibración, subtítulos y pausa automática ---
+const AUTOPAUSE_KEY = "colonia-enana:pausa-auto";
+function loadAutoPause(): AutoPauseSettings {
+  try {
+    return { ...DEFAULT_AUTOPAUSE, ...JSON.parse(localStorage.getItem(AUTOPAUSE_KEY) ?? "{}") };
+  } catch {
+    return { ...DEFAULT_AUTOPAUSE };
+  }
+}
+let autoPause = loadAutoPause();
+send({ type: "autopause", settings: autoPause });
+
+const muteBtn = $<HTMLButtonElement>("mute");
+function renderSettings(): void {
+  const st = settings.get();
+  muteBtn.textContent = st.muted ? "🔇" : "🔊";
+  muteBtn.setAttribute("aria-label", st.muted ? "Activar sonido" : "Silenciar");
+  muteBtn.setAttribute("aria-pressed", String(st.muted));
+  const setToggle = (id: string, on: boolean) => {
+    const b = $<HTMLButtonElement>(id);
+    b.setAttribute("aria-pressed", String(on));
+    b.querySelector("b")!.textContent = on ? "Sí" : "No";
+  };
+  setToggle("o-muted", st.muted);
+  setToggle("o-haptics", st.haptics);
+  setToggle("o-captions", settings.captions());
+  setToggle("o-motion", settings.reduceMotion());
+  setToggle("o-pause-bad", autoPause.bad);
+  setToggle("o-pause-crisis", autoPause.crisis);
+  setToggle("o-pause-all", autoPause.all);
+  $<HTMLInputElement>("o-music").value = String(Math.round(st.music * 100));
+  $<HTMLInputElement>("o-sfx").value = String(Math.round(st.sfx * 100));
+}
+settings.subscribe(renderSettings);
+muteBtn.addEventListener("click", () => settings.set({ muted: !settings.get().muted }));
+$("o-muted").addEventListener("click", () => settings.set({ muted: !settings.get().muted }));
+$("o-haptics").addEventListener("click", () => settings.set({ haptics: !settings.get().haptics }));
+$("o-captions").addEventListener("click", () => settings.set({ captions: settings.captions() ? "off" : "on" }));
+$("o-motion").addEventListener("click", () => settings.set({ reduceMotion: settings.reduceMotion() ? "off" : "on" }));
+$<HTMLInputElement>("o-music").addEventListener("input", (e) => settings.set({ music: Number((e.target as HTMLInputElement).value) / 100 }));
+$<HTMLInputElement>("o-sfx").addEventListener("input", (e) => settings.set({ sfx: Number((e.target as HTMLInputElement).value) / 100 }));
+const setAutoPause = (patch: Partial<AutoPauseSettings>) => {
+  autoPause = { ...autoPause, ...patch };
+  try {
+    localStorage.setItem(AUTOPAUSE_KEY, JSON.stringify(autoPause));
+  } catch {
+    /* vale para esta sesión */
+  }
+  send({ type: "autopause", settings: autoPause });
+  renderSettings();
+};
+$("o-pause-bad").addEventListener("click", () => setAutoPause({ bad: !autoPause.bad }));
+$("o-pause-crisis").addEventListener("click", () => setAutoPause({ crisis: !autoPause.crisis }));
+$("o-pause-all").addEventListener("click", () => setAutoPause({ all: !autoPause.all }));
+const showMenuView = (v: "main" | "confirm" | "settings") => {
+  $("menu-main").hidden = v !== "main";
+  $("menu-confirm").hidden = v !== "confirm";
+  $("menu-settings").hidden = v !== "settings";
+};
+$("m-settings").addEventListener("click", () => showMenuView("settings"));
+$("m-settings-back").addEventListener("click", () => showMenuView("main"));
+renderSettings();
+
+// Subtítulos de los sonidos importantes (con el sonido apagado, o si se pidieron).
+const captionEl = $("captions");
+let captionTimer = 0;
+feedback.onCaption((text) => {
+  captionEl.textContent = text;
+  captionEl.hidden = false;
+  clearTimeout(captionTimer);
+  captionTimer = window.setTimeout(() => (captionEl.hidden = true), 3500);
+});
+
+// Toque, sonido y vibración de cada botón (delegado: vale también para botones creados después).
+document.addEventListener(
+  "click",
+  (e) => {
+    const b = (e.target as HTMLElement | null)?.closest?.("button");
+    if (!b || b.disabled) return;
+    let t: FeedbackType = "ui.tap";
+    if (b.id === "z-up" || b.id === "z-down") return; // el cambio de nivel suena al llegar la foto (ui.depth)
+    if (b.id === "pause") return feedback.emit("ui.pause", { paused: !userPaused });
+    if (b.id === "speed") return feedback.emit("ui.speed", { speed: SPEEDS[(speedIdx + 1) % SPEEDS.length] });
+    if (b.dataset.tool) t = "ui.tool";
+    else if (b.classList.contains("close") || b.id === "f-close" || b.id === "m-new-no" || b.id === "m-settings-back" || b.value === "close") t = "ui.back";
+    else if (b.hasAttribute("aria-pressed")) t = "ui.toggle";
+    feedback.emit(t, {});
+  },
+  true,
+);
+
+
+// --- Fin de un capítulo (REV2-05, mínimo de EXP-22): sin colonos vivos, no hay "game over" ---
+let chapterShown = false;
+const chapterDlg = $<HTMLDialogElement>("dlg-chapter");
+function showChapterEnd(s: Snapshot): void {
+  chapterShown = true;
+  setPaused(true);
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const causes = new Map<string, number>();
+  for (const l of s.log) {
+    const m = l.match(/murió de (.+?)\.?$/);
+    if (m) causes.set(m[1], (causes.get(m[1]) ?? 0) + 1);
+  }
+  const top = [...causes].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  $("chapter-body").innerHTML =
+    `<p class="card-meta">${esc(formatDate(s.tick))}</p><h2>Fin de un capítulo</h2>` +
+    `<p class="card-text">No queda nadie en la colonia. La montaña guarda lo que excavaron.</p>` +
+    (top.length ? `<h4>Por qué</h4><ul class="sum-list">${top.map(([c, n]) => `<li>${n > 1 ? `${n} murieron` : "Murió uno"} de ${esc(c)}</li>`).join("")}</ul>` : "") +
+    `<h4>Crónica</h4><ul class="sum-list">${s.log.slice(0, 4).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`;
+  closeDialogs();
+  chapterDlg.showModal();
+}
+chapterDlg.addEventListener("cancel", (e) => e.preventDefault());
+$("chapter-same").addEventListener("click", () => {
+  chapterDlg.close();
+  newGame(snap?.seed);
+});
+$("chapter-new").addEventListener("click", () => {
+  chapterDlg.close();
+  newGame();
+});

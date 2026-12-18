@@ -1,7 +1,9 @@
 /**
- * Deduce eventos de "sensación" comparando dos instantáneas seguidas del worker, sin tocar la
- * simulación. Sirve hasta que el worker mande eventos explícitos (ver la lista de integración en
- * docs/experiencia/sonido-y-tacto.md); entonces este módulo puede quedar solo como respaldo.
+ * Traduce las instantáneas del worker a eventos de "sensación".
+ *
+ * Si la instantánea trae `events` (hechos explícitos del núcleo: excavación, mineral, nivel, crisis y
+ * muerte, con posición exacta en cualquier nivel), se usan esos y no se deducen. El resto se sigue
+ * deduciendo comparando dos instantáneas seguidas (y todo, como respaldo, si `events` falta).
  *
  * Qué deduce:
  * - Casillas sólidas que pasan a abiertas en el nivel visible → "dig.done" (con material).
@@ -63,6 +65,8 @@ export class SnapshotWatcher {
   private recentDeathTick = -Infinity;
   private primed = false;
   private oreSeenThisSnap = false;
+  /** La instantánea trae hechos explícitos: no deducir excavación, mineral, nivel, crisis ni muerte. */
+  private explicit = false;
 
   constructor(private readonly emit: Emit, private readonly now: () => number = () => performance.now()) {}
 
@@ -71,6 +75,8 @@ export class SnapshotWatcher {
     const p = this.prev;
     const nowMs = this.now();
     this.oreSeenThisSnap = false;
+    this.explicit = s.events !== undefined;
+    if (s.events) this.explicitEvents(s);
     if (p && p.z !== s.z) this.emit("ui.depth", { z: s.z, from: p.z });
     if (p && p.z === s.z && p.w === s.w && p.h === s.h && p.tiles.length === s.tiles.length) this.diffTiles(p, s);
     this.digHits(s, nowMs);
@@ -87,6 +93,35 @@ export class SnapshotWatcher {
     this.primed = true;
   }
 
+  /** Hechos explícitos del núcleo (con posición exacta, también en otros niveles). */
+  private explicitEvents(s: Snapshot): void {
+    let n = 0;
+    for (const e of s.events!) {
+      const pos = { x: e.x, y: e.y, z: e.z };
+      switch (e.type) {
+        case "dig": {
+          const m = materialOfTile(e.tile) ?? "rock";
+          if (n++ < MAX_POS_EVENTS) this.emit("dig.done", { material: m, ...pos });
+          if (e.ore) this.emit("ore.found", pos);
+          break;
+        }
+        case "levelup":
+          this.emit("levelup", { ...pos, name: e.name, skill: e.skill, level: e.level });
+          break;
+        case "crisis":
+          this.emit("crisis", { ...pos, name: e.name, kind: e.kind.toLowerCase() });
+          break;
+        case "crisis.end":
+          this.emit("crisis.end", { ...pos, name: e.name });
+          break;
+        case "death":
+          this.recentDeathTick = s.tick;
+          this.emit("death", { ...pos, name: e.name, cause: e.cause });
+          break;
+      }
+    }
+  }
+
   private diffTiles(p: Snapshot, s: Snapshot): void {
     let n = 0;
     const w = s.w;
@@ -98,6 +133,7 @@ export class SnapshotWatcher {
       const y = (i / w) | 0;
       const m = materialOfTile(a);
       if (m && (b === T_OPEN || b === T_STAIR)) {
+        if (this.explicit) continue;
         if (n++ < MAX_POS_EVENTS) this.emit("dig.done", { material: m, x, y, z: s.z });
         if (m === "ore") {
           this.oreSeenThisSnap = true;
@@ -154,6 +190,10 @@ export class SnapshotWatcher {
   private log(prev: readonly string[], next: readonly string[], s: Snapshot): void {
     for (const line of newLogLines(prev, next)) {
       let m: RegExpMatchArray | null;
+      if (this.explicit) {
+        if (/no puede|no se pudo|no hay trabajo|no obedece|no responde/i.test(line)) this.emit("ui.denied", { reason: line });
+        continue;
+      }
       if (/mineral/i.test(line)) {
         // Si se excavó en el nivel visible ya salió con posición (diffTiles); si no, sin posición.
         if (!this.oreSeenThisSnap) this.emit("ore.found", {});
@@ -169,16 +209,18 @@ export class SnapshotWatcher {
   }
 
   private people(s: Snapshot, list: ColonistSummary[]): void {
+    // Llegadas solo si ya se conocía la lista (la primera lista de una partida no es una llegada).
+    const known = this.colonists.size > 0;
     for (const c of list) {
       const old = this.colonists.get(c.agent);
-      if (old && this.primed) {
+      if (old && this.primed && !this.explicit) {
         const pos = { x: c.x, y: c.y, z: c.z };
         if (!old.dead && c.dead) {
           this.recentDeathTick = s.tick;
           this.emit("death", { ...pos, name: c.name });
         } else if (!old.inBreak && c.inBreak) this.emit("crisis", { ...pos, name: c.name });
         else if (old.inBreak && !c.inBreak && !c.dead) this.emit("crisis.end", { ...pos, name: c.name });
-      } else if (!old && this.primed && !c.dead) {
+      } else if (!old && known && !c.dead) {
         this.emit("arrival", { x: c.x, y: c.y, z: c.z, name: c.name });
       }
       this.colonists.set(c.agent, c);

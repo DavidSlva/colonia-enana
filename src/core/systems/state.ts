@@ -4,8 +4,9 @@
  */
 import { GameMap, TILE_INFO, Mark } from "../map";
 import { Agents } from "../agents";
-import { STAIR_BUILD_TICKS, STAIR_EXTRA_TICKS, JOB_BACKOFF_TICKS, DEFAULT_PRIORITY } from "./tuning";
-import { NUM_SKILLS, skillOfMark } from "./worktypes";
+import { STAIR_BUILD_TICKS, STAIR_EXTRA_TICKS, JOB_BACKOFF_TICKS, DEFAULT_PRIORITY, FORAGE_TICKS } from "./tuning";
+import { NUM_SKILLS, skillOfMark, JOB_BURY, JOB_FORAGE, isMarkJob } from "./worktypes";
+import { BURY_WORK_TICKS } from "./burial";
 
 const growI32 = (a: Int32Array, n: number, fill = 0): Int32Array<ArrayBuffer> => {
   const b = new Int32Array(n);
@@ -20,7 +21,9 @@ const growU8 = (a: Uint8Array, n: number): Uint8Array<ArrayBuffer> => {
 };
 
 /**
- * Tablero de trabajos. Un trabajo existe por cada casilla marcada (Mark.Dig o Mark.Stair).
+ * Tablero de trabajos. Un trabajo existe por cada casilla marcada (Mark.Dig o Mark.Stair) y por cada
+ * cadáver por enterrar (JOB_BURY, sin marca: lo crea el sistema de entierros) y por cada casilla de
+ * hongos silvestres que se recolecta (JOB_FORAGE, sin marca: lo crea el sistema de recolección).
  * Pool de ids con lista libre; `jobAt` mapea casilla → id (o -1).
  */
 export class JobBoard {
@@ -34,7 +37,7 @@ export class JobBoard {
   /** Trabajos vivos sin reclamar (incluye los que esperan por back-off). */
   open = 0;
   target = new Int32Array(this.capacity).fill(-1); // casilla, -1 = ranura libre
-  kind = new Uint8Array(this.capacity); // Mark.Dig | Mark.Stair
+  kind = new Uint8Array(this.capacity); // Mark.Dig | Mark.Stair | JOB_BURY | JOB_FORAGE
   /** Oficio (índice en SKILLS) del trabajo. */
   skill = new Uint8Array(this.capacity);
   /** Trabajos sin reclamar por oficio (para no buscar oficios sin trabajos). */
@@ -111,7 +114,7 @@ export class JobBoard {
 
   /** ¿Está libre (sin reclamar y con su marca)? Las búsquedas acotadas no miran el back-off. */
   free(id: number): boolean {
-    return this.claim[id] < 0 && this.map.marks[this.target[id]] === this.kind[id];
+    return this.claim[id] < 0 && (!isMarkJob(this.kind[id]) || this.map.marks[this.target[id]] === this.kind[id]);
   }
 
   /** ¿Está libre y fuera de back-off? (para los sondeos caros). */
@@ -121,6 +124,8 @@ export class JobBoard {
 
   /** Ticks de trabajo necesarios. */
   workTime(id: number): number {
+    if (this.kind[id] === JOB_BURY) return BURY_WORK_TICKS;
+    if (this.kind[id] === JOB_FORAGE) return FORAGE_TICKS;
     const info = TILE_INFO[this.map.tiles[this.target[id]]];
     if (this.kind[id] === Mark.Stair) return info.solid ? info.digTime + STAIR_EXTRA_TICKS : STAIR_BUILD_TICKS;
     return info.digTime;
@@ -225,6 +230,10 @@ export class SystemsState {
   farmSlice = 0;
   markSlice = 0;
   assignCursor = 0;
+  /** Recolección (forage.ts): trabajos de recolección vivos, si es urgente y último aviso en el registro. */
+  forageJobs = 0;
+  forageUrgent = false;
+  forageSaidTick = -1_000_000;
 
   constructor(map: GameMap, agents: Agents, farmSlices: number) {
     this.jobs = new JobBoard(map);

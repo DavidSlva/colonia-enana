@@ -16,7 +16,7 @@
 
   <header id="hud">
     <div id="hud-left">
-    <div id="s-date"></div>
+    <div id="s-date-row"><span id="s-date"></span><b id="s-level">Nivel 0</b></div>
     <div id="stats">
       <span title="Colonos vivos">👥 <b id="s-alive">0</b></span>
       <span title="Comida">🍄 <b id="s-food">0</b></span>
@@ -28,6 +28,7 @@
     <div class="hud-buttons">
       <button id="speed" aria-label="Velocidad">1x</button>
       <button id="pause" aria-label="Pausar">⏸</button>
+      <button id="mute" aria-label="Silenciar" aria-pressed="false">🔊</button>
       <button id="menu-btn" aria-label="Menú">☰</button>
     </div>
   </header>
@@ -35,6 +36,7 @@
   <div id="zbar">
     <button id="z-up" aria-label="Subir un nivel">▲</button>
     <div id="z-label"><b>Nivel 0</b><small>superficie</small></div>
+    <div id="z-gauge" role="img" aria-label="Profundidad"></div>
     <button id="z-down" aria-label="Bajar un nivel">▼</button>
   </div>
 
@@ -49,6 +51,7 @@
 
   <div id="paused-tag" hidden>En pausa</div>
   <div id="log" aria-live="polite"></div>
+  <div id="captions" role="status" aria-live="polite" hidden></div>
 
   <nav id="tools">
     <button data-tool="select" class="active"><span>👆</span>Seleccionar</button>
@@ -92,6 +95,19 @@
     <div id="card-body"></div>
   </dialog>
 
+  <dialog id="dlg-summary" class="panel">
+    <div id="summary-body"></div>
+    <button id="summary-go">Seguir</button>
+  </dialog>
+
+  <dialog id="dlg-chapter" class="panel">
+    <div id="chapter-body"></div>
+    <div class="chapter-btns">
+      <button id="chapter-same">Otra colonia en esta montaña</button>
+      <button id="chapter-new">Otra montaña</button>
+    </div>
+  </dialog>
+
   <dialog id="menu">
     <form method="dialog">
       <h2>Colonia Enana</h2>
@@ -99,8 +115,24 @@
         <button type="button" id="m-new">Nueva partida</button>
         <button type="button" id="m-export">Exportar partida</button>
         <button type="button" id="m-import">Importar partida</button>
+        <button type="button" id="m-settings">Sonido y avisos</button>
+        <button type="button" id="m-backup" hidden>Exportar partida anterior</button>
         <button value="close">Volver al juego</button>
         <p class="hint">La partida se guarda sola cada 30 segundos y al salir de la app.</p>
+      </div>
+      <div id="menu-settings" hidden>
+        <button type="button" class="opt" id="o-muted" aria-pressed="false">Silencio <b>No</b></button>
+        <label class="slider">Música <input id="o-music" type="range" min="0" max="100" step="5" /></label>
+        <label class="slider">Efectos <input id="o-sfx" type="range" min="0" max="100" step="5" /></label>
+        <button type="button" class="opt" id="o-haptics" aria-pressed="true">Vibración <b>Sí</b></button>
+        <button type="button" class="opt" id="o-captions" aria-pressed="false">Subtítulos <b>No</b></button>
+        <button type="button" class="opt" id="o-motion" aria-pressed="false">Reducir movimiento <b>No</b></button>
+        <h3>Pausar solo cuando…</h3>
+        <button type="button" class="opt" id="o-pause-bad" aria-pressed="true">llega una carta mala <b>Sí</b></button>
+        <button type="button" class="opt" id="o-pause-crisis" aria-pressed="true">un enano entra en crisis <b>Sí</b></button>
+        <button type="button" class="opt" id="o-pause-all" aria-pressed="false">llega cualquier carta <b>No</b></button>
+        <p class="hint">Las amenazas, las muertes y las cartas con opciones pausan siempre.</p>
+        <button type="button" id="m-settings-back">Volver</button>
       </div>
       <div id="menu-confirm" hidden>
         <p>¿Empezar una partida nueva? Se pierde la actual (expórtala antes si quieres conservarla).</p>

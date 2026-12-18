@@ -17,7 +17,7 @@ import type { Sim } from "../sim";
 import { Activity, Tier } from "../agents";
 import { Tile } from "../map";
 import type { Rng } from "../rng";
-import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
+import { TICKS_PER_DAY, TICKS_PER_YEAR, dateOf, SEASONS } from "../calendar";
 import { SKILLS, SKILL_LABEL, type PeopleAPI, type PersonCard, type Reason } from "./api";
 import {
   ANIMALS,
@@ -36,6 +36,7 @@ import {
   FRIEND_AT,
   FRIEND_LOST,
   GOALS,
+  type GoalDef,
   GOAL_FARM_LEVEL,
   GOAL_FRIENDS,
   LEVEL_TITLES,
@@ -90,6 +91,10 @@ const SKILL_FARM = SKILLS.indexOf("agricultura");
 export const STRESS_MOOD = -10;
 /** Ticks tras una crisis en los que no puede empezar otra. */
 export const BREAK_COOLDOWN = TICKS_PER_DAY * 2;
+/** Bonificación de velocidad de trabajo (%) durante un ánimo creativo. */
+export const INSPIRED_SPEED_PCT = 25;
+/** Hasta dónde llenan la necesidad de crear los ratos libres; al llegar, "Creó algo con sus propias manos". */
+export const CREATE_SATISFIED = 500;
 /** Distancia a la que la compañía de otros llena un poco la necesidad social. */
 export const COMPANY_RANGE = 6;
 /** Cada cuántas pasadas de habilidades (200 ticks) las opiniones tibias se acercan 1 punto a 0. */
@@ -130,11 +135,31 @@ const COLUMNS: readonly (readonly [string, ArrCtor, number])[] = [
   ["relO", Int32Array, MAX_RELATIONS], // persona + 1 (0 = libre)
   ["relOp", Int8Array, MAX_RELATIONS], // opinión -100..100
   ["relK", Uint8Array, MAX_RELATIONS], // RelKind
+  // Formato 2 (REV2-05): causa y momento de la muerte. Al cargar una partida de formato 1 quedan en 0.
+  ["deathTick", Int32Array, 1], // tick de la muerte + 1 (0 = vivo o sin registrar)
+  ["deathCause", Uint8Array, 1], // índice en DEATH_CAUSES
 ];
+/** Columnas que no existían en el formato 1 de guardado. */
+const FORMAT2_COLUMNS = new Set(["deathTick", "deathCause"]);
+/**
+ * Causas de muerte conocidas (el orden se guarda: agregar al final). Una causa que no está en la lista se
+ * guarda como 0 y se muestra como "causas desconocidas".
+ */
+export const DEATH_CAUSES = ["causas desconocidas", "hambre", "sus heridas", "un accidente", "vejez", "enfermedad", "frío", "una prueba"] as const;
 
 const SAVE_MAGIC = 0x314c5050; // "PPL1"
-const SAVE_FORMAT = 1;
+const SAVE_FORMAT = 2;
 const HEADER = 24;
+
+/**
+ * Baja solo la primera letra de un motivo para usarlo en medio de una frase, y no la toca si el motivo
+ * empieza con un nombre propio de la colonia (REV2-06: "murió Ivar Hondo", no "murió ivar hondo").
+ */
+export function lowerFirst(label: string, names: readonly string[]): string {
+  if (!label) return label;
+  for (const n of names) if (n && label.startsWith(n)) return label;
+  return label[0].toLowerCase() + label.slice(1);
+}
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const idiv = (a: number, b: number) => Math.trunc(a / b);
@@ -182,6 +207,8 @@ export class People implements PeopleAPI {
   relO!: Int32Array;
   relOp!: Int8Array;
   relK!: Uint8Array;
+  deathTick!: Int32Array;
+  deathCause!: Uint8Array;
 
   /** Colono de cada persona (-1 = ninguno). Se reconstruye en cada pasada; no se guarda. */
   agentOf = new Int32Array(0);
@@ -191,6 +218,13 @@ export class People implements PeopleAPI {
   private bodies: number[] = [];
   private cultureReady = false;
   private goalWeights = new Int32Array(GOALS.length);
+  /**
+   * Aportes externos al ánimo con etiqueta propia (pensamientos de eventos, heridas). Lo instala el
+   * módulo de eventos (src/core/events); devuelve la suma y, si hay `out`, agrega los motivos.
+   */
+  moodHook: ((p: number, tick: number, out?: Reason[]) => number) | null = null;
+  /** Motivo por el que la persona no trabaja (pausa de un evento, convalecencia) o null. Lo instala el módulo de eventos. */
+  restHook: ((p: number) => string | null) | null = null;
 
   constructor(sim: Sim, capacity = 64) {
     this.sim = sim;
@@ -296,20 +330,8 @@ export class People implements PeopleAPI {
       this.used[sb + s] = sim.tick;
     }
 
-    // Meta de vida, ponderada por valores y rasgos.
-    let total = 0;
-    const w = this.goalWeights;
-    for (let g = 0; g < GOALS.length; g++) {
-      let x = 10;
-      for (const v of GOALS[g].values) x += Math.max(0, this.value[vb + v]);
-      for (const f of GOALS[g].facets) x += Math.max(0, this.facet[fb + f] - 50);
-      w[g] = x;
-      total += x;
-    }
-    let pick = r.int(total);
-    let g = 0;
-    while (pick >= w[g]) pick -= w[g++];
-    this.goal[p] = g;
+    // Meta de vida, ponderada por valores y rasgos. Sin metas que ya llega cumplidas (REV2-07).
+    this.goal[p] = this.pickGoal(p, r, this.skill[sb + SKILL_FARM] >= GOAL_FARM_LEVEL ? "tierra" : null);
     this.goalDone[p] = 0;
 
     this.computeNeedRates(p);
@@ -321,6 +343,26 @@ export class People implements PeopleAPI {
     this.moodV[p] = this.baseline(p);
     // El flujo de generación ya no se necesita: se borra para no engordar las partidas.
     sim.rngs.delete(name);
+  }
+
+  /** Elige una meta de vida ponderada por valores y rasgos, sin la de tipo `skip`. */
+  private pickGoal(p: number, r: Rng, skip: GoalDef["check"] | null): number {
+    const vb = p * NUM_VALUES;
+    const fb = p * NUM_FACETS;
+    let total = 0;
+    const w = this.goalWeights;
+    for (let g = 0; g < GOALS.length; g++) {
+      let x = 10;
+      for (const v of GOALS[g].values) x += Math.max(0, this.value[vb + v]);
+      for (const f of GOALS[g].facets) x += Math.max(0, this.facet[fb + f] - 50);
+      if (skip !== null && GOALS[g].check === skip) x = 0;
+      w[g] = x;
+      total += x;
+    }
+    let pick = r.int(total);
+    let g = 0;
+    while (pick >= w[g]) pick -= w[g++];
+    return g;
   }
 
   /** Tasas de caída de las necesidades (por pasada de 10 ticks, sobre NEED_MAX). 0 = no la tiene. */
@@ -356,6 +398,8 @@ export class People implements PeopleAPI {
       if (a !== b && this.relIndex(a, b) < 0) {
         this.setRelation(a, b, RelKind.Pareja, 60 + r.int(31));
         this.setRelation(b, a, RelKind.Pareja, 60 + r.int(31));
+        // Quien llega con pareja no puede tener "Formar una familia" como meta: se le regalaría (REV2-07).
+        for (const x of [a, b]) if (GOALS[this.goal[x]].check === "pareja") this.goal[x] = this.pickGoal(x, r, "pareja");
       }
     }
     this.sim.rngs.delete("personas:fundadores");
@@ -413,6 +457,7 @@ export class People implements PeopleAPI {
         text: `${name} domina por fin el oficio de ${label.toLowerCase()}. Sus compañeros lo miran con respeto.`,
         options: [],
         personId: id,
+        gravity: "buena",
       });
       if (GOALS[this.goal[id]].check === "maestro") this.completeGoal(id);
     } else {
@@ -420,16 +465,45 @@ export class People implements PeopleAPI {
       const title = LEVEL_TITLES[level];
       if (title) sim.say(`${name} ya es ${title} en ${label}.`);
     }
+    // Evento para la pantalla solo en los niveles con título (5, 10, 15, 20), como el registro.
+    if (level >= MAX_LEVEL || LEVEL_TITLES[level]) sim.emit({ type: "levelup", person: id, skill, level });
   }
 
   workSpeed(id: number, skill: number): number {
     if (!this.valid(id)) return 100;
-    if (this.brk[id] !== Break.None) return 50;
-    return clamp(75 + this.skillLevel(id, skill) * 6 + idiv(this.moodV[id], 5), 50, 200);
+    const b = this.brk[id];
+    if (b !== Break.None && b !== Break.Creativo) return 50;
+    const v = clamp(75 + this.skillLevel(id, skill) * 6 + idiv(this.moodV[id], 5), 50, 200);
+    // Ánimo creativo (inspiración): trabaja un INSPIRED_SPEED_PCT % más rápido en cualquier oficio.
+    return b === Break.Creativo ? idiv(v * (100 + INSPIRED_SPEED_PCT), 100) : v;
   }
 
+  /** ¿Tiene un ánimo creativo (inspiración)? Es un estado bueno: trabaja, obedece y no cuenta como crisis. */
+  inspired(id: number): boolean {
+    return this.valid(id) && this.brk[id] === Break.Creativo;
+  }
+
+  /** Motivo por el que no trabaja (pausa por un evento, herida), o null. */
+  resting(id: number): string | null {
+    return this.restHook && this.valid(id) && !this.dead[id] ? this.restHook(id) : null;
+  }
+
+  /** Empieza una crisis elegida por su personalidad (efecto "crisis" de los eventos). false si no se pudo. */
+  forceBreak(id: number): boolean {
+    if (!this.valid(id) || this.dead[id] || this.brk[id] !== Break.None) return false;
+    this.startBreak(id, this.pickBreak(id, this.rng));
+    return true;
+  }
+
+  /** Cambia la opinión de a sobre b (efecto "relacion" de los eventos), con amistad/rencor por histéresis. */
+  adjustOpinion(a: number, b: number, delta: number): void {
+    if (!this.valid(a) || !this.valid(b) || a === b || this.dead[a]) return;
+    this.changeOpinion(a, b, delta | 0);
+  }
+
+  /** Crisis mala (rabieta, melancolía, huida). El ánimo creativo no cuenta: ver inspired. */
   inBreak(id: number): boolean {
-    return this.valid(id) && this.brk[id] !== Break.None;
+    return this.valid(id) && this.brk[id] !== Break.None && this.brk[id] !== Break.Creativo;
   }
 
   /** Tipo de crisis actual (Break en data.ts; 0 = ninguna). */
@@ -440,7 +514,7 @@ export class People implements PeopleAPI {
   /** Nombre de la crisis actual ("Rabieta", "Melancolía"…) o null. Barato (sin crear la ficha). */
   breakLabel(id: number): string | null {
     const b = this.breakKind(id);
-    return b === Break.None ? null : BREAKS[b].label;
+    return b === Break.None || b === Break.Creativo ? null : BREAKS[b].label;
   }
 
   mood(id: number): number {
@@ -662,6 +736,7 @@ export class People implements PeopleAPI {
       sum += e;
       if (out) out.push({ label: this.fill(thoughtDef(this.thT[i] - 1).label, p, this.thOther[i]), value: e, untilTick: this.thUntil[i] });
     }
+    if (this.moodHook) sum += this.moodHook(p, tick, out);
     const nb = p * NUM_NEEDS;
     for (let n = 0; n < NUM_NEEDS; n++) {
       const v = this.need[nb + n];
@@ -806,7 +881,8 @@ export class People implements PeopleAPI {
     };
     const awake = act !== Activity.Sleeping;
     // Compañía: cae despierto (cada 20 ticks); la llenan las charlas y, un poco, tener gente cerca.
-    if (awake && (this.sim.tick / 10) % 2 === 0) dec(N.social, rate[nb + N.social]);
+    // (Esta pasada corre con tick ≡ 7 mod 10: hace falta el Math.floor para que alterne.)
+    if (awake && Math.floor(this.sim.tick / 10) % 2 === 0) dec(N.social, rate[nb + N.social]);
     // Ocio: cae trabajando; se recupera sin trabajo (pasear, descansar) y un poco durmiendo.
     if (act === Activity.Working || hasJob) dec(N.ocio, rate[nb + N.ocio]);
     else inc(N.ocio, act === Activity.Sleeping ? 2 : 8);
@@ -822,7 +898,11 @@ export class People implements PeopleAPI {
     // y del todo con un ánimo creativo.
     if (rate[nb + N.crear] > 0) {
       if (awake) dec(N.crear, rate[nb + N.crear]);
-      if (act === Activity.Idle && !hasJob) inc(N.crear, 4);
+      if (act === Activity.Idle && !hasJob && need[nb + N.crear] < CREATE_SATISFIED) {
+        inc(N.crear, 4);
+        // Terminó una figurita tallada en sus ratos libres.
+        if (need[nb + N.crear] >= CREATE_SATISFIED) this.thought(p, "creo_algo");
+      }
     }
     if (this.brk[p] === Break.Creativo) inc(N.crear, 20);
   }
@@ -860,19 +940,20 @@ export class People implements PeopleAPI {
     }
   }
 
-  /** La personalidad decide la crisis: coléricos → rabieta, sombríos → melancolía, temerosos → huida. */
+  /**
+   * La personalidad decide la crisis: coléricos → rabieta, sombríos → melancolía, temerosos → huida.
+   * El ánimo creativo ya no sale del estrés: es una inspiración que solo llega con buen ánimo (runBreaks).
+   */
   private pickBreak(p: number, r: Rng): Break {
     const fb = p * NUM_FACETS;
     const fa = (f: number) => this.facet[fb + f];
     const w0 = Math.max(1, 10 + (fa(F.colera) - 50) + idiv(50 - fa(F.templanza), 2));
     const w1 = Math.max(1, 10 + (50 - fa(F.alegria)) + idiv(fa(F.ansiedad) - 50, 2));
     const w2 = Math.max(1, 5 + (50 - fa(F.valentia)) + idiv(fa(F.aventura) - 50, 2));
-    const w3 = Math.max(0, fa(F.imaginacion) - 60 + idiv(Math.max(0, fa(F.curiosidad) - 60), 2));
-    let x = r.int(w0 + w1 + w2 + w3);
+    let x = r.int(w0 + w1 + w2);
     if ((x -= w0) < 0) return Break.Rabieta;
     if ((x -= w1) < 0) return Break.Melancolia;
-    if ((x -= w2) < 0) return Break.Huida;
-    return Break.Creativo;
+    return Break.Huida;
   }
 
   private startBreak(p: number, b: Break): void {
@@ -886,14 +967,16 @@ export class People implements PeopleAPI {
     let worst: Reason | null = null;
     for (const r of reasons) if (r.value < 0 && (!worst || r.value < worst.value)) worst = r;
     const name = sim.names[p] ?? "Alguien";
-    const text = def.text.replace("{n}", name).replace("{m}", worst ? worst.label.toLowerCase() : "todo a la vez");
-    sim.addCard({ title: `${def.title}: ${name}`, text, options: [], personId: p });
-    sim.say(b === Break.Creativo ? `${name} tiene un arrebato creador.` : `${name} sufre una crisis: ${def.label.toLowerCase()}.`);
+    const text = def.text.replace("{n}", name).replace("{m}", worst ? lowerFirst(worst.label, sim.names) : "todo a la vez");
+    sim.addCard({ title: `${def.title}: ${name}`, text, options: [], personId: p, gravity: b === Break.Creativo ? "buena" : "mala" });
+    if (b !== Break.Creativo) sim.emit({ type: "crisis", person: p, label: def.label });
+    sim.say(b === Break.Creativo ? `${name} rebosa de ideas: trabaja con ánimo creativo.` : `${name} sufre una crisis: ${def.label.toLowerCase()}.`);
   }
 
   private endBreak(p: number): void {
     const b = this.brk[p];
     this.brk[p] = Break.None;
+    if (b !== Break.Creativo) this.sim.emit({ type: "crisis.end", person: p });
     if (b === Break.Creativo) {
       this.stress[p] = idiv(this.stress[p], 4);
       this.need[p * NUM_NEEDS + N.crear] = NEED_MAX;
@@ -937,7 +1020,7 @@ export class People implements PeopleAPI {
       const raging = this.brk[p] === Break.Rabieta;
       const wantsChat = raging
         ? r.int(100) < 40
-        : this.brk[p] === Break.None && r.int(200) < 2 + idiv(this.facet[p * NUM_FACETS + F.sociabilidad], 10);
+        : !this.inBreak(p) && r.int(200) < 2 + idiv(this.facet[p * NUM_FACETS + F.sociabilidad], 10);
       const pos = ag.pos[a];
       const z = (pos / plane) | 0;
       const rem = pos - z * plane;
@@ -1024,7 +1107,7 @@ export class People implements PeopleAPI {
     this.thought(p, "pareja_nueva", q);
     this.thought(q, "pareja_nueva", p);
     const sim = this.sim;
-    sim.addCard({ title: "Nueva pareja", text: `${sim.names[p]} y ${sim.names[q]} se buscan a todas horas. Ahora son pareja.`, options: [], personId: p });
+    sim.addCard({ title: "Nueva pareja", text: `${sim.names[p]} y ${sim.names[q]} se buscan a todas horas. Ahora son pareja.`, options: [], personId: p, gravity: "buena" });
     sim.say(`${sim.names[p]} y ${sim.names[q]} son pareja.`);
     for (const x of [p, q]) if (GOALS[this.goal[x]].check === "pareja") this.completeGoal(x);
   }
@@ -1126,6 +1209,7 @@ export class People implements PeopleAPI {
       text: `${sim.names[p]} cumplió lo que más deseaba en la vida: ${GOALS[this.goal[p]].label.toLowerCase()}. Hoy está en paz.`,
       options: [],
       personId: p,
+      gravity: "buena",
     });
     sim.say(`${sim.names[p]} cumplió la meta de su vida.`);
   }
@@ -1136,6 +1220,38 @@ export class People implements PeopleAPI {
 
   ageOf(p: number): number {
     return this.age0[p] + Math.floor((this.sim.tick - this.born[p]) / TICKS_PER_YEAR);
+  }
+
+  /**
+   * Anota la causa y el momento de la muerte (lo llama kill en systems/needs.ts al morir el colono).
+   * Devuelve los nombres de quienes la lloran: pareja, familia y amigos vivos, de mayor a menor opinión.
+   */
+  recordDeath(id: number, cause: string): string[] {
+    if (!this.valid(id)) return [];
+    const k = (DEATH_CAUSES as readonly string[]).indexOf(cause);
+    this.deathCause[id] = k < 0 ? 0 : k;
+    this.deathTick[id] = this.sim.tick + 1;
+    const out: { name: string; op: number; o: number }[] = [];
+    for (let r = 0; r < MAX_RELATIONS; r++) {
+      const i = id * MAX_RELATIONS + r;
+      if (this.relO[i] === 0) continue;
+      const kind = this.relK[i];
+      if (kind !== RelKind.Pareja && kind !== RelKind.Familia && kind !== RelKind.Amistad) continue;
+      const o = this.relO[i] - 1;
+      if (o === id || this.dead[o] || this.deathTick[o] > 0) continue;
+      out.push({ name: this.sim.names[o] ?? "?", op: this.relOp[i], o });
+    }
+    out.sort((x, y) => y.op - x.op || x.o - y.o);
+    return out.map((x) => x.name);
+  }
+
+  /** Causa de muerte para la ficha. */
+  private deathInfo(p: number): NonNullable<PersonCard["death"]> {
+    const tick = this.deathTick[p] - 1;
+    const cause = DEATH_CAUSES[this.deathCause[p]] ?? DEATH_CAUSES[0];
+    const d = dateOf(tick);
+    const when = `el día ${d.day} de ${SEASONS[d.season]}${d.year > 1 ? ` del año ${d.year}` : ""}`;
+    return { cause, tick, text: `Murió de ${cause} ${when}.` };
   }
 
   card(id: number): PersonCard {
@@ -1204,10 +1320,11 @@ export class People implements PeopleAPI {
       name: sim.names[p] ?? "?",
       age: this.ageOf(p),
       mood,
-      moodLabel: dead ? "Difunto" : b !== Break.None ? BREAKS[b].label : moodLabel(mood, stress),
+      moodLabel: dead ? "Difunto" : b === Break.Creativo ? "✨ Ánimo creativo" : b !== Break.None ? BREAKS[b].label : moodLabel(mood, stress),
       stress,
       reasons,
-      breakState: b === Break.None ? null : BREAKS[b].label,
+      // El ánimo creativo no es una crisis: no se muestra como tal (va en moodLabel).
+      breakState: b === Break.None || b === Break.Creativo ? null : BREAKS[b].label,
       traits,
       values,
       likes: [MATERIALS[this.like[p * 4]].label, FOODS[this.like[p * 4 + 1]], COLORS[this.like[p * 4 + 2]], ANIMALS[this.like[p * 4 + 3]]],
@@ -1217,6 +1334,7 @@ export class People implements PeopleAPI {
       relations,
       memories,
       lifeGoal: GOALS[this.goal[p]].label + (this.goalDone[p] ? " (cumplida)" : ""),
+      ...(this.deathTick[p] > 0 ? { death: this.deathInfo(p) } : {}),
     };
   }
 
@@ -1227,7 +1345,7 @@ export class People implements PeopleAPI {
   /**
    * Formato PPL1 (cabecera little-endian; las columnas se copian con el orden de bytes de la
    * plataforma, little-endian en todos los teléfonos y PC actuales):
-   *   u32 magia "PPL1" · u32 formato (1) · u32 count · i8[12] cultura (10 + relleno)
+   *   u32 magia "PPL1" · u32 formato (2; el 1 se sigue leyendo, sin las columnas de muerte) · u32 count · i8[12] cultura (10 + relleno)
    *   por cada columna de COLUMNS, en orden: u32 bytes · datos (count × paso × tamaño) · relleno a 4
    * El azar ("personas") vive en sim.rngs y lo guarda save.ts. agentOf y la rejilla se reconstruyen.
    */
@@ -1259,7 +1377,7 @@ export class People implements PeopleAPI {
     const dv = new DataView(buf);
     if (buf.byteLength < HEADER || dv.getUint32(0, true) !== SAVE_MAGIC) throw new Error("Datos de personas inválidos.");
     const fmt = dv.getUint32(4, true);
-    if (fmt !== SAVE_FORMAT) throw new Error(`Formato de personas desconocido: ${fmt}`);
+    if (fmt !== SAVE_FORMAT && fmt !== 1) throw new Error(`Formato de personas desconocido: ${fmt}`);
     const count = dv.getUint32(8, true);
     const pp = new People(sim, Math.max(64, count * 2));
     pp.count = count;
@@ -1268,6 +1386,7 @@ export class People implements PeopleAPI {
     const self = pp as unknown as Record<string, Arr>;
     let o = HEADER;
     for (const [name, Ctor, stride] of COLUMNS) {
+      if (fmt === 1 && FORMAT2_COLUMNS.has(name)) continue; // partida vieja: sin datos de muerte
       const bytes = dv.getUint32(o, true);
       o += 4;
       if (bytes !== count * stride * Ctor.BYTES_PER_ELEMENT || o + bytes > buf.byteLength) throw new Error("Datos de personas dañados.");

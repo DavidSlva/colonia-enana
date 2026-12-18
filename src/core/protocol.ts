@@ -2,6 +2,7 @@
 import type { Mark } from "./map";
 import type { Command } from "./sim";
 import type { PersonCard, EventCard } from "./people/api";
+import type { AutoPauseSettings } from "./autopause";
 
 /** Ticks por segundo a velocidad 1x. */
 export const BASE_TPS = 10;
@@ -11,7 +12,8 @@ export type PlayerCommand = Extract<Command, { type: "priority" | "order" | "dra
 
 export type ToSim =
   | { type: "new"; seed: number }
-  | { type: "load"; data: ArrayBuffer }
+  /** Carga una partida. `tag` vuelve en "loaded" o "error" ("boot" al arrancar, "import" al importar). */
+  | { type: "load"; data: ArrayBuffer; tag?: string }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   | { type: "pause"; paused: boolean }
@@ -21,6 +23,8 @@ export type ToSim =
   /** Huertos en un rectángulo (cada casilla cuesta piedra; se plantan mientras alcance). */
   | { type: "farm"; x0: number; y0: number; x1: number; y1: number; z: number }
   | PlayerCommand
+  /** Preferencias de pausa automática del jugador (se guardan en localStorage, no en la partida). */
+  | { type: "autopause"; settings: AutoPauseSettings }
   /** Abre (agent) o cierra (null) la ficha de un colono: el worker responde con "person" ~2 veces por segundo. */
   | { type: "inspect"; agent: number | null };
 
@@ -51,6 +55,17 @@ export interface ColonistSummary {
   priorities: number[];
 }
 
+/**
+ * Hecho puntual para sonido, vibración y efectos, con posición en el mapa (todos los niveles).
+ * Sale de SimEvent (src/core/sim.ts); el worker resuelve posiciones y nombres.
+ */
+export type GameEvent =
+  | { type: "dig"; x: number; y: number; z: number; tile: number; ore: boolean }
+  | { type: "levelup"; x: number; y: number; z: number; name: string; skill: string; level: number }
+  | { type: "crisis"; x: number; y: number; z: number; name: string; kind: string }
+  | { type: "crisis.end"; x: number; y: number; z: number; name: string }
+  | { type: "death"; x: number; y: number; z: number; name: string; cause: string };
+
 export interface Snapshot {
   type: "snapshot";
   tick: number;
@@ -75,6 +90,14 @@ export interface Snapshot {
   /** Lista de colonos y cartas pendientes: solo en algunas fotos (~2 por segundo); si falta, vale la anterior. */
   colonists?: ColonistSummary[];
   cards?: EventCard[];
+  /** Hechos desde la foto anterior. El worker siempre lo manda; si está, SnapshotWatcher no deduce esos hechos. */
+  events?: GameEvent[];
+  /** Semilla de la partida ("Otra colonia en esta montaña" la reutiliza). */
+  seed?: number;
+  /** Colonos con hambre crítica (todos los niveles). */
+  hungry?: number;
+  /** La simulación se pausó (o frenó a 1×) sola en esta foto: por qué y qué carta abrir. */
+  autoPause?: { pause: boolean; reason: string; openCard: number | null; slowDown: boolean; card?: EventCard };
 }
 
 /** Ficha de un colono inspeccionado. */
@@ -85,10 +108,13 @@ export interface PersonMsg {
   priorities: number[];
   drafted: boolean;
   task: string;
+  /** Murió: la ficha no ofrece órdenes y `task` dice la causa. */
+  dead?: boolean;
 }
 
 export type FromSim =
   | Snapshot
   | PersonMsg
   | { type: "saved"; data: ArrayBuffer; tag?: string }
-  | { type: "error"; message: string };
+  | { type: "loaded"; tag?: string }
+  | { type: "error"; message: string; tag?: string };

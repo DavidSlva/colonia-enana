@@ -49,3 +49,26 @@ export function clampRect(
   const by = Math.min(h - 1, Math.max(y0, y1));
   return ax > bx || ay > by ? null : { x0: ax, y0: ay, x1: bx, y1: by };
 }
+
+/** Píxeles del arte por casilla (src/art). */
+export const ART_PX = 12;
+
+/**
+ * Tamaño de casilla (px CSS) más cercano a `tile` con el que cada píxel del arte mide un número entero de
+ * píxeles del dispositivo (tile × dpr múltiplo de 12). Se aplica al soltar el pellizco, no durante el gesto.
+ */
+export function snapTile(tile: number, dpr: number): number {
+  const lo = Math.ceil((MIN_TILE * dpr) / ART_PX - 1e-9);
+  const hi = Math.max(lo, Math.floor((MAX_TILE * dpr) / ART_PX + 1e-9));
+  const n = Math.max(lo, Math.min(hi, Math.round((tile * dpr) / ART_PX)));
+  return (n * ART_PX) / dpr;
+}
+
+/** Ajusta el zoom al tamaño entero más cercano manteniendo fijo el punto de pantalla (sx, sy). */
+export function snapZoom(cam: Camera, dpr: number, sx = cam.vw / 2, sy = cam.vh / 2): void {
+  const before = screenToTile(cam, sx, sy);
+  cam.tile = snapTile(cam.tile, dpr);
+  const after = screenToTile(cam, sx, sy);
+  cam.cx += before.x - after.x;
+  cam.cy += before.y - after.y;
+}

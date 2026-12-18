@@ -2,15 +2,17 @@
  * Web Worker de la simulación: tick fijo (10 Hz a 1x), órdenes del jugador y fotos del nivel visible.
  * El hilo principal solo dibuja las fotos (Snapshot) y manda órdenes (ToSim).
  */
-import { Sim } from "../core/sim";
-import { Mark } from "../core/map";
+import { Sim, type SimEvent } from "../core/sim";
+import { Mark, Tile } from "../core/map";
 import { Activity } from "../core/agents";
 import * as systems from "../core/systems";
 import { saveSim, loadSim } from "../core/save";
-import { SKILLS, SKILL_LABEL, type PersonCard } from "../core/people/api";
+import { formatDate } from "../core/calendar";
+import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
+import { DEFAULT_AUTOPAUSE, decidePause, type AutoPauseSettings } from "../core/autopause";
 import {
   BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK,
-  type FromSim, type Snapshot, type ToSim, type ColonistSummary,
+  type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent,
 } from "../core/protocol";
 
 /**
@@ -36,7 +38,8 @@ const MAX_CATCHUP = 8; // ticks máximos por vuelta del bucle (evita la "espiral
 const LOOP_MS = 20;
 
 let sim: Sim | null = null;
-let paused = false;
+/** La partida siempre abre en pausa (EXP-01): la pantalla muestra el resumen o la carta de llegada. */
+let paused = true;
 let tps = BASE_TPS;
 let viewZ = 0;
 let acc = 0;
@@ -44,9 +47,16 @@ let last = performance.now();
 let lastSnap = 0;
 let dirty = true;
 let simMs = 0; // media móvil del costo de un tick
-let lastSummary = 0;
+let lastSummary = -Infinity;
 let inspected: number | null = null;
 let lastPerson = 0;
+let autoSettings: AutoPauseSettings = { ...DEFAULT_AUTOPAUSE };
+/** Id de la última carta ya vista por la pausa automática. */
+let lastCardId = 0;
+/** Pausa automática pendiente de avisar en la próxima foto. */
+let autoPause: Snapshot["autoPause"] = undefined;
+/** Máximo de excavaciones por foto (a 8× con cientos de colonos serían demasiadas). */
+const MAX_DIG_EVENTS = 48;
 /** Prioridades recordadas aquí solo mientras los sistemas no exporten prioritiesOf. */
 const fallbackPrio = new Map<number, number[]>();
 
@@ -54,12 +64,20 @@ function post(msg: FromSim, transfer: Transferable[] = []): void {
   scope.postMessage(msg, transfer);
 }
 
+/**
+ * Adopta una simulación. Los sistemas se instalan antes de adoptarla: si la partida cargada está dañada
+ * (registerSystems lanza al restaurar un bloque), se conserva la partida actual (AUD2 #4).
+ */
 function start(s: Sim): void {
-  sim = s;
   sys.registerSystems(s);
+  sim = s;
   inspected = null;
   fallbackPrio.clear();
-  lastSummary = 0;
+  deaths.clear();
+  s.events.length = 0;
+  lastCardId = s.cards.reduce((m, c) => Math.max(m, c.id), 0);
+  autoPause = undefined;
+  lastSummary = -Infinity;
   viewZ = Math.min(viewZ, s.map.d - 1);
   acc = 0;
   last = performance.now();
@@ -124,7 +142,12 @@ function snapshot(): void {
     ticksPerSecond: tps,
     colonists: withSummary ? colonists() : undefined,
     cards: withSummary ? sim.cards.map((c) => ({ ...c, options: c.options.slice() })) : undefined,
+    events: drainEvents(),
+    seed: sim.seed,
+    hungry: countHungry(),
+    autoPause,
   };
+  autoPause = undefined;
   post(snap, [snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer]);
   dirty = false;
   lastSnap = performance.now();
@@ -143,8 +166,12 @@ function loop(): void {
     } else acc -= n;
     if (n > 0) {
       const t0 = performance.now();
-      for (let i = 0; i < n; i++) sim.step();
-      const per = (performance.now() - t0) / n;
+      let done = 0;
+      while (done < n) {
+        done++;
+        if (stepAndCheck()) break; // pausa automática: se detiene justo en este tick
+      }
+      const per = (performance.now() - t0) / done;
       simMs = simMs === 0 ? per : simMs * 0.9 + per * 0.1;
       dirty = true;
     }
@@ -154,18 +181,108 @@ function loop(): void {
 }
 setInterval(loop, LOOP_MS);
 
+/** Un tick y la pausa automática (EXP-03). Devuelve true si la simulación quedó en pausa. */
+function stepAndCheck(): boolean {
+  const s = sim!;
+  const e0 = s.events.length;
+  s.step();
+  const fresh = s.events.length >= e0 ? s.events.slice(e0) : s.events.slice();
+  let newCards: EventCard[] | null = null;
+  for (const c of s.cards)
+    if (c.id > lastCardId) {
+      (newCards ??= []).push(c);
+      lastCardId = c.id;
+    }
+  if (!newCards && !fresh.some((e) => e.type === "death" || e.type === "crisis")) return false;
+  for (const e of fresh) if (e.type === "death" && !deaths.has(e.agent)) deaths.set(e.agent, { cause: e.cause, tick: s.tick });
+  if (s.agents.alive <= 0) {
+    // Fin de un capítulo: no queda nadie. Se pausa y la pantalla muestra la carta de cierre.
+    autoPause = { pause: true, reason: "Fin de un capítulo", openCard: null, slowDown: false };
+    paused = true;
+    acc = 0;
+    lastSummary = -Infinity;
+    dirty = true;
+    lastSnap = 0;
+    return true;
+  }
+  const d = decidePause(newCards ?? [], fresh, autoSettings, (a) => s.names[s.agents.nameId[a]] ?? "Un colono", (p) => s.names[p] ?? "Un colono");
+  if (!d) return false;
+  if (d.slowDown && tps >= BASE_TPS * 4) tps = BASE_TPS;
+  const card = d.openCard !== null ? s.cards.find((c) => c.id === d.openCard) : undefined;
+  autoPause = { ...d, card: card ? { ...card, options: card.options.slice() } : undefined };
+  if (d.pause) {
+    paused = true;
+    acc = 0;
+  }
+  lastSummary = -Infinity; // lista y cartas al día en la próxima foto
+  dirty = true;
+  lastSnap = 0;
+  return d.pause;
+}
+
+function countHungry(): number {
+  const a = sim!.agents;
+  let n = 0;
+  for (let i = 0; i < a.count; i++) if (a.tier[i] !== 0 && a.activity[i] !== Activity.Dead && a.hunger[i] >= HUNGER_CRITICAL) n++;
+  return n;
+}
+
+/** Vacía los hechos de la simulación y les pone posición y nombre para la pantalla. */
+function drainEvents(): GameEvent[] {
+  const s = sim!;
+  if (!s.events.length) return [];
+  const list: SimEvent[] = s.events.splice(0);
+  const m = s.map;
+  const a = s.agents;
+  const out: GameEvent[] = [];
+  let digs = 0;
+  const agentOf = (person: number) => {
+    for (let i = 0; i < a.count; i++) if (a.tier[i] !== 0 && a.nameId[i] === person) return i;
+    return -1;
+  };
+  const at = (i: number) => (i < 0 ? { x: 0, y: 0, z: 0 } : { x: m.xOf(a.pos[i]), y: m.yOf(a.pos[i]), z: m.zOf(a.pos[i]) });
+  for (let k = list.length - 1; k >= 0; k--) {
+    const e = list[k];
+    switch (e.type) {
+      case "dig":
+        if (digs++ >= MAX_DIG_EVENTS && e.tile !== Tile.Ore) break;
+        out.push({ type: "dig", x: m.xOf(e.pos), y: m.yOf(e.pos), z: m.zOf(e.pos), tile: e.tile, ore: e.tile === Tile.Ore });
+        break;
+      case "levelup":
+        out.push({ type: "levelup", ...at(agentOf(e.person)), name: s.names[e.person] ?? "Alguien", skill: SKILL_LABEL[SKILLS[e.skill]] ?? "", level: e.level });
+        break;
+      case "crisis":
+        out.push({ type: "crisis", ...at(agentOf(e.person)), name: s.names[e.person] ?? "Alguien", kind: e.label });
+        break;
+      case "crisis.end":
+        out.push({ type: "crisis.end", ...at(agentOf(e.person)), name: s.names[e.person] ?? "Alguien" });
+        break;
+      case "death":
+        if (!deaths.has(e.agent)) deaths.set(e.agent, { cause: e.cause, tick: s.tick });
+        out.push({ type: "death", ...at(e.agent), name: s.names[a.nameId[e.agent]] ?? "Un colono", cause: e.cause });
+        break;
+    }
+  }
+  return out.reverse();
+}
+
 scope.onmessage = (e: MessageEvent<ToSim>) => {
   const msg = e.data;
   switch (msg.type) {
     case "new":
       viewZ = 0;
+      paused = true;
       start(new Sim({ w: 128, h: 128, d: 10, colonists: 7, seed: msg.seed >>> 0 }));
       break;
     case "load":
       try {
-        start(loadSim(msg.data));
+        const loaded = loadSim(msg.data);
+        paused = true;
+        start(loaded);
+        post({ type: "loaded", tag: msg.tag });
       } catch (err) {
-        post({ type: "error", message: err instanceof Error ? err.message : String(err) });
+        // La partida en curso (si hay) sigue intacta: start no la reemplaza si algo falla.
+        post({ type: "error", message: err instanceof Error ? err.message : String(err), tag: msg.tag });
       }
       break;
     case "save":
@@ -179,6 +296,9 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       last = performance.now();
       acc = 0;
       dirty = true;
+      break;
+    case "autopause":
+      autoSettings = { ...DEFAULT_AUTOPAUSE, ...msg.settings };
       break;
     case "speed":
       tps = Math.max(1, Math.min(BASE_TPS * 8, msg.ticksPerSecond));
@@ -244,7 +364,7 @@ function validPos(pos: number): boolean {
 
 /** Tras una orden: foto, lista y ficha al momento, para que la pantalla responda sin esperar. */
 function afterCommand(): void {
-  lastSummary = 0;
+  lastSummary = -Infinity;
   snapshotSoon();
   if (inspected !== null) sendPerson();
 }
@@ -289,9 +409,19 @@ const ACTIVITY_LABEL: Record<number, string> = {
   [Activity.Sleeping]: "Durmiendo",
   [Activity.Dead]: "Muerto",
 };
+/** Causa y día de cada muerte vista en esta sesión (para la ficha: "Murió de hambre, día 8 de primavera"). */
+const deaths = new Map<number, { cause: string; tick: number }>();
+/** Hambre desde la que la ficha dice "Buscando comida" y desde la que cuenta como hambre crítica. */
+const HUNGER_SEEK = 120, HUNGER_CRITICAL = 200;
+
 function taskOf(agent: number): string {
   const a = sim!.agents;
-  if (a.activity[agent] === Activity.Dead) return ACTIVITY_LABEL[Activity.Dead];
+  if (a.activity[agent] === Activity.Dead) {
+    const d = deaths.get(agent);
+    return d ? `Murió de ${d.cause}, ${formatDate(d.tick).replace(/^D/, "d")}` : "Murió";
+  }
+  if (a.activity[agent] === Activity.Idle && a.hunger[agent] >= HUNGER_SEEK)
+    return sim!.stock.food < 1 ? "Hambriento: no hay comida" : "Buscando comida";
   try {
     if (sys.currentTaskLabel) return sys.currentTaskLabel(sim!, agent);
   } catch {
@@ -371,7 +501,8 @@ function sendPerson(): void {
   } catch {
     card = minimalCard(agent);
   }
-  post({ type: "person", agent, card, priorities: priorities(agent), drafted: drafted(agent), task: taskOf(agent) });
+  const dead = sim.agents.activity[agent] === Activity.Dead;
+  post({ type: "person", agent, card, priorities: priorities(agent), drafted: drafted(agent), task: taskOf(agent), dead });
 }
 
 /** Respuesta inmediata a una orden del jugador (sin esperar al próximo ciclo). */

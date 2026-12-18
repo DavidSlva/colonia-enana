@@ -1,18 +1,22 @@
 /**
  * Tablero de trabajos: alta desde las marcas del mapa, validación, cancelación y
- * finalización (excavar / escalera) con sus recursos.
+ * finalización (excavar / escalera / enterrar) con sus recursos.
  */
 import { GameMap, Tile, TILE_INFO, Mark } from "../map";
 import { Activity } from "../agents";
 import type { Sim } from "../sim";
 import type { SystemsState } from "./state";
 import { FUNGUS_FOOD } from "./tuning";
+import { JOB_BURY, JOB_FORAGE } from "./worktypes";
+import { completeForage } from "./forage";
+import { buryAt } from "./burial";
 
 /** ¿Puede trabajarse la casilla `target` estando parado en `pos`? */
 export function canWorkFrom(map: GameMap, pos: number, target: number, kind: number): boolean {
   const W = map.w;
   const plane = W * map.h;
   const d = target - pos;
+  if (d === 0) return kind === JOB_BURY; // la tumba se cava parado sobre el cadáver
   if (d === 1 || d === -1) return Math.floor(pos / W) === Math.floor(target / W);
   if (d === W || d === -W) return Math.floor(pos / plane) === Math.floor(target / plane);
   if (kind === Mark.Stair && (d === plane || d === -plane)) return map.tiles[pos] === Tile.Stair;
@@ -75,7 +79,12 @@ export function validateJobs(sim: Sim, st: SystemsState): void {
   const m = sim.map;
   for (let id = 0; id < jobs.high; id++) {
     const i = jobs.target[id];
-    if (i < 0) continue;
+    if (i < 0 || jobs.kind[id] === JOB_BURY) continue; // los entierros no dependen de marcas
+    if (jobs.kind[id] === JOB_FORAGE) {
+      // Recolección: se cancela si los hongos ya no están o si el jugador marcó la casilla (su marca manda).
+      if (m.tiles[i] !== Tile.Fungus || m.marks[i] !== Mark.None) cancelJob(sim, st, id);
+      continue;
+    }
     const mk = m.marks[i];
     if (mk !== jobs.kind[id]) cancelJob(sim, st, id);
     else if (!validMark(m, i, mk)) {
@@ -91,8 +100,25 @@ export function completeJob(sim: Sim, st: SystemsState, id: number, a: number): 
   const i = st.jobs.target[id];
   const t = m.tiles[i];
   const kind = st.jobs.kind[id];
+  if (kind === JOB_BURY) {
+    st.jobs.remove(id);
+    st.jobs.gen++;
+    sim.agents.job[a] = -1;
+    sim.agents.progress[a] = 0;
+    buryAt(sim, i, a);
+    return;
+  }
+  if (kind === JOB_FORAGE) {
+    st.jobs.remove(id);
+    st.jobs.gen++;
+    sim.agents.job[a] = -1;
+    sim.agents.progress[a] = 0;
+    completeForage(sim, i, a);
+    return;
+  }
   m.setTile(i, kind === Mark.Stair ? Tile.Stair : Tile.Open);
   m.marks[i] = Mark.None;
+  if (TILE_INFO[t].solid) sim.emit({ type: "dig", pos: i, tile: t });
   if (TILE_INFO[t].solid) {
     if (t === Tile.Rock) sim.stock.stone++;
     else if (t === Tile.Ore) {
@@ -107,7 +133,10 @@ export function completeJob(sim: Sim, st: SystemsState, id: number, a: number): 
   const people = sim.people;
   if (people) {
     const pid = sim.agents.nameId[a];
+    // Excavar roca o mineral da además su propio pensamiento, que se vuelve "material favorito" si le
+    // gusta ese tipo de material (roca o mineral).
     if (t === Tile.Ore) people.addThought(pid, "excavo_mineral");
+    else if (t === Tile.Rock) people.addThought(pid, "excavo");
     people.addThought(pid, "termino_trabajo");
   }
 }

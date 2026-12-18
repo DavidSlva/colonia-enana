@@ -1,0 +1,12 @@
+[pixel7] viewport {"width":412,"height":839}
+[captura] 20-pixel7-inicio.png
+[captura] 21-pixel7-ficha.png
+[pixel7] zbar visible con ficha: {"zbar":[342,497,328,404],"label":[406,433],"sheet":[381,0],"tapado":true}
+[captura] 22-pixel7-prioridades.png
+[pixel7] errores []
+[horiz] viewport {"width":832,"height":384}
+[captura] 20-horiz-inicio.png
+[captura] 21-horiz-ficha.png
+[horiz] zbar visible con ficha: {"zbar":[114,270,748,824],"label":[178,206],"sheet":[68,353],"tapado":true}
+[captura] 22-horiz-prioridades.png
+[horiz] errores []

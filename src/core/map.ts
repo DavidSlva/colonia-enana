@@ -37,12 +37,23 @@ export const enum Mark {
   Stair = 2, // excavar y dejar escalera
 }
 
+/** Tamaño (potencia de 2) del registro de cambios de caminabilidad de GameMap. */
+export const CHANGE_LOG_SIZE = 1024;
+
 export class GameMap {
   readonly size: number;
   readonly tiles: Uint8Array;
   readonly marks: Uint8Array;
   /** Se incrementa cada vez que cambia la caminabilidad (para invalidar cachés de caminos). */
   version = 0;
+  /**
+   * Registro circular de las casillas que subieron `version` vía `setTile` (las últimas
+   * CHANGE_LOG_SIZE). `changeSeq` cuenta las entradas escritas. PathFinder lo usa para
+   * recalcular solo los bloques tocados; si `version` cambió por otra vía (asignación directa),
+   * los contadores no cuadran y hace un recálculo completo.
+   */
+  readonly changeLog = new Int32Array(CHANGE_LOG_SIZE);
+  changeSeq = 0;
 
   constructor(readonly w: number, readonly h: number, readonly d: number) {
     this.size = w * h * d;
@@ -72,6 +83,10 @@ export class GameMap {
     const was = this.walkable(i);
     const old = this.tiles[i];
     this.tiles[i] = t;
-    if (was !== this.walkable(i) || t === Tile.Stair || old === Tile.Stair) this.version++;
+    if (was !== this.walkable(i) || t === Tile.Stair || old === Tile.Stair) {
+      this.version++;
+      this.changeLog[this.changeSeq & (CHANGE_LOG_SIZE - 1)] = i;
+      this.changeSeq++;
+    }
   }
 }

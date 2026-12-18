@@ -9,6 +9,10 @@
  *  5. asignación  (cada 5)      round-robin acotado sobre colonos ociosos.
  *  6. movimiento  (cada tick)   seguir el camino una casilla, trabajar en el sitio.
  *  7. huertos     (cada 10 / 150) recuento por fracciones y producción.
+ *  8. entierros   (cada 20)     trabajo de entierro (construcción) para cada cadáver sin uno (burial.ts).
+ *  9. huida       (cada 10)     el enano en crisis de huida se aleja del grupo y vuelve al terminar (flight.ts).
+ * 10. recoleccion (cada 50)     con poca comida, trabajos de recolección de hongos silvestres (forage.ts).
+ * 11. acceso      (cada 100)    avisa si lo marcado en un nivel lleva 1 día sin que nadie pueda llegar (reach.ts).
  *
  * Órdenes del jugador (control.ts): "priority", "order", "draft" y "move", registradas con sim.onCommand.
  * Las prioridades de cada colono nuevo se inicializan al principio de "movimiento" (cada tick).
@@ -25,7 +29,15 @@ import { needsDetailed, needsSimple } from "./needs";
 import { Assigner } from "./assign";
 import { moveAndWork } from "./work";
 import { countAllFarms, countFarmsStep, produceFarms } from "./farms";
-import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore } from "./control";
+import { scanCorpses, BURY_SCAN_PERIOD } from "./burial";
+import { Flight, FLIGHT_PERIOD } from "./flight";
+import { Forager } from "./forage";
+import { ReachWatch, REACH_CHECK_PERIOD } from "./reach";
+import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
+import { releaseJob } from "./jobs";
+import { People } from "../people";
+import { Activity } from "../agents";
+import { installEvents, parseEventsBlob, EVENTS_BLOB, type EventsOptions } from "../events";
 import {
   MARK_SCAN_SLICES,
   JOB_VALIDATE_PERIOD,
@@ -35,11 +47,12 @@ import {
   FARM_PERIOD,
   FARM_COUNT_PERIOD,
   FARM_COUNT_SLICES,
+  FORAGE_PERIOD,
 } from "./tuning";
 
 export { SystemsState } from "./state";
 export { SYSTEMS_SAVE_VERSION } from "./control";
-export { NUM_SKILLS, SKILL_MINERIA, SKILL_AGRICULTURA, skillOfMark } from "./worktypes";
+export { NUM_SKILLS, SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, ACTIVE_SKILLS, JOB_BURY, JOB_FORAGE, skillOfMark } from "./worktypes";
 export * as tuning from "./tuning";
 
 const states = new WeakMap<Sim, SystemsState>();
@@ -88,9 +101,17 @@ export function restoreSystems(sim: Sim, buf: ArrayBuffer): void {
 export interface RegisterOptions {
   /** false: no instala el módulo de personas (pruebas con un módulo simulado o sin personas). */
   installPeople?: boolean;
+  /** false: sin módulo de eventos (director, encargos). Un objeto elige ritmo, dureza o apaga partes. */
+  events?: false | EventsOptions;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
+  // Partida cargada: se validan todos los bloques ANTES de tocar la simulación, para que un bloque
+  // dañado lance aquí y nada quede a medio instalar (AUD2 #4).
+  const blobs = sim.restoreBlobs;
+  if (blobs?.["personas"] && !sim.people && opts.installPeople !== false) People.deserialize(blobs["personas"], sim);
+  if (blobs?.["sistemas"]) validateBlob(blobs["sistemas"]);
+  const eventsState = blobs?.[EVENTS_BLOB] && opts.events !== false ? parseEventsBlob(blobs[EVENTS_BLOB]) : undefined;
   // Personas primero: las prioridades iniciales leen sim.people.skillLevel en el tick 1.
   if (!sim.people && opts.installPeople !== false) {
     const peopleBlob = sim.restoreBlobs?.["personas"];
@@ -139,12 +160,33 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   });
   sim.addSystem({ name: "huertos-recuento", period: FARM_COUNT_PERIOD, offset: 6, run: (s) => countFarmsStep(s, st) });
   sim.addSystem({ name: "huertos", period: FARM_PERIOD, offset: 0, run: (s) => produceFarms(s, st) });
+  // Entierros (trabajo de construcción por cada cadáver) y huidas con efecto visible.
+  sim.addSystem({ name: "entierros", period: BURY_SCAN_PERIOD, offset: 3, run: (s) => scanCorpses(s, st) });
+  const flight = new Flight(sim, st, pf);
+  sim.addSystem({ name: "huida", period: FLIGHT_PERIOD, offset: 5, run: () => flight.run() });
+  const forager = new Forager(sim, st, pf);
+  sim.addSystem({ name: "recoleccion", period: FORAGE_PERIOD, offset: 8, run: () => forager.run() });
+  const reach = new ReachWatch(sim, st, pf);
+  sim.addSystem({ name: "acceso", period: REACH_CHECK_PERIOD, offset: 9, run: () => reach.run() });
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];
   if (blob) {
     restore(sim, st, blob);
     delete sim.restoreBlobs!["sistemas"];
+  }
+  // Eventos (director, encargos, métricas): al final, para que vean personas y sistemas instalados.
+  if (opts.events !== false) {
+    installEvents(sim, opts.events ?? {}, {
+      relocate: (a, pos) => {
+        const ag = sim.agents;
+        releaseJob(sim, st, a);
+        st.extra.clearPath(a);
+        ag.pos[a] = pos;
+        if (ag.activity[a] === Activity.Walking || ag.activity[a] === Activity.Working) ag.activity[a] = Activity.Idle;
+      },
+      drafted: (a) => a < st.extra.capacity && st.extra.drafted[a] === 1,
+    }, eventsState);
   }
   return pf;
 }
