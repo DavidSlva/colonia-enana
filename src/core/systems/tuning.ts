@@ -258,3 +258,8 @@ export const WINTER_WARN_SUMMER_DAY = 6;
 export const WINTER_WARN_AUTUMN_DAY = 6;
 /** Se avisa si lo previsto cubre menos de este porcentaje del invierno. */
 export const WINTER_WARN_COVER_PCT = 100;
+/**
+ * Día de la primavera en que, donde el verano es seco (clima.ts `drought`), sale la cuenta de la sequía (REV4-03):
+ * cuántos días alcanza la comida con la ladera seca. Antes del día 12, con margen para plantar un huerto.
+ */
+export const DROUGHT_WARN_SPRING_DAY = 6;

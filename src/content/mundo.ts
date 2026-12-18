@@ -119,11 +119,13 @@ export const ASPECTO_TEXTO: Readonly<Record<Aspecto, readonly [string, string, s
 
 /** La comida guardada se echa a perder rápido (calor y humedad: se suma a Riesgos) o se conserva (helada: Ventajas). */
 export const TEXTO_PUDRE = (pct: string) => `Calor y humedad: lo guardado se pudre (${pct} por día)`;
+/** Verano seco (REV4-03): va primero entre los riesgos, con lo que se pudre. */
+export const TEXTO_SEQUIA = "Sequía en verano: la ladera no da nada y los huertos de arriba, la mitad";
 export const TEXTO_CONSERVA = "La helada conserva la comida guardada";
 export const TEXTO_CAVERNAS = (n: number) => (n === 1 ? "Una caverna abierta en lo hondo" : `${n} estratos de cavernas en lo hondo`);
 export const TEXTO_CLAN_AMIGO = (clan: string, region: string) => `El clan ${clan} vive cerca, en ${region}: llegarán visitas y migrantes`;
 export const TEXTO_CLAN_BELICOSO = (clan: string) => `El clan ${clan}, belicoso, vive cerca: trato difícil`;
-export const TEXTO_SOLO = "Ningún clan cerca: pocas visitas y pocos migrantes";
+export const TEXTO_SOLO = "Ningún clan cerca: no llegarán visitas";
 
 /** Etiquetas de los lugares sugeridos (tres opciones a la vez, como en la pantalla del teléfono). */
 export const SUGERENCIA_LABEL = { tranquilo: "Lugar tranquilo", rico: "Riqueza en la roca", duro: "Desafío" } as const;

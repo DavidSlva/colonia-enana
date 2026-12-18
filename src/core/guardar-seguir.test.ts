@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { Sim } from "./sim";
-import { checkSaveResume, strategyCase, crewCase, worldCase } from "./testing/guardado";
+import { checkSaveResume, strategyCase, crewCase, worldCase, hardSiteCase } from "./testing/guardado";
 import { crewOf } from "./systems";
 import { worldOf } from "./world";
 import { liveSerialize, liveNames } from "./vivo";
@@ -31,6 +31,12 @@ describe("guardar a mitad y seguir = no guardar", () => {
     const r = checkSaveResume(worldCase(21, 2000, [900, 1599], 10));
     expect(worldOf(r.reference)).toBeDefined();
     expect(r.diverged).toBeNull();
+  }, 120_000);
+
+  it("en un lugar que aprieta (desierto, estrategia adaptada): huertos secos, cartas de lugar y fieras", () => {
+    const r = checkSaveResume(hardSiteCase(4, 10_000, [3100, 7333], 25));
+    expect(r.diverged).toBeNull();
+    expect(r.reference.stock.food).toBeGreaterThanOrEqual(0);
   }, 120_000);
 });
 

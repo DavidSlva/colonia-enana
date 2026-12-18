@@ -37,7 +37,7 @@ import { NUM_VALUES, V } from "../people/data";
 /** Tamaño por defecto: vertical, para la pantalla del teléfono (≈ 9 px por celda en 360 px de ancho). */
 export const WORLD_W = 40;
 export const WORLD_H = 56;
-/** Sube si cambia lo que genera una semilla (el guardado lo anota). */
+/** Sube si cambia lo que genera una semilla. El guardado la anota y al cargar se compara (installWorld, AUD4-06). */
 export const WORLD_GEN_VERSION = 1;
 
 /** Agua de la superficie por celda. */
@@ -69,7 +69,7 @@ export interface River {
   y: number;
 }
 
-/** Clan vecino tal como lo crea el mundo (lo que cambia durante la partida está en clans.ts). */
+/** Clan vecino tal como lo crea el mundo (lo que cambia durante la partida está en WorldModule, world/index.ts). */
 export interface ClanDef {
   id: number;
   /** Apellido del clan, una palabra ("Peñahonda"): lo heredan sus migrantes. */

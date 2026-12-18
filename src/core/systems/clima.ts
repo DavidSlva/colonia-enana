@@ -42,6 +42,8 @@ export interface Climate {
   n1GatherMilli: readonly number[];
   /** % de la superficie que puede cubrir la comida silvestre. */
   wildCapPct: number;
+  /** Verano seco (lluvia < 25): la ladera no da nada ni rebrota y los huertos de arriba dan la mitad. */
+  drought: boolean;
   /** Nombre del clima para la interfaz. */
   label: string;
 }
@@ -104,7 +106,7 @@ export function climateFor(site: SiteParams): Climate {
   const damp = rain >= 60 ? 10 : dry ? -5 : 0;
   const spoil = cold.map((c, s) => (c ? SPOIL_FROZEN : heat + (s === 1 ? 5 : 0) + damp));
   const dryFarmPct = DRY_FARM_PCT[waterLevel(site)];
-  return { forageYield: fy, regrowPct: rg, farmSurfaceEvery: fe, dryFarmPct, spoilPermille: spoil, cold, n1GatherMilli: n1, wildCapPct, label };
+  return { forageYield: fy, regrowPct: rg, farmSurfaceEvery: fe, dryFarmPct, spoilPermille: spoil, cold, n1GatherMilli: n1, wildCapPct, drought: dry, label };
 }
 
 /** "1,5 %" a partir de milésimas (para los textos de lo que se pudre). */

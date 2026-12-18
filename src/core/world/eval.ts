@@ -18,6 +18,7 @@ import {
   GEOLOGIA_LABEL,
   GEOLOGIA_TEXTO,
   TEXTO_PUDRE,
+  TEXTO_SEQUIA,
   TEXTO_CONSERVA,
   TEXTO_CAVERNAS,
   TEXTO_CLAN_AMIGO,
@@ -32,6 +33,9 @@ const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi 
 /** Distancia en celdas (Chebyshev): una celda ≈ un día de camino. */
 export const cellDistance = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
+/** Distancia (celdas) desde la que un clan puede mandar visitas (world/index.ts). */
+export const VISIT_RANGE = 12;
+
 /** Clanes a menos de `radius` celdas, del más cercano al más lejano. */
 export function clansNear(world: World, x: number, y: number, radius: number): ClanDef[] {
   return world.clans
@@ -40,7 +44,7 @@ export function clansNear(world: World, x: number, y: number, radius: number): C
 }
 
 /** Niveles (z) de los estratos de cavernas de la celda (para un mapa de 10 niveles: 4–5, 6–7 y 8). */
-export function cavernDepthsAt(world: World, x: number, y: number): number[] {
+function cavernDepthsAt(world: World, x: number, y: number): number[] {
   const n = world.caverns[y * world.w + x];
   const out: number[] = [];
   for (let k = 0; k < n; k++) out.push([4, 6, 8][k] + (k < 2 ? hash3(world.seed, x, y, 30 + k) & 1 : 0));
@@ -135,7 +139,7 @@ export interface SiteEval {
  * (stoneage.ts, llegadas): las que viven todo el año llegan hasta su tope; las de una estación (el garrón del
  * invierno), una o dos a la vez y solo esa parte del año. Es lo que mide el ⚔️ de la tarjeta.
  */
-export function beastPressure(site: SiteParams): number {
+function beastPressure(site: SiteParams): number {
   const plan = faunaPlan(site, 0, 10);
   let p = 0;
   plan.caps.forEach((cap, sp) => {
@@ -148,10 +152,14 @@ export function beastPressure(site: SiteParams): number {
 }
 
 /** Milésimas de comida cruda que se pudren por día, en promedio del año (clima.ts). */
-export function spoilAverage(site: SiteParams): number {
+function spoilAverage(site: SiteParams): number {
   const sp = climateFor(site).spoilPermille;
   return Math.round(sp.reduce((a, b) => a + b, 0) / sp.length);
 }
+
+/** 🪨 y ⛏️ por geología (Sedimentaria, Ígnea, Metamórfica, Caliza). */
+const PIEDRA_GEO = [1, 3, 2, 2];
+const MINERAL_GEO = [1, 3, 2, 1];
 
 /**
  * Niveles 0..3 de los seis aspectos de un lugar, a partir de sus parámetros. Agua, frío y peligro salen de las mismas
@@ -159,12 +167,12 @@ export function spoilAverage(site: SiteParams): number {
  */
 export function aspectLevels(site: SiteParams): Record<Aspecto, number> {
   const comida = site.life >= 70 ? 3 : site.life >= 45 ? 2 : site.life >= 25 ? 1 : 0;
-  let piedra = site.elevation >= 75 ? 3 : site.elevation >= 45 ? 2 : 1;
-  if (site.geology === Geology.Sedimentaria && site.elevation < 45) piedra = 0;
-  if (site.biome === Biome.Montaña) piedra = 3;
-  const MIN = [0, 2, 2, 1];
-  let mineral = MIN[site.geology] + (site.elevation >= 70 ? 1 : 0);
-  mineral = clamp(mineral, 0, 3);
+  // Piedra y mineral salen solo de la geología, que es lo que decide el subsuelo en worldgen.ts (la altura y el bioma
+  // solo cambian las rocas sueltas de la superficie). AUD4-08, medido en 84 lugares de 3 mundos (64×64×10): roca en
+  // z = 1..3 sedimentaria 51–53 %, metamórfica 65–67 %, caliza 66–70 %, ígnea 83–84 %; casillas de mena (sin hulla)
+  // sedimentaria 817–1083, caliza 1042–1163, metamórfica 1526–1890, ígnea 2351–2586.
+  const piedra = PIEDRA_GEO[site.geology] ?? 2;
+  const mineral = MINERAL_GEO[site.geology] ?? 2;
   const agua = waterLevel(site);
   // Las clases de clima.ts: frío (≤ 0), templado con invierno helado (≤ 15), invierno suave (≤ 21), sin invierno.
   const t = site.temperature;
@@ -201,17 +209,22 @@ export function evaluateSite(world: World, x: number, y: number): SiteEval {
     if (bad && nt.level >= 2) risk.push({ s: nt.level, t: nt.text });
     if (bad && nt.level === 0) adv.push({ s: 1, t: nt.text });
   }
-  // La comida guardada: se pudre rápido con calor y humedad (≥ 3 % por día) o la helada la conserva medio año.
+  // La comida guardada: se pudre rápido con calor y humedad (≥ 3 % por día) o la helada la conserva medio año. La
+  // sequía del verano y lo que se pudre van primero entre los riesgos (REV4-03, REV4-06): son lo que más pesa al jugar
+  // (en la selva se pudre casi toda la comida; en el desierto el primer verano mata sin huerto junto al agua).
+  const clim = climateFor(site);
+  if (clim.drought) risk.push({ s: 5, t: TEXTO_SEQUIA });
   const spoil = spoilAverage(site);
-  if (spoil >= 30) risk.push({ s: 2, t: TEXTO_PUDRE(pctOfPermille(spoil)) });
-  if (climateFor(site).cold.filter(Boolean).length >= 2) adv.push({ s: 1, t: TEXTO_CONSERVA });
+  if (spoil >= 30) risk.push({ s: 4, t: TEXTO_PUDRE(pctOfPermille(spoil)) });
+  if (clim.cold.filter(Boolean).length >= 2) adv.push({ s: 1, t: TEXTO_CONSERVA });
   if (site.cavernDepths.length) (lv.peligro >= 2 ? risk : adv).push({ s: 1, t: TEXTO_CAVERNAS(site.cavernDepths.length) });
   const near = clansNear(world, x, y, 6).filter((c) => c.x !== x || c.y !== y);
   const warlike = near.find((c) => c.warlike);
   const friend = near.find((c) => !c.warlike);
   if (warlike) risk.push({ s: 2, t: TEXTO_CLAN_BELICOSO(warlike.name) });
   if (friend) adv.push({ s: 2, t: TEXTO_CLAN_AMIGO(friend.name, world.regions[world.region[friend.y * world.w + friend.x]].name) });
-  if (!near.length) risk.push({ s: 1, t: TEXTO_SOLO });
+  // "Ningún clan cerca" con el radio de las visitas (REV4-10): si no hay ninguno a VISIT_RANGE, no viene nadie.
+  if (!clansNear(world, x, y, VISIT_RANGE).some((c) => c.x !== x || c.y !== y)) risk.push({ s: 1, t: TEXTO_SOLO });
   const top = (l: { s: number; t: string }[]) =>
     l
       .map((e, k) => ({ ...e, k }))
@@ -245,10 +258,17 @@ export interface SiteSuggestion {
  */
 export function suggestSites(world: World): SiteSuggestion[] {
   const out: SiteSuggestion[] = [];
-  const score: Record<SiteSuggestion["kind"], (l: Record<Aspecto, number>) => number> = {
+  // REV4-09: el desafío alterna según la semilla entre frío, seco y salvaje (antes casi siempre era frío).
+  const reto = hash3(world.seed, 0, 0, 41) % 3;
+  const score: Record<SiteSuggestion["kind"], (l: Record<Aspecto, number>, s: SiteParams) => number> = {
     tranquilo: (l) => l.comida * 3 + l.agua * 2 + l.piedra - l.peligro * 3 - l.frio * 2,
     rico: (l) => l.mineral * 4 + l.piedra * 2 + l.agua - l.peligro,
-    duro: (l) => l.frio * 2 + l.peligro * 2 + l.mineral * 2 - (l.comida === 0 ? 3 : 0),
+    duro: (l, s) =>
+      reto === 0
+        ? l.frio * 2 + l.peligro * 2 + l.mineral * 2 - (l.comida === 0 ? 3 : 0)
+        : reto === 1
+          ? (s.rainfall < 25 ? 8 : 0) + l.mineral + l.piedra - l.frio * 2
+          : l.peligro * 3 + l.comida + l.mineral - l.frio * 2,
   };
   for (const kind of ["tranquilo", "rico", "duro"] as const) {
     let best = -1;
@@ -257,7 +277,10 @@ export function suggestSites(world: World): SiteSuggestion[] {
       for (let x = 0; x < world.w; x++) {
         if (!canSettle(world, x, y)) continue;
         if (out.some((o) => cellDistance(o.x, o.y, x, y) < 6)) continue;
-        const s = score[kind](aspectLevels(siteAt(world, x, y))) * 64 + (hash3(world.seed, x, y, 40) & 63);
+        // REV4-09: un lugar tranquilo no tiene un clan belicoso a menos de 6 días.
+        if (kind === "tranquilo" && world.clans.some((c) => c.warlike && cellDistance(c.x, c.y, x, y) < 6)) continue;
+        const site = siteAt(world, x, y);
+        const s = score[kind](aspectLevels(site), site) * 64 + (hash3(world.seed, x, y, 40) & 63);
         if (s > bs) {
           bs = s;
           best = y * world.w + x;

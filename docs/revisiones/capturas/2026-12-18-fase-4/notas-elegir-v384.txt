@@ -1,0 +1,721 @@
+
+===== mundo 777 (v384) viewport {"width":384,"height":832}
+-- sugerencia 1 (364 ms incl. espera)
+1 · LUGAR TRANQUILO
+Vega Quieta
+
+Pradera · Roca sedimentaria · 24 °C
+
+🍄
+●●○
+Comida
+🪨
+●●○
+Piedra
+⛏️
+○○○
+Mineral
+💧
+●●●
+Agua
+❄️
+○○○
+Frío
+⚔️
+●○○
+Peligro
+✓
+Río o lago a la mano: los huertos rinden enteros
+✓
+Caza y hongos suficientes
+✓
+Roca firme cerca de la superficie
+⚠
+Casi sin vetas
+⚠
+El clan Gredadura, belicoso, vive cerca: trato difícil
+
+Roca sedimentaria: capas blandas y mucha tierra arriba; poco mineral
+[boton] Fundar aquí
+-- sugerencia 2 (281 ms incl. espera)
+2 · RIQUEZA EN LA ROCA
+Yermo de Veligund
+
+Desierto · Roca metamórfica · 12 °C
+
+🍄
+○○○
+Comida
+🪨
+●●●
+Piedra
+⛏️
+●●●
+Mineral
+💧
+●●●
+Agua
+❄️
+●●○
+Frío
+⚔️
+○○○
+Peligro
+✓
+Montaña entera para tallar
+✓
+Roca rica en vetas
+✓
+Río o lago a la mano: los huertos rinden enteros
+⚠
+Casi nada crece ni corre por aquí
+⚠
+Invierno helado: hace falta acopio
+⚠
+Ningún clan cerca: pocas visitas y pocos migrantes
+
+Roca metamórfica: roca mezclada, con vetas y gemas
+[boton] Fundar aquí
+-- sugerencia 3 (284 ms incl. espera)
+3 · DESAFÍO
+Peñas Pardas
+
+Montaña · Roca metamórfica · -12 °C
+
+🍄
+●○○
+Comida
+🪨
+●●●
+Piedra
+⛏️
+●●●
+Mineral
+💧
+●○○
+Agua
+❄️
+●●●
+Frío
+⚔️
+●○○
+Peligro
+✓
+Montaña entera para tallar
+✓
+Roca rica en vetas
+✓
+El clan Turbaparda vive cerca, en Fronda Callada: llegarán visitas y migrantes
+⚠
+Frío largo: otoño e invierno helados
+⚠
+Llueve poco: un huerto sin agua cerca da la mitad
+
+Roca metamórfica: roca mezclada, con vetas y gemas
+[boton] Fundar aquí
+-- toque en 💧: 💧 Agua: Llueve poco: un huerto sin agua cerca da la mitad
+-- celda 11,40 (desierto) respuesta 33 ms (antes: Peñas Pardas)
+Yermo de Veligund
+
+Desierto · Roca sedimentaria · 14 °C
+
+🍄
+○○○
+Comida
+🪨
+●●○
+Piedra
+⛏️
+○○○
+Mineral
+💧
+○○○
+Agua
+❄️
+●●○
+Frío
+⚔️
+○○○
+Peligro
+
+💧 Agua: Tierra seca: un huerto sin agua cerca da la cuarta parte
+
+✓
+Roca firme cerca de la superficie
+✓
+Tierra tranquila: casi sin fieras
+✓
+2 estratos de cavernas en lo hondo
+⚠
+Casi nada crece ni corre por aquí
+⚠
+Casi sin vetas
+⚠
+Tierra seca: un huerto sin agua cerca da la cuarta parte
+
+Roca sedimentaria: capas blandas y mucha tierra arriba; poco mineral
+[boton] Fundar aquí
+-- celda 38,6 (tundra) respuesta 10 ms (antes: Yermo de Veligund)
+Tierras Blancas de la Larga Noche
+
+Tundra · Roca metamórfica · -8 °C
+
+🍄
+●○○
+Comida
+🪨
+●○○
+Piedra
+⛏️
+●●○
+Mineral
+💧
+●○○
+Agua
+❄️
+●●●
+Frío
+⚔️
+●○○
+Peligro
+
+💧 Agua: Llueve poco: un huerto sin agua cerca da la mitad
+
+✓
+Vetas a la vista
+✓
+La helada conserva la comida guardada
+⚠
+Frío largo: otoño e invierno helados
+⚠
+Llueve poco: un huerto sin agua cerca da la mitad
+⚠
+Ningún clan cerca: pocas visitas y pocos migrantes
+
+Roca metamórfica: roca mezclada, con vetas y gemas
+[boton] Fundar aquí
+-- celda 3,52 (selva) respuesta 24 ms (antes: Tierras Blancas de la Larga Noche)
+Selva de los Monos Gritones
+
+Selva · Roca sedimentaria · 31 °C
+
+🍄
+●●●
+Comida
+🪨
+○○○
+Piedra
+⛏️
+○○○
+Mineral
+💧
+●●○
+Agua
+❄️
+○○○
+Frío
+⚔️
+●●●
+Peligro
+
+💧 Agua: Roca húmeda: los huertos rinden enteros
+
+✓
+Tierra generosa: caza y recolección abundantes
+✓
+Roca húmeda: los huertos rinden enteros
+✓
+El clan Pizarravieja vive cerca, en Selva de los Monos Gritones: llegarán visitas y migrantes
+⚠
+Mucha tierra y poca roca a mano
+⚠
+Casi sin vetas
+⚠
+Tierra salvaje: muchas fieras todo el año
+
+Roca sedimentaria: capas blandas y mucha tierra arriba; poco mineral
+[boton] Fundar aquí
+-- celda 20,28 (centro) respuesta 8 ms (antes: Selva de los Monos Gritones)
+Bosque de Galenir
+
+Bosque · Roca sedimentaria · 7 °C
+
+🍄
+●●●
+Comida
+🪨
+○○○
+Piedra
+⛏️
+○○○
+Mineral
+💧
+●●●
+Agua
+❄️
+●●○
+Frío
+⚔️
+●○○
+Peligro
+
+💧 Agua: Río o lago a la mano: los huertos rinden enteros
+
+✓
+Tierra generosa: caza y recolección abundantes
+✓
+Río o lago a la mano: los huertos rinden enteros
+✓
+El clan Peñarroja vive cerca, en Bosque de Galenir: llegarán visitas y migrantes
+⚠
+Mucha tierra y poca roca a mano
+⚠
+Casi sin vetas
+⚠
+Invierno helado: hace falta acopio
+
+Roca sedimentaria: capas blandas y mucha tierra arriba; poco mineral
+[boton] Fundar aquí
+-- celda 0,0 (esquina (mar?)) respuesta 24 ms (antes: Bosque de Galenir)
+Golfo de las Garzas
+
+Mar · -9 °C
+[boton] Es agua: no se puede fundar aquí.
+-- deslizar 5,40→30,40: Vega Quieta
+-- Otro mundo: Bosque Manso, junto al Río de Galeiost / 1
+Lugar tranquilo
+2
+Riqueza en la roca
+3
+Desafío
+errores: []
+
+===== mundo 1 (v384) viewport {"width":384,"height":832}
+-- sugerencia 1 (404 ms incl. espera)
+1 · LUGAR TRANQUILO
+Arboleda de los Ciervos Grises
+
+Bosque · Roca sedimentaria · 19 °C
+
+🍄
+●●●
+Comida
+🪨
+●●○
+Piedra
+⛏️
+○○○
+Mineral
+💧
+●●●
+Agua
+❄️
+●○○
+Frío
+⚔️
+●○○
+Peligro
+✓
+Tierra generosa: caza y recolección abundantes
+✓
+Río o lago a la mano: los huertos rinden enteros
+✓
+Roca firme cerca de la superficie
+⚠
+Casi sin vetas
+
+Roca sedimentaria: capas blandas y mucha tierra arriba; poco mineral
+[boton] Fundar aquí
+-- sugerencia 2 (318 ms incl. espera)
+2 · RIQUEZA EN LA ROCA
+Peñas de Toriberk
+
+Montaña · Roca metamórfica · -10 °C
+
+🍄
+●○○
+Comida
+🪨
+●●●
+Piedra
+⛏️
+●●●
+Mineral
+💧
+●●●
+Agua
+❄️
+●●●
+Frío
+⚔️
+●○○
+Peligro
+✓
+Montaña entera para tallar
+✓
+Roca rica en vetas
+✓
+Río o lago a la mano: los huertos rinden enteros
+⚠
+Frío largo: otoño e invierno helados
+
+Roca metamórfica: roca mezclada, con vetas y gemas
+[boton] Fundar aquí
+-- sugerencia 3 (314 ms incl. espera)
+3 · DESAFÍO
+Peñas de Toriberk
+
+Montaña · Roca metamórfica · -20 °C
+
+🍄
+●○○
+Comida
+🪨
+●●●
+Piedra
+⛏️
+●●●
+Mineral
+💧
+●●○
+Agua
+❄️
+●●●
+Frío
+⚔️
+●○○
+Peligro
+✓
+Montaña entera para tallar
+✓
+Roca rica en vetas
+✓
+Roca húmeda: los huertos rinden enteros
+⚠
+Frío largo: otoño e invierno helados
+⚠
+Ningún clan cerca: pocas visitas y pocos migrantes
+
+Roca metamórfica: roca mezclada, con vetas y gemas
+[boton] Fundar aquí
+-- toque en 💧: 💧 Agua: Roca húmeda: los huertos rinden enteros
+-- celda 20,28 (centro) respuesta 29 ms (antes: Peñas de Toriberk)
+Páramo de Ustilok
+
+Tundra · Roca metamórfica · -11 °C
+
+🍄
+○○○
+Comida
+🪨
+●●●
+Piedra
+⛏️
+●●●
+Mineral
+💧
+●●●
+Agua
+❄️
+●●●
+Frío
+⚔️
+●○○
+Peligro
+
+💧 Agua: Río o lago a la mano: los huertos rinden enteros
+
+✓
+Montaña entera para tallar
+✓
+Roca rica en vetas
+✓
+Río o lago a la mano: los huertos rinden enteros
+⚠
+Casi nada crece ni corre por aquí
+⚠
+Frío largo: otoño e invierno helados
+
+Roca metamórfica: roca mezclada, con vetas y gemas
+[boton] Fundar aquí
+-- celda 10,10 (10,10) respuesta 29 ms (antes: Páramo de Ustilok)
+Páramo de Ustilok, junto al Río de los Ahogados
+
+Tundra · Roca ígnea · -9 °C
+
+🍄
+●○○
+Comida
+🪨
+●●○
+Piedra
+⛏️
+●●○
+Mineral
+💧
+●●●
+Agua
+❄️
+●●●
+Frío
+⚔️
+●○○
+Peligro
+
+💧 Agua: Río o lago a la mano: los huertos rinden enteros
+
+✓
+Río o lago a la mano: los huertos rinden enteros
+✓
+Roca firme cerca de la superficie
+✓
+Vetas a la vista
+⚠
+Frío largo: otoño e invierno helados
+⚠
+Ningún clan cerca: pocas visitas y pocos migrantes
+
+Roca ígnea: roca dura con vetas de metal
+[boton] Fundar aquí
+-- celda 30,45 (30,45) respuesta 33 ms (antes: Páramo de Ustilok, junto al Río de los Ahogados)
+Desierto de las Piedras Rojas
+
+Desierto · Roca metamórfica · 15 °C
+
+🍄
+○○○
+Comida
+🪨
+●●○
+Piedra
+⛏️
+●●●
+Mineral
+💧
+○○○
+Agua
+❄️
+●●○
+Frío
+⚔️
+○○○
+Peligro
+
+💧 Agua: Tierra seca: un huerto sin agua cerca da la cuarta parte
+
+✓
+Roca rica en vetas
+✓
+Roca firme cerca de la superficie
+✓
+Tierra tranquila: casi sin fieras
+⚠
+Casi nada crece ni corre por aquí
+⚠
+Tierra seca: un huerto sin agua cerca da la cuarta parte
+⚠
+Invierno helado: hace falta acopio
+
+Roca metamórfica: roca mezclada, con vetas y gemas
+[boton] Fundar aquí
+errores: []
+
+===== mundo 2026 (v384) viewport {"width":384,"height":832}
+-- sugerencia 1 (343 ms incl. espera)
+1 · LUGAR TRANQUILO
+Desierto Ventoso
+
+Bosque · Roca ígnea · 17 °C
+
+🍄
+●●●
+Comida
+🪨
+●●●
+Piedra
+⛏️
+●●●
+Mineral
+💧
+●●○
+Agua
+❄️
+●○○
+Frío
+⚔️
+●○○
+Peligro
+✓
+Tierra generosa: caza y recolección abundantes
+✓
+Montaña entera para tallar
+✓
+Roca rica en vetas
+
+Roca ígnea: roca dura con vetas de metal
+[boton] Fundar aquí
+-- sugerencia 2 (320 ms incl. espera)
+2 · RIQUEZA EN LA ROCA
+Páramo de Morathal
+
+Tundra · Roca metamórfica · -19 °C
+
+🍄
+○○○
+Comida
+🪨
+●●●
+Piedra
+⛏️
+●●●
+Mineral
+💧
+●●●
+Agua
+❄️
+●●●
+Frío
+⚔️
+●○○
+Peligro
+✓
+Montaña entera para tallar
+✓
+Roca rica en vetas
+✓
+Río o lago a la mano: los huertos rinden enteros
+⚠
+Casi nada crece ni corre por aquí
+⚠
+Frío largo: otoño e invierno helados
+⚠
+Ningún clan cerca: pocas visitas y pocos migrantes
+
+Roca metamórfica: roca mezclada, con vetas y gemas
+[boton] Fundar aquí
+-- sugerencia 3 (318 ms incl. espera)
+3 · DESAFÍO
+Cumbres de Ustegund
+
+Montaña · Roca metamórfica · -20 °C
+
+🍄
+●○○
+Comida
+🪨
+●●●
+Piedra
+⛏️
+●●●
+Mineral
+💧
+●○○
+Agua
+❄️
+●●●
+Frío
+⚔️
+●○○
+Peligro
+✓
+Montaña entera para tallar
+✓
+Roca rica en vetas
+✓
+La helada conserva la comida guardada
+⚠
+Frío largo: otoño e invierno helados
+⚠
+Llueve poco: un huerto sin agua cerca da la mitad
+⚠
+Ningún clan cerca: pocas visitas y pocos migrantes
+
+Roca metamórfica: roca mezclada, con vetas y gemas
+[boton] Fundar aquí
+-- toque en 💧: 💧 Agua: Llueve poco: un huerto sin agua cerca da la mitad
+-- celda 20,28 (centro) respuesta 25 ms (antes: Cumbres de Ustegund)
+Peñas de las Nieves
+
+Montaña · Roca metamórfica · -4 °C
+
+🍄
+●○○
+Comida
+🪨
+●●●
+Piedra
+⛏️
+●●●
+Mineral
+💧
+●○○
+Agua
+❄️
+●●●
+Frío
+⚔️
+●○○
+Peligro
+
+💧 Agua: Llueve poco: un huerto sin agua cerca da la mitad
+
+✓
+Montaña entera para tallar
+✓
+Roca rica en vetas
+✓
+La helada conserva la comida guardada
+⚠
+Frío largo: otoño e invierno helados
+⚠
+Llueve poco: un huerto sin agua cerca da la mitad
+⚠
+Ningún clan cerca: pocas visitas y pocos migrantes
+
+Roca metamórfica: roca mezclada, con vetas y gemas
+[boton] Fundar aquí
+-- celda 10,10 (10,10) respuesta 34 ms (antes: Peñas de las Nieves)
+Pradera Hambrienta
+
+Pradera · Caliza · -4 °C
+
+🍄
+●●○
+Comida
+🪨
+●○○
+Piedra
+⛏️
+●○○
+Mineral
+💧
+●●●
+Agua
+❄️
+●●●
+Frío
+⚔️
+●○○
+Peligro
+
+💧 Agua: Río o lago a la mano: los huertos rinden enteros
+
+✓
+Río o lago a la mano: los huertos rinden enteros
+✓
+Caza y hongos suficientes
+✓
+La helada conserva la comida guardada
+⚠
+Frío largo: otoño e invierno helados
+⚠
+Ningún clan cerca: pocas visitas y pocos migrantes
+
+Caliza: roca blanda llena de cuevas y agua escondida
+[boton] Fundar aquí
+-- celda 30,45 (30,45) respuesta 34 ms (antes: Pradera Hambrienta)
+Lago Ventoso
+
+Lago · 20 °C
+[boton] Es agua: no se puede fundar aquí.
+errores: []

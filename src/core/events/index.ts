@@ -128,9 +128,17 @@ export function installEvents(sim: Sim, opts: EventsOptions = {}, hooks: EventHo
   sim.onCommand("farm", (_s, cmd) => {
     if (cmd.type === "farm") ctx.metrics.markDirty(cmd.z);
   });
-  if (opts.goals !== false) sim.addSystem({ name: "eventos-encargos", period: GOALS_PERIOD, offset: GOALS_OFFSET, run: () => mod.goals.run() });
+  // Sin nadie vivo no se cumplen encargos ni hay eventos ("Un huerto por boca" con 0 bocas; REV4-12). La carta de
+  // "Fin de un capítulo" sale de needs.ts.
+  if (opts.goals !== false)
+    sim.addSystem({ name: "eventos-encargos", period: GOALS_PERIOD, offset: GOALS_OFFSET, run: () => sim.agents.alive > 0 && mod.goals.run() });
   if (opts.director !== false)
-    sim.addSystem({ name: "eventos-director", period: DIRECTOR_PRESETS.periodoTicks, offset: DIRECTOR_OFFSET, run: () => mod.director.run() });
+    sim.addSystem({
+      name: "eventos-director",
+      period: DIRECTOR_PRESETS.periodoTicks,
+      offset: DIRECTOR_OFFSET,
+      run: () => sim.agents.alive > 0 && mod.director.run(),
+    });
   // Heridas que se complican (fiebre) y su desenlace (REV3-07, heridas.ts).
   sim.addSystem({ name: "eventos-heridas", period: WOUNDS_PERIOD, offset: 37, run: () => runWounds(ctx) });
   sim.saveHooks.set(EVENTS_BLOB, () => st!.serialize());

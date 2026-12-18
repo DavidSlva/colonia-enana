@@ -2,8 +2,7 @@
  * Hilo principal: dibuja las fotos que manda la simulación (Web Worker) y le envía las órdenes.
  * Nada de la simulación corre aquí.
  */
-import { Mark, Tile, TILE_INFO } from "./core/map";
-import { MATERIAL_DEFS } from "./core/materials";
+import { Mark, Tile } from "./core/map";
 import {
   BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type PersonMsg, type PendingItem, type SlowInfo, type UICard,
@@ -32,12 +31,13 @@ import {
 } from "./client/stone-ui";
 import { FA_DANGEROUS } from "./core/protocol";
 import { renderTradition, renderPantheon, winterChip, lifeStoreHtml } from "./client/lore-ui";
-import { renderGrave, graveRows } from "./client/grave-ui";
-import type { GraveSummary } from "./core/protocol";
+import { renderGrave, graveRows, chapterSummary } from "./client/grave-ui";
+import type { GraveSummary, VisitorCamp } from "./core/protocol";
 import { Kind, terrainPalette, flatColor, toHex } from "./art";
 import { WorldMap, siteCardHtml, worldGameHtml, clanCardHtml, placeStoreHtml } from "./client/world-ui";
 import type { SiteEval, SiteSuggestion } from "./core/world";
-import type { WorldMsg, WorldPick, ClanMembers } from "./core/protocol";
+import type { WorldMsg, WorldPick, ClanMembers, TileMsg } from "./core/protocol";
+import { tileCardHtml, dangerStoreHtml, cavernCardHtml } from "./client/place-ui";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("game");
@@ -95,7 +95,11 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     snap = m;
     booting = false;
     if (m.world !== undefined) lastWorld = m.world;
-    if (m.mats) lastMats = m.mats;
+    if (m.farmWater) {
+      farmWater = m.farmWater.length ? m.farmWater : null;
+      farmWaterZ = m.z;
+      updateHint();
+    }
     if (!measuring) renderer.setSnapshot(m);
     if (!centered) centerOnColony(m);
     updateHud(m);
@@ -110,6 +114,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     onSnapshotHints(m);
     onStoneSnapshot(m);
     onLifeSnapshot(m);
+    onDeepSnapshot(m);
     if (m.alive === 0 && m.colonists && !chapterShown) showChapterEnd(m);
     if (m.autoPause) onAutoPause(m.autoPause, speedBefore);
     if (pendingIntro && m.colonists) showIntro(pendingIntro, m);
@@ -126,10 +131,13 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     onWorld(m);
   } else if (m.type === "site") {
     onSiteEval(m.eval);
+  } else if (m.type === "tile") {
+    onTileInfo(m);
   } else if (m.type === "chronicle") {
     if (infoKind === "chronicle") renderChronicle(infoBody, m.entries);
   } else if (m.type === "graves") {
     graves = m.list;
+    if (chapterDlg.open) renderChapterEnd(m.list);
     if (dlgColonists.open) drawColonistList();
   } else if (m.type === "grave") {
     if (infoKind === "grave") {
@@ -326,6 +334,10 @@ const BUILD_TOOLS: Record<string, { icon: string; label: string }> = { farm: { i
 const buildBtn = $<HTMLButtonElement>("b-build");
 const buildMenu = $("build-menu");
 function setTool(t: Tool): void {
+  if ((t === "farm") !== (tool === "farm")) {
+    send({ type: "farmwater", on: t === "farm" });
+    if (t !== "farm") farmWater = null;
+  }
   tool = t;
   document.querySelectorAll<HTMLButtonElement>("#tools button[data-tool], #build-menu button").forEach((o) => o.classList.toggle("active", o.dataset.tool === t));
   const b = BUILD_TOOLS[t];
@@ -538,6 +550,12 @@ function updateHint(): void {
     hint.text.textContent = `🔥 Toca suelo libre para armar una hoguera (${HEARTH_STONE} 🪨). La línea marca hasta dónde llega su luz.`;
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
+  } else if (tool === "farm" && farmWater) {
+    // LUGAR-01: la franja clara es donde un huerto rinde entero.
+    const pr = slow?.pressure;
+    hint.text.textContent = `🌱 Claro: agua a ${pr?.waterRadius ?? 3} casillas, el huerto rinde entero. Lejos, ${pr ? `el ${pr.dryFarmPct} %` : "menos"}.`;
+    hint.btn.textContent = "Listo";
+    hint.el.hidden = false;
   } else if (selected !== null && sheet.drafted) {
     hint.text.textContent = `🛡 ${sheet.name} reclutado: toca el mapa para moverlo.`;
     hint.btn.textContent = "Liberar";
@@ -546,7 +564,7 @@ function updateHint(): void {
 }
 hint.btn.addEventListener("click", () => {
   if (orderMode) setOrderMode(false);
-  else if (tool === "hearth") setTool("select");
+  else if (tool === "hearth" || tool === "farm") setTool("select");
   else if (selected !== null) {
     send({ type: "draft", agent: selected, on: false });
     hint.el.hidden = true;
@@ -572,8 +590,24 @@ function colonistAt(sx: number, sy: number): number | null {
   return best;
 }
 
+/**
+ * El toque se procesa al levantar el dedo, y el navegador manda después su "click" al punto tocado: si el toque abrió
+ * un diálogo (una carta), ese click caería sobre una opción. Se descartan los clicks fuera del mapa por un momento.
+ */
+let mapTapAt = -1;
+document.addEventListener(
+  "click",
+  (e) => {
+    if (performance.now() - mapTapAt < 400 && e.target !== canvas) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  },
+  true,
+);
 function onMapTap(sx: number, sy: number): void {
   if (!snap) return;
+  mapTapAt = performance.now();
   const t = screenToTile(cam, sx, sy);
   const x = Math.floor(t.x), y = Math.floor(t.y);
   const inside = x >= 0 && y >= 0 && x < snap.w && y < snap.h;
@@ -597,6 +631,8 @@ function onMapTap(sx: number, sy: number): void {
     // Animales y hogueras (fase 3): tocar abre su tarjeta.
     const an = animalNear(snap, t.x, t.y, Math.max(0.6, 26 / cam.tile));
     if (an) return openAnimal(an);
+    const vis = viewZ === 0 ? visitorNear(t.x, t.y, Math.max(0.7, 26 / cam.tile)) : null;
+    if (vis) return openVisitor(vis);
     if (inside && hearthAt(snap, x, y)) return openHearth(x, y);
   }
   if (selected !== null && sheet.drafted && inside) {
@@ -614,32 +650,51 @@ function onMapTap(sx: number, sy: number): void {
   else if (hit === null && tool === "select" && inside) tileInfo(i);
 }
 
-/** Materiales del nivel visible (MAPA-01: llegan solo cuando cambian). */
-let lastMats: Uint8Array | null = null;
-/** MAPA-02: qué es la casilla tocada (material, frase y si se pica rápido o lento). */
-function tileInfo(i: number): void {
-  // Fase 4: un huerto dice si tiene agua cerca (y cuánto rinde seco en este lugar).
-  const pr = slow?.pressure;
-  if (snap!.tiles[i] === Tile.Farm && pr && pr.dryFarmPct < 100) {
-    const wet = waterNearIn(snap!.tiles, snap!.w, snap!.h, i, pr.waterRadius);
-    toast(wet ? "Huerto con agua cerca: rinde entero." : `Huerto seco: sin agua a ${pr.waterRadius} casillas, aquí rinde el ${pr.dryFarmPct} %. Junto a una charca rinde entero.`);
-    return;
+/** REV4-11: visita cuya tienda o figura está a `r` casillas o menos del punto tocado. */
+function visitorNear(x: number, y: number, r: number): VisitorCamp | null {
+  let best: VisitorCamp | null = null;
+  let bestD = r;
+  for (const v of slow?.visitors ?? []) {
+    const pts = [v.tent[0], v.tent[1], ...v.people];
+    for (let k = 0; k + 1 < pts.length; k += 2) {
+      const d = Math.hypot(pts[k] + 0.5 - x, pts[k + 1] + 0.5 - y);
+      if (d <= bestD) {
+        bestD = d;
+        best = v;
+      }
+    }
   }
-  const mat = lastMats && lastMats.length === snap!.tiles.length ? lastMats[i] : 0;
-  const def = MATERIAL_DEFS[mat];
-  if (!mat || !def?.name) return;
-  const name = def.name[0].toUpperCase() + def.name.slice(1);
-  const dig = TILE_INFO[snap!.tiles[i]]?.digTime > 0;
-  const speed = !dig ? "" : def.hardness >= 125 ? " Se pica muy lento." : def.hardness >= 110 ? " Se pica lento." : def.hardness <= 75 ? " Se pica rápido." : "";
-  toast(`${name}: ${def.desc}${speed}`);
+  return best;
 }
-/** ¿Hay agua a r casillas o menos de la casilla i, en el nivel visible? (como farms.ts waterNear) */
-function waterNearIn(tiles: Uint8Array, w: number, h: number, i: number, r: number): boolean {
-  const x = i % w;
-  const y = Math.floor(i / w) % h;
-  for (let yy = Math.max(0, y - r); yy <= Math.min(h - 1, y + r); yy++)
-    for (let xx = Math.max(0, x - r); xx <= Math.min(w - 1, x + r); xx++) if (tiles[yy * w + xx] === Tile.Water) return true;
-  return false;
+/** Tocar una visita: su carta si todavía espera respuesta; si no, su clan en el mapa del mundo. */
+function openVisitor(v: VisitorCamp): void {
+  feedback.emit("ui.tap", {});
+  if (v.card >= 0 && cards.some((c) => c.id === v.card)) openCardById(v.card);
+  else openWorldMap(v.clan);
+}
+
+/** LUGAR-01: casillas del nivel visible con agua cerca (mientras 🌱 está elegida y el lugar tiene huertos secos). */
+let farmWater: Uint8Array | null = null;
+let farmWaterZ = -1;
+/** MAPA-02 y LUGAR-02: tocar una casilla con 👆 Elegir abre su tarjeta (el worker dice qué es y qué da). */
+let tileAsked: { x: number; y: number; z: number } | null = null;
+function tileInfo(i: number): void {
+  const x = i % snap!.w, y = Math.floor(i / snap!.w);
+  tileAsked = { x, y, z: viewZ };
+  send({ type: "query", what: "tile", x, y, z: viewZ });
+}
+function onTileInfo(t: TileMsg): void {
+  const a = tileAsked;
+  if (!a || a.x !== t.x || a.y !== t.y || a.z !== t.z) return;
+  tileAsked = null;
+  // Suelo sin material ni nada que contar: no vale una tarjeta.
+  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100)) return;
+  closeDialogs();
+  thing = { kind: "tile", x: t.x, y: t.y, z: t.z };
+  thingKey = "";
+  thingBody.innerHTML = tileCardHtml(t);
+  dlgThing.showModal();
+  needsDraw = true;
 }
 /** Partida nueva o importada: se olvida la selección y las cartas vistas. */
 function resetPeopleUi(): void {
@@ -1006,6 +1061,8 @@ function frame(now: number): void {
     renderer.draw(cam, selection, {
       selected, orderMode, time: now, shakeX: feedback.shake.x, shakeY: feedback.shake.y,
       animal: thing?.kind === "animal" ? thing.id : null, hearthTool: tool === "hearth",
+      farmWater: tool === "farm" && farmWaterZ === viewZ ? farmWater : null,
+      visitors: viewZ === 0 ? slow?.visitors : null,
     });
     fx.drawCanvas2D(renderer.ctx, viewZ, renderer.toScreen, cam.tile);
     if (flashTarget && flashTarget.until > now) drawFlash(flashTarget, now);
@@ -1272,20 +1329,29 @@ let chapterShown = false;
 const chapterDlg = $<HTMLDialogElement>("dlg-chapter");
 function showChapterEnd(s: Snapshot): void {
   chapterShown = true;
+  chapterSnap = s;
   setPaused(true);
-  const causes = new Map<string, number>();
-  for (const l of s.log) {
-    const m = l.match(/murió de (.+?)\.?$/);
-    if (m) causes.set(m[1], (causes.get(m[1]) ?? 0) + 1);
-  }
-  const top = [...causes].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  renderChapterEnd([]);
+  // REV4-12: la lista de difuntos de toda la partida (llega por "graves" y vuelve a dibujar el resumen).
+  send({ type: "query", what: "graves" });
+  closeDialogs();
+  chapterDlg.showModal();
+}
+let chapterSnap: Snapshot | null = null;
+function renderChapterEnd(list: GraveSummary[]): void {
+  const s = chapterSnap;
+  if (!s) return;
+  const sum = chapterSummary(list, s.log);
+  const top = sum.causes.slice(0, 3);
+  const rest = sum.causes.slice(3).reduce((a, [, n]) => a + n, 0);
+  const line = ([c, n]: [string, number]) => `<li>${n > 1 ? `${n} murieron` : "Murió uno"} de ${esc(c)}</li>`;
   $("chapter-body").innerHTML =
     `<p class="card-meta">${esc(formatDate(s.tick))}</p><h2>Fin de un capítulo</h2>` +
     `<p class="card-text">No queda nadie en la colonia. La montaña guarda lo que excavaron.</p>` +
-    (top.length ? `<h4>Por qué</h4><ul class="sum-list">${top.map(([c, n]) => `<li>${n > 1 ? `${n} murieron` : "Murió uno"} de ${esc(c)}</li>`).join("")}</ul>` : "") +
-    `<h4>Crónica</h4><ul class="sum-list">${s.log.slice(0, 4).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`;
-  closeDialogs();
-  chapterDlg.showModal();
+    (top.length
+      ? `<h4>Por qué</h4><ul class="sum-list">${top.map(line).join("")}${rest ? `<li>${rest > 1 ? `${rest} más` : "Uno más"} por otras causas</li>` : ""}</ul>`
+      : "") +
+    `<h4>Crónica</h4><ul class="sum-list">${sum.chronicle.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`;
 }
 chapterDlg.addEventListener("cancel", (e) => e.preventDefault());
 $("chapter-same").addEventListener("click", () => {
@@ -1369,6 +1435,8 @@ function showGoal(g: GoalView, open = true): void {
 }
 dlgGoal.addEventListener("close", () => (openGoal = null));
 function onGoalsDone(list: NonNullable<Snapshot["goalsDone"]>): void {
+  // REV4-12: con la colonia muerta no se celebra nada (el núcleo todavía puede marcar un encargo "cumplido" con 0 bocas).
+  if (snap && snap.alive === 0) return;
   for (const g of list) {
     toast(`${g.clase === "hito" ? "⭐ Hito" : "🎯 Encargo cumplido"}: ${g.titulo}`);
     if (g.clase === "encargo") goalsDoneUnseen.push(g.titulo);
@@ -1588,7 +1656,12 @@ const thingBody = $("thing-body");
 const dlgStore = $<HTMLDialogElement>("dlg-store");
 const storeBody = $("store-body");
 /** Lo que muestra la tarjeta abierta: un animal (por ranura) o una hoguera (casilla del nivel visible). */
-let thing: { kind: "animal"; id: number; species: number } | { kind: "hearth"; x: number; y: number; z: number } | null = null;
+let thing:
+  | { kind: "animal"; id: number; species: number }
+  | { kind: "hearth"; x: number; y: number; z: number }
+  | { kind: "tile"; x: number; y: number; z: number }
+  | { kind: "cavern"; z: number }
+  | null = null;
 let thingKey = "";
 dlgThing.addEventListener("close", () => {
   thing = null;
@@ -1616,6 +1689,7 @@ function openHearth(x: number, y: number): void {
 function refreshThing(): void {
   if (!thing || !snap) return;
   const st = slow?.stone ?? null;
+  if (thing.kind === "tile" || thing.kind === "cavern") return; // tarjetas fijas: se arman al abrirlas
   if (thing.kind === "animal") {
     const th = thing;
     const a = viewZ === snap.z ? animalsOf(snap).find((k) => k.id === th.id && k.species === th.species) ?? null : null;
@@ -1680,7 +1754,7 @@ function drawStore(): void {
   if (!snap) return;
   renderStore(storeBody, { food: snap.stock.food, stone: snap.stock.stone, ore: snap.stock.ore, alive: snap.alive, stone2: slow?.stone }, setPolicy);
   // Invierno y familias (F3-VIDA-03 y la cuenta del invierno) van justo después de las reservas.
-  const life = lifeStoreHtml(slow?.winter, slow?.growth, dateOf(snap.tick).season);
+  const life = lifeStoreHtml(slow?.winter, slow?.growth, dateOf(snap.tick).season, slow?.cold?.[3] ?? true);
   if (life) {
     const anchor = storeBody.querySelector("ul.store");
     if (anchor) anchor.insertAdjacentHTML("afterend", `<div class="store-life">${life}</div>`);
@@ -1688,6 +1762,8 @@ function drawStore(): void {
   }
   const place = placeStoreHtml(slow?.place, slow?.climate, slow?.mined, slow?.pressure);
   if (place) storeBody.insertAdjacentHTML("beforeend", `<div class="store-place">${place}</div>`);
+  const danger = dangerStoreHtml(slow?.danger);
+  if (danger) storeBody.insertAdjacentHTML("beforeend", `<div class="store-place">${danger}</div>`);
 }
 let storeKey = "";
 function openStore(): void {
@@ -1711,7 +1787,7 @@ function onStoneSnapshot(m: Snapshot): void {
   if (thing) refreshThing();
   const st = m.slow?.stone;
   if (dlgStore.open && m.slow) {
-    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st, m.slow.winter, m.slow.growth, m.slow.mined, m.slow.pressure]);
+    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st, m.slow.winter, m.slow.growth, m.slow.mined, m.slow.pressure, m.slow.danger]);
     if (k !== storeKey) {
       storeKey = k;
       drawStore();
@@ -1730,8 +1806,10 @@ function onStoneSnapshot(m: Snapshot): void {
   if (pr && pr.spoilPerDay >= 3) hintMoment("comida_se_pudre");
   if (!st) return;
   if (st.hide + st.bone + st.tools + st.toolsInUse + st.cooked > 0) hintMoment("almacen_nuevo");
-  const winter = dateOf(m.tick).season === 3;
-  if (winter && st.hearthsLit === 0 && st.coldLevels > 0) hintMoment("invierno_sin_hoguera");
+  // MAPA-04: "hace frío" cuando hiela en este lugar (en la tundra también en otoño; en la selva, nunca).
+  const season = dateOf(m.tick).season;
+  const cold = m.slow?.cold?.[season] ?? slow?.cold?.[season] ?? season === 3;
+  if (cold && st.hearthsLit === 0 && st.coldLevels > 0) hintMoment("invierno_sin_hoguera");
   const out = st.hearths > 0 && st.hearthsLit < st.hearths && st.fuel === 0;
   if (out && !fuelWarned) {
     fuelWarned = true;
@@ -1772,6 +1850,64 @@ function onLifeSnapshot(m: Snapshot): void {
   growthSeen = true;
 }
 let growthSeen = false;
+
+// --- Fase 4: lo hondo (MAPA-05) y el frío del lugar (MAPA-04) ---
+const FINDS_KEY = "colonia-enana:hallazgos";
+/** Hallazgos ya mostrados en la partida (por semilla): la carta de la caverna sale una vez. Es del jugador, como las pistas. */
+let finds: { seed: number; ids: string[] } = (() => {
+  try {
+    const o = JSON.parse(localStorage.getItem(FINDS_KEY) ?? "null") as { seed: number; ids: string[] } | null;
+    return o && Array.isArray(o.ids) ? o : { seed: -1, ids: [] };
+  } catch {
+    return { seed: -1, ids: [] };
+  }
+})();
+function findSeen(seed: number, id: string): boolean {
+  if (finds.seed !== seed) finds = { seed, ids: [] };
+  return finds.ids.includes(id);
+}
+function markFind(id: string): void {
+  if (!finds.ids.includes(id)) finds.ids.push(id);
+  try {
+    localStorage.setItem(FINDS_KEY, JSON.stringify(finds));
+  } catch {
+    /* vale para esta sesión */
+  }
+}
+let deepSeed = -1;
+function onDeepSnapshot(m: Snapshot): void {
+  const sl = m.slow;
+  if (!sl || m.seed === undefined) return;
+  // En la tundra el otoño ya hiela: una pista el primer día que pasa (la línea del registro la pone el núcleo).
+  const season = dateOf(m.tick).season;
+  if (season === 2 && sl.cold?.[2]) hintMoment("otono_helado");
+  const d = sl.deep;
+  if (!d) return;
+  // El acuífero: al llegar al nivel de arriba de la roca empapada (o mirarlo con alguien ya bajo tierra).
+  if (d.aquiferZ > 0 && d.reachedZ >= 1 && d.reachedZ >= d.aquiferZ - 1) hintMoment("acuifero");
+  // La primera caverna abierta: su carta, cuando no hay otra cosa abierta. La primera foto lenta de una partida llega
+  // antes que "loaded" (y que su resumen): se espera a la siguiente para no abrirla debajo del resumen.
+  const first = deepSeed !== m.seed;
+  deepSeed = m.seed;
+  if (!first && d.cavernsOpen.length && !findSeen(m.seed, "caverna") && !booting && !pendingIntro && !document.querySelector("dialog[open]") && worldMode === null) {
+    const z = d.cavernsOpen[0];
+    markFind("caverna");
+    openCavern(z);
+  }
+}
+function openCavern(z: number): void {
+  closeDialogs();
+  thing = { kind: "cavern", z };
+  thingKey = "";
+  thingBody.innerHTML = cavernCardHtml(z);
+  thingBody.querySelector('[data-act="go"]')?.addEventListener("click", () => {
+    dlgThing.close();
+    setZ(z);
+  });
+  thingBody.querySelector('[data-act="ok"]')?.addEventListener("click", () => dlgThing.close());
+  dlgThing.showModal();
+  feedback.emit("ui.tap", {});
+}
 
 
 // --- Mundo (fase 4): elegir dónde fundar (MUNDO-01) y el mapa del mundo en la partida (MUNDO-02) ---

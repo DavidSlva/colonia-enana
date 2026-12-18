@@ -298,9 +298,17 @@ function materialize(v: Val): Val {
   return o;
 }
 
-/** Escribe el objeto leído dentro de `target`, en su lugar. */
-function applyObject(target: Record<string, unknown>, v: ObjVal): void {
+/**
+ * Escribe el objeto leído dentro de `target`, en su lugar. En el objeto registrado (`top`) y en las instancias de
+ * clase (módulos de `deep`), las claves que ya no existen en el código se ignoran (AUD4-09: un campo quitado o
+ * renombrado no vuelve ni se vuelve a guardar). En los objetos planos de adentro (diccionarios), toda clave leída se
+ * escribe.
+ */
+function applyObject(target: Record<string, unknown>, v: ObjVal, top = false): void {
+  const proto = Object.getPrototypeOf(target);
+  const strict = top || (proto !== null && proto !== Object.prototype);
   for (const [k, x] of v.fields) {
+    if (strict && !(k in target)) continue;
     const cur = target[k];
     if (isObjVal(x)) {
       if (cur && typeof cur === "object" && !Array.isArray(cur) && !ArrayBuffer.isView(cur)) applyObject(cur as Record<string, unknown>, x);
@@ -347,7 +355,7 @@ export function liveRestore(sim: Sim, parsed?: Map<string, ObjVal>): boolean {
   if (reg)
     for (const [name, e] of reg) {
       const v = data.get(name);
-      if (v) applyObject(e.obj as Record<string, unknown>, v);
+      if (v) applyObject(e.obj as Record<string, unknown>, v, true);
     }
   if (reg) for (const e of reg.values()) e.after?.();
   return true;

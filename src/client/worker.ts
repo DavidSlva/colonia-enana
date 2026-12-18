@@ -31,8 +31,14 @@ import { surnameOf } from "../core/people/life";
 import { MATERIAL_DEFS } from "../core/materials";
 import { climateOf, pctOfPermille } from "../core/systems/clima";
 import { spoilageOf } from "../core/systems/lugar";
-import { FARM_WATER_RADIUS } from "../core/systems/tuning";
-import type { PlacePressure } from "../core/protocol";
+import { FARM_WATER_RADIUS, FARM_YIELD, FARM_PERIOD, FUNGUS_FOOD, FUNGUS_FOOD_FROZEN, FUEL_PER_DIG } from "../core/systems/tuning";
+import { waterNear, farmTilePct } from "../core/systems/farms";
+import { waterMask } from "./farm-water";
+import { SEASONS } from "../core/calendar";
+import { TILE_INFO } from "../core/map";
+import { Geology } from "../core/world";
+import type { PathFinder } from "../core/path";
+import type { PlacePressure, TileMsg, DeepInfo, DangerInfo, VisitorCamp } from "../core/protocol";
 import { relacionLabel } from "../content/mundo";
 
 
@@ -48,6 +54,8 @@ const MAX_CATCHUP = 8; // ticks máximos por vuelta del bucle (evita la "espiral
 const LOOP_MS = 20;
 
 let sim: Sim | null = null;
+/** Buscador de caminos de la partida (el de los sistemas): para saber qué cavernas ya alcanza la colonia (MAPA-05). */
+let pf: PathFinder | null = null;
 /** La partida siempre abre en pausa (EXP-01): la pantalla muestra el resumen o la carta de llegada. */
 let paused = true;
 let tps = BASE_TPS;
@@ -87,8 +95,11 @@ function post(msg: FromSim, transfer: Transferable[] = []): void {
  * (registerSystems lanza al restaurar un bloque), se conserva la partida actual (AUD2 #4).
  */
 function start(s: Sim): void {
-  registerSystems(s);
+  const p = registerSystems(s);
   sim = s;
+  pf = p;
+  cavernReps = null;
+  farmWaterKey = "";
   ff = null;
   idleSince.clear();
   doneSeen = eventsOf(s)?.state.done.length ?? 0;
@@ -98,6 +109,7 @@ function start(s: Sim): void {
   lastCardId = s.cards.reduce((m, c) => Math.max(m, c.id), 0);
   lifeCache = null;
   lastMatsKey = "";
+  lastMats = null;
   autoPause = undefined;
   lastSummary = -Infinity;
   viewZ = Math.min(viewZ, s.map.d - 1);
@@ -107,8 +119,19 @@ function start(s: Sim): void {
   snapshot();
 }
 
-/** Nivel y versión del mapa de los últimos materiales enviados (MAPA-01). */
+/** Nivel y versión del mapa de los últimos materiales enviados (MAPA-01), y una copia de ellos. */
 let lastMatsKey = "";
+let lastMats: Uint8Array | null = null;
+
+/** ¿Los materiales del nivel z siguen siendo los últimos enviados? */
+function sameLevelMats(z: number, prev: Uint8Array): boolean {
+  const m = sim!.map;
+  const n = m.w * m.h;
+  if (prev.length !== n) return false;
+  const src = m.mats;
+  for (let i = 0, j = z * n; i < n; i++, j++) if (src[j] !== prev[i]) return false;
+  return true;
+}
 
 function levelCopy(z: number, src: Uint8Array): Uint8Array {
   const m = sim!.map;
@@ -181,15 +204,27 @@ function snapshot(): void {
     hearths: hearthsAt(z),
   };
   autoPause = undefined;
-  // MAPA-01: materiales del nivel visible, solo si cambió el nivel o el mapa (una copia de w·h bytes).
+  // MAPA-01: materiales del nivel visible. Al cambiar el mapa se comparan con los últimos enviados y solo viajan si
+  // cambió alguno (auditoría fase 4, P3 #12: excavar no cambia materiales; talar sí podría).
   const matsKey = `${z}|${m.version}`;
   if (matsKey !== lastMatsKey) {
+    const sameLevel = lastMatsKey.startsWith(`${z}|`) && lastMats !== null;
     lastMatsKey = matsKey;
-    snap.mats = levelCopy(z, m.mats);
+    if (!sameLevel || !sameLevelMats(z, lastMats!)) {
+      snap.mats = levelCopy(z, m.mats);
+      lastMats = snap.mats.slice();
+    }
+  }
+  // LUGAR-01: dónde rinde entero un huerto, solo con 🌱 elegida y donde la falta de agua importa.
+  const wantWater = farmWaterOn && climateOf(sim).dryFarmPct < 100;
+  const fwKey = wantWater ? `${z}|${m.version}` : "-";
+  if (fwKey !== farmWaterKey) {
+    farmWaterKey = fwKey;
+    snap.farmWater = wantWater ? farmWaterMask(z) : new Uint8Array(0);
   }
   post(snap, [
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
-    snap.fauna!.buffer, snap.hearths!.buffer, ...(snap.mats ? [snap.mats.buffer] : []),
+    snap.fauna!.buffer, snap.hearths!.buffer, ...(snap.mats ? [snap.mats.buffer] : []), ...(snap.farmWater ? [snap.farmWater.buffer] : []),
   ]);
   dirty = false;
   lastSnap = performance.now();
@@ -417,7 +452,10 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
             members: clanMembers(), tick: sim.tick,
           });
       }
-      else if (msg.what === "grave") {
+      else if (msg.what === "tile") {
+        const t = tileInfo(msg.x, msg.y, msg.z);
+        if (t) post(t);
+      } else if (msg.what === "grave") {
         const g = graveOf(sim, msg.person);
         if (g) post(g);
       } else {
@@ -493,6 +531,10 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (!sim || ![msg.x, msg.y, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x, msg.y, msg.z)) break;
       sim.apply({ type: "hearth", x: msg.x, y: msg.y, z: msg.z, remove: !!msg.remove });
       afterCommand();
+      break;
+    case "farmwater":
+      farmWaterOn = !!msg.on;
+      snapshotSoon();
       break;
     case "inspect":
       inspected = sim && msg.agent !== null && validAgent(msg.agent) ? msg.agent : null;
@@ -612,7 +654,202 @@ function slowInfo(): SlowInfo {
     climate: climateOf(s).label,
     place: s.site.placeName,
     pressure: pressureInfo(),
+    cold: climateOf(s).cold.slice(),
+    deep: deepInfo(),
+    danger: dangerInfo(),
+    visitors: visitorCamps(),
   };
+}
+
+// --- REV4-11: los visitantes acampan en la ladera (z = 0), al borde del campamento y del lado de su clan ---
+/** Lugar elegido para cada visita (clan:llegada): no se mueve mientras dura, aunque cambien las casillas. */
+let campCache: { sim: Sim | null; camps: Map<string, { tent: [number, number]; people: number[] }> } = { sim: null, camps: new Map() };
+
+function visitorCamps(): VisitorCamp[] {
+  const s = sim!;
+  const mod = worldOf(s);
+  if (!mod || !mod.visitors.length) return [];
+  if (campCache.sim !== s) campCache = { sim: s, camps: new Map() };
+  const m = s.map;
+  const free = (x: number, y: number, used: Set<number>) =>
+    x >= 1 && y >= 1 && x < m.w - 1 && y < m.h - 1 && m.tiles[m.idx(x, y, 0)] === Tile.Open && !used.has(y * m.w + x);
+  const out: VisitorCamp[] = [];
+  const used = new Set<number>();
+  for (const c of campCache.camps.values()) {
+    used.add(c.tent[1] * m.w + c.tent[0]);
+    for (let k = 0; k + 1 < c.people.length; k += 2) used.add(c.people[k + 1] * m.w + c.people[k]);
+  }
+  const alive = new Set<string>();
+  for (const v of mod.visitors) {
+    const key = `${v.c}:${v.a}`;
+    alive.add(key);
+    let camp = campCache.camps.get(key);
+    if (!camp) {
+      // Hacia el clan, a 7 casillas del centro (el borde del campamento de worldgen.ts); si está ocupado, la casilla libre más cercana.
+      const clan = mod.world.clans[v.c];
+      let dx = Math.sign(clan.x - mod.x), dy = Math.sign(clan.y - mod.y);
+      if (!dx && !dy) dx = 1;
+      const cx = (m.w >> 1) + dx * 7, cy = (m.h >> 1) + dy * 7;
+      let tent: [number, number] | null = null;
+      for (let r = 0; r <= 6 && !tent; r++)
+        for (let yy = cy - r; yy <= cy + r && !tent; yy++)
+          for (let xx = cx - r; xx <= cx + r && !tent; xx++)
+            if (Math.max(Math.abs(xx - cx), Math.abs(yy - cy)) === r && free(xx, yy, used)) tent = [xx, yy];
+      if (!tent) continue;
+      used.add(tent[1] * m.w + tent[0]);
+      const people: number[] = [];
+      const around = [[1, 1], [-1, 1], [1, 0], [-1, 0], [0, 1], [2, 1], [-2, 1], [0, 2]];
+      for (const [ax, ay] of around) {
+        if (people.length >= Math.min(4, v.n) * 2) break;
+        const x = tent[0] + ax, y = tent[1] + ay;
+        if (!free(x, y, used)) continue;
+        used.add(y * m.w + x);
+        people.push(x, y);
+      }
+      camp = { tent, people };
+      campCache.camps.set(key, camp);
+    }
+    const clan = mod.world.clans[v.c];
+    out.push({ clan: clan.id, name: clan.name, kind: v.k === 0 /* comerciantes (world/index.ts) */ ? "comerciantes" : "viajeros", card: v.card, tent: camp.tent, people: camp.people });
+  }
+  for (const k of [...campCache.camps.keys()]) if (!alive.has(k)) campCache.camps.delete(k);
+  return out;
+}
+
+// --- Fase 4: el lugar en la partida (LUGAR-01/02/04, MAPA-02/05) ---
+
+/** ¿La herramienta 🌱 está elegida? (la pantalla lo avisa con "farmwater"). */
+let farmWaterOn = false;
+/** Nivel y versión del mapa de la última máscara de agua enviada ("-" = sin máscara). */
+let farmWaterKey = "";
+
+/** Casillas del nivel z con agua a FARM_WATER_RADIUS o menos (farm-water.ts, la misma regla que farms.ts waterNear). */
+function farmWaterMask(z: number): Uint8Array {
+  const m = sim!.map;
+  return waterMask(m.tiles, m.w, m.h, z, FARM_WATER_RADIUS);
+}
+
+const DIG_BASE = TILE_INFO[Tile.Rock].digTime;
+/** Palabra para el tiempo de excavar comparado con la piedra común (100 %). */
+function digLabel(pct: number): string {
+  return pct <= 45 ? "muy rápida" : pct <= 85 ? "rápida" : pct < 115 ? "como la piedra común" : pct < 140 ? "lenta" : "muy lenta";
+}
+
+/** Qué es la casilla (x, y, z): tipo, material, dureza, qué da y, si es huerto o suelo libre, cuánto rinde. */
+function tileInfo(x: number, y: number, z: number): TileMsg | null {
+  const s = sim;
+  if (!s || ![x, y, z].every(Number.isInteger) || !s.map.inBounds(x, y, z)) return null;
+  const m = s.map;
+  const i = m.idx(x, y, z);
+  const t = m.tiles[i];
+  const matId = m.mats[i];
+  const def = MATERIAL_DEFS[matId];
+  // Un árbol o una mata solo existen sobre tierra: talados (o bajo un huerto o una escalera) no se nombran (auditoría #1).
+  const named = !!def?.name && !(def.kind === "planta" && t !== Tile.Soil);
+  const dt = m.digTimeAt(i);
+  const dig = TILE_INFO[t]?.solid && dt > 0 ? { pct: Math.round((dt * 100) / DIG_BASE), label: "" } : null;
+  if (dig) dig.label = digLabel(dig.pct);
+  const fuelOf = (base: number) => base + (named ? def.fuel : 0);
+  const gives: string[] = [];
+  const stone = !!stoneAgeOf(s);
+  if (t === Tile.Rock) gives.push("🪨 1 de piedra");
+  else if (t === Tile.Ore) {
+    if (named && def.kind === "carbon") gives.push(`🪵 ${fuelOf(0)} de combustible (no es mineral)`);
+    else gives.push(named && def.kind === "gema" ? "✨ 1 de mineral: una gema" : "✨ 1 de mineral");
+  } else if (t === Tile.Soil) {
+    if (stone) gives.push(named && def.kind === "planta" ? `🪵 ${fuelOf(FUEL_PER_DIG)} de leña` : `🪵 ${fuelOf(FUEL_PER_DIG)} de combustible (raíces)`);
+  } else if (t === Tile.Fungus) {
+    const frozen = z === 0 && (climateOf(s).forageYield[dateOf(s.tick).season] ?? 1) <= 0;
+    gives.push(`🍄 ${frozen ? FUNGUS_FOOD_FROZEN : FUNGUS_FOOD} de comida${frozen ? " (helada: rinde poco)" : ""}`);
+    if (stone) gives.push(`🪵 ${fuelOf(FUEL_PER_DIG)} de combustible (tallos)`);
+  }
+  const out: TileMsg = {
+    type: "tile", x, y, z, tile: t, kind: TILE_INFO[t]?.name ?? "", mat: named ? def.name : "", desc: named ? def.desc : "", dig, gives,
+  };
+  if (t === Tile.Farm || (t === Tile.Open && !m.marks[i])) out.farm = farmInfo(i, t === Tile.Farm);
+  return out;
+}
+
+/** Cuánto rinde (o rendiría) un huerto en la casilla i: hoy, entero y en el año (LUGAR-02). */
+function farmInfo(i: number, planted: boolean): NonNullable<TileMsg["farm"]> {
+  const s = sim!;
+  const c = climateOf(s);
+  const season = dateOf(s.tick).season;
+  const surface = i < s.map.w * s.map.h;
+  const water = waterNear(s.map, i);
+  const full = (FARM_YIELD * TICKS_PER_DAY) / FARM_PERIOD;
+  const every = surface ? c.farmSurfaceEvery[season] ?? 1 : 1;
+  const waterK = water ? 1 : c.dryFarmPct / 100;
+  const perDay = every === 0 ? 0 : (full / every) * waterK;
+  let note = "";
+  if (surface && every === 0) note = c.cold[season] ? "la helada lo frena: no da nada hasta que pase" : "la sequía lo frena: no da nada hasta que pase";
+  else if (surface && every > 1) note = c.cold[season] || season === 3 ? "el frío lo frena: da la mitad" : season === 1 ? "la sequía del verano lo frena: da la mitad" : "rinde la mitad en esta estación";
+  return {
+    planted, perDay: Math.round(perDay * 10) / 10, full, yearPct: farmTilePct(s, i), water, radius: FARM_WATER_RADIUS, dryPct: c.dryFarmPct,
+    season: SEASONS[season], seasonNote: note,
+  };
+}
+
+/** Casilla de cada estrato de cavernas (en su componente caminable más grande), calculada una vez por partida. */
+let cavernReps: { z: number; i: number }[] | null = null;
+function cavernRepsOf(s: Sim): { z: number; i: number }[] {
+  if (cavernReps) return cavernReps;
+  const out: { z: number; i: number }[] = [];
+  const m = s.map;
+  const plane = m.w * m.h;
+  for (const z of s.site.cavernDepths) {
+    if (!pf || z < 1 || z >= m.d) continue;
+    const count = new Map<number, { n: number; i: number }>();
+    for (let i = z * plane; i < (z + 1) * plane; i++) {
+      if (m.tiles[i] !== Tile.Open) continue;
+      const c = pf.componentOf(i);
+      if (c < 0) continue;
+      const e = count.get(c);
+      if (e) e.n++;
+      else count.set(c, { n: 1, i });
+    }
+    let best: { n: number; i: number } | null = null;
+    for (const e of count.values()) if (!best || e.n > best.n) best = e;
+    if (best && best.n >= 20) out.push({ z, i: best.i });
+  }
+  cavernReps = out;
+  return out;
+}
+
+/** MAPA-05: cavernas a las que ya se llega caminando, nivel del acuífero y lo más hondo que pisa un colono. */
+function deepInfo(): DeepInfo | null {
+  const s = sim!;
+  if (!pf) return null;
+  const a = s.agents;
+  const plane = s.map.w * s.map.h;
+  const comps = new Set<number>();
+  let reached = 0;
+  for (let k = 0; k < a.count; k++) {
+    if (a.tier[k] !== 1 || a.activity[k] === Activity.Dead) continue;
+    comps.add(pf.componentOf(a.pos[k]));
+    reached = Math.max(reached, Math.floor(a.pos[k] / plane));
+  }
+  const site = s.site;
+  const aquiferZ = site.geology === Geology.Caliza && s.map.d >= 4 && site.rainfall >= 40 ? 2 : -1;
+  const open = cavernRepsOf(s).filter((c) => comps.has(pf!.componentOf(c.i))).map((c) => c.z);
+  return { cavernsOpen: open, aquiferZ, reachedZ: reached };
+}
+
+/** LUGAR-04: fieras vivas (todos los niveles) y heridos graves por fieras que todavía sanan. */
+function dangerInfo(): DangerInfo | null {
+  const s = sim!;
+  const st = stoneAgeOf(s);
+  if (!st) return null;
+  const n = new Array<number>(NUM_SPECIES).fill(0);
+  for (let k = 0; k < st.fauna.cap; k++) {
+    const sp = st.fauna.species[k];
+    if (sp < NUM_SPECIES && SPECIES[sp].dangerous) n[sp]++;
+  }
+  const beasts = SPECIES.map((d, k) => ({ name: d.name, n: n[k] })).filter((b) => b.n > 0);
+  let hurt = 0;
+  const inj = eventsOf(s)?.state.injuries;
+  if (inj) for (const h of inj.values()) if (h.g && h.u > s.tick && h.o?.startsWith("Fue el ataque")) hurt++;
+  return { beasts, total: beasts.reduce((t, b) => t + b.n, 0), hurt, level: s.site.danger };
 }
 
 /** Lo que el lugar aprieta: comida que se pudre hoy y huertos secos (systems/lugar.ts, farms.ts). */

@@ -582,7 +582,7 @@ Tareas de interfaz que salen de "Mapa local según el lugar" (`docs/decisiones.m
 ### MAPA-02 · Qué es esta casilla · P1 · S
 - Al tocar una casilla, la ficha dice el material ("Granito: piedra moteada y durísima. Cuesta, pero no se cae.", `MATERIAL_DEFS[m].desc`) y cuánto tarda excavarla comparado con la piedra común ("lenta", "rápida"). Un árbol dice "Árbol: talarlo da leña"; la hulla, que da fuego y no mineral. Las tareas ya dicen "Excavando granito" y "Talando un árbol" (`currentTaskLabel`).
 - **CA:** tocar una pared de diorita y una de arenisca muestra dos frases distintas con su dureza.
-- ✅ **Hecho en parte (2026-12-18).** Con la herramienta Elegir y nada seleccionado, tocar una casilla muestra un aviso con el material, su frase (`MATERIAL_DEFS[m].desc`) y si se pica rápido o lento. Falta una tarjeta propia en vez del aviso.
+- ✅ **Hecho (2026-12-18).** Con 👆 Elegir, tocar una casilla abre su tarjeta (`dlg-thing`, `src/client/place-ui.ts`): el worker responde `ToSim` `query tile` con `TileMsg` (tipo, material y frase, dureza como % del tiempo de la piedra común con su palabra —"muy rápida" a "muy lenta"— y qué da al excavarla: 🪨 piedra, ✨ mineral o gema, 🪵 combustible de la hulla "no es mineral", 🪵 leña del árbol "🪓 Talar", 🍄 comida de los hongos). Diorita: "muy lenta: 150 %"; arenisca: "rápida: 70 %" (prueba en `place-ui.test.ts`). El agua dice que no se excava y que riega huertos a 3 casillas. El suelo libre sin material no abre nada. Una planta (árbol o mata) que no está sobre `Tile.Soil` no se nombra (AUD4-01).
 
 ### MAPA-03 · El almacén cuenta la piedra y el mineral por tipo · P2 · S
 - `sim.mined` (casillas excavadas por material) se puede mostrar en el almacén: "Mineral: 12 (cobre 7, plata 3, cuarzo ahumado 2)". Va en la foto lenta.
@@ -592,11 +592,14 @@ Tareas de interfaz que salen de "Mapa local según el lugar" (`docs/decisiones.m
 ### MAPA-04 · Clima del lugar visible · P2 · S
 - La pantalla de la colonia muestra el clima del lugar (`climateFor(site).label`: "frío: otoño helado e invierno largo", "cálido, sin invierno", "sequía en verano"). La cuenta del invierno ("Se acerca el invierno") ya usa el clima; la pista del invierno debe decir "aquí el otoño también hiela" en la tundra y no hablar de helada en la selva.
 - **CA:** en una partida de selva no aparece ningún texto de helada; en la tundra, el primer día del otoño hay una línea en el registro y una pista.
-- ✅ **Hecho en parte (2026-12-18).** El almacén muestra el lugar y su clima (`SlowInfo.place`, `climateOf(sim).label`) y la llegada dice "Llegada a {región}". Falta revisar los textos de la pista del invierno por bioma.
+- ✅ **Hecho en parte (2026-12-18).** El almacén muestra el lugar y su clima (`SlowInfo.place`, `climateOf(sim).label`) y la llegada dice "Llegada a {región}". **Textos por bioma (2026-12-18):** `SlowInfo.cold` (estaciones en que hiela); la pista "Hace frío arriba" sale cuando hiela en ese lugar (en la tundra también en otoño, en la selva nunca), y la tundra tiene su pista propia el primer día del otoño (`pista_otono_helado`: "Aquí el otoño también hiela…"; la línea del registro ya la ponía el núcleo). El almacén no dice "con la helada" ni "no se hielan" donde el invierno no hiela; el encargo "Antes de la helada" pasa a "Antes del invierno". La cuenta del invierno muestra días enteros (antes "❄7.142857142857143/15"). Comprobado con Playwright: tundra del mundo 1 (31,0) al llegar el otoño, línea del registro y pista; selva (1,47) en invierno, el almacén sin "helad". **Falta:** la plantilla de evento "Helada negra" (`natural_helada`, invierno) puede salir en la selva: hace falta una condición de clima en `src/core/events/conditions.ts` (núcleo).
+- ✅ **Helada negra solo donde hiela (2026-12-18, núcleo).** Condición nueva `{ hiela: true }` (`src/content/types.ts`, `src/core/events/conditions.ts`: `climateOf(sim).cold` de la estación de hoy) en `natural_helada`. En la selva no se cumple (prueba en `src/core/auditoria4.test.ts`).
 
 ### MAPA-05 · Cavernas y acuífero a la vista · P2 · M
 - Los estratos de cavernas y el acuífero solo se descubren excavando. Al llegar a un nivel con cavernas (primer hueco abierto en la roca), carta "Una caverna" que explique setas, trotahongos y tragaluces; el agua del acuífero, una pista "La roca está empapada: rodéala o baja por otro lado".
 - **CA:** la primera vez que se abre una caverna sale una carta con qué hay y qué cuidar; el nivel del acuífero tiene una pista que no se repite.
+- ✅ **Hecho (2026-12-18).** `SlowInfo.deep` (worker): cavernas a las que un colono vivo ya llega caminando (una casilla de cada estrato, en su componente más grande, y `PathFinder.componentOf` de los colonos), nivel del acuífero y lo más hondo que pisa un colono. La primera caverna abre la carta "🕳 Una caverna" (setas, charcas, trotahongos mansos y tragaluces que atacan en lo oscuro; una hoguera en la entrada) con "Ir a verla"; sale una vez por partida (`localStorage`, como las pistas) y espera a que se cierre el resumen al cargar. Al llegar al nivel de arriba del acuífero, pista `pista_acuifero` ("Más abajo la roca está empapada…"), una sola vez. Es una carta de la pantalla, no de la simulación (no va a la crónica): para eso haría falta tocar el núcleo. Comprobado con Playwright (tundra con escalera a la caverna del nivel 5; caliza con un colono en el nivel 1).
+- ✅ **Crónica (2026-12-18, núcleo).** `src/core/systems/cavernas.ts` (sistema "cavernas", una vez por día, solo si el lugar tiene estratos): cuando un colono N0 vivo está en el componente caminable más grande de un nivel de cavernas (≥ 10 % del nivel), entrada "La colonia llegó a una caverna a N niveles bajo la superficie…" en la crónica (importancia 2, id `caverna_abierta`, con el colono) y una línea en el registro; bandera para siempre `lugar:caverna:z`. Sin estado propio (sale del mapa y de los colonos).
 
 ## Fase 4: el lugar importa
 
@@ -607,15 +610,161 @@ Tareas que salen de "El lugar aprieta" (`docs/decisiones.md`, 2026-12-18): huert
 ### LUGAR-01 · Ver dónde rinde un huerto · P1 · S
 - Al elegir la herramienta 🌱, teñir las casillas que tienen agua a 3 casillas en el mismo nivel (`FARM_WATER_RADIUS`), solo si el lugar tiene `dryFarmPct < 100`.
 - **CA:** en un desierto, al tocar 🌱 se ve una franja clara junto al agua; en un bosque no cambia nada.
+- ✅ **Hecho (2026-12-18).** Al elegir 🌱 la pantalla avisa al worker (`ToSim` "farmwater"); mientras está elegida y el lugar tiene `dryFarmPct < 100`, la foto trae `farmWater` (máscara del nivel visible, solo cuando cambia el nivel o el mapa; `src/client/farm-water.ts`, dos pasadas O(w·h), igual casilla a casilla a `waterNear`, prueba en `place-ui.test.ts`). El dibujante aclara las casillas con agua a 3, oscurece el resto y traza el borde de la franja; la barra de aviso dice "🌱 Claro: agua a 3 casillas, el huerto rinde entero. Lejos, el 25 %." con "Listo". En el bosque no llega máscara ni aviso. Comprobado con Playwright en el desierto del mundo 1 (5,34), nivel −6.
 
 ### LUGAR-02 · Tarjeta propia del huerto · P2 · S
 - Tocar un huerto abre una tarjeta (no un aviso) con su rendimiento por día, si es seco y por qué, y la estación.
 - **CA:** un huerto seco en tierra seca dice "da la cuarta parte: no hay agua a 3 casillas".
+- ✅ **Hecho (2026-12-18).** Es la tarjeta de casilla de MAPA-02 con un bloque "Este huerto": comida por día ahora (y la de uno entero), "Da la cuarta parte: no hay agua a 3 casillas" o "rinde entero", lo que le hace la estación en la superficie (helada o sequía) y el % del año (`farmTilePct`). El suelo libre, donde la falta de agua importa, muestra "Si plantas un huerto aquí". Reemplaza el aviso de antes y la copia `waterNearIn` de `main.ts` (AUD4-12).
 
 ### LUGAR-03 · Guardar comida en lugares cálidos · P2 · M
 - Una respuesta del jugador al calor (despensa honda bajo tierra que pudre la mitad, o ahumadero que pasa crudo a cocido). Hoy solo cocinar evita que se pudra.
 - **CA:** en la selva, con la respuesta construida, lo que se pudre en un año baja al menos a la mitad.
+- ⏳ **Sin hacer.** Es una mecánica del núcleo (despensa o ahumadero en `src/core/systems/`), fuera de esta tanda de interfaz.
+- ⏳ **Recomendación (2026-12-18, núcleo): no se hizo en esta tanda.** Pide un edificio o casilla nueva, un trabajo y su interfaz. Lo más barato que cumple el CA: un **ahumadero como modo de la hoguera** (sin casilla nueva): con pudrición ≥ 30 ‰/día, la hoguera pide trabajos de cocina (`JOB_COOK`) también por encima de `COOK_TARGET_DAYS`, hasta dejar a lo sumo 30 días de crudo; lo cocinado ya no se pudre. Medir en la selva (`playSite`, 1 año) que lo podrido baja a la mitad. La despensa honda (pudre la mitad bajo z ≥ 3) queda como segunda opción: necesita saber dónde está guardada la comida, que hoy no existe.
 
 ### LUGAR-04 · El peligro se ve en la partida · P2 · S
 - Contar en el almacén o en Pendientes las fieras que rondan y los zarpazos del año, para que el ícono de peligro de la tarjeta tenga su espejo en la partida.
 - **CA:** en la selva, el número de fieras visible coincide con las que hay en el mapa.
+- ✅ **Hecho en parte (2026-12-18).** `SlowInfo.danger`: el almacén tiene "Peligro" con las fieras vivas de todo el mapa por especie ("4 rondan ahora: 4 ojoverdes") y los heridos graves por fieras que todavía sanan (`injuries` con origen "Fue el ataque…"); sale si hay fieras, heridos o el peligro del lugar es ≥ 34. Selva del mundo 1 (1,47) en invierno: 4 en el almacén = 4 ojoverdes en `stone.animals`. **Falta:** los zarpazos del año (acertados y esquivados) no se cuentan en ninguna parte guardada; hace falta un contador en el núcleo (`stoneage.ts` `attack`, guardado con la partida).
+- ✅ **Zarpazos del año (2026-12-18, núcleo).** `StoneAge.attacksYear` y `woundsYear` (con `attackYear`) cuentan en `attack` cada ataque de fiera (también los esquivados) y cada herida; vuelven a 0 al cambiar de año. Van en el bloque "vivo" (StoneAge ya está registrado) y salen en `stoneAgeView(sim).attacksYear/woundsYear`, listos para el almacén (falta mostrarlos en la pantalla).
+
+## Auditoría fase 4
+
+Tareas de `docs/revisiones/fase-4-auditoria.md` (2026-12-18). Los scripts que muestran cada bug están en `/tmp/claude-0/s/548215010341/scratchpad/auditoria4/`.
+
+### AUD4-01 · Talar un árbol cambia el dibujo y la ficha · P1 · S
+- Al excavar una casilla cuyo material es de tipo `"planta"` (árbol o matorral), el material pasa a la cubierta del bioma: en `jobs.ts`, con `coverOf(site)` exportado de `worldgen.ts`. `paintMaterialTile` dibuja la copa solo sobre `Tile.Soil` en la superficie.
+- **CA:** después de talar un árbol, la casilla se ve como suelo y la ficha no dice "Árbol". Un huerto o una escalera puestos ahí se ven como huerto o escalera. Hay una prueba que lo comprueba con `paintMaterialTile`.
+- 🟡 **Parte de dibujo hecha (2026-12-18).** `drawnMaterial(kind, mat)` (`src/art/materials.ts`): árbol y mata solo se dibujan sobre `Kind.Soil`; sobre suelo, huerto, escalera u hongo la casilla va sin material (`paintMaterialTile` y `render.ts` `bakeTile`). La tarjeta de casilla tampoco los nombra fuera de `Tile.Soil`. Prueba en `art.test.ts`. Falta el cambio del material al talar en el núcleo (otro agente).
+- ✅ **Núcleo hecho (2026-12-18, núcleo).** `GameMap.setTile`: si la casilla tenía material de planta (árbol o matorral) y deja de ser `Tile.Soil` (talada, huerto, escalera, hongo, hoguera o un evento), el material pasa a `map.cover` (la cubierta del bioma, `coverOf(site)` de `worldgen.ts`) y sube `map.matsVersion`. `completeJob` toma el material antes de `setTile`: talar sigue contando como árbol en `sim.mined` y dando su leña. Determinista (entra en la huella como siempre). Prueba en `src/core/auditoria4.test.ts`.
+
+### AUD4-02 · Sin árboles fantasma en las partidas v3 · P1 · S
+- En `save.ts`, al leer una v3, después de regenerar los materiales, toda casilla cuyo tipo guardado no sea el del mapa regenerado toma el material que corresponde a su tipo real. Una planta fuera de `Tile.Soil` pasa a hierba.
+- **CA:** una partida v3 de 128×128×10 (semillas 7 y 2026) carga con 0 casillas de material árbol o matorral fuera de `Tile.Soil`. Hay una prueba que lo comprueba.
+- ✅ **Hecho (2026-12-18, núcleo).** `repairMaterials` (`worldgen.ts`): donde el tipo guardado difiere del regenerado, una casilla sólida toma el material de su tipo y una abierta conserva la piedra salvo que fuera agua o planta (entonces, el de suelo abierto); al final ninguna planta queda fuera de `Tile.Soil`. Se aplica a v3, a v5 de otro generador y, como saneo, a v4 (partidas v4 guardadas tras cargar una v3). Las partidas de prueba (`src/core/testing/partidas/v3-seed7.bin.gz`, `v3-seed2026.bin.gz`, `v4a.bin.gz`) cargan con 0 plantas fuera de la tierra (antes 216+53 y 195+58).
+
+### AUD4-03 · `CLAUDE.md` con la estructura de la fase 4 · P1 · S
+- Agregar a Estructura: `world/` (mundo, lugar, evaluación, clanes y visitas), `materials.ts`, `lugar.ts`, `vivo.ts`, `systems/clima.ts`, `systems/lugar.ts`, `systems/vivo.ts`, `testing/guardado.ts`, `testing/lugares.ts`, `client/world-ui.ts`, `art/world.ts` y `art/materials.ts`. Agregar la regla "el estado nuevo de un sistema se registra con `liveRegister`".
+- **CA:** cada archivo nuevo de la fase 4 aparece en Estructura con una línea.
+
+### AUD4-04 · Sin leña de más en hongos que rebrotan · P2 · S
+- En `stoneage.ts` (`dug`), sumar el combustible del material solo si la casilla era `Tile.Soil` o `Tile.Ore` (además de AUD4-01).
+- **CA:** recolectar un hongo que rebrotó donde hubo un árbol da +1 de combustible, como cualquier hongo.
+- ✅ **Hecho (2026-12-18, núcleo).** `digHook(tile, a, i, mat)` recibe el material de antes de excavar; `dug` suma el combustible del material solo si la casilla era `Tile.Soil` o `Tile.Ore`. Un hongo sobre material de árbol da +1 como cualquier hongo (antes +4; matorral +2). Prueba en `mapa-local.test.ts`.
+
+### AUD4-05 · Partida guardada más liviana · P2 · M
+- Formato v5: no guardar la capa de materiales y rehacerla con `generateMap(semilla, lugar)`, guardando la versión del generador local en el bloque `sitio`. Otra opción, o además: comprimir el archivo con `CompressionStream("gzip")`. Las v3 y v4 se siguen leyendo.
+- **CA:** una partida de 128×128×10 en el día 70 pesa menos que la v3 (357 KB) o menos de 100 KB si se comprime. Guardar y seguir sigue igual byte a byte.
+- ✅ **Hecho (2026-12-18, núcleo).** `SAVE_VERSION` 5: cuerpo comprimido con DEFLATE crudo propio (`src/core/deflate.ts`, sincrónico y determinista; lo lee zlib/`DecompressionStream("deflate-raw")` y lee lo de ellos, prueba de ida y vuelta con zlib) detrás de la interfaz `SaveCodec`; materiales solo donde difieren de `generateMap(semilla, lugar)` (con `LOCAL_GEN_VERSION` en la cabecera); bloques en binario, no en base64. Partida v3 de 128×128×10 del día 70 (semilla 7) + 3 días: **v4 611 795 B → v5 38 570 B** (gzip de la v4: 69 162 B; el archivo v3 original: 357 588 B). Guardar ~28 ms, cargar ~42 ms (servidor, en caliente; el primer guardado genera el mapa base, ~110 ms). Se leen v3, v4 y v5; guardar y seguir sigue igual byte a byte.
+
+### AUD4-06 · Comparar la versión del generador del mundo al cargar · P2 · S
+- En `installWorld`, si el bloque `mundo` trae `g` distinto de `WORLD_GEN_VERSION`, rechazar con `LoadError` (la partida va al respaldo) o usar el generador de esa versión.
+- **CA:** una prueba con un bloque `g: 0` no instala un mundo distinto sin avisar.
+- ✅ **Hecho (2026-12-18, núcleo).** `installWorld`: si el bloque `mundo` trae `g` distinto de `WORLD_GEN_VERSION`, lanza `LoadError` ("La partida es de un mundo hecho con otra versión del juego…"): `registerSystems` la deja pasar tal cual y la partida va al respaldo. Prueba con `g: 0`.
+
+### AUD4-07 · Dibujo de materiales barato · P2 · M
+- Que `tintSprite` no cree arreglos por píxel. Una caché de casillas teñidas por paleta que no se vacíe en cada cambio de nivel o de estación, con un tope de entradas.
+- **CA:** hornear un nivel con materiales cuesta a lo sumo el doble que sin ellos (`costo-materiales.ts`). En `bench.html`, en el teléfono, el dibujo no sube más de 10 % (criterio de MAPA-01).
+- 🟡 **Hecho en parte (2026-12-18).** `tintSprite` con enteros sobre el `Uint32Array` (misma salida píxel a píxel, prueba en `art.test.ts`; 200 casillas teñidas: el tinte pasa de ~5 ms a ~1 ms en el servidor). `Renderer` guarda atlas, colores planos y casillas con material de las últimas 12 paletas (nivel y estación): volver a un nivel o estación ya vistos no repinta ninguna casilla. Falta medir en `bench.html` en el teléfono.
+
+### AUD4-08 · Tarjeta de piedra y mineral fiel al mapa · P2 · S
+- En `aspectLevels`, sacar 🪨 de la parte de tierra de la geología y ⛏️ solo de la geología (la altura suma solo en Montaña). O hacer que la altura cambie el subsuelo en `generateMap`.
+- **CA:** en 80 lugares de 3 mundos, el orden de 🪨 sigue el % de roca en z = 1..3 y el de ⛏️ sigue las casillas de mena (una prueba lo comprueba).
+- ✅ **Hecho (2026-12-18, núcleo).** 🪨 y ⛏️ salen solo de la geología (`PIEDRA_GEO` sedimentaria 1, ígnea 3, metamórfica 2, caliza 2; `MINERAL_GEO` 1, 3, 2, 1). Medido en 84 lugares de 3 mundos (64×64×10): roca en z = 1..3 51–53 %, 83–84 %, 65–67 %, 66–70 %; mena 817–1083, 2351–2586, 1526–1890, 1042–1163. Pares fuera de orden: piedra 592 → 0, mineral 151 → 0 (prueba en `auditoria4.test.ts`).
+
+### AUD4-09 · El estado vivo ignora los campos que ya no existen · P2 · S
+- En `applyObject` (`vivo.ts`), saltar las claves que no existan en una instancia de clase. Los diccionarios planos se mantienen.
+- **CA:** una prueba con un campo quitado del código: al cargar no vuelve, y el archivo guardado ya no lo trae.
+- ✅ **Hecho (2026-12-18, núcleo).** `applyObject` ignora las claves que no existen en el objeto registrado y en las instancias de clase; los objetos planos de adentro (diccionarios) se escriben enteros. Prueba con un campo quitado: no vuelve y el guardado no lo trae.
+
+### AUD4-10 · Textos de lugar exactos · P3 · S
+- La carta "Huertos secos" no dice "bajo tierra" (o separa arriba y abajo). "La comida se echa a perder" menciona a los comerciantes solo si hay mundo.
+- **CA:** en una partida sin mundo la carta no nombra comerciantes. Con un huerto seco en la superficie, la carta no dice "bajo tierra".
+- ✅ **Hecho (2026-12-18, núcleo).** La carta "Huertos secos" ya no dice "bajo tierra"; "La comida se echa a perder" nombra a los comerciantes solo con mundo (`worldOf`). Además: las dos cartas eran "de una vez" pero su bandera vencía en el mismo tick y el director la borraba: salían 50–60 veces al año (desierto y selva, semilla 5). Ahora la bandera es para siempre (−1); prueba en `auditoria4.test.ts`.
+
+### AUD4-11 · Mapa local en enteros y materiales solo cuando cambian · P3 · S
+- `worldgen.ts` usa `world/noise.ts` en lugar de su `hash3` y `valueNoise` con flotantes, y una tabla entera para el río (sin `Math.sin`). Esto va con la versión del generador local de AUD4-05. Los materiales se envían con la clave `${z}|matsVersion` en lugar de `map.version`.
+- **CA:** no queda `Math.sin` ni ruido con flotantes en `src/core/worldgen.ts`. Excavar roca no reenvía los materiales en la foto.
+- 🟡 **Materiales en la foto hechos (2026-12-18).** Sin tocar el núcleo: al cambiar `map.version`, el worker compara los materiales del nivel con su copia de los últimos enviados y solo los manda si cambió alguno (excavar no los reenvía; talar, cuando cambie el material, sí). Falta lo de `worldgen.ts`.
+- ✅ **Núcleo hecho (2026-12-18, núcleo).** `worldgen.ts` usa `hash3`/`valueNoise` enteros de `world/noise.ts` (capas, cavernas, acuífero, vetas con `pick` entero) y una tabla entera `RIVER_SWAY` para el río; `LOCAL_GEN_VERSION` = 2. Cambian los mapas nuevos (las partidas guardadas no: v4 trae su capa, v5 se corrige si el generador difiere). `map.matsVersion` sube cuando cambia un material: sirve de clave para el worker (no se tocó el cliente).
+
+### AUD4-12 · Limpieza de la fase 4 · P3 · S
+- Borrar `materialColor` y la variable `i` sin uso (`world-ui.ts:231`). Quitar el `export` de lo que solo se usa adentro. Que `main.ts` use la función del núcleo para el agua cerca del huerto, en vez de `waterNearIn`. Corregir los comentarios viejos (`gen.ts:72`, `art/materials.ts:10`, grupo de `TierraHelada` en `materials.ts`). Marcar como superados los puntos 7 y 10 de "Mapa local según el lugar" y el pendiente "celda de mar" en `decisiones.md`. Que `medirDibujo` vuelva a pasar los materiales al terminar.
+- **CA:** `npx tsc --noEmit --noUnusedLocals --noUnusedParameters` sin avisos. Ningún comentario nombra archivos que no existen.
+- 🟡 **Núcleo hecho (2026-12-18, núcleo).** Sin `export`: `cavernDepthsAt`, `beastPressure`, `spoilAverage`, `WORLD_PERIOD`, `spoilCause` (`worldView`, `liveSerialize` y `farmOutput` siguen: los usan pruebas). Comentarios: `gen.ts:72`, `TierraHelada` en `materials.ts`; puntos superados marcados en `decisiones.md`. Falta en el cliente: la `i` de `world-ui.ts:231` (único aviso de `--noUnusedLocals --noUnusedParameters`), `materialColor`, `art/materials.ts:10`, `medirDibujo`.
+
+### AUD4-13 · Guardar y seguir en un lugar que aprieta · P3 · S
+- Agregar a `guardar-seguir.test.ts` un caso con `realSite("desierto")` y `newStrategy(true)` (10 000 ticks, 2 guardados).
+- **CA:** la prueba corre en menos de 20 s y falla si se quitan del bloque `vivo` los campos de huertos secos.
+- ✅ **Hecho (2026-12-18, núcleo).** `hardSiteCase` (`testing/guardado.ts`): desierto del mundo, estrategia adaptada, 10 000 ticks y 2 guardados, ~14 s. **No** falla si se quitan del bloque "vivo" los campos de huertos secos: lo probé y no diverge, porque esos campos son derivados (el recuento por tajadas los rehace antes de usarlos). Sí cubre huertos secos, cartas de lugar y fieras.
+
+## Revisión fase 4
+
+Tareas de `docs/revisiones/fase-4-jugabilidad.md` (2026-12-18, commit `87995f5`). Capturas y notas en `docs/revisiones/capturas/2026-12-18-fase-4/`.
+
+### REV4-01 · Las cartas del lugar salen una vez y no pausan cada día · P0 · S
+- En `runPlace` (`src/core/systems/lugar.ts`), las banderas `lugar:pudre` y `lugar:huerto_seco` se guardan con `-1` (para siempre) y no con `sim.tick`: el director borra las que vencen (`u >= 0 && u <= now`), y por eso las cartas salen cada día. "Huertos secos" pausa el juego (gravedad "mala"): que avise sin pausar, o que pause solo la primera vez. Misma causa que AUD4-10.
+- **CA:** en el desierto del mundo (estrategia simple, 3 años, mapa de 128×128×10) "Huertos secos" sale 1 vez, y en la selva (10 años) "La comida se echa a perder" sale 1 vez. Hoy salen 180 y 590 veces. En el navegador, 10 minutos en el desierto con huerto en la superficie dan a lo sumo 1 pausa por "Huertos secos" (hoy 31). Hay una prueba que cuenta las cartas.
+- ✅ **Hecho (2026-12-18, núcleo).** Banderas `lugar:pudre` y `lugar:huerto_seco` con `-1`. Medido en 1 año: "Huertos secos" en el desierto 60 → 1 y "La comida se echa a perder" en la selva 50 → 1. Prueba en `auditoria4.test.ts` ("Huertos secos" sale 1 vez en 12 días; con la bandera vieja salía 12). La misma causa hacía que la crónica de MAPA-05 saliera dos veces. Lo de no pausar queda a la interfaz.
+
+### REV4-02 · El contador del invierno, en números enteros · P0 · S
+- `winterChip` y `lifeStoreHtml` (`src/client/lore-ui.ts`) redondean hacia abajo los días que cubre la comida. Hoy, con huertos secos, el HUD muestra "❄6.428571428571429/15" y tapa el botón de velocidad. Agregar una prueba con `coverDays` fraccionario.
+- **CA:** con huertos secos en verano, el HUD dice "❄6/15" y no pasa por debajo de los botones en 384 px ni en Pixel 7. El Almacén dice "6 de 15 días".
+- ✅ **Hecho (2026-12-18, interfaz).** `winterChip` y `lifeStoreHtml` redondean hacia abajo (`Math.floor`); el aviso de `seasons.ts` ya lo hacía. Prueba en `lore-ui.test.ts` con `coverDays` 6.43 y 6.6 ("❄6/15", "cubrirá 6 de 15 días", sin decimales largos). Medido con Playwright (partida de verano con 5 de 15): el chip termina en x = 108 px y el botón de velocidad empieza en 162 (384×832); en Pixel 7, 155 y 190.
+
+### REV4-03 · El desierto avisa la sequía y da una salida · P1 · M
+- Tarjeta: si el clima tiene sequía (`lluvia < 25`), agregar el riesgo "Sequía en verano: la ladera no da nada" (`eval.ts`, `src/content/mundo.ts`), con prioridad sobre "Casi sin vetas".
+- Partida: un pronóstico "Se acerca la sequía" el día 8 de primavera, con la misma cuenta que el del invierno (`seasons.ts`, días que cubre la comida en el verano seco).
+- Salida: que la expedición traiga más piedra o comida donde la tarjeta marca 🍄 0 y 💧 0, o que la primera sala se proponga junto al agua (ver REV4-04).
+- **CA:** en el Yermo de Veligund (mundo 777, 11,40), con las órdenes de la carta de llegada, hay una carta de sequía antes del día 12 con la cuenta de días. Nadie muere antes del día 30 (hoy el primero muere el día 19 y la colonia se extingue el 22).
+- ✅ **Hecho en el núcleo (2026-12-18).** Tarjeta: riesgo `TEXTO_SEQUIA` con la prioridad más alta (5) cuando `climateFor(site).drought`. Partida: `droughtWarning` (`seasons.ts`) el día 6 de primavera (`DROUGHT_WARN_SPRING_DAY`), con la cuenta de días que cubre la comida (huertos de primavera hasta el verano, luego los de verano). Si no alcanza, sale la carta "Se acerca la sequía", con la cuenta y qué hacer; si alcanza, solo una línea. Medido en el Yermo de Veligund: sin órdenes, la carta sale el día 6 y la primera muerte es el día 20; con escalera, sala bajo tierra y huertos, nadie muere en 45 días. No di más provisiones: +28 de comida no movía la primera muerte, porque la red de seguridad de "setas" salía menos. Prueba (`auditoria4.test.ts`): en el desierto real (64×64) la carta llega antes del día 12.
+
+### REV4-04 · Probar el lugar en el mapa real y mostrar dónde está el agua · P1 · M
+- `mapa-local.slow.test.ts` y `lugar-aprieta.test.ts` juegan en 64×64×4 con 10 colonos. El juego usa 128×128×10 con 7 fundadores (`worker.ts`). Agregar al menos 4 lugares (desierto, tundra, selva y bosque) en el tamaño real. `estrategia.ts` usa una cuadrícula fija en la esquina (`GRID`): centrarla en el campamento.
+- En el mapa real, el agua más cercana a un lugar seco está a 18 casillas (mediana en 66 lugares, niveles 0 a 3). Con 🌱 elegido, además de teñir lo que rinde entero (LUGAR-01), marcar la dirección y la distancia del agua más cercana en el nivel visible ("💧 a 22 casillas al este").
+- **CA:** la prueba lenta corre también en 128×128×10. Con 🌱 en el desierto se ve hacia dónde está el agua aunque esté fuera de la pantalla.
+- ◐ **Hecho en el núcleo (2026-12-18).** `GRID` de `estrategia.ts` ahora va relativa al centro del campamento (en 64×64 da lo mismo de antes). `playSite(..., size)` con `REAL_SITE` (128×128×10, 7 fundadores). En `mapa-local.slow.test.ts`, desierto, tundra, selva y bosque a 3 años en tamaño real: la estrategia adaptada no pasa hambre y la simple sufre solo donde 💧 ≤ 1 o ❄ = 3 (semilla 5: desierto 6 muertes de hambre y tundra 3; adaptada sin muertes). Falta la flecha "💧 a N casillas", que es de la interfaz.
+
+### REV4-05 · El ⚔️ de la tarjeta se nota en el mapa real · P1 · M
+- En el mapa real, la selva (⚔️ ●●●) tuvo 3 zarpazos en 3 años y 14 en 10. La tundra (⚔️ ●○○) tuvo 9 en 3 años con la estrategia simple y 107 en 10 con la que caza siempre. Los topes de fauna (`faunaPlan`) no crecen con el área del mapa, y las fieras se reparten en 4 veces más superficie. Escalar el tope con el área, o hacer que las fieras ronden cerca de la colonia. Que `beastPressure` cuente también el riesgo de cazar presas peligrosas.
+- **CA:** en el mapa real, con la estrategia simple y 5 años, los zarpazos siguen el orden del ⚔️ de la tarjeta en selva, bosque, tundra y desierto.
+- ⏸ **Medido, sin cambiar (2026-12-18).** Tamaño real, 5 años, semilla 5, zarpazos (esquivados + heridas) con estrategia simple / adaptada: selva ⚔️3 3/3 (todos de ojoverde), bosque ⚔️1 0/0, tundra ⚔️1 10/29 (todos de garrón, en invierno), desierto ⚔️0 0/0, pradera seca ⚔️1 2/0, montaña ⚔️1 0/0. La venganza al cazar solo la hacen las fieras peligrosas (`HUNT_REVENGE_PCT`), no el lanudo, así que contar "el riesgo de cazar" en `beastPressure` no explica la tundra. La diferencia viene de la simulación: en la tundra la superficie no da nada en invierno y los colonos salen a cazar justo cuando están los garrones (tope 5 con `danger` 40); en la selva los ojoverdes (tope 3) rondan 25 % del tiempo en un mapa 4 veces más grande. Recomendación: (1) escalar los topes de fieras con el área (`faunaPlan(site, arrive, depth, area)`, `FAUNA_CAP` = 48 alcanza) y medir de nuevo; (2) en `beastPressure`, pesar las fieras de invierno por la falta de comida en la ladera (`forageYield[3] === 0`); (3) probar el orden con 3 semillas, porque con una sola los números de la selva son 2–3 zarpazos. No lo hice: cambia la partida en todos los biomas y pide recalibrar `lugar-aprieta` y el director de eventos.
+
+### REV4-06 · "Se pudre rápido" siempre en la tarjeta · P1 · S
+- En `evaluateSite` (`eval.ts`), el tope de 3 riesgos deja afuera "Se pudre rápido (X %)" en la selva, porque los recursos en 0 pesan más. En 10 años, en la selva se pudrieron 8946 de comida y quedaron 476. Darle a esa línea un peso mayor, o mostrar el pudrimiento como un séptimo aspecto (ícono con puntos).
+- **CA:** las celdas de selva de los mundos 777 y 1 muestran "Se pudre rápido" en la tarjeta. Una prueba recorre 3 mundos y comprueba que todo lugar con `spoilAverage ≥ 30` lo dice.
+- ✅ **Hecho (2026-12-18).** Riesgos por peso real: sequía 5, se pudre 4 (antes 2), recurso en 0 → 3. Prueba en `auditoria4.test.ts`: en 3 mundos (1, 777, 2026), todo lugar con pudrimiento medio ≥ 30 ‰ dice "Calor y humedad…" y todo lugar con sequía dice `TEXTO_SEQUIA`.
+
+### REV4-07 · El mapa del mundo no cambia de tamaño al tocar · P1 · S
+- La caja del mapa (`#w-map-box`) toma el alto que deja la tarjeta. Por eso el mapa mide 240×336 con la tarjeta de un lugar y 360×504 con la de una celda de mar (en 384 px), y cambia también al abrir la ficha de un clan. Fijar el reparto (por ejemplo, el mapa con un alto fijo y la tarjeta con desplazamiento propio) en `style.css` y `layoutWorld`.
+- **CA:** tocar una sugerencia, una celda de tierra, una de mar y un clan deja el lienzo con el mismo tamaño y en la misma posición (±1 px), en 384×832 y en Pixel 7. En Pixel 7, la línea de la roca no queda tapada por "Fundar aquí".
+- ✅ **Hecho (2026-12-18, interfaz).** `.w-side` tiene alto fijo (`height: 50dvh`, la tarjeta se desplaza sola) y la caja del mapa toma el resto; en apaisado sigue el reparto en columnas. Medido con toques reales: sugerencias 1–3, mar, centro, tierra, Menú → Mundo y la ficha de un clan dan el mismo lienzo, 244×341 en (70, 65) en 384×832 y en (84, 65) en Pixel 7. En Pixel 7 la línea de la roca se ve entera sobre "Fundar aquí". `revision-ui.mjs` sin objetivos ni textos chicos.
+
+### REV4-08 · Textos de clima y eventos según el lugar · P1 · M
+- "Se acerca el invierno" (`seasons.ts:160`) dice "los huertos de la superficie dan la mitad". Debe usar `farmSurfaceEvery[3]` del clima ("no dan nada" en la tundra, nada sobre el invierno donde no hiela).
+- El Almacén (`lore-ui.ts`) no habla de "helada" donde el clima no hiela.
+- Los eventos "Setas tras la lluvia", "Un otoño generoso" y "Helada negra" (`events-era1.ts`) necesitan una condición de clima: no salen en verano seco, en sequía ni donde el invierno es suave.
+- **CA:** en un desierto con sequía y en una selva, 3 años sin pantalla no dan ninguna carta ni línea que hable de lluvia en verano ni de helada. En la tundra, la carta del invierno dice que la superficie no da nada en invierno.
+- ◐ **Hecho en el núcleo (2026-12-18).** "Se acerca el invierno" sale de `forageYield[3]` y `farmSurfaceEvery[3]` (en la tundra, "no dan nada"), y "bajo tierra no se hiela" solo donde hiela. Eventos: Helada negra `{hiela:true}`, Setas tras la lluvia `{brota:true}`, Otoño generoso `{seco:false},{brota:true}` (condiciones nuevas en `conditions.ts`). "¡Crecida!" ya no habla de deshielo. Las cartas de huertos secos ya no dicen "bajo tierra" y solo nombran mercaderes si hay mundo. Falta el Almacén (`lore-ui.ts`, interfaz) y una prueba de 3 años que busque "lluvia" o "helada" en todas las líneas.
+
+### REV4-09 · Sugerencias más variadas y "tranquilo" sin belicosos al lado · P2 · S
+- En 30 mundos, "Lugar tranquilo" y "Riqueza en la roca" tienen siempre 💧 3, y "Desafío" fue una montaña o tundra helada en 26 casos (nunca desierto ni selva). En `suggestSites`, que el desafío alterne según la semilla entre frío, seco y salvaje, y que "tranquilo" reste puntos por un clan belicoso a menos de 6 días (mundo 777: Vega Quieta, con Gredadura a 3 días).
+- **CA:** en 30 mundos, el desafío es seco en al menos 5 y salvaje en al menos 5, y ningún "tranquilo" tiene un clan belicoso a menos de 6 días.
+- ✅ **Hecho (2026-12-18).** `suggestSites` (`eval.ts`, cambio mínimo): el desafío elige según la semilla entre frío (la fórmula de antes), seco (`rainfall < 25`) y salvaje (⚔️ alto, sin frío); "tranquilo" descarta celdas con un clan belicoso a menos de 6 días. En 30 mundos: seco 8, salvaje 12, frío 12, tranquilos junto a belicosos 0 (antes 3). Prueba en `src/core/world/sugerencias.test.ts`. Lo de 💧 3 en tranquilo y rico no se tocó.
+
+### REV4-10 · "Ningún clan cerca" con el mismo radio que las visitas · P2 · S
+- La tarjeta dice "Ningún clan cerca: pocas visitas y pocos migrantes" con un radio de 6 (`eval.ts`), pero las visitas llegan desde 12 (`VISIT_RANGE`). La tundra "sin clanes" tuvo 32 visitas y 6 migrantes en 10 años. La selva, "con clan cerca", tuvo 41 y 6. Usar el mismo radio, o hacer que la probabilidad de visita baje con la distancia.
+- **CA:** en 10 años sin pantalla, un lugar con "Ningún clan cerca" tiene a lo sumo la mitad de visitas que uno con "vive cerca".
+- ✅ **Hecho (2026-12-18).** `TEXTO_SOLO` = "Ningún clan cerca: no llegarán visitas", y sale solo si no hay ningún clan a `VISIT_RANGE` (12, ahora exportado de `eval.ts` y usado también por `world/index.ts`). Como las visitas exigen `d ≤ VISIT_RANGE`, la frase es exacta. Prueba en `auditoria4.test.ts` (3 mundos).
+
+### REV4-11 · Los visitantes se ven en la ladera · P2 · M
+- La carta dice "acampan en la ladera", pero en el mapa local no aparece nada. Dibujar una tienda y 1 a 4 figuras junto al campamento mientras dura la visita. Tocarlas abre la carta de la visita.
+- **CA:** con comerciantes de visita, en la superficie se ven su tienda y sus figuras, y desaparecen el día que se van.
+- ✅ **Hecho (2026-12-18, interfaz).** `SlowInfo.visitors` (`VisitorCamp` en `protocol.ts`): el worker elige una casilla libre de la superficie a 7 del centro, del lado del clan, y hasta 4 casillas para las figuras; el lugar queda fijo mientras dura la visita y se borra cuando el módulo del mundo la despide. `render.ts` dibuja la tienda (triángulo con borde y banderín; naranja comerciantes, azul viajeros) y enanos de otro clan con un banderín sobre la cabeza; de lejos, solo la tienda. Tocar la tienda o una figura abre la carta de la visita, o el clan en Menú → Mundo si ya se respondió. Visto en Pixel 7 con una partida importada (viajeros de Pizarravieja). Arreglo de paso: el click que el navegador manda después de un toque en el mapa caía en la carta recién abierta y elegía una opción sola; ahora se descartan los clicks fuera del mapa durante 400 ms después de un toque.
+
+### REV4-12 · Resumen del fin de capítulo y encargos con la colonia muerta · P2 · S
+- "Fin de un capítulo" dice "3 murieron de hambre" cuando murieron los 7 del desierto. Y la crónica cierra con "Encargo cumplido: Un huerto por boca" porque ya no quedan bocas. El resumen debe contar todas las muertes de la partida, y los encargos no se cumplen con 0 vivos.
+- **CA:** en el desierto con las órdenes de la carta de llegada, "Fin de un capítulo" dice "7 murieron de hambre" y no aparece ningún encargo cumplido después de la última muerte.
+- ◐ **Núcleo hecho (2026-12-18).** Con 0 vivos no corren los sistemas "eventos-encargos" ni "eventos-director" (`events/index.ts`). Prueba en `auditoria4.test.ts`: sin la guarda, una colonia muerta recibía "Pájaros de paso", "Pasos en la ladera"…; con ella, nada. El recuento de muertes de la carta es de la interfaz (`grave-ui.ts`).
+- ◐ **Hecho en la interfaz (2026-12-18).** `chapterSummary` (`grave-ui.ts`): las causas salen de la lista de difuntos de toda la partida (consulta "graves"; antes, de las 8 líneas del registro), con "N más por otras causas" si hay más de 3, y la crónica oculta "Encargo/Hito cumplido" posteriores a la última muerte. Con 0 vivos no se muestra el aviso de encargo cumplido. Prueba en `src/client/chapter.test.ts`. **Falta en el núcleo:** que `goals.ts` no cumpla encargos con 0 vivos (hoy "Un huerto por boca" se cumple con 0 bocas; basta con salir de la revisión de metas si no queda nadie vivo).

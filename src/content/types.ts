@@ -54,6 +54,12 @@ export type Condicion =
   /** Compara una métrica. Con `porColono` el valor se multiplica por la población. */
   | { m: Metrica; op: Op; v: number; porColono?: boolean }
   | { estacion: Estacion[] }
+  /** Hiela (o no) en el lugar en la estación de hoy (clima del lugar, systems/clima.ts): la selva no tiene heladas. */
+  | { hiela: boolean }
+  /** La ladera da comida silvestre hoy (ni helada ni sequía; `forageYield` de la estación > 0). */
+  | { brota: boolean }
+  /** El lugar tiene verano seco (lluvia < 25). */
+  | { seco: boolean }
   /** Una bandera puesta por un efecto (cadenas, tradiciones, decisiones del consejo). */
   | { bandera: string; es: boolean }
   /** Un evento ya ocurrió (en los últimos `dias`, si se indica). */
@@ -321,6 +327,9 @@ export const MOMENTOS = [
   // Fase 4: lo que el lugar aprieta (los dispara main.ts con el almacén de la foto lenta)
   "comida_se_pudre",
   "huerto_seco",
+  // Fase 4: el clima y lo hondo del lugar (MAPA-04, MAPA-05)
+  "otono_helado",
+  "acuifero",
 ] as const;
 export type Momento = (typeof MOMENTOS)[number];
 

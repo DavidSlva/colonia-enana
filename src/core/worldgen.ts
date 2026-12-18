@@ -1,7 +1,8 @@
-import { GameMap, Tile } from "./map";
+import { GameMap, Tile, TILE_INFO } from "./map";
 import { rng } from "./rng";
-import { Mat } from "./materials";
+import { Mat, MATERIAL_DEFS } from "./materials";
 import { Biome, Geology, DEFAULT_SITE, type SiteParams } from "./world/site";
+import { hash3, valueNoise } from "./world/noise";
 
 /**
  * Mapa local según el lugar (fase 4; decisión "Mapa local según el lugar" en docs/decisiones.md).
@@ -13,7 +14,18 @@ import { Biome, Geology, DEFAULT_SITE, type SiteParams } from "./world/site";
  * Con DEFAULT_SITE, los tipos de casilla del primer paso son exactamente los de las fases 1 a 3 (mismo flujo de azar
  * "terreno", mismos umbrales); encima se agregan solo bosquecillos lejos del campamento y los materiales.
  * Todo lo nuevo usa flujos de azar propios ("superficie", "geologia", "cavernas"), así que no corre los del primer paso.
+ *
+ * El ruido (capas de piedra, cavernas, acuífero, vetas) y el vaivén del río son enteros (world/noise.ts y una tabla):
+ * misma salida en cualquier motor (AUD4-11). Si cambia lo que genera este archivo para una semilla y un lugar dados,
+ * sube LOCAL_GEN_VERSION: el guardado rehace los materiales desde la semilla y el lugar (save.ts) y la anota.
  */
+
+/**
+ * Versión del generador del mapa local. 1: fase 4 con ruido en flotantes y Math.sin en el río; 2: ruido entero
+ * (AUD4-11). El guardado v5 la anota: con otra versión, los materiales se rehacen con este generador y se corrigen
+ * según el tipo de casilla guardado (`repairMaterials`).
+ */
+export const LOCAL_GEN_VERSION = 2;
 
 /** Superficie según el bioma. Densidades por casilla; bosquecillos por cada 1024 casillas de la superficie. */
 interface BiomeDef {
@@ -90,35 +102,19 @@ const GEOLOGY: Record<number, GeologyDef> = {
   },
 };
 
+/** Vaivén del río: round(2·sen(2πk/44)), un ciclo cada 44 casillas (antes 2·sen(s/7), en flotantes). */
+const RIVER_SWAY: readonly number[] = [
+  0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -2, -1, -1, -1, -1, 0,
+];
+
 /** Radio (Chebyshev) alrededor del centro donde no se ponen árboles, charcos ni ríos (campamento y primeros huertos). */
 const CAMP_RADIUS = 8;
 
-/** Hash entero de 32 bits de una posición (para ruido de valor y vetas coherentes). */
-function hash3(x: number, y: number, z: number, salt: number): number {
-  let h = Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1) ^ Math.imul(z + 1, 0x9e3779b1) ^ salt;
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
-/** Ruido de valor suave en [0, 1): celdas de `cell` casillas con interpolación bilineal. */
-function valueNoise(x: number, y: number, z: number, cell: number, salt: number): number {
-  const gx = Math.floor(x / cell);
-  const gy = Math.floor(y / cell);
-  const fx = (x - gx * cell) / cell;
-  const fy = (y - gy * cell) / cell;
-  const v = (a: number, b: number) => hash3(a, b, z, salt) / 4294967296;
-  const sx = fx * fx * (3 - 2 * fx);
-  const sy = fy * fy * (3 - 2 * fy);
-  const top = v(gx, gy) + (v(gx + 1, gy) - v(gx, gy)) * sx;
-  const bot = v(gx, gy + 1) + (v(gx + 1, gy + 1) - v(gx, gy + 1)) * sx;
-  return top + (bot - top) * sy;
-}
-
+/** Elige de la tabla con pesos según `u` (entero de 32 bits sin signo), sin flotantes. */
 function pick(table: readonly (readonly [Mat, number])[], u: number): Mat {
   let total = 0;
   for (const [, w] of table) total += w;
-  let r = u * total;
+  let r = ((u >>> 16) * total) >>> 16;
   for (const [m, w] of table) {
     if (r < w) return m;
     r -= w;
@@ -133,7 +129,8 @@ function mapSeed(seed: number, site: SiteParams): number {
 
 export function generateMap(w: number, h: number, d: number, seed: number, site: SiteParams = DEFAULT_SITE): GameMap {
   const m = new GameMap(w, h, d);
-  const bio = BIOMES[site.biome] ?? BIOMES[Biome.Bosque];
+  const bio = biomeOf(site);
+  m.cover = bio.cover;
   const geo = GEOLOGY[site.geology] ?? GEOLOGY[Geology.Metamorfica];
   const ms = mapSeed(seed, site);
   // Umbrales de la superficie: con el lugar por defecto (vida 50, altura 50) dan 0.06 y 0.1, los de siempre.
@@ -178,7 +175,8 @@ export function generateMap(w: number, h: number, d: number, seed: number, site:
   if (site.geology === Geology.Caliza && d >= 4 && site.rainfall >= 40) aquifer(m, 2, ms, site.rainfall);
 
   // 3. Materiales.
-  assignMaterials(m, ms, bio, geo);
+  const matAt = materialPicker(m, ms, bio, geo);
+  for (let z = 0; z < d; z++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m.mats[m.idx(x, y, z)] = matAt(m.tiles[m.idx(x, y, z)], x, y, z);
 
   // 4. Superficie según el bioma: plantas leñosas, agua.
   surface(m, ms, site, bio);
@@ -195,50 +193,82 @@ export function generateMap(w: number, h: number, d: number, seed: number, site:
   return m;
 }
 
-/** Ciclo de la capa de piedra de (x, y, z): capas onduladas, de arriba hacia abajo. */
+function biomeOf(site: SiteParams): BiomeDef {
+  return BIOMES[site.biome] ?? BIOMES[Biome.Bosque];
+}
+
+/** Cubierta del suelo de la superficie del lugar (lo que queda donde se taló un árbol o un matorral). */
+export function coverOf(site: SiteParams): Mat {
+  return biomeOf(site).cover;
+}
+
+/** Ciclo de la capa de piedra de (x, y, z): capas onduladas, de arriba hacia abajo. Enteros. */
 function stoneAt(m: GameMap, geo: GeologyDef, x: number, y: number, z: number, salt: number): Mat {
   const L = geo.layers.length;
   if (z === 0) return geo.layers[0];
-  const wobble = (valueNoise(x, y, 0, 12, salt) - 0.5) * 1.4; // capas que suben y bajan ±0,7 niveles
-  const f = (z - 1 + wobble) / Math.max(1, m.d - 1);
-  const k = Math.max(0, Math.min(L - 1, Math.floor(f * L)));
-  return geo.layers[k];
+  // Capas que suben y bajan ±0,7 niveles: el ruido 0..255 pasa a 1/256 de nivel (×1,4).
+  const wobble = ((valueNoise(salt, 0, x, y, 12) - 128) * 358) >> 8;
+  const k = Math.floor((((z - 1) * 256 + wobble) * L) / (256 * Math.max(1, m.d - 1)));
+  return geo.layers[Math.max(0, Math.min(L - 1, k))];
 }
 
-function assignMaterials(m: GameMap, seed: number, bio: BiomeDef, geo: GeologyDef): void {
+/**
+ * Material que le toca a una casilla de tipo `t` en (x, y, z), según el lugar. Lo usa el generador y, al cargar
+ * partidas de otra versión, `repairMaterials`. Las plantas leñosas (bosquecillos y matorral) no salen de aquí:
+ * las pone `surface` encima.
+ */
+function materialPicker(m: GameMap, seed: number, bio: BiomeDef, geo: GeologyDef): (t: number, x: number, y: number, z: number) => Mat {
   const salt = hash3(seed, 7, 3, 0x51ed270b);
-  const { w, h, d } = m;
-  const half = Math.max(1, d >> 1);
-  for (let z = 0; z < d; z++)
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
+  const half = Math.max(1, m.d >> 1);
+  return (t, x, y, z) => {
+    switch (t) {
+      case Tile.Open:
+        return z === 0 ? bio.cover : stoneAt(m, geo, x, y, z, salt);
+      case Tile.Rock:
+        return stoneAt(m, geo, x, y, z, salt);
+      case Tile.Soil:
+        return z <= 2 ? bio.soil : geo.deepSoil;
+      case Tile.Ore:
+        // Vetas: la mena es la misma en celdas de 4×4 del nivel, así que se encuentran en grupo.
+        return pick(z <= half ? geo.shallow : geo.deep, hash3(salt ^ 0x2545f491, x >> 2, y >> 2, z));
+      case Tile.Fungus:
+        return z === 0 ? bio.wildFood : Mat.SetaCaverna;
+      default:
+        return Mat.None;
+    }
+  };
+}
+
+/**
+ * Corrige los materiales de `m` donde el tipo de casilla guardado no es el que da el generador (`gen`, el mapa
+ * rehecho con la semilla y el lugar): partidas v3 (sin capa de materiales) y v5 de otra versión del generador
+ * (AUD4-02). Donde la casilla guardada es sólida y distinta, toma el material que le toca a su tipo. Donde quedó
+ * abierta (excavada, huerto, escalera, hoguera), conserva la piedra de lo que había, salvo que fuera agua (sin
+ * material) o una planta leñosa: entonces toma el de suelo abierto. Al final, ninguna planta leñosa queda fuera de
+ * Tile.Soil. Devuelve cuántas casillas cambió.
+ */
+export function repairMaterials(m: GameMap, gen: GameMap, seed: number, site: SiteParams): number {
+  const geo = GEOLOGY[site.geology] ?? GEOLOGY[Geology.Metamorfica];
+  const matAt = materialPicker(m, mapSeed(seed, site), biomeOf(site), geo);
+  let n = 0;
+  for (let z = 0; z < m.d; z++)
+    for (let y = 0; y < m.h; y++)
+      for (let x = 0; x < m.w; x++) {
         const i = m.idx(x, y, z);
         const t = m.tiles[i];
-        let mat: Mat;
-        switch (t) {
-          case Tile.Open:
-            mat = z === 0 ? bio.cover : stoneAt(m, geo, x, y, z, salt);
-            break;
-          case Tile.Rock:
-            mat = stoneAt(m, geo, x, y, z, salt);
-            break;
-          case Tile.Soil:
-            mat = z <= 2 ? bio.soil : geo.deepSoil;
-            break;
-          case Tile.Ore: {
-            // Vetas: la mena es la misma en celdas de 4×4 del nivel, así que se encuentran en grupo.
-            const u = hash3(x >> 2, y >> 2, z, salt ^ 0x2545f491) / 4294967296;
-            mat = pick(z <= half ? geo.shallow : geo.deep, u);
-            break;
-          }
-          case Tile.Fungus:
-            mat = z === 0 ? bio.wildFood : Mat.SetaCaverna;
-            break;
-          default:
-            mat = Mat.None;
+        const g = gen.tiles[i];
+        let mat = m.mats[i];
+        if (t !== g) {
+          if (TILE_INFO[t].solid) mat = matAt(t, x, y, z);
+          else if (g === Tile.Water || MATERIAL_DEFS[mat]?.kind === "planta") mat = matAt(Tile.Open, x, y, z);
         }
-        m.mats[i] = mat;
+        if (t !== Tile.Soil && MATERIAL_DEFS[mat]?.kind === "planta") mat = matAt(Tile.Open, x, y, z);
+        if (mat !== m.mats[i]) {
+          m.mats[i] = mat;
+          n++;
+        }
       }
+  return n;
 }
 
 /**
@@ -250,12 +280,13 @@ function carveCavern(m: GameMap, z: number, seed: number): void {
   const salt = (r() * 4294967296) >>> 0;
   for (let y = 1; y < m.h - 1; y++)
     for (let x = 1; x < m.w - 1; x++) {
-      const n = valueNoise(x, y, z, 10, salt) * 0.7 + valueNoise(x, y, z, 4, salt ^ 0x68e31da4) * 0.3;
-      if (n < 0.52) continue;
+      // Dos octavas de ruido entero (pesos 7 y 3, 0..2550): galería desde 52 %, agua desde 80 %.
+      const n = valueNoise(salt, z, x, y, 10) * 7 + valueNoise(salt ^ 0x68e31da4, z, x, y, 4) * 3;
+      if (n < 1326) continue;
       const i = m.idx(x, y, z);
       if (m.tiles[i] === Tile.Water) continue;
       const v = r();
-      m.tiles[i] = n > 0.8 ? Tile.Water : v < 0.1 ? Tile.Fungus : Tile.Open;
+      m.tiles[i] = n > 2040 ? Tile.Water : v < 0.1 ? Tile.Fungus : Tile.Open;
     }
 }
 
@@ -265,13 +296,14 @@ function carveCavern(m: GameMap, z: number, seed: number): void {
  */
 function aquifer(m: GameMap, z: number, seed: number, rainfall: number): void {
   const salt = hash3(seed, 11, z, 0x3c6ef372);
-  const level = 0.72 - (rainfall - 40) / 250; // más lluvia, más agua
+  // Umbral 0,72 − (lluvia − 40) / 250 (más lluvia, más agua), en enteros: ruido/256 > (220 − lluvia)/250.
+  const level = (220 - rainfall) * 256;
   for (let y = 0; y < m.h; y++)
     for (let x = 0; x < m.w; x++) {
       const i = m.idx(x, y, z);
       const t = m.tiles[i];
       if (t !== Tile.Rock && t !== Tile.Soil) continue;
-      if (valueNoise(x, y, z, 6, salt) > level) m.tiles[i] = Tile.Water;
+      if (valueNoise(salt, z, x, y, 6) * 250 > level) m.tiles[i] = Tile.Water;
     }
 }
 
@@ -321,12 +353,12 @@ function surface(m: GameMap, seed: number, site: SiteParams, bio: BiomeDef): voi
     const side = r() < 0.5 ? -1 : 1;
     const off = CAMP_RADIUS + 5 + Math.floor(r() * Math.max(1, span / 2 - CAMP_RADIUS - 9));
     const base = (span >> 1) + side * off;
-    const phase = r() * Math.PI * 2;
+    const phase = Math.floor(r() * RIVER_SWAY.length);
     const len = vertical ? h : w;
     const ford = 9 + Math.floor(r() * 6);
     for (let s = 0; s < len; s++) {
       if (s % ford === ford - 1) continue; // vado
-      const c = base + Math.round(2 * Math.sin(s / 7 + phase));
+      const c = base + RIVER_SWAY[(s + phase) % RIVER_SWAY.length];
       for (let k = 0; k < 2; k++) {
         const x = vertical ? c + k : s;
         const y = vertical ? s : c + k;

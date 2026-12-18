@@ -5,6 +5,7 @@
  * piedra, qué mena, qué tierra o qué cubre el suelo. El tipo decide qué se puede hacer con la casilla; el material
  * ajusta cuánto cuesta (dureza → tiempo de excavar) y qué da (mineral, combustible, gemas). Al excavar, la casilla
  * queda abierta pero conserva el material: el suelo de una sala de granito sigue siendo de granito (para el arte).
+ * Salvo las plantas leñosas: un árbol o matorral talado (o tapado) deja la cubierta del bioma (GameMap.setTile).
  *
  * Material 0 (`Mat.None`) es "sin material": se comporta como las fases 1 a 3 (dureza 100 %, mineral 1).
  *
@@ -57,7 +58,7 @@ export const enum Mat {
   Bayas = 36,
   Liquen = 37,
   CardoDulce = 38,
-  TierraHelada = 39,
+  TierraHelada = 39, // tierra (Tile.Soil) de la tundra, no comida: quedó aquí porque los ids no se reordenan
   HongoLadera = 40,
 }
 

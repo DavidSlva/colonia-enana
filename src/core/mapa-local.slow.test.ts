@@ -13,7 +13,7 @@
  * rápida está en lugar-aprieta.test.ts.
  */
 import { describe, it, expect } from "vitest";
-import { playSite, type SiteRun } from "./testing/estrategia";
+import { playSite, REAL_SITE, type SiteRun } from "./testing/estrategia";
 import { CONTRAST_SITES, REAL_CELLS, realSite } from "./testing/lugares";
 import { aspectLevels } from "./world";
 import type { SiteParams } from "./world/site";
@@ -105,4 +105,24 @@ describe("el lugar cambia qué se puede hacer (5 años, estrategia simple y adap
     const keep = (n: string) => sum(real(n).adapted, (x) => x.food) / sum(real(n).adapted, (x) => x.spoiled + x.food);
     expect(keep("tundra")).toBeGreaterThan(keep("selva"));
   });
+});
+
+/**
+ * REV4-04: el mismo juicio en el tamaño del juego (128×128×10, 7 fundadores; en el mapa real el agua está más lejos:
+ * mediana de 18 casillas en los lugares secos). 3 años, una semilla, los cuatro lugares del mundo.
+ */
+describe("en el mapa del juego (128×128×10, 7 fundadores, 3 años)", () => {
+  for (const name of ["desierto", "tundra", "selva", "bosque"] as const)
+    it(`${name}: la adaptada vive sin hambre; la simple sufre solo donde la tarjeta avisa`, () => {
+      const site = realSite(name);
+      const lv = aspectLevels(site);
+      const hard = lv.agua <= 1 || lv.frio === 3;
+      const s = playSite(5, site, 3, false, REAL_SITE);
+      const a = playSite(5, site, 3, true, REAL_SITE);
+      console.log(`${line(`real: ${name}`, "simple  ", 5, s)}\n${line(`real: ${name}`, "adaptada", 5, a)}`);
+      expect(a.extinctAt).toBeNull();
+      expect(hunger(a)).toBe(0);
+      expect(suffered(a)).toBe(false);
+      expect(suffered(s), `simple en ${name}`).toBe(hard);
+    }, 900_000);
 });

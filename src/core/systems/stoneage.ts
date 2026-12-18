@@ -123,6 +123,13 @@ export class StoneAge {
   toolDur = new Uint16Array(0);
   /** Último aviso de hoguera apagada (para no repetirlo). */
   saidOutTick = -1_000_000;
+  /**
+   * Ataques de fieras del año `attackYear` (LUGAR-04): cuántas veces atacó una fiera y cuántas hirió. Van en el
+   * bloque "vivo" (StoneAge está registrado allí), no en el binario de "piedra"; partidas viejas empiezan en 0.
+   */
+  attackYear = 0;
+  attacksYear = 0;
+  woundsYear = 0;
   // Colonos N0 vivos de la última pasada de movimiento (sin crear objetos).
   dN = 0;
   dAgent = new Int32Array(64);
@@ -308,6 +315,9 @@ export interface StoneAgeView {
   /** Política de caza por especie (0 nunca, 1 cuando falta comida, 2 siempre). */
   policy: number[];
   species: { id: string; name: string; plural: string; dangerous: boolean; desc: string }[];
+  /** Fieras de este año (LUGAR-04): ataques (zarpazos, también los esquivados) y heridos. */
+  attacksYear: number;
+  woundsYear: number;
 }
 
 const STATE_LABEL = ["deambula", "huye", "acecha", "se va"];
@@ -343,6 +353,8 @@ export function stoneAgeView(sim: Sim): StoneAgeView | null {
     hearths: s.hearthPos.map((p, h) => ({ pos: p, lit: s.hearthFuel[h] > 0 })),
     animals,
     policy: Array.from(s.policy),
+    attacksYear: s.attackYear === dateOf(sim.tick).year ? s.attacksYear : 0,
+    woundsYear: s.attackYear === dateOf(sim.tick).year ? s.woundsYear : 0,
     species: SPECIES.map((d) => ({ id: d.id, name: d.name, plural: d.plural, dangerous: d.dangerous, desc: d.desc })),
   };
 }
@@ -446,10 +458,19 @@ class StoneAgeSystem {
     f.cd[k] = sim.tick + FAUNA_ATTACK_COOLDOWN;
     // La fiera que ataca queda marcada para cazar (defensa): un toque menos en el celular.
     if (f.mark[k] === 0) f.mark[k] = 2;
+    const s = this.s;
+    const year = dateOf(sim.tick).year;
+    if (s.attackYear !== year) {
+      s.attackYear = year;
+      s.attacksYear = 0;
+      s.woundsYear = 0;
+    }
+    s.attacksYear++;
     if (this.faunaRng.int(100) >= FAUNA_ATTACK_HIT_PCT) {
       sim.say(`${nameOf(sim, a)} esquivó el zarpazo de ${art(sp.name)} ${sp.name}.`);
       return;
     }
+    s.woundsYear++;
     const grave = this.faunaRng.int(100) < FAUNA_GRAVE_PCT;
     const by = `${art(sp.name) === "una" ? "Una" : "Un"} ${sp.name}`;
     this.hurt(a, grave, by, hunting ? `Lo hirió mientras lo cazaba: las fieras se defienden.` : `Andaba cerca de ${art(sp.name)} ${sp.name}, lejos de la luz de una hoguera.`);
@@ -1168,11 +1189,11 @@ class StoneAgeSystem {
     return true;
   }
 
-  dug(tile: number, i: number): void {
+  dug(tile: number, mat: number): void {
     if (tile === Tile.Soil || tile === Tile.Fungus) this.s.fuel += FUEL_PER_DIG;
-    // Fase 4: árboles, matorral, turba y hulla dan más fuego.
-    const m = this.sim.map;
-    if (i >= 0 && i < m.size) this.s.fuel += MATERIAL_DEFS[m.mats[i]]?.fuel ?? 0;
+    // Fase 4: árboles, matorral, turba y hulla dan más fuego. Solo si la casilla era de tierra o mena: un hongo que
+    // brotó sobre un material de árbol (partidas v3, AUD4-04) da lo de cualquier hongo.
+    if (tile === Tile.Soil || tile === Tile.Ore) this.s.fuel += MATERIAL_DEFS[mat]?.fuel ?? 0;
   }
 
   // ---------------------------------------------------------------- órdenes
@@ -1300,7 +1321,7 @@ export function installStoneAge(sim: Sim, st: SystemsState, pf: PathFinder): Sto
   };
   st.speedHook = (a, skill, v) => sys.speed(a, skill, v);
   st.eatHook = () => sys.eat();
-  st.digHook = (t, _a, i) => sys.dug(t, i);
+  st.digHook = (t, _a, _i, mat) => sys.dug(t, mat);
 
   sim.onCommand("hunt", (_s, c: Command) => {
     if (c.type === "hunt") sys.setHunt(c.animal, !!c.on);

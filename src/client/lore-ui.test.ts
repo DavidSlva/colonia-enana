@@ -23,6 +23,14 @@ describe("interfaz de vida, tradición y espíritus", () => {
     expect(winterChip(winter({ enough: true, coverDays: 40 }), 2)).toBeNull();
     expect(winterChip(null, 2)).toBeNull();
   });
+  it("REV4-02: los días que cubre la comida salen enteros (huertos secos dan comida fraccionaria)", () => {
+    const w = winter({ coverDays: 6.428571428571429 });
+    expect(winterChip(w, 2)).toMatchObject({ text: "❄6/15" });
+    expect(winterChip(w, 2)!.label).toContain("para 6 de 15 días");
+    const h = lifeStoreHtml(winter({ coverDays: 6.6, farmsNow: 1.25, farmsWinter: 0.5 }), null, 2);
+    expect(h).toContain("cubrirá 6 de 15 días");
+    expect(h).not.toMatch(/\d\.\d{2,}/);
+  });
   it("el almacén da la cuenta del invierno y la causa del crecimiento frenado", () => {
     const h = lifeStoreHtml(winter(), { alive: 10, housing: 10, food: 100, space: 0, reason: "No queda lugar para más familias: hay que excavar más salas." }, 1);
     expect(h).toContain("8 de 15 días");

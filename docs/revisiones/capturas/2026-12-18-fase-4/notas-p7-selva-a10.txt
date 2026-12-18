@@ -1,0 +1,94 @@
+TAMAÑO DEL MAPA SEGÚN LA TARJETA (pixel7): sug1: 259×363 @65 | sug2: 259×363 @62 | sug3: 259×363 @64 | mar: 396×555 @82
+DIALOGO dlg-summary: Resumen al volver
+
+Día 1 de primavera, año 11
+
+👥 15 · 🍄 476 · 🪨 408 · ✨ 2
+
+LO ÚLTIMO
+Llegó la primavera: los hongos silvestres vuelven a brotar en la ladera.
+Desde hoy, el relato se cuenta como lo cuenta Selma Raíz.
+Sin respuesta a «Así no fue»: se eligió «Vale la versión de los viejos».
+PENDIENTE
+📜 La comida se echa a perder
+📜 Una hazaña con música
+Seguir
+HUD: D1 · Prim. · A11
+Superficie
+👥 15
+🍄 476
+🪨 408
+✨ 2
+▾
+ALMACÉN: 🍄
+Comida
+32 raciones cocinadas al fuego (se comen primero)
+476
+🪨
+Piedra
+Huertos (5 por casilla), hogueras (3) y herramientas (2)
+408
+✨
+Mineral
+Se guarda para lo que viene
+2
+🪵
+Combustible
+1 de 1 hogueras encendidas · tallos secos de los huertos, tierra y hongos
+8
+🟫
+Cuero
+Cada cuero abriga a un enano en invierno (14 de 15)
+14
+🦴
+Hueso
+Con 1 de piedra hace una herramienta
+6
+🪓
+Herramientas
+0 guardadas, 8 en uso: excavar y cazar rinde más
+0+8
+INVIERNO
+
+✔ Alcanza: la comida cubrirá 15 de 15 días de invierno.
+
+Faltan 45 días para el invierno. Al llegar habrá unos 164 de comida y hacen falta 0 para 15 enanos. Los huertos dan 24 por día (24 con la helada).
+
+FAMILIAS
+
+Lugar para 28 (vivos 15)
+
+Hay lugar y comida para que las parejas tengan hijos.
+
+CAZA
+Corzuelos (13)
+Nunca
+Si falta
+Siempre
+⚠ Ojoverdes (3)
+Nunca
+Si falta
+Siempre
+
+Toca un animal en el mapa para cazar solo ese.
+
+EL LUGAR
+
+📍 Selva de los Monos Gritones · Clima cálido, sin invierno
+
+🍄 Se pudre
+Se pudren ~15 por día (3,5 % de lo crudo guardado). Lo cocinado aguanta.
+EXCAVADO HASTA AHORA
+Piedra
+190 (arenisca 190)
+Mineral y gemas
+5 (hierro 5)
+Tierra
+286 (arcilla roja 286)
+TOASTS 3 min: []
+HUD final: D1 · Prim. · A11 Superficie 👥 15 🍄 476 🪨 408 ✨ 2 ▾
+PENDIENTES: 📜 La comida se echa a perder › ✦ Una hazaña con música › 📜 La comida se echa a perder › 📜 La comida se echa a perder › 📜 La comida se echa a perder ›
+PILA DE CARTAS: {"La comida se echa a perder":4,"Una hazaña con música":1}
+MUNDO: TU COLONIA | Selva de los Monos Gritones | Selva · Roca sedimentaria · 31 °C | VISITAS | Nadie acampa en la ladera ahora. Las visitas llegan en primavera, verano y otoño. | CLANES VECINOS | 🏠 en paz · 🏰 belicoso · ♥ amigos · + cordial · ≈ indiferente · − recelosa · ✕ hostil | 🏠 | Clan Pizarravieja | ≈ Indiferente · a 5 días · 1 vino de aquí | › | 🏰 | Clan Cenizarroja | − Recelosa · a 17 días · 1 vino de aquí | › | 🏠 | Clan Arcilladura | ≈ Indiferente · a 17 días · 3 vinieron de aquí | › | 🏠 | Clan Ocrelarga | ≈ Indiferente · a 26 días | › | 🏠 | Clan Peñarroja | ≈ Indiferente · a 27 días | › | 🏠 | Clan Escoriaviva | ≈ Indiferente · a 28 días · 1 vino de aquí | › | 🏰 | Clan Gredadura | − Recelosa · a 29 días | › | 🏠 | Clan Fraguanegra | ≈ Indiferente · a 31 días | › | 🏠 | Clan Turbaalta | ≈ Indiferente · a 37 días | › | 🏠 | Clan Turbaparda | ≈ Indiferente · a 39 días | ›
+FICHA CLAN CON MIGRANTES: ‹ Todos los clanes | 🏠 CLAN | Clan Pizarravieja | Relación | ≈ | Indiferente (+12) | Población | 314: 108 niños, 179 adultos, 27 ancianos | Camino | a 5 días de la colonia | Tierra | Selva · Selva de los Monos Gritones | Migrantes | 1 llegaron a la colonia: Nelda Pizarravieja | SU CULTURA | Vive para su fe | Desconfía de los sabios | 🗿 Veneran a Traumek, el Que No Duerme de la Primera Chispa.
+ERRORES: []

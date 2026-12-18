@@ -15,6 +15,8 @@ import { newStrategy, strategyDay, type StrategyState } from "./estrategia";
 import { DETAIL_CAP } from "../people/life";
 import { generateWorld } from "../world/gen";
 import { siteAt, suggestSites } from "../world/eval";
+import { realSite } from "./lugares";
+import { SITE_BLOB } from "../lugar";
 
 export interface ResumeCase {
   sim: SimOptions;
@@ -148,3 +150,73 @@ export function worldCase(seed: number, ticks: number, saves: number[], every = 
   return { ...strategyCase(seed, ticks, saves, every), sim: { w: 64, h: 64, d: 4, seed, colonists: 10, site: siteAt(world, s.x, s.y) } };
 }
 
+
+/** Un lugar que aprieta (desierto del mundo) con la estrategia adaptada: huertos secos, cartas de lugar, fieras (AUD4-13). */
+export function hardSiteCase(seed: number, ticks: number, saves: number[], every = 1): ResumeCase {
+  return {
+    ...strategyCase(seed, ticks, saves, every),
+    sim: { w: 64, h: 64, d: 4, seed, colonists: 10, site: realSite("desierto") },
+    newState: () => newStrategy(true),
+  };
+}
+
+// ------------------------------------------------------------------ formatos viejos (pruebas de lectura)
+
+/**
+ * Escribe la partida en el formato v4 (sin comprimir, con la capa de materiales entera y los bloques en base64) o v3
+ * (además, sin materiales ni bloque "sitio"), como lo hacía el juego antes del guardado v5. Solo para probar que se
+ * siguen leyendo.
+ */
+export function saveLegacy(sim: Sim, version: 3 | 4): ArrayBuffer {
+  const m = sim.map;
+  const a = sim.agents;
+  const blobs: Record<string, string> = {};
+  for (const [k, f] of sim.saveHooks) if (version >= 4 || k !== SITE_BLOB) blobs[k] = toBase64(new Uint8Array(f()));
+  const json = new TextEncoder().encode(
+    JSON.stringify({ names: sim.names, log: sim.log, rngs: [...sim.rngs].map(([k, r]) => [k, r.getState()]), commandLog: sim.commandLog, cards: sim.cards, nextCardId: sim.nextCardId, blobs }),
+  );
+  const layers = version >= 4 ? 3 : 2;
+  const AGENT = 14;
+  const buf = new ArrayBuffer(4 * 5 + 8 * 2 + 4 + 8 * 3 + m.size * layers + 8 + a.count * AGENT + 4 + json.length);
+  const dv = new DataView(buf);
+  const u8 = new Uint8Array(buf);
+  let o = 0;
+  const u32 = (v: number) => (dv.setUint32(o, v, true), (o += 4));
+  const f64 = (v: number) => (dv.setFloat64(o, v, true), (o += 8));
+  u32(0x414e4543);
+  u32(version);
+  u32(m.w);
+  u32(m.h);
+  u32(m.d);
+  f64(sim.seed);
+  f64(sim.tick);
+  u32(m.version >>> 0);
+  f64(sim.stock.stone);
+  f64(sim.stock.ore);
+  f64(sim.stock.food);
+  for (const layer of layers === 3 ? [m.tiles, m.marks, m.mats] : [m.tiles, m.marks]) {
+    u8.set(layer, o);
+    o += m.size;
+  }
+  u32(a.count);
+  u32(a.alive);
+  for (let i = 0; i < a.count; i++) {
+    dv.setUint8(o, a.tier[i]);
+    dv.setUint8(o + 1, a.activity[i]);
+    dv.setInt32(o + 2, a.pos[i], true);
+    dv.setUint8(o + 6, a.hunger[i]);
+    dv.setUint8(o + 7, a.fatigue[i]);
+    dv.setUint16(o + 8, a.progress[i], true);
+    dv.setInt32(o + 10, a.nameId[i], true);
+    o += AGENT;
+  }
+  u32(json.length);
+  u8.set(json, o);
+  return buf;
+}
+
+function toBase64(u: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+}

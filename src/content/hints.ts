@@ -62,6 +62,8 @@ export const PISTAS: readonly Pista[] = [
   // --- El lugar (fase 4) ---
   { id: "pista_huerto_seco", tema: "comida", momento: "huerto_seco", prioridad: 86, ancla: "herramienta_huerto", texto: "Un huerto sin agua a 3 casillas rinde poco donde llueve poco. Plántalo junto a una charca o al agua de lo hondo." },
   { id: "pista_se_pudre", tema: "comida", momento: "comida_se_pudre", prioridad: 63, ancla: "almacen", texto: "Lo crudo guardado se pudre, más con calor y humedad. Lo cocinado aguanta; lo que sobra, mejor en bocas o en tratos." },
+  { id: "pista_otono_helado", tema: "fuego", momento: "otono_helado", prioridad: 94, ancla: "herramienta_construir", texto: "Aquí el otoño también hiela: la ladera ya no da. Guarda comida y prende una 🔥 hoguera arriba." },
+  { id: "pista_acuifero", tema: "peligro", momento: "acuifero", prioridad: 84, ancla: "boton_nivel", texto: "Más abajo la roca está empapada: el agua no se excava. Rodéala o baja por otro lado." },
   { id: "pista_cuenta_invierno", tema: "vida", momento: "cuenta_invierno", prioridad: 64, ancla: "almacen", texto: "❄ junto a la comida: cuántos días del invierno cubre lo guardado. Toca la barra para ver la cuenta." },
 
   // --- Ritmo ---

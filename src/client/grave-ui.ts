@@ -50,3 +50,23 @@ export function graveRows(list: readonly GraveSummary[], onPick: (person: number
     return b;
   });
 }
+
+/**
+ * Fin de un capítulo (REV4-12): las causas cuentan todas las muertes de la partida (los difuntos del worker; el
+ * registro guarda solo las últimas 8 líneas) y la crónica no muestra encargos ni hitos "cumplidos" después de la
+ * última muerte (con 0 vivos no hay nada que cumplir). `log` va del más nuevo al más viejo.
+ */
+export function chapterSummary(list: GraveSummary[], log: string[]): { causes: [string, number][]; total: number; chronicle: string[] } {
+  const causes = new Map<string, number>();
+  if (list.length) for (const g of list) causes.set(g.cause, (causes.get(g.cause) ?? 0) + 1);
+  else
+    for (const l of log) {
+      const m = l.match(/murió de (.+?)\.?$/);
+      if (m) causes.set(m[1], (causes.get(m[1]) ?? 0) + 1);
+    }
+  let total = 0;
+  for (const n of causes.values()) total += n;
+  const lastDeath = log.findIndex((l) => /murió de /.test(l));
+  const chronicle = log.filter((l, i) => !(lastDeath >= 0 && i < lastDeath && /^(Encargo|Hito) cumplido/.test(l))).slice(0, 4);
+  return { causes: [...causes].sort((a, b) => b[1] - a[1]), total, chronicle };
+}

@@ -109,7 +109,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     urgencia: "necesidad",
     meta: { tipo: "alcanzar", m: "comida", op: ">=", v: 15, porColono: true },
     plazoDias: 15,
-    titulo: "Antes de la helada",
+    titulo: "Antes del invierno",
     descripcion: "Guarda 15 raciones por colono antes del invierno.",
     pista: "pista_comida",
     recompensa: [{ tipo: "animo", a: "todos", etiqueta: "Está listo para el invierno", valor: 5, dias: 5 }],

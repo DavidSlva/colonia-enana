@@ -1,7 +1,7 @@
 import { GameMap, Tile, TILE_INFO, Mark } from "./map";
 import { Agents, Tier } from "./agents";
 import { Rng } from "./rng";
-import { generateMap } from "./worldgen";
+import { coverOf, generateMap } from "./worldgen";
 import type { PeopleAPI, EventCard } from "./people/api";
 import { TICKS_PER_DAY } from "./calendar";
 import { FOUNDER_SEX } from "./people/life";
@@ -120,7 +120,7 @@ export interface SimRestoreData {
   /** Estado de cada flujo de azar (nombre, 4 palabras de xoshiro128**). */
   rngs: [string, number[]][];
   stock: Stock;
-  /** Material de cada casilla (GameMap.mats). Partidas de antes de la fase 4: se rehace con el mapa original. */
+  /** Material de cada casilla (GameMap.mats). save.ts la rehace de la semilla y el lugar cuando el archivo no la trae entera. */
   mats?: Uint8Array;
   /** Lugar y excavado por material (bloque "sitio"). Sin él, DEFAULT_SITE. */
   site?: SiteParams;
@@ -183,6 +183,7 @@ export class Sim {
       this.map.tiles.set(r.tiles);
       this.map.marks.set(r.marks);
       if (r.mats) this.map.mats.set(r.mats);
+      this.map.cover = coverOf(this.site);
       if (r.mined) this.mined.set(r.mined.subarray(0, this.mined.length));
       this.map.version = r.mapVersion + 1; // distinto de 0: ninguna caché nueva la da por vista
       this.agents = r.agents;

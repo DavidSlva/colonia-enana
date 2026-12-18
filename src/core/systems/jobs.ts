@@ -159,13 +159,16 @@ export function completeJob(sim: Sim, st: SystemsState, id: number, a: number): 
     st.jobs.gen++;
     sim.agents.job[a] = -1;
     sim.agents.progress[a] = 0;
-    if (completeForage(sim, i, a)) st.digHook?.(Tile.Fungus, a, i); // los tallos van al fuego (AUD3-02)
+    const fmat = m.mats[i];
+    if (completeForage(sim, i, a)) st.digHook?.(Tile.Fungus, a, i, fmat); // los tallos van al fuego (AUD3-02)
     return;
   }
+  // El material de antes de excavar: un árbol talado pasa a la cubierta del suelo (setTile, AUD4-01), pero cuenta y
+  // da leña como árbol.
+  const mat = m.mats[i];
   m.setTile(i, kind === Mark.Stair ? Tile.Stair : Tile.Open);
   m.marks[i] = Mark.None;
   if (TILE_INFO[t].solid) sim.emit({ type: "dig", pos: i, tile: t });
-  const mat = m.mats[i];
   if (TILE_INFO[t].solid) {
     // Cuenta de lo excavado por material (la cubierta del suelo no cuenta: un hongo que brotó sobre la hierba).
     if (mat < sim.mined.length && MATERIAL_DEFS[mat]?.kind !== "cubierta") sim.mined[mat]++;
@@ -183,7 +186,7 @@ export function completeJob(sim: Sim, st: SystemsState, id: number, a: number): 
     } else if (t === Tile.Fungus)
       // Hongos de la superficie en invierno: helados, rinden poco (los de cueva, siempre igual).
       sim.stock.food += i < m.w * m.h && (climateOf(sim).forageYield[dateOf(sim.tick).season] ?? 1) <= 0 ? FUNGUS_FOOD_FROZEN : FUNGUS_FOOD;
-    st.digHook?.(t, a, i);
+    st.digHook?.(t, a, i, mat);
   }
   st.jobs.remove(id);
   st.jobs.gen++;

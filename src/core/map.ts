@@ -1,4 +1,4 @@
-import { hardDigTime } from "./materials";
+import { MATERIAL_DEFS, hardDigTime } from "./materials";
 
 /**
  * Mapa 3D en arreglos planos. Cada nivel z es una capa 2D.
@@ -50,9 +50,15 @@ export class GameMap {
   readonly marks: Uint8Array;
   /**
    * Material de cada casilla (materials.ts: qué piedra, mena, tierra o cubierta; 0 = sin material). Lo pone
-   * worldgen.ts; `setTile` no lo cambia (lo excavado conserva su piedra). Un byte por casilla.
+   * worldgen.ts. `setTile` lo conserva (lo excavado conserva su piedra), salvo en las plantas leñosas: un árbol o
+   * matorral que deja de ser tierra (talado, o tapado por huerto, escalera, hongo u hoguera) pasa a `cover`
+   * (AUD4-01). Un byte por casilla.
    */
   readonly mats: Uint8Array;
+  /** Cubierta del suelo de la superficie según el bioma (worldgen.ts, `coverOf`): lo que queda al talar. */
+  cover = 0;
+  /** Sube cada vez que cambia un material después de generar el mapa (para reenviar la capa a la pantalla). */
+  matsVersion = 0;
   /** Se incrementa cada vez que cambia la caminabilidad (para invalidar cachés de caminos). */
   version = 0;
   /**
@@ -104,6 +110,10 @@ export class GameMap {
     const was = this.walkable(i);
     const old = this.tiles[i];
     this.tiles[i] = t;
+    if (t !== Tile.Soil && MATERIAL_DEFS[this.mats[i]]?.kind === "planta") {
+      this.mats[i] = this.cover;
+      this.matsVersion++;
+    }
     if (t === Tile.Farm || old === Tile.Farm) this.farmSeq++;
     if (was !== this.walkable(i) || t === Tile.Stair || old === Tile.Stair) {
       this.version++;

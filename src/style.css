@@ -426,7 +426,8 @@ details.sp-myth p { font-size: 14px; line-height: 1.45; margin-bottom: 4px; }
 #w-map-box { flex: 1 1 auto; min-height: 160px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; touch-action: none; }
 #w-map { display: block; image-rendering: pixelated; border-radius: 6px; box-shadow: 0 0 0 1px #3a3026; }
 #w-status { position: absolute; inset: auto 0 45% 0; text-align: center; font-size: 15px; opacity: .85; }
-.w-side { flex: 0 1 auto; min-height: 0; max-height: 52dvh; display: flex; flex-direction: column; background: #241e17; border-radius: 16px 16px 0 0; box-shadow: 0 -4px 16px #0008; }
+/* REV4-07: la tarjeta tiene un alto fijo (y se desplaza sola), así el mapa no cambia de tamaño al tocar. */
+.w-side { flex: 0 0 auto; min-height: 0; height: 50dvh; display: flex; flex-direction: column; background: #241e17; border-radius: 16px 16px 0 0; box-shadow: 0 -4px 16px #0008; }
 #w-sugs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px 8px 0; flex-shrink: 0; }
 #w-sugs:empty { display: none; }
 #w-sugs button { min-height: 48px; padding: 4px 6px; font-size: 13px; line-height: 1.2; display: flex; align-items: center; gap: 6px; text-align: left; border: 2px solid transparent; }
@@ -469,9 +470,17 @@ details.sp-myth p { font-size: 14px; line-height: 1.45; margin-bottom: 4px; }
 /* Apaisado: el mapa a la izquierda y la tarjeta a la derecha. */
 @media (orientation: landscape) and (max-height: 600px) {
   .w-main { flex-direction: row; }
-  .w-side { max-height: none; width: min(56vw, 460px); flex: 0 0 auto; border-radius: 16px 0 0 0; }
+  .w-side { height: auto; width: min(56vw, 460px); flex: 0 0 auto; border-radius: 16px 0 0 0; }
   .w-head { padding: 2px 8px; }
 }
 .card-clan { font-size: 14px; line-height: 1.35; background: #2e271f; border-left: 4px solid #c4b296; border-radius: 8px; padding: 6px 10px 2px; margin-bottom: 8px; }
 .card-clan .link { display: block; }
 #w-card ul.family, .store-place ul.family { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+/* Fase 4: tarjeta de casilla (MAPA-02, LUGAR-02). */
+#thing-body ul.tile-facts { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+#thing-body ul.tile-facts .fv { display: block; font-size: 15px; line-height: 1.35; }
+#thing-body .farm-yield { font-size: 16px; }
+#thing-body .farm-yield small { font-size: 13px; opacity: .75; }
+#thing-body .farm-yield.warn b { color: #ffb347; }
+#thing-body .hint { font-size: 14px; opacity: .8; }
+#thing-body .card-opts button { min-height: 44px; }

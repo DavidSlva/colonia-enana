@@ -6,11 +6,12 @@
  * material solo cambia el tono (granito moteado rosado, basalto casi negro, nieve blanca). El tinte es parcial
  * (MATERIAL_TINT_AMOUNT) para no romper la jerarquía de valor del terreno.
  *
- * Uso: const sp = paintMaterialTile(kind, mask, variant, size, pal, mat); el atlas puede cachear por (kind, mat).
- * El cliente todavía no manda los materiales en la foto: ver la tarea "Fase 4: mapa local" en docs/experiencia/backlog.md.
+ * Uso: const sp = paintMaterialTile(kind, mask, variant, size, pal, mat). El dibujante (src/client/render.ts) lo
+ * cachea por (tipo, máscara, variante, material) y por paleta (nivel y estación). La copa de árbol o mata solo va
+ * sobre Tile.Soil (`drawnMaterial`): un árbol talado, o un huerto donde hubo uno, se dibuja sin material.
  */
 import { Mat, NUM_MATERIALS } from "../core/materials";
-import { type RGB, hex, unpack, mix, scale } from "./color";
+import { type RGB, hex, scale } from "./color";
 import { Kind, type TerrainPalette } from "./palette";
 import { Sprite, hash4, rng } from "./sprite";
 import { paintTile } from "./tiles";
@@ -63,16 +64,36 @@ export const MATERIAL_TINT: readonly (RGB | null)[] = (() => {
   return t;
 })();
 
-/** Tiñe los píxeles opacos de un sprite hacia `tint` conservando su luz (multiplica por el brillo relativo). */
+/**
+ * Tiñe los píxeles opacos de un sprite hacia `tint` conservando su luz (multiplica por el brillo relativo).
+ * Sin arreglos temporales (auditoría fase 4, #7): la misma cuenta que scale + mix + pack, entero por entero.
+ */
 export function tintSprite(sp: Sprite, tint: RGB, amount = MATERIAL_TINT_AMOUNT): void {
-  for (let i = 0; i < sp.px.length; i++) {
-    const p = sp.px[i];
+  const px = sp.px;
+  const tr = tint[0], tg = tint[1], tb = tint[2];
+  const c255 = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
+  for (let i = 0; i < px.length; i++) {
+    const p = px[i];
     if (!(p >>> 24)) continue;
-    const [r, g, b] = unpack(p);
+    const r = p & 255, g = (p >>> 8) & 255, b = (p >>> 16) & 255;
     const lum = (r * 0.3 + g * 0.59 + b * 0.11) / 160; // ~1 en el color base del terreno
-    const target = scale(tint, Math.max(0.35, Math.min(1.6, lum)));
-    sp.set(i % sp.w, Math.floor(i / sp.w), mix([r, g, b], target, amount));
+    const k = lum < 0.35 ? 0.35 : lum > 1.6 ? 1.6 : lum;
+    const nr = r + (c255(tr * k) - r) * amount;
+    const ng = g + (c255(tg * k) - g) * amount;
+    const nb = b + (c255(tb * k) - b) * amount;
+    px[i] = ((255 << 24) | (c255(nb) << 16) | (c255(ng) << 8) | c255(nr)) >>> 0;
   }
+}
+
+/** ¿El material es una planta leñosa (árbol o mata)? Solo se dibuja como tal sobre Tile.Soil (Kind.Soil). */
+const isPlant = (mat: number) => mat === Mat.Arbol || mat === Mat.Matorral;
+
+/**
+ * Material con el que se dibuja una casilla: un árbol o una mata solo existen sobre tierra (Tile.Soil); talados, o
+ * bajo un huerto, una escalera o un hongo, la casilla se dibuja sin material (auditoría fase 4, #1).
+ */
+export function drawnMaterial(kind: Kind, mat: number): number {
+  return isPlant(mat) && kind !== Kind.Soil ? 0 : mat;
 }
 
 /** Copa de un árbol o mata encima de la casilla (silueta propia: se lee aunque el color se parezca al suelo). */
@@ -100,7 +121,8 @@ function paintCanopy(sp: Sprite, mat: number, variant: number, size: number): vo
  * suelo de la superficie con la copa encima; el resto es la casilla de siempre teñida.
  */
 export function paintMaterialTile(kind: Kind, mask: number, variant: number, size: number, pal: TerrainPalette, mat: number): Sprite {
-  if (mat === Mat.Arbol || mat === Mat.Matorral) {
+  mat = drawnMaterial(kind, mat);
+  if (isPlant(mat)) {
     const sp = paintTile(Kind.Grass, 0, variant, size, pal);
     paintCanopy(sp, mat, variant, size);
     return sp;

@@ -182,23 +182,24 @@ export function winterChip(w: WinterOutlook | null | undefined, season: number):
   // Solo cuando importa (poca información a la vez): desde el verano, si la comida no alcanza para el invierno.
   // Si alcanza, la cuenta queda en el almacén.
   if (season === 0 || w.enough) return null;
-  const cover = Math.min(w.coverDays, w.winterDays);
+  const cover = Math.floor(Math.min(w.coverDays, w.winterDays));
   const label = `Invierno: la comida alcanza para ${cover} de ${w.winterDays} días`;
   return { text: `❄${cover}/${w.winterDays}`, warn: !w.enough, label };
 }
 
 /** Filas del almacén: la cuenta del invierno y el crecimiento de la colonia. */
-export function lifeStoreHtml(w: WinterOutlook | null | undefined, g: GrowthInfo | null | undefined, season: number): string {
+export function lifeStoreHtml(w: WinterOutlook | null | undefined, g: GrowthInfo | null | undefined, season: number, coldWinter = true): string {
   let h = "";
   if (w && w.mouths > 0) {
-    const cover = Math.min(w.coverDays, w.winterDays);
+    const cover = Math.floor(Math.min(w.coverDays, w.winterDays));
     const when = season === 3 ? `Quedan ${w.winterDays} días de invierno.` : `Faltan ${w.daysToWinter} días para el invierno.`;
     h += `<h4>Invierno</h4><div class="winter${w.enough ? "" : " warn"}">`;
     h += `<p><b>${w.enough ? "✔ Alcanza" : "⚠ No alcanza"}:</b> la comida cubrirá ${cover} de ${w.winterDays} días de invierno.</p>`;
     h += `<p class="hint">${when} Al llegar habrá unos ${Math.round(w.atWinter)} de comida y hacen falta ${Math.round(w.need)} para ${w.mouths} ${w.mouths === 1 ? "enano" : "enanos"}.`;
-    if (w.farmsNow > 0) h += ` Los huertos dan ${fmt(w.farmsNow)} por día (${fmt(w.farmsWinter)} con la helada).`;
+    // MAPA-04: donde el invierno no hiela (selva, desierto cálido) no se habla de helada.
+    if (w.farmsNow > 0) h += ` Los huertos dan ${fmt(w.farmsNow)} por día${coldWinter && w.farmsWinter !== w.farmsNow ? ` (${fmt(w.farmsWinter)} con la helada)` : ""}.`;
     h += `</p>`;
-    if (!w.enough) h += `<p class="hint">Huertos 🌱 bajo tierra (no se hielan), caza y cocina en una hoguera 🔥.</p>`;
+    if (!w.enough) h += `<p class="hint">${coldWinter ? "Huertos 🌱 bajo tierra (no se hielan)" : "Más huertos 🌱"}, caza y cocina en una hoguera 🔥.</p>`;
     h += `</div>`;
   }
   if (g) {

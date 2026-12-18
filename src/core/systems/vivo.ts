@@ -37,8 +37,9 @@ export function registerLiveState(sim: Sim, p: LiveParts): void {
   liveRegister(sim, "colonos", sim.agents, { skip: ["n0", "n1", "n0Count", "n1Count", "listVersion", "listTier", "listCount"] }, () => {
     ag.listVersion = -1;
   });
-  // Mapa: contadores de cambios (versión, registro circular para el buscador de caminos, huertos).
-  liveRegister(sim, "mapa", sim.map, { skip: ["tiles", "marks", "mats"] });
+  // Mapa: contadores de cambios (versión, registro circular para el buscador de caminos, huertos). La cubierta sale
+  // del lugar y `matsVersion` es solo para la pantalla.
+  liveRegister(sim, "mapa", sim.map, { skip: ["tiles", "marks", "mats", "cover", "matsVersion"] });
   const st = p.st;
   liveRegister(
     sim,

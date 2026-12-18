@@ -18,10 +18,11 @@ import {
   FAUNA_STRIDE, F_ID, F_SPECIES, F_X, F_Y, F_FLAGS, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK,
 } from "../core/protocol";
 import { type Camera } from "./camera";
+import type { VisitorCamp } from "../core/protocol";
 import {
   type TileAtlas, type IconName, type Season, Kind, VARIANTS, ICON_SIZE, UI,
   buildAtlas, buildIconAtlas, DwarfCache, terrainPalette, kindOf, tileMask, variantOf, flatColor, ambient, dwarfLook, toHex,
-  KIND_COUNT, CREATURE_SIZE, CREATURE_KINDS, creatureSprite, createCanvas, putSprite, paintMaterialTile, MATERIAL_TINT, mix,
+  KIND_COUNT, CREATURE_SIZE, CREATURE_KINDS, creatureSprite, createCanvas, putSprite, paintMaterialTile, drawnMaterial, MATERIAL_TINT, mix,
 } from "../art";
 
 /** Radio de luz de una hoguera encendida, en casillas (HEARTH_RADIUS de systems/tuning.ts). */
@@ -31,6 +32,8 @@ const HEARTH_LIGHT = 5;
 export const T = 12;
 /** Por debajo de este tamaño de casilla (px CSS) se dibujan colores planos y puntos. */
 export const FAR_TILE = 10;
+/** Paletas (nivel y estación) cuyo atlas y casillas con material se guardan: ~10 niveles a la vista sin repintar. */
+const PALETTE_CACHE = 12;
 
 export interface Selection {
   x0: number;
@@ -51,6 +54,13 @@ export interface Overlay {
   animal?: number | null;
   /** Herramienta Hoguera activa: se ve el radio de luz de cada hoguera. */
   hearthTool?: boolean;
+  /**
+   * Herramienta Huerto activa en un lugar con huertos secos (LUGAR-01): 1 = la casilla tiene agua a 3 o menos.
+   * Esas casillas se aclaran; el resto se oscurece un poco, para que la franja junto al agua salte a la vista.
+   */
+  farmWater?: Uint8Array | null;
+  /** REV4-11: visitantes acampados en la ladera (se dibujan solo en la superficie). */
+  visitors?: VisitorCamp[] | null;
   /** Sacudida de la cámara en px CSS (src/feel). */
   shakeX?: number;
   shakeY?: number;
@@ -98,11 +108,15 @@ export class Renderer {
   /** Material de cada casilla del nivel visible (MAPA-01) y casillas teñidas por (tipo, máscara, variante, material). */
   private mats: Uint8Array | null = null;
   private matTiles = new Map<number, Uint32Array>();
+  /** Atlas y casillas pintadas por paleta (nivel y estación), de la menos a la más reciente. */
+  private palettes = new Map<string, { atlas: TileAtlas; pix: Uint32Array; w: number; flatOf: number[]; matTiles: Map<number, Uint32Array>; matFlat: Map<number, number> }>();
   private matFlat = new Map<number, number>();
   private prevTiles: Uint8Array | null = null;
   private dirty: Uint8Array | null = null;
   readonly icons = buildIconAtlas();
   readonly dwarves = new DwarfCache();
+  /** REV4-11: enanos de las visitas (aparte: no entran en el retain de los colonos). */
+  private guests = new DwarfCache();
   private hatOf = new Map<number, string>();
   /** Mira a la izquierda: según el último paso de cada colono (por id). */
   private facing = new Map<number, { x: number; left: boolean }>();
@@ -159,22 +173,33 @@ export class Renderer {
   /** Casilla (fraccionaria) → px CSS, con el mismo origen y sacudida que el último cuadro dibujado. */
   toScreen = (tx: number, ty: number): { x: number; y: number } => ({ x: this.ox + tx * this.ts, y: this.oy + ty * this.ts });
 
-  /** Atlas del nivel y la estación (se rehace al cambiar de nivel o de estación: pocos ms). */
+  /**
+   * Atlas del nivel y la estación. Se guardan los últimos PALETTE_CACHE (atlas, colores planos y casillas con
+   * material ya pintadas): volver a un nivel o a una estación ya vista no repinta nada (auditoría fase 4, #7).
+   */
   private ensureAtlas(s: Snapshot): boolean {
     const season = dateOf(s.tick).season as Season;
     const key = `${s.z}|${s.d}|${season}`;
     if (key === this.atlasKey && this.atlas) return false;
     this.atlasKey = key;
-    const atlas = buildAtlas(T, terrainPalette({ z: s.z, maxZ: Math.max(1, s.d - 1), season }));
-    const c = atlas.canvas as HTMLCanvasElement;
-    const data = (c.getContext("2d") as CanvasRenderingContext2D).getImageData(0, 0, c.width, c.height);
-    this.atlas = atlas;
-    this.atlasPix = new Uint32Array(data.data.buffer);
-    this.atlasW = c.width;
-    this.flatOf = [];
-    this.matTiles.clear();
-    this.matFlat.clear();
-    for (let k = 0; k < KIND_COUNT; k++) this.flatOf[k] = packRGB(flatColor(atlas.palette, k as Kind));
+    let e = this.palettes.get(key);
+    if (e) this.palettes.delete(key); // al final: la más reciente
+    else {
+      const atlas = buildAtlas(T, terrainPalette({ z: s.z, maxZ: Math.max(1, s.d - 1), season }));
+      const c = atlas.canvas as HTMLCanvasElement;
+      const data = (c.getContext("2d") as CanvasRenderingContext2D).getImageData(0, 0, c.width, c.height);
+      const flatOf: number[] = [];
+      for (let k = 0; k < KIND_COUNT; k++) flatOf[k] = packRGB(flatColor(atlas.palette, k as Kind));
+      e = { atlas, pix: new Uint32Array(data.data.buffer), w: c.width, flatOf, matTiles: new Map(), matFlat: new Map() };
+      while (this.palettes.size >= PALETTE_CACHE) this.palettes.delete(this.palettes.keys().next().value!);
+    }
+    this.palettes.set(key, e);
+    this.atlas = e.atlas;
+    this.atlasPix = e.pix;
+    this.atlasW = e.w;
+    this.flatOf = e.flatOf;
+    this.matTiles = e.matTiles;
+    this.matFlat = e.matFlat;
     return true;
   }
 
@@ -250,7 +275,8 @@ export class Renderer {
     const mask = tileMask(tileAt, x, y, s.z);
     const v = kind === Kind.Water ? 0 : variantOf(x, y, s.z); // el agua se anima encima
     const dst = this.pix!, stride = s.w * T;
-    const mat = this.mats ? this.mats[y * s.w + x] : 0;
+    // Un árbol o una mata solo se dibujan sobre tierra: talados (o bajo un huerto o una escalera), sin material.
+    const mat = this.mats ? drawnMaterial(kind, this.mats[y * s.w + x]) : 0;
     const tint = mat ? MATERIAL_TINT[mat] : null;
     if (tint) {
       // Casilla con el tono de su material (y copa en árboles y matas), cacheada por tipo, máscara, variante y material.
@@ -479,6 +505,10 @@ export class Renderer {
       }
     }
 
+    // LUGAR-01: con 🌱, dónde un huerto rinde entero (agua a 3 casillas o menos en este nivel).
+    const fw = ov.farmWater;
+    if (fw && fw.length === s.w * s.h) this.drawFarmWater(fw, tx0, ty0, tx1, ty1);
+
     // Orden directa: las casillas marcadas laten para indicar dónde tocar.
     if (ov.orderMode) {
       ctx.globalAlpha = 0.25 + 0.2 * Math.sin(ov.time / 180);
@@ -492,6 +522,7 @@ export class Renderer {
     if (sel) this.drawSelection(sel);
 
     if (this.drawBeasts(tx0, ty0, tx1, ty1, ov, far)) life = true;
+    if (s.z === 0 && ov.visitors?.length && this.drawVisitors(ov.visitors, tx0, ty0, tx1, ty1, ov, far)) life = true;
     this.lifeVisible = life;
     if (far) this.drawDots(tx0, ty0, tx1, ty1);
     else this.drawDwarves(tx0, ty0, tx1, ty1, ov);
@@ -503,6 +534,42 @@ export class Renderer {
       ctx.fillRect(vx, vy, vw, vh);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
+    }
+  }
+
+  /** Tinte de la herramienta Huerto: claro donde hay agua cerca, apagado lejos (sin tocar el agua ni lo sólido). */
+  private drawFarmWater(fw: Uint8Array, tx0: number, ty0: number, tx1: number, ty1: number): void {
+    const { ctx, snap: s } = this;
+    if (!s) return;
+    const ts = this.ts, ox = this.ox, oy = this.oy;
+    const WATER: number = Tile.Water;
+    ctx.fillStyle = "rgba(10, 8, 6, 0.38)";
+    for (let y = ty0; y < ty1; y++)
+      for (let x = tx0; x < tx1; x++) {
+        const i = y * s.w + x;
+        if (!fw[i] && s.tiles[i] !== WATER) ctx.fillRect(ox + x * ts, oy + y * ts, ts, ts);
+      }
+    ctx.fillStyle = "rgba(150, 240, 200, 0.30)";
+    for (let y = ty0; y < ty1; y++)
+      for (let x = tx0; x < tx1; x++) {
+        const i = y * s.w + x;
+        if (fw[i] && s.tiles[i] !== WATER) ctx.fillRect(ox + x * ts, oy + y * ts, ts, ts);
+      }
+    // Borde de la franja: una línea clara donde termina el agua cercana.
+    if (ts >= 8) {
+      ctx.strokeStyle = "rgba(170, 255, 215, 0.85)";
+      ctx.lineWidth = Math.max(1, ts / 12);
+      ctx.beginPath();
+      for (let y = ty0; y < ty1; y++)
+        for (let x = tx0; x < tx1; x++) {
+          if (!fw[y * s.w + x]) continue;
+          const px = ox + x * ts, py = oy + y * ts;
+          if (x > 0 && !fw[y * s.w + x - 1]) (ctx.moveTo(px, py), ctx.lineTo(px, py + ts));
+          if (x < s.w - 1 && !fw[y * s.w + x + 1]) (ctx.moveTo(px + ts, py), ctx.lineTo(px + ts, py + ts));
+          if (y > 0 && !fw[(y - 1) * s.w + x]) (ctx.moveTo(px, py), ctx.lineTo(px + ts, py));
+          if (y < s.h - 1 && !fw[(y + 1) * s.w + x]) (ctx.moveTo(px, py + ts), ctx.lineTo(px + ts, py + ts));
+        }
+      ctx.stroke();
     }
   }
 
@@ -584,6 +651,80 @@ export class Renderer {
       if (icon) {
         const ir = icons.rect(icon);
         ctx.drawImage(icons.canvas, ir.x, ir.y, ir.w, ir.h, px + (ts - iconPx) / 2, dy - iconPx + k1, iconPx, iconPx);
+      }
+    }
+    return any;
+  }
+
+  /**
+   * REV4-11: el campamento de cada visita: una tienda con banderín y sus figuras (enanos de otro clan, con un
+   * banderín sobre la cabeza para no confundirlos con los colonos). En zoom lejano, un triángulo por tienda.
+   */
+  private drawVisitors(list: VisitorCamp[], tx0: number, ty0: number, tx1: number, ty1: number, ov: Overlay, far: boolean): boolean {
+    const { ctx, ts, ox, oy } = this;
+    const inView = (x: number, y: number) => x >= tx0 - 1 && x <= tx1 && y >= ty0 - 1 && y <= ty1;
+    const frame = dwarfFrame(ov.time + 70);
+    let any = false;
+    for (const v of list) {
+      const [tx, ty] = v.tent;
+      const trader = v.kind === "comerciantes";
+      const cloth = trader ? "#c9873a" : "#6f8fb0";
+      if (inView(tx, ty)) {
+        any = true;
+        const px = ox + tx * ts, py = oy + ty * ts;
+        // Tienda: triángulo con borde oscuro, abertura y banderín (forma, no solo color).
+        ctx.fillStyle = "rgba(0,0,0,.4)";
+        ctx.beginPath();
+        ctx.ellipse(px + ts / 2, py + ts * 0.92, ts * 0.55, ts * 0.12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(px + ts * 0.5, py + ts * (far ? 0.05 : 0.12));
+        ctx.lineTo(px + ts * 1.02, py + ts * 0.92);
+        ctx.lineTo(px - ts * 0.02, py + ts * 0.92);
+        ctx.closePath();
+        ctx.fillStyle = cloth;
+        ctx.strokeStyle = "#15100c";
+        ctx.lineWidth = Math.max(1.5, ts / 12);
+        ctx.fill();
+        ctx.stroke();
+        if (!far) {
+          ctx.fillStyle = "#2a1d12";
+          ctx.beginPath();
+          ctx.moveTo(px + ts * 0.5, py + ts * 0.45);
+          ctx.lineTo(px + ts * 0.66, py + ts * 0.92);
+          ctx.lineTo(px + ts * 0.34, py + ts * 0.92);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#fff4c2";
+          ctx.fillRect(px + ts * 0.5, py - ts * 0.08, ts * 0.22, ts * 0.12);
+          ctx.fillStyle = "#15100c";
+          ctx.fillRect(px + ts * 0.47, py - ts * 0.1, Math.max(1, ts * 0.05), ts * 0.26);
+        }
+      }
+      if (far) continue;
+      for (let k = 0; k + 1 < v.people.length; k += 2) {
+        const x = v.people[k], y = v.people[k + 1];
+        if (!inView(x, y)) continue;
+        any = true;
+        const px = ox + x * ts, py = oy + y * ts;
+        ctx.fillStyle = "rgba(0,0,0,.45)";
+        ctx.beginPath();
+        ctx.ellipse(px + ts / 2, py + ts - ts * 0.125, ts * 0.36, ts * 0.12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const sheet = this.guests.get(100000 + v.clan * 16 + k, 1);
+        const r = sheet.rect(Activity.Idle, frame, false);
+        ctx.drawImage(sheet.canvas, r.x, r.y, r.w, r.h, px, py, ts, ts);
+        // Banderín del color de la tienda sobre la cabeza: "es de afuera".
+        ctx.fillStyle = cloth;
+        ctx.strokeStyle = "#15100c";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px + ts * 0.4, py - ts * 0.16);
+        ctx.lineTo(px + ts * 0.66, py - ts * 0.08);
+        ctx.lineTo(px + ts * 0.4, py);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       }
     }
     return any;

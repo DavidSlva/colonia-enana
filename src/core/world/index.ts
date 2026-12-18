@@ -17,8 +17,9 @@
  */
 import type { Sim } from "../sim";
 import { TICKS_PER_DAY, TICKS_PER_SEASON } from "../calendar";
-import { generateWorld, WORLD_W as WORLD_W_DEFAULT, WORLD_H as WORLD_H_DEFAULT, type World, type ClanDef } from "./gen";
-import { cellDistance, evaluateSite, siteAt, suggestSites, type SiteEval, type SiteSuggestion } from "./eval";
+import { generateWorld, WORLD_GEN_VERSION, WORLD_W as WORLD_W_DEFAULT, WORLD_H as WORLD_H_DEFAULT, type World, type ClanDef } from "./gen";
+import { LoadError } from "../save";
+import { VISIT_RANGE, cellDistance, evaluateSite, siteAt, suggestSites, type SiteEval, type SiteSuggestion } from "./eval";
 import type { SiteParams } from "./site";
 import {
   BIOMA_LABEL,
@@ -37,7 +38,7 @@ export { Biome, Geology, DEFAULT_SITE, type SiteParams } from "./site";
 
 export const WORLD_BLOB = "mundo";
 const WORLD_FORMAT = 1;
-export const WORLD_PERIOD = TICKS_PER_DAY;
+const WORLD_PERIOD = TICKS_PER_DAY;
 const WORLD_OFFSET = TICKS_PER_DAY - 613;
 
 /** Recursos que se cambian con los comerciantes. */
@@ -47,8 +48,6 @@ const TRADER = 0;
 const TRAVELER = 1;
 /** Comida que cuesta convidar a los viajeros. */
 const TRAVELER_MEAL = 4;
-/** Hasta cuántos días de camino llegan visitas. */
-const VISIT_RANGE = 12;
 /** Probabilidad (%) de una visita por estación sin invierno. */
 const VISIT_CHANCE = 65;
 
@@ -453,6 +452,10 @@ export function installWorld(sim: Sim, choice?: WorldChoice | null): WorldModule
   if (blob) {
     const d = parseWorldBlob(blob);
     delete sim.restoreBlobs![WORLD_BLOB];
+    // AUD4-06: el mundo no se guarda, se rehace de su semilla. Con otro generador saldría otro mapa con otros clanes
+    // en otras celdas: mejor no cargar (la partida queda en el respaldo) que cambiarle el mundo sin avisar.
+    if (d.g !== WORLD_GEN_VERSION)
+      throw new LoadError("La partida es de un mundo hecho con otra versión del juego y no se puede abrir con esta.", `mundo: generador ${d.g}, este usa el ${WORLD_GEN_VERSION}`);
     const world = worldFor(d.seed, d.w, d.h);
     if (world.clans.length !== d.names.length) throw new Error("mundo: los clanes no coinciden con la semilla");
     // Los nombres de los clanes son los guardados (si el contenido cambió, la partida no los renombra).

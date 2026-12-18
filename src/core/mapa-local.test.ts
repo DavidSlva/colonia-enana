@@ -10,6 +10,7 @@ import { Mat, MATERIAL_DEFS, hardDigTime } from "./materials";
 import { Biome, Geology, DEFAULT_SITE, type SiteParams } from "./world/site";
 import { Sim } from "./sim";
 import { saveSim, loadSim, SAVE_VERSION } from "./save";
+import { saveLegacy } from "./testing/guardado";
 import { stateHash } from "./hash";
 import { registerSystems, systemsState, stoneAgeOf } from "./systems";
 import { climateFor } from "./systems/clima";
@@ -247,7 +248,7 @@ describe("mapa local: la Sim y el guardado", () => {
     const sim = new Sim({ w: 24, h: 24, d: 3, seed: 8, colonists: 3 });
     registerSystems(sim);
     for (let t = 0; t < 100; t++) sim.step();
-    const v3 = toV3(saveSim(sim), sim.map.size);
+    const v3 = saveLegacy(sim, 3);
     const back = loadSim(v3);
     registerSystems(back);
     expect(back.site).toEqual(DEFAULT_SITE);
@@ -280,7 +281,7 @@ describe("mapa local: la Sim y el guardado", () => {
     const fuel = (t: number, mat: number) => {
       sim.map.mats[i] = mat;
       const f0 = stone.fuel;
-      st.digHook!(t, 0, i);
+      st.digHook!(t, 0, i, mat);
       return stone.fuel - f0;
     };
     expect(fuel(Tile.Ore, Mat.Hulla)).toBe(4);
@@ -288,30 +289,9 @@ describe("mapa local: la Sim y el guardado", () => {
     expect(fuel(Tile.Soil, Mat.Turba)).toBe(2);
     expect(fuel(Tile.Soil, Mat.TierraNegra)).toBe(1);
     expect(fuel(Tile.Rock, Mat.Granito)).toBe(0);
+    // AUD4-04: un hongo sobre material de árbol (rebrotó donde hubo uno) da lo de cualquier hongo.
+    expect(fuel(Tile.Fungus, Mat.Arbol)).toBe(1);
+    expect(fuel(Tile.Fungus, Mat.Matorral)).toBe(1);
     expect(MATERIAL_DEFS[Mat.Hulla].ore).toBe(0);
   });
 });
-
-/** Convierte una partida v4 en una v3: sin la capa de materiales ni el bloque "sitio". */
-function toV3(buf: ArrayBuffer, size: number): ArrayBuffer {
-  const HEADER = 4 * 5 + 8 * 2 + 4 + 8 * 3;
-  const src = new Uint8Array(buf);
-  const head = src.subarray(0, HEADER + size * 2);
-  let rest = src.subarray(HEADER + size * 3);
-  // Agentes: u32 count, u32 alive, count × 14 bytes; luego u32 largo del JSON y el JSON.
-  const dv = new DataView(rest.buffer, rest.byteOffset, rest.byteLength);
-  const count = dv.getUint32(0, true);
-  const jOff = 8 + count * 14;
-  const jlen = dv.getUint32(jOff, true);
-  const json = JSON.parse(new TextDecoder().decode(rest.subarray(jOff + 4, jOff + 4 + jlen)));
-  delete json.blobs.sitio;
-  const j2 = new TextEncoder().encode(JSON.stringify(json));
-  const out = new Uint8Array(head.length + jOff + 4 + j2.length);
-  out.set(head, 0);
-  out.set(rest.subarray(0, jOff), head.length);
-  new DataView(out.buffer).setUint32(head.length + jOff, j2.length, true);
-  out.set(j2, head.length + jOff + 4);
-  new DataView(out.buffer).setUint32(4, 3, true);
-  rest = out;
-  return out.buffer;
-}

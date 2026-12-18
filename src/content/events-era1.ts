@@ -245,7 +245,8 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
       { si: [{ m: "comida", op: "<", v: 2, porColono: true }], x: 4 },
       { si: [{ m: "dia", op: "<=", v: 5 }, { m: "comida", op: "<", v: 1, porColono: true }], x: 10 },
     ],
-    condiciones: [{ estacion: ["primavera", "verano", "otoño"] }],
+    // Solo donde la ladera da (REV4-08): no en el verano seco ni en el otoño helado de la tundra.
+    condiciones: [{ estacion: ["primavera", "verano", "otoño"] }, { brota: true }],
     enfriamiento: 6,
     costo: 0,
     titulo: "Setas tras la lluvia",
@@ -261,7 +262,8 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     gravedad: "mala",
     eras: E1,
     peso: 4,
-    condiciones: [{ estacion: ["invierno"] }, { m: "dia", op: ">=", v: 8 }],
+    // Solo donde hiela ese invierno (MAPA-04): en la selva o con invierno suave no hay helada negra.
+    condiciones: [{ estacion: ["invierno"] }, { hiela: true }, { m: "dia", op: ">=", v: 8 }],
     enfriamiento: 10,
     costo: 5,
     titulo: "Helada negra",
@@ -280,7 +282,8 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     gravedad: "buena",
     eras: E1,
     peso: 4,
-    condiciones: [{ estacion: ["otoño"] }],
+    // "Llovió lo justo": no en un lugar de verano seco, ni donde el otoño ya hiela (REV4-08).
+    condiciones: [{ estacion: ["otoño"] }, { seco: false }, { brota: true }],
     enfriamiento: 30,
     costo: 0,
     titulo: "Un otoño generoso",
@@ -385,8 +388,9 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     enfriamiento: 20,
     costo: 16,
     titulo: "¡Crecida!",
-    texto: "El deshielo hinchó el agua bajo la montaña y una pared cedió de golpe. El agua entra a la galería y {a.nombre} está del lado equivocado.",
-    causa: "Se cavó junto al agua y en primavera el deshielo la hace subir.",
+    // REV4-08: sin "deshielo", que no cuadra donde no hiela; la crecida de primavera vale en todo clima.
+    texto: "La crecida de primavera hinchó el agua bajo la montaña y una pared cedió de golpe. El agua entra a la galería y {a.nombre} está del lado equivocado.",
+    causa: "Se cavó junto al agua y en primavera el agua sube.",
     opciones: [
       {
         texto: "Que todos ayuden a sacarle",

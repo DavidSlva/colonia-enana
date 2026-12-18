@@ -1,0 +1,544 @@
+[3s] LUGAR ELEGIDO (cell:11,40):
+Yermo de Veligund
+
+Desierto · Roca sedimentaria · 14 °C
+
+🍄
+○○○
+Comida
+🪨
+○○○
+Piedra
+⛏️
+○○○
+Mineral
+💧
+○○○
+Agua
+❄️
+●●○
+Frío
+⚔️
+○○○
+Peligro
+✓
+Tierra tranquila: casi sin fieras
+⚠
+Casi nada crece ni corre por aquí
+⚠
+Mucha tierra y poca roca a mano
+⚠
+Casi sin vetas
+
+Roca sedimentaria: capas blandas y mucha tierra arriba; poco mineral
+[5s] LLEGADA:
+Llegada a Yermo de Veligund
+
+Es primavera. 7 enanos llegan con poca comida y muchas ganas de cavar.
+Marca roca para excavar (⛏) y planta huertos (🌱) antes de que falte comida.
+[6s] PISTA: Esta es tu colonia. Arrastra con dos dedos para mirar alrededor y pellizca para acercar.
+[8s] velocidad 4x
+[10s] huerto en la superficie 61..62,67: toasts ["🎯 Encargo cumplido: Sembrar hongos"]
+[10s] escalera 66,62: toasts []
+[16s] nivel -1: escalera y sala 64..70,60..65 marcadas: toasts ["🎯 Encargo cumplido: Entrar en la montaña","🎯 Encargo cumplido: Un hueco seco"]
+[47s] PAUSA: ⏸ Huertos secos | HUD D2 · Prim. · A1
+Superficie
+👥 7
+🍄 38
+🪨 13
+✨ 0
+▾
+[48s] PISTA: Las cartas cuentan lo que pasa. Toca «¿Por qué?» para ver la causa.
+[79s] PAUSA: ⏸ Huertos secos | HUD D3 · Prim. · A1
+Superficie
+👥 7
+🍄 42
+🪨 13
+✨ 0
+▾
+[80s] MINUTO 1: HUD D3 · Prim. · A1 Superficie 👥 7 🍄 42 🪨 13 ✨ 0 ▾ | encargos 🍄 Un huerto por boca 28% 🏠 Más espacio 85% 🏠 Nadie a la intemperie 17% | registro: Encargo cumplido: Un hueco seco. / Encargo cumplido: Entrar en la montaña. / Encargo cumplido: Sembrar hongos. | toasts ["📜 Huertos secos","📜 Huertos secos"]
+[91s] PISTA: Un huerto sin agua a 3 casillas rinde poco donde llueve poco. Plántalo junto a una charca o al agua de lo hondo.
+[111s] PAUSA: ⏸ Huertos secos | HUD D4 · Prim. · A1
+Superficie
+👥 7
+🍄 39
+🪨 13
+✨ 0
+▾
+[133s] PISTA: Con ▲ y ▼ cambias de nivel. Lo de abajo se ve como una sombra.
+[143s] PAUSA: ⏸ Huertos secos | HUD D5 · Prim. · A1
+Superficie
+👥 7
+🍄 36
+🪨 13
+✨ 0
+▾
+[145s] MINUTO 2: HUD D5 · Prim. · A1 Superficie 👥 7 🍄 36 🪨 13 ✨ 0 ▾ | encargos 🍄 Un huerto por boca 28% 🏠 Más espacio 85% 🍄 Llenar la despensa 51% | registro: Encargo cumplido: Nadie a la intemperie. / Ruda Vetaoscura y Ivar Vetaoscura se hicieron amigos cavando. / Encargo cumplido: Un hueco seco. | toasts ["📜 Huertos secos","📜 Amistad de pico y pala","🎯 Encargo cumplido: Nadie a la intemperie","📜 Huertos secos"]
+[175s] PISTA: Los encargos son ideas de la colonia, no órdenes. Cúmplelos cuando quieras.
+[176s] PAUSA: ⏸ Huertos secos | HUD D6 · Prim. · A1
+Superficie
+👥 7
+🍄 43
+🪨 13
+✨ 0
+▾
+[207s] PAUSA: ⏸ Huertos secos | HUD D7 · Prim. · A1
+Superficie
+👥 7
+🍄 40
+🪨 13
+✨ 0
+▾
+[209s] MINUTO 3: HUD D7 · Prim. · A1 Superficie 👥 7 🍄 40 🪨 13 ✨ 0 ▾ | encargos 🍄 Un huerto por boca 28% 🏠 Más espacio 85% 🍄 Llenar la despensa 57% | registro: Nació la canción de Hilda Hondo, que se canta al cavar. / Una bandada de paso dio de comer a la colonia. / Encargo cumplido: Nadie a la intemperie. | toasts ["📜 Pájaros de paso","📜 Huertos secos","📜 Un canto para el pico","📜 Huertos secos"]
+[209s] TOQUE EN HUERTO: ["Huerto seco: sin agua a 3 casillas, aquí rinde el 25 %. Junto a una charca rinde entero."]
+[220s] PISTA: En 📋 Trabajo eliges quién hace qué: 1 es lo primero, – es nunca.
+[240s] PAUSA: ⏸ Huertos secos | HUD D8 · Prim. · A1
+Superficie
+👥 7
+🍄 37
+🪨 13
+✨ 0
+▾
+[261s] PISTA: Los relatos que cuentan tus enanos están en ☰ Menú › Tradición. Si solo uno lo sabe, puede perderse.
+[271s] PAUSA: ⏸ Huertos secos | HUD D9 · Prim. · A1
+Superficie
+👥 7
+🍄 34
+🪨 13
+✨ 0
+▾
+[272s] MINUTO 4: HUD D9 · Prim. · A1 Superficie 👥 7 🍄 34 🪨 13 ✨ 0 ▾ | encargos 🏠 Más espacio 85% 🍄 Llenar la despensa 48% ⛏ Un nivel más abajo 0% | registro: Olaf Raíz contó «El mito de Vador» junto al fuego. / Nació la canción de Hilda Hondo, que se canta al cavar. / Una bandada de paso dio de comer a la colonia. | toasts ["📜 Huertos secos","📜 La voz de los viejos","📜 Huertos secos"]
+[273s] ALMACÉN: 🍄
+Comida
+Huertos, recolección y caza
+34
+🪨
+Piedra
+Huertos (5 por casilla), hogueras (3) y herramientas (2)
+13
+✨
+Mineral
+Se guarda para lo que viene
+0
+🪵
+Combustible
+tallos secos de los huertos, tierra y hongos
+23
+🟫
+Cuero
+Cada cuero abriga a un enano en invierno (0 de 7)
+0
+🦴
+Hueso
+Con 1 de piedra hace una herramienta
+0
+🪓
+Herramientas
+0 guardadas, 0 en uso: excavar y cazar rinde más
+0+0
+INVIERNO
+
+⚠ No alcanza: la comida cubrirá 7 de 15 días de invierno.
+
+Faltan 38 días para el invierno. Al llegar habrá unos 35 de comida y hacen falta 75 para 7 enanos. Los huertos dan 4 por día (2 con la helada).
+
+Huertos 🌱 bajo tierra (no se hielan), caza y cocina en una hoguera 🔥.
+
+FAMILIAS
+
+Lugar para 14 (vivos 7)
+
+Hay lugar y comida para que las parejas tengan hijos.
+
+CAZA
+Saltarenas (3)
+Nunca
+Si falta
+Siempre
+
+Toca un animal en el mapa para cazar solo ese.
+
+EL LUGAR
+
+📍 Yermo de Veligund · Clima templado, con invierno helado; sequía en verano
+
+🍄 Se pudre
+Lo crudo guardado se pudre a 1 % por día; lo poco se come antes.
+🌱 Huertos
+2 de 2 sin agua a 3 casillas: rinden 25 %. Junto al agua, enteros.
+EXCAVADO HASTA AHORA
+Piedra
+13 (arenisca 13)
+Tierra
+21 (arena 21)
+[303s] PISTA: Los espíritus son lo que creen tus enanos. En ☰ Menú › Espíritus ves su favor y sus mitos.
+[303s] PAUSA: ⏸ Huertos secos | HUD D10 · Prim. · A1
+Superficie
+👥 7
+🍄 31
+🪨 13
+✨ 0
+▾
+[324s] PAUSA: ⏸ Un mal golpe | HUD D10 · Prim. · A1
+Superficie
+👥 7
+🍄 26
+🪨 13
+✨ 0
+▾
+[335s] MINUTO 5: HUD D10 · Prim. · A1 Superficie 👥 7 🍄 26 🪨 13 ✨ 0 ▾ | encargos 🍄 Un huerto por boca 28% 🍄 Llenar la despensa 37% ⛏ Un nivel más abajo 0% | registro: Encargo cumplido: Un buen pico. / Olaf Raíz contó «El mito de Vador» junto al fuego. / Nació la canción de Hilda Hondo, que se canta al cavar. | toasts ["📜 Huertos secos","🎯 Encargo cumplido: Un buen pico","📜 Un mal golpe"]
+[336s] PENDIENTES: ▲
+Un mal golpe
+›
+▲
+Huertos secos
+›
+▲
+Huertos secos
+›
+▲
+Huertos secos
+›
+▲
+Huertos secos
+›
+✦
+La voz de los viejos
+›
+[346s] PISTA: Toca la velocidad para acelerar. ⏩ avanza hasta que pase algo.
+[346s] PAUSA: ⏸ Huertos secos | HUD D11 · Prim. · A1
+Superficie
+👥 7
+🍄 28
+🪨 13
+✨ 0
+▾
+[377s] PAUSA: ⏸ Huertos secos | HUD D12 · Prim. · A1
+Superficie
+👥 7
+🍄 25
+🪨 13
+✨ 0
+▾
+[388s] PISTA: Arriba ves lo que pide tu atención, de lo más urgente a lo menos.
+[399s] PAUSA: ⏸ Queda poca comida | HUD D12 · Prim. · A1
+Superficie
+👥 7
+🍄 20
+🪨 13
+✨ 0
+▾
+[399s] MINUTO 6: HUD D12 · Prim. · A1 Superficie 👥 7 🍄 20 🪨 13 ✨ 0 ▾ | encargos 🍄 Un huerto por boca 28% 🍄 Llenar la despensa 28% ⛏ Un nivel más abajo 0% | registro: Encargo cumplido: Un buen pico. / Olaf Raíz contó «El mito de Vador» junto al fuego. / Nació la canción de Hilda Hondo, que se canta al cavar. | toasts ["📜 Huertos secos","📜 Huertos secos"]
+[419s] PAUSA: ⏸ Huertos secos | HUD D13 · Prim. · A1
+Superficie
+👥 7
+🍄 22
+🪨 13
+✨ 0
+▾
+[430s] PISTA: Los heridos sanan descansando. Bájales las prioridades mientras tanto.
+[451s] PAUSA: ⏸ Huertos secos | HUD D14 · Prim. · A1
+Superficie
+👥 7
+🍄 19
+🪨 13
+✨ 0
+▾
+[462s] MINUTO 7: HUD D14 · Prim. · A1 Superficie 👥 7 🍄 19 🪨 13 ✨ 0 ▾ | encargos 🍄 Un huerto por boca 28% 🍄 Llenar la despensa 27% ⛏ Un nivel más abajo 0% | registro: Hilda Hondo descansa con la mano vendada en musgo. / Sin respuesta a «Un mal golpe»: se eligió «Que descanse dos días». / Hilda Hondo y Tórvalo Piedrafría se hicieron amigos cavando. | toasts ["📜 Amistad de pico y pala","📜 Huertos secos","📜 Huertos secos"]
+[472s] PISTA: La comida 🍄 baja. Más huertos, y que alguien tenga Agricultura en prioridad 1.
+[482s] PAUSA: ⏸ Huertos secos | HUD D15 · Prim. · A1
+Superficie
+👥 7
+🍄 16
+🪨 13
+✨ 0
+▾
+[493s] PAUSA: ⏸ Grietas en el sueño | HUD D15 · Prim. · A1
+Superficie
+👥 7
+🍄 16
+🪨 13
+✨ 0
+▾
+[515s] PISTA: Toca un animal para cazarlo. Con «Si falta comida» los cazan solos cuando haga falta.
+[525s] PAUSA: ⏸ Huertos secos | HUD D1 · Ver. · A1
+Superficie
+👥 7
+🍄 13❄7.6/15
+🪨 13
+✨ 0
+▾
+[526s] MINUTO 8: HUD D1 · Ver. · A1 Superficie 👥 7 🍄 13❄7.6/15 🪨 13 ✨ 0 ▾ | encargos 🍄 Un huerto por boca 28% 🏠 Más espacio 85% | registro: «El mito de Maumeis» ya es una enseñanza del clan. / Llegó el verano seco: la ladera no da nada hasta que vuelvan las lluvias. / Tórvalo Piedrafría contó «El mito de Vador» junto al fuego. | toasts ["👶 Crecimiento frenado: Con tan poca comida guardada, ninguna pareja busca tener hijos.","📜 La voz de los viejos","📜 Huertos secos","📜 Grietas en el sueño","📜 Huertos secos"]
+[556s] PISTA: ❄ junto a la comida: cuántos días del invierno cubre lo guardado. Toca la barra para ver la cuenta.
+[557s] PAUSA: ⏸ Huertos secos | HUD D2 · Ver. · A1
+Superficie
+👥 7
+🍄 6❄7.6/15
+🪨 13
+✨ 0
+▾
+[558s] PAUSA: ⏸ Poco para tantos | HUD D2 · Ver. · A1
+Superficie
+👥 7
+🍄 6❄7.6/15
+🪨 13
+✨ 0
+▾
+[578s] PAUSA: ⏸ Casi sin comida | HUD D2 · Ver. · A1
+Superficie
+👥 7
+🍄 0❄7.6/15
+🪨 13
+✨ 0
+▾
+[589s] PAUSA: ⏸ Huertos secos | HUD D3 · Ver. · A1
+Superficie
+👥 7
+🍄 0❄7.6/15
+🪨 13
+✨ 0
+▾
+[590s] MINUTO 9: HUD D3 · Ver. · A1 Superficie 👥 7 🍄 0❄7.6/15 🪨 13 ✨ 0 ▾ | encargos 🏠 Más espacio 85% 🍄 Llenar la despensa 0% | registro: Ivar Vetaoscura durmió arriba y volvió al trabajo con otra cara. / Sin respuesta a «Grietas en el sueño»: se eligió «Dejarle dormir en la superficie». / Un rayo partió un árbol de la ladera en verano. | toasts ["📜 Huertos secos","📜 Poco para tantos","📜 Un rayo sin lluvia","📜 Huertos secos"]
+[600s] PISTA: Cambió la estación. Mira el resumen en la crónica: Menú → Crónica.
+[620s] PAUSA: ⏸ Huertos secos | HUD D4 · Ver. · A1
+Superficie
+👥 7
+🍄 0❄7.8/15
+🪨 13
+✨ 0
+▾
+[641s] PISTA: Pausa cuando quieras: puedes dar órdenes con el tiempo detenido.
+[651s] PAUSA: ⏸ Hilda Hondo murió de hambre | HUD D4 · Ver. · A1
+Superficie
+👥 6
+🍄 0❄8/15
+🪨 13
+✨ 0
+▾
+[652s] MINUTO 10: HUD D4 · Ver. · A1 Superficie 👥 6 🍄 0❄8.5/15 🪨 13 ✨ 0 ▾ | encargos 🍄 Un huerto por boca 33% 🍄 Llenar la despensa 0% ⛏ Un nivel más abajo 0% | registro: Olaf Raíz llora a alguien de su sangre, Hilda Hondo. / Encargo cumplido: Más espacio. / Hilda Hondo murió de hambre. | toasts ["📜 Huertos secos","📜 Murió Hilda Hondo","🎯 Encargo cumplido: Más espacio"]
+[662s] PAUSA: ⏸ Huertos secos | HUD D5 · Ver. · A1
+Superficie
+👥 6
+🍄 0❄8.5/15
+🪨 13
+✨ 0
+▾
+[673s] PAUSA: ⏸ El consejo del fuego | HUD D5 · Ver. · A1
+Superficie
+👥 6
+🍄 0❄8.5/15
+🪨 13
+✨ 0
+▾
+[684s] PISTA: Una muerte golpea a toda la colonia. Cuida a quienes eran cercanos.
+[694s] PAUSA: ⏸ Tórvalo Piedrafría murió de hambre | HUD D5 · Ver. · A1
+Superficie
+👥 3
+🍄 0❄8.5/15
+🪨 13
+✨ 0
+▾
+[705s] PAUSA: ⏸ Huertos secos | HUD D6 · Ver. · A1
+Superficie
+👥 3
+🍄 0
+🪨 13
+✨ 0
+▾
+[716s] MINUTO 11: HUD D6 · Ver. · A1 Superficie 👥 3 🍄 0 🪨 13 ✨ 0 ▾ | encargos 🍄 Un huerto por boca 66% 🍄 Llenar la despensa 0% ⛏ Un nivel más abajo 0% | registro: Ya nadie recuerda «La muerte de Hilda Hondo». / Olaf Raíz enterró a Tórvalo Piedrafría. / Mirta Piedrafría enterró a Erza Cobrizo. | toasts ["📜 Huertos secos","📜 El consejo del fuego","📜 Murió Erza Cobrizo","📜 Huertos secos"]
+[726s] PISTA: Alguien entró en crisis y no obedece. Se le pasa con el tiempo y buenos motivos.
+[726s] PAUSA: ⏸ Rabieta: Olaf Raíz | HUD D6 · Ver. · A1
+Superficie
+👥 3
+🍄 0
+🪨 13
+✨ 0
+▾
+[737s] PAUSA: ⏸ Melancolía: Ruda Vetaoscura | HUD D6 · Ver. · A1
+Superficie
+👥 3
+🍄 0
+🪨 13
+✨ 0
+▾
+[748s] PAUSA: ⏸ Melancolía: Mirta Piedrafría | HUD D6 · Ver. · A1
+Superficie
+👥 3
+🍄 0
+🪨 13
+✨ 0
+▾
+[759s] PAUSA: ⏸ Huertos secos | HUD D7 · Ver. · A1
+Superficie
+👥 3
+🍄 0
+🪨 13
+✨ 0
+▾
+[770s] PISTA: El ánimo cae. Revisa los motivos en 👥 Colonos: hambre, cansancio, peleas.
+[770s] PAUSA: ⏸ Mirta Piedrafría murió de hambre | HUD D7 · Ver. · A1
+Superficie
+👥 2
+🍄 0
+🪨 13
+✨ 0
+▾
+[772s] PAUSA: ⏸ Ruda Vetaoscura murió de hambre | HUD D7 · Ver. · A1
+Superficie
+👥 1
+🍄 0
+🪨 13
+✨ 0
+▾
+[772s] DIALOGO dlg-chapter: Día 7 de verano, año 1
+
+Fin de un capítulo
+
+No queda nadie en la colonia. La montaña guarda lo que excavaron.
+
+POR QUÉ
+3 murieron de hambre
+CRÓNICA
+Olaf Raíz murió de hambre.
+Ruda Vetaoscura murió de hambre.
+Ruda Vetaoscura llora a alguien de su sangre, Mirta Piedrafría.
+Encargo cumplido: Un huerto por boca.
+Otra colonia en esta montaña
+Otra montaña
+[773s] PAUSA: ⏸ Fin de un capítulo | HUD D7 · Ver. · A1
+Superficie
+👥 0
+🍄 0
+🪨 13
+✨ 0
+▾
+[783s] MINUTO 12: HUD D7 · Ver. · A1 Superficie 👥 0 🍄 0 🪨 13 ✨ 0 ▾ | encargos 🙂 Levantar los ánimos 33% ⛏ Un nivel más abajo 0% | registro: La colonia mira hacia abajo. / Sin respuesta a «El consejo del fuego»: se eligió «Cavar más hondo». / Ya nadie recuerda «El mito de Vador». | toasts ["📜 Rabieta: Olaf Raíz","📜 Melancolía: Ruda Vetaoscura","📜 Melancolía: Mirta Piedrafría","📜 Huertos secos","📜 Murió Mirta Piedrafría","🎯 Encargo cumplido: Un huerto por boca","📜 Murió Ruda Vetaoscura","📜 Fin de un capítulo","🎯 Encargo cumplido: Llenar la despensa"]
+[784s] ALMACÉN: 🍄
+Comida
+Huertos, recolección y caza
+0
+🪨
+Piedra
+Huertos (5 por casilla), hogueras (3) y herramientas (2)
+13
+✨
+Mineral
+Se guarda para lo que viene
+0
+🪵
+Combustible
+tallos secos de los huertos, tierra y hongos
+23
+🟫
+Cuero
+Cada cuero abriga a un enano en invierno
+0
+🦴
+Hueso
+Con 1 de piedra hace una herramienta
+0
+🪓
+Herramientas
+0 guardadas, 0 en uso: excavar y cazar rinde más
+0+0
+FAMILIAS
+
+Lugar para 14 (vivos 0)
+
+⚠ Crecimiento frenado: Con tan poca comida guardada, ninguna pareja busca tener hijos.
+
+CAZA
+Saltarenas (3)
+Nunca
+Si falta
+Siempre
+
+Toca un animal en el mapa para cazar solo ese.
+
+EL LUGAR
+
+📍 Yermo de Veligund · Clima templado, con invierno helado; sequía en verano
+
+🍄 Se pudre
+Lo crudo guardado se pudre a 1,5 % por día; lo poco se come antes.
+🌱 Huertos
+2 de 2 sin agua a 3 casillas: rinden 25 %. Junto al agua, enteros.
+EXCAVADO HASTA AHORA
+Piedra
+13 (arenisca 13)
+Tierra
+21 (arena 21)
+[786s] MENÚ → MUNDO: TU COLONIA
+Yermo de Veligund
+
+Desierto · Roca sedimentaria · 14 °C
+
+VISITAS
+
+Nadie acampa en la ladera ahora. Las visitas llegan en primavera, verano y otoño.
+
+CLANES VECINOS
+
+🏠 en paz · 🏰 belicoso · ♥ amigos · + cordial · ≈ indiferente · − recelosa · ✕ hostil
+
+🏠
+Clan Peñarroja
+≈ Indiferente · a 9 días
+›
+🏠
+Clan Ocrelarga
+≈ Indiferente · a 11 días
+›
+🏠
+Clan Arcilladura
+≈ Indiferente · a 14 días
+›
+🏠
+Clan Escoriaviva
++ Cordial · a 15 días
+›
+🏠
+Clan Pizarravieja
+≈ Indiferente · a 18 días
+›
+🏰
+Clan Gredadura
+− Recelosa · a 20 días
+›
+🏠
+Clan Turbaparda
+≈ Indiferente · a 21 días
+›
+🏰
+Clan Cenizarroja
+− Recelosa · a 21 días
+›
+🏠
+Clan Turbaalta
+≈ Indiferente · a 22 días
+›
+🏠
+Clan Fraguanegra
+≈ Indiferente · a 22 días
+›
+[787s] FICHA CLAN: ‹ Todos los clanes
+🏠 CLAN
+Clan Peñarroja
+Relación
+≈
+Indiferente (+8)
+Población
+133: 39 niños, 81 adultos, 13 ancianos
+Camino
+a 9 días de la colonia
+Tierra
+Bosque · Bosque de Galenir
+SU CULTURA
+Ama lo que crece
+Cree que trabajar es para tontos
+
+🗿 Veneran a Grabrik, la Espalda del Mundo.
+[787s] CARTAS EN LA PILA (15): {"Fin de un capítulo":1,"Murió Olaf Raíz":1,"Murió Ruda Vetaoscura":1,"Murió Mirta Piedrafría":1,"Murió Erza Cobrizo":1,"Murió Ivar Vetaoscura":1,"Murió Tórvalo Piedrafría":1,"Murió Hilda Hondo":1,"Huertos secos":4,"Melancolía: Mirta Piedrafría":1,"Melancolía: Ruda Vetaoscura":1,"Rabieta: Olaf Raíz":1}
+CARTAS VISTAS ABIERTAS: []
+PAUSAS: ["47s ⏸ Huertos secos","79s ⏸ Huertos secos","111s ⏸ Huertos secos","143s ⏸ Huertos secos","176s ⏸ Huertos secos","207s ⏸ Huertos secos","240s ⏸ Huertos secos","271s ⏸ Huertos secos","303s ⏸ Huertos secos","324s ⏸ Un mal golpe","346s ⏸ Huertos secos","377s ⏸ Huertos secos","399s ⏸ Queda poca comida","419s ⏸ Huertos secos","451s ⏸ Huertos secos","482s ⏸ Huertos secos","493s ⏸ Grietas en el sueño","525s ⏸ Huertos secos","557s ⏸ Huertos secos","558s ⏸ Poco para tantos","578s ⏸ Casi sin comida","589s ⏸ Huertos secos","620s ⏸ Huertos secos","651s ⏸ Hilda Hondo murió de hambre","662s ⏸ Huertos secos","673s ⏸ El consejo del fuego","694s ⏸ Tórvalo Piedrafría murió de hambre","705s ⏸ Huertos secos","726s ⏸ Rabieta: Olaf Raíz","737s ⏸ Melancolía: Ruda Vetaoscura","748s ⏸ Melancolía: Mirta Piedrafría","759s ⏸ Huertos secos","770s ⏸ Mirta Piedrafría murió de hambre","772s ⏸ Ruda Vetaoscura murió de hambre","773s ⏸ Fin de un capítulo"]
+ERRORES: []

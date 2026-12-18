@@ -5,7 +5,8 @@
  *  - Se pudre: cada día se pierde `Climate.spoilPermille[estación]` milésimas de la comida CRUDA guardada (lo
  *    cocinado al fuego aguanta), redondeado hacia abajo: lo poco se come antes de pudrirse y lo mucho no crece sin
  *    fin. Más con calor y humedad; casi nada en las estaciones en que hiela (la helada conserva).
- *  - Huertos secos (farms.ts): bajo tierra y sin agua a FARM_WATER_RADIUS casillas, rinden según la roca del lugar.
+ *  - Huertos secos (farms.ts): sin agua a FARM_WATER_RADIUS casillas en su nivel (arriba o bajo tierra), rinden según
+ *    la humedad del lugar.
  *
  * Sin estado propio: la pérdida sale de lo guardado y de la fecha; los avisos de una sola vez usan las marcas del
  * motor de eventos (se guardan con él).
@@ -18,6 +19,7 @@ export { pctOfPermille };
 import { stoneAgeOf } from "./stoneage";
 import { eventsOf } from "../events";
 import { FARM_WATER_RADIUS } from "./tuning";
+import { worldOf } from "../world";
 
 /** Lo que se pudre hoy: milésimas por día de la estación, comida cruda guardada y cuánto se pierde. */
 export interface Spoilage {
@@ -55,25 +57,26 @@ export function runPlace(sim: Sim, st: SystemsState): void {
       sim.say(`Llegó ${SEASONS[d.season]}: la comida cruda guardada se pudre más rápido (${pctOfPermille(sp.permille)} por día).`);
   }
   if (flags && sp.loss >= SPOIL_CARD_FROM && !flags.has(FLAG_SPOIL)) {
-    flags.set(FLAG_SPOIL, sim.tick);
+    flags.set(FLAG_SPOIL, -1); // -1: para siempre (con el tick de hoy, el director la borraba y la carta volvía)
     sim.addCard({
       title: "La comida se echa a perder",
       text:
         `Hoy se pudrieron ${sp.loss} de comida. Aquí lo crudo guardado se pierde a ${pctOfPermille(sp.permille)} por día en ${SEASONS[d.season]}` +
         `${clim.cold.some(Boolean) ? `; con la helada, solo ${pctOfPermille(SPOIL_FROZEN)}` : ""}. Lo cocinado al fuego no se pudre. ` +
-        `Lo que sobra rinde más en bocas nuevas o en tratos con los comerciantes que guardado.`,
+        // Comerciantes solo si hay mundo (AUD4-10): sin él (partidas v3) no llega ninguna visita.
+        `Lo que sobra rinde más en bocas nuevas${worldOf(sim) ? " o en tratos con los comerciantes" : ""} que guardado.`,
       options: [],
       gravity: "neutra",
       cause: `Con ${sp.raw} de comida cruda guardada, el ${pctOfPermille(sp.permille)} se pierde cada día: ${spoilCause(sim)}.`,
     });
   }
   if (flags && st.farmsDry > 0 && !flags.has(FLAG_DRY)) {
-    flags.set(FLAG_DRY, sim.tick);
+    flags.set(FLAG_DRY, -1);
     const n = st.farmsDry;
     sim.addCard({
       title: "Huertos secos",
       text:
-        `${n === 1 ? "Un huerto" : `${n} huertos`} bajo tierra no ${n === 1 ? "tiene" : "tienen"} agua a ${FARM_WATER_RADIUS} casillas. ` +
+        `${n === 1 ? "Un huerto" : `${n} huertos`} no ${n === 1 ? "tiene" : "tienen"} agua a ${FARM_WATER_RADIUS} casillas. ` +
         `Aquí la roca es ${clim.dryFarmPct <= 25 ? "seca" : "poco húmeda"}: un huerto seco da ${clim.dryFarmPct === 25 ? "la cuarta parte" : "la mitad"}. ` +
         `Junto a una charca o al agua de lo hondo, rinde entero.`,
       options: [],
@@ -84,7 +87,7 @@ export function runPlace(sim: Sim, st: SystemsState): void {
 }
 
 /** Por qué se pudre tanto aquí, en pocas palabras. */
-export function spoilCause(sim: Sim): string {
+function spoilCause(sim: Sim): string {
   const s = sim.site;
   if (!s) return "el clima templado";
   const hot = s.temperature >= 22 ? "el calor" : s.temperature >= 16 ? "el clima templado cálido" : s.temperature <= 0 ? "el frío, que ayuda" : "el clima templado";

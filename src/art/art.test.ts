@@ -6,7 +6,8 @@ import {
   iconSprite, ICON_NAMES, kindOf, paintTile, terrainPalette, tileMask, creatureSprite, CREATURE_KINDS,
 } from "./index";
 import { SPECIES } from "../core/systems/fauna";
-import { MATERIAL_TINT, paintMaterialTile } from "./index";
+import { MATERIAL_TINT, paintMaterialTile, tintSprite } from "./index";
+import { pack, unpack, mix, scale } from "./color";
 import { Mat, NUM_MATERIALS } from "../core/materials";
 
 describe("arte procedural", () => {
@@ -84,6 +85,30 @@ describe("arte procedural", () => {
     expect(paintMaterialTile(Kind.Rock, N, 1, 12, pal, Mat.None).px).toEqual(plain);
     const grass = paintTile(Kind.Grass, 0, 1, 12, terrainPalette()).px;
     expect(paintMaterialTile(Kind.Soil, 0, 1, 12, terrainPalette(), Mat.Arbol).px).not.toEqual(grass);
+  });
+
+  it("un árbol talado (o un huerto o una escalera donde hubo uno) no se dibuja como árbol (auditoría fase 4, #1)", () => {
+    const pal = terrainPalette();
+    for (const k of [Kind.Grass, Kind.Farm, Kind.Stair, Kind.Fungus])
+      for (const m of [Mat.Arbol, Mat.Matorral]) expect(paintMaterialTile(k, 0, 1, 12, pal, m).px, `${k} ${m}`).toEqual(paintTile(k, 0, 1, 12, pal).px);
+  });
+
+  it("tintSprite sin arreglos da lo mismo que la cuenta con colores (auditoría fase 4, #7)", () => {
+    const pal = terrainPalette({ z: 3, maxZ: 9 });
+    for (const m of [Mat.Granito, Mat.Arenisca, Mat.Cobre, Mat.Nieve]) {
+      const sp = paintTile(Kind.Rock, N, 2, 12, pal);
+      const ref = sp.px.slice();
+      const tint = MATERIAL_TINT[m]!;
+      for (let i = 0; i < ref.length; i++) {
+        const p = ref[i];
+        if (!(p >>> 24)) continue;
+        const [r, g, b] = unpack(p);
+        const lum = (r * 0.3 + g * 0.59 + b * 0.11) / 160;
+        ref[i] = pack(mix([r, g, b], scale(tint, Math.max(0.35, Math.min(1.6, lum))), 0.55));
+      }
+      tintSprite(sp, tint, 0.55);
+      expect(sp.px).toEqual(ref);
+    }
   });
 
   it("los tokens de interfaz cumplen el contraste mínimo", () => {

@@ -19,7 +19,7 @@ import { Tile } from "../map";
 import { TICKS_PER_DAY, DAYS_PER_SEASON, TICKS_PER_SEASON, TICKS_PER_YEAR, dateOf } from "../calendar";
 import { farmFoodPerDay } from "./farms";
 import { forageTargetDays, wildRegrow } from "./forage";
-import { WINTER_WARN_SUMMER_DAY, WINTER_WARN_AUTUMN_DAY, WINTER_WARN_COVER_PCT, HEARTH_COST } from "./tuning";
+import { WINTER_WARN_SUMMER_DAY, WINTER_WARN_AUTUMN_DAY, WINTER_WARN_COVER_PCT, HEARTH_COST, DROUGHT_WARN_SPRING_DAY } from "./tuning";
 import { stoneAgeOf } from "./stoneage";
 import { climateOf } from "./clima";
 import { runPlace } from "./lugar";
@@ -122,6 +122,49 @@ function cookAdvice(sim: Sim, st: SystemsState): string {
   return hunt;
 }
 
+/**
+ * Cuenta de la sequía (REV4-03), el día DROUGHT_WARN_SPRING_DAY de la primavera donde el verano es seco: con lo
+ * guardado y los huertos de hoy, cuántos días alcanza la comida si la ladera deja de dar al llegar el verano. Si no
+ * pasa el verano entero, carta "Se acerca la sequía" (amenaza: pausa) con la cuenta y qué hacer; si alcanza, una
+ * línea en el registro. Como la del invierno: honesta y simple (cada enano come 1 por día; se ignoran caza y cocina).
+ */
+function droughtWarning(sim: Sim, st: SystemsState): void {
+  const clim = climateOf(sim);
+  const mouths = sim.agents.alive;
+  const food = Math.max(0, Math.floor(sim.stock.food));
+  const inYear = sim.tick % TICKS_PER_YEAR;
+  const toSummer = Math.max(0, Math.ceil((TICKS_PER_SEASON - inYear) / TICKS_PER_DAY));
+  const farmsSpring = farmFoodPerDay(st, 0, TICKS_PER_DAY, clim);
+  const farmsSummer = farmFoodPerDay(st, 1, TICKS_PER_DAY, clim);
+  // Días que dura la comida: hasta el verano (con los huertos de la primavera) y después con los del verano seco.
+  let left = food;
+  let lasts = 0;
+  const horizon = toSummer + DAYS_PER_SEASON;
+  while (lasts < horizon) {
+    left += (lasts < toSummer ? farmsSpring : farmsSummer) - mouths;
+    if (left < 0) break;
+    lasts++;
+  }
+  const through = lasts >= horizon;
+  if (through) {
+    sim.say(`Se acerca el verano seco: en ${days(toSummer)} la ladera dejará de dar. La comida guardada y los huertos alcanzan para pasarlo.`);
+    return;
+  }
+  const when = lasts < toSummer ? `ni siquiera llega al verano: alcanza para ${days(lasts)}` : `alcanza para ${days(lasts)}: ${days(lasts - toSummer)} del verano, de 15`;
+  const farmTxt = farmsSpring > 0 ? ` y los huertos dan ${Math.round(farmsSpring * 10) / 10} por día (${Math.round(farmsSummer * 10) / 10} en el verano)` : "";
+  sim.addCard({
+    title: "Se acerca la sequía",
+    text:
+      `Faltan ${days(toSummer)} para el verano seco: la ladera no dará nada y los huertos de arriba, la mitad. ` +
+      `Hoy hay ${food} de comida para ${mouths} enanos${farmTxt}. Al ritmo de ahora, la comida ${when}. ` +
+      `Qué hacer: plantar huertos 🌱 bajo tierra${clim.dryFarmPct < 100 ? `, junto al agua (rinden entero; lejos, el ${clim.dryFarmPct} %)` : ""}${cookAdvice(sim, st)}.`,
+    options: [],
+    gravity: lasts < toSummer + 5 ? "amenaza" : "mala",
+    cause: `Llueve poco aquí (lluvia ${sim.site.rainfall} de 100): en verano la ladera se seca. Comida para ${days(lasts)} con ${mouths} enanos.`,
+  });
+  sim.say(`Se acerca la sequía: la comida alcanzará para ${days(lasts)}. Un huerto 🌱 junto al agua puede salvar a la colonia.`);
+}
+
 /** Origen de las cartas de pronóstico del invierno: se reemplazan entre sí y se quitan al llegar el invierno. */
 export const FORECAST_SOURCE = "pronostico_invierno";
 function dropForecast(sim: Sim): void {
@@ -129,6 +172,14 @@ function dropForecast(sim: Sim): void {
 }
 
 const days = (n: number) => (n === 1 ? "1 día" : `${n} días`);
+
+/** Qué pasa en el invierno de este lugar, según su clima (REV4-08: la tundra no da nada arriba; la selva no hiela). */
+function winterLine(clim: ReturnType<typeof climateOf>): string {
+  const wild = clim.forageYield[3] > 0 ? "la ladera da poco" : "no hay hongos silvestres";
+  const fe = clim.farmSurfaceEvery[3];
+  const farms = fe === 0 ? "los huertos de la superficie no dan nada" : fe === 1 ? "los huertos de la superficie siguen dando" : fe === 2 ? "los huertos de la superficie dan la mitad" : `los huertos de la superficie dan 1 de cada ${fe} veces`;
+  return `En invierno ${wild} y ${farms}.`;
+}
 
 export function runSeasons(sim: Sim, st: SystemsState): void {
   wildRegrow(sim);
@@ -140,6 +191,7 @@ export function runSeasons(sim: Sim, st: SystemsState): void {
   // Fase 4: el clima del lugar avisa lo suyo (otoño helado en la tundra, sequía en el desierto).
   if (d.season === 2 && d.day === 1 && clim.cold[2]) sim.say("Llegó el otoño y aquí ya hiela: la ladera no da más hasta la primavera.");
   if (d.season === 1 && d.day === 1 && clim.forageYield[1] <= 0) sim.say("Llegó el verano seco: la ladera no da nada hasta que vuelvan las lluvias.");
+  if (d.season === 0 && d.day === DROUGHT_WARN_SPRING_DAY && clim.drought) droughtWarning(sim, st);
   const summer = d.season === 1 && d.day === WINTER_WARN_SUMMER_DAY;
   const autumn = d.season === 2 && d.day === WINTER_WARN_AUTUMN_DAY;
   const winter = d.season === 3 && d.day === 1;
@@ -157,9 +209,9 @@ export function runSeasons(sim: Sim, st: SystemsState): void {
   const short = Math.max(1, Math.ceil(o.need - o.atWinter));
   const farmTxt = o.farmsNow > 0 ? `, y los huertos dan ${Math.round(o.farmsNow)} por día (${Math.round(o.farmsWinter)} en invierno)` : "";
   const text =
-    `Faltan ${days(o.daysToWinter)} para el invierno. En invierno no hay hongos silvestres y los huertos de la superficie dan la mitad. ` +
+    `Faltan ${days(o.daysToWinter)} para el invierno. ${winterLine(clim)} ` +
     `Hoy hay ${o.food} de comida para ${o.mouths} enanos${farmTxt}. Al ritmo de ahora, la comida alcanzará para ${days(cover)} de los 15 del invierno: faltan unos ${short}. ` +
-    `Qué hacer: plantar un huerto 🌱 (bajo tierra no se hiela${clim.dryFarmPct < 100 ? "; junto al agua rinde entero" : ""})${cookAdvice(sim, st)}.`;
+    `Qué hacer: plantar un huerto 🌱 (${clim.cold[3] ? "bajo tierra no se hiela" : "bajo tierra rinde igual todo el año"}${clim.dryFarmPct < 100 ? "; junto al agua rinde entero" : ""})${cookAdvice(sim, st)}.`;
   dropForecast(sim); // la cuenta nueva reemplaza a la vieja: nunca dos pronósticos con números distintos
   sim.addCard({
     source: FORECAST_SOURCE,

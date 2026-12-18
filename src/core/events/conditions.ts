@@ -9,6 +9,7 @@ import { SEASONS, TICKS_PER_DAY, dateOf } from "../calendar";
 import type { Rng } from "../rng";
 import type { Actor, Condicion, FiltroActor, ModPeso, Op, Rol } from "../../content/types";
 import type { EventsCtx } from "./ctx";
+import { climateOf } from "../systems/clima";
 
 export const ROLE_INDEX: Readonly<Record<Rol, number>> = { a: 0, b: 1, c: 2 };
 const FACET_INDEX = new Map(FACETS.map((f, i) => [f.id, i]));
@@ -44,6 +45,9 @@ export function target(ctx: EventsCtx, v: number, porColono?: boolean): number {
 export function cumple(c: Condicion, ctx: EventsCtx): boolean {
   if ("m" in c) return compare(ctx.metrics.get(c.m), c.op, target(ctx, c.v, c.porColono));
   if ("estacion" in c) return (c.estacion as readonly string[]).includes(SEASONS[dateOf(ctx.tick).season]);
+  if ("hiela" in c) return (climateOf(ctx.sim).cold[dateOf(ctx.tick).season] ?? false) === c.hiela;
+  if ("brota" in c) return (climateOf(ctx.sim).forageYield[dateOf(ctx.tick).season] ?? 0) > 0 === c.brota;
+  if ("seco" in c) return climateOf(ctx.sim).drought === c.seco;
   if ("bandera" in c) return ctx.flag(c.bandera) === c.es;
   if ("ocurrio" in c) return occurred(ctx, c.ocurrio, c.dias);
   if ("noOcurrio" in c) return !occurred(ctx, c.noOcurrio, c.dias);

@@ -37,6 +37,8 @@ import { Flight, FLIGHT_PERIOD } from "./flight";
 import { Forager } from "./forage";
 import { runSeasons, winterOutlook, winterShortNow, SEASONS_PERIOD, type WinterOutlook } from "./seasons";
 import { ReachWatch, REACH_CHECK_PERIOD } from "./reach";
+import { checkCaverns } from "./cavernas";
+import { TICKS_PER_DAY } from "../calendar";
 import { installStoneAge, stoneAgeOf, StoneAge, STONE_BLOB } from "./stoneage";
 import { installCrew } from "./n1";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
@@ -218,6 +220,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   const reach = new ReachWatch(sim, st, pf);
   reaches.set(sim, reach);
   sim.addSystem({ name: "acceso", period: REACH_CHECK_PERIOD, offset: 9, run: () => reach.run() });
+  // Fase 4: la primera vez que se llega a un estrato de cavernas queda en la crónica (MAPA-05).
+  if (sim.site.cavernDepths.length > 0) sim.addSystem({ name: "cavernas", period: TICKS_PER_DAY, offset: 11, run: (s) => checkCaverns(s, pf) });
   // Fase 3: fauna y caza, fuego y piedra tallada (bloque de guardado "piedra").
   const stone = installStoneAge(sim, st, pf);
   // N1 real y barato (n1.ts): paso, trabajo agregado de la cuadrilla y subidas por importancia.

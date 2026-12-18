@@ -19,7 +19,7 @@ export {
   type AnyCanvas, type Rect, type TileAtlas, type IconAtlas, type DwarfSheet,
   createCanvas, putSprite, toImageData, spriteCanvas, buildAtlas, buildIconAtlas, dwarfSheet, DwarfCache, SHEET_ACTIVITIES,
 } from "./atlas";
-export { MATERIAL_TINT, MATERIAL_TINT_AMOUNT, tintSprite, paintMaterialTile, materialColor } from "./materials";
+export { MATERIAL_TINT, MATERIAL_TINT_AMOUNT, tintSprite, paintMaterialTile, materialColor, drawnMaterial } from "./materials";
 export {
   WORLD_CELL, WorldKind, WORLD_KINDS, WORLD_VARIANTS, WORLD_BANDS, worldCellSprite, worldKindColor, buildWorldTiles, type WorldTiles,
   type WorldIconName, WORLD_ICON_SIZE, worldIconSprite,

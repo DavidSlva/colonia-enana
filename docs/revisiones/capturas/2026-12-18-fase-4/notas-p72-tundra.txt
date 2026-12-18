@@ -1,0 +1,542 @@
+[3s] LUGAR ELEGIDO (cell:38,6):
+Tierras Blancas de la Larga Noche
+
+Tundra · Roca sedimentaria · -9 °C
+
+🍄
+●○○
+Comida
+🪨
+○○○
+Piedra
+⛏️
+○○○
+Mineral
+💧
+●○○
+Agua
+❄️
+●●●
+Frío
+⚔️
+●○○
+Peligro
+✓
+La helada conserva la comida guardada
+⚠
+Mucha tierra y poca roca a mano
+⚠
+Casi sin vetas
+⚠
+Frío largo: otoño e invierno helados
+
+Roca sedimentaria: capas blandas y mucha tierra arriba; poco mineral
+[5s] LLEGADA:
+Llegada a Tierras Blancas de la Larga Noche
+
+Es primavera. 7 enanos llegan con poca comida y muchas ganas de cavar.
+Marca roca para excavar (⛏) y planta huertos (🌱) antes de que falte comida.
+[7s] PISTA: Esta es tu colonia. Arrastra con dos dedos para mirar alrededor y pellizca para acercar.
+[10s] velocidad 4x
+[13s] huerto en la superficie 61..62,67: toasts []
+[13s] escalera 66,62: toasts ["🎯 Encargo cumplido: Sembrar hongos"]
+[19s] nivel -1: escalera y sala 64..70,60..65 marcadas: toasts ["🎯 Encargo cumplido: Entrar en la montaña"]
+[41s] PAUSA: ⏸ Huertos secos | HUD D2 · Prim. · A1
+Superficie
+👥 7
+🍄 64
+🪨 15
+✨ 1
+▾
+[53s] PISTA: Las cartas cuentan lo que pasa. Toca «¿Por qué?» para ver la causa.
+[73s] PAUSA: ⏸ Huertos secos | HUD D3 · Prim. · A1
+Superficie
+👥 7
+🍄 64
+🪨 15
+✨ 1
+▾
+[85s] MINUTO 1: HUD D3 · Prim. · A1 Superficie 👥 7 🍄 57 🪨 15 ✨ 1 ▾ | encargos 🍄 Un huerto por boca 28% 🏠 Más espacio 85% 🏠 Nadie a la intemperie 34% | registro: ¡Se encontró hierro! / Encargo cumplido: Un hueco seco. / Encargo cumplido: Entrar en la montaña. | toasts ["🎯 Encargo cumplido: Un hueco seco","📜 Huertos secos","📜 Huertos secos"]
+[95s] PISTA: Un huerto sin agua a 3 casillas rinde poco donde llueve poco. Plántalo junto a una charca o al agua de lo hondo.
+[106s] PAUSA: ⏸ Huertos secos | HUD D4 · Prim. · A1
+Superficie
+👥 7
+🍄 57
+🪨 15
+✨ 1
+▾
+[138s] PISTA: Con ▲ y ▼ cambias de nivel. Lo de abajo se ve como una sombra.
+[139s] PAUSA: ⏸ Huertos secos | HUD D5 · Prim. · A1
+Superficie
+👥 7
+🍄 50
+🪨 15
+✨ 1
+▾
+[140s] PAUSA: ⏸ Algo para Brukeik | HUD D5 · Prim. · A1
+Superficie
+👥 7
+🍄 50
+🪨 15
+✨ 1
+▾
+[151s] MINUTO 2: HUD D5 · Prim. · A1 Superficie 👥 7 🍄 43 🪨 15 ✨ 1 ▾ | encargos 🍄 Un huerto por boca 28% 🏠 Más espacio 85% 🍄 Llenar la despensa 61% | registro: Encargo cumplido: Nadie a la intemperie. / ¡Se encontró hierro! / Encargo cumplido: Un hueco seco. | toasts ["📜 Huertos secos","🎯 Encargo cumplido: Nadie a la intemperie","📜 Huertos secos","📜 Algo para Brukeik"]
+[172s] PAUSA: ⏸ Huertos secos | HUD D6 · Prim. · A1
+Superficie
+👥 7
+🍄 43
+🪨 15
+✨ 1
+▾
+[185s] PISTA: Los encargos son ideas de la colonia, no órdenes. Cúmplelos cuando quieras.
+[205s] PAUSA: ⏸ Huertos secos | HUD D7 · Prim. · A1
+Superficie
+👥 7
+🍄 36
+🪨 15
+✨ 1
+▾
+[217s] MINUTO 3: HUD D7 · Prim. · A1 Superficie 👥 7 🍄 26 🪨 15 ✨ 1 ▾ | encargos 🏠 Más espacio 85% 🍄 Llenar la despensa 37% ⛏ Un nivel más abajo 0% | registro: El cuenco quedó en la grieta. A la mañana estaba vacío, y nadie pregunta. / Sin respuesta a «Algo para Brukeik»: se eligió «Dejar la ofrenda (−3 comida)». / Bastián Cobrizo contó «El mito de Kraudros» junto al fuego. | toasts ["📜 Huertos secos","📜 Un canto para el pico","📜 La voz de los viejos","📜 Huertos secos"]
+[217s] TOQUE EN HUERTO: ["Huerto seco: sin agua a 3 casillas, aquí rinde el 50 %. Junto a una charca rinde entero."]
+[228s] PISTA: Los relatos que cuentan tus enanos están en ☰ Menú › Tradición. Si solo uno lo sabe, puede perderse.
+[238s] PAUSA: ⏸ Huertos secos | HUD D8 · Prim. · A1
+Superficie
+👥 7
+🍄 26
+🪨 15
+✨ 1
+▾
+[249s] PAUSA: ⏸ Queda poca comida | HUD D8 · Prim. · A1
+Superficie
+👥 7
+🍄 19
+🪨 15
+✨ 1
+▾
+[270s] PISTA: La comida 🍄 baja. Más huertos, y que alguien tenga Agricultura en prioridad 1.
+[280s] PAUSA: ⏸ Huertos secos | HUD D9 · Prim. · A1
+Superficie
+👥 7
+🍄 19
+🪨 15
+✨ 1
+▾
+[281s] PAUSA: ⏸ El mejor pico | HUD D9 · Prim. · A1
+Superficie
+👥 7
+🍄 19
+🪨 15
+✨ 1
+▾
+[282s] MINUTO 4: HUD D9 · Prim. · A1 Superficie 👥 7 🍄 19 🪨 15 ✨ 1 ▾ | encargos 🏠 Más espacio 85% 🍄 Llenar la despensa 27% ⛏ Un nivel más abajo 0% | registro: El cuenco quedó en la grieta. A la mañana estaba vacío, y nadie pregunta. / Sin respuesta a «Algo para Brukeik»: se eligió «Dejar la ofrenda (−3 comida)». / Bastián Cobrizo contó «El mito de Kraudros» junto al fuego. | toasts ["📜 Huertos secos","📜 Huertos secos","📜 El mejor pico"]
+[283s] ALMACÉN: 🍄
+Comida
+Huertos, recolección y caza
+19
+🪨
+Piedra
+Huertos (5 por casilla), hogueras (3) y herramientas (2)
+15
+✨
+Mineral
+Se guarda para lo que viene
+1
+🪵
+Combustible
+tallos secos de los huertos, tierra y hongos
+32
+🟫
+Cuero
+Cada cuero abriga a un enano en invierno (0 de 7)
+0
+🦴
+Hueso
+Con 1 de piedra hace una herramienta
+0
+🪓
+Herramientas
+0 guardadas, 0 en uso: excavar y cazar rinde más
+0+0
+INVIERNO
+
+⚠ No alcanza: la comida cubrirá 5.428571428571429 de 15 días de invierno.
+
+Faltan 37 días para el invierno. Al llegar habrá unos 38 de comida y hacen falta 105 para 7 enanos. Los huertos dan 4 por día (0 con la helada).
+
+Huertos 🌱 bajo tierra (no se hielan), caza y cocina en una hoguera 🔥.
+
+FAMILIAS
+
+Lugar para 14 (vivos 7)
+
+Hay lugar y comida para que las parejas tengan hijos.
+
+CAZA
+Lanudos (6)
+Nunca
+Si falta
+Siempre
+
+Toca un animal en el mapa para cazar solo ese.
+
+EL LUGAR
+
+📍 Tierras Blancas de la Larga Noche · Clima frío: otoño helado e invierno largo
+
+🍄 Se pudre
+Lo crudo guardado se pudre a 1 % por día; lo poco se come antes.
+🌱 Huertos
+2 de 2 sin agua a 3 casillas: rinden 50 %. Junto al agua, enteros.
+EXCAVADO HASTA AHORA
+Piedra
+15 (arenisca 15)
+Mineral y gemas
+1 (hierro 1)
+Tierra
+20 (tierra helada 20)
+[313s] PISTA: En 📋 Trabajo eliges quién hace qué: 1 es lo primero, – es nunca.
+[313s] PAUSA: ⏸ Huertos secos | HUD D10 · Prim. · A1
+Superficie
+👥 7
+🍄 12
+🪨 15
+✨ 1
+▾
+[314s] PAUSA: ⏸ Un montón de piedras | HUD D10 · Prim. · A1
+Superficie
+👥 7
+🍄 12
+🪨 15
+✨ 1
+▾
+[345s] PAUSA: ⏸ Huertos secos | HUD D11 · Prim. · A1
+Superficie
+👥 7
+🍄 11
+🪨 15
+✨ 1
+▾
+[346s] MINUTO 5: HUD D11 · Prim. · A1 Superficie 👥 7 🍄 11 🪨 15 ✨ 1 ▾ | encargos 🍄 Llenar la despensa 15% ⛏ Un nivel más abajo 0% 🔨 Un buen pico 0% | registro: Queda poca comida: los enanos salen a recolectar hongos silvestres. Un huerto 🌱 da más y sin trabajo. / El cuenco quedó en la grieta. A la mañana estaba vacío, y nadie pregunta. / Sin respuesta a «Algo para Brukeik»: se eligió «Dejar la ofrenda (−3 comida)». | toasts ["👶 Crecimiento frenado: Con tan poca comida guardada, ninguna pareja busca tener hijos.","📜 Huertos secos","📜 Un montón de piedras","📜 Huertos secos"]
+[347s] PENDIENTES: 📜
+Un montón de piedras
+›
+▲
+Huertos secos
+›
+▲
+Huertos secos
+›
+▲
+Huertos secos
+›
+▲
+Huertos secos
+›
+🍄
+Comida para ~1 día
+›
+[357s] PISTA: Los espíritus son lo que creen tus enanos. En ☰ Menú › Espíritus ves su favor y sus mitos.
+[377s] PAUSA: ⏸ Huertos secos | HUD D12 · Prim. · A1
+Superficie
+👥 7
+🍄 40
+🪨 15
+✨ 1
+▾
+[398s] PISTA: Toca la velocidad para acelerar. ⏩ avanza hasta que pase algo.
+[409s] PAUSA: ⏸ Huertos secos | HUD D13 · Prim. · A1
+Superficie
+👥 7
+🍄 33
+🪨 10
+✨ 1
+▾
+[410s] MINUTO 6: HUD D13 · Prim. · A1 Superficie 👥 7 🍄 33 🪨 10 ✨ 1 ▾ | encargos 🍄 Llenar la despensa 47% ⛏ Un nivel más abajo 0% 🔨 Un buen pico 0% | registro: La colonia tiene un altar. Pequeño, torcido y lleno de cosas. / Sin respuesta a «Un montón de piedras»: se eligió «Ayudar con el altar (−5 piedra)». / Una lluvia trajo setas a la ladera. | toasts ["📜 Setas tras la lluvia","📜 Huertos secos","📜 Huertos secos"]
+[440s] PISTA: Arriba ves lo que pide tu atención, de lo más urgente a lo menos.
+[441s] PAUSA: ⏸ Huertos secos | HUD D14 · Prim. · A1
+Superficie
+👥 7
+🍄 26
+🪨 10
+✨ 1
+▾
+[462s] PAUSA: ⏸ Queda poca comida | HUD D14 · Prim. · A1
+Superficie
+👥 7
+🍄 19
+🪨 10
+✨ 1
+▾
+[473s] MINUTO 7: HUD D14 · Prim. · A1 Superficie 👥 7 🍄 19 🪨 10 ✨ 1 ▾ | encargos 🍄 Un huerto por boca 28% ⛏ Un nivel más abajo 0% 🔨 Un buen pico 0% | registro: «El mito de Kraudros» ya es una enseñanza del clan. / La colonia tiene un altar. Pequeño, torcido y lleno de cosas. / Sin respuesta a «Un montón de piedras»: se eligió «Ayudar con el altar (−5 piedra)». | toasts ["📜 Huertos secos"]
+[483s] PISTA: Quien duerme bajo tierra descansa mejor que a la intemperie.
+[483s] PAUSA: ⏸ Huertos secos | HUD D15 · Prim. · A1
+Superficie
+👥 7
+🍄 19
+🪨 10
+✨ 1
+▾
+[515s] PAUSA: ⏸ Huertos secos | HUD D1 · Ver. · A1
+Superficie
+👥 7
+🍄 12❄5.857142857142857/15
+🪨 10
+✨ 1
+▾
+[516s] PAUSA: ⏸ El consejo del fuego | HUD D1 · Ver. · A1
+Superficie
+👥 7
+🍄 12❄5.857142857142857/15
+🪨 10
+✨ 1
+▾
+[527s] PISTA: ❄ junto a la comida: cuántos días del invierno cubre lo guardado. Toca la barra para ver la cuenta.
+[537s] MINUTO 8: HUD D1 · Ver. · A1 Superficie 👥 7 🍄 31❄6.428571428571429/15 🪨 10 ✨ 1 ▾ | encargos 🍄 Un huerto por boca 28% 🏠 Más espacio 85% 🔨 Un buen pico 0% | registro: Los enanos juntan hongos silvestres para el frío. Solo no alcanza para el invierno: un huerto 🌱 sí. / Bastián Cobrizo talló la primera figura de la colonia. / «El mito de Kraudros» ya es una enseñanza del clan. | toasts ["📜 Huertos secos","📜 Una figura en la piedra","👶 Crecimiento frenado: Con tan poca comida guardada, ninguna pareja busca tener hijos.","📜 Huertos secos","📜 El consejo del fuego"]
+[547s] PAUSA: ⏸ Huertos secos | HUD D2 · Ver. · A1
+Superficie
+👥 7
+🍄 37❄7/15
+🪨 10
+✨ 1
+▾
+[569s] PISTA: Cambió la estación. Mira el resumen en la crónica: Menú → Crónica.
+[579s] PAUSA: ⏸ Huertos secos | HUD D3 · Ver. · A1
+Superficie
+👥 7
+🍄 38❄7.142857142857143/15
+🪨 10
+✨ 1
+▾
+[600s] MINUTO 9: HUD D3 · Ver. · A1 Superficie 👥 7 🍄 37❄7.714285714285714/15 🪨 10 ✨ 1 ▾ | encargos 🍄 Un huerto por boca 28% 🏠 Más espacio 85% 🔨 Un buen pico 0% | registro: La colonia mira hacia abajo. / Sin respuesta a «El consejo del fuego»: se eligió «Cavar más hondo». / Ivar Piedrafría contó «Un montón de piedras» junto al fuego. | toasts ["📜 Huertos secos","📜 Un rayo sin lluvia","📜 La voz de los viejos","📜 Huertos secos"]
+[610s] PISTA: Toca un animal para cazarlo. Con «Si falta comida» los cazan solos cuando haga falta.
+[610s] PAUSA: ⏸ Huertos secos | HUD D4 · Ver. · A1
+Superficie
+👥 7
+🍄 39❄7.285714285714286/15
+🪨 10
+✨ 1
+▾
+[642s] PAUSA: ⏸ Huertos secos | HUD D5 · Ver. · A1
+Superficie
+👥 7
+🍄 40❄7.285714285714286/15
+🪨 10
+✨ 1
+▾
+[653s] PISTA: Pausa cuando quieras: puedes dar órdenes con el tiempo detenido.
+[663s] MINUTO 10: HUD D5 · Ver. · A1 Superficie 👥 7 🍄 46❄8/15 🪨 10 ✨ 1 ▾ | encargos 🏠 Más espacio 85% 🍄 Llenar la despensa 65% 🔨 Un buen pico 0% | registro: Hilda Piedrafría y Mirta Brasa se hicieron amigos cavando. / La colonia mira hacia abajo. / Sin respuesta a «El consejo del fuego»: se eligió «Cavar más hondo». | toasts ["📜 Amistad de pico y pala","📜 Huertos secos","📜 Huertos secos"]
+[673s] CARTA ABIERTA: ⚠ Amenaza · Día 6 de verano, año 1 · carta 1 de 8
+
+Se acerca el invierno
+
+Faltan 25 días para el invierno. En invierno no hay hongos silvestres y los huertos de la superficie dan la mitad. Hoy hay 41 de comida para 7 enanos, y los huertos dan 8 por día (0 en invierno). Al ritmo de ahora, la comida alcanzará para 7 días de los 15 del invierno: faltan unos 53. Qué hacer: plantar un huerto 🌱 (bajo tierra no se hiela; junto al agua rinde entero), cazar corzuelos antes de que se vayan y armar una hoguera 🔥 (3 de piedra) para cocinar: 2 crudas dan 3 raciones.
+
+¿Por qué?
+Entendido
+   causa: Comida prevista al empezar el invierno: ~52. Para 15 días con 7 enanos hacen falta ~105.
+[674s] CARTA ABIERTA: ▲ Mala · Día 6 de verano, año 1 · carta 1 de 7
+
+Huertos secos
+
+2 huertos bajo tierra no tienen agua a 3 casillas. Aquí la roca es poco húmeda: un huerto seco da la mitad. Junto a una charca o al agua de lo hondo, rinde entero.
+
+¿Por qué?
+Entendido
+   causa: Llueve poco en este lugar (lluvia 40 de 100) y la roca no guarda agua.
+[675s] CARTA ABIERTA: ✦ Buena · Día 3 de verano, año 1 · de hace 2 días · carta 1 de 4
+
+Amistad de pico y pala
+
+Hilda Piedrafría y Mirta Brasa pasaron la jornada en la misma galería. Terminaron riéndose de un chiste que nadie más entiende.
+
+¿Por qué?
+
+🗿 Los devotos lo leen como una señal de Brukeik.
+
+👤 Ver ficha de Hilda Piedrafría
+Entendido
+   causa: Trabajaron juntos todo el día.
+[676s] PAUSA: ⏸ Se acerca el invierno | HUD D6 · Ver. · A1
+Superficie
+👥 7
+🍄 41❄7.428571428571429/15
+🪨 10
+✨ 1
+▾
+[677s] PAUSA: ⏸ Se acerca el invierno | HUD D6 · Ver. · A1
+Superficie
+👥 7
+🍄 41❄7.428571428571429/15
+🪨 10
+✨ 1
+▾
+[698s] PISTA: ¿Marcaste de más? ✖ Cancelar borra las marcas que arrastres.
+[708s] PAUSA: ⏸ Huertos secos | HUD D7 · Ver. · A1
+Superficie
+👥 7
+🍄 42❄7.571428571428571/15
+🪨 10
+✨ 1
+▾
+[729s] MINUTO 11: HUD D7 · Ver. · A1 Superficie 👥 7 🍄 48❄8.285714285714286/15 🪨 10 ✨ 1 ▾ | encargos 🏠 Más espacio 85% 🍄 Llenar la despensa 68% 🔨 Un buen pico 0% | registro: «El mito de Naskaurn» ya es una enseñanza del clan. / Se acerca el invierno: la comida alcanzará para 7 días de 15. Un huerto 🌱, caza o cocina pueden salvar a la colonia. / Hilda Piedrafría y Mirta Brasa se hicieron amigos cavando. | toasts ["📜 Se acerca el invierno","📜 Huertos secos"]
+[739s] PAUSA: ⏸ Huertos secos | HUD D8 · Ver. · A1
+Superficie
+👥 7
+🍄 43❄7.714285714285714/15
+🪨 10
+✨ 1
+▾
+[741s] PAUSA: ⏸ Algo para Naskaurn | HUD D8 · Ver. · A1
+Superficie
+👥 7
+🍄 43❄7.714285714285714/15
+🪨 10
+✨ 1
+▾
+[771s] PAUSA: ⏸ Huertos secos | HUD D9 · Ver. · A1
+Superficie
+👥 7
+🍄 44❄7.857142857142857/15
+🪨 10
+✨ 1
+▾
+[793s] MINUTO 12: HUD D9 · Ver. · A1 Superficie 👥 7 🍄 50❄8.571428571428571/15 🪨 10 ✨ 1 ▾ | encargos 🍄 Un huerto por boca 28% 🍄 Llenar la despensa 71% ⛏ Un nivel más abajo 0% | registro: Ruda Brasa talló otra figura; ya hay varias mirando desde los nichos. / «El mito de Naskaurn» ya es una enseñanza del clan. / Se acerca el invierno: la comida alcanzará para 7 días de 15. Un huerto 🌱, caza o cocina pueden salvar a la colonia. | toasts ["📜 Huertos secos","📜 Algo para Naskaurn","📜 Huertos secos","📜 Una figura en la piedra"]
+[793s] ALMACÉN: 🍄
+Comida
+Huertos, recolección y caza
+50
+🪨
+Piedra
+Huertos (5 por casilla), hogueras (3) y herramientas (2)
+10
+✨
+Mineral
+Se guarda para lo que viene
+1
+🪵
+Combustible
+tallos secos de los huertos, tierra y hongos
+62
+🟫
+Cuero
+Cada cuero abriga a un enano en invierno (0 de 7)
+0
+🦴
+Hueso
+Con 1 de piedra hace una herramienta
+0
+🪓
+Herramientas
+0 guardadas, 0 en uso: excavar y cazar rinde más
+0+0
+INVIERNO
+
+⚠ No alcanza: la comida cubrirá 8.571428571428571 de 15 días de invierno.
+
+Faltan 22 días para el invierno. Al llegar habrá unos 60 de comida y hacen falta 105 para 7 enanos. Los huertos dan 8 por día (0 con la helada).
+
+Huertos 🌱 bajo tierra (no se hielan), caza y cocina en una hoguera 🔥.
+
+FAMILIAS
+
+Lugar para 14 (vivos 7)
+
+Hay lugar y comida para que las parejas tengan hijos.
+
+CAZA
+Lanudos (6)
+Nunca
+Si falta
+Siempre
+
+Toca un animal en el mapa para cazar solo ese.
+
+EL LUGAR
+
+📍 Tierras Blancas de la Larga Noche · Clima frío: otoño helado e invierno largo
+
+🍄 Se pudre
+Lo crudo guardado se pudre a 1,5 % por día; lo poco se come antes.
+🌱 Huertos
+2 de 2 sin agua a 3 casillas: rinden 50 %. Junto al agua, enteros.
+EXCAVADO HASTA AHORA
+Piedra
+15 (arenisca 15)
+Mineral y gemas
+1 (hierro 1)
+Tierra
+20 (tierra helada 20)
+[795s] MENÚ → MUNDO: TU COLONIA
+Tierras Blancas de la Larga Noche
+
+Tundra · Roca sedimentaria · -9 °C
+
+VISITAS
+
+Nadie acampa en la ladera ahora. Las visitas llegan en primavera, verano y otoño.
+
+CLANES VECINOS
+
+🏠 en paz · 🏰 belicoso · ♥ amigos · + cordial · ≈ indiferente · − recelosa · ✕ hostil
+
+🏠
+Clan Turbaalta
++ Cordial · a 10 días
+›
+🏠
+Clan Turbaparda
+≈ Indiferente · a 18 días
+›
+🏠
+Clan Escoriaviva
+≈ Indiferente · a 19 días
+›
+🏠
+Clan Peñarroja
++ Cordial · a 20 días
+›
+🏠
+Clan Fraguanegra
+≈ Indiferente · a 23 días
+›
+🏠
+Clan Ocrelarga
+≈ Indiferente · a 36 días
+›
+🏠
+Clan Arcilladura
++ Cordial · a 43 días
+›
+🏠
+Clan Pizarravieja
++ Cordial · a 47 días
+›
+🏰
+Clan Gredadura
+− Recelosa · a 49 días
+›
+🏰
+Clan Cenizarroja
+− Recelosa · a 50 días
+›
+[796s] FICHA CLAN: ‹ Todos los clanes
+🏠 CLAN
+Clan Turbaalta
+Relación
++
+Cordial (+15)
+Población
+144: 43 niños, 87 adultos, 14 ancianos
+Camino
+a 10 días de la colonia
+Tierra
+Pradera · Pradera de Moridor
+SU CULTURA
+Busca la paz
+Pone a la familia primero
+
+🗿 Veneran a Drautrom, el Último de la Tumba Honda.
+[796s] CARTAS EN LA PILA (5): {"Algo para Naskaurn":1,"Una figura en la piedra":1,"Huertos secos":3}
+CARTAS VISTAS ABIERTAS: [["Se acerca el invierno",1],["Huertos secos",4],["Amistad de pico y pala",1]]
+PAUSAS: ["41s ⏸ Huertos secos","73s ⏸ Huertos secos","106s ⏸ Huertos secos","139s ⏸ Huertos secos","140s ⏸ Algo para Brukeik","172s ⏸ Huertos secos","205s ⏸ Huertos secos","238s ⏸ Huertos secos","249s ⏸ Queda poca comida","280s ⏸ Huertos secos","281s ⏸ El mejor pico","313s ⏸ Huertos secos","314s ⏸ Un montón de piedras","345s ⏸ Huertos secos","377s ⏸ Huertos secos","409s ⏸ Huertos secos","441s ⏸ Huertos secos","462s ⏸ Queda poca comida","483s ⏸ Huertos secos","515s ⏸ Huertos secos","516s ⏸ El consejo del fuego","547s ⏸ Huertos secos","579s ⏸ Huertos secos","610s ⏸ Huertos secos","642s ⏸ Huertos secos","676s ⏸ Se acerca el invierno","677s ⏸ Se acerca el invierno","708s ⏸ Huertos secos","739s ⏸ Huertos secos","741s ⏸ Algo para Naskaurn","771s ⏸ Huertos secos"]
+ERRORES: []

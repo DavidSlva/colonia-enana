@@ -1,0 +1,100 @@
+TAMAÑO DEL MAPA SEGÚN LA TARJETA (v384): sug1: 240×336 @66 | sug2: 240×336 @63 | sug3: 240×336 @74 | mar: 360×504 @103
+DIALOGO dlg-summary: Resumen al volver
+
+Día 1 de primavera, año 11
+
+👥 14 · 🍄 2273 · 🪨 244 · ✨ 3
+
+LO ÚLTIMO
+Llegó la primavera: los hongos silvestres vuelven a brotar en la ladera.
+Llegó primavera: la comida cruda guardada se pudre más rápido (1 % por día).
+Ruda Cobrizo y Mirta Cobrizo se hicieron amigos cavando.
+PENDIENTE
+📜 Así no fue
+📜 La comida se echa a perder
+Seguir
+HUD: D1 · Prim. · A11
+Superficie
+👥 14
+🍄 2273
+🪨 244
+✨ 3
+▾
+ALMACÉN: 🍄
+Comida
+Huertos, recolección y caza
+2273
+🪨
+Piedra
+Huertos (5 por casilla), hogueras (3) y herramientas (2)
+244
+✨
+Mineral
+Se guarda para lo que viene
+3
+🪵
+Combustible
+0 de 1 hogueras encendidas · tallos secos de los huertos, tierra y hongos
+0
+🟫
+Cuero
+Cada cuero abriga a un enano en invierno (14 de 14)
+1314
+🦴
+Hueso
+Con 1 de piedra hace una herramienta
+1301
+🪓
+Herramientas
+0 guardadas, 7 en uso: excavar y cazar rinde más
+0+7
+INVIERNO
+
+✔ Alcanza: la comida cubrirá 15 de 15 días de invierno.
+
+Faltan 45 días para el invierno. Al llegar habrá unos 1731 de comida y hacen falta 0 para 14 enanos. Los huertos dan 24 por día (24 con la helada).
+
+FAMILIAS
+
+Lugar para 43 (vivos 14)
+
+Hay lugar y comida para que las parejas tengan hijos.
+
+CAZA
+Hozadores (4)
+Nunca
+Si falta
+Siempre
+⚠ Garrones (1)
+Nunca
+Si falta
+Siempre
+Lanudos (0)
+Nunca
+Si falta
+Siempre
+
+Toca un animal en el mapa para cazar solo ese.
+
+EL LUGAR
+
+📍 Tierras Blancas de la Larga Noche · Clima frío: otoño helado e invierno largo
+
+🍄 Se pudre
+Se pudren ~22 por día (1 % de lo crudo guardado). Lo cocinado aguanta.
+🌱 Huertos
+Todos con agua cerca: rinden enteros.
+EXCAVADO HASTA AHORA
+Piedra
+268 (esquisto 268)
+Mineral y gemas
+22 (hierro 8, cuarzo ahumado 8, cobre 3, estaño 3)
+Tierra
+198 (tierra helada 198)
+TOASTS 3 min: []
+HUD final: D1 · Prim. · A11 Superficie 👥 14 🍄 2273 🪨 244 ✨ 3 ▾
+PENDIENTES: 📜 Así no fue › 🔥 Las hogueras se apagan: falta combustible › 📜 La comida se echa a perder › ✦ Amistad de pico y pala › 📜 La comida se echa a perder › 📜 La comida se echa a perder › 📜 La comida se echa a perder ›
+PILA DE CARTAS: {"Así no fue":1,"La comida se echa a perder":4,"Amistad de pico y pala":1}
+MUNDO: TU COLONIA | Tierras Blancas de la Larga Noche | Tundra · Roca metamórfica · -8 °C | VISITAS | Nadie acampa en la ladera ahora. Las visitas llegan en primavera, verano y otoño. | CLANES VECINOS | 🏠 en paz · 🏰 belicoso · ♥ amigos · + cordial · ≈ indiferente · − recelosa · ✕ hostil | 🏠 | Clan Turbaalta | ≈ Indiferente · a 9 días · 3 vinieron de aquí | › | 🏠 | Clan Escoriaviva | ≈ Indiferente · a 18 días · 1 vino de aquí | › | 🏠 | Clan Peñarroja | ≈ Indiferente · a 19 días | › | 🏠 | Clan Turbaparda | ≈ Indiferente · a 19 días · 1 vino de aquí | › | 🏠 | Clan Fraguanegra | ≈ Indiferente · a 22 días · 1 vino de aquí | › | 🏠 | Clan Ocrelarga | ≈ Indiferente · a 37 días | › | 🏠 | Clan Arcilladura | ≈ Indiferente · a 42 días | › | 🏠 | Clan Pizarravieja | ≈ Indiferente · a 46 días | › | 🏰 | Clan Gredadura | − Recelosa · a 48 días | › | 🏰 | Clan Cenizarroja | − Recelosa · a 49 días | ›
+FICHA CLAN CON MIGRANTES: ‹ Todos los clanes | 🏠 CLAN | Clan Turbaalta | Relación | ≈ | Indiferente (+11) | Población | 234: 82 niños, 134 adultos, 18 ancianos | Camino | a 9 días de la colonia | Tierra | Pradera · Pradera de Moridor | Migrantes | 3 llegaron a la colonia: Ulvar Turbaalta, Yrsa Turbaalta, Lunda Turbaalta | SU CULTURA | Busca la paz | Pone a la familia primero | 🗿 Veneran a Drautrom, el Último de la Tumba Honda.
+ERRORES: []

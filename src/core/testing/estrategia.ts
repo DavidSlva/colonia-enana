@@ -30,8 +30,11 @@ import { HUNT_ALWAYS } from "../systems/stoneage";
 import { spoilageOf } from "../systems/lugar";
 
 const ROOM = 12;
-/** Cuadrícula de salas posibles en el nivel −1 (esquinas), para un mapa de al menos 52×52. */
-const GRID = [4, 16, 28, 40];
+/**
+ * Cuadrícula de salas posibles en el nivel −1 (esquinas), relativa al centro del mapa (el campamento): en 64×64 da
+ * 4, 16, 28 y 40, como antes; en el mapa del juego (128×128) queda alrededor de la llegada (REV4-04).
+ */
+const GRID = [-28, -16, -4, 8];
 
 export interface StrategyState {
   /** Salas marcadas, en orden (esquina x0, y0 en el nivel −1). */
@@ -102,9 +105,11 @@ function nextRoom(sim: Sim, s: StrategyState): [number, number] | null {
   const cy = sim.map.h >> 1;
   let best: [number, number] | null = null;
   let bestScore = Infinity;
-  for (const y0 of GRID)
-    for (const x0 of GRID) {
-      if (x0 + ROOM > sim.map.w || y0 + ROOM > sim.map.h) continue;
+  for (const oy of GRID)
+    for (const ox of GRID) {
+      const x0 = cx + ox;
+      const y0 = cy + oy;
+      if (x0 < 1 || y0 < 1 || x0 + ROOM > sim.map.w || y0 + ROOM > sim.map.h) continue;
       if (s.rooms.some(([a, b]) => a === x0 && b === y0)) continue;
       const touches = s.rooms.some(([a, b]) => Math.abs(a - x0) + Math.abs(b - y0) === ROOM);
       if (s.rooms.length > 0 && !touches) continue;
@@ -315,6 +320,17 @@ export function playCentury(
   return { sim, years, decades, extinctAt, ms: performance.now() - t0 };
 }
 
+/** Tamaño de la partida de playSite: el de las pruebas (64×64×4, 10 colonos) o el del juego (128×128×10, 7). */
+export interface SiteSize {
+  w: number;
+  h: number;
+  d: number;
+  colonists: number;
+}
+export const SMALL_SITE: SiteSize = { w: 64, h: 64, d: 4, colonists: 10 };
+/** El mapa y la expedición del juego (client/worker.ts). */
+export const REAL_SITE: SiteSize = { w: 128, h: 128, d: 10, colonists: 7 };
+
 /** Resultado de unos años en un lugar (fase 4: comparar lugares con la misma estrategia). */
 export interface SiteRun {
   sim: Sim;
@@ -349,9 +365,9 @@ export interface SiteRun {
  * Juega `years` años en un lugar con la estrategia simple (mapa de 64×64×4, 10 colonos, todos los sistemas), como
  * playCentury, y resume comida, muertes y mineral. Lo usa la prueba que compara lugares (mapa-local.slow.test.ts).
  */
-export function playSite(seed: number, site: SiteParams | undefined, years: number, adapted = false): SiteRun {
+export function playSite(seed: number, site: SiteParams | undefined, years: number, adapted = false, size: SiteSize = SMALL_SITE): SiteRun {
   const t0 = performance.now();
-  const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10, site });
+  const sim = new Sim({ ...size, seed, site });
   registerSystems(sim);
   const s = newStrategy(adapted);
   const days = years * (TICKS_PER_YEAR / TICKS_PER_DAY);

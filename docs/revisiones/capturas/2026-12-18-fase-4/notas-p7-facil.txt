@@ -1,0 +1,281 @@
+[2s] LUGAR ELEGIDO (sug:0):
+1 · LUGAR TRANQUILO
+Vega Quieta
+
+Pradera · Roca sedimentaria · 24 °C
+
+🍄
+●●○
+Comida
+🪨
+●●○
+Piedra
+⛏️
+○○○
+Mineral
+💧
+●●●
+Agua
+❄️
+○○○
+Frío
+⚔️
+●○○
+Peligro
+✓
+Río o lago a la mano: los huertos rinden enteros
+✓
+Caza y hongos suficientes
+✓
+Roca firme cerca de la superficie
+⚠
+Casi sin vetas
+⚠
+El clan Gredadura, belicoso, vive cerca: trato difícil
+
+Roca sedimentaria: capas blandas y mucha tierra arriba; poco mineral
+[5s] LLEGADA:
+Llegada a Vega Quieta
+
+Es primavera. 7 enanos llegan con poca comida y muchas ganas de cavar.
+Marca roca para excavar (⛏) y planta huertos (🌱) antes de que falte comida.
+[7s] PISTA: Esta es tu colonia. Arrastra con dos dedos para mirar alrededor y pellizca para acercar.
+[8s] velocidad 4x
+[10s] huerto en la superficie 61..62,67: toasts []
+[11s] escalera 66,62: toasts ["🎯 Encargo cumplido: Sembrar hongos"]
+[17s] nivel -1: escalera y sala 64..70,60..65 marcadas: toasts ["🎯 Encargo cumplido: Entrar en la montaña","🎯 Encargo cumplido: Un hueco seco"]
+[49s] PISTA: Las cartas cuentan lo que pasa. Toca «¿Por qué?» para ver la causa.
+[79s] MINUTO 1: HUD D3 · Prim. · A1 Superficie 👥 7 🍄 58 🪨 14 ✨ 1 ▾ | encargos 🍄 Un huerto por boca 28% 🏠 Nadie a la intemperie 36% 🏠 Más espacio 85% | registro: Selma Musgo talló la primera figura de la colonia. / ¡Se encontró estaño! / Encargo cumplido: Un hueco seco. | toasts ["📜 Una figura en la piedra"]
+[90s] PISTA: Con ▲ y ▼ cambias de nivel. Lo de abajo se ve como una sombra.
+[131s] PISTA: Los encargos son ideas de la colonia, no órdenes. Cúmplelos cuando quieras.
+[141s] MINUTO 2: HUD D5 · Prim. · A1 Superficie 👥 7 🍄 74 🪨 14 ✨ 1 ▾ | encargos 🍄 Un huerto por boca 28% 🏠 Más espacio 85% ⛏ Un nivel más abajo 0% | registro: Encargo cumplido: Nadie a la intemperie. / Selma Musgo talló la primera figura de la colonia. / ¡Se encontró estaño! | toasts ["🎯 Encargo cumplido: Nadie a la intemperie"]
+[171s] PISTA: Con 👆 Elegir, toca a un colono para ver quién es y cómo se siente.
+[202s] MINUTO 3: HUD D7 · Prim. · A1 Superficie 👥 7 🍄 90 🪨 14 ✨ 1 ▾ | encargos 🏠 Más espacio 85% ⛏ Un nivel más abajo 0% 🔨 Un buen pico 40% | registro: Doran Cobrizo contó la historia del viejo clan junto al fuego. / Encargo cumplido: Nadie a la intemperie. / Selma Musgo talló la primera figura de la colonia. | toasts ["📜 Cuentos junto al fuego"]
+[203s] TOQUE EN HUERTO: ["Hierba: Pasto de la ladera."]
+[213s] PISTA: En 📋 Trabajo eliges quién hace qué: 1 es lo primero, – es nunca.
+[254s] PISTA: Los espíritus son lo que creen tus enanos. En ☰ Menú › Espíritus ves su favor y sus mitos.
+[264s] PAUSA: ⏸ Un mal golpe | HUD D9 · Prim. · A1
+Superficie
+👥 7
+🍄 107
+🪨 14
+✨ 1
+▾
+[265s] MINUTO 4: HUD D9 · Prim. · A1 Superficie 👥 7 🍄 107 🪨 14 ✨ 1 ▾ | encargos 🏠 Más espacio 85% ⛏ Un nivel más abajo 0% | registro: «El mito de Bugzo» ya es una enseñanza del clan. / «El mito de Kuzaug» ya es una enseñanza del clan. / Encargo cumplido: Un buen pico. | toasts ["🎯 Encargo cumplido: Un buen pico","📜 Un mal golpe"]
+[266s] ALMACÉN: 🍄
+Comida
+Huertos, recolección y caza
+107
+🪨
+Piedra
+Huertos (5 por casilla), hogueras (3) y herramientas (2)
+14
+✨
+Mineral
+Se guarda para lo que viene
+1
+🪵
+Combustible
+tallos secos de los huertos, tierra y hongos
+21
+🟫
+Cuero
+Cada cuero abriga a un enano en invierno (0 de 7)
+0
+🦴
+Hueso
+Con 1 de piedra hace una herramienta
+0
+🪓
+Herramientas
+0 guardadas, 0 en uso: excavar y cazar rinde más
+0+0
+INVIERNO
+
+✔ Alcanza: la comida cubrirá 15 de 15 días de invierno.
+
+Faltan 37 días para el invierno. Al llegar habrá unos 158 de comida y hacen falta 0 para 7 enanos. Los huertos dan 16 por día (16 con la helada).
+
+FAMILIAS
+
+Lugar para 14 (vivos 7)
+
+Hay lugar y comida para que las parejas tengan hijos.
+
+CAZA
+Corzuelos (7)
+Nunca
+Si falta
+Siempre
+
+Toca un animal en el mapa para cazar solo ese.
+
+EL LUGAR
+
+📍 Vega Quieta · Clima cálido, sin invierno
+
+🍄 Se pudre
+Se pudren ~2 por día (2,5 % de lo crudo guardado). Lo cocinado aguanta.
+EXCAVADO HASTA AHORA
+Piedra
+14 (arenisca 14)
+Mineral y gemas
+1 (estaño 1)
+Tierra
+20 (tierra negra 20)
+[296s] PISTA: Toca la velocidad para acelerar. ⏩ avanza hasta que pase algo.
+[326s] MINUTO 5: HUD D9 · Prim. · A1 Superficie 👥 7 🍄 108 🪨 14 ✨ 1 ▾ | encargos ⛏ Un nivel más abajo 0% | registro: «El mito de Bugzo» ya es una enseñanza del clan. / «El mito de Kuzaug» ya es una enseñanza del clan. / Encargo cumplido: Un buen pico. | toasts []
+[346s] PISTA: Arriba ves lo que pide tu atención, de lo más urgente a lo menos.
+[387s] MINUTO 6: HUD D10 · Prim. · A1 Superficie 👥 7 🍄 114 🪨 14 ✨ 1 ▾ | encargos 🍄 Un huerto por boca 28% ⛏ Un nivel más abajo 0% | registro: «El mito de Bugzo» ya es una enseñanza del clan. / «El mito de Kuzaug» ya es una enseñanza del clan. / Encargo cumplido: Un buen pico. | toasts []
+[397s] PISTA: Toca un animal para cazarlo. Con «Si falta comida» los cazan solos cuando haga falta.
+[447s] PISTA: ¿Marcaste de más? ✖ Cancelar borra las marcas que arrastres.
+[448s] MINUTO 7: HUD D10 · Prim. · A1 Superficie 👥 7 🍄 115 🪨 14 ✨ 1 ▾ | encargos 🍄 Un huerto por boca 28% ⛏ Un nivel más abajo 0% | registro: «El mito de Bugzo» ya es una enseñanza del clan. / «El mito de Kuzaug» ya es una enseñanza del clan. / Encargo cumplido: Un buen pico. | toasts []
+[478s] PAUSA: ⏸ Algo para Bugzo | HUD D11 · Prim. · A1
+Superficie
+👥 7
+🍄 117
+🪨 14
+✨ 1
+▾
+[489s] PISTA: Pausa cuando quieras: puedes dar órdenes con el tiempo detenido.
+[509s] MINUTO 8: HUD D11 · Prim. · A1 Superficie 👥 7 🍄 121 🪨 14 ✨ 1 ▾ | encargos 🍄 Un huerto por boca 28% ⛏ Un nivel más abajo 0% | registro: «El mito de Bugzo» ya es una enseñanza del clan. / «El mito de Kuzaug» ya es una enseñanza del clan. / Encargo cumplido: Un buen pico. | toasts ["📜 Algo para Bugzo"]
+[529s] PISTA: Lo crudo guardado se pudre, más con calor y humedad. Lo cocinado aguanta; lo que sobra, mejor en bocas o en tratos.
+[570s] PISTA: Los heridos sanan descansando. Bájales las prioridades mientras tanto.
+[570s] MINUTO 9: HUD D11 · Prim. · A1 Superficie 👥 7 🍄 122 🪨 14 ✨ 1 ▾ | encargos 🍄 Un huerto por boca 28% 👥 Que sanen 0% ⛏ Un nivel más abajo 0% | registro: Doran Cobrizo descansa con la mano vendada en musgo. / Sin respuesta a «Un mal golpe»: se eligió «Que descanse dos días». / «El mito de Bugzo» ya es una enseñanza del clan. | toasts []
+[610s] PISTA: 🛡 Reclutar deja a alguien bajo tu mando directo. Toca el mapa para moverlo.
+[631s] MINUTO 10: HUD D12 · Prim. · A1 Superficie 👥 7 🍄 127 🪨 14 ✨ 1 ▾ | encargos 🍄 Un huerto por boca 28% 👥 Que sanen 0% ⛏ Un nivel más abajo 0% | registro: Doran Cobrizo descansa con la mano vendada en musgo. / Sin respuesta a «Un mal golpe»: se eligió «Que descanse dos días». / «El mito de Bugzo» ya es una enseñanza del clan. | toasts []
+[632s] ALMACÉN: 🍄
+Comida
+Huertos, recolección y caza
+127
+🪨
+Piedra
+Huertos (5 por casilla), hogueras (3) y herramientas (2)
+14
+✨
+Mineral
+Se guarda para lo que viene
+1
+🪵
+Combustible
+tallos secos de los huertos, tierra y hongos
+21
+🟫
+Cuero
+Cada cuero abriga a un enano en invierno (0 de 7)
+0
+🦴
+Hueso
+Con 1 de piedra hace una herramienta
+0
+🪓
+Herramientas
+0 guardadas, 0 en uso: excavar y cazar rinde más
+0+0
+INVIERNO
+
+✔ Alcanza: la comida cubrirá 15 de 15 días de invierno.
+
+Faltan 34 días para el invierno. Al llegar habrá unos 169 de comida y hacen falta 0 para 7 enanos. Los huertos dan 16 por día (16 con la helada).
+
+FAMILIAS
+
+Lugar para 14 (vivos 7)
+
+Hay lugar y comida para que las parejas tengan hijos.
+
+CAZA
+Corzuelos (8)
+Nunca
+Si falta
+Siempre
+
+Toca un animal en el mapa para cazar solo ese.
+
+EL LUGAR
+
+📍 Vega Quieta · Clima cálido, sin invierno
+
+🍄 Se pudre
+Se pudren ~3 por día (2,5 % de lo crudo guardado). Lo cocinado aguanta.
+EXCAVADO HASTA AHORA
+Piedra
+14 (arenisca 14)
+Mineral y gemas
+1 (estaño 1)
+Tierra
+20 (tierra negra 20)
+[634s] MENÚ → MUNDO: TU COLONIA
+Vega Quieta
+
+Pradera · Roca sedimentaria · 24 °C
+
+VISITAS
+
+Nadie acampa en la ladera ahora. Las visitas llegan en primavera, verano y otoño.
+
+CLANES VECINOS
+
+🏠 en paz · 🏰 belicoso · ♥ amigos · + cordial · ≈ indiferente · − recelosa · ✕ hostil
+
+🏰
+Clan Gredadura
+≈ Indiferente · a 3 días
+›
+🏰
+Clan Cenizarroja
+≈ Indiferente · a 10 días
+›
+🏠
+Clan Arcilladura
++ Cordial · a 10 días
+›
+🏠
+Clan Pizarravieja
+≈ Indiferente · a 22 días
+›
+🏠
+Clan Fraguanegra
++ Cordial · a 23 días
+›
+🏠
+Clan Peñarroja
+≈ Indiferente · a 26 días
+›
+🏠
+Clan Escoriaviva
+≈ Indiferente · a 27 días
+›
+🏠
+Clan Ocrelarga
+≈ Indiferente · a 29 días
+›
+🏠
+Clan Turbaalta
+≈ Indiferente · a 36 días
+›
+🏠
+Clan Turbaparda
+≈ Indiferente · a 38 días
+›
+[635s] FICHA CLAN: ‹ Todos los clanes
+🏰 CLAN BELICOSO
+Clan Gredadura
+Relación
+≈
+Indiferente (-14)
+Población
+151: 40 niños, 97 adultos, 14 ancianos
+Camino
+a 3 días de la colonia
+Tierra
+Selva · Espesura Lejana
+SU CULTURA
+Pone a la familia primero
+Ama lo que crece
+
+🗿 Veneran a Masso, el Mudo de las Lascas.
+[635s] CARTAS EN LA PILA (1): {"Algo para Bugzo":1}
+CARTAS VISTAS ABIERTAS: []
+PAUSAS: ["264s ⏸ Un mal golpe","478s ⏸ Algo para Bugzo"]
+ERRORES: []

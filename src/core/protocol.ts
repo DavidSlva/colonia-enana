@@ -44,6 +44,13 @@ export type ToSim =
   | { type: "query"; what: "world" }
   /** Lápida de un difunto (REV3-03): responde "grave". */
   | { type: "query"; what: "grave"; person: number }
+  /** Qué es una casilla (MAPA-02, LUGAR-02): material, dureza, qué da y, si es huerto, cuánto rinde. Responde "tile". */
+  | { type: "query"; what: "tile"; x: number; y: number; z: number }
+  /**
+   * LUGAR-01: la herramienta 🌱 está elegida (on) o no. Mientras está, la foto trae `farmWater` del nivel visible
+   * cuando cambia (otro nivel, el mapa o el pedido).
+   */
+  | { type: "farmwater"; on: boolean }
   | { type: "view"; z: number }
   | { type: "designate"; x0: number; y0: number; x1: number; y1: number; z: number; mark: Mark }
   /** Huertos en un rectángulo (cada casilla cuesta piedra; se plantan mientras alcance). */
@@ -140,6 +147,84 @@ export interface SlowInfo {
   place?: string;
   /** Lo que el lugar aprieta (systems/lugar.ts): comida que se pudre hoy y huertos secos. */
   pressure?: PlacePressure | null;
+  /** MAPA-04: estaciones en que hiela en este lugar (primavera, verano, otoño, invierno). */
+  cold?: boolean[];
+  /** MAPA-05: lo hondo que la colonia ya alcanzó (cavernas abiertas y el nivel del acuífero). */
+  deep?: DeepInfo | null;
+  /** LUGAR-04: fieras que rondan (todos los niveles) y heridos graves por ellas que todavía sanan. */
+  danger?: DangerInfo | null;
+  /** REV4-11: visitantes acampados en la ladera (superficie, z = 0) mientras dura la visita. */
+  visitors?: VisitorCamp[];
+}
+
+/** REV4-11: campamento de una visita en el mapa local: la tienda y una casilla por figura (pares x, y). */
+export interface VisitorCamp {
+  clan: number;
+  name: string;
+  kind: "comerciantes" | "viajeros";
+  /** Carta de la visita, o −1 si ya se respondió (tocar abre entonces el clan en el mapa del mundo). */
+  card: number;
+  tent: [number, number];
+  people: number[];
+}
+
+/** MAPA-05: estratos hondos del lugar y si la colonia ya llegó. */
+export interface DeepInfo {
+  /** Niveles con cavernas a los que un colono vivo ya puede llegar caminando. */
+  cavernsOpen: number[];
+  /** Nivel del acuífero (roca empapada), o -1 si este lugar no tiene. */
+  aquiferZ: number;
+  /** Nivel más hondo que alcanza un colono vivo (por escaleras). */
+  reachedZ: number;
+}
+
+/** LUGAR-04: el peligro del lugar en la partida. */
+export interface DangerInfo {
+  /** Fieras vivas en todo el mapa, por especie (solo las que hay). */
+  beasts: { name: string; n: number }[];
+  total: number;
+  /** Colonos con una herida grave de fiera que todavía no sana. */
+  hurt: number;
+  /** Peligro del lugar, 0..100 (el del mundo). */
+  level: number;
+}
+
+/** Qué es una casilla (MAPA-02) y, si es huerto o suelo libre, cuánto rendiría (LUGAR-02). */
+export interface TileMsg {
+  type: "tile";
+  x: number;
+  y: number;
+  z: number;
+  tile: number;
+  /** Tipo en palabras: "roca", "huerto"… */
+  kind: string;
+  /** Material ("granito"; vacío si no tiene) y su frase. */
+  mat: string;
+  desc: string;
+  /** Excavarla: % del tiempo de la piedra común y la palabra ("lenta"); null si no se excava. */
+  dig: { pct: number; label: string } | null;
+  /** Lo que da al excavarla, en líneas cortas con ícono. */
+  gives: string[];
+  /** Huerto (o suelo donde se puede plantar): comida por día ahora, la de un huerto entero y por qué rinde menos. */
+  farm?: FarmTileInfo;
+}
+
+export interface FarmTileInfo {
+  /** ¿Ya es huerto? (si no, es suelo libre donde se podría plantar). */
+  planted: boolean;
+  /** Comida por día ahora (estación actual) y la de un huerto con agua cerca en una estación buena. */
+  perDay: number;
+  full: number;
+  /** % del año, en promedio. */
+  yearPct: number;
+  /** Agua a `radius` casillas o menos. */
+  water: boolean;
+  radius: number;
+  /** % que rinde sin agua en este lugar (100 = da igual). */
+  dryPct: number;
+  /** Estación actual y lo que le hace a este huerto (vacío si nada). */
+  season: string;
+  seasonNote: string;
 }
 
 /** Presión del lugar para el almacén y las pistas (decisión "El lugar aprieta"). */
@@ -300,6 +385,11 @@ export interface Snapshot {
   mats?: Uint8Array;
   /** Hogueras del nivel visible: x, y, encendida (1/0), de a tres. */
   hearths?: Int16Array;
+  /**
+   * LUGAR-01: casillas del nivel visible con agua a FARM_WATER_RADIUS o menos (1/0), mientras la herramienta 🌱 está
+   * elegida y el lugar tiene huertos secos (dryFarmPct < 100). Solo viene cuando cambia; vacío = sin máscara.
+   */
+  farmWater?: Uint8Array;
 }
 
 /** Ficha de un colono inspeccionado. */
@@ -390,4 +480,5 @@ export type FromSim =
   | PantheonMsg
   | WorldMsg
   | { type: "site"; eval: SiteEval }
+  | TileMsg
   | { type: "error"; message: string; tag?: string };

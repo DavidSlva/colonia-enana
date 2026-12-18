@@ -1,0 +1,294 @@
+[2s] LUGAR ELEGIDO (cell:11,40):
+Yermo de Veligund
+
+Desierto · Roca sedimentaria · 14 °C
+
+🍄
+○○○
+Comida
+🪨
+○○○
+Piedra
+⛏️
+○○○
+Mineral
+💧
+○○○
+Agua
+❄️
+●●○
+Frío
+⚔️
+○○○
+Peligro
+✓
+Tierra tranquila: casi sin fieras
+⚠
+Casi nada crece ni corre por aquí
+⚠
+Mucha tierra y poca roca a mano
+⚠
+Casi sin vetas
+
+Roca sedimentaria: capas blandas y mucha tierra arriba; poco mineral
+[4s] LLEGADA:
+Llegada a Yermo de Veligund
+
+Es primavera. 7 enanos llegan con poca comida y muchas ganas de cavar.
+Marca roca para excavar (⛏) y planta huertos (🌱) antes de que falte comida.
+[6s] PISTA: Esta es tu colonia. Arrastra con dos dedos para mirar alrededor y pellizca para acercar.
+[7s] velocidad 4x
+[47s] PISTA: Elige 🪜 Escalera y toca el suelo: tus colonos cavarán un paso hacia la roca.
+[68s] MINUTO 1: HUD D3 · Prim. · A1 Superficie 👥 7 🍄 23 🪨 10 ✨ 0 ▾ | encargos 🍄 Sembrar hongos 0% 🏠 Entrar en la montaña 0% 🍄 Llenar la despensa 32% | registro: Doran Piedrafría talló la primera figura de la colonia. / La expedición llega a Yermo de Veligund. | toasts ["📜 Una figura en la piedra"]
+[78s] PAUSA: ⏸ Queda poca comida | HUD D3 · Prim. · A1
+Superficie
+👥 7
+🍄 16
+🪨 10
+✨ 0
+▾
+[89s] PISTA: Las cartas cuentan lo que pasa. Toca «¿Por qué?» para ver la causa.
+[129s] PAUSA: ⏸ Algo para Gosern | HUD D4 · Prim. · A1
+Superficie
+👥 7
+🍄 17
+🪨 10
+✨ 0
+▾
+[130s] PISTA: En 🔨 Construir elige 🌱 Huerto y marca suelo libre. Cada casilla gasta cinco piedras 🪨 y da hongos.
+[130s] MINUTO 2: HUD D4 · Prim. · A1 Superficie 👥 7 🍄 17 🪨 10 ✨ 0 ▾ | encargos 🍄 Sembrar hongos 0% 🏠 Entrar en la montaña 0% 🍄 Llenar la despensa 24% | registro: Una bandada de paso dio de comer a la colonia. / Los devotos ven aquí la mano de Mimagkis. / Doran Piedrafría talló la primera figura de la colonia. | toasts ["📜 Pájaros de paso","📜 Algo para Gosern"]
+[171s] PISTA: Los encargos son ideas de la colonia, no órdenes. Cúmplelos cuando quieras.
+[191s] MINUTO 3: HUD D6 · Prim. · A1 Superficie 👥 7 🍄 38 🪨 10 ✨ 0 ▾ | encargos 🍄 Sembrar hongos 0% 🏠 Entrar en la montaña 0% 🍄 Llenar la despensa 54% | registro: El cuenco quedó en la grieta. A la mañana estaba vacío, y nadie pregunta. / Sin respuesta a «Algo para Gosern»: se eligió «Dejar la ofrenda (−3 comida)». / Brunilda Cobrizo y Doran Piedrafría se hicieron amigos cavando. | toasts ["👶 Crecimiento frenado: Con tan poca comida guardada, ninguna pareja busca tener hijos.","📜 Setas tras la lluvia","📜 Amistad de pico y pala"]
+[212s] PISTA: En 📋 Trabajo eliges quién hace qué: 1 es lo primero, – es nunca.
+[252s] MINUTO 4: HUD D8 · Prim. · A1 Superficie 👥 7 🍄 24 🪨 10 ✨ 0 ▾ | encargos 🍄 Sembrar hongos 0% 🏠 Entrar en la montaña 0% 🍄 Llenar la despensa 34% | registro: El cuenco quedó en la grieta. A la mañana estaba vacío, y nadie pregunta. / Sin respuesta a «Algo para Gosern»: se eligió «Dejar la ofrenda (−3 comida)». / Brunilda Cobrizo y Doran Piedrafría se hicieron amigos cavando. | toasts []
+[253s] ALMACÉN: 🍄
+Comida
+Huertos, recolección y caza
+24
+🪨
+Piedra
+Huertos (5 por casilla), hogueras (3) y herramientas (2)
+10
+✨
+Mineral
+Se guarda para lo que viene
+0
+🪵
+Combustible
+tallos secos de los huertos, tierra y hongos
+13
+🟫
+Cuero
+Cada cuero abriga a un enano en invierno (0 de 7)
+0
+🦴
+Hueso
+Con 1 de piedra hace una herramienta
+0
+🪓
+Herramientas
+0 guardadas, 0 en uso: excavar y cazar rinde más
+0+0
+INVIERNO
+
+⚠ No alcanza: la comida cubrirá 5 de 15 días de invierno.
+
+Faltan 38 días para el invierno. Al llegar habrá unos 35 de comida y hacen falta 105 para 7 enanos.
+
+Huertos 🌱 bajo tierra (no se hielan), caza y cocina en una hoguera 🔥.
+
+FAMILIAS
+
+Lugar para 10 (vivos 7)
+
+Queda poco lugar: los embarazos se vuelven raros. Excavar salas bajo tierra da más (1 por cada 8 casillas).
+
+CAZA
+Saltarenas (3)
+Nunca
+Si falta
+Siempre
+
+Toca un animal en el mapa para cazar solo ese.
+
+EL LUGAR
+
+📍 Yermo de Veligund · Clima templado, con invierno helado; sequía en verano
+
+🍄 Se pudre
+Lo crudo guardado se pudre a 1 % por día; lo poco se come antes.
+EXCAVADO HASTA AHORA
+Tierra
+12 (arena 12)
+[263s] PISTA: Los espíritus son lo que creen tus enanos. En ☰ Menú › Espíritus ves su favor y sus mitos.
+[273s] PAUSA: ⏸ Un sueño con dueño | HUD D9 · Prim. · A1
+Superficie
+👥 7
+🍄 24
+🪨 10
+✨ 0
+▾
+[284s] PAUSA: ⏸ Queda poca comida | HUD D9 · Prim. · A1
+Superficie
+👥 7
+🍄 17
+🪨 10
+✨ 0
+▾
+[304s] PISTA: La comida 🍄 baja. Más huertos, y que alguien tenga Agricultura en prioridad 1.
+[314s] MINUTO 5: HUD D10 · Prim. · A1 Superficie 👥 7 🍄 10 🪨 10 ✨ 0 ▾ | encargos 🍄 Sembrar hongos 0% 🏠 Entrar en la montaña 0% 🍄 Llenar la despensa 14% | registro: Los devotos ven aquí la mano de Gosern. / El cuenco quedó en la grieta. A la mañana estaba vacío, y nadie pregunta. / Sin respuesta a «Algo para Gosern»: se eligió «Dejar la ofrenda (−3 comida)». | toasts ["📜 Un sueño con dueño"]
+[335s] PAUSA: ⏸ Risas que no caen bien | HUD D11 · Prim. · A1
+Superficie
+👥 7
+🍄 12
+🪨 10
+✨ 0
+▾
+[345s] PISTA: Arriba ves lo que pide tu atención, de lo más urgente a lo menos.
+[375s] MINUTO 6: HUD D11 · Prim. · A1 Superficie 👥 7 🍄 12 🪨 10 ✨ 0 ▾ | encargos 🍄 Sembrar hongos 0% 🏠 Entrar en la montaña 0% 🍄 Llenar la despensa 17% | registro: El sueño de Gundo Raíz ya es parte de lo que se cuenta. / Sin respuesta a «Un sueño con dueño»: se eligió «Escucharlo junto al fuego». / Queda poca comida: los enanos salen a recolectar hongos silvestres. Un huerto 🌱 da más y sin trabajo. | toasts ["📜 Risas que no caen bien"]
+[386s] PISTA: Toca un animal para cazarlo. Con «Si falta comida» los cazan solos cuando haga falta.
+[436s] PISTA: Pausa cuando quieras: puedes dar órdenes con el tiempo detenido.
+[436s] MINUTO 7: HUD D11 · Prim. · A1 Superficie 👥 7 🍄 11 🪨 10 ✨ 0 ▾ | encargos 🍄 Sembrar hongos 0% 🏠 Entrar en la montaña 0% 🍄 Llenar la despensa 15% | registro: «El mito de Gosern» ya es una enseñanza del clan. / Bastián Cobrizo y Gundo Raíz se hicieron amigos cavando. / El sueño de Gundo Raíz ya es parte de lo que se cuenta. | toasts ["📜 Amistad de pico y pala"]
+[496s] MINUTO 8: HUD D12 · Prim. · A1 Superficie 👥 7 🍄 11 🪨 10 ✨ 0 ▾ | encargos 🍄 Sembrar hongos 0% 🏠 Entrar en la montaña 0% 🍄 Llenar la despensa 15% | registro: «El mito de Gosern» ya es una enseñanza del clan. / Bastián Cobrizo y Gundo Raíz se hicieron amigos cavando. / El sueño de Gundo Raíz ya es parte de lo que se cuenta. | toasts []
+[517s] PAUSA: ⏸ El consejo del fuego | HUD D12 · Prim. · A1
+Superficie
+👥 7
+🍄 4
+🪨 10
+✨ 0
+▾
+[557s] MINUTO 9: HUD D12 · Prim. · A1 Superficie 👥 7 🍄 48 🪨 10 ✨ 0 ▾ | encargos 🍄 Sembrar hongos 0% 🏠 Entrar en la montaña 0% 🍄 Llenar la despensa 68% | registro: Una lluvia trajo setas a la ladera. / Los devotos ven aquí la mano de Kraukam. / «El mito de Gosern» ya es una enseñanza del clan. | toasts ["📜 El consejo del fuego","📜 Setas tras la lluvia"]
+[618s] MINUTO 10: HUD D13 · Prim. · A1 Superficie 👥 7 🍄 48 🪨 10 ✨ 0 ▾ | encargos 🍄 Sembrar hongos 0% 🏠 Entrar en la montaña 0% 🔨 Un buen pico 0% | registro: Ivar Musgo se calló. Por ahora. / Sin respuesta a «Risas que no caen bien»: se eligió «Pedirle respeto a Ivar Musgo». / Una lluvia trajo setas a la ladera. | toasts []
+[618s] ALMACÉN: 🍄
+Comida
+Huertos, recolección y caza
+48
+🪨
+Piedra
+Huertos (5 por casilla), hogueras (3) y herramientas (2)
+10
+✨
+Mineral
+Se guarda para lo que viene
+0
+🪵
+Combustible
+tallos secos de los huertos, tierra y hongos
+33
+🟫
+Cuero
+Cada cuero abriga a un enano en invierno (0 de 7)
+0
+🦴
+Hueso
+Con 1 de piedra hace una herramienta
+0
+🪓
+Herramientas
+0 guardadas, 0 en uso: excavar y cazar rinde más
+0+0
+INVIERNO
+
+⚠ No alcanza: la comida cubrirá 5.285714285714286 de 15 días de invierno.
+
+Faltan 33 días para el invierno. Al llegar habrá unos 37 de comida y hacen falta 105 para 7 enanos.
+
+Huertos 🌱 bajo tierra (no se hielan), caza y cocina en una hoguera 🔥.
+
+FAMILIAS
+
+Lugar para 10 (vivos 7)
+
+Queda poco lugar: los embarazos se vuelven raros. Excavar salas bajo tierra da más (1 por cada 8 casillas).
+
+CAZA
+Saltarenas (3)
+Nunca
+Si falta
+Siempre
+
+Toca un animal en el mapa para cazar solo ese.
+
+EL LUGAR
+
+📍 Yermo de Veligund · Clima templado, con invierno helado; sequía en verano
+
+🍄 Se pudre
+Lo crudo guardado se pudre a 1 % por día; lo poco se come antes.
+EXCAVADO HASTA AHORA
+Tierra
+24 (arena 24)
+[620s] MENÚ → MUNDO: TU COLONIA
+Yermo de Veligund
+
+Desierto · Roca sedimentaria · 14 °C
+
+VISITAS
+
+Nadie acampa en la ladera ahora. Las visitas llegan en primavera, verano y otoño.
+
+CLANES VECINOS
+
+🏠 en paz · 🏰 belicoso · ♥ amigos · + cordial · ≈ indiferente · − recelosa · ✕ hostil
+
+🏠
+Clan Peñarroja
++ Cordial · a 9 días
+›
+🏠
+Clan Ocrelarga
++ Cordial · a 11 días
+›
+🏠
+Clan Arcilladura
+≈ Indiferente · a 14 días
+›
+🏠
+Clan Escoriaviva
+≈ Indiferente · a 15 días
+›
+🏠
+Clan Pizarravieja
+≈ Indiferente · a 18 días
+›
+🏰
+Clan Gredadura
+≈ Indiferente · a 20 días
+›
+🏠
+Clan Turbaparda
+≈ Indiferente · a 21 días
+›
+🏰
+Clan Cenizarroja
+≈ Indiferente · a 21 días
+›
+🏠
+Clan Turbaalta
+≈ Indiferente · a 22 días
+›
+🏠
+Clan Fraguanegra
+≈ Indiferente · a 22 días
+›
+[621s] FICHA CLAN: ‹ Todos los clanes
+🏠 CLAN
+Clan Peñarroja
+Relación
++
+Cordial (+19)
+Población
+127: 34 niños, 80 adultos, 13 ancianos
+Camino
+a 9 días de la colonia
+Tierra
+Bosque · Bosque de Galenir
+SU CULTURA
+Ama lo que crece
+Cree que trabajar es para tontos
+
+🗿 Veneran a Grabrik, la Espalda del Mundo.
+[621s] CARTAS EN LA PILA (3): {"El consejo del fuego":1,"Setas tras la lluvia":1,"Amistad de pico y pala":1}
+CARTAS VISTAS ABIERTAS: []
+PAUSAS: ["78s ⏸ Queda poca comida","129s ⏸ Algo para Gosern","273s ⏸ Un sueño con dueño","284s ⏸ Queda poca comida","335s ⏸ Risas que no caen bien","517s ⏸ El consejo del fuego"]
+ERRORES: []

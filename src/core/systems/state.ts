@@ -275,12 +275,12 @@ export class SystemsState {
    * Ganchos de la Era de la Piedra Viva (stoneage.ts). Null sin ese módulo.
    *  - speedHook: ajusta la velocidad de trabajo (herramientas de piedra) al refrescarla.
    *  - eatHook: el colono `a` acaba de comer una ración; true si era comida cocinada.
-   *  - digHook: se excavó la casilla `i`, sólida de tipo `tile` (tierra y hongos dan combustible; el material
-   *    puede dar más: árbol, turba, hulla).
+   *  - digHook: se excavó la casilla `i`, sólida de tipo `tile` y de material `mat` (el de antes de excavar: tierra
+   *    y hongos dan combustible; el material de la tierra o la mena puede dar más: árbol, turba, hulla).
    */
   speedHook: ((a: number, skill: number, v: number) => number) | null = null;
   eatHook: ((a: number) => boolean) | null = null;
-  digHook: ((tile: number, a: number, i: number) => void) | null = null;
+  digHook: ((tile: number, a: number, i: number, mat: number) => void) | null = null;
 
   constructor(map: GameMap, agents: Agents, farmSlices: number) {
     this.jobs = new JobBoard(map);
