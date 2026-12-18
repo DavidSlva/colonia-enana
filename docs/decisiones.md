@@ -204,3 +204,10 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
   - Tono por defecto: sobrio con humor seco, español neutro con "tú", textos cortos con límites de largo; la primera opción de una carta es siempre la prudente.
 - **Por qué:** los jugadores de ambos juegos se frustran con muertes sin causa clara y con inicios opacos. En el celular la partida se juega a ratos, así que el juego debe parar solo cuando importa y resumir lo que pasó.
 - **Para David (con valor por defecto mientras tanto):** tono, magia, final, legado entre partidas y nombre del juego. Están en el backlog.
+
+## 2026-12-18 · Estilo visual (pregunta abierta 7)
+
+- **Duda:** ASCII o gráficos, y cómo hacerlos legibles en una pantalla chica.
+- **Qué hacen ellos:** Dwarf Fortress pasó de ASCII a mosaicos de 32×32 en Steam porque el ASCII depende del color y excluía a jugadores daltónicos y con dislexia. RimWorld usa sprites simples con siluetas claras.
+- **Decisión:** pixel art de 12×12 generado por código (`src/art/`), legible primero por brillo y forma y después por color. Cada nivel hacia abajo se ve más frío y oscuro. Ningún dato depende solo del color (patrones propios por casilla, colores Okabe-Ito en las marcas, cara + color en el ánimo). Enanos: sombrero y barba = identidad, pose = actividad, casco y escudo = reclutado. Zoom en escalas enteras.
+- **Por qué:** cero archivos de imagen, contenido original, y se lee bien en 384 px. Detalle y fuentes en `docs/experiencia/visual.md`; vista previa en `art.html`.
