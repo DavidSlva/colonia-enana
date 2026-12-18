@@ -2,6 +2,7 @@
  * Hilo principal: dibuja las fotos que manda la simulación (Web Worker) y le envía las órdenes.
  * Nada de la simulación corre aquí.
  */
+import { demoHuertosAt } from "./client/huertos-demo";
 import { Mark, Tile } from "./core/map";
 import {
   BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID, handFlags,
@@ -121,7 +122,7 @@ const feel = <K extends FeedbackType>(t: K, p: Parameters<typeof feedback.emit<K
 let watch = new SnapshotWatcher(feel);
 
 /** Piedra por casilla de huerto (FARM_COST de src/core/sim.ts). */
-const FARM_STONE = 5;
+const FARM_STONE = 2;
 const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0" };
 
 // --- Mensajes de la simulación ---
@@ -144,6 +145,11 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (m.aguaObj) {
       aguaObj = m.aguaObj.length ? m.aguaObj : null;
       aguaObjZ = m.z;
+    }
+    if (m.plots) {
+      plots = m.plots.length ? m.plots : null;
+      semillero = m.semillero && m.semillero.length ? m.semillero : null;
+      plotsZ = m.z;
     }
     if (m.farmWater) {
       farmWater = m.farmWater.length ? m.farmWater : null;
@@ -901,6 +907,10 @@ let waterStateZ = -1;
 /** Fase 6b, segunda parte: objetos del agua del nivel visible (nasas, pozos, acequias, avisos), del worker cuando cambian. */
 let aguaObj: Int16Array | null = null;
 let aguaObjZ = -1;
+/** Fase 6f: los bancales y el semillero del nivel visible (del worker cuando cambian). */
+let plots: Int32Array | null = null;
+let semillero: Int32Array | null = null;
+let plotsZ = -1;
 /** MAPA-02 y LUGAR-02: tocar una casilla con 👆 Elegir abre su tarjeta (el worker dice qué es y qué da). */
 let tileAsked: { x: number; y: number; z: number } | null = null;
 function tileInfo(i: number): void {
@@ -946,6 +956,23 @@ function onTileInfo(t: TileMsg): void {
         : act === "tapar" ? "🧱 Van a tapar la grieta."
         : "Se quitó la acequia.",
       );
+    }),
+  );
+  // Fase 6f: Cultivo ▾ y "Dejar vacío" en la tarjeta del bancal.
+  thingBody.querySelectorAll<HTMLButtonElement>('[data-act="bancal"]').forEach((b) =>
+    b.addEventListener("click", () => {
+      const bc = t.bancal;
+      if (!bc) return;
+      feedback.emit("ui.tap", {});
+      dlgThing.close();
+      if (b.dataset.fallow !== undefined) {
+        const fallow = b.dataset.fallow === "1";
+        send({ type: "bancal", pos: bc.pos, crop: -1, fallow });
+        toast(fallow ? "El bancal queda vacío: descansa hasta que lo vuelvas a sembrar." : "🌱 Lo vuelven a sembrar.");
+      } else {
+        send({ type: "bancal", pos: bc.pos, crop: Number(b.dataset.crop) });
+        toast("🌱 Cultivo cambiado: entra en la próxima siembra.");
+      }
     }),
   );
   // Fase 6a: Quitar / No aquí sobre una obra sola, y Permitir en una zona "No aquí".
@@ -1423,6 +1450,9 @@ function frame(now: number): void {
       farmWater: tool === "farm" && farmWaterZ === viewZ ? farmWater : null,
       waterState: waterStateZ === viewZ ? waterState : null,
       aguaObj: aguaObjZ === viewZ ? aguaObj : null,
+      plots: plotsZ === viewZ ? plots : null,
+      semillero: plotsZ === viewZ ? semillero : null,
+      farmLens: tool === "farm",
       visitors: viewZ === 0 ? slow?.visitors : null,
       piedra: viewZ === 0 ? slow?.trato?.piedra ?? null : null,
       brillo,
@@ -2699,6 +2729,28 @@ if (new URLSearchParams(location.search).get("demo") === "obras") {
       tileAsked = { x, y, z };
       send({ type: "query", what: "tile", x, y, z });
     }
+  };
+}
+
+// Fase 6f: `?demo=huertos` deja en la consola demoHuertos(): diez bancales en estados distintos en el nivel 1, con la
+// cámara encima (src/client/huertos-demo.ts); verBancal(k) abre la tarjeta del bancal k (0 a 9).
+if (new URLSearchParams(location.search).get("demo") === "huertos") {
+  const at = () => (snap ? demoHuertosAt(snap.w, snap.h) : null);
+  (window as unknown as { demoHuertos: () => void }).demoHuertos = () => {
+    send({ type: "demo_huertos" });
+    const a = at();
+    if (a) {
+      goTile(a.x + 7, a.y + 2, a.z);
+      cam.tile = 40;
+    }
+  };
+  (window as unknown as { verBancal: (k: number) => void }).verBancal = (k) => {
+    const a = at();
+    if (!a) return;
+    const x = a.x + 1 + (k % 5) * 3;
+    const y = a.y + 1 + Math.floor(k / 5) * 3;
+    tileAsked = { x, y, z: a.z };
+    send({ type: "query", what: "tile", x, y, z: a.z });
   };
 }
 

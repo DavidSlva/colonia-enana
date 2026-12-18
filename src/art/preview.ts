@@ -9,6 +9,8 @@ import {
   buildAtlas, buildIconAtlas, DwarfCache, terrainPalette, kindOf, tileMask, variantOf, flatColor, ambient, dwarfLook,
   contrast, hex, toHex, gray, simulateCVD, ICON_NAMES, MARK_NAMES, ICON_SIZE, iconSprite, spriteCanvas,
   dwarfSprite, paintTile, toImageData, type AnyCanvas, Hand, HAND_COUNT, HAND_NAMES,
+  HUERTO_SIZE, camaSprite, cultivoSprite, malezaSprite, mohoSprite, mosquillaSprite, huertoIconSprite, semilleroSprite,
+  HUERTO_ICON_NAMES, type Sprite,
 } from "./index";
 
 const app = document.getElementById("app")!;
@@ -454,6 +456,54 @@ function sceneCanvas(k: number, o: SceneOpts): HTMLCanvasElement {
     row2.appendChild(blitScaled(c, intScale(36), m));
   }
   el.appendChild(row2);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Huertos vivos (fase 6f)
+
+/** Un bancal armado por capas (cama, cultivo, maleza, pestes), como lo dibuja render.ts. */
+function bancalCanvas(layers: Sprite[]): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = HUERTO_SIZE;
+  c.height = HUERTO_SIZE;
+  const g = c.getContext("2d")!;
+  for (const l of layers) g.drawImage(spriteCanvas(l), 0, 0);
+  return c;
+}
+
+{
+  const el = section(
+    "Huertos vivos (fase 6f)",
+    "Fila 1: cama fresca, gastada y sin cama. Fila 2: las cinco etapas del bollo y de la barba, la oreja y la luz fría maduras. Fila 3: maleza (poca y mucha), moho (señal y brote), mosquilla (señal en dos cuadros y brote). Fila 4: íconos de lo que falta y semillero vacío, a medias y lleno.",
+  );
+  const k = intScale(36);
+  const rows: [string, HTMLCanvasElement | AnyCanvas][][] = [
+    [0, 1, 2].map((b) => [["cama fresca", "gastada", "sin cama"][b], bancalCanvas([camaSprite(b, 0)])]),
+    [
+      ...[1, 2, 3, 4, 5].map((st): [string, HTMLCanvasElement] => [`bollo ${st}`, bancalCanvas([camaSprite(0, st), cultivoSprite(0, st, st)])]),
+      ...[1, 2, 3].map((cr): [string, HTMLCanvasElement] => [["barba", "oreja", "luz fría"][cr - 1], bancalCanvas([camaSprite(0, cr), cultivoSprite(cr, 4, cr)])]),
+    ],
+    [
+      ["maleza", bancalCanvas([camaSprite(0, 1), cultivoSprite(0, 3, 1), malezaSprite(1)])],
+      ["mucha maleza", bancalCanvas([camaSprite(0, 2), cultivoSprite(0, 3, 2), malezaSprite(2)])],
+      ["moho señal", bancalCanvas([camaSprite(1, 1), cultivoSprite(0, 3, 1), mohoSprite(false)])],
+      ["moho brote", bancalCanvas([camaSprite(1, 2), cultivoSprite(0, 3, 2), mohoSprite(true)])],
+      ["mosquilla 1", bancalCanvas([camaSprite(0, 3), cultivoSprite(0, 3, 3), mosquillaSprite(false, 0)])],
+      ["mosquilla 2", bancalCanvas([camaSprite(0, 3), cultivoSprite(0, 3, 3), mosquillaSprite(false, 1)])],
+      ["mosquilla brote", bancalCanvas([camaSprite(0, 4), cultivoSprite(0, 3, 4), mosquillaSprite(true, 0)])],
+    ],
+    [
+      ...HUERTO_ICON_NAMES.map((n): [string, AnyCanvas] => [n, spriteCanvas(huertoIconSprite(n))]),
+      ...[0, 1, 2].map((f): [string, AnyCanvas] => [["semillero vacío", "a medias", "lleno"][f], spriteCanvas(semilleroSprite(f))]),
+    ],
+  ];
+  rows.forEach((r, n) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    if (n > 0) row.style.marginTop = "8px";
+    for (const [label, cv] of r) row.appendChild(blitScaled(cv, n === 3 ? intScale(27) : k, label));
+    el.appendChild(row);
+  });
 }
 
 // ------------------------------------------------------------------------------------------------

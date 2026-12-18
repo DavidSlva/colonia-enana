@@ -9,8 +9,9 @@ import { esc } from "./colony-ui";
 import { obraHtml, noObrasHtml, obraTitulo, cuartoHtml } from "./obras-ui";
 import { aguaTileHtml } from "./agua-ui";
 
+/** Color de la lente 🌱 según el % (el mismo que `lensColor` de render.ts, sin cargar el dibujante). */
+const lensColor = (pct: number) => (pct >= 100 ? "#8fd16b" : pct >= 75 ? "#d6d36b" : pct >= 50 ? "#ffb347" : "#ff7a66");
 const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : t);
-const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
 
 /** Nivel en palabras: "superficie" o "nivel −3". */
 export function levelName(z: number): string {
@@ -32,7 +33,7 @@ export function tileTitle(t: TileMsg): { icon: string; name: string } {
     : "👣";
   let name: string;
   if (t.tile === Tile.Open) name = t.mat ? `Suelo de ${t.mat}` : "Suelo";
-  else if (t.tile === Tile.Farm) name = "Huerto";
+  else if (t.tile === Tile.Farm) name = t.bancal ? "Bancal" : "Huerto";
   else if (t.tile === Tile.Water) name = "Agua";
   else if (t.tile === Tile.Stair) name = "Escalera";
   else name = cap(t.mat || t.kind);
@@ -62,8 +63,9 @@ export function tileCardHtml(t: TileMsg): string {
   if (rows.length) h += `<ul class="family tile-facts">${rows.join("")}</ul>`;
   // Fase 6b, segunda parte: agua detrás, nasa, pozo, acequia, vega y limo.
   if (t.agua) h += aguaTileHtml(t.agua);
+  if (t.bancal) h += bancalHtml(t.bancal);
   const f = t.farm;
-  if (f && (f.planted || f.dryPct < 100) && !t.obra) h += farmHtml(f);
+  if (f && !t.bancal && f.dryPct < 100 && !t.obra) h += farmHtml(f);
   // Fase 6a: la obra sola de la casilla (¿Por qué?, Quitar, No aquí) y la zona "No aquí" (Permitir).
   if (t.objeto) h += `<h4>${esc(t.objeto.titulo)}</h4><p class="card-text">${esc(t.objeto.texto)}</p>`;
   if (t.obra) h += obraHtml(t.obra);
@@ -90,18 +92,40 @@ export function waterHtml(w: WaterTileInfo): string {
   return h;
 }
 
-/** LUGAR-02: rendimiento de un huerto (o de uno que se plantara en este suelo), con la causa en palabras. */
-function farmHtml(f: NonNullable<TileMsg["farm"]>): string {
-  const frac = f.dryPct === 25 ? "la cuarta parte" : f.dryPct === 50 ? "la mitad" : `el ${f.dryPct} %`;
-  const water = f.dryPct >= 100 ? "" : f.water ? "Hay agua a " + f.radius + " casillas o menos: rinde entero." : `Da ${frac}: no hay agua a ${f.radius} casillas.`;
-  let h = `<h4>${f.planted ? "Este huerto" : "Si plantas un huerto aquí"}</h4>`;
-  h += `<p class="farm-yield${!f.water && f.dryPct < 100 ? " warn" : ""}"><b>${num(f.perDay)}</b> de comida por día ${f.planted ? "ahora" : "en esta estación"}` +
-    `${f.perDay < f.full ? ` <small>(uno entero da ${num(f.full)})</small>` : ""}</p>`;
-  if (water) h += `<p class="hint">${esc(water)}${!f.water ? " Junto a una charca o al agua de lo hondo rinde entero." : ""}</p>`;
-  if (f.seasonNote) h += `<p class="hint">En ${esc(f.season)}, ${esc(f.seasonNote)}.</p>`;
-  if (f.yearPct < 100) h += `<p class="hint">En todo el año, ${f.yearPct} % de uno entero.</p>`;
+/**
+ * Fase 6f ("Huertos vivos"): la tarjeta del bancal en tres líneas (qué es y cuándo madura; cuánto crece y lo que le
+ * falta; quién lo cuida o la peste), el "¿Por qué?" plegado, Cultivo ▾ (data-act="bancal" data-crop) y "Dejar vacío"
+ * (data-act="bancal" data-fallow).
+ */
+export function bancalHtml(b: NonNullable<TileMsg["bancal"]>): string {
+  let h = `<p class="card-text bancal-l1">${esc(b.line1)}</p>`;
+  h += `<p class="card-text bancal-l2" style="color:${lensColor(b.pct)}">${esc(b.line2)}</p>`;
+  h += `<p class="hint bancal-l3">${esc(b.line3)}</p>`;
+  h += `<details class="why"><summary>¿Por qué?</summary><ul class="bancal-why">${b.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></details>`;
+  if (b.crops.length > 1) {
+    h += `<details class="crops"><summary>Cultivo ▾</summary><div class="card-opts">`;
+    for (const c of b.crops) h += `<button data-act="bancal" data-crop="${c.id}"${c.id === b.cropId ? " disabled" : ""}>${esc(c.text)}</button>`;
+    h += `</div></details>`;
+  }
+  h += `<div class="card-opts"><button data-act="bancal" data-fallow="${b.fallow ? 0 : 1}">${b.fallow ? "🌱 Volver a sembrar" : "Dejar vacío"}</button></div>`;
   return h;
 }
+
+/** LUGAR-02 y fase 6f: lo que daría un bancal en este suelo libre (bollo de cueva, cuidado por la colonia). */
+function farmHtml(f: NonNullable<TileMsg["farm"]>): string {
+  const frac = f.dryPct === 25 ? "la cuarta parte" : f.dryPct === 50 ? "la mitad" : `el ${f.dryPct} %`;
+  const water = f.dryPct >= 100 ? "" : f.water ? "Hay agua a " + f.radius + " casillas o menos: crece entero." : `Sin agua a ${f.radius} casillas: la roca da ${frac}, y regando a mano, tres cuartos.`;
+  let h = `<h4>Si haces un bancal aquí</h4>`;
+  h += `<p class="farm-yield${f.perDay < f.full ? " warn" : ""}"><b>${num2(f.perDay)}</b> de comida por casilla y día en esta estación` +
+    `${f.perDay < f.full ? ` <small>(una entera da ${num2(f.full)})</small>` : ""}</p>`;
+  h += `<p class="hint">Cada boca pide unas 3 casillas, y alguien que siembre, escarde y coseche.</p>`;
+  if (water) h += `<p class="hint">${esc(water)}</p>`;
+  if (f.seasonNote) h += `<p class="hint">En ${esc(f.season)}, ${esc(f.seasonNote)}.</p>`;
+  if (f.yearPct < 100) h += `<p class="hint">En todo el año, ${f.yearPct} % de una entera.</p>`;
+  return h;
+}
+
+const num2 = (n: number) => n.toFixed(2).replace(".", ",");
 
 /** Plural simple de un nombre de animal ("garrón" → "garrones", "tragaluz" → "tragaluces"). */
 export function plural(name: string): string {

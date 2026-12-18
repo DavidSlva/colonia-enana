@@ -109,6 +109,44 @@ export const FARM_WINTER_SURFACE_EVERY = 2;
 export const FARM_WATER_RADIUS = 3;
 export const FUNGUS_FOOD = 3;
 
+// --- Huertos vivos (fase 6f, huertos.ts; cimiento 20 y ECON-01) ---
+/** Casillas como mucho por bancal (si se dibuja más, se parte). */
+export const BANCAL_MAX = 16;
+/** Casillas por tanda de siembra o de cosecha (un trabajo). */
+export const TANDA = 4;
+/** Ticks de trabajo (a velocidad 100 %) por casilla al sembrar, cosechar, escardar y rehacer la cama; regar, por bancal. */
+export const SEMBRAR_TICKS = 60;
+export const COSECHAR_TICKS = 70;
+export const ESCARDAR_TICKS = 15;
+export const CAMA_TICKS = 40;
+export const REGAR_TICKS = 300;
+/** Cada cuántos días sin escardar se escarda; desde cuántos hay maleza (75 %) y mucha maleza (50 %). */
+export const ESCARDA_CADA = 3;
+export const MALEZA_JUSTA = 6;
+export const MALEZA_MAL = 12;
+/** Días que dura un riego a mano (el bancal seco crece al 75 % mientras tanto). */
+export const RIEGO_DURA = 3;
+/**
+ * Riego a mano (fase 6f, regla 6 del diseño: "llevar agua en vasija desde la cuenca"): solo hay agua para llevar si
+ * hay agua viva a REGAR_LEJOS casillas o menos del bancal, en su nivel; cada casilla de distancia suma
+ * REGAR_POR_CASILLA ticks al riego (ida y vuelta con la vasija llena).
+ */
+export const REGAR_LEJOS = 24;
+export const REGAR_POR_CASILLA = 10;
+/** Cosechas que da una cama nueva antes de gastarse. */
+export const CAMA_COSECHAS = 4;
+/** Días maduro sin cosechar hasta que se pasa (rinde la mitad) y hasta que se pudre en la cama. */
+export const PASADO_DIAS = 3;
+export const PERDIDO_DIAS = 6;
+/** Casillas que siembra una de semilla; semilla con la que llega la expedición; reserva (% de una siembra entera). */
+export const SEMILLA_CASILLAS = 2;
+export const SEMILLA_INICIAL = 12;
+export const SEMILLA_RESERVA_PCT = 150;
+/** Riesgo (0..100) desde el que una peste puede empezar (en señal). */
+export const RIESGO_UMBRAL = 60;
+/** Casillas que un granjero cuida bien (para el aviso de que faltan manos). */
+export const CASILLAS_POR_GRANJERO = 14;
+
 // --- Recolección de hongos silvestres (REV2-01, forage.ts) ---
 /** Cada cuántos ticks se revisa si hace falta recolectar. */
 export const FORAGE_PERIOD = 50;

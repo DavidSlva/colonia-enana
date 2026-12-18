@@ -860,3 +860,7 @@ ul.libro .why { font-style: italic; opacity: .85; }
 .tr-store .sv { font-size: 14px; text-align: right; }
 .tr-store .tr-nunca { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px; width: 100%; min-height: 44px; background: none; border: 0; padding: 0; text-align: left; color: inherit; }
 .tr-store .tr-nunca[aria-pressed="true"] { opacity: .75; }
+
+/* Fase 6f: el "¿Por qué?" del bancal (place-ui.ts): una línea por condición, a todo el ancho de la tarjeta. */
+ul.bancal-why { list-style: none; margin: 6px 0 0; padding: 0; }
+ul.bancal-why li { padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .08); font-size: 15px; line-height: 1.35; }

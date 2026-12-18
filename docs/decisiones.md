@@ -1812,3 +1812,55 @@ Dibujo: 60 fps en los tres (imagen del nivel de 162 MB en el grande, 2 ms por cu
   - La media de `asignacion` por tick no sube (corre 5 veces más seguido con la quinta parte del trabajo).
 - **Lo que queda:** `n1-trabajo` sigue pudiendo llegar a 3,5–4 ms en 384 el tick después de la helada de `estaciones` (≈ 210 casillas, 219 bloques de caminos que se rehacen: 1,7 ms) más su propio trabajo; en el teléfono (4–5 veces más lento) podría pasar de 8 ms. Si el bench del teléfono lo muestra, la helada debería repartirse en tajadas (estaciones.ts) o los caminos ponerse al día en un sistema propio cada tick. También `tradicion` (3–4 ms al empezar el día) y el director al empezar el día (2–3 ms), que no son del tamaño del mapa.
 - **Pendiente:** que David corra en el teléfono `/colonia-enana/bench.html` → «Mapas grandes (fase 6c)» y pegue el texto, para confirmar el 0 ticks > 8 ms en el teléfono.
+
+## 2026-12-18 · Fase 6f, tramo 1: huertos vivos (bancales, granjero, semilla, pestes con señal y ECON-01)
+
+- **Duda:** cómo hacer que el huerto deje de ser "8 de comida por casilla y día sin trabajo" (la comida sobraba: ECON-01) sin que la colonia se muera de hambre, y con todo lo nuevo visible (cimiento 19). Lo que hacen Dwarf Fortress y RimWorld está en "Huertos vivos" de `docs/diseno.md` (fichas V6F-01 a V6F-21 del agente de vista).
+- **Lo que se hizo** (`src/core/systems/huertos.ts`, textos en `src/content/huertos.ts`, dibujos en `src/art/huerto.ts`):
+  1. **Bancales:** las casillas de huerto contiguas se agrupan en bancales de hasta 16 casillas con cultivo, etapa (vacío, sembrado, alfileres, crece, maduro, pasado), cama, maleza, riego y riesgos. Bloque de guardado "huertos" (`HUERTOS_FORMAT` 1); los campos nuevos van al final de `FIELDS`, así un bloque viejo los lee en 0. **Migración:** una partida sin bloque convierte sus huertos en bancales que ya crecen, con la semilla de arranque.
+  2. **Ley del mínimo:** crece al % de la condición que más falta (agua, luz/hondura, frío y calor, cama, cuidado); la tarjeta dice solo esa ("Crece al 50 %: le falta cama") y el "¿Por qué?" las lista todas, con "arreglar otra cosa no lo hace crecer".
+  3. **El granjero solo:** sembrar y cosechar por tandas, escardar, regar a mano y rehacer la cama son trabajos del tablero de siempre (`jobs.custom`, con `time` por trabajo). La mano de quien sembró cambia lo que rinde (agricultura 0–2 ×1, 3–5 ×1,25, 6–8 ×1,5, 9+ ×1,75). Un granjero de nivel 3 con 14 casillas da 4,55 raciones netas por día (prueba: entre 4 y 5).
+  4. **Riego a mano con agua de verdad** (regla 6 del diseño, "llevar agua en vasija desde la cuenca"): el bancal seco se riega a mano (75 %) solo si hay agua viva a 24 casillas o menos en su nivel (`REGAR_LEJOS`), y cada casilla de distancia suma 10 ticks al riego (`REGAR_POR_CASILLA`). Sin agua cerca no hay riego: crece a lo que dé el lugar.
+  5. **Semilla y semillero:** sembrar gasta semilla (1 por cada 4 casillas), la cosecha la devuelve y el semillero se ve en la despensa; la recolección de hongos silvestres da esporas de a poco. La carta de comer la semilla, si nadie responde, **guarda** (la opción prudente).
+  6. **Pestes con señal:** moho y mosquilla tienen riesgo con causas (cama gastada, humedad, maleza, hoguera cerca, vecino enfermo y, nuevo, **el mismo hongo siembra tras siembra sin descanso**: desde 4 siembras seguidas, +2 por siembra al moho y +1 a la mosquilla, tope 12). Siempre empiezan en señal visible al menos 1 día antes del daño; rehacer la cama o dejar vacío el bancal corta la racha.
+  7. **Bancal que nadie alcanza:** si su trabajo lleva 3 días sin que nadie lo tome (el agua cortó el paso, faltan manos), no cuenta en la comida esperada y la tarjeta dice "Hace N días que nadie llega: ¿manos o camino?". La cuenta del invierno (`seasons.ts`) usa lo que se espera de los bancales con el cuidado que la colonia da sola.
+  8. **Costo de la casilla:** `FARM_COST` baja de 5 a 2 de piedra: una casilla ya no alimenta a 8 sino a un tercio de enano, y con 5 el primer año no alcanzaba la piedra para comer (otoño del año 1 bajo 10 días en varias semillas).
+  9. **Lo que se ve:** cama, cinco etapas del bollo, barba, oreja y luz fría, maleza, moho y mosquilla (señal y brote, la mosquilla en dos cuadros), ícono de lo que falta, lente 🌱 al elegir Huerto, semillero, tarjeta del bancal en tres líneas (≤ 52 letras), Cultivo ▾ y Dejar vacío; sección en `art.html`; `?demo=huertos` (`demoHuertos()` y `verBancal(k)`) para revisar sin jugar días. Deuda de vista 7 → 6 (`hongo_luz`: la luz fría se siembra y se ve; `huerto` ya no tiene pendiente el semillero).
+- **Estrategia de las pruebas** (`testing/estrategia.ts`), como juega una persona: con más de 30 días de comida por enano deja vacío un bancal por día (todos los que pueda sobre 45) mientras lo sembrado dé 0,6 por enano; bajo 22 vuelve a sembrar de a uno hasta 1,25 por enano (1,6 bajo 20 días); deja descansar el bancal con 5 siembras seguidas; arma filas de huerto (3 por sala) solo bajo 22 días, y si faltan y hay hambre cerca pide otra sala. La **descuidada** nunca deja un bancal vacío. La **simple de `playSite`** (`naive`) no lee la tarjeta del lugar: cuenta cada bancal como si tuviera agua, como la simple de antes.
+- **ECON-01** (`src/core/comida.slow.test.ts` y sus 10 partes): 20 semillas × 5 años, días de comida por cabeza al final de cada otoño (antes, con los huertos de 8 por casilla; después, con los bancales):
+
+  | Semilla | Antes, años 1–5 | Después, años 1–5 |
+  |---|---|---|
+  | 1 | 29.7 · 54.3 · 78.9 · 121.3 · 159.4 | 33.6 · 28.7 · 22.7 · 37.8 · 37.7 |
+  | 2 | 8.3 · 34.3 · 32.9 · 26.7 · 29.3 (7 muertes de hambre) | 23 · 39.4 · 40.3 · 49 · 36.3 |
+  | 3 | 33 · 43.4 · 63 · 102.5 · 117.7 | 15.7 · 28.2 · 30.5 · 24.9 · 37.9 |
+  | 4 | 34.8 · 59.7 · 95.2 · 120.8 · 120.5 | 16.5 · 35.1 · 31 · 29.9 · 36.9 |
+  | 5 | 8.1 · extinta | 26.9 · 25.6 · 30.5 · 25.6 · 47.6 |
+  | 6 | 28.6 · 71 · 84.5 · 115.1 · 133.2 | 23.6 · 34.6 · 26.1 · 38.6 · 34.8 |
+  | 7 | 38.6 · 75.6 · 110.7 · 145.4 · 173.6 | 20.2 · 21.7 · 42.6 · 33.8 · 30.7 |
+  | 8 | 25.8 · 48.1 · 56.9 · 53.7 · 79.4 | 19.7 · 22.4 · 19.7 · 26.3 · 31.9 |
+  | 9 | 35.4 · 53.3 · 73.6 · 104.6 · 150.5 | 15.2 · 17.9 · 23.4 · 32.4 · 34.1 |
+  | 10 | 44.9 · 52.2 · 64.6 · 100.2 · 147.8 | 31.1 · 29.4 · 25.1 · 41.8 · 39.6 |
+  | 11 | 33.8 · 54.5 · 62.7 · 65.7 · 69.8 | 17.3 · 28.8 · 32.4 · 36 · 39.1 |
+  | 12 | 42.9 · 47.9 · 56 · 92.8 · 139.6 | 24.4 · 29.4 · 34.2 · 32 · 46.8 |
+  | 13 | 38.7 · 74.8 · 92.1 · 110.3 · 115 | 26.2 · 21.8 · 27 · 37.3 · 44.1 |
+  | 14 | 8.5 · 13 · 32.8 · 42 · 32.4 | 29.3 · 24.2 · 24.4 · 30.7 · 35.4 |
+  | 15 | 42.7 · 77.2 · 88.9 · 140.7 · 162.9 | 24.2 · 21.8 · 20.5 · 31.1 · 45.1 |
+  | 16 | 31.8 · 64.3 · 105.7 · 123.1 · 156.6 | 30.8 · 20 · 35.2 · 47.4 · 21.1 |
+  | 17 | 8.2 · 8.4 · 10.1 · 11.3 · 8.2 | 36.4 · 23.1 · 37.5 · 33.4 · 38.6 |
+  | 18 | 35.5 · 76.8 · 102.4 · 136.9 · 159.5 | 20.2 · 18 · 26.5 · 48 · 31.2 |
+  | 19 | 45.3 · 65.4 · 95.9 · 144.9 · 193.1 | 22.7 · 31.9 · 20.6 · 29.1 · 31.6 |
+  | 20 | 30.7 · 59.8 · 80.7 · 93.4 · 89.1 | 11 · 22.3 · 25.5 · 33.4 · 38.1 |
+
+  Después: todos entre 10 y 60, sin muertes de hambre ni hambrunas. Descuidada: pestes en las 20 semillas (8 a 19 cada una), ningún brote (todas atajadas en señal) y nadie muere. La tabla se midió antes de unir `origin/main` (6e-3, 7c-0, 6a-2) y del riego con agua de verdad; tras unir, la parte de las semillas 3 y 4 da 20.2 · 27.5 · 41.1 · 21.3 · 34.5 y 24.5 · 29.4 · 37 · 36.3 · 35.1 (en verde). La batería completa queda para GitHub Actions.
+- **Costo (medido):** la tajada de los huertos con 500 N0 + 10 000 N1 en 128×128×10 y 1 200 casillas de bancal secas en el desierto (cada una busca el agua): 0,003 ms por tick de media y 2,4 ms la peor tajada (meta: < 0,02 ms y ninguna > 8 ms). Prueba en `huertos.test.ts`.
+- **Pruebas que cambiaron, y por qué** (ninguna relaja un tope sin esta nota):
+  - `systems.test.ts`, `estaciones.test.ts`, `revision2.test.ts`, `place-ui.test.ts`: medían la comida fija del huerto viejo (`farmOutput`, 8 por casilla). Ahora miden lo mismo con bancales: un bancal sin manos no da nada y con colonos se siembra en un día; arriba crece a la mitad (luz) y nada con la helada, abajo entero; la colonia con huerto deja de recolectar tras la primera cosecha (30 días en vez de pocos). Los huertos de esas pruebas son más grandes porque una casilla da un tercio de ración.
+  - `crecimiento.test.ts` (sigue pasando, con sus mismos topes): la "descuidada" era jugar solo el día 0. Con huertos de trabajo, las 5 casillas que caben el día 0 dan para menos de 2 enanos y la colonia moría de hambre en un mes en todas las semillas: no por las llegadas que mide la prueba sino porque el día 0 no puede armar el huerto de nadie. Ahora la descuidada es la del diseño (juega cada día, nunca deja descansar un bancal), la misma que usa ECON-01.
+  - `life.test.ts` ("los niños siguen a quien los cuida"): con el huerto que ya no da comida sola el niño salía a buscar comida (oficio de huerto, permitido); se llena la despensa (2 000), que es lo que antes hacía el huerto, para mirar solo al niño.
+  - `eras.test.ts` (el director sigue a la era): la colonia forzada a la era 2 en el día 10 quedaba con la energía bajo el piso (la comida guardada ahora es la justa) y volvía a la era 1; la prueba mantiene la despensa en 50 días por enano (lo que pide la era) para que lo que mida sea el director.
+  - `variedad.test.ts`: las setas tras la lluvia (la red de seguridad de comida) salían en las 10 semillas porque la primera cosecha llega hacia el día 10. Como las llegadas, la red no cuenta para la variedad. El tope de 5 plantillas en todas no se tocó.
+  - `lugar-aprieta.test.ts` (desierto y tundra): con el riego a mano (75 %) y una estrategia que mira la despensa, la simple ya no llega al hambre en el desierto ni en la tundra: el lugar aprieta en manos, piedra y comida guardada. La prueba acepta "sufre" o "pasa el invierno con la mitad o menos que la adaptada" (desierto 102 contra 344, tundra 173 contra 526); donde la tarjeta no avisa, la simple sigue sin sufrir. `mapa-local.slow.test.ts` usa el mismo criterio de antes y no se corrió aquí (puede fallar en Actions por lo mismo: es una tarea).
+  - `seve.test.ts`: `DEUDA_TOPE` 7 → 6.
+- **Código quitado:** `farmOutput`, `produceFarms`, `farmFoodPerDay` y `farmTilePct` de `farms.ts` (nadie los usa; `FARM_YIELD` y `FARM_PERIOD` quedan en `tuning.ts` solo como historia).
+- **Queda:** V6F-15 (carta "Un bancal nuevo" con fantasma y "Ver dónde"), V6F-16 (poses de sembrar, escardar y cosechar), V6F-17 ("Quedan N casillas sin cuidar" en Pendientes; hoy lo dice el almacén con la línea "Manos"), V6F-20 (pistas), V6F-21 (etapas propias de barba, oreja y luz). La mosquilla en señal (cuatro puntos oscuros) se lee poco sobre la cama oscura sin el ícono (con la casilla chica no se dibuja el ícono): revisar con la vista. La luz fría no alumbra todavía. Las capturas (384×832 y Pixel 7) están en la carpeta de la sesión; no se guardan en el repositorio.

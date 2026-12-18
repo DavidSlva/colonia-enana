@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { huertosOf } from "./huertos";
 import { Sim } from "../sim";
 import { Tile, Mark } from "../map";
 import { Activity, Tier } from "../agents";
@@ -182,15 +183,23 @@ describe("necesidades", () => {
 });
 
 describe("huertos", () => {
-  it("producen comida cada 150 ticks", () => {
-    const { sim, m, cx, cy } = smallSim(0);
-    sim.stock.food = 0;
+  // Fase 6f ("Huertos vivos"): un huerto ya no da comida solo cada 150 ticks; es un bancal que alguien siembra y
+  // cosecha (huertos.ts). Lo de antes (1 cada 150 ticks por casilla, sin trabajo) era la causa de ECON-01.
+  it("un bancal sin manos no da nada; con manos se siembra en el día", () => {
+    const empty = smallSim(0);
+    empty.sim.stock.food = 0;
+    for (let k = 0; k < 4; k++) empty.m.setTile(empty.m.idx(empty.cx + k, empty.cy - 3, 0), Tile.Farm);
+    run(empty.sim, 1200);
+    expect(empty.sim.stock.food).toBe(0); // nada sale sin cosecha
+    const h0 = huertosOf(empty.sim)!;
+    h0.ensure();
+    expect(h0.bancales.length).toBe(1);
+    expect(h0.bancales[0].sown).toBe(0);
+    const { sim, m, cx, cy } = smallSim(3);
+    sim.stock.food = 100;
     for (let k = 0; k < 4; k++) m.setTile(m.idx(cx + k, cy - 3, 0), Tile.Farm);
-    run(sim, 300); // el recuento por fracciones los ve dentro del primer ciclo
-    expect(sim.stock.food).toBeGreaterThanOrEqual(4);
-    const f = sim.stock.food;
-    run(sim, 150);
-    expect(sim.stock.food).toBe(f + 4);
+    run(sim, 1200);
+    expect(huertosOf(sim)!.bancales[0].sown).toBeGreaterThan(0);
   });
 });
 

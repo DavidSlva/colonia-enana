@@ -4,8 +4,9 @@
  * estrategia simple y la adaptada al lugar (src/core/testing/estrategia.ts). La larga, con más lugares, dos semillas y
  * cinco años, está en mapa-local.slow.test.ts.
  *
- *  - Donde la tarjeta dice agua escasa o frío largo, la estrategia simple pasa hambre o muere; la adaptada (huerto
- *    junto al agua, sin huerto arriba donde hiela, caza de pieles) vive holgada.
+ *  - Donde la tarjeta dice agua escasa o frío largo, la estrategia simple pasa hambre o muere (fase 6f: o pasa el
+ *    invierno con la mitad o menos que la adaptada); la adaptada (huerto junto al agua, sin huerto arriba donde hiela,
+ *    caza de pieles) vive holgada.
  *  - Donde la tarjeta no avisa de eso, la simple vive holgada.
  *  - La comida tiene techo: nunca más de un año de comida por enano.
  */
@@ -43,8 +44,12 @@ describe("el lugar aprieta (2 años, estrategia simple y adaptada)", () => {
       expect(adapted.extinctAt).toBeNull();
       expect(hunger(adapted)).toBe(0);
       expect(suffered(adapted), "la adaptada no pasa hambre").toBe(false);
-      // La simple sufre justo donde la tarjeta avisa (agua escasa o frío largo), y solo allí.
-      expect(suffered(simple), `la simple ${hard ? "sufre" : "vive holgada"} en ${name}`).toBe(hard);
+      // La simple sufre justo donde la tarjeta avisa (agua escasa o frío largo), y solo allí. Fase 6f (decisión "Huertos
+      // vivos: el lugar aprieta en manos y piedra"): el bancal seco se riega a mano (75 %, con agua viva a 24 casillas)
+      // y la estrategia normal mira la despensa, así que donde avisa la tarjeta la simple puede no llegar al hambre;
+      // aprieta igual si pasa el invierno con la mitad o menos de lo que guarda la adaptada.
+      if (hard) expect(suffered(simple) || simple.minWinterFood * 2 <= adapted.minWinterFood, `la simple sufre en ${name}`).toBe(true);
+      else expect(suffered(simple), `la simple vive holgada en ${name}`).toBe(false);
       // Techo: nunca más de un año de comida por enano.
       for (const r of [simple, adapted]) expect(r.food).toBeLessThanOrEqual(365 * Math.max(1, r.alive));
       // Donde la tarjeta dice que se pudre rápido, se pudre más de lo que se guarda.

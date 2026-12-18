@@ -20,6 +20,12 @@ import {
 } from "../core/protocol";
 import { type Camera } from "./camera";
 import { drawAguaObj, canalCells } from "./agua-ui";
+import { PLOT_STRIDE, LOOK_STAGE, LOOK_CROP, LOOK_PEST, LOOK_PSTAGE, LOOK_BED, LOOK_WEED, LOOK_SOWN, LOOK_CENTER } from "../core/protocol";
+import { FALTAS } from "../content/huertos";
+import {
+  camaSprite, cultivoSprite, malezaSprite, mohoSprite, mosquillaSprite, huertoIconSprite, huertoIconOf, semilleroSprite, spriteCanvas,
+  type AnyCanvas, type Sprite,
+} from "../art";
 import type { VisitorCamp } from "../core/protocol";
 import { drawPiedra, drawManta, enCamino } from "./trato-draw";
 import {
@@ -70,6 +76,10 @@ export interface Overlay {
   waterState?: Uint8Array | null;
   /** Fase 6b, segunda parte: objetos del agua del nivel (agua-ui.ts, de a cuatro: tipo, x, y, estado). */
   aguaObj?: Int16Array | null;
+  /** Fase 6f: bancales del nivel (Snapshot.plots), el semillero (x, y, llenado) y la lente 🌱 (% de cada bancal). */
+  plots?: Int32Array | null;
+  semillero?: Int32Array | null;
+  farmLens?: boolean;
   /** REV4-11: visitantes acampados en la ladera (se dibujan solo en la superficie). */
   visitors?: VisitorCamp[] | null;
   /** Fase 7c: la piedra del trato (superficie); estado 0 = fantasma. */
@@ -79,6 +89,11 @@ export interface Overlay {
   /** Sacudida de la cámara en px CSS (src/feel). */
   shakeX?: number;
   shakeY?: number;
+}
+
+/** Color de la lente 🌱 según el % de un bancal (verde entero, amarillo justo, ámbar a medias, rojo poco). */
+export function lensColor(pct: number): string {
+  return pct >= 100 ? "#8fd16b" : pct >= 75 ? "#d6d36b" : pct >= 50 ? "#ffb347" : "#ff7a66";
 }
 
 /** Color del ánimo: verde contento, amarillo neutro, naranja tenso, rojo mal (siempre junto a una cara o un número). */
@@ -498,6 +513,78 @@ export class Renderer {
       ctx.stroke();
       ctx.restore();
     }
+  }
+
+  /** Lienzos de los dibujos del huerto (src/art/huerto.ts), hechos una vez por clave. */
+  private huertoCache = new Map<string, AnyCanvas>();
+  private huertoCanvas(key: string, make: () => Sprite): AnyCanvas {
+    let c = this.huertoCache.get(key);
+    if (!c) this.huertoCache.set(key, (c = spriteCanvas(make())));
+    return c;
+  }
+
+  /**
+   * Fase 6f ("Huertos vivos"; V6F de docs/diseno.md): cada casilla de bancal con su cama, su cultivo en la etapa, la
+   * maleza y la peste (la mosquilla en dos cuadros); un solo ícono por bancal, en su casilla del centro (la peste, o lo
+   * que falta si crece a menos del 75 %); con 🌱, el color de la lente según el %. Devuelve si hay algo animado.
+   */
+  private drawBancales(tx0: number, ty0: number, tx1: number, ty1: number, ov: Overlay, far: boolean): boolean {
+    const { ctx } = this;
+    const ts = this.ts, ox = this.ox, oy = this.oy;
+    const pl = ov.plots;
+    let anim = false;
+    const frame = Math.floor(ov.time / 280) & 1;
+    if (pl)
+      for (let k = 0; k + PLOT_STRIDE - 1 < pl.length; k += PLOT_STRIDE) {
+        const x = pl[k], y = pl[k + 1];
+        if (x < tx0 || x >= tx1 || y < ty0 || y >= ty1) continue;
+        const look = pl[k + 2], pct = pl[k + 3], lack = pl[k + 4];
+        const px = ox + x * ts, py = oy + y * ts;
+        const stage = (look >> LOOK_STAGE) & 7, crop = (look >> LOOK_CROP) & 3, pest = (look >> LOOK_PEST) & 3, pstage = (look >> LOOK_PSTAGE) & 3;
+        const bed = (look >> LOOK_BED) & 3, weed = (look >> LOOK_WEED) & 3, sown = (look >> LOOK_SOWN) & 1, center = (look >> LOOK_CENTER) & 1;
+        if (far) {
+          if (ov.farmLens) {
+            ctx.globalAlpha = 0.55;
+            ctx.fillStyle = lensColor(pct);
+            ctx.fillRect(px, py, ts, ts);
+            ctx.globalAlpha = 1;
+          }
+          continue;
+        }
+        const v = (x * 7 + y * 13) & 3;
+        ctx.drawImage(this.huertoCanvas(`c${bed}${v}`, () => camaSprite(bed, v)), px, py, ts, ts);
+        if (sown && stage > 0) ctx.drawImage(this.huertoCanvas(`k${crop}${stage}${v & 1}`, () => cultivoSprite(crop, stage, v)), px, py, ts, ts);
+        if (weed) ctx.drawImage(this.huertoCanvas(`m${weed}`, () => malezaSprite(weed)), px, py, ts, ts);
+        if (pest === 1) ctx.drawImage(this.huertoCanvas(`o${pstage}`, () => mohoSprite(pstage === 2)), px, py, ts, ts);
+        else if (pest === 2) {
+          anim = true;
+          ctx.drawImage(this.huertoCanvas(`q${pstage}${frame}`, () => mosquillaSprite(pstage === 2, frame)), px, py, ts, ts);
+        }
+        if (ov.farmLens) {
+          ctx.globalAlpha = 0.35;
+          ctx.fillStyle = lensColor(pct);
+          ctx.fillRect(px, py, ts, ts);
+          ctx.globalAlpha = 1;
+        }
+        if (center && ts >= 14) {
+          const id = pest === 1 ? "moho" : pest === 2 ? "mosquilla" : pct < 75 ? (FALTAS[lack]?.id ?? "") : "";
+          const name = id ? huertoIconOf(id) : null;
+          if (name) {
+            const sz = Math.max(ICON_SIZE, Math.round(ts * 0.6));
+            ctx.fillStyle = "rgba(10,8,6,.55)";
+            ctx.beginPath();
+            ctx.arc(px + ts - sz / 2, py + sz / 2, sz * 0.62, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.drawImage(this.huertoCanvas(`i${name}`, () => huertoIconSprite(name)), px + ts - sz, py, sz, sz);
+          }
+        }
+      }
+    const sm = ov.semillero;
+    if (sm && sm.length >= 3 && !far) {
+      const x = sm[0], y = sm[1];
+      if (x >= tx0 && x < tx1 && y >= ty0 && y < ty1) ctx.drawImage(this.huertoCanvas(`s${sm[2]}`, () => semilleroSprite(sm[2])), ox + x * ts, oy + y * ts, ts, ts);
+    }
+    return anim;
   }
 
   /**
@@ -949,6 +1036,8 @@ export class Renderer {
       }
     this.waterVisible = water;
 
+    // Fase 6f: los bancales (cama, cultivo, maleza, pestes, un ícono por bancal), el semillero y la lente 🌱.
+    if ((ov.plots || ov.semillero) && this.drawBancales(tx0, ty0, tx1, ty1, ov, far)) life = true;
     // Fase 6a: zonas "No aquí", jergones y rincones, y el fantasma de lo que harán solos.
     if (!far) this.drawObras(tx0, ty0, tx1, ty1, ov.still ? 0 : ov.time);
     // Fase 6e: la tabla de muescas y el brillo de la primera vez.

@@ -58,7 +58,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     urgencia: "necesidad",
     meta: { tipo: "alcanzar", m: "huertos", op: ">=", v: 1 },
     titulo: "Sembrar hongos",
-    descripcion: "Planta un huerto de hongos. Cada casilla cuesta 5 de piedra.",
+    descripcion: "Planta un huerto de hongos. Cada casilla cuesta 2 de piedra.",
     pista: "pista_huerto",
     recompensa: [{ tipo: "recurso", recurso: "comida", cantidad: 5 }],
     cronica: "Se plantó el primer huerto de hongos.",

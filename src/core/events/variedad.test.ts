@@ -29,7 +29,10 @@ describe("variedad del director", () => {
       const chron = eventsOf(sim)!.state.chronicle;
       // Las llegadas no cuentan para la variedad: con la colonia chica salen en todas las partidas a propósito (los
       // rezagados son una promesa y las demás llegadas no siguen el sabor de la semilla; decisión "La colonia no crecía").
-      sets.push(new Set(chron.filter((c) => TEMPLATES.has(c.e) && !BRINGS_PEOPLE.has(c.e)).map((c) => c.e)));
+      // Fase 6f: tampoco la red de seguridad de la comida (las setas tras la lluvia, casi segura con menos de 2 de
+      // comida por enano): con los bancales la primera cosecha llega hacia el día 10 y no en las primeras horas, así
+      // que la red sale en todas las partidas, también a propósito.
+      sets.push(new Set(chron.filter((c) => TEMPLATES.has(c.e) && !BRINGS_PEOPLE.has(c.e) && c.e !== "natural_setas_tras_lluvia").map((c) => c.e)));
       // Las "primeras veces" no se repiten.
       for (const [id, frase] of [
         ["personal_figura_tallada", "la primera figura"],

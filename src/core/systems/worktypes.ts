@@ -4,7 +4,7 @@
  *  - Enterrar un cadáver (cavar su tumba) → construcción.
  *  - Recolectar hongos silvestres (automático cuando falta comida, forage.ts) → agricultura.
  *  - Juntar tallos secos de los huertos para el fuego (JOB_FUEL, automático cuando baja el combustible) → agricultura.
- *  - Cosechar y plantar (cuando existan como trabajos) → agricultura.
+ *  - Sembrar, cosechar, escardar, rehacer la cama y regar a mano los bancales (huertos.ts, fase 6f) → agricultura.
  *  - Cazar (JOB_HUNT) → combate; cocinar (JOB_COOK) → cocina; tallar herramientas (JOB_CARVE) → artesanía.
  *  - Acarrear: todavía no existe.
  */
@@ -73,6 +73,17 @@ export const JOB_NASA = 40;
 export const JOB_POZO = 41;
 export const JOB_ACEQUIA = 42;
 export const JOB_TAPAR = 43;
+/**
+ * Huertos vivos (fase 6f, systems/huertos.ts): las rutinas del granjero sobre un bancal, paradas sobre una casilla del
+ * bancal (los huertos son caminables). Agricultura. Los crea y valida el módulo de huertos.
+ */
+export const JOB_SEMBRAR = 26;
+export const JOB_COSECHAR = 27;
+export const JOB_ESCARDAR = 28;
+export const JOB_CAMA = 29;
+export const JOB_REGAR = 30;
+/** ¿Es una rutina del huerto? */
+export const isFarmJob = (kind: number): boolean => kind >= JOB_SEMBRAR && kind <= JOB_REGAR;
 /** Distancia (Chebyshev, mismo nivel) desde la que se puede cazar: lanza o piedra con honda. */
 export const HUNT_RANGE = 3;
 
@@ -83,6 +94,8 @@ export const HUNT_RANGE = 3;
 export interface CustomJob {
   /** Ticks de trabajo a velocidad 100 %. */
   ticks: number;
+  /** Ticks según la casilla del trabajo (huertos: según el tamaño del bancal); si falta, `ticks`. */
+  time?(target: number): number;
   /** Termina el trabajo `id` (ya quitado del tablero) en la casilla `target`, hecho por el colono `a`. */
   complete(id: number, target: number, a: number): void;
   /** Etiqueta para la ficha: trabajando o caminando hacia el trabajo. */
@@ -91,7 +104,7 @@ export interface CustomJob {
 
 /** ¿El trabajo se hace parado sobre su casilla (entierro, cocinar, tallar)? */
 export function worksOnTile(kind: number): boolean {
-  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO;
+  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO || isFarmJob(kind);
 }
 
 /** ¿El trabajo sale de una marca del mapa (Mark.Dig o Mark.Stair) y depende de ella? */
@@ -102,7 +115,7 @@ export function isMarkJob(kind: number): boolean {
 /** Oficio de un tipo de trabajo (marca del mapa o JOB_BURY). */
 export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO || mark === JOB_TAPAR) return SKILL_CONSTRUCCION;
-  if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH || mark === JOB_NASA) return SKILL_AGRICULTURA;
+  if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH || mark === JOB_NASA || isFarmJob(mark)) return SKILL_AGRICULTURA;
   if (mark === JOB_HUNT) return SKILL_COMBATE;
   if (mark === JOB_COOK) return SKILL_COCINA;
   if (mark === JOB_CARVE) return SKILL_ARTESANIA;

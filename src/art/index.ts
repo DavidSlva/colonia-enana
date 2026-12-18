@@ -26,3 +26,7 @@ export {
   WORLD_CELL, WorldKind, WORLD_KINDS, WORLD_VARIANTS, WORLD_BANDS, worldCellSprite, worldKindColor, buildWorldTiles, type WorldTiles,
   type WorldIconName, WORLD_ICON_SIZE, worldIconSprite,
 } from "./world";
+export {
+  HUERTO_SIZE, camaSprite, cultivoSprite, malezaSprite, mohoSprite, mosquillaSprite, huertoIconSprite, huertoIconOf, semilleroSprite,
+  HUERTO_ICON_NAMES, type HuertoIcon,
+} from "./huerto";

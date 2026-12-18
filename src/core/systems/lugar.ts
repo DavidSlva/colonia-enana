@@ -21,6 +21,7 @@ import { vistaGanchos } from "./vista-ganchos";
 import { eventsOf } from "../events";
 import { FARM_WATER_RADIUS } from "./tuning";
 import { worldOf } from "../world";
+import { huertosOf } from "./huertos";
 
 /** Lo que se pudre hoy: milésimas por día de la estación, comida cruda guardada y cuánto se pierde. */
 export interface Spoilage {
@@ -63,7 +64,10 @@ const SPOIL_CARD_FROM = 5;
 /** Una vez por día: se echa a perder lo crudo y se avisa lo nuevo (una carta la primera vez, una línea al cambiar de estación). */
 export function runPlace(sim: Sim, st: SystemsState): void {
   const sp = spoilageOf(sim);
-  if (sp.loss > 0) sim.stock.food -= sp.loss;
+  if (sp.loss > 0) {
+    sim.stock.food -= sp.loss;
+    huertosOf(sim)?.rotted(sp.loss); // fase 6f: lo podrido vuelve a la cama de los hongos (y atrae la mosquilla)
+  }
   if (sim.agents.alive === 0) return;
   const d = dateOf(sim.tick);
   const clim = climateOf(sim);
