@@ -34,6 +34,7 @@ import { spoilageOf } from "../core/systems/lugar";
 import { FARM_WATER_RADIUS, FARM_YIELD, FARM_PERIOD, FUNGUS_FOOD, FUNGUS_FOOD_FROZEN, FUEL_PER_DIG } from "../core/systems/tuning";
 import { wetNear, farmTilePct } from "../core/systems/farms";
 import { aguaOf } from "../core/systems/agua";
+import { demoAgua } from "./agua-demo";
 import { obrasOf } from "../core/systems/obras";
 import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
@@ -764,6 +765,14 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         ob.tallas.set(sim.agents.nameId[0], 5);
         ob.proponer();
       } else if (msg.caso === "dia") for (let n = 0; n < TICKS_PER_DAY; n++) sim.step();
+      dirty = true;
+      lastSnap = 0;
+      break;
+    }
+    case "demo_agua": {
+      // Solo con `?demo=agua` (main.ts): arma el caso para revisar la pantalla del agua. No es parte del juego.
+      if (!sim) break;
+      post({ type: "demo_agua", look: demoAgua(sim, String(msg.caso)) });
       dirty = true;
       lastSnap = 0;
       break;

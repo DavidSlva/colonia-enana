@@ -154,20 +154,24 @@ export function drawAguaObj(ctx: CanvasRenderingContext2D, o: Int16Array, ts: nu
         break;
       }
       case GOTA: {
-        // La gota de "Detrás hay agua": azul, sobre la roca que no se marcó.
+        // La gota de "Detrás hay agua": azul, sobre la roca que no se marcó (estado 0); más chica y en la esquina
+        // sobre la marca de picar ya confirmada con "Picar igual" (estado 1).
+        const k = e === 1 ? 0.5 : 1;
+        const gx = e === 1 ? px + ts * 0.72 : cx;
+        const gy = e === 1 ? py + ts * 0.02 : py;
         ctx.fillStyle = "rgba(70, 150, 230, 0.9)";
         ctx.strokeStyle = "#f2f6ff";
         ctx.beginPath();
-        ctx.moveTo(cx, py + ts * 0.18);
-        ctx.quadraticCurveTo(px + ts * 0.8, cy + ts * 0.15, cx, py + ts * 0.82);
-        ctx.quadraticCurveTo(px + ts * 0.2, cy + ts * 0.15, cx, py + ts * 0.18);
+        ctx.moveTo(gx, gy + ts * 0.18 * k);
+        ctx.quadraticCurveTo(gx + ts * 0.3 * k, gy + ts * 0.65 * k, gx, gy + ts * 0.82 * k);
+        ctx.quadraticCurveTo(gx - ts * 0.3 * k, gy + ts * 0.65 * k, gx, gy + ts * 0.18 * k);
         ctx.fill();
         ctx.stroke();
         break;
       }
       case VEGA: {
         // La vega avisada: rayas azules que laten (la crecida llega).
-        const a = 0.3 + 0.2 * Math.sin(time / 400);
+        const a = 0.45 + 0.2 * Math.sin(time / 400);
         ctx.strokeStyle = `rgba(80, 160, 230, ${a.toFixed(2)})`;
         ctx.beginPath();
         ctx.moveTo(px, py + ts * 0.35);

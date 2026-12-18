@@ -46,6 +46,8 @@ export type ToSim =
   | { type: "demo_vista"; night: boolean }
   /** Fase 6a, `?demo=obras`: "fantasma" (todos piden lugar ya), "tallado" (alguien pide su rincón) o "dia" (avanza un día). */
   | { type: "demo_obras"; caso: string }
+  /** Fase 6b, `?demo=agua`: "obras" (nasa, pozo y acequia), "aviso" (picar bajo el agua), "crecida" o "dia". */
+  | { type: "demo_agua"; caso: string }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   | { type: "pause"; paused: boolean }
@@ -691,4 +693,6 @@ export type FromSim =
   | { type: "candidates"; line: string; list: Candidate[] }
   | TileMsg
   | CronicaMsg
+  /** Respuesta a demo_agua: dónde mirar. */
+  | { type: "demo_agua"; look: [number, number, number] | null }
   | { type: "error"; message: string; tag?: string };

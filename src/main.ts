@@ -185,6 +185,14 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     onSiteEval(m.eval);
   } else if (m.type === "tile") {
     onTileInfo(m);
+  } else if (m.type === "demo_agua") {
+    // `?demo=agua`: la cámara va a lo armado, de cerca.
+    if (m.look) {
+      cam.cx = m.look[0] + 0.5;
+      cam.cy = m.look[1] + 0.5;
+      cam.tile = 40;
+      if (m.look[2] !== viewZ) setZ(m.look[2]);
+    }
   } else if (m.type === "cronica" || m.type === "relato" || m.type === "biografia" || m.type === "mitos") {
     onCronica(m);
   } else if (m.type === "graves") {
@@ -2542,6 +2550,10 @@ if (new URLSearchParams(location.search).get("demo") === "vista")
       cam.tile = 40;
     }
   };
+
+// Fase 6b: `?demo=agua` deja en la consola demoAgua(caso) ("obras", "aviso", "crecida" o "dia") para revisar el agua.
+if (new URLSearchParams(location.search).get("demo") === "agua")
+  (window as unknown as { demoAgua: (caso: string) => void }).demoAgua = (caso) => send({ type: "demo_agua", caso });
 
 // Fase 6a: `?demo=obras` deja en la consola demoObras(caso) ("fantasma", "tallado" o "dia") para revisar las obras.
 if (new URLSearchParams(location.search).get("demo") === "obras")

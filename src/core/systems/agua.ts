@@ -579,6 +579,12 @@ export class Agua {
   // ---------------------------------------------------------------- consultas
 
   /** Cuenca (≥ 0) de la casilla de agua i, o −1. */
+  /** Las casillas de la cuenca b (vista del índice: no guardarla, cambia al rehacerse). */
+  casillas(b: number): Int32Array {
+    this.ensure();
+    return this.members.subarray(this.memStart[b], this.memStart[b + 1]);
+  }
+
   basinAt(i: number): number {
     this.ensure();
     return this.basinOf[i] - 1;

@@ -46,6 +46,11 @@ import { FARM_PERIOD, FARM_WATER_RADIUS, FARM_YIELD } from "./tuning";
 import { HechoTipo } from "../cronica/api";
 import { vistaOf } from "./vista";
 
+/** "de" + nombre de cuenca, con la contracción ("del río", "de la charca"). */
+function deL(nombre: string): string {
+  return nombre.startsWith("el ") ? `del ${nombre.slice(3)}` : `de ${nombre}`;
+}
+
 export const AGUA_OBRAS_BLOB = "agua-obras";
 const FORMAT = 1;
 
@@ -482,12 +487,16 @@ export class AguaObras {
   }
 
   /** Sale del agua quien quedó en la casilla t (a la casilla seca más cercana del nivel). */
-  private sacar(t: number): void {
+  private sacar(t: number | number[]): void {
     const sim = this.sim;
     const ag = sim.agents;
+    const one = typeof t === "number";
+    const set = one ? null : new Set(t);
     for (let a = 0; a < ag.count; a++) {
-      if (ag.tier[a] === Tier.Free || ag.activity[a] === Activity.Dead || ag.pos[a] !== t) continue;
-      const spot = this.seco(t);
+      if (ag.tier[a] === Tier.Free || ag.activity[a] === Activity.Dead) continue;
+      const p = ag.pos[a];
+      if (one ? p !== t : !set!.has(p)) continue;
+      const spot = this.seco(p);
       releaseJob(sim, this.st, a);
       this.st.extra.clearPath(a);
       if (spot >= 0) ag.pos[a] = spot;
@@ -697,7 +706,7 @@ export class AguaObras {
       if (this.st.jobs.jobAt[t] < 0) this.st.jobs.create(t, JOB_POZO);
     } else {
       const b = this.pozoBasin(p);
-      sim.say(`El pozo llegó al agua${b >= 0 ? ` de ${this.aq.nombre(b)}` : ""}: se bebe de él y riega los huertos pegados.`);
+      sim.say(`El pozo llegó al agua${b >= 0 ? ` ${deL(this.aq.nombre(b))}` : ""}: se bebe de él y riega los huertos pegados.`);
       sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, a: sim.agents.nameId[a], s: "agua:pozo", x: `${sim.names[sim.agents.nameId[a]] ?? "Alguien"} terminó un pozo de ${p.depth} ${p.depth === 1 ? "nivel" : "niveles"} y sacó el primer balde.` });
       vistaOf(sim)?.usar("galeria", a, t);
     }
@@ -866,22 +875,25 @@ export class AguaObras {
     const aq = this.aq;
     aq.ensure();
     const plane = m.w * m.h;
+    // Desde las orillas de los ríos de la superficie (no recorre el plano entero).
+    const seen = new Uint8Array(plane);
     const out: number[] = [];
-    for (let i = 0; i < plane; i++) {
-      const t = m.tiles[i];
-      if ((t !== Tile.Open && t !== Tile.Farm) || m.marks[i] !== Mark.None) continue;
-      const x = i % m.w, y = Math.floor(i / m.w);
-      let near = false;
-      for (let yy = Math.max(0, y - VEGA_DIST); yy <= Math.min(m.h - 1, y + VEGA_DIST) && !near; yy++)
-        for (let xx = Math.max(0, x - VEGA_DIST); xx <= Math.min(m.w - 1, x + VEGA_DIST) && !near; xx++) {
-          const j = yy * m.w + xx;
-          if (m.tiles[j] !== Tile.Water) continue;
-          const b = aq.basinOf[j] - 1;
-          if (b >= 0 && aq.kind[b] === BasinKind.Rio) near = true;
-        }
-      if (near) out.push(i);
+    for (let b = 0; b < aq.n; b++) {
+      if (aq.kind[b] !== BasinKind.Rio || aq.zOf[b] !== 0) continue;
+      for (const j of aq.casillas(b)) {
+        if (j >= plane) continue;
+        const x = j % m.w, y = (j - x) / m.w;
+        for (let yy = Math.max(0, y - VEGA_DIST); yy <= Math.min(m.h - 1, y + VEGA_DIST); yy++)
+          for (let xx = Math.max(0, x - VEGA_DIST); xx <= Math.min(m.w - 1, x + VEGA_DIST); xx++) {
+            const i = yy * m.w + xx;
+            if (seen[i]) continue;
+            seen[i] = 1;
+            const t = m.tiles[i];
+            if ((t === Tile.Open || t === Tile.Farm) && m.marks[i] === Mark.None) out.push(i);
+          }
+      }
     }
-    return out;
+    return out.sort((a, b) => a - b);
   }
 
   /** La estación de la crecida en este lugar: la más lluviosa que no hiela (o −1). */
@@ -939,8 +951,8 @@ export class AguaObras {
         tiles.push(i);
         prev.push(t);
         m.setTile(i, Tile.Water);
-        this.sacar(i);
       }
+      this.sacar(tiles);
       cr.tiles = tiles;
       cr.prev = prev;
       sim.say(`El río creció y cubrió la vega (${tiles.length} casillas).`);
@@ -1029,6 +1041,8 @@ export class AguaObras {
         add(AguaObj.Acequia, t, (!c.built[k] ? 0 : this.wet.has(t) ? 1 : 2) + dir * 8);
       }
     for (const [i] of this.ask) add(AguaObj.Gota, i, 0);
+    // Marcadas con "Picar igual": la gota sigue, más chica, sobre la marca (el agua entrará al picarlas).
+    for (const i of this.ok) if (m.marks[i] !== Mark.None) add(AguaObj.Gota, i, 1);
     if (this.crecida.state === 1) for (const i of this.crecida.tiles) add(AguaObj.Vega, i, 0);
     if (z === 0 && this.limoUntil.size) for (const i of this.limoUntil.keys()) if (this.limo(i) && m.tiles[i] !== Tile.Water) add(AguaObj.Limo, i, 0);
     for (const b of this.brechas) add(AguaObj.Grieta, b.pos, b.tapar ? 1 : 0);
@@ -1080,7 +1094,7 @@ export class AguaObras {
         const b = this.wet.get(i);
         out.acequia = c.built[k]
           ? b !== undefined
-            ? { state: "agua", text: `Acequia: lleva agua de ${aq.nombre(b)} (riega los huertos a ${FARM_WATER_RADIUS} casillas y se bebe de ella).` }
+            ? { state: "agua", text: `Acequia: lleva agua ${deL(aq.nombre(b))} (riega los huertos a ${FARM_WATER_RADIUS} casillas y se bebe de ella).` }
             : { state: "seca", text: "Acequia sin agua: su orilla está seca, o falta cavar un tramo antes." }
           : { state: "obra", text: "Acequia por cavar." };
       }
