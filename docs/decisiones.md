@@ -6,3 +6,31 @@ Formato: fecha · duda · qué hacen Dwarf Fortress y RimWorld · qué decidimos
 
 - **Duda:** cómo jugar en el celular sin tiendas de apps ni PC.
 - **Decisión:** una PWA en TypeScript publicada en GitHub Pages. Se instala desde el navegador, funciona sin conexión y se desarrolla entera en la nube.
+
+## 2026-12-18 · Tecnología: ¿web (PWA) o motor nativo (Godot u otro)?
+
+- **Duda:** si una app web aguanta una simulación tan pesada como Dwarf Fortress en el celular, o conviene Godot, Unity u otra opción nativa.
+- **Cómo lo resuelven ellos:**
+  - Dwarf Fortress está escrito en C++ propio y corre en un solo hilo. Sus caídas de rendimiento ("FPS death") vienen de la línea de visión entre unidades (crece con el cuadrado del número de unidades), de las rutas imposibles, de los fluidos, la temperatura y la cantidad de objetos. Los multihilos que agregó en 2023 dieron poca mejora.
+  - RimWorld corría en Unity/C# hasta su versión 1.6, simulando 60 ticks por segundo con tareas "raras" y "largas" que se ejecutan menos seguido. En la 1.6 hizo los caminos multihilo y redujo la simulación fuera de cámara. En la 1.7 cambió a un motor propio.
+  - En ambos, el cuello de botella es la arquitectura de la simulación, no el lenguaje.
+- **En celular:** los juegos de colonias que llegaron al teléfono (Prison Architect: Mobile, Ember Outpost) achican el mapa y la población, y su mayor problema fue la interfaz táctil, no la CPU.
+- **Opciones evaluadas:**
+  - **Web (TypeScript):** el único camino igual en Android y en iPhone, sin tienda, sin Mac y sin firmar apps. Cada cambio se ve en el teléfono en 1 a 3 minutos.
+  - **Godot (GDScript):** más rendimiento nativo y un APK compilable en la nube. Pero en iPhone exige Mac, cuenta de Apple (99 USD al año) y TestFlight, y cada prueba en Android implica instalar un APK (5 a 10 minutos).
+  - **Godot con C#:** no se puede exportar a web.
+  - **Unity y Rust/Bevy:** iteración lenta y menos aptos para un trabajo hecho solo por agentes.
+  - **WebAssembly:** acelera de 1,5 a 3 veces una simulación típica, no 10 veces.
+- **Decisión:** seguimos con la PWA en TypeScript, con estas reglas de arquitectura:
+  1. **Simulación en un Web Worker propio, separado de la pantalla.** Un solo hilo de simulación, sin SharedArrayBuffer, porque GitHub Pages no permite las cabeceras que lo habilitan.
+  2. **Datos orientados a rendimiento:** mapa y colonos en arreglos tipados planos, y objetos como pilas con cantidad, no como objetos sueltos.
+  3. **Simulación determinista:** tick fijo de 10 Hz, semilla fija y sistemas lentos escalonados (cada 10 y cada 100 ticks). La pantalla interpola.
+  4. **Caminos:** mapa de conectividad para saber en O(1) si algo es inalcanzable, búsqueda jerárquica por trozos de 16×16 y campos de flujo para destinos compartidos.
+  5. **Trozos dormidos:** fluidos, temperatura y zonas estables no se simulan hasta que algo cambie. Percepción con radio limitado. Población y volúmenes acotados por diseño.
+  6. **Dibujo:** Canvas 2D mientras el mapa sea chico. Pasar a WebGL (PixiJS) cuando el perfilado lo pida.
+  7. **WebAssembly (Rust) solo para núcleos calientes**, si el perfilado lo justifica, sin tocar el resto.
+  8. **Partidas seguras:** `navigator.storage.persist()`, guardado al salir de la app y exportar e importar la partida a un archivo. La simulación se pausa cuando la app queda en segundo plano.
+  9. **Tiendas:** primero PWA. Luego Play Store como TWA (Bubblewrap). La App Store es opcional, por el riesgo de rechazo.
+  10. **Interfaz táctil desde el inicio:** botones grandes, órdenes por zonas y prioridades, y jugar pausando para planear.
+- **Cuándo revisar esta decisión:** si un Android de gama media o un iPhone antiguo no sostiene unos 100 colonos en un mapa de 128×128×16 a 10 ticks por segundo después de optimizar. La alternativa entonces es Godot (GDScript), con APK para Android.
+- **Detalle y fuentes:** `docs/investigacion/tecnologia.md`.
