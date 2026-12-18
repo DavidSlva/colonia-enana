@@ -1,7 +1,8 @@
 /**
  * Fase 6c, tramo 1 (motor): caminos por páginas (PERF-MAPA-04) y barridos por bloque (PERF-MAPA-02). Cada pieza nueva
  * debe dar exactamente lo mismo que el recorrido casilla por casilla que reemplaza, y la memoria de los caminos debe
- * crecer con lo caminable, no con el mapa.
+ * crecer con lo caminable, no con el mapa. Tramo 2 (PERF-MAPA-01 y 03): la cuenta de casillas abiertas por páginas y
+ * los picos de la colonia de la meta en 192 × 192 × 24.
  */
 import { describe, it, expect } from "vitest";
 import { GameMap, Mark, Tile, TILE_PAGE_SHIFT } from "./map";
@@ -14,6 +15,8 @@ import { scanMarks } from "./testing/scanmarks";
 import { scanMarkPages } from "./systems/marcas";
 import { aguaOf } from "./systems/agua";
 import { ColonyMetrics } from "./events/metrics";
+import { perfLimit, PERF_STRICT } from "./testing/perf";
+import { Tier } from "./agents";
 
 // node:fs sin tipos de Node (como auditoria4.test.ts).
 const nodeFs = "node:fs";
@@ -253,4 +256,82 @@ describe("huertos por página", () => {
     for (let i = 0; i < m.size; i++) if (m.tiles[i] === Tile.Farm) ref[i >>> TILE_PAGE_SHIFT]++;
     expect([...m.farmPages()]).toEqual([...ref]);
   });
+});
+
+// ---------------------------------------------------------------- fase 6c, tramo 2 (PERF-MAPA-01 y PERF-MAPA-03)
+
+describe("casillas abiertas bajo tierra por páginas (PERF-MAPA-03)", () => {
+  it("openBelow, al día con el registro de cambios, da lo mismo que recorrer el mapa; verifyOpen ve lo escrito a mano", () => {
+    const sim = new Sim({ w: 40, h: 36, d: 5, seed: 4, colonists: 3 });
+    registerSystems(sim);
+    const people = sim.people as unknown as { openBelow(): number; runNeeds(): void };
+    const m = sim.map;
+    const full = () => {
+      let n = 0;
+      for (let i = m.w * m.h; i < m.size; i++) if (!m.walkable(i)) continue; else n++;
+      return n;
+    };
+    const r = rng(21);
+    const TYPES = [Tile.Open, Tile.Rock, Tile.Stair, Tile.Water, Tile.Soil, Tile.Farm];
+    expect(people.openBelow()).toBe(full());
+    for (let round = 0; round < 60; round++) {
+      // A veces más cambios que el registro (CHANGE_LOG_SIZE): recuento entero.
+      const edits = round % 15 === 14 ? 1500 : 1 + Math.floor(r() * 60);
+      for (let e = 0; e < edits; e++) m.setTile(Math.floor(r() * m.size), TYPES[Math.floor(r() * TYPES.length)]);
+      expect(people.openBelow()).toBe(full());
+    }
+    // Escrito sin setTile: no sube la versión; las tajadas de verificación lo encuentran en una vuelta (120 pasadas).
+    for (let i = m.w * m.h; i < m.size; i += 7) m.tiles[i] = Tile.Open;
+    for (let k = 0; k < 120; k++) people.runNeeds();
+    expect(people.openBelow()).toBe(full());
+  });
+});
+
+describe("sin picos en un mapa grande (PERF-MAPA-01 y PERF-MAPA-03)", () => {
+  it("192 × 192 × 24 con 500 N0 + 10 000 N1: asignación, personas y caminos sin ticks largos", () => {
+    // La colonia de bench.html, «Mapas grandes» (src/bench/grande-run.ts): el trabajo en los 128 × 128 del centro.
+    const W = 192;
+    const sim = new Sim({ w: W, h: W, d: 24, seed: 1, colonists: 500 });
+    const cx = W >> 1, cy = W >> 1;
+    const free = sim.freeSpotsNear(cx, cy, 0, 4000);
+    for (let k = 0; k < 10_000; k++) sim.spawn(free[(k * 7) % free.length], Tier.Simple);
+    registerSystems(sim);
+    sim.stock.food = 10 * 10_500 + 10_000;
+    sim.stock.stone = 1000;
+    sim.designate(cx - 64, cy - 64, cx + 63, cy + 63, 0, Mark.Dig);
+    for (const [sx, sy] of [[cx + 6, cy], [cx - 6, cy], [cx, cy + 6], [cx, cy - 6]])
+      for (let z = 0; z <= 2; z++) sim.designate(sx, sy, sx, sy, z, Mark.Stair);
+    sim.designate(cx - 24, cy - 24, cx + 24, cy + 24, 1, Mark.Dig);
+    for (let h = 0; h < 8; h++) sim.apply({ type: "hearth", x: cx - 20 + h * 5, y: cy + 20, z: 0 });
+    for (let t = 0; t < 1200; t++) sim.step();
+    // Un día medido: el peor tick de cada sistema que este tramo cambió (la asignación y las búsquedas de lugar y de
+    // vida de personas; los caminos cuentan dentro de quien los pide).
+    const watch = ["asignacion", "personas-necesidades", "personas-social", "personas-vida"];
+    // Una recolección menor antes de cada medida (con --expose-gc): una pausa del recolector no es del sistema.
+    const g = (globalThis as unknown as { gc?: (o?: { type: string }) => void }).gc;
+    const list = (sim as unknown as { systems: { name: string; run(s: Sim): void }[] }).systems;
+    const times = new Map<string, number[]>();
+    for (const s of list) {
+      if (!watch.includes(s.name)) continue;
+      const fn = s.run;
+      const out: number[] = [];
+      times.set(s.name, out);
+      s.run = (x: Sim) => {
+        g?.({ type: "minor" });
+        const a = performance.now();
+        fn(x);
+        out.push(performance.now() - a);
+      };
+    }
+    for (let t = 0; t < 1200; t++) sim.step();
+    // Con PERF=1, el peor tick; en `npm test` (la máquina compartida puede quitarle la CPU a cualquier tick), el 99 %.
+    const worst = new Map([...times].map(([k, v]) => {
+      v.sort((a, b) => a - b);
+      return [k, PERF_STRICT ? v[v.length - 1] : v[Math.floor(v.length * 0.99)]] as [string, number];
+    }));
+    console.log(`[sin picos 192] ${PERF_STRICT ? "peor tick" : "p99"} por sistema (ms): ${[...worst].map(([k, v]) => `${k} ${v.toFixed(2)}`).join(" · ")}`);
+    // Medido en el escritorio (vitest): 1–2 ms el peor de cada uno, con picos sueltos de 5 ms cuando otras sesiones
+    // cargan la máquina; antes, 4 ms la asignación y la vida (13 ms en 384). 4 ms con PERF=1; ×2,5 en `npm test`.
+    for (const [k, v] of worst) expect(v, k).toBeLessThan(perfLimit(4));
+  }, 120_000);
 });

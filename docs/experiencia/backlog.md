@@ -1122,6 +1122,7 @@ Tareas de `docs/revisiones/fase-6-jugabilidad.md` (2026-12-18, commit `46e887f`)
 ### PERF-MAPA-01 · Asignación sin picos en mapas grandes · fase 6c · M
 - La asignación busca trabajo por bloques cercanos y corta la búsqueda en tajadas (pico de 16.3 ms en 192×192×24 en el teléfono).
 - **CA:** bench "Mapas grandes" en 192×192×24 sin ticks >8 ms por asignación; prueba de perf con umbral en escritorio.
+- ✅ **Hecho en el escritorio (2026-12-18, 6c tramo 2).** La asignación corre cada tick con la quinta parte del trabajo (3 600 nodos y 4 búsquedas por tick, los colonos de la ventana de 5 ticks repartidos), y los caminos se ponen al día más barato (bloque en copia local, union-find y grafo abstracto solo sobre los bloques con regiones). Máximo de asignación en el escritorio: 2,2 ms en 192 y 1,2 ms en 384 (antes 4,3 y 8,5). Prueba: `mapa-grande.test.ts`, "sin picos en un mapa grande". Falta confirmarlo en el teléfono. Ver decisiones, "Fase 6c, tramo 2".
 
 ### PERF-MAPA-02 · Barridos enteros en tajadas · fase 6c · M
 - Agua (39 ms en 384), métricas (19 ms) y huertos recorren todo el mapa de una vez: pasarlos a tajadas por bloque o a listas de casillas sucias. Marcas (412 µs/tick de media en 384): solo bloques cambiados.
@@ -1130,6 +1131,7 @@ Tareas de `docs/revisiones/fase-6-jugabilidad.md` (2026-12-18, commit `46e887f`)
 ### PERF-MAPA-03 · Necesidades, social y vida sin picos · fase 6c · S
 - Picos de 9–13 ms en búsquedas de lugar (comer, dormir, socializar) y en personas-vida: limitar la búsqueda a la región y bloque, y escalonar.
 - **CA:** p99 <3 ms y 0 ticks >8 ms en 192 y 384.
+- ✅ **Hecho en el escritorio (2026-12-18, 6c tramo 2).** La vida ya no recorre el mapa (casillas abiertas bajo tierra por páginas, al día con el registro de cambios), `familyOutlook` (lo que pesaba en encargos cada 10 ticks) sin trabajo inútil y la rejilla social se vacía solo donde se usó. Escritorio: p99 1,42 ms en 192 y 1,47 ms en 384, máximo 2,9 y 4,0 ms, 0 ticks > 8 ms. Queda `n1-trabajo` tras la helada (3,5–4 ms en 384). Falta confirmarlo en el teléfono.
 
 ### PERF-MAPA-04 · Caminos por bloque · fase 6c · L
 - 381 MB de caminos en 384×384×56: regiones y datos de A* por bloque 16×16, cargados cerca de la gente. Meta: el mapa grande bajo 150 MB para teléfonos de 4 GB.
