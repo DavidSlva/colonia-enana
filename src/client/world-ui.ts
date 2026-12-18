@@ -393,6 +393,8 @@ export function clanCardHtml(c: ClanView, members: string[]): string {
   row("Tierra", `${esc(c.biome)} · ${esc(c.region)}`);
   if (c.migrants || members.length) row("Migrantes", `${c.migrants} llegaron a la colonia${members.length ? `: ${members.map(esc).join(", ")}` : ""}`);
   if (c.trades) row("Tratos", `${c.trades} con la colonia`);
+  // Fase 7c: la cuenta de favores (lo dado menos lo recibido), en palabras; con "Muescas de cuenta", también el número.
+  if (c.cuenta && (c.trades || !c.cuenta.startsWith("la cuenta está pareja"))) row("Favores", esc(c.cuenta));
   return (
     `<button class="link" id="w-back">‹ Todos los clanes</button>` +
     `<div class="site-head"><span class="site-tag">${c.warlike ? "🏰 Clan belicoso" : "🏠 Clan"}</span><h2>Clan ${esc(c.name)}</h2></div>` +

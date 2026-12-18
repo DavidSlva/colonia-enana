@@ -9,6 +9,7 @@ import type { GoalView } from "./events/goals";
 import type { StoryView, SpiritView } from "./lore";
 import type { WinterOutlook } from "./systems/seasons";
 import type { WorldView, SiteEval, SiteSuggestion } from "./world";
+import type { TratoView, TratoSlow } from "./comercio";
 import type { SaberView, LineaView, EraView, SaberCommand } from "./saber/api";
 import type { BiografiaView, CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./cronica/api";
 
@@ -22,7 +23,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" }
     >
   | SaberCommand;
 
@@ -45,6 +46,8 @@ export type ToSim =
   | { type: "demo_vista"; night: boolean }
   /** Fase 6a, `?demo=obras`: "fantasma" (todos piden lugar ya), "tallado" (alguien pide su rincón) o "dia" (avanza un día). */
   | { type: "demo_obras"; caso: string }
+  /** Fase 7c, `?demo=trato`: llegan comerciantes del clan más cercano ya, con algo apartado para tratar. */
+  | { type: "demo_trato" }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   | { type: "pause"; paused: boolean }
@@ -209,6 +212,8 @@ export interface SlowInfo {
    * alguien sabe "Cuenta de las lunas" (el almacén dice en cuántos días llega la primera helada).
    */
   saberVe?: { cuenta: boolean; brasa: boolean; lunas: boolean };
+  /** Fase 7c: la piedra del trato, las reservas, lo apartado para tratar y la lista Nunca (null sin comercio). */
+  trato?: TratoSlow | null;
 }
 
 /** REV4-11: campamento de una visita en el mapa local: la tienda y una casilla por figura (pares x, y). */
@@ -220,6 +225,16 @@ export interface VisitorCamp {
   card: number;
   tent: [number, number];
   people: number[];
+  /**
+   * Fase 7c: la manta junto a la piedra del trato (casilla) con lo que traen (categorías de src/content/comercio.ts),
+   * y cuándo llegaron y se van (ticks): la pantalla los hace entrar caminando desde el borde y salir.
+   */
+  manta?: [number, number];
+  goods?: number[];
+  arrived?: number;
+  leaves?: number;
+  /** Borde del mapa por el que llegan (casilla). */
+  from?: [number, number];
 }
 
 /** MAPA-05: estratos hondos del lugar y si la colonia ya llegó. */
@@ -343,6 +358,8 @@ export type UICard = EventCard & {
   /** Fase 6a: dónde está la obra que propone la carta (para "Ver dónde") y el ajuste al pie (nivel actual). */
   donde?: { x: number; y: number; z: number };
   autonomia?: number;
+  /** Fase 7c: la carta de trato (Damos / Recibimos, balanza, "¿Por qué este precio?"). */
+  trato?: TratoView;
 };
 
 /** Almacén y estado de la edad de piedra, para la hoja de almacén, la tarjeta de animal y las pistas. */

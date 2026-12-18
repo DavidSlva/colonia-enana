@@ -76,7 +76,23 @@ export interface Visitor {
   o: [number, number, number, number];
 }
 
+/**
+ * Fase 7c (src/core/comercio): el comercio toma las visitas de comerciantes (carta de trato con tres propuestas) y la
+ * cuenta de favores de cada clan. Sin él, la oferta fija de la fase 4.
+ */
+export interface TratoHook {
+  /** Llegan comerciantes: devuelve el id de su carta. */
+  llegan(v: Visitor, clan: ClanDef, stay: number, region: string): number;
+  /** Respuesta a una carta; false si no es una carta de trato. */
+  choose(card: number, option: number): boolean;
+  seVan(v: Visitor): void;
+  /** La cuenta de favores en palabras (ficha del clan). */
+  cuentaDe(c: number): string;
+}
+
 export class WorldModule {
+  /** Fase 7c: el comercio, si está instalado. */
+  trato: TratoHook | null = null;
   /** Cohortes N2: por clan, [niños, adultos, ancianos]. */
   readonly pop: Int32Array;
   /** Relación de cada clan con la colonia (−100..100). */
@@ -210,8 +226,15 @@ export class WorldModule {
     const stay = 3 + r.int(3);
     const n = 2 + r.int(3);
     const v: Visitor = { c: clan.id, k: TRAVELER, n, a: sim.tick, l: sim.tick + stay * TICKS_PER_DAY, card: -1, o: [0, 0, 0, 0] };
-    const offer = r.int(100) < 65 ? this.makeOffer(clan) : null;
-    if (offer) {
+    const trader = r.int(100) < 65;
+    const offer = trader && !this.trato ? this.makeOffer(clan) : null;
+    if (trader && this.trato) {
+      v.k = TRADER;
+      this.visitors.push(v);
+      v.card = this.trato.llegan(v, clan, stay, region);
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Llegada, i: 1, s: clan.name, s2: "comerciantes", n: v.n });
+      return;
+    } else if (offer) {
       v.k = TRADER;
       v.o = offer;
       const dan = RES_LABEL(offer[0], offer[1]);
@@ -276,6 +299,7 @@ export class WorldModule {
 
   /** Respuesta a la carta de una visita (orden "choose"). */
   choose(cardId: number, option: number): void {
+    if (this.trato?.choose(cardId, option)) return;
     const v = this.visitors.find((k) => k.card === cardId);
     if (!v) return;
     v.card = -1;
@@ -314,6 +338,7 @@ export class WorldModule {
     for (const v of this.visitors) {
       if (v.l > t) keep.push(v);
       else {
+        this.trato?.seVan(v);
         this.sim.say(VISITA_SE_VAN(this.world.clans[v.c].name, v.k === TRADER));
         this.sim.cronica?.record({ t: t, k: HechoTipo.Partida, i: 1, s: this.world.clans[v.c].name, s2: v.k === TRADER ? "comerciantes" : "viajeros", n: v.n });
       }
@@ -534,6 +559,8 @@ export interface ClanView {
   migrants: number;
   trades: number;
   gone: boolean;
+  /** Fase 7c: la cuenta de favores en palabras ("nos deben un favor chico"), si hay comercio. */
+  cuenta?: string;
 }
 
 export interface WorldView {
@@ -582,6 +609,7 @@ function clanView(world: World, c: ClanDef, mod?: WorldModule): ClanView {
     migrants: mod ? mod.migrants[c.id] : 0,
     trades: mod ? mod.trades[c.id] : 0,
     gone: mod ? mod.gone[c.id] === 1 : false,
+    ...(mod?.trato ? { cuenta: mod.trato.cuentaDe(c.id) } : {}),
   };
 }
 

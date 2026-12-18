@@ -122,8 +122,10 @@ export interface Clausula {
   k: ClausulaK;
   /** Porcentaje (100 = igual). En "base", el valor de lo que es. */
   p: number;
-  /** Dato que la explica: lotes ya dados (hartazgo), días de camino (distancia), id del valor de cultura (gusto). */
+  /** Dato que la explica: lotes ya dados antes (hartazgo), días de camino (distancia), id del valor de cultura (gusto). */
   n?: number;
+  /** Hartazgo: lotes de lo mismo que van antes en este mismo trato. */
+  m?: number;
 }
 
 const signo = (p: number) => (p >= 100 ? `+${p - 100} %` : `−${100 - p} %`);
@@ -149,8 +151,12 @@ export function clausulaTexto(c: Clausula, cat: Cat, clan: string): string {
       const t = GUSTO_TEXTO[c.n ?? -1];
       return `${t ? t[c.p >= 100 ? 0 : 1] : "Su gusto"} (${signo(c.p)})`;
     }
-    case "hartazgo":
-      return `Ya les dimos ${c.n === 1 ? "1 lote" : `${c.n} lotes`} de ${CATS[cat].nombre} hace poco (${signo(c.p)})`;
+    case "hartazgo": {
+      const lotes = (k: number) => (k === 1 ? "1 lote" : `${k} lotes`);
+      const antes = c.n ? `Ya les dimos ${lotes(c.n)} de ${CATS[cat].nombre} hace poco` : "";
+      const aqui = c.m ? `${antes ? " y va" : "Ya va"}${c.m === 1 ? "" : "n"} ${lotes(c.m)} ${antes ? "en" : `de ${CATS[cat].nombre} en`} este trato` : "";
+      return `${antes}${aqui} (${signo(c.p)})`;
+    }
     case "distancia":
       return `Lo cargaron ${c.n === 1 ? "1 día" : `${c.n} días`} de camino (${signo(c.p)})`;
   }
@@ -171,13 +177,13 @@ export function pideTexto(c: PideClausula, voz: string, clan: string): string {
     case "base":
       return `Quieren salir ganando algo: piden ${c.p - 100} % más de lo parejo`;
     case "voz":
-      return c.n ? `${voz} trata (nivel ${c.n} de trato social): ${c.p} %` : `${voz} todavía no sabe tratar: no saca nada`;
+      return c.n ? `${voz} trata (nivel ${c.n} de trato social): −${-c.p} %` : `${voz} todavía no sabe tratar: no saca nada`;
     case "amigos":
-      return `Los ${clan} son amigos: ${c.p} %`;
+      return `Los ${clan} son amigos: −${-c.p} %`;
     case "desconfian":
       return `Los ${clan} desconfían: +${c.p} %`;
     case "nos_deben":
-      return `Nos deben un favor: ${c.p} %`;
+      return `Nos deben un favor: −${-c.p} %`;
     case "les_debemos":
       return `Les debemos un favor: +${c.p} %`;
     case "hacer_amigos":

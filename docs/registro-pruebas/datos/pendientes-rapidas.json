@@ -1,1 +1,1 @@
-[]
+[{"file":"src/core/events/perf.test.ts","name":"eventos: rendimiento > 500 colonos: métricas + encargos + director < 0,1 ms por tick de media, mientras se excava","since":"2026-12-18_212310_rapidas"},{"file":"src/core/world/world.test.ts","name":"generador del mundo > es rápido (presupuesto del teléfono: 300 ms; en el servidor, menos de 100)","since":"2026-12-18_214801_rapidas-parcial"}]
