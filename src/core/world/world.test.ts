@@ -126,6 +126,10 @@ describe("del mundo al lugar", () => {
     const e = evaluateSite(w, sea % w.w, (sea / w.w) | 0);
     expect(e.canSettle).toBe(false);
     expect(e.reason).toMatch(/agua/);
+    // Una celda de mar no se resume con el bioma de la tierra de debajo ni trae ventajas o riesgos de tierra.
+    expect(e.summary).toMatch(/^Mar · /);
+    expect(e.notes).toEqual([]);
+    expect(e.advantages.length + e.risks.length).toBe(0);
   });
 
   it("el lugar cambia de verdad: hay sitios fríos y templados, con y sin agua, ricos y pobres en mineral", () => {

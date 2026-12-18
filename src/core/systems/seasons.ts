@@ -22,6 +22,7 @@ import { forageTargetDays, wildRegrow } from "./forage";
 import { WINTER_WARN_SUMMER_DAY, WINTER_WARN_AUTUMN_DAY, WINTER_WARN_COVER_PCT, HEARTH_COST } from "./tuning";
 import { stoneAgeOf } from "./stoneage";
 import { climateOf } from "./clima";
+import { runPlace } from "./lugar";
 
 export const SEASONS_PERIOD = TICKS_PER_DAY;
 
@@ -86,12 +87,15 @@ export function winterOutlook(sim: Sim, st: SystemsState): WinterOutlook {
     const goal = Math.ceil(mouths * forageTargetDays(2));
     gathered = Math.max(bare, Math.min(goal, bare + wildFoodLeft(sim)));
   }
-  const atWinter = gathered;
+  // Lo crudo se echa a perder hasta el invierno (lugar.ts): se descuenta con las milésimas de cada día que falta.
+  let keep = 1;
+  for (let dd = 0; dd < daysToWinter; dd++) keep *= 1 - (clim.spoilPermille[dateOf(tick + dd * TICKS_PER_DAY).season] ?? 0) / 1000;
+  const atWinter = Math.floor(gathered * keep);
   const need = Math.max(0, (mouths - farmsWinter) * winterDays);
   const perDay = mouths - farmsWinter;
   const coverDays = perDay <= 0 ? Infinity : atWinter / perDay;
   const enough = mouths === 0 || coverDays * 100 >= winterDays * WINTER_WARN_COVER_PCT;
-  return { mouths, daysToWinter, winterDays, food, farmsNow, farmsWinter, atWinter: Math.floor(atWinter), need, coverDays, enough };
+  return { mouths, daysToWinter, winterDays, food, farmsNow, farmsWinter, atWinter, need, coverDays, enough };
 }
 
 /** Comida que dan los hongos que quedan hoy en la ladera (a 1 por casilla: lo que rinden en otoño). */
@@ -128,6 +132,7 @@ const days = (n: number) => (n === 1 ? "1 día" : `${n} días`);
 
 export function runSeasons(sim: Sim, st: SystemsState): void {
   wildRegrow(sim);
+  runPlace(sim, st);
   const d = dateOf(sim.tick);
   if (sim.agents.alive === 0) return;
   const clim = climateOf(sim);
@@ -154,7 +159,7 @@ export function runSeasons(sim: Sim, st: SystemsState): void {
   const text =
     `Faltan ${days(o.daysToWinter)} para el invierno. En invierno no hay hongos silvestres y los huertos de la superficie dan la mitad. ` +
     `Hoy hay ${o.food} de comida para ${o.mouths} enanos${farmTxt}. Al ritmo de ahora, la comida alcanzará para ${days(cover)} de los 15 del invierno: faltan unos ${short}. ` +
-    `Qué hacer: plantar un huerto 🌱 (bajo tierra no se hiela)${cookAdvice(sim, st)}.`;
+    `Qué hacer: plantar un huerto 🌱 (bajo tierra no se hiela${clim.dryFarmPct < 100 ? "; junto al agua rinde entero" : ""})${cookAdvice(sim, st)}.`;
   dropForecast(sim); // la cuenta nueva reemplaza a la vieja: nunca dos pronósticos con números distintos
   sim.addCard({
     source: FORECAST_SOURCE,

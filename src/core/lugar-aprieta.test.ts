@@ -1,0 +1,47 @@
+/**
+ * El lugar aprieta (condición de la fase 4: "la ubicación elegida cambia de verdad qué se puede hacer"; decisión
+ * "El lugar aprieta" en docs/decisiones.md). Versión rápida: cuatro celdas de mundos generados, dos años, la
+ * estrategia simple y la adaptada al lugar (src/core/testing/estrategia.ts). La larga, con más lugares, dos semillas y
+ * cinco años, está en mapa-local.slow.test.ts.
+ *
+ *  - Donde la tarjeta dice agua escasa o frío largo, la estrategia simple pasa hambre o muere; la adaptada (huerto
+ *    junto al agua, sin huerto arriba donde hiela, caza de pieles) vive holgada.
+ *  - Donde la tarjeta no avisa de eso, la simple vive holgada.
+ *  - La comida tiene techo: nunca más de un año de comida por enano.
+ */
+import { describe, it, expect } from "vitest";
+import { playSite, type SiteRun } from "./testing/estrategia";
+import { realSite, REAL_CELLS } from "./testing/lugares";
+import { aspectLevels } from "./world";
+import { climateFor } from "./systems/clima";
+
+const YEARS = 2;
+const SITES: (keyof typeof REAL_CELLS)[] = ["desierto", "tundra", "selva", "bosque"];
+const hunger = (r: SiteRun) => r.deaths["hambre"] ?? 0;
+/** Pasó hambre: muertes de hambre, días sin comida o un invierno con menos de 5 días de comida guardada. */
+const suffered = (r: SiteRun) => hunger(r) > 0 || r.famineDays > 0 || r.minWinterFood < 5 * Math.max(1, r.alive);
+
+describe("el lugar aprieta (2 años, estrategia simple y adaptada)", () => {
+  for (const name of SITES)
+    it(`${name}: lo que dice la tarjeta pasa al jugar`, () => {
+      const site = realSite(name);
+      const lv = aspectLevels(site);
+      const hard = lv.agua <= 1 || lv.frio === 3;
+      const simple = playSite(5, site, YEARS, false);
+      const adapted = playSite(5, site, YEARS, true);
+      const line = (k: string, r: SiteRun) =>
+        `${name.padEnd(9)} ${k}: ${r.alive} vivos, muertes ${JSON.stringify(r.deaths)}, comida ${r.foodByYear.join("/")}, mínima en invierno ${r.minWinterFood}, ` +
+        `días sin comida ${r.famineDays}, se pudrió ${r.spoiled}, huertos ${r.farms} (${r.farmsDry} secos), zarpazos ${r.attacks}`;
+      console.log(`${line("simple  ", simple)}\n${line("adaptada", adapted)}  · tarjeta ${JSON.stringify(lv)}`);
+      // La adaptada vive en todos los lugares, sin hambre.
+      expect(adapted.extinctAt).toBeNull();
+      expect(hunger(adapted)).toBe(0);
+      expect(suffered(adapted), "la adaptada no pasa hambre").toBe(false);
+      // La simple sufre justo donde la tarjeta avisa (agua escasa o frío largo), y solo allí.
+      expect(suffered(simple), `la simple ${hard ? "sufre" : "vive holgada"} en ${name}`).toBe(hard);
+      // Techo: nunca más de un año de comida por enano.
+      for (const r of [simple, adapted]) expect(r.food).toBeLessThanOrEqual(365 * Math.max(1, r.alive));
+      // Donde la tarjeta dice que se pudre rápido, se pudre más de lo que se guarda.
+      if (climateFor(site).spoilPermille[0] >= 30) expect(simple.spoiled).toBeGreaterThan(simple.food);
+    }, 120_000);
+});

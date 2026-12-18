@@ -7,7 +7,7 @@ import { Mark, Tile } from "../core/map";
 import { Activity } from "../core/agents";
 import { saveSim, loadSim } from "../core/save";
 import { People } from "../core/people";
-import { formatDate, TICKS_PER_DAY } from "../core/calendar";
+import { formatDate, dateOf, TICKS_PER_DAY } from "../core/calendar";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
 import { DEFAULT_AUTOPAUSE, decidePause, type AutoPauseSettings } from "../core/autopause";
 import {
@@ -29,7 +29,10 @@ import {
 } from "../core/world";
 import { surnameOf } from "../core/people/life";
 import { MATERIAL_DEFS } from "../core/materials";
-import { climateOf } from "../core/systems/clima";
+import { climateOf, pctOfPermille } from "../core/systems/clima";
+import { spoilageOf } from "../core/systems/lugar";
+import { FARM_WATER_RADIUS } from "../core/systems/tuning";
+import type { PlacePressure } from "../core/protocol";
 import { relacionLabel } from "../content/mundo";
 
 
@@ -608,6 +611,25 @@ function slowInfo(): SlowInfo {
     mined: minedList(),
     climate: climateOf(s).label,
     place: s.site.placeName,
+    pressure: pressureInfo(),
+  };
+}
+
+/** Lo que el lugar aprieta: comida que se pudre hoy y huertos secos (systems/lugar.ts, farms.ts). */
+function pressureInfo(): PlacePressure | null {
+  const s = sim!;
+  const st = systemsState(s);
+  if (!st) return null;
+  const sp = spoilageOf(s);
+  const c = climateOf(s);
+  return {
+    spoilPerDay: sp.loss,
+    spoilPct: pctOfPermille(sp.permille),
+    frozen: c.cold[dateOf(s.tick).season] ?? false,
+    farms: st.farms,
+    farmsDry: st.farmsDry,
+    dryFarmPct: c.dryFarmPct,
+    waterRadius: FARM_WATER_RADIUS,
   };
 }
 

@@ -107,16 +107,22 @@ export const ASPECTO_TEXTO: Readonly<Record<Aspecto, readonly [string, string, s
   comida: ["Casi nada crece ni corre por aquí", "Poca caza y poca recolección", "Caza y hongos suficientes", "Tierra generosa: caza y recolección abundantes"],
   piedra: ["Mucha tierra y poca roca a mano", "Roca debajo de la tierra", "Roca firme cerca de la superficie", "Montaña entera para tallar"],
   mineral: ["Casi sin vetas", "Alguna veta suelta", "Vetas a la vista", "Roca rica en vetas"],
-  agua: ["Sin agua cerca: habrá sed", "Agua escasa: lluvias pobres", "Agua suficiente", "Río o lago a la mano"],
-  frio: ["Clima templado", "Inviernos frescos", "Inviernos duros: hace falta fuego y acopio", "Frío que mata: cada invierno es una prueba"],
-  peligro: ["Tierra tranquila", "Alguna fiera de vez en cuando", "Fieras y vecinos de cuidado", "Tierra salvaje: fieras y clanes belicosos"],
+  agua: [
+    "Tierra seca: un huerto sin agua cerca da la cuarta parte",
+    "Llueve poco: un huerto sin agua cerca da la mitad",
+    "Roca húmeda: los huertos rinden enteros",
+    "Río o lago a la mano: los huertos rinden enteros",
+  ],
+  frio: ["Sin invierno: la ladera da todo el año", "Invierno suave: la ladera sigue dando algo", "Invierno helado: hace falta acopio", "Frío largo: otoño e invierno helados"],
+  peligro: ["Tierra tranquila: casi sin fieras", "Alguna fiera, sobre todo en invierno", "Fieras que rondan todo el año", "Tierra salvaje: muchas fieras todo el año"],
 };
 
-/** Calor del desierto o de la selva (se suma a Riesgos cuando la temperatura media es alta). */
-export const TEXTO_CALOR = "Calor que agota en verano";
+/** La comida guardada se echa a perder rápido (calor y humedad: se suma a Riesgos) o se conserva (helada: Ventajas). */
+export const TEXTO_PUDRE = (pct: string) => `Calor y humedad: lo guardado se pudre (${pct} por día)`;
+export const TEXTO_CONSERVA = "La helada conserva la comida guardada";
 export const TEXTO_CAVERNAS = (n: number) => (n === 1 ? "Una caverna abierta en lo hondo" : `${n} estratos de cavernas en lo hondo`);
 export const TEXTO_CLAN_AMIGO = (clan: string, region: string) => `El clan ${clan} vive cerca, en ${region}: llegarán visitas y migrantes`;
-export const TEXTO_CLAN_BELICOSO = (clan: string) => `El clan ${clan}, belicoso, vive cerca`;
+export const TEXTO_CLAN_BELICOSO = (clan: string) => `El clan ${clan}, belicoso, vive cerca: trato difícil`;
 export const TEXTO_SOLO = "Ningún clan cerca: pocas visitas y pocos migrantes";
 
 /** Etiquetas de los lugares sugeridos (tres opciones a la vez, como en la pantalla del teléfono). */

@@ -711,8 +711,12 @@ class StoneAgeSystem {
           if (sim.tick - f.born[k] >= FAUNA_GROWN_TICKS) adults++;
         }
       if (n >= cap || f.live >= f.cap) continue;
-      if (n === 0 || (def.cave && n < Math.ceil(cap / 2))) {
-        if (rng.int(100) >= plan.arrivePct) continue;
+      // Llegadas: la especie que falta; en cavernas, hasta la mitad del tope; las fieras de la superficie que viven
+      // todo el año, hasta su tope con la mitad de probabilidad (decisión "El lugar aprieta": el peligro de la zona
+      // decide cuántas rondan; antes nunca pasaban de una, porque solo llegaban si no quedaba ninguna).
+      const beast = def.dangerous && !def.cave && def.seasons.every(Boolean);
+      if (n === 0 || (def.cave && n < Math.ceil(cap / 2)) || beast) {
+        if (rng.int(100) >= (n > 0 ? plan.arrivePct >> 1 : plan.arrivePct)) continue;
         if (def.cave) this.emergeCave(sp);
         else this.arriveSurface(sp, def.herd[0] + rng.int(def.herd[1] - def.herd[0] + 1));
         continue;

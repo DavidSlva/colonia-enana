@@ -9,6 +9,11 @@
  *  - Cada día: si los huertos dan menos de 1,5 raciones por enano y hay piedra, más huerto bajo tierra
  *    (no se hiela) en las filas de huerto de las salas.
  *  - Si la colonia se acerca al cupo de lugar, se marca la sala siguiente (pegada a la anterior).
+ *
+ * Variante ADAPTADA al lugar (`newStrategy(true)`; decisión "El lugar aprieta"): lo que haría quien lee la tarjeta
+ * del lugar y las cartas. Cuenta lo que rinde de verdad cada huerto (los secos rinden menos), elige la primera sala
+ * junto al agua cuando el lugar es seco y planta primero donde hay agua cerca; no gasta piedra en un huerto de la
+ * superficie donde hiela medio año o falta el agua; caza siempre la presa del lugar donde hace frío (pieles).
  */
 import { Sim, FARM_COST } from "../sim";
 import { Mark, Tile } from "../map";
@@ -19,6 +24,10 @@ import { DEATH_CAUSES } from "../people/people";
 import { faunaPlan } from "../systems/fauna";
 import type { SiteParams } from "../world/site";
 import { materialName } from "../materials";
+import { farmTilePct, waterNear } from "../systems/farms";
+import { climateOf } from "../systems/clima";
+import { HUNT_ALWAYS } from "../systems/stoneage";
+import { spoilageOf } from "../systems/lugar";
 
 const ROOM = 12;
 /** Cuadrícula de salas posibles en el nivel −1 (esquinas), para un mapa de al menos 52×52. */
@@ -31,10 +40,53 @@ export interface StrategyState {
   stair: [number, number];
   hearthAt: [number, number];
   hearth: boolean;
+  /** Variante adaptada al lugar (ver arriba). */
+  adapted: boolean;
+  /** Adaptada: huertas junto al agua (x0, y0, x1, y1 en el nivel −1), con su pasillo. */
+  gardens: [number, number, number, number][];
 }
 
-export function newStrategy(): StrategyState {
-  return { rooms: [], stair: [0, 0], hearthAt: [0, 0], hearth: false };
+export function newStrategy(adapted = false): StrategyState {
+  return { rooms: [], stair: [0, 0], hearthAt: [0, 0], hearth: false, adapted, gardens: [] };
+}
+
+/**
+ * Adaptada, en un lugar seco: el agua más cercana a la primera sala en el nivel −1, un pasillo hasta ella y una huerta
+ * de 9×9 a su orilla (las casillas de agua no se excavan). Devuelve la huerta (x0, y0, x1, y1) o null si no hay agua.
+ */
+function waterGarden(sim: Sim, room: [number, number]): [number, number, number, number] | null {
+  const m = sim.map;
+  const cx = room[0] + 6;
+  const cy = room[1] + 6;
+  let best = -1;
+  let bd = Infinity;
+  for (let y = 1; y < m.h - 1; y++)
+    for (let x = 1; x < m.w - 1; x++) {
+      if (m.tiles[m.idx(x, y, 1)] !== Tile.Water) continue;
+      const d = Math.abs(x - cx) + Math.abs(y - cy);
+      if (d < bd) {
+        bd = d;
+        best = y * m.w + x;
+      }
+    }
+  if (best < 0) return null;
+  const wx = best % m.w;
+  const wy = Math.floor(best / m.w);
+  // Pasillo en L desde el centro de la sala: primero en x, luego en y.
+  sim.apply({ type: "designate", x0: cx, y0: cy, x1: wx, y1: cy, z: 1, mark: Mark.Dig });
+  sim.apply({ type: "designate", x0: wx, y0: cy, x1: wx, y1: wy, z: 1, mark: Mark.Dig });
+  const g: [number, number, number, number] = [Math.max(1, wx - 4), Math.max(1, wy - 4), Math.min(m.w - 2, wx + 4), Math.min(m.h - 2, wy + 4)];
+  sim.apply({ type: "designate", x0: g[0], y0: g[1], x1: g[2], y1: g[3], z: 1, mark: Mark.Dig });
+  return g;
+}
+
+/** Comida por día que dan de verdad los huertos (cada uno según su agua y su estación promedio). */
+function realFarmFood(sim: Sim): number {
+  const m = sim.map;
+  const perTile = (tuning.FARM_YIELD * TICKS_PER_DAY) / tuning.FARM_PERIOD;
+  let pct = 0;
+  for (let i = 0; i < m.tiles.length; i++) if (m.tiles[i] === Tile.Farm) pct += farmTilePct(sim, i);
+  return (pct * perTile) / 100;
 }
 
 function waterIn(sim: Sim, x0: number, y0: number): number {
@@ -81,6 +133,31 @@ function ensureStair(sim: Sim, s: StrategyState): void {
   }
 }
 
+/**
+ * Huertos de la variante adaptada: cuenta lo que rinden de verdad y planta en las salas, primero donde hay agua
+ * cerca (rinde entero), lejos de la hoguera (chispas) y de la escalera, hasta 1,5 raciones por enano y día.
+ */
+function adaptedFarms(sim: Sim, s: StrategyState, perTile: number, alive: number): void {
+  const m = sim.map;
+  let food = realFarmFood(sim);
+  const [hx, hy] = s.hearthAt;
+  const [sx, sy] = s.stair;
+  const areas: [number, number, number, number][] = [...s.gardens, ...s.rooms.map(([x0, y0]) => [x0, y0, x0 + ROOM - 1, y0 + ROOM - 1] as [number, number, number, number])];
+  for (const wet of [true, false])
+    for (const [x0, y0, x1, y1] of areas)
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) {
+          if (food >= alive * 1.5 || sim.stock.stone < FARM_COST) return;
+          const i = m.idx(x, y, 1);
+          if (m.tiles[i] !== Tile.Open || m.marks[i] !== Mark.None) continue;
+          if (Math.max(Math.abs(x - hx), Math.abs(y - hy)) <= 1 || Math.max(Math.abs(x - sx), Math.abs(y - sy)) <= 1) continue;
+          const pct = waterNear(m, i) ? 100 : climateOf(sim).dryFarmPct;
+          if (wet !== (pct >= 100)) continue;
+          sim.apply({ type: "farm", x0: x, y0: y, x1: x, y1: y, z: 1 });
+          if ((m.tiles[i] as Tile) === Tile.Farm) food += (perTile * pct) / 100;
+        }
+}
+
 /** Un paso de la estrategia: llamarlo una vez por día de juego (entre ticks). */
 export function strategyDay(sim: Sim, s: StrategyState): void {
   const m = sim.map;
@@ -93,16 +170,25 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
     s.hearthAt = [r[0] + 8, r[1] + 6];
     const cx = m.w >> 1;
     const cy = m.h >> 1;
-    sim.apply({ type: "farm", x0: cx - 6, y0: cy - 6, x1: cx - 1, y1: cy - 5, z: 0 });
+    const clim = climateOf(sim);
+    // Adaptada: sin huerto arriba donde hiela medio año o falta el agua (la piedra rinde más abajo).
+    if (!s.adapted || (clim.dryFarmPct >= 100 && !clim.cold[2]))
+      sim.apply({ type: "farm", x0: cx - 6, y0: cy - 6, x1: cx - 1, y1: cy - 5, z: 0 });
     ensureStair(sim, s);
     digRoom(sim, r[0], r[1]);
     // La presa del lugar (fase 4): corzuelo en la montaña de siempre, lanudo en la tundra, saltarena en el desierto.
-    sim.apply({ type: "hunt_species", species: faunaPlan(sim.site, 0, m.d).grazer, level: 1 });
+    // Adaptada: donde hace frío se caza siempre (carne para el invierno y pieles que abrigan).
+    sim.apply({ type: "hunt_species", species: faunaPlan(sim.site, 0, m.d).grazer, level: s.adapted && clim.cold[2] ? HUNT_ALWAYS : 1 });
+    if (s.adapted && clim.dryFarmPct < 100) {
+      const g = waterGarden(sim, r);
+      if (g) s.gardens.push(g);
+    }
     return;
   }
   // Mantenimiento (derrumbes, crecidas): la escalera siempre, y cada 5 días se vuelven a marcar las salas.
   ensureStair(sim, s);
   if (day % 5 === 0) for (const [x0, y0] of s.rooms) digRoom(sim, x0, y0);
+  if (day % 5 === 0) for (const [x0, y0, x1, y1] of s.gardens) sim.apply({ type: "designate", x0, y0, x1, y1, z: 1, mark: Mark.Dig });
   // Hoguera en la primera sala, lejos de las filas de huerto.
   const [hx, hy] = s.hearthAt;
   if (!s.hearth && m.tiles[m.idx(hx, hy, 1)] === Tile.Open && sim.stock.stone >= 3) {
@@ -114,7 +200,8 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
   const alive = sim.agents.alive;
   // Más huerto bajo tierra mientras dé menos de 1,5 raciones por enano y día.
   const perTile = (tuning.FARM_YIELD * TICKS_PER_DAY) / tuning.FARM_PERIOD;
-  let farms = st.farms;
+  if (s.adapted) adaptedFarms(sim, s, perTile, alive);
+  let farms = s.adapted ? Infinity : st.farms;
   for (const [x0, y0] of s.rooms) {
     // La fila de huerto: la primera de cada sala.
     for (let x = x0; x < x0 + ROOM; x++) {
@@ -245,6 +332,14 @@ export interface SiteRun {
   foodByYear: number[];
   /** Casillas excavadas por material (nombre → cuenta). */
   mined: Record<string, number>;
+  /** Días que terminaron con menos de un día de comida para los vivos (estrechez), desde el segundo año. */
+  famineDays: number;
+  /** Comida que se echó a perder en total (aprox.: lo que tocaba pudrirse al empezar cada día). */
+  spoiled: number;
+  /** Zarpazos de fieras (acertados o no) y huertos al final: cuántos, cuántos secos. */
+  attacks: number;
+  farms: number;
+  farmsDry: number;
   /** Año (con decimales) en que murió el último, o null. */
   extinctAt: number | null;
   ms: number;
@@ -254,18 +349,33 @@ export interface SiteRun {
  * Juega `years` años en un lugar con la estrategia simple (mapa de 64×64×4, 10 colonos, todos los sistemas), como
  * playCentury, y resume comida, muertes y mineral. Lo usa la prueba que compara lugares (mapa-local.slow.test.ts).
  */
-export function playSite(seed: number, site: SiteParams | undefined, years: number): SiteRun {
+export function playSite(seed: number, site: SiteParams | undefined, years: number, adapted = false): SiteRun {
   const t0 = performance.now();
   const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10, site });
   registerSystems(sim);
-  const s = newStrategy();
+  const s = newStrategy(adapted);
   const days = years * (TICKS_PER_YEAR / TICKS_PER_DAY);
   let minWinterFood = Infinity;
   const foodByYear: number[] = [];
   let extinctAt: number | null = null;
+  let famineDays = 0;
+  let spoiled = 0;
+  let attacks = 0;
+  const say = sim.say.bind(sim);
+  sim.say = (msg: string) => {
+    if (/zarpazo|^(Un|Una) (garrón|tragaluz|ojoverde) hirió/.test(msg)) attacks++;
+    say(msg);
+  };
+  const addCard = sim.addCard.bind(sim);
+  sim.addCard = (c) => {
+    if (/^(Un|Una) (garrón|tragaluz|ojoverde) hirió a /.test(c.title)) attacks++;
+    return addCard(c);
+  };
   for (let d = 0; d < days; d++) {
     strategyDay(sim, s);
+    spoiled += spoilageOf(sim).loss;
     for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
+    if (sim.tick > TICKS_PER_YEAR && sim.stock.food < sim.agents.alive) famineDays++;
     const inYear = sim.tick % TICKS_PER_YEAR;
     if (inYear > (3 * TICKS_PER_YEAR) / 4 || inYear === 0) minWinterFood = Math.min(minWinterFood, Math.floor(sim.stock.food));
     if (inYear === 0) foodByYear.push(Math.floor(sim.stock.food));
@@ -297,6 +407,11 @@ export function playSite(seed: number, site: SiteParams | undefined, years: numb
     minWinterFood: minWinterFood === Infinity ? 0 : minWinterFood,
     foodByYear,
     mined,
+    famineDays,
+    spoiled,
+    attacks,
+    farms: systemsState(sim)?.farms ?? 0,
+    farmsDry: systemsState(sim)?.farmsDry ?? 0,
     extinctAt,
     ms: performance.now() - t0,
   };

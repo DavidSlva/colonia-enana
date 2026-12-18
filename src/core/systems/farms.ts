@@ -3,6 +3,10 @@
  * superficie (z = 0) producen solo 1 de cada FARM_WINTER_SURFACE_EVERY pasadas (la helada); los de abajo, al
  * abrigo de la roca, igual todo el año (decisión "Economía de las estaciones"). Fase 4: el clima del lugar
  * (clima.ts) decide en qué estaciones descansa la superficie y cuánto rinden los huertos donde falta agua.
+ * Decisión "El lugar aprieta": un huerto sin agua a FARM_WATER_RADIUS casillas (mismo nivel) es un "huerto seco" y
+ * rinde lo que diga la humedad del lugar (`Climate.dryFarmPct`): entero donde llueve o la roca es húmeda, la mitad
+ * con poca lluvia, la cuarta parte en tierra seca. Con agua cerca rinde entero en cualquier lugar (y en la
+ * superficie, además, según la estación).
  *
  * El número de huertos se mantiene barato con un recuento por fracciones: cada FARM_COUNT_PERIOD
  * ticks se recuenta 1/FARM_COUNT_SLICES del mapa (así un ciclo completo dura 150 ticks). No se usa
@@ -11,9 +15,38 @@
 import { Tile } from "../map";
 import type { Sim } from "../sim";
 import type { SystemsState } from "./state";
-import { FARM_YIELD, FARM_PERIOD, FARM_COUNT_PERIOD } from "./tuning";
+import { FARM_YIELD, FARM_PERIOD, FARM_COUNT_PERIOD, FARM_WATER_RADIUS } from "./tuning";
+import type { GameMap } from "../map";
 import { climateOf, type Climate } from "./clima";
 import { dateOf, TICKS_PER_DAY } from "../calendar";
+
+/** ¿Hay agua a FARM_WATER_RADIUS casillas o menos de la casilla i, en su mismo nivel? */
+export function waterNear(m: GameMap, i: number): boolean {
+  const plane = m.w * m.h;
+  const z = Math.floor(i / plane);
+  const x = i % m.w;
+  const y = Math.floor((i % plane) / m.w);
+  const R = FARM_WATER_RADIUS;
+  const WATER: number = Tile.Water;
+  for (let yy = Math.max(0, y - R); yy <= Math.min(m.h - 1, y + R); yy++) {
+    const row = z * plane + yy * m.w;
+    for (let xx = Math.max(0, x - R); xx <= Math.min(m.w - 1, x + R); xx++) if (m.tiles[row + xx] === WATER) return true;
+  }
+  return false;
+}
+
+/**
+ * % que rinde la casilla de huerto i en promedio a lo largo del año (para la interfaz y las estrategias de prueba):
+ * 100 con agua cerca o lo que diga el lugar; en la superficie, además, el promedio de sus estaciones.
+ */
+export function farmTilePct(sim: Sim, i: number): number {
+  const c = climateOf(sim);
+  const water = waterNear(sim.map, i) ? 100 : c.dryFarmPct;
+  if (i >= sim.map.w * sim.map.h) return water;
+  let sum = 0;
+  for (const e of c.farmSurfaceEvery) sum += e === 0 ? 0 : 1 / e;
+  return Math.round((sum / c.farmSurfaceEvery.length) * water);
+}
 
 function countSlice(sim: Sim, st: SystemsState, s: number): void {
   const tiles = sim.map.tiles;
@@ -23,12 +56,27 @@ function countSlice(sim: Sim, st: SystemsState, s: number): void {
   const to = Math.min(tiles.length, (s + 1) * per);
   const plane = Math.max(from, Math.min(to, sim.map.w * sim.map.h));
   const FARM: number = Tile.Farm;
+  const checkDry = climateOf(sim).dryFarmPct < 100;
   let cs = 0;
-  for (let i = from; i < plane; i++) if (tiles[i] === FARM) cs++;
+  let dry = 0;
+  for (let i = from; i < plane; i++)
+    if (tiles[i] === FARM) {
+      cs++;
+      if (checkDry && !waterNear(sim.map, i)) dry++;
+    }
+  const ds = dry;
   let c = cs;
-  for (let i = plane; i < to; i++) if (tiles[i] === FARM) c++;
+  for (let i = plane; i < to; i++)
+    if (tiles[i] === FARM) {
+      c++;
+      if (checkDry && !waterNear(sim.map, i)) dry++;
+    }
+  st.farmsSurfaceDry += ds - st.farmSurfaceDrySlices[s];
+  st.farmSurfaceDrySlices[s] = ds;
   st.farms += c - st.farmSlices[s];
   st.farmSlices[s] = c;
+  st.farmsDry += dry - st.farmDrySlices[s];
+  st.farmDrySlices[s] = dry;
   st.farmsSurface += cs - st.farmSurfaceSlices[s];
   st.farmSurfaceSlices[s] = cs;
 }
@@ -60,25 +108,34 @@ export function produceFarms(sim: Sim, st: SystemsState): void {
   sim.stock.food += farmOutput(sim, st);
 }
 
+/** ¿Rinde en la pasada `pass` un huerto que da el `pct` % de las pasadas? (reparto entero y parejo) */
+const passHits = (pass: number, pct: number) => pct >= 100 || Math.floor(((pass + 1) * pct) / 100) !== Math.floor((pass * pct) / 100);
+
 /**
  * Comida que dan los huertos en esta pasada. La superficie descansa a ratos según el clima del lugar (clima.ts: la
- * helada del invierno, la sequía del verano); donde falta agua, todos los huertos se saltan algunas pasadas.
+ * helada del invierno, la sequía del verano); los huertos secos (sin agua cerca) se saltan pasadas según la humedad
+ * del lugar.
  */
 export function farmOutput(sim: Sim, st: SystemsState): number {
   const c = climateOf(sim);
   const season = dateOf(sim.tick).season;
   const pass = Math.floor(sim.tick / FARM_PERIOD);
   const every = c.farmSurfaceEvery[season] ?? 1;
-  const surface = every === 0 || pass % every !== 0 ? 0 : st.farmsSurface;
-  if (c.farmPct < 100 && Math.floor(((pass + 1) * c.farmPct) / 100) === Math.floor((pass * c.farmPct) / 100)) return 0;
-  return (st.farms - st.farmsSurface + surface) * FARM_YIELD;
+  const surfaceOn = every !== 0 && pass % every === 0;
+  const dryOn = passHits(pass, c.dryFarmPct);
+  const underDry = st.farmsDry - st.farmsSurfaceDry;
+  let n = st.farms - st.farmsSurface - underDry + (dryOn ? underDry : 0);
+  if (surfaceOn) n += st.farmsSurface - st.farmsSurfaceDry + (dryOn ? st.farmsSurfaceDry : 0);
+  return n * FARM_YIELD;
 }
 
 /** Comida por día de los huertos en la estación `season` (para las cuentas del invierno), con el clima del lugar. */
 export function farmFoodPerDay(st: SystemsState, season: number, ticksPerDay: number, c: Climate): number {
   const passes = ticksPerDay / FARM_PERIOD;
-  const under = st.farms - st.farmsSurface;
+  const dryK = c.dryFarmPct / 100;
+  const underDry = st.farmsDry - st.farmsSurfaceDry;
+  const under = st.farms - st.farmsSurface - underDry + underDry * dryK;
   const every = c.farmSurfaceEvery[season] ?? 1;
-  const surf = every === 0 ? 0 : st.farmsSurface / every;
-  return ((under + surf) * FARM_YIELD * passes * c.farmPct) / 100;
+  const surf = every === 0 ? 0 : (st.farmsSurface - st.farmsSurfaceDry + st.farmsSurfaceDry * dryK) / every;
+  return (under + surf) * FARM_YIELD * passes;
 }

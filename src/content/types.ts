@@ -318,6 +318,9 @@ export const MOMENTOS = [
   "primera_senal",
   "primer_nacimiento",
   "cuenta_invierno",
+  // Fase 4: lo que el lugar aprieta (los dispara main.ts con el almacén de la foto lenta)
+  "comida_se_pudre",
+  "huerto_seco",
 ] as const;
 export type Momento = (typeof MOMENTOS)[number];
 

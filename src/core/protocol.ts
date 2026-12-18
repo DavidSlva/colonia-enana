@@ -138,6 +138,22 @@ export interface SlowInfo {
   climate?: string;
   /** Nombre del lugar (región del mundo), si la partida tiene mundo. */
   place?: string;
+  /** Lo que el lugar aprieta (systems/lugar.ts): comida que se pudre hoy y huertos secos. */
+  pressure?: PlacePressure | null;
+}
+
+/** Presión del lugar para el almacén y las pistas (decisión "El lugar aprieta"). */
+export interface PlacePressure {
+  /** Comida cruda que se pudre hoy y su ritmo ("1,5 %" por día; "0,5 %" con la helada). */
+  spoilPerDay: number;
+  spoilPct: string;
+  /** Ahora hiela (casi nada se pudre). */
+  frozen: boolean;
+  /** Huertos y cuántos son secos (sin agua a `waterRadius` casillas); qué % rinde uno seco aquí. */
+  farms: number;
+  farmsDry: number;
+  dryFarmPct: number;
+  waterRadius: number;
 }
 
 /** Crecimiento de la colonia para el almacén (F3-VIDA-03). */

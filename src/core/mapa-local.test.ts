@@ -184,7 +184,8 @@ describe("mapa local: clima y fauna", () => {
     expect(c.n1GatherMilli).toEqual([...N1_GATHER_MILLI]);
     expect(c.wildCapPct).toBe(WILD_CAP_PCT);
     expect(c.farmSurfaceEvery).toEqual([1, 1, 1, 2]);
-    expect(c.farmPct).toBe(100);
+    expect(c.dryFarmPct).toBe(100);
+    expect(c.spoilPermille[3]).toBeLessThan(c.spoilPermille[2]); // la helada conserva
     expect(c.cold).toEqual([false, false, false, true]);
   });
 
@@ -199,7 +200,10 @@ describe("mapa local: clima y fauna", () => {
     const d = climateFor(DESIERTO);
     expect(d.forageYield[1]).toBe(0);
     expect(d.regrowPct[1]).toBe(0);
-    expect(d.farmPct).toBeLessThan(100);
+    expect(d.dryFarmPct).toBeLessThan(100);
+    expect(d.spoilPermille[1]).toBeGreaterThan(climateFor(DEFAULT_SITE).spoilPermille[1]);
+    expect(s.spoilPermille[0]).toBeGreaterThan(d.spoilPermille[0]); // calor y humedad
+    expect(t.spoilPermille[2] + t.spoilPermille[3]).toBeLessThan(t.spoilPermille[1]); // la helada conserva
   });
 
   it("la fauna depende del bioma, la vida y el peligro", () => {

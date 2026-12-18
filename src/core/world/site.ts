@@ -70,3 +70,18 @@ export const DEFAULT_SITE: SiteParams = {
   worldX: -1,
   worldY: -1,
 };
+
+/**
+ * Humedad de la roca del lugar, 0..3 (el aspecto 💧 de la tarjeta; decisión "El lugar aprieta" en docs/decisiones.md):
+ * decide cuánto rinden los huertos de abajo que no tienen agua cerca (`DRY_FARM_PCT`). Un río o lago en la superficie
+ * empapa la roca (3); la lluvia la humedece (2 desde 45); la caliza guarda el agua aunque llueva poco.
+ */
+export function waterLevel(site: SiteParams): number {
+  if (site.surfaceWater) return 3;
+  if (site.rainfall >= 45 || (site.geology === Geology.Caliza && site.rainfall >= 25)) return 2;
+  if (site.rainfall >= 25) return 1;
+  return 0;
+}
+
+/** % que rinde un huerto bajo tierra SIN agua a FARM_WATER_RADIUS casillas, según `waterLevel` (0..3). */
+export const DRY_FARM_PCT: readonly number[] = [25, 50, 100, 100];

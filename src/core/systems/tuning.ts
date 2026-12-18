@@ -90,6 +90,11 @@ export const FARM_COUNT_PERIOD = 10;
 export const FARM_YIELD = 1;
 /** En invierno, los huertos de la superficie (z = 0) producen 1 de cada tantas pasadas; los de abajo, siempre. */
 export const FARM_WINTER_SURFACE_EVERY = 2;
+/**
+ * Un huerto bajo tierra con agua (charca, acuífero, río) a esta distancia o menos (Chebyshev, mismo nivel) rinde
+ * entero en cualquier lugar; sin agua cerca, rinde lo que diga la humedad de la roca (clima.ts `dryFarmPct`).
+ */
+export const FARM_WATER_RADIUS = 3;
 export const FUNGUS_FOOD = 3;
 
 // --- Recolección de hongos silvestres (REV2-01, forage.ts) ---

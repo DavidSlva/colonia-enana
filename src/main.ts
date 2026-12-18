@@ -618,6 +618,13 @@ function onMapTap(sx: number, sy: number): void {
 let lastMats: Uint8Array | null = null;
 /** MAPA-02: qué es la casilla tocada (material, frase y si se pica rápido o lento). */
 function tileInfo(i: number): void {
+  // Fase 4: un huerto dice si tiene agua cerca (y cuánto rinde seco en este lugar).
+  const pr = slow?.pressure;
+  if (snap!.tiles[i] === Tile.Farm && pr && pr.dryFarmPct < 100) {
+    const wet = waterNearIn(snap!.tiles, snap!.w, snap!.h, i, pr.waterRadius);
+    toast(wet ? "Huerto con agua cerca: rinde entero." : `Huerto seco: sin agua a ${pr.waterRadius} casillas, aquí rinde el ${pr.dryFarmPct} %. Junto a una charca rinde entero.`);
+    return;
+  }
   const mat = lastMats && lastMats.length === snap!.tiles.length ? lastMats[i] : 0;
   const def = MATERIAL_DEFS[mat];
   if (!mat || !def?.name) return;
@@ -625,6 +632,14 @@ function tileInfo(i: number): void {
   const dig = TILE_INFO[snap!.tiles[i]]?.digTime > 0;
   const speed = !dig ? "" : def.hardness >= 125 ? " Se pica muy lento." : def.hardness >= 110 ? " Se pica lento." : def.hardness <= 75 ? " Se pica rápido." : "";
   toast(`${name}: ${def.desc}${speed}`);
+}
+/** ¿Hay agua a r casillas o menos de la casilla i, en el nivel visible? (como farms.ts waterNear) */
+function waterNearIn(tiles: Uint8Array, w: number, h: number, i: number, r: number): boolean {
+  const x = i % w;
+  const y = Math.floor(i / w) % h;
+  for (let yy = Math.max(0, y - r); yy <= Math.min(h - 1, y + r); yy++)
+    for (let xx = Math.max(0, x - r); xx <= Math.min(w - 1, x + r); xx++) if (tiles[yy * w + xx] === Tile.Water) return true;
+  return false;
 }
 /** Partida nueva o importada: se olvida la selección y las cartas vistas. */
 function resetPeopleUi(): void {
@@ -1671,7 +1686,7 @@ function drawStore(): void {
     if (anchor) anchor.insertAdjacentHTML("afterend", `<div class="store-life">${life}</div>`);
     else storeBody.insertAdjacentHTML("afterbegin", life);
   }
-  const place = placeStoreHtml(slow?.place, slow?.climate, slow?.mined);
+  const place = placeStoreHtml(slow?.place, slow?.climate, slow?.mined, slow?.pressure);
   if (place) storeBody.insertAdjacentHTML("beforeend", `<div class="store-place">${place}</div>`);
 }
 let storeKey = "";
@@ -1696,7 +1711,7 @@ function onStoneSnapshot(m: Snapshot): void {
   if (thing) refreshThing();
   const st = m.slow?.stone;
   if (dlgStore.open && m.slow) {
-    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st, m.slow.winter, m.slow.growth, m.slow.mined]);
+    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st, m.slow.winter, m.slow.growth, m.slow.mined, m.slow.pressure]);
     if (k !== storeKey) {
       storeKey = k;
       drawStore();
@@ -1709,6 +1724,10 @@ function onStoneSnapshot(m: Snapshot): void {
     seenFierce = true;
   } else if (animals.length) hintMoment("animal_a_la_vista");
   if (m.hearths?.length) hintMoment("primera_hoguera");
+  // Fase 4: lo que el lugar aprieta (el almacén dice cuánto y por qué).
+  const pr = m.slow?.pressure;
+  if (pr && pr.farmsDry > 0 && pr.dryFarmPct < 100) hintMoment("huerto_seco");
+  if (pr && pr.spoilPerDay >= 3) hintMoment("comida_se_pudre");
   if (!st) return;
   if (st.hide + st.bone + st.tools + st.toolsInUse + st.cooked > 0) hintMoment("almacen_nuevo");
   const winter = dateOf(m.tick).season === 3;

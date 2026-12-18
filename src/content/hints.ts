@@ -59,6 +59,9 @@ export const PISTAS: readonly Pista[] = [
   { id: "pista_tradicion", tema: "tradicion", momento: "primer_relato", prioridad: 62, ancla: "menu", texto: "Los relatos que cuentan tus enanos están en ☰ Menú › Tradición. Si solo uno lo sabe, puede perderse." },
   { id: "pista_espiritus", tema: "tradicion", momento: "primera_senal", prioridad: 58, ancla: "menu", texto: "Los espíritus son lo que creen tus enanos. En ☰ Menú › Espíritus ves su favor y sus mitos." },
   { id: "pista_nacimiento", tema: "vida", momento: "primer_nacimiento", prioridad: 66, ancla: "mapa", texto: "¡Nació un enano! Los niños juegan y aprenden de los adultos cercanos. En su ficha, Familia muestra a sus padres." },
+  // --- El lugar (fase 4) ---
+  { id: "pista_huerto_seco", tema: "comida", momento: "huerto_seco", prioridad: 86, ancla: "herramienta_huerto", texto: "Un huerto sin agua a 3 casillas rinde poco donde llueve poco. Plántalo junto a una charca o al agua de lo hondo." },
+  { id: "pista_se_pudre", tema: "comida", momento: "comida_se_pudre", prioridad: 63, ancla: "almacen", texto: "Lo crudo guardado se pudre, más con calor y humedad. Lo cocinado aguanta; lo que sobra, mejor en bocas o en tratos." },
   { id: "pista_cuenta_invierno", tema: "vida", momento: "cuenta_invierno", prioridad: 64, ancla: "almacen", texto: "❄ junto a la comida: cuántos días del invierno cubre lo guardado. Toca la barra para ver la cuenta." },
 
   // --- Ritmo ---

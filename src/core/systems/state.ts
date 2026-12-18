@@ -251,6 +251,11 @@ export class SystemsState {
   /** Lo mismo, solo los huertos de la superficie (z = 0), que en invierno rinden menos. */
   farmSurfaceSlices: Int32Array;
   farmsSurface = 0;
+  /** Huertos secos: sin agua cerca (farms.ts), que rinden según la humedad del lugar; y cuántos de ellos en la superficie. */
+  farmDrySlices: Int32Array;
+  farmsDry = 0;
+  farmSurfaceDrySlices: Int32Array;
+  farmsSurfaceDry = 0;
   /** map.farmSeq visto por el recuento y fracciones que faltan barrer (farms.ts). */
   farmSeq = -1;
   farmPending = 0;
@@ -281,6 +286,8 @@ export class SystemsState {
     this.jobs = new JobBoard(map);
     this.farmSlices = new Int32Array(farmSlices);
     this.farmSurfaceSlices = new Int32Array(farmSlices);
+    this.farmDrySlices = new Int32Array(farmSlices);
+    this.farmSurfaceDrySlices = new Int32Array(farmSlices);
     this.extra.ensure(agents);
   }
 }

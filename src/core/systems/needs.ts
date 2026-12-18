@@ -24,6 +24,7 @@ import { releaseJob } from "./jobs";
 import { refreshSpeed } from "./control";
 import { TICKS_PER_DAY, SEASONS, dateOf } from "../calendar";
 import { eventsOf } from "../events";
+import { climateOf } from "./clima";
 import {
   HUNGER_EAT,
   STARVE_SLOWDOWN,
@@ -37,6 +38,7 @@ import {
   DRAFTED_FATIGUE_SLEEP,
   WORK_XP_PER_PASS,
   NO_FOOD_THOUGHT_EVERY,
+  FARM_WATER_RADIUS,
 } from "./tuning";
 
 /**
@@ -68,7 +70,13 @@ export function hungerWhy(sim: Sim, st: SystemsState, a: number): string {
   else if (winter && under * 2 < n)
     out.push(`De ${n} ${n === 1 ? "huerto" : "huertos"}, ${under === 0 ? "ninguno estaba" : `solo ${under} estaba${under === 1 ? "" : "n"}`} bajo tierra, y en invierno la helada frena los de arriba.`);
   else out.push(`${n} ${n === 1 ? "huerto no alcanzaba" : "huertos no alcanzaban"} para ${sim.agents.alive} bocas.`);
-  out.push("Un huerto bajo tierra da comida todo el año.");
+  // Fase 4 ("El lugar aprieta"): los huertos secos rinden menos donde llueve poco.
+  const dry = st.farmsDry;
+  if (dry > 0) {
+    const pct = climateOf(sim).dryFarmPct;
+    out.push(`${dry === n ? (n === 1 ? "Era seco" : "Todos eran secos") : `${dry} de ellos eran secos`}: sin agua a ${FARM_WATER_RADIUS} casillas, aquí un huerto da ${pct === 25 ? "la cuarta parte" : "la mitad"}.`);
+    out.push("Junto al agua, un huerto rinde entero.");
+  } else out.push("Un huerto bajo tierra da comida todo el año.");
   return out.join(" ");
 }
 

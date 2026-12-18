@@ -8,14 +8,21 @@
  *    intemperie) y la primavera llega tarde; los huertos de la superficie no dan nada en invierno.
  *  - Cálido (temperatura ≥ 22, selva y desiertos cálidos): sin invierno duro. Todo el año brota algo y nadie se hiela.
  *  - Templado cálido (16..21): invierno suave, sin helada.
- *  - Seco (lluvia < 25, desierto): sequía en verano. No brota ni se recolecta en la ladera, los huertos de la
- *    superficie rinden la mitad y todos los huertos rinden el 75 % (poca agua).
+ *  - Seco (lluvia < 25, desierto): sequía en verano. No brota ni se recolecta en la ladera y los huertos de la
+ *    superficie rinden la mitad en verano.
  *  - La lluvia escala el rebrote (lluvia 55 = como siempre) y la vida del lugar, el tope de comida silvestre.
+ *
+ * Decisión "El lugar aprieta" (docs/decisiones.md):
+ *  - Huertos y agua: un huerto sin agua a FARM_WATER_RADIUS casillas (un "huerto seco", arriba o abajo) rinde según
+ *    la humedad del lugar (`dryFarmPct`: 25 % en tierra seca, 50 % con poca lluvia, entero donde llueve o la roca es
+ *    húmeda). Bajo tierra no hay estaciones, pero sí sed: es lo que hace que el lugar pese también abajo.
+ *  - La comida cruda se echa a perder (`spoilPermille`, milésimas por día de lo crudo guardado): más con calor y
+ *    humedad, casi nada en las estaciones en que hiela. Lo cocinado al fuego no se pudre.
  *
  * Sin estado: es una función pura del lugar, con caché por Sim.
  */
 import type { Sim } from "../sim";
-import { Biome, DEFAULT_SITE, type SiteParams } from "../world/site";
+import { Biome, DEFAULT_SITE, DRY_FARM_PCT, waterLevel, type SiteParams } from "../world/site";
 import { FORAGE_YIELD, WILD_REGROW_PCT, FARM_WINTER_SURFACE_EVERY, N1_GATHER_MILLI, WILD_CAP_PCT } from "./tuning";
 
 export interface Climate {
@@ -25,8 +32,10 @@ export interface Climate {
   regrowPct: readonly number[];
   /** Huertos de la superficie: dan en 1 de cada N pasadas (1 = siempre, 0 = nunca), por estación. */
   farmSurfaceEvery: readonly number[];
-  /** % de lo que rinden todos los huertos (100 = como siempre; menos donde falta agua). */
-  farmPct: number;
+  /** % de lo que rinde un huerto sin agua cerca, arriba o abajo (la humedad del lugar, `waterLevel`). */
+  dryFarmPct: number;
+  /** Comida cruda que se echa a perder por día, en milésimas de lo guardado, por estación (SPOIL_FROZEN si hiela). */
+  spoilPermille: readonly number[];
   /** Estaciones en que la intemperie hiela (frío en los niveles altos sin fuego). */
   cold: readonly boolean[];
   /** Recolección menuda de los N1, milésimas de ración por día, por estación. */
@@ -46,6 +55,9 @@ const WILD_CAP_BY_BIOME: Record<number, number> = {
   [Biome.Montaña]: 3,
   [Biome.Selva]: 6,
 };
+
+/** Milésimas por día que se pudren en las estaciones en que hiela (la helada conserva casi todo). */
+export const SPOIL_FROZEN = 5;
 
 /** Clima de un lugar. Con DEFAULT_SITE da exactamente las constantes de tuning.ts. */
 export function climateFor(site: SiteParams): Climate {
@@ -87,7 +99,17 @@ export function climateFor(site: SiteParams): Climate {
   const n1 = fy.map((y) => (y >= 2 ? N1_GATHER_MILLI[0] : y === 1 ? N1_GATHER_MILLI[2] : 0));
   const base = WILD_CAP_BY_BIOME[site.biome] ?? WILD_CAP_PCT;
   const wildCapPct = Math.max(1, Math.round((base * (site.life + 50)) / 100));
-  return { forageYield: fy, regrowPct: rg, farmSurfaceEvery: fe, farmPct: dry ? 75 : 100, cold, n1GatherMilli: n1, wildCapPct, label };
+  // Se pudre: base por el calor del lugar, +5 en verano, +10 con lluvia abundante, −5 en el aire seco; 0,5 % si hiela.
+  const heat = t <= 0 ? 10 : t >= 22 ? 25 : t >= 16 ? 20 : 15;
+  const damp = rain >= 60 ? 10 : dry ? -5 : 0;
+  const spoil = cold.map((c, s) => (c ? SPOIL_FROZEN : heat + (s === 1 ? 5 : 0) + damp));
+  const dryFarmPct = DRY_FARM_PCT[waterLevel(site)];
+  return { forageYield: fy, regrowPct: rg, farmSurfaceEvery: fe, dryFarmPct, spoilPermille: spoil, cold, n1GatherMilli: n1, wildCapPct, label };
+}
+
+/** "1,5 %" a partir de milésimas (para los textos de lo que se pudre). */
+export function pctOfPermille(pm: number): string {
+  return `${pm % 10 === 0 ? pm / 10 : (pm / 10).toFixed(1).replace(".", ",")} %`;
 }
 
 const cache = new WeakMap<Sim, Climate>();

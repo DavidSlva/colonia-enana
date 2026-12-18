@@ -4,7 +4,9 @@
  * pocas líneas, cada una con su causa en el mundo.
  */
 import { Rng } from "../rng";
-import { Biome, Geology, type SiteParams } from "./site";
+import { Biome, Geology, waterLevel, type SiteParams } from "./site";
+import { climateFor, pctOfPermille } from "../systems/clima";
+import { faunaPlan, SPECIES } from "../systems/fauna";
 import { Water, type World, type ClanDef } from "./gen";
 import { hash3 } from "./noise";
 import {
@@ -15,7 +17,8 @@ import {
   BIOMA_LABEL,
   GEOLOGIA_LABEL,
   GEOLOGIA_TEXTO,
-  TEXTO_CALOR,
+  TEXTO_PUDRE,
+  TEXTO_CONSERVA,
   TEXTO_CAVERNAS,
   TEXTO_CLAN_AMIGO,
   TEXTO_CLAN_BELICOSO,
@@ -127,7 +130,33 @@ export interface SiteEval {
   rock: string;
 }
 
-/** Niveles 0..3 de los seis aspectos de un lugar, a partir de sus parámetros. */
+/**
+ * Fieras que rondan la superficie a lo largo del año en el lugar (decisión "El lugar aprieta"), como en la partida
+ * (stoneage.ts, llegadas): las que viven todo el año llegan hasta su tope; las de una estación (el garrón del
+ * invierno), una o dos a la vez y solo esa parte del año. Es lo que mide el ⚔️ de la tarjeta.
+ */
+export function beastPressure(site: SiteParams): number {
+  const plan = faunaPlan(site, 0, 10);
+  let p = 0;
+  plan.caps.forEach((cap, sp) => {
+    const d = SPECIES[sp];
+    if (cap <= 0 || !d.dangerous || d.cave) return;
+    const months = d.seasons.filter(Boolean).length;
+    p += months === 4 ? cap : (Math.min(cap, 2) * months) / 4;
+  });
+  return p;
+}
+
+/** Milésimas de comida cruda que se pudren por día, en promedio del año (clima.ts). */
+export function spoilAverage(site: SiteParams): number {
+  const sp = climateFor(site).spoilPermille;
+  return Math.round(sp.reduce((a, b) => a + b, 0) / sp.length);
+}
+
+/**
+ * Niveles 0..3 de los seis aspectos de un lugar, a partir de sus parámetros. Agua, frío y peligro salen de las mismas
+ * reglas que usa la partida (humedad de los huertos, clima, plan de fauna), para que la tarjeta diga lo que pasa.
+ */
 export function aspectLevels(site: SiteParams): Record<Aspecto, number> {
   const comida = site.life >= 70 ? 3 : site.life >= 45 ? 2 : site.life >= 25 ? 1 : 0;
   let piedra = site.elevation >= 75 ? 3 : site.elevation >= 45 ? 2 : 1;
@@ -136,10 +165,12 @@ export function aspectLevels(site: SiteParams): Record<Aspecto, number> {
   const MIN = [0, 2, 2, 1];
   let mineral = MIN[site.geology] + (site.elevation >= 70 ? 1 : 0);
   mineral = clamp(mineral, 0, 3);
-  const agua = site.surfaceWater ? 3 : site.rainfall >= 60 || (site.geology === Geology.Caliza && site.cavernDepths.length > 0) ? 2 : site.rainfall >= 25 ? 1 : 0;
+  const agua = waterLevel(site);
+  // Las clases de clima.ts: frío (≤ 0), templado con invierno helado (≤ 15), invierno suave (≤ 21), sin invierno.
   const t = site.temperature;
-  const frio = t <= -5 ? 3 : t <= 4 ? 2 : t <= 11 ? 1 : 0;
-  const peligro = site.danger >= 65 ? 3 : site.danger >= 40 ? 2 : site.danger >= 20 ? 1 : 0;
+  const frio = t <= 0 ? 3 : t <= 15 ? 2 : t <= 21 ? 1 : 0;
+  const bp = beastPressure(site);
+  const peligro = bp >= 3 ? 3 : bp >= 1.5 ? 2 : bp >= 0.5 ? 1 : 0;
   return { comida, piedra, mineral, agua, frio, peligro };
 }
 
@@ -150,19 +181,30 @@ export function evaluateSite(world: World, x: number, y: number): SiteEval {
   const region = world.regions[world.region[i]];
   const river = world.river[i] >= 0 && world.rivers[world.river[i]].name ? world.rivers[world.river[i]] : null;
   const ok = canSettle(world, x, y);
+  const wt = world.water[i];
+  if (wt === Water.Mar || wt === Water.Lago) {
+    // Mar o lago: nada que evaluar para fundar (antes se resumía con el bioma de la tierra de debajo).
+    const kind = wt === Water.Mar ? "Mar" : "Lago";
+    return { x, y, title: region?.name ?? kind, summary: `${kind} · ${site.temperature} °C`, canSettle: false, reason: "Es agua: no se puede fundar aquí.", advantages: [], risks: [], notes: [], rock: "" };
+  }
   const lv = aspectLevels(site);
   const notes: AspectNote[] = ASPECTOS.map((id) => ({ id, icon: ASPECTO_ICONO[id], label: ASPECTO_LABEL[id], level: lv[id], text: ASPECTO_TEXTO[id][lv[id]] }));
-  // Ventajas: recursos en 2–3 y frío/peligro en 0. Riesgos: recursos en 0 y frío/peligro en 2–3.
+  // Ventajas: recursos en 2–3 y frío/peligro en 0. Riesgos: recursos en 0 (agua en 0–1: los huertos secos rinden
+  // menos) y frío/peligro en 2–3.
   const adv: { s: number; t: string }[] = [];
   const risk: { s: number; t: string }[] = [];
   for (const nt of notes) {
     const bad = nt.id === "frio" || nt.id === "peligro";
     if (!bad && nt.level >= 2) adv.push({ s: nt.level, t: nt.text });
     if (!bad && nt.level === 0) risk.push({ s: 3, t: nt.text });
+    if (nt.id === "agua" && nt.level === 1) risk.push({ s: 2, t: nt.text });
     if (bad && nt.level >= 2) risk.push({ s: nt.level, t: nt.text });
     if (bad && nt.level === 0) adv.push({ s: 1, t: nt.text });
   }
-  if (site.temperature >= 26) risk.push({ s: 2, t: TEXTO_CALOR });
+  // La comida guardada: se pudre rápido con calor y humedad (≥ 3 % por día) o la helada la conserva medio año.
+  const spoil = spoilAverage(site);
+  if (spoil >= 30) risk.push({ s: 2, t: TEXTO_PUDRE(pctOfPermille(spoil)) });
+  if (climateFor(site).cold.filter(Boolean).length >= 2) adv.push({ s: 1, t: TEXTO_CONSERVA });
   if (site.cavernDepths.length) (lv.peligro >= 2 ? risk : adv).push({ s: 1, t: TEXTO_CAVERNAS(site.cavernDepths.length) });
   const near = clansNear(world, x, y, 6).filter((c) => c.x !== x || c.y !== y);
   const warlike = near.find((c) => c.warlike);
@@ -176,14 +218,13 @@ export function evaluateSite(world: World, x: number, y: number): SiteEval {
       .sort((a, b) => b.s - a.s || a.k - b.k)
       .slice(0, 3)
       .map((e) => e.t);
-  const wt = world.water[i];
   return {
     x,
     y,
     title: river ? `${region.name}, junto al ${river.name}` : region.name,
     summary: `${BIOMA_LABEL[site.biome]} · ${GEOLOGIA_LABEL[site.geology]} · ${site.temperature} °C`,
     canSettle: ok,
-    reason: ok ? undefined : wt === Water.Mar || wt === Water.Lago ? "Es agua: no se puede fundar aquí." : "Aquí ya vive un clan.",
+    reason: ok ? undefined : "Aquí ya vive un clan.",
     advantages: top(adv),
     risks: top(risk),
     notes,

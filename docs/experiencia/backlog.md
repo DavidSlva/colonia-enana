@@ -597,3 +597,25 @@ Tareas de interfaz que salen de "Mapa local según el lugar" (`docs/decisiones.m
 ### MAPA-05 · Cavernas y acuífero a la vista · P2 · M
 - Los estratos de cavernas y el acuífero solo se descubren excavando. Al llegar a un nivel con cavernas (primer hueco abierto en la roca), carta "Una caverna" que explique setas, trotahongos y tragaluces; el agua del acuífero, una pista "La roca está empapada: rodéala o baja por otro lado".
 - **CA:** la primera vez que se abre una caverna sale una carta con qué hay y qué cuidar; el nivel del acuífero tiene una pista que no se repite.
+
+## Fase 4: el lugar importa
+
+Tareas que salen de "El lugar aprieta" (`docs/decisiones.md`, 2026-12-18): huertos secos lejos del agua, comida cruda que se pudre según el calor y fieras según la zona.
+
+- ✅ **Hecho (2026-12-18).** Tarjeta del lugar con los mismos umbrales que la simulación (agua, frío, peligro, "Se pudre rápido", "El frío conserva"); celdas de mar y lago sin bioma de tierra. Cartas "Huertos secos" y "La comida se echa a perder" con causa; líneas al cambiar de estación; el hambre y el aviso de invierno nombran los huertos secos y lo que se pudre. Almacén con "🍄 Se pudre" y "🌱 Huertos". Tocar un huerto dice si tiene agua cerca. Pistas `pista_huerto_seco` y `pista_se_pudre`.
+
+### LUGAR-01 · Ver dónde rinde un huerto · P1 · S
+- Al elegir la herramienta 🌱, teñir las casillas que tienen agua a 3 casillas en el mismo nivel (`FARM_WATER_RADIUS`), solo si el lugar tiene `dryFarmPct < 100`.
+- **CA:** en un desierto, al tocar 🌱 se ve una franja clara junto al agua; en un bosque no cambia nada.
+
+### LUGAR-02 · Tarjeta propia del huerto · P2 · S
+- Tocar un huerto abre una tarjeta (no un aviso) con su rendimiento por día, si es seco y por qué, y la estación.
+- **CA:** un huerto seco en tierra seca dice "da la cuarta parte: no hay agua a 3 casillas".
+
+### LUGAR-03 · Guardar comida en lugares cálidos · P2 · M
+- Una respuesta del jugador al calor (despensa honda bajo tierra que pudre la mitad, o ahumadero que pasa crudo a cocido). Hoy solo cocinar evita que se pudra.
+- **CA:** en la selva, con la respuesta construida, lo que se pudre en un año baja al menos a la mitad.
+
+### LUGAR-04 · El peligro se ve en la partida · P2 · S
+- Contar en el almacén o en Pendientes las fieras que rondan y los zarpazos del año, para que el ícono de peligro de la tarjeta tenga su espejo en la partida.
+- **CA:** en la selva, el número de fieras visible coincide con las que hay en el mapa.

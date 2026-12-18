@@ -5,7 +5,7 @@
  * Decisión del 2026-12-18 en docs/decisiones.md ("Pantalla de elegir lugar y mapa del mundo").
  */
 import type { WorldView, ClanView, SiteEval, SiteSuggestion } from "../core/world";
-import type { ClanMembers } from "../core/protocol";
+import type { ClanMembers, PlacePressure } from "../core/protocol";
 import { buildWorldTiles, worldIconSprite, spriteCanvas, WORLD_ICON_SIZE, hex, type WorldTiles, type WorldIconName, type AnyCanvas } from "../art";
 import { esc } from "./colony-ui";
 import { TICKS_PER_DAY } from "../core/calendar";
@@ -329,7 +329,7 @@ export function siteCardHtml(ev: SiteEval, label: string | null, openAspect: str
   return (
     `<div class="site-head">${label ? `<span class="site-tag">${esc(label)}</span>` : ""}<h2>${esc(ev.title)}</h2>` +
     `<p class="site-sum">${esc(ev.summary)}</p></div>` +
-    `<div class="aspects" role="group" aria-label="Seis aspectos del lugar">` +
+    (ev.notes.length === 0 ? "" : `<div class="aspects" role="group" aria-label="Seis aspectos del lugar">`) +
     ev.notes
       .map(
         (n) =>
@@ -337,13 +337,15 @@ export function siteCardHtml(ev: SiteEval, label: string | null, openAspect: str
           `aria-label="${esc(n.label)}: nivel ${n.level} de 3. ${esc(n.text)}"><span class="ai">${n.icon}</span><span class="ap">${pips(n.level)}</span><small>${esc(n.label)}</small></button>`,
       )
       .join("") +
-    `</div>` +
+    (ev.notes.length === 0 ? "" : `</div>`) +
     (note ? `<p class="asp-note">${note.icon} <b>${esc(note.label)}:</b> ${esc(note.text)}</p>` : "") +
-    `<ul class="site-list">` +
-    ev.advantages.map((t) => `<li class="adv"><b aria-label="Ventaja">✓</b>${esc(t)}</li>`).join("") +
-    ev.risks.map((t) => `<li class="risk"><b aria-label="Riesgo">⚠</b>${esc(t)}</li>`).join("") +
-    `</ul>` +
-    `<p class="site-rock">${esc(ev.rock)}</p>`
+    (ev.advantages.length + ev.risks.length === 0
+      ? ""
+      : `<ul class="site-list">` +
+        ev.advantages.map((t) => `<li class="adv"><b aria-label="Ventaja">✓</b>${esc(t)}</li>`).join("") +
+        ev.risks.map((t) => `<li class="risk"><b aria-label="Riesgo">⚠</b>${esc(t)}</li>`).join("") +
+        `</ul>`) +
+    (ev.rock ? `<p class="site-rock">${esc(ev.rock)}</p>` : "")
   );
 }
 
@@ -401,9 +403,32 @@ export function clanCardHtml(c: ClanView, members: string[]): string {
 }
 
 /** Almacén (MAPA-03 y MAPA-04): el lugar y su clima, y lo excavado por tipo de material. */
-export function placeStoreHtml(place: string | undefined, climate: string | undefined, mined: { name: string; kind: string; n: number }[] | undefined): string {
+export function placeStoreHtml(
+  place: string | undefined,
+  climate: string | undefined,
+  mined: { name: string; kind: string; n: number }[] | undefined,
+  pressure?: PlacePressure | null,
+): string {
   let h = "";
   if (place || climate) h += `<h4>El lugar</h4><p class="site-rock">${place ? `📍 ${esc(place)}` : ""}${place && climate ? " · " : ""}${climate ? `Clima ${esc(climate)}` : ""}</p>`;
+  // Lo que el lugar aprieta (decisión "El lugar aprieta"): lo que se pudre y los huertos secos, con la causa y qué hacer.
+  if (pressure) {
+    const rows: string[] = [];
+    const rot = pressure.frozen
+      ? `Con la helada casi no se pudre (${pressure.spoilPct} por día)`
+      : pressure.spoilPerDay > 0
+        ? `Se pudren ~${pressure.spoilPerDay} por día (${pressure.spoilPct} de lo crudo guardado). Lo cocinado aguanta.`
+        : `Lo crudo guardado se pudre a ${pressure.spoilPct} por día; lo poco se come antes.`;
+    rows.push(`<li><span class="fk">🍄 Se pudre</span><span class="fv">${esc(rot)}</span></li>`);
+    if (pressure.farms > 0 && pressure.dryFarmPct < 100) {
+      const t =
+        pressure.farmsDry > 0
+          ? `${pressure.farmsDry} de ${pressure.farms} sin agua a ${pressure.waterRadius} casillas: rinden ${pressure.dryFarmPct} %. Junto al agua, enteros.`
+          : `Todos con agua cerca: rinden enteros.`;
+      rows.push(`<li><span class="fk">🌱 Huertos</span><span class="fv">${esc(t)}</span></li>`);
+    }
+    h += `<ul class="family">${rows.join("")}</ul>`;
+  }
   if (mined?.length) {
     const groups: [string, string[]][] = [["Piedra", ["roca"]], ["Mineral y gemas", ["mineral", "gema"]], ["Para el fuego", ["carbon", "planta"]], ["Tierra", ["tierra"]]];
     const rows = groups
