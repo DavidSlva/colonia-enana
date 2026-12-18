@@ -935,3 +935,5 @@ Tareas de `docs/revisiones/fase-5-jugabilidad.md` (2026-12-18, commit `45f18c8`)
 - "Crisis: Primera crisis: el fuego no alcanza" (Pendientes) y "Etapa 1 de 3: Primera crisis: el fuego no alcanza" (panel): quitar uno de los dos prefijos. En el menú, "⭐ Camino de la era" abre los hitos y se confunde con el panel de la era: renombrarlo a "⭐ Hitos".
 - **CA:** captura del panel en transición y del menú, sin prefijos repetidos y con "Hitos".
 - ✅ **Hecho (2026-12-18).** El panel y el aviso de etapa muestran solo "Primera crisis: …"; la era ya no pone "Crisis: …" en Pendientes; menú "⭐ Hitos". Capturas `rev5fix/n384-era-1-flaquea.png` y `n384-menu.png`.
+
+- [ ] PERF-50K: con 500 N0 + 50k N1 el sistema n1-trabajo da un tick de 6,5 ms en el teléfono (bench 2026-12-18). Repartir en tajadas si la escala de 50k pasa a ser meta.
