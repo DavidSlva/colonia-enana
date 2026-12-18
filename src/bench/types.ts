@@ -91,6 +91,8 @@ export interface BigMapResult {
   mem: {
     mapMB: number;
     pathMB: number;
+    /** Caminos al terminar de medir (fase 6c: el depósito de búsqueda crece con lo recorrido). */
+    pathEndMB?: number;
     sistemasMB: number;
     aguaMB: number;
     /** Todo lo que se pidió en arreglos tipados al armar (incluye lo temporal de generar y los otros módulos). */
@@ -105,8 +107,14 @@ export interface BigMapResult {
   days: number;
   systems: SystemCost[];
   worstTick?: { system: string; ms: number };
-  /** Barridos del mapa entero forzados después de medir (el mejor de 3), en ms. */
-  sweeps: { huertos: number; metricas: number; agua: number };
+  /**
+   * Barridos del mapa forzados después de medir (el mejor de 3), en ms: huertos (las 15 tajadas), métricas y agua
+   * enteros (lo que costaba cada vez antes de la fase 6c), y métricas y agua por bloque tras cambiar una casilla
+   * (`metricas1`, `agua1`: lo que cuestan hoy en la partida).
+   */
+  sweeps: { huertos: number; metricas: number; agua: number; metricas1?: number; agua1?: number };
+  /** Caminos (fase 6c): páginas de regiones escritas, regiones y casillas del depósito de búsqueda. */
+  pathInfo?: { regionPages: number; regions: number; searchTiles: number };
   /** Guardar: la primera vez (rehace el mapa base de materiales), la segunda, y el tamaño del archivo. */
   save?: { firstMs: number; ms: number; bytes: number };
   /** Lo que pesa hoy una foto del worker a la pantalla en el nivel mirado (nivel, arriba, abajo y agua: 4 × w × h). */

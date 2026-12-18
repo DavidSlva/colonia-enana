@@ -6,6 +6,7 @@
  * guardan aparte) o derivados que se rehacen idénticos: `jobAt` (sale de `target`), la vista de 32 bits de las
  * marcas y las listas N0/N1 de los colonos.
  */
+import { METRIC_CHUNK_FIELDS } from "../events/metrics";
 import type { Sim } from "../sim";
 import { liveRegister } from "../vivo";
 import type { SystemsState } from "./state";
@@ -39,7 +40,9 @@ export function registerLiveState(sim: Sim, p: LiveParts): void {
   });
   // Mapa: contadores de cambios (versión, registro circular para el buscador de caminos, huertos). La cubierta sale
   // del lugar y `matsVersion` es solo para la pantalla.
-  liveRegister(sim, "mapa", sim.map, { skip: ["tiles", "marks", "mats", "cover", "matsVersion"] });
+  // Fase 6c: los registros de casillas tocadas y de agua, la pista de marcas y los huertos por página son derivados (los
+  // que los leen rehacen todo al cargar; la pista nace en 1 y los huertos por página se cuentan de nuevo).
+  liveRegister(sim, "mapa", sim.map, { skip: ["tiles", "marks", "mats", "cover", "matsVersion", "tileLog", "waterLog", "markHint", "farmPg"] });
   const st = p.st;
   liveRegister(
     sim,
@@ -71,7 +74,15 @@ export function registerLiveState(sim: Sim, p: LiveParts): void {
   // Eventos: métricas con sus recuentos por nivel (se recalculan solo los niveles que cambiaron) y el censo del director.
   const ev = eventsOf(sim);
   if (ev) {
-    liveRegister(sim, "eventos.metricas", ev.ctx.metrics, { refs: ["sim", "st", "people"], skip: ["stamp", "stampId", "stack"] });
+    // Las cuentas por bloque (fase 6c) son derivadas del mapa: se recuentan al cargar (los niveles sí se guardan).
+    const met = ev.ctx.metrics;
+    liveRegister(
+      sim,
+      "eventos.metricas",
+      met,
+      { refs: ["sim", "st", "people"], skip: ["stamp", "stampId", "stack", ...METRIC_CHUNK_FIELDS] },
+      () => met.recountChunksLater(),
+    );
     liveRegister(sim, "eventos.director", ev.director, { refs: ["ctx", "rng"], skip: ["yearTick", "yearLen", "yearCount"] });
     liveRegister(sim, "eventos.encargos", ev.goals, { refs: ["ctx", "rng"] });
   }

@@ -43,6 +43,12 @@ export const enum Mark {
 
 /** Tamaño (potencia de 2) del registro de cambios de caminabilidad de GameMap. */
 export const CHANGE_LOG_SIZE = 1024;
+/** Tamaño (potencia de 2) del registro de todas las casillas que cambió `setTile` (métricas por bloque). */
+export const TILE_LOG_SIZE = 16384;
+/** Tamaño (potencia de 2) del registro de casillas que se volvieron agua o dejaron de serlo (índice de cuencas). */
+export const WATER_LOG_SIZE = 1024;
+/** Casillas seguidas (en el orden del mapa) por página de las pistas por página (`markHint`, `farmPages`). */
+export const TILE_PAGE_SHIFT = 8;
 
 export class GameMap {
   readonly size: number;
@@ -80,12 +86,54 @@ export class GameMap {
    * solo cuando cambia.
    */
   waterSeq = 0;
+  /** Registro circular de las casillas de cada subida de `waterSeq` (las últimas WATER_LOG_SIZE). */
+  readonly waterLog = new Int32Array(WATER_LOG_SIZE);
+  /**
+   * Registro circular de todas las casillas que cambió `setTile` (las últimas TILE_LOG_SIZE); `tileSeq` cuenta las
+   * entradas. Lo usan los barridos por bloque (métricas): si el registro se desbordó, recorren todo.
+   */
+  readonly tileLog = new Int32Array(TILE_LOG_SIZE);
+  tileSeq = 0;
+  /**
+   * Pista de marcas por página de 2^TILE_PAGE_SHIFT casillas: 0 = seguro que la página no tiene marcas; 1 = puede
+   * tenerlas. `setMark` la sube; el barrido de marcas (systems/marcas.ts) la baja cuando recorre una página entera y la
+   * encuentra vacía. Nace en 1 (un mapa cargado o generado se recorre una vez). Por eso toda marca nueva se pone con
+   * `setMark`, nunca escribiendo `marks` directamente (lo vigila marcas.test.ts); borrar sí se puede escribir directo.
+   */
+  readonly markHint: Uint8Array;
+  /** Huertos por página (null hasta la primera consulta: `farmPages`). */
+  private farmPg: Uint16Array | null = null;
 
   constructor(readonly w: number, readonly h: number, readonly d: number) {
     this.size = w * h * d;
     this.tiles = new Uint8Array(this.size);
     this.marks = new Uint8Array(this.size);
     this.mats = new Uint8Array(this.size);
+    this.markHint = new Uint8Array((this.size + (1 << TILE_PAGE_SHIFT) - 1) >>> TILE_PAGE_SHIFT).fill(1);
+  }
+
+  /**
+   * Cuántos huertos hay en cada página de 2^TILE_PAGE_SHIFT casillas (para que el recuento de huertos salte las páginas
+   * sin ninguno). Se arma de `tiles` la primera vez y desde entonces la lleva `setTile`; quien escriba `tiles` a mano
+   * después (no lo hace nadie: solo el generador y la carga, antes de jugar) debe llamar a `resetPageCounts`.
+   */
+  farmPages(): Uint16Array {
+    if (this.farmPg) return this.farmPg;
+    const pg = new Uint16Array(this.markHint.length);
+    const tiles = this.tiles;
+    for (let i = 0; i < tiles.length; i++) if (tiles[i] === Tile.Farm) pg[i >>> TILE_PAGE_SHIFT]++;
+    return (this.farmPg = pg);
+  }
+
+  /** Olvida las cuentas por página (se rehacen en la próxima consulta). */
+  resetPageCounts(): void {
+    this.farmPg = null;
+  }
+
+  /** Pone la marca de la casilla i (Mark.None la borra) y avisa al barrido de marcas. */
+  setMark(i: number, mark: Mark): void {
+    this.marks[i] = mark;
+    if (mark !== Mark.None) this.markHint[i >>> TILE_PAGE_SHIFT] = 1;
   }
 
   /** Ticks para excavar la casilla, según su tipo y la dureza de su material (0 = no excavable). */
@@ -119,8 +167,16 @@ export class GameMap {
       this.mats[i] = this.cover;
       this.matsVersion++;
     }
-    if (t === Tile.Farm || old === Tile.Farm) this.farmSeq++;
-    if ((t === Tile.Water) !== (old === Tile.Water)) this.waterSeq++;
+    if (t === Tile.Farm || old === Tile.Farm) {
+      this.farmSeq++;
+      if (this.farmPg && (t === Tile.Farm) !== (old === Tile.Farm)) this.farmPg[i >>> TILE_PAGE_SHIFT] += t === Tile.Farm ? 1 : -1;
+    }
+    if ((t === Tile.Water) !== (old === Tile.Water)) {
+      this.waterLog[this.waterSeq & (WATER_LOG_SIZE - 1)] = i;
+      this.waterSeq++;
+    }
+    this.tileLog[this.tileSeq & (TILE_LOG_SIZE - 1)] = i;
+    this.tileSeq++;
     if (was !== this.walkable(i) || t === Tile.Stair || old === Tile.Stair) {
       this.version++;
       this.changeLog[this.changeSeq & (CHANGE_LOG_SIZE - 1)] = i;

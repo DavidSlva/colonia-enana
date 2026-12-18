@@ -9,12 +9,9 @@
  */
 import { stats, type BigCase, type BigMapResult, type FromBigWorker, type TickStats } from "./types";
 import type { BigStart } from "./grande-worker";
+import { BIG_CASES } from "./cases";
 
-export const BIG_CASES: BigCase[] = [
-  { label: "128×128×10 (hoy)", w: 128, h: 128, d: 10 },
-  { label: "192×192×24 (Asentamiento)", w: 192, h: 192, d: 24 },
-  { label: "384×384×56 (Pólvora)", w: 384, h: 384, d: 56 },
-];
+export { BIG_CASES };
 
 /** Metas de la fase 6c (docs/diseno.md): media ≤ 0,5 ms y máximo ≤ 4 ms por tick con 500 N0 + 10 000 N1. */
 const GOAL_MEAN = 0.5;
@@ -24,8 +21,11 @@ const T = 12;
 const MB = 1024 * 1024;
 /** Sin noticias del worker durante este tiempo: se da por colgado. */
 const WATCHDOG_MS = 90_000;
-/** Bytes por casilla para estimar antes de medir la referencia (unos 60 vivos, más lo temporal). */
-const DEFAULT_EST_BPC = 90;
+/**
+ * Bytes por casilla para estimar antes de medir la referencia. Antes de la fase 6c eran unos 60 vivos (90 con lo
+ * temporal); con los caminos por páginas son unos 20 en 128 y 10 en 384 (mapa, trabajos por casilla y agua).
+ */
+const DEFAULT_EST_BPC = 30;
 /** Lo temporal de generar, guardar y medir sobre lo que queda vivo. */
 const EST_FACTOR = 1.5;
 const RUNNING_KEY = "colonia-bench-grande-en-curso";
@@ -331,13 +331,14 @@ export function bigHtml(run: BigRun | null, running: boolean): string {
     h += `<table>
 <tr><td>Casillas</td><td>${(r.cells / 1e6).toFixed(2)} M</td></tr>
 <tr><td>Memoria: mapa (map.ts)</td><td>${mb(r.mem.mapMB)} MB</td></tr>
-<tr><td>Memoria: caminos (path/)</td><td>${mb(r.mem.pathMB)} MB</td></tr>
+<tr><td>Memoria: caminos (path/), al armar · al final</td><td>${mb(r.mem.pathMB)} · ${mb(r.mem.pathEndMB ?? r.mem.pathMB)} MB</td></tr>
 <tr><td>Memoria: trabajos y agua</td><td>${mb(r.mem.sistemasMB + r.mem.aguaMB)} MB</td></tr>
 <tr><td>Por casilla (vivo)</td><td>${r.bytesPerCell.toFixed(0)} B</td></tr>
 <tr><td>Arreglos pedidos al armar</td><td>${mb(r.mem.setupAllocMB)} MB</td></tr>
 ${r.mem.heapMB !== undefined ? `<tr><td>Montón JS (performance.memory)</td><td>${mb(r.mem.heapMB)} MB</td></tr>` : ""}
 <tr><td>Generar · N1 · sistemas</td><td>${f(r.genMs)} · ${f(r.n1Ms)} · ${f(r.registerMs)} ms</td></tr>
-<tr><td>Barrido huertos · métricas · agua</td><td>${f(r.sweeps.huertos)} · ${f(r.sweeps.metricas)} · ${f(r.sweeps.agua)} ms</td></tr>
+<tr><td>Barrido huertos · métricas · agua (enteros)</td><td>${f(r.sweeps.huertos)} · ${f(r.sweeps.metricas)} · ${f(r.sweeps.agua)} ms</td></tr>
+<tr><td>Métricas · agua tras cambiar 1 casilla</td><td>${f(r.sweeps.metricas1 ?? 0)} · ${f(r.sweeps.agua1 ?? 0)} ms</td></tr>
 ${r.save ? `<tr><td>Guardar (1.ª · 2.ª) · tamaño</td><td>${f(r.save.firstMs)} · ${f(r.save.ms)} ms · ${kb(r.save.bytes)}</td></tr>` : ""}
 <tr><td>Foto a la pantalla (hoy)</td><td>${r.snapshotKB.toFixed(0)} KB</td></tr>
 </table>`;
@@ -374,7 +375,7 @@ export function bigSummary(run: BigRun): string[] {
     }
     const s = r.stats!;
     L.push(
-      `- ${r.label}: ${f(s.mean)}/${f(s.p95)}/${f(s.p99)}/${f(s.max)} · ${r.over8} · ${mb(r.mem.mapMB)}/${mb(r.mem.pathMB)}/${mb(r.mem.sistemasMB + r.mem.aguaMB)} · ${r.bytesPerCell.toFixed(0)} B · ${mb(r.mem.setupAllocMB)} MB${r.mem.heapMB !== undefined ? ` (montón ${mb(r.mem.heapMB)})` : ""} · ${f(r.genMs)}/${f(r.n1Ms)}/${f(r.registerMs)} · ${f(r.sweeps.huertos)}/${f(r.sweeps.metricas)}/${f(r.sweeps.agua)} · ${r.save ? `${f(r.save.firstMs)}/${f(r.save.ms)} ms, ${kb(r.save.bytes)}` : "—"} ${goal(s)}`,
+      `- ${r.label}: ${f(s.mean)}/${f(s.p95)}/${f(s.p99)}/${f(s.max)} · ${r.over8} · ${mb(r.mem.mapMB)}/${mb(r.mem.pathEndMB ?? r.mem.pathMB)}/${mb(r.mem.sistemasMB + r.mem.aguaMB)} · ${r.bytesPerCell.toFixed(0)} B · ${mb(r.mem.setupAllocMB)} MB${r.mem.heapMB !== undefined ? ` (montón ${mb(r.mem.heapMB)})` : ""} · ${f(r.genMs)}/${f(r.n1Ms)}/${f(r.registerMs)} · ${f(r.sweeps.huertos)}/${f(r.sweeps.metricas)}/${f(r.sweeps.agua)} (1 casilla: ${f(r.sweeps.metricas1 ?? 0)}/${f(r.sweeps.agua1 ?? 0)}) · ${r.save ? `${f(r.save.firstMs)}/${f(r.save.ms)} ms, ${kb(r.save.bytes)}` : "—"} ${goal(s)}`,
     );
     if (r.worstTick) L.push(`  peor tick: ${r.worstTick.system} ${f(r.worstTick.ms)} ms`);
     const shown = r.systems.slice(0, 5);

@@ -31,9 +31,23 @@
  *   en nodos, no en tiempo, así que es determinista.
  * - `nearest()`: BFS (equivale a Dijkstra con costo uniforme) con los mismos
  *   búferes, acotado por `maxNodes`.
- * - Los bucles internos no reservan memoria; solo se crea el Int32Array devuelto.
+ * - Los bucles internos no reservan memoria; solo se crea el Int32Array devuelto (y, rara vez, se agranda un
+ *   depósito de búsqueda).
+ *
+ * Memoria (fase 6c, PERF-MAPA-04; decisión "Caminos por páginas" en docs/decisiones.md): nada es del tamaño del mapa
+ * entero salvo tablas de 1 entrada por bloque o por página.
+ * - La región de cada casilla vive en un `PagedI32` (páginas de 256 casillas seguidas): las páginas de roca maciza que
+ *   nadie cavó no ocupan nada.
+ * - Los datos por región (centro, union-find, componente) van en arreglos densos que crecen con las regiones que
+ *   existen, no con bloques × 128. Región global r = bloque · RMAX + local; su índice denso es
+ *   `denseBase[bloque] + local`, rehecho en cada union-find (mismo orden, mismos ids que antes).
+ * - Los búferes de búsqueda (sellos, g, padre) van por páginas de 256 casillas: una página recibe un lugar en el
+ *   depósito la primera vez que una búsqueda la toca y lo conserva (`pageSlot`), así que el depósito crece con lo
+ *   recorrido (lo habitado), no con el mapa. Si una búsqueda no cabe, se agranda y se repite entera. El montículo y la
+ *   cola empiezan chicos y crecen. Los resultados son los mismos que con arreglos planos.
  */
 import { GameMap, Tile, TILE_INFO, CHANGE_LOG_SIZE } from "../map";
+import { PagedI32 } from "./paged";
 
 /** Tabla tipo de casilla → caminable (1) o no (0). */
 const WALK = new Uint8Array(256);
@@ -46,6 +60,11 @@ const CHUNK = 16;
 const CHUNK_SHIFT = 4;
 /** Regiones máximas en un bloque de 16×16 (tablero de ajedrez con 4 vecinos). */
 const RMAX = (CHUNK * CHUNK) >> 1;
+const RMAX_SHIFT = 7;
+/** Páginas de los búferes de búsqueda: 256 casillas seguidas (como `PagedI32`; copiado aquí para que sea constante local). */
+const PAGE_SHIFT = 8;
+const PAGE = 1 << PAGE_SHIFT;
+const PAGE_MASK = PAGE - 1;
 /**
  * Expansiones máximas del A* exacto en `path()`. Si no le alcanzan, se usa la
  * búsqueda por corredor de regiones (costo acotado por el tamaño del corredor).
@@ -72,22 +91,24 @@ export class PathFinder {
   private readonly cw: number; // bloques a lo ancho
   private readonly ch: number; // bloques a lo alto
   private readonly chunkCount: number;
-  /** Región global (bloque * RMAX + local) por casilla; -1 si no es caminable. */
-  private region: Int32Array;
+  /** Región global (bloque * RMAX + local) por casilla; -1 si no es caminable. Por páginas. */
+  private region: PagedI32;
   /** Regiones locales por bloque. */
   private regCount: Int32Array;
-  /** Centro aproximado (x, y) de cada región, para el A* abstracto. */
-  private regX: Int16Array;
-  private regY: Int16Array;
-  /** Aristas (pares de regiones) de los bordes este y sur y de las escaleras hacia abajo de cada bloque. */
-  private edges: Int32Array[];
+  /** Centro aproximado (x, y) de cada región, para el A* abstracto: bloque → posición en `regXY` (−1 = sin regiones nunca). */
+  private regOff: Int32Array;
+  private regXY = new Int16Array(RMAX * 2 * 16);
+  private regXYUsed = 0;
+  /** Aristas (pares de regiones) de los bordes este y sur y de las escaleras hacia abajo de cada bloque (null = ninguna aún). */
+  private edges: (Int32Array | null)[];
   private edgeLen: Int32Array;
-  /** Union-find sobre regiones y componente final de cada región. */
-  private uf: Int32Array;
-  private regComp: Int32Array;
-  /** Índice denso de cada región activa (para el grafo abstracto) y su inversa. */
-  private dense: Int32Array;
-  private denseReg: Int32Array;
+  /** Índice denso de la primera región de cada bloque (prefijo de `regCount`). */
+  private denseBase: Int32Array;
+  /** Por índice denso: union-find, componente, región global y sello de corredor. */
+  private uf = new Int32Array(64);
+  private regComp = new Int32Array(64);
+  private denseReg = new Int32Array(64);
+  private corr = new Uint32Array(64);
   private regTotal = 0;
   private compVersion = -1;
   private compSeq = 0;
@@ -108,19 +129,23 @@ export class PathFinder {
   private aParent = new Int32Array(0);
   private aStamp = new Uint32Array(0);
   private aGen = 0;
-  /** Sello de corredor por región. */
-  private corr: Uint32Array;
   private corrGen = 0;
 
-  // Búferes reutilizables de búsqueda.
-  private stamp: Uint32Array; // generación en la que se tocó la casilla
-  private closedStamp: Uint32Array; // generación en la que se cerró (A*)
+  // Búferes reutilizables de búsqueda, por páginas: `slot(i)` da la posición de la casilla i en ellos.
+  /**
+   * Lugar de cada página del mapa en el depósito de búsqueda (−1 = ninguna búsqueda la tocó). Una página se queda
+   * con su lugar para siempre, así que el depósito crece con lo que se recorrió (casi siempre, lo habitado).
+   */
+  private pageSlot: Int32Array;
+  private slotsUsed = 0;
+  private stamp = new Uint32Array(PAGE * 8); // (slotCap páginas) generación en la que se tocó la casilla
+  private closedStamp = new Uint32Array(PAGE * 8); // generación en la que se cerró (A*)
   private gen = 0;
-  private g: Int32Array;
-  private parent: Int32Array;
-  private queue: Int32Array; // cola BFS y pila del flood fill
-  private heapNode: Int32Array;
-  private heapKey: Float64Array;
+  private g = new Int32Array(PAGE * 8);
+  private parent = new Int32Array(PAGE * 8);
+  private queue = new Int32Array(1024); // cola BFS
+  private heapNode = new Int32Array(1024);
+  private heapKey = new Float64Array(1024);
   private heapLen = 0;
   /** La última búsqueda A* se cortó por el límite de nodos. */
   private cut = false;
@@ -138,35 +163,36 @@ export class PathFinder {
 
   constructor(readonly map: GameMap) {
     const n = map.size;
-    this.stamp = new Uint32Array(n);
-    this.closedStamp = new Uint32Array(n);
-    this.g = new Int32Array(n);
-    this.parent = new Int32Array(n);
-    this.queue = new Int32Array(n);
-    const cap = Math.max(1024, n);
-    this.heapNode = new Int32Array(cap);
-    this.heapKey = new Float64Array(cap);
-
+    const pages = (n + PAGE - 1) >>> PAGE_SHIFT;
+    this.pageSlot = new Int32Array(pages).fill(-1);
     this.cw = (map.w + CHUNK - 1) >> CHUNK_SHIFT;
     this.ch = (map.h + CHUNK - 1) >> CHUNK_SHIFT;
     const nc = (this.chunkCount = this.cw * this.ch * map.d);
-    this.region = new Int32Array(n).fill(-1);
+    this.region = new PagedI32(n, -1);
     this.regCount = new Int32Array(nc);
-    const nr = nc * RMAX;
-    this.regX = new Int16Array(nr);
-    this.regY = new Int16Array(nr);
-    this.uf = new Int32Array(nr);
-    this.regComp = new Int32Array(nr);
-    this.dense = new Int32Array(nr);
-    this.denseReg = new Int32Array(nr);
-    this.corr = new Uint32Array(nr);
-    this.edges = [];
-    for (let c = 0; c < nc; c++) this.edges.push(new Int32Array(16));
+    this.regOff = new Int32Array(nc).fill(-1);
+    this.edges = new Array<Int32Array | null>(nc).fill(null);
     this.edgeLen = new Int32Array(nc);
+    this.denseBase = new Int32Array(nc);
     this.chunkMark = new Uint32Array(nc);
     this.edgeMark = new Uint32Array(nc);
     this.dirty = new Int32Array(nc);
     this.edgeDirty = new Int32Array(nc);
+  }
+
+  /** Memoria de los caminos: páginas de regiones escritas, regiones y casillas del depósito de búsqueda (para el bench). */
+  memoryInfo(): { regionPages: number; regions: number; searchTiles: number } {
+    return { regionPages: this.region.pages(), regions: this.regTotal, searchTiles: this.stamp.length };
+  }
+
+  /** Índice denso de la región global r (válido después de `unionAll`). */
+  private dense(r: number): number {
+    return this.denseBase[r >> RMAX_SHIFT] + (r & (RMAX - 1));
+  }
+
+  /** Componente de la región global r (r ≥ 0). */
+  private compOfRegion(r: number): number {
+    return this.regComp[this.denseBase[r >> RMAX_SHIFT] + (r & (RMAX - 1))];
   }
 
   // ---------------------------------------------------------------- conectividad
@@ -179,8 +205,8 @@ export class PathFinder {
   /** Id de componente de una casilla (-1 si no es caminable). Útil para agrupar trabajos por región. */
   componentOf(i: number): number {
     this.ensureComponents();
-    const r = this.region[i];
-    return r < 0 ? -1 : this.regComp[r];
+    const r = this.region.get(i);
+    return r < 0 ? -1 : this.compOfRegion(r);
   }
 
   /** Número de componentes conexas caminables. */
@@ -209,7 +235,7 @@ export class PathFinder {
 
   /** Recalcula todos los bloques, sus aristas y las componentes. */
   private recomputeAll(): void {
-    this.region.fill(-1);
+    this.region.reset();
     for (let c = 0; c < this.chunkCount; c++) this.buildChunk(c, false);
     for (let c = 0; c < this.chunkCount; c++) this.buildEdges(c);
     this.unionAll();
@@ -264,7 +290,7 @@ export class PathFinder {
     return true;
   }
 
-  /** Flood fill de las regiones locales de un bloque. Sin reservas. */
+  /** Flood fill de las regiones locales de un bloque. Sin reservas (salvo la primera vez que el bloque tiene regiones). */
   private buildChunk(c: number, clear = true): void {
     const m = this.map;
     const tiles = m.tiles;
@@ -281,17 +307,18 @@ export class PathFinder {
     if (clear) {
       for (let ly = 0; ly < bh; ly++) {
         const row = origin + ly * w;
-        for (let lx = 0; lx < bw; lx++) region[row + lx] = -1;
+        for (let lx = 0; lx < bw; lx++) region.set(row + lx, -1);
       }
     }
     const base = c * RMAX;
     let nr = 0;
+    let xy = this.regOff[c];
     for (let ly = 0; ly < bh; ly++) {
       for (let lx = 0; lx < bw; lx++) {
         const s = origin + ly * w + lx;
-        if (region[s] !== -1 || WALK[tiles[s]] === 0) continue;
+        if (WALK[tiles[s]] === 0 || region.get(s) !== -1) continue;
         const id = base + nr++;
-        region[s] = id;
+        region.set(s, id);
         let sp = 0, sx = 0, sy = 0, cnt = 0;
         stack[sp++] = (ly << CHUNK_SHIFT) | lx;
         while (sp > 0) {
@@ -300,22 +327,44 @@ export class PathFinder {
           const i = origin + iy * w + ix;
           sx += ix; sy += iy; cnt++;
           let j: number;
-          if (ix + 1 < bw) { j = i + 1; if (region[j] === -1 && WALK[tiles[j]] !== 0) { region[j] = id; stack[sp++] = li + 1; } }
-          if (ix > 0) { j = i - 1; if (region[j] === -1 && WALK[tiles[j]] !== 0) { region[j] = id; stack[sp++] = li - 1; } }
-          if (iy + 1 < bh) { j = i + w; if (region[j] === -1 && WALK[tiles[j]] !== 0) { region[j] = id; stack[sp++] = li + CHUNK; } }
-          if (iy > 0) { j = i - w; if (region[j] === -1 && WALK[tiles[j]] !== 0) { region[j] = id; stack[sp++] = li - CHUNK; } }
+          if (ix + 1 < bw) { j = i + 1; if (WALK[tiles[j]] !== 0 && region.get(j) === -1) { region.set(j, id); stack[sp++] = li + 1; } }
+          if (ix > 0) { j = i - 1; if (WALK[tiles[j]] !== 0 && region.get(j) === -1) { region.set(j, id); stack[sp++] = li - 1; } }
+          if (iy + 1 < bh) { j = i + w; if (WALK[tiles[j]] !== 0 && region.get(j) === -1) { region.set(j, id); stack[sp++] = li + CHUNK; } }
+          if (iy > 0) { j = i - w; if (WALK[tiles[j]] !== 0 && region.get(j) === -1) { region.set(j, id); stack[sp++] = li - CHUNK; } }
         }
-        this.regX[id] = x0 + Math.round(sx / cnt);
-        this.regY[id] = y0 + Math.round(sy / cnt);
+        if (xy < 0) xy = this.allocXY(c);
+        const k = xy + 2 * (id - base);
+        this.regXY[k] = x0 + Math.round(sx / cnt);
+        this.regXY[k + 1] = y0 + Math.round(sy / cnt);
       }
     }
     this.regCount[c] = nr;
+  }
+
+  /** Lugar para los centros de las regiones del bloque c (RMAX pares), la primera vez que tiene alguna. */
+  private allocXY(c: number): number {
+    const need = this.regXYUsed + RMAX * 2;
+    if (need > this.regXY.length) {
+      const n = new Int16Array(Math.max(need, this.regXY.length * 2));
+      n.set(this.regXY.subarray(0, this.regXYUsed));
+      this.regXY = n;
+    }
+    const o = this.regXYUsed;
+    this.regXYUsed = need;
+    this.regOff[c] = o;
+    return o;
+  }
+
+  /** Centro x (k = 0) o y (k = 1) de la región global r. */
+  private regCenter(r: number, k: number): number {
+    return this.regXY[this.regOff[r >> RMAX_SHIFT] + 2 * (r & (RMAX - 1)) + k];
   }
 
   /** Agrega la arista (a, b) al bloque c, salvo que repita la anterior. */
   private pushEdge(c: number, a: number, b: number): void {
     let len = this.edgeLen[c];
     let buf = this.edges[c];
+    if (buf === null) buf = this.edges[c] = new Int32Array(16);
     if (len > 0 && buf[len - 2] === a && buf[len - 1] === b) return;
     if (len + 2 > buf.length) {
       const nb2 = new Int32Array(buf.length * 2);
@@ -343,7 +392,7 @@ export class PathFinder {
     if (x1 < w) {
       for (let y = y0; y < y1; y++) {
         const i = (z * h + y) * w + x1 - 1;
-        const a = region[i], b = region[i + 1];
+        const a = region.get(i), b = region.get(i + 1);
         if (a >= 0 && b >= 0) this.pushEdge(c, a, b);
       }
     }
@@ -351,7 +400,7 @@ export class PathFinder {
       const row = (z * h + y1 - 1) * w;
       for (let x = x0; x < x1; x++) {
         const i = row + x;
-        const a = region[i], b = region[i + w];
+        const a = region.get(i), b = region.get(i + w);
         if (a >= 0 && b >= 0) this.pushEdge(c, a, b);
       }
     }
@@ -360,7 +409,7 @@ export class PathFinder {
         const row = (z * h + y) * w;
         for (let x = x0; x < x1; x++) {
           const i = row + x;
-          if (tiles[i] === STAIR && tiles[i + plane] === STAIR) this.pushEdge(c, region[i], region[i + plane]);
+          if (tiles[i] === STAIR && tiles[i + plane] === STAIR) this.pushEdge(c, region.get(i), region.get(i + plane));
         }
       }
     }
@@ -377,34 +426,51 @@ export class PathFinder {
 
   /** Union-find sobre el grafo de regiones; numera componentes en orden de bloque y región. */
   private unionAll(): void {
-    const uf = this.uf, regComp = this.regComp, regCount = this.regCount;
+    const regCount = this.regCount, denseBase = this.denseBase;
     const nc = this.chunkCount;
+    // Índices densos: las regiones en orden de bloque y de región local (el mismo orden que los ids globales).
+    let R = 0;
     for (let c = 0; c < nc; c++) {
-      const base = c * RMAX, end = base + regCount[c];
-      for (let r = base; r < end; r++) uf[r] = r;
+      denseBase[c] = R;
+      R += regCount[c];
+    }
+    if (this.uf.length < R) {
+      const cap = Math.max(R, this.uf.length * 2);
+      this.uf = new Int32Array(cap);
+      this.regComp = new Int32Array(cap);
+      this.denseReg = new Int32Array(cap);
+      this.corr = new Uint32Array(cap);
+      this.corrGen = 0;
+    }
+    const uf = this.uf, regComp = this.regComp, denseReg = this.denseReg;
+    for (let c = 0; c < nc; c++) {
+      const n = regCount[c];
+      if (n === 0) continue;
+      const d0 = denseBase[c], r0 = c * RMAX;
+      for (let k = 0; k < n; k++) {
+        uf[d0 + k] = d0 + k;
+        denseReg[d0 + k] = r0 + k;
+      }
     }
     for (let c = 0; c < nc; c++) {
-      const e = this.edges[c], len = this.edgeLen[c];
+      const len = this.edgeLen[c];
+      if (len === 0) continue;
+      const e = this.edges[c]!;
       for (let k = 0; k < len; k += 2) {
-        const ra = this.find(e[k]), rb = this.find(e[k + 1]);
+        const ra = this.find(this.dense(e[k])), rb = this.find(this.dense(e[k + 1]));
         if (ra === rb) continue;
         if (ra < rb) uf[rb] = ra;
         else uf[ra] = rb;
       }
     }
-    // La raíz es la región de menor id del conjunto, así que se visita antes que el resto.
-    let id = 0, dn = 0;
-    for (let c = 0; c < nc; c++) {
-      const base = c * RMAX, end = base + regCount[c];
-      for (let r = base; r < end; r++) {
-        const root = this.find(r);
-        regComp[r] = root === r ? id++ : regComp[root];
-        this.dense[r] = dn;
-        this.denseReg[dn++] = r;
-      }
+    // La raíz es la región de menor índice del conjunto, así que se visita antes que el resto.
+    let id = 0;
+    for (let d = 0; d < R; d++) {
+      const root = this.find(d);
+      regComp[d] = root === d ? id++ : regComp[root];
     }
     this.compCount = id;
-    this.regTotal = dn;
+    this.regTotal = R;
     this.graphBuilt = false;
   }
 
@@ -412,16 +478,16 @@ export class PathFinder {
   reachable(a: number, b: number): boolean {
     if (a === b) return true;
     this.ensureComponents();
-    const rb = this.region[b];
+    const rb = this.region.get(b);
     if (rb < 0) return false;
-    const cb = this.regComp[rb];
-    const ra = this.region[a];
-    if (ra >= 0) return this.regComp[ra] === cb;
+    const cb = this.compOfRegion(rb);
+    const ra = this.region.get(a);
+    if (ra >= 0) return this.compOfRegion(ra) === cb;
     // Origen no caminable (p. ej. un colono sobre una casilla que acaba de
     // volverse sólida): puede salir hacia cualquier vecino caminable.
     const k = this.fillNeighbors(a);
     const nb = this.nb;
-    for (let q = 0; q < k; q++) if (this.regComp[this.region[nb[q]]] === cb) return true;
+    for (let q = 0; q < k; q++) if (this.compOfRegion(this.region.get(nb[q])) === cb) return true;
     return false;
   }
 
@@ -478,6 +544,36 @@ export class PathFinder {
     return this.gen;
   }
 
+  /** Páginas que caben en el depósito de búsqueda. */
+  private slotCap = 8;
+  /** La última búsqueda se quedó sin lugar en el depósito (se agranda y se repite). */
+  private overflow = false;
+
+  /** Duplica el depósito de búsqueda (fuera de los bucles: las búsquedas se repiten enteras, mismo resultado). */
+  private growSlots(): void {
+    this.slotCap *= 2;
+    const cap = this.slotCap << PAGE_SHIFT;
+    // Los sellos nuevos valen 0 (nada tocado); los viejos se copian, aunque la búsqueda se repita con otra generación.
+    const st = new Uint32Array(cap), cl = new Uint32Array(cap);
+    st.set(this.stamp);
+    cl.set(this.closedStamp);
+    this.stamp = st;
+    this.closedStamp = cl;
+    this.g = new Int32Array(cap);
+    this.parent = new Int32Array(cap);
+  }
+
+  /** Posición del origen de una búsqueda en los búferes, o −1 si su página no tiene lugar y el depósito está lleno. */
+  private slot(i: number): number {
+    const p = i >>> PAGE_SHIFT;
+    let sl = this.pageSlot[p];
+    if (sl < 0) {
+      if (this.slotsUsed === this.slotCap) return -1;
+      sl = this.pageSlot[p] = this.slotsUsed++;
+    }
+    return (sl << PAGE_SHIFT) | (i & PAGE_MASK);
+  }
+
   /**
    * Camino de `from` a `to`, o null si no hay. Sin `maxNodes` (o con uno mayor que
    * PATH_EXACT_NODES) el costo queda acotado: el A* exacto prueba hasta
@@ -502,26 +598,44 @@ export class PathFinder {
    * sello de corredor `cg`. Deja en `this.cut` si se agotó `maxNodes`.
    */
   private astar(from: number, to: number, maxNodes: number, cg: number): Int32Array | null {
+    for (;;) {
+      const p = this.astarOnce(from, to, maxNodes, cg);
+      if (!this.overflow) return p;
+      this.growSlots();
+    }
+  }
+
+  private astarOnce(from: number, to: number, maxNodes: number, cg: number): Int32Array | null {
     const m = this.map;
     const w = m.w, h = m.h, plane = w * h;
-    const stamp = this.stamp, closed = this.closedStamp, g = this.g, parent = this.parent, nb = this.nb;
-    const region = this.region, corr = this.corr;
+    const nb = this.nb;
+    const region = this.region, corr = this.corr, pageSlot = this.pageSlot;
     const gen = this.nextGen();
+    const stamp = this.stamp, closed = this.closedStamp, g = this.g, parent = this.parent;
+    const cap = this.slotCap;
+    this.overflow = false;
 
     const tx = to % w, ty = ((to - tx) / w) % h, tz = Math.floor(to / plane);
 
     this.cut = false;
     this.heapLen = 0;
-    stamp[from] = gen;
-    g[from] = 0;
-    parent[from] = -1;
+    const sf = this.slot(from);
+    if (sf < 0) {
+      this.overflow = true;
+      return null;
+    }
+    stamp[sf] = gen;
+    g[sf] = 0;
+    parent[sf] = -1;
     this.heapPush(from, this.key(from, 0, tx, ty, tz, w, h));
 
     let expanded = 0;
     while (this.heapLen > 0) {
       const c = this.heapPop();
-      if (closed[c] === gen) continue; // entrada obsoleta
-      closed[c] = gen;
+      const pc = c >>> PAGE_SHIFT;
+      const sc = (pageSlot[pc] << PAGE_SHIFT) | (c & PAGE_MASK); // c ya se tocó: su página tiene lugar
+      if (closed[sc] === gen) continue; // entrada obsoleta
+      closed[sc] = gen;
       if (c === to) {
         this.stats.lastExpanded = expanded;
         return this.build(from, to);
@@ -530,16 +644,30 @@ export class PathFinder {
         this.cut = true;
         break;
       }
-      const gc = g[c] + 1;
+      const gc = g[sc] + 1;
       const k = this.fillNeighbors(c);
       for (let q = 0; q < k; q++) {
         const j = nb[q];
-        if (cg !== 0 && corr[region[j]] !== cg) continue;
-        if (stamp[j] === gen) {
-          if (closed[j] === gen || g[j] <= gc) continue;
-        } else stamp[j] = gen;
-        g[j] = gc;
-        parent[j] = c;
+        if (cg !== 0 && corr[this.dense(region.get(j))] !== cg) continue;
+        const pj = j >>> PAGE_SHIFT;
+        let sj: number;
+        if (pj === pc) sj = (sc & ~PAGE_MASK) | (j & PAGE_MASK);
+        else {
+          let sl = pageSlot[pj];
+          if (sl < 0) {
+            if (this.slotsUsed === cap) {
+              this.overflow = true;
+              return null;
+            }
+            sl = pageSlot[pj] = this.slotsUsed++;
+          }
+          sj = (sl << PAGE_SHIFT) | (j & PAGE_MASK);
+        }
+        if (stamp[sj] === gen) {
+          if (closed[sj] === gen || g[sj] <= gc) continue;
+        } else stamp[sj] = gen;
+        g[sj] = gc;
+        parent[sj] = c;
         this.heapPush(j, this.key(j, gc, tx, ty, tz, w, h));
       }
     }
@@ -554,23 +682,23 @@ export class PathFinder {
    */
   private corridorPath(from: number, to: number, maxNodes: number): Int32Array | null {
     this.stats.hierarchical++;
-    const region = this.region, regComp = this.regComp;
-    let rs = region[from];
-    const rt = region[to];
+    const region = this.region;
+    let rs = region.get(from);
+    const rt = region.get(to);
     if (rs < 0) {
       // Origen sólido: se arranca desde un vecino de la componente del destino.
       const k = this.fillNeighbors(from);
-      const ct = regComp[rt];
+      const ct = this.compOfRegion(rt);
       for (let q = 0; q < k; q++) {
-        const r = region[this.nb[q]];
-        if (regComp[r] === ct) { rs = r; break; }
+        const r = region.get(this.nb[q]);
+        if (this.compOfRegion(r) === ct) { rs = r; break; }
       }
       if (rs < 0) return null;
     }
     if (!this.graphBuilt) this.buildGraph();
     const m = this.map;
     const w = m.w, h = m.h, plane = w * h;
-    const regX = this.regX, regY = this.regY, dense = this.dense, denseReg = this.denseReg;
+    const denseReg = this.denseReg;
     const adjStart = this.adjStart, adj = this.adj;
     const aG = this.aG, aParent = this.aParent, aStamp = this.aStamp;
     if (++this.aGen >= 0xffffffff) {
@@ -580,7 +708,7 @@ export class PathFinder {
     const ag = this.aGen;
     const regsPerLevel = RMAX * this.cw * this.ch; // z de una región = floor(r / regsPerLevel)
     const tx = to % w, ty = ((to - tx) / w) % h, tz = Math.floor(to / plane);
-    const s = dense[rs], t = dense[rt];
+    const s = this.dense(rs), t = this.dense(rt);
     // Las entradas cerradas se marcan con aG = -1 - g (negativo).
     this.heapLen = 0;
     aStamp[s] = ag;
@@ -595,11 +723,11 @@ export class PathFinder {
       const gu = aG[u];
       aG[u] = -1 - gu;
       const ru = denseReg[u];
-      const ux = regX[ru], uy = regY[ru], uz = Math.floor(ru / regsPerLevel);
+      const ux = this.regCenter(ru, 0), uy = this.regCenter(ru, 1), uz = Math.floor(ru / regsPerLevel);
       for (let e = adjStart[u], ee = adjStart[u + 1]; e < ee; e++) {
         const v = adj[e];
         const rv = denseReg[v];
-        const vx = regX[rv], vy = regY[rv], vz = Math.floor(rv / regsPerLevel);
+        const vx = this.regCenter(rv, 0), vy = this.regCenter(rv, 1), vz = Math.floor(rv / regsPerLevel);
         const cost = 1 + Math.abs(ux - vx) + Math.abs(uy - vy) + Math.abs(uz - vz);
         const gv = gu + cost;
         if (aStamp[v] === ag) {
@@ -617,7 +745,7 @@ export class PathFinder {
       this.corrGen = 1;
     }
     const cg = this.corrGen;
-    for (let u = t; u !== -1; u = aParent[u]) this.corr[denseReg[u]] = cg;
+    for (let u = t; u !== -1; u = aParent[u]) this.corr[u] = cg;
     return this.astar(from, to, maxNodes, cg);
   }
 
@@ -632,14 +760,16 @@ export class PathFinder {
       this.aGen = 0;
     }
     if (this.adjStart.length < R + 1) this.adjStart = new Int32Array(Math.max(R + 1, this.adjStart.length * 2));
-    const start = this.adjStart, dense = this.dense;
+    const start = this.adjStart;
     start.fill(0, 0, R + 1);
     let E = 0;
     for (let c = 0; c < this.chunkCount; c++) {
-      const e = this.edges[c], len = this.edgeLen[c];
+      const len = this.edgeLen[c];
+      if (len === 0) continue;
+      const e = this.edges[c]!;
       for (let k = 0; k < len; k += 2) {
-        start[dense[e[k]] + 1]++;
-        start[dense[e[k + 1]] + 1]++;
+        start[this.dense(e[k]) + 1]++;
+        start[this.dense(e[k + 1]) + 1]++;
       }
       E += len;
     }
@@ -650,9 +780,11 @@ export class PathFinder {
     const cur = this.aParent;
     for (let u = 0; u < R; u++) cur[u] = start[u];
     for (let c = 0; c < this.chunkCount; c++) {
-      const e = this.edges[c], len = this.edgeLen[c];
+      const len = this.edgeLen[c];
+      if (len === 0) continue;
+      const e = this.edges[c]!;
       for (let k = 0; k < len; k += 2) {
-        const a = dense[e[k]], b = dense[e[k + 1]];
+        const a = this.dense(e[k]), b = this.dense(e[k + 1]);
         adj[cur[a]++] = b;
         adj[cur[b]++] = a;
       }
@@ -676,25 +808,63 @@ export class PathFinder {
    */
   nearest(from: number, isGoal: (i: number) => boolean, maxNodes = 1 << 20): Int32Array | null {
     if (isGoal(from)) return new Int32Array(0);
-    const stamp = this.stamp, parent = this.parent, q = this.queue, nb = this.nb;
+    for (;;) {
+      const p = this.nearestOnce(from, isGoal, maxNodes);
+      if (!this.overflow) return p;
+      this.growSlots();
+    }
+  }
+
+  private nearestOnce(from: number, isGoal: (i: number) => boolean, maxNodes: number): Int32Array | null {
+    const nb = this.nb, pageSlot = this.pageSlot;
     const gen = this.nextGen();
-    stamp[from] = gen;
-    parent[from] = -1;
+    const stamp = this.stamp, parent = this.parent;
+    const cap = this.slotCap;
+    this.overflow = false;
+    const sf = this.slot(from);
+    if (sf < 0) {
+      this.overflow = true;
+      return null;
+    }
+    stamp[sf] = gen;
+    parent[sf] = -1;
+    let q = this.queue;
     let head = 0, tail = 0;
     q[tail++] = from;
     while (head < tail && head < maxNodes) {
       const c = q[head++];
+      const pc = c >>> PAGE_SHIFT;
+      const bc = pageSlot[pc] << PAGE_SHIFT;
       const k = this.fillNeighbors(c);
       for (let s = 0; s < k; s++) {
         const j = nb[s];
-        if (stamp[j] === gen) continue;
-        stamp[j] = gen;
-        parent[j] = c;
+        const pj = j >>> PAGE_SHIFT;
+        let sj: number;
+        if (pj === pc) sj = bc | (j & PAGE_MASK);
+        else {
+          let sl = pageSlot[pj];
+          if (sl < 0) {
+            if (this.slotsUsed === cap) {
+              this.overflow = true;
+              return null;
+            }
+            sl = pageSlot[pj] = this.slotsUsed++;
+          }
+          sj = (sl << PAGE_SHIFT) | (j & PAGE_MASK);
+        }
+        if (stamp[sj] === gen) continue;
+        stamp[sj] = gen;
+        parent[sj] = c;
         if (isGoal(j)) {
           this.stats.lastExpanded = head;
           return this.build(from, j);
         }
-        q[tail++] = j; // cada casilla entra una vez: tail <= tamaño del mapa
+        if (tail === q.length) {
+          const q2 = new Int32Array(q.length * 2);
+          q2.set(q);
+          this.queue = q = q2;
+        }
+        q[tail++] = j; // cada casilla entra una vez
       }
     }
     this.stats.lastExpanded = head;
@@ -703,11 +873,12 @@ export class PathFinder {
 
   /** Reconstruye el camino (sin el origen) siguiendo `parent`. */
   private build(from: number, to: number): Int32Array {
-    const parent = this.parent;
+    const parent = this.parent, pageSlot = this.pageSlot;
+    const up = (p: number) => parent[(pageSlot[p >>> PAGE_SHIFT] << PAGE_SHIFT) | (p & PAGE_MASK)];
     let len = 0;
-    for (let p = to; p !== from; p = parent[p]) len++;
+    for (let p = to; p !== from; p = up(p)) len++;
     const out = new Int32Array(len);
-    for (let p = to; p !== from; p = parent[p]) out[--len] = p;
+    for (let p = to; p !== from; p = up(p)) out[--len] = p;
     return out;
   }
 

@@ -2,7 +2,8 @@
  * Registro de sistemas de la simulación (10 Hz, escalonados con period/offset).
  *
  * Orden dentro de un tick (orden de registro):
- *  1. marcas      (cada tick)   barre 1/MARK_SCAN_SLICES del mapa y crea trabajos de marcas nuevas.
+ *  1. marcas      (cada tick)   barre 1/MARK_SCAN_SLICES del mapa (solo las páginas con marcas: marcas.ts) y crea
+ *                               trabajos de marcas nuevas.
  *  2. trabajos    (cada 10)     cancela trabajos cuya marca se quitó o que ya no son válidos.
  *  3. necesidades (cada 10)     hambre, fatiga, comer, dormir, morir (N0).
  *  4. necesidadesN1 (cada 40)   hambre gruesa de los N1 (comen del almacén al instante).
@@ -28,7 +29,8 @@ import type { Sim } from "../sim";
 import { PathFinder } from "../path";
 import { installPeople } from "../people";
 import { SystemsState } from "./state";
-import { scanMarks, validateJobs } from "./jobs";
+import { validateJobs } from "./jobs";
+import { scanMarkPages } from "./marcas";
 import { needsDetailed, needsSimple, kill } from "./needs";
 import { Assigner } from "./assign";
 import { moveAndWork } from "./work";
@@ -193,7 +195,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 3: la muerte de vejez pasa por kill (suelta el trabajo, anota la causa y abre la carta).
   if (sim.people instanceof People) sim.people.killHook = (a, cause, why) => kill(sim, st, a, cause, why);
 
-  sim.addSystem({ name: "marcas", period: 1, offset: 0, run: (s) => scanMarks(s, st, MARK_SCAN_SLICES) });
+  sim.addSystem({ name: "marcas", period: 1, offset: 0, run: (s) => scanMarkPages(s, st, MARK_SCAN_SLICES) });
   sim.addSystem({ name: "trabajos", period: JOB_VALIDATE_PERIOD, offset: 4, run: (s) => validateJobs(s, st) });
   sim.addSystem({
     name: "necesidades",
