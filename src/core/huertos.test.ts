@@ -14,7 +14,9 @@ import { Sim } from "./sim";
 import { Tile } from "./map";
 import { registerSystems, systemsState } from "./systems";
 import { huertosOf, Etapa, Peste, PesteEtapa, Falta } from "./systems/huertos";
-import { NUM_SKILLS, SKILL_AGRICULTURA } from "./systems/worktypes";
+import { NUM_SKILLS, SKILL_AGRICULTURA, isFarmJob } from "./systems/worktypes";
+import { stateHash } from "./hash";
+import { BARBA, BOLLO } from "./systems/huertos";
 import { saveSim, loadSim } from "./save";
 import { TICKS_PER_DAY } from "./calendar";
 import { checkSaveResume } from "./testing/guardado";
@@ -220,4 +222,39 @@ describe("huertos vivos: costo (meta de la fase 6f)", () => {
     expect(perTick).toBeLessThan(perfLimit(0.02));
     expect(worst).toBeLessThan(8);
   }, 60_000);
+
+  it("mirar los bancales entre ticks (huella, guardado, pantalla) no cambia la partida", () => {
+    // Un sistema que corre después de los huertos quita una casilla de bancal con trabajo a mitad de un tick. Antes,
+    // el bancal se rearmaba (y su trabajo se cancelaba) cuando alguien lo miraba: la huella o el guardado lo
+    // adelantaban y la partida guardada se apartaba de la que no se guardó (guardar-seguir, semilla 7, tick 51 100).
+    const two = [gallery(5, 4, 4, 3), gallery(5, 4, 4, 3)];
+    for (const sim of two) run(sim, 300);
+    const st = systemsState(two[0])!;
+    let t = -1;
+    for (const i of huertosOf(two[0])!.bancales.flatMap((b) => b.tiles)) {
+      const id = st.jobs.jobAt[i];
+      if (id >= 0 && isFarmJob(st.jobs.kind[id])) t = i;
+    }
+    expect(t).toBeGreaterThanOrEqual(0);
+    const at = two[0].tick + 7;
+    for (const sim of two)
+      sim.addSystem({ name: "quita", period: 1, offset: 0, run: (s) => { if (s.tick === at) s.map.setTile(t, Tile.Open); } });
+    for (let k = 0; k < 400; k++) {
+      for (const sim of two) sim.step();
+      stateHash(two[0]); // solo la primera se mira en cada tick
+      huertosOf(two[0])!.plots(1);
+      if (two[0].tick === at) expect(st.jobs.jobAt[t]).toBe(-1); // el trabajo se cancela en el mismo tick, sin mirar
+    }
+    expect(stateHash(two[0])).toBe(stateHash(two[1]));
+  });
+
+  it("un lugar seco trae semilla de barba, que crece al 75 % sin agua; uno húmedo, solo bollo", () => {
+    const dry = new Sim({ w: 64, h: 64, d: 4, seed: 7, colonists: 0, site: CONTRAST_SITES.desierto });
+    registerSystems(dry, { events: false });
+    expect(huertosOf(dry)!.seeds[BARBA]).toBeGreaterThan(0);
+    const wet = new Sim({ w: 64, h: 64, d: 4, seed: 7, colonists: 0, site: CONTRAST_SITES.selva });
+    registerSystems(wet, { events: false });
+    expect(huertosOf(wet)!.seeds[BARBA]).toBe(0);
+    expect(huertosOf(wet)!.seeds[BOLLO]).toBeGreaterThan(0);
+  });
 });

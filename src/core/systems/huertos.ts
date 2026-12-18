@@ -303,6 +303,10 @@ export class Huertos {
   constructor(private readonly sim: Sim, private readonly st: SystemsState) {
     this.rng = sim.stream("huertos");
     this.seeds[BOLLO] = SEMILLA_INICIAL;
+    // Lugar seco (la humedad no llega a lo que aguanta la barba): la expedición trae también barba de roca, que crece
+    // al 75 % sin riego. Sin ella, donde no hay agua viva para regar a mano el bollo crece a la cuarta parte el primer
+    // año y la colonia pasa hambre (ECON-01; "Arreglos de la batería lenta tras unir 6f-1" en docs/decisiones.md).
+    if (climateOf(sim).dryFarmPct < CULTIVOS[BARBA].aguaMin) this.seeds[BARBA] = SEMILLA_INICIAL;
   }
 
   // ------------------------------------------------------------------ armado de bancales
@@ -1486,5 +1490,7 @@ export function installHuertos(sim: Sim, st: SystemsState): Huertos {
   });
   sim.addSystem({ name: "huertos", period: HUERTOS_PERIOD, offset: 13, run: () => h.run() });
   sim.saveHooks.set(HUERTOS_BLOB, () => h.serialize());
+  // Los bancales se rearman al final de cada tick (si cambió una casilla de huerto), no cuando alguien los mira.
+  sim.settleHooks.push(() => h.ensure());
   return h;
 }

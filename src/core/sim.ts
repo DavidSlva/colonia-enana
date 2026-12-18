@@ -215,6 +215,12 @@ export class Sim {
   autoOption: ((cardId: number) => number) | null = null;
   /** Serializadores de módulos para el guardado: nombre → función que devuelve su bloque. */
   readonly saveHooks = new Map<string, () => ArrayBuffer>();
+  /**
+   * Se corren al final de cada tick y después de cada orden: dejan al día lo que un módulo arma con pereza (los
+   * bancales de huertos.ts) para que leerlo entre ticks (la huella, el guardado, la pantalla) no cambie la partida.
+   * Sin esto, guardar o mirar adelantaba el rearmado y la partida guardada se apartaba de la que no se guardó.
+   */
+  readonly settleHooks: (() => void)[] = [];
   /** Cartas de evento pendientes de respuesta del jugador. */
   cards: EventCard[] = [];
   /** Hechos para la pantalla desde la última foto (ver SimEvent). */
@@ -357,6 +363,7 @@ export class Sim {
     this.tick++;
     for (const s of this.systems) if ((this.tick + s.offset) % s.period === 0) s.run(this);
     if (this.cards.length && this.tick % CARD_CHECK_EVERY === 0) this.expireCards();
+    for (const f of this.settleHooks) f();
   }
 
   /**
@@ -392,6 +399,7 @@ export class Sim {
     if (!this.validArea(cmd)) return; // AUD3-14: una zona fuera del mapa no se aplica ni se registra
     this.commandLog.push({ tick: this.tick, cmd });
     this.resolve(cmd);
+    for (const f of this.settleHooks) f();
   }
 
   /** "designate" y "farm" piden coordenadas enteras y un nivel dentro del mapa (x e y se recortan al dibujar). */
