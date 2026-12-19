@@ -230,7 +230,8 @@ export function lifeStoreHtml(
   }
   if (g) {
     h += `<h4>Familias</h4><div class="growth${g.reason ? " warn" : ""}">`;
-    h += `<p>Lugar para <b>${g.housing}</b> (vivos ${g.alive})</p>`;
+    // REV6C-11: "Lugar para" cuenta camas (jergones, corro y nichos); el espacio cavado frena o no los embarazos (abajo).
+    h += g.camas !== undefined ? `<p>Lugar para dormir: <b>${g.camas}</b> (vivos ${g.alive})</p>` : `<p>Vivos: <b>${g.alive}</b></p>`;
     if (g.reason) h += `<p class="growth-why">⚠ Crecimiento frenado: ${esc(g.reason)}</p>`;
     else if (g.space < 100) h += `<p class="hint">Queda poco lugar: los embarazos se vuelven raros. Excavar salas bajo tierra da más (1 por cada 8 casillas).</p>`;
     else h += `<p class="hint">Hay lugar y comida para que las parejas tengan hijos.</p>`;

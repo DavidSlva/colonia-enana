@@ -8,35 +8,36 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-19 04:36](corridas/2026-12-19_043640_rapidas.md) | ⚡ rápidas | bf7d7d9* | 798 / 0 | 4 min 30 s | +138 % |
+| [12-19 04:30](corridas/2026-12-19_043023_rapidas-parcial.md) | ⚡ rápidas (parcial) | bf7d7d9* | 1 / 0 | 5.0 s | — |
+| [12-19 04:27](corridas/2026-12-19_042750_rapidas-parcial.md) | ⚡ rápidas (parcial) | bf7d7d9* | 11 / 0 | 18.6 s | — |
+| [12-19 04:27](corridas/2026-12-19_042725_rapidas-parcial.md) | ⚡ rápidas (parcial) | bf7d7d9* | 11 / 0 | 17.3 s | — |
+| [12-19 04:26](corridas/2026-12-19_042656_rapidas-parcial.md) | ⚡ rápidas (parcial) | bf7d7d9* | 0 / **1** | 5.4 s | 1 fallas nuevas |
+| [12-19 04:26](corridas/2026-12-19_042635_rapidas-parcial.md) | ⚡ rápidas (parcial) | bf7d7d9* | 27 / 0 | 21.5 s | — |
+| [12-19 04:24](corridas/2026-12-19_042425_rapidas-parcial.md) | ⚡ rápidas (parcial) | bf7d7d9* | 5 / 0 | 1.9 s | — |
+| [12-19 04:23](corridas/2026-12-19_042353_rapidas-parcial.md) | ⚡ rápidas (parcial) | bf7d7d9* | 5 / 0 | 378 ms | — |
+| [12-19 04:17](corridas/2026-12-19_041757_rapidas-parcial.md) | ⚡ rápidas (parcial) | bf7d7d9* | 10 / 0 | 20.9 s | — |
+| [12-19 04:10](corridas/2026-12-19_041047_rapidas-parcial.md) | ⚡ rápidas (parcial) | bf7d7d9* | 19 / 0 | 52.8 s | — |
+| [12-19 04:09](corridas/2026-12-19_040935_rapidas-parcial.md) | ⚡ rápidas (parcial) | bf7d7d9* | 0 / **1** | 3.5 s | 1 fallas nuevas |
 | [12-19 03:41](corridas/2026-12-19_034103_rapidas.md) | ⚡ rápidas | f720516* | 785 / 0 | 1 min 53 s | −12 % |
-| [12-19 03:37](corridas/2026-12-19_033748_lentas-parcial.md) | 🐢 lentas (parcial) | 95a16d8* | 8 / 0 | 24.9 s | — |
 | [12-19 03:37](corridas/2026-12-19_033715_rapidas.md) | ⚡ rápidas | 95a16d8* | 775 / 0 | 1 min 54 s | −12 % |
 | [12-19 03:26](corridas/2026-12-19_032659_rapidas.md) | ⚡ rápidas | b1a7aeb* | 785 / 0 | 2 min 9 s | −1 % |
 | [12-19 03:20](corridas/2026-12-19_032049_rapidas.md) | ⚡ rápidas | feb1058* | 775 / 0 | 2 min 10 s | −21 % |
 | [12-19 03:10](corridas/2026-12-19_031009_rapidas.md) | ⚡ rápidas | 1faf6ee* | 766 / 0 | 2 min 44 s | +9 % |
 | [12-19 03:05](corridas/2026-12-19_030554_rapidas.md) | ⚡ rápidas | 27b5c86* | 755 / 0 | 2 min 10 s | +33 % |
-| [12-19 03:04](corridas/2026-12-19_030424_rapidas-parcial.md) | ⚡ rápidas (parcial) | cba73ba* | 143 / 0 | 11.2 s | — |
 | [12-19 03:03](corridas/2026-12-19_030305_rapidas.md) | ⚡ rápidas | 4de592f* | 756 / 0 | 2 min 30 s | +40 % |
-| [12-19 03:00](corridas/2026-12-19_030001_rapidas-parcial.md) | ⚡ rápidas (parcial) | 4de592f* | 4 / 0 | 424 ms | — |
 | [12-19 02:40](corridas/2026-12-19_024022_rapidas.md) | ⚡ rápidas | 27b5c86* | 752 / 0 | 1 min 47 s | +10 % |
-| [12-19 02:36](corridas/2026-12-19_023647_lentas-parcial.md) | 🐢 lentas (parcial) | 4df2677 | 2 / 0 | 11.0 s | — |
 | [12-19 02:36](corridas/2026-12-19_023627_rapidas.md) | ⚡ rápidas | 7a64852* | 744 / 0 | 1 min 46 s | +0 % |
 | [12-19 02:26](corridas/2026-12-19_022615_rapidas.md) | ⚡ rápidas | b79ec22* | 744 / 0 | 1 min 46 s | 10 arregladas, +0 % |
 | [12-19 02:10](corridas/2026-12-19_021014_rapidas.md) | ⚡ rápidas | b79ec22* | 727 / **10** | 1 min 46 s | 10 fallas nuevas, +2 % |
 | [12-19 01:51](corridas/2026-12-19_015138_rapidas.md) | ⚡ rápidas | b79ec22* | 745 / 0 | 1 min 37 s | −6 % |
 | [12-19 01:17](corridas/2026-12-19_011718_rapidas.md) | ⚡ rápidas | 4a5298b | 737 / 0 | 1 min 43 s | 1 arregladas, −48 % |
-| [12-19 01:14](corridas/2026-12-19_011427_rapidas-parcial.md) | ⚡ rápidas (parcial) | 513ef27 | 3 / 0 | 2.8 s | 1 arregladas |
 | [12-19 01:14](corridas/2026-12-19_011424_rapidas.md) | ⚡ rápidas | 34daf13* | 730 / 0 | 1 min 46 s | 1 arregladas, −50 % |
-| [12-19 01:14](corridas/2026-12-19_011423_rapidas-parcial.md) | ⚡ rápidas (parcial) | 513ef27 | 3 / 0 | 2.1 s | 1 arregladas |
 | [12-19 01:12](corridas/2026-12-19_011215_rapidas.md) | ⚡ rápidas | 34daf13* | 729 / **1** | 3 min 34 s | 1 arregladas, −13 % |
 | [12-19 01:11](corridas/2026-12-19_011150_rapidas.md) | ⚡ rápidas | 513ef27 | 727 / **1** | 3 min 20 s | 1 arregladas, −12 % |
-| [12-19 01:08](corridas/2026-12-19_010802_lentas-parcial.md) | 🐢 lentas (parcial) | 34daf13* | 2 / 0 | 20.4 s | — |
-| [12-19 01:07](corridas/2026-12-19_010728_rapidas-parcial.md) | ⚡ rápidas (parcial) | 34daf13* | 19 / 0 | 11.0 s | 2 arregladas |
 | [12-19 01:05](corridas/2026-12-19_010549_rapidas.md) | ⚡ rápidas | 34daf13* | 726 / **2** | 3 min 47 s | 2 fallas nuevas, 1 arregladas, +83 % |
 | [12-19 01:05](corridas/2026-12-19_010517_rapidas.md) | ⚡ rápidas | 34daf13* | 720 / **2** | 4 min 5 s | 2 fallas nuevas, +150 % |
-| [12-19 00:56](corridas/2026-12-19_005625_rapidas-parcial.md) | ⚡ rápidas (parcial) | 34daf13* | 1 / 0 | 4.9 s | — |
 | [12-19 00:51](corridas/2026-12-19_005135_rapidas.md) | ⚡ rápidas | 34daf13* | 727 / **1** | 2 min 4 s | 1 fallas nuevas, +27 % |
-| [12-19 00:13](corridas/2026-12-19_001314_lentas-parcial.md) | 🐢 lentas (parcial) | ea06b76* | 1 / 0 | 1 min 38 s | — |
 | [12-19 00:10](corridas/2026-12-19_001058_rapidas.md) | ⚡ rápidas | ea06b76* | 721 / 0 | 1 min 38 s | −8 % |
 | [12-18 23:52](corridas/2026-12-18_235226_rapidas.md) | ⚡ rápidas | 8e78207 | 721 / 0 | 1 min 47 s | +6 % |
 | [12-18 23:47](corridas/2026-12-18_234725_rapidas.md) | ⚡ rápidas | 8e78207 | 721 / 0 | 1 min 41 s | −13 % |
@@ -57,6 +58,5 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-18 22:02](corridas/2026-12-18_220206_rapidas.md) | ⚡ rápidas | 2cb0a48* | 648 / 0 | 2 min 9 s | 3 arregladas, −82 % |
 | [12-18 21:59](corridas/2026-12-18_215947_rapidas.md) | ⚡ rápidas | eadfb15 | 680 / 0 | 5 min 5 s | 3 arregladas, −52 % |
 | [12-18 21:57](corridas/2026-12-18_215751_rapidas.md) | ⚡ rápidas | f4c101f* | 645 / **2** | 9 min 11 s | 2 arregladas, −4 % |
-| [12-18 21:57](corridas/2026-12-18_215714_rapidas.md) | ⚡ rápidas | 5380fd2* | 646 / **2** | 9 min 56 s | 2 fallas nuevas, +376 % |
 
 `*` = con cambios sin commit. Tiempos medidos en la máquina de la sesión (ver «Máquina» en cada detalle): compara solo corridas de la misma máquina.

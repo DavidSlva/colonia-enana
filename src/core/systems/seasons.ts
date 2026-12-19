@@ -71,7 +71,7 @@ export function winterShortNow(sim: Sim, st: SystemsState, fromSummerStart = fal
  * invierno); la recolección acopia sola hasta su meta del otoño (si los hongos alcanzan). Se ignoran la caza y
  * la cocina (las decide el jugador) y los nacimientos.
  */
-export function winterOutlook(sim: Sim, st: SystemsState): WinterOutlook {
+export function winterOutlook(sim: Sim, _st: SystemsState): WinterOutlook {
   const mouths = sim.agents.alive;
   const tick = sim.tick;
   const inYear = tick % TICKS_PER_YEAR;

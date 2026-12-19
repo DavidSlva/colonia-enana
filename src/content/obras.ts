@@ -125,12 +125,6 @@ export const enum SinSitio {
   Agua = 2,
   Lleno = 3,
 }
-export const SIN_SITIO: readonly string[] = [
-  "No hay dónde hacer lugares para dormir: lo cercano está prohibido o marcado.",
-  "No hay dónde hacer lugares para dormir: lo cercano es paso o está pegado al fuego.",
-  "No hay dónde hacer lugares para dormir: lo cercano está junto al agua.",
-  "No hay dónde hacer lugares para dormir: no queda suelo libre ni roca cerca del fuego.",
-];
 /** Lo mismo, según dónde se buscó (REV6A-12): en la superficie se tienden jergones; bajo tierra, también se cavan rincones. */
 export function sinSitio(causa: number, bajo: boolean): string {
   const que = bajo ? "rincones ni jergones" : "jergones";
@@ -175,6 +169,8 @@ export const PROPUESTA_TALLADO = {
   solos: (a: string) => `${a} se arma un rincón de tallado junto a la hoguera: nadie lo rechazó en el último año.`,
   hecho: (a: string) => `${a} ya talla en su rincón, junto a la hoguera.`,
   cronica: (a: string) => `${a} armó su rincón de tallado junto a la hoguera, como había pedido.`,
+  /** VIS6-10: la segunda vez (y las siguientes) no se cuenta igual que la primera. */
+  cronicaOtra: (a: string) => `${a} volvió a armar un rincón de tallado junto a la hoguera.`,
   /** Por qué no se puede mover ahí (la barra lo dice). */
   ahiNo: {
     suelo: "Ahí no: tiene que ser suelo libre.",
@@ -193,6 +189,8 @@ export const PIDEN = {
   si: "Sí, que lo hagan",
   no: "No",
   hecho: "Lo empiezan en un rato.",
+  /** REV6C-09: el "cuándo" de la tarjeta de lo que espera tu sí (no promete un día). */
+  cuando: "Empiezan cuando digas que sí.",
   pendiente: (n: number) => (n === 1 ? "Un lugar para dormir espera tu sí." : `${n} lugares para dormir esperan tu sí.`),
   barra: (a: string) => `Piden un lugar para dormir para ${a}: lo harán si dices que sí.`,
 } as const;

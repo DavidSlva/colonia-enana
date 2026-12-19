@@ -87,7 +87,7 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} se cortó con una piedra partida y se quedó mirándola."],
     seVe: {
-      vista: "Cada herramienta es una pieza (fase 6g): el pico, la lanza, la azada y la hoz llevan el tinte de su piedra (obsidiana casi negra, cuarcita clara, piedra común parda), un píxel de brillo si es fina y borde claro si es de maestro, y se ven melladas antes de romperse; quien no tiene la suya trabaja a mano. La repisa junto al rincón de tallado se llena en cinco niveles contra la reserva, y la ficha dice qué lleva, de quién es, por qué salió así y cuánto le queda.",
+      vista: "Cada herramienta es una pieza: el pico, la lanza, la azada y la hoz llevan el tinte de su piedra (obsidiana casi negra, cuarcita clara, piedra común parda), un píxel de brillo si es fina y borde claro si es de maestro, y se ven melladas antes de romperse; quien no tiene la suya trabaja a mano. La repisa junto al rincón de tallado se llena en cinco niveles contra la reserva, y la ficha dice qué lleva, de quién es, por qué salió así y cuánto le queda.",
       donde: ["mano", "mapa", "interfaz"],
       manos: ["pico_lasca", "a_mano", "percutor", "lanza", "azada", "hoz"],
       pendiente: "Lascas en el suelo del rincón de tallado.",
@@ -129,7 +129,7 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} notó que los hongos brotan donde se tiró la comida vieja."],
     seVe: {
-      vista: "Los bancales en el mapa: la cama, las cinco etapas del bollo, la maleza y las pestes en señal; el semillero de cesto en la despensa (fase 6f).",
+      vista: "Los bancales en el mapa: la cama, las cinco etapas del bollo, la maleza y las pestes en señal; el semillero de cesto en la despensa.",
       donde: ["mapa", "interfaz"],
     },
   },
@@ -188,7 +188,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} vio que el huerto que regó con cuidado dio el doble.", "{n} guardó las esporas del hongo más grande para ver qué pasaba."],
     seVe: {
-      pendiente: "Multiplicador invisible (+25 % huerto). Faltan los huertos en hileras y la cepa con nombre.",
+      vista: "El «¿Por qué?» de cada bancal lo dice con sus números: 🌾 cosecha un cuarto más y se escarda en la mitad del tiempo.",
+      donde: ["interfaz"],
+      pendiente: "Las hileras en la cama del bancal y la cepa con nombre (decisión del 19-12-2026, VIS6-07).",
     },
   },
   {
@@ -207,7 +209,7 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     seVe: {
       vista: "La acequia trazada con el dedo desde la orilla (🔨 Construir → Acequia): un canal de piedra que se cava casilla por casilla y se llena de agua hasta la primera que falta; riega los huertos a 3 casillas de su cauce y se bebe de ella.",
       donde: ["mapa", "interfaz"],
-      pendiente: "Lo que queda del multiplicador viejo (huertos secos pierden la mitad) lo reemplaza la 6f con el agua por casilla; que se tape si nadie la limpia.",
+      pendiente: "Que se embarre si nadie la limpia (VIS6-05). Lo que suma a los bancales secos ya lo dice su «¿Por qué?» (DREV-05).",
     },
   },
   {
@@ -355,7 +357,8 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     seVe: {
       vista: "El pozo: sobre suelo con agua debajo (a 6 niveles o menos), un brocal de piedra que se cava nivel por nivel; hecho, se bebe de él y riega los huertos pegados.",
       donde: ["mapa", "interfaz"],
-      pendiente: "El +15 % al excavar sigue invisible. Faltan los postes en las galerías y las grietas antes del derrumbe.",
+      pendiente: "Los postes en las galerías y las grietas antes del derrumbe.",
+      invisible: "Se excava un 15 % más rápido y nada lo muestra.",
     },
   },
   {
@@ -524,9 +527,10 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     rare: true,
     why: ["{n} bajó a lo más hondo y volvió con un hongo que brillaba en la mano."],
     seVe: {
-      vista: "Se puede sembrar luz fría (Cultivo ▾ del bancal, solo en lo hondo): hongos azules claros que se distinguen de lejos (fase 6f).",
+      vista: "Se puede sembrar luz fría (Cultivo ▾ del bancal, solo en lo hondo): hongos azules claros que se distinguen de lejos.",
       donde: ["mapa", "interfaz"],
       pendiente: "Que alumbren de verdad el bancal y su alrededor (luz propia).",
+      invisible: "Los hongos de luz fría no alumbran: el brillo es solo el color.",
     },
   },
   // Fase 6b, agua viva (src/core/systems/agua.ts): se pesca a mano desde el principio con "Rastro y lanza"; el arpón

@@ -933,3 +933,12 @@ details.pieza summary { color: #f4ecd8; }
 .pb-lugar { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 52px; padding: 8px 12px; margin: 6px 0; text-align: left; border-radius: 10px; }
 .pb-lugar small { font-size: 12px; opacity: .85; }
 .pb-causa { font-size: 13px; }
+
+/* REV6C-08: menos cosas encima del mapa en 384 px. Los avisos salen abajo, sobre la barra (y sobre la tira si está),
+   no encima de Encargos; con la tira del momento, Encargos se pliega y el registro queda en 2 renglones sobre ella. */
+#toast { top: auto; bottom: calc(var(--sab) + var(--tools-h) + 12px + var(--tira-h, 0px)); }
+body.tira-on #goals-list { display: none; }
+body.tira-on #goals-caret { transform: rotate(-90deg); }
+body.tira-on #log { bottom: calc(var(--sab) + var(--tools-h) + 16px + var(--tira-h, 0px)); }
+body.tira-on #log div:nth-child(n+3) { display: none; }
+body.tira-on #log { max-height: calc(2 * 1.35em); overflow: hidden; }

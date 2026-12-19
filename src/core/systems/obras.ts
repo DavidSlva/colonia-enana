@@ -181,6 +181,8 @@ const HITO_HECHA = 4;
 const HITO_NICHO = 8;
 /** Ya salió la primera carta de propuesta (la que lleva al pie el ajuste "¿Cuánto hacen solos?"). */
 const HITO_CARTA = 16;
+/** VIS6-10: ya se armó un rincón de tallado alguna vez (el siguiente "vuelve a armar" en la crónica). */
+const HITO_TALLADO = 32;
 /** Artesanía (índice en VALUES): rechazar el rincón de tallado pesa solo a quien la valora. */
 const V_ARTESANIA = VALUES.findIndex((v) => v.id === "artesania");
 
@@ -2676,7 +2678,10 @@ export class Obras {
       this.version++;
       if (o.dueno >= 0) {
         sim.say(PROPUESTA_TALLADO.hecho(firstName(sim, o.dueno)));
-        sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, a: o.dueno, ...(o.autor >= 0 && o.autor !== o.dueno ? { b: o.autor } : {}), x: PROPUESTA_TALLADO.cronica(sim.names[o.dueno] ?? "alguien") });
+        const otra = (this.hitos & HITO_TALLADO) !== 0;
+        this.hitos |= HITO_TALLADO;
+        const nm = sim.names[o.dueno] ?? "alguien";
+        sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, a: o.dueno, ...(o.autor >= 0 && o.autor !== o.dueno ? { b: o.autor } : {}), s: "obra:tallado", x: otra ? PROPUESTA_TALLADO.cronicaOtra(nm) : PROPUESTA_TALLADO.cronica(nm) });
       }
       if (o.autor >= 0) sim.people?.addThought(o.autor, "termino_trabajo");
       return;
@@ -3496,6 +3501,16 @@ export class Obras {
     return this.prohibidas.has(pos) ? ZONA_PROHIBIDA : null;
   }
 
+  /**
+   * REV6C-11: lugares de dormir hechos (jergones, también los del corro, y nichos). Lo que dice "Lugar para" en el
+   * almacén: camas de verdad, no el espacio cavado (ese es el cupo de familias de people/life.ts).
+   */
+  lugaresDormir(): number {
+    let n = 0;
+    for (const o of this.obras) if (o.estado === ObraEstado.Hecha && (o.tipo === ObraTipo.Jergon || o.tipo === ObraTipo.Nicho)) n++;
+    return n;
+  }
+
   /** Obras solas en marcha (fantasma o en obra), para el contador de la barra. */
   enMarcha(): number {
     let n = (this.tall && this.tall.estado !== ObraEstado.Hecha && !this.tall.pide ? 1 : 0) + (this.hog && !this.hog.pide ? 1 : 0);
@@ -3541,7 +3556,9 @@ export class Obras {
     } else if (o.motivo === Motivo.Llegada) causa = LLEGADA.causa(o.noches);
     else causa = TEXTOS.causaSuelo(quien, o.noches, sim.map.zOf(o.pos) > 0);
     let cuando: string;
-    if (o.estado === ObraEstado.Fantasma) cuando = o.inicio - sim.tick > TICKS_PER_DAY / 2 ? "Empiezan mañana." : "Empiezan en un rato.";
+    // REV6C-09: lo que espera tu sí no promete un día (la tarjeta ya dice "no lo empiezan sin tu sí").
+    if (o.estado === ObraEstado.Fantasma && o.pide) cuando = PIDEN.cuando;
+    else if (o.estado === ObraEstado.Fantasma) cuando = o.inicio - sim.tick > TICKS_PER_DAY / 2 ? "Empiezan mañana." : "Empiezan en un rato.";
     else if (o.estado === ObraEstado.EnObra) cuando = o.tipo === ObraTipo.Nicho ? "Lo están cavando." : "Lo están tendiendo.";
     else {
       const d = dateOf(o.dia);

@@ -411,6 +411,8 @@ export interface GrowthInfo {
   alive: number;
   /** Cupo de familias por lugar excavado. */
   housing: number;
+  /** REV6C-11: lugares de dormir hechos (jergones, corro y nichos), lo que dice "Lugar para". Sin obras: ausente. */
+  camas?: number;
   /** Factores 0..100 de comida y lugar para los embarazos. */
   food: number;
   space: number;

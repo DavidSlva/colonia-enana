@@ -586,7 +586,7 @@ export class SaberModule implements SaberApi {
   }
 
   /** Riesgo 0..2 según portadores, aprendices y edad del mayor. */
-  private riskOf(d: number, oldest: number, c: number, l: number): 0 | 1 | 2 {
+  private riskOf(_d: number, oldest: number, c: number, l: number): 0 | 1 | 2 {
     if (c <= 1) return 2;
     if (c === 2 && oldest >= ELDER_AGE) return 2;
     if (c === 2 && l === 0) return 1;

@@ -242,7 +242,7 @@ export class WorldMap {
     }
     // Sugerencias numeradas (círculo con número: se ve por forma y por cifra).
     const rad = Math.round(11 * d);
-    st.suggestions.forEach((g, i) => {
+    st.suggestions.forEach((g) => {
       placed.push({ x0: cx(g.x) - rad, y0: cy(g.y) - rad, x1: cx(g.x) + rad, y1: cy(g.y) + rad });
     });
     // Nombres de las regiones más grandes (sin pisarse ni tapar íconos): texto de 12 px con contorno oscuro.

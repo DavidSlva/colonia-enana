@@ -51,7 +51,7 @@ Cada gancho está descrito en las dos secciones que une. Si falta en una, es un 
 
 | Gancho | Qué pasa de un lado al otro | Dónde está | Estado |
 | --- | --- | --- | --- |
-| Agua → huertos | La condición "agua" de cada bancal sale de la cuenca, la acequia o el pozo (`aguaOf(sim).fuenteAgua`, `aguaDisponible`); el limo da +50 % al cosechar; cada cuenca se gasta por las casillas sembradas | "Agua" (Ganchos) y "Huertos vivos" (Ganchos) | Hecho |
+| Agua → huertos | La condición "agua" de cada bancal sale de la cuenca, la acequia o el pozo (`aguaOf(sim).fuenteAgua`; `aguaDisponible` se quitó en CIE6-14); el limo da +50 % al cosechar; cada cuenca se gasta por las casillas sembradas | "Agua" (Ganchos) y "Huertos vivos" (Ganchos) | Hecho |
 | Agua → construcción | Nada se cava hacia el agua sin confirmar (13b); pozo y acequia; dormitorios lejos de las cuencas; chimenea sola por humo | "Agua" y "Construcción" (regla 2, regla 3) | Hecho, salvo la chimenea (6b-3) |
 | Agua y huertos → sociedad | De quién es el pozo o la nasa, turnos de riego, ronda del agua; huerto común o parcelas (crisis de la era) | "Agua" (En qué fase entra), "Huertos vivos" (Ganchos) y "Sociedad" (Ganchos) | Fase 7 |
 | Huertos ↔ comercio | La reserva mínima pide el invierno y la semilla; la semilla comprada puede traer peste; el comercio no saca la comida de la banda de ECON-01 | "Huertos vivos" (Ganchos) y "Comercio" (reglas 6 y 7) | 7c tramo 1 y 6f tramo 2 |
