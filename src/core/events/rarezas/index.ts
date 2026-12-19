@@ -474,8 +474,9 @@ export class Rarezas {
       anio = `${d.anio.es} (${w(d.anio.sig[0])} ${w(d.anio.sig[1])})`;
       vars.anio = anio;
     }
-    // DREV-01: el testigo, una pieza más del suceso (quién de los suyos lo vio). Solo si el detonante no tiene segundo rol.
-    const tg = actors[0] >= 0 && actors[1] < 0 ? this.testigo(actors[0], actors) : null;
+    // DREV-01: el testigo, una pieza más del suceso (quién de los suyos lo vio, fuera de los que ya están en él). Desde el
+    // 19-12-2026 también en los sucesos de dos o tres personas: el sueño de dos o el cuento del viejo también se ven.
+    const tg = actors[0] >= 0 ? this.testigo(actors[0], actors) : null;
     this.anotar({ tick: now, det: d.id, des: o.id, senal: false, danio: !!o.danio, actores: actors.slice(), respuesta: resp, lugar, pm, clausulas: why, linea, testigo: tg?.pieza ?? "" });
     const run = { actors, vars, rng: this.rng };
     if (o.efectos && !o.opciones) this.efectos(o.efectos, run, lugar, d);

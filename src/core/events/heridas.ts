@@ -30,8 +30,12 @@ import { vistaGanchos } from "../systems/vista-ganchos";
 const CAUSAS = new Map([...EVENTOS_ERA1, ...EVENTOS_ASENTAMIENTO].map((t) => [t.id, t.causa]));
 
 export const WOUND = {
-  /** % de heridas graves que se complican (fiebre). */
-  empeoraPct: 4,
+  /**
+   * % de heridas graves que se complican (fiebre). 6 y el piso de 20 (antes 4 y 10) desde el 19-12-2026: con la hoguera
+   * y el curandero que toda colonia tiene a los pocos años, la fiebre mataba menos de una vez por siglo y semilla, y en
+   * la batería lenta un siglo entero de tres colonias terminó sin una sola muerte que no fuera de vejez.
+   */
+  empeoraPct: 6,
   /** % extra para un anciano. */
   empeoraAnciano: 20,
   /** Días entre la herida y la fiebre (el aviso). */
@@ -43,7 +47,7 @@ export const WOUND = {
   menosHoguera: 15,
   menosCurandero: 20,
   masAnciano: 15,
-  muerteMin: 10,
+  muerteMin: 20,
   /** Nivel de medicina desde el que alguien sabe cuidar una herida. */
   curanderoNivel: 3,
 } as const;
