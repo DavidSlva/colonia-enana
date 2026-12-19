@@ -121,10 +121,10 @@ export const ASPECTO_TEXTO: Readonly<Record<Aspecto, readonly [string, string, s
 export const VIENTO_ICONO = "🌬";
 export const VIENTO_NOMBRE: readonly string[] = ["calma", "brisa", "ventoso", "vendaval"];
 export const VIENTO_TEXTO: readonly string[] = [
-  "Aire quieto: el humo de abajo sale despacio; harán falta más chimeneas",
-  "Brisa: las chimeneas tiran bien",
-  "Ventoso: las chimeneas tiran fuerte",
-  "Vendaval: el humo sale enseguida, y el frío entra",
+  "el humo de abajo sale despacio; harán falta más chimeneas",
+  "las chimeneas tiran bien",
+  "las chimeneas tiran fuerte",
+  "el humo sale enseguida, y el frío entra",
 ];
 
 /** La comida guardada se echa a perder rápido (calor y humedad: se suma a Riesgos) o se conserva (helada: Ventajas). */
