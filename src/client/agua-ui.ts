@@ -4,7 +4,7 @@
  * casilla, con sus botones. Sin estado: dibuja y arma HTML con lo que manda el worker (Snapshot.aguaObj, TileMsg.agua;
  * el núcleo en src/core/systems/agua-obras.ts).
  *
- * Los botones llevan data-act="agua" y data-do = nasa | pozo | picar | tapar | quitar_acequia | canal, con data-on
+ * Los botones llevan data-act="agua" y data-do = nasa | pozo | picar | tapar | canal (la acequia se quita con el 🗑 Demoler de la tarjeta), con data-on
  * ("1" poner, "0" quitar). main.ts los conecta.
  */
 import type { AguaTileInfo } from "../core/systems/agua-obras";
@@ -43,7 +43,7 @@ export function aguaTileHtml(a: AguaTileInfo): string {
     else if (p.can) h += `<p class="hint">🪣 Aquí hay agua a ${lv}: pozo de ~${p.days} ${p.days === 1 ? "día" : "días"} de trabajo. Se bebe de él y riega los huertos pegados.</p><div class="card-opts">${btn("pozo", "🪣 Cavar un pozo")}</div>`;
     else h += `<p class="hint">🪣 Hay agua a ${lv}. ${esc(p.why)}</p>`;
   }
-  if (a.acequia) h += `<p class="${a.acequia.state === "seca" ? "card-text warn" : "hint"}">〰 ${esc(a.acequia.text)}</p><div class="card-opts">${btn("quitar_acequia", "Quitar la acequia", false)}</div>`;
+  if (a.acequia) h += `<p class="${a.acequia.state === "seca" ? "card-text warn" : "hint"}">〰 ${esc(a.acequia.text)}</p>`; // quitarla: el 🗑 Demoler de la tarjeta (place-ui.ts), uno solo
   if (a.canalDesde) h += `<p class="hint">〰 Desde esta orilla se puede trazar una acequia.</p><div class="card-opts">${btn("canal", "〰 Trazar acequia")}</div>`;
   if (a.vega) h += `<p class="hint">🌾 ${esc(a.vega)}</p>`;
   return h;

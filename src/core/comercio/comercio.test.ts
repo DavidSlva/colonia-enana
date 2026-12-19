@@ -4,7 +4,7 @@
  * mitad o menos, guardar a mitad es igual a no guardar y el costo cumple la meta.
  */
 import { describe, it, expect } from "vitest";
-import { elaboracionOf } from "../elaboracion";
+import { elaboracionOf, FL_AJENA, FL_PULIDA } from "../elaboracion";
 import { Sim } from "../sim";
 import { registerSystems } from "../systems";
 import { stateHash } from "../hash";
@@ -13,8 +13,10 @@ import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { generateWorld, suggestSites, siteAt, worldOf, type Visitor } from "../world";
 import { stoneAgeOf } from "../systems/stoneage";
 import { Tile } from "../map";
-import { comercioOf, COMERCIO_BLOB, SOCIAL, type Comercio, type Propuesta } from ".";
-import { aplicar, pideDe, meta } from "./valor";
+import { comercioOf, COMERCIO_BLOB, SOCIAL, mismaPieza, type Comercio, type Propuesta } from ".";
+import { aplicar, pideDe, meta, bienDe } from "./valor";
+import { GRADOS } from "../../content/formas";
+import { NUM_SKILLS } from "../people/people";
 import {
   Cat,
   CATS,
@@ -27,14 +29,27 @@ import {
   GUSTO_MIN,
   COMIDA_AÑO_DIAS,
   RESERVA_COMIDA_DIAS,
+  MUDO_TRATOS,
+  TRABAJO,
+  materialValor,
+  DESGASTE_VALOR,
+  APRECIAN,
+  TABUES,
+  type Clausula,
 } from "../../content/comercio";
 
-function game(seed = 31, w = 48) {
+/**
+ * Una partida con el comercio. Salvo `mudo`, la colonia ya entiende la lengua de todos los clanes (el depósito mudo se
+ * prueba aparte, en "tramo 1"): así las pruebas del tramo 0 siguen mirando el trato con palabras.
+ */
+function game(seed = 31, w = 48, mudo = false) {
   const world = generateWorld(seed);
   const s = suggestSites(world)[0];
   const sim = new Sim({ w, h: w, d: 4, seed, colonists: 7, site: siteAt(world, s.x, s.y) });
   registerSystems(sim);
-  return { sim, mod: worldOf(sim)!, co: comercioOf(sim)! };
+  const co = comercioOf(sim)!;
+  if (!mudo) co.mudos.fill(MUDO_TRATOS);
+  return { sim, mod: worldOf(sim)!, co };
 }
 
 /** Clanes vivos de más cerca a más lejos. */
@@ -64,14 +79,78 @@ function almacen(sim: Sim, co: Comercio, sobra: Partial<Record<Cat, number>>): v
       else if (e.cat === Cat.Cuero) sa.hide = n;
       else if (e.cat === Cat.Hueso) sa.bone = n;
       else if (e.cat === Cat.Combustible) sa.fuel = n;
-      else {
-        // Fase 6g: las herramientas son piezas en la repisa (src/core/elaboracion).
+      else if (e.cat === Cat.Vasija) {
+        // Tramo 1: las vasijas son pilas por grado; lo que sobra va como vasijas comunes.
         const el = elaboracionOf(sim)!;
-        while (el.herramientasGuardadas() < n) el.ponerHerramientas(1);
-        if (el.herramientasGuardadas() > n) el.sacarHerramientas(el.herramientasGuardadas() - n);
+        const r = el.vasijasPide(true) + (sobra[e.cat] ?? 0);
+        el.vasijas.fill(0);
+        el.vasijas[1] = r;
+      } else {
+        // Fase 6g: las herramientas son piezas en la repisa (src/core/elaboracion); tramo 1: se dan de a pieza, las
+        // que pasan la reserva de su forma. Se ponen o se sacan hasta que lo apartado sea lo pedido.
+        const el = elaboracionOf(sim)!;
+        const quiere = sobra[e.cat] ?? 0;
+        const libres = () => co.apartado(co.fuente.existencias().find((q) => q.cat === Cat.Herramienta)!);
+        for (let g = 0; g < 200 && libres() < quiere; g++) el.ponerHerramientas(1);
+        for (let g = 0; g < 200 && libres() > quiere; g++) {
+          const pd = co.fuente.piezas!(Cat.Herramienta)!;
+          const i = pd.pz.findIndex((_, j) => pd.max[pd.grupo[j]] > 0);
+          if (i < 0 || !co.fuente.sacarPieza!(pd.pz[i])) break;
+        }
       }
     }
   }
+}
+
+/**
+ * Las cláusulas que tiene que tener una línea de lo que damos, calculadas aquí desde el estado (sin las funciones de
+ * valor.ts): la pieza de verdad en la repisa (o la pila de vasijas), la crónica del autor, la lengua y la cultura del
+ * clan, su tierra y lo que ya se le dio.
+ */
+function clausulasDamos(sim: Sim, co: Comercio, c: number, l: Propuesta["damos"][number], bioma: number, m: number): Clausula[] {
+  const clan = co.world.world.clans[c];
+  const out: Clausula[] = [];
+  const z = l.pz;
+  if (z) {
+    const el = elaboracionOf(sim)!;
+    if (z.cat === Cat.Vasija) {
+      expect(el.vasijas[z.g]).toBeGreaterThan(0);
+      const lote = el.lotes[z.g];
+      if (lote.length) {
+        expect(z.a).toBe(lote[lote.length - 3]);
+        expect(z.m).toBe(lote[lote.length - 1]);
+      }
+    } else {
+      // La pieza está en la repisa con esa firma y dice su desgaste, su autor y si es pulida o de afuera.
+      let k = -1;
+      for (let q = 0; q < el.n; q++) if (!(el.flags[q] & 128) && el.holder[q] < 0 && mismaPieza(el, q, z)) k = q;
+      expect(k).toBeGreaterThanOrEqual(0);
+      expect(el.tramo(k)).toBe(z.w);
+      expect(el.autor[k]).toBe(z.a);
+      expect(z.p).toBe(el.flags[k] & FL_PULIDA ? 1 : 0);
+      expect(z.aj).toBe(el.flags[k] & FL_AJENA ? 1 : 0);
+    }
+    out.push({ k: "base", p: TRABAJO[z.f] });
+    if (materialValor(z.m) !== 100) out.push({ k: "material", p: materialValor(z.m), n: z.m });
+    if (GRADOS[z.g].valor !== 100) out.push({ k: "grado", p: GRADOS[z.g].valor, n: z.g });
+    if (DESGASTE_VALOR[z.w] !== 100) out.push({ k: "desgaste", p: DESGASTE_VALOR[z.w], n: z.w });
+    const fama = !z.aj && z.a >= 0 ? sim.cronica!.count({ person: z.a, minImportance: 2 }) : 0;
+    if (fama > 0) out.push({ k: "autor", p: 100 + Math.min(50, 5 * fama), n: fama });
+    if (!z.aj && clan.lang !== 0) out.push({ k: "lejos", p: 120 });
+    if (!z.aj && clan.values[0] >= 15) out.push({ k: "tradicion", p: 100 - (clan.values[0] >> 1), n: clan.values[0] });
+  } else out.push({ k: "base", p: l.n * CATS[l.cat].valor });
+  const b = bienDe(l.cat, z);
+  const ap = co.cultura(c).aprecian.find((i) => APRECIAN[i].toca(b));
+  if (ap !== undefined) out.push({ k: "aprecian", p: 130, n: ap });
+  const falta = LE_FALTA[bioma].find((e) => e[0] === l.cat);
+  if (falta) out.push({ k: "escasez", p: falta[1] });
+  else if (TIENE[bioma].includes(l.cat)) out.push({ k: "sobra", p: SOBRA_PAGAN });
+  const gid = l.cat === Cat.Herramienta || l.cat === Cat.Vasija ? 7 : l.cat === Cat.Mena ? 6 : l.cat === Cat.Cuero || l.cat === Cat.Hueso ? 8 : -1;
+  const gv = gid >= 0 ? clan.values[gid] : 0;
+  if (!(gid < 0 || Math.abs(gv) < GUSTO_MIN || (gid === 8 && gv < 0))) out.push({ k: "gusto", p: gid === 8 ? 100 - gv : 100 + gv, n: gid });
+  const h = co.hz[c * NUM_CATS + l.cat];
+  if (h + m > 0) out.push({ k: "hartazgo", p: Math.max(25, 100 - 15 * (h + m)), n: h, m });
+  return out;
 }
 
 /**
@@ -79,6 +158,23 @@ function almacen(sim: Sim, co: Comercio, sobra: Partial<Record<Cat, number>>): v
  * lotes que ya se le dieron, los días de camino, la voz y la cuenta), cada texto dice ese número, los totales cierran,
  * lo que se da sale de lo apartado (nunca de la reserva ni de la lista Nunca) y la línea de lo que cambia es cierta.
  */
+let piezasVistas = 0;
+
+/** Piezas propias variadas en la repisa (material, grado, autor, pulida, desgaste), según `r`. */
+function piezasVarias(sim: Sim, r: number): void {
+  const el = elaboracionOf(sim)!;
+  const autor = sim.agents.nameId[r % sim.agents.count];
+  const mats = [0, 1, 2, 11, 16];
+  for (let j = 0; j < 3; j++) {
+    const f = [0, 1, 2, 3, 5][(r + j) % 5];
+    const k = el.ponerAjena(f, f === 5 ? 16 : mats[(r + j * 3) % mats.length], (r + j) % 5);
+    el.flags[k] &= ~FL_AJENA;
+    if ((r + j) % 4 === 0) el.flags[k] |= FL_PULIDA;
+    el.autor[k] = (r + j) % 3 ? autor : -1;
+    el.dur[k] = Math.max(1, Math.floor((el.max[k] * [100, 60, 30][(r + j) % 3]) / 100));
+  }
+}
+
 function verificar(sim: Sim, co: Comercio, card: number): number {
   const tr = co.tratos.find((t) => t.card === card)!;
   const w = co.world;
@@ -97,38 +193,37 @@ function verificar(sim: Sim, co: Comercio, card: number): number {
     expect(p.damos.length).toBeLessThanOrEqual(4);
     expect(p.recibimos.length).toBeLessThanOrEqual(4);
     // Lo que piden: misma cuenta desde la confianza, la cuenta de favores y la voz.
-    expect(p.pide).toEqual(pideDe(w.relation[tr.c], co.fav[tr.c], tr.nivel, p.t === 2));
+    if (tr.mu) expect(p.pide).toEqual([{ k: "mudo", p: 110 }]);
+    else expect(p.pide).toEqual(pideDe(w.relation[tr.c], co.fav[tr.c], tr.nivel, p.t === 2, co.agravioPide(tr.c)));
     expect(p.D).toBe(p.damos.reduce((s, l) => s + l.v, 0));
     expect(p.R).toBe(p.recibimos.reduce((s, l) => s + l.v, 0));
     expect(p.D * 100).toBeGreaterThanOrEqual(p.R * meta(p.pide));
     const antes = new Map<Cat, number>();
     for (const l of p.damos) {
       lineas++;
+      if (l.pz) piezasVistas++;
       expect(aplicar(l.cl)).toBe(l.v);
-      expect(l.cl[0]).toEqual({ k: "base", p: l.n * CATS[l.cat].valor });
-      const falta = LE_FALTA[bioma].find((e) => e[0] === l.cat);
-      const esc = l.cl.find((c) => c.k === "escasez" || c.k === "sobra");
-      if (falta) expect(esc).toEqual({ k: "escasez", p: falta[1] });
-      else if (TIENE[bioma].includes(l.cat)) expect(esc).toEqual({ k: "sobra", p: SOBRA_PAGAN });
-      else expect(esc).toBeUndefined();
-      const g = l.cl.find((c) => c.k === "gusto");
-      const gid = l.cat === Cat.Herramienta ? 7 : l.cat === Cat.Mena ? 6 : l.cat === Cat.Cuero || l.cat === Cat.Hueso ? 8 : -1;
-      const gv = gid >= 0 ? clan.values[gid] : 0;
-      if (gid < 0 || Math.abs(gv) < GUSTO_MIN || (gid === 8 && gv < 0)) expect(g).toBeUndefined();
-      else expect(g).toEqual({ k: "gusto", p: gid === 8 ? 100 - gv : 100 + gv, n: gid });
-      const h = co.hz[tr.c * NUM_CATS + l.cat];
-      const m = antes.get(l.cat) ?? 0;
-      const hz = l.cl.find((c) => c.k === "hartazgo");
-      if (h + m === 0) expect(hz).toBeUndefined();
-      else expect(hz).toEqual({ k: "hartazgo", p: Math.max(25, 100 - 15 * (h + m)), n: h, m });
-      antes.set(l.cat, m + 1);
-      expect(l.n).toBe(CATS[l.cat].lote);
+      // Cada cláusula se vuelve a calcular desde el estado y la lista entera tiene que ser esa, en ese orden.
+      const esperadas = clausulasDamos(sim, co, tr.c, l, bioma, antes.get(l.cat) ?? 0);
+      expect(l.cl).toEqual(esperadas);
+      // Un tabú que ya sabemos nunca entra.
+      expect(co.tabuConocido(tr.c, l.cat, l.pz)).toBe(false);
+      antes.set(l.cat, (antes.get(l.cat) ?? 0) + 1);
+      expect(l.n).toBe(l.pz ? 1 : CATS[l.cat].lote);
     }
     for (const l of p.recibimos) {
       lineas++;
       expect(aplicar(l.cl)).toBe(l.v);
       expect(TIENE[bioma]).toContain(l.cat);
-      expect(l.cl).toEqual([{ k: "base", p: l.n * CATS[l.cat].valor }, { k: "sobra", p: SOBRA_TRAEN }, ...(dias > 0 ? [{ k: "distancia", p: 100 + DISTANCIA_POR_DIA * dias, n: dias }] : [])]);
+      const lo: Clausula[] = [];
+      if (l.pz) {
+        expect(l.pz.aj).toBe(1);
+        expect(l.pz).toEqual(co.piezaDeAfuera(tr.c, l.cat));
+        lo.push({ k: "base", p: l.n * TRABAJO[l.pz.f] });
+        if (materialValor(l.pz.m) !== 100) lo.push({ k: "material", p: materialValor(l.pz.m), n: l.pz.m });
+        if (GRADOS[l.pz.g].valor !== 100) lo.push({ k: "grado", p: GRADOS[l.pz.g].valor, n: l.pz.g });
+      } else lo.push({ k: "base", p: l.n * CATS[l.cat].valor });
+      expect(l.cl).toEqual([...lo, { k: "sobra", p: SOBRA_TRAEN }, ...(dias > 0 ? [{ k: "distancia", p: 100 + DISTANCIA_POR_DIA * dias, n: dias }] : [])]);
       expect(p.damos.some((d) => d.cat === l.cat)).toBe(false);
     }
     // Lo que se da sale de lo apartado: la reserva no baja y lo que está en Nunca no entra.
@@ -151,11 +246,13 @@ function verificar(sim: Sim, co: Comercio, card: number): number {
       for (let j = 1; j < l.cl.length; j++) {
         const c = l.cl[j];
         const t = lv.porque[j];
-        if (c.k === "escasez" || c.k === "sobra") expect(t).toContain(`×${(c.p / 100).toLocaleString("es", { maximumFractionDigits: 2 })}`);
+        if (c.k === "escasez" || c.k === "sobra" || c.k === "material" || c.k === "grado") expect(t).toContain(`×${(c.p / 100).toLocaleString("es", { maximumFractionDigits: 2 })}`);
         else expect(t).toContain(`${c.p >= 100 ? "+" : "−"}${Math.abs(100 - c.p)} %`);
         if (c.k === "hartazgo" && c.n) expect(t).toContain(`Ya les dimos ${c.n} lote`);
         if (c.k === "hartazgo" && c.m) expect(t).toContain(`${c.m} lote${c.m === 1 ? "" : "s"}`);
         if (c.k === "distancia") expect(t).toContain(`${c.n} día`);
+        if (c.k === "autor") expect(t).toContain(`${c.n} hecho`);
+        if (c.k === "aprecian") expect(t).toContain(APRECIAN[c.n!].frase);
       }
       expect(lv.porque[lv.porque.length - 1]).toBe(`= ${l.v}`);
     }
@@ -247,7 +344,12 @@ describe("la carta de trato", () => {
           [Cat.Cuero]: (r % 4) * 2,
           [Cat.Hueso]: (r % 3) * 4,
           [Cat.Comida]: (r % 2) * 40 - (k === 3 ? 60 : 0),
+          [Cat.Vasija]: r % 3,
         });
+        // Tramo 1: piezas propias de varios materiales, grados, autores y desgastes, y vasijas de sobra.
+        piezasVarias(sim, r);
+        if (k === 4) co.agraviar(ids[k % ids.length], "poco");
+        if (k === 7) co.mudos[ids[k % ids.length]] = 0;
         if (k === 5) sim.apply({ type: "trato", act: "nunca", cat: Cat.Piedra, on: true });
         if (k === 6) sim.apply({ type: "trato", act: "nunca", cat: Cat.Piedra, on: false });
         // La voz cambia de nivel entre visitas (cada trato le enseña).
@@ -260,6 +362,7 @@ describe("la carta de trato", () => {
       }
     }
     expect(lineas).toBeGreaterThan(200);
+    expect(piezasVistas).toBeGreaterThan(20);
   }, 60_000);
 
   it("lo que está en Nunca no entra en ninguna propuesta, ni en una carta ya abierta", () => {
@@ -452,5 +555,336 @@ describe("guardar, cargar y costo", () => {
     const porTick = (performance.now() - t0) / (DIAS * TICKS_PER_DAY);
     console.log(`comercio: ${(porTick * 1000).toFixed(3)} µs por tick de media; bloque ${co.serialize().byteLength} bytes`);
     expect(porTick).toBeLessThan(0.01);
+  });
+});
+
+// ------------------------------------------------------------------ tramo 1 (con la 6g)
+
+/** Hace que la voz del trato tenga como mucho (o al menos) ese nivel de Trato social. */
+function nivelVoz(sim: Sim, co: Comercio, alto: boolean): void {
+  const pp = sim.people!;
+  const sk = (pp as unknown as { skill: Uint8Array }).skill;
+  for (let i = 0; i < sim.agents.count; i++) {
+    const p = sim.agents.nameId[i];
+    if (alto) pp.addXp(p, SOCIAL, 200000);
+    else sk[p * NUM_SKILLS + SOCIAL] = Math.min(sk[p * NUM_SKILLS + SOCIAL], 2);
+  }
+  if (!alto) expect(co.voz()!.nivel).toBeLessThan(5);
+  else expect(co.voz()!.nivel).toBeGreaterThanOrEqual(5);
+}
+
+/** Un clan cercano sin piezas de afuera en juego: se le pone el tabú del hueso (y nada más) y se lo deja sin saber. */
+function clanConTabuHueso(co: Comercio): number {
+  const c = clanes(co)[0];
+  co.cul[c * 4 + 2] = 0; // TABUES[0]: el hueso es de los muertos
+  co.cul[c * 4 + 3] = -1;
+  co.tab[c] = 0;
+  return c;
+}
+
+describe("tramo 1: las piezas entran al trato", () => {
+  it("una pieza propia se da con su valor por partes y sale de la repisa (y solo esa)", () => {
+    const { sim, co } = game(31);
+    almacen(sim, co, { [Cat.Herramienta]: 1, [Cat.Piedra]: 30 });
+    const el = elaboracionOf(sim)!;
+    // Un pico de obsidiana fino, pulido, de alguien de la colonia (los picos ya pasan su reserva: se puede dar).
+    const k = el.ponerAjena(0, 1, 3);
+    el.flags[k] = (el.flags[k] & ~FL_AJENA) | FL_PULIDA;
+    el.autor[k] = sim.agents.nameId[0];
+    const t0 = el.tick[k];
+    const c = clanes(co)[0];
+    // Pidiendo mucho, la voz pone primero lo que más vale: el pico de obsidiana.
+    const { damos } = co.damosPara(c, 100000, co.fuente.existencias(), () => false);
+    const l = damos.find((q) => q.pz?.m === 1)!;
+    expect(l).toBeTruthy();
+    expect(l.cl.map((q) => q.k).slice(0, 3)).toEqual(["base", "material", "grado"]);
+    expect(l.cl.find((q) => q.k === "material")!.p).toBe(200);
+    expect(l.cl.find((q) => q.k === "grado")!.p).toBe(250);
+    expect(l.v).toBe(aplicar(l.cl));
+    // La carta: se pone esa pieza sola en lo que damos y se acepta.
+    const v = visita(sim, co, c);
+    const tr = co.tratos.find((t) => t.card === v.card)!;
+    const p0 = tr.props[tr.k]!;
+    tr.props[tr.k] = { ...p0, damos: [l], D: l.v };
+    const vista = co.vista(v.card)!;
+    expect(vista.damos[0].texto).toContain("obsidiana");
+    expect(vista.damos[0].texto).toContain(`de ${sim.names[el.autor[k]].split(" ")[0]}`);
+    expect(vista.damos[0].porque.join(" ")).toContain("la piedra que mejor corta");
+    const antes = el.herramientasGuardadas();
+    const recib = p0.recibimos.filter((q) => q.cat === Cat.Herramienta).reduce((s, q) => s + q.n, 0);
+    sim.apply({ type: "choose", card: v.card, option: 1 });
+    let sigue = false;
+    for (let q = 0; q < el.n; q++) if (!(el.flags[q] & 128) && el.tick[q] === t0 && el.mat[q] === 1 && el.grado[q] === 3) sigue = true;
+    expect(sigue).toBe(false);
+    expect(el.herramientasGuardadas()).toBe(antes - 1 + recib);
+  });
+
+  it("lo que traen de afuera es una pieza ajena con su origen en la tarjeta de la pieza", () => {
+    const { sim, co } = game(31);
+    almacen(sim, co, { [Cat.Piedra]: 200, [Cat.Combustible]: 60 });
+    const c = clanes(co)[0];
+    // Su tierra es de montaña: traen herramientas (de cuarcita, de su mano).
+    (co as unknown as { bioma: (c: number) => number }).bioma = () => 5;
+    const el = elaboracionOf(sim)!;
+    el.vaciar(); // nos faltan herramientas: es lo primero que piden traer
+    const v = visita(sim, co, c);
+    const tr = co.tratos.find((t) => t.card === v.card)!;
+    const k0 = tr.props.findIndex((q) => q?.recibimos.some((l) => l.cat === Cat.Herramienta));
+    expect(k0).toBeGreaterThanOrEqual(0);
+    tr.k = k0;
+    const l = tr.props[k0]!.recibimos.find((q) => q.cat === Cat.Herramienta)!;
+    expect(l.pz!.m).toBe(2); // cuarcita
+    sim.apply({ type: "choose", card: v.card, option: 1 });
+    let k = -1;
+    for (let q = 0; q < el.n; q++) if (!(el.flags[q] & 128) && el.flags[q] & FL_AJENA && el.mat[q] === 2) k = q;
+    expect(k).toBeGreaterThanOrEqual(0);
+    const pv = el.piezaVista(k)!;
+    expect(pv.hecho).toContain(`los ${co.world.world.clans[c].name}`);
+    // La primera vez que alguien la usa queda en la crónica.
+    el.holder[k] = 0;
+    el.mano[0] = k;
+    co.run();
+    expect(sim.cronica!.facts({ limit: 50 }).some((h) => JSON.stringify(h).includes("lo primero hecho afuera"))).toBe(true);
+  });
+});
+
+describe("tramo 1: gustos y tabúes", () => {
+  it("cada clan tiene dos cosas que aprecia y de 0 a 2 tabúes, fijos por la semilla y sin chocar", () => {
+    for (const seed of [31, 8, 5, 2026]) {
+      const a = game(seed).co;
+      const b = game(seed).co;
+      expect(Array.from(a.cul)).toEqual(Array.from(b.cul));
+      for (let c = 0; c < a.world.world.clans.length; c++) {
+        const cul = a.cultura(c);
+        expect(cul.aprecian.length).toBeLessThanOrEqual(2);
+        expect(cul.tabues.length).toBeLessThanOrEqual(2);
+        const ids = new Set(cul.tabues.map((t) => TABUES[t].id));
+        for (const i of cul.aprecian) expect(ids.has(APRECIAN[i].id)).toBe(false);
+      }
+    }
+  });
+
+  it("un clan con tabú rechaza lo que debe: se van ofendidos, nada se mueve, queda un agravio y desde ahí se sabe", () => {
+    const { sim, co, mod } = game(31);
+    nivelVoz(sim, co, false);
+    const c = clanConTabuHueso(co);
+    almacen(sim, co, { [Cat.Hueso]: 40 });
+    const v = visita(sim, co, c);
+    const tr = co.tratos.find((t) => t.card === v.card)!;
+    const k = tr.props.findIndex((p) => p?.damos.some((l) => l.cat === Cat.Hueso));
+    expect(k).toBeGreaterThanOrEqual(0);
+    tr.k = k;
+    const bone = stoneAgeOf(sim)!.bone;
+    const rel = mod.relation[c];
+    sim.apply({ type: "choose", card: v.card, option: 1 });
+    expect(stoneAgeOf(sim)!.bone).toBe(bone);
+    expect(co.tab[c] & 1).toBe(1);
+    expect(co.agr[c].map((a) => a.k)).toEqual(["tabu"]);
+    expect(mod.relation[c]).toBeLessThan(rel);
+    expect(v.l).toBeLessThanOrEqual(sim.tick + 1);
+    expect(sim.cards.some((q) => q.title.includes("ofendidos") && q.options.length === 0)).toBe(true);
+    expect(sim.log.join("\n")).toContain("el hueso es de los muertos");
+    // La próxima vez el hueso no entra en ninguna propuesta, y lo que piden sube por el agravio.
+    co.world.visitors = [];
+    const v2 = visita(sim, co, c);
+    const tr2 = co.tratos.find((t) => t.card === v2.card);
+    for (const p of tr2?.props ?? []) {
+      expect(p?.damos.some((l) => l.cat === Cat.Hueso) ?? false).toBe(false);
+      if (p) expect(p.pide.some((q) => q.k === "agravios")).toBe(true);
+    }
+    expect(co.fichaDe(c).tabues).toEqual([TABUES[0].frase]);
+    expect(co.fichaDe(c).agravios[0]).toContain("rompimos su tabú");
+  });
+
+  it("una voz hábil nota el tabú antes de romperlo (y un migrante de ese clan lo cuenta)", () => {
+    const { sim, co } = game(31);
+    nivelVoz(sim, co, true);
+    const c = clanConTabuHueso(co);
+    almacen(sim, co, { [Cat.Hueso]: 40, [Cat.Piedra]: 40 });
+    const v = visita(sim, co, c);
+    const tr = co.tratos.find((t) => t.card === v.card)!;
+    expect(co.tab[c] & 1).toBe(1);
+    expect(tr.av).toContain("el hueso es de los muertos");
+    expect(co.vista(v.card)!.aviso).toBe(tr.av);
+    for (const p of tr.props) expect(p?.damos.some((l) => l.cat === Cat.Hueso) ?? false).toBe(false);
+    // Con alguien del clan en la colonia, se sabe sin voz hábil.
+    const b = game(31);
+    nivelVoz(b.sim, b.co, false);
+    const c2 = clanConTabuHueso(b.co);
+    const p0 = b.sim.agents.nameId[1];
+    b.sim.names[p0] = `${b.sim.names[p0].split(" ")[0]} ${b.co.world.world.clans[c2].name}`;
+    almacen(b.sim, b.co, { [Cat.Hueso]: 40, [Cat.Piedra]: 40 });
+    const v2 = visita(b.sim, b.co, c2);
+    expect(b.co.tab[c2] & 1).toBe(1);
+    expect(b.co.tratos.find((t) => t.card === v2.card)!.av).toContain("que vino de los");
+  });
+});
+
+describe("tramo 1: agravios", () => {
+  it("suben lo que piden (fuera del tope), pesan un cuarto menos cada año y con mucho peso cierran el trato", () => {
+    const { sim, co } = game(31);
+    const c = clanes(co)[0];
+    co.agraviar(c, "tabu", "el hueso es de los muertos");
+    const ag = co.agravioPide(c)!;
+    expect(ag.p).toBe(15);
+    const pide = pideDe(0, 0, 0, false, ag);
+    expect(pide[pide.length - 1]).toEqual({ k: "agravios", p: 8, n: 1, x: "rompimos su tabú: el hueso es de los muertos", y: 1 });
+    expect(meta(pide)).toBe(118);
+    expect(meta(pideDe(-40, -30, 0, false, ag))).toBe(125 + 8);
+    // Cerrado: con 45 de peso no quieren tratar.
+    co.agraviar(c, "deuda");
+    co.agraviar(c, "tabu", "x");
+    almacen(sim, co, { [Cat.Piedra]: 60 });
+    const v = visita(sim, co, c);
+    const card = sim.cards.find((q) => q.id === v.card)!;
+    expect(card.options.length).toBe(0);
+    expect(card.text).toContain("no quieren tratar");
+    // Con los años se olvidan (un cuarto por año, bajo 3 se van).
+    for (let y = 0; y < 12; y++) {
+      sim.tick = (y + 1) * TICKS_PER_YEAR;
+      co.run();
+    }
+    expect(co.agr[c].length).toBe(0);
+  });
+});
+
+describe("tramo 1: el depósito mudo", () => {
+  it("con un clan de otra lengua el trato es en silencio: una sola propuesta, lo parejo y un poco más", () => {
+    const { sim, co, mod } = game(8, 48, true);
+    const c = clanes(co).find((q) => co.esMudo(q))!;
+    expect(c).toBeDefined();
+    mod.relation[c] = 0;
+    co.fav[c] = 0;
+    almacen(sim, co, { [Cat.Piedra]: 80, [Cat.Combustible]: 40 });
+    const v = visita(sim, co, c);
+    const card = sim.cards.find((q) => q.id === v.card)!;
+    expect(card.options).toEqual(["No dejar nada", "Dejar lo nuestro"]);
+    expect(co.reg[c]).toBe(0); // sin bienvenida: no hay a quién
+    const tr = co.tratos.find((t) => t.card === v.card)!;
+    expect(tr.props.filter((p) => p).length).toBe(1);
+    expect(tr.props[0]!.pide).toEqual([{ k: "mudo", p: 110 }]);
+    const vista = co.vista(v.card)!;
+    expect(vista.mudo).toBe(true);
+    expect(vista.opciones).toBe(1);
+    const p = tr.props[0]!;
+    sim.apply({ type: "choose", card: v.card, option: 1 });
+    // Lo que de verdad piden (110 sin voz que trate) se alcanza: se llevan lo nuestro.
+    expect(co.mudos[c]).toBe(1);
+    expect(mod.trades[c]).toBe(1);
+    expect(sim.log.join("\n")).toContain("se llevaron");
+    expect(p.D * 100).toBeGreaterThanOrEqual(p.R * 110);
+  });
+
+  it("si desconfían, lo que dejamos no alcanza: no se llevan nada y queda un agravio leve", () => {
+    const { sim, co, mod } = game(8, 48, true);
+    const c = clanes(co).find((q) => co.esMudo(q))!;
+    mod.relation[c] = -40; // desconfían: de verdad piden 120 %
+    co.fav[c] = 0;
+    almacen(sim, co, { [Cat.Piedra]: 80, [Cat.Combustible]: 40 });
+    const v = visita(sim, co, c);
+    const tr = co.tratos.find((t) => t.card === v.card)!;
+    const p = tr.props[0]!;
+    const real = meta(pideDe(mod.relation[c], co.fav[c], 0, false, null));
+    const stone = sim.stock.stone;
+    sim.apply({ type: "choose", card: v.card, option: 1 });
+    if (p.D * 100 < p.R * real) {
+      expect(sim.stock.stone).toBe(stone);
+      expect(co.agr[c].map((a) => a.k)).toEqual(["poco"]);
+      expect(co.mudos[c]).toBe(0);
+    } else expect(co.mudos[c]).toBe(1);
+  });
+
+  it("tras dos tratos mudos la voz ya entiende su lengua", () => {
+    const { sim, co, mod } = game(8, 48, true);
+    const c = clanes(co).find((q) => co.esMudo(q))!;
+    for (let k = 0; k < 2; k++) {
+      mod.relation[c] = 0;
+      co.fav[c] = 0;
+      almacen(sim, co, { [Cat.Piedra]: 80, [Cat.Combustible]: 40 });
+      const v = visita(sim, co, c);
+      sim.apply({ type: "choose", card: v.card, option: 1 });
+      co.world.visitors = [];
+    }
+    expect(co.esMudo(c)).toBe(false);
+    expect(sim.log.join("\n")).toContain("ya entiende algo de la lengua");
+  });
+});
+
+describe("tramo 1: lo que se debe", () => {
+  it("si les debemos mucho, al empezar la estación piden lo suyo; negarse deja un agravio, devolver salda", () => {
+    const { sim, co, mod } = game(31);
+    const [c1, c2] = clanes(co);
+    almacen(sim, co, { [Cat.Piedra]: 200, [Cat.Combustible]: 60 });
+    mod.relation[c1] = 0;
+    mod.relation[c2] = 0;
+    co.fav[c1] = -80;
+    co.fav[c2] = -80;
+    sim.tick = 2 * TICKS_PER_YEAR; // empieza una estación
+    co.run();
+    const q1 = co.pedidos.find((q) => q.c === c1)!;
+    const q2 = co.pedidos.find((q) => q.c === c2)!;
+    expect(q1 && q2).toBeTruthy();
+    expect(sim.cards.find((k) => k.id === q1.card)!.options).toEqual(["No devolver", "Devolver"]);
+    expect(sim.cards.find((k) => k.id === q1.card)!.auto).toBe(1);
+    sim.apply({ type: "choose", card: q1.card, option: 0 });
+    expect(co.agr[c1].map((a) => a.k)).toEqual(["deuda"]);
+    const stone = sim.stock.stone;
+    sim.apply({ type: "choose", card: q2.card, option: 1 });
+    expect(co.fav[c2]).toBe(-80 + q2.D);
+    expect(sim.stock.stone).toBe(stone - q2.damos.filter((l) => l.cat === Cat.Piedra).reduce((s, l) => s + l.n, 0));
+    expect(co.agr[c2].length).toBe(0);
+  });
+});
+
+describe("tramo 1: guardar y seguir", () => {
+  it("con agravios, tabúes sabidos, tratos mudos, lo ajeno y un pedido abierto, guardar y seguir es igual a no guardar", () => {
+    const { sim, co, mod } = game(21, 48, true);
+    for (let t = 0; t < 1500; t++) sim.step();
+    almacen(sim, co, { [Cat.Piedra]: 120, [Cat.Combustible]: 40, [Cat.Herramienta]: 2, [Cat.Vasija]: 2 });
+    piezasVarias(sim, 7);
+    const ids = clanes(co);
+    co.agraviar(ids[1], "poco");
+    co.tab[ids[2]] = 1;
+    co.mudos[ids[3]] = 1;
+    co.ajenas.push({ t: 5, f: 0, m: 2, c: ids[0], y: 1, u: 0 } as never);
+    mod.relation[ids[4]] = 0;
+    co.fav[ids[4]] = -90;
+    sim.tick = Math.ceil(sim.tick / (15 * TICKS_PER_DAY)) * 15 * TICKS_PER_DAY;
+    co.run();
+    expect(co.pedidos.length).toBeGreaterThan(0);
+    const v = visita(sim, co, ids[0]);
+    const buf = saveSim(sim);
+    const b = loadSim(buf);
+    registerSystems(b);
+    const c = loadSim(buf);
+    registerSystems(c);
+    const blob = (s: Sim) => Array.from(new Uint8Array(s.saveHooks.get(COMERCIO_BLOB)!()));
+    expect(blob(b)).toEqual(blob(sim));
+    expect(comercioOf(b)!.vista(v.card)).toEqual(co.vista(v.card));
+    for (const s of [b, c]) {
+      s.apply({ type: "choose", card: v.card, option: 1 });
+      for (const q of comercioOf(s)!.pedidos.slice()) s.apply({ type: "choose", card: q.card, option: 1 });
+    }
+    for (let t = 0; t < TICKS_PER_DAY * 12; t++) {
+      b.step();
+      c.step();
+    }
+    expect(stateHash(b)).toBe(stateHash(c));
+    expect(blob(b)).toEqual(blob(c));
+  }, 60_000);
+
+  it("un bloque del tramo 0 (formato 1, siete categorías) carga: el hartazgo pasa y lo nuevo empieza de cero", () => {
+    const { co } = game(21);
+    const n = co.fav.length;
+    co.hz[1 * NUM_CATS + Cat.Piedra] = 3;
+    const d = JSON.parse(new TextDecoder().decode(new Uint8Array(co.serialize())));
+    const viejo = { ...d, f: 1, hz: Array.from({ length: n * 7 }, (_, i) => (i === 1 * 7 + Cat.Piedra ? 3 : 0)), st: { ...d.st, dados: [0, 0, 0, 0, 0, 0, 0] } };
+    delete viejo.cul;
+    delete viejo.agr;
+    const b = game(21).co;
+    b.restore(new TextEncoder().encode(JSON.stringify(viejo)).buffer as ArrayBuffer);
+    expect(b.hz[1 * NUM_CATS + Cat.Piedra]).toBe(3);
+    expect(b.stats.dados.length).toBe(NUM_CATS);
+    expect(Array.from(b.cul)).toEqual(Array.from(co.cul));
   });
 });

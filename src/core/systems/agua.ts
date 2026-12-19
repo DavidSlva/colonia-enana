@@ -1570,7 +1570,6 @@ function installAguaObras(sim: Sim, st: SystemsState, aq: Agua): void {
     if (c.act === "nasa") ob.setNasa(i, c.on !== false);
     else if (c.act === "pozo") ob.setPozo(i, c.on !== false);
     else if (c.act === "picar") ob.confirmar(i);
-    else if (c.act === "quitar_acequia") ob.quitarAcequia(i);
     else if (c.act === "tapar") {
       const br = ob.brechas.find((b) => b.pos === i || b.flooded.includes(i));
       if (br) ob.tapar(br);

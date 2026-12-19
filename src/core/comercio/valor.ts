@@ -1,5 +1,5 @@
 /**
- * Fase 7c, tramo 0: el valor de lo que se da y se recibe y lo que piden por encima de parejo. Puro (sin estado de la
+ * Fase 7c, tramos 0 y 1: el valor de lo que se da y se recibe y lo que piden por encima de parejo. Puro (sin estado de la
  * partida): lo usan el módulo, la vista y las pruebas, que vuelven a calcular cada cláusula desde el estado.
  *
  * Valor = lo que la cosa es (unidades × valor de su categoría; la 6g sumará material, calidad, trabajo y autor) por quién
@@ -27,12 +27,25 @@ import {
   PIDE_MIN,
   PIDE_MAX,
   AMIGOS_EXTRA,
+  TRABAJO,
+  materialValor,
+  DESGASTE_VALOR,
+  FAMA_POR_HECHO,
+  FAMA_TOPE,
+  LEJOS_PCT,
+  TRADICION_MIN,
+  APRECIA_PCT,
+  APRECIAN,
+  AGRAVIO_PIDE_TOPE,
+  MUDO_DEJAMOS,
+  type Bien,
   type Clausula,
   type PideClausula,
 } from "../../content/comercio";
+import { GRADOS } from "../../content/formas";
 
 /** Valor de cultura que pesa en cada categoría (id de VALUES en people/data), o −1. */
-const GUSTO_VALOR: readonly number[] = [-1, -1, 6, 8, 8, -1, 7];
+const GUSTO_VALOR: readonly number[] = [-1, -1, 6, 8, 8, -1, 7, 7];
 
 /** Una línea de la propuesta: un lote (o varios de la misma cosa) con su valor y sus cláusulas. */
 export interface Linea {
@@ -42,6 +55,89 @@ export interface Linea {
   /** Valor final para el clan (la medida sin nombre). */
   v: number;
   cl: Clausula[];
+  /** Tramo 1: la pieza (o las piezas iguales) de la elaboración que es esta línea. */
+  pz?: PiezaBien;
+}
+
+/**
+ * Tramo 1: una pieza de la elaboración (6g) tal como la mira el comercio. Se guarda con la propuesta, así que dice todo
+ * lo que la línea muestra; la pieza de verdad se busca por su firma (día de hecha, forma, material, grado) al dar.
+ */
+export interface PiezaBien {
+  cat: Cat;
+  /** Forma, material y grado (formas.ts). */
+  f: number;
+  m: number;
+  g: number;
+  /** Tramo de desgaste (0 nueva … 3 por romperse). */
+  w: number;
+  /** Autor (PersonId) o −1. */
+  a: number;
+  /** Tick en que se hizo (firma). */
+  t: number;
+  /** Pulida (1) y de afuera (1). */
+  p: number;
+  aj: number;
+}
+
+/** Lo que un clan aprecia y sus tabúes (índices en APRECIAN y TABUES de content/comercio). */
+export interface Cultura {
+  aprecian: readonly number[];
+  tabues: readonly number[];
+}
+
+/** El bien de una línea para mirar gustos y tabúes. */
+export function bienDe(cat: Cat, pz?: PiezaBien): Bien {
+  return pz ? { cat, forma: pz.f, mat: pz.m, pulida: pz.p === 1 } : { cat, forma: -1, mat: -1, pulida: false };
+}
+
+/** Lo que aprecian, si la cosa es de eso (el primero que toca). */
+export function aprecian(cul: Cultura | undefined, b: Bien): Clausula | null {
+  if (!cul) return null;
+  for (const i of cul.aprecian) if (APRECIAN[i]?.toca(b)) return { k: "aprecian", p: APRECIA_PCT, n: i };
+  return null;
+}
+
+/** Renombre del autor por sus hechos en la crónica (null si no tiene ninguno). */
+export function autor(fama: number): Clausula | null {
+  if (fama <= 0) return null;
+  return { k: "autor", p: 100 + Math.min(FAMA_TOPE, FAMA_POR_HECHO * fama), n: fama };
+}
+
+/** Lo que la pieza es: trabajo (base, por `n` piezas iguales), material, grado y desgaste. */
+function loQueEs(pz: PiezaBien, n: number): Clausula[] {
+  const cl: Clausula[] = [{ k: "base", p: n * (TRABAJO[pz.f] ?? CATS[pz.cat].valor) }];
+  const mv = materialValor(pz.m);
+  if (mv !== 100) cl.push({ k: "material", p: mv, n: pz.m });
+  const gv = GRADOS[pz.g]?.valor ?? 100;
+  if (gv !== 100) cl.push({ k: "grado", p: gv, n: pz.g });
+  const dv = DESGASTE_VALOR[pz.w] ?? 100;
+  if (dv !== 100) cl.push({ k: "desgaste", p: dv, n: pz.w });
+  return cl;
+}
+
+/**
+ * Lo que vale para el clan una pieza nuestra que le damos: lo que es, el renombre de su autor (`fama` = hechos de la
+ * crónica que lo nombran), el estilo (otra lengua lo aprecia; la tradición alta lo desdeña), lo que aprecian, la
+ * escasez de su tierra, el gusto de su cultura y el hartazgo.
+ */
+export function lineaPieza(pz: PiezaBien, clan: { values: readonly number[]; lang: number }, bioma: number, cul: Cultura | undefined, fama: number, h: number, m = 0): Linea {
+  const cl = loQueEs(pz, 1);
+  const extra: (Clausula | null)[] = [autor(pz.aj ? 0 : fama)];
+  if (!pz.aj && clan.lang !== 0) extra.push({ k: "lejos", p: 100 + LEJOS_PCT });
+  const trad = clan.values[0] ?? 0;
+  if (!pz.aj && trad >= TRADICION_MIN) extra.push({ k: "tradicion", p: 100 - (trad >> 1), n: trad });
+  extra.push(aprecian(cul, bienDe(pz.cat, pz)), escasez(bioma, pz.cat), gusto(clan.values, pz.cat), hartazgo(h, m));
+  for (const c of extra) if (c) cl.push(c);
+  return { cat: pz.cat, n: 1, v: aplicar(cl), cl, pz };
+}
+
+/** Lo que vale para el clan las `n` piezas iguales que nos trae (su tierra las da: baratas; el viaje las encarece). */
+export function lineaPiezaRecibimos(pz: PiezaBien, n: number, dias: number): Linea {
+  const cl = loQueEs(pz, n);
+  cl.push({ k: "sobra", p: SOBRA_TRAEN });
+  if (dias > 0) cl.push({ k: "distancia", p: 100 + DISTANCIA_POR_DIA * dias, n: dias });
+  return { cat: pz.cat, n, v: aplicar(cl), cl, pz };
 }
 
 /** Aplica las cláusulas en orden (la primera es la base). */
@@ -87,9 +183,9 @@ export function hartazgo(h: number, m = 0): Clausula | null {
 }
 
 /** Lo que vale para el clan un lote que le damos. */
-export function lineaDamos(cat: Cat, n: number, bioma: number, values: readonly number[], h: number, m = 0): Linea {
+export function lineaDamos(cat: Cat, n: number, bioma: number, values: readonly number[], h: number, m = 0, cul?: Cultura): Linea {
   const cl: Clausula[] = [base(cat, n)];
-  for (const c of [escasez(bioma, cat), gusto(values, cat), hartazgo(h, m)]) if (c) cl.push(c);
+  for (const c of [aprecian(cul, bienDe(cat)), escasez(bioma, cat), gusto(values, cat), hartazgo(h, m)]) if (c) cl.push(c);
   return { cat, n, v: aplicar(cl), cl };
 }
 
@@ -101,7 +197,21 @@ export function lineaRecibimos(cat: Cat, n: number, dias: number): Linea {
 }
 
 /** Lo que piden por encima de parejo, una cláusula por causa. */
-export function pideDe(rel: number, fav: number, nivel: number, hacerAmigos: boolean): PideClausula[] {
+/** Los agravios vivos de un clan tal como pesan en lo que piden (el más pesado da la frase). */
+export interface AgravioPide {
+  /** Peso sumado. */
+  p: number;
+  n: number;
+  x: string;
+  y: number;
+}
+
+/** El depósito mudo: sin lengua, la colonia no sabe lo que piden y deja lo parejo y un poco más. */
+export function pideMudo(): PideClausula[] {
+  return [{ k: "mudo", p: MUDO_DEJAMOS }];
+}
+
+export function pideDe(rel: number, fav: number, nivel: number, hacerAmigos: boolean, agr?: AgravioPide | null): PideClausula[] {
   const out: PideClausula[] = [{ k: "base", p: PIDE_BASE }];
   const nv = Math.max(0, Math.min(PIDE_NIVEL_MAX, nivel));
   out.push({ k: "voz", p: -PIDE_POR_NIVEL * nv, n: nivel });
@@ -110,15 +220,18 @@ export function pideDe(rel: number, fav: number, nivel: number, hacerAmigos: boo
   if (fav >= FAVOR_UMBRAL) out.push({ k: "nos_deben", p: -PIDE_FAVOR });
   else if (fav <= -FAVOR_UMBRAL) out.push({ k: "les_debemos", p: PIDE_FAVOR });
   if (hacerAmigos) out.push({ k: "hacer_amigos", p: AMIGOS_EXTRA });
+  if (agr && agr.n > 0 && agr.p > 0) out.push({ k: "agravios", p: Math.min(AGRAVIO_PIDE_TOPE, Math.ceil(agr.p / 2)), n: agr.n, x: agr.x, y: agr.y });
   return out;
 }
 
 /** El porcentaje que tiene que alcanzar lo que damos sobre lo que recibimos (100 = parejo). */
 export function meta(cl: readonly PideClausula[]): number {
+  if (cl.length === 1 && cl[0].k === "mudo") return cl[0].p;
   let s = 0;
   let amigos = 0;
+  // Hacer amigos y los agravios van fuera del tope: lo que dice su línea es lo que suman.
   for (const c of cl) {
-    if (c.k === "hacer_amigos") amigos += c.p;
+    if (c.k === "hacer_amigos" || c.k === "agravios") amigos += c.p;
     else s += c.p;
   }
   return Math.max(PIDE_MIN, Math.min(PIDE_MAX, s)) + amigos;

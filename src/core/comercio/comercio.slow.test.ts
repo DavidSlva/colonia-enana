@@ -1,5 +1,5 @@
 /**
- * Prueba lenta de la fase 7c, tramo 0 (no corre con `npm test`; se corre con `npm run test:lento`): el comercio no saca a
+ * Prueba lenta de la fase 7c, tramos 0 y 1 (no corre con `npm test`; se corre con `npm run test:lento`): el comercio no saca a
  * la comida de su banda (ECON-01). 20 semillas × 30 años en un lugar del mundo (mapa de 64×64×4, 10 colonos, todos los
  * sistemas y el módulo del mundo), jugadas por la estrategia simple y un jugador que ACEPTA TODOS los tratos (lo peor
  * para la comida: entra y sale todo lo que se ofrece).
@@ -41,6 +41,11 @@ interface Corrida {
   /** Comida por cabeza al final de cada otoño. */
   otoños: number[];
   ms: number;
+  /** Tramo 1: propuestas con un tabú ya sabido (tiene que ser 0), agravios nacidos, tratos mudos y si se usó algo de afuera. */
+  tabuSabido: number;
+  agravios: number;
+  mudos: number;
+  ajena: number;
 }
 
 function jugar(seed: number): Corrida {
@@ -54,6 +59,8 @@ function jugar(seed: number): Corrida {
   let bajoReserva = 0;
   const sobreTope: [number, number, number][] = [];
   const otoños: number[] = [];
+  let tabuSabido = 0;
+  let agravios = 0;
   const respond = (sim: Sim) => {
     const co = comercioOf(sim);
     if (!co) return;
@@ -71,7 +78,11 @@ function jugar(seed: number): Corrida {
     bocasDias += sim.agents.alive;
     if (sim.tick % TICKS_PER_YEAR === (3 * TICKS_PER_YEAR) / 4 && sim.agents.alive > 0)
       otoños.push(Math.round(sim.stock.food / sim.agents.alive));
-    // El jugador acepta todo trato abierto (opción 1, "Aceptar").
+    // Tramo 1: ningún tabú sabido entra en una propuesta.
+    for (const t of co.tratos) for (const p of t.props) if (p?.damos.some((l) => co.tabuConocido(t.c, l.cat, l.pz))) tabuSabido++;
+    // El jugador acepta todo trato abierto (opción 1, "Aceptar") y devuelve lo que piden.
+    for (const q of co.pedidos.slice()) sim.apply({ type: "choose", card: q.card, option: 1 });
+    const agr0 = co.agr.reduce((s, l) => s + l.length, 0);
     for (const t of co.tratos.slice()) {
       const out0 = co.stats.comidaOut;
       sim.apply({ type: "choose", card: t.card, option: 1 });
@@ -80,6 +91,7 @@ function jugar(seed: number): Corrida {
         if (e.tiene < e.reserva) bajoReserva++;
       }
     }
+    agravios += Math.max(0, co.agr.reduce((s, l) => s + l.length, 0) - agr0);
   };
   const r = playSite(seed, siteAt(world, s.x, s.y), YEARS, false, undefined, respond);
   const co = comercioOf(r.sim)!;
@@ -95,6 +107,10 @@ function jugar(seed: number): Corrida {
     bajoReserva,
     otoños,
     ms: Math.round(r.ms),
+    tabuSabido,
+    agravios,
+    mudos: co.mudos.reduce((s, n, c) => s + (co.world.world.clans[c].lang !== 0 ? Math.min(n, 255) : 0), 0),
+    ajena: co.stats.ajenaUsada ?? 0,
   };
 }
 
@@ -105,7 +121,8 @@ function linea(c: Corrida): string {
   const max = o.length ? Math.max(...o) : 0;
   return (
     `semilla ${c.seed}: ${c.alive} vivos, ${c.tratos} tratos, comida +${c.comidaIn} −${c.comidaOut} ` +
-    `(neto ${neto.toFixed(2)} días por boca y año), otoño ${min}–${max} días por cabeza, ${Math.round(c.ms / 1000)} s`
+    `(neto ${neto.toFixed(2)} días por boca y año), otoño ${min}–${max} días por cabeza, ` +
+    `${c.agravios} agravios, ${c.mudos} tratos mudos, ${c.ajena ? "se usó algo de afuera" : "nada de afuera en una mano"}, ${Math.round(c.ms / 1000)} s`
   );
 }
 
@@ -120,6 +137,7 @@ describe("7c tramo 0: el comercio no saca a la comida de su banda (ECON-01)", ()
       console.log(linea(c));
       expect(c.sobreTope).toEqual([]);
       expect(c.bajoReserva).toBe(0);
+      expect(c.tabuSabido).toBe(0);
       if (c.bocasAño > 0) expect(Math.abs(c.comidaIn - c.comidaOut) / c.bocasAño).toBeLessThanOrEqual(COMIDA_AÑO_DIAS);
     }, 900_000);
   }

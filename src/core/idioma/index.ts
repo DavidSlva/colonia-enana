@@ -16,7 +16,7 @@ import { GEN_VERSION, GEN_VERSIONS } from "./gen";
 import { DAMAGED_SAVE, LoadError, NEWER_SAVE } from "../save";
 import { CLASES, Lenguas, type Lengua } from "./lengua";
 
-export { Lenguas, CLASES, type Lengua } from "./lengua";
+export { Lenguas, CLASES, DIALECTO_BASE, type Lengua } from "./lengua";
 export { GEN_VERSION, NUM_FAMILIAS } from "./gen";
 export { prohibida } from "./filtro";
 

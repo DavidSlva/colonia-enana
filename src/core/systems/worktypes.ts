@@ -105,6 +105,8 @@ export interface CustomJob {
   complete(id: number, target: number, a: number): void;
   /** Etiqueta para la ficha: trabajando o caminando hacia el trabajo. */
   label(working: boolean): string;
+  /** La cuadrilla N1 (n1.ts) también lo toma (sin esto, solo los N0: cazar, cocinar y lo de un módulo). */
+  n1?: boolean;
 }
 
 /** ¿El trabajo se hace parado sobre su casilla (entierro, cocinar, tallar)? */
@@ -112,9 +114,9 @@ export function worksOnTile(kind: number): boolean {
   return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_COCER || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO || isFarmJob(kind);
 }
 
-/** ¿El trabajo sale de una marca del mapa (Mark.Dig … Mark.Muro) y depende de ella? */
+/** ¿El trabajo sale de una marca del mapa (Mark.Dig … Mark.Grabar) y depende de ella? */
 export function isMarkJob(kind: number): boolean {
-  return kind >= Mark.Dig && kind <= Mark.Muro;
+  return kind >= Mark.Dig && kind <= Mark.Grabar;
 }
 
 /**
@@ -122,13 +124,13 @@ export function isMarkJob(kind: number): boolean {
  * caminable (una escalera en un pozo angosto, un suelo). El muro, siempre desde una vecina (no se levanta donde se pisa).
  */
 export function onOrBeside(kind: number): boolean {
-  return kind === Mark.Quitar || kind === Mark.Pulir;
+  return kind === Mark.Quitar || kind === Mark.Pulir || kind === Mark.Suelo || kind === Mark.Grabar;
 }
 
 /** Oficio de un tipo de trabajo (marca del mapa o JOB_BURY). */
 export function skillOfMark(mark: Mark | number): number {
-  if (mark === Mark.Quitar || mark === Mark.Muro) return SKILL_CONSTRUCCION;
-  if (mark === Mark.Pulir) return SKILL_ARTESANIA;
+  if (mark === Mark.Quitar || mark === Mark.Muro || mark === Mark.Suelo) return SKILL_CONSTRUCCION;
+  if (mark === Mark.Pulir || mark === Mark.Grabar) return SKILL_ARTESANIA;
   if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO || mark === JOB_TAPAR) return SKILL_CONSTRUCCION;
   if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH || mark === JOB_NASA || isFarmJob(mark)) return SKILL_AGRICULTURA;
   if (mark === JOB_HUNT) return SKILL_COMBATE;

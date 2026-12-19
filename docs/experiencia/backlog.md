@@ -1518,6 +1518,7 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### DREV-02 · Saber y eras con varias ciudades · P1 · M (7b)
 - Reglas propuestas en `docs/diseno.md` ("Eras" y "Árbol tecnológico", párrafos "Estado y ganchos").
 - **CA:** la 7b registra en `decisiones.md` si las confirma; prueba: una ciudad sin portador no puede hacer ni reparar lo que pide ese saber; la mudanza de un portador lo lleva.
+- ✅ **Hecho (2026-12-19, 7b tramo 2, commit 0759b45).** Reglas confirmadas en `decisiones.md` ("Fase 7b, tramo 2", punto 7). La era suma gente, comida, nacidos y saberes clave de las dormidas (`puebloDe` en `eras/meters.ts`); instituciones y estabilidad, de la principal. Pruebas en `ciudades2.test.ts` (sin portador no hay clave; la mudanza la lleva).
 
 ### DREV-03 · Fase 6c-3: bloques que duermen · P1 · L
 - Bloques de 16 × 16 × 1 que duermen, marco 384 × 384 × 64, generador por bloque, mosaicos, guardado v6 por partes.
@@ -1539,6 +1540,7 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 
 ### DREV-07 · Sucesos raros en ciudades dormidas · P2 · M (7b)
 - **CA:** una ciudad que no se mira puede tener su suceso (resumido, con su señal en "Mientras no estabas"); prueba con dos ciudades.
+- ✅ **Hecho (2026-12-19, 7b tramo 2, commit 0759b45).** Fiera, derrumbe y crecida en la dormida (`rarezaDormida`): cambian el resumen, llegan como "Noticias de…" con el retraso del mensajero y al despertar dejan su hecho en la crónica de esa ciudad y en "Llegas a". Prueba en `ciudades2.test.ts`.
 
 ### DREV-08 · Volver a medir ECON-01 con bancales y comercio · P2 · S
 - **CA:** la banda de comida de ECON-01 se mide de nuevo en 20 semillas con bancales y tratos; resultado anotado en `decisiones.md`.
@@ -1547,3 +1549,18 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### DREV-09 · Niveles de dificultad con el director de la fase 8 · P3 · M
 - La sección "Dificultad" no tenía fase; queda en la 8.
 - **CA:** la fase 8 trae los niveles con sus números y una prueba que compare la dureza entre niveles.
+
+### REV7B-01 · Fidelidad de la ciudad dormida tras la 6g · P1 · M (7b)
+- Las partes lentas de la fidelidad (semillas 2026, 7, 42) fallan ya en main antes del tramo 2: gente 20 / 12,5 / 0 %, comida 20 / 23 / 16 % (umbral 15 %). Repetir el año 2 tal cual también falla por 17-24 % en 5 de 8 semillas: la colonia despierta cambia mucho de un año al siguiente desde la 6g. Detalle en `decisiones.md` ("Fase 7b, tramo 2", "Fidelidad").
+- **CA:** decidir y registrar cómo se mide (contra la persistencia: lo dormido no peor que repetir el año; o la media de varias semillas) y que las partes lentas pasen.
+
+### SOC-01 · Deuda de vista de la sociedad (tramo 1) · P1 · S (7, tramo 2)
+- ✅ **Hecho (2026-12-19, fase 7 tramo 2, commit 6a9e958).** Piedra del habla junto al círculo, anillo del rito, bandera de lo disputado y muescas de la ronda en el pozo, con su tarjeta al tocarlas (`src/client/sociedad-draw.ts`, `tile()` de `sociedad/index.ts`).
+
+### SOC-02 · Sociedad, tramo 3: leyes, clases y gobierno · P1 · L (7)
+- **CA:** leyes con su porqué, clases y gobierno por era y por ciudad (con la 7b), según "Fase 7, tramos" en `docs/diseno.md`.
+### TRATO-01 · Fase 7c, tramo 1: objetos, gustos, tabúes, agravios y depósito mudo · P1 · L
+- Las piezas de la 6g (forma, material, grado, desgaste, autor) y las vasijas entran al trato con su valor por material, calidad, desgaste y autor; cada clan vecino tiene lo que aprecia y dos tabúes por su lengua y su cultura; los agravios del trato (tabú roto, trato mudo pobre, deuda no devuelta) bajan la confianza y suben lo que piden; con los de otra lengua se trata en silencio en la piedra.
+- **CA:** cada cláusula nueva es una línea del "¿Por qué este precio?" que suma lo que dice; guardar y seguir igual a no guardar; un clan con tabú rechaza lo que debe; ECON-01 no se rompe.
+- ✅ **Hecho (2026-12-19, commit e66aaac).** Pruebas en `comercio.test.ts` (precio que no miente con piezas, tabúes, agravios, mudo, deuda, guardar y seguir) y en la parte lenta del comercio (4 semillas: otoño dentro de la banda 10–60). Capturas en Pixel 7 y 384 px (sin botones < 44 px).
+- Queda: Insistir y los mandatos de la voz; escasez por estación; descubrimientos que trae el comercio; tinte de estilo de la pieza ajena; "Nunca" por pieza; agravio por un comerciante muerto en la colonia; ver en 20 semillas que una pieza comprada termina en una mano (DREV-08 en Actions). El tramo 2 (caravanas propias, rutas, entre ciudades) va después de la 7b tramo 2.

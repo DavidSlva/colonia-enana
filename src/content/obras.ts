@@ -333,6 +333,9 @@ export const CALIDAD = {
   /** Menú 🔨: la mitad o más de las paredes, o del suelo, pulidos. */
   paredesPulidas: "paredes pulidas",
   sueloPulido: "suelo pulido",
+  /** Menú 🔨, tramo 2: suelo de losas y grabados (con el tema del primero). */
+  sueloLosas: "suelo de losas",
+  grabados: (n: number, tema: string) => (n === 1 ? `grabado${tema ? `: ${tema}` : ""}` : `${n} grabados${tema ? `, uno: ${tema}` : ""}`),
   /** Lo que el tramo hace al despertar (tarjeta). */
   efecto: [
     "Al despertar: «Le pesa vivir entre escombros» (−4).",
@@ -347,6 +350,7 @@ export const CALIDAD = {
   subeObjetos: "cosas adentro (estantes, vasijas, el círculo)",
   subeSeco: "alejarlo del agua",
   subePulir: "pulir las paredes (🔨 Construir → Pulir)",
+  subeGrabar: "grabar una pared pulida (tócala → 🖋 Grabar)",
 } as const;
 
 /** Cosas del saber (objetos de vista.ts) por su tipo: cómo se nombran adentro de un cuarto. */

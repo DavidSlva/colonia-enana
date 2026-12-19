@@ -10,6 +10,7 @@ import { obraHtml, noObrasHtml, obraTitulo, cuartoHtml, tallerHtml } from "./obr
 import { aguaTileHtml } from "./agua-ui";
 import { elabCardHtml } from "./elab-ui";
 import { CONSTRUIR } from "../content/construir";
+import { sociedadTileHtml } from "./sociedad-ui";
 
 /** Color de la lente 🌱 según el % (el mismo que `lensColor` de render.ts, sin cargar el dibujante). */
 const lensColor = (pct: number) => (pct >= 100 ? "#8fd16b" : pct >= 75 ? "#d6d36b" : pct >= 50 ? "#ffb347" : "#ff7a66");
@@ -76,23 +77,35 @@ export function tileCardHtml(t: TileMsg): string {
   if (t.taller) h += tallerHtml(t.taller); // fase 6a, tramo 2: el taller deducido
   if (t.noObras) h += noObrasHtml(t.noObras);
   if (t.construir) h += construirHtml(t);
+  if (t.sociedad) h += sociedadTileHtml(t.sociedad); // fase 7, tramo 2
   return h;
 }
 
 /**
- * Menú 🔨 en la tarjeta: la orden pendiente (con Cancelar), si es un muro hecho o está pulida, y los botones Demoler y
- * Pulir cuando se puede (la obra sola tiene su propio Quitar). Lo bloqueado dice por qué; lo vacío o la roca no.
+ * Menú 🔨 en la tarjeta: la orden pendiente (con Cancelar), si es un muro hecho, un suelo de losas, está pulida o
+ * grabada (con su tema), y los botones Demoler, Pulir y Grabar cuando se puede (la obra sola lleva su Demoler en su
+ * parte). Lo bloqueado dice por qué; lo vacío o la roca no.
  */
 function construirHtml(t: TileMsg): string {
   const c = t.construir!;
   let h = "";
   if (c.muro) h += `<p class="card-text">🧱 Muro de ${esc(c.muro)}, levantado por la colonia. Demolerlo devuelve la mitad.</p>`;
-  if (c.pulida) h += `<p class="card-text">✨ Pulida: suma a la calidad del cuarto.</p>`;
-  const MARCA: Record<string, string> = { demoler: "🗑 Marcada para demoler.", pulir: "✨ Marcada para pulir.", muro: "🧱 Marcada para levantar un muro.", excavar: "🗑 Marcada para demoler." };
+  if (c.losa) h += `<p class="card-text">▦ Suelo de losas de ${esc(c.losa)}: suma a la calidad del cuarto y se puede pulir.</p>`;
+  if (c.grabado) h += `<p class="card-text">${esc(c.grabado)}</p>`;
+  else if (c.pulida) h += `<p class="card-text">✨ Pulida: suma a la calidad del cuarto.${c.grabar === null ? " Se puede grabar." : ""}</p>`;
+  const MARCA: Record<string, string> = {
+    demoler: "🗑 Marcada para demoler.",
+    pulir: "✨ Marcada para pulir.",
+    muro: "🧱 Marcada para levantar un muro.",
+    suelo: "▦ Marcada para enlosar.",
+    grabar: "🖋 Marcada para grabar: el tema lo elige quien grabe.",
+    excavar: "🗑 Marcada para demoler.",
+  };
   if (c.marca) return `${h}<p class="hint">${MARCA[c.marca]} La hará un colono.</p><div class="card-opts"><button data-act="construir" data-do="cancelar">✖ Cancelar la orden</button></div>`;
   const btns: string[] = [];
   if (c.demoler === null && !t.obra) btns.push(`<button data-act="construir" data-do="demoler" class="danger">🗑 Demoler</button>`);
   if (c.pulir === null) btns.push(`<button data-act="construir" data-do="pulir">✨ Pulir</button>`);
+  if (c.grabar === null) btns.push(`<button data-act="construir" data-do="grabar">🖋 Grabar</button>`);
   if (c.demoler && c.demoler !== CONSTRUIR.no.nada && c.demoler !== CONSTRUIR.no.roca) h += `<p class="hint">🗑 ${esc(c.demoler)}</p>`;
   else if (c.demolerAviso && btns.length) h += `<p class="hint">${esc(c.demolerAviso)}</p>`;
   if (btns.length) h += `<div class="card-opts">${btns.join("")}</div>`;

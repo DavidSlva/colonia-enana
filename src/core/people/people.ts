@@ -2512,6 +2512,38 @@ export class People implements PeopleAPI {
     }
     return pp;
   }
+
+  // ------------------------------------------------------------------ fase 7b: varias ciudades (src/core/ciudades)
+
+  /** Un parto fuera de la vida diaria (los nacidos mientras la ciudad dormía): lo mismo que `runLife`. */
+  darALuz(madre: number, padre: number, agenteMadre: number, r: Rng): void {
+    this.giveBirth(madre, padre, agenteMadre, r);
+  }
+
+  /** Las columnas guardadas `cols` de la persona `p` (lo que es: rasgos, valores, oficios…), para llevarla a otra ciudad. */
+  columnasDe(p: number, cols: readonly string[]): Record<string, number[]> {
+    const self = this as unknown as Record<string, ArrayLike<number>>;
+    const out: Record<string, number[]> = {};
+    for (const c of cols) {
+      const arr = self[c];
+      if (!arr) continue;
+      const stride = arr.length / this.capacity;
+      out[c] = Array.from({ length: stride }, (_, k) => arr[p * stride + k]);
+    }
+    return out;
+  }
+
+  /** Escribe en la persona `p` las columnas que trajo de otra ciudad (ver `columnasDe`). */
+  ponerColumnas(p: number, vals: Readonly<Record<string, readonly number[]>>): void {
+    const self = this as unknown as Record<string, { [k: number]: number; length: number }>;
+    for (const c of Object.keys(vals)) {
+      const arr = self[c];
+      const v = vals[c];
+      if (!arr || !v) continue;
+      const stride = arr.length / this.capacity;
+      for (let i = 0; i < Math.min(stride, v.length); i++) arr[p * stride + i] = v[i];
+    }
+  }
 }
 
 /** Ids de pensamientos válidos para addThought. */

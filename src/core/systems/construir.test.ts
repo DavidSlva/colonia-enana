@@ -6,13 +6,16 @@ import { describe, it, expect } from "vitest";
 import { Sim } from "../sim";
 import { Tile, Mark } from "../map";
 import { registerSystems, systemsState } from "./index";
-import { construirOf } from "./construir";
+import { construirOf, TemaDe } from "./construir";
+import { crewOf } from "./n1";
+import { Tier } from "../agents";
+import { DETAIL_CAP } from "../people/life";
 import { stoneAgeOf } from "./stoneage";
 import { obrasOf } from "./obras";
 import { saberOf } from "../saber";
 import { stateHash } from "../hash";
 import { saveSim, loadSim } from "../save";
-import { FARM_COST, HEARTH_COST, MURO_COST } from "./tuning";
+import { FARM_COST, HEARTH_COST, MURO_COST, SUELO_COST } from "./tuning";
 import { Mat } from "../materials";
 import { CONSTRUIR as T } from "../../content/construir";
 
@@ -254,4 +257,180 @@ describe("guardar y seguir", () => {
     expect(Array.from(construirOf(b)!.piedras)).toEqual(Array.from(a.c.piedras));
     expect(stateHash(b)).toBe(stateHash(a.sim));
   }, 60_000);
+});
+
+// ---------------------------------------------------------------- tramo 2: Suelo, Grabar, combustible y N1
+
+/** Cava la fila y = 9 (x de 10 a 14) y la y = 15: 10 piedras de granito en la reserva. */
+function piedraGranito(sim: Sim) {
+  sim.apply({ type: "designate", ...rect(10, 9, 1, 14, 9), mark: Mark.Dig });
+  sim.apply({ type: "designate", ...rect(10, 15, 1, 14, 15), mark: Mark.Dig });
+  expect(until(sim, () => construirOf(sim)!.piedras[Mat.Granito] >= 10, 8000)).toBe(true);
+}
+
+describe("Suelo (tramo 2)", () => {
+  it("se enlosa con el material elegido, la calidad lo cuenta y demoler devuelve la piedra con su material", () => {
+    const { sim, m, c } = cuarto();
+    const ob = obrasOf(sim)!;
+    piedraGranito(sim);
+    const s0 = sim.stock.stone;
+    // Marcar el suelo del cuarto (y = 10 a 12): 15 casillas, pero solo alcanza la piedra que hay.
+    const p = c.orden("suelo", 10, 10, 14, 12, 1, Mat.Granito, false);
+    expect(p.n).toBe(Math.min(15, Math.floor(c.piedras[Mat.Granito] / SUELO_COST)));
+    sim.apply({ type: "construir", act: "suelo", ...rect(10, 10, 1, 14, 12), mat: Mat.Granito });
+    const i = m.idx(11, 11, 1);
+    expect(m.marks[i]).toBe(Mark.Suelo);
+    expect(c.tile(i).marca).toBe("suelo");
+    expect(until(sim, () => c.losas.size === p.n, 8000)).toBe(true);
+    expect(sim.stock.stone).toBe(s0 - p.n * SUELO_COST);
+    expect(c.losa(i)).toBe(true);
+    expect(c.tile(i).losa).toBe("granito");
+    // Un suelo de losas es de piedra: se puede pulir. Y con la mitad del suelo enlosado, el cuarto lo cuenta.
+    expect(c.queSuelo(i)).toBe(T.no.enlosado);
+    const cal = ob.calidad(m.idx(12, 12, 1))!;
+    if (p.n * 2 >= 35) expect(cal.causas.some((s) => s.includes("suelo de losas"))).toBe(true);
+    // Demoler una losa: un colono la levanta y vuelve 1 piedra de granito.
+    const g0 = c.piedras[Mat.Granito];
+    sim.apply({ type: "construir", act: "demoler", ...rect(11, 11, 1) });
+    expect(m.marks[i]).toBe(Mark.Quitar);
+    expect(until(sim, () => !c.losa(i))).toBe(true);
+    expect(c.piedras[Mat.Granito]).toBe(g0 + Math.ceil(SUELO_COST / 2));
+    expect(m.mats[i]).toBe(Mat.Granito);
+    expect(sim.log.some((l) => l.includes("desarmó la losa"))).toBe(true);
+  }, 60_000);
+
+  it("Cancelar quita la marca de suelo y no se gasta piedra", () => {
+    const { sim, m, c } = cuarto();
+    c.piedras[Mat.Granito] = 4;
+    sim.stock.stone = 4;
+    sim.apply({ type: "construir", act: "suelo", ...rect(11, 11, 1, 12, 11), mat: Mat.Granito });
+    expect(m.marks[m.idx(11, 11, 1)]).toBe(Mark.Suelo);
+    sim.apply({ type: "designate", ...rect(10, 10, 1, 14, 14), mark: Mark.None });
+    run(sim, 600);
+    expect(c.losas.size).toBe(0);
+    expect(sim.stock.stone).toBe(4);
+  });
+
+  it("sin piedra lo dice", () => {
+    const { c } = cuarto();
+    expect(c.orden("suelo", 11, 11, 11, 11, 1, undefined, false).no).toEqual([T.no.sueloPiedra]);
+  });
+});
+
+describe("Grabar (tramo 2)", () => {
+  it("sobre lo pulido: un colono graba un tema, la tarjeta lo dice y el cuarto sube", () => {
+    const { sim, m, c } = cuarto(2, true);
+    const ob = obrasOf(sim)!;
+    const w = m.idx(12, 9, 1);
+    expect(c.queGrabar(w)).toBe(T.no.grabarPulir);
+    expect(c.orden("grabar", 12, 9, 12, 9, 1, undefined, false).no).toEqual([T.no.grabarPulir]);
+    sim.apply({ type: "construir", act: "pulir", ...rect(12, 9, 1) });
+    expect(until(sim, () => c.pulida(w))).toBe(true);
+    expect(c.tile(w).grabar).toBeNull();
+    const antes = ob.calidad(m.idx(12, 12, 1))!;
+    sim.apply({ type: "construir", act: "grabar", ...rect(12, 9, 1) });
+    expect(m.marks[w]).toBe(Mark.Grabar);
+    expect(until(sim, () => !!c.grabado(w), 8000)).toBe(true);
+    const g = c.grabado(w)!;
+    expect([TemaDe.Vetas, TemaDe.Relato, TemaDe.Cronica]).toContain(g.de);
+    expect(c.tile(w).grabado).toMatch(/^🖋 Grabado por .+ el año \d+: /);
+    expect(c.tile(w).grabar).toBe(T.no.grabado);
+    const despues = ob.calidad(m.idx(12, 12, 1))!;
+    expect(despues.causas.some((s) => s.includes("grabado"))).toBe(true);
+    expect(despues.puntos).toBe(antes.puntos + 1);
+    // Excavar la pared se lleva el grabado.
+    sim.apply({ type: "designate", ...rect(12, 9, 1), mark: Mark.Dig });
+    expect(until(sim, () => m.tiles[w] === Tile.Open)).toBe(true);
+    expect(c.grabado(w)).toBeUndefined();
+  }, 60_000);
+
+  it("el tema sale de la crónica cuando hay hechos notables", () => {
+    const { sim, m, c } = cuarto(4, true);
+    sim.cronica?.record({ t: sim.tick, k: 0 as never, i: 3, x: "Se fundó la colonia bajo el granito." });
+    const w = m.idx(10, 9, 1);
+    sim.apply({ type: "construir", act: "pulir", ...rect(10, 9, 1) });
+    expect(until(sim, () => c.pulida(w))).toBe(true);
+    sim.apply({ type: "construir", act: "grabar", ...rect(10, 9, 1) });
+    expect(until(sim, () => !!c.grabado(w), 8000)).toBe(true);
+    expect(c.grabado(w)!.de).not.toBe(TemaDe.Vetas);
+    expect(sim.log.some((l) => l.includes("grabó en la pared"))).toBe(true);
+  }, 60_000);
+});
+
+describe("La hoguera demolida devuelve su combustible (tramo 2)", () => {
+  it("lo que le quedaba de fuego vuelve como tallos", () => {
+    const { sim, m } = cuarto();
+    const sa = stoneAgeOf(sim)!;
+    sim.stock.stone = HEARTH_COST;
+    sa.fuel = 2;
+    sim.apply({ type: "hearth", x: 12, y: 11, z: 1 });
+    const i = m.idx(12, 11, 1);
+    expect(sa.fuel).toBe(1); // la hoguera tomó un tallo al encenderse
+    sim.apply({ type: "construir", act: "demoler", ...rect(12, 11, 1) });
+    expect(until(sim, () => m.tiles[i] === Tile.Open, 500)).toBe(true);
+    expect(sa.fuel).toBe(2);
+    expect(sim.log.some((l) => l.includes("desarmó la hoguera") && l.includes("🪵"))).toBe(true);
+  });
+});
+
+describe("La cuadrilla N1 toma las órdenes del menú (tramo 2)", () => {
+  it("demoler, pulir, muro, suelo y grabar los hace la cuadrilla", () => {
+    const { sim, m, c } = cuarto(5, true);
+    // Los tres N0 reclutados (no toman trabajos) y dos N1 en el cuarto: todo lo hace la cuadrilla.
+    for (let a = 0; a < 3; a++) sim.apply({ type: "draft", agent: a, on: true });
+    // Como con el cupo de N0 lleno: que la pasada de vida no los suba.
+    (sim.people as unknown as { countN0: () => number }).countN0 = () => DETAIL_CAP;
+    sim.spawn(m.idx(13, 13, 1), Tier.Simple);
+    sim.spawn(m.idx(14, 13, 1), Tier.Simple);
+    sim.stock.stone = FARM_COST;
+    sim.apply({ type: "farm", ...rect(10, 14, 1) });
+    c.piedras[Mat.Granito] = 3;
+    sim.stock.stone = 3;
+    c.pulidas.set(m.idx(14, 9, 1), Tile.Rock); // una pared ya pulida, para grabar
+    sim.apply({ type: "construir", act: "demoler", ...rect(10, 14, 1) });
+    sim.apply({ type: "construir", act: "pulir", ...rect(11, 9, 1) });
+    sim.apply({ type: "construir", act: "muro", ...rect(10, 10, 1), mat: Mat.Granito });
+    sim.apply({ type: "construir", act: "suelo", ...rect(12, 12, 1), mat: Mat.Granito });
+    sim.apply({ type: "construir", act: "grabar", ...rect(14, 9, 1) });
+    const crew = crewOf(sim)!;
+    const hecho = () =>
+      m.tiles[m.idx(10, 14, 1)] === Tile.Open && c.pulida(m.idx(11, 9, 1)) && c.esMuro(m.idx(10, 10, 1)) && c.losa(m.idx(12, 12, 1)) && !!c.grabado(m.idx(14, 9, 1));
+    expect(until(sim, hecho, 3000)).toBe(true);
+    expect(sim.agents.tier[3]).toBe(Tier.Simple);
+    expect(crew.stats.jobsDone).toBeGreaterThanOrEqual(5);
+    expect(sim.stock.stone).toBe(Math.ceil(FARM_COST / 2)); // 3 − 2 (muro) − 1 (losa) + 1 (huerto)
+  }, 60_000);
+});
+
+describe("guardar y seguir (tramo 2)", () => {
+  it("con losas, grabados y marcas de suelo y grabar pendientes, guardar a mitad = no guardar", () => {
+    const a = cuarto(6, true);
+    piedraGranito(a.sim);
+    a.sim.apply({ type: "construir", act: "pulir", ...rect(10, 9, 1, 12, 9) });
+    run(a.sim, 400);
+    a.sim.apply({ type: "construir", act: "grabar", ...rect(10, 8, 1, 12, 9) });
+    a.sim.apply({ type: "construir", act: "suelo", ...rect(10, 11, 1, 14, 11) });
+    run(a.sim, 40);
+    const buf = saveSim(a.sim);
+    run(a.sim, 1500);
+    const b = loadSim(buf);
+    registerSystems(b, { events: { director: false, goals: false } });
+    saberPulir(b);
+    run(b, 1500);
+    const cb = construirOf(b)!;
+    expect(a.c.losas.size).toBeGreaterThan(0);
+    expect(a.c.grabados.size).toBeGreaterThan(0);
+    expect([...cb.losas]).toEqual([...a.c.losas]);
+    expect([...cb.grabados]).toEqual([...a.c.grabados]);
+    expect(stateHash(b)).toBe(stateHash(a.sim));
+  }, 60_000);
+
+  it("un bloque del formato 1 (sin losas ni grabados) se lee", () => {
+    const { c } = cuarto();
+    const v1 = new TextEncoder().encode(JSON.stringify({ v: 1, p: [[Mat.Granito, 3]], mm: [], mu: [], pu: [] })).buffer as ArrayBuffer;
+    c.piedras.fill(0);
+    c.restore(v1);
+    expect(c.piedras[Mat.Granito]).toBe(3);
+    expect(c.losas.size).toBe(0);
+  });
 });

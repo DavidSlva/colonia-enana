@@ -59,7 +59,7 @@ export function cancelJob(sim: Sim, st: SystemsState, id: number): void {
 }
 
 /**
- * ¿La marca describe un trabajo realizable sobre la casilla actual? Las del menú 🔨 (Demoler, Pulir, Muro) las juzga
+ * ¿La marca describe un trabajo realizable sobre la casilla actual? Las del menú 🔨 (Demoler, Pulir, Muro, Suelo, Grabar) las juzga
  * systems/construir.ts con `st.markOk` (sin él, no valen).
  */
 export function validMark(m: GameMap, i: number, mark: number, st?: SystemsState): boolean {
@@ -67,7 +67,7 @@ export function validMark(m: GameMap, i: number, mark: number, st?: SystemsState
   const info = TILE_INFO[t];
   if (mark === Mark.Dig) return info.solid && info.digTime > 0;
   if (mark === Mark.Stair) return info.solid ? info.digTime > 0 : t === Tile.Open;
-  if (mark >= Mark.Quitar && mark <= Mark.Muro) return !!st?.markOk?.(i, mark);
+  if (mark >= Mark.Quitar && mark <= Mark.Grabar) return !!st?.markOk?.(i, mark);
   return false;
 }
 

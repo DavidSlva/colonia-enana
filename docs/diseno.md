@@ -32,7 +32,7 @@ Agregado en el review del 19 de diciembre de 2026 (decisión "Review del diseño
 | 8 | Gran escala y muchas eras | "Eras y cómo se pasa entre ellas" y "Eras futuras" | 5, 10, 11 | Se juegan la Piedra Viva y el Asentamiento |
 | 9 | El lugar importa | "El lugar aprieta" | 4, 6b, 6f | Hecho (fase 4), con agua y huertos encima |
 | 10 | Agua viva | "Agua, viento y energía" | 6b, 6b-3, 10, 11 | 6b-1 y 6b-2 hechas; humo, chimenea, viento y cisterna pendientes (6b-3) |
-| 11 | Varias ciudades y mapas grandes | "Varias ciudades y mapas grandes" | 6c, 7b | 6c-1 y 6c-2 hechos; 7b tramo 1 en curso; 6c-3 pendiente |
+| 11 | Varias ciudades y mapas grandes | "Varias ciudades y mapas grandes" | 6c, 7b | 6c-1 y 6c-2 hechos; 7b tramos 1 y 2 hechos; 6c-3 pendiente |
 | 12 | Sucesos raros | "Sucesos raros y una historia que no se repite" | 6d y cada fase | 6d tramo 1 hecho (16 detonantes); prueba de las 100 semillas pendiente |
 | 13 | Construcción con autonomía | "Construcción: lo hacen ellos, decides tú" | 6a, 6a-2 | 6a, 6a-2 y talleres hechos; despensa, leña, tumbas, reparar y lente pendientes |
 | 14 | El saber vive en las personas | "Árbol tecnológico no lineal" | 5 | Hecho (fase 5) |
@@ -43,7 +43,7 @@ Agregado en el review del 19 de diciembre de 2026 (decisión "Review del diseño
 | 19 | Lo que se descubre se ve | "Descubrimientos que se ven" y las fichas de cada fase | 6e y cada fase | 6e hecha; deuda de vista 4 contados y 4 escondidos |
 | 20 | Huertos vivos | "Huertos vivos" | 6f | Tramo 1 hecho; tramos 2 y 3 pendientes |
 | 21 | Lo hecho a mano | "Elaboración: lo que se hace con las manos" | 6g | Tramo 1 unido a main (piezas con material, grado y desgaste); quedan sus pendientes y el tramo 2 |
-| 22 | Comerciar con gente que recuerda | "Comercio: lo que se da, se cambia y se vende" | 7c | Tramo 0 hecho; tramo 1 va con la 6g |
+| 22 | Comerciar con gente que recuerda | "Comercio: lo que se da, se cambia y se vende" | 7c | Tramos 0 y 1 hechos; el tramo 2 espera a la 7b tramo 2 |
 
 ### Cómo se tocan los sistemas
 
@@ -59,8 +59,8 @@ Cada gancho está descrito en las dos secciones que une. Si falta en una, es un 
 | Elaboración ↔ comercio | El contrato del objeto (forma, categoría, material, calidad, autor, estilo, origen, año, marca Nunca); hoy los bienes pasan por `FuenteBienes` (`AlmacenHoy`) | "Comercio" (Lo que necesita de la elaboración) y "Elaboración" (Ganchos para el comercio) | 6g y 7c tramo 1 |
 | Elaboración y comercio → crónica | Pieza con nombre, primer trato, la pieza vendida que vuelve | "Elaboración" (Crónica y Libro) y "Comercio" (Fichas) | Primer trato hecho; piezas en 6g tramo 2 |
 | Construcción ↔ elaboración | Talleres deducidos con grado y puntos de lugar (`tallerDe`, `tallerDeOficio`, `talleres`); el banco lo pone la 6g (`bancoHook`) | "Construcción" (ficha 12) y "Elaboración" (regla 5) | Contrato hecho; uso en 6g |
-| Varias ciudades ↔ saber ↔ eras | La mudanza lleva saber; cada ciudad sabe lo que saben sus vivos; la era es del pueblo entero | "Varias ciudades" (Ganchos), "Árbol tecnológico" y "Eras" | Regla propuesta; la confirma la 7b |
-| Varias ciudades ↔ crónica y lengua | Cada hecho lleva su ciudad (`c`); la ciudad hija deriva a un dialecto | "Varias ciudades" (regla 11) y "La crónica" | Campo hecho; dialecto en 7b |
+| Varias ciudades ↔ saber ↔ eras | La mudanza lleva saber; cada ciudad sabe lo que saben sus vivos; la era es del pueblo entero | "Varias ciudades" (Ganchos), "Árbol tecnológico" y "Eras" | Confirmada e implementada (7b tramo 2, DREV-02) |
+| Varias ciudades ↔ crónica y lengua | Cada hecho lleva su ciudad (`c`); la ciudad hija deriva a un dialecto | "Varias ciudades" (regla 11) y "La crónica" | Hecho (7b tramo 2: dialecto y crónica del pueblo) |
 | Varias ciudades ↔ construcción y elaboración | Obras de sueño con el mismo planificador; pilas y talleres por ciudad, producción por tasa al dormir | "Construcción" (Escala) y "Elaboración" (Varias ciudades) | 7b |
 | Varias ciudades ↔ comercio | Caravanas propias, cuenta entre ciudades, mercaderes con la moneda | "Varias ciudades" (reglas 6 y 7) y "Comercio" (7b) | 7c tramo 2 |
 | Sucesos raros ↔ todo | Toman lugares, personas y objetos reales de cada sistema: la despensa vieja, la crecida grande, la saltona, la hornada que cantó, la sal con arena; dejan relato, nombre del año y ganchos | "Sucesos raros" (En qué era y fase entra) y la subsección "Sucesos raros" de cada sistema | Motor hecho; catálogos por fase |
@@ -76,7 +76,7 @@ Una sola lista para no copiarlos mal. Si cambian en el código por una decisión
 - **Mapa local:** hoy 128 × 128 × 10 en la partida real. El marco de 384 × 384 × 64 con bloques que duermen es de la 6c-3, todavía sin hacer.
 - **Mundo:** 40 × 56 celdas (una celda, un día de camino), unos 10 clanes N2 que se simulan una vez por estación.
 - **Guardado:** `SAVE_VERSION` 5 (comprimido con DEFLATE propio; lee v3 y v4), un bloque por módulo (`sim.saveHooks`). El guardado por partes (v6) es de la 6c-3.
-- **Saber:** 27 descubrimientos en `src/content/saber.ts`. Deuda de vista: 4 contados (`DEUDA_TOPE`: relato, surco, corral, narria) y 4 escondidos (galería, acequia, piedra pulida, luz fría).
+- **Saber:** 28 descubrimientos en `src/content/saber.ts` (el 28.º, "Marcha larga", de la 7b tramo 2). Deuda de vista: 4 contados (`DEUDA_TOPE`: relato, surco, corral, narria) y 4 escondidos (galería, acequia, piedra pulida, luz fría).
 - **Cartas:** título 32, texto 230, causa 120 letras; objetivos de 44 px y letra de 12 px o más; momento de primera vez, uno por día como mucho.
 - **Vasija:** guarda 25 raciones (`VASIJA_CAP`); la 6g la mantiene (decisión "Fase 6 cerrada (completa)").
 - **La mano:** `A_GEAR`, un valor propio de 16 bits (`AGENT_STRIDE` 9), desde la 6g tramo 1; los 5 bits viejos de `A_FLAGS` quedan libres.
@@ -415,7 +415,85 @@ Escritas antes del código. Límites de `LIMITES`: título 32, texto 230, opció
 | Historia | Crónica: "Nacen Los del fuego viejo: {a}, {b} y {c}" (2); "Se deshicieron Los de manos duras" (1) |
 | Era y fase | Piedra Viva; 7, tramo 1 |
 
-**Deuda de vista permitida del tramo 1:** nada en el mapa todavía (la Voz no lleva marca ni la ronda se ve en la orilla). Tramo 2: un adorno de la Voz (la piedra del habla junto al círculo de los mayores) y la fila en la orilla cuando hay ronda.
+**Deuda de vista permitida del tramo 1:** nada en el mapa todavía (la Voz no lleva marca ni la ronda se ve en la orilla). Tramo 2: un adorno de la Voz (la piedra del habla junto al círculo de los mayores) y la fila en la orilla cuando hay ronda. **Pagada en el tramo 2** (fichas S8 y S9): la piedra del habla, el lugar del rito, la bandera de lo disputado y las muescas de la ronda junto al pozo, cada una con su tarjeta al tocarla.
+
+#### Las reglas del tramo 2 (19 de diciembre de 2026)
+
+Decisión "Fase 7, tramo 2: creencias, cisma, consejo, rango y lo reclamado" en `docs/decisiones.md`. Lo fantástico es solo creencia (decisión de David del 19 de diciembre): los espíritus no hacen nada; la doctrina, el cisma y el rito cambian a la gente, no al mundo.
+
+1. **La doctrina nace de la tradición oral.** Desde el día 10, con 3 creyentes o más (devoción ≥ 50 de `src/core/lore`), la colonia toma como doctrina el espíritu que más pesa entre ellos: cada creyente cuenta 10 por el espíritu que venera (el de su oficio) y cada relato que se le atribuye suma las veces que se contó. La doctrina es **datos**: lo que **manda** sale de la costumbre del mito más contado de ese espíritu ("Por eso nadie golpea una pared nueva sin pedir permiso"), y lo que **permite**, **castiga** y **promete** sale de su esfera (`DOCTRINA` en `src/content/sociedad.ts`; lo que promete se dice como creencia: "Dicen que…").
+2. **Creyentes que se alejan.** Cada día, la **lejanía** de cada creyente (0 a 100, pura, no se guarda) suma causas que se leen: venera a otro espíritu (+30), es ferviente (devoción ≥ 75: +15), sus valores chocan con los de la doctrina (hasta +20), el espíritu de la doctrina "no responde" (su favor está enojado y el suyo no: +20), le exigieron volver (+10); y resta si quien habla venera a su mismo espíritu (−15) o si su credo tiene lugar del rito (−10). Con 40 o más se aleja.
+3. **El cisma.** Si 3 o más que se alejan veneran al mismo espíritu y son al menos un tercio de los creyentes, durante 10 días seguidos, el más devoto (a igual devoción, el de mejor trato) se vuelve **profeta** y se apartan: nace **la palabra de {espíritu}**, un segundo credo con su doctrina del mismo modo. Carta sin pausa: "Que cada cual rece a quien quiera" o "Que vuelvan a la doctrina" (la opción sola es la de quien habla: si respeta la tradición o vive para su fe, exige). Exigir deja agravio contra la Voz y suma lejanía; dejar, no. Sus fieles son un bando ("Los de {espíritu}") que resta respaldo si la Voz no está con ellos. Si al credo le quedan menos de 2 fieles 10 días, vuelven a la doctrina. Como mucho un cisma a la vez y uno por año; el primero, no antes de un año desde que nació la doctrina.
+4. **El lugar del rito y el templo: deseo, no orden.** Un credo con 3 creyentes y sin lugar 5 días lo **pide** en Pendientes (por el gancho de avisos de las obras: regla 8 de la construcción). El jugador elige dónde con un toque (tarjeta de una casilla libre: **"Aquí el rito"**) o lo deja estar; si lo deja 10 días, a sus creyentes les pesa ("Piden un lugar para el rito y nadie lo da") y la Voz pierde respaldo. Dentro de un cuarto cerrado es **el templo** (más ánimo). Sus creyentes tienen "Tiene dónde rezar" y su lejanía baja. Se quita con un toque, y eso se siente.
+5. **El consejo con su carta.** Con la Ronda de los mayores sabida y su círculo en el mapa, los tres adultos mayores son **el consejo**: los pleitos llevan "Que decida el consejo" en vez de la Voz (deciden por mayoría, cada uno por sus valores) y cada pelea en la orilla trae su carta: "Que el consejo los reconcilie" (se devuelve la mitad del rencor) o "Que se arreglen solos".
+6. **Lo viejo que se extraña.** Al pasar de era, los mayores y quienes respetan la tradición **extrañan** una costumbre de la era anterior ("Extraña la carne a la brasa", −2 por tres años). Tres o más que extrañan son el bando **"Los de antes"**, en contra de una Voz que no respeta la tradición.
+7. **El rango en el reparto de camas.** El reparto del alba (obras) ordena a los hogares sin lugar por rango (gancho `rangoHook`): primero la Voz, luego el consejo, luego quien codicia; quien desprecia la riqueza o se conforma, al final. Ánimo, con su causa: **envidia** (vanidoso que duerme peor que alguien que no aprecia: "Duerme peor que {o}"), **codicia** (avaro o que ansía riquezas y no tiene el mejor lugar: "Quiere un lugar mejor") y **austeridad** ("Le basta un jergón").
+8. **Falsos herederos.** Al heredarse algo, un adulto avaro o que ansía riquezas y no respeta la ley puede decir que el muerto se lo prometió (una vez de cada cuatro herencias con candidato, flujo "sociedad-fe"). La carta no miente: "Dice que {N} se lo prometió; nadie lo oyó". La Voz no le cree si respeta la ley o desconfía; si no, le cree si lo aprecia mucho. Si pierde, los demás lo miran peor.
+9. **Lo reclamado.** Una cosa "de todos" (pozo, nasa o pieza) la puede **pedir** un adulto avaro, ambicioso o que ansía riquezas: carta "Que sea suyo" / "Que siga de todos" (como mucho una por estación; la opción sola es la de la Voz: si ansía riquezas o es ambiciosa, se la da). A quien respeta la ley no le gusta que lo de todos tenga dueño.
+10. **Costo.** Todo en la pasada del día que ya existía: lejanía O(creyentes), el rango y la cama una búsqueda por adulto (la calidad del cuarto se mira una vez por cama), el resto O(cosas). Estado en el bloque "sociedad" (FORMAT 2; el 1 carga sin creencias). Azar nuevo solo en los falsos herederos (flujo propio, para no mover el del tramo 1).
+
+#### Fichas de vista del tramo 2 (cimiento 19)
+
+Escritas antes del código. Mismos límites que el tramo 1.
+
+**S6 · La doctrina y los que se alejan**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Panel 🗣 → **"La fe"**: la doctrina con su espíritu, de qué relato nació, lo que manda, permite, castiga y promete; cuántos creen y cuántos se alejan, con la causa que más pesa. Ficha → Familia: "Cree en {espíritu}" o "Se aleja de la doctrina: venera a {otro}" |
+| Mecánica | La lejanía con causas; el rito la baja; semilla del cisma |
+| Reemplaza / si se pierde | Si no quedan creyentes, la doctrina queda en la crónica y en el panel como "Nadie la sigue" |
+| Historia | Crónica: "De {relato} nació la doctrina de {espíritu}: {manda}" (2) |
+| Momento | Una línea en la barra |
+| Era y fase | Piedra Viva; 7, tramo 2 |
+| Costo | Un objeto por credo; la lejanía no se guarda |
+
+**S7 · El cisma**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Carta "Se apartan de la doctrina" con el profeta, el espíritu y la causa; panel: el segundo credo con su profeta y sus fieles; bando "Los de {espíritu}"; en el mapa, su lugar del rito con su color |
+| Mecánica | Tolerar o exigir; agravios; bando que resta respaldo; deseo de su propio lugar |
+| Historia | Crónica, importancia 3: "{P} y los suyos se apartaron de la doctrina de {A}: siguen la palabra de {B} ({causa})"; "Los de la palabra de {B} volvieron a la doctrina" (1) |
+| Era y fase | Piedra Viva; 7, tramo 2 |
+
+**S8 · El lugar del rito y el templo**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | **En el mapa**: un anillo de piedras paradas con la piedra del espíritu en el medio, del color del credo (ámbar la doctrina, violeta el cisma); dentro de un cuarto cerrado, con un dintel (templo). Tarjeta: "El lugar del rito de {espíritu}: {n} creyentes rezan aquí. Manda: {manda}" con **Quitar el rito**. Pendientes: el deseo con cuántos lo piden; una casilla libre ofrece **"Aquí el rito"** mientras se pida |
+| Mecánica | Deseo de los creyentes (regla 8 de la construcción); ánimo y lejanía; ignorarlo pesa |
+| Historia | Crónica: "Los creyentes de {espíritu} alzaron su lugar del rito" (2) o "su templo" |
+| Era y fase | Piedra Viva (anillo); templo en cuanto haya un cuarto cerrado |
+
+**S9 · El consejo, la piedra del habla y lo disputado (deuda de vista del tramo 1)**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | **En el mapa**: la **piedra del habla** (una laja alta con una franja del color del respaldo: verde, ámbar o rojo; morada mientras se disputa la voz) junto al círculo de los mayores, o junto a la hoguera si no hay círculo; tarjeta "La piedra del habla: aquí habla {Voz}. Respaldo {r} %". **Lo disputado**: una estaca con un trapo rojo sobre el bancal, el pozo o la nasa en pleito ("Se pleitea por {cosa}: {A} y {B}"). **La ronda en el pozo**: tres muescas junto a cada pozo, la de hoy encendida ("Ronda del agua: hoy es el turno de {nombres}"). Panel: "El consejo: {a}, {b} y {c}" |
+| Mecánica | Pleitos y peleas al consejo con carta |
+| Historia | Crónica: "El consejo de los mayores reconcilió a {a} y {b}" (1); los pleitos dicen quién decidió |
+| Era y fase | Piedra Viva (piedra, estaca, muescas); consejo desde el Asentamiento |
+
+**S10 · Lo viejo que se extraña y el rango**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Ánimo: "Extraña la carne a la brasa", "Duerme peor que {o}", "Quiere un lugar mejor", "Le basta un jergón". Panel: bando "Los de antes" con "Extrañan {costumbre}". Barra: "{n} duerme primero en el reparto: habla por todos" la primera vez |
+| Mecánica | Orden del reparto del alba; bando de lo viejo |
+| Historia | Crónica: "Nacen Los de antes: …" (bandos del tramo 1) |
+| Era y fase | Al pasar al Asentamiento (lo viejo); rango desde la Piedra Viva |
+
+**S11 · Falsos herederos y lo reclamado**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Carta "Pleito por {cosa}" con "{F} dice que {N} se lo prometió; nadie lo oyó"; carta "{n} pide {cosa}" con "Que sea suyo" / "Que siga de todos". Ficha: "Lo pidió el día…" en Lo suyo; ánimo "Lo llamaron mentiroso", "Le negaron {cosa}" |
+| Mecánica | Pleitos con causa falsa que la carta nombra; la Voz decide por sus valores |
+| Historia | Crónica: "{F} dijo que {N} le prometió {cosa}: se le dio a {G}" (2); "{n} pidió {cosa}, que era de todos: se le dio" (1) |
+| Era y fase | Piedra Viva; 7, tramo 2 |
+
+**Queda para el tramo 3** (anotado): leyes que suben o bajan el respaldo ante cada bando, clases (metal, muela, dueños de talleres), deudas que se heredan, gobierno por era y por ciudad (7b), la reforma (el credo apartado que se vuelve doctrina), la secularización y la fe que frena o empuja un saber.
 
 ## Generación procedural: mundo, historia, culturas y eventos
 
@@ -633,7 +711,7 @@ Un sistema diario en 24 tajadas, como la vida y el saber: cada tajada mira unos 
 - **Fase 6b (agua):** suma detonantes de agua (crecida rara, charca que se seca de golpe, hundimiento por acequia). Pendiente: la 6b se cerró sin ellos; la crecida grande queda para el siguiente tramo de la 6d.
 - **Fase 6f (huertos), tramo 3:** la saltona, "El año sin pájaros" y "El rastrojo que se escapó".
 - **Fase 6g y 7c:** las piezas de la elaboración ("La hornada que cantó") y del comercio ("Sal con arena"), con objetos reales.
-- **Fase 7b (varias ciudades):** una ciudad dormida no tiene sucesos raros por pieza; si su resumen cumple un detonante, llega como noticia con el retraso del mensajero (pendiente de diseñar en la 7b).
+- **Fase 7b (varias ciudades):** una ciudad dormida no tiene sucesos raros por pieza; si su resumen cumple un detonante, llega como noticia con el retraso del mensajero (hecho en la 7b tramo 2: fiera, derrumbe y crecida, en `src/core/ciudades`; se cuenta en su mapa al despertar).
 - **Fase 7 (sociedad):** la familia social completa (pleitos, herencias, modas, ideas compartidas, falsos herederos) y ganchos de leyes y propiedad.
 - **Fase 8 (historia previa y director):** ganchos que vienen de la historia previa (ruinas, objetos, rencores) y peculiaridades del mundo que nacen de lo que pasó antes; el director y los sucesos raros comparten la separación entre golpes.
 - **Fase 9 (guerra):** sucesos raros de guerra (un desertor que vuelve, un ejército que se pierde en la nieve).
@@ -830,7 +908,7 @@ Las escribió el agente de vista y profundidad el 19 de diciembre de 2026, **des
 
 Pedido de David (18 de diciembre de 2026): que el pueblo pueda tener **varias ciudades en el mismo mundo**, que compartan y muevan recursos y personas, comercien entre ellas y respondan a una ciudad principal, con los problemas que eso trae (una ciudad que quiere irse), y que el **mapa local sea más ancho y más hondo** que los 128 × 128 × 10 de hoy, para que una colonia con miles de habitantes tenga dónde construir, excavar y sacar recursos, sin perder la escala ya medida en su teléfono (500 N0 + 10 000 N1: media 0,30 ms por tick, máximo 2,8 ms; dibujo a 60 fps). La decisión completa está en `docs/decisiones.md` ("Varias ciudades y mapas grandes", 2026-12-18). Responde la pregunta abierta 2.
 
-*Cimientos 11, 7, 15 y 17. Estado (19 de diciembre de 2026): la 6c hizo los tramos 1 y 2 (caminos por páginas, barridos por bloque y sin picos en mapas grandes); el mapa por bloques que duermen y lo que sigue pasan a la 6c-3; la 7b tramo 1 está en curso.*
+*Cimientos 11, 7, 15 y 17. Estado (19 de diciembre de 2026): la 6c hizo los tramos 1 y 2 (caminos por páginas, barridos por bloque y sin picos en mapas grandes); el mapa por bloques que duermen y lo que sigue pasan a la 6c-3; la 7b hizo los tramos 1 y 2.*
 
 ### La idea en dos frases
 
@@ -929,7 +1007,7 @@ Cuentas: encabezados de bloque, 16 B × 36 864 bloques del marco = 0,6 MB; cada 
 - **Fase 6 (cerrada):** cada hecho de la crónica puede llevar la ciudad donde pasó (`c`; hoy casi siempre la 0).
 - **Fase 6c, nueva: mapa hondo y ancho (motor).** Después de la 6b y antes de la 7. Bloques de 16 × 16 × 1 que duermen, marco fijo de 384 × 384 × 64 con ventana abierta, generador por bloque, ventana de caminos, barridos por resumen, dibujo por mosaicos y ventana visible, guardado v6 por partes, "el fondo se abre al bajar" y "tomar tierra", con los tamaños de la Piedra Viva y el Asentamiento. *Lista cuando:* una partida de 192 × 192 × 24 con 500 N0 + 10 000 N1 cumple media ≤ 0,5 ms y máximo ≤ 4 ms en el teléfono de David, dibuja a 60 fps, y guardar a mitad y seguir sigue siendo igual a no guardar. **Estado:** hechos los tramos 1 (caminos por páginas, barridos por bloque) y 2 (sin picos); falta medirlo en el teléfono (REV6C-04). Lo demás (bloques que duermen, marco y ventana, generador por bloque, mosaicos, guardado v6, "el fondo se abre al bajar", "tomar tierra") es la **6c-3**, con esta misma condición.
 - **Fase 7 (sociedad):** las caravanas de comercio con clanes vecinos usan el mismo objeto caravana; las leyes y el gobierno valen para todas las ciudades.
-- **Fase 7b, nueva: varias ciudades.** Expedición, aldea hija, ciudad dormida con tasas aprendidas, despertar con obras de sueño, envíos y mudanzas, caravanas con riesgo, apego con sus tramos y peticiones, gobernador, encargo y tributo, la lengua que deriva. *Lista cuando:* la prueba de fidelidad pasa (un año dormida y uno despierta quedan a menos de 15 %), despertar cuesta menos de 300 ms en el teléfono, y en una partida larga una ciudad hija pide algo sin que nadie lo haya programado como evento fijo. **Estado:** tramo 1 en curso (19 de diciembre de 2026); su ficha y su decisión las escribe la 7b.
+- **Fase 7b, nueva: varias ciudades.** Expedición, aldea hija, ciudad dormida con tasas aprendidas, despertar con obras de sueño, envíos y mudanzas, caravanas con riesgo, apego con sus tramos y peticiones, gobernador, encargo y tributo, la lengua que deriva. *Lista cuando:* la prueba de fidelidad pasa (un año dormida y uno despierta quedan a menos de 15 %), despertar cuesta menos de 300 ms en el teléfono, y en una partida larga una ciudad hija pide algo sin que nadie lo haya programado como evento fijo. **Estado:** tramos 1 y 2 hechos (19 de diciembre de 2026). La hija pide sola (`peticion.slow.test.ts`) y despertar cuesta menos de 300 ms; la fidelidad dejó de pasar tras la 6g (ver "Fase 7b, tramo 2" en `docs/decisiones.md`).
 - **Fase 8 (historia previa):** ciudades viejas del propio pueblo, en ruinas o vivas, que se pueden reclamar.
 - **Fase 9 (guerra):** independencia, guerra civil, sofocar o dejar ir, volver a unirse, conquistar.
 - **Fase 10 (eras 3 a 6):** topes de ciudades y de mapa por era, moneda y mercaderes, ciudades libres, caverna honda y Mar de Brasa.
@@ -937,13 +1015,13 @@ Cuentas: encabezados de bloque, 16 B × 36 864 bloques del marco = 0,6 MB; cada 
 
 ### Ganchos con otros sistemas
 
-- **Saber (cimiento 14).** Regla propuesta (la confirma la 7b): cada ciudad sabe lo que saben sus vivos; hacer, reparar y enseñar piden un portador en esa ciudad; lo hecho se usa en todas; un saber no se pierde para el pueblo mientras quede un portador en alguna; la mudanza lo lleva.
-- **Eras (cimiento 8).** Regla propuesta: la era es del pueblo. Población, energía y conocimiento suman todas las ciudades (las dormidas por su resumen); instituciones y estabilidad se miden en la principal y bajan con cada ciudad díscola.
+- **Saber (cimiento 14).** Regla confirmada por la 7b tramo 2 (DREV-02): cada ciudad sabe lo que saben sus vivos; hacer, reparar y enseñar piden un portador en esa ciudad; lo hecho se usa en todas; un saber no se pierde para el pueblo mientras quede un portador en alguna; la mudanza lo lleva.
+- **Eras (cimiento 8).** Regla confirmada por la 7b tramo 2 (DREV-02): la era es del pueblo (la de la principal; la hija sube a ella al despertar). Población, energía y conocimiento suman todas las ciudades (las dormidas por su resumen); instituciones y estabilidad se miden en la principal y bajan con cada ciudad díscola.
 - **Crónica y lengua (cimiento 15).** Cada hecho lleva su ciudad (`c`); los capítulos de fundar, separarse, volver y mudar la sede; la ciudad hija deriva a un dialecto con el generador de la fase 6.
 - **Construcción (cimiento 13).** Las obras de sueño son el planificador de la 6a con su semilla; la autonomía de cada ciudad sigue al gobernador.
 - **Huertos y agua.** La ciudad dormida rinde por cultivo y condiciones esperadas, sin pestes por bancal (ver "Huertos vivos", Qué cuesta), y sus cuencas bajan por tasa.
 - **Elaboración y comercio.** Pilas, reservas y talleres por ciudad; especialidades por lugar; envíos por cargas; la cuenta entre ciudades y las caravanas del comercio (7c tramo 2).
-- **Sucesos raros.** La ciudad mirada los tiene como siempre; la dormida, solo como noticia con retraso si su resumen cumple un detonante (a diseñar en la 7b).
+- **Sucesos raros.** La ciudad mirada los tiene como siempre; la dormida, solo como noticia con retraso si su resumen cumple un detonante (7b tramo 2, DREV-07: fiera por el peligro de su celda, derrumbe por lo que cava, crecida en primavera si tiene agua; el hecho se cuenta en su mapa al despertar).
 - **Mapas grandes.** La 7b tramo 1 puede guardar el mapa de cada ciudad entero, comprimido como hoy (unos 1 MB por ciudad de 128 × 128 × 10); los bloques que duermen y el guardado por partes de la 6c-3 hacen falta antes de que el mapa crezca a 192 × 192 × 24 o haya más de dos ciudades.
 
 ### Lo primero que se puede implementar
@@ -960,7 +1038,13 @@ Una **prueba de rendimiento antes que el juego**: sumar a `bench.html` un mapa d
 - **Despertar.** Solo al alba (el reloj de la otra salta días enteros). Se carga su archivo, se le pone al día el reloj y el pueblo, y se aplican las **obras de sueño**: reservas del resumen, muertes (los más viejos; después, las de hambre), nacimientos (madre al azar de la propia ciudad), casillas cavadas junto a lo abierto y cerca de la gente (nunca junto al agua) y bancales junto a los que hay si se sabe sembrar.
 - **Expedición.** Pide era ≥ Asentamiento, lugar en el tope, salir de la ciudad principal, al menos 40 adultos (quedan siempre más de los que se van) y comida para llevar 10 por cabeza dejando 5 por cabeza aquí. Van hasta 7 adultos de menos de 55 años: parejas juntas con sus hijos niños, solteros, y si nadie sabe sembrar se cambia uno por quien sepa. Lugares: hasta 3 en el mundo a 2 a 8 días de marcha, por puntaje de `siteAt`. Cada ciudad tiene su propia crónica: los hechos de la hija llevan `c` = su id.
 
-**Tramo 2 (pendiente).** Caravanas con riesgo por celda y muertes en el camino (la expedición del tramo 1 llega siempre entera); envíos (fijo, de una vez) y mudanzas; apego con distancia, tramos y peticiones (una hija que pide algo sin evento fijo, condición de la fase); gobernador, encargo y tributo; la lengua y el estilo que derivan en la hija; saber nuevo de la dormida (líneas de indagación, hoy solo cuenta); crónica compartida del pueblo con ids de persona globales (hoy cada ciudad tiene su crónica y sus ids); un mundo compartido entre ciudades (hoy cada ciudad lleva su bloque "mundo"); el saber "Marcha larga" como condición (hoy basta la era); expediciones desde cualquier ciudad; obras de sueño repartidas en varios ticks si alguna vez pasan de 300 ms.
+**Tramo 2 (hecho el 19 de diciembre de 2026, decisión "Fase 7b, tramo 2").** Caravanas con riesgo por celda (`caravanas.ts`: cada día de marcha, el peligro de la celda donde va, con su causa: clan belicoso, fieras, frío, sed o río) que pierden carga o gente, también la expedición; envíos de una vez y fijos (3 por ciudad, cada estación, sin tocar 8 🍄 por cabeza) y mudanzas (una pareja con sus hijos, con ficha, saber e id global); apego (`apego.ts`) con sus causas, que se mueve de a 1 o 2 por día hacia su meta, cuatro tramos y peticiones que salen de la causa que más pesa (menos tributo, comida, algo a cambio, familias, otro gobernador, una fiesta), con el retraso del mensajero y la carta Conceder / No; la díscola retiene envíos y tributo, la ruptura avisa (irse es de la fase 9); gobernador (entre sus nombrados), encargo (cambia lo que hace dormida: `ENCARGO_PCT`) y tributo (10 % o 25 % del excedente por estación); la lengua deriva con la distancia y se refresca con mudanzas, y pasado el umbral la hija se nombra en su dialecto (una lengua hermana de la del pueblo: `DIALECTO_BASE` en `idioma/lengua.ts`); saber nuevo mientras duerme (hasta 2 por despertar, entre lo que se podía indagar); sucesos raros de la dormida (fiera, derrumbe, crecida: DREV-07) con noticia y hecho al despertar; crónica del pueblo con ids de persona globales (`gid`, `alias`); mundo y lengua que viajan con la ciudad despierta; expediciones desde cualquier ciudad, con "Marcha larga" en el Asentamiento; la era del pueblo (DREV-02: `puebloDe` en `eras/meters.ts`). *Queda:* el estilo que deriva (6g), prioridades por defecto del encargo despierta, que la caravana se vea entrar por el borde y caminar al almacén, rutas en el mapa del mundo (7c tramo 2), mercaderes por su cuenta (Hierro), independencia (fase 9), y volver la fidelidad a menos de 15 % (ver la decisión: tras la 6g la colonia despierta cambia hasta 24 % de un año al otro).
+
+- **V6 · Apego de una ciudad hija.** Qué se ve: en su fila del 🏘 Pueblo, una cara y el número con su tramo ("😊 61 fiel", "😐 48 tibia", "😠 22 díscola", "💢 6 habla de irse"). Al tocar la fila se abre "¿Por qué 61?" con cada causa y su valor ("−18 paga mucho tributo", "+6 tres familias tienen parientes en la principal"). Cada cambio de tramo es un hecho del pueblo; pasar a díscola o volver a fiel llega como carta con el mensajero.
+- **V7 · Perillas.** En la fila abierta: Encargo (Libre, Granero, Cantera, Mina, Frontera), Tributo (Nada, Poco, Mucho) en botones de 44 px con el elegido en ámbar, y "Gobernador: X" con "Que gobierne Y". Lo que cambia se dice en una línea del registro y, el gobernador, en la crónica.
+- **V8 · Envíos y caravanas.** En la fila abierta de otra ciudad: "Mandar 20 🍄", "Mandar 10 🪨", "20 🍄 cada estación", "Mudar una familia" (o su causa) y "Que mande 20 🍄 cada estación"; los envíos fijos de cada ciudad con ✕. Abajo, "🐂 En camino" con cada caravana ("El tributo de Tolonus a Arboleda (40 🍄): llega en 3 días"). Al llegar con gente o con percances, carta con lo que pasó ("Una fiera se llevó 25 🍄"); los envíos de rutina son una línea.
+- **V9 · La hija pide.** Carta "Tolonus pide menos tributo" con su texto, Conceder / No y "¿Por qué?" ("Apego 48 (tibia: bajo 60). Le pesa: paga mucho tributo."). Llega con el retraso del mensajero; la fila de la ciudad dice "📜 Pide …" mientras tanto. Sin respuesta se elige No.
+- **V10 · El pueblo.** "📖 Historia del pueblo" con lo último de todas las ciudades ("Año 2, verano · En Tolonus ya se dicen Tolankai."); el dialecto también en la fila ("(se dicen Tolankai)"). Las noticias de una dormida ("Noticias de Tolonus: una fiera…") llegan como carta con retraso, y al despertar la carta "Llegas a" dice "llegaron 2 de otra ciudad", "dio con …" y "pasó algo que contar (está en la crónica)".
 
 **Fichas de vista (cimiento 19).**
 
@@ -1343,7 +1427,20 @@ Decisión en `docs/decisiones.md` ("Menú de construcción: Demoler, Pulir y Mur
 | Reemplaza | El "🗑 Quitar hoguera" de la tarjeta (ahora es Demoler); la Escalera deja la barra y entra al menú |
 | Historia | Un renglón en el registro ("desarmó el huerto", "levantó un muro", "pulió la pared"); no son hechos de la crónica |
 | Costo | Bloque `construir` chico (reserva por material, muros, pulidas, órdenes); sistema diario y la reserva se cuadra en un `settleHook`. Nada del tamaño del mapa |
-| Pendiente (tramo 2) | **Suelo** (enlosar con material), grabar, que la cuadrilla N1 haga estas órdenes, y que Quitar de la acequia y de las obras pase por un colono |
+| Pendiente (tramo 2) | ~~**Suelo** (enlosar con material), grabar, que la cuadrilla N1 haga estas órdenes, y que Quitar de la acequia y de las obras pase por un colono~~ Hecho: ver Ficha 13b |
+
+#### Ficha 13b · Suelo, Grabar y un solo camino para quitar (menú 🔨, tramo 2, 2026-12-19)
+
+Decisión en `docs/decisiones.md` ("Menú de construcción, tramo 2"). Mismo código que la Ficha 13.
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | En ⛏ Roca, una fila nueva **▦ Suelo** ("1 🪨 de granito por casilla · suelo de piedra") bajo el Muro, que comparte con él la ficha del **material**. Pulir dice "luego se graba". La tarjeta de una pared o un suelo pulidos ofrece **🖋 Grabar**; grabada, dice "🖋 Grabado por Hilda el año 3: «El invierno de las brasas», un relato de la tradición". La de una losa: "▦ Suelo de losas de granito". En el mapa: marca de Suelo, cuadrícula punteada sobre arena; de Grabar, un cincel con chispa de oro; la losa hecha, el tono de su material con juntas corridas; el grabado, una espiral tallada con borde de luz. La tarjeta de la obra sola cambia "Quitar" por **🗑 Demoler**, y la del agua ya no tiene "Quitar la acequia" (queda el 🗑 Demoler de la casilla) |
+| Mecánica | **Suelo**: 1 piedra del material por casilla, sin saber, construcción. Suelo de piedra: se puede pulir; con la mitad del suelo enlosado o pulido, +1 a la calidad. Demoler la losa devuelve su piedra con su material. **Grabar**: solo sobre lo pulido, artesanía; quien graba elige el tema de los relatos que sabe o de lo notable de la crónica; +1 por grabado (hasta 2), con el tema en "¿Por qué?". **La cuadrilla N1** hace las cinco órdenes. La **hoguera demolida** devuelve lo que le quedaba de fuego en tallos. Quitar una obra o una acequia es siempre Demoler: un colono la desarma (lo fantasma se va al instante) |
+| Reemplaza | "Quitar" de la obra sola y "Quitar la acequia" (ahora Demoler); la orden `quitar_acequia` del núcleo |
+| Historia | El grabado guarda autor, año y tema: la tradición y la crónica quedan en la piedra de los cuartos; el registro dice "Hilda grabó en la pared: «…»". No es un hecho nuevo de la crónica (ya lo es lo que cuenta) |
+| Costo | Dos mapas chicos en el bloque `construir` (losas, grabados); el tema se elige al terminar (tres relatos y tres hechos); la calidad mira los vecinos del cuarto una vez más, solo al despertar y al mirar |
+| No entra | Puertas y puentes: sin mecánica que los pida todavía (cuartos sin puertas, sin temperatura por cuarto ni asaltos; el agua por cuencas). Puerta con la chimenea o los asaltos; puente con las rutas y el peaje (era 4) |
 
 ## Descubrimientos que se ven
 
@@ -2530,7 +2627,7 @@ Al escribir estas fichas no había código de la 6f en el repositorio. *Estado a
 
 Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desarrollamos todo un sistema de elaboración de distintos tipos, aparte de herramientas de diferentes tipos y calidades según lo que arme, suerte y nivel de habilidad, necesitamos que si se aprende sobre barro, que eso desbloquee que alguien arme los recipientes por ejemplo y cosas asi. Esto es re complejo. Necesitamos investigarlo, y que se puedan vender cosas asi también. Será largo y quiero ser super ambicioso"*. Esta sección es **la parte del comercio y la venta**; la elaboración (objetos, materiales, calidades, talleres) la diseña otro agente en paralelo y aquí solo se dice **qué necesita de ella** el comercio. Decisión completa en `docs/decisiones.md` ("Comercio", 2026-12-18) y cimiento 22.
 
-*Cimientos 22, 21, 20, 16 y 17. Estado (19 de diciembre de 2026): tramo 0 hecho (decisión "Fase 7c, tramo 0"); el tramo 1 espera los objetos de la 6g; el tramo 2, las caravanas de la 7b.*
+*Cimientos 22, 21, 20, 16 y 17. Estado (19 de diciembre de 2026): tramos 0 y 1 hechos (decisiones "Fase 7c, tramo 0" y "Fase 7c, tramo 1"); el tramo 2 (caravanas propias, rutas, la junta, la vara partida, comercio entre ciudades y entre clanes) va después de la 7b tramo 2, que trae el objeto caravana.*
 
 ### La idea en una frase
 
@@ -2538,7 +2635,9 @@ Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desar
 
 ### Qué hay hoy en el código
 
-*Desde la 7c tramo 0:* `src/core/comercio/` (bloque `comercio`) reemplaza la oferta fija por la **carta de trato** (Damos / Recibimos, barra, Aceptar / Otra propuesta / No por ahora; 2 toques), con "¿Por qué este precio?" por cláusulas (`valor.ts`: escasez, distancia, gusto, hartazgo), la voz del trato, la reserva mínima que calcula la colonia, lo que queda "para tratar", la lista Nunca por categoría, la cuenta de favores, el hartazgo (−15 % por lote, piso 25 %) y la piedra del trato con los forasteros que acampan. Los bienes pasan por `FuenteBienes` (hoy `AlmacenHoy`, siete categorías) para que la 6g ponga objetos sin cambiar la carta. Lo que sigue es lo que había antes del tramo 0, leído sin tocar (`src/core/world/index.ts`, `gen.ts`, `src/content/mundo.ts`):
+*Desde la 7c tramo 0:* `src/core/comercio/` (bloque `comercio`) reemplaza la oferta fija por la **carta de trato** (Damos / Recibimos, barra, Aceptar / Otra propuesta / No por ahora; 2 toques), con "¿Por qué este precio?" por cláusulas (`valor.ts`: escasez, distancia, gusto, hartazgo), la voz del trato, la reserva mínima que calcula la colonia, lo que queda "para tratar", la lista Nunca por categoría, la cuenta de favores, el hartazgo (−15 % por lote, piso 25 %) y la piedra del trato con los forasteros que acampan. Los bienes pasan por `FuenteBienes` (hoy `AlmacenHoy`, siete categorías) para que la 6g ponga objetos sin cambiar la carta.
+
+*Desde la 7c tramo 1:* las herramientas de la repisa y las vasijas de la 6g entran al trato **como piezas** (`FuenteBienes.piezas`, una línea por pieza; vasijas como octava categoría), con el precio por partes (`valor.ts`: trabajo de la forma, material, grado, desgaste, renombre del autor por sus hechos en la crónica, estilo nuestro para otra lengua o para la tradición alta, lo que el clan aprecia), cada parte una línea del "¿Por qué este precio?". Lo que traen de afuera entra como pieza ajena con su origen en la tarjeta de la pieza. Cada clan guarda en el bloque dos cosas que aprecia y de 0 a 2 tabúes (de sus valores y una suerte fija de su familia de lengua); un tabú sabido nunca entra en una propuesta y uno desconocido se rompe una vez (se van ofendidos). Agravios (hasta 4 por clan, con causa, año y peso que baja un cuarto por año) que suben lo que piden y, si pesan 45, cierran el trato; el depósito mudo con los clanes de otra lengua; el pedido de lo que se debe. Lo que sigue es lo que había antes del tramo 0, leído sin tocar (`src/core/world/index.ts`, `gen.ts`, `src/content/mundo.ts`):
 
 - El mundo es de 40 × 56 celdas con unos **10 clanes** (`clanCount` = celdas / 220, entre 4 y 40) como **cohortes N2** (niños, adultos, ancianos), con valores de cultura, espíritu, lengua, belicosidad y capacidad. Se simulan una vez por estación.
 - Cada clan tiene una **relación** de −100 a 100 que vuelve despacio a una base (cultura parecida y cercanía acercan; belicoso, −30) y un contador `trades`.
@@ -2756,7 +2855,8 @@ Cada ficha sigue la plantilla de "Descubrimientos que se ven" (vista, mecánica,
 - *Reemplaza:* nada: es la forma de empezar con un extraño, en cualquier era.
 - *Historia:* gancho de sucesos raros ("El que no hablaba"); el primer trato con palabras se anota.
 - *Momento:* "Alguien dejó pieles junto a la piedra y se fue".
-- *Era y fase:* Piedra Viva; 7c, tramo 1. *Costo:* un estado por clan.
+- *Era y fase:* Piedra Viva; 7c, tramo 1 (hecho). *Costo:* un estado por clan.
+- *Cómo quedó (tramo 1):* mudo si el clan es de otra familia de lengua, nadie en la colonia lleva su apellido (un migrante suyo habla su lengua) y van menos de dos tratos en silencio. No se ve a nadie en su campamento: solo el humo de su fogata y su manta junto a la piedra; la carta dice "Alguien dejó … junto a la piedra" con "Dejar lo nuestro" / "No dejar nada" y una sola propuesta: la colonia no sabe lo que piden y deja lo parejo y un poco más (110 %, la línea de la barra lo dice). Si de verdad piden más (desconfían, les debemos, agravios), no se llevan nada y queda el agravio leve "les dejamos poco en la piedra". Tras dos tratos en silencio, la voz "ya entiende algo de su lengua".
 
 **Ficha 4 · La carta de trato y "¿Por qué este precio?"**.
 - *Vista:* la carta de "Con el dedo"; las cantidades en palabras hasta tener muescas.
@@ -2822,7 +2922,7 @@ Cada ficha sigue la plantilla de "Descubrimientos que se ven" (vista, mecánica,
 - *Reemplaza:* la etiqueta de relación de hoy (`relacionLabel`).
 - *Historia:* cada agravio y su perdón quedan en la crónica.
 - *Momento:* ninguno.
-- *Era y fase:* Asentamiento; 7c, tramo 1. *Costo:* menos de 100 bytes por clan.
+- *Era y fase:* Asentamiento; 7c, tramo 1 (hecho: aprecian, tabúes sabidos, agravios con su año y "otra lengua" en la ficha del clan del mapa del mundo). *Costo:* menos de 100 bytes por clan.
 
 **Ficha 12 · El objeto ajeno en la mano**.
 - *Vista:* lo comprado se dibuja con el estilo y la paleta del clan de origen (el tinte de material que ya existe, más un tinte de estilo); en la mano de quien lo usa (`hand.ts`); la ficha dice de dónde viene.
@@ -2830,7 +2930,23 @@ Cada ficha sigue la plantilla de "Descubrimientos que se ven" (vista, mecánica,
 - *Reemplaza:* el recurso sin cara.
 - *Historia:* el viaje del objeto (vendido, revendido, vuelto).
 - *Momento:* la primera vez que alguien usa algo de afuera: "Brann corta con un cuchillo de los Peñahonda".
-- *Era y fase:* Asentamiento; 7c, tramo 1, con la elaboración. *Costo:* 4 bytes por objeto (origen y año) y un tinte.
+- *Era y fase:* Asentamiento; 7c, tramo 1, con la elaboración (hecho el origen: la tarjeta de la pieza dice "Hecha en la tierra de los X; la trajeron a la piedra el año N", y la primera vez que alguien usa algo de afuera queda en la crónica; el tinte de estilo queda para la vista). *Costo:* 4 bytes por objeto (origen y año) y un tinte.
+
+**Ficha 26 · Lo que un clan aprecia y sus tabúes** (tramo 1).
+- *Vista:* en la ficha del clan, "Aprecian: la obsidiana, que corta como ninguna y la piedra pulida" (desde el primer trato) y "Tabúes: 🚫 el hueso es de los muertos" (solo los sabidos); en la carta, una línea en ámbar cuando la voz o un migrante nota un tabú ("Orla cree que a los Ulvar no les gusta: para ellos el hueso es de los muertos"); en "¿Por qué este precio?", "Los Ulvar aprecian la piedra pulida (+30 %)".
+- *Mecánica:* dos cosas que aprecian (+30 %) y de 0 a 2 tabúes, de sus valores (fe y tradición dan tabúes; artesanía, riqueza y familia, gustos) y de una suerte fija (la de los tabúes es la de su familia de lengua: los de una misma lengua suelen compartirlos). Un tabú sabido nunca entra en una propuesta; uno desconocido se rompe una vez al aceptar: nada se mueve, se van, carta "Los Ulvar se fueron ofendidos" con la causa, agravio y desde ahí se sabe. Se sabe antes por una voz de Trato social 5 o más, o por alguien que vino de ese clan.
+- *Reemplaza:* el gusto solo por valores del tramo 0, que sigue.
+- *Historia:* el tabú roto y el agravio quedan en la crónica.
+- *Momento:* el primer tabú notado antes de romperlo (la línea de la carta).
+- *Era y fase:* todas; 7c, tramo 1. *Costo:* 4 bytes por clan y un bit por tabú sabido.
+
+**Ficha 27 · El precio de una pieza** (tramo 1).
+- *Vista:* en la carta, la línea dice la pieza con su marca de calidad y su autor ("pico de obsidiana fino ••, de Hilda"); "¿Por qué este precio?" la desarma: "Pico de obsidiana: 9 (lleva el trabajo de tallar) · Obsidiana: la piedra que mejor corta (×2) · Fino •• (×2,5) · Usado: ya se usó (−20 %) · La hizo Hilda, de quien la crónica cuenta 3 hechos (+15 %) · Los Ulvar hablan otra lengua: nuestro estilo es raro para ellos (+20 %) · …".
+- *Mecánica:* se dan solo las piezas de la repisa de cada forma que pasan su reserva (nunca una obra ni una por romperse) y las vasijas sobre lo que pide la despensa; la voz arma la propuesta con ellas como con los lotes. Lo que traen son piezas ajenas de su tierra (cuarcita de la montaña, obsidiana del desierto) y de su mano (buenas si admiran la artesanía), de la forma que más le falta a la colonia.
+- *Reemplaza:* la "herramienta de piedra" sin cara del tramo 0 (que sigue sin la elaboración).
+- *Historia:* la pieza vendida sale de la colonia; lo comprado guarda su origen.
+- *Momento:* ninguno: basta con que se lea.
+- *Era y fase:* todas; 7c, tramo 1. *Costo:* armar la propuesta mira las piezas de la repisa (unas decenas), una vez por visita.
 
 **Era del Bronce y las Runas**
 
@@ -2965,8 +3081,8 @@ Cada ficha sigue la plantilla de "Descubrimientos que se ven" (vista, mecánica,
 Propuesta: una fase **7c. Tratos (comercio)**, en tramos que siguen a lo que cada uno necesita.
 
 - **Tramo 0 (hecho el 18 de diciembre de 2026; quedaron para el tramo 1 Insistir, mandatos con tono, agravios, tabúes, depósito mudo y los descubrimientos del comercio):** reemplaza la carta de dos botones de `world/index.ts` por la **carta de trato** sobre lo que hoy existe (comida por cultivo cuando llegue la 6f, piedra, mena), con **"¿Por qué este precio?"**, la **voz del trato**, la **reserva mínima** y "para tratar", la **cuenta de favores**, el **hartazgo** y la **piedra del trato** con los forasteros que se ven acampar. Puede ir en paralelo con la 6a a la 6f: toca el mundo y el contenido, no el mapa ni los huertos. *Listo cuando:* un trato completo se hace en 3 toques o menos; ninguna cláusula de "¿Por qué?" es falsa (prueba que las vuelve a evaluar); en 20 semillas × 30 años con la estrategia normal el comercio no saca la comida por cabeza de 10 a 60 días al final del otoño (ECON-01); vender el mismo lote cinco veces a un clan en una estación paga la mitad o menos que la primera; y el costo cumple la meta.
-- **Tramo 1, con el primer tramo de la elaboración (objetos con valor):** valor por partes, gusto por cultura, escasez por región, tabúes que se aprenden, agravios, lista Nunca, depósito mudo, el objeto ajeno en la mano y su origen, hechos de la crónica. *Listo cuando:* en una partida de 30 años al menos un objeto comprado se ve en una mano con su origen en la ficha; ningún tabú conocido entra en una propuesta; y la lista Nunca no se rompe en 100 semillas.
-- **Tramo 2, con la 7b (caravanas y ciudades):** caravanas propias ("Los que van"), rutas en el mapa del mundo, la junta, la vara partida, la cuenta entre ciudades, el comercio entre clanes (N2) y la dependencia. *Listo cuando:* una ruta se corta por una causa del mundo y la carta lo dice; un clan que depende de la colonia la avisa de un peligro sin que nadie lo programe; y el costo sigue en la meta.
+- **Tramo 1, con el primer tramo de la elaboración (objetos con valor), hecho el 19 de diciembre de 2026** (decisión "Fase 7c, tramo 1"; quedan para después Insistir, los mandatos con tono, la escasez por región que cambia con la estación, los descubrimientos del comercio, el tinte de estilo de lo ajeno y la ficha "Mano abierta"): valor por partes, gusto por cultura, escasez por región, tabúes que se aprenden, agravios, lista Nunca, depósito mudo, el objeto ajeno en la mano y su origen, hechos de la crónica. *Listo cuando:* en una partida de 30 años al menos un objeto comprado se ve en una mano con su origen en la ficha; ningún tabú conocido entra en una propuesta; y la lista Nunca no se rompe en 100 semillas.
+- **Tramo 2, después de la 7b tramo 2 (caravanas y ciudades; necesita su objeto caravana y la cuenta entre ciudades):** caravanas propias ("Los que van"), rutas en el mapa del mundo, la junta, la vara partida, la cuenta entre ciudades, el comercio entre clanes (N2) y la dependencia. *Listo cuando:* una ruta se corta por una causa del mundo y la carta lo dice; un clan que depende de la colonia la avisa de un peligro sin que nadie lo programe; y el costo sigue en la meta.
 - **Fase 9 (guerra):** ganas de guerra por agravios, codicia y dependencia; asaltos, embargos, peaje de guerra, la paz comprada. *Listo cuando:* en 20 partidas de 100 años, al menos una guerra nace de un agravio de comercio que la crónica cuenta.
 - **Fase 10 (eras 3 a 6):** balanza, estaño, patio de los forasteros, deuda en barro, moneda, peaje, mercado, gremio mercante, letra, casa de tratos, gran feria, hoja de precios.
 - **Fase 6d (sucesos raros):** las piezas de comercio de la tabla entran con el catálogo de cada era.
@@ -3718,7 +3834,7 @@ Leyenda: ✅ cerrada · ◐ en curso o hecha en parte · ○ por hacer. Las cond
 | 6g | ◐ tramo 1 (unido: herramientas y recipientes con material, grado y desgaste; quedan sus pendientes); ○ tramo 2 | 6e, 6a tramo 2 primera parte | La de la lista |
 | 7 | ◐ tramo 1 | 6, 6a; la ronda del agua, 6b | *(review)* En 20 semillas × 100 años (en GitHub Actions), al menos la mitad tiene un cisma, una disputa de sucesión o una revuelta con su causa en la crónica y un "¿Por qué?" sin cláusulas falsas; el jugador toca la sociedad como mucho una vez por día de juego de media; el costo cumple la meta |
 | 7b | ◐ tramo 1 | 6, 6a; 6c-3 antes de agrandar el mapa | La de la lista |
-| 7c | ✅ tramo 0; ○ tramo 1 (con la 6g tramo 1), ○ tramo 2 (con la 7b) | 6g, 7b | La de la lista y las de cada tramo en "Comercio" |
+| 7c | ✅ tramo 0; ✅ tramo 1 (19 de diciembre de 2026); ○ tramo 2 (después de la 7b tramo 2) | 6g, 7b | La de la lista y las de cada tramo en "Comercio" |
 | 8 | ○ | 4, 6, 6d; 7b para las ciudades viejas del pueblo | *(review)* En 20 mundos, el parecido medio de sus historias previas es ≤ 0,25; en una partida de 30 años al menos una ruina, objeto o rencor del pasado aparece en la crónica de la colonia; generar la historia tarda menos de un minuto en el teléfono |
 | 9 | ○ | 7, 7b, 7c, 6g tramo 2 (armas) | *(review)* En 20 partidas de 100 años, al menos una guerra nace de un agravio o una codicia que la crónica cuenta, y 30 años después siguen sus viudas, rencores o ruinas en la crónica y en la relación con ese pueblo |
 | 10 | ○ | 6b-3, 6c-3, 6g, 7, 7b, 7c | *(review)* En 20 semillas de 300 años con la estrategia de las pruebas, al menos una llega a la Pólvora y menos de la mitad pasa del Hierro; cada saber nuevo pasa la prueba de `seVe`; lo nuevo de cada era suma menos de 0,02 ms por tick |
@@ -3743,7 +3859,7 @@ Leyenda: ✅ cerrada · ◐ en curso o hecha en parte · ○ por hacer. Las cond
    - ✅ **6e. Lo que se sabe se ve** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Descubrimientos que se ven"). Paga la deuda de los 27 descubrimientos de hoy (21 no se ven): campo `seVe` con su prueba, capa de objetos de casilla, herramientas en la mano y pose de cargar, escena de primera vez (una por día como mucho), Libro de inventos, el saber que revela (huellas, hongos venenosos, números del almacén, fecha de la helada), brasa dormida, narria con sendas, postes y grietas, vasijas que se rompen, velada y cortejo. Después de cerrar la 6; puede ir en paralelo con la 6a a la 6d, coordinando los objetos que comparten (horno y ahumadero con la 6a, acequia y arpón con la 6b). *Lista cuando:* ninguno de los 27 es solo un número (la prueba de `seVe` pasa y cada uno se ve en una captura del mapa o la interfaz), la escena de primera vez sale como mucho una vez por día y el costo cumple la meta en el teléfono.
    - ◐ **6f. Huertos vivos** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Huertos vivos: lo que se siembra vive, enferma y se cuida"; va con la revisión de la comida, ECON-01). Bancales con cultivos propios y ciclo de vida, condiciones con la ley del mínimo (manda la que falta), cama de hongos y fuerza de la tierra que se gastan, el granjero con rutinas solas y mano que cambia la cosecha, semilla guardada y la carta de comerla, pestes con señal antes del daño y causa que se lee, y diez remedios que se descubren viviéndolas. Después de la primera parte de la 6b y antes de la 7; puede ir en paralelo con la 6a, la 6c y la 6e; la saltona y los sucesos de peste van con el motor de la 6d. *Lista cuando:* con 20 semillas y la estrategia normal la comida por cabeza al final de cada otoño queda entre 10 y 60 días sin hambrunas, toda peste muestra su señal al menos 1 día antes del daño con un "¿Por qué?" que no miente, un granjero de nivel 3 alimenta a 4 o 5 personas, lo nuevo pasa la prueba de `seVe` y el costo cumple la meta en el teléfono. *Tramo 1 hecho (ECON-01 en la banda en 20 semillas); tramos 2 y 3 pendientes.*
    - **6g. Hecho a mano** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Elaboración: lo que se hace con las manos"). Formas como datos, materiales de objeto con propiedades, seis grados de calidad con su porqué y suerte acotada, desgaste en cuatro tramos con aviso y reparación, pilas por ciudad y piezas con nombre, reservas que se ven en estantes con ajuste de tres niveles, encargo de tres toques y cartas de los artesanos, costumbre y aprendices, firma y estilo de la cultura. Después de la 6e y del tramo 2 de la 6a; en paralelo con la 6b y la 6f; antes de la 7. Tramo 1: herramientas y recipientes (con la migración de `toolDur`). Tramo 2: ropa, muebles, oficios y piezas con nombre. *Lista cuando:* sin órdenes, desde el día 30 al menos 9 de cada 10 trabajadores llevan la herramienta de su oficio y la despensa tiene las vasijas que pide; toda pieza dice sus dos causas y la que restó sin mentir; un artesano de nivel 12 con taller completo hace fino o mejor la mitad de las veces; el jugador toca la elaboración como mucho una vez por día de juego de media; lo nuevo pasa la prueba de `seVe`; y el costo cumple la meta en el teléfono.
-7. **Sociedad.** Religión con doctrinas, liderazgo y sucesión, facciones, leyes, propiedad y comercio por caravanas. *Lista cuando:* aparece un cisma o una disputa de sucesión sin que nadie la haya programado como evento fijo. Tramos en "Fase 7, tramos: cómo entra la sociedad": tramo 1, lo suyo, la Voz, la ronda del agua y los bandos (disputa de sucesión y pleito de herencia); tramo 2, creencias, cisma y consejo; tramo 3, leyes y clases.
+7. **Sociedad.** Religión con doctrinas, liderazgo y sucesión, facciones, leyes, propiedad y comercio por caravanas. *Lista cuando:* aparece un cisma o una disputa de sucesión sin que nadie la haya programado como evento fijo. Tramos en "Fase 7, tramos: cómo entra la sociedad": tramo 1, lo suyo, la Voz, la ronda del agua y los bandos (disputa de sucesión y pleito de herencia); tramo 2, creencias, cisma y consejo; tramo 3, leyes y clases. **Estado:** tramos 1 y 2 hechos (19 de diciembre de 2026; en las semillas de montaña aparece un cisma sin programar); queda el tramo 3 (leyes, clases y gobierno por era y por ciudad).
    - **7b. Varias ciudades** (agregada el 18 de diciembre de 2026, ver "Varias ciudades y mapas grandes"). Expedición y aldea hija (hasta 2 en el Asentamiento), ciudad dormida con tasas aprendidas y despertar con obras de sueño, envíos y mudanzas, caravanas con riesgo, apego con tramos y peticiones, gobernador, encargo y tributo, lengua que deriva. *Lista cuando:* un año dormida y uno despierta quedan a menos de 15 % en población y comida, despertar cuesta menos de 300 ms en el teléfono, y una ciudad hija pide algo sin que nadie lo haya programado.
    - **7c. Tratos (comercio)** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Comercio: lo que se da, se cambia y se vende"). Tramo 0 (hecho el 18 de diciembre de 2026): carta de trato con "¿Por qué este precio?", voz del trato, reserva mínima y lista Nunca, cuenta de favores, hartazgo y la piedra del trato con forasteros que acampan a la vista. Tramo 1 (con los objetos de la elaboración): valor por material, calidad, trabajo y autor, gusto de cada cultura, escasez por región, tabúes, agravios, depósito mudo y el objeto ajeno en la mano. Tramo 2 (con la 7b): caravanas propias, rutas en el mapa del mundo, la junta, la vara partida, comercio entre ciudades y entre clanes. *Lista cuando:* un trato se hace en 3 toques o menos, ningún "¿Por qué?" miente, el comercio no saca la comida de la banda de ECON-01 en 20 semillas × 30 años, vender lo mismo cansa (la quinta venta paga la mitad o menos) y el costo cumple la meta en el teléfono.
 8. ○ **Historia previa y mundo exterior.** Simulación de siglos antes de empezar, ruinas y artefactos, figuras históricas, ejércitos y rumores que llegan con retraso; el director (que existe desde la fase 3) suma lo que el mundo exterior hace posible y los niveles de dificultad. *Lista cuando:* cada mundo nuevo trae un pasado distinto que se descubre jugando (medida en la tabla de arriba).

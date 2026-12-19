@@ -95,6 +95,9 @@ function de(m: Significado, np: string): string {
 // Lenguas
 // ---------------------------------------------------------------------------------------------
 
+/** Fase 7b: cultura del dialecto de la ciudad hija `id` = DIALECTO_BASE + id (familia de la lengua del pueblo). */
+export const DIALECTO_BASE = 1000;
+
 export class Lenguas implements Lengua {
   readonly genVersion: number;
   private protos = new Map<number, ReturnType<typeof makeProto>>();
@@ -123,6 +126,8 @@ export class Lenguas implements Lengua {
 
   family(culture: number): number {
     if (culture <= 0) return 0;
+    // Fase 7b: el dialecto de una ciudad hija es una lengua hermana de la del pueblo (misma familia, otra lengua).
+    if (culture >= DIALECTO_BASE) return 0;
     const f = this.familyOf?.(culture);
     if (f !== undefined && f >= 0) return f;
     return (hashString(`familia:${this.seed}:${culture}`) % NUM_FAMILIAS) >>> 0;
