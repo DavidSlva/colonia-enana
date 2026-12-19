@@ -1,5 +1,5 @@
 /**
- * Textos del menú 🔨 Construir (systems/construir.ts y la pantalla): Demoler, Pulir y Muro. Propios: ninguno viene de
+ * Textos del menú 🔨 Construir (systems/construir.ts y la pantalla): Demoler, Pulir, Muro, Suelo y Grabar. Propios: ninguno viene de
  * otro juego. Las causas de lo que no se puede caben en un aviso (≤ 70 letras).
  */
 
@@ -10,6 +10,7 @@ export const COSA = {
   escalera: "la escalera",
   acequia: "la acequia",
   muro: "el muro",
+  losa: "la losa",
 } as const;
 
 export const CONSTRUIR = {
@@ -30,6 +31,12 @@ export const CONSTRUIR = {
     otraMarca: "Ya tiene otra orden: cancélala antes.",
     muroPiedra: "No hay piedra para muros: excava roca primero.",
     muroAlguien: "Hay alguien parado ahí.",
+    sueloQue: "La losa va sobre suelo libre, sin nada encima.",
+    enlosado: "Ya está enlosado.",
+    sueloMaterial: (mat: string) => `No queda ${mat} para losas.`,
+    sueloPiedra: "No hay piedra para losas: excava roca primero.",
+    grabarPulir: "Se graba sobre piedra pulida: púlela antes (✨ Pulir).",
+    grabado: "Ya tiene un grabado.",
   },
   /** Lo que conviene confirmar antes (habitado o valioso). */
   aviso: {
@@ -37,14 +44,21 @@ export const CONSTRUIR = {
     cosecha: "El huerto tiene algo sembrado: se pierde lo de esas casillas.",
     unicaHoguera: "Es la única hoguera: sin ella no hay luz, calor ni cocina.",
     acequia: (n: number) => `Se quita la acequia entera (${n} ${n === 1 ? "casilla" : "casillas"}).`,
+    grabado: "Tiene un grabado: se pierde con la losa.",
   },
   /** Al terminar (el registro). */
   hecho: {
-    demolio: (quien: string, cosa: string, piedra: number) => `${quien} desarmó ${cosa}${piedra > 0 ? `: vuelven ${piedra} 🪨` : ""}.`,
+    demolio: (quien: string, cosa: string, piedra: number, tallos = 0) => {
+      const vuelve = [piedra > 0 ? `${piedra} 🪨` : "", tallos > 0 ? `${tallos} 🪵` : ""].filter(Boolean).join(" y ");
+      return `${quien} desarmó ${cosa}${vuelve ? `: vuelven ${vuelve}` : ""}.`;
+    },
     mudo: (quien: string, cosa: string) => `${quien} llevó ${cosa} a otro lugar junto al fuego.`,
     pulio: (quien: string, que: string) => `${quien} pulió ${que}: brilla como agua quieta.`,
     muro: (quien: string, mat: string) => `${quien} levantó un muro de ${mat}.`,
     faltoMaterial: (mat: string) => `Faltó ${mat} para un muro: se deja la marca.`,
+    suelo: (quien: string, mat: string) => `${quien} enlosó el suelo con ${mat}.`,
+    faltoSuelo: (mat: string) => `Faltó ${mat} para una losa: se deja la marca.`,
+    grabo: (quien: string, donde: string, tema: string) => `${quien} grabó en ${donde}: ${tema}.`,
     escaleraNo: "No se desarmó la escalera: se quedó como el único paso entre dos niveles.",
   },
   /** Etiqueta en la ficha (trabajando, o caminando hacia el trabajo). */
@@ -52,6 +66,14 @@ export const CONSTRUIR = {
     demoler: (w: boolean) => (w ? "Desarmando" : "Va a desarmar algo"),
     pulir: (w: boolean) => (w ? "Puliendo la piedra" : "Va a pulir"),
     muro: (w: boolean) => (w ? "Levantando un muro" : "Va a levantar un muro"),
+    suelo: (w: boolean) => (w ? "Enlosando el suelo" : "Va a enlosar"),
+    grabar: (w: boolean) => (w ? "Grabando la piedra" : "Va a grabar"),
+  },
+  /** El grabado en la tarjeta: quién, cuándo y qué cuenta (de: 0 vetas, 1 relato de la tradición, 2 la crónica). */
+  grabado: {
+    vetas: "vetas y espirales que siguen la roca",
+    tarjeta: (quien: string, anio: number, tema: string, de: number) =>
+      `🖋 Grabado por ${quien} el año ${anio}: ${tema}${de === 1 ? ", un relato de la tradición" : de === 2 ? ", de la crónica" : ""}.`,
   },
   /** Nombre del material sin nombre (piedra de cuentas viejas, tratos o lo devuelto). */
   piedraSuelta: "piedra suelta",

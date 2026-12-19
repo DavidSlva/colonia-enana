@@ -1349,7 +1349,20 @@ Decisión en `docs/decisiones.md` ("Menú de construcción: Demoler, Pulir y Mur
 | Reemplaza | El "🗑 Quitar hoguera" de la tarjeta (ahora es Demoler); la Escalera deja la barra y entra al menú |
 | Historia | Un renglón en el registro ("desarmó el huerto", "levantó un muro", "pulió la pared"); no son hechos de la crónica |
 | Costo | Bloque `construir` chico (reserva por material, muros, pulidas, órdenes); sistema diario y la reserva se cuadra en un `settleHook`. Nada del tamaño del mapa |
-| Pendiente (tramo 2) | **Suelo** (enlosar con material), grabar, que la cuadrilla N1 haga estas órdenes, y que Quitar de la acequia y de las obras pase por un colono |
+| Pendiente (tramo 2) | ~~**Suelo** (enlosar con material), grabar, que la cuadrilla N1 haga estas órdenes, y que Quitar de la acequia y de las obras pase por un colono~~ Hecho: ver Ficha 13b |
+
+#### Ficha 13b · Suelo, Grabar y un solo camino para quitar (menú 🔨, tramo 2, 2026-12-19)
+
+Decisión en `docs/decisiones.md` ("Menú de construcción, tramo 2"). Mismo código que la Ficha 13.
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | En ⛏ Roca, una fila nueva **▦ Suelo** ("1 🪨 de granito por casilla · suelo de piedra") bajo el Muro, que comparte con él la ficha del **material**. Pulir dice "luego se graba". La tarjeta de una pared o un suelo pulidos ofrece **🖋 Grabar**; grabada, dice "🖋 Grabado por Hilda el año 3: «El invierno de las brasas», un relato de la tradición". La de una losa: "▦ Suelo de losas de granito". En el mapa: marca de Suelo, cuadrícula punteada sobre arena; de Grabar, un cincel con chispa de oro; la losa hecha, el tono de su material con juntas corridas; el grabado, una espiral tallada con borde de luz. La tarjeta de la obra sola cambia "Quitar" por **🗑 Demoler**, y la del agua ya no tiene "Quitar la acequia" (queda el 🗑 Demoler de la casilla) |
+| Mecánica | **Suelo**: 1 piedra del material por casilla, sin saber, construcción. Suelo de piedra: se puede pulir; con la mitad del suelo enlosado o pulido, +1 a la calidad. Demoler la losa devuelve su piedra con su material. **Grabar**: solo sobre lo pulido, artesanía; quien graba elige el tema de los relatos que sabe o de lo notable de la crónica; +1 por grabado (hasta 2), con el tema en "¿Por qué?". **La cuadrilla N1** hace las cinco órdenes. La **hoguera demolida** devuelve lo que le quedaba de fuego en tallos. Quitar una obra o una acequia es siempre Demoler: un colono la desarma (lo fantasma se va al instante) |
+| Reemplaza | "Quitar" de la obra sola y "Quitar la acequia" (ahora Demoler); la orden `quitar_acequia` del núcleo |
+| Historia | El grabado guarda autor, año y tema: la tradición y la crónica quedan en la piedra de los cuartos; el registro dice "Hilda grabó en la pared: «…»". No es un hecho nuevo de la crónica (ya lo es lo que cuenta) |
+| Costo | Dos mapas chicos en el bloque `construir` (losas, grabados); el tema se elige al terminar (tres relatos y tres hechos); la calidad mira los vecinos del cuarto una vez más, solo al despertar y al mirar |
+| No entra | Puertas y puentes: sin mecánica que los pida todavía (cuartos sin puertas, sin temperatura por cuarto ni asaltos; el agua por cuencas). Puerta con la chimenea o los asaltos; puente con las rutas y el peaje (era 4) |
 
 ## Descubrimientos que se ven
 

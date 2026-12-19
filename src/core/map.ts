@@ -45,6 +45,10 @@ export const enum Mark {
   Pulir = 4,
   /** Levantar un muro con el material elegido (systems/construir.ts guarda cuál). */
   Muro = 5,
+  /** Enlosar el suelo con el material elegido (systems/construir.ts guarda cuál). */
+  Suelo = 6,
+  /** Grabar una pared o un suelo pulidos con un tema de la tradición o la crónica. */
+  Grabar = 7,
 }
 
 /** Tamaño (potencia de 2) del registro de cambios de caminabilidad de GameMap. */

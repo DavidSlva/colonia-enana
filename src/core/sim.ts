@@ -113,14 +113,15 @@ export type Command =
   | { type: "trato"; act: "otra" | "nueva" | "nunca" | "mover" | "noaqui"; card?: number; clan?: number; cat?: number; on?: boolean; to?: number }
   /**
    * Fase 6b, segunda parte (systems/agua-obras.ts), sobre la casilla (x, y, z): tender (on) o levantar una nasa, cavar
-   * (on) o dejar un pozo, confirmar picar con agua detrás, tapar la grieta de una filtración, quitar una acequia.
+   * (on) o dejar un pozo, confirmar picar con agua detrás, tapar la grieta de una filtración. (La acequia se quita con 🗑 Demoler: systems/construir.ts.)
    */
-  | { type: "agua"; act: "nasa" | "pozo" | "picar" | "tapar" | "quitar_acequia"; x: number; y: number; z: number; on?: boolean }
+  | { type: "agua"; act: "nasa" | "pozo" | "picar" | "tapar"; x: number; y: number; z: number; on?: boolean }
   /**
    * Menú 🔨 (systems/construir.ts) sobre un rectángulo del nivel z: Demoler lo construido o puesto, Pulir paredes y
-   * suelos de piedra, o levantar Muros del material `mat` (sin él, el más abundante). Las hace un colono.
+   * suelos de piedra, o levantar Muros del material `mat` (sin él, el más abundante). Tramo 2: enlosar el Suelo (con
+   * `mat`) y Grabar lo pulido. Las hace un colono (o la cuadrilla N1).
    */
-  | { type: "construir"; act: "demoler" | "pulir" | "muro"; x0: number; y0: number; x1: number; y1: number; z: number; mat?: number }
+  | { type: "construir"; act: "demoler" | "pulir" | "muro" | "suelo" | "grabar"; x0: number; y0: number; x1: number; y1: number; z: number; mat?: number }
   /** Fase 6b: trazar una acequia en L desde (x0, y0) hasta (x1, y1) en el nivel z (empieza en la orilla). */
   | { type: "canal"; x0: number; y0: number; x1: number; y1: number; z: number }
   /**
