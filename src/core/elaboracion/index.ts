@@ -31,6 +31,7 @@ import { TICKS_PER_DAY, dateOf } from "../calendar";
 import { cancelJob } from "../systems/jobs";
 import { stoneAgeOf, stoneAgeSystemOf } from "../systems/stoneage";
 import { obrasOf } from "../systems/obras";
+import { huertosOf } from "../systems/huertos";
 import { vistaOf, VASIJA_CAP, VASIJAS_MAX, OBJ_VASIJAS, OBJ_FOSA, OBJ_REPISA, OBJ_TIESTOS, type Objeto } from "../systems/vista";
 import { TallerTipo } from "../../content/obras";
 import {
@@ -64,6 +65,12 @@ const ATAR_VUELVE = 85, ATAR_MAX = 90, ATAR_VECES = 2;
 const TRAMO_DESDE = [75, 40, 15];
 /** Días bajo la mitad de la reserva antes del aviso, y días con la repisa sin picos para el hecho de la crónica. */
 const FALTA_DIAS = 3, VACIA_DIAS = 10;
+/**
+ * Arreglo de la batería lenta tras la 6g (decisiones 2026-12-19, "La 6g y la comida"): con menos piedra que esto (más
+ * la de la pieza) solo se talla la primera de cada oficio; las demás esperan a que sobre (la piedra es también la de
+ * los bancales y la hoguera, y en la selva casi no hay).
+ */
+export const PIEDRA_PISO = 6;
 
 const FL_PULIDA = 1, FL_ATAR = 2, FL_AVISADA = 4, FL_EXPEDICION = 8, FL_AJENA = 16, FL_LIBRE = 128;
 const H_FINA = 1, H_MAESTRO = 2;
@@ -417,7 +424,14 @@ export class Elaboracion {
         this.mano[a] = r;
         k = r;
         this.version++;
-      } else if (k >= 0 && this.forma[k] !== f) k = -1;
+      } else if (k >= 0 && this.forma[k] !== f) {
+        // No hay de la suya: deja igual la de otro oficio en la repisa (si no, se la guardaba mientras otro la buscaba:
+        // la azada de quien se fue a cavar dejaba al que siembra sin ella, y el bancal al 75 %).
+        this.holder[k] = -1;
+        this.mano[a] = -1;
+        this.version++;
+        k = -1;
+      }
     }
     if (k < 0) return v;
     if (ag.activity[a] === Activity.Working) this.gastar(k, a);
@@ -539,8 +553,13 @@ export class Elaboracion {
     const r = this.reserva(this.rTmp);
     const c = this.cuenta(this.cTmp);
     let best = -1, bestFalta = 0;
+    // Si algún bancal dice "le falta azada" (G4: crece al 75 %), la azada va primero: la colonia lee la tarjeta.
+    if (r[Forma.Azada] > c[Forma.Azada] && this.hayMaterial(Forma.Azada) && huertosOf(this.sim)?.bancales.some((b) => !b.azada && !b.fallow)) return Forma.Azada;
+    // Con poca piedra, solo la primera de cada oficio (las de piedra; el cesto y el arpón no la gastan casi).
+    const poca = this.sim.stock.stone < TOOL_STONE + PIEDRA_PISO;
     for (let f = 0; f < Forma.Vasija; f++) {
       const falta = r[f] - c[f];
+      if (poca && c[f] > 0 && f !== Forma.Cesto && f !== Forma.Arpon) continue;
       if (falta > bestFalta && this.hayMaterial(f)) {
         best = f;
         bestFalta = falta;
