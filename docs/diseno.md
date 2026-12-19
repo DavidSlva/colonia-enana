@@ -42,7 +42,7 @@ Agregado en el review del 19 de diciembre de 2026 (decisión "Review del diseño
 | 18 | No frustrar | "Dificultad y fracaso" | Todas | Vigente |
 | 19 | Lo que se descubre se ve | "Descubrimientos que se ven" y las fichas de cada fase | 6e y cada fase | 6e hecha; deuda de vista 4 contados y 4 escondidos |
 | 20 | Huertos vivos | "Huertos vivos" | 6f | Tramo 1 hecho; tramos 2 y 3 pendientes |
-| 21 | Lo hecho a mano | "Elaboración: lo que se hace con las manos" | 6g | Tramo 1 en curso |
+| 21 | Lo hecho a mano | "Elaboración: lo que se hace con las manos" | 6g | Tramo 1 unido a main (piezas con material, grado y desgaste); quedan sus pendientes y el tramo 2 |
 | 22 | Comerciar con gente que recuerda | "Comercio: lo que se da, se cambia y se vende" | 7c | Tramo 0 hecho; tramo 1 va con la 6g |
 
 ### Cómo se tocan los sistemas
@@ -79,7 +79,7 @@ Una sola lista para no copiarlos mal. Si cambian en el código por una decisión
 - **Saber:** 27 descubrimientos en `src/content/saber.ts`. Deuda de vista: 4 contados (`DEUDA_TOPE`: relato, surco, corral, narria) y 4 escondidos (galería, acequia, piedra pulida, luz fría).
 - **Cartas:** título 32, texto 230, causa 120 letras; objetivos de 44 px y letra de 12 px o más; momento de primera vez, uno por día como mucho.
 - **Vasija:** guarda 25 raciones (`VASIJA_CAP`); la 6g la mantiene (decisión "Fase 6 cerrada (completa)").
-- **La mano:** hoy 5 bits dentro de `A_FLAGS`; con la 6g pasa a `A_GEAR`, un valor propio de 16 bits (`AGENT_STRIDE` de 8 a 9).
+- **La mano:** `A_GEAR`, un valor propio de 16 bits (`AGENT_STRIDE` 9), desde la 6g tramo 1; los 5 bits viejos de `A_FLAGS` quedan libres.
 
 ## Regla de trabajo para los agentes: cómo resolver dudas de diseño
 
@@ -2877,7 +2877,7 @@ Propuesta: una fase **7c. Tratos (comercio)**, en tramos que siguen a lo que cad
 
 Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desarrollamos todo un sistema de elaboración de distintos tipos, aparte de herramientas de diferentes tipos y calidades según lo que arme, suerte y nivel de habilidad, necesitamos que si se aprende sobre barro, que eso desbloquee que alguien arme los recipientes por ejemplo y cosas asi. Esto es re complejo. Necesitamos investigarlo, y que se puedan vender cosas asi también. Será largo y quiero ser super ambicioso"*. Decisión completa en `docs/decisiones.md` ("Elaboración", 2026-12-18) y cimiento 21. **El comercio y la venta los diseñó otro agente a la vez** ("Comercio: lo que se da, se cambia y se vende", cimiento 22): esta sección cumple su contrato ("Lo que el comercio necesita de la elaboración") en "Ganchos para el comercio" y no decide precios ni rutas. Los factores de valor por grado son los que el comercio propuso.
 
-*Cimientos 21, 14, 19, 13 y 17. Estado (19 de diciembre de 2026): tramo 1 de la 6g en curso, con las fichas G1 a G13 de abajo y tres decisiones del cierre de la fase 6 (la mano en `A_GEAR`, la vasija de 25 raciones, "Ojo en el hueso" al tramo 2).*
+*Cimientos 21, 14, 19, 13 y 17. Estado (19 de diciembre de 2026): tramo 1 de la 6g unido a main (piezas en `src/core/elaboracion/`, "Cuántas guardar", la mano en `A_GEAR`; decisión "Fase 6g, tramo 1"); quedan odre y pozal, desgaste de la nasa, cuerda, resina, saberes E2 a E4 y lo demás que lista esa decisión. Fichas G1 a G13 de abajo y tres decisiones del cierre de la fase 6 (la mano en `A_GEAR`, la vasija de 25 raciones, "Ojo en el hueso" al tramo 2).*
 
 ### La idea en una frase
 
@@ -3609,7 +3609,7 @@ Leyenda: ✅ cerrada · ◐ en curso o hecha en parte · ○ por hacer. Las cond
 | 6d | ✅ tramo 1; ○ catálogo restante, prueba de las 100 semillas, rumores del lugar, página de rarezas | 6; las piezas de cada sistema van con él | La de la lista |
 | 6e | ✅ (con deuda de vista 4 + 4) | 6 | — |
 | 6f | ✅ tramo 1; ○ tramo 2 (superficie, remedios, cepas, restos del tramo 1), ○ tramo 3 (con la 6d) | 6b; el tramo 3, la 6d | La de la lista |
-| 6g | ◐ tramo 1 (herramientas y recipientes); ○ tramo 2 | 6e, 6a tramo 2 primera parte | La de la lista |
+| 6g | ◐ tramo 1 (unido: herramientas y recipientes con material, grado y desgaste; quedan sus pendientes); ○ tramo 2 | 6e, 6a tramo 2 primera parte | La de la lista |
 | 7 | ◐ tramo 1 | 6, 6a; la ronda del agua, 6b | *(review)* En 20 semillas × 100 años (en GitHub Actions), al menos la mitad tiene un cisma, una disputa de sucesión o una revuelta con su causa en la crónica y un "¿Por qué?" sin cláusulas falsas; el jugador toca la sociedad como mucho una vez por día de juego de media; el costo cumple la meta |
 | 7b | ◐ tramo 1 | 6, 6a; 6c-3 antes de agrandar el mapa | La de la lista |
 | 7c | ✅ tramo 0; ○ tramo 1 (con la 6g tramo 1), ○ tramo 2 (con la 7b) | 6g, 7b | La de la lista y las de cada tramo en "Comercio" |
@@ -3618,7 +3618,7 @@ Leyenda: ✅ cerrada · ◐ en curso o hecha en parte · ○ por hacer. Las cond
 | 10 | ○ | 6b-3, 6c-3, 6g, 7, 7b, 7c | *(review)* En 20 semillas de 300 años con la estrategia de las pruebas, al menos una llega a la Pólvora y menos de la mitad pasa del Hierro; cada saber nuevo pasa la prueba de `seVe`; lo nuevo de cada era suma menos de 0,02 ms por tick |
 | 11 | ○ | 10 | *(review)* La última era se alcanza en alguna semilla larga de las pruebas y en menos de 1 de cada 10; la electricidad no corta al azar |
 
-**Orden propuesto de lo que sigue:** terminar lo que está en curso (6g tramo 1, 7 tramo 1, 7b tramo 1); luego, en paralelo, 7c tramo 1 y la segunda parte del tramo 2 de la 6a (las dos esperan a la 6g), 6f tramo 2, 6d tramo 2 y 6b-3; después 6c-3 (antes de agrandar el mapa o de la tercera ciudad), 6g tramo 2 y 7c tramo 2 con el tramo 2 de la 7b; al final 8, 9, 10 y 11.
+**Orden propuesto de lo que sigue:** terminar lo que está en curso (los pendientes de la 6g tramo 1, 7 tramo 1, 7b tramo 1); luego, en paralelo, 7c tramo 1 y la segunda parte del tramo 2 de la 6a (las dos esperan a la 6g), 6f tramo 2, 6d tramo 2 y 6b-3; después 6c-3 (antes de agrandar el mapa o de la tercera ciudad), 6g tramo 2 y 7c tramo 2 con el tramo 2 de la 7b; al final 8, 9, 10 y 11.
 
 
 1. ✅ **Cimientos de la simulación.** Generador de azar con semilla y flujos separados, reloj de simulación en un Web Worker, guardado versionado en IndexedDB, registro de eventos y prueba automática de determinismo. *Lista cuando:* la misma semilla da la misma colonia después de 10 años simulados.

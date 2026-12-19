@@ -26,7 +26,7 @@ Pedido de David: revisar `docs/diseno.md` con los cimientos nuevos para que todo
 | Varias ciudades | 60 bytes por casilla como hoy | Medido como referencia; el mapa real es 128 × 128 × 10 (unos 4 MB). |
 | Varias ciudades | Máximo de 4 ms | 4 ms es la meta propia de la 6c; el tope del cimiento 7 sigue en 8 ms. |
 | Elaboración | Vasija de unas 10 raciones | 25 (`VASIJA_CAP` en `systems/vista.ts`). |
-| Elaboración | Lo que llevan en la mano en bits sueltos | `A_GEAR` (decidido para la 6g; aún no está en el código). |
+| Elaboración | Lo que llevan en la mano en bits sueltos | `A_GEAR` (16 bits, `AGENT_STRIDE` 9), ya en el código desde la 6g tramo 1. |
 | Elaboración | E1 en el tramo 1 | E2 a E4 en el tramo 1; E1 y E5 a E10 en el tramo 2. |
 | Sucesos raros | Presupuesto en otras unidades | El del código: 1 punto por día, tope 120, 12 días entre sucesos, detonante cada 30 años. |
 | Crónica | Pedía tipos nuevos de hecho | Hoy se usa `HechoTipo.Otro` con prefijo `familia:clave` (rareza:, agua:, huerto:, peste:, trato:, uso:). Queda como convención vigente; pasar a tipos propios va al backlog. |
