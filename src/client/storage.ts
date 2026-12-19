@@ -8,7 +8,6 @@
  * partes nuevas y borra las que ya nadie usa, todo en una sola transacción (si se corta, queda el anterior entero).
  * Una partida vieja (v5 o anterior) se guarda como antes, de una pieza.
  */
-import { saveParts, joinSaveParts, partKey } from "../core/partes";
 const DB = "colonia-enana";
 const STORE = "partidas";
 const SLOT = "auto";
@@ -40,17 +39,6 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
   }
 }
 
-/** Índice de un autoguardado por partes. */
-interface PartIndex {
-  partes: 6;
-  head: ArrayBuffer;
-  keys: string[];
-}
-
-function isIndex(v: unknown): v is PartIndex {
-  return !!v && typeof v === "object" && (v as PartIndex).partes === 6 && Array.isArray((v as PartIndex).keys);
-}
-
 /** Corre `fn` en una transacción y espera a que termine (todo o nada). */
 async function txAll<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore, done: (v: T) => void) => void): Promise<T> {
   const db = await open();
@@ -70,36 +58,12 @@ async function txAll<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore, done: 
 
 /**
  * Guarda la partida en la ranura del autoguardado. Devuelve los bytes que de verdad se escribieron (con un v6, solo las
- * partes que cambiaron desde el guardado anterior).
+ * partes que cambiaron desde el guardado anterior). Lo de las partes va aparte (import(): el bundle de la pantalla
+ * tiene tope de tamaño, scripts/revisar-bundle.mjs).
  */
 export async function writeSave(data: ArrayBuffer): Promise<number> {
-  const split = saveParts(data);
-  const written = await txAll<number>("readwrite", (s, done) => {
-    if (!split) {
-      s.put(data, SLOT);
-      done(data.byteLength);
-      return;
-    }
-    const keys = split.parts.map((p) => partKey(p.bytes));
-    const want = new Set(keys);
-    const req = s.getAllKeys();
-    req.onsuccess = () => {
-      const have = new Set(req.result.filter((k): k is string => typeof k === "string" && k.startsWith("p:")));
-      let n = split.head.length;
-      const put = new Set<string>();
-      split.parts.forEach((p, k) => {
-        const key = keys[k];
-        if (have.has(key) || put.has(key)) return;
-        put.add(key);
-        s.put(p.bytes.slice().buffer, key);
-        n += p.bytes.length;
-      });
-      for (const k of have) if (!want.has(k)) s.delete(k);
-      const index: PartIndex = { partes: 6, head: split.head.slice().buffer, keys };
-      s.put(index, SLOT);
-      done(n);
-    };
-  });
+  const P = await import("./storage-partes");
+  const written = await txAll<number>("readwrite", (s, done) => P.writeParts(s, SLOT, data, done));
   try {
     localStorage.setItem(SAVED_AT_KEY, String(Date.now()));
   } catch {
@@ -146,39 +110,15 @@ export async function backupSave(data: ArrayBuffer, reason: string): Promise<Bac
   return b;
 }
 /** La partida del autoguardado, de una pieza (un v6 se arma con sus partes). */
-export function readSave(): Promise<ArrayBuffer | undefined> {
-  return txAll<ArrayBuffer | undefined>("readonly", (s, done) => {
-    const req = s.get(SLOT);
-    req.onsuccess = () => {
-      const v: unknown = req.result;
-      if (!isIndex(v)) {
-        done(v as ArrayBuffer | undefined);
-        return;
-      }
-      const parts: Uint8Array[] = new Array(v.keys.length);
-      let left = v.keys.length;
-      if (!left) done(joinSaveParts(new Uint8Array(v.head), []));
-      v.keys.forEach((k, i) => {
-        const r = s.get(k);
-        r.onsuccess = () => {
-          // Una parte que falta deja el archivo incompleto: la carga lo dirá ("dañado o incompleto") y se respalda.
-          parts[i] = r.result instanceof ArrayBuffer ? new Uint8Array(r.result) : new Uint8Array(0);
-          if (--left === 0) done(joinSaveParts(new Uint8Array(v.head), parts));
-        };
-      });
-    };
-  });
+export async function readSave(): Promise<ArrayBuffer | undefined> {
+  const P = await import("./storage-partes");
+  return txAll<ArrayBuffer | undefined>("readonly", (s, done) => P.readParts(s, SLOT, done));
 }
 
-export const clearSave = () =>
-  txAll<void>("readwrite", (s, done) => {
-    s.delete(SLOT);
-    const req = s.getAllKeys();
-    req.onsuccess = () => {
-      for (const k of req.result) if (typeof k === "string" && k.startsWith("p:")) s.delete(k);
-      done();
-    };
-  });
+export const clearSave = async () => {
+  const P = await import("./storage-partes");
+  return txAll<void>("readwrite", (s, done) => P.clearParts(s, SLOT, done));
+};
 
 /** Pide al navegador que no borre los datos del juego cuando falte espacio. */
 export async function persistStorage(): Promise<boolean> {
