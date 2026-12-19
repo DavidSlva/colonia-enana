@@ -2,6 +2,8 @@
  * Hilo principal: dibuja las fotos que manda la simulación (Web Worker) y le envía las órdenes.
  * Nada de la simulación corre aquí.
  */
+import { renderPueblo } from "./client/pueblo-ui";
+import type { PuebloView } from "./core/ciudades";
 import { Mark, Tile } from "./core/map";
 import {
   BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID, A_GEAR,
@@ -168,6 +170,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (m.goalsDone) onGoalsDone(m.goalsDone);
     if (m.slow) updateGoals(m.slow);
     onSaberEra(m);
+    onPueblo(m);
     if (m.momento) onMomento(m.momento);
     updatePending();
     onSnapshotHints(m);
@@ -178,6 +181,17 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (m.autoPause) onAutoPause(m.autoPause, speedBefore);
     if (pendingIntro && m.colonists) showIntro(pendingIntro, m);
     needsDraw = true;
+  } else if (m.type === "pueblo") {
+    puebloView = m.view;
+    if (dlgPueblo.open) drawPueblo();
+  } else if (m.type === "loaded" && m.tag === "ciudad") {
+    // Fase 7b: otra ciudad (otro mapa y otra gente). Como al importar, pero sin "Mientras no estabas": la carta del
+    // despertar ya cuenta lo que hizo dormida.
+    applySaberEra(loadGate.end());
+    resetPeopleUi();
+    centered = false;
+    autosave();
+    dlgPueblo.close();
   } else if (m.type === "loaded") {
     // REV5-01: la foto de la partida cargada llegó antes que "loaded"; se reinicia y se vuelve a aplicar.
     const parts = loadGate.end();
@@ -251,7 +265,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     }
   } else if (m.type === "error") {
     registro.error("worker", `${m.tag ? `(${m.tag}) ` : ""}${m.message}`);
-    if (m.tag === "boot" || m.tag === "import") applySaberEra(loadGate.end()); // sigue la partida de antes
+    if (m.tag === "boot" || m.tag === "import" || m.tag === "ciudad") applySaberEra(loadGate.end()); // sigue la partida de antes
     if (m.tag === "boot") void bootFailed(m.message);
     else if (m.tag === "import") toast(`No se pudo importar: ${m.message} Sigues con tu partida.`);
     else toast(m.message);
@@ -1097,6 +1111,38 @@ const drawPrio = () =>
       pickColonist(c);
     },
   );
+// ------------------------------------------------------------------ fase 7b: el pueblo (src/client/pueblo-ui.ts)
+const puebloBtn = $<HTMLButtonElement>("b-pueblo");
+const dlgPueblo = $<HTMLDialogElement>("dlg-pueblo");
+let puebloView: PuebloView | null = null;
+function onPueblo(m: Snapshot): void {
+  const p = m.pueblo;
+  puebloBtn.hidden = !p || !p.abre;
+  if (!p) return;
+  // Con más de una ciudad, el botón dice cuál miras (cortado para que quepa en 60 px).
+  $("pueblo-label").textContent = p.n > 1 ? (p.nombre.length > 8 ? `${p.nombre.slice(0, 7)}…` : p.nombre) : "Pueblo";
+  const badge = $("pueblo-badge");
+  badge.hidden = p.n <= 1;
+  badge.textContent = String(p.n);
+}
+function drawPueblo(): void {
+  renderPueblo($("pueblo-body"), puebloView, {
+    ir: (id) => {
+      loadGate.begin();
+      send({ type: "ciudad_ir", id });
+    },
+    fundar: (x, y) => {
+      send({ type: "ciudad_exp", x, y });
+      dlgPueblo.close();
+    },
+  });
+}
+puebloBtn.addEventListener("click", () => {
+  drawPueblo();
+  dlgPueblo.showModal();
+  send({ type: "pueblo" });
+});
+
 $("b-prio").addEventListener("click", () => {
   hintMoment("abrio_trabajo");
   drawPrio();
@@ -2823,6 +2869,12 @@ if (new URLSearchParams(location.search).get("demo") === "hecho") {
   (window as unknown as { acercar: (t: number) => void }).acercar = (t) => { cam.tile = t; };
 }
 
+// Fase 7b: `?demo=pueblo` deja en la consola demoPueblo("carta" | "aldea"): la principal lista para fundar o ya con su aldea.
+if (new URLSearchParams(location.search).get("demo") === "pueblo")
+  (window as unknown as { demoPueblo: (caso?: string) => void }).demoPueblo = (caso = "aldea") => {
+    loadGate.begin();
+    send({ type: "demo_pueblo", caso });
+  };
 // Fase 7c: `?demo=trato` deja en la consola demoTrato(): llegan comerciantes ya, con algo apartado para tratar.
 if (new URLSearchParams(location.search).get("demo") === "trato")
   (window as unknown as { demoTrato: () => void }).demoTrato = () => send({ type: "demo_trato" });

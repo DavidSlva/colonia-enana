@@ -54,6 +54,8 @@ import { saberOf } from "../core/saber";
 import { SaberEraFeed, candidatesOf, personSaberesOf } from "./saber-data";
 import { crisisOptionNotes } from "./crisis-notes";
 import { erasOf } from "../core/eras";
+import { ciudadesOf, irA, alAlba, puedeIr } from "../core/ciudades";
+import { armarPueblo } from "./pueblo-demo";
 import type { CronicaApi } from "../core/cronica/api";
 import { cronicaOf } from "../core/cronica";
 import { answerCronica } from "./cronica-data";
@@ -124,8 +126,8 @@ function post(msg: FromSim, transfer: Transferable[] = []): void {
  * Adopta una simulación. Los sistemas se instalan antes de adoptarla: si la partida cargada está dañada
  * (registerSystems lanza al restaurar un bloque), se conserva la partida actual (AUD2 #4).
  */
-function start(s: Sim): void {
-  const p = registerSystems(s);
+function start(s: Sim, registered?: PathFinder): void {
+  const p = registered ?? registerSystems(s);
   sim = s;
   pf = p;
   diag.partidaNueva();
@@ -227,8 +229,12 @@ function snapshot(): void {
   const now = performance.now();
   const withSummary = now - lastSummary >= SUMMARY_MS;
   if (withSummary) lastSummary = now;
+  const pm = ciudadesOf(sim);
   const snap: Snapshot = {
     type: "snapshot",
+    ...(pm
+      ? { pueblo: { n: pm.ciudades.length + (pm.exped?.estado === 1 ? 1 : 0), nombre: pm.entry(pm.actual)?.nombre ?? "", abre: pm.ciudades.length > 1 || !!pm.exped || (erasOf(sim)?.st.era ?? 0) >= 1 } }
+      : {}),
     tick: sim.tick,
     w: m.w,
     h: m.h,
@@ -573,6 +579,40 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         post({ type: "saved", data, tag: msg.tag }, [data]);
       }
       break;
+    case "pueblo":
+      post({ type: "pueblo", view: sim ? (ciudadesOf(sim)?.view() ?? null) : null });
+      break;
+    case "ciudad_exp":
+      // Fase 7b: la carta de la expedición (lo valida src/core/ciudades).
+      if (!sim || !Number.isInteger(msg.x) || !Number.isInteger(msg.y)) break;
+      sim.apply({ type: "ciudad", act: "expedicion", x: msg.x, y: msg.y });
+      afterCommand();
+      post({ type: "pueblo", view: ciudadesOf(sim)?.view() ?? null });
+      break;
+    case "ciudad_ir": {
+      // Fase 7b: ir a mirar otra ciudad. Lo que queda del día corre de golpe (el reloj de la otra salta días enteros).
+      if (!sim || !Number.isInteger(msg.id)) break;
+      const t0 = performance.now();
+      const ok = puedeIr(sim, msg.id);
+      if (!ok.ok) {
+        post({ type: "error", message: ok.causa, tag: "ciudad" });
+        break;
+      }
+      try {
+        const from = ciudadesOf(sim)!.entry(ciudadesOf(sim)!.actual)!.nombre;
+        alAlba(sim);
+        const r = irA(sim, msg.id);
+        paused = true;
+        start(r.sim, r.pf);
+        diag.anotar("info", "ciudades", `De ${from} a ${ciudadesOf(r.sim)!.entry(msg.id)!.nombre} en ${Math.round(performance.now() - t0)} ms`, cuando());
+        post({ type: "loaded", tag: "ciudad" });
+        post({ type: "pueblo", view: ciudadesOf(r.sim)?.view() ?? null });
+      } catch (err) {
+        diag.anotar("error", "ciudades", `No se pudo ir a la otra ciudad: ${err instanceof Error ? err.message : String(err)}`, cuando());
+        post({ type: "error", message: err instanceof Error ? err.message : String(err), tag: "ciudad" });
+      }
+      break;
+    }
     case "pause":
       paused = msg.paused;
       // Pausar (a mano, por el aviso de comida o al ir a segundo plano) termina el ⏩: al seguir, va a 1×.
@@ -800,6 +840,21 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       }
       dirty = true;
       lastSnap = 0;
+      break;
+    }
+    case "demo_pueblo": {
+      // Solo con `?demo=pueblo` (main.ts): la principal lista para fundar, o con la aldea ya fundada.
+      try {
+        paused = true;
+        const d = armarPueblo(msg.caso);
+        // armarPueblo ya instaló los sistemas: se adopta con su buscador de caminos rehecho al cargarla.
+        const again = loadSim(saveSim(d));
+        start(again);
+        post({ type: "loaded", tag: "ciudad" });
+        post({ type: "pueblo", view: ciudadesOf(again)?.view() ?? null });
+      } catch (err) {
+        post({ type: "error", message: err instanceof Error ? err.message : String(err) });
+      }
       break;
     }
     case "demo_trato": {

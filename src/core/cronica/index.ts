@@ -115,6 +115,11 @@ export class Cronica implements CronicaApi {
   private notable = new Uint8Array(64);
   private lector: Lector;
   private sig = "";
+  /**
+   * Fase 7b: la ciudad de esta partida (0 = la principal). Los hechos que se anotan sin `c` llevan esta; no se guarda
+   * (lo pone el pueblo, src/core/ciudades, al instalarse).
+   */
+  ciudad = 0;
 
   constructor(
     readonly sim: Sim,
@@ -169,6 +174,7 @@ export class Cronica implements CronicaApi {
   record(h: Hecho): void {
     const sim = this.sim;
     if (h.t === undefined || h.t === null) h = { ...h, t: sim.tick };
+    if (h.c === undefined && this.ciudad > 0) h = { ...h, c: this.ciudad };
     let i: number = h.i;
     const small = sim.agents.alive <= SMALL_COLONY;
     const pe = this.people;

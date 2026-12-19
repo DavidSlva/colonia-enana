@@ -12,6 +12,7 @@ import type { WinterOutlook } from "./systems/seasons";
 import type { BancalView } from "./systems/huertos";
 import type { WorldView, SiteEval, SiteSuggestion } from "./world";
 import type { TratoView, TratoSlow } from "./comercio";
+import type { PuebloView } from "./ciudades";
 import type { SaberView, LineaView, EraView, SaberCommand } from "./saber/api";
 import type { BiografiaView, CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./cronica/api";
 
@@ -62,6 +63,16 @@ export type ToSim =
   | { type: "demo_hecho" }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
+  /**
+   * Fase 7b (src/core/ciudades): "pueblo" pide la lista de ciudades (responde "pueblo"); "ciudad_exp" propone una
+   * expedición a la celda (x, y) del mundo (sale la carta); "ciudad_ir" va a mirar la ciudad `id`: la de ahora corre
+   * hasta el alba, se duerme y la otra despierta (responde "loaded" con tag "ciudad" y la lista nueva).
+   */
+  | { type: "pueblo" }
+  /** Solo con `?demo=pueblo`: "carta" (la carta de la expedición) o "aldea" (la aldea fundada, lista para ir a mirar). */
+  | { type: "demo_pueblo"; caso: string }
+  | { type: "ciudad_exp"; x: number; y: number }
+  | { type: "ciudad_ir"; id: number }
   | { type: "pause"; paused: boolean }
   | { type: "speed"; ticksPerSecond: number }
   /** ⏩ "Hasta que pase algo" (EXP-05): corre a FAST_FORWARD_X y vuelve a pausa ante cualquier novedad o tras 2 días. */
@@ -585,6 +596,11 @@ export interface Snapshot {
   /** Fase 5: la era, sus cinco medidores, la transición o el retroceso. Como `saber`: solo cuando cambia. */
   era?: EraView | null;
   /**
+   * Fase 7b: el botón 🏘 Pueblo. `n`: ciudades (con la expedición en camino); `nombre`: la que miras; `abre`: se
+   * muestra (desde el Asentamiento o con más de una ciudad). Sin el módulo, falta.
+   */
+  pueblo?: { n: number; nombre: string; abre: boolean };
+  /**
    * LUGAR-01: casillas del nivel visible con agua a FARM_WATER_RADIUS o menos (1/0), mientras la herramienta 🌱 está
    * elegida y el lugar tiene huertos secos (dryFarmPct < 100). Solo viene cuando cambia; vacío = sin máscara.
    */
@@ -813,6 +829,8 @@ export type FromSim =
   | PantheonMsg
   | WorldMsg
   | { type: "site"; eval: SiteEval }
+  /** Fase 7b: la lista de ciudades del pueblo y si se puede fundar (respuesta a "pueblo", "ciudad_exp" y "ciudad_ir"). */
+  | { type: "pueblo"; view: PuebloView | null }
   | { type: "candidates"; line: string; list: Candidate[] }
   | TileMsg
   | CronicaMsg
