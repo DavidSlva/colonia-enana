@@ -46,6 +46,7 @@ import { renderTradition, renderPantheon, winterChip, lifeStoreHtml } from "./cl
 import { renderGrave, graveRows, chapterSummary } from "./client/grave-ui";
 import type { GraveSummary, VisitorCamp } from "./core/protocol";
 import { Kind, terrainPalette, flatColor, toHex } from "./art";
+import { aireHint } from "./client/agua-ui";
 import { WorldMap, siteCardHtml, worldGameHtml, clanCardHtml, placeStoreHtml } from "./client/world-ui";
 import type { SiteEval, SiteSuggestion } from "./core/world";
 import type { WorldMsg, WorldPick, ClanMembers, TileMsg } from "./core/protocol";
@@ -893,12 +894,8 @@ function updateHint(): void {
     hint.text.textContent = `🔥 Toca suelo libre para armar una hoguera (${HEARTH_STONE} 🪨). La línea marca hasta dónde llega su luz.`;
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
-  } else if (tool === "chimney") {
-    hint.text.textContent = "🌫 Toca el suelo de un cuarto bajo tierra (o su hoguera): abren un tiro angosto hasta el cielo que saca el humo. Con viento, tira más.";
-    hint.btn.textContent = "Listo";
-    hint.el.hidden = false;
-  } else if (tool === "cistern") {
-    hint.text.textContent = "🏺 Toca suelo libre de la superficie: una cisterna de barro cocido junta la lluvia para beber donde no hay agua cerca.";
+  } else if (tool === "chimney" || tool === "cistern") {
+    hint.text.textContent = aireHint(tool); // fase 6b-3: el texto viene de aire-draw.ts, cargado aparte por el tope del bundle
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
   } else if (tool === "demolish") {
@@ -920,7 +917,7 @@ function updateHint(): void {
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
   } else if (tool === "canal") {
-    hint.text.textContent = "〰 Arrastra desde la orilla de una charca, un río o una bolsa (o desde debajo del final de otra acequia, para bajar de nivel): el agua nunca sube.";
+    hint.text.textContent = "〰 Arrastra desde la orilla de una charca, un río o una bolsa (o bajo el final de otra, para bajar de nivel): el agua nunca sube.";
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
   } else if (tool === "farm" && farmWater) {
@@ -1020,10 +1017,8 @@ function onMapTap(sx: number, sy: number): void {
   // Fase 6b-3: chimenea y cisterna, de un toque (el núcleo dice por qué no, si no se puede).
   if (tool === "chimney" || tool === "cistern") {
     if (!inside) return;
-    if (tool === "chimney") send({ type: "aire", act: "chimenea", x, y, z: viewZ, on: true });
-    else send({ type: "agua", act: "cisterna", x, y, z: viewZ, on: true });
-    feedback.emit("designate", { x, y, z: viewZ });
-    return;
+    send(tool === "chimney" ? { type: "aire", act: "chimenea", x, y, z: viewZ, on: true } : { type: "agua", act: "cisterna", x, y, z: viewZ, on: true });
+    return feedback.emit("designate", { x, y, z: viewZ });
   }
   const hit = colonistAt(sx, sy);
   if (hit !== null && hit !== selected) return select(hit);
@@ -1181,7 +1176,7 @@ function onTileInfo(t: TileMsg): void {
   // Fase 6b, segunda parte: nasa, pozo, picar con agua detrás, tapar la grieta, quitar o trazar una acequia.
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="agua"]').forEach((b) =>
     b.addEventListener("click", () => {
-      const act = b.dataset.do as "nasa" | "pozo" | "picar" | "tapar" | "canal" | "desague" | "cisterna";
+      const act = b.dataset.do as "nasa" | "pozo" | "picar" | "tapar" | "canal" | "desague";
       const on = b.dataset.on === "1";
       feedback.emit("ui.tap", {});
       dlgThing.close();
@@ -1195,9 +1190,8 @@ function onTileInfo(t: TileMsg): void {
         act === "nasa" ? (on ? "🪤 Van a tender una nasa." : "Se levantó la nasa.")
         : act === "pozo" ? (on ? "🪣 Empiezan el pozo." : "Se dejó el pozo.")
         : act === "picar" ? "⛏ Marcada: al picarla, el agua entrará."
-        : act === "desague" ? "🕳 Van a cavar un desagüe."
-        : act === "cisterna" ? (on ? "🏺 Van a cavar una cisterna." : "Se quitó la cisterna.")
-        : "🧱 Van a tapar la grieta.",
+        : act === "tapar" ? "🧱 Van a tapar la grieta."
+        : "🕳 Van a cavar un desagüe.",
       );
     }),
   );
