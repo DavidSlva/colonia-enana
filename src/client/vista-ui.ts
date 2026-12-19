@@ -11,7 +11,7 @@
  */
 import type { LibroPagina, MomentoMsg, SaberUI } from "../core/protocol";
 import { esc } from "./colony-ui";
-import { DOMINIO } from "./saber-ui";
+import { DOMINIO } from "./saber-hud";
 
 /** Lo que dura la tira en pantalla (ms reales). */
 export const TIRA_MS = 9000;
