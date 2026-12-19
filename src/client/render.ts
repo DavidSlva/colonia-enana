@@ -29,7 +29,7 @@ import {
   type AnyCanvas, type Sprite,
 } from "../art";
 import type { VisitorCamp } from "../core/protocol";
-import { drawPiedra, drawManta, enCamino } from "./trato-draw";
+import { drawPiedra, drawManta, enCamino, drawHumo } from "./trato-draw";
 import {
   type TileAtlas, type IconName, type Season, Kind, VARIANTS, ICON_SIZE, UI,
   buildAtlas, buildIconAtlas, DwarfCache, terrainPalette, kindOf, tileMask, variantOf, flatColor, ambient, dwarfLook, toHex,
@@ -1409,6 +1409,12 @@ export class Renderer {
       if (camino >= 1 && v.manta && v.goods && !far && inView(v.manta[0], v.manta[1])) {
         any = true;
         drawManta(ctx, ox + v.manta[0] * ts, oy + v.manta[1] * ts, ts, v.goods, "#a0442e");
+      }
+      if (v.mudo && camino >= 1 && inView(tx, ty)) {
+        // Fase 7c, tramo 1: el depósito mudo: no se los ve, solo el humo de su fogata a lo lejos (la señal).
+        any = true;
+        drawHumo(ctx, ox + tx * ts, oy + ty * ts, ts, ov.time);
+        continue;
       }
       if (camino >= 1 && inView(tx, ty)) {
         any = true;

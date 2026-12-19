@@ -65,6 +65,7 @@ import { cronicaOf } from "../core/cronica";
 import { answerCronica } from "./cronica-data";
 import { gearOf } from "./hand";
 import { elaboracionOf } from "../core/elaboracion";
+import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
 
 
@@ -918,6 +919,18 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         else sa.tools += 3;
         sa.fuel += 40;
       }
+      // Tramo 1 de la 7c: piezas en la repisa (una de obsidiana fina con autor) y vasijas, para ver sus líneas.
+      const el = elaboracionOf(sim);
+      if (el && sim.agents.count) {
+        for (const [f, mat, g] of [[Forma.Pico, 1, Grado.Fino], [Forma.Lanza, 2, Grado.Bueno], [Forma.Azada, 0, Grado.Comun], [Forma.Pico, 0, Grado.Comun]]) {
+          const k = el.dar(0, f, mat, g, 0);
+          el.autor[k] = sim.agents.nameId[0];
+          el.holder[k] = -1;
+        }
+        el.vasijas[Grado.Comun] += 6;
+        el.vasijas[Grado.Fino] += 2;
+        el.version++;
+      }
       const w = co.world;
       const clan = w.world.clans.filter((k) => !w.gone[k.id]).sort((a, b) => w.distance(a) - w.distance(b) || a.id - b.id)[0];
       if (!clan) break;
@@ -1252,7 +1265,9 @@ function visitorCamps(): VisitorCamp[] {
       kind: v.k === 0 /* comerciantes (world/index.ts) */ ? "comerciantes" : "viajeros",
       card: v.card,
       tent: camp.tent,
-      people: camp.people,
+      // Fase 7c, tramo 1: en el depósito mudo dejan sus cosas en la piedra y esperan lejos (solo se ve su humo).
+      people: v.k === 0 && co?.esMudo(v.c) ? [] : camp.people,
+      ...(v.k === 0 && co?.esMudo(v.c) ? { mudo: true } : {}),
       arrived: v.a,
       leaves: v.l,
       ...(camp.from ? { from: camp.from } : {}),

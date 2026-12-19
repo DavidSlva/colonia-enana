@@ -1,5 +1,5 @@
 /**
- * Fase 7c, tramo 0, "Tratos": la carta de trato (Damos / Recibimos, la barra de balance y "¿Por qué este precio?"),
+ * Fase 7c, tramos 0 y 1, "Tratos": la carta de trato (Damos / Recibimos, la barra de balance y "¿Por qué este precio?"),
  * la parte "Para tratar" del almacén (reservas, lo apartado y la lista Nunca) y la tarjeta de la piedra del trato.
  * Solo dibuja; main.ts manda las órdenes. Ficha 4 y 5 de "Comercio" en docs/diseno.md.
  *
@@ -25,7 +25,7 @@ export function barraPos(ratio: number): number {
 }
 
 const linea = (l: TratoLineaView, lado: "d" | "r", i: number) =>
-  `<button class="tr-l" data-l="${lado}${i}" aria-expanded="false"><span class="tr-i">${l.icono}</span><span class="tr-t">${esc(l.texto)}</span><b class="tr-v">${l.valor}</b></button>`;
+  `<button class="tr-l" data-l="${lado}${i}" aria-expanded="false"><span class="tr-i">${l.icono}</span><span class="tr-t">${esc(l.texto)}${l.marca ? ` <span class="tr-m">${esc(l.marca)}</span>` : ""}</span><b class="tr-v">${l.valor}</b></button>`;
 
 /** El HTML de la carta de trato (puro: lo prueba trato-ui.test.ts). */
 export function tratoCardHtml(card: UICard, t: TratoView, index: number, total: number, ageDays: number): string {
@@ -38,9 +38,12 @@ export function tratoCardHtml(card: UICard, t: TratoView, index: number, total: 
     `<div class="tr-cols"><div><h4>Damos</h4>${t.damos.map((l, i) => linea(l, "d", i)).join("")}</div><div><h4>Recibimos</h4>${t.recibimos.map((l, i) => linea(l, "r", i)).join("")}</div></div>` +
     `<button class="tr-bar" aria-expanded="false" aria-label="Balanza: ${esc(t.balanza)}"><span class="tr-track"><i style="left:${pos}%"></i></span><span class="tr-marks"><span>a su favor</span><span>parejo</span><span>a nuestro favor</span></span></button>` +
     `<p class="tr-efecto">${esc(t.efecto)}</p>` +
+    (t.aviso ? `<p class="tr-aviso">🚫 ${esc(t.aviso)}</p>` : "") +
+    (t.mudo ? `<p class="tr-primera">${esc(card.text)}</p>` : "") +
     (t.primera ? `<p class="tr-primera">${esc(t.primera)}</p>` : "") +
     `<div class="tr-why" hidden></div>` +
-    `<div class="card-opts tr-opts"><button data-opt="1" class="tr-ok">Aceptar</button>${t.opciones > 1 ? `<button data-otra="1">Otra propuesta</button>` : ""}<button data-opt="0">No por ahora</button></div>`
+    // Tramo 1: en el depósito mudo los botones dicen lo que se hace ("Dejar lo nuestro" / "No dejar nada").
+    `<div class="card-opts tr-opts"><button data-opt="1" class="tr-ok">${esc(card.options[1] ?? "Aceptar")}</button>${t.opciones > 1 ? `<button data-otra="1">Otra propuesta</button>` : ""}<button data-opt="0">${esc(card.options[0] ?? "No por ahora")}</button></div>`
   );
 }
 
