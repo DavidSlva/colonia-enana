@@ -12,6 +12,11 @@ import { erasOf } from "../core/eras";
 import { ciudadesOf, alAlba } from "../core/ciudades";
 import { TICKS_PER_DAY } from "../core/calendar";
 import { darMarchaLarga } from "../core/ciudades/testkit";
+import { saberOf } from "../core/saber";
+import { worldOf } from "../core/world";
+import { Tier } from "../core/agents";
+import { DESCUBRIMIENTOS } from "../content/saber";
+import { caravanasOf } from "../core/comercio/caravana";
 
 export function armarPueblo(caso: string, seed = 3): Sim {
   const world = generateWorld(seed);
@@ -40,6 +45,29 @@ export function armarPueblo(caso: string, seed = 3): Sim {
     if (h) h.deriva = 600;
     for (let d = 0; d < 4; d++) for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
     sim.apply({ type: "ciudad", act: "envio", id: 0, a: 1, comida: 20, piedra: 0 });
+  }
+  if (caso === "caravana") {
+    // Fase 7c, tramo 2: "Los que van" sabido, algo apartado, una ruta ya andada (camino) y una caravana en camino.
+    const sab = saberOf(sim)!;
+    const d = DESCUBRIMIENTOS.findIndex((x) => x.id === "los_que_van");
+    for (let a = 0; a < sim.agents.count; a++)
+      if (sim.agents.tier[a] === Tier.Detailed) {
+        sab.darSaber(sim.agents.nameId[a], d);
+        sab.recount(); // la cuenta del día ya lo incluye (si no, al cerrar el día se pierde)
+        break;
+      }
+    sim.stock.stone = 400;
+    const car = caravanasOf(sim);
+    const w = worldOf(sim)!;
+    const cs = w.world.clans.filter((c) => !w.gone[c.id]).sort((a, b) => w.distance(a) - w.distance(b));
+    const o = car?.origen();
+    if (car && o && cs.length > 1) {
+      car.rutas.push({ o: o.id, k: 0, d: cs[1].id, viajes: 3, mala: 0, nombre: "el Camino del cuero" });
+      sim.apply({ type: "trato", act: "ir", clan: cs[0].id });
+      const card = sim.cards.find((k) => k.source === "comercio:caravana" && k.options.length === 2);
+      if (card) sim.apply({ type: "choose", card: card.id, option: 1 });
+      for (let t = 0; t < TICKS_PER_DAY + 10; t++) sim.step();
+    }
   }
   return sim;
 }

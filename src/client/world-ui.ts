@@ -223,6 +223,8 @@ export class WorldMap {
       ctx.drawImage(this.icon(name, roof) as CanvasImageSource, px, py, sz, sz);
       placed.push({ x0: px, y0: py, x1: px + sz, y1: py + sz });
     };
+    // Fase 7c, tramo 2: las rutas propias (senda punteada, camino lleno, peligrosa en rojo) y las caravanas en camino.
+    if (st.mode === "game" && v.rutas) this.rutas(v.rutas, cx, cy);
     // Clanes.
     for (const c of v.clans) {
       const name: WorldIconName = c.gone ? "ruin" : c.warlike ? "fort" : "clan";
@@ -240,6 +242,7 @@ export class WorldMap {
       drawIcon("colony", "#c4b296", v.colony.x, v.colony.y, k + 1);
       if (v.visitors.length) drawIcon("camp", "#c4b296", v.colony.x + 1.2, v.colony.y - 0.6);
     }
+    if (st.mode === "game" && v.rutas) this.caravanas(v.rutas, (x) => cx(x) + s * 0.6, (y) => cy(y) + s * 0.6);
     // Sugerencias numeradas (círculo con número: se ve por forma y por cifra).
     const rad = Math.round(11 * d);
     st.suggestions.forEach((g) => {
@@ -292,6 +295,42 @@ export class WorldMap {
         }
         ctx.stroke();
       }
+    }
+  }
+
+  private rutas(r: NonNullable<WorldView["rutas"]>, cx: (x: number) => number, cy: (y: number) => number): void {
+    const ctx = this.ctx;
+    const d = this.dpr;
+    ctx.lineCap = "round";
+    for (const q of r.rutas) {
+      for (const [w, col] of [[4 * d, "rgba(21,16,12,.7)"], [2 * d, q.peligrosa ? "#e0604a" : q.camino ? "#e8c98a" : "#d8c7a4"]] as const) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = Math.max(1, Math.round(q.camino ? w * 1.4 : w));
+        ctx.setLineDash(q.camino ? [] : [Math.round(3 * d), Math.round(4 * d)]);
+        ctx.beginPath();
+        ctx.moveTo(cx(q.x0), cy(q.y0));
+        ctx.lineTo(cx(q.x1), cy(q.y1));
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+  }
+
+  /** La caravana en camino: un punto con su fardo, encima de los íconos (el primer día sigue junto a la colonia). */
+  private caravanas(r: NonNullable<WorldView["rutas"]>, cx: (x: number) => number, cy: (y: number) => number): void {
+    const ctx = this.ctx;
+    const d = this.dpr;
+    for (const c of r.caravanas) {
+      const rr = Math.max(4, Math.round(5 * d));
+      ctx.beginPath();
+      ctx.arc(cx(c.x), cy(c.y), rr, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffd36b";
+      ctx.fill();
+      ctx.lineWidth = Math.max(2, Math.round(2 * d));
+      ctx.strokeStyle = "#15100c";
+      ctx.stroke();
+      ctx.fillStyle = "#7a4a22";
+      ctx.fillRect(Math.round(cx(c.x) - rr / 2), Math.round(cy(c.y) - rr / 2), rr, rr);
     }
   }
 
@@ -392,6 +431,7 @@ export function worldGameHtml(v: WorldView, colony: SiteEval | null, members: Cl
   return (
     (colony ? `<div class="site-head"><span class="site-tag">Tu colonia</span><h2>${esc(colony.title)}</h2><p class="site-sum">${esc(colony.summary)}</p></div>` : "") +
     `<h4>Visitas</h4>${vis}` +
+    rutasHtml(v) +
     `<h4>Clanes vecinos</h4><p class="hint">🏠 en paz · 🏰 belicoso · ♥ amigos · + cordial · ≈ indiferente · − recelosa · ✕ hostil</p>` +
     `<div class="clan-list">${clans.map((c) => clanRow(c, members[c.id] ?? [])).join("")}</div>`
   );
@@ -419,6 +459,8 @@ export function clanCardHtml(c: ClanView, members: string[]): string {
     `<button class="link" id="w-back">‹ Todos los clanes</button>` +
     `<div class="site-head"><span class="site-tag">${c.warlike ? "🏰 Clan belicoso" : "🏠 Clan"}</span><h2>Clan ${esc(c.name)}</h2></div>` +
     `<ul class="family">${rows.join("")}</ul>` +
+    // Fase 7c, tramo 2: la caravana propia (gris con su causa si no se puede).
+    (c.ir ? `<button type="button" class="w-tratar" data-tratar="${c.id}"${c.ir.ok ? "" : " disabled"}>🐂 Ir a tratar</button>${c.ir.ok ? "" : `<p class="hint">${esc(c.ir.causa)}</p>`}` : "") +
     (c.values.length ? `<h4>Su cultura</h4><div class="chips">${c.values.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : "") +
     `<p class="site-rock">🗿 ${esc(c.spirit)}</p>`
   );
@@ -463,4 +505,17 @@ export function placeStoreHtml(
     if (rows) h += `<h4>Excavado hasta ahora</h4><ul class="family">${rows}</ul>`;
   }
   return h;
+}
+
+/** Fase 7c, tramo 2: las caravanas propias en camino y las rutas que se aprendieron (con su estado). */
+function rutasHtml(v: WorldView): string {
+  const r = v.rutas;
+  if (!r || (!r.rutas.length && !r.caravanas.length)) return "";
+  const li = (ico: string, t: string) => `<li class="visit"><b>${ico}</b>${esc(t)}</li>`;
+  return (
+    `<h4>Caravanas y caminos</h4><ul class="site-list">` +
+    r.caravanas.map((c) => li("🐂", c.linea)).join("") +
+    r.rutas.map((q) => li(q.peligrosa ? "⚠" : q.camino ? "═" : "┄", q.linea)).join("") +
+    `</ul>`
+  );
 }

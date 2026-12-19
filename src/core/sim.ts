@@ -112,7 +112,7 @@ export type Command =
    * Fase 7c (src/core/comercio): "otra" propuesta en la carta `card`; tratar de "nueva" con el clan acampado `clan`;
    * poner (`on`) o sacar la categoría `cat` de la lista Nunca; "mover" la piedra del trato a `to` (índice 3D) o "noaqui".
    */
-  | { type: "trato"; act: "otra" | "nueva" | "nunca" | "mover" | "noaqui"; card?: number; clan?: number; cat?: number; on?: boolean; to?: number }
+  | { type: "trato"; act: "otra" | "nueva" | "nunca" | "mover" | "noaqui" | "ir"; card?: number; clan?: number; cat?: number; on?: boolean; to?: number }
   /**
    * Fase 6b, segunda parte (systems/agua-obras.ts), sobre la casilla (x, y, z): tender (on) o levantar una nasa, cavar
    * (on) o dejar un pozo, confirmar picar con agua detrás, tapar la grieta de una filtración. (La acequia se quita con 🗑 Demoler: systems/construir.ts.)
@@ -146,6 +146,8 @@ export type Command =
   | { type: "ciudad"; act: "envio" | "fijo"; id: number; a: number; comida: number; piedra: number }
   | { type: "ciudad"; act: "quitar_fijo" | "encargo" | "tributo" | "gobernador"; id: number; n: number }
   | { type: "ciudad"; act: "mudanza"; id: number; a: number }
+  /** Fase 7c, tramo 2 (src/core/comercio/caravana.ts): mandar una caravana a tratar desde la ciudad que se mira a `a`. */
+  | { type: "ciudad"; act: "trato"; id: number; a: number }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
   | SaberCommand;
 

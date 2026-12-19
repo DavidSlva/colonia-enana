@@ -3028,6 +3028,13 @@ worldCard.addEventListener("click", (e) => {
     renderSiteCard();
     return;
   }
+  // Fase 7c, tramo 2: "Ir a tratar" manda la carta de la caravana propia; se cierra el mundo para verla.
+  const ir = t.closest<HTMLButtonElement>("[data-tratar]");
+  if (ir) {
+    if (!ir.disabled) send({ type: "trato", act: "ir", clan: Number(ir.dataset.tratar) });
+    closeWorld();
+    return;
+  }
   const clan = t.closest<HTMLElement>("[data-clan]");
   if (clan) {
     wFocus = Number(clan.dataset.clan);

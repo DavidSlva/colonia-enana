@@ -468,6 +468,11 @@ export class Comercio {
   agr: Agravio[][];
   ajenas: Ajena[] = [];
   pedidos: Pedido[] = [];
+  /**
+   * Tramo 2 (comercio/caravana.ts): de quién es la palabra de lo que se le debe a un clan (la deuda que se hereda). Dice
+   * algo más en la cuenta de la ficha del clan y en la carta "piden lo suyo" ("" si nada).
+   */
+  deudaHook: { cuenta(c: number): string; pide(c: number): string } | null = null;
 
   constructor(
     readonly sim: Sim,
@@ -614,6 +619,11 @@ export class Comercio {
     return { cat, f, m, g, w: 0, a: -1, t: -1, p: 0, aj: 1 };
   }
 
+  /** Tramo 2: la estación de hoy (0 primavera … 3 invierno), para el precio de la estación. */
+  estacion(): number {
+    return Math.floor((this.sim.tick % TICKS_PER_YEAR) / TICKS_PER_SEASON);
+  }
+
   // --- quién habla
 
   /** Quien más sabe tratar entre los adultos N0 que no están en crisis; null si no hay nadie. */
@@ -731,7 +741,7 @@ export class Comercio {
         .map((cat) => {
           const n = (recv.get(cat) ?? 0) * CATS[cat].lote;
           const pz = piezasR.get(cat);
-          return pz ? lineaPiezaRecibimos(pz, n, dias) : lineaRecibimos(cat, n, dias);
+          return pz ? lineaPiezaRecibimos(pz, n, dias) : lineaRecibimos(cat, n, dias, season);
         });
       if (!recibimos.length) return null;
       const R = recibimos.reduce((s, l) => s + l.v, 0);
@@ -774,6 +784,7 @@ export class Comercio {
       if (f === undefined) fama.set(a, (f = this.fama(a)));
       return f;
     };
+    const est = this.estacion();
     const usoPz = piezas.map((q) => new Array<number>(q.pd.pz.length).fill(0));
     const usoGr = piezas.map((q) => new Array<number>(q.pd.max.length).fill(0));
     const damos: Linea[] = [];
@@ -789,7 +800,7 @@ export class Comercio {
       for (const [cat, n] of libres) {
         const u = usados.get(cat) ?? 0;
         if (u >= n) continue;
-        mira(lineaDamos(cat, CATS[cat].lote, bioma, clan.values, this.hz[c * NUM_CATS + cat], u, cul), cat * 1000, -1, -1);
+        mira(lineaDamos(cat, CATS[cat].lote, bioma, clan.values, this.hz[c * NUM_CATS + cat], u, cul, est), cat * 1000, -1, -1);
       }
       piezas.forEach(({ cat, pd }, q) => {
         const u = usados.get(cat) ?? 0;
@@ -858,7 +869,7 @@ export class Comercio {
    * Tramo 1: lo que la colonia llega a saber de sus tabúes antes de romperlos: lo dice alguien que vino de ese clan o
    * lo nota una voz hábil (Trato social 5 o más). Devuelve lo que se dijo ("" si nada nuevo).
    */
-  private notarTabues(c: number, voz: Voz): string {
+  notarTabues(c: number, voz: Voz): string {
     const clan = this.world.world.clans[c].name;
     const quien = this.deEseClan(c);
     const out: string[] = [];
@@ -1061,7 +1072,7 @@ export class Comercio {
     const n = CATS[cat].lote;
     if (!this.fuente.sacar(cat, n)) return;
     const clan = this.world.world.clans[c];
-    const l = lineaDamos(cat, n, this.bioma(c), clan.values, this.hz[c * NUM_CATS + cat], 0, cul);
+    const l = lineaDamos(cat, n, this.bioma(c), clan.values, this.hz[c * NUM_CATS + cat], 0, cul, this.estacion());
     this.reg[c] = 1;
     this.fav[c] += l.v;
     this.world.relate(c, 2);
@@ -1084,7 +1095,7 @@ export class Comercio {
       const clan = this.world.world.clans[c].name;
       const card = sim.addCard({
         title: TRATO1.deudaTitulo(clan),
-        text: TRATO1.deudaTexto(clan, cuentaTexto(this.fav[c]), lista(damos)),
+        text: conPide(TRATO1.deudaTexto(clan, cuentaTexto(this.fav[c]), lista(damos)), this.deudaHook?.pide(c) ?? ""),
         options: [...TRATO1.deudaOpciones],
         gravity: "neutra",
         cause: TRATO1.deudaCausa,
@@ -1442,7 +1453,7 @@ export class Comercio {
   /** La cuenta de favores de un clan, en palabras (para su ficha). */
   cuentaDe(c: number): string {
     const cuenta = this.sim.saber?.unlocked("conteo") ?? true;
-    return cuentaTexto(this.fav[c]) + (cuenta && this.fav[c] ? ` (${this.fav[c] > 0 ? "+" : ""}${this.fav[c]})` : "");
+    return cuentaTexto(this.fav[c]) + (cuenta && this.fav[c] ? ` (${this.fav[c] > 0 ? "+" : ""}${this.fav[c]})` : "") + (this.deudaHook?.cuenta(c) ?? "");
   }
 
   // --- guardado
@@ -1515,7 +1526,7 @@ function textoLinea(l: Linea): string {
 }
 
 /** "10 de piedra y un pico de cuarcita bueno". */
-function lista(ls: readonly Linea[]): string {
+export function lista(ls: readonly Linea[]): string {
   const por = new Map<Cat, number>();
   const pzs: string[] = [];
   for (const l of ls) {
@@ -1622,4 +1633,9 @@ export function installComercio(sim: Sim, invierno: () => number, fuente?: Fuent
   sim.addSystem({ name: "comercio", period: PERIOD, offset: OFFSET, run: () => mod.run() });
   sim.saveHooks.set(COMERCIO_BLOB, () => mod.serialize());
   return mod;
+}
+
+/** Tramo 2: la carta de lo que se debe dice a quién se lo piden (deuda heredada), si cabe en la carta. */
+function conPide(texto: string, pide: string): string {
+  return texto.length + pide.length <= 230 ? texto + pide : texto;
 }

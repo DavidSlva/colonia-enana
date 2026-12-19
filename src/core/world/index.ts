@@ -90,6 +90,16 @@ export interface TratoHook {
   cuentaDe(c: number): string;
   /** Fase 7c, tramo 1: lo que aprecian, tabúes sabidos, agravios y si el trato es mudo (ficha del clan). */
   fichaDe?(c: number): { aprecian: string[]; tabues: string[]; agravios: string[]; mudo: boolean };
+  /** Fase 7c, tramo 2 (comercio/caravana.ts): ¿se puede mandar una caravana a tratar con el clan? (botón de su ficha). */
+  irDe?(c: number): { ok: boolean; causa: string };
+  /** Fase 7c, tramo 2: las rutas que se aprendieron y las caravanas propias en camino (mapa del mundo). */
+  rutas?(): RutasView;
+}
+
+/** Fase 7c, tramo 2: lo que el mapa del mundo dibuja de las caravanas propias. Celdas del mundo. */
+export interface RutasView {
+  rutas: { x0: number; y0: number; x1: number; y1: number; viajes: number; camino: boolean; peligrosa: boolean; linea: string }[];
+  caravanas: { x: number; y: number; linea: string }[];
 }
 
 export class WorldModule {
@@ -565,6 +575,8 @@ export interface ClanView {
   cuenta?: string;
   /** Fase 7c, tramo 1: lo que aprecian, sus tabúes sabidos, los agravios con su año y si el trato es mudo. */
   trato?: { aprecian: string[]; tabues: string[]; agravios: string[]; mudo: boolean };
+  /** Fase 7c, tramo 2: "Ir a tratar" (si se puede y por qué no). */
+  ir?: { ok: boolean; causa: string };
 }
 
 export interface WorldView {
@@ -584,6 +596,8 @@ export interface WorldView {
   colony: { x: number; y: number } | null;
   /** Visitantes acampados ahora. */
   visitors: { clan: string; kind: "comerciantes" | "viajeros"; count: number; leavesTick: number }[];
+  /** Fase 7c, tramo 2: rutas y caravanas propias. */
+  rutas?: RutasView;
 }
 
 function clanView(world: World, c: ClanDef, mod?: WorldModule): ClanView {
@@ -615,6 +629,7 @@ function clanView(world: World, c: ClanDef, mod?: WorldModule): ClanView {
     gone: mod ? mod.gone[c.id] === 1 : false,
     ...(mod?.trato ? { cuenta: mod.trato.cuentaDe(c.id) } : {}),
     ...(mod?.trato?.fichaDe ? { trato: mod.trato.fichaDe(c.id) } : {}),
+    ...(mod?.trato?.irDe && !(mod.gone[c.id] === 1) ? { ir: mod.trato.irDe(c.id) } : {}),
   };
 }
 
@@ -636,6 +651,7 @@ export function worldView(world: World, mod?: WorldModule): WorldView {
     visitors: mod
       ? mod.visitors.map((v) => ({ clan: world.clans[v.c].name, kind: v.k === TRADER ? "comerciantes" : "viajeros", count: v.n, leavesTick: v.l }))
       : [],
+    ...(mod?.trato?.rutas ? { rutas: mod.trato.rutas() } : {}),
   };
 }
 

@@ -978,3 +978,6 @@ body.tira-on #log { max-height: calc(2 * 1.35em); overflow: hidden; }
 .soc-ley summary { min-height: 44px; line-height: 44px; cursor: pointer; }
 /* Fase 6b-3: el viento del lugar en la tarjeta de elegir lugar. */
 .site-wind { font-size: 13px; color: #b8c8d4; margin: 4px 0 2px; }
+/* Fase 7c, tramo 2: "Ir a tratar" en la ficha del clan (mapa del mundo). */
+.w-tratar { display: block; width: 100%; min-height: 44px; margin: 10px 0 4px; font-size: 15px; border-radius: 8px; background: rgba(255, 211, 107, .16); border: 1px solid #ffd36b; color: inherit; }
+.w-tratar:disabled { opacity: .5; border-color: rgba(255, 255, 255, .25); background: none; }

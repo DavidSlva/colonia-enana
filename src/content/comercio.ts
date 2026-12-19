@@ -137,7 +137,9 @@ export type ClausulaK =
   | "autor"
   | "lejos"
   | "tradicion"
-  | "aprecian";
+  | "aprecian"
+  // Fase 7c, tramo 2: el precio de la estación (comida, leña y cuero).
+  | "estacion";
 
 /** Una cláusula: un porcentaje (o el valor base) y el dato del estado que la explica. */
 export interface Clausula {
@@ -208,6 +210,8 @@ export function clausulaTexto(c: Clausula, cat: Cat, clan: string, pz?: PiezaTex
     }
     case "distancia":
       return `Lo cargaron ${c.n === 1 ? "1 día" : `${c.n} días`} de camino (${signo(c.p)})`;
+    case "estacion":
+      return `${ESTACION_TEXTO[cat]?.[c.n ?? 0] ?? "Por la estación"} (${por(c.p)})`;
   }
 }
 
@@ -500,4 +504,21 @@ export const TRATO1 = {
   /** Origen de una pieza de afuera (la tarjeta de la pieza). */
   origen: (clan: string, año: number) => `Hecha en la tierra de los ${clan}; la trajeron a la piedra el año ${año}.`,
   cronicaAjena: (quien: string, que: string, clan: string) => `${quien} recibió ${que} de los ${clan}: lo primero hecho afuera que se usa en la colonia.`,
+};
+
+// ------------------------------------------------------------------ tramo 2: el precio de la estación
+
+/**
+ * Lo que vale cada categoría según la estación (primavera, verano, otoño, invierno), en %: la comida falta al final del
+ * invierno y en primavera, sobra con la cosecha; la leña y el cuero se buscan en el frío. Las demás no cambian.
+ */
+export const ESTACION_PCT: Readonly<Partial<Record<Cat, readonly [number, number, number, number]>>> = {
+  [Cat.Comida]: [125, 100, 75, 150],
+  [Cat.Combustible]: [100, 75, 100, 150],
+  [Cat.Cuero]: [100, 75, 100, 125],
+};
+const ESTACION_TEXTO: Readonly<Partial<Record<Cat, readonly [string, string, string, string]>>> = {
+  [Cat.Comida]: ["Es primavera: lo guardado se acaba y la cosecha no llegó", "", "Es otoño: la cosecha llena los graneros", "Es invierno: no crece nada"],
+  [Cat.Combustible]: ["", "Es verano: nadie necesita leña", "", "Es invierno: todos queman leña"],
+  [Cat.Cuero]: ["", "Es verano: nadie busca abrigo", "", "Es invierno: todos quieren abrigo"],
 };

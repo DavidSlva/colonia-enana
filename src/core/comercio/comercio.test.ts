@@ -14,7 +14,7 @@ import { generateWorld, suggestSites, siteAt, worldOf, type Visitor } from "../w
 import { stoneAgeOf } from "../systems/stoneage";
 import { Tile } from "../map";
 import { comercioOf, COMERCIO_BLOB, SOCIAL, mismaPieza, type Comercio, type Propuesta } from ".";
-import { aplicar, pideDe, meta, bienDe } from "./valor";
+import { aplicar, pideDe, meta, bienDe, estacion } from "./valor";
 import { GRADOS } from "../../content/formas";
 import { NUM_SKILLS } from "../people/people";
 import {
@@ -138,7 +138,12 @@ function clausulasDamos(sim: Sim, co: Comercio, c: number, l: Propuesta["damos"]
     if (fama > 0) out.push({ k: "autor", p: 100 + Math.min(50, 5 * fama), n: fama });
     if (!z.aj && clan.lang !== 0) out.push({ k: "lejos", p: 120 });
     if (!z.aj && clan.values[0] >= 15) out.push({ k: "tradicion", p: 100 - (clan.values[0] >> 1), n: clan.values[0] });
-  } else out.push({ k: "base", p: l.n * CATS[l.cat].valor });
+  } else {
+    out.push({ k: "base", p: l.n * CATS[l.cat].valor });
+    // Tramo 2: el precio de la estación (comida, leña y cuero) va justo después de lo que es.
+    const e = estacion(l.cat, co.estacion());
+    if (e) out.push(e);
+  }
   const b = bienDe(l.cat, z);
   const ap = co.cultura(c).aprecian.find((i) => APRECIAN[i].toca(b));
   if (ap !== undefined) out.push({ k: "aprecian", p: 130, n: ap });
@@ -222,7 +227,11 @@ function verificar(sim: Sim, co: Comercio, card: number): number {
         lo.push({ k: "base", p: l.n * TRABAJO[l.pz.f] });
         if (materialValor(l.pz.m) !== 100) lo.push({ k: "material", p: materialValor(l.pz.m), n: l.pz.m });
         if (GRADOS[l.pz.g].valor !== 100) lo.push({ k: "grado", p: GRADOS[l.pz.g].valor, n: l.pz.g });
-      } else lo.push({ k: "base", p: l.n * CATS[l.cat].valor });
+      } else {
+        lo.push({ k: "base", p: l.n * CATS[l.cat].valor });
+        const e = estacion(l.cat, co.estacion());
+        if (e) lo.push(e);
+      }
       expect(l.cl).toEqual([...lo, { k: "sobra", p: SOBRA_TRAEN }, ...(dias > 0 ? [{ k: "distancia", p: 100 + DISTANCIA_POR_DIA * dias, n: dias }] : [])]);
       expect(p.damos.some((d) => d.cat === l.cat)).toBe(false);
     }
@@ -246,11 +255,12 @@ function verificar(sim: Sim, co: Comercio, card: number): number {
       for (let j = 1; j < l.cl.length; j++) {
         const c = l.cl[j];
         const t = lv.porque[j];
-        if (c.k === "escasez" || c.k === "sobra" || c.k === "material" || c.k === "grado") expect(t).toContain(`×${(c.p / 100).toLocaleString("es", { maximumFractionDigits: 2 })}`);
+        if (c.k === "escasez" || c.k === "sobra" || c.k === "material" || c.k === "grado" || c.k === "estacion") expect(t).toContain(`×${(c.p / 100).toLocaleString("es", { maximumFractionDigits: 2 })}`);
         else expect(t).toContain(`${c.p >= 100 ? "+" : "−"}${Math.abs(100 - c.p)} %`);
         if (c.k === "hartazgo" && c.n) expect(t).toContain(`Ya les dimos ${c.n} lote`);
         if (c.k === "hartazgo" && c.m) expect(t).toContain(`${c.m} lote${c.m === 1 ? "" : "s"}`);
         if (c.k === "distancia") expect(t).toContain(`${c.n} día`);
+        if (c.k === "estacion") expect(t).toContain(["primavera", "verano", "otoño", "invierno"][c.n!]);
         if (c.k === "autor") expect(t).toContain(`${c.n} hecho`);
         if (c.k === "aprecian") expect(t).toContain(APRECIAN[c.n!].frase);
       }
