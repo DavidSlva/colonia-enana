@@ -70,6 +70,7 @@ import { installEras, parseErasBlob, type ErasOptions } from "../eras";
 import { ERAS_BLOB } from "../saber/api";
 import { installLengua, parseIdiomaBlob } from "../idioma";
 import { installCronica, parseCronicaBlob } from "../cronica";
+import { installCaravanas } from "../comercio/caravana";
 import { installCiudades, parseCiudadesBlob, CIUDADES_BLOB } from "../ciudades";
 import { CRONICA_BLOB } from "../cronica/api";
 import { installSociedad } from "../sociedad";
@@ -338,6 +339,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 7b (src/core/ciudades): el pueblo (las otras ciudades dormidas, la expedición). Después de la crónica: le dice
   // de qué ciudad son los hechos de esta partida.
   installCiudades(sim, st, registerSystems);
+  // Fase 7c, tramo 2 (src/core/comercio/caravana.ts): caravanas propias, rutas y la deuda que se hereda. Bloque "comercio-rutas".
+  installCaravanas(sim, st);
   // Estado vivo (vivo.ts): trabajos, caminos, cursores, cuadrilla… Guardar a mitad y seguir = no guardar.
   registerLiveState(sim, { st, assigner, flight, forager, reach, stone, crew });
   if (live) {

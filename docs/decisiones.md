@@ -2394,7 +2394,6 @@ Las pruebas de `huertos.test.ts` que medían el huerto "con comida de sobra" (2 
 - **Pruebas.** `src/core/aire.test.ts` (19): el humo se junta (carta, velo, tos, calidad), una galería abierta no junta, la chimenea sola con su causa y cavada por niveles (el humo baja a 0), "Dejarlo así" no se repite, la del jugador y Demoler, la escalera a la superficie ventila, el viento de la tarjeta y el del día, la cisterna se llena, se bebe, se vacía y se demuele, el desierto bebe de la cisterna, la acequia baja por grieta y por escalera, el desagüe seca, se embarra, guardar y seguir, mirar no cambia la partida, la partida vieja sin bloque y el costo.
 - **Queda.** La cisterna no riega; la chimenea no tiene "No aquí" propio (Demoler la veta); el velo se esconde con la cámara muy lejos; los hornos de la 6g echan humo solo si están junto a una fosa encendida (`hornoCerca`).
 
-<<<<<<< HEAD
 ## 2026-12-19 · Pruebas lentas: frío de los mayores y huella de los sucesos raros
 
 La batería lenta sobre 1eea107 (Actions, run 50447353661) falló en tres pruebas. Dos tenían la misma causa.
@@ -2414,7 +2413,7 @@ La batería lenta sobre 1eea107 (Actions, run 50447353661) falló en tres prueba
 - *Medido en Actions* (run 50481417491, rama `arreglo-lentas-rarezas-frio`): **54 de 100** semillas con 3 propios (antes 16), parecido de los sucesos raros 0,026, **1,84 por década** (banda 0,5–2), 371 sucesos armados distintos (antes 244), el más común en 8 semillas (antes 12); ninguna mentira en el "¿Por qué?" y ningún daño sin señal. La prueba de 8 semillas (`rarezas.slow.test.ts`): 2,0 por década, 33 firmas. En la misma corrida, revision3: vejez 54 y heridas 3 en las tres semillas; la crónica de la 2026 pasa. *Margen fino* (54 y 1,84): si un cambio futuro baja los propios o sube la cuenta, el arreglo sigue siendo más desenlaces que dependan de la persona y más detonantes de pocas partidas, no aflojar la medida.
 
 **3. Alinear la prueba rápida de fidelidad con REV7B-01 (no es un cambio del modelo de la ciudad dormida).** Con el segundo lote, `ciudades.test.ts` "fidelidad (semilla 1)" dio 17 % de diferencia en la comida (tope 15 %): un solo suceso raro nuevo del año despierto (la piedra que cayó, a los 1,94 años: oficio y ánimo) cambiaba la trayectoria. La regla de REV7B-01 compara con la media de tres futuros despiertos, y la prueba rápida usaba uno solo (`fidelidad(1, 2, 1)`). Ahora usa tres (`fidelidad(1, 2, 3)`) con el mismo `fallaFidelidad` y el mismo tope: mide lo mismo que la regla. Tarda unos 5 s.
-=======
+
 ## 2026-12-19 · Fase 6g, tramo 3: mano encendida, obra del arrebato, aprendiz y pieza de prueba
 
 **Dudas.** (1) Cómo hacer la "mano encendida" (regla 6) sin que sea un número invisible ni un premio que llueve. (2) Qué hacer con `st.artifacts` del director ahora que hay registro de piezas. (3) Cómo entra el aprendiz formal (E10) sin pedirle al jugador una decisión por día. (4) La pieza de prueba (E17) estaba en la era del Hierro y pedía `runas`, que no existen todavía.
@@ -2427,4 +2426,25 @@ La batería lenta sobre 1eea107 (Actions, run 50447353661) falló en tres prueba
 
 **Queda (pendiente del tramo 3).** Curtido, huso, telar, carpintería y muebles en los cuartos (E5 a E8); la pestaña "Hecho a mano" y la tarjeta del taller; el estilo de la cultura en los sprites; la pose de mirar del aprendiz y el juguete del niño dibujados; la pieza de prueba en su nicho dibujada.
 
->>>>>>> origin/main
+## 2026-12-19 · Fase 7c, tramo 2: caravanas propias, rutas que se aprenden, precio de la estación y deuda que se hereda
+
+**Duda.** Cómo manda la colonia su propia caravana (quién va, qué lleva, qué riesgo corre y qué trae) sin volver el comercio una planilla; cómo se ve una ruta y por qué se vuelve más segura; si el precio cambia con la estación; qué pasa con lo que se debe cuando muere quien dio la palabra.
+
+**Qué hacen los dos juegos.**
+- *RimWorld*: formar una caravana es un trámite (elegir cada colono, animal y cosa; puede tardar horas de juego en juntar la carga). En el mapa del mundo la caravana muestra días y comida; la velocidad baja con la carga y los caminos la suben; corre emboscadas cuyo riesgo crece con lo que lleva. Al llegar a una base se comercia con la misma planilla de siempre. Lo que frustra: el armado y la planilla; lo que funciona: días, comida y peligro a la vista.
+- *Dwarf Fortress* (modo fortaleza): la fortaleza no manda caravanas; solo recibe las de afuera en el depósito. Los precios de los comerciantes cambian con lo que se les vendió (y en versiones viejas, con la temporada de cada civilización). Las deudas no existen como tales; lo que se arrastra son los agravios.
+
+**Qué decidimos.**
+1. **Un toque, una carta.** "🐂 Ir a tratar" en la ficha del clan (y en 🏘 Pueblo para otra ciudad). La colonia arma sola la carga (lo apartado que más vale allá: `damosPara`, sin lo que su tierra da), la gente (la voz del trato, cargadores y uno más si el camino es peligroso) y la comida (una ración por persona y día). La carta Sí/No dice quién va, qué lleva, cuántos días y la causa: lo que pagan bien allá y el peligro del camino en palabras. Nada de planilla.
+2. **Quién no va.** Nunca la Voz de la sociedad, quien tiene cosas a su nombre (su herencia no se abre por un viaje), una embarazada, alguien en crisis, mayores de 55 ni el único que sabe algo (su saber se perdería). Quedan al menos 5 adultos y 5 días de comida por cabeza. Los que van salen del mapa y vuelven con la misma identidad.
+3. **El camino es el de la 7b.** Cada día cruza una celda con su riesgo y su causa (`riesgoCelda`), dividido por lo que se conoce la ruta (×100/(100+25×viajes), hasta un tercio). Un percance mata a uno (1 de cada 3) o se lleva un cuarto de la carga; la muerte se sabe al volver, con su causa. Una ruta donde murió alguien es "peligrosa" una estación; a los tres viajes, la senda es un camino con nombre (por lo que más trae) y lo anota la crónica. Si mueren todos en una ruta ya andada y hay corral, el animal vuelve solo con la mitad.
+4. **Allá tratan solos** con lo que pide el clan (`pideDe` y `meta`, igual que en casa), **sin el recargo del camino** (lo cargamos nosotros: es la ventaja de ir). Lo que no entra en las cargas queda a favor en la cuenta. La comida que traen respeta los topes de siempre (un lote por trato y los días del año: ECON-01). Un tabú no sabido se rompe allá: devuelven lo ofendido y queda el agravio.
+5. **Lo que vuelven contando** sale del estado: lo que le falta a esa tierra, lo que aprecian, los tabúes que notó la voz y quién vive más allá (y si se arma). Con una ciudad del pueblo: cómo están (gente y comida).
+6. **Precio de la estación**, una cláusula más del "¿Por qué este precio?" justo después de lo que es: comida ×1,25 en primavera, ×0,75 en otoño y ×1,5 en invierno; leña ×0,75 en verano y ×1,5 en invierno; cuero ×0,75 en verano y ×1,25 en invierno. Las piezas no cambian. Vale para los tratos en casa y afuera.
+7. **Entre ciudades del pueblo**, comida por piedra a precio justo de la estación (sin escasez ni gusto) y la cuenta entre ciudades anota lo dado y lo recibido.
+8. **Deuda que se hereda.** Si la colonia debe más de 20 a un clan, la palabra es de la voz del trato. Si muere: un clan amigo (confianza 50 o más) perdona la mitad; si no, la hereda el hijo o la hija mayor, si no la pareja, y con la ley "a quien lo trabaja" la nueva voz. El heredero carga un año de ánimo bajo; sin herederos, la deuda es de todos. La ficha del clan dice de quién es la palabra.
+9. **"Los que van"** (C4) entra como saber del Asentamiento (narria y corral, trato social 3). La condición `tratos>=5` de la tabla no existe como métrica y se deja al oficio. Como proponía el diseño, **"Marcha larga" pide "Los que van"**: primero se va a tratar y después a fundar.
+
+**Por qué.** Un toque en vez de un armado (lo que frustra en RimWorld); el riesgo con causa del mundo y la ruta que mejora con el uso dan historia sin otra pantalla; el precio de la estación hace que vender comida en invierno sea una decisión y no cambia el tope de ECON-01; la deuda que se hereda ata el comercio a la sociedad (herencia, leyes, ánimo) sin moneda.
+
+**Riesgo anotado.** Marcha larga ahora pide un saber más; las pruebas que fundan ciudades dan el saber a mano (`darMarchaLarga`), pero una partida larga sin esa ayuda funda más tarde. Si la batería lenta de ciudades lo nota, se revisa.

@@ -298,6 +298,8 @@ export interface CiudadFila {
   fijos?: { a: string; comida: number; piedra: number }[];
   /** ¿Se le puede mandar una familia desde la que miras? */
   mudanza?: { ok: boolean; causa: string };
+  /** Fase 7c, tramo 2: ¿se le puede mandar una caravana a tratar desde la que miras? */
+  trato?: { ok: boolean; causa: string };
   pide?: string;
 }
 
@@ -357,6 +359,8 @@ export class CiudadesModule {
   valsP: number[] = [];
   /** Noticias con el retraso del mensajero: [tick en que llegan, título, texto, gravedad]. */
   noticias: [number, string, string, string][] = [];
+  /** Fase 7c, tramo 2 (src/core/comercio/caravana.ts): las caravanas de trato a otra ciudad (sin él, no hay botón). */
+  tratoHook: { puede(a: number): { ok: boolean; causa: string }; ir(a: number): void } | null = null;
 
   constructor(
     readonly sim: Sim,
@@ -513,6 +517,22 @@ export class CiudadesModule {
   sobra(id: number): { comida: number; piedra: number } {
     const t = this.tiene(id);
     return { comida: Math.max(0, t.comida - t.pop * RESERVA_ENVIO), piedra: Math.max(0, t.piedra - 10) };
+  }
+
+  /**
+   * Fase 7c, tramo 2: una caravana de trato de la ciudad que se mira llegó a `a` (dormida): deja `trae` y se lleva
+   * `da` (comida y piedra) y la cuenta entre ciudades lo anota (lo dado y lo recibido, en la misma medida: `valor`).
+   */
+  intercambio(a: number, trae: { comida: number; piedra: number }, da: { comida: number; piedra: number }, valorTrae: number, valorDa: number): void {
+    const c = this.entry(a), o = this.entry(this.actual);
+    if (!c || !o || a === this.actual) return;
+    this.poner(a, trae.comida, trae.piedra);
+    this.sacar(a, da.comida, da.piedra);
+    c.recibio += valorTrae;
+    c.recibioRec += valorTrae;
+    c.dio += valorDa;
+    o.dio += valorTrae;
+    o.recibio += valorDa;
   }
 
   // ------------------------------------------------------------------ caravanas
@@ -732,6 +752,8 @@ export class CiudadesModule {
         return;
       case "mudanza":
         return this.mudar(cmd.a);
+      case "trato":
+        return this.tratoHook?.ir(cmd.a);
     }
   }
 
@@ -1296,6 +1318,7 @@ export class CiudadesModule {
         if (c.id !== this.actual) {
           const m = this.puedeMudar(c.id);
           f.mudanza = { ok: m.ok, causa: m.causa };
+          if (this.tratoHook) f.trato = this.tratoHook.puede(c.id);
         }
       }
       if (c.id !== 0) {
