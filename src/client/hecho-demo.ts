@@ -1,0 +1,102 @@
+/**
+ * Fase 6g, tramo 1: el caso de `?demo=hecho` para revisar lo hecho a mano sin jugar días (corre en el worker). No es
+ * parte del juego. Junto a la hoguera más vieja (o una nueva junto al primer colono): una fila de roca marcada para
+ * cavar y seis mineros con picos distintos (obsidiana, cuarcita, piedra común, pulido; fino y de maestro; gastado,
+ * por romperse y atado de nuevo), un séptimo con azada en un bancal, la repisa a medias, la fosa humeando con las
+ * vasijas (una fina) y el montón de tiestos. Devuelve adónde mirar.
+ */
+import type { Sim } from "../core/sim";
+import { Tile, Mark } from "../core/map";
+import { Activity, Tier } from "../core/agents";
+import { stoneAgeOf } from "../core/systems/stoneage";
+import { vistaOf, OBJ_FOSA, OBJ_VASIJAS } from "../core/systems/vista";
+import { elaboracionOf, FL_PULIDA, FL_EXPEDICION } from "../core/elaboracion";
+import { Forma, Grado, MAT_PIEDRA, NUM_PTS } from "../content/formas";
+import { HEARTH_COST } from "../core/systems/tuning";
+
+/** Índices de MATERIALES (src/content/formas.ts). */
+const OBSIDIANA = 1, CUARCITA = 2;
+
+export function demoHecho(sim: Sim): [number, number, number] | null {
+  const el = elaboracionOf(sim);
+  const sa = stoneAgeOf(sim);
+  const vi = vistaOf(sim);
+  if (!el || !sa || !vi) return null;
+  const m = sim.map;
+  const ag = sim.agents;
+  const vivos: number[] = [];
+  for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) vivos.push(a);
+  if (!vivos.length) return null;
+  // La hoguera: la más vieja, o una nueva junto al primero.
+  if (!sa.hearthPos.length) {
+    const p = ag.pos[vivos[0]];
+    sim.stock.stone += HEARTH_COST;
+    sa.fuel += 20;
+    sim.apply({ type: "hearth", x: m.xOf(p) + 1, y: m.yOf(p), z: m.zOf(p) });
+    sim.step();
+  }
+  const h = sa.hearthPos[0];
+  if (h === undefined) return null;
+  const hx = m.xOf(h), hy = m.yOf(h), z = m.zOf(h);
+  // La fila de roca (3 casillas al sur de la hoguera) con los mineros encima, cada uno frente a la suya.
+  const y = hy + 3;
+  const xs = [-5, -3, -1, 1, 3, 5].map((d) => hx + d).filter((x) => x > 0 && x < m.w - 1);
+  for (const x of xs) {
+    if (!m.inBounds(x, y, z) || !m.inBounds(x, y - 1, z)) continue;
+    m.setTile(m.idx(x, y, z), Tile.Rock);
+    if (m.tiles[m.idx(x, y - 1, z)] !== Tile.Open) m.setTile(m.idx(x, y - 1, z), Tile.Open);
+  }
+  for (const x of xs) sim.apply({ type: "designate", x0: x, y0: y, x1: x, y1: y, z, mark: Mark.Dig });
+  el.vaciar();
+  // Puntos de mano por grado [nivel, herramienta, lugar, material, ánimo, suerte], coherentes con calidad.ts.
+  const PTS_DEMO: Record<number, number[]> = {
+    [Grado.Tosco]: [1, -2, -2, 0, 0, 0], [Grado.Comun]: [5, 0, 1, 0, 0, 0], [Grado.Bueno]: [8, 0, 1, 0, 1, 0],
+    [Grado.Fino]: [10, 1, 1, 2, 0, 0], [Grado.Maestro]: [14, 2, 1, 2, 1, 0],
+  };
+  const picos: [number, number, number, number, number][] = [
+    // [material, grado, flags, % que le queda, atadas]
+    [OBSIDIANA, Grado.Fino, 0, 100, 0],
+    [CUARCITA, Grado.Maestro, 0, 90, 0],
+    [MAT_PIEDRA, Grado.Comun, FL_EXPEDICION, 60, 0],
+    [MAT_PIEDRA, Grado.Bueno, FL_PULIDA, 100, 0],
+    [OBSIDIANA, Grado.Comun, 0, 30, 1],
+    [CUARCITA, Grado.Tosco, 0, 10, 0],
+  ];
+  for (let i = 0; i < Math.min(xs.length, vivos.length); i++) {
+    const a = vivos[i];
+    const [mat, g, fl, pct, at] = picos[i];
+    const k = el.dar(a, Forma.Pico, mat, g, fl);
+    el.dur[k] = Math.max(1, Math.floor((el.max[k] * pct) / 100));
+    el.atadas[k] = at;
+    if (!(fl & FL_EXPEDICION)) {
+      // La hizo el último de la fila (el que talla en la demo), con puntos que dan su grado.
+      el.autor[k] = ag.nameId[vivos[vivos.length - 1]];
+      const pts = PTS_DEMO[g];
+      for (let j = 0; j < NUM_PTS; j++) el.pts[k * NUM_PTS + j] = pts[j] ?? 0;
+    }
+    ag.pos[a] = m.idx(xs[i], y - 1, z);
+  }
+  // Un séptimo con azada (y uno más con hoz) quedan en la repisa con un percutor: la repisa a medias.
+  el.dar(vivos[Math.min(6, vivos.length - 1)], Forma.Percutor, CUARCITA, Grado.Bueno);
+  for (const f of [Forma.Azada, Forma.Hoz, Forma.Lanza]) {
+    const k = el.dar(vivos[0], f, MAT_PIEDRA, Grado.Comun);
+    el.holder[k] = -1;
+  }
+  // El pico vuelve a la mano del primero (dar lo cambió).
+  for (let k = 0; k < el.n; k++) {
+    if (el.forma[k] !== Forma.Pico || el.mat[k] !== OBSIDIANA || el.grado[k] !== Grado.Fino) continue;
+    el.mano[vivos[0]] = k;
+    el.holder[k] = vivos[0];
+  }
+  // La fosa humeando, las vasijas (una fina) y los tiestos.
+  if (!vi.objeto(OBJ_FOSA)) vi.ponerCerca(OBJ_FOSA, 2, 4, false);
+  el.fosaHasta = sim.tick + 2400;
+  el.vasijas[Grado.Comun] += 5;
+  el.vasijas[Grado.Fino] += 1;
+  el.tiestos += 3;
+  if (!vi.objeto(OBJ_VASIJAS)) vi.ponerCerca(OBJ_VASIJAS, 2, 4, true);
+  sim.stock.stone += 20;
+  el.version++;
+  el.sincronizarObjetos();
+  return [hx, hy + 2, z];
+}

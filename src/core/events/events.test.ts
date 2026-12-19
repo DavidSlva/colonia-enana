@@ -363,9 +363,11 @@ describe("director", () => {
   });
 
   it("con Viejo Martillo salen entre 0,6 y 1,2 eventos por día en una colonia que trabaja", () => {
+    // Fase 6g: 16 semillas (antes 12): con 12 la media quedaba al borde (0,604 en main) y cualquier cambio de la
+    // partida la movía de un lado al otro; con 48 semillas da 0,615 antes y 0,628 con la 6g.
     let events = 0;
     let days = 0;
-    for (let seed = 1; seed <= 12; seed++) {
+    for (let seed = 1; seed <= 16; seed++) {
       const sim = new Sim({ w: 40, h: 40, d: 4, seed, colonists: 7 });
       registerSystems(sim, { events: { ritmo: "viejo_martillo", dureza: "cronica" } });
       sim.stock.food = 400;

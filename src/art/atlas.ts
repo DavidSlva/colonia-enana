@@ -6,7 +6,7 @@ import { Kind, KIND_COUNT, type TerrainPalette, terrainPalette } from "./palette
 import { Sprite } from "./sprite";
 import { VARIANTS, paintTile } from "./tiles";
 import { Activity } from "../core/agents";
-import { DWARF_SIZE, HAND_COUNT, HAND_FRAMES, Hand, type DwarfLook, dwarfSprite } from "./dwarf";
+import { DWARF_SIZE, HAND_COUNT, HAND_FRAMES, Hand, type DwarfLook, dwarfSprite, gearHand, gearLook } from "./dwarf";
 import { ICON_NAMES, ICON_SIZE, type IconName, MARK_NAMES, type MarkName, iconSprite, markSprite } from "./icons";
 
 export type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
@@ -95,6 +95,9 @@ export function buildIconAtlas(): IconAtlas {
   return { canvas, rect: (name) => ({ x: ICON_NAMES.indexOf(name) * ICON_SIZE, y: 0, w: ICON_SIZE, h: ICON_SIZE }) };
 }
 
+/** Fase 6g (ficha §9): tope de filas de manos por hoja (las combinaciones a la vista son pocas). */
+export const GEAR_ROWS = 24;
+
 /** Actividades en la hoja de cada enano (mismo orden que Activity del núcleo). */
 export const SHEET_ACTIVITIES = 6;
 
@@ -109,6 +112,8 @@ export interface DwarfSheet {
   /**
    * Cuadro con lo que lleva en la mano (fase 6e). Solo cambia picar, caminar y quieto; para comer, dormir y muerto
    * (o Hand.None) da el mismo cuadro que `rect`. La fila de cada mano se arma la primera vez que se pide.
+   * Fase 6g: `hand` es la clave completa (`gearKey` de dwarf.ts: mano, tinte, brillo, mella, remendada); una mano sola
+   * es la clave con lo demás en 0. Tope de GEAR_ROWS filas por hoja: pasado, la pieza se dibuja sin tinte ni mella.
    */
   handRect(hand: number, activity: number, frame?: number): Rect;
   /** Etapa de la vida con la que se dibujó (0 niño, 1 adulto, 2 anciano). */
@@ -129,8 +134,8 @@ export function dwarfSheet(seedOrLook: number | DwarfLook, stage = 1): DwarfShee
       for (let f = 0; f < 2; f++) putSprite(canvas, dwarfSprite(seedOrLook, a, f, { drafted: d === 1, stage }), (a * 2 + f) * S, d * S);
     putSprite(canvas, dwarfSprite(seedOrLook, Activity.Sleeping, 0, { drafted: d === 1, stage, bed: true }), BED_COL * S, d * S);
   }
-  /** Fila de cada mano ya dibujada (0 = sin fila). */
-  const rowOf = new Uint8Array(HAND_COUNT);
+  /** Fila de cada clave de mano ya dibujada. */
+  const rowOf = new Map<number, number>();
   let nextRow = 2;
   const rect = (activity: number, frame = 0, drafted = false, bed = false): Rect =>
     activity === Activity.Sleeping && bed
@@ -144,17 +149,21 @@ export function dwarfSheet(seedOrLook: number | DwarfLook, stage = 1): DwarfShee
     rect,
     handRect(hand, activity, frame = 0) {
       // Los niños no llevan herramientas (juegan o recolectan con las manos).
-      if (hand <= Hand.None || hand >= HAND_COUNT || stage === 0) return rect(activity, frame);
+      const h = gearHand(hand);
+      if (h <= Hand.None || h >= HAND_COUNT || stage === 0) return rect(activity, frame);
       const col = activity === Activity.Working ? (frame & 1) : activity === Activity.Walking ? 2 + (frame & 1) : activity === Activity.Idle ? 4 : -1;
       if (col < 0) return rect(activity, frame);
-      let row = rowOf[hand];
+      let key = hand & 0x7fff;
+      if (!rowOf.has(key) && rowOf.size >= GEAR_ROWS) key = h;
+      let row = rowOf.get(key);
       if (!row) {
-        row = rowOf[hand] = nextRow++;
+        row = nextRow++;
+        rowOf.set(key, row);
         const grown = createCanvas(canvas.width, (row + 1) * S);
         (grown.getContext("2d") as CanvasRenderingContext2D).drawImage(canvas as CanvasImageSource, 0, 0);
         canvas = grown;
         const acts = [Activity.Working, Activity.Working, Activity.Walking, Activity.Walking, Activity.Idle];
-        for (let c = 0; c < HAND_FRAMES; c++) putSprite(canvas, dwarfSprite(seedOrLook, acts[c], c & 1, { stage, hand: hand as Hand }), c * S, row * S);
+        for (let c = 0; c < HAND_FRAMES; c++) putSprite(canvas, dwarfSprite(seedOrLook, acts[c], c & 1, { stage, hand: h as Hand, gear: key === h ? undefined : gearLook(key) }), c * S, row * S);
       }
       return { x: col * S, y: row * S, w: S, h: S };
     },

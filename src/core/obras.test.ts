@@ -3,6 +3,7 @@
  * dormir que la colonia hace sola, el reparto diario, el fantasma con Quitar / No aquí, el guardado y el costo.
  */
 import { describe, it, expect } from "vitest";
+import { elaboracionOf } from "./elaboracion";
 import { Sim } from "./sim";
 import { Tile, Mark } from "./map";
 import { Activity, Tier } from "./agents";
@@ -612,10 +613,9 @@ describe("rincón de tallado: Sí / Mover / No (AUD6A-01, V6A-13)", () => {
     const jobs = systemsState(sim)!.jobs;
     const due = ob.tall!.dueno;
     let suyo = 0;
-    const sa = stoneAgeOf(sim)!;
     sim.stock.stone += 20;
     for (let k = 0; k < 4 * TICKS_PER_DAY; k++) {
-      if (k % 200 === 0) sa.tools = 0; // la colonia quiere tallar (se le gastan las herramientas)
+      if (k % 200 === 0) elaboracionOf(sim)!.vaciar(); // la colonia quiere tallar (se le gastan las herramientas; 6g: piezas)
       sim.step();
       const id = jobs.jobAt[pos];
       if (id < 0 || jobs.kind[id] !== JOB_CARVE) continue;

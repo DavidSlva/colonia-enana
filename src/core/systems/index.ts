@@ -51,6 +51,7 @@ import { parseAguaObrasBlob, AGUA_OBRAS_BLOB } from "./agua-obras";
 import { installObras, parseObrasBlob, OBRAS_BLOB } from "./obras";
 import { installVista, parseVistaBlob, VISTA_BLOB } from "./vista";
 import { installHuertos, parseHuertosBlob, HUERTOS_BLOB } from "./huertos";
+import { installElaboracion, parseElabBlob, ELAB_BLOB, elaboracionOf } from "../elaboracion";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
 import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
@@ -190,6 +191,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[VISTA_BLOB]) parseVistaBlob(blobs[VISTA_BLOB]);
     if (blobs?.[RAREZAS_BLOB] && opts.events !== false) parseRarezasBlob(blobs[RAREZAS_BLOB]);
     if (blobs?.[HUERTOS_BLOB]) parseHuertosBlob(blobs[HUERTOS_BLOB]);
+    if (blobs?.[ELAB_BLOB]) parseElabBlob(blobs[ELAB_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -267,6 +269,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   installVista(sim);
   // Fase 6f, huertos vivos (huertos.ts): bancales con ciclo, granjero, semilla y pestes con señal (bloque "huertos").
   installHuertos(sim, st);
+  // Fase 6g, tramo 1 (src/core/elaboracion): herramientas con material, grado y desgaste; repisa, fosa y vasijas.
+  installElaboracion(sim, st);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];
@@ -323,5 +327,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     delete sim.restoreBlobs![LIVE_BLOB];
     liveRestore(sim, live);
   }
+  // Fase 6g: una partida vieja migra sus herramientas a piezas cuando ya está todo cargado (también el estado vivo).
+  elaboracionOf(sim)?.alCargar();
   return pf;
 }

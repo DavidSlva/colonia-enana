@@ -14,8 +14,8 @@ import { Activity } from "../core/agents";
 import { dateOf } from "../core/calendar";
 import { TICKS_PER_DAY } from "../core/calendar";
 import {
-  type Snapshot, AGENT_STRIDE, A_X, A_Y, A_ACT, A_HUNGER, A_ID, A_PERSON, A_MOOD, A_FLAGS, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER,
-  handOfFlags, FLAG_VENDA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_R_SHIFT,
+  type Snapshot, AGENT_STRIDE, A_X, A_Y, A_ACT, A_HUNGER, A_ID, A_PERSON, A_MOOD, A_FLAGS, A_GEAR, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER,
+  FLAG_VENDA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_R_SHIFT,
   FAUNA_STRIDE, F_ID, F_SPECIES, F_X, F_Y, F_FLAGS, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK,
 } from "../core/protocol";
 import { type Camera } from "./camera";
@@ -623,6 +623,9 @@ export class Renderer {
         }
       }
     } else if (tipo === 3) {
+      // Fase 6g: el número lleva el mejor grado en los bits de arriba (0x1000 fino, 0x2000 de maestro).
+      const fina = (n & 0x1000) !== 0, maestra = (n & 0x2000) !== 0;
+      n &= 0xfff;
       const shown = Math.max(1, Math.min(4, n));
       const spots = [[3.5, 7.5], [8.5, 7.5], [6, 4.5], [6, 9]].slice(0, shown);
       for (const [cx, cy] of spots) {
@@ -638,6 +641,21 @@ export class Renderer {
         ctx.moveTo(px + u * (cx - 1.6), py + u * cy);
         ctx.lineTo(px + u * (cx + 1.6), py + u * cy);
         ctx.stroke();
+      }
+      if (maestra) {
+        // De maestro: borde claro en la vasija del frente (ficha §1).
+        const [cx, cy] = spots[0];
+        ctx.strokeStyle = "#fbf3dc";
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.ellipse(px + u * cx, py + u * cy, u * 1.9, u * 2.1, 0, Math.PI * 0.6, Math.PI * 1.4);
+        ctx.stroke();
+      }
+      if (fina || maestra) {
+        // Fino: un píxel de brillo.
+        const [cx, cy] = spots[0];
+        ctx.fillStyle = "#fffaf0";
+        ctx.fillRect(px + u * (cx - 1), py + u * (cy - 1.2), u, u);
       }
       if (n > 4 && ts >= 16) {
         ctx.fillStyle = "#f4ecd8";
@@ -692,6 +710,72 @@ export class Renderer {
         ctx.fill();
         ctx.stroke();
       }
+    } else if (tipo === 8) {
+      // Fase 6g: fosa de cocción. Hoyo oscuro con borde de piedras; cociendo, brasa y humo gris que sube torcido.
+      ctx.fillStyle = "#2a1e16";
+      ctx.beginPath();
+      ctx.ellipse(px + u * 6, py + u * 8, u * 4.6, u * 2.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#8c867c";
+      ctx.strokeStyle = "#3a352e";
+      ctx.lineWidth = lw;
+      for (let j = 0; j < 8; j++) {
+        const a = (j / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.ellipse(px + u * (6 + Math.cos(a) * 5), py + u * (8 + Math.sin(a) * 3), u * 0.9, u * 0.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (n > 0) {
+        ctx.fillStyle = Math.sin(time / 260) > 0 ? "#e0582a" : "#b04020";
+        ctx.fillRect(px + u * 4, py + u * 7.5, u * 4, u);
+        ctx.fillStyle = "#a8603e";
+        ctx.fillRect(px + u * 5, py + u * 6.5, u * 2, u * 1.2);
+        const t = (time / 1100) % 1;
+        ctx.fillStyle = "rgba(150, 146, 140, 0.6)";
+        for (let j = 0; j < 3; j++) {
+          const f = (t + j / 3) % 1;
+          ctx.beginPath();
+          ctx.ellipse(px + u * (6 + Math.sin(f * 5) * 1.5), py + u * (6 - f * 6), u * (0.8 + f), u * (0.6 + f * 0.5), 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (tipo === 9) {
+      // Fase 6g: repisa de herramientas contra la roca, en cinco niveles (0 vacía … 4 llena contra la reserva). Vacía
+      // muestra la silueta punteada de lo que falta.
+      ctx.fillStyle = "#5a3e26";
+      ctx.fillRect(px + u * 1, py + u * 9, u * 10, u * 1.2);
+      ctx.fillRect(px + u * 1.5, py + u * 10, u * 0.8, u * 1.5);
+      ctx.fillRect(px + u * 9.7, py + u * 10, u * 0.8, u * 1.5);
+      const lleno = Math.max(0, Math.min(4, n));
+      for (let j = 0; j < 4; j++) {
+        const x = px + u * (2 + j * 2.2);
+        if (j < lleno) {
+          ctx.fillStyle = "#6e4a2c";
+          ctx.fillRect(x + u * 0.5, py + u * 3, u * 0.7, u * 6);
+          ctx.fillStyle = j % 2 ? "#d8d4ca" : "#8c867c";
+          ctx.fillRect(x - u * 0.3, py + u * 2, u * 2, u * 1.4);
+        } else {
+          ctx.strokeStyle = "rgba(216, 212, 202, 0.55)";
+          ctx.lineWidth = Math.max(1, lw * 0.6);
+          ctx.setLineDash([u * 0.6, u * 0.6]);
+          ctx.strokeRect(x - u * 0.3, py + u * 2, u * 2, u * 7);
+          ctx.setLineDash([]);
+        }
+      }
+    } else if (tipo === 10) {
+      // Fase 6g: montón de tiestos (vasijas rotas): curvas rojizas quebradas, más cuantos más hay.
+      const shown = Math.max(2, Math.min(6, n + 1));
+      ctx.strokeStyle = "#a8603e";
+      ctx.lineWidth = lw * 1.6;
+      for (let j = 0; j < shown; j++) {
+        const cx = px + u * (3 + ((j * 5) % 7)), cy = py + u * (6 + ((j * 3) % 5));
+        ctx.beginPath();
+        ctx.arc(cx, cy, u * 1.4, Math.PI * (0.1 + j * 0.3), Math.PI * (0.9 + j * 0.3));
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#6e3a24";
+      ctx.fillRect(px + u * 4, py + u * 9.5, u * 4, u);
     } else if (tipo === 7) {
       // Lápida: piedra alta de canto redondo, con la marca del oficio (una figura distinta por oficio).
       ctx.fillStyle = "#9a948a";
@@ -1516,7 +1600,7 @@ export class Renderer {
       }
       const sheet = this.dwarves.get(ag[k + A_PERSON], child ? 0 : flags & FLAG_ELDER ? 2 : 1);
       // Fase 6e: lo que lleva en la mano (src/client/hand.ts); reclutado manda el escudo.
-      const hand = handOfFlags(flags);
+      const hand = ag[k + A_GEAR];
       const r = hand && !drafted ? sheet.handRect(hand, act, frame) : sheet.rect(act, frame, drafted, (flags & FLAG_BED) !== 0);
       if (this.facing.get(id)?.left && !dead && act !== Activity.Sleeping) {
         ctx.setTransform(-dpr, 0, 0, dpr, (px + ts) * dpr, py * dpr);

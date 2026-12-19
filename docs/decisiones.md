@@ -1997,3 +1997,24 @@ Arreglos de la auditoría de cierre (`docs/revisiones/fase-6-auditoria.md`): los
 **P2.** Bancal: el renglón y el "¿Por qué?" salen del mismo cálculo hecho al leer (`conditions()` no toca el bancal, así que leer no cambia la partida); `b.pct` sigue siendo lo que hizo crecer en el día y lo que usa la lente. Trato: renglones de 44 px. "herida grave" con persona femenina. Sin aviso de invierno donde no hiela.
 
 **Pruebas.** `npm test` 745/745 (8 nuevas) y build en verde. Sin pruebas más lentas en la comparación. Playwright en 384×832 (menú Construir, carta del trato, bancales 5 y 6 de la demo, Registro antes y después de correr unos días, Libro y Saber con el renglón).
+## 2026-12-19 · Fase 6g "Hecho a mano", tramo 1: herramientas y recipientes
+
+**Duda.** Cómo pasar de "la colonia tiene N herramientas" a piezas con material, grado y desgaste sin cargar al jugador de órdenes ni de números, en el celular y a escala (500 N0 + 10k N1).
+
+**Lo que hacen los dos juegos.** Dwarf Fortress: cada objeto tiene material y calidad por la habilidad del artesano (seis grados con marcas en el nombre), se gasta y se tira; los talleres piden órdenes y el jugador lleva cupos por cada objeto (las órdenes de trabajo con condiciones), lo que en partidas largas es la queja más repetida ("micromanejo de órdenes"). RimWorld: calidad por habilidad, con suerte y bonificaciones (inspiración, taller), tope de existencias por "hacer hasta tener X", desgaste que baja el valor y rompe; las facturas por cantidad funcionan, pero hay que poner una por objeto y los colonos a veces hacen de más. Lo que funciona en ambos: el grado se explica por quién lo hizo y con qué; lo que frustra: los cupos objeto por objeto y no saber por qué algo salió malo.
+
+**Lo que decidimos.**
+- Piezas en arreglos (`src/core/elaboracion/`, bloque `elaboracion`, FORMAT 1): forma, material, grado (tosco a maestro), flags (pulida, ajena, de la expedición), desgaste, ataduras, autor, día y los seis puntos de mano (nivel, herramienta, lugar, material, ánimo, suerte). La tarjeta dice siempre las dos causas que más pesaron (nunca miente: prueba combinatoria).
+- Una sola perilla por familia, "Cuántas guardar": Poco, Lo justo, De sobra. Lo justo sale del uso real (media de cuántos usaron cada forma por día, en dieciseisavos, que sube de golpe y baja despacio), no del oficio de cada persona: con el oficio la reserva saltaba y se tallaba de más. Percutor tope 2. Vasijas: una por cada 25 raciones crudas (decisión del cierre).
+- Azada y hoz duran el doble (se usan a diario en la huerta; con la duración del pico se rompían sin tallador y la prueba del huertero caía a 3.4). El cesto cuesta 1 de fibra (competía con el fuego y nunca se hacía). Pulir cuesta una piedra más.
+- Mientras el dueño usa el rincón, un ayudante puede tallar al borde de la hoguera (`obras.tallar` ya no cancela ese trabajo): sin eso, la semilla 3 no tallaba nunca por la oscilación del dueño (ver abajo) y la cobertura de "Lista cuando" era 0.66; con eso, 0.91.
+- La mano va en `A_GEAR` (16 bits: mano, tinte, brillo, tramo de desgaste, atada) y el paso de agentes es 9. El atlas guarda hasta 24 filas de combinaciones y vuelve a la mano sin tinte si se pasa.
+- G4 (6f): sembrar y escardar sin azada en buen estado dejan el bancal en 75 % (falta "sin azada", primero en el desempate tras el agua).
+- El arpón solo con el saber; perderlo con el pez grande quita la pieza.
+- Migración: partida vieja sin bloque → `sa.tools`/`toolDur` se vuelven piezas de la expedición en `alCargar()`, después de `liveRestore` (el estado vivo las restauraba encima y se migraba dos veces). `comercio` pasa la herramienta por el gancho (`guardadas`, `enUso`, `reserva`).
+- `events.test` (Viejo Martillo) pasa a 16 semillas: con 12 daba 0.604 en main y 0.594 con la 6g; con 48, 0.615 antes y 0.628 después: era ruido.
+- ECON-01 medido con una parte (semillas 1 y 2): pasa (otoños normales 19–44 por cabeza, sin hambre).
+
+**Error conocido, no arreglado.** El dueño del rincón (6a) toma el trabajo de tallar, trabaja un tick y se va por descanso, y vuelve: oscila. El ayudante en la hoguera lo esquiva, pero hay que arreglarlo en el reparto de necesidades.
+
+**Pendiente del tramo 1.** Odre y pozal (G7, E2); desgaste de la nasa (G9); la cuerda como cosa (G10); la resina (G11); los saberes E2–E4; el nombre de la primera vasija en la lengua; la línea del Libro de inventos; hechos de la crónica para piezas con nombre; dotación de herramientas de N1; las lascas en el rincón; afinar cuántas piezas por persona (hasta 3, la semilla 2 llega a 60 piezas para 11) y lo que cuestan en piedra; medir el tope de hojas de manos en el teléfono (`medirDibujo`); y que el panel de Encargos no tape la demo.

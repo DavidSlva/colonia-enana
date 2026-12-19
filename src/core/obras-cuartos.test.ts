@@ -3,6 +3,7 @@
  * de tallado reservado, "Aquí dormía" en un lugar compartido, la primera noche de los fundadores y quien no llega.
  */
 import { describe, it, expect } from "vitest";
+import { elaboracionOf } from "./elaboracion";
 import { Sim } from "./sim";
 import { Tile } from "./map";
 import { registerSystems, systemsState } from "./systems";
@@ -245,7 +246,7 @@ describe("el rincón de tallado es de quien lo pidió", () => {
     let suyo = 0;
     sim.stock.stone += 30;
     for (let k = 0; k < 5 * TICKS_PER_DAY; k++) {
-      if (k % 150 === 0) sa.tools = 0;
+      if (k % 150 === 0) elaboracionOf(sim)!.vaciar(); // fase 6g: las herramientas son piezas
       sim.step();
       const id = jobs.jobAt[pos];
       if (id >= 0 && jobs.claim[id] >= 0) {

@@ -13,6 +13,8 @@ import { TICKS_PER_DAY, TICKS_PER_SEASON } from "../calendar";
 import { stateHash } from "../hash";
 import { saveSim, loadSim } from "../save";
 import { eventsOf } from "../events";
+import { elaboracionOf } from "../elaboracion";
+import { Forma } from "../../content/formas";
 
 const run = (sim: Sim, n: number) => {
   for (let i = 0; i < n; i++) sim.step();
@@ -136,29 +138,36 @@ describe("piedra tallada", () => {
     sim.stock.stone = HEARTH_COST + 4;
     s.fuel = 10;
     sim.apply({ type: "hearth", x: cx + 2, y: cy + 2, z: 0 });
+    // Fase 6g: las herramientas son piezas (src/core/elaboracion); sin ninguna, la colonia talla las que pide la reserva.
+    const el = elaboracionOf(sim)!;
+    el.vaciar();
+    expect(s.tools).toBe(0);
     let carving = false;
-    for (let t = 0; t < 2000 && s.tools === 0; t++) {
+    for (let t = 0; t < 2000 && el.vivas() === 0; t++) {
       sim.step();
       for (let id = 0; id < st.jobs.high; id++) if (st.jobs.target[id] >= 0 && st.jobs.kind[id] === JOB_CARVE) carving = true;
     }
     expect(carving).toBe(true);
-    expect(s.tools).toBeGreaterThan(0);
+    expect(el.vivas()).toBeGreaterThan(0);
     expect(sim.stock.stone).toBeLessThan(4);
     // Una roca para excavar: el minero toma la herramienta del almacén.
     for (let x = 2; x < 12; x++) m.tiles[m.idx(x, 3, 0)] = Tile.Rock;
     sim.designate(2, 3, 11, 3, 0, Mark.Dig);
     let took = false;
-    let dur = 0;
+    let dur = 0, max = 0;
     for (let t = 0; t < 1500; t++) {
       sim.step();
-      for (let a = 0; a < 2; a++)
-        if (s.toolDur[a] > 0) {
+      for (let a = 0; a < 2; a++) {
+        const k = el.piezaDe(a);
+        if (k >= 0 && el.forma[k] === Forma.Pico) {
           took = true;
-          dur = s.toolDur[a];
+          dur = el.dur[k];
+          max = el.max[k];
         }
+      }
     }
     expect(took).toBe(true);
-    expect(dur).toBeLessThan(240); // se gasta al trabajar
+    expect(dur).toBeLessThan(max); // se gasta al trabajar
   });
 });
 

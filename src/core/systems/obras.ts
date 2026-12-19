@@ -3309,8 +3309,10 @@ export class Obras {
     const sk = skillOfMark(JOB_CARVE);
     if (this.st.extra.prio[a * NUM_SKILLS + sk] === 0 || (sim.people?.canWork && !sim.people.canWork(o.dueno, sk))) return;
     // Si ya hay un trabajo de tallar sin dueño en el borde del fuego, se lo lleva al rincón; si alguien ya talla, espera.
+    // Fase 6g: con las piezas hay trabajo para dos: el del borde del fuego queda para otro y el dueño talla en su rincón.
+    const dos = !!stoneAgeSystemOf(sim)?.herr;
     let libre = -1;
-    for (let id = 0; id < jobs.high; id++) {
+    for (let id = 0; id < jobs.high && !dos; id++) {
       if (jobs.target[id] < 0 || jobs.kind[id] !== JOB_CARVE) continue;
       if (jobs.claim[id] >= 0) return;
       libre = id;
@@ -3970,10 +3972,11 @@ export function installObras(sim: Sim, st: SystemsState, pf: PathFinder): Obras 
   if (carve) {
     const done = carve.complete;
     carve.complete = (id, t, a) => {
+      const herr = stoneAgeSystemOf(sim)?.herr;
       const sa = stoneAgeOf(sim);
-      const before = sa ? sa.tools : 0;
+      const before = herr ? herr.hechas() : sa ? sa.tools : 0;
       done(id, t, a);
-      if (sa && sa.tools > before) ob.tallo(a, t);
+      if (herr ? herr.hechas() > before : sa && sa.tools > before) ob.tallo(a, t);
     };
   }
   // El trabajo de tallar en el rincón es de su dueño: si lo suelta (comer, dormir, una orden), se borra en el acto, así

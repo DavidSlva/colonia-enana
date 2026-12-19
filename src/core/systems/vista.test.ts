@@ -153,7 +153,10 @@ describe("tabla de muescas (fase 6e)", () => {
     expect(d).toBeGreaterThanOrEqual(2);
     expect(d).toBeLessThanOrEqual(4);
     expect(v.tablaN).toBeGreaterThanOrEqual(2);
-    expect(Array.from(v.nivel(0))).toEqual([1, m.xOf(v.tabla), m.yOf(v.tabla), v.tablaN]);
+    // La tabla (los objetos de la elaboración de la 6g, como la repisa, van aparte).
+    const q = Array.from(v.nivel(0));
+    const sin6g = q.filter((_, i) => q[i - (i % 4)] < 8);
+    expect(sin6g).toEqual([1, m.xOf(v.tabla), m.yOf(v.tabla), v.tablaN]);
     expect(v.usado("muescas")).toBe(true);
     // Se olvida: la tabla queda.
     const s = saberOf(sim)!;
