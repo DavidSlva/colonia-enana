@@ -88,6 +88,8 @@ export interface TratoHook {
   seVan(v: Visitor): void;
   /** La cuenta de favores en palabras (ficha del clan). */
   cuentaDe(c: number): string;
+  /** Fase 7c, tramo 1: lo que aprecian, tabúes sabidos, agravios y si el trato es mudo (ficha del clan). */
+  fichaDe?(c: number): { aprecian: string[]; tabues: string[]; agravios: string[]; mudo: boolean };
 }
 
 export class WorldModule {
@@ -561,6 +563,8 @@ export interface ClanView {
   gone: boolean;
   /** Fase 7c: la cuenta de favores en palabras ("nos deben un favor chico"), si hay comercio. */
   cuenta?: string;
+  /** Fase 7c, tramo 1: lo que aprecian, sus tabúes sabidos, los agravios con su año y si el trato es mudo. */
+  trato?: { aprecian: string[]; tabues: string[]; agravios: string[]; mudo: boolean };
 }
 
 export interface WorldView {
@@ -610,6 +614,7 @@ function clanView(world: World, c: ClanDef, mod?: WorldModule): ClanView {
     trades: mod ? mod.trades[c.id] : 0,
     gone: mod ? mod.gone[c.id] === 1 : false,
     ...(mod?.trato ? { cuenta: mod.trato.cuentaDe(c.id) } : {}),
+    ...(mod?.trato?.fichaDe ? { trato: mod.trato.fichaDe(c.id) } : {}),
   };
 }
 

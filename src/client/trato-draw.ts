@@ -5,7 +5,7 @@
  */
 
 /** Colores y forma de cada categoría en la manta (orden de Cat en src/content/comercio.ts). */
-const BULTO: readonly { c: string; f: "hongo" | "losa" | "brillo" | "piel" | "hueso" | "atado" | "hacha" }[] = [
+const BULTO: readonly { c: string; f: "hongo" | "losa" | "brillo" | "piel" | "hueso" | "atado" | "hacha" | "vasija" }[] = [
   { c: "#d8b878", f: "hongo" },
   { c: "#9a958c", f: "losa" },
   { c: "#e6c84a", f: "brillo" },
@@ -13,6 +13,8 @@ const BULTO: readonly { c: string; f: "hongo" | "losa" | "brillo" | "piel" | "hu
   { c: "#efe8d6", f: "hueso" },
   { c: "#7a5530", f: "atado" },
   { c: "#b9b4aa", f: "hacha" },
+  // Fase 7c, tramo 1: las vasijas (barro cocido, panza redonda y boca).
+  { c: "#b8653a", f: "vasija" },
 ];
 
 export function drawPiedra(ctx: CanvasRenderingContext2D, px: number, py: number, ts: number, fantasma: boolean): void {
@@ -103,6 +105,12 @@ export function drawManta(ctx: CanvasRenderingContext2D, px: number, py: number,
       ctx.arc(cx - r, cy, r * 0.35, 0, Math.PI * 2);
       ctx.arc(cx + r, cy, r * 0.35, 0, Math.PI * 2);
       ctx.fill();
+    } else if (b.f === "vasija") {
+      ctx.arc(cx, cy + r * 0.15, r * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(cx - r * 0.35, cy - r * 0.95, r * 0.7, r * 0.4);
+      ctx.strokeRect(cx - r * 0.35, cy - r * 0.95, r * 0.7, r * 0.4);
     } else if (b.f === "atado") {
       for (let j = -1; j <= 1; j++) ctx.rect(cx - r, cy + j * r * 0.45 - r * 0.15, r * 2, r * 0.3);
       ctx.fill();
@@ -128,4 +136,25 @@ export function enCamino(tick: number, arrived: number | undefined, leaves: numb
   if (tick < arrived + LLEGADA_TICKS) return Math.max(0, (tick - arrived) / LLEGADA_TICKS);
   if (tick > leaves - LLEGADA_TICKS) return Math.max(0, (leaves - tick) / LLEGADA_TICKS);
   return 1;
+}
+
+/**
+ * Fase 7c, tramo 1 (ficha 3, el depósito mudo): donde acampan los que no hablan nuestra lengua no se ve a nadie, solo
+ * el humo de su fogata (la señal de que dejaron algo en la piedra). Tres bocanadas grises que suben despacio.
+ */
+export function drawHumo(ctx: CanvasRenderingContext2D, px: number, py: number, ts: number, time: number): void {
+  ctx.save();
+  ctx.fillStyle = "#3a2a1a";
+  ctx.fillRect(px + ts * 0.3, py + ts * 0.78, ts * 0.4, ts * 0.12);
+  ctx.fillStyle = "#e0703a";
+  ctx.fillRect(px + ts * 0.42, py + ts * 0.7, ts * 0.16, ts * 0.1);
+  for (let k = 0; k < 3; k++) {
+    const f = ((time / 2400 + k / 3) % 1 + 1) % 1;
+    ctx.globalAlpha = 0.55 * (1 - f);
+    ctx.fillStyle = "#c9c4bc";
+    ctx.beginPath();
+    ctx.arc(px + ts * (0.5 + 0.12 * Math.sin(f * 6 + k)), py + ts * (0.6 - f * 0.9), ts * (0.12 + f * 0.16), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }

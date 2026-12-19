@@ -10,6 +10,7 @@
  *   hoja de sprites (DwarfCache por persona), sombra de contacto y un solo ícono de estado.
  */
 import { drawMarcaConstruir, drawAcabados } from "./construir-draw";
+import { drawSociedad } from "./sociedad-draw";
 import { Tile, Mark } from "../core/map";
 import { Activity } from "../core/agents";
 import { dateOf } from "../core/calendar";
@@ -28,7 +29,7 @@ import {
   type AnyCanvas, type Sprite,
 } from "../art";
 import type { VisitorCamp } from "../core/protocol";
-import { drawPiedra, drawManta, enCamino } from "./trato-draw";
+import { drawPiedra, drawManta, enCamino, drawHumo } from "./trato-draw";
 import {
   type TileAtlas, type IconName, type Season, Kind, VARIANTS, ICON_SIZE, UI,
   buildAtlas, buildIconAtlas, DwarfCache, terrainPalette, kindOf, tileMask, variantOf, flatColor, ambient, dwarfLook, toHex,
@@ -79,6 +80,8 @@ export interface Overlay {
   aguaObj?: Int16Array | null;
   /** Menú 🔨: acabados del nivel (de a cuatro: x, y, bits pulida/losa/grabado, material de la losa). */
   pulidas?: Int16Array | null;
+  /** Fase 7, tramo 2: marcas de la sociedad del nivel (sociedad-draw.ts, de a cuatro). */
+  sociedad?: Int16Array | null;
   /** Fase 6f: bancales del nivel (Snapshot.plots), el semillero (x, y, llenado) y la lente 🌱 (% de cada bancal). */
   plots?: Int32Array | null;
   semillero?: Int32Array | null;
@@ -1155,6 +1158,7 @@ export class Renderer {
     // Fase 6b, segunda parte: puestos, nasas, pozos, acequias, gotas de aviso, vega, limo y grietas.
     if (!far && ov.pulidas && ov.pulidas.length) drawAcabados(this.ctx, ov.pulidas, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1);
     if (!far && ov.aguaObj && ov.aguaObj.length) drawAguaObj(this.ctx, ov.aguaObj, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, ov.time);
+    if (!far && ov.sociedad && ov.sociedad.length) drawSociedad(this.ctx, ov.sociedad, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, ov.still ? 0 : ov.time);
     this.drawRarezas(tx0, ty0, tx1, ty1, ov);
 
     // Recolección automática (sin marca del jugador): un punto discreto en la esquina de la casilla.
@@ -1405,6 +1409,12 @@ export class Renderer {
       if (camino >= 1 && v.manta && v.goods && !far && inView(v.manta[0], v.manta[1])) {
         any = true;
         drawManta(ctx, ox + v.manta[0] * ts, oy + v.manta[1] * ts, ts, v.goods, "#a0442e");
+      }
+      if (v.mudo && camino >= 1 && inView(tx, ty)) {
+        // Fase 7c, tramo 1: el depósito mudo: no se los ve, solo el humo de su fogata a lo lejos (la señal).
+        any = true;
+        drawHumo(ctx, ox + tx * ts, oy + ty * ts, ts, ov.time);
+        continue;
       }
       if (camino >= 1 && inView(tx, ty)) {
         any = true;

@@ -63,6 +63,21 @@ export interface ConsultaHechos {
   /** Solo los hechos de esa ciudad (ausente: todas; 0 = la principal, que incluye los hechos sin ciudad). */
   city?: number;
   /**
+   * (DREV-06) Solo los hechos cuyo `s` empieza así. Los hechos sin tipo propio (`HechoTipo.Otro`) llevan su familia
+   * como prefijo de `s`, y este es el filtro para pedirlos por familia (en vez de un tipo nuevo por cada una):
+   *  - "rareza:"   sucesos raros (events/rarezas): "rareza:<detonante>:<desenlace>", "rareza:<detonante>:senal" y
+   *                "rareza:<detonante>:senal:<respuesta>" o "rareza:<detonante>:<desenlace>:<opción>";
+   *  - "agua:"     obras del agua (systems/agua-obras): anega, tapada, pozo, acequia, crecida, pez (la pesca más grande);
+   *  - "huerto:"   huertos (systems/huertos): bancal, cosecha, semilla, peste, pasado, guardaron, comieron;
+   *  - "peste:"    pestes de los bancales: mosquilla, moho;
+   *  - "trato:"    comercio (comercio/): primero, bienvenida;
+   *  - "obra:"     obras solas (systems/obras): tallado;
+  *  - "uso:"      primera vez que se usa un saber (systems/vista): "uso:<saber>";
+   *  - "sociedad:" la Voz, los bandos y la ronda (sociedad/).
+   * Una familia nueva se agrega a esta lista. Se combina con `kinds` (por lo común `[HechoTipo.Otro]`).
+   */
+  prefijo?: string;
+  /**
    * (REV6-05) En lugar de una lista, una selección para contar:
    *  - "fin": lo que se contará al terminar la partida: la fundación, lo más pesado del medio (era, primera muerte,
    *    obra, saber perdido…) y lo que la terminó (las últimas muertes, la hambruna), sin dos de la misma plantilla,

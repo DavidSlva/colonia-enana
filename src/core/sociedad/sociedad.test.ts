@@ -114,6 +114,7 @@ describe("fase 7, tramo 1: lo suyo, la herencia y el pleito", () => {
   it("sin herederos ni quien la trabaje, la cosa queda de todos", () => {
     const { sim, so, pe } = partida(9, 10);
     dias(sim, 4);
+    so.falsoPpm = 0; // sin falso heredero (tramo 2): se prueba la regla sola
     const solo = so.adultos().find((p) => pe.livingPartner(p) < 0 && pe.childrenOf(p).length === 0 && p !== so.voz);
     if (solo === undefined) return; // todos los fundadores llegaron en pareja: nada que probar en esta semilla
     so.pieza(902, solo, "la piedra de prueba");
@@ -215,14 +216,17 @@ describe("fase 7, tramo 1: guardar y seguir, costo", () => {
     const so = sociedadOf(sim)!;
     so.aprieta = () => true;
     dias(sim, 4);
-    let worst = 0;
+    const ts: number[] = [];
     for (let k = 0; k < 10; k++) {
       const t = performance.now();
       so.run();
-      worst = Math.max(worst, performance.now() - t);
+      ts.push(performance.now() - t);
     }
-    console.log(`[perf sociedad] 500 N0: pasada del día ${worst.toFixed(2)} ms (peor de 10); Voz ${so.voz}, ${so.bandos.length} bandos`);
+    ts.sort((x, y) => x - y);
+    console.log(`[perf sociedad] 500 N0: pasada del día ${ts[5].toFixed(2)} ms de mediana, ${ts[9].toFixed(2)} ms la peor de 10; Voz ${so.voz}, ${so.bandos.length} bandos`);
     expect(so.voz).toBeGreaterThanOrEqual(0);
-    expect(worst).toBeLessThan(perfLimit(4));
+    // Tramo 2: la mediana contra la meta y la peor contra el tope del cimiento 7 (la peor sola salta con la carga y el GC).
+    expect(ts[5]).toBeLessThan(perfLimit(2));
+    expect(ts[9]).toBeLessThan(perfLimit(8));
   }, 120_000);
 });

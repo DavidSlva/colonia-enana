@@ -6,7 +6,7 @@ import type { ConstruirTile, PiedraView, PreviaConstruir, ActConstruir } from ".
 import type { Mark } from "./map";
 import type { Command } from "./sim";
 import type { PersonCard, EventCard, KinRef } from "./people/api";
-import type { SociedadView, PersonaSociedad } from "./sociedad";
+import type { SociedadView, PersonaSociedad, SociedadTile } from "./sociedad";
 import type { AutoPauseSettings } from "./autopause";
 import type { GoalView } from "./events/goals";
 import type { StoryView, SpiritView } from "./lore";
@@ -28,7 +28,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" }
     >
   | SaberCommand;
 
@@ -75,6 +75,8 @@ export type ToSim =
   | { type: "pueblo" }
   /** Solo con `?demo=pueblo`: "carta" (la carta de la expedición) o "aldea" (la aldea fundada, lista para ir a mirar). */
   | { type: "demo_pueblo"; caso: string }
+  /** Fase 7, tramo 2: solo con `?demo=sociedad` (main.ts): doctrina, cisma, ritos, ronda en un pozo y un pleito. */
+  | { type: "demo_sociedad" }
   | { type: "ciudad_exp"; x: number; y: number }
   | { type: "ciudad_ir"; id: number }
   /** Fase 7b, tramo 2: una orden del pueblo (envío, fijo, mudanza, perillas); responde "pueblo" con la lista nueva. */
@@ -276,6 +278,8 @@ export interface VisitorCamp {
   leaves?: number;
   /** Borde del mapa por el que llegan (casilla). */
   from?: [number, number];
+  /** Fase 7c, tramo 1: depósito mudo (otra lengua): no se los ve; en la tienda, solo el humo de su fogata. */
+  mudo?: boolean;
 }
 
 /** MAPA-05: estratos hondos del lugar y si la colonia ya llegó. */
@@ -342,6 +346,8 @@ export interface TileMsg {
   elab?: ElabCard;
   /** Menú 🔨: si se puede demoler o pulir (o por qué no), qué marca tiene y si es un muro hecho (su material). */
   construir?: ConstruirTile;
+  /** Fase 7, tramo 2: la piedra del habla, el lugar del rito, lo disputado, los turnos del pozo, o "Aquí el rito". */
+  sociedad?: SociedadTile;
 }
 
 /** Respuesta a la vista previa del menú 🔨 (query "construir"): el rectángulo pedido y lo que pasaría. */
@@ -415,6 +421,8 @@ export interface GrowthInfo {
   alive: number;
   /** Cupo de familias por lugar excavado. */
   housing: number;
+  /** REV6C-11: lugares de dormir hechos (jergones, corro y nichos), lo que dice "Lugar para". Sin obras: ausente. */
+  camas?: number;
   /** Factores 0..100 de comida y lugar para los embarazos. */
   food: number;
   space: number;
@@ -648,6 +656,8 @@ export interface Snapshot {
    * 2 losa, 4 grabado) y material de la losa. Solo cuando cambia.
    */
   pulidas?: Int16Array;
+  /** Fase 7, tramo 2 (src/core/sociedad `nivel`): marcas de la sociedad del nivel visible, de a cuatro. Solo cuando cambia. */
+  sociedad?: Int16Array;
   /**
    * Fase 6f ("Huertos vivos", systems/huertos.ts `plots`): por casilla de bancal del nivel visible, x, y, aspecto
    * (LOOK_*), % y lo que falta (PLOT_STRIDE valores). Solo viene cuando cambia; si falta, vale el anterior.

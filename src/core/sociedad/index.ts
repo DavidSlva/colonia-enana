@@ -19,10 +19,20 @@
  * opinión cambia con `People.adjustOpinion`; quién cavó el pozo o tendió la nasa se sabe envolviendo
  * `AguaObras.completePozo/completeNasa` de la instancia; los bancales y su cuidador se leen de `huertosOf`.
  *
+ * TRAMO 2 (decisión "Fase 7, tramo 2" en docs/decisiones.md; reglas y fichas S6 a S11 en docs/diseno.md):
+ *  - LA FE: la doctrina nace del espíritu que más pesa entre los creyentes (src/core/lore) y del mito más contado
+ *    (lo que manda es su costumbre); la LEJANÍA de cada creyente se arma de causas; el CISMA cuando tres o más que
+ *    veneran a otro espíritu se alejan diez días; el LUGAR DEL RITO es un deseo de los creyentes (avisos de las obras)
+ *    que el jugador pone con un toque (templo si queda en un cuarto cerrado).
+ *  - EL CONSEJO (con la Ronda de los mayores y su círculo): decide pleitos y reconcilia peleas con su carta.
+ *  - LO VIEJO QUE SE EXTRAÑA al pasar de era (bando "Los de antes"); EL RANGO en el reparto de camas (`rangoHook` de
+ *    las obras) con envidia, codicia y austeridad; FALSOS HEREDEROS (flujo "sociedad-fe") y LO RECLAMADO.
+ *  - EN EL MAPA (`nivel`, `tile`): la piedra del habla, el lugar del rito, lo disputado y los turnos en el pozo.
+ *
  * COSTO: un sistema por día. Respeto O(adultos × MAX_RELATIONS), lo suyo O(bancales + cosas), ronda O(adultos), bandos
  * cada 5 días O(adultos × valores). El ánimo: una búsqueda en un Map por persona. Azar: solo la ronda y las peleas
- * (flujo "sociedad"). Estado en el bloque "sociedad" (JSON, FORMAT 1) que entra en stateHash; una partida vieja sin
- * bloque empieza sin Voz y la elige en su primer día.
+ * (flujo "sociedad") y los falsos herederos ("sociedad-fe"). Estado en el bloque "sociedad" (JSON, FORMAT 2; el 1 carga
+ * sin lo del tramo 2) que entra en stateHash; una partida vieja sin bloque empieza sin Voz y la elige en su primer día.
  */
 import type { Sim, Command } from "../sim";
 import { Activity, Tier } from "../agents";
@@ -33,7 +43,14 @@ import { F, V, VALUES, NUM_VALUES, NUM_FACETS, VALUE_SHOWN, TRAIT_LOW, TRAIT_HIG
 import type { Reason } from "../people/api";
 import { aguaOf, LOW_PCT } from "../systems/agua";
 import { huertosOf } from "../systems/huertos";
-import { obrasOf } from "../systems/obras";
+import { obrasOf, type ObrasPendiente } from "../systems/obras";
+import { loreOf, ANGRY } from "../lore";
+import { erasOf } from "../eras";
+import { vistaGanchos } from "../systems/vista-ganchos";
+import { Tile } from "../map";
+import { ESFERAS_DEF } from "../../content/tradicion";
+import { MK_HABLA, MK_RITO, MK_DISPUTA, MK_TURNO } from "./marcas";
+export { MK_HABLA, MK_RITO, MK_DISPUTA, MK_TURNO };
 import {
   CosaTipo,
   Causa,
@@ -50,10 +67,21 @@ import {
   RONDA,
   BANDO_VALOR,
   BANDO,
+  DOCTRINA,
+  FE,
+  CISMA,
+  RITO,
+  CONSEJO,
+  ANTES,
+  BANDO_ANTES,
+  RANGO,
+  FALSO,
+  PIDE,
+  MARCA,
 } from "../../content/sociedad";
 
 export const SOCIEDAD_BLOB = "sociedad";
-const FORMAT = 1;
+const FORMAT = 2;
 const PERIOD = TICKS_PER_DAY;
 const OFFSET = TICKS_PER_DAY - 733;
 const SOCIAL = 6;
@@ -81,6 +109,22 @@ const BANDO_MIN = 3;
 const BANDO_CADA = 5;
 const AGRAVIO_TICKS = 2 * TICKS_PER_YEAR;
 const RECIENTE = 5 * TICKS_PER_DAY;
+/** Lo que se refresca cada día en el ánimo dura un día y un poco (se vuelve a poner en la pasada siguiente). */
+const DIARIO = TICKS_PER_DAY + 60;
+// ---- tramo 2
+/** Día desde el que puede nacer la doctrina, y creyentes que hacen falta. */
+export const DOCTRINA_DIA = 10;
+export const DOCTRINA_CREYENTES = 3;
+/** Lejanía desde la que un creyente se aleja; cuántos y cuántos días seguidos hacen un cisma. */
+export const LEJOS_UMBRAL = 40;
+export const CISMA_MIN = 3;
+export const CISMA_DIAS = 10;
+/** Días sin lugar del rito para pedirlo, y días más hasta que pesa. */
+export const RITO_PIDE = 5;
+export const RITO_PESA = 10;
+/** Probabilidad (ppm) de un falso heredero en una herencia con candidato. */
+export const FALSO_PPM = 250_000;
+
 
 /** Contrato con la elaboración (6g): las piezas con nombre tienen dueño y se heredan. */
 export interface ObjetosConDueno {
@@ -137,9 +181,50 @@ interface Bando {
 
 type Pendiente =
   | { tipo: "suc"; card: number; a: number; b: number; ca: string; cb: string; auto: number; muerto: number }
-  | { tipo: "her"; card: number; cosa: number; a: number; b: number; ca: string; cb: string; muerto: number; voz: boolean }
+  | { tipo: "her"; card: number; cosa: number; a: number; b: number; ca: string; cb: string; muerto: number; voz: boolean; cj?: boolean }
+  | { tipo: "falso"; card: number; cosa: number; a: number; f: number; muerto: number; dec: number }
+  | { tipo: "cisma"; card: number }
+  | { tipo: "pide"; card: number; cosa: number; quien: number }
+  | { tipo: "pelea"; card: number; a: number; b: number }
   | { tipo: "parte"; card: number; raciones: number }
   | { tipo: "castigo"; card: number; quien: number; victima: number };
+
+/** Un credo: [0] la doctrina, [1] el apartado del cisma. */
+interface Credo {
+  /** Espíritu (índice de LoreState.spirits). */
+  e: number;
+  /** Título del relato del que nació y lo que manda (la costumbre de ese mito). */
+  fuente: string;
+  manda: string;
+  desde: number;
+  /** Profeta (persona) o -1 en la doctrina. */
+  profeta: number;
+  /** Fieles del credo apartado (la doctrina: los creyentes que no están en el otro). */
+  m: number[];
+  /** Fecha en que le quedaron menos de 2 fieles, o -1. */
+  flojo: number;
+  /** -1 sin decidir, 0 se tolera, 1 se exigió volver. */
+  ex: number;
+}
+
+interface Rito {
+  pos: number;
+  /** Credo (0 doctrina, 1 apartado). */
+  k: number;
+  desde: number;
+  templo: boolean;
+}
+
+interface LejCtx {
+  e: number;
+  valor: number;
+  enojado: boolean;
+  voz: number;
+  vozPat: number;
+  rito: boolean;
+  exigidos: Set<number>;
+  cuentas: Map<number, number>;
+}
 
 interface Ronda {
   on: boolean;
@@ -162,6 +247,12 @@ export interface SociedadStats {
   peleas: number;
   bandos: number;
   pedidos: number;
+  doctrinas: number;
+  cismas: number;
+  ritos: number;
+  falsos: number;
+  pedidas: number;
+  consejos: number;
 }
 
 // ------------------------------------------------------------------ lo que ve la pantalla
@@ -186,6 +277,26 @@ export interface SociedadView {
   bandos: { nombre: string; porque: string; miembros: PersonaRef[] }[];
   cosas: { conDueno: number; deTodos: number; lista: { que: string; dueno: string }[] };
   hechos: { pleitos: number; disputas: number; herencias: number; rupturas: number };
+  /** Tramo 2: la fe (S6, S7), el consejo y lo viejo. */
+  fe: { credos: CredoView[]; sin?: string; deseo?: string };
+  consejo?: string;
+}
+
+export interface CredoView {
+  nombre: string;
+  lineas: string[];
+  creyentes: number;
+  lejos: number;
+  profeta?: PersonaRef;
+  rito?: string;
+}
+
+/** Lo que la tarjeta de una casilla sabe de la sociedad (S8, S9). */
+export interface SociedadTile {
+  titulo: string;
+  texto: string;
+  /** Botón: poner el lugar del rito aquí, o quitarlo. */
+  rito?: "poner" | "quitar";
 }
 
 export interface PersonaSociedad {
@@ -193,6 +304,10 @@ export interface PersonaSociedad {
   suyo: string[];
   bando?: string;
   agravios: string[];
+  /** Tramo 2: en qué cree, si se aleja y por qué, y qué extraña. */
+  fe?: string;
+  lejos?: string;
+  extrana?: string;
 }
 
 const modules = new WeakMap<Sim, Sociedad>();
@@ -224,7 +339,33 @@ export class Sociedad implements ObjetosConDueno {
   pend: Pendiente[] = [];
   ronda: Ronda = { on: false, desde: -1, aprieta: 0, holgado: 0, rotas: [], primera: false };
   bandos: Bando[] = [];
-  stats: SociedadStats = { herencias: 0, pleitos: 0, sucesiones: 0, disputas: 0, desafios: 0, rondas: 0, rupturas: 0, peleas: 0, bandos: 0, pedidos: 0 };
+  stats: SociedadStats = {
+    herencias: 0, pleitos: 0, sucesiones: 0, disputas: 0, desafios: 0, rondas: 0, rupturas: 0, peleas: 0, bandos: 0, pedidos: 0,
+    doctrinas: 0, cismas: 0, ritos: 0, falsos: 0, pedidas: 0, consejos: 0,
+  };
+  // ---- tramo 2 (se guarda)
+  credos: Credo[] = [];
+  /** Espíritu del grupo que se aleja y días seguidos. */
+  alejaE = -1;
+  alejaDias = 0;
+  ultimoCisma = -TICKS_PER_YEAR;
+  /** Personas a las que se les exigió volver a la doctrina. */
+  exigidos: number[] = [];
+  ritos: Rito[] = [];
+  /** Días sin lugar del rito, por credo. */
+  ritoDias: number[] = [0, 0];
+  /** Piedra del habla (casilla) o -1. */
+  habla = -1;
+  /** Era que se vio por última vez (-1 = todavía no se miró). */
+  eraVista = -1;
+  /** [persona, índice en ANTES[era], era que dejó, hasta]. */
+  extranan: [number, number, number, number][] = [];
+  /** El consejo de hoy (los tres mayores), vacío sin Ronda de los mayores ni círculo. */
+  consejoM: number[] = [];
+  ultimoPide = -TICKS_PER_SEASON;
+  rangoDicho = false;
+  /** Probabilidad de un falso heredero (ppm; las pruebas la cambian). */
+  falsoPpm = FALSO_PPM;
   /** Sube con cada cambio que ve la pantalla. */
   version = 0;
 
@@ -349,6 +490,7 @@ export class Sociedad implements ObjetosConDueno {
     if (this.ronda.on) causas.push({ label: RESPALDO.ronda, value: 8 });
     if (obrasOf(sim)?.piden()) causas.push({ label: RESPALDO.piden, value: -3 });
     for (const b of this.bandos) if (this.enContra(b)) causas.push({ label: RESPALDO.bando(this.bandoNombre(b)), value: -6 });
+    if (this.ritoPesa().length) causas.push({ label: RESPALDO.ritoEspera, value: -3 });
     for (const t of this.temps) if (t.u > sim.tick) causas.push({ label: RESPALDO[t.id] as string, value: t.v });
     causas.sort((x, y) => Math.abs(y.value) - Math.abs(x.value) || x.label.localeCompare(y.label));
     let total = 0;
@@ -418,12 +560,18 @@ export class Sociedad implements ObjetosConDueno {
     for (const pd of this.pend.slice()) if (!sim.cards.some((c) => c.id === pd.card)) this.resolver(pd, -1);
     const adultos = this.adultos();
     const resp = this.respetos(adultos);
+    this.consejoDia(adultos);
     this.cosasDia();
     this.vozDia(adultos, resp);
     this.rondaDia(adultos);
+    this.feDia(adultos);
+    this.viejoDia(adultos);
+    this.rangoDia(adultos);
+    this.hablaDia();
     const day = Math.floor(tick / TICKS_PER_DAY);
     if (day % BANDO_CADA === 0) this.bandosDia(adultos);
     this.pedidosDia(adultos);
+    this.pideDia(adultos);
   }
 
   // ---------------------------------------------------------------- lo suyo
@@ -550,20 +698,54 @@ export class Sociedad implements ObjetosConDueno {
       // Pleito: la carta espera; mientras, la cosa no es de nadie.
       c.d = -1;
       const voz = this.voz >= 0 && this.vivo(this.voz) && this.voz !== a.id && this.voz !== b.id ? this.voz : -1;
+      // Tramo 2: con consejo, decide el consejo (y la carta dice qué propone).
+      const cj = this.consejoSin([a.id, b.id]).length > 0;
       const opts = [HERENCIA.opcion(first(this.name(a.id)), a.causa), HERENCIA.opcion(first(this.name(b.id)), b.causa)];
-      if (voz >= 0) opts.push(HERENCIA.opcionVoz(first(this.name(voz))));
+      if (cj) opts.push(CONSEJO.opcion);
+      else if (voz >= 0) opts.push(HERENCIA.opcionVoz(first(this.name(voz))));
+      const propone = cj ? " " + CONSEJO.propone(first(this.name(this.falloConsejo(a.id, b.id, b.causa === PRETENSION.trabaja) ? b.id : a.id))) : "";
       const card = sim.addCard({
         title: HERENCIA.cartaTitulo(cosa),
-        text: HERENCIA.cartaTexto(N, cosa, this.name(a.id), a.causa, this.name(b.id), b.causa, voz >= 0 ? this.name(voz) : null),
+        text: HERENCIA.cartaTexto(N, cosa, this.name(a.id), a.causa, this.name(b.id), b.causa, cj ? "el consejo" : voz >= 0 ? this.name(voz) : null) + propone,
         options: opts,
         gravity: "neutra",
         cause: HERENCIA.cartaCausa,
         source: "sociedad:pleito",
         personId: a.id,
-        auto: voz >= 0 ? 2 : 0,
+        auto: cj || voz >= 0 ? 2 : 0,
       });
-      this.pend.push({ tipo: "her", card, cosa: c.id, a: a.id, b: b.id, ca: a.causa, cb: b.causa, muerto, voz: voz >= 0 });
+      this.pend.push({ tipo: "her", card, cosa: c.id, a: a.id, b: b.id, ca: a.causa, cb: b.causa, muerto, voz: voz >= 0 || cj, ...(cj ? { cj: true } : {}) });
       this.stats.pleitos++;
+      this.version++;
+      return;
+    }
+    // Tramo 2: un falso heredero dice que el muerto se lo prometió.
+    const f = this.falsoHeredero(muerto, hs.map((h) => h.id), trab);
+    if (f >= 0) {
+      c.d = -1;
+      const ex = a ? [a.id, f] : [f];
+      const voz = this.voz >= 0 && this.vivo(this.voz) && !ex.includes(this.voz) ? this.voz : -1;
+      const cj = this.consejoSin(ex).length > 0;
+      const dec = cj ? 2 : voz >= 0 ? 1 : 0;
+      const F = first(this.name(f));
+      const opts = a
+        ? [HERENCIA.opcion(first(this.name(a.id)), a.causa), HERENCIA.opcion(F, PRETENSION.promesa)]
+        : [HERENCIA.opcion(F, PRETENSION.promesa), FALSO.opcionTodos];
+      if (dec === 2) opts.push(CONSEJO.opcion);
+      else if (dec === 1) opts.push(HERENCIA.opcionVoz(first(this.name(voz))));
+      const card = sim.addCard({
+        title: HERENCIA.cartaTitulo(cosa),
+        text: FALSO.cartaTexto(N, cosa, a ? this.name(a.id) : null, a?.causa ?? "", this.name(f), dec === 2 ? "el consejo" : dec === 1 ? this.name(voz) : null),
+        options: opts,
+        gravity: "neutra",
+        cause: HERENCIA.cartaCausa,
+        source: "sociedad:falso",
+        personId: f,
+        auto: dec ? 2 : a ? 0 : 1,
+      });
+      this.pend.push({ tipo: "falso", card, cosa: c.id, a: a?.id ?? -1, f, muerto, dec });
+      this.stats.pleitos++;
+      this.stats.falsos++;
       this.version++;
       return;
     }
@@ -629,7 +811,10 @@ export class Sociedad implements ObjetosConDueno {
       if (!c) return;
       let k = opcion < 0 ? (pd.voz ? 2 : 0) : opcion;
       let porVoz = false;
-      if (k === 2) {
+      if (k === 2 && pd.cj) {
+        k = this.falloConsejo(pd.a, pd.b, pd.cb === PRETENSION.trabaja) ? 1 : 0;
+        this.stats.consejos++;
+      } else if (k === 2) {
         porVoz = true;
         k = this.falloVoz(this.voz, pd.a, pd.b, pd.cb === PRETENSION.trabaja);
       }
@@ -672,6 +857,18 @@ export class Sociedad implements ObjetosConDueno {
         }
         this.temp("castigo", 5, 15 * TICKS_PER_DAY);
       } else this.temp("rondaRota", -3, 10 * TICKS_PER_DAY);
+    } else if (pd.tipo === "falso") this.resolverFalso(pd, opcion);
+    else if (pd.tipo === "cisma") this.resolverCisma(opcion);
+    else if (pd.tipo === "pide") this.resolverPide(pd, opcion);
+    else if (pd.tipo === "pelea") {
+      if ((opcion < 0 ? 0 : opcion) !== 0 || !this.vivo(pd.a) || !this.vivo(pd.b)) return;
+      const pe = this.pe!;
+      pe.adjustOpinion(pd.a, pd.b, 3);
+      pe.adjustOpinion(pd.b, pd.a, 3);
+      this.animoAdd(pd.a, ANIMO.reconciliado, 1, TICKS_PER_DAY);
+      this.animoAdd(pd.b, ANIMO.reconciliado, 1, TICKS_PER_DAY);
+      this.stats.consejos++;
+      this.record(1, "sociedad:consejo", CONSEJO.cronica(this.name(pd.a), this.name(pd.b)), pd.a, pd.b);
     }
   }
 
@@ -937,6 +1134,20 @@ export class Sociedad implements ObjetosConDueno {
       this.animoAdd(b, ANIMO.peleaAgua, -3, TICKS_PER_DAY);
       this.stats.peleas++;
       sim.say(RONDA.pelea(first(this.name(a)), first(this.name(b))));
+      // Tramo 2: con consejo, la pelea va a su carta.
+      if (this.consejoSin([a, b]).length && !this.pend.some((x) => x.tipo === "pelea")) {
+        const card = sim.addCard({
+          title: CONSEJO.peleaTitulo,
+          text: CONSEJO.peleaTexto(first(this.name(a)), first(this.name(b))),
+          options: [...CONSEJO.peleaOpciones],
+          gravity: "neutra",
+          cause: CONSEJO.peleaCausa,
+          source: "sociedad:pelea",
+          personId: a,
+          auto: 0,
+        });
+        this.pend.push({ tipo: "pelea", card, a, b });
+      }
       return;
     }
     const turno = this.turnoHoy(adultos);
@@ -974,7 +1185,8 @@ export class Sociedad implements ObjetosConDueno {
 
   private enContra(b: Bando): boolean {
     if (this.voz < 0 || b.m.includes(this.voz)) return false;
-    if (b.k.startsWith("s")) return true;
+    if (b.k.startsWith("s") || b.k === "c") return true;
+    if (b.k === "a") return this.valor(this.voz, V.tradicion) < VALUE_SHOWN;
     const v = Number(b.k.slice(1, -1));
     const s = b.k.endsWith("+") ? 1 : -1;
     return this.valor(this.voz, v) * s <= -VALUE_SHOWN || b.m.filter((p) => this.contraVoz(p)).length >= 2;
@@ -982,12 +1194,19 @@ export class Sociedad implements ObjetosConDueno {
 
   bandoNombre(b: Bando): string {
     if (b.k.startsWith("s")) return BANDO.deNombre(first(this.name(Number(b.k.slice(1)))));
+    if (b.k === "c") return CISMA.bando(this.espNombre(this.credos[1]?.e ?? 0));
+    if (b.k === "a") return BANDO_ANTES.nombre;
     const v = Number(b.k.slice(1, -1));
     return BANDO_VALOR[v]?.[b.k.endsWith("+") ? 0 : 1] ?? "Un bando";
   }
 
   bandoPorque(b: Bando): string {
     if (b.k.startsWith("s")) return BANDO.porqueSucesion(first(this.name(Number(b.k.slice(1)))), this.voz >= 0 ? first(this.name(this.voz)) : "quien habla");
+    if (b.k === "c") return CISMA.porqueBando(this.espNombre(this.credos[1]?.e ?? 0), this.espNombre(this.credos[0]?.e ?? 0));
+    if (b.k === "a") {
+      const x = this.extranan.find((e) => b.m.includes(e[0]));
+      return BANDO_ANTES.porque(x ? ANTES[x[2]]?.[x[1]] ?? "lo de antes" : "lo de antes");
+    }
     const v = Number(b.k.slice(1, -1));
     const s = b.k.endsWith("+") ? 1 : -1;
     const def = VALUES[v];
@@ -1024,9 +1243,18 @@ export class Sociedad implements ObjetosConDueno {
         const m = b.m.filter((p) => adultos.includes(p));
         if (this.vivo(c) && m.length >= BANDO_MIN && c !== this.voz) want.set(b.k, m);
       }
+    // Tramo 2: los del credo apartado y "Los de antes".
+    const c1 = this.credos[1];
+    const vivos = new Set(adultos);
+    if (c1) {
+      const m = c1.m.filter((p) => vivos.has(p));
+      if (m.length >= BANDO_MIN) want.set("c", m);
+    }
+    const antes = [...new Set(this.extranan.map((e) => e[0]))].filter((p) => vivos.has(p)).sort((x, y) => x - y);
+    if (antes.length >= BANDO_MIN && (this.voz < 0 || (!antes.includes(this.voz) && this.valor(this.voz, V.tradicion) < VALUE_SHOWN))) want.set("a", antes);
     // Como mucho tres de valor a la vez: los más grandes.
     const val = [...want.entries()].filter(([k]) => k.startsWith("v")).sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0]));
-    const keep = new Set([...val.slice(0, 3).map(([k]) => k), ...[...want.keys()].filter((k) => k.startsWith("s"))]);
+    const keep = new Set([...val.slice(0, 3).map(([k]) => k), ...[...want.keys()].filter((k) => !k.startsWith("v"))]);
     for (const b of this.bandos.slice()) {
       if (keep.has(b.k)) {
         b.m = want.get(b.k)!;
@@ -1039,6 +1267,704 @@ export class Sociedad implements ObjetosConDueno {
     }
     for (const k of [...keep].sort()) if (!this.bandos.some((b) => b.k === k)) this.nuevoBando({ k, m: want.get(k)!, desde: sim.tick, flojo: -1 });
     this.version++;
+  }
+
+  // ================================================================ tramo 2
+
+  private codicioso(p: number): boolean {
+    return this.facet(p, F.generosidad) < TRAIT_LOW || this.valor(p, V.riqueza) >= VALUE_SHOWN;
+  }
+
+  private austero(p: number): boolean {
+    return this.valor(p, V.riqueza) <= -VALUE_SHOWN || this.facet(p, F.ambicion) < TRAIT_LOW;
+  }
+
+  /** Nombre de un espíritu (o "la montaña" sin tradición). */
+  espNombre(e: number): string {
+    return loreOf(this.sim)?.st.spirits[e]?.n ?? "la montaña";
+  }
+
+  // ---------------------------------------------------------------- el consejo
+
+  /** El consejo: con la Ronda de los mayores sabida y su círculo en el mapa, los tres adultos mayores. */
+  private consejoDia(adultos: number[]): void {
+    const sim = this.sim;
+    const pe = this.pe!;
+    let m: number[] = [];
+    if (sim.saber?.unlocked("consejo") === true && (vistaGanchos(sim)?.circulo() ?? -1) >= 0)
+      m = adultos
+        .slice()
+        .sort((x, y) => pe.ageOf(y) - pe.ageOf(x) || x - y)
+        .slice(0, 3)
+        .sort((x, y) => x - y);
+    if (m.join() !== this.consejoM.join()) {
+      this.consejoM = m;
+      this.version++;
+    }
+  }
+
+  /** Los del consejo que no son parte (vivos). */
+  private consejoSin(partes: number[]): number[] {
+    return this.consejoM.filter((p) => !partes.includes(p) && this.vivo(p));
+  }
+
+  /** ¿El consejo falla para b (en vez de a)? Mayoría: cada uno por sus valores, como la Voz. */
+  private falloConsejo(a: number, b: number, bTrabaja: boolean): boolean {
+    const m = this.consejoSin([a, b]);
+    let n = 0;
+    for (const p of m) n += this.falloVoz(p, a, b, bTrabaja);
+    return n * 2 > m.length;
+  }
+
+  // ---------------------------------------------------------------- falsos herederos
+
+  private falsoHeredero(muerto: number, herederos: number[], trab: number[]): number {
+    const cands = this.adultos().filter(
+      (q) => q !== muerto && !herederos.includes(q) && !trab.includes(q) && this.codicioso(q) && this.valor(q, V.ley) < VALUE_SHOWN,
+    );
+    if (!cands.length) return -1;
+    const rng = this.sim.stream("sociedad-fe");
+    if (rng.int(1_000_000) >= this.falsoPpm) return -1;
+    return cands[rng.int(cands.length)];
+  }
+
+  /** ¿Quien decide le cree al falso heredero? Si respeta la ley o desconfía, no; si no, si lo aprecia mucho. */
+  private creeFalso(p: number, f: number): boolean {
+    if (p < 0 || !this.vivo(p)) return false;
+    if (this.valor(p, V.ley) >= VALUE_SHOWN || this.facet(p, F.confianza) < TRAIT_LOW) return false;
+    return this.pe!.opinion(p, f) >= 30;
+  }
+
+  private resolverFalso(pd: Extract<Pendiente, { tipo: "falso" }>, opcion: number): void {
+    const sim = this.sim;
+    const c = this.cosas.find((k) => k.id === pd.cosa);
+    if (!c) return;
+    let k = opcion < 0 ? (pd.dec ? 2 : pd.a >= 0 ? 0 : 1) : opcion;
+    if (k === 2) {
+      let cree: boolean;
+      if (pd.dec === 2) {
+        const m = this.consejoSin([pd.a, pd.f]);
+        cree = m.filter((p) => this.creeFalso(p, pd.f)).length * 2 > m.length;
+        this.stats.consejos++;
+      } else cree = this.creeFalso(this.voz, pd.f);
+      k = cree ? (pd.a >= 0 ? 1 : 0) : pd.a >= 0 ? 0 : 1;
+    }
+    const alFalso = pd.a >= 0 ? k === 1 : k === 0;
+    const cosa = this.cosaNombre(c);
+    const N = this.name(pd.muerto);
+    const F = this.name(pd.f);
+    c.desde = sim.tick;
+    if (alFalso && this.vivo(pd.f)) {
+      c.d = pd.f;
+      c.c = Causa.Promesa;
+      if (pd.a >= 0 && this.vivo(pd.a)) {
+        this.agraviar(pd.a, pd.f, AGRAVIO.falso(cosa), -12);
+        this.animoAdd(pd.a, ANIMO.perdioPleito, -5, 5 * TICKS_PER_DAY);
+      }
+      this.record(2, "sociedad:falso", FALSO.cronica(F, N, cosa, F), pd.f, pd.a);
+      return;
+    }
+    if (this.vivo(pd.f)) {
+      this.animoAdd(pd.f, ANIMO.mentiroso, -3, 5 * TICKS_PER_DAY);
+      if (pd.a >= 0 && this.vivo(pd.a)) this.pe!.adjustOpinion(pd.a, pd.f, -8);
+      if (this.voz >= 0 && this.voz !== pd.f) this.pe!.adjustOpinion(this.voz, pd.f, -5);
+    }
+    if (pd.a >= 0 && this.vivo(pd.a)) {
+      c.d = pd.a;
+      c.c = Causa.Heredo;
+      this.record(2, "sociedad:falso", FALSO.cronica(F, N, cosa, this.name(pd.a)), pd.a, pd.f);
+    } else {
+      c.d = -1;
+      this.record(2, "sociedad:falso", FALSO.cronica(F, N, cosa, "todos"), pd.f);
+    }
+  }
+
+  // ---------------------------------------------------------------- lo reclamado
+
+  private pideDia(adultos: number[]): void {
+    const sim = this.sim;
+    if (sim.tick - this.ultimoPide < TICKS_PER_SEASON || this.pend.some((p) => p.tipo === "pide")) return;
+    const c = this.cosas.find((k) => k.d < 0 && k.desde >= 0 && k.t !== CosaTipo.Bancal && !this.pend.some((p) => (p.tipo === "her" || p.tipo === "falso") && p.cosa === k.id));
+    if (!c) return;
+    const quien = adultos.find((p) => this.codicioso(p) || this.facet(p, F.ambicion) > TRAIT_HIGH);
+    if (quien === undefined) return;
+    const voz = this.voz >= 0 && this.vivo(this.voz) && this.voz !== quien ? this.voz : -1;
+    const n = first(this.name(quien));
+    const cosa = this.cosaNombre(c);
+    const porque = this.facet(quien, F.generosidad) < TRAIT_LOW ? PIDE.porque.avaro : this.valor(quien, V.riqueza) >= VALUE_SHOWN ? PIDE.porque.riqueza : PIDE.porque.ambicioso;
+    const da = voz >= 0 && (this.valor(voz, V.riqueza) >= VALUE_SHOWN || this.facet(voz, F.ambicion) > TRAIT_HIGH);
+    const card = sim.addCard({
+      title: PIDE.titulo(n, cosa),
+      text: PIDE.texto(n, cosa, porque, voz >= 0 ? first(this.name(voz)) : null),
+      options: [...PIDE.opciones],
+      gravity: "neutra",
+      cause: `${n}: ${porque}.`,
+      source: "sociedad:pide",
+      personId: quien,
+      auto: da ? 0 : 1,
+    });
+    this.pend.push({ tipo: "pide", card, cosa: c.id, quien });
+    this.ultimoPide = sim.tick;
+    this.stats.pedidas++;
+    this.version++;
+  }
+
+  private resolverPide(pd: Extract<Pendiente, { tipo: "pide" }>, opcion: number): void {
+    const c = this.cosas.find((k) => k.id === pd.cosa);
+    if (!c || c.d >= 0 || !this.vivo(pd.quien)) return;
+    const voz = this.voz;
+    const k = opcion < 0 ? (voz >= 0 && (this.valor(voz, V.riqueza) >= VALUE_SHOWN || this.facet(voz, F.ambicion) > TRAIT_HIGH) ? 0 : 1) : opcion;
+    const cosa = this.cosaNombre(c);
+    if (k === 0) {
+      c.d = pd.quien;
+      c.c = Causa.Pidio;
+      c.desde = this.sim.tick;
+      this.animoAdd(pd.quien, ANIMO.dado(cosa), 3, 3 * TICKS_PER_DAY);
+      for (const q of this.adultos()) if (q !== pd.quien && this.valor(q, V.ley) >= VALUE_SHOWN) this.pe!.adjustOpinion(q, pd.quien, -4);
+      this.record(1, "sociedad:pide", PIDE.cronicaSi(this.name(pd.quien), cosa), pd.quien);
+    } else {
+      this.animoAdd(pd.quien, ANIMO.negado(cosa), -3, 3 * TICKS_PER_DAY);
+      this.record(1, "sociedad:pide", PIDE.cronicaNo(this.name(pd.quien), cosa), pd.quien);
+    }
+  }
+
+  // ---------------------------------------------------------------- la fe
+
+  /** Credo de p: 1 si es fiel del apartado, 0 si cree (la doctrina), -1 si no cree o no hay doctrina. */
+  credoDe(p: number): number {
+    if (!this.credos.length) return -1;
+    if (this.credos[1]?.m.includes(p)) return 1;
+    return loreOf(this.sim)?.believer(p) ? 0 : -1;
+  }
+
+  /** Cuántos creyentes veneran a cada espíritu (para la lejanía). */
+  private cuentas(adultos = this.adultos()): Map<number, number> {
+    const lo = loreOf(this.sim);
+    const out = new Map<number, number>();
+    if (!lo) return out;
+    for (const p of adultos) if (lo.believer(p)) out.set(lo.patron(p), (out.get(lo.patron(p)) ?? 0) + 1);
+    return out;
+  }
+
+  /** Lo que la lejanía de todos comparte en una pasada (se arma una vez: O(creyentes) en total). */
+  private lejCtx(adultos = this.adultos()): LejCtx | null {
+    const lo = loreOf(this.sim);
+    const c0 = this.credos[0];
+    if (!lo || !c0) return null;
+    const sp = lo.st.spirits;
+    const voz = this.voz >= 0 && this.vivo(this.voz) && lo.believer(this.voz) ? this.voz : -1;
+    return {
+      e: c0.e,
+      valor: DOCTRINA[sp[c0.e]?.es[0] ?? 0]?.valor ?? 0,
+      enojado: (sp[c0.e]?.fa ?? 0) <= ANGRY,
+      voz,
+      vozPat: voz >= 0 ? lo.patron(voz) : -1,
+      rito: this.ritos.some((r) => r.k === 0),
+      exigidos: new Set(this.exigidos),
+      cuentas: this.cuentas(adultos),
+    };
+  }
+
+  /** Lejanía de un creyente de la doctrina (0..100) con sus causas, de mayor a menor. Pura. */
+  lejania(p: number, ctx: LejCtx | null = this.lejCtx()): { v: number; causas: string[] } {
+    const lo = loreOf(this.sim);
+    if (!lo || !ctx) return { v: 0, causas: [] };
+    const parts: [number, string][] = [];
+    this.lejPartes(lo, p, ctx, (n, c) => parts.push([n, c()]));
+    parts.sort((x, y) => y[0] - x[0]);
+    let v = 0;
+    for (const [n] of parts) v += n;
+    return { v: Math.max(0, Math.min(100, v)), causas: parts.filter((x) => x[0] > 0).map((x) => x[1]) };
+  }
+
+  /** Solo el número (sin armar textos): para las pasadas. */
+  private lejV(lo: NonNullable<ReturnType<typeof loreOf>>, p: number, ctx: LejCtx): number {
+    let v = 0;
+    this.lejPartes(lo, p, ctx, (n) => (v += n));
+    return Math.max(0, Math.min(100, v));
+  }
+
+  /** Las causas de la lejanía, una por llamada a `add` (el texto se arma solo si se pide). */
+  private lejPartes(lo: NonNullable<ReturnType<typeof loreOf>>, p: number, ctx: LejCtx, add: (n: number, causa: () => string) => void): void {
+    const pat = lo.patron(p);
+    const sp = lo.st.spirits;
+    if (pat !== ctx.e) {
+      add(30, () => FE.lejos.otro(this.espNombre(pat)));
+      if ((ctx.cuentas.get(pat) ?? 0) >= (ctx.cuentas.get(ctx.e) ?? 0)) add(15, () => FE.lejos.tantos(this.espNombre(pat)));
+    }
+    if (lo.devotion(p) >= 75) add(15, () => FE.lejos.ferviente);
+    const vd = this.valor(p, ctx.valor);
+    if (vd <= -VALUE_SHOWN) add(20, () => FE.lejos.valores);
+    else if (vd <= -10) add(10, () => FE.lejos.valores);
+    if (ctx.enojado && (sp[pat]?.fa ?? 0) > ANGRY) add(20, () => FE.lejos.noResponde(this.espNombre(ctx.e)));
+    if (ctx.exigidos.has(p)) add(10, () => FE.lejos.exigieron);
+    if (ctx.voz >= 0 && ctx.voz !== p && ctx.vozPat === pat && pat !== ctx.e) add(-15, () => FE.lejos.vozSuya);
+    if (ctx.rito) add(-10, () => FE.lejos.rito);
+  }
+
+  /** Mito más contado de un espíritu (el que la gente sabe) y lo que manda su costumbre. */
+  private fuenteDe(e: number): { fuente: string; manda: string } {
+    const lo = loreOf(this.sim)!;
+    let best: { ti: string; x: string; n: number; id: number } | null = null;
+    for (const st of lo.st.stories) {
+      if (st.s !== e || !st.k.length) continue;
+      if (!best || st.n > best.n || (st.n === best.n && st.id < best.id)) best = st;
+    }
+    const sp = lo.st.spirits[e];
+    const m = best ? /(?:Por eso|Desde entonces,)\s+([^.]+)\./.exec(best.x) : null;
+    const def = ESFERAS_DEF[sp?.es[0] ?? 0];
+    const manda = m ? m[1] : def ? def.costumbre[(this.sim.seed >>> 0) % def.costumbre.length] : "se respeta la roca";
+    return { fuente: best?.ti ?? (sp ? `El mito de ${sp.n}` : "lo que cuentan los viejos"), manda };
+  }
+
+  private feDia(adultos: number[]): void {
+    const sim = this.sim;
+    const lo = loreOf(sim);
+    if (!lo || !lo.st.spirits.length) return;
+    const day = Math.floor(sim.tick / TICKS_PER_DAY);
+    const cre = adultos.filter((p) => lo.believer(p));
+    this.exigidos = this.exigidos.filter((p) => this.vivo(p));
+    if (!this.credos.length) {
+      if (day < DOCTRINA_DIA || cre.length < DOCTRINA_CREYENTES) return;
+      // La doctrina: el espíritu que más pesa entre los creyentes y en los relatos.
+      const score = lo.st.spirits.map(() => 0);
+      for (const p of cre) score[lo.patron(p)] = (score[lo.patron(p)] ?? 0) + 10;
+      for (const st of lo.st.stories) if (st.k.length && st.s >= 0 && st.s < score.length) score[st.s] += st.n;
+      let e = 0;
+      for (let k = 1; k < score.length; k++) if (score[k] > score[e]) e = k;
+      const { fuente, manda } = this.fuenteDe(e);
+      this.credos.push({ e, fuente, manda, desde: sim.tick, profeta: -1, m: [], flojo: -1, ex: -1 });
+      this.ultimoCisma = sim.tick; // una doctrina recién nacida no se parte antes de un año
+      this.stats.doctrinas++;
+      this.record(2, "sociedad:doctrina", FE.cronicaNace(fuente, this.espNombre(e), manda));
+      sim.say(FE.barraNace(this.espNombre(e)));
+      return;
+    }
+    const c0 = this.credos[0];
+    let c1: Credo | undefined = this.credos[1];
+    const cx = this.lejCtx(adultos)!;
+    // El credo apartado: quedan los que siguen creyendo; se suman los que veneran a su espíritu y se alejan.
+    if (c1) {
+      const set = new Set(cre);
+      const m = c1.m.filter((p) => set.has(p));
+      const ya = new Set(m);
+      for (const p of cre) if (!ya.has(p) && lo.patron(p) === c1.e && this.lejV(lo, p, cx) >= LEJOS_UMBRAL) m.push(p);
+      m.sort((x, y) => x - y);
+      if (m.join() !== c1.m.join()) {
+        c1.m = m;
+        this.version++;
+      }
+      if (m.length >= 2) c1.flojo = -1;
+      else if (c1.flojo < 0) c1.flojo = sim.tick;
+      else if (sim.tick - c1.flojo >= CISMA_DIAS * TICKS_PER_DAY) {
+        this.record(1, "sociedad:cisma", CISMA.vuelven(this.espNombre(c1.e)));
+        sim.say(CISMA.vuelven(this.espNombre(c1.e)));
+        this.credos.pop();
+        this.ritos = this.ritos.filter((r) => r.k !== 1);
+        this.ritoDias[1] = 0;
+        this.pend = this.pend.filter((x) => x.tipo !== "cisma");
+        c1 = undefined;
+        this.version++;
+      }
+    }
+    // Los que se alejan de la doctrina: ¿hay cisma?
+    if (!c1 && sim.tick - this.ultimoCisma >= TICKS_PER_YEAR) {
+      const grupos = new Map<number, number[]>();
+      for (const p of cre) {
+        const pat = lo.patron(p);
+        if (pat === c0.e || this.lejV(lo, p, cx) < LEJOS_UMBRAL) continue;
+        const g = grupos.get(pat) ?? [];
+        g.push(p);
+        grupos.set(pat, g);
+      }
+      let e = -1;
+      let g: number[] = [];
+      for (const [k, v] of [...grupos].sort((x, y) => x[0] - y[0])) if (v.length > g.length) [e, g] = [k, v];
+      if (e >= 0 && g.length >= CISMA_MIN && g.length * 3 >= cre.length) {
+        this.alejaDias = this.alejaE === e ? this.alejaDias + 1 : 1;
+        this.alejaE = e;
+      } else {
+        this.alejaE = -1;
+        this.alejaDias = 0;
+      }
+      if (this.alejaE >= 0 && this.alejaDias >= CISMA_DIAS) this.cisma(e, g);
+    }
+    this.ritosDia(adultos);
+  }
+
+  private cisma(e: number, g: number[]): void {
+    const sim = this.sim;
+    const lo = loreOf(sim)!;
+    const pe = this.pe!;
+    const profeta = g
+      .slice()
+      .sort((x, y) => lo.devotion(y) - lo.devotion(x) || pe.skillLevel(y, SOCIAL) - pe.skillLevel(x, SOCIAL) || x - y)[0];
+    const { fuente, manda } = this.fuenteDe(e);
+    const c1: Credo = { e, fuente, manda, desde: sim.tick, profeta, m: g.slice().sort((x, y) => x - y), flojo: -1, ex: -1 };
+    this.credos.push(c1);
+    this.alejaE = -1;
+    this.alejaDias = 0;
+    this.ultimoCisma = sim.tick;
+    this.stats.cismas++;
+    const cs = this.lejania(profeta).causas;
+    const causa = cs.length > 1 ? `${cs[0]} y ${cs[1]}` : cs[0] ?? FE.lejos.otro(this.espNombre(e));
+    const P = this.name(profeta);
+    const E = this.espNombre(e);
+    const E0 = this.espNombre(this.credos[0].e);
+    this.record(3, "sociedad:cisma", CISMA.cronica(P, E0, E, causa), profeta);
+    sim.say(CISMA.barra(first(P), E));
+    const voz = this.voz >= 0 && this.vivo(this.voz) && !g.includes(this.voz) ? this.voz : -1;
+    const exige = voz >= 0 && (this.valor(voz, V.tradicion) >= VALUE_SHOWN || this.valor(voz, V.fe) >= VALUE_SHOWN);
+    const card = sim.addCard({
+      title: CISMA.cartaTitulo,
+      text: CISMA.cartaTexto(first(P), g.length, E, E0, causa),
+      options: [...CISMA.opciones],
+      gravity: "neutra",
+      cause: CISMA.cartaCausa,
+      source: "sociedad:cisma",
+      personId: profeta,
+      auto: exige ? 1 : 0,
+    });
+    this.pend.push({ tipo: "cisma", card });
+    this.version++;
+  }
+
+  private resolverCisma(opcion: number): void {
+    const c1 = this.credos[1];
+    if (!c1) return;
+    const voz = this.voz;
+    const exige = voz >= 0 && this.vivo(voz) && (this.valor(voz, V.tradicion) >= VALUE_SHOWN || this.valor(voz, V.fe) >= VALUE_SHOWN);
+    const k = opcion < 0 ? (exige ? 1 : 0) : opcion;
+    const trad = (this.pe?.culture[V.tradicion] ?? 0) > 0;
+    const E = this.espNombre(c1.e);
+    if (k === 0) {
+      c1.ex = 0;
+      for (const p of c1.m) this.animoAdd(p, ANIMO.libres(E), 2, TICKS_PER_SEASON);
+      this.temp("tolera", trad ? -2 : 2, TICKS_PER_SEASON);
+    } else {
+      c1.ex = 1;
+      for (const p of c1.m) {
+        if (voz >= 0 && this.vivo(voz)) this.agraviar(p, voz, AGRAVIO.exige, -8);
+        this.animoAdd(p, ANIMO.exigieron, -4, 10 * TICKS_PER_DAY);
+        if (!this.exigidos.includes(p)) this.exigidos.push(p);
+      }
+      this.exigidos.sort((x, y) => x - y);
+      if (trad) this.temp("defendio", 3, TICKS_PER_SEASON);
+      else this.temp("persigue", -4, TICKS_PER_SEASON);
+    }
+  }
+
+  /** Fieles de un credo (adultos de hoy). */
+  private fieles(k: number, adultos: number[]): number[] {
+    const lo = loreOf(this.sim);
+    if (!lo || !this.credos[k]) return [];
+    if (k === 1) {
+      const set = new Set(adultos);
+      return this.credos[1].m.filter((p) => set.has(p));
+    }
+    const m1 = new Set(this.credos[1]?.m ?? []);
+    return adultos.filter((p) => lo.believer(p) && !m1.has(p));
+  }
+
+  /** Credos cuyo deseo del lugar del rito ya pesa (RITO_PIDE + RITO_PESA días sin lugar). */
+  private ritoPesa(): number[] {
+    const out: number[] = [];
+    for (let k = 0; k < this.credos.length; k++) if (this.ritoDias[k] >= RITO_PIDE + RITO_PESA) out.push(k);
+    return out;
+  }
+
+  /** Credos que piden su lugar del rito hoy. */
+  ritoPiden(): number[] {
+    const out: number[] = [];
+    for (let k = 0; k < this.credos.length; k++) if (this.ritoDias[k] >= RITO_PIDE) out.push(k);
+    return out;
+  }
+
+  private ritosDia(adultos: number[]): void {
+    const sim = this.sim;
+    const m = sim.map;
+    const ob = obrasOf(sim);
+    // Lugares que quedaron tapados (se cavó, se inundó, se marcó encima).
+    for (const r of this.ritos.slice()) {
+      if (m.walkable(r.pos) && m.tiles[r.pos] !== Tile.Water) {
+        const templo = ob?.calidad(r.pos) != null;
+        if (templo !== r.templo) {
+          r.templo = templo;
+          this.version++;
+        }
+        continue;
+      }
+      this.ritos = this.ritos.filter((x) => x !== r);
+      sim.say(RITO.perdido(this.espNombre(this.credos[r.k]?.e ?? 0)));
+      this.version++;
+    }
+    for (let k = 0; k < this.credos.length; k++) {
+      const f = this.fieles(k, adultos);
+      const rito = this.ritos.find((r) => r.k === k);
+      if (rito) {
+        this.ritoDias[k] = 0;
+        for (const p of f) this.animoAdd(p, rito.templo ? ANIMO.rezaTemplo : ANIMO.reza, rito.templo ? 3 : 2, DIARIO);
+        continue;
+      }
+      const antes = this.ritoDias[k] ?? 0;
+      this.ritoDias[k] = f.length >= DOCTRINA_CREYENTES ? Math.min(999, antes + 1) : 0;
+      if ((antes >= RITO_PIDE) !== (this.ritoDias[k] >= RITO_PIDE)) this.version++;
+      if (this.ritoDias[k] >= RITO_PIDE + RITO_PESA) for (const p of f) this.animoAdd(p, ANIMO.ritoNadie, -2, DIARIO);
+    }
+  }
+
+  /** Orden "Aquí el rito": el lugar del primer credo que lo pide. */
+  ponerRito(pos: number): boolean {
+    const sim = this.sim;
+    const m = sim.map;
+    const k = this.ritoPiden().find((x) => !this.ritos.some((r) => r.k === x));
+    if (k === undefined || !this.ritoLibre(pos)) return false;
+    const templo = obrasOf(sim)?.calidad(pos) != null;
+    this.ritos.push({ pos, k, desde: sim.tick, templo });
+    this.ritoDias[k] = 0;
+    this.stats.ritos++;
+    const E = this.espNombre(this.credos[k].e);
+    this.record(2, "sociedad:rito", RITO.cronica(E, templo));
+    sim.say(RITO.barra(E));
+    void m;
+    return true;
+  }
+
+  /** ¿Se puede poner el rito en `pos`? Suelo libre, sin agua, sin obra, sin otro rito al lado. */
+  private ritoLibre(pos: number): boolean {
+    const m = this.sim.map;
+    if (pos < 0 || pos >= m.size || !m.walkable(pos) || m.tiles[pos] !== Tile.Open || m.marks[pos]) return false;
+    if (obrasOf(this.sim)?.obraAt(pos)) return false;
+    for (const r of this.ritos) if (m.zOf(r.pos) === m.zOf(pos) && Math.max(Math.abs(m.xOf(r.pos) - m.xOf(pos)), Math.abs(m.yOf(r.pos) - m.yOf(pos))) < 3) return false;
+    return true;
+  }
+
+  quitarRito(pos: number): boolean {
+    const r = this.ritos.find((x) => x.pos === pos);
+    if (!r) return false;
+    this.ritos = this.ritos.filter((x) => x !== r);
+    for (const p of this.fieles(r.k, this.adultos())) this.animoAdd(p, ANIMO.ritoQuitado, -4, 5 * TICKS_PER_DAY);
+    this.sim.say(RITO.quitado(this.espNombre(this.credos[r.k]?.e ?? 0)));
+    this.version++;
+    return true;
+  }
+
+  /** Lo que las obras ponen en Pendientes (deseos): el lugar del rito que piden los creyentes. */
+  deseos(): ObrasPendiente[] {
+    const m = this.sim.map;
+    const out: ObrasPendiente[] = [];
+    const adultos = this.adultos();
+    for (const k of this.ritoPiden()) {
+      if (this.ritos.some((r) => r.k === k)) continue;
+      const n = this.fieles(k, adultos).length;
+      const p = this.habla;
+      out.push({ texto: RITO.deseo(n, this.espNombre(this.credos[k].e)), x: p >= 0 ? m.xOf(p) : -1, y: p >= 0 ? m.yOf(p) : -1, z: p >= 0 ? m.zOf(p) : -1 });
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- lo viejo que se extraña
+
+  private viejoDia(adultos: number[]): void {
+    const sim = this.sim;
+    const pe = this.pe!;
+    const er = erasOf(sim);
+    const era = er ? er.st.era : 0;
+    if (this.eraVista < 0) this.eraVista = era;
+    if (era > this.eraVista) {
+      const vieja = Math.min(this.eraVista, ANTES.length - 1);
+      const lista = ANTES[vieja];
+      for (const p of adultos)
+        if (pe.lifeStage(p) === 2 || this.valor(p, V.tradicion) >= 10) this.extranan.push([p, p % lista.length, vieja, sim.tick + 3 * TICKS_PER_YEAR]);
+      this.version++;
+    }
+    this.eraVista = era;
+    const n = this.extranan.length;
+    this.extranan = this.extranan.filter((e) => e[3] > sim.tick && this.vivo(e[0]));
+    if (n !== this.extranan.length) this.version++;
+    for (const [p, i, e] of this.extranan) this.animoAdd(p, ANIMO.extrana(ANTES[e]?.[i] ?? "lo de antes"), -2, DIARIO);
+  }
+
+  // ---------------------------------------------------------------- el rango
+
+  /** Rango en el reparto de camas (gancho de las obras): la Voz, el consejo, quien codicia; el austero al final. */
+  rango(p: number): number {
+    if (p < 0 || !this.pe || p >= this.pe.count) return 0;
+    if (p === this.voz) return 3;
+    if (this.consejoM.includes(p)) return 2;
+    if (this.codicioso(p)) return 1;
+    if (this.austero(p)) return -1;
+    return 0;
+  }
+
+  /** Envidia, codicia y austeridad por la cama de cada uno (la calidad del cuarto, una vez por cama). */
+  private rangoDia(adultos: number[]): void {
+    const sim = this.sim;
+    const ob = obrasOf(sim);
+    const pe = this.pe!;
+    if (!ob) return;
+    const cache = new Map<number, number>();
+    const q = new Map<number, number>();
+    let max = -1;
+    let sinCama = false;
+    for (const p of adultos) {
+      const a = pe.agentOf[p];
+      const c = a >= 0 ? ob.camaDe(a) : -1;
+      let v = -1;
+      if (c >= 0) {
+        v = cache.get(c) ?? -2;
+        if (v === -2) {
+          v = ob.calidad(c)?.tramo ?? 0;
+          cache.set(c, v);
+        }
+      } else sinCama = true;
+      q.set(p, v);
+      if (v > max) max = v;
+    }
+    if (!this.rangoDicho && this.voz >= 0 && sinCama && (q.get(this.voz) ?? -1) >= 0 && this.rango(this.voz) > 0) {
+      this.rangoDicho = true;
+      sim.say(RANGO.barra(first(this.name(this.voz))));
+    }
+    for (const p of adultos) {
+      const v = q.get(p)!;
+      if (this.facet(p, F.vanidad) > TRAIT_HIGH && v < max) {
+        // Envidia: alguien que no aprecia (de sus relaciones) duerme mejor. O(MAX_RELATIONS).
+        let o = -1;
+        const base = p * MAX_RELATIONS;
+        for (let k = 0; k < MAX_RELATIONS; k++) {
+          const x = pe.relO[base + k] - 1;
+          if (x < 0 || x === p || pe.relOp[base + k] >= 0) continue;
+          const qx = q.get(x);
+          if (qx !== undefined && qx > v && (o < 0 || x < o)) o = x;
+        }
+        if (o >= 0) this.animoAdd(p, ANIMO.envidia(first(this.name(o))), -2, DIARIO);
+      }
+      if (this.codicioso(p) && v < max) this.animoAdd(p, ANIMO.codicia, -1, DIARIO);
+      else if (this.austero(p) && v === 0) this.animoAdd(p, ANIMO.austero, 1, DIARIO);
+    }
+  }
+
+  // ---------------------------------------------------------------- en el mapa
+
+  /** La piedra del habla: junto al círculo de los mayores, o junto a la hoguera; no se mueve sin motivo. */
+  private hablaDia(): void {
+    const sim = this.sim;
+    const m = sim.map;
+    if (this.voz < 0 && !this.pend.some((p) => p.tipo === "suc")) return;
+    const circ = vistaGanchos(sim)?.circulo() ?? -1;
+    const centro = circ >= 0 ? circ : obrasOf(sim)?.ancla().pos ?? -1;
+    if (centro < 0) return;
+    const h = this.habla;
+    const cheb = (a: number, b: number) => (m.zOf(a) !== m.zOf(b) ? 99 : Math.max(Math.abs(m.xOf(a) - m.xOf(b)), Math.abs(m.yOf(a) - m.yOf(b))));
+    if (h >= 0 && m.walkable(h) && m.tiles[h] === Tile.Open && cheb(h, centro) <= (circ >= 0 ? 2 : 8)) return;
+    const x0 = m.xOf(centro), y0 = m.yOf(centro), z = m.zOf(centro);
+    const ob = obrasOf(sim);
+    for (const r of [2, 1, 3]) {
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !m.inBounds(x0 + dx, y0 + dy, z)) continue;
+          const i = m.idx(x0 + dx, y0 + dy, z);
+          if (!m.walkable(i) || m.tiles[i] !== Tile.Open || m.marks[i] || ob?.obraAt(i) || this.ritos.some((k) => k.pos === i)) continue;
+          if (i !== this.habla) {
+            this.habla = i;
+            this.version++;
+          }
+          return;
+        }
+    }
+  }
+
+  /** Cosa en pleito (con casilla) y sus dos partes. */
+  private disputas(): { pos: number; cosa: string; a: number; b: number }[] {
+    const out: { pos: number; cosa: string; a: number; b: number }[] = [];
+    for (const pd of this.pend) {
+      if (pd.tipo !== "her" && pd.tipo !== "falso") continue;
+      const c = this.cosas.find((k) => k.id === pd.cosa);
+      if (!c || c.t === CosaTipo.Objeto) continue;
+      out.push({ pos: c.pos, cosa: this.cosaNombre(c), a: pd.a, b: pd.tipo === "her" ? pd.b : pd.f });
+    }
+    return out;
+  }
+
+  private pozosHechos(): number[] {
+    const ob = aguaOf(this.sim)?.obras;
+    return ob ? ob.pozos.filter((p) => p.done >= p.depth).map((p) => p.pos) : [];
+  }
+
+  /** Marcas del nivel z para el dibujo, de a cuatro: tipo (MK_*), x, y, dato. */
+  nivel(z: number): Int16Array {
+    const m = this.sim.map;
+    const out: number[] = [];
+    const push = (t: number, pos: number, d: number) => {
+      if (pos >= 0 && m.zOf(pos) === z) out.push(t, m.xOf(pos), m.yOf(pos), d);
+    };
+    if (this.habla >= 0) {
+      const suc = this.pend.some((p) => p.tipo === "suc") || this.voz < 0;
+      const r = suc ? 0 : this.respaldo().total;
+      push(MK_HABLA, this.habla, suc ? 3 : r >= 60 ? 2 : r >= 35 ? 1 : 0);
+    }
+    for (const r of this.ritos) push(MK_RITO, r.pos, r.k + (r.templo ? 2 : 0));
+    for (const d of this.disputas()) push(MK_DISPUTA, d.pos, 0);
+    if (this.ronda.on) {
+      const day = Math.floor(this.sim.tick / TICKS_PER_DAY);
+      for (const p of this.pozosHechos()) push(MK_TURNO, p, day % RONDA_TURNOS);
+    }
+    return Int16Array.from(out);
+  }
+
+  /** Lo que la tarjeta de la casilla dice de la sociedad, o null. */
+  tile(i: number): SociedadTile | null {
+    const r = this.ritos.find((x) => x.pos === i);
+    if (r) {
+      const c = this.credos[r.k];
+      return { titulo: RITO.titulo(r.templo, this.espNombre(c?.e ?? 0)), texto: RITO.texto(this.fieles(r.k, this.adultos()).length, c?.manda ?? ""), rito: "quitar" };
+    }
+    if (i === this.habla && this.habla >= 0)
+      return this.voz >= 0 ? { titulo: MARCA.habla, texto: MARCA.hablaTexto(this.name(this.voz), this.respaldo().total) } : { titulo: MARCA.habla, texto: MARCA.hablaVacia };
+    let turno = "";
+    if (this.ronda.on && this.pozosHechos().includes(i)) {
+      const t = this.turnoHoy(this.adultos()).map((p) => first(this.name(p)));
+      turno = MARCA.turnoTexto(t.length ? t.join(", ") : "nadie");
+    }
+    const d = this.disputas().find((x) => x.pos === i);
+    if (d) return { titulo: MARCA.disputa, texto: MARCA.disputaTexto(d.cosa, d.a >= 0 ? this.name(d.a) : "todos", this.name(d.b)) + (turno ? ` ${turno}` : "") };
+    if (turno) return { titulo: MARCA.turno, texto: turno };
+    const k = this.ritoPiden().find((x) => !this.ritos.some((q) => q.k === x));
+    if (k !== undefined && this.ritoLibre(i)) return { titulo: RITO.boton.replace("⛩ ", ""), texto: RITO.tarjetaDeseo(this.espNombre(this.credos[k].e)), rito: "poner" };
+    return null;
+  }
+
+  private credoView(k: number, adultos: number[]): CredoView {
+    const c = this.credos[k];
+    const lo = loreOf(this.sim);
+    const sp = lo?.st.spirits[c.e];
+    const d = DOCTRINA[sp?.es[0] ?? 0];
+    const E = this.espNombre(c.e);
+    const f = this.fieles(k, adultos);
+    let lejos = 0;
+    const causa = new Map<string, number>();
+    const cx = this.lejCtx(adultos);
+    if (k === 0)
+      for (const p of f) {
+        const l = this.lejania(p, cx);
+        if (l.v < LEJOS_UMBRAL) continue;
+        lejos++;
+        if (l.causas[0]) causa.set(l.causas[0], (causa.get(l.causas[0]) ?? 0) + 1);
+      }
+    const top = [...causa].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0];
+    const lineas = [FE.nace(c.fuente), FE.manda(c.manda)];
+    if (d) lineas.push(FE.permite(d.permite), FE.castiga(d.castiga), FE.promete(d.promete));
+    lineas.push(f.length ? FE.creyentes(f.length, lejos) + (top ? ` ${FE.seAleja(top[0])}.` : "") : FE.nadieSigue);
+    const rito = this.ritos.find((r) => r.k === k);
+    const pe = this.pe;
+    return {
+      nombre: k === 0 ? FE.doctrina(E) : FE.palabra(E),
+      lineas,
+      creyentes: f.length,
+      lejos,
+      ...(c.profeta >= 0 ? { profeta: { id: c.profeta, name: this.name(c.profeta), agent: pe && this.vivo(c.profeta) ? pe.agentOf[c.profeta] : -1 } } : {}),
+      ...(rito ? { rito: RITO.titulo(rito.templo, E) } : {}),
+    };
   }
 
   // ---------------------------------------------------------------- vistas
@@ -1071,7 +1997,16 @@ export class Sociedad implements ObjetosConDueno {
       bandos: this.bandos.map((b) => ({ nombre: this.bandoNombre(b), porque: this.bandoPorque(b), miembros: b.m.map(ref) })),
       cosas: { conDueno: this.cosas.filter((c) => c.d >= 0).length, deTodos: this.cosas.filter((c) => c.d < 0 && c.desde >= 0).length, lista },
       hechos: { pleitos: this.stats.pleitos, disputas: this.stats.disputas, herencias: this.stats.herencias, rupturas: this.stats.rupturas },
+      fe: this.feView(adultos),
+      ...(this.consejoM.length ? { consejo: CONSEJO.panel(joinY(this.consejoM.map((p) => first(this.name(p))))) } : {}),
     };
+  }
+
+  private feView(adultos: number[]): SociedadView["fe"] {
+    if (!loreOf(this.sim)) return { credos: [] };
+    if (!this.credos.length) return { credos: [], sin: FE.sinDoctrina };
+    const d = this.deseos()[0];
+    return { credos: this.credos.map((_, k) => this.credoView(k, adultos)), ...(d ? { deseo: d.texto } : {}) };
   }
 
   persona(p: number): PersonaSociedad {
@@ -1087,6 +2022,18 @@ export class Sociedad implements ObjetosConDueno {
     const bs = this.bandos.filter((x) => x.m.includes(p)).map((x) => this.bandoNombre(x));
     if (bs.length) out.bando = BANDO.miembro(bs.join(" y de "));
     for (const g of this.agravios) if (g.de === p && g.hasta > sim.tick) out.agravios.push(AGRAVIO.texto(first(this.name(g.contra)), g.m));
+    // Tramo 2: en qué cree, si se aleja, qué extraña.
+    const k = this.credoDe(p);
+    if (k >= 0) {
+      const E = this.espNombre(this.credos[k].e);
+      out.fe = k === 1 ? FE.sigue(E) : FE.cree(this.espNombre(this.credos[0].e));
+      if (k === 0) {
+        const l = this.lejania(p);
+        if (l.v >= LEJOS_UMBRAL && l.causas[0]) out.lejos = FE.seAleja(l.causas[0]);
+      }
+    }
+    const x = this.extranan.find((e) => e[0] === p);
+    if (x) out.extrana = ANIMO.extrana(ANTES[x[2]]?.[x[1]] ?? "lo de antes");
     return out;
   }
 
@@ -1112,13 +2059,26 @@ export class Sociedad implements ObjetosConDueno {
       ronda: this.ronda,
       bandos: this.bandos,
       stats: this.stats,
+      credos: this.credos,
+      alejaE: this.alejaE,
+      alejaDias: this.alejaDias,
+      ultimoCisma: this.ultimoCisma,
+      exigidos: this.exigidos,
+      ritos: this.ritos,
+      ritoDias: this.ritoDias,
+      habla: this.habla,
+      eraVista: this.eraVista,
+      extranan: this.extranan,
+      consejoM: this.consejoM,
+      ultimoPide: this.ultimoPide,
+      rangoDicho: this.rangoDicho,
     };
     return new TextEncoder().encode(JSON.stringify(data)).buffer as ArrayBuffer;
   }
 
   restore(buf: ArrayBuffer): void {
     const d = JSON.parse(new TextDecoder().decode(new Uint8Array(buf)));
-    if (d.v !== FORMAT) return; // otro formato: empieza de cero
+    if (d.v !== FORMAT && d.v !== 1) return; // otro formato: empieza de cero (el 1, del tramo 1, carga sin lo del tramo 2)
     this.voz = d.voz;
     this.vozDesde = d.vozDesde;
     this.vozVia = d.vozVia;
@@ -1136,10 +2096,25 @@ export class Sociedad implements ObjetosConDueno {
     this.ronda = d.ronda;
     this.bandos = d.bandos;
     this.stats = { ...this.stats, ...d.stats };
+    if (d.v === 1) return;
+    this.credos = d.credos;
+    this.alejaE = d.alejaE;
+    this.alejaDias = d.alejaDias;
+    this.ultimoCisma = d.ultimoCisma;
+    this.exigidos = d.exigidos;
+    this.ritos = d.ritos;
+    this.ritoDias = d.ritoDias;
+    this.habla = d.habla;
+    this.eraVista = d.eraVista;
+    this.extranan = d.extranan;
+    this.consejoM = d.consejoM;
+    this.ultimoPide = d.ultimoPide;
+    this.rangoDicho = d.rangoDicho;
   }
 }
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+const joinY = (xs: string[]): string => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}` : xs[0] ?? "");
 
 /** Instala la sociedad (al final de registerSystems, después de la crónica). */
 export function installSociedad(sim: Sim): Sociedad | null {
@@ -1181,6 +2156,19 @@ export function installSociedad(sim: Sim): Sociedad | null {
   sim.onCommand("choose", (_s, c: Command) => {
     if (c.type === "choose") mod.choose(c.card, c.option);
   });
+  // Tramo 2: el lugar del rito (deseo de los creyentes: lo pone el jugador con un toque, o lo quita).
+  sim.onCommand("sociedad", (_s, c: Command) => {
+    if (c.type !== "sociedad") return;
+    if (c.act === "rito") mod.ponerRito(c.pos);
+    else if (c.act === "quitar_rito") mod.quitarRito(c.pos);
+  });
+  // Tramo 2, por las obras sin reescribirlas: el rango en el reparto del alba y el deseo del lugar del rito en Pendientes.
+  const obr = obrasOf(sim);
+  if (obr) {
+    obr.rangoHook = (p) => mod.rango(p);
+    const prevAv = obr.avisosHook;
+    obr.avisosHook = () => [...(prevAv ? prevAv() : []), ...mod.deseos()];
+  }
   sim.addSystem({ name: "sociedad", period: PERIOD, offset: OFFSET, run: () => mod.run() });
   sim.saveHooks.set(SOCIEDAD_BLOB, () => mod.serialize());
   return mod;

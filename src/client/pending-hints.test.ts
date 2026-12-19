@@ -142,6 +142,14 @@ describe("Pistas (EXP-06)", () => {
     fresh.moment("inicio", 0);
     expect(fresh.pick({}, 0, false)!.id).toBe("pista_bienvenida");
   });
+  it("REV6C-09: el tip de la escalera no sale si ya pusiste una (y no cuenta como vista)", () => {
+    const h = new HintEngine(PISTAS, mem());
+    h.setGame(3);
+    const m = { dia: 1, profundidad_max: 0, huertos: 0, casillas_excavadas: 0, poblacion: 7, comida: 30 };
+    h.done("pista_escalera");
+    expect(h.pick(m, 0, false)?.id).not.toBe("pista_escalera");
+    expect(h.seenList().map((p) => p.id)).not.toContain("pista_escalera");
+  });
   it("las condiciones disparan pistas y 'Ya sé esto' silencia el tema", () => {
     const store = mem();
     const h = new HintEngine(PISTAS, store);

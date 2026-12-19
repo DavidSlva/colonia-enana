@@ -982,7 +982,7 @@ export class Elaboracion {
     const sinAutor = !exp && !ajena && this.autor[k] < 0; // (puesta a mano en una prueba o demo): como de la expedición
     const autor = exp || ajena || sinAutor ? "" : firstName(sim, this.autor[k]);
     const anio = dateOf(this.tick[k]).year + 1;
-    let hecho = exp || sinAutor ? ELAB.expedicion : ajena ? ELAB.ajena : ELAB.hecho(autor, anio);
+    let hecho = exp || sinAutor ? ELAB.expedicion : ajena ? (this.origenHook?.(k) ?? ELAB.ajena) : ELAB.hecho(autor, anio);
     if (this.atadas[k]) hecho += ` ${ELAB.atada(this.atadas[k])}`;
     const pr = exp || ajena || sinAutor ? `${gradoDe(f, g)[0].toUpperCase()}${gradoDe(f, g).slice(1)}: ${exp || sinAutor ? "la trajo la expedición" : "vino de afuera"}.` : porque(this.pts.subarray(k * NUM_PTS, k * NUM_PTS + NUM_PTS), this.ctx(k));
     return {
@@ -1129,6 +1129,37 @@ export class Elaboracion {
   /** Pone `n` herramientas de afuera (picos comunes de piedra: nadie aquí sabe repararlos). */
   ponerHerramientas(n: number): void {
     for (let j = 0; j < n; j++) this.nueva(Forma.Pico, MAT_PIEDRA, Grado.Comun, null, -1, FL_AJENA, -1);
+  }
+
+  // ---------------------------------------------------------------- comercio, tramo 1 (src/core/comercio)
+
+  /**
+   * Fase 7c, tramo 1: de dónde vino una pieza de afuera (lo pone el comercio; la tarjeta de la pieza lo dice en lugar
+   * de "vino de afuera"). Null si no se sabe.
+   */
+  origenHook: ((k: number) => string | null) | null = null;
+  /** Saca de la repisa la pieza `k` (dada en un trato). False si no está libre en la repisa. */
+  sacarPieza(k: number): boolean {
+    if (k < 0 || k >= this.n || this.flags[k] & FL_LIBRE || this.holder[k] >= 0) return false;
+    this.quitar(k);
+    return true;
+  }
+  /** Pone en la repisa una pieza de afuera (forma, material y grado de quien la hizo). Devuelve su índice. */
+  ponerAjena(f: number, mat: number, g: number): number {
+    return this.nueva(f, mat, g, null, -1, FL_AJENA, -1);
+  }
+  /** Saca una vasija del grado `g` (dada en un trato). */
+  sacarVasija(g: number): boolean {
+    if (!(this.vasijas[g] > 0)) return false;
+    this.vasijas[g]--;
+    this.version++;
+    return true;
+  }
+  /** Pone `n` vasijas del grado `g` (traídas de afuera). */
+  ponerVasijas(g: number, n: number): void {
+    if (g < 0 || g >= this.vasijas.length || n <= 0) return;
+    this.vasijas[g] += n;
+    this.version++;
   }
 
   // ---------------------------------------------------------------- migración y guardado
