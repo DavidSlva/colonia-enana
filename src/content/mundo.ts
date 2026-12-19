@@ -117,6 +117,16 @@ export const ASPECTO_TEXTO: Readonly<Record<Aspecto, readonly [string, string, s
   peligro: ["Tierra tranquila: casi sin fieras", "Alguna fiera, sobre todo en invierno", "Fieras que rondan todo el año", "Tierra salvaje: muchas fieras todo el año"],
 };
 
+/** Fase 6b-3: el viento del lugar (0..3, `windLevel`) en la tarjeta de elegir lugar, con su ícono. */
+export const VIENTO_ICONO = "🌬";
+export const VIENTO_NOMBRE: readonly string[] = ["calma", "brisa", "ventoso", "vendaval"];
+export const VIENTO_TEXTO: readonly string[] = [
+  "el humo de abajo sale despacio; harán falta más chimeneas",
+  "las chimeneas tiran bien",
+  "las chimeneas tiran fuerte",
+  "el humo sale enseguida, y el frío entra",
+];
+
 /** La comida guardada se echa a perder rápido (calor y humedad: se suma a Riesgos) o se conserva (helada: Ventajas). */
 export const TEXTO_PUDRE = (pct: string) => `Calor y humedad: lo guardado se pudre (${pct} por día)`;
 /** Verano seco (REV4-03): va primero entre los riesgos, con lo que se pudre. */

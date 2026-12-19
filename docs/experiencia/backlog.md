@@ -1530,6 +1530,7 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### DREV-04 · Fase 6b-3: aire, viento y lo que faltó del agua · P2 · L
 - Humo y chimenea, viento en la tarjeta, cisterna, desagüe, acequias entre niveles, acequia que se embarra.
 - **CA:** la "Lista cuando" de la 6b-3 en `docs/diseno.md`.
+- ✅ **Hecho (1da4579, 2026-12-19).** `systems/aire.ts` (humo por cuarto, chimenea sola con su causa o pedida desde 🔨 Hogar, viento del lugar y del día) y en `agua-obras.ts` cisterna (🔨 Campo), desagüe, acequias que bajan por grieta o escalera y la acequia embarrada; Demoler quita chimenea y cisterna. Condición confirmada en `docs/diseno.md`; decisión en `docs/decisiones.md` ("Fase 6b-3"); pruebas en `aire.test.ts` (19).
 
 ### DREV-05 · `huerto_riego` se ve o sale · P2 · S (6f tramo 2)
 - El saber escondido multiplica el riego sin señal en pantalla (cimiento 19).

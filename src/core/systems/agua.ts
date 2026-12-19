@@ -63,7 +63,7 @@ import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
 import { cancelJob } from "./jobs";
 import { JOB_ACEQUIA, JOB_FISH, JOB_NASA, JOB_POZO, JOB_TAPAR, SKILL_AGRICULTURA } from "./worktypes";
-import { AguaObras, AGUA_OBRAS_BLOB, HOUR_TICKS, NASA_TICKS, POZO_TICKS, ACEQUIA_TICKS, TAPAR_TICKS } from "./agua-obras";
+import { AguaObras, AGUA_OBRAS_BLOB, HOUR_TICKS, NASA_TICKS, POZO_TICKS, ACEQUIA_TICKS, TAPAR_TICKS, JOB_CISTERNA, CISTERNA_TICKS, JOB_DESAGUE, DESAGUE_TICKS } from "./agua-obras";
 import { vistaOf } from "./vista";
 import { climateOf } from "./clima";
 import { keepPct } from "./lugar";
@@ -107,6 +107,9 @@ const EVAP_WARM = 9;
 const EVAP_MILD = 6;
 const EVAP_COLD = 3;
 const EVAP_DROUGHT_EXTRA = 50;
+/** Fase 6b-3: en la tabla de componentes que beben, una cisterna k va como CISTERNA_CODE − k (las cuencas son ≥ 0). */
+export const CISTERNA_CODE = -10;
+
 /** Lo que rezuma la roca en una bolsa por día (milésimas de su capacidad), según `waterLevel` 0..3; la caverna, más. */
 const SEEP = [20, 30, 45, 60];
 const SEEP_CAVERN_EXTRA = 10;
@@ -792,8 +795,8 @@ export class Agua {
       n0Alive++;
       const c = pf.componentOf(ag.pos[a]);
       const b = c >= 0 ? compBasin[c] : this.besideBasin(ag.pos[a], compBasin);
-      if (b >= 0) {
-        this.drinkers[b]++;
+      if (b >= 0 || (b <= CISTERNA_CODE && this.obras.beberCisterna(CISTERNA_CODE - b))) {
+        if (b >= 0) this.drinkers[b]++;
         this.thirst[a] = 0;
         this.half[a] = 0;
         this.odreHook?.llenar(a); // fase 6g: quien llega al agua llena su odre
@@ -843,15 +846,11 @@ export class Agua {
     this.countFarms(irrigate);
     const dryClimate = clim.drought;
     const cold = frozen === 1;
-    const rainK = (dryClimate ? RAIN_K_DRY : RAIN_K)[season] ?? 0;
     const t = site.temperature;
     let evap = t >= 22 ? EVAP_HOT : t >= 16 ? EVAP_WARM : t > 0 ? EVAP_MILD : EVAP_COLD;
     if (season === 1) evap = evap * 2 + (dryClimate ? EVAP_DROUGHT_EXTRA : 0);
-    let rain = Math.floor((site.rainfall * rainK) / 10);
-    if (cold) {
-      evap = 0;
-      rain >>= 1;
-    }
+    const rain = this.lluviaDia();
+    if (cold) evap = 0;
     const seep = SEEP[waterLevel(site)] ?? SEEP[0];
     let changed = false;
     for (let b = 0; b < n; b++) {
@@ -887,6 +886,20 @@ export class Agua {
     this.obras.day();
   }
 
+  /**
+   * Fase 6b-3: lo que llueve hoy por casilla (las mismas unidades que el nivel de una charca): la lluvia del lugar
+   * por la de su estación (nada en el verano seco; la mitad si hiela). La cisterna junta esto (agua-obras.ts).
+   */
+  lluviaDia(): number {
+    const sim = this.sim;
+    const season = dateOf(sim.tick).season;
+    const clim = climateOf(sim);
+    const rainK = (clim.drought ? RAIN_K_DRY : RAIN_K)[season] ?? 0;
+    let rain = Math.floor((sim.site.rainfall * rainK) / 10);
+    if (clim.cold[season]) rain >>= 1;
+    return rain;
+  }
+
   private compBasin = new Int32Array(0);
   private compKey = "";
 
@@ -916,6 +929,11 @@ export class Agua {
       const c = pf.componentOf(i);
       if (c >= 0 && cb[c] < 0) cb[c] = b;
     });
+    // Fase 6b-3: y de una cisterna con agua, donde no llega otra (código CISTERNA_CODE − k: no es una cuenca).
+    this.obras.cisternaPoints((i, k) => {
+      const c = pf.componentOf(i);
+      if (c >= 0 && cb[c] === -1) cb[c] = CISTERNA_CODE - k;
+    });
     return cb;
   }
 
@@ -935,7 +953,7 @@ export class Agua {
     for (const j of cand) {
       if (j < 0 || j >= m.size || !m.walkable(j)) continue;
       const c = this.pf.componentOf(j);
-      if (c >= 0 && compBasin[c] >= 0) return compBasin[c];
+      if (c >= 0 && compBasin[c] !== -1) return compBasin[c];
     }
     return -1;
   }
@@ -1561,6 +1579,8 @@ function installAguaObras(sim: Sim, st: SystemsState, aq: Agua): void {
   st.jobs.custom[JOB_NASA] = { ticks: NASA_TICKS, complete: (_id, t, a) => ob.completeNasa(t, a), label: (w) => (w ? "Con la nasa" : "Yendo a la nasa") };
   st.jobs.custom[JOB_POZO] = { ticks: POZO_TICKS, complete: (_id, t, a) => ob.completePozo(t, a), label: (w) => (w ? "Cavando el pozo" : "Yendo al pozo") };
   st.jobs.custom[JOB_ACEQUIA] = { ticks: ACEQUIA_TICKS, complete: (_id, t, a) => ob.completeAcequia(t, a), label: (w) => (w ? "Cavando la acequia" : "Yendo a la acequia") };
+  st.jobs.custom[JOB_CISTERNA] = { ticks: CISTERNA_TICKS, complete: (_id, t, a) => ob.completeCisterna(t, a), label: (w) => (w ? "Cavando la cisterna" : "Yendo a la cisterna"), n1: true };
+  st.jobs.custom[JOB_DESAGUE] = { ticks: DESAGUE_TICKS, complete: (_id, t, a) => ob.completeDesague(t, a), label: (w) => (w ? "Cavando el desagüe" : "Yendo a cavar el desagüe") };
   st.jobs.custom[JOB_TAPAR] = { ticks: TAPAR_TICKS, complete: (_id, t, a) => ob.completeTapar(t, a), label: (w) => (w ? "Tapando la grieta" : "Corriendo a tapar la grieta") };
   sim.onCommand("designate", (_s, c: Command) => {
     if (c.type === "designate") ob.onDesignate(c);
@@ -1577,6 +1597,10 @@ function installAguaObras(sim: Sim, st: SystemsState, aq: Agua): void {
     else if (c.act === "tapar") {
       const br = ob.brechas.find((b) => b.pos === i || b.flooded.includes(i));
       if (br) ob.tapar(br);
+    } else if (c.act === "cisterna") ob.setCisterna(i, c.on !== false);
+    else if (c.act === "desague") {
+      const br = ob.brechaEn(i);
+      if (br) ob.desaguar(br);
     }
   });
   sim.onCommand("canal", (_s, c: Command) => {

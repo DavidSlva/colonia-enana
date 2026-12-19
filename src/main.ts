@@ -47,6 +47,7 @@ const worldUi = perezoso(() => import("./client/world-ui"));
 const paneles = perezoso(() => import("./client/paneles"));
 /** Los paneles ya cargados: solo dentro de un panel abierto (se abre con `conModulo(paneles, …)`). */
 const P = () => paneles.m!;
+import { aireHint } from "./client/agua-ui";
 import type { SiteEval, SiteSuggestion } from "./core/world";
 import type { WorldMsg, WorldPick, ClanMembers, TileMsg } from "./core/protocol";
 import { cargarElabUi } from "./client/elab-lazy"; // fase 6g, tramo 2 (pantalla cargada aparte)
@@ -127,7 +128,7 @@ let watch = new SnapshotWatcher(feel);
 /** Piedra por casilla de huerto (FARM_COST de systems/tuning.ts; REV6C-02: también el texto del menú). */
 const FARM_STONE = FARM_COST;
 $("farm-cost").textContent = farmCostLabel();
-const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0", wall: "#c9b49a", polish: "#e8f4ff", demolish: "#ff6f4f", floor: "#d8c9a8" };
+const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0", wall: "#c9b49a", polish: "#e8f4ff", demolish: "#ff6f4f", floor: "#d8c9a8", chimney: "#b9b4ac", cistern: "#c98a5a" };
 
 // --- Mensajes de la simulación ---
 worker.onmessage = (e: MessageEvent<FromSim>) => {
@@ -511,6 +512,8 @@ const BUILD_TOOLS: Record<string, { icon: string; label: string; tab?: string }>
   farm: { icon: "🌱", label: "Huerto", tab: "campo" },
   canal: { icon: "〰", label: "Acequia", tab: "campo" },
   hearth: { icon: "🔥", label: "Hoguera", tab: "hogar" },
+  chimney: { icon: "🌫", label: "Chimenea", tab: "hogar" },
+  cistern: { icon: "🏺", label: "Cisterna", tab: "campo" },
   demolish: { icon: "🗑", label: "Demoler" },
 };
 const buildBtn = $<HTMLButtonElement>("b-build");
@@ -898,6 +901,10 @@ function updateHint(): void {
     hint.text.textContent = `🔥 Toca suelo libre para armar una hoguera (${HEARTH_STONE} 🪨). La línea marca hasta dónde llega su luz.`;
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
+  } else if (tool === "chimney" || tool === "cistern") {
+    hint.text.textContent = aireHint(tool); // fase 6b-3: el texto viene de aire-draw.ts, cargado aparte por el tope del bundle
+    hint.btn.textContent = "Listo";
+    hint.el.hidden = false;
   } else if (tool === "demolish") {
     hint.text.textContent = "🗑 Arrastra sobre lo construido o puesto: un colono lo desarma y vuelve la mitad de la piedra. La roca viva se excava.";
     hint.btn.textContent = "Listo";
@@ -917,7 +924,7 @@ function updateHint(): void {
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
   } else if (tool === "canal") {
-    hint.text.textContent = "〰 Arrastra desde la orilla de una charca, un río o una bolsa: el agua va por suelo cavado del mismo nivel, nunca hacia arriba.";
+    hint.text.textContent = "〰 Arrastra desde la orilla de una charca, un río o una bolsa (o bajo el final de otra, para bajar de nivel): el agua nunca sube.";
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
   } else if (tool === "farm" && farmWater) {
@@ -934,7 +941,7 @@ function updateHint(): void {
 }
 hint.btn.addEventListener("click", () => {
   if (orderMode) setOrderMode(false);
-  else if (tool === "hearth" || tool === "farm" || tool === "canal" || tool === "demolish" || tool === "polish" || tool === "wall" || tool === "floor") setTool("select");
+  else if (tool === "hearth" || tool === "farm" || tool === "canal" || tool === "demolish" || tool === "polish" || tool === "wall" || tool === "floor" || tool === "chimney" || tool === "cistern") setTool("select");
   else if (selected !== null) {
     send({ type: "draft", agent: selected, on: false });
     hint.el.hidden = true;
@@ -1014,6 +1021,12 @@ function onMapTap(sx: number, sy: number): void {
     return;
   }
   if (tool === "hearth") return placeHearth(x, y, inside);
+  // Fase 6b-3: chimenea y cisterna, de un toque (el núcleo dice por qué no, si no se puede).
+  if (tool === "chimney" || tool === "cistern") {
+    if (!inside) return;
+    send(tool === "chimney" ? { type: "aire", act: "chimenea", x, y, z: viewZ, on: true } : { type: "agua", act: "cisterna", x, y, z: viewZ, on: true });
+    return feedback.emit("designate", { x, y, z: viewZ });
+  }
   const hit = colonistAt(sx, sy);
   if (hit !== null && hit !== selected) return select(hit);
   if (hit === null && !(selected !== null && ficha().drafted)) {
@@ -1172,7 +1185,7 @@ function onTileInfo(t: TileMsg): void {
   // Fase 6b, segunda parte: nasa, pozo, picar con agua detrás, tapar la grieta, quitar o trazar una acequia.
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="agua"]').forEach((b) =>
     b.addEventListener("click", () => {
-      const act = b.dataset.do as "nasa" | "pozo" | "picar" | "tapar" | "canal";
+      const act = b.dataset.do as "nasa" | "pozo" | "picar" | "tapar" | "canal" | "desague";
       const on = b.dataset.on === "1";
       feedback.emit("ui.tap", {});
       dlgThing.close();
@@ -1186,7 +1199,8 @@ function onTileInfo(t: TileMsg): void {
         act === "nasa" ? (on ? "🪤 Van a tender una nasa." : "Se levantó la nasa.")
         : act === "pozo" ? (on ? "🪣 Empiezan el pozo." : "Se dejó el pozo.")
         : act === "picar" ? "⛏ Marcada: al picarla, el agua entrará."
-        : "🧱 Van a tapar la grieta.",
+        : act === "tapar" ? "🧱 Van a tapar la grieta."
+        : "🕳 Van a cavar un desagüe.",
       );
     }),
   );

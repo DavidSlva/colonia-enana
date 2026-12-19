@@ -359,6 +359,7 @@ export function siteCardHtml(ev: SiteEval, label: string | null, openAspect: str
         ev.advantages.map((t) => `<li class="adv"><b aria-label="Ventaja">✓</b>${esc(t)}</li>`).join("") +
         ev.risks.map((t) => `<li class="risk"><b aria-label="Riesgo">⚠</b>${esc(t)}</li>`).join("") +
         `</ul>`) +
+    (ev.viento ? `<p class="site-wind" aria-label="Viento: nivel ${ev.viento.level} de 3">🌬 <b>Viento ${pips(ev.viento.level)} ${esc(ev.viento.nombre)}:</b> ${esc(ev.viento.text)}</p>` : "") +
     (ev.rock ? `<p class="site-rock">${esc(ev.rock)}</p>` : "")
   );
 }

@@ -8,10 +8,10 @@
  */
 import { type Camera, pan, zoomAt, screenToTile, clampCamera } from "./camera";
 
-export type Tool = "select" | "dig" | "stair" | "farm" | "hearth" | "cancel" | "canal" | "wall" | "polish" | "demolish" | "floor";
+export type Tool = "select" | "dig" | "stair" | "farm" | "hearth" | "cancel" | "canal" | "wall" | "polish" | "demolish" | "floor" | "chimney" | "cistern";
 
 /** Herramientas de un toque (no pintan un rectángulo): arrastrar mueve la cámara y tocar llama a `tap`. */
-const TAP_TOOLS: readonly Tool[] = ["select", "hearth"];
+const TAP_TOOLS: readonly Tool[] = ["select", "hearth", "chimney", "cistern"];
 
 /** Distancia (px CSS) que puede moverse el dedo y seguir contando como toque. */
 const TAP_SLOP = 10;

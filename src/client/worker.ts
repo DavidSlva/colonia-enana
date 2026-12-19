@@ -37,6 +37,7 @@ import { FARM_WATER_RADIUS, FUNGUS_FOOD, FUNGUS_FOOD_FROZEN, FUEL_PER_DIG } from
 import { wetNear } from "../core/systems/farms";
 import { huertosOf } from "../core/systems/huertos";
 import { aguaOf } from "../core/systems/agua";
+import { aireOf } from "../core/systems/aire";
 import { vistaGanchos } from "../core/systems/vista-ganchos";
 import { demoAgua } from "./agua-demo";
 import { obrasOf } from "../core/systems/obras";
@@ -325,10 +326,17 @@ function snapshot(): void {
     snap.waterState = aq ? aq.levelStates(z) : new Uint8Array(0);
   }
   // Fase 6b, segunda parte: puestos, nasas, pozos, acequias, gotas de "Detrás hay agua", vega y limo, grietas.
-  const aoKey = aq ? `${z}|${aq.obras.version}|${aq.version}|${m.waterSeq}|${Math.floor(sim.tick / TICKS_PER_DAY)}` : "-";
+  // Fase 6b-3: con los del aire (chimeneas, velo de humo, plumas de la superficie; systems/aire.ts) en la misma lista.
+  const air = aireOf(sim);
+  const aoKey = aq ? `${z}|${aq.obras.version}|${aq.version}|${m.waterSeq}|${Math.floor(sim.tick / TICKS_PER_DAY)}|${air ? `${air.version}|${z === 0 ? (stoneAgeOf(sim)?.hearthFuel.map((f) => (f > 0 ? 1 : 0)).join("") ?? "") : ""}` : ""}` : "-";
   if (aoKey !== aguaObjKey) {
     aguaObjKey = aoKey;
-    snap.aguaObj = aq ? aq.obras.objetos(z) : new Int16Array(0);
+    const a = aq ? aq.obras.objetos(z) : new Int16Array(0);
+    const b = air ? air.objetos(z) : new Int16Array(0);
+    const both = new Int16Array(a.length + b.length);
+    both.set(a);
+    both.set(b, a.length);
+    snap.aguaObj = both;
   }
   // Menú 🔨: los acabados del nivel (pulido, losas, grabados), solo cuando cambian.
   const co = construirOf(sim);
@@ -783,8 +791,14 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
     case "agua":
       // Fase 6b, segunda parte (systems/agua-obras.ts): nasa, pozo, picar con agua detrás, tapar (la acequia se demuele).
       if (!sim || ![msg.x, msg.y, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x, msg.y, msg.z)) break;
-      if (!["nasa", "pozo", "picar", "tapar"].includes(msg.act)) break;
+      if (!["nasa", "pozo", "picar", "tapar", "cisterna", "desague"].includes(msg.act)) break;
       sim.apply({ type: "agua", act: msg.act, x: msg.x, y: msg.y, z: msg.z, on: msg.on !== false });
+      afterCommand();
+      break;
+    case "aire":
+      // Fase 6b-3 (systems/aire.ts): abrir una chimenea (quitarla es 🗑 Demoler).
+      if (!sim || ![msg.x, msg.y, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x, msg.y, msg.z) || msg.act !== "chimenea") break;
+      sim.apply({ type: "aire", act: "chimenea", x: msg.x, y: msg.y, z: msg.z, on: msg.on !== false });
       afterCommand();
       break;
     case "construir":
@@ -1375,6 +1389,9 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   // Fase 6b, segunda parte: filtración con aviso, nasa, pozo, acequia, vega y limo.
   const ag = aq?.obras.tileInfo(i);
   if (ag) out.agua = ag;
+  // Fase 6b-3: el humo del cuarto y la chimenea (systems/aire.ts), dentro de lo del agua.
+  const air = aireOf(s)?.tileInfo(i);
+  if (air) out.agua = { ...(out.agua ?? {}), aire: air };
   // Fase 6a: la obra sola de la casilla (fantasma, en obra o hecha) y la zona "No aquí".
   const ob = obrasOf(s);
   const obra = ob?.info(i);
