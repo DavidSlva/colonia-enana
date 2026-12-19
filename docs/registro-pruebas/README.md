@@ -2,16 +2,15 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (3)
+## Fallan ahora (1)
 
-- ⚡ huertos vivos: costo (meta de la fase 6f) > 500 N0 + 10 000 N1 en 128×128×10 con 1 200 casillas de bancal secas: < 0,02 ms por tick de media, ninguna pasada > 8 ms · `core/huertos.test.ts` · desde 2026-12-19
 - ⚡ sin picos en un mapa grande (PERF-MAPA-01 y PERF-MAPA-03) > 192 × 192 × 24 con 500 N0 + 10 000 N1: asignación, personas y caminos sin ticks largos · `core/mapa-grande.test.ts` · desde 2026-12-19
-- ⚡ vida: un siglo > 100 años sin pantalla: no se cuelga, tarda < 60 s y deja una población plausible · `core/people/life.test.ts` · desde 2026-12-19
 
 ## Corridas
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-19 04:33](corridas/2026-12-19_043344_rapidas.md) | ⚡ rápidas | d42a943 | 806 / **1** | 4 min 33 s | 2 arregladas, −44 % |
 | [12-19 04:16](corridas/2026-12-19_041621_rapidas-parcial.md) | ⚡ rápidas (parcial) | 2828c9d | 64 / **3** | 1 min 40 s | — |
 | [12-19 04:13](corridas/2026-12-19_041357_rapidas.md) | ⚡ rápidas | 2828c9d | 791 / **3** | 8 min 4 s | 1 fallas nuevas, 2 arregladas, +101 % |
 | [12-19 04:03](corridas/2026-12-19_040358_rapidas-parcial.md) | ⚡ rápidas (parcial) | bf7d7d9* | 19 / **2** | 28.2 s | 1 arregladas |
@@ -61,6 +60,5 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-18 22:07](corridas/2026-12-18_220723_rapidas.md) | ⚡ rápidas | 5380fd2* | 648 / 0 | 4 min 1 s | 2 arregladas, −59 % |
 | [12-18 22:06](corridas/2026-12-18_220643_rapidas.md) | ⚡ rápidas | f4c101f* | 646 / **1** | 3 min 39 s | 1 arregladas, −60 % |
 | [12-18 22:02](corridas/2026-12-18_220206_rapidas.md) | ⚡ rápidas | 2cb0a48* | 648 / 0 | 2 min 9 s | 3 arregladas, −82 % |
-| [12-18 21:59](corridas/2026-12-18_215947_rapidas.md) | ⚡ rápidas | eadfb15 | 680 / 0 | 5 min 5 s | 3 arregladas, −52 % |
 
 `*` = con cambios sin commit. Tiempos medidos en la máquina de la sesión (ver «Máquina» en cada detalle): compara solo corridas de la misma máquina.

@@ -1503,7 +1503,7 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 - **CA:** la fase 8 trae los niveles con sus números y una prueba que compare la dureza entre niveles.
 
 ### SOC-01 · Deuda de vista de la sociedad (tramo 1) · P1 · S (7, tramo 2)
-- ✅ **Hecho (2026-12-19, fase 7 tramo 2).** Piedra del habla junto al círculo, anillo del rito, bandera de lo disputado y muescas de la ronda en el pozo, con su tarjeta al tocarlas (`src/client/sociedad-draw.ts`, `tile()` de `sociedad/index.ts`).
+- ✅ **Hecho (2026-12-19, fase 7 tramo 2, commit 6a9e958).** Piedra del habla junto al círculo, anillo del rito, bandera de lo disputado y muescas de la ronda en el pozo, con su tarjeta al tocarlas (`src/client/sociedad-draw.ts`, `tile()` de `sociedad/index.ts`).
 
 ### SOC-02 · Sociedad, tramo 3: leyes, clases y gobierno · P1 · L (7)
 - **CA:** leyes con su porqué, clases y gobierno por era y por ciudad (con la 7b), según "Fase 7, tramos" en `docs/diseno.md`.
