@@ -1576,5 +1576,5 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### TRATO-02 · Fase 7c, tramo 2: caravanas propias, rutas, precio de la estación y deuda que se hereda · P1 · L
 - "🐂 Ir a tratar" en la ficha del clan y en 🏘 Pueblo, con carta Sí/No (quién va, qué lleva, comida, días y peligro con su causa); la caravana corre el riesgo de cada celda, trata sola allá sin recargo del camino y vuelve contando; la ruta se aprende (senda, camino con nombre, peligrosa); precio de la estación; cambio entre ciudades; la deuda de un muerto se hereda; "Los que van" en el saber y Marcha larga lo pide.
 - **CA:** el precio sigue sin mentir; una caravana sale, corre su riesgo y vuelve; guardar y seguir igual con una caravana en camino; ECON-01 no se rompe.
-- ✅ **Hecho (2026-12-19, rama de la 7c tramo 2, commit COMMIT_TRATO2).** Pruebas en `caravana.test.ts` (7) y `comercio.test.ts` (la cláusula de la estación en el "¿Por qué?"). Capturas en Pixel 7 y 384 px.
+- ✅ **Hecho (2026-12-19, rama de la 7c tramo 2, commit e2d917a).** Pruebas en `caravana.test.ts` (7) y `comercio.test.ts` (la cláusula de la estación en el "¿Por qué?"). Capturas en Pixel 7 y 384 px.
 - Queda: la junta, la vara partida, el comercio entre clanes (N2), la dependencia y el mandato de la caravana; la caravana que se ve andar en el mapa local (sale por el borde).
