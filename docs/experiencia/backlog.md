@@ -1333,6 +1333,7 @@ Informe: `docs/revisiones/fase-6-auditoria.md` (2026-12-19, commit `34daf13`). L
 - `worker.ts:39-43` importa `agua-demo`, `obras-demo` y `huertos-demo`, y atiende los mensajes `demo_*` siempre; `main.ts:2704-2763` tiene los ganchos. Pasarlos a `client/demos.ts` y `client/demos-worker.ts`, cargados con `import()` solo con `?demo=`.
 - **CA:** el worker del juego no contiene los textos de las demos (búsqueda en `dist`). Sin `?demo`, un mensaje `demo_*` no cambia la partida (prueba del worker o de `protocol`).
 - Sin hacer (2026-12-19): mueve mucho de `main.ts` y `worker.ts`, que hoy tocan varios agentes a la vez; mejor en una sesión sola.
+- **En parte (2026-12-19, bundle de la pantalla):** la pantalla ya carga sus demos con `import()` desde `src/client/demos.ts` (salvo `saber` y `cronica`, que se meten en el flujo de los datos y cuyos datos ya iban aparte); `revisar-bundle.mjs` falla si `main-*.js` lleva textos de las demos. Falta el lado del worker (`demos-worker.ts`).
 
 ### CIE6-10 · Cortar `main.ts`, `worker.ts`, `protocol.ts` y `render.ts` por dominio · P2 · M
 - Crecieron +604, +425, +210 y +628 líneas desde el cierre de la fase 6, y fueron el punto de choque de las uniones. `client/tarjeta-data.ts` y `client/almacen-data.ts` (como `cronica-data.ts`); en `protocol.ts`, tipos por dominio en archivos aparte; en `render.ts`, el dibujo de bancales, agua y obras en archivos propios.
