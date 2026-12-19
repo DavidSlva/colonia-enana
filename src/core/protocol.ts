@@ -5,6 +5,7 @@ import type { ObraInfo, ObrasSlow, CuartoInfo, TallerInfo } from "./systems/obra
 import type { Mark } from "./map";
 import type { Command } from "./sim";
 import type { PersonCard, EventCard, KinRef } from "./people/api";
+import type { SociedadView, PersonaSociedad } from "./sociedad";
 import type { AutoPauseSettings } from "./autopause";
 import type { GoalView } from "./events/goals";
 import type { StoryView, SpiritView } from "./lore";
@@ -82,6 +83,8 @@ export type ToSim =
    * (responde "hitos", "tradition", "pantheon" o "graves"). La crónica va por CronicaReq.
    */
   | { type: "query"; what: "hitos" | "tradition" | "pantheon" | "graves" }
+  /** Fase 7, tramo 1: quién habla por todos, su respaldo, la ronda del agua, los bandos y lo suyo (responde "sociedad"). */
+  | { type: "query"; what: "sociedad" }
   /** Mapa del mundo durante la partida (MUNDO-02): responde "world" (purpose "game"), o "world" con view null sin mundo. */
   | { type: "query"; what: "world" }
   /** Lápida de un difunto (REV3-03): responde "grave". */
@@ -734,6 +737,8 @@ export interface PersonMsg {
   saberes?: { id: string; name: string; role: "porta" | "aprende"; pct?: number; only: boolean; risk: 0 | 1 | 2 }[];
   /** Fase 6a: su lugar para dormir, en una frase ("Duerme en su jergón, junto al fuego, con Ovo"), y su casilla (o -1). */
   lugar?: { text: string; x: number; y: number; z: number } | null;
+  /** Fase 7, tramo 1 (src/core/sociedad): si habla por todos, lo suyo, su bando y sus agravios. */
+  sociedad?: PersonaSociedad;
   /** Fase 6g: la pieza que lleva (G1): la línea "Lleva…", su tarjeta de tres líneas y la barra de cuatro tramos. */
   lleva?: PiezaCard | null;
 }
@@ -827,6 +832,8 @@ export type FromSim =
   | { type: "hitos"; list: GoalView[] }
   | TraditionMsg
   | PantheonMsg
+  /** Fase 7, tramo 1 (Menú → Quién habla); view null sin el módulo. */
+  | { type: "sociedad"; view: SociedadView | null }
   | WorldMsg
   | { type: "site"; eval: SiteEval }
   /** Fase 7b: la lista de ciudades del pueblo y si se puede fundar (respuesta a "pueblo", "ciudad_exp" y "ciudad_ir"). */

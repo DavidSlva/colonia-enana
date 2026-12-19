@@ -1,0 +1,195 @@
+/**
+ * Fase 7, tramo 1, "Sociedad": los textos de lo suyo, la Voz, la ronda del agua y los bandos ("Fase 7, tramos: cómo
+ * entra la sociedad" en docs/diseno.md). Texto propio. El motor está en src/core/sociedad.
+ *
+ * Toda frase dice solo lo que la simulación hizo o calculó: cada causa del respaldo sale de un dato del estado y las
+ * pruebas la vuelven a sumar (sociedad.test.ts). `{n}` = nombre de pila; los nombres completos van como `N`.
+ */
+
+/** Tipos de cosa con dueño. El orden se guarda: agregar al final. */
+export const enum CosaTipo {
+  Bancal = 0,
+  Pozo = 1,
+  Nasa = 2,
+  /** Pieza con nombre de la elaboración (6g, contrato ObjetosConDueno). */
+  Objeto = 3,
+}
+
+export const COSA_NOMBRE = ["el bancal", "el pozo", "la nasa", "la pieza"] as const;
+
+/** Por qué una cosa es de alguien. El orden se guarda: agregar al final. */
+export const enum Causa {
+  Cuida = 0,
+  Cavo = 1,
+  Tendio = 2,
+  Hizo = 3,
+  Heredo = 4,
+  Pleito = 5,
+}
+
+export const first = (name: string | undefined): string => (name ?? "Alguien").split(" ")[0];
+
+export function causaTexto(c: Causa, fecha: string): string {
+  switch (c) {
+    case Causa.Cuida:
+      return `lo cuida desde ${fecha}`;
+    case Causa.Cavo:
+      return `lo cavó ${fecha}`;
+    case Causa.Tendio:
+      return `la tendió ${fecha}`;
+    case Causa.Hizo:
+      return `la hizo ${fecha}`;
+    case Causa.Heredo:
+      return `lo heredó ${fecha}`;
+    case Causa.Pleito:
+      return `lo ganó en un pleito ${fecha}`;
+  }
+}
+
+/** Por qué alguien pretende una herencia (en la carta y la crónica). */
+export const PRETENSION = {
+  pareja: "su pareja",
+  hijo: (mujer: boolean) => (mujer ? "su hija mayor" : "su hijo mayor"),
+  hermano: (mujer: boolean) => (mujer ? "su hermana" : "su hermano"),
+  otraUnion: (mujer: boolean) => (mujer ? "su hija de otra unión" : "su hijo de otra unión"),
+  trabaja: "lo trabajaba",
+} as const;
+
+// ------------------------------------------------------------------ la Voz
+
+export const VOZ = {
+  titulo: "Quién habla",
+  rol: "🗣 Habla por todos",
+  nadie: "Nadie habla por todos todavía: el corro aún no elige a quién escuchar.",
+  vacante: "Se disputa quién habla: la carta espera.",
+  desde: (fecha: string) => `Habla por todos desde ${fecha}.`,
+  barra: (n: string) => `${n} habla por todos: es a quien más escuchan.`,
+  cronicaPrimera: (N: string, porque: string) => `${N} empezó a hablar por todos: lo escuchan por ${porque}.`,
+  cronicaSucede: (N: string, muerto: string) => `Muerto ${muerto}, ahora habla ${N}.`,
+  cronicaVacante: (N: string) => `Nadie hablaba por todos; ahora habla ${N}.`,
+  cronicaDisputa: (muerto: string, A: string, B: string, gano: string) => `Muerto ${muerto}, ${A} y ${B} se disputaron la voz; ganó ${gano}.`,
+  cronicaDesafio: (A: string, B: string, gano: string) => `${B} le disputó la voz a ${A}; ganó ${gano}.`,
+  porque: { respeto: "el respeto que le tienen", trato: "su buen trato", años: "sus años", valores: "pensar como el clan" } as const,
+  cartaTitulo: "¿Quién habla ahora?",
+  cartaTexto: (muerto: string, A: string, ca: string, B: string, cb: string, costumbre: string) =>
+    `Murió ${muerto}. ${A} (${ca}) y ${B} (${cb}) quieren hablar por todos. Si no eliges, manda la costumbre: ${costumbre}.`,
+  cartaCausa: "Los dos tienen gente detrás; nadie pidió esta disputa.",
+  opcion: (n: string, causa: string) => `Que hable ${n} (${causa})`.slice(0, 40),
+  costumbreSangre: "la sangre",
+  costumbreMayor: "el mayor",
+  costumbreApoyo: "el que más apoyan",
+  causaSangre: (padre: string) => `es hijo de ${padre}`,
+  causaRespeto: "la respetan",
+  desafioBarra: (B: string, A: string) => `${B} le disputa la voz a ${A}: el respaldo de ${A} está por el suelo.`,
+} as const;
+
+/** Causas del respaldo de la Voz: [id, texto]. Los números los pone el motor. */
+export const RESPALDO = {
+  base: "Lo que pesa la palabra de quien habla",
+  aprecian: "Lo aprecian",
+  noQuieren: "No lo quieren",
+  sinPleito: "Llegó sin pleito",
+  conPleito: "Llegó en una disputa",
+  hambre: "Hay hambre",
+  sed: "Hay sed",
+  ronda: "Armó la ronda del agua",
+  rondaRota: "La ronda se rompe sin castigo",
+  castigo: "Hizo cumplir la ronda",
+  bando: (b: string) => `${b} le dan la espalda`,
+  piden: "Lo que piden espera tu sí",
+  nepotismo: "Favoreció a los suyos en un pleito",
+  comeAparte: "Come aparte",
+  falloJusto: "Falló un pleito con justicia",
+} as const;
+
+// ------------------------------------------------------------------ pedidos de la Voz
+
+export const PEDIDO = {
+  parteTitulo: "La parte de quien habla",
+  parteTexto: (n: string, raciones: number, porque: string) =>
+    `${n} pide ${raciones} raciones para su fuego: ${porque}. Sobra comida, pero los que trabajan lo verán comer aparte.`,
+  partePorque: { avaro: "lo suyo es suyo", ambicioso: "quiere que se note quién habla", riqueza: "ansía tener" } as const,
+  parteOpciones: ["Dársela", "No por ahora"],
+  castigoTitulo: "Que pague quien rompió",
+  castigoTexto: (n: string, quien: string, victima: string) =>
+    `${quien} no esperó su turno del agua y se lo quitó a ${victima}. ${n} pide que pague con un día sin turno.`,
+  castigoOpciones: ["Que pague", "Dejarlo"],
+  castigoCausa: (porque: string) => `Quien habla ${porque}.`,
+  castigoPorque: { ley: "respeta la ley", colera: "es de mecha corta" } as const,
+} as const;
+
+// ------------------------------------------------------------------ lo suyo y los pleitos
+
+export const HERENCIA = {
+  cronicaHereda: (A: string, cosa: string, N: string) => `${A} heredó ${cosa} de ${N}.`,
+  cronicaTodos: (cosa: string, N: string) => `Nadie heredó ${cosa} de ${N}: ahora es de todos.`,
+  cronicaPleito: (A: string, B: string, cosa: string, N: string, gano: string) => `${A} y ${B} pleitearon por ${cosa} de ${N}: se le dio a ${gano}.`,
+  cartaTitulo: (cosa: string) => `Pleito por ${cosa}`.slice(0, 32),
+  cartaTexto: (N: string, cosa: string, A: string, ca: string, B: string, cb: string, voz: string | null) =>
+    `Murió ${N} y ${cosa} queda sin dueño. ${A} lo pide (${ca}); ${B} también (${cb}). ` + (voz ? `Si no eliges, decide ${voz}.` : "Si no eliges, se lo queda el de sangre."),
+  cartaCausa: "Dos tienen causa sobre lo mismo: nadie lo armó.",
+  opcion: (n: string, causa: string) => `Para ${n} (${causa})`.slice(0, 40),
+  opcionVoz: (voz: string) => `Que decida ${voz}`.slice(0, 40),
+  todos: "de todos",
+} as const;
+
+export const ANIMO = {
+  perdioPleito: "Perdió un pleito",
+  sinTurno: "Le quitaron su turno del agua",
+  peleaAgua: "Se peleó por el agua",
+  castigado: "Lo castigaron por la ronda",
+  sinParte: "Le negaron su parte",
+  conParte: "Le dieron su parte",
+  sueloVoz: "Habla por todos y duerme en el suelo",
+  perdioVoz: "Perdió la voz",
+} as const;
+
+export const AGRAVIO = {
+  pleito: (cosa: string) => `perdió el pleito por ${cosa}`,
+  turno: "le quitó su turno del agua",
+  voz: "le ganó la voz",
+  castigo: "lo hizo castigar",
+  texto: (o: string, motivo: string) => `Le guarda rencor a ${o}: ${motivo}.`,
+} as const;
+
+// ------------------------------------------------------------------ la ronda del agua
+
+export const RONDA = {
+  barra: (quien: string) => `${quien} armó la ronda del agua: tres turnos, uno por día.`,
+  barraSinVoz: "Los mayores armaron la ronda del agua: tres turnos, uno por día.",
+  cronicaPrimera: (quien: string) => `El agua apretó y ${quien} armó la primera ronda del agua.`,
+  cronica: "El agua apretó y se armó la ronda del agua.",
+  rompe: (n: string, v: string) => `${n} no esperó su turno del agua y le quitó el suyo a ${v}.`,
+  pelea: (a: string, b: string) => `${a} y ${b} se pelearon en la orilla: el agua no alcanza y no hay turnos.`,
+  levanta: "Volvió el agua: se levantó la ronda.",
+  panelActiva: (dias: number, turno: string) => `💧 Hay ronda del agua desde hace ${dias} ${dias === 1 ? "día" : "días"}: hoy es el turno de ${turno}.`,
+  panelNo: "💧 El agua no aprieta: no hace falta ronda.",
+  panelAprieta: "💧 El agua aprieta y todavía no hay ronda: hay peleas en la orilla.",
+} as const;
+
+// ------------------------------------------------------------------ bandos
+
+/** Nombre del bando de un valor (índice de VALUES en people/data) según su signo. */
+export const BANDO_VALOR: readonly [string, string][] = [
+  ["Los del fuego viejo", "Los de la piedra nueva"], // tradición
+  ["Los de manos duras", "Los del descanso"], // trabajo
+  ["Los de la palabra dada", "Los sin cerco"], // ley
+  ["Los del mismo fuego", "Los de camino propio"], // familia
+  ["Los que preguntan", "Los que no leen huellas"], // saber
+  ["Los de la roca que oye", "Los que no rezan"], // fe
+  ["Los del puño cerrado", "Los de mano abierta"], // riqueza
+  ["Los del buen filo", "Los de lo justo"], // artesanía
+  ["Los de lo que crece", "Los de la roca pelada"], // naturaleza
+  ["Los del agua mansa", "Los del hacha alzada"], // paz
+];
+
+/** Por qué existe el bando de un valor: lo que comparten (VALUES[v].pos/neg en minúscula) y lo que tienen contra la Voz. */
+export const BANDO = {
+  deNombre: (n: string) => `Los de ${n}`,
+  porqueValor: (comparten: string, contra: "agravio" | "alreves") =>
+    `Todos: «${comparten}»; ${contra === "alreves" ? "quien habla piensa al revés" : "tienen algo contra quien habla"}`,
+  porqueSucesion: (n: string, voz: string) => `Querían que hablara ${n}, no ${voz}`,
+  cronicaNace: (b: string, nombres: string) => `Nacen ${b}: ${nombres}.`,
+  cronicaFin: (b: string) => `Se deshicieron ${b}.`,
+  miembro: (b: string) => `Es de ${b}`,
+} as const;

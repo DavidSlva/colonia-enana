@@ -2,6 +2,7 @@
  * Web Worker de la simulación: tick fijo (10 Hz a 1x), órdenes del jugador y fotos del nivel visible.
  * El hilo principal solo dibuja las fotos (Snapshot) y manda órdenes (ToSim).
  */
+import { sociedadOf } from "../core/sociedad";
 import { Sim, CARD_TIMEOUT, type SimEvent } from "../core/sim";
 import { Mark, Tile } from "../core/map";
 import { Activity } from "../core/agents";
@@ -652,6 +653,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (!sim) break;
       if (msg.what === "hitos") post({ type: "hitos", list: hitosView(sim) });
       else if (msg.what === "tradition") post({ type: "tradition", ...traditionView(sim) });
+      else if (msg.what === "sociedad") post({ type: "sociedad", view: sociedadOf(sim)?.view() ?? null });
       else if (msg.what === "pantheon") post({ type: "pantheon", ...pantheonView(sim) });
       else if (msg.what === "graves") post({ type: "graves", list: gravesOf(sim) });
       else if (msg.what === "world") {
@@ -1663,6 +1665,7 @@ function sendPerson(): void {
     type: "person", agent, card, priorities: priorities(agent), drafted: drafted(agent), task: taskOf(agent), dead, stories, belief,
     kin: kinAgents(card), origin: originOf(person), saberes: dead ? undefined : personSaberesOf(sim, person, saberFeed.data),
     lugar: dead ? null : lugarOf(agent),
+    sociedad: dead ? undefined : sociedadOf(sim)?.persona(person),
     lleva: dead ? null : (elaboracionOf(sim!)?.piezaVista(elaboracionOf(sim!)!.piezaDe(agent)) ?? null),
   });
 }

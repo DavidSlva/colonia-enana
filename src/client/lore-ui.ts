@@ -4,6 +4,7 @@
  * Solo arma HTML; los datos llegan del worker (protocol.ts) y main.ts decide qué hacer al tocar.
  * Decisión del 2026-12-18 en docs/decisiones.md ("Interfaz de la fase 3: vida, tradición y espíritus").
  */
+import { personaSociedadHtml } from "./sociedad-ui";
 import type { PersonCard, KinRef } from "../core/people/api";
 import type { PersonMsg, TraditionMsg, PantheonMsg, GrowthInfo } from "../core/protocol";
 import type { StoryView, SpiritView } from "../core/lore";
@@ -77,6 +78,7 @@ export function familyHtml(c: PersonCard, m: PersonMsg, signed: (v: number) => s
     row("Generación", l.generation === 0 ? "Fundadores (0)" : `${l.generation}.ª del clan`);
   }
   if (rows.length) h += `<ul class="family">${rows.join("")}</ul>`;
+  h += personaSociedadHtml(m.sociedad); // fase 7, tramo 1
   if (c.inherited?.length) h += `<p class="inherited"><b>Heredó:</b> ${c.inherited.map(esc).join(" · ")}</p>`;
   const others = c.relations.filter((r) => !r.kind.startsWith("Pareja"));
   h += `<h4>Relaciones</h4>`;

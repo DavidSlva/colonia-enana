@@ -70,6 +70,7 @@ import { installLengua, parseIdiomaBlob } from "../idioma";
 import { installCronica, parseCronicaBlob } from "../cronica";
 import { installCiudades, parseCiudadesBlob, CIUDADES_BLOB } from "../ciudades";
 import { CRONICA_BLOB } from "../cronica/api";
+import { installSociedad } from "../sociedad";
 import { IDIOMA_BLOB } from "../cronica/api";
 import {
   MARK_SCAN_SLICES,
@@ -323,6 +324,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // La crónica (fase 6, src/core/cronica): al final, cuando ya están todas las fuentes. Una partida vieja sin bloque
   // la siembra con la crónica del director, People, la tradición y las eras.
   installCronica(sim);
+  // Fase 7, tramo 1 (src/core/sociedad): lo suyo y la herencia, la Voz, la ronda del agua y los bandos. Después de la
+  // crónica (anota sus hechos) y de los eventos (encadena su gancho de ánimo). Bloque "sociedad".
+  installSociedad(sim);
   // Fase 7b (src/core/ciudades): el pueblo (las otras ciudades dormidas, la expedición). Después de la crónica: le dice
   // de qué ciudad son los hechos de esta partida.
   installCiudades(sim, st, registerSystems);

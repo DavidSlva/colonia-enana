@@ -195,6 +195,12 @@ button.active { background: var(--btn-on); color: var(--bg); font-weight: 700; }
 .goal { background: #2e271f; padding: 8px 10px; border-radius: 10px; }
 .lugar { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 44px; background: #2e271f; border: 1px solid #5a4a36; color: inherit; font: inherit; font-size: 14px; text-align: left; padding: 6px 10px; border-radius: 10px; margin-bottom: 8px; }
 button.lugar { cursor: pointer; }
+.soc-rol { background: #2e271f; border: 1px solid #5a4a36; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; font-size: 14px; }
+.soc-voz { font-size: 15px; margin: 4px 0 8px; }
+.soc-voz small, .soc-bando small { color: #c9b99a; font-size: 12px; }
+.soc-bando { border-left: 3px solid #8a6d3b; padding: 4px 8px; margin: 6px 0; font-size: 14px; }
+.soc-bando .link { min-height: 44px; }
+.soc-ronda { font-size: 14px; }
 .reasons li, .mems li, .rels li { display: flex; align-items: center; gap: 8px; background: #2e271f; padding: 8px 10px; border-radius: 10px; }
 .reasons li span, .mems li span { flex: 1; }
 .reasons b, .rels b { font-variant-numeric: tabular-nums; }

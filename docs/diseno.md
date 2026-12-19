@@ -342,6 +342,81 @@ Las instituciones no se “construyen” con un botón: surgen cuando los enanos
 - La ciencia es el sistema de descubrimientos de la sección anterior, sostenido por instituciones (escuelas, archivos, academias).
 - Cada cultura tiene un idioma generado (sonidos, raíces, reglas para nombres), arte, oficios preferidos y valores colectivos, que son el promedio vivo de los valores de sus enanos y por eso cambian con las generaciones.
 
+### Fase 7, tramos: cómo entra la sociedad
+
+Escrito el 19 de diciembre de 2026 al empezar la fase 7 (decisión "Fase 7, tramo 1: lo suyo, la Voz, la ronda del agua y los bandos" en `docs/decisiones.md`). La condición de la fase ("aparece un cisma o una disputa de sucesión sin que nadie la haya programado") se cumple por partes: el tramo 1 trae la disputa de sucesión y el pleito por una herencia; el tramo 2, el cisma. El código vive en `src/core/sociedad/` (bloque de guardado "sociedad"), se engancha a personas, obras, agua y huertos sin reescribirlos, y sus textos están en `src/content/sociedad.ts`.
+
+- **Tramo 1 (este): lo suyo, la Voz, la ronda del agua y los bandos.** Dueños deducidos de bancales, pozos y nasas, con herencia al morir y **pleito** cuando dos tienen causa. **La Voz** (quien habla por todos), que sale del respeto, el trato y los valores del clan; su **respaldo** con causas que se leen; sucesión con **disputa** posible y el desafío cuando el respaldo cae; dos pedidos de la Voz con causa. **La ronda del agua** cuando el agua aprieta: turnos, quien los rompe deja agravio y sin ronda hay peleas en la orilla. **Bandos** que nacen de valores y agravios compartidos. Panel "Quién habla" en el menú, renglones en la ficha (Familia) y hechos en la crónica. Contrato con la 6g para los objetos con dueño.
+- **Tramo 2: creencias y consejo.** Doctrinas como datos (de la tradición y los espíritus que ya existen), creyentes que se alejan de ella y el **cisma**; el lugar de ritos y el templo como deseo de los creyentes (obras, regla 8 de la construcción); la **Ronda de los mayores** de la 6e como consejo con su carta (las peleas y los pleitos van al consejo); cosas viejas que se extrañan como semilla de bando; el rango en el reparto de camas (obras); falsos herederos; el pedido de una cosa sin dueño.
+- **Tramo 3: leyes y clases.** Leyes del jugador que suben o bajan el respaldo ante cada bando (los colores del tinte, la maquila del molino, el monopolio del gremio), quién tiene metal o muele a mano como clase, deudas que se heredan (7c), formas de gobierno por era y las de cada ciudad (7b: gobernador y leyes que valen para todas).
+
+#### Las reglas del tramo 1
+
+1. **Lo suyo se deduce, no se asigna.** Un **bancal** es de quien lo cuida: 10 días de cuidado lo hacen suyo ("Lo cuida desde el día 4 de verano"). Un **pozo** es de quien lo cavó hasta el agua; una **nasa**, de quien la tendió. Otro que trabaje la misma cosa 10 días gana **causa** sobre ella ("La trabaja con Bruni"). La cama y el taller ya tienen dueño en las obras (reparto del alba, `TallerInfo.dueno`): la ficha los muestra, pero no se heredan (el alba los vuelve a repartir). Lo hecho a mano con nombre (6g) entra por el contrato `ObjetosConDueno` y se hereda igual.
+2. **Al morir, lo suyo se hereda, y a veces se pleitea.** Primero la pareja viva, después los hijos adultos (el mayor), después los hermanos. Hay **pleito** cuando dos tienen causa: el heredero de sangre y quien lo trabajaba, o la pareja y un hijo de otra unión. Sin herederos, la cosa queda **de todos**. El pleito es una carta que no pausa: "Para Ovo (su hijo)", "Para Durna (lo trabajaba)" o "Que decida la Voz" (la opción sola). La Voz decide por sus valores (familia o tradición: la sangre; trabajo: quien lo trabajaba; si no, a quien más aprecia) y, si falla a favor de su sangre, pierde respaldo. Quien pierde guarda un **agravio** contra quien ganó (opinión −12, ánimo −5 por 5 días). Todo queda en la crónica.
+3. **La Voz sale de la gente.** Desde el día 3, quien junte más **respeto** (lo que opinan de él los demás adultos), **Trato social**, años (si el clan respeta la tradición) y **valores parecidos a los del clan**. No es un cargo que se compra ni un botón: es el que escuchan. La Voz tiene **respaldo** (0 a 100 %) con sus causas en renglones (base 50; "Lo aprecian +12", "Hay hambre −10", "Armó la ronda del agua +8", "Los del fuego viejo le dan la espalda −6", "Favoreció a los suyos en un pleito −8"…).
+4. **Sucesión con disputa posible.** Muere la Voz: los dos con más peso son candidatos; si el clan respeta la tradición, el hijo mayor adulto de la Voz también ("es su sangre"). Si el segundo queda cerca del primero (85 %, o 60 % si es la sangre), hay **disputa de sucesión**: carta "¿Quién habla ahora?" con los dos y la opción sola que dicta la costumbre del clan (la sangre o el mayor si respeta la tradición; si no, el que más apoyan). Los que apoyaban al que perdió forman el bando "Los de {nombre}" y le guardan agravio al que ganó. **Desafío:** con el respaldo bajo 30 % cinco días seguidos y un rival con 80 % del peso, hay disputa por la Voz; gana quien tiene más apoyos (como mucho una por año).
+5. **La Voz pide, con causa.** Como mucho un pedido por estación. **La parte de la Voz** (si es avaro, ambicioso o ansía riquezas, y la comida sobra): "Dársela" baja el respaldo una estación ("Come aparte"); "No" le pesa a él. **Que pague quien rompió la ronda** (si alguien la rompió hace poco y la Voz respeta la ley o es colérica): "Que pague" castiga al que rompió y sube el respaldo; "Dejarlo" lo baja ("La ronda se rompe sin castigo"). **El rango en el reparto** (tramo 1 solo como pensamiento): si es ambicioso o vanidoso y duerme sin lugar propio mientras otros lo tienen, "Habla por todos y duerme en el suelo".
+6. **La ronda del agua.** El agua **aprieta** si alguien tiene sed o si una cuenca de la que beben está baja o seca. Dos días seguidos así, con 4 adultos o más, la colonia arma sola la **ronda**: tres turnos, uno por día. Cada día, quien no tiene turno puede romperlo (más si tiene sed, es impulsivo o desprecia las normas; menos si respeta la ley): le quita el turno a otro, que le guarda agravio. **Sin ronda** (pocos adultos o los primeros días) hay **peleas en la orilla** cada tanto. Cinco días sin apretar, la ronda se levanta. La ronda no cambia el agua (eso lo hace el agua viva): cambia quién se enoja con quién.
+7. **Bandos.** Cada 5 días: tres adultos o más que comparten un valor fuerte (±20) forman un bando **si tienen algo contra la Voz** (dos o más con agravio o mala opinión de ella, o la Voz piensa al revés). Además, "Los de {nombre}" tras una disputa de sucesión. Un bando en contra le resta respaldo. Nombres propios por valor ("Los del fuego viejo", "Los de manos duras", "Los de la palabra dada"…). Nace y se disuelve en la crónica.
+8. **Costo.** Un sistema por día (respeto O(personas × relaciones), lo suyo O(bancales + cosas), la ronda O(adultos)); el ánimo suma una búsqueda por persona. Sin azar salvo la ronda y las peleas (flujo "sociedad"). Estado en el bloque "sociedad" (FORMAT 1); una partida vieja sin bloque empieza sin Voz y la elige al día siguiente.
+
+#### Fichas de vista del tramo 1 (cimiento 19)
+
+Escritas antes del código. Límites de `LIMITES`: título 32, texto 230, opción 40, crónica 100, ánimo 40.
+
+**S1 · La Voz y su respaldo**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Menú → **🗣 Quién habla**: arriba, la Voz con su nombre tocable y una frase ("Habla por todos desde el día 3 de primavera del año 1"), la barra del **respaldo** en % y debajo sus causas, una por renglón con su número (verde o rojo). En la ficha, pestaña Familia, renglón **"🗣 Habla por todos"** en quien es la Voz. Sin Voz: "Nadie habla por todos todavía" y por qué |
+| Mecánica | Decide los pleitos que el jugador no decide, pide con causa, arma la ronda del agua; el respaldo bajo abre el desafío |
+| Reemplaza / si se pierde | Nada; al morir, sucesión (S2) |
+| Historia | Crónica: "{N} empezó a hablar por todos: lo escuchan por {causa}" (importancia 2) |
+| Momento | La primera Voz: una línea en la barra |
+| Era y fase | Piedra Viva; 7, tramo 1 |
+| Costo | Un entero (la Voz), el respaldo y sus causas temporales |
+
+**S2 · Disputa de sucesión y desafío**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Carta "¿Quién habla ahora?" con los dos candidatos y su causa ("Hilda: la respetan", "Ovo: es hijo de Doran"), sin pausa; el panel muestra "Se disputa quién habla" mientras está abierta. Después, el bando "Los de {nombre}" en el panel |
+| Mecánica | Opción del jugador o la costumbre; agravios de los perdedores; bando nuevo |
+| Historia | Crónica, importancia 3: "Muerto {N}, {A} y {B} se disputaron la voz; ganó {A}" |
+| Era y fase | Piedra Viva; 7, tramo 1 |
+
+**S3 · Lo suyo, la herencia y el pleito**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Ficha → Familia: **"Lo suyo"** con cada cosa y su causa ("El bancal junto al fuego: lo cuida desde el día 4"), su cama y su taller si los tiene. Panel: "Lo de cada uno" (cuántas cosas tienen dueño, cuántas son de todos). Carta **"Pleito por {cosa}"** con los dos y "Que decida la Voz" |
+| Mecánica | Heredar, pleitear, agraviarse; la Voz gana o pierde respaldo por cómo falla |
+| Reemplaza / si se pierde | Sin herederos, la cosa es "de todos" |
+| Historia | Crónica: "{A} heredó {cosa} de {N}" (1); "{A} y {B} pleitearon por {cosa} de {N}: se le dio a {A}" (2) |
+| Era y fase | Piedra Viva; 7, tramo 1 (objetos con nombre: con la 6g) |
+| Costo | Unas decenas de cosas por colonia, con dos contadores de uso cada una |
+
+**S4 · La ronda del agua**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Panel: "💧 Hay ronda del agua desde hace {d} días: turno de {nombres}" o "El agua no aprieta". Barra: "Se armó la ronda del agua" y "{n} no esperó su turno". Ánimo: "Le quitaron su turno del agua", "Se peleó por el agua con {o}" |
+| Mecánica | Turnos de tres; quien rompe deja agravio; sin ronda, peleas |
+| Historia | Crónica: la primera ronda (2), cada ruptura (1), "Volvió el agua: se levantó la ronda" (1) |
+| Era y fase | Piedra Viva; 7, tramo 1. *Después:* la compuerta (G6) la usa sola |
+
+**S5 · Los bandos**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Panel: cada bando con su nombre, cuántos son, sus nombres y **por qué existe** ("Respetan la tradición y la Voz no"). Ficha → Familia: "Es de Los del fuego viejo". Sus agravios: "Le guarda rencor a Ovo: perdió el pleito por el bancal" |
+| Mecánica | Restan respaldo; semilla de las facciones de los tramos 2 y 3 |
+| Historia | Crónica: "Nacen Los del fuego viejo: {a}, {b} y {c}" (2); "Se deshicieron Los de manos duras" (1) |
+| Era y fase | Piedra Viva; 7, tramo 1 |
+
+**Deuda de vista permitida del tramo 1:** nada en el mapa todavía (la Voz no lleva marca ni la ronda se ve en la orilla). Tramo 2: un adorno de la Voz (la piedra del habla junto al círculo de los mayores) y la fila en la orilla cuando hay ronda.
+
 ## Generación procedural: mundo, historia, culturas y eventos
 
 Todo el contenido sale de reglas y datos, en cinco capas que se generan en orden y quedan guardadas.
@@ -3655,7 +3730,7 @@ Leyenda: ✅ cerrada · ◐ en curso o hecha en parte · ○ por hacer. Las cond
    - ✅ **6e. Lo que se sabe se ve** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Descubrimientos que se ven"). Paga la deuda de los 27 descubrimientos de hoy (21 no se ven): campo `seVe` con su prueba, capa de objetos de casilla, herramientas en la mano y pose de cargar, escena de primera vez (una por día como mucho), Libro de inventos, el saber que revela (huellas, hongos venenosos, números del almacén, fecha de la helada), brasa dormida, narria con sendas, postes y grietas, vasijas que se rompen, velada y cortejo. Después de cerrar la 6; puede ir en paralelo con la 6a a la 6d, coordinando los objetos que comparten (horno y ahumadero con la 6a, acequia y arpón con la 6b). *Lista cuando:* ninguno de los 27 es solo un número (la prueba de `seVe` pasa y cada uno se ve en una captura del mapa o la interfaz), la escena de primera vez sale como mucho una vez por día y el costo cumple la meta en el teléfono.
    - ◐ **6f. Huertos vivos** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Huertos vivos: lo que se siembra vive, enferma y se cuida"; va con la revisión de la comida, ECON-01). Bancales con cultivos propios y ciclo de vida, condiciones con la ley del mínimo (manda la que falta), cama de hongos y fuerza de la tierra que se gastan, el granjero con rutinas solas y mano que cambia la cosecha, semilla guardada y la carta de comerla, pestes con señal antes del daño y causa que se lee, y diez remedios que se descubren viviéndolas. Después de la primera parte de la 6b y antes de la 7; puede ir en paralelo con la 6a, la 6c y la 6e; la saltona y los sucesos de peste van con el motor de la 6d. *Lista cuando:* con 20 semillas y la estrategia normal la comida por cabeza al final de cada otoño queda entre 10 y 60 días sin hambrunas, toda peste muestra su señal al menos 1 día antes del daño con un "¿Por qué?" que no miente, un granjero de nivel 3 alimenta a 4 o 5 personas, lo nuevo pasa la prueba de `seVe` y el costo cumple la meta en el teléfono. *Tramo 1 hecho (ECON-01 en la banda en 20 semillas); tramos 2 y 3 pendientes.*
    - **6g. Hecho a mano** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Elaboración: lo que se hace con las manos"). Formas como datos, materiales de objeto con propiedades, seis grados de calidad con su porqué y suerte acotada, desgaste en cuatro tramos con aviso y reparación, pilas por ciudad y piezas con nombre, reservas que se ven en estantes con ajuste de tres niveles, encargo de tres toques y cartas de los artesanos, costumbre y aprendices, firma y estilo de la cultura. Después de la 6e y del tramo 2 de la 6a; en paralelo con la 6b y la 6f; antes de la 7. Tramo 1: herramientas y recipientes (con la migración de `toolDur`). Tramo 2: ropa, muebles, oficios y piezas con nombre. *Lista cuando:* sin órdenes, desde el día 30 al menos 9 de cada 10 trabajadores llevan la herramienta de su oficio y la despensa tiene las vasijas que pide; toda pieza dice sus dos causas y la que restó sin mentir; un artesano de nivel 12 con taller completo hace fino o mejor la mitad de las veces; el jugador toca la elaboración como mucho una vez por día de juego de media; lo nuevo pasa la prueba de `seVe`; y el costo cumple la meta en el teléfono.
-7. **Sociedad.** Religión con doctrinas, liderazgo y sucesión, facciones, leyes, propiedad y comercio por caravanas. *Lista cuando:* aparece un cisma o una disputa de sucesión sin que nadie la haya programado como evento fijo.
+7. **Sociedad.** Religión con doctrinas, liderazgo y sucesión, facciones, leyes, propiedad y comercio por caravanas. *Lista cuando:* aparece un cisma o una disputa de sucesión sin que nadie la haya programado como evento fijo. Tramos en "Fase 7, tramos: cómo entra la sociedad": tramo 1, lo suyo, la Voz, la ronda del agua y los bandos (disputa de sucesión y pleito de herencia); tramo 2, creencias, cisma y consejo; tramo 3, leyes y clases.
    - **7b. Varias ciudades** (agregada el 18 de diciembre de 2026, ver "Varias ciudades y mapas grandes"). Expedición y aldea hija (hasta 2 en el Asentamiento), ciudad dormida con tasas aprendidas y despertar con obras de sueño, envíos y mudanzas, caravanas con riesgo, apego con tramos y peticiones, gobernador, encargo y tributo, lengua que deriva. *Lista cuando:* un año dormida y uno despierta quedan a menos de 15 % en población y comida, despertar cuesta menos de 300 ms en el teléfono, y una ciudad hija pide algo sin que nadie lo haya programado.
    - **7c. Tratos (comercio)** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Comercio: lo que se da, se cambia y se vende"). Tramo 0 (hecho el 18 de diciembre de 2026): carta de trato con "¿Por qué este precio?", voz del trato, reserva mínima y lista Nunca, cuenta de favores, hartazgo y la piedra del trato con forasteros que acampan a la vista. Tramo 1 (con los objetos de la elaboración): valor por material, calidad, trabajo y autor, gusto de cada cultura, escasez por región, tabúes, agravios, depósito mudo y el objeto ajeno en la mano. Tramo 2 (con la 7b): caravanas propias, rutas en el mapa del mundo, la junta, la vara partida, comercio entre ciudades y entre clanes. *Lista cuando:* un trato se hace en 3 toques o menos, ningún "¿Por qué?" miente, el comercio no saca la comida de la banda de ECON-01 en 20 semillas × 30 años, vender lo mismo cansa (la quinta venta paga la mitad o menos) y el costo cumple la meta en el teléfono.
 8. ○ **Historia previa y mundo exterior.** Simulación de siglos antes de empezar, ruinas y artefactos, figuras históricas, ejércitos y rumores que llegan con retraso; el director (que existe desde la fase 3) suma lo que el mundo exterior hace posible y los niveles de dificultad. *Lista cuando:* cada mundo nuevo trae un pasado distinto que se descubre jugando (medida en la tabla de arriba).

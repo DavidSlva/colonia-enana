@@ -2,6 +2,7 @@
  * Hilo principal: dibuja las fotos que manda la simulación (Web Worker) y le envía las órdenes.
  * Nada de la simulación corre aquí.
  */
+import { renderSociedad } from "./client/sociedad-ui";
 import { renderPueblo } from "./client/pueblo-ui";
 import type { PuebloView } from "./core/ciudades";
 import { Mark, Tile } from "./core/map";
@@ -234,6 +235,8 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (infoKind === "hitos") renderHitos(infoBody, m.list);
   } else if (m.type === "tradition") {
     if (infoKind === "tradition") keepScroll(() => renderTradition(infoBody, m));
+  } else if (m.type === "sociedad") {
+    if (infoKind === "sociedad") keepScroll(() => renderSociedad(infoBody, m.view));
   } else if (m.type === "pantheon") {
     if (infoKind === "pantheon") keepScroll(() => renderPantheon(infoBody, m));
   } else if (m.type === "person") {
@@ -2175,9 +2178,9 @@ function onSnapshotHints(m: Snapshot): void {
 // --- Menú: crónica (EXP-18), camino de la era (EXP-19) y guía de pistas (EXP-06) ---
 const dlgInfo = $<HTMLDialogElement>("dlg-info");
 const infoBody = $("info-body");
-type InfoKind = "hitos" | "guide" | "tradition" | "pantheon" | "grave";
+type InfoKind = "hitos" | "guide" | "tradition" | "pantheon" | "grave" | "sociedad";
 let infoKind: InfoKind | null = null;
-const INFO_TITLE: Record<InfoKind, string> = { hitos: "Hitos", guide: "Guía", tradition: "Tradición", pantheon: "Espíritus", grave: "Lápida" };
+const INFO_TITLE: Record<InfoKind, string> = { hitos: "Hitos", guide: "Guía", tradition: "Tradición", pantheon: "Espíritus", grave: "Lápida", sociedad: "Quién habla" };
 dlgInfo.addEventListener("close", () => (infoKind = null));
 /** Redibuja sin perder el desplazamiento ni los relatos abiertos (Tradición y Espíritus se refrescan solos). */
 function keepScroll(draw: () => void): void {
@@ -2189,7 +2192,7 @@ function keepScroll(draw: () => void): void {
 }
 // Tradición y Espíritus abiertos se piden de nuevo cada 3 s (cambian despacio; no viajan en la foto).
 setInterval(() => {
-  if (dlgInfo.open && (infoKind === "tradition" || infoKind === "pantheon")) send({ type: "query", what: infoKind });
+  if (dlgInfo.open && (infoKind === "tradition" || infoKind === "pantheon" || infoKind === "sociedad")) send({ type: "query", what: infoKind });
 }, 3000);
 /** Difunto de la lápida abierta (las respuestas de otra lápida no la pisan). */
 let gravePerson = -1;
@@ -2248,6 +2251,18 @@ $("m-hitos").addEventListener("click", () => openInfo("hitos"));
 $("m-guide").addEventListener("click", () => openInfo("guide"));
 $("m-tradition").addEventListener("click", () => openInfo("tradition"));
 $("m-pantheon").addEventListener("click", () => openInfo("pantheon"));
+$("m-sociedad").addEventListener("click", () => openInfo("sociedad"));
+// Fase 7: en "Quién habla", un nombre abre la ficha de esa persona.
+infoBody.addEventListener("click", (e) => {
+  if (infoKind !== "sociedad") return;
+  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-agent]");
+  if (!t) return;
+  const agent = Number(t.dataset.agent);
+  dlgInfo.close();
+  setTool("select");
+  select(agent);
+  centerOn(agent);
+});
 
 
 // --- Fase 3: animales, hogueras y almacén (F3-CAZA-01/02, F3-FUEGO-01/02/03) ---
