@@ -1508,3 +1508,8 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 - Las partes lentas de la fidelidad (semillas 2026, 7, 42) fallan ya en main antes del tramo 2: gente 20 / 12,5 / 0 %, comida 20 / 23 / 16 % (umbral 15 %). Repetir el año 2 tal cual también falla por 17-24 % en 5 de 8 semillas: la colonia despierta cambia mucho de un año al siguiente desde la 6g. Detalle en `decisiones.md` ("Fase 7b, tramo 2", "Fidelidad").
 - **CA:** decidir y registrar cómo se mide (contra la persistencia: lo dormido no peor que repetir el año; o la media de varias semillas) y que las partes lentas pasen.
 
+### SOC-01 · Deuda de vista de la sociedad (tramo 1) · P1 · S (7, tramo 2)
+- ✅ **Hecho (2026-12-19, fase 7 tramo 2, commit 6a9e958).** Piedra del habla junto al círculo, anillo del rito, bandera de lo disputado y muescas de la ronda en el pozo, con su tarjeta al tocarlas (`src/client/sociedad-draw.ts`, `tile()` de `sociedad/index.ts`).
+
+### SOC-02 · Sociedad, tramo 3: leyes, clases y gobierno · P1 · L (7)
+- **CA:** leyes con su porqué, clases y gobierno por era y por ciudad (con la 7b), según "Fase 7, tramos" en `docs/diseno.md`.
