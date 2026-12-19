@@ -17,7 +17,7 @@ import { dateOf } from "../core/calendar";
 import { TICKS_PER_DAY } from "../core/calendar";
 import {
   type Snapshot, AGENT_STRIDE, A_X, A_Y, A_ACT, A_HUNGER, A_ID, A_PERSON, A_MOOD, A_FLAGS, A_GEAR, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER,
-  FLAG_VENDA, FLAG_ABRIGO, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_R_SHIFT,
+  FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_R_SHIFT,
   FAUNA_STRIDE, F_ID, F_SPECIES, F_X, F_Y, F_FLAGS, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK,
 } from "../core/protocol";
 import { type Camera } from "./camera";
@@ -139,6 +139,9 @@ const TALL_LASCAS: readonly (readonly [number, number])[] = [
 
 const GLOW_STOPS: [number, string][] = [[0, "rgba(255,170,70,1)"], [0.45, "rgba(255,140,50,.55)"], [0.85, "rgba(255,120,40,.12)"], [1, "rgba(255,120,40,0)"]];
 const EMBER_STOPS: [number, string][] = [[0, "rgba(230,60,30,1)"], [0.5, "rgba(190,40,20,.5)"], [1, "rgba(150,30,20,0)"]];
+
+/** Fase 6g, tramo 3: lo que se dibuja encima de un enano (odre, chispa); lo pone client/hecho-aparte.ts al cargar. */
+export const ENCIMA: { f?: (ctx: CanvasRenderingContext2D, px: number, py: number, ts: number, odre: number, chispa: number, time: number, child: boolean) => void } = {};
 
 export class Renderer {
   readonly ctx: CanvasRenderingContext2D;
@@ -1662,7 +1665,7 @@ export class Renderer {
       const sheet = this.dwarves.get(ag[k + A_PERSON], child ? 0 : flags & FLAG_ELDER ? 2 : 1);
       // Fase 6e: lo que lleva en la mano (src/client/hand.ts); reclutado manda el escudo.
       const hand = ag[k + A_GEAR];
-      const r = hand && !drafted ? sheet.handRect(hand, act, frame) : sheet.rect(act, frame, drafted, (flags & FLAG_BED) !== 0);
+      const r = hand && !drafted ? sheet.handRect(hand & 0x7fff, act, frame) : sheet.rect(act, frame, drafted, (flags & FLAG_BED) !== 0);
       if (this.facing.get(id)?.left && !dead && act !== Activity.Sleeping) {
         ctx.setTransform(-dpr, 0, 0, dpr, (px + ts) * dpr, py * dpr);
         ctx.drawImage(sheet.canvas, r.x, r.y, r.w, r.h, 0, 0, ts, ts);
@@ -1689,6 +1692,8 @@ export class Renderer {
         ctx.fillStyle = "#c9a878";
         ctx.fillRect(px + 3 * u, py + (child ? 7 : 5) * u, 6 * u, Math.max(1, u * 0.5));
       }
+      // Fase 6g, tramo 3: el odre al cinto y la chispa de la mano encendida (client/hecho-aparte.ts, cargado aparte).
+      if (ENCIMA.f && (flags & FLAG_ODRE || hand & 0x8000) && act !== Activity.Sleeping) ENCIMA.f(ctx, px, py, ts, flags & FLAG_ODRE ? 1 : 0, hand & 0x8000 ? 1 : 0, ov.time, child);
       // Un solo ícono, por prioridad: crisis > reclutado > hambre > ánimo bajo > durmiendo.
       const mood = ag[k + A_MOOD];
       let icon: IconName | null = null;

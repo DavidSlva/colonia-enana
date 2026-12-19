@@ -9,6 +9,8 @@ import type { ElabCard, PiezaCard } from "../core/protocol";
 export const RESERVA_TXT = ["poco", "lo justo", "de sobra"] as const;
 export const ENCARGO_LLENO = "Ya hay tres encargos: espera a que terminen uno.";
 import { esc } from "./colony-ui";
+// Tramo 3: el odre al cinto, la chispa de la mano encendida y el pozal se dibujan desde aquí (cargado aparte).
+import "./hecho-aparte";
 
 /** Colores de los cuatro tramos (nuevo, usado, gastado, por romperse). */
 const TRAMO_COLOR = ["#7fd36b", "#b8d36b", "#e8b04a", "#e0533d"] as const;
@@ -42,9 +44,10 @@ export function piezaHtml(p: PiezaCard): string {
 }
 
 /** Tramo 2: el cinto (odre), lo puesto (abrigo) y el título del oficio, para la ficha. */
-export function manos2Html(m: { cinto?: string; ropa?: string; titulo?: string } | undefined): string {
+export function manos2Html(m: { cinto?: string; ropa?: string; titulo?: string; mano?: string } | undefined): string {
   if (!m) return "";
   let h = "";
+  if (m.mano) h += `<p class="card-text">${esc(m.mano)}</p>`;
   if (m.titulo) h += `<p class="card-text">🏅 ${esc(m.titulo)}</p>`;
   if (m.ropa) h += `<p class="hint">🧥 ${esc(m.ropa)}</p>`;
   if (m.cinto) h += `<p class="hint">💧 ${esc(m.cinto)}</p>`;

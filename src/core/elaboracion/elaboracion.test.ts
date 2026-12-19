@@ -20,7 +20,7 @@ import { saveSim, loadSim } from "../save";
 import { stateHash } from "../hash";
 import { elaboracionOf, formaDeTrabajo, ELAB_BLOB } from ".";
 import { causas, causaTexto, gradoDe6, porque, sumaPuntos, suerte } from "./calidad";
-import { Forma, Grado, MAT_PIEDRA, NUM_PTS, PTS_ANIMO, PTS_HERR, PTS_LUGAR, PTS_MAT, PTS_NIVEL, PTS_SUERTE } from "../../content/formas";
+import { Forma, Grado, MAT_PIEDRA, NUM_PTS, PTS_MANO, PTS_ANIMO, PTS_HERR, PTS_LUGAR, PTS_MAT, PTS_NIVEL, PTS_SUERTE } from "../../content/formas";
 import { checkSaveResume } from "../testing/guardado";
 
 /** Una partida en un lugar del mundo, con la estrategia de las pruebas largas (sin tocar la elaboración). */
@@ -102,10 +102,11 @@ describe("la calidad (S1)", () => {
     const e = elaboracionOf(sim)!;
     let hechas = 0;
     for (let k = 0; k < e.n; k++) {
-      if (e.flags[k] & 128 || e.autor[k] < 0) continue;
+      if (e.flags[k] & 128 || e.autor[k] < 0 || e.expuesta(k)) continue; // la obra del arrebato no sale de la cuenta
       const pts = Array.from(e.puntosDe(k));
       expect(pts.length).toBe(NUM_PTS);
-      expect(gradoDe6(pts)).toBe(e.grado[k]);
+      // Tramo 3: la de maestro hecha con la mano encendida es obra (su cuenta da de maestro, y la mano se dice).
+      expect(gradoDe6(pts)).toBe(e.grado[k] === Grado.Obra && pts[PTS_MANO] > 0 ? Grado.Maestro : e.grado[k]);
       expect(sumaPuntos(pts)).toBe(pts.reduce((x, y) => x + y, 0));
       const v = e.piezaVista(k)!;
       expect(v.l1.length).toBeGreaterThan(5);

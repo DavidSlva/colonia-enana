@@ -85,7 +85,8 @@ export function gearOf(sim: Sim, a: number): number {
   if (h === Hand.None || !lastGear) return h;
   const g = lastGear;
   lastGear = null;
-  return gearKey(h, g.tinte, g.brillo, g.tramo, g.atada);
+  // Tramo 3: la mano encendida va en el bit de arriba (GEAR_CHISPA de protocol.ts); la hoja no la usa.
+  return gearKey(h, g.tinte, g.brillo, g.tramo, g.atada) | (g.encendida ? 0x8000 : 0);
 }
 let lastGear: ReturnType<NonNullable<ReturnType<typeof elaboracionOf>>["gear"]> = null;
 

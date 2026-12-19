@@ -510,6 +510,10 @@ export const FLAG_BED = 0x100;
 export const FLAG_HAND_HI = 0x1000, FLAG_VENDA = 0x2000;
 /** Fase 6g, tramo 2: lleva abrigo de piel (capa parda sobre los hombros). */
 export const FLAG_ABRIGO = 0x4000;
+/** Fase 6g, tramo 3: lleva el odre al cinto (2 px pardos en la cintura; client/hecho-aparte.ts). */
+export const FLAG_ODRE = 0x8000;
+/** Fase 6g, tramo 3: bit de A_GEAR (fuera de `gearKey`, que usa 15) con la mano encendida: chispa dorada en la mano. */
+export const GEAR_CHISPA = 0x8000;
 export const handFlags = (h: number): number => ((h & FLAG_HAND_MASK) << FLAG_HAND_SHIFT) | (h & 16 ? FLAG_HAND_HI : 0);
 export const handOfFlags = (f: number): number => ((f >> FLAG_HAND_SHIFT) & FLAG_HAND_MASK) | (f & FLAG_HAND_HI ? 16 : 0);
 /** Bits del tercer valor de `Snapshot.hearths` (fase 6e): encendida, dormida ahora (brasa) y con luz toda la noche. */
@@ -783,7 +787,7 @@ export interface PersonMsg {
   /** Fase 6g: la pieza que lleva (G1): la línea "Lleva…", su tarjeta de tres líneas y la barra de cuatro tramos. */
   lleva?: PiezaCard | null;
   /** Fase 6g, tramo 2: lo que lleva en el cinto (odre) y puesto (abrigo), y el título de su oficio. */
-  manos2?: { cinto?: string; ropa?: string; titulo?: string };
+  manos2?: { cinto?: string; ropa?: string; titulo?: string; mano?: string };
 }
 
 /** Fase 6g: la tarjeta de una pieza (src/core/elaboracion `piezaVista`). */

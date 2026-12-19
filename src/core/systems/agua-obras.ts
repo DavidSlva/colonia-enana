@@ -247,7 +247,7 @@ export interface AguaTileInfo {
 
 export class AguaObras {
   /** Fase 6g (G7): el pozal de cada pozo (elaboración). Sin pozal que sirva, el pozo no da de beber. */
-  pozalHook: { sirve(pos: number): boolean; texto(pos: number): string } | null = null;
+  pozalHook: { sirve(pos: number): boolean; texto(pos: number): string; nivel?(pos: number): number } | null = null;
   /** Fase 6g (G9): el desgaste de la nasa (elaboración): remendar con un rollo de cuerda, de qué se teje, su tramo. */
   nasaHook: { remendar(): boolean; sabe(): boolean; mimbre(): boolean; texto(tramo: number, mimbre: boolean): string } | null = null;
   nasas: Nasa[] = [];
@@ -1363,7 +1363,8 @@ export class AguaObras {
     for (const p of aq.posts) add(AguaObj.Puesto, p, 0);
     for (const n of this.nasas) add(AguaObj.Nasa, n.pos, !n.built ? 0 : n.fish > 0 ? 2 : 1);
     const sabe = !this.sim.saber || this.sim.saber.has("acequia");
-    for (const p of this.pozos) add(AguaObj.Pozo, p.pos, p.done < p.depth ? 0 : this.pozoBasin(p) >= 0 ? 1 : 2);
+    // Fase 6g, tramo 3: el pozal (1 colgado, 2 sin pozal) en los bits de arriba del estado.
+    for (const p of this.pozos) add(AguaObj.Pozo, p.pos, (p.done < p.depth ? 0 : this.pozoBasin(p) >= 0 ? 1 : 2) | ((this.pozalHook?.nivel?.(p.pos) ?? 0) << 4));
     this.refreshWet();
     for (const c of this.acequias)
       for (let k = 0; k < c.tiles.length; k++) {

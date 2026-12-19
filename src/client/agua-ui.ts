@@ -13,6 +13,8 @@ import type { AguaTileInfo } from "../core/systems/agua-obras";
 const PUESTO = 1, NASA = 2, POZO = 3, ACEQUIA = 4, GOTA = 5, VEGA = 6, LIMO = 7, GRIETA = 8;
 /** Fase 6b-3: chimenea (9) a sumidero (14) se dibujan y explican en agua-aparte.ts, que se carga aparte (el bundle de la pantalla tiene tope). */
 const CHIMENEA = 9, SUMIDERO = 14;
+/** Fase 6g, tramo 3: el pozal sobre el brocal; lo pone client/hecho-aparte.ts al cargar. */
+export const POZAL: { f?: (ctx: CanvasRenderingContext2D, cx: number, cy: number, ts: number, pz: number, time: number) => void } = {};
 let aireMod: typeof import("./agua-aparte") | null = null;
 void import("./agua-aparte").then((mod) => (aireMod = mod));
 export const aireHint = (t: "chimney" | "cistern"): string => aireMod?.AIRE_HINT[t] ?? "";
@@ -29,7 +31,8 @@ export function aguaTileHtml(a: AguaTileInfo): string {
 export function drawAguaObj(ctx: CanvasRenderingContext2D, o: Int16Array, ts: number, ox: number, oy: number, tx0: number, ty0: number, tx1: number, ty1: number, time: number): void {
   const lw = Math.max(1, ts / 14);
   for (let k = 0; k + 3 < o.length; k += 4) {
-    const tipo = o[k], x = o[k + 1], y = o[k + 2], e = o[k + 3];
+    const tipo = o[k], x = o[k + 1], y = o[k + 2];
+    let e = o[k + 3];
     if (x < tx0 || x >= tx1 || y < ty0 || y >= ty1) continue;
     const px = ox + x * ts, py = oy + y * ts, cx = px + ts / 2, cy = py + ts / 2;
     ctx.save();
@@ -79,6 +82,10 @@ export function drawAguaObj(ctx: CanvasRenderingContext2D, o: Int16Array, ts: nu
         break;
       }
       case POZO: {
+        // Fase 6g, tramo 3: el pozal (1 colgado, 2 sin pozal) va en los bits de arriba; lo dibuja hecho-aparte.ts.
+        const pz = e >> 4;
+        e &= 15;
+        if (pz && e === 1) POZAL.f?.(ctx, cx, cy, ts, pz, time);
         // Brocal de piedra con el agua oscura adentro (en obra: el hueco y piedras sueltas; seco: barro).
         ctx.globalAlpha = e === 0 ? 0.6 : 1;
         ctx.fillStyle = "#8d8a84";
