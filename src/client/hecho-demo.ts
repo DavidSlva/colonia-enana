@@ -112,6 +112,10 @@ export function demoHecho(sim: Sim): [number, number, number] | null {
   el.lascas = 5;
   const banco = vi.ponerCerca(OBJ_BANCO, 2, 4, true);
   if (banco) vi.ponerN(banco, Grado.Fino);
+  // Tramo 3: la mano encendida (la chispa sobre la cabeza) en dos mineros, y el segundo con su aprendiz.
+  el.encender(ag.nameId[vivos[0]]);
+  if (vivos.length > 2) el.encender(ag.nameId[vivos[2]]);
+  if (vivos.length > 3) el.maestroDe.set(ag.nameId[vivos[3]], ag.nameId[vivos[2]]);
   el.version++;
   el.sincronizarObjetos();
   return [hx, hy + 2, z];

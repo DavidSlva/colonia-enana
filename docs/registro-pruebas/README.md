@@ -2,7 +2,11 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
+<<<<<<< HEAD
 ## Fallan ahora (8)
+=======
+## Fallan ahora (5)
+>>>>>>> origin/main
 
 - ⚡ guardado y costo > la hora del humo y el día del aire con 500 N0 y 10 000 N1 (128×128×10, 40 cuartos con hoguera) · `core/aire.test.ts` · desde 2026-12-19
 - ⚡ huertos vivos: costo (meta de la fase 6f) > 500 N0 + 10 000 N1 en 128×128×10 con 1 200 casillas de bancal secas: < 0,02 ms por tick de media, ninguna pasada > 8 ms · `core/huertos.test.ts` · desde 2026-12-19
@@ -12,12 +16,20 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
+- 🐢 ciudad dormida: fidelidad (lento) > semilla 13: un año dormida se parece a jugarlo (gente, y comida contra la persistencia) · `core/ciudades/partes/ciudades.semilla-13.slow.test.ts` · desde 2026-12-19
+- 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida se parece a jugarlo (gente, y comida contra la persistencia) · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 
 ## Corridas
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+<<<<<<< HEAD
 | [12-19 11:30](corridas/2026-12-19_113010_rapidas.md) | ⚡ rápidas | c8e6a32* | 890 / **5** | 5 min 54 s | 3 fallas nuevas, +39 % |
+=======
+| [12-19 11:34](corridas/2026-12-19_113427_rapidas-parcial.md) | ⚡ rápidas (parcial) | 30aacdd | 10 / 0 | 11.0 s | 1 arregladas |
+| [12-19 11:34](corridas/2026-12-19_113410_rapidas.md) | ⚡ rápidas | 30aacdd | 907 / **1** | 4 min 24 s | 1 arregladas, −20 % |
+| [12-19 11:25](corridas/2026-12-19_112558_rapidas.md) | ⚡ rápidas | ea7c4aa | 893 / **2** | 5 min 31 s | 1 fallas nuevas, 1 arregladas, +30 % |
+>>>>>>> origin/main
 | [12-19 11:09](corridas/2026-12-19_110906_rapidas-parcial.md) | ⚡ rápidas (parcial) | a090e99 | 28 / 0 | 14.1 s | 2 arregladas |
 | [12-19 11:07](corridas/2026-12-19_110723_rapidas.md) | ⚡ rápidas | a090e99 | 893 / **2** | 4 min 14 s | 1 fallas nuevas, −20 % |
 | [12-19 10:57](corridas/2026-12-19_105712_rapidas-parcial.md) | ⚡ rápidas (parcial) | 2248386 | 1 / 0 | 6.8 s | 1 arregladas |
@@ -38,7 +50,6 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-19 04:23](corridas/2026-12-19_042316_rapidas.md) | ⚡ rápidas | bf7d7d9* | 793 / **4** | 9 min 12 s | 4 fallas nuevas, +386 % |
 | [12-19 04:16](corridas/2026-12-19_041621_rapidas-parcial.md) | ⚡ rápidas (parcial) | 2828c9d | 64 / **3** | 1 min 40 s | — |
 | [12-19 04:13](corridas/2026-12-19_041357_rapidas.md) | ⚡ rápidas | 2828c9d | 791 / **3** | 8 min 4 s | 1 fallas nuevas, 2 arregladas, +101 % |
-| [12-19 04:13](corridas/2026-12-19_041314_rapidas-parcial.md) | ⚡ rápidas (parcial) | bf7d7d9* | 37 / 0 | 12.6 s | — |
 | [12-19 04:00](corridas/2026-12-19_040033_rapidas.md) | ⚡ rápidas | bf7d7d9* | 790 / **4** | 4 min 1 s | 4 fallas nuevas, +112 % |
 | [12-19 03:41](corridas/2026-12-19_034103_rapidas.md) | ⚡ rápidas | f720516* | 785 / 0 | 1 min 53 s | −12 % |
 | [12-19 03:37](corridas/2026-12-19_033715_rapidas.md) | ⚡ rápidas | 95a16d8* | 775 / 0 | 1 min 54 s | −12 % |

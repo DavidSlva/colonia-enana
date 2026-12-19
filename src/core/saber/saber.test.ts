@@ -64,8 +64,8 @@ describe("saber: contenido", () => {
     }
     const asent = DESCUBRIMIENTOS.filter((d) => d.era === "asentamiento");
     expect(asent.length).toBeGreaterThanOrEqual(12);
-    // Fase 7b, tramo 2: 21 con "Marcha larga"; la 6g tramo 2 suma cinco (E1–E4, E9) y la 7c los suyos (diseño, "Comercio": C1 a C4).
-    expect(asent.length).toBeLessThanOrEqual(26);
+    // Fase 7b, tramo 2: 21 con "Marcha larga"; la 6g tramo 2 suma cinco (E1–E4, E9) y la 7c los suyos (diseño, "Comercio": C1 a C4). La 6g tramo 3 suma E10 y E17.
+    expect(asent.length).toBeLessThanOrEqual(28);
     expect(new Set(asent.map((d) => d.domain)).size).toBeGreaterThanOrEqual(6);
     expect(asent.filter((d) => d.key).length).toBeGreaterThanOrEqual(6);
     expect(asent.some((d) => d.requires.some((g) => g.length > 1))).toBe(true); // rutas alternativas

@@ -40,6 +40,7 @@ import { aguaOf } from "../systems/agua";
 import { climateOf } from "../systems/clima";
 import { sociedadOf } from "../sociedad";
 import { lenguaOf } from "../idioma";
+import { eventsOf } from "../events";
 import { hashString } from "../rng";
 import {
   JOB_CARVE, JOB_COCER, JOB_COSECHAR, JOB_ESCARDAR, JOB_FISH, JOB_FORAGE, JOB_HUNT, JOB_SEMBRAR, JOB_POZO, JOB_ACEQUIA,
@@ -49,14 +50,17 @@ import { TOOL_DURABILITY, TOOL_SPEED_PCT, TOOL_STONE } from "../systems/tuning";
 import {
   ELAB, FORMAS, Forma, GRADOS, Grado, HERR_PUNTOS, MATERIALES, MAT_ARCILLA, MAT_BARRO, MAT_CHAMOTA, MAT_FIBRA, MAT_HUESO,
   MAT_PIEDRA, MAT_PIEL, MAT_MIMBRE, NUM_FORMAS, NUM_PTS, NUM_FAM, PTS_ANIMO, PTS_COSTUMBRE, PTS_HERR, PTS_LUGAR, PTS_MAT,
-  PTS_NIVEL, PTS_SUERTE, SIN_HERR, Tinte, TITULOS, COSTUMBRE_TITULO, MOTIVOS, MANO_HASTA,
+  PTS_NIVEL, PTS_SUERTE, SIN_HERR, Tinte, TITULOS, COSTUMBRE_TITULO, MOTIVOS, MANO_HASTA, PTS_MANO, MANO_PTS, MANO_PIEZAS,
   gradoDe, nombrePieza, tramoDe,
 } from "../../content/formas";
 import { gradoDe6, porque, puntosAnimo, puntosCostumbre, suerte, type CausaCtx } from "./calidad";
 
 export const ELAB_BLOB = "elaboracion";
-/** 2 desde el tramo 2 (siete puntos, al cinto y en el cuerpo, costumbre, piezas con nombre, cuerda, encargos); el 1 carga. */
-export const ELAB_FORMAT = 2;
+/**
+ * 3 desde el tramo 3 (ocho puntos: la mano encendida; las obras a la vista; mano y días de ánimo); 2 desde el tramo 2
+ * (siete puntos, al cinto y en el cuerpo, costumbre, piezas con nombre, cuerda, encargos). El 1 y el 2 cargan.
+ */
+export const ELAB_FORMAT = 3;
 /** Cada cuánto corre la pasada (reserva, trabajos de tallar y cocer, avisos). */
 export const ELAB_PERIOD = 100;
 /** Una piedra escogida es rara en este lugar si la colonia cavó menos de esto (G13). */
@@ -82,11 +86,22 @@ const FALTA_DIAS = 3, VACIA_DIAS = 10;
 export const PIEDRA_PISO = 6;
 
 const FL_PULIDA = 1, FL_ATAR = 2, FL_AVISADA = 4, FL_EXPEDICION = 8, FL_AJENA = 16, FL_RESINA = 32, FL_FIRMA = 64, FL_LIBRE = 128;
-const H_FINA = 1, H_MAESTRO = 2, H_ODRE = 4, H_ABRIGO = 8, H_CANASTO = 16, H_VASIJA = 32;
+const H_FINA = 1, H_MAESTRO = 2, H_ODRE = 4, H_ABRIGO = 8, H_CANASTO = 16, H_VASIJA = 32, H_MANO = 64;
 /** Bit de "ya hay una con nombre por ser la primera de su forma" (bits 8 en adelante, uno por forma). */
 const H_PRIMERA = (f: number) => 1 << (8 + f);
 /** Dónde está una pieza que no lleva nadie: -1 en la repisa; MUEBLE en su lugar del mapa (el banco). */
 const MUEBLE = -2;
+/** Tramo 3: a la vista en el taller (la obra del arrebato, la pieza de prueba): no se presta, no se gasta, no cuenta. */
+const EXPUESTA = -3;
+/**
+ * Mano encendida (regla 6, S6): días seguidos de ánimo alto (≥ MANO_ANIMO) tallando antes de que pueda encenderse, la
+ * probabilidad por día (por mil, más por punto de costumbre) y cuánto dura sin usarla.
+ */
+const MANO_DIAS = 3, MANO_ANIMO = 40, MANO_PM = 40, MANO_PM_COST = 20, MANO_DURA = TICKS_PER_DAY * 8;
+/** Aprendiz (E10): nivel de quien sabe "lo fino", cuánto espera la carta si se dice que no, y lo que juega un niño. */
+const APR_NIVEL = 5, APR_NO_TICKS = TICKS_PER_DAY * 112, JUEGO_MAX = 20, COSTUMBRE_DESDE_JUEGO = 20;
+/** Pieza de prueba (E17): nivel y piezas de su familia para pedirla; un año de espera si falla o se dice que no. */
+const PRUEBA_NIVEL = 12, PRUEBA_PIEZAS = 60, PRUEBA_NO_TICKS = TICKS_PER_DAY * 112;
 /** Tramo 2: cuerda que se trenza de un haz de tallos; rollos que se quieren a mano (más uno por nasa y por pozo). */
 const CUERDA_POR_HAZ = 2, CUERDA_BASE = 2;
 /** Años antes de ser mayor desde los que la colonia ya le guarda una piel suelta (pielPiso). */
@@ -160,6 +175,8 @@ export interface GearVista {
   tramo: number;
   atada: boolean;
   pulida: boolean;
+  /** Tramo 3: la mano encendida (chispa dorada en la mano). */
+  encendida?: boolean;
 }
 
 /** La tarjeta de una pieza (ficha y mano). */
@@ -252,6 +269,20 @@ interface SavedElab {
   sinBanco?: number;
   /** El primer objeto de cada forma (Libro de inventos): [forma, autor, tick, palabra, traducción]. */
   primeros?: [number, number, number, string, string][];
+  // ---- FORMAT 3 (tramo 3); faltan en los bloques de FORMAT 1 y 2.
+  /** Mano encendida: [persona, piezas que le quedan, hasta qué tick]; días seguidos de ánimo alto: [persona, días]. */
+  mano?: number[][];
+  manoDias?: number[][];
+  /** Obras del arrebato (`st.artifacts` del director) que ya son piezas. */
+  obrasN?: number;
+  /** E10 y E17: [aprendiz, maestro]; la carta; [maestro, aprendiz] de la carta; hasta cuándo no; maestros [persona, familia]; [quien hace la prueba, carta, candidato]; esperas [persona, tick]. */
+  apr?: number[][];
+  aprCard?: number;
+  aprPar?: number[];
+  aprNo?: number;
+  mtros?: number[][];
+  prueba?: number[];
+  pruebaNo?: number[][];
   lascas?: number;
   humedoDia?: number;
   abrigoDia?: number;
@@ -340,9 +371,26 @@ export class Elaboracion {
   rarasDichas = 0;
   fosaHasta = -1;
   diaAviso = -1;
+  /** Tramo 3: mano encendida por persona (piezas que le quedan y hasta cuándo) y días seguidos de ánimo alto tallando. */
+  encendida = new Map<number, { n: number; hasta: number }>();
+  manoDias = new Map<number, number>();
+  /** Cuántas obras del arrebato (`st.artifacts` del director) ya son piezas con nombre (la migración sigue desde aquí). */
+  obrasN = 0;
+  /** E10: aprendiz → maestro (personas); la carta abierta, para quién y hasta cuándo no se vuelve a pedir. */
+  maestroDe = new Map<number, number>();
+  aprCard = -1;
+  aprPar: [number, number] = [-1, -1];
+  aprNo = -1;
+  /** E17: maestros nombrados (persona → familia), quien hará ahora su pieza de prueba y hasta cuándo espera cada uno. */
+  maestros = new Map<number, number>();
+  pruebaPid = -1;
+  pruebaCard = -1;
+  pruebaCand = -1;
+  pruebaNo = new Map<number, number>();
   /** Sube cuando cambia algo que la pantalla muestra. */
   version = 0;
   private rngE: ReturnType<Sim["stream"]> | null = null;
+  private rngM: ReturnType<Sim["stream"]> | null = null;
 
   constructor(
     private readonly sim: Sim,
@@ -463,7 +511,16 @@ export class Elaboracion {
   /** Pierde la pieza que lleva `a` (el arpón que se llevó un pez grande). */
   perder(a: number): void {
     const k = this.piezaDe(a);
-    if (k >= 0) this.quitar(k);
+    if (k < 0) return;
+    // Tramo 3: perder una pieza con nombre es un hecho y le duele a su dueño (como romperla).
+    const nm = this.nid[k] ? this.nombres.get(this.nid[k]) : undefined;
+    if (nm) {
+      const sim = this.sim;
+      const pid = sim.agents.nameId[a];
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid, s: `pieza:perdida:${FORMAS[this.forma[k]].id}`, s2: nm.w, x: ELAB.cronicaNombrePerdida(nombrePieza(this.forma[k], this.mat[k], (this.flags[k] & FL_PULIDA) !== 0), nm.w, sim.names[pid] ?? "Alguien") });
+      sim.people?.addThought(pid, "pieza_perdida");
+    }
+    this.quitar(k);
   }
 
   private quitar(k: number): void {
@@ -552,6 +609,7 @@ export class Elaboracion {
       tramo: this.tramo(k),
       atada: this.atadas[k] > 0,
       pulida,
+      encendida: this.encendida.has(this.sim.agents.nameId[a]),
     };
   }
 
@@ -740,7 +798,7 @@ export class Elaboracion {
   cuenta(out: Int32Array = new Int32Array(NUM_FORMAS), soloRepisa = false): Int32Array {
     out.fill(0);
     for (let k = 0; k < this.n; k++) {
-      if (this.flags[k] & FL_LIBRE || this.condenada(k)) continue;
+      if (this.flags[k] & FL_LIBRE || this.holder[k] === EXPUESTA || this.condenada(k)) continue;
       if (soloRepisa && this.holder[k] !== -1) continue;
       out[this.forma[k]]++;
     }
@@ -1002,10 +1060,11 @@ export class Elaboracion {
     } else {
       const bone = sa ? sa.bone : 0;
       const pulir = (f === Forma.Pico || f === Forma.Azada) && sim.saber?.unlocked("herramienta_dura") === true;
+      // E17: la pieza de prueba se hace con lo mejor que haya (la piedra rara también: el jugador lo dio).
       const need = bone >= 1 && sim.stock.stone < TOOL_STONE ? 1 : TOOL_STONE;
       if (sim.stock.stone < need) return;
       // El encargo puede pedir la piedra rara (regla 14: lo raro solo por encargo).
-      mat = enc && enc.mat >= 0 ? enc.mat : this.elegirPiedra(need, enc !== null && enc.mejor);
+      mat = enc && enc.mat >= 0 ? enc.mat : this.elegirPiedra(need, (enc !== null && enc.mejor) || pid === this.pruebaPid);
       sim.stock.stone -= need;
       if (need === 1 && sa) sa.bone--;
       if (MATERIALES[mat].mat) this.usado[MATERIALES[mat].mat] += need;
@@ -1028,9 +1087,13 @@ export class Elaboracion {
     const herr = f === Forma.Odre || f === Forma.Abrigo ? (sa && sa.bone >= 0 && this.sabe("aguja") ? 0 : SIN_HERR) : herrG < 0 ? SIN_HERR : HERR_PUNTOS[herrG];
     const fam = FORMAS[f].fam;
     const pts = this.puntos(pid, herr, lugar, MATERIALES[mat].puntos, fam);
-    // La mano encendida y "lo mejor que se pueda" del encargo no cambian la cuenta: el encargo "mejor" escoge la
-    // piedra buena aunque sea rara (arriba) y la talla en el rincón si lo hay.
-    const g = gradoDe6(pts);
+    // Tramo 3: la mano encendida suma +3 (un punto más que se dice) en sus próximas tres piezas, y la que llega a "de
+    // maestro" con ella es OBRA (regla 6). "Lo mejor que se pueda" del encargo no cambia la cuenta: escoge la piedra
+    // buena aunque sea rara (arriba) y la talla en el rincón si lo hay.
+    const mano = this.usarMano(pid);
+    if (mano) pts[PTS_MANO] = MANO_PTS;
+    let g = gradoDe6(pts);
+    if (mano && g >= Grado.Maestro) g = Grado.Obra;
     const k = this.nueva(f, mat, g, pts, pid, flags, herrG);
     if (g >= Grado.Bueno && this.sabe("firma") && (sim.people?.skillLevel(pid, ARTESANIA) ?? 0) >= 5) this.flags[k] |= FL_FIRMA;
     this.sumarCostumbre(pid, fam);
@@ -1040,7 +1103,9 @@ export class Elaboracion {
     if (tl && tl.grado >= TallerGrado.Taller && !tl.pieza && pos === tl.pos) this.sinBanco++;
     if (f === Forma.Banco) this.ponerBanco(k, tl);
     if (enc) this.terminarEncargo(k, enc);
-    this.hito(k, a, pos);
+    // E17: la próxima pieza de quien pidió su prueba (de cualquier familia) es la pieza de prueba.
+    if (!enc && pid === this.pruebaPid && this.holder[k] !== EXPUESTA) this.terminarPrueba(k, pid, pos);
+    if (this.holder[k] !== EXPUESTA) this.hito(k, a, pos);
     // La primera pieza pulida en uso (el momento de Piedra pulida) la anota el gancho de excavar (stoneage.ts).
   }
 
@@ -1088,7 +1153,9 @@ export class Elaboracion {
     for (let f = 0; f < NUM_FAM; f++) if (c[f] >= COSTUMBRE_TITULO && (best < 0 || c[f] > c[best])) best = f;
     if (best < 0) return "";
     const mujer = (this.sim.people as unknown as { sex?: Uint8Array } | null)?.sex?.[pid] === 0;
-    return ELAB.titulo(TITULOS[best][mujer ? 1 : 0], c[best]);
+    const t = TITULOS[best][mujer ? 1 : 0];
+    // E17: el maestro nombrado por su pieza de prueba lo dice en su título.
+    return ELAB.titulo(this.maestros.has(pid) ? ELAB.maestroTitulo(t) : t, c[best]);
   }
 
   /**
@@ -1100,6 +1167,8 @@ export class Elaboracion {
     const pp = sim.people;
     if (!pp) return;
     const nivel = pp.skillLevel(pid, ARTESANIA);
+    // E10: el aprendiz formal aprende la mitad más siempre que trabaja (su maestro le enseña aunque no esté al lado).
+    if (this.maestroDe.has(pid)) pp.addXp(pid, ARTESANIA, APRENDIZ_XP);
     const ag = sim.agents;
     const jobs = this.st.jobs;
     for (let b = 0; b < ag.count; b++) {
@@ -1142,13 +1211,13 @@ export class Elaboracion {
     }
     const primera = !(this.hitos & H_PRIMERA(f));
     if (primera) this.hitos |= H_PRIMERA(f);
-    if (g >= Grado.Maestro) this.nombrar(k, "maestro");
+    if (g >= Grado.Maestro) this.nombrar(k, g === Grado.Obra ? "obra" : "maestro");
     else if (primera) this.nombrar(k, "primera");
     void a;
   }
 
   /** Le da nombre a una pieza (regla 8): en la lengua, con dueño (su autor, el del encargo o la colonia) y un hecho en la crónica. */
-  private nombrar(k: number, por: string, dueno = -1): void {
+  private nombrar(k: number, por: string, dueno = -1, dado?: { w: string; g: string }): void {
     const sim = this.sim;
     if (this.nid[k]) return;
     const f = this.forma[k];
@@ -1156,8 +1225,8 @@ export class Elaboracion {
     const id = this.nextNid++;
     this.nid[k] = id;
     const L = lenguaOf(sim);
-    let w = "", gl = "";
-    if (L) {
+    let w = dado?.w ?? "", gl = dado?.g ?? "";
+    if (L && !w) {
       try {
         const nm = L.fresh(0, "obra", hashString(`pieza:${id}:${pid}:${f}`));
         w = nm.word;
@@ -1170,7 +1239,9 @@ export class Elaboracion {
     this.nombres.set(id, { w, g: gl, por });
     const pieza = nombrePieza(f, this.mat[k], (this.flags[k] & FL_PULIDA) !== 0);
     const full = pid >= 0 ? (sim.names[pid] ?? "Alguien") : "Alguien";
-    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid >= 0 ? pid : undefined, s: `pieza:nombre:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaNombre(full, pieza, w, gl || w) });
+    // La obra del arrebato ya tiene su hecho (el del director); la de la mano encendida, el suyo (más importante).
+    if (por === "obra") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, a: pid >= 0 ? pid : undefined, s: `pieza:obra:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaObraMano(full, pieza, w, gl || w) });
+    else if (por !== "arrebato") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid >= 0 ? pid : undefined, s: `pieza:nombre:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaNombre(full, pieza, w, gl || w) });
     if (por === "primera" && !this.primeros.has(f)) this.primeros.set(f, { autor: pid, tick: sim.tick, w, g: gl || w });
     // La primera de cada forma es de la colonia (queda en la repisa para todos, como "el Primer Horno"); la de maestro
     // es de su autor y la del encargo, de para quien se hizo: esas entran en lo suyo de la sociedad y se heredan.
@@ -1190,6 +1261,355 @@ export class Elaboracion {
       vi.ponerN(o, this.grado[k]);
     }
     this.bancoSi = 0;
+    this.version++;
+  }
+
+  // ---------------------------------------------------------------- tramo 3: mano encendida y obras (regla 6, S6)
+
+  private rngMano(): ReturnType<Sim["stream"]> {
+    // Flujo propio: encender una mano no mueve las suertes de las piezas (ni la comida de las pruebas).
+    return (this.rngM ??= this.sim.stream("elab-mano"));
+  }
+
+  /** ¿La persona tiene la mano encendida? Si sí, gasta una de sus piezas y devuelve true. */
+  private usarMano(pid: number): boolean {
+    const m = this.encendida.get(pid);
+    if (!m) return false;
+    if (--m.n <= 0) this.encendida.delete(pid);
+    this.version++;
+    return true;
+  }
+
+  /**
+   * Una vez por día (regla 6): quien talló hoy o ayer con el ánimo alto (≥ 40) suma un día; con tres seguidos puede
+   * encendérsele la mano (4 % por día, +2 por punto de costumbre). Sin usarla, se apaga a los ocho días.
+   */
+  private manoDia(): void {
+    const sim = this.sim;
+    const pp = sim.people;
+    if (!pp) return;
+    const ag = sim.agents;
+    const talla = (1 << Forma.Percutor) | (1 << (8 + Forma.Percutor));
+    for (const [pid, m] of [...this.encendida]) {
+      if (sim.tick >= m.hasta || this.agenteDe(pid) < 0) {
+        this.encendida.delete(pid);
+        if (this.agenteDe(pid) >= 0) sim.say(ELAB.manoApaga(firstName(sim, pid)));
+        this.version++;
+      }
+    }
+    const vistos = new Set<number>();
+    for (let a = 0; a < ag.count && a < this.usa.length; a++) {
+      if (ag.tier[a] !== Tier.Detailed || ag.activity[a] === Activity.Dead) continue;
+      const pid = ag.nameId[a];
+      if (!(this.usa[a] & talla) || pp.inBreak(pid) || pp.mood(pid) < MANO_ANIMO) continue;
+      vistos.add(pid);
+      const d = Math.min(99, (this.manoDias.get(pid) ?? 0) + 1);
+      this.manoDias.set(pid, d);
+      if (d < MANO_DIAS || this.encendida.has(pid)) continue;
+      const pm = MANO_PM + MANO_PM_COST * puntosCostumbre(this.costumbreDe(pid, FAM_HERR));
+      if (this.rngMano().int(1000) >= pm) continue;
+      this.encendida.set(pid, { n: MANO_PIEZAS, hasta: sim.tick + MANO_DURA });
+      this.manoDias.set(pid, 0);
+      pp.addThought(pid, "mano_encendida");
+      const pila = firstName(sim, pid);
+      if (!(this.hitos & H_MANO)) {
+        this.hitos |= H_MANO;
+        vistaOf(sim)?.momentoOtro("mano_encendida", "Mano encendida", ELAB.momentoMano(pila), pid, ag.pos[a]);
+      }
+      sim.say(ELAB.manoAviso(pila, d));
+      this.version++;
+    }
+    for (const pid of [...this.manoDias.keys()]) if (!vistos.has(pid)) this.manoDias.delete(pid);
+  }
+
+  /** La mano encendida de la persona (piezas que le quedan), o 0. */
+  manoDe(pid: number): number {
+    return this.encendida.get(pid)?.n ?? 0;
+  }
+
+  /** Enciende la mano a alguien (pruebas y demos). */
+  encender(pid: number): void {
+    this.encendida.set(pid, { n: MANO_PIEZAS, hasta: this.sim.tick + MANO_DURA });
+    this.version++;
+  }
+
+  /**
+   * La obra de un arrebato creador (regla 6): una pieza con nombre, de la forma de la familia que más hizo su autor y
+   * con el material de su oficio, a la vista en el taller (no se gasta, no se presta, no cuenta en la reserva). El
+   * nombre es el que le dio el director. Reemplaza a `st.artifacts` como registro de la obra (S4).
+   */
+  obraArrebato(pid: number, tick: number, word?: string, gloss?: string): number {
+    const sim = this.sim;
+    const c = this.costumbre.get(pid);
+    let fam = 0;
+    if (c) for (let f = 1; f < NUM_FAM; f++) if (c[f] > c[fam]) fam = f;
+    const f = fam === 1 ? Forma.Vasija : fam === 2 ? Forma.Abrigo : fam === 3 ? Forma.Banco : Forma.Pico;
+    let mat = MAT_PIEDRA;
+    if (f === Forma.Vasija) mat = this.tiestos > 0 ? MAT_CHAMOTA : MAT_ARCILLA;
+    else if (f === Forma.Abrigo) mat = MAT_PIEL;
+    else {
+      // La mejor piedra que la colonia cavó (lo raro sirve para una obra: la pidió en el arrebato).
+      let best = -1;
+      for (let i = 0; i < MATERIALES.length; i++) {
+        const m = MATERIALES[i];
+        if (!m.mat || i === MAT_ARCILLA || i === MAT_BARRO || (sim.mined[m.mat] ?? 0) <= 0) continue;
+        if (best < 0 || m.puntos > MATERIALES[best].puntos) best = i;
+      }
+      if (best >= 0) mat = best;
+    }
+    const k = this.nueva(f, mat, Grado.Obra, null, pid, f === Forma.Banco ? FL_PULIDA : 0, -1);
+    this.tick[k] = tick;
+    this.holder[k] = EXPUESTA;
+    this.nombrar(k, "arrebato", pid, word ? { w: word, g: gloss ?? word } : undefined);
+    return k;
+  }
+
+  /** Las obras del arrebato que todavía no son piezas (una partida vieja, o una hecha antes de instalar el gancho). */
+  private migrarObras(): void {
+    const st = eventsOf(this.sim)?.state;
+    if (!st) return;
+    for (let i = this.obrasN; i < st.artifacts.length; i++) {
+      const w = st.artifacts[i];
+      this.obraArrebato(w.p, w.t, w.n);
+    }
+    this.obrasN = st.artifacts.length;
+  }
+
+  /** ¿La pieza está a la vista en el taller (obra, pieza de prueba)? */
+  expuesta(k: number): boolean {
+    return k >= 0 && k < this.n && !(this.flags[k] & FL_LIBRE) && this.holder[k] === EXPUESTA;
+  }
+
+  /** Las piezas con nombre (índices), las obras primero y luego por id: el registro de piezas (S4). */
+  conNombre(): number[] {
+    const out: number[] = [];
+    for (let k = 0; k < this.n; k++) if (!(this.flags[k] & FL_LIBRE) && this.nid[k]) out.push(k);
+    return out.sort((x, y) => this.grado[y] - this.grado[x] || this.nid[x] - this.nid[y]);
+  }
+
+  /**
+   * La línea del Libro de inventos de un saber (ficha §7): "Primer objeto: … de Orla, año 3. Hay 11 vasijas; la
+   * mejor, fina, de Bruni." Solo si alguna forma que abre (sus claves) tiene su primer objeto. Puro.
+   */
+  libroDe(unlocks: readonly string[]): string | undefined {
+    const sim = this.sim;
+    for (let f = 0; f < NUM_FORMAS; f++) {
+      const fd = FORMAS[f];
+      const p = this.primeros.get(f);
+      if (!p || !unlocks.includes(fd.clave)) continue;
+      let txt = ELAB.libroPrimer(p.w, p.g, p.autor >= 0 ? firstName(sim, p.autor) : "alguien", dateOf(p.tick).year + 1);
+      let n = 0, best = -1;
+      if (f === Forma.Vasija) {
+        n = this.vasijasTotal();
+        for (let g = 5; g >= 0 && best < 0; g--) if (this.vasijas[g] > 0) best = g;
+        const l = best >= 0 ? this.lotes[best] : [];
+        const autor = l.length >= 3 ? l[l.length - 3] : -1;
+        if (n) txt += ` ${ELAB.libroHay(n, fd.plural, best >= 0 ? `${gradoDe(f, best)}${autor >= 0 ? `, de ${firstName(sim, autor)}` : ""}` : "")}`;
+      } else {
+        let bk = -1;
+        for (let k = 0; k < this.n; k++) {
+          if (this.flags[k] & FL_LIBRE || this.forma[k] !== f) continue;
+          n++;
+          if (bk < 0 || this.grado[k] > this.grado[bk]) bk = k;
+        }
+        if (n) txt += ` ${ELAB.libroHay(n, fd.plural, bk >= 0 ? `${gradoDe(f, this.grado[bk])}${this.autor[bk] >= 0 ? `, de ${firstName(sim, this.autor[bk])}` : ""}` : "")}`;
+      }
+      return txt;
+    }
+    return undefined;
+  }
+
+  // ---------------------------------------------------------------- tramo 3: aprendices y niños (E10, regla 12d)
+
+  /** La familia que más hizo la persona (0 si ninguna). */
+  private famDe(pid: number): number {
+    const c = this.costumbre.get(pid);
+    let fam = 0;
+    if (c) for (let f = 1; f < NUM_FAM; f++) if (c[f] > c[fam]) fam = f;
+    return fam;
+  }
+
+  /** Si el niño juega a hacer junto al taller de quien lo cuida (E10), la familia de su juguete; si no, -1. */
+  juegaA(pid: number): number {
+    const pp = this.sim.people;
+    if (!pp?.lifeStage || !pp.guardianAgent || pp.lifeStage(pid) !== 0 || !this.sabe("aprendiz")) return -1;
+    const g = pp.guardianAgent(pid);
+    if (g < 0 || g >= this.sim.agents.count) return -1;
+    const gp = this.sim.agents.nameId[g];
+    return this.hechasDe(gp) >= COSTUMBRE_DESDE_JUEGO ? this.famDe(gp) : -1;
+  }
+
+  /**
+   * Una vez por día (E10): los niños de los artesanos juegan a hacer (una pieza de juego por día en la familia de quien
+   * los cuida, hasta JUEGO_MAX: llegan a grandes con la primera costumbre); los aprendices sin maestro vivo se sueltan;
+   * y, si un solo adulto sabe hacer lo fino, la colonia propone darle un aprendiz (carta "buena", Sí sola).
+   */
+  private aprendicesDia(): void {
+    const sim = this.sim;
+    const pp = sim.people;
+    if (!pp || !this.sabe("aprendiz")) return;
+    const ag = sim.agents;
+    for (let a = 0; a < ag.count; a++) {
+      if (ag.tier[a] !== Tier.Detailed || ag.activity[a] === Activity.Dead) continue;
+      const pid = ag.nameId[a];
+      const fam = this.juegaA(pid);
+      if (fam >= 0 && this.costumbreDe(pid, fam) < JUEGO_MAX) this.sumarCostumbre(pid, fam);
+    }
+    for (const [ap, ma] of [...this.maestroDe]) if (this.agenteDe(ap) < 0 || this.agenteDe(ma) < 0) this.maestroDe.delete(ap);
+    if (this.aprCard >= 0) {
+      if (!sim.cards.some((c) => c.id === this.aprCard)) this.aprCard = -1;
+      return;
+    }
+    if (sim.tick < this.aprNo) return;
+    // ¿Un solo portador de lo fino?
+    let solo = -1, cuantos = 0;
+    for (let a = 0; a < ag.count; a++) {
+      if (ag.tier[a] !== Tier.Detailed || ag.activity[a] === Activity.Dead) continue;
+      const pid = ag.nameId[a];
+      if (pp.lifeStage && pp.lifeStage(pid) === 0) continue;
+      if (pp.skillLevel(pid, ARTESANIA) >= APR_NIVEL) {
+        cuantos++;
+        solo = pid;
+      }
+    }
+    if (cuantos !== 1) return;
+    const cupo = this.maestros.has(solo) ? 2 : 1;
+    let tiene = 0;
+    for (const ma of this.maestroDe.values()) if (ma === solo) tiene++;
+    if (tiene >= cupo) return;
+    // El aprendiz: el adulto (no anciano) con menos artesanía que no es aprendiz de nadie; empates por ranura.
+    let cand = -1, cn = 99;
+    for (let a = 0; a < ag.count; a++) {
+      if (ag.tier[a] !== Tier.Detailed || ag.activity[a] === Activity.Dead) continue;
+      const pid = ag.nameId[a];
+      if (pid === solo || this.maestroDe.has(pid) || (pp.lifeStage && pp.lifeStage(pid) !== 1)) continue;
+      const n = pp.skillLevel(pid, ARTESANIA);
+      if (n < cn) {
+        cn = n;
+        cand = pid;
+      }
+    }
+    if (cand < 0) return;
+    const m = firstName(sim, solo), ap = firstName(sim, cand);
+    this.aprPar = [solo, cand];
+    this.aprCard = sim.addCard({
+      title: ELAB.aprCarta(m),
+      text: ELAB.aprTexto(m, ap),
+      options: ELAB.aprOpciones.slice(),
+      personId: solo,
+      gravity: "buena",
+      cause: ELAB.aprCausa(m),
+      source: "elab:aprendiz",
+      auto: 0,
+    });
+  }
+
+  private responderAprendiz(option: number): void {
+    const sim = this.sim;
+    this.aprCard = -1;
+    const [ma, ap] = this.aprPar;
+    if (option === 0 && this.agenteDe(ma) >= 0 && this.agenteDe(ap) >= 0) {
+      this.maestroDe.set(ap, ma);
+      const m = firstName(sim, ma), a = firstName(sim, ap);
+      sim.say(ELAB.aprSi(m, a));
+      const k = this.agenteDe(ma);
+      vistaOf(sim)?.momentoOtro("aprendiz", "Aprendiz", ELAB.momentoAprendiz(m, a), ma, sim.agents.pos[k]);
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: ma, b: ap, s: "pieza:aprendiz", x: ELAB.cronicaAprendiz(sim.names[ma] ?? m, sim.names[ap] ?? a) });
+    } else {
+      this.aprNo = sim.tick + APR_NO_TICKS;
+      sim.say(ELAB.aprNo);
+    }
+    this.aprPar = [-1, -1];
+    this.version++;
+  }
+
+  // ---------------------------------------------------------------- tramo 3: pieza de prueba y maestro (E17, regla 12e)
+
+  /**
+   * Una vez por día (E17): quien llega a nivel 12 con 60 piezas de su familia pide hacer su pieza de prueba (carta;
+   * "Dale lo mejor" sola). Su próxima pieza se hace con lo mejor que haya; fina o mejor, la nombran maestro y la pieza
+   * queda en el taller con su nombre; si no, espera un año.
+   */
+  private pruebaDia(): void {
+    const sim = this.sim;
+    const pp = sim.people;
+    if (!pp || !this.sabe("maestria")) return;
+    if (this.pruebaPid >= 0 && this.agenteDe(this.pruebaPid) < 0) this.pruebaPid = -1;
+    if (this.pruebaCard >= 0) {
+      if (!sim.cards.some((c) => c.id === this.pruebaCard)) this.pruebaCard = -1;
+      return;
+    }
+    if (this.pruebaPid >= 0) return;
+    const ag = sim.agents;
+    for (let a = 0; a < ag.count; a++) {
+      if (ag.tier[a] !== Tier.Detailed || ag.activity[a] === Activity.Dead) continue;
+      const pid = ag.nameId[a];
+      if (this.maestros.has(pid) || sim.tick < (this.pruebaNo.get(pid) ?? -1)) continue;
+      const nivel = pp.skillLevel(pid, ARTESANIA);
+      const n = this.costumbreDe(pid, this.famDe(pid));
+      if (nivel < PRUEBA_NIVEL || n < PRUEBA_PIEZAS) continue;
+      const who = firstName(sim, pid);
+      this.pruebaCand = pid;
+      this.pruebaCard = sim.addCard({
+        title: ELAB.pruebaCarta(who),
+        text: ELAB.pruebaTexto(who, n),
+        options: ELAB.pruebaOpciones.slice(),
+        personId: pid,
+        gravity: "buena",
+        cause: ELAB.pruebaCausa(who, nivel, n),
+        source: "elab:prueba",
+        auto: 0,
+      });
+      return;
+    }
+  }
+
+  private responderPrueba(option: number): void {
+    const sim = this.sim;
+    this.pruebaCard = -1;
+    const pid = this.pruebaCand;
+    this.pruebaCand = -1;
+    if (pid < 0 || this.agenteDe(pid) < 0) return;
+    if (option === 0) {
+      this.pruebaPid = pid;
+      sim.say(ELAB.pruebaSi(firstName(sim, pid)));
+    } else {
+      this.pruebaNo.set(pid, sim.tick + PRUEBA_NO_TICKS);
+      sim.say(ELAB.pruebaNo(firstName(sim, pid)));
+    }
+    this.version++;
+  }
+
+  /** Pide la pieza de prueba de alguien (pruebas y demos): su próxima pieza lo será. */
+  pedirPrueba(pid: number): void {
+    this.pruebaPid = pid;
+  }
+
+  /** El veredicto de la pieza de prueba `k` de `pid`. */
+  private terminarPrueba(k: number, pid: number, pos: number): void {
+    const sim = this.sim;
+    this.pruebaPid = -1;
+    const who = firstName(sim, pid);
+    const full = sim.names[pid] ?? who;
+    const g = this.grado[k];
+    const pieza = nombrePieza(this.forma[k], this.mat[k], (this.flags[k] & FL_PULIDA) !== 0);
+    const a = this.agenteDe(pid);
+    vistaOf(sim)?.momentoOtro("pieza_prueba", "Pieza de prueba", ELAB.momentoPrueba(who), pid, a >= 0 ? sim.agents.pos[a] : pos);
+    if (g >= Grado.Fino) {
+      this.maestros.set(pid, FORMAS[this.forma[k]].fam);
+      // La pieza queda en el taller (como en los gremios): no se presta ni se gasta.
+      if (a >= 0 && this.mano[a] === k) this.mano[a] = -1;
+      this.holder[k] = EXPUESTA;
+      this.nombrar(k, "prueba");
+      const w = this.nombres.get(this.nid[k])?.w ?? pieza;
+      sim.say(ELAB.pruebaOk(who, pieza));
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, a: pid, s: "pieza:prueba:maestro", s2: w, x: ELAB.cronicaPruebaOk(full, pieza, w) });
+      sim.people?.addThought(pid, "le_dieron_lo_pedido");
+    } else {
+      this.pruebaNo.set(pid, sim.tick + PRUEBA_NO_TICKS);
+      sim.say(ELAB.pruebaMal(who, gradoDe(this.forma[k], g)));
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid, s: "pieza:prueba:no", x: ELAB.cronicaPruebaMal(full, gradoDe(this.forma[k], g)) });
+    }
     this.version++;
   }
 
@@ -1623,6 +2043,8 @@ export class Elaboracion {
 
   /** Respuesta a la carta del banco. */
   responder(card: number, option: number): void {
+    if (card >= 0 && card === this.aprCard) return this.responderAprendiz(option);
+    if (card >= 0 && card === this.pruebaCard) return this.responderPrueba(option);
     if (card < 0 || card !== this.bancoCard) return;
     this.bancoCard = -1;
     const sim = this.sim;
@@ -1732,6 +2154,9 @@ export class Elaboracion {
     if (day === this.diaAviso) return;
     this.diaAviso = day;
     this.diaTramo2();
+    this.manoDia();
+    this.aprendicesDia();
+    this.pruebaDia();
     // La demanda del día entra en la media; lo de hoy pasa a ayer.
     const hoy = this.usaronHoy(this.otrosTmp);
     for (let f = 0; f < Forma.Vasija; f++) {
@@ -1811,9 +2236,15 @@ export class Elaboracion {
     const sinAutor = !exp && !ajena && this.autor[k] < 0; // (puesta a mano en una prueba o demo): como de la expedición
     const autor = exp || ajena || sinAutor ? "" : firstName(sim, this.autor[k]);
     const anio = dateOf(this.tick[k]).year + 1;
-    let hecho = exp || sinAutor ? ELAB.expedicion : ajena ? (this.origenHook?.(k) ?? ELAB.ajena) : ELAB.hecho(autor, anio);
+    const mtro = this.autor[k] >= 0 ? this.maestroDe.get(this.autor[k]) : undefined;
+    let hecho = exp || sinAutor ? ELAB.expedicion : ajena ? (this.origenHook?.(k) ?? ELAB.ajena) : mtro !== undefined ? ELAB.hechoTaller(autor, firstName(sim, mtro), anio) : ELAB.hecho(autor, anio);
     if (this.atadas[k]) hecho += ` ${ELAB.atada(this.atadas[k])}`;
-    const pr = exp || ajena || sinAutor ? `${gradoDe(f, g)[0].toUpperCase()}${gradoDe(f, g).slice(1)}: ${exp || sinAutor ? "la trajo la expedición" : "vino de afuera"}.` : porque(this.pts.subarray(k * NUM_PTS, k * NUM_PTS + NUM_PTS), this.ctx(k));
+    const nm0 = this.nid[k] ? this.nombres.get(this.nid[k]) : undefined;
+    let pr = exp || ajena || sinAutor ? `${gradoDe(f, g)[0].toUpperCase()}${gradoDe(f, g).slice(1)}: ${exp || sinAutor ? "la trajo la expedición" : "vino de afuera"}.` : porque(this.pts.subarray(k * NUM_PTS, k * NUM_PTS + NUM_PTS), this.ctx(k));
+    // La obra (regla 6): la del arrebato no sale de la cuenta (lo dice); la de la mano encendida es una de maestro que
+    // la mano volvió obra: sus causas son las de siempre, más la mano.
+    if (g === Grado.Obra && nm0?.por === "arrebato") pr = ELAB.obraArrebato(nombrePieza(f, this.mat[k], (this.flags[k] & FL_PULIDA) !== 0));
+    else if (g === Grado.Obra && !exp && !ajena && !sinAutor) pr = `Obra${pr.slice(pr.indexOf(":"))} ${ELAB.manoObra}`;
     const out: PiezaVista = {
       l1: ELAB.l1(nombre, gradoDe(f, g), GRADOS[g].marca, tramoDe(f, t)),
       porque: pr,
@@ -1834,6 +2265,7 @@ export class Elaboracion {
     if (this.flags[k] & FL_FIRMA && this.autor[k] >= 0) out.marca = marcaDe(sim.names[this.autor[k]] ?? "");
     if (!ajena) out.estilo = ELAB.estilo(this.motivo());
     if (f < MANO_HASTA && f !== Forma.Cesto) out.extra = this.flags[k] & FL_RESINA ? ELAB.resina : ELAB.sinResina;
+    if (this.holder[k] === EXPUESTA) out.extra = nm0?.por === "prueba" ? ELAB.prueba : ELAB.expuesta;
     return out;
   }
 
@@ -1845,9 +2277,19 @@ export class Elaboracion {
   }
 
   /** La ficha: lo que lleva al cinto (odre) y en el cuerpo (abrigo), y su título de oficio. */
-  fichaTramo2(a: number): { cinto?: string; ropa?: string; titulo?: string } {
+  fichaTramo2(a: number): { cinto?: string; ropa?: string; titulo?: string; mano?: string } {
     const sim = this.sim;
-    const out: { cinto?: string; ropa?: string; titulo?: string } = {};
+    const out: { cinto?: string; ropa?: string; titulo?: string; mano?: string } = {};
+    const pid0 = a >= 0 && a < sim.agents.count ? sim.agents.nameId[a] : -1;
+    const mn = pid0 >= 0 ? this.manoDe(pid0) : 0;
+    const extra: string[] = [];
+    if (mn) extra.push(ELAB.manoFicha(mn));
+    const m = pid0 >= 0 ? this.maestroDe.get(pid0) : undefined;
+    if (m !== undefined) extra.push(ELAB.fichaAprendiz(firstName(sim, m)));
+    for (const [ap, ma] of this.maestroDe) if (ma === pid0) extra.push(ELAB.fichaMaestroDe(firstName(sim, ap)));
+    const j = pid0 >= 0 ? this.juegaA(pid0) : -1;
+    if (j >= 0) extra.push(ELAB.fichaJuega(ELAB.juguetes[j]));
+    if (extra.length) out.mano = extra.join(" ");
     const c = a >= 0 && a < this.cinto.length ? this.cinto[a] : -1;
     if (c >= 0) out.cinto = ELAB.cinto(FORMAS[this.forma[c]].nombre + " de piel", this.odreLleno[a] === 1, tramoDe(this.forma[c], this.tramo(c)));
     const r = a >= 0 && a < this.ropa.length ? this.ropa[a] : -1;
@@ -2115,6 +2557,13 @@ export class Elaboracion {
       sa.tools = 0;
       sa.toolDur.fill(0);
     }
+    // Tramo 3: la obra de cada arrebato es una pieza con nombre (S4). El director la anota en `st.artifacts` (que
+    // sigue siendo su memoria: quién ya hizo la suya); aquí queda la pieza.
+    const ev = eventsOf(this.sim);
+    if (ev) {
+      ev.state.obraHook = () => this.migrarObras();
+      this.migrarObras();
+    }
   }
 
   /** Una partida nueva: lo que trajo la expedición (un percutor, dos picos, una azada y una hoz comunes de piedra). */
@@ -2171,6 +2620,16 @@ export class Elaboracion {
       bancoSi: this.bancoSi,
       sinBanco: this.sinBanco,
       primeros: [...this.primeros.entries()].sort((x, y) => x[0] - y[0]).map(([f, v]) => [f, v.autor, v.tick, v.w, v.g]),
+      mano: [...this.encendida.entries()].sort((x, y) => x[0] - y[0]).map(([pid, m]) => [pid, m.n, m.hasta]),
+      manoDias: [...this.manoDias.entries()].sort((x, y) => x[0] - y[0]),
+      obrasN: this.obrasN,
+      apr: [...this.maestroDe.entries()].sort((x, y) => x[0] - y[0]),
+      aprCard: this.aprCard,
+      aprPar: this.aprPar.slice(),
+      aprNo: this.aprNo,
+      mtros: [...this.maestros.entries()].sort((x, y) => x[0] - y[0]),
+      prueba: [this.pruebaPid, this.pruebaCard, this.pruebaCand],
+      pruebaNo: [...this.pruebaNo.entries()].sort((x, y) => x[0] - y[0]),
       lascas: this.lascas,
       humedoDia: this.humedoDia,
       abrigoDia: this.abrigoDia,
@@ -2189,7 +2648,7 @@ export class Elaboracion {
     const deFila = new Int32Array(Math.max(1, o.p.length)).fill(-1);
     for (let fila = 0; fila < o.p.length; fila++) {
       const r = o.p[fila];
-      // FORMAT 1 guardaba seis puntos; el 2, siete.
+      // FORMAT 1 guardaba seis puntos; el 2, siete; el 3, ocho (lo que falta cuenta 0).
       if (!Array.isArray(r) || r.length < 11 + 6) continue;
       const f = int(r[0]);
       const mat = int(r[1]);
@@ -2214,6 +2673,7 @@ export class Elaboracion {
       this.nid[k] = Array.isArray(x) ? Math.max(0, int(x[1])) : 0;
       const hu = this.hueco(f);
       if (h === MUEBLE && f === Forma.Banco) this.holder[k] = MUEBLE;
+      else if (h === EXPUESTA) this.holder[k] = EXPUESTA;
       else if (h >= 0 && h < hu.length && hu[h] < 0) {
         this.holder[k] = h;
         hu[h] = k;
@@ -2249,6 +2709,23 @@ export class Elaboracion {
     this.primeros.clear();
     for (const r of o.primeros ?? []) if (Array.isArray(r) && r.length >= 5) this.primeros.set(int(r[0]), { autor: int(r[1], -1), tick: int(r[2]), w: String(r[3]), g: String(r[4]) });
     this.lascas = Math.max(0, int(o.lascas));
+    this.encendida.clear();
+    for (const r of o.mano ?? []) if (Array.isArray(r) && r.length >= 3 && int(r[1]) > 0) this.encendida.set(int(r[0]), { n: Math.min(MANO_PIEZAS, int(r[1])), hasta: int(r[2]) });
+    this.manoDias.clear();
+    for (const r of o.manoDias ?? []) if (Array.isArray(r) && r.length >= 2) this.manoDias.set(int(r[0]), Math.max(0, int(r[1])));
+    this.obrasN = Math.max(0, int(o.obrasN));
+    this.maestroDe.clear();
+    for (const r of o.apr ?? []) if (Array.isArray(r) && r.length >= 2) this.maestroDe.set(int(r[0]), int(r[1]));
+    this.aprCard = int(o.aprCard, -1);
+    this.aprPar = [int(o.aprPar?.[0], -1), int(o.aprPar?.[1], -1)];
+    this.aprNo = int(o.aprNo, -1);
+    this.maestros.clear();
+    for (const r of o.mtros ?? []) if (Array.isArray(r) && r.length >= 2) this.maestros.set(int(r[0]), int(r[1]));
+    this.pruebaPid = int(o.prueba?.[0], -1);
+    this.pruebaCard = int(o.prueba?.[1], -1);
+    this.pruebaCand = int(o.prueba?.[2], -1);
+    this.pruebaNo.clear();
+    for (const r of o.pruebaNo ?? []) if (Array.isArray(r) && r.length >= 2) this.pruebaNo.set(int(r[0]), int(r[1]));
     this.humedoDia = int(o.humedoDia, -1);
     this.abrigoDia = int(o.abrigoDia, -1);
     this.dotacion = Math.max(0, Math.min(100, int(o.dotacion)));
@@ -2267,7 +2744,12 @@ export class Elaboracion {
     for (let g = 0; g < 6; g++) {
       this.vasijas[g] = Math.max(0, int(o.vasijas[g]));
       const l = o.lotes[g];
-      this.lotes[g] = Array.isArray(l) && l.length >= NUM_PTS + 3 ? l.map((x) => int(x)) : [];
+      // El lote es [puntos…, autor, tick, material]: los de FORMAT 1 y 2 traen menos puntos (se completan con 0).
+      if (Array.isArray(l) && l.length >= 6 + 3) {
+        const v = l.map((x) => int(x));
+        while (v.length < NUM_PTS + 3) v.splice(v.length - 3, 0, 0);
+        this.lotes[g] = v.length > NUM_PTS + 3 ? [] : v;
+      } else this.lotes[g] = [];
     }
     this.tiestos = Math.max(0, int(o.tiestos));
     this.nivel = [0, 1].map((f) => Math.max(0, Math.min(2, int(o.nivel[f], 1))));
@@ -2304,11 +2786,18 @@ export function marcaDe(nombre: string): number {
 /** Valida un bloque "elaboracion" (lanza si está dañado). */
 export function parseElabBlob(buf: ArrayBuffer): SavedElab {
   const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as Partial<SavedElab>;
-  if (!o || typeof o !== "object" || (o.v !== ELAB_FORMAT && o.v !== 1) || !Array.isArray(o.p)) throw new Error("bloque de elaboración inválido");
+  if (!o || typeof o !== "object" || (o.v !== ELAB_FORMAT && o.v !== 2 && o.v !== 1) || !Array.isArray(o.p)) throw new Error("bloque de elaboración inválido");
   const arr = (v: unknown) => (Array.isArray(v) ? (v as number[]) : []);
   const opt = <T>(v: unknown): T | undefined => (v === undefined ? undefined : (v as T));
   return {
     ...(o.v === ELAB_FORMAT
+      ? {
+          mano: opt<number[][]>(o.mano), manoDias: opt<number[][]>(o.manoDias), obrasN: opt<number>(o.obrasN),
+          apr: opt<number[][]>(o.apr), aprCard: opt<number>(o.aprCard), aprPar: opt<number[]>(o.aprPar), aprNo: opt<number>(o.aprNo),
+          mtros: opt<number[][]>(o.mtros), prueba: opt<number[]>(o.prueba), pruebaNo: opt<number[][]>(o.pruebaNo),
+        }
+      : {}),
+    ...(o.v !== 1
       ? {
           px: opt<number[][]>(o.px), cinto: opt<number[]>(o.cinto), ropa: opt<number[]>(o.ropa), odre: opt<number[]>(o.odre),
           cost: opt<number[][]>(o.cost), nombres: opt<[number, string, string, string][]>(o.nombres), nextNid: opt<number>(o.nextNid),
@@ -2415,7 +2904,14 @@ export function installElaboracion(sim: Sim, st: SystemsState): Elaboracion | un
   const agua = aguaOf(sim);
   if (agua) {
     agua.odreHook = { beber: (a) => e.beberOdre(a), llenar: (a) => e.llenarOdre(a) };
-    agua.obras.pozalHook = { sirve: (pos) => e.pozalSirve(pos), texto: (pos) => e.pozalTexto(pos) };
+    agua.obras.pozalHook = {
+      sirve: (pos) => e.pozalSirve(pos),
+      texto: (pos) => e.pozalTexto(pos),
+      nivel: (pos) => {
+        const v = e.pozalDe(pos);
+        return v < 0 && !e.pozales.has(pos) ? 0 : v > 0 ? 1 : 2;
+      },
+    };
     agua.obras.nasaHook = {
       remendar: () => {
         if (!(sim.saber?.has("trenzado") ?? true) || e.cuerda <= 0) return false;

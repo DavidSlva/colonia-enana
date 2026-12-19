@@ -12,7 +12,7 @@
  */
 import {
   CAUSA, FALTA_OFICIO, GRADO_DESDE, Grado, LUGAR_CAUSA, LUGAR_COCER, MAESTRO_NIVEL, MATERIALES, NUM_PTS,
-  PTS_ANIMO, PTS_COSTUMBRE, PTS_HERR, PTS_LUGAR, PTS_MAT, PTS_NIVEL, PTS_SUERTE, SUERTE, ELAB, Forma, gradoDe,
+  PTS_ANIMO, PTS_COSTUMBRE, PTS_MANO, PTS_HERR, PTS_LUGAR, PTS_MAT, PTS_NIVEL, PTS_SUERTE, SUERTE, ELAB, Forma, gradoDe,
   COSTUMBRE_DESDE,
 } from "../../content/formas";
 
@@ -56,7 +56,7 @@ export function puntosAnimo(mood: number, crisis: boolean): number {
 export const suerte = (r1: number, r2: number): number => r1 + r2 - 2;
 
 /** Orden fijo de desempate de las causas (la suerte no se nombra: se dice aparte). */
-export const ORDEN_CAUSAS: readonly number[] = [PTS_NIVEL, PTS_HERR, PTS_LUGAR, PTS_MAT, PTS_ANIMO, PTS_COSTUMBRE];
+export const ORDEN_CAUSAS: readonly number[] = [PTS_NIVEL, PTS_HERR, PTS_LUGAR, PTS_MAT, PTS_ANIMO, PTS_COSTUMBRE, PTS_MANO];
 
 /** Las causas que se nombran: dos que más sumaron (índices de puntos) y la que más restó (o -1). Sin la suerte. */
 export function causas(pts: ArrayLike<number>, o = 0): { suman: number[]; resta: number } {
@@ -95,6 +95,8 @@ export function causaTexto(k: number, v: number, ctx: CausaCtx, nivel: number): 
       return CAUSA.animo(v);
     case PTS_COSTUMBRE:
       return CAUSA.costumbre(ctx.costumbre ?? COSTUMBRE_DESDE[Math.max(0, Math.min(2, v - 1))]);
+    case PTS_MANO:
+      return CAUSA.mano(ctx.autor);
   }
   return "";
 }
@@ -122,4 +124,4 @@ export function porque(pts: ArrayLike<number>, ctx: CausaCtx, o = 0): string {
 
 /** Puntos de un percutor de grado `g` (-1 sin percutor). */
 export { HERR_PUNTOS, SIN_HERR } from "../../content/formas";
-export { PTS_ANIMO, PTS_HERR, PTS_LUGAR, PTS_MAT, PTS_NIVEL, PTS_SUERTE, PTS_COSTUMBRE, NUM_PTS };
+export { PTS_ANIMO, PTS_HERR, PTS_LUGAR, PTS_MAT, PTS_NIVEL, PTS_SUERTE, PTS_COSTUMBRE, PTS_MANO, NUM_PTS };

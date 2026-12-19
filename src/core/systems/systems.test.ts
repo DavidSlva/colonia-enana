@@ -196,7 +196,8 @@ describe("huertos", () => {
     expect(h0.bancales.length).toBe(1);
     expect(h0.bancales[0].sown).toBe(0);
     const { sim, m, cx, cy } = smallSim(3);
-    sim.stock.food = 100;
+    sim.stock.food = 60; // por debajo de la despensa llena (DESPENSA_LLENA_DIAS por cabeza), que no siembra
+
     for (let k = 0; k < 4; k++) m.setTile(m.idx(cx + k, cy - 3, 0), Tile.Farm);
     run(sim, 1200);
     expect(huertosOf(sim)!.bancales[0].sown).toBeGreaterThan(0);

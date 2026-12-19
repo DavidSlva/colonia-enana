@@ -92,6 +92,11 @@ export class EventsState {
   natural = 0;
   /** Obras de arrebatos creadores: autor (persona) y tick. */
   artifacts: { p: number; t: number; n?: string }[] = [];
+  /**
+   * Fase 6g, tramo 3: la elaboración vuelve cada obra pieza con nombre (su registro de piezas, S4). No se guarda: lo
+   * pone `Elaboracion.alCargar`.
+   */
+  obraHook?: () => void;
   /** Obras perdidas en arrebatos (sin mineral): persona y tick (REV3-01, tope por vida). */
   lostWorks: { p: number; t: number }[] = [];
   /**

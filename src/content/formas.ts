@@ -179,9 +179,14 @@ export const TRAMOS_FEM = ["nueva", "usada", "gastada", "por romperse"] as const
  * Las causas de la calidad (regla 5), en el orden fijo en que se desempatan. `PTS_*` es el índice en los seis puntos
  * guardados de cada pieza.
  */
-export const PTS_NIVEL = 0, PTS_HERR = 1, PTS_LUGAR = 2, PTS_MAT = 3, PTS_ANIMO = 4, PTS_SUERTE = 5, PTS_COSTUMBRE = 6;
-/** Siete puntos desde el tramo 2 (la costumbre); las piezas del tramo 1 guardaban seis (la séptima es 0). */
-export const NUM_PTS = 7;
+export const PTS_NIVEL = 0, PTS_HERR = 1, PTS_LUGAR = 2, PTS_MAT = 3, PTS_ANIMO = 4, PTS_SUERTE = 5, PTS_COSTUMBRE = 6, PTS_MANO = 7;
+/**
+ * Ocho puntos desde el tramo 3 (la mano encendida, regla 6); el tramo 2 guardaba siete (la costumbre) y el 1, seis: lo
+ * que falta cuenta 0.
+ */
+export const NUM_PTS = 8;
+/** La mano encendida (regla 6, S6): lo que suma en cada una de sus próximas piezas, y cuántas. */
+export const MANO_PTS = 3, MANO_PIEZAS = 3;
 
 /** Puntos de la herramienta con que se hace (regla 5): sin ella −4; por grado. */
 export const HERR_PUNTOS = [-2, 0, 1, 2, 3, 3] as const;
@@ -205,6 +210,8 @@ export const CAUSA = {
   /** Costumbre (regla 11): "la costumbre de 64 piezas". */
   costumbre: (n: number) => `la costumbre de ${n} piezas`,
   aguja: (g: number) => (g < 0 ? "sin aguja" : "su aguja de hueso"),
+  /** Tramo 3: la mano encendida (regla 6). */
+  mano: (who: string) => `la mano encendida de ${who}`,
 };
 
 /** Cómo se dice el lugar según sus puntos (contrato con obras.ts: −2 aire, 0 rincón, +1 taller, +2 completo). */
@@ -340,6 +347,48 @@ export const ELAB = {
   // Libro de inventos.
   libroPrimer: (nombre: string, trad: string, who: string, anio: number) => `Primer objeto: ${nombre} («${trad}»), de ${who}, año ${anio}.`,
   libroHay: (n: number, plural: string, mejor: string) => `Hay ${n} ${plural}${mejor ? `; la mejor, ${mejor}` : ""}.`,
+
+  // ------------------------------------------------------------------ tramo 3
+  // Mano encendida (regla 6, S6). Momento ≤ 60; aviso y crónica ≤ 120.
+  momentoMano: (a: string) => `${a} tiene la mano encendida`,
+  manoAviso: (a: string, dias: number) => `${a} tiene la mano encendida: lleva ${dias} días contento en su oficio y sus próximas tres piezas saldrán mejor.`,
+  manoFicha: (n: number) => `✨ Mano encendida: ${n === 1 ? "le queda una pieza" : `le quedan ${n} piezas`}.`,
+  manoApaga: (a: string) => `Se le apagó la mano a ${a}.`,
+  manoObra: "La mano encendida la volvió obra.",
+  // Aprendiz formal (E10, regla 12d). Carta: título ≤ 31, texto ≤ 120.
+  aprCarta: (m: string) => `${m} pide un aprendiz`,
+  aprTexto: (m: string, a: string) => `Solo ${m} sabe hacer lo fino. Si le pasa algo, se pierde la mano: ¿le damos a ${a} de aprendiz?`,
+  aprCausa: (m: string) => `${m} es la única de la colonia con oficio para lo fino (artesanía 5 o más).`,
+  aprOpciones: ["Sí, que aprenda", "Ahora no"] as const,
+  aprSi: (m: string, a: string) => `${a} trabaja ahora junto a ${m}: aprende más rápido y firma con la marca del taller.`,
+  aprNo: "Nadie toma aprendiz por ahora: lo volverán a pedir en un año.",
+  momentoAprendiz: (m: string, a: string) => `${m} toma a ${a} de aprendiz`,
+  cronicaAprendiz: (m: string, a: string) => `${m} tomó a ${a} de aprendiz en el taller.`,
+  fichaAprendiz: (m: string) => `🧑‍🏭 Aprendiz de ${m}.`,
+  fichaMaestroDe: (a: string) => `🧑‍🏭 Enseña a ${a}.`,
+  fichaJuega: (que: string) => `🧸 Juega a hacer ${que} junto al taller.`,
+  juguetes: ["herramientitas de palo", "vasijitas de barro", "ropitas de trapo", "banquitos de piedra"] as const,
+  hechoTaller: (who: string, m: string, anio: number) => `Hecho por ${who}, aprendiz de ${m}, año ${anio}`,
+  // Pieza de prueba y título de maestro (E17, regla 12e).
+  pruebaCarta: (a: string) => `${a} quiere su pieza de prueba`,
+  pruebaTexto: (a: string, n: number) => `Lleva ${n} piezas hechas. Pide la mejor piedra para mostrar que es maestro: si sale fina o mejor, lo será.`,
+  pruebaCausa: (a: string, nivel: number, n: number) => `${a} tiene artesanía ${nivel} y ${n} piezas de su oficio.`,
+  pruebaOpciones: ["Dale lo mejor", "Que espere"] as const,
+  pruebaSi: (a: string) => `${a} hará su pieza de prueba con lo mejor que haya.`,
+  pruebaNo: (a: string) => `${a} esperará un año para su pieza de prueba.`,
+  momentoPrueba: (a: string) => `${a} presenta su pieza de prueba`,
+  pruebaOk: (a: string, pieza: string) => `${a} presentó su pieza de prueba (${pieza}) y la colonia la nombró maestra del oficio.`,
+  pruebaMal: (a: string, grado: string) => `La pieza de prueba de ${a} salió ${grado}: lo volverá a intentar en un año.`,
+  cronicaPruebaOk: (a: string, pieza: string, word: string) => `${a} presentó su pieza de prueba, ${pieza} llamada ${word}, y fue nombrada maestra.`,
+  cronicaPruebaMal: (a: string, grado: string) => `La pieza de prueba de ${a} salió ${grado}; no la nombraron maestra.`,
+  maestroTitulo: (t: string) => `Maestra ${t}`.replace("Maestra tallador", "Maestro tallador").replace("Maestra alfarero", "Maestro alfarero").replace("Maestra costurero", "Maestro costurero").replace("Maestra picapedrero", "Maestro picapedrero"),
+  prueba: "Pieza de prueba: queda en el taller con su nombre.",
+  cronicaObraMano: (a: string, pieza: string, word: string, trad: string) => `Con la mano encendida, ${a} hizo ${pieza} y la llamaron ${word} («${trad}»): una obra.`,
+  // La obra del arrebato (regla 6): una forma de su familia, con el material de su oficio.
+  obraArrebato: (pieza: string) => `Obra de un arrebato: ${pieza}.`,
+  expuesta: "Está a la vista en el taller: no se gasta ni se presta.",
+  // Pérdida de una pieza con nombre (regla 8).
+  cronicaNombrePerdida: (pieza: string, word: string, who: string) => `${who} perdió ${word}, ${pieza}.`,
 };
 
 /** Motivos del estilo de una cultura (regla 9), de su semilla. */

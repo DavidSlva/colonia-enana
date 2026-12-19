@@ -41,6 +41,7 @@ function libroPaginaHtml(p: LibroPagina, k?: SaberUI): string {
   } else h += `<p class="pq">Lo sabían los fundadores al llegar.</p>`;
   if (p.primera) h += `<p class="pp">📜 ${esc(p.primera)}</p>`;
   if (p.vista) h += `<p class="pv">👁 ${esc(p.vista)}</p>`;
+  if (p.objeto) h += `<p class="pp">🏺 ${esc(p.objeto)}</p>`;
   if (p.falta && !lost) h += `<p class="pf">⏳ ${esc(p.falta)}</p>`;
   h += lost
     ? `<p class="pl">✝ Se olvidó${p.lostYear ? ` en el año ${p.lostYear}` : ""}: lo que se hizo queda, pero nadie sabe hacerlo de nuevo.</p>`

@@ -454,7 +454,17 @@ export class CiudadesModule {
   /** Lo que aprendió la despierta (si su historia es corta, lo de antes o lo prestado de la principal). */
   tasasDe(c: Ciudad): Tasas {
     const t = aprender(this.hist);
-    if (t.dias >= 10 || !c.tasas) return t;
+    if (t.dias >= 10 || !c.tasas) {
+      // REV7B-01: un año sin suerte enseña "nadie nace". Lo que se aprende no baja de lo que esperan las parejas
+      // de hoy (embarazos en curso y parejas fértiles, `nacimientosEsperados`), por cabeza y día.
+      const sim = this.sim;
+      const pop = sim.agents.alive;
+      if (t.dias >= 10 && pop > 0 && sim.people instanceof People) {
+        const esp = Math.trunc(sim.people.nacimientosEsperados(HIST_DIAS) / (pop * HIST_DIAS));
+        if (esp > t.nac) t.nac = esp;
+      }
+      return t;
+    }
     return c.tasas;
   }
 

@@ -215,6 +215,7 @@ export function applyEffect(ctx: EventsCtx, e: Efecto, run: EffectRun): void {
         // Fase 6: la obra recibe nombre en la lengua de la colonia ({obra} en los textos). Sin azar de la partida.
         const nm = ctx.sim.lengua?.fresh(0, "obra", (Math.imul(p + 1, 0x85ebca6b) ^ ctx.tick) >>> 0);
         st.artifacts.push(nm ? { p, t: ctx.tick, n: nm.word } : { p, t: ctx.tick });
+        st.obraHook?.();
         run.vars.obra = nm ? `${nm.word}, «${nm.spanish ?? nm.gloss}»` : "su obra maestra";
       }
       break;

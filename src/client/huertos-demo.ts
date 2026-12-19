@@ -9,6 +9,7 @@ import { Tile } from "../core/map";
 import { FARM_COST } from "../core/sim";
 import { huertosOf, Etapa, Peste, PesteEtapa } from "../core/systems/huertos";
 import { CULTIVOS } from "../content/huertos";
+import { DESPENSA_LLENA_DIAS } from "../core/systems/tuning";
 
 export function demoHuertos(sim: Sim): { x: number; y: number; z: number } | null {
   const h = huertosOf(sim);
@@ -53,6 +54,8 @@ export function demoHuertos(sim: Sim): { x: number; y: number; z: number } | nul
     }
   }
   h.seeds[0] = Math.max(h.seeds[0], 20);
+  // ECON-01 (la despensa llena): con comida de sobra, el bancal vacío (el 9) dice que espera en vez de sembrar.
+  sim.stock.food = Math.max(sim.stock.food, (DESPENSA_LLENA_DIAS + 5) * sim.agents.alive);
   h.version++;
   return { x: x0 + 1, y: y0 + 1, z };
 }
