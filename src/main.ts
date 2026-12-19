@@ -2,7 +2,6 @@
  * Hilo principal: dibuja las fotos que manda la simulación (Web Worker) y le envía las órdenes.
  * Nada de la simulación corre aquí.
  */
-import { demoHuertosAt } from "./client/huertos-demo";
 import { Mark, Tile } from "./core/map";
 import {
   BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID, handFlags,
@@ -722,7 +721,7 @@ function updateHint(): void {
   } else if (tool === "farm" && farmWater) {
     // LUGAR-01: la franja clara es donde un huerto rinde entero.
     const pr = slow?.pressure;
-    hint.text.textContent = `🌱 Claro: agua a ${pr?.waterRadius ?? 3} casillas, el huerto rinde entero. Lejos, ${pr ? `el ${pr.dryFarmPct} %` : "menos"}.`;
+    hint.text.textContent = `🌱 Claro: agua a ${pr?.waterRadius ?? 3} casillas, el bancal crece entero; ${pr?.farLine || "lejos, menos"}.`;
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
   } else if (selected !== null && sheet.drafted) {
@@ -2734,7 +2733,9 @@ if (new URLSearchParams(location.search).get("demo") === "obras") {
 
 // Fase 6f: `?demo=huertos` deja en la consola demoHuertos(): diez bancales en estados distintos en el nivel 1, con la
 // cámara encima (src/client/huertos-demo.ts); verBancal(k) abre la tarjeta del bancal k (0 a 9).
-if (new URLSearchParams(location.search).get("demo") === "huertos") {
+// CIE6-04: el código de la demo se carga con import() solo con `?demo=huertos` (arrastra el núcleo de la simulación,
+// que no va en el bundle de la pantalla; scripts/revisar-bundle.mjs lo comprueba en cada build).
+if (new URLSearchParams(location.search).get("demo") === "huertos") void import("./client/huertos-demo").then(({ demoHuertosAt }) => {
   const at = () => (snap ? demoHuertosAt(snap.w, snap.h) : null);
   (window as unknown as { demoHuertos: () => void }).demoHuertos = () => {
     send({ type: "demo_huertos" });
@@ -2752,7 +2753,7 @@ if (new URLSearchParams(location.search).get("demo") === "huertos") {
     tileAsked = { x, y, z: a.z };
     send({ type: "query", what: "tile", x, y, z: a.z });
   };
-}
+});
 
 // Fase 7c: `?demo=trato` deja en la consola demoTrato(): llegan comerciantes ya, con algo apartado para tratar.
 if (new URLSearchParams(location.search).get("demo") === "trato")

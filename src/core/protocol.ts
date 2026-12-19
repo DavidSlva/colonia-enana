@@ -352,6 +352,12 @@ export interface PlacePressure {
   farmsDry: number;
   dryFarmPct: number;
   waterRadius: number;
+  /**
+   * CIE6-03: la fila 🌱 (lo que más les falta a los bancales y lo que crecen lejos del agua: huertos.ts `lineaLugar`) y
+   * lo que crece un bancal lejos del agua ("lejos, al 25 % (al 75 % regado a mano o con barba de roca)"; "" si no importa).
+   */
+  farmsLine?: string;
+  farLine?: string;
   /** Fase 6f: la semilla guardada ("bollo 14, barba 3") y si faltan manos para los bancales (la línea, o vacío). */
   seed?: string;
   hands?: string;

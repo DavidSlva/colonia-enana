@@ -97,14 +97,20 @@ export const OBJETO = {
       fuego
         ? "Cúpula de barro junto a la hoguera: la tanda que se cocina a su lado da una ración más."
         : "Frío: sin hoguera encendida cerca, la tanda sale como en la brasa.",
+    // VIS6-02: el horno queda, pero sin el saber nadie recuerda usarlo (la ración de más pide "horno": stoneage.ts).
+    olvidado: "Cúpula de barro junto a la hoguera, pero nadie recuerda usarla: la tanda sale como en la brasa.",
   },
   estantes: {
     titulo: "🗄 Despensa de roca",
     texto: "Estantes de piedra contra la roca, lejos del calor: mientras estén, lo crudo guardado se pudre un quinto menos.",
+    // VIS6-02: sin el saber nadie ordena la despensa (systems/vista.ts `conserva`).
+    olvidado: "Estantes de piedra contra la roca, pero nadie recuerda ordenar la despensa: lo crudo se pudre como antes.",
   },
   circulo: {
     titulo: "⭕ Círculo de los mayores",
     texto: "Aquí se sientan los mayores a zanjar las peleas: con el círculo, una discusión deja la mitad de rencor.",
+    // VIS6-02: el rencor a la mitad pide el saber "consejo" (people.ts).
+    olvidado: "Piedras en rueda donde se sentaban los mayores, pero nadie recuerda la ronda: una discusión deja todo su rencor.",
   },
   piedra: {
     titulo: "🪦 Piedra de rito",

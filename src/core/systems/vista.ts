@@ -401,8 +401,16 @@ export class Vista {
     const v = this.objeto(OBJ_VASIJAS);
     if (v && v.n > 0) red += raw <= 0 ? CONSERVA_VASIJAS : Math.floor((CONSERVA_VASIJAS * Math.min(raw, v.n * VASIJA_CAP)) / raw);
     if (this.humea()) red += CONSERVA_HUMO;
-    if (this.objeto(OBJ_ESTANTES)) red += CONSERVA_DESPENSA;
+    if (this.estantesSirven()) red += CONSERVA_DESPENSA;
     return red;
+  }
+
+  /**
+   * VIS6-02: los estantes conservan solo mientras alguien sabe ordenar la despensa ("almacen"); olvidado el saber,
+   * quedan en el mapa sin efecto y su tarjeta lo dice (como el ahumadero sin quien sepa ahumar).
+   */
+  private estantesSirven(): boolean {
+    return !!this.objeto(OBJ_ESTANTES) && this.sim.saber?.unlocked("almacen") === true;
   }
 
   /** Pone un objeto (y lo cuenta); -1 si no hubo lugar. */
@@ -534,12 +542,13 @@ export class Vista {
         const t = OBJETO.vasijas.texto(o.n, VASIJA_CAP, cubre);
         return { titulo: OBJETO.vasijas.titulo, texto: sim.saber?.unlocked("vasijas") === true ? t : `${t} ${OBJETO.vasijas.olvidado}` };
       }
+      // VIS6-02: la tarjeta dice lo que el objeto hace hoy; olvidado el saber, lo dice ("nadie recuerda usarlo").
       case OBJ_HORNO:
-        return { titulo: OBJETO.horno.titulo, texto: OBJETO.horno.texto(this.fuegoCerca(o.pos)) };
+        return { titulo: OBJETO.horno.titulo, texto: sim.saber?.unlocked("horno") === true ? OBJETO.horno.texto(this.fuegoCerca(o.pos)) : OBJETO.horno.olvidado };
       case OBJ_ESTANTES:
-        return { titulo: OBJETO.estantes.titulo, texto: OBJETO.estantes.texto };
+        return { titulo: OBJETO.estantes.titulo, texto: this.estantesSirven() ? OBJETO.estantes.texto : OBJETO.estantes.olvidado };
       case OBJ_CIRCULO:
-        return { titulo: OBJETO.circulo.titulo, texto: OBJETO.circulo.texto };
+        return { titulo: OBJETO.circulo.titulo, texto: sim.saber?.unlocked("consejo") === true ? OBJETO.circulo.texto : OBJETO.circulo.olvidado };
       case OBJ_PIEDRA:
         return {
           titulo: OBJETO.piedra.titulo,

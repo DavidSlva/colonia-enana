@@ -8,6 +8,11 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-19 01:14](corridas/2026-12-19_011424_rapidas.md) | ⚡ rápidas | 34daf13* | 730 / 0 | 1 min 46 s | 1 arregladas, −50 % |
+| [12-19 01:12](corridas/2026-12-19_011215_rapidas.md) | ⚡ rápidas | 34daf13* | 729 / **1** | 3 min 34 s | 1 arregladas, −13 % |
+| [12-19 01:08](corridas/2026-12-19_010802_lentas-parcial.md) | 🐢 lentas (parcial) | 34daf13* | 2 / 0 | 20.4 s | — |
+| [12-19 01:05](corridas/2026-12-19_010517_rapidas.md) | ⚡ rápidas | 34daf13* | 720 / **2** | 4 min 5 s | 2 fallas nuevas, +150 % |
+| [12-19 00:56](corridas/2026-12-19_005625_rapidas-parcial.md) | ⚡ rápidas (parcial) | 34daf13* | 1 / 0 | 4.9 s | — |
 | [12-19 00:13](corridas/2026-12-19_001314_lentas-parcial.md) | 🐢 lentas (parcial) | ea06b76* | 1 / 0 | 1 min 38 s | — |
 | [12-19 00:11](corridas/2026-12-19_001136_lentas-parcial.md) | 🐢 lentas (parcial) | ea06b76* | 2 / 0 | 24.4 s | — |
 | [12-19 00:10](corridas/2026-12-19_001058_rapidas.md) | ⚡ rápidas | ea06b76* | 721 / 0 | 1 min 38 s | −8 % |
@@ -21,9 +26,7 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-18 23:21](corridas/2026-12-18_232114_lentas-parcial.md) | 🐢 lentas (parcial) | 2a497d7* | 1 / 0 | 3 min 13 s | — |
 | [12-18 23:18](corridas/2026-12-18_231801_lentas-parcial.md) | 🐢 lentas (parcial) | 2a497d7* | 1 / 0 | 3 min 13 s | — |
 | [12-18 23:15](corridas/2026-12-18_231529_rapidas-parcial.md) | ⚡ rápidas (parcial) | 0aa6103 | 4 / 0 | 10.9 s | — |
-| [12-18 23:14](corridas/2026-12-18_231447_lentas-parcial.md) | 🐢 lentas (parcial) | 2a497d7* | 1 / 0 | 3 min 23 s | — |
 | [12-18 23:13](corridas/2026-12-18_231355_rapidas.md) | ⚡ rápidas | 2a497d7* | 719 / 0 | 2 min 18 s | −8 % |
-| [12-18 23:11](corridas/2026-12-18_231124_lentas-parcial.md) | 🐢 lentas (parcial) | 2a497d7* | 2 / 0 | 12.8 s | — |
 | [12-18 23:09](corridas/2026-12-18_230931_rapidas.md) | ⚡ rápidas | 2a497d7* | 719 / 0 | 2 min 13 s | +0 % |
 | [12-18 23:02](corridas/2026-12-18_230248_rapidas.md) | ⚡ rápidas | 2a497d7* | 719 / 0 | 2 min 31 s | +14 % |
 | [12-18 22:55](corridas/2026-12-18_225537_rapidas.md) | ⚡ rápidas | 2a497d7* | 718 / **1** | 2 min 36 s | 1 fallas nuevas, +18 % |

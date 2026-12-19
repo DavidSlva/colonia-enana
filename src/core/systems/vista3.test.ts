@@ -69,6 +69,22 @@ describe("objetos del saber (fase 6e, tajada 3)", () => {
     for (const p of pos) expect(b.v.tarjetaEn(p)?.titulo).toBeTruthy();
   });
 
+  it("VIS6-02: olvidado el saber, horno, estantes y círculo lo dicen en su tarjeta y los estantes dejan de conservar", () => {
+    const keys = ["horno", "almacen", "consejo"];
+    const b = flat(4, keys);
+    b.sim.stock.food = 200;
+    run(b.sim, 2 * TICKS_PER_DAY);
+    const tipos = [OBJ_HORNO, OBJ_ESTANTES, OBJ_CIRCULO];
+    for (const t of tipos) expect(b.v.tarjetaEn(b.v.objeto(t)!.pos)!.texto, `tipo ${t}`).not.toContain("nadie recuerda");
+    const g = vistaGanchos(b.sim)!;
+    expect(g.conserva(100)).toBeGreaterThan(0);
+    keys.length = 0; // se olvidan los tres (los objetos quedan en el mapa)
+    for (const t of tipos) expect(b.v.tarjetaEn(b.v.objeto(t)!.pos)!.texto, `tipo ${t}`).toContain("nadie recuerda");
+    expect(b.v.tarjetaEn(b.v.objeto(OBJ_HORNO)!.pos)!.texto).not.toContain("ración más");
+    expect(b.v.tarjetaEn(b.v.objeto(OBJ_CIRCULO)!.pos)!.texto).not.toContain("mitad de rencor");
+    expect(g.conserva(100)).toBe(0);
+  });
+
   it("lo que se pudre depende de lo que hay: vasijas que cubren, ahumadero que humea y estantes", () => {
     const b = flat(2, ["conserva", "almacen", "vasijas"]);
     b.sim.stock.food = 300;

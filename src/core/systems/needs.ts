@@ -27,7 +27,7 @@ import { releaseJob } from "./jobs";
 import { refreshSpeed } from "./control";
 import { TICKS_PER_DAY, SEASONS, dateOf } from "../calendar";
 import { eventsOf } from "../events";
-import { climateOf } from "./clima";
+import { huertosOf } from "./huertos";
 import {
   HUNGER_EAT,
   STARVE_SLOWDOWN,
@@ -41,7 +41,6 @@ import {
   DRAFTED_FATIGUE_SLEEP,
   WORK_XP_PER_PASS,
   NO_FOOD_THOUGHT_EVERY,
-  FARM_WATER_RADIUS,
 } from "./tuning";
 
 /**
@@ -66,20 +65,18 @@ export function hungerWhy(sim: Sim, st: SystemsState, a: number): string {
   const d = dateOf(since);
   const days = Math.max(1, Math.round((sim.tick - since) / TICKS_PER_DAY));
   const out = [`Llevaba ${days} ${days === 1 ? "día" : "días"} sin comer: su última comida fue el día ${d.day} de ${SEASONS[d.season]}.`];
-  const winter = dateOf(sim.tick).season === 3;
+  // CIE6-03 (cimiento 16): lo que de verdad le faltó a la comida de los bancales (huertos.ts `porQueFalta`): manos,
+  // semilla, la peste o la condición que manda; no un recuento de casillas con la regla de antes de la fase 6f.
   const n = st.farms;
-  const under = n - st.farmsSurface;
-  if (n === 0) out.push("La colonia no tenía ni un huerto.");
-  else if (winter && under * 2 < n)
-    out.push(`De ${n} ${n === 1 ? "huerto" : "huertos"}, ${under === 0 ? "ninguno estaba" : `solo ${under} estaba${under === 1 ? "" : "n"}`} bajo tierra, y en invierno la helada frena los de arriba.`);
-  else out.push(`${n} ${n === 1 ? "huerto no alcanzaba" : "huertos no alcanzaban"} para ${sim.agents.alive} bocas.`);
-  // Fase 4 ("El lugar aprieta"): los huertos secos rinden menos donde llueve poco.
-  const dry = st.farmsDry;
-  if (dry > 0) {
-    const pct = climateOf(sim).dryFarmPct;
-    out.push(`${dry === n ? (n === 1 ? "Era seco" : "Todos eran secos") : `${dry} de ellos eran secos`}: sin agua a ${FARM_WATER_RADIUS} casillas, aquí un huerto da ${pct === 25 ? "la cuarta parte" : "la mitad"}.`);
-    out.push("Junto al agua, un huerto rinde entero.");
-  } else out.push("Un huerto bajo tierra da comida todo el año.");
+  const h = huertosOf(sim);
+  const mouths = sim.agents.alive;
+  if (n === 0) out.push("La colonia no tenía ni un bancal: la comida del huerto sale de bancales que alguien siembra y cosecha.");
+  else if (!h) out.push(`${n} casillas de huerto no alcanzaban para ${mouths} bocas.`);
+  else {
+    const f = h.porQueFalta(true);
+    if (f.id === "nada") out.push(`${f.texto.slice(0, -1)}, pero no alcanzaban para ${mouths} bocas.`);
+    else out.push(f.texto);
+  }
   return out.join(" ");
 }
 

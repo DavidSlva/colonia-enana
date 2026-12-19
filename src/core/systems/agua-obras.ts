@@ -22,8 +22,8 @@
  *    FARM_WATER_RADIUS casillas de su cauce, y se bebe de ella; lo que riega gasta de su cuenca.
  *  - CRECIDA DE LA VEGA (solo con río): en la estación de lluvias, algunos años (según la semilla y el año, sin azar
  *    guardado) el río crece. Tres días antes sale la carta "El río viene crecido" y la vega (suelo a VEGA_DIST casillas
- *    del río) se marca en el mapa; el día llega, la vega se cubre CRECIDA_DIAS días y al bajar deja limo: un huerto con
- *    limo da la mitad más hasta el fin del año siguiente.
+ *    del río) se marca en el mapa; el día llega, la vega se cubre CRECIDA_DIAS días y al bajar deja limo: una casilla
+ *    de bancal con limo rinde la mitad más al cosecharla hasta el fin del año siguiente (CIE6-01: nunca comida sola).
  *
  * Contrato con la fase 6f (huertos vivos): `Agua.fuenteAgua(i)` y `Agua.aguaDisponible(i)` dicen qué agua llega a la
  * casilla i (cuenca cercana, acequia o pozo, y cuán llena está), y `limo(i)` si tiene limo. Ver docs/decisiones.md.
@@ -42,7 +42,7 @@ import { cancelJob, releaseJob } from "./jobs";
 import { JOB_ACEQUIA, JOB_NASA, JOB_POZO, JOB_TAPAR } from "./worktypes";
 import { climateOf } from "./clima";
 import { DAYS_PER_SEASON, TICKS_PER_DAY, dateOf } from "../calendar";
-import { FARM_PERIOD, FARM_WATER_RADIUS, FARM_YIELD } from "./tuning";
+import { FARM_WATER_RADIUS } from "./tuning";
 import { HechoTipo } from "../cronica/api";
 import { vistaOf } from "./vista";
 
@@ -88,9 +88,9 @@ export const VEGA_DIST = 2;
 export const CRECIDA_PCT = 50;
 export const CRECIDA_DIAS = 4;
 export const CRECIDA_AVISO = 3;
-/** Un huerto con limo da esta parte más (½: la mitad más). */
-const LIMO_NUM = 1;
-const LIMO_DEN = 2;
+/** Una casilla de bancal con limo rinde esta parte más al cosecharla (½: la mitad más; huertos.ts `reap`). */
+export const LIMO_NUM = 1;
+export const LIMO_DEN = 2;
 
 /** Opciones de las cartas. */
 export const WET_OPTIONS = ["No picar ahí", "⛏ Picar igual"];
@@ -932,7 +932,7 @@ export class AguaObras {
         title: "El río viene crecido",
         text:
           `El agua baja turbia y más alta. En ${CRECIDA_AVISO} días cubrirá la vega (marcada en el mapa: ${v.length} casillas${farms ? `, ${farms} de huerto` : ""}) durante ${CRECIDA_DIAS} días. ` +
-          `Lo que quede allí se moja: los huertos de la vega no dan mientras estén bajo el agua y quien esté ahí sale. Al bajar deja limo: ${first ? "un huerto con limo da la mitad más" : "los huertos con limo dan la mitad más"} hasta el fin del año que viene.`,
+          `Lo que quede allí se moja: los huertos de la vega no dan mientras estén bajo el agua y quien esté ahí sale. Al bajar deja limo: ${first ? "un bancal con limo rinde la mitad más al cosecharlo" : "los bancales con limo rinden la mitad más al cosecharlos"} hasta el fin del año que viene.`,
         options: [],
         gravity: "amenaza",
         cause: "Es la estación de las lluvias: el río junta el agua de todo el valle y se sale de su cauce por la vega, la tierra baja a sus lados.",
@@ -975,25 +975,17 @@ export class AguaObras {
       cr.state = 0;
       cr.tiles = [];
       cr.prev = [];
-      sim.say(`El río volvió a su cauce y dejó limo en la vega (${back} casillas${farms ? `; ${farms} de huerto darán la mitad más` : ""}).`);
+      sim.say(`El río volvió a su cauce y dejó limo en la vega (${back} casillas${farms ? `; ${farms} de bancal rendirán la mitad más al cosecharlas` : ""}).`);
       this.version++;
     }
   }
 
-  /** Lo que da de más el limo hoy: la mitad de lo que da un huerto de la superficie por día, por huerto con limo. */
-  private limoDay(today: number, season: number): void {
-    if (this.limoUntil.size === 0) return;
-    const m = this.m;
-    let n = 0;
-    for (const [i, u] of this.limoUntil) {
-      if (u < today) this.limoUntil.delete(i);
-      else if (m.tiles[i] === Tile.Farm) n++;
-    }
-    if (n === 0) return;
-    const every = climateOf(this.sim).farmSurfaceEvery[season] ?? 1;
-    if (every === 0) return;
-    const perFarm = (FARM_YIELD * TICKS_PER_DAY) / FARM_PERIOD / every;
-    this.sim.stock.food += Math.floor((n * perFarm * LIMO_NUM) / LIMO_DEN);
+  /**
+   * El limo se acaba al fin del año siguiente a la crecida. CIE6-01 (cimiento 20): el limo ya no da comida sola por
+   * casilla; rinde la mitad más en la cosecha del bancal (huertos.ts `reap`), que hace un granjero.
+   */
+  private limoExpire(today: number): void {
+    for (const [i, u] of this.limoUntil) if (u < today) this.limoUntil.delete(i);
   }
 
   // ---------------------------------------------------------------- el día
@@ -1016,7 +1008,7 @@ export class AguaObras {
         if (!c.built[k] && m.tiles[c.tiles[k]] === Tile.Open && this.st.jobs.jobAt[c.tiles[k]] < 0) this.st.jobs.create(c.tiles[k], JOB_ACEQUIA);
     for (const p of this.pozos) if (p.done < p.depth && this.st.jobs.jobAt[p.pos] < 0) this.st.jobs.create(p.pos, JOB_POZO);
     this.crecidaDay(today, year);
-    this.limoDay(today, d.season);
+    this.limoExpire(today);
   }
 
   // ---------------------------------------------------------------- pantalla
@@ -1101,7 +1093,7 @@ export class AguaObras {
       if (this.orilla(i) >= 0 && (!this.sim.saber || this.sim.saber.has("acequia"))) out.canalDesde = true;
     }
     if (m.zOf(i) === 0 && (t === Tile.Open || t === Tile.Farm)) {
-      if (this.limo(i)) out.vega = `Limo de la crecida: ${t === Tile.Farm ? "este huerto da" : "un huerto aquí daría"} la mitad más hasta el fin del año que viene.`;
+      if (this.limo(i)) out.vega = `Limo de la crecida: ${t === Tile.Farm ? "este bancal rinde" : "un bancal aquí rendiría"} la mitad más al cosecharlo, hasta el fin del año que viene.`;
       else if (this.crecida.state === 1 && this.crecida.tiles.includes(i)) out.vega = "Vega del río: en unos días la cubrirá la crecida.";
     }
     return Object.keys(out).length ? out : null;

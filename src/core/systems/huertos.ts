@@ -39,6 +39,7 @@ import { TICKS_PER_DAY, dateOf } from "../calendar";
 import { climateOf } from "./clima";
 import { aguaOf } from "./agua";
 import { waterNear } from "./farms";
+import { LIMO_NUM, LIMO_DEN } from "./agua-obras";
 import { cancelJob } from "./jobs";
 import { JOB_SEMBRAR, JOB_COSECHAR, JOB_ESCARDAR, JOB_CAMA, JOB_REGAR, isFarmJob, SKILL_AGRICULTURA } from "./worktypes";
 import { stoneAgeOf } from "./stoneage";
@@ -67,6 +68,7 @@ import {
   SEMILLA_RESERVA_PCT,
   RIESGO_UMBRAL,
   CASILLAS_POR_GRANJERO,
+  FARM_WATER_RADIUS,
 } from "./tuning";
 
 export const HUERTOS_BLOB = "huertos";
@@ -371,6 +373,34 @@ export class Huertos {
     this.bancales = next;
     this.byTile = by;
     this.version++;
+    this.recount();
+  }
+
+  /**
+   * CIE6-05: el único recuento de huertos (`SystemsState.farms`, `farmsSurface`, `farmsDry`, `farmsSurfaceDry`), en
+   * casillas de bancal. "Seco" es una sola idea: el bancal cuya condición que falta (la peor, o la que empata con ella)
+   * es el agua, medida en su pasada del día con el riego a mano y la barba. Barato: O(bancales).
+   */
+  private recount(): void {
+    let all = 0,
+      surf = 0,
+      dry = 0,
+      surfDry = 0;
+    for (const b of this.bancales) {
+      const n = b.tiles.length;
+      const d = b.pct < 100 && (b.lack === Falta.Agua || b.lack2 === Falta.Agua);
+      all += n;
+      if (d) dry += n;
+      if (b.z === 0) {
+        surf += n;
+        if (d) surfDry += n;
+      }
+    }
+    const st = this.st;
+    st.farms = all;
+    st.farmsSurface = surf;
+    st.farmsDry = dry;
+    st.farmsSurfaceDry = surfDry;
   }
 
   /** Bancal nuevo con las casillas `part`: el estado del viejo con el que más comparte, o uno vacío. */
@@ -540,6 +570,7 @@ export class Huertos {
     }
     for (let k = 0; k < this.bancales.length; k++) this.plan(k);
     if (slice === SLICES - 1) this.dailyColony();
+    this.recount();
   }
 
   /** Lo podrido de la despensa vuelve a la cama (lugar.ts) y sube la mosquilla. */
@@ -877,7 +908,13 @@ export class Huertos {
     if (b.pest === Peste.Mosquilla && b.pStage === PesteEtapa.Brote) f = f / 2;
     if (green) f = (f * b.growth) / (2 * c.ciclo * 100);
     const bonus = sim.saber?.unlocked("huerto_rinde") ? 125 : 100;
-    const milli = Math.floor((c.rinde * n * b.mult * bonus * f) / 10_000) + this.resto;
+    // CIE6-01: el limo de la crecida (agua-obras.ts) no da comida solo: la casilla con limo rinde la mitad más al
+    // cosecharla. Solo en la vega (la superficie).
+    const limo = this.limoTiles(b, b.reaped, b.reaped + n);
+    const milli =
+      (limo === 0
+        ? Math.floor((c.rinde * n * b.mult * bonus * f) / 10_000)
+        : Math.floor((c.rinde * (n * LIMO_DEN + limo * LIMO_NUM) * b.mult * bonus * f) / (10_000 * LIMO_DEN))) + this.resto;
     const got = Math.floor(milli / 1000);
     this.resto = milli - got * 1000;
     this.store(b.crop, got, pid, t);
@@ -898,6 +935,15 @@ export class Huertos {
       vistaOf(sim)?.momentoOtro("primera_cosecha", "Primera cosecha", TEXTOS.tiraCosecha(firstName(N)), pid, t);
       sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, a: pid, s: "huerto:cosecha", x: TEXTOS.cronCosecha(N) });
     }
+  }
+
+  /** Casillas con limo de la crecida entre las posiciones [from, to) del bancal (0 bajo tierra o sin el agua). */
+  private limoTiles(b: Bancal, from = 0, to = b.tiles.length): number {
+    const aq = b.z === 0 ? aguaOf(this.sim) : undefined;
+    if (!aq) return 0;
+    let n = 0;
+    for (let j = from; j < to && j < b.tiles.length; j++) if (aq.limo(b.tiles[j])) n++;
+    return n;
   }
 
   private remakeBed(b: Bancal, pid: number, t: number): void {
@@ -1112,6 +1158,142 @@ export class Huertos {
     if (old !== this.semillero) this.version++;
   }
 
+  // ------------------------------------------------------------------ por qué falta la comida (CIE6-03)
+
+  /**
+   * % al que crece aquí un bancal de bollo sin agua viva a FARM_WATER_RADIUS casillas (la ley del mínimo, solo el
+   * agua): `solo`, sin que nadie lo riegue (la humedad del lugar, más la acequia del saber si se sabe); `cuidado`, con
+   * lo que la colonia hace sola (riego a mano, o barba de roca, que aguanta lo seco: 75 % como mínimo).
+   */
+  secoPct(): { solo: number; cuidado: number } {
+    const sim = this.sim;
+    const clim = climateOf(sim);
+    const solo = sim.saber?.unlocked("huerto_riego") ? clim.dryFarmPct + Math.floor((100 - clim.dryFarmPct) / 2) : clim.dryFarmPct;
+    return { solo, cuidado: Math.max(solo, 75, CULTIVOS[BARBA].aguaMin) };
+  }
+
+  /**
+   * Lo que crece un bancal lejos del agua, en palabras que no mienten (cartas y consejos): "lejos, al 25 % (al 75 %
+   * regado a mano o con barba de roca)". "" si aquí lo seco no importa.
+   */
+  lejosTexto(): string {
+    const { solo, cuidado } = this.secoPct();
+    if (solo >= 100) return "";
+    return cuidado > solo ? `lejos, al ${solo} % (al ${cuidado} % regado a mano o con barba de roca)` : `lejos, al ${solo} %`;
+  }
+
+  /** CIE6-03: la fila 🌱 del almacén del lugar: lo que más les falta hoy a los bancales y lo que crecen lejos del agua. */
+  lineaLugar(): string {
+    const f = this.porQueFalta();
+    const l = this.lejosTexto();
+    return l ? `${f.texto} Junto al agua crecen enteros; ${l}.` : f.texto;
+  }
+
+  /** Bancales secos (su condición que falta es el agua): casillas y el % más bajo al que crecen hoy. */
+  secos(): { casillas: number; pct: number } {
+    let casillas = 0;
+    let pct = 100;
+    for (const b of this.bancales)
+      if (b.pct < 100 && (b.lack === Falta.Agua || b.lack2 === Falta.Agua)) {
+        casillas += b.tiles.length;
+        pct = Math.min(pct, b.pct);
+      }
+    return { casillas, pct };
+  }
+
+  /**
+   * CIE6-03 (cimiento 16): lo que más le falta hoy a la comida de los bancales, en una frase que no miente. Mira cada
+   * bancal (su trabajo esperando, su semilla, su peste, su cosecha pasada y la condición que manda por la ley del
+   * mínimo, que se mide en su pasada del día) y nombra la causa que toca más casillas. En el empate, la que antes se
+   * arregla: manos, semilla, peste, la condición. Lo usan la causa de una muerte de hambre (needs.ts `hungerWhy`), la
+   * carta "Huertos secos" (lugar.ts), la fila 🌱 del almacén y los consejos de estación (seasons.ts).
+   */
+  porQueFalta(pasado = false): FaltaComida {
+    this.ensure();
+    // Presente para los avisos ("faltan manos") y pasado para la causa de una muerte ("faltaron manos").
+    const v = (hoy: string, antes: string) => (pasado ? antes : hoy);
+    const total = this.tiles();
+    if (total === 0) return { id: "sin_bancales", casillas: 0, total: 0, texto: `La colonia no ${v("tiene", "tenía")} ni un bancal.` };
+    const knows = !this.sim.saber || this.sim.saber.unlocked("huertos");
+    const farmers = this.farmers();
+    let manos = 0,
+      semilla = 0,
+      peste = 0,
+      vacio = 0,
+      bien = 0;
+    const seedless: number[] = [];
+    const pestes = [0, 0, 0];
+    const lack = new Map<number, { n: number; pct: number }>();
+    for (const b of this.bancales) {
+      const n = b.tiles.length;
+      if (b.pest !== Peste.Ninguna && b.pStage === PesteEtapa.Brote) {
+        peste += n;
+        pestes[b.pest] += n;
+      } else if (b.stage === Etapa.Pasado || b.idle >= 2 || (farmers === 0 && !(b.stage === Etapa.Vacio && b.fallow))) manos += n;
+      else if (b.stage === Etapa.Vacio && b.fallow) vacio += n;
+      else if (b.stage === Etapa.Vacio && (this.seeds[b.crop] <= 0 || !knows)) {
+        semilla += n;
+        if (!seedless.includes(b.crop)) seedless.push(b.crop);
+      } else if (b.stage >= Etapa.Sembrado && b.pct < 100) {
+        const e = lack.get(b.lack) ?? { n: 0, pct: 100 };
+        e.n += n;
+        e.pct = Math.min(e.pct, b.pct);
+        lack.set(b.lack, e);
+      } else bien += n;
+    }
+    let worstLack: number = Falta.Nada;
+    let worst = { n: 0, pct: 100 };
+    for (const f of [...ORDEN_EMPATE, Falta.Moho]) {
+      const e = lack.get(f);
+      if (e && e.n > worst.n) {
+        worst = e;
+        worstLack = f;
+      }
+    }
+    const best = Math.max(manos, semilla, peste, worst.n, vacio);
+    const de = (n: number) => (n === total ? `las ${total} casillas de bancal` : `${n} de ${total} casillas de bancal`);
+    const De = (n: number) => de(n).charAt(0).toUpperCase() + de(n).slice(1);
+    if (best === 0) return { id: "nada", casillas: bien, total, texto: `${De(total)} ${v("crecen", "crecían")} bien.` };
+    if (manos === best) {
+      const cap = farmers * CASILLAS_POR_GRANJERO;
+      const who = farmers === 0 ? `nadie ${v("tiene", "tenía")} «Cultivar»` : `${farmers} ${farmers === 1 ? "granjero alcanza" : "granjeros alcanzan"} para ${cap}`;
+      return { id: "manos", casillas: manos, total, texto: `${v("Faltan", "Faltaron")} manos: ${de(manos)} ${v("esperan", "esperaban")} trabajo o se ${v("pasan", "pasaron")} sin cosechar (${who}).` };
+    }
+    if (semilla === best) {
+      const names = seedless.map((c) => CULTIVOS[c].id).join(" ni de ");
+      return {
+        id: "semilla",
+        casillas: semilla,
+        total,
+        texto: knows
+          ? `No ${v("hay", "había")} semilla de ${names}: ${de(semilla)} ${v("quedan", "quedaron")} sin sembrar.`
+          : `Nadie ${v("sabe", "sabía")} sembrar: ${de(semilla)} ${v("están", "quedaron")} vacías.`,
+      };
+    }
+    if (peste === best) {
+      const p = pestes[Peste.Moho] >= pestes[Peste.Mosquilla] ? Peste.Moho : Peste.Mosquilla;
+      return { id: "peste", casillas: peste, total, texto: `Brotó la peste (${PESTES[p].id}) en ${de(peste)}: ${p === Peste.Moho ? v("no dan", "no daban") : v("se pierde la mitad", "se perdía la mitad")}.` };
+    }
+    if (worst.n === best) {
+      const frase =
+        worstLack === Falta.Agua
+          ? `${v("les falta", "les faltaba")} agua (sin agua viva a ${FARM_WATER_RADIUS} casillas; ${this.lejosTexto() || "con riego a mano, más"})`
+          : worstLack === Falta.Cama
+            ? `la cama ${v("está", "estaba")} gastada`
+            : worstLack === Falta.Maleza
+              ? `la maleza ${v("las tapa", "las tapaba")}`
+              : worstLack === Falta.Frio
+                ? `${v("hace", "hacía")} frío (arriba)`
+                : worstLack === Falta.Hondura
+                  ? `${v("les falta", "les faltaba")} hondura`
+                  : worstLack === Falta.Moho
+                    ? "el moho ganó en la cama"
+                    : `${v("les sobra", "les sobraba")} sol (arriba)`;
+      return { id: FALTAS[worstLack].id, casillas: worst.n, total, texto: `${De(worst.n)} ${v("crecen", "crecían")} al ${worst.pct} %: ${frase}.` };
+    }
+    return { id: "vacio", casillas: vacio, total, texto: `${De(vacio)} ${v("están", "estaban")} vacías: las dejaste descansar.` };
+  }
+
   // ------------------------------------------------------------------ lo que se espera (cuentas del invierno)
 
   /** Comida por día que se espera de los bancales en la estación `season` (con su cultivo, condiciones y mano). */
@@ -1189,6 +1371,9 @@ export class Huertos {
     else if (b.carer < 0) line3 = TEXTOS.nadie;
     else if (b.idle >= 2) line3 = TEXTOS.nadieLlega(b.idle);
     else line3 = TEXTOS.cuida(firstName(sim.names[b.carer]), this.levelOf(b.carer), CAMA_COSECHAS - b.bed);
+    // CIE6-01: el limo de la crecida se dice en la tarjeta (rinde más al cosechar, no da comida solo).
+    const limo = this.limoTiles(b);
+    if (limo > 0 && `${line3} · ${TEXTOS.limoCorto}`.length <= 52) line3 = `${line3} · ${TEXTOS.limoCorto}`;
     // ¿Por qué?
     const why: string[] = [];
     const fs = this.factors(b, b.crop, season);
@@ -1211,6 +1396,7 @@ export class Huertos {
       const r = Math.max(b.rMoho, b.rMosq);
       if (r >= 30) why.push(`Riesgo de ${b.rMoho >= b.rMosq ? "moho" : "mosquilla"}: ${r >= RIESGO_UMBRAL ? "alto" : "medio"}.${this.whyText(b) ? ` ${this.whyText(b)}` : ""}`);
     }
+    if (limo > 0) why.push(TEXTOS.limo(limo, b.tiles.length));
     why.push(TEXTOS.pie);
     // Cultivo ▾: cada cultivo con cuánto crecería aquí.
     const crops: { id: number; text: string }[] = [];
@@ -1263,6 +1449,7 @@ export class Huertos {
     this.measure(b, dateOf(this.sim.tick).season);
     this.version++;
     this.plan(k);
+    this.recount();
   }
 
   /** Lo que la pantalla dibuja del nivel z: por casilla de huerto, x, y, aspecto, % y falta (PLOT_STRIDE). */
@@ -1420,6 +1607,16 @@ export class Huertos {
   }
 }
 
+/** Lo que más le falta a la comida de los bancales (`Huertos.porQueFalta`). `id`: "sin_bancales", "manos",
+ * "semilla", "peste", "vacio", "nada" o el id de la condición que manda (FALTAS: "agua", "cama", "maleza"…). */
+export interface FaltaComida {
+  id: string;
+  /** Casillas de bancal a las que les pasa, de `total`. */
+  casillas: number;
+  total: number;
+  texto: string;
+}
+
 /** "Orla Piedrafría" → "Orla". */
 function firstName(n: string | undefined): string {
   return (n ?? "Alguien").split(" ")[0];
@@ -1488,6 +1685,13 @@ export function installHuertos(sim: Sim, st: SystemsState): Huertos {
   sim.onCommand("bancal", (_s, c: Command) => {
     if (c.type === "bancal" && Number.isInteger(c.pos)) h.command(c.pos, Number.isInteger(c.crop) ? c.crop : -1, c.fallow);
   });
+  // CIE6-05: el agua cuenta con los bancales sembrados cuánto riega cada cuenca (antes, un recuento aparte en farms.ts).
+  const aq = aguaOf(sim);
+  if (aq)
+    aq.farmTiles = (out) => {
+      h.ensure();
+      for (const b of h.bancales) if (b.stage !== Etapa.Vacio) for (let j = b.reaped; j < b.sown && j < b.tiles.length; j++) out(b.tiles[j]);
+    };
   sim.addSystem({ name: "huertos", period: HUERTOS_PERIOD, offset: 13, run: () => h.run() });
   sim.saveHooks.set(HUERTOS_BLOB, () => h.serialize());
   // Los bancales se rearman al final de cada tick (si cambió una casilla de huerto), no cuando alguien los mira.

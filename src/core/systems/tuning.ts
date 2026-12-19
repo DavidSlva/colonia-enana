@@ -95,11 +95,6 @@ export const AGENT_BACKOFF_TICKS = 20;
 export const WANDER_PERCENT = 15;
 
 // --- Huertos ---
-export const FARM_PERIOD = 150;
-/** Fracciones del mapa en que se reparte el conteo de huertos (una por pasada de FARM_COUNT_PERIOD). */
-export const FARM_COUNT_SLICES = 15;
-export const FARM_COUNT_PERIOD = 10;
-export const FARM_YIELD = 1;
 /** En invierno, los huertos de la superficie (z = 0) producen 1 de cada tantas pasadas; los de abajo, siempre. */
 export const FARM_WINTER_SURFACE_EVERY = 2;
 /**

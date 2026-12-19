@@ -134,7 +134,6 @@ function cookAdvice(sim: Sim, st: SystemsState): string {
  * línea en el registro. Como la del invierno: honesta y simple (cada enano come 1 por día; se ignoran caza y cocina).
  */
 function droughtWarning(sim: Sim, st: SystemsState): void {
-  const clim = climateOf(sim);
   const mouths = sim.agents.alive;
   const food = Math.max(0, Math.floor(sim.stock.food));
   const inYear = sim.tick % TICKS_PER_YEAR;
@@ -161,13 +160,28 @@ function droughtWarning(sim: Sim, st: SystemsState): void {
     title: "Se acerca la sequía",
     text:
       `Faltan ${days(toSummer)} para el verano seco: la ladera no dará nada y los huertos de arriba, la mitad. ` +
-      `Hoy hay ${food} de comida para ${mouths} enanos${farmTxt}. Al ritmo de ahora, la comida ${when}. ` +
-      `Qué hacer: plantar huertos 🌱 bajo tierra${clim.dryFarmPct < 100 ? `, junto al agua (rinden entero; lejos, el ${clim.dryFarmPct} %)` : ""}${cookAdvice(sim, st)}.`,
+      `Hoy hay ${food} de comida para ${mouths} enanos${farmTxt}. Al ritmo de ahora, la comida ${when}.${farmWhy(sim)} ` +
+      `Qué hacer: plantar huertos 🌱 bajo tierra${farLine(sim, (l) => `, junto al agua (crecen enteros; ${l})`)}${cookAdvice(sim, st)}.`,
     options: [],
     gravity: lasts < toSummer + 5 ? "amenaza" : "mala",
     cause: `Llueve poco aquí (lluvia ${sim.site.rainfall} de 100): en verano la ladera se seca. Comida para ${days(lasts)} con ${mouths} enanos.`,
   });
   sim.say(`Se acerca la sequía: la comida alcanzará para ${days(lasts)}. Un huerto 🌱 junto al agua puede salvar a la colonia.`);
+}
+
+/**
+ * CIE6-03: lo que crece un bancal lejos del agua, real (con el riego a mano y la barba: huertos.ts `lejosTexto`), dentro
+ * de la frase `f`; "" donde lo seco no importa.
+ */
+function farLine(sim: Sim, f: (lejos: string) => string): string {
+  const l = huertosOf(sim)?.lejosTexto() ?? "";
+  return l ? f(l) : "";
+}
+
+/** CIE6-03: lo que más les falta hoy a los bancales (huertos.ts `porQueFalta`), si algo les falta: " Faltan manos: …". */
+function farmWhy(sim: Sim): string {
+  const f = huertosOf(sim)?.porQueFalta();
+  return f && f.id !== "nada" && f.id !== "sin_bancales" ? ` ${f.texto}` : "";
 }
 
 /** Origen de las cartas de pronóstico del invierno: se reemplazan entre sí y se quitan al llegar el invierno. */
@@ -215,8 +229,8 @@ export function runSeasons(sim: Sim, st: SystemsState): void {
   const farmTxt = o.farmsNow > 0 ? `, y los huertos dan ${Math.round(o.farmsNow)} por día (${Math.round(o.farmsWinter)} en invierno)` : "";
   const text =
     `Faltan ${days(o.daysToWinter)} para el invierno. ${winterLine(clim)} ` +
-    `Hoy hay ${o.food} de comida para ${o.mouths} enanos${farmTxt}. Al ritmo de ahora, la comida alcanzará para ${days(cover)} de los 15 del invierno: faltan unos ${short}. ` +
-    `Qué hacer: plantar un huerto 🌱 (${clim.cold[3] ? "bajo tierra no se hiela" : "bajo tierra rinde igual todo el año"}${clim.dryFarmPct < 100 ? "; junto al agua rinde entero" : ""})${cookAdvice(sim, st)}.`;
+    `Hoy hay ${o.food} de comida para ${o.mouths} enanos${farmTxt}. Al ritmo de ahora, la comida alcanzará para ${days(cover)} de los 15 del invierno: faltan unos ${short}.${farmWhy(sim)} ` +
+    `Qué hacer: plantar un huerto 🌱 (${clim.cold[3] ? "bajo tierra no se hiela" : "bajo tierra rinde igual todo el año"}${farLine(sim, (l) => `; junto al agua crece entero, ${l}`)})${cookAdvice(sim, st)}.`;
   dropForecast(sim); // la cuenta nueva reemplaza a la vieja: nunca dos pronósticos con números distintos
   sim.addCard({
     source: FORECAST_SOURCE,

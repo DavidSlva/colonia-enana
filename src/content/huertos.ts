@@ -142,6 +142,10 @@ export const TEXTOS = {
   nadieLibre: "Nadie con «Cultivar» está libre: ¿sacar a alguien de la mina?",
   mohoGano: (b: string) => `El moho ganó en ${b}`.slice(0, 32),
   mohoGanoTexto: "La cama se puso verde y el bancal no da. Hay que tirarla y hacer otra.",
+  // CIE6-01: el limo de la crecida (agua-obras.ts) en la tarjeta del bancal.
+  limoCorto: "limo: +50 %",
+  limo: (n: number, de: number) =>
+    `🟤 Limo de la crecida en ${n === de ? (de === 1 ? "su casilla" : `sus ${de} casillas`) : `${n} de sus ${de} casillas`}: ${n === 1 ? "rinde" : "rinden"} la mitad más al cosechar, hasta el fin del año que viene.`,
   sinManos: (casillas: number, granjeros: number, sobran: number) =>
     `Hay ${casillas} casillas de huerto y ${granjeros} ${granjeros === 1 ? "granjero" : "granjeros"}: quedan ${sobran} sin cuidar.`,
   // Carta de la semilla (§8)
