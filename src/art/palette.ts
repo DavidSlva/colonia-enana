@@ -196,6 +196,8 @@ export const UI = {
   markQuitar: "#ff6a3d", // demoler: rojo anaranjado + aspa y borde
   markPulir: "#dff1ff", // pulir: blanco azulado + destellos
   markMuro: "#c9b49a", // muro por levantar: piedra clara + hiladas
+  markSuelo: "#d8c9a8", // suelo por enlosar: arena + cuadrícula de losas
+  markGrabar: "#ffd98a", // grabar: oro pálido + cincel y espiral
   select: "#fff4c2", // selección
   // Ánimo: color + cara (forma) siempre juntos.
   moodGood: "#5fd0a0",
@@ -223,6 +225,8 @@ export const CONTRAST_RULES: readonly { fg: UIToken; bg: UIToken; min: number; u
   { fg: "markQuitar", bg: "bg", min: 3, use: "marca" },
   { fg: "markPulir", bg: "bg", min: 3, use: "marca" },
   { fg: "markMuro", bg: "bg", min: 3, use: "marca" },
+  { fg: "markSuelo", bg: "bg", min: 3, use: "marca" },
+  { fg: "markGrabar", bg: "bg", min: 3, use: "marca" },
   { fg: "select", bg: "bg", min: 3, use: "selección" },
 ];
 

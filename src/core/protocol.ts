@@ -63,6 +63,8 @@ export type ToSim =
   /** Fase 6f, `?demo=huertos`: diez bancales de 2×2 en estados distintos en el nivel 1 (src/client/huertos-demo.ts). */
   | { type: "demo_huertos" }
   | { type: "demo_hecho" }
+  /** Solo con `?demo=construir` (main.ts): un cuarto con losas, paredes pulidas y grabados (construir-demo.ts). */
+  | { type: "demo_construir" }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   /**
@@ -639,7 +641,10 @@ export interface Snapshot {
    * cuando cambia; si falta, vale el anterior.
    */
   aguaObj?: Int16Array;
-  /** Menú 🔨 (systems/construir.ts): casillas pulidas del nivel visible, de a dos (x, y). Solo cuando cambia. */
+  /**
+   * Menú 🔨 (systems/construir.ts, `acabadosNivel`): acabados del nivel visible, de a cuatro: x, y, bits (1 pulida,
+   * 2 losa, 4 grabado) y material de la losa. Solo cuando cambia.
+   */
   pulidas?: Int16Array;
   /**
    * Fase 6f ("Huertos vivos", systems/huertos.ts `plots`): por casilla de bancal del nivel visible, x, y, aspecto
