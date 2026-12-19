@@ -6,7 +6,7 @@ Dec 18, 2026 · @David Silva
 
 Un simulador de colonia enana para celular que mezcla el mundo de Dwarf Fortress con la jugabilidad de RimWorld: un mundo vivo, con historia y eventos casi tan profundos y azarosos como los de Dwarf Fortress, que se juega con la claridad y el control de RimWorld desde la pantalla de un teléfono. Una sola civilización recorre el camino desde clanes de la Edad de Piedra hasta una era futurista, y cada era se gana con mucho esfuerzo. La historia no está escrita: surge de las decisiones del jugador, de la semilla del mundo y de lo que hace cada enano.
 
-Cinco pilares guían cada decisión de diseño:
+Seis pilares guían cada decisión de diseño (los cimientos de `docs/cimientos.md` los vuelven reglas que se pueden revisar):
 
 1. **Mundo como Dwarf Fortress.** Mundo, historia previa, pueblos, criaturas y eventos generados con mucho detalle; el resto del mundo sigue viviendo mientras juegas, y casi cualquier cosa puede pasar.
 2. **Jugabilidad como RimWorld.** Se ve quién es cada enano y por qué se siente como se siente, se dan prioridades y órdenes directas, y cada evento llega con la información necesaria para decidir.
@@ -16,6 +16,70 @@ Cinco pilares guían cada decisión de diseño:
 6. **Hecho para el celular.** Partidas que se juegan en ratos cortos, pausa automática cuando pasa algo importante, y una interfaz que se maneja con el pulgar.
 
 El juego toma ideas de mecánicas de otros juegos, pero sus razas, dioses, nombres, tecnologías y textos son propios.
+
+## Mapa del documento: cimientos, secciones, fases y ganchos
+
+Agregado en el review del 19 de diciembre de 2026 (decisión "Review del diseño con los cimientos"). Sirve para leer el documento desde el celular: dónde vive cada cimiento de `docs/cimientos.md`, en qué fase entra, qué está hecho y cómo se tocan los sistemas. El detalle sigue en cada sección. Cuando este documento y `docs/decisiones.md` no coinciden, manda la decisión más reciente.
+
+### Cada cimiento y su sección
+
+| # | Cimiento | Sección de este documento | Fases | Estado (19 dic 2026) |
+| --- | --- | --- | --- | --- |
+| 1–4 | Cómo trabajamos | "Regla de trabajo para los agentes" y las skills de `.claude/skills/` | Todas | Vigente |
+| 5 | Celular primero | "Cómo se juega: RimWorld en el celular" y "Qué es viable en un celular" | Todas | Vigente; cada cierre lo mide (`revision-jugabilidad`) |
+| 6 | Sin servidor, determinista | "RNG con semilla y determinismo" | 1 | Hecho; guardar a mitad = no guardar (`settleHooks`) |
+| 7 | Escala por niveles de detalle | "Nivel de detalle según distancia" y "Qué es viable en un celular" | 1, 6c, 7b | 500 N0 + 10 000 N1 medido en el teléfono; 6c tramos 1 y 2 hechos; mapa por bloques (6c-3) pendiente |
+| 8 | Gran escala y muchas eras | "Eras y cómo se pasa entre ellas" y "Eras futuras" | 5, 10, 11 | Se juegan la Piedra Viva y el Asentamiento |
+| 9 | El lugar importa | "El lugar aprieta" | 4, 6b, 6f | Hecho (fase 4), con agua y huertos encima |
+| 10 | Agua viva | "Agua, viento y energía" | 6b, 6b-3, 10, 11 | 6b-1 y 6b-2 hechas; humo, chimenea, viento y cisterna pendientes (6b-3) |
+| 11 | Varias ciudades y mapas grandes | "Varias ciudades y mapas grandes" | 6c, 7b | 6c-1 y 6c-2 hechos; 7b tramo 1 en curso; 6c-3 pendiente |
+| 12 | Sucesos raros | "Sucesos raros y una historia que no se repite" | 6d y cada fase | 6d tramo 1 hecho (16 detonantes); prueba de las 100 semillas pendiente |
+| 13 | Construcción con autonomía | "Construcción: lo hacen ellos, decides tú" | 6a, 6a-2 | 6a, 6a-2 y talleres hechos; despensa, leña, tumbas, reparar y lente pendientes |
+| 14 | El saber vive en las personas | "Árbol tecnológico no lineal" | 5 | Hecho (fase 5) |
+| 15 | La historia se puede leer | "La crónica" | 6 | Hecho (fase 6) |
+| 16 | Causas claras y avisos antes | "Avisos, causas y pocos toques" | Todas | Vigente; "Solo lo importante pausa" |
+| 17 | Poco toque | "Avisos, causas y pocos toques" y "La regla que mantiene esto jugable" | Todas | Vigente |
+| 18 | No frustrar | "Dificultad y fracaso" | Todas | Vigente |
+| 19 | Lo que se descubre se ve | "Descubrimientos que se ven" y las fichas de cada fase | 6e y cada fase | 6e hecha; deuda de vista 4 contados y 4 escondidos |
+| 20 | Huertos vivos | "Huertos vivos" | 6f | Tramo 1 hecho; tramos 2 y 3 pendientes |
+| 21 | Lo hecho a mano | "Elaboración: lo que se hace con las manos" | 6g | Tramo 1 en curso |
+| 22 | Comerciar con gente que recuerda | "Comercio: lo que se da, se cambia y se vende" | 7c | Tramo 0 hecho; tramo 1 va con la 6g |
+
+### Cómo se tocan los sistemas
+
+Cada gancho está descrito en las dos secciones que une. Si falta en una, es un hueco (ver `docs/revisiones/diseno-review-2026-12.md`).
+
+| Gancho | Qué pasa de un lado al otro | Dónde está | Estado |
+| --- | --- | --- | --- |
+| Agua → huertos | La condición "agua" de cada bancal sale de la cuenca, la acequia o el pozo (`aguaOf(sim).fuenteAgua`, `aguaDisponible`); el limo da +50 % al cosechar; cada cuenca se gasta por las casillas sembradas | "Agua" (Ganchos) y "Huertos vivos" (Ganchos) | Hecho |
+| Agua → construcción | Nada se cava hacia el agua sin confirmar (13b); pozo y acequia; dormitorios lejos de las cuencas; chimenea sola por humo | "Agua" y "Construcción" (regla 2, regla 3) | Hecho, salvo la chimenea (6b-3) |
+| Agua y huertos → sociedad | De quién es el pozo o la nasa, turnos de riego, ronda del agua; huerto común o parcelas (crisis de la era) | "Agua" (En qué fase entra), "Huertos vivos" (Ganchos) y "Sociedad" (Ganchos) | Fase 7 |
+| Huertos ↔ comercio | La reserva mínima pide el invierno y la semilla; la semilla comprada puede traer peste; el comercio no saca la comida de la banda de ECON-01 | "Huertos vivos" (Ganchos) y "Comercio" (reglas 6 y 7) | 7c tramo 1 y 6f tramo 2 |
+| Elaboración ↔ huertos y agua | Azada, hoz y cesto del granjero; vasija de semilla; odre, pozal y cántaro; la nasa que se gasta | "Elaboración" (Comida, huertos y agua) y fichas G4 a G9 | 6g tramo 1 |
+| Elaboración ↔ comercio | El contrato del objeto (forma, categoría, material, calidad, autor, estilo, origen, año, marca Nunca); hoy los bienes pasan por `FuenteBienes` (`AlmacenHoy`) | "Comercio" (Lo que necesita de la elaboración) y "Elaboración" (Ganchos para el comercio) | 6g y 7c tramo 1 |
+| Elaboración y comercio → crónica | Pieza con nombre, primer trato, la pieza vendida que vuelve | "Elaboración" (Crónica y Libro) y "Comercio" (Fichas) | Primer trato hecho; piezas en 6g tramo 2 |
+| Construcción ↔ elaboración | Talleres deducidos con grado y puntos de lugar (`tallerDe`, `tallerDeOficio`, `talleres`); el banco lo pone la 6g (`bancoHook`) | "Construcción" (ficha 12) y "Elaboración" (regla 5) | Contrato hecho; uso en 6g |
+| Varias ciudades ↔ saber ↔ eras | La mudanza lleva saber; cada ciudad sabe lo que saben sus vivos; la era es del pueblo entero | "Varias ciudades" (Ganchos), "Árbol tecnológico" y "Eras" | Regla propuesta; la confirma la 7b |
+| Varias ciudades ↔ crónica y lengua | Cada hecho lleva su ciudad (`c`); la ciudad hija deriva a un dialecto | "Varias ciudades" (regla 11) y "La crónica" | Campo hecho; dialecto en 7b |
+| Varias ciudades ↔ construcción y elaboración | Obras de sueño con el mismo planificador; pilas y talleres por ciudad, producción por tasa al dormir | "Construcción" (Escala) y "Elaboración" (Varias ciudades) | 7b |
+| Varias ciudades ↔ comercio | Caravanas propias, cuenta entre ciudades, mercaderes con la moneda | "Varias ciudades" (reglas 6 y 7) y "Comercio" (7b) | 7c tramo 2 |
+| Sucesos raros ↔ todo | Toman lugares, personas y objetos reales de cada sistema: la despensa vieja, la crecida grande, la saltona, la hornada que cantó, la sal con arena; dejan relato, nombre del año y ganchos | "Sucesos raros" (En qué era y fase entra) y la subsección "Sucesos raros" de cada sistema | Motor hecho; catálogos por fase |
+| Saber → todo | Cada saber se ve (`seVe`), abre oficio y, al olvidarse, deja las cosas sin quien las haga ni repare | "Descubrimientos que se ven" (reglas 5 a 7) | Hecho en la 6e; deuda en el backlog |
+| Todos → crónica | `sim.cronica?.record({...})` con `c` si no es la ciudad principal | "La crónica" | Hecho |
+
+### Números vigentes
+
+Una sola lista para no copiarlos mal. Si cambian en el código por una decisión, se cambian aquí.
+
+- **Reloj:** 10 ticks por segundo a 1×; 1 día = 1200 ticks (2 minutos a 1×); 15 días por estación, 4 estaciones: **un año son 60 días** (`src/core/calendar.ts`). Velocidades 1×, 2×, 4× y ⏩ (avance rápido hasta que pase algo).
+- **Escala (cimiento 7):** 500 N0 + 10 000 N1, media ≤ 0,5 ms y máximo ≤ 8 ms por tick (ningún tick de más de 8 ms), 60 fps. La 6c se pone una meta más dura para el mapa grande: máximo ≤ 4 ms. El presupuesto del worker es de 4 a 6 ms por tick.
+- **Mapa local:** hoy 128 × 128 × 10 en la partida real. El marco de 384 × 384 × 64 con bloques que duermen es de la 6c-3, todavía sin hacer.
+- **Mundo:** 40 × 56 celdas (una celda, un día de camino), unos 10 clanes N2 que se simulan una vez por estación.
+- **Guardado:** `SAVE_VERSION` 5 (comprimido con DEFLATE propio; lee v3 y v4), un bloque por módulo (`sim.saveHooks`). El guardado por partes (v6) es de la 6c-3.
+- **Saber:** 27 descubrimientos en `src/content/saber.ts`. Deuda de vista: 4 contados (`DEUDA_TOPE`: relato, surco, corral, narria) y 4 escondidos (galería, acequia, piedra pulida, luz fría).
+- **Cartas:** título 32, texto 230, causa 120 letras; objetivos de 44 px y letra de 12 px o más; momento de primera vez, uno por día como mucho.
+- **Vasija:** guarda 25 raciones (`VASIJA_CAP`); la 6g la mantiene (decisión "Fase 6 cerrada (completa)").
+- **La mano:** hoy 5 bits dentro de `A_FLAGS`; con la 6g pasa a `A_GEAR`, un valor propio de 16 bits (`AGENT_STRIDE` de 8 a 9).
 
 ## Regla de trabajo para los agentes: cómo resolver dudas de diseño
 
@@ -48,13 +112,24 @@ El jugador dirige una colonia continua, en tiempo real con pausa, como en RimWor
 - **Ánimo con motivos.** El ánimo es la suma de pensamientos visibles, cada uno con su causa y su valor (+8 “comió en un salón hermoso”, −12 “vio morir a su hermano”), como en RimWorld, donde el ánimo sube o baja hacia la suma de los pensamientos ([wiki de RimWorld, ánimo](https://www.rimworldwiki.com/wiki/Mood)).
 - **Crisis con umbrales.** Bajo ciertos niveles de ánimo llegan crisis menores, mayores o extremas; la personalidad de cada enano decide cuál (llorar, emborracharse, romper cosas, huir, atacar). Con ánimo alto llegan inspiraciones.
 - **Profundidad escondida, no oculta.** Los 24 rasgos, los valores y los recuerdos de estilo Dwarf Fortress están en la ficha del enano; la pantalla principal solo muestra lo que cambia decisiones.
-- **Cartas de evento.** Cada evento importante pausa el juego y muestra una carta: qué pasó, quién está involucrado, por qué (su causa en el mundo) y, si hay, opciones.
+- **Cartas de evento.** Cada evento importante muestra una carta: qué pasó, quién está involucrado, por qué (su causa en el mundo) y, si hay, opciones. Solo lo urgente pausa (ver "Avisos, causas y pocos toques").
 
 ### Ritmo en el celular
 
-- Velocidades 1×, 2×, 3× y pausa; pausa automática ante eventos que el jugador elige.
+- Velocidades 1×, 2× y 4×, avance rápido (⏩, hasta que pase algo) y pausa; pausa automática solo ante lo importante, con el modo "Preguntar todo" para quien quiera más.
 - Sesiones de 5 a 15 minutos deben dejar algo resuelto: una cosecha, una construcción, un evento.
 - Un “avance rápido de temporada” para cuando la colonia está estable, que se detiene solo ante cualquier evento importante.
+
+### Avisos, causas y pocos toques
+
+*Cimientos 16, 17 y 18.* Lo que ya se hizo y vale para todo sistema nuevo:
+
+- **Toda carta dice por qué.** Gravedad con color, forma y palabra (buena, neutra, mala, amenaza) y un botón **¿Por qué?** con cláusulas que son verdad en el estado de ese momento; una prueba las vuelve a evaluar (sucesos raros, huertos, comercio, obras solas).
+- **El aviso llega antes del daño.** La peste se ve en el bancal al menos un día antes, el suceso raro con daño tiene señal de 3 días o más, la crecida avisa 3 días antes con la vega marcada, la galería no se anega sin confirmar "Detrás hay agua", el invierno y la sequía se cuentan con tiempo.
+- **Solo lo importante pausa** (decisión del 18 de diciembre de 2026). De fábrica pausan las amenazas, el peligro de muerte, la última comida y la era; lo demás espera en Pendientes con su opción por defecto (la prudente), vence a los 2 días y queda dicho lo que se eligió. "Preguntar todo" vuelve a parar en todo con un toque. Meta: como mucho 6 pausas por hora a 1× (medido: 1,4).
+- **Pendientes** junta lo que espera una decisión; **Resumen al volver** y "Mientras no estabas" cuentan lo que pasó al abrir.
+- **Lo cotidiano se resuelve solo.** Obras solas, reparto de camas, rutinas del granjero, reservas de la elaboración y la propuesta del trato los arma la colonia; el jugador decide lo que cambia el rumbo. Toda nueva mecánica que pida tocar mucho se rediseña (la elaboración, como mucho una vez por día de juego; el trato, en 3 toques).
+- **El fracaso se entiende.** La muerte y la hambruna dicen su causa (`porQueFalta` de los huertos, causas de la crónica); un lugar difícil se juega respondiendo a los avisos (ver "El lugar aprieta").
 
 ## Qué lo haría mejor que Dwarf Fortress y RimWorld
 
@@ -137,9 +212,13 @@ Propongo nueve eras, y una era no se “compra” con puntos: es la etiqueta que
 
 Lo que se conserva siempre entre eras son los propios enanos, sus linajes, la crónica, las ruinas y los artefactos. Lo que cambia son las herramientas, las instituciones y la escala a la que juega el jugador.
 
+**Estado y ganchos** (cimiento 8; fase 5, cerrada). Están hechas la Piedra Viva y el Asentamiento, con los cinco medidores (energía, población, conocimiento, instituciones y estabilidad, cada punto con su causa en `src/core/eras/meters.ts`), la transición con sus crisis, el legado y el retroceso (`src/content/eras.ts`). Las eras 3 a 9 tienen sus fichas en "Eras futuras" (fases 10 y 11). **Con varias ciudades (7b), regla propuesta (la confirma o la cambia la 7b en su decisión):** la era es del pueblo, no de cada ciudad. Población, energía y conocimiento suman todas las ciudades (las dormidas, por su resumen); instituciones y estabilidad se miden en la principal y bajan con cada ciudad díscola o en ruptura. Así fundar ayuda a pasar de era, pero una hija descontenta la frena, y eso se lee en el "¿Por qué?" del medidor.
+
 ## Árbol tecnológico no lineal
 
 El conocimiento es una red de descubrimientos que viven dentro de enanos y libros; el jugador orienta la investigación, pero lo que se descubre, cuándo y quién lo descubre depende de las condiciones del mundo y del azar.
+
+**Estado y ganchos** (cimientos 14 y 19; fase 5, cerrada). Hecho en `src/core/saber/` con los datos en `src/content/saber.ts`: 27 descubrimientos, portadores por persona, enseñanza de maestro a aprendiz, pérdida al morir el último portador y recuerdo más barato, líneas de indagación con sus candidatos y la chispa con nombre (`why`); cada uno con su `seVe` (ver "Descubrimientos que se ven"). Lo usan los huertos (remedios, tramo 2 de la 6f), la elaboración (saber abre oficio, cimiento 21) y el comercio (la manera de cambiar avanza con el saber). **Con varias ciudades (7b), regla propuesta:** cada ciudad sabe lo que saben sus vivos. Lo que pide portador (hacer, reparar, enseñar) solo lo hace quien está en esa ciudad; lo hecho se sigue usando en todas. Un saber no se pierde para el pueblo mientras quede un portador en alguna ciudad, y una **mudanza** lo lleva (es la manera de difundirlo antes de la escritura).
 
 ### Qué necesita un descubrimiento
 
@@ -195,7 +274,18 @@ Cada enano del asentamiento que juegas es una persona completa, y el juego simul
 
 ### Nivel de detalle según distancia
 
-1. **Detalle completo:** el asentamiento activo, con un tope de unos 150 a 200 enanos simulados uno por uno. *(Superado: la decisión "Escala: muchísimos colonos" en `docs/decisiones.md` sube el tope a 500 en detalle (N0) más 10 000 en simulación gruesa (N1). Manda la decisión.)*
+*Cimiento 7.* Los niveles vigentes son los de la decisión "Escala: muchísimos colonos" (18 de diciembre de 2026), confirmados en el teléfono de David:
+
+| Nivel | Qué es | Frecuencia | Meta | Hoy en el código |
+| --- | --- | --- | --- | --- |
+| N0 detallado | Colonos de la zona activa: necesidades, caminos, trabajos, relaciones | Cada tick, caminos repartidos | 500 | `agents.ts` (`Tier`) |
+| N1 resumido | Mismo mapa, fuera de la zona activa: necesidades gruesas, trabajo abstracto | Por turnos | 10 000 | La cuadrilla (`systems/n1.ts`) |
+| N2 agregado | Clanes, pueblos y ciudades dormidas como cohortes | Por estación o por día | De 1000 a 5000 grupos | Clanes vecinos (`world/index.ts`); ciudades dormidas en la 7b |
+| Nombrados | Líderes, héroes y personas con historia, en cualquier nivel | Por eventos | 5000 | Nombres y crónica (`names.ts`, `cronica/`) |
+
+Lo que la lista de abajo llama "figuras históricas" y "poblaciones" son los nombrados y el N2.
+
+1. **Detalle completo:** la ciudad que se mira, con 500 enanos en detalle (N0) más 10 000 en simulación gruesa (N1). El tope de 150 a 200 que decía la primera versión de este documento quedó superado.
 2. **Figuras históricas:** líderes, héroes, sabios y enemigos de otros lugares. Tienen nombre, rasgos y biografía, pero se simulan con eventos de años, no de minutos.
 3. **Poblaciones:** el resto del mundo, como números por cultura, oficio y clase. Cuando alguien de una población se vuelve importante (migra a tu colonia, lidera una revuelta), se genera como individuo con una historia coherente con su origen.
 
@@ -204,6 +294,20 @@ El control es el de RimWorld (prioridades, órdenes directas y reclutar), pero c
 ## Sociedad: religión, política, economía, guerra y ciencia
 
 Las instituciones no se “construyen” con un botón: surgen cuando los enanos las necesitan y las sostienen, y el jugador decide cómo encauzarlas.
+
+**Cimientos y ganchos.** Responde a los cimientos 8 (instituciones y estabilidad son medidores de la era), 12 (la familia social de los sucesos raros), 13 (el rango pesa en el reparto; lo trascendental es del jugador), 16 (cada cisma, revuelta o ley dice su causa), 17 (el jugador encauza; no administra cargo por cargo) y 22 (comercio y diplomacia). Entra en la fase 7 (tramo 1 en curso, con su propia ficha y decisión). Lo que las otras secciones ya le piden, juntado aquí para que la fase 7 lo tome:
+
+| Viene de | Qué le pide a la sociedad |
+| --- | --- |
+| Agua | De quién es el pozo o la nasa; turnos de riego; la "ronda del agua" que reparte las acequias en la sequía (con la compuerta del Gremio) |
+| Huertos vivos | Huerto común o parcelas (ya son opciones de una crisis del Asentamiento: `era_huerto_comun`, `era_parcelas`); el rito de los campos que puede volverse doctrina |
+| Construcción | Rango y rasgos en el reparto de camas (envidia, codicia, austeridad); el líder que exige con causa; deseos que pesan en la legitimidad; el lugar de ritos y el templo como obra del jugador que piden los creyentes |
+| Descubrimientos que se ven | Lo viejo que se extraña como semilla de facción; el consejo con carta; quién tiene metal o muele a mano como clase |
+| Elaboración | Dueños de talleres como clase, gremios como facción, leyes de colores, los curtidores "afuera", herencia de herramientas, sello y monopolio |
+| Comercio | Confianza, favores y agravios con cada clan; la voz del trato como cargo; tabúes de otras culturas |
+| Varias ciudades | Las leyes y el gobierno valen para todas las ciudades; gobernador con valores; apego y peticiones; sede que se muda |
+| Sucesos raros | La familia social completa: pleitos, herencias inesperadas, modas, ideas compartidas, falsos herederos; ganchos de leyes y propiedad |
+| Crónica | Cada cisma, sucesión y ley queda como hecho con su causa; el cronista con sesgo (idea 6 de "Qué lo haría mejor") |
 
 ### Religión
 
@@ -252,13 +356,25 @@ Todo el contenido sale de reglas y datos, en cinco capas que se generan en orden
 
 Un director, parecido al narrador de RimWorld ([wiki de RimWorld](https://rimworldwiki.com/wiki/AI_storyteller)), mira tensión, riqueza, muertes recientes y tiempo desde el último golpe, y elige qué eventos con precondiciones cumplidas se disparan. La diferencia con RimWorld es que el director no inventa amenazas: solo puede escoger entre lo que el mundo ya hace posible (un ejército que existe, una enfermedad que existe), así que todo tiene causa dentro del mundo.
 
+**Estado:** el director existe desde la fase 3 (v1) y elige según la cultura del clan, su gente y la semilla desde la v2 (`src/core/events/director.ts`, datos en `src/content/director.ts`), con unas 0,7 cartas por día; conoce la era desde la fase 5. Lo que la fase 8 le suma es la historia previa y el mundo exterior (ejércitos, rumores, ruinas), no el director en sí. Los sucesos raros (6d) van aparte, con su propio presupuesto, y comparten con el director la separación entre golpes.
+
 ### La crónica
 
 Todo hecho relevante queda en un registro consultable por persona, lugar, pueblo y año, como el modo Leyendas de Dwarf Fortress. Es lo que el jugador lee, comparte y recuerda.
 
+**Cómo quedó** (cimiento 15; fase 6, cerrada; decisiones "Fase 6: la crónica", "Fase 6: una lengua por cultura" e "Interfaz de la fase 6"):
+
+- **Registro de hechos** (`src/core/cronica/`): cada hecho tiene tipo, día, importancia de 1 a 3, personas, ciudad (`c`, si no es la principal) y texto. No tiene tope: los hechos menores viejos se funden en cuentas por año y los importantes nunca se borran.
+- **Lectura** (`cronica-ui.ts`): **Relato** (capítulos con título, armados con gramáticas), **Registro** (lista por año, con filtros) y **Leyendas** (mitos, con "Lo que de verdad pasó" al lado). Biografías en la ficha (pestaña Historia) y en la lápida. "Mientras no estabas" y el fin de partida salen de la misma selección del núcleo.
+- **Lengua propia por cultura** (`src/core/idioma/`): nombres de personas, lugares, obras, espíritus, capítulos, mitos y años con su traducción en un toque. Una ciudad hija derivará a un dialecto (7b).
+- **Quién escribe:** cada sistema anota sus hechos con `sim.cronica?.record({...})`. Muchos no tienen tipo propio todavía y usan `HechoTipo.Otro` con una clave `s` de la forma `familia:clave`: `rareza:<firma>` (6d), `agua:pozo`, `agua:crecida` (6b), `huerto:cosecha`, `peste:moho` (6f), `trato:primero` (7c), `uso:<saber>` (primera vez, 6e). Esa clave es la convención vigente: las fases que pedían tipos nuevos ("Rareza", "Obra" construida, "Primer uso", "la charca se secó") la usan en su lugar. Si una pantalla necesita filtrar por familia (la página "Rarezas de esta colonia" de Leyendas), filtra por el prefijo; si el texto necesita gramáticas propias, se crea el tipo (tarea en el backlog).
+- **Lo que no es la crónica:** la lista `chronicle` del director es su memoria reciente (no repetir plantillas ni actores), no el registro que se lee.
+
 ## Mundo vivo y catálogo de eventos
 
 El corazón del juego es que el mundo no espera al jugador: fuera de la colonia hay gente, pueblos y criaturas con biografía que siguen viviendo, y lo que hacen llega a la colonia como eventos con causa.
+
+*Cimientos 12, 16 y 22. Hoy (fase 4): clanes vecinos como cohortes N2 con relación, visitas, migrantes con origen real y noticias de otros clanes por los viajeros; el comercio con ellos es la carta de trato de la 7c. Lo demás (figuras históricas, ejércitos que viajan, rumores deformados) es de las fases 8 y 9.*
 
 ### Qué sigue pasando fuera de la colonia
 
@@ -295,6 +411,8 @@ Para acercarse a la variedad de Dwarf Fortress hace falta mucho contenido, const
 ## Sucesos raros y una historia que no se repite
 
 Pedido de David (18 de diciembre de 2026): que el mundo tenga muchísimos sucesos raros que **puedan** pasar, plausibles como en la vida real, con harta variedad pero **poco frecuentes**, de modo que cada partida sea distinta de la otra; un sinfín de posibilidades que no necesariamente ocurren y que, cuando ocurren, nacen de la historia, de las decisiones tomadas y de la suerte o la mala suerte. Decisión completa en `docs/decisiones.md` (2026-12-18, "Sucesos raros").
+
+*Cimientos 12, 16, 15 y 7. Fase 6d: tramo 1 hecho (decisión "Fase 6d, tramo 1"); cada fase suma sus piezas (ver "En qué era y fase entra" y la subsección "Sucesos raros" de cada sistema).*
 
 ### La idea en una frase
 
@@ -340,6 +458,7 @@ Encima de las cartas de siempre, una capa de **sucesos raros compuestos**: el ju
    | Prodigio | 0 a 2 por siglo, cada uno una vez por mundo | Lluvia roja, auroras que hacen chispear los hilos | 3, se vuelve mito |
 
 5. **Presupuesto de rareza.** Un cupo que se llena un punto por año (máximo 2): poco común cuesta 0,5, raro 1, rarísimo 2, prodigio 2 y, además, como mucho uno por década. Si no hay cupo, lo curioso, lo bueno y los prodigios esperan. Los **peligros físicos con exposición real** (gas, hundimiento, fuego de veta) no los frena el presupuesto, porque frenarlos sería mentir sobre la causa; pero siempre dan **señales antes** (pájaros muertos en la orilla, olor dulce en la galería, grietas en el huerto) y respetan la separación mínima entre golpes del director. Lo que sale por cadena física (el derrumbe después del temblor) no gasta cupo.
+   *Vigente en el código (6d, tramo 1):* la misma proporción en puntos por día: el cupo sube 1 por día hasta 120; poco común cuesta 30, raro 60, rarísimo y prodigio 120. Además, 12 días entre dos sucesos raros, el mismo detonante no vuelve en 30 años, nadie protagoniza dos en 10 años y un prodigio por década. Con los 16 detonantes del tramo 1 sale un suceso raro por década (no uno cada uno o dos años): la frecuencia sube cuando llegue el resto del catálogo.
 6. **Memoria de lo ocurrido y novedad.** Cada suceso tiene una **firma** (detonante × desenlace). Una firma rara no se repite en la partida; si el peligro vuelve (el gas otra vez), sale con otro desenlace y **cita al anterior** ("como en el año del aire dulce"): la repetición se vuelve historia. Dentro de un detonante se prefiere el desenlace no visto; entre detonantes, el que nunca salió en esta partida pesa el doble. Nadie protagoniza dos sucesos raros en 10 años, salvo por cadena.
 7. **Cadenas dormidas (decisiones que vuelven).** Algunos hechos dejan un **gancho**: una decisión de una carta ("que se acostumbre"), una galería abandonada sin sellar, un forastero rechazado en invierno, una obra perdida, un relato advertido que se olvidó. Cada gancho guarda quién, dónde, cuándo y un peso que baja con los años; como mucho 64 vivos (los más débiles se olvidan). Un detonante puede exigir un gancho y entonces la carta lo nombra ("Hace 14 años el consejo cerró la mina vieja sin sellarla"). Casi ningún gancho despierta: son posibilidades, no promesas.
 8. **Peculiaridades del lugar, generadas.** Al generar el mundo, cada región recibe de 0 a 3 rasgos raros que salen de su geología, clima y agua: un lago hondo en roca volcánica que guarda gas, una playa seca donde las piedras se mueven en invierno, una fuente de gas que arde sola, un valle con temblores de hielo, cuevas de caliza con perlas, un eco que "canta". En la pantalla de elegir lugar aparecen como **rumores** ("dicen que en ese lago no beben las aves"), no como certeza. Así cada mundo tiene sucesos propios que otro mundo no puede tener.
@@ -434,9 +553,12 @@ Un sistema diario en 24 tajadas, como la vida y el saber: cada tajada mira unos 
 
 ### En qué era y fase entra
 
-- **Fase 6 (en curso, crónica y textos): nada que la frene.** Los sucesos raros se anotan con el tipo `Otro` o `Carta` hasta que exista uno propio; se pide para después un tipo de hecho "Rareza" (firma y marca de suerte).
-- **Fase 6d, nueva: Sucesos raros** (después de cerrar la 6; puede ir en paralelo con la 6b y la 6c, porque toca módulos distintos: eventos y crónica, no agua ni mapa). El motor (piezas, riesgo por exposición, presupuesto, firmas, ganchos, flujo `rarezas`), la carta con "¿Por qué?", rareza y sello de suerte, el hecho en la crónica y el relato en la tradición, las peculiaridades del lugar en el mundo generado y como rumor al elegir lugar, el catálogo de la Piedra Viva y el Asentamiento (unos 30 detonantes) y la prueba de la huella. *Lista cuando:* en 100 semillas el parecido medio de las huellas es ≤ 0,25, la mitad de las semillas tiene al menos 3 sucesos raros propios, ninguna cláusula del "¿Por qué?" es falsa y el costo en el teléfono está dentro de la meta.
-- **Fase 6b (agua):** suma detonantes de agua (crecida rara, charca que se seca de golpe, hundimiento por acequia).
+- **Fase 6 (cerrada):** los sucesos raros se anotan como `HechoTipo.Otro` con `s = "rareza:<firma>"` y `n` = sello de suerte (convención vigente; ver "La crónica").
+- **Fase 6d, nueva: Sucesos raros** (después de cerrar la 6; puede ir en paralelo con la 6b y la 6c, porque toca módulos distintos: eventos y crónica, no agua ni mapa). El motor (piezas, riesgo por exposición, presupuesto, firmas, ganchos, flujo `rarezas`), la carta con "¿Por qué?", rareza y sello de suerte, el hecho en la crónica y el relato en la tradición, las peculiaridades del lugar en el mundo generado y como rumor al elegir lugar, el catálogo de la Piedra Viva y el Asentamiento (unos 30 detonantes) y la prueba de la huella. **Tramo 1 hecho** (16 detonantes, 39 desenlaces, señal antes del daño; medido en 8 partidas: parecido 0,09). **Pendiente:** la prueba de la huella con 100 semillas, la página "Rarezas de esta colonia", los rumores del lugar, chispas de saber desde los sucesos, el resto del catálogo (unos 14 detonantes) y las piezas de agua, huertos, comercio y elaboración. *Lista cuando:* en 100 semillas el parecido medio de las huellas es ≤ 0,25, la mitad de las semillas tiene al menos 3 sucesos raros propios, ninguna cláusula del "¿Por qué?" es falsa y el costo en el teléfono está dentro de la meta.
+- **Fase 6b (agua):** suma detonantes de agua (crecida rara, charca que se seca de golpe, hundimiento por acequia). Pendiente: la 6b se cerró sin ellos; la crecida grande queda para el siguiente tramo de la 6d.
+- **Fase 6f (huertos), tramo 3:** la saltona, "El año sin pájaros" y "El rastrojo que se escapó".
+- **Fase 6g y 7c:** las piezas de la elaboración ("La hornada que cantó") y del comercio ("Sal con arena"), con objetos reales.
+- **Fase 7b (varias ciudades):** una ciudad dormida no tiene sucesos raros por pieza; si su resumen cumple un detonante, llega como noticia con el retraso del mensajero (pendiente de diseñar en la 7b).
 - **Fase 7 (sociedad):** la familia social completa (pleitos, herencias, modas, ideas compartidas, falsos herederos) y ganchos de leyes y propiedad.
 - **Fase 8 (historia previa y director):** ganchos que vienen de la historia previa (ruinas, objetos, rencores) y peculiaridades del mundo que nacen de lo que pasó antes; el director y los sucesos raros comparten la separación entre golpes.
 - **Fase 9 (guerra):** sucesos raros de guerra (un desertor que vuelve, un ejército que se pierde en la nieve).
@@ -444,14 +566,34 @@ Un sistema diario en 24 tajadas, como la vida y el saber: cada tajada mira unos 
 
 ### Lo primero que se puede implementar
 
+*Estado: el 2 está hecho (con 16 detonantes en vez de seis); el 1, la prueba de las 100 semillas, sigue pendiente.*
+
 1. **La prueba de la huella**, antes que el motor: mide hoy cuán distintas son 100 semillas y deja la línea base.
 2. **El motor mínimo** en `src/core/events/rarezas/` con datos en `src/content/rarezas.ts`: riesgo por exposición, presupuesto, firmas y el sello de suerte, con **seis sucesos** de la Piedra Viva que usan solo lo que ya existe (la madera que brilla, el invierno que tronó, el ciervo que se quedó, lo que trajo el niño de la caverna, el gas en la veta, la piedra que atrae el hierro). Cambia de verdad lo que pasa en una partida larga y no depende del agua, la sociedad ni la historia previa.
+
+## El lugar aprieta
+
+*Cimientos 9, 16 y 18; fase 4 (cerrada), con el agua de la 6b y los huertos de la 6f encima.* Detalle en `docs/decisiones.md`: "Fase 4: el mundo", "Fase 4: mapa local según el lugar" y "El lugar aprieta" (18 de diciembre de 2026).
+
+**La idea:** elegir dónde fundar ya es la primera gran decisión. El mundo (40 × 56 celdas, por capas como Dwarf Fortress) decide bioma, roca, agua, frío, cavernas, fauna y vecinos; el mapa local los vuelve casillas que cuestan distinto; y tres reglas que se ven sin números hacen que un lugar difícil se juegue distinto:
+
+1. **Agua → huertos.** Un bancal lejos del agua crece al ritmo que le permite la humedad del lugar; junto a una cuenca, una acequia o un pozo, entero. Desde la 6f esto es la condición "agua" de la ley del mínimo, con su % real en la tarjeta (`secoPct`, `lejosTexto`), y el riego a mano o la barba de roca la suben.
+2. **Calor y humedad → lo crudo se pudre.** Cada día se pierde un poco de la comida cruda según el calor y la humedad; el frío conserva. Es el techo de la comida. Ahumadero, vasijas y estantes de la despensa son la respuesta (y se ven).
+3. **Peligro → fieras de todo el año** hasta el cupo del lugar.
+
+**Lo que se ve antes:** la tarjeta de elegir lugar resume seis aspectos (🍄 comida, 🪨 piedra, ⛏️ mineral, 💧 agua, ❄️ frío, ⚔️ peligro) con a lo sumo tres ventajas y tres riesgos, y propone tres lugares ("Lugar tranquilo", "Riqueza en la roca", "Desafío"). La tarjeta usa los mismos umbrales que la simulación: lo que promete, pasa.
+
+**Ganchos:** el agua de la 6b (cuencas que se secan en el verano seco), los huertos vivos de la 6f (cultivo que mejor crece aquí, barba en lugares secos), el comercio (escasez por región, cimiento 22), las peculiaridades del lugar de los sucesos raros (rumores al elegir: pendiente) y la fundación de ciudades hijas de la 7b, que usa la misma tarjeta.
+
+**Cómo se mide:** `mapa-local.slow.test.ts` y `lugar-aprieta.test.ts`: la estrategia simple sufre exactamente en los lugares que la tarjeta marca duros y la adaptada vive en todos.
 
 ## RNG con semilla y determinismo
 
 La misma semilla y las mismas decisiones del jugador deben producir exactamente la misma historia, en cualquier teléfono; eso permite compartir mundos, repetir partidas y encontrar errores.
 
-- **Un generador propio, nunca el azar del navegador.** Un generador pequeño y conocido (por ejemplo PCG32 o xoshiro128\*\*) implementado en el código, en vez de `Math.random()`, que no se puede sembrar.
+*Cimiento 6; hecho desde la fase 1. Regla que se sumó en la fase 6: lo que se rearma perezoso y tiene efectos se pone al día en `sim.settleHooks`, nunca al leerlo, para que mirar la partida no la cambie.*
+
+- **Un generador propio, nunca el azar del navegador.** xoshiro128\*\* implementado en `src/core/rng.ts` (hecho en la fase 1), en vez de `Math.random()`, que no se puede sembrar y está prohibido en `src/core`.
 - **Flujos separados.** Cada subsistema (terreno, historia previa, eventos, nacimientos, cada enano) tiene su propio flujo de azar, derivado de la semilla y de un identificador estable. Así, agregar un sistema nuevo no cambia el mundo que generaba una semilla antigua.
 - **Matemática predecible.** En la simulación, preferir enteros o punto fijo y evitar funciones como seno o potencias del motor, que pueden variar entre navegadores. Factorio, que depende de una simulación idéntica en cada máquina, advierte que cualquier comportamiento impredecible que se cuele termina en partidas que divergen ([Factorio](https://factorio.com/blog/post/fff-76)).
 - **Orden fijo.** Los enanos y eventos se procesan siempre en el mismo orden (por id), nunca según el orden de un objeto o de la llegada de una promesa.
@@ -462,6 +604,8 @@ La misma semilla y las mismas decisiones del jugador deben producir exactamente 
 ## Dificultad y fracaso
 
 Llegar a la última era debe ser raro: la meta es que la mayoría de las historias se estanquen, retrocedan o caigan en algún punto, y que eso sea interesante en vez de frustrante.
+
+*Cimientos 18, 16 y 8.*
 
 Qué hace difícil avanzar:
 
@@ -477,22 +621,22 @@ Qué hace que fracasar valga la pena:
 - **Legado.** Si la civilización cae del todo, la siguiente partida puede empezar en el mismo mundo, siglos después, entre las ruinas de la anterior (ver preguntas).
 - **Avisos claros.** El jugador ve los medidores, las cargas y las tensiones antes de que estallen, con explicaciones en texto (“los mineros culpan al consejo por el derrumbe”).
 
-Niveles de dificultad propuestos: velocidad del coste de complejidad, ritmo del director de eventos (calmo, clásico, caótico, inspirado en los narradores de RimWorld) y si el saber se puede perder del todo o queda “semi-recordado”.
+Niveles de dificultad propuestos: velocidad del coste de complejidad, ritmo del director de eventos (calmo, clásico, caótico, inspirado en los narradores de RimWorld) y si el saber se puede perder del todo o queda “semi-recordado”. *Estado: sin fase asignada; entra con el director de la fase 8 (decisión del review del 19 de diciembre de 2026). Hoy hay una sola dificultad.*
 
 ## Qué es viable en un celular
 
-Todo lo anterior cabe en una web app para celular si se cuidan tres cosas: cuánto se simula en detalle, dónde corre la simulación y cómo se muestra la información.
+*Cimientos 5, 6, 7 y 11.* Todo lo anterior cabe en una web app para celular si se cuidan tres cosas: cuánto se simula en detalle, dónde corre la simulación y cómo se muestra la información.
 
 | Tema | Decisión propuesta |
 | --- | --- |
 | Dónde corre | La simulación en un Web Worker, separada de la pantalla, para que la interfaz no se trabe |
-| Escala | Asentamiento activo de 150 a 200 enanos en detalle (hoy 500 N0 + 10 000 N1: ver la decisión "Escala" en `docs/decisiones.md`); mundo de unas 65 × 65 regiones (el tamaño “pequeño” de Dwarf Fortress; hoy 40 × 56 celdas: ver la fase 4); el resto, figuras históricas y poblaciones |
-| Mapa local | Hoy 128 × 128 × 10 (unos 60 bytes por casilla, 10 MB). Crece con las eras hasta 384 × 384 × 64 guardado por bloques de 16 × 16 × 1 que duermen: lo que nadie tocó no ocupa memoria ni guardado, los caminos usan una ventana fija y el dibujo va por mosaicos de la pantalla. Meta: 20 MB típicos y 56 como mucho en la última era, el mismo costo por tick y 60 fps (ver "Varias ciudades y mapas grandes") |
+| Escala | 500 colonos en detalle (N0) más 10 000 resumidos (N1) en la ciudad que se mira (decisión "Escala", medida en el teléfono de David); mundo de 40 × 56 celdas con unos 10 clanes N2 (fase 4; la primera versión decía 65 × 65 regiones, el tamaño "pequeño" de Dwarf Fortress); el resto, nombrados y poblaciones |
+| Mapa local | Hoy 128 × 128 × 10 (tras la 6c, tramos 1 y 2, los caminos van por páginas y ya no pesan por casilla: unos 4 MB pedidos al armar). Crece con las eras hasta 384 × 384 × 64 guardado por bloques de 16 × 16 × 1 que duermen: lo que nadie tocó no ocupa memoria ni guardado, los caminos usan una ventana fija y el dibujo va por mosaicos de la pantalla. Meta: 20 MB típicos y 56 como mucho en la última era, el mismo costo por tick y 60 fps (ver "Varias ciudades y mapas grandes") |
 | Varias ciudades | Se mira una ciudad a la vez, simulada entera; las demás (hasta 12) duermen como resúmenes de unos 3 KB que avanzan una vez por día y despiertan en menos de 300 ms. A diferencia de RimWorld, que simula todos sus mapas abiertos, el costo no crece con la cantidad de ciudades |
 | Historia previa | Entre 200 y 1000 años, con meta de menos de un minuto de generación y una pantalla que muestre la crónica mientras se escribe |
-| App cerrada | Una web app no puede simular mientras está cerrada: el navegador detiene su código en segundo plano y la sincronización periódica puede no ocurrir nunca ([MDN](https://developer.mozilla.org/en-US/docs/Web/Progressive_Web_Apps/Guides/Offline_and_background_operation)). Al abrir, se calcula el tiempo transcurrido y se avanza en modo resumido |
+| App cerrada | Una web app no puede simular mientras está cerrada: el navegador detiene su código en segundo plano y la sincronización periódica puede no ocurrir nunca ([MDN](https://developer.mozilla.org/en-US/docs/Web/Progressive_Web_Apps/Guides/Offline_and_background_operation)). Decidido ("¿Avanzar la colonia mientras la app está cerrada?", 18 de diciembre de 2026): la partida se pausa y se guarda al cerrar y **no avanza tiempo ausente**; al abrir, en pausa, el "Resumen al volver" cuenta lo último. Queda por evaluar un avance seguro y opcional (solo cosechas, sin peligros) |
 | Guardado | IndexedDB, guardado automático frecuente y exportación de partida a archivo. Con mapas grandes y varias ciudades, guardado por partes: solo los bloques tocados y, en cada autoguardado, solo los que cambiaron (meta: menos de 150 KB por autoguardado) |
-| Contenido | Descubrimientos, eventos, culturas, gramáticas y materiales en archivos de datos (JSON), no en código, para crecer sin reescribir |
+| Contenido | Descubrimientos, eventos, culturas, gramáticas y materiales como datos separados del motor, en módulos de TypeScript de `src/content/` (no JSON: así los revisa el compilador y `content.test.ts`), para crecer sin reescribir |
 | Interfaz | Mapa por niveles de profundidad con gestos; listas y fichas de enanos; crónica tipo línea de tiempo; notificaciones que se pueden filtrar |
 | Batería | Pausa automática al salir, velocidad de simulación limitada y menos detalle cuando la pantalla está en segundo plano |
 
@@ -500,7 +644,7 @@ La regla de diseño: cada sistema nuevo debe mostrar su estado en una pantalla d
 
 ## Agua, viento y energía
 
-Pedido de David (18 de diciembre de 2026): que el agua, la pesca, el viento y la energía sean mecánicas de verdad, con riego, pozos, molinos, norias y lo que de ahí salga. Hoy el agua es una casilla quieta: las charcas y bolsas solo hacen rendir a un huerto a 3 casillas, no se gastan, no se beben y no fluyen. La decisión completa, con lo que hacen otros juegos, está en `docs/decisiones.md` ("Agua, viento y energía", 2026-12-18).
+Pedido de David (18 de diciembre de 2026): que el agua, la pesca, el viento y la energía sean mecánicas de verdad, con riego, pozos, molinos, norias y lo que de ahí salga. Cuando se escribió, el agua era una casilla quieta: las charcas y bolsas solo hacían rendir a un huerto a 3 casillas, no se gastaban, no se bebían y no fluían. *Estado (19 de diciembre de 2026): la 6b está hecha en dos partes (cuencas con nivel, sequía, sed ligera, pesca y arpón; filtraciones con aviso, nasa, pozo, acequia, crecida y limo). Faltan humo y chimenea, viento del lugar, cisterna, desagüe y acequias entre niveles: pasan a la 6b-3. Cimientos 10, 9, 16 y 19.* La decisión completa, con lo que hacen otros juegos, está en `docs/decisiones.md` ("Agua, viento y energía", 2026-12-18).
 
 ### La idea en una frase
 
@@ -570,15 +714,27 @@ Todo en enteros, con su flujo de azar propio (`agua`, `viento`), y cada módulo 
 
 ### En qué fase entra
 
-- **Fase 6 (en curso, crónica y textos): nada.** Solo se piden a la crónica dos tipos de hecho para después ("la charca de X se secó", "la galería se anegó").
-- **Fase 6b, nueva: Agua viva** (después de cerrar la 6, antes de la 7). Cuencas con nivel y sequía, beber y sed ligera, pozo, acequia trazada, pesca con arpón y nasa (peces según el tamaño de la cuenca), aguas que se hielan en invierno, cisterna si alcanza, crecida de la vega, filtraciones con aviso, humo y chimeneas, viento del lugar en la tarjeta. Es la Piedra Viva y el Asentamiento: los dos que ya se juegan. *Lista cuando:* en el desierto una charca se seca en el verano, la colonia lo ve venir (aviso y tarjeta) y responde (pozo, acequia o mudar huertos), y en ningún lugar una galería se anega sin aviso previo; costo medido en el teléfono dentro de la meta.
+- **Fase 6 (cerrada):** los hechos del agua van como `HechoTipo.Otro` con `s = "agua:…"` (convención vigente; ver "La crónica").
+- **Fase 6b, nueva: Agua viva** (después de cerrar la 6, antes de la 7). Cuencas con nivel y sequía, beber y sed ligera, pozo, acequia trazada, pesca con arpón y nasa (peces según el tamaño de la cuenca), aguas que se hielan en invierno, cisterna si alcanza, crecida de la vega, filtraciones con aviso, humo y chimeneas, viento del lugar en la tarjeta. **Hecha en dos partes** (decisiones "Agua viva (fase 6b, primera parte)" y "Fase 6b, segunda parte"), sin humo, chimenea, viento ni cisterna. Es la Piedra Viva y el Asentamiento: los dos que ya se juegan. *Lista cuando:* en el desierto una charca se seca en el verano, la colonia lo ve venir (aviso y tarjeta) y responde (pozo, acequia o mudar huertos), y en ningún lugar una galería se anega sin aviso previo; costo medido en el teléfono dentro de la meta.
+- **Fase 6b-3, nueva (review del 19 de diciembre de 2026): aire, viento y lo que faltó.** Humo por región y chimenea (sola o pedida, regla 8), viento del lugar en la tarjeta de elegir lugar (regla 9), cisterna, desagüe de una galería anegada, acequias entre niveles y la acequia que se embarra si se olvida el saber. Después de la 6g tramo 1 (el horno y la fosa de cocción suman humo) y antes de la fase 10 (fuelles y molinos piden viento); puede ir en paralelo con la 7. *Lista cuando:* una galería cerrada con hoguera junta humo, la tarjeta y un pensamiento lo dicen y la colonia cava una chimenea con su causa; la tarjeta de elegir lugar muestra el viento con el mismo número que usa la simulación; ninguna galería anegada queda sin salida (desagüe o tapar); y el costo cumple la meta en el teléfono.
 - **Fase 7 (sociedad):** el agua da conflictos: de quién es el pozo o la nasa, turnos de riego, una "ronda del agua" como institución que reparte las acequias en sequía.
 - **Fase 10 (eras 3 a 6):** cigoñal, noria de tiro, tornillo de agua, rueda hidráulica, acueducto, presa, compuertas, molino de viento, muelas y fuelles movidos, bombas de mina; la fuerza entra al medidor de energía.
 - **Fase 11 (eras 7 a 9):** vapor por carbón o magma, humo industrial, agua sucia, electricidad por barrios, acumuladores.
 
 ### Lo primero que se puede implementar
 
-Las **cuencas con nivel y la sequía que las baja**, en `src/core/systems/` como un sistema diario nuevo, con la tarjeta de la cuenca y la franja de agua de huertos que ya existen leyendo "seca o no". No toca caminos ni trabajos, cambia de verdad el desierto y el verano seco, y es la base de todo lo demás (pozo, acequia, pesca y ruedas leen el nivel de una cuenca). La pesca va justo después: es una cuenta por cuenca y un puesto de una casilla.
+*Hecho (6b, primera parte: `systems/agua.ts`).* Las **cuencas con nivel y la sequía que las baja**, en `src/core/systems/` como un sistema diario nuevo, con la tarjeta de la cuenca y la franja de agua de huertos que ya existen leyendo "seca o no". No toca caminos ni trabajos, cambia de verdad el desierto y el verano seco, y es la base de todo lo demás (pozo, acequia, pesca y ruedas leen el nivel de una cuenca). La pesca va justo después: es una cuenta por cuenca y un puesto de una casilla.
+
+### Ganchos con otros sistemas
+
+- **Huertos vivos (6f).** El agua es una de las cinco condiciones del bancal: `aguaOf(sim).fuenteAgua(i)` dice de dónde le llega (cuenca, acequia o pozo) y `aguaDisponible(i)` cuánta; el limo (`limo(i)`) rinde la mitad más al cosechar. La pasada del día gasta cada cuenca según las casillas sembradas que le pasa huertos (`Agua.farmTiles`). "Seco" es una sola idea: el bancal cuya condición que falta es el agua.
+- **Construcción (6a).** Nada se cava hacia el agua sin la carta "Detrás hay agua" (cimiento 13b); dormitorios y despensa lejos de las cuencas; pozo y acequia como obras; la chimenea sola por humo cuando llegue la 6b-3.
+- **Elaboración (6g).** Odre, pozal y cántaro llevan el agua; la nasa y el pozal se gastan y se reparan (fichas G7 a G9); desde el Hierro, caños de barro.
+- **Sociedad (7).** De quién es el pozo o la nasa, turnos de riego, la ronda del agua.
+- **Varias ciudades (7b).** Una ciudad dormida guarda el nivel de sus cuencas en su resumen y la sequía la aprieta por tasa.
+- **Sucesos raros (6d).** Crecida grande, charca que se seca de golpe, huerto que se hunde por la acequia (este último ya está en el catálogo del tramo 1).
+- **Crónica.** Primera filtración, primera acequia, pozo, crecida (`agua:*`); la muerte por sed es "violenta".
+- **Saber.** "Galería apuntalada" pide el pozo, "Cuerda trenzada" la nasa, "Acequia de piedra" la acequia; si se olvidan, las obras quedan (falta que se note: VIS6-05).
 
 ### Fichas de la 6b, escritas al cierre de la fase 6
 
@@ -598,6 +754,8 @@ Las escribió el agente de vista y profundidad el 19 de diciembre de 2026, **des
 ## Varias ciudades y mapas grandes
 
 Pedido de David (18 de diciembre de 2026): que el pueblo pueda tener **varias ciudades en el mismo mundo**, que compartan y muevan recursos y personas, comercien entre ellas y respondan a una ciudad principal, con los problemas que eso trae (una ciudad que quiere irse), y que el **mapa local sea más ancho y más hondo** que los 128 × 128 × 10 de hoy, para que una colonia con miles de habitantes tenga dónde construir, excavar y sacar recursos, sin perder la escala ya medida en su teléfono (500 N0 + 10 000 N1: media 0,30 ms por tick, máximo 2,8 ms; dibujo a 60 fps). La decisión completa está en `docs/decisiones.md` ("Varias ciudades y mapas grandes", 2026-12-18). Responde la pregunta abierta 2.
+
+*Cimientos 11, 7, 15 y 17. Estado (19 de diciembre de 2026): la 6c hizo los tramos 1 y 2 (caminos por páginas, barridos por bloque y sin picos en mapas grandes); el mapa por bloques que duermen y lo que sigue pasan a la 6c-3; la 7b tramo 1 está en curso.*
 
 ### La idea en dos frases
 
@@ -650,6 +808,8 @@ Lo que se aprende: **el costo crece con el área y con lo que se simula en detal
 
 Hoy cada casilla cuesta unos **60 bytes** en el worker (mapa, materiales y marcas 3; índice de cuencas 2; caminos unos 48, en ocho arreglos del tamaño del mapa; trabajo por casilla 4; métricas 4): unos 10 MB para 128 × 128 × 10. Con ese diseño, 256 × 256 × 24 pediría unos 94 MB y 384 × 384 × 56 más de 400 MB, y el dibujo de hoy guarda el nivel entero en una imagen de 12 px por casilla (1536 × 1536 hoy; a 384 casillas serían 4608 × 4608 px, unos 85 MB, más de lo que un teléfono deja tener en una imagen). Por eso agrandar el mapa pide cambiar cómo se guarda, no solo el número.
 
+*Estado tras la 6c, tramos 1 y 2 (decisiones del 18 de diciembre de 2026):* los ocho arreglos de caminos ya van por páginas que solo existen donde hay algo caminable (en 384 × 384 × 56 casi virgen, de 381 MB a unos 5), las marcas, las métricas, los huertos y las cuencas se barren por bloque o por lo que cambió, y los picos de asignación, necesidades y vida bajaron a 0 ticks de más de 8 ms en el escritorio. Sigue plano el mapa en sí (3 B por casilla), el trabajo por casilla y el índice de cuencas: unos 75 MB en 384. Lo que queda de las reglas 1, 2 y 5 a 8 es la 6c-3.
+
 1. **Marco fijo y ventana abierta.** El mapa tiene desde el principio un marco virtual de 384 × 384 casillas y hasta 64 niveles, pero solo está **abierta** la parte que permite la era; lo demás es borde que no se pisa. La colonia empieza en el centro. Abrir más no mueve ningún índice (ninguna casilla cambia de número), así que no hay que rehacer caminos, trabajos ni guardados. Una partida vieja de 128 × 128 × 10 se embebe en el centro del marco al cargarla.
 2. **Bloques de 16 × 16 × 1.** Cada bloque está en uno de tres estados: **virgen** (nadie lo tocó: cero bytes por casilla, su contenido sale del generador con la semilla), **tocado** (tipo, material y marcas, unos 3 bytes por casilla, más 2 si tiene agua) o **despierto** (está en la zona donde se vive: suma regiones de caminos compactas, de 1 byte por casilla). Un encabezado de 16 bytes por bloque dice su estado. El generador del mapa local pasa a ser **por bloque**: cada casilla se calcula de (semilla, lugar, x, y, z) y de unas pocas listas del lugar (cauce del río, forma de las cavernas), a unos 250 µs por bloque en el teléfono, y nunca más de 2 bloques nuevos por tick.
 3. **Caminos con ventana.** Los ocho arreglos de búsqueda del tamaño del mapa se cambian por una **ventana de búsqueda** fija de 1024 bloques (262 144 casillas, unos 7 MB): el camino largo va primero por el grafo de regiones (que ya existe) y el detalle solo dentro del pasillo de bloques que cruza. Las cavernas que la colonia no abrió no entran en la conectividad: despiertan (por tajadas) cuando se rompe su techo. DF frena justamente porque sus caminos buscan por cavernas enteras que nadie usa.
@@ -675,7 +835,7 @@ Casillas abiertas = ancho × alto × niveles abiertos; casi todas quedan vírgen
 
 Cuentas: encabezados de bloque, 16 B × 36 864 bloques del marco = 0,6 MB; cada bloque tocado y despierto, unos 1,3 KB; ventana de caminos, 7 MB fija. Ejemplo de la Pólvora: 24 × 24 × 56 = 32 256 bloques, 30 % tocados = 9 677 × 1,3 KB = 12,6 MB, más 7,6 MB fijos = 20 MB. Incluso el peor caso (50 a 56 MB) es menos que lo que pediría hoy un mapa de 256 × 256 × 24 (unos 94 MB). Las ciudades dormidas no tienen mapa en memoria (unos 3 KB cada una; su mapa está en el guardado). El guardado de los bloques es una estimación (100 a 250 bytes por bloque tocado comprimido) que hay que medir en la fase 6c.
 
-**Costo por tick y de dibujo.** La meta es la misma de hoy en el mapa más grande: con 500 N0 + 10 000 N1, **media ≤ 0,5 ms y máximo ≤ 4 ms** por tick (el presupuesto es 6 ms; hoy, 0,30 y 2,8), y 60 fps. Se cumple porque lo que crece con el mapa sale de los bucles: los N1 no dependen del área; los caminos tienen su ventana y su tope de expansión (ya existe: "búsquedas con costo acotado"); la conectividad se rehace por bloque, solo en los despiertos; los barridos van por resúmenes y tajadas; generar bloques nuevos, a lo sumo 2 por tick (unos 0,5 ms); despertar una caverna, por tajadas. Las ciudades dormidas cuestan unas pocas decenas de operaciones por día cada una (12 ciudades, menos de 0,05 ms al día) y las caravanas, una cuenta por hora. Lo que sí sube es el **largo de los caminos** (un mapa de 384 tiene viajes de 400 casillas): por eso los N0 prefieren trabajos de su **barrio** (un grupo de bloques de 64 × 64) y el almacén más cercano, como hoy prefieren lo alcanzable. Cada fase que toque esto se cierra midiendo con `bench.html` en el teléfono de David, con un mapa de la era más grande de esa fase.
+**Costo por tick y de dibujo.** La meta es la misma de hoy en el mapa más grande: con 500 N0 + 10 000 N1, **media ≤ 0,5 ms y máximo ≤ 4 ms** por tick (el presupuesto es 6 ms; hoy, 0,30 y 2,8; el cimiento 7 pone el tope duro en 8 ms, y estos 4 ms son la meta propia de la 6c para dejar margen), y 60 fps. Se cumple porque lo que crece con el mapa sale de los bucles: los N1 no dependen del área; los caminos tienen su ventana y su tope de expansión (ya existe: "búsquedas con costo acotado"); la conectividad se rehace por bloque, solo en los despiertos; los barridos van por resúmenes y tajadas; generar bloques nuevos, a lo sumo 2 por tick (unos 0,5 ms); despertar una caverna, por tajadas. Las ciudades dormidas cuestan unas pocas decenas de operaciones por día cada una (12 ciudades, menos de 0,05 ms al día) y las caravanas, una cuenta por hora. Lo que sí sube es el **largo de los caminos** (un mapa de 384 tiene viajes de 400 casillas): por eso los N0 prefieren trabajos de su **barrio** (un grupo de bloques de 64 × 64) y el almacén más cercano, como hoy prefieren lo alcanzable. Cada fase que toque esto se cierra midiendo con `bench.html` en el teléfono de David, con un mapa de la era más grande de esa fase.
 
 ### Por era y fase
 
@@ -691,16 +851,29 @@ Cuentas: encabezados de bloque, 16 B × 36 864 bloques del marco = 0,6 MB; cada 
 
 ### En qué fase entra
 
-- **Fase 6 (en curso): nada de código.** Solo se pide a la crónica que cada hecho pueda llevar la ciudad donde pasó (hoy hay una sola: la 0), para no tener que migrar después.
-- **Fase 6c, nueva: mapa hondo y ancho (motor).** Después de la 6b y antes de la 7. Bloques de 16 × 16 × 1 que duermen, marco fijo de 384 × 384 × 64 con ventana abierta, generador por bloque, ventana de caminos, barridos por resumen, dibujo por mosaicos y ventana visible, guardado v6 por partes, "el fondo se abre al bajar" y "tomar tierra", con los tamaños de la Piedra Viva y el Asentamiento. *Lista cuando:* una partida de 192 × 192 × 24 con 500 N0 + 10 000 N1 cumple media ≤ 0,5 ms y máximo ≤ 4 ms en el teléfono de David, dibuja a 60 fps, y guardar a mitad y seguir sigue siendo igual a no guardar.
+- **Fase 6 (cerrada):** cada hecho de la crónica puede llevar la ciudad donde pasó (`c`; hoy casi siempre la 0).
+- **Fase 6c, nueva: mapa hondo y ancho (motor).** Después de la 6b y antes de la 7. Bloques de 16 × 16 × 1 que duermen, marco fijo de 384 × 384 × 64 con ventana abierta, generador por bloque, ventana de caminos, barridos por resumen, dibujo por mosaicos y ventana visible, guardado v6 por partes, "el fondo se abre al bajar" y "tomar tierra", con los tamaños de la Piedra Viva y el Asentamiento. *Lista cuando:* una partida de 192 × 192 × 24 con 500 N0 + 10 000 N1 cumple media ≤ 0,5 ms y máximo ≤ 4 ms en el teléfono de David, dibuja a 60 fps, y guardar a mitad y seguir sigue siendo igual a no guardar. **Estado:** hechos los tramos 1 (caminos por páginas, barridos por bloque) y 2 (sin picos); falta medirlo en el teléfono (REV6C-04). Lo demás (bloques que duermen, marco y ventana, generador por bloque, mosaicos, guardado v6, "el fondo se abre al bajar", "tomar tierra") es la **6c-3**, con esta misma condición.
 - **Fase 7 (sociedad):** las caravanas de comercio con clanes vecinos usan el mismo objeto caravana; las leyes y el gobierno valen para todas las ciudades.
-- **Fase 7b, nueva: varias ciudades.** Expedición, aldea hija, ciudad dormida con tasas aprendidas, despertar con obras de sueño, envíos y mudanzas, caravanas con riesgo, apego con sus tramos y peticiones, gobernador, encargo y tributo, la lengua que deriva. *Lista cuando:* la prueba de fidelidad pasa (un año dormida y uno despierta quedan a menos de 15 %), despertar cuesta menos de 300 ms en el teléfono, y en una partida larga una ciudad hija pide algo sin que nadie lo haya programado como evento fijo.
+- **Fase 7b, nueva: varias ciudades.** Expedición, aldea hija, ciudad dormida con tasas aprendidas, despertar con obras de sueño, envíos y mudanzas, caravanas con riesgo, apego con sus tramos y peticiones, gobernador, encargo y tributo, la lengua que deriva. *Lista cuando:* la prueba de fidelidad pasa (un año dormida y uno despierta quedan a menos de 15 %), despertar cuesta menos de 300 ms en el teléfono, y en una partida larga una ciudad hija pide algo sin que nadie lo haya programado como evento fijo. **Estado:** tramo 1 en curso (19 de diciembre de 2026); su ficha y su decisión las escribe la 7b.
 - **Fase 8 (historia previa):** ciudades viejas del propio pueblo, en ruinas o vivas, que se pueden reclamar.
 - **Fase 9 (guerra):** independencia, guerra civil, sofocar o dejar ir, volver a unirse, conquistar.
 - **Fase 10 (eras 3 a 6):** topes de ciudades y de mapa por era, moneda y mercaderes, ciudades libres, caverna honda y Mar de Brasa.
 - **Fase 11 (eras 7 a 9):** túneles de vapor, telégrafo y la ciudad como unidad del juego.
 
+### Ganchos con otros sistemas
+
+- **Saber (cimiento 14).** Regla propuesta (la confirma la 7b): cada ciudad sabe lo que saben sus vivos; hacer, reparar y enseñar piden un portador en esa ciudad; lo hecho se usa en todas; un saber no se pierde para el pueblo mientras quede un portador en alguna; la mudanza lo lleva.
+- **Eras (cimiento 8).** Regla propuesta: la era es del pueblo. Población, energía y conocimiento suman todas las ciudades (las dormidas por su resumen); instituciones y estabilidad se miden en la principal y bajan con cada ciudad díscola.
+- **Crónica y lengua (cimiento 15).** Cada hecho lleva su ciudad (`c`); los capítulos de fundar, separarse, volver y mudar la sede; la ciudad hija deriva a un dialecto con el generador de la fase 6.
+- **Construcción (cimiento 13).** Las obras de sueño son el planificador de la 6a con su semilla; la autonomía de cada ciudad sigue al gobernador.
+- **Huertos y agua.** La ciudad dormida rinde por cultivo y condiciones esperadas, sin pestes por bancal (ver "Huertos vivos", Qué cuesta), y sus cuencas bajan por tasa.
+- **Elaboración y comercio.** Pilas, reservas y talleres por ciudad; especialidades por lugar; envíos por cargas; la cuenta entre ciudades y las caravanas del comercio (7c tramo 2).
+- **Sucesos raros.** La ciudad mirada los tiene como siempre; la dormida, solo como noticia con retraso si su resumen cumple un detonante (a diseñar en la 7b).
+- **Mapas grandes.** La 7b tramo 1 puede guardar el mapa de cada ciudad entero, comprimido como hoy (unos 1 MB por ciudad de 128 × 128 × 10); los bloques que duermen y el guardado por partes de la 6c-3 hacen falta antes de que el mapa crezca a 192 × 192 × 24 o haya más de dos ciudades.
+
 ### Lo primero que se puede implementar
+
+*Hecho: el bench de mapas grandes está en `bench.html` y se midió en el teléfono (decisiones "Bench de mapas grandes"); la ciudad dormida es de la 7b.*
 
 Una **prueba de rendimiento antes que el juego**: sumar a `bench.html` un mapa de 192 × 192 × 24 y uno de 384 × 384 × 56 casi vírgenes, medir en el teléfono de David la memoria y el costo por tick con el diseño de hoy y con un `GameMap` por bloques. No cambia nada de lo que se juega, no choca con la fase 6 y dice con números si la ventana de caminos y los bloques bastan. En paralelo, sin tocar el mapa, se puede escribir la **ciudad dormida** en el núcleo (resumen, paso diario con tasas aprendidas y despertar) y su prueba de fidelidad, durmiendo y despertando la colonia de siempre: es la pieza de la que dependen todas las ciudades.
 
@@ -708,13 +881,15 @@ Una **prueba de rendimiento antes que el juego**: sumar a `bench.html` un mapa d
 
 Pedido de David (18 de diciembre de 2026), en sus palabras: *"Me gusta la idea de que las cosas básicas se puedan construir automáticamente, que ellos mismos vayan decidiendo dónde colocarlas, que de repente de manera inteligente definan habitaciones y cosas así, y que ellos se vayan acomodando automáticamente ahí dentro de la ciudad, y que decisiones que ya sean más trascendentales sean mías. Que por ejemplo, lo que tú mencionaste, si es que ellos quieren hacer cosas, que lo sugieran."* Y después: *"me interesaría que eso quedara en una fase temprana para poder empezar a ver cómo es"*. Decisión completa en `docs/decisiones.md` ("Construcción: lo hacen ellos, decides tú", 2026-12-18).
 
+*Cimientos 13, 16, 17, 19 y 7. Estado (19 de diciembre de 2026): hechas la 6a (tramo 1), la 6a-2 y la primera parte del tramo 2 (talleres deducidos y calidad de los cuartos); faltan despensa y comedor cavados solos, montón de leña, tumbas apartadas, paso ancho, reparar y la lente de todos los cuartos.*
+
 ### La idea en una frase
 
 Las obras se reparten en **tres manos**: lo **básico** que responde a una necesidad que se puede medir (dónde dormir, dónde guardar, el humo, lo roto, los muertos) lo hacen **solos**, eligiendo el sitio con reglas de vecindad que el jugador puede leer; lo **intermedio** lo **proponen** con una carta que dice quién lo quiere, dónde y por qué ("Bruni quiere un rincón de tallado junto a la hoguera: hoy camina 40 casillas por piedra"), y el jugador lo acepta, lo mueve o lo rechaza; lo **trascendental** (un barrio, un templo, una muralla, un molino caro, sellar una mina) lo **decide el jugador**, aunque los enanos puedan pedirlo. Un ajuste de tres niveles dice cuánto hacen solos. Todo lo que hicieron solos se ve, se explica y se deshace con un toque.
 
 ### Qué hay hoy en el código
 
-Hoy no hay muebles ni habitaciones. El "lugar" es un cupo abstracto: 10 más uno por cada 8 casillas excavadas bajo tierra (`housingFor` en `people/life.ts`), que solo frena los nacimientos. Todos duermen donde caen y reciben "Durmió sobre la piedra pelada" (−4); "Durmió en una buena cama" (+3), "Una sala digna de los ancestros" (+5) y "Le pesa vivir entre escombros" (−4) ya existen en `people/data.ts` marcados como pendientes ("camas", "salas y belleza"). La hoguera (`Tile.Hearth`) la pone el jugador; tallar herramientas junto a ella (`stoneage.ts`) y juntar tallos para el fuego ya son automáticos cuando falta. Los entierros son automáticos y se cavan donde cayó el muerto (`burial.ts`). Las marcas del jugador (`Mark`: excavar, escalera) y los huertos son órdenes. La comida está en un almacén global (`sim.stock`) que se pudre según el lugar (`lugar.ts`), y la "Despensa de roca" (`almacen`) ya baja lo que se pudre. Es decir: **el primer automatismo ya existe** (tallar y juntar combustible cuando falta), y esta sección lo vuelve una regla general.
+*Esto era antes de la 6a.* Lo que hay ahora: `systems/obras.ts` (jergones, rincones y nichos que la colonia pone sola con fantasma, causa y Quitar, Mover, No aquí y Así no; el reparto del alba; la vuelta del día en 24 tajadas; el cuarto deducido de cada cama y su calidad en cuatro tramos; talleres deducidos con su grado; deseos y la hoguera pedida), con sus textos en `src/content/obras.ts` y el panel "Autonomía" con "¿Cuánto hacen solos?" y "¿Cuándo paran el juego?". Lo que sigue es cómo estaba antes, para entender de dónde se partió: no había muebles ni habitaciones. El "lugar" era un cupo abstracto: 10 más uno por cada 8 casillas excavadas bajo tierra (`housingFor` en `people/life.ts`), que solo frena los nacimientos. Todos duermen donde caen y reciben "Durmió sobre la piedra pelada" (−4); "Durmió en una buena cama" (+3), "Una sala digna de los ancestros" (+5) y "Le pesa vivir entre escombros" (−4) ya existen en `people/data.ts` marcados como pendientes ("camas", "salas y belleza"). La hoguera (`Tile.Hearth`) la pone el jugador; tallar herramientas junto a ella (`stoneage.ts`) y juntar tallos para el fuego ya son automáticos cuando falta. Los entierros son automáticos y se cavan donde cayó el muerto (`burial.ts`). Las marcas del jugador (`Mark`: excavar, escalera) y los huertos son órdenes. La comida está en un almacén global (`sim.stock`) que se pudre según el lugar (`lugar.ts`), y la "Despensa de roca" (`almacen`) ya baja lo que se pudre. Es decir: **el primer automatismo ya existe** (tallar y juntar combustible cuando falta), y esta sección lo vuelve una regla general.
 
 ### Qué funciona y qué frustra en otros juegos
 
@@ -834,13 +1009,13 @@ Hoy no hay muebles ni habitaciones. El "lugar" es un cupo abstracto: 10 más uno
 
 ### En qué fase entra
 
-David pidió verlo pronto. Por eso entra **apenas se cierre la fase 6**, como la próxima fase, antes o al mismo tiempo que la 6b, con un primer tramo chico que se vea en el juego en pocos días:
+David pidió verlo pronto. Por eso entró **apenas se cerró la fase 6**, con un primer tramo chico. *Estado: tramo 1 y 6a-2 hechos; tramo 2 en parte (ver la lista de fases).*
 
-- **Fase 6 (en curso): nada de código.** Solo se pide a la crónica un tipo de hecho "Obra" (quién, qué, dónde) para después; mientras, se anota con `Otro`.
+- **Fase 6 (cerrada):** las obras se anotan como `HechoTipo.Otro` (convención vigente; el tipo `Obra` de la crónica es el del arrebato creador, no el de las obras construidas).
 - **Fase 6a, nueva: Se acomodan solos** (la próxima después de cerrar la 6; puede ir en paralelo con la 6b: toca `jobs.ts` y la tarjeta de casilla, que la 6b también toca, así que se coordinan en el tablero de trabajos y en `place-ui.ts`).
   - **Tramo 1 (pocos días, lo primero que se ve):** el bloque `obras` y su contenido; **jergones y nichos para dormir** cavados solos con su fantasma, su "por qué" y Quitar / No aquí; **habitación deducida** (dormitorio de familia o común); **reparto diario de camas** (parejas, niños con su madre, ancianos al fuego); "Durmió en una buena cama" deja de estar pendiente y "Durmió sobre la piedra pelada" sale solo si de verdad falta lugar; "su lugar" en la ficha; el ajuste de tres niveles; y **una** carta de propuesta (el rincón de tallado junto a la hoguera) para probar Sí / Mover / No. *Listo cuando:* en una partida de 30 días sin órdenes del jugador, desde el día 10 al menos 9 de cada 10 duermen en un lugar suyo; ninguna obra sola pisa una marca, un huerto ni una zona prohibida, ni corta un camino; y el costo cumple la meta.
   - **Tramo 2:** despensa, montón de leña, tumbas apartadas, paso ancho y reparar; comedor y talleres deducidos; las cartas de la tabla de la Piedra Viva y el Asentamiento; deseos en Pendientes; calidad en cuatro tramos con "sala digna" y "entre escombros"; lente de cuartos; hechos de obra en la crónica y nombres en la lengua. *Lista cuando:* en 10 semillas de 2 años sin órdenes de obra la colonia tiene despensa, dormitorios por familia y tumbas apartadas; ninguna causa de una tarjeta o carta de obra es falsa (se vuelve a evaluar en la prueba); y en una partida del Asentamiento el jugador recibe entre 2 y 6 propuestas por estación.
-- **Fase 6b (agua):** chimenea sola por humo, pozo y acequia corta como cartas, dormitorios lejos de cuencas.
+- **Fase 6b (agua):** pozo y acequia corta, dormitorios lejos de cuencas (hecho); la chimenea sola por humo pasa a la 6b-3.
 - **Fase 6c (mapa):** barrios de 64 × 64 y resúmenes por bloque para el planificador.
 - **Fase 6d (sucesos raros):** las habitaciones como lugares de las piezas; ganchos de propuestas rechazadas.
 - **Fase 7 (sociedad):** rango y rasgos en el reparto (envidia, codicia, austeridad), el líder y sus exigencias con causa, deseos que pesan en la legitimidad, lugar de ritos y templo como obra tuya pedida por los creyentes.
@@ -850,7 +1025,7 @@ David pidió verlo pronto. Por eso entra **apenas se cierre la fase 6**, como la
 
 ### Lo primero que se puede implementar
 
-**Jergones y nichos que cavan solos.** Un sistema diario en `src/core/systems/obras.ts` con su contenido en `src/content/obras.ts`: cuenta quién durmió en el suelo, elige con las reglas de sitio un nicho junto a la galería más cercana al calor de una hoguera (sin pisar marcas ni huertos, sin cortar caminos), crea el trabajo de cavar y poner el jergón (oficio construcción, como el entierro), y reparte los lugares una vez por día. Usa solo lo que ya existe (hogueras, regiones de caminos, tablero de trabajos, pensamientos pendientes), se ve en el juego en la primera noche de una partida nueva y es la base de todo lo demás: despensa, talleres, cartas y obras de sueño usan el mismo planificador.
+*Hecho en la 6a.* **Jergones y nichos que cavan solos.** Un sistema diario en `src/core/systems/obras.ts` con su contenido en `src/content/obras.ts`: cuenta quién durmió en el suelo, elige con las reglas de sitio un nicho junto a la galería más cercana al calor de una hoguera (sin pisar marcas ni huertos, sin cortar caminos), crea el trabajo de cavar y poner el jergón (oficio construcción, como el entierro), y reparte los lugares una vez por día. Usa solo lo que ya existe (hogueras, regiones de caminos, tablero de trabajos, pensamientos pendientes), se ve en el juego en la primera noche de una partida nueva y es la base de todo lo demás: despensa, talleres, cartas y obras de sueño usan el mismo planificador.
 
 ### Fichas de la fase 6a: lo que se ve, lo que cambia y lo que se cuenta
 
@@ -978,27 +1153,27 @@ Todo en `src/art/`, de 12 × 12 como el resto, visible en `art.html` y con su pr
 
 #### Lo que todavía no se ve de la 6a (lista para el cierre)
 
-Al escribir estas fichas no hay código de la 6a en el repositorio, así que todo está **pendiente**. Al cerrar, el agente de vista marca cada fila con una captura (de noche en el día 1 y en el día 10 de una partida sin órdenes, y con el fantasma a la vista). Una fila de tramo 1 sin hacer y sin justificación en `docs/decisiones.md` es P0 (cimiento 19).
+Al escribir estas fichas no había código de la 6a en el repositorio. *Estado al cierre de la fase 6 (19 de diciembre de 2026): todas las filas del tramo 1 están hechas; quedan en deuda la 18, el nombre en la lengua de la 20 y la 21.* Al cerrar, el agente de vista marca cada fila con una captura (de noche en el día 1 y en el día 10 de una partida sin órdenes, y con el fantasma a la vista). Una fila de tramo 1 sin hacer y sin justificación en `docs/decisiones.md` es P0 (cimiento 19).
 
 | Id | Qué tiene que verse | Tramo | Cómo se comprueba | Estado |
 | --- | --- | --- | --- | --- |
-| V6A-01 | Jergones en el mapa, bajo los que duermen | 1 | Captura de noche, día 10 | Pendiente |
-| V6A-02 | Pose acurrucada en la piedra distinta de la pose en jergón | 1 | Capturas de noche, día 1 y día 10, lado a lado | Pendiente |
-| V6A-03 | Corro del fuego: jergones comunes en la luz, ninguno pegado a la hoguera | 1 | Captura junto a la hoguera | Pendiente |
+| V6A-01 | Jergones en el mapa, bajo los que duermen | 1 | Captura de noche, día 10 | Hecho (cierre de la fase 6, `fase-6-vista.md`) |
+| V6A-02 | Pose acurrucada en la piedra distinta de la pose en jergón | 1 | Capturas de noche, día 1 y día 10, lado a lado | Hecho (6e, tajada 2; `fase-6-vista.md`) |
+| V6A-03 | Corro del fuego: jergones comunes en la luz, ninguno pegado a la hoguera | 1 | Captura junto a la hoguera | Hecho (`fase-6-vista.md`) |
 | V6A-04 | Rincón y nicho cavados con su jergón; la tarjeta de casilla dice de quién, quién lo cavó y por qué ahí | 1 | Captura de la tarjeta | Hecho (6a-2: `?demo=obras` caso "bajo"; la tarjeta se titula con la obra y dice su cuarto) |
-| V6A-05 | "Su lugar" en la ficha, que lleva la cámara al jergón | 1 | Captura de la ficha | Pendiente |
-| V6A-06 | Fantasma de puntos un día antes, con línea en la barra y contador | 1 | Captura al atardecer | Pendiente |
-| V6A-07 | Tarjeta del fantasma con ¿Por qué? y ¿Por qué aquí? verdaderos, y Quitar y No aquí de 44 px | 1 | Captura en 384 px; la prueba vuelve a evaluar la causa | Pendiente |
-| V6A-08 | "No aquí" visible (rayado) y "Permitir" en la tarjeta de casilla | 1 | Captura | Pendiente |
+| V6A-05 | "Su lugar" en la ficha, que lleva la cámara al jergón | 1 | Captura de la ficha | Hecho en el código (`people-ui.ts`); sin captura en el cierre |
+| V6A-06 | Fantasma de puntos un día antes, con línea en la barra y contador | 1 | Captura al atardecer | Hecho (`fase-6-vista.md`) |
+| V6A-07 | Tarjeta del fantasma con ¿Por qué? y ¿Por qué aquí? verdaderos, y Quitar y No aquí de 44 px | 1 | Captura en 384 px; la prueba vuelve a evaluar la causa | Hecho (`fase-6-vista.md`) |
+| V6A-08 | "No aquí" visible (rayado) y "Permitir" en la tarjeta de casilla | 1 | Captura | Hecho (caso "prohibido" de `?demo=obras`) |
 | V6A-09 | Aviso cuando no hay dónde construir, con causa | 1 | Partida armada con todo prohibido | Hecho (6a-2: caso "prohibido"; a los dos días lo reemplaza el deseo de una sala nueva) |
 | V6A-10 | Momento de la primera obra sola (tira, Ver, pista) | 1 | Captura del día del primer fantasma | Hecho (cierre 6a: momento de la 6e, pista `pista_obras`) |
 | V6A-11 | Momento de la primera noche propia, con brillo de un día | 1 | Captura del alba siguiente | Hecho (cierre 6a) |
-| V6A-12 | Hechos en la crónica: primera obra sola, primer lugar propio, pareja que estrena nicho | 1 | Lector de la crónica tras 30 días | Pendiente (si el tipo "Obra" no está, va con `Otro` y se registra) |
+| V6A-12 | Hechos en la crónica: primera obra sola, primer lugar propio, pareja que estrena nicho | 1 | Lector de la crónica tras 30 días | Hecho, con `HechoTipo.Otro` (`fase-6-vista.md`) |
 | V6A-13 | Carta del rincón de tallado con su fantasma y Sí / Mover / No; tras el Sí, el rincón en el mapa y quien lo pidió tallando allí | 1 | Capturas de la carta y del rincón | Hecho (6a-2: ahora talla allí solo quien lo pidió; los demás, en el borde del fuego) |
 | V6A-14 | Ajuste de tres niveles en el menú y al pie de la primera carta, y el ícono de la barra que lo muestra | 1 | Captura | Hecho (cierre 6a) |
 | V6A-15 | La mudanza con motivo, en la barra | 1 | Partida con una unión | Hecho (6a-2: caso "union") |
 | V6A-16 | "Aquí dormía": jergón enrollado y rincón vacío unos días | 1 | Partida con una muerte | Hecho (6a-2: caso "muerte"; en un nicho compartido se enrolla solo su jergón) |
-| V6A-17 | Pensamiento "Durmió en el corro, entre todos" en el panel de ánimo | 1 | Captura del ánimo | Pendiente |
+| V6A-17 | Pensamiento "Durmió en el corro, entre todos" en el panel de ánimo | 1 | Captura del ánimo | Hecho (pensamiento propio del corro, `fase-6-vista.md`) |
 | V6A-18 | Jergón aplastado que se rehace; jergón quemado | Después | — | Deuda |
 | V6A-19 | Lente de cuartos; función "revuelta" con su motivo | Después (tramo 2) | — | La función revuelta está (6a-2, ficha 7) y se lee en la tarjeta. Tramo 2 (2026-12-19): el cuarto de la tarjeta abierta se tiñe del color de su tramo de calidad, y la tarjeta dice el tramo con su porqué; la lente de todos los cuartos a la vez sigue en deuda |
 | V6A-20 | Nombre en la lengua del primer rincón; Mover y Así no; deseos en Pendientes | Después (tramo 2) | — | Mover, Así no y deseos: hecho (6a-2, fichas 8 y 9). El nombre en la lengua sigue en deuda |
@@ -1073,6 +1248,8 @@ Pedido de David (18 de diciembre de 2026), en sus palabras: *"Me interesa tambi�
 **Lo que se sabe se ve, cambia lo que hacen y tiene quién y por qué.** Cada descubrimiento (y cada mejora, obra o máquina nueva) deja algo en la vista o en la interfaz (un objeto, una obra, una herramienta en la mano, una manera distinta de moverse o un dato que la pantalla antes no sabía), trae una **mecánica** (una decisión, una conducta, un riesgo o un uso nuevo; nunca solo un número), **reemplaza** algo viejo de forma visible y con transición, guarda su **historia** (quién tuvo la idea, cómo la nombró la colonia, qué cuenta la crónica, qué mito queda) y tiene un **momento** en pantalla la primera vez, corto y sin abrumar. Así, una captura de la colonia dice qué sabe, como en Age of Empires se sabe la edad de un rival con solo ver sus edificios, pero aquí lo dice lo que de verdad se descubrió, no una etiqueta de era.
 
 ### Qué hay hoy
+
+*Estado tras la 6e (cerrada con la fase 6): cada descubrimiento tiene su `seVe` y una prueba (`seve.test.ts`) mide la deuda; hay capa de objetos de casilla (tabla de muescas, ahumadero, vasijas, horno, estantes, círculo de los mayores, piedra del rito), 17 manos según el trabajo y el saber, pose de cargar, brasa dormida, momento de primera vez (uno por día), Novedades y el Libro de inventos. La deuda bajó de 21 a 4 contados (relato, surco, corral, narria) más 4 escondidos (galería, acequia, piedra pulida, luz fría; ver `docs/revisiones/fase-6-vista.md`). Cimientos 19, 14 y 15. Lo que sigue es cómo estaba antes de la 6e.*
 
 Los 27 descubrimientos de `src/content/saber.ts` (26 de la fase 5 más el "Arpón de hueso" de la 6b) tienen chispa con nombre (`why`) y su hecho en la crónica (`HechoTipo.Descubrimiento`, con quién terminó la línea y quién tuvo la idea). Pero en el mapa casi nada cambia: de los 7 de la Piedra Viva, 4 habilitan algo que se ve (la hoguera, el huerto, la caza y el tallado junto al fuego) y 2 no hacen nada en el juego ("Ojo para los hongos" y "Palabra de los mayores" son solo de datos); de los 20 del Asentamiento, **14 son multiplicadores invisibles** (+25 % al huerto, −40 % de lo que se pudre, +15 % al excavar…), 3 solo suman al medidor de instituciones ("Muescas de cuenta", "Cuenta de las lunas") o abren otros saberes ("Cuerda trenzada"), y 2 tienen un efecto real pero sin nada que se vea ("Rito de la última piedra" hace que la muerte de alguien lejano ya no apene a todo el clan; con "Ronda de los mayores" una discusión deja la mitad de rencor). El arte (`src/art/`) tiene 11 tipos de casilla, 6 poses de enano (quieto, caminar, picar, comer, dormir, muerto), 16 íconos de 9 × 9 y criaturas; no hay capa de objetos sobre la casilla, ni pose de cargar, ni herramientas distintas en la mano.
 
@@ -1222,15 +1399,17 @@ Cada ficha de descubrimiento dice qué sprites de qué familia pide; el agente d
 ### En qué era y fase entra
 
 - **Desde ahora: el proceso.** Un **agente de vista y profundidad** acompaña cada fase de código (ver "Cómo se trabaja" en `docs/decisiones.md`, 2026-12-18): escribe la ficha de cada cosa nueva antes del código, pide los sprites y revisa al cierre. La revisión de jugabilidad suma el criterio H y el cierre de fase su paso.
-- **Fase 6 (en curso): nada de código.** Se pide a la crónica un hecho "Primer uso" (o el tipo "Obra" ya pedido por la 6a) para la escena de primera vez.
+- **Fase 6 (cerrada):** la primera vez se anota como `HechoTipo.Otro` con `s = "uso:<saber>"` (convención vigente; ver "La crónica").
 - **Fase 6a (se acomodan solos):** el horno, el ahumadero, el corral y el rincón de tallado entran como cartas de propuesta con su ficha; jergón, despensa con vasijas, cortinas y paredes alisadas, con su sprite.
 - **Fase 6b (agua):** acequia, pozo, nasa, arpón y muela con su vista y su momento; el humo distinto por fuego.
-- **Fase 6e, nueva: Lo que se sabe se ve** (después de cerrar la 6; puede ir en paralelo con la 6a a la 6d, coordinando con ellas los objetos que comparten). Paga la deuda de los 27: campo `seVe` y su prueba, capa de objetos de casilla, herramientas en la mano y pose de cargar, escena de primera vez, Libro de inventos, el saber que revela (huellas, hongos venenosos, números del almacén, fecha de la helada), brasa dormida, narria con sendas, postes y grietas, vasijas que se rompen, velada y cortejo. *Lista cuando:* ninguno de los 27 descubrimientos es solo un número (la prueba de `seVe` pasa y cada uno tiene algo en el mapa o en la interfaz que se ve en una captura), la escena de primera vez sale como mucho una vez por día, y el costo cumple la meta en el teléfono de David.
+- **Fase 6e, nueva: Lo que se sabe se ve** (después de cerrar la 6; puede ir en paralelo con la 6a a la 6d, coordinando con ellas los objetos que comparten). Paga la deuda de los 27: campo `seVe` y su prueba, capa de objetos de casilla, herramientas en la mano y pose de cargar, escena de primera vez, Libro de inventos, el saber que revela (huellas, hongos venenosos, números del almacén, fecha de la helada), brasa dormida, narria con sendas, postes y grietas, vasijas que se rompen, velada y cortejo. *Lista cuando:* ninguno de los 27 descubrimientos es solo un número (la prueba de `seVe` pasa y cada uno tiene algo en el mapa o en la interfaz que se ve en una captura), la escena de primera vez sale como mucho una vez por día, y el costo cumple la meta en el teléfono de David. **Estado:** cerrada con la fase 6 sin cumplir del todo la primera parte: la deuda bajó de 21 a 4 contados (tope `DEUDA_TOPE` = 4 en `seve.test.ts`) más 4 escondidos; cada uno tiene su `pendiente` y su tarea (VIS6-04, VIS6-07). La deuda se paga en las fases que tocan cada cosa (decisión del review del 19 de diciembre de 2026: surco y corral con la 6f tramo 2, por las hileras, las cepas y el estiércol de las camas; relato con la fase 7, la velada como costumbre; narria con la fase 10, con la rueda; piedra pulida con la 6g tramo 1 (ficha G12); galería con la 6g tramo 1 (postes que se ven y se pudren si se olvida); el multiplicador de la acequia sobre los bancales secos (`huerto_riego`) y la luz fría con la 6f tramo 2, que decide si se quedan como algo que se ve o se quitan).
 - **Fase 7 (sociedad):** lo viejo que se extraña como semilla de facción; el consejo con carta; quién tiene metal o muele a mano como clase.
 - **Fase 10 (eras 3 a 6):** rueda, carro, carretilla y caminos allanados; molinos; escritura y archivo; metal; imprenta. Cada era trae su lista de fichas antes del código.
 - **Fase 11 (eras 7 a 9):** vapor, vías y vagonetas, electricidad por barrios con su vista.
 
 ### Lo primero que se puede implementar
+
+*Estado: los cuatro están hechos (6e, tajadas 1 a 3).*
 
 1. **El campo `seVe` y su prueba de contenido** (solo datos): vuelve medible la deuda (hoy 21 de 27 no se ven) y obliga a cada descubrimiento nuevo a traer su ficha.
 2. **Lo que llevan en la mano:** herramienta por oficio según el saber (lanza, punta ennegrecida, arpón, cesto, vasija) y la pose de cargar, solo en `src/art/` y el dibujante. No toca la simulación y cambia la vista desde el primer minuto.
@@ -1240,6 +1419,8 @@ Cada ficha de descubrimiento dice qué sprites de qué familia pide; el agente d
 ## Eras futuras: fichas listas para programar
 
 Encargo del coordinador (18 de diciembre de 2026): diseñar, antes del código de las fases 10 y 11, las eras que siguen al Asentamiento con sus descubrimientos como datos y la ficha del cimiento 19 para cada uno: la Era del Bronce con la rueda y el transporte, los molinos de agua y de viento (sobre "Agua, viento y energía"), el metal (minería, fundición, herrería y aleaciones) y, más breve, la escritura, la imprenta y el vapor. Decisión completa en `docs/decisiones.md` ("Eras futuras", 2026-12-18). Esta sección amplía "Ejemplos de eras posteriores" de "Descubrimientos que se ven" sin cambiar lo que allí se decidió: la rueda y el carro, los molinos, la escritura, el metal, la imprenta y el vapor siguen siendo como dicen esos ejemplos, y aquí se vuelven datos, crisis y sucesos.
+
+*Cimientos 8, 19, 13, 14, 10 y 11. Fases 10 y 11; nada programado todavía, salvo los datos de entrada al Bronce en `src/content/eras.ts`. Cada era trae además lo que le piden "Agua" (fuerza y energía), "Varias ciudades" (topes por era), "Huertos vivos", "Comercio" y "Elaboración" en sus tablas "Por era".*
 
 ### La idea en una frase
 
@@ -1728,11 +1909,15 @@ Cuando se abra la fase 10, en este orden (cada paso cambia algo que se ve y no e
 
 Pedido de David (18 de diciembre de 2026), en sus palabras: *"El tema de las granjas tiene que tener su propia mecánica, el cuidado por parte d ellos granjeros en sus propios ciclos de vida, condiciones ideales de crecimiento, pestes, investigación asociada para las pestes bajo la misma premisa que tenemos, etc"*. Decisión completa en `docs/decisiones.md` ("Huertos vivos", 2026-12-18) y cimiento 20. Va junto con la revisión de la comida (ECON-01 del backlog).
 
+*Cimientos 20, 16, 14, 19, 9 y 10. Estado (19 de diciembre de 2026): tramo 1 hecho (decisión "Fase 6f, tramo 1"); tramos 2 y 3 pendientes.*
+
 ### La idea en una frase
 
 **La comida sale del trabajo de alguien, de un lugar que sirve o no sirve, y de un cultivo que vive, se cansa y enferma.** Cada **bancal** (un grupo de casillas de huerto juntas) tiene un cultivo con su ciclo de vida, unas condiciones que se leen en una línea ("crece al 50 %: le falta agua"), un **granjero** que lo cuida solo con sus rutinas y su mano, una tierra o una cama de hongos que se gasta, una semilla que hay que guardar, y pestes con **señal visible antes del daño y causa que se lee**. Los remedios se descubren **viviendo la peste**, con quién tuvo la idea y qué se ve cuando se usa (cimientos 14 y 19). Lo cotidiano lo hacen ellos; el jugador decide qué se siembra y dónde, cuándo descansa la tierra, si se quema lo enfermo y si se come la semilla.
 
 ### Qué hay hoy en el código
+
+*Esto era antes de la 6f.* Ahora: `systems/huertos.ts` con bancales de hasta 16 casillas, cinco etapas, ley del mínimo con su línea en la tarjeta, cama que se gasta, granjero con rutinas y mano (×1 a ×1,75), riego a mano con agua de verdad, semilla y semillero, moho y mosquilla con señal, la carta de comer la semilla y la causa de lo que falta (`porQueFalta`). Una casilla cuesta 2 de piedra (`FARM_COST`, en `systems/tuning.ts`) y alimenta a un tercio de enano; ECON-01 quedó en la banda (10 a 60 días por cabeza al final de cada otoño en 20 semillas). Lo que sigue es cómo estaba antes:
 
 - `src/core/systems/farms.ts`: un huerto es una casilla `Tile.Farm` que el jugador pone por 5 de piedra (`sim.buildFarm`). Cada 150 ticks da `FARM_YIELD` = 1 de comida, o sea **8 de comida por casilla y por día, sin que nadie trabaje**. Cada enano come 1 por día: **una casilla alimenta a 8 enanos**. No hay siembra, ni cosecha, ni etapas, ni semilla, ni granjero.
 - Lo que sí hay: los huertos de la superficie descansan según el clima del lugar (`Climate.farmSurfaceEvery`: la helada, el verano seco); un huerto sin agua a 3 casillas en su nivel es "seco" y rinde según la humedad del lugar (`dryFarmPct`: entero, la mitad o la cuarta parte), con el aviso "Huertos secos" de `lugar.ts`; desde la 6b el agua seca no cuenta y cada huerto regado gasta de su cuenca; el saber "Acequia de piedra" recupera la mitad de lo que pierde el seco y "Surco de esporas" u "Hongo de la luz fría" suman un cuarto (multiplicadores invisibles); la comida cruda guardada se pudre (`lugar.ts`); el fuego del monte quema huertos (`stoneage.ts`) y los huertos dan tallos para la leña (`JOB_FUEL`). La franja de agua de los huertos (`src/client/farm-water.ts`) pinta dónde rinde entero.
@@ -1948,6 +2133,19 @@ Y cambian estos existentes (su `seVe` se completa en esta fase): **Hongo en la p
 | Barro cocido (`barro`) | **Vasijas** de semilla en la despensa, con la marca del cultivo | La semilla en vasija no la tocan las ratas | Ya escrito | Ya escrito |
 | Cuenta de las lunas (`cuenta_lunas`) | La fecha de la helada en el almacén (ya) y en la tarjeta del bancal | Nadie siembra lo que la helada alcanzará | Si se olvida, solo los granjeros de nivel 4 o más lo saben | Ya escrito |
 
+### Ganchos con otros sistemas
+
+- **Agua (6b).** La condición "agua" sale de `aguaOf(sim).fuenteAgua` y `aguaDisponible`; el riego a mano pide agua viva a 24 casillas o menos en el nivel; el limo da +50 % al cosechar; cada cuenca se gasta por lo sembrado.
+- **El lugar (fase 4).** Clima, humedad y heladas del lugar entran en las condiciones; el cultivo que mejor crece aquí (barba donde falta el agua).
+- **Saber (fase 5).** Los remedios se descubren viviendo la peste (H1 a H10, tramo 2); sin portador, el remedio se olvida pero el bancal queda.
+- **Construcción (6a).** La carta de abrir un bancal (V6F-15, pendiente) es una carta de propuesta; la despensa y sus estantes guardan el semillero; hogueras y despensas cercanas cambian los riesgos.
+- **Elaboración (6g).** Azada, hoz y cesto del granjero entran en la condición "cuidado"; la vasija de semilla baja el riesgo del semillero; el espantajo pide cuerda y tela vieja.
+- **Comercio (7c).** La reserva mínima de comida es lo que pide el invierno más la semilla; la semilla comprada puede traer peste ("Semilla con huésped", cuarentena desde el Hierro); vender comida no puede sacar a la colonia de la banda de ECON-01 (condición de la 7c).
+- **Sociedad (7).** Huerto común o parcelas (crisis del Asentamiento ya escrita); turnos de riego; el rito de los campos que puede volverse doctrina.
+- **Varias ciudades (7b).** La ciudad dormida rinde por cultivo y condiciones esperadas menos la pérdida esperada por peste; la semilla viaja en los envíos.
+- **Sucesos raros (6d).** La saltona, "El año sin pájaros" y "El rastrojo que se escapó" (tramo 3); "El huerto que se hundió" ya está en el catálogo del tramo 1.
+- **Crónica.** Primer bancal, primera cosecha, primera semilla, peste vista a tiempo, comer la semilla (`huerto:*`, `peste:*`).
+
 ### Por era
 
 | Era | Cultivo y cuidado | Pestes nuevas | Remedios que se descubren | Lo que se ve |
@@ -1991,7 +2189,7 @@ Todo en enteros, con su flujo de azar propio (`huertos`). Meta con la escala (50
 
 ### En qué fase entra
 
-**Fase 6f, nueva: Huertos vivos (con la revisión de la comida, ECON-01).** Después de la primera parte de la 6b (necesita cuencas, riego y beber) y antes de la 7; puede ir en paralelo con la 6a, la 6c y la 6e (coordinando la capa de objetos y las poses con la 6e, y las cartas de propuesta con la 6a).
+**Fase 6f, nueva: Huertos vivos (con la revisión de la comida, ECON-01).** *Estado: tramo 1 hecho y cerrado con la fase 6; sus restos (V6F-15, 16, 17, 20 y 21) pasan al tramo 2.* Después de la primera parte de la 6b (necesita cuencas, riego y beber) y antes de la 7; puede ir en paralelo con la 6a, la 6c y la 6e (coordinando la capa de objetos y las poses con la 6e, y las cartas de propuesta con la 6a).
 
 - **Tramo 1 (lo que más cambia la partida):** el bloque `huertos` con los bancales; el ciclo de vida de bollo, barba, oreja y luz; las cinco condiciones con la ley del mínimo y su línea en la tarjeta; la cama que se gasta; el granjero con sus rutinas y su mano; la semilla guardada y la carta de comerla; maleza, moho y mosquilla con su señal; la lente 🌱 con lo que falta; y el **ajuste de la comida** con la prueba de semillas de ECON-01.
 - **Tramo 2:** la superficie (H1, grano, raíz, vaina, fuerza de la tierra, helada), roya, uña negra, raíz negra, picoteo y ratas; los descubrimientos H2 a H9 con su `seVe`; las cepas; N1 y ciudades dormidas.
@@ -2000,6 +2198,8 @@ Todo en enteros, con su flujo de azar propio (`huertos`). Meta con la escala (50
 *Lista cuando:* (1) con 20 semillas y la estrategia normal, la comida por cabeza al final de cada otoño queda **entre 10 y 60 días** y no hay hambrunas (la condición de ECON-01); (2) con la estrategia descuidada (sin rotar, sin escardar, un solo cultivo), en al menos la mitad de las semillas hay una peste en 5 años, **siempre** con su señal en el bancal al menos 1 día antes del daño y un "¿Por qué?" que no miente, y la colonia que responde a los avisos no se muere; (3) un granjero de nivel 3 alimenta a entre 4 y 5 personas; (4) los diez descubrimientos nuevos y los siete cambiados pasan la prueba de `seVe` y se ven en una captura; (5) el costo cumple la meta en el teléfono.
 
 ### Lo primero que se puede implementar
+
+*Estado: 1, 2 y 3 hechos en el tramo 1. Del 4, el moho con señal y rehacer la cama están hechos; "Ceniza en la tierra" pasó al tramo 2 con los demás remedios (decisión "Huertos vivos", punto 11; CIE6-16).*
 
 1. **El bancal y su ciclo para el bollo de cueva**, con la cama y el granjero que siembra y cosecha, reemplazando la comida que hoy sale sola de `farms.ts`. Con eso solo ya se arregla la mayor parte de ECON-01 y el huerto se ve vivir.
 2. **La tarjeta del bancal con la condición que falta** y la lente 🌱 con su ícono: hace legible lo que hoy es `dryFarmPct` escondido.
@@ -2191,7 +2391,7 @@ Generados en `src/art/` (paleta de la colonia, 16 × 16 por casilla, íconos de 
 
 #### 12. Lo que todavía no se ve de la 6f (lista para el cierre)
 
-Al escribir estas fichas no hay código de la 6f en el repositorio: todo está **pendiente**. Al cerrar, el agente de vista marca cada fila con una captura a 384 px (Pixel 7) de una partida sin órdenes salvo los huertos, en el día 1, el 10 y el 30, y con una partida armada para cada peste. Una fila de tramo 1 sin hacer y sin justificación en `docs/decisiones.md` es P0 (cimiento 19).
+Al escribir estas fichas no había código de la 6f en el repositorio. *Estado al cierre de la fase 6 (`fase-6-vista.md` y decisión "Fase 6f, tramo 1"): hechas V6F-01 a V6F-14, 18 y 19 (la mosquilla en señal se lee poco sobre la cama oscura); quedan V6F-15 (carta de abrir un bancal), V6F-16 (poses del granjero, ❌ en el cierre: CIE6-15), V6F-17 ("Quedan N casillas sin cuidar"; hoy lo dice el almacén), V6F-20 (pistas) y V6F-21 (etapas propias de barba, oreja y luz), que pasan al tramo 2.* Al cerrar, el agente de vista marca cada fila con una captura a 384 px (Pixel 7) de una partida sin órdenes salvo los huertos, en el día 1, el 10 y el 30, y con una partida armada para cada peste. Una fila de tramo 1 sin hacer y sin justificación en `docs/decisiones.md` es P0 (cimiento 19).
 
 | Id | Qué tiene que verse | Tramo | Cómo se comprueba | Estado |
 | --- | --- | --- | --- | --- |
@@ -2224,13 +2424,15 @@ Al escribir estas fichas no hay código de la 6f en el repositorio: todo está *
 
 Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desarrollamos todo un sistema de elaboración de distintos tipos, aparte de herramientas de diferentes tipos y calidades según lo que arme, suerte y nivel de habilidad, necesitamos que si se aprende sobre barro, que eso desbloquee que alguien arme los recipientes por ejemplo y cosas asi. Esto es re complejo. Necesitamos investigarlo, y que se puedan vender cosas asi también. Será largo y quiero ser super ambicioso"*. Esta sección es **la parte del comercio y la venta**; la elaboración (objetos, materiales, calidades, talleres) la diseña otro agente en paralelo y aquí solo se dice **qué necesita de ella** el comercio. Decisión completa en `docs/decisiones.md` ("Comercio", 2026-12-18) y cimiento 22.
 
+*Cimientos 22, 21, 20, 16 y 17. Estado (19 de diciembre de 2026): tramo 0 hecho (decisión "Fase 7c, tramo 0"); el tramo 1 espera los objetos de la 6g; el tramo 2, las caravanas de la 7b.*
+
 ### La idea en una frase
 
 **Comerciar es tratar con gente que recuerda, no abrir una tienda.** Cada intercambio es entre la colonia (por boca de una persona con nombre, **la voz del trato**) y alguien que también tiene nombre (un clan vecino, una ciudad propia, un mercader), que guarda **confianza, una cuenta de favores y agravios**, y por eso el comercio mueve la diplomacia y la guerra. Lo que se da **viaja de verdad** (caravanas que se ven llegar, rutas que se marcan en el mapa del mundo) y **conserva de dónde viene y quién lo hizo**: el cuchillo de obsidiana en la mano de un minero dice que lo trajo la caravana del año 12. El valor sale de **lo que la cosa es** (material, calidad, trabajo, autor) y de **quién la mira** (el gusto de su cultura, lo que falta en su tierra, la distancia), y todo precio se explica en una línea. **No hay regateo de toques**: la colonia arma una propuesta legible y el jugador acepta, pide otra o dice no. Y la manera de cambiar **avanza con lo que se sabe**: del regalo y el depósito mudo de la Piedra Viva a la vara partida y la junta del Asentamiento, el metal al peso del Bronce, la moneda del Hierro y la letra de cambio de los Gremios.
 
 ### Qué hay hoy en el código
 
-Leído sin tocar (`src/core/world/index.ts`, `gen.ts`, `src/content/mundo.ts`):
+*Desde la 7c tramo 0:* `src/core/comercio/` (bloque `comercio`) reemplaza la oferta fija por la **carta de trato** (Damos / Recibimos, barra, Aceptar / Otra propuesta / No por ahora; 2 toques), con "¿Por qué este precio?" por cláusulas (`valor.ts`: escasez, distancia, gusto, hartazgo), la voz del trato, la reserva mínima que calcula la colonia, lo que queda "para tratar", la lista Nunca por categoría, la cuenta de favores, el hartazgo (−15 % por lote, piso 25 %) y la piedra del trato con los forasteros que acampan. Los bienes pasan por `FuenteBienes` (hoy `AlmacenHoy`, siete categorías) para que la 6g ponga objetos sin cambiar la carta. Lo que sigue es lo que había antes del tramo 0, leído sin tocar (`src/core/world/index.ts`, `gen.ts`, `src/content/mundo.ts`):
 
 - El mundo es de 40 × 56 celdas con unos **10 clanes** (`clanCount` = celdas / 220, entre 4 y 40) como **cohortes N2** (niños, adultos, ancianos), con valores de cultura, espíritu, lengua, belicosidad y capacidad. Se simulan una vez por estación.
 - Cada clan tiene una **relación** de −100 a 100 que vuelve despacio a una base (cultura parecida y cercanía acercan; belicoso, −30) y un contador `trades`.
@@ -2656,7 +2858,7 @@ Cada ficha sigue la plantilla de "Descubrimientos que se ven" (vista, mecánica,
 
 Propuesta: una fase **7c. Tratos (comercio)**, en tramos que siguen a lo que cada uno necesita.
 
-- **Tramo 0, ya (sin objetos):** reemplaza la carta de dos botones de `world/index.ts` por la **carta de trato** sobre lo que hoy existe (comida por cultivo cuando llegue la 6f, piedra, mena), con **"¿Por qué este precio?"**, la **voz del trato**, la **reserva mínima** y "para tratar", la **cuenta de favores**, el **hartazgo** y la **piedra del trato** con los forasteros que se ven acampar. Puede ir en paralelo con la 6a a la 6f: toca el mundo y el contenido, no el mapa ni los huertos. *Listo cuando:* un trato completo se hace en 3 toques o menos; ninguna cláusula de "¿Por qué?" es falsa (prueba que las vuelve a evaluar); en 20 semillas × 30 años con la estrategia normal el comercio no saca la comida por cabeza de 10 a 60 días al final del otoño (ECON-01); vender el mismo lote cinco veces a un clan en una estación paga la mitad o menos que la primera; y el costo cumple la meta.
+- **Tramo 0 (hecho el 18 de diciembre de 2026; quedaron para el tramo 1 Insistir, mandatos con tono, agravios, tabúes, depósito mudo y los descubrimientos del comercio):** reemplaza la carta de dos botones de `world/index.ts` por la **carta de trato** sobre lo que hoy existe (comida por cultivo cuando llegue la 6f, piedra, mena), con **"¿Por qué este precio?"**, la **voz del trato**, la **reserva mínima** y "para tratar", la **cuenta de favores**, el **hartazgo** y la **piedra del trato** con los forasteros que se ven acampar. Puede ir en paralelo con la 6a a la 6f: toca el mundo y el contenido, no el mapa ni los huertos. *Listo cuando:* un trato completo se hace en 3 toques o menos; ninguna cláusula de "¿Por qué?" es falsa (prueba que las vuelve a evaluar); en 20 semillas × 30 años con la estrategia normal el comercio no saca la comida por cabeza de 10 a 60 días al final del otoño (ECON-01); vender el mismo lote cinco veces a un clan en una estación paga la mitad o menos que la primera; y el costo cumple la meta.
 - **Tramo 1, con el primer tramo de la elaboración (objetos con valor):** valor por partes, gusto por cultura, escasez por región, tabúes que se aprenden, agravios, lista Nunca, depósito mudo, el objeto ajeno en la mano y su origen, hechos de la crónica. *Listo cuando:* en una partida de 30 años al menos un objeto comprado se ve en una mano con su origen en la ficha; ningún tabú conocido entra en una propuesta; y la lista Nunca no se rompe en 100 semillas.
 - **Tramo 2, con la 7b (caravanas y ciudades):** caravanas propias ("Los que van"), rutas en el mapa del mundo, la junta, la vara partida, la cuenta entre ciudades, el comercio entre clanes (N2) y la dependencia. *Listo cuando:* una ruta se corta por una causa del mundo y la carta lo dice; un clan que depende de la colonia la avisa de un peligro sin que nadie lo programe; y el costo sigue en la meta.
 - **Fase 9 (guerra):** ganas de guerra por agravios, codicia y dependencia; asaltos, embargos, peaje de guerra, la paz comprada. *Listo cuando:* en 20 partidas de 100 años, al menos una guerra nace de un agravio de comercio que la crónica cuenta.
@@ -2664,6 +2866,8 @@ Propuesta: una fase **7c. Tratos (comercio)**, en tramos que siguen a lo que cad
 - **Fase 6d (sucesos raros):** las piezas de comercio de la tabla entran con el catálogo de cada era.
 
 ### Lo primero que se puede implementar
+
+*Estado: los tres están hechos (tramo 0).*
 
 1. **La carta de trato con "¿Por qué este precio?"** sobre los recursos de hoy, con la voz del trato y la reserva mínima: cambia la única interacción de comercio que existe y la vuelve legible.
 2. **La cuenta de favores** junto a la confianza de hoy, y el pedido de lo que se debe: el primer trato que se recuerda.
@@ -2673,6 +2877,8 @@ Propuesta: una fase **7c. Tratos (comercio)**, en tramos que siguen a lo que cad
 
 Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desarrollamos todo un sistema de elaboración de distintos tipos, aparte de herramientas de diferentes tipos y calidades según lo que arme, suerte y nivel de habilidad, necesitamos que si se aprende sobre barro, que eso desbloquee que alguien arme los recipientes por ejemplo y cosas asi. Esto es re complejo. Necesitamos investigarlo, y que se puedan vender cosas asi también. Será largo y quiero ser super ambicioso"*. Decisión completa en `docs/decisiones.md` ("Elaboración", 2026-12-18) y cimiento 21. **El comercio y la venta los diseñó otro agente a la vez** ("Comercio: lo que se da, se cambia y se vende", cimiento 22): esta sección cumple su contrato ("Lo que el comercio necesita de la elaboración") en "Ganchos para el comercio" y no decide precios ni rutas. Los factores de valor por grado son los que el comercio propuso.
 
+*Cimientos 21, 14, 19, 13 y 17. Estado (19 de diciembre de 2026): tramo 1 de la 6g en curso, con las fichas G1 a G13 de abajo y tres decisiones del cierre de la fase 6 (la mano en `A_GEAR`, la vasija de 25 raciones, "Ojo en el hueso" al tramo 2).*
+
 ### La idea en una frase
 
 **Cada cosa hecha tiene de qué, quién, cómo y por qué salió así.** Un objeto es una **forma** (vasija, hacha, abrigo, banco) hecha de un **material** que cambia lo que sirve, por unas **manos** que lo firman, con una **herramienta** y en un **lugar** que lo ayudan o lo estorban; su **calidad** sale de esas causas, con una suerte chica y acotada, y la tarjeta dice las dos que más pesaron y la que faltó. **Saber abre oficio**: aprender el barro hace que alguien se siente a hacer vasijas, y cada descubrimiento suma formas y quién puede hacerlas. **La colonia hace sola lo de todos los días** para llenar **reservas que se ven** en estantes; **el jugador decide lo trascendental** (el material raro, la pieza de prueba, la obra, qué se vende y qué se hereda); **los artesanos piden con cartas**. Lo común se cuenta en **pilas**; solo lo que tiene historia (de maestro, obra, la primera de su forma, la heredada) es una **pieza con nombre** en la lengua de la colonia y queda en la crónica.
@@ -2681,7 +2887,8 @@ Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desar
 
 - `src/core/systems/stoneage.ts`: junto a una hoguera se tallan herramientas de piedra (`JOB_CARVE`, 2 de piedra o 1 de piedra y 1 de hueso) hasta tener una por cada `TOOLS_PER` enanos. Son **un número** (`tools`) más el desgaste de la que lleva cada colono (`toolDur`, un `Uint16Array` por colono). Quien excava o caza toma una: trabaja `TOOL_SPEED_PCT` % más rápido y acierta más; se gasta trabajando y al romperse sale "A {n} se le rompió la herramienta de piedra". Con "Piedra pulida" duran ×1,5. **No hay material, ni calidad, ni autor, ni forma**: todas son la misma herramienta.
 - `src/client/hand.ts` y `src/art/dwarf.ts`: la mano sale del trabajo, de si tiene herramienta y de lo que sabe la persona (`Hand`, 5 bits desde la tajada 3 de la 6e: 17 manos hoy): pico de lasca o pulido, lanza de palo, de lasca o endurecida, arpón con o sin cuerda, espetón, martillo de tallar, cesto, haz, palo de cavar, a mano, cargar, cargar la presa y soplar. Es la base de "lo que se ve" en la mano.
-- No hay almacén de objetos: la colonia tiene `Stock` (piedra, mineral, comida, en `sim.ts`) y el almacén de la Edad de Piedra (cuero, hueso, combustible, herramientas, raciones cocinadas). Ninguna vasija, cesto, ropa o mueble existe como cosa.
+- No hay almacén de objetos: la colonia tiene `Stock` (piedra, mineral, comida, en `sim.ts`) y el almacén de la Edad de Piedra (cuero, hueso, combustible, herramientas, raciones cocinadas). Ningún cesto, ropa o mueble existe como cosa. Desde la 6e las **vasijas** sí se ven en la despensa (objeto de casilla, hasta 12, 25 raciones cada una, se rompen), pero aparecen solas: nadie las hace.
+- Desde la 6a tramo 2 hay **talleres deducidos** (el rincón de tallado y la hoguera, con su grado y lo que les falta: `tallerDe`, `tallerDeOficio`, `talleres` en `obras.ts`), que es lo que la regla 5 usa como "lugar"; el banco lo pone la 6g (`bancoHook`).
 - Arrebato creador (`src/content/events-era1.ts`, `events/effects.ts`): un artista de artesanía 4+ con imaginación alta pide 4 de mineral; si se le da, sale **una obra con nombre en la lengua** (`st.artifacts`: persona, día, nombre), y si no, la pierde. Una obra por vida, dos perdidas como mucho. Es el único objeto con autor y nombre.
 - `src/core/materials.ts`: 40 materiales por casilla (piedras, menas, tierras, plantas, comida) con dureza **de excavar**. No dicen nada de qué tal sirven para hacer cosas (la obsidiana corta, el granito pesa, la arcilla roja se moldea).
 - Habilidades: ocho oficios de 0 a 20 (`people/api.ts`; `artesania` reúne todo lo que se hace con las manos), con títulos en 5, 10, 15 y 20. El saber (`src/content/saber.ts`) tiene "Barro cocido" como **multiplicador invisible** (−40 % podrido) sin una sola vasija en el mapa, y "Cuerda trenzada" que solo abre otros saberes.
@@ -2787,7 +2994,7 @@ Las formas nuevas van como claves de `unlocks` (texto propio). "Quién" es el of
 
 ### Comida, huertos y agua
 
-- **Recipientes y comida.** La comida guardada **está en algo**: en cesto (grano seco, se moja), en vasija tapada (las alimañas no llegan, se pudre menos: el −40 % de hoy pasa a ser de las vasijas que se ven), en vasija vidriada (líquidos: aceite, salmuera, encurtidos), en tinaja (fermentar bebida, regla de la fase de la comida) y en tonel (conservas a granel y carga de carro). Cada vasija guarda unas 10 raciones: la despensa pide vasijas por lo que guarda, y la reserva lo dice. Una vasija rota pierde su contenido en parte (el temblor deja un charco de grano). **Conservas** nuevas (salazón en tinaja, encurtido en vidriado) **piden su recipiente** y sal (de la roca o de caravana †): son comida de viaje para las expediciones de la 7b y para el invierno.
+- **Recipientes y comida.** La comida guardada **está en algo**: en cesto (grano seco, se moja), en vasija tapada (las alimañas no llegan, se pudre menos: el −40 % de hoy pasa a ser de las vasijas que se ven), en vasija vidriada (líquidos: aceite, salmuera, encurtidos), en tinaja (fermentar bebida, regla de la fase de la comida) y en tonel (conservas a granel y carga de carro). Cada vasija guarda 25 raciones (`VASIJA_CAP`; decidido al cerrar la fase 6 para no mover ECON-01, en vez de las "unas 10" de la primera versión): la despensa pide vasijas por lo que guarda, y la reserva lo dice. Una vasija rota pierde su contenido en parte (el temblor deja un charco de grano). **Conservas** nuevas (salazón en tinaja, encurtido en vidriado) **piden su recipiente** y sal (de la roca o de caravana †): son comida de viaje para las expediciones de la 7b y para el invierno.
 - **Huertos (cimiento 20).** El granjero lleva **azada** y **hoz** (de lasca, de piedra pulida, de bronce, de hierro): la calidad y el desgaste de su herramienta entran en la condición **cuidado** del bancal (con herramienta tosca o rota el cuidado baja a "justo" y la tarjeta lo dice); el **cesto de cosecha** acelera la siega; la **semilla en vasija sellada** no se enmohece ni la comen las alimañas (riesgo menor en el semillero); el espantajo pide cuerda y tela vieja (lo raído sirve).
 - **Agua (6b).** El **cántaro** lleva agua a lo hondo (vasija en la cabeza, ya en la ficha de Barro cocido), el **odre** la lleva de viaje, el **cubo con cuerda** saca agua del pozo más rápido, y desde el Hierro los **caños de barro cocido** llevan agua por las galerías. La rueda, la muela, el fuelle y los engranajes de madera de los molinos son **máquinas y piezas** con calidad y desgaste: una rueda de agua de maestro se rompe menos en la crecida.
 - **Frío y calor (`clima.ts`).** La ropa abriga según su forma, su material y su calidad: en la tundra, sin abrigos de piel, el frío pesa (con aviso antes del invierno: "Faltan 6 abrigos para el invierno"); la ropa raída da pensamiento malo y abriga menos.
@@ -3145,15 +3352,15 @@ Con la escala de siempre (500 N0 + 10 000 N1, varias ciudades). La estructura de
 - **Piezas con nombre**: arreglos crecientes de ~32 bytes (forma, material, calidad, estilo, autor, año, ciudad, nombre en el registro de la lengua, dueño, estado, cuatro dueños previos en un anillo); sus hechos van a la crónica (que ya no tiene tope). Una partida larga junta unas 2000 a 3000: **~100 KB** como mucho. Como la crónica, las piezas **sin dueño vivo, sin hechos importantes y que no son obra** se funden en la pila de su clase después de 50 años (el nombre queda en la crónica).
 - **N1 y ciudades dormidas:** las cuadrillas N1 no tienen huecos: su rendimiento lee la **dotación** del barrio (herramientas de la pila ÷ trabajadores, y su calidad media), un multiplicador que es consecuencia de lo que se ve en el estante; gastan la pila a una tasa. Las ciudades dormidas producen y gastan por tasa con acumuladores enteros por grado (determinista, sin tiradas por pieza).
 - **Por tick:** nada nuevo. Hacer una pieza es un trabajo del tablero (como tallar hoy); la calidad se calcula **una vez al terminar** (O(1)); el desgaste se descuenta en el gancho que ya existe; las reservas se recalculan **una vez por día** en la pasada de 24 tajadas; la mano encendida es una tirada por persona en la pasada diaria del ánimo. Meta: **menos de 0,02 ms por tick de media** extra y **menos de 0,1 ms por cuadro**, medido en `bench.html`.
-- **Dibujo:** la mano pasa de 4 bits a una clave de mano (forma 5 bits, tinte 3, brillo 2) que va en un byte aparte de la foto si no cabe en `A_FLAGS`; las hojas de enano se cachean por clave con un tope (las combinaciones a la vista son pocas). Los estantes y los muebles se hornean en los mosaicos (6c) y solo cuestan al cambiar de nivel.
+- **Dibujo:** la mano pasa a una clave propia, `A_GEAR` (16 bits; `AGENT_STRIDE` de 8 a 9; decidido al cerrar la fase 6, detalle en la ficha "De la mano de hoy a la mano de la 6g"), y libera los 5 bits de `A_FLAGS`; las hojas de enano se cachean por clave con un tope (las combinaciones a la vista son pocas). Los estantes y los muebles se hornean en los mosaicos (6c) y solo cuestan al cambiar de nivel.
 - **Guardado:** bloque `elaboracion` con su `FORMAT` (pilas por ciudad, huecos por colono, costumbre, piezas). Una partida vieja sin bloque empieza con la migración de `toolDur` y `tools` y con las obras de `st.artifacts` como piezas con nombre. Con 3000 piezas y 500 colonos: unos 120 KB antes de comprimir.
 - **Lo que evitamos de Dwarf Fortress:** cada vaso una entidad que hay que acarrear, buscar y dibujar. Aquí el acarreo mueve **cargas** (hasta N piezas de una pila por viaje) y la búsqueda es "¿hay de esta clase en el estante más cercano?".
 
 ### En qué fase entra
 
 - **6g, nueva: Hecho a mano.** Después de cerrar la 6e (mano y objetos de casilla) y el tramo 2 de la 6a (talleres deducidos y calidad de cuartos); puede ir en paralelo con la 6f (recipientes y herramientas del granjero se coordinan con ella) y con la 6b (odre, cántaro, cubo, nasa). Antes de la 7.
-  - **Tramo 1: herramientas y recipientes.** Formas como datos; materiales de objeto con sus seis propiedades; calidad con causa y su porqué; los huecos por colono (migración de `toolDur`); desgaste en cuatro tramos con aviso y reparar; restos (tiestos y chamota); pilas por ciudad; reservas de herramientas, cestos y vasijas con su estante y su ajuste de tres niveles; "Lo raro no se gasta solo"; Lasca y filo, Barro cocido, Piedra pulida y Cuerda trenzada con su `seVe` de elaboración; E1 a E4. *Listo cuando:* sin órdenes del jugador, en 20 semillas, desde el día 30 al menos 9 de cada 10 trabajadores llevan la herramienta de su oficio y la despensa tiene las vasijas que pide (±20 %); toda pieza dice sus dos causas y la que restó sin mentir; un artesano de nivel 12 con taller completo hace fino o mejor la mitad de las veces (±10 puntos) y uno de nivel 3 casi nunca pasa de común; la mano muestra el material y el brillo en una captura; y el costo cumple la meta en el teléfono.
-  - **Tramo 2: ropa, muebles, oficios y piezas con nombre.** Curtido, huso, telar, carpintería, marca del autor y aprendices (E5 a E10); ropa con frío y raída; muebles en los cuartos de la 6a; costumbre y títulos; aprender junto a alguien mejor; piezas con nombre, firma y estilo de la cultura; el registro de piezas reemplaza a `st.artifacts`; mano encendida y arrebato con el material de su oficio; la pestaña Hecho a mano, la tarjeta del taller y el encargo de tres toques; las cartas de los artesanos; hecho `Pieza` en la crónica. *Listo cuando:* en la estrategia normal el jugador toca la elaboración **como mucho una vez por día de juego** de media (encargos y cartas) y la colonia no se queda sin abrigos ni herramientas sin un aviso antes; cada pieza con nombre tiene autor, marca, año y al menos un hecho; en 20 semillas aparece al menos una pieza con nombre heredada o perdida en 30 años; la prueba de `seVe` pasa para todo lo nuevo; y el costo cumple la meta.
+  - **Tramo 1: herramientas y recipientes.** Formas como datos; materiales de objeto con sus seis propiedades; calidad con causa y su porqué; los huecos por colono (migración de `toolDur`); desgaste en cuatro tramos con aviso y reparar; restos (tiestos y chamota); pilas por ciudad; reservas de herramientas, cestos y vasijas con su estante y su ajuste de tres niveles; "Lo raro no se gasta solo"; Lasca y filo, Barro cocido, Piedra pulida y Cuerda trenzada con su `seVe` de elaboración; E2 a E4 (E1, "Ojo en el hueso", pasa al tramo 2 con la ropa: decisión "Fase 6 cerrada (completa)"). *Listo cuando:* sin órdenes del jugador, en 20 semillas, desde el día 30 al menos 9 de cada 10 trabajadores llevan la herramienta de su oficio y la despensa tiene las vasijas que pide (±20 %); toda pieza dice sus dos causas y la que restó sin mentir; un artesano de nivel 12 con taller completo hace fino o mejor la mitad de las veces (±10 puntos) y uno de nivel 3 casi nunca pasa de común; la mano muestra el material y el brillo en una captura; y el costo cumple la meta en el teléfono.
+  - **Tramo 2: ropa, muebles, oficios y piezas con nombre.** Curtido, huso, telar, carpintería, marca del autor y aprendices (E1 y E5 a E10); ropa con frío y raída; muebles en los cuartos de la 6a; costumbre y títulos; aprender junto a alguien mejor; piezas con nombre, firma y estilo de la cultura; el registro de piezas reemplaza a `st.artifacts`; mano encendida y arrebato con el material de su oficio; la pestaña Hecho a mano, la tarjeta del taller y el encargo de tres toques; las cartas de los artesanos; hecho `Pieza` en la crónica. *Listo cuando:* en la estrategia normal el jugador toca la elaboración **como mucho una vez por día de juego** de media (encargos y cartas) y la colonia no se queda sin abrigos ni herramientas sin un aviso antes; cada pieza con nombre tiene autor, marca, año y al menos un hecho; en 20 semillas aparece al menos una pieza con nombre heredada o perdida en 30 años; la prueba de `seVe` pasa para todo lo nuevo; y el costo cumple la meta.
 - **7c (tratos, del comercio):** su tramo 1 (objetos con valor) va con el tramo 1 de la 6g o justo después: necesita pilas, calidad, origen y estilo.
 - **6d (sucesos raros):** los ganchos de "Sucesos raros" entran cuando la 6g tenga piezas y talleres; la 6d puede leer objetos desde su tramo de objetos.
 - **7 (sociedad):** dueños de talleres como clase, gremios como facción, leyes de colores (tinte), los curtidores "afuera", herencia de herramientas, sello y monopolio.
@@ -3198,7 +3405,7 @@ La mano deja de salir de lo que la persona **sabe** y pasa a salir de lo que **l
 | `haz` (12), `palo_cavar` (13), `cargar` (14), `cargar_presa` (15), `soplar` (16) | Trabajo o pose | Igual (poses, no piezas) | — |
 | — (nuevas) | — | **Azada**, **hoz**, **raspador**, **vasija de agua** (en la cabeza), **pozal** (pose de tirar de la cuerda), **odre** (capa al cinto, no mano) | Ver fichas |
 
-**Propuesta (transporte):** la mano completa pasa a un valor propio por colono en la foto, `A_GEAR` (`AGENT_STRIDE` de 8 a 9: 2 bytes más por colono visible): forma 6 bits, material 4, grado a la vista 2 (nada, fino, de maestro, obra), tramo 2, remendada 1. Los 5 bits de mano de `A_FLAGS` quedan libres, y eso resuelve CIE6-16. Las hojas de enano se cachean por esa clave con un tope de 24 filas por hoja (si se pasa, el tinte cae al de su familia).
+**Decidido al cerrar la fase 6 (transporte):** la mano completa pasa a un valor propio por colono en la foto, `A_GEAR` (`AGENT_STRIDE` de 8 a 9: 2 bytes más por colono visible): forma 6 bits, material 4, grado a la vista 2 (nada, fino, de maestro, obra), tramo 2, remendada 1. Los 5 bits de mano de `A_FLAGS` quedan libres, y eso resuelve CIE6-16. Las hojas de enano se cachean por esa clave con un tope de 24 filas por hoja (si se pasa, el tinte cae al de su familia).
 
 #### 3. Las fichas
 
@@ -3241,7 +3448,7 @@ La mano deja de salir de lo que la persona **sabe** y pasa a salir de lo que **l
 
 **G6 · La vasija hecha por alguien, y la fosa** (Barro cocido, existe; coordina con la 6e)
 - *Vista:* la **fosa de cocción** (objeto de casilla a 2–6 casillas de la hoguera más vieja, como los de la 6e): un hoyo con ceniza que humea gris mientras cuece una tanda; la **alfarera** con barro en las manos (mano nueva: bola de barro, tinte de su arcilla) y la pose de alisar sentada; las vasijas de la despensa (el objeto `OBJ_VASIJAS` de hoy) con el **grado del mejor** a la vista y, desde el tramo 2, el motivo de la cultura.
-- *Mecánica:* las vasijas **dejan de aparecer solas**: una portadora de Barro cocido con artesanía 2 o más las hace en tandas de 3 en la fosa cuando la reserva lo pide (lo crudo guardado ÷ 25, como hoy: **Propuesta:** se queda la capacidad de 25 raciones de la 6e, no las "unas 10" de "Comida, huertos y agua", para no mover ECON-01; registrar al programar). En fosa, una de cada tanda puede **rajarse** (tosca o tiesto, más si llueve); en el **horno** de la 6e, junto al fuego vivo, no se raja y suma +1 de lugar. Material: arcilla del mapa (`Mat.Arcilla`) común; barro de charca (`Mat.Barro`) malo, "barro con piedras"; arcilla con **chamota** (tiestos molidos) escogida. El −40 % de lo que se pudre sigue siendo de las vasijas que hay (6e), ahora con su grado ("guarda más tiempo la vasija buena": dura más antes de romperse).
+- *Mecánica:* las vasijas **dejan de aparecer solas**: una portadora de Barro cocido con artesanía 2 o más las hace en tandas de 3 en la fosa cuando la reserva lo pide (lo crudo guardado ÷ 25, como hoy: **Decidido al cerrar la fase 6:** se queda la capacidad de 25 raciones de la 6e, para no mover ECON-01). En fosa, una de cada tanda puede **rajarse** (tosca o tiesto, más si llueve); en el **horno** de la 6e, junto al fuego vivo, no se raja y suma +1 de lugar. Material: arcilla del mapa (`Mat.Arcilla`) común; barro de charca (`Mat.Barro`) malo, "barro con piedras"; arcilla con **chamota** (tiestos molidos) escogida. El −40 % de lo que se pudre sigue siendo de las vasijas que hay (6e), ahora con su grado ("guarda más tiempo la vasija buena": dura más antes de romperse).
 - *Reemplaza:* el alfarero invisible de la 6e (una vasija por día sin trabajo). La rotura de la 6e (1 en 240 por vasija y día) sigue y deja un **tiesto** (resto) en un montón junto a la despensa.
 - *Pérdida:* si se olvida, las vasijas sirven hasta romperse (texto de hoy, `OBJETO.vasijas.olvidado`); la fosa queda fría y su tarjeta lo dice; los tiestos se juntan.
 - *Historia:* la primera vasija tiene nombre en la lengua (gramática "obra") y entra al Libro de inventos como "primer objeto"; mito propuesto en el catálogo (la decoración dice quién vivió ahí: tramo 2).
@@ -3295,7 +3502,7 @@ La mano deja de salir de lo que la persona **sabe** y pasa a salir de lo que **l
 - *Mecánica:* una piedra es rara **en este lugar** si la colonia cavó menos de 20 en total; la tallista no la usa sola. En el tramo 1 no hay encargo (llega en el tramo 2), así que lo raro se guarda: es lo que la 7c puede ofrecer y lo que el tramo 2 dejará encargar.
 - *Pérdida, historia y momento:* ninguno.
 
-**Propuesta: "Ojo en el hueso" (E1) pasa al tramo 2.** Abre la ropa cosida, pero el frío que la vuelve necesaria y la ropa raída están en el tramo 2: en el tramo 1 el abrigo sería una capa que no cambia nada (un "número invisible" al revés: algo que se ve sin mecánica). El tramo 1 queda con E2, E3 y E4 y los cuatro saberes que ya existen.
+**Decidido al cerrar la fase 6: "Ojo en el hueso" (E1) pasa al tramo 2.** Abre la ropa cosida, pero el frío que la vuelve necesaria y la ropa raída están en el tramo 2: en el tramo 1 el abrigo sería una capa que no cambia nada (un "número invisible" al revés: algo que se ve sin mecánica). El tramo 1 queda con E2, E3 y E4 y los cuatro saberes que ya existen.
 
 #### 4. Tarjetas y "¿Por qué?"
 
@@ -3385,27 +3592,58 @@ Al cierre del tramo 1, el agente de vista marca cada fila con una captura a 384 
 
 El orden propuesto parte de lo que el repositorio ya tiene (colonia bajo tierra, piedra, huertos de hongos y guardado automático) y deja la Era de la Piedra Viva jugable y profunda antes de sumar eras. Cada fase termina con algo jugable y con una condición para darla por cerrada.
 
-1. **Cimientos de la simulación.** Generador de azar con semilla y flujos separados, reloj de simulación en un Web Worker, guardado versionado en IndexedDB, registro de eventos y prueba automática de determinismo. *Lista cuando:* la misma semilla da la misma colonia después de 10 años simulados.
-2. **Enanos como personas.** Rasgos, valores, gustos, habilidades que suben con la práctica, necesidades, estrés, recuerdos cortos y relaciones básicas; la interfaz de RimWorld en el celular: panel de ánimo con sus motivos, prioridades de trabajo, órdenes directas, reclutar y cartas de evento. *Lista cuando:* dos colonias con distinta semilla “se sienten” distintas por sus habitantes.
-3. **Era de la Piedra Viva completa.** Caza, recolección, fuego, piedra tallada, nacimientos y muertes, generaciones, tradición oral y espíritus, y las primeras 40 plantillas de eventos (personales, naturales, del subsuelo y el arrebato creador). *Lista cuando:* una colonia puede vivir 100 años con historias propias, o morir por causas que se entienden.
-4. **Mundo generado.** Mapa por capas, biomas, geología y cavernas; otros clanes como poblaciones resumidas; migrantes y visitantes. *Lista cuando:* la ubicación elegida cambia de verdad qué se puede hacer.
-5. **Conocimiento y primera transición.** Descubrimientos como datos, portadores, pérdida del saber, líneas de indagación, los cinco medidores y la transición a la Era del Asentamiento con su crisis. *Lista cuando:* se puede pasar de era, y también fallar y retroceder.
-6. **Crónica y textos.** Registro consultable, biografías, mitos y nombres con gramáticas, idioma generado por cultura. *Lista cuando:* el jugador puede leer la historia de su colonia como un relato.
-   - **6a. Se acomodan solos** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Construcción: lo hacen ellos, decides tú"). La próxima fase después de cerrar la 6; puede ir en paralelo con la 6b. Tramo 1: jergones y nichos para dormir cavados solos, reparto diario de camas por familia, fantasma, "por qué" y Quitar / No aquí, ajuste de autonomía en tres niveles y una primera carta de propuesta (el rincón de tallado). Se cierra con el tramo 1 (decisión "Cierre de la fase 6a", 2026-12-18); las habitaciones deducidas y el tramo 2 pasan a la 6a-2. *Lista cuando:* sin órdenes del jugador, desde el día 10 al menos 9 de cada 10 duermen en un lugar suyo, ninguna obra sola pisa lo marcado ni corta un camino, ninguna causa de obra es falsa y el costo cumple la meta en el teléfono.
-   - **6a-2. Cuartos y obras de la colonia** (separada de la 6a el 18 de diciembre de 2026, decisión "Cierre de la fase 6a"; justo después de la 6f). Habitaciones deducidas de lo que tienen (dormitorio de familia o común, cimiento 13d), Mover y Así no, deseos en Pendientes, y el tramo 2 de la 6a: despensa, leña, tumbas apartadas, reparar, comedor y talleres, las cartas de la Piedra Viva y el Asentamiento, calidad en cuatro tramos, lente de cuartos y obras en la crónica. *Lista cuando:* la tarjeta de casilla dice "Dormitorio de…" o "Dormitorio común" (y guardar y cargar da lo mismo), cada carta de propuesta tiene Sí / Mover / No con una causa verdadera, y el costo cumple la meta en el teléfono.
-   - **6b. Agua viva** (agregada el 18 de diciembre de 2026, ver "Agua, viento y energía"). Cuencas con nivel que suben y bajan con lluvia y sequía, beber y sed ligera, pozo, acequia trazada con el dedo, pesca (arpón y nasa), crecida de la vega, filtraciones con aviso, humo por región y chimeneas, viento del lugar. Se hace después de cerrar la 6 y antes de la 7. *Lista cuando:* en el desierto una charca se seca en verano, la colonia lo ve venir y responde, y ninguna galería se anega sin aviso.
-   - **6c. Mapa hondo y ancho** (agregada el 18 de diciembre de 2026, ver "Varias ciudades y mapas grandes"). Mapa por bloques de 16 × 16 × 1 que duermen, marco fijo de 384 × 384 × 64 con ventana abierta por era, generador por bloque, ventana de caminos, barridos por resumen, dibujo por mosaicos, guardado v6 por partes, "el fondo se abre al bajar" y "tomar tierra". Después de la 6b y antes de la 7. *Lista cuando:* 192 × 192 × 24 con 500 N0 + 10 000 N1 da media ≤ 0,5 ms y máximo ≤ 4 ms por tick en el teléfono de David, 60 fps, y guardar a mitad y seguir sigue siendo igual a no guardar.
-   - **6d. Sucesos raros** (agregada el 18 de diciembre de 2026, ver "Sucesos raros y una historia que no se repite"). Sucesos compuestos (causa × lugar × persona × objeto × desenlace) armados desde el estado real, riesgo que crece con la exposición, presupuesto de rareza, memoria de lo ocurrido, cadenas que despiertan de decisiones viejas, peculiaridades del lugar como rumor, sello de buena o mala suerte en la carta, y la prueba de la huella de 100 semillas. Después de cerrar la 6; puede ir en paralelo con la 6b y la 6c. *Lista cuando:* el parecido medio entre las crónicas de 100 semillas es ≤ 0,25, la mitad tiene al menos 3 sucesos raros propios y ningún "¿Por qué?" dice algo falso.
-   - **6e. Lo que se sabe se ve** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Descubrimientos que se ven"). Paga la deuda de los 27 descubrimientos de hoy (21 no se ven): campo `seVe` con su prueba, capa de objetos de casilla, herramientas en la mano y pose de cargar, escena de primera vez (una por día como mucho), Libro de inventos, el saber que revela (huellas, hongos venenosos, números del almacén, fecha de la helada), brasa dormida, narria con sendas, postes y grietas, vasijas que se rompen, velada y cortejo. Después de cerrar la 6; puede ir en paralelo con la 6a a la 6d, coordinando los objetos que comparten (horno y ahumadero con la 6a, acequia y arpón con la 6b). *Lista cuando:* ninguno de los 27 es solo un número (la prueba de `seVe` pasa y cada uno se ve en una captura del mapa o la interfaz), la escena de primera vez sale como mucho una vez por día y el costo cumple la meta en el teléfono.
-   - **6f. Huertos vivos** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Huertos vivos: lo que se siembra vive, enferma y se cuida"; va con la revisión de la comida, ECON-01). Bancales con cultivos propios y ciclo de vida, condiciones con la ley del mínimo (manda la que falta), cama de hongos y fuerza de la tierra que se gastan, el granjero con rutinas solas y mano que cambia la cosecha, semilla guardada y la carta de comerla, pestes con señal antes del daño y causa que se lee, y diez remedios que se descubren viviéndolas. Después de la primera parte de la 6b y antes de la 7; puede ir en paralelo con la 6a, la 6c y la 6e; la saltona y los sucesos de peste van con el motor de la 6d. *Lista cuando:* con 20 semillas y la estrategia normal la comida por cabeza al final de cada otoño queda entre 10 y 60 días sin hambrunas, toda peste muestra su señal al menos 1 día antes del daño con un "¿Por qué?" que no miente, un granjero de nivel 3 alimenta a 4 o 5 personas, lo nuevo pasa la prueba de `seVe` y el costo cumple la meta en el teléfono.
+### Estado y orden de lo que sigue (19 de diciembre de 2026)
+
+Leyenda: ✅ cerrada · ◐ en curso o hecha en parte · ○ por hacer. Las condiciones marcadas *(review)* las propuso el review del 19 de diciembre de 2026 para que toda fase tenga una condición que se pueda medir; la fase que las programe puede ajustarlas en su decisión.
+
+| Fase | Estado | Depende de | Condición medible (si la de la lista no lo es) |
+| --- | --- | --- | --- |
+| 1 a 5 | ✅ (18 dic) | — | — |
+| 6 | ✅ (19 dic, completa) | 5 | — |
+| 6a | ✅ tramo 1 | 6 | — |
+| 6a-2 | ✅ cuartos, Mover, Así no, deseos; ✅ talleres y calidad (tramo 2, primera parte); ○ despensa y comedor cavados, leña, tumbas, paso ancho, reparar, lente de cuartos (tramo 2, segunda parte) | La segunda parte va con la 6g tramo 1 o después: reparar usa el desgaste y la despensa pide las vasijas de la 6g | La de la lista, más: la colonia cava sola una despensa y una tumba apartada con su causa, y lo roto se repara antes de 3 días |
+| 6b | ✅ primera y segunda parte | 6 | — |
+| 6b-3 | ○ humo y chimenea, viento, cisterna, desagüe, acequias entre niveles | 6g tramo 1 (hornos y fosa suman humo); antes de la 10 | La de "Agua" (En qué fase entra) |
+| 6c | ✅ tramos 1 y 2 (caminos por páginas, sin picos); falta medir en el teléfono (REV6C-04) | 6 | — |
+| 6c-3 | ○ bloques que duermen, marco y ventana, generador por bloque, mosaicos, guardado v6, "el fondo se abre al bajar", "tomar tierra" | 6c-2; antes de que el mapa pase de 128 × 128 × 10 y de que la 7b tenga más de dos ciudades | La de la 6c en la lista |
+| 6d | ✅ tramo 1; ○ catálogo restante, prueba de las 100 semillas, rumores del lugar, página de rarezas | 6; las piezas de cada sistema van con él | La de la lista |
+| 6e | ✅ (con deuda de vista 4 + 4) | 6 | — |
+| 6f | ✅ tramo 1; ○ tramo 2 (superficie, remedios, cepas, restos del tramo 1), ○ tramo 3 (con la 6d) | 6b; el tramo 3, la 6d | La de la lista |
+| 6g | ◐ tramo 1 (herramientas y recipientes); ○ tramo 2 | 6e, 6a tramo 2 primera parte | La de la lista |
+| 7 | ◐ tramo 1 | 6, 6a; la ronda del agua, 6b | *(review)* En 20 semillas × 100 años (en GitHub Actions), al menos la mitad tiene un cisma, una disputa de sucesión o una revuelta con su causa en la crónica y un "¿Por qué?" sin cláusulas falsas; el jugador toca la sociedad como mucho una vez por día de juego de media; el costo cumple la meta |
+| 7b | ◐ tramo 1 | 6, 6a; 6c-3 antes de agrandar el mapa | La de la lista |
+| 7c | ✅ tramo 0; ○ tramo 1 (con la 6g tramo 1), ○ tramo 2 (con la 7b) | 6g, 7b | La de la lista y las de cada tramo en "Comercio" |
+| 8 | ○ | 4, 6, 6d; 7b para las ciudades viejas del pueblo | *(review)* En 20 mundos, el parecido medio de sus historias previas es ≤ 0,25; en una partida de 30 años al menos una ruina, objeto o rencor del pasado aparece en la crónica de la colonia; generar la historia tarda menos de un minuto en el teléfono |
+| 9 | ○ | 7, 7b, 7c, 6g tramo 2 (armas) | *(review)* En 20 partidas de 100 años, al menos una guerra nace de un agravio o una codicia que la crónica cuenta, y 30 años después siguen sus viudas, rencores o ruinas en la crónica y en la relación con ese pueblo |
+| 10 | ○ | 6b-3, 6c-3, 6g, 7, 7b, 7c | *(review)* En 20 semillas de 300 años con la estrategia de las pruebas, al menos una llega a la Pólvora y menos de la mitad pasa del Hierro; cada saber nuevo pasa la prueba de `seVe`; lo nuevo de cada era suma menos de 0,02 ms por tick |
+| 11 | ○ | 10 | *(review)* La última era se alcanza en alguna semilla larga de las pruebas y en menos de 1 de cada 10; la electricidad no corta al azar |
+
+**Orden propuesto de lo que sigue:** terminar lo que está en curso (6g tramo 1, 7 tramo 1, 7b tramo 1); luego, en paralelo, 7c tramo 1 y la segunda parte del tramo 2 de la 6a (las dos esperan a la 6g), 6f tramo 2, 6d tramo 2 y 6b-3; después 6c-3 (antes de agrandar el mapa o de la tercera ciudad), 6g tramo 2 y 7c tramo 2 con el tramo 2 de la 7b; al final 8, 9, 10 y 11.
+
+
+1. ✅ **Cimientos de la simulación.** Generador de azar con semilla y flujos separados, reloj de simulación en un Web Worker, guardado versionado en IndexedDB, registro de eventos y prueba automática de determinismo. *Lista cuando:* la misma semilla da la misma colonia después de 10 años simulados.
+2. ✅ **Enanos como personas.** Rasgos, valores, gustos, habilidades que suben con la práctica, necesidades, estrés, recuerdos cortos y relaciones básicas; la interfaz de RimWorld en el celular: panel de ánimo con sus motivos, prioridades de trabajo, órdenes directas, reclutar y cartas de evento. *Lista cuando:* dos colonias con distinta semilla “se sienten” distintas por sus habitantes.
+3. ✅ **Era de la Piedra Viva completa.** Caza, recolección, fuego, piedra tallada, nacimientos y muertes, generaciones, tradición oral y espíritus, y las primeras 40 plantillas de eventos (personales, naturales, del subsuelo y el arrebato creador). *Lista cuando:* una colonia puede vivir 100 años con historias propias, o morir por causas que se entienden.
+4. ✅ **Mundo generado.** Mapa por capas, biomas, geología y cavernas; otros clanes como poblaciones resumidas; migrantes y visitantes. *Lista cuando:* la ubicación elegida cambia de verdad qué se puede hacer.
+5. ✅ **Conocimiento y primera transición.** Descubrimientos como datos, portadores, pérdida del saber, líneas de indagación, los cinco medidores y la transición a la Era del Asentamiento con su crisis. *Lista cuando:* se puede pasar de era, y también fallar y retroceder.
+6. ✅ **Crónica y textos.** Registro consultable, biografías, mitos y nombres con gramáticas, idioma generado por cultura. *Lista cuando:* el jugador puede leer la historia de su colonia como un relato.
+   - ✅ **6a. Se acomodan solos** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Construcción: lo hacen ellos, decides tú"). La próxima fase después de cerrar la 6; puede ir en paralelo con la 6b. Tramo 1: jergones y nichos para dormir cavados solos, reparto diario de camas por familia, fantasma, "por qué" y Quitar / No aquí, ajuste de autonomía en tres niveles y una primera carta de propuesta (el rincón de tallado). Se cierra con el tramo 1 (decisión "Cierre de la fase 6a", 2026-12-18); las habitaciones deducidas y el tramo 2 pasan a la 6a-2. *Lista cuando:* sin órdenes del jugador, desde el día 10 al menos 9 de cada 10 duermen en un lugar suyo, ninguna obra sola pisa lo marcado ni corta un camino, ninguna causa de obra es falsa y el costo cumple la meta en el teléfono.
+   - ◐ **6a-2. Cuartos y obras de la colonia** (separada de la 6a el 18 de diciembre de 2026, decisión "Cierre de la fase 6a"). *Hecho:* cuartos deducidos, Mover, Así no, deseos y la primera parte del tramo 2 (talleres deducidos y calidad en cuatro tramos). *Falta* la segunda parte del tramo 2, que va con la 6g tramo 1 o después (ver la tabla de arriba). Habitaciones deducidas de lo que tienen (dormitorio de familia o común, cimiento 13d), Mover y Así no, deseos en Pendientes, y el tramo 2 de la 6a: despensa, leña, tumbas apartadas, reparar, comedor y talleres, las cartas de la Piedra Viva y el Asentamiento, calidad en cuatro tramos, lente de cuartos y obras en la crónica. *Lista cuando:* la tarjeta de casilla dice "Dormitorio de…" o "Dormitorio común" (y guardar y cargar da lo mismo), cada carta de propuesta tiene Sí / Mover / No con una causa verdadera, y el costo cumple la meta en el teléfono.
+   - ✅ **6b. Agua viva** (agregada el 18 de diciembre de 2026, ver "Agua, viento y energía"). Cuencas con nivel que suben y bajan con lluvia y sequía, beber y sed ligera, pozo, acequia trazada con el dedo, pesca (arpón y nasa), crecida de la vega, filtraciones con aviso, humo por región y chimeneas, viento del lugar. Se hace después de cerrar la 6 y antes de la 7. *Lista cuando:* en el desierto una charca se seca en verano, la colonia lo ve venir y responde, y ninguna galería se anega sin aviso. *Hecha en dos partes; lo que faltó pasa a la 6b-3.*
+   - ○ **6b-3. Aire, viento y lo que faltó del agua** (agregada en el review del 19 de diciembre de 2026). Humo por región y chimenea, viento del lugar en la tarjeta, cisterna, desagüe de una galería anegada, acequias entre niveles y la acequia que se embarra si se olvida el saber. Después de la 6g tramo 1 y antes de la 10; en paralelo con la 7. *Lista cuando:* una galería cerrada con hoguera junta humo, la tarjeta y un pensamiento lo dicen y la colonia cava una chimenea con su causa; la tarjeta de elegir lugar muestra el viento con el número de la simulación; ninguna galería anegada queda sin salida; y el costo cumple la meta en el teléfono.
+   - ◐ **6c. Mapa hondo y ancho** (agregada el 18 de diciembre de 2026, ver "Varias ciudades y mapas grandes"). Mapa por bloques de 16 × 16 × 1 que duermen, marco fijo de 384 × 384 × 64 con ventana abierta por era, generador por bloque, ventana de caminos, barridos por resumen, dibujo por mosaicos, guardado v6 por partes, "el fondo se abre al bajar" y "tomar tierra". Después de la 6b y antes de la 7. *Lista cuando:* 192 × 192 × 24 con 500 N0 + 10 000 N1 da media ≤ 0,5 ms y máximo ≤ 4 ms por tick en el teléfono de David, 60 fps, y guardar a mitad y seguir sigue siendo igual a no guardar. *Hechos los tramos 1 (caminos por páginas y barridos por bloque) y 2 (sin picos en mapas grandes); el resto pasa a la 6c-3. El máximo de 4 ms es la meta propia de la 6c; el tope duro del cimiento 7 es 8 ms.*
+   - ○ **6c-3. Mapa por bloques que duermen** (agregada en el review del 19 de diciembre de 2026). Bloques de 16 × 16 × 1 que duermen, marco de 384 × 384 × 64 con ventana abierta por era, generador por bloque, mosaicos, guardado v6 por partes, "el fondo se abre al bajar" y "tomar tierra". Antes de que el mapa pase de 128 × 128 × 10 y de que la 7b tenga más de dos ciudades. *Lista cuando:* la condición de la 6c de arriba, medida en el teléfono de David, y el autoguardado de menos de 150 KB.
+   - ◐ **6d. Sucesos raros** (agregada el 18 de diciembre de 2026, ver "Sucesos raros y una historia que no se repite"). Sucesos compuestos (causa × lugar × persona × objeto × desenlace) armados desde el estado real, riesgo que crece con la exposición, presupuesto de rareza, memoria de lo ocurrido, cadenas que despiertan de decisiones viejas, peculiaridades del lugar como rumor, sello de buena o mala suerte en la carta, y la prueba de la huella de 100 semillas. Después de cerrar la 6; puede ir en paralelo con la 6b y la 6c. *Lista cuando:* el parecido medio entre las crónicas de 100 semillas es ≤ 0,25, la mitad tiene al menos 3 sucesos raros propios y ningún "¿Por qué?" dice algo falso. *Tramo 1 hecho (16 detonantes); la prueba de las 100 semillas y el resto del catálogo, pendientes.*
+   - ✅ **6e. Lo que se sabe se ve** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Descubrimientos que se ven"). Paga la deuda de los 27 descubrimientos de hoy (21 no se ven): campo `seVe` con su prueba, capa de objetos de casilla, herramientas en la mano y pose de cargar, escena de primera vez (una por día como mucho), Libro de inventos, el saber que revela (huellas, hongos venenosos, números del almacén, fecha de la helada), brasa dormida, narria con sendas, postes y grietas, vasijas que se rompen, velada y cortejo. Después de cerrar la 6; puede ir en paralelo con la 6a a la 6d, coordinando los objetos que comparten (horno y ahumadero con la 6a, acequia y arpón con la 6b). *Lista cuando:* ninguno de los 27 es solo un número (la prueba de `seVe` pasa y cada uno se ve en una captura del mapa o la interfaz), la escena de primera vez sale como mucho una vez por día y el costo cumple la meta en el teléfono.
+   - ◐ **6f. Huertos vivos** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Huertos vivos: lo que se siembra vive, enferma y se cuida"; va con la revisión de la comida, ECON-01). Bancales con cultivos propios y ciclo de vida, condiciones con la ley del mínimo (manda la que falta), cama de hongos y fuerza de la tierra que se gastan, el granjero con rutinas solas y mano que cambia la cosecha, semilla guardada y la carta de comerla, pestes con señal antes del daño y causa que se lee, y diez remedios que se descubren viviéndolas. Después de la primera parte de la 6b y antes de la 7; puede ir en paralelo con la 6a, la 6c y la 6e; la saltona y los sucesos de peste van con el motor de la 6d. *Lista cuando:* con 20 semillas y la estrategia normal la comida por cabeza al final de cada otoño queda entre 10 y 60 días sin hambrunas, toda peste muestra su señal al menos 1 día antes del daño con un "¿Por qué?" que no miente, un granjero de nivel 3 alimenta a 4 o 5 personas, lo nuevo pasa la prueba de `seVe` y el costo cumple la meta en el teléfono. *Tramo 1 hecho (ECON-01 en la banda en 20 semillas); tramos 2 y 3 pendientes.*
    - **6g. Hecho a mano** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Elaboración: lo que se hace con las manos"). Formas como datos, materiales de objeto con propiedades, seis grados de calidad con su porqué y suerte acotada, desgaste en cuatro tramos con aviso y reparación, pilas por ciudad y piezas con nombre, reservas que se ven en estantes con ajuste de tres niveles, encargo de tres toques y cartas de los artesanos, costumbre y aprendices, firma y estilo de la cultura. Después de la 6e y del tramo 2 de la 6a; en paralelo con la 6b y la 6f; antes de la 7. Tramo 1: herramientas y recipientes (con la migración de `toolDur`). Tramo 2: ropa, muebles, oficios y piezas con nombre. *Lista cuando:* sin órdenes, desde el día 30 al menos 9 de cada 10 trabajadores llevan la herramienta de su oficio y la despensa tiene las vasijas que pide; toda pieza dice sus dos causas y la que restó sin mentir; un artesano de nivel 12 con taller completo hace fino o mejor la mitad de las veces; el jugador toca la elaboración como mucho una vez por día de juego de media; lo nuevo pasa la prueba de `seVe`; y el costo cumple la meta en el teléfono.
 7. **Sociedad.** Religión con doctrinas, liderazgo y sucesión, facciones, leyes, propiedad y comercio por caravanas. *Lista cuando:* aparece un cisma o una disputa de sucesión sin que nadie la haya programado como evento fijo.
    - **7b. Varias ciudades** (agregada el 18 de diciembre de 2026, ver "Varias ciudades y mapas grandes"). Expedición y aldea hija (hasta 2 en el Asentamiento), ciudad dormida con tasas aprendidas y despertar con obras de sueño, envíos y mudanzas, caravanas con riesgo, apego con tramos y peticiones, gobernador, encargo y tributo, lengua que deriva. *Lista cuando:* un año dormida y uno despierta quedan a menos de 15 % en población y comida, despertar cuesta menos de 300 ms en el teléfono, y una ciudad hija pide algo sin que nadie lo haya programado.
-   - **7c. Tratos (comercio)** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Comercio: lo que se da, se cambia y se vende"). Tramo 0 (ya, en paralelo con la 6a a la 6f): carta de trato con "¿Por qué este precio?", voz del trato, reserva mínima y lista Nunca, cuenta de favores, hartazgo y la piedra del trato con forasteros que acampan a la vista. Tramo 1 (con los objetos de la elaboración): valor por material, calidad, trabajo y autor, gusto de cada cultura, escasez por región, tabúes, agravios, depósito mudo y el objeto ajeno en la mano. Tramo 2 (con la 7b): caravanas propias, rutas en el mapa del mundo, la junta, la vara partida, comercio entre ciudades y entre clanes. *Lista cuando:* un trato se hace en 3 toques o menos, ningún "¿Por qué?" miente, el comercio no saca la comida de la banda de ECON-01 en 20 semillas × 30 años, vender lo mismo cansa (la quinta venta paga la mitad o menos) y el costo cumple la meta en el teléfono.
-8. **Historia previa y director de eventos.** Simulación de siglos antes de empezar, ruinas y artefactos, y el director que dosifica eventos con causa. *Lista cuando:* cada mundo nuevo trae un pasado distinto que se descubre jugando.
-9. **Guerra y diplomacia.** Ejércitos de enanos con nombre, logística, asedios, tratados, rencores entre pueblos; independencia de una ciudad propia, guerra civil y reunificación. *Lista cuando:* una guerra deja consecuencias que duran generaciones.
-10. **Eras 3 a 6.** Bronce, hierro, gremios, imprenta y pólvora; el jugador pasa de dirigir una colonia a dirigir una red de ciudades (topes de ciudades y de mapa por era, moneda y mercaderes, ciudades libres, caverna honda y Mar de Brasa). Incluye la fuerza mecánica: noria, cisterna, rueda hidráulica, acueducto, presa, compuertas, molino de viento y bombas de mina. *Lista cuando:* se puede llegar a la Era de la Pólvora en una partida larga, y la mayoría no llega. Las fichas de sus descubrimientos, crisis y sucesos raros están en "Eras futuras: fichas listas para programar".
-11. **Eras 7 a 9.** Vapor, electricidad y futuro, con un nivel de abstracción mayor (ciudades y naciones como unidades, enanos destacados como individuos). La energía va por los tres caminos (carbón, vapor de magma, ruedas) y la electricidad por barrios con acumuladores, sin cortes al azar. *Lista cuando:* la última era es alcanzable pero rara.
+   - **7c. Tratos (comercio)** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Comercio: lo que se da, se cambia y se vende"). Tramo 0 (hecho el 18 de diciembre de 2026): carta de trato con "¿Por qué este precio?", voz del trato, reserva mínima y lista Nunca, cuenta de favores, hartazgo y la piedra del trato con forasteros que acampan a la vista. Tramo 1 (con los objetos de la elaboración): valor por material, calidad, trabajo y autor, gusto de cada cultura, escasez por región, tabúes, agravios, depósito mudo y el objeto ajeno en la mano. Tramo 2 (con la 7b): caravanas propias, rutas en el mapa del mundo, la junta, la vara partida, comercio entre ciudades y entre clanes. *Lista cuando:* un trato se hace en 3 toques o menos, ningún "¿Por qué?" miente, el comercio no saca la comida de la banda de ECON-01 en 20 semillas × 30 años, vender lo mismo cansa (la quinta venta paga la mitad o menos) y el costo cumple la meta en el teléfono.
+8. ○ **Historia previa y mundo exterior.** Simulación de siglos antes de empezar, ruinas y artefactos, figuras históricas, ejércitos y rumores que llegan con retraso; el director (que existe desde la fase 3) suma lo que el mundo exterior hace posible y los niveles de dificultad. *Lista cuando:* cada mundo nuevo trae un pasado distinto que se descubre jugando (medida en la tabla de arriba).
+9. ○ **Guerra y diplomacia.** Ejércitos de enanos con nombre, logística, asedios, tratados, rencores entre pueblos; independencia de una ciudad propia, guerra civil y reunificación. *Lista cuando:* una guerra deja consecuencias que duran generaciones.
+10. ○ **Eras 3 a 6.** Bronce, hierro, gremios, imprenta y pólvora; el jugador pasa de dirigir una colonia a dirigir una red de ciudades (topes de ciudades y de mapa por era, moneda y mercaderes, ciudades libres, caverna honda y Mar de Brasa). Incluye la fuerza mecánica: noria, rueda hidráulica, acueducto, presa, compuertas, molino de viento y bombas de mina. *Lista cuando:* se puede llegar a la Era de la Pólvora en una partida larga, y la mayoría no llega. Las fichas de sus descubrimientos, crisis y sucesos raros están en "Eras futuras: fichas listas para programar".
+11. ○ **Eras 7 a 9.** Vapor, electricidad y futuro, con un nivel de abstracción mayor (ciudades y naciones como unidades, enanos destacados como individuos). La energía va por los tres caminos (carbón, vapor de magma, ruedas) y la electricidad por barrios con acumuladores, sin cortes al azar. *Lista cuando:* la última era es alcanzable pero rara.
 
 Las fases 1 a 3 son la base de todo y conviene pulirlas bien antes de seguir: si la Era de la Piedra Viva no es entretenida por sí sola, las demás tampoco lo serán.
 
@@ -3416,10 +3654,10 @@ Estas decisiones cambian el diseño de fondo y son tuyas; la propuesta de arriba
 1. **Cómo pasa el tiempo.** Confirmada por ti el 18 de diciembre: una colonia continua en tiempo real con pausa y velocidades, como RimWorld, con avance rápido de temporada cuando está estable. Las eras avanzan a lo largo de generaciones de esa colonia.
 2. **Qué dirige el jugador a medida que crece.** Decidida en parte: se juega una colonia con control de RimWorld. *Propuesta del 18 de diciembre ("Varias ciudades y mapas grandes"), a pedido tuyo:* desde el Asentamiento el pueblo funda otras ciudades; el jugador mira y maneja una a la vez con el control de siempre, y a las demás les da órdenes de alto nivel desde la principal (encargo, tributo, gobernador, envíos).
 3. **Cómo termina.** ¿La última era es una meta con final, o el juego es abierto y sigue para siempre?
-4. **Magia y criaturas.** ¿Mundo “realista” donde lo fantástico es solo creencia, o hay magia, monstruos y dioses que actúan de verdad?
-5. **Otros pueblos.** ¿Solo enanos de culturas distintas, o también otras razas propias del juego?
+4. **Magia y criaturas.** ¿Mundo “realista” donde lo fantástico es solo creencia, o hay magia, monstruos y dioses que actúan de verdad? *Mientras no decidas, vale lo que dice `docs/decisiones.md`: lo fantástico es creencia (espíritus de la roca, mitos, sucesos raros con causa natural que la gente lee como señal).*
+5. **Otros pueblos.** ¿Solo enanos de culturas distintas, o también otras razas propias del juego? *Hoy: solo enanos de culturas distintas, cada clan con su lengua (fase 6).*
 6. **Legado entre partidas.** ¿Quieres que una nueva partida pueda empezar en el mismo mundo, siglos después, entre las ruinas de la anterior?
-7. **Estilo visual.** ¿Símbolos tipo texto, mosaicos 2D sencillos o pixel art?
+7. **Estilo visual.** ¿Símbolos tipo texto, mosaicos 2D sencillos o pixel art? *Decidida: pixel art generado por código (ver "Estilo visual" y `src/art/`).*
 8. **Tono.** ¿Serio e histórico, o con el humor negro de las historias de Dwarf Fortress?
 9. **Cantidad de eras.** ¿Te sirven las nueve propuestas o prefieres menos, más largas?
 10. **Nombre del juego.** “Colonia enana” es el nombre del repositorio; ¿quieres un nombre propio para el juego?

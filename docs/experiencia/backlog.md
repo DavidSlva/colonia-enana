@@ -1463,3 +1463,41 @@ Informe: `docs/revisiones/fase-6-jugabilidad.md` (2026-12-19, commit `34daf13`).
 ### REV6C-11 · "Lugar para" cuenta solo lugares de dormir · P3 · S
 - Colonos dice "Lugar para 813 (vivos 7)": cuenta el espacio abierto natural.
 - **CA:** prueba: en una partida nueva, "Lugar para" es igual a los jergones, nichos y camas más el corro, no a las casillas abiertas.
+
+## Review del diseño (2026-12-19)
+
+Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en el review.
+
+### DREV-01 · Prueba de las 100 semillas de los sucesos raros · P1 · M
+- La huella de la 6d (un suceso por década, señal antes del daño) se midió en pocas semillas.
+- **CA:** prueba lenta repartida en partes (`parte(...)`) con 100 semillas; corre en Actions; la media queda entre 0,5 y 2 sucesos por década y ninguno sin señal.
+
+### DREV-02 · Saber y eras con varias ciudades · P1 · M (7b)
+- Reglas propuestas en `docs/diseno.md` ("Eras" y "Árbol tecnológico", párrafos "Estado y ganchos").
+- **CA:** la 7b registra en `decisiones.md` si las confirma; prueba: una ciudad sin portador no puede hacer ni reparar lo que pide ese saber; la mudanza de un portador lo lleva.
+
+### DREV-03 · Fase 6c-3: bloques que duermen · P1 · L
+- Bloques de 16 × 16 × 1 que duermen, marco 384 × 384 × 64, generador por bloque, mosaicos, guardado v6 por partes.
+- **CA:** la "Lista cuando" de la 6c-3 en `docs/diseno.md`; se hace antes de agrandar el mapa o de pasar de dos ciudades.
+
+### DREV-04 · Fase 6b-3: aire, viento y lo que faltó del agua · P2 · L
+- Humo y chimenea, viento en la tarjeta, cisterna, desagüe, acequias entre niveles, acequia que se embarra.
+- **CA:** la "Lista cuando" de la 6b-3 en `docs/diseno.md`.
+
+### DREV-05 · `huerto_riego` se ve o sale · P2 · S (6f tramo 2)
+- El saber escondido multiplica el riego sin señal en pantalla (cimiento 19).
+- **CA:** el "¿Por qué?" del huerto muestra el renglón del saber, o el multiplicador se quita; registrar la decisión.
+
+### DREV-06 · Hechos de la crónica con tipo propio · P2 · M
+- Hoy 25 usos de `HechoTipo.Otro` con prefijo `familia:clave` en `s`.
+- **CA:** tipos propios para rareza, obra del agua, huerto y trato (subiendo el `FORMAT` del bloque si hace falta, con carga de lo viejo), o un filtro por prefijo documentado en `cronica/api.ts` con prueba.
+
+### DREV-07 · Sucesos raros en ciudades dormidas · P2 · M (7b)
+- **CA:** una ciudad que no se mira puede tener su suceso (resumido, con su señal en "Mientras no estabas"); prueba con dos ciudades.
+
+### DREV-08 · Volver a medir ECON-01 con bancales y comercio · P2 · S
+- **CA:** la banda de comida de ECON-01 se mide de nuevo en 20 semillas con bancales y tratos; resultado anotado en `decisiones.md`.
+
+### DREV-09 · Niveles de dificultad con el director de la fase 8 · P3 · M
+- La sección "Dificultad" no tenía fase; queda en la 8.
+- **CA:** la fase 8 trae los niveles con sus números y una prueba que compare la dureza entre niveles.

@@ -1997,3 +1997,24 @@ Arreglos de la auditoría de cierre (`docs/revisiones/fase-6-auditoria.md`): los
 **P2.** Bancal: el renglón y el "¿Por qué?" salen del mismo cálculo hecho al leer (`conditions()` no toca el bancal, así que leer no cambia la partida); `b.pct` sigue siendo lo que hizo crecer en el día y lo que usa la lente. Trato: renglones de 44 px. "herida grave" con persona femenina. Sin aviso de invierno donde no hiela.
 
 **Pruebas.** `npm test` 745/745 (8 nuevas) y build en verde. Sin pruebas más lentas en la comparación. Playwright en 384×832 (menú Construir, carta del trato, bancales 5 y 6 de la demo, Registro antes y después de correr unos días, Libro y Saber con el renglón).
+
+## 2026-12-19 · Review del diseño con los cimientos
+
+**Duda.** David pidió revisar `docs/diseno.md` con los cimientos nuevos para que todo quede conectado y alineado. Había secciones con estado viejo, números que no son los del código, cimientos sin sección y fases sin condición medible.
+
+**Qué hacen los dos juegos.** No aplica: es orden del documento, no una mecánica.
+
+**Qué decidimos.**
+- `docs/diseno.md` tiene un "Mapa del documento": cada cimiento con su sección, sus fases y su estado; cómo se tocan los sistemas; y los números vigentes.
+- Secciones nuevas para los cimientos 9 ("El lugar aprieta") y 16, 17 y 18 ("Avisos, causas y pocos toques").
+- Lo que quedó sin hacer de la 6b pasa a la fase nueva **6b-3** (aire, viento, cisterna, desagüe); lo de la 6c, a la **6c-3** (bloques que duermen, marco 384 × 384 × 64, guardado v6). Cada una tiene su "Lista cuando". La 6c-3 va antes de agrandar el mapa o de pasar de dos ciudades.
+- La segunda parte de la 6a-2 va con la 6g tramo 1 o después.
+- Reglas propuestas, que la 7b confirma: el saber se usa en la ciudad donde hay portador; la era suma población, energía y conocimiento de todas las ciudades, e instituciones y estabilidad son de la principal.
+- La crónica sigue con `HechoTipo.Otro` + prefijo `familia:clave` como convención vigente; los tipos propios quedan en el backlog (DREV-06).
+- Los niveles de dificultad entran con la fase 8, que pasa a llamarse "Historia previa y mundo exterior" (el director ya existe desde la fase 3).
+- Condiciones medibles propuestas para las fases 7 a 11, marcadas *(review)*: cada fase las confirma al empezar.
+- La deuda de vista se reparte: surco y corral con la 6f tramo 2; relato con la fase 7; narria con la 10; piedra pulida y galería con la 6g tramo 1; `huerto_riego` y luz fría los decide la 6f tramo 2.
+- El máximo de 4 ms es la meta propia de la 6c; el tope del cimiento 7 sigue siendo 8 ms.
+- Ningún cimiento cambia: ninguno pareció equivocado.
+
+**Por qué.** El diseño debe decir lo mismo que el código y que las decisiones, y cada mecánica debe poder validarse contra sus cimientos al cerrar su fase. El detalle está en `docs/revisiones/diseno-review-2026-12.md`; las tareas, en el backlog (DREV-01 a DREV-09).
