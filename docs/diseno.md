@@ -580,6 +580,21 @@ Todo en enteros, con su flujo de azar propio (`agua`, `viento`), y cada módulo 
 
 Las **cuencas con nivel y la sequía que las baja**, en `src/core/systems/` como un sistema diario nuevo, con la tarjeta de la cuenca y la franja de agua de huertos que ya existen leyendo "seca o no". No toca caminos ni trabajos, cambia de verdad el desierto y el verano seco, y es la base de todo lo demás (pozo, acequia, pesca y ruedas leen el nivel de una cuenca). La pesca va justo después: es una cuenta por cuenca y un puesto de una casilla.
 
+### Fichas de la 6b, escritas al cierre de la fase 6
+
+Las escribió el agente de vista y profundidad el 19 de diciembre de 2026, **después del código** (`systems/agua.ts`, `systems/agua-obras.ts`): la 6b se programó sin ficha previa y el cierre lo marcó como P0 (`docs/revisiones/fase-6-vista.md`). Dicen lo que **hay** (comprobado en `?demo=agua` y en partidas reales) y, en *Falta*, lo que el cimiento 19 todavía pide. Formato: la plantilla de "Descubrimientos que se ven".
+
+| Cosa | Vista | Mecánica | Reemplazo y pérdida | Historia | Momento | Falta |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Cuenca con nivel** (6b-1) | Charca llena, baja o seca; la orilla se vuelve barro; tarjeta de la cuenca en tres líneas | La sequía baja el agua por estación; beber y regar la gastan | Nada que olvidar (no es un saber) | "La charca de X se secó" en la crónica | La carta de la charca que se seca (amenaza, con aviso) | — |
+| **Sed ligera y "Abrir camino al agua"** (6b-1) | Pendientes y la carta de la sed con su botón | Se bebe al pasar; la sed solo aparece lejos del agua; un toque marca el camino | — | La muerte por sed es "violenta" en la crónica, con frases propias | La carta de la sed (pausa en "Solo lo importante") | Lo que se lleva para beber lejos (odre, 6g) |
+| **Pesca a mano y con arpón** (6b-1) | Arpón de hueso con púa en la mano (con cuerda, el rollo); a mano sin él | Peces por cuenca con máximo y reposición; sin cuerda, un pez grande se lleva el arpón (aviso) | Si se olvida el arpón, se pesca a mano | El pez más grande todavía no queda en la crónica | "{n} pescó por primera vez con un arpón de hueso" | Pose de lanzar en la orilla; el pez más grande como hecho |
+| **Nasa** (6b-2, pide "Cuerda trenzada") | Trampa de mimbre en una casilla de agua, con peces dentro cuando tiene (hasta 3) | Pesca sola un pez por día mientras la cuenca tenga peces de sobra; alguien va a vaciarla con 2 o con hambre | Si se olvida el trenzado, las nasas quedan y siguen pescando, pero no se tienden nuevas (la tarjeta lo dice al intentar) | "{n} trenzó la primera nasa…" (crónica) | "{n} tiende la primera nasa: pesca sola" | Desgaste y rotura con resto (6g); la mano y la pose de quien la vacía (CIE6-15) |
+| **Pozo** (6b-2, pide "Galería apuntalada") | Brocal de piedra que baja nivel por nivel; la tarjeta dice a cuántos niveles está el agua | Se bebe de él y riega los huertos pegados como si la cuenca estuviera ahí; vacía su cuenca como cualquiera | Si se olvida, el pozo queda y sirve; nadie cava otro (la tarjeta lo dice) | "{n} apuntaló el primer pozo…" | "{n} saca el primer balde del pozo" | El balde que nombra el texto no se dibuja: es el **pozal de cuero** de la 6g (ficha G7); nombre en la lengua del primer pozo |
+| **Acequia trazada** (6b-2) | Canal de piedra que se cava casilla por casilla y se llena hasta la primera que falta; vacía si la cuenca se seca | Riega a 3 casillas de su cauce y se bebe de ella; el jugador decide cuánto riega de cada cuenca | Si se olvida, queda y sigue corriendo: **nada lo muestra** | "Corrió el agua por la primera acequia…" | "El agua corre por la acequia de {n}" | Que se embarre sin quien la limpie; el nombre en la lengua del primer canal (catálogo de los 27) |
+| **"Detrás hay agua" y tapar la grieta** (6b-2) | Gota en las casillas marcadas con agua detrás; el agua entra por la grieta unas casillas por hora | Nada se anega sin confirmar; "🧱 Tapar la grieta" pone trabajos de construcción en el borde | — | La primera filtración queda en la crónica | La carta "Detrás hay agua" (amenaza; por defecto, "No picar ahí") | Desagüe de una galería anegada (bomba o zanja) |
+| **Crecida y limo** (6b-2) | La vega marcada en el mapa 3 días antes; el agua la cubre 4 días; la carta dice cuántas casillas y huertos | Riesgo y premio de plantar en la vega; quien esté sale | — | La crecida queda en la crónica | La carta "El río viene crecido" (amenaza) | El limo no se ve en la casilla ni en la tarjeta del bancal (CIE6-01 lo pasa a la cosecha) |
+
 ## Varias ciudades y mapas grandes
 
 Pedido de David (18 de diciembre de 2026): que el pueblo pueda tener **varias ciudades en el mismo mundo**, que compartan y muevan recursos y personas, comercien entre ellas y respondan a una ciudad principal, con los problemas que eso trae (una ciudad que quiere irse), y que el **mapa local sea más ancho y más hondo** que los 128 × 128 × 10 de hoy, para que una colonia con miles de habitantes tenga dónde construir, excavar y sacar recursos, sin perder la escala ya medida en su teléfono (500 N0 + 10 000 N1: media 0,30 ms por tick, máximo 2,8 ms; dibujo a 60 fps). La decisión completa está en `docs/decisiones.md` ("Varias ciudades y mapas grandes", 2026-12-18). Responde la pregunta abierta 2.
@@ -2665,7 +2680,7 @@ Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desar
 ### Qué hay hoy en el código
 
 - `src/core/systems/stoneage.ts`: junto a una hoguera se tallan herramientas de piedra (`JOB_CARVE`, 2 de piedra o 1 de piedra y 1 de hueso) hasta tener una por cada `TOOLS_PER` enanos. Son **un número** (`tools`) más el desgaste de la que lleva cada colono (`toolDur`, un `Uint16Array` por colono). Quien excava o caza toma una: trabaja `TOOL_SPEED_PCT` % más rápido y acierta más; se gasta trabajando y al romperse sale "A {n} se le rompió la herramienta de piedra". Con "Piedra pulida" duran ×1,5. **No hay material, ni calidad, ni autor, ni forma**: todas son la misma herramienta.
-- `src/client/hand.ts` y `src/art/dwarf.ts`: la mano sale del trabajo, de si tiene herramienta y de lo que sabe la persona (`Hand`, 4 bits: 15 manos como mucho): pico de lasca o pulido, lanza de palo, de lasca o endurecida, arpón con o sin cuerda, espetón, martillo de tallar, cesto, haz, palo de cavar, a mano. Es la base de "lo que se ve" en la mano.
+- `src/client/hand.ts` y `src/art/dwarf.ts`: la mano sale del trabajo, de si tiene herramienta y de lo que sabe la persona (`Hand`, 5 bits desde la tajada 3 de la 6e: 17 manos hoy): pico de lasca o pulido, lanza de palo, de lasca o endurecida, arpón con o sin cuerda, espetón, martillo de tallar, cesto, haz, palo de cavar, a mano, cargar, cargar la presa y soplar. Es la base de "lo que se ve" en la mano.
 - No hay almacén de objetos: la colonia tiene `Stock` (piedra, mineral, comida, en `sim.ts`) y el almacén de la Edad de Piedra (cuero, hueso, combustible, herramientas, raciones cocinadas). Ninguna vasija, cesto, ropa o mueble existe como cosa.
 - Arrebato creador (`src/content/events-era1.ts`, `events/effects.ts`): un artista de artesanía 4+ con imaginación alta pide 4 de mineral; si se le da, sale **una obra con nombre en la lengua** (`st.artifacts`: persona, día, nombre), y si no, la pierde. Una obra por vida, dos perdidas como mucho. Es el único objeto con autor y nombre.
 - `src/core/materials.ts`: 40 materiales por casilla (piedras, menas, tierras, plantas, comida) con dureza **de excavar**. No dicen nada de qué tal sirven para hacer cosas (la obsidiana corta, el granito pesa, la arcilla roja se moldea).
@@ -3153,6 +3168,218 @@ Con la escala de siempre (500 N0 + 10 000 N1, varias ciudades). La estructura de
 2. **Vasijas como cosas:** la pila de vasijas, la fosa de cocción, el estante de la despensa con su reserva y las roturas; el −40 % de "Barro cocido" pasa a salir de las vasijas que hay.
 3. **El cesto** (E4) y el **odre** (E2): los dos recipientes más baratos y que más cambian (cosecha y agua).
 4. **La tarjeta del taller** con "lo que le falta" y el ajuste de tres niveles de cada reserva.
+
+### Fichas finas del tramo 1: herramientas y recipientes
+
+Las escribió el agente de vista y profundidad el 19 de diciembre de 2026, al cerrar la fase 6 y **antes del código de la 6g** (cimiento 19). Completan las reglas, las fichas de sistema (S1 a S3) y las de los descubrimientos (E2 a E4) de arriba sin cambiarlas, salvo donde se dice **"Propuesta"**. Dicen qué se ve a 384 px, qué dice cada texto, qué queda contado y qué pasa si se olvida. Las coordinan con lo que **ya existe**: la mano de la 6e (`Hand` en `src/art/dwarf.ts`, elegida en `src/client/hand.ts`), las vasijas y la repisa junto al fuego de la 6e (`systems/vista.ts`: `OBJ_VASIJAS`, `OBJ_ESTANTES`), el rincón de tallado de la 6a, el granjero y el semillero de la 6f (`systems/huertos.ts`) y el agua de la 6b (sed ligera, pozo, nasa, riego a mano). Los textos son propuestas para `src/content/formas.ts` (nuevo), `src/content/vista.ts` (`PRIMERA_VEZ`), `src/content/cronica.ts` y `src/content/saber.ts` (`seVe`). Límites: carta 31 + 120 letras; línea de tarjeta 52.
+
+**Lo que se miró para estas fichas.** En el código: hoy la mano dice **lo que sabe la persona**, no lo que lleva (el pico pulido sale de `knows("piedra_pulida")`, la punta negra de `knows("punta_endurecida")`); `toolDur` es un número por colono sin material ni autor; las vasijas de la 6e aparecen solas, una por día, sin que nadie las haga; el riego a mano de la 6f ya habla de "la vasija llena" (`tuning.ts`, `REGAR_POR_CASILLA`) aunque nadie sepa barro; el pozo saca "el primer balde" (`PRIMERA_VEZ.galeria`) y no hay balde; la nasa pide "Cuerda trenzada" (en el diseño la abría "Mimbre que guarda"); el granjero no tiene mano (CIE6-15). En la historia real: hoces de lascas de piedra engastadas en un mango de hueso o madera (natufienses del Levante, hacia 12 000 a. C.); palos de cavar con peso de piedra perforada; odres de piel cosida, y cubos de cuero para sacar agua de pozos antes que los de madera con duelas; cestos antes que vasijas para quien camina (ya en las reglas). Todo lo que sigue es propio.
+
+#### 1. Cómo se lee a 384 px
+
+- **La forma dice qué es; el tinte, de qué; el brillo, qué tan bueno; la mella, cuánto le queda.** En la hoja de 12 × 12 del enano, la herramienta ocupa 3 columnas (como hoy). Cada forma tiene **silueta propia** (pico en arco, azada en ángulo recto, hoz curva, lanza recta, arpón con púa, raspador en abanico corto, percutor redondo). El material es **el tinte de la cabeza** (el mango es siempre madera o hueso): obsidiana casi negra con un píxel de reflejo, cuarcita gris clara, piedra común gris parda, hueso crema, piedra pulida gris clara con punta blanca (la de hoy), madera endurecida negra en la punta (la de hoy). En gris se separan por **luminancia en escalones de al menos un cuarto** (obsidiana 15 %, piedra común 45 %, cuarcita 70 %, hueso 85 %) y, entre los claros, por forma (el hueso solo hace arpón, aguja y punzón).
+- **El grado en el sprite es solo para lo bueno:** fino, un píxel blanco en el filo; de maestro, borde claro de 1 px en la cabeza; obra (tramo 2), resplandor suave. Tosco, común y bueno se ven iguales en la mano: la palabra está en la tarjeta. Así una captura de la colonia dice "aquí hay maestros" sin ruido.
+- **La mella se ve antes del aviso:** usado, igual que nuevo; **gastado**, la cabeza 1 px más corta; **por romperse**, más corta y con un píxel oscuro de grieta. Remendada (tramo 1: atada de nuevo), una vuelta de cuerda color paja en el mango.
+- **Lo que se guarda se ve en su lugar, en cinco niveles** (vacío, poco, la mitad, casi, lleno contra la reserva): la **repisa** del rincón de tallado con picos y lanzas apoyados, las **vasijas** de la despensa (el objeto de la 6e, que ya crece de a una), los **canastos** junto al semillero. Ningún número en el mapa: el número está en la tarjeta.
+
+#### 2. De la mano de hoy a la mano de la 6g
+
+La mano deja de salir de lo que la persona **sabe** y pasa a salir de lo que **lleva** (su hueco de herramienta, regla 17). Lo que se sabe sigue importando: **hacerla** pide el saber; **usarla**, no (regla 6 de "Descubrimientos que se ven": quien no sabe endurecer puntas caza con la lanza endurecida que otro hizo).
+
+| Mano de hoy (`Hand`) | Sale hoy de | En la 6g | Material y grado |
+| --- | --- | --- | --- |
+| `a_mano` (1) | Sin `toolDur` | Igual: sin herramienta en su hueco | — |
+| `pico_lasca` (2), `pico_pulido` (3) | Tener herramienta; saber Piedra pulida | **Pico** (forma) con su material: lasca de obsidiana, cuarcita o piedra común; pulido (material "piedra pulida") | Tinte y brillo del hueco |
+| `lanza` (4), `lanza_endurecida` (5), `lanza_palo` (6) | Tener herramienta; saber Punta endurecida | **Lanza** con punta de lasca, de madera endurecida o de palo | Tinte de la punta |
+| `arpon` (7), `arpon_cuerda` (8) | Saber Arpón y Cuerda | **Arpón** de hueso; "con cuerda" es un atributo del hueco (cuerda atada: no se pierde con el pez grande) | Crema; grado |
+| `espeton` (9) | Cocinar junto al fuego | Igual (no es pieza: es un palo) | — |
+| `percutor` (10) | Tallar | **Percutor** (piedra redonda): es la herramienta del tallador y su grado entra en los puntos de mano (regla 5) | Tinte; grado |
+| `cesto` (11) | Saber Ojo para los hongos | **Cesto de mano** (pila de cestos, G5) | Fibra; grado |
+| `haz` (12), `palo_cavar` (13), `cargar` (14), `cargar_presa` (15), `soplar` (16) | Trabajo o pose | Igual (poses, no piezas) | — |
+| — (nuevas) | — | **Azada**, **hoz**, **raspador**, **vasija de agua** (en la cabeza), **pozal** (pose de tirar de la cuerda), **odre** (capa al cinto, no mano) | Ver fichas |
+
+**Propuesta (transporte):** la mano completa pasa a un valor propio por colono en la foto, `A_GEAR` (`AGENT_STRIDE` de 8 a 9: 2 bytes más por colono visible): forma 6 bits, material 4, grado a la vista 2 (nada, fino, de maestro, obra), tramo 2, remendada 1. Los 5 bits de mano de `A_FLAGS` quedan libres, y eso resuelve CIE6-16. Las hojas de enano se cachean por esa clave con un tope de 24 filas por hoja (si se pasa, el tinte cae al de su familia).
+
+#### 3. Las fichas
+
+**G1 · La herramienta de piedra con material y grado** (Lasca y filo, existe)
+- *Vista:* el pico, la lanza, el raspador y el percutor con el tinte de su piedra y, si es fino o mejor, su brillo (sección 1). En la ficha de la persona: "Lleva: pico de cuarcita, bueno, de Orla (usado)".
+- *Mecánica:* la piedra **la escoge el tallador sola** entre la que hay en el almacén por casilla cavada (`sim.mined` por `Mat`): obsidiana o cuarcita son material **escogido** (+2), basalto, pizarra, diorita y gneis **común** (0), arenisca, conglomerado, toba, caliza y granito **malo** (−3: se desgranan). **El lugar decide qué tan buenas salen** sin que el jugador elija nada (cimiento 9). Los puntos de mano del tramo 1 son los de la regla 5 **sin costumbre ni gusto** (llegan en el tramo 2): nivel, percutor, lugar (al aire −2, junto al fuego −1, en el rincón de tallado de la 6a 0, con repisa y piedra a mano +1), material, ánimo y suerte (±2, dicha).
+- *Reemplaza:* `tools` y `toolDur` (migración de la regla 17: cada `toolDur > 0` es un pico o lanza de piedra común, común, con ese desgaste; `tools` es la pila de comunes). Las manos de hoy que salían del saber pasan a salir de la pieza (sección 2).
+- *Pérdida:* si se olvida Lasca y filo, las herramientas siguen hasta romperse; la repisa se vacía de a una y su tarjeta dice "Nadie sabe tallar: quedan 4 (2 gastadas)"; al final se cava **a mano** (la pose de hoy). Se ve venir en la mella de cada mano.
+- *Historia:* la primera herramienta **fina** y la primera **de maestro** de la colonia son hechos de la crónica (sección 7); "la primera lasca de obsidiana" si el lugar la tiene.
+- *Momento:* "{n} talla la primera lasca fina de la colonia" (la primera fina, no la primera pieza: la primera ya la trajo la expedición).
+
+**G2 · Desgaste en cuatro tramos, atar de nuevo y restos** (S3 en el tramo 1)
+- *Vista:* la mella (sección 1); en la ficha, una barra de cuatro tramos; en "por romperse", el aviso amarillo y, en la repisa, un hueco con la silueta punteada de lo que se va a reponer.
+- *Mecánica:* el desgaste ya se descuenta al trabajar (`toolDur`); ahora con su tramo. En **por romperse**, la colonia sola pone el trabajo de **atar de nuevo** (reparar del tramo 1: rehacer el filo y la atadura junto al fuego, un cuarto del material, baja un poco el máximo, se ve la vuelta de cuerda) o, si ya se ató dos veces, de reponer. Lo roto deja **resto**: la piedra vuelve como lascas al rincón (nada), el hueso como astillas, la vasija como **tiesto** (G6).
+- *Reemplaza:* "A {n} se le rompió la herramienta de piedra" sin aviso: ahora el aviso llega antes ("El pico de Orla está por romperse: lo van a atar de nuevo").
+- *Pérdida:* sin el saber de su forma, nadie ata de nuevo: el aviso cambia a "nadie sabe repararlo" y la mella llega hasta romperse.
+- *Historia:* sin hechos (es lo de todos los días), salvo la rotura de una pieza de maestro.
+- *Momento:* ninguno.
+
+**G3 · La repisa: la reserva de herramientas que se ve** (S2 en el tramo 1)
+- *Vista:* el rincón de tallado de la 6a suma una **repisa** de piedra (objeto de casilla a su lado) con las herramientas de reserva apoyadas en cinco niveles; sin rincón, la repisa va junto a la hoguera más vieja, como los objetos de la 6e. Tarjeta: "Herramientas: 5 de 8 · Picos 2 · Lanzas 2 · Azadas 1" y "Faltan 3: las tallan en ratos libres".
+- *Mecánica:* la reserva es **una por trabajador de cada oficio que la usa** (minería, caza, pesca, huerto, tallado) **más una cada cinco**; reemplaza a `TOOLS_PER` = 2. Ajuste de tres niveles en la tarjeta (poco, lo justo, de sobra: lo de sobra es bien de caravana, 7c tramo 1).
+- *Reemplaza:* "tallar hasta tener una cada dos". Si se olvida, la repisa se vacía y queda (resto en el mapa).
+- *Historia y momento:* ninguno (rutina). En la crónica queda la **falta**: "El invierno sin picos", si la reserva estuvo vacía 10 días.
+
+**G4 · Las herramientas del granjero** (coordina con la 6f; Lasca y filo y Hongo en la piedra)
+- *Vista:* **azada** de lasca (hoja ancha en ángulo recto) para sembrar y escardar, **hoz de lascas** (curva, dientes de 1 px) para cosechar con el **cesto** al lado, **pose de cargar** (la de hoy) para rehacer la cama, y la **vasija de agua** en la cabeza o el **odre** al regar (G8). Es lo que pide CIE6-15; si CIE6-15 se hace antes de la 6g, se dibujan con estas mismas siluetas y sin tinte, y la 6g les suma material y grado.
+- *Mecánica:* la herramienta del granjero entra en la condición **cuidado** del bancal: sin azada o con la azada por romperse, el cuidado baja a "justo" (75 %) y la tarjeta lo dice con la regla de siempre ("Crece al 75 %: le falta azada"); con azada fina o mejor, escarda y siembra un 10 % más rápido (regla 4, "Lo que hace su uso"). La hoz con el cesto cosecha en una tanda menos. **ECON-01 se vuelve a medir** con la 6g (20 semillas), porque el granjero sin herramienta pasa a rendir menos.
+- *Reemplaza:* el granjero sin nada en la mano. Si se olvida Lasca y filo, la azada y la hoz se gastan y vuelven el palo de cavar (`palo_cavar`) y la mano.
+- *Historia:* gancho para la 6d: "la hoz que se quedó en el bancal" (la encuentra un niño años después).
+- *Momento:* ninguno propio (la 6f ya tiene el del primer bancal y la primera cosecha).
+
+**G5 · El cesto y el canasto** (Ojo para los hongos, existe; Mimbre que guarda, E4)
+- *Vista:* el **cesto de mano** de hoy (`cesto`) sale de la pila de cestos; con E4, el **cesto grande a la espalda** (capa de cuerpo) del recolector y del granjero que cosecha, y **canastos** junto al semillero de la 6f (que ya es "un cesto en la despensa": pasa a ser un canasto de la pila, con su grado).
+- *Mecánica:* el cesto de mano lleva lo de hoy; el cesto grande, **el doble por viaje** (menos viajes); el canasto guarda lo seco pero **se moja** (una crecida o una filtración lo arruina, con aviso). La semilla en canasto corre el riesgo de siempre; en **vasija tapada** (G6) baja el riesgo del semillero (regla de "Comida, huertos y agua").
+- *Reemplaza:* juntar a mano. El cesto de mano queda para los niños.
+- *Pérdida:* si se olvida la cestería, los cestos se deshacen con el uso (fibra suelta en la repisa) y se vuelve a cargar a mano.
+- *Historia:* mito "el primer cesto lo tejió una araña para una niña"; gancho "el cesto que se mojó con la semilla".
+- *Momento:* "{n} vuelve del campo con el primer canasto lleno".
+
+**G6 · La vasija hecha por alguien, y la fosa** (Barro cocido, existe; coordina con la 6e)
+- *Vista:* la **fosa de cocción** (objeto de casilla a 2–6 casillas de la hoguera más vieja, como los de la 6e): un hoyo con ceniza que humea gris mientras cuece una tanda; la **alfarera** con barro en las manos (mano nueva: bola de barro, tinte de su arcilla) y la pose de alisar sentada; las vasijas de la despensa (el objeto `OBJ_VASIJAS` de hoy) con el **grado del mejor** a la vista y, desde el tramo 2, el motivo de la cultura.
+- *Mecánica:* las vasijas **dejan de aparecer solas**: una portadora de Barro cocido con artesanía 2 o más las hace en tandas de 3 en la fosa cuando la reserva lo pide (lo crudo guardado ÷ 25, como hoy: **Propuesta:** se queda la capacidad de 25 raciones de la 6e, no las "unas 10" de "Comida, huertos y agua", para no mover ECON-01; registrar al programar). En fosa, una de cada tanda puede **rajarse** (tosca o tiesto, más si llueve); en el **horno** de la 6e, junto al fuego vivo, no se raja y suma +1 de lugar. Material: arcilla del mapa (`Mat.Arcilla`) común; barro de charca (`Mat.Barro`) malo, "barro con piedras"; arcilla con **chamota** (tiestos molidos) escogida. El −40 % de lo que se pudre sigue siendo de las vasijas que hay (6e), ahora con su grado ("guarda más tiempo la vasija buena": dura más antes de romperse).
+- *Reemplaza:* el alfarero invisible de la 6e (una vasija por día sin trabajo). La rotura de la 6e (1 en 240 por vasija y día) sigue y deja un **tiesto** (resto) en un montón junto a la despensa.
+- *Pérdida:* si se olvida, las vasijas sirven hasta romperse (texto de hoy, `OBJETO.vasijas.olvidado`); la fosa queda fría y su tarjeta lo dice; los tiestos se juntan.
+- *Historia:* la primera vasija tiene nombre en la lengua (gramática "obra") y entra al Libro de inventos como "primer objeto"; mito propuesto en el catálogo (la decoración dice quién vivió ahí: tramo 2).
+- *Momento:* el de hoy ("{n} saca del fuego la primera vasija cocida"), ahora disparado por la primera tanda de la fosa.
+
+**G7 · El odre y el pozal** (Piel que no se pudre, E2, Piedra Viva; coordina con la sed y el pozo de la 6b)
+- *Vista:* el **odre** colgado al cinto (capa de cuerpo, 2 px pardos) de quien va a trabajar lejos del agua; el **pozal de cuero** colgando de la cuerda sobre el brocal del pozo (objeto del pozo, 2 variantes: arriba, abajo) y la **pose de tirar de la cuerda** de quien saca agua. Así el "balde" del texto de primera vez del pozo se vuelve verdad.
+- *Mecánica:* **odre:** quien trabaja a más de un día de marcha del agua alcanzable (cazadores, mineros hondos, la expedición de la 7b) lleva uno y la sed ligera le aparece **un día más tarde**; solo mejora lo de hoy, nunca empeora. Reserva: uno por cada trabajador lejos del agua más uno cada cinco. **Pozal:** es lo que saca el agua del pozo; se gasta con el uso como una herramienta y se repone solo de la pila de cuero.
+- *Reemplaza:* `hide` del almacén pasa a ser la pila de cuero crudo (regla de E2).
+- *Pérdida:* si se olvida E2 y el pozal se rompe, el pozo **sigue regando** los huertos pegados (rezuma) pero **ya no da de beber**: aviso en "por romperse" ("El pozal del pozo está por romperse y nadie sabe hacer otro") y, si alguien tiene sed, la carta de la sed de siempre con "Abrir camino al agua" (cimiento 16).
+- *Historia:* chispa "{n} ahumó una piel para que no oliera y no se pudrió"; el primer pozal no tiene nombre (es lo de todos los días).
+- *Momento:* "{n} sale con agua en un odre" (el primero lleno). El del pozo sigue siendo el de la 6b.
+
+**G8 · La vasija de agua** (Barro cocido; coordina con el riego a mano de la 6f)
+- *Vista:* quien riega a mano lleva el agua **en la cabeza en una vasija** (pose nueva: brazo arriba, la vasija sobre el pelo) si la colonia tiene vasijas; si no, en **odre** (al hombro). El cántaro torneado llega con el torno (Bronce) y el cubo de duelas con el tonel (Hierro): en el tramo 1 no hay ni uno ni otro.
+- *Mecánica:* el riego a mano de hoy (`REGAR_POR_CASILLA` por casilla de distancia) pasa a ser **el del odre**, así nada empeora; con vasija de agua, la mitad de ticks por casilla (lleva más agua por viaje). Una vasija de agua se rompe como las de la despensa (sale de la misma pila).
+- *Reemplaza:* el riego con "la vasija llena" que hoy dice el código sin que haya vasijas.
+- *Pérdida:* si se olvida el barro, se vuelve al odre cuando se rompa la última.
+- *Historia y momento:* ninguno propio (la primera vasija ya tiene el suyo).
+
+**G9 · La nasa que se gasta** (Cuerda trenzada, existe; coordina con la 6b)
+- *Vista:* la nasa de hoy en el agua; con desgaste, la trampa con **mimbre roto** (1 px de hueco) en "gastado" y con el aviso en "por romperse"; rota, un montoncito de fibra en la orilla (resto).
+- *Mecánica:* **Propuesta:** la nasa sigue abierta por Cuerda trenzada (como en el código; en el diseño la abría Mimbre que guarda): es una **nasa de fibra** que dura unas 30 vaciadas. Con E4 sale la **nasa de mimbre**: guarda 5 en vez de 3 y dura el doble. Quien la vacía la remienda en "gastado" si sabe trenzar.
+- *Reemplaza:* la nasa eterna de hoy.
+- *Pérdida:* si se olvida el trenzado, las nasas se gastan y nadie las remienda; la tarjeta de la nasa lo dice y la última rota queda en la orilla.
+- *Historia y momento:* los de hoy.
+
+**G10 · La cuerda como cosa** (Cuerda trenzada, existe)
+- *Vista:* rollos de cuerda en la repisa (cinco niveles); la vuelta de cuerda en los mangos atados de nuevo (G2); la cuerda del arpón (la de hoy) y la del pozal (G7).
+- *Mecánica:* la cuerda es un **intermedio** (sin grado): se trenza en ratos libres de fibra (tallos secos del huerto, como el combustible de hoy) y se gasta al atar de nuevo, al remendar nasas y al colgar el pozal. Sin cuerda, atar de nuevo usa tiras de cuero (más lento).
+- *Reemplaza:* "Cuerda trenzada" como saber que solo abre otros: su `seVe.pendiente` deja de decir "solo abre otros saberes".
+- *Pérdida:* los rollos se gastan y no se reponen.
+- *Historia y momento:* ninguno.
+
+**G11 · El mango con resina** (E3)
+- *Vista:* el mango con **un píxel oscuro de nudo** de resina en toda herramienta atada con ella; un **pote de resina** humeando junto al rincón de tallado (objeto de casilla).
+- *Mecánica:* sin resina, en una casilla húmeda (junto al agua o con filtración, lo que ya sabe la 6b) la herramienta gasta **el doble** y el aviso dice por qué ("En la galería húmeda los mangos se aflojan"); con resina, no.
+- *Reemplaza:* el mango atado solo con tendón, que queda para lo seco. Si se olvida, las herramientas nuevas salen sin resina.
+- *Historia:* gancho "la lanza que se soltó del mango en plena caza".
+- *Momento:* ninguno (mejora de algo que se ve).
+
+**G12 · La piedra pulida como material** (Piedra pulida, existe)
+- *Vista:* el pico pulido de hoy (cabeza clara, punta blanca), ahora porque **es** de piedra pulida, no porque su dueño sepa pulir.
+- *Mecánica:* el ×1,5 de duración de hoy (`herramienta_dura`) pasa a ser del material: una herramienta pulida dura ×1,5 y no se mella en la roca dura. Pulir es un paso más (el doble de trabajo): la colonia pule para la reserva de picos y azadas, no para lanzas.
+- *Reemplaza:* el multiplicador de saber, que deja de existir (deuda escondida de hoy: `seVe` dice que se ve, pero el ×1,5 no se ve en ninguna pieza).
+- *Pérdida:* las pulidas siguen hasta romperse; después, lasca.
+- *Momento:* el de hoy ("{n} cava con el primer pico pulido"), ahora con la primera pieza pulida.
+
+**G13 · Lo raro no se gasta solo** (regla 14, tramo 1)
+- *Vista:* en la tarjeta de la repisa: "Obsidiana: 6 (rara aquí: se guarda)"; el ámbar y el cuarzo, siempre raros, con un candado chico en la fila del almacén.
+- *Mecánica:* una piedra es rara **en este lugar** si la colonia cavó menos de 20 en total; la tallista no la usa sola. En el tramo 1 no hay encargo (llega en el tramo 2), así que lo raro se guarda: es lo que la 7c puede ofrecer y lo que el tramo 2 dejará encargar.
+- *Pérdida, historia y momento:* ninguno.
+
+**Propuesta: "Ojo en el hueso" (E1) pasa al tramo 2.** Abre la ropa cosida, pero el frío que la vuelve necesaria y la ropa raída están en el tramo 2: en el tramo 1 el abrigo sería una capa que no cambia nada (un "número invisible" al revés: algo que se ve sin mecánica). El tramo 1 queda con E2, E3 y E4 y los cuatro saberes que ya existen.
+
+#### 4. Tarjetas y "¿Por qué?"
+
+- **Tarjeta de una pieza** (tocarla en la mano o en la ficha), tres líneas:
+  1. "Pico de cuarcita · bueno · usado" (forma, material, grado con su marca, tramo).
+  2. La línea del porqué (S1): "Bueno: las manos de Orla (nivel 7) y cuarcita escogida. Le restó: tallado al aire." Si la suerte movió el grado: "Salió buena de casualidad." / "Se le saltó una lasca: quedó común."
+  3. "Hecho por Orla, año 3" o, si es de la migración, "De las que trajo la expedición".
+- **Tarjeta de la repisa** y de las vasijas: la cuenta contra la reserva ("Vasijas: 9 de 12 · la despensa pide 12"), el mejor grado y lo que falta para hacer mejor ("Le falta: rincón de tallado" / "Le falta: arcilla buena" / "Le falta: horno"), como la condición que falta del huerto. El ajuste de tres niveles en un chip.
+- **Nunca miente:** la prueba de contenido vuelve a sumar los puntos de cada pieza y comprueba que las dos causas nombradas son las dos que más sumaron y la restada la que más restó (como el "¿Por qué?" de las rarezas y de los huertos).
+
+#### 5. Avisos
+
+| Aviso | Cuándo | Texto (≤ 120) |
+| --- | --- | --- |
+| Por romperse | Una herramienta, el pozal o una nasa entran en su último tramo | "El pico de Orla está por romperse: lo atan de nuevo esta tarde." / "…y nadie sabe repararlo." |
+| Falta en la reserva | Una reserva lleva 3 días bajo la mitad | "Faltan 3 herramientas: hay 2 mineros cavando a mano." (lleva a la repisa) |
+| Lo raro se guarda | La primera vez que llega una piedra rara | "Encontraron obsidiana: es rara aquí y se guarda." |
+| Se mojó | Crecida o filtración sobre canastos | "El agua llegó a la despensa: se mojaron 2 canastos de semilla." |
+
+Ninguno pausa en "Solo lo importante" salvo el pozal por romperse sin quien lo rehaga si el pozo es la única agua (peligro de sed, cimiento 16).
+
+#### 6. Momentos de primera vez (como mucho uno por día, cola de la 6e)
+
+| id (`PRIMERA_VEZ`) | Tira | Cuándo |
+| --- | --- | --- |
+| `pieza_fina` (nuevo, `momentoOtro`) | "{n} talla la primera lasca fina de la colonia" | La primera pieza fina de cualquier forma |
+| `pieza_maestro` (nuevo) | "{n} hace la primera pieza de maestro de la colonia" | La primera de maestro |
+| `barro` (existe) | "{n} saca del fuego la primera vasija cocida" | La primera tanda de la fosa |
+| `piel_raspada` (E2) | "{n} sale con agua en un odre" | El primer odre lleno que sale |
+| `cesteria` (E4) | "{n} vuelve del campo con el primer canasto lleno" | La primera cosecha o recolección con canasto |
+| `piedra_pulida` (existe) | El de hoy | La primera pieza pulida en uso |
+
+#### 7. Crónica y Libro de inventos
+
+- Hasta que el tramo 2 traiga `HechoTipo.Pieza`, los hechos van como `HechoTipo.Otro` con `s = "pieza:<grado>:<forma>"` (como hicieron las rarezas): la primera fina, la primera de maestro, la primera de cada forma nueva (con su **nombre en la lengua** en `s2`, gramática "obra"), la rotura de una de maestro y la falta larga de una reserva ("El invierno sin picos"). La rutina (hacer, atar, reponer) no se escribe.
+- El **Libro de inventos** suma en la página de cada saber de elaboración: "Primer objeto: {nombre} («traducción»), de {n}, año {a}", cuántas hay hoy y la mejor ("Hay 11 vasijas; la mejor, fina, de Bruni").
+
+#### 8. Encargo de dibujos del tramo 1, por prioridad
+
+**P1** sin esto no se cierra el tramo 1; **P2** se cierra con su deuda registrada.
+
+| Prioridad | Qué | Cantidad | Nota |
+| --- | --- | --- | --- |
+| P1 | Tintes de cabeza: obsidiana, cuarcita, piedra común, hueso, pulida, madera endurecida | 6 | Sobre las siluetas de hoy; prueba de gris por luminancia |
+| P1 | Brillo de fino y borde de maestro | 2 | Un píxel y un borde, sobre cualquier forma |
+| P1 | Mella de gastado y de por romperse; vuelta de cuerda | 3 | Una regla por familia de forma |
+| P1 | Azada, hoz de lascas, raspador | 3 manos × 5 cuadros | La azada sirve para sembrar y escardar (CIE6-15) |
+| P1 | Repisa del rincón (5 niveles) y canastos junto al semillero (5 niveles) | 10 | Objetos de casilla de la 6e |
+| P1 | Fosa de cocción (fría, cociendo con humo gris) y montón de tiestos | 3 | Objeto a 2–6 casillas de la hoguera |
+| P1 | Bola de barro (mano) y pose de alisar sentada | 1 + 1 | La alfarera |
+| P1 | Pozal de cuero en el brocal (arriba y abajo) y pose de tirar de la cuerda | 2 + 1 | Hace verdad "el primer balde" |
+| P2 | Vasija de agua en la cabeza (pose) y odre al cinto y al hombro | 1 + 2 | El riego a mano y la sed |
+| P2 | Cesto grande a la espalda (capa) | 1 | E4 |
+| P2 | Nasa gastada, de mimbre, y fibra rota en la orilla | 3 | G9 |
+| P2 | Rollo de cuerda (repisa) y pote de resina humeando | 2 | G10, G11 |
+| P2 | Cinco marcas de grado de 9 × 9 para las tarjetas | 5 | S1 |
+
+#### 9. Qué cuesta la vista
+
+- **Foto:** 2 bytes más por colono visible (`A_GEAR`); los objetos nuevos (repisa, fosa, tiestos, pote, canastos) son objetos de casilla de la 6e, de a uno, dibujados solo en su nivel.
+- **Hojas:** una fila por clave de mano usada, con tope de 24 por hoja; 500 enanos visibles siguen en 1,6 a 1,9 ms por cuadro (lo medido en la 6e) si las claves a la vista son pocas: medirlo con `medirDibujo(500, 300, true)` con mezcla de materiales y grados.
+- **Núcleo:** nada por tick para la vista; la línea del porqué se arma al abrir la tarjeta.
+
+#### 10. Lo que todavía no se ve de la 6g (lista para el cierre)
+
+Al cierre del tramo 1, el agente de vista marca cada fila con una captura a 384 px y Pixel 7 (color y gris) de una partida sin órdenes, días 1, 10 y 30, más `?demo=` de la 6g.
+
+| # | Qué | Tramo | Cómo se comprueba | Estado |
+| --- | --- | --- | --- | --- |
+| V6G-01 | Pico y lanza con el tinte de su piedra; obsidiana y cuarcita distintas en gris | 1 | Captura de dos mineros con picos de material distinto | Pendiente |
+| V6G-02 | Brillo de fino y borde de maestro en la mano | 1 | Captura | Pendiente |
+| V6G-03 | Mella de gastado y por romperse, antes del aviso | 1 | Partida armada con un pico al 20 % | Pendiente |
+| V6G-04 | Tarjeta de la pieza con sus dos causas y la que restó, sin mentir | 1 | Captura; la prueba vuelve a sumar los puntos | Pendiente |
+| V6G-05 | Repisa en cinco niveles con su reserva y "Le falta…" | 1 | Captura de la repisa y su tarjeta | Pendiente |
+| V6G-06 | El granjero con azada, hoz y cesto; "le falta azada" en el bancal | 1 | Captura de un bancal en trabajo (cierra CIE6-15) | Pendiente |
+| V6G-07 | Fosa que humea, alfarera con barro, vasijas con su grado, tiestos | 1 | Captura junto a la hoguera | Pendiente |
+| V6G-08 | Pozal en el pozo y pose de tirar; odre al cinto de quien va lejos | 1 | `?demo=agua` caso "obras" con un día | Pendiente |
+| V6G-09 | Vasija de agua en la cabeza al regar | 1 (P2) | Captura de un riego a mano | Pendiente |
+| V6G-10 | Nasa gastada y rota con su resto | 1 (P2) | Partida con una nasa vieja | Pendiente |
+| V6G-11 | Lo que se olvida se ve: repisa que se vacía, "nadie sabe repararlo", mano mellada | 1 | Partida armada que pierde Lasca y filo | Pendiente |
+| V6G-12 | Momentos de primera fina, primera de maestro, primer odre y primer canasto, nunca dos el mismo día | 1 | Partida hasta el día 60; prueba de la cola | Pendiente |
+| V6G-13 | Hechos de la crónica (primera fina, primera de cada forma con nombre, el invierno sin picos) y el primer objeto en el Libro de inventos | 1 | Lector tras 60 días | Pendiente |
+| V6G-14 | La deuda de vista no sube: `seVe` de Lasca y filo, Barro cocido, Piedra pulida, Cuerda trenzada, E2, E3 y E4 con lo que se ve de verdad | 1 | `seve.test.ts` | Pendiente |
+| V6G-15 | Ropa, muebles, marca, aprendices, piezas con nombre y estilo | 2 | — | Deuda del tramo 2 |
 
 ## Orden de implementación por fases
 

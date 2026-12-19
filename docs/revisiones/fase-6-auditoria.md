@@ -1,4 +1,141 @@
-# Auditoría de la fase 6: eliminar, mejorar o reemplazar
+# Auditoría de cierre de la fase 6: eliminar, mejorar o reemplazar
+
+- **Fecha:** 2026-12-19
+- **Commit auditado:** `34daf13` (main), "Crónica sin repetir plantillas en un capítulo y selva adaptada con piedra para huertos". Los números de línea (archivo:línea) son de ese commit.
+- **Alcance:** toda la fase 6 al cerrarla:
+  - 6: idioma y crónica (su primera auditoría, del 2026-12-18, queda abajo en el anexo).
+  - 6a: obras solas. 6a-2: cuartos y deseos. 6b-2: agua viva (filtraciones, nasa, pozo, acequia, crecida).
+  - 6c: mapas grandes y picos. 6d-1: sucesos raros. 6e: lo que se ve. 6f-1: huertos vivos.
+  - "Menos pausas" y 7c-0 (tratos).
+  - Sobre todo, **las costuras de hoy**, donde ocho líneas de trabajo se unieron en los mismos archivos.
+- **Método:**
+  - `npm run build` en verde. `npm test`: 72 archivos y 721 pruebas en verde (207 s). `npm run test:lento` no se corrió (regla de pruebas).
+  - `npx tsc --noEmit --noUnusedLocals --noUnusedParameters`, búsqueda de exportaciones sin uso y de mensajes de `protocol.ts` sin uso, y búsqueda de `Math.random`, `Date.now` y flujos de azar en `src/core`.
+  - Lectura de las costuras: `farms.ts` y `huertos.ts`, `agua.ts` y `agua-obras.ts`, `hand.ts` y los bits de la mano en `protocol.ts`, las demos, `THOUGHTS`, `stateHash` y `settleHooks`.
+  - Scripts de medida fuera del repositorio, en `/tmp/claude-0/s/548215010341/scratchpad/aud6z/`. Se corren con `npx vite-node <script>` desde la raíz:
+    - `agua-mirar.ts` y `agua-mirar2.ts`: ¿mirar el agua entre ticks cambia la partida?
+    - `mirar-todo.ts <sin|agua> <semilla> <días>`: dos partidas iguales con la estrategia; a una se le leen en cada tick todas las vistas del núcleo que lee el worker.
+    - `escala.ts <días> <lugar>`: 500 N0 + 10 000 N1 en 128×128×10, con todos los módulos y 1 200 casillas de bancal, y el costo por sistema.
+    - `load6a.ts`: carga `v5-fase6a.bin`, una partida armada en un worktree de `2cb0a48` (cierre de la 6a; semilla 21, 300 días).
+  - Bundle: `vite build` de `d265e9e` (cierre de la fase 6) y de `34daf13`, con y sin la importación de `huertos-demo` (worktrees temporales, ya borrados).
+  - Bench oficial (`src/bench/grande-node.ts 128`) en `34daf13` y en `91f822f` (6c-2), en la misma máquina.
+  - Perfil de CPU (`node --cpu-prof`) de `escala.ts`.
+- **Cambios en el código:** ninguno. El encargo pedía solo el informe y el backlog, sin commit. Por eso los P0 y los "eliminar" de esfuerzo S quedan como tareas, no arreglados.
+- **Efecto lateral:** mi `npm test` se anotó solo en `docs/registro-pruebas/` (`corridas/2026-12-19_004310_rapidas.md`, `README.md` y `datos/`), aunque lo corrí con `REGISTRO=0`. No lo commiteé.
+
+## Resumen
+
+| Prioridad | Cantidad |
+|---|---|
+| P0 | 3 |
+| P1 | 3 |
+| P2 | 8 |
+| P3 | 2 |
+
+**P0 (bloquean el cierre; los tres son cimientos rotos sin justificación registrada):**
+1. **El limo da comida sin trabajo** (CIE6-01, cimiento 20).
+   - `AguaObras.limoDay` (`agua-obras.ts:984-997`) suma a `sim.stock.food` la mitad de lo que daba un huerto antes de la 6f, por cada casilla de huerto con limo: 1200 / 150 / 2 = **4 de comida por día y casilla**, hasta el fin del año siguiente.
+   - Paga **aunque el bancal esté vacío, sin sembrar o sin nadie que coseche**.
+   - La 6f cambió la comida a cosechas de bancal y no tocó esto, aunque el contrato de la 6b-2 lo pedía: "si la 6f pasa a rendimiento por casilla, debe leer `limo(i)` y quitar ese suplemento" (`decisiones.md:1752`).
+2. **Mirar el agua cambia la partida** (CIE6-02, cimiento 6 y regla de `settleHooks`).
+   - `Agua.ensure()` (`agua.ts:296`) rehace el índice de cuencas y hereda niveles y `refarm` cuando alguien lo lee después de que cambió el agua. Lo leen `farmBasin`, `info`, `levelStates` y `fuenteAgua`, y el worker los llama al armar la foto y las tarjetas. No está en `sim.settleHooks`.
+   - Con agua que cambia a mitad de día y una sola de dos partidas iguales mirada, la huella se aparta desde el primer tick y **no vuelve**: `SystemsState.farmSlice` queda corrido.
+   - En una partida real (semilla 3, estrategia), la huella de la partida mirada difiere desde el día 15; al día 150 vuelve a coincidir.
+   - La decisión de los arreglos de la batería lenta (`decisiones.md:1905`) dice que "ningún otro bloque tiene lecturas con efectos", pero no revisó `agua`.
+3. **Las causas de la comida mienten tras la 6f** (CIE6-03, cimiento 16).
+   - La carta "Huertos secos" (`lugar.ts:96-108`) dice que un huerto seco "da la cuarta parte". Lo mismo dicen la fila 🌱 del almacén del lugar (`world-ui.ts:427-429`) y los consejos de `seasons.ts:165` y `:219`.
+   - Pero con la 6f un bancal seco regado a mano o con barba crece al 75 % (`huertos.ts:456-458`).
+   - La causa de una muerte de hambre (`needs.ts:63-84`, `hungerWhy`) cuenta casillas ("N huertos no alcanzaban") y nunca dice lo que de verdad falló en un huerto vivo: no hubo manos, no había semilla, la peste brotó o falta agua o cama.
+
+**P1:**
+1. **`huertos-demo.ts` mete el núcleo de la simulación en el bundle de la pantalla** (CIE6-04). Importa `core/sim` y `systems/huertos`. `main-*.js` pasa de 263 KB a **375 KB** (de 95 a 125 KB en gzip); al cerrar la fase 6 pesaba 202 KB.
+2. **Dos recuentos de huertos con dos ideas de "seco"** (CIE6-05). `farms.ts` y `huertos.ts` recorren las mismas páginas, y de ahí sale CIE6-03.
+3. **La lente 🌱 no ve el agua de la acequia ni la del pozo** (CIE6-06). `farm-water.ts` solo mira casillas de agua, mientras que `farmBasin` en el núcleo sí cuenta esa agua.
+
+**Lo que está bien en las costuras:**
+- Todos los módulos nuevos guardan su bloque y entran en `stateHash`: `huertos`, `agua-obras`, `obras`, `vista`, `rarezas`, `comercio`, `idioma` y `cronica`.
+- Las partidas v5 de la fase 5 y de la 6a cargan y siguen iguales al guardar.
+- `THOUGHTS` está bien ordenada en main.
+- Los flujos de azar son propios y sin `Math.random`.
+- No hay mensajes del protocolo sin uso.
+- El costo por tick no subió desde la 6c-2: 0,50 ms en `91f822f` y 0,47–0,49 ms en `34daf13`, en la misma máquina.
+
+## Cimientos
+
+| # | Cimiento | ✅/❌ | Evidencia |
+|---|---|---|---|
+| 1 | Investigar y decidir sin supervisión | ✅ | Cada decisión de la fase cita a Dwarf Fortress o RimWorld y dice qué se decidió y por qué: 6a-2, menos pausas, 6b-2, 6d-1, 6c-2, 6f-1 y 7c-0 (`decisiones.md:1677-1913`). |
+| 2 | Exhaustivos y en paralelo | ✅ | Ocho líneas de trabajo en paralelo, unidas en main con un registro de pruebas tras cada unión. |
+| 3 | Contenido propio | ✅ | Cultivos (bollo, barba, oreja, luz fría), pestes (moho, mosquilla), rarezas, tratos y obras con nombres y textos propios (`src/content/`). Ningún nombre de los referentes. |
+| 4 | Cierre con el procedimiento | ✅ | Este informe, `fase-6-jugabilidad.md` y `fase-6-vista.md` corren en paralelo. La batería lenta corrió en Actions (`decisiones.md:1913`). |
+| 5 | Celular primero | ✅ | No lo medí en pantalla (lo revisa `fase-6-jugabilidad.md`). Cuidado: el bundle de la pantalla creció 85 % desde la fase 6 (202 → 375 KB), y 112 KB son simulación que no hace falta (CIE6-04). |
+| 6 | Determinista; guardar a mitad = no guardar | ❌ | Las pruebas de guardar y seguir pasan (721/721), y la partida de la 6a carga con la misma huella y sigue igual 60 días. Leer el agua desde la pantalla adelanta el rearmado del índice y cambia la huella (CIE6-02). `mirar-todo.ts` sin agua: iguales en la semilla 21. Con agua: iguales en las semillas 7, 21 y 2026; la semilla 3 difiere del día 15 en adelante. Sin justificación registrada. |
+| 7 | Escala 500 N0 + 10 000 N1 | ✅ | Bench oficial a 128: media 0,47–0,49 ms y máximo 3,8–3,9 ms; 0,50 ms en `91f822f` en la misma máquina (sin regresión desde la 6c-2). Esta máquina es ~1,8 veces más lenta que la de la 6c-2 (0,28 ms allí). Con 1 200 casillas de bancal, la media sube a 0,51 ms porque `asignacion` pasa de 42 a 96 µs por tick, y el bench no lo mide (CIE6-08). `eventos-encargos` es el sistema más caro, con 132–140 µs por tick (CIE6-07). |
+| 9 | El lugar importa | ✅ | Un lugar seco trae barba (`huertos.ts:309`), y la sequía, la crecida y la filtración dependen del lugar. Los textos que lo explican están mal: van en el 16. |
+| 10 | Agua viva | ✅ | Cuencas con nivel, filtración con "Detrás hay agua", crecida con aviso de 3 días y nada que se anegue sin aviso (6b-2). Lo que falla del agua va en el 6 (CIE6-02) y en el 20 (CIE6-01). |
+| 11 | Varias ciudades y mapas grandes | ✅ | Caminos y regiones por páginas (6c-1 y 6c-2). Los huertos, las marcas y el agua saltan las páginas vacías (`farmPages`, `markHint`). |
+| 12 | Sucesos raros | ✅ | Rarezas con detonante × lugar × persona × desenlace, señal antes del daño, flujo propio `rarezas` (`rarezas/index.ts:812`) y su bloque. |
+| 13 | Construcción con autonomía | ✅ | 6a y 6a-2: fantasma, porqué, Quitar, Mover, No aquí y Así no; cuarto deducido; ajuste de tres niveles; vuelta en 24 tajadas. AUD6A-01 está resuelto en `decisiones.md:1551`. |
+| 14 | El saber vive en las personas | ✅ | La mano sale del saber de cada persona (`hand.ts`). Los remedios de las pestes como saber quedan para el tramo 2 de la 6f, como está registrado (`decisiones.md:1509`). |
+| 15 | La historia se puede leer | ✅ | Huertos, agua, obras, rarezas y tratos anotan en la crónica (`cronica?.record`: 9, 5, 6, 3 y 3 llamadas). La crónica ya no repite plantillas en un capítulo (`34daf13`). |
+| 16 | Causas claras y avisos antes | ❌ | La carta "Huertos secos", la fila 🌱 del almacén del lugar, los consejos de estación y la causa de una muerte de hambre describen la comida de antes de la 6f (CIE6-03). Las pestes sí tienen señal antes del daño. |
+| 17 | Poco toque | ✅ | Sembrar, cosechar, escardar, regar y rehacer la cama son trabajos del tablero que nadie ordena. "Menos pausas" pausa solo lo importante. |
+| 18 | No frustrar | ✅ | ECON-01 se cumple en las semillas medidas (`decisiones.md:1899`). Un lugar seco trae barba. |
+| 19 | Lo que se descubre se ve | ✅ | Bancales, etapas, maleza y pestes en el mapa, objetos del saber, brasa, Novedades y obras del agua. Falta la mano del granjero y de quien cava pozo o acequia (`hand.ts` no tiene `JOB_SEMBRAR` ni `JOB_POZO`). La revisa `fase-6-vista.md` (CIE6-15). |
+| 20 | Huertos vivos | ❌ | El bancal vive y crece al ritmo de lo que más le falta, el granjero trabaja, la semilla se guarda y las pestes tienen señal. Pero el limo da comida sola por casilla de huerto, sembrada o no (CIE6-01): la comida vuelve a salir sola. |
+| 22 | Comerciar es tratar con gente que recuerda | ✅ | En lo que abarca el tramo 0: dos partes con nombre, voz, reserva, Nunca, favores, hartazgo y precio por cláusulas en "¿Por qué este precio?". Las caravanas que viajan son de tramos siguientes (`decisiones.md:1596`). |
+
+No toca: 8 (eras) y 21 (hecho a mano, fase 6g).
+
+## Respuestas a lo que pidió el encargo
+
+| Costura | Respuesta | Evidencia |
+|---|---|---|
+| `farms.ts` y `huertos.ts`: ¿duplicados o código muerto? | **Duplicado, no muerto.** `farms.ts` ya no da comida, pero sigue recontando por tajadas `farms`, `farmsDry` y `farmsSurface` con su propia regla de "seco" (`farmBasin`). `huertos.ts` rearma los bancales sobre las mismas páginas con otra regla (riego a mano, barba, `huerto_riego`). Leen la primera `needs.ts`, `lugar.ts`, `seasons.ts`, `stoneage.ts` y la foto del worker; leen la segunda la tarjeta y la comida. Además, `FARM_PERIOD` y `FARM_YIELD` solo sobreviven por el limo. | CIE6-01, CIE6-03, CIE6-05 |
+| Los bits de la mano | Funcionan y tienen prueba, pero el campo está partido: 4 bits en `FLAG_HAND_SHIFT` y un quinto en `FLAG_HAND_HI` (bit 12), con `FLAG_BED` (bit 8) en medio. Todos usan `handFlags` y `handOfFlags`; nadie lee los bits sueltos fuera de la prueba. | CIE6-16 |
+| Demos en los bundles principales | **Sí.** `obras-demo.ts` (234 líneas), `agua-demo.ts` y `huertos-demo.ts` van en el worker del juego, y los mensajes `demo_*` se atienden también fuera de la demo. `huertos-demo.ts` además va en `main` y arrastra el núcleo (+112 KB). AUD5-10 había sacado las demos del bundle y la fase 6 volvió a meterlas. | CIE6-04, CIE6-09 |
+| Crecimiento de `protocol.ts`, `worker.ts` y `main.ts` | Desde el cierre de la fase 6 (`d265e9e`): `protocol.ts` 579 → 789 líneas, `worker.ts` 1299 → 1724, `main.ts` 3079 → 3683 y `render.ts` 906 → 1534. Desde la fase 5, `main.ts` creció 1118 líneas. Todos los mensajes de `protocol.ts` se usan en los dos lados. `main.ts` mezcla 60 líneas de ganchos de demo (`main.ts:2704-2763`) con el juego. | CIE6-10 |
+| Bloques de guardado | **Bien.** Cada módulo nuevo registra su bloque en `saveHooks` (`huertos.ts:1492`, `agua.ts:1545` y `:1590`, `obras.ts:3675`, `vista.ts:747`, `comercio/index.ts:922`, `rarezas/index.ts:818`), y `stateHash` los recorre todos sin lista fija (`hash.ts:38`). La partida v5 de la fase 5 (prueba en `idioma.test.ts:282`) y una de la 6a (`v5-fase6a.bin`, armada en `2cb0a48`, con los bloques `agua,cronica,eras,eventos,idioma,mundo,obras,personas,piedra,saber,sistemas,tradicion,vista,vivo`) cargan. En la de la 6a: misma huella al guardar y a los 60 días, 2 huertos convertidos en bancales con 12 semillas de bollo. No hay ninguna partida de la fase 6 entre las de prueba. | CIE6-11 |
+| La regla de `settleHooks` | **Rota en el agua.** Solo los huertos están en `settleHooks` (`huertos.ts:1494`). El índice de `agua` tiene efectos al leerse y no está. Las vistas de obras, vista, comercio, rarezas, eras y huertos no cambian la huella aunque se lean en cada tick (`mirar-todo.ts sin`, 150 días). | CIE6-02 |
+| `THOUGHTS` agregados por índice | **Bien en main.** 6e-3 (`despedida_rito`) entró antes que 6a-2 (`c729cd8`, luego `eadfb15`), y las cuatro de la 6a-2 quedaron al final. Ninguna rama con otro orden llegó a main. Pero ninguna prueba fija el orden: una unión que inserte en medio corre los pensamientos guardados sin que nada falle. Lo mismo vale para `JOB_*` (26–30 de huertos, 40–43 de agua, sin choques), `Hand`, `HechoTipo` y los ids del saber. | CIE6-12 |
+| Flujos deterministas | **Bien.** No hay `Math.random` ni horas en `src/core` (solo `path/index.ts:990` mide tiempos para sus estadísticas). Flujos propios: `huertos`, `rarezas`, `arpon` y `vista`. Obras, agua-obras y comercio no usan azar: deciden con huellas enteras. | — |
+| Costo por tick (500 N0 + 10 000 N1) | **Dentro de la meta, sin regresión desde la 6c-2.** Bench oficial a 128: media 0,47–0,49 ms, p99 2,2 ms, máximo 3,8 ms y 0 ticks de más de 8 ms; `91f822f` da 0,50 ms en la misma máquina. Con 1 200 casillas de bancal (`escala.ts`): media 0,51 ms (0,42 sin bancales) y peor tick 5 ms. El perfil dice que el 81 % de `eventos-encargos` es `People.familyOutlook`, que corre cada 10 ticks y cuesta ~1 ms con 10 500 personas. | CIE6-07, CIE6-08 |
+| Tamaño del bundle | Del cierre de la fase 6 a hoy: `main` de 202,6 a 374,7 KB (de 73,7 a 125,1 KB en gzip); el worker del juego de 585 a 874 KB (de 207 a 303 KB en gzip). El worker creció por cinco módulos nuevos y las demos. El `main` creció sobre todo por `huertos-demo`: sin esa importación pesa 262,6 KB (94,8 KB en gzip). | CIE6-04 |
+
+## Hallazgos
+
+| # | Qué | Decisión | Motivo (con evidencia) | Prioridad | Esfuerzo | Propuesta concreta |
+|---|---|---|---|---|---|---|
+| CIE6-01 | El limo da comida sola por casilla de huerto | Reemplazar | `agua-obras.ts:984-997`: `limoDay` suma `n × (FARM_YIELD × 1200 / FARM_PERIOD / every) / 2` (4 de comida por día y casilla con limo) a `stock.food` sin trabajo, sin cosecha y aunque el bancal esté vacío. Rompe el cimiento 20 ("la comida nunca sale sola") y el contrato de la 6b-2 (`decisiones.md:1752`). La tarjeta del suelo (`agua-obras.ts:1104`) promete "la mitad más", pero la tarjeta del bancal no lo dice. | P0 | S–M | Borrar `limoDay`. En `huertos.ts`, al cosechar, las casillas con `aguaOf(sim).limo(i)` rinden +50 % (o la cama de ese bancal no se gasta esa cosecha), y la tarjeta del bancal lo dice en su línea. Quitar `FARM_PERIOD`, `FARM_YIELD` y su import en `agua-obras.ts`. Marcar el punto del contrato en `decisiones.md` como cumplido. |
+| CIE6-02 | El índice del agua se rehace al leerlo | Mejorar | `agua.ts:296` (`ensure`) rehace e `inherit` (`refarm = 1`, niveles por representante) desde `farmBasin`, `info`, `levelStates` y `fuenteAgua`, que llama el worker (`worker.ts:297-313`, `1195`, `1238`). `agua-mirar2.ts`: con agua que cambia a mitad de día, la partida mirada difiere desde el tick 201 y, 4 500 ticks después de dejar de mirar, sigue distinta (`SystemsState.farmSlice`). `mirar-todo.ts agua 3`: difiere desde el día 15. Rompe la regla de `settleHooks` de `CLAUDE.md` y el cimiento 6. | P0 | S | En `installAgua`: `sim.settleHooks.push(() => aq.ensure())`, que cuesta una comparación por tick. Prueba en `agua.test.ts` como la de `huertos.test.ts:226`: un sistema abre agua a mitad de tick; dos partidas, una mirada (`farmBasin`, `info`, `levelStates`) en cada tick; huellas iguales. Corregir `decisiones.md:1905` ("ningún otro bloque…"). |
+| CIE6-03 | Las causas de la comida describen los huertos de antes de la 6f | Reemplazar | Carta "Huertos secos" (`lugar.ts:96-108`): "un huerto seco da la cuarta parte". Almacén del lugar (`world-ui.ts:427-429`): "rinden 25 %". `seasons.ts:165` y `:219`: "lejos, el 25 %". Pero un bancal seco con riego a mano o con barba crece al 75 % (`huertos.ts:456-458`). La causa de una muerte de hambre (`needs.ts:63-84`) cuenta casillas ("12 huertos no alcanzaban para 15 bocas") y no nombra lo que falla en un huerto vivo: faltan manos, falta semilla, pasó la cosecha, brotó la peste o falta agua o cama. Rompe el cimiento 16 (causa que no miente). | P0 | M | Una función del núcleo, `huertosOf(sim).porQueFalta()`, que diga lo que más le faltó a la comida de los bancales en los últimos días: la peor condición (ley del mínimo), manos, semilla, peste o cosecha pasada. La usan `hungerWhy`, la carta (que pasa a decir el porcentaje real con y sin riego a mano), la fila 🌱 y los consejos de estación. |
+| CIE6-04 | `huertos-demo.ts` arrastra el núcleo al bundle de la pantalla | Reemplazar | `main.ts:5` importa `demoHuertosAt`, y `huertos-demo.ts` importa `core/sim` (por `FARM_COST`) y `systems/huertos` (con lo que este arrastra). El build sin esa importación da `main` 262,6 KB en vez de 374,7 KB (−30 KB en gzip). La simulación no tiene que estar en la pantalla. | P1 | S | Separar en `client/huertos-demo-pos.ts` la geometría de `demoHuertosAt`, sin importar nada del núcleo, o cargarla con `import()` solo con `?demo=huertos`. Una prueba de build (o una línea en `scripts/`) que falle si `main-*.js` contiene un texto propio del núcleo (por ejemplo "Cavando el pozo" o el nombre de un sistema). |
+| CIE6-05 | Dos recuentos de huertos con dos reglas de "seco" | Reemplazar | `farms.ts:51-101` (`countSlice`: 15 tajadas cada 10 ticks, `farmsDry` por `farmBasin`) y `huertos.ts:315-370` (`rebuild` con `farmPages`; `waterPct` con riego a mano y barba) recorren lo mismo. `agua.noteFarm` cuenta como regada cualquier casilla de huerto, sembrada o no. Los textos de CIE6-03 leen la primera, y la comida sale de la segunda. | P1 | M | Que `farms`, `farmsDry` y `farmsSurface` salgan de los bancales (`huertos.ts`, al rearmarlos y en su pasada del día), y que el gasto de agua de la cuenca cuente los bancales sembrados. `farms.ts` se reduce a `waterNear`, o se muda a `agua.ts`. El bloque `sistemas` sigue leyendo los campos viejos para que carguen las partidas guardadas. |
+| CIE6-06 | La lente 🌱 no ve el agua de la acequia ni la del pozo | Mejorar | `worker.ts:1141-1145` (`farmWaterMask`) y `farm-water.ts` solo miran `Tile.Water` y el estado del nivel. `agua.ts:614-640` (`farmBasin`) sí cuenta `obras.farmSource` (acequia y pozo). Un bancal regado por acequia sale "sin agua" en la lente y "con agua" en su tarjeta. | P1 | S | Pasar a la máscara las casillas que riegan las acequias y los pozos (`aq.obras`) o armarla en el worker con `farmBasin` por casilla del nivel visible (cacheado por `aq.version`). Prueba en `farm-water` con una acequia. |
+| CIE6-07 | `familyOutlook` es el sistema más caro | Mejorar | Bench oficial: `eventos-encargos` 132–140 µs por tick (28 % del tick). Perfil: `metrics.refresh` → `People.familyOutlook` es el 81 % (cada 10 ticks, ~1 ms con 10 500 personas; `couldPair` con 64 × 64). No es regresión (la 6c-2 lo bajó de 216 a 81 en su máquina). | P2 | M | Rehacerlo solo cuando cambia algo que pesa (nacimiento, muerte, pareja, luto, cambio de año de edad: un `familyVersion` en `People`) o una vez por día. La métrica puede ir un día atrasada. Prueba: misma huella que hoy en `guardar-seguir.test.ts` y `eventos-encargos` < 30 µs por tick en `grande-node 128`. |
+| CIE6-08 | El bench no tiene huertos vivos | Mejorar | `grande-run.ts` no dibuja bancales. Con 1 200 casillas, `asignacion` pasa de 42 a 96 µs por tick y la media de 0,42 a 0,51 ms (`escala.ts`, misma máquina). La meta del teléfono se mide sin una de las cargas grandes de la fase. | P2 | S | Agregar a `grande-run.ts` 1 200 casillas de bancal en el nivel 1 (como `huertos.test.ts:185`) y mostrar `huertos` y `asignacion` en la tabla. Pedir a David la corrida del teléfono tras CIE6-07. |
+| CIE6-09 | Demos en el worker y en la pantalla del juego | Reemplazar | `worker.ts:39-43` importa `agua-demo`, `obras-demo` y `huertos-demo`. `worker.ts:748-860` atiende `demo_vista`, `demo_trato`, `demo_rareza`, `demo_huertos`, `demo_obras` y `demo_agua` siempre, no solo con `?demo`. `main.ts:2704-2763` tiene seis bloques de ganchos de demo. Es el mismo patrón que AUD5-10 había sacado. | P2 | S–M | `client/demos.ts` (pantalla) y `client/demos-worker.ts` (worker), cargados con `import()` solo si la URL trae `?demo=`. El worker ignora `demo_*` si no se lo pidió la pantalla al arrancar. |
+| CIE6-10 | `main.ts`, `worker.ts`, `protocol.ts` y `render.ts` crecen sin cortes | Mejorar | +604, +425, +210 y +628 líneas desde el cierre de la fase 6. Todos los mensajes se usan; el problema es dónde vive cada cosa. Cada unión de hoy tocó los mismos cuatro archivos, que es donde más conflictos hubo. | P2 | M | Seguir el modelo de `cronica-data.ts` y `saber-data.ts`: `client/tarjeta-data.ts` (lo que arma el worker para la tarjeta de la casilla: agua, huertos, obras, vista) y `client/almacen-data.ts` (`slow`). En `protocol.ts`, tipos por dominio en archivos aparte que el índice reexporta. En `render.ts`, el dibujo de bancales, agua y obras en archivos propios. |
+| CIE6-11 | No hay ninguna partida de la fase 6 entre las de prueba | Mejorar | `testing/partidas/` solo tiene v3, v4 y v5 de la fase 5. `v5-fase6a.bin` (28 KB, de `2cb0a48`) carga bien, pero nadie la prueba. Observación para la jugabilidad: tras 60 días con la estrategia, de 5 bancales solo 1 está sembrado (12 semillas de bollo al convertir). | P2 | S | Copiar `aud6z/v5-fase6a.bin` comprimida a `testing/partidas/v5-fase6a.bin.gz` y probarla: carga, bancales convertidos, misma huella al guardar y a los 5 días. Mirar si la semilla de una partida convertida alcanza para los bancales que se dibujen después. |
+| CIE6-12 | Ninguna prueba fija el orden de las tablas que se guardan por índice | Mejorar | `THOUGHTS` (`people/data.ts:373`), `JOB_*` (`worktypes.ts`), `Hand` (`art/dwarf.ts:234`), `HechoTipo` y `DESCUBRIMIENTOS` se guardan por posición. Hoy están bien. Una unión que inserte en medio no rompe ninguna prueba y corre lo guardado. | P2 | S | Una prueba con la lista fija de ids de cada tabla (solo se puede agregar al final; quitar o mover falla), con el mensaje "agregá al final: el orden se guarda". |
+| CIE6-13 | `CLAUDE.md` no nombra la 6f ni "menos pausas" | Mejorar | En "Estructura" no figuran `systems/huertos.ts` (bancales, bloque `huertos`, `settleHooks`), `autopause.ts`, el nuevo papel de `farms.ts`, `agua-ui.ts`, `pausa-ui.ts` ni la lista de `?demo=`. | P2 | S | Agregar una línea por módulo. Decir que `settleHooks` hoy tiene huertos (y agua, tras CIE6-02). |
+| CIE6-14 | Código muerto y parámetros sin uso | Eliminar | `nivelPalabra` (`agua-obras.ts:1174`) y `SIN_SITIO` (`content/obras.ts:128`, reemplazado en REV6A-12) no se usan. `fuenteAgua` y `aguaDisponible` (`agua.ts:645-679`), el contrato de la 6f, solo se usan en pruebas y repiten el cuadrado de 7 × 7 de `farmBasin` (hay cuatro copias de esa regla: `waterNear`, `farmBasin`, `fuenteAgua` y `farm-water.ts`). `tsc --noUnusedParameters`: `content/comercio.ts:223` (`e`), `:244` (`clan`), `seasons.ts:74` (`st`). | P3 | S | Borrar `nivelPalabra` y `SIN_SITIO`. Que `fuenteAgua` use `farmBasin` y la tarjeta del bancal diga de dónde le llega el agua, o borrarlo. Quitar los parámetros. |
+| CIE6-15 | El granjero y quien cava pozo o acequia no llevan nada en la mano | Mejorar | `hand.ts:24-49` no tiene casos para `JOB_SEMBRAR`, `JOB_COSECHAR`, `JOB_ESCARDAR`, `JOB_REGAR`, `JOB_CAMA`, `JOB_NASA`, `JOB_POZO`, `JOB_ACEQUIA` ni `JOB_TAPAR`. Toca el cimiento 19 (lo lleva `fase-6-vista.md`). | P2 | S | Manos para esos trabajos (cesto de semilla, palo de escarda, odre, nasa, pico), en el quinto bit que queda libre. |
+| CIE6-16 | Bits de la mano partidos y backlog sin marcar | Mejorar | La mano usa los bits 4–7 y 12, con `FLAG_BED` (8) en medio (`protocol.ts:436-448`). En el backlog, AUD6A-01 a 05, 07, 09 a 17 no tienen ✅, aunque `decisiones.md:1551` los cierra. `diseno.md:1982` pone "Ceniza en la tierra" en lo primero de la 6f, pero `decisiones.md:1509` pasa los remedios al tramo 2. | P3 | S | La próxima vez que cambie `A_FLAGS`, mano en 5 bits seguidos. Marcar los ✅ en el backlog. Una nota en `diseno.md` que remita a la decisión. |
+
+## Mantener (estaba en duda y está bien)
+
+- **Bloques y huella:** todos los módulos de la fase entran en `saveHooks` y `stateHash`, sin lista fija. No hace falta subir `SAVE_VERSION`. Una partida sin bloque `huertos` convierte sus huertos en bancales que ya crecen.
+- **Vistas puras:** las de obras, vista, comercio, rarezas, eras y huertos no cambian la huella aunque se lean en cada tick (`mirar-todo.ts`).
+- **Los ganchos de huertos en `settleHooks`:** una comparación por tick; arreglan el guardar y seguir de la semilla 7.
+- **Mensajes del protocolo:** ninguno sin uso.
+- **Costo:** obras 2,4 µs por tick, rarezas 5,7 µs y huertos 1,2 µs en su propia prueba. No hay ticks de más de 8 ms en la colonia de la meta.
+
+## Anexo: primera auditoría de la fase 6 (2026-12-18, commit `46e887f`)
+
+Abajo va, sin cambios, el informe de la primera auditoría (crónica y lengua). Todos sus hallazgos (AUD6-01 a AUD6-16) están marcados ✅ en el backlog.
+
+### Auditoría de la fase 6: eliminar, mejorar o reemplazar
 
 - **Fecha:** 2026-12-18
 - **Commit auditado:** `46e887f` ("Fase 6: crónica consultable, relato por capítulos, biografías, leyendas, lengua por cultura y lector"), comparado con `9cd87ea`. Los números de línea (archivo:línea) son de `46e887f`.
@@ -23,7 +160,7 @@
 - **Cambios en el código:** ninguno. El encargo pedía solo el informe.
 - **Árbol de trabajo compartido:** mientras corría la auditoría, otro agente trabajaba en la fase 6b. Había `systems/agua.ts` y `agua.test.ts` sin commit, cambios en `people.ts`, `sim.ts`, `protocol.ts`, `worker.ts`, `docs/decisiones.md` y otros, y el commit de diseño `180e3f2`. No toqué nada de eso. Las medidas de `siglo.ts` y `n1.ts` pueden haber corrido con parte de esos cambios. Ninguno toca la crónica ni la lengua.
 
-## Resumen
+#### Resumen
 
 | Prioridad | Cantidad |
 |---|---|
@@ -42,7 +179,7 @@
 1. **Guardar a mitad puede cambiar la crónica en una colonia muy activa** (AUD6-01). `HechoStore` no guarda `nextCheck`, el umbral que decide cuándo se vuelve a compactar. Al cargar vuelve a 0. Si hay más de 4000 hechos menores de los últimos 5 años (más de ~800 por año), la partida cargada compacta en otro momento que la que no se guardó, y el bloque `cronica` y la huella divergen. `nextcheck.ts` lo reproduce: guardar en el hecho 5200, 6100 o 7300 diverge. Hoy no pasa con las colonias que se juegan: ~50 hechos menores por año en el siglo de 65 personas y ~250 por año en la colonia de bench. Pero rompe la regla "guardar y seguir = no guardar", y el arreglo es chico.
 2. **El relato repite los textos de las cartas** (AUD6-02). En el siglo de la semilla 2026, el relato (572 frases) dice 25 veces "se derrumbó la sala grande; sacaron a X de entre las piedras, con heridas". También dice 17 veces "X quiso tallar la cara de Y", 12 veces "X e Y se hicieron amigos cavando" y 11 veces "X dejó una ofrenda para Z". La prueba lenta no lo ve, porque cada frase lleva delante un conector distinto ("Con el otoño, …", "Más tarde, …") y entonces su esqueleto cuenta como otro.
 
-## Respuestas a las preguntas del encargo
+#### Respuestas a las preguntas del encargo
 
 | Pregunta | Respuesta | Evidencia |
 |---|---|---|
@@ -59,7 +196,7 @@
 | ¿`events/perf.test.ts` tiene un umbral frágil? | **Sí.** Sola, la prueba da 38–40 µs en `46e887f` y 47–60 µs en `9cd87ea`: la fase 6 no la hizo más lenta. Con toda la suite en paralelo dio 70,8 µs, y con carga llega a 120 µs, sobre el umbral de 100 µs. Mide tiempo de reloj mientras otros 50 archivos compiten por la CPU (AUD6-09). | Tres corridas en cada commit y la corrida completa de `npm test`. |
 | ¿`CLAUDE.md` está al día? | Casi. Ya describe `idioma/`, `cronica/`, `cronica-ui.ts`, `cronica-data.ts` y `cronica-fixtures.ts`. Le falta la regla de `GEN_VERSION`, `World.naming` y `ln`, y para qué sigue sirviendo `state.chronicle` (AUD6-13). | Lectura. |
 
-## Lo que se comprobó y está bien (mantener)
+#### Lo que se comprobó y está bien (mantener)
 
 | Qué | Evidencia |
 |---|---|
@@ -72,7 +209,7 @@
 | El bloque `cronica` grande | 273 KiB en JSON en un siglo, pero el guardado comprimido es de 108 KiB, y JSON más DEFLATE se lleva bien con las columnas en deltas. No vale la pena empaquetarlo hasta que el guardado pese. |
 | `state.chronicle` del director | Es estado de la partida, no la crónica para leer (ver la tabla de arriba). No se elimina. Solo hay que nombrarlo bien en los comentarios (AUD6-13). |
 
-## Hallazgos
+#### Hallazgos
 
 | # | Qué | Decisión | Motivo (con evidencia) | Prioridad | Esfuerzo | Propuesta concreta |
 |---|---|---|---|---|---|---|
@@ -93,7 +230,7 @@
 | AUD6-15 | Nombres de la colonia que pueden chocar con los de un clan | Mejorar | `world/gen.ts:745` nombra clanes y espíritus con su propia `Lenguas`, e `installLengua` solo reserva `colonia()`. Una lengua de la colonia (familia 0) y la de un clan pariente pueden dar la misma palabra: `colis.ts` encontró 1 choque en 1600 nombres en 200 mundos (semilla 115, "Êmre"). | P3 | S | En `installLengua`, cuando hay mundo, reservar los nombres de los clanes y de sus espíritus. Si se hace al instalar, no cambia ninguna partida: solo los nombres nuevos que chocarían. |
 | AUD6-16 | La ficha con 8 pestañas (Historia, Relatos, Recuerdos…) | Mejorar (a confirmar con la revisión de jugabilidad) | `people-ui.ts:49` suma "Historia" a 7 pestañas. Historia (biografía), Relatos (la tradición que sabe) y Recuerdos hablan de su pasado en tres lugares distintos. En 384 px hay que desplazar la tira de pestañas. | P3 | M | Poner Relatos dentro de Historia como sección plegada ("Relatos que cuenta"), o fusionar Recuerdos con Ánimo. Decidirlo con capturas de la revisión de jugabilidad. |
 
-## Tareas
+#### Tareas
 
 Pasan a `docs/experiencia/backlog.md`, sección "Auditoría fase 6", con su criterio de aceptación: AUD6-01, 02, 03, 04, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15 y 16. AUD6-05 queda como "mantener", y su parte de documentación va en AUD6-13.
 

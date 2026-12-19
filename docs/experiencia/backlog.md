@@ -1270,3 +1270,190 @@ Informe: `docs/revisiones/fase-6a-jugabilidad.md` (2026-12-18). Veredicto: **no 
 - `?demo=obras` con `demoObras(caso)`: bajo tierra (rincón y nichos), unión (mudanza), muerte ("Aquí dormía", jergón enrollado), todo prohibido (aviso sin sitio) y una pareja que estrena nicho (crónica). Sin guardar, como `?demo=vista`. Pedir a David `bench.html` en su teléfono con la 6a y la 6e.
 - **CA:** capturas de V6A-04, 09, 12, 15 y 16 en el próximo cierre. Bench en ✅ en el teléfono de David.
 - ✅ **Hecho en parte (6a-2, 2026-12-18).** `?demo=obras` con bajo, union (o nicho), muerte, prohibido, hoguera y asino (`src/client/obras-demo.ts`), y `verCasilla(x, y, z, tarjeta)` en la consola. Falta el bench en el teléfono de David.
+
+## Cierre fase 6 · auditoría
+
+Informe: `docs/revisiones/fase-6-auditoria.md` (2026-12-19, commit `34daf13`). Los P0 bloquean el cierre de la fase 6.
+
+### CIE6-01 · El limo no da comida sola · P0 · S–M
+- ✅ **Hecho (2026-12-19).** Commit 4a809ee (unido en 043fe6a).
+- `AguaObras.limoDay` (`agua-obras.ts:984-997`) suma 4 de comida por día por cada casilla de huerto con limo, sin trabajo y aunque el bancal esté vacío (cimiento 20). El contrato de la 6b-2 (`decisiones.md:1752`) pedía que la 6f lo quitara. Borrar `limoDay`; el limo actúa en `huertos.ts` al cosechar (+50 % en las casillas con `aguaOf(sim).limo(i)`, o la cama no se gasta esa cosecha), y la tarjeta del bancal lo dice. Quitar `FARM_PERIOD` y `FARM_YIELD` si ya no los usa nadie.
+- **CA:** prueba: una crecida deja limo sobre un bancal vacío y `stock.food` no sube en 30 días. Un bancal con limo cosechado rinde más que uno igual sin limo, y su tarjeta dice por qué. El punto del contrato queda marcado como cumplido en `decisiones.md`.
+
+### CIE6-02 · Mirar el agua no cambia la partida · P0 · S
+- ✅ **Hecho (2026-12-19).** Commit 4a809ee (unido en 043fe6a).
+- `Agua.ensure()` (`agua.ts:296`) rehace el índice de cuencas cuando se lee (`farmBasin`, `info`, `levelStates`, `fuenteAgua`, todos llamados por el worker), y eso cambia `refarm`, los niveles heredados y el recuento de huertos (`farmSlice`). Rompe la regla de `settleHooks` y el cimiento 6. Agregar `sim.settleHooks.push(() => aq.ensure())` en `installAgua` y corregir `decisiones.md:1905`.
+- **CA:** prueba nueva en `agua.test.ts`, como `huertos.test.ts:226`: un sistema pone y quita agua a mitad de tick; de dos partidas iguales, una se mira en cada tick (`farmBasin`, `info`, `levelStates`, `stateHash`); las huellas son iguales a los 3 000 ticks. La prueba falla sin el gancho.
+
+### CIE6-03 · Las causas de la comida dicen lo que pasa con los huertos vivos · P0 · M
+- ✅ **Hecho (2026-12-19).** Commit 4a809ee (unido en 043fe6a).
+- La carta "Huertos secos" (`lugar.ts:96-108`), la fila 🌱 del almacén del lugar (`world-ui.ts:427-429`) y los consejos de `seasons.ts:165` y `:219` dicen que un huerto seco da el 25 %, pero con la 6f un bancal seco regado a mano o con barba crece al 75 %. La causa de una muerte de hambre (`needs.ts:63-84`) cuenta casillas y no nombra manos, semilla, peste ni lo que falta (cimiento 16). Una función del núcleo, `huertosOf(sim).porQueFalta()`, que diga lo que más le faltó a la comida de los bancales, y que la usen esos cuatro textos.
+- **CA:** pruebas: en un desierto con riego a mano, la carta da el porcentaje real del bancal (no 25 %). Una muerte de hambre con bancales sin sembrar por falta de semilla dice "no había semilla". Otra con peste brotada nombra la peste. Otra sin granjeros dice que faltaron manos.
+
+### CIE6-04 · Sin núcleo en el bundle de la pantalla · P1 · S
+- ✅ **Hecho (2026-12-19).** Commit 4a809ee (unido en 043fe6a).
+- `main.ts:5` importa `huertos-demo.ts`, que trae `core/sim` y `systems/huertos`: +112 KB en `main-*.js` (+30 KB en gzip). Separar la geometría de `demoHuertosAt` en un archivo sin importaciones del núcleo, o cargarla con `import()` solo con `?demo=huertos`.
+- **CA:** `main-*.js` ≤ 265 KB en `npm run build`. Un chequeo (prueba o script del build) falla si `main-*.js` contiene un texto propio del núcleo.
+
+### CIE6-05 · Un solo recuento de huertos · P1 · M
+- ✅ **Hecho (2026-12-19).** Commit 4a809ee (unido en 043fe6a).
+- `farms.ts` (`countSlice`) y `huertos.ts` (`rebuild`, `waterPct`) recorren las mismas páginas con dos reglas de "seco", y los textos leen la vieja. Que `farms`, `farmsDry` y `farmsSurface` salgan de los bancales; que el gasto de agua de la cuenca (`noteFarm`) cuente los bancales sembrados; que `farms.ts` quede solo con `waterNear` (o se mude a `agua.ts`). Las partidas viejas siguen cargando el bloque `sistemas`.
+- **CA:** `grep countSlice src` vacío. `farmsDry` coincide con los bancales cuya condición que falta es el agua. `guardar-seguir.test.ts` y `huertos.test.ts` en verde. La partida v5 de la fase 5 carga.
+
+### CIE6-06 · La lente 🌱 ve la acequia y el pozo · P1 · S
+- `farmWaterMask` (`worker.ts:1141`) y `farm-water.ts` miran solo el agua de las casillas; `farmBasin` sí cuenta lo que riegan la acequia y el pozo. Pasarle a la máscara lo que riegan las obras del agua.
+- **CA:** prueba: una casilla lejos del agua pero junto a una acequia con agua sale "con agua" en la máscara y en la tarjeta del bancal.
+
+### CIE6-07 · `familyOutlook` sin rehacerse cada 10 ticks · P2 · M
+- Es el 81 % de `eventos-encargos` (132–140 µs por tick con 500 N0 + 10 000 N1, el sistema más caro). Rehacerlo solo si cambió algo que pesa (un `familyVersion` en `People`: nacimiento, muerte, pareja, luto, cumpleaños) o una vez por día.
+- **CA:** `grande-node.ts 128`: `eventos-encargos` < 30 µs por tick. Huellas de `guardar-seguir.test.ts` iguales, o el cambio registrado en `decisiones.md` si la métrica pasa a ir un día atrasada.
+
+### CIE6-08 · El bench mide los huertos vivos · P2 · S
+- `grande-run.ts` no tiene bancales; con 1 200 casillas, `asignacion` pasa de 42 a 96 µs por tick. Agregarlos (como `huertos.test.ts:185`) y mostrar `huertos` y `asignacion`.
+- **CA:** la tabla del bench tiene esas columnas. David corre el bench en su teléfono tras CIE6-07 y el resultado queda en `decisiones.md`.
+
+### CIE6-09 · Demos fuera de los bundles del juego · P2 · S–M
+- `worker.ts:39-43` importa `agua-demo`, `obras-demo` y `huertos-demo`, y atiende los mensajes `demo_*` siempre; `main.ts:2704-2763` tiene los ganchos. Pasarlos a `client/demos.ts` y `client/demos-worker.ts`, cargados con `import()` solo con `?demo=`.
+- **CA:** el worker del juego no contiene los textos de las demos (búsqueda en `dist`). Sin `?demo`, un mensaje `demo_*` no cambia la partida (prueba del worker o de `protocol`).
+
+### CIE6-10 · Cortar `main.ts`, `worker.ts`, `protocol.ts` y `render.ts` por dominio · P2 · M
+- Crecieron +604, +425, +210 y +628 líneas desde el cierre de la fase 6, y fueron el punto de choque de las uniones. `client/tarjeta-data.ts` y `client/almacen-data.ts` (como `cronica-data.ts`); en `protocol.ts`, tipos por dominio en archivos aparte; en `render.ts`, el dibujo de bancales, agua y obras en archivos propios.
+- **CA:** ningún archivo de `src/client` ni `protocol.ts` crece en la próxima fase más de 150 líneas. Build y pruebas en verde.
+
+### CIE6-11 · Una partida de la fase 6a entre las de prueba · P2 · S
+- Agregar `testing/partidas/v5-fase6a.bin.gz` (armada en `2cb0a48`, semilla 21, 300 días; hay una en la carpeta de la sesión de la auditoría, `aud6z/v5-fase6a.bin`) y su prueba. Mirar también si la semilla de una partida convertida alcanza para los bancales nuevos: en esa partida, a los 60 días solo 1 de 5 bancales estaba sembrado.
+- **CA:** prueba: carga, los huertos pasan a bancales, misma huella al guardar y a los 5 días.
+
+### CIE6-12 · Prueba que fija el orden de las tablas guardadas por índice · P2 · S
+- `THOUGHTS`, `JOB_*`, `Hand`, `HechoTipo` y `DESCUBRIMIENTOS`: una lista fija de ids por tabla. Agregar al final pasa; insertar, quitar o mover falla, con el mensaje "el orden se guarda".
+- **CA:** la prueba falla si se inserta un pensamiento en medio de `THOUGHTS`.
+
+### CIE6-13 · `CLAUDE.md` con la 6f y "menos pausas" · P2 · S
+- Agregar `systems/huertos.ts` (bancales, bloque `huertos`, `settleHooks`), `autopause.ts`, el papel de `farms.ts`, `agua-ui.ts`, `pausa-ui.ts` y la lista de `?demo=`.
+- **CA:** cada archivo de `src/core/systems` y de `src/client` que no es prueba aparece en "Estructura".
+
+### CIE6-14 · Borrar lo que no se usa · P3 · S
+- `nivelPalabra` (`agua-obras.ts:1174`), `SIN_SITIO` (`content/obras.ts:128`) y los parámetros sin uso (`content/comercio.ts:223` y `:244`, `seasons.ts:74`). `fuenteAgua` y `aguaDisponible` (`agua.ts:645-679`): que usen `farmBasin` y que la tarjeta del bancal diga de dónde llega el agua, o borrarlos.
+- **CA:** `npx tsc --noEmit --noUnusedLocals --noUnusedParameters` sin avisos nuevos. Ninguna exportación de la fase sin uso fuera de las pruebas.
+
+### CIE6-15 · La mano del granjero y de las obras del agua · P2 · S
+- `hand.ts` no tiene mano para sembrar, cosechar, escardar, regar, rehacer la cama, la nasa, el pozo, la acequia ni tapar (cimiento 19; lo revisa `fase-6-vista.md`).
+- **CA:** `hand.test.ts` cubre esos trabajos. La fila de manos de `art.html` las muestra en gris a 24 px.
+
+### CIE6-16 · Orden en los bits de la mano y en el backlog · P3 · S
+- La mano ocupa los bits 4–7 y 12 de `A_FLAGS`, con `FLAG_BED` en medio: pasarla a 5 bits seguidos la próxima vez que cambie el protocolo. Marcar ✅ en AUD6A-01 a 05, 07 y 09 a 17 (resueltos en `decisiones.md:1551`). Una nota en `diseno.md:1982` que remita a `decisiones.md:1509` (remedios en el tramo 2).
+- **CA:** `handFlags` y `handOfFlags` sin rama para el bit alto. Backlog sin tareas resueltas sin marcar.
+
+## Cierre fase 6 · vista
+
+Informe: `docs/revisiones/fase-6-vista.md` (2026-12-19, commit `34daf13`). Cimiento 19. El P0 (VIS6-01, la 6b sin fichas) quedó cerrado en documentos: fichas en `docs/diseno.md`, "Fichas de la 6b, escritas al cierre de la fase 6".
+
+### VIS6-01 · Fichas de la 6b · P0 · S
+- La 6b (cuencas, sed, nasa, pozo, filtraciones, crecida) se programó sin fichas de la plantilla de "Descubrimientos que se ven".
+- **CA:** tabla de fichas en la sección del agua de `docs/diseno.md`, con *Falta* por cosa.
+- ✅ **Hecho (2026-12-19).** Escritas por el agente de vista en el cierre. Lo que piden en *Falta* está en VIS6-05, CIE6-01, CIE6-15 y la 6g (G7, G9).
+
+### VIS6-02 · Lo que se olvida no miente: horno, círculo y estantes · P1 · S
+- ✅ **Hecho (2026-12-19).** Commit 4a809ee (unido en 043fe6a).
+- Con "Horno de barro", "Ronda de los mayores" o "Despensa de roca" olvidados, el objeto queda pero la tarjeta sigue diciendo que da su efecto: el horno ya no da la ración (`stoneage.ts:1360` pide el saber) y el círculo ya no parte el rencor (`people.ts:1317`). Los estantes siguen actuando sin saber y sin nada que lo muestre.
+- Textos de olvido en `OBJETO` (`content/vista.ts`), como `vasijas.olvidado` y `TABLA.olvidada`: "Nadie sabe ya hornear: el horno queda frío" (y se dibuja sin brasa en la boca), "Nadie recuerda la ronda: el círculo es solo piedras". Para los estantes, decidir: o se gastan sin quien los arregle (pierden un quinto por año hasta no servir) o siguen sirviendo, y la tarjeta lo dice.
+- **CA:** prueba: con cada saber quitado, `tarjetaEn` devuelve un texto distinto que no nombra el efecto; captura de `?demo=vista` con un saber olvidado.
+
+### VIS6-03 · Sin "(fase 6f)" a la vista del jugador · P2 · S
+- `seVe.vista` de `huerto` y `hongo_luz` (`content/saber.ts:132`, `:528`) termina en "(fase 6f)" y el Libro de inventos lo muestra.
+- **CA:** prueba de contenido: ningún `seVe.vista` contiene "fase" ni un número de fase.
+
+### VIS6-04 · Contar la deuda escondida · P2 · S
+- `seve.test.ts` cuenta solo los saberes sin `vista`. Sumar a `SeVe` un campo `invisible` (el efecto que todavía es un número: "+15 % al excavar") y una segunda cuenta con su tope. Hoy: galería, acequia (`huerto_riego`), piedra pulida (×1,5) y luz fría (no alumbra).
+- **CA:** `DEUDA_ESCONDIDA_TOPE = 4` con el mismo trinquete; baja con la 6g (piedra pulida) y con la decisión de VIS6-07.
+
+### VIS6-05 · Las obras del agua muestran el olvido · P2 · M
+- Sin "Cuerda trenzada", "Galería apuntalada" o "Acequia de piedra", nasa, pozo y acequia siguen iguales para siempre. La acequia se embarra en una estación sin quien la limpie (se dibuja con barro, riega la mitad, la tarjeta dice por qué); la nasa y el pozal se gastan (6g, fichas G7 y G9).
+- **CA:** partida armada: olvidar la acequia y a los 30 días el canal se ve embarrado y su tarjeta dice "nadie sabe limpiarla".
+
+### VIS6-06 · La mano del granjero · P1 · S
+- Es CIE6-15. Siluetas propuestas en la ficha G4 de la 6g (azada de lasca para sembrar y escardar, hoz de lascas con el cesto para cosechar, "cargar" para la cama, odre o vasija de agua para regar): si se hace antes de la 6g, sin tinte; la 6g les suma material y grado.
+- **CA:** las de CIE6-15 y V6F-16 de `docs/diseno.md`.
+
+### VIS6-07 · El surco: se ve o se decide · P1 · S–M
+- La 6f volvió a cablear el surco en los bancales (×1,25 por cosecha y escarda en la mitad: `huertos.ts:811`, `:879`, `:1155`) sin las hileras ni las cepas de su ficha, y no lo anotó en su "Queda". Lo mismo con `huerto_riego` de la acequia, que la 6b dejó a la 6f.
+- Hacer las hileras (variante de la cama del bancal y "se escarda en hileras" en la tarjeta) o registrar en `decisiones.md` por qué el número queda y hasta cuándo. Para `huerto_riego`: o la acequia vuelve "bien" el agua de los bancales de su lado (ficha 6f) y el multiplicador se borra, o se registra.
+- **CA:** captura de un bancal con surco distinto de uno sin surco, en gris; o la entrada en `decisiones.md`.
+
+### VIS6-08 · La acequia en gris · P3 · S
+- En gris, el canal con agua es una fila de segmentos claros sobre pasto claro. Borde oscuro de 1 px a cada lado del cauce.
+- **CA:** captura en gris de `?demo=agua` con la acequia distinguible del pasto.
+
+### VIS6-09 · El nombre del saber dice lo que es · P3 · M
+- El Libro de inventos nombra cada saber con `lengua.name` sin relación con el saber ("Asar en la brasa" → «la Luz del Invierno»). Campo `concepto` (propuesto en "Eras futuras") con el significado que arma el nombre.
+- **CA:** la traducción de cada nombre del Libro contiene la palabra de su concepto.
+
+### VIS6-10 · El rincón de tallado no se arma dos veces en la crónica · P3 · S
+- Semilla 2026: "armó su rincón de tallado junto a la hoguera, como había pedido" en el año 1 y en el año 2. O es un hecho de una vez, o el segundo dice "volvió a armar".
+- **CA:** prueba con `playEras(2026, 3)`: un solo hecho, o el segundo con otro texto.
+
+### VIS6-11 · El pez más grande en la crónica · P3 · S
+- El catálogo de los 27 pide el pez más grande pescado como hecho; no está.
+- **CA:** prueba: una pesca con tanda mayor que todas las anteriores deja un hecho (como mucho uno por año).
+
+### VIS6-12 · Lo que dejan las rarezas · P3 · tramo 2 de la 6g
+- Desenlaces que dejan una cosa (colgante de ámbar, hueso en la pared, aguja imantada) solo dejan texto. Con las piezas con nombre de la 6g, que sean piezas de verdad (en la mano, en la pared, en la crónica).
+- **CA:** en la 6g tramo 2, el desenlace "colgante" crea una pieza con nombre que se ve en la ficha de su dueño.
+
+## Cierre fase 6 · jugabilidad
+
+Informe: `docs/revisiones/fase-6-jugabilidad.md` (2026-12-19, commit `34daf13`). Sin P0 de jugabilidad. Lo que ya anotaron la auditoría (CIE6-xx) y la vista (VIS6-xx) no se repite: los multiplicadores sin vista están en VIS6-04 y VIS6-07.
+
+### REV6C-01 · El Registro de la crónica se pone al día al abrirlo · P1 · S
+- `src/main.ts`, `showReaderTab`: pide el registro solo `if (request && !reader.reg)`, y `reader.reg` se borra solo al cambiar el filtro, la persona o la semilla. En la partida de prueba, en el año 2 el Registro mostraba todavía "20 hechos" y el último era del día 8 del año 1.
+- Pedir siempre con la versión (`v`) al abrir el lector o la pestaña; `answerCronica` ya responde `null` si no cambió nada. Otra opción: borrar `reader.reg` cuando la versión de la crónica difiere.
+- **CA:** prueba de pantalla o de Playwright: abrir el Registro, correr 5 días con un hecho nuevo, volver a abrirlo y ver el hecho nuevo arriba, con la cuenta de hechos mayor.
+
+### REV6C-02 · El costo del huerto sale de `FARM_COST` · P1 · S
+- `FARM_COST = 2` (`src/core/sim.ts:467`), pero `index.html:80` dice "5 🪨 por casilla", `src/client/stone-ui.ts:219` "Huertos (5 por casilla)" y el tip de 🌱 "Cada casilla gasta cinco piedras".
+- Armar los tres textos con `FARM_COST` (o con un texto común en el cliente que lo lea del protocolo).
+- **CA:** prueba de contenido: ningún texto del cliente dice un costo de huerto distinto de `FARM_COST`; cambiar `FARM_COST` a 3 cambia los tres textos.
+
+### REV6C-03 · El saber dice qué le falta para verse · P1 · S
+- Muescas, barro cocido, ahumadero, horno, estantes y círculo solo aparecen con una hoguera encendida (o en su lugar). En la partida sin hoguera, "Muescas de cuenta" (día 41) y "Barro cocido" (día 59) entraron al Libro sin objeto, sin momento y sin decir por qué.
+- En el Libro y en el Saber, un renglón "Todavía no se ve: falta una hoguera encendida" (un campo `sirve` o `requiere` en `seVe`). El momento de primera vez sale cuando el objeto aparece, como hoy.
+- **CA:** prueba de pantalla: con el saber aprendido y sin hoguera, el Libro muestra el renglón; al encender una hoguera el objeto aparece, sale el momento y el renglón se va.
+
+### REV6C-04 · Bench en el teléfono después de la 6c · P2 · S (David)
+- La última medida en el teléfono es de antes del tramo 2 de la 6c (192×192×24: 6 ticks de más de 8 ms). Con la carga de la máquina, la prueba de costo de huertos llegó a 8,36 ms contra 8 (sola pasa).
+- **CA:** entrada en `decisiones.md` con `bench.html` en el teléfono de David sobre `main` (con los huertos vivos, ver CIE6-08) y ✅ o el tick que falla.
+
+### REV6C-05 · La tarjeta del bancal no se contradice · P2 · S
+- El renglón usa el porcentaje y las causas guardadas (`b.pct`); el "¿Por qué?" calcula `factors()`/`conditions()` en el momento (`src/core/systems/huertos.ts`). En `?demo=huertos`: "Crece al 100 %: no le falta nada" con "Cuidado: mal. 13 días sin escardar", y "Nadie lo cuida: faltan manos" con "Escardado hoy".
+- La peste en la tarjeta ("Mosquilla en señal: cosechar antes de 2 días") no dice su causa; solo la carta la dice (`CAUSAS_PESTE`, `whyText`).
+- Un solo cálculo para el renglón y el "¿Por qué?", y la causa de la peste en la tarjeta.
+- **CA:** prueba: en los 10 bancales de la demo, el factor que limita según el "¿Por qué?" es el que nombra el renglón; un bancal con peste tiene su causa en la tarjeta.
+
+### REV6C-06 · Botones del trato de 44 px · P2 · S
+- Los botones de cada renglón de la carta del trato miden 152×40 px en 384 px.
+- **CA:** `?demo=trato` en 384×832: ningún botón de la carta mide menos de 44 px de alto.
+
+### REV6C-07 · La peste del bancal se ve en gris · P2 · S
+- En gris, la mosquilla y el moho en señal casi no se distinguen de un bancal sano (`demo/huertos/384-bancales-gris.png`).
+- Una forma (puntos oscuros, borde cortado) además del tinte.
+- **CA:** captura en gris de `?demo=huertos` con el bancal en señal distinguible a simple vista.
+
+### REV6C-08 · Menos cosas encima del mapa en 384 px · P2 · M
+- Con Encargos abierto, la barra de pendientes, el registro y la tira del momento a la vez, queda libre menos de la mitad del mapa. El toast "Nueva idea" cae encima de Encargos. La piedra del trato y el campamento quedaron tapados por el texto del registro.
+- Encargos se pliega solo cuando sale una tira o una carta; el registro se acorta a 2 renglones mientras hay tira; los toasts no tapan los paneles.
+- **CA:** captura de 384×832 con todo eso a la vez y al menos el 60 % del mapa libre.
+
+### REV6C-09 · Textos que se contradicen o asustan · P2 · S
+- Carta del asino: "Te lo piden", "Empiezan mañana" y "no los empiezan sin tu sí" en la misma carta.
+- `src/client/pending.ts:155`: "Brunilda Hondo está herido grave" (sin concordancia de género).
+- `src/client/lore-ui.ts`: en un clima sin invierno dice "en este lugar no hiela" y debajo "⚠ No alcanza: la comida cubrirá 2 de 15 días de invierno". Sin invierno no va el aviso.
+- El tip "Elige 🪜 Escalera…" sale después de haber puesto una escalera.
+- **CA:** pruebas de texto de las cuatro: la carta dice una sola cosa sobre cuándo empiezan; "herida" con una persona femenina; sin aviso de invierno donde no hiela; el tip no sale si ya hay escalera.
+
+### REV6C-10 · Las demos muestran lo nuevo · P3 · S
+- En `?demo=vista` y `?demo=agua` la cámara no se centra en lo que se muestra. En `?demo=rarezas`, `forzar` no dispara madera que brilla, niño de la caverna ni animal al fuego (faltan condiciones), así que no se pueden revisar.
+- **CA:** cada demo abre con la cosa nueva en el centro de la pantalla de 384 px; `?demo=rarezas` saca una carta de cada rareza.
+
+### REV6C-11 · "Lugar para" cuenta solo lugares de dormir · P3 · S
+- Colonos dice "Lugar para 813 (vivos 7)": cuenta el espacio abierto natural.
+- **CA:** prueba: en una partida nueva, "Lugar para" es igual a los jergones, nichos y camas más el corro, no a las casillas abiertas.

@@ -1964,3 +1964,24 @@ Arreglos de la auditoría de cierre (`docs/revisiones/fase-6-auditoria.md`): los
 **VIS6-02 · Lo olvidado se dice (cimientos 16 y 19).** Las tarjetas del horno y del círculo de los mayores dicen lo que hacen solo si el saber se sabe ("horno", "consejo"); si se olvidó, "nadie recuerda usarlo" y no prometen la ración ni el rencor a la mitad. Los estantes de la despensa ahora conservan solo con el saber "almacen" (como el ahumadero sin quien sepa ahumar): olvidado, quedan en el mapa sin efecto y su tarjeta lo dice. Prueba en `vista3.test.ts`.
 
 **Pruebas.** Nuevas: `huertos-causas.test.ts` (limo sobre un bancal vacío no da comida en 30 días; un bancal con limo cosechado rinde ×1,5 y la tarjeta lo dice; muerte de hambre sin semilla, con peste y sin granjeros; carta de huertos secos en el desierto con el 75 % real; `farmsDry` igual a los bancales cuya falta es el agua), la de CIE6-02 en `agua.test.ts` y la de VIS6-02. Banda de la comida: `LENTO=1 npx vitest run src/core/partes/comida.semilla-13+semilla-14.slow.test.ts` pasa (semilla 13: otoños 27,8 · 24,9 · 24,1 · 33,7 · 48,6; semilla 14: 31,3 · 31 · 54,2 · 25,4 · 29,1; sin hambre ni hambrunas). El resto de la batería lenta corre en Actions. En `npm test`, la prueba de costo de los huertos (peor tajada < 8 ms) y la de picos del mapa grande fallaron por la carga de la máquina compartida (18 ms y 11,8 ms); solas dan 4–5 ms, y la del mapa grande pasó en la corrida siguiente; la media por tick de los huertos bajó (0,0015–0,0027 ms, antes 0,0042). Con la máquina a carga 10 en 4 núcleos, la de los huertos volvió a fallar en la corrida completa: su tope del peor tick era el único fijo (8 ms) en vez de `perfLimit(8)` como pide AUD6-09; ahora es estricto con `PERF=1` y holgado en `npm test`, como las demás.
+
+
+## 2026-12-19 · Fase 6 cerrada (completa)
+
+**Qué entra.** 6 (lengua y crónica), 6a y 6a-2 (obras solas, cuartos deducidos, deseos), 6a tramo 2 primera parte (talleres deducidos y calidad de cuartos: el contrato `tallerDe`/`tallerDeOficio` para la 6g), 6b-2 (agua viva: filtraciones, nasa, pozo, acequia, crecida y limo), 6c (mapas grandes sin picos), 6d tramo 1 (sucesos raros), 6e (lo que se ve, deuda de vista de 21 a 4), 6f tramo 1 (huertos vivos, ECON-01), "Solo lo importante pausa" y 7c tramo 0 (tratos).
+
+**Condición y pruebas.** `npm test` 737/737 y build en verde (043fe6a). La batería lenta completa pasó en GitHub Actions sobre 34daf13 (run 50416471300, los 4 grupos); al empujar la etiqueta `fase-6` corre de nuevo sobre el cierre. En el camino la batería encontró y se arreglaron: guardar y seguir distinto de no guardar (los bancales y luego el agua se rearmaban al leerlos: ahora `sim.settleHooks`), la banda de comida en lugares secos (semilla de barba), la estrategia adaptada de las pruebas (huertos de trabajo, piedra en la selva), la hambruna forzada de las eras y la repetición de plantillas de la crónica.
+
+**Revisiones** (en paralelo, cada una con ✅/❌ por cimiento):
+- Jugabilidad: `docs/revisiones/fase-6-jugabilidad.md`. Apta con reparos, sin P0. Tareas REV6C-01..11 (Registro de la crónica congelado, costo del huerto mal dicho en tres textos, saberes sin hoguera que no se ven, y P2).
+- Auditoría: `docs/revisiones/fase-6-auditoria.md`. Tres P0 (limo que daba comida solo, mirar el agua cambiaba la partida, causas de la comida de antes de la 6f), arreglados en 4a809ee junto con CIE6-04 (bundle de la pantalla de 375 a 266 KB, con control en el build) y CIE6-05 (un solo recuento de huertos). El resto, CIE6-06..16, queda en el backlog.
+- Vista y profundidad: `docs/revisiones/fase-6-vista.md`. Único P0, faltaban las fichas de la 6b: escritas en el cierre. VIS6-02 (horno, círculo y estantes que mentían al olvidarse) arreglado en 4a809ee. Deuda de vista: tope 4 (relato, surco, corral, narria) más 4 efectos que tienen dibujo pero cuyo número no se ve (galería, acequia en huertos, piedra pulida, luz fría): VIS6-04 pide contarlos.
+
+**Decisiones del cierre para la 6g** (propuestas por el agente de vista, aceptadas):
+1. La mano sale de `A_FLAGS` a un campo propio de 16 bits (`A_GEAR`, el paso de los agentes pasa de 8 a 9): la mano dice lo que la persona lleva (6g), no lo que sabe; resuelve también CIE6-16.
+2. La vasija guarda 25 raciones como hoy, no unas 10 como decía el diseño: así no se mueve ECON-01, recién medida.
+3. La ropa (E1, "Ojo en el hueso") pasa al tramo 2 de la 6g: el frío y el desgaste de la ropa llegan recién ahí, y un abrigo que se ve pero no hace nada rompería el cimiento 19.
+
+**Pendiente.** Bench de "Mapas grandes" en el teléfono de David (no se midió tras la 6c tramo 2). De la 6a tramo 2: despensa y comedor que cava la colonia, leña, tumbas, reparación, lente de cuartos. Los tramos siguientes de 6f, 7c, 6d. Tareas REV6C, CIE6-06..16 y VIS6-03..12 en el backlog.
+
+**Lo que sigue.** 6g "Hecho a mano", tramo 1 (herramientas y recipientes), con las fichas G1–G13 escritas en `docs/diseno.md`.
