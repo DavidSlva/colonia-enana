@@ -19,7 +19,7 @@ export { CREATURE_SIZE, CREATURE_KINDS, creatureSprite } from "./creatures";
 export { ICON_SIZE, ICON_NAMES, type IconName, iconSprite, moodIcon, MARK_NAMES, type MarkName, markSprite } from "./icons";
 export {
   type AnyCanvas, type Rect, type TileAtlas, type IconAtlas, type DwarfSheet,
-  createCanvas, putSprite, toImageData, spriteCanvas, buildAtlas, buildIconAtlas, dwarfSheet, DwarfCache, SHEET_ACTIVITIES,
+  createCanvas, watchCanvas, canvasEpoch, markCanvasesLost, canvasBlank, putSprite, toImageData, spriteCanvas, buildAtlas, buildIconAtlas, dwarfSheet, DwarfCache, SHEET_ACTIVITIES,
 } from "./atlas";
 export { MATERIAL_TINT, MATERIAL_TINT_AMOUNT, tintSprite, paintMaterialTile, materialColor, drawnMaterial } from "./materials";
 export {

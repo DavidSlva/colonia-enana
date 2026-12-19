@@ -17,9 +17,38 @@ export function createCanvas(w: number, h: number): AnyCanvas {
     const c = document.createElement("canvas");
     c.width = w;
     c.height = h;
-    return c;
+    return watchCanvas(c);
   }
-  return new OffscreenCanvas(w, h);
+  return watchCanvas(new OffscreenCanvas(w, h));
+}
+
+/**
+ * Lienzos perdidos (bug "no se ven los aldeanos", 2026-12-19). Chrome en Android puede perder el contexto 2D de los
+ * lienzos acelerados (la app pasa a segundo plano, falta memoria de la GPU, se reinicia su proceso): al volver, el
+ * lienzo está en blanco y avisa con `contextrestored`. Lo que se pinta una sola vez (hojas de enanos, atlas, íconos,
+ * terreno horneado) queda vacío para siempre si nadie lo rehace. Cada lienzo de sprites se vigila aquí y una pérdida
+ * sube `canvasEpoch()`: las cachés que lo comparan (DwarfCache, Renderer, WorldMap) se rearman al próximo uso.
+ */
+let epoch = 0;
+const bumpEpoch = (): void => {
+  epoch++;
+};
+/** Sube con cada lienzo de sprites que perdió su contenido. */
+export const canvasEpoch = (): number => epoch;
+/** Marca a mano que los lienzos se perdieron (la sonda de `canvasBlank` lo vio sin evento). */
+export const markCanvasesLost = bumpEpoch;
+/** Vigila un lienzo: si su contexto se pierde y vuelve, sube `canvasEpoch()`. Devuelve el mismo lienzo. */
+export function watchCanvas<C extends AnyCanvas>(c: C): C {
+  (c as unknown as EventTarget).addEventListener?.("contextrestored", bumpEpoch);
+  return c;
+}
+/** ¿El píxel (x, y) del lienzo está transparente? Sonda barata (1 px) para ver si un lienzo pintado quedó en blanco. */
+export function canvasBlank(c: AnyCanvas, x: number, y: number): boolean {
+  try {
+    return ctx2d(c).getImageData(x, y, 1, 1).data[3] === 0;
+  } catch {
+    return false;
+  }
 }
 
 function ctx2d(c: AnyCanvas): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D {
@@ -87,12 +116,25 @@ export function buildAtlas(tileSize = 12, palette: TerrainPalette = terrainPalet
 export interface IconAtlas {
   canvas: AnyCanvas;
   rect(name: IconName): Rect;
+  /** Un píxel opaco del atlas: si sale transparente, el lienzo se perdió (ver `canvasBlank`). */
+  probe: { x: number; y: number };
 }
 
 export function buildIconAtlas(): IconAtlas {
   const canvas = createCanvas(ICON_NAMES.length * ICON_SIZE, ICON_SIZE);
-  ICON_NAMES.forEach((n, i) => putSprite(canvas, iconSprite(n), i * ICON_SIZE, 0));
-  return { canvas, rect: (name) => ({ x: ICON_NAMES.indexOf(name) * ICON_SIZE, y: 0, w: ICON_SIZE, h: ICON_SIZE }) };
+  const probe = { x: 0, y: 0 };
+  ICON_NAMES.forEach((n, i) => {
+    const sp = iconSprite(n);
+    if (i === 0) {
+      const k = sp.px.findIndex((c) => c >>> 24 !== 0);
+      if (k >= 0) {
+        probe.x = k % sp.w;
+        probe.y = (k / sp.w) | 0;
+      }
+    }
+    putSprite(canvas, sp, i * ICON_SIZE, 0);
+  });
+  return { canvas, probe, rect: (name) => ({ x: ICON_NAMES.indexOf(name) * ICON_SIZE, y: 0, w: ICON_SIZE, h: ICON_SIZE }) };
 }
 
 /** Fase 6g (ficha §9): tope de filas de manos por hoja (las combinaciones a la vista son pocas). */
@@ -173,8 +215,16 @@ export function dwarfSheet(seedOrLook: number | DwarfLook, stage = 1): DwarfShee
 /** Caché de hojas por semilla de persona. Las hojas se generan la primera vez que se dibuja a cada enano. */
 export class DwarfCache {
   private sheets = new Map<number, DwarfSheet>();
-  /** Hoja de un enano; si cambió de etapa (creció o envejeció), se rehace. */
+  private epoch = canvasEpoch();
+  /**
+   * Hoja de un enano; si cambió de etapa (creció o envejeció), se rehace. Si los lienzos se perdieron (`canvasEpoch`),
+   * se rehacen todas: si no, las filas armadas antes quedan en blanco y solo se ve a quien estrena una mano (picando).
+   */
   get(seed: number, stage = 1): DwarfSheet {
+    if (this.epoch !== canvasEpoch()) {
+      this.epoch = canvasEpoch();
+      this.sheets.clear();
+    }
     let s = this.sheets.get(seed);
     if (!s || s.stage !== stage) this.sheets.set(seed, (s = dwarfSheet(seed, stage)));
     return s;
