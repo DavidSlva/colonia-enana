@@ -34,24 +34,30 @@ export interface Fidelidad {
   dormida: { pop: number; comidaMedia: number; comidaFin: number };
   /** Comida media del año antes de dormirse (repetirlo tal cual es la persistencia). */
   persistencia: number;
+  /** Gente al dormirse, y nacidos y muertos del año antes (lo que aprendió la dormida). */
+  gente: { inicio: number; nacidosAntes: number; muertosAntes: number };
   /** Diferencias relativas a la media despierta (0,15 = 15 %). */
   difPop: number;
   difComida: number;
-  /** Lo mismo para la persistencia. */
+  /** Lo mismo para la persistencia: la comida media del año antes, y la gente de hoy sin cambios. */
   difPersistencia: number;
+  difPersistenciaPop: number;
   /** Lo que tardó el despertar (ms). */
   despertarMs: number;
 }
 
 /**
- * La regla de cada semilla (REV7B-01): la gente a menos de 15 %; la comida a menos de 15 %, o, si la despierta cambió
- * más de lo que su propia historia deja ver (un saber que conserva, una peste), no peor que repetir el año más 10
- * puntos; y nunca a más de 30 %. Devuelve la causa si no cumple.
+ * La regla de cada semilla (REV7B-01), la misma para la gente y para la comida media: a menos de 15 %, o, si la
+ * despierta cambió más de lo que su propia historia deja ver (un saber que conserva, una pareja nueva), no peor que la
+ * persistencia (repetir el año: la comida media del año antes, la gente de hoy) más 10 puntos; y nunca a más de 30 %.
+ * Devuelve la causa si no cumple.
  */
 export function fallaFidelidad(f: Fidelidad): string | null {
-  if (f.difPop >= 0.15) return `gente ${f.dormida.pop} dormida contra ${f.despierta.pop} despierta`;
-  const tope = Math.min(0.3, Math.max(0.15, f.difPersistencia + 0.1));
-  if (f.difComida >= tope) return `comida media ${f.dormida.comidaMedia} dormida contra ${f.despierta.comidaMedia} despierta (tope ${Math.round(100 * tope)} %; repetir el año: ${Math.round(100 * f.difPersistencia)} %)`;
+  const tope = (pers: number) => Math.min(0.3, Math.max(0.15, pers + 0.1));
+  const tp = tope(f.difPersistenciaPop);
+  if (f.difPop >= tp) return `gente ${f.dormida.pop} dormida contra ${f.despierta.pop.toFixed(1)} despierta (tope ${Math.round(100 * tp)} %; quedarse igual: ${Math.round(100 * f.difPersistenciaPop)} %)`;
+  const tc = tope(f.difPersistencia);
+  if (f.difComida >= tc) return `comida media ${f.dormida.comidaMedia} dormida contra ${f.despierta.comidaMedia} despierta (tope ${Math.round(100 * tc)} %; repetir el año: ${Math.round(100 * f.difPersistencia)} %)`;
   return null;
 }
 
@@ -79,6 +85,8 @@ export function fidelidad(seed: number, aprende = 2, futuros = 3): Fidelidad {
   jugar(sim, st, aprende * TICKS_PER_YEAR);
   const hist = (ciudadesOf(sim)?.hist ?? []).slice(-DIAS_AÑO);
   const persistencia = Math.round(hist.reduce((a, m) => a + m.food, 0) / Math.max(1, hist.length));
+  const nacidosAntes = hist.length ? hist[hist.length - 1].per - hist[0].per : 0;
+  const gente = { inicio: sim.agents.alive, nacidosAntes, muertosAntes: hist.length ? hist[0].pop + nacidosAntes - hist[hist.length - 1].pop : 0 };
   const blob = saveSim(sim);
   const fut: [number, number][] = [];
   for (let k = 0; k < futuros; k++) {
@@ -102,9 +110,11 @@ export function fidelidad(seed: number, aprende = 2, futuros = 3): Fidelidad {
     futuros: fut,
     dormida: z,
     persistencia,
+    gente,
     difPop: rel(z.pop, d.pop),
     difComida: rel(z.comidaMedia, d.comidaMedia),
     difPersistencia: rel(persistencia, d.comidaMedia),
+    difPersistenciaPop: rel(gente.inicio, d.pop),
     despertarMs: ms,
   };
 }

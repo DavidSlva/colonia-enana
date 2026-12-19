@@ -131,7 +131,7 @@ export class Forager {
       else if (jobs.kind[id] === Mark.Dig && tiles[t] === Tile.Fungus) marked++;
     }
     // Meta según la estación: al filo en primavera e invierno, acopio (parcial) en verano y otoño.
-    const target = Math.ceil(alive * forageTargetDays(season));
+    const target = Math.ceil(alive * forageTargetDays(season, climateOf(sim)));
     const per = Math.max(1, fy[season] ?? 1);
 
     // Con comida de sobra (huerto, evento), se sueltan las recolecciones que nadie empezó.
@@ -172,8 +172,14 @@ export class Forager {
   }
 }
 
-/** Días de comida que la recolección busca tener en esa estación (0 = primavera … 3 = invierno). */
-export function forageTargetDays(season: number): number {
+/**
+ * Días de comida que la recolección busca tener en esa estación (0 = primavera … 3 = invierno). Con `clim`: donde
+ * el invierno no hiela y la ladera sigue dando (selva, invierno suave), el invierno se acopia como el otoño, porque
+ * lo guardado se sigue pudriendo y no hay helada que lo frene (decisión "La despensa llena: no se siembra más", la
+ * selva). Sin `clim`, la tabla de siempre.
+ */
+export function forageTargetDays(season: number, clim?: { cold: readonly boolean[]; forageYield: readonly number[] }): number {
+  if (season === 3 && clim && !clim.cold[3] && (clim.forageYield[3] ?? 0) > 0) return FORAGE_TARGET_BY_SEASON[2] ?? FORAGE_TARGET_DAYS;
   return FORAGE_TARGET_BY_SEASON[season] ?? FORAGE_TARGET_DAYS;
 }
 
