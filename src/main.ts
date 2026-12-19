@@ -16,7 +16,7 @@ import {
   esc, shortDate, renderGoals, renderGoalDetail, renderPendingButton, renderPendingList, renderHitos, renderGuide,
 } from "./client/colony-ui";
 import {
-  indiceHtml, relatoHtml, registroHtml, mitosHtml, biografiaHtml, consultaDe, juntarPagina, mismoFiltro, parseMarcador, firstVisible, resumenLineas, refFromTap,
+  indiceHtml, relatoHtml, registroHtml, mitosHtml, biografiaHtml, consultaDe, juntarPagina, pedidoRegistro, mismoFiltro, parseMarcador, firstVisible, resumenLineas, refFromTap,
   FILTRO_INICIAL, type FiltroRegistro, type Marcador,
 } from "./client/cronica-ui";
 import type { CronicaMsg, CronicaReq } from "./core/protocol";
@@ -24,6 +24,7 @@ import type { CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } fr
 import type { EventCard } from "./core/people/api";
 import { formatDate, dateOf, SEASONS, TICKS_PER_DAY, DAYS_PER_SEASON } from "./core/calendar";
 import { DEFAULT_AUTOPAUSE, foodPauses, modeOf, type AutoPauseSettings } from "./core/autopause";
+import { FARM_COST } from "./core/systems/tuning";
 import { Renderer, type Selection, FAR_TILE } from "./client/render";
 import { attachInput, type Tool, type Rect } from "./client/input";
 import { type Camera, clampRect, screenToTile, snapTile, snapZoom } from "./client/camera";
@@ -33,7 +34,7 @@ import {
 } from "./client/storage";
 import { feedback, SnapshotWatcher, settings, type FeedbackType } from "./feel";
 import {
-  StoneWatcher, animalNear, animalsOf, hearthAt, hearthRisk, renderAnimalCard, renderHearthCard, renderStore, HEARTH_STONE, type AnimalAt,
+  StoneWatcher, animalNear, animalsOf, hearthAt, hearthRisk, renderAnimalCard, renderHearthCard, renderStore, HEARTH_STONE, farmCostLabel, type AnimalAt,
 } from "./client/stone-ui";
 import { FA_DANGEROUS } from "./core/protocol";
 import { renderTradition, renderPantheon, winterChip, lifeStoreHtml } from "./client/lore-ui";
@@ -120,8 +121,9 @@ const feel = <K extends FeedbackType>(t: K, p: Parameters<typeof feedback.emit<K
 };
 let watch = new SnapshotWatcher(feel);
 
-/** Piedra por casilla de huerto (FARM_COST de src/core/sim.ts). */
-const FARM_STONE = 2;
+/** Piedra por casilla de huerto (FARM_COST de systems/tuning.ts; REV6C-02: también el texto del menú). */
+const FARM_STONE = FARM_COST;
+$("farm-cost").textContent = farmCostLabel();
 const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0" };
 
 // --- Mensajes de la simulación ---
@@ -2406,7 +2408,7 @@ function onLifeSnapshot(m: Snapshot): void {
   for (const e of m.events ?? []) if (e.type === "default_choice") defaultsUnseen = [...defaultsUnseen, { title: e.title, option: e.option }].slice(-DEFAULTS_KEEP);
   if (!m.slow) return;
   const season = dateOf(m.tick).season;
-  const chip = winterChip(m.slow.winter, season, m.slow.saberVe?.cuenta ?? true);
+  const chip = winterChip(m.slow.winter, season, m.slow.saberVe?.cuenta ?? true, m.slow.cold?.[3] ?? true);
   const k = chip ? `${chip.text}|${chip.warn}` : "";
   if (k !== winterKey) {
     winterKey = k;
@@ -3339,6 +3341,8 @@ const reader = {
   filter: { ...FILTRO_INICIAL } as FiltroRegistro,
   reg: null as { q: ConsultaHechos; facts: HechoView[] } | null,
   regTotal: 0,
+  /** Versión de la crónica de la primera página del registro que se ve (REV6C-01). */
+  regV: undefined as number | undefined,
   myths: null as MitoView[] | null,
   mythsV: undefined as number | undefined,
   /** Párrafo al que saltar cuando llegue el capítulo ("Seguir leyendo"). */
@@ -3483,7 +3487,7 @@ function showReaderTab(request: boolean): void {
     if (request) sendCronica({ type: "relato", chapter: reader.chapter });
   } else if (reader.tab === "registro") {
     drawRegistro();
-    if (request && !reader.reg) sendCronica({ type: "cronica", q: consultaDe(reader.filter, 0) });
+    if (request) sendCronica(pedidoRegistro(reader.filter, reader.reg, reader.regV));
   } else {
     cronBody.innerHTML = reader.myths ? mitosHtml(reader.myths) : `<p class="empty">Cargando…</p>`;
     cronBody.scrollTop = 0;
@@ -3527,6 +3531,7 @@ function onCronica(m: CronicaMsg): void {
     if (!next) return;
     reader.reg = next;
     reader.regTotal = m.total;
+    if ((m.q.offset ?? 0) === 0) reader.regV = m.v;
     if (dlgCronica.open && reader.tab === "registro") drawRegistro();
   } else if (m.type === "relato") {
     const changed = reader.relatoV !== m.v;

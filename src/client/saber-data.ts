@@ -34,7 +34,10 @@ export function saberDataOf(sim: Sim): SaberData | null {
   if (!s) return null;
   const v = s.views();
   return {
-    known: v.known.map((k) => ({ ...k, carrierAgents: k.carriers.map((c) => n0(sim, c.id)), learnerAgents: k.learners.map((l) => n0(sim, l.id)) })),
+    known: v.known.map((k) => {
+      const f = faltaOf(sim, k);
+      return { ...k, carrierAgents: k.carriers.map((c) => n0(sim, c.id)), learnerAgents: k.learners.map((l) => n0(sim, l.id)), ...(f ? { falta: f } : {}) };
+    }),
     lines: v.lines.map((l) => ({ ...l, assignedAgent: l.assigned ? n0(sim, l.assigned.id) : -1 })),
     libro: libroOf(sim, v.known),
     novedades: novedadesOf(sim),
@@ -53,6 +56,13 @@ export function novedadesOf(sim: Sim): NovedadMsg[] {
 }
 
 const DEF = new Map(DESCUBRIMIENTOS.map((d) => [d.id, d]));
+
+/** REV6C-03: lo que le falta a un saber sabido para verse (systems/vista.ts), o undefined. */
+function faltaOf(sim: Sim, k: { id: string; state: number }): string | undefined {
+  if (k.state !== 2) return undefined;
+  const u = DEF.get(k.id)?.unlocks;
+  return (u?.length && vistaOf(sim)?.faltaVerse(u)) || undefined;
+}
 
 /**
  * Fase 6e: el Libro de inventos (docs/diseno.md, "Descubrimientos que se ven", regla 9). Una página por saber sabido u
@@ -109,6 +119,8 @@ export function libroOf(sim: Sim, known: readonly { id: string; name: string; st
     if (st && k.state === 3 && lr !== undefined) pg.lostYear = dateOf(st.t[lr]).year;
     const ve = DEF.get(k.id)?.seVe?.vista;
     if (ve) pg.vista = ve;
+    const f = faltaOf(sim, k);
+    if (f) pg.falta = f;
     return pg;
   });
 }
@@ -130,7 +142,7 @@ export class SaberEraFeed {
   next(sim: Sim): { saber?: SaberData | null; era?: EraView | null } {
     const out: { saber?: SaberData | null; era?: EraView | null } = {};
     const s = saberOf(sim);
-    const sk = s ? `${s.version}|${sim.agents.alive}|${sim.agents.count}|${vistaOf(sim)?.version ?? 0}` : "none";
+    const sk = s ? `${s.version}|${sim.agents.alive}|${sim.agents.count}|${vistaOf(sim)?.version ?? 0}|${vistaOf(sim)?.hayFuego() ? 1 : 0}` : "none";
     if (sk !== this.saberKey) {
       this.saberKey = sk;
       this.data = saberDataOf(sim);

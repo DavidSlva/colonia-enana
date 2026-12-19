@@ -257,6 +257,16 @@ export const HUNT_REPATHS = 4;
 export const MAX_HEARTHS = 32;
 /** Piedra que cuesta una hoguera (un círculo de piedras). */
 export const HEARTH_COST = 3;
+/**
+ * Piedra por casilla de bancal (fase 6f: 2; una casilla ya no alimenta a 8 sino a un tercio de enano). Vive aquí (y
+ * no en sim.ts, que la reexporta) para que la pantalla y los textos la lean sin traer el núcleo (REV6C-02).
+ */
+export const FARM_COST = 2;
+/** Un costo de piedra en palabras ("dos piedras"), para los textos que lo dicen. */
+export function piedrasEnPalabras(n: number): string {
+  const w = ["cero", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"][n] ?? String(n);
+  return `${w} ${n === 1 ? "piedra" : "piedras"}`;
+}
 /** Cada cuántos ticks se revisan las hogueras (combustible, frío, incendio, cocinar y tallar). */
 export const FIRE_PERIOD = 100;
 /** Ticks que dura encendida una unidad de combustible (2 por día y hoguera). */

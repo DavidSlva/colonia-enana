@@ -186,7 +186,8 @@ export interface SlowInfo {
   /** Métricas de la colonia (src/content/types.ts, Metrica). */
   metrics: Record<string, number>;
   /** Colonos con herida grave (agente y nombre). */
-  injured: { agent: number; name: string }[];
+  /** `fem`: es mujer (REV6C-09: "herida grave"). */
+  injured: { agent: number; name: string; fem?: boolean }[];
   /** Colonos sin nada que hacer desde hace más de medio día. */
   idle: { agent: number; name: string }[];
   /** Trabajos sin reclamar (0 = no hay nada marcado que hacer). */
@@ -655,12 +656,16 @@ export interface LibroPagina {
   primera?: string;
   /** Lo que se ve de él hoy (seVe.vista). */
   vista?: string;
+  /** REV6C-03: lo que le falta para verse ("Todavía no se ve: falta una hoguera encendida."). */
+  falta?: string;
   /** Portadores vivos. */
   carriers: number;
   /** Año en que se olvidó (si está olvidado). */
   lostYear?: number;
 }
 export type SaberUI = SaberView & {
+  /** REV6C-03: lo que le falta a su objeto para verse (como en el Libro). */
+  falta?: string;
   /** Colono de cada portador y aprendiz (mismo orden que `carriers` y `learners`); −1 si no tiene. */
   carrierAgents?: number[];
   learnerAgents?: number[];

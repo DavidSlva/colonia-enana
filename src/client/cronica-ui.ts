@@ -6,6 +6,7 @@
 import { HechoTipo, type BiografiaView, type CapituloView, type ConsultaHechos, type HechoView, type MitoView, type Parrafo, type Ref, type RelatoView } from "../core/cronica/api";
 import { dateOf, SEASONS } from "../core/calendar";
 import { esc } from "./colony-ui";
+import type { CronicaReq } from "../core/protocol";
 
 // --- Párrafos con referencias tocables ---
 
@@ -229,6 +230,15 @@ export function mismoFiltro(a: ConsultaHechos, b: ConsultaHechos): boolean {
   const k = (q: ConsultaHechos) =>
     JSON.stringify([q.person ?? null, q.kinds ?? null, q.minImportance ?? 1, q.order ?? "nuevos", q.fromTick ?? null, q.toTick ?? null, q.city ?? null, q.seleccion ?? null]);
   return k(a) === k(b);
+}
+
+/**
+ * REV6C-01: lo que se pide al abrir el lector o la pestaña Registro. Se pide siempre: con la versión de lo que ya se
+ * ve (el worker no responde si no cambió nada) o sin ella si no hay nada (filtro nuevo, otra partida). Antes se pedía
+ * solo si no había nada, y el registro quedaba congelado en lo que se vio la primera vez.
+ */
+export function pedidoRegistro(f: FiltroRegistro, reg: { facts: HechoView[] } | null, regV: number | undefined): CronicaReq {
+  return { type: "cronica", q: consultaDe(f, 0), v: reg ? regV : undefined };
 }
 
 /**

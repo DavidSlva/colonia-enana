@@ -177,9 +177,12 @@ export function spiritLine(spirit: string | undefined, believers: number | undef
   return `<p class="card-spirit">🗿 ${believers ? `Los devotos lo leen como una señal de <b>${esc(spirit)}</b>.` : `Sería una señal de <b>${esc(spirit)}</b>, pero hoy nadie en la colonia cree en los espíritus.`}</p>`;
 }
 
-/** Texto corto del invierno para el HUD: "❄ 8/15" (días de invierno cubiertos), o "" si no hace falta. */
-export function winterChip(w: WinterOutlook | null | undefined, season: number, cuenta = true): { text: string; warn: boolean; label: string } | null {
-  if (!w || w.mouths <= 0) return null;
+/**
+ * Texto corto del invierno para el HUD: "❄ 8/15" (días de invierno cubiertos), o "" si no hace falta. `coldWinter`
+ * false (el invierno no hiela en este lugar): sin aviso de invierno (REV6C-09); la falta de comida la avisa Pendientes.
+ */
+export function winterChip(w: WinterOutlook | null | undefined, season: number, cuenta = true, coldWinter = true): { text: string; warn: boolean; label: string } | null {
+  if (!w || w.mouths <= 0 || !coldWinter) return null;
   // Solo cuando importa (poca información a la vez): desde el verano, si la comida no alcanza para el invierno.
   // Si alcanza, la cuenta queda en el almacén.
   if (season === 0 || w.enough) return null;
@@ -197,6 +200,9 @@ export function lifeStoreHtml(
   helada?: number | null,
 ): string {
   let h = helada !== undefined ? `<p class="hint helada">${esc(heladaTexto(helada))}</p>` : "";
+  // REV6C-09: donde el invierno no hiela no hay cuenta del invierno ("en este lugar no hiela" y "⚠ No alcanza: …
+  // días de invierno" se contradecían). Que la comida no alcance lo avisa Pendientes, como en cualquier estación.
+  if (!coldWinter) w = null;
   if (w && w.mouths > 0 && !cuenta) {
     const cover = Math.floor(Math.min(w.coverDays, w.winterDays));
     h += `<h4>Invierno</h4><div class="winter${w.enough ? "" : " warn"}">`;

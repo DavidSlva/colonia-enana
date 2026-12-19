@@ -1370,11 +1370,15 @@ export class Huertos {
     const sim = this.sim;
     const c = CULTIVOS[b.crop];
     const season = dateOf(sim.tick).season;
+    // REV6C-05: el renglón, los días y el "¿Por qué?" salen del mismo cálculo, hecho ahora (b.pct es la medida del
+    // día, la que hizo crecer; si se escardó o regó después, el renglón decía otra cosa que el "¿Por qué?"). Leer no
+    // cambia nada: conditions() no toca el bancal.
+    const [pct, lack, lack2] = this.conditions(b, season);
     // Días que faltan al ritmo de hoy (nunca se promete un día que no llegará).
     const left = c.ciclo * 100 - b.growth;
-    const faltan = b.pct > 0 ? Math.max(1, Math.ceil(left / b.pct)) : null;
+    const faltan = pct > 0 ? Math.max(1, Math.ceil(left / pct)) : null;
     const line1 = b.fallow && b.stage === Etapa.Vacio ? `${c.name} · vacío (lo dejaste descansar)` : TEXTOS.linea1(c.name, b.stage, faltan, this.seeds[b.crop] <= 0);
-    const line2 = lineaCrece(b.pct, b.lack2 ? [b.lack, b.lack2] : b.lack ? [b.lack] : [], c.orilla);
+    const line2 = lineaCrece(pct, lack2 ? [lack, lack2] : lack ? [lack] : [], c.orilla);
     let line3: string;
     if (b.pest === Peste.Moho) line3 = b.pStage === PesteEtapa.Senal ? TEXTOS.mohoSenal(b.pDays) : TEXTOS.mohoBrote;
     else if (b.pest === Peste.Mosquilla) line3 = b.pStage === PesteEtapa.Senal ? TEXTOS.mosqSenal(b.pDays) : TEXTOS.mosqBrote;
@@ -1390,7 +1394,7 @@ export class Huertos {
     const fs = this.factors(b, b.crop, season);
     const word = (v: number) => (v >= 100 ? "bien" : v >= 75 ? "justa" : v > 0 ? "mal" : "nada");
     const icon: Record<number, string> = { [Falta.Agua]: "💧 Agua", [Falta.Sol]: "☀ Luz", [Falta.Hondura]: "☀ Hondura", [Falta.Frio]: "❄ Frío y calor", [Falta.Cama]: "🟫 Cama", [Falta.Maleza]: "🌿 Cuidado" };
-    if (b.pct < 100) why.push(`Crece al ${b.pct} % porque lo peor que tiene es ${b.lack === Falta.Agua ? "el agua" : b.lack === Falta.Cama ? "la cama" : b.lack === Falta.Maleza ? "la maleza" : b.lack === Falta.Frio ? "el frío" : b.lack === Falta.Moho ? "el moho" : "la luz"}.`);
+    if (pct < 100) why.push(`Crece al ${pct} % porque lo peor que tiene es ${lack === Falta.Agua ? "el agua" : lack === Falta.Cama ? "la cama" : lack === Falta.Maleza ? "la maleza" : lack === Falta.Frio ? "el frío" : lack === Falta.Moho ? "el moho" : "la luz"}.`);
     for (const x of fs) {
       let extra = "";
       if (x.f === Falta.Cama) extra = b.bed > 0 ? ` Ya dio ${b.bed} ${b.bed === 1 ? "cosecha" : "cosechas"}.` : " Es nueva.";
@@ -1423,8 +1427,8 @@ export class Huertos {
       line1,
       line2,
       line3,
-      pct: b.pct,
-      icon: b.pest ? PESTES[b.pest].id : b.pct < 75 ? FALTAS[b.lack].id : "",
+      pct,
+      icon: b.pest ? PESTES[b.pest].id : pct < 75 ? FALTAS[lack].id : "",
       why,
       crops,
       cropId: b.crop,

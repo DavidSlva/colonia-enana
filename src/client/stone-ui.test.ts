@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { StoneWatcher, animalNear, hearthAt, hearthRisk } from "./stone-ui";
 import { buildPending } from "./pending";
 import { FA_HUNTED, FAUNA_STRIDE, type Snapshot, type StoneInfo } from "../core/protocol";
@@ -52,5 +52,50 @@ describe("interfaz de la fase 3", () => {
     const base = { cards: [], readCards: new Set<number>(), colonists: [], newDeaths: new Set<number>(), food: 100, alive: 3, hungry: 0, goalsDone: [] };
     expect(buildPending({ ...base, slow: { ...slow, stone: stone({ hearths: 2, hearthsLit: 1, fuel: 0 }) } })[0]).toMatchObject({ key: "fuel", action: { kind: "store" } });
     expect(buildPending({ ...base, slow: { ...slow, stone: stone({ hearths: 2, hearthsLit: 1, fuel: 3 }) } })).toEqual([]);
+  });
+});
+
+describe("REV6C-02: el costo del huerto sale de FARM_COST", () => {
+  const storeHtml = (render: typeof import("./stone-ui").renderStore) => {
+    const el = { innerHTML: "", querySelectorAll: () => [] } as unknown as HTMLElement;
+    render(el, { food: 10, stone: 10, ore: 0, alive: 3, stone2: null }, () => {});
+    return el.innerHTML;
+  };
+  const textos = async () => {
+    const ui = await import("./stone-ui");
+    const { PISTAS } = await import("../content/hints");
+    return { menu: ui.farmCostLabel(), almacen: storeHtml(ui.renderStore), tip: PISTAS.find((p) => p.id === "pista_huerto")!.texto };
+  };
+
+  it("los tres textos dicen el costo de verdad", async () => {
+    const { FARM_COST } = await import("../core/sim");
+    expect(FARM_COST).toBe(2);
+    const t = await textos();
+    expect(t.menu).toContain(`${FARM_COST} 🪨 por casilla`);
+    expect(t.almacen).toContain(`Huertos (${FARM_COST} por casilla)`);
+    expect(t.tip).toContain("Cada casilla gasta dos piedras");
+  });
+
+  it("con FARM_COST = 3 cambian los tres", async () => {
+    vi.resetModules();
+    vi.doMock("../core/systems/tuning", async (orig) => ({ ...(await orig<typeof import("../core/systems/tuning")>()), FARM_COST: 3 }));
+    try {
+      const t = await textos();
+      expect(t.menu).toContain("3 🪨 por casilla");
+      expect(t.almacen).toContain("Huertos (3 por casilla)");
+      expect(t.tip).toContain("Cada casilla gasta tres piedras");
+    } finally {
+      vi.doUnmock("../core/systems/tuning");
+      vi.resetModules();
+    }
+  });
+
+  it("el menú de index.html no trae otro número escrito a mano", async () => {
+    const nodeFs = "node:fs";
+    const fs = (await import(/* @vite-ignore */ nodeFs)) as { readFileSync(p: URL, e: string): string };
+    const html = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+    const m = html.match(/<small id="farm-cost">(\d+) 🪨 por casilla/);
+    expect(m, "el texto del huerto lleva id=farm-cost (main.ts lo arma con farmCostLabel)").not.toBeNull();
+    expect(Number(m![1])).toBe((await import("../core/systems/tuning")).FARM_COST);
   });
 });

@@ -973,16 +973,20 @@ function vendado(person: number): boolean {
   return !!h && h.g > 0 && h.u > s.tick && s.saber?.unlocked("curar") === true;
 }
 
-function injuredList(): { agent: number; name: string }[] {
+function injuredList(): { agent: number; name: string; fem?: boolean }[] {
   const s = sim!;
   const inj = eventsOf(s)?.state.injuries;
   if (!inj || inj.size === 0) return [];
   const a = s.agents;
-  const out: { agent: number; name: string }[] = [];
+  const out: { agent: number; name: string; fem?: boolean }[] = [];
+  const pp = s.people instanceof People ? s.people : null;
   for (let i = 0; i < a.count; i++) {
     if (a.tier[i] === 0 || a.activity[i] === Activity.Dead) continue;
     const h = inj.get(a.nameId[i]);
-    if (h && h.g && h.u > s.tick) out.push({ agent: i, name: s.names[a.nameId[i]] ?? "Un colono" });
+    if (!h || !h.g || h.u <= s.tick) continue;
+    // REV6C-09: la concordancia ("herida grave"): el sexo de la persona (0 = mujer, people.ts).
+    const fem = pp !== null && a.nameId[i] < pp.count && pp.sex[a.nameId[i]] === 0;
+    out.push({ agent: i, name: s.names[a.nameId[i]] ?? "Un colono", ...(fem ? { fem: true } : {}) });
   }
   return out;
 }

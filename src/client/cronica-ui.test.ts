@@ -2,12 +2,12 @@ import { describe, it, expect, beforeAll } from "vitest";
 import {
   cleanRefs, parrafoHtml, yearsLabel, parseMarcador, firstVisible, consultaDe, juntarPagina, mismoFiltro, indiceHtml, relatoHtml,
   registroHtml, mitosHtml, biografiaHtml, roman, FILTRO_INICIAL, PAGE, MAX_LIMIT, GRUPOS,
-  refNear,
+  refNear, pedidoRegistro,
 } from "./cronica-ui";
 import { answerCronica, sanitize } from "./cronica-data";
 import { demoPartida } from "./cronica-fixtures";
 import { HechoTipo, type CronicaApi, type HechoView, type Parrafo } from "../core/cronica/api";
-import { TICKS_PER_YEAR } from "../core/calendar";
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../core/calendar";
 
 /** La crónica de ejemplo: una partida real corta (la misma que `?demo=cronica`, con menos años). */
 let api: CronicaApi;
@@ -182,6 +182,26 @@ describe("Fase 6: versión para no rearmar", () => {
     // un capítulo que no existe: solo el índice
     const none = answerCronica(api, { type: "relato", chapter: 9999 });
     expect(none?.type === "relato" && none.view).toBeNull();
+  });
+});
+
+describe("REV6C-01: el Registro se pone al día al volver a abrirlo", () => {
+  it("se pide siempre con la versión: sin cambios no hay respuesta; con un hecho nuevo, llega arriba y la cuenta sube", () => {
+    const { sim, api: a } = demoPartida({ years: 0 });
+    const open = (reg: { facts: HechoView[] } | null, regV: number | undefined) => answerCronica(a, pedidoRegistro(FILTRO_INICIAL, reg, regV));
+    // Primera vez: sin nada, se pide sin versión.
+    expect(pedidoRegistro(FILTRO_INICIAL, null, 7).v).toBeUndefined();
+    const r1 = open(null, undefined);
+    if (r1?.type !== "cronica") throw new Error("sin respuesta");
+    const reg = juntarPagina(null, r1.q, r1.facts)!;
+    // Se vuelve a abrir sin que pase nada: el worker no rearma.
+    expect(open(reg, r1.v)).toBeNull();
+    // Pasa algo y se vuelve a abrir: llega el hecho nuevo arriba, con más hechos.
+    sim.cronica!.record({ t: sim.tick + 5 * TICKS_PER_DAY, k: HechoTipo.Otro, i: 2, x: "Un hecho nuevo del día cinco." });
+    const r2 = open(reg, r1.v);
+    if (r2?.type !== "cronica") throw new Error("el registro quedó congelado");
+    expect(r2.total).toBe(r1.total + 1);
+    expect(plain(parrafoHtml(r2.facts[0].text))).toContain("Un hecho nuevo del día cinco");
   });
 });
 

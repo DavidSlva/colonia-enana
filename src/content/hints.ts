@@ -9,6 +9,7 @@
  *  - Todas quedan en Menú → Guía para releerlas.
  */
 import type { Pista } from "./types";
+import { FARM_COST, piedrasEnPalabras } from "../core/systems/tuning";
 
 export const PISTAS: readonly Pista[] = [
   // --- Cámara y mapa ---
@@ -26,7 +27,7 @@ export const PISTAS: readonly Pista[] = [
   { id: "pista_agua", tema: "peligro", prioridad: 65, ancla: "mapa", si: [{ m: "agua_expuesta", op: ">=", v: 1 }], texto: "Cavaste junto al agua. Las paredes húmedas pueden filtrar y anegar la galería." },
 
   // --- Comida ---
-  { id: "pista_huerto", tema: "comida", prioridad: 88, ancla: "herramienta_huerto", si: [{ m: "huertos", op: "==", v: 0 }, { m: "dia", op: ">=", v: 1 }], texto: "En 🔨 Construir elige 🌱 Huerto y marca suelo libre. Cada casilla gasta cinco piedras 🪨 y da hongos." },
+  { id: "pista_huerto", tema: "comida", prioridad: 88, ancla: "herramienta_huerto", si: [{ m: "huertos", op: "==", v: 0 }, { m: "dia", op: ">=", v: 1 }], texto: `En 🔨 Construir elige 🌱 Huerto y marca suelo libre. Cada casilla gasta ${piedrasEnPalabras(FARM_COST)} 🪨 y da hongos.` },
   { id: "pista_huerto_sin_piedra", tema: "comida", momento: "huerto_sin_piedra", prioridad: 70, ancla: "hud_piedra", texto: "Sin piedra no hay huerto. Excava roca para juntar más." },
   { id: "pista_comida", tema: "comida", prioridad: 80, ancla: "hud_comida", si: [{ m: "comida", op: "<", v: 3, porColono: true }], texto: "La comida 🍄 baja. Más huertos, y que alguien tenga Agricultura en prioridad 1." },
 

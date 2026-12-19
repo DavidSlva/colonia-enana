@@ -200,3 +200,36 @@ describe("el arpón sin cuerda (tajada 3)", () => {
     expect(s.toolDur[0]).toBe(50);
   });
 });
+
+describe("REV6C-03: el saber dice qué le falta para verse", () => {
+  it("sin hoguera encendida, los seis saberes dicen que falta; al encenderla aparecen sus objetos, sale su momento y el renglón se va", async () => {
+    const { libroOf } = await import("../../client/saber-data");
+    const { libroHtml } = await import("../../client/vista-ui");
+    const { FALTA_VERSE } = await import("../../content/vista");
+    const keys = ["conteo", "conserva", "vasijas", "horno", "almacen", "consejo"];
+    const ids = ["muescas", "ahumado", "barro", "horno", "despensa", "consejo"];
+    const b = flat(6, keys);
+    b.s.fuel = 0;
+    b.s.hearthFuel[0] = 0; // la hoguera está, apagada y sin leña
+    b.sim.stock.food = 200;
+    run(b.sim, 2 * TICKS_PER_DAY);
+    expect(b.v.objs.length).toBe(0);
+    const unlocks = (id: string) => DESCUBRIMIENTOS.find((d) => d.id === id)!.unlocks;
+    for (const id of ids) expect(b.v.faltaVerse(unlocks(id)), id).toBe(FALTA_VERSE.hoguera);
+    const known = ids.map((id) => ({ id, name: DESCUBRIMIENTOS.find((d) => d.id === id)!.name, state: 2, carriers: [1] }));
+    const html = libroHtml(libroOf(b.sim, known));
+    expect(html.split("falta una hoguera encendida").length - 1).toBe(ids.length);
+    // Un saber sin objeto que esperar no dice nada.
+    expect(b.v.faltaVerse(unlocks("fuego"))).toBeNull();
+    // Se enciende: al día siguiente están los objetos, ya no falta nada y salen sus primeras veces.
+    b.s.fuel = 80;
+    b.s.hearthFuel[0] = 400;
+    expect(b.v.hayFuego()).toBe(true);
+    run(b.sim, 2 * TICKS_PER_DAY);
+    for (const t of [OBJ_AHUMADERO, OBJ_HORNO, OBJ_ESTANTES, OBJ_CIRCULO, OBJ_VASIJAS]) expect(b.v.objeto(t), `tipo ${t}`).toBeTruthy();
+    for (const id of ids) expect(b.v.faltaVerse(unlocks(id)), id).toBeNull();
+    expect(libroHtml(libroOf(b.sim, known))).not.toContain("falta una hoguera");
+    const vistos = b.v.novedades(20).map((n) => n.id);
+    for (const id of ["muescas", "ahumado", "barro"]) expect(vistos, id).toContain(id);
+  });
+});

@@ -1985,3 +1985,15 @@ Arreglos de la auditoría de cierre (`docs/revisiones/fase-6-auditoria.md`): los
 **Pendiente.** Bench de "Mapas grandes" en el teléfono de David (no se midió tras la 6c tramo 2). De la 6a tramo 2: despensa y comedor que cava la colonia, leña, tumbas, reparación, lente de cuartos. Los tramos siguientes de 6f, 7c, 6d. Tareas REV6C, CIE6-06..16 y VIS6-03..12 en el backlog.
 
 **Lo que sigue.** 6g "Hecho a mano", tramo 1 (herramientas y recipientes), con las fichas G1–G13 escritas en `docs/diseno.md`.
+
+## 2026-12-19 · Arreglos P1 de la revisión de jugabilidad de la fase 6 (REV6C-01, 02, 03) y P2 baratos
+
+**REV6C-01 · El Registro se pide siempre.** Se pedía solo si no había nada. Ahora cada vez que se abre el lector o la pestaña se pide la primera página con la versión de la crónica de lo que ya se ve (`reader.regV`, la de la última primera página recibida); `answerCronica` no responde si nada cambió, así que abrir sin novedades no cuesta nada. Si cambió, llega la primera página de nuevo: las páginas extra que se habían cargado con "Ver más" se pierden, a propósito (lo nuevo va arriba y el desplazamiento se conserva). No se agregó sondeo mientras se lee el Registro (el relato sí lo tiene): rearmar la primera página bajo el dedo movería lo que se está leyendo.
+
+**REV6C-02 · `FARM_COST` se mudó a `systems/tuning.ts`.** sim.ts la reexporta (los imports viejos siguen andando). En `tuning.ts` la pantalla la lee sin traer el núcleo (`revisar-bundle` sigue en verde, `main-*.js` 266,6 KB). `index.html` conserva un número como respaldo hasta que main.ts escribe `farmCostLabel()` en `#farm-cost`; una prueba lee `index.html` y exige que ese número sea `FARM_COST`.
+
+**REV6C-03 · Qué le falta a un saber para verse.** La única condición hoy es la hoguera encendida (todos esos objetos nacen junto a la más vieja). Si una hoguera está encendida pero el objeto todavía no apareció (nace al empezar el día) o no hay lugar, no se dice nada: el renglón solo afirma lo que es verdad. Las vasijas también piden comida cruda; no se dice porque casi siempre la hay. La clave de la foto del saber suma si hay fuego, para que el renglón se vaya al encender sin esperar a la pasada del día.
+
+**P2.** Bancal: el renglón y el "¿Por qué?" salen del mismo cálculo hecho al leer (`conditions()` no toca el bancal, así que leer no cambia la partida); `b.pct` sigue siendo lo que hizo crecer en el día y lo que usa la lente. Trato: renglones de 44 px. "herida grave" con persona femenina. Sin aviso de invierno donde no hiela.
+
+**Pruebas.** `npm test` 745/745 (8 nuevas) y build en verde. Sin pruebas más lentas en la comparación. Playwright en 384×832 (menú Construir, carta del trato, bancales 5 y 6 de la demo, Registro antes y después de correr unos días, Libro y Saber con el renglón).

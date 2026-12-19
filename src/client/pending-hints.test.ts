@@ -69,6 +69,12 @@ describe("Pendientes (EXP-04)", () => {
     expect(l[2].text).toBe("Nadie llega al nivel −2");
     expect(l[3].action).toEqual({ kind: "dig" });
   });
+  it("REV6C-09: \"herida grave\" con una persona femenina", () => {
+    const l = buildPending(
+      base({ slow: { goals: [], canDiscard: true, metrics: {}, injured: [{ agent: 2, name: "Brunilda Hondo", fem: true }, { agent: 4, name: "Olaf" }], idle: [], openJobs: 0, unreachable: [] } }),
+    );
+    expect(l.filter((p) => p.key.startsWith("h")).map((p) => p.text)).toEqual(["Brunilda Hondo está herida grave", "Olaf está herido grave"]);
+  });
 });
 
 describe("Aviso de comida con histéresis", () => {

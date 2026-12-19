@@ -819,6 +819,8 @@ ul.libro .ph { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; 
 ul.libro .palabra { font-style: italic; color: #f0d890; font-size: 14px; }
 ul.libro .palabra small { font-style: normal; color: var(--text); opacity: .75; font-size: 12px; }
 ul.libro p { font-size: 13px; margin: 4px 0 0; line-height: 1.35; }
+/* REV6C-03: lo que le falta a un saber para verse. */
+ul.libro .pf, .saber .pf { color: #f0c070; opacity: 1; }
 ul.libro .fk { opacity: .7; font-size: 12px; }
 ul.libro .why { font-style: italic; opacity: .85; }
 
@@ -845,7 +847,7 @@ ul.libro .why { font-style: italic; opacity: .85; }
 .tr-var { opacity: .85; }
 .tr-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0; }
 .tr-cols h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; opacity: .8; margin: 0 0 3px; }
-.tr-l { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 40px; margin-bottom: 4px; padding: 3px 6px; font-size: 13px; text-align: left; background: #2e271f; border: 1px solid #4a3e30; }
+.tr-l { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 44px; margin-bottom: 2px; padding: 3px 6px; font-size: 13px; text-align: left; background: #2e271f; border: 1px solid #4a3e30; }
 .tr-l[aria-expanded="true"] { border-color: #e8b04a; }
 .tr-i { font-size: 16px; }
 .tr-t { flex: 1; line-height: 1.2; }

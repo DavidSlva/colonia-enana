@@ -11,6 +11,7 @@ import { FOUNDER_SEX } from "./people/life";
 import { nameIndex } from "./names";
 import { DEFAULT_SITE, type SiteParams } from "./world/site";
 import { SITE_BLOB, NUM_MATERIALS_CAP, cleanSite, encodeSiteBlob } from "./lugar";
+import { FARM_COST } from "./systems/tuning";
 
 /**
  * Hechos puntuales para la pantalla (sonido, vibración, efectos). Se anotan donde ocurren, salen del
@@ -463,5 +464,5 @@ export class Sim {
   }
 }
 
-/** Piedra por casilla de bancal (fase 6f: 2; una casilla ya no alimenta a 8 sino a un tercio de enano). */
-export const FARM_COST = 2;
+/** Piedra por casilla de bancal: vive en systems/tuning.ts (REV6C-02, la pantalla la lee sin el núcleo). */
+export { FARM_COST };

@@ -152,7 +152,7 @@ export function buildPending(p: PendingInput): PendingItem[] {
   }
   const s = p.slow;
   if (s) {
-    for (const i of s.injured) out.push({ rank: 4, key: `h${i.agent}`, icon: "🩹", text: `${i.name} está herido grave`, action: { kind: "person", agent: i.agent } });
+    for (const i of s.injured) out.push({ rank: 4, key: `h${i.agent}`, icon: "🩹", text: `${i.name} está ${i.fem ? "herida" : "herido"} grave`, action: { kind: "person", agent: i.agent } });
     for (const u of s.unreachable)
       out.push({
         rank: 6,

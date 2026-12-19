@@ -42,7 +42,7 @@ import { obrasOf } from "./obras";
 import { saberOf } from "../saber";
 import { SKILLS } from "../people/api";
 import { ponerVistaGanchos } from "./vista-ganchos";
-import { OBJETO, TABLA } from "../../content/vista";
+import { FALTA_VERSE, OBJETO, TABLA } from "../../content/vista";
 import { SKILL_LABEL } from "../people/api";
 
 export const VISTA_BLOB = "vista";
@@ -54,6 +54,8 @@ const TABLA_R = 4;
 
 /** Objetos del saber en el mapa (tipo de `nivel`): 1 es la tabla de muescas (campos propios, tajada 2). */
 export const OBJ_TABLA = 1, OBJ_AHUMADERO = 2, OBJ_VASIJAS = 3, OBJ_HORNO = 4, OBJ_ESTANTES = 5, OBJ_CIRCULO = 6, OBJ_PIEDRA = 7;
+/** REV6C-03: el objeto que muestra cada llave del saber (las que solo se ven junto a una hoguera encendida). */
+const OBJ_DE_LLAVE: Record<string, number> = { conteo: OBJ_TABLA, conserva: OBJ_AHUMADERO, vasijas: OBJ_VASIJAS, horno: OBJ_HORNO, almacen: OBJ_ESTANTES, consejo: OBJ_CIRCULO };
 /** Comida cruda que guarda cada vasija; cuántas se hacen como mucho; una de cada VASIJA_ROMPE se rompe por día. */
 export const VASIJA_CAP = 25;
 export const VASIJAS_MAX = 12;
@@ -336,6 +338,25 @@ export class Vista {
     this.tablaN++;
     this.version++;
     if (this.tablaN === 1) this.usar("muescas", -1, this.tabla);
+  }
+
+  /**
+   * REV6C-03: qué le falta al objeto de un saber sabido para verse (por las llaves que abre el saber), o null si ya se
+   * ve o no tiene objeto. Hoy, una hoguera encendida: sin ella no nace ninguno (`objetosDelDia`, `dia`).
+   */
+  faltaVerse(unlocks: readonly string[]): string | null {
+    for (const key of unlocks) {
+      const t = OBJ_DE_LLAVE[key];
+      if (t === undefined || this.sim.saber?.unlocked(key) !== true) continue;
+      const hay = t === OBJ_TABLA ? this.tabla >= 0 : !!this.objeto(t);
+      if (!hay && this.hogueraVieja() < 0) return FALTA_VERSE.hoguera;
+    }
+    return null;
+  }
+
+  /** ¿Hay alguna hoguera encendida? (para que el panel Saber se rearme cuando se enciende o se apaga la última). */
+  hayFuego(): boolean {
+    return this.hogueraVieja() >= 0;
   }
 
   /** Casilla de la hoguera encendida más vieja (-1 si no hay ninguna encendida). */

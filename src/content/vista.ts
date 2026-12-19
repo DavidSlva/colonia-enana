@@ -129,6 +129,15 @@ export const PRESA = {
 export const ARPON_PERDIDO = (quien: string) =>
   `Un pez grande se llevó el arpón de ${quien}: sin cuerda no hubo cómo sujetarlo. Hará falta tallar otra punta.`;
 
+/**
+ * REV6C-03: un saber sabido cuyo objeto todavía no está en el mapa dice qué le falta (Libro y panel Saber). Hoy la
+ * única condición es el fuego: la tabla, las vasijas, el ahumadero, el horno, los estantes y el círculo nacen junto a
+ * la hoguera encendida más vieja (systems/vista.ts).
+ */
+export const FALTA_VERSE = {
+  hoguera: "Todavía no se ve: falta una hoguera encendida.",
+} as const;
+
 /** Novedades del panel Saber. */
 export const NOVEDADES = {
   titulo: "✦ Novedades",

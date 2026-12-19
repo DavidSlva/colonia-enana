@@ -79,6 +79,36 @@ describe("huertos vivos (fase 6f)", () => {
     expect(h.conditions(b, 0)[0]).toBe(100);
   });
 
+  it("REV6C-05: en los bancales de la demo, el renglón y el \"¿Por qué?\" dicen lo mismo (sin esperar a la pasada del día)", async () => {
+    const { demoHuertos } = await import("../client/huertos-demo");
+    const sim = new Sim({ w: 64, h: 64, d: 3, seed: 3, colonists: 4 });
+    registerSystems(sim, { events: false });
+    const at = demoHuertos(sim)!;
+    const h = huertosOf(sim)!;
+    const m = sim.map;
+    let checked = 0;
+    for (let k = 0; k < 10; k++) {
+      const v = h.view(m.idx(at.x + (k % 5) * 3, at.y + Math.floor(k / 5) * 3, at.z))!;
+      expect(v, `bancal ${k}`).toBeTruthy();
+      const words = v.why.filter((w) => /^\S+ [^:]+: (bien|justa|mal|nada)\./.test(w));
+      const mal = words.filter((w) => !/: bien\./.test(w));
+      if (v.pct >= 100) {
+        // "No le falta nada" solo si el "¿Por qué?" no dice nada malo.
+        expect(mal, `bancal ${k}: ${v.line2}`).toEqual([]);
+      } else {
+        expect(v.line2, `bancal ${k}`).toContain(`${v.pct} %`);
+        expect(v.why[0], `bancal ${k}`).toContain(`Crece al ${v.pct} %`);
+        expect(mal.length, `bancal ${k}`).toBeGreaterThan(0);
+      }
+      checked++;
+    }
+    expect(checked).toBe(10);
+    // Los de maleza (5: 8 días; 6: 13 días) ya no dicen "no le falta nada".
+    const v6 = h.view(m.idx(at.x + 3, at.y + 3, at.z))!;
+    expect(v6.line2).not.toMatch(/no le falta nada/);
+    expect(v6.line2).toMatch(/maleza|cuid/i);
+  });
+
   it("las tres líneas de la tarjeta caben en 52 letras en todo el ciclo", () => {
     const sim = gallery(5, 3, 6, 3);
     const h = huertosOf(sim)!;

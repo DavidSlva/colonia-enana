@@ -1408,16 +1408,19 @@ Informe: `docs/revisiones/fase-6-jugabilidad.md` (2026-12-19, commit `34daf13`).
 - `src/main.ts`, `showReaderTab`: pide el registro solo `if (request && !reader.reg)`, y `reader.reg` se borra solo al cambiar el filtro, la persona o la semilla. En la partida de prueba, en el año 2 el Registro mostraba todavía "20 hechos" y el último era del día 8 del año 1.
 - Pedir siempre con la versión (`v`) al abrir el lector o la pestaña; `answerCronica` ya responde `null` si no cambió nada. Otra opción: borrar `reader.reg` cuando la versión de la crónica difiere.
 - **CA:** prueba de pantalla o de Playwright: abrir el Registro, correr 5 días con un hecho nuevo, volver a abrirlo y ver el hecho nuevo arriba, con la cuenta de hechos mayor.
+- ✅ **Hecho (2026-12-19).** `pedidoRegistro` (`cronica-ui.ts`) pide siempre al abrir el lector o la pestaña, con la versión de la primera página que se ve (`reader.regV`) o sin ella si no hay nada; el worker no responde si no cambió nada. Prueba en `cronica-ui.test.ts` (sin cambios no responde; con un hecho nuevo llega arriba y la cuenta sube). Playwright 384×832: de "4 hechos" a "6 hechos" con el del día 3 arriba al volver a abrir.
 
 ### REV6C-02 · El costo del huerto sale de `FARM_COST` · P1 · S
 - `FARM_COST = 2` (`src/core/sim.ts:467`), pero `index.html:80` dice "5 🪨 por casilla", `src/client/stone-ui.ts:219` "Huertos (5 por casilla)" y el tip de 🌱 "Cada casilla gasta cinco piedras".
 - Armar los tres textos con `FARM_COST` (o con un texto común en el cliente que lo lea del protocolo).
 - **CA:** prueba de contenido: ningún texto del cliente dice un costo de huerto distinto de `FARM_COST`; cambiar `FARM_COST` a 3 cambia los tres textos.
+- ✅ **Hecho (2026-12-19).** `FARM_COST` vive en `systems/tuning.ts` (sim.ts lo reexporta) para que la pantalla lo lea sin el núcleo. El menú (`farmCostLabel`, en `#farm-cost`), el almacén (también hogueras y herramientas con `HEARTH_COST` y `TOOL_STONE`) y la pista (`piedrasEnPalabras`: "dos piedras") salen de él; el `FARM_STONE` de main.ts también. Prueba en `stone-ui.test.ts`, con `FARM_COST = 3` simulado.
 
 ### REV6C-03 · El saber dice qué le falta para verse · P1 · S
 - Muescas, barro cocido, ahumadero, horno, estantes y círculo solo aparecen con una hoguera encendida (o en su lugar). En la partida sin hoguera, "Muescas de cuenta" (día 41) y "Barro cocido" (día 59) entraron al Libro sin objeto, sin momento y sin decir por qué.
 - En el Libro y en el Saber, un renglón "Todavía no se ve: falta una hoguera encendida" (un campo `sirve` o `requiere` en `seVe`). El momento de primera vez sale cuando el objeto aparece, como hoy.
 - **CA:** prueba de pantalla: con el saber aprendido y sin hoguera, el Libro muestra el renglón; al encender una hoguera el objeto aparece, sale el momento y el renglón se va.
+- ✅ **Hecho (2026-12-19).** `Vista.faltaVerse(unlocks)` (núcleo, por las llaves conteo, conserva, vasijas, horno, almacen y consejo) da "Todavía no se ve: falta una hoguera encendida." (`FALTA_VERSE` en `content/vista.ts`) si el objeto no está y no hay hoguera encendida. Viaja como `falta` en la página del Libro y en el saber del panel (renglón ⏳ en ámbar). La foto del saber se rearma también cuando se enciende o se apaga la última hoguera. Prueba en `vista3.test.ts` (los seis, el Libro, y al encender: objetos, primeras veces y sin renglón).
 
 ### REV6C-04 · Bench en el teléfono después de la 6c · P2 · S (David)
 - La última medida en el teléfono es de antes del tramo 2 de la 6c (192×192×24: 6 ticks de más de 8 ms). Con la carga de la máquina, la prueba de costo de huertos llegó a 8,36 ms contra 8 (sola pasa).
@@ -1428,10 +1431,12 @@ Informe: `docs/revisiones/fase-6-jugabilidad.md` (2026-12-19, commit `34daf13`).
 - La peste en la tarjeta ("Mosquilla en señal: cosechar antes de 2 días") no dice su causa; solo la carta la dice (`CAUSAS_PESTE`, `whyText`).
 - Un solo cálculo para el renglón y el "¿Por qué?", y la causa de la peste en la tarjeta.
 - **CA:** prueba: en los 10 bancales de la demo, el factor que limita según el "¿Por qué?" es el que nombra el renglón; un bancal con peste tiene su causa en la tarjeta.
+- ✅ **Hecho en parte (2026-12-19).** El renglón, los días que faltan, el icono y el "¿Por qué?" salen del mismo `conditions()` hecho al leer (no de `b.pct`, la medida del día que hizo crecer). Prueba en `huertos.test.ts` con los 10 bancales de la demo. **Falta:** la causa de la peste en la tarjeta y "Nadie lo cuida" junto a "Escardado hoy" (línea 3 con `b.carer`).
 
 ### REV6C-06 · Botones del trato de 44 px · P2 · S
 - Los botones de cada renglón de la carta del trato miden 152×40 px en 384 px.
 - **CA:** `?demo=trato` en 384×832: ningún botón de la carta mide menos de 44 px de alto.
+- ✅ **Hecho (2026-12-19).** `.tr-l` a 44 px (y 2 px entre renglones en vez de 4): en `?demo=trato` a 384×832 los renglones miden 152×44 y la carta sigue sin desplazar.
 
 ### REV6C-07 · La peste del bancal se ve en gris · P2 · S
 - En gris, la mosquilla y el moho en señal casi no se distinguen de un bancal sano (`demo/huertos/384-bancales-gris.png`).
@@ -1449,6 +1454,7 @@ Informe: `docs/revisiones/fase-6-jugabilidad.md` (2026-12-19, commit `34daf13`).
 - `src/client/lore-ui.ts`: en un clima sin invierno dice "en este lugar no hiela" y debajo "⚠ No alcanza: la comida cubrirá 2 de 15 días de invierno". Sin invierno no va el aviso.
 - El tip "Elige 🪜 Escalera…" sale después de haber puesto una escalera.
 - **CA:** pruebas de texto de las cuatro: la carta dice una sola cosa sobre cuándo empiezan; "herida" con una persona femenina; sin aviso de invierno donde no hiela; el tip no sale si ya hay escalera.
+- ✅ **Hecho en parte (2026-12-19).** "herida grave": el worker manda `fem` en `injured` (sexo de People) y Pendientes concuerda. Sin invierno que hiele (`cold[3]` falso), ni el almacén ni la ficha ❄ junto a la comida hablan del invierno (la falta de comida la avisa Pendientes). Pruebas en `pending-hints.test.ts` y `lore-ui.test.ts`. **Falta:** la carta del asino y el tip de la escalera.
 
 ### REV6C-10 · Las demos muestran lo nuevo · P3 · S
 - En `?demo=vista` y `?demo=agua` la cámara no se centra en lo que se muestra. En `?demo=rarezas`, `forzar` no dispara madera que brilla, niño de la caverna ni animal al fuego (faltan condiciones), así que no se pueden revisar.

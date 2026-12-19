@@ -104,6 +104,7 @@ export function knownHtml(s: SaberUI): string {
   h += `<div class="sh"><span class="rk">${r.icon} ${r.label}</span><b>${esc(s.name)}</b><span class="dom" title="${esc(d.label)}">${d.icon}</span></div>`;
   if (s.risk > 0) h += `<p class="rt">${esc(riskPhrase(s))}</p>`;
   if (s.text) h += `<p class="st">${esc(s.text)}</p>`;
+  if (s.falta) h += `<p class="st pf">⏳ ${esc(s.falta)}</p>`;
   if (s.risk > 0 && s.lossText) h += `<p class="st loss">Si se pierde: ${esc(s.lossText)}</p>`;
   const people: string[] = s.carriers.map((c, i) => {
     const a = s.carrierAgents?.[i] ?? -1;

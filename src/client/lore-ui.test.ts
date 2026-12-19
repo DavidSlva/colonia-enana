@@ -38,6 +38,16 @@ describe("interfaz de vida, tradición y espíritus", () => {
     expect(h).toContain("Crecimiento frenado: No queda lugar");
     expect(lifeStoreHtml(null, { alive: 4, housing: 12, food: 100, space: 100, reason: null }, 0)).not.toContain("frenado");
   });
+  it("REV6C-09: donde no hiela no hay aviso de invierno (ni en el almacén ni junto a la comida)", () => {
+    const h = lifeStoreHtml(winter(), null, 2, false, true, null);
+    expect(h).toContain("en este lugar no hiela");
+    expect(h).not.toContain("No alcanza");
+    expect(h).not.toContain("días de invierno");
+    expect(lifeStoreHtml(winter(), null, 2, false, false, null)).not.toContain("Invierno");
+    expect(winterChip(winter(), 2, true, false)).toBeNull();
+    // Con helada, igual que antes.
+    expect(lifeStoreHtml(winter(), null, 2, true, true, 20)).toContain("No alcanza");
+  });
   it("la carta nombra al espíritu de la señal", () => {
     expect(spiritLine("Rigro", 3)).toContain("Los devotos lo leen como una señal de <b>Rigro</b>");
     expect(spiritLine(undefined, 3)).toBe("");

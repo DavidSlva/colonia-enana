@@ -12,9 +12,15 @@ import { BRASA, diasEnPalabras } from "../content/vista";
 import type { FeedbackEvents, FeedbackType } from "../feel";
 import { SPECIES } from "../core/systems/fauna";
 import { esc } from "./colony-ui";
+import { FARM_COST, HEARTH_COST, TOOL_STONE } from "../core/systems/tuning";
 
 /** Piedra que cuesta una hoguera (HEARTH_COST de systems/tuning.ts). */
-export const HEARTH_STONE = 3;
+export const HEARTH_STONE = HEARTH_COST;
+
+/** REV6C-02: lo que dice el menú Construir del huerto, armado con FARM_COST (antes decía 5 y cuesta 2). */
+export function farmCostLabel(): string {
+  return `${FARM_COST} 🪨 por casilla · da hongos`;
+}
 
 /** Nombre con mayúscula. */
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -216,7 +222,7 @@ export function renderStore(el: HTMLElement, p: StoreInput, onPolicy: (species: 
   let html =
     `<ul class="store">` +
     row("🍄", "Comida", String(Math.floor(p.food)), (p.foodDays ? `${esc(foodDaysText(p.foodDays.days, p.foodDays.cuenta))} · ` : "") + (st && st.cooked > 0 ? `${st.cooked} raciones cocinadas al fuego (se comen primero)` : "Huertos, recolección y caza")) +
-    row("🪨", "Piedra", String(Math.floor(p.stone)), "Huertos (5 por casilla), hogueras (3) y herramientas (2)") +
+    row("🪨", "Piedra", String(Math.floor(p.stone)), `Huertos (${FARM_COST} por casilla), hogueras (${HEARTH_COST}) y herramientas (${TOOL_STONE})`) +
     row("✨", "Mineral", String(Math.floor(p.ore)), "Se guarda para lo que viene");
   if (st) {
     const lit = st.hearths ? `${st.hearthsLit} de ${st.hearths} hogueras encendidas · ` : "";
