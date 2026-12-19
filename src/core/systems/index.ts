@@ -67,6 +67,7 @@ import { installEras, parseErasBlob, type ErasOptions } from "../eras";
 import { ERAS_BLOB } from "../saber/api";
 import { installLengua, parseIdiomaBlob } from "../idioma";
 import { installCronica, parseCronicaBlob } from "../cronica";
+import { installCiudades, parseCiudadesBlob, CIUDADES_BLOB } from "../ciudades";
 import { CRONICA_BLOB } from "../cronica/api";
 import { IDIOMA_BLOB } from "../cronica/api";
 import {
@@ -190,6 +191,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[VISTA_BLOB]) parseVistaBlob(blobs[VISTA_BLOB]);
     if (blobs?.[RAREZAS_BLOB] && opts.events !== false) parseRarezasBlob(blobs[RAREZAS_BLOB]);
     if (blobs?.[HUERTOS_BLOB]) parseHuertosBlob(blobs[HUERTOS_BLOB]);
+    if (blobs?.[CIUDADES_BLOB]) parseCiudadesBlob(blobs[CIUDADES_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -317,6 +319,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // La crónica (fase 6, src/core/cronica): al final, cuando ya están todas las fuentes. Una partida vieja sin bloque
   // la siembra con la crónica del director, People, la tradición y las eras.
   installCronica(sim);
+  // Fase 7b (src/core/ciudades): el pueblo (las otras ciudades dormidas, la expedición). Después de la crónica: le dice
+  // de qué ciudad son los hechos de esta partida.
+  installCiudades(sim, st, registerSystems);
   // Estado vivo (vivo.ts): trabajos, caminos, cursores, cuadrilla… Guardar a mitad y seguir = no guardar.
   registerLiveState(sim, { st, assigner, flight, forager, reach, stone, crew });
   if (live) {

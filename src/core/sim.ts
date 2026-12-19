@@ -117,6 +117,11 @@ export type Command =
   | { type: "agua"; act: "nasa" | "pozo" | "picar" | "tapar" | "quitar_acequia"; x: number; y: number; z: number; on?: boolean }
   /** Fase 6b: trazar una acequia en L desde (x0, y0) hasta (x1, y1) en el nivel z (empieza en la orilla). */
   | { type: "canal"; x0: number; y0: number; x1: number; y1: number; z: number }
+  /**
+   * Fase 7b (src/core/ciudades): proponer una expedición a la celda (x, y) del mundo para fundar una aldea hija (sale
+   * una carta Sí/No). Ir a mirar otra ciudad no es una orden de la Sim: cambia la Sim entera (`irA`, al alba).
+   */
+  | { type: "ciudad"; act: "expedicion"; x: number; y: number }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
   | SaberCommand;
 

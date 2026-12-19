@@ -873,3 +873,21 @@ ul.libro .why { font-style: italic; opacity: .85; }
 /* Fase 6f: el "¿Por qué?" del bancal (place-ui.ts): una línea por condición, a todo el ancho de la tarjeta. */
 ul.bancal-why { list-style: none; margin: 6px 0 0; padding: 0; }
 ul.bancal-why li { padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .08); font-size: 15px; line-height: 1.35; }
+
+/* Fase 7b: el pueblo (src/client/pueblo-ui.ts). Filas de 56 px, botones de 44 px, letra de 12 px o más. */
+#sidebar #pueblo-label { font-weight: 400; font-size: 12px; max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-lista { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
+.pb-fila { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 8px; border-radius: 10px; background: var(--btn); }
+.pb-fila.pb-aqui { outline: 2px solid #e8b04a; }
+.pb-fila.pb-camino { opacity: .85; font-style: italic; }
+.pb-ico { font-size: 22px; width: 26px; text-align: center; flex-shrink: 0; }
+.pb-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pb-txt b { font-size: 15px; }
+.pb-txt small, .pb-glosa { font-size: 12px; opacity: .85; }
+.pb-ir { min-height: 44px; min-width: 88px; padding: 0 10px; background: #e8b04a; color: var(--bg); font-weight: 700; border-radius: 8px; flex-shrink: 0; }
+.pb-no { font-size: 12px; max-width: 110px; opacity: .8; text-align: right; }
+.pb-h { font-size: 15px; margin: 8px 0 4px; }
+.pb-h small { font-weight: 400; opacity: .8; font-size: 12px; }
+.pb-lugar { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 52px; padding: 8px 12px; margin: 6px 0; text-align: left; border-radius: 10px; }
+.pb-lugar small { font-size: 12px; opacity: .85; }
+.pb-causa { font-size: 13px; }
