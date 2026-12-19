@@ -3386,7 +3386,7 @@ export class Obras {
     }
     if (a < 0 || id0 >= 0 || sim.map.tiles[spot] !== Tile.Open) return;
     const ag = sim.agents;
-    if (ag.job[a] >= 0 || ag.activity[a] !== Activity.Idle || this.st.extra.drafted[a] === 1 || sim.people?.inBreak(o.dueno)) return;
+    if (ag.job[a] >= 0 || ag.activity[a] !== Activity.Idle || this.st.extra.drafted[a] === 1 || sim.people?.inBreak(o.dueno) || sim.people?.resting?.(o.dueno)) return; // fase 6g: quien descansa suelta el trabajo (needs.ts); no se lo volvemos a dar
     if (!stoneAgeSystemOf(sim)?.quiereTallar()) return;
     const sk = skillOfMark(JOB_CARVE);
     if (this.st.extra.prio[a * NUM_SKILLS + sk] === 0 || (sim.people?.canWork && !sim.people.canWork(o.dueno, sk))) return;

@@ -3159,7 +3159,7 @@ Propuesta: una fase **7c. Tratos (comercio)**, en tramos que siguen a lo que cad
 
 Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desarrollamos todo un sistema de elaboración de distintos tipos, aparte de herramientas de diferentes tipos y calidades según lo que arme, suerte y nivel de habilidad, necesitamos que si se aprende sobre barro, que eso desbloquee que alguien arme los recipientes por ejemplo y cosas asi. Esto es re complejo. Necesitamos investigarlo, y que se puedan vender cosas asi también. Será largo y quiero ser super ambicioso"*. Decisión completa en `docs/decisiones.md` ("Elaboración", 2026-12-18) y cimiento 21. **El comercio y la venta los diseñó otro agente a la vez** ("Comercio: lo que se da, se cambia y se vende", cimiento 22): esta sección cumple su contrato ("Lo que el comercio necesita de la elaboración") en "Ganchos para el comercio" y no decide precios ni rutas. Los factores de valor por grado son los que el comercio propuso.
 
-*Cimientos 21, 14, 19, 13 y 17. Estado (19 de diciembre de 2026): tramo 1 de la 6g unido a main (piezas en `src/core/elaboracion/`, "Cuántas guardar", la mano en `A_GEAR`; decisión "Fase 6g, tramo 1"); quedan odre y pozal, desgaste de la nasa, cuerda, resina, saberes E2 a E4 y lo demás que lista esa decisión. Fichas G1 a G13 de abajo y tres decisiones del cierre de la fase 6 (la mano en `A_GEAR`, la vasija de 25 raciones, "Ojo en el hueso" al tramo 2).*
+*Cimientos 21, 14, 19, 13 y 17. Estado (19 de diciembre de 2026): tramo 1 de la 6g unido a main (piezas en `src/core/elaboracion/`, "Cuántas guardar", la mano en `A_GEAR`; decisión "Fase 6g, tramo 1"); tramo 2 en curso (decisión "Fase 6g, tramo 2", fichas G14 a G21): odre, pozal, nasa que se gasta, cuerda, resina, abrigo, banco, costumbre, piezas con nombre y encargo hechos; quedan curtido, huso, telar, carpintería y muebles, aprendiz formal (E10), mano encendida y arrebato, la pestaña Hecho a mano y el estilo en los sprites. Fichas G1 a G13 de abajo y tres decisiones del cierre de la fase 6 (la mano en `A_GEAR`, la vasija de 25 raciones, "Ojo en el hueso" al tramo 2).*
 
 ### La idea en una frase
 
@@ -3783,6 +3783,42 @@ La mano deja de salir de lo que la persona **sabe** y pasa a salir de lo que **l
 - *Vista:* en la tarjeta de la repisa: "Obsidiana: 6 (rara aquí: se guarda)"; el ámbar y el cuarzo, siempre raros, con un candado chico en la fila del almacén.
 - *Mecánica:* una piedra es rara **en este lugar** si la colonia cavó menos de 20 en total; la tallista no la usa sola. En el tramo 1 no hay encargo (llega en el tramo 2), así que lo raro se guarda: es lo que la 7c puede ofrecer y lo que el tramo 2 dejará encargar.
 - *Pérdida, historia y momento:* ninguno.
+
+### Fichas de vista del tramo 2 de la 6g (cimiento 19, escritas antes del código)
+
+**G14 · El odre** (E2 "Piel que no se pudre")
+- *Vista:* en la ficha de quien lo lleva: "💧 Odre de piel · lleno · usado" (o "vacío"). *Pendiente:* el odre dibujado en la cintura.
+- *Mecánica:* se cose de una piel (lo hace el tallador cuando hay quien pasó sed y sobra piel). Va al cinto de quien tuvo sed; se llena al llegar al agua y un trago salva un día de sed lejos de ella. Solo mejora lo de siempre.
+- *Momento:* el primer trago del primer odre ("piel_raspada").
+
+**G15 · El pozal** (E2)
+- *Vista:* la tarjeta del pozo dice "🪣 Pozal · usado". Avisos: "El pozal del pozo está por romperse: van a coser otro de cuero" y "Le colgaron un pozal nuevo de cuero".
+- *Mecánica:* cada pozo con agua gasta su pozal (una sacada por cada cuatro bebedores por día). Roto, se cuelga otro: de cuero si se sabe y hay piel; si no, uno de fibra que dura la mitad. Solo sin piel ni tallos el pozo deja de dar de beber (riega igual) hasta que haya.
+
+**G16 · La nasa que se gasta** (G9; E4 "Mimbre que guarda")
+- *Vista:* la tarjeta de la nasa: "Nasa de fibra · gastada" o "Nasa de mimbre · nueva". Avisos al remendarla, al estar por romperse y al deshacerse.
+- *Mecánica:* 30 vaciadas la de fibra, 60 la de mimbre (que además junta dos peces más). Gastada (un cuarto), quien la vacía la remienda con un rollo de cuerda si se sabe trenzar; si no, se deshace y hay que tender otra.
+
+**G17 · El abrigo** (E1 "Ojo en el hueso")
+- *Vista:* quien lo lleva tiene una capa parda sobre los hombros en el mapa; la ficha dice "🧥 Abrigo de piel · bueno · usado". Aviso en otoño donde hiela fuerte si faltan abrigos.
+- *Mecánica:* dos pieles; uno por persona en la estación fría. Se gasta cada día de frío; abriga (+2), raído (−2); sin abrigo, donde hiela fuerte y en la superficie, "Frío sin abrigo" (−3).
+
+**G18 · La resina** (E3 "Mango con resina")
+- *Vista:* la ficha de la pieza: "Con resina en el mango". Aviso cada diez días como mucho: "El mango de Orla se afloja con la humedad".
+- *Mecánica:* junto al agua, la herramienta sin resina se gasta el doble (el arpón no cuenta); las hechas después de E3 salen con resina.
+
+**G19 · Lascas, cuerda y banco**
+- *Vista:* lascas en el suelo junto al rincón (más cuantas más) y su tarjeta; el rollo de cuerda en la línea de la repisa ("Cuerda: 3 rollos"); el banco de trabajo de piedra pulida en el cuarto del taller, con su brillo por grado.
+- *Mecánica:* tallar deja una lasca (se barren de a una por día); lo roto de piedra deja dos. La cuerda se trenza de dos haces (para atar mangos, remendar nasas y colgar pozales). El banco lo pide el artesano con una carta (cimiento 13) cuando su taller está en un cuarto propio y ya hizo seis piezas ahí; con él el taller es "completo" (+2 de lugar).
+
+**G20 · Costumbre, título y aprendiz** (reglas 11 y 12)
+- *Vista:* la ficha: "🏅 Talladora: 64 piezas" desde las 60 de un oficio; el porqué de la pieza nombra la costumbre cuando suma ("la costumbre de Orla").
+- *Mecánica:* 20, 60 y 150 piezas de una familia dan +1, +2 y +3; quien talla mientras otro con cinco niveles más también talla aprende más.
+
+**G21 · Pieza con nombre, firma y encargo** (regla 8, E9, S5)
+- *Vista:* la tarjeta de la pieza: "✦ Nombre (su traducción) · de Orla", la marca del autor (glifo de 5 × 5) junto a "Hecho por…", el estilo de la cultura. La repisa lista los encargos con su ✖ y abre "✋ Encargar una pieza": forma → material → para quién (tres toques; "Para la reserva" o una persona).
+- *Mecánica:* tienen nombre en la lengua la primera de cada forma (es de la colonia, queda en la repisa), la de maestro (de su autor) y lo encargado con lo mejor que salió fino o mejor (de para quien se hizo); las dos últimas entran en lo suyo de la sociedad (`sociedadOf(sim).pieza`) y se heredan. Como mucho tres encargos; lo encargado sale antes que la reserva y alegra a quien lo recibe.
+- *Pérdida e historia:* rota, un hecho en la crónica y pena a su dueño (y a su autor, si hizo pocas).
 
 **Decidido al cerrar la fase 6: "Ojo en el hueso" (E1) pasa al tramo 2.** Abre la ropa cosida, pero el frío que la vuelve necesaria y la ropa raída están en el tramo 2: en el tramo 1 el abrigo sería una capa que no cambia nada (un "número invisible" al revés: algo que se ve sin mecánica). El tramo 1 queda con E2, E3 y E4 y los cuatro saberes que ya existen.
 

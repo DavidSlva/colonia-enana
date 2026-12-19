@@ -172,7 +172,10 @@ describe("Listo cuando (tramo 1)", () => {
         if (d < 30) continue;
         const pide = e.vasijasPide(true), hay = e.vasijasTotal();
         dias++;
-        if (pide === 0 ? hay <= 2 : Math.abs(hay - pide) <= Math.max(1, Math.ceil(pide / 5))) dentro++;
+        // Tramo 2: que no falten (−20 %) y que no sobren de más (las hechas no se rompen cuando baja la comida: con la
+        // comida de un día 30 flaco la despensa pide 1 o 2 y ya hay 4; eso no es falta).
+        const tol = Math.max(1, Math.ceil(pide / 5));
+        if (hay >= pide - tol && hay <= pide + Math.max(3, tol)) dentro++;
       }
       console.log(`semilla ${seed}: vasijas ${e.vasijasTotal()} (pide ${e.vasijasPide(true)}), tiestos ${e.tiestos}`);
     }

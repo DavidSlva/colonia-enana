@@ -122,7 +122,7 @@ export function completeJob(sim: Sim, st: SystemsState, id: number, a: number): 
     sim.agents.job[a] = -1;
     sim.agents.progress[a] = 0;
     const fmat = m.mats[i];
-    if (completeForage(sim, i, a)) {
+    if (completeForage(sim, i, a, st.forageExtra)) {
       st.digHook?.(Tile.Fungus, a, i, fmat); // los tallos van al fuego (AUD3-02)
       st.juiceHook?.(a, 1); // fase 6b: lo recolectado trae algo de agua
     }
