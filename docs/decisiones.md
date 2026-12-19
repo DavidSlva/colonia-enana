@@ -2039,3 +2039,14 @@ Arreglos de la auditoría de cierre (`docs/revisiones/fase-6-auditoria.md`): los
 - Ningún cimiento cambia: ninguno pareció equivocado.
 
 **Por qué.** El diseño debe decir lo mismo que el código y que las decisiones, y cada mecánica debe poder validarse contra sus cimientos al cerrar su fase. El detalle está en `docs/revisiones/diseno-review-2026-12.md`; las tareas, en el backlog (DREV-01 a DREV-09).
+
+## 2026-12-19 · Preguntas abiertas 4, 5 y 7 decididas por David
+
+**Duda:** el review del diseño con los cimientos dejó tres preguntas abiertas con lo que valía mientras David no respondiera: magia y criaturas (4), otros pueblos (5) y estilo visual (7).
+
+**Decisión (David, 19 de diciembre de 2026: "Así están bien"):**
+- **Magia y criaturas:** lo fantástico es solo creencia. Los espíritus de la roca, los mitos y los sucesos raros tienen causa natural, y la gente los lee como señal. No hay magia, monstruos ni dioses que actúen de verdad.
+- **Otros pueblos:** solo enanos, de culturas distintas, y cada clan con su lengua.
+- **Estilo visual:** pixel art generado por código.
+
+**Consecuencia:** quedan marcadas como decididas en "Preguntas abiertas para David" de `docs/diseno.md`. Ningún agente debe agregar magia que actúe, criaturas sobrenaturales ni otras razas sin una decisión nueva de David.

@@ -3654,10 +3654,10 @@ Estas decisiones cambian el diseño de fondo y son tuyas; la propuesta de arriba
 1. **Cómo pasa el tiempo.** Confirmada por ti el 18 de diciembre: una colonia continua en tiempo real con pausa y velocidades, como RimWorld, con avance rápido de temporada cuando está estable. Las eras avanzan a lo largo de generaciones de esa colonia.
 2. **Qué dirige el jugador a medida que crece.** Decidida en parte: se juega una colonia con control de RimWorld. *Propuesta del 18 de diciembre ("Varias ciudades y mapas grandes"), a pedido tuyo:* desde el Asentamiento el pueblo funda otras ciudades; el jugador mira y maneja una a la vez con el control de siempre, y a las demás les da órdenes de alto nivel desde la principal (encargo, tributo, gobernador, envíos).
 3. **Cómo termina.** ¿La última era es una meta con final, o el juego es abierto y sigue para siempre?
-4. **Magia y criaturas.** ¿Mundo “realista” donde lo fantástico es solo creencia, o hay magia, monstruos y dioses que actúan de verdad? *Mientras no decidas, vale lo que dice `docs/decisiones.md`: lo fantástico es creencia (espíritus de la roca, mitos, sucesos raros con causa natural que la gente lee como señal).*
-5. **Otros pueblos.** ¿Solo enanos de culturas distintas, o también otras razas propias del juego? *Hoy: solo enanos de culturas distintas, cada clan con su lengua (fase 6).*
+4. **Magia y criaturas.** ¿Mundo “realista” donde lo fantástico es solo creencia, o hay magia, monstruos y dioses que actúan de verdad? *Decidida por David el 19 de diciembre de 2026: lo fantástico es solo creencia (espíritus de la roca, mitos, sucesos raros con causa natural que la gente lee como señal). No hay magia ni monstruos que actúen de verdad.*
+5. **Otros pueblos.** ¿Solo enanos de culturas distintas, o también otras razas propias del juego? *Decidida por David el 19 de diciembre de 2026: solo enanos de culturas distintas, cada clan con su lengua (fase 6).*
 6. **Legado entre partidas.** ¿Quieres que una nueva partida pueda empezar en el mismo mundo, siglos después, entre las ruinas de la anterior?
-7. **Estilo visual.** ¿Símbolos tipo texto, mosaicos 2D sencillos o pixel art? *Decidida: pixel art generado por código (ver "Estilo visual" y `src/art/`).*
+7. **Estilo visual.** ¿Símbolos tipo texto, mosaicos 2D sencillos o pixel art? *Decidida, y confirmada por David el 19 de diciembre de 2026: pixel art generado por código (ver "Estilo visual" y `src/art/`).*
 8. **Tono.** ¿Serio e histórico, o con el humor negro de las historias de Dwarf Fortress?
 9. **Cantidad de eras.** ¿Te sirven las nueve propuestas o prefieres menos, más largas?
 10. **Nombre del juego.** “Colonia enana” es el nombre del repositorio; ¿quieres un nombre propio para el juego?
