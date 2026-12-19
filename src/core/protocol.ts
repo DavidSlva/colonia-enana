@@ -59,6 +59,7 @@ export type ToSim =
   | { type: "demo_rareza"; caso: string }
   /** Fase 6f, `?demo=huertos`: diez bancales de 2×2 en estados distintos en el nivel 1 (src/client/huertos-demo.ts). */
   | { type: "demo_huertos" }
+  | { type: "demo_hecho" }
   /** Pide una copia binaria de la partida. `tag` vuelve en la respuesta para saber quién la pidió. */
   | { type: "save"; tag?: string }
   | { type: "pause"; paused: boolean }

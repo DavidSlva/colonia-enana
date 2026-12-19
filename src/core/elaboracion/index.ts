@@ -960,11 +960,12 @@ export class Elaboracion {
     const nombre = nombrePieza(f, this.mat[k], (this.flags[k] & FL_PULIDA) !== 0);
     const exp = (this.flags[k] & FL_EXPEDICION) !== 0;
     const ajena = (this.flags[k] & FL_AJENA) !== 0;
-    const autor = exp || ajena ? "" : firstName(sim, this.autor[k]);
+    const sinAutor = !exp && !ajena && this.autor[k] < 0; // (puesta a mano en una prueba o demo): como de la expedición
+    const autor = exp || ajena || sinAutor ? "" : firstName(sim, this.autor[k]);
     const anio = dateOf(this.tick[k]).year + 1;
-    let hecho = exp ? ELAB.expedicion : ajena ? ELAB.ajena : ELAB.hecho(autor, anio);
+    let hecho = exp || sinAutor ? ELAB.expedicion : ajena ? ELAB.ajena : ELAB.hecho(autor, anio);
     if (this.atadas[k]) hecho += ` ${ELAB.atada(this.atadas[k])}`;
-    const pr = exp || ajena ? `${gradoDe(f, g)[0].toUpperCase()}${gradoDe(f, g).slice(1)}: ${exp ? "la trajo la expedición" : "vino de afuera"}.` : porque(this.pts.subarray(k * NUM_PTS, k * NUM_PTS + NUM_PTS), this.ctx(k));
+    const pr = exp || ajena || sinAutor ? `${gradoDe(f, g)[0].toUpperCase()}${gradoDe(f, g).slice(1)}: ${exp || sinAutor ? "la trajo la expedición" : "vino de afuera"}.` : porque(this.pts.subarray(k * NUM_PTS, k * NUM_PTS + NUM_PTS), this.ctx(k));
     return {
       l1: ELAB.l1(nombre, gradoDe(f, g), GRADOS[g].marca, tramoDe(f, t)),
       porque: pr,
@@ -1002,7 +1003,7 @@ export class Elaboracion {
       lineas.push(ELAB.vasijasPide(this.vasijasTotal(), this.vasijasPide()));
       const vi = vistaOf(sim);
       if (!(vi && vi.hornoCerca(o.pos))) lineas.push("Le falta: horno (en fosa se rajan algunas).");
-      return { titulo: ELAB.fosa, lineas, aviso: "", reserva: { fam: FAM_VASIJAS, nivel: this.nivel[FAM_VASIJAS], porque: ELAB.reservaPorque[this.nivel[FAM_VASIJAS]] } };
+      return { titulo: ELAB.fosa, lineas, aviso: "", reserva: { fam: FAM_VASIJAS, nivel: this.nivel[FAM_VASIJAS], porque: ELAB.reservaPorqueVasijas[this.nivel[FAM_VASIJAS]] } };
     }
     if (o.t === OBJ_TIESTOS) return { titulo: ELAB.tiestos, lineas: [ELAB.tiestosTexto(this.tiestos)], aviso: "" };
     if (o.t === OBJ_VASIJAS) return this.tarjetaVasijas();
@@ -1021,7 +1022,7 @@ export class Elaboracion {
     const pide = this.vasijasPide(true);
     const lineas = [ELAB.vasijasPide(hay, pide)];
     const partes: string[] = [];
-    for (let g = 5; g >= 0; g--) if (this.vasijas[g]) partes.push(`${this.vasijas[g]} ${GRADOS[g].fem}${this.vasijas[g] > 1 && g !== 1 && g < 4 ? "s" : ""}`);
+    for (let g = 5; g >= 0; g--) if (this.vasijas[g]) partes.push(`${this.vasijas[g]} ${this.vasijas[g] > 1 ? (g === Grado.Comun ? "comunes" : g < Grado.Maestro ? `${GRADOS[g].fem}s` : GRADOS[g].fem) : GRADOS[g].fem}`);
     if (partes.length) lineas.push(partes.join(" · "));
     const b = this.mejorVasija();
     let mejor: string | undefined;
@@ -1030,7 +1031,7 @@ export class Elaboracion {
       mejor = porque(l, { forma: Forma.Vasija, mat: l[NUM_PTS + 2], autor: firstName(sim, l[NUM_PTS]), herrGrado: -1 });
     }
     if (this.tiestos) lineas.push(ELAB.tiestosTexto(this.tiestos));
-    return { titulo: "Vasijas", lineas, aviso: hay < pide ? `Faltan ${pide - hay}: la despensa las pide.` : "", mejor, reserva: { fam: FAM_VASIJAS, nivel: this.nivel[FAM_VASIJAS], porque: ELAB.reservaPorque[this.nivel[FAM_VASIJAS]] } };
+    return { titulo: "Vasijas", lineas, aviso: hay < pide ? `Faltan ${pide - hay}: la despensa las pide.` : "", mejor, reserva: { fam: FAM_VASIJAS, nivel: this.nivel[FAM_VASIJAS], porque: ELAB.reservaPorqueVasijas[this.nivel[FAM_VASIJAS]] } };
   }
 
   tarjetaRepisa(): ElabTarjeta {

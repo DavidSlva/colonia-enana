@@ -41,6 +41,7 @@ import { obrasOf } from "../core/systems/obras";
 import { demoObras } from "./obras-demo";
 import { rarezasOf } from "../core/events/rarezas";
 import { demoHuertos } from "./huertos-demo";
+import { demoHecho } from "./hecho-demo";
 import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
 import { TILE_INFO } from "../core/map";
@@ -845,6 +846,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       afterCommand();
       break;
     }
+    case "demo_hecho":
+      // Solo con `?demo=hecho` (main.ts): picos de materiales y grados distintos, repisa, fosa y vasijas (hecho-demo.ts).
+      if (!sim) break;
+      post({ type: "demo_agua", look: demoHecho(sim) });
+      dirty = true;
+      lastSnap = 0;
+      break;
     case "demo_huertos":
       // Solo con `?demo=huertos` (main.ts): bancales en estados distintos para revisar el dibujo y la tarjeta.
       if (!sim) break;

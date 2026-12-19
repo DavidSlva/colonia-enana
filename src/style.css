@@ -880,3 +880,5 @@ details.pieza summary { color: #f4ecd8; }
 .reserva-chip { display: flex; gap: 6px; }
 .reserva-chip button { flex: 1; min-height: 44px; }
 .reserva-chip button.on, .reserva-chip button.on:first-child { background: #6b4a1f; border: 1px solid #ffd36b; }
+.card-opts.reserva-chip { flex-direction: row; }
+.reserva-chip button { padding: 8px 4px; }

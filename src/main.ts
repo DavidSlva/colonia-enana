@@ -2803,6 +2803,24 @@ if (new URLSearchParams(location.search).get("demo") === "huertos") void import(
   };
 });
 
+// Fase 6g: `?demo=hecho` deja en la consola demoHecho(): mineros con picos de materiales y grados distintos (gastados,
+// atados), la repisa, la fosa que humea, las vasijas y los tiestos (src/client/hecho-demo.ts, en el worker).
+// verCasilla(x, y, z) abre la tarjeta de una casilla (la repisa, la fosa, las vasijas) y verEnano(agente) la ficha.
+if (new URLSearchParams(location.search).get("demo") === "hecho") {
+  const w = window as unknown as { demoHecho: () => void; verCasilla: (x: number, y: number, z: number) => void; verEnano: (a: number) => void };
+  w.demoHecho = () => send({ type: "demo_hecho" });
+  w.verCasilla = (x, y, z) => {
+    tileAsked = { x, y, z };
+    send({ type: "query", what: "tile", x, y, z });
+  };
+  w.verEnano = (a) => {
+    const c = colonists.find((k) => k.agent === a);
+    if (c) openPerson(c.person);
+  };
+  // Para las capturas: acercar la cámara (las manos se leen desde unos 64 px por casilla).
+  (window as unknown as { acercar: (t: number) => void }).acercar = (t) => { cam.tile = t; };
+}
+
 // Fase 7c: `?demo=trato` deja en la consola demoTrato(): llegan comerciantes ya, con algo apartado para tratar.
 if (new URLSearchParams(location.search).get("demo") === "trato")
   (window as unknown as { demoTrato: () => void }).demoTrato = () => send({ type: "demo_trato" });

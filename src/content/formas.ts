@@ -231,13 +231,14 @@ export const ELAB = {
   mejor: (grado: string, autor: string) => `La mejor, ${grado}${autor ? `, de ${autor}` : ""}.`,
   reserva: ["poco", "lo justo", "de sobra"] as const,
   reservaPorque: ["Poco: una por trabajador, sin repuesto.", "Lo justo: una por trabajador y una de repuesto cada cinco.", "De sobra: la mitad más; lo que sobra se puede tratar."] as const,
+  reservaPorqueVasijas: ["Poco: cuatro de cada cinco de las que pide la despensa.", "Lo justo: una por cada 25 raciones crudas guardadas.", "De sobra: la mitad más, por si se rompen o para tratar."] as const,
   // Fosa y vasijas (G6).
   fosa: "Fosa de cocción",
   fosaCociendo: (who: string) => `${who} cuece una tanda: humea.`,
   fosaFria: "Fría: no hace falta cocer.",
   fosaOlvidada: "Fría: nadie recuerda cocer el barro.",
   fosaSinBarro: "Fría: no hay arcilla a mano (se usa barro con piedras).",
-  vasijasPide: (hay: number, pide: number) => `Vasijas: ${hay} de ${pide} · la despensa pide ${pide}`,
+  vasijasPide: (hay: number, pide: number) => `Vasijas: ${hay} · la despensa pide ${pide}`,
   tiestos: "Tiestos",
   tiestosTexto: (n: number) => `${n} ${n === 1 ? "vasija rota" : "vasijas rotas"}. Molidos, son chamota: mejoran el barro nuevo.`,
   // Avisos (≤ 120).
