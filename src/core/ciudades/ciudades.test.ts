@@ -40,8 +40,9 @@ describe("ciudad dormida: tasas y paso diario", () => {
     expect(a.foodM / 1000 / a.pop).toBeGreaterThan(t.perfil[0] / 1000 / 2);
   });
 
-  it("fidelidad (semilla 1): un año dormida se parece a jugarlo (un futuro despierto; la regla de REV7B-01)", () => {
-    const f = fidelidad(1, 2, 1);
+  it("fidelidad (semilla 1): un año dormida se parece a jugarlo (media de tres futuros despiertos, como la regla de REV7B-01)", () => {
+    // Tres futuros y no uno (19-12-2026): con uno solo, un suceso raro del año despierto movía la comida más del 15 %.
+    const f = fidelidad(1, 2, 3);
     expect(fallaFidelidad(f)).toBeNull();
   }, 120_000);
 

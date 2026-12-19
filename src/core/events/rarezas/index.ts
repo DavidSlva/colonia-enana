@@ -319,11 +319,12 @@ export class Rarezas {
     if (!d.peligro && st.cupo < GRADOS[d.grado].costo) return false;
     if (d.peligro && ctx.tick - ctx.st.lastBad < ctx.ritmo.minEntreMalas * TICKS_PER_DAY) return false;
     if (!d.peligro && d.desenlaces.every((o) => this.visto(d, o))) return false;
-    if (!d.peligro) {
+    {
       const pre = `${d.id}:`;
+      const anios = d.peligro ? PRESUPUESTO.aniosPorPeligro : PRESUPUESTO.aniosPorDetonante;
       for (let k = st.vistos.length - 1; k >= 0; k--)
         if (st.vistos[k].f.startsWith(pre)) {
-          if (ctx.tick - st.vistos[k].t < PRESUPUESTO.aniosPorDetonante * TICKS_PER_YEAR) return false;
+          if (ctx.tick - st.vistos[k].t < anios * TICKS_PER_YEAR) return false;
           break;
         }
     }
@@ -551,10 +552,14 @@ export class Rarezas {
     const map = sim.map;
     const plane = map.w * map.h;
     const pick = (list: number[]) => (list.length === 0 ? -2 : list[this.rng.int(list.length)]);
+    // Hasta LUGAR_MAX casillas por nivel (DREV-01: antes el tope era para todos los niveles juntos y la galería salía
+    // siempre en el primero; ahora cada nivel cavado puede ser el lugar).
     const scan = (z0: number, z1: number, ok: (i: number) => boolean): number[] => {
       const out: number[] = [];
-      for (let z = Math.max(0, z0); z <= Math.min(map.d - 1, z1) && out.length < LUGAR_MAX; z++)
-        for (let i = z * plane, e = i + plane; i < e && out.length < LUGAR_MAX; i++) if (ok(i)) out.push(i);
+      for (let z = Math.max(0, z0); z <= Math.min(map.d - 1, z1); z++) {
+        let n = 0;
+        for (let i = z * plane, e = i + plane; i < e && n < LUGAR_MAX; i++) if (ok(i)) out.push(i), n++;
+      }
       return out;
     };
     const dug = (i: number) => map.tiles[i] === Tile.Open;

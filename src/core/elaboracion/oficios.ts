@@ -5,7 +5,8 @@
  * buena (regla 13). Todo va en la pasada del día de la elaboración (una vez por día, sin azar: nada mueve los flujos de
  * la calidad ni de la comida) y su estado en el bloque "elaboracion" (FORMAT 4).
  *
- * Lo que se gasta es lo que sobra: pieles desde tres (queda una para el odre), leña desde 30 haces (la hoguera tiene
+ * Lo que se gasta es lo que sobra: pieles desde tres más las que se guardan para los mayores (`pielPiso`; queda una
+ * para el odre), leña desde 30 haces (la hoguera tiene
  * prioridad), y nada de piedra ni de comida.
  */
 import type { Sim } from "../sim";
@@ -132,8 +133,10 @@ export function oficiosDia(e: Elaboracion): void {
   o.hila = o.teje = o.carpintero = -1;
   // E5 · la tina.
   if (e.sabe("cuero")) {
+    // Las pieles que se guardan para los mayores donde hiela (pielPiso) no van a la tina.
+    const piso = e.pielPiso();
     let tina: Objeto | null = vi.objeto(OBJ_TINA) ?? null;
-    if (!tina && sa.hide >= TINA_DESDE) tina = vi.ponerCerca(OBJ_TINA, 6, 10, false);
+    if (!tina && sa.hide >= TINA_DESDE + piso) tina = vi.ponerCerca(OBJ_TINA, 6, 10, false);
     if (tina) {
       if (o.tinaN > 0 && sim.tick >= o.tinaHasta) {
         o.cuero += o.tinaN;
@@ -143,8 +146,8 @@ export function oficiosDia(e: Elaboracion): void {
           vistaOf(sim)?.momentoOtro("cuero", "Primer cuero curtido", OFICIOS.momentoCuero(firstName(sim, bestPid)), bestPid, tina.pos);
           sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: bestPid, s: "pieza:oficio:cuero", x: OFICIOS.cronicaCuero(sim.names[bestPid] ?? "Alguien") });
         }
-      } else if (o.tinaN === 0 && sa.hide >= TINA_DESDE) {
-        const n = Math.min(3, sa.hide - 1);
+      } else if (o.tinaN === 0 && sa.hide >= TINA_DESDE + piso) {
+        const n = Math.min(3, sa.hide - 1 - piso);
         sa.hide -= n;
         o.tinaN = n;
         o.tinaHasta = sim.tick + TINA_DIAS * TICKS_PER_DAY;
