@@ -9,10 +9,12 @@ import type { Sim } from "../core/sim";
 import { Tile, Mark } from "../core/map";
 import { Activity, Tier } from "../core/agents";
 import { stoneAgeOf } from "../core/systems/stoneage";
-import { vistaOf, OBJ_FOSA, OBJ_VASIJAS, OBJ_BANCO } from "../core/systems/vista";
-import { elaboracionOf, FL_PULIDA, FL_EXPEDICION, FL_RESINA, FL_FIRMA } from "../core/elaboracion";
-import { Forma, Grado, MAT_PIEDRA, MAT_PIEL, NUM_PTS } from "../content/formas";
+import { vistaOf, OBJ_FOSA, OBJ_VASIJAS, OBJ_BANCO, OBJ_TINA, OBJ_TELAR, OBJ_MUEBLE, OBJ_NICHO } from "../core/systems/vista";
+import { elaboracionOf, FL_PULIDA, FL_EXPEDICION, FL_RESINA, FL_FIRMA, MUEBLE, EXPUESTA } from "../core/elaboracion";
+import { Forma, Grado, MAT_PIEDRA, MAT_PIEL, MAT_MADERA, NUM_PTS } from "../content/formas";
 import { HEARTH_COST } from "../core/systems/tuning";
+import { saberOf } from "../core/saber";
+import { DESCUBRIMIENTOS } from "../content/saber";
 
 /** Índices de MATERIALES (src/content/formas.ts). */
 const OBSIDIANA = 1, CUARCITA = 2;
@@ -116,6 +118,45 @@ export function demoHecho(sim: Sim): [number, number, number] | null {
   el.encender(ag.nameId[vivos[0]]);
   if (vivos.length > 2) el.encender(ag.nameId[vivos[2]]);
   if (vivos.length > 3) el.maestroDe.set(ag.nameId[vivos[3]], ag.nameId[vivos[2]]);
+  // Tramo 3 (E5 a E8): todos saben los cuatro oficios (como si los hubieran descubierto), la tina con pieles, el telar tejiendo, una mesa y un arcón junto al fuego y la pieza de prueba en
+  // su nicho (objetos de vista.ts; las tarjetas los leen de la elaboración).
+  const sab = saberOf(sim);
+  if (sab)
+    for (const id of ["curtido", "huso", "telar", "carpinteria"]) {
+      const d = DESCUBRIMIENTOS.findIndex((x) => x.id === id);
+      for (const a of vivos) sab.darSaber(ag.nameId[a], d);
+    }
+  const tina = vi.ponerCerca(OBJ_TINA, 4, 7, false);
+  if (tina) {
+    el.of.tinaN = 3;
+    el.of.tinaHasta = sim.tick + 2 * 2400;
+    vi.ponerN(tina, 3);
+  }
+  el.of.hilo = 6;
+  el.of.tela = 2;
+  el.of.cuero = 2;
+  const telar = vi.ponerCerca(OBJ_TELAR, 2, 4, true);
+  if (telar) {
+    vi.ponerN(telar, 1);
+    el.of.teje = ag.nameId[vivos[0]];
+  }
+  for (const [f, g] of [[Forma.Mesa, Grado.Fino], [Forma.Arcon, Grado.Comun], [Forma.Estante, Grado.Bueno]] as const) {
+    const o = vi.ponerCerca(OBJ_MUEBLE, 2, 4, true);
+    if (!o) continue;
+    const k = el.nueva(f, MAT_MADERA, g, PTS_DEMO[g], ag.nameId[vivos[Math.min(1, vivos.length - 1)]], 0, -1);
+    el.holder[k] = MUEBLE;
+    el.sitio[k] = o.pos;
+    vi.ponerN(o, f * 8 + g);
+  }
+  const nicho = vi.ponerCerca(OBJ_NICHO, 2, 4, true);
+  if (nicho) {
+    const k = el.nueva(Forma.Percutor, CUARCITA, Grado.Fino, PTS_DEMO[Grado.Fino], ag.nameId[vivos[0]], 0, -1);
+    el.holder[k] = EXPUESTA;
+    el.sitio[k] = nicho.pos;
+    (el as unknown as { nombrar(k: number, por: string): void }).nombrar(k, "prueba");
+    el.maestros.set(ag.nameId[vivos[0]], 0);
+    vi.ponerN(nicho, Forma.Percutor);
+  }
   el.version++;
   el.sincronizarObjetos();
   return [hx, hy + 2, z];

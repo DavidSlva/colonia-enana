@@ -981,3 +981,8 @@ body.tira-on #log { max-height: calc(2 * 1.35em); overflow: hidden; }
 /* Fase 7c, tramo 2: "Ir a tratar" en la ficha del clan (mapa del mundo). */
 .w-tratar { display: block; width: 100%; min-height: 44px; margin: 10px 0 4px; font-size: 15px; border-radius: 8px; background: rgba(255, 211, 107, .16); border: 1px solid #ffd36b; color: inherit; }
 .w-tratar:disabled { opacity: .5; border-color: rgba(255, 255, 255, .25); background: none; }
+/* Fase 6g, tramo 3: la pestaña "Hecho a mano" del almacén (src/client/hecho-ui.ts). */
+.hecho-fila summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.hecho-fila .hecho-nom { flex: 0 0 auto; }
+.hecho-barra { display: flex; flex: 1; height: 8px; border-radius: 4px; overflow: hidden; background: #2a2420; min-width: 40px; }
+.hecho-res { font-size: 0.85em; opacity: 0.85; white-space: nowrap; }

@@ -2654,6 +2654,15 @@ function drawStore(): void {
       toast(on ? NUNCA.puesto(titulo) : NUNCA.quitado(titulo));
     });
   }
+  // Fase 6g, tramo 3: la pestaña "Hecho a mano" (familias, calidades, reserva, piezas con nombre y oficios).
+  const hecho = P().hechoStoreHtml(slow?.hecho);
+  if (hecho) {
+    storeBody.insertAdjacentHTML("beforeend", hecho);
+    P().bindHechoStore(storeBody, (fam, nivel) => {
+      feedback.emit("ui.tap", {});
+      send({ type: "reserva", fam, nivel });
+    });
+  }
 }
 let storeKey = "";
 function openStore(): void {
@@ -2678,7 +2687,7 @@ function onStoneSnapshot(m: Snapshot): void {
   if (thing) refreshThing();
   const st = m.slow?.stone;
   if (dlgStore.open && m.slow) {
-    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st, m.slow.winter, m.slow.growth, m.slow.mined, m.slow.pressure, m.slow.danger, m.slow.trato?.reservas]);
+    const k = JSON.stringify([Math.floor(m.stock.food), Math.floor(m.stock.stone), Math.floor(m.stock.ore), st, m.slow.winter, m.slow.growth, m.slow.mined, m.slow.pressure, m.slow.danger, m.slow.trato?.reservas, m.slow.hecho]);
     if (k !== storeKey) {
       storeKey = k;
       drawStore();

@@ -213,3 +213,35 @@ describe("guardado de los oficios", () => {
     expect(r.diverged).toBeNull();
   }, 120_000);
 });
+
+describe("la pestaña Hecho a mano y la tarjeta del taller", () => {
+  it("cuenta por familia con sus calidades, la reserva y las piezas con nombre; dice lo de los oficios", () => {
+    const sim = chica(12);
+    const e = elaboracionOf(sim)!;
+    e.vaciar();
+    e.dar(0, Forma.Pico, MAT_PIEDRA, Grado.Fino);
+    e.dar(1, Forma.Pico, MAT_PIEDRA, Grado.Comun);
+    e.dar(2, Forma.Abrigo, MATERIALES.findIndex((m) => m.id === "piel"), Grado.Bueno, 0);
+    e.of.hilo = 4;
+    const h = e.hechoVista();
+    expect(h.familias[0].n).toBe(2);
+    expect(h.familias[0].grados[3]).toBe(1);
+    expect(h.familias[0].reserva).toBeDefined();
+    expect(h.familias[2].n).toBe(1);
+    expect(h.oficios.join(" ")).toMatch(/Ovillos de hilo: 4/);
+    expect(h.estilo).toBeTruthy();
+    expect(e.estiloIdx()).toBeGreaterThanOrEqual(0);
+  });
+
+  it("la tarjeta del taller dice quién trabaja y qué, la repisa y deja encargar", () => {
+    const sim = chica(13);
+    const e = elaboracionOf(sim)!;
+    const p = sim.agents.pos[0];
+    sim.agents.activity[0] = Activity.Working;
+    const t = e.tarjetaTaller(p)!;
+    expect(t.lineas[0]).toMatch(/^Ahora: /);
+    expect(t.lineas[0]).not.toMatch(/nadie/);
+    expect(t.reserva?.fam).toBe(0);
+    expect(t.encargar).toBeDefined();
+  });
+});

@@ -16,3 +16,4 @@ export { renderTrato, tratoStoreHtml, bindTratoStore, piedraCardHtml } from "./t
 export { autonomiaHtml, tallerHtml, cuartoHtml } from "./obras-ui";
 export { saberPanelHtml, candidatesHtml, learnersHtml, learnerOptions, teacherOf } from "./saber-ui";
 export { eraPanelHtml, eraMomentHtml } from "./eras-ui";
+export { hechoStoreHtml, bindHechoStore } from "./hecho-ui";
