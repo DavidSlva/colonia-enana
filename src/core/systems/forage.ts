@@ -60,10 +60,11 @@ function forageYield(sim: Sim, a: number, i = 0): number {
  * Termina una recolección en la casilla `i` (el trabajo ya se quitó del tablero). Devuelve true si había hongos:
  * quien llama suma los tallos al combustible, igual que al excavarlos (AUD3-02).
  */
-export function completeForage(sim: Sim, i: number, a: number): boolean {
+export function completeForage(sim: Sim, i: number, a: number, extra?: ((a: number) => number) | null): boolean {
   if (sim.map.tiles[i] !== Tile.Fungus) return false;
   sim.map.setTile(i, Tile.Open);
-  sim.stock.food += forageYield(sim, a, i);
+  const y = forageYield(sim, a, i);
+  sim.stock.food += y > 0 ? y + (extra?.(a) ?? 0) : 0; // fase 6g: el cesto grande de mimbre (E4)
   huertosOf(sim)?.foraged(); // fase 6f: los hongos silvestres dan esporas de bollo de a poco
   sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
   return true;

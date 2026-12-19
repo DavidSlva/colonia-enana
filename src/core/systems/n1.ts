@@ -255,7 +255,8 @@ export class Crew {
     // 4. Recolección menuda de los que no están en un frente. Se reparte por pasada sin guardar restos: la cuenta
     // acumulada hasta esta pasada menos la de la anterior (con la misma cantidad de gente da el total exacto).
     const gatherers = Math.max(0, s.adults - busy);
-    const rate = climateOf(sim).n1GatherMilli[dateOf(tick).season] ?? 0; // según el clima del lugar (fase 4)
+    const rate0 = climateOf(sim).n1GatherMilli[dateOf(tick).season] ?? 0; // según el clima del lugar (fase 4)
+    const rate = Math.floor((rate0 * (100 + (this.st.n1Extra?.() ?? 0))) / 100); // fase 6g: herramientas repartidas a la cuadrilla
     if (gatherers > 0 && rate > 0) {
       const pass = Math.floor(tick / N1_WORK_PERIOD);
       const D = 1000 * (TICKS_PER_DAY / N1_WORK_PERIOD);

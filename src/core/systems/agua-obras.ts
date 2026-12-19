@@ -145,7 +145,13 @@ interface Nasa {
   pos: number;
   built: number;
   fish: number;
+  /** Fase 6g (G9): vaciadas que le quedan (0 = sin desgaste: partida vieja o sin elaboración) y si es de mimbre. */
+  dur?: number;
+  mimbre?: number;
 }
+/** Fase 6g (G9): vaciadas que aguanta una nasa de fibra y una de mimbre; la de mimbre junta dos peces más. */
+export const NASA_DUR_FIBRA = 30;
+export const NASA_DUR_MIMBRE = 60;
 interface Pozo {
   pos: number;
   /** Casilla de agua de abajo. */
@@ -220,8 +226,8 @@ const FIRST_CRECIDA = 2;
 export interface AguaTileInfo {
   /** Roca o tierra que, picada, deja entrar agua (o solo es orilla). */
   aviso?: { riesgo: "arriba" | "acuifero" | "orilla"; text: string; confirmable: boolean; confirmada: boolean };
-  pozo?: { can: boolean; depth: number; days: number; why: string; state?: "obra" | "agua" | "seco"; done?: number; basin?: string };
-  nasa?: { can: boolean; why: string; state?: "obra" | "puesta"; fish?: number };
+  pozo?: { can: boolean; depth: number; days: number; why: string; state?: "obra" | "agua" | "seco"; done?: number; basin?: string; pozal?: string };
+  nasa?: { can: boolean; why: string; state?: "obra" | "puesta"; fish?: number; tramo?: string };
   acequia?: { state: "obra" | "agua" | "seca"; text: string };
   /** Vega del río (y limo). */
   vega?: string;
@@ -240,6 +246,10 @@ export interface AguaTileInfo {
 // ------------------------------------------------------------------ módulo
 
 export class AguaObras {
+  /** Fase 6g (G7): el pozal de cada pozo (elaboración). Sin pozal que sirva, el pozo no da de beber. */
+  pozalHook: { sirve(pos: number): boolean; texto(pos: number): string } | null = null;
+  /** Fase 6g (G9): el desgaste de la nasa (elaboración): remendar con un rollo de cuerda, de qué se teje, su tramo. */
+  nasaHook: { remendar(): boolean; sabe(): boolean; mimbre(): boolean; texto(tramo: number, mimbre: boolean): string } | null = null;
   nasas: Nasa[] = [];
   pozos: Pozo[] = [];
   acequias: Acequia[] = [];
@@ -735,6 +745,10 @@ export class AguaObras {
     const who = sim.names[sim.agents.nameId[a]] ?? "Alguien";
     if (!n.built) {
       n.built = 1;
+      if (this.nasaHook) {
+        n.mimbre = this.nasaHook.mimbre() ? 1 : 0;
+        n.dur = n.mimbre ? NASA_DUR_MIMBRE : NASA_DUR_FIBRA;
+      }
       sim.say(`${who.split(" ")[0]} tendió la nasa: pesca sola, un pez por día mientras la cuenca tenga peces de sobra.`);
       vistaOf(sim)?.usar("trenzado", a, t);
     } else if (n.fish > 0) {
@@ -743,8 +757,26 @@ export class AguaObras {
       this.aq.fishStock += food;
       n.fish = 0;
       sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
+      if (this.nasaHook && n.dur) this.gastarNasa(n, who.split(" ")[0]);
     }
     this.version++;
+  }
+
+  /** Fase 6g (G9): una vaciada gasta la nasa; gastada se remienda con un rollo de cuerda; rota se deshace. */
+  private gastarNasa(n: Nasa, who: string): void {
+    const sim = this.sim;
+    const max = n.mimbre ? NASA_DUR_MIMBRE : NASA_DUR_FIBRA;
+    n.dur = Math.max(0, (n.dur ?? max) - 1);
+    if (n.dur * 4 <= max && this.nasaHook!.remendar()) {
+      n.dur = max;
+      sim.say(`${who} remendó la nasa con un rollo de cuerda.`);
+      return;
+    }
+    if (n.dur === Math.floor(max / 4)) sim.say(`La nasa está por romperse: ${this.nasaHook!.sabe() ? "la remiendan al vaciarla, si hay cuerda." : "nadie sabe remendarla."}`);
+    if (n.dur === 0) {
+      this.nasas.splice(this.nasas.indexOf(n), 1);
+      sim.say("Se deshizo la nasa: quedó un montoncito de fibra en la orilla.");
+    }
   }
 
   private nasaDay(cold: boolean): void {
@@ -757,7 +789,7 @@ export class AguaObras {
     for (const n of this.nasas) {
       if (!n.built || m.tiles[n.pos] !== Tile.Water) continue;
       const b = aq.basinAt(n.pos);
-      if (b >= 0 && !aq.dry[b] && !(cold && aq.zOf[b] === 0) && aq.fish[b] * 2 > aq.fishMax[b] && n.fish < NASA_CAP) {
+      if (b >= 0 && !aq.dry[b] && !(cold && aq.zOf[b] === 0) && aq.fish[b] * 2 > aq.fishMax[b] && n.fish < NASA_CAP + (n.mimbre ? 2 : 0)) {
         aq.fish[b]--;
         n.fish++;
         this.version++;
@@ -1092,7 +1124,7 @@ export class AguaObras {
     this.refreshWet();
     for (const p of this.pozos) {
       const b = this.pozoBasin(p);
-      if (b >= 0) out(p.pos, b);
+      if (b >= 0 && (!this.pozalHook || this.pozalHook.sirve(p.pos))) out(p.pos, b);
     }
     for (const [t, b] of this.wet) out(t, b);
   }
@@ -1375,7 +1407,14 @@ export class AguaObras {
     }
     if (t === Tile.Water) {
       const n = this.nasas.find((k) => k.pos === i);
-      if (n) out.nasa = { can: true, why: "", state: n.built ? "puesta" : "obra", fish: n.fish };
+      if (n) {
+        out.nasa = { can: true, why: "", state: n.built ? "puesta" : "obra", fish: n.fish };
+        if (n.built && n.dur && this.nasaHook) {
+          const max = n.mimbre ? NASA_DUR_MIMBRE : NASA_DUR_FIBRA;
+          const pct = Math.floor((n.dur * 100) / max);
+          out.nasa.tramo = this.nasaHook.texto(pct > 75 ? 0 : pct > 50 ? 1 : pct > 25 ? 2 : 3, !!n.mimbre);
+        }
+      }
       else {
         const why = this.nasaWhyNot(i);
         if (!why || why.startsWith("Nadie sabe")) out.nasa = { can: !why, why };
@@ -1395,6 +1434,8 @@ export class AguaObras {
       if (p) {
         const b = this.pozoBasin(p);
         out.pozo = { can: true, depth: p.depth, days: p.depth, why: "", state: p.done < p.depth ? "obra" : b >= 0 ? "agua" : "seco", done: p.done, basin: b >= 0 ? aq.nombre(b) : undefined };
+        const pz = this.pozalHook?.texto(p.pos);
+        if (pz) out.pozo.pozal = pz;
       } else if (!this.acequias.some((c) => c.tiles.includes(i))) {
         const q = this.pozoAt(i);
         if (q.depth > 0 && q.water >= 0) out.pozo = { can: q.can, depth: q.depth, days: q.depth, why: q.why };
@@ -1434,7 +1475,7 @@ export class AguaObras {
   serialize(): ArrayBuffer {
     const o: SavedBlock = {
       v: FORMAT,
-      nasas: this.nasas.map((n) => ({ ...n })),
+      nasas: this.nasas.map((n) => (n.dur ? { pos: n.pos, built: n.built, fish: n.fish, dur: n.dur, mimbre: n.mimbre ? 1 : 0 } : { pos: n.pos, built: n.built, fish: n.fish })),
       pozos: this.pozos.map((p) => ({ ...p })),
       acequias: this.acequias.map((c) => ({ tiles: c.tiles.slice(), built: c.built.slice(), ...(c.barro ? { barro: c.barro } : {}) })),
       brechas: this.brechas.map((b) => ({ ...b, flooded: b.flooded.slice() })),
@@ -1454,7 +1495,7 @@ export class AguaObras {
     const o = parseAguaObrasBlob(buf);
     const size = this.m.size;
     const okI = (i: unknown): i is number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < size;
-    this.nasas = o.nasas.filter((n) => okI(n.pos)).map((n) => ({ pos: n.pos, built: n.built ? 1 : 0, fish: Math.max(0, n.fish | 0) }));
+    this.nasas = o.nasas.filter((n) => okI(n.pos)).map((n) => ({ pos: n.pos, built: n.built ? 1 : 0, fish: Math.max(0, n.fish | 0), ...(n.dur ? { dur: Math.max(1, n.dur | 0), mimbre: n.mimbre ? 1 : 0 } : {}) }));
     this.pozos = o.pozos.filter((p) => okI(p.pos) && okI(p.water)).map((p) => ({ pos: p.pos, water: p.water, depth: p.depth | 0, done: p.done | 0 }));
     this.acequias = o.acequias
       .map((c) => ({ tiles: c.tiles.filter(okI), built: c.tiles.filter(okI).map((_, k) => (c.built[k] ? 1 : 0)), ...(c.barro ? { barro: c.barro | 0 } : {}) }))

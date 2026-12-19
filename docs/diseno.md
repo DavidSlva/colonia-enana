@@ -31,7 +31,7 @@ Agregado en el review del 19 de diciembre de 2026 (decisión "Review del diseño
 | 7 | Escala por niveles de detalle | "Nivel de detalle según distancia" y "Qué es viable en un celular" | 1, 6c, 7b | 500 N0 + 10 000 N1 medido en el teléfono; 6c tramos 1 y 2 hechos; mapa por bloques (6c-3) pendiente |
 | 8 | Gran escala y muchas eras | "Eras y cómo se pasa entre ellas" y "Eras futuras" | 5, 10, 11 | Se juegan la Piedra Viva y el Asentamiento |
 | 9 | El lugar importa | "El lugar aprieta" | 4, 6b, 6f | Hecho (fase 4), con agua y huertos encima |
-| 10 | Agua viva | "Agua, viento y energía" | 6b, 6b-3, 10, 11 | 6b-1 y 6b-2 hechas; humo, chimenea, viento y cisterna pendientes (6b-3) |
+| 10 | Agua viva | "Agua, viento y energía" | 6b, 6b-3, 10, 11 | 6b-1, 6b-2 y 6b-3 hechas (humo, chimenea, viento, cisterna, desagüe, acequias entre niveles) |
 | 11 | Varias ciudades y mapas grandes | "Varias ciudades y mapas grandes" | 6c, 7b | 6c-1 y 6c-2 hechos; 7b tramos 1 y 2 hechos; 6c-3 pendiente |
 | 12 | Sucesos raros | "Sucesos raros y una historia que no se repite" | 6d y cada fase | 6d tramo 1 hecho (16 detonantes); prueba de las 100 semillas pendiente |
 | 13 | Construcción con autonomía | "Construcción: lo hacen ellos, decides tú" | 6a, 6a-2 | 6a, 6a-2 y talleres hechos; despensa, leña, tumbas, reparar y lente pendientes |
@@ -52,7 +52,7 @@ Cada gancho está descrito en las dos secciones que une. Si falta en una, es un 
 | Gancho | Qué pasa de un lado al otro | Dónde está | Estado |
 | --- | --- | --- | --- |
 | Agua → huertos | La condición "agua" de cada bancal sale de la cuenca, la acequia o el pozo (`aguaOf(sim).fuenteAgua`; `aguaDisponible` se quitó en CIE6-14); el limo da +50 % al cosechar; cada cuenca se gasta por las casillas sembradas | "Agua" (Ganchos) y "Huertos vivos" (Ganchos) | Hecho |
-| Agua → construcción | Nada se cava hacia el agua sin confirmar (13b); pozo y acequia; dormitorios lejos de las cuencas; chimenea sola por humo | "Agua" y "Construcción" (regla 2, regla 3) | Hecho, salvo la chimenea (6b-3) |
+| Agua → construcción | Nada se cava hacia el agua sin confirmar (13b); pozo y acequia; dormitorios lejos de las cuencas; chimenea sola por humo | "Agua" y "Construcción" (regla 2, regla 3) | Hecho (la chimenea, en la 6b-3) |
 | Agua y huertos → sociedad | De quién es el pozo o la nasa, turnos de riego, ronda del agua; huerto común o parcelas (crisis de la era) | "Agua" (En qué fase entra), "Huertos vivos" (Ganchos) y "Sociedad" (Ganchos) | Fase 7 |
 | Huertos ↔ comercio | La reserva mínima pide el invierno y la semilla; la semilla comprada puede traer peste; el comercio no saca la comida de la banda de ECON-01 | "Huertos vivos" (Ganchos) y "Comercio" (reglas 6 y 7) | 7c tramo 1 y 6f tramo 2 |
 | Elaboración ↔ huertos y agua | Azada, hoz y cesto del granjero; vasija de semilla; odre, pozal y cántaro; la nasa que se gasta | "Elaboración" (Comida, huertos y agua) y fichas G4 a G9 | 6g tramo 1 |
@@ -797,7 +797,7 @@ La regla de diseño: cada sistema nuevo debe mostrar su estado en una pantalla d
 
 ## Agua, viento y energía
 
-Pedido de David (18 de diciembre de 2026): que el agua, la pesca, el viento y la energía sean mecánicas de verdad, con riego, pozos, molinos, norias y lo que de ahí salga. Cuando se escribió, el agua era una casilla quieta: las charcas y bolsas solo hacían rendir a un huerto a 3 casillas, no se gastaban, no se bebían y no fluían. *Estado (19 de diciembre de 2026): la 6b está hecha en dos partes (cuencas con nivel, sequía, sed ligera, pesca y arpón; filtraciones con aviso, nasa, pozo, acequia, crecida y limo). Faltan humo y chimenea, viento del lugar, cisterna, desagüe y acequias entre niveles: pasan a la 6b-3. Cimientos 10, 9, 16 y 19.* La decisión completa, con lo que hacen otros juegos, está en `docs/decisiones.md` ("Agua, viento y energía", 2026-12-18).
+Pedido de David (18 de diciembre de 2026): que el agua, la pesca, el viento y la energía sean mecánicas de verdad, con riego, pozos, molinos, norias y lo que de ahí salga. Cuando se escribió, el agua era una casilla quieta: las charcas y bolsas solo hacían rendir a un huerto a 3 casillas, no se gastaban, no se bebían y no fluían. *Estado (19 de diciembre de 2026): la 6b está hecha en dos partes (cuencas con nivel, sequía, sed ligera, pesca y arpón; filtraciones con aviso, nasa, pozo, acequia, crecida y limo). Humo y chimenea, viento del lugar, cisterna, desagüe y acequias entre niveles quedaron hechos en la 6b-3 (19 de diciembre de 2026). Cimientos 10, 9, 16 y 19.* La decisión completa, con lo que hacen otros juegos, está en `docs/decisiones.md` ("Agua, viento y energía", 2026-12-18).
 
 ### La idea en una frase
 
@@ -916,7 +916,7 @@ Escritas antes del código (cimiento 19), con la misma plantilla. El humo y la c
 | **Cisterna** (pide "Barro cocido") | Pozo cuadrado de barro cocido en la superficie, con el agua que se ve subir y bajar (vacía, media, llena); la tarjeta dice "Cisterna: 60 % · junta la lluvia · beben 8" | Junta la lluvia de su estación (nada en el verano seco, la mitad si hiela); es un punto de beber que se vacía con el uso; no riega. Es la respuesta del desierto y de la colonia lejos del agua | Si se olvida el barro, la cisterna queda y sirve; no se hacen nuevas | "{n} terminó la primera cisterna" | La primera lluvia que la llena |
 | **Desagüe** | Un sumidero (hoyo oscuro con rejilla de piedra) en el borde del agua anegada; el agua se retira de a poco | Botón "🕳 Cavar un desagüe" en la tarjeta del agua de una filtración (tapada o no): un trabajo de minería, y el agua se va unas casillas por hora hasta dejar el suelo seco. Ninguna galería anegada queda sin salida | — | "Abrieron un desagüe y la galería del nivel −N volvió a secarse" | — |
 | **Acequia que baja** | El canal llega a una escalera o a su último tramo y sigue en el nivel de abajo, con una caída de agua dibujada en la primera casilla | Una acequia puede empezar justo debajo del final de otra (por una grieta cavada en el suelo) o junto a una escalera que baja desde otra acequia: el agua solo baja, nunca sube | — | — | — |
-| **Acequia embarrada** | Las casillas embarradas se ven pardas y opacas; la tarjeta dice "Embarrada: nadie sabe limpiarla (falta «Acequia de piedra»)" | Sin nadie que sepa "Acequia de piedra", cada acequia pierde un tramo (desde el final) cada 20 días; vuelve a limpiarse sola cuando alguien sabe | Lo que pasa cuando se olvida el saber | — | — |
+| **Acequia embarrada** | Las casillas embarradas se ven pardas y opacas; la tarjeta dice "Embarrada: nadie sabe limpiarla (falta «Acequia de piedra»)" | Sin nadie que sepa "Acequia de piedra", cada acequia pierde un tramo (desde el final) cada 20 días; cuando alguien vuelve a saberla, la colonia cava de nuevo los tramos | Lo que pasa cuando se olvida el saber | — | — |
 
 **Condición de la 6b-3 (confirmada):** una galería cerrada con hoguera junta humo, la tarjeta y un pensamiento lo dicen y la colonia cava una chimenea con su causa; la tarjeta de elegir lugar muestra el viento con el mismo número que usa la simulación; ninguna galería anegada queda sin salida (desagüe o tapar); la cisterna junta lluvia y se vacía bebiendo; una acequia baja de nivel; guardar y seguir es igual a no guardar; y el costo cumple la meta con 500 N0 + 10 000 N1.
 
@@ -3115,7 +3115,7 @@ Propuesta: una fase **7c. Tratos (comercio)**, en tramos que siguen a lo que cad
 
 Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desarrollamos todo un sistema de elaboración de distintos tipos, aparte de herramientas de diferentes tipos y calidades según lo que arme, suerte y nivel de habilidad, necesitamos que si se aprende sobre barro, que eso desbloquee que alguien arme los recipientes por ejemplo y cosas asi. Esto es re complejo. Necesitamos investigarlo, y que se puedan vender cosas asi también. Será largo y quiero ser super ambicioso"*. Decisión completa en `docs/decisiones.md` ("Elaboración", 2026-12-18) y cimiento 21. **El comercio y la venta los diseñó otro agente a la vez** ("Comercio: lo que se da, se cambia y se vende", cimiento 22): esta sección cumple su contrato ("Lo que el comercio necesita de la elaboración") en "Ganchos para el comercio" y no decide precios ni rutas. Los factores de valor por grado son los que el comercio propuso.
 
-*Cimientos 21, 14, 19, 13 y 17. Estado (19 de diciembre de 2026): tramo 1 de la 6g unido a main (piezas en `src/core/elaboracion/`, "Cuántas guardar", la mano en `A_GEAR`; decisión "Fase 6g, tramo 1"); quedan odre y pozal, desgaste de la nasa, cuerda, resina, saberes E2 a E4 y lo demás que lista esa decisión. Fichas G1 a G13 de abajo y tres decisiones del cierre de la fase 6 (la mano en `A_GEAR`, la vasija de 25 raciones, "Ojo en el hueso" al tramo 2).*
+*Cimientos 21, 14, 19, 13 y 17. Estado (19 de diciembre de 2026): tramo 1 de la 6g unido a main (piezas en `src/core/elaboracion/`, "Cuántas guardar", la mano en `A_GEAR`; decisión "Fase 6g, tramo 1"); tramo 2 en curso (decisión "Fase 6g, tramo 2", fichas G14 a G21): odre, pozal, nasa que se gasta, cuerda, resina, abrigo, banco, costumbre, piezas con nombre y encargo hechos; quedan curtido, huso, telar, carpintería y muebles, aprendiz formal (E10), mano encendida y arrebato, la pestaña Hecho a mano y el estilo en los sprites. Fichas G1 a G13 de abajo y tres decisiones del cierre de la fase 6 (la mano en `A_GEAR`, la vasija de 25 raciones, "Ojo en el hueso" al tramo 2).*
 
 ### La idea en una frase
 
@@ -3740,6 +3740,42 @@ La mano deja de salir de lo que la persona **sabe** y pasa a salir de lo que **l
 - *Mecánica:* una piedra es rara **en este lugar** si la colonia cavó menos de 20 en total; la tallista no la usa sola. En el tramo 1 no hay encargo (llega en el tramo 2), así que lo raro se guarda: es lo que la 7c puede ofrecer y lo que el tramo 2 dejará encargar.
 - *Pérdida, historia y momento:* ninguno.
 
+### Fichas de vista del tramo 2 de la 6g (cimiento 19, escritas antes del código)
+
+**G14 · El odre** (E2 "Piel que no se pudre")
+- *Vista:* en la ficha de quien lo lleva: "💧 Odre de piel · lleno · usado" (o "vacío"). *Pendiente:* el odre dibujado en la cintura.
+- *Mecánica:* se cose de una piel (lo hace el tallador cuando hay quien pasó sed y sobra piel). Va al cinto de quien tuvo sed; se llena al llegar al agua y un trago salva un día de sed lejos de ella. Solo mejora lo de siempre.
+- *Momento:* el primer trago del primer odre ("piel_raspada").
+
+**G15 · El pozal** (E2)
+- *Vista:* la tarjeta del pozo dice "🪣 Pozal · usado". Avisos: "El pozal del pozo está por romperse: van a coser otro de cuero" y "Le colgaron un pozal nuevo de cuero".
+- *Mecánica:* cada pozo con agua gasta su pozal (una sacada por cada cuatro bebedores por día). Roto, se cuelga otro: de cuero si se sabe y hay piel; si no, uno de fibra que dura la mitad. Solo sin piel ni tallos el pozo deja de dar de beber (riega igual) hasta que haya.
+
+**G16 · La nasa que se gasta** (G9; E4 "Mimbre que guarda")
+- *Vista:* la tarjeta de la nasa: "Nasa de fibra · gastada" o "Nasa de mimbre · nueva". Avisos al remendarla, al estar por romperse y al deshacerse.
+- *Mecánica:* 30 vaciadas la de fibra, 60 la de mimbre (que además junta dos peces más). Gastada (un cuarto), quien la vacía la remienda con un rollo de cuerda si se sabe trenzar; si no, se deshace y hay que tender otra.
+
+**G17 · El abrigo** (E1 "Ojo en el hueso")
+- *Vista:* quien lo lleva tiene una capa parda sobre los hombros en el mapa; la ficha dice "🧥 Abrigo de piel · bueno · usado". Aviso en otoño donde hiela fuerte si faltan abrigos.
+- *Mecánica:* dos pieles; uno por persona en la estación fría. Se gasta cada día de frío; abriga (+2), raído (−2); sin abrigo, donde hiela fuerte y en la superficie, "Frío sin abrigo" (−3).
+
+**G18 · La resina** (E3 "Mango con resina")
+- *Vista:* la ficha de la pieza: "Con resina en el mango". Aviso cada diez días como mucho: "El mango de Orla se afloja con la humedad".
+- *Mecánica:* junto al agua, la herramienta sin resina se gasta el doble (el arpón no cuenta); las hechas después de E3 salen con resina.
+
+**G19 · Lascas, cuerda y banco**
+- *Vista:* lascas en el suelo junto al rincón (más cuantas más) y su tarjeta; el rollo de cuerda en la línea de la repisa ("Cuerda: 3 rollos"); el banco de trabajo de piedra pulida en el cuarto del taller, con su brillo por grado.
+- *Mecánica:* tallar deja una lasca (se barren de a una por día); lo roto de piedra deja dos. La cuerda se trenza de dos haces (para atar mangos, remendar nasas y colgar pozales). El banco lo pide el artesano con una carta (cimiento 13) cuando su taller está en un cuarto propio y ya hizo seis piezas ahí; con él el taller es "completo" (+2 de lugar).
+
+**G20 · Costumbre, título y aprendiz** (reglas 11 y 12)
+- *Vista:* la ficha: "🏅 Talladora: 64 piezas" desde las 60 de un oficio; el porqué de la pieza nombra la costumbre cuando suma ("la costumbre de Orla").
+- *Mecánica:* 20, 60 y 150 piezas de una familia dan +1, +2 y +3; quien talla mientras otro con cinco niveles más también talla aprende más.
+
+**G21 · Pieza con nombre, firma y encargo** (regla 8, E9, S5)
+- *Vista:* la tarjeta de la pieza: "✦ Nombre (su traducción) · de Orla", la marca del autor (glifo de 5 × 5) junto a "Hecho por…", el estilo de la cultura. La repisa lista los encargos con su ✖ y abre "✋ Encargar una pieza": forma → material → para quién (tres toques; "Para la reserva" o una persona).
+- *Mecánica:* tienen nombre en la lengua la primera de cada forma (es de la colonia, queda en la repisa), la de maestro (de su autor) y lo encargado con lo mejor que salió fino o mejor (de para quien se hizo); las dos últimas entran en lo suyo de la sociedad (`sociedadOf(sim).pieza`) y se heredan. Como mucho tres encargos; lo encargado sale antes que la reserva y alegra a quien lo recibe.
+- *Pérdida e historia:* rota, un hecho en la crónica y pena a su dueño (y a su autor, si hizo pocas).
+
 **Decidido al cerrar la fase 6: "Ojo en el hueso" (E1) pasa al tramo 2.** Abre la ropa cosida, pero el frío que la vuelve necesaria y la ropa raída están en el tramo 2: en el tramo 1 el abrigo sería una capa que no cambia nada (un "número invisible" al revés: algo que se ve sin mecánica). El tramo 1 queda con E2, E3 y E4 y los cuatro saberes que ya existen.
 
 #### 4. Tarjetas y "¿Por qué?"
@@ -3841,7 +3877,7 @@ Leyenda: ✅ cerrada · ◐ en curso o hecha en parte · ○ por hacer. Las cond
 | 6a | ✅ tramo 1 | 6 | — |
 | 6a-2 | ✅ cuartos, Mover, Así no, deseos; ✅ talleres y calidad (tramo 2, primera parte); ○ despensa y comedor cavados, leña, tumbas, paso ancho, reparar, lente de cuartos (tramo 2, segunda parte) | La segunda parte va con la 6g tramo 1 o después: reparar usa el desgaste y la despensa pide las vasijas de la 6g | La de la lista, más: la colonia cava sola una despensa y una tumba apartada con su causa, y lo roto se repara antes de 3 días |
 | 6b | ✅ primera y segunda parte | 6 | — |
-| 6b-3 | ○ humo y chimenea, viento, cisterna, desagüe, acequias entre niveles | 6g tramo 1 (hornos y fosa suman humo); antes de la 10 | La de "Agua" (En qué fase entra) |
+| 6b-3 | ✅ humo y chimenea, viento, cisterna, desagüe, acequias entre niveles | 6g tramo 1 (hornos y fosa suman humo); antes de la 10 | La de "Agua" (En qué fase entra) |
 | 6c | ✅ tramos 1 y 2 (caminos por páginas, sin picos); falta medir en el teléfono (REV6C-04) | 6 | — |
 | 6c-3 | ◐ tajada 1 (guardado v6 por partes); faltan bloques que duermen, marco y ventana, generador por bloque, mosaicos, guardado v6, "el fondo se abre al bajar", "tomar tierra" | 6c-2; antes de que el mapa pase de 128 × 128 × 10 y de que la 7b tenga más de dos ciudades | La de la 6c en la lista |
 | 6d | ✅ tramo 1; ○ catálogo restante, prueba de las 100 semillas, rumores del lugar, página de rarezas | 6; las piezas de cada sistema van con él | La de la lista |

@@ -449,6 +449,12 @@ export const THOUGHTS = [
   { id: "durmio_lejos", label: "No llegó a su lugar: durmió lejos", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "pidio_sala_nadie", label: "Pidió una sala y nadie la cavó", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "le_dieron_lo_pedido", label: "Le dieron lo que pidió", mood: 3, duration: (D * 3) / 2, stack: 1, stackPct: 0, memory: null },
+  // Fase 6g, tramo 2 (src/core/elaboracion): la ropa, el encargo y las piezas con nombre.
+  { id: "abrigado", label: "Pasó la helada bien abrigado", mood: 2, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "frio_sin_abrigo", label: "Pasó frío sin abrigo", mood: -3, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "abrigo_raido", label: "Lleva el abrigo raído", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "encargo_recibido", label: "Le hicieron una pieza por encargo", mood: 5, duration: D * 2, stack: 1, stackPct: 0, memory: null },
+  { id: "pieza_perdida", label: "Se rompió una pieza con nombre que era suya", mood: -6, duration: D * 3, stack: 2, stackPct: 50, memory: null },
   // Fase 6b-3: el humo de un cuarto cerrado (systems/aire.ts; agregados al final: el orden se guarda)
   { id: "humo", label: "Respira humo: el cuarto no tiene tiro", mood: -3, duration: D / 2, stack: 1, stackPct: 0, memory: null },
   { id: "tos_humo", label: "Tose por el humo del cuarto", mood: -6, duration: D / 2, stack: 1, stackPct: 0, memory: "Las noches de humo", shift: [[F.ansiedad, 1]] },

@@ -282,6 +282,10 @@ export class SystemsState {
   sleepHook: ((a: number) => boolean) | null = null;
   wakeHook: ((a: number) => string) | null = null;
   restHook: ((a: number) => number) | null = null;
+  /** Fase 6g, tramo 2 (src/core/elaboracion): ración de más al recolectar (el cesto grande de mimbre, E4). */
+  forageExtra: ((a: number) => number) | null = null;
+  /** Fase 6g, tramo 2: % de más que rinde la cuadrilla N1 por la dotación de herramientas de la repisa (0..10). */
+  n1Extra: (() => number) | null = null;
   /** Menú 🔨 (construir.ts): ¿la marca de Demoler, Pulir o Muro sigue teniendo sentido en la casilla? (barato) */
   markOk: ((i: number, mark: number) => boolean) | null = null;
 

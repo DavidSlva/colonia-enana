@@ -18,8 +18,14 @@ export const enum Forma {
   Arpon = 5,
   Cesto = 6,
   Vasija = 7,
+  // Tramo 2 (y lo pendiente del tramo 1): al cinto, en el cuerpo y en el taller.
+  Odre = 8,
+  Abrigo = 9,
+  Banco = 10,
 }
-export const NUM_FORMAS = 8;
+export const NUM_FORMAS = 11;
+/** Formas que se llevan en la mano (las herramientas del trabajo): de 0 a Cesto. */
+export const MANO_HASTA = Forma.Vasija;
 
 /** Grados de calidad (regla 4): tosco, común, bueno, fino, de maestro, obra. */
 export const enum Grado {
@@ -38,7 +44,9 @@ export interface FormaDef {
   /** "el pico", "la lanza" (para los avisos). */
   art: "el" | "la";
   /** Clase del material de la cabeza (lo que el artesano escoge). */
-  clase: "piedra" | "hueso" | "fibra" | "arcilla";
+  clase: "piedra" | "hueso" | "fibra" | "arcilla" | "cuero";
+  /** Familia (regla 2): 0 herramientas, 1 recipientes, 2 ropa, 3 muebles. La costumbre se cuenta por familia. */
+  fam: number;
   /** Saber (clave de `unlocks`) que hace falta para hacerla; "" = sin saber propio (la abre "tallar"). */
   clave: string;
   /** Qué hace: la palabra de "Lo que hace su uso". */
@@ -46,14 +54,31 @@ export interface FormaDef {
 }
 
 export const FORMAS: readonly FormaDef[] = [
-  { id: "pico", nombre: "pico", plural: "picos", art: "el", clase: "piedra", clave: "tallar", uso: "cava" },
-  { id: "lanza", nombre: "lanza", plural: "lanzas", art: "la", clase: "piedra", clave: "tallar", uso: "caza" },
-  { id: "azada", nombre: "azada", plural: "azadas", art: "la", clase: "piedra", clave: "tallar", uso: "siembra y escarda" },
-  { id: "hoz", nombre: "hoz", plural: "hoces", art: "la", clase: "piedra", clave: "tallar", uso: "cosecha" },
-  { id: "percutor", nombre: "percutor", plural: "percutores", art: "el", clase: "piedra", clave: "tallar", uso: "talla" },
-  { id: "arpon", nombre: "arpón", plural: "arpones", art: "el", clase: "hueso", clave: "tallar", uso: "pesca" },
-  { id: "cesto", nombre: "cesto", plural: "cestos", art: "el", clase: "fibra", clave: "tallar", uso: "junta" },
-  { id: "vasija", nombre: "vasija", plural: "vasijas", art: "la", clase: "arcilla", clave: "vasijas", uso: "guarda" },
+  { id: "pico", nombre: "pico", plural: "picos", art: "el", clase: "piedra", fam: 0, clave: "tallar", uso: "cava" },
+  { id: "lanza", nombre: "lanza", plural: "lanzas", art: "la", clase: "piedra", fam: 0, clave: "tallar", uso: "caza" },
+  { id: "azada", nombre: "azada", plural: "azadas", art: "la", clase: "piedra", fam: 0, clave: "tallar", uso: "siembra y escarda" },
+  { id: "hoz", nombre: "hoz", plural: "hoces", art: "la", clase: "piedra", fam: 0, clave: "tallar", uso: "cosecha" },
+  { id: "percutor", nombre: "percutor", plural: "percutores", art: "el", clase: "piedra", fam: 0, clave: "tallar", uso: "talla" },
+  { id: "arpon", nombre: "arpón", plural: "arpones", art: "el", clase: "hueso", fam: 0, clave: "tallar", uso: "pesca" },
+  { id: "cesto", nombre: "cesto", plural: "cestos", art: "el", clase: "fibra", fam: 1, clave: "tallar", uso: "junta" },
+  { id: "vasija", nombre: "vasija", plural: "vasijas", art: "la", clase: "arcilla", fam: 1, clave: "vasijas", uso: "guarda" },
+  { id: "odre", nombre: "odre", plural: "odres", art: "el", clase: "cuero", fam: 1, clave: "odre", uso: "lleva agua" },
+  { id: "abrigo", nombre: "abrigo", plural: "abrigos", art: "el", clase: "cuero", fam: 2, clave: "ropa_cosida", uso: "abriga" },
+  { id: "banco", nombre: "banco de trabajo", plural: "bancos de trabajo", art: "el", clase: "piedra", fam: 3, clave: "herramienta_dura", uso: "sostiene la pieza" },
+];
+
+/** Familias (regla 2) con costumbre en el tramo 2, y el título del oficio desde COSTUMBRE_TITULO piezas. */
+export const FAMILIAS = ["herramientas", "recipientes", "ropa", "muebles"] as const;
+export const NUM_FAM = 4;
+/** Costumbre (regla 11): +1 desde 20 piezas de la familia, +2 desde 60, +3 desde 150. */
+export const COSTUMBRE_DESDE = [20, 60, 150] as const;
+export const COSTUMBRE_TITULO = 60;
+/** Títulos del oficio por familia (masculino, femenino). */
+export const TITULOS: readonly (readonly [string, string])[] = [
+  ["tallador", "talladora"],
+  ["alfarero", "alfarera"],
+  ["costurero", "costurera"],
+  ["picapedrero", "picapedrera"],
 ];
 
 /**
@@ -70,6 +95,7 @@ export const enum Tinte {
   Pulida = 6,
   Fibra = 7,
   Barro = 8,
+  Cuero = 9,
 }
 
 export interface MaterialObjeto {
@@ -112,8 +138,11 @@ export const MATERIALES: readonly MaterialObjeto[] = [
   { id: "arcilla", nombre: "arcilla", puntos: 0, causa: "arcilla del lugar", tinte: Tinte.Barro, dura: 100, mat: Mat.Arcilla, escogido: false },
   { id: "barro", nombre: "barro", puntos: -3, causa: "barro con piedras", tinte: Tinte.Barro, dura: 100, mat: Mat.Barro, escogido: false },
   { id: "chamota", nombre: "arcilla con chamota", puntos: 2, causa: "arcilla con chamota escogida", tinte: Tinte.Barro, dura: 100, mat: Mat.None, escogido: false },
+  // Tramo 2 (agregar al final).
+  { id: "piel", nombre: "piel", puntos: 0, causa: "piel ahumada", tinte: Tinte.Cuero, dura: 100, mat: Mat.None, escogido: false },
+  { id: "mimbre", nombre: "mimbre", puntos: 2, causa: "mimbre escogido", tinte: Tinte.Fibra, dura: 200, mat: Mat.None, escogido: false },
 ];
-export const MAT_PIEDRA = 0, MAT_HUESO = 16, MAT_FIBRA = 17, MAT_ARCILLA = 18, MAT_BARRO = 19, MAT_CHAMOTA = 20;
+export const MAT_PIEDRA = 0, MAT_HUESO = 16, MAT_FIBRA = 17, MAT_ARCILLA = 18, MAT_BARRO = 19, MAT_CHAMOTA = 20, MAT_PIEL = 21, MAT_MIMBRE = 22;
 
 /** Índice de material de objeto de una piedra del mapa (-1 si esa piedra no se talla). */
 export const MATERIAL_DE_MAT: Readonly<Record<number, number>> = Object.fromEntries(
@@ -150,8 +179,9 @@ export const TRAMOS_FEM = ["nueva", "usada", "gastada", "por romperse"] as const
  * Las causas de la calidad (regla 5), en el orden fijo en que se desempatan. `PTS_*` es el índice en los seis puntos
  * guardados de cada pieza.
  */
-export const PTS_NIVEL = 0, PTS_HERR = 1, PTS_LUGAR = 2, PTS_MAT = 3, PTS_ANIMO = 4, PTS_SUERTE = 5;
-export const NUM_PTS = 6;
+export const PTS_NIVEL = 0, PTS_HERR = 1, PTS_LUGAR = 2, PTS_MAT = 3, PTS_ANIMO = 4, PTS_SUERTE = 5, PTS_COSTUMBRE = 6;
+/** Siete puntos desde el tramo 2 (la costumbre); las piezas del tramo 1 guardaban seis (la séptima es 0). */
+export const NUM_PTS = 7;
 
 /** Puntos de la herramienta con que se hace (regla 5): sin ella −4; por grado. */
 export const HERR_PUNTOS = [-2, 0, 1, 2, 3, 3] as const;
@@ -172,6 +202,9 @@ export const CAUSA = {
   herr: (g: number) => (g < 0 ? "sin percutor" : g === Grado.Tosco ? "un percutor tosco" : `su percutor ${GRADOS[g].nombre}`),
   lugar: (txt: string) => txt,
   animo: (v: number) => (v >= 2 ? "el buen ánimo" : v > 0 ? "el ánimo tranquilo" : v <= -3 ? "una crisis encima" : "el ánimo bajo"),
+  /** Costumbre (regla 11): "la costumbre de 64 piezas". */
+  costumbre: (n: number) => `la costumbre de ${n} piezas`,
+  aguja: (g: number) => (g < 0 ? "sin aguja" : "su aguja de hueso"),
 };
 
 /** Cómo se dice el lugar según sus puntos (contrato con obras.ts: −2 aire, 0 rincón, +1 taller, +2 completo). */
@@ -255,4 +288,59 @@ export const ELAB = {
   cronicaPrimera: (a: string, forma: string, nombre: string, trad: string) => `${a} hizo ${forma}: la llamaron ${nombre} («${trad}»).`,
   cronicaFalta: (estacion: string, que: string) => `El ${estacion} sin ${que}: la repisa estuvo vacía diez días.`,
   cronicaRotaMaestro: (a: string, pieza: string) => `Se rompió ${pieza} de ${a}, una pieza de maestro.`,
+
+  // ------------------------------------------------------------------ tramo 2 y pendientes del tramo 1
+  /** Al cinto y en el cuerpo (ficha). */
+  cinto: (pieza: string, lleno: boolean, tramo: string) => `Al cinto: ${pieza}${lleno ? ", lleno" : ", vacío"} (${tramo})`,
+  ropa: (pieza: string, grado: string, tramo: string) => `Abriga: ${pieza}, ${grado} (${tramo})`,
+  /** La costumbre como título en la ficha ("Talladora: 64 piezas"). */
+  titulo: (t: string, n: number) => `${t[0].toUpperCase()}${t.slice(1)}: ${n} piezas`,
+  // Cuerda (G10).
+  cuerda: (n: number) => (n === 1 ? "Cuerda: 1 rollo" : `Cuerda: ${n} rollos`),
+  sinCuerda: "Sin cuerda: los mangos se atan con tiras de cuero.",
+  // Resina (G11).
+  resina: "Mango con resina: no se afloja con la humedad.",
+  sinResina: "Mango atado con tendón: en lo húmedo se afloja.",
+  humedo: (who: string) => `En la galería húmeda los mangos se aflojan: ${who} gasta su herramienta el doble.`,
+  // Nasa (G9).
+  nasaTramo: (t: string, mimbre: boolean) => `Nasa de ${mimbre ? "mimbre" : "fibra"} · ${t}`,
+  nasaRemendada: (who: string) => `${who} remendó la nasa con un rollo de cuerda.`,
+  nasaPorRomperse: (repara: boolean) => `La nasa está por romperse: ${repara ? "la remiendan al vaciarla." : "nadie sabe remendarla."}`,
+  nasaRota: "Se deshizo la nasa: quedó un montoncito de fibra en la orilla.",
+  // Pozal y odre (G7).
+  pozal: (t: string) => `Pozal · ${t}`,
+  pozalNuevo: "Le colgaron un pozal nuevo de cuero.",
+  pozalPorRomperse: (cuero: boolean) => `El pozal del pozo está por romperse: ${cuero ? "van a coser otro de cuero." : "van a trenzar uno de fibra, que dura la mitad."}`,
+  pozalRoto: "El pozal se rompió y no hay piel ni tallos para otro: el pozo riega pero no da de beber.",
+  momentoOdre: (a: string) => `${a} sale con agua en un odre`,
+  // Ropa (E1).
+  faltanAbrigos: (n: number) => `Faltan ${n} ${n === 1 ? "abrigo" : "abrigos"} para el invierno: los cosen con piel y aguja de hueso.`,
+  momentoAbrigo: (a: string) => `${a} cose el primer abrigo de la colonia`,
+  momentoCanasto: (a: string) => `${a} vuelve del campo con el primer canasto lleno`,
+  // Banco (muebles) y su carta.
+  banco: "Banco de trabajo",
+  bancoCarta: (a: string) => `${a} pide un banco de trabajo`,
+  bancoTexto: (a: string) => `${a} talla en el suelo: con un banco de piedra pulida el taller queda completo y sus piezas salen mejor.`,
+  bancoCausa: (a: string, n: number) => `${a} hizo ${n} piezas en un taller sin banco (le falta para ser completo).`,
+  bancoOpciones: ["Sí, que lo tallen", "Ahora no"] as const,
+  bancoSi: (a: string) => `Van a tallar el banco de ${a}: tres piedras y un día de trabajo.`,
+  bancoNo: "No habrá banco por ahora: lo volverán a pedir en un año.",
+  // Piezas con nombre (regla 8).
+  nombre: (word: string, trad: string) => `«${word}» («${trad}»)`,
+  marca: "Lleva la marca de su autor en el fondo.",
+  estilo: (motivo: string) => `Estilo de la colonia: ${motivo}.`,
+  dueno: (who: string) => `Es de ${who}.`,
+  cronicaNombre: (a: string, pieza: string, word: string, trad: string) => `${a} hizo ${pieza}: la llamaron ${word} («${trad}»).`,
+  cronicaNombreRota: (pieza: string, word: string) => `Se rompió ${word}, ${pieza}.`,
+  // Encargo (S5).
+  encargo: (pieza: string, para: string, mejor: boolean) => `${pieza}${para ? ` para ${para}` : ""}${mejor ? " (lo mejor que se pueda)" : ""}`,
+  encargoListo: (pieza: string, para: string) => `Terminaron el encargo: ${pieza}${para ? ` para ${para}` : ""}.`,
+  encargoLleno: "Ya hay tres encargos: espera a que terminen uno.",
+  encargoNoSabe: (forma: string) => `Nadie aquí sabe hacer ${forma}.`,
+  // Libro de inventos.
+  libroPrimer: (nombre: string, trad: string, who: string, anio: number) => `Primer objeto: ${nombre} («${trad}»), de ${who}, año ${anio}.`,
+  libroHay: (n: number, plural: string, mejor: string) => `Hay ${n} ${plural}${mejor ? `; la mejor, ${mejor}` : ""}.`,
 };
+
+/** Motivos del estilo de una cultura (regla 9), de su semilla. */
+export const MOTIVOS = ["espirales", "zigzag", "puntos", "ondas", "rombos", "cuerda"] as const;

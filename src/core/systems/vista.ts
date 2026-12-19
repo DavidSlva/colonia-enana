@@ -61,7 +61,9 @@ const OBJ_DE_LLAVE: Record<string, number> = { conteo: OBJ_TABLA, conserva: OBJ_
  * de herramientas (n = nivel de 0 a 4 contra la reserva) y el montón de tiestos (n = cuántos).
  */
 export const OBJ_FOSA = 8, OBJ_REPISA = 9, OBJ_TIESTOS = 10;
-const OBJ_ULTIMO = OBJ_TIESTOS;
+/** Fase 6g, tramo 2: el banco de trabajo de piedra pulida (n = su grado) y las lascas del rincón (n = cuántas, 1..9). */
+export const OBJ_BANCO = 11, OBJ_LASCAS = 12;
+const OBJ_ULTIMO = OBJ_LASCAS;
 /** Una marca de Demoler o Pulir no muda el objeto: lo lleva (o lo deja) un colono (systems/construir.ts). */
 const espera = (mk: number): boolean => mk === Mark.Quitar || mk === Mark.Pulir || mk === Mark.Grabar;
 /** Menú 🔨, Demoler: dónde busca otro lugar cada objeto (entre rmin y rmax casillas del fuego; contra la roca). */
@@ -72,6 +74,8 @@ const MUDAR: Readonly<Record<number, [number, number, boolean]>> = {
   [OBJ_FOSA]: [2, 6, false],
   [OBJ_REPISA]: [1, 3, true],
   [OBJ_TIESTOS]: [1, 3, true],
+  [OBJ_BANCO]: [1, 2, true],
+  [OBJ_LASCAS]: [1, 2, false],
 };
 /** Comida cruda que guarda cada vasija; cuántas se hacen como mucho; una de cada VASIJA_ROMPE se rompe por día. */
 export const VASIJA_CAP = 25;
@@ -513,6 +517,12 @@ export class Vista {
     } else this.tabla = to;
     this.version++;
     return null;
+  }
+
+  /** Fase 6g: quita el objeto de tipo `t` de la casilla (el banco que se rompió). */
+  quitarEn(i: number, t: number): void {
+    const o = this.objetoEn(i);
+    if (o && o.t === t) this.quitar(o);
   }
 
   private quitar(o: Objeto): void {

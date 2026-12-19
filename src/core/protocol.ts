@@ -28,7 +28,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "aire" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" }
     >
   | SaberCommand;
 
@@ -508,6 +508,8 @@ export const FLAG_BED = 0x100;
  * Usar `handFlags` y `handOfFlags`. FLAG_VENDA: herido grave con la venda de musgo (Hierba de la herida).
  */
 export const FLAG_HAND_HI = 0x1000, FLAG_VENDA = 0x2000;
+/** Fase 6g, tramo 2: lleva abrigo de piel (capa parda sobre los hombros). */
+export const FLAG_ABRIGO = 0x4000;
 export const handFlags = (h: number): number => ((h & FLAG_HAND_MASK) << FLAG_HAND_SHIFT) | (h & 16 ? FLAG_HAND_HI : 0);
 export const handOfFlags = (f: number): number => ((f >> FLAG_HAND_SHIFT) & FLAG_HAND_MASK) | (f & FLAG_HAND_HI ? 16 : 0);
 /** Bits del tercer valor de `Snapshot.hearths` (fase 6e): encendida, dormida ahora (brasa) y con luz toda la noche. */
@@ -780,6 +782,8 @@ export interface PersonMsg {
   sociedad?: PersonaSociedad;
   /** Fase 6g: la pieza que lleva (G1): la línea "Lleva…", su tarjeta de tres líneas y la barra de cuatro tramos. */
   lleva?: PiezaCard | null;
+  /** Fase 6g, tramo 2: lo que lleva en el cinto (odre) y puesto (abrigo), y el título de su oficio. */
+  manos2?: { cinto?: string; ropa?: string; titulo?: string };
 }
 
 /** Fase 6g: la tarjeta de una pieza (src/core/elaboracion `piezaVista`). */
@@ -792,6 +796,12 @@ export interface PiezaCard {
   tramo: number;
   atadas: number;
   grado: number;
+  /** Tramo 2: nombre en la lengua, dueño, marca del autor (25 bits, 5 × 5), estilo y lo demás (resina). */
+  nombre?: string;
+  dueno?: string;
+  marca?: number;
+  estilo?: string;
+  extra?: string;
 }
 
 /** Fase 6g: la tarjeta de un objeto de la elaboración (src/core/elaboracion `tarjeta`). */
@@ -801,6 +811,14 @@ export interface ElabCard {
   aviso: string;
   reserva?: { fam: number; nivel: number; porque: string };
   mejor?: string;
+  /** Tramo 2: los encargos abiertos y el "Encargar" de tres toques (forma, material, para quién). */
+  encargos?: string[];
+  encargar?: {
+    formas: { f: number; nombre: string; falta: number }[];
+    mats: { m: number; nombre: string; n: number; rara: boolean }[];
+    personas: { pid: number; nombre: string }[];
+    lleno: boolean;
+  };
 }
 
 /** Tradición de la colonia (Menú → Tradición). */
