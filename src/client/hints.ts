@@ -137,6 +137,16 @@ export class HintEngine {
     return best;
   }
 
+  /**
+   * El jugador ya hizo lo que la pista explica (REV6C-09: puso una escalera antes de que saliera "Abre 🔨 Construir →
+   * 🪜 Escalera…"): no sale en esta partida. No cuenta como vista (no va a la Guía).
+   */
+  done(id: string): void {
+    if (this.st.game.ids.includes(id) || this.current === id) return;
+    this.st.game.ids.push(id);
+    this.save();
+  }
+
   /** Pista pedida a propósito (al tocar un encargo): ignora el intervalo y los temas silenciados. */
   get(id: string): Pista | null {
     return this.pistas.find((p) => p.id === id) ?? null;

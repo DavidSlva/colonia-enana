@@ -2,8 +2,8 @@
  * Fase 6a ("Se acomodan solos"): la parte de la tarjeta de casilla que habla de una obra que la colonia hizo (o va a
  * hacer) sola, de una zona "No aquí" y de lo que espera tu sí; y el ajuste "¿Cuánto hacen solos?" (cimiento 13e) con su
  * ícono de la barra. Sin estado: HTML a partir de TileMsg.obra / TileMsg.noObras (systems/obras.ts).
- * Botones de 44 px: data-act="obra" con data-do="quitar" | "noaqui" | "permitir" | "si" | "no" | "mover" | "asino" |
- * "solos"; data-autonomia="0" | "1" | "2"; en el ajuste, data-solos="<tipo>" ("Que lo hagan solos").
+ * Botones de 44 px: data-act="obra" con data-do="noaqui" | "permitir" | "si" | "no" | "mover" | "asino" |
+ * "solos" (Demoler va con data-act="construir"); data-autonomia="0" | "1" | "2"; en el ajuste, data-solos="<tipo>" ("Que lo hagan solos").
  * Fase 6a-2: el cuarto deducido (cimiento 13d) con su nombre, su porqué y su efecto; Mover y Así no para todo lo que
  * hacen solos; con obra, la tarjeta se titula con la obra (REV6A-11, el título lo pone place-ui.ts).
  */
@@ -52,7 +52,8 @@ export function tallerHtml(t: TallerInfo): string {
 }
 
 /**
- * Tarjeta de la obra sola: para quién, cuándo, ¿Por qué? y ¿Por qué aquí?, el cuarto donde está; con Mover, Quitar y
+ * Tarjeta de la obra sola: para quién, cuándo, ¿Por qué? y ¿Por qué aquí?, el cuarto donde está; con Mover, Demoler
+ * (el mismo del menú 🔨: un colono la desarma; si todavía es fantasma, se va al instante) y
  * No aquí (o Sí / Mover / No si espera tu sí) y, abajo, "Así no" para ese tipo de obra. El título (la obra) va arriba,
  * en `obraTitulo`; `conTitulo` lo repite aquí (cuando la casilla tiene su propio título).
  */
@@ -74,7 +75,7 @@ export function obraHtml(o: ObraInfo, conTitulo = false): string {
   else
     h +=
       `<div class="card-opts obra-opts">${mover}` +
-      `<button data-act="obra" data-do="quitar" class="secondary">Quitar</button>` +
+      `<button data-act="construir" data-do="demoler" class="secondary">🗑 Demoler</button>` +
       `<button data-act="obra" data-do="noaqui" class="secondary">⊘ No aquí</button></div>`;
   if (o.asiNo === "poner")
     h += `<div class="card-opts obra-asino"><button data-act="obra" data-do="asino" class="secondary">${esc(ASI_NO.boton)}<span class="opt-note">${esc(ASI_NO.ayuda(ASI_NO.plural[o.tipo ?? 0] ?? ""))}</span></button></div>`;

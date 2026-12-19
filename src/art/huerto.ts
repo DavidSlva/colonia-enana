@@ -111,8 +111,26 @@ export function malezaSprite(level: number): Sprite {
 }
 
 /** Moho: señal (2 o 3 manchas blancas de 2×2) o brote (la cama verde y manchas grandes). */
+/**
+ * REV6C-07: el borde cortado de la peste (rayas claras de 2 píxeles en el contorno de cada casilla). Es una
+ * forma, no solo un tinte: en gris (o para quien no distingue los colores) el bancal con peste se ve distinto del sano.
+ */
+function bordePeste(sp: Sprite, brote: boolean): void {
+  const n = HUERTO_SIZE - 1;
+  const osc = c("#16120e");
+  const clr = c("#efe6cc");
+  for (let k = 0; k <= n; k++)
+    for (const [x, y] of [[k, 0], [k, n], [0, k], [n, k]] as const) {
+      // Rayas claras sobre la tierra oscura (se leen en gris); con el brote, el hueco entre rayas va oscuro.
+      const on = ((k >> 1) & 1) === 0;
+      if (on) sp.set(x, y, clr, 230);
+      else if (brote) sp.set(x, y, osc, 235);
+    }
+}
+
 export function mohoSprite(brote: boolean): Sprite {
   const sp = new Sprite(HUERTO_SIZE, HUERTO_SIZE);
+  bordePeste(sp, brote);
   if (brote) {
     for (let y = 1; y < HUERTO_SIZE - 1; y++) for (let x = 1; x < HUERTO_SIZE - 1; x++) if ((hash4(x, y, 7, 3) & 3) !== 0) sp.set(x, y, MOHO_BROTE, 200);
     sp.rect(2, 2, 3, 3, MOHO_SENAL);
@@ -128,6 +146,7 @@ export function mohoSprite(brote: boolean): Sprite {
 /** Mosquilla: señal (4 puntos) o brote (9 puntos); dos cuadros (frame 0/1). Cada punto lleva un píxel de ala claro. */
 export function mosquillaSprite(brote: boolean, frame: number): Sprite {
   const sp = new Sprite(HUERTO_SIZE, HUERTO_SIZE);
+  bordePeste(sp, brote);
   const pts: [number, number][] = brote
     ? [[2, 2], [5, 1], [9, 2], [1, 5], [6, 4], [10, 6], [3, 8], [7, 9], [9, 10]]
     : [[3, 2], [7, 3], [5, 5], [8, 6]];

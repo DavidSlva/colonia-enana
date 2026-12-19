@@ -19,6 +19,7 @@ import { perfLimit } from "./testing/perf";
 import { Autonomia, PROPUESTA_TALLADO } from "../content/obras";
 import { PRIMERA_VEZ } from "../content/vista";
 import { vistaOf } from "./systems/vista";
+import { cronicaOf } from "./cronica";
 import { saberOf } from "./saber";
 import { stoneAgeOf, stoneAgeSystemOf } from "./systems/stoneage";
 import { TALLADO_PIDE, HEARTH_RADIUS, HEARTH_COST } from "./systems/tuning";
@@ -56,6 +57,20 @@ describe("se acomodan solos: la condición de la fase", () => {
     }
     console.log(`[6a] noches en lugar propio desde el día 10: ${pct.join("; ")}`);
   }, 120_000);
+});
+
+describe("REV6C-11: «Lugar para» cuenta lugares de dormir", () => {
+  it("en una partida nueva son los jergones (también los del corro) y los nichos hechos, no las casillas abiertas", () => {
+    const sim = new Sim({ w: 64, h: 64, d: 4, seed: 3, colonists: 10 });
+    registerSystems(sim);
+    const ob = obrasOf(sim)!;
+    expect(ob.lugaresDormir()).toBe(0);
+    days(sim, 12);
+    const hechas = ob.obras.filter((o) => o.estado === ObraEstado.Hecha && (o.tipo === ObraTipo.Jergon || o.tipo === ObraTipo.Nicho)).length;
+    expect(hechas).toBeGreaterThan(0);
+    expect(ob.lugaresDormir()).toBe(hechas);
+    expect(ob.lugaresDormir()).toBeLessThan(sim.agents.alive + 5); // del orden de las personas, no de las casillas
+  }, 60_000);
 });
 
 describe("reparto y lugares", () => {
@@ -534,6 +549,10 @@ describe("¿Cuánto hacen solos? (AUD6A-01, V6A-14)", () => {
       expect(systemsState(sim)!.jobs.jobAt[o.pos]).toBe(-1);
     }
     expect(ob.enMarcha()).toBe(0);
+    // REV6C-09: la tarjeta dice una sola cosa sobre cuándo empiezan (no "Empiezan mañana" junto a "sin tu sí").
+    const inf = ob.info(ob.obras[0].pos)!;
+    expect(inf.cuando).toMatch(/digas que sí/);
+    expect(inf.cuando).not.toMatch(/mañana|en un rato/);
     const o = ob.obras[0];
     sim.apply({ type: "obra", pos: o.pos, act: "si" });
     expect(o.pide).toBe(false);
@@ -626,6 +645,13 @@ describe("rincón de tallado: Sí / Mover / No (AUD6A-01, V6A-13)", () => {
       expect(ob.carveSpot()).toBe(pos);
     }
     expect(suyo).toBeGreaterThan(0);
+    // VIS6-10: si se vuelve a armar (se quitó o se mudó), la crónica no repite la frase de la primera vez.
+    const textos = () => cronicaOf(sim)!.facts({ prefijo: "obra:tallado", order: "cronologico" }).map((h) => h.text.text);
+    expect(textos().length).toBe(1);
+    expect(textos()[0]).toMatch(/armó su rincón de tallado/);
+    (ob as unknown as { acabar(o: unknown, a: number): void }).acabar(ob.tall, -1);
+    expect(textos().length).toBe(2);
+    expect(textos()[1]).toMatch(/volvió a armar/);
   });
 
   it("No: se quita y no lo vuelven a pedir en un año", () => {

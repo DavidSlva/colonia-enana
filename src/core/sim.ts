@@ -115,14 +115,17 @@ export type Command =
   | { type: "trato"; act: "otra" | "nueva" | "nunca" | "mover" | "noaqui"; card?: number; clan?: number; cat?: number; on?: boolean; to?: number }
   /**
    * Fase 6b, segunda parte (systems/agua-obras.ts), sobre la casilla (x, y, z): tender (on) o levantar una nasa, cavar
-   * (on) o dejar un pozo, confirmar picar con agua detrás, tapar la grieta de una filtración, quitar una acequia.
+   * (on) o dejar un pozo, confirmar picar con agua detrás, tapar la grieta de una filtración. (La acequia se quita con 🗑 Demoler: systems/construir.ts.)
    */
-  | { type: "agua"; act: "nasa" | "pozo" | "picar" | "tapar" | "quitar_acequia"; x: number; y: number; z: number; on?: boolean }
+  | { type: "agua"; act: "nasa" | "pozo" | "picar" | "tapar"; x: number; y: number; z: number; on?: boolean }
   /**
    * Menú 🔨 (systems/construir.ts) sobre un rectángulo del nivel z: Demoler lo construido o puesto, Pulir paredes y
-   * suelos de piedra, o levantar Muros del material `mat` (sin él, el más abundante). Las hace un colono.
+   * suelos de piedra, o levantar Muros del material `mat` (sin él, el más abundante). Tramo 2: enlosar el Suelo (con
+   * `mat`) y Grabar lo pulido. Las hace un colono (o la cuadrilla N1).
    */
-  | { type: "construir"; act: "demoler" | "pulir" | "muro"; x0: number; y0: number; x1: number; y1: number; z: number; mat?: number }
+  | { type: "construir"; act: "demoler" | "pulir" | "muro" | "suelo" | "grabar"; x0: number; y0: number; x1: number; y1: number; z: number; mat?: number }
+  /** Fase 7, tramo 2 (src/core/sociedad): poner el lugar del rito que piden los creyentes en `pos`, o quitarlo. */
+  | { type: "sociedad"; act: "rito" | "quitar_rito"; pos: number }
   /** Fase 6b: trazar una acequia en L desde (x0, y0) hasta (x1, y1) en el nivel z (empieza en la orilla). */
   | { type: "canal"; x0: number; y0: number; x1: number; y1: number; z: number }
   /**
@@ -130,6 +133,14 @@ export type Command =
    * una carta Sí/No). Ir a mirar otra ciudad no es una orden de la Sim: cambia la Sim entera (`irA`, al alba).
    */
   | { type: "ciudad"; act: "expedicion"; x: number; y: number }
+  /**
+   * Fase 7b, tramo 2 (src/core/ciudades): órdenes del pueblo. `id` = la ciudad de la que se trata; envío y fijo van
+   * de `id` a `a` con `comida` y `piedra`; quitar_fijo quita el envío fijo `n`; mudanza manda una familia de la ciudad
+   * que se mira a `a`; encargo (0..4), tributo (0..2) y gobernador (índice en sus nombrados) son sus perillas.
+   */
+  | { type: "ciudad"; act: "envio" | "fijo"; id: number; a: number; comida: number; piedra: number }
+  | { type: "ciudad"; act: "quitar_fijo" | "encargo" | "tributo" | "gobernador"; id: number; n: number }
+  | { type: "ciudad"; act: "mudanza"; id: number; a: number }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
   | SaberCommand;
 

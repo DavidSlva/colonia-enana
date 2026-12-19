@@ -2,6 +2,8 @@
  * Fase 6b, agua viva (segunda parte; systems/agua-obras.ts, decisión "Agua viva, segunda parte" en docs/decisiones.md):
  * filtraciones con aviso y confirmación, nasa, pozo, acequia, crecida de la vega, el contrato con la 6f y el guardado.
  */
+import { FARM_WATER_RADIUS } from "./systems/tuning";
+import { waterMask } from "../client/farm-water";
 import { describe, it, expect } from "vitest";
 import { Sim } from "./sim";
 import { Tile, Mark } from "./map";
@@ -218,7 +220,10 @@ describe("nasa, pozo y acequia", () => {
     const b = aq.basinAt(m.idx(11, 11, 2));
     expect(aq.farmBasin(f)).toBe(b);
     expect(aq.fuenteAgua(f)).toMatchObject({ via: "pozo", cuenca: b });
-    expect(aq.aguaDisponible(f)).toBe(100);
+    const mk = new Uint8Array(m.w * m.h);
+    ob.markFarmSources(0, mk);
+    expect(mk[m.yOf(f) * m.w + m.xOf(f)]).toBe(1); // CIE6-06: la lente ve lo que riega el pozo
+    expect(aq.fuenteAgua(f)?.pct).toBe(100);
     // Se bebe del pozo: los que están en la superficie beben de la bolsa de abajo.
     for (let k = 0; k < sim.agents.count; k++) sim.agents.pos[k] = m.idx(20, 20, 0);
     days(sim, 1);
@@ -255,6 +260,12 @@ describe("nasa, pozo y acequia", () => {
     const b = aq.basinAt(m.idx(3, 3, 0));
     expect(aq.farmBasin(far)).toBe(b);
     expect(aq.fuenteAgua(far)?.via).toBe("acequia");
+    // CIE6-06: la lente 🌱 (la máscara del nivel) también la ve con agua, como farmBasin.
+    const mask = waterMask(m.tiles, m.w, m.h, 0, FARM_WATER_RADIUS, aq.levelStates(0));
+    expect(mask[m.yOf(far) * m.w + m.xOf(far)]).toBe(0);
+    ob.markFarmSources(0, mask);
+    expect(mask[m.yOf(far) * m.w + m.xOf(far)]).toBe(1);
+    expect(mask[12 * m.w + 12]).toBe(0); // lejos del cauce y del agua
     // Riega: un huerto ahí se anota en la cuenca de la charca (y la gasta).
     m.setTile(far, Tile.Farm);
     expect(aq.farmBasin(far)).toBe(b);

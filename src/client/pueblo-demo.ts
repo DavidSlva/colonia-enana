@@ -1,7 +1,8 @@
 /**
  * Solo con `?demo=pueblo` (main.ts: demoPueblo() en la consola): una principal del Asentamiento con más de 40 adultos
  * y comida de sobra. `caso` "carta": queda la carta de la expedición; "aldea": la expedición ya llegó y la aldea
- * duerme desde ayer (se puede ir a mirar). No es parte del juego: corre en el worker.
+ * duerme desde ayer (se puede ir a mirar); "tramo2": además con tributo, un envío fijo, un envío en camino y su
+ * apego bajando (la carta de lo que pide puede estar puesta). No es parte del juego: corre en el worker.
  */
 import { Sim } from "../core/sim";
 import { registerSystems } from "../core/systems";
@@ -10,6 +11,7 @@ import { siteAt, suggestSites } from "../core/world/eval";
 import { erasOf } from "../core/eras";
 import { ciudadesOf, alAlba } from "../core/ciudades";
 import { TICKS_PER_DAY } from "../core/calendar";
+import { darMarchaLarga } from "../core/ciudades/testkit";
 
 export function armarPueblo(caso: string, seed = 3): Sim {
   const world = generateWorld(seed);
@@ -19,6 +21,7 @@ export function armarPueblo(caso: string, seed = 3): Sim {
   erasOf(sim)!.st.era = 1;
   sim.stock.food = 3000;
   sim.stock.stone = 200;
+  darMarchaLarga(sim);
   const m = ciudadesOf(sim)!;
   const l = m.view().fundar.lugares[0];
   if (!l) return sim;
@@ -29,5 +32,14 @@ export function armarPueblo(caso: string, seed = 3): Sim {
   const llega = m.exped?.llega ?? sim.tick;
   while (sim.tick <= llega + TICKS_PER_DAY) sim.step();
   alAlba(sim);
+  if (caso === "tramo2") {
+    // Tramo 2: la aldea con mucho tributo y su habla que se aleja, un envío en camino y unos días para que pida.
+    sim.apply({ type: "ciudad", act: "tributo", id: 1, n: 2 });
+    sim.apply({ type: "ciudad", act: "fijo", id: 1, a: 0, comida: 20, piedra: 0 });
+    const h = m.entry(1);
+    if (h) h.deriva = 600;
+    for (let d = 0; d < 4; d++) for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
+    sim.apply({ type: "ciudad", act: "envio", id: 0, a: 1, comida: 20, piedra: 0 });
+  }
   return sim;
 }

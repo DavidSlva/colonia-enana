@@ -6,7 +6,7 @@
  *
  *  1. Trabajo agregado (n1-trabajo, cada N1_WORK_PERIOD ticks): los N1 adultos son una sola fuerza de trabajo.
  *     Tienen hasta N1_MAX_FRONTS "frentes" (uno cada N1_HANDS_PER_FRONT adultos): trabajos libres del tablero
- *     (excavar, escaleras, recolectar, enterrar; no los de un módulo como cazar o cocinar) que toman en orden de
+ *     (excavar, escaleras, recolectar, enterrar y las órdenes del menú 🔨; no los de un módulo como cazar o cocinar) que toman en orden de
  *     cola, sin buscar uno por uno ni pedir caminos. Un N1 del frente aparece junto al trabajo (si se puede
  *     llegar caminando: reachable en O(1)) y el frente avanza N1_HANDS_PER_FRONT manos al N1_EFFORT_PCT % por
  *     pasada. El resto recolecta comida menuda según la estación (N1_GATHER_MILLI).
@@ -284,7 +284,7 @@ export class Crew {
       const id = this.jobCursor % hi;
       this.jobCursor = (id + 1) % hi;
       const t = jobs.target[id];
-      if (t < 0 || jobs.claim[id] >= 0 || jobs.custom[jobs.kind[id]] || jobs.retryAt[id] > tick || !jobs.free(id)) continue;
+      if (t < 0 || jobs.claim[id] >= 0 || (jobs.custom[jobs.kind[id]] && !jobs.custom[jobs.kind[id]]!.n1) || jobs.retryAt[id] > tick || !jobs.free(id)) continue;
       const spot = this.spotFor(t, jobs.kind[id]);
       if (spot < 0) continue;
       const a = this.nextWorker();

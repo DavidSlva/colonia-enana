@@ -586,7 +586,7 @@ export class SaberModule implements SaberApi {
   }
 
   /** Riesgo 0..2 según portadores, aprendices y edad del mayor. */
-  private riskOf(d: number, oldest: number, c: number, l: number): 0 | 1 | 2 {
+  private riskOf(_d: number, oldest: number, c: number, l: number): 0 | 1 | 2 {
     if (c <= 1) return 2;
     if (c === 2 && oldest >= ELDER_AGE) return 2;
     if (c === 2 && l === 0) return 1;
@@ -1472,6 +1472,49 @@ export class SaberModule implements SaberApi {
     }
     this.refreshUnlocked();
     return b.state.length === D && this.restoreCycle(b.cyc);
+  }
+
+  // ------------------------------------------------------------------ fase 7b: varias ciudades (src/core/ciudades)
+
+  /**
+   * La persona `p` sabe `d` (llegó sabiéndolo de otra ciudad, o lo descubrió mientras la ciudad dormía): queda
+   * sabido en esta ciudad. No arma carta ni hecho (lo cuenta quien lo llama).
+   */
+  darSaber(p: number, d: number): void {
+    if (d < 0 || d >= D) return;
+    this.ensure(Math.max(this.people.count, p + 1));
+    this.setKnown(p, d);
+    this.seen[p] = 1;
+    if (this.state[d] !== SaberEstado.Sabido) {
+      this.state[d] = SaberEstado.Sabido;
+      this.recover[d] = 0;
+      for (let k = 0; k < MAX_LINES; k++) if (this.lineD[k] === d) this.closeLine(k);
+    }
+    this.version++;
+    this.refreshUnlocked();
+  }
+
+  /**
+   * Rehace lo sabido desde los portadores vivos (la aldea recién fundada: solo sabe lo que saben los que llegaron).
+   * Lo que nadie sabe y estaba sabido pasa a desconocido (no olvidado: en esta ciudad nunca se supo).
+   */
+  adoptarPortadores(): void {
+    for (let d = 0; d < D; d++) {
+      let any = false;
+      for (let p = 0; p < this.people.count && !any; p++) if (this.knows(p, d) && this.agentOf(p) >= 0) any = true;
+      if (any) this.state[d] = SaberEstado.Sabido;
+      else if (this.state[d] === SaberEstado.Sabido) this.state[d] = SaberEstado.Desconocido;
+    }
+    this.version++;
+    this.refreshUnlocked();
+    this.recount();
+  }
+
+  /** Lo que se podría indagar ahora (ids), sin las líneas abiertas: lo que una ciudad dormida puede descubrir. */
+  posibles(): string[] {
+    const out: string[] = [];
+    for (let d = 0; d < D; d++) if (this.state[d] !== SaberEstado.Olvidado && !this.lineD.includes(d) && this.available(d)) out.push(DEFS[d].id);
+    return out;
   }
 }
 

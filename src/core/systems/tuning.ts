@@ -381,3 +381,10 @@ export const MURO_COST = 2;
 export const MURO_TICKS = 50;
 export const PULIR_TICKS = 80;
 export const DEMOLER_TICKS = 30;
+/** Piedra (del material elegido) por losa de suelo. Demolerla devuelve 1 (la mitad, hacia arriba). */
+export const SUELO_COST = 1;
+/** Ticks de trabajo: enlosar una casilla y grabar una pared o un suelo pulidos (lo más lento del menú: es arte). */
+export const SUELO_TICKS = 40;
+export const GRABAR_TICKS = 160;
+/** Puntos de calidad que suman los grabados de un cuarto: uno por grabado, hasta este tope. */
+export const GRABADOS_TOPE = 2;

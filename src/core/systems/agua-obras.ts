@@ -25,7 +25,7 @@
  *    del río) se marca en el mapa; el día llega, la vega se cubre CRECIDA_DIAS días y al bajar deja limo: una casilla
  *    de bancal con limo rinde la mitad más al cosecharla hasta el fin del año siguiente (CIE6-01: nunca comida sola).
  *
- * Contrato con la fase 6f (huertos vivos): `Agua.fuenteAgua(i)` y `Agua.aguaDisponible(i)` dicen qué agua llega a la
+ * Contrato con la fase 6f (huertos vivos): `Agua.fuenteAgua(i)` dice (la tarjeta del bancal la usa) qué agua llega a la
  * casilla i (cuenca cercana, acequia o pozo, y cuán llena está), y `limo(i)` si tiene limo. Ver docs/decisiones.md.
  *
  * Todo en enteros, en orden de índice, sin azar (la crecida usa una huella de la semilla y el año). Bloque de guardado
@@ -37,7 +37,7 @@ import { Mark, Tile, TILE_INFO, type GameMap } from "../map";
 import type { Sim, Command } from "../sim";
 import type { SystemsState } from "./state";
 import type { Agua } from "./agua";
-import { BasinKind, FISH_FOOD, LOW_PCT, WATER_UNITS } from "./agua";
+import { BasinKind, FISH_FOOD, WATER_UNITS } from "./agua";
 import { cancelJob, releaseJob } from "./jobs";
 import { JOB_ACEQUIA, JOB_NASA, JOB_POZO, JOB_TAPAR } from "./worktypes";
 import { climateOf } from "./clima";
@@ -902,6 +902,23 @@ export class AguaObras {
     return null;
   }
 
+  /**
+   * CIE6-06: las casillas del nivel z que riegan las obras del agua (la misma regla que `farmSource`: a
+   * FARM_WATER_RADIUS de una casilla de acequia con agua, o a POZO_RADIUS de un pozo terminado con agua), marcadas con
+   * 1 en `out` (w·h). Para la lente 🌱, que las suma a lo que riega el agua de las casillas. No cambia nada.
+   */
+  markFarmSources(z: number, out: Uint8Array): void {
+    const m = this.m;
+    const mark = (cx: number, cy: number, r: number) => {
+      for (let yy = Math.max(0, cy - r); yy <= Math.min(m.h - 1, cy + r); yy++)
+        for (let xx = Math.max(0, cx - r); xx <= Math.min(m.w - 1, cx + r); xx++) out[yy * m.w + xx] = 1;
+    };
+    for (const p of this.pozos) if (m.zOf(p.pos) === z && this.pozoBasin(p) >= 0) mark(m.xOf(p.pos), m.yOf(p.pos), POZO_RADIUS);
+    if (this.acequias.length === 0) return;
+    this.refreshWet();
+    for (const [t, b] of this.wet) if (m.zOf(t) === z && !this.aq.dry[b]) mark(m.xOf(t), m.yOf(t), FARM_WATER_RADIUS);
+  }
+
   /** ¿Tiene limo la casilla i hoy? */
   limo(i: number): boolean {
     const u = this.limoUntil.get(i);
@@ -1212,7 +1229,3 @@ export function parseAguaObrasBlob(buf: ArrayBuffer): SavedBlock {
 
 const cap0 = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-/** ¿Hay agua de este % o más? (para la pantalla: llena, baja) */
-export function nivelPalabra(level: number, cap: number): string {
-  return level * 100 < cap * LOW_PCT ? "baja" : "llena";
-}

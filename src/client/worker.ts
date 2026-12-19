@@ -3,6 +3,7 @@
  * El hilo principal solo dibuja las fotos (Snapshot) y manda órdenes (ToSim).
  */
 import { sociedadOf } from "../core/sociedad";
+import { demoSociedad } from "./sociedad-demo";
 import { Sim, CARD_TIMEOUT, type SimEvent } from "../core/sim";
 import { Mark, Tile } from "../core/map";
 import { Activity } from "../core/agents";
@@ -39,11 +40,12 @@ import { aguaOf } from "../core/systems/agua";
 import { vistaGanchos } from "../core/systems/vista-ganchos";
 import { demoAgua } from "./agua-demo";
 import { obrasOf } from "../core/systems/obras";
-import { construirOf } from "../core/systems/construir";
+import { construirOf, ACTS_CONSTRUIR } from "../core/systems/construir";
 import { demoObras } from "./obras-demo";
 import { rarezasOf } from "../core/events/rarezas";
 import { demoHuertos } from "./huertos-demo";
 import { demoHecho } from "./hecho-demo";
+import { demoConstruir } from "./construir-demo";
 import { waterMask } from "./farm-water";
 import { SEASONS } from "../core/calendar";
 import { TILE_INFO } from "../core/map";
@@ -63,6 +65,7 @@ import { cronicaOf } from "../core/cronica";
 import { answerCronica } from "./cronica-data";
 import { gearOf } from "./hand";
 import { elaboracionOf } from "../core/elaboracion";
+import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
 
 
@@ -147,6 +150,7 @@ function start(s: Sim, registered?: PathFinder): void {
   waterStateKey = "";
   aguaObjKey = "";
   pulidasKey = "";
+  sociedadKey = "";
   plotsKey = "";
   ff = null;
   idleSince.clear();
@@ -326,12 +330,19 @@ function snapshot(): void {
     aguaObjKey = aoKey;
     snap.aguaObj = aq ? aq.obras.objetos(z) : new Int16Array(0);
   }
-  // Menú 🔨: las casillas pulidas del nivel, solo cuando cambian.
+  // Menú 🔨: los acabados del nivel (pulido, losas, grabados), solo cuando cambian.
   const co = construirOf(sim);
   const puKey = co ? `${z}|${co.version}` : "-";
   if (puKey !== pulidasKey) {
     pulidasKey = puKey;
-    snap.pulidas = co ? co.pulidasNivel(z) : new Int16Array(0);
+    snap.pulidas = co ? co.acabadosNivel(z) : new Int16Array(0);
+  }
+  // Fase 7, tramo 2: la piedra del habla, el lugar del rito, lo disputado y los turnos en el pozo, solo cuando cambian.
+  const so = sociedadOf(sim);
+  const soKey = so ? `${z}|${so.version}|${Math.floor(sim.tick / TICKS_PER_DAY)}` : "-";
+  if (soKey !== sociedadKey) {
+    sociedadKey = soKey;
+    snap.sociedad = so ? so.nivel(z) : new Int16Array(0);
   }
   // Fase 6f: los bancales del nivel visible (etapas, cama, maleza, pestes) y el semillero, solo cuando cambian.
   const hu = huertosOf(sim);
@@ -350,6 +361,7 @@ function snapshot(): void {
     ...(snap.waterState ? [snap.waterState.buffer] : []),
     ...(snap.aguaObj ? [snap.aguaObj.buffer] : []),
     ...(snap.pulidas ? [snap.pulidas.buffer] : []),
+    ...(snap.sociedad ? [snap.sociedad.buffer] : []),
     ...(snap.plots ? [snap.plots.buffer] : []), ...(snap.semillero ? [snap.semillero.buffer] : []),
     ...(snap.vista ? [snap.vista.buffer] : []),
     ...(snap.rarezas ? [snap.rarezas.buffer] : []),
@@ -602,6 +614,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       afterCommand();
       post({ type: "pueblo", view: ciudadesOf(sim)?.view() ?? null });
       break;
+    case "ciudad_orden":
+      // Fase 7b, tramo 2: envíos, mudanzas y perillas (las valida src/core/ciudades; la expedición va por ciudad_exp).
+      if (!sim || msg.cmd?.type !== "ciudad" || msg.cmd.act === "expedicion") break;
+      sim.apply(msg.cmd);
+      afterCommand();
+      post({ type: "pueblo", view: ciudadesOf(sim)?.view() ?? null });
+      break;
     case "ciudad_ir": {
       // Fase 7b: ir a mirar otra ciudad. Lo que queda del día corre de golpe (el reloj de la otra salta días enteros).
       if (!sim || !Number.isInteger(msg.id)) break;
@@ -679,7 +698,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       }
       else if (msg.what === "construir") {
         const c = construirOf(sim);
-        if (!c || ![msg.x0, msg.y0, msg.x1, msg.y1, msg.z].every(Number.isInteger) || !["demoler", "pulir", "muro"].includes(msg.act)) break;
+        if (!c || ![msg.x0, msg.y0, msg.x1, msg.y1, msg.z].every(Number.isInteger) || !ACTS_CONSTRUIR.includes(msg.act)) break;
         const p = c.orden(msg.act, msg.x0, msg.y0, msg.x1, msg.y1, msg.z, Number.isInteger(msg.mat) ? msg.mat : undefined, false);
         post({ type: "construir_previa", ...p, x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z });
       } else if (msg.what === "tile") {
@@ -752,7 +771,8 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     case "hearth":
       if (!sim || ![msg.x, msg.y, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x, msg.y, msg.z)) break;
-      sim.apply({ type: "hearth", x: msg.x, y: msg.y, z: msg.z, remove: !!msg.remove });
+      // La hoguera se quita con 🗑 Demoler (systems/construir.ts): aquí solo se arma.
+      sim.apply({ type: "hearth", x: msg.x, y: msg.y, z: msg.z });
       afterCommand();
       break;
     case "fish":
@@ -761,18 +781,24 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       afterCommand();
       break;
     case "agua":
-      // Fase 6b, segunda parte (systems/agua-obras.ts): nasa, pozo, picar con agua detrás, tapar, quitar acequia.
+      // Fase 6b, segunda parte (systems/agua-obras.ts): nasa, pozo, picar con agua detrás, tapar (la acequia se demuele).
       if (!sim || ![msg.x, msg.y, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x, msg.y, msg.z)) break;
-      if (!["nasa", "pozo", "picar", "tapar", "quitar_acequia"].includes(msg.act)) break;
+      if (!["nasa", "pozo", "picar", "tapar"].includes(msg.act)) break;
       sim.apply({ type: "agua", act: msg.act, x: msg.x, y: msg.y, z: msg.z, on: msg.on !== false });
       afterCommand();
       break;
     case "construir":
-      // Menú 🔨: Demoler, Pulir o Muro (lo valida systems/construir.ts).
-      if (!sim || ![msg.x0, msg.y0, msg.x1, msg.y1, msg.z].every(Number.isInteger) || !["demoler", "pulir", "muro"].includes(msg.act)) break;
+      // Menú 🔨: Demoler, Pulir, Muro, Suelo o Grabar (lo valida systems/construir.ts).
+      if (!sim || ![msg.x0, msg.y0, msg.x1, msg.y1, msg.z].every(Number.isInteger) || !ACTS_CONSTRUIR.includes(msg.act)) break;
       if (msg.mat !== undefined && !Number.isInteger(msg.mat)) break;
       sim.apply({ type: "construir", act: msg.act, x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z, ...(msg.mat !== undefined ? { mat: msg.mat } : {}) });
       snapshotSoon();
+      break;
+    case "sociedad":
+      // Fase 7, tramo 2: el lugar del rito (lo valida src/core/sociedad).
+      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["rito", "quitar_rito"].includes(msg.act)) break;
+      sim.apply({ type: "sociedad", act: msg.act, pos: msg.pos });
+      afterCommand();
       break;
     case "canal":
       if (!sim || ![msg.x0, msg.y0, msg.x1, msg.y1, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x0, msg.y0, msg.z) || !sim.map.inBounds(msg.x1, msg.y1, msg.z)) break;
@@ -780,8 +806,8 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       afterCommand();
       break;
     case "obra":
-      // Fase 6a: Quitar, No aquí o Permitir sobre una obra sola o una zona (lo valida systems/obras.ts).
-      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["quitar", "noaqui", "permitir", "si", "no", "mover", "asino", "solos"].includes(msg.act)) break;
+      // Fase 6a: No aquí o Permitir sobre una obra sola o una zona (lo valida systems/obras.ts). Quitarla es 🗑 Demoler.
+      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["noaqui", "permitir", "si", "no", "mover", "asino", "solos"].includes(msg.act)) break;
       if (msg.act === "mover" && !(Number.isInteger(msg.to) && msg.to! >= 0 && msg.to! < sim.map.size)) break;
       // "solos" desde el ajuste: `to` es el tipo de obra (lo valida systems/obras.ts).
       if (msg.act === "solos" && msg.to !== undefined && !(Number.isInteger(msg.to) && msg.to! >= 0 && msg.to! < 8)) break;
@@ -870,6 +896,8 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
           paused = true; // quieto para la captura: sin camino, la presa se entregaría en la próxima vuelta
         }
       }
+      // REV6C-10: la cámara va a la hoguera (la que había o la que se acaba de poner), como en `?demo=agua`.
+      if (hp0 >= 0) post({ type: "demo_agua", look: [sim.map.xOf(hp0), sim.map.yOf(hp0), sim.map.zOf(hp0)] });
       dirty = true;
       lastSnap = 0;
       break;
@@ -900,6 +928,18 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         if (hh) hh.poner(3);
         else sa.tools += 3;
         sa.fuel += 40;
+      }
+      // Tramo 1 de la 7c: piezas en la repisa (una de obsidiana fina con autor) y vasijas, para ver sus líneas.
+      const el = elaboracionOf(sim);
+      if (el && sim.agents.count) {
+        for (const [f, mat, g] of [[Forma.Pico, 1, Grado.Fino], [Forma.Lanza, 2, Grado.Bueno], [Forma.Azada, 0, Grado.Comun], [Forma.Pico, 0, Grado.Comun]]) {
+          const k = el.dar(0, f, mat, g, 0);
+          el.autor[k] = sim.agents.nameId[0];
+          el.holder[k] = -1;
+        }
+        el.vasijas[Grado.Comun] += 6;
+        el.vasijas[Grado.Fino] += 2;
+        el.version++;
       }
       const w = co.world;
       const clan = w.world.clans.filter((k) => !w.gone[k.id]).sort((a, b) => w.distance(a) - w.distance(b) || a.id - b.id)[0];
@@ -933,10 +973,24 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       afterCommand();
       break;
     }
+    case "demo_sociedad":
+      // Solo con `?demo=sociedad` (main.ts): lo de la sociedad en el mapa y el panel (sociedad-demo.ts).
+      if (!sim) break;
+      post({ type: "demo_agua", look: demoSociedad(sim) });
+      dirty = true;
+      lastSnap = 0;
+      break;
     case "demo_hecho":
       // Solo con `?demo=hecho` (main.ts): picos de materiales y grados distintos, repisa, fosa y vasijas (hecho-demo.ts).
       if (!sim) break;
       post({ type: "demo_agua", look: demoHecho(sim) });
+      dirty = true;
+      lastSnap = 0;
+      break;
+    case "demo_construir":
+      // Solo con `?demo=construir` (main.ts): losas, pulido y grabados para revisar el menú 🔨, tramo 2.
+      if (!sim) break;
+      post({ type: "demo_agua", look: demoConstruir(sim) });
       dirty = true;
       lastSnap = 0;
       break;
@@ -1221,7 +1275,9 @@ function visitorCamps(): VisitorCamp[] {
       kind: v.k === 0 /* comerciantes (world/index.ts) */ ? "comerciantes" : "viajeros",
       card: v.card,
       tent: camp.tent,
-      people: camp.people,
+      // Fase 7c, tramo 1: en el depósito mudo dejan sus cosas en la piedra y esperan lejos (solo se ve su humo).
+      people: v.k === 0 && co?.esMudo(v.c) ? [] : camp.people,
+      ...(v.k === 0 && co?.esMudo(v.c) ? { mudo: true } : {}),
       arrived: v.a,
       leaves: v.l,
       ...(camp.from ? { from: camp.from } : {}),
@@ -1243,6 +1299,8 @@ let waterStateKey = "";
 /** Nivel y versiones de los últimos objetos del agua enviados (fase 6b, segunda parte). */
 let aguaObjKey = "";
 let pulidasKey = "";
+/** Fase 7, tramo 2: clave de las marcas de la sociedad enviadas (nivel, versión, día). */
+let sociedadKey = "";
 /** Fase 6f: clave de los bancales enviados (nivel, versión de los huertos, cambios de casillas de huerto). */
 let plotsKey = "";
 
@@ -1250,7 +1308,10 @@ let plotsKey = "";
 function farmWaterMask(z: number): Uint8Array {
   const m = sim!.map;
   const aq = aguaOf(sim!);
-  return waterMask(m.tiles, m.w, m.h, z, FARM_WATER_RADIUS, aq ? aq.levelStates(z) : undefined);
+  const out = waterMask(m.tiles, m.w, m.h, z, FARM_WATER_RADIUS, aq ? aq.levelStates(z) : undefined);
+  // CIE6-06: también lo que riegan la acequia y el pozo (la misma regla que farmBasin).
+  aq?.obras.markFarmSources(z, out);
+  return out;
 }
 
 const DIG_BASE = TILE_INFO[Tile.Rock].digTime;
@@ -1328,6 +1389,8 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   if (tl) out.taller = tl;
   const co = construirOf(s);
   if (co) out.construir = co.tile(i);
+  const sot = sociedadOf(s)?.tile(i); // fase 7, tramo 2
+  if (sot) out.sociedad = sot;
   const no = ob?.zonaProhibida(i);
   if (no) out.noObras = no;
   return out;
@@ -1483,6 +1546,8 @@ function lifeInfo(): Pick<SlowInfo, "winter" | "growth"> {
   if (!lifeCache || lifeCache.seed !== s.seed || Math.abs(s.tick - lifeCache.tick) >= 50) {
     const winter = winterOutlookOf(s);
     const growth: GrowthInfo | null = s.people instanceof People ? s.people.growthStatus() : null;
+    const ob = obrasOf(s);
+    if (growth && ob) growth.camas = ob.lugaresDormir(); // REV6C-11
     lifeCache = { tick: s.tick, seed: s.seed, winter, growth };
   }
   return { winter: lifeCache.winter, growth: lifeCache.growth };

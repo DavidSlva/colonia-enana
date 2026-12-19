@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { Activity } from "../core/agents";
 import { Mark } from "../core/map";
-import { JOB_BURY, JOB_CARVE, JOB_COOK, JOB_FISH, JOB_FORAGE, JOB_FUEL, JOB_HUNT } from "../core/systems/worktypes";
+import {
+  JOB_BURY, JOB_CARVE, JOB_COOK, JOB_FISH, JOB_FORAGE, JOB_FUEL, JOB_HUNT, JOB_SEMBRAR, JOB_COSECHAR, JOB_ESCARDAR, JOB_CAMA,
+  JOB_NASA, JOB_POZO, JOB_ACEQUIA, JOB_TAPAR,
+} from "../core/systems/worktypes";
 import { Hand, HAND_COUNT, dwarfSprite } from "../art/dwarf";
 import { handFor } from "./hand";
 import { FLAG_CHILD, FLAG_DRAFTED, FLAG_ELDER, FLAG_HAND_MASK, FLAG_HAND_SHIFT, FLAG_BREAK, FLAG_BED, FLAG_HAND_HI, FLAG_VENDA, handFlags, handOfFlags } from "../core/protocol";
@@ -30,6 +33,19 @@ describe("lo que llevan en la mano (fase 6e)", () => {
     expect(handFor(JOB_FORAGE, W, false, knowsOf("recoleccion"))).toBe(Hand.Basket);
     expect(handFor(JOB_FUEL, W, false, knowsOf())).toBe(Hand.Stalks);
     expect(handFor(JOB_BURY, W, false, knowsOf())).toBe(Hand.DigStick);
+  });
+
+  it("CIE6-15: el granjero y las obras del agua llevan su mano", () => {
+    const W = Activity.Working;
+    expect(handFor(JOB_SEMBRAR, W, true, knowsOf())).toBe(Hand.Hoe);
+    expect(handFor(JOB_ESCARDAR, W, true, knowsOf())).toBe(Hand.Hoe);
+    expect(handFor(JOB_SEMBRAR, W, false, knowsOf())).toBe(Hand.Bare);
+    expect(handFor(JOB_COSECHAR, W, true, knowsOf())).toBe(Hand.Sickle);
+    expect(handFor(JOB_CAMA, W, false, knowsOf())).toBe(Hand.Carry);
+    expect(handFor(JOB_NASA, W, false, knowsOf())).toBe(Hand.Basket);
+    expect(handFor(JOB_POZO, W, false, knowsOf())).toBe(Hand.DigStick);
+    expect(handFor(JOB_ACEQUIA, W, true, knowsOf())).toBe(Hand.PickStone);
+    expect(handFor(JOB_TAPAR, W, false, knowsOf())).toBe(Hand.Clay);
   });
 
   it("cabe en los bits libres de A_FLAGS", () => {

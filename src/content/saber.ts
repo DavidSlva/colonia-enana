@@ -87,7 +87,7 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} se cortó con una piedra partida y se quedó mirándola."],
     seVe: {
-      vista: "Cada herramienta es una pieza (fase 6g): el pico, la lanza, la azada y la hoz llevan el tinte de su piedra (obsidiana casi negra, cuarcita clara, piedra común parda), un píxel de brillo si es fina y borde claro si es de maestro, y se ven melladas antes de romperse; quien no tiene la suya trabaja a mano. La repisa junto al rincón de tallado se llena en cinco niveles contra la reserva, y la ficha dice qué lleva, de quién es, por qué salió así y cuánto le queda.",
+      vista: "Cada herramienta es una pieza: el pico, la lanza, la azada y la hoz llevan el tinte de su piedra (obsidiana casi negra, cuarcita clara, piedra común parda), un píxel de brillo si es fina y borde claro si es de maestro, y se ven melladas antes de romperse; quien no tiene la suya trabaja a mano. La repisa junto al rincón de tallado se llena en cinco niveles contra la reserva, y la ficha dice qué lleva, de quién es, por qué salió así y cuánto le queda.",
       donde: ["mano", "mapa", "interfaz"],
       manos: ["pico_lasca", "a_mano", "percutor", "lanza", "azada", "hoz"],
       pendiente: "Lascas en el suelo del rincón de tallado.",
@@ -129,7 +129,7 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} notó que los hongos brotan donde se tiró la comida vieja."],
     seVe: {
-      vista: "Los bancales en el mapa: la cama, las cinco etapas del bollo, la maleza y las pestes en señal; el semillero de cesto en la despensa (fase 6f).",
+      vista: "Los bancales en el mapa: la cama, las cinco etapas del bollo, la maleza y las pestes en señal; el semillero de cesto en la despensa.",
       donde: ["mapa", "interfaz"],
     },
   },
@@ -188,7 +188,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} vio que el huerto que regó con cuidado dio el doble.", "{n} guardó las esporas del hongo más grande para ver qué pasaba."],
     seVe: {
-      pendiente: "Multiplicador invisible (+25 % huerto). Faltan los huertos en hileras y la cepa con nombre.",
+      vista: "El «¿Por qué?» de cada bancal lo dice con sus números: 🌾 cosecha un cuarto más y se escarda en la mitad del tiempo.",
+      donde: ["interfaz"],
+      pendiente: "Las hileras en la cama del bancal y la cepa con nombre (decisión del 19-12-2026, VIS6-07).",
     },
   },
   {
@@ -207,7 +209,7 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     seVe: {
       vista: "La acequia trazada con el dedo desde la orilla (🔨 Construir → Acequia): un canal de piedra que se cava casilla por casilla y se llena de agua hasta la primera que falta; riega los huertos a 3 casillas de su cauce y se bebe de ella.",
       donde: ["mapa", "interfaz"],
-      pendiente: "Lo que queda del multiplicador viejo (huertos secos pierden la mitad) lo reemplaza la 6f con el agua por casilla; que se tape si nadie la limpia.",
+      pendiente: "Que se embarre si nadie la limpia (VIS6-05). Lo que suma a los bancales secos ya lo dice su «¿Por qué?» (DREV-05).",
     },
   },
   {
@@ -277,7 +279,7 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Frotar la piedra con arena y agua: las herramientas duran la mitad más.",
     why: ["{n} se pasó una tarde frotando una piedra contra la arena del río."],
     seVe: {
-      vista: "Los picos pulidos (los hace el tallador para la reserva de picos y azadas) tienen la cabeza clara con la punta blanca, duran la mitad más y la ficha lo dice con su barra de cuatro tramos. Abre ✨ Pulir en 🔨 Construir: la pared o el suelo alisados tienen un brillo fino y suben la calidad del cuarto.",
+      vista: "Los picos pulidos (los hace el tallador para la reserva de picos y azadas) tienen la cabeza clara con la punta blanca, duran la mitad más y la ficha lo dice con su barra de cuatro tramos. Abre ✨ Pulir en 🔨 Construir: la pared o el suelo alisados tienen un brillo fino y suben la calidad del cuarto. Sobre lo pulido se graba (🖋 en la tarjeta): una espiral tallada en el mapa y, en la tarjeta, quién la grabó y qué cuenta (un relato de la tradición o un hecho de la crónica); cada grabado suma a la calidad del cuarto.",
       donde: ["mano", "mapa", "interfaz"],
       manos: ["pico_pulido"],
     },
@@ -355,7 +357,8 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     seVe: {
       vista: "El pozo: sobre suelo con agua debajo (a 6 niveles o menos), un brocal de piedra que se cava nivel por nivel; hecho, se bebe de él y riega los huertos pegados.",
       donde: ["mapa", "interfaz"],
-      pendiente: "El +15 % al excavar sigue invisible. Faltan los postes en las galerías y las grietas antes del derrumbe.",
+      pendiente: "Los postes en las galerías y las grietas antes del derrumbe.",
+      invisible: "Se excava un 15 % más rápido y nada lo muestra.",
     },
   },
   {
@@ -524,9 +527,10 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     rare: true,
     why: ["{n} bajó a lo más hondo y volvió con un hongo que brillaba en la mano."],
     seVe: {
-      vista: "Se puede sembrar luz fría (Cultivo ▾ del bancal, solo en lo hondo): hongos azules claros que se distinguen de lejos (fase 6f).",
+      vista: "Se puede sembrar luz fría (Cultivo ▾ del bancal, solo en lo hondo): hongos azules claros que se distinguen de lejos.",
       donde: ["mapa", "interfaz"],
       pendiente: "Que alumbren de verdad el bancal y su alrededor (luz propia).",
+      invisible: "Los hongos de luz fría no alumbran: el brillo es solo el color.",
     },
   },
   // Fase 6b, agua viva (src/core/systems/agua.ts): se pesca a mano desde el principio con "Rastro y lanza"; el arpón
@@ -549,6 +553,26 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
       donde: ["mano"],
       manos: ["arpon", "a_mano"],
       pendiente: "La pose de lanzar en la orilla y los peces grandes de las cuencas hondas.",
+    },
+  },
+  // Fase 7b, tramo 2 (src/core/ciudades): la condición de la expedición en el Asentamiento (diseño, "Varias
+  // ciudades", regla 2). Pide la narria (primero se aprende a llevar carga) y un clan con gente de sobra.
+  {
+    id: "marcha_larga",
+    name: "Marcha larga",
+    domain: "transporte",
+    era: "asentamiento",
+    requires: [["narria"]],
+    when: "poblacion>=30",
+    skill: "construccion",
+    minLevel: 1,
+    cost: 16,
+    unlocks: ["marcha_larga"],
+    text: "Cuánta comida llevar y por dónde ir: el clan puede mandar una expedición a fundar una aldea hija.",
+    why: ["{n} volvió de buscar piedra a dos días de aquí y contó lo que vio del otro lado del monte."],
+    seVe: {
+      vista: "En 🏘 Pueblo aparece \"Fundar una aldea\" con sus lugares; sin quien lo sepa, el panel dice que falta la Marcha larga.",
+      donde: ["interfaz"],
     },
   },
   // Fase 6g, tramo 2 (src/core/elaboracion/): los saberes de las manos E1 a E4 y E9 (fichas en docs/diseno.md,

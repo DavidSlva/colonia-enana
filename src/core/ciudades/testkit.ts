@@ -10,7 +10,15 @@ import { registerSystems } from "../systems";
 import { newStrategy, strategyDay, type StrategyState } from "../testing/estrategia";
 import { saveSim, loadSim } from "../save";
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
-import { ensayoSueno } from ".";
+import { ensayoSueno, ciudadesOf, alAlba } from ".";
+import { generateWorld } from "../world/gen";
+import { siteAt, suggestSites } from "../world/eval";
+import { erasOf } from "../eras";
+import { saberOf } from "../saber";
+import { DESCUBRIMIENTOS } from "../../content/saber";
+import { Tier } from "../agents";
+import { People } from "../people";
+import { ADULT_AGE } from "../people/life";
 
 export interface Fidelidad {
   seed: number;
@@ -59,4 +67,46 @@ export function fidelidad(seed: number, aprende = 2): Fidelidad {
     difComida: Math.abs(z.comidaMedia - d.comidaMedia) / Math.max(1, d.comidaMedia),
     despertarMs: ms,
   };
+}
+
+/** Pruebas y `?demo=pueblo`: el adulto de menor id de la ciudad sabe "Marcha larga" (la condición de la expedición). */
+export function darMarchaLarga(sim: Sim): void {
+  const sab = saberOf(sim);
+  const d = DESCUBRIMIENTOS.findIndex((x) => x.id === "marcha_larga");
+  if (!sab || d < 0) return;
+  for (let a = 0; a < sim.agents.count; a++) {
+    const p = sim.agents.nameId[a];
+    if (sim.agents.tier[a] === Tier.Detailed && sim.people instanceof People && sim.people.ageOf(p) >= ADULT_AGE) {
+      sab.darSaber(p, d);
+      return;
+    }
+  }
+}
+
+/** Una principal con más de 40 adultos, comida de sobra, el Asentamiento y "Marcha larga". */
+export function principalLista(seed = 3): Sim {
+  const world = generateWorld(seed);
+  const s = suggestSites(world)[0];
+  const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 48, site: siteAt(world, s.x, s.y) });
+  registerSystems(sim);
+  erasOf(sim)!.st.era = 1;
+  sim.stock.food = 3000;
+  sim.stock.stone = 200;
+  darMarchaLarga(sim);
+  return sim;
+}
+
+/** Manda la expedición al primer lugar y corre hasta que llegue (y un día más, para poder ir a mirar). */
+export function fundarAldea(sim: Sim): void {
+  const m = ciudadesOf(sim)!;
+  const v = m.view();
+  if (!v.fundar.ok) throw new Error(v.fundar.causa);
+  const l = v.fundar.lugares[0];
+  sim.apply({ type: "ciudad", act: "expedicion", x: l.x, y: l.y });
+  const card = sim.cards.find((c) => c.title.startsWith("¿Una aldea"));
+  if (!card) throw new Error("sin carta de la expedición");
+  sim.apply({ type: "choose", card: card.id, option: 0 });
+  const llega = m.exped!.llega;
+  while (sim.tick <= llega + TICKS_PER_DAY) sim.step();
+  alAlba(sim);
 }

@@ -14,35 +14,8 @@ import { TICKS_PER_DAY } from "../calendar";
 import { HechoTipo } from "../cronica/api";
 import { perfLimit } from "../testing/perf";
 import { ciudadesOf, irA, alAlba, puedeIr, aprender, nuevoResumen, pasoDormido, ensayoSueno, EXP_ADULTOS, type Muestra } from ".";
-import { fidelidad } from "./testkit";
+import { fidelidad, darMarchaLarga, principalLista, fundarAldea } from "./testkit";
 import { diffParts } from "../testing/guardado";
-
-/** Una principal con más de 40 adultos, comida de sobra y el Asentamiento. */
-export function principalLista(seed = 3): Sim {
-  const world = generateWorld(seed);
-  const s = suggestSites(world)[0];
-  const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 48, site: siteAt(world, s.x, s.y) });
-  registerSystems(sim);
-  erasOf(sim)!.st.era = 1;
-  sim.stock.food = 3000;
-  sim.stock.stone = 200;
-  return sim;
-}
-
-/** Corre hasta que llegue la expedición (y un día más, para poder ir a mirar). */
-export function fundarAldea(sim: Sim): void {
-  const m = ciudadesOf(sim)!;
-  const v = m.view();
-  expect(v.fundar.ok, v.fundar.causa).toBe(true);
-  const l = v.fundar.lugares[0];
-  sim.apply({ type: "ciudad", act: "expedicion", x: l.x, y: l.y });
-  const card = sim.cards.find((c) => c.title.startsWith("¿Una aldea"))!;
-  expect(card).toBeDefined();
-  sim.apply({ type: "choose", card: card.id, option: 0 });
-  const llega = m.exped!.llega;
-  while (sim.tick <= llega + TICKS_PER_DAY) sim.step();
-  alAlba(sim);
-}
 
 describe("ciudad dormida: tasas y paso diario", () => {
   it("aprende la comida por estación y la gente por cabeza, y avanza sin azar", () => {
@@ -114,6 +87,8 @@ describe("expedición y aldea hija", () => {
     const sim = new Sim({ w: 64, h: 64, d: 4, seed: 3, colonists: 10, site: siteAt(world, s.x, s.y) });
     registerSystems(sim);
     erasOf(sim)!.st.era = 1;
+    expect(ciudadesOf(sim)!.view().fundar.causa).toMatch(/Marcha larga/);
+    darMarchaLarga(sim);
     const v = ciudadesOf(sim)!.view();
     expect(v.fundar.ok).toBe(false);
     expect(v.fundar.causa).toMatch(/hay 10/);

@@ -40,6 +40,7 @@ import {
   PRESUPUESTO,
   ANIOS_REDONDOS,
   SELLO,
+  TESTIGO,
   type Detonante,
   type Desenlace,
   type Req,
@@ -55,6 +56,8 @@ import { applyEffect, injure } from "../effects";
 import { baseVars, fillText } from "../text";
 import { compare, cumple, cumpleTodas, matches, ROLE_INDEX, skillIndex } from "../conditions";
 import { RarezasState, RAREZAS_BLOB, type Activo } from "./estado";
+import { RelKind } from "../../people/data";
+import { Sex } from "../../people/life";
 
 export { RAREZAS_BLOB, RarezasState } from "./estado";
 
@@ -66,9 +69,11 @@ const GEOLOGIA: Readonly<Record<GeologiaId, number>> = { sedimentaria: Geology.S
 const GEO_NOMBRE = ["sedimentaria", "ígnea", "metamórfica", "caliza"];
 /**
  * Carácter de la partida: multiplicador (%) de cada detonante según el lugar y la semilla (sale de ellos, no se
- * guarda). En una partida la madera alumbra seguido y la sala nunca canta; en otra, al revés.
+ * guarda). En una partida la madera alumbra seguido y la sala nunca canta; en otra, al revés. DREV-01 (19-12-2026):
+ * más abierto en los dos extremos (antes 5 a 600 %), para que cada partida tenga unos pocos sucesos suyos y le falten
+ * otros: con 100 semillas, los mismos 16 detonantes salían en casi todas.
  */
-const CARACTER = [5, 10, 25, 50, 100, 200, 400, 600] as const;
+const CARACTER = [1, 2, 5, 25, 100, 300, 700, 1200] as const;
 /**
  * Novedad (diseño, 6d punto 6): el detonante que nunca salió en esta partida pesa el doble; el que ya salió, la mitad
  * (además de esperar `aniosPorDetonante`). Va dentro de la probabilidad que muestra la carta: la línea no miente.
@@ -102,6 +107,8 @@ export interface RegistroCarta {
   pm: number;
   clausulas: PorQue[];
   linea: string;
+  /** DREV-01: la pieza del testigo (pareja, hijo, amigo, rencor…), o "" si nadie lo vio. */
+  testigo?: string;
 }
 
 const idiv = (a: number, b: number) => Math.trunc(a / b);
@@ -136,7 +143,7 @@ export class Rarezas {
 
   /** Probabilidad por año en millonésimas: tasa × exposición × carácter de la partida × novedad. */
   probAnio(d: Detonante): number {
-    const p = d.tasa * this.exposicion(d) * this.caracter(d);
+    const p = idiv(d.tasa * PRESUPUESTO.ritmo * this.exposicion(d) * this.caracter(d), 100);
     return this.st.vistos.some((v) => v.f.startsWith(`${d.id}:`)) ? idiv(p, REPETIDO_DIV) : p * NUEVO_MUL;
   }
 
@@ -466,19 +473,24 @@ export class Rarezas {
       anio = `${d.anio.es} (${w(d.anio.sig[0])} ${w(d.anio.sig[1])})`;
       vars.anio = anio;
     }
-    this.anotar({ tick: now, det: d.id, des: o.id, senal: false, danio: !!o.danio, actores: actors.slice(), respuesta: resp, lugar, pm, clausulas: why, linea });
+    // DREV-01: el testigo, una pieza más del suceso (quién de los suyos lo vio). Solo si el detonante no tiene segundo rol.
+    const tg = actors[0] >= 0 && actors[1] < 0 ? this.testigo(actors[0], actors) : null;
+    this.anotar({ tick: now, det: d.id, des: o.id, senal: false, danio: !!o.danio, actores: actors.slice(), respuesta: resp, lugar, pm, clausulas: why, linea, testigo: tg?.pieza ?? "" });
     const run = { actors, vars, rng: this.rng };
     if (o.efectos && !o.opciones) this.efectos(o.efectos, run, lugar, d);
     const fill = (x: string) => this.fill(x, actors, vars, d);
     let line = fill(o.cronica);
     if (anio) line += ` Desde entonces lo llaman ${anio}.`;
+    const visto = tg ? TESTIGO.frase(this.sim.names[tg.p] ?? "alguien", tg.rel) : "";
+    if (visto) line += ` ${visto}`;
+    const cardText = visto && fill(o.texto).length + visto.length + 1 <= TESTIGO.textoMax ? `${fill(o.texto)} ${visto}` : fill(o.texto);
     const optIdx: number[] = [];
     o.opciones?.forEach((op, k) => {
       if (!op.requiere || cumpleTodas(op.requiere, ctx)) optIdx.push(k);
     });
     const cardId = this.sim.addCard({
       title: fill(o.titulo),
-      text: fill(o.texto),
+      text: cardText,
       options: optIdx.map((k) => fill(o.opciones![k].texto)),
       personId: actors[0] >= 0 ? actors[0] : undefined,
       gravity: o.gravedad,
@@ -494,7 +506,8 @@ export class Rarezas {
     if (mala || o.opciones) ctx.st.lastPause = now;
     st.vistos.push({ f: firma, t: now, st: act?.t0, s: suerte, a: actors[0], y: anio });
     if (st.vistos.length > 400) st.vistos.splice(0, st.vistos.length - 400);
-    const [ca, cb] = actors.filter((p) => p >= 0);
+    const [ca, cb0] = actors.filter((p) => p >= 0);
+    const cb = cb0 ?? tg?.p; // el testigo entra en su biografía
     this.sim.cronica?.record({ t: now, k: HechoTipo.Otro, i: o.importancia, s: `rareza:${firma}`, a: ca, b: cb, n: suerte, x: line });
     if (!o.opciones) this.sim.say(line);
     ctx.lore?.rareStory?.({ e: `rareza:${d.id}`, x: line, ti: anio ? `${fill(o.titulo)}: ${d.anio!.es}` : fill(o.titulo), tono: o.tono, i: o.importancia, p: actors.filter((p) => p >= 0), my: o.mito });
@@ -629,6 +642,41 @@ export class Rarezas {
       chosen[ROLE_INDEX[ac.rol]] = best.length === 1 ? best[0] : best[this.rng.int(best.length)];
     }
     return chosen;
+  }
+
+  /**
+   * El testigo (DREV-01): entre los vivos que tienen un lazo con el protagonista (pareja, familia, amistad o rencor), uno
+   * al azar del flujo "rarezas"; una vez de cada TESTIGO.nadie, nadie lo vio. Sin candidatos no se tira el azar.
+   */
+  private testigo(a: number, actors: readonly number[]): { p: number; rel: string; pieza: string } | null {
+    const people = this.ctx.people;
+    if (!people) return null;
+    const m = this.ctx.metrics;
+    const cand: number[] = [];
+    for (let j = 0; j < m.rosterN; j++) {
+      const q = m.rosterPerson[j];
+      if (q < 0 || q === a || actors.includes(q)) continue;
+      const k = Math.max(people.relationKind(a, q), people.relationKind(q, a));
+      if (k > RelKind.Conocido) cand.push(q);
+    }
+    if (cand.length === 0) return null;
+    const r = this.rng.int(cand.length + TESTIGO.nadie);
+    if (r >= cand.length) return null;
+    const q = cand[r];
+    const fem = people.sex[q] === Sex.Mujer;
+    const k1 = people.relationKind(a, q);
+    const k2 = people.relationKind(q, a);
+    const has = (k: RelKind) => k1 === k || k2 === k;
+    let pieza: keyof typeof TESTIGO.rel;
+    if (has(RelKind.Pareja)) pieza = "pareja";
+    else if (people.mother[q] === a + 1 || people.father[q] === a + 1) pieza = "hijo";
+    else if (people.mother[a] === q + 1 || people.father[a] === q + 1) pieza = "padre";
+    else if (people.isKin(a, q)) pieza = "hermano";
+    else if (has(RelKind.Familia)) pieza = "familia";
+    else if (has(RelKind.Rencor)) pieza = "rencor";
+    else pieza = "amigo";
+    const rel = TESTIGO.rel[pieza](fem, people.sex[a] === Sex.Mujer);
+    return { p: q, rel, pieza };
   }
 
   // ------------------------------------------------------------------ efectos y respuestas

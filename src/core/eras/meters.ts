@@ -20,6 +20,7 @@ import { stoneAgeOf } from "../systems/stoneage";
 import { People, DEATH_CAUSES } from "../people/people";
 import { NUM_SKILLS } from "../systems/worktypes";
 import { SKILLS } from "../people/api";
+import { DESCUBRIMIENTOS } from "../../content/saber";
 
 /** Oficios que dan comida (los demás hacen "especialistas que no producen comida"). */
 const FOOD_SKILLS = new Set(["agricultura", "cocina", "combate"].map((s) => (SKILLS as readonly string[]).indexOf(s)));
@@ -33,8 +34,28 @@ const MASTER_LEVEL = 10;
 const INSTITUTION_KEYS = ["conteo", "ritos", "consejo", "calendario", "almacen"] as const;
 const OLD_AGE = (DEATH_CAUSES as readonly string[]).indexOf("vejez");
 
+/**
+ * Fase 7b (DREV-02, decisión "Fase 7b, tramo 2"): la era es del pueblo. Lo que suman las OTRAS ciudades (las que
+ * duermen, por su resumen): gente, comida, nacidos y saberes. Instituciones y estabilidad son de la principal: si se
+ * mira otra ciudad, llegan como los midió la principal la última vez que estuvo despierta (`inst`, `estab`).
+ * Lo pone src/core/ciudades (solo con más de una ciudad); sin él, todo como antes.
+ */
+export interface PuebloMedida {
+  ciudades: number;
+  pop: number;
+  food: number;
+  born: number;
+  /** Ids de saberes que se saben en alguna otra ciudad. */
+  saber: readonly string[];
+  inst?: number;
+  estab?: number;
+}
+export const puebloDe = new WeakMap<object, () => PuebloMedida | null>();
+
 /** Lo que se midió (también lo usan las crisis para saber cuál aprieta más). */
 export interface RawState {
+  /** Fase 7b: lo que suman las otras ciudades del pueblo (si hay más de una). */
+  pueblo?: PuebloMedida;
   pop: number;
   n0: number;
   food: number;
@@ -117,6 +138,8 @@ export function measureRaw(sim: Sim, ctx: EventsCtx, saber: SaberApi | null): Ra
     if (saber.atRisk) r.fragile = saber.atRisk().length;
     else for (const v of saber.views().known) if (v.state === 2 && v.risk === 2) r.fragile++;
   }
+  const pb = puebloDe.get(sim)?.();
+  if (pb && pb.ciudades > 0) r.pueblo = pb;
   return r;
 }
 
@@ -161,8 +184,11 @@ export function measureMeters(sim: Sim, ctx: EventsCtx, saber: SaberApi | null, 
   };
 
   // Energía por enano: comida guardada, hogueras encendidas, combustible y años con excedente.
-  const foodDays = Math.floor(raw.food / pop);
-  part2("energia", `comida guardada (${foodDays} de ${g.diasComida} días por enano)`, part(raw.food, pop * g.diasComida, 20), 20);
+  const pb = raw.pueblo;
+  const popT = pop + (pb?.pop ?? 0);
+  const foodT = raw.food + (pb?.food ?? 0);
+  const foodDays = Math.floor(foodT / popT);
+  part2("energia", `comida guardada${pb ? " del pueblo" : ""} (${foodDays} de ${g.diasComida} días por enano)`, part(foodT, popT * g.diasComida, 20), 20);
   const need = Math.max(1, Math.ceil(raw.pop / g.enanosPorHoguera));
   part2("energia", `hogueras encendidas (${raw.lit} de ${need})`, part(raw.lit, need, 30), 30);
   part2("energia", `combustible (${raw.fuel} de ${pop * g.combustiblePorEnano})`, part(raw.fuel, pop * g.combustiblePorEnano, 5), 5);
@@ -177,16 +203,22 @@ export function measureMeters(sim: Sim, ctx: EventsCtx, saber: SaberApi | null, 
   }
 
   // Población y densidad.
-  part2("poblacion", `enanos (${raw.pop} de ${g.poblacion})`, part(raw.pop, g.poblacion, PESO_ENANOS), PESO_ENANOS);
+  const popPueblo = raw.pop + (pb?.pop ?? 0);
+  part2("poblacion", pb ? `enanos del pueblo (${popPueblo} de ${g.poblacion}; ${pb.pop} en otras ciudades)` : `enanos (${raw.pop} de ${g.poblacion})`, part(popPueblo, g.poblacion, PESO_ENANOS), PESO_ENANOS);
   if (raw.free >= 0) part2("poblacion", "lugar para todos", 20, 20);
   else part2("poblacion", `hacinados (faltan ${-raw.free} lugares)`, clamp(20 + 4 * raw.free, 0, 20), 20);
-  part2("poblacion", `nacidos en la colonia (${raw.born} de ${g.nacidos})`, part(raw.born, g.nacidos, PESO_NACIDOS), PESO_NACIDOS);
+  const bornT = raw.born + (pb?.born ?? 0);
+  part2("poblacion", `nacidos en la colonia (${bornT} de ${g.nacidos})`, part(bornT, g.nacidos, PESO_NACIDOS), PESO_NACIDOS);
 
   // Conocimiento: descubrimientos clave (o maestros de oficio si no hay módulo del saber).
   if (saber) {
     for (const [era, w] of Object.entries(g.claves) as [EraId, number][]) {
       const kc = saber.keyCount(era);
-      part2("conocimiento", `saberes clave de la ${ERA_SHORT[era] ?? era} (${kc.known} de ${kc.total})`, part(kc.known, kc.total, w), w);
+      // Fase 7b: un saber clave que solo se sabe en otra ciudad también cuenta (el pueblo lo sabe).
+      let extra = 0;
+      if (pb) for (const id of new Set(pb.saber)) if (!saber.has(id) && DESCUBRIMIENTOS.some((d) => d.id === id && d.era === era && d.key)) extra++;
+      const known = Math.min(kc.total, kc.known + extra);
+      part2("conocimiento", `saberes clave de la ${ERA_SHORT[era] ?? era} (${known} de ${kc.total}${extra ? `; ${extra} en otras ciudades` : ""})`, part(known, kc.total, w), w);
     }
   } else {
     const ms = masters(sim, ctx);
@@ -222,6 +254,10 @@ export function measureMeters(sim: Sim, ctx: EventsCtx, saber: SaberApi | null, 
 
   // Lo que pesan las decisiones (banderas con días).
   for (const md of MODIFICADORES) if (ctx.flag(md.bandera)) add(md.medidor, md.etiqueta, md.valor);
+
+  // Fase 7b: instituciones y estabilidad son de la principal (si se mira otra ciudad, como las midió la principal).
+  if (pb?.inst !== undefined) reasons.instituciones = [{ label: "como en la ciudad principal", value: pb.inst }];
+  if (pb?.estab !== undefined) reasons.estabilidad = [{ label: "como en la ciudad principal", value: pb.estab }];
 
   for (const id of MEDIDORES) {
     const rs = reasons[id];

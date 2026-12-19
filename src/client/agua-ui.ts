@@ -4,7 +4,7 @@
  * casilla, con sus botones. Sin estado: dibuja y arma HTML con lo que manda el worker (Snapshot.aguaObj, TileMsg.agua;
  * el núcleo en src/core/systems/agua-obras.ts).
  *
- * Los botones llevan data-act="agua" y data-do = nasa | pozo | picar | tapar | quitar_acequia | canal, con data-on
+ * Los botones llevan data-act="agua" y data-do = nasa | pozo | picar | tapar | canal (la acequia se quita con el 🗑 Demoler de la tarjeta), con data-on
  * ("1" poner, "0" quitar). main.ts los conecta.
  */
 import type { AguaTileInfo } from "../core/systems/agua-obras";
@@ -43,7 +43,7 @@ export function aguaTileHtml(a: AguaTileInfo): string {
     else if (p.can) h += `<p class="hint">🪣 Aquí hay agua a ${lv}: pozo de ~${p.days} ${p.days === 1 ? "día" : "días"} de trabajo. Se bebe de él y riega los huertos pegados.</p><div class="card-opts">${btn("pozo", "🪣 Cavar un pozo")}</div>`;
     else h += `<p class="hint">🪣 Hay agua a ${lv}. ${esc(p.why)}</p>`;
   }
-  if (a.acequia) h += `<p class="${a.acequia.state === "seca" ? "card-text warn" : "hint"}">〰 ${esc(a.acequia.text)}</p><div class="card-opts">${btn("quitar_acequia", "Quitar la acequia", false)}</div>`;
+  if (a.acequia) h += `<p class="${a.acequia.state === "seca" ? "card-text warn" : "hint"}">〰 ${esc(a.acequia.text)}</p>`; // quitarla: el 🗑 Demoler de la tarjeta (place-ui.ts), uno solo
   if (a.canalDesde) h += `<p class="hint">〰 Desde esta orilla se puede trazar una acequia.</p><div class="card-opts">${btn("canal", "〰 Trazar acequia")}</div>`;
   if (a.vega) h += `<p class="hint">🌾 ${esc(a.vega)}</p>`;
   return h;
@@ -129,12 +129,17 @@ export function drawAguaObj(ctx: CanvasRenderingContext2D, o: Int16Array, ts: nu
         const st = e & 7, dir = e >> 3;
         const w = ts * 0.34;
         const seg = (x0: number, y0: number, x1: number, y1: number) => {
-          ctx.lineCap = "round";
-          ctx.strokeStyle = "#7c7870";
-          ctx.lineWidth = w + lw * 2;
+          // Tramos que se tocan de punta a punta (sin redondear): el borde de uno no pisa el agua del anterior.
+          ctx.lineCap = dir ? "butt" : "round";
           ctx.beginPath();
           ctx.moveTo(x0, y0);
           ctx.lineTo(x1, y1);
+          // VIS6-08: un borde oscuro de 1 px a cada lado, para que en gris el canal no se pierda en el pasto claro.
+          ctx.strokeStyle = "#24211d";
+          ctx.lineWidth = w + lw * 4;
+          ctx.stroke();
+          ctx.strokeStyle = "#7c7870";
+          ctx.lineWidth = w + lw * 2;
           ctx.stroke();
           ctx.strokeStyle = st === 1 ? "#3d86c6" : st === 2 ? "#6b5236" : "#2a2420";
           ctx.lineWidth = w;
@@ -143,7 +148,8 @@ export function drawAguaObj(ctx: CanvasRenderingContext2D, o: Int16Array, ts: nu
         ctx.globalAlpha = st === 0 ? 0.5 : 1;
         const fx = dir === 1 ? px : dir === 2 ? px + ts : cx;
         const fy = dir === 3 ? py : dir === 4 ? py + ts : cy;
-        if (dir) seg(fx, fy, cx, cy);
+        // Desde el centro de la casilla anterior (o de la orilla): el cauce se ve seguido, sin cortes entre casillas.
+        if (dir) seg(2 * fx - cx, 2 * fy - cy, cx, cy);
         else seg(cx - ts * 0.01, cy, cx + ts * 0.01, cy);
         if (st === 1) {
           // Brillo que corre por el agua.
