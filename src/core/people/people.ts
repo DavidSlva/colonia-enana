@@ -2544,6 +2544,37 @@ export class People implements PeopleAPI {
       for (let i = 0; i < Math.min(stride, v.length); i++) arr[p * stride + i] = v[i];
     }
   }
+
+  /**
+   * Fase 7b, REV7B-01: nacimientos que se esperan en los próximos `dias` días con las parejas de hoy, en millonésimas
+   * (sin azar ni efectos: solo lee). Cada embarazo en curso cuenta uno; cada pareja fértil, su probabilidad de
+   * concebir por día (la misma cuenta que la pasada de vida, con la comida y el lugar de hoy) por los días que le
+   * quedan libres tras la crianza y la gestación. La ciudad dormida lo usa para no aprender "cero nacimientos" de un
+   * año sin suerte.
+   */
+  nacimientosEsperados(dias: number): number {
+    const tick = this.sim.tick;
+    const g = this.growthStatus(false, false);
+    const gest = Math.ceil(GESTATION_TICKS / TICKS_PER_DAY);
+    let n = 0;
+    for (let w = 0; w < this.count; w++) {
+      if (this.sex[w] !== Sex.Mujer || this.livingAgent(w) < 0) continue;
+      if (this.pregUntil[w] !== 0) {
+        n += 1_000_000;
+        continue;
+      }
+      const h = this.livingPartner(w);
+      if (h < 0 || this.sex[h] !== Sex.Hombre || this.livingAgent(h) < 0) continue;
+      const fert = idiv(fertility(this.ageOf(w), Sex.Mujer) * fertility(this.ageOf(h), Sex.Hombre), 100);
+      if (fert === 0) continue;
+      const desire = clamp(100 + this.value[w * NUM_VALUES + V.familia] + this.value[h * NUM_VALUES + V.familia], 50, 150);
+      const ppm = idiv(idiv(idiv(idiv(CONCEIVE_PPM_PER_DAY * fert, 100) * desire, 100) * g.food, 100) * g.space, 100);
+      const espera = Math.max(0, Math.ceil((this.nextFertile[w] - tick) / TICKS_PER_DAY));
+      const libres = Math.max(0, dias - espera - gest);
+      n += Math.min(1_000_000, ppm * libres);
+    }
+    return n;
+  }
 }
 
 /** Ids de pensamientos válidos para addThought. */

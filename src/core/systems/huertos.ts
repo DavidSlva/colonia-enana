@@ -69,6 +69,7 @@ import {
   RIESGO_UMBRAL,
   CASILLAS_POR_GRANJERO,
   FARM_WATER_RADIUS,
+  DESPENSA_LLENA_DIAS,
 } from "./tuning";
 
 export const HUERTOS_BLOB = "huertos";
@@ -813,13 +814,23 @@ export class Huertos {
     if (b.stage === Etapa.Vacio) {
       if (!b.fixed && this.seeds[b.crop] === 0) b.crop = this.bestCrop(b);
       if (knows && b.bed >= CAMA_COSECHAS && this.materia >= b.tiles.length) return JOB_CAMA;
-      if (knows && !b.fallow && this.seeds[b.crop] > 0) return JOB_SEMBRAR;
+      if (knows && !b.fallow && this.seeds[b.crop] > 0 && !this.despensaLlena()) return JOB_SEMBRAR;
       return b.weed >= ESCARDA_CADA * 2 && !b.fallow ? JOB_ESCARDAR : 0;
     }
     if (b.stage === Etapa.Sembrado && b.sown < b.tiles.length && knows && this.seeds[b.crop] > 0) return JOB_SEMBRAR;
     if (b.weed >= ESCARDA_CADA && b.stage <= Etapa.Maduro) return JOB_ESCARDAR;
     if (b.stage <= Etapa.Crece && this.needsWater(b)) return JOB_REGAR;
     return 0;
+  }
+
+  /**
+   * ¿La despensa está llena? Con DESPENSA_LLENA_DIAS días de comida por cabeza o más, lo cosechado no se vuelve a
+   * sembrar hasta que baje (ECON-01, decisión "La despensa llena: no se siembra más"): lo que ya crece sigue, la
+   * semilla queda guardada y el bancal espera vacío. Un jugador razonable de DF o RimWorld para la siembra igual.
+   */
+  despensaLlena(): boolean {
+    const alive = this.sim.agents.alive;
+    return alive > 0 && this.sim.stock.food >= DESPENSA_LLENA_DIAS * alive;
   }
 
   /** Crea el trabajo que el bancal necesita (uno por bancal a la vez). */
@@ -1410,6 +1421,7 @@ export class Huertos {
     if (b.pest === Peste.Moho) line3 = b.pStage === PesteEtapa.Senal ? TEXTOS.mohoSenal(b.pDays) : TEXTOS.mohoBrote;
     else if (b.pest === Peste.Mosquilla) line3 = b.pStage === PesteEtapa.Senal ? TEXTOS.mosqSenal(b.pDays) : TEXTOS.mosqBrote;
     else if (b.stage === Etapa.Vacio && this.seeds[b.crop] <= 0) line3 = TEXTOS.sinSemilla(c.id);
+    else if (b.stage === Etapa.Vacio && !b.fallow && this.despensaLlena()) line3 = TEXTOS.despensaLlena(DESPENSA_LLENA_DIAS);
     else if (b.carer < 0) line3 = TEXTOS.nadie;
     else if (b.idle >= 2) line3 = TEXTOS.nadieLlega(b.idle);
     else line3 = TEXTOS.cuida(firstName(sim.names[b.carer]), this.levelOf(b.carer), CAMA_COSECHAS - b.bed);

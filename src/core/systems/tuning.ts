@@ -141,6 +141,11 @@ export const SEMILLA_RESERVA_PCT = 150;
 export const RIESGO_UMBRAL = 60;
 /** Casillas que un granjero cuida bien (para el aviso de que faltan manos). */
 export const CASILLAS_POR_GRANJERO = 14;
+/**
+ * Días de comida por cabeza desde los que la colonia no vuelve a sembrar un bancal cosechado (ECON-01, decisión
+ * "La despensa llena: no se siembra más"). Lo que ya crece sigue, así que la despensa pasa un poco de esto.
+ */
+export const DESPENSA_LLENA_DIAS = 30;
 
 // --- Recolección de hongos silvestres (REV2-01, forage.ts) ---
 /** Cada cuántos ticks se revisa si hace falta recolectar. */
