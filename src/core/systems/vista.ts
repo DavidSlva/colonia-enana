@@ -63,7 +63,7 @@ const OBJ_DE_LLAVE: Record<string, number> = { conteo: OBJ_TABLA, conserva: OBJ_
 export const OBJ_FOSA = 8, OBJ_REPISA = 9, OBJ_TIESTOS = 10;
 const OBJ_ULTIMO = OBJ_TIESTOS;
 /** Una marca de Demoler o Pulir no muda el objeto: lo lleva (o lo deja) un colono (systems/construir.ts). */
-const espera = (mk: number): boolean => mk === Mark.Quitar || mk === Mark.Pulir;
+const espera = (mk: number): boolean => mk === Mark.Quitar || mk === Mark.Pulir || mk === Mark.Grabar;
 /** Menú 🔨, Demoler: dónde busca otro lugar cada objeto (entre rmin y rmax casillas del fuego; contra la roca). */
 const MUDAR: Readonly<Record<number, [number, number, boolean]>> = {
   [OBJ_ESTANTES]: [3, 6, true],

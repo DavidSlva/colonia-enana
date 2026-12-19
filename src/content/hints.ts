@@ -72,7 +72,7 @@ export const PISTAS: readonly Pista[] = [
   { id: "pista_saber_peligro", tema: "saber", momento: "saber_en_peligro", prioridad: 83, ancla: "boton_saber", texto: "Lo que sabe un solo enano se pierde si muere. En 💭 Saber pídele que lo enseñe." },
   { id: "pista_era", tema: "saber", momento: "era_medidores", prioridad: 72, ancla: "indicador_era", texto: "La colonia cambia de era cuando sus cinco medidores llegan al umbral. «3/5» dice cuántos llegan: tócalo." },
   // --- Obras solas (fase 6a) ---
-  { id: "pista_obras", tema: "obras", momento: "primera_obra", prioridad: 70, ancla: "mapa", texto: "Lo punteado es una obra que la colonia decidió sola. Tócala: «Quitar» la deshace y «No aquí» prohíbe la zona." },
+  { id: "pista_obras", tema: "obras", momento: "primera_obra", prioridad: 70, ancla: "mapa", texto: "Lo punteado es una obra que la colonia decidió sola. Tócala: «🗑 Demoler» la deshace y «No aquí» prohíbe la zona." },
 
   // --- Ritmo ---
   { id: "pista_velocidad", tema: "ritmo", prioridad: 55, ancla: "boton_velocidad", si: [{ m: "dia", op: ">=", v: 1 }, { m: "casillas_excavadas", op: ">=", v: 4 }], texto: "Toca la velocidad para acelerar. ⏩ avanza hasta que pase algo." },

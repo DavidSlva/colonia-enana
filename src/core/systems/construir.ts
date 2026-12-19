@@ -12,6 +12,16 @@
  *  - Muro (`Mark.Muro`): sobre suelo libre, con MURO_COST piedras de un material de la reserva. El material de cada
  *    marca se guarda (`muroMat`); el muro hecho es roca de ese material y se recuerda (`muros`).
  *
+ * Tramo 2 (decisión "Menú de construcción, tramo 2"):
+ *  - Suelo (`Mark.Suelo`): enlosar suelo libre con SUELO_COST piedra del material elegido (el mismo selector que el
+ *    muro; `muroMat` guarda el material de las dos marcas). La losa recuerda el material de antes (`losas`) para
+ *    devolverlo al demolerla; un suelo de losas es de piedra: se puede pulir y cuenta para la calidad del cuarto.
+ *  - Grabar (`Mark.Grabar`): sobre una pared o un suelo pulidos, quien graba elige un tema de los relatos que sabe (la
+ *    tradición) o de la crónica (lo notable), con el flujo "grabar"; si no hay ninguno, vetas y espirales. El grabado
+ *    (`grabados`) se lee en la tarjeta y suma a la calidad del cuarto (obras.ts, `grabadoHook`).
+ *  - La hoguera demolida devuelve su combustible (lo que le quedaba, en tallos); la losa, su piedra con su material.
+ *  - Todas las órdenes del menú las toma también la cuadrilla N1 (`CustomJob.n1`).
+ *
  * La reserva de piedra por material (`piedras`) reparte `sim.stock.stone`: crece al excavar roca (digHook) y se cuadra
  * en `settleHooks` con lo que gastan o traen los demás (lo que falta sale de la "piedra suelta" y luego del material
  * más abundante; lo que sobra entra como piedra suelta). Bloque "construir" (JSON, FORMAT): reserva, marcas de muro,
@@ -22,7 +32,7 @@ import type { Sim, Command } from "../sim";
 import { Tier } from "../agents";
 import type { SystemsState } from "./state";
 import { MATERIAL_DEFS, NUM_MATERIALS } from "../materials";
-import { TICKS_PER_DAY } from "../calendar";
+import { TICKS_PER_DAY, dateOf } from "../calendar";
 import { obrasOf, ObraEstado } from "./obras";
 import { vistaOf } from "./vista";
 import { huertosOf } from "./huertos";
@@ -30,17 +40,39 @@ import { stoneAgeOf } from "./stoneage";
 import { aguaOf } from "./agua";
 import { cancelJob } from "./jobs";
 import { isFarmJob, JOB_FUEL } from "./worktypes";
-import { FARM_COST, HEARTH_COST, MURO_COST, MURO_TICKS, PULIR_TICKS, DEMOLER_TICKS } from "./tuning";
+import { FARM_COST, HEARTH_COST, MURO_COST, MURO_TICKS, PULIR_TICKS, DEMOLER_TICKS, SUELO_COST, SUELO_TICKS, GRABAR_TICKS, FUEL_TICKS } from "./tuning";
 import { CONSTRUIR as T, COSA } from "../../content/construir";
+import { storiesOf } from "../lore";
 
 export const CONSTRUIR_BLOB = "construir";
-const FORMAT = 1;
+/** 2: losas, grabados y el último aviso de enlosar (tramo 2). El 1 se lee igual (sin ellos). */
+const FORMAT = 2;
 /** Las órdenes del menú (la escalera, el huerto, la hoguera y la acequia tienen las suyas). */
-export type ActConstruir = "demoler" | "pulir" | "muro";
+export type ActConstruir = "demoler" | "pulir" | "muro" | "suelo" | "grabar";
+export const ACTS_CONSTRUIR: readonly ActConstruir[] = ["demoler", "pulir", "muro", "suelo", "grabar"];
+
+/** De dónde sale el tema de un grabado. */
+export const enum TemaDe {
+  Vetas = 0,
+  Relato = 1,
+  Cronica = 2,
+}
+
+/** Un grabado sobre una casilla pulida. */
+export interface Grabado {
+  /** Tipo de casilla al grabarse (si cambia, el grabado se fue con ella). */
+  t: number;
+  /** El tema: el título del relato, el hecho de la crónica o "" (vetas). */
+  tema: string;
+  de: TemaDe;
+  /** Quién lo grabó (PersonId) y cuándo (tick). */
+  autor: number;
+  tick: number;
+}
 
 /** Lo que hay para demoler en una casilla. */
 export interface Demolible {
-  tipo: "huerto" | "hoguera" | "escalera" | "acequia" | "obra" | "objeto" | "muro";
+  tipo: "huerto" | "hoguera" | "escalera" | "acequia" | "obra" | "objeto" | "muro" | "losa";
   /** Cómo se nombra ("el huerto", "🏺 Vasijas"). */
   cosa: string;
   /** Piedra que vuelve. */
@@ -60,7 +92,7 @@ export interface PreviaConstruir {
   n: number;
   avisos: string[];
   no: string[];
-  /** Material del muro (el elegido o el más abundante) y cuánto queda. */
+  /** Material del muro o del suelo (el elegido o el más abundante). */
   mat?: number;
 }
 
@@ -73,6 +105,12 @@ export interface ConstruirTile {
   pulida: boolean;
   /** Si es un muro hecho por la colonia: su material. */
   muro?: string;
+  /** Si es un suelo de losas: su material. */
+  losa?: string;
+  /** Por qué no se puede grabar, o null si se puede. */
+  grabar: string | null;
+  /** El grabado de la casilla, ya escrito ("Grabado de Hilda, año 3: «…», un relato de la tradición"). */
+  grabado?: string;
 }
 
 /** Una entrada de la reserva de piedra para el selector de material. */
@@ -89,6 +127,15 @@ export function construirOf(sim: Sim): Construir | undefined {
 
 const firstName = (n: string | undefined) => (n ?? "Alguien").split(" ")[0];
 const half = (n: number) => Math.ceil(n / 2);
+/** Un hecho de la crónica como tema de grabado: sin el punto final y, si es largo, cortado en una palabra. */
+const recortar = (s: string) => {
+  const t = s.trim().replace(/[.。]+$/, "");
+  if (t.length <= 70) return t;
+  const c = t.slice(0, 70);
+  return `${c.slice(0, Math.max(40, c.lastIndexOf(" ")))}…`;
+};
+/** Bits de `acabadosNivel`. */
+export const ACABADO_PULIDA = 1, ACABADO_LOSA = 2, ACABADO_GRABADO = 4;
 const PIEDRA_KINDS = new Set(["roca", "mineral", "gema"]);
 /** Cada cuánto, como mucho, se anota en el registro un pulido o un muro (no llenar el registro de a casilla). */
 const DICHO_CADA = TICKS_PER_DAY / 4;
@@ -102,10 +149,15 @@ export class Construir {
   readonly muros = new Set<number>();
   /** Casillas pulidas → el tipo de casilla que tenía al pulirse (si cambia, deja de estar pulida). */
   readonly pulidas = new Map<number, number>();
+  /** Suelos de losas → [material de antes, material de la losa (0 = piedra suelta)]. */
+  readonly losas = new Map<number, [number, number]>();
+  /** Grabados sobre casillas pulidas. */
+  readonly grabados = new Map<number, Grabado>();
   /** Sube con cada cambio que la pantalla dibuja (pulidas, muros). */
   version = 0;
   private dichoPulir = -1_000_000;
   private dichoMuro = -1_000_000;
+  private dichoSuelo = -1_000_000;
 
   constructor(private readonly sim: Sim, private readonly st: SystemsState) {}
 
@@ -149,11 +201,11 @@ export class Construir {
     return k === 0 ? T.piedraSuelta : (MATERIAL_DEFS[k]?.name ?? T.piedraSuelta);
   }
 
-  /** Piedra de `mat` ya prometida a muros marcados. */
+  /** Piedra de `mat` ya prometida a muros y losas marcados. */
   private prometida(mat: number): number {
     const m = this.sim.map;
     let n = 0;
-    for (const [i, k] of this.muroMat) if (k === mat && m.marks[i] === Mark.Muro) n += MURO_COST;
+    for (const [i, k] of this.muroMat) if (k === mat) n += m.marks[i] === Mark.Muro ? MURO_COST : m.marks[i] === Mark.Suelo ? SUELO_COST : 0;
     return n;
   }
 
@@ -168,6 +220,26 @@ export class Construir {
   /** ¿Es un muro levantado por la colonia (y sigue en pie)? */
   esMuro(i: number): boolean {
     return this.muros.has(i) && this.sim.map.tiles[i] === Tile.Rock;
+  }
+
+  /** ¿Es un suelo de losas (y sigue siendo suelo)? */
+  losa(i: number): boolean {
+    return this.losas.has(i) && this.sim.map.tiles[i] === Tile.Open;
+  }
+
+  /** El grabado de la casilla, si sigue (la casilla sigue pulida). */
+  grabado(i: number): Grabado | undefined {
+    const g = this.grabados.get(i);
+    return g && g.t === this.sim.map.tiles[i] && this.pulida(i) ? g : undefined;
+  }
+
+  /** El grabado escrito para la tarjeta y la calidad del cuarto. */
+  grabadoTexto(i: number, corto = false): string | null {
+    const g = this.grabado(i);
+    if (!g) return null;
+    const tema = g.de === TemaDe.Vetas ? T.grabado.vetas : `«${g.tema}»`;
+    if (corto) return tema;
+    return T.grabado.tarjeta(firstName(this.sim.names[g.autor]), dateOf(g.tick).year, tema, g.de);
   }
 
   /**
@@ -220,6 +292,11 @@ export class Construir {
       return no ?? { tipo: "escalera", cosa: COSA.escalera, piedra: 0, clave: i };
     }
     if (this.esMuro(i)) return { tipo: "muro", cosa: COSA.muro, piedra: half(MURO_COST), clave: i };
+    if (this.losa(i)) {
+      const r: Demolible = { tipo: "losa", cosa: COSA.losa, piedra: half(SUELO_COST), clave: i };
+      if (this.grabado(i)) r.aviso = T.aviso.grabado;
+      return r;
+    }
     if (TILE_INFO[t].solid && TILE_INFO[t].digTime > 0) return T.no.roca;
     return T.no.nada;
   }
@@ -263,8 +340,26 @@ export class Construir {
       if ((x > 0 && m.walkable(i - 1)) || (x < W - 1 && m.walkable(i + 1)) || (y > 0 && m.walkable(i - W)) || (y < m.h - 1 && m.walkable(i + W))) return null;
       return T.no.pulirLlegar;
     }
-    if (t === Tile.Open && PIEDRA_KINDS.has(MATERIAL_DEFS[m.mats[i]]?.kind ?? "")) return null;
+    if (t === Tile.Open && (this.losa(i) || PIEDRA_KINDS.has(MATERIAL_DEFS[m.mats[i]]?.kind ?? ""))) return null;
     return T.no.pulirQue;
+  }
+
+  /** Por qué no se puede enlosar la casilla (sin mirar el material), o null. */
+  queSuelo(i: number): string | null {
+    const sim = this.sim;
+    const m = sim.map;
+    if (m.tiles[i] !== Tile.Open || obrasOf(sim)?.obraAt(i) || vistaOf(sim)?.ocupa(i) || aguaOf(sim)?.obras.acequiaEn(i)) return T.no.sueloQue;
+    if (this.losa(i)) return T.no.enlosado;
+    const id = this.st.jobs.jobAt[i];
+    if (id >= 0 && this.st.jobs.kind[id] !== Mark.Suelo) return T.no.sueloQue;
+    return null;
+  }
+
+  /** Por qué no se puede grabar la casilla, o null. */
+  queGrabar(i: number): string | null {
+    if (!this.pulida(i)) return T.no.grabarPulir;
+    if (this.grabado(i)) return T.no.grabado;
+    return null;
   }
 
   /** Por qué no puede ir un muro en la casilla (sin mirar el material), o null. */
@@ -287,10 +382,12 @@ export class Construir {
       if (obrasOf(sim)?.obraAt(i)) return true;
       const vi = vistaOf(sim);
       if (vi && (vi.tabla === i || vi.objetoEn(i))) return true;
-      return !!aguaOf(sim)?.obras.acequiaEn(i);
+      return this.losa(i) || !!aguaOf(sim)?.obras.acequiaEn(i);
     }
     if (mark === Mark.Pulir) return !this.pulida(i) && (t === Tile.Rock || t === Tile.Ore || t === Tile.Open);
     if (mark === Mark.Muro) return t === Tile.Open && this.muroMat.has(i);
+    if (mark === Mark.Suelo) return t === Tile.Open && this.muroMat.has(i) && !this.losa(i);
+    if (mark === Mark.Grabar) return this.pulida(i) && !this.grabado(i);
     return false;
   }
 
@@ -298,11 +395,21 @@ export class Construir {
   tile(i: number): ConstruirTile {
     const m = this.sim.map;
     const mk = m.marks[i];
-    const marca = mk === Mark.Quitar ? "demoler" : mk === Mark.Pulir ? "pulir" : mk === Mark.Muro ? "muro" : mk === Mark.Dig && this.esMuro(i) ? "excavar" : null;
+    const marca =
+      mk === Mark.Quitar ? "demoler"
+      : mk === Mark.Pulir ? "pulir"
+      : mk === Mark.Muro ? "muro"
+      : mk === Mark.Suelo ? "suelo"
+      : mk === Mark.Grabar ? "grabar"
+      : mk === Mark.Dig && this.esMuro(i) ? "excavar"
+      : null;
     const d = this.queDemoler(i);
-    const out: ConstruirTile = { marca, demoler: typeof d === "string" ? d : null, pulir: this.quePulir(i), pulida: this.pulida(i) };
+    const out: ConstruirTile = { marca, demoler: typeof d === "string" ? d : null, pulir: this.quePulir(i), pulida: this.pulida(i), grabar: this.queGrabar(i) };
     if (typeof d !== "string" && d.aviso) out.demolerAviso = d.aviso;
     if (this.esMuro(i)) out.muro = this.nombreMat(m.mats[i]);
+    if (this.losa(i)) out.losa = this.nombreMat(this.losas.get(i)![1]);
+    const g = this.grabadoTexto(i);
+    if (g) out.grabado = g;
     return out;
   }
 
@@ -310,8 +417,8 @@ export class Construir {
 
   /**
    * Una orden sobre el rectángulo (o su vista previa, con `aplicar` en false: no cambia nada). Demoler marca cada cosa
-   * una vez (una obra o una acequia de varias casillas, en una); Pulir, cada casilla que se puede; Muro, las que
-   * alcance el material (`mat`, o el más abundante).
+   * una vez (una obra o una acequia de varias casillas, en una); Pulir y Grabar, cada casilla que se puede; Muro y
+   * Suelo, las que alcance el material (`mat`, o el más abundante).
    */
   orden(act: ActConstruir, x0: number, y0: number, x1: number, y1: number, z: number, mat: number | undefined, aplicar: boolean): PreviaConstruir {
     const sim = this.sim;
@@ -326,12 +433,15 @@ export class Construir {
       ya = Math.max(0, Math.min(y0, y1)),
       yb = Math.min(m.h - 1, Math.max(y0, y1));
     let alcanza = 0;
-    if (act === "muro") {
+    const conMat = act === "muro" || act === "suelo";
+    const costo = act === "muro" ? MURO_COST : SUELO_COST;
+    const sinMat = (k: number) => (act === "muro" ? T.no.muroMaterial(this.nombreMat(k), MURO_COST) : T.no.sueloMaterial(this.nombreMat(k)));
+    if (conMat) {
       const k = mat !== undefined && Number.isInteger(mat) && mat >= 0 && mat < NUM_MATERIALS ? mat : this.masAbundante();
       out.mat = k;
-      alcanza = Math.floor((this.piedras[k] - this.prometida(k)) / MURO_COST);
+      alcanza = Math.floor((this.piedras[k] - this.prometida(k)) / costo);
       if (alcanza <= 0) {
-        di(out.no, this.piedras[k] <= 0 && sim.stock.stone <= 0 ? T.no.muroPiedra : T.no.muroMaterial(this.nombreMat(k), MURO_COST));
+        di(out.no, this.piedras[k] <= 0 && sim.stock.stone <= 0 ? (act === "muro" ? T.no.muroPiedra : T.no.sueloPiedra) : sinMat(k));
         return out;
       }
     }
@@ -367,6 +477,20 @@ export class Construir {
             const id = this.st.jobs.jobAt[i];
             if (id >= 0 && (isFarmJob(this.st.jobs.kind[id]) || this.st.jobs.kind[id] === JOB_FUEL)) cancelJob(sim, this.st, id);
           }
+        } else if (act === "grabar") {
+          if (mk === Mark.Grabar) continue;
+          const no = this.queGrabar(i);
+          if (no) {
+            // En un arrastre grande, lo que no está pulido no merece aviso salvo que nada lo esté.
+            if (no !== T.no.grabarPulir || xa === xb) di(out.no, no);
+            continue;
+          }
+          if (mk !== Mark.None) {
+            di(out.no, T.no.otraMarca);
+            continue;
+          }
+          out.n++;
+          if (aplicar) m.setMark(i, Mark.Grabar);
         } else if (act === "pulir") {
           if (mk === Mark.Pulir) continue;
           const no = this.quePulir(i);
@@ -383,24 +507,28 @@ export class Construir {
           out.n++;
           if (aplicar) m.setMark(i, Mark.Pulir);
         } else {
-          if (mk === Mark.Muro) continue;
-          const no = mk !== Mark.None ? T.no.otraMarca : this.queMuro(i);
+          const marca = act === "muro" ? Mark.Muro : Mark.Suelo;
+          if (mk === marca) continue;
+          const no = mk !== Mark.None ? T.no.otraMarca : act === "muro" ? this.queMuro(i) : this.queSuelo(i);
           if (no) {
-            di(out.no, no);
+            // Suelo en un arrastre grande: lo ya enlosado o con algo encima no merece aviso.
+            if (act === "muro" || xa === xb || no === T.no.otraMarca) di(out.no, no);
             continue;
           }
           if (alcanza <= 0) {
-            di(out.no, T.no.muroMaterial(this.nombreMat(out.mat!), MURO_COST));
+            di(out.no, sinMat(out.mat!));
             continue;
           }
           alcanza--;
           out.n++;
           if (aplicar) {
-            m.setMark(i, Mark.Muro);
+            m.setMark(i, marca);
             this.muroMat.set(i, out.mat!);
           }
         }
       }
+    if (act === "grabar" && out.n === 0 && out.no.length === 0) out.no.push(T.no.grabarPulir);
+    if (act === "suelo" && out.n === 0 && out.no.length === 0) out.no.push(T.no.sueloQue);
     return out;
   }
 
@@ -435,11 +563,28 @@ export class Construir {
         const sa = stoneAgeOf(sim);
         m.setTile(i, Tile.Open);
         const h = sa ? sa.hearthPos.indexOf(i) : -1;
+        // Lo que le quedaba de fuego vuelve al almacén como tallos a medio quemar (cada uno, FUEL_TICKS de fuego).
+        let tallos = 0;
         if (sa && h >= 0) {
+          tallos = Math.ceil(Math.max(0, sa.hearthFuel[h]) / FUEL_TICKS);
+          sa.fuel += tallos;
           sa.hearthPos.splice(h, 1);
           sa.hearthFuel.splice(h, 1);
         }
         sim.stock.stone += r.piedra;
+        sim.say(T.hecho.demolio(quien, r.cosa, r.piedra, tallos));
+        break;
+      }
+      case "losa": {
+        const [antes, mat] = this.losas.get(i)!;
+        this.losas.delete(i);
+        this.pulidas.delete(i);
+        this.grabados.delete(i);
+        m.mats[i] = antes;
+        // La piedra vuelve con su material (y la reserva por material sigue cuadrando con stock.stone).
+        this.piedras[mat] += r.piedra;
+        sim.stock.stone += r.piedra;
+        this.version++;
         sim.say(T.hecho.demolio(quien, r.cosa, r.piedra));
         break;
       }
@@ -470,6 +615,61 @@ export class Construir {
     sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
   }
 
+  /** Losa terminada en `i` por `a`. */
+  enlosado(i: number, a: number): void {
+    const sim = this.sim;
+    const m = sim.map;
+    if (m.marks[i] === Mark.Suelo) m.marks[i] = Mark.None;
+    const mat = this.muroMat.get(i) ?? this.masAbundante();
+    this.muroMat.delete(i);
+    if (this.queSuelo(i)) return;
+    if (this.piedras[mat] < SUELO_COST || sim.stock.stone < SUELO_COST) {
+      sim.say(T.hecho.faltoSuelo(this.nombreMat(mat)));
+      return;
+    }
+    this.piedras[mat] -= SUELO_COST;
+    sim.stock.stone -= SUELO_COST;
+    this.losas.set(i, [m.mats[i], mat]);
+    if (mat > 0) m.mats[i] = mat;
+    // La losa nueva tapa lo que había: si el suelo estaba pulido o grabado, ya no.
+    this.pulidas.delete(i);
+    this.grabados.delete(i);
+    this.version++;
+    if (sim.tick - this.dichoSuelo >= DICHO_CADA) {
+      this.dichoSuelo = sim.tick;
+      sim.say(T.hecho.suelo(this.nombre(a), this.nombreMat(mat)));
+    }
+    sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
+  }
+
+  /**
+   * El tema de un grabado: uno de los tres relatos que `a` sabe con más fidelidad (la tradición) o uno de los tres
+   * hechos notables más nuevos de la crónica, sorteado con el flujo "grabar". Sin ninguno, vetas y espirales.
+   */
+  private tema(a: number): { tema: string; de: TemaDe } {
+    const sim = this.sim;
+    const rel = storiesOf(sim, sim.agents.nameId[a]).slice(0, 3);
+    const cr = sim.cronica?.facts({ minImportance: 2, limit: 3, city: 0 }) ?? [];
+    const n = rel.length + cr.length;
+    if (n === 0) return { tema: "", de: TemaDe.Vetas };
+    const k = sim.stream("grabar").int(n);
+    if (k < rel.length) return { tema: rel[k].titulo, de: TemaDe.Relato };
+    return { tema: recortar(cr[k - rel.length].text.text), de: TemaDe.Cronica };
+  }
+
+  /** Grabado terminado en `i` por `a`. */
+  grabadoHecho(i: number, a: number): void {
+    const sim = this.sim;
+    const m = sim.map;
+    if (m.marks[i] === Mark.Grabar) m.marks[i] = Mark.None;
+    if (this.queGrabar(i)) return;
+    const { tema, de } = this.tema(a);
+    this.grabados.set(i, { t: m.tiles[i], tema, de, autor: sim.agents.nameId[a], tick: sim.tick });
+    this.version++;
+    sim.say(T.hecho.grabo(this.nombre(a), TILE_INFO[m.tiles[i]].solid ? "la pared" : "el suelo", de === TemaDe.Vetas ? T.grabado.vetas : `«${tema}»`));
+    sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
+  }
+
   /** Muro terminado en `i` por `a` (parado en una vecina). */
   levantado(i: number, a: number): void {
     const sim = this.sim;
@@ -496,6 +696,8 @@ export class Construir {
     m.mats[i] = mat;
     this.muros.add(i);
     this.pulidas.delete(i);
+    this.grabados.delete(i);
+    this.losas.delete(i);
     this.version++;
     if (sim.tick - this.dichoMuro >= DICHO_CADA) {
       this.dichoMuro = sim.tick;
@@ -507,7 +709,10 @@ export class Construir {
   /** Se excavó la casilla `i` (sólida, de tipo `tile` y material `mat`): la roca entra en la reserva con su material. */
   excavado(tile: number, i: number, mat: number): void {
     if (tile === Tile.Rock) this.piedras[mat > 0 && mat < NUM_MATERIALS && MATERIAL_DEFS[mat].kind === "roca" ? mat : 0]++;
-    if (this.muros.delete(i) || this.pulidas.delete(i)) this.version++;
+    const a = this.muros.delete(i),
+      b = this.pulidas.delete(i),
+      c = this.grabados.delete(i);
+    if (a || b || c) this.version++;
   }
 
   /** Una vez por día: olvida los muros y pulidos que ya no están (un derrumbe, el agua) y las marcas de muro canceladas. */
@@ -516,16 +721,34 @@ export class Construir {
     let cambio = false;
     for (const i of [...this.muros]) if (m.tiles[i] !== Tile.Rock) cambio = this.muros.delete(i) || cambio;
     for (const [i, t] of [...this.pulidas]) if (m.tiles[i] !== t) cambio = this.pulidas.delete(i) || cambio;
-    for (const i of [...this.muroMat.keys()]) if (m.marks[i] !== Mark.Muro) this.muroMat.delete(i);
+    for (const i of [...this.losas.keys()]) if (m.tiles[i] !== Tile.Open) cambio = this.losas.delete(i) || cambio;
+    for (const i of [...this.grabados.keys()]) if (!this.grabado(i)) cambio = this.grabados.delete(i) || cambio;
+    for (const i of [...this.muroMat.keys()]) if (m.marks[i] !== Mark.Muro && m.marks[i] !== Mark.Suelo) this.muroMat.delete(i);
     if (cambio) this.version++;
   }
 
-  /** Las casillas pulidas del nivel z para la foto: de a dos (x, y). */
-  pulidasNivel(z: number): Int16Array {
+  /**
+   * Los acabados del nivel z para la foto, de a cuatro: x, y, qué tiene (ACABADO_PULIDA | ACABADO_LOSA |
+   * ACABADO_GRABADO) y el material de la losa (0 si no hay).
+   */
+  acabadosNivel(z: number): Int16Array {
     const m = this.sim.map;
-    const out: number[] = [];
-    for (const [i, t] of this.pulidas) if (m.zOf(i) === z && m.tiles[i] === t) out.push(m.xOf(i), m.yOf(i));
-    return Int16Array.from(out);
+    const f = new Map<number, number>();
+    const add = (i: number, b: number) => {
+      if (m.zOf(i) === z) f.set(i, (f.get(i) ?? 0) | b);
+    };
+    for (const [i, t] of this.pulidas) if (m.tiles[i] === t) add(i, ACABADO_PULIDA);
+    for (const i of this.losas.keys()) if (this.losa(i)) add(i, ACABADO_LOSA);
+    for (const i of this.grabados.keys()) if (this.grabado(i)) add(i, ACABADO_GRABADO);
+    const out = new Int16Array(f.size * 4);
+    let k = 0;
+    for (const [i, b] of f) {
+      out[k++] = m.xOf(i);
+      out[k++] = m.yOf(i);
+      out[k++] = b;
+      out[k++] = b & ACABADO_LOSA ? this.losas.get(i)![1] : 0;
+    }
+    return out;
   }
 
   // ---------------------------------------------------------------- guardado
@@ -539,8 +762,11 @@ export class Construir {
       mm: [...this.muroMat],
       mu: [...this.muros],
       pu: [...this.pulidas],
+      lo: [...this.losas].map(([i, [o, k]]) => [i, o, k]),
+      gr: [...this.grabados].map(([i, g]) => [i, g.t, g.tema, g.de, g.autor, g.tick]),
       dp: this.dichoPulir,
       dm: this.dichoMuro,
+      ds: this.dichoSuelo,
     };
     return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
   }
@@ -554,8 +780,14 @@ export class Construir {
     for (const [i, k] of o.mm ?? []) if (okI(i) && Number.isInteger(k) && k >= 0 && k < NUM_MATERIALS) this.muroMat.set(i, k);
     for (const i of o.mu ?? []) if (okI(i)) this.muros.add(i);
     for (const [i, t] of o.pu ?? []) if (okI(i) && Number.isInteger(t)) this.pulidas.set(i, t);
+    const okM = (k: unknown) => Number.isInteger(k) && (k as number) >= 0 && (k as number) < NUM_MATERIALS;
+    for (const [i, a, k] of o.lo ?? []) if (okI(i) && okM(a) && okM(k)) this.losas.set(i, [a, k]);
+    for (const [i, t, tema, de, autor, tick] of o.gr ?? [])
+      if (okI(i) && Number.isInteger(t) && typeof tema === "string" && (de === 0 || de === 1 || de === 2) && Number.isInteger(autor) && Number.isInteger(tick))
+        this.grabados.set(i, { t, tema, de, autor, tick });
     if (Number.isInteger(o.dp)) this.dichoPulir = o.dp!;
     if (Number.isInteger(o.dm)) this.dichoMuro = o.dm!;
+    if (Number.isInteger(o.ds)) this.dichoSuelo = o.ds!;
   }
 }
 
@@ -565,15 +797,18 @@ interface SavedConstruir {
   mm?: [number, number][];
   mu?: number[];
   pu?: [number, number][];
+  lo?: [number, number, number][];
+  gr?: [number, number, string, number, number, number][];
   dp?: number;
   dm?: number;
+  ds?: number;
 }
 
 /** Lee el bloque (lanza si está dañado); null si es de un formato que no se conoce (empieza de cero). */
 export function parseConstruirBlob(buf: ArrayBuffer): SavedConstruir | null {
   const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as SavedConstruir;
   if (!o || typeof o !== "object") throw new Error("bloque construir dañado");
-  return o.v === FORMAT ? o : null;
+  return o.v === FORMAT || o.v === 1 ? o : null;
 }
 
 /** Instala el menú 🔨: después de obras, vista, huertos, agua y la elaboración (encadena el digHook al final). */
@@ -586,18 +821,25 @@ export function installConstruir(sim: Sim, st: SystemsState): Construir {
     delete sim.restoreBlobs![CONSTRUIR_BLOB];
   }
   st.markOk = (i, mk) => c.markOk(i, mk);
-  st.jobs.custom[Mark.Quitar] = { ticks: DEMOLER_TICKS, complete: (_id, t, a) => c.demolido(t, a), label: T.label.demoler };
-  st.jobs.custom[Mark.Pulir] = { ticks: PULIR_TICKS, complete: (_id, t, a) => c.pulido(t, a), label: T.label.pulir };
-  st.jobs.custom[Mark.Muro] = { ticks: MURO_TICKS, complete: (_id, t, a) => c.levantado(t, a), label: T.label.muro };
+  // Todas las órdenes del menú las toma también la cuadrilla N1 (n1: true).
+  st.jobs.custom[Mark.Quitar] = { ticks: DEMOLER_TICKS, complete: (_id, t, a) => c.demolido(t, a), label: T.label.demoler, n1: true };
+  st.jobs.custom[Mark.Pulir] = { ticks: PULIR_TICKS, complete: (_id, t, a) => c.pulido(t, a), label: T.label.pulir, n1: true };
+  st.jobs.custom[Mark.Muro] = { ticks: MURO_TICKS, complete: (_id, t, a) => c.levantado(t, a), label: T.label.muro, n1: true };
+  st.jobs.custom[Mark.Suelo] = { ticks: SUELO_TICKS, complete: (_id, t, a) => c.enlosado(t, a), label: T.label.suelo, n1: true };
+  st.jobs.custom[Mark.Grabar] = { ticks: GRABAR_TICKS, complete: (_id, t, a) => c.grabadoHecho(t, a), label: T.label.grabar, n1: true };
   const prev = st.digHook;
   st.digHook = (t, a, i, mat) => {
     prev?.(t, a, i, mat);
     c.excavado(t, i, mat);
   };
   const ob = obrasOf(sim);
-  if (ob) ob.pulidoHook = (i) => c.pulida(i);
+  if (ob) {
+    ob.pulidoHook = (i) => c.pulida(i);
+    ob.losaHook = (i) => c.losa(i);
+    ob.grabadoHook = (i) => c.grabadoTexto(i, true);
+  }
   sim.onCommand("construir", (_s, cmd: Command) => {
-    if (cmd.type !== "construir" || !["demoler", "pulir", "muro"].includes(cmd.act)) return;
+    if (cmd.type !== "construir" || !ACTS_CONSTRUIR.includes(cmd.act)) return;
     c.orden(cmd.act, cmd.x0, cmd.y0, cmd.x1, cmd.y1, cmd.z, cmd.mat, true);
   });
   sim.settleHooks.push(() => c.cuadrar());
