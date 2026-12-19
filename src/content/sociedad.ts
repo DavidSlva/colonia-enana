@@ -273,6 +273,8 @@ export const FE = {
     exigieron: "le exigieron volver",
     vozSuya: "quien habla reza con él",
     rito: "tiene dónde rezar",
+    /** Tramo 3: la ley del rito. */
+    ley: "la ley lo lleva al rito",
   },
 } as const;
 

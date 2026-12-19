@@ -37,7 +37,7 @@ import { Mark, Tile, TILE_INFO, type GameMap } from "../map";
 import type { Sim, Command } from "../sim";
 import type { SystemsState } from "./state";
 import type { Agua } from "./agua";
-import { BasinKind, FISH_FOOD, WATER_UNITS } from "./agua";
+import { BasinKind, FISH_FOOD, WATER_UNITS, DRINK_UNITS } from "./agua";
 import { cancelJob, releaseJob } from "./jobs";
 import { JOB_ACEQUIA, JOB_NASA, JOB_POZO, JOB_TAPAR } from "./worktypes";
 import { climateOf } from "./clima";
@@ -45,6 +45,7 @@ import { DAYS_PER_SEASON, TICKS_PER_DAY, dateOf } from "../calendar";
 import { FARM_WATER_RADIUS } from "./tuning";
 import { HechoTipo } from "../cronica/api";
 import { vistaOf } from "./vista";
+import type { AireTileInfo } from "./aire";
 
 /** "de" + nombre de cuenca, con la contracción ("del río", "de la charca"). */
 function deL(nombre: string): string {
@@ -92,6 +93,22 @@ export const CRECIDA_AVISO = 3;
 export const LIMO_NUM = 1;
 export const LIMO_DEN = 2;
 
+/**
+ * Fase 6b-3: cisterna (pide "Barro cocido"). Capacidad (unidades de agua: un enano bebe DRINK_UNITS por día), casillas
+ * de lluvia que junta, cuántas, ticks de obra. Trabajos con números altos (no chocar con otras fases).
+ */
+export const CISTERNA_CAP = 1200;
+export const CISTERNA_AREA = 6;
+export const CISTERNAS_MAX = 6;
+export const CISTERNA_TICKS = 500;
+export const JOB_CISTERNA = 61;
+/** Fase 6b-3: desagüe de una galería anegada: ticks de obra, casillas que se secan por hora. */
+export const DESAGUE_TICKS = 200;
+export const DESAGUE_POR_HORA = 3;
+export const JOB_DESAGUE = 62;
+/** Fase 6b-3: sin nadie que sepa "Acequia de piedra", una acequia pierde un tramo cada tantos días (se embarra). */
+export const EMBARRA_DIAS = 20;
+
 /** Opciones de las cartas. */
 export const WET_OPTIONS = ["No picar ahí", "⛏ Picar igual"];
 export const FLOOD_OPTIONS = ["🧱 Tapar la grieta", "Dejar que se llene"];
@@ -118,6 +135,10 @@ export const enum AguaObj {
   Vega = 6, // vega marcada antes de la crecida
   Limo = 7,
   Grieta = 8, // por donde entra el agua (estado 1 = la tapan)
+  // 9, 11 y 12 son del aire (systems/aire.ts, AireObj).
+  Cisterna = 10, // estado: 0 en obra, 1 vacía, 2 a medias, 3 llena
+  Caida = 13, // primera casilla de una acequia que baja de nivel; estado 1 con agua
+  Sumidero = 14, // desagüe de una galería anegada; estado 0 en obra, 1 tragando agua
 }
 
 interface Nasa {
@@ -141,6 +162,16 @@ interface Pozo {
 interface Acequia {
   tiles: number[];
   built: number[];
+  /** Fase 6b-3: días sin nadie que sepa limpiarla (se embarra cada EMBARRA_DIAS). */
+  barro?: number;
+}
+interface Cisterna {
+  pos: number;
+  built: number;
+  agua: number;
+  /** Cuántos bebieron de ella el último día (para la tarjeta) y cuántos van hoy. */
+  beben: number;
+  hoy: number;
 }
 interface Brecha {
   /** Casilla cavada por donde entra el agua. */
@@ -153,6 +184,9 @@ interface Brecha {
   /** 1 = sigue entrando agua; 0 = paró (llena, tapada o la fuente bajó). */
   active: number;
   tapar: number;
+  /** Fase 6b-3: desagüe (0 no, 1 en obra en `drainAt`, 2 tragando agua). */
+  drain?: number;
+  drainAt?: number;
   /** Horas acumuladas (goteo del acuífero). */
   acc: number;
   card: number;
@@ -179,9 +213,13 @@ interface SavedBlock {
   askCard: number;
   ok: number[];
   firsts: number;
+  /** Fase 6b-3 (opcional: el FORMAT 1 sin ellas carga igual). */
+  cisternas?: Cisterna[];
 }
 
 const FIRST_ACEQUIA = 1;
+const FIRST_CISTERNA = 4;
+const FIRST_DESAGUE = 8;
 const FIRST_CRECIDA = 2;
 
 /** Lo que la tarjeta de una casilla dice del agua (además de la cuenca de agua.ts). */
@@ -195,8 +233,14 @@ export interface AguaTileInfo {
   vega?: string;
   /** Filtración en curso por esta casilla. */
   grieta?: { text: string; tapar: boolean };
+  /** Fase 6b-3: agua de una filtración que se puede desaguar (o que se está desaguando). */
+  desague?: { can: boolean; text: string };
+  /** Fase 6b-3: cisterna de la casilla (o si se puede hacer una y por qué no). */
+  cisterna?: { state?: "obra" | "agua"; pct?: number; beben?: number; text: string; can?: boolean };
   /** ¿Se puede trazar una acequia desde aquí? (orilla, con el saber) */
   canalDesde?: boolean;
+  /** Fase 6b-3: lo que dice el aire de la casilla (humo del cuarto, chimenea; systems/aire.ts, lo pone el worker). */
+  aire?: AireTileInfo;
 }
 
 // ------------------------------------------------------------------ módulo
@@ -209,6 +253,7 @@ export class AguaObras {
   nasas: Nasa[] = [];
   pozos: Pozo[] = [];
   acequias: Acequia[] = [];
+  cisternas: Cisterna[] = [];
   brechas: Brecha[] = [];
   crecida: Crecida = { year: -1, day: -1, state: 0, tiles: [], prev: [] };
   limoUntil = new Map<number, number>();
@@ -424,6 +469,10 @@ export class AguaObras {
     if (this.brechas.length === 0) return;
     let any = false;
     for (const br of this.brechas) {
+      if (br.drain === 2) {
+        this.drenar(br);
+        continue;
+      }
       if (!br.active) continue;
       if (br.kind === BasinKind.Acuifero) {
         br.acc++;
@@ -434,8 +483,11 @@ export class AguaObras {
       any = true;
     }
     if (any) this.version++;
-    // Lo terminado y sin trabajo pendiente se olvida (lo anegado queda como agua).
-    this.brechas = this.brechas.filter((b) => b.active || b.tapar || this.sim.cards.some((c) => c.id === b.card));
+    // Lo terminado y sin trabajo pendiente se olvida, salvo que quede agua anegada (fase 6b-3: se puede desaguar).
+    const m = this.m;
+    this.brechas = this.brechas.filter(
+      (b) => b.drain !== 3 && (b.active || b.tapar || b.drain === 1 || b.drain === 2 || this.sim.cards.some((c) => c.id === b.card) || (b.drain !== 3 && (m.tiles[b.pos] === Tile.Water || b.flooded.some((t) => m.tiles[t] === Tile.Water)))),
+    );
   }
 
   /** Llena hasta n casillas de la galería de la filtración (de la grieta hacia afuera). */
@@ -573,6 +625,75 @@ export class AguaObras {
       sim.say("Taparon la grieta: el agua ya no avanza. Lo anegado queda con agua.");
       sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, a: sim.agents.nameId[a], s: "agua:tapada", x: `${sim.names[sim.agents.nameId[a]] ?? "Alguien"} cerró con piedra y barro la grieta por donde entraba el agua.` });
     } else this.taparJob(br);
+    this.version++;
+  }
+
+  // ---------------------------------------------------------------- fase 6b-3: desagüe
+
+  /** La filtración que dejó agua en la casilla i (activa o no), o undefined. */
+  brechaEn(i: number): Brecha | undefined {
+    return this.brechas.find((b) => b.pos === i || b.flooded.includes(i));
+  }
+
+  /** Dónde se cava el desagüe: el suelo seco pegado al agua de la filtración, desde la grieta (o −1). */
+  private desagueTarget(br: Brecha): number {
+    const m = this.m;
+    const order = [br.pos, ...br.flooded.filter((t) => t !== br.pos)];
+    for (const t of order) {
+      if (m.tiles[t] !== Tile.Water) continue;
+      for (const j of this.nb4(t)) if (m.tiles[j] === Tile.Open && m.marks[j] === Mark.None) return j;
+    }
+    return -1;
+  }
+
+  /** "🕳 Cavar un desagüe": un sumidero en el borde del agua; hecho, el agua se va unas casillas por hora. */
+  desaguar(br: Brecha): void {
+    const sim = this.sim;
+    if (br.drain) return;
+    const t = this.desagueTarget(br);
+    if (t < 0) return sim.say("No hay suelo seco junto al agua para cavar un desagüe.");
+    br.drain = 1;
+    br.drainAt = t;
+    if (this.st.jobs.jobAt[t] < 0) this.st.jobs.create(t, JOB_DESAGUE);
+    sim.say("Van a cavar un desagüe: un sumidero en el borde del agua que se la trague.");
+    this.version++;
+  }
+
+  completeDesague(t: number, a: number): void {
+    const sim = this.sim;
+    const br = this.brechas.find((b) => b.drain === 1 && b.drainAt === t);
+    if (!br) return;
+    br.drain = 2;
+    br.active = 0;
+    br.tapar = 0;
+    for (const k of br.flooded.concat(br.pos)) {
+      const id = this.st.jobs.jobAt[k];
+      if (id >= 0 && this.st.jobs.kind[id] === JOB_TAPAR) cancelJob(sim, this.st, id);
+    }
+    sim.say(`${(sim.names[sim.agents.nameId[a]] ?? "Alguien").split(" ")[0]} abrió el desagüe: el agua se va, unas casillas por hora.`);
+    this.version++;
+  }
+
+  /** Una hora de desagüe: el agua de la filtración se va (lo último que entró, primero). */
+  private drenar(br: Brecha): void {
+    const m = this.m;
+    let n = 0;
+    while (n < DESAGUE_POR_HORA && br.flooded.length) {
+      const t = br.flooded.pop()!;
+      if (m.tiles[t] !== Tile.Water) continue;
+      m.setTile(t, Tile.Open);
+      n++;
+    }
+    if (n === 0 || br.flooded.length === 0) {
+      if (m.tiles[br.pos] === Tile.Water) m.setTile(br.pos, Tile.Open);
+      br.drain = 3;
+      const sim = this.sim;
+      sim.say(`El desagüe se tragó el agua: la galería del nivel −${m.zOf(br.pos)} volvió a secarse.`);
+      if (!(this.firsts & FIRST_DESAGUE)) {
+        this.firsts |= FIRST_DESAGUE;
+        sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, s: "agua:desague", x: `Abrieron un desagüe y la galería del nivel −${m.zOf(br.pos)} volvió a secarse.` });
+      }
+    }
     this.version++;
   }
 
@@ -767,11 +888,12 @@ export class AguaObras {
     for (let y = y0 + sy; y !== y1 + sy; y += sy) path.push(m.idx(x1, y, z));
     if (x0 === x1 && y0 === y1) path = [m.idx(x0, y0, z)];
     // Desde el agua: si empieza lejos y termina en el agua, se da vuelta; el agua del principio no cuenta.
-    const touches = (i: number) => m.tiles[i] === Tile.Water || this.orilla(i) >= 0;
+    // Fase 6b-3: también desde debajo del final de otra acequia (grieta) o junto a una escalera que baja desde otra.
+    const touches = (i: number) => m.tiles[i] === Tile.Water || this.orilla(i) >= 0 || this.origenAlto(i) >= 0;
     if (!touches(path[0]) && touches(path[path.length - 1])) path.reverse();
     while (path.length && m.tiles[path[0]] === Tile.Water) path.shift();
-    if (path.length === 0 || this.orilla(path[0]) < 0)
-      return sim.say("La acequia empieza en la orilla: arrastra desde una charca, un río o una bolsa con agua de este nivel (el agua no sube).");
+    if (path.length === 0 || (this.orilla(path[0]) < 0 && this.origenAlto(path[0]) < 0))
+      return sim.say("La acequia empieza en la orilla, o debajo del final de otra acequia (o junto a la escalera por donde baja): el agua no sube.");
     const used = new Set(this.acequias.flatMap((c) => c.tiles));
     const ok: number[] = [];
     let why = "";
@@ -795,8 +917,9 @@ export class AguaObras {
     this.acequias.push(c);
     for (const i of ok) if (this.st.jobs.jobAt[i] < 0) this.st.jobs.create(i, JOB_ACEQUIA);
     this.version++;
-    const b = this.aq.basinAt(this.orilla(ok[0]));
-    sim.say(`Acequia trazada desde ${b >= 0 ? this.aq.nombre(b) : "el agua"}: ${ok.length} ${ok.length === 1 ? "casilla" : "casillas"} por cavar${why ? ` (se cortó: ${why})` : ""}.`);
+    const o0 = this.orilla(ok[0]);
+    const b = o0 >= 0 ? this.aq.basinAt(o0) : -1;
+    sim.say(`Acequia trazada desde ${b >= 0 ? this.aq.nombre(b) : o0 < 0 ? "la acequia de arriba" : "el agua"}: ${ok.length} ${ok.length === 1 ? "casilla" : "casillas"} por cavar${why ? ` (se cortó: ${why})` : ""}.`);
   }
 
   /** Menú 🔨, Demoler: la acequia que pasa por la casilla i (casillas y cuántas ya cavadas), o null. */
@@ -819,6 +942,25 @@ export class AguaObras {
     this.acequias.splice(k, 1);
     this.version++;
     this.sim.say("Se quitó la acequia.");
+  }
+
+  /**
+   * Fase 6b-3: la casilla de acequia del nivel de arriba que alimenta una acequia que empieza en i, o −1: el final de
+   * otra acequia justo encima (baja por una grieta cavada en el suelo) o una acequia junto a una escalera que baja
+   * hasta una vecina de i. El agua solo baja.
+   */
+  origenAlto(i: number): number {
+    const m = this.m;
+    const plane = m.w * m.h;
+    if (i < plane || this.acequias.length === 0) return -1;
+    const up = i - plane;
+    for (const c of this.acequias) if (c.tiles[c.tiles.length - 1] === up) return up;
+    for (const s of this.nb4(i)) {
+      if (m.tiles[s] !== Tile.Stair || m.tiles[s - plane] !== Tile.Stair) continue;
+      const su = s - plane;
+      for (const u of [su, ...this.nb4(su)]) if (this.acequias.some((c) => c.tiles.includes(u))) return u;
+    }
+    return -1;
   }
 
   /** Agua viva vecina (4 vecinos del nivel) de la casilla i, o −1. */
@@ -855,16 +997,124 @@ export class AguaObras {
     this.wetKey = key;
     this.wet.clear();
     const m = this.m;
-    for (const c of this.acequias) {
-      const o = this.orilla(c.tiles[0]);
-      const b = o >= 0 ? aq.basinAt(o) : -1;
-      if (b < 0) continue;
-      for (let k = 0; k < c.tiles.length; k++) {
-        const t = c.tiles[k];
-        if (!c.built[k] || m.tiles[t] !== Tile.Open) break;
-        if (!this.wet.has(t)) this.wet.set(t, b);
+    // Fase 6b-3: una acequia que baja de otra se llena cuando la de arriba lleva agua (vueltas hasta que nada cambie).
+    const hecha = new Uint8Array(this.acequias.length);
+    for (let avanza = true; avanza; ) {
+      avanza = false;
+      for (let q = 0; q < this.acequias.length; q++) {
+        if (hecha[q]) continue;
+        const c = this.acequias[q];
+        const o = this.orilla(c.tiles[0]);
+        let b = o >= 0 ? aq.basinAt(o) : -1;
+        if (o < 0) {
+          const u = this.origenAlto(c.tiles[0]);
+          if (u >= 0 && !this.wet.has(u)) continue; // espera a la de arriba (o queda seca)
+          b = u >= 0 ? this.wet.get(u)! : -1;
+        }
+        hecha[q] = 1;
+        avanza = true;
+        if (b < 0) continue;
+        for (let k = 0; k < c.tiles.length; k++) {
+          const t = c.tiles[k];
+          if (!c.built[k] || m.tiles[t] !== Tile.Open) break;
+          if (!this.wet.has(t)) this.wet.set(t, b);
+        }
       }
     }
+  }
+
+  // ---------------------------------------------------------------- fase 6b-3: cisterna
+
+  /** "" si se puede hacer una cisterna en la casilla i; si no, por qué. */
+  cisternaWhyNot(i: number): string {
+    const m = this.m;
+    if (i < 0 || i >= m.size) return "Va sobre suelo libre de la superficie.";
+    if (m.zOf(i) !== 0) return "Junta la lluvia: va en la superficie, a cielo abierto.";
+    if (m.tiles[i] !== Tile.Open || m.marks[i] !== Mark.None) return "Va sobre suelo libre de la superficie.";
+    if (this.cisternas.some((c) => c.pos === i) || this.pozos.some((p) => p.pos === i) || this.acequias.some((c) => c.tiles.includes(i))) return "Ya hay otra obra del agua aquí.";
+    if (this.sim.saber && !this.sim.saber.has("barro")) return "Nadie sabe cocer el barro de una cisterna: hace falta «Barro cocido».";
+    if (this.cisternas.length >= CISTERNAS_MAX) return `Ya hay ${CISTERNAS_MAX} cisternas.`;
+    return "";
+  }
+
+  setCisterna(i: number, on: boolean): void {
+    const sim = this.sim;
+    const k = this.cisternas.findIndex((c) => c.pos === i);
+    if (!on) return this.quitarCisterna(i);
+    if (k >= 0) return;
+    const why = this.cisternaWhyNot(i);
+    if (why) return sim.say(`No se puede hacer una cisterna ahí: ${why.charAt(0).toLowerCase()}${why.slice(1)}`);
+    this.cisternas.push({ pos: i, built: 0, agua: 0, beben: 0, hoy: 0 });
+    if (this.st.jobs.jobAt[i] < 0) this.st.jobs.create(i, JOB_CISTERNA);
+    this.version++;
+    sim.say("Van a cavar una cisterna de barro cocido: juntará la lluvia para beber.");
+  }
+
+  /** Menú 🔨, Demoler: la cisterna de la casilla i, o null. */
+  cisternaEn(i: number): { hecha: boolean } | null {
+    const c = this.cisternas.find((k) => k.pos === i);
+    return c ? { hecha: c.built === 1 } : null;
+  }
+
+  quitarCisterna(i: number): void {
+    const k = this.cisternas.findIndex((c) => c.pos === i);
+    if (k < 0) return;
+    const id = this.st.jobs.jobAt[i];
+    if (id >= 0 && this.st.jobs.kind[id] === JOB_CISTERNA) cancelJob(this.sim, this.st, id);
+    this.cisternas.splice(k, 1);
+    this.version++;
+    this.sim.say("Se quitó la cisterna.");
+  }
+
+  completeCisterna(t: number, a: number): void {
+    const sim = this.sim;
+    const c = this.cisternas.find((k) => k.pos === t);
+    if (!c || c.built) return;
+    c.built = 1;
+    const quien = (sim.names[sim.agents.nameId[a]] ?? "Alguien").split(" ")[0];
+    sim.say(`${quien} terminó la cisterna: con la lluvia se llena, y se bebe de ella.`);
+    if (!(this.firsts & FIRST_CISTERNA)) {
+      this.firsts |= FIRST_CISTERNA;
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, a: sim.agents.nameId[a], s: "agua:cisterna", x: `${quien} terminó la primera cisterna, de barro cocido, para guardar la lluvia.` });
+    }
+    sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
+    this.version++;
+  }
+
+  /** Cisternas con agua para beber ([casilla, índice]). */
+  cisternaPoints(out: (i: number, k: number) => void): void {
+    for (let k = 0; k < this.cisternas.length; k++) {
+      const c = this.cisternas[k];
+      if (c.built && c.agua >= DRINK_UNITS) out(c.pos, k);
+    }
+  }
+
+  /** Un enano bebe de la cisterna k (agua.ts, la pasada del día). false si ya no tiene. */
+  beberCisterna(k: number): boolean {
+    const c = this.cisternas[k];
+    if (!c || !c.built || c.agua < DRINK_UNITS) return false;
+    c.agua -= DRINK_UNITS;
+    c.hoy++;
+    if (c.agua < DRINK_UNITS) this.version++;
+    return true;
+  }
+
+  /** El día de las cisternas: lo que bebieron queda para la tarjeta y la lluvia las llena. */
+  private cisternaDay(): void {
+    if (this.cisternas.length === 0) return;
+    const rain = this.aq.lluviaDia();
+    for (const c of this.cisternas) {
+      const antes = c.agua;
+      c.beben = c.hoy;
+      c.hoy = 0;
+      if (c.built) c.agua = Math.min(CISTERNA_CAP, c.agua + rain * CISTERNA_AREA);
+      if (this.tercio(antes) !== this.tercio(c.agua)) this.version++;
+    }
+  }
+
+  /** La parte de una cisterna para el dibujo: 1 vacía, 2 a medias, 3 llena. */
+  private tercio(agua: number): number {
+    return agua < DRINK_UNITS ? 1 : agua * 3 >= CISTERNA_CAP * 2 ? 3 : 2;
   }
 
   // ---------------------------------------------------------------- lo que leen el beber y los huertos
@@ -1061,10 +1311,41 @@ export class AguaObras {
     this.nasas = this.nasas.filter((n) => m.tiles[n.pos] === Tile.Water);
     this.pozos = this.pozos.filter((p) => m.tiles[p.pos] === Tile.Open);
     if (before !== this.nasas.length + this.pozos.length) this.version++;
-    for (const c of this.acequias)
-      for (let k = 0; k < c.tiles.length; k++)
-        if (!c.built[k] && m.tiles[c.tiles[k]] === Tile.Open && this.st.jobs.jobAt[c.tiles[k]] < 0) this.st.jobs.create(c.tiles[k], JOB_ACEQUIA);
+    // Fase 6b-3: sin nadie que sepa "Acequia de piedra", las acequias se embarran (un tramo cada EMBARRA_DIAS, desde el
+    // final) y nadie las limpia; con alguien que sepa, se vuelven a cavar.
+    const sabe = !sim.saber || sim.saber.has("acequia");
+    for (const c of this.acequias) {
+      if (sabe) {
+        c.barro = 0;
+        for (let k = 0; k < c.tiles.length; k++)
+          if (!c.built[k] && m.tiles[c.tiles[k]] === Tile.Open && this.st.jobs.jobAt[c.tiles[k]] < 0) this.st.jobs.create(c.tiles[k], JOB_ACEQUIA);
+        continue;
+      }
+      c.barro = (c.barro ?? 0) + 1;
+      if (c.barro < EMBARRA_DIAS) continue;
+      c.barro = 0;
+      const k = c.built.lastIndexOf(1);
+      if (k >= 0) {
+        c.built[k] = 0;
+        this.version++;
+      }
+    }
     for (const p of this.pozos) if (p.done < p.depth && this.st.jobs.jobAt[p.pos] < 0) this.st.jobs.create(p.pos, JOB_POZO);
+    // Fase 6b-3: cisternas en obra o que la obra perdió; desagües en obra.
+    const nc = this.cisternas.length;
+    this.cisternas = this.cisternas.filter((c) => m.tiles[c.pos] === Tile.Open);
+    if (nc !== this.cisternas.length) this.version++;
+    for (const c of this.cisternas) if (!c.built && this.st.jobs.jobAt[c.pos] < 0) this.st.jobs.create(c.pos, JOB_CISTERNA);
+    for (const br of this.brechas) {
+      if (br.drain !== 1) continue;
+      const at = br.drainAt ?? -1;
+      if (at >= 0 && m.tiles[at] === Tile.Open && this.st.jobs.jobAt[at] >= 0) continue;
+      const t = at >= 0 && m.tiles[at] === Tile.Open ? at : this.desagueTarget(br);
+      if (t < 0) continue;
+      br.drainAt = t;
+      if (this.st.jobs.jobAt[t] < 0) this.st.jobs.create(t, JOB_DESAGUE);
+    }
+    this.cisternaDay();
     this.crecidaDay(today, year);
     this.limoExpire(today);
   }
@@ -1081,6 +1362,7 @@ export class AguaObras {
     };
     for (const p of aq.posts) add(AguaObj.Puesto, p, 0);
     for (const n of this.nasas) add(AguaObj.Nasa, n.pos, !n.built ? 0 : n.fish > 0 ? 2 : 1);
+    const sabe = !this.sim.saber || this.sim.saber.has("acequia");
     for (const p of this.pozos) add(AguaObj.Pozo, p.pos, p.done < p.depth ? 0 : this.pozoBasin(p) >= 0 ? 1 : 2);
     this.refreshWet();
     for (const c of this.acequias)
@@ -1088,14 +1370,20 @@ export class AguaObras {
         const t = c.tiles[k];
         const from = k > 0 ? c.tiles[k - 1] : this.orilla(t);
         const dir = from < 0 ? 0 : from === t - 1 ? 1 : from === t + 1 ? 2 : from === t - m.w ? 3 : from === t + m.w ? 4 : 0;
-        add(AguaObj.Acequia, t, (!c.built[k] ? 0 : this.wet.has(t) ? 1 : 2) + dir * 8);
+        add(AguaObj.Acequia, t, (!c.built[k] ? (sabe ? 0 : 3) : this.wet.has(t) ? 1 : 2) + dir * 8);
       }
     for (const [i] of this.ask) add(AguaObj.Gota, i, 0);
     // Marcadas con "Picar igual": la gota sigue, más chica, sobre la marca (el agua entrará al picarlas).
     for (const i of this.ok) if (m.marks[i] !== Mark.None) add(AguaObj.Gota, i, 1);
     if (this.crecida.state === 1) for (const i of this.crecida.tiles) add(AguaObj.Vega, i, 0);
     if (z === 0 && this.limoUntil.size) for (const i of this.limoUntil.keys()) if (this.limo(i) && m.tiles[i] !== Tile.Water) add(AguaObj.Limo, i, 0);
-    for (const b of this.brechas) add(AguaObj.Grieta, b.pos, b.tapar ? 1 : 0);
+    for (const b of this.brechas) {
+      if (b.active || b.tapar) add(AguaObj.Grieta, b.pos, b.tapar ? 1 : 0);
+      if ((b.drain === 1 || b.drain === 2) && b.drainAt !== undefined) add(AguaObj.Sumidero, b.drainAt, b.drain === 2 ? 1 : 0);
+    }
+    // Fase 6b-3: cisternas y la caída de las acequias que bajan de nivel.
+    for (const c of this.cisternas) add(AguaObj.Cisterna, c.pos, c.built ? this.tercio(c.agua) : 0);
+    for (const c of this.acequias) if (this.orilla(c.tiles[0]) < 0 && this.origenAlto(c.tiles[0]) >= 0) add(AguaObj.Caida, c.tiles[0], this.wet.has(c.tiles[0]) ? 1 : 0);
     return Int16Array.from(out);
   }
 
@@ -1134,6 +1422,12 @@ export class AguaObras {
       const br = this.brechas.find((k) => k.pos === i || k.flooded.includes(i));
       if (br && br.active)
         out.grieta = { text: br.tapar ? "El agua sigue entrando. Están tapando la grieta con piedra y barro." : "El agua sigue entrando por la grieta.", tapar: !br.tapar };
+      // Fase 6b-3: ninguna galería anegada queda sin salida.
+      if (br && br.drain !== 3)
+        out.desague =
+          br.drain === 2 ? { can: false, text: "El desagüe se traga el agua: unas casillas por hora." }
+          : br.drain === 1 ? { can: false, text: "Van a cavar un desagüe en el borde del agua." }
+          : { can: true, text: "Agua de una filtración: un desagüe (un sumidero en el borde) la saca y deja el suelo seco." };
     }
     if (t === Tile.Open) {
       const p = this.pozos.find((k) => k.pos === i);
@@ -1151,13 +1445,23 @@ export class AguaObras {
         this.refreshWet();
         const k = c.tiles.indexOf(i);
         const b = this.wet.get(i);
+        const sabe = !this.sim.saber || this.sim.saber.has("acequia");
+        const baja = this.orilla(c.tiles[0]) < 0 && this.origenAlto(c.tiles[0]) >= 0;
         out.acequia = c.built[k]
           ? b !== undefined
-            ? { state: "agua", text: `Acequia: lleva agua ${deL(aq.nombre(b))} (riega los huertos a ${FARM_WATER_RADIUS} casillas y se bebe de ella).` }
-            : { state: "seca", text: "Acequia sin agua: su orilla está seca, o falta cavar un tramo antes." }
-          : { state: "obra", text: "Acequia por cavar." };
+            ? { state: "agua", text: `Acequia: lleva agua ${deL(aq.nombre(b))}${baja ? ", que baja de la acequia de arriba" : ""} (riega los huertos a ${FARM_WATER_RADIUS} casillas y se bebe de ella).` }
+            : { state: "seca", text: baja ? "Acequia sin agua: la de arriba no trae, o falta cavar un tramo." : "Acequia sin agua: su orilla está seca, o falta cavar un tramo antes." }
+          : sabe ? { state: "obra", text: "Acequia por cavar." }
+          : { state: "seca", text: "Embarrada: nadie sabe limpiarla (falta «Acequia de piedra»). El agua no pasa de aquí." };
       }
-      if (this.orilla(i) >= 0 && (!this.sim.saber || this.sim.saber.has("acequia"))) out.canalDesde = true;
+      if ((this.orilla(i) >= 0 || this.origenAlto(i) >= 0) && (!this.sim.saber || this.sim.saber.has("acequia"))) out.canalDesde = true;
+      const ci = this.cisternas.find((k) => k.pos === i);
+      if (ci) {
+        const pct = Math.floor((ci.agua * 100) / CISTERNA_CAP);
+        out.cisterna = ci.built
+          ? { state: "agua", pct, beben: ci.beben, text: `Cisterna: ${pct} % · junta la lluvia${ci.beben ? ` · beben ${ci.beben}` : ""}${ci.agua < DRINK_UNITS ? " · vacía: espera la lluvia" : ""}.` }
+          : { state: "obra", text: "Cisterna en obra: un pozo de barro cocido que juntará la lluvia." };
+      }
     }
     if (m.zOf(i) === 0 && (t === Tile.Open || t === Tile.Farm)) {
       if (this.limo(i)) out.vega = `Limo de la crecida: ${t === Tile.Farm ? "este bancal rinde" : "un bancal aquí rendiría"} la mitad más al cosecharlo, hasta el fin del año que viene.`;
@@ -1173,7 +1477,7 @@ export class AguaObras {
       v: FORMAT,
       nasas: this.nasas.map((n) => (n.dur ? { pos: n.pos, built: n.built, fish: n.fish, dur: n.dur, mimbre: n.mimbre ? 1 : 0 } : { pos: n.pos, built: n.built, fish: n.fish })),
       pozos: this.pozos.map((p) => ({ ...p })),
-      acequias: this.acequias.map((c) => ({ tiles: c.tiles.slice(), built: c.built.slice() })),
+      acequias: this.acequias.map((c) => ({ tiles: c.tiles.slice(), built: c.built.slice(), ...(c.barro ? { barro: c.barro } : {}) })),
       brechas: this.brechas.map((b) => ({ ...b, flooded: b.flooded.slice() })),
       crecida: { ...this.crecida, tiles: this.crecida.tiles.slice(), prev: this.crecida.prev.slice() },
       limo: [...this.limoUntil],
@@ -1181,6 +1485,7 @@ export class AguaObras {
       askCard: this.askCard,
       ok: [...this.ok].sort((a, b) => a - b),
       firsts: this.firsts,
+      cisternas: this.cisternas.map((c) => ({ ...c })),
     };
     const u8 = new TextEncoder().encode(JSON.stringify(o));
     return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
@@ -1192,10 +1497,22 @@ export class AguaObras {
     const okI = (i: unknown): i is number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < size;
     this.nasas = o.nasas.filter((n) => okI(n.pos)).map((n) => ({ pos: n.pos, built: n.built ? 1 : 0, fish: Math.max(0, n.fish | 0), ...(n.dur ? { dur: Math.max(1, n.dur | 0), mimbre: n.mimbre ? 1 : 0 } : {}) }));
     this.pozos = o.pozos.filter((p) => okI(p.pos) && okI(p.water)).map((p) => ({ pos: p.pos, water: p.water, depth: p.depth | 0, done: p.done | 0 }));
-    this.acequias = o.acequias.map((c) => ({ tiles: c.tiles.filter(okI), built: c.tiles.filter(okI).map((_, k) => (c.built[k] ? 1 : 0)) })).filter((c) => c.tiles.length > 0);
+    this.acequias = o.acequias
+      .map((c) => ({ tiles: c.tiles.filter(okI), built: c.tiles.filter(okI).map((_, k) => (c.built[k] ? 1 : 0)), ...(c.barro ? { barro: c.barro | 0 } : {}) }))
+      .filter((c) => c.tiles.length > 0);
     this.brechas = o.brechas
       .filter((b) => okI(b.pos) && okI(b.src))
-      .map((b) => ({ pos: b.pos, src: b.src, kind: b.kind | 0, flooded: (b.flooded ?? []).filter(okI), active: b.active ? 1 : 0, tapar: b.tapar ? 1 : 0, acc: b.acc | 0, card: typeof b.card === "number" ? b.card : -1 }));
+      .map((b) => ({
+        pos: b.pos,
+        src: b.src,
+        kind: b.kind | 0,
+        flooded: (b.flooded ?? []).filter(okI),
+        active: b.active ? 1 : 0,
+        tapar: b.tapar ? 1 : 0,
+        acc: b.acc | 0,
+        card: typeof b.card === "number" ? b.card : -1,
+        ...(b.drain ? { drain: b.drain | 0, ...(okI(b.drainAt) ? { drainAt: b.drainAt } : {}) } : {}),
+      }));
     const c = o.crecida;
     this.crecida = { year: c.year | 0, day: c.day | 0, state: c.state | 0, tiles: (c.tiles ?? []).filter(okI), prev: (c.prev ?? []).map((v) => v | 0) };
     this.limoUntil = new Map(o.limo.filter((p) => okI(p[0])).map(([i, u]) => [i, u | 0]));
@@ -1203,6 +1520,7 @@ export class AguaObras {
     this.askCard = o.askCard;
     this.ok = new Set(o.ok.filter(okI));
     this.firsts = o.firsts | 0;
+    this.cisternas = (o.cisternas ?? []).filter((c) => okI(c.pos)).map((c) => ({ pos: c.pos, built: c.built ? 1 : 0, agua: Math.max(0, Math.min(CISTERNA_CAP, c.agua | 0)), beben: Math.max(0, c.beben | 0), hoy: Math.max(0, c.hoy | 0) }));
   }
 }
 
@@ -1216,7 +1534,7 @@ export function parseAguaObrasBlob(buf: ArrayBuffer): SavedBlock {
     v: FORMAT,
     nasas: arr<Nasa>(o.nasas).filter((n) => n && typeof n === "object"),
     pozos: arr<Pozo>(o.pozos).filter((p) => p && typeof p === "object"),
-    acequias: arr<Acequia>(o.acequias).filter((c) => c && Array.isArray(c.tiles)).map((c) => ({ tiles: c.tiles, built: arr<number>(c.built) })),
+    acequias: arr<Acequia>(o.acequias).filter((c) => c && Array.isArray(c.tiles)).map((c) => ({ tiles: c.tiles, built: arr<number>(c.built), ...(typeof c.barro === "number" && c.barro > 0 ? { barro: c.barro } : {}) })),
     brechas: arr<Brecha>(o.brechas).filter((b) => b && typeof b === "object"),
     crecida: { year: typeof cr.year === "number" ? cr.year : -1, day: typeof cr.day === "number" ? cr.day : -1, state: typeof cr.state === "number" ? cr.state : 0, tiles: arr<number>(cr.tiles), prev: arr<number>(cr.prev) },
     limo: arr<[number, number]>(o.limo).filter((p) => Array.isArray(p) && p.length === 2),
@@ -1224,6 +1542,7 @@ export function parseAguaObrasBlob(buf: ArrayBuffer): SavedBlock {
     askCard: typeof o.askCard === "number" ? o.askCard : -1,
     ok: arr<number>(o.ok),
     firsts: typeof o.firsts === "number" ? o.firsts : 0,
+    cisternas: arr<Cisterna>(o.cisternas).filter((c) => c && typeof c === "object"),
   };
 }
 

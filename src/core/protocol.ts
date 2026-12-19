@@ -28,7 +28,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" }
     >
   | SaberCommand;
 

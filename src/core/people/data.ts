@@ -455,6 +455,9 @@ export const THOUGHTS = [
   { id: "abrigo_raido", label: "Lleva el abrigo raído", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "encargo_recibido", label: "Le hicieron una pieza por encargo", mood: 5, duration: D * 2, stack: 1, stackPct: 0, memory: null },
   { id: "pieza_perdida", label: "Se rompió una pieza con nombre que era suya", mood: -6, duration: D * 3, stack: 2, stackPct: 50, memory: null },
+  // Fase 6b-3: el humo de un cuarto cerrado (systems/aire.ts; agregados al final: el orden se guarda)
+  { id: "humo", label: "Respira humo: el cuarto no tiene tiro", mood: -3, duration: D / 2, stack: 1, stackPct: 0, memory: null },
+  { id: "tos_humo", label: "Tose por el humo del cuarto", mood: -6, duration: D / 2, stack: 1, stackPct: 0, memory: "Las noches de humo", shift: [[F.ansiedad, 1]] },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

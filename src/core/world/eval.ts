@@ -4,13 +4,15 @@
  * pocas líneas, cada una con su causa en el mundo.
  */
 import { Rng } from "../rng";
-import { Biome, Geology, waterLevel, type SiteParams } from "./site";
+import { Biome, Geology, waterLevel, windLevel, type SiteParams } from "./site";
 import { climateFor, pctOfPermille } from "../systems/clima";
 import { faunaPlan, SPECIES } from "../systems/fauna";
 import { Water, type World, type ClanDef } from "./gen";
 import { hash3 } from "./noise";
 import {
   ASPECTOS,
+  VIENTO_NOMBRE,
+  VIENTO_TEXTO,
   ASPECTO_TEXTO,
   ASPECTO_ICONO,
   ASPECTO_LABEL,
@@ -132,6 +134,8 @@ export interface SiteEval {
   notes: AspectNote[];
   /** Nombre de la geología y qué significa al excavar. */
   rock: string;
+  /** Fase 6b-3: el viento del lugar (`windLevel`, 0..3), el mismo número que usa el tiro de las chimeneas. */
+  viento?: { level: number; nombre: string; text: string };
 }
 
 /**
@@ -242,6 +246,7 @@ export function evaluateSite(world: World, x: number, y: number): SiteEval {
     risks: top(risk),
     notes,
     rock: `${GEOLOGIA_LABEL[site.geology]}: ${GEOLOGIA_TEXTO[site.geology]}`,
+    viento: { level: windLevel(site), nombre: VIENTO_NOMBRE[windLevel(site)], text: VIENTO_TEXTO[windLevel(site)] },
   };
 }
 

@@ -207,7 +207,7 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Canales trazados desde la orilla llevan agua a los huertos; y los secos pierden la mitad de lo que perdían.",
     why: ["{n} siguió el hilo de agua que goteaba hasta el huerto más verde."],
     seVe: {
-      vista: "La acequia trazada con el dedo desde la orilla (🔨 Construir → Acequia): un canal de piedra que se cava casilla por casilla y se llena de agua hasta la primera que falta; riega los huertos a 3 casillas de su cauce y se bebe de ella.",
+      vista: "La acequia trazada con el dedo desde la orilla (🔨 Construir → Acequia): un canal de piedra que se cava casilla por casilla y se llena de agua hasta la primera que falta; riega los huertos a 3 casillas de su cauce y se bebe de ella. Baja de nivel por una grieta bajo su final o junto a una escalera (se ve la caída del agua) y, si se olvida el saber, se embarra desde el final, de a pedazos (pardo y opaco), hasta que alguien vuelva a saberla y la cave de nuevo.",
       donde: ["mapa", "interfaz"],
       pendiente: "Que se embarre si nadie la limpia (VIS6-05). Lo que suma a los bancales secos ya lo dice su «¿Por qué?» (DREV-05).",
     },
@@ -261,7 +261,7 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} vio el barro endurecerse junto al fuego.", "{n} encontró una huella de bota cocida en la tierra de la hoguera."],
     seVe: {
-      vista: "La fosa de cocción junto al fuego humea mientras alguien alisa el barro (bola de barro en la mano) y saca tandas de tres; las vasijas crecen hasta lo que pide la despensa (cada una guarda 25 raciones) con el brillo de su mejor grado, y las rotas quedan como tiestos en su montón (con ellos, chamota para la próxima tanda). Las tarjetas dicen cuántas hay contra lo que se pide, por qué salieron así y lo que les falta (arcilla buena, horno).",
+      vista: "La fosa de cocción junto al fuego humea mientras alguien alisa el barro (bola de barro en la mano) y saca tandas de tres; las vasijas crecen hasta lo que pide la despensa (cada una guarda 25 raciones) con el brillo de su mejor grado, y las rotas quedan como tiestos en su montón (con ellos, chamota para la próxima tanda). Las tarjetas dicen cuántas hay contra lo que se pide, por qué salieron así y lo que les falta (arcilla buena, horno). Con el barro cocido se hace la cisterna (🔨 Campo), un pozo cuadrado rojizo en la superficie donde se ve subir el agua de la lluvia y bajar al beber.",
       donde: ["mano", "mapa", "interfaz"],
       manos: ["barro"],
     },

@@ -1,52 +1,25 @@
 /**
  * Fase 6b, agua viva (segunda parte) en la pantalla: lo que se ve en el mapa (puestos de pesca, nasas, pozos, acequias,
  * la gota de "Detrás hay agua", la vega avisada, el limo y la grieta de una filtración) y lo que dice la tarjeta de la
- * casilla, con sus botones. Sin estado: dibuja y arma HTML con lo que manda el worker (Snapshot.aguaObj, TileMsg.agua;
+ * casilla, con sus botones (desde la 6b-3, en agua-aparte.ts, que se carga aparte). Sin estado: dibuja y arma HTML con lo que manda el worker (Snapshot.aguaObj, TileMsg.agua;
  * el núcleo en src/core/systems/agua-obras.ts).
  *
- * Los botones llevan data-act="agua" y data-do = nasa | pozo | picar | tapar | canal (la acequia se quita con el 🗑 Demoler de la tarjeta), con data-on
+ * Los botones llevan data-act="agua" y data-do = nasa | pozo | picar | tapar | canal | desague (la acequia se quita con el 🗑 Demoler de la tarjeta), con data-on
  * ("1" poner, "0" quitar). main.ts los conecta.
  */
 import type { AguaTileInfo } from "../core/systems/agua-obras";
-import { esc } from "./colony-ui";
 
 /** Tipos de objeto (iguales a AguaObj de agua-obras.ts; const enum no cruza al cliente sin importar el núcleo). */
 const PUESTO = 1, NASA = 2, POZO = 3, ACEQUIA = 4, GOTA = 5, VEGA = 6, LIMO = 7, GRIETA = 8;
+/** Fase 6b-3: chimenea (9) a sumidero (14) se dibujan y explican en agua-aparte.ts, que se carga aparte (el bundle de la pantalla tiene tope). */
+const CHIMENEA = 9, SUMIDERO = 14;
+let aireMod: typeof import("./agua-aparte") | null = null;
+void import("./agua-aparte").then((mod) => (aireMod = mod));
+export const aireHint = (t: "chimney" | "cistern"): string => aireMod?.AIRE_HINT[t] ?? "";
 
-/** Las líneas y botones del agua en la tarjeta de una casilla. */
+/** Las líneas y botones del agua en la tarjeta de una casilla (fase 6b-3: en agua-aparte.ts, que se carga al empezar). */
 export function aguaTileHtml(a: AguaTileInfo): string {
-  let h = "";
-  const btn = (act: string, label: string, on = true) => `<button data-act="agua" data-do="${act}" data-on="${on ? 1 : 0}">${label}</button>`;
-  if (a.aviso) {
-    const warn = a.aviso.riesgo !== "orilla";
-    h += `<p class="card-text${warn ? " warn" : ""}">💧 ${esc(a.aviso.text)}</p>`;
-    if (warn && a.aviso.confirmada) h += `<p class="hint">Ya se confirmó picarla: al cavarla, el agua entrará.</p>`;
-    else if (warn && a.aviso.confirmable) h += `<p class="hint">Picar desde ⛏ no la marca: espera tu confirmación.</p><div class="card-opts">${btn("picar", "⛏ Picar igual")}</div>`;
-  }
-  if (a.grieta) {
-    h += `<p class="card-text warn">🌊 ${esc(a.grieta.text)}</p>`;
-    if (a.grieta.tapar) h += `<div class="card-opts">${btn("tapar", "🧱 Tapar la grieta")}</div>`;
-  }
-  if (a.nasa) {
-    const n = a.nasa;
-    if (n.state === "puesta") h += `<p class="hint">🪤 Nasa tendida: pesca sola, un pez por día mientras haya peces de sobra${n.fish ? ` · tiene ${n.fish} ${n.fish === 1 ? "pez" : "peces"}` : ""}.</p>${n.tramo ? `<p class="hint">${esc(n.tramo)}</p>` : ""}<div class="card-opts">${btn("nasa", "Levantar la nasa", false)}</div>`;
-    else if (n.state === "obra") h += `<p class="hint">🪤 Van a tender una nasa aquí.</p><div class="card-opts">${btn("nasa", "No tenderla", false)}</div>`;
-    else if (n.can) h += `<p class="hint">🪤 Una nasa pesca sola, sin nadie en la orilla, y deja la mitad de los peces; alguien va a vaciarla.</p><div class="card-opts">${btn("nasa", "🪤 Tender una nasa")}</div>`;
-    else if (n.why) h += `<p class="hint">🪤 ${esc(n.why)}</p>`;
-  }
-  if (a.pozo) {
-    const p = a.pozo;
-    const lv = `${p.depth} ${p.depth === 1 ? "nivel" : "niveles"}`;
-    if (p.state === "obra") h += `<p class="hint">🪣 Pozo en obra: ${p.done ?? 0} de ${lv} cavados.</p><div class="card-opts">${btn("pozo", "Dejar el pozo", false)}</div>`;
-    else if (p.state === "agua") h += `<p class="card-text">🪣 Pozo de ${lv}: se bebe de él y riega los huertos pegados. Saca de ${esc(p.basin ?? "el agua de abajo")}.</p>${p.pozal ? `<p class="hint">🪣 ${esc(p.pozal)}</p>` : ""}`;
-    else if (p.state === "seco") h += `<p class="card-text warn">🪣 Pozo seco: el agua de abajo se secó o ya no está.</p>`;
-    else if (p.can) h += `<p class="hint">🪣 Aquí hay agua a ${lv}: pozo de ~${p.days} ${p.days === 1 ? "día" : "días"} de trabajo. Se bebe de él y riega los huertos pegados.</p><div class="card-opts">${btn("pozo", "🪣 Cavar un pozo")}</div>`;
-    else h += `<p class="hint">🪣 Hay agua a ${lv}. ${esc(p.why)}</p>`;
-  }
-  if (a.acequia) h += `<p class="${a.acequia.state === "seca" ? "card-text warn" : "hint"}">〰 ${esc(a.acequia.text)}</p>`; // quitarla: el 🗑 Demoler de la tarjeta (place-ui.ts), uno solo
-  if (a.canalDesde) h += `<p class="hint">〰 Desde esta orilla se puede trazar una acequia.</p><div class="card-opts">${btn("canal", "〰 Trazar acequia")}</div>`;
-  if (a.vega) h += `<p class="hint">🌾 ${esc(a.vega)}</p>`;
-  return h;
+  return aireMod ? aireMod.aguaTarjeta(a) : "";
 }
 
 /**
@@ -141,7 +114,7 @@ export function drawAguaObj(ctx: CanvasRenderingContext2D, o: Int16Array, ts: nu
           ctx.strokeStyle = "#7c7870";
           ctx.lineWidth = w + lw * 2;
           ctx.stroke();
-          ctx.strokeStyle = st === 1 ? "#3d86c6" : st === 2 ? "#6b5236" : "#2a2420";
+          ctx.strokeStyle = st === 1 ? "#3d86c6" : st === 2 ? "#6b5236" : st === 3 ? "#5a4026" : "#2a2420";
           ctx.lineWidth = w;
           ctx.stroke();
         };
@@ -211,6 +184,8 @@ export function drawAguaObj(ctx: CanvasRenderingContext2D, o: Int16Array, ts: nu
         }
         break;
       }
+      default:
+        if (tipo >= CHIMENEA && tipo <= SUMIDERO) aireMod?.drawAireObj(ctx, tipo, x, y, e, px, py, cx, cy, ts, lw, time);
     }
     ctx.restore();
   }
