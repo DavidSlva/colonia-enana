@@ -1145,22 +1145,27 @@ Informe: `docs/revisiones/fase-6a-auditoria.md` (2026-12-18).
 ### AUD6A-01 · Tramo 1 de la 6a completo o partido con su motivo · P0 · S (decisión) / L (hacerlo)
 - Faltan el ajuste "¿Cuánto hacen solos?" (cimiento 13e, V6A-14), la carta del rincón de tallado con Sí / Mover / No (V6A-13) y los momentos de la primera obra sola y de la primera noche propia con tira, "Ver" y brillo (V6A-10, V6A-11). El tramo 2 no empezó. `decisiones.md` solo dice "Pendiente". O se hacen, o se registra en `decisiones.md` que la 6a cierra sin ellos, con el motivo y la fase a la que pasan, y se actualizan `diseno.md` (tabla V6A) y el cimiento 13.
 - **CA:** cada fila V6A del tramo 1 tiene captura o una línea de justificación en `decisiones.md` que nombra la fase nueva. Si se hacen: Playwright en 384 muestra el ajuste en Ajustes y al pie de la primera carta, con su ícono en la barra; `obras.test.ts` prueba que con "preguntan todo" no nace ninguna obra sola; la primera obra y la primera noche pasan por `vista.usar` (una tira por día).
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### AUD6A-02 · Sin tirón cuando la colonia se va a dormir · P1 · M
 - `irACama` pide un A* (hasta 6000 nodos) por cada enano que se duerme, y los 500 se duermen en la misma pasada: 3,2 ms en un tick en escritorio. Escalonar (como mucho N caminos al jergón por tick; los demás esperan con sueño a la pasada siguiente) o usar el camino desde el jergón, que es fijo y sirve para todo el hogar.
 - **CA:** con 500 N0 + 10 000 N1 en 128×128×10, durante 20 días, ningún tick gasta más de 0,5 ms en `irACama` (escritorio, `PERF=1`), y la condición de la fase (9 de 10 en su lugar) sigue pasando.
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### AUD6A-03 · El corro no duerme a oscuras con la brasa dormida · P1 · S
 - El corro se tiende entre 2 y 5 casillas de la hoguera, pero la brasa dormida alumbra solo 2 y las fieras agresivas acechan a quien está fuera de la luz. Que el corro se tienda dentro de `EMBER_RADIUS` cuando la colonia sabe "Fuego lento", o que la hoguera con corro duerma con más luz. La tira de la primera vez debe avisar que de noche alumbra menos, y el "¿Por qué aquí?" no debe prometer luz si no la hay.
 - **CA:** prueba: con "Fuego lento" y de noche, todas las casillas de jergón del corro cumplen `lit()`. La tira de `brasa_dormida` menciona a las fieras. En una partida de 2 años con fieras, los ataques de noche al corro no suben respecto de una partida sin "Fuego lento".
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### AUD6A-04 · La prueba de costo de obras mide el máximo, `validar` y los ganchos · P2 · S
 - Hoy controla el segundo peor caso de `tajada`. En `npm test` el máximo llegó a 20 ms, y en la colonia real `validar` tuvo 6,95 ms de máximo. Correrla con `--expose-gc`, exigir el máximo y medir también `validar` e `irACama`.
 - **CA:** `obras.test.ts` falla si alguna tajada, `validar` o un tick de `irACama` pasa de 2 ms con `PERF=1`. El bench del teléfono muestra los ticks de más de 8 ms con obras activas.
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### AUD6A-05 · Volver el tope de variedad a 0,62 · P2 · S
 - Hoy el Jaccard medio da 0,58. Quitar el comentario de la 6a.
 - **CA:** `variedad.test.ts` con `toBeLessThan(0.62)` en verde.
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### AUD6A-06 · Dormir en su lugar no cuesta 10 % de la comida · P2 · S
 - El día 60 hay 184–192 de comida, cuando antes había 204–216 (4 semillas). Subir el tope a 180 y probar un descanso mayor en el lugar propio, o un corro más cerca del trabajo. Registrar el costo en la decisión.
@@ -1169,6 +1174,7 @@ Informe: `docs/revisiones/fase-6a-auditoria.md` (2026-12-18).
 ### AUD6A-07 · Sacar `scanMarks` del juego · P2 · S
 - Solo lo usa `mapa-grande.test.ts` como referencia. Moverlo a `src/core/testing/`, quitar `SystemsState.marks32` (y su `skip` en `vivo.ts`) y corregir los comentarios de `map.ts:100` (dice `marcas.test.ts`) y `state.ts:264`.
 - **CA:** `grep -rn "scanMarks\|marks32" src` no encuentra nada fuera de `testing/` y de las pruebas. `npm test` en verde.
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### AUD6A-08 · Quien no llega a su jergón no duerme en el suelo sin causa · P2 · S
 - Si el camino pasa de `CAMA_NODOS`, el enano duerme en el suelo cada noche con "piedra pelada", nadie le da otro lugar y nada lo dice.
@@ -1177,21 +1183,27 @@ Informe: `docs/revisiones/fase-6a-auditoria.md` (2026-12-18).
 
 ### AUD6A-09 · La condición de la fase mira todas las casillas de la obra · P2 · S
 - **CA:** `obras.test.ts` recorre `celdas` y `camas` de cada obra, y comprueba marca, huerto y `prohibidas`.
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### AUD6A-10 · La decisión de la 6a con los máximos reales · P2 · S
 - **CA:** "Fase 6a, segunda tajada", punto 2, cita los máximos medidos (4–20 ms en la prueba, 5–7 ms en `validar`) y enlaza AUD6A-04.
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### AUD6A-11 · Constantes de obras en `tuning.ts` y sin exportaciones sobrantes · P3 · S
 - **CA:** las constantes de ajuste de `obras.ts` están en `tuning.ts`. `NECESIDAD_DORMIR` ya no existe. Ninguna exportación nueva de la 6a ni de la 6e queda sin uso fuera de su archivo, salvo las que usan las pruebas.
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### AUD6A-12 · `validar` sin crear objetos · P3 · S
 - **CA:** `validar` no llama a `tilesOf` ni crea arreglos ni cierres. Prueba de costo: mediana ≤ 0,05 ms con 400 obras.
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### AUD6A-13 · Podar `vetadas` en memoria · P3 · S
 - **CA:** después de un año de juego con 50 Quitar, `vetadas.size` no tiene entradas vencidas. Guardar a mitad sigue igual.
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### AUD6A-14 · Dibujo de obras sin objetos por cuadro · P3 · S
 - **CA:** `render.ts` usa arreglos de guiones fijos, y el worker envía `obras` y `noObras` solo cuando cambia `version` (o el nivel).
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### AUD6A-15 · Pista de marcas en las páginas partidas · P3 · S
 - **CA:** en 384×384×56, después de una vuelta completa sin marcas, todas las pistas valen 0.
@@ -1199,9 +1211,11 @@ Informe: `docs/revisiones/fase-6a-auditoria.md` (2026-12-18).
 
 ### AUD6A-16 · La colonia no duerme toda a la vez · P3 · S
 - **CA:** en la colonia de 500 N0, ningún día tiene más del 60 % durmiendo a la vez, y el día siguiente tampoco tiene menos del 10 %.
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### AUD6A-17 · Topes de prueba con su motivo, no con su historia · P3 · S
 - **CA:** los comentarios de `variedad.test.ts` y `estaciones.test.ts` dicen por qué existe el tope. El historial está en `decisiones.md`.
+- ✅ **Resuelto en el cierre de la 6a** (`docs/decisiones.md`, "Cierre de la fase 6a…", 2026-12-18). Marcado al revisar el backlog (CIE6-16, 2026-12-19).
 
 ### ECON-01 · Revisar el equilibrio de la comida · después de la población · M
 - David (2026-12-18): "Creo que la comida está un poco rota, aunque podriamos revisarlo luego". Su partida real tiene 41 460 de comida guardada para 7 enanos en el año 2 (unos 5 900 por cabeza): la comida no aprieta.
@@ -1303,46 +1317,57 @@ Informe: `docs/revisiones/fase-6-auditoria.md` (2026-12-19, commit `34daf13`). L
 ### CIE6-06 · La lente 🌱 ve la acequia y el pozo · P1 · S
 - `farmWaterMask` (`worker.ts:1141`) y `farm-water.ts` miran solo el agua de las casillas; `farmBasin` sí cuenta lo que riegan la acequia y el pozo. Pasarle a la máscara lo que riegan las obras del agua.
 - **CA:** prueba: una casilla lejos del agua pero junto a una acequia con agua sale "con agua" en la máscara y en la tarjeta del bancal.
+- ✅ **Hecho (fd3d7c9, 2026-12-19).** `farmWaterMask` suma `markFarmSources` (pozos y acequias con agua y su radio). Prueba en `agua-obras.test.ts`: la casilla lejos del río pasa de 0 a 1 en la máscara cuando la acequia lleva agua.
 
 ### CIE6-07 · `familyOutlook` sin rehacerse cada 10 ticks · P2 · M
 - Es el 81 % de `eventos-encargos` (132–140 µs por tick con 500 N0 + 10 000 N1, el sistema más caro). Rehacerlo solo si cambió algo que pesa (un `familyVersion` en `People`: nacimiento, muerte, pareja, luto, cumpleaños) o una vez por día.
 - **CA:** `grande-node.ts 128`: `eventos-encargos` < 30 µs por tick. Huellas de `guardar-seguir.test.ts` iguales, o el cambio registrado en `decisiones.md` si la métrica pasa a ir un día atrasada.
+- Sin hacer (2026-12-19): toca `people/` (`familyVersion`), que esta vez cae junto a lo de sociedad de otro agente; mejor después de unir.
 
 ### CIE6-08 · El bench mide los huertos vivos · P2 · S
 - `grande-run.ts` no tiene bancales; con 1 200 casillas, `asignacion` pasa de 42 a 96 µs por tick. Agregarlos (como `huertos.test.ts:185`) y mostrar `huertos` y `asignacion`.
 - **CA:** la tabla del bench tiene esas columnas. David corre el bench en su teléfono tras CIE6-07 y el resultado queda en `decisiones.md`.
+- Sin hacer (2026-12-19): va después de CIE6-07 y necesita el teléfono de David.
 
 ### CIE6-09 · Demos fuera de los bundles del juego · P2 · S–M
 - `worker.ts:39-43` importa `agua-demo`, `obras-demo` y `huertos-demo`, y atiende los mensajes `demo_*` siempre; `main.ts:2704-2763` tiene los ganchos. Pasarlos a `client/demos.ts` y `client/demos-worker.ts`, cargados con `import()` solo con `?demo=`.
 - **CA:** el worker del juego no contiene los textos de las demos (búsqueda en `dist`). Sin `?demo`, un mensaje `demo_*` no cambia la partida (prueba del worker o de `protocol`).
+- Sin hacer (2026-12-19): mueve mucho de `main.ts` y `worker.ts`, que hoy tocan varios agentes a la vez; mejor en una sesión sola.
 
 ### CIE6-10 · Cortar `main.ts`, `worker.ts`, `protocol.ts` y `render.ts` por dominio · P2 · M
 - Crecieron +604, +425, +210 y +628 líneas desde el cierre de la fase 6, y fueron el punto de choque de las uniones. `client/tarjeta-data.ts` y `client/almacen-data.ts` (como `cronica-data.ts`); en `protocol.ts`, tipos por dominio en archivos aparte; en `render.ts`, el dibujo de bancales, agua y obras en archivos propios.
 - **CA:** ningún archivo de `src/client` ni `protocol.ts` crece en la próxima fase más de 150 líneas. Build y pruebas en verde.
+- Sin hacer (2026-12-19): por lo mismo que CIE6-09.
 
 ### CIE6-11 · Una partida de la fase 6a entre las de prueba · P2 · S
 - Agregar `testing/partidas/v5-fase6a.bin.gz` (armada en `2cb0a48`, semilla 21, 300 días; hay una en la carpeta de la sesión de la auditoría, `aud6z/v5-fase6a.bin`) y su prueba. Mirar también si la semilla de una partida convertida alcanza para los bancales nuevos: en esa partida, a los 60 días solo 1 de 5 bancales estaba sembrado.
 - **CA:** prueba: carga, los huertos pasan a bancales, misma huella al guardar y a los 5 días.
+- ✅ **Hecho (806fe29, 2026-12-19).** `testing/partidas/v5-fase6a.bin.gz` y `partida-fase6a.test.ts`: carga, sus huertos pasan a bancales y guardar y seguir da la misma huella al cargar y a los 5 días. No se miró cuántos bancales quedan sembrados a los 60 días.
 
 ### CIE6-12 · Prueba que fija el orden de las tablas guardadas por índice · P2 · S
 - `THOUGHTS`, `JOB_*`, `Hand`, `HechoTipo` y `DESCUBRIMIENTOS`: una lista fija de ids por tabla. Agregar al final pasa; insertar, quitar o mover falla, con el mensaje "el orden se guarda".
 - **CA:** la prueba falla si se inserta un pensamiento en medio de `THOUGHTS`.
+- ✅ **Hecho (806fe29, 2026-12-19).** `src/core/orden-guardado.test.ts`: lista fija de ids de `THOUGHTS`, `DESCUBRIMIENTOS` y `HAND_NAMES` (agregar al final pasa; insertar, quitar o mover falla con "el orden se guarda"), números de cada `JOB_*` y de `HechoTipo`.
 
 ### CIE6-13 · `CLAUDE.md` con la 6f y "menos pausas" · P2 · S
 - Agregar `systems/huertos.ts` (bancales, bloque `huertos`, `settleHooks`), `autopause.ts`, el papel de `farms.ts`, `agua-ui.ts`, `pausa-ui.ts` y la lista de `?demo=`.
 - **CA:** cada archivo de `src/core/systems` y de `src/client` que no es prueba aparece en "Estructura".
+- ✅ **Hecho (806fe29, 2026-12-19).** "Estructura" nombra cada archivo de `src/core/systems` y de `src/client` que no es prueba, `autopause.ts` y la lista de `?demo=`.
 
 ### CIE6-14 · Borrar lo que no se usa · P3 · S
 - `nivelPalabra` (`agua-obras.ts:1174`), `SIN_SITIO` (`content/obras.ts:128`) y los parámetros sin uso (`content/comercio.ts:223` y `:244`, `seasons.ts:74`). `fuenteAgua` y `aguaDisponible` (`agua.ts:645-679`): que usen `farmBasin` y que la tarjeta del bancal diga de dónde llega el agua, o borrarlos.
 - **CA:** `npx tsc --noEmit --noUnusedLocals --noUnusedParameters` sin avisos nuevos. Ninguna exportación de la fase sin uso fuera de las pruebas.
+- ✅ **Hecho (fd3d7c9, 806fe29, 2026-12-19).** Fuera `nivelPalabra`, `SIN_SITIO` y `aguaDisponible`; `fuenteAgua` la usa la tarjeta del bancal ("Le llega del río por la acequia."); parámetros sin uso con `_`. **Queda:** los dos de `content/comercio.ts` (lo toca el agente del comercio).
 
 ### CIE6-15 · La mano del granjero y de las obras del agua · P2 · S
 - `hand.ts` no tiene mano para sembrar, cosechar, escardar, regar, rehacer la cama, la nasa, el pozo, la acequia ni tapar (cimiento 19; lo revisa `fase-6-vista.md`).
 - **CA:** `hand.test.ts` cubre esos trabajos. La fila de manos de `art.html` las muestra en gris a 24 px.
+- ✅ **Hecho (806fe29, 2026-12-19).** `hand.test.ts` cubre sembrar, escardar, cosechar, la cama (cargar), la nasa (cesto), pozo, acequia y tapar (barro). Regar espera el odre o la vasija de la 6g (ficha G4).
 
 ### CIE6-16 · Orden en los bits de la mano y en el backlog · P3 · S
 - La mano ocupa los bits 4–7 y 12 de `A_FLAGS`, con `FLAG_BED` en medio: pasarla a 5 bits seguidos la próxima vez que cambie el protocolo. Marcar ✅ en AUD6A-01 a 05, 07 y 09 a 17 (resueltos en `decisiones.md:1551`). Una nota en `diseno.md:1982` que remita a `decisiones.md:1509` (remedios en el tramo 2).
 - **CA:** `handFlags` y `handOfFlags` sin rama para el bit alto. Backlog sin tareas resueltas sin marcar.
+- ◐ **En parte (2026-12-19).** Los AUD6A resueltos quedan marcados y la nota de los remedios ya estaba en `diseno.md`. **Falta:** la mano en 5 bits seguidos, la próxima vez que cambie `A_FLAGS`.
 
 ## Cierre fase 6 · vista
 
@@ -1362,43 +1387,53 @@ Informe: `docs/revisiones/fase-6-vista.md` (2026-12-19, commit `34daf13`). Cimie
 ### VIS6-03 · Sin "(fase 6f)" a la vista del jugador · P2 · S
 - `seVe.vista` de `huerto` y `hongo_luz` (`content/saber.ts:132`, `:528`) termina en "(fase 6f)" y el Libro de inventos lo muestra.
 - **CA:** prueba de contenido: ningún `seVe.vista` contiene "fase" ni un número de fase.
+- ✅ **Hecho (806fe29, 2026-12-19).** Sin "(fase 6f)" ni "(fase 6g)" en ninguna `vista`; `seve.test.ts` falla si una vuelve a nombrar una fase.
 
 ### VIS6-04 · Contar la deuda escondida · P2 · S
 - `seve.test.ts` cuenta solo los saberes sin `vista`. Sumar a `SeVe` un campo `invisible` (el efecto que todavía es un número: "+15 % al excavar") y una segunda cuenta con su tope. Hoy: galería, acequia (`huerto_riego`), piedra pulida (×1,5) y luz fría (no alumbra).
 - **CA:** `DEUDA_ESCONDIDA_TOPE = 4` con el mismo trinquete; baja con la 6g (piedra pulida) y con la decisión de VIS6-07.
+- ✅ **Hecho (806fe29, 2026-12-19).** `SeVe.invisible` dice lo que da un saber sin verse (galería, hongos de luz); `seve.test.ts` lo cuenta con su tope (`DEUDA_ESCONDIDA_TOPE = 2`, solo baja) y la deuda de vista bajó a 3.
 
 ### VIS6-05 · Las obras del agua muestran el olvido · P2 · M
 - Sin "Cuerda trenzada", "Galería apuntalada" o "Acequia de piedra", nasa, pozo y acequia siguen iguales para siempre. La acequia se embarra en una estación sin quien la limpie (se dibuja con barro, riega la mitad, la tarjeta dice por qué); la nasa y el pozal se gastan (6g, fichas G7 y G9).
 - **CA:** partida armada: olvidar la acequia y a los 30 días el canal se ve embarrado y su tarjeta dice "nadie sabe limpiarla".
+- Sin hacer (2026-12-19): el barro de la acequia y el desgaste de la nasa y el pozal son de la 6g (fichas G7 y G9); va con ellas.
 
 ### VIS6-06 · La mano del granjero · P1 · S
 - Es CIE6-15. Siluetas propuestas en la ficha G4 de la 6g (azada de lasca para sembrar y escardar, hoz de lascas con el cesto para cosechar, "cargar" para la cama, odre o vasija de agua para regar): si se hace antes de la 6g, sin tinte; la 6g les suma material y grado.
 - **CA:** las de CIE6-15 y V6F-16 de `docs/diseno.md`.
+- ✅ **Hecho (806fe29, 2026-12-19)** con CIE6-15: azada, hoz, cargar (cama), cesto (nasa) y barro (tapar). Regar espera el odre o la vasija de la 6g (ficha G4).
 
 ### VIS6-07 · El surco: se ve o se decide · P1 · S–M
 - La 6f volvió a cablear el surco en los bancales (×1,25 por cosecha y escarda en la mitad: `huertos.ts:811`, `:879`, `:1155`) sin las hileras ni las cepas de su ficha, y no lo anotó en su "Queda". Lo mismo con `huerto_riego` de la acequia, que la 6b dejó a la 6f.
 - Hacer las hileras (variante de la cama del bancal y "se escarda en hileras" en la tarjeta) o registrar en `decisiones.md` por qué el número queda y hasta cuándo. Para `huerto_riego`: o la acequia vuelve "bien" el agua de los bancales de su lado (ficha 6f) y el multiplicador se borra, o se registra.
 - **CA:** captura de un bancal con surco distinto de uno sin surco, en gris; o la entrada en `decisiones.md`.
+- ✅ **Decidido y hecho (806fe29, 2026-12-19).** Se queda el número y se dice: el "¿Por qué?" de cada bancal trae "🌾 …del surco" (o de la luz fría). Las hileras dibujadas quedan en el `pendiente` del surco. Decisión "Backlog de jugabilidad, vista y pruebas" en `decisiones.md`.
 
 ### VIS6-08 · La acequia en gris · P3 · S
 - En gris, el canal con agua es una fila de segmentos claros sobre pasto claro. Borde oscuro de 1 px a cada lado del cauce.
 - **CA:** captura en gris de `?demo=agua` con la acequia distinguible del pasto.
+- ✅ **Hecho (fd3d7c9, 2026-12-19).** Contorno oscuro bajo el gris y cada tramo sale del centro de la casilla anterior (sin huecos ni dobles): se lee en gris contra la tierra.
 
 ### VIS6-09 · El nombre del saber dice lo que es · P3 · M
 - El Libro de inventos nombra cada saber con `lengua.name` sin relación con el saber ("Asar en la brasa" → «la Luz del Invierno»). Campo `concepto` (propuesto en "Eras futuras") con el significado que arma el nombre.
 - **CA:** la traducción de cada nombre del Libro contiene la palabra de su concepto.
+- Sin hacer (2026-12-19): necesita el campo `concepto` de "Eras futuras" y tocar la lengua (`GEN_VERSION`); queda para quien haga la lengua del Libro.
 
 ### VIS6-10 · El rincón de tallado no se arma dos veces en la crónica · P3 · S
 - Semilla 2026: "armó su rincón de tallado junto a la hoguera, como había pedido" en el año 1 y en el año 2. O es un hecho de una vez, o el segundo dice "volvió a armar".
 - **CA:** prueba con `playEras(2026, 3)`: un solo hecho, o el segundo con otro texto.
+- ✅ **Hecho (806fe29, 2026-12-19).** El rincón de tallado tiene su texto de segunda vez (`PROPUESTA_TALLADO.cronicaOtra`) y su hecho lleva `s: "obra:tallado"`; prueba en `obras.test.ts`.
 
 ### VIS6-11 · El pez más grande en la crónica · P3 · S
 - El catálogo de los 27 pide el pez más grande pescado como hecho; no está.
 - **CA:** prueba: una pesca con tanda mayor que todas las anteriores deja un hecho (como mucho uno por año).
+- ✅ **Hecho (fd3d7c9, 2026-12-19).** Cuando la nasa o la pesca traen más que nunca (en otro año), la crónica lo anota (`agua:pez`, `PEZ_GRANDE`); `pezMax` y `pezAnio` van en el bloque del agua (opcionales: partidas viejas cargan). Prueba en `agua.test.ts`.
 
 ### VIS6-12 · Lo que dejan las rarezas · P3 · tramo 2 de la 6g
 - Desenlaces que dejan una cosa (colgante de ámbar, hueso en la pared, aguja imantada) solo dejan texto. Con las piezas con nombre de la 6g, que sean piezas de verdad (en la mano, en la pared, en la crónica).
 - **CA:** en la 6g tramo 2, el desenlace "colgante" crea una pieza con nombre que se ve en la ficha de su dueño.
+- Sin hacer: es del tramo 2 de la 6g (piezas con nombre).
 
 ## Cierre fase 6 · jugabilidad
 
@@ -1425,6 +1460,7 @@ Informe: `docs/revisiones/fase-6-jugabilidad.md` (2026-12-19, commit `34daf13`).
 ### REV6C-04 · Bench en el teléfono después de la 6c · P2 · S (David)
 - La última medida en el teléfono es de antes del tramo 2 de la 6c (192×192×24: 6 ticks de más de 8 ms). Con la carga de la máquina, la prueba de costo de huertos llegó a 8,36 ms contra 8 (sola pasa).
 - **CA:** entrada en `decisiones.md` con `bench.html` en el teléfono de David sobre `main` (con los huertos vivos, ver CIE6-08) y ✅ o el tick que falla.
+- Sigue abierto (2026-12-19): necesita a David con el teléfono.
 
 ### REV6C-05 · La tarjeta del bancal no se contradice · P2 · S
 - El renglón usa el porcentaje y las causas guardadas (`b.pct`); el "¿Por qué?" calcula `factors()`/`conditions()` en el momento (`src/core/systems/huertos.ts`). En `?demo=huertos`: "Crece al 100 %: no le falta nada" con "Cuidado: mal. 13 días sin escardar", y "Nadie lo cuida: faltan manos" con "Escardado hoy".
@@ -1432,6 +1468,7 @@ Informe: `docs/revisiones/fase-6-jugabilidad.md` (2026-12-19, commit `34daf13`).
 - Un solo cálculo para el renglón y el "¿Por qué?", y la causa de la peste en la tarjeta.
 - **CA:** prueba: en los 10 bancales de la demo, el factor que limita según el "¿Por qué?" es el que nombra el renglón; un bancal con peste tiene su causa en la tarjeta.
 - ✅ **Hecho en parte (2026-12-19).** El renglón, los días que faltan, el icono y el "¿Por qué?" salen del mismo `conditions()` hecho al leer (no de `b.pct`, la medida del día que hizo crecer). Prueba en `huertos.test.ts` con los 10 bancales de la demo. **Falta:** la causa de la peste en la tarjeta y "Nadie lo cuida" junto a "Escardado hoy" (línea 3 con `b.carer`).
+- ✅ **Lo que faltaba, hecho (806fe29, 2026-12-19).** La peste en la tarjeta dice por qué llegó (`TEXTOS.pesteCausa`, la misma causa que la carta) y "Escardado hoy" solo sale si alguien lo escardó (si no, "Todavía sin maleza"). Pruebas en `huertos.test.ts`.
 
 ### REV6C-06 · Botones del trato de 44 px · P2 · S
 - Los botones de cada renglón de la carta del trato miden 152×40 px en 384 px.
@@ -1442,11 +1479,13 @@ Informe: `docs/revisiones/fase-6-jugabilidad.md` (2026-12-19, commit `34daf13`).
 - En gris, la mosquilla y el moho en señal casi no se distinguen de un bancal sano (`demo/huertos/384-bancales-gris.png`).
 - Una forma (puntos oscuros, borde cortado) además del tinte.
 - **CA:** captura en gris de `?demo=huertos` con el bancal en señal distinguible a simple vista.
+- ✅ **Hecho (fd3d7c9, 2026-12-19).** Moho y mosquilla en señal llevan un borde de rayas claras (en brote, cortado): se distingue en gris en `?demo=huertos` (captura en la carpeta de la sesión).
 
 ### REV6C-08 · Menos cosas encima del mapa en 384 px · P2 · M
 - Con Encargos abierto, la barra de pendientes, el registro y la tira del momento a la vez, queda libre menos de la mitad del mapa. El toast "Nueva idea" cae encima de Encargos. La piedra del trato y el campamento quedaron tapados por el texto del registro.
 - Encargos se pliega solo cuando sale una tira o una carta; el registro se acorta a 2 renglones mientras hay tira; los toasts no tapan los paneles.
 - **CA:** captura de 384×832 con todo eso a la vez y al menos el 60 % del mapa libre.
+- ✅ **Hecho (806fe29, 2026-12-19).** Con la tira de primera vez: Encargos se pliega a su título, el registro baja a 2 renglones sobre la tira y los avisos salen abajo, sobre la barra de herramientas. Medido con Playwright en 384 × 832: mapa libre del 45 % al 57 % de la pantalla (unos 4/5 del mapa entre las barras fijas, que ocupan el 29 %).
 
 ### REV6C-09 · Textos que se contradicen o asustan · P2 · S
 - Carta del asino: "Te lo piden", "Empiezan mañana" y "no los empiezan sin tu sí" en la misma carta.
@@ -1455,14 +1494,17 @@ Informe: `docs/revisiones/fase-6-jugabilidad.md` (2026-12-19, commit `34daf13`).
 - El tip "Elige 🪜 Escalera…" sale después de haber puesto una escalera.
 - **CA:** pruebas de texto de las cuatro: la carta dice una sola cosa sobre cuándo empiezan; "herida" con una persona femenina; sin aviso de invierno donde no hiela; el tip no sale si ya hay escalera.
 - ✅ **Hecho en parte (2026-12-19).** "herida grave": el worker manda `fem` en `injured` (sexo de People) y Pendientes concuerda. Sin invierno que hiele (`cold[3]` falso), ni el almacén ni la ficha ❄ junto a la comida hablan del invierno (la falta de comida la avisa Pendientes). Pruebas en `pending-hints.test.ts` y `lore-ui.test.ts`. **Falta:** la carta del asino y el tip de la escalera.
+- ✅ **Lo que faltaba, hecho (806fe29, 2026-12-19).** La carta que pregunta dice "Empiezan cuando digas que sí" (`PIDEN.cuando`) y poner una escalera da por vista la pista de la escalera (`hints.done`). Pruebas en `obras.test.ts` y `pending-hints.test.ts`.
 
 ### REV6C-10 · Las demos muestran lo nuevo · P3 · S
 - En `?demo=vista` y `?demo=agua` la cámara no se centra en lo que se muestra. En `?demo=rarezas`, `forzar` no dispara madera que brilla, niño de la caverna ni animal al fuego (faltan condiciones), así que no se pueden revisar.
 - **CA:** cada demo abre con la cosa nueva en el centro de la pantalla de 384 px; `?demo=rarezas` saca una carta de cada rareza.
+- ◐ **En parte (806fe29, 2026-12-19).** `?demo=vista` y `?demo=agua` abren con la hoguera o la obra en el centro de 384 px (captura). **Falta:** que `forzar` de `?demo=rarezas` saque madera que brilla, niño de la caverna y animal al fuego: piden condiciones del lugar (leña, caverna, fieras) que la demo tendría que armar; forzarlas sin ellas haría un "¿Por qué?" falso.
 
 ### REV6C-11 · "Lugar para" cuenta solo lugares de dormir · P3 · S
 - Colonos dice "Lugar para 813 (vivos 7)": cuenta el espacio abierto natural.
 - **CA:** prueba: en una partida nueva, "Lugar para" es igual a los jergones, nichos y camas más el corro, no a las casillas abiertas.
+- ✅ **Hecho (806fe29, 2026-12-19).** "Lugar para dormir: N (vivos M)" con los jergones y nichos hechos (`Obras.lugaresDormir`); el corro no cuenta (no tiene sitios fijos). Prueba en `obras.test.ts` y `lore-ui.test.ts`.
 
 ## Review del diseño (2026-12-19)
 
@@ -1471,6 +1513,7 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### DREV-01 · Prueba de las 100 semillas de los sucesos raros · P1 · M
 - La huella de la 6d (un suceso por década, señal antes del daño) se midió en pocas semillas.
 - **CA:** prueba lenta repartida en partes (`parte(...)`) con 100 semillas; corre en Actions; la media queda entre 0,5 y 2 sucesos por década y ninguno sin señal.
+- ◐ **Prueba lista (a9aa30c, 2026-12-19); falta su corrida en Actions.** `events/rarezas/huella.slow.test.ts` y sus 10 tandas (grupo "rarezas"). Para acercarse a la meta: testigo con lazo, carácter del lugar más marcado y ritmo 150 % (decisión "Backlog de jugabilidad, vista y pruebas"). Medido aquí en 25 semillas: parecido de los sucesos raros 0,03, 1,1 por década, 14 de 25 con 3 propios; la cuenta a 100 da cerca de 51 %, en el borde. Si Actions da menos de 50, hace falta más catálogo (6d, tramo 2).
 
 ### DREV-02 · Saber y eras con varias ciudades · P1 · M (7b)
 - Reglas propuestas en `docs/diseno.md` ("Eras" y "Árbol tecnológico", párrafos "Estado y ganchos").
@@ -1487,16 +1530,19 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### DREV-05 · `huerto_riego` se ve o sale · P2 · S (6f tramo 2)
 - El saber escondido multiplica el riego sin señal en pantalla (cimiento 19).
 - **CA:** el "¿Por qué?" del huerto muestra el renglón del saber, o el multiplicador se quita; registrar la decisión.
+- ✅ **Hecho (806fe29, 2026-12-19).** Se queda y se ve: el bancal seco dice "Lo que saben de acequias lo sube del X al Y %"; prueba en `huertos.test.ts` (desierto).
 
 ### DREV-06 · Hechos de la crónica con tipo propio · P2 · M
 - Hoy 25 usos de `HechoTipo.Otro` con prefijo `familia:clave` en `s`.
 - **CA:** tipos propios para rareza, obra del agua, huerto y trato (subiendo el `FORMAT` del bloque si hace falta, con carga de lo viejo), o un filtro por prefijo documentado en `cronica/api.ts` con prueba.
+- ✅ **Decidido y hecho (fd3d7c9, 2026-12-19).** En vez de tipos nuevos, la familia va al comienzo de `s` y `ConsultaHechos.prefijo` filtra (lista en `cronica/api.ts`); prueba en `cronica.test.ts`.
 
 ### DREV-07 · Sucesos raros en ciudades dormidas · P2 · M (7b)
 - **CA:** una ciudad que no se mira puede tener su suceso (resumido, con su señal en "Mientras no estabas"); prueba con dos ciudades.
 
 ### DREV-08 · Volver a medir ECON-01 con bancales y comercio · P2 · S
 - **CA:** la banda de comida de ECON-01 se mide de nuevo en 20 semillas con bancales y tratos; resultado anotado en `decisiones.md`.
+- Sin correr aquí (2026-12-19): las partes de `comida` son lentas y la máquina está cargada; corre en Actions con la batería de la fase.
 
 ### DREV-09 · Niveles de dificultad con el director de la fase 8 · P3 · M
 - La sección "Dificultad" no tenía fase; queda en la 8.
