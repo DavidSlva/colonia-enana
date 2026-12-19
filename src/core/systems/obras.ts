@@ -83,7 +83,7 @@ import {
   GRABADOS_TOPE,
 } from "./tuning";
 import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
-import { vistaOf, OBJ_ESTANTES, OBJ_VASIJAS, OBJ_HORNO, OBJ_PIEDRA, OBJ_TABLA } from "./vista";
+import { vistaOf, OBJ_ESTANTES, OBJ_VASIJAS, OBJ_HORNO, OBJ_PIEDRA, OBJ_TABLA, OBJ_TINA } from "./vista";
 import { HechoTipo } from "../cronica/api";
 import { AIRE_CALIDAD } from "../../content/aire";
 import {
@@ -1273,12 +1273,15 @@ export class Obras {
         const ty = t[k] === vi.tabla ? OBJ_TABLA : (vi.objetoEn(t[k])?.t ?? -1);
         if (ty < 0) continue;
         if (ty === OBJ_PIEDRA) tumba = true;
-        else tipos |= 1 << ty;
+        else if (ty < OBJ_TINA) tipos |= 1 << ty; // lo de la 6g tramo 3 (muebles, tina, telar) va por mueblesHook
       }
     let nt = 0;
     for (let b = tipos; b; b &= b - 1) nt++;
     if (nt > 0) pts += sig(Math.min(2, nt), CALIDAD.objetos(texto ? this.objetosEn(t) : ""));
     if (tumba) pts += sig(-1, CALIDAD.tumba);
+    // Fase 6g, tramo 3: muebles de madera y mantas en las camas (la elaboración los cuenta y los nombra).
+    const mu = this.mueblesHook?.(t, camas);
+    if (mu) for (const [v, txt] of mu) pts += sig(v, txt);
     const tramo = pts >= TRAMO_DESDE[2] ? Tramo.Digno : pts >= TRAMO_DESDE[1] ? Tramo.Cuidado : pts >= TRAMO_DESDE[0] ? Tramo.Sencillo : Tramo.Pelado;
     let sube = "";
     if (texto && tramo !== Tramo.Digno) {
@@ -1301,6 +1304,11 @@ export class Obras {
 
   /** Fase 6g: ¿hay un banco de trabajo en el cuarto de estas casillas? (la 6g lo pone; hasta entonces no hay bancos). */
   bancoHook: ((tiles: Int32Array) => boolean) | null = null;
+  /**
+   * Fase 6g, tramo 3: lo que suman los muebles de madera y las mantas del cuarto de estas casillas (con sus camas), como
+   * pares [puntos, causa]. Sin él (o sin la carpintería ni el telar), nada.
+   */
+  mueblesHook: ((tiles: Int32Array, camas: number) => [number, string][] | null) | null = null;
   /** Menú 🔨 (construir.ts): ¿la pared o el suelo de la casilla están pulidos? Sin él, nada lo está. */
   pulidoHook: ((i: number) => boolean) | null = null;
   /** Menú 🔨, tramo 2: ¿el suelo de la casilla es de losas? */

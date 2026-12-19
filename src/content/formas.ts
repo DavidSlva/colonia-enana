@@ -22,8 +22,14 @@ export const enum Forma {
   Odre = 8,
   Abrigo = 9,
   Banco = 10,
+  // Tramo 3 (E8, carpintería): muebles de madera que van a los cuartos (holder MUEBLE, objeto OBJ_MUEBLE).
+  Mesa = 11,
+  Arcon = 12,
+  Estante = 13,
 }
-export const NUM_FORMAS = 11;
+export const NUM_FORMAS = 14;
+/** Los muebles de madera (E8), en el orden en que se hacen para un cuarto. */
+export const MUEBLES = [Forma.Mesa, Forma.Arcon, Forma.Estante] as const;
 /** Formas que se llevan en la mano (las herramientas del trabajo): de 0 a Cesto. */
 export const MANO_HASTA = Forma.Vasija;
 
@@ -44,7 +50,7 @@ export interface FormaDef {
   /** "el pico", "la lanza" (para los avisos). */
   art: "el" | "la";
   /** Clase del material de la cabeza (lo que el artesano escoge). */
-  clase: "piedra" | "hueso" | "fibra" | "arcilla" | "cuero";
+  clase: "piedra" | "hueso" | "fibra" | "arcilla" | "cuero" | "madera";
   /** Familia (regla 2): 0 herramientas, 1 recipientes, 2 ropa, 3 muebles. La costumbre se cuenta por familia. */
   fam: number;
   /** Saber (clave de `unlocks`) que hace falta para hacerla; "" = sin saber propio (la abre "tallar"). */
@@ -65,6 +71,10 @@ export const FORMAS: readonly FormaDef[] = [
   { id: "odre", nombre: "odre", plural: "odres", art: "el", clase: "cuero", fam: 1, clave: "odre", uso: "lleva agua" },
   { id: "abrigo", nombre: "abrigo", plural: "abrigos", art: "el", clase: "cuero", fam: 2, clave: "ropa_cosida", uso: "abriga" },
   { id: "banco", nombre: "banco de trabajo", plural: "bancos de trabajo", art: "el", clase: "piedra", fam: 3, clave: "herramienta_dura", uso: "sostiene la pieza" },
+  // Tramo 3 (agregar al final).
+  { id: "mesa", nombre: "mesa", plural: "mesas", art: "la", clase: "madera", fam: 3, clave: "muebles_madera", uso: "junta a la mesa" },
+  { id: "arcon", nombre: "arcón", plural: "arcones", art: "el", clase: "madera", fam: 3, clave: "muebles_madera", uso: "guarda lo de cada uno" },
+  { id: "estante", nombre: "estante", plural: "estantes", art: "el", clase: "madera", fam: 3, clave: "muebles_madera", uso: "ordena" },
 ];
 
 /** Familias (regla 2) con costumbre en el tramo 2, y el título del oficio desde COSTUMBRE_TITULO piezas. */
@@ -141,8 +151,12 @@ export const MATERIALES: readonly MaterialObjeto[] = [
   // Tramo 2 (agregar al final).
   { id: "piel", nombre: "piel", puntos: 0, causa: "piel ahumada", tinte: Tinte.Cuero, dura: 100, mat: Mat.None, escogido: false },
   { id: "mimbre", nombre: "mimbre", puntos: 2, causa: "mimbre escogido", tinte: Tinte.Fibra, dura: 200, mat: Mat.None, escogido: false },
+  // Tramo 3 (agregar al final): el cuero de la tina (E5) y la madera de la carpintería (E8).
+  { id: "cuero", nombre: "cuero curtido", puntos: 2, causa: "cuero curtido en la tina", tinte: Tinte.Cuero, dura: 160, mat: Mat.None, escogido: false },
+  { id: "madera", nombre: "madera", puntos: 0, causa: "madera seca", tinte: Tinte.Fibra, dura: 100, mat: Mat.None, escogido: false },
 ];
 export const MAT_PIEDRA = 0, MAT_HUESO = 16, MAT_FIBRA = 17, MAT_ARCILLA = 18, MAT_BARRO = 19, MAT_CHAMOTA = 20, MAT_PIEL = 21, MAT_MIMBRE = 22;
+export const MAT_CUERO = 23, MAT_MADERA = 24;
 
 /** Índice de material de objeto de una piedra del mapa (-1 si esa piedra no se talla). */
 export const MATERIAL_DE_MAT: Readonly<Record<number, number>> = Object.fromEntries(
@@ -377,10 +391,10 @@ export const ELAB = {
   pruebaSi: (a: string) => `${a} hará su pieza de prueba con lo mejor que haya.`,
   pruebaNo: (a: string) => `${a} esperará un año para su pieza de prueba.`,
   momentoPrueba: (a: string) => `${a} presenta su pieza de prueba`,
-  pruebaOk: (a: string, pieza: string) => `${a} presentó su pieza de prueba (${pieza}) y la colonia la nombró maestra del oficio.`,
+  pruebaOk: (a: string, pieza: string) => `${a} presentó su pieza de prueba (${pieza}) y la colonia le dio el título de maestría.`,
   pruebaMal: (a: string, grado: string) => `La pieza de prueba de ${a} salió ${grado}: lo volverá a intentar en un año.`,
-  cronicaPruebaOk: (a: string, pieza: string, word: string) => `${a} presentó su pieza de prueba, ${pieza} llamada ${word}, y fue nombrada maestra.`,
-  cronicaPruebaMal: (a: string, grado: string) => `La pieza de prueba de ${a} salió ${grado}; no la nombraron maestra.`,
+  cronicaPruebaOk: (a: string, pieza: string, word: string) => `${a} presentó su pieza de prueba, ${pieza} llamada ${word}, y recibió el título de maestría.`,
+  cronicaPruebaMal: (a: string, grado: string) => `La pieza de prueba de ${a} salió ${grado}; todavía no tiene el título de maestría.`,
   maestroTitulo: (t: string) => `Maestra ${t}`.replace("Maestra tallador", "Maestro tallador").replace("Maestra alfarero", "Maestro alfarero").replace("Maestra costurero", "Maestro costurero").replace("Maestra picapedrero", "Maestro picapedrero"),
   prueba: "Pieza de prueba: queda en el taller con su nombre.",
   cronicaObraMano: (a: string, pieza: string, word: string, trad: string) => `Con la mano encendida, ${a} hizo ${pieza} y la llamaron ${word} («${trad}»): una obra.`,
@@ -393,3 +407,60 @@ export const ELAB = {
 
 /** Motivos del estilo de una cultura (regla 9), de su semilla. */
 export const MOTIVOS = ["espirales", "zigzag", "puntos", "ondas", "rombos", "cuerda"] as const;
+
+/**
+ * Tramo 3 (E5 a E8): curtido, huso, telar y carpintería. Los oficios de los ratos libres y del taller, con lo que dicen
+ * sus tarjetas, la ficha, los momentos y la crónica. Límites: tarjeta 52 letras por línea; aviso 120.
+ */
+export const OFICIOS = {
+  // E5 · la tina de curtir (objeto OBJ_TINA), lejos de las camas por el olor.
+  tina: "Tina de curtir",
+  tinaCurtiendo: (n: number, dias: number) => `${n === 1 ? "Una piel" : `${n} pieles`} en la tina: ${dias === 1 ? "falta un día" : `faltan ${dias} días`}.`,
+  tinaSeca: "La tina está seca: espera pieles de sobra (tres o más).",
+  tinaOlvidada: "Nadie recuerda cómo curtir: la tina quedó seca y el cuero se vuelve a pudrir.",
+  cueroHay: (n: number) => `Cuero curtido: ${n} ${n === 1 ? "pieza" : "piezas"} (odres y abrigos que duran más).`,
+  tinaOlor: "Huele fuerte: la pusieron lejos de las camas.",
+  momentoCuero: (n: string) => `${n} saca el primer cuero curtido de la tina`,
+  cronicaCuero: (n: string) => `${n} sacó de la tina el primer cuero curtido de la colonia.`,
+  // E6 · el huso, en ratos libres.
+  fichaHila: "🧶 Hila con el huso en sus ratos libres.",
+  momentoHilo: (n: string) => `${n} hila el primer ovillo`,
+  hiloHay: (n: number) => `Ovillos de hilo: ${n}.`,
+  // E7 · el telar de pesas (objeto OBJ_TELAR).
+  telar: "Telar de pesas",
+  telarTeje: (who: string) => `${who} teje de pie frente a las pesas.`,
+  telarQuieto: "Quieto: espera cuatro ovillos para una tela.",
+  telarOlvidado: "Nadie recuerda cómo tejer: la tela quedó a medio hacer.",
+  telaHay: (n: number) => `Telas: ${n}.`,
+  mantas: (n: number, camas: number) => `Mantas: ${n} de ${camas} ${camas === 1 ? "cama" : "camas"}.`,
+  momentoTela: (n: string) => `${n} corta la primera tela del telar`,
+  cronicaTela: (n: string) => `${n} cortó la primera tela del telar de pesas.`,
+  // E8 · carpintería y muebles.
+  momentoMesa: (n: string) => `${n} termina la primera mesa de la colonia`,
+  fichaCarpintero: "🪚 Hace muebles en sus ratos libres.",
+  muebleEn: "Está en su cuarto: suma a la calidad del cuarto.",
+  calidadMuebles: (que: string) => `muebles de madera (${que})`,
+  calidadMantas: "mantas de tela en las camas",
+  // Hecho a mano (la pestaña del almacén).
+  hechoTitulo: "✋ Hecho a mano",
+  familia: ["🔨 Herramientas", "🏺 Recipientes", "🧥 Ropa", "🪑 Muebles"] as const,
+  conNombre: "Piezas con nombre",
+  reservaDe: (hay: number, pide: number) => `${hay} de ${pide}`,
+  sinPiezas: "Todavía nada.",
+  oficiosTitulo: "Del taller",
+  // La tarjeta del taller.
+  tallerAhora: (who: string, que: string) => `Ahora: ${who} hace ${que}.`,
+  tallerQuieto: "Ahora: nadie trabaja aquí.",
+  tallerFalta: (que: string) => `Le falta para hacer mejor: ${que}.`,
+  tallerCompleto: "Tiene todo para hacer lo mejor.",
+  // Cartas de los artesanos (regla 13): piden material o lugar, con su causa; se responden solas.
+  cartaMaterial: (who: string) => `${who} pide piedra buena`,
+  cartaMaterialTexto: (who: string, mat: string) => `${who} dice que con ${mat} le saldría mejor. ¿Le guardamos la que salga para su próxima pieza?`,
+  cartaMaterialCausa: (who: string, n: number) => `${who} tiene artesanía ${n} y talla con piedra común.`,
+  cartaMaterialOpciones: ["Guárdensela", "Que use la común"] as const,
+  cartaMaterialSi: (who: string, mat: string) => `La próxima ${mat} que salga es para ${who}.`,
+  cartaMaterialNo: (who: string) => `${who} sigue con la piedra común.`,
+};
+
+/** Los motivos dibujados (el estilo de la cultura en los sprites): índice de MOTIVOS y su color preferido. */
+export const ESTILO_COLORES = ["#b8742e", "#7a9a3a", "#3a7a9a", "#9a3a5a", "#c9a43a", "#6a5a9a"] as const;

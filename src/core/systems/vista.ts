@@ -63,7 +63,13 @@ const OBJ_DE_LLAVE: Record<string, number> = { conteo: OBJ_TABLA, conserva: OBJ_
 export const OBJ_FOSA = 8, OBJ_REPISA = 9, OBJ_TIESTOS = 10;
 /** Fase 6g, tramo 2: el banco de trabajo de piedra pulida (n = su grado) y las lascas del rincón (n = cuántas, 1..9). */
 export const OBJ_BANCO = 11, OBJ_LASCAS = 12;
-const OBJ_ULTIMO = OBJ_LASCAS;
+/**
+ * Fase 6g, tramo 3: la tina de curtir (n = pieles en la tina), el telar de pesas (n = 1 si teje), un mueble de madera
+ * (n = forma × 8 + grado) y el nicho con la pieza de prueba (n = su forma). Los muebles los cuenta la calidad del
+ * cuarto por su gancho (`mueblesHook` de obras.ts), no como "cosas del saber".
+ */
+export const OBJ_TINA = 13, OBJ_TELAR = 14, OBJ_MUEBLE = 15, OBJ_NICHO = 16;
+const OBJ_ULTIMO = OBJ_NICHO;
 /** Una marca de Demoler o Pulir no muda el objeto: lo lleva (o lo deja) un colono (systems/construir.ts). */
 const espera = (mk: number): boolean => mk === Mark.Quitar || mk === Mark.Pulir || mk === Mark.Grabar;
 /** Menú 🔨, Demoler: dónde busca otro lugar cada objeto (entre rmin y rmax casillas del fuego; contra la roca). */
@@ -76,6 +82,10 @@ const MUDAR: Readonly<Record<number, [number, number, boolean]>> = {
   [OBJ_TIESTOS]: [1, 3, true],
   [OBJ_BANCO]: [1, 2, true],
   [OBJ_LASCAS]: [1, 2, false],
+  [OBJ_TINA]: [6, 10, false],
+  [OBJ_TELAR]: [2, 5, true],
+  [OBJ_MUEBLE]: [1, 3, true],
+  [OBJ_NICHO]: [1, 3, true],
 };
 /** Comida cruda que guarda cada vasija; cuántas se hacen como mucho; una de cada VASIJA_ROMPE se rompe por día. */
 export const VASIJA_CAP = 25;

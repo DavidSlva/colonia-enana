@@ -460,6 +460,8 @@ export const THOUGHTS = [
   { id: "tos_humo", label: "Tose por el humo del cuarto", mood: -6, duration: D / 2, stack: 1, stackPct: 0, memory: "Las noches de humo", shift: [[F.ansiedad, 1]] },
   // Fase 6g, tramo 3 (src/core/elaboracion): la mano encendida (agregado al final: el orden se guarda)
   { id: "mano_encendida", label: "Tiene la mano encendida", mood: 6, duration: D * 3, stack: 1, stackPct: 0, memory: null },
+  // Fase 6g, tramo 3 (E5): duerme cerca de la tina de curtir (agregado al final: el orden se guarda)
+  { id: "olor_tina", label: "Duerme cerca de la tina de curtir: huele fuerte", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

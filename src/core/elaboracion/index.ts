@@ -32,7 +32,7 @@ import { cancelJob } from "../systems/jobs";
 import { stoneAgeOf, stoneAgeSystemOf } from "../systems/stoneage";
 import { obrasOf } from "../systems/obras";
 import { huertosOf } from "../systems/huertos";
-import { vistaOf, VASIJA_CAP, VASIJAS_MAX, OBJ_VASIJAS, OBJ_FOSA, OBJ_REPISA, OBJ_TIESTOS, OBJ_BANCO, OBJ_LASCAS, type Objeto } from "../systems/vista";
+import { vistaOf, VASIJA_CAP, VASIJAS_MAX, OBJ_VASIJAS, OBJ_FOSA, OBJ_REPISA, OBJ_TIESTOS, OBJ_BANCO, OBJ_LASCAS, OBJ_TINA, OBJ_TELAR, OBJ_MUEBLE, OBJ_NICHO, type Objeto } from "../systems/vista";
 import { TallerTipo, TallerGrado } from "../../content/obras";
 import { aguaOf } from "../systems/agua";
 import { climateOf } from "../systems/clima";
@@ -47,18 +47,19 @@ import { SKILL_ARTESANIA as ARTESANIA } from "../systems/worktypes";
 import { TOOL_DURABILITY, TOOL_SPEED_PCT, TOOL_STONE } from "../systems/tuning";
 import {
   ELAB, FORMAS, Forma, GRADOS, Grado, HERR_PUNTOS, MATERIALES, MAT_ARCILLA, MAT_BARRO, MAT_CHAMOTA, MAT_FIBRA, MAT_HUESO,
-  MAT_PIEDRA, MAT_PIEL, MAT_MIMBRE, NUM_FORMAS, NUM_PTS, NUM_FAM, PTS_ANIMO, PTS_COSTUMBRE, PTS_HERR, PTS_LUGAR, PTS_MAT,
+  MAT_PIEDRA, MAT_PIEL, MAT_MIMBRE, MAT_CUERO, OFICIOS, NUM_FORMAS, NUM_PTS, NUM_FAM, PTS_ANIMO, PTS_COSTUMBRE, PTS_HERR, PTS_LUGAR, PTS_MAT,
   PTS_NIVEL, PTS_SUERTE, SIN_HERR, Tinte, TITULOS, COSTUMBRE_TITULO, MOTIVOS, MANO_HASTA, PTS_MANO, MANO_PTS, MANO_PIEZAS,
   gradoDe, nombrePieza, tramoDe,
 } from "../../content/formas";
 import { gradoDe6, porque, puntosAnimo, puntosCostumbre, suerte, type CausaCtx } from "./calidad";
+import { EstadoOficios, oficiosDia, responderMaterial, mueblesDe, TINA_DIAS } from "./oficios";
 
 export const ELAB_BLOB = "elaboracion";
 /**
  * 3 desde el tramo 3 (ocho puntos: la mano encendida; las obras a la vista; mano y días de ánimo); 2 desde el tramo 2
  * (siete puntos, al cinto y en el cuerpo, costumbre, piezas con nombre, cuerda, encargos). El 1 y el 2 cargan.
  */
-export const ELAB_FORMAT = 3;
+export const ELAB_FORMAT = 4;
 /** Cada cuánto corre la pasada (reserva, trabajos de tallar y cocer, avisos). */
 export const ELAB_PERIOD = 100;
 /** Una piedra escogida es rara en este lugar si la colonia cavó menos de esto (G13). */
@@ -88,9 +89,9 @@ const H_FINA = 1, H_MAESTRO = 2, H_ODRE = 4, H_ABRIGO = 8, H_CANASTO = 16, H_VAS
 /** Bit de "ya hay una con nombre por ser la primera de su forma" (bits 8 en adelante, uno por forma). */
 const H_PRIMERA = (f: number) => 1 << (8 + f);
 /** Dónde está una pieza que no lleva nadie: -1 en la repisa; MUEBLE en su lugar del mapa (el banco). */
-const MUEBLE = -2;
+export const MUEBLE = -2;
 /** Tramo 3: a la vista en el taller (la obra del arrebato, la pieza de prueba): no se presta, no se gasta, no cuenta. */
-const EXPUESTA = -3;
+export const EXPUESTA = -3;
 /**
  * Mano encendida (regla 6, S6): días seguidos de ánimo alto (≥ MANO_ANIMO) tallando antes de que pueda encenderse, la
  * probabilidad por día (por mil, más por punto de costumbre) y cuánto dura sin usarla.
@@ -278,6 +279,9 @@ interface SavedElab {
   mtros?: number[][];
   prueba?: number[];
   pruebaNo?: number[][];
+  /** FORMAT 4 (E5 a E8): el estado de los oficios (EstadoOficios.toJSON) y las esperas de la carta de piedra buena. */
+  of?: number[];
+  ofNo?: number[][];
   lascas?: number;
   humedoDia?: number;
   abrigoDia?: number;
@@ -291,7 +295,7 @@ export function elaboracionOf(sim: Sim): Elaboracion | undefined {
   return modules.get(sim);
 }
 
-const firstName = (sim: Sim, pid: number) => (pid >= 0 ? (sim.names[pid] ?? "alguien").split(" ")[0] : "alguien");
+export const firstName = (sim: Sim, pid: number) => (pid >= 0 ? (sim.names[pid] ?? "alguien").split(" ")[0] : "alguien");
 
 export class Elaboracion {
   // ---------------------------------------------------------------- piezas (SoA)
@@ -382,13 +386,15 @@ export class Elaboracion {
   pruebaCard = -1;
   pruebaCand = -1;
   pruebaNo = new Map<number, number>();
+  /** E5 a E8 (oficios.ts): la tina, el hilo, la tela, las mantas, los muebles y la carta de piedra buena. */
+  of = new EstadoOficios();
   /** Sube cuando cambia algo que la pantalla muestra. */
   version = 0;
   private rngE: ReturnType<Sim["stream"]> | null = null;
   private rngM: ReturnType<Sim["stream"]> | null = null;
 
   constructor(
-    private readonly sim: Sim,
+    readonly sim: Sim,
     private readonly st: SystemsState,
   ) {}
 
@@ -455,7 +461,7 @@ export class Elaboracion {
   }
 
   /** Una pieza nueva (en la repisa). */
-  private nueva(f: number, mat: number, g: number, pts: ArrayLike<number> | null, autor: number, flags: number, herrG: number): number {
+  nueva(f: number, mat: number, g: number, pts: ArrayLike<number> | null, autor: number, flags: number, herrG: number): number {
     let k = -1;
     for (let i = 0; i < this.n; i++) if (this.flags[i] & FL_LIBRE) { k = i; break; }
     if (k < 0) {
@@ -524,6 +530,7 @@ export class Elaboracion {
     if (a >= 0 && a < h.length && h[a] === k) h[a] = -1;
     if (this.nid[k]) sociedadOf(this.sim)?.quitar(this.nid[k]);
     if (this.forma[k] === Forma.Banco && this.sitio[k] >= 0) vistaOf(this.sim)?.quitarEn?.(this.sitio[k], OBJ_BANCO);
+    if (this.forma[k] >= Forma.Mesa && this.holder[k] === MUEBLE && this.sitio[k] >= 0) vistaOf(this.sim)?.quitarEn?.(this.sitio[k], OBJ_MUEBLE);
     this.flags[k] = FL_LIBRE;
     this.holder[k] = -1;
     this.sitio[k] = -1;
@@ -829,14 +836,14 @@ export class Elaboracion {
     const stone = sim.stock.stone, bone = sa?.bone ?? 0, fuel = sa?.fuel ?? 0, hide = sa?.hide ?? 0;
     if (f === Forma.Cesto) return fuel >= 1 && (sim.saber?.unlocked("tallar") ?? true);
     if (f === Forma.Arpon) return bone >= 2 || (bone >= 1 && stone >= 1);
-    if (f === Forma.Odre) return hide >= 1 && this.sabe("odre");
-    if (f === Forma.Abrigo) return hide >= 2 && this.sabe("ropa_cosida");
+    if (f === Forma.Odre) return hide + this.of.cuero >= 1 && this.sabe("odre");
+    if (f === Forma.Abrigo) return (hide >= 2 || this.of.cuero >= 2) && this.sabe("ropa_cosida");
     if (f === Forma.Banco) return stone >= BANCO_PIEDRA + PIEDRA_PISO && this.sabe("herramienta_dura");
     return stone >= TOOL_STONE || (stone >= 1 && bone >= 1);
   }
 
   /** ¿La colonia sabe esta clave? (sin el saber instalado, todo se sabe, como en las pruebas viejas). */
-  private sabe(key: string): boolean {
+  sabe(key: string): boolean {
     return this.sim.saber?.unlocked(key) ?? true;
   }
 
@@ -1025,9 +1032,15 @@ export class Elaboracion {
       mat = MAT_HUESO;
     } else if (f === Forma.Odre || f === Forma.Abrigo) {
       const need = f === Forma.Odre ? 1 : 2;
-      if (!sa || sa.hide < need) return;
-      sa.hide -= need;
-      mat = MAT_PIEL;
+      // E5: con cuero de la tina, sale de cuero curtido (dura más y suma dos puntos de material).
+      if (this.of.cuero >= need) {
+        this.of.cuero -= need;
+        mat = MAT_CUERO;
+      } else {
+        if (!sa || sa.hide < need) return;
+        sa.hide -= need;
+        mat = MAT_PIEL;
+      }
     } else if (f === Forma.Banco) {
       if (sim.stock.stone < BANCO_PIEDRA) return;
       mat = this.elegirPiedra(BANCO_PIEDRA, true);
@@ -1087,7 +1100,7 @@ export class Elaboracion {
   }
 
   /** Los siete puntos de mano (regla 5, sin el gusto: ver la decisión del tramo 2). */
-  private puntos(pid: number, herr: number, lugar: number, mat: number, fam = 0): number[] {
+  puntos(pid: number, herr: number, lugar: number, mat: number, fam = 0): number[] {
     const sim = this.sim;
     const pp = sim.people;
     const nivel = Math.max(0, Math.min(20, pp ? pp.skillLevel(pid, ARTESANIA) | 0 : 0));
@@ -1116,7 +1129,7 @@ export class Elaboracion {
     const c = this.costumbre.get(pid);
     return c ? c.reduce((x, y) => x + y, 0) : 0;
   }
-  private sumarCostumbre(pid: number, fam: number, n = 1): void {
+  sumarCostumbre(pid: number, fam: number, n = 1): void {
     if (pid < 0 || fam < 0 || fam >= NUM_FAM) return;
     let c = this.costumbre.get(pid);
     if (!c) this.costumbre.set(pid, (c = new Array<number>(NUM_FAM).fill(0)));
@@ -1163,7 +1176,7 @@ export class Elaboracion {
    * La primera fina y la primera de maestro: momento (como mucho uno por día, cola de la 6e) y hecho en la crónica. Y
    * las piezas con nombre (regla 8): la de maestro y la primera de cada forma hecha aquí, con su nombre en la lengua.
    */
-  private hito(k: number, a: number, pos: number): void {
+  hito(k: number, a: number, pos: number): void {
     const sim = this.sim;
     const g = this.grado[k];
     const f = this.forma[k];
@@ -1194,7 +1207,7 @@ export class Elaboracion {
   }
 
   /** Le da nombre a una pieza (regla 8): en la lengua, con dueño (su autor, el del encargo o la colonia) y un hecho en la crónica. */
-  private nombrar(k: number, por: string, dueno = -1, dado?: { w: string; g: string }): void {
+  nombrar(k: number, por: string, dueno = -1, dado?: { w: string; g: string }): void {
     const sim = this.sim;
     if (this.nid[k]) return;
     const f = this.forma[k];
@@ -1578,6 +1591,14 @@ export class Elaboracion {
       if (a >= 0 && this.mano[a] === k) this.mano[a] = -1;
       this.holder[k] = EXPUESTA;
       this.nombrar(k, "prueba");
+      // En su nicho del taller (objeto con la forma): se ve y se toca.
+      const vi = vistaOf(sim);
+      const tl = obrasOf(sim)?.tallerDeOficio(TallerTipo.Tallado) ?? null;
+      const nicho = vi?.ponerCerca(OBJ_NICHO, 1, 3, true, tl ? tl.pos : undefined) ?? null;
+      if (nicho && vi) {
+        this.sitio[k] = nicho.pos;
+        vi.ponerN(nicho, this.forma[k]);
+      }
       const w = this.nombres.get(this.nid[k])?.w ?? pieza;
       sim.say(ELAB.pruebaOk(who, pieza));
       sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, a: pid, s: "pieza:prueba:maestro", s2: w, x: ELAB.cronicaPruebaOk(full, pieza, w) });
@@ -1597,7 +1618,7 @@ export class Elaboracion {
    * si quedó, o por qué no.
    */
   encargar(f: number, mat: number, para: number, mejor: boolean): string {
-    if (!Number.isInteger(f) || f < 0 || f >= NUM_FORMAS || f === Forma.Vasija) return "";
+    if (!Number.isInteger(f) || f < 0 || f >= Forma.Mesa || f === Forma.Vasija) return "";
     if (this.encargos.length >= ENCARGOS_MAX) return ELAB.encargoLleno;
     if (!this.sabe(FORMAS[f].clave)) return ELAB.encargoNoSabe(FORMAS[f].plural);
     const okMat = Number.isInteger(mat) && mat >= 0 && mat < MATERIALES.length && MATERIALES[mat].mat > 0 && FORMAS[f].clase === "piedra";
@@ -1638,7 +1659,7 @@ export class Elaboracion {
   }
 
   /** El colono (ranura) de la persona, o -1. */
-  private agenteDe(pid: number): number {
+  agenteDe(pid: number): number {
     const ag = this.sim.agents;
     for (let a = 0; a < ag.count; a++) if (ag.nameId[a] === pid && ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) return a;
     return -1;
@@ -2013,6 +2034,7 @@ export class Elaboracion {
   responder(card: number, option: number): void {
     if (card >= 0 && card === this.aprCard) return this.responderAprendiz(option);
     if (card >= 0 && card === this.pruebaCard) return this.responderPrueba(option);
+    if (card >= 0 && card === this.of.cartaMat) return responderMaterial(this, option);
     if (card < 0 || card !== this.bancoCard) return;
     this.bancoCard = -1;
     const sim = this.sim;
@@ -2125,6 +2147,7 @@ export class Elaboracion {
     this.manoDia();
     this.aprendicesDia();
     this.pruebaDia();
+    oficiosDia(this);
     // La demanda del día entra en la media; lo de hoy pasa a ayer.
     const hoy = this.usaronHoy(this.otrosTmp);
     for (let f = 0; f < Forma.Vasija; f++) {
@@ -2257,6 +2280,8 @@ export class Elaboracion {
     for (const [ap, ma] of this.maestroDe) if (ma === pid0) extra.push(ELAB.fichaMaestroDe(firstName(sim, ap)));
     const j = pid0 >= 0 ? this.juegaA(pid0) : -1;
     if (j >= 0) extra.push(ELAB.fichaJuega(ELAB.juguetes[j]));
+    if (pid0 >= 0 && pid0 === this.of.hila) extra.push(OFICIOS.fichaHila);
+    if (pid0 >= 0 && pid0 === this.of.carpintero) extra.push(OFICIOS.fichaCarpintero);
     if (extra.length) out.mano = extra.join(" ");
     const c = a >= 0 && a < this.cinto.length ? this.cinto[a] : -1;
     if (c >= 0) out.cinto = ELAB.cinto(FORMAS[this.forma[c]].nombre + " de piel", this.odreLleno[a] === 1, tramoDe(this.forma[c], this.tramo(c)));
@@ -2275,7 +2300,7 @@ export class Elaboracion {
   /** La tarjeta del objeto de la elaboración en la casilla `i` (repisa, fosa, tiestos o vasijas), o null. */
   tarjetaEn(i: number): ElabTarjeta | null {
     const o = vistaOf(this.sim)?.objetoEn(i);
-    if (!o || (o.t !== OBJ_REPISA && o.t !== OBJ_FOSA && o.t !== OBJ_TIESTOS && o.t !== OBJ_VASIJAS && o.t !== OBJ_BANCO && o.t !== OBJ_LASCAS)) return null;
+    if (!o || (o.t !== OBJ_REPISA && o.t !== OBJ_FOSA && o.t !== OBJ_TIESTOS && o.t !== OBJ_VASIJAS && o.t !== OBJ_BANCO && o.t !== OBJ_LASCAS && o.t < OBJ_TINA)) return null;
     return this.tarjeta(o);
   }
 
@@ -2304,6 +2329,38 @@ export class Elaboracion {
       return { titulo: ELAB.banco, lineas, aviso: "" };
     }
     if (o.t === OBJ_VASIJAS) return this.tarjetaVasijas();
+    return this.tarjetaOficio(o);
+  }
+
+  /** Tramo 3: las tarjetas de la tina, el telar, un mueble y el nicho de la pieza de prueba. */
+  private tarjetaOficio(o: Objeto): ElabTarjeta | null {
+    const sim = this.sim;
+    const of = this.of;
+    if (o.t === OBJ_TINA) {
+      const lineas: string[] = [];
+      if (!this.sabe("cuero")) lineas.push(OFICIOS.tinaOlvidada);
+      else if (of.tinaN > 0) lineas.push(OFICIOS.tinaCurtiendo(of.tinaN, Math.max(1, Math.min(TINA_DIAS, Math.ceil((of.tinaHasta - sim.tick) / TICKS_PER_DAY)))));
+      else lineas.push(OFICIOS.tinaSeca);
+      lineas.push(OFICIOS.cueroHay(of.cuero), OFICIOS.tinaOlor);
+      return { titulo: OFICIOS.tina, lineas, aviso: "" };
+    }
+    if (o.t === OBJ_TELAR) {
+      const lineas: string[] = [];
+      if (!this.sabe("tela")) lineas.push(OFICIOS.telarOlvidado);
+      else lineas.push(of.teje >= 0 ? OFICIOS.telarTeje(firstName(sim, of.teje)) : OFICIOS.telarQuieto);
+      lineas.push(OFICIOS.hiloHay(of.hilo), OFICIOS.telaHay(of.tela), OFICIOS.mantas(of.mantas, obrasOf(sim)?.lugaresDormir() ?? 0));
+      return { titulo: OFICIOS.telar, lineas, aviso: "" };
+    }
+    if (o.t === OBJ_MUEBLE || o.t === OBJ_NICHO) {
+      let k = -1;
+      for (let j = 0; j < this.n; j++) if (!(this.flags[j] & FL_LIBRE) && this.sitio[j] === o.pos && (this.holder[j] === MUEBLE || this.holder[j] === EXPUESTA)) k = j;
+      const pv = k >= 0 ? this.piezaVista(k) : null;
+      if (!pv) return null;
+      const lineas = [pv.l1, pv.porque, pv.hecho];
+      if (pv.nombre) lineas.unshift(pv.nombre);
+      lineas.push(o.t === OBJ_MUEBLE ? OFICIOS.muebleEn : ELAB.prueba);
+      return { titulo: o.t === OBJ_MUEBLE ? (FORMAS[this.forma[k]]?.nombre ?? "Mueble").replace(/^./, (c) => c.toUpperCase()) : "Pieza de prueba", lineas, aviso: "" };
+    }
     return null;
   }
 
@@ -2388,7 +2445,7 @@ export class Elaboracion {
     const c = this.cuenta(new Int32Array(NUM_FORMAS));
     const formas: EncargarVista["formas"] = [];
     for (let f = 0; f < NUM_FORMAS; f++) {
-      if (f === Forma.Vasija || f === Forma.Banco || !this.sabe(FORMAS[f].clave)) continue;
+      if (f === Forma.Vasija || f >= Forma.Banco || !this.sabe(FORMAS[f].clave)) continue;
       if (f === Forma.Arpon && sim.saber && !sim.saber.unlocked("arpon")) continue;
       formas.push({ f, nombre: FORMAS[f].nombre, falta: Math.max(0, r[f] - c[f]) });
     }
@@ -2598,6 +2655,8 @@ export class Elaboracion {
       mtros: [...this.maestros.entries()].sort((x, y) => x[0] - y[0]),
       prueba: [this.pruebaPid, this.pruebaCard, this.pruebaCand],
       pruebaNo: [...this.pruebaNo.entries()].sort((x, y) => x[0] - y[0]),
+      of: this.of.toJSON(),
+      ofNo: this.of.noJSON(),
       lascas: this.lascas,
       humedoDia: this.humedoDia,
       abrigoDia: this.abrigoDia,
@@ -2694,6 +2753,8 @@ export class Elaboracion {
     this.pruebaCand = int(o.prueba?.[2], -1);
     this.pruebaNo.clear();
     for (const r of o.pruebaNo ?? []) if (Array.isArray(r) && r.length >= 2) this.pruebaNo.set(int(r[0]), int(r[1]));
+    this.of = new EstadoOficios();
+    this.of.fromJSON(o.of, o.ofNo);
     this.humedoDia = int(o.humedoDia, -1);
     this.abrigoDia = int(o.abrigoDia, -1);
     this.dotacion = Math.max(0, Math.min(100, int(o.dotacion)));
@@ -2754,11 +2815,12 @@ export function marcaDe(nombre: string): number {
 /** Valida un bloque "elaboracion" (lanza si está dañado). */
 export function parseElabBlob(buf: ArrayBuffer): SavedElab {
   const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as Partial<SavedElab>;
-  if (!o || typeof o !== "object" || (o.v !== ELAB_FORMAT && o.v !== 2 && o.v !== 1) || !Array.isArray(o.p)) throw new Error("bloque de elaboración inválido");
+  if (!o || typeof o !== "object" || (o.v !== ELAB_FORMAT && o.v !== 3 && o.v !== 2 && o.v !== 1) || !Array.isArray(o.p)) throw new Error("bloque de elaboración inválido");
   const arr = (v: unknown) => (Array.isArray(v) ? (v as number[]) : []);
   const opt = <T>(v: unknown): T | undefined => (v === undefined ? undefined : (v as T));
   return {
-    ...(o.v === ELAB_FORMAT
+    ...(o.v === ELAB_FORMAT ? { of: opt<number[]>(o.of), ofNo: opt<number[][]>(o.ofNo) } : {}),
+    ...(o.v === ELAB_FORMAT || o.v === 3
       ? {
           mano: opt<number[][]>(o.mano), manoDias: opt<number[][]>(o.manoDias), obrasN: opt<number>(o.obrasN),
           apr: opt<number[][]>(o.apr), aprCard: opt<number>(o.aprCard), aprPar: opt<number[]>(o.aprPar), aprNo: opt<number>(o.aprNo),
@@ -2867,6 +2929,7 @@ export function installElaboracion(sim: Sim, st: SystemsState): Elaboracion | un
   });
   const ob = obrasOf(sim);
   if (ob) ob.bancoHook = (tiles) => e.bancoEn(tiles);
+  if (ob) ob.mueblesHook = (tiles, camas) => mueblesDe(e, tiles, camas);
   const agua = aguaOf(sim);
   if (agua) {
     agua.odreHook = { beber: (a) => e.beberOdre(a), llenar: (a) => e.llenarOdre(a) };
