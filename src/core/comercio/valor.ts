@@ -38,6 +38,7 @@ import {
   APRECIAN,
   AGRAVIO_PIDE_TOPE,
   MUDO_DEJAMOS,
+  ESTACION_PCT,
   type Bien,
   type Clausula,
   type PideClausula,
@@ -182,16 +183,29 @@ export function hartazgo(h: number, m = 0): Clausula | null {
   return { k: "hartazgo", p: Math.max(HARTAZGO_PISO, 100 - HARTAZGO_PCT * (h + m)), n: h, m };
 }
 
-/** Lo que vale para el clan un lote que le damos. */
-export function lineaDamos(cat: Cat, n: number, bioma: number, values: readonly number[], h: number, m = 0, cul?: Cultura): Linea {
+/**
+ * Tramo 2: el precio de la estación (`est` 0..3; −1 sin estación) para la comida, la leña y el cuero (null si no pesa).
+ * Va justo después de la base: es lo que la cosa vale ese día en cualquier parte.
+ */
+export function estacion(cat: Cat, est: number): Clausula | null {
+  const t = ESTACION_PCT[cat];
+  if (!t || est < 0 || est > 3 || t[est] === 100) return null;
+  return { k: "estacion", p: t[est], n: est };
+}
+
+/** Lo que vale para el clan un lote que le damos (`est`: la estación, tramo 2). */
+export function lineaDamos(cat: Cat, n: number, bioma: number, values: readonly number[], h: number, m = 0, cul?: Cultura, est = -1): Linea {
   const cl: Clausula[] = [base(cat, n)];
-  for (const c of [aprecian(cul, bienDe(cat)), escasez(bioma, cat), gusto(values, cat), hartazgo(h, m)]) if (c) cl.push(c);
+  for (const c of [estacion(cat, est), aprecian(cul, bienDe(cat)), escasez(bioma, cat), gusto(values, cat), hartazgo(h, m)]) if (c) cl.push(c);
   return { cat, n, v: aplicar(cl), cl };
 }
 
-/** Lo que vale para el clan lo que nos trae (su tierra lo da: barato; el viaje lo encarece). */
-export function lineaRecibimos(cat: Cat, n: number, dias: number): Linea {
-  const cl: Clausula[] = [base(cat, n), { k: "sobra", p: SOBRA_TRAEN }];
+/** Lo que vale para el clan lo que nos trae (su tierra lo da: barato; el viaje lo encarece; `est`: la estación). */
+export function lineaRecibimos(cat: Cat, n: number, dias: number, est = -1): Linea {
+  const cl: Clausula[] = [base(cat, n)];
+  const e = estacion(cat, est);
+  if (e) cl.push(e);
+  cl.push({ k: "sobra", p: SOBRA_TRAEN });
   if (dias > 0) cl.push({ k: "distancia", p: 100 + DISTANCIA_POR_DIA * dias, n: dias });
   return { cat, n, v: aplicar(cl), cl };
 }

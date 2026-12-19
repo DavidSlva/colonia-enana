@@ -3024,6 +3024,47 @@ Cada ficha sigue la plantilla de "Descubrimientos que se ven" (vista, mecánica,
 - *Momento:* ninguno: basta con que se lea.
 - *Era y fase:* todas; 7c, tramo 1. *Costo:* armar la propuesta mira las piezas de la repisa (unas decenas), una vez por visita.
 
+**Fichas del tramo 2 (caravanas propias, rutas y precios de la estación)**, escritas antes del código (cimiento 19; decisión "Fase 7c, tramo 2" en `docs/decisiones.md`).
+
+**Ficha 28 · Los que van: la caravana propia** (`los_que_van`, clave `caravana_propia`).
+- *Vista:* en la ficha de un clan del mapa del mundo, el botón **🐂 Ir a tratar** (gris con su causa si no se puede: "Falta saber: Los que van", "Ya hay una caravana en camino", "Los Peñahonda no quieren tratar: …"); en 🏘 Pueblo, el mismo botón para una ciudad hija. Al tocarlo llega una **carta Sí/No** ("Los que van: a los Peñahonda") con quién va (la voz del trato y sus cargadores, por nombre), qué lleva, la comida del camino y los días de ida y vuelta; la causa dice lo que pagan bien allá y el peligro del camino en palabras ("el camino es peligroso: un clan belicoso"). En el mapa del mundo, la caravana es un punto con fardos que anda por su ruta y su línea dice "vuelven en 3 días". En casa, sus camas quedan vacías.
+- *Mecánica:* van de 2 a 4 adultos N0 (nunca la Voz de la sociedad, quien tiene cosas a su nombre, una embarazada, alguien en crisis ni el único que sabe algo: la carta no los ofrece). Lleva lo apartado que más vale **allá** (`damosPara`, sin lo que su tierra ya da ni lo de la lista Nunca ni un tabú sabido), hasta dos cargas por persona; la comida del camino (una ración por persona y día: lo que habrían comido en casa). Allá tratan solos con lo que pide el clan (`pideDe`: confianza, cuenta, voz, agravios) y **sin el recargo del camino**: lo cargamos nosotros. Lo que no alcanzan a traer queda a favor en la cuenta. Un tabú que no sabíamos se rompe allá: devuelven lo ofendido y queda el agravio. Con una ciudad hija, cambian comida por piedra a precio justo de la estación y la cuenta entre ciudades lo anota (apego).
+- *Reemplaza:* esperar a que vengan. La visita sigue.
+- *Historia:* la primera caravana se anota con quién la guió ("Orla guió la primera caravana de la colonia, a los Peñahonda"); cada vuelta deja su hecho con lo que trajeron y lo que pasó.
+- *Momento:* "Sale la primera caravana de la colonia".
+- *Era y fase:* Asentamiento; 7c, tramo 2. *Costo:* una caravana a la vez, una cuenta por día.
+
+**Ficha 29 · La ruta que se aprende**.
+- *Vista:* en el mapa del mundo, la línea de la ruta entre la ciudad y su destino: **senda** punteada mientras se usó poco, **camino** de línea llena desde el tercer viaje, más gruesa con el uso; en rojo un tiempo si allí murió alguien ("peligrosa"). Su nombre sale de lo que más trae ("el Camino del cuero").
+- *Mecánica:* el riesgo de cada día de marcha es el de la celda que cruza (`riesgoCelda` de la 7b: clan belicoso, fieras, frío, sed, río) **dividido por lo que se conoce la ruta**: ×100 / (100 + 25 × viajes), hasta un tercio. Un percance mata a uno (una vez de cada tres) o se lleva un cuarto de la carga; la muerte se sabe cuando vuelven.
+- *Reemplaza:* "vive a N días" de la ficha del clan.
+- *Historia:* cuando una senda pasa a camino, la crónica la nombra.
+- *Momento:* "La senda a los Peñahonda ya es un camino".
+- *Era y fase:* Asentamiento; 7c, tramo 2. *Costo:* una ruta por destino, sus celdas se calculan al dibujar.
+
+**Ficha 30 · Lo que vuelven contando**.
+- *Vista:* la carta de vuelta ("Volvió la caravana de los Peñahonda") con lo que trajeron, lo que se dio, lo que pasó en el camino y **lo que contaron**: lo que falta en su tierra, lo que aprecian, un tabú que notó la voz, quién vive más allá y si se arma.
+- *Mecánica:* lo contado es verdad del estado (la escasez de su bioma, sus gustos, el clan más cercano a ellos y si es belicoso) y se vuelve saber: lo que aprecian y sus tabúes notados quedan en la ficha del clan.
+- *Reemplaza:* las noticias de los viajeros, que siguen.
+- *Historia:* cada vuelta es un hecho con quién la guió; **"La mula que sabía el camino"** (suceso raro): si mueren todos en una ruta ya andada y la colonia tiene corral, el animal vuelve solo con la mitad de la carga.
+- *Momento:* la primera vuelta.
+- *Era y fase:* Asentamiento; 7c, tramo 2. *Costo:* nada nuevo.
+
+**Ficha 31 · El precio de la estación**.
+- *Vista:* en "¿Por qué este precio?", una línea más para la comida, la leña y el cuero: "Es invierno: no crece nada (×1,5)", "Es otoño: la cosecha llena los graneros (×0,75)".
+- *Mecánica:* la comida vale ×1,25 en primavera (lo guardado se acaba), ×0,75 en otoño y ×1,5 en invierno; la leña ×0,75 en verano y ×1,5 en invierno; el cuero ×0,75 en verano y ×1,25 en invierno. Vale para lo que damos, lo que recibimos y el trato entre ciudades; las piezas no cambian.
+- *Reemplaza:* el precio igual todo el año.
+- *Historia:* —. *Momento:* ninguno: basta con que se lea.
+- *Era y fase:* todas; 7c, tramo 2. *Costo:* una cláusula.
+
+**Ficha 32 · La deuda que se hereda**.
+- *Vista:* en la ficha del clan, la cuenta dice de quién es la palabra: "les debemos un favor (−40) · la palabra es de Brenna, heredada de Orla"; la carta "Los Peñahonda piden lo suyo" la nombra.
+- *Mecánica:* cuando la colonia debe a un clan, la palabra es de la voz del trato de entonces. Si muere: un clan amigo (confianza 50 o más) perdona la mitad; si no, la hereda su hija o hijo mayor (o su pareja); con la ley "a quien lo trabaja" (sociedad tramo 3), la nueva voz del trato. Quien la hereda la carga en el ánimo hasta que la cuenta vuelve a cero; sin herederos, la deuda es de todos.
+- *Reemplaza:* la cuenta sin dueño.
+- *Historia:* "Brenna heredó la deuda de su madre Orla con los Peñahonda" y el perdón de un clan amigo quedan en la crónica.
+- *Momento:* ninguno.
+- *Era y fase:* Asentamiento; 7c, tramo 2, con la sociedad. *Costo:* un número por clan.
+
 **Era del Bronce y las Runas**
 
 **Ficha 13 · Piedra que pesa** (`balanza`).
