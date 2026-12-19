@@ -973,5 +973,8 @@ body.tira-on #log { max-height: calc(2 * 1.35em); overflow: hidden; }
 /* Fase 7c, tramo 1: la marca de calidad de una pieza en la carta de trato y lo que la voz notó de sus tabúes. */
 .tr-m { opacity: .8; letter-spacing: 1px; }
 .tr-aviso { font-size: 12px; margin: 0 0 4px; line-height: 1.3; color: #f0c27a; }
+
+/* Fase 7, tramo 3: el "¿Por qué?" de cada ley se toca con el dedo (≥ 44 px). */
+.soc-ley summary { min-height: 44px; line-height: 44px; cursor: pointer; }
 /* Fase 6b-3: el viento del lugar en la tarjeta de elegir lugar. */
 .site-wind { font-size: 13px; color: #b8c8d4; margin: 4px 0 2px; }

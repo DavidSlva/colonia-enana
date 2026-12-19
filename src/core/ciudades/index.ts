@@ -52,7 +52,7 @@ import type { SystemsState } from "../systems/state";
 import type { PathFinder } from "../path";
 import { CIUDADES_TXT as T, listaNombres, partesFrase } from "../../content/ciudades";
 import { aprender, nuevoResumen, pasoDormido, prestar, comidaDe, piedraDe, HIST_DIAS, type Muestra, type Resumen, type Tasas } from "./dormida";
-import { causasApego, metaApego, tramoDe, elegirPeticion, DIALECTO_UMBRAL, type CausaApego, type PeticionTipo, type Tramo } from "./apego";
+import { causasApego, metaApego, tramoDe, elegirPeticion, leyesDistintas, DIALECTO_UMBRAL, type CausaApego, type PeticionTipo, type Tramo } from "./apego";
 import { celdaDelDia, riesgoCelda, PERDIDA_CARGA, type CausaCamino } from "./caravanas";
 
 export { aprender, pasoDormido, nuevoResumen, prestar, HIST_DIAS, ENCARGO_PCT, type Muestra, type Resumen, type Tasas } from "./dormida";
@@ -164,6 +164,8 @@ export interface Ciudad {
   saberIds: string[];
   /** Sucesos raros que tuvo dormida y todavía no se contaron en su mapa. */
   sucesos: SucesoDormido[];
+  /** Fase 7, tramo 3: las leyes que rigen en ella ("ronda:0"; las anota src/core/sociedad/leyes.ts). */
+  leyes?: string[];
 }
 
 /** Una persona con ficha que se recuerda de una ciudad (para el gobernador). */
@@ -807,6 +809,7 @@ export class CiudadesModule {
       recibio: c.recibio,
       parientes: c.parientes,
       favor: c.favor,
+      leyes: leyesDistintas(c.leyes, this.entry(0)?.leyes),
     });
   }
 

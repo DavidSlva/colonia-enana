@@ -11,6 +11,11 @@ import { sociedadOf, RITO_PIDE } from "../core/sociedad";
 import { loreOf } from "../core/lore";
 import { aguaOf } from "../core/systems/agua";
 import { CosaTipo, Causa } from "../content/sociedad";
+import { leyesOf } from "../core/sociedad/leyes";
+import { elaboracionOf } from "../core/elaboracion";
+import { People } from "../core/people/people";
+import { F, NUM_FACETS } from "../core/people/data";
+import { Forma, Grado, MAT_PIEDRA } from "../content/formas";
 
 export function demoSociedad(sim: Sim): [number, number, number] | null {
   const so = sociedadOf(sim);
@@ -66,6 +71,22 @@ export function demoSociedad(sim: Sim): [number, number, number] | null {
       auto: 0,
     });
     so.pend.push({ tipo: "her", card, cosa: id, a, b, ca: "su pareja", cb: "lo trabajaba", muerto: ad[ad.length - 1], voz: false });
+  }
+  // Tramo 3: dos leyes que rigen (la piedra de las leyes), lo fino en manos de uno y la carta de la ley de lo fino.
+  const le = leyesOf(sim);
+  const el = elaboracionOf(sim);
+  const pe = sim.people instanceof People ? sim.people : null;
+  if (le && el && pe) {
+    le.leyes.push({ id: "ronda", v: 0, desde: sim.tick, quien: "la Voz", causa: "rompieron la ronda del agua 2 veces en un mes", m0: 3, r: 1, c: 1, sc: 0, fx: 0, disp: sim.tick });
+    const rico = grupo[1] ?? ad[1];
+    el.dar(pe.agentOf[rico], Forma.Pico, MAT_PIEDRA, Grado.Fino);
+    for (const p of ad) if (p !== rico) el.perder(pe.agentOf[p]);
+    for (const p of ad.filter((q) => q !== rico && q !== so.voz).slice(0, 3)) pe.facet[p * NUM_FACETS + F.vanidad] = 90;
+    le.ultimaProp = -TICKS_PER_DAY * 100;
+    const x2 = le as unknown as { piedraDia(): void; proponer(a: number[]): void };
+    x2.piedraDia();
+    x2.proponer(so.adultos()); // la carta de tres toques de la ley de lo fino
+    le.leyes.push({ id: "herencia", v: 1, desde: sim.tick, quien: "la Voz", causa: "dos pleitearon por el pozo", m0: 0, r: 0, c: 0, sc: 0, fx: 1, disp: sim.tick });
   }
   so.version++;
   return [hx, hy, z];
