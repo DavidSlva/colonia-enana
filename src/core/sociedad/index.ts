@@ -49,8 +49,10 @@ import { erasOf } from "../eras";
 import { vistaGanchos } from "../systems/vista-ganchos";
 import { Tile } from "../map";
 import { ESFERAS_DEF } from "../../content/tradicion";
-import { MK_HABLA, MK_RITO, MK_DISPUTA, MK_TURNO } from "./marcas";
-export { MK_HABLA, MK_RITO, MK_DISPUTA, MK_TURNO };
+import { MK_HABLA, MK_RITO, MK_DISPUTA, MK_TURNO, MK_LEYES } from "./marcas";
+export { MK_HABLA, MK_RITO, MK_DISPUTA, MK_TURNO, MK_LEYES };
+import { installLeyes } from "./leyes";
+import { CLASES } from "../../content/leyes";
 import {
   CosaTipo,
   Causa,
@@ -224,6 +226,8 @@ interface LejCtx {
   rito: boolean;
   exigidos: Set<number>;
   cuentas: Map<number, number>;
+  /** Tramo 3: lo que la ley del rito resta (≤ 0). */
+  ley: number;
 }
 
 interface Ronda {
@@ -280,6 +284,36 @@ export interface SociedadView {
   /** Tramo 2: la fe (S6, S7), el consejo y lo viejo. */
   fe: { credos: CredoView[]; sin?: string; deseo?: string };
   consejo?: string;
+  /** Tramo 3: leyes, gobierno y clases (src/core/sociedad/leyes.ts). */
+  leyes?: import("./leyes").LeyesView;
+}
+
+/**
+ * Tramo 3 (src/core/sociedad/leyes.ts): lo que las leyes, las clases y el gobierno le suman a la sociedad sin
+ * reescribirla. Sin leyes, cada gancho devuelve lo neutro (lo de los tramos 1 y 2 no cambia).
+ */
+export interface LeyGanchos {
+  respaldo(): CausaView[];
+  /** Divide la probabilidad de romper la ronda (1 sin ley). */
+  rondaDiv(): number;
+  rompioRonda(p: number, victima: number): void;
+  /** 0 sin ley de herencias, 1 a la sangre, 2 a quien lo trabaja. */
+  herencia(): number;
+  porLey(gana: number, pierde: number, cosa: string, muerto: number): void;
+  /** ¿La ley de herencias descarta al falso heredero? (y lo juzga). */
+  falso(f: number, cosa: string): boolean;
+  pleito(a: number, b: number, cosa: string): void;
+  /** Lo que la ley del rito suma a la lejanía (≤ 0). */
+  lejaniaLey(): number;
+  /** Rango por la clase (0 si no suma). */
+  rangoClase(p: number): number;
+  /** Los de a mano que envidian lo fino, si son bando (o null). */
+  bandoMano(adultos: number[]): number[] | null;
+  manoContra(): boolean;
+  persona(p: number, out: PersonaSociedad): void;
+  view(): import("./leyes").LeyesView;
+  nivel(push: (t: number, pos: number, d: number) => void): void;
+  tile(i: number): SociedadTile | null;
 }
 
 export interface CredoView {
@@ -301,6 +335,9 @@ export interface SociedadTile {
 
 export interface PersonaSociedad {
   rol?: string;
+  /** Tramo 3: su clase (lo que tiene en la mano) y lo que piensa de las leyes y las que rompió. */
+  clase?: string;
+  leyes?: string[];
   suyo: string[];
   bando?: string;
   agravios: string[];
@@ -368,6 +405,8 @@ export class Sociedad implements ObjetosConDueno {
   falsoPpm = FALSO_PPM;
   /** Sube con cada cambio que ve la pantalla. */
   version = 0;
+  /** Tramo 3: las leyes, las clases y el gobierno (src/core/sociedad/leyes.ts), o null. */
+  leyHook: LeyGanchos | null = null;
 
   constructor(private readonly sim: Sim) {}
 
@@ -375,12 +414,12 @@ export class Sociedad implements ObjetosConDueno {
     return this.sim.people instanceof People ? this.sim.people : null;
   }
 
-  private name(p: number): string {
+  name(p: number): string {
     return this.sim.names[p] ?? "Alguien";
   }
 
   /** ¿Persona viva con colono? */
-  private vivo(p: number): boolean {
+  vivo(p: number): boolean {
     const pe = this.pe;
     if (!pe || p < 0 || p >= pe.count || pe.dead[p] || pe.deathTick[p] > 0) return false;
     const a = pe.agentOf[p];
@@ -388,7 +427,7 @@ export class Sociedad implements ObjetosConDueno {
     return a >= 0 && a < ag.count && ag.tier[a] !== Tier.Free && ag.activity[a] !== Activity.Dead && ag.nameId[a] === p;
   }
 
-  private adulto(p: number): boolean {
+  adulto(p: number): boolean {
     return this.vivo(p) && (this.pe!.lifeStage(p) ?? 1) !== 0;
   }
 
@@ -408,11 +447,11 @@ export class Sociedad implements ObjetosConDueno {
     return out.sort((x, y) => x - y);
   }
 
-  private facet(p: number, f: number): number {
+  facet(p: number, f: number): number {
     return this.pe!.facet[p * NUM_FACETS + f];
   }
 
-  private valor(p: number, v: number): number {
+  valor(p: number, v: number): number {
     const pe = this.pe!;
     return pe.value[p * NUM_VALUES + v];
   }
@@ -492,6 +531,7 @@ export class Sociedad implements ObjetosConDueno {
     for (const b of this.bandos) if (this.enContra(b)) causas.push({ label: RESPALDO.bando(this.bandoNombre(b)), value: -6 });
     if (this.ritoPesa().length) causas.push({ label: RESPALDO.ritoEspera, value: -3 });
     for (const t of this.temps) if (t.u > sim.tick) causas.push({ label: RESPALDO[t.id] as string, value: t.v });
+    if (this.leyHook) causas.push(...this.leyHook.respaldo());
     causas.sort((x, y) => Math.abs(y.value) - Math.abs(x.value) || x.label.localeCompare(y.label));
     let total = 0;
     for (const c of causas) total += c.value;
@@ -505,7 +545,7 @@ export class Sociedad implements ObjetosConDueno {
 
   // ---------------------------------------------------------------- ánimo (gancho)
 
-  private animoAdd(p: number, l: string, v: number, dur: number): void {
+  animoAdd(p: number, l: string, v: number, dur: number): void {
     const list = (this.animo.get(p) ?? []).filter((x) => x.l !== l && x.u > this.sim.tick);
     list.push({ l, v, u: this.sim.tick + dur });
     this.animo.set(p, list);
@@ -528,7 +568,7 @@ export class Sociedad implements ObjetosConDueno {
     return s;
   }
 
-  private agraviar(de: number, contra: number, m: string, op: number): void {
+  agraviar(de: number, contra: number, m: string, op: number): void {
     if (de === contra || de < 0 || contra < 0) return;
     this.pe?.adjustOpinion(de, contra, op);
     this.agravios = this.agravios.filter((g) => !(g.de === de && g.contra === contra) && g.hasta > this.sim.tick);
@@ -694,6 +734,19 @@ export class Sociedad implements ObjetosConDueno {
       else if (a.causa === PRETENSION.pareja) b = hs.find((h) => h.causa.includes("otra unión"));
     }
     c.u = c.u.filter((x) => x[0] !== muerto);
+    // Tramo 3: con ley de herencias no hay pleito entre la sangre y quien lo trabajaba: decide la ley.
+    const porLey = this.leyHook?.herencia() ?? 0;
+    if (a && b && porLey && (porLey === 1 || b.causa === PRETENSION.trabaja)) {
+      const gana = porLey === 1 ? a.id : b.id;
+      const pierde = gana === a.id ? b.id : a.id;
+      c.d = gana;
+      c.c = gana === a.id ? Causa.Heredo : Causa.Cuida;
+      c.desde = sim.tick;
+      this.stats.herencias++;
+      this.agraviar(pierde, gana, AGRAVIO.pleito(cosa), -6);
+      this.leyHook!.porLey(gana, pierde, cosa, muerto);
+      return;
+    }
     if (a && b) {
       // Pleito: la carta espera; mientras, la cosa no es de nadie.
       c.d = -1;
@@ -716,12 +769,13 @@ export class Sociedad implements ObjetosConDueno {
       });
       this.pend.push({ tipo: "her", card, cosa: c.id, a: a.id, b: b.id, ca: a.causa, cb: b.causa, muerto, voz: voz >= 0 || cj, ...(cj ? { cj: true } : {}) });
       this.stats.pleitos++;
+      this.leyHook?.pleito(a.id, b.id, cosa);
       this.version++;
       return;
     }
     // Tramo 2: un falso heredero dice que el muerto se lo prometió.
     const f = this.falsoHeredero(muerto, hs.map((h) => h.id), trab);
-    if (f >= 0) {
+    if (f >= 0 && !this.leyHook?.falso(f, cosa)) {
       c.d = -1;
       const ex = a ? [a.id, f] : [f];
       const voz = this.voz >= 0 && this.vivo(this.voz) && !ex.includes(this.voz) ? this.voz : -1;
@@ -1162,6 +1216,7 @@ export class Sociedad implements ObjetosConDueno {
       const ley = this.valor(p, V.ley);
       if (ley <= -VALUE_SHOWN) ppm *= 2;
       else if (ley >= VALUE_SHOWN) ppm = Math.trunc(ppm / 3);
+      if (this.leyHook) ppm = Math.trunc(ppm / this.leyHook.rondaDiv());
       if (rng.int(1_000_000) >= ppm) continue;
       const v = turno[rng.int(turno.length)];
       this.agraviar(v, p, AGRAVIO.turno, -10);
@@ -1171,6 +1226,7 @@ export class Sociedad implements ObjetosConDueno {
       const t = RONDA.rompe(this.name(p), this.name(v));
       this.record(1, "sociedad:rompe", t, p, v);
       sim.say(RONDA.rompe(first(this.name(p)), first(this.name(v))));
+      this.leyHook?.rompioRonda(p, v);
       break; // una por día
     }
   }
@@ -1186,6 +1242,7 @@ export class Sociedad implements ObjetosConDueno {
   private enContra(b: Bando): boolean {
     if (this.voz < 0 || b.m.includes(this.voz)) return false;
     if (b.k.startsWith("s") || b.k === "c") return true;
+    if (b.k === "m") return this.leyHook?.manoContra() ?? false;
     if (b.k === "a") return this.valor(this.voz, V.tradicion) < VALUE_SHOWN;
     const v = Number(b.k.slice(1, -1));
     const s = b.k.endsWith("+") ? 1 : -1;
@@ -1196,6 +1253,7 @@ export class Sociedad implements ObjetosConDueno {
     if (b.k.startsWith("s")) return BANDO.deNombre(first(this.name(Number(b.k.slice(1)))));
     if (b.k === "c") return CISMA.bando(this.espNombre(this.credos[1]?.e ?? 0));
     if (b.k === "a") return BANDO_ANTES.nombre;
+    if (b.k === "m") return CLASES.bando;
     const v = Number(b.k.slice(1, -1));
     return BANDO_VALOR[v]?.[b.k.endsWith("+") ? 0 : 1] ?? "Un bando";
   }
@@ -1207,6 +1265,7 @@ export class Sociedad implements ObjetosConDueno {
       const x = this.extranan.find((e) => b.m.includes(e[0]));
       return BANDO_ANTES.porque(x ? ANTES[x[2]]?.[x[1]] ?? "lo de antes" : "lo de antes");
     }
+    if (b.k === "m") return CLASES.bandoPorque;
     const v = Number(b.k.slice(1, -1));
     const s = b.k.endsWith("+") ? 1 : -1;
     const def = VALUES[v];
@@ -1252,6 +1311,9 @@ export class Sociedad implements ObjetosConDueno {
     }
     const antes = [...new Set(this.extranan.map((e) => e[0]))].filter((p) => vivos.has(p)).sort((x, y) => x - y);
     if (antes.length >= BANDO_MIN && (this.voz < 0 || (!antes.includes(this.voz) && this.valor(this.voz, V.tradicion) < VALUE_SHOWN))) want.set("a", antes);
+    // Tramo 3: los de a mano que envidian lo fino.
+    const mano = this.leyHook?.bandoMano(adultos);
+    if (mano) want.set("m", mano);
     // Como mucho tres de valor a la vez: los más grandes.
     const val = [...want.entries()].filter(([k]) => k.startsWith("v")).sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0]));
     const keep = new Set([...val.slice(0, 3).map(([k]) => k), ...[...want.keys()].filter((k) => !k.startsWith("v"))]);
@@ -1271,7 +1333,7 @@ export class Sociedad implements ObjetosConDueno {
 
   // ================================================================ tramo 2
 
-  private codicioso(p: number): boolean {
+  codicioso(p: number): boolean {
     return this.facet(p, F.generosidad) < TRAIT_LOW || this.valor(p, V.riqueza) >= VALUE_SHOWN;
   }
 
@@ -1447,7 +1509,7 @@ export class Sociedad implements ObjetosConDueno {
   }
 
   /** Lo que la lejanía de todos comparte en una pasada (se arma una vez: O(creyentes) en total). */
-  private lejCtx(adultos = this.adultos()): LejCtx | null {
+  lejCtx(adultos = this.adultos()): LejCtx | null {
     const lo = loreOf(this.sim);
     const c0 = this.credos[0];
     if (!lo || !c0) return null;
@@ -1462,6 +1524,7 @@ export class Sociedad implements ObjetosConDueno {
       rito: this.ritos.some((r) => r.k === 0),
       exigidos: new Set(this.exigidos),
       cuentas: this.cuentas(adultos),
+      ley: this.leyHook?.lejaniaLey() ?? 0,
     };
   }
 
@@ -1500,6 +1563,7 @@ export class Sociedad implements ObjetosConDueno {
     if (ctx.exigidos.has(p)) add(10, () => FE.lejos.exigieron);
     if (ctx.voz >= 0 && ctx.voz !== p && ctx.vozPat === pat && pat !== ctx.e) add(-15, () => FE.lejos.vozSuya);
     if (ctx.rito) add(-10, () => FE.lejos.rito);
+    if (ctx.ley) add(ctx.ley, () => FE.lejos.ley);
   }
 
   /** Mito más contado de un espíritu (el que la gente sabe) y lo que manda su costumbre. */
@@ -1792,6 +1856,8 @@ export class Sociedad implements ObjetosConDueno {
     if (p < 0 || !this.pe || p >= this.pe.count) return 0;
     if (p === this.voz) return 3;
     if (this.consejoM.includes(p)) return 2;
+    const cl = this.leyHook?.rangoClase(p) ?? 0;
+    if (cl) return cl;
     if (this.codicioso(p)) return 1;
     if (this.austero(p)) return -1;
     return 0;
@@ -1909,11 +1975,14 @@ export class Sociedad implements ObjetosConDueno {
       const day = Math.floor(this.sim.tick / TICKS_PER_DAY);
       for (const p of this.pozosHechos()) push(MK_TURNO, p, day % RONDA_TURNOS);
     }
+    this.leyHook?.nivel(push);
     return Int16Array.from(out);
   }
 
   /** Lo que la tarjeta de la casilla dice de la sociedad, o null. */
   tile(i: number): SociedadTile | null {
+    const lt = this.leyHook?.tile(i);
+    if (lt) return lt;
     const r = this.ritos.find((x) => x.pos === i);
     if (r) {
       const c = this.credos[r.k];
@@ -1999,6 +2068,7 @@ export class Sociedad implements ObjetosConDueno {
       hechos: { pleitos: this.stats.pleitos, disputas: this.stats.disputas, herencias: this.stats.herencias, rupturas: this.stats.rupturas },
       fe: this.feView(adultos),
       ...(this.consejoM.length ? { consejo: CONSEJO.panel(joinY(this.consejoM.map((p) => first(this.name(p))))) } : {}),
+      ...(this.leyHook ? { leyes: this.leyHook.view() } : {}),
     };
   }
 
@@ -2034,6 +2104,7 @@ export class Sociedad implements ObjetosConDueno {
     }
     const x = this.extranan.find((e) => e[0] === p);
     if (x) out.extrana = ANIMO.extrana(ANTES[x[2]]?.[x[1]] ?? "lo de antes");
+    this.leyHook?.persona(p, out);
     return out;
   }
 
@@ -2171,5 +2242,7 @@ export function installSociedad(sim: Sim): Sociedad | null {
   }
   sim.addSystem({ name: "sociedad", period: PERIOD, offset: OFFSET, run: () => mod.run() });
   sim.saveHooks.set(SOCIEDAD_BLOB, () => mod.serialize());
+  // Tramo 3: leyes, clases y gobierno (bloque propio "leyes").
+  installLeyes(sim, mod);
   return mod;
 }

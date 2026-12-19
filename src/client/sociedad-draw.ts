@@ -7,9 +7,11 @@
  *    violeta el credo apartado); el templo lleva además un dintel encima.
  *  - Lo disputado: una estaca con un trapo rojo.
  *  - Los turnos de la ronda en el pozo: tres muescas, la de hoy encendida.
+ *  - La piedra de las leyes (tramo 3): una losa ancha y baja, echada, con una muesca blanca por ley; con la ley
+ *    escrita, renglones de runas en vez de muescas y el borde dorado.
  * Los datos vienen de `Sociedad.nivel(z)` (de a cuatro: tipo, x, y, dato).
  */
-import { MK_HABLA, MK_RITO, MK_DISPUTA, MK_TURNO } from "../core/sociedad/marcas";
+import { MK_HABLA, MK_RITO, MK_DISPUTA, MK_TURNO, MK_LEYES } from "../core/sociedad/marcas";
 
 const RESPALDO_COLOR = ["#e0533d", "#e8b04a", "#7fd36b", "#b77ce0"];
 const CREDO_COLOR = ["#f0b545", "#a77be8"];
@@ -108,6 +110,32 @@ export function drawSociedad(ctx: CanvasRenderingContext2D, o: Int16Array, ts: n
         ctx.fillStyle = j === d ? "#7fd0ff" : "#2a2118";
         ctx.fillRect(px + ts * (0.14 + j * 0.28), py + ts * 0.07, ts * 0.16, ts * 0.14);
       }
+    } else if (tipo === MK_LEYES) {
+      const n = d & 7;
+      const escrita = d >= 8;
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.beginPath();
+      ctx.ellipse(cx, py + ts * 0.84, ts * 0.42, ts * 0.08, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#a59d8f";
+      ctx.strokeStyle = escrita ? "#d8b04a" : "#3b3833";
+      ctx.lineWidth = escrita ? lw * 1.6 : lw;
+      ctx.beginPath();
+      ctx.moveTo(px + ts * 0.1, py + ts * 0.82);
+      ctx.lineTo(px + ts * 0.16, py + ts * 0.36);
+      ctx.lineTo(px + ts * 0.84, py + ts * 0.32);
+      ctx.lineTo(px + ts * 0.9, py + ts * 0.82);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f4efe2";
+      if (escrita)
+        for (let j = 0; j < Math.min(4, n); j++) {
+          const yy = py + ts * (0.44 + j * 0.09);
+          for (let q = 0; q < 5; q++) ctx.fillRect(px + ts * (0.24 + q * 0.11), yy, ts * 0.06, Math.max(1, ts * 0.04));
+        }
+      else
+        for (let j = 0; j < n; j++) ctx.fillRect(px + ts * (0.24 + j * 0.1), py + ts * 0.46, Math.max(1, ts * 0.05), ts * 0.24);
     }
     ctx.restore();
   }
