@@ -117,7 +117,8 @@ export const LEY = {
   quitarTitulo: (ley: string) => `Piden quitar ${ley}`.slice(0, 32),
   quitarTexto: (quienes: string, ley: string, porque: string, decide: string) =>
     `${quienes} no aceptan ${ley}: ${porque}. Si no eliges, ${decide}.`,
-  quitarCausa: "Sus valores chocan con lo que la ley manda.",
+  quitarCausa: "Sus valores chocan con lo que la ley manda, o la rompieron y les pesó.",
+  porqueRota: "la rompieron y les pesó lo que vino después",
   quitarOpciones: ["Mantenerla", "Quitarla"] as const,
   decideMantener: (n: string) => `${n} la mantiene`,
   decideQuitar: (n: string) => `${n} la quita`,

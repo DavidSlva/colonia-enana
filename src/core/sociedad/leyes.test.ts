@@ -217,6 +217,28 @@ describe("fase 7, tramo 3: la disputa por una ley", () => {
     expect(hechos(sim, /Se quitó la ley de la ronda/).length).toBe(1);
   });
 
+  it("quienes la rompieron este año también la rechazan; mantenida, no se vuelve a discutir en años", () => {
+    const { sim, so, le, pe } = partida(3, 12);
+    dias(sim, 4);
+    neutros(so, pe);
+    conLeyRonda(sim, so, le, 0);
+    const rotos = so.adultos().filter((p) => p !== so.voz).slice(0, 4);
+    for (const p of rotos) le.rotos.push([p, "ronda", sim.tick]);
+    le.ley("ronda")!.desde -= TICKS_PER_SEASON;
+    dias(sim, 1);
+    const pd = le.pend.find((p) => p.tipo === "quitar")!;
+    expect(pd.contra.length).toBe(4);
+    expect(sim.cards.find((c) => c.id === pd.card)!.text).toMatch(new RegExp(LEY.porqueRota));
+    sim.apply({ type: "choose", card: pd.card, option: 0 }); // mantenerla
+    expect(le.ley("ronda")).toBeDefined();
+    // Un año y medio después siguen en contra (rompieron de nuevo), pero la ley no se discute antes de DISPUTA_ESPERA años.
+    for (const p of rotos) le.rotos.push([p, "ronda", sim.tick]);
+    le.ley("ronda")!.disp -= TICKS_PER_SEASON * 6;
+    dias(sim, 1);
+    expect(le.pend.some((p) => p.tipo === "quitar")).toBe(false);
+    expect(le.stats.disputas).toBe(1);
+  });
+
   it("un bando que comparte un valor aprueba o rechaza la ley en el respaldo", () => {
     const { sim, so, le, pe } = partida(3, 12);
     dias(sim, 4);

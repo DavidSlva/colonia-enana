@@ -60,8 +60,12 @@ export const LEY_RONDA_ROTAS = 2;
 const PLEITO_DIAS = 60;
 /** Envidiosos que hacen pedir la ley de lo fino. */
 export const LEY_FINO_ENVIDIA = 2;
-/** Los que rechazan una ley para pedir quitarla (y más que los que la aprueban). */
+/** Los que rechazan una ley (por sus valores o porque la rompieron este año) para pedir quitarla… */
 export const QUITAR_MIN = 3;
+/** …y al menos uno de cada tantos adultos. */
+export const QUITAR_FRAC = 10;
+/** Años sin volver a discutir la misma ley tras una disputa. */
+export const DISPUTA_ESPERA = 3;
 /** Rupturas seguidas sin castigo que hacen olvidar una ley. */
 export const OLVIDO = 3;
 /** Días seguidos que una forma de gobierno nueva tiene que durar para asentarse (sin ir y venir). */
@@ -118,6 +122,8 @@ export interface LeyesView {
   clases: { nombre: string; miembros: PersonaRef[] }[];
   envidia: string;
   pueblo?: string;
+  /** Títulos del panel: viajan con la vista para que la pantalla no cargue src/content/leyes.ts (tope del bundle). */
+  titulos: { leyes: string; clases: string; clasesVacio: string };
 }
 
 interface Clases {
@@ -657,23 +663,23 @@ export class Leyes implements LeyGanchos {
   private quitarDia(adultos: number[]): void {
     const sim = this.sim;
     if (this.pend.some((p) => p.tipo === "quitar")) return;
+    // Como mucho una disputa por año en todo el pueblo, y la misma ley no vuelve a discutirse en DISPUTA_ESPERA años.
+    if (this.leyes.some((l) => sim.tick - l.disp < TICKS_PER_YEAR)) return;
     for (const l of this.leyes) {
-      if (sim.tick - l.desde < TICKS_PER_SEASON || sim.tick - l.disp < TICKS_PER_YEAR) continue;
+      if (sim.tick - l.desde < TICKS_PER_SEASON || sim.tick - l.disp < DISPUTA_ESPERA * TICKS_PER_YEAR) continue;
+      // La rechazan por sus valores, o porque la rompieron este año (y les pesa el castigo o la vergüenza).
       const contra: number[] = [];
-      let aFavor = 0;
-      for (const p of adultos) {
-        const a = this.aprob(p, l.id, l.v);
-        if (a < 0) contra.push(p);
-        else if (a > 0) aFavor++;
-      }
-      if (contra.length < QUITAR_MIN || contra.length <= aFavor) continue;
+      const rotas = new Set<number>();
+      for (const [q, id] of this.rotos) if (id === l.id) rotas.add(q);
+      for (const p of adultos) if (rotas.has(p) || this.aprob(p, l.id, l.v) < 0) contra.push(p);
+      if (contra.length < Math.max(QUITAR_MIN, Math.ceil(adultos.length / QUITAR_FRAC))) continue;
       const j = this.juez();
       const jueces = j.ids.filter((p) => p >= 0 && !contra.includes(p));
       const mantener = jueces.reduce((n, p) => n + this.aprob(p, l.id, l.v), 0) >= 0 && jueces.length > 0;
       const auto = mantener ? 0 : 1;
       const nombre = LEYES[l.id].nombre;
       const quienes = joinY(contra.slice(0, 3).map((p) => first(this.so.name(p)))) + (contra.length > 3 ? ` y ${contra.length - 3} más` : "");
-      const porque = this.porqueContra(contra, l);
+      const porque = this.porqueContra(contra, l, rotas);
       const juez = jueces.length ? (this.gobierno() === "consejo" ? LEY.quienConsejo : first(this.so.name(jueces[0]))) : LEY.sinJuez;
       const card = sim.addCard({
         title: LEY.quitarTitulo(nombre),
@@ -694,20 +700,21 @@ export class Leyes implements LeyGanchos {
   }
 
   /** El valor que más comparten los que rechazan la ley ("desprecian las normas"). */
-  private porqueContra(contra: number[], l: Ley): string {
+  private porqueContra(contra: number[], l: Ley, rotas: Set<number>): string {
     const d = LEYES[l.id].variantes[l.v];
     let best = "";
-    let bn = 0;
+    let bn = contra.filter((p) => rotas.has(p)).length;
+    if (bn) best = LEY.porqueRota;
     const all = [...d.disgusta, ...d.gusta.map(([k, s]) => [k, -s as 1 | -1] as const)];
     for (const [k, s] of all) {
       const n = contra.filter((p) => this.so.valor(p, k) * s >= VALUE_SHOWN).length;
       if (n > bn) {
         bn = n;
         const def = VALUES[k];
-        best = (s > 0 ? def.pos : def.neg).toLowerCase();
+        best = `«${(s > 0 ? def.pos : def.neg).toLowerCase()}»`;
       }
     }
-    return best ? `«${best}»` : "sus valores";
+    return best || "sus valores";
   }
 
   // ---------------------------------------------------------------- cartas
@@ -734,7 +741,7 @@ export class Leyes implements LeyGanchos {
       if (this.ley(pd.id)) return;
       const max = this.max();
       while (this.leyes.length >= max && this.leyes.length) this.olvidar(this.leyes[0]);
-      const l: Ley = { id: pd.id, v: k, desde: sim.tick, quien: pd.quien, causa: pd.causa, m0: pd.m0, r: 0, c: 0, sc: 0, fx: 0, disp: -TICKS_PER_YEAR };
+      const l: Ley = { id: pd.id, v: k, desde: sim.tick, quien: pd.quien, causa: pd.causa, m0: pd.m0, r: 0, c: 0, sc: 0, fx: 0, disp: -DISPUTA_ESPERA * TICKS_PER_YEAR };
       this.leyes.push(l);
       this.stats.leyes++;
       sim.say(LEY.barra(nombre));
@@ -820,7 +827,7 @@ export class Leyes implements LeyGanchos {
     for (const k of meta) {
       const [id, v] = k.split(":") as [LeyId, string];
       if (!LEYES[id] || this.ley(id)) continue;
-      this.leyes.push({ id, v: Number(v) === 1 ? 1 : 0, desde: this.sim.tick, quien: LEY.llega, causa: LEY.llega, m0: 0, r: 0, c: 0, sc: 0, fx: 0, disp: -TICKS_PER_YEAR });
+      this.leyes.push({ id, v: Number(v) === 1 ? 1 : 0, desde: this.sim.tick, quien: LEY.llega, causa: LEY.llega, m0: 0, r: 0, c: 0, sc: 0, fx: 0, disp: -DISPUTA_ESPERA * TICKS_PER_YEAR });
     }
     this.so.version++;
   }
@@ -917,6 +924,7 @@ export class Leyes implements LeyGanchos {
       ...(pd ? { espera: LEY.espera(pd.tipo === "ley" ? LEYES[pd.id].titulo : LEY.quitarTitulo(LEYES[pd.id].nombre)) } : {}),
       ...(lista.length ? {} : { vacio: LEY.ninguna }),
       clases: cl.fino.length || cl.de.size ? clases : [],
+      titulos: { leyes: LEY.titulo, clases: CLASES.titulo, clasesVacio: CLASES.vacio },
       envidia: this.ley("fino")?.v === 0 ? CLASES.envidian(0) : CLASES.envidian(cl.envidiosos.length),
       ...(dif !== null ? { pueblo: LEY.pueblo(dif) } : {}),
     };

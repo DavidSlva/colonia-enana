@@ -6,8 +6,8 @@
  */
 import type { SociedadView, PersonaSociedad, PersonaRef, SociedadTile } from "../core/sociedad";
 import { RITO, FE } from "../content/sociedad";
-import { LEY, CLASES } from "../content/leyes";
 import { esc } from "./colony-ui";
+import { cargarLeyes } from "./sociedad-draw";
 
 const signed = (v: number): string => (v > 0 ? `+${v}` : String(v));
 const who = (p: PersonaRef): string =>
@@ -43,7 +43,10 @@ export function renderSociedad(el: HTMLElement, v: SociedadView | null): void {
     if (v.fe.deseo) h += `<p class="hint">⛩ ${esc(v.fe.deseo)}</p>`;
   }
   // Tramo 3: gobierno, leyes y clases (fichas S12 a S15).
-  if (v.leyes) h += leyesHtml(v.leyes);
+  if (v.leyes) {
+    const m = cargarLeyes();
+    h += m ? m.leyesHtml(v.leyes, who) : `<p class="hint">📜 …</p>`;
+  }
   h += `<h4>Bandos</h4>`;
   h += v.bandos.length
     ? v.bandos
@@ -68,8 +71,7 @@ export function personaSociedadHtml(s: PersonaSociedad | undefined): string {
   if (s.fe) h += `<div class="soc-rol">${esc(s.fe)}</div>`;
   if (s.lejos) h += `<div class="hint">${esc(s.lejos)}</div>`;
   if (s.extrana) h += `<div class="hint">🍂 ${esc(s.extrana)}</div>`;
-  if (s.clase) h += `<div class="soc-rol">⚒ ${esc(s.clase)}</div>`;
-  if (s.leyes?.length) h += `<h4>📜 Las leyes</h4><ul class="sum-list">${s.leyes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  if (s.clase || s.leyes) h += cargarLeyes()?.personaLeyesHtml(s) ?? "";
   if (s.suyo.length) h += `<h4>Lo suyo</h4><ul class="sum-list">${s.suyo.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (s.agravios.length) h += `<h4>Agravios</h4><ul class="sum-list">${s.agravios.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   return h;
@@ -80,24 +82,5 @@ export function sociedadTileHtml(t: SociedadTile): string {
   let h = `<h4>${esc(t.titulo)}</h4><p class="card-text">${esc(t.texto)}</p>`;
   if (t.rito === "poner") h += `<div class="card-opts"><button data-act="rito" data-do="poner">${esc(RITO.boton)}</button></div>`;
   else if (t.rito === "quitar") h += `<div class="card-opts"><button data-act="rito" data-do="quitar" class="secondary">${esc(RITO.quitar)}</button></div>`;
-  return h;
-}
-
-/** Fase 7, tramo 3: el gobierno de hoy, cada ley con su porqué (pidió, efecto, quién la aprueba, rupturas) y las clases. */
-function leyesHtml(l: NonNullable<SociedadView["leyes"]>): string {
-  let h = `<h4>🏛 ${esc(l.gobierno.nombre)}</h4><p class="hint">${esc(l.gobierno.texto)}</p><p class="soc-ronda">${esc(l.gobierno.juez)}</p>`;
-  h += `<h4>📜 ${esc(LEY.titulo)}</h4>`;
-  if (l.espera) h += `<p class="hint">✉ ${esc(l.espera)}</p>`;
-  if (l.vacio) h += `<p class="empty">${esc(l.vacio)}</p>`;
-  for (const x of l.lista) {
-    h += `<div class="soc-bando soc-ley"><b>${esc(x.nombre)}</b><br><span>${esc(x.dice)}</span>`;
-    h += `<details><summary>¿Por qué?</summary><ul class="sum-list"><li>${esc(x.desde)}</li><li>${esc(x.efecto)}</li><li>${esc(x.opinan)}</li><li>${esc(x.rompe)} ${esc(x.rotas)}</li></ul></details></div>`;
-  }
-  if (l.lista.length) h += `<p class="hint">${esc(l.gobierno.cupo)}</p>`;
-  if (l.pueblo) h += `<p class="hint">🏘 ${esc(l.pueblo)}</p>`;
-  h += `<h4>⚒ ${esc(CLASES.titulo)}</h4>`;
-  if (!l.clases.length) h += `<p class="empty">${esc(CLASES.vacio)}</p>`;
-  for (const c of l.clases) h += `<div class="soc-bando"><b>${esc(c.nombre)}</b> <small>(${c.miembros.length})</small><br>${c.miembros.slice(0, 12).map(who).join(" ")}${c.miembros.length > 12 ? ` <small>y ${c.miembros.length - 12} más</small>` : ""}</div>`;
-  h += `<p class="hint">${esc(l.envidia)}</p>`;
   return h;
 }

@@ -13,6 +13,19 @@
  */
 import { MK_HABLA, MK_RITO, MK_DISPUTA, MK_TURNO, MK_LEYES } from "../core/sociedad/marcas";
 
+// Tramo 3: lo de las leyes (la piedra y su parte del panel) va en un módulo aparte, cargado con import() la primera
+// vez que hace falta (tope del bundle de la pantalla). Mientras carga, la piedra falta un cuadro y el panel (que se
+// pide de nuevo cada 3 s) muestra "…".
+let leyesMod: typeof import("./sociedad-leyes") | null = null;
+let leyesPedido = false;
+export function cargarLeyes(): typeof import("./sociedad-leyes") | null {
+  if (!leyesPedido) {
+    leyesPedido = true;
+    void import("./sociedad-leyes").then((m) => (leyesMod = m));
+  }
+  return leyesMod;
+}
+
 const RESPALDO_COLOR = ["#e0533d", "#e8b04a", "#7fd36b", "#b77ce0"];
 const CREDO_COLOR = ["#f0b545", "#a77be8"];
 
@@ -111,31 +124,8 @@ export function drawSociedad(ctx: CanvasRenderingContext2D, o: Int16Array, ts: n
         ctx.fillRect(px + ts * (0.14 + j * 0.28), py + ts * 0.07, ts * 0.16, ts * 0.14);
       }
     } else if (tipo === MK_LEYES) {
-      const n = d & 7;
-      const escrita = d >= 8;
-      ctx.fillStyle = "rgba(0,0,0,0.28)";
-      ctx.beginPath();
-      ctx.ellipse(cx, py + ts * 0.84, ts * 0.42, ts * 0.08, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#a59d8f";
-      ctx.strokeStyle = escrita ? "#d8b04a" : "#3b3833";
-      ctx.lineWidth = escrita ? lw * 1.6 : lw;
-      ctx.beginPath();
-      ctx.moveTo(px + ts * 0.1, py + ts * 0.82);
-      ctx.lineTo(px + ts * 0.16, py + ts * 0.36);
-      ctx.lineTo(px + ts * 0.84, py + ts * 0.32);
-      ctx.lineTo(px + ts * 0.9, py + ts * 0.82);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#f4efe2";
-      if (escrita)
-        for (let j = 0; j < Math.min(4, n); j++) {
-          const yy = py + ts * (0.44 + j * 0.09);
-          for (let q = 0; q < 5; q++) ctx.fillRect(px + ts * (0.24 + q * 0.11), yy, ts * 0.06, Math.max(1, ts * 0.04));
-        }
-      else
-        for (let j = 0; j < n; j++) ctx.fillRect(px + ts * (0.24 + j * 0.1), py + ts * 0.46, Math.max(1, ts * 0.05), ts * 0.24);
+      if (leyesMod) leyesMod.dibujarPiedraLeyes(ctx, px, py, cx, ts, lw, d);
+      else cargarLeyes();
     }
     ctx.restore();
   }
