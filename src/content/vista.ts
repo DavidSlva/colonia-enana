@@ -128,6 +128,8 @@ export const PRESA = {
 /** El arpón sin cuerda que se lleva un pez grande (agua.ts). */
 export const ARPON_PERDIDO = (quien: string) =>
   `Un pez grande se llevó el arpón de ${quien}: sin cuerda no hubo cómo sujetarlo. Hará falta tallar otra punta.`;
+/** VIS6-11: la pesca más grande que se recuerda (hecho de la crónica, como mucho uno por año). */
+export const PEZ_GRANDE = (nombre: string, peces: number): string => `${nombre} sacó la pesca más grande que se recuerda: ${peces} peces de una vez.`;
 
 /**
  * REV6C-03: un saber sabido cuyo objeto todavía no está en el mapa dice qué le falta (Libro y panel Saber). Hoy la
