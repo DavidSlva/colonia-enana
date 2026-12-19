@@ -20,6 +20,7 @@ import { lenguaOf } from "../core/idioma";
 import { hashString } from "../core/rng";
 import { dateOf, formatDate } from "../core/calendar";
 import { vistaOf } from "../core/systems";
+import { elaboracionOf } from "../core/elaboracion";
 import { DESCUBRIMIENTOS } from "../content/saber";
 import { ALGUIEN, PRIMERA_VEZ } from "../content/vista";
 
@@ -119,6 +120,9 @@ export function libroOf(sim: Sim, known: readonly { id: string; name: string; st
     if (st && k.state === 3 && lr !== undefined) pg.lostYear = dateOf(st.t[lr]).year;
     const ve = DEF.get(k.id)?.seVe?.vista;
     if (ve) pg.vista = ve;
+    // Fase 6g, tramo 3: el primer objeto de lo que abre este saber, cuántos hay hoy y el mejor (ficha §7).
+    const ob = elaboracionOf(sim)?.libroDe(DEF.get(k.id)?.unlocks ?? []);
+    if (ob) pg.objeto = ob;
     const f = faltaOf(sim, k);
     if (f) pg.falta = f;
     return pg;

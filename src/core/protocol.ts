@@ -729,6 +729,8 @@ export interface LibroPagina {
   primera?: string;
   /** Lo que se ve de él hoy (seVe.vista). */
   vista?: string;
+  /** Fase 6g, tramo 3: "Primer objeto: …, de Orla, año 3. Hay 11 vasijas; la mejor, fina, de Bruni." */
+  objeto?: string;
   /** REV6C-03: lo que le falta para verse ("Todavía no se ve: falta una hoguera encendida."). */
   falta?: string;
   /** Portadores vivos. */

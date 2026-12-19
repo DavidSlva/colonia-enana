@@ -219,3 +219,141 @@ describe("guardado del tramo 3", () => {
     expect(r.diverged).toBeNull();
   }, 120_000);
 });
+
+/** Hace que la partida sepa todo lo de la 6g (sin esperar al saber). */
+function sabeTodo(sim: Sim): void {
+  const sab = sim.saber as unknown as { unlocked: (k: string) => boolean } | null;
+  if (sab) sab.unlocked = () => true;
+}
+
+/** Corre días hasta que aparezca la carta de `source` (o se acaben los días). */
+function hastaCarta(sim: Sim, source: string, dias = 4): number {
+  for (let t = 0; t < dias * TICKS_PER_DAY; t++) {
+    sim.step();
+    const c = sim.cards.find((x) => x.source === source);
+    if (c) return c.id;
+  }
+  return -1;
+}
+
+describe("aprendiz formal (E10) y niños que juegan a hacer", () => {
+  it("si un solo adulto sabe lo fino, pide aprendiz; con Sí, aprende más y sus piezas dicen de quién es aprendiz", () => {
+    const sim = chica(11, 5);
+    sabeTodo(sim);
+    const e = elaboracionOf(sim)!;
+    e.vaciar();
+    const pp = sim.people!;
+    for (let a = 0; a < sim.agents.count; a++) nivel(sim, sim.agents.nameId[a], a === 0 ? 6 : 1);
+    const card = hastaCarta(sim, "elab:aprendiz");
+    expect(card).toBeGreaterThanOrEqual(0);
+    const [ma, ap] = e.aprPar;
+    expect(ma).toBe(sim.agents.nameId[0]);
+    expect(pp.lifeStage?.(ap) ?? 1).toBe(1);
+    sim.apply({ type: "choose", card, option: 0 });
+    expect(e.maestroDe.get(ap)).toBe(ma);
+    const a = sim.agents.nameId.indexOf(ap);
+    expect(e.fichaTramo2(a).mano).toContain("Aprendiz de");
+    expect(e.fichaTramo2(0).mano).toContain("Enseña a");
+    e.completeCarve(a, sim.agents.pos[a]);
+    const k = ultima(sim, ap);
+    expect(e.piezaVista(k)!.hecho).toContain("aprendiz de");
+    expect(sim.cronica!.facts({ prefijo: "pieza:aprendiz" } as never).length).toBe(1);
+    // No vuelve a pedir: ya tiene su aprendiz.
+    expect(hastaCarta(sim, "elab:aprendiz", 2)).toBe(-1);
+  }, 60_000);
+
+  it("con No, espera un año para volver a pedir", () => {
+    const sim = chica(12, 5);
+    sabeTodo(sim);
+    const e = elaboracionOf(sim)!;
+    for (let a = 0; a < sim.agents.count; a++) nivel(sim, sim.agents.nameId[a], a === 0 ? 6 : 1);
+    const card = hastaCarta(sim, "elab:aprendiz");
+    sim.apply({ type: "choose", card, option: 1 });
+    expect(e.maestroDe.size).toBe(0);
+    expect(e.aprNo).toBeGreaterThan(sim.tick + 100 * TICKS_PER_DAY);
+    expect(hastaCarta(sim, "elab:aprendiz", 2)).toBe(-1);
+  }, 60_000);
+
+  it("el niño de un artesano juega a hacer: su ficha lo dice y gana costumbre hasta el tope", () => {
+    const sim = chica(13, 4);
+    sabeTodo(sim);
+    const e = elaboracionOf(sim)!;
+    const pp = sim.people!;
+    const g = sim.agents.nameId[0];
+    const nino = sim.agents.nameId[1];
+    pp.lifeStage = (id: number) => (id === nino ? 0 : 1);
+    pp.guardianAgent = (id: number) => (id === nino ? 0 : -1);
+    e.costumbre.set(g, [25, 0, 0, 0]);
+    expect(e.juegaA(nino)).toBeGreaterThanOrEqual(0);
+    expect(e.fichaTramo2(1).mano).toContain("Juega a hacer");
+    for (let t = 0; t < 30 * TICKS_PER_DAY; t++) sim.step();
+    const fam = e.juegaA(nino);
+    expect(e.costumbreDe(nino, fam)).toBe(20);
+    expect(g).toBeGreaterThanOrEqual(0);
+  }, 120_000);
+});
+
+describe("pieza de prueba y título de maestro (E17)", () => {
+  it("fina o mejor: la nombran maestro, la pieza queda en el taller con nombre y en la crónica", () => {
+    const sim = chica(14, 4);
+    sabeTodo(sim);
+    const e = elaboracionOf(sim)!;
+    e.vaciar();
+    const pid = sim.agents.nameId[0];
+    nivel(sim, pid, 20);
+    e.costumbre.set(pid, [60, 0, 0, 0]);
+    const card = hastaCarta(sim, "elab:prueba");
+    expect(card).toBeGreaterThanOrEqual(0);
+    sim.apply({ type: "choose", card, option: 0 });
+    expect(e.pruebaPid).toBe(pid);
+    e.dar(0, Forma.Percutor, MAT_PIEDRA, Grado.Maestro);
+    e.completeCarve(0, sim.agents.pos[0]);
+    const k = ultima(sim, pid);
+    if (e.grado[k] >= Grado.Fino) {
+      expect(e.maestros.has(pid)).toBe(true);
+      expect(e.expuesta(k)).toBe(true);
+      expect(e.piezaVista(k)!.extra).toContain("Pieza de prueba");
+      expect(e.tituloDe(pid)).toMatch(/^Maestr/);
+    } else {
+      expect(e.maestros.has(pid)).toBe(false);
+      expect(e.pruebaNo.get(pid)).toBeGreaterThan(sim.tick);
+    }
+    expect(e.pruebaPid).toBe(-1);
+  }, 60_000);
+
+  it("la prueba que sale mal: espera un año", () => {
+    const sim = chica(15, 4);
+    const e = elaboracionOf(sim)!;
+    e.vaciar();
+    const pid = sim.agents.nameId[0];
+    nivel(sim, pid, 0);
+    e.pedirPrueba(pid);
+    e.completeCarve(0, sim.agents.pos[0]);
+    const k = ultima(sim, pid);
+    expect(e.grado[k]).toBeLessThan(Grado.Fino);
+    expect(e.maestros.has(pid)).toBe(false);
+    expect(e.pruebaNo.get(pid)).toBeGreaterThan(sim.tick);
+  });
+
+  it("guardar y seguir es igual a no guardar con aprendiz y prueba pedida", () => {
+    const r = checkSaveResume({
+      sim: { w: 40, h: 40, d: 4, seed: 22, colonists: 6 },
+      register: { events: false as const },
+      setup: (sim: Sim) => {
+        sim.stock.stone = 80;
+        const sa = stoneAgeOf(sim)!;
+        sa.fuel = 40;
+        sa.bone = 6;
+        sim.apply({ type: "hearth", x: 20, y: 20, z: 0 });
+        const e = elaboracionOf(sim)!;
+        for (let a = 0; a < sim.agents.count; a++) nivel(sim, sim.agents.nameId[a], a === 0 ? 6 : 1);
+        e.maestroDe.set(sim.agents.nameId[1], sim.agents.nameId[0]);
+        e.pedirPrueba(sim.agents.nameId[0]);
+      },
+      ticks: 3 * TICKS_PER_DAY,
+      saves: [TICKS_PER_DAY / 2 + 37, 2 * TICKS_PER_DAY + 11],
+      every: 50,
+    });
+    expect(r.diverged).toBeNull();
+  }, 120_000);
+});
