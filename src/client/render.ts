@@ -31,7 +31,7 @@ import { drawPiedra, drawManta, enCamino } from "./trato-draw";
 import {
   type TileAtlas, type IconName, type Season, Kind, VARIANTS, ICON_SIZE, UI,
   buildAtlas, buildIconAtlas, DwarfCache, terrainPalette, kindOf, tileMask, variantOf, flatColor, ambient, dwarfLook, toHex,
-  KIND_COUNT, CREATURE_SIZE, CREATURE_KINDS, creatureSprite, createCanvas, putSprite, paintMaterialTile, drawnMaterial, MATERIAL_TINT, mix,
+  KIND_COUNT, CREATURE_SIZE, CREATURE_KINDS, creatureSprite, createCanvas, watchCanvas, canvasEpoch, markCanvasesLost, canvasBlank, putSprite, paintMaterialTile, drawnMaterial, MATERIAL_TINT, mix,
 } from "../art";
 
 /** Radio de luz de una hoguera encendida, en casillas (HEARTH_RADIUS de systems/tuning.ts). */
@@ -131,6 +131,9 @@ const TALL_LASCAS: readonly (readonly [number, number])[] = [
   [0.58, 0.34],
 ];
 
+const GLOW_STOPS: [number, string][] = [[0, "rgba(255,170,70,1)"], [0.45, "rgba(255,140,50,.55)"], [0.85, "rgba(255,120,40,.12)"], [1, "rgba(255,120,40,0)"]];
+const EMBER_STOPS: [number, string][] = [[0, "rgba(230,60,30,1)"], [0.5, "rgba(190,40,20,.5)"], [1, "rgba(150,30,20,0)"]];
+
 export class Renderer {
   readonly ctx: CanvasRenderingContext2D;
   /** Terreno horneado (T px por casilla). */
@@ -156,8 +159,10 @@ export class Renderer {
   private matFlat = new Map<number, number>();
   private prevTiles: Uint8Array | null = null;
   private dirty: Uint8Array | null = null;
-  readonly icons = buildIconAtlas();
+  icons = buildIconAtlas();
   readonly dwarves = new DwarfCache();
+  /** `canvasEpoch()` con el que se armaron los lienzos de sprites (atlas, íconos, animales, luces, terreno horneado). */
+  private epoch = canvasEpoch();
   /** REV4-11: enanos de las visitas (aparte: no entran en el retain de los colonos). */
   private guests = new DwarfCache();
   private hatOf = new Map<number, string>();
@@ -176,47 +181,59 @@ export class Renderer {
   /** Hay hogueras encendidas o animales a la vista (llama y paso de los animales). */
   lifeVisible = false;
   /** Hoja de animales: una fila por especie, dos cuadros de paso (12 px). */
-  private creatures = (() => {
+  private creatures = Renderer.buildCreatures();
+  /** Luz cálida de hoguera, prerrenderizada una vez (se dibuja escalada: barato). */
+  private glow = Renderer.buildGlow(GLOW_STOPS);
+  /** Brasa dormida (fase 6e): resplandor rojo, chico y bajo (otro color que la llama). */
+  private ember = Renderer.buildGlow(EMBER_STOPS);
+  private static buildCreatures(): HTMLCanvasElement {
     const c = createCanvas(CREATURE_SIZE * 2, CREATURE_SIZE * CREATURE_KINDS);
     for (let sp = 0; sp < CREATURE_KINDS; sp++) for (let f = 0; f < 2; f++) putSprite(c, creatureSprite(sp, f), f * CREATURE_SIZE, sp * CREATURE_SIZE);
     return c as HTMLCanvasElement;
-  })();
-  /** Luz cálida de hoguera, prerrenderizada una vez (se dibuja escalada: barato). */
-  private glow = (() => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 64;
+  }
+  private static buildGlow(stops: [number, string][]): HTMLCanvasElement {
+    const c = createCanvas(64, 64) as HTMLCanvasElement;
     const g = c.getContext("2d")!;
     const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, "rgba(255,170,70,1)");
-    gr.addColorStop(0.45, "rgba(255,140,50,.55)");
-    gr.addColorStop(0.85, "rgba(255,120,40,.12)");
-    gr.addColorStop(1, "rgba(255,120,40,0)");
+    for (const [at, color] of stops) gr.addColorStop(at, color);
     g.fillStyle = gr;
     g.fillRect(0, 0, 64, 64);
     return c;
-  })();
-  /** Brasa dormida (fase 6e): resplandor rojo, chico y bajo (otro color que la llama). */
-  private ember = (() => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 64;
-    const g = c.getContext("2d")!;
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, "rgba(230,60,30,1)");
-    gr.addColorStop(0.5, "rgba(190,40,20,.5)");
-    gr.addColorStop(1, "rgba(150,30,20,0)");
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 64, 64);
-    return c;
-  })();
+  }
   /** Mira a la izquierda (animales): último paso de cada uno. */
   private beastFacing = new Map<number, { x: number; left: boolean }>();
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext("2d", { alpha: false })!;
-    this.off = document.createElement("canvas");
+    this.off = createCanvas(1, 1) as HTMLCanvasElement;
     this.offCtx = this.off.getContext("2d")!;
-    this.flat = document.createElement("canvas");
+    this.flat = createCanvas(1, 1) as HTMLCanvasElement;
     this.flatCtx = this.flat.getContext("2d")!;
+    watchCanvas(canvas);
+    // Sin evento `contextrestored` (navegadores que no lo mandan): al volver a la app, una sonda de 1 px en el atlas de
+    // íconos dice si los lienzos quedaron en blanco.
+    if (typeof document !== "undefined")
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && canvasBlank(this.icons.canvas, this.icons.probe.x, this.icons.probe.y)) markCanvasesLost();
+      });
+  }
+
+  /**
+   * Los lienzos se perdieron (Chrome en Android, ver `canvasEpoch` en src/art/atlas.ts): se rehace todo lo pintado una
+   * sola vez. Las hojas de los enanos se rehacen solas en DwarfCache; el terreno se vuelve a hornear entero.
+   */
+  private rebuildCanvases(): void {
+    this.epoch = canvasEpoch();
+    this.icons = buildIconAtlas();
+    this.creatures = Renderer.buildCreatures();
+    this.glow = Renderer.buildGlow(GLOW_STOPS);
+    this.ember = Renderer.buildGlow(EMBER_STOPS);
+    this.huertoCache.clear();
+    this.palettes.clear();
+    this.atlas = null;
+    this.atlasKey = "";
+    this.img = null; // fuerza el horneado entero (y un lienzo de terreno nuevo)
+    if (this.snap) this.setSnapshot(this.snap);
   }
 
   resize(): void {
@@ -989,6 +1006,7 @@ export class Renderer {
   }
 
   draw(cam: Camera, sel: Selection | null, ov: Overlay = { selected: null, orderMode: false, time: 0 }): void {
+    if (this.epoch !== canvasEpoch()) this.rebuildCanvases();
     const { ctx, canvas, snap: s, dpr } = this;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "source-over";

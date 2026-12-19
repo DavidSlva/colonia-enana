@@ -6,7 +6,7 @@
  */
 import type { WorldView, ClanView, SiteEval, SiteSuggestion } from "../core/world";
 import type { ClanMembers, PlacePressure } from "../core/protocol";
-import { buildWorldTiles, worldIconSprite, spriteCanvas, WORLD_ICON_SIZE, hex, type WorldTiles, type WorldIconName, type AnyCanvas } from "../art";
+import { buildWorldTiles, worldIconSprite, spriteCanvas, canvasEpoch, watchCanvas, WORLD_ICON_SIZE, hex, type WorldTiles, type WorldIconName, type AnyCanvas } from "../art";
 import { esc } from "./colony-ui";
 import { TICKS_PER_DAY } from "../core/calendar";
 
@@ -56,6 +56,8 @@ export class WorldMap {
   private base: AnyCanvas | null = null;
   private baseKey = "";
   private icons = new Map<string, AnyCanvas>();
+  /** `canvasEpoch()` de lo horneado: si los lienzos se pierden (Chrome en Android), se hornea de nuevo. */
+  private epoch = canvasEpoch();
   readonly ctx: CanvasRenderingContext2D;
 
   constructor(readonly canvas: HTMLCanvasElement) {
@@ -102,7 +104,18 @@ export class WorldMap {
     return Math.hypot(px, py);
   }
 
+  /** Olvida lo horneado si los lienzos se perdieron (ver `canvasEpoch` en src/art/atlas.ts). */
+  private checkLost(): void {
+    if (this.epoch === canvasEpoch()) return;
+    this.epoch = canvasEpoch();
+    this.base = null;
+    this.baseKey = "";
+    this.tiles = null;
+    this.icons.clear();
+  }
+
   private icon(name: WorldIconName, roof: string): AnyCanvas {
+    this.checkLost();
     const k = `${name}|${roof}`;
     let c = this.icons.get(k);
     if (!c) this.icons.set(k, (c = spriteCanvas(worldIconSprite(name, hex(roof)))));
@@ -111,6 +124,7 @@ export class WorldMap {
 
   /** Terreno, agua y ríos: se hornean una vez por vista y tamaño. */
   private bake(): AnyCanvas {
+    this.checkLost();
     const v = this.view!;
     const key = `${v.seed}|${this.cell}`;
     if (this.base && key === this.baseKey) return this.base;
@@ -118,7 +132,7 @@ export class WorldMap {
     if (!this.tiles || this.tiles.size !== this.cell) this.tiles = buildWorldTiles(this.cell);
     const t = this.tiles;
     const s = this.cell;
-    const c = document.createElement("canvas");
+    const c = watchCanvas(document.createElement("canvas"));
     c.width = v.w * s;
     c.height = v.h * s;
     const ctx = c.getContext("2d")!;
