@@ -2414,6 +2414,8 @@ La batería lenta sobre 1eea107 (Actions, run 50447353661) falló en tres prueba
 
 **3. Alinear la prueba rápida de fidelidad con REV7B-01 (no es un cambio del modelo de la ciudad dormida).** Con el segundo lote, `ciudades.test.ts` "fidelidad (semilla 1)" dio 17 % de diferencia en la comida (tope 15 %): un solo suceso raro nuevo del año despierto (la piedra que cayó, a los 1,94 años: oficio y ánimo) cambiaba la trayectoria. La regla de REV7B-01 compara con la media de tres futuros despiertos, y la prueba rápida usaba uno solo (`fidelidad(1, 2, 1)`). Ahora usa tres (`fidelidad(1, 2, 3)`) con el mismo `fallaFidelidad` y el mismo tope: mide lo mismo que la regla. Tarda unos 5 s.
 
+**4. "Quien termina la idea de otro y quien la tuvo salen los dos" (cronica.slow.test.ts, semilla 42, sobre 2d14c2d).** No era un error del juego: el mismo día Erza Vetaoscura dio con el trenzado (idea de Hilda Brasa, y la crónica nombra a las dos) y con la piel raspada (idea propia). La prueba buscaba el hecho del día solo por la persona y tomaba el de la piel. Ahora lo busca por la persona y por la referencia al saber de esa fila: mide lo mismo (cada descubrimiento con la idea de otro nombra a los dos) sin confundir dos hechos del mismo día.
+
 ## 2026-12-19 · Fase 6g, tramo 3: mano encendida, obra del arrebato, aprendiz y pieza de prueba
 
 **Dudas.** (1) Cómo hacer la "mano encendida" (regla 6) sin que sea un número invisible ni un premio que llueve. (2) Qué hacer con `st.artifacts` del director ahora que hay registro de piezas. (3) Cómo entra el aprendiz formal (E10) sin pedirle al jugador una decisión por día. (4) La pieza de prueba (E17) estaba en la era del Hierro y pedía `runas`, que no existen todavía.

@@ -235,7 +235,12 @@ describe("fase 6: partidas cortas con las líneas de indagación asignadas (REV6
         const b = c.store.b[r];
         if (a < 0 || b < 0 || a === b) continue;
         two++;
-        const h = c.facts({ kinds: [HechoTipo.Descubrimiento], fromTick: c.store.t[r], toTick: c.store.t[r] }).find((v) => v.text.refs.some((q) => q.kind === "persona" && q.id === a));
+        // El hecho de ESTE saber: una persona puede dar con dos el mismo día (19-12-2026, semilla 42: el trenzado con la
+        // idea de otra y la piel raspada sola), así que se busca por la referencia al saber y no solo por la persona.
+        const saber = c.store.get(r).s;
+        const h = c
+          .facts({ kinds: [HechoTipo.Descubrimiento], fromTick: c.store.t[r], toTick: c.store.t[r] })
+          .find((v) => v.text.refs.some((q) => q.kind === "persona" && q.id === a) && v.text.refs.some((q) => q.kind === "saber" && q.id === saber));
         expect(h, `descubrimiento de ${sim.names[a]} con la idea de ${sim.names[b]}`).toBeDefined();
         const ids = new Set(h!.text.refs.filter((q) => q.kind === "persona").map((q) => q.id));
         expect(ids.has(a) && ids.has(b), h!.text.text).toBe(true);
