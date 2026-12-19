@@ -80,6 +80,7 @@ import {
   HEARTH_COST,
   TOOL_STONE,
   COOK_RAW,
+  GRABADOS_TOPE,
 } from "./tuning";
 import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
 import { vistaOf, OBJ_ESTANTES, OBJ_VASIJAS, OBJ_HORNO, OBJ_PIEDRA, OBJ_TABLA } from "./vista";
@@ -206,7 +207,7 @@ const NB6 = new Int32Array(6);
  * ¿La marca pisa una obra sola (la desarma)? Excavar, escalera o muro sí; Demoler y Pulir no: Demoler la quita un
  * colono (systems/construir.ts, con el Quitar de siempre) y pulir no estorba.
  */
-const pisa = (mk: number): boolean => mk !== Mark.None && mk !== Mark.Quitar && mk !== Mark.Pulir;
+const pisa = (mk: number): boolean => mk !== Mark.None && mk !== Mark.Quitar && mk !== Mark.Pulir && mk !== Mark.Grabar;
 
 export const enum ObraEstado {
   Fantasma = 0,
@@ -1201,15 +1202,36 @@ export class Obras {
     }
     if (agua) pts += sig(-2, CALIDAD.agua);
     else if (tierra * 2 > tierra + roca) pts += sig(-1, CALIDAD.tierra);
-    // Menú 🔨 (construir.ts): paredes y suelo pulidos (la mitad o más de cada uno) suman uno cada uno.
+    // Menú 🔨 (construir.ts): paredes y suelo pulidos (la mitad o más de cada uno) suman uno cada uno. Tramo 2: un
+    // suelo de losas cuenta como pulido (un punto, no dos), y cada grabado suma uno (hasta GRABADOS_TOPE) con su
+    // tema. Se graba solo sobre lo pulido: el grabado se busca solo en las casillas pulidas (casi nunca hay).
     const pul = this.pulidoHook;
+    const losa = this.losaHook;
+    const gra = this.grabadoHook;
     let pulPared = 0,
       pulSuelo = 0,
-      paredes = 0;
+      losas = 0,
+      paredes = 0,
+      grabados = 0,
+      tema = "";
+    let vistos: number[] | null = null;
+    const mira = (i: number) => {
+      if (!gra) return;
+      const g = gra(i);
+      if (g === null) return;
+      if (!vistos) vistos = [];
+      if (vistos.includes(i)) return;
+      vistos.push(i);
+      grabados++;
+      if (!tema) tema = g;
+    };
     if (pul) {
       for (let k = 0; k < n; k++) {
         const i = t[k];
-        if (pul(i)) pulSuelo++;
+        if (pul(i)) {
+          pulSuelo++;
+          mira(i);
+        } else if (losa && losa(i)) losas++;
         const x = i % W,
           y = Math.floor((i % plane) / W);
         for (let d = 0; d < 4; d++) {
@@ -1220,11 +1242,15 @@ export class Obras {
           const tt = m.tiles[nb];
           if (tt !== Tile.Rock && tt !== Tile.Ore) continue;
           paredes++;
-          if (pul(nb)) pulPared++;
+          if (pul(nb)) {
+            pulPared++;
+            mira(nb);
+          }
         }
       }
       if (paredes > 0 && pulPared * 2 >= paredes) pts += sig(1, CALIDAD.paredesPulidas);
-      if (pulSuelo * 2 >= n) pts += sig(1, CALIDAD.sueloPulido);
+      if ((pulSuelo + losas) * 2 >= n) pts += sig(1, losas > pulSuelo ? CALIDAD.sueloLosas : CALIDAD.sueloPulido);
+      if (grabados > 0) pts += sig(Math.min(GRABADOS_TOPE, grabados), CALIDAD.grabados(grabados, texto ? tema : ""));
     }
     // Luz.
     const luz = this.luzDe(g);
@@ -1251,7 +1277,14 @@ export class Obras {
     let sube = "";
     if (texto && tramo !== Tramo.Digno) {
       const puedePulir = !!pul && (!sim.saber || sim.saber.has("piedra_pulida"));
-      const que = agua ? CALIDAD.subeSeco : luz === 0 ? CALIDAD.subeLuz : camas > 0 && per < 8 ? CALIDAD.subeEspacio : nt < 2 ? CALIDAD.subeObjetos : puedePulir && pulPared * 2 < paredes ? CALIDAD.subePulir : "";
+      const que =
+        agua ? CALIDAD.subeSeco
+        : luz === 0 ? CALIDAD.subeLuz
+        : camas > 0 && per < 8 ? CALIDAD.subeEspacio
+        : nt < 2 ? CALIDAD.subeObjetos
+        : puedePulir && pulPared * 2 < paredes ? CALIDAD.subePulir
+        : gra && pulPared > 0 && grabados < GRABADOS_TOPE ? CALIDAD.subeGrabar
+        : "";
       if (que) sube = CALIDAD.sube(que);
     }
     return { tramo, nombre: CALIDAD.tramo[tramo], puntos: pts, causas, sube, efecto: CALIDAD.efecto[tramo] };
@@ -1263,6 +1296,10 @@ export class Obras {
   bancoHook: ((tiles: Int32Array) => boolean) | null = null;
   /** Menú 🔨 (construir.ts): ¿la pared o el suelo de la casilla están pulidos? Sin él, nada lo está. */
   pulidoHook: ((i: number) => boolean) | null = null;
+  /** Menú 🔨, tramo 2: ¿el suelo de la casilla es de losas? */
+  losaHook: ((i: number) => boolean) | null = null;
+  /** Menú 🔨, tramo 2: el tema del grabado de la casilla (corto), o null si no tiene. */
+  grabadoHook: ((i: number) => string | null) | null = null;
   /**
    * Fase 7, tramo 2 (src/core/sociedad): rango de una persona en el reparto del alba (mayor, antes). Sin gancho, todos 0.
    * Y deseos de otros módulos para Pendientes (el lugar del rito que piden los creyentes).

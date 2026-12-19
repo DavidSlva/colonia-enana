@@ -9,7 +9,7 @@
  * - Encima: agua animada, marcas, flechas de escalera, luz del día (solo en la superficie), enanos con su
  *   hoja de sprites (DwarfCache por persona), sombra de contacto y un solo ícono de estado.
  */
-import { drawMarcaConstruir, drawPulidas } from "./construir-draw";
+import { drawMarcaConstruir, drawAcabados } from "./construir-draw";
 import { drawSociedad } from "./sociedad-draw";
 import { Tile, Mark } from "../core/map";
 import { Activity } from "../core/agents";
@@ -78,7 +78,7 @@ export interface Overlay {
   waterState?: Uint8Array | null;
   /** Fase 6b, segunda parte: objetos del agua del nivel (agua-ui.ts, de a cuatro: tipo, x, y, estado). */
   aguaObj?: Int16Array | null;
-  /** Menú 🔨: casillas pulidas del nivel (de a dos: x, y). */
+  /** Menú 🔨: acabados del nivel (de a cuatro: x, y, bits pulida/losa/grabado, material de la losa). */
   pulidas?: Int16Array | null;
   /** Fase 7, tramo 2: marcas de la sociedad del nivel (sociedad-draw.ts, de a cuatro). */
   sociedad?: Int16Array | null;
@@ -1156,7 +1156,7 @@ export class Renderer {
     // Fase 6e: la tabla de muescas y el brillo de la primera vez.
     if (!far) this.drawVista(tx0, ty0, tx1, ty1, ov);
     // Fase 6b, segunda parte: puestos, nasas, pozos, acequias, gotas de aviso, vega, limo y grietas.
-    if (!far && ov.pulidas && ov.pulidas.length) drawPulidas(this.ctx, ov.pulidas, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1);
+    if (!far && ov.pulidas && ov.pulidas.length) drawAcabados(this.ctx, ov.pulidas, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1);
     if (!far && ov.aguaObj && ov.aguaObj.length) drawAguaObj(this.ctx, ov.aguaObj, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, ov.time);
     if (!far && ov.sociedad && ov.sociedad.length) drawSociedad(this.ctx, ov.sociedad, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, ov.still ? 0 : ov.time);
     this.drawRarezas(tx0, ty0, tx1, ty1, ov);

@@ -27,7 +27,8 @@ import type { CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } fr
 import type { EventCard } from "./core/people/api";
 import { formatDate, dateOf, SEASONS, TICKS_PER_DAY, DAYS_PER_SEASON } from "./core/calendar";
 import { DEFAULT_AUTOPAUSE, foodPauses, modeOf, type AutoPauseSettings } from "./core/autopause";
-import { FARM_COST, MURO_COST } from "./core/systems/tuning";
+import { FARM_COST, MURO_COST, SUELO_COST } from "./core/systems/tuning";
+import type { ActConstruir } from "./core/systems/construir";
 import type { ConstruirPreviaMsg } from "./core/protocol";
 import { Renderer, type Selection, FAR_TILE } from "./client/render";
 import { attachInput, type Tool, type Rect } from "./client/input";
@@ -128,7 +129,7 @@ let watch = new SnapshotWatcher(feel);
 /** Piedra por casilla de huerto (FARM_COST de systems/tuning.ts; REV6C-02: también el texto del menú). */
 const FARM_STONE = FARM_COST;
 $("farm-cost").textContent = farmCostLabel();
-const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0", wall: "#c9b49a", polish: "#e8f4ff", demolish: "#ff6f4f" };
+const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0", wall: "#c9b49a", polish: "#e8f4ff", demolish: "#ff6f4f", floor: "#d8c9a8" };
 
 // --- Mensajes de la simulación ---
 worker.onmessage = (e: MessageEvent<FromSim>) => {
@@ -506,6 +507,7 @@ function toast(msg: string): void {
 const BUILD_TOOLS: Record<string, { icon: string; label: string; tab?: string }> = {
   stair: { icon: "🪜", label: "Escalera", tab: "roca" },
   wall: { icon: "🧱", label: "Muro", tab: "roca" },
+  floor: { icon: "▦", label: "Suelo", tab: "roca" },
   polish: { icon: "✨", label: "Pulir", tab: "roca" },
   farm: { icon: "🌱", label: "Huerto", tab: "campo" },
   canal: { icon: "〰", label: "Acequia", tab: "campo" },
@@ -560,6 +562,11 @@ function pickTool(t: Tool): void {
     toast(`🧱 Un muro lleva ${MURO_COST} 🪨 de un mismo material: excava roca primero.`);
     return;
   }
+  if (t === "floor" && slow && !(slow.piedras ?? []).some((p) => p.n >= SUELO_COST)) {
+    feedback.emit("ui.denied", {});
+    toast("▦ Una losa lleva 1 🪨: excava roca primero.");
+    return;
+  }
   setTool(t);
 }
 // Pestañas del menú: Roca (escalera, muro, pulir), Campo (huerto, acequia) y Hogar (hoguera).
@@ -586,9 +593,11 @@ function updateWallMat(): void {
   $("wall-mat-name").textContent = w ? w.name : "sin piedra";
   $("wall-mat-n").textContent = w ? `${w.n} 🪨` : "excava roca";
   $("wall-cost").textContent = w ? `${MURO_COST} 🪨 de ${w.name} · alcanza para ${Math.floor(w.n / MURO_COST)}` : `${MURO_COST} 🪨 de un material`;
+  $("floor-cost").textContent = w ? `${SUELO_COST} 🪨 de ${w.name} por casilla · suelo de piedra` : `${SUELO_COST} 🪨 por casilla · suelo de piedra`;
+  buildMenu.querySelector('[data-tool="floor"]')?.classList.toggle("off", !w || w.n < SUELO_COST);
   const pulir = !slow?.saberVe || slow.saberVe.pulir !== false;
   buildMenu.querySelector('[data-tool="polish"]')?.classList.toggle("off", !pulir);
-  $("polish-cost").textContent = pulir ? "pared o suelo · sube la calidad del cuarto" : "hace falta saber Piedra pulida";
+  $("polish-cost").textContent = pulir ? "pared o suelo · sube la calidad · luego se graba" : "hace falta saber Piedra pulida";
   buildMenu.querySelector('[data-tool="wall"]')?.classList.toggle("off", !w || w.n < MURO_COST);
 }
 $("wall-mat").addEventListener("click", () => {
@@ -608,7 +617,7 @@ $("wall-mat").addEventListener("click", () => {
       box.hidden = true;
       updateWallMat();
       feedback.emit("ui.tap", {});
-      setTool("wall");
+      setTool(tool === "floor" ? "floor" : "wall");
     }),
   );
   box.hidden = false;
@@ -667,8 +676,8 @@ attachInput(canvas, cam, {
       send({ type: "farm", ...c, z: viewZ });
       if ((snap.stock.stone ?? 0) < FARM_STONE) hintMoment("huerto_sin_piedra");
     }
-    else if (tool === "wall" || tool === "polish" || tool === "demolish") {
-      pedirConstruir(tool === "wall" ? "muro" : tool === "polish" ? "pulir" : "demoler", { ...c, z: viewZ });
+    else if (tool === "wall" || tool === "polish" || tool === "demolish" || tool === "floor") {
+      pedirConstruir(tool === "wall" ? "muro" : tool === "polish" ? "pulir" : tool === "floor" ? "suelo" : "demoler", { ...c, z: viewZ });
     } else if (tool === "cancel") {
       send({ type: "designate", ...c, z: viewZ, mark: Mark.None });
       feedback.emit("designate.cancel", { x: c.x1, y: c.y1, z: viewZ });
@@ -687,10 +696,10 @@ attachInput(canvas, cam, {
 
 // --- Menú 🔨: Demoler, Pulir y Muro (vista previa, confirmación ligera y orden) ---
 type Area = { x0: number; y0: number; x1: number; y1: number; z: number };
-let previaPedida: (Area & { act: "demoler" | "pulir" | "muro"; mat?: number }) | null = null;
+let previaPedida: (Area & { act: ActConstruir; mat?: number }) | null = null;
 /** Pide al worker la vista previa: qué se marcaría, qué conviene confirmar y por qué no se puede el resto. */
-function pedirConstruir(act: "demoler" | "pulir" | "muro", r: Area): void {
-  const mat = act === "muro" ? wallMatNow()?.mat : undefined;
+function pedirConstruir(act: ActConstruir, r: Area): void {
+  const mat = act === "muro" || act === "suelo" ? wallMatNow()?.mat : undefined;
   previaPedida = { act, ...r, ...(mat !== undefined ? { mat } : {}) };
   send({ type: "query", what: "construir", act, ...r, ...(mat !== undefined ? { mat } : {}) });
 }
@@ -711,6 +720,8 @@ function onPrevia(m: ConstruirPreviaMsg): void {
     toast(
       m.act === "demoler" ? `🗑 A demoler: ${m.n === 1 ? "una cosa" : `${m.n} cosas`}. Lo hace quien sepa de construcción.${resto}`
       : m.act === "pulir" ? `✨ A pulir: ${n}.${resto}`
+      : m.act === "grabar" ? `🖋 A grabar: ${n}. Quien grabe elige el tema de lo que sabe.${resto}`
+      : m.act === "suelo" ? `▦ A enlosar: ${n} de ${wallMatNow()?.name ?? "piedra"}.${resto}`
       : `🧱 ${m.n === 1 ? "Un muro" : `${m.n} muros`} de ${wallMatNow()?.name ?? "piedra"}.${resto}`,
     );
   };
@@ -883,7 +894,12 @@ function updateHint(): void {
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
   } else if (tool === "polish") {
-    hint.text.textContent = "✨ Arrastra sobre las paredes y el suelo de un cuarto: pulidos, el cuarto sube de calidad.";
+    hint.text.textContent = "✨ Arrastra sobre las paredes y el suelo de un cuarto: pulidos, el cuarto sube de calidad. Después, toca una pulida para 🖋 Grabar.";
+    hint.btn.textContent = "Listo";
+    hint.el.hidden = false;
+  } else if (tool === "floor") {
+    const w = wallMatNow();
+    hint.text.textContent = `▦ Arrastra sobre el suelo: cada losa lleva ${SUELO_COST} 🪨 de ${w ? w.name : "piedra"}. Un suelo de piedra sube la calidad del cuarto y se puede pulir.`;
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
   } else if (tool === "wall") {
@@ -909,7 +925,7 @@ function updateHint(): void {
 }
 hint.btn.addEventListener("click", () => {
   if (orderMode) setOrderMode(false);
-  else if (tool === "hearth" || tool === "farm" || tool === "canal" || tool === "demolish" || tool === "polish" || tool === "wall") setTool("select");
+  else if (tool === "hearth" || tool === "farm" || tool === "canal" || tool === "demolish" || tool === "polish" || tool === "wall" || tool === "floor") setTool("select");
   else if (selected !== null) {
     send({ type: "draft", agent: selected, on: false });
     hint.el.hidden = true;
@@ -1145,7 +1161,7 @@ function onTileInfo(t: TileMsg): void {
   // Fase 6b, segunda parte: nasa, pozo, picar con agua detrás, tapar la grieta, quitar o trazar una acequia.
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="agua"]').forEach((b) =>
     b.addEventListener("click", () => {
-      const act = b.dataset.do as "nasa" | "pozo" | "picar" | "tapar" | "quitar_acequia" | "canal";
+      const act = b.dataset.do as "nasa" | "pozo" | "picar" | "tapar" | "canal";
       const on = b.dataset.on === "1";
       feedback.emit("ui.tap", {});
       dlgThing.close();
@@ -1159,12 +1175,12 @@ function onTileInfo(t: TileMsg): void {
         act === "nasa" ? (on ? "🪤 Van a tender una nasa." : "Se levantó la nasa.")
         : act === "pozo" ? (on ? "🪣 Empiezan el pozo." : "Se dejó el pozo.")
         : act === "picar" ? "⛏ Marcada: al picarla, el agua entrará."
-        : act === "tapar" ? "🧱 Van a tapar la grieta."
-        : "Se quitó la acequia.",
+        : "🧱 Van a tapar la grieta.",
       );
     }),
   );
-  // Menú 🔨: Demoler o Pulir desde la tarjeta (la misma vista previa que el arrastre), y No demoler / No pulir.
+  // Menú 🔨: Demoler, Pulir o Grabar desde la tarjeta (la misma vista previa que el arrastre), o cancelar la orden.
+  // Quitar una obra sola o una acequia también es Demoler (un colono la desarma): un solo camino para lo mismo.
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="construir"]').forEach((b) =>
     b.addEventListener("click", () => {
       feedback.emit("ui.tap", {});
@@ -1173,7 +1189,7 @@ function onTileInfo(t: TileMsg): void {
       if (b.dataset.do === "cancelar") {
         send({ type: "designate", ...r, mark: Mark.None });
         toast("✖ Se canceló la orden de esa casilla.");
-      } else pedirConstruir(b.dataset.do as "demoler" | "pulir", r);
+      } else pedirConstruir(b.dataset.do as "demoler" | "pulir" | "grabar", r);
     }),
   );
   // Fase 7, tramo 2: "Aquí el rito" (el deseo de los creyentes) y "Quitar el rito".
@@ -1213,10 +1229,10 @@ function onTileInfo(t: TileMsg): void {
       }
     }),
   );
-  // Fase 6a: Quitar / No aquí sobre una obra sola, y Permitir en una zona "No aquí".
+  // Fase 6a: No aquí sobre una obra sola, y Permitir en una zona "No aquí" (quitarla es 🗑 Demoler, arriba).
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="obra"]').forEach((b) =>
     b.addEventListener("click", () => {
-      const act = b.dataset.do as "quitar" | "noaqui" | "permitir" | "si" | "no" | "mover" | "asino" | "solos";
+      const act = b.dataset.do as "noaqui" | "permitir" | "si" | "no" | "mover" | "asino" | "solos";
       const s = snap;
       if (!s) return;
       const pos = (t.z * s.h + t.y) * s.w + t.x;
@@ -1227,11 +1243,7 @@ function onTileInfo(t: TileMsg): void {
       // "Así no" y "Que lo hagan solos" los dice la barra (con el tipo de obra); no hace falta otro aviso.
       if (act === "asino" || act === "solos") return;
       toast(
-        act === "quitar"
-          ? t.obra?.icono
-            ? "Quitado. No lo pedirán en un año."
-            : "Quitado. Buscarán otro sitio mañana."
-          : act === "noaqui"
+        act === "noaqui"
             ? "⊘ Aquí no harán obras solas."
             : act === "si"
               ? "Sí: lo empiezan en un rato."
@@ -4008,6 +4020,17 @@ function onResumen(facts: HechoView[]): void {
   if (!ul || !h) return;
   h.textContent = lastSeenTick(snap?.seed) !== null ? "Mientras no estabas" : "Lo último";
   ul.innerHTML = resumenLineas(facts).map((l) => `<li>${esc(l)}</li>`).join("");
+}
+
+// Menú 🔨, tramo 2: `?demo=construir` deja en la consola demoConstruir() (un cuarto con losas, paredes pulidas y
+// grabados; src/client/construir-demo.ts) y verCasilla(x, y, z) para abrir la tarjeta de una casilla.
+if (new URLSearchParams(location.search).get("demo") === "construir") {
+  const w = window as unknown as { demoConstruir: () => void; verCasilla: (x: number, y: number, z: number) => void };
+  w.demoConstruir = () => send({ type: "demo_construir" });
+  w.verCasilla = (x, y, z) => {
+    tileAsked = { x, y, z };
+    send({ type: "query", what: "tile", x, y, z });
+  };
 }
 
 // Fase 7, tramo 2: `?demo=sociedad` deja en la consola demoSociedad(): doctrina, cisma, ritos, ronda en un pozo y un pleito.

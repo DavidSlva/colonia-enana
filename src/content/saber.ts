@@ -277,7 +277,7 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Frotar la piedra con arena y agua: las herramientas duran la mitad más.",
     why: ["{n} se pasó una tarde frotando una piedra contra la arena del río."],
     seVe: {
-      vista: "Los picos pulidos (los hace el tallador para la reserva de picos y azadas) tienen la cabeza clara con la punta blanca, duran la mitad más y la ficha lo dice con su barra de cuatro tramos. Abre ✨ Pulir en 🔨 Construir: la pared o el suelo alisados tienen un brillo fino y suben la calidad del cuarto.",
+      vista: "Los picos pulidos (los hace el tallador para la reserva de picos y azadas) tienen la cabeza clara con la punta blanca, duran la mitad más y la ficha lo dice con su barra de cuatro tramos. Abre ✨ Pulir en 🔨 Construir: la pared o el suelo alisados tienen un brillo fino y suben la calidad del cuarto. Sobre lo pulido se graba (🖋 en la tarjeta): una espiral tallada en el mapa y, en la tarjeta, quién la grabó y qué cuenta (un relato de la tradición o un hecho de la crónica); cada grabado suma a la calidad del cuarto.",
       donde: ["mano", "mapa", "interfaz"],
       manos: ["pico_pulido"],
     },
