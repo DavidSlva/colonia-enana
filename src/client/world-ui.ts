@@ -422,13 +422,9 @@ export function placeStoreHtml(
         ? `Se pudren ~${pressure.spoilPerDay} por día (${pressure.spoilPct} de lo crudo guardado). Lo cocinado aguanta.`
         : `Lo crudo guardado se pudre a ${pressure.spoilPct} por día; lo poco se come antes.`;
     rows.push(`<li><span class="fk">🍄 Se pudre</span><span class="fv">${esc(rot)}</span></li>`);
-    if (pressure.farms > 0 && pressure.dryFarmPct < 100) {
-      const t =
-        pressure.farmsDry > 0
-          ? `${pressure.farmsDry} de ${pressure.farms} sin agua a ${pressure.waterRadius} casillas: rinden ${pressure.dryFarmPct} %. Junto al agua, enteros.`
-          : `Todos con agua cerca: rinden enteros.`;
-      rows.push(`<li><span class="fk">🌱 Huertos</span><span class="fv">${esc(t)}</span></li>`);
-    }
+    // CIE6-03: la línea sale del núcleo (huertos.ts `lineaLugar`): lo que más les falta hoy a los bancales y lo que
+    // crecen lejos del agua con el riego a mano y la barba (antes decía "rinden 25 %", la regla de antes de la 6f).
+    if (pressure.farmsLine) rows.push(`<li><span class="fk">🌱 Huertos</span><span class="fv">${esc(pressure.farmsLine)}</span></li>`);
     // Fase 6f: la semilla guardada (lo que se vuelve a sembrar) y si faltan manos para los bancales.
     if (pressure.seed !== undefined) rows.push(`<li><span class="fk">🫘 Semilla</span><span class="fv">${esc(pressure.seed)}${pressure.seed === "ninguna" ? ": nadie puede sembrar" : ""}</span></li>`);
     if (pressure.hands) rows.push(`<li class="warn"><span class="fk">🧑‍🌾 Manos</span><span class="fv">${esc(pressure.hands)}</span></li>`);

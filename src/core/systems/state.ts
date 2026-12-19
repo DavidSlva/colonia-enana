@@ -245,21 +245,14 @@ class AgentExtra {
 export class SystemsState {
   readonly jobs: JobBoard;
   readonly extra = new AgentExtra();
-  /** Conteo de huertos por fracción del mapa; `farms` es la suma. */
-  farmSlices: Int32Array;
+  /**
+   * Casillas de bancal (huertos.ts, CIE6-05: un solo recuento, al rearmar los bancales y en cada tajada de su pasada):
+   * todas, las de la superficie (z = 0) y las secas (su condición que falta es el agua), y de estas, las de arriba.
+   */
   farms = 0;
-  /** Lo mismo, solo los huertos de la superficie (z = 0), que en invierno rinden menos. */
-  farmSurfaceSlices: Int32Array;
   farmsSurface = 0;
-  /** Huertos secos: sin agua cerca (farms.ts), que rinden según la humedad del lugar; y cuántos de ellos en la superficie. */
-  farmDrySlices: Int32Array;
   farmsDry = 0;
-  farmSurfaceDrySlices: Int32Array;
   farmsSurfaceDry = 0;
-  /** map.farmSeq visto por el recuento y fracciones que faltan barrer (farms.ts). */
-  farmSeq = -1;
-  farmPending = 0;
-  farmSlice = 0;
   markSlice = 0;
   assignCursor = 0;
   /** Versión de los niveles de detalle (Agents.tierVersion) y arreglo de niveles vistos por syncAgents (-1 = rehacer). */
@@ -290,12 +283,8 @@ export class SystemsState {
   wakeHook: ((a: number) => string) | null = null;
   restHook: ((a: number) => number) | null = null;
 
-  constructor(map: GameMap, agents: Agents, farmSlices: number) {
+  constructor(map: GameMap, agents: Agents) {
     this.jobs = new JobBoard(map);
-    this.farmSlices = new Int32Array(farmSlices);
-    this.farmSurfaceSlices = new Int32Array(farmSlices);
-    this.farmDrySlices = new Int32Array(farmSlices);
-    this.farmSurfaceDrySlices = new Int32Array(farmSlices);
     this.extra.ensure(agents);
   }
 }

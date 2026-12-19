@@ -1328,8 +1328,16 @@ function pressureInfo(): PlacePressure | null {
     farmsDry: st.farmsDry,
     dryFarmPct: c.dryFarmPct,
     waterRadius: FARM_WATER_RADIUS,
+    ...farmLines(s, st.farms),
     ...seedInfo(s),
   };
+}
+
+/** CIE6-03: la fila 🌱 del almacén y lo que crece un bancal lejos del agua, del núcleo (huertos.ts). */
+function farmLines(s: Sim, farms: number): { farmsLine?: string; farLine?: string } {
+  const h = huertosOf(s);
+  if (!h) return {};
+  return { farmsLine: farms > 0 ? h.lineaLugar() : undefined, farLine: h.lejosTexto() };
 }
 
 /** Fase 6f: la semilla guardada y la línea de "faltan manos" de los bancales, para el almacén. */

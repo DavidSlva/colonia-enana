@@ -12,7 +12,7 @@ import { Tier } from "../core/agents";
 import { TICKS_PER_DAY } from "../core/calendar";
 import { registerSystems, systemsState } from "../core/systems";
 import { aguaOf } from "../core/systems/agua";
-import { countAllFarms } from "../core/systems/farms";
+import { huertosOf } from "../core/systems/huertos";
 import { ColonyMetrics } from "../core/events/metrics";
 import { saveSim } from "../core/save";
 import { stats, type BigCase, type BigMapResult, type FromBigWorker, type SystemCost } from "./types";
@@ -219,7 +219,8 @@ export function run(msg: BigStart, post: Post = () => {}): BigMapResult {
     // 3. Barridos del mapa: el recorrido entero (lo que costaba cada vez antes de la fase 6c; hoy solo al empezar o si
     // se desborda un registro) y lo que cuesta de verdad un cambio de una casilla con los barridos por bloque.
     post({ type: "progress", frac: 0.75, label: `${c.label}: barridos del mapa` });
-    r.sweeps.huertos = best3(() => countAllFarms(sim, st));
+    // CIE6-05: el recuento de huertos sale de los bancales: lo que cuesta rearmarlos enteros.
+    r.sweeps.huertos = best3(() => (huertosOf(sim) as unknown as { rebuild(): void } | undefined)?.rebuild());
     const m = sim.map;
     const cx = c.w >> 1, cy = c.h >> 1;
     // Las métricas del director, en una ColonyMetrics aparte.

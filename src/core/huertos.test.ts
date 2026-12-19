@@ -220,7 +220,8 @@ describe("huertos vivos: costo (meta de la fase 6f)", () => {
     const perTick = (performance.now() - t0) / (N * period);
     console.log(`[perf] huertos: ${h.bancales.length} bancales (${farms} casillas), ${perTick.toFixed(4)} ms por tick, peor tajada ${worst.toFixed(2)} ms`);
     expect(perTick).toBeLessThan(perfLimit(0.02));
-    expect(worst).toBeLessThan(8);
+    // AUD6-09: el tope del tick (8 ms) es estricto con PERF=1; en `npm test`, holgado como los demás (máquina compartida).
+    expect(worst).toBeLessThan(perfLimit(8));
   }, 60_000);
 
   it("mirar los bancales entre ticks (huella, guardado, pantalla) no cambia la partida", () => {

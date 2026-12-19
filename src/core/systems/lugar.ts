@@ -5,8 +5,8 @@
  *  - Se pudre: cada día se pierde `Climate.spoilPermille[estación]` milésimas de la comida CRUDA guardada (lo
  *    cocinado al fuego aguanta), redondeado hacia abajo: lo poco se come antes de pudrirse y lo mucho no crece sin
  *    fin. Más con calor y humedad; casi nada en las estaciones en que hiela (la helada conserva).
- *  - Huertos secos (farms.ts): sin agua a FARM_WATER_RADIUS casillas en su nivel (arriba o bajo tierra), rinden según
- *    la humedad del lugar.
+ *  - Huertos secos (huertos.ts, CIE6-03): bancales cuya condición que falta es el agua (sin agua viva a
+ *    FARM_WATER_RADIUS casillas en su nivel): crecen según la humedad del lugar, o al 75 % regados a mano o con barba.
  *
  * Sin estado propio: la pérdida sale de lo guardado y de la fecha; los avisos de una sola vez usan las marcas del
  * motor de eventos (se guardan con él).
@@ -93,15 +93,19 @@ export function runPlace(sim: Sim, st: SystemsState): void {
       cause: `Con ${sp.raw} de comida cruda guardada, el ${pctOfPermille(sp.permille)} se pierde cada día: ${spoilCause(sim)}.`,
     });
   }
-  if (flags && st.farmsDry > 0 && !flags.has(FLAG_DRY)) {
+  const h = huertosOf(sim);
+  if (flags && h && st.farmsDry > 0 && !flags.has(FLAG_DRY)) {
     flags.set(FLAG_DRY, -1);
-    const n = st.farmsDry;
+    // CIE6-03: el % real de los bancales (ley del mínimo, con el riego a mano y la barba), no la regla de antes de la 6f.
+    const { casillas: n, pct } = h.secos();
+    const { solo, cuidado } = h.secoPct();
     sim.addCard({
       title: "Huertos secos",
       text:
-        `${n === 1 ? "Un huerto" : `${n} huertos`} no ${n === 1 ? "tiene" : "tienen"} agua a ${FARM_WATER_RADIUS} casillas. ` +
-        `Aquí la roca es ${clim.dryFarmPct <= 25 ? "seca" : "poco húmeda"}: un huerto seco da ${clim.dryFarmPct === 25 ? "la cuarta parte" : "la mitad"}. ` +
-        `Junto a una charca o al agua de lo hondo, rinde entero.`,
+        `${n === 1 ? "Una casilla de bancal no tiene" : `${n} casillas de bancal no tienen`} agua viva a ${FARM_WATER_RADIUS} casillas: ${n === 1 ? "crece" : "crecen"} hoy al ${pct} %. ` +
+        `Aquí la roca es ${clim.dryFarmPct <= 25 ? "seca" : "poco húmeda"}: lejos del agua, un bancal crece al ${solo} % sin riego` +
+        `${cuidado > solo ? `, y al ${cuidado} % si lo riegan a mano o es barba de roca` : ""}. ` +
+        `Junto a una charca, una acequia o el agua de lo hondo, crece entero.`,
       options: [],
       gravity: "mala",
       cause: `Llueve poco en este lugar (lluvia ${sim.site?.rainfall ?? "?"} de 100) y la roca no guarda agua.`,

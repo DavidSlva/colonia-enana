@@ -9,8 +9,8 @@
  *  4. necesidadesN1 (cada 40)   hambre gruesa de los N1 (comen del almacén al instante).
  *  5. asignación  (cada 5)      round-robin acotado sobre colonos ociosos.
  *  6. movimiento  (cada tick)   seguir el camino una casilla, trabajar en el sitio.
- *  7. huertos-recuento (cada 10) recuento de casillas de huerto por fracciones (farms.ts); la comida sale de los
- *     bancales (huertos.ts, fase 6f: una tajada cada 50 ticks, el día de cada bancal y sus trabajos).
+ *  7. (huertos)   la comida sale de los bancales (huertos.ts, fase 6f: una tajada cada 50 ticks, el día de cada
+ *                               bancal y sus trabajos; se instala al final). CIE6-05: ahí sale también el recuento.
  *  8. entierros   (cada 20)     trabajo de entierro (construcción) para cada cadáver sin uno (burial.ts).
  *  9. huida       (cada 10)     el enano en crisis de huida se aleja del grupo y vuelve al terminar (flight.ts).
  * 10. recoleccion (cada 50)     con poca comida, trabajos de recolección de hongos silvestres (forage.ts).
@@ -37,7 +37,6 @@ import { scanMarkPages } from "./marcas";
 import { needsDetailed, needsSimple, kill } from "./needs";
 import { Assigner } from "./assign";
 import { moveAndWork } from "./work";
-import { countAllFarms, countFarmsStep } from "./farms";
 import { scanCorpses, BURY_SCAN_PERIOD } from "./burial";
 import { Flight, FLIGHT_PERIOD } from "./flight";
 import { Forager } from "./forage";
@@ -76,8 +75,6 @@ import {
   NEEDS_PERIOD,
   SIMPLE_NEEDS_PERIOD,
   ASSIGN_PERIOD,
-  FARM_COUNT_PERIOD,
-  FARM_COUNT_SLICES,
   FORAGE_PERIOD,
 } from "./tuning";
 
@@ -204,9 +201,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     sim.saveHooks.set("personas", () => people.serialize());
   }
   const pf = new PathFinder(sim.map);
-  const st = new SystemsState(sim.map, sim.agents, FARM_COUNT_SLICES);
+  const st = new SystemsState(sim.map, sim.agents);
   states.set(sim, st);
-  countAllFarms(sim, st);
   const assigner = new Assigner(sim, st, pf);
   const ensure = () => st.extra.ensure(sim.agents);
   installCommands(sim, st, pf);
@@ -244,8 +240,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
       moveAndWork(s, st, pf);
     },
   });
-  sim.addSystem({ name: "huertos-recuento", period: FARM_COUNT_PERIOD, offset: 6, run: (s) => countFarmsStep(s, st) });
-  // Fase 6f, huertos vivos (huertos.ts): la comida ya no sale sola de cada casilla; la siembran, cuidan y cosechan.
+  // Fase 6f, huertos vivos (huertos.ts, se instala abajo): la comida ya no sale sola de cada casilla; la siembran, cuidan
+  // y cosechan. CIE6-05: el recuento de huertos (st.farms, farmsDry) también sale de sus bancales.
   // Entierros (trabajo de construcción por cada cadáver) y huidas con efecto visible.
   sim.addSystem({ name: "entierros", period: BURY_SCAN_PERIOD, offset: 3, run: (s) => scanCorpses(s, st) });
   const flight = new Flight(sim, st, pf);

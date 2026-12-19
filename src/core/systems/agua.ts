@@ -15,7 +15,7 @@
  *    el verano seco, pero no se seca.
  *  - En la estación helada el agua de la superficie se hiela: no se bebe ni se pesca (la de abajo, sí).
  *  - Todas: sale lo que se bebe (DRINK_UNITS por enano N0 que bebió de ella, más la cuadrilla N1) y lo que se riega
- *    (FARM_DRAW por huerto que la usa, solo donde la falta de agua importa: `dryFarmPct` < 100).
+ *    (FARM_DRAW por casilla de bancal sembrada que la usa, solo donde la falta de agua importa: `dryFarmPct` < 100).
  * Con nivel 0 la cuenca queda SECA: no riega, no se bebe y sus peces mueren; vuelve a tener agua al llegar a
  * WET_AGAIN_PCT % (así no titila entre seca y no seca). Se ve en tres estados: llena, baja (< LOW_PCT %) y seca.
  *
@@ -27,8 +27,11 @@
  * nivel y los peces de las viejas por su casilla representante (la primera en el orden del mapa): un resultado que
  * depende solo de lo guardado, así que guardar y seguir = no guardar.
  *
- * HUERTOS (farms.ts): la regla de "agua a FARM_WATER_RADIUS casillas" cuenta solo el agua de cuencas que no están
- * secas (`farmBasin`). Cada huerto se anota en la cuenca que lo riega, por tajada del recuento de huertos.
+ * HUERTOS (huertos.ts): la regla de "agua a FARM_WATER_RADIUS casillas" cuenta solo el agua de cuencas que no están
+ * secas (`farmBasin`). CIE6-05: la pasada del día cuenta en qué cuenca riega cada casilla de bancal sembrada
+ * (`farmTiles`, que pone huertos.ts); no hay otro recuento de huertos.
+ *
+ * El índice se pone al día al final de cada tick (`sim.settleHooks`, CIE6-02): leerlo desde la pantalla no lo rehace.
  *
  * BEBER Y SED LIGERA. Sin barra nueva: una vez por día, un enano N0 bebe si desde donde está se llega caminando a la
  * orilla de una cuenca con agua (conectividad por regiones, O(1)). La sed solo aprieta en los lugares secos
@@ -206,7 +209,6 @@ interface SavedBlock {
   /** [colono, días sin agua] de los que tienen sed. */
   thirst: [number, number][];
   flags: number;
-  slices: number[][];
   /** Fase 6b (sed que no frustra): camino marcado hasta el agua, carta abierta, día de la última, sorbos y medias. */
   route?: number[];
   card?: number;
@@ -260,8 +262,11 @@ export class Agua {
   private members = new Int32Array(0);
   /** Armados del índice: completos (todo el mapa) y por cuencas tocadas (para el bench y las pruebas). */
   readonly rebuilds = { full: 0, partial: 0 };
-  /** Cuencas de cada tajada del recuento de huertos (una entrada por huerto regado). */
-  slices: number[][] = [];
+  /**
+   * CIE6-05: las casillas de bancal sembradas (huertos.ts las da). La pasada del día cuenta con ellas cuántas riega
+   * cada cuenca (`farms`); antes lo hacía el recuento por tajadas de farms.ts, con su propia regla.
+   */
+  farmTiles: ((out: (i: number) => void) => void) | null = null;
   posts: number[] = [];
   /** Comida pescada que sigue cruda en el almacén (se pudre rápido). */
   fishStock = 0;
@@ -286,7 +291,6 @@ export class Agua {
 
   constructor(private readonly sim: Sim, private readonly st: SystemsState, private readonly pf: PathFinder) {
     this.basinOf = new Uint16Array(sim.map.size);
-    this.slices = Array.from({ length: st.farmSlices.length }, () => []);
     this.obras = new AguaObras(sim, st, this);
   }
 
@@ -530,8 +534,6 @@ export class Agua {
       this.level[b] = this.cap[b];
       this.fish[b] = this.fishMax[b];
     }
-    // Las tajadas de huertos guardan ids viejos: se vacían y el recuento las vuelve a llenar (ver `day`).
-    for (const s of this.slices) s.length = 0;
     this.posts = this.posts.filter((p) => p >= 0 && p < tiles.length && tiles[p] === WATER && this.fishMax[bo[p] - 1] > 0);
   }
 
@@ -544,8 +546,6 @@ export class Agua {
       this.warned[b] = o.warned[b] ? 1 : 0;
       this.lastLoss[b] = o.lastLoss[b] | 0;
     }
-    this.slices = this.slices.map((_, s) => (o.slices[s] ?? []).filter((b) => Number.isInteger(b) && b >= 0 && b < this.n));
-    this.countFarmsFromSlices();
   }
 
   /** El agua cambió: cada cuenca nueva hereda de las viejas cuya casilla representante cayó en ella. */
@@ -572,17 +572,18 @@ export class Agua {
       this.dry[b] = dr[b] && this.level[b] * 100 < this.cap[b] * WET_AGAIN_PCT ? 1 : 0;
       if (this.dry[b]) this.fish[b] = 0;
     }
+    // Lo que riega cada cuenca se vuelve a contar en la pasada del día (`countFarms`).
     this.farms.fill(0);
-    // El recuento de huertos vuelve a anotar las cuencas (en la pasada del día: `refarm`).
-    this.refarm = 1;
   }
 
-  /** Pide al recuento de huertos una vuelta completa (el índice cambió o una cuenca se secó o volvió). */
-  refarm = 0;
-
-  private countFarmsFromSlices(): void {
+  /** CIE6-05: cuántas casillas de bancal sembradas riega cada cuenca hoy (solo donde la falta de agua importa). */
+  private countFarms(irrigate: boolean): void {
     this.farms.fill(0);
-    for (const s of this.slices) for (const b of s) this.farms[b]++;
+    if (!irrigate || !this.farmTiles) return;
+    this.farmTiles((i) => {
+      const b = this.farmBasin(i);
+      if (b >= 0 && b < this.n) this.farms[b]++;
+    });
   }
 
   // ---------------------------------------------------------------- consultas
@@ -681,22 +682,6 @@ export class Agua {
   /** CONTRATO 6f: ¿la casilla i tiene limo de la crecida (un huerto ahí da la mitad más)? */
   limo(i: number): boolean {
     return this.obras.limo(i);
-  }
-
-  /** Recuento de huertos (farms.ts): empieza la tajada s (se descuentan sus huertos anteriores). */
-  beginSlice(s: number): void {
-    this.ensure();
-    const list = this.slices[s];
-    if (!list) return;
-    for (const b of list) if (b < this.n) this.farms[b]--;
-    list.length = 0;
-  }
-
-  /** Recuento de huertos: un huerto de la tajada s riega de la cuenca b. */
-  noteFarm(s: number, b: number): void {
-    if (b < 0 || b >= this.n) return;
-    this.slices[s]?.push(b);
-    this.farms[b]++;
   }
 
   /** Estado de la casilla de agua i para la pantalla. */
@@ -849,6 +834,7 @@ export class Agua {
     const n1Draw = n1 > 0 && n1Basin >= 0 ? Math.ceil(n1 / N1_PER_UNIT) : 0;
     // 4. El balance de cada cuenca.
     const irrigate = clim.dryFarmPct < 100;
+    this.countFarms(irrigate);
     const dryClimate = clim.drought;
     const cold = frozen === 1;
     const rainK = (dryClimate ? RAIN_K_DRY : RAIN_K)[season] ?? 0;
@@ -885,12 +871,8 @@ export class Agua {
       changed = this.dryCheck(b, before) || changed;
       this.fishDay(b, cold);
     }
-    if (changed || this.refarm) {
-      // Una cuenca se secó o volvió (o cambió el índice): el recuento de huertos da una vuelta entera.
-      this.refarm = 0;
-      this.st.farmSeq = -1;
-      this.version++;
-    }
+    // Una cuenca se secó o volvió: los bancales lo ven en su pasada del día (huertos.ts mide el agua de cada uno).
+    if (changed) this.version++;
     // 5. Lo pescado se pudre rápido.
     this.spoilFish(cold);
     // 6. Avisos de sed.
@@ -1391,7 +1373,6 @@ export class Agua {
       fishStock: this.fishStock,
       thirst,
       flags: this.flags,
-      slices: this.slices.map((s) => s.slice()),
       route: this.route.slice(),
       card: this.thirstCard,
       cardDay: this.cardDay,
@@ -1403,7 +1384,7 @@ export class Agua {
   serialize(): ArrayBuffer {
     // Sin armar el índice (la huella llama esto a menudo): lo pendiente de una carga se guarda tal cual.
     const o = this.pending ?? this.toBlock();
-    const u8 = new TextEncoder().encode(JSON.stringify({ ...o, refarm: this.refarm }));
+    const u8 = new TextEncoder().encode(JSON.stringify(o));
     return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
   }
 
@@ -1413,7 +1394,6 @@ export class Agua {
     this.posts = o.posts.filter((p) => Number.isInteger(p) && p >= 0 && p < this.sim.map.size).slice(0, MAX_POSTS);
     this.fishStock = Math.max(0, o.fishStock | 0);
     this.flags = o.flags | 0;
-    this.refarm = (o as { refarm?: number }).refarm ? 1 : 0;
     this.thirst = new Uint8Array(Math.max(this.sim.agents.capacity, 1));
     for (const [a, d] of o.thirst) if (Number.isInteger(a) && a >= 0 && a < this.thirst.length) this.thirst[a] = Math.max(0, Math.min(250, d | 0));
     this.half = new Uint8Array(this.thirst.length);
@@ -1423,7 +1403,6 @@ export class Agua {
     this.cardDay = typeof o.cardDay === "number" ? o.cardDay : -1;
     this.juice = Math.max(0, (o.juice ?? 0) | 0);
     if (o.seq >= 0) this.pending = o;
-    else this.slices = this.slices.map(() => []);
   }
 }
 
@@ -1452,13 +1431,11 @@ export function parseAguaBlob(buf: ArrayBuffer): SavedBlock {
     fishStock: typeof o.fishStock === "number" ? o.fishStock : 0,
     thirst: Array.isArray(o.thirst) ? (o.thirst as [number, number][]).filter((p) => Array.isArray(p) && p.length === 2) : [],
     flags: typeof o.flags === "number" ? o.flags : 0,
-    slices: Array.isArray(o.slices) ? (o.slices as number[][]).map((s) => arr(s)) : [],
     route: arr(o.route),
     card: typeof o.card === "number" ? o.card : -1,
     cardDay: typeof o.cardDay === "number" ? o.cardDay : -1,
     juice: typeof o.juice === "number" ? o.juice : 0,
     half: arr(o.half),
-    ...((o as { refarm?: number }).refarm ? { refarm: 1 } : {}),
   } as SavedBlock;
 }
 
@@ -1513,8 +1490,7 @@ function hasShore(m: GameMap, p: number): boolean {
 
 /**
  * Instala el agua: el módulo, el trabajo de pesca, la orden "fish", los sistemas (la pasada del día y los puestos) y
- * el guardado. Lo llama registerSystems después del primer recuento de huertos (que corre sin cuencas: lo guardado del
- * recuento lo restaura el estado vivo, y las tajadas de cuencas vienen en este bloque).
+ * el guardado. Los bancales (huertos.ts, que se instala después) le dicen qué casillas sembradas riega (`farmTiles`).
  */
 export function installAgua(sim: Sim, st: SystemsState, pf: PathFinder): Agua {
   const aq = new Agua(sim, st, pf);
@@ -1543,6 +1519,10 @@ export function installAgua(sim: Sim, st: SystemsState, pf: PathFinder): Agua {
   sim.addSystem({ name: "agua", period: TICKS_PER_DAY, offset: 13, run: () => aq.day() });
   sim.addSystem({ name: "pesca", period: FISH_PERIOD, offset: 17, run: () => aq.runFishing() });
   sim.saveHooks.set(AGUA_BLOB, () => aq.serialize());
+  // CIE6-02: el índice de cuencas se rehace al final de cada tick (si cambió el agua), no cuando alguien lo mira
+  // (`farmBasin`, `info`, `levelStates`, `fuenteAgua` desde la pantalla): rehacerlo hereda niveles por representante,
+  // así que adelantarlo al mirar cambiaba la partida. Cuesta una comparación por tick.
+  sim.settleHooks.push(() => aq.ensure());
   installAguaObras(sim, st, aq);
   return aq;
 }

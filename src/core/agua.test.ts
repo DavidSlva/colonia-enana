@@ -466,3 +466,46 @@ describe("costo", () => {
     expect(perDayMiss).toBeLessThan(3); // en escritorio da ~0,1 ms (ver docs/decisiones.md); holgado para CI
   }, 60_000);
 });
+
+describe("mirar el agua no cambia la partida (CIE6-02)", () => {
+  it("leer farmBasin, info, levelStates y la huella en cada tick deja la partida igual a la que no se mira", () => {
+    // Un sistema pone y quita agua a mitad de tick (después de las tajadas de los huertos). Antes, el índice de cuencas
+    // se rehacía cuando alguien lo leía: la pantalla adelantaba la herencia de niveles y la partida mirada se apartaba.
+    const make = () => {
+      const sim = game(DESIERTO, 9);
+      const c = pond(sim);
+      sim.stock.stone = 100;
+      sim.buildFarm(9, 6, 0);
+      sim.buildFarm(10, 6, 0);
+      const m = sim.map;
+      const edge = m.idx(8, 6, 0);
+      sim.addSystem({
+        name: "charca-viva",
+        period: 1,
+        offset: 0,
+        run: (s) => {
+          const k = s.tick % 500;
+          if (k === 137) s.map.setTile(edge, Tile.Water);
+          else if (k === 311) s.map.setTile(edge, Tile.Open);
+          else if (k === 420) s.map.setTile(m.idx(7, 5, 0), Tile.Open);
+          else if (k === 421) s.map.setTile(m.idx(7, 5, 0), Tile.Water);
+        },
+      });
+      return { sim, c, farm: m.idx(9, 6, 0) };
+    };
+    const a = make();
+    const b = make();
+    const aq = aguaOf(a.sim)!;
+    for (let t = 0; t < 3000; t++) {
+      a.sim.step();
+      b.sim.step();
+      // Solo la primera se mira en cada tick, como hace el worker al armar la foto y las tarjetas.
+      aq.farmBasin(a.farm);
+      aq.info(a.c);
+      aq.levelStates(0);
+      aq.fuenteAgua(a.farm);
+      stateHash(a.sim);
+    }
+    expect(stateHash(a.sim)).toBe(stateHash(b.sim));
+  });
+});
