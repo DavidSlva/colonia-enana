@@ -5,74 +5,12 @@
  * Funciones puras; main.ts las conecta. Decisión del 2026-12-18 en docs/decisiones.md
  * ("Interfaz de la fase 5: saber, medidores y era").
  */
-import type { EraId, EraView, MedidorView, Medidor } from "../core/saber/api";
-import { ERAS } from "../core/saber/api";
-import type { PendingItem } from "../core/protocol";
+import type { EraView, MedidorView } from "../core/saber/api";
 import { esc } from "./colony-ui";
 import { dateOf, SEASONS } from "../core/calendar";
 import { ERAS_DEF, RITMO_ERAS } from "../content/eras";
-
-/** Fases del contrato (EraFase es `const enum` en el núcleo; aquí sus valores). */
-const ESTABLE = 0, TRANSICION = 1, RETROCESO = 2;
-
-export const ERA_ICON: Record<EraId, string> = { piedra_viva: "🪨", asentamiento: "🏘", bronce_runas: "🔔" };
-export const METER_ICON: Record<Medidor, string> = { energia: "🔥", poblacion: "👥", conocimiento: "💭", instituciones: "⚖", estabilidad: "🛡" };
-
-/** Cuántos medidores pasan el umbral para avisar "se acerca otra era" (de 5). */
-export const NEAR_COUNT = 4;
-
-/** Nombre corto: "Era de la Piedra Viva" → "Piedra Viva". */
-export function shortEra(name: string): string {
-  return name.replace(/^Era\s+(de\s+la|del|de\s+los|de\s+las|de)\s+/i, "");
-}
-
-const eraIndex = (e: EraId) => ERAS.indexOf(e);
-const daysLeft = (v: EraView) => Math.max(0, (v.totalDays ?? 0) - (v.progressDays ?? 0));
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
-
-export const past = (m: MedidorView) => m.value >= m.threshold;
-export const belowFloor = (m: MedidorView) => m.floor > 0 && m.value < m.floor;
-
-/** Estado del indicador: forma (ícono) + palabra; el color solo acompaña. */
-export type ChipTone = "estable" | "cerca" | "transicion" | "retroceso" | "piso";
-export interface EraChip {
-  icon: string;
-  label: string;
-  /** Segunda línea: "→ 12 d", "↓ 8 d", "4/5", "⚠ piso". */
-  sub: string;
-  tone: ChipTone;
-  /** Avance del período (0..100) en transición o retroceso. */
-  pct: number | null;
-  aria: string;
-}
-
-/** Corta con guion suave (U+00AD) las palabras largas para que quepan en el botón de 60 px ("Asenta-miento"). */
-export function softHyphen(label: string, max = 9): string {
-  return label
-    .split(" ")
-    .map((w) => (w.length > max ? `${w.slice(0, Math.ceil(w.length / 2))}\u00AD${w.slice(Math.ceil(w.length / 2))}` : w))
-    .join(" ");
-}
-
-export function eraChip(v: EraView): EraChip {
-  const icon = ERA_ICON[v.era] ?? "⏳";
-  const label = softHyphen(shortEra(v.eraName));
-  const n = v.meters.filter(past).length;
-  const total = v.meters.length;
-  const pct = v.totalDays ? Math.round((100 * (v.progressDays ?? 0)) / v.totalDays) : null;
-  if (v.phase === TRANSICION) {
-    const d = daysLeft(v);
-    return { icon, label, sub: `→ ${d} d`, tone: "transicion", pct, aria: `${v.eraName}: transición a otra era, faltan ${d} días` };
-  }
-  if (v.phase === RETROCESO) {
-    const d = daysLeft(v);
-    return { icon, label, sub: `↓ ${d} d`, tone: "retroceso", pct, aria: `${v.eraName}: retroceso, faltan ${d} días` };
-  }
-  const low = v.meters.filter(belowFloor);
-  if (low.length) return { icon, label, sub: "⚠ piso", tone: "piso", pct: null, aria: `${v.eraName}: ${low.map((m) => m.label).join(", ")} bajo el piso` };
-  if (n >= NEAR_COUNT) return { icon, label, sub: `${n}/${total} ✦`, tone: "cerca", pct: null, aria: `${v.eraName}: ${n} de ${total} medidores listos` };
-  return { icon, label, sub: `${n}/${total}`, tone: "estable", pct: null, aria: `${v.eraName}: ${n} de ${total} medidores pasan el umbral` };
-}
+import { TRANSICION, RETROCESO, ERA_ICON, METER_ICON, eraIndex, daysLeft, plural, past, belowFloor, weakLeft } from "./eras-hud";
+export * from "./eras-hud";
 
 /** Fecha corta para el historial: "Año 3, otoño". */
 export function shortWhen(tick: number): string {
@@ -169,13 +107,6 @@ export function phaseHtml(v: EraView, weakDays: number | null = null): string {
   return `<div class="fase"><p class="ft">${n} de ${v.meters.length} medidores pasan el umbral</p><p class="hint">Cuando pasen los ${v.meters.length}, empieza el cambio de era (con sus crisis). Qué falta:</p><ul class="falta-list">${rows}</ul></div>`;
 }
 
-/** Días que quedan para recuperar un medidor mientras la transición flaquea: el del núcleo (`weakDaysLeft`) o la cuenta de la pantalla. */
-export function weakLeft(v: EraView, weakDays: number | null): number | null {
-  const fromCore = (v as EraView & { weakDaysLeft?: number }).weakDaysLeft;
-  if (fromCore !== undefined) return Math.max(0, fromCore);
-  return weakDays === null ? null : Math.max(1, RITMO_ERAS.flaquea - weakDays);
-}
-
 /** Cuerpo del panel de la era. */
 export function eraPanelHtml(v: EraView | null, weakDays: number | null = null): string {
   if (!v) return `<p class="empty">Sin datos de la era todavía.</p>`;
@@ -197,70 +128,6 @@ export function eraPanelHtml(v: EraView | null, weakDays: number | null = null):
 }
 
 /** Algo que avisar al pasar de una vista de la era a la siguiente. `big` = merece la carta especial. */
-export interface EraNotice {
-  kind: "cerca" | "transicion" | "etapa" | "cambio" | "caida" | "retroceso" | "piso" | "frena";
-  text: string;
-  big?: boolean;
-}
-
-/**
- * Avisos entre dos vistas (prev = la anterior; null al cargar, que no avisa nada). La transición y el retroceso se ven
- * llegar: "cerca" (4 de 5 medidores listos) y "piso" (un medidor cae bajo su piso) salen antes de que empiecen.
- */
-export function eraNotices(prev: EraView | null, next: EraView): EraNotice[] {
-  if (!prev) return [];
-  const out: EraNotice[] = [];
-  if (prev.era !== next.era) {
-    const up = eraIndex(next.era) > eraIndex(prev.era);
-    out.push({ kind: up ? "cambio" : "caida", text: up ? `Comienza la ${next.eraName}` : `La colonia volvió a la ${next.eraName}`, big: true });
-    return out;
-  }
-  if (next.phase !== prev.phase) {
-    if (next.phase === TRANSICION) out.push({ kind: "transicion", text: `Empieza el cambio de era: ${daysLeft(next)} días con crisis`, big: false });
-    else if (next.phase === RETROCESO) out.push({ kind: "retroceso", text: `Retroceso: en ${daysLeft(next)} días la colonia vuelve a la era anterior` });
-    else if (prev.phase === RETROCESO) out.push({ kind: "frena", text: "Se frenó el retroceso" });
-    else if (prev.phase === TRANSICION) out.push({ kind: "frena", text: "El cambio de era se detuvo" });
-  } else if (next.phase === TRANSICION && (next.stage ?? 0) > (prev.stage ?? 0)) {
-    out.push({ kind: "etapa", text: next.stageText || `Etapa ${next.stage} de la transición` });
-  }
-  if (next.phase === ESTABLE && prev.phase === ESTABLE) {
-    const nPrev = prev.meters.filter(past).length;
-    const nNext = next.meters.filter(past).length;
-    if (nNext >= NEAR_COUNT && nPrev < NEAR_COUNT && nNext < next.meters.length) {
-      const miss = next.meters.filter((m) => !past(m)).map((m) => m.label);
-      out.push({ kind: "cerca", text: `Se acerca otra era: falta ${miss.join(" y ")}` });
-    }
-    const lowPrev = new Set(prev.meters.filter(belowFloor).map((m) => m.id));
-    const newLow = next.meters.filter((m) => belowFloor(m) && !lowPrev.has(m.id));
-    if (newLow.length) out.push({ kind: "piso", text: `${newLow.map((m) => m.label).join(" y ")} bajo el piso: si sigue, retroceso` });
-  }
-  return out;
-}
-
-/**
- * Avisos de la era para Pendientes: retroceso en curso (rango 3), la transición que flaquea (4) y medidor bajo el piso
- * (6). La crisis de cada etapa ya está en Pendientes como carta con opciones mientras no se responde, y después
- * basta el indicador "→ N d" (REV5-14).
- */
-export function eraPending(v: EraView | null, weakDays: number | null = null): PendingItem[] {
-  if (!v) return [];
-  if (v.phase === RETROCESO) {
-    const d = daysLeft(v);
-    return [{ rank: 3, key: "era:rt", icon: "↓", text: `Retroceso de era: quedan ${d} ${plural(d, "día", "días")}`, action: { kind: "era" } }];
-  }
-  if (v.phase === TRANSICION) {
-    const under = v.meters.filter((m) => !past(m));
-    if (!under.length) return [];
-    const left = weakLeft(v, weakDays);
-    const names = under.map((m) => m.label).join(" y ");
-    return [{ rank: 4, key: "era:weak", icon: "⚠", text: `${names} bajo el umbral: ${left !== null ? `${left} ${plural(left, "día", "días")} para recuperar${under.length > 1 ? "los" : "lo"}` : "el cambio flaquea"}`, action: { kind: "era" } }];
-  }
-  const low = v.meters.filter(belowFloor);
-  if (v.phase === ESTABLE && low.length)
-    return [{ rank: 6, key: "era:piso", icon: "⚠", text: `${low.map((m) => m.label).join(" y ")} bajo el piso`, action: { kind: "era" } }];
-  return [];
-}
-
 /** Carta especial del cambio de era (o de la caída). */
 export function eraMomentHtml(v: EraView, kind: "cambio" | "caida"): string {
   const icon = ERA_ICON[v.era] ?? "⏳";
