@@ -1561,6 +1561,8 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 
 ### SOC-02 · Sociedad, tramo 3: leyes, clases y gobierno · P1 · L (7)
 - **CA:** leyes con su porqué, clases y gobierno por era y por ciudad (con la 7b), según "Fase 7, tramos" en `docs/diseno.md`.
+- ✅ **Hecho (2026-12-19, commit 2567955).** `src/core/sociedad/leyes.ts` (bloque "leyes"), textos en `src/content/leyes.ts`, causa "leyes" del apego; pruebas en `leyes.test.ts` (15) y `leyes.slow.test.ts` (desierto 1 y 4: leyes y disputa sin programar; parte desierto-1 corrida: 2 leyes, 3 disputas). Capturas en Pixel 7 y 384 px (sin botones < 44 px).
+- Queda: leyes del comercio y los gremios, deudas que se heredan (7c tramo 2), leyes propuestas a mano, cárcel y exilio; en la montaña a 25 años no nace ninguna ley (no hay pleitos ni turnos rotos).
 ### TRATO-01 · Fase 7c, tramo 1: objetos, gustos, tabúes, agravios y depósito mudo · P1 · L
 - Las piezas de la 6g (forma, material, grado, desgaste, autor) y las vasijas entran al trato con su valor por material, calidad, desgaste y autor; cada clan vecino tiene lo que aprecia y dos tabúes por su lengua y su cultura; los agravios del trato (tabú roto, trato mudo pobre, deuda no devuelta) bajan la confianza y suben lo que piden; con los de otra lengua se trata en silencio en la piedra.
 - **CA:** cada cláusula nueva es una línea del "¿Por qué este precio?" que suma lo que dice; guardar y seguir igual a no guardar; un clan con tabú rechaza lo que debe; ECON-01 no se rompe.
