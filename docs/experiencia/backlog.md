@@ -1480,6 +1480,7 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### DREV-03 · Fase 6c-3: bloques que duermen · P1 · L
 - Bloques de 16 × 16 × 1 que duermen, marco 384 × 384 × 64, generador por bloque, mosaicos, guardado v6 por partes.
 - **CA:** la "Lista cuando" de la 6c-3 en `docs/diseno.md`; se hace antes de agrandar el mapa o de pasar de dos ciudades.
+- ◐ Tajada 1 (guardado v6 por partes, solo bloques tocados, autoguardado que escribe solo lo que cambió): hecha, commit en la rama de la 6c-3 (ver decisiones, "Fase 6c-3, tajada 1"). Medido: el mapa de 192 × 192 × 24 guarda ~4 KB; el autoguardado con 500 N0 + 10 000 N1 escribe ~210 KB (sobre los 150 KB por "personas" y "vivo": guardarlos por columnas o por persona). Faltan bloques que duermen en memoria, marco y ventana, generador por bloque, mosaicos, "el fondo se abre al bajar" y "tomar tierra".
 
 ### DREV-04 · Fase 6b-3: aire, viento y lo que faltó del agua · P2 · L
 - Humo y chimenea, viento en la tarjeta, cisterna, desagüe, acequias entre niveles, acequia que se embarra.

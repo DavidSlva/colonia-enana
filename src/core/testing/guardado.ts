@@ -17,6 +17,8 @@ import { generateWorld } from "../world/gen";
 import { siteAt, suggestSites } from "../world/eval";
 import { realSite } from "./lugares";
 import { SITE_BLOB } from "../lugar";
+import { generateMap, LOCAL_GEN_VERSION } from "../worldgen";
+import { deflateRaw } from "../deflate";
 
 export interface ResumeCase {
   sim: SimOptions;
@@ -167,7 +169,8 @@ export function hardSiteCase(seed: number, ticks: number, saves: number[], every
  * (además, sin materiales ni bloque "sitio"), como lo hacía el juego antes del guardado v5. Solo para probar que se
  * siguen leyendo.
  */
-export function saveLegacy(sim: Sim, version: 3 | 4): ArrayBuffer {
+export function saveLegacy(sim: Sim, version: 3 | 4 | 5, gen = LOCAL_GEN_VERSION): ArrayBuffer {
+  if (version === 5) return saveV5(sim, gen);
   const m = sim.map;
   const a = sim.agents;
   const blobs: Record<string, string> = {};
@@ -212,6 +215,87 @@ export function saveLegacy(sim: Sim, version: 3 | 4): ArrayBuffer {
   }
   u32(json.length);
   u8.set(json, o);
+  return buf;
+}
+
+/** El guardado v5 tal como lo escribía save.ts antes de la v6 (fase 6c-3): capas enteras en un solo cuerpo comprimido. */
+function saveV5(sim: Sim, gen: number): ArrayBuffer {
+  const m = sim.map;
+  const a = sim.agents;
+  const out: number[] = [];
+  const u8 = (v: number) => out.push(v & 255);
+  const u32 = (v: number) => {
+    for (let k = 0; k < 4; k++) out.push((v >>> (8 * k)) & 255);
+  };
+  const varint = (v: number) => {
+    while (v >= 0x80) {
+      u8((v & 0x7f) | 0x80);
+      v >>>= 7;
+    }
+    u8(v);
+  };
+  const bytes = (b: Uint8Array) => {
+    for (let i = 0; i < b.length; i++) out.push(b[i]);
+  };
+  bytes(m.tiles);
+  bytes(m.marks);
+  const base = generateMap(m.w, m.h, m.d, sim.seed, sim.site).mats;
+  let nd = 0;
+  for (let i = 0; i < m.size; i++) if (m.mats[i] !== base[i]) nd++;
+  varint(nd);
+  for (let i = 0, last = 0; i < m.size; i++)
+    if (m.mats[i] !== base[i]) {
+      varint(i - last);
+      u8(m.mats[i]);
+      last = i;
+    }
+  u32(a.count);
+  u32(a.alive);
+  for (let i = 0; i < a.count; i++) {
+    u8(a.tier[i]);
+    u8(a.activity[i]);
+    u32(a.pos[i]);
+    u8(a.hunger[i]);
+    u8(a.fatigue[i]);
+    u8(a.progress[i]);
+    u8(a.progress[i] >>> 8);
+    u32(a.nameId[i]);
+  }
+  const enc = new TextEncoder();
+  const json = enc.encode(JSON.stringify({ names: sim.names, log: sim.log, rngs: [...sim.rngs].map(([k, r]) => [k, r.getState()]), commandLog: sim.commandLog, cards: sim.cards, nextCardId: sim.nextCardId }));
+  u32(json.length);
+  bytes(json);
+  u32(sim.saveHooks.size);
+  for (const [k, f] of sim.saveHooks) {
+    const name = enc.encode(k);
+    const blob = new Uint8Array(f());
+    u32(name.length);
+    bytes(name);
+    u32(blob.length);
+    bytes(blob);
+  }
+  const body = new Uint8Array(out);
+  const packed = deflateRaw(body);
+  const H = 4 * 5 + 8 * 2 + 4 + 8 * 3;
+  const buf = new ArrayBuffer(H + 8 + packed.length);
+  const dv = new DataView(buf);
+  let o = 0;
+  const w32 = (v: number) => (dv.setUint32(o, v, true), (o += 4));
+  const f64 = (v: number) => (dv.setFloat64(o, v, true), (o += 8));
+  w32(0x414e4543);
+  w32(5);
+  w32(m.w);
+  w32(m.h);
+  w32(m.d);
+  f64(sim.seed);
+  f64(sim.tick);
+  w32(m.version >>> 0);
+  f64(sim.stock.stone);
+  f64(sim.stock.ore);
+  f64(sim.stock.food);
+  w32(gen);
+  w32(body.length);
+  new Uint8Array(buf).set(packed, o);
   return buf;
 }
 
