@@ -21,6 +21,8 @@ import { buryAt } from "./burial";
 import { SPECIES } from "./fauna";
 import { aguaOf, ARPON_PEZ_GRANDE } from "./agua";
 import { DESCUBRIMIENTOS } from "../../content/saber";
+import { elaboracionOf } from "../elaboracion";
+import { Forma } from "../../content/formas";
 
 const run = (sim: Sim, n: number) => {
   for (let i = 0; i < n; i++) sim.step();
@@ -56,7 +58,8 @@ describe("objetos del saber (fase 6e, tajada 3)", () => {
   it("sin saber no aparece nada; con el saber, cada objeto junto a la hoguera y en casillas distintas", () => {
     const a = flat(1);
     run(a.sim, 2 * TICKS_PER_DAY);
-    expect(a.v.objs.length).toBe(0);
+    // La repisa de herramientas (fase 6g) está desde el principio; los objetos del saber no.
+    expect(a.v.objs.filter((o) => o.t <= OBJ_PIEDRA).length).toBe(0);
     const b = flat(1, ["conserva", "horno", "almacen", "consejo", "vasijas"]);
     b.sim.stock.food = 200;
     run(b.sim, 2 * TICKS_PER_DAY);
@@ -66,7 +69,8 @@ describe("objetos del saber (fase 6e, tajada 3)", () => {
     for (const p of pos) expect(b.m.tiles[p]).toBe(Tile.Open);
     // Se ven en la foto del nivel y tienen tarjeta.
     expect(b.v.nivel(0).length).toBeGreaterThanOrEqual(5 * 4);
-    for (const p of pos) expect(b.v.tarjetaEn(p)?.titulo).toBeTruthy();
+    // La repisa, la fosa y las vasijas (fase 6g) tienen la tarjeta de la elaboración.
+    for (const p of pos) expect(b.v.tarjetaEn(p)?.titulo ?? elaboracionOf(b.sim)!.tarjetaEn(p)?.titulo).toBeTruthy();
   });
 
   it("VIS6-02: olvidado el saber, horno, estantes y círculo lo dicen en su tarjeta y los estantes dejan de conservar", () => {
@@ -183,20 +187,22 @@ describe("el arpón sin cuerda (tajada 3)", () => {
     s.ensureAgents(b.sim.agents.capacity);
     const cuerda = DESCUBRIMIENTOS.findIndex((d) => d.id === "trenzado");
     sab.knows = (_p: number, i: number) => i !== cuerda;
-    s.toolDur[0] = 0;
+    // Fase 6g: el arpón es una pieza de hueso en la mano (src/core/elaboracion).
+    const el = elaboracionOf(b.sim)!;
+    el.vaciar();
     expect(arpon(0, 10)).toBe(0);
     let perdidos = 0;
     for (let i = 0; i < 60; i++) {
-      s.toolDur[0] = 50;
+      if (!el.tiene(0, Forma.Arpon)) el.dar(0, Forma.Arpon);
       if (arpon(0, ARPON_PEZ_GRANDE) === 0) perdidos++;
     }
     expect(perdidos).toBeGreaterThan(5);
     expect(perdidos).toBeLessThan(45);
     // Pez chico: no se pierde.
-    s.toolDur[0] = 50;
+    if (!el.tiene(0, Forma.Arpon)) el.dar(0, Forma.Arpon);
     for (let i = 0; i < 30; i++) expect(arpon(0, ARPON_PEZ_GRANDE - 1)).toBe(1);
     sab.knows = () => true;
     for (let i = 0; i < 30; i++) expect(arpon(0, 20)).toBe(1);
-    expect(s.toolDur[0]).toBe(50);
+    expect(el.tiene(0, Forma.Arpon)).toBe(true);
   });
 });

@@ -4,6 +4,7 @@
  * mitad o menos, guardar a mitad es igual a no guardar y el costo cumple la meta.
  */
 import { describe, it, expect } from "vitest";
+import { elaboracionOf } from "../elaboracion";
 import { Sim } from "../sim";
 import { registerSystems } from "../systems";
 import { stateHash } from "../hash";
@@ -63,7 +64,12 @@ function almacen(sim: Sim, co: Comercio, sobra: Partial<Record<Cat, number>>): v
       else if (e.cat === Cat.Cuero) sa.hide = n;
       else if (e.cat === Cat.Hueso) sa.bone = n;
       else if (e.cat === Cat.Combustible) sa.fuel = n;
-      else sa.tools = n;
+      else {
+        // Fase 6g: las herramientas son piezas en la repisa (src/core/elaboracion).
+        const el = elaboracionOf(sim)!;
+        while (el.herramientasGuardadas() < n) el.ponerHerramientas(1);
+        if (el.herramientasGuardadas() > n) el.sacarHerramientas(el.herramientasGuardadas() - n);
+      }
     }
   }
 }

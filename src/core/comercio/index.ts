@@ -30,7 +30,7 @@ import { TICKS_PER_DAY, TICKS_PER_SEASON, TICKS_PER_YEAR } from "../calendar";
 import { HechoTipo } from "../cronica/api";
 import { worldOf, type WorldModule, type Visitor, type ClanDef } from "../world";
 import { relacionLabel } from "../../content/mundo";
-import { stoneAgeOf } from "../systems/stoneage";
+import { stoneAgeOf, stoneAgeSystemOf } from "../systems/stoneage";
 import { obrasOf } from "../systems/obras";
 import { vistaOf } from "../systems/vista";
 import { FUEL_TARGET_DAYS, FUEL_TICKS, TOOLS_PER, HEARTH_COST, TOOL_STONE } from "../systems/tuning";
@@ -111,8 +111,10 @@ export class AlmacenHoy implements FuenteBienes {
     const winter = Math.max(0, Math.floor(this.invierno()));
     const extra = { bocas, invierno: winter, hogueras };
     const res = (cat: Cat, n: number) => ({ reserva: n, porque: RESERVA_TEXTO[cat](n, extra) });
-    const enUso = sa ? sa.toolsInUse(sim) : 0;
-    const herr = Math.ceil(bocas / TOOLS_PER) + 1;
+    // Fase 6g: las herramientas son piezas (src/core/elaboracion); la reserva es la de la repisa.
+    const hh = stoneAgeSystemOf(sim)?.herr ?? null;
+    const enUso = hh ? hh.enUso() : sa ? sa.toolsInUse(sim) : 0;
+    const herr = hh ? hh.reserva() : Math.ceil(bocas / TOOLS_PER) + 1;
     const out: Existencia[] = [
       { cat: Cat.Comida, tiene: Math.floor(sim.stock.food), ...res(Cat.Comida, bocas * RESERVA_COMIDA_DIAS + winter) },
       { cat: Cat.Piedra, tiene: Math.floor(sim.stock.stone), ...res(Cat.Piedra, FARM_COST + HEARTH_COST + 2 * TOOL_STONE) },
@@ -124,7 +126,7 @@ export class AlmacenHoy implements FuenteBienes {
         { cat: Cat.Hueso, tiene: sa.bone, ...res(Cat.Hueso, 2) },
         { cat: Cat.Combustible, tiene: sa.fuel, ...res(Cat.Combustible, 2 * hogueras * FUEL_TARGET_DAYS * Math.ceil(TICKS_PER_DAY / FUEL_TICKS)) },
         // Las que están en uso cuentan para la reserva: se guardan las que faltan para llegar.
-        { cat: Cat.Herramienta, tiene: sa.tools, ...res(Cat.Herramienta, Math.max(0, herr - enUso)) },
+        { cat: Cat.Herramienta, tiene: hh ? hh.guardadas() : sa.tools, ...res(Cat.Herramienta, Math.max(0, herr - enUso)) },
       );
     }
     return out;
@@ -149,6 +151,8 @@ export class AlmacenHoy implements FuenteBienes {
         return true;
     }
     if (!sa) return false;
+    const hh = stoneAgeSystemOf(this.sim)?.herr;
+    if (cat === Cat.Herramienta && hh) return hh.sacar(n);
     const k = cat === Cat.Cuero ? "hide" : cat === Cat.Hueso ? "bone" : cat === Cat.Combustible ? "fuel" : "tools";
     if (sa[k] < n) return false;
     sa[k] -= n;
@@ -163,6 +167,8 @@ export class AlmacenHoy implements FuenteBienes {
     else {
       const sa = stoneAgeOf(this.sim);
       if (!sa) return;
+      const hh = stoneAgeSystemOf(this.sim)?.herr;
+      if (cat === Cat.Herramienta && hh) return hh.poner(n);
       const k = cat === Cat.Cuero ? "hide" : cat === Cat.Hueso ? "bone" : cat === Cat.Combustible ? "fuel" : "tools";
       sa[k] += n;
     }

@@ -49,13 +49,15 @@ export const FALTAS = [
   { id: "maleza", icono: "maleza" },
   { id: "moho", icono: "moho" },
   { id: "hondura", icono: "sol" },
+  // Fase 6g (G4): sin azada, el cuidado queda en justo.
+  { id: "azada", icono: "maleza" },
 ] as const;
 
 /** Orden en que se nombra cuando dos condiciones empatan (lo que antes se arregla primero): cuidado, cama, agua, luz, frío. */
-export const ORDEN_EMPATE = [5, 4, 1, 2, 7, 3] as const;
+export const ORDEN_EMPATE = [5, 8, 4, 1, 2, 7, 3] as const;
 
 /** Frase corta de cada falta para el empate de dos ("cama gastada y maleza"). */
-const CORTA: Record<number, string> = { 1: "agua", 2: "sol", 3: "frío", 4: "cama gastada", 5: "maleza", 7: "hondura" };
+const CORTA: Record<number, string> = { 1: "agua", 2: "sol", 3: "frío", 4: "cama gastada", 5: "maleza", 7: "hondura", 8: "sin azada" };
 
 /** Línea 2 de la tarjeta: "Crece al 50 %: le falta agua" (ficha fina §5). `faltas`: las que empatan en la peor. */
 export function lineaCrece(pct: number, faltas: readonly number[], orilla = false): string {
@@ -76,6 +78,7 @@ export function lineaCrece(pct: number, faltas: readonly number[], orilla = fals
   if (f === 4) return p + "la cama está gastada";
   if (f === 5) return p + (pct >= 75 ? "tiene maleza" : "la maleza lo tapa");
   if (f === 7) return p + "le falta hondura";
+  if (f === 8) return p + "le falta azada";
   return `Crece al ${pct} %`;
 }
 

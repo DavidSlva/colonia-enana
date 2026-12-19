@@ -228,8 +228,8 @@ function stamp(sp: Sprite, t: Template, colors: Record<string, RGB | undefined>,
 // hacen y de lo que sabe cada persona (src/client/hand.ts); aquí solo se dibuja. Arte propio.
 
 /**
- * Qué lleva un enano en la mano. 0 = sin dato (la hoja base, como antes). El valor viaja en 4 bits de A_FLAGS
- * (protocol.ts: FLAG_HAND_SHIFT), así que hay como mucho 15 manos distintas.
+ * Qué lleva un enano en la mano. 0 = sin dato (la hoja base, como antes). Desde la 6g el valor viaja en A_GEAR (6 bits
+ * de mano, ver `gearKey`), con el tinte, el brillo y la mella de la pieza.
  */
 export const enum Hand {
   None = 0,
@@ -265,13 +265,35 @@ export const enum Hand {
   CarryPrey = 15,
   /** Tajada 3: de rodillas soplando la brasa al alba (ceniza y una chispa delante). */
   Blow = 16,
+  /** Fase 6g: azada (hoja en ángulo recto) para sembrar y escardar. */
+  Hoe = 17,
+  /** Fase 6g: hoz de lascas (curva) para cosechar. */
+  Sickle = 18,
+  /** Fase 6g: bola de barro en la mano (la alfarera en la fosa). */
+  Clay = 19,
 }
-export const HAND_COUNT = 17;
+export const HAND_COUNT = 20;
 /** Nombre de cada mano (para `seVe.sprites` de src/content/saber.ts y la vista previa). Índice = Hand. */
 export const HAND_NAMES = [
   "", "a_mano", "pico_lasca", "pico_pulido", "lanza", "lanza_endurecida", "lanza_palo", "arpon", "arpon_cuerda",
-  "espeton", "percutor", "cesto", "haz", "palo_cavar", "cargar", "cargar_presa", "soplar",
+  "espeton", "percutor", "cesto", "haz", "palo_cavar", "cargar", "cargar_presa", "soplar", "azada", "hoz", "barro",
 ] as const;
+
+/**
+ * Fase 6g: la clave de la mano completa (A_GEAR de protocol.ts, 15 bits): mano 6 bits, tinte de la cabeza 4 (Tinte de
+ * src/content/formas.ts), brillo 2 (0 nada, 1 fino, 2 de maestro, 3 obra), tramo 2 (0 nuevo … 3 por romperse) y
+ * remendada 1. La mano sola (sin pieza) es una clave con todo lo demás en 0.
+ */
+export const gearKey = (hand: number, tinte = 0, brillo = 0, tramo = 0, atada = false): number =>
+  (hand & 63) | ((tinte & 15) << 6) | ((brillo & 3) << 10) | ((tramo & 3) << 12) | (atada ? 1 << 14 : 0);
+export const gearHand = (k: number): number => k & 63;
+export interface GearLook {
+  tinte: number;
+  brillo: number;
+  tramo: number;
+  atada: boolean;
+}
+export const gearLook = (k: number): GearLook => ({ tinte: (k >> 6) & 15, brillo: (k >> 10) & 3, tramo: (k >> 12) & 3, atada: (k & (1 << 14)) !== 0 });
 
 /** Cuadros de una mano en la hoja: picar ×2, caminar ×2, quieto. */
 export const HAND_FRAMES = 5;
@@ -294,10 +316,70 @@ const COOKED: RGB = hex("#c8743a");
 const FUR: RGB = hex("#9a7650");
 const FUR_DARK: RGB = hex("#4e3a28");
 
+const CLAY: RGB = hex("#a8603e");
+const CLAY_DARK: RGB = hex("#6e3a24");
+const CRACK: RGB = hex("#1a1414");
+
 const HAND_COLORS: Record<string, RGB> = {
   W: WOOD, w: WOOD_LIGHT, K: STONE, k: STONE_LIGHT, h: STONE_SHINE, C: CHAR, e: EMBER, B: BONE, R: ROPE,
   F: MEAT, f: MEAT_DARK, M: SHROOM, Y: STRAW, y: STRAW_DARK, D: DUST, c: COOKED, U: FUR, u: FUR_DARK,
+  A: CLAY, a: CLAY_DARK, x: CRACK, l: STONE_SHINE,
 };
+
+/**
+ * Fase 6g (ficha §1): tinte de la cabeza por material, [oscuro, claro]. En gris se separan por luminancia en
+ * escalones de un cuarto: obsidiana ~15 %, piedra común ~45 %, cuarcita ~70 %, hueso ~85 %. Índice = Tinte.
+ */
+const TINTES: readonly (readonly [RGB, RGB] | null)[] = [
+  null,
+  [hex("#1e1a24"), hex("#3c3848")], // obsidiana: casi negra (el reflejo lo pone el brillo o el píxel claro)
+  [hex("#b4b2ac"), hex("#d6d4ce")], // cuarcita: gris clara
+  [STONE, hex("#aaa398")], // piedra común: gris parda (la de siempre)
+  [hex("#6a5a48"), hex("#8e7c66")], // parda (lo malo: arenisca, caliza)
+  [hex("#d8ccb0"), BONE], // hueso: crema
+  [hex("#c4c0b8"), STONE_LIGHT], // pulida: gris clara con punta blanca
+  [STRAW_DARK, STRAW], // fibra
+  [CLAY_DARK, CLAY], // barro
+];
+
+/** Los caracteres de la cabeza (lo que tiñe el material y se mella). */
+const HEAD = "KkhB";
+
+/**
+ * Aplica la pieza a la plantilla de la mano: la mella (gastado: la cabeza un píxel más corta; por romperse, además
+ * un píxel de grieta), el brillo (fino: un píxel blanco en el filo; de maestro: borde claro) y la vuelta de cuerda
+ * en el mango (remendada). `up` = la cabeza apunta arriba (picar arriba, caminar, quieto) o abajo (picar abajo).
+ */
+function conPieza(t: Template, g: GearLook, up: boolean): Template {
+  if (!g.tramo && !g.brillo && !g.atada) return t;
+  const cells: string[][] = t.map((r) => r.padEnd(12, ".").split(""));
+  const head: [number, number][] = [];
+  for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) if (HEAD.includes(cells[y][x])) head.push([y, x]);
+  if (!head.length) return t;
+  // El filo: la celda de la cabeza más lejos de la mano (arriba si apunta arriba), y entre iguales la de más a la izquierda.
+  head.sort((a, b) => (up ? a[0] - b[0] : b[0] - a[0]) || a[1] - b[1]);
+  let i = 0;
+  if (g.tramo >= 2 && head.length > 2) cells[head[i][0]][head[i++][1]] = ".";
+  if (g.tramo >= 3 && head.length > i + 1) cells[head[i + 1][0]][head[i + 1][1]] = "x";
+  if (g.brillo >= 1 && i < head.length) cells[head[i][0]][head[i][1]] = "h";
+  if (g.brillo >= 2) {
+    // Borde claro: las celdas de la cabeza con un vacío a la izquierda.
+    for (const [y, x] of head) if (cells[y][x] !== "." && cells[y][x] !== "x" && (x === 0 || cells[y][x - 1] === ".")) cells[y][x] = "l";
+  }
+  if (g.atada) {
+    // La vuelta de cuerda: el primer pedazo de mango junto a la cabeza.
+    let best: [number, number] | null = null;
+    for (let y = 0; y < 12; y++)
+      for (let x = 0; x < 12; x++) {
+        if (cells[y][x] !== "W") continue;
+        let d = 99;
+        for (const [hy, hx] of head) d = Math.min(d, Math.abs(hy - y) + Math.abs(hx - x));
+        if (!best || d < best[0]) best = [d, y * 12 + x];
+      }
+    if (best) cells[Math.floor(best[1] / 12)][best[1] % 12] = "R";
+  }
+  return cells.map((r) => r.join(""));
+}
 
 /** Plantillas de 12 filas por mano: [arriba (picar 0), abajo (picar 1), en la mano al caminar o quieto]. */
 type HandSet = readonly [Template, Template, Template];
@@ -366,6 +448,24 @@ const HAND_SETS: Record<Exclude<Hand, Hand.None | Hand.Carry | Hand.CarryPrey | 
     rows({ 8: "...........y", 9: "..........YY", 10: "..........YY", 11: ".........Y.Y" }),
     rows({ 3: ".........Y.Y", 4: "..........YY", 5: "..........YY", 6: "...........y", 7: "...........y" }),
   ],
+  // Fase 6g. Azada: hoja ancha en ángulo recto al final del mango (de lado: una "L" invertida).
+  [Hand.Hoe]: [
+    rows({ 2: "........KKW.", 3: "........k.W.", 4: "..........W.", 5: "..........W." }),
+    rows({ 8: "...........W", 9: "...........W", 10: "........kKKW", 11: "............" }),
+    rows({ 3: "..........KK", 4: "..........kW", 5: "...........W", 6: "...........W", 7: "...........W" }),
+  ],
+  // Hoz de lascas: hoja curva hacia adentro (media luna), mango corto.
+  [Hand.Sickle]: [
+    rows({ 2: ".........kK.", 3: "........K...", 4: "........K.W.", 5: ".........kW." }),
+    rows({ 9: ".........K.W", 10: ".........K.W", 11: "..........kK" }),
+    rows({ 3: "..........kK", 4: ".........K..", 5: ".........K.W", 6: "..........kW", 7: "...........W" }),
+  ],
+  // Bola de barro: alisando (arriba y abajo, como amasar) o en la mano.
+  [Hand.Clay]: [
+    rows({ 7: "..........aA", 8: "..........AA" }),
+    rows({ 8: "..........AA", 9: "..........aA", 10: ".........D.." }),
+    rows({ 8: "..........aA", 9: "..........AA" }),
+  ],
   [Hand.DigStick]: [
     rows({ 2: "..........w.", 3: "..........W.", 4: "..........W.", 5: "..........W." }),
     rows({ 9: "...........W", 10: "...........W", 11: "...........w" }),
@@ -414,6 +514,8 @@ export interface DwarfOptions {
    * la de la mano (también al caminar y quieto). Solo adultos y ancianos sin reclutar; comer, dormir y muerto no cambian.
    */
   hand?: Hand;
+  /** Fase 6g: la pieza que lleva (tinte, brillo, mella, remendada; ver `gearKey`). Sin pieza, la mano de siempre. */
+  gear?: GearLook;
 }
 
 /**
@@ -484,9 +586,13 @@ export function dwarfSprite(seedOrLook: number | DwarfLook, activity: number, fr
     else if (carry) stamp(out, CARRY_LOAD, HAND_COLORS);
     else if (hand !== Hand.None && hand !== Hand.Carry) {
       const set = HAND_SETS[hand];
+      const g = opts.gear;
+      let colors = HAND_COLORS;
+      const tt = g ? TINTES[g.tinte] : null;
+      if (tt) colors = hand === Hand.Basket ? { ...HAND_COLORS, y: tt[0], Y: tt[1] } : { ...HAND_COLORS, K: tt[0], k: tt[1], B: tt[1] };
       // Picar: arriba en el cuadro 0, abajo en el 1. Caminar: la mano sube un píxel en el cuadro 1 (WALK_B).
-      if (activity === Activity.Working) stamp(out, set[f], HAND_COLORS);
-      else stamp(out, set[2], HAND_COLORS, 0, activity === Activity.Walking && f ? -1 : 0);
+      if (activity === Activity.Working) stamp(out, g ? conPieza(set[f], g, f === 0) : set[f], colors);
+      else stamp(out, g ? conPieza(set[2], g, true) : set[2], colors, 0, activity === Activity.Walking && f ? -1 : 0);
     } else if (hand === Hand.None) for (const p of tool) out.set(p.x, p.y, p.c === "W" ? WOOD : p.c === "I" ? METAL : p.c === "G" ? MUG : FOAM);
   }
   if (opts.flip) out = out.flipX();

@@ -42,7 +42,7 @@ import { waterNear } from "./farms";
 import { LIMO_NUM, LIMO_DEN } from "./agua-obras";
 import { cancelJob } from "./jobs";
 import { JOB_SEMBRAR, JOB_COSECHAR, JOB_ESCARDAR, JOB_CAMA, JOB_REGAR, isFarmJob, SKILL_AGRICULTURA } from "./worktypes";
-import { stoneAgeOf } from "./stoneage";
+import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
 import { vistaOf } from "./vista";
 import { HechoTipo } from "../cronica/api";
 import { CULTIVOS, PESTES, CAUSAS_PESTE, TEXTOS, ORDEN_EMPATE, nombreBancal, lineaCrece, FALTAS } from "../../content/huertos";
@@ -104,6 +104,8 @@ export const enum Falta {
   Maleza = 5,
   Moho = 6,
   Hondura = 7,
+  /** Fase 6g (G4): sembrado o escardado sin azada (o con la azada por romperse): el cuidado queda en "justo". */
+  Azada = 8,
 }
 export const enum Peste {
   Ninguna = 0,
@@ -167,6 +169,8 @@ interface Bancal {
   carer: number;
   /** Cosechas sobre la cama actual. */
   bed: number;
+  /** Fase 6g (G4): 1 si la última siembra o escarda fue con azada sana; 0 si fue a mano (cuidado 75 %). */
+  azada: number;
   /** Días sin escardar y desde el último riego a mano (255 = nunca). */
   weed: number;
   watered: number;
@@ -237,6 +241,7 @@ const fresh = (tiles: number[], z: number, x0: number, y0: number, x1: number, y
   sower: -1,
   carer: -1,
   bed: 0,
+  azada: 1,
   weed: 0,
   watered: 255,
   fetch: 0,
@@ -257,6 +262,8 @@ const fresh = (tiles: number[], z: number, x0: number, y0: number, x1: number, y
 const FIELDS = [
   "crop", "fixed", "fallow", "stage", "growth", "ripe", "sown", "reaped", "mult", "sower", "carer", "bed", "weed",
   "watered", "rMoho", "rMosq", "pest", "pStage", "pDays", "causes", "pct", "lack", "lack2", "idle", "same", "fetch",
+  // Fase 6g: al final (un bloque viejo no lo trae y queda en 1).
+  "azada",
 ] as const;
 
 /** Hitos de una vez por partida (bits): primer bancal, primera cosecha, primera semilla, primera peste vista a tiempo. */
@@ -533,6 +540,8 @@ export class Huertos {
     out.push({ f: Falta.Frio, v: e === 0 ? 0 : Math.floor(100 / e) });
     out.push({ f: Falta.Cama, v: b.bed < CAMA_COSECHAS ? 100 : b.bed < 2 * CAMA_COSECHAS ? 75 : 50 });
     out.push({ f: Falta.Maleza, v: cared || b.weed < MALEZA_JUSTA ? 100 : b.weed < MALEZA_MAL ? 75 : 50 });
+    // Fase 6g (G4): la azada entra en el cuidado: sin ella (o por romperse), justo.
+    out.push({ f: Falta.Azada, v: cared || b.azada ? 100 : 75 });
     return out;
   }
 
@@ -857,6 +866,11 @@ export class Huertos {
     const pid = sim.agents.nameId[a];
     b.carer = pid;
     this.version++;
+    // Fase 6g (G4): ¿sembró o escardó con azada? (src/core/elaboracion, por el gancho de la piedra).
+    if (kind === JOB_SEMBRAR || kind === JOB_ESCARDAR) {
+      const herr = stoneAgeSystemOf(sim)?.herr;
+      b.azada = !herr || herr.azadaOk(a) ? 1 : 0;
+    }
     if (kind === JOB_SEMBRAR) this.sow(b, pid, t);
     else if (kind === JOB_COSECHAR) this.reap(b, pid, t);
     else if (kind === JOB_ESCARDAR) b.weed = 0;
@@ -1288,6 +1302,8 @@ export class Huertos {
                   ? `${v("les falta", "les faltaba")} hondura`
                   : worstLack === Falta.Moho
                     ? "el moho ganó en la cama"
+                    : worstLack === Falta.Azada
+                      ? `${v("las cuidan", "las cuidaban")} sin azada`
                     : `${v("les sobra", "les sobraba")} sol (arriba)`;
       return { id: FALTAS[worstLack].id, casillas: worst.n, total, texto: `${De(worst.n)} ${v("crecen", "crecían")} al ${worst.pct} %: ${frase}.` };
     }
@@ -1389,8 +1405,8 @@ export class Huertos {
     const why: string[] = [];
     const fs = this.factors(b, b.crop, season);
     const word = (v: number) => (v >= 100 ? "bien" : v >= 75 ? "justa" : v > 0 ? "mal" : "nada");
-    const icon: Record<number, string> = { [Falta.Agua]: "💧 Agua", [Falta.Sol]: "☀ Luz", [Falta.Hondura]: "☀ Hondura", [Falta.Frio]: "❄ Frío y calor", [Falta.Cama]: "🟫 Cama", [Falta.Maleza]: "🌿 Cuidado" };
-    if (b.pct < 100) why.push(`Crece al ${b.pct} % porque lo peor que tiene es ${b.lack === Falta.Agua ? "el agua" : b.lack === Falta.Cama ? "la cama" : b.lack === Falta.Maleza ? "la maleza" : b.lack === Falta.Frio ? "el frío" : b.lack === Falta.Moho ? "el moho" : "la luz"}.`);
+    const icon: Record<number, string> = { [Falta.Agua]: "💧 Agua", [Falta.Sol]: "☀ Luz", [Falta.Hondura]: "☀ Hondura", [Falta.Frio]: "❄ Frío y calor", [Falta.Cama]: "🟫 Cama", [Falta.Maleza]: "🌿 Cuidado", [Falta.Azada]: "🛠 Azada" };
+    if (b.pct < 100) why.push(`Crece al ${b.pct} % porque lo peor que tiene es ${b.lack === Falta.Agua ? "el agua" : b.lack === Falta.Cama ? "la cama" : b.lack === Falta.Maleza ? "la maleza" : b.lack === Falta.Frio ? "el frío" : b.lack === Falta.Moho ? "el moho" : b.lack === Falta.Azada ? "que lo cuidan sin azada" : "la luz"}.`);
     for (const x of fs) {
       let extra = "";
       if (x.f === Falta.Cama) extra = b.bed > 0 ? ` Ya dio ${b.bed} ${b.bed === 1 ? "cosecha" : "cosechas"}.` : " Es nueva.";

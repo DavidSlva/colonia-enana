@@ -871,3 +871,12 @@ ul.libro .why { font-style: italic; opacity: .85; }
 /* Fase 6f: el "¿Por qué?" del bancal (place-ui.ts): una línea por condición, a todo el ancho de la tarjeta. */
 ul.bancal-why { list-style: none; margin: 6px 0 0; padding: 0; }
 ul.bancal-why li { padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .08); font-size: 15px; line-height: 1.35; }
+
+/* Fase 6g ("Hecho a mano"): la pieza que lleva (barra de cuatro tramos) y el chip de la reserva. */
+.tramos { position: relative; flex: 1; height: 10px; background: #1b1712; border-radius: 5px; overflow: hidden; margin: 0 8px; }
+.tramos-fill { position: absolute; left: 0; top: 0; bottom: 0; }
+.tramos i { position: absolute; top: 0; bottom: 0; width: 1px; background: #0e0b08; }
+details.pieza summary { color: #f4ecd8; }
+.reserva-chip { display: flex; gap: 6px; }
+.reserva-chip button { flex: 1; min-height: 44px; }
+.reserva-chip button.on, .reserva-chip button.on:first-child { background: #6b4a1f; border: 1px solid #ffd36b; }

@@ -4,7 +4,7 @@
  */
 import { Mark, Tile } from "./core/map";
 import {
-  BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID, handFlags,
+  BASE_TPS, AGENT_STRIDE, A_X, A_Y, A_ID, A_GEAR,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type PersonMsg, type PendingItem, type SlowInfo, type UICard,
 } from "./core/protocol";
 import type { GoalView } from "./core/events/goals";
@@ -981,6 +981,16 @@ function onTileInfo(t: TileMsg): void {
       );
     }),
   );
+  // Fase 6g: el chip de la reserva (poco, lo justo, de sobra) en la repisa y las vasijas.
+  thingBody.querySelectorAll<HTMLButtonElement>('[data-act="reserva"]').forEach((b) =>
+    b.addEventListener("click", () => {
+      const fam = Number(b.dataset.fam), nivel = Number(b.dataset.nivel);
+      feedback.emit("ui.tap", {});
+      dlgThing.close();
+      send({ type: "reserva", fam, nivel });
+      toast(`Guardar: ${["poco", "lo justo", "de sobra"][nivel] ?? "lo justo"}.`);
+    }),
+  );
   // Fase 6f: Cultivo ▾ y "Dejar vacío" en la tarjeta del bancal.
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="bancal"]').forEach((b) =>
     b.addEventListener("click", () => {
@@ -1569,8 +1579,9 @@ updatePauseUi();
     ag[k + 5] = i;
     ag[k + 6] = ((i * 13) % 200) - 100;
     ag[k + 7] = i % 17 === 0 ? 2 : i % 11 === 0 ? 1 : 0;
-    // Fase 6e: con `manos`, cada enano lleva una de las 16 manos (lo que cuesta de verdad: una fila más por mano usada).
-    if (manos) ag[k + 7] |= handFlags(1 + (i % 16));
+    // Fase 6e: con `manos`, cada enano lleva una mano (lo que cuesta de verdad: una fila más por mano usada). Fase 6g:
+    // con tinte, brillo y mella mezclados (claves distintas, hasta el tope de filas por hoja).
+    if (manos) ag[k + A_GEAR] = (1 + (i % 19)) | ((i % 9) << 6) | ((i % 3) << 10) | ((i % 4) << 12);
   }
   measuring = true;
   renderer.setSnapshot({ ...real, agents: ag, tiles: real.tiles.slice(), marks: real.marks.slice() });

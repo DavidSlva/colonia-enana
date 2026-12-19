@@ -54,6 +54,12 @@ const TABLA_R = 4;
 
 /** Objetos del saber en el mapa (tipo de `nivel`): 1 es la tabla de muescas (campos propios, tajada 2). */
 export const OBJ_TABLA = 1, OBJ_AHUMADERO = 2, OBJ_VASIJAS = 3, OBJ_HORNO = 4, OBJ_ESTANTES = 5, OBJ_CIRCULO = 6, OBJ_PIEDRA = 7;
+/**
+ * Fase 6g, tramo 1 (src/core/elaboracion los pone y les da su número): la fosa de cocción (n = 1 si humea), la repisa
+ * de herramientas (n = nivel de 0 a 4 contra la reserva) y el montón de tiestos (n = cuántos).
+ */
+export const OBJ_FOSA = 8, OBJ_REPISA = 9, OBJ_TIESTOS = 10;
+const OBJ_ULTIMO = OBJ_TIESTOS;
 /** Comida cruda que guarda cada vasija; cuántas se hacen como mucho; una de cada VASIJA_ROMPE se rompe por día. */
 export const VASIJA_CAP = 25;
 export const VASIJAS_MAX = 12;
@@ -174,6 +180,13 @@ export class Vista {
   tablaDia = -1;
   /** Sube cuando cambia algo que la pantalla muestra. */
   version = 0;
+  /**
+   * Fase 6g (src/core/elaboracion): las vasijas las hace alguien en la fosa (ya no aparecen solas); la rotura de cada
+   * día rompe una de su pila; la tarjeta de sus objetos la arma la elaboración.
+   */
+  vasijasHook: (() => number) | null = null;
+  romperVasijaHook: (() => boolean) | null = null;
+  elabTarjeta: ((o: Objeto) => { titulo: string; lineas: string[]; aviso: string; mejor?: string } | null) | null = null;
 
   constructor(private readonly sim: Sim) {}
 
@@ -399,7 +412,8 @@ export class Vista {
   conserva(raw: number): number {
     let red = 0;
     const v = this.objeto(OBJ_VASIJAS);
-    if (v && v.n > 0) red += raw <= 0 ? CONSERVA_VASIJAS : Math.floor((CONSERVA_VASIJAS * Math.min(raw, v.n * VASIJA_CAP)) / raw);
+    const nv = v ? this.cuantas(v) : 0;
+    if (nv > 0) red += raw <= 0 ? CONSERVA_VASIJAS : Math.floor((CONSERVA_VASIJAS * Math.min(raw, nv * VASIJA_CAP)) / raw);
     if (this.humea()) red += CONSERVA_HUMO;
     if (this.estantesSirven()) red += CONSERVA_DESPENSA;
     return red;
@@ -411,6 +425,28 @@ export class Vista {
    */
   private estantesSirven(): boolean {
     return !!this.objeto(OBJ_ESTANTES) && this.sim.saber?.unlocked("almacen") === true;
+  }
+
+  /**
+   * Fase 6g: pone un objeto de tipo `t` cerca de `near` (o de la hoguera encendida más vieja), entre `rmin` y `rmax`
+   * casillas, contra la roca si `wall`. null si no hay fuego o lugar.
+   */
+  ponerCerca(t: number, rmin: number, rmax: number, wall: boolean, near?: number): Objeto | null {
+    const c = near ?? this.hogueraVieja();
+    if (c < 0) return null;
+    return this.poner(t, this.lugar(c, rmin, rmax, wall));
+  }
+
+  /** Cuántas vasijas hay (con la 6g, la pila de la elaboración; el número del objeto lleva además el brillo). */
+  cuantas(v: Objeto): number {
+    return this.vasijasHook ? this.vasijasHook() : v.n;
+  }
+
+  /** Fase 6g: cambia el número de un objeto (nivel de la repisa, humo de la fosa, tiestos). */
+  ponerN(o: Objeto, n: number): void {
+    if (o.n === n) return;
+    o.n = n;
+    this.version++;
   }
 
   /** Pone un objeto (y lo cuenta); -1 si no hubo lugar. */
@@ -443,7 +479,11 @@ export class Vista {
     // Lo pisado: si ya no es suelo (derrumbe, agua, una escalera) se pierde; si lo tapó una marca u obra, se muda.
     for (const o of this.objs.slice()) {
       if (m.tiles[o.pos] !== Tile.Open) {
-        if (o.t === OBJ_VASIJAS && o.n > 0) sim.say(OBJETO.vasijas.rotasTodas(o.n));
+        if (o.t === OBJ_VASIJAS && this.cuantas(o) > 0) {
+          sim.say(OBJETO.vasijas.rotasTodas(this.cuantas(o)));
+          // Fase 6g: se rompen todas las de la pila (quedan tiestos).
+          for (let g = 0; g < 64 && this.romperVasijaHook?.(); g++);
+        }
         this.quitar(o);
         continue;
       }
@@ -471,6 +511,16 @@ export class Vista {
     nuevo(OBJ_CIRCULO, "consejo", "", 2, TABLA_R, false); // su primera vez es la primera discusión que zanja
     // Vasijas: el alfarero (quien sabe barro cocido) cuece una por día hasta cubrir lo crudo guardado.
     let v = this.objeto(OBJ_VASIJAS);
+    if (this.vasijasHook) {
+      // Fase 6g: la pila la lleva la elaboración; aquí solo se rompen (la más débil primero) y se dice.
+      if (v && v.n > 0 && this.rng().int(VASIJA_ROMPE) < this.vasijasHook() && this.romperVasijaHook?.()) {
+        const n = this.vasijasHook();
+        this.version++;
+        sim.say(OBJETO.vasijas.rota(n, sab?.unlocked("vasijas") === true));
+        if (n === 0) this.quitar(v);
+      }
+      return;
+    }
     if (sab?.unlocked("vasijas") === true) {
       const st = stoneAgeOf(sim);
       const raw = Math.max(0, Math.floor(sim.stock.food - (st?.cooked ?? 0)));
@@ -538,8 +588,9 @@ export class Vista {
       case OBJ_VASIJAS: {
         const st = stoneAgeOf(sim);
         const raw = Math.max(0, Math.floor(sim.stock.food - (st?.cooked ?? 0)));
-        const cubre = raw <= 0 ? 100 : Math.min(100, Math.floor((100 * o.n * VASIJA_CAP) / raw));
-        const t = OBJETO.vasijas.texto(o.n, VASIJA_CAP, cubre);
+        const nv = this.cuantas(o);
+        const cubre = raw <= 0 ? 100 : Math.min(100, Math.floor((100 * nv * VASIJA_CAP) / raw));
+        const t = OBJETO.vasijas.texto(nv, VASIJA_CAP, cubre);
         return { titulo: OBJETO.vasijas.titulo, texto: sim.saber?.unlocked("vasijas") === true ? t : `${t} ${OBJETO.vasijas.olvidado}` };
       }
       // VIS6-02: la tarjeta dice lo que el objeto hace hoy; olvidado el saber, lo dice ("nadie recuerda usarlo").
@@ -695,7 +746,7 @@ export class Vista {
     this.tablaN = Math.max(0, o.tablaN | 0);
     this.tablaDia = o.tablaDia | 0;
     this.objs = (o.objs ?? [])
-      .filter((r) => Array.isArray(r) && r.length >= 5 && r[0] >= OBJ_AHUMADERO && r[0] <= OBJ_PIEDRA && ok(r[1]))
+      .filter((r) => Array.isArray(r) && r.length >= 5 && r[0] >= OBJ_AHUMADERO && r[0] <= OBJ_ULTIMO && ok(r[1]))
       .map((r) => ({ t: r[0] | 0, pos: r[1], n: Math.max(0, r[2] | 0), p: r[3] | 0, d: r[4] | 0 }));
     this.rehacerOcupadas();
     // Partida vieja sin objetos: se revisan el día siguiente (como la tabla).

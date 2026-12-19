@@ -87,10 +87,10 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} se cortó con una piedra partida y se quedó mirándola."],
     seVe: {
-      vista: "El que tiene herramienta tallada cava con un pico de lasca y el que no, a mano (polvo en el suelo); el tallador golpea con la piedra junto al fuego.",
-      donde: ["mano"],
-      manos: ["pico_lasca", "a_mano", "percutor", "lanza"],
-      pendiente: "El rincón de tallado con lascas en el suelo y el desgaste de la herramienta en la ficha.",
+      vista: "Cada herramienta es una pieza (fase 6g): el pico, la lanza, la azada y la hoz llevan el tinte de su piedra (obsidiana casi negra, cuarcita clara, piedra común parda), un píxel de brillo si es fina y borde claro si es de maestro, y se ven melladas antes de romperse; quien no tiene la suya trabaja a mano. La repisa junto al rincón de tallado se llena en cinco niveles contra la reserva, y la ficha dice qué lleva, de quién es, por qué salió así y cuánto le queda.",
+      donde: ["mano", "mapa", "interfaz"],
+      manos: ["pico_lasca", "a_mano", "percutor", "lanza", "azada", "hoz"],
+      pendiente: "Lascas en el suelo del rincón de tallado.",
     },
   },
   {
@@ -259,9 +259,9 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     key: true,
     why: ["{n} vio el barro endurecerse junto al fuego.", "{n} encontró una huella de bota cocida en la tierra de la hoguera."],
     seVe: {
-      vista: "Las vasijas junto al fuego, una nueva por día hasta cubrir lo crudo (cada una guarda 25 raciones): solo lo que cubren deja de pudrirse, y a veces se rompe una (lo dice el aviso). La tarjeta dice cuántas hay y cuánto cubren.",
-      donde: ["mapa", "interfaz"],
-      pendiente: "La fosa de cocción y el alfarero que las hace (pose).",
+      vista: "La fosa de cocción junto al fuego humea mientras alguien alisa el barro (bola de barro en la mano) y saca tandas de tres; las vasijas crecen hasta lo que pide la despensa (cada una guarda 25 raciones) con el brillo de su mejor grado, y las rotas quedan como tiestos en su montón (con ellos, chamota para la próxima tanda). Las tarjetas dicen cuántas hay contra lo que se pide, por qué salieron así y lo que les falta (arcilla buena, horno).",
+      donde: ["mano", "mapa", "interfaz"],
+      manos: ["barro"],
     },
   },
   {
@@ -277,10 +277,10 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     text: "Frotar la piedra con arena y agua: las herramientas duran la mitad más.",
     why: ["{n} se pasó una tarde frotando una piedra contra la arena del río."],
     seVe: {
-      vista: "Quien sabe pulir la piedra cava con un pico de cabeza clara y brillante.",
-      donde: ["mano"],
+      vista: "Los picos pulidos (los hace el tallador para la reserva de picos y azadas) tienen la cabeza clara con la punta blanca, duran la mitad más y la ficha lo dice con su barra de cuatro tramos.",
+      donde: ["mano", "interfaz"],
       manos: ["pico_pulido"],
-      pendiente: "Las paredes alisadas (calidad de los cuartos, 6a) y la barra de desgaste en la ficha.",
+      pendiente: "Las paredes alisadas (calidad de los cuartos, 6a).",
     },
   },
   {

@@ -353,6 +353,33 @@ export interface StoneAgeView {
 }
 
 const STATE_LABEL = ["deambula", "huye", "acecha", "se va"];
+const sys0 = (sim: Sim) => systems.get(sim);
+
+/** Fase 6g, tramo 1: lo que la elaboración (src/core/elaboracion) pone en el sistema de la piedra. */
+export interface HerrHook {
+  /** Velocidad de trabajo del colono `a` (toma y gasta la herramienta de su oficio). */
+  speed(a: number, v: number): number;
+  quiereTallar(): boolean;
+  tallar(a: number, pos: number): void;
+  /** "Lo que hace su uso" de la lanza que lleva (%), o null sin lanza. */
+  lanza(a: number): number | null;
+  /** ¿Cava con un pico pulido? */
+  pulida(a: number): boolean;
+  guardadas(): number;
+  enUso(): number;
+  /** Lo que pide la reserva de herramientas (todas las formas). */
+  reserva(): number;
+  /** Comercio (7c): saca `n` de la repisa (las peores primero) o pone `n` de afuera. */
+  sacar(n: number): boolean;
+  poner(n: number): void;
+  /** Agua (6e): ¿pesca con un arpón en la mano? Y perderlo (un pez grande sin cuerda). */
+  arpon(a: number): boolean;
+  perderArpon(a: number): void;
+  /** Huertos (G4): ¿lleva una azada que no está por romperse? */
+  azadaOk(a: number): boolean;
+  /** Cuenta de tallas y atados terminados (obras.ts compara antes y después para saber si se talló algo). */
+  hechas(): number;
+}
 
 /** Datos simples para la interfaz (se pueden mandar por postMessage). Null si el módulo no está. */
 export function stoneAgeView(sim: Sim): StoneAgeView | null {
@@ -379,8 +406,8 @@ export function stoneAgeView(sim: Sim): StoneAgeView | null {
     hide: s.hide,
     bone: s.bone,
     fuel: s.fuel,
-    tools: s.tools,
-    toolsInUse: s.toolsInUse(sim),
+    tools: sys0(sim)?.herr?.guardadas() ?? s.tools,
+    toolsInUse: sys0(sim)?.herr?.enUso() ?? s.toolsInUse(sim),
     cooked: s.cooked,
     hearths: s.hearthPos.map((p, h) => ({ pos: p, lit: s.hearthFuel[h] > 0, dozing: systems.get(sim)?.dozing(h) ?? false })),
     animals,
@@ -439,12 +466,18 @@ class StoneAgeSystem {
   emberLight: ((hearthPos: number) => number) | null = null;
   /** Fase 6e, tajada 3 (vista.ts): ¿la casilla donde se cocina está junto al horno, y el horno tiene fuego? */
   hornoCerca: ((pos: number) => boolean) | null = null;
+  /**
+   * Fase 6g, tramo 1 (src/core/elaboracion la pone): las herramientas pasan a ser piezas con forma, material, grado y
+   * desgaste. Con ella, `tools` y `toolDur` quedan en cero (se migraron) y todo pasa por aquí.
+   */
+  herr: HerrHook | null = null;
   /** Fase 6a-2: ¿la colonia quiere tallar ahora? (lo pregunta obras.ts para llevar a quien pidió el rincón a tallar
    * ahí). La misma cuenta que `workAtHearths`, hecha al momento: no depende de cuándo corrió la última pasada. */
   quiereTallar(): boolean {
     const sim = this.sim;
     const s = this.s;
     const canCarve = sim.stock.stone >= TOOL_STONE || (sim.stock.stone >= 1 && s.bone >= 1);
+    if (this.herr) return s.hearthPos.length > 0 && this.herr.quiereTallar();
     return s.hearthPos.length > 0 && canCarve && s.tools + s.toolsInUse(sim) < Math.max(1, Math.ceil(livingDetailed(sim) / TOOLS_PER)) && can(sim, "tallar");
   }
   /** Caché del tick: ¿es de noche y la colonia sabe dormir la brasa? (derivado del tick y del saber). */
@@ -961,9 +994,11 @@ class StoneAgeSystem {
     const def = SPECIES[sp];
     const pid = sim.agents.nameId[a];
     const skill = sim.people ? sim.people.skillLevel(pid, SKILL_COMBATE) | 0 : 0;
-    const tool = a < this.s.toolDur.length && this.s.toolDur[a] > 0;
+    // Fase 6g: la lanza es una pieza; su grado suma o resta la mitad de "lo que hace su uso".
+    const uso = this.herr ? this.herr.lanza(a) : a < this.s.toolDur.length && this.s.toolDur[a] > 0 ? 0 : null;
+    const tool = uso !== null;
     const rng = this.huntRng;
-    const hitPct = Math.min(95, HUNT_HIT_BASE + 2 * skill + (tool ? 15 : 0) + (better(sim, "caza_certera") ? 10 : 0));
+    const hitPct = Math.min(95, HUNT_HIT_BASE + 2 * skill + (uso !== null ? 15 + Math.trunc(uso / 2) : 0) + (better(sim, "caza_certera") ? 10 : 0));
     // Fase 6e: la primera cacería con la punta endurecida (vista.ts mira si esa persona lo sabe).
     if (this.usoHook && better(sim, "caza_certera")) this.usoHook("punta_endurecida", a, sim.agents.pos[a]);
     if (rng.int(100) < hitPct) {
@@ -1106,6 +1141,11 @@ class StoneAgeSystem {
       if (j >= 0 && m.tiles[j] === Tile.Open && m.marks[j] === Mark.None && this.st.jobs.jobAt[j] < 0) return j;
     }
     return -1;
+  }
+
+  /** Fase 6g: ¿la casilla está pegada a una hoguera? (el lugar de quien talla en el borde del fuego). */
+  hearthBesideAny(j: number): boolean {
+    return j >= 0 && this.hearthBeside(j, false) >= 0;
   }
 
   /** Hoguera (índice) pegada a la casilla j; `litOnly`: solo encendidas. -1 si no hay. */
@@ -1311,7 +1351,7 @@ class StoneAgeSystem {
     const wantCook = litCount > 0 && raw >= COOK_RAW && s.cooked < Math.ceil(alive * COOK_TARGET_DAYS) && can(sim, "cocinar");
     const tools = s.tools + s.toolsInUse(sim);
     const canCarve = sim.stock.stone >= TOOL_STONE || (sim.stock.stone >= 1 && s.bone >= 1);
-    const wantCarve = s.hearthPos.length > 0 && canCarve && tools < Math.max(1, Math.ceil(alive / TOOLS_PER)) && can(sim, "tallar");
+    const wantCarve = this.herr ? s.hearthPos.length > 0 && this.herr.quiereTallar() : s.hearthPos.length > 0 && canCarve && tools < Math.max(1, Math.ceil(alive / TOOLS_PER)) && can(sim, "tallar");
     let cook = 0;
     let carve = 0;
     // Fase 6a: con el rincón de tallado hecho, se talla allí y no en el borde del fuego.
@@ -1340,8 +1380,10 @@ class StoneAgeSystem {
           cook++;
         }
       }
-      if (wantCarve && carve < 1) {
-        const j = spot >= 0 ? (jobs.jobAt[spot] < 0 ? spot : -1) : this.freeSpot(h);
+      // Fase 6g: con las piezas hay mucho más que tallar y atar; mientras el dueño talla en su rincón, otro puede
+      // tallar en el borde del fuego (el rincón sigue siendo solo suyo). Sin la elaboración, uno solo como antes.
+      if (wantCarve && carve < (this.herr && spot >= 0 ? 2 : 1)) {
+        const j = spot >= 0 ? (jobs.jobAt[spot] < 0 ? spot : this.herr ? this.freeSpot(h) : -1) : this.freeSpot(h);
         if (j >= 0) {
           jobs.create(j, JOB_CARVE);
           carve++;
@@ -1365,9 +1407,13 @@ class StoneAgeSystem {
     sim.people?.addThought(pid, "termino_trabajo");
   }
 
-  completeCarve(a: number): void {
+  completeCarve(a: number, pos = -1): void {
     const sim = this.sim;
     const s = this.s;
+    if (this.herr) {
+      this.herr.tallar(a, pos >= 0 ? pos : sim.agents.pos[a]);
+      return;
+    }
     if (s.bone >= 1 && sim.stock.stone >= 1) {
       s.bone--;
       sim.stock.stone--;
@@ -1383,6 +1429,7 @@ class StoneAgeSystem {
     // El saber (fase 5): galería apuntalada (excavar +15 %) y narria (construir +10 %).
     if (skill === SKILL_MINERIA && better(this.sim, "excavar_rapido")) v = Math.floor((v * 115) / 100);
     else if (skill === SKILL_CONSTRUCCION && better(this.sim, "acarreo")) v = Math.floor((v * 110) / 100);
+    if (this.herr) return this.herr.speed(a, v);
     if (skill !== SKILL_MINERIA && skill !== SKILL_COMBATE) return v;
     const s = this.s;
     s.ensureAgents(this.sim.agents.capacity);
@@ -1535,15 +1582,16 @@ export function installStoneAge(sim: Sim, st: SystemsState, pf: PathFinder): Sto
   };
   jobs.custom[JOB_CARVE] = {
     ticks: CARVE_TICKS,
-    complete: (_id, _t, a) => sys.completeCarve(a),
-    label: (w) => (w ? "Tallando una herramienta de piedra" : "Yendo a tallar junto al fuego"),
+    complete: (_id, t, a) => sys.completeCarve(a, t),
+    label: (w) => (w ? "Tallando o atando una herramienta" : "Yendo a tallar junto al fuego"),
   };
   st.speedHook = (a, skill, v) => sys.speed(a, skill, v);
   st.eatHook = () => sys.eat();
   st.digHook = (t, a, i, mat) => {
     sys.dug(t, mat);
     // Fase 6e: el primer pico de piedra pulida (quien lo sabe y cava con herramienta).
-    if (sys.usoHook && a >= 0 && a < s.toolDur.length && s.toolDur[a] > 0 && better(sim, "herramienta_dura")) sys.usoHook("piedra_pulida", a, i);
+    // Fase 6g: el pico pulido es una pieza de piedra pulida (G12), no el saber de quien cava.
+    if (sys.usoHook && a >= 0 && (sys.herr ? sys.herr.pulida(a) : a < s.toolDur.length && s.toolDur[a] > 0 && better(sim, "herramienta_dura"))) sys.usoHook("piedra_pulida", a, i);
   };
 
   sim.onCommand("hunt", (_s, c: Command) => {

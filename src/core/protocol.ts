@@ -25,7 +25,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" }
     >
   | SaberCommand;
 
@@ -307,6 +307,11 @@ export interface TileMsg {
   noObras?: string;
   /** Fase 6e, tajada 3: el objeto del saber de la casilla (tabla, ahumadero, vasijas, horno, estantes, círculo, piedra). */
   objeto?: { titulo: string; texto: string };
+  /**
+   * Fase 6g: la tarjeta de un objeto de la elaboración (repisa, fosa, tiestos, vasijas): líneas, aviso, la mejor pieza
+   * y el chip de la reserva en tres niveles (orden "reserva" con `fam` y `nivel`).
+   */
+  elab?: ElabCard;
 }
 
 /** La cuenca de una casilla de agua, para su tarjeta (systems/agua.ts, BasinInfo). */
@@ -428,9 +433,12 @@ export const F_ID = 0, F_SPECIES = 1, F_X = 2, F_Y = 3, F_FLAGS = 4;
 export const FA_DANGEROUS = 1, FA_HUNTED = 2, FA_YOUNG = 4, FA_STALK = 8, FA_FLEE = 16, FA_MARKED = 32, FA_DEFENSE = 64, FA_LEAVING = 128;
 
 /** Datos por colono visible en `Snapshot.agents` (Int16, AGENT_STRIDE valores por colono). */
-export const AGENT_STRIDE = 8;
-/** Desplazamientos dentro de cada bloque de AGENT_STRIDE. */
-export const A_X = 0, A_Y = 1, A_ACT = 2, A_HUNGER = 3, A_ID = 4, A_PERSON = 5, A_MOOD = 6, A_FLAGS = 7;
+export const AGENT_STRIDE = 9;
+/**
+ * Desplazamientos dentro de cada bloque de AGENT_STRIDE. A_GEAR (fase 6g): la mano completa, `gearKey` de
+ * src/art/dwarf.ts (mano 6 bits, tinte 4, brillo 2, tramo 2, remendada 1; 15 bits, sin tocar el signo).
+ */
+export const A_X = 0, A_Y = 1, A_ACT = 2, A_HUNGER = 3, A_ID = 4, A_PERSON = 5, A_MOOD = 6, A_FLAGS = 7, A_GEAR = 8;
 /** Valor de A_MOOD cuando el ánimo no se conoce (sin módulo de personas). */
 export const MOOD_UNKNOWN = -32768;
 /** Bits de A_FLAGS. */
@@ -438,8 +446,8 @@ export const FLAG_DRAFTED = 1, FLAG_BREAK = 2;
 /** Etapa de la vida en A_FLAGS (F3-VIDA-02): niño (sprite chico, sin barba) y anciano (barba canosa). Ninguno = adulto. */
 export const FLAG_CHILD = 4, FLAG_ELDER = 8;
 /**
- * Fase 6e (cimiento 19): lo que lleva en la mano, en 4 bits de A_FLAGS desde FLAG_HAND_SHIFT (Hand de src/art/dwarf.ts;
- * 0 = sin dato). Lo arma el worker (src/client/hand.ts) con el trabajo y lo que sabe la persona; el núcleo no lo usa.
+ * Fase 6e (cimiento 19): lo que lleva en la mano iba en 4 bits de A_FLAGS desde FLAG_HAND_SHIFT. Desde la 6g va en
+ * A_GEAR y estos bits quedan libres (CIE6-16); `handFlags`/`handOfFlags` siguen para las pruebas y las fotos viejas.
  */
 export const FLAG_HAND_SHIFT = 4, FLAG_HAND_MASK = 0xf;
 /**
@@ -704,6 +712,29 @@ export interface PersonMsg {
   saberes?: { id: string; name: string; role: "porta" | "aprende"; pct?: number; only: boolean; risk: 0 | 1 | 2 }[];
   /** Fase 6a: su lugar para dormir, en una frase ("Duerme en su jergón, junto al fuego, con Ovo"), y su casilla (o -1). */
   lugar?: { text: string; x: number; y: number; z: number } | null;
+  /** Fase 6g: la pieza que lleva (G1): la línea "Lleva…", su tarjeta de tres líneas y la barra de cuatro tramos. */
+  lleva?: PiezaCard | null;
+}
+
+/** Fase 6g: la tarjeta de una pieza (src/core/elaboracion `piezaVista`). */
+export interface PiezaCard {
+  l1: string;
+  porque: string;
+  hecho: string;
+  lleva: string;
+  pct: number;
+  tramo: number;
+  atadas: number;
+  grado: number;
+}
+
+/** Fase 6g: la tarjeta de un objeto de la elaboración (src/core/elaboracion `tarjeta`). */
+export interface ElabCard {
+  titulo: string;
+  lineas: string[];
+  aviso: string;
+  reserva?: { fam: number; nivel: number; porque: string };
+  mejor?: string;
 }
 
 /** Tradición de la colonia (Menú → Tradición). */

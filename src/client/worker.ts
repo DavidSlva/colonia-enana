@@ -18,7 +18,7 @@ import {
   stoneAgeOf, stoneAgeSystemOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf, vistaOf,
 } from "../core/systems";
 import {
-  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, handFlags, FLAG_VENDA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
+  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_VENDA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
   FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
   type UICard, type GrowthInfo, type WorldMsg, type ClanMembers,
@@ -56,7 +56,8 @@ import { erasOf } from "../core/eras";
 import type { CronicaApi } from "../core/cronica/api";
 import { cronicaOf } from "../core/cronica";
 import { answerCronica } from "./cronica-data";
-import { handOf } from "./hand";
+import { gearOf } from "./hand";
+import { elaboracionOf } from "../core/elaboracion";
 import { DiagWorker } from "./diag";
 
 
@@ -217,9 +218,10 @@ function snapshot(): void {
     ag[k++] = mood === null ? MOOD_UNKNOWN : mood;
     const st = stageOf(person);
     ag[k++] = (drafted(i) ? FLAG_DRAFTED : 0) | (inBreak(person) ? FLAG_BREAK : 0) | (st === 0 ? FLAG_CHILD : st === 2 ? FLAG_ELDER : 0)
-      | (st === 0 ? 0 : handFlags(handOf(sim, i)))
       | (vendado(person) ? FLAG_VENDA : 0)
       | (a.activity[i] === Activity.Sleeping && beds && beds.camaDe(i) === p ? FLAG_BED : 0);
+    // Fase 6g: la mano completa (pieza con tinte, brillo y mella) en A_GEAR.
+    ag[k++] = st === 0 ? 0 : gearOf(sim, i);
   }
   const now = performance.now();
   const withSummary = now - lastSummary >= SUMMARY_MS;
@@ -739,6 +741,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "bancal", pos: msg.pos, crop: msg.crop, ...(msg.fallow !== undefined ? { fallow: !!msg.fallow } : {}) });
       afterCommand();
       break;
+    case "reserva":
+      // Fase 6g: el ajuste de tres niveles de una reserva (0 herramientas, 1 vasijas; lo valida src/core/elaboracion).
+      if (!sim || !Number.isInteger(msg.fam) || !Number.isInteger(msg.nivel) || msg.fam < 0 || msg.fam > 1 || msg.nivel < 0 || msg.nivel > 2) break;
+      sim.apply({ type: "reserva", fam: msg.fam, nivel: msg.nivel });
+      afterCommand();
+      break;
     case "autonomia":
       // Fase 6a: "¿Cuánto hacen solos?" (lo valida systems/obras.ts).
       if (!sim || !Number.isInteger(msg.nivel)) break;
@@ -800,7 +808,9 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.stock.stone += 80;
       const sa = stoneAgeOf(sim);
       if (sa) {
-        sa.tools += 3;
+        const hh = stoneAgeSystemOf(sim)?.herr;
+        if (hh) hh.poner(3);
+        else sa.tools += 3;
         sa.fuel += 40;
       }
       const w = co.world;
@@ -1186,9 +1196,14 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
     const v = h?.view(i);
     if (v) out.bancal = { ...v, pos: i };
   }
-  // Fase 6e, tajada 3: el objeto del saber de la casilla.
-  const obj = vistaOf(s)?.tarjetaEn(i);
-  if (obj) out.objeto = obj;
+  // Fase 6e, tajada 3: el objeto del saber de la casilla. Fase 6g: la repisa, la fosa, los tiestos y las vasijas
+  // tienen la tarjeta de la elaboración (con la reserva en tres niveles).
+  const el = elaboracionOf(s)?.tarjetaEn(i) ?? null;
+  if (el) out.elab = el;
+  else {
+    const obj = vistaOf(s)?.tarjetaEn(i);
+    if (obj) out.objeto = obj;
+  }
   // Fase 6b: la cuenca del agua (estado, peces, puesto), y el aviso de la roca pegada al agua.
   const aq = aguaOf(s);
   if (t === Tile.Water && aq) {
@@ -1581,6 +1596,7 @@ function sendPerson(): void {
     type: "person", agent, card, priorities: priorities(agent), drafted: drafted(agent), task: taskOf(agent), dead, stories, belief,
     kin: kinAgents(card), origin: originOf(person), saberes: dead ? undefined : personSaberesOf(sim, person, saberFeed.data),
     lugar: dead ? null : lugarOf(agent),
+    lleva: dead ? null : (elaboracionOf(sim!)?.piezaVista(elaboracionOf(sim!)!.piezaDe(agent)) ?? null),
   });
 }
 
