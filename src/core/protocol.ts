@@ -272,6 +272,8 @@ export interface VisitorCamp {
   leaves?: number;
   /** Borde del mapa por el que llegan (casilla). */
   from?: [number, number];
+  /** Fase 7c, tramo 1: depósito mudo (otra lengua): no se los ve; en la tienda, solo el humo de su fogata. */
+  mudo?: boolean;
 }
 
 /** MAPA-05: estratos hondos del lugar y si la colonia ya llegó. */

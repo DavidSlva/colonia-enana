@@ -409,6 +409,11 @@ export function clanCardHtml(c: ClanView, members: string[]): string {
   if (c.trades) row("Tratos", `${c.trades} con la colonia`);
   // Fase 7c: la cuenta de favores (lo dado menos lo recibido), en palabras; con "Muescas de cuenta", también el número.
   if (c.cuenta && (c.trades || !c.cuenta.startsWith("la cuenta está pareja"))) row("Favores", esc(c.cuenta));
+  // Fase 7c, tramo 1: lo que aprecian, los tabúes que ya sabemos, los agravios con su año y el trato en silencio.
+  if (c.trato?.mudo) row("Lengua", "Otra lengua: el trato es en silencio, en la piedra");
+  if (c.trato?.aprecian.length) row("Aprecian", esc(c.trato.aprecian.join(" y ")));
+  if (c.trato?.tabues.length) row("Tabúes", c.trato.tabues.map((t) => `🚫 ${esc(t)}`).join("<br>"));
+  if (c.trato?.agravios.length) row("Agravios", c.trato.agravios.map((t) => `⚡ ${esc(t)}`).join("<br>"));
   return (
     `<button class="link" id="w-back">‹ Todos los clanes</button>` +
     `<div class="site-head"><span class="site-tag">${c.warlike ? "🏰 Clan belicoso" : "🏠 Clan"}</span><h2>Clan ${esc(c.name)}</h2></div>` +

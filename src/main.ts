@@ -1531,7 +1531,7 @@ function showCard(): void {
       choose: (option) => {
         send({ type: "choose", card: c.id, option });
         feedback.emit("ui.tap", {});
-        if (option === 1) toast("🤝 Trato hecho.");
+        if (option === 1) toast(trato.mudo ? "Dejamos lo nuestro junto a la piedra." : "🤝 Trato hecho.");
         shownCard = null;
         setCards(cards.filter((k) => k.id !== c.id));
         if (unreadCardCount(cards, readCards) > 0) showCard();

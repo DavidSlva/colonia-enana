@@ -933,3 +933,7 @@ details.pieza summary { color: #f4ecd8; }
 .pb-lugar { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 52px; padding: 8px 12px; margin: 6px 0; text-align: left; border-radius: 10px; }
 .pb-lugar small { font-size: 12px; opacity: .85; }
 .pb-causa { font-size: 13px; }
+
+/* Fase 7c, tramo 1: la marca de calidad de una pieza en la carta de trato y lo que la voz notó de sus tabúes. */
+.tr-m { opacity: .8; letter-spacing: 1px; }
+.tr-aviso { font-size: 12px; margin: 0 0 4px; line-height: 1.3; color: #f0c27a; }

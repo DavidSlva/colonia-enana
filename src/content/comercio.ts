@@ -5,7 +5,11 @@
  * Toda frase dice solo lo que la simulación hizo o calculó de verdad: cada cláusula de "¿Por qué este precio?" sale de
  * un dato del estado (la tierra del clan, su cultura, lo que ya les vendimos, los días de camino, la voz del trato) y
  * las pruebas la vuelven a calcular (comercio.test.ts, "ningún ¿Por qué? miente").
+ *
+ * Tramo 1 (al final del archivo): el valor de las piezas de la 6g (trabajo, material, grado, desgaste, autor), lo que
+ * cada clan aprecia y sus tabúes (por su cultura y su familia de lengua), los agravios y el depósito mudo.
  */
+import { MATERIALES, GRADOS, TRAMOS, Forma, MAT_HUESO } from "./formas";
 
 /** Categorías comerciales del tramo 0 (lo que hay hoy en el almacén). El orden se guarda: agregar al final. */
 export const enum Cat {
@@ -16,8 +20,10 @@ export const enum Cat {
   Hueso = 4,
   Combustible = 5,
   Herramienta = 6,
+  /** Fase 7c, tramo 1: las vasijas de la 6g (pilas por grado). */
+  Vasija = 7,
 }
-export const NUM_CATS = 7;
+export const NUM_CATS = 8;
 
 export interface CatDef {
   id: Cat;
@@ -42,11 +48,13 @@ export const CATS: readonly CatDef[] = [
   { id: Cat.Hueso, nombre: "hueso", titulo: "Hueso", icono: "🦴", lote: 4, valor: 2, porque: "hueso limpio" },
   { id: Cat.Combustible, nombre: "leña y tallos", titulo: "Leña y tallos", icono: "🪵", lote: 10, valor: 1, porque: "combustible seco" },
   { id: Cat.Herramienta, nombre: "herramienta de piedra", titulo: "Herramientas", icono: "🪓", lote: 1, valor: 9, porque: "lleva el trabajo de tallar" },
+  { id: Cat.Vasija, nombre: "vasija", titulo: "Vasijas", icono: "🏺", lote: 1, valor: 6, porque: "barro cocido en la fosa" },
 ];
 
 /** "10 de comida", "1 herramienta de piedra", "2 de cuero". */
 export function cantidad(cat: Cat, n: number): string {
   if (cat === Cat.Herramienta) return n === 1 ? "1 herramienta de piedra" : `${n} herramientas de piedra`;
+  if (cat === Cat.Vasija) return n === 1 ? "1 vasija" : `${n} vasijas`;
   return `${n} de ${CATS[cat].nombre}`;
 }
 
@@ -58,8 +66,8 @@ export const TIENE: readonly (readonly Cat[])[] = [
   /* Bosque */ [Cat.Combustible, Cat.Cuero, Cat.Comida],
   /* Pradera */ [Cat.Comida, Cat.Cuero, Cat.Hueso],
   /* Tundra */ [Cat.Cuero, Cat.Hueso],
-  /* Desierto */ [Cat.Piedra, Cat.Mena],
-  /* Pantano */ [Cat.Combustible, Cat.Comida],
+  /* Desierto */ [Cat.Piedra, Cat.Mena, Cat.Herramienta],
+  /* Pantano */ [Cat.Combustible, Cat.Comida, Cat.Vasija],
   /* Montaña */ [Cat.Piedra, Cat.Mena, Cat.Herramienta],
   /* Selva */ [Cat.Comida, Cat.Combustible, Cat.Cuero],
 ];
@@ -68,10 +76,10 @@ export const TIENE: readonly (readonly Cat[])[] = [
 export const LE_FALTA: readonly (readonly (readonly [Cat, number])[])[] = [
   /* Bosque */ [[Cat.Piedra, 150], [Cat.Mena, 150], [Cat.Herramienta, 150]],
   /* Pradera */ [[Cat.Piedra, 200], [Cat.Combustible, 150], [Cat.Herramienta, 150]],
-  /* Tundra */ [[Cat.Comida, 200], [Cat.Combustible, 200], [Cat.Herramienta, 150]],
+  /* Tundra */ [[Cat.Comida, 200], [Cat.Combustible, 200], [Cat.Herramienta, 150], [Cat.Vasija, 150]],
   /* Desierto */ [[Cat.Comida, 200], [Cat.Combustible, 200], [Cat.Cuero, 150]],
   /* Pantano */ [[Cat.Piedra, 200], [Cat.Herramienta, 150], [Cat.Mena, 150]],
-  /* Montaña */ [[Cat.Comida, 150], [Cat.Combustible, 150], [Cat.Cuero, 150]],
+  /* Montaña */ [[Cat.Comida, 150], [Cat.Combustible, 150], [Cat.Cuero, 150], [Cat.Vasija, 150]],
   /* Selva */ [[Cat.Piedra, 150], [Cat.Mena, 200], [Cat.Hueso, 150]],
 ];
 
@@ -115,19 +123,38 @@ export const VARIANTES = ["lo que más nos falta", "herramientas y materiales", 
 // ------------------------------------------------------------------ "¿Por qué este precio?"
 
 /** Tipo de cláusula de un precio. */
-export type ClausulaK = "base" | "escasez" | "sobra" | "gusto" | "hartazgo" | "distancia";
+export type ClausulaK =
+  | "base"
+  | "escasez"
+  | "sobra"
+  | "gusto"
+  | "hartazgo"
+  | "distancia"
+  // Fase 7c, tramo 1: lo que la pieza es (material, grado, desgaste, autor) y quién la mira (estilo, lo que aprecian).
+  | "material"
+  | "grado"
+  | "desgaste"
+  | "autor"
+  | "lejos"
+  | "tradicion"
+  | "aprecian";
 
 /** Una cláusula: un porcentaje (o el valor base) y el dato del estado que la explica. */
 export interface Clausula {
   k: ClausulaK;
   /** Porcentaje (100 = igual). En "base", el valor de lo que es. */
   p: number;
-  /** Dato que la explica: lotes ya dados antes (hartazgo), días de camino (distancia), id del valor de cultura (gusto). */
+  /**
+   * Dato que la explica: lotes ya dados antes (hartazgo), días de camino (distancia), id del valor de cultura (gusto);
+   * tramo 1: material (material), grado (grado), tramo de desgaste (desgaste), hechos del autor en la crónica (autor),
+   * valor de tradición del clan (tradicion), índice en APRECIAN (aprecian).
+   */
   n?: number;
   /** Hartazgo: lotes de lo mismo que van antes en este mismo trato. */
   m?: number;
 }
 
+const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 const signo = (p: number) => (p >= 100 ? `+${p - 100} %` : `−${100 - p} %`);
 const por = (p: number) => `×${(p / 100).toLocaleString("es", { maximumFractionDigits: 2 })}`;
 
@@ -138,11 +165,33 @@ const GUSTO_TEXTO: Readonly<Record<number, [string, string]>> = {
   8: ["Aman lo que crece: desdeñan lo que sale de matar", "No les importa de dónde sale"],
 };
 
+/** Lo que la línea sabe de su pieza para decirla (tramo 1): forma, nombre de la pieza y nombre de pila del autor. */
+export interface PiezaTexto {
+  forma: number;
+  nombre: string;
+  autor: string;
+}
+
 /** Una cláusula en palabras, con su número ("En su tierra no hay piedra (×1,5)"). */
-export function clausulaTexto(c: Clausula, cat: Cat, clan: string): string {
+export function clausulaTexto(c: Clausula, cat: Cat, clan: string, pz?: PiezaTexto): string {
   switch (c.k) {
     case "base":
+      if (pz) return `${cap(pz.nombre)}: ${c.p} (${TRABAJO_TEXTO[pz.forma] ?? CATS[cat].porque})`;
       return `${CATS[cat].titulo}: ${c.p} (${CATS[cat].porque})`;
+    case "material":
+      return `${cap(MATERIALES[c.n ?? 0]?.nombre ?? "material")}: ${materialPorque(c.n ?? 0)} (${por(c.p)})`;
+    case "grado":
+      return `Calidad: ${GRADOS[c.n ?? 1]?.nombre ?? "común"} ${GRADOS[c.n ?? 1]?.marca ?? ""}`.trimEnd() + ` (${por(c.p)})`;
+    case "desgaste":
+      return `${cap(TRAMOS[c.n ?? 0] ?? "usado")}: ${DESGASTE_TEXTO[c.n ?? 0] ?? ""} (${signo(c.p)})`;
+    case "autor":
+      return `La hizo ${pz?.autor || "alguien de la colonia"}, de quien la crónica cuenta ${c.n === 1 ? "1 hecho" : `${c.n} hechos`} (${signo(c.p)})`;
+    case "lejos":
+      return `Los ${clan} hablan otra lengua: nuestro estilo es raro para ellos (${signo(c.p)})`;
+    case "tradicion":
+      return `Los ${clan} respetan la tradición: lo de estilo ajeno les vale menos (${signo(c.p)})`;
+    case "aprecian":
+      return `Los ${clan} aprecian ${APRECIAN[c.n ?? 0]?.frase ?? "esto"} (${signo(c.p)})`;
     case "escasez":
       return `En la tierra de los ${clan} falta ${CATS[cat].nombre} (${por(c.p)})`;
     case "sobra":
@@ -163,17 +212,24 @@ export function clausulaTexto(c: Clausula, cat: Cat, clan: string): string {
 }
 
 /** Lo que piden por encima de parejo: una cláusula por causa. */
-export type PideK = "base" | "voz" | "amigos" | "desconfian" | "nos_deben" | "les_debemos" | "hacer_amigos";
+export type PideK = "base" | "voz" | "amigos" | "desconfian" | "nos_deben" | "les_debemos" | "hacer_amigos" | "agravios" | "mudo";
 export interface PideClausula {
   k: PideK;
-  /** Puntos que suma o resta (en "base", el punto de partida: 110). */
+  /** Puntos que suma o resta (en "base", el punto de partida: 110; en "mudo", lo que dejamos: 110). */
   p: number;
-  /** Nivel de la voz (en "voz"). */
+  /** Nivel de la voz (en "voz"); en "agravios", cuántos agravios vivos. */
   n?: number;
+  /** En "agravios": la frase del más pesado y su año (desde 1). */
+  x?: string;
+  y?: number;
 }
 
 export function pideTexto(c: PideClausula, voz: string, clan: string): string {
   switch (c.k) {
+    case "agravios":
+      return `Los ${clan} recuerdan que ${c.x ?? "les fallamos"} (año ${c.y ?? 1})${(c.n ?? 1) > 1 ? ` y ${c.n! - 1 === 1 ? "otro agravio" : `${c.n! - 1} agravios más`}` : ""}: +${c.p} %`;
+    case "mudo":
+      return `No hablamos su lengua y no sabemos cuánto piden: dejamos lo parejo y un poco más (${c.p} %)`;
     case "base":
       return `Quieren salir ganando algo: piden ${c.p - 100} % más de lo parejo`;
     case "voz":
@@ -224,6 +280,7 @@ export const RESERVA_TEXTO: Readonly<Record<Cat, (n: number, extra: { bocas: num
   [Cat.Hueso]: (n) => `para tallar herramientas: ${n}`,
   [Cat.Combustible]: (n, e) => (e.hogueras ? `el doble de lo que guardan las hogueras: ${n}` : `sin hogueras no se guarda leña: ${n}`),
   [Cat.Herramienta]: (n) => `una por cada dos enanos y una de repuesto: ${n}`,
+  [Cat.Vasija]: (n) => `una por cada 25 raciones de la despensa: ${n}`,
 };
 
 /** Lo que nunca se da aunque el jugador no lo diga (vive en el objeto cuando la elaboración lo tenga, fase 6g). */
@@ -282,4 +339,165 @@ export const NUNCA = {
   hint: "La colonia aparta sola lo que sobra sobre la reserva. Toca una cosa para que nunca entre en un trato.",
   puesto: (t: string) => `🔒 ${t}: nunca entra en un trato.`,
   quitado: (t: string) => `${t} puede volver a darse si sobra.`,
+};
+
+// ------------------------------------------------------------------ tramo 1: el valor de las piezas (6g)
+
+/** Material de objeto (índice de MATERIALES en formas.ts) de la obsidiana y la cuarcita. */
+export const MAT_OBSIDIANA = 1;
+export const MAT_CUARCITA = 2;
+
+/**
+ * Lo que vale una pieza por su trabajo (índice = Forma de formas.ts), en la misma medida que el tramo 0 (una
+ * herramienta de piedra, 9). El percutor y el cesto llevan menos trabajo; la vasija, el de amasar y cocer.
+ */
+export const TRABAJO: readonly number[] = [9, 9, 9, 9, 5, 8, 4, 6];
+export const TRABAJO_TEXTO: readonly string[] = [
+  "lleva el trabajo de tallar",
+  "lleva el trabajo de tallar",
+  "lleva el trabajo de tallar",
+  "lleva el trabajo de tallar",
+  "una piedra golpeada: poco trabajo",
+  "lleva el trabajo de tallar el hueso",
+  "fibra trenzada: poco trabajo",
+  "lleva amasar y cocer",
+];
+
+/** Factor de valor del material (×100): lo escogido vale más; lo que se desgrana, menos. 100 si no está. */
+export function materialValor(mat: number): number {
+  const m = MATERIALES[mat];
+  if (!m) return 100;
+  if (mat === MAT_OBSIDIANA) return 200;
+  if (mat === MAT_CUARCITA) return 150;
+  if (m.puntos > 0) return 120; // arcilla con chamota
+  if (m.puntos < 0) return 80;
+  return 100;
+}
+export function materialPorque(mat: number): string {
+  if (mat === MAT_OBSIDIANA) return "la piedra que mejor corta";
+  if (mat === MAT_CUARCITA) return "escogida, dura y clara";
+  const m = MATERIALES[mat];
+  if (m && m.puntos > 0) return "escogida";
+  if (m && m.puntos < 0) return m.causa;
+  return "común";
+}
+
+/** Lo que vale una pieza según su desgaste (×100, por tramo: nuevo, usado, gastado, por romperse). */
+export const DESGASTE_VALOR: readonly number[] = [100, 80, 55, 30];
+export const DESGASTE_TEXTO: readonly string[] = ["como recién hecha", "ya se usó", "le queda poco filo", "está por romperse"];
+
+/** Renombre del autor: +5 % por cada hecho de la crónica que lo nombra (importancia 2 o más), hasta +50 %. */
+export const FAMA_POR_HECHO = 5;
+export const FAMA_TOPE = 50;
+/** Lo nuestro vale más para un clan de otra familia de lengua (estilo raro); menos para uno de tradición alta. */
+export const LEJOS_PCT = 20;
+export const TRADICION_MIN = 15;
+/** Lo que un clan aprecia lo paga un 30 % más. */
+export const APRECIA_PCT = 130;
+
+/** Lo que el comercio sabe de un bien para mirar gustos y tabúes (forma y material −1 en los lotes sin pieza). */
+export interface Bien {
+  cat: Cat;
+  forma: number;
+  mat: number;
+  pulida: boolean;
+}
+
+/** Valores de cultura (índices de VALUES en people/data). */
+const V_TRADICION = 0, V_TRABAJO = 1, V_FAMILIA = 3, V_SABER = 4, V_FE = 5, V_RIQUEZA = 6, V_ARTESANIA = 7, V_NATURALEZA = 8, V_PAZ = 9;
+
+export interface GustoDef {
+  id: string;
+  /** "la obsidiana, que corta como ninguna" (Los X aprecian …) o "el hueso es de los muertos" (para ellos …). */
+  frase: string;
+  toca(b: Bien): boolean;
+  /** Cuánto le pesa a una cultura (valores −50..50): el más alto gana; ≤ 0 nunca. */
+  peso(v: readonly number[]): number;
+}
+
+/** Lo que un clan puede apreciar (dos por clan). El orden se guarda: agregar al final. */
+export const APRECIAN: readonly GustoDef[] = [
+  { id: "obsidiana", frase: "la obsidiana, que corta como ninguna", toca: (b) => b.mat === MAT_OBSIDIANA, peso: (v) => 20 + v[V_RIQUEZA] },
+  { id: "cuarcita", frase: "la cuarcita clara", toca: (b) => b.mat === MAT_CUARCITA, peso: (v) => 20 + (v[V_ARTESANIA] >> 1) },
+  { id: "pulido", frase: "la piedra pulida", toca: (b) => b.pulida, peso: (v) => 20 + v[V_ARTESANIA] },
+  { id: "vasijas", frase: "las vasijas para guardar", toca: (b) => b.cat === Cat.Vasija, peso: (v) => 20 + v[V_FAMILIA] },
+  { id: "cuero", frase: "el cuero bien secado", toca: (b) => b.cat === Cat.Cuero, peso: (v) => 20 - v[V_NATURALEZA] },
+  { id: "hueso", frase: "el hueso tallado", toca: (b) => b.cat === Cat.Hueso || b.mat === MAT_HUESO, peso: (v) => 20 + (v[V_FE] >> 1) },
+  { id: "mena", frase: "el mineral de veta", toca: (b) => b.cat === Cat.Mena, peso: (v) => 20 + (v[V_RIQUEZA] >> 1) },
+  { id: "cestos", frase: "los cestos bien trenzados", toca: (b) => b.forma === Forma.Cesto, peso: (v) => 20 + (v[V_TRABAJO] >> 1) },
+];
+
+/** Tabúes posibles (de 0 a 2 por clan, de su fe, su tradición, su paz y su amor por lo que crece). Agregar al final. */
+export const TABUES: readonly GustoDef[] = [
+  { id: "hueso", frase: "el hueso es de los muertos", toca: (b) => b.cat === Cat.Hueso || b.mat === MAT_HUESO, peso: (v) => v[V_FE] + v[V_TRADICION] },
+  { id: "fuego", frase: "lo que sale del fuego hondo no se toca", toca: (b) => b.cat === Cat.Vasija, peso: (v) => v[V_FE] - v[V_SABER] },
+  { id: "obsidiana", frase: "la piedra negra guarda la mala suerte", toca: (b) => b.mat === MAT_OBSIDIANA, peso: (v) => v[V_FE] + (v[V_TRADICION] >> 1) },
+  { id: "matar", frase: "lo que sirve para matar no se cambia", toca: (b) => b.forma === Forma.Lanza || b.forma === Forma.Arpon, peso: (v) => v[V_PAZ] },
+  { id: "piel", frase: "la piel es del animal que la llevó", toca: (b) => b.cat === Cat.Cuero, peso: (v) => v[V_NATURALEZA] },
+];
+
+/** Nivel de Trato social desde el que la voz nota los tabúes de un clan antes de romperlos (regla 7). */
+export const TABU_OJO = 5;
+/** Cuántos tabúes según su fe y su tradición (más un poco de azar fijo por clan). */
+export function cuantosTabues(v: readonly number[], h: number): number {
+  const s = v[V_FE] + v[V_TRADICION] + (h % 41) - 20;
+  return s >= 30 ? 2 : s >= -10 ? 1 : 0;
+}
+
+// ------------------------------------------------------------------ tramo 1: agravios
+
+export type AgravioK = "tabu" | "poco" | "deuda";
+/** Peso con que nace cada agravio (baja un cuarto por año; se olvida bajo 3). */
+export const AGRAVIO_PESO: Readonly<Record<AgravioK, number>> = { tabu: 15, poco: 8, deuda: 20 };
+/** Cuánto baja la confianza en el momento. */
+export const AGRAVIO_CONFIANZA: Readonly<Record<AgravioK, number>> = { tabu: -10, poco: -3, deuda: -8 };
+export const AGRAVIOS_MAX = 4;
+export const AGRAVIO_OLVIDO = 3;
+/** Lo que piden de más por los agravios vivos: la mitad del peso sumado, hasta +20 %. */
+export const AGRAVIO_PIDE_TOPE = 20;
+/** Con este peso sumado no quieren tratar (hasta que el tiempo lo baje). */
+export const AGRAVIO_CIERRA = 45;
+export function agravioFrase(k: AgravioK, x: string): string {
+  if (k === "tabu") return `rompimos su tabú: ${x}`;
+  if (k === "poco") return "les dejamos poco en la piedra";
+  return "no devolvimos lo que nos dieron";
+}
+
+// ------------------------------------------------------------------ tramo 1: el depósito mudo
+
+/** Lo que deja la colonia en la piedra cuando no entiende lo que piden (lo parejo y un poco más). */
+export const MUDO_DEJAMOS = 110;
+/** Tratos mudos tras los que la voz ya entiende lo suficiente de su lengua. */
+export const MUDO_TRATOS = 2;
+
+// ------------------------------------------------------------------ tramo 1: lo que se debe
+
+/** Les debemos más que esto (más la mitad de su confianza) al empezar la estación: piden lo suyo. */
+export const DEUDA_TOLERA = 30;
+
+export const TRATO1 = {
+  mudoTexto: (clan: string, que: string) => `Alguien dejó ${que} junto a la piedra del trato y se fue. No hablamos la lengua de los ${clan}: hay que dejar lo nuestro al lado y ver si se lo llevan.`,
+  mudoOpciones: ["No dejar nada", "Dejar lo nuestro"] as const,
+  mudoCausa: (clan: string) => `Los ${clan} son de otra lengua y nadie en la colonia la habla: el trato es en silencio, dejando las cosas en la piedra.`,
+  mudoHecho: (clan: string, damos: string, recibimos: string) => `Los ${clan} se llevaron ${damos} de la piedra y dejaron ${recibimos}.`,
+  mudoPoco: (clan: string) => `Los ${clan} miraron lo que dejamos y se fueron sin llevarse nada: esperaban más.`,
+  mudoEntiende: (voz: string, clan: string) => `De tanto ir a la piedra, ${voz} ya entiende algo de la lengua de los ${clan}.`,
+  cronicaMudo: (clan: string, damos: string, recibimos: string) => `El primer trato con los ${clan} fue en silencio, junto a la piedra: dejamos ${damos} y se llevaron lo nuestro a cambio de ${recibimos}.`,
+  ojo: (voz: string, clan: string, frase: string) => `${voz} cree que a los ${clan} no les gusta: para ellos ${frase}.`,
+  migrante: (quien: string, clan: string, frase: string) => `${quien}, que vino de los ${clan}, dice que para ellos ${frase}.`,
+  ofendidos: (clan: string, frase: string) => `Los ${clan} se fueron ofendidos: para ellos ${frase}.`,
+  ofendidosTitulo: (clan: string) => `Los ${clan} se fueron ofendidos`,
+  ofendidosCausa: (que: string) => `Les ofrecimos ${que}. Desde ahora lo sabemos y no entrará en ningún trato con ellos.`,
+  cronicaTabu: (clan: string, frase: string, que: string) => `Les ofrecimos ${que} a los ${clan}, sin saber que para ellos ${frase}. Se fueron ofendidos.`,
+  cerrado: (clan: string, frase: string) => `Los ${clan} no quieren tratar: recuerdan que ${frase}.`,
+  deudaTitulo: (clan: string) => `Los ${clan} piden lo suyo`,
+  deudaTexto: (clan: string, cuenta: string, que: string) => `Los ${clan} recuerdan lo que nos dieron (${cuenta}) y piden algo de vuelta: ${que}.`,
+  deudaCausa: "Entre extraños la cuenta no se perdona. Negarse deja un agravio.",
+  deudaOpciones: ["No devolver", "Devolver"] as const,
+  deudaHecho: (clan: string, que: string) => `Devolvimos a los ${clan} ${que}.`,
+  deudaNo: (clan: string) => `No les devolvimos nada a los ${clan}: lo van a recordar.`,
+  cronicaAgravio: (clan: string, frase: string) => `Los ${clan} guardan un agravio: ${frase}.`,
+  /** Origen de una pieza de afuera (la tarjeta de la pieza). */
+  origen: (clan: string, año: number) => `Hecha en la tierra de los ${clan}; la trajeron a la piedra el año ${año}.`,
+  cronicaAjena: (quien: string, que: string, clan: string) => `${quien} recibió ${que} de los ${clan}: lo primero hecho afuera que se usa en la colonia.`,
 };

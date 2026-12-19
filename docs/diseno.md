@@ -43,7 +43,7 @@ Agregado en el review del 19 de diciembre de 2026 (decisión "Review del diseño
 | 19 | Lo que se descubre se ve | "Descubrimientos que se ven" y las fichas de cada fase | 6e y cada fase | 6e hecha; deuda de vista 4 contados y 4 escondidos |
 | 20 | Huertos vivos | "Huertos vivos" | 6f | Tramo 1 hecho; tramos 2 y 3 pendientes |
 | 21 | Lo hecho a mano | "Elaboración: lo que se hace con las manos" | 6g | Tramo 1 unido a main (piezas con material, grado y desgaste); quedan sus pendientes y el tramo 2 |
-| 22 | Comerciar con gente que recuerda | "Comercio: lo que se da, se cambia y se vende" | 7c | Tramo 0 hecho; tramo 1 va con la 6g |
+| 22 | Comerciar con gente que recuerda | "Comercio: lo que se da, se cambia y se vende" | 7c | Tramos 0 y 1 hechos; el tramo 2 espera a la 7b tramo 2 |
 
 ### Cómo se tocan los sistemas
 
@@ -2530,7 +2530,7 @@ Al escribir estas fichas no había código de la 6f en el repositorio. *Estado a
 
 Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desarrollamos todo un sistema de elaboración de distintos tipos, aparte de herramientas de diferentes tipos y calidades según lo que arme, suerte y nivel de habilidad, necesitamos que si se aprende sobre barro, que eso desbloquee que alguien arme los recipientes por ejemplo y cosas asi. Esto es re complejo. Necesitamos investigarlo, y que se puedan vender cosas asi también. Será largo y quiero ser super ambicioso"*. Esta sección es **la parte del comercio y la venta**; la elaboración (objetos, materiales, calidades, talleres) la diseña otro agente en paralelo y aquí solo se dice **qué necesita de ella** el comercio. Decisión completa en `docs/decisiones.md` ("Comercio", 2026-12-18) y cimiento 22.
 
-*Cimientos 22, 21, 20, 16 y 17. Estado (19 de diciembre de 2026): tramo 0 hecho (decisión "Fase 7c, tramo 0"); el tramo 1 espera los objetos de la 6g; el tramo 2, las caravanas de la 7b.*
+*Cimientos 22, 21, 20, 16 y 17. Estado (19 de diciembre de 2026): tramos 0 y 1 hechos (decisiones "Fase 7c, tramo 0" y "Fase 7c, tramo 1"); el tramo 2 (caravanas propias, rutas, la junta, la vara partida, comercio entre ciudades y entre clanes) va después de la 7b tramo 2, que trae el objeto caravana.*
 
 ### La idea en una frase
 
@@ -2538,7 +2538,9 @@ Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desar
 
 ### Qué hay hoy en el código
 
-*Desde la 7c tramo 0:* `src/core/comercio/` (bloque `comercio`) reemplaza la oferta fija por la **carta de trato** (Damos / Recibimos, barra, Aceptar / Otra propuesta / No por ahora; 2 toques), con "¿Por qué este precio?" por cláusulas (`valor.ts`: escasez, distancia, gusto, hartazgo), la voz del trato, la reserva mínima que calcula la colonia, lo que queda "para tratar", la lista Nunca por categoría, la cuenta de favores, el hartazgo (−15 % por lote, piso 25 %) y la piedra del trato con los forasteros que acampan. Los bienes pasan por `FuenteBienes` (hoy `AlmacenHoy`, siete categorías) para que la 6g ponga objetos sin cambiar la carta. Lo que sigue es lo que había antes del tramo 0, leído sin tocar (`src/core/world/index.ts`, `gen.ts`, `src/content/mundo.ts`):
+*Desde la 7c tramo 0:* `src/core/comercio/` (bloque `comercio`) reemplaza la oferta fija por la **carta de trato** (Damos / Recibimos, barra, Aceptar / Otra propuesta / No por ahora; 2 toques), con "¿Por qué este precio?" por cláusulas (`valor.ts`: escasez, distancia, gusto, hartazgo), la voz del trato, la reserva mínima que calcula la colonia, lo que queda "para tratar", la lista Nunca por categoría, la cuenta de favores, el hartazgo (−15 % por lote, piso 25 %) y la piedra del trato con los forasteros que acampan. Los bienes pasan por `FuenteBienes` (hoy `AlmacenHoy`, siete categorías) para que la 6g ponga objetos sin cambiar la carta.
+
+*Desde la 7c tramo 1:* las herramientas de la repisa y las vasijas de la 6g entran al trato **como piezas** (`FuenteBienes.piezas`, una línea por pieza; vasijas como octava categoría), con el precio por partes (`valor.ts`: trabajo de la forma, material, grado, desgaste, renombre del autor por sus hechos en la crónica, estilo nuestro para otra lengua o para la tradición alta, lo que el clan aprecia), cada parte una línea del "¿Por qué este precio?". Lo que traen de afuera entra como pieza ajena con su origen en la tarjeta de la pieza. Cada clan guarda en el bloque dos cosas que aprecia y de 0 a 2 tabúes (de sus valores y una suerte fija de su familia de lengua); un tabú sabido nunca entra en una propuesta y uno desconocido se rompe una vez (se van ofendidos). Agravios (hasta 4 por clan, con causa, año y peso que baja un cuarto por año) que suben lo que piden y, si pesan 45, cierran el trato; el depósito mudo con los clanes de otra lengua; el pedido de lo que se debe. Lo que sigue es lo que había antes del tramo 0, leído sin tocar (`src/core/world/index.ts`, `gen.ts`, `src/content/mundo.ts`):
 
 - El mundo es de 40 × 56 celdas con unos **10 clanes** (`clanCount` = celdas / 220, entre 4 y 40) como **cohortes N2** (niños, adultos, ancianos), con valores de cultura, espíritu, lengua, belicosidad y capacidad. Se simulan una vez por estación.
 - Cada clan tiene una **relación** de −100 a 100 que vuelve despacio a una base (cultura parecida y cercanía acercan; belicoso, −30) y un contador `trades`.
@@ -2756,7 +2758,8 @@ Cada ficha sigue la plantilla de "Descubrimientos que se ven" (vista, mecánica,
 - *Reemplaza:* nada: es la forma de empezar con un extraño, en cualquier era.
 - *Historia:* gancho de sucesos raros ("El que no hablaba"); el primer trato con palabras se anota.
 - *Momento:* "Alguien dejó pieles junto a la piedra y se fue".
-- *Era y fase:* Piedra Viva; 7c, tramo 1. *Costo:* un estado por clan.
+- *Era y fase:* Piedra Viva; 7c, tramo 1 (hecho). *Costo:* un estado por clan.
+- *Cómo quedó (tramo 1):* mudo si el clan es de otra familia de lengua, nadie en la colonia lleva su apellido (un migrante suyo habla su lengua) y van menos de dos tratos en silencio. No se ve a nadie en su campamento: solo el humo de su fogata y su manta junto a la piedra; la carta dice "Alguien dejó … junto a la piedra" con "Dejar lo nuestro" / "No dejar nada" y una sola propuesta: la colonia no sabe lo que piden y deja lo parejo y un poco más (110 %, la línea de la barra lo dice). Si de verdad piden más (desconfían, les debemos, agravios), no se llevan nada y queda el agravio leve "les dejamos poco en la piedra". Tras dos tratos en silencio, la voz "ya entiende algo de su lengua".
 
 **Ficha 4 · La carta de trato y "¿Por qué este precio?"**.
 - *Vista:* la carta de "Con el dedo"; las cantidades en palabras hasta tener muescas.
@@ -2822,7 +2825,7 @@ Cada ficha sigue la plantilla de "Descubrimientos que se ven" (vista, mecánica,
 - *Reemplaza:* la etiqueta de relación de hoy (`relacionLabel`).
 - *Historia:* cada agravio y su perdón quedan en la crónica.
 - *Momento:* ninguno.
-- *Era y fase:* Asentamiento; 7c, tramo 1. *Costo:* menos de 100 bytes por clan.
+- *Era y fase:* Asentamiento; 7c, tramo 1 (hecho: aprecian, tabúes sabidos, agravios con su año y "otra lengua" en la ficha del clan del mapa del mundo). *Costo:* menos de 100 bytes por clan.
 
 **Ficha 12 · El objeto ajeno en la mano**.
 - *Vista:* lo comprado se dibuja con el estilo y la paleta del clan de origen (el tinte de material que ya existe, más un tinte de estilo); en la mano de quien lo usa (`hand.ts`); la ficha dice de dónde viene.
@@ -2830,7 +2833,23 @@ Cada ficha sigue la plantilla de "Descubrimientos que se ven" (vista, mecánica,
 - *Reemplaza:* el recurso sin cara.
 - *Historia:* el viaje del objeto (vendido, revendido, vuelto).
 - *Momento:* la primera vez que alguien usa algo de afuera: "Brann corta con un cuchillo de los Peñahonda".
-- *Era y fase:* Asentamiento; 7c, tramo 1, con la elaboración. *Costo:* 4 bytes por objeto (origen y año) y un tinte.
+- *Era y fase:* Asentamiento; 7c, tramo 1, con la elaboración (hecho el origen: la tarjeta de la pieza dice "Hecha en la tierra de los X; la trajeron a la piedra el año N", y la primera vez que alguien usa algo de afuera queda en la crónica; el tinte de estilo queda para la vista). *Costo:* 4 bytes por objeto (origen y año) y un tinte.
+
+**Ficha 26 · Lo que un clan aprecia y sus tabúes** (tramo 1).
+- *Vista:* en la ficha del clan, "Aprecian: la obsidiana, que corta como ninguna y la piedra pulida" (desde el primer trato) y "Tabúes: 🚫 el hueso es de los muertos" (solo los sabidos); en la carta, una línea en ámbar cuando la voz o un migrante nota un tabú ("Orla cree que a los Ulvar no les gusta: para ellos el hueso es de los muertos"); en "¿Por qué este precio?", "Los Ulvar aprecian la piedra pulida (+30 %)".
+- *Mecánica:* dos cosas que aprecian (+30 %) y de 0 a 2 tabúes, de sus valores (fe y tradición dan tabúes; artesanía, riqueza y familia, gustos) y de una suerte fija (la de los tabúes es la de su familia de lengua: los de una misma lengua suelen compartirlos). Un tabú sabido nunca entra en una propuesta; uno desconocido se rompe una vez al aceptar: nada se mueve, se van, carta "Los Ulvar se fueron ofendidos" con la causa, agravio y desde ahí se sabe. Se sabe antes por una voz de Trato social 5 o más, o por alguien que vino de ese clan.
+- *Reemplaza:* el gusto solo por valores del tramo 0, que sigue.
+- *Historia:* el tabú roto y el agravio quedan en la crónica.
+- *Momento:* el primer tabú notado antes de romperlo (la línea de la carta).
+- *Era y fase:* todas; 7c, tramo 1. *Costo:* 4 bytes por clan y un bit por tabú sabido.
+
+**Ficha 27 · El precio de una pieza** (tramo 1).
+- *Vista:* en la carta, la línea dice la pieza con su marca de calidad y su autor ("pico de obsidiana fino ••, de Hilda"); "¿Por qué este precio?" la desarma: "Pico de obsidiana: 9 (lleva el trabajo de tallar) · Obsidiana: la piedra que mejor corta (×2) · Fino •• (×2,5) · Usado: ya se usó (−20 %) · La hizo Hilda, de quien la crónica cuenta 3 hechos (+15 %) · Los Ulvar hablan otra lengua: nuestro estilo es raro para ellos (+20 %) · …".
+- *Mecánica:* se dan solo las piezas de la repisa de cada forma que pasan su reserva (nunca una obra ni una por romperse) y las vasijas sobre lo que pide la despensa; la voz arma la propuesta con ellas como con los lotes. Lo que traen son piezas ajenas de su tierra (cuarcita de la montaña, obsidiana del desierto) y de su mano (buenas si admiran la artesanía), de la forma que más le falta a la colonia.
+- *Reemplaza:* la "herramienta de piedra" sin cara del tramo 0 (que sigue sin la elaboración).
+- *Historia:* la pieza vendida sale de la colonia; lo comprado guarda su origen.
+- *Momento:* ninguno: basta con que se lea.
+- *Era y fase:* todas; 7c, tramo 1. *Costo:* armar la propuesta mira las piezas de la repisa (unas decenas), una vez por visita.
 
 **Era del Bronce y las Runas**
 
@@ -2965,8 +2984,8 @@ Cada ficha sigue la plantilla de "Descubrimientos que se ven" (vista, mecánica,
 Propuesta: una fase **7c. Tratos (comercio)**, en tramos que siguen a lo que cada uno necesita.
 
 - **Tramo 0 (hecho el 18 de diciembre de 2026; quedaron para el tramo 1 Insistir, mandatos con tono, agravios, tabúes, depósito mudo y los descubrimientos del comercio):** reemplaza la carta de dos botones de `world/index.ts` por la **carta de trato** sobre lo que hoy existe (comida por cultivo cuando llegue la 6f, piedra, mena), con **"¿Por qué este precio?"**, la **voz del trato**, la **reserva mínima** y "para tratar", la **cuenta de favores**, el **hartazgo** y la **piedra del trato** con los forasteros que se ven acampar. Puede ir en paralelo con la 6a a la 6f: toca el mundo y el contenido, no el mapa ni los huertos. *Listo cuando:* un trato completo se hace en 3 toques o menos; ninguna cláusula de "¿Por qué?" es falsa (prueba que las vuelve a evaluar); en 20 semillas × 30 años con la estrategia normal el comercio no saca la comida por cabeza de 10 a 60 días al final del otoño (ECON-01); vender el mismo lote cinco veces a un clan en una estación paga la mitad o menos que la primera; y el costo cumple la meta.
-- **Tramo 1, con el primer tramo de la elaboración (objetos con valor):** valor por partes, gusto por cultura, escasez por región, tabúes que se aprenden, agravios, lista Nunca, depósito mudo, el objeto ajeno en la mano y su origen, hechos de la crónica. *Listo cuando:* en una partida de 30 años al menos un objeto comprado se ve en una mano con su origen en la ficha; ningún tabú conocido entra en una propuesta; y la lista Nunca no se rompe en 100 semillas.
-- **Tramo 2, con la 7b (caravanas y ciudades):** caravanas propias ("Los que van"), rutas en el mapa del mundo, la junta, la vara partida, la cuenta entre ciudades, el comercio entre clanes (N2) y la dependencia. *Listo cuando:* una ruta se corta por una causa del mundo y la carta lo dice; un clan que depende de la colonia la avisa de un peligro sin que nadie lo programe; y el costo sigue en la meta.
+- **Tramo 1, con el primer tramo de la elaboración (objetos con valor), hecho el 19 de diciembre de 2026** (decisión "Fase 7c, tramo 1"; quedan para después Insistir, los mandatos con tono, la escasez por región que cambia con la estación, los descubrimientos del comercio, el tinte de estilo de lo ajeno y la ficha "Mano abierta"): valor por partes, gusto por cultura, escasez por región, tabúes que se aprenden, agravios, lista Nunca, depósito mudo, el objeto ajeno en la mano y su origen, hechos de la crónica. *Listo cuando:* en una partida de 30 años al menos un objeto comprado se ve en una mano con su origen en la ficha; ningún tabú conocido entra en una propuesta; y la lista Nunca no se rompe en 100 semillas.
+- **Tramo 2, después de la 7b tramo 2 (caravanas y ciudades; necesita su objeto caravana y la cuenta entre ciudades):** caravanas propias ("Los que van"), rutas en el mapa del mundo, la junta, la vara partida, la cuenta entre ciudades, el comercio entre clanes (N2) y la dependencia. *Listo cuando:* una ruta se corta por una causa del mundo y la carta lo dice; un clan que depende de la colonia la avisa de un peligro sin que nadie lo programe; y el costo sigue en la meta.
 - **Fase 9 (guerra):** ganas de guerra por agravios, codicia y dependencia; asaltos, embargos, peaje de guerra, la paz comprada. *Listo cuando:* en 20 partidas de 100 años, al menos una guerra nace de un agravio de comercio que la crónica cuenta.
 - **Fase 10 (eras 3 a 6):** balanza, estaño, patio de los forasteros, deuda en barro, moneda, peaje, mercado, gremio mercante, letra, casa de tratos, gran feria, hoja de precios.
 - **Fase 6d (sucesos raros):** las piezas de comercio de la tabla entran con el catálogo de cada era.
@@ -3718,7 +3737,7 @@ Leyenda: ✅ cerrada · ◐ en curso o hecha en parte · ○ por hacer. Las cond
 | 6g | ◐ tramo 1 (unido: herramientas y recipientes con material, grado y desgaste; quedan sus pendientes); ○ tramo 2 | 6e, 6a tramo 2 primera parte | La de la lista |
 | 7 | ◐ tramo 1 | 6, 6a; la ronda del agua, 6b | *(review)* En 20 semillas × 100 años (en GitHub Actions), al menos la mitad tiene un cisma, una disputa de sucesión o una revuelta con su causa en la crónica y un "¿Por qué?" sin cláusulas falsas; el jugador toca la sociedad como mucho una vez por día de juego de media; el costo cumple la meta |
 | 7b | ◐ tramo 1 | 6, 6a; 6c-3 antes de agrandar el mapa | La de la lista |
-| 7c | ✅ tramo 0; ○ tramo 1 (con la 6g tramo 1), ○ tramo 2 (con la 7b) | 6g, 7b | La de la lista y las de cada tramo en "Comercio" |
+| 7c | ✅ tramo 0; ✅ tramo 1 (19 de diciembre de 2026); ○ tramo 2 (después de la 7b tramo 2) | 6g, 7b | La de la lista y las de cada tramo en "Comercio" |
 | 8 | ○ | 4, 6, 6d; 7b para las ciudades viejas del pueblo | *(review)* En 20 mundos, el parecido medio de sus historias previas es ≤ 0,25; en una partida de 30 años al menos una ruina, objeto o rencor del pasado aparece en la crónica de la colonia; generar la historia tarda menos de un minuto en el teléfono |
 | 9 | ○ | 7, 7b, 7c, 6g tramo 2 (armas) | *(review)* En 20 partidas de 100 años, al menos una guerra nace de un agravio o una codicia que la crónica cuenta, y 30 años después siguen sus viudas, rencores o ruinas en la crónica y en la relación con ese pueblo |
 | 10 | ○ | 6b-3, 6c-3, 6g, 7, 7b, 7c | *(review)* En 20 semillas de 300 años con la estrategia de las pruebas, al menos una llega a la Pólvora y menos de la mitad pasa del Hierro; cada saber nuevo pasa la prueba de `seVe`; lo nuevo de cada era suma menos de 0,02 ms por tick |

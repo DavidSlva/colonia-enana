@@ -1501,3 +1501,9 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### DREV-09 · Niveles de dificultad con el director de la fase 8 · P3 · M
 - La sección "Dificultad" no tenía fase; queda en la 8.
 - **CA:** la fase 8 trae los niveles con sus números y una prueba que compare la dureza entre niveles.
+
+### TRATO-01 · Fase 7c, tramo 1: objetos, gustos, tabúes, agravios y depósito mudo · P1 · L
+- Las piezas de la 6g (forma, material, grado, desgaste, autor) y las vasijas entran al trato con su valor por material, calidad, desgaste y autor; cada clan vecino tiene lo que aprecia y dos tabúes por su lengua y su cultura; los agravios del trato (tabú roto, trato mudo pobre, deuda no devuelta) bajan la confianza y suben lo que piden; con los de otra lengua se trata en silencio en la piedra.
+- **CA:** cada cláusula nueva es una línea del "¿Por qué este precio?" que suma lo que dice; guardar y seguir igual a no guardar; un clan con tabú rechaza lo que debe; ECON-01 no se rompe.
+- ✅ **Hecho (2026-12-19, commit COMMIT_7C1).** Pruebas en `comercio.test.ts` (precio que no miente con piezas, tabúes, agravios, mudo, deuda, guardar y seguir) y en la parte lenta del comercio (4 semillas: otoño dentro de la banda 10–60). Capturas en Pixel 7 y 384 px (sin botones < 44 px).
+- Queda: Insistir y los mandatos de la voz; escasez por estación; descubrimientos que trae el comercio; tinte de estilo de la pieza ajena; "Nunca" por pieza; agravio por un comerciante muerto en la colonia; ver en 20 semillas que una pieza comprada termina en una mano (DREV-08 en Actions). El tramo 2 (caravanas propias, rutas, entre ciudades) va después de la 7b tramo 2.
