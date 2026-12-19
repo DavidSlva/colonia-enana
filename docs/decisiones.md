@@ -2296,6 +2296,55 @@ Se probó además que la demanda de la reserva subiera de a un cuarto por día e
 - **Condición de la 6c en la máquina de las pruebas** (`mapa-grande.test.ts`, medio día de ticks enteros): tick medio 0,50–0,57 ms y máximo 4,3–11 ms según la carga de la máquina (p99 3,4 ms). En el teléfono la mide David con `bench.html` → «Mapas grandes», que ahora muestra también el mapa guardado, cargar y lo que escribe un autoguardado.
 - **Lo que queda de la 6c-3** (DREV-03 sigue abierta): bloques que duermen en memoria (hoy las capas siguen planas: 3 B por casilla), el marco de 384 × 384 × 64 con ventana abierta, el generador por bloque (el de hoy hace pasadas sobre el mapa entero con flujos de azar seguidos: cambiarlo cambia todos los mapas y la batería lenta), mosaicos de dibujo, "el fondo se abre al bajar" y "tomar tierra". El orden sigue: bloques en memoria → marco y ventana → generador por bloque (con `LOCAL_GEN_VERSION` 3 y el 2 conservado).
 
+## 2026-12-19 · Fidelidad de la ciudad dormida: contra varias partidas (REV7B-01)
+
+**La duda.** Desde la 6g las partes lentas de la fidelidad fallaban (semillas 2026 y 42: comida 22 % y 19 %, corte 15 %) y "repetir el año" (la persistencia) fallaba igual. ¿Se baja el umbral, se mide de otra forma o se mejora el modelo? David delegó la decisión.
+
+**Lo que hacen otros.**
+- *Dwarf Fortress* no resume: la fortaleza retirada queda congelada; el mundo fuera de la fortaleza avanza con reglas gruesas por sitio (población, guerras) y nadie mide si se parecen a jugarlo.
+- *RimWorld* no resume: simula todos los mapas (por eso el tope de colonias).
+- *Fuera de los juegos*, quien valida modelos resumidos lo hace contra **varias corridas** del modelo fino, no contra una: en pronóstico, el error se escala contra la persistencia (el "pronóstico ingenuo": un modelo sirve si gana a repetir lo último; Hyndman, error absoluto escalado), y en el pronóstico del tiempo por conjuntos, contra la media y la dispersión de varios futuros con el estado inicial apenas movido. Un resumen no puede ser más fiel que lo que la partida fina se parece a sí misma.
+
+**Lo que medí** (16 semillas, aprendiendo del año 2 y comparando el 3, y del 3 comparando el 4; cinco futuros despiertos por semilla con el azar corrido 0 a 4 pasos):
+- La dispersión entre futuros despiertos es chica (unos 5 %; la semilla 2026 llega a 25 %: su único futuro "oficial" daba 608 y los otros 474 a 574). Comparar contra uno solo castiga la suerte de ese futuro.
+- El modelo dormido era casi la persistencia y se quedaba corto: la colonia despierta del año 3 tiene más comida que la del año 2 (sesgo −10 %), porque el año 2 trae bajones de estación (un otoño flaco, una peste) que despierta no se repiten: se siembra más y se recupera. Con el perfil de cada estación nunca por debajo de la media del año (`pasoDormido`), el error medio contra la media de los futuros baja de 11,1 % a 9,0 % (año 3) y de 12,1 % a 11,7 % (año 4), el sesgo de −10 % a −2 %, y le gana a la persistencia (14,3 % y 13,6 %). Probé también la media de los últimos 30 días, la mitad de cada cosa, el máximo y la media de las tres mejores estaciones: empeoran o igualan.
+- Aun así, 3 de 16 semillas quedan sobre 15 % (año 3; 7 de 16 en el año 4): la colonia despierta cambia por cosas que su historia no deja ver (el saber que conserva baja lo que se pudre a la mitad en el año 3 de unas semillas y no de otras).
+
+**Lo que decidimos.**
+1. **"Despierta" es la media de tres futuros** desde la misma partida guardada (cada flujo de azar corrido 0, 1 y 2 pasos), no uno solo (`fidelidad` en `ciudades/testkit.ts`).
+2. **Por semilla** (`fallaFidelidad`), la misma regla para la gente y la comida media: a menos de 15 %, o, si la despierta cambió más de lo que su historia deja ver, **no peor que la persistencia más 10 puntos** (repetir el año: la comida media del año antes; la gente de hoy, sin cambios); y nunca a más de 30 %. La gente necesita la misma salida que la comida: con 15 personas, 15 % son 2,25 personas, y un año sin nacimientos seguido de uno con tres (una pareja nueva) no se ve en la historia.
+3. **En el panel** (6 semillas: 2026, 7, 42 y las 3, 11 y 13, de las que más cambian de un año al otro), gente y comida dormidas quedan **a menos de 15 % en la media** (la prueba del principal). El espíritu de David se mantiene: el 15 % sigue siendo la vara, ahora contra lo que de verdad da jugarla y sin que una semilla con suerte decida.
+4. **El modelo mejora de verdad:** perfil sin bajones (arriba), y **los nacimientos no bajan de lo que esperan las parejas de hoy** (`People.nacimientosEsperados`: embarazos en curso y parejas fértiles con la misma cuenta de la pasada de vida, por los días libres tras la crianza): un año sin suerte ya no enseña "nadie nace" (semilla 2026: 13 dormida contra 15,3 despierta pasa a 14). Sin cambio de formato: es el paso diario, así que una partida con una dormida guardada sigue cargando (su comida dormida sube un poco).
+5. `npm test` sigue con la semilla 1 y un solo futuro (barato), con la misma regla por semilla.
+
+**Medido (6 partes, `LENTO=1`, ~10 a 23 s cada una con carga).** Antes de la despensa llena (entrada siguiente): comida dormida contra la media despierta 2026 3 %, 7 8 %, 42 11 %, 3 6 %, 11 13 %, 13 20 % (repetir el año: 26 %, pasa por la regla 2); panel 10,2 % (repetir el año 17,7 %). Con la despensa llena la comida despierta se vuelve mucho más pareja de un año al otro y, sobre main 536755f: comida 0,2 a 8,4 % (panel 3,9 %; repetir el año 2,9 %), gente 0 a 15,2 % (panel 5,5 %; la semilla 13, 13 contra 15,3, pasa porque quedarse igual da lo mismo). Pasan las 6 partes y el principal; `docs/diseno.md` (regla 5 de "Varias ciudades" y la *Lista cuando* de la 7b) dice la medida nueva.
+
+## 2026-12-19 · La despensa llena: no se siembra más (ECON-01, margen) y el invierno que no hiela
+
+**La duda.** Tras la 6g tramo 2, ECON-01 semilla 2 quedaba en 59,6 días por cabeza (año 4) con el tope en 60, y la simulación es caótica: cualquier cambio chico movía semillas sobre el borde. Además, la batería sobre 1eea107 fallaba en `mapa-local` "mundo: selva": la estrategia simple, semilla 5, pasaba el primer invierno con 62 de comida (43 en la corrida anterior) para un corte de 5 por cabeza (95 con 19 vivos), en un lugar donde la tarjeta no avisa nada.
+
+**Lo que hacen los dos juegos.**
+- *Dwarf Fortress:* la comida sobra (una parcela de 3 × 3 alimenta a 95), lo guardado en pilas o barriles no se pudre, y los granjeros siembran mientras haya semilla y parcela: el jugador para la sobreproducción a mano (menos parcelas, cocinar lo de más, destilar). Es el problema que ECON-01 quiere evitar.
+- *RimWorld:* las órdenes de trabajo tienen "hacer hasta tener X" (la cocina para sola al llegar a X comidas; el wiki advierte que sin una pila al lado del cocinero se pasa de X), y la comida cruda se pudre salvo en el frío: el jugador mira la despensa y deja de sembrar o vende.
+- En los dos, quien juega bien para la siembra cuando la despensa está llena; en el celular no queremos que eso sea un trámite.
+
+**Lo que decidimos.**
+1. **Con la despensa llena no se vuelve a sembrar** (`DESPENSA_LLENA_DIAS` = 30 días por cabeza, `huertos.ts`): lo que ya crece sigue y se cosecha, la semilla queda guardada y el bancal cosechado espera vacío hasta que la comida baje. Es el "hacer hasta tener X" de RimWorld hecho por la colonia, con la cifra a la vista: la tarjeta del bancal dice "Espera: la despensa pasa de 30 días por cabeza". El bancal que espera sigue contando en lo que se espera de los huertos (no es un bancal "sin manos"), así que nadie pide más huerto por eso. No se corta el ciclo de las pestes (no es el descanso del jugador). Probé 40: la semilla 2 seguía en 58,3 (lo que ya crece y la cocina empujan unos 15 a 20 días más); con 30 la banda queda entre 13,4 y 48,2.
+2. **Donde el invierno no hiela y la ladera da, se acopia como en otoño** (`forageTargetDays` con el clima, `forage.ts`): la meta de la recolección en invierno era 1,5 días porque en el invierno de siempre los hongos se hielan; en la selva y el invierno suave la ladera sigue dando y lo guardado se sigue pudriendo (3,5 % por día en la selva), así que la colonia sigue juntando hasta la meta del otoño (8 días). La selva simple, semilla 5, pasa su primer invierno con 108 (16 vivos) en vez de 62.
+3. Lo que no hicimos: subir la cocina (sube toda la comida, al revés de ECON-01), ni pedir que los que llegan cuenten en la cuenta del invierno (lo probé: la cuenta ya incluye lo que la recolección juntaría y no frenó a nadie; la mínima pasó de 62 a 75), ni tocar las pruebas.
+
+**Medido** (sobre main 536755f, `LENTO=1`, de a una parte):
+
+| Prueba | Antes (1eea107) | Con la despensa llena y el invierno que no hiela |
+|---|---|---|
+| ECON-01, 20 semillas, normal: días por cabeza al final del otoño | 13,4 a 59,6 (semilla 2, año 4: 59,6) | 13,4 a 47,3 (semilla 2: 38,5 · 20,8 · 37,8 · 46,1 · 20,9) |
+| ECON-01, descuidada: semillas con peste | 20 de 20 | 20 de 20, ninguna muere |
+| `mapa-local` mundo: selva, simple, mínima de invierno (semillas 5 y 2026) | 62 y 118 (falla: 62 < 5 × 19) | 108 y 118 (pasa) |
+| `mapa-local` mundo: tundra; a mano: desierto y selva; real: tundra, selva y bosque | pasan | pasan (real selva simple 115, adaptada 130) |
+| Fidelidad de la ciudad dormida (6 partes) | 2 fallan | pasan; panel comida 3,9 %, gente 5,5 % |
+
+Las pruebas de `huertos.test.ts` que medían el huerto "con comida de sobra" (2 000 para 1 a 4 enanos) ahora mantienen la despensa en 25 días por cabeza (un sistema de la prueba), y la de `systems.test.ts` siembra con 60 para 3: la despensa llena les paraba la siembra, que es justo lo nuevo. En `npm test` solo fallaron dos pruebas de tiempo con la máquina a carga 8 (`mapa-grande`, `eventos: rendimiento`); solas pasan.
+
 ## 2026-12-19 · El bundle de la pantalla: lo que no se ve al arrancar se carga con import()
 
 - **Duda:** `main-*.js` estaba en 299,5 KB con tope de 300 KB (`scripts/revisar-bundle.mjs`) y cada tarea nueva chocaba con él. ¿Subir el tope o partir la pantalla?

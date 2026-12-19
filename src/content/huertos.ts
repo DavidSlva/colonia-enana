@@ -141,6 +141,7 @@ export const TEXTOS = {
   /** El trabajo del bancal espera hace días: nadie libre o el camino cortado (agua, derrumbe). */
   nadieLlega: (dias: number) => `Hace ${dias} días que nadie llega: ¿manos o camino?`,
   sinSemilla: (c: string) => `Sin semilla de ${c}: sale con la recolección`,
+  despensaLlena: (dias: number) => `Espera: la despensa pasa de ${dias} días por cabeza`,
   mohoSenal: (d: number) => `Moho en señal: rehacer la cama antes de ${dias(d)}`,
   mosqSenal: (d: number) => `Mosquilla en señal: cosechar antes de ${dias(d)}`,
   mohoBrote: "Moho: el bancal no da. Hay que tirar la cama",

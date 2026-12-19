@@ -14,7 +14,7 @@ import { TICKS_PER_DAY } from "../calendar";
 import { HechoTipo } from "../cronica/api";
 import { perfLimit } from "../testing/perf";
 import { ciudadesOf, irA, alAlba, puedeIr, aprender, nuevoResumen, pasoDormido, ensayoSueno, EXP_ADULTOS, type Muestra } from ".";
-import { fidelidad, darMarchaLarga, principalLista, fundarAldea } from "./testkit";
+import { fidelidad, fallaFidelidad, darMarchaLarga, principalLista, fundarAldea } from "./testkit";
 import { diffParts } from "../testing/guardado";
 
 describe("ciudad dormida: tasas y paso diario", () => {
@@ -40,10 +40,9 @@ describe("ciudad dormida: tasas y paso diario", () => {
     expect(a.foodM / 1000 / a.pop).toBeGreaterThan(t.perfil[0] / 1000 / 2);
   });
 
-  it("fidelidad (semilla 1): un año dormida y uno despierta quedan a menos de 15 % en gente y comida", () => {
-    const f = fidelidad(1);
-    expect(f.difPop).toBeLessThan(0.15);
-    expect(f.difComida).toBeLessThan(0.15);
+  it("fidelidad (semilla 1): un año dormida se parece a jugarlo (un futuro despierto; la regla de REV7B-01)", () => {
+    const f = fidelidad(1, 2, 1);
+    expect(fallaFidelidad(f)).toBeNull();
   }, 120_000);
 
   it("despertar es barato en el mapa del juego (128 × 128 × 10)", () => {
