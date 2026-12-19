@@ -965,3 +965,5 @@ details.pieza summary { color: #f4ecd8; }
 /* Fase 7c, tramo 1: la marca de calidad de una pieza en la carta de trato y lo que la voz notó de sus tabúes. */
 .tr-m { opacity: .8; letter-spacing: 1px; }
 .tr-aviso { font-size: 12px; margin: 0 0 4px; line-height: 1.3; color: #f0c27a; }
+/* Fase 6b-3: el viento del lugar en la tarjeta de elegir lugar. */
+.site-wind { font-size: 13px; color: #b8c8d4; margin: 4px 0 2px; }

@@ -53,6 +53,7 @@ import { installVista, parseVistaBlob, VISTA_BLOB } from "./vista";
 import { installHuertos, parseHuertosBlob, HUERTOS_BLOB } from "./huertos";
 import { installElaboracion, parseElabBlob, ELAB_BLOB, elaboracionOf } from "../elaboracion";
 import { installConstruir, parseConstruirBlob, CONSTRUIR_BLOB } from "./construir";
+import { installAire, parseAireBlob, AIRE_BLOB } from "./aire";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
 import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
@@ -196,6 +197,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[HUERTOS_BLOB]) parseHuertosBlob(blobs[HUERTOS_BLOB]);
     if (blobs?.[ELAB_BLOB]) parseElabBlob(blobs[ELAB_BLOB]);
     if (blobs?.[CONSTRUIR_BLOB]) parseConstruirBlob(blobs[CONSTRUIR_BLOB]);
+    if (blobs?.[AIRE_BLOB]) parseAireBlob(blobs[AIRE_BLOB]);
     if (blobs?.[CIUDADES_BLOB]) parseCiudadesBlob(blobs[CIUDADES_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
@@ -278,6 +280,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   installElaboracion(sim, st);
   // Menú 🔨 (construir.ts): Demoler, Pulir y Muro con material; la reserva de piedra por material (bloque "construir").
   installConstruir(sim, st);
+  // Fase 6b-3 (aire.ts): humo por cuarto, chimeneas y el viento del día (bloque "aire").
+  installAire(sim, st);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];

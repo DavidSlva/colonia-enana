@@ -83,5 +83,19 @@ export function waterLevel(site: SiteParams): number {
   return 0;
 }
 
+/**
+ * Fase 6b-3 (regla 9 de "Agua, viento y energía"): viento del lugar, 0..3 (calma, brisa, ventoso, vendaval). Sube
+ * con la altura y en las tierras abiertas (pradera, desierto, tundra, montaña); baja bajo el árbol (bosque, selva,
+ * pantano). Es el mismo número que muestra la tarjeta de elegir lugar (🌬) y el que usa el tiro de las chimeneas
+ * (`systems/aire.ts`), que lo mueve uno arriba o abajo cada día.
+ */
+export function windLevel(site: SiteParams): number {
+  let w = site.elevation >= 70 ? 2 : site.elevation >= 35 ? 1 : 0;
+  const b = site.biome;
+  if (b === Biome.Pradera || b === Biome.Desierto || b === Biome.Tundra || b === Biome.Montaña) w++;
+  else if (b === Biome.Selva || b === Biome.Pantano || b === Biome.Bosque) w--;
+  return Math.max(0, Math.min(3, w));
+}
+
 /** % que rinde un huerto bajo tierra SIN agua a FARM_WATER_RADIUS casillas, según `waterLevel` (0..3). */
 export const DRY_FARM_PCT: readonly number[] = [25, 50, 100, 100];

@@ -85,6 +85,7 @@ import {
 import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
 import { vistaOf, OBJ_ESTANTES, OBJ_VASIJAS, OBJ_HORNO, OBJ_PIEDRA, OBJ_TABLA } from "./vista";
 import { HechoTipo } from "../cronica/api";
+import { AIRE_CALIDAD } from "../../content/aire";
 import {
   OBRAS,
   ObraTipo,
@@ -1202,6 +1203,9 @@ export class Obras {
     }
     if (agua) pts += sig(-2, CALIDAD.agua);
     else if (tierra * 2 > tierra + roca) pts += sig(-1, CALIDAD.tierra);
+    // Fase 6b-3: el humo de un cuarto sin tiro resta (1 con humo, 2 cargado).
+    const humo = n > 0 && this.humoHook ? this.humoHook(t[0]) : 0;
+    if (humo > 0) pts += sig(-humo, humo >= 2 ? AIRE_CALIDAD.cargado : AIRE_CALIDAD.humo);
     // Menú 🔨 (construir.ts): paredes y suelo pulidos (la mitad o más de cada uno) suman uno cada uno. Tramo 2: un
     // suelo de losas cuenta como pulido (un punto, no dos), y cada grabado suma uno (hasta GRABADOS_TOPE) con su
     // tema. Se graba solo sobre lo pulido: el grabado se busca solo en las casillas pulidas (casi nunca hay).
@@ -1279,6 +1283,7 @@ export class Obras {
       const puedePulir = !!pul && (!sim.saber || sim.saber.has("piedra_pulida"));
       const que =
         agua ? CALIDAD.subeSeco
+        : humo > 0 ? AIRE_CALIDAD.sube
         : luz === 0 ? CALIDAD.subeLuz
         : camas > 0 && per < 8 ? CALIDAD.subeEspacio
         : nt < 2 ? CALIDAD.subeObjetos
@@ -1300,6 +1305,8 @@ export class Obras {
   losaHook: ((i: number) => boolean) | null = null;
   /** Menú 🔨, tramo 2: el tema del grabado de la casilla (corto), o null si no tiene. */
   grabadoHook: ((i: number) => string | null) | null = null;
+  /** Fase 6b-3 (aire.ts): cuánto resta el humo del cuarto de la casilla (0, 1 o 2). Sin él, no hay humo. */
+  humoHook: ((i: number) => number) | null = null;
   /**
    * Fase 7, tramo 2 (src/core/sociedad): rango de una persona en el reparto del alba (mayor, antes). Sin gancho, todos 0.
    * Y deseos de otros módulos para Pendientes (el lugar del rito que piden los creyentes).

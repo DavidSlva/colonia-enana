@@ -38,6 +38,7 @@ import { vistaOf } from "./vista";
 import { huertosOf } from "./huertos";
 import { stoneAgeOf } from "./stoneage";
 import { aguaOf } from "./agua";
+import { aireOf } from "./aire";
 import { cancelJob } from "./jobs";
 import { isFarmJob, JOB_FUEL } from "./worktypes";
 import { FARM_COST, HEARTH_COST, MURO_COST, MURO_TICKS, PULIR_TICKS, DEMOLER_TICKS, SUELO_COST, SUELO_TICKS, GRABAR_TICKS, FUEL_TICKS } from "./tuning";
@@ -72,7 +73,7 @@ export interface Grabado {
 
 /** Lo que hay para demoler en una casilla. */
 export interface Demolible {
-  tipo: "huerto" | "hoguera" | "escalera" | "acequia" | "obra" | "objeto" | "muro" | "losa";
+  tipo: "huerto" | "hoguera" | "escalera" | "acequia" | "obra" | "objeto" | "muro" | "losa" | "chimenea" | "cisterna";
   /** Cómo se nombra ("el huerto", "🏺 Vasijas"). */
   cosa: string;
   /** Piedra que vuelve. */
@@ -276,6 +277,11 @@ export class Construir {
       else if (aq.casillas > 1) r.aviso = T.aviso.acequia(aq.casillas);
       return r;
     }
+    // Fase 6b-3 (aire.ts, agua-obras.ts): la chimenea y la cisterna (sin empezar, se quitan al instante).
+    const ch = aireOf(sim)?.chimeneaEn(i);
+    if (ch) return { tipo: "chimenea", cosa: "la chimenea", piedra: 0, clave: i, ...(ch.hecha === 0 ? { inmediato: true } : {}) };
+    const ci = aguaOf(sim)?.obras.cisternaEn(i);
+    if (ci) return { tipo: "cisterna", cosa: "la cisterna", piedra: 0, clave: i, ...(ci.hecha ? {} : { inmediato: true }) };
     if (t === Tile.Hearth) {
       const sa = stoneAgeOf(sim);
       const r: Demolible = { tipo: "hoguera", cosa: COSA.hoguera, piedra: half(HEARTH_COST), clave: i };
@@ -382,7 +388,7 @@ export class Construir {
       if (obrasOf(sim)?.obraAt(i)) return true;
       const vi = vistaOf(sim);
       if (vi && (vi.tabla === i || vi.objetoEn(i))) return true;
-      return this.losa(i) || !!aguaOf(sim)?.obras.acequiaEn(i);
+      return this.losa(i) || !!aguaOf(sim)?.obras.acequiaEn(i) || !!aireOf(sim)?.chimeneaEn(i) || !!aguaOf(sim)?.obras.cisternaEn(i);
     }
     if (mark === Mark.Pulir) return !this.pulida(i) && (t === Tile.Rock || t === Tile.Ore || t === Tile.Open);
     if (mark === Mark.Muro) return t === Tile.Open && this.muroMat.has(i);
@@ -471,6 +477,8 @@ export class Construir {
           else if (r.inmediato) {
             if (r.tipo === "obra") obrasOf(sim)?.quitar(i);
             else if (r.tipo === "acequia") aguaOf(sim)?.obras.quitarAcequia(i);
+            else if (r.tipo === "chimenea") aireOf(sim)?.quitar(i);
+            else if (r.tipo === "cisterna") aguaOf(sim)?.obras.quitarCisterna(i);
           } else {
             m.setMark(i, Mark.Quitar);
             // Lo que se hacía encima (sembrar, juntar tallos) se suelta: la casilla se va.
@@ -558,6 +566,12 @@ export class Construir {
         break;
       case "acequia":
         aguaOf(sim)?.obras.quitarAcequia(i);
+        break;
+      case "chimenea":
+        aireOf(sim)?.quitar(i);
+        break;
+      case "cisterna":
+        aguaOf(sim)?.obras.quitarCisterna(i);
         break;
       case "hoguera": {
         const sa = stoneAgeOf(sim);

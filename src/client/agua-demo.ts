@@ -8,7 +8,9 @@ import { Tile, Mark } from "../core/map";
 import { aguaOf } from "../core/systems/agua";
 import { saberOf } from "../core/saber";
 import { TICKS_PER_DAY, DAYS_PER_SEASON } from "../core/calendar";
-import { CRECIDA_AVISO } from "../core/systems/agua-obras";
+import { CRECIDA_AVISO, CISTERNA_CAP } from "../core/systems/agua-obras";
+import { aireOf } from "../core/systems/aire";
+import { stoneAgeOf } from "../core/systems/stoneage";
 
 /** Devuelve [x, y, z] donde mirar (o null). */
 export function demoAgua(sim: Sim, caso: string): [number, number, number] | null {
@@ -85,5 +87,71 @@ export function demoAgua(sim: Sim, caso: string): [number, number, number] | nul
     return v === undefined ? null : [m.xOf(v), m.yOf(v), 0];
   }
   if (caso === "dia") for (let n = 0; n < TICKS_PER_DAY; n++) sim.step();
+  // Fase 6b-3: "aire" (cuarto con humo, chimenea en obra y otra tirando), "cisterna" (llena, a medias y vacía), "baja"
+  // (acequia que baja de nivel por una grieta).
+  if (caso === "aire" || caso === "cisterna" || caso === "baja") return demoAire(sim, caso, x0, y0);
   return null;
+}
+
+function demoAire(sim: Sim, caso: string, x0: number, y0: number): [number, number, number] | null {
+  const m = sim.map;
+  const ob = aguaOf(sim)!.obras;
+  const sab = saberOf(sim);
+  if (sab) {
+    const has = sab.has.bind(sab);
+    sab.has = (id: string) => id === "barro" || id === "acequia" || has(id);
+  }
+  const cava = (xa: number, ya: number, xb: number, yb: number, z: number) => {
+    for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) if (m.inBounds(x, y, z)) m.setTile(m.idx(x, y, z), Tile.Open);
+  };
+  if (caso === "aire") {
+    const ai = aireOf(sim);
+    const sa = stoneAgeOf(sim);
+    if (!ai || !sa) return null;
+    cava(x0 - 6, y0 + 2, x0 - 1, y0 + 6, 1);
+    cava(x0 + 2, y0 + 2, x0 + 6, y0 + 6, 1);
+    for (const [x, y] of [[x0 - 4, y0 + 4], [x0 + 4, y0 + 4]]) {
+      const i = m.idx(x, y, 1);
+      m.setTile(i, Tile.Hearth);
+      sa.hearthPos.push(i);
+      sa.hearthFuel.push(TICKS_PER_DAY * 20);
+    }
+    const a = ai.bolsaDe(m.idx(x0 - 3, y0 + 3, 1));
+    const b = ai.bolsaDe(m.idx(x0 + 3, y0 + 3, 1));
+    if (a) ai.humo.set(a.key, 80);
+    if (b) ai.humo.set(b.key, 25);
+    ai.pedir(m.idx(x0 - 5, y0 + 3, 1));
+    const c2 = m.idx(x0 + 5, y0 + 3, 1);
+    ai.pedir(c2);
+    const ch = ai.chim.find((c) => c.pos === c2);
+    if (ch) ch.done = ch.depth;
+    ai.version++;
+    return [x0, y0 + 4, 1];
+  }
+  if (caso === "cisterna") {
+    const agua = [CISTERNA_CAP, CISTERNA_CAP >> 1, 0];
+    for (let k = 0; k < 3; k++) {
+      const p = m.idx(x0 + 2 + 2 * k, y0 + 2, 0);
+      if (m.tiles[p] !== Tile.Open) m.setTile(p, Tile.Open);
+      m.marks[p] = Mark.None;
+      ob.setCisterna(p, true);
+      const c = ob.cisternas.find((q) => q.pos === p);
+      if (c) {
+        c.built = 1;
+        c.agua = agua[k];
+      }
+    }
+    ob.version++;
+    return [x0 + 4, y0 + 2, 0];
+  }
+  // "baja": una acequia de la superficie cuyo final cae por una grieta a otra del nivel −1.
+  const x = x0 + 3, y = y0 - 3;
+  cava(x - 1, y - 1, x + 7, y + 1, 0);
+  m.setTile(m.idx(x - 1, y, 0), Tile.Water);
+  sim.apply({ type: "canal", x0: x, y0: y, x1: x + 5, y1: y, z: 0 });
+  cava(x + 5, y, x + 10, y, 1);
+  sim.apply({ type: "canal", x0: x + 5, y0: y, x1: x + 10, y1: y, z: 1 });
+  for (const c of ob.acequias) c.built = c.built.map(() => 1);
+  ob.version++;
+  return [x + 7, y, 1];
 }
