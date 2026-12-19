@@ -14,6 +14,8 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-19 11:59](corridas/2026-12-19_115931_lentas-parcial.md) | 🐢 lentas (parcial) | cc1a230 | 2 / 0 | 31.0 s | — |
+| [12-19 11:58](corridas/2026-12-19_115857_lentas-parcial.md) | 🐢 lentas (parcial) | cc1a230 | 2 / 0 | 17.0 s | — |
 | [12-19 11:58](corridas/2026-12-19_115835_rapidas-parcial.md) | ⚡ rápidas (parcial) | 54ad3bc* | 39 / 0 | 21.9 s | — |
 | [12-19 11:57](corridas/2026-12-19_115741_rapidas-parcial.md) | ⚡ rápidas (parcial) | 54ad3bc* | 7 / **1** | 6.6 s | 1 fallas nuevas |
 | [12-19 11:56](corridas/2026-12-19_115641_rapidas-parcial.md) | ⚡ rápidas (parcial) | 54ad3bc* | 28 / 0 | 15.3 s | — |
@@ -29,9 +31,7 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-19 10:45](corridas/2026-12-19_104521_rapidas-parcial.md) | ⚡ rápidas (parcial) | 32e478a | 34 / 0 | 35.7 s | 3 arregladas |
 | [12-19 10:44](corridas/2026-12-19_104442_rapidas.md) | ⚡ rápidas | 32e478a | 874 / **3** | 8 min 24 s | 3 fallas nuevas, +185 % |
 | [12-19 05:07](corridas/2026-12-19_050729_rapidas.md) | ⚡ rápidas | 088bd3c* | 862 / 0 | 2 min 57 s | +3 % |
-| [12-19 04:55](corridas/2026-12-19_045504_lentas-parcial.md) | 🐢 lentas (parcial) | a5b9e63 | 1 / 0 | 3.7 s | — |
 | [12-19 04:53](corridas/2026-12-19_045325_rapidas.md) | ⚡ rápidas | a5b9e63 | 851 / 0 | 2 min 52 s | 1 arregladas, +11 % |
-| [12-19 04:41](corridas/2026-12-19_044116_rapidas-parcial.md) | ⚡ rápidas (parcial) | 4727f1b | 10 / 0 | 9.3 s | 1 arregladas |
 | [12-19 04:41](corridas/2026-12-19_044102_rapidas.md) | ⚡ rápidas | 4727f1b | 844 / **1** | 2 min 35 s | 1 fallas nuevas, 1 arregladas, −53 % |
 | [12-19 04:33](corridas/2026-12-19_043344_rapidas.md) | ⚡ rápidas | d42a943 | 806 / **1** | 4 min 33 s | 2 arregladas, −44 % |
 | [12-19 04:30](corridas/2026-12-19_043057_rapidas.md) | ⚡ rápidas | d4cca5c | 804 / **2** | 5 min 28 s | 2 arregladas, −40 % |

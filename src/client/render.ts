@@ -17,7 +17,7 @@ import { dateOf } from "../core/calendar";
 import { TICKS_PER_DAY } from "../core/calendar";
 import {
   type Snapshot, AGENT_STRIDE, A_X, A_Y, A_ACT, A_HUNGER, A_ID, A_PERSON, A_MOOD, A_FLAGS, A_GEAR, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER,
-  FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_R_SHIFT,
+  FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, FLAG_APRENDIZ, FLAG_JUGUETE, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_R_SHIFT,
   FAUNA_STRIDE, F_ID, F_SPECIES, F_X, F_Y, F_FLAGS, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK,
 } from "../core/protocol";
 import { type Camera } from "./camera";
@@ -141,7 +141,12 @@ const GLOW_STOPS: [number, string][] = [[0, "rgba(255,170,70,1)"], [0.45, "rgba(
 const EMBER_STOPS: [number, string][] = [[0, "rgba(230,60,30,1)"], [0.5, "rgba(190,40,20,.5)"], [1, "rgba(150,30,20,0)"]];
 
 /** Fase 6g, tramo 3: lo que se dibuja encima de un enano (odre, chispa); lo pone client/hecho-aparte.ts al cargar. */
-export const ENCIMA: { f?: (ctx: CanvasRenderingContext2D, px: number, py: number, ts: number, odre: number, chispa: number, time: number, child: boolean) => void } = {};
+export const ENCIMA: { f?: (ctx: CanvasRenderingContext2D, px: number, py: number, ts: number, flags: number, chispa: number, time: number, child: boolean, estilo: number) => void } = {};
+/**
+ * Fase 6g, tramo 3: los objetos de la elaboración que se dibujan en el módulo aparte (tina, telar, muebles, nicho: tipos
+ * 13 a 16) y el motivo de la cultura sobre las vasijas (3) y el banco (11). Hasta que llega, esos no se dibujan.
+ */
+export const OBJETO: { f?: (ctx: CanvasRenderingContext2D, tipo: number, px: number, py: number, ts: number, n: number, time: number, estilo: number) => void } = {};
 
 export class Renderer {
   readonly ctx: CanvasRenderingContext2D;
@@ -627,6 +632,18 @@ export class Renderer {
    */
   private drawObjeto(tipo: number, px: number, py: number, n: number, time: number): void {
     const ctx = this.ctx, ts = this.ts;
+    if (tipo >= 13 && tipo < 100) {
+      OBJETO.f?.(this.ctx, tipo, px, py, ts, n, time, this.snap?.estilo ?? -1);
+      return;
+    }
+    const base = tipo >= 100;
+    if (base) tipo -= 100;
+    else if ((tipo === 3 || tipo === 11) && OBJETO.f) {
+      // Primero el objeto de siempre; encima, el motivo de la cultura.
+      this.drawObjeto(tipo + 100, px, py, n, time);
+      OBJETO.f(this.ctx, tipo, px, py, ts, n, time, this.snap?.estilo ?? -1);
+      return;
+    }
     const u = ts / 12;
     const lw = Math.max(1, ts / 16);
     ctx.save();
@@ -1693,7 +1710,8 @@ export class Renderer {
         ctx.fillRect(px + 3 * u, py + (child ? 7 : 5) * u, 6 * u, Math.max(1, u * 0.5));
       }
       // Fase 6g, tramo 3: el odre al cinto y la chispa de la mano encendida (client/hecho-aparte.ts, cargado aparte).
-      if (ENCIMA.f && (flags & FLAG_ODRE || hand & 0x8000) && act !== Activity.Sleeping) ENCIMA.f(ctx, px, py, ts, flags & FLAG_ODRE ? 1 : 0, hand & 0x8000 ? 1 : 0, ov.time, child);
+      if (ENCIMA.f && (flags & (FLAG_ODRE | FLAG_ABRIGO | FLAG_APRENDIZ | FLAG_JUGUETE) || hand & 0x8000) && act !== Activity.Sleeping)
+        ENCIMA.f(ctx, px, py, ts, flags, hand & 0x8000 ? 1 : 0, ov.time, child, s.estilo ?? -1);
       // Un solo ícono, por prioridad: crisis > reclutado > hambre > ánimo bajo > durmiendo.
       const mood = ag[k + A_MOOD];
       let icon: IconName | null = null;

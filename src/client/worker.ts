@@ -20,7 +20,7 @@ import {
   stoneAgeOf, stoneAgeSystemOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf, vistaOf,
 } from "../core/systems";
 import {
-  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
+  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, FLAG_APRENDIZ, FLAG_JUGUETE, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
   FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
   type UICard, type GrowthInfo, type WorldMsg, type ClanMembers,
@@ -233,6 +233,8 @@ function snapshot(): void {
       | (vendado(person) ? FLAG_VENDA : 0)
       | (st !== 0 && elab && i < elab.ropa.length && elab.ropa[i] >= 0 ? FLAG_ABRIGO : 0)
       | (st !== 0 && elab && i < elab.cinto.length && elab.cinto[i] >= 0 ? FLAG_ODRE : 0)
+      | (elab && elab.maestroDe.size && elab.maestroDe.has(person) ? FLAG_APRENDIZ : 0)
+      | (st === 0 && elab && elab.juegaA(person) >= 0 ? FLAG_JUGUETE : 0)
       | (a.activity[i] === Activity.Sleeping && beds && beds.camaDe(i) === p ? FLAG_BED : 0);
     // Fase 6g: la mano completa (pieza con tinte, brillo y mella) en A_GEAR.
     ag[k++] = st === 0 ? 0 : gearOf(sim, i);
@@ -283,6 +285,8 @@ function snapshot(): void {
   const vi = vistaOf(sim);
   if (vi) {
     snap.vista = vi.nivel(z);
+    const el6 = elaboracionOf(sim);
+    if (el6) snap.estilo = el6.estiloIdx();
     if (vi.seq !== momentoSeq) {
       momentoSeq = vi.seq;
       const mv = vi.momentoView();
@@ -1211,6 +1215,7 @@ function slowInfo(): SlowInfo {
     danger: dangerInfo(),
     visitors: visitorCamps(),
     trato: comercioOf(sim!)?.slow() ?? null,
+    hecho: elaboracionOf(s)?.hechoVista() ?? null,
     thirst: aguaOf(s)?.thirstView() ?? null,
     obras: obrasSlow(),
     piedras: construirOf(s)?.piedrasView() ?? [],
@@ -1405,6 +1410,11 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   // Fase 6a, tramo 2: el taller deducido (el puesto o el cuarto que lo tiene).
   const tl = ob?.tallerDe(i);
   if (tl) out.taller = tl;
+  // Fase 6g, tramo 3: la tarjeta del taller de tallado (qué se hace, la reserva y el Encargar), en su puesto.
+  if (tl && tl.tipo === 0 && tl.pos === i && !out.elab) {
+    const te = elaboracionOf(s)?.tarjetaTaller(i);
+    if (te) out.elab = te;
+  }
   const co = construirOf(s);
   if (co) out.construir = co.tile(i);
   const sot = sociedadOf(s)?.tile(i); // fase 7, tramo 2

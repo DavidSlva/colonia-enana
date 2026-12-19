@@ -14,6 +14,7 @@ import type { WinterOutlook } from "./systems/seasons";
 import type { BancalView } from "./systems/huertos";
 import type { WorldView, SiteEval, SiteSuggestion } from "./world";
 import type { TratoView, TratoSlow } from "./comercio";
+import type { HechoVista } from "./elaboracion";
 import type { PuebloView } from "./ciudades";
 import type { SaberView, LineaView, EraView, SaberCommand } from "./saber/api";
 import type { BiografiaView, CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./cronica/api";
@@ -257,6 +258,8 @@ export interface SlowInfo {
   saberVe?: { cuenta: boolean; brasa: boolean; lunas: boolean; pulir?: boolean };
   /** Fase 7c: la piedra del trato, las reservas, lo apartado para tratar y la lista Nunca (null sin comercio). */
   trato?: TratoSlow | null;
+  /** Fase 6g, tramo 3: la pestaña "Hecho a mano" del almacén (null sin elaboración). */
+  hecho?: HechoVista | null;
 }
 
 /** REV4-11: campamento de una visita en el mapa local: la tienda y una casilla por figura (pares x, y). */
@@ -514,6 +517,8 @@ export const FLAG_ABRIGO = 0x4000;
 export const FLAG_ODRE = 0x8000;
 /** Fase 6g, tramo 3: bit de A_GEAR (fuera de `gearKey`, que usa 15) con la mano encendida: chispa dorada en la mano. */
 export const GEAR_CHISPA = 0x8000;
+/** Fase 6g, tramo 3: aprendiz formal (pose de alcanzar: un brazo estirado) y niño que juega a hacer (juguete en la mano). */
+export const FLAG_APRENDIZ = 0x200, FLAG_JUGUETE = 0x400;
 export const handFlags = (h: number): number => ((h & FLAG_HAND_MASK) << FLAG_HAND_SHIFT) | (h & 16 ? FLAG_HAND_HI : 0);
 export const handOfFlags = (f: number): number => ((f >> FLAG_HAND_SHIFT) & FLAG_HAND_MASK) | (f & FLAG_HAND_HI ? 16 : 0);
 /** Bits del tercer valor de `Snapshot.hearths` (fase 6e): encendida, dormida ahora (brasa) y con luz toda la noche. */
@@ -615,6 +620,8 @@ export interface Snapshot {
    * 4 horno (n = 1 con fuego), 5 estantes de la despensa, 6 círculo de los mayores, 7 piedra de rito (n = oficio).
    */
   vista?: Int16Array;
+  /** Fase 6g, tramo 3: el motivo de la cultura de la colonia (índice de MOTIVOS), para dibujar su estilo. */
+  estilo?: number;
   /**
    * Fase 6d (sucesos raros, src/core/events/rarezas): señales en curso del nivel visible, de a tres: x, y, marca
    * (MarcaRara de src/content/rarezas.ts: 1 gas, 2 alguien perdido, 3 grietas, 4 moho, 5 carne). Viajan en cada foto.

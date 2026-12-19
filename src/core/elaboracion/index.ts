@@ -215,6 +215,22 @@ export interface ElabTarjeta {
   encargar?: EncargarVista;
 }
 
+/** Una familia de la pestaña "Hecho a mano" (tramo 3). */
+export interface HechoFamilia {
+  fam: number;
+  n: number;
+  /** Cuántas de cada tramo de calidad: tosco, común, bueno, fino, de maestro (con las obras). */
+  grados: number[];
+  reserva?: { hay: number; pide: number; nivel: number };
+  formas: { nombre: string; n: number }[];
+  nombres: { w: string; g: string; pieza: string; de: string }[];
+}
+export interface HechoVista {
+  familias: HechoFamilia[];
+  oficios: string[];
+  estilo: string;
+}
+
 /** Lo que muestra el "Encargar" de la repisa (S5): formas (ocho como mucho), materiales (cuatro) y para quién. */
 export interface EncargarVista {
   formas: { f: number; nombre: string; falta: number }[];
@@ -2332,6 +2348,66 @@ export class Elaboracion {
     return this.tarjetaOficio(o);
   }
 
+  /** El motivo de la colonia como índice de MOTIVOS (para dibujarlo: el estilo de la cultura en los sprites). */
+  estiloIdx(): number {
+    if (this.estiloCache < 0) {
+      const L = lenguaOf(this.sim);
+      this.estiloCache = (L ? hashString(L.describe(0).name) : 0) % MOTIVOS.length;
+    }
+    return this.estiloCache;
+  }
+  private estiloCache = -1;
+
+  /**
+   * La pestaña "Hecho a mano" del almacén (ficha §"Ver lo que hay"): por familia, cuántas, las calidades (cinco tramos:
+   * tosco, común, bueno, fino, de maestro u obra), la reserva con su nivel (herramientas y recipientes), las formas
+   * con su cuenta y las piezas con nombre; abajo, lo de los oficios (cuero, hilo, tela, mantas). Puro.
+   */
+  hechoVista(): HechoVista {
+    const sim = this.sim;
+    const fams: HechoFamilia[] = [];
+    for (let fam = 0; fam < NUM_FAM; fam++) fams.push({ fam, n: 0, grados: [0, 0, 0, 0, 0], formas: [], nombres: [] });
+    const porForma = new Int32Array(NUM_FORMAS);
+    for (let k = 0; k < this.n; k++) {
+      if (this.flags[k] & FL_LIBRE) continue;
+      const f = this.forma[k];
+      const fd = FORMAS[f];
+      if (!fd) continue;
+      const fa = fams[fd.fam];
+      fa.n++;
+      fa.grados[Math.min(4, this.grado[k])]++;
+      porForma[f]++;
+      const nm = this.nid[k] ? this.nombres.get(this.nid[k]) : undefined;
+      if (nm && fa.nombres.length < 6) {
+        const d = this.holder[k] >= 0 && this.holder[k] < sim.agents.count ? sim.agents.nameId[this.holder[k]] : this.autor[k];
+        fa.nombres.push({ w: nm.w, g: nm.g, pieza: nombrePieza(f, this.mat[k], (this.flags[k] & FL_PULIDA) !== 0), de: d >= 0 ? firstName(sim, d) : "" });
+      }
+    }
+    // Las vasijas van en pilas (no son piezas): cuentan en recipientes.
+    for (let g = 0; g < this.vasijas.length; g++) {
+      fams[1].n += this.vasijas[g];
+      fams[1].grados[Math.min(4, g)] += this.vasijas[g];
+    }
+    porForma[Forma.Vasija] += this.vasijasTotal();
+    for (let f = 0; f < NUM_FORMAS; f++) if (porForma[f] > 0) fams[FORMAS[f].fam].formas.push({ nombre: porForma[f] === 1 ? FORMAS[f].nombre : FORMAS[f].plural, n: porForma[f] });
+    const r = this.reserva(new Int32Array(NUM_FORMAS));
+    const c = this.cuenta(new Int32Array(NUM_FORMAS));
+    let pide = 0, hay = 0;
+    for (let f = 0; f < Forma.Vasija; f++) {
+      pide += r[f];
+      hay += Math.min(c[f], r[f]);
+    }
+    fams[0].reserva = { hay, pide, nivel: this.nivel[FAM_HERR] };
+    fams[1].reserva = { hay: this.vasijasTotal(), pide: this.vasijasPide(), nivel: this.nivel[FAM_VASIJAS] };
+    const of = this.of;
+    const oficios: string[] = [];
+    if (of.cuero || of.tinaN) oficios.push(OFICIOS.cueroHay(of.cuero));
+    if (of.hilo) oficios.push(OFICIOS.hiloHay(of.hilo));
+    if (of.tela) oficios.push(OFICIOS.telaHay(of.tela));
+    if (of.mantas) oficios.push(OFICIOS.mantas(of.mantas, obrasOf(sim)?.lugaresDormir() ?? 0));
+    return { familias: fams, oficios, estilo: ELAB.estilo(this.motivo()) };
+  }
+
   /** Tramo 3: las tarjetas de la tina, el telar, un mueble y el nicho de la pieza de prueba. */
   private tarjetaOficio(o: Objeto): ElabTarjeta | null {
     const sim = this.sim;
@@ -2434,6 +2510,39 @@ export class Elaboracion {
       mejor: pv ? `${pv.l1}. ${pv.porque}` : undefined,
       reserva: { fam: FAM_HERR, nivel: this.nivel[FAM_HERR], porque: ELAB.reservaPorque[this.nivel[FAM_HERR]] },
       encargos,
+      encargar: sabe ? this.encargarVista() : undefined,
+    };
+  }
+
+  /**
+   * La tarjeta del taller de tallado (ficha §4, tramo 3): qué se hace ahora y quién, la reserva que alimenta y el
+   * Encargar. Lo que le falta para hacer mejor lo dice el taller deducido (obras.ts, `faltaTxt`) debajo. Puro.
+   */
+  tarjetaTaller(pos: number): ElabTarjeta | null {
+    const sim = this.sim;
+    const ag = sim.agents;
+    let who = -1;
+    for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] === Activity.Working && ag.pos[a] === pos) who = a;
+    const lineas: string[] = [];
+    if (who >= 0) {
+      const f = this.encargos.length ? this.encargos[0].f : this.aHacer();
+      const que = f >= 0 ? `${FORMAS[f].art === "la" ? "una" : "un"} ${FORMAS[f].nombre}` : "lo que pide la repisa";
+      lineas.push(OFICIOS.tallerAhora(firstName(sim, ag.nameId[who]), que));
+    } else lineas.push(OFICIOS.tallerQuieto);
+    const r = this.reserva(new Int32Array(NUM_FORMAS));
+    const c = this.cuenta(new Int32Array(NUM_FORMAS));
+    let pide = 0, hay = 0;
+    for (let f = 0; f < Forma.Vasija; f++) {
+      pide += r[f];
+      hay += Math.min(c[f], r[f]);
+    }
+    lineas.push(`${ELAB.repisa}: ${OFICIOS.reservaDe(hay, pide)}`);
+    const sabe = this.sabe("tallar");
+    return {
+      titulo: "Taller de tallado",
+      lineas,
+      aviso: "",
+      reserva: { fam: FAM_HERR, nivel: this.nivel[FAM_HERR], porque: ELAB.reservaPorque[this.nivel[FAM_HERR]] },
       encargar: sabe ? this.encargarVista() : undefined,
     };
   }
