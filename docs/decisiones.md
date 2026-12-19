@@ -2411,7 +2411,9 @@ La batería lenta sobre 1eea107 (Actions, run 50447353661) falló en tres prueba
   2. **Ritmo 4 %** (antes 150). Con el doble de catálogo y 150 (o 80) salían 3,2 a 3,5 por década; como casi todo lo posible salía, bajar el ritmo apenas cambiaba la cuenta. Con 4, cada detonante sale en una parte de las partidas y en cualquier momento. Medido aquí en la tanda 1 (10 semillas): 1,9 por década con ritmo 5.
   3. **El mismo peligro no vuelve en 3 años** (`PRESUPUESTO.aniosPorPeligro`): sigue sin gastar cupo y cita al anterior cuando vuelve.
   4. **El lugar puede caer en cualquier nivel cavado** (hasta 64 casillas por nivel, no 64 en total).
-- *Medido en Actions:* (se completa con la corrida de la rama `arreglo-lentas-rarezas-frio`).
+- *Medido en Actions* (run 50481417491, rama `arreglo-lentas-rarezas-frio`): **54 de 100** semillas con 3 propios (antes 16), parecido de los sucesos raros 0,026, **1,84 por década** (banda 0,5–2), 371 sucesos armados distintos (antes 244), el más común en 8 semillas (antes 12); ninguna mentira en el "¿Por qué?" y ningún daño sin señal. La prueba de 8 semillas (`rarezas.slow.test.ts`): 2,0 por década, 33 firmas. En la misma corrida, revision3: vejez 54 y heridas 3 en las tres semillas; la crónica de la 2026 pasa. *Margen fino* (54 y 1,84): si un cambio futuro baja los propios o sube la cuenta, el arreglo sigue siendo más desenlaces que dependan de la persona y más detonantes de pocas partidas, no aflojar la medida.
+
+**3. Alinear la prueba rápida de fidelidad con REV7B-01 (no es un cambio del modelo de la ciudad dormida).** Con el segundo lote, `ciudades.test.ts` "fidelidad (semilla 1)" dio 17 % de diferencia en la comida (tope 15 %): un solo suceso raro nuevo del año despierto (la piedra que cayó, a los 1,94 años: oficio y ánimo) cambiaba la trayectoria. La regla de REV7B-01 compara con la media de tres futuros despiertos, y la prueba rápida usaba uno solo (`fidelidad(1, 2, 1)`). Ahora usa tres (`fidelidad(1, 2, 3)`) con el mismo `fallaFidelidad` y el mismo tope: mide lo mismo que la regla. Tarda unos 5 s.
 =======
 ## 2026-12-19 · Fase 6g, tramo 3: mano encendida, obra del arrebato, aprendiz y pieza de prueba
 
