@@ -68,6 +68,11 @@ export interface SeVe {
   manos?: string[];
   /** Lo que falta para verse (o para verse entero) y qué parte de la fase 6e (u otra) lo trae. Obligatorio sin `vista`. */
   pendiente?: string;
+  /**
+   * (VIS6-04) Deuda escondida: el efecto que sigue siendo un número sin vista aunque el saber tenga `vista` ("se excava
+   * un 15 % más rápido y nada lo muestra"). seve.test.ts la cuenta con su propio tope, que solo puede bajar.
+   */
+  invisible?: string;
 }
 
 /** Estado de un descubrimiento en la colonia. */

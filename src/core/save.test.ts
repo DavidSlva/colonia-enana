@@ -153,3 +153,102 @@ d2("mensajes al importar un archivo dañado (REV-P2)", () => {
     }
   });
 });
+
+import { saveParts, joinSaveParts, chunkCuts, NEWER_SAVE } from "./save";
+import { stateHash } from "./hash";
+import { Mat } from "./materials";
+
+d2("guardado v6 por partes (fase 6c-3)", () => {
+  const names = (buf: ArrayBuffer) => saveParts(buf)!.parts.map((p) => p.name);
+
+  i2("un mapa que nadie tocó no guarda bloques; tocar una casilla guarda solo su barrio", () => {
+    const sim = new Sim2({ w: 150, h: 140, d: 3, seed: 4, colonists: 0 });
+    const virgen = saveSim(sim);
+    e2(names(virgen).filter((n) => n.startsWith("m:"))).toEqual([]);
+    // Casillas, marcas y materiales en tres barrios distintos (uno en el borde, que no llena su bloque).
+    const m = sim.map;
+    m.setTile(m.idx(3, 3, 0), Tile.Farm);
+    m.setMark(m.idx(149, 139, 2), Mark.Dig);
+    m.mats[m.idx(70, 70, 1)] = Mat.Plata;
+    const buf = saveSim(sim);
+    // 150 × 140: 10 × 9 bloques, 3 × 3 barrios por nivel.
+    e2(names(buf).filter((n) => n.startsWith("m:")).sort()).toEqual(["m:0", "m:13", "m:26"].sort());
+    e2(buf.byteLength - virgen.byteLength).toBeLessThan(400);
+    const back = loadSim(buf);
+    e2(back.map.tiles).toEqual(m.tiles);
+    e2(back.map.marks).toEqual(m.marks);
+    e2(back.map.mats).toEqual(m.mats);
+  });
+
+  i2("una partida jugada vuelve igual y su archivo se vuelve a escribir idéntico", () => {
+    const sim = new Sim2({ w: 40, h: 36, d: 4, seed: 11, colonists: 6 });
+    registerSystems(sim);
+    sim.designate(10, 10, 30, 20, 0, Mark.Dig);
+    sim.designate(18, 18, 18, 18, 1, Mark.Stair);
+    for (let t = 0; t < 600; t++) sim.step();
+    const buf = saveSim(sim);
+    const back = load2(buf);
+    registerSystems(back);
+    e2(stateHash(back)).toBe(stateHash(sim));
+    e2(new Uint8Array(saveSim(back))).toEqual(new Uint8Array(buf));
+  });
+
+  i2("las partes se separan y se juntan igual byte a byte", () => {
+    const sim = new Sim2({ w: 32, h: 32, d: 2, seed: 2, colonists: 3 });
+    registerSystems(sim);
+    const buf = saveSim(sim);
+    const sp = saveParts(buf)!;
+    e2(sp.parts.map((p) => p.name)).toContain("agentes");
+    e2(sp.parts.map((p) => p.name)).toContain("b:sitio");
+    e2(new Uint8Array(joinSaveParts(sp.head, sp.parts.map((p) => p.bytes)))).toEqual(new Uint8Array(buf));
+  });
+
+  i2("el corte por contenido deja iguales los trozos lejos de un cambio", () => {
+    const big = new Uint8Array(400_000);
+    for (let i = 0, x = 9; i < big.length; i++) big[i] = (x = (Math.imul(x, 1103515245) + 12345) >>> 0) >>> 24;
+    const a = chunkCuts(big);
+    e2(a[a.length - 1]).toBe(big.length);
+    e2(a.length).toBeGreaterThan(10);
+    // Insertar 5 bytes cerca del principio: los cortes de más adelante se corren 5 y nada más.
+    const ins = new Uint8Array(big.length + 5);
+    ins.set(big.subarray(0, 1000), 0);
+    ins.set([1, 2, 3, 4, 5], 1000);
+    ins.set(big.subarray(1000), 1005);
+    const b = chunkCuts(ins);
+    const same = a.filter((c) => b.includes(c + 5)).length;
+    e2(same).toBeGreaterThanOrEqual(a.length - 2);
+    e2(chunkCuts(new Uint8Array(100))).toEqual([100]);
+  });
+
+  i2("un archivo de un generador local más nuevo pide actualizar; uno truncado dice que está dañado", () => {
+    const buf = saveSim(new Sim2({ w: 24, h: 24, d: 2, seed: 1, colonists: 2 }));
+    const newer = buf.slice(0);
+    const H = 4 * 5 + 8 * 2 + 4 + 8 * 3;
+    new DataView(newer).setUint32(H, new DataView(buf).getUint32(H, true) + 1, true);
+    e2(() => load2(newer)).toThrow(NEWER_SAVE);
+    e2(() => load2(buf.slice(0, buf.byteLength - 10))).toThrow(DAMAGED_SAVE);
+  });
+});
+
+import { partKey } from "./partes";
+import { saveLegacy } from "./testing/guardado";
+
+d2("autoguardado por partes (fase 6c-3)", () => {
+  i2("entre dos guardados cercanos se repiten casi todas las partes; un v5 no se parte", () => {
+    const sim = new Sim2({ w: 64, h: 64, d: 4, seed: 6, colonists: 8 });
+    registerSystems(sim);
+    sim.designate(20, 20, 40, 30, 0, Mark.Dig);
+    for (let t = 0; t < 400; t++) sim.step();
+    const a = saveSim(sim);
+    for (let t = 0; t < 30; t++) sim.step();
+    const b = saveSim(sim);
+    const old = new Set(saveParts(a)!.parts.map((p) => partKey(p.bytes)));
+    const nuevas = saveParts(b)!.parts.filter((p) => !old.has(partKey(p.bytes)));
+    const bytes = nuevas.reduce((n, p) => n + p.bytes.length, 0);
+    console.log(`[autoguardado] ${bytes} de ${b.byteLength} B en ${nuevas.length} de ${saveParts(b)!.parts.length} partes: ${nuevas.map((p) => p.name).join(" ")}`);
+    e2(nuevas.length).toBeLessThan(saveParts(b)!.parts.length / 2);
+    e2(bytes).toBeLessThan(b.byteLength * 0.6);
+    e2(nuevas.map((p) => p.name)).not.toContain("b:sitio");
+    e2(saveParts(saveLegacy(sim, 5))).toBeNull();
+  });
+});

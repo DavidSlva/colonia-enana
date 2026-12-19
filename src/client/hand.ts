@@ -14,7 +14,7 @@ import { saberOf } from "../core/saber";
 import { stoneAgeOf, systemsState } from "../core/systems";
 import {
   JOB_BURY, JOB_CARVE, JOB_COCER, JOB_COOK, JOB_COSECHAR, JOB_ESCARDAR, JOB_FISH, JOB_FORAGE, JOB_FUEL, JOB_HUNT, JOB_SEMBRAR,
-  JOB_POZO, JOB_ACEQUIA,
+  JOB_POZO, JOB_ACEQUIA, JOB_CAMA, JOB_NASA, JOB_TAPAR,
 } from "../core/systems/worktypes";
 import { elaboracionOf, formaDeTrabajo } from "../core/elaboracion";
 import { DESCUBRIMIENTOS } from "../content/saber";
@@ -64,6 +64,14 @@ export function handFor(kind: number, activity: number, hasTool: boolean, knows:
       return Hand.Stalks;
     case JOB_BURY:
       return Hand.DigStick;
+    // CIE6-15: rehacer la cama del bancal es cargar tierra y estiércol; la nasa es un cesto que se tiende en el agua;
+    // tapar una filtración es echar barro (y piedra). Regar espera el odre o la vasija de la 6g (ficha G4).
+    case JOB_CAMA:
+      return Hand.Carry;
+    case JOB_NASA:
+      return Hand.Basket;
+    case JOB_TAPAR:
+      return Hand.Clay;
   }
   return Hand.None;
 }

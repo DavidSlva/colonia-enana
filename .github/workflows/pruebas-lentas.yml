@@ -39,6 +39,8 @@ jobs:
             filtro: "cronica saber eras"
           - grupo: partidas-y-comida
             filtro: "revision3 guardar-seguir comida econ crecimiento"
+          - grupo: rarezas
+            filtro: "rarezas/"
     steps:
       - uses: actions/checkout@v4
         with:

@@ -2,6 +2,11 @@
  * Guardado persistente en IndexedDB y archivos de exportación.
  * Ranuras: "auto" (autoguardado) y "respaldo" (la última partida que no se pudo cargar, para no perderla
  * cuando cambia el formato: nunca se pisa con una más vieja).
+ *
+ * Fase 6c-3: un guardado v6 se escribe por partes (core/partes.ts). "auto" guarda un índice (la cabecera y la lista de
+ * claves de sus partes) y cada parte va aparte con una clave por su contenido ("p:…"): el autoguardado escribe solo las
+ * partes nuevas y borra las que ya nadie usa, todo en una sola transacción (si se corta, queda el anterior entero).
+ * Una partida vieja (v5 o anterior) se guarda como antes, de una pieza.
  */
 const DB = "colonia-enana";
 const STORE = "partidas";
@@ -34,14 +39,38 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
   }
 }
 
-export const writeSave = (data: ArrayBuffer) =>
-  tx("readwrite", (s) => s.put(data, SLOT)).then(() => {
-    try {
-      localStorage.setItem(SAVED_AT_KEY, String(Date.now()));
-    } catch {
-      /* sin localStorage: el resumen al volver no sabrá cuánto pasó */
-    }
-  });
+/** Corre `fn` en una transacción y espera a que termine (todo o nada). */
+async function txAll<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore, done: (v: T) => void) => void): Promise<T> {
+  const db = await open();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const t = db.transaction(STORE, mode);
+      let out: T;
+      fn(t.objectStore(STORE), (v) => (out = v));
+      t.oncomplete = () => resolve(out);
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(t.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Guarda la partida en la ranura del autoguardado. Devuelve los bytes que de verdad se escribieron (con un v6, solo las
+ * partes que cambiaron desde el guardado anterior). Lo de las partes va aparte (import(): el bundle de la pantalla
+ * tiene tope de tamaño, scripts/revisar-bundle.mjs).
+ */
+export async function writeSave(data: ArrayBuffer): Promise<number> {
+  const P = await import("./storage-partes");
+  const written = await txAll<number>("readwrite", (s, done) => P.writeParts(s, SLOT, data, done));
+  try {
+    localStorage.setItem(SAVED_AT_KEY, String(Date.now()));
+  } catch {
+    /* sin localStorage: el resumen al volver no sabrá cuánto pasó */
+  }
+  return written;
+}
 
 /** Hora real (ms) del último guardado, o null si no se sabe. */
 export function lastSavedAt(): number | null {
@@ -80,8 +109,16 @@ export async function backupSave(data: ArrayBuffer, reason: string): Promise<Bac
   await tx("readwrite", (s) => s.put(b, BACKUP));
   return b;
 }
-export const readSave = () => tx<ArrayBuffer | undefined>("readonly", (s) => s.get(SLOT));
-export const clearSave = () => tx("readwrite", (s) => s.delete(SLOT)).then(() => undefined);
+/** La partida del autoguardado, de una pieza (un v6 se arma con sus partes). */
+export async function readSave(): Promise<ArrayBuffer | undefined> {
+  const P = await import("./storage-partes");
+  return txAll<ArrayBuffer | undefined>("readonly", (s, done) => P.readParts(s, SLOT, done));
+}
+
+export const clearSave = async () => {
+  const P = await import("./storage-partes");
+  return txAll<void>("readwrite", (s, done) => P.clearParts(s, SLOT, done));
+};
 
 /** Pide al navegador que no borre los datos del juego cuando falte espacio. */
 export async function persistStorage(): Promise<boolean> {

@@ -14,7 +14,8 @@ import { registerSystems, systemsState } from "../core/systems";
 import { aguaOf } from "../core/systems/agua";
 import { huertosOf } from "../core/systems/huertos";
 import { ColonyMetrics } from "../core/events/metrics";
-import { saveSim } from "../core/save";
+import { saveSim, loadSim } from "../core/save";
+import { saveParts, partKey } from "../core/partes";
 import { stats, type BigCase, type BigMapResult, type FromBigWorker, type SystemCost } from "./types";
 
 export type Post = (m: FromBigWorker) => void;
@@ -264,6 +265,20 @@ export function run(msg: BigStart, post: Post = () => {}): BigMapResult {
     a = performance.now();
     const buf = saveSim(sim);
     r.save = { firstMs, ms: performance.now() - a, bytes: buf.byteLength };
+    // Fase 6c-3 (guardado v6 por partes): lo que pesa el mapa (solo los bloques tocados), cargar, y lo que escribiría
+    // el autoguardado del teléfono tras 300 ticks más (solo las partes que cambiaron: client/storage.ts).
+    const sp = saveParts(buf);
+    if (sp) {
+      r.save.mapBytes = sp.parts.filter((p) => p.name.startsWith("m:")).reduce((x, p) => x + p.bytes.length, 0);
+      a = performance.now();
+      loadSim(buf);
+      r.save.loadMs = performance.now() - a;
+      post({ type: "progress", frac: 0.9, label: `${c.label}: autoguardado` });
+      for (let i = 0; i < 300; i++) sim.step();
+      const old = new Set(sp.parts.map((p) => partKey(p.bytes)));
+      const again = saveParts(saveSim(sim))!;
+      r.save.autoBytes = again.head.length + again.parts.filter((p) => !old.has(partKey(p.bytes))).reduce((x, p) => x + p.bytes.length, 0);
+    }
     r.mem.heapMB = heapMB();
   } catch (e) {
     r.error = e instanceof Error ? `${e.name}: ${e.message}` : String(e);

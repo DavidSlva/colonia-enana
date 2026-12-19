@@ -130,6 +130,16 @@ describe("la crónica en una partida", () => {
     expect(mine.length).toBeGreaterThan(0);
     const window = cr.facts({ fromTick: 30 * TICKS_PER_DAY, toTick: 60 * TICKS_PER_DAY });
     expect(window.every((h) => h.tick >= 30 * TICKS_PER_DAY && h.tick <= 60 * TICKS_PER_DAY)).toBe(true);
+    // DREV-06: los hechos sin tipo propio se piden por familia (prefijo de `s`, lista en cronica/api.ts).
+    cr.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "rareza:piedra_iman:aguja", x: "Una piedra que tira del hierro." });
+    cr.record({ t: sim.tick, k: HechoTipo.Otro, i: 1, s: "agua:pozo", x: "Terminaron un pozo." });
+    const raras = cr.count({ kinds: [HechoTipo.Otro], prefijo: "rareza:" });
+    expect(raras).toBeGreaterThanOrEqual(1);
+    let n = 0;
+    for (let r = 0; r < cr.store.len; r++) if (cr.store.get(r).s?.startsWith("rareza:")) n++;
+    expect(raras).toBe(n);
+    expect(cr.facts({ prefijo: "agua:", limit: 1 })[0].text.text).toMatch(/pozo/);
+    expect(cr.count({ prefijo: "ninguna-familia:" })).toBe(0);
     for (const h of cr.facts({ limit: 200 })) {
       expect(h.text.text.length).toBeGreaterThan(5);
       expect(h.text.text).not.toMatch(/\{|\}|undefined|NaN|  /);

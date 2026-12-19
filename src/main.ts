@@ -268,12 +268,13 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
       const bytes = m.data.byteLength;
       const t0 = performance.now();
       writeSave(m.data)
-        .then(() => {
+        .then((escritos) => {
           const ms = performance.now() - t0;
           // Guardar en el teléfono: se anota si tardó, y si no, como mucho una vez cada 10 minutos.
           if (ms > 500 || Date.now() - savedLogAt > 600_000) {
             savedLogAt = Date.now();
-            registro.anotar(ms > 500 ? "aviso" : "info", "guardado", `Guardada en el teléfono (${m.tag ?? "auto"}): ${Math.round(bytes / 1024)} KB en ${Math.round(ms)} ms`);
+            // Fase 6c-3: con el guardado por partes solo se escriben las que cambiaron.
+            registro.anotar(ms > 500 ? "aviso" : "info", "guardado", `Guardada en el teléfono (${m.tag ?? "auto"}): ${Math.round(bytes / 1024)} KB (${Math.round(escritos / 1024)} KB escritos) en ${Math.round(ms)} ms`);
           }
         })
         .catch((err) => {
@@ -686,6 +687,7 @@ attachInput(canvas, cam, {
     } else if (tool !== "select") {
       const mark = tool === "dig" ? Mark.Dig : tool === "stair" ? Mark.Stair : Mark.None;
       send({ type: "designate", ...c, z: viewZ, mark });
+      if (mark === Mark.Stair) hints.done("pista_escalera"); // REV6C-09: ya puso una escalera, no se la explican
     }
   },
   changed: () => (needsDraw = true),
@@ -3389,8 +3391,12 @@ function onMomento(m: MomentoMsg): void {
   brillo = { x: m.x, y: m.y, z: m.z, until: snap.tick + TICKS_PER_DAY };
   momentoEl.innerHTML = tiraHtml(m);
   momentoEl.hidden = false;
+  tiraOn(true);
   clearTimeout(momentoTimer);
-  momentoTimer = window.setTimeout(() => (momentoEl.hidden = true), TIRA_MS);
+  momentoTimer = window.setTimeout(() => {
+    momentoEl.hidden = true;
+    tiraOn(false);
+  }, TIRA_MS);
   feel("saber.first", { name: m.name, text: m.text, x: m.x, y: m.y, z: m.z });
   if (m.id === "obra_sola") hintMoment("primera_obra"); // REV6A-04: qué es lo punteado y qué se puede hacer
   if (autoPause.firsts && !userPaused) {
@@ -3412,8 +3418,17 @@ momentoEl.addEventListener("click", (e) => {
     feel("ui.tap", {});
   }
   momentoEl.hidden = true;
+  tiraOn(false);
   clearTimeout(momentoTimer);
 });
+/**
+ * REV6C-08: mientras está la tira del momento, la lista de Encargos se pliega (sin guardar el plegado), el registro
+ * baja a 2 renglones y sube por encima de la tira, y los avisos salen sobre ella (style.css, `body.tira-on`).
+ */
+function tiraOn(on: boolean): void {
+  document.body.classList.toggle("tira-on", on);
+  document.body.style.setProperty("--tira-h", on ? `${momentoEl.offsetHeight + 8}px` : "0px");
+}
 
 function flash(el: HTMLElement): void {
   el.classList.remove("flash");

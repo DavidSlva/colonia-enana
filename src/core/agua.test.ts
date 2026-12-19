@@ -21,6 +21,7 @@ import {
 import { Mark } from "./map";
 import { stateHash } from "./hash";
 import { saveSim, loadSim } from "./save";
+import { cronicaOf } from "./cronica";
 import { TICKS_PER_DAY, TICKS_PER_SEASON } from "./calendar";
 import { CONTRAST_SITES } from "./testing/lugares";
 import { checkSaveResume } from "./testing/guardado";
@@ -281,6 +282,32 @@ describe("pesca", () => {
     for (let t = 0; t < 30 * TICKS_PER_DAY; t++) sim.step();
     expect(aq.fish[b]).toBeGreaterThan(low);
     expect(aq.fish[b]).toBe(max);
+  });
+
+  it("VIS6-11: la pesca más grande que se recuerda deja un hecho, como mucho uno por año, y se guarda", () => {
+    const sim = game(BOSQUE, 6, 32, 4);
+    const aq = aguaOf(sim)!;
+    const m = sim.map;
+    for (let y = 11; y <= 14; y++) for (let x = 10; x <= 14; x++) m.setTile(m.idx(x, y, 0), Tile.Water);
+    const t = m.idx(12, 12, 0);
+    const b = aq.basinAt(t);
+    const peces = () => cronicaOf(sim)!.facts({ prefijo: "agua:pez", order: "cronologico" });
+    aq.fish[b] = 1; // la primera pesca (1 pez) no es noticia
+    aq.completeFish(t, 0);
+    expect(peces().length).toBe(0);
+    aq.fish[b] = aq.fishMax[b]; // una tanda mayor que todas: hecho
+    aq.completeFish(t, 0);
+    expect(peces().length).toBe(1);
+    expect(peces()[0].text.text).toMatch(/pesca más grande/);
+    expect(aq.pezMax).toBeGreaterThan(1);
+    aq.pezMax = 2;
+    aq.fish[b] = aq.fishMax[b]; // otra mayor el mismo año: sin hecho
+    aq.completeFish(t, 0);
+    expect(peces().length).toBe(1);
+    const copia = loadSim(saveSim(sim));
+    registerSystems(copia);
+    expect(aguaOf(copia)!.pezMax).toBe(aq.pezMax);
+    expect(aguaOf(copia)!.pezAnio).toBe(aq.pezAnio);
   });
 
   it("cada viaje trae menos cuando quedan pocos; una charca chica no tiene peces", () => {

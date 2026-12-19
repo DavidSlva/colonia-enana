@@ -34,7 +34,8 @@ describe("interfaz de vida, tradición y espíritus", () => {
   it("el almacén da la cuenta del invierno y la causa del crecimiento frenado", () => {
     const h = lifeStoreHtml(winter(), { alive: 10, housing: 10, food: 100, space: 0, reason: "No queda lugar para más familias: hay que excavar más salas." }, 1);
     expect(h).toContain("8 de 15 días");
-    expect(h).toContain("Lugar para <b>10</b> (vivos 10)");
+    expect(h).not.toContain("Lugar para"); // sin obras no hay camas que contar (REV6C-11)
+    expect(lifeStoreHtml(null, { alive: 7, housing: 813, camas: 3, food: 100, space: 100, reason: null }, 0)).toContain("Lugar para dormir: <b>3</b> (vivos 7)");
     expect(h).toContain("Crecimiento frenado: No queda lugar");
     expect(lifeStoreHtml(null, { alive: 4, housing: 12, food: 100, space: 100, reason: null }, 0)).not.toContain("frenado");
   });

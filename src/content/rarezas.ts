@@ -195,6 +195,11 @@ export const GRADOS: Readonly<Record<Grado, { costo: number; nombre: string }>> 
 };
 
 export const PRESUPUESTO = {
+  /**
+   * Ritmo de todo el catálogo (%), sobre la `tasa` de cada detonante. DREV-01 (19-12-2026): 150 con el tramo 1 (16
+   * detonantes), para llegar a cerca de 2 sucesos por década; baja cuando entre el resto del catálogo.
+   */
+  ritmo: 150,
   /** Días de cupo que se ganan por día y tope (un punto = 60). */
   porDia: 1,
   tope: 120,
@@ -1182,4 +1187,25 @@ export const SELLO = {
   buena: "✦ Buena suerte: la causa estaba, pero pudo no pasar.",
   mala: "✖ Mala suerte: la causa estaba, pero pudo no pasar.",
   visto: "Se veía venir: la causa pesaba mucho.",
+} as const;
+
+/**
+ * El testigo (DREV-01, decisión del 19-12-2026): quién de los suyos vio el suceso. Es una pieza más (causa × lugar ×
+ * persona × testigo × desenlace): va al final de la crónica y de la carta ("Lo vio Ada, su hija.") y el suceso entra en
+ * la biografía del testigo. `nadie`: peso de que nadie lo viera frente a cada candidato.
+ */
+export const TESTIGO = {
+  nadie: 1,
+  /** La carta no pasa de su límite de texto: si no cabe, el testigo queda solo en la crónica. */
+  textoMax: 230,
+  frase: (nombre: string, rel: string) => `Lo vio ${nombre}, ${rel}.`,
+  rel: {
+    pareja: (_f: boolean) => "su pareja",
+    hijo: (f: boolean) => (f ? "su hija" : "su hijo"),
+    padre: (f: boolean) => (f ? "su madre" : "su padre"),
+    hermano: (f: boolean) => (f ? "su hermana" : "su hermano"),
+    familia: (_f: boolean) => "de su familia",
+    amigo: (f: boolean) => (f ? "su amiga" : "su amigo"),
+    rencor: (_f: boolean, protagonistaFem: boolean) => `que no ${protagonistaFem ? "la" : "lo"} quiere bien`,
+  },
 } as const;
