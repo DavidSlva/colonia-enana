@@ -173,8 +173,13 @@ describe("AUD4-05: guardado v5", () => {
   it("con otra versión del generador local, carga con los materiales corregidos según la casilla", () => {
     const sim = new Sim({ w: 48, h: 48, d: 3, seed: 3, colonists: 3, site: { ...DEFAULT_SITE, seed: 9, biome: Biome.Selva } });
     registerSystems(sim);
-    const buf = saveSim(sim);
-    new DataView(buf).setUint32(HEADER_BYTES, LOCAL_GEN_VERSION + 1, true);
+    // La v5 guardaba las casillas enteras: con otro generador, carga y corrige los materiales (fase 6c-3: se escribe
+    // con el formato viejo de testing/guardado.ts). La v6 rehace los bloques no tocados del generador: con uno más
+    // nuevo, avisa que hay que actualizar (save.test.ts).
+    const v5 = loadSim(saveLegacy(sim, 5));
+    registerSystems(v5);
+    expect(stateHash(v5)).toBe(stateHash(sim));
+    const buf = saveLegacy(sim, 5, LOCAL_GEN_VERSION + 1);
     const back = loadSim(buf);
     registerSystems(back);
     expect(back.map.tiles).toEqual(sim.map.tiles);

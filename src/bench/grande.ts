@@ -340,6 +340,7 @@ ${r.mem.heapMB !== undefined ? `<tr><td>Montón JS (performance.memory)</td><td>
 <tr><td>Barrido huertos · métricas · agua (enteros)</td><td>${f(r.sweeps.huertos)} · ${f(r.sweeps.metricas)} · ${f(r.sweeps.agua)} ms</td></tr>
 <tr><td>Métricas · agua tras cambiar 1 casilla</td><td>${f(r.sweeps.metricas1 ?? 0)} · ${f(r.sweeps.agua1 ?? 0)} ms</td></tr>
 ${r.save ? `<tr><td>Guardar (1.ª · 2.ª) · tamaño</td><td>${f(r.save.firstMs)} · ${f(r.save.ms)} ms · ${kb(r.save.bytes)}</td></tr>` : ""}
+${r.save?.mapBytes !== undefined ? `<tr><td>Guardado v6: mapa · cargar · autoguardado</td><td>${kb(r.save.mapBytes)} · ${f(r.save.loadMs ?? 0)} ms · ${kb(r.save.autoBytes ?? 0)} ${(r.save.autoBytes ?? 0) < 150_000 ? "✅" : "❌"}</td></tr>` : ""}
 <tr><td>Foto a la pantalla (hoy)</td><td>${r.snapshotKB.toFixed(0)} KB</td></tr>
 </table>`;
     const top = r.systems.slice(0, 4);
@@ -375,7 +376,7 @@ export function bigSummary(run: BigRun): string[] {
     }
     const s = r.stats!;
     L.push(
-      `- ${r.label}: ${f(s.mean)}/${f(s.p95)}/${f(s.p99)}/${f(s.max)} · ${r.over8} · ${mb(r.mem.mapMB)}/${mb(r.mem.pathEndMB ?? r.mem.pathMB)}/${mb(r.mem.sistemasMB + r.mem.aguaMB)} · ${r.bytesPerCell.toFixed(0)} B · ${mb(r.mem.setupAllocMB)} MB${r.mem.heapMB !== undefined ? ` (montón ${mb(r.mem.heapMB)})` : ""} · ${f(r.genMs)}/${f(r.n1Ms)}/${f(r.registerMs)} · ${f(r.sweeps.huertos)}/${f(r.sweeps.metricas)}/${f(r.sweeps.agua)} (1 casilla: ${f(r.sweeps.metricas1 ?? 0)}/${f(r.sweeps.agua1 ?? 0)}) · ${r.save ? `${f(r.save.firstMs)}/${f(r.save.ms)} ms, ${kb(r.save.bytes)}` : "—"} ${goal(s)}`,
+      `- ${r.label}: ${f(s.mean)}/${f(s.p95)}/${f(s.p99)}/${f(s.max)} · ${r.over8} · ${mb(r.mem.mapMB)}/${mb(r.mem.pathEndMB ?? r.mem.pathMB)}/${mb(r.mem.sistemasMB + r.mem.aguaMB)} · ${r.bytesPerCell.toFixed(0)} B · ${mb(r.mem.setupAllocMB)} MB${r.mem.heapMB !== undefined ? ` (montón ${mb(r.mem.heapMB)})` : ""} · ${f(r.genMs)}/${f(r.n1Ms)}/${f(r.registerMs)} · ${f(r.sweeps.huertos)}/${f(r.sweeps.metricas)}/${f(r.sweeps.agua)} (1 casilla: ${f(r.sweeps.metricas1 ?? 0)}/${f(r.sweeps.agua1 ?? 0)}) · ${r.save ? `${f(r.save.firstMs)}/${f(r.save.ms)} ms, ${kb(r.save.bytes)}${r.save.mapBytes !== undefined ? ` (mapa ${kb(r.save.mapBytes)}, cargar ${f(r.save.loadMs ?? 0)} ms, autoguardado ${kb(r.save.autoBytes ?? 0)})` : ""}` : "—"} ${goal(s)}`,
     );
     if (r.worstTick) L.push(`  peor tick: ${r.worstTick.system} ${f(r.worstTick.ms)} ms`);
     const shown = r.systems.slice(0, 5);

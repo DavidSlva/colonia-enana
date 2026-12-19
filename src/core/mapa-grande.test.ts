@@ -17,6 +17,7 @@ import { aguaOf } from "./systems/agua";
 import { ColonyMetrics } from "./events/metrics";
 import { perfLimit, PERF_STRICT } from "./testing/perf";
 import { Tier } from "./agents";
+import { saveSim, saveParts } from "./save";
 
 // node:fs sin tipos de Node (como auditoria4.test.ts).
 const nodeFs = "node:fs";
@@ -312,6 +313,27 @@ describe("sin picos en un mapa grande (PERF-MAPA-01 y PERF-MAPA-03)", () => {
     sim.designate(cx - 24, cy - 24, cx + 24, cy + 24, 1, Mark.Dig);
     for (let h = 0; h < 8; h++) sim.apply({ type: "hearth", x: cx - 20 + h * 5, y: cy + 20, z: 0 });
     for (let t = 0; t < 1200; t++) sim.step();
+    // Fase 6c-3: la condición de la 6c en la máquina de las pruebas (en el teléfono la mide bench.html): media ≤ 0,5 ms
+    // y máximo ≤ 4 ms por tick. Medio día de ticks enteros; con PERF=1 el máximo, en `npm test` el 99 %.
+    const gc0 = (globalThis as unknown as { gc?: (o?: { type: string }) => void }).gc;
+    const ticks: number[] = [];
+    for (let t = 0; t < 600; t++) {
+      if (t % 50 === 0) gc0?.({ type: "minor" });
+      const a = performance.now();
+      sim.step();
+      ticks.push(performance.now() - a);
+    }
+    const mean = ticks.reduce((x, y) => x + y, 0) / ticks.length;
+    ticks.sort((x, y) => x - y);
+    const top = PERF_STRICT ? ticks[ticks.length - 1] : ticks[Math.floor(ticks.length * 0.99)];
+    console.log(`[6c 192] tick medio ${mean.toFixed(3)} ms · ${PERF_STRICT ? "máximo" : "p99"} ${top.toFixed(2)} ms · máximo ${ticks[ticks.length - 1].toFixed(2)} ms`);
+    expect(mean).toBeLessThan(perfLimit(0.5, 4));
+    expect(top).toBeLessThan(perfLimit(4));
+    // Guardado v6 (fase 6c-3): el mapa solo guarda los bloques tocados (aquí, unos pocos KB de 885 000 casillas).
+    const parts = saveParts(saveSim(sim))!.parts;
+    const mapBytes = parts.filter((p) => p.name.startsWith("m:")).reduce((n, p) => n + p.bytes.length, 0);
+    console.log(`[6c 192] guardado v6: ${parts.reduce((n, p) => n + p.bytes.length, 0)} B, del mapa ${mapBytes} B en ${parts.filter((p) => p.name.startsWith("m:")).length} barrios`);
+    expect(mapBytes).toBeLessThan(16_000);
     // Un día medido: el peor tick de cada sistema que este tramo cambió (la asignación y las búsquedas de lugar y de
     // vida de personas; los caminos cuentan dentro de quien los pide).
     const watch = ["asignacion", "personas-necesidades", "personas-social", "personas-vida"];

@@ -269,12 +269,13 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
       const bytes = m.data.byteLength;
       const t0 = performance.now();
       writeSave(m.data)
-        .then(() => {
+        .then((escritos) => {
           const ms = performance.now() - t0;
           // Guardar en el teléfono: se anota si tardó, y si no, como mucho una vez cada 10 minutos.
           if (ms > 500 || Date.now() - savedLogAt > 600_000) {
             savedLogAt = Date.now();
-            registro.anotar(ms > 500 ? "aviso" : "info", "guardado", `Guardada en el teléfono (${m.tag ?? "auto"}): ${Math.round(bytes / 1024)} KB en ${Math.round(ms)} ms`);
+            // Fase 6c-3: con el guardado por partes solo se escriben las que cambiaron.
+            registro.anotar(ms > 500 ? "aviso" : "info", "guardado", `Guardada en el teléfono (${m.tag ?? "auto"}): ${Math.round(bytes / 1024)} KB (${Math.round(escritos / 1024)} KB escritos) en ${Math.round(ms)} ms`);
           }
         })
         .catch((err) => {

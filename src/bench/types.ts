@@ -116,7 +116,15 @@ export interface BigMapResult {
   /** Caminos (fase 6c): páginas de regiones escritas, regiones y casillas del depósito de búsqueda. */
   pathInfo?: { regionPages: number; regions: number; searchTiles: number };
   /** Guardar: la primera vez (rehace el mapa base de materiales), la segunda, y el tamaño del archivo. */
-  save?: { firstMs: number; ms: number; bytes: number };
+  save?: {
+    firstMs: number;
+    ms: number;
+    bytes: number;
+    /** Fase 6c-3: bytes de las partes del mapa (bloques tocados), cargar (ms) y lo escrito por un autoguardado. */
+    mapBytes?: number;
+    loadMs?: number;
+    autoBytes?: number;
+  };
   /** Lo que pesa hoy una foto del worker a la pantalla en el nivel mirado (nivel, arriba, abajo y agua: 4 × w × h). */
   snapshotKB: number;
   wallS: number;
