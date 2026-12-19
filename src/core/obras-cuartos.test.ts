@@ -91,9 +91,10 @@ describe("el cuarto deducido (cimiento 13d)", () => {
     expect(c.porque.length).toBeGreaterThan(0);
     expect(c.efecto).toBe(CUARTO.efFamilia);
     expect(ob.info(nicho.pos)!.cuarto!.nombre).toBe(c.nombre);
-    // La galería: cerrada, con la hoguera adentro.
+    // La galería: cerrada, con la hoguera adentro: común si duermen ahí; si todos duermen en sus nichos, la cocina
+    // (fase 6a, tramo 2: el cuarto sin camas también tiene función).
     const g = ob.cuarto(sim.map.idx(18, 18, 1));
-    if (g) expect(g.fn).toBe(CuartoFn.Comun);
+    if (g) expect([CuartoFn.Comun, CuartoFn.Cocina]).toContain(g.fn);
     // Guardar y cargar: el cuarto no se guarda, se deduce igual.
     const b2 = loadSim(saveSim(sim));
     registerSystems(b2, { events: false });

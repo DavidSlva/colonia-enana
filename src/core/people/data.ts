@@ -412,9 +412,9 @@ export const THOUGHTS = [
   { id: "obra_terminada", label: "Terminó la obra que imaginaba", mood: 14, duration: D * 4, stack: 1, stackPct: 0, memory: "La obra que creó en su arrebato", shift: [[F.imaginacion, 2]] },
   { id: "presencio_rabieta", label: "Vio la rabieta de {o}", mood: -3, duration: D / 2, stack: 2, stackPct: 50, memory: null },
   { id: "meta_cumplida", label: "Cumplió la meta de su vida", mood: 20, duration: D * 30, stack: 1, stackPct: 0, memory: "El día en que cumplió su meta", shift: [[F.alegria, 3], [F.ambicion, -2]] },
-  // Entorno (para cuando haya salas y belleza)
-  { id: "lugar_hermoso", label: "Una sala digna de los ancestros", mood: 5, duration: D / 2, stack: 1, stackPct: 0, memory: null, pending: "salas y belleza" },
-  { id: "lugar_feo", label: "Le pesa vivir entre escombros", mood: -4, duration: D / 2, stack: 1, stackPct: 0, memory: null, pending: "salas y belleza" },
+  // Entorno: la calidad del cuarto donde durmió (fase 6a, tramo 2: systems/obras.ts, al despertar)
+  { id: "lugar_hermoso", label: "Una sala digna de los ancestros", mood: 5, duration: D / 2, stack: 1, stackPct: 0, memory: null },
+  { id: "lugar_feo", label: "Le pesa vivir entre escombros", mood: -4, duration: D / 2, stack: 1, stackPct: 0, memory: null },
   // Entierros (agregado al final: el orden se guarda)
   { id: "sepultura", label: "Le dimos sepultura a {o}", mood: 3, duration: D, stack: 2, stackPct: 50, memory: null },
   // Fase 3: nacimientos, muertes y generaciones (agregados al final: el orden se guarda)

@@ -6,6 +6,8 @@
  * galería con hoguera en el nivel −1: rincones y nichos), "union" o "nicho" (dos se juntan: mudanza al nicho y la
  * crónica del estreno), "muerte" ("Aquí dormía" en un nicho compartido), "prohibido" (todo "No aquí": el aviso sin
  * sitio), "hoguera" (una galería sin fuego pide hoguera con su carta) y "asino" (los jergones pasan a pedido).
+ * Fase 6a, tramo 2: "calidad" (la galería con el fuego, sin camas, con estantes, vasijas y horno: la cocina completa
+ * y su tramo; los enanos quedan adentro para llevar la cámara) y "taller" (el rincón de tallado hecho, con su grado y lo que le falta).
  *
  * Deja en `obras.anuncio` la casilla del caso: tocar la línea de la barra lleva ahí, como en el juego (REV6A-10).
  */
@@ -20,6 +22,7 @@ import { stoneAgeOf } from "../core/systems/stoneage";
 import { saberOf } from "../core/saber";
 import { ObraTipo } from "../content/obras";
 import { RelKind } from "../core/people/data";
+import { vistaOf, OBJ_ESTANTES, OBJ_VASIJAS, OBJ_HORNO } from "../core/systems/vista";
 
 interface ObDemo {
   ensure(): void;
@@ -225,6 +228,39 @@ export function demoObras(sim: Sim, caso: string): void {
     const c = galeria(sim, false);
     ob.hogNoches.set(sim.map.zOf(c), 9);
     ob.proponerHoguera();
+  } else if (caso === "calidad") {
+    // La galería con el fuego y sin camas (todos duermen en otro lado): la cocina, con estantes, vasijas y horno.
+    const c = galeria(sim, true);
+    const vi = vistaOf(sim) as unknown as { poner(t: number, pos: number, n?: number): unknown; objetoEn(i: number): unknown } | undefined;
+    const m = sim.map;
+    const libre = (dx: number, dy: number) => {
+      const i = c + dx + dy * m.w;
+      return m.tiles[i] === Tile.Open && !vi?.objetoEn(i) ? i : -1;
+    };
+    const sitio = (pref: [number, number][]) => pref.map(([x, y]) => libre(x, y)).find((i) => i >= 0) ?? -1;
+    if (vi) {
+      for (const [t, pref] of [
+        [OBJ_ESTANTES, [[-4, -2], [-5, -2], [-4, 2]]],
+        [OBJ_VASIJAS, [[-3, -2], [-5, -1], [-3, 2]]],
+        [OBJ_HORNO, [[2, 0], [2, 1], [-2, 0]]],
+      ] as [number, [number, number][]][]) {
+        const i = sitio(pref);
+        if (i >= 0) vi.poner(t, i, 4);
+      }
+    }
+    sim.stock.food = Math.max(sim.stock.food, 100);
+    ob.version++;
+  } else if (caso === "taller") {
+    grant(sim, ["tallar"]);
+    galeria(sim, true);
+    ob.tallas.set(sim.agents.nameId[0], 9);
+    ob.proponer();
+    const card = sim.cards.find((k) => k.source === "obras:tallado");
+    if (card) sim.apply({ type: "choose", card: card.id, option: 0 });
+    sim.stock.stone += 20;
+    for (let d = 0; d < 8 && (ob as unknown as { tall: { estado: number } | null }).tall?.estado !== 2; d++) steps(sim, day);
+    const t = (ob as unknown as { tall: { pos: number } | null }).tall;
+    if (t) anunciar(sim, ob, t.pos, "Demo: el rincón de tallado y lo que le falta. Toca aquí para ir.");
   } else if (caso === "asino") {
     sinLugar(sim, ob);
     ob.planificar();

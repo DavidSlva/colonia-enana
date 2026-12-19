@@ -49,6 +49,6 @@ describe("auditoría fase 2: personas", () => {
       .map((t) => t.id)
       .sort();
     expect(unused).toEqual(pending);
-    expect(pending).toEqual(["comio_favorita", "comio_mal", "lugar_feo", "lugar_hermoso"]);
+    expect(pending).toEqual(["comio_favorita", "comio_mal"]);
   });
 });

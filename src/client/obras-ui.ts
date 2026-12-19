@@ -7,7 +7,7 @@
  * Fase 6a-2: el cuarto deducido (cimiento 13d) con su nombre, su porqué y su efecto; Mover y Así no para todo lo que
  * hacen solos; con obra, la tarjeta se titula con la obra (REV6A-11, el título lo pone place-ui.ts).
  */
-import type { ObraInfo, CuartoInfo } from "../core/systems/obras";
+import type { ObraInfo, CuartoInfo, TallerInfo } from "../core/systems/obras";
 import { AUTONOMIA, AUTONOMIA_TITULO, PIDEN, ASI_NO } from "../content/obras";
 import { esc } from "./colony-ui";
 
@@ -23,10 +23,31 @@ function obraTag(o: ObraInfo): string {
 
 /** El cuarto deducido: nombre, por qué se llama así y qué da dormir ahí (cimiento 13d). */
 export function cuartoHtml(c: CuartoInfo): string {
-  return (
-    `<div class="cuarto"><p class="cuarto-nombre">🚪 <b>${esc(c.nombre)}</b></p>` +
+  const q = c.calidad;
+  const tramo = q ? ` <span class="tramo tramo-${q.tramo}">· ${esc(q.nombre)}</span>` : "";
+  let h =
+    `<div class="cuarto"><p class="cuarto-nombre">🚪 <b>${esc(c.nombre)}</b>${tramo}</p>` +
     `<ul class="family tile-facts"><li><span class="fk">¿Por qué?</span><span class="fv">${esc(c.porque)}</span></li>` +
-    `<li><span class="fk">Al dormir</span><span class="fv">${esc(c.efecto)}</span></li></ul></div>`
+    `<li><span class="fk">${c.fn === 4 || c.fn === 6 || c.fn === 7 ? "Para qué" : "Al dormir"}</span><span class="fv">${esc(c.efecto)}</span></li>`;
+  // Fase 6a, tramo 2: el tramo de calidad con lo que sumó y restó, lo que falta para subir y lo que da al despertar.
+  if (q) {
+    const extra = [q.sube, q.efecto].filter(Boolean).map(esc).join(" ");
+    h += `<li><span class="fk">¿Por qué ${esc(q.nombre)}?</span><span class="fv">${q.causas.map(esc).join(" · ")}${extra ? `<br><small>${extra}</small>` : ""}</span></li>`;
+  }
+  return h + `</ul></div>`;
+}
+
+const TALLER_ICONO = ["🔨", "🍲"];
+
+/** Fase 6a, tramo 2: el taller deducido (contrato de la 6g): su grado, lo que da al lugar y lo que le falta. */
+export function tallerHtml(t: TallerInfo): string {
+  const cls = t.falta.length === 0 ? "ok" : t.grado <= 1 ? "warn" : "";
+  return (
+    `<div class="taller"><p class="cuarto-nombre">${TALLER_ICONO[t.tipo] ?? "🔨"} <b>${esc(t.nombre)}</b></p>` +
+    `<ul class="family tile-facts">` +
+    (t.texto ? `<li><span class="fk">Dónde</span><span class="fv">${esc(t.texto)}</span></li>` : "") +
+    `<li><span class="fk">Lugar</span><span class="fv">${esc(t.lugarTxt)}</span></li>` +
+    `<li><span class="fk">Falta</span><span class="fv ${cls}">${esc(t.faltaTxt)}</span></li></ul></div>`
   );
 }
 

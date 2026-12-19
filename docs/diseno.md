@@ -985,7 +985,7 @@ Al escribir estas fichas no hay código de la 6a en el repositorio, así que tod
 | V6A-16 | "Aquí dormía": jergón enrollado y rincón vacío unos días | 1 | Partida con una muerte | Hecho (6a-2: caso "muerte"; en un nicho compartido se enrolla solo su jergón) |
 | V6A-17 | Pensamiento "Durmió en el corro, entre todos" en el panel de ánimo | 1 | Captura del ánimo | Pendiente |
 | V6A-18 | Jergón aplastado que se rehace; jergón quemado | Después | — | Deuda |
-| V6A-19 | Lente de cuartos; función "revuelta" con su motivo | Después (tramo 2) | — | La función revuelta está (6a-2, ficha 7) y se lee en la tarjeta; la lente de cuartos sigue en deuda |
+| V6A-19 | Lente de cuartos; función "revuelta" con su motivo | Después (tramo 2) | — | La función revuelta está (6a-2, ficha 7) y se lee en la tarjeta. Tramo 2 (2026-12-19): el cuarto de la tarjeta abierta se tiñe del color de su tramo de calidad, y la tarjeta dice el tramo con su porqué; la lente de todos los cuartos a la vez sigue en deuda |
 | V6A-20 | Nombre en la lengua del primer rincón; Mover y Así no; deseos en Pendientes | Después (tramo 2) | — | Mover, Así no y deseos: hecho (6a-2, fichas 8 y 9). El nombre en la lengua sigue en deuda |
 | V6A-21 | La vela de medianoche; hierba olorosa contra bichos; cortina; mito de la primera cama en la tradición | Después (tramo 2 o 6e) | — | Deuda |
 
@@ -1038,6 +1038,16 @@ Lo nuevo de la 6a-2 (decisión "Fase 6a-2", 2026-12-18). Mismo formato corto que
 | Mecánica | REV6A-07: la vuelta del día corre entera en la mañana del primer día (una sola vez, con la colonia chica), con la necesidad "llegaron sin lugar"; el fantasma dura un cuarto de día y duermen en lo suyo la primera noche. AUD6A-08: quien no llega a su cama no cuenta como "sin lugar" ("No llegó a su lugar: durmió lejos", −2) |
 | Historia | "Nadie dio la orden: el primer día, Ivar tendió un jergón para los que llegaban." |
 | Costo | Un contador por colono en el bloque |
+
+#### Ficha 12 · Talleres deducidos y calidad de los cuartos (tramo 2, primera parte)
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | La tarjeta de un cuarto dice su **tramo** con color (pelado, sencillo, cuidado, digno), "¿Por qué sencillo?" con lo que sumó y restó, lo que falta para subir y lo que da al despertar; mientras está abierta, el suelo del cuarto se tiñe de ese color. La tarjeta del rincón de tallado y la de la hoguera dicen el **grado del taller** ("Tallan en el borde del fuego", "Fogón", "Cocina", "Cocina completa"), el lugar para la calidad (−2 a +2) y "Le falta: …" |
+| Mecánica | El cuarto sin camas también tiene función: con el rincón, taller; con la hoguera, cocina; con estantes o vasijas, despensa. Calidad por espacio por cabeza, paredes (tierra, agua), luz (fuego o luz fría) y cosas adentro (y tumbas). Digno: "Una sala digna de los ancestros" (+5) al despertar; pelado: "Le pesa vivir entre escombros" (−4). El grado del taller son los puntos de lugar de la regla 5 de "Elaboración", que la 6g suma a la calidad de lo que se hace |
+| Reemplaza | Nada: los dos pensamientos de "salas y belleza" dejan de estar pendientes |
+| Historia | Ninguna nueva: el cuarto y el taller no son hechos; lo son las obras |
+| Costo | No se guarda. 0,02 ms por cuarto de 63 casillas con la geometría en caché; se calcula al despertar y al mirar |
 
 ## Descubrimientos que se ven
 

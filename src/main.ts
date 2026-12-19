@@ -48,7 +48,7 @@ import { tileCardHtml, dangerStoreHtml, cavernCardHtml } from "./client/place-ui
 import { renderTrato, tratoStoreHtml, bindTratoStore, piedraEn, piedraCardHtml } from "./client/trato-ui";
 import { NUNCA, PIEDRA } from "./content/comercio";
 import type { SaberData, Candidate, MomentoMsg } from "./core/protocol";
-import { autonomiaHtml, autonomiaIcon } from "./client/obras-ui";
+import { autonomiaHtml, autonomiaIcon, tallerHtml, cuartoHtml } from "./client/obras-ui";
 import { pausaHtml } from "./client/pausa-ui";
 import { PAUSA_MODOS } from "./content/pausa";
 import { AUTONOMIA, AUTONOMIA_TITULO, PROPUESTA_TALLADO, PROPUESTA_HOGUERA } from "./content/obras";
@@ -918,14 +918,38 @@ function tileInfo(i: number): void {
   tileAsked = { x, y, z: viewZ };
   send({ type: "query", what: "tile", x, y, z: viewZ });
 }
+/** Fase 6a, tramo 2: el taller (cocina o borde del fuego) y el cuarto de la hoguera abierta, que llegan aparte. */
+let hearthAsked: { x: number; y: number; z: number } | null = null;
+let hearthExtra = "";
+/** Fase 6a, tramo 2: el suelo del cuarto de la tarjeta abierta, teñido en el mapa (la lente de cuartos de a uno). */
+let cuartoTint: { z: number; tiles: number[]; tramo: number } | null = null;
+/** Al cerrar la tarjeta, el cuarto queda teñido un momento (hasta este instante, en ms) para verlo sin la tarjeta encima. */
+let cuartoTintHasta = 0;
+const CUARTO_TINT_MS = 2500;
 function onTileInfo(t: TileMsg): void {
+  const hq = hearthAsked;
+  if (hq && hq.x === t.x && hq.y === t.y && hq.z === t.z) {
+    hearthAsked = null;
+    if (thing?.kind !== "hearth" || thing.x !== t.x || thing.y !== t.y) return;
+    hearthExtra = (t.taller ? tallerHtml(t.taller) : "") + (t.cuarto ? cuartoHtml(t.cuarto) : "");
+    const c = t.cuarto;
+    cuartoTint = c?.tiles ? { z: t.z, tiles: c.tiles, tramo: c.calidad?.tramo ?? 1 } : null;
+    thingKey = "";
+    refreshThing();
+    needsDraw = true;
+    return;
+  }
   const a = tileAsked;
   if (!a || a.x !== t.x || a.y !== t.y || a.z !== t.z) return;
   tileAsked = null;
   // Suelo sin material ni nada que contar: no vale una tarjeta.
-  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto && !t.agua) return;
+  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto && !t.agua && !t.taller) return;
   closeDialogs();
   thing = { kind: "tile", x: t.x, y: t.y, z: t.z };
+  const cu = t.cuarto ?? t.obra?.cuarto;
+  cuartoTintHasta = 0;
+  cuartoTint = cu?.tiles ? { z: t.z, tiles: cu.tiles, tramo: cu.calidad?.tramo ?? 1 } : null;
+  needsDraw = true;
   thingKey = "";
   thingBody.innerHTML = tileCardHtml(t);
   // Fase 6b: "Pescar aquí" / "Dejar de pescar aquí" en la tarjeta del agua.
@@ -1439,7 +1463,12 @@ function frame(now: number): void {
   const fx = feedback.fx;
   const shaking = feedback.shake.x !== 0 || feedback.shake.y !== 0;
   // Anillo de selección, casillas de orden, crisis, efectos y sacudida: cada cuadro.
-  const animated = selected !== null || orderMode || thing?.kind === "animal" || pending.some((p) => p.key.startsWith("b")) || (flashTarget !== null && flashTarget.until > now) || fx.busy || shaking;
+  if (cuartoTint && cuartoTintHasta && now > cuartoTintHasta && !dlgThing.open) {
+    cuartoTint = null;
+    cuartoTintHasta = 0;
+    needsDraw = true;
+  }
+  const animated = (cuartoTintHasta > 0 && cuartoTint !== null) || selected !== null || orderMode || thing?.kind === "animal" || pending.some((p) => p.key.startsWith("b")) || (flashTarget !== null && flashTarget.until > now) || fx.busy || shaking;
   // Sprites (280 ms) y agua (350 ms): solo cuando cambia el cuadro de animación, para gastar poca batería.
   const animKey = cam.tile >= FAR_TILE && snap && (snap.agents.length || renderer.waterVisible || renderer.lifeVisible) ? Math.floor(now / 140) : -1;
   if (needsDraw || animated || animKey !== lastAnimKey) {
@@ -1453,6 +1482,7 @@ function frame(now: number): void {
       plots: plotsZ === viewZ ? plots : null,
       semillero: plotsZ === viewZ ? semillero : null,
       farmLens: tool === "farm",
+      cuarto: cuartoTint && cuartoTint.z === viewZ ? cuartoTint : null,
       visitors: viewZ === 0 ? slow?.visitors : null,
       piedra: viewZ === 0 ? slow?.trato?.piedra ?? null : null,
       brillo,
@@ -2183,6 +2213,7 @@ let thingKey = "";
 dlgThing.addEventListener("close", () => {
   thing = null;
   thingKey = "";
+  if (cuartoTint) cuartoTintHasta = performance.now() + CUARTO_TINT_MS;
   needsDraw = true;
 });
 
@@ -2199,6 +2230,11 @@ function openHearth(x: number, y: number): void {
   closeDialogs();
   thing = { kind: "hearth", x, y, z: viewZ };
   thingKey = "";
+  hearthExtra = "";
+  cuartoTint = null;
+  cuartoTintHasta = 0;
+  hearthAsked = { x, y, z: viewZ };
+  send({ type: "query", what: "tile", x, y, z: viewZ });
   refreshThing();
   dlgThing.showModal();
 }
@@ -2246,6 +2282,7 @@ function refreshThing(): void {
         toast(luz ? (todas ? "🔥 Todas las hogueras alumbran toda la noche." : "🔥 Esta hoguera alumbra toda la noche.") : todas ? "🌙 De noche, todas duermen con la brasa tapada." : "🌙 De noche, esta hoguera duerme con la brasa tapada.");
       },
     });
+    if (hearthExtra) thingBody.insertAdjacentHTML("beforeend", hearthExtra);
   }
 }
 function setPolicy(species: number, level: number): void {

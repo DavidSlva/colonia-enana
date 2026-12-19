@@ -80,6 +80,8 @@ export interface Overlay {
   plots?: Int32Array | null;
   semillero?: Int32Array | null;
   farmLens?: boolean;
+  /** Fase 6a, tramo 2: el suelo del cuarto de la tarjeta abierta (casillas 3D) y su tramo de calidad (color). */
+  cuarto?: { tiles: number[]; tramo: number } | null;
   /** REV4-11: visitantes acampados en la ladera (se dibujan solo en la superficie). */
   visitors?: VisitorCamp[] | null;
   /** Fase 7c: la piedra del trato (superficie); estado 0 = fantasma. */
@@ -90,6 +92,9 @@ export interface Overlay {
   shakeX?: number;
   shakeY?: number;
 }
+
+/** Fase 6a, tramo 2: tinte del cuarto por tramo de calidad (pelado, sencillo, cuidado, digno: los de la tarjeta). */
+const CUARTO_TINTE = ["#ff9a7a", "#d8cdb8", "#b6e08a", "#ffd76a"];
 
 /** Color de la lente 🌱 según el % de un bancal (verde entero, amarillo justo, ámbar a medias, rojo poco). */
 export function lensColor(pct: number): string {
@@ -1109,6 +1114,21 @@ export class Renderer {
     // LUGAR-01: con 🌱, dónde un huerto rinde entero (agua a 3 casillas o menos en este nivel).
     const fw = ov.farmWater;
     if (fw && fw.length === s.w * s.h) this.drawFarmWater(fw, tx0, ty0, tx1, ty1);
+
+    // Fase 6a, tramo 2: el cuarto de la tarjeta abierta, teñido por su tramo de calidad (la lente de cuartos de a uno).
+    const cu = ov.cuarto;
+    if (cu && cu.tiles.length) {
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = CUARTO_TINTE[cu.tramo] ?? CUARTO_TINTE[1];
+      const plane = s.w * s.h;
+      for (const i of cu.tiles) {
+        const r = i % plane;
+        const x = r % s.w,
+          y = Math.floor(r / s.w);
+        if (x >= tx0 - 1 && x <= tx1 && y >= ty0 - 1 && y <= ty1) ctx.fillRect(ox + x * ts, oy + y * ts, ts, ts);
+      }
+      ctx.globalAlpha = 1;
+    }
 
     // Orden directa: las casillas marcadas laten para indicar dónde tocar.
     if (ov.orderMode) {

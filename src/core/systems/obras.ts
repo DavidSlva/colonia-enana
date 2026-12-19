@@ -78,9 +78,11 @@ import {
   OB_P_PASO as P_PASO,
   MAX_HEARTHS,
   HEARTH_COST,
+  TOOL_STONE,
+  COOK_RAW,
 } from "./tuning";
 import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
-import { vistaOf } from "./vista";
+import { vistaOf, OBJ_ESTANTES, OBJ_VASIJAS, OBJ_HORNO, OBJ_PIEDRA, OBJ_TABLA } from "./vista";
 import { HechoTipo } from "../cronica/api";
 import {
   OBRAS,
@@ -111,7 +113,18 @@ import {
   PROPUESTA_HOGUERA,
   DORMIA,
   sinSitio,
+  Tramo,
+  TRAMO_DESDE,
+  CALIDAD,
+  OBJETO_EN_CUARTO,
+  TallerTipo,
+  TallerGrado,
+  TallerCosa,
+  LUGAR_PUNTOS,
+  TALLERES,
+  TALLER,
 } from "../../content/obras";
+import { huertosOf } from "./huertos";
 
 export const OBRAS_BLOB = "obras";
 const OBRAS_FORMAT = 3;
@@ -475,6 +488,52 @@ export interface CuartoInfo {
   nombre: string;
   porque: string;
   efecto: string;
+  /** Fase 6a, tramo 2: la calidad del cuarto (solo los cerrados). */
+  calidad?: CalidadInfo;
+  /** Fase 6a, tramo 2: el suelo del cuarto (para teñirlo en la pantalla mientras la tarjeta está abierta). */
+  tiles?: number[];
+}
+
+/**
+ * Fase 6a, tramo 2: la calidad de un cuarto cerrado (regla 6 de "Construcción"). Se deduce, no se guarda. `puntos` es
+ * la suma; `causas`, lo que sumó o restó ("+1 holgado: 8 casillas para 2"); `sube`, lo que más falta para el tramo
+ * siguiente ("" en digno); `efecto`, lo que da al despertar ("" si nada).
+ */
+export interface CalidadInfo {
+  tramo: Tramo;
+  nombre: string;
+  puntos: number;
+  causas: string[];
+  sube: string;
+  efecto: string;
+}
+
+/**
+ * Fase 6a, tramo 2: un taller deducido (el contrato con la 6g, "Elaboración", regla 5). Un PUESTO de un oficio y lo
+ * que el lugar le da a lo que se hace ahí:
+ *  - `grado`: Aire (donde se pueda, −2), Rincon (su puesto, 0), Taller (cuarto cerrado de su oficio, +1) o Completo
+ *    (además su pieza, luz y el material a mano, +2). `lugar` son esos puntos (LUGAR_PUNTOS).
+ *  - `falta`: lo que le falta para el grado siguiente y para ser completo (TallerCosa), en orden; vacío si completo.
+ *  - `luz`, `material`, `pieza`: las entradas de calidad por separado, por si la 6g las quiere nombrar.
+ * Se deduce cada vez (mapa, obras, objetos, almacén): no se guarda ni tiene efectos.
+ */
+export interface TallerInfo {
+  tipo: TallerTipo;
+  pos: number;
+  grado: TallerGrado;
+  lugar: number;
+  falta: TallerCosa[];
+  luz: boolean;
+  material: boolean;
+  pieza: boolean;
+  /** Quién es su dueño (el rincón de tallado es de quien lo pidió) o -1. */
+  dueno: number;
+  cuarto: CuartoFn;
+  /** Para la tarjeta: "Taller de tallado de Bruni", la línea del lugar y la de lo que falta. */
+  nombre: string;
+  texto: string;
+  faltaTxt: string;
+  lugarTxt: string;
 }
 
 /** Cola del relleno de los cuartos y si cada casilla es boca (arreglos fijos del módulo: sin crear objetos). */
@@ -789,6 +848,15 @@ export class Obras {
       // hogar es un dormitorio; un cuarto con varios hogares o con el fuego adentro, común; el corro, al raso junto al
       // fuego (REV6A-06: un jergón lejos del fuego es "su jergón" y no cuenta para que la pareja pida nicho).
       const fn = o ? this.funcion(bed) : CuartoFn.Familia;
+      // Fase 6a, tramo 2: la calidad del cuarto pesa al despertar (solo los tramos de las puntas, y moderado).
+      if (o && fn !== CuartoFn.Corro && fn !== CuartoFn.Ninguno) {
+        const g = this.geometria(bed);
+        if (g.cerrado) {
+          const tr = this.calidadDe(g, false).tramo;
+          if (tr === Tramo.Digno) sim.people?.addThought(pid, "lugar_hermoso");
+          else if (tr === Tramo.Pelado) sim.people?.addThought(pid, "lugar_feo");
+        }
+      }
       if (fn === CuartoFn.Corro || fn === CuartoFn.Comun || fn === CuartoFn.Revuelto) {
         if (this.corro[a] < 255) this.corro[a]++;
         return fn === CuartoFn.Corro ? "durmio_en_corro" : "durmio_en_comun";
@@ -966,7 +1034,17 @@ export class Obras {
       if (!first) first = o;
       else if (o !== first) varios = true;
     }
-    if (!camas) return tall ? CuartoFn.Taller : CuartoFn.Ninguno;
+    if (!camas) {
+      if (tall) return CuartoFn.Taller;
+      if (g.fuego) return CuartoFn.Cocina;
+      const vi = vistaOf(this.sim);
+      if (vi)
+        for (let k = 0; k < t.length; k++) {
+          const ob = vi.objetoEn(t[k]);
+          if (ob && (ob.t === OBJ_ESTANTES || ob.t === OBJ_VASIJAS)) return CuartoFn.Despensa;
+        }
+      return CuartoFn.Ninguno;
+    }
     if (g.fuego) return CuartoFn.Comun;
     if (tall) return CuartoFn.Revuelto;
     return varios ? CuartoFn.Comun : CuartoFn.Familia;
@@ -990,11 +1068,15 @@ export class Obras {
       return { fn, nombre: "Al raso", porque: CUARTO.porNinguno, efecto: CUARTO.efNinguno };
     }
     if (fn === CuartoFn.Corro) return { fn, nombre: CUARTO.corro, porque: CUARTO.porCorro, efecto: CUARTO.efCorro };
+    // Fase 6a, tramo 2: los cuartos cerrados dicen su calidad y su suelo (para teñirlo mientras se mira).
+    const mas = (c: CuartoInfo): CuartoInfo => (g.cerrado ? { ...c, calidad: this.calidadDe(g, true), tiles: Array.from(g.tiles) } : c);
     if (fn === CuartoFn.Taller) {
       const d = this.tall && this.tall.dueno >= 0 ? firstName(sim, this.tall.dueno) : "la colonia";
-      return { fn, nombre: CUARTO.taller(d), porque: CUARTO.porTaller, efecto: CUARTO.efTaller };
+      return mas({ fn, nombre: CUARTO.taller(d), porque: CUARTO.porTaller, efecto: CUARTO.efTaller });
     }
-    if (fn === CuartoFn.Revuelto) return { fn, nombre: CUARTO.revuelto, porque: CUARTO.porRevuelto, efecto: CUARTO.efComun };
+    if (fn === CuartoFn.Cocina) return mas({ fn, nombre: CUARTO.cocina, porque: CUARTO.porCocina, efecto: CUARTO.efCocina });
+    if (fn === CuartoFn.Despensa) return mas({ fn, nombre: CUARTO.despensa, porque: CUARTO.porDespensa(this.objetosEn(g.tiles) || "estantes"), efecto: CUARTO.efDespensa });
+    if (fn === CuartoFn.Revuelto) return mas({ fn, nombre: CUARTO.revuelto, porque: CUARTO.porRevuelto, efecto: CUARTO.efComun });
     // Los hogares con cama adentro.
     const hs: Obra[] = [];
     for (let k = 0; k < g.tiles.length; k++) {
@@ -1002,13 +1084,278 @@ export class Obras {
       if (o && o !== this.tall && o !== this.hog && o.camas.includes(g.tiles[k]) && !hs.includes(o)) hs.push(o);
     }
     if (fn === CuartoFn.Comun)
-      return { fn, nombre: g.fuego ? CUARTO.comunFuego : CUARTO.comun, porque: g.fuego ? CUARTO.porComunFuego : CUARTO.porComun(hs.length), efecto: CUARTO.efComun };
+      return mas({ fn, nombre: g.fuego ? CUARTO.comunFuego : CUARTO.comun, porque: g.fuego ? CUARTO.porComunFuego : CUARTO.porComun(hs.length), efecto: CUARTO.efComun });
     const o = hs[0];
     let nombre: string;
     if (o.vacia > sim.tick) nombre = o.difunto >= 0 ? CUARTO.aquiDormia(firstName(sim, o.difunto)) : CUARTO.vacio;
     else if (o.dueno < 0) nombre = CUARTO.vacio;
     else nombre = CUARTO.familia(this.hogarDe(o));
-    return { fn, nombre, porque: CUARTO.porFamilia(g.tiles.length, g.bocas), efecto: CUARTO.efFamilia };
+    return mas({ fn, nombre, porque: CUARTO.porFamilia(g.tiles.length, g.bocas), efecto: CUARTO.efFamilia });
+  }
+
+  // ---------------------------------------------------------------- fase 6a, tramo 2: calidad de los cuartos
+
+  /**
+   * El tramo de calidad del cuarto cerrado donde está la casilla `pos` (null si no es un cuarto cerrado). Función pura
+   * del mapa, las obras, los objetos, las hogueras y los bancales: no se guarda y leerla no cambia nada.
+   */
+  calidad(pos: number): CalidadInfo | null {
+    const m = this.sim.map;
+    if (pos < 0 || pos >= m.size || !m.walkable(pos)) return null;
+    const g = this.geometria(pos);
+    return g.cerrado ? this.calidadDe(g, true) : null;
+  }
+
+  /** Lo que hay adentro (objetos del saber), dicho en una frase corta: "los estantes y las vasijas". */
+  private objetosEn(tiles: Int32Array): string {
+    const vi = vistaOf(this.sim);
+    if (!vi) return "";
+    const que: string[] = [];
+    for (let k = 0; k < tiles.length; k++) {
+      const t = tiles[k] === vi.tabla ? OBJ_TABLA : (vi.objetoEn(tiles[k])?.t ?? -1);
+      const n = OBJETO_EN_CUARTO[t];
+      if (n && !que.includes(n)) que.push(n);
+    }
+    return joinY(que);
+  }
+
+  /**
+   * La luz de un cuarto: 2 si tiene una hoguera encendida adentro, 1 si le llega la de una a HEARTH_RADIUS o menos de
+   * su caja, 3 si tiene (o toca) un bancal de luz fría que alumbra, 0 si está a oscuras.
+   */
+  private luzDe(g: Geo): number {
+    const sim = this.sim;
+    const m = sim.map;
+    const sa = stoneAgeOf(sim);
+    let cerca = false;
+    if (sa)
+      for (let h = 0; h < sa.hearthPos.length; h++) {
+        const p = sa.hearthPos[h];
+        if (sa.hearthFuel[h] <= 0 || m.zOf(p) !== g.z) continue;
+        const x = m.xOf(p),
+          y = m.yOf(p);
+        if (x >= g.x0 && x <= g.x1 && y >= g.y0 && y <= g.y1 && g.tiles.includes(p)) return 2;
+        const dx = x < g.x0 ? g.x0 - x : x > g.x1 ? x - g.x1 : 0,
+          dy = y < g.y0 ? g.y0 - y : y > g.y1 ? y - g.y1 : 0;
+        if (Math.max(dx, dy) <= HEARTH_RADIUS) cerca = true;
+      }
+    if (cerca) return 1;
+    const hu = huertosOf(sim);
+    if (hu) for (let k = 0; k < g.tiles.length; k++) if (m.tiles[g.tiles[k]] === Tile.Farm && hu.luzFriaEn(g.tiles[k])) return 3;
+    return 0;
+  }
+
+  /**
+   * Suma la calidad (regla 6): espacio por cabeza, paredes, luz, lo que hay adentro y lo que estorba. `texto`: arma
+   * las causas y lo que falta (la tarjeta); sin él, solo el tramo (al despertar). Sin crear objetos sin texto.
+   */
+  private calidadDe(g: Geo, texto: boolean): CalidadInfo {
+    const sim = this.sim;
+    const m = sim.map;
+    const W = m.w,
+      plane = W * m.h;
+    const t = g.tiles;
+    const n = t.length;
+    const causas: string[] = [];
+    const sig = (v: number, s: string) => {
+      if (texto) causas.push(`${v > 0 ? "+" : "−"}${Math.abs(v)} ${s}`);
+      return v;
+    };
+    let pts = 0;
+    // Espacio por cabeza: las camas del cuarto (sin camas, el suelo).
+    let camas = 0;
+    for (let k = 0; k < n; k++) {
+      const o = this.byPos.get(t[k]);
+      if (o && o !== this.tall && o !== this.hog && o.camas.includes(t[k])) camas++;
+    }
+    let per = 0;
+    if (camas > 0) {
+      per = Math.floor(n / camas);
+      if (per <= 1 && camas >= 3) pts += sig(-1, CALIDAD.estrecho(n, camas));
+      else if (per >= 8) pts += sig(2, CALIDAD.amplio(n, camas));
+      else if (per >= 4) pts += sig(1, CALIDAD.holgado(n, camas));
+    } else if (n < 4) pts += sig(-1, CALIDAD.chico);
+    // Paredes: de tierra se desgranan; con agua, rezuma.
+    let roca = 0,
+      tierra = 0,
+      agua = false;
+    for (let k = 0; k < n; k++) {
+      const i = t[k];
+      const x = i % W,
+        y = Math.floor((i % plane) / W);
+      for (let d = 0; d < 4; d++) {
+        const xx = x + DX[d],
+          yy = y + DY[d];
+        if (xx < 0 || yy < 0 || xx >= W || yy >= m.h) continue;
+        const nb = i + DX[d] + DY[d] * W;
+        const tt = m.tiles[nb];
+        if (tt === Tile.Water) agua = true;
+        else if (tt === Tile.Soil || tt === Tile.Fungus) tierra++;
+        else if (tt === Tile.Rock || tt === Tile.Ore) roca++;
+      }
+    }
+    if (agua) pts += sig(-2, CALIDAD.agua);
+    else if (tierra * 2 > tierra + roca) pts += sig(-1, CALIDAD.tierra);
+    // Luz.
+    const luz = this.luzDe(g);
+    if (luz === 2) pts += sig(1, CALIDAD.fuegoAdentro);
+    else if (luz === 1) pts += sig(1, CALIDAD.fuegoCerca);
+    else if (luz === 3) pts += sig(1, CALIDAD.luzFria);
+    else pts += sig(-1, CALIDAD.oscuro);
+    // Lo que hay adentro: cada cosa distinta del saber suma (dos como mucho); una tumba resta.
+    const vi = vistaOf(sim);
+    let tipos = 0,
+      tumba = false;
+    if (vi)
+      for (let k = 0; k < n; k++) {
+        const ty = t[k] === vi.tabla ? OBJ_TABLA : (vi.objetoEn(t[k])?.t ?? -1);
+        if (ty < 0) continue;
+        if (ty === OBJ_PIEDRA) tumba = true;
+        else tipos |= 1 << ty;
+      }
+    let nt = 0;
+    for (let b = tipos; b; b &= b - 1) nt++;
+    if (nt > 0) pts += sig(Math.min(2, nt), CALIDAD.objetos(texto ? this.objetosEn(t) : ""));
+    if (tumba) pts += sig(-1, CALIDAD.tumba);
+    const tramo = pts >= TRAMO_DESDE[2] ? Tramo.Digno : pts >= TRAMO_DESDE[1] ? Tramo.Cuidado : pts >= TRAMO_DESDE[0] ? Tramo.Sencillo : Tramo.Pelado;
+    let sube = "";
+    if (texto && tramo !== Tramo.Digno) {
+      const que = agua ? CALIDAD.subeSeco : luz === 0 ? CALIDAD.subeLuz : camas > 0 && per < 8 ? CALIDAD.subeEspacio : nt < 2 ? CALIDAD.subeObjetos : "";
+      if (que) sube = CALIDAD.sube(que);
+    }
+    return { tramo, nombre: CALIDAD.tramo[tramo], puntos: pts, causas, sube, efecto: CALIDAD.efecto[tramo] };
+  }
+
+  // ---------------------------------------------------------------- fase 6a, tramo 2: talleres deducidos (contrato 6g)
+
+  /** Fase 6g: ¿hay un banco de trabajo en el cuarto de estas casillas? (la 6g lo pone; hasta entonces no hay bancos). */
+  bancoHook: ((tiles: Int32Array) => boolean) | null = null;
+
+  /** ¿Hay piedra (o piedra y hueso) para tallar una herramienta? */
+  private piedraAMano(): boolean {
+    const st = stoneAgeOf(this.sim);
+    const stone = this.sim.stock.stone;
+    return stone >= TOOL_STONE || (stone >= 1 && (st?.bone ?? 0) >= 1);
+  }
+
+  /** ¿Hay comida cruda para cocinar una tanda? */
+  private crudoAMano(): boolean {
+    const st = stoneAgeOf(this.sim);
+    return this.sim.stock.food - (st?.cooked ?? 0) >= COOK_RAW;
+  }
+
+  /**
+   * El taller de la casilla `pos` (contrato con la 6g): el puesto que hay ahí (el rincón de tallado o una hoguera) o,
+   * si es el suelo de un cuarto cerrado, el puesto que hay adentro. Con `tipo`, solo ese oficio (en una hoguera sin
+   * rincón de tallado, `TallerTipo.Tallado` da el borde del fuego). null si no hay puesto.
+   */
+  tallerDe(pos: number, tipo?: TallerTipo): TallerInfo | null {
+    const m = this.sim.map;
+    if (pos < 0 || pos >= m.size) return null;
+    const p = this.puestoEn(pos, tipo);
+    if (p >= 0) return this.tallerEn(p, tipo);
+    if (!m.walkable(pos)) return null;
+    const g = this.geometria(pos);
+    if (!g.cerrado) return null;
+    for (let k = 0; k < g.tiles.length; k++) {
+      const q = this.puestoEn(g.tiles[k], tipo);
+      if (q >= 0) return this.tallerEn(q, tipo);
+    }
+    return null;
+  }
+
+  /** `pos` si es un puesto (del oficio `tipo`, si se da), o -1. */
+  private puestoEn(pos: number, tipo?: TallerTipo): number {
+    const o = this.tall;
+    if (o && o.pos === pos && o.estado === ObraEstado.Hecha && (tipo === undefined || tipo === TallerTipo.Tallado)) return pos;
+    if (this.sim.map.tiles[pos] !== Tile.Hearth) return -1;
+    if (tipo === TallerTipo.Tallado) return this.tallado() ? -1 : pos;
+    const sa = stoneAgeOf(this.sim);
+    const h = sa ? sa.hearthPos.indexOf(pos) : -1;
+    return h >= 0 && sa!.hearthFuel[h] > 0 ? pos : -1;
+  }
+
+  /** ¿El rincón de tallado está hecho (y es suelo)? */
+  private tallado(): boolean {
+    const o = this.tall;
+    return !!o && o.estado === ObraEstado.Hecha && this.sim.map.tiles[o.pos] === Tile.Open;
+  }
+
+  /**
+   * Dónde se trabaja hoy el oficio `tipo` (contrato con la 6g): tallado, en el rincón si está hecho o en el borde de la
+   * primera hoguera encendida (o de la primera, si ninguna arde); cocina, en la hoguera encendida de mejor grado. null
+   * si no hay dónde (sin hoguera). La 6g suma `lugar` a los puntos de mano de lo que se hace.
+   */
+  tallerDeOficio(tipo: TallerTipo): TallerInfo | null {
+    if (tipo === TallerTipo.Tallado && this.tallado()) return this.tallerEn(this.tall!.pos, tipo);
+    const sa = stoneAgeOf(this.sim);
+    if (!sa || !sa.hearthPos.length) return null;
+    let best: TallerInfo | null = null;
+    for (let h = 0; h < sa.hearthPos.length; h++) {
+      if (sa.hearthFuel[h] <= 0) continue;
+      const t = this.tallerEn(sa.hearthPos[h], tipo);
+      if (tipo === TallerTipo.Tallado) return t;
+      if (!best || t.grado > best.grado) best = t;
+    }
+    if (!best && tipo === TallerTipo.Tallado) return this.tallerEn(sa.hearthPos[0], tipo);
+    return best;
+  }
+
+  /** Todos los puestos de hoy (el rincón de tallado y las hogueras encendidas como cocina), para la lente de oficios. */
+  talleres(): TallerInfo[] {
+    const out: TallerInfo[] = [];
+    const t = this.tallerDeOficio(TallerTipo.Tallado);
+    if (t) out.push(t);
+    const sa = stoneAgeOf(this.sim);
+    if (sa) for (let h = 0; h < sa.hearthPos.length; h++) if (sa.hearthFuel[h] > 0) out.push(this.tallerEn(sa.hearthPos[h], TallerTipo.Cocina));
+    return out;
+  }
+
+  /** El taller del puesto `p` (el rincón de tallado o una hoguera): grado, lugar y lo que le falta. */
+  private tallerEn(p: number, tipo0?: TallerTipo): TallerInfo {
+    const sim = this.sim;
+    const m = sim.map;
+    const esRincon = !!this.tall && this.tall.pos === p && this.tallado();
+    const tipo = tipo0 ?? (esRincon ? TallerTipo.Tallado : TallerTipo.Cocina);
+    const def = TALLERES[tipo];
+    const borde = tipo === TallerTipo.Tallado && !esRincon;
+    const g = m.walkable(p) ? this.geometria(p) : null;
+    const fn = g && g.cerrado ? this.funcion(p) : CuartoFn.Ninguno;
+    const propio = tipo === TallerTipo.Tallado ? fn === CuartoFn.Taller : fn === CuartoFn.Cocina;
+    const luz = m.zOf(p) === 0 || tipo === TallerTipo.Cocina || (g !== null && (g.cerrado ? this.luzDe(g) > 0 : this.esCorro(p) || this.luzCerca(p)));
+    const material = tipo === TallerTipo.Tallado ? this.piedraAMano() : this.crudoAMano();
+    let pieza = false;
+    if (g && g.cerrado) {
+      if (tipo === TallerTipo.Tallado) pieza = this.bancoHook?.(g.tiles) ?? false;
+      else {
+        const vi = vistaOf(sim);
+        if (vi) for (let k = 0; k < g.tiles.length && !pieza; k++) pieza = vi.objetoEn(g.tiles[k])?.t === OBJ_HORNO;
+      }
+    }
+    const falta: TallerCosa[] = [];
+    if (borde) falta.push(TallerCosa.Puesto);
+    if (!propio) falta.push(TallerCosa.Cuarto);
+    if (!pieza) falta.push(TallerCosa.Pieza);
+    if (!luz) falta.push(TallerCosa.Luz);
+    if (!material) falta.push(TallerCosa.Material);
+    const grado = borde ? TallerGrado.Aire : !propio ? TallerGrado.Rincon : pieza && luz && material ? TallerGrado.Completo : TallerGrado.Taller;
+    const lugar = LUGAR_PUNTOS[grado];
+    const dueno = esRincon ? this.tall!.dueno : -1;
+    let nombre = def.grados[grado];
+    if (dueno >= 0 && grado !== TallerGrado.Aire) nombre += ` ${TALLER.de(firstName(sim, dueno))}`;
+    const texto = borde ? TALLER.borde : fn === CuartoFn.Revuelto || fn === CuartoFn.Comun || fn === CuartoFn.Familia ? TALLER.revuelto : "";
+    const faltaTxt = falta.length ? TALLER.falta(joinY(falta.map((c) => def.cosas[c]))) : TALLER.completo;
+    return { tipo, pos: p, grado, lugar, falta, luz, material, pieza, dueno, cuarto: fn, nombre, texto, faltaTxt, lugarTxt: TALLER.lugar(lugar) };
+  }
+
+  /** ¿Le llega a la casilla la luz de una hoguera encendida (HEARTH_RADIUS, mismo nivel)? */
+  private luzCerca(i: number): boolean {
+    const sa = stoneAgeOf(this.sim);
+    if (!sa) return false;
+    const m = this.sim.map;
+    for (let h = 0; h < sa.hearthPos.length; h++)
+      if (sa.hearthFuel[h] > 0 && m.zOf(sa.hearthPos[h]) === m.zOf(i) && dist(m, sa.hearthPos[h], i) <= HEARTH_RADIUS) return true;
+    return false;
   }
 
   /** "Durna y Ovo", "Ruda y su hijo", "Durna, Ovo y sus hijos": el hogar que duerme en la obra. */

@@ -255,6 +255,10 @@ export const enum CuartoFn {
   Taller = 4,
   /** Camas en el taller, sin fuego que lo haga sala común. */
   Revuelto = 5,
+  /** Fase 6a, tramo 2: cuarto cerrado sin camas con la hoguera adentro (el fogón de la colonia). */
+  Cocina = 6,
+  /** Fase 6a, tramo 2: cuarto cerrado sin camas ni fuego con estantes o vasijas: donde se guarda la comida. */
+  Despensa = 7,
 }
 
 /** Casillas de suelo que puede tener un cuarto (el relleno se corta ahí: más grande es una galería abierta). */
@@ -286,8 +290,148 @@ export const CUARTO = {
   efNinguno: "Quien duerme aquí: «Durmió en su jergón» (+2), menos que en un cuarto propio.",
   efTaller: "Aquí talla quien lo pidió; los demás tallan en el borde del fuego.",
   /** Para "Su lugar" de la ficha: "en el dormitorio común", "en el corro del fuego". */
-  en: ["en su jergón, al raso", "en su dormitorio", "en el dormitorio común", "en el corro del fuego", "en el taller", "en un cuarto revuelto"] as readonly string[],
+  en: ["en su jergón, al raso", "en su dormitorio", "en el dormitorio común", "en el corro del fuego", "en el taller", "en un cuarto revuelto", "en la cocina", "en la despensa"] as readonly string[],
+  cocina: "Cocina",
+  despensa: "Despensa",
+  porCocina: "Cuarto cerrado con la hoguera adentro y sin camas: aquí se cocina.",
+  porDespensa: (que: string) => `Cuarto cerrado sin camas ni fuego, con ${que}: aquí se guarda la comida.`,
+  efCocina: "Quien cocina aquí lo hace en su lugar, no al paso.",
+  efDespensa: "Lo que se guarda aquí está lejos del calor y del paso.",
 } as const;
+
+// ------------------------------------------------------------------ fase 6a, tramo 2: calidad de los cuartos
+
+/**
+ * La calidad de un cuarto en cuatro tramos anchos (regla 6 de "Construcción"; decisión "Fase 6a, tramo 2" en
+ * docs/decisiones.md). Sale de pocas cosas que se ven y cambian despacio: espacio por cabeza, paredes, luz, lo que hay
+ * adentro y lo que estorba. Se suma en puntos enteros; el tramo es un rango ancho de la suma.
+ */
+export const enum Tramo {
+  Pelado = 0,
+  Sencillo = 1,
+  Cuidado = 2,
+  Digno = 3,
+}
+
+/** Desde cuántos puntos empieza cada tramo (Sencillo, Cuidado, Digno); por debajo del primero, Pelado. */
+export const TRAMO_DESDE = [-1, 2, 4] as const;
+
+/** Lo que suma o resta a la calidad (el porqué del tramo). Textos ≤ 40. */
+export const CALIDAD = {
+  tramo: ["pelado", "sencillo", "cuidado", "digno"] as readonly string[],
+  /** Espacio por cabeza (camas; en un cuarto sin camas, el suelo). */
+  estrecho: (n: number, c: number) => `estrecho: ${n} ${n === 1 ? "casilla" : "casillas"} para ${c}`,
+  holgado: (n: number, c: number) => `holgado: ${n} casillas para ${c}`,
+  amplio: (n: number, c: number) => `amplio: ${n} casillas para ${c}`,
+  chico: "chico: menos de 4 casillas",
+  tierra: "paredes de tierra que se desgranan",
+  agua: "rezuma: hay agua en la pared",
+  fuegoAdentro: "la luz del fuego adentro",
+  fuegoCerca: "le llega la luz del fuego",
+  luzFria: "luz fría de los hongos",
+  oscuro: "oscuro: no llega luz",
+  objetos: (que: string) => `adentro: ${que}`,
+  tumba: "una tumba adentro",
+  /** Lo que el tramo hace al despertar (tarjeta). */
+  efecto: [
+    "Al despertar: «Le pesa vivir entre escombros» (−4).",
+    "",
+    "",
+    "Al despertar: «Una sala digna de los ancestros» (+5).",
+  ] as readonly string[],
+  /** Lo que más falta para subir un tramo (una línea). */
+  sube: (que: string) => `Para subir: ${que}.`,
+  subeLuz: "luz (una hoguera cerca u hongos de luz fría)",
+  subeEspacio: "más espacio por cabeza",
+  subeObjetos: "cosas adentro (estantes, vasijas, el círculo)",
+  subeSeco: "alejarlo del agua",
+} as const;
+
+/** Cosas del saber (objetos de vista.ts) por su tipo: cómo se nombran adentro de un cuarto. */
+export const OBJETO_EN_CUARTO: Readonly<Record<number, string>> = {
+  1: "la tabla de muescas",
+  2: "el ahumadero",
+  3: "las vasijas",
+  4: "el horno",
+  5: "los estantes",
+  6: "el círculo de piedras",
+};
+
+// ------------------------------------------------------------------ fase 6a, tramo 2: talleres deducidos
+
+/**
+ * Talleres deducidos (cimiento 13d; contrato para la 6g, "Elaboración: lo que se hace con las manos", regla 5). Un
+ * taller es un PUESTO (donde se trabaja un oficio) y su GRADO sale del lugar: al aire o donde se pueda (−2), rincón de
+ * su oficio (0), taller con lo suyo (+1: cuarto cerrado de ese oficio, sin camas) y taller completo (+2: además su
+ * pieza, luz y el material a mano). No se guarda: se deduce del mapa, las obras y los objetos.
+ * Agregar al final (la 6g suma alfar, costura, cestería...).
+ */
+export const enum TallerTipo {
+  Tallado = 0,
+  Cocina = 1,
+}
+
+export const enum TallerGrado {
+  Aire = 0,
+  Rincon = 1,
+  Taller = 2,
+  Completo = 3,
+}
+
+/** Puntos de lugar de cada grado (regla 5 de "Elaboración"). */
+export const LUGAR_PUNTOS = [-2, 0, 1, 2] as const;
+
+/** Lo que tiene o le falta a un taller para el grado siguiente. */
+export const enum TallerCosa {
+  /** Un puesto propio (el rincón): sin él se trabaja donde se pueda. */
+  Puesto = 0,
+  /** Un cuarto cerrado de su oficio (sin camas). */
+  Cuarto = 1,
+  /** Su pieza: el banco de trabajo (tallado, lo trae la 6g) o el horno (cocina). */
+  Pieza = 2,
+  Luz = 3,
+  /** El material a mano (piedra para tallar, comida cruda para cocinar). */
+  Material = 4,
+}
+
+export interface TallerDef {
+  id: string;
+  /** "Taller de tallado", "Cocina". */
+  nombre: string;
+  /** Nombre del puesto en cada grado (Aire, Rincón, Taller, Completo). */
+  grados: readonly [string, string, string, string];
+  /** Oficio (id de SKILLS de people/api) que trabaja aquí. */
+  oficio: string;
+  /** Nombre de las cosas que le pueden faltar (TallerCosa). */
+  cosas: readonly [string, string, string, string, string];
+}
+
+export const TALLERES: readonly TallerDef[] = [
+  {
+    id: "tallado",
+    nombre: "Taller de tallado",
+    grados: ["Tallan en el borde del fuego", "Rincón de tallado", "Taller de tallado", "Taller de tallado completo"],
+    oficio: "artesania",
+    cosas: ["un rincón propio", "un cuarto cerrado sin camas", "banco de trabajo", "luz", "piedra a mano"],
+  },
+  {
+    id: "cocina",
+    nombre: "Cocina",
+    grados: ["Cocinan al paso", "Fogón", "Cocina", "Cocina completa"],
+    oficio: "cocina",
+    cosas: ["un fuego", "un cuarto cerrado sin camas", "horno", "luz", "comida cruda"],
+  },
+];
+
+/** Textos de la tarjeta del taller (≤ 120). */
+export const TALLER = {
+  lugar: (p: number) => `Lugar para la calidad de lo que se hace: ${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p)}.`,
+  falta: (que: string) => `Le falta: ${que}.`,
+  completo: "No le falta nada.",
+  de: (a: string) => `de ${a}`,
+  borde: "Sin rincón propio: tallan en el borde de la hoguera, donde haya lugar.",
+  revuelto: "Hay camas en el cuarto: ni se trabaja ni se duerme a gusto.",
+};
 
 /** Mover (cimiento 13c) una obra que hacen solos: qué se toca y por qué no sirve un sitio (la barra lo dice). */
 export const MOVER = {

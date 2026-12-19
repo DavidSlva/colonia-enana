@@ -1207,6 +1207,9 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
     const c = ob.cuarto(i);
     if (c) out.cuarto = c;
   }
+  // Fase 6a, tramo 2: el taller deducido (el puesto o el cuarto que lo tiene).
+  const tl = ob?.tallerDe(i);
+  if (tl) out.taller = tl;
   const no = ob?.zonaProhibida(i);
   if (no) out.noObras = no;
   return out;

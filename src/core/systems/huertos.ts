@@ -1169,6 +1169,17 @@ export class Huertos {
     return k === undefined || k < 0 ? -1 : k;
   }
 
+  /**
+   * Fase 6a, tramo 2: ¿la casilla es de un bancal de luz fría que ya alumbra (crece o maduro)? Para la luz de los
+   * cuartos. No rehace los bancales (lo hace `settleHooks` al final de cada tick): leer no cambia nada.
+   */
+  luzFriaEn(i: number): boolean {
+    const k = this.byTile.get(i);
+    if (k === undefined || k < 0) return false;
+    const b = this.bancales[k];
+    return !!b && b.crop === LUZ && b.stage >= Etapa.Crece && b.stage <= Etapa.Pasado;
+  }
+
   /** La tarjeta del bancal de la casilla `i` (o null). Tres líneas de ≤ 52 letras (ficha fina §5). */
   view(i: number): BancalView | null {
     const k = this.bancalAt(i);

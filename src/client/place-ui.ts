@@ -6,7 +6,7 @@
 import { Tile } from "../core/map";
 import type { TileMsg, DangerInfo, WaterTileInfo } from "../core/protocol";
 import { esc } from "./colony-ui";
-import { obraHtml, noObrasHtml, obraTitulo, cuartoHtml } from "./obras-ui";
+import { obraHtml, noObrasHtml, obraTitulo, cuartoHtml, tallerHtml } from "./obras-ui";
 import { aguaTileHtml } from "./agua-ui";
 
 /** Color de la lente 🌱 según el % (el mismo que `lensColor` de render.ts, sin cargar el dibujante). */
@@ -70,6 +70,7 @@ export function tileCardHtml(t: TileMsg): string {
   if (t.objeto) h += `<h4>${esc(t.objeto.titulo)}</h4><p class="card-text">${esc(t.objeto.texto)}</p>`;
   if (t.obra) h += obraHtml(t.obra);
   else if (t.cuarto) h += cuartoHtml(t.cuarto); // fase 6a-2: el suelo de un cuarto dice qué cuarto es
+  if (t.taller) h += tallerHtml(t.taller); // fase 6a, tramo 2: el taller deducido
   if (t.noObras) h += noObrasHtml(t.noObras);
   return h;
 }
