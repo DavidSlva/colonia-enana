@@ -2312,12 +2312,12 @@ Se probó además que la demanda de la reserva subiera de a un cuarto por día e
 
 **Lo que decidimos.**
 1. **"Despierta" es la media de tres futuros** desde la misma partida guardada (cada flujo de azar corrido 0, 1 y 2 pasos), no uno solo (`fidelidad` en `ciudades/testkit.ts`).
-2. **Por semilla** (`fallaFidelidad`): la gente a menos de 15 % (sin cambio); la comida media a menos de 15 %, o, si la despierta cambió más de lo que su historia deja ver, **no peor que repetir el año más 10 puntos**; y nunca a más de 30 %.
-3. **En el panel** (6 semillas: 2026, 7, 42 y las 3, 11 y 13, de las que más cambian de un año al otro), la comida media dormida queda **a menos de 15 % en la media** (la prueba del principal). El espíritu de David se mantiene: el 15 % sigue siendo la vara, ahora contra lo que de verdad da jugarla y sin que una semilla con suerte decida.
-4. **El modelo mejora de verdad:** perfil sin bajones (arriba). Sin cambio de formato: es el paso diario, así que una partida con una dormida guardada sigue cargando (su comida dormida sube un poco).
+2. **Por semilla** (`fallaFidelidad`), la misma regla para la gente y la comida media: a menos de 15 %, o, si la despierta cambió más de lo que su historia deja ver, **no peor que la persistencia más 10 puntos** (repetir el año: la comida media del año antes; la gente de hoy, sin cambios); y nunca a más de 30 %. La gente necesita la misma salida que la comida: con 15 personas, 15 % son 2,25 personas, y un año sin nacimientos seguido de uno con tres (una pareja nueva) no se ve en la historia.
+3. **En el panel** (6 semillas: 2026, 7, 42 y las 3, 11 y 13, de las que más cambian de un año al otro), gente y comida dormidas quedan **a menos de 15 % en la media** (la prueba del principal). El espíritu de David se mantiene: el 15 % sigue siendo la vara, ahora contra lo que de verdad da jugarla y sin que una semilla con suerte decida.
+4. **El modelo mejora de verdad:** perfil sin bajones (arriba), y **los nacimientos no bajan de lo que esperan las parejas de hoy** (`People.nacimientosEsperados`: embarazos en curso y parejas fértiles con la misma cuenta de la pasada de vida, por los días libres tras la crianza): un año sin suerte ya no enseña "nadie nace" (semilla 2026: 13 dormida contra 15,3 despierta pasa a 14). Sin cambio de formato: es el paso diario, así que una partida con una dormida guardada sigue cargando (su comida dormida sube un poco).
 5. `npm test` sigue con la semilla 1 y un solo futuro (barato), con la misma regla por semilla.
 
-**Medido (6 partes, `LENTO=1`, ~9 a 22 s cada una con carga).** Comida dormida contra la media despierta: 2026 3 %, 7 8 %, 42 11 %, 3 6 %, 11 13 %, 13 20 % (repetir el año: 26 %, así que pasa por la regla 2). Media del panel 10,2 % (repetir el año: 17,7 %). Gente: 0 a 9 %. Pasan las 6 partes y el principal; `docs/diseno.md` (regla 5 de "Varias ciudades" y la *Lista cuando* de la 7b) dice la medida nueva.
+**Medido (6 partes, `LENTO=1`, ~10 a 23 s cada una con carga).** Antes de la despensa llena (entrada siguiente): comida dormida contra la media despierta 2026 3 %, 7 8 %, 42 11 %, 3 6 %, 11 13 %, 13 20 % (repetir el año: 26 %, pasa por la regla 2); panel 10,2 % (repetir el año 17,7 %). Con la despensa llena la comida despierta se vuelve mucho más pareja de un año al otro y, sobre main 536755f: comida 0,2 a 8,4 % (panel 3,9 %; repetir el año 2,9 %), gente 0 a 15,2 % (panel 5,5 %; la semilla 13, 13 contra 15,3, pasa porque quedarse igual da lo mismo). Pasan las 6 partes y el principal; `docs/diseno.md` (regla 5 de "Varias ciudades" y la *Lista cuando* de la 7b) dice la medida nueva.
 
 ## 2026-12-19 · La despensa llena: no se siembra más (ECON-01, margen) y el invierno que no hiela
 
@@ -2333,7 +2333,17 @@ Se probó además que la demanda de la reserva subiera de a un cuarto por día e
 2. **Donde el invierno no hiela y la ladera da, se acopia como en otoño** (`forageTargetDays` con el clima, `forage.ts`): la meta de la recolección en invierno era 1,5 días porque en el invierno de siempre los hongos se hielan; en la selva y el invierno suave la ladera sigue dando y lo guardado se sigue pudriendo (3,5 % por día en la selva), así que la colonia sigue juntando hasta la meta del otoño (8 días). La selva simple, semilla 5, pasa su primer invierno con 108 (16 vivos) en vez de 62.
 3. Lo que no hicimos: subir la cocina (sube toda la comida, al revés de ECON-01), ni pedir que los que llegan cuenten en la cuenta del invierno (lo probé: la cuenta ya incluye lo que la recolección juntaría y no frenó a nadie; la mínima pasó de 62 a 75), ni tocar las pruebas.
 
-**Medido** (todas las partes de `comida` de a una, 20 semillas, y las de `mapa-local` del mundo con tundra y selva, a mano con desierto y selva, y la real de tundra, selva y bosque): ver la tabla al pie de esta entrada.
+**Medido** (sobre main 536755f, `LENTO=1`, de a una parte):
+
+| Prueba | Antes (1eea107) | Con la despensa llena y el invierno que no hiela |
+|---|---|---|
+| ECON-01, 20 semillas, normal: días por cabeza al final del otoño | 13,4 a 59,6 (semilla 2, año 4: 59,6) | 13,4 a 47,3 (semilla 2: 38,5 · 20,8 · 37,8 · 46,1 · 20,9) |
+| ECON-01, descuidada: semillas con peste | 20 de 20 | 20 de 20, ninguna muere |
+| `mapa-local` mundo: selva, simple, mínima de invierno (semillas 5 y 2026) | 62 y 118 (falla: 62 < 5 × 19) | 108 y 118 (pasa) |
+| `mapa-local` mundo: tundra; a mano: desierto y selva; real: tundra, selva y bosque | pasan | pasan (real selva simple 115, adaptada 130) |
+| Fidelidad de la ciudad dormida (6 partes) | 2 fallan | pasan; panel comida 3,9 %, gente 5,5 % |
+
+Las pruebas de `huertos.test.ts` que medían el huerto "con comida de sobra" (2 000 para 1 a 4 enanos) ahora mantienen la despensa en 25 días por cabeza (un sistema de la prueba), y la de `systems.test.ts` siembra con 60 para 3: la despensa llena les paraba la siembra, que es justo lo nuevo. En `npm test` solo fallaron dos pruebas de tiempo con la máquina a carga 8 (`mapa-grande`, `eventos: rendimiento`); solas pasan.
 
 ## 2026-12-19 · Fase 7, tramo 3: leyes con su porqué, clases y gobierno por era y por ciudad
 

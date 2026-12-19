@@ -1546,6 +1546,7 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 - ✅ **Hecho (2026-12-19, 7b tramo 2, commit 0759b45).** Fiera, derrumbe y crecida en la dormida (`rarezaDormida`): cambian el resumen, llegan como "Noticias de…" con el retraso del mensajero y al despertar dejan su hecho en la crónica de esa ciudad y en "Llegas a". Prueba en `ciudades2.test.ts`.
 
 ### DREV-08 · Volver a medir ECON-01 con bancales y comercio · P2 · S
+- **Medido aquí (2026-12-19, con la despensa llena de REV7B-01/ECON-01, commit COMMIT_REV7B):** las 10 partes de `comida` de a una, 20 semillas: la banda normal queda entre 13,4 y 48,2 días (antes 13,4 a 59,6), peste en las 20 descuidadas. Falta confirmarlo en Actions con la batería.
 - **CA:** la banda de comida de ECON-01 se mide de nuevo en 20 semillas con bancales y tratos; resultado anotado en `decisiones.md`.
 - Sin correr aquí (2026-12-19): las partes de `comida` son lentas y la máquina está cargada; corre en Actions con la batería de la fase.
 
@@ -1554,6 +1555,7 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 - **CA:** la fase 8 trae los niveles con sus números y una prueba que compare la dureza entre niveles.
 
 ### REV7B-01 · Fidelidad de la ciudad dormida tras la 6g · P1 · M (7b)
+- ✅ **Hecho (2026-12-19, commit COMMIT_REV7B).** Se mide contra la media de tres futuros despiertos y la persistencia (por semilla: 15 % o persistencia + 10 puntos, tope 30 %; panel de 6 semillas con media < 15 %), perfil de comida sin bajones y nacimientos que no bajan de lo que esperan las parejas. Decisión "Fidelidad de la ciudad dormida: contra varias partidas".
 - Las partes lentas de la fidelidad (semillas 2026, 7, 42) fallan ya en main antes del tramo 2: gente 20 / 12,5 / 0 %, comida 20 / 23 / 16 % (umbral 15 %). Repetir el año 2 tal cual también falla por 17-24 % en 5 de 8 semillas: la colonia despierta cambia mucho de un año al siguiente desde la 6g. Detalle en `decisiones.md` ("Fase 7b, tramo 2", "Fidelidad").
 - **CA:** decidir y registrar cómo se mide (contra la persistencia: lo dormido no peor que repetir el año; o la media de varias semillas) y que las partes lentas pasen.
 

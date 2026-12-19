@@ -27,6 +27,7 @@ import { Tier } from "./agents";
 import { CONTRAST_SITES } from "./testing/lugares";
 import { perfLimit } from "./testing/perf";
 import { elaboracionOf } from "./elaboracion";
+import { DESPENSA_LLENA_DIAS } from "./systems/tuning";
 
 const run = (sim: Sim, ticks: number) => {
   for (let t = 0; t < ticks; t++) sim.step();
@@ -34,7 +35,8 @@ const run = (sim: Sim, ticks: number) => {
 
 /**
  * Una galería de 21×9 en el nivel 1 con roca alrededor, agua en la pared del oeste (rinde entero) y los enanos
- * adentro; un bancal de `w`×`h` desde (12, 16). Comida de sobra, para medir solo el huerto.
+ * adentro; un bancal de `w`×`h` desde (12, 16). Comida de sobra, para medir solo el huerto: la despensa se mantiene
+ * en DESPENSA_LLENA_DIAS − 5 días por cabeza (sin hambre y sin llegar a la despensa llena, que para la siembra).
  */
 function gallery(seed: number, colonists: number, w: number, h: number, site?: SiteParams): Sim {
   const sim = new Sim({ w: 40, h: 40, d: 3, seed, colonists, ...(site ? { site } : {}) });
@@ -46,7 +48,9 @@ function gallery(seed: number, colonists: number, w: number, h: number, site?: S
   for (let a = 0; a < sim.agents.count; a++) sim.agents.pos[a] = m.idx(20 + (a % 8), 22, 1);
   m.version++;
   sim.stock.stone = 200;
-  sim.stock.food = 2000;
+  const justa = (s: Sim) => (s.stock.food = (DESPENSA_LLENA_DIAS - 5) * Math.max(1, s.agents.alive));
+  justa(sim);
+  sim.addSystem({ name: "despensa-prueba", period: 50, offset: 0, run: justa });
   sim.apply({ type: "farm", x0: 12, y0: 16, x1: 12 + w - 1, y1: 16 + h - 1, z: 1 });
   return sim;
 }
