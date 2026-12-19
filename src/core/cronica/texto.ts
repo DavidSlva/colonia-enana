@@ -223,13 +223,35 @@ export function veces(n: number): string {
 
 class Chooser {
   private last = new Map<readonly string[], number>();
+  /** Veces que salió cada variante de cada lista en esta vista (un capítulo, una biografía…). */
+  private used = new Map<readonly string[], number[]>();
   private n = 0;
   constructor(private readonly salt: string) {}
+  /**
+   * Una variante al azar (determinista), nunca la misma que la última vez y siempre una de las menos usadas
+   * en esta vista: una plantilla no vuelve hasta que salieron todas las demás (AUD6-02, decisiones 2026-12-19).
+   */
   pick<T extends string>(list: readonly T[], key: string | number = ""): T {
     const h = hashString(`${this.salt}|${key}|${this.n++}`);
-    let k = h % list.length;
+    const len = list.length;
+    let k = h % len;
     const prev = this.last.get(list as readonly string[]);
-    if (list.length > 1 && prev === k) k = (k + 1 + (h >>> 8) % (list.length - 1)) % list.length;
+    if (len > 1 && prev === k) k = (k + 1 + (h >>> 8) % (len - 1)) % len;
+    let counts = this.used.get(list as readonly string[]);
+    if (!counts) this.used.set(list as readonly string[], (counts = new Array<number>(len).fill(0)));
+    let min = counts[0];
+    for (let i = 1; i < len; i++) if (counts[i] < min) min = counts[i];
+    if (counts[k] > min) {
+      // La siguiente de las menos usadas (sin volver a la última si hay otra).
+      for (let d = 1; d < len; d++) {
+        const j = (k + d) % len;
+        if (counts[j] === min && (j !== prev || len === 2)) {
+          k = j;
+          break;
+        }
+      }
+    }
+    counts[k]++;
     this.last.set(list as readonly string[], k);
     return list[k];
   }

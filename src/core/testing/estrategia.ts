@@ -415,7 +415,13 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
   const alive = sim.agents.alive;
   // Más huerto bajo tierra mientras dé menos de FARM_TARGET raciones por enano y día (fase 6f: lo que se espera de
   // los bancales, con su semilla y sus condiciones).
-  if (s.adapted) adaptedFarms(sim, s, alive);
+  if (s.adapted) {
+    adaptedFarms(sim, s, alive);
+    // Sin piedra para más huerto, con los huertos cortos y poca comida guardada: otra sala, que al cavarla da piedra
+    // (como la simple con hambre cerca). En la selva la tierra es casi toda arcilla y arenisca blanda: sin esto la
+    // adaptada se quedaba en 0 piedra todo el primer año, con huertos para la mitad (decisiones 2026-12-19).
+    if (sim.stock.stone < FARM_COST && realFarmFood(sim) < alive * FARM_TARGET && sim.stock.food < alive * FOOD_SHORT) addRoom(sim, s);
+  }
   // Adaptada: aunque la comida venga de la caza, unos huertos junto a la hoguera dan los tallos del combustible
   // (sin ellos el fuego se apaga y la energía de la era no sube): uno por cada 3 enanos, al menos 3.
   if (s.adapted) {
