@@ -23,6 +23,8 @@
  * recalcula en la pasada de cada ELAB_PERIOD ticks.
  */
 import { Activity, Tier } from "../agents";
+import { ELDER_AGE } from "../people/life";
+import { People } from "../people";
 import { Mark, Tile } from "../map";
 import type { Command, Sim } from "../sim";
 import type { SystemsState } from "../systems/state";
@@ -87,6 +89,9 @@ const H_PRIMERA = (f: number) => 1 << (8 + f);
 const MUEBLE = -2;
 /** Tramo 2: cuerda que se trenza de un haz de tallos; rollos que se quieren a mano (más uno por nasa y por pozo). */
 const CUERDA_POR_HAZ = 2, CUERDA_BASE = 2;
+/** Años antes de ser mayor desde los que la colonia ya le guarda una piel suelta (pielPiso). */
+const PIEL_ANTES = 10;
+
 /** Pozal (G7): sacadas de agua que aguanta (una por bebedor y día) y la piel que pide uno nuevo. */
 const POZAL_DUR = 120;
 /** Encargos abiertos como mucho por ciudad (regla 15). */
@@ -771,10 +776,28 @@ export class Elaboracion {
     const stone = sim.stock.stone, bone = sa?.bone ?? 0, fuel = sa?.fuel ?? 0, hide = sa?.hide ?? 0;
     if (f === Forma.Cesto) return fuel >= 1 && (sim.saber?.unlocked("tallar") ?? true);
     if (f === Forma.Arpon) return bone >= 2 || (bone >= 1 && stone >= 1);
-    if (f === Forma.Odre) return hide >= 1 && this.sabe("odre");
-    if (f === Forma.Abrigo) return hide >= 2 && this.sabe("ropa_cosida");
+    if (f === Forma.Odre) return hide >= 1 + this.pielPiso() && this.sabe("odre");
+    if (f === Forma.Abrigo) return hide >= 2 + this.pielPiso() && this.sabe("ropa_cosida");
     if (f === Forma.Banco) return stone >= BANCO_PIEDRA + PIEDRA_PISO && this.sabe("herramienta_dura");
     return stone >= TOOL_STONE || (stone >= 1 && bone >= 1);
+  }
+
+  /**
+   * Pieles sueltas que no se gastan donde hiela (REV3-07; pruebas lentas del 19-12-2026): una por cada mayor y por cada
+   * quien le falta poco para serlo (PIEL_ANTES años). Una piel suelta abriga sin gastarse (stoneage.ts, `warmth`, primero
+   * a los mayores) y el frío solo mata a los mayores: si el odre, el pozal, el abrigo de un joven o la tira del mango
+   * se llevan la última, un viejo muere de frío en la superficie. Se calcula del estado (no se guarda).
+   */
+  pielPiso(): number {
+    const sim = this.sim;
+    if (!climateOf(sim).cold.some((x) => x)) return 0;
+    const pp = sim.people;
+    if (!(pp instanceof People)) return 0;
+    const ag = sim.agents;
+    let n = 0;
+    for (let a = 0; a < ag.count; a++)
+      if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && pp.ageOf(ag.nameId[a]) >= ELDER_AGE - PIEL_ANTES) n++;
+    return n;
   }
 
   /** ¿La colonia sabe esta clave? (sin el saber instalado, todo se sabe, como en las pruebas viejas). */
@@ -922,7 +945,7 @@ export class Elaboracion {
       this.flags[k] &= ~(FL_ATAR | FL_AVISADA);
       // G10: la vuelta de cuerda del mango; sin cuerda, una tira de cuero o un haz de fibra.
       if (this.cuerda > 0) this.cuerda--;
-      else if (sa && sa.hide > 0) sa.hide--;
+      else if (sa && sa.hide > this.pielPiso()) sa.hide--;
       else if (sa && sa.fuel > 0) sa.fuel--;
       this.version++;
       this.hechas++;
@@ -967,7 +990,7 @@ export class Elaboracion {
       mat = MAT_HUESO;
     } else if (f === Forma.Odre || f === Forma.Abrigo) {
       const need = f === Forma.Odre ? 1 : 2;
-      if (!sa || sa.hide < need) return;
+      if (!sa || sa.hide < need + this.pielPiso()) return;
       sa.hide -= need;
       mat = MAT_PIEL;
     } else if (f === Forma.Banco) {
@@ -1379,9 +1402,18 @@ export class Elaboracion {
           this.version++;
         }
       }
-      // El abrigo: a todos cuando hace frío (o antes, donde hiela fuerte).
+      // El abrigo: a todos cuando hace frío (o antes, donde hiela fuerte). Los mayores primero (los únicos a los que
+      // el frío mata): si no queda ninguno en la repisa, un joven le cede el suyo (REV3-07).
       if (this.ropa[a] < 0 && (frio || (duro && dateOf(sim.tick).season === 2))) {
-        const r = this.mejorEnRepisa(Forma.Abrigo, pid);
+        let r = this.mejorEnRepisa(Forma.Abrigo, pid);
+        if (r < 0 && pp?.lifeStage?.(pid) === 2) {
+          for (let b = 0; b < ag.count && b < this.ropa.length; b++)
+            if (this.ropa[b] >= 0 && ag.activity[b] !== Activity.Dead && pp.lifeStage(ag.nameId[b]) !== 2) {
+              r = this.ropa[b];
+              this.ropa[b] = -1;
+              break;
+            }
+        }
         if (r >= 0) {
           this.holder[r] = a;
           this.ropa[a] = r;
@@ -1446,7 +1478,7 @@ export class Elaboracion {
     const sabe = this.sabe("odre");
     const vivos = new Set<number>();
     const colgar = (pos: number, aviso: boolean): void => {
-      if (sabe && sa && sa.hide >= 1) {
+      if (sabe && sa && sa.hide >= 1 + this.pielPiso()) {
         sa.hide--;
         if (this.cuerda > 0) this.cuerda--;
         this.pozales.set(pos, POZAL_DUR);
@@ -2348,6 +2380,8 @@ export function installElaboracion(sim: Sim, st: SystemsState): Elaboracion | un
     perderArpon: (a) => e.perder(a),
     hechas: () => e.hechas,
     azadaOk: (a) => e.tiene(a, Forma.Azada) && e.tramo(e.piezaDe(a)) < 3,
+    // Quien lleva abrigo no gasta una piel suelta del almacén y no junta frío (REV3-07; pruebas lentas del 19-12-2026).
+    abrigo: (a) => a < e.ropa.length && e.ropa[a] >= 0,
   };
   st.jobs.custom[JOB_COCER] = {
     ticks: COCER_TICKS,

@@ -379,6 +379,8 @@ export interface HerrHook {
   azadaOk(a: number): boolean;
   /** Cuenta de tallas y atados terminados (obras.ts compara antes y después para saber si se talló algo). */
   hechas(): number;
+  /** Ropa (6g, tramo 2): ¿lleva puesto un abrigo? Abriga como una piel suelta, sin gastar las del almacén. */
+  abrigo?(a: number): boolean;
 }
 
 /** Datos simples para la interfaz (se pueden mandar por postMessage). Null si el módulo no está. */
@@ -1321,7 +1323,15 @@ class StoneAgeSystem {
     if (!people) return;
     const ag = sim.agents;
     const ev = eventsOf(sim);
+    // Las pieles sueltas abrigan primero a los mayores (los únicos a los que el frío mata, REV3-07): los demás toman
+    // las que sobran. Quien lleva abrigo (6g) no gasta una.
+    const mayor = (a: number) => (people.lifeStage?.(ag.nameId[a]) ?? 1) === 2;
+    const sinAbrigo = (a: number) => !this.warm(ag.pos[a]) && this.zOf(ag.pos[a]) <= COLD_MAX_Z && !this.herr?.abrigo?.(a);
+    let paraMayores = 0;
+    for (let a = 0; a < ag.count; a++)
+      if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && mayor(a) && sinAbrigo(a)) paraMayores++;
     let covered = 0;
+    let coveredMayores = 0;
     for (let a = 0; a < ag.count; a++) {
       if (ag.tier[a] !== Tier.Detailed || ag.activity[a] === Activity.Dead) continue;
       const p = ag.pos[a];
@@ -1329,9 +1339,12 @@ class StoneAgeSystem {
       // Frío extremo (REV3-07): a la intemperie (superficie, sin fuego ni piel) junta frío; si no, se le pasa.
       let exposed = false;
       if (this.warm(p)) people.addThought(pid, "calor_hoguera");
-      else if (this.zOf(p) <= COLD_MAX_Z) {
-        if (covered < this.s.hide) covered++;
-        else {
+      else if (sinAbrigo(a)) {
+        const old = mayor(a);
+        if (old ? coveredMayores < this.s.hide : covered < this.s.hide - Math.min(this.s.hide, paraMayores)) {
+          if (old) coveredMayores++;
+          else covered++;
+        } else {
           people.addThought(pid, "paso_frio");
           exposed = this.zOf(p) === 0;
         }

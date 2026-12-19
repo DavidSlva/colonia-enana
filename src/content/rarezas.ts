@@ -17,6 +17,7 @@
  *  - Textos y nombres propios (cimiento 3). Límites: título 32, texto 230, cláusula 120, opción 40, crónica 100.
  */
 import type { Condicion, Efecto, FiltroActor, Gravedad, Op, Rol, Tono, Esfera, Actor } from "./types";
+import { RAREZAS_TRAMO2 } from "./rarezas2";
 
 export type Grado = "poco_comun" | "raro" | "rarisimo" | "prodigio";
 export type Familia = "natural" | "subsuelo" | "animal" | "salud" | "social" | "hallazgo" | "prodigio";
@@ -197,9 +198,13 @@ export const GRADOS: Readonly<Record<Grado, { costo: number; nombre: string }>> 
 export const PRESUPUESTO = {
   /**
    * Ritmo de todo el catálogo (%), sobre la `tasa` de cada detonante. DREV-01 (19-12-2026): 150 con el tramo 1 (16
-   * detonantes), para llegar a cerca de 2 sucesos por década; baja cuando entre el resto del catálogo.
+   * detonantes), para llegar a cerca de 2 sucesos por década. 4 con el segundo lote (31 detonantes, 19-12-2026): con
+   * 150 (y aun con 80) casi todo detonante posible salía en los 30 años de la prueba (3,2–3,5 por década, sobre la
+   * banda de 0,5 a 2) y salía temprano, con las mismas piezas en todas las semillas. Con 4, cada detonante posible
+   * sale en una parte de las partidas y en cualquier momento: cada partida ve un subconjunto distinto del catálogo.
+   * El carácter del lugar (×0,01 a ×12) y la exposición (×0,25 a ×4) siguen mandando sobre cuáles.
    */
-  ritmo: 150,
+  ritmo: 4,
   /** Días de cupo que se ganan por día y tope (un punto = 60). */
   porDia: 1,
   tope: 120,
@@ -207,6 +212,12 @@ export const PRESUPUESTO = {
   entreSucesos: 12,
   /** Años en que el mismo detonante no vuelve (salvo los peligros físicos): una generación. La novedad manda. */
   aniosPorDetonante: 30,
+  /**
+   * Años en que el mismo PELIGRO físico no vuelve (DREV-01, 19-12-2026): sin esto, una veta de hulla abierta daba gas
+   * cada pocas semanas (44 sucesos raros en 30 años en una semilla del desierto, todos el mismo). El peligro sigue sin
+   * gastar cupo y vuelve si la causa sigue; cuando vuelve, cita al anterior.
+   */
+  aniosPorPeligro: 3,
   /** Años en que nadie protagoniza otro suceso raro (salvo por cadena). */
   aniosPorPersona: 10,
   /** Un prodigio como mucho por década. */
@@ -221,7 +232,7 @@ export const PRESUPUESTO = {
 const ADULTO: FiltroActor = { edad: { op: ">=", v: 12 } };
 const NINO: FiltroActor = { edad: { op: "<", v: 12 }, disponible: false };
 
-export const RAREZAS: readonly Detonante[] = [
+const TRAMO1: readonly Detonante[] = [
   // ------------------------------------------------------------------ Piedra Viva
   {
     id: "madera_brilla",
@@ -1177,6 +1188,9 @@ export const RAREZAS: readonly Detonante[] = [
     ],
   },
 ];
+
+/** El catálogo entero: el primer lote (aquí) y el segundo (rarezas2.ts). El orden decide la tajada del día de cada uno. */
+export const RAREZAS: readonly Detonante[] = [...TRAMO1, ...RAREZAS_TRAMO2];
 
 export const RAREZA_DE: ReadonlyMap<string, Detonante> = new Map(RAREZAS.map((d) => [d.id, d]));
 
