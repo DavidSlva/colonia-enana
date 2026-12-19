@@ -415,7 +415,85 @@ Escritas antes del código. Límites de `LIMITES`: título 32, texto 230, opció
 | Historia | Crónica: "Nacen Los del fuego viejo: {a}, {b} y {c}" (2); "Se deshicieron Los de manos duras" (1) |
 | Era y fase | Piedra Viva; 7, tramo 1 |
 
-**Deuda de vista permitida del tramo 1:** nada en el mapa todavía (la Voz no lleva marca ni la ronda se ve en la orilla). Tramo 2: un adorno de la Voz (la piedra del habla junto al círculo de los mayores) y la fila en la orilla cuando hay ronda.
+**Deuda de vista permitida del tramo 1:** nada en el mapa todavía (la Voz no lleva marca ni la ronda se ve en la orilla). Tramo 2: un adorno de la Voz (la piedra del habla junto al círculo de los mayores) y la fila en la orilla cuando hay ronda. **Pagada en el tramo 2** (fichas S8 y S9): la piedra del habla, el lugar del rito, la bandera de lo disputado y las muescas de la ronda junto al pozo, cada una con su tarjeta al tocarla.
+
+#### Las reglas del tramo 2 (19 de diciembre de 2026)
+
+Decisión "Fase 7, tramo 2: creencias, cisma, consejo, rango y lo reclamado" en `docs/decisiones.md`. Lo fantástico es solo creencia (decisión de David del 19 de diciembre): los espíritus no hacen nada; la doctrina, el cisma y el rito cambian a la gente, no al mundo.
+
+1. **La doctrina nace de la tradición oral.** Desde el día 10, con 3 creyentes o más (devoción ≥ 50 de `src/core/lore`), la colonia toma como doctrina el espíritu que más pesa entre ellos: cada creyente cuenta 10 por el espíritu que venera (el de su oficio) y cada relato que se le atribuye suma las veces que se contó. La doctrina es **datos**: lo que **manda** sale de la costumbre del mito más contado de ese espíritu ("Por eso nadie golpea una pared nueva sin pedir permiso"), y lo que **permite**, **castiga** y **promete** sale de su esfera (`DOCTRINA` en `src/content/sociedad.ts`; lo que promete se dice como creencia: "Dicen que…").
+2. **Creyentes que se alejan.** Cada día, la **lejanía** de cada creyente (0 a 100, pura, no se guarda) suma causas que se leen: venera a otro espíritu (+30), es ferviente (devoción ≥ 75: +15), sus valores chocan con los de la doctrina (hasta +20), el espíritu de la doctrina "no responde" (su favor está enojado y el suyo no: +20), le exigieron volver (+10); y resta si quien habla venera a su mismo espíritu (−15) o si su credo tiene lugar del rito (−10). Con 40 o más se aleja.
+3. **El cisma.** Si 3 o más que se alejan veneran al mismo espíritu y son al menos un tercio de los creyentes, durante 10 días seguidos, el más devoto (a igual devoción, el de mejor trato) se vuelve **profeta** y se apartan: nace **la palabra de {espíritu}**, un segundo credo con su doctrina del mismo modo. Carta sin pausa: "Que cada cual rece a quien quiera" o "Que vuelvan a la doctrina" (la opción sola es la de quien habla: si respeta la tradición o vive para su fe, exige). Exigir deja agravio contra la Voz y suma lejanía; dejar, no. Sus fieles son un bando ("Los de {espíritu}") que resta respaldo si la Voz no está con ellos. Si al credo le quedan menos de 2 fieles 10 días, vuelven a la doctrina. Como mucho un cisma a la vez y uno por año; el primero, no antes de un año desde que nació la doctrina.
+4. **El lugar del rito y el templo: deseo, no orden.** Un credo con 3 creyentes y sin lugar 5 días lo **pide** en Pendientes (por el gancho de avisos de las obras: regla 8 de la construcción). El jugador elige dónde con un toque (tarjeta de una casilla libre: **"Aquí el rito"**) o lo deja estar; si lo deja 10 días, a sus creyentes les pesa ("Piden un lugar para el rito y nadie lo da") y la Voz pierde respaldo. Dentro de un cuarto cerrado es **el templo** (más ánimo). Sus creyentes tienen "Tiene dónde rezar" y su lejanía baja. Se quita con un toque, y eso se siente.
+5. **El consejo con su carta.** Con la Ronda de los mayores sabida y su círculo en el mapa, los tres adultos mayores son **el consejo**: los pleitos llevan "Que decida el consejo" en vez de la Voz (deciden por mayoría, cada uno por sus valores) y cada pelea en la orilla trae su carta: "Que el consejo los reconcilie" (se devuelve la mitad del rencor) o "Que se arreglen solos".
+6. **Lo viejo que se extraña.** Al pasar de era, los mayores y quienes respetan la tradición **extrañan** una costumbre de la era anterior ("Extraña la carne a la brasa", −2 por tres años). Tres o más que extrañan son el bando **"Los de antes"**, en contra de una Voz que no respeta la tradición.
+7. **El rango en el reparto de camas.** El reparto del alba (obras) ordena a los hogares sin lugar por rango (gancho `rangoHook`): primero la Voz, luego el consejo, luego quien codicia; quien desprecia la riqueza o se conforma, al final. Ánimo, con su causa: **envidia** (vanidoso que duerme peor que alguien que no aprecia: "Duerme peor que {o}"), **codicia** (avaro o que ansía riquezas y no tiene el mejor lugar: "Quiere un lugar mejor") y **austeridad** ("Le basta un jergón").
+8. **Falsos herederos.** Al heredarse algo, un adulto avaro o que ansía riquezas y no respeta la ley puede decir que el muerto se lo prometió (una vez de cada cuatro herencias con candidato, flujo "sociedad-fe"). La carta no miente: "Dice que {N} se lo prometió; nadie lo oyó". La Voz no le cree si respeta la ley o desconfía; si no, le cree si lo aprecia mucho. Si pierde, los demás lo miran peor.
+9. **Lo reclamado.** Una cosa "de todos" (pozo, nasa o pieza) la puede **pedir** un adulto avaro, ambicioso o que ansía riquezas: carta "Que sea suyo" / "Que siga de todos" (como mucho una por estación; la opción sola es la de la Voz: si ansía riquezas o es ambiciosa, se la da). A quien respeta la ley no le gusta que lo de todos tenga dueño.
+10. **Costo.** Todo en la pasada del día que ya existía: lejanía O(creyentes), el rango y la cama una búsqueda por adulto (la calidad del cuarto se mira una vez por cama), el resto O(cosas). Estado en el bloque "sociedad" (FORMAT 2; el 1 carga sin creencias). Azar nuevo solo en los falsos herederos (flujo propio, para no mover el del tramo 1).
+
+#### Fichas de vista del tramo 2 (cimiento 19)
+
+Escritas antes del código. Mismos límites que el tramo 1.
+
+**S6 · La doctrina y los que se alejan**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Panel 🗣 → **"La fe"**: la doctrina con su espíritu, de qué relato nació, lo que manda, permite, castiga y promete; cuántos creen y cuántos se alejan, con la causa que más pesa. Ficha → Familia: "Cree en {espíritu}" o "Se aleja de la doctrina: venera a {otro}" |
+| Mecánica | La lejanía con causas; el rito la baja; semilla del cisma |
+| Reemplaza / si se pierde | Si no quedan creyentes, la doctrina queda en la crónica y en el panel como "Nadie la sigue" |
+| Historia | Crónica: "De {relato} nació la doctrina de {espíritu}: {manda}" (2) |
+| Momento | Una línea en la barra |
+| Era y fase | Piedra Viva; 7, tramo 2 |
+| Costo | Un objeto por credo; la lejanía no se guarda |
+
+**S7 · El cisma**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Carta "Se apartan de la doctrina" con el profeta, el espíritu y la causa; panel: el segundo credo con su profeta y sus fieles; bando "Los de {espíritu}"; en el mapa, su lugar del rito con su color |
+| Mecánica | Tolerar o exigir; agravios; bando que resta respaldo; deseo de su propio lugar |
+| Historia | Crónica, importancia 3: "{P} y los suyos se apartaron de la doctrina de {A}: siguen la palabra de {B} ({causa})"; "Los de la palabra de {B} volvieron a la doctrina" (1) |
+| Era y fase | Piedra Viva; 7, tramo 2 |
+
+**S8 · El lugar del rito y el templo**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | **En el mapa**: un anillo de piedras paradas con la piedra del espíritu en el medio, del color del credo (ámbar la doctrina, violeta el cisma); dentro de un cuarto cerrado, con un dintel (templo). Tarjeta: "El lugar del rito de {espíritu}: {n} creyentes rezan aquí. Manda: {manda}" con **Quitar el rito**. Pendientes: el deseo con cuántos lo piden; una casilla libre ofrece **"Aquí el rito"** mientras se pida |
+| Mecánica | Deseo de los creyentes (regla 8 de la construcción); ánimo y lejanía; ignorarlo pesa |
+| Historia | Crónica: "Los creyentes de {espíritu} alzaron su lugar del rito" (2) o "su templo" |
+| Era y fase | Piedra Viva (anillo); templo en cuanto haya un cuarto cerrado |
+
+**S9 · El consejo, la piedra del habla y lo disputado (deuda de vista del tramo 1)**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | **En el mapa**: la **piedra del habla** (una laja alta con una franja del color del respaldo: verde, ámbar o rojo; morada mientras se disputa la voz) junto al círculo de los mayores, o junto a la hoguera si no hay círculo; tarjeta "La piedra del habla: aquí habla {Voz}. Respaldo {r} %". **Lo disputado**: una estaca con un trapo rojo sobre el bancal, el pozo o la nasa en pleito ("Se pleitea por {cosa}: {A} y {B}"). **La ronda en el pozo**: tres muescas junto a cada pozo, la de hoy encendida ("Ronda del agua: hoy es el turno de {nombres}"). Panel: "El consejo: {a}, {b} y {c}" |
+| Mecánica | Pleitos y peleas al consejo con carta |
+| Historia | Crónica: "El consejo de los mayores reconcilió a {a} y {b}" (1); los pleitos dicen quién decidió |
+| Era y fase | Piedra Viva (piedra, estaca, muescas); consejo desde el Asentamiento |
+
+**S10 · Lo viejo que se extraña y el rango**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Ánimo: "Extraña la carne a la brasa", "Duerme peor que {o}", "Quiere un lugar mejor", "Le basta un jergón". Panel: bando "Los de antes" con "Extrañan {costumbre}". Barra: "{n} duerme primero en el reparto: habla por todos" la primera vez |
+| Mecánica | Orden del reparto del alba; bando de lo viejo |
+| Historia | Crónica: "Nacen Los de antes: …" (bandos del tramo 1) |
+| Era y fase | Al pasar al Asentamiento (lo viejo); rango desde la Piedra Viva |
+
+**S11 · Falsos herederos y lo reclamado**
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | Carta "Pleito por {cosa}" con "{F} dice que {N} se lo prometió; nadie lo oyó"; carta "{n} pide {cosa}" con "Que sea suyo" / "Que siga de todos". Ficha: "Lo pidió el día…" en Lo suyo; ánimo "Lo llamaron mentiroso", "Le negaron {cosa}" |
+| Mecánica | Pleitos con causa falsa que la carta nombra; la Voz decide por sus valores |
+| Historia | Crónica: "{F} dijo que {N} le prometió {cosa}: se le dio a {G}" (2); "{n} pidió {cosa}, que era de todos: se le dio" (1) |
+| Era y fase | Piedra Viva; 7, tramo 2 |
+
+**Queda para el tramo 3** (anotado): leyes que suben o bajan el respaldo ante cada bando, clases (metal, muela, dueños de talleres), deudas que se heredan, gobierno por era y por ciudad (7b), la reforma (el credo apartado que se vuelve doctrina), la secularización y la fe que frena o empuja un saber.
 
 ## Generación procedural: mundo, historia, culturas y eventos
 
@@ -3743,7 +3821,7 @@ Leyenda: ✅ cerrada · ◐ en curso o hecha en parte · ○ por hacer. Las cond
    - ✅ **6e. Lo que se sabe se ve** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Descubrimientos que se ven"). Paga la deuda de los 27 descubrimientos de hoy (21 no se ven): campo `seVe` con su prueba, capa de objetos de casilla, herramientas en la mano y pose de cargar, escena de primera vez (una por día como mucho), Libro de inventos, el saber que revela (huellas, hongos venenosos, números del almacén, fecha de la helada), brasa dormida, narria con sendas, postes y grietas, vasijas que se rompen, velada y cortejo. Después de cerrar la 6; puede ir en paralelo con la 6a a la 6d, coordinando los objetos que comparten (horno y ahumadero con la 6a, acequia y arpón con la 6b). *Lista cuando:* ninguno de los 27 es solo un número (la prueba de `seVe` pasa y cada uno se ve en una captura del mapa o la interfaz), la escena de primera vez sale como mucho una vez por día y el costo cumple la meta en el teléfono.
    - ◐ **6f. Huertos vivos** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Huertos vivos: lo que se siembra vive, enferma y se cuida"; va con la revisión de la comida, ECON-01). Bancales con cultivos propios y ciclo de vida, condiciones con la ley del mínimo (manda la que falta), cama de hongos y fuerza de la tierra que se gastan, el granjero con rutinas solas y mano que cambia la cosecha, semilla guardada y la carta de comerla, pestes con señal antes del daño y causa que se lee, y diez remedios que se descubren viviéndolas. Después de la primera parte de la 6b y antes de la 7; puede ir en paralelo con la 6a, la 6c y la 6e; la saltona y los sucesos de peste van con el motor de la 6d. *Lista cuando:* con 20 semillas y la estrategia normal la comida por cabeza al final de cada otoño queda entre 10 y 60 días sin hambrunas, toda peste muestra su señal al menos 1 día antes del daño con un "¿Por qué?" que no miente, un granjero de nivel 3 alimenta a 4 o 5 personas, lo nuevo pasa la prueba de `seVe` y el costo cumple la meta en el teléfono. *Tramo 1 hecho (ECON-01 en la banda en 20 semillas); tramos 2 y 3 pendientes.*
    - **6g. Hecho a mano** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Elaboración: lo que se hace con las manos"). Formas como datos, materiales de objeto con propiedades, seis grados de calidad con su porqué y suerte acotada, desgaste en cuatro tramos con aviso y reparación, pilas por ciudad y piezas con nombre, reservas que se ven en estantes con ajuste de tres niveles, encargo de tres toques y cartas de los artesanos, costumbre y aprendices, firma y estilo de la cultura. Después de la 6e y del tramo 2 de la 6a; en paralelo con la 6b y la 6f; antes de la 7. Tramo 1: herramientas y recipientes (con la migración de `toolDur`). Tramo 2: ropa, muebles, oficios y piezas con nombre. *Lista cuando:* sin órdenes, desde el día 30 al menos 9 de cada 10 trabajadores llevan la herramienta de su oficio y la despensa tiene las vasijas que pide; toda pieza dice sus dos causas y la que restó sin mentir; un artesano de nivel 12 con taller completo hace fino o mejor la mitad de las veces; el jugador toca la elaboración como mucho una vez por día de juego de media; lo nuevo pasa la prueba de `seVe`; y el costo cumple la meta en el teléfono.
-7. **Sociedad.** Religión con doctrinas, liderazgo y sucesión, facciones, leyes, propiedad y comercio por caravanas. *Lista cuando:* aparece un cisma o una disputa de sucesión sin que nadie la haya programado como evento fijo. Tramos en "Fase 7, tramos: cómo entra la sociedad": tramo 1, lo suyo, la Voz, la ronda del agua y los bandos (disputa de sucesión y pleito de herencia); tramo 2, creencias, cisma y consejo; tramo 3, leyes y clases.
+7. **Sociedad.** Religión con doctrinas, liderazgo y sucesión, facciones, leyes, propiedad y comercio por caravanas. *Lista cuando:* aparece un cisma o una disputa de sucesión sin que nadie la haya programado como evento fijo. Tramos en "Fase 7, tramos: cómo entra la sociedad": tramo 1, lo suyo, la Voz, la ronda del agua y los bandos (disputa de sucesión y pleito de herencia); tramo 2, creencias, cisma y consejo; tramo 3, leyes y clases. **Estado:** tramos 1 y 2 hechos (19 de diciembre de 2026; en las semillas de montaña aparece un cisma sin programar); queda el tramo 3 (leyes, clases y gobierno por era y por ciudad).
    - **7b. Varias ciudades** (agregada el 18 de diciembre de 2026, ver "Varias ciudades y mapas grandes"). Expedición y aldea hija (hasta 2 en el Asentamiento), ciudad dormida con tasas aprendidas y despertar con obras de sueño, envíos y mudanzas, caravanas con riesgo, apego con tramos y peticiones, gobernador, encargo y tributo, lengua que deriva. *Lista cuando:* un año dormida y uno despierta quedan a menos de 15 % en población y comida, despertar cuesta menos de 300 ms en el teléfono, y una ciudad hija pide algo sin que nadie lo haya programado.
    - **7c. Tratos (comercio)** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Comercio: lo que se da, se cambia y se vende"). Tramo 0 (hecho el 18 de diciembre de 2026): carta de trato con "¿Por qué este precio?", voz del trato, reserva mínima y lista Nunca, cuenta de favores, hartazgo y la piedra del trato con forasteros que acampan a la vista. Tramo 1 (con los objetos de la elaboración): valor por material, calidad, trabajo y autor, gusto de cada cultura, escasez por región, tabúes, agravios, depósito mudo y el objeto ajeno en la mano. Tramo 2 (con la 7b): caravanas propias, rutas en el mapa del mundo, la junta, la vara partida, comercio entre ciudades y entre clanes. *Lista cuando:* un trato se hace en 3 toques o menos, ningún "¿Por qué?" miente, el comercio no saca la comida de la banda de ECON-01 en 20 semillas × 30 años, vender lo mismo cansa (la quinta venta paga la mitad o menos) y el costo cumple la meta en el teléfono.
 8. ○ **Historia previa y mundo exterior.** Simulación de siglos antes de empezar, ruinas y artefactos, figuras históricas, ejércitos y rumores que llegan con retraso; el director (que existe desde la fase 3) suma lo que el mundo exterior hace posible y los niveles de dificultad. *Lista cuando:* cada mundo nuevo trae un pasado distinto que se descubre jugando (medida en la tabla de arriba).

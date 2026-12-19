@@ -25,6 +25,10 @@ export const enum Causa {
   Hizo = 3,
   Heredo = 4,
   Pleito = 5,
+  /** Tramo 2: la pidió siendo de todos y se le dio. */
+  Pidio = 6,
+  /** Tramo 2: dijo que el muerto se la prometió y se le dio. */
+  Promesa = 7,
 }
 
 export const first = (name: string | undefined): string => (name ?? "Alguien").split(" ")[0];
@@ -43,6 +47,10 @@ export function causaTexto(c: Causa, fecha: string): string {
       return `lo heredó ${fecha}`;
     case Causa.Pleito:
       return `lo ganó en un pleito ${fecha}`;
+    case Causa.Pidio:
+      return `lo pidió ${fecha}, cuando era de todos`;
+    case Causa.Promesa:
+      return `dice que se lo prometieron; se le dio ${fecha}`;
   }
 }
 
@@ -53,6 +61,8 @@ export const PRETENSION = {
   hermano: (mujer: boolean) => (mujer ? "su hermana" : "su hermano"),
   otraUnion: (mujer: boolean) => (mujer ? "su hija de otra unión" : "su hijo de otra unión"),
   trabaja: "lo trabajaba",
+  /** Tramo 2: el falso heredero. La carta no miente: dice que nadie lo oyó. */
+  promesa: "dice que se lo prometió",
 } as const;
 
 // ------------------------------------------------------------------ la Voz
@@ -100,6 +110,12 @@ export const RESPALDO = {
   nepotismo: "Favoreció a los suyos en un pleito",
   comeAparte: "Come aparte",
   falloJusto: "Falló un pleito con justicia",
+  // Tramo 2
+  ritoEspera: "Los creyentes piden un lugar y espera",
+  defendio: "Defendió la doctrina",
+  persigue: "Persigue a los que rezan distinto",
+  tolera: "Deja rezar a cada cual",
+  credo: (e: string) => `Los de ${e} no rezan con quien habla`,
 } as const;
 
 // ------------------------------------------------------------------ pedidos de la Voz
@@ -142,6 +158,21 @@ export const ANIMO = {
   conParte: "Le dieron su parte",
   sueloVoz: "Habla por todos y duerme en el suelo",
   perdioVoz: "Perdió la voz",
+  // Tramo 2
+  reza: "Tiene dónde rezar",
+  rezaTemplo: "Reza en el templo",
+  ritoNadie: "Piden un lugar para el rito y nadie lo da",
+  ritoQuitado: "Quitaron el lugar del rito",
+  libres: (e: string) => `Puede rezarle a ${e}`.slice(0, 40),
+  exigieron: "Le exigieron volver a la doctrina",
+  extrana: (que: string) => `Extraña ${que}`.slice(0, 40),
+  envidia: (o: string) => `Duerme peor que ${o}`.slice(0, 40),
+  codicia: "Quiere un lugar mejor",
+  austero: "Le basta un jergón",
+  mentiroso: "Lo llamaron mentiroso",
+  negado: (cosa: string) => `Le negaron ${cosa}`.slice(0, 40),
+  dado: (cosa: string) => `Le dieron ${cosa}`.slice(0, 40),
+  reconciliado: "El consejo lo reconcilió",
 } as const;
 
 export const AGRAVIO = {
@@ -149,6 +180,9 @@ export const AGRAVIO = {
   turno: "le quitó su turno del agua",
   voz: "le ganó la voz",
   castigo: "lo hizo castigar",
+  falso: (cosa: string) => `se quedó con ${cosa} con una promesa que nadie oyó`,
+  exige: "le exigió volver a la doctrina",
+  todos: (cosa: string) => `se quedó con ${cosa}, que era de todos`,
   texto: (o: string, motivo: string) => `Le guarda rencor a ${o}: ${motivo}.`,
 } as const;
 
@@ -192,4 +226,135 @@ export const BANDO = {
   cronicaNace: (b: string, nombres: string) => `Nacen ${b}: ${nombres}.`,
   cronicaFin: (b: string) => `Se deshicieron ${b}.`,
   miembro: (b: string) => `Es de ${b}`,
+} as const;
+
+// ------------------------------------------------------------------ tramo 2: la fe
+
+/** Lo que la doctrina de cada esfera (índice de ESFERAS en content/types) permite, castiga y promete, y el valor que
+ *  pide (índice de VALUES). Lo que MANDA sale del mito (la costumbre). Solo creencia: lo prometido se dice "Dicen que". */
+export const DOCTRINA: readonly { permite: string; castiga: string; promete: string; valor: number }[] = [
+  { permite: "partir la roca por su veta", castiga: "romper una pared sin pedir permiso", promete: "la roca no cae sobre quien la respeta", valor: 0 }, // piedra · tradición
+  { permite: "comer junto al fuego de noche", castiga: "dejar morir una brasa", promete: "el fuego no abandona a quien lo cuida", valor: 3 }, // fuego · familia
+  { permite: "llorar a los muertos tres días", castiga: "enterrar sin despedida", promete: "los muertos velan a los suyos", valor: 0 }, // muerte · tradición
+  { permite: "bajar a lo hondo con un compañero", castiga: "cavar solo en lo hondo", promete: "lo hondo guarda lo que nadie vio", valor: 4 }, // profundidad · saber
+  { permite: "beber de cualquier agua viva", castiga: "ensuciar el agua", promete: "el agua vuelve a quien la comparte", valor: 8 }, // agua · naturaleza
+  { permite: "comer de lo que crece en la oscuridad", castiga: "arrancar un huerto entero", promete: "la tierra devuelve lo que se le da", valor: 1 }, // hongos · trabajo
+  { permite: "dormir sin luz", castiga: "silbar en la oscuridad", promete: "la oscuridad esconde a quien la respeta", valor: 2 }, // oscuridad · ley
+  { permite: "salir bajo el cielo abierto", castiga: "señalar el rayo", promete: "el cielo avisa antes de la tormenta", valor: 8 }, // cielo · naturaleza
+  { permite: "cavar de día", castiga: "saltar en las galerías", promete: "la montaña no tiembla con quien la cuida", valor: 1 }, // montaña · trabajo
+  { permite: "contar los sueños", castiga: "despertar a quien habla dormido", promete: "los sueños dicen lo que viene", valor: 5 }, // sueño · fe
+];
+
+export const FE = {
+  titulo: "La fe",
+  sinDoctrina: "Todavía no hay doctrina: hacen falta tres que crean y un relato que contar.",
+  nadieSigue: "Nadie la sigue ya.",
+  doctrina: (e: string) => `La doctrina de ${e}`,
+  palabra: (e: string) => `La palabra de ${e}`,
+  nace: (fuente: string) => `Nació de «${fuente}».`,
+  manda: (m: string) => `Manda: ${m}.`,
+  permite: (m: string) => `Permite ${m}.`,
+  castiga: (m: string) => `Castiga ${m}.`,
+  promete: (m: string) => `Dicen que ${m}.`,
+  creyentes: (n: number, lejos: number) => `${n} ${n === 1 ? "cree" : "creen"}${lejos ? `; ${lejos} ${lejos === 1 ? "se aleja" : "se alejan"}` : ""}.`,
+  suProfeta: "su profeta",
+  cronicaNace: (fuente: string, e: string, manda: string) => `De «${fuente}» nació la doctrina de ${e}: ${manda}.`.slice(0, 100),
+  barraNace: (e: string) => `Los creyentes ya tienen doctrina: la de ${e}.`,
+  cree: (e: string) => `🕯 Cree en ${e}`,
+  sigue: (e: string) => `🕯 Sigue la palabra de ${e}`,
+  seAleja: (causa: string) => `Se aleja de la doctrina: ${causa}`,
+  /** Causas de la lejanía (renglones). */
+  lejos: {
+    otro: (e: string) => `venera a ${e}`,
+    tantos: (e: string) => `los de ${e} ya son tantos como los de la doctrina`,
+    ferviente: "es ferviente",
+    valores: "sus valores chocan con la doctrina",
+    noResponde: (e: string) => `${e} no responde`,
+    exigieron: "le exigieron volver",
+    vozSuya: "quien habla reza con él",
+    rito: "tiene dónde rezar",
+  },
+} as const;
+
+export const CISMA = {
+  cartaTitulo: "Se apartan de la doctrina",
+  cartaTexto: (p: string, n: number, e: string, e0: string, causa: string) =>
+    `${p} y ${n - 1} más ya no rezan como manda la doctrina de ${e0}: siguen la palabra de ${e}. Causa: ${causa}. Si no eliges, decide quien habla.`,
+  cartaCausa: "Se alejaron solos: nadie lo armó.",
+  opciones: ["Que cada cual rece a quien quiera", "Que vuelvan a la doctrina"] as const,
+  cronica: (p: string, e0: string, e: string, causa: string) => `${p} y los suyos se apartaron de la doctrina de ${e0}: siguen la palabra de ${e} (${causa}).`.slice(0, 100),
+  barra: (p: string, e: string) => `${p} y los suyos se apartan: siguen la palabra de ${e}.`,
+  vuelven: (e: string) => `Los de la palabra de ${e} volvieron a la doctrina.`,
+  bando: (e: string) => `Los de ${e}`,
+  porqueBando: (e: string, e0: string) => `Siguen la palabra de ${e}; la doctrina es la de ${e0}`,
+} as const;
+
+export const RITO = {
+  deseo: (n: number, e: string) => `${n} creyentes de ${e} piden un lugar para el rito: toca una casilla libre y elige «Aquí el rito».`,
+  boton: "⛩ Aquí el rito",
+  quitar: "Quitar el rito",
+  titulo: (templo: boolean, e: string) => `${templo ? "El templo" : "El lugar del rito"} de ${e}`.slice(0, 32),
+  texto: (n: number, manda: string) => `${n} ${n === 1 ? "creyente reza" : "creyentes rezan"} aquí. Manda: ${manda}.`,
+  cronica: (e: string, templo: boolean) => `Los creyentes de ${e} alzaron su ${templo ? "templo" : "lugar del rito"}.`,
+  barra: (e: string) => `Los creyentes de ${e} alzan su lugar del rito.`,
+  quitado: (e: string) => `Se quitó el lugar del rito de ${e}.`,
+  perdido: (e: string) => `El lugar del rito de ${e} quedó tapado: ya no rezan ahí.`,
+  tarjetaDeseo: (e: string) => `Los creyentes de ${e} piden un lugar para el rito. Aquí se puede.`,
+} as const;
+
+export const CONSEJO = {
+  panel: (nombres: string) => `El consejo: ${nombres} (los mayores, en el círculo).`,
+  opcion: "Que decida el consejo",
+  propone: (n: string) => `El consejo propone: para ${n}.`,
+  peleaTitulo: "Pelea en la orilla",
+  peleaTexto: (a: string, b: string) => `${a} y ${b} se pelearon por el agua. El consejo de los mayores puede reconciliarlos.`,
+  peleaOpciones: ["Que el consejo los reconcilie", "Que se arreglen solos"] as const,
+  peleaCausa: "El agua no alcanza y no hay turnos.",
+  cronica: (a: string, b: string) => `El consejo de los mayores reconcilió a ${a} y ${b}.`,
+} as const;
+
+/** Lo que se extraña de cada era al dejarla (índice de era: 0 Piedra Viva, 1 Asentamiento…). */
+export const ANTES: readonly (readonly string[])[] = [
+  ["la carne a la brasa", "dormir todos junto al fuego", "cazar lejos, sin huertos"],
+  ["el corro de los mayores", "la muela de mano", "las vasijas de barro"],
+  ["la palabra dicha", "el fuego de cada casa", "el camino a pie"],
+];
+
+export const BANDO_ANTES = {
+  nombre: "Los de antes",
+  porque: (que: string) => `Extrañan ${que}; quien habla no respeta lo viejo`,
+} as const;
+
+export const RANGO = {
+  barra: (n: string) => `${n} elige primero en el reparto: habla por todos.`,
+} as const;
+
+export const FALSO = {
+  causa: (N: string) => `dice que ${N} se lo prometió; nadie lo oyó`,
+  cartaTexto: (N: string, cosa: string, A: string | null, ca: string, F: string, voz: string | null) =>
+    `Murió ${N}. ${A ? `${A} pide ${cosa} (${ca}). ` : `Nadie hereda ${cosa}. `}${F} dice que ${N} se lo prometió; nadie lo oyó. ` +
+    (voz ? `Si no eliges, decide ${voz}.` : A ? "Si no eliges, queda para la sangre." : "Si no eliges, queda de todos."),
+  opcionTodos: "Que sea de todos",
+  cronica: (F: string, N: string, cosa: string, G: string) => `${F} dijo que ${N} le prometió ${cosa}: se le dio a ${G}.`.slice(0, 100),
+} as const;
+
+export const PIDE = {
+  titulo: (n: string, cosa: string) => `${n} pide ${cosa}`.slice(0, 32),
+  texto: (n: string, cosa: string, porque: string, voz: string | null) =>
+    `${n} pide ${cosa}, que es de todos: ${porque}. ` + (voz ? `Si no eliges, decide ${voz}.` : "Si no eliges, sigue de todos."),
+  porque: { avaro: "lo suyo es suyo", ambicioso: "quiere más", riqueza: "ansía tener" } as const,
+  opciones: ["Que sea suyo", "Que siga de todos"] as const,
+  cronicaSi: (N: string, cosa: string) => `${N} pidió ${cosa}, que era de todos: se le dio.`,
+  cronicaNo: (N: string, cosa: string) => `${N} pidió ${cosa}, que era de todos: se le negó.`,
+} as const;
+
+/** La tarjeta de las marcas de la sociedad en el mapa (S8, S9). */
+export const MARCA = {
+  habla: "La piedra del habla",
+  hablaTexto: (voz: string, r: number) => `Aquí habla ${voz}. Respaldo: ${r} %.`,
+  hablaVacia: "Aquí hablaba quien habla por todos; ahora se disputa la voz.",
+  disputa: "Se pleitea por esto",
+  disputaTexto: (cosa: string, a: string, b: string) => `Se pleitea por ${cosa}: ${a} y ${b}. La carta espera.`,
+  turno: "Ronda del agua",
+  turnoTexto: (t: string) => `Hoy es el turno de ${t}. Mañana, el siguiente.`,
 } as const;

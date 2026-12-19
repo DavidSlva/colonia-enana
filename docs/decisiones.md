@@ -2022,6 +2022,31 @@ Arreglos de la auditoría de cierre (`docs/revisiones/fase-6-auditoria.md`): los
 
 **Corrida suelta de la parte montaña-1+2.** Montaña-1: 4 disputas (desafíos a una Voz vieja) y 2 herencias. Montaña-2: 1 disputa, 1 pleito de herencia sin armar y 2 herencias.
 
+## 2026-12-19 · Fase 7, tramo 2: creencias, cisma, consejo, rango y lo reclamado
+
+**La duda.** Cómo hacer que la religión, el consejo y las envidias del reparto nazcan de lo que ya hay (la tradición oral, los espíritus de la roca, las camas, las herencias) y que un cisma aparezca sin programarlo, sin que lo fantástico deje de ser solo creencia (decisión de David del 19 de diciembre), en una pantalla chica y sin órdenes de más.
+
+**Lo que hacen los dos juegos.** *Dwarf Fortress:* cada enano adora a dioses con esferas (fuego, muerte, minería…); los creyentes piden un templo y se enojan si no lo hay (la "necesidad de rezar" sube el estrés), el templo se nombra a un dios y crece por valor, y los nobles exigen cuartos y muebles según su rango (los "mandatos" y "demandas" del barón y el conde); las herencias pasan a parientes, y aparecen reclamos falsos y artefactos que alguien considera suyos. No hay cisma como tal: las religiones se separan en el mundo generado, no dentro de la fortaleza. *RimWorld (Ideology):* la ideología tiene memes y preceptos (lo que permite, castiga y premia), un lugar de ritual que el jugador marca, "certeza" que baja cuando alguien convive con otras creencias y conversiones que la mueven, y la posibilidad de reformar o separarse de la ideología; los rasgos codicioso, envidioso y asceta piden cuartos mejores o peores, y los roles (líder, moral) traen exigencias de cuarto. Lo que frustra: en RimWorld los preceptos se eligen en un menú antes de jugar (no nacen de la partida) y el ritual es una orden más; en DF la religión casi no se ve ni se lee el porqué de un templo pedido.
+
+**Lo que decidimos** (reglas y fichas en `docs/diseno.md`, "Las reglas del tramo 2" y "Fichas de vista del tramo 2"):
+1. **La doctrina nace de un mito**, no de un menú: desde el día 10 con 3 creyentes, el espíritu que más pesa entre ellos (veneración y relatos contados) se vuelve doctrina; lo que **manda** sale de la costumbre de su mito ("Por eso…", "Desde entonces…") y lo que permite, castiga y promete, de su esfera (tabla `DOCTRINA`). Lo fantástico no actúa: el favor del espíritu solo cambia lo que la gente cree ("no responde").
+2. **Lejanía en vez de certeza**: un número puro (no se guarda) con causas que se leen (venera a otro, ferviente, valores que chocan, la doctrina "no responde", tantos que creen otra cosa, le exigieron volver; restan la Voz que reza con él y el rito). Así el cisma se explica en la ficha de cada persona.
+3. **Cisma no guionizado**: 3 o más alejados hacia el mismo espíritu y un tercio de los creyentes, 10 días seguidos; nace "la palabra de {espíritu}" con su profeta y una carta sin pausa (tolerar o exigir). Uno a la vez, uno por año y el primero no antes de un año de nacida la doctrina (sin esa espera, en las pruebas salía en el primer año, antes de que la doctrina significara algo). Se disuelve si le quedan menos de 2 fieles.
+4. **El rito es un deseo**, como los de las obras: se pide en Pendientes (`avisosHook` encadenado), el jugador elige la casilla con un toque ("Aquí el rito") o lo deja; ignorado, pesa en el ánimo y el respaldo. Dentro de un cuarto cerrado es templo.
+5. **El consejo** (los tres mayores, con la Ronda de los mayores sabida) decide pleitos por mayoría de valores y reconcilia peleas con su carta.
+6. **Lo viejo que se extraña** al cambiar de era es semilla del bando "Los de antes".
+7. **Rango sin títulos**: el reparto del alba ordena por `rangoHook` (Voz, consejo, codicioso; el austero al final) y el ánimo dice envidia, codicia o austeridad con nombre y causa.
+8. **Falsos herederos** (una de cada cuatro herencias con candidato codicioso y sin respeto a la ley; flujo propio "sociedad-fe" para no mover el azar del tramo 1) y **cosas "de todos" pedidas**, una por estación como mucho.
+9. **Vista** (deuda del tramo 1 pagada): piedra del habla, anillo del rito (color y forma por credo; dintel si es templo), bandera de lo disputado y muescas de la ronda en el pozo, cada una con su tarjeta. Captura en Pixel 7 y 384 px, botones ≥ 44 px.
+
+**Pruebas.** `sociedad2.test.ts` (13 rápidas: doctrina desde el mito, cisma con carta y exigencia, cisma que se disuelve, rito pedido/puesto/quitado, deseo ignorado, consejo, Los de antes, rango, falso heredero, cosa pedida, marcas y tarjetas, guardar y seguir igual con doctrina, cisma y rito, costo con 500 creyentes). La lenta `sociedad.slow.test.ts` pide al menos un cisma en las semillas de montaña; corrida suelta de la parte montaña-3+4: un cisma en cada semilla (montaña-3: 1 doctrina, 1 cisma, 1 vez el consejo; montaña-4: igual). En sondas de 60 años salió cisma en 3 de 5 semillas (antes de sumar la causa "tantos", en 1 de 5 a 40 años).
+
+**Costo.** La pasada del día con 500 creyentes: mediana ~1 ms (era 2,5 ms antes de cachear el contexto de la lejanía). Las pruebas de costo de la sociedad pasan a mediana < `perfLimit(2)` y peor < `perfLimit(8)`: el peor de 10 corridas medía picos de recolección y de carga de la máquina (5–20 ms en cualquier función), no la sociedad.
+
+**Guardado.** Bloque "sociedad" FORMAT 2; el 1 carga sin creencias.
+
+**Queda para el tramo 3:** leyes, clases y gobierno por era y por ciudad.
+
 ## 2026-12-19 · Fase 6g "Hecho a mano", tramo 1: herramientas y recipientes
 
 **Duda.** Cómo pasar de "la colonia tiene N herramientas" a piezas con material, grado y desgaste sin cargar al jugador de órdenes ni de números, en el celular y a escala (500 N0 + 10k N1).

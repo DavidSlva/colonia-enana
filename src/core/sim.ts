@@ -121,6 +121,8 @@ export type Command =
    * suelos de piedra, o levantar Muros del material `mat` (sin él, el más abundante). Las hace un colono.
    */
   | { type: "construir"; act: "demoler" | "pulir" | "muro"; x0: number; y0: number; x1: number; y1: number; z: number; mat?: number }
+  /** Fase 7, tramo 2 (src/core/sociedad): poner el lugar del rito que piden los creyentes en `pos`, o quitarlo. */
+  | { type: "sociedad"; act: "rito" | "quitar_rito"; pos: number }
   /** Fase 6b: trazar una acequia en L desde (x0, y0) hasta (x1, y1) en el nivel z (empieza en la orilla). */
   | { type: "canal"; x0: number; y0: number; x1: number; y1: number; z: number }
   /**

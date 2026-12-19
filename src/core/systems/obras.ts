@@ -1263,6 +1263,12 @@ export class Obras {
   bancoHook: ((tiles: Int32Array) => boolean) | null = null;
   /** Menú 🔨 (construir.ts): ¿la pared o el suelo de la casilla están pulidos? Sin él, nada lo está. */
   pulidoHook: ((i: number) => boolean) | null = null;
+  /**
+   * Fase 7, tramo 2 (src/core/sociedad): rango de una persona en el reparto del alba (mayor, antes). Sin gancho, todos 0.
+   * Y deseos de otros módulos para Pendientes (el lugar del rito que piden los creyentes).
+   */
+  rangoHook: ((p: number) => number) | null = null;
+  avisosHook: (() => ObrasPendiente[]) | null = null;
 
   /** ¿Hay piedra (o piedra y hueso) para tallar una herramienta? */
   private piedraAMano(): boolean {
@@ -1709,7 +1715,8 @@ export class Obras {
       for (const h of heads) if (!owned(h)) order.push(h);
       if (order.length) {
         const eld = (h: number) => (this.flag(h, MAYOR) ? 1 : 0);
-        order.sort((x, y) => eld(y) - eld(x) || x - y);
+        const rk = this.rangoHook; // fase 7, tramo 2: el rango pesa antes que los años
+        order.sort((x, y) => (rk ? rk(y) - rk(x) : 0) || eld(y) - eld(x) || x - y);
         const anchor = this.ancla().pos;
         let sorted = free;
         if (anchor >= 0) {
@@ -3663,6 +3670,7 @@ export class Obras {
       const que = !o || o.tipo === ObraTipo.Jergon ? "jergón" : sizeOf(o) > 1 ? "nicho" : "rincón";
       out.push({ texto: LEJOS.pendiente(firstName(sim, ag.nameId[first]), que) + (n > 1 ? ` (Y ${n - 1} más.)` : ""), x: m.xOf(c), y: m.yOf(c), z: m.zOf(c) });
     }
+    if (this.avisosHook) out.push(...this.avisosHook());
     return out;
   }
 

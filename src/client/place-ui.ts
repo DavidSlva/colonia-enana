@@ -10,6 +10,7 @@ import { obraHtml, noObrasHtml, obraTitulo, cuartoHtml, tallerHtml } from "./obr
 import { aguaTileHtml } from "./agua-ui";
 import { elabCardHtml } from "./elab-ui";
 import { CONSTRUIR } from "../content/construir";
+import { sociedadTileHtml } from "./sociedad-ui";
 
 /** Color de la lente 🌱 según el % (el mismo que `lensColor` de render.ts, sin cargar el dibujante). */
 const lensColor = (pct: number) => (pct >= 100 ? "#8fd16b" : pct >= 75 ? "#d6d36b" : pct >= 50 ? "#ffb347" : "#ff7a66");
@@ -76,6 +77,7 @@ export function tileCardHtml(t: TileMsg): string {
   if (t.taller) h += tallerHtml(t.taller); // fase 6a, tramo 2: el taller deducido
   if (t.noObras) h += noObrasHtml(t.noObras);
   if (t.construir) h += construirHtml(t);
+  if (t.sociedad) h += sociedadTileHtml(t.sociedad); // fase 7, tramo 2
   return h;
 }
 

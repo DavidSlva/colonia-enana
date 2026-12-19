@@ -3,6 +3,7 @@
  * El hilo principal solo dibuja las fotos (Snapshot) y manda órdenes (ToSim).
  */
 import { sociedadOf } from "../core/sociedad";
+import { demoSociedad } from "./sociedad-demo";
 import { Sim, CARD_TIMEOUT, type SimEvent } from "../core/sim";
 import { Mark, Tile } from "../core/map";
 import { Activity } from "../core/agents";
@@ -147,6 +148,7 @@ function start(s: Sim, registered?: PathFinder): void {
   waterStateKey = "";
   aguaObjKey = "";
   pulidasKey = "";
+  sociedadKey = "";
   plotsKey = "";
   ff = null;
   idleSince.clear();
@@ -331,6 +333,13 @@ function snapshot(): void {
     pulidasKey = puKey;
     snap.pulidas = co ? co.pulidasNivel(z) : new Int16Array(0);
   }
+  // Fase 7, tramo 2: la piedra del habla, el lugar del rito, lo disputado y los turnos en el pozo, solo cuando cambian.
+  const so = sociedadOf(sim);
+  const soKey = so ? `${z}|${so.version}|${Math.floor(sim.tick / TICKS_PER_DAY)}` : "-";
+  if (soKey !== sociedadKey) {
+    sociedadKey = soKey;
+    snap.sociedad = so ? so.nivel(z) : new Int16Array(0);
+  }
   // Fase 6f: los bancales del nivel visible (etapas, cama, maleza, pestes) y el semillero, solo cuando cambian.
   const hu = huertosOf(sim);
   const plKey = hu ? `${z}|${hu.version}|${m.farmSeq}` : "-";
@@ -348,6 +357,7 @@ function snapshot(): void {
     ...(snap.waterState ? [snap.waterState.buffer] : []),
     ...(snap.aguaObj ? [snap.aguaObj.buffer] : []),
     ...(snap.pulidas ? [snap.pulidas.buffer] : []),
+    ...(snap.sociedad ? [snap.sociedad.buffer] : []),
     ...(snap.plots ? [snap.plots.buffer] : []), ...(snap.semillero ? [snap.semillero.buffer] : []),
     ...(snap.vista ? [snap.vista.buffer] : []),
     ...(snap.rarezas ? [snap.rarezas.buffer] : []),
@@ -772,6 +782,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "construir", act: msg.act, x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z, ...(msg.mat !== undefined ? { mat: msg.mat } : {}) });
       snapshotSoon();
       break;
+    case "sociedad":
+      // Fase 7, tramo 2: el lugar del rito (lo valida src/core/sociedad).
+      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["rito", "quitar_rito"].includes(msg.act)) break;
+      sim.apply({ type: "sociedad", act: msg.act, pos: msg.pos });
+      afterCommand();
+      break;
     case "canal":
       if (!sim || ![msg.x0, msg.y0, msg.x1, msg.y1, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x0, msg.y0, msg.z) || !sim.map.inBounds(msg.x1, msg.y1, msg.z)) break;
       sim.apply({ type: "canal", x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z });
@@ -925,6 +941,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       afterCommand();
       break;
     }
+    case "demo_sociedad":
+      // Solo con `?demo=sociedad` (main.ts): lo de la sociedad en el mapa y el panel (sociedad-demo.ts).
+      if (!sim) break;
+      post({ type: "demo_agua", look: demoSociedad(sim) });
+      dirty = true;
+      lastSnap = 0;
+      break;
     case "demo_hecho":
       // Solo con `?demo=hecho` (main.ts): picos de materiales y grados distintos, repisa, fosa y vasijas (hecho-demo.ts).
       if (!sim) break;
@@ -1235,6 +1258,8 @@ let waterStateKey = "";
 /** Nivel y versiones de los últimos objetos del agua enviados (fase 6b, segunda parte). */
 let aguaObjKey = "";
 let pulidasKey = "";
+/** Fase 7, tramo 2: clave de las marcas de la sociedad enviadas (nivel, versión, día). */
+let sociedadKey = "";
 /** Fase 6f: clave de los bancales enviados (nivel, versión de los huertos, cambios de casillas de huerto). */
 let plotsKey = "";
 
@@ -1320,6 +1345,8 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   if (tl) out.taller = tl;
   const co = construirOf(s);
   if (co) out.construir = co.tile(i);
+  const sot = sociedadOf(s)?.tile(i); // fase 7, tramo 2
+  if (sot) out.sociedad = sot;
   const no = ob?.zonaProhibida(i);
   if (no) out.noObras = no;
   return out;

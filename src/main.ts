@@ -151,6 +151,10 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
       aguaObj = m.aguaObj.length ? m.aguaObj : null;
       aguaObjZ = m.z;
     }
+    if (m.sociedad) {
+      sociedadMk = m.sociedad.length ? m.sociedad : null;
+      sociedadZ = m.z;
+    }
     if (m.pulidas) {
       pulidas = m.pulidas.length ? m.pulidas : null;
       pulidasZ = m.z;
@@ -1081,6 +1085,9 @@ let aguaObj: Int16Array | null = null;
 /** Menú 🔨: las casillas pulidas del nivel visible (del worker cuando cambian). */
 let pulidas: Int16Array | null = null;
 let pulidasZ = -1;
+/** Fase 7, tramo 2: las marcas de la sociedad del nivel visible (piedra del habla, rito, lo disputado, turnos). */
+let sociedadMk: Int16Array | null = null;
+let sociedadZ = -1;
 let aguaObjZ = -1;
 /** Fase 6f: los bancales y el semillero del nivel visible (del worker cuando cambian). */
 let plots: Int32Array | null = null;
@@ -1118,7 +1125,7 @@ function onTileInfo(t: TileMsg): void {
   if (!a || a.x !== t.x || a.y !== t.y || a.z !== t.z) return;
   tileAsked = null;
   // Suelo sin material ni nada que contar: no vale una tarjeta.
-  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto && !t.agua && !t.taller && !t.construir?.marca && t.construir?.demoler !== null) return;
+  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto && !t.agua && !t.taller && !t.sociedad && !t.construir?.marca && t.construir?.demoler !== null) return;
   closeDialogs();
   thing = { kind: "tile", x: t.x, y: t.y, z: t.z };
   const cu = t.cuarto ?? t.obra?.cuarto;
@@ -1169,6 +1176,16 @@ function onTileInfo(t: TileMsg): void {
       } else pedirConstruir(b.dataset.do as "demoler" | "pulir", r);
     }),
   );
+  // Fase 7, tramo 2: "Aquí el rito" (el deseo de los creyentes) y "Quitar el rito".
+  thingBody.querySelector<HTMLButtonElement>('[data-act="rito"]')?.addEventListener("click", (e) => {
+    const poner = (e.currentTarget as HTMLButtonElement).dataset.do === "poner";
+    const s = snap;
+    if (!s) return;
+    feedback.emit("ui.tap", {});
+    dlgThing.close();
+    send({ type: "sociedad", act: poner ? "rito" : "quitar_rito", pos: (t.z * s.h + t.y) * s.w + t.x });
+    toast(poner ? "⛩ Aquí alzarán su lugar del rito." : "Se quitó el lugar del rito.");
+  });
   // Fase 6g: el chip de la reserva (poco, lo justo, de sobra) en la repisa y las vasijas.
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="reserva"]').forEach((b) =>
     b.addEventListener("click", () => {
@@ -1709,6 +1726,7 @@ function frame(now: number): void {
       waterState: waterStateZ === viewZ ? waterState : null,
       aguaObj: aguaObjZ === viewZ ? aguaObj : null,
       pulidas: pulidasZ === viewZ ? pulidas : null,
+      sociedad: sociedadZ === viewZ ? sociedadMk : null,
       plots: plotsZ === viewZ ? plots : null,
       semillero: plotsZ === viewZ ? semillero : null,
       farmLens: tool === "farm",
@@ -1779,7 +1797,7 @@ requestAnimationFrame(frame);
 updatePauseUi();
 
 // Para depurar desde la consola: juego() devuelve la última foto de la simulación y la cámara.
-(window as unknown as { juego: () => unknown }).juego = () => ({ snapshot: snap, camera: { ...cam }, tool, viewZ, selected, colonists, cards, slow, paused: userPaused, eventos: recentFeel.slice() });
+(window as unknown as { juego: () => unknown }).juego = () => ({ snapshot: snap, camera: { ...cam }, tool, viewZ, selected, colonists, cards, slow, paused: userPaused, eventos: recentFeel.slice(), sociedad: sociedadMk ? Array.from(sociedadMk) : null });
 
 /**
  * Medición de dibujo desde la consola: medirDibujo(500) dibuja `frames` cuadros con `n` enanos falsos repartidos
@@ -3991,3 +4009,7 @@ function onResumen(facts: HechoView[]): void {
   h.textContent = lastSeenTick(snap?.seed) !== null ? "Mientras no estabas" : "Lo último";
   ul.innerHTML = resumenLineas(facts).map((l) => `<li>${esc(l)}</li>`).join("");
 }
+
+// Fase 7, tramo 2: `?demo=sociedad` deja en la consola demoSociedad(): doctrina, cisma, ritos, ronda en un pozo y un pleito.
+if (new URLSearchParams(location.search).get("demo") === "sociedad")
+  (window as unknown as { demoSociedad: () => void }).demoSociedad = () => send({ type: "demo_sociedad" });
