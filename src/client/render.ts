@@ -16,7 +16,7 @@ import { dateOf } from "../core/calendar";
 import { TICKS_PER_DAY } from "../core/calendar";
 import {
   type Snapshot, AGENT_STRIDE, A_X, A_Y, A_ACT, A_HUNGER, A_ID, A_PERSON, A_MOOD, A_FLAGS, A_GEAR, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER,
-  FLAG_VENDA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_R_SHIFT,
+  FLAG_VENDA, FLAG_ABRIGO, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_R_SHIFT,
   FAUNA_STRIDE, F_ID, F_SPECIES, F_X, F_Y, F_FLAGS, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK,
 } from "../core/protocol";
 import { type Camera } from "./camera";
@@ -796,6 +796,35 @@ export class Renderer {
       }
       ctx.fillStyle = "#6e3a24";
       ctx.fillRect(px + u * 4, py + u * 9.5, u * 4, u);
+    } else if (tipo === 11) {
+      // Fase 6g, tramo 2: banco de trabajo de piedra pulida (tablero claro sobre dos patas, con una lasca encima); el
+      // brillo según su grado (n).
+      ctx.fillStyle = "#6e665c";
+      ctx.fillRect(px + u * 2.5, py + u * 7, u * 1.4, u * 4);
+      ctx.fillRect(px + u * 8.1, py + u * 7, u * 1.4, u * 4);
+      ctx.fillStyle = "#c8c2b6";
+      ctx.fillRect(px + u * 1.5, py + u * 5.5, u * 9, u * 1.8);
+      ctx.fillStyle = "#f0ece2";
+      ctx.fillRect(px + u * 1.5, py + u * 5.5, u * 9, u * 0.5);
+      ctx.fillStyle = "#8c867c";
+      ctx.fillRect(px + u * 4.5, py + u * 4.5, u * 1.6, u * 1);
+      if (n >= 3) {
+        ctx.fillStyle = "rgba(255, 240, 180, 0.8)";
+        ctx.fillRect(px + u * 9, py + u * 5, u * 0.8, u * 0.8);
+      }
+    } else if (tipo === 12) {
+      // Fase 6g, tramo 2: lascas en el rincón (lo que sobra de tallar y de lo roto): astillas grises en el suelo.
+      const shown = Math.max(2, Math.min(7, n));
+      ctx.fillStyle = "#9a948a";
+      for (let j = 0; j < shown; j++) {
+        const cx = px + u * (2.5 + ((j * 4) % 7)), cy = py + u * (7.5 + ((j * 5) % 4));
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + u * 1.2, cy + u * 0.3);
+        ctx.lineTo(cx + u * 0.4, cy + u * 0.9);
+        ctx.closePath();
+        ctx.fill();
+      }
     } else if (tipo === 7) {
       // Lápida: piedra alta de canto redondo, con la marca del oficio (una figura distinta por oficio).
       ctx.fillStyle = "#9a948a";
@@ -1641,6 +1670,14 @@ export class Renderer {
         ctx.fillRect(x0, py + by * u, bw * u, u);
         ctx.fillStyle = "#5f8a3a";
         ctx.fillRect(left ? x0 + u : x0 + (bw - 2) * u, py + by * u, u, u);
+      }
+      if (flags & FLAG_ABRIGO && act !== Activity.Sleeping) {
+        // Fase 6g, tramo 2: abrigo de piel: capa parda sobre los hombros con el borde claro (en píxeles del arte).
+        const u = ts / 12;
+        ctx.fillStyle = "#7a5232";
+        ctx.fillRect(px + 3 * u, py + (child ? 7 : 5) * u, 6 * u, 2 * u);
+        ctx.fillStyle = "#c9a878";
+        ctx.fillRect(px + 3 * u, py + (child ? 7 : 5) * u, 6 * u, Math.max(1, u * 0.5));
       }
       // Un solo ícono, por prioridad: crisis > reclutado > hambre > ánimo bajo > durmiendo.
       const mood = ag[k + A_MOOD];

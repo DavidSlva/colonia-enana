@@ -16,15 +16,36 @@ export function tramosBar(pct: number, tramo: number): string {
   return `<span class="tramos" role="img" aria-label="Le queda ${p} %"><span class="tramos-fill" style="width:${p}%;background:${TRAMO_COLOR[tramo] ?? TRAMO_COLOR[0]}"></span><i style="left:15%"></i><i style="left:40%"></i><i style="left:75%"></i></span>`;
 }
 
-/** "🛠 Lleva: …" plegado; abierto, las tres líneas de la tarjeta y la barra. */
+/** La marca del autor (tramo 2, E9): el glifo de 5 × 5 en un SVG chico (25 bits, fila por fila). */
+export function marcaSvg(bits: number): string {
+  let r = "";
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if ((bits >> (y * 5 + x)) & 1) r += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+  return `<svg class="marca" viewBox="-0.5 -0.5 6 6" width="22" height="22" role="img" aria-label="Marca del autor"><rect x="-0.5" y="-0.5" width="6" height="6" fill="#3a2f25"/><g fill="#e8d3a8">${r}</g></svg>`;
+}
+
+/** "🛠 Lleva: …" plegado; abierto, las tres líneas de la tarjeta y la barra (y, del tramo 2, nombre, marca y estilo). */
 export function piezaHtml(p: PiezaCard): string {
   return (
     `<details class="fold pieza" data-sid="pieza"><summary>🛠 ${esc(p.lleva)}</summary>` +
+    (p.nombre ? `<p class="card-text pieza-nombre">✦ ${esc(p.nombre)}${p.dueno ? ` · de ${esc(p.dueno)}` : ""}</p>` : "") +
     `<p class="card-text pieza-l1">${esc(p.l1)}</p>` +
     `<div class="row"><span>Le queda</span>${tramosBar(p.pct, p.tramo)}<b>${p.pct} %</b></div>` +
     `<p class="card-text pieza-porque">${esc(p.porque)}</p>` +
-    `<p class="hint pieza-hecho">${esc(p.hecho)}</p></details>`
+    `<p class="hint pieza-hecho">${p.marca ? marcaSvg(p.marca) + " " : ""}${esc(p.hecho)}</p>` +
+    (p.estilo ? `<p class="hint pieza-estilo">${esc(p.estilo)}</p>` : "") +
+    (p.extra ? `<p class="hint">${esc(p.extra)}</p>` : "") +
+    `</details>`
   );
+}
+
+/** Tramo 2: el cinto (odre), lo puesto (abrigo) y el título del oficio, para la ficha. */
+export function manos2Html(m: { cinto?: string; ropa?: string; titulo?: string } | undefined): string {
+  if (!m) return "";
+  let h = "";
+  if (m.titulo) h += `<p class="card-text">🏅 ${esc(m.titulo)}</p>`;
+  if (m.ropa) h += `<p class="hint">🧥 ${esc(m.ropa)}</p>`;
+  if (m.cinto) h += `<p class="hint">💧 ${esc(m.cinto)}</p>`;
+  return h;
 }
 
 /** La tarjeta de la repisa, la fosa, los tiestos o las vasijas, con el chip de la reserva (data-act="reserva"). */
@@ -40,7 +61,50 @@ export function elabCardHtml(c: ElabCard): string {
       h += `<button data-act="reserva" data-fam="${r.fam}" data-nivel="${n}"${n === r.nivel ? ' class="on" aria-pressed="true"' : ' class="secondary" aria-pressed="false"'}>${esc(cap(ELAB.reserva[n]))}</button>`;
     h += `</div><p class="hint">${esc(r.porque)}</p>`;
   }
+  if (c.encargos?.length) {
+    h += `<p class="hint">Encargos:</p>`;
+    c.encargos.forEach((e, i) => (h += `<div class="row encargo"><span>${esc(e)}</span><button class="secondary" data-act="encargo-quitar" data-i="${i}" aria-label="Quitar el encargo">✖</button></div>`));
+  }
+  const q = c.encargar;
+  if (q && q.formas.length) h += encargarHtml(q);
   return h;
+}
+
+/**
+ * El "Encargar" de tres toques (S5): forma → material → para quién. Cada paso aparece al tocar el anterior (lo cablea
+ * `cablearEncargo`); "Para la reserva" lo deja en la repisa; para alguien, se hace con lo mejor y le alegra.
+ */
+function encargarHtml(q: NonNullable<ElabCard["encargar"]>): string {
+  if (q.lleno) return `<p class="hint">${esc(ELAB.encargoLleno)}</p>`;
+  let h = `<details class="fold encargar"><summary>✋ Encargar una pieza</summary><div class="card-opts enc-paso" data-paso="0">`;
+  for (const f of q.formas) h += `<button class="secondary" data-enc-f="${f.f}">${esc(cap(f.nombre))}${f.falta > 0 ? ` · faltan ${f.falta}` : ""}</button>`;
+  h += `</div><div class="card-opts enc-paso" data-paso="1" hidden><button class="secondary" data-enc-m="-1">La de siempre</button>`;
+  for (const m of q.mats) h += `<button class="secondary" data-enc-m="${m.m}" data-rara="${m.rara ? 1 : 0}">${esc(cap(m.nombre))}${m.rara ? " · rara" : ""} (${m.n})</button>`;
+  h += `</div><div class="card-opts enc-paso" data-paso="2" hidden><button class="secondary" data-enc-p="-1">Para la reserva</button>`;
+  for (const p of q.personas) h += `<button class="secondary" data-enc-p="${p.pid}">Para ${esc(p.nombre)}</button>`;
+  return h + `</div></details>`;
+}
+
+/** Cablea el "Encargar" y el ✖ de los encargos en la tarjeta ya puesta. `send` manda la orden "encargo". */
+export function cablearEncargo(root: HTMLElement, send: (o: { f: number; mat: number; para: number; mejor: boolean; quitar?: number }) => void, listo: (txt: string) => void): void {
+  let f = -1, mat = -1, rara = false;
+  const paso = (n: number) => root.querySelectorAll<HTMLElement>(".enc-paso").forEach((d) => (d.hidden = Number(d.dataset.paso) !== n));
+  root.querySelectorAll<HTMLButtonElement>("[data-enc-f]").forEach((b) => b.addEventListener("click", () => ((f = Number(b.dataset.encF)), paso(1))));
+  root.querySelectorAll<HTMLButtonElement>("[data-enc-m]").forEach((b) => b.addEventListener("click", () => ((mat = Number(b.dataset.encM)), (rara = b.dataset.rara === "1"), paso(2))));
+  root.querySelectorAll<HTMLButtonElement>("[data-enc-p]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const para = Number(b.dataset.encP);
+      if (f < 0) return;
+      send({ f, mat, para, mejor: para >= 0 || rara });
+      listo("✋ Encargado: lo hacen antes que lo de la reserva.");
+    }),
+  );
+  root.querySelectorAll<HTMLButtonElement>('[data-act="encargo-quitar"]').forEach((b) =>
+    b.addEventListener("click", () => {
+      send({ f: 0, mat: 0, para: -1, mejor: false, quitar: Number(b.dataset.i) });
+      listo("✖ Se quitó el encargo.");
+    }),
+  );
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

@@ -19,7 +19,7 @@ import {
   stoneAgeOf, stoneAgeSystemOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf, vistaOf,
 } from "../core/systems";
 import {
-  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_VENDA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
+  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_VENDA, FLAG_ABRIGO, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
   FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
   type UICard, type GrowthInfo, type WorldMsg, type ClanMembers,
@@ -207,6 +207,7 @@ function snapshot(): void {
   for (let i = 0; i < a.count; i++) if (a.tier[i] !== 0 && a.pos[i] >= lo && a.pos[i] < hi) k++;
   // Fase 6e: quien duerme en su lugar (fase 6a) se dibuja con manta; el resto, acurrucado en la piedra.
   const beds = obrasOf(sim);
+  const elab = elaboracionOf(sim); // fase 6g, tramo 2: el abrigo
   const ag = new Int16Array(k * AGENT_STRIDE);
   k = 0;
   for (let i = 0; i < a.count; i++) {
@@ -225,6 +226,7 @@ function snapshot(): void {
     const st = stageOf(person);
     ag[k++] = (drafted(i) ? FLAG_DRAFTED : 0) | (inBreak(person) ? FLAG_BREAK : 0) | (st === 0 ? FLAG_CHILD : st === 2 ? FLAG_ELDER : 0)
       | (vendado(person) ? FLAG_VENDA : 0)
+      | (st !== 0 && elab && i < elab.ropa.length && elab.ropa[i] >= 0 ? FLAG_ABRIGO : 0)
       | (a.activity[i] === Activity.Sleeping && beds && beds.camaDe(i) === p ? FLAG_BED : 0);
     // Fase 6g: la mano completa (pieza con tinte, brillo y mella) en A_GEAR.
     ag[k++] = st === 0 ? 0 : gearOf(sim, i);
@@ -810,6 +812,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       // Fase 6g: el ajuste de tres niveles de una reserva (0 herramientas, 1 vasijas; lo valida src/core/elaboracion).
       if (!sim || !Number.isInteger(msg.fam) || !Number.isInteger(msg.nivel) || msg.fam < 0 || msg.fam > 1 || msg.nivel < 0 || msg.nivel > 2) break;
       sim.apply({ type: "reserva", fam: msg.fam, nivel: msg.nivel });
+      afterCommand();
+      break;
+    case "encargo":
+      // Fase 6g, tramo 2: el encargo de tres toques (o quitar uno); lo valida src/core/elaboracion.
+      if (!sim || !Number.isInteger(msg.f) || !Number.isInteger(msg.mat) || !Number.isInteger(msg.para)) break;
+      sim.apply({ type: "encargo", f: msg.f, mat: msg.mat, para: msg.para, mejor: !!msg.mejor, ...(Number.isInteger(msg.quitar) ? { quitar: msg.quitar } : {}) });
       afterCommand();
       break;
     case "autonomia":
@@ -1693,6 +1701,7 @@ function sendPerson(): void {
     lugar: dead ? null : lugarOf(agent),
     sociedad: dead ? undefined : sociedadOf(sim)?.persona(person),
     lleva: dead ? null : (elaboracionOf(sim!)?.piezaVista(elaboracionOf(sim!)!.piezaDe(agent)) ?? null),
+    manos2: dead ? undefined : elaboracionOf(sim!)?.fichaTramo2(agent), // fase 6g, tramo 2
   });
 }
 

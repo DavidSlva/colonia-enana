@@ -29,7 +29,7 @@ export function aguaTileHtml(a: AguaTileInfo): string {
   }
   if (a.nasa) {
     const n = a.nasa;
-    if (n.state === "puesta") h += `<p class="hint">🪤 Nasa tendida: pesca sola, un pez por día mientras haya peces de sobra${n.fish ? ` · tiene ${n.fish} ${n.fish === 1 ? "pez" : "peces"}` : ""}.</p><div class="card-opts">${btn("nasa", "Levantar la nasa", false)}</div>`;
+    if (n.state === "puesta") h += `<p class="hint">🪤 Nasa tendida: pesca sola, un pez por día mientras haya peces de sobra${n.fish ? ` · tiene ${n.fish} ${n.fish === 1 ? "pez" : "peces"}` : ""}.</p>${n.tramo ? `<p class="hint">${esc(n.tramo)}</p>` : ""}<div class="card-opts">${btn("nasa", "Levantar la nasa", false)}</div>`;
     else if (n.state === "obra") h += `<p class="hint">🪤 Van a tender una nasa aquí.</p><div class="card-opts">${btn("nasa", "No tenderla", false)}</div>`;
     else if (n.can) h += `<p class="hint">🪤 Una nasa pesca sola, sin nadie en la orilla, y deja la mitad de los peces; alguien va a vaciarla.</p><div class="card-opts">${btn("nasa", "🪤 Tender una nasa")}</div>`;
     else if (n.why) h += `<p class="hint">🪤 ${esc(n.why)}</p>`;
@@ -38,7 +38,7 @@ export function aguaTileHtml(a: AguaTileInfo): string {
     const p = a.pozo;
     const lv = `${p.depth} ${p.depth === 1 ? "nivel" : "niveles"}`;
     if (p.state === "obra") h += `<p class="hint">🪣 Pozo en obra: ${p.done ?? 0} de ${lv} cavados.</p><div class="card-opts">${btn("pozo", "Dejar el pozo", false)}</div>`;
-    else if (p.state === "agua") h += `<p class="card-text">🪣 Pozo de ${lv}: se bebe de él y riega los huertos pegados. Saca de ${esc(p.basin ?? "el agua de abajo")}.</p>`;
+    else if (p.state === "agua") h += `<p class="card-text">🪣 Pozo de ${lv}: se bebe de él y riega los huertos pegados. Saca de ${esc(p.basin ?? "el agua de abajo")}.</p>${p.pozal ? `<p class="hint">🪣 ${esc(p.pozal)}</p>` : ""}`;
     else if (p.state === "seco") h += `<p class="card-text warn">🪣 Pozo seco: el agua de abajo se secó o ya no está.</p>`;
     else if (p.can) h += `<p class="hint">🪣 Aquí hay agua a ${lv}: pozo de ~${p.days} ${p.days === 1 ? "día" : "días"} de trabajo. Se bebe de él y riega los huertos pegados.</p><div class="card-opts">${btn("pozo", "🪣 Cavar un pozo")}</div>`;
     else h += `<p class="hint">🪣 Hay agua a ${lv}. ${esc(p.why)}</p>`;

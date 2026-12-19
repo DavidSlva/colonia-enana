@@ -49,6 +49,7 @@ import { WorldMap, siteCardHtml, worldGameHtml, clanCardHtml, placeStoreHtml } f
 import type { SiteEval, SiteSuggestion } from "./core/world";
 import type { WorldMsg, WorldPick, ClanMembers, TileMsg } from "./core/protocol";
 import { tileCardHtml, dangerStoreHtml, cavernCardHtml } from "./client/place-ui";
+import { cablearEncargo } from "./client/elab-ui"; // fase 6g, tramo 2
 import { renderTrato, tratoStoreHtml, bindTratoStore, piedraEn, piedraCardHtml } from "./client/trato-ui";
 import { NUNCA, PIEDRA } from "./content/comercio";
 import type { SaberData, Candidate, MomentoMsg } from "./core/protocol";
@@ -1179,6 +1180,8 @@ function onTileInfo(t: TileMsg): void {
       toast(`Guardar: ${["poco", "lo justo", "de sobra"][nivel] ?? "lo justo"}.`);
     }),
   );
+  // Fase 6g, tramo 2: el encargo de tres toques y el ✖ de cada encargo (src/client/elab-ui.ts).
+  cablearEncargo(thingBody, (o) => (feedback.emit("ui.tap", {}), send({ type: "encargo", ...o })), (txt) => (dlgThing.close(), toast(txt)));
   // Fase 6f: Cultivo ▾ y "Dejar vacío" en la tarjeta del bancal.
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="bancal"]').forEach((b) =>
     b.addEventListener("click", () => {

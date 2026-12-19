@@ -234,6 +234,8 @@ const FLAG_THIRST_CARD = 1;
 const FLAG_THIRSTY = 2;
 
 export class Agua {
+  /** Fase 6g: el odre de cada persona (elaboración). Sin guardar aquí: el estado vive en el bloque de elaboración. */
+  odreHook: { beber(a: number): boolean; llenar(a: number): void } | null = null;
   /** Casilla → cuenca + 1 (0 = no es agua). Derivado: se rehace del mapa. */
   basinOf: Uint16Array;
   /** waterSeq del mapa con el que se armó el índice (−1 = nunca). */
@@ -792,6 +794,7 @@ export class Agua {
         this.drinkers[b]++;
         this.thirst[a] = 0;
         this.half[a] = 0;
+        this.odreHook?.llenar(a); // fase 6g: quien llega al agua llena su odre
         continue;
       }
       if (!thirstApplies) {
@@ -806,6 +809,7 @@ export class Agua {
         this.juice--;
         grow = 0;
       }
+      if (grow && this.odreHook?.beber(a)) grow = 0; // fase 6g: un trago del odre lleno salva el día
       const death = thirstDeathDay(sim, ag.nameId[a]);
       let d = Math.min(250, this.thirst[a] + grow);
       if (guarded && d >= death) d = death - 1;
