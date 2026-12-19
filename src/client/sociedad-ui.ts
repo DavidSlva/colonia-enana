@@ -7,6 +7,7 @@
 import type { SociedadView, PersonaSociedad, PersonaRef, SociedadTile } from "../core/sociedad";
 import { RITO, FE } from "../content/sociedad";
 import { esc } from "./colony-ui";
+import { cargarLeyes } from "./sociedad-draw";
 
 const signed = (v: number): string => (v > 0 ? `+${v}` : String(v));
 const who = (p: PersonaRef): string =>
@@ -41,6 +42,11 @@ export function renderSociedad(el: HTMLElement, v: SociedadView | null): void {
     }
     if (v.fe.deseo) h += `<p class="hint">⛩ ${esc(v.fe.deseo)}</p>`;
   }
+  // Tramo 3: gobierno, leyes y clases (fichas S12 a S15).
+  if (v.leyes) {
+    const m = cargarLeyes();
+    h += m ? m.leyesHtml(v.leyes, who) : `<p class="hint">📜 …</p>`;
+  }
   h += `<h4>Bandos</h4>`;
   h += v.bandos.length
     ? v.bandos
@@ -65,6 +71,7 @@ export function personaSociedadHtml(s: PersonaSociedad | undefined): string {
   if (s.fe) h += `<div class="soc-rol">${esc(s.fe)}</div>`;
   if (s.lejos) h += `<div class="hint">${esc(s.lejos)}</div>`;
   if (s.extrana) h += `<div class="hint">🍂 ${esc(s.extrana)}</div>`;
+  if (s.clase || s.leyes) h += cargarLeyes()?.personaLeyesHtml(s) ?? "";
   if (s.suyo.length) h += `<h4>Lo suyo</h4><ul class="sum-list">${s.suyo.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   if (s.agravios.length) h += `<h4>Agravios</h4><ul class="sum-list">${s.agravios.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   return h;

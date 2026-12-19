@@ -8,6 +8,7 @@
  */
 import { NUM_VALUES } from "../people/data";
 import { CIUDADES_TXT as T } from "../../content/ciudades";
+import { APEGO_LEYES } from "../../content/leyes";
 
 /** Desde dónde parte el apego de una ciudad hija sin nada a favor ni en contra. */
 export const APEGO_BASE = 72;
@@ -25,7 +26,7 @@ export function tramoDe(apego: number): Tramo {
 
 /** Una causa del apego: `k` es su clase (decide qué pide la ciudad), `v` lo que suma o resta. */
 export interface CausaApego {
-  k: "distancia" | "tributo" | "cultura" | "lengua" | "gobernador" | "hambre" | "recibe" | "cuenta" | "parientes" | "favor";
+  k: "distancia" | "tributo" | "cultura" | "lengua" | "gobernador" | "hambre" | "recibe" | "cuenta" | "parientes" | "favor" | "leyes";
   label: string;
   v: number;
 }
@@ -48,6 +49,8 @@ export interface EntradaApego {
   recibio: number;
   parientes: number;
   favor: number;
+  /** Fase 7, tramo 3: cuántas leyes de la ciudad difieren de las de la principal (`leyesDistintas`). */
+  leyes?: number;
 }
 
 const idiv = (a: number, b: number) => Math.trunc(a / b);
@@ -82,6 +85,7 @@ export function causasApego(e: EntradaApego): CausaApego[] {
   if (e.dio > 2 * e.recibio + 100) add("cuenta", T.cCuenta(e.dio, e.recibio), -Math.min(12, idiv(e.dio - 2 * e.recibio, 50)));
   add("parientes", T.cParientes(e.parientes), Math.min(12, 2 * e.parientes));
   add("favor", e.favor >= 0 ? T.cFavor : T.cDesaire, e.favor);
+  add("leyes", APEGO_LEYES(e.leyes ?? 0), -Math.min(6, 2 * (e.leyes ?? 0)));
   out.sort((a, b) => Math.abs(b.v) - Math.abs(a.v) || (a.k < b.k ? -1 : 1));
   return out;
 }
@@ -111,4 +115,14 @@ export function elegirPeticion(causas: readonly CausaApego[], tributo: number, p
     if (c.k === "cultura" || c.k === "lengua") return "fiesta";
   }
   return "fiesta";
+}
+
+/** Fase 7, tramo 3: cuántas leyes ("ronda:0", id y forma) rigen en una ciudad y no en la otra, o al revés. */
+export function leyesDistintas(a: readonly string[] | undefined, b: readonly string[] | undefined): number {
+  const sa = new Set(a ?? []);
+  const sb = new Set(b ?? []);
+  let n = 0;
+  for (const x of sa) if (!sb.has(x)) n++;
+  for (const x of sb) if (!sa.has(x)) n++;
+  return n;
 }

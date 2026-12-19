@@ -7,9 +7,24 @@
  *    violeta el credo apartado); el templo lleva además un dintel encima.
  *  - Lo disputado: una estaca con un trapo rojo.
  *  - Los turnos de la ronda en el pozo: tres muescas, la de hoy encendida.
+ *  - La piedra de las leyes (tramo 3): una losa ancha y baja, echada, con una muesca blanca por ley; con la ley
+ *    escrita, renglones de runas en vez de muescas y el borde dorado.
  * Los datos vienen de `Sociedad.nivel(z)` (de a cuatro: tipo, x, y, dato).
  */
-import { MK_HABLA, MK_RITO, MK_DISPUTA, MK_TURNO } from "../core/sociedad/marcas";
+import { MK_HABLA, MK_RITO, MK_DISPUTA, MK_TURNO, MK_LEYES } from "../core/sociedad/marcas";
+
+// Tramo 3: lo de las leyes (la piedra y su parte del panel) va en un módulo aparte, cargado con import() la primera
+// vez que hace falta (tope del bundle de la pantalla). Mientras carga, la piedra falta un cuadro y el panel (que se
+// pide de nuevo cada 3 s) muestra "…".
+let leyesMod: typeof import("./sociedad-leyes") | null = null;
+let leyesPedido = false;
+export function cargarLeyes(): typeof import("./sociedad-leyes") | null {
+  if (!leyesPedido) {
+    leyesPedido = true;
+    void import("./sociedad-leyes").then((m) => (leyesMod = m));
+  }
+  return leyesMod;
+}
 
 const RESPALDO_COLOR = ["#e0533d", "#e8b04a", "#7fd36b", "#b77ce0"];
 const CREDO_COLOR = ["#f0b545", "#a77be8"];
@@ -108,6 +123,9 @@ export function drawSociedad(ctx: CanvasRenderingContext2D, o: Int16Array, ts: n
         ctx.fillStyle = j === d ? "#7fd0ff" : "#2a2118";
         ctx.fillRect(px + ts * (0.14 + j * 0.28), py + ts * 0.07, ts * 0.16, ts * 0.14);
       }
+    } else if (tipo === MK_LEYES) {
+      if (leyesMod) leyesMod.dibujarPiedraLeyes(ctx, px, py, cx, ts, lw, d);
+      else cargarLeyes();
     }
     ctx.restore();
   }
