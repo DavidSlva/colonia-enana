@@ -282,6 +282,8 @@ export class SystemsState {
   sleepHook: ((a: number) => boolean) | null = null;
   wakeHook: ((a: number) => string) | null = null;
   restHook: ((a: number) => number) | null = null;
+  /** Menú 🔨 (construir.ts): ¿la marca de Demoler, Pulir o Muro sigue teniendo sentido en la casilla? (barato) */
+  markOk: ((i: number, mark: number) => boolean) | null = null;
 
   constructor(map: GameMap, agents: Agents) {
     this.jobs = new JobBoard(map);

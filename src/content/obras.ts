@@ -332,6 +332,9 @@ export const CALIDAD = {
   oscuro: "oscuro: no llega luz",
   objetos: (que: string) => `adentro: ${que}`,
   tumba: "una tumba adentro",
+  /** Menú 🔨: la mitad o más de las paredes, o del suelo, pulidos. */
+  paredesPulidas: "paredes pulidas",
+  sueloPulido: "suelo pulido",
   /** Lo que el tramo hace al despertar (tarjeta). */
   efecto: [
     "Al despertar: «Le pesa vivir entre escombros» (−4).",
@@ -345,6 +348,7 @@ export const CALIDAD = {
   subeEspacio: "más espacio por cabeza",
   subeObjetos: "cosas adentro (estantes, vasijas, el círculo)",
   subeSeco: "alejarlo del agua",
+  subePulir: "pulir las paredes (🔨 Construir → Pulir)",
 } as const;
 
 /** Cosas del saber (objetos de vista.ts) por su tipo: cómo se nombran adentro de un cuarto. */

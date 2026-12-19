@@ -373,3 +373,11 @@ export const OB_P_ABRIGO = 14; // por vecina sólida (8 vecinas)
 export const OB_P_AGUA = 40; // sin agua a 3 casillas o menos
 export const OB_P_BAJO = 60; // rincón bajo tierra
 export const OB_P_PASO = 20; // lejos de una escalera
+
+// ---------------------------------------------------------------- menú 🔨 Construir (systems/construir.ts)
+/** Piedra (del material elegido) por muro. Excavarlo o demolerlo devuelve 1: la mitad, como el resto de lo demolido. */
+export const MURO_COST = 2;
+/** Ticks de trabajo: levantar un muro, pulir una pared o un suelo, y demoler (por tipo de cosa). */
+export const MURO_TICKS = 50;
+export const PULIR_TICKS = 80;
+export const DEMOLER_TICKS = 30;

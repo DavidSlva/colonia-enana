@@ -42,7 +42,7 @@ export function scanMarkPages(sim: Sim, st: SystemsState, slices: number): void 
       const mk = marks[i];
       if (mk === 0) continue;
       if (jobAt[i] >= 0) left++;
-      else if (validMark(m, i, mk)) {
+      else if (validMark(m, i, mk, st)) {
         st.jobs.create(i, mk);
         left++;
       } else marks[i] = Mark.None;

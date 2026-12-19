@@ -42,7 +42,7 @@ import { obrasOf } from "./obras";
 import { saberOf } from "../saber";
 import { SKILLS } from "../people/api";
 import { ponerVistaGanchos } from "./vista-ganchos";
-import { FALTA_VERSE, OBJETO, TABLA } from "../../content/vista";
+import { FALTA_VERSE, OBJETO, TABLA, MUDAR_NO } from "../../content/vista";
 import { SKILL_LABEL } from "../people/api";
 
 export const VISTA_BLOB = "vista";
@@ -62,6 +62,17 @@ const OBJ_DE_LLAVE: Record<string, number> = { conteo: OBJ_TABLA, conserva: OBJ_
  */
 export const OBJ_FOSA = 8, OBJ_REPISA = 9, OBJ_TIESTOS = 10;
 const OBJ_ULTIMO = OBJ_TIESTOS;
+/** Una marca de Demoler o Pulir no muda el objeto: lo lleva (o lo deja) un colono (systems/construir.ts). */
+const espera = (mk: number): boolean => mk === Mark.Quitar || mk === Mark.Pulir;
+/** Menú 🔨, Demoler: dónde busca otro lugar cada objeto (entre rmin y rmax casillas del fuego; contra la roca). */
+const MUDAR: Readonly<Record<number, [number, number, boolean]>> = {
+  [OBJ_ESTANTES]: [3, 6, true],
+  [OBJ_HORNO]: [2, TABLA_R, false],
+  [OBJ_CIRCULO]: [2, TABLA_R, false],
+  [OBJ_FOSA]: [2, 6, false],
+  [OBJ_REPISA]: [1, 3, true],
+  [OBJ_TIESTOS]: [1, 3, true],
+};
 /** Comida cruda que guarda cada vasija; cuántas se hacen como mucho; una de cada VASIJA_ROMPE se rompe por día. */
 export const VASIJA_CAP = 25;
 export const VASIJAS_MAX = 12;
@@ -335,7 +346,7 @@ export class Vista {
     if (day === this.tablaDia) return;
     const cuenta = sim.saber?.unlocked("conteo") === true;
     if (this.velar.length) this.syncVelar(); // hogueras quitadas o tapadas
-    if (this.tabla >= 0 && !this.libre(this.tabla)) {
+    if (this.tabla >= 0 && !this.libre(this.tabla) && !espera(sim.map.marks[this.tabla])) {
       this.tabla = -1;
       this.version++;
     }
@@ -480,6 +491,30 @@ export class Vista {
     return o;
   }
 
+  /**
+   * Menú 🔨, Demoler: el objeto del saber de la casilla (o la tabla) se lleva a otro lugar junto al fuego más viejo
+   * (la colonia lo pone sola, así que quitarlo es decir "aquí no"). `probar`: solo dice si se puede, sin mover.
+   * Devuelve null si se movió (o se puede), o la causa si no. La piedra de una tumba no se toca.
+   */
+  mudarObjeto(i: number, probar: boolean): string | null {
+    const o = i === this.tabla ? null : this.objetoEn(i);
+    if (i !== this.tabla && !o) return MUDAR_NO.nada;
+    if (o && o.t === OBJ_PIEDRA) return MUDAR_NO.piedra;
+    const hp = this.hogueraVieja();
+    const near = hp >= 0 ? hp : i;
+    const [rmin, rmax, wall] = o ? (MUDAR[o.t] ?? [2, TABLA_R, true]) : [2, TABLA_R, true];
+    // La casilla de hoy sigue ocupada mientras se busca: el lugar nuevo es otro.
+    const to = this.lugar(near, rmin, rmax, wall);
+    if (to < 0) return MUDAR_NO.sinLugar;
+    if (probar) return null;
+    if (o) {
+      o.pos = to;
+      this.rehacerOcupadas();
+    } else this.tabla = to;
+    this.version++;
+    return null;
+  }
+
   private quitar(o: Objeto): void {
     const k = this.objs.indexOf(o);
     if (k < 0) return;
@@ -508,7 +543,7 @@ export class Vista {
         this.quitar(o);
         continue;
       }
-      if (o.t === OBJ_PIEDRA || this.libre(o.pos)) continue;
+      if (o.t === OBJ_PIEDRA || this.libre(o.pos) || espera(m.marks[o.pos])) continue;
       const near = hp >= 0 ? hp : o.pos;
       this.ocupadas.delete(o.pos);
       const to = o.t === OBJ_ESTANTES ? this.lugar(near, 3, 6, true) : this.lugar(near, 2, TABLA_R, o.t !== OBJ_HORNO);

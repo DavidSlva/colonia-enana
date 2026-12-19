@@ -9,6 +9,7 @@
  * - Encima: agua animada, marcas, flechas de escalera, luz del día (solo en la superficie), enanos con su
  *   hoja de sprites (DwarfCache por persona), sombra de contacto y un solo ícono de estado.
  */
+import { drawMarcaConstruir, drawPulidas } from "./construir-draw";
 import { Tile, Mark } from "../core/map";
 import { Activity } from "../core/agents";
 import { dateOf } from "../core/calendar";
@@ -76,6 +77,8 @@ export interface Overlay {
   waterState?: Uint8Array | null;
   /** Fase 6b, segunda parte: objetos del agua del nivel (agua-ui.ts, de a cuatro: tipo, x, y, estado). */
   aguaObj?: Int16Array | null;
+  /** Menú 🔨: casillas pulidas del nivel (de a dos: x, y). */
+  pulidas?: Int16Array | null;
   /** Fase 6f: bancales del nivel (Snapshot.plots), el semillero (x, y, llenado) y la lente 🌱 (% de cada bancal). */
   plots?: Int32Array | null;
   semillero?: Int32Array | null;
@@ -1139,7 +1142,7 @@ export class Renderer {
             ctx.fillRect(px, py, ts, ts);
             ctx.globalAlpha = 1;
           }
-        }
+        } else if (mk >= Mark.Quitar) drawMarcaConstruir(ctx, mk, px, py, ts); // menú 🔨 (construir-draw.ts)
       }
     this.waterVisible = water;
 
@@ -1150,6 +1153,7 @@ export class Renderer {
     // Fase 6e: la tabla de muescas y el brillo de la primera vez.
     if (!far) this.drawVista(tx0, ty0, tx1, ty1, ov);
     // Fase 6b, segunda parte: puestos, nasas, pozos, acequias, gotas de aviso, vega, limo y grietas.
+    if (!far && ov.pulidas && ov.pulidas.length) drawPulidas(this.ctx, ov.pulidas, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1);
     if (!far && ov.aguaObj && ov.aguaObj.length) drawAguaObj(this.ctx, ov.aguaObj, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, ov.time);
     this.drawRarezas(tx0, ty0, tx1, ty1, ov);
 

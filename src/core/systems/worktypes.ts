@@ -112,13 +112,23 @@ export function worksOnTile(kind: number): boolean {
   return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_COCER || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO || isFarmJob(kind);
 }
 
-/** ¿El trabajo sale de una marca del mapa (Mark.Dig o Mark.Stair) y depende de ella? */
+/** ¿El trabajo sale de una marca del mapa (Mark.Dig … Mark.Muro) y depende de ella? */
 export function isMarkJob(kind: number): boolean {
-  return kind === Mark.Dig || kind === Mark.Stair;
+  return kind >= Mark.Dig && kind <= Mark.Muro;
+}
+
+/**
+ * Menú 🔨 (systems/construir.ts): Demoler y Pulir se trabajan desde una vecina o parados sobre la casilla si es
+ * caminable (una escalera en un pozo angosto, un suelo). El muro, siempre desde una vecina (no se levanta donde se pisa).
+ */
+export function onOrBeside(kind: number): boolean {
+  return kind === Mark.Quitar || kind === Mark.Pulir;
 }
 
 /** Oficio de un tipo de trabajo (marca del mapa o JOB_BURY). */
 export function skillOfMark(mark: Mark | number): number {
+  if (mark === Mark.Quitar || mark === Mark.Muro) return SKILL_CONSTRUCCION;
+  if (mark === Mark.Pulir) return SKILL_ARTESANIA;
   if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO || mark === JOB_TAPAR) return SKILL_CONSTRUCCION;
   if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH || mark === JOB_NASA || isFarmJob(mark)) return SKILL_AGRICULTURA;
   if (mark === JOB_HUNT) return SKILL_COMBATE;

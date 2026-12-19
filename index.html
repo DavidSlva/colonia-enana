@@ -73,15 +73,38 @@
   <nav id="tools">
     <button data-tool="select" class="active"><span>👆</span>Elegir</button>
     <button data-tool="dig"><span>⛏</span>Excavar</button>
-    <button data-tool="stair"><span>🪜</span>Escalera</button>
     <button id="b-build" aria-haspopup="menu" aria-expanded="false"><span>🔨</span><em>Construir</em></button>
     <button data-tool="cancel"><span>✖</span>Cancelar</button>
   </nav>
 
   <div id="build-menu" role="menu" hidden aria-label="Construir">
-    <button role="menuitem" data-tool="farm"><span>🌱</span><b>Huerto</b><small id="farm-cost">2 🪨 por casilla · da hongos</small></button>
-    <button role="menuitem" data-tool="hearth"><span>🔥</span><b>Hoguera</b><small>3 🪨 · luz, calor, cocina y taller</small></button>
-    <button role="menuitem" data-tool="canal"><span>〰</span><b>Acequia</b><small>arrastra desde la orilla · lleva agua a los huertos</small></button>
+    <div class="bm-tabs" role="tablist" aria-label="Qué construir">
+      <button role="tab" data-tab="roca" aria-selected="true">⛏ Roca</button>
+      <button role="tab" data-tab="campo" aria-selected="false">🌱 Campo</button>
+      <button role="tab" data-tab="hogar" aria-selected="false">🔥 Hogar</button>
+    </div>
+    <div class="bm-page" data-page="roca">
+      <button role="menuitem" data-tool="stair"><span>🪜</span><b>Escalera</b><small>se cava y baja un nivel</small></button>
+      <div class="bm-row">
+        <button role="menuitem" data-tool="wall"><span>🧱</span><b>Muro</b><small id="wall-cost">2 🪨 del material</small></button>
+        <button id="wall-mat" class="bm-mat" aria-haspopup="listbox" aria-label="Material del muro"><b id="wall-mat-name">piedra</b><small id="wall-mat-n">0</small></button>
+      </div>
+      <div id="wall-mats" class="bm-mats" role="listbox" aria-label="Material del muro" hidden></div>
+      <button role="menuitem" data-tool="polish"><span>✨</span><b>Pulir</b><small id="polish-cost">pared o suelo · sube la calidad del cuarto</small></button>
+    </div>
+    <div class="bm-page" data-page="campo" hidden>
+      <button role="menuitem" data-tool="farm"><span>🌱</span><b>Huerto</b><small id="farm-cost">2 🪨 por casilla · da hongos</small></button>
+      <button role="menuitem" data-tool="canal"><span>〰</span><b>Acequia</b><small>arrastra desde la orilla · lleva agua a los huertos</small></button>
+    </div>
+    <div class="bm-page" data-page="hogar" hidden>
+      <button role="menuitem" data-tool="hearth"><span>🔥</span><b>Hoguera</b><small>3 🪨 · luz, calor, cocina y taller</small></button>
+    </div>
+    <button role="menuitem" data-tool="demolish" class="bm-demoler"><span>🗑</span><b>Demoler</b><small>lo construido o puesto · vuelve la mitad</small></button>
+  </div>
+
+  <div id="confirm" role="alertdialog" aria-labelledby="confirm-text" hidden>
+    <p id="confirm-text"></p>
+    <div class="tip-btns"><button id="confirm-no">No</button><button id="confirm-yes" class="danger">Demoler</button></div>
   </div>
 
   <section id="sheet" hidden aria-label="Ficha del colono">

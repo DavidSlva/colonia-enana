@@ -10,7 +10,7 @@ import { FUNGUS_FOOD, FUNGUS_FOOD_FROZEN } from "./tuning";
 import { climateOf } from "./clima";
 import { MATERIAL_DEFS } from "../materials";
 import { dateOf } from "../calendar";
-import { JOB_BURY, JOB_FORAGE, JOB_HUNT, HUNT_RANGE, worksOnTile } from "./worktypes";
+import { JOB_BURY, JOB_FORAGE, JOB_HUNT, HUNT_RANGE, worksOnTile, onOrBeside, isMarkJob } from "./worktypes";
 import { completeForage } from "./forage";
 import { buryAt } from "./burial";
 
@@ -19,7 +19,7 @@ export function canWorkFrom(map: GameMap, pos: number, target: number, kind: num
   const W = map.w;
   const plane = W * map.h;
   const d = target - pos;
-  if (d === 0) return worksOnTile(kind); // la tumba se cava parado sobre el cadáver; cocinar y tallar, en el puesto
+  if (d === 0) return worksOnTile(kind) || (onOrBeside(kind) && map.walkable(target)); // la tumba se cava parado sobre el cadáver; cocinar y tallar, en el puesto
   if (kind === JOB_HUNT) {
     // Se caza a distancia: hasta HUNT_RANGE casillas en el mismo nivel.
     const plane2 = W * map.h;
@@ -58,12 +58,16 @@ export function cancelJob(sim: Sim, st: SystemsState, id: number): void {
   st.jobs.remove(id);
 }
 
-/** ¿La marca describe un trabajo realizable sobre la casilla actual? */
-export function validMark(m: GameMap, i: number, mark: number): boolean {
+/**
+ * ¿La marca describe un trabajo realizable sobre la casilla actual? Las del menú 🔨 (Demoler, Pulir, Muro) las juzga
+ * systems/construir.ts con `st.markOk` (sin él, no valen).
+ */
+export function validMark(m: GameMap, i: number, mark: number, st?: SystemsState): boolean {
   const t = m.tiles[i];
   const info = TILE_INFO[t];
   if (mark === Mark.Dig) return info.solid && info.digTime > 0;
   if (mark === Mark.Stair) return info.solid ? info.digTime > 0 : t === Tile.Open;
+  if (mark >= Mark.Quitar && mark <= Mark.Muro) return !!st?.markOk?.(i, mark);
   return false;
 }
 
@@ -74,7 +78,7 @@ export function validateJobs(sim: Sim, st: SystemsState): void {
   for (let id = 0; id < jobs.high; id++) {
     const i = jobs.target[id];
     if (i < 0 || jobs.kind[id] === JOB_BURY) continue; // los entierros no dependen de marcas
-    if (jobs.custom[jobs.kind[id]]) continue; // los valida su propio módulo (stoneage.ts)
+    if (jobs.custom[jobs.kind[id]] && !isMarkJob(jobs.kind[id])) continue; // los valida su propio módulo (stoneage.ts)
     if (jobs.kind[id] === JOB_FORAGE) {
       // Recolección: se cancela si los hongos ya no están o si el jugador marcó la casilla (su marca manda).
       if (m.tiles[i] !== Tile.Fungus || m.marks[i] !== Mark.None) cancelJob(sim, st, id);
@@ -82,7 +86,7 @@ export function validateJobs(sim: Sim, st: SystemsState): void {
     }
     const mk = m.marks[i];
     if (mk !== jobs.kind[id]) cancelJob(sim, st, id);
-    else if (!validMark(m, i, mk)) {
+    else if (!validMark(m, i, mk, st)) {
       m.marks[i] = Mark.None;
       cancelJob(sim, st, id);
     }

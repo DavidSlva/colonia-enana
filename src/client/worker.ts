@@ -39,6 +39,7 @@ import { aguaOf } from "../core/systems/agua";
 import { vistaGanchos } from "../core/systems/vista-ganchos";
 import { demoAgua } from "./agua-demo";
 import { obrasOf } from "../core/systems/obras";
+import { construirOf } from "../core/systems/construir";
 import { demoObras } from "./obras-demo";
 import { rarezasOf } from "../core/events/rarezas";
 import { demoHuertos } from "./huertos-demo";
@@ -145,6 +146,7 @@ function start(s: Sim, registered?: PathFinder): void {
   farmWaterKey = "";
   waterStateKey = "";
   aguaObjKey = "";
+  pulidasKey = "";
   plotsKey = "";
   ff = null;
   idleSince.clear();
@@ -322,6 +324,13 @@ function snapshot(): void {
     aguaObjKey = aoKey;
     snap.aguaObj = aq ? aq.obras.objetos(z) : new Int16Array(0);
   }
+  // Menú 🔨: las casillas pulidas del nivel, solo cuando cambian.
+  const co = construirOf(sim);
+  const puKey = co ? `${z}|${co.version}` : "-";
+  if (puKey !== pulidasKey) {
+    pulidasKey = puKey;
+    snap.pulidas = co ? co.pulidasNivel(z) : new Int16Array(0);
+  }
   // Fase 6f: los bancales del nivel visible (etapas, cama, maleza, pestes) y el semillero, solo cuando cambian.
   const hu = huertosOf(sim);
   const plKey = hu ? `${z}|${hu.version}|${m.farmSeq}` : "-";
@@ -338,6 +347,7 @@ function snapshot(): void {
     snap.fauna!.buffer, snap.hearths!.buffer, ...(snap.obras ? [snap.obras.buffer] : []), ...(snap.noObras ? [snap.noObras.buffer] : []), ...(snap.mats ? [snap.mats.buffer] : []), ...(snap.farmWater ? [snap.farmWater.buffer] : []),
     ...(snap.waterState ? [snap.waterState.buffer] : []),
     ...(snap.aguaObj ? [snap.aguaObj.buffer] : []),
+    ...(snap.pulidas ? [snap.pulidas.buffer] : []),
     ...(snap.plots ? [snap.plots.buffer] : []), ...(snap.semillero ? [snap.semillero.buffer] : []),
     ...(snap.vista ? [snap.vista.buffer] : []),
     ...(snap.rarezas ? [snap.rarezas.buffer] : []),
@@ -665,7 +675,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
             members: clanMembers(), tick: sim.tick,
           });
       }
-      else if (msg.what === "tile") {
+      else if (msg.what === "construir") {
+        const c = construirOf(sim);
+        if (!c || ![msg.x0, msg.y0, msg.x1, msg.y1, msg.z].every(Number.isInteger) || !["demoler", "pulir", "muro"].includes(msg.act)) break;
+        const p = c.orden(msg.act, msg.x0, msg.y0, msg.x1, msg.y1, msg.z, Number.isInteger(msg.mat) ? msg.mat : undefined, false);
+        post({ type: "construir_previa", ...p, x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z });
+      } else if (msg.what === "tile") {
         const t = tileInfo(msg.x, msg.y, msg.z);
         if (t) post(t);
       } else if (msg.what === "grave") {
@@ -749,6 +764,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (!["nasa", "pozo", "picar", "tapar", "quitar_acequia"].includes(msg.act)) break;
       sim.apply({ type: "agua", act: msg.act, x: msg.x, y: msg.y, z: msg.z, on: msg.on !== false });
       afterCommand();
+      break;
+    case "construir":
+      // Menú 🔨: Demoler, Pulir o Muro (lo valida systems/construir.ts).
+      if (!sim || ![msg.x0, msg.y0, msg.x1, msg.y1, msg.z].every(Number.isInteger) || !["demoler", "pulir", "muro"].includes(msg.act)) break;
+      if (msg.mat !== undefined && !Number.isInteger(msg.mat)) break;
+      sim.apply({ type: "construir", act: msg.act, x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z, ...(msg.mat !== undefined ? { mat: msg.mat } : {}) });
+      snapshotSoon();
       break;
     case "canal":
       if (!sim || ![msg.x0, msg.y0, msg.x1, msg.y1, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x0, msg.y0, msg.z) || !sim.map.inBounds(msg.x1, msg.y1, msg.z)) break;
@@ -1114,7 +1136,8 @@ function slowInfo(): SlowInfo {
     trato: comercioOf(sim!)?.slow() ?? null,
     thirst: aguaOf(s)?.thirstView() ?? null,
     obras: obrasSlow(),
-    saberVe: { cuenta: s.saber?.unlocked("conteo") === true, brasa: s.saber?.unlocked("fuego_lento") === true, lunas: s.saber?.unlocked("calendario") === true },
+    piedras: construirOf(s)?.piedrasView() ?? [],
+    saberVe: { cuenta: s.saber?.unlocked("conteo") === true, brasa: s.saber?.unlocked("fuego_lento") === true, lunas: s.saber?.unlocked("calendario") === true, pulir: !s.saber || s.saber.has("piedra_pulida") },
   };
 }
 
@@ -1211,6 +1234,7 @@ let farmWaterKey = "";
 let waterStateKey = "";
 /** Nivel y versiones de los últimos objetos del agua enviados (fase 6b, segunda parte). */
 let aguaObjKey = "";
+let pulidasKey = "";
 /** Fase 6f: clave de los bancales enviados (nivel, versión de los huertos, cambios de casillas de huerto). */
 let plotsKey = "";
 
@@ -1294,6 +1318,8 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   // Fase 6a, tramo 2: el taller deducido (el puesto o el cuarto que lo tiene).
   const tl = ob?.tallerDe(i);
   if (tl) out.taller = tl;
+  const co = construirOf(s);
+  if (co) out.construir = co.tile(i);
   const no = ob?.zonaProhibida(i);
   if (no) out.noObras = no;
   return out;

@@ -2,6 +2,7 @@
 import type { ThirstInfo } from "./systems/agua";
 import type { AguaTileInfo } from "./systems/agua-obras";
 import type { ObraInfo, ObrasSlow, CuartoInfo, TallerInfo } from "./systems/obras";
+import type { ConstruirTile, PiedraView, PreviaConstruir, ActConstruir } from "./systems/construir";
 import type { Mark } from "./map";
 import type { Command } from "./sim";
 import type { PersonCard, EventCard, KinRef } from "./people/api";
@@ -27,7 +28,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" }
     >
   | SaberCommand;
 
@@ -91,6 +92,11 @@ export type ToSim =
   | { type: "query"; what: "grave"; person: number }
   /** Fase 5: quiénes podrían indagar una línea, por chance (responde "candidates"). */
   | { type: "query"; what: "candidates"; line: string }
+  /**
+   * Menú 🔨: vista previa de Demoler, Pulir o Muro sobre un rectángulo (cuántas casillas, qué confirmar y por qué no).
+   * Responde "construir_previa". No cambia la partida.
+   */
+  | { type: "query"; what: "construir"; act: ActConstruir; x0: number; y0: number; x1: number; y1: number; z: number; mat?: number }
   /** Qué es una casilla (MAPA-02, LUGAR-02): material, dureza, qué da y, si es huerto, cuánto rinde. Responde "tile". */
   | { type: "query"; what: "tile"; x: number; y: number; z: number }
   /**
@@ -209,6 +215,8 @@ export interface SlowInfo {
   openJobs: number;
   /** Niveles con marcas que nadie alcanza (z y una casilla marcada para centrar la cámara). */
   unreachable: { z: number; x: number; y: number }[];
+  /** Menú 🔨: la piedra en reserva por material (de la más abundante a la menos), para elegir el material del muro. */
+  piedras?: PiedraView[];
   /** Era de la Piedra Viva (systems/stoneage.ts): almacén propio, hogueras y política de caza. Null sin el módulo. */
   stone?: StoneInfo | null;
   /** La cuenta del invierno (systems/seasons.ts, winterOutlookOf). Null sin el módulo de sistemas. */
@@ -240,7 +248,7 @@ export interface SlowInfo {
    * sin ella, palabras); `brasa` = alguien sabe "Brasa dormida" (la tarjeta de la hoguera ofrece luz o leña); `lunas` =
    * alguien sabe "Cuenta de las lunas" (el almacén dice en cuántos días llega la primera helada).
    */
-  saberVe?: { cuenta: boolean; brasa: boolean; lunas: boolean };
+  saberVe?: { cuenta: boolean; brasa: boolean; lunas: boolean; pulir?: boolean };
   /** Fase 7c: la piedra del trato, las reservas, lo apartado para tratar y la lista Nunca (null sin comercio). */
   trato?: TratoSlow | null;
 }
@@ -328,6 +336,18 @@ export interface TileMsg {
    * y el chip de la reserva en tres niveles (orden "reserva" con `fam` y `nivel`).
    */
   elab?: ElabCard;
+  /** Menú 🔨: si se puede demoler o pulir (o por qué no), qué marca tiene y si es un muro hecho (su material). */
+  construir?: ConstruirTile;
+}
+
+/** Respuesta a la vista previa del menú 🔨 (query "construir"): el rectángulo pedido y lo que pasaría. */
+export interface ConstruirPreviaMsg extends PreviaConstruir {
+  type: "construir_previa";
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  z: number;
 }
 
 /** La cuenca de una casilla de agua, para su tarjeta (systems/agua.ts, BasinInfo). */
@@ -619,6 +639,8 @@ export interface Snapshot {
    * cuando cambia; si falta, vale el anterior.
    */
   aguaObj?: Int16Array;
+  /** Menú 🔨 (systems/construir.ts): casillas pulidas del nivel visible, de a dos (x, y). Solo cuando cambia. */
+  pulidas?: Int16Array;
   /**
    * Fase 6f ("Huertos vivos", systems/huertos.ts `plots`): por casilla de bancal del nivel visible, x, y, aspecto
    * (LOOK_*), % y lo que falta (PLOT_STRIDE valores). Solo viene cuando cambia; si falta, vale el anterior.
@@ -840,6 +862,7 @@ export type FromSim =
   | { type: "pueblo"; view: PuebloView | null }
   | { type: "candidates"; line: string; list: Candidate[] }
   | TileMsg
+  | ConstruirPreviaMsg
   | CronicaMsg
   /** Respuesta a demo_agua: dónde mirar. */
   | { type: "demo_agua"; look: [number, number, number] | null }

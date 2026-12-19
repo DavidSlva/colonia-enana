@@ -15,7 +15,7 @@ import { Mark, Tile } from "../map";
 import type { Sim } from "../sim";
 import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
-import { isMarkJob } from "./worktypes";
+import { isMarkJob, onOrBeside } from "./worktypes";
 import { TICKS_PER_DAY } from "../calendar";
 
 export const REACH_CHECK_PERIOD = 100;
@@ -64,6 +64,7 @@ export class ReachWatch {
       if (t >= plane && m.tiles[t - plane] === Tile.Stair) return t - plane;
       if (t + plane < m.size && m.tiles[t + plane] === Tile.Stair) return t + plane;
     }
+    if (onOrBeside(kind) && m.walkable(t)) return t;
     return -1;
   }
 

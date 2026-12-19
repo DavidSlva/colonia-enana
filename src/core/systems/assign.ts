@@ -28,7 +28,7 @@ import type { Sim } from "../sim";
 import type { PathFinder } from "../path";
 import type { Rng } from "../rng";
 import type { SystemsState } from "./state";
-import { NUM_SKILLS, SKILL_AGRICULTURA, worksOnTile } from "./worktypes";
+import { NUM_SKILLS, SKILL_AGRICULTURA, worksOnTile, onOrBeside } from "./worktypes";
 import { refreshSpeed } from "./control";
 import { FOLLOW_RANGE } from "../people/life";
 import {
@@ -88,7 +88,7 @@ export class Assigner {
       const y = ((i - x) / W) % H;
       // Entierro, cocinar y tallar: se trabajan también parados sobre la casilla.
       const own = jobs.jobAt[i];
-      if (own >= 0 && worksOnTile(jobs.kind[own]) && check(i, false)) return true;
+      if (own >= 0 && (worksOnTile(jobs.kind[own]) || onOrBeside(jobs.kind[own])) && check(i, false)) return true;
       if (x > 0 && check(i - 1, false)) return true;
       if (x < W - 1 && check(i + 1, false)) return true;
       if (y > 0 && check(i - W, false)) return true;
@@ -130,6 +130,7 @@ export class Assigner {
       if (t >= plane && m.tiles[t - plane] === Tile.Stair) return t - plane;
       if (t + plane < m.size && m.tiles[t + plane] === Tile.Stair) return t + plane;
     }
+    if (onOrBeside(this.st.jobs.kind[id]) && m.walkable(t)) return t; // Demoler o pulir parado encima
     return -1;
   }
 

@@ -52,6 +52,7 @@ import { installObras, parseObrasBlob, OBRAS_BLOB } from "./obras";
 import { installVista, parseVistaBlob, VISTA_BLOB } from "./vista";
 import { installHuertos, parseHuertosBlob, HUERTOS_BLOB } from "./huertos";
 import { installElaboracion, parseElabBlob, ELAB_BLOB, elaboracionOf } from "../elaboracion";
+import { installConstruir, parseConstruirBlob, CONSTRUIR_BLOB } from "./construir";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
 import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
@@ -194,6 +195,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[RAREZAS_BLOB] && opts.events !== false) parseRarezasBlob(blobs[RAREZAS_BLOB]);
     if (blobs?.[HUERTOS_BLOB]) parseHuertosBlob(blobs[HUERTOS_BLOB]);
     if (blobs?.[ELAB_BLOB]) parseElabBlob(blobs[ELAB_BLOB]);
+    if (blobs?.[CONSTRUIR_BLOB]) parseConstruirBlob(blobs[CONSTRUIR_BLOB]);
     if (blobs?.[CIUDADES_BLOB]) parseCiudadesBlob(blobs[CIUDADES_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
@@ -274,6 +276,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   installHuertos(sim, st);
   // Fase 6g, tramo 1 (src/core/elaboracion): herramientas con material, grado y desgaste; repisa, fosa y vasijas.
   installElaboracion(sim, st);
+  // Menú 🔨 (construir.ts): Demoler, Pulir y Muro con material; la reserva de piedra por material (bloque "construir").
+  installConstruir(sim, st);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];

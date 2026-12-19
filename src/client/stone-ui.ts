@@ -182,7 +182,7 @@ export function renderHearthCard(el: HTMLElement, lit: boolean, fuel: number | n
     }</p>` +
     (fuel !== null ? `<p class="beast-risk">🪵 Combustible en el almacén: <b>${fuel}</b> · cada hoguera gasta 2 por día${night?.sabe ? " (menos si duerme de noche)" : ""}. Con poco, alguien junta tallos secos de los huertos.</p>` : "") +
     (night ? hearthNightHtml(night) : "") +
-    `<div class="card-opts"><button data-act="remove" class="danger">Quitar hoguera</button></div>`;
+    `<div class="card-opts"><button data-act="remove" class="danger">🗑 Demoler hoguera</button></div>`;
   el.querySelector('[data-act="remove"]')!.addEventListener("click", onRemove);
   if (night) {
     el.querySelectorAll<HTMLButtonElement>("[data-brasa]").forEach((b) => b.addEventListener("click", () => night.onSet(b.dataset.brasa === "1", false)));

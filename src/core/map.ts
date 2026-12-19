@@ -39,6 +39,12 @@ export const enum Mark {
   None = 0,
   Dig = 1,
   Stair = 2, // excavar y dejar escalera
+  /** Menú 🔨 (systems/construir.ts): demoler lo construido o puesto (lo hace un colono y devuelve parte). */
+  Quitar = 3,
+  /** Pulir una pared o un suelo de piedra (sube la calidad del cuarto). */
+  Pulir = 4,
+  /** Levantar un muro con el material elegido (systems/construir.ts guarda cuál). */
+  Muro = 5,
 }
 
 /** Tamaño (potencia de 2) del registro de cambios de caminabilidad de GameMap. */

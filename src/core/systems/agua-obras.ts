@@ -767,6 +767,15 @@ export class AguaObras {
     sim.say(`Acequia trazada desde ${b >= 0 ? this.aq.nombre(b) : "el agua"}: ${ok.length} ${ok.length === 1 ? "casilla" : "casillas"} por cavar${why ? ` (se cortó: ${why})` : ""}.`);
   }
 
+  /** Menú 🔨, Demoler: la acequia que pasa por la casilla i (casillas y cuántas ya cavadas), o null. */
+  acequiaEn(i: number): { casillas: number; cavadas: number; primera: number } | null {
+    const c = this.acequias.find((k) => k.tiles.includes(i));
+    if (!c) return null;
+    let cav = 0;
+    for (const b of c.built) cav += b;
+    return { casillas: c.tiles.length, cavadas: cav, primera: c.tiles[0] };
+  }
+
   /** Quita la acequia que pasa por la casilla i. */
   quitarAcequia(i: number): void {
     const k = this.acequias.findIndex((c) => c.tiles.includes(i));

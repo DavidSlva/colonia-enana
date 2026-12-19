@@ -212,3 +212,10 @@ export function heladaTexto(dias: number | null): string {
   if (dias === 0) return "🌙 Por las lunas: ya es tiempo de helada.";
   return `🌙 Por las lunas: la primera helada llega en ${dias} ${dias === 1 ? "día" : "días"}.`;
 }
+
+/** Menú 🔨, Demoler sobre un objeto del saber: por qué no se puede llevar a otro lado. */
+export const MUDAR_NO = {
+  nada: "Aquí no hay nada que llevar.",
+  piedra: "Es la piedra de una tumba: no se toca.",
+  sinLugar: "No hay otro lugar libre junto al fuego para llevarlo.",
+} as const;

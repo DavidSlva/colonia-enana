@@ -116,6 +116,11 @@ export type Command =
    * (on) o dejar un pozo, confirmar picar con agua detrás, tapar la grieta de una filtración, quitar una acequia.
    */
   | { type: "agua"; act: "nasa" | "pozo" | "picar" | "tapar" | "quitar_acequia"; x: number; y: number; z: number; on?: boolean }
+  /**
+   * Menú 🔨 (systems/construir.ts) sobre un rectángulo del nivel z: Demoler lo construido o puesto, Pulir paredes y
+   * suelos de piedra, o levantar Muros del material `mat` (sin él, el más abundante). Las hace un colono.
+   */
+  | { type: "construir"; act: "demoler" | "pulir" | "muro"; x0: number; y0: number; x1: number; y1: number; z: number; mat?: number }
   /** Fase 6b: trazar una acequia en L desde (x0, y0) hasta (x1, y1) en el nivel z (empieza en la orilla). */
   | { type: "canal"; x0: number; y0: number; x1: number; y1: number; z: number }
   /**
@@ -409,9 +414,9 @@ export class Sim {
     for (const f of this.settleHooks) f();
   }
 
-  /** "designate" y "farm" piden coordenadas enteras y un nivel dentro del mapa (x e y se recortan al dibujar). */
+  /** "designate", "farm" y "construir" piden coordenadas enteras y un nivel dentro del mapa (x e y se recortan al dibujar). */
   private validArea(cmd: Command): boolean {
-    if (cmd.type !== "designate" && cmd.type !== "farm") return true;
+    if (cmd.type !== "designate" && cmd.type !== "farm" && cmd.type !== "construir") return true;
     const { x0, y0, x1, y1, z } = cmd;
     return [x0, y0, x1, y1, z].every(Number.isInteger) && z >= 0 && z < this.map.d;
   }

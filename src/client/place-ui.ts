@@ -9,6 +9,7 @@ import { esc } from "./colony-ui";
 import { obraHtml, noObrasHtml, obraTitulo, cuartoHtml, tallerHtml } from "./obras-ui";
 import { aguaTileHtml } from "./agua-ui";
 import { elabCardHtml } from "./elab-ui";
+import { CONSTRUIR } from "../content/construir";
 
 /** Color de la lente 🌱 según el % (el mismo que `lensColor` de render.ts, sin cargar el dibujante). */
 const lensColor = (pct: number) => (pct >= 100 ? "#8fd16b" : pct >= 75 ? "#d6d36b" : pct >= 50 ? "#ffb347" : "#ff7a66");
@@ -74,6 +75,27 @@ export function tileCardHtml(t: TileMsg): string {
   else if (t.cuarto) h += cuartoHtml(t.cuarto); // fase 6a-2: el suelo de un cuarto dice qué cuarto es
   if (t.taller) h += tallerHtml(t.taller); // fase 6a, tramo 2: el taller deducido
   if (t.noObras) h += noObrasHtml(t.noObras);
+  if (t.construir) h += construirHtml(t);
+  return h;
+}
+
+/**
+ * Menú 🔨 en la tarjeta: la orden pendiente (con Cancelar), si es un muro hecho o está pulida, y los botones Demoler y
+ * Pulir cuando se puede (la obra sola tiene su propio Quitar). Lo bloqueado dice por qué; lo vacío o la roca no.
+ */
+function construirHtml(t: TileMsg): string {
+  const c = t.construir!;
+  let h = "";
+  if (c.muro) h += `<p class="card-text">🧱 Muro de ${esc(c.muro)}, levantado por la colonia. Demolerlo devuelve la mitad.</p>`;
+  if (c.pulida) h += `<p class="card-text">✨ Pulida: suma a la calidad del cuarto.</p>`;
+  const MARCA: Record<string, string> = { demoler: "🗑 Marcada para demoler.", pulir: "✨ Marcada para pulir.", muro: "🧱 Marcada para levantar un muro.", excavar: "🗑 Marcada para demoler." };
+  if (c.marca) return `${h}<p class="hint">${MARCA[c.marca]} La hará un colono.</p><div class="card-opts"><button data-act="construir" data-do="cancelar">✖ Cancelar la orden</button></div>`;
+  const btns: string[] = [];
+  if (c.demoler === null && !t.obra) btns.push(`<button data-act="construir" data-do="demoler" class="danger">🗑 Demoler</button>`);
+  if (c.pulir === null) btns.push(`<button data-act="construir" data-do="pulir">✨ Pulir</button>`);
+  if (c.demoler && c.demoler !== CONSTRUIR.no.nada && c.demoler !== CONSTRUIR.no.roca) h += `<p class="hint">🗑 ${esc(c.demoler)}</p>`;
+  else if (c.demolerAviso && btns.length) h += `<p class="hint">${esc(c.demolerAviso)}</p>`;
+  if (btns.length) h += `<div class="card-opts">${btns.join("")}</div>`;
   return h;
 }
 

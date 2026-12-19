@@ -202,6 +202,11 @@ const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
 /** Vecinas de una casilla (las 4 del plano, arriba y abajo): arreglo de trabajo de `valida`, sin crear objetos. */
 const NB6 = new Int32Array(6);
+/**
+ * ¿La marca pisa una obra sola (la desarma)? Excavar, escalera o muro sí; Demoler y Pulir no: Demoler la quita un
+ * colono (systems/construir.ts, con el Quitar de siempre) y pulir no estorba.
+ */
+const pisa = (mk: number): boolean => mk !== Mark.None && mk !== Mark.Quitar && mk !== Mark.Pulir;
 
 export const enum ObraEstado {
   Fantasma = 0,
@@ -1196,6 +1201,31 @@ export class Obras {
     }
     if (agua) pts += sig(-2, CALIDAD.agua);
     else if (tierra * 2 > tierra + roca) pts += sig(-1, CALIDAD.tierra);
+    // Menú 🔨 (construir.ts): paredes y suelo pulidos (la mitad o más de cada uno) suman uno cada uno.
+    const pul = this.pulidoHook;
+    let pulPared = 0,
+      pulSuelo = 0,
+      paredes = 0;
+    if (pul) {
+      for (let k = 0; k < n; k++) {
+        const i = t[k];
+        if (pul(i)) pulSuelo++;
+        const x = i % W,
+          y = Math.floor((i % plane) / W);
+        for (let d = 0; d < 4; d++) {
+          const xx = x + DX[d],
+            yy = y + DY[d];
+          if (xx < 0 || yy < 0 || xx >= W || yy >= m.h) continue;
+          const nb = i + DX[d] + DY[d] * W;
+          const tt = m.tiles[nb];
+          if (tt !== Tile.Rock && tt !== Tile.Ore) continue;
+          paredes++;
+          if (pul(nb)) pulPared++;
+        }
+      }
+      if (paredes > 0 && pulPared * 2 >= paredes) pts += sig(1, CALIDAD.paredesPulidas);
+      if (pulSuelo * 2 >= n) pts += sig(1, CALIDAD.sueloPulido);
+    }
     // Luz.
     const luz = this.luzDe(g);
     if (luz === 2) pts += sig(1, CALIDAD.fuegoAdentro);
@@ -1220,7 +1250,8 @@ export class Obras {
     const tramo = pts >= TRAMO_DESDE[2] ? Tramo.Digno : pts >= TRAMO_DESDE[1] ? Tramo.Cuidado : pts >= TRAMO_DESDE[0] ? Tramo.Sencillo : Tramo.Pelado;
     let sube = "";
     if (texto && tramo !== Tramo.Digno) {
-      const que = agua ? CALIDAD.subeSeco : luz === 0 ? CALIDAD.subeLuz : camas > 0 && per < 8 ? CALIDAD.subeEspacio : nt < 2 ? CALIDAD.subeObjetos : "";
+      const puedePulir = !!pul && (!sim.saber || sim.saber.has("piedra_pulida"));
+      const que = agua ? CALIDAD.subeSeco : luz === 0 ? CALIDAD.subeLuz : camas > 0 && per < 8 ? CALIDAD.subeEspacio : nt < 2 ? CALIDAD.subeObjetos : puedePulir && pulPared * 2 < paredes ? CALIDAD.subePulir : "";
       if (que) sube = CALIDAD.sube(que);
     }
     return { tramo, nombre: CALIDAD.tramo[tramo], puntos: pts, causas, sube, efecto: CALIDAD.efecto[tramo] };
@@ -1230,6 +1261,8 @@ export class Obras {
 
   /** Fase 6g: ¿hay un banco de trabajo en el cuarto de estas casillas? (la 6g lo pone; hasta entonces no hay bancos). */
   bancoHook: ((tiles: Int32Array) => boolean) | null = null;
+  /** Menú 🔨 (construir.ts): ¿la pared o el suelo de la casilla están pulidos? Sin él, nada lo está. */
+  pulidoHook: ((i: number) => boolean) | null = null;
 
   /** ¿Hay piedra (o piedra y hueso) para tallar una herramienta? */
   private piedraAMano(): boolean {
@@ -2482,13 +2515,13 @@ export class Obras {
     const m = this.sim.map;
     for (let k = 0; k < o.celdas.length; k++) {
       const t = o.celdas[k];
-      if (m.marks[t] !== Mark.None || this.prohibidas.has(t)) return t;
+      if (pisa(m.marks[t]) || this.prohibidas.has(t)) return t;
     }
     for (let k = 0; k < o.camas.length; k++) {
       const t = o.camas[k];
-      if (m.marks[t] !== Mark.None || this.prohibidas.has(t)) return t;
+      if (pisa(m.marks[t]) || this.prohibidas.has(t)) return t;
     }
-    if (!o.celdas.length && !o.camas.length && (m.marks[o.pos] !== Mark.None || this.prohibidas.has(o.pos))) return o.pos;
+    if (!o.celdas.length && !o.camas.length && (pisa(m.marks[o.pos]) || this.prohibidas.has(o.pos))) return o.pos;
     return -1;
   }
 
@@ -2545,7 +2578,7 @@ export class Obras {
     if (tall) {
       if (!this.valida(tall)) {
         const p = this.pisada(tall);
-        if (p >= 0 && sim.map.marks[p] !== Mark.None) gone++;
+        if (p >= 0 && pisa(sim.map.marks[p])) gone++;
         this.quitarObra(tall);
       } else if (tall.estado !== ObraEstado.Hecha && !tall.pide && sim.tick >= tall.inicio && jobs.jobAt[tall.pos] < 0) {
         jobs.create(tall.pos, JOB_TALLADO);
@@ -2565,7 +2598,7 @@ export class Obras {
       const o = this.obras[k];
       if (!this.valida(o)) {
         const p = this.pisada(o);
-        if (p >= 0 && sim.map.marks[p] !== Mark.None) gone++;
+        if (p >= 0 && pisa(sim.map.marks[p])) gone++;
         this.quitarObra(o);
         continue;
       }

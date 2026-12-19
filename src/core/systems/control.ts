@@ -152,7 +152,7 @@ function orderJob(sim: Sim, st: SystemsState, pf: PathFinder, a: number, pos: nu
   }
   let id = jobs.jobAt[pos];
   // Casilla marcada que el barrido todavía no convirtió en trabajo.
-  if (id < 0 && m.marks[pos] !== Mark.None && validMark(m, pos, m.marks[pos])) id = jobs.create(pos, m.marks[pos]);
+  if (id < 0 && m.marks[pos] !== Mark.None && validMark(m, pos, m.marks[pos], st)) id = jobs.create(pos, m.marks[pos]);
   if (id < 0) {
     sim.say("No hay trabajo en esa casilla.");
     return;

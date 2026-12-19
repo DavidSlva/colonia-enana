@@ -31,7 +31,7 @@
  * sus huertos en bancales que ya crecen, con la cama nueva y semilla para volver a sembrarlos.
  */
 import { Activity, Tier } from "../agents";
-import { Tile, TILE_PAGE_SHIFT } from "../map";
+import { Mark, Tile, TILE_PAGE_SHIFT } from "../map";
 import type { Sim, Command } from "../sim";
 import type { SystemsState } from "./state";
 import type { Rng } from "../rng";
@@ -836,7 +836,7 @@ export class Huertos {
     if (!want) return;
     const m = this.sim.map;
     for (const t of b.tiles)
-      if (jobs.jobAt[t] < 0 && m.walkable(t)) {
+      if (jobs.jobAt[t] < 0 && m.walkable(t) && m.marks[t] === Mark.None) {
         jobs.create(t, want);
         return;
       }
@@ -1376,6 +1376,17 @@ export class Huertos {
     if (k === undefined || k < 0) return false;
     const b = this.bancales[k];
     return !!b && b.crop === LUZ && b.stage >= Etapa.Crece && b.stage <= Etapa.Pasado;
+  }
+
+  /**
+   * Menú 🔨, Demoler: ¿el bancal de la casilla tiene algo sembrado que todavía no se cosechó? Solo lee (no rehace los
+   * bancales: eso lo hace `settleHooks`).
+   */
+  cosechaEn(i: number): boolean {
+    const k = this.byTile.get(i);
+    if (k === undefined || k < 0) return false;
+    const b = this.bancales[k];
+    return !!b && b.stage >= Etapa.Sembrado && b.stage <= Etapa.Pasado && b.reaped < b.sown;
   }
 
   /** La tarjeta del bancal de la casilla `i` (o null). Tres líneas de ≤ 52 letras (ficha fina §5). */

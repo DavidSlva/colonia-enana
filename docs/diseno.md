@@ -1332,6 +1332,19 @@ Lo nuevo de la 6a-2 (decisión "Fase 6a-2", 2026-12-18). Mismo formato corto que
 | Historia | Ninguna nueva: el cuarto y el taller no son hechos; lo son las obras |
 | Costo | No se guarda. 0,02 ms por cuarto de 63 casillas con la geometría en caché; se calcula al despertar y al mirar |
 
+#### Ficha 13 · El menú 🔨 Construir: Demoler, Pulir y Muro (2026-12-19)
+
+Decisión en `docs/decisiones.md` ("Menú de construcción: Demoler, Pulir y Muro", 2026-12-19). Código: `src/core/systems/construir.ts`, textos en `src/content/construir.ts`, marcas en `src/client/construir-draw.ts`.
+
+| Campo | Qué es |
+| --- | --- |
+| Vista | La barra queda en **cuatro botones**: Elegir, Excavar, 🔨 Construir y Cancelar. Construir abre un menú de 340 px con tres pestañas de 44 px (⛏ Roca: Escalera, Muro y Pulir; 🌱 Campo: Huerto y Acequia; 🔥 Hogar: Hoguera) y **🗑 Demoler** fijo abajo, en rojo. Cada renglón dice su costo y, si no se puede, por qué ("hace falta saber Piedra pulida", "sin piedra"). El Muro lleva una ficha con el **material** elegido y cuántas piedras hay de él (por defecto, el más abundante). En el mapa: Demoler es una **X roja** con borde; Pulir, destellos; Muro, ladrillos fantasma; la pared o el suelo pulido tiene un brillo fino. La tarjeta de casilla dice "Muro de granito", "Pared pulida" o la orden pendiente con "✖ Cancelar la orden" |
+| Mecánica | **Demoler** desarma lo hecho o puesto (huerto, hoguera, escalera, acequia, obras solas, muros) y devuelve **la mitad de la piedra, redondeada hacia arriba**; lo que no lleva piedra (vasijas, repisas, tiestos) **se muda** a otro lugar junto al fuego. Un muro hecho se demuele como roca: la orden es la de cavar y devuelve lo mismo. La roca viva no se demuele ("se abre con ⛏ Excavar"). La única escalera entre dos niveles no se quita. Lo que duele pide una confirmación liviana (cama con dueño, huerto sembrado, la única hoguera, acequia entera). **Pulir** (saber Piedra pulida, era 2) alisa paredes y suelo: con la mitad de las paredes o del suelo pulidos, el cuarto suma un punto de calidad por cada uno. **Muro** levanta roca en una casilla abierta con 2 piedras del material elegido. Lo hace quien sepa de construcción (Pulir: artesanía) |
+| Reemplaza | El "🗑 Quitar hoguera" de la tarjeta (ahora es Demoler); la Escalera deja la barra y entra al menú |
+| Historia | Un renglón en el registro ("desarmó el huerto", "levantó un muro", "pulió la pared"); no son hechos de la crónica |
+| Costo | Bloque `construir` chico (reserva por material, muros, pulidas, órdenes); sistema diario y la reserva se cuadra en un `settleHook`. Nada del tamaño del mapa |
+| Pendiente (tramo 2) | **Suelo** (enlosar con material), grabar, que la cuadrilla N1 haga estas órdenes, y que Quitar de la acequia y de las obras pase por un colono |
+
 ## Descubrimientos que se ven
 
 Pedido de David (18 de diciembre de 2026), en sus palabras: *"Me interesa también que dentro del juego, por ejemplo, cosas que se vayan mejorando, obviamente quizá no vamos a poder abarcar todo, pero que siempre hayan agentes de diseño, que si por ejemplo se descubre algo nuevo, en la UI se pueda ver algo de eso. Por ejemplo, que se descubre que se puede mover cosas con... Se descubre la rueda, por ejemplo. Que eso implique que de repente no se vayan carruajes, donde se vayan moviendo cosas. Y eso introduce mecánicas nuevas [...] que cada punto tenga una historia súper, súper profunda. Y que además, en la medida de lo posible, que siempre ojalá se vaya colocando cosas nuevas en la UI, en la vista, sobre lo nuevo que se está haciendo. Por ejemplo, si es que se elimina la hoguera y se empiezan a hacer cocinas a leña [...]"*. Decisión completa en `docs/decisiones.md` ("Descubrimientos que se ven", 2026-12-18) y cimiento 19.

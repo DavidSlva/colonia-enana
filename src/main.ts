@@ -27,7 +27,8 @@ import type { CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } fr
 import type { EventCard } from "./core/people/api";
 import { formatDate, dateOf, SEASONS, TICKS_PER_DAY, DAYS_PER_SEASON } from "./core/calendar";
 import { DEFAULT_AUTOPAUSE, foodPauses, modeOf, type AutoPauseSettings } from "./core/autopause";
-import { FARM_COST } from "./core/systems/tuning";
+import { FARM_COST, MURO_COST } from "./core/systems/tuning";
+import type { ConstruirPreviaMsg } from "./core/protocol";
 import { Renderer, type Selection, FAR_TILE } from "./client/render";
 import { attachInput, type Tool, type Rect } from "./client/input";
 import { type Camera, clampRect, screenToTile, snapTile, snapZoom } from "./client/camera";
@@ -127,7 +128,7 @@ let watch = new SnapshotWatcher(feel);
 /** Piedra por casilla de huerto (FARM_COST de systems/tuning.ts; REV6C-02: también el texto del menú). */
 const FARM_STONE = FARM_COST;
 $("farm-cost").textContent = farmCostLabel();
-const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0" };
+const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0", wall: "#c9b49a", polish: "#e8f4ff", demolish: "#ff6f4f" };
 
 // --- Mensajes de la simulación ---
 worker.onmessage = (e: MessageEvent<FromSim>) => {
@@ -150,6 +151,10 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
       aguaObj = m.aguaObj.length ? m.aguaObj : null;
       aguaObjZ = m.z;
     }
+    if (m.pulidas) {
+      pulidas = m.pulidas.length ? m.pulidas : null;
+      pulidasZ = m.z;
+    }
     if (m.plots) {
       plots = m.plots.length ? m.plots : null;
       semillero = m.semillero && m.semillero.length ? m.semillero : null;
@@ -167,7 +172,10 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (m.cards) setCards(m.cards);
     const speedBefore = speedIdx;
     syncSimState(m);
-    if (m.slow) slow = m.slow;
+    if (m.slow) {
+      slow = m.slow;
+      updateWallMat();
+    }
     if (m.goalsDone) onGoalsDone(m.goalsDone);
     if (m.slow) updateGoals(m.slow);
     onSaberEra(m);
@@ -211,6 +219,8 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     onSiteEval(m.eval);
   } else if (m.type === "tile") {
     onTileInfo(m);
+  } else if (m.type === "construir_previa") {
+    onPrevia(m);
   } else if (m.type === "demo_agua") {
     // `?demo=agua`: la cámara va a lo armado, de cerca.
     if (m.look) {
@@ -485,8 +495,19 @@ function toast(msg: string): void {
 }
 
 // --- Controles ---
-/** Herramientas del grupo 🔨 Construir (un botón que abre un menú, para que la barra no pase de 5 en 384 px). */
-const BUILD_TOOLS: Record<string, { icon: string; label: string }> = { farm: { icon: "🌱", label: "Huerto" }, hearth: { icon: "🔥", label: "Hoguera" }, canal: { icon: "〰", label: "Acequia" } };
+/**
+ * Herramientas del menú 🔨 Construir (decisión 2026-12-19 "Menú de construcción"): tres pestañas (Roca, Campo, Hogar)
+ * y Demoler siempre abajo. La barra queda en cuatro botones: Elegir, Excavar, Construir y Cancelar.
+ */
+const BUILD_TOOLS: Record<string, { icon: string; label: string; tab?: string }> = {
+  stair: { icon: "🪜", label: "Escalera", tab: "roca" },
+  wall: { icon: "🧱", label: "Muro", tab: "roca" },
+  polish: { icon: "✨", label: "Pulir", tab: "roca" },
+  farm: { icon: "🌱", label: "Huerto", tab: "campo" },
+  canal: { icon: "〰", label: "Acequia", tab: "campo" },
+  hearth: { icon: "🔥", label: "Hoguera", tab: "hogar" },
+  demolish: { icon: "🗑", label: "Demoler" },
+};
 const buildBtn = $<HTMLButtonElement>("b-build");
 const buildMenu = $("build-menu");
 function setTool(t: Tool): void {
@@ -499,6 +520,7 @@ function setTool(t: Tool): void {
   const b = BUILD_TOOLS[t];
   buildBtn.classList.toggle("active", !!b);
   buildBtn.innerHTML = b ? `<span>${b.icon}</span><em>${b.label}</em>` : `<span>🔨</span><em>Construir</em>`;
+  if (b?.tab) showTab(b.tab);
   showBuildMenu(false);
   if (t !== "select") setOrderMode(false);
   updateHint();
@@ -521,7 +543,73 @@ function showBuildMenu(on: boolean): void {
     }
   }
 }
-document.querySelectorAll<HTMLButtonElement>("#tools button[data-tool], #build-menu button").forEach((b) => b.addEventListener("click", () => setTool(b.dataset.tool as Tool)));
+document.querySelectorAll<HTMLButtonElement>("#tools button[data-tool], #build-menu button[data-tool]").forEach((b) => b.addEventListener("click", () => pickTool(b.dataset.tool as Tool)));
+/** Elegir una herramienta: la que no se puede usar todavía (Pulir sin saber, Muro sin piedra) dice por qué. */
+function pickTool(t: Tool): void {
+  if (t === "polish" && slow && slow.saberVe && !slow.saberVe.pulir) {
+    feedback.emit("ui.denied", {});
+    toast("✨ Nadie sabe pulir la piedra: hace falta saber Piedra pulida.");
+    return;
+  }
+  if (t === "wall" && slow && !(slow.piedras ?? []).some((p) => p.n >= MURO_COST)) {
+    feedback.emit("ui.denied", {});
+    toast(`🧱 Un muro lleva ${MURO_COST} 🪨 de un mismo material: excava roca primero.`);
+    return;
+  }
+  setTool(t);
+}
+// Pestañas del menú: Roca (escalera, muro, pulir), Campo (huerto, acequia) y Hogar (hoguera).
+function showTab(tab: string): void {
+  buildMenu.querySelectorAll<HTMLButtonElement>(".bm-tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  buildMenu.querySelectorAll<HTMLElement>(".bm-page").forEach((p) => (p.hidden = p.dataset.page !== tab));
+  $("wall-mats").hidden = true;
+}
+buildMenu.querySelectorAll<HTMLButtonElement>(".bm-tabs [data-tab]").forEach((b) =>
+  b.addEventListener("click", () => {
+    feedback.emit("ui.tap", {});
+    showTab(b.dataset.tab!);
+    showBuildMenu(true); // se recoloca con su alto nuevo
+  }),
+);
+/** Material del muro elegido (null: el más abundante, que cambia con la reserva). */
+let wallMat: number | null = null;
+function wallMatNow(): { mat: number; name: string; n: number } | null {
+  const list = slow?.piedras ?? [];
+  return list.find((p) => p.mat === wallMat) ?? list[0] ?? null;
+}
+function updateWallMat(): void {
+  const w = wallMatNow();
+  $("wall-mat-name").textContent = w ? w.name : "sin piedra";
+  $("wall-mat-n").textContent = w ? `${w.n} 🪨` : "excava roca";
+  $("wall-cost").textContent = w ? `${MURO_COST} 🪨 de ${w.name} · alcanza para ${Math.floor(w.n / MURO_COST)}` : `${MURO_COST} 🪨 de un material`;
+  const pulir = !slow?.saberVe || slow.saberVe.pulir !== false;
+  buildMenu.querySelector('[data-tool="polish"]')?.classList.toggle("off", !pulir);
+  $("polish-cost").textContent = pulir ? "pared o suelo · sube la calidad del cuarto" : "hace falta saber Piedra pulida";
+  buildMenu.querySelector('[data-tool="wall"]')?.classList.toggle("off", !w || w.n < MURO_COST);
+}
+$("wall-mat").addEventListener("click", () => {
+  const box = $("wall-mats");
+  if (!box.hidden) {
+    box.hidden = true;
+    return;
+  }
+  const list = slow?.piedras ?? [];
+  const cur = wallMatNow()?.mat;
+  box.innerHTML = list.length
+    ? list.map((p) => `<button role="option" data-mat="${p.mat}" aria-selected="${p.mat === cur}">${p.name} · <b>${p.n}</b></button>`).join("")
+    : `<p class="hint">No hay piedra en reserva: excava roca.</p>`;
+  box.querySelectorAll<HTMLButtonElement>("[data-mat]").forEach((b) =>
+    b.addEventListener("click", () => {
+      wallMat = Number(b.dataset.mat);
+      box.hidden = true;
+      updateWallMat();
+      feedback.emit("ui.tap", {});
+      setTool("wall");
+    }),
+  );
+  box.hidden = false;
+  showBuildMenu(true);
+});
 buildBtn.addEventListener("click", () => {
   if (buildMenu.hidden && selected !== null) select(null); // la ficha taparía el mapa donde se va a construir
   showBuildMenu(buildMenu.hidden);
@@ -575,7 +663,9 @@ attachInput(canvas, cam, {
       send({ type: "farm", ...c, z: viewZ });
       if ((snap.stock.stone ?? 0) < FARM_STONE) hintMoment("huerto_sin_piedra");
     }
-    else if (tool === "cancel") {
+    else if (tool === "wall" || tool === "polish" || tool === "demolish") {
+      pedirConstruir(tool === "wall" ? "muro" : tool === "polish" ? "pulir" : "demoler", { ...c, z: viewZ });
+    } else if (tool === "cancel") {
       send({ type: "designate", ...c, z: viewZ, mark: Mark.None });
       feedback.emit("designate.cancel", { x: c.x1, y: c.y1, z: viewZ });
     } else if (tool !== "select") {
@@ -589,6 +679,57 @@ attachInput(canvas, cam, {
     snapZoom(cam, renderer.dpr, sx, sy);
     needsDraw = true;
   },
+});
+
+// --- Menú 🔨: Demoler, Pulir y Muro (vista previa, confirmación ligera y orden) ---
+type Area = { x0: number; y0: number; x1: number; y1: number; z: number };
+let previaPedida: (Area & { act: "demoler" | "pulir" | "muro"; mat?: number }) | null = null;
+/** Pide al worker la vista previa: qué se marcaría, qué conviene confirmar y por qué no se puede el resto. */
+function pedirConstruir(act: "demoler" | "pulir" | "muro", r: Area): void {
+  const mat = act === "muro" ? wallMatNow()?.mat : undefined;
+  previaPedida = { act, ...r, ...(mat !== undefined ? { mat } : {}) };
+  send({ type: "query", what: "construir", act, ...r, ...(mat !== undefined ? { mat } : {}) });
+}
+function onPrevia(m: ConstruirPreviaMsg): void {
+  const p = previaPedida;
+  if (!p || p.act !== m.act || p.x0 !== m.x0 || p.y0 !== m.y0 || p.x1 !== m.x1 || p.y1 !== m.y1 || p.z !== m.z) return;
+  previaPedida = null;
+  if (m.n === 0) {
+    feedback.emit("ui.denied", { x: m.x1, y: m.y1, z: m.z });
+    toast(m.no[0] ?? (m.act === "demoler" ? "Aquí no hay nada construido ni puesto." : "Aquí no se puede."));
+    return;
+  }
+  const hacer = () => {
+    send({ type: "construir", act: p.act, x0: p.x0, y0: p.y0, x1: p.x1, y1: p.y1, z: p.z, ...(p.mat !== undefined ? { mat: p.mat } : {}) });
+    feedback.emit(m.act === "demoler" ? "designate.cancel" : "designate", { x: m.x1, y: m.y1, z: m.z });
+    const n = m.n === 1 ? "una casilla" : `${m.n} casillas`;
+    const resto = m.no.length ? ` ${m.no[0]}` : "";
+    toast(
+      m.act === "demoler" ? `🗑 A demoler: ${m.n === 1 ? "una cosa" : `${m.n} cosas`}. Lo hace quien sepa de construcción.${resto}`
+      : m.act === "pulir" ? `✨ A pulir: ${n}.${resto}`
+      : `🧱 ${m.n === 1 ? "Un muro" : `${m.n} muros`} de ${wallMatNow()?.name ?? "piedra"}.${resto}`,
+    );
+  };
+  if (m.avisos.length) confirmar(`🗑 ${m.avisos.join(" ")} ¿Demoler igual?`, hacer);
+  else hacer();
+}
+/** Confirmación ligera (sin pausa): una tira con No y Demoler sobre la barra. */
+let confirmOk: (() => void) | null = null;
+function confirmar(texto: string, ok: () => void): void {
+  $("confirm-text").textContent = texto;
+  confirmOk = ok;
+  $("confirm").hidden = false;
+}
+$("confirm-yes").addEventListener("click", () => {
+  $("confirm").hidden = true;
+  const ok = confirmOk;
+  confirmOk = null;
+  ok?.();
+});
+$("confirm-no").addEventListener("click", () => {
+  $("confirm").hidden = true;
+  confirmOk = null;
+  feedback.emit("ui.tap", {});
 });
 
 // --- Fase 2: colonos, ficha, prioridades, órdenes y cartas ---
@@ -733,6 +874,19 @@ function updateHint(): void {
     hint.text.textContent = `🔥 Toca suelo libre para armar una hoguera (${HEARTH_STONE} 🪨). La línea marca hasta dónde llega su luz.`;
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
+  } else if (tool === "demolish") {
+    hint.text.textContent = "🗑 Arrastra sobre lo construido o puesto: un colono lo desarma y vuelve la mitad de la piedra. La roca viva se excava.";
+    hint.btn.textContent = "Listo";
+    hint.el.hidden = false;
+  } else if (tool === "polish") {
+    hint.text.textContent = "✨ Arrastra sobre las paredes y el suelo de un cuarto: pulidos, el cuarto sube de calidad.";
+    hint.btn.textContent = "Listo";
+    hint.el.hidden = false;
+  } else if (tool === "wall") {
+    const w = wallMatNow();
+    hint.text.textContent = `🧱 Arrastra sobre suelo libre: cada muro lleva ${MURO_COST} 🪨 de ${w ? w.name : "piedra"}.`;
+    hint.btn.textContent = "Listo";
+    hint.el.hidden = false;
   } else if (tool === "canal") {
     hint.text.textContent = "〰 Arrastra desde la orilla de una charca, un río o una bolsa: el agua va por suelo cavado del mismo nivel, nunca hacia arriba.";
     hint.btn.textContent = "Listo";
@@ -751,7 +905,7 @@ function updateHint(): void {
 }
 hint.btn.addEventListener("click", () => {
   if (orderMode) setOrderMode(false);
-  else if (tool === "hearth" || tool === "farm" || tool === "canal") setTool("select");
+  else if (tool === "hearth" || tool === "farm" || tool === "canal" || tool === "demolish" || tool === "polish" || tool === "wall") setTool("select");
   else if (selected !== null) {
     send({ type: "draft", agent: selected, on: false });
     hint.el.hidden = true;
@@ -924,6 +1078,9 @@ let waterState: Uint8Array | null = null;
 let waterStateZ = -1;
 /** Fase 6b, segunda parte: objetos del agua del nivel visible (nasas, pozos, acequias, avisos), del worker cuando cambian. */
 let aguaObj: Int16Array | null = null;
+/** Menú 🔨: las casillas pulidas del nivel visible (del worker cuando cambian). */
+let pulidas: Int16Array | null = null;
+let pulidasZ = -1;
 let aguaObjZ = -1;
 /** Fase 6f: los bancales y el semillero del nivel visible (del worker cuando cambian). */
 let plots: Int32Array | null = null;
@@ -961,7 +1118,7 @@ function onTileInfo(t: TileMsg): void {
   if (!a || a.x !== t.x || a.y !== t.y || a.z !== t.z) return;
   tileAsked = null;
   // Suelo sin material ni nada que contar: no vale una tarjeta.
-  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto && !t.agua && !t.taller) return;
+  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto && !t.agua && !t.taller && !t.construir?.marca && t.construir?.demoler !== null) return;
   closeDialogs();
   thing = { kind: "tile", x: t.x, y: t.y, z: t.z };
   const cu = t.cuarto ?? t.obra?.cuarto;
@@ -998,6 +1155,18 @@ function onTileInfo(t: TileMsg): void {
         : act === "tapar" ? "🧱 Van a tapar la grieta."
         : "Se quitó la acequia.",
       );
+    }),
+  );
+  // Menú 🔨: Demoler o Pulir desde la tarjeta (la misma vista previa que el arrastre), y No demoler / No pulir.
+  thingBody.querySelectorAll<HTMLButtonElement>('[data-act="construir"]').forEach((b) =>
+    b.addEventListener("click", () => {
+      feedback.emit("ui.tap", {});
+      dlgThing.close();
+      const r = { x0: t.x, y0: t.y, x1: t.x, y1: t.y, z: t.z };
+      if (b.dataset.do === "cancelar") {
+        send({ type: "designate", ...r, mark: Mark.None });
+        toast("✖ Se canceló la orden de esa casilla.");
+      } else pedirConstruir(b.dataset.do as "demoler" | "pulir", r);
     }),
   );
   // Fase 6g: el chip de la reserva (poco, lo justo, de sobra) en la repisa y las vasijas.
@@ -1539,6 +1708,7 @@ function frame(now: number): void {
       farmWater: tool === "farm" && farmWaterZ === viewZ ? farmWater : null,
       waterState: waterStateZ === viewZ ? waterState : null,
       aguaObj: aguaObjZ === viewZ ? aguaObj : null,
+      pulidas: pulidasZ === viewZ ? pulidas : null,
       plots: plotsZ === viewZ ? plots : null,
       semillero: plotsZ === viewZ ? semillero : null,
       farmLens: tool === "farm",
@@ -2050,7 +2220,7 @@ let tipTarget: HTMLElement | null = null;
 let tipTimer = 0;
 const ANCHOR: Record<Ancla, () => HTMLElement | null> = {
   herramienta_excavar: () => document.querySelector('#tools [data-tool="dig"]'),
-  herramienta_escalera: () => document.querySelector('#tools [data-tool="stair"]'),
+  herramienta_escalera: () => buildBtn, // la escalera vive en 🔨 Construir → Roca
   herramienta_huerto: () => buildBtn,
   herramienta_construir: () => buildBtn,
   almacen: () => $("hud-left"),
@@ -2344,8 +2514,9 @@ function refreshThing(): void {
     if (key === thingKey) return;
     thingKey = key;
     renderHearthCard(thingBody, h.lit, st ? st.fuel : null, () => {
-      send({ type: "hearth", x: th.x, y: th.y, z: th.z, remove: true });
+      // Menú 🔨: la hoguera se demuele (la desarma un colono y vuelve la mitad de su piedra).
       dlgThing.close();
+      pedirConstruir("demoler", { x0: th.x, y0: th.y, x1: th.x, y1: th.y, z: th.z });
     }, {
       // Fase 6e, brasa dormida: luz o leña, en esta hoguera o en todas.
       sabe, dozing: h.dozing, vela: h.vela,

@@ -365,6 +365,32 @@ body.sheet-open #log { display: none; }
 #build-menu button span { grid-row: span 2; font-size: 24px; text-align: center; }
 #build-menu button small { font-size: 12px; opacity: .8; }
 #build-menu button.active small { opacity: 1; }
+/* Menú 🔨: pestañas (Roca, Campo, Hogar), el material del muro y Demoler siempre abajo. */
+#build-menu { width: min(340px, calc(100vw - 16px)); }
+#build-menu .bm-tabs { display: flex; gap: 4px; }
+#build-menu .bm-tabs button { flex: 1; display: block; min-height: 44px; padding: 0 4px; font-size: 13px; text-align: center; background: #3a2e22; }
+#build-menu .bm-tabs button[aria-selected="true"] { background: #5a4630; outline: 2px solid #e8b04a; outline-offset: -2px; }
+#build-menu .bm-page { display: flex; flex-direction: column; gap: 6px; }
+#build-menu .bm-page[hidden], #build-menu .bm-mats[hidden] { display: none; }
+#build-menu .bm-row { display: flex; gap: 6px; }
+#build-menu .bm-row > button:first-child { flex: 1; }
+#build-menu button.bm-mat { display: flex; flex-direction: column; justify-content: center; align-items: center; min-width: 96px; max-width: 120px; padding: 4px 6px; text-align: center; }
+#build-menu button.bm-mat b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+#build-menu button.bm-mat b::after { content: " ▾"; }
+#build-menu .bm-mats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#build-menu .bm-mats button { display: block; min-height: 44px; padding: 4px 8px; font-size: 13px; text-align: left; }
+#build-menu .bm-mats button[aria-selected="true"] { outline: 2px solid #e8b04a; outline-offset: -2px; }
+#build-menu button.bm-demoler { border-top: 1px solid #5a4630; }
+#build-menu button.bm-demoler span { filter: saturate(0.6); }
+#build-menu button.bm-demoler b { color: #ff9a7f; }
+#build-menu button.off b, #build-menu button.off small { opacity: .55; }
+#confirm { position: fixed; z-index: 7; left: 50%; transform: translateX(-50%); bottom: calc(var(--sab) + var(--tools-h) + 10px); width: min(340px, calc(100vw - 24px));
+  background: #3b2f24; border: 2px solid #ff6f4f; border-radius: 14px; padding: 10px 12px 8px; }
+#confirm[hidden] { display: none; }
+#confirm p { margin: 0 0 8px; font-size: 14px; line-height: 1.35; }
+#confirm .tip-btns { display: flex; gap: 8px; justify-content: flex-end; }
+#confirm .tip-btns button { min-height: 44px; padding: 0 16px; }
+#confirm-yes { background: #c4502f; color: #fff; font-weight: 700; }
 #thing-body { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 8px; }
 #thing-body h2 { font-size: 22px; }
 #thing-body h4, #store-body h4 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; margin: 8px 0 0; }
