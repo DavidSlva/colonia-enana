@@ -82,7 +82,7 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
         cam.tile = t;
       };
       break;
-    // Fase 7b: demoPueblo("carta" | "aldea"): la principal lista para fundar o ya con su aldea.
+    // Fase 7b: demoPueblo("carta" | "aldea"): la principal lista para fundar o ya con su aldea; 7c tramo 2: "caravana".
     case "pueblo":
       w.demoPueblo = (caso = "aldea") => {
         c.cargaCiudad();

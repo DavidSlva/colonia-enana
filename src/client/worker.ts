@@ -830,7 +830,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     case "trato":
       // Fase 7c: Otra propuesta, tratar otra vez, lista Nunca y la piedra del trato (lo valida src/core/comercio).
-      if (!sim || !["otra", "nueva", "nunca", "mover", "noaqui"].includes(msg.act)) break;
+      if (!sim || !["otra", "nueva", "nunca", "mover", "noaqui", "ir"].includes(msg.act)) break;
       if (msg.act === "mover" && !(Number.isInteger(msg.to) && msg.to! >= 0 && msg.to! < sim.map.size)) break;
       sim.apply({
         type: "trato",

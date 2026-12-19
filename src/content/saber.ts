@@ -562,7 +562,8 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
     name: "Marcha larga",
     domain: "transporte",
     era: "asentamiento",
-    requires: [["narria"]],
+    // Fase 7c, tramo 2: primero se va a tratar y después a fundar (propuesta de la 7c en docs/diseno.md, "Comercio").
+    requires: [["narria"], ["los_que_van"]],
     when: "poblacion>=30",
     skill: "construccion",
     minLevel: 1,
@@ -671,6 +672,25 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
       vista: "Las piezas buenas o mejores de un artesano de nivel 5 o más llevan su marca: un glifo de cinco por cinco en la ficha de la pieza, el mismo en todas las suyas.",
       donde: ["interfaz"],
       pendiente: "La marca del taller para los aprendices y la marca en el sprite de la vasija.",
+    },
+  },
+  // Fase 7c, tramo 2 (src/core/comercio/caravana.ts): la caravana propia (ficha 28 en docs/diseno.md, "Comercio"). La
+  // condición `tratos>=5` de la tabla C4 no existe como métrica: la pide el oficio (trato social 3).
+  {
+    id: "los_que_van",
+    name: "Los que van",
+    domain: "transporte",
+    era: "asentamiento",
+    requires: [["narria"], ["corral"]],
+    skill: "social",
+    minLevel: 3,
+    cost: 20,
+    unlocks: ["caravana_propia"],
+    text: "Armar una caravana propia: quién habla, quién carga, cuánta comida y por dónde ir a tratar.",
+    why: ["{n} oyó de un clan lejano que tiene lo que aquí falta y no quiso esperar a que vinieran."],
+    seVe: {
+      vista: "En la ficha de un clan del mapa del mundo (y en 🏘 Pueblo) aparece 🐂 Ir a tratar; la caravana anda por el mapa y deja su senda, que con los viajes se vuelve camino.",
+      donde: ["mapa", "interfaz"],
     },
   },
 ];

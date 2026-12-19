@@ -1095,7 +1095,7 @@ export class Comercio {
       const clan = this.world.world.clans[c].name;
       const card = sim.addCard({
         title: TRATO1.deudaTitulo(clan),
-        text: TRATO1.deudaTexto(clan, cuentaTexto(this.fav[c]), lista(damos)) + (this.deudaHook?.pide(c) ?? ""),
+        text: conPide(TRATO1.deudaTexto(clan, cuentaTexto(this.fav[c]), lista(damos)), this.deudaHook?.pide(c) ?? ""),
         options: [...TRATO1.deudaOpciones],
         gravity: "neutra",
         cause: TRATO1.deudaCausa,
@@ -1633,4 +1633,9 @@ export function installComercio(sim: Sim, invierno: () => number, fuente?: Fuent
   sim.addSystem({ name: "comercio", period: PERIOD, offset: OFFSET, run: () => mod.run() });
   sim.saveHooks.set(COMERCIO_BLOB, () => mod.serialize());
   return mod;
+}
+
+/** Tramo 2: la carta de lo que se debe dice a quién se lo piden (deuda heredada), si cabe en la carta. */
+function conPide(texto: string, pide: string): string {
+  return texto.length + pide.length <= 230 ? texto + pide : texto;
 }

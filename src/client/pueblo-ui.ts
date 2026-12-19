@@ -59,7 +59,9 @@ function detalle(c: CiudadFila, v: PuebloView): string {
         env(0, ENVIO_PIEDRA, `Mandar ${ENVIO_PIEDRA} 🪨`) +
         `<button type="button" class="pb-btn" data-act="fijo" data-id="${aqui.id}" data-a="${c.id}" data-c="${ENVIO_COMIDA}" data-p="0">${ENVIO_COMIDA} 🍄 cada estación</button>` +
         (mud?.ok ? `<button type="button" class="pb-btn" data-act="mudanza" data-id="${aqui.id}" data-a="${c.id}">Mudar una familia</button>` : "") +
-        `</div>${mud && !mud.ok ? `<small class="pb-no2">Mudanza: ${esc(mud.causa)}</small>` : ""}</div>`,
+        // Fase 7c, tramo 2: "Ir a tratar" (caravana propia; gris con su causa si no se puede).
+        (c.trato ? `<button type="button" class="pb-btn" data-act="trato" data-id="${aqui.id}" data-a="${c.id}"${c.trato.ok ? "" : " disabled"}>🐂 Ir a tratar</button>` : "") +
+        `</div>${mud && !mud.ok ? `<small class="pb-no2">Mudanza: ${esc(mud.causa)}</small>` : ""}${c.trato && !c.trato.ok ? `<small class="pb-no2">Ir a tratar: ${esc(c.trato.causa)}</small>` : ""}</div>`,
     );
     partes.push(`<div class="pb-sec"><div class="pb-btns"><button type="button" class="pb-btn" data-act="fijo" data-id="${c.id}" data-a="${aqui.id}" data-c="${ENVIO_COMIDA}" data-p="0">Que mande ${ENVIO_COMIDA} 🍄 cada estación</button></div></div>`);
   }
@@ -143,7 +145,7 @@ export function renderPueblo(body: HTMLElement, v: PuebloView | null, on: Pueblo
       const act = d.act!;
       if (!on.orden) return;
       if (act === "envio" || act === "fijo") on.orden({ type: "ciudad", act, id, a: Number(d.a), comida: Number(d.c), piedra: Number(d.p) });
-      else if (act === "mudanza") on.orden({ type: "ciudad", act, id, a: Number(d.a) });
+      else if (act === "mudanza" || act === "trato") on.orden({ type: "ciudad", act, id, a: Number(d.a) });
       else if (act === "encargo" || act === "tributo" || act === "gobernador" || act === "quitar_fijo") on.orden({ type: "ciudad", act, id, n: Number(d.n) });
     }),
   );
