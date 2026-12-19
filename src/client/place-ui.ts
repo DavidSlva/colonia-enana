@@ -8,6 +8,7 @@ import type { TileMsg, DangerInfo, WaterTileInfo } from "../core/protocol";
 import { esc } from "./colony-ui";
 import { obraHtml, noObrasHtml, obraTitulo, cuartoHtml, tallerHtml } from "./obras-ui";
 import { aguaTileHtml } from "./agua-ui";
+import { elabCardHtml } from "./elab-ui";
 
 /** Color de la lente 🌱 según el % (el mismo que `lensColor` de render.ts, sin cargar el dibujante). */
 const lensColor = (pct: number) => (pct >= 100 ? "#8fd16b" : pct >= 75 ? "#d6d36b" : pct >= 50 ? "#ffb347" : "#ff7a66");
@@ -68,6 +69,7 @@ export function tileCardHtml(t: TileMsg): string {
   if (f && !t.bancal && f.dryPct < 100 && !t.obra) h += farmHtml(f);
   // Fase 6a: la obra sola de la casilla (¿Por qué?, Quitar, No aquí) y la zona "No aquí" (Permitir).
   if (t.objeto) h += `<h4>${esc(t.objeto.titulo)}</h4><p class="card-text">${esc(t.objeto.texto)}</p>`;
+  if (t.elab) h += elabCardHtml(t.elab); // fase 6g: repisa, fosa, tiestos y vasijas, con la reserva
   if (t.obra) h += obraHtml(t.obra);
   else if (t.cuarto) h += cuartoHtml(t.cuarto); // fase 6a-2: el suelo de un cuarto dice qué cuarto es
   if (t.taller) h += tallerHtml(t.taller); // fase 6a, tramo 2: el taller deducido

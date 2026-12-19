@@ -13,6 +13,7 @@ import { esc } from "./colony-ui";
 import { biografiaHtml, refFromTap } from "./cronica-ui";
 import type { BiografiaView } from "../core/cronica/api";
 import { autonomiaPie } from "./obras-ui";
+import { piezaHtml } from "./elab-ui";
 
 /**
  * Oficios con trabajos existentes (decisión 2026-12-18 en docs/decisiones.md): solo estos llevan botón
@@ -258,6 +259,9 @@ export class Sheet {
           h += lg.x >= 0
             ? `<button class="lugar" data-lugar="${lg.x},${lg.y},${lg.z}">🛏 <span>${esc(lg.text)}</span></button>`
             : `<div class="lugar">🛏 <span>${esc(lg.text)}</span></div>`;
+        // Fase 6g (G1): lo que lleva; tocarlo abre la tarjeta de la pieza (tres líneas y la barra de cuatro tramos).
+        const pz = m.lleva;
+        if (pz) h += piezaHtml(pz);
         h += `<div class="row"><span>Ánimo</span>${bar(c.mood + 100, 200, moodColor(c.mood))}<b>${signed(c.mood)}</b></div>`;
         h += `<div class="row"><span>Estrés</span>${bar(c.stress, 100, c.stress > 60 ? "#e0533d" : c.stress > 30 ? "#e8b04a" : "#7fd36b")}<b>${Math.round(c.stress)}</b></div>`;
         h += `<h4>Por qué se siente así</h4>`;

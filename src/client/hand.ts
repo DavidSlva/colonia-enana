@@ -1,7 +1,9 @@
 /**
  * Lo que lleva cada enano en la mano (fase 6e, cimiento 19: "lo que se sabe se ve"). Corre en el worker al armar la
- * foto: sale del trabajo que hace (o al que va), de si tiene una herramienta de piedra (stoneage.ts: `toolDur`) y de
- * lo que sabe ESA persona (saber: `knows`). Solo lee el núcleo; el núcleo no sabe nada de esto.
+ * foto: sale del trabajo que hace (o al que va), de la pieza que lleva (fase 6g: src/core/elaboracion, con su tinte,
+ * brillo, mella y vuelta de cuerda; en partidas sin ese módulo, `toolDur` de stoneage.ts) y de lo que sabe ESA persona
+ * (saber: `knows`, para lo que no es pieza: la punta endurecida, la cuerda del arpón, el cesto sin pieza). Solo lee el
+ * núcleo; el núcleo no sabe nada de esto.
  *
  * Costo: por colono visible, una lectura del tablero de trabajos y como mucho dos bits del saber. Sin listas nuevas.
  */
@@ -10,9 +12,14 @@ import { Mark } from "../core/map";
 import type { Sim } from "../core/sim";
 import { saberOf } from "../core/saber";
 import { stoneAgeOf, systemsState } from "../core/systems";
-import { JOB_BURY, JOB_CARVE, JOB_COOK, JOB_FISH, JOB_FORAGE, JOB_FUEL, JOB_HUNT } from "../core/systems/worktypes";
+import {
+  JOB_BURY, JOB_CARVE, JOB_COCER, JOB_COOK, JOB_COSECHAR, JOB_ESCARDAR, JOB_FISH, JOB_FORAGE, JOB_FUEL, JOB_HUNT, JOB_SEMBRAR,
+  JOB_POZO, JOB_ACEQUIA,
+} from "../core/systems/worktypes";
+import { elaboracionOf, formaDeTrabajo } from "../core/elaboracion";
 import { DESCUBRIMIENTOS } from "../content/saber";
-import { Hand } from "../art/dwarf";
+import { Forma } from "../content/formas";
+import { Hand, gearKey } from "../art/dwarf";
 
 /** Índice de cada descubrimiento en el saber (el mismo orden que DESCUBRIMIENTOS). */
 const IDX: Record<string, number> = Object.fromEntries(DESCUBRIMIENTOS.map((d, i) => [d.id, i]));
@@ -21,13 +28,25 @@ const IDX: Record<string, number> = Object.fromEntries(DESCUBRIMIENTOS.map((d, i
  * La mano según el trabajo (`kind` de JobBoard; -1 sin trabajo), la actividad, si tiene herramienta de piedra y lo
  * que sabe la persona. Pura: la usan el worker y las pruebas.
  */
-export function handFor(kind: number, activity: number, hasTool: boolean, knows: (id: string) => boolean): Hand {
+export function handFor(kind: number, activity: number, hasTool: boolean, knows: (id: string) => boolean, pulida?: boolean): Hand {
   if (kind < 0 || (activity !== Activity.Working && activity !== Activity.Walking && activity !== Activity.Idle)) return Hand.None;
   switch (kind) {
     case Mark.Dig:
     case Mark.Stair:
-      // Lasca y filo: sin herramienta tallada se cava a mano. Piedra pulida: la cabeza del pico brilla.
-      return !hasTool ? Hand.Bare : knows("piedra_pulida") ? Hand.PickPolished : Hand.PickStone;
+    case JOB_POZO:
+    case JOB_ACEQUIA:
+      // Lasca y filo: sin herramienta tallada se cava a mano. Piedra pulida: la cabeza del pico brilla (6g: si el pico
+      // que lleva es pulido; sin elaboración, si la persona lo sabe).
+      if (!hasTool) return kind === JOB_POZO || kind === JOB_ACEQUIA ? Hand.DigStick : Hand.Bare;
+      return (pulida ?? knows("piedra_pulida")) ? Hand.PickPolished : Hand.PickStone;
+    case JOB_SEMBRAR:
+    case JOB_ESCARDAR:
+      // Fase 6g (G4): la azada; sin ella, a mano.
+      return hasTool ? Hand.Hoe : Hand.Bare;
+    case JOB_COSECHAR:
+      return hasTool ? Hand.Sickle : Hand.Bare;
+    case JOB_COCER:
+      return Hand.Clay;
     case JOB_HUNT:
       // Punta endurecida al fuego (se ve negra); si no, punta de lasca con herramienta o palo aguzado sin ella.
       return knows("punta_endurecida") ? Hand.SpearHard : hasTool ? Hand.Spear : Hand.SpearWood;
@@ -49,8 +68,22 @@ export function handFor(kind: number, activity: number, hasTool: boolean, knows:
   return Hand.None;
 }
 
+/**
+ * Fase 6g: la clave completa de la mano del colono `a` (A_GEAR: `gearKey` de src/art/dwarf.ts): la mano y, si la
+ * herramienta es una pieza de la elaboración, su tinte, su brillo, su mella y su vuelta de cuerda.
+ */
+export function gearOf(sim: Sim, a: number): number {
+  const h = handOf(sim, a);
+  if (h === Hand.None || !lastGear) return h;
+  const g = lastGear;
+  lastGear = null;
+  return gearKey(h, g.tinte, g.brillo, g.tramo, g.atada);
+}
+let lastGear: ReturnType<NonNullable<ReturnType<typeof elaboracionOf>>["gear"]> = null;
+
 /** La mano del colono `a` (0 = sin dato). */
 export function handOf(sim: Sim, a: number): Hand {
+  lastGear = null;
   const ag = sim.agents;
   const stone = stoneAgeOf(sim);
   // Tajada 3 (stoneage.ts): soplando la brasa al alba, o trayendo la presa al fuego.
@@ -66,9 +99,20 @@ export function handOf(sim: Sim, a: number): Hand {
   const st = systemsState(sim);
   if (!st) return Hand.None;
   const kind = st.jobs.kind[job];
-  const hasTool = !!stone && a < stone.toolDur.length && stone.toolDur[a] > 0;
   cur = saberOf(sim);
   curPerson = ag.nameId[a];
+  const el = elaboracionOf(sim);
+  if (el) {
+    // Fase 6g: la mano sale de lo que lleva. El percutor del tallador es su pieza; las poses (cocinar, haz, tumba) no.
+    const f = kind === JOB_CARVE ? Forma.Percutor : formaDeTrabajo(kind);
+    const g = f >= 0 ? el.gear(a) : null;
+    const has = !!g && g.forma === f;
+    const h = handFor(kind, ag.activity[a], has, knowsCur, has ? g.pulida : false);
+    // El cesto de la recolección: con pieza, el cesto teñido; sin ella y sabiendo, el de siempre (lo que junta en la falda).
+    if (has && h !== Hand.Bare && h !== Hand.None) lastGear = g;
+    return h;
+  }
+  const hasTool = !!stone && a < stone.toolDur.length && stone.toolDur[a] > 0;
   return handFor(kind, ag.activity[a], hasTool, knowsCur);
 }
 

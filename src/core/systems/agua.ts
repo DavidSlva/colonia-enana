@@ -67,7 +67,7 @@ import { AguaObras, AGUA_OBRAS_BLOB, HOUR_TICKS, NASA_TICKS, POZO_TICKS, ACEQUIA
 import { vistaOf } from "./vista";
 import { climateOf } from "./clima";
 import { keepPct } from "./lugar";
-import { stoneAgeOf } from "./stoneage";
+import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
 import { saberOf } from "../saber";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { ARPON_PERDIDO } from "../../content/vista";
@@ -1343,11 +1343,14 @@ export class Agua {
     const sab = saberOf(sim);
     const p = sim.agents.nameId[a];
     if (sab && !sab.knows(p, ARPON_IDX)) return 0;
+    // Fase 6g: el arpón es una pieza de la elaboración (de hueso, en la mano); sin ella, la herramienta de antes.
+    const herr = stoneAgeSystemOf(sim)?.herr;
     const st = stoneAgeOf(sim);
-    if (!st || a >= st.toolDur.length || st.toolDur[a] <= 0) return 0;
+    if (herr ? !herr.arpon(a) : !st || a >= st.toolDur.length || st.toolDur[a] <= 0) return 0;
     const cuerda = !sab || sab.knows(p, CUERDA_IDX);
     if (!cuerda && batch >= ARPON_PEZ_GRANDE && sim.stream("arpon").int(ARPON_PIERDE) === 0) {
-      st.toolDur[a] = 0;
+      if (herr) herr.perderArpon(a);
+      else if (st) st.toolDur[a] = 0;
       sim.say(ARPON_PERDIDO(sim.names[p] ?? "un pescador"));
       return 0;
     }

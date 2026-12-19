@@ -24,6 +24,7 @@ import { People } from "./people/people";
 import { Tier } from "./agents";
 import { CONTRAST_SITES } from "./testing/lugares";
 import { perfLimit } from "./testing/perf";
+import { elaboracionOf } from "./elaboracion";
 
 const run = (sim: Sim, ticks: number) => {
   for (let t = 0; t < ticks; t++) sim.step();
@@ -162,8 +163,12 @@ describe("huertos vivos (fase 6f)", () => {
     run(sim, 10 * TICKS_PER_DAY);
     const h0 = h.harvested - h.seedsUsed;
     const days = 40;
+    // Fase 6g (G4): se mide la mano de nivel 3 con su azada y su hoz sanas (aquí no hay tallador que las ate); lo que
+    // cuesta mantenerlas lo mide ECON-01 en partidas enteras.
+    const el = elaboracionOf(sim)!;
     for (let d = 0; d < days; d++) {
       pp.skill[pid * NUM_SKILLS + SKILL_AGRICULTURA] = 3; // sigue de nivel 3 (lo que se mide)
+      for (let k = 0; k < el.n; k++) el.dur[k] = el.max[k];
       run(sim, TICKS_PER_DAY);
     }
     // Lo que queda para comer: lo cosechado menos la semilla que se vuelve a sembrar.

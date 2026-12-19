@@ -96,6 +96,7 @@ export type Command =
   | { type: "obra"; pos: number; act: "quitar" | "noaqui" | "permitir" | "si" | "no" | "mover" | "asino" | "solos"; to?: number }
   /** Fase 6f (huertos.ts): el cultivo de un bancal (crop: índice de CULTIVOS, -1 = no cambia) o dejarlo vacío. */
   | { type: "bancal"; pos: number; crop: number; fallow?: boolean }
+  | { type: "reserva"; fam: number; nivel: number }
   /** Fase 6a: el ajuste "¿Cuánto hacen solos?" (0 preguntan todo, 1 lo básico solos, 2 hacen mucho). */
   | { type: "autonomia"; nivel: number }
   /**

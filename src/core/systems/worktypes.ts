@@ -17,7 +17,7 @@ export const SKILL_MINERIA = skillIndex("mineria");
 export const SKILL_AGRICULTURA = skillIndex("agricultura");
 export const SKILL_CONSTRUCCION = skillIndex("construccion");
 export const SKILL_COCINA = skillIndex("cocina");
-const SKILL_ARTESANIA = skillIndex("artesania");
+export const SKILL_ARTESANIA = skillIndex("artesania");
 export const SKILL_COMBATE = skillIndex("combate");
 
 /**
@@ -83,6 +83,11 @@ export const JOB_ESCARDAR = 28;
 export const JOB_CAMA = 29;
 export const JOB_REGAR = 30;
 /** ¿Es una rutina del huerto? */
+/**
+ * Fase 6g, tramo 1 (src/core/elaboracion): cocer una tanda de vasijas en la fosa de cocción, parado sobre ella.
+ * Artesanía. Lo crea y valida la elaboración.
+ */
+export const JOB_COCER = 44;
 export const isFarmJob = (kind: number): boolean => kind >= JOB_SEMBRAR && kind <= JOB_REGAR;
 /** Distancia (Chebyshev, mismo nivel) desde la que se puede cazar: lanza o piedra con honda. */
 export const HUNT_RANGE = 3;
@@ -104,7 +109,7 @@ export interface CustomJob {
 
 /** ¿El trabajo se hace parado sobre su casilla (entierro, cocinar, tallar)? */
 export function worksOnTile(kind: number): boolean {
-  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO || isFarmJob(kind);
+  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_COCER || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO || isFarmJob(kind);
 }
 
 /** ¿El trabajo sale de una marca del mapa (Mark.Dig o Mark.Stair) y depende de ella? */
@@ -118,7 +123,7 @@ export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH || mark === JOB_NASA || isFarmJob(mark)) return SKILL_AGRICULTURA;
   if (mark === JOB_HUNT) return SKILL_COMBATE;
   if (mark === JOB_COOK) return SKILL_COCINA;
-  if (mark === JOB_CARVE) return SKILL_ARTESANIA;
+  if (mark === JOB_CARVE || mark === JOB_COCER) return SKILL_ARTESANIA;
   return SKILL_MINERIA;
 }
 
