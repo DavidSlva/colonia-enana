@@ -933,3 +933,32 @@ details.pieza summary { color: #f4ecd8; }
 .pb-lugar { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 52px; padding: 8px 12px; margin: 6px 0; text-align: left; border-radius: 10px; }
 .pb-lugar small { font-size: 12px; opacity: .85; }
 .pb-causa { font-size: 13px; }
+
+/* Fase 7b, tramo 2: el pueblo (apego, perillas, envíos, caravanas e historia) — src/client/pueblo-ui.ts */
+.pb-fila.pb-abre { cursor: pointer; }
+.pb-fila.pb-abre[aria-expanded="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.pb-apego { font-size: 12px; font-weight: 700; }
+.pb-t-fiel { color: #8fd18f; }
+.pb-t-tibia { color: #e8c35a; }
+.pb-t-discola, .pb-t-ruptura { color: #f08a6a; }
+.pb-det { background: var(--btn); border-radius: 0 0 10px 10px; margin-top: -6px; padding: 4px 10px 8px; display: flex; flex-direction: column; gap: 8px; }
+.pb-sec { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.pb-sec small { font-size: 12px; opacity: .8; }
+.pb-causas { margin: 2px 0 0; padding-left: 4px; list-style: none; font-size: 13px; }
+.pb-causas li { padding: 1px 0; }
+.pb-menos { color: #f0a58a; }
+.pb-mas { color: #9fd89f; }
+.pb-seg { display: flex; gap: 4px; flex-wrap: wrap; }
+.pb-op { flex: 1 1 0; min-width: 52px; min-height: 44px; padding: 0 4px; font-size: 12px; border-radius: 8px; }
+.pb-op.on { background: #e8b04a; color: var(--bg); font-weight: 700; }
+.pb-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.pb-btn { min-height: 44px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
+.pb-gob { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.pb-fijo { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.pb-x { min-width: 44px; min-height: 44px; border-radius: 8px; }
+.pb-pide { font-size: 13px; margin: 0; }
+.pb-no2 { font-size: 12px; opacity: .8; }
+.pb-lineas { margin: 0 0 8px; padding-left: 16px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+.pb-ayuda { font-size: 12px; }
+.pb-det .pb-btn, .pb-det .pb-op, .pb-det .pb-x { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .22); color: inherit; }
+.pb-det .pb-op.on { background: #e8b04a; color: var(--bg); border-color: #e8b04a; }

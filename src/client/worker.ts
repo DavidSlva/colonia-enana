@@ -600,6 +600,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       afterCommand();
       post({ type: "pueblo", view: ciudadesOf(sim)?.view() ?? null });
       break;
+    case "ciudad_orden":
+      // Fase 7b, tramo 2: envíos, mudanzas y perillas (las valida src/core/ciudades; la expedición va por ciudad_exp).
+      if (!sim || msg.cmd?.type !== "ciudad" || msg.cmd.act === "expedicion") break;
+      sim.apply(msg.cmd);
+      afterCommand();
+      post({ type: "pueblo", view: ciudadesOf(sim)?.view() ?? null });
+      break;
     case "ciudad_ir": {
       // Fase 7b: ir a mirar otra ciudad. Lo que queda del día corre de golpe (el reloj de la otra salta días enteros).
       if (!sim || !Number.isInteger(msg.id)) break;

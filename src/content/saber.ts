@@ -551,4 +551,24 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
       pendiente: "La pose de lanzar en la orilla y los peces grandes de las cuencas hondas.",
     },
   },
+  // Fase 7b, tramo 2 (src/core/ciudades): la condición de la expedición en el Asentamiento (diseño, "Varias
+  // ciudades", regla 2). Pide la narria (primero se aprende a llevar carga) y un clan con gente de sobra.
+  {
+    id: "marcha_larga",
+    name: "Marcha larga",
+    domain: "transporte",
+    era: "asentamiento",
+    requires: [["narria"]],
+    when: "poblacion>=30",
+    skill: "construccion",
+    minLevel: 1,
+    cost: 16,
+    unlocks: ["marcha_larga"],
+    text: "Cuánta comida llevar y por dónde ir: el clan puede mandar una expedición a fundar una aldea hija.",
+    why: ["{n} volvió de buscar piedra a dos días de aquí y contó lo que vio del otro lado del monte."],
+    seVe: {
+      vista: "En 🏘 Pueblo aparece \"Fundar una aldea\" con sus lugares; sin quien lo sepa, el panel dice que falta la Marcha larga.",
+      donde: ["interfaz"],
+    },
+  },
 ];

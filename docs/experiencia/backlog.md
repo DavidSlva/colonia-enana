@@ -1475,6 +1475,7 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### DREV-02 · Saber y eras con varias ciudades · P1 · M (7b)
 - Reglas propuestas en `docs/diseno.md` ("Eras" y "Árbol tecnológico", párrafos "Estado y ganchos").
 - **CA:** la 7b registra en `decisiones.md` si las confirma; prueba: una ciudad sin portador no puede hacer ni reparar lo que pide ese saber; la mudanza de un portador lo lleva.
+- ✅ **Hecho (2026-12-19, 7b tramo 2, commit COMMIT_7B2).** Reglas confirmadas en `decisiones.md` ("Fase 7b, tramo 2", punto 7). La era suma gente, comida, nacidos y saberes clave de las dormidas (`puebloDe` en `eras/meters.ts`); instituciones y estabilidad, de la principal. Pruebas en `ciudades2.test.ts` (sin portador no hay clave; la mudanza la lleva).
 
 ### DREV-03 · Fase 6c-3: bloques que duermen · P1 · L
 - Bloques de 16 × 16 × 1 que duermen, marco 384 × 384 × 64, generador por bloque, mosaicos, guardado v6 por partes.
@@ -1494,6 +1495,7 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 
 ### DREV-07 · Sucesos raros en ciudades dormidas · P2 · M (7b)
 - **CA:** una ciudad que no se mira puede tener su suceso (resumido, con su señal en "Mientras no estabas"); prueba con dos ciudades.
+- ✅ **Hecho (2026-12-19, 7b tramo 2, commit COMMIT_7B2).** Fiera, derrumbe y crecida en la dormida (`rarezaDormida`): cambian el resumen, llegan como "Noticias de…" con el retraso del mensajero y al despertar dejan su hecho en la crónica de esa ciudad y en "Llegas a". Prueba en `ciudades2.test.ts`.
 
 ### DREV-08 · Volver a medir ECON-01 con bancales y comercio · P2 · S
 - **CA:** la banda de comida de ECON-01 se mide de nuevo en 20 semillas con bancales y tratos; resultado anotado en `decisiones.md`.
@@ -1501,3 +1503,8 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### DREV-09 · Niveles de dificultad con el director de la fase 8 · P3 · M
 - La sección "Dificultad" no tenía fase; queda en la 8.
 - **CA:** la fase 8 trae los niveles con sus números y una prueba que compare la dureza entre niveles.
+
+### REV7B-01 · Fidelidad de la ciudad dormida tras la 6g · P1 · M (7b)
+- Las partes lentas de la fidelidad (semillas 2026, 7, 42) fallan ya en main antes del tramo 2: gente 20 / 12,5 / 0 %, comida 20 / 23 / 16 % (umbral 15 %). Repetir el año 2 tal cual también falla por 17-24 % en 5 de 8 semillas: la colonia despierta cambia mucho de un año al siguiente desde la 6g. Detalle en `decisiones.md` ("Fase 7b, tramo 2", "Fidelidad").
+- **CA:** decidir y registrar cómo se mide (contra la persistencia: lo dormido no peor que repetir el año; o la media de varias semillas) y que las partes lentas pasen.
+

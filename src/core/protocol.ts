@@ -75,6 +75,8 @@ export type ToSim =
   | { type: "demo_pueblo"; caso: string }
   | { type: "ciudad_exp"; x: number; y: number }
   | { type: "ciudad_ir"; id: number }
+  /** Fase 7b, tramo 2: una orden del pueblo (envío, fijo, mudanza, perillas); responde "pueblo" con la lista nueva. */
+  | { type: "ciudad_orden"; cmd: Extract<Command, { type: "ciudad" }> }
   | { type: "pause"; paused: boolean }
   | { type: "speed"; ticksPerSecond: number }
   /** ⏩ "Hasta que pase algo" (EXP-05): corre a FAST_FORWARD_X y vuelve a pausa ante cualquier novedad o tras 2 días. */

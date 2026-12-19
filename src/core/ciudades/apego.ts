@@ -1,0 +1,114 @@
+/**
+ * Fase 7b, tramo 2: el apego de una ciudad hija a la principal (docs/diseno.md, "Varias ciudades", reglas 9 y 10).
+ *
+ * Puro y en enteros: recibe lo que se sabe de la ciudad (distancia, tributo, cultura, lengua, gobernador, hambre, lo
+ * que dio y recibió, parientes, el favor de las peticiones) y devuelve el apego al que tiende con cada causa por
+ * separado (lo que dice "¿Por qué?"). El módulo mueve el apego hacia ahí de a poco (un número que se ve moverse) y,
+ * en el tramo tibio, la causa que más pesa decide qué pide la ciudad: nada de esto es un evento fijo.
+ */
+import { NUM_VALUES } from "../people/data";
+import { CIUDADES_TXT as T } from "../../content/ciudades";
+
+/** Desde dónde parte el apego de una ciudad hija sin nada a favor ni en contra. */
+export const APEGO_BASE = 72;
+export const FIEL = 60;
+export const TIBIA = 30;
+export const DISCOLA = 10;
+/** Deriva de la lengua desde la que la ciudad se nombra en su dialecto (ver `CiudadesModule.derivar`). */
+export const DIALECTO_UMBRAL = 1000;
+
+export type Tramo = "fiel" | "tibia" | "discola" | "ruptura";
+
+export function tramoDe(apego: number): Tramo {
+  return apego >= FIEL ? "fiel" : apego >= TIBIA ? "tibia" : apego >= DISCOLA ? "discola" : "ruptura";
+}
+
+/** Una causa del apego: `k` es su clase (decide qué pide la ciudad), `v` lo que suma o resta. */
+export interface CausaApego {
+  k: "distancia" | "tributo" | "cultura" | "lengua" | "gobernador" | "hambre" | "recibe" | "cuenta" | "parientes" | "favor";
+  label: string;
+  v: number;
+}
+
+export interface EntradaApego {
+  dias: number;
+  tributo: number;
+  /** Valores medios (cultura) de la ciudad y de la principal (NUM_VALUES cada uno, −50..50). */
+  vals: readonly number[];
+  valsP: readonly number[];
+  deriva: number;
+  dialecto: boolean;
+  /** Ambición (faceta 0..100) y valores del gobernador, o null sin gobernador. */
+  gob: { nombre: string; amb: number; vals: readonly number[] } | null;
+  hambre: boolean;
+  /** Muertes de hambre recientes (decaen). */
+  hambreRec: number;
+  recibioRec: number;
+  dio: number;
+  recibio: number;
+  parientes: number;
+  favor: number;
+}
+
+const idiv = (a: number, b: number) => Math.trunc(a / b);
+
+/** Distancia media entre dos culturas (0..100): la suma de las diferencias de sus valores, por valor. */
+export function distanciaCultura(a: readonly number[], b: readonly number[]): number {
+  if (a.length < NUM_VALUES || b.length < NUM_VALUES) return 0;
+  let d = 0;
+  for (let i = 0; i < NUM_VALUES; i++) d += Math.abs(a[i] - b[i]);
+  return idiv(d, NUM_VALUES);
+}
+
+/** Las causas del apego de hoy (sin las que valen 0), de la que más pesa a la que menos. */
+export function causasApego(e: EntradaApego): CausaApego[] {
+  const out: CausaApego[] = [];
+  const add = (k: CausaApego["k"], label: string, v: number) => {
+    if (v !== 0) out.push({ k, label, v });
+  };
+  add("distancia", T.cDistancia(e.dias), -Math.min(16, 2 * Math.max(0, e.dias - 2)));
+  add("tributo", T.cTributo(e.tributo), [0, -8, -18][e.tributo] ?? 0);
+  const dc = distanciaCultura(e.vals, e.valsP);
+  add("cultura", T.cCultura, -Math.min(15, idiv(dc, 3)));
+  add("lengua", e.dialecto ? T.cDialecto : T.cLengua, -Math.min(10, idiv(e.deriva, 100)) - (e.dialecto ? 4 : 0));
+  if (e.gob) {
+    let g = 0;
+    if (e.gob.amb > 60) g -= Math.min(8, idiv(e.gob.amb - 60, 5));
+    g -= Math.min(8, idiv(distanciaCultura(e.gob.vals, e.valsP), 4));
+    add("gobernador", T.cGobernador(e.gob.nombre, e.gob.amb > 60), g);
+  }
+  add("hambre", T.cHambre, (e.hambre ? -14 : 0) - Math.min(10, 3 * e.hambreRec));
+  add("recibe", T.cRecibe, Math.min(15, idiv(e.recibioRec, 20)));
+  if (e.dio > 2 * e.recibio + 100) add("cuenta", T.cCuenta(e.dio, e.recibio), -Math.min(12, idiv(e.dio - 2 * e.recibio, 50)));
+  add("parientes", T.cParientes(e.parientes), Math.min(12, 2 * e.parientes));
+  add("favor", e.favor >= 0 ? T.cFavor : T.cDesaire, e.favor);
+  out.sort((a, b) => Math.abs(b.v) - Math.abs(a.v) || (a.k < b.k ? -1 : 1));
+  return out;
+}
+
+/** El apego al que tiende la ciudad hoy (0..100). */
+export function metaApego(causas: readonly CausaApego[]): number {
+  let v = APEGO_BASE;
+  for (const c of causas) v += c.v;
+  return Math.max(0, Math.min(100, v));
+}
+
+/** Lo que puede pedir una ciudad tibia, según la causa que más le pesa. */
+export type PeticionTipo = "menos_tributo" | "comida" | "devolver" | "familias" | "gobernador" | "fiesta";
+
+/**
+ * Qué pide la ciudad: la causa en contra que más pesa y tiene un pedido posible. `principalDespierta`: las familias
+ * solo se pueden mandar desde la ciudad que se mira (son personas con nombre).
+ */
+export function elegirPeticion(causas: readonly CausaApego[], tributo: number, principalDespierta: boolean): PeticionTipo {
+  for (const c of causas) {
+    if (c.v >= 0) continue;
+    if (c.k === "tributo" && tributo > 0) return "menos_tributo";
+    if (c.k === "hambre") return "comida";
+    if (c.k === "cuenta") return "devolver";
+    if (c.k === "distancia" && principalDespierta) return "familias";
+    if (c.k === "gobernador") return "gobernador";
+    if (c.k === "cultura" || c.k === "lengua") return "fiesta";
+  }
+  return "fiesta";
+}

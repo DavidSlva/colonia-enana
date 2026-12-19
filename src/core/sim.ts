@@ -128,6 +128,14 @@ export type Command =
    * una carta Sí/No). Ir a mirar otra ciudad no es una orden de la Sim: cambia la Sim entera (`irA`, al alba).
    */
   | { type: "ciudad"; act: "expedicion"; x: number; y: number }
+  /**
+   * Fase 7b, tramo 2 (src/core/ciudades): órdenes del pueblo. `id` = la ciudad de la que se trata; envío y fijo van
+   * de `id` a `a` con `comida` y `piedra`; quitar_fijo quita el envío fijo `n`; mudanza manda una familia de la ciudad
+   * que se mira a `a`; encargo (0..4), tributo (0..2) y gobernador (índice en sus nombrados) son sus perillas.
+   */
+  | { type: "ciudad"; act: "envio" | "fijo"; id: number; a: number; comida: number; piedra: number }
+  | { type: "ciudad"; act: "quitar_fijo" | "encargo" | "tributo" | "gobernador"; id: number; n: number }
+  | { type: "ciudad"; act: "mudanza"; id: number; a: number }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
   | SaberCommand;
 

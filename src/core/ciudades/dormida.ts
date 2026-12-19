@@ -161,16 +161,30 @@ export function nuevoResumen(m: { pop: number; food: number; stone: number; sabe
   };
 }
 
+/**
+ * Fase 7b, tramo 2: el encargo de la ciudad (regla 8: "decide cómo se reparten los oficios dormida"), en porcentajes
+ * sobre lo aprendido: [comida que guarda, casillas que cava, piedra que junta]. 0 libre (lo aprendido, sin cambios),
+ * 1 granero, 2 cantera, 3 mina, 4 frontera (la guardia: produce un poco menos y aguanta mejor fieras y caravanas).
+ */
+export const ENCARGO_PCT: readonly (readonly [number, number, number])[] = [
+  [100, 100, 100],
+  [115, 70, 80],
+  [92, 120, 160],
+  [92, 160, 120],
+  [95, 90, 100],
+];
+
 /** Un día de la ciudad dormida (`tick`: el del día que pasa). Sin azar: misma entrada, mismo resultado. */
-export function pasoDormido(r: Resumen, tick: number): void {
+export function pasoDormido(r: Resumen, tick: number, encargo = 0): void {
   const t = r.tasas;
+  const [pF, pC, pS] = ENCARGO_PCT[encargo] ?? ENCARGO_PCT[0];
   const s = seasonOfDay(Math.floor(tick / TICKS_PER_DAY));
   r.dias++;
   if (r.pop <= 0) return;
-  const cap = Math.max(t.foodMax, 0) * 1000;
+  const cap = idiv(Math.max(t.foodMax, 0) * 1000 * Math.max(100, pF), 100);
   // Mitad la de su estación y mitad la del año: un solo año de historia es poco para fiarse de cada estación.
   const anual = idiv(t.perfil[0] + t.perfil[1] + t.perfil[2] + t.perfil[3], 4);
-  const target = Math.max(0, idiv(t.perfil[s] + anual, 2)) * r.pop;
+  const target = idiv(Math.max(0, idiv(t.perfil[s] + anual, 2)) * pF, 100) * r.pop;
   const step = idiv(target - r.foodM, ACERCA_DIAS);
   r.foodM = Math.max(0, r.foodM + step);
   if (r.foodM < 1000 && step <= 0) r.foodM = 0; // menos de una ración: se acabó
@@ -197,7 +211,7 @@ export function pasoDormido(r: Resumen, tick: number): void {
     r.pop--;
     r.obras.muer++;
   }
-  r.acc.cav += t.cav;
+  r.acc.cav += idiv(t.cav * pC, 100);
   while (r.acc.cav >= 1000) {
     r.acc.cav -= 1000;
     r.obras.cav++;
@@ -212,7 +226,7 @@ export function pasoDormido(r: Resumen, tick: number): void {
     r.acc.saber -= 1000;
     r.obras.saber++;
   }
-  r.stoneM = Math.max(0, r.stoneM + t.stone);
+  r.stoneM = Math.max(0, r.stoneM + (t.stone > 0 ? idiv(t.stone * pS, 100) : t.stone));
 }
 
 /** Comida y piedra del resumen en unidades enteras. */

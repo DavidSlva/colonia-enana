@@ -1307,6 +1307,7 @@ function drawPueblo(): void {
       send({ type: "ciudad_exp", x, y });
       dlgPueblo.close();
     },
+    orden: (cmd) => send({ type: "ciudad_orden", cmd }),
   });
 }
 puebloBtn.addEventListener("click", () => {
