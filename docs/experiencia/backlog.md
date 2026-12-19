@@ -1398,6 +1398,7 @@ Informe: `docs/revisiones/fase-6-vista.md` (2026-12-19, commit `34daf13`). Cimie
 - Sin "Cuerda trenzada", "Galería apuntalada" o "Acequia de piedra", nasa, pozo y acequia siguen iguales para siempre. La acequia se embarra en una estación sin quien la limpie (se dibuja con barro, riega la mitad, la tarjeta dice por qué); la nasa y el pozal se gastan (6g, fichas G7 y G9).
 - **CA:** partida armada: olvidar la acequia y a los 30 días el canal se ve embarrado y su tarjeta dice "nadie sabe limpiarla".
 - Sin hacer (2026-12-19): el barro de la acequia y el desgaste de la nasa y el pozal son de la 6g (fichas G7 y G9); va con ellas.
+- ✅ **En parte (6g tramo 2, 2026-12-19):** la nasa se gasta y se remienda con cuerda (o se deshace sin quien sepa) y el pozal se gasta y se cuelga otro; las dos tarjetas dicen su tramo. Queda el barro de la acequia.
 
 ### VIS6-06 · La mano del granjero · P1 · S
 - Es CIE6-15. Siluetas propuestas en la ficha G4 de la 6g (azada de lasca para sembrar y escardar, hoz de lascas con el cesto para cosechar, "cargar" para la cama, odre o vasija de agua para regar): si se hace antes de la 6g, sin tinte; la 6g les suma material y grado.

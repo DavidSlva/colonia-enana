@@ -4,7 +4,10 @@
  * los arma el worker con src/core/elaboracion (`piezaVista`, `tarjeta`).
  */
 import type { ElabCard, PiezaCard } from "../core/protocol";
-import { ELAB } from "../content/formas";
+// Sin importar src/content/formas.ts: sus textos del núcleo engordaban el bundle de la pantalla (tope de CIE6-04).
+// Los mismos que ELAB.reserva y ENCARGO_LLENO (una prueba de elab-ui lo comprueba).
+export const RESERVA_TXT = ["poco", "lo justo", "de sobra"] as const;
+export const ENCARGO_LLENO = "Ya hay tres encargos: espera a que terminen uno.";
 import { esc } from "./colony-ui";
 
 /** Colores de los cuatro tramos (nuevo, usado, gastado, por romperse). */
@@ -23,11 +26,11 @@ export function marcaSvg(bits: number): string {
   return `<svg class="marca" viewBox="-0.5 -0.5 6 6" width="22" height="22" role="img" aria-label="Marca del autor"><rect x="-0.5" y="-0.5" width="6" height="6" fill="#3a2f25"/><g fill="#e8d3a8">${r}</g></svg>`;
 }
 
-/** "🛠 Lleva: …" plegado; abierto, las tres líneas de la tarjeta y la barra (y, del tramo 2, nombre, marca y estilo). */
+/** "🛠 Lleva: …" plegado; abierto, las tres líneas de la tarjeta y la barra (y, del tramo 2, dueño, marca y estilo; el nombre ya va en «Lleva»). */
 export function piezaHtml(p: PiezaCard): string {
   return (
     `<details class="fold pieza" data-sid="pieza"><summary>🛠 ${esc(p.lleva)}</summary>` +
-    (p.nombre ? `<p class="card-text pieza-nombre">✦ ${esc(p.nombre)}${p.dueno ? ` · de ${esc(p.dueno)}` : ""}</p>` : "") +
+    (p.dueno ? `<p class="hint">${esc(p.dueno)}</p>` : "") +
     `<p class="card-text pieza-l1">${esc(p.l1)}</p>` +
     `<div class="row"><span>Le queda</span>${tramosBar(p.pct, p.tramo)}<b>${p.pct} %</b></div>` +
     `<p class="card-text pieza-porque">${esc(p.porque)}</p>` +
@@ -58,12 +61,12 @@ export function elabCardHtml(c: ElabCard): string {
   if (r) {
     h += `<p class="hint">Cuántas guardar:</p><div class="card-opts reserva-chip" role="group" aria-label="Cuántas guardar">`;
     for (let n = 0; n < 3; n++)
-      h += `<button data-act="reserva" data-fam="${r.fam}" data-nivel="${n}"${n === r.nivel ? ' class="on" aria-pressed="true"' : ' class="secondary" aria-pressed="false"'}>${esc(cap(ELAB.reserva[n]))}</button>`;
+      h += `<button data-act="reserva" data-fam="${r.fam}" data-nivel="${n}"${n === r.nivel ? ' class="on" aria-pressed="true"' : ' class="secondary" aria-pressed="false"'}>${esc(cap(RESERVA_TXT[n]))}</button>`;
     h += `</div><p class="hint">${esc(r.porque)}</p>`;
   }
   if (c.encargos?.length) {
     h += `<p class="hint">Encargos:</p>`;
-    c.encargos.forEach((e, i) => (h += `<div class="row encargo"><span>${esc(e)}</span><button class="secondary" data-act="encargo-quitar" data-i="${i}" aria-label="Quitar el encargo">✖</button></div>`));
+    c.encargos.forEach((e, i) => (h += `<div class="encargo" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(e)}</span><button class="secondary" data-act="encargo-quitar" data-i="${i}" aria-label="Quitar el encargo">✖</button></div>`));
   }
   const q = c.encargar;
   if (q && q.formas.length) h += encargarHtml(q);
@@ -75,12 +78,12 @@ export function elabCardHtml(c: ElabCard): string {
  * `cablearEncargo`); "Para la reserva" lo deja en la repisa; para alguien, se hace con lo mejor y le alegra.
  */
 function encargarHtml(q: NonNullable<ElabCard["encargar"]>): string {
-  if (q.lleno) return `<p class="hint">${esc(ELAB.encargoLleno)}</p>`;
+  if (q.lleno) return `<p class="hint">${esc(ENCARGO_LLENO)}</p>`;
   let h = `<details class="fold encargar"><summary>✋ Encargar una pieza</summary><div class="card-opts enc-paso" data-paso="0">`;
   for (const f of q.formas) h += `<button class="secondary" data-enc-f="${f.f}">${esc(cap(f.nombre))}${f.falta > 0 ? ` · faltan ${f.falta}` : ""}</button>`;
-  h += `</div><div class="card-opts enc-paso" data-paso="1" hidden><button class="secondary" data-enc-m="-1">La de siempre</button>`;
+  h += `</div><div class="card-opts enc-paso" data-paso="1" hidden style="display:none"><button class="secondary" data-enc-m="-1">La de siempre</button>`;
   for (const m of q.mats) h += `<button class="secondary" data-enc-m="${m.m}" data-rara="${m.rara ? 1 : 0}">${esc(cap(m.nombre))}${m.rara ? " · rara" : ""} (${m.n})</button>`;
-  h += `</div><div class="card-opts enc-paso" data-paso="2" hidden><button class="secondary" data-enc-p="-1">Para la reserva</button>`;
+  h += `</div><div class="card-opts enc-paso" data-paso="2" hidden style="display:none"><button class="secondary" data-enc-p="-1">Para la reserva</button>`;
   for (const p of q.personas) h += `<button class="secondary" data-enc-p="${p.pid}">Para ${esc(p.nombre)}</button>`;
   return h + `</div></details>`;
 }
@@ -88,7 +91,11 @@ function encargarHtml(q: NonNullable<ElabCard["encargar"]>): string {
 /** Cablea el "Encargar" y el ✖ de los encargos en la tarjeta ya puesta. `send` manda la orden "encargo". */
 export function cablearEncargo(root: HTMLElement, send: (o: { f: number; mat: number; para: number; mejor: boolean; quitar?: number }) => void, listo: (txt: string) => void): void {
   let f = -1, mat = -1, rara = false;
-  const paso = (n: number) => root.querySelectorAll<HTMLElement>(".enc-paso").forEach((d) => (d.hidden = Number(d.dataset.paso) !== n));
+  const paso = (n: number) =>
+    root.querySelectorAll<HTMLElement>(".enc-paso").forEach((d) => {
+      d.hidden = Number(d.dataset.paso) !== n;
+      d.style.display = d.hidden ? "none" : ""; // .card-opts pone display: flex y le gana a [hidden]
+    });
   root.querySelectorAll<HTMLButtonElement>("[data-enc-f]").forEach((b) => b.addEventListener("click", () => ((f = Number(b.dataset.encF)), paso(1))));
   root.querySelectorAll<HTMLButtonElement>("[data-enc-m]").forEach((b) => b.addEventListener("click", () => ((mat = Number(b.dataset.encM)), (rara = b.dataset.rara === "1"), paso(2))));
   root.querySelectorAll<HTMLButtonElement>("[data-enc-p]").forEach((b) =>

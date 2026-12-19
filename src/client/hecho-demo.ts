@@ -9,9 +9,9 @@ import type { Sim } from "../core/sim";
 import { Tile, Mark } from "../core/map";
 import { Activity, Tier } from "../core/agents";
 import { stoneAgeOf } from "../core/systems/stoneage";
-import { vistaOf, OBJ_FOSA, OBJ_VASIJAS } from "../core/systems/vista";
-import { elaboracionOf, FL_PULIDA, FL_EXPEDICION } from "../core/elaboracion";
-import { Forma, Grado, MAT_PIEDRA, NUM_PTS } from "../content/formas";
+import { vistaOf, OBJ_FOSA, OBJ_VASIJAS, OBJ_BANCO } from "../core/systems/vista";
+import { elaboracionOf, FL_PULIDA, FL_EXPEDICION, FL_RESINA, FL_FIRMA } from "../core/elaboracion";
+import { Forma, Grado, MAT_PIEDRA, MAT_PIEL, NUM_PTS } from "../content/formas";
 import { HEARTH_COST } from "../core/systems/tuning";
 
 /** Índices de MATERIALES (src/content/formas.ts). */
@@ -96,6 +96,22 @@ export function demoHecho(sim: Sim): [number, number, number] | null {
   el.tiestos += 3;
   if (!vi.objeto(OBJ_VASIJAS)) vi.ponerCerca(OBJ_VASIJAS, 2, 4, true);
   sim.stock.stone += 20;
+  // Tramo 2: abrigos puestos, un odre lleno, el pico de maestro con nombre y dueño, dos encargos, lascas y el banco.
+  for (let i = 0; i < Math.min(4, vivos.length); i++) el.dar(vivos[i], Forma.Abrigo, MAT_PIEL, i === 0 ? Grado.Bueno : Grado.Comun, 0);
+  if (vivos.length > 1) {
+    el.dar(vivos[1], Forma.Odre, MAT_PIEL, Grado.Comun, 0);
+    el.llenarOdre(vivos[1]);
+  }
+  for (let k = 0; k < el.n; k++) {
+    if (el.forma[k] !== Forma.Pico || el.grado[k] !== Grado.Maestro) continue;
+    el.flags[k] |= FL_RESINA | FL_FIRMA;
+    (el as unknown as { nombrar(k: number, por: string): void }).nombrar(k, "maestro");
+  }
+  el.encargar(Forma.Lanza, -1, ag.nameId[vivos[Math.min(2, vivos.length - 1)]], true);
+  el.encargar(Forma.Azada, -1, -1, false);
+  el.lascas = 5;
+  const banco = vi.ponerCerca(OBJ_BANCO, 2, 4, true);
+  if (banco) vi.ponerN(banco, Grado.Fino);
   el.version++;
   el.sincronizarObjetos();
   return [hx, hy + 2, z];

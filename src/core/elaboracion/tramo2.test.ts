@@ -64,7 +64,7 @@ describe("la calidad del maestro (condición de la 6g)", () => {
 });
 
 describe("costumbre, nombre y dueño (reglas 8 y 11)", () => {
-  it("la primera de cada forma tiene nombre en la lengua, dueño en la sociedad, y se hereda o se quita al romperse", () => {
+  it("la primera de cada forma tiene nombre en la lengua y es de la colonia; la de maestro entra en lo suyo y se quita al romperse", () => {
     const sim = chica();
     const e = elaboracionOf(sim)!;
     e.vaciar();
@@ -77,16 +77,22 @@ describe("costumbre, nombre y dueño (reglas 8 y 11)", () => {
     const v = e.piezaVista(k)!;
     expect(v.nombre, "la primera de su forma lleva nombre").toBeTruthy();
     expect(e.nid[k]).toBeGreaterThan(0);
-    expect(sociedadOf(sim)!.duenoDe(e.nid[k])).toBe(pid);
-    expect(v.dueno).toBeTruthy();
+    expect(sociedadOf(sim)!.duenoDe(e.nid[k]), "la primera es de todos").toBe(-1);
     // La costumbre suma y el título llega a las 60.
     expect(e.costumbreDe(pid, 0)).toBe(1);
     expect(e.tituloDe(pid)).toBe("");
     for (let j = 0; j < COSTUMBRE_TITULO; j++) (e as unknown as { sumarCostumbre(p: number, f: number, n: number): void }).sumarCostumbre(pid, 0, 1);
     expect(e.tituloDe(pid)).toMatch(/\d+ piezas/);
-    // Rota: deja la sociedad.
-    const id = e.nid[k];
-    (e as unknown as { romper(k: number, a: number): void }).romper(k, -1);
+    // Una de maestro (a mano): es de su autor en la sociedad; rota, deja lo suyo.
+    e.completeCarve(0, sim.agents.pos[0]);
+    let k2 = -1;
+    for (let j = 0; j < e.n; j++) if (e.autor[j] === pid && j !== k && !e.nid[j]) k2 = j;
+    expect(k2).toBeGreaterThanOrEqual(0);
+    (e as unknown as { nombrar(k: number, por: string): void }).nombrar(k2, "maestro");
+    const id = e.nid[k2];
+    expect(sociedadOf(sim)!.duenoDe(id)).toBe(pid);
+    expect(e.piezaVista(k2)!.dueno).toBeTruthy();
+    (e as unknown as { romper(k: number, a: number): void }).romper(k2, -1);
     expect(sociedadOf(sim)!.duenoDe(id)).toBe(-1);
   });
 
@@ -240,3 +246,12 @@ describe("guardado (cimiento 6)", () => {
   });
 });
 
+
+describe("la pantalla (elab-ui.ts) no importa los textos del núcleo", () => {
+  it("sus copias de los textos de la reserva y del encargo lleno son las mismas", async () => {
+    const ui = await import("../../client/elab-ui");
+    const { ELAB } = await import("../../content/formas");
+    expect([...ui.RESERVA_TXT]).toEqual([...ELAB.reserva]);
+    expect(ui.ENCARGO_LLENO).toBe(ELAB.encargoLleno);
+  });
+});

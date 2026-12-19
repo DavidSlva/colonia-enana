@@ -1124,7 +1124,7 @@ export class Elaboracion {
     void a;
   }
 
-  /** Le da nombre a una pieza (regla 8): en la lengua, con dueño (su autor) y un hecho en la crónica. */
+  /** Le da nombre a una pieza (regla 8): en la lengua, con dueño (su autor, el del encargo o la colonia) y un hecho en la crónica. */
   private nombrar(k: number, por: string, dueno = -1): void {
     const sim = this.sim;
     if (this.nid[k]) return;
@@ -1149,7 +1149,9 @@ export class Elaboracion {
     const full = pid >= 0 ? (sim.names[pid] ?? "Alguien") : "Alguien";
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid >= 0 ? pid : undefined, s: `pieza:nombre:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaNombre(full, pieza, w, gl || w) });
     if (por === "primera" && !this.primeros.has(f)) this.primeros.set(f, { autor: pid, tick: sim.tick, w, g: gl || w });
-    const d = dueno >= 0 ? dueno : pid;
+    // La primera de cada forma es de la colonia (queda en la repisa para todos, como "el Primer Horno"); la de maestro
+    // es de su autor y la del encargo, de para quien se hizo: esas entran en lo suyo de la sociedad y se heredan.
+    const d = dueno >= 0 ? dueno : por === "primera" ? -1 : pid;
     if (d >= 0) sociedadOf(sim)?.pieza(id, d, `${pieza} ${ELAB.nombre(w, gl || w)}`);
     this.version++;
   }
@@ -2017,7 +2019,7 @@ export class Elaboracion {
   origenHook: ((k: number) => string | null) | null = null;
   /** Saca de la repisa la pieza `k` (dada en un trato). False si no está libre en la repisa. */
   sacarPieza(k: number): boolean {
-    if (k < 0 || k >= this.n || this.flags[k] & FL_LIBRE || this.holder[k] >= 0) return false;
+    if (k < 0 || k >= this.n || this.flags[k] & FL_LIBRE || this.holder[k] !== -1) return false; // (el banco, MUEBLE, no se da)
     this.quitar(k);
     return true;
   }
@@ -2405,4 +2407,4 @@ export function installElaboracion(sim: Sim, st: SystemsState): Elaboracion | un
   return e;
 }
 
-export { FL_PULIDA, FL_AJENA, FL_EXPEDICION };
+export { FL_PULIDA, FL_AJENA, FL_EXPEDICION, FL_RESINA, FL_FIRMA };
