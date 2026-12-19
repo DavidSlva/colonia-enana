@@ -1,0 +1,111 @@
+// Las demos de la pantalla (`?demo=…`), fuera del bundle principal: main.ts carga este archivo con import() solo si
+// la dirección pide una demo, y cada una deja en la consola sus funciones para revisar y sacar capturas.
+// `?demo=saber` y `?demo=cronica` siguen en main.ts (se meten en el flujo de los datos; sus datos ya van aparte).
+import type { Snapshot, ToSim } from "../core/protocol";
+import type { Camera } from "./camera";
+
+export interface DemoCtx {
+  send(m: ToSim): void;
+  snap(): Snapshot | null;
+  cam: Camera;
+  goTile(x: number, y: number, z: number): void;
+  /** Abre la tarjeta de una casilla (como tocarla con 👆 Elegir). */
+  verTarjeta(x: number, y: number, z: number): void;
+  /** Abre la ficha de un enano por su agente. */
+  verEnano(agente: number): void;
+  /** Antes de cambiar de ciudad (el saber y la era esperan a la partida nueva). */
+  cargaCiudad(): void;
+}
+
+export function instalarDemos(demo: string, c: DemoCtx): void {
+  const w = window as unknown as Record<string, unknown>;
+  const { send, cam } = c;
+  switch (demo) {
+    // Fase 6e: demoVista(noche) para revisar la brasa, la tabla, la tira y el Libro.
+    case "vista":
+      w.demoVista = (night = true) => {
+        send({ type: "demo_vista", night });
+        // Cámara sobre la primera hoguera del nivel, de cerca.
+        const h = c.snap()?.hearths;
+        if (h && h.length >= 3) {
+          cam.cx = h[0] + 0.5;
+          cam.cy = h[1] + 0.5;
+          cam.tile = 40;
+        }
+      };
+      break;
+    // Fase 6b: demoAgua(caso) ("obras", "aviso", "crecida" o "dia") para revisar el agua.
+    case "agua":
+      w.demoAgua = (caso: string) => send({ type: "demo_agua", caso });
+      break;
+    // Fase 6a: demoObras(caso) (casos en src/client/obras-demo.ts); verCasilla(x, y, z, tarjeta) lleva la cámara a
+    // una casilla (la del anuncio del caso, en juego().slow) y con `tarjeta` además abre su tarjeta.
+    case "obras":
+      w.demoObras = (caso: string) => send({ type: "demo_obras", caso });
+      w.verCasilla = (x: number, y: number, z: number, tarjeta?: boolean) => {
+        c.goTile(x, y, z);
+        if (tarjeta && c.snap()) c.verTarjeta(x, y, z);
+      };
+      break;
+    // Fase 6f: demoHuertos(): diez bancales en estados distintos en el nivel 1, con la cámara encima
+    // (src/client/huertos-demo.ts); verBancal(k) abre la tarjeta del bancal k (0 a 9). CIE6-04: huertos-demo arrastra
+    // el núcleo de la simulación, que no va en el bundle de la pantalla (scripts/revisar-bundle.mjs).
+    case "huertos":
+      void import("./huertos-demo").then(({ demoHuertosAt }) => {
+        const at = () => {
+          const s = c.snap();
+          return s ? demoHuertosAt(s.w, s.h) : null;
+        };
+        w.demoHuertos = () => {
+          send({ type: "demo_huertos" });
+          const a = at();
+          if (a) {
+            c.goTile(a.x + 7, a.y + 2, a.z);
+            cam.tile = 40;
+          }
+        };
+        w.verBancal = (k: number) => {
+          const a = at();
+          if (!a) return;
+          c.verTarjeta(a.x + 1 + (k % 5) * 3, a.y + 1 + Math.floor(k / 5) * 3, a.z);
+        };
+      });
+      break;
+    // Fase 6g: demoHecho(): picos de materiales y grados distintos, la repisa, la fosa, las vasijas y los tiestos
+    // (src/client/hecho-demo.ts, en el worker). verCasilla(x, y, z) abre una tarjeta, verEnano(agente) la ficha y
+    // acercar(t) la cámara (las manos se leen desde unos 64 px por casilla).
+    case "hecho":
+      w.demoHecho = () => send({ type: "demo_hecho" });
+      w.verCasilla = (x: number, y: number, z: number) => c.verTarjeta(x, y, z);
+      w.verEnano = (a: number) => c.verEnano(a);
+      w.acercar = (t: number) => {
+        cam.tile = t;
+      };
+      break;
+    // Fase 7b: demoPueblo("carta" | "aldea"): la principal lista para fundar o ya con su aldea.
+    case "pueblo":
+      w.demoPueblo = (caso = "aldea") => {
+        c.cargaCiudad();
+        send({ type: "demo_pueblo", caso });
+      };
+      break;
+    // Fase 7c: demoTrato(): llegan comerciantes ya, con algo apartado para tratar.
+    case "trato":
+      w.demoTrato = () => send({ type: "demo_trato" });
+      break;
+    // Fase 6d: demoRareza(caso) ("gas", "iman" o el id de un detonante).
+    case "rarezas":
+      w.demoRareza = (caso: string) => send({ type: "demo_rareza", caso });
+      break;
+    // Menú 🔨, tramo 2: demoConstruir() (un cuarto con losas, paredes pulidas y grabados; src/client/construir-demo.ts)
+    // y verCasilla(x, y, z) para abrir la tarjeta de una casilla.
+    case "construir":
+      w.demoConstruir = () => send({ type: "demo_construir" });
+      w.verCasilla = (x: number, y: number, z: number) => c.verTarjeta(x, y, z);
+      break;
+    // Fase 7, tramo 2: demoSociedad(): doctrina, cisma, ritos, ronda en un pozo y un pleito.
+    case "sociedad":
+      w.demoSociedad = () => send({ type: "demo_sociedad" });
+      break;
+  }
+}

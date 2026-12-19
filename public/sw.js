@@ -2,7 +2,9 @@
 // Al instalarse, precarga la página y recorre los archivos que referencia (JS, CSS y el
 // Web Worker de la simulación, cuyo nombre lleva un hash y solo aparece dentro del JS principal).
 // Después responde primero desde la red y, sin conexión, desde la caché.
-const CACHE = "colonia-v2";
+// v3 (2026-12-19): los paneles y las demos van en partes que se cargan con import(); el cambio de nombre hace que
+// el service worker se reinstale y precargue las partes nuevas (las encuentra en los import("./…js") del JS).
+const CACHE = "colonia-v3";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 // Rutas entre comillas a archivos estáticos; se resuelven respecto al archivo que las nombra
 // (en el JS de Vite el worker aparece como "worker-<hash>.js", relativo a assets/).
@@ -60,7 +62,7 @@ self.addEventListener("fetch", (e) => {
         return res;
       })
       .catch(async () => {
-        const hit = await caches.match(req, { ignoreSearch: true });
+        const hit = await caches.match(req, { ignoreSearch: true, ignoreVary: true }); // ignoreVary: un "Vary: Origin" del servidor no deja sin caché a los módulos
         if (hit) return hit;
         if (req.mode === "navigate") return (await caches.match(new URL("./", self.registration.scope).href)) ?? Response.error();
         return Response.error();

@@ -14,8 +14,8 @@
 import type { EventCard } from "../core/people/api";
 import type { ColonistSummary, PendingItem, SlowInfo, SaberData } from "../core/protocol";
 import type { EraView } from "../core/saber/api";
-import { saberPending } from "./saber-ui";
-import { eraPending } from "./eras-ui";
+import { saberPending } from "./saber-hud";
+import { eraPending } from "./eras-hud";
 
 /** "Sin hijos: …" entra en Pendientes desde este día de la partida. */
 export const GROWTH_FROM_DAY = 15;
