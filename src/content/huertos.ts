@@ -127,6 +127,17 @@ export const TEXTOS = {
     return base.length <= 52 ? base : `Lo cuida ${n} (agri. ${nivel}) · ${camaTxt}`;
   },
   nadie: "Nadie lo cuida: faltan manos en el campo",
+  /** VIS6-07: lo que suma el saber que hace rendir los bancales (Surco de esporas u Hongo de la luz fría). */
+  rinde: (de: string) => `🌾 Lo que saben ${de}: cosecha un cuarto más y se escarda en la mitad del tiempo.`,
+  /** DREV-05: el renglón del agua cuando se sabe la Acequia de piedra (lo seco pierde la mitad de lo que perdía). */
+  /** Sin agua viva cerca, pero el lugar es húmedo y alcanza. */
+  humedad: "Sin agua viva cerca, pero aquí la humedad alcanza.",
+  /** CIE6-14: de dónde le llega el agua al bancal (`fuenteAgua` de agua.ts). */
+  fuente: (via: "cuenca" | "acequia" | "pozo", nombre: string) =>
+    `Le llega ${nombre.startsWith("el ") ? `del ${nombre.slice(3)}` : `de ${nombre}`}${via === "acequia" ? " por la acequia" : via === "pozo" ? " por el pozo" : ""}.`,
+  riegoSaber: (base: number, conSaber: number) => `Lo que saben de acequias lo sube del ${base} al ${conSaber} %.`,
+  /** REV6C-05: por qué llegó la peste que ya está en el bancal. */
+  pesteCausa: (peste: string, causa: string) => `${peste === "moho" ? "El" : "La"} ${peste} llegó porque ${causa}`,
   /** El trabajo del bancal espera hace días: nadie libre o el camino cortado (agua, derrumbe). */
   nadieLlega: (dias: number) => `Hace ${dias} días que nadie llega: ¿manos o camino?`,
   sinSemilla: (c: string) => `Sin semilla de ${c}: sale con la recolección`,

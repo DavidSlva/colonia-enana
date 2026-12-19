@@ -1,7 +1,23 @@
 /**
  * Guardado binario de la partida completa (mapa, colonos, nombres, reservas, tick, semilla, registro).
  *
- * Formato v5 (little-endian; AUD4-05):
+ * Formato v6, por partes (fase 6c-3, decisión "Guardado v6 por partes" en docs/decisiones.md), little-endian:
+ *   cabecera: la misma de la v5 (con versión 6) · u32 versión del generador local · u32 número de partes
+ *   partes, cada una: u16 largo + nombre UTF-8 · u32 largo sin comprimir · u32 largo comprimido · bytes (DEFLATE crudo)
+ *     "agentes": los colonos (como en la v5) · "meta": el JSON de la v5 · "b:<bloque>": cada bloque de sim.saveHooks
+ *     "m:<barrio>": los bloques de 16 × 16 × 1 casillas del barrio (4 × 4 bloques de un nivel) que difieren del mapa
+ *       que genera `generateMap(semilla, lugar)` o tienen marcas. Por bloque: u8 bloque dentro del barrio, u8 qué trae
+ *       (1 casillas, 2 marcas, 4 materiales) y, por cada cosa, una casilla por byte en el orden del bloque (casillas y
+ *       materiales en XOR con el mapa generado: casi todo cero). Un bloque que nadie tocó no se guarda: se rehace de
+ *       la semilla. Un barrio sin bloques tocados no tiene parte.
+ *   Una parte que pasa de PART_CHUNK_MIN bytes se corta en trozos por su contenido (`chunkCuts`, como rsync): varias
+ *   partes seguidas con el mismo nombre se juntan al leer. Así un cambio chico (un día de una ciudad dormida dentro del
+ *   bloque "ciudades") cambia uno o dos trozos y no la parte entera, y el autoguardado del teléfono (client/storage.ts)
+ *   escribe solo las partes cuyo contenido cambió (`saveParts`).
+ *   Con la v6, el generador local de una partida tiene que seguir existiendo: si cambias worldgen.ts, sube
+ *   LOCAL_GEN_VERSION y conserva el anterior (los bloques no tocados salen de él al cargar).
+ *
+ * v5 (se sigue leyendo; AUD4-05):
  *   cabecera: u32 magia "CENA" · u32 versión · u32 w · u32 h · u32 d · f64 semilla · f64 tick · u32 versión del mapa
  *             f64 piedra · f64 mineral · f64 comida
  *   u32 versión del generador local (worldgen.ts, LOCAL_GEN_VERSION) · u32 largo del cuerpo sin comprimir
@@ -34,8 +50,10 @@ import { LOCAL_GEN_VERSION, generateMap, repairMaterials } from "./worldgen";
 import { SITE_BLOB, decodeSiteBlob } from "./lugar";
 import { DEFAULT_SITE, type SiteParams } from "./world/site";
 import { DEFLATE_CODEC, type SaveCodec } from "./deflate";
+import { saveParts, SAVE_HEAD_BYTES } from "./partes";
+export { saveParts, joinSaveParts, type SavePart } from "./partes";
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 /** La versión más vieja que todavía se puede leer. */
 export const MIN_SAVE_VERSION = 3;
 
@@ -78,6 +96,9 @@ const AGENT_BYTES = 1 + 1 + 4 + 1 + 1 + 2 + 4;
 const HEADER_BYTES = 4 * 5 + 8 * 2 + 4 + 8 * 3;
 /** v5: tras la cabecera, versión del generador local y largo del cuerpo sin comprimir. */
 const V5_EXTRA = 4 + 4;
+/** v6: tras la cabecera, versión del generador local y número de partes (partes.ts: SAVE_HEAD_BYTES en total). */
+const V6_EXTRA = 4 + 4;
+if (HEADER_BYTES + V6_EXTRA !== SAVE_HEAD_BYTES) throw new Error("save.ts y partes.ts no están de acuerdo en la cabecera");
 /** Tope del cuerpo sin comprimir (un archivo dañado no pide memoria sin fin). */
 const MAX_BODY = 1 << 28;
 
@@ -85,19 +106,31 @@ const MAX_BODY = 1 << 28;
 const codec: SaveCodec = DEFLATE_CODEC;
 
 /**
- * Materiales del mapa recién generado de cada partida (semilla, lugar y tamaño no cambian en una Sim): el guardado v5
- * solo escribe las casillas cuyo material difiere de este (árboles talados, eventos). Se genera una vez por Sim.
+ * Casillas y materiales del mapa recién generado de cada partida (semilla, lugar y tamaño no cambian en una Sim): el
+ * guardado v6 solo escribe los bloques que difieren de este. Se genera una vez por Sim (o lo deja la carga).
  */
-const baseMats = new WeakMap<Sim, Uint8Array>();
-function baseMatsOf(sim: Sim): Uint8Array {
-  let b = baseMats.get(sim);
+interface BaseMap {
+  tiles: Uint8Array;
+  mats: Uint8Array;
+}
+const baseMaps = new WeakMap<Sim, BaseMap>();
+function baseOf(sim: Sim): BaseMap {
+  let b = baseMaps.get(sim);
   if (!b) {
     const m = sim.map;
-    b = generateMap(m.w, m.h, m.d, sim.seed, sim.site).mats;
-    baseMats.set(sim, b);
+    const g = generateMap(m.w, m.h, m.d, sim.seed, sim.site);
+    b = { tiles: g.tiles, mats: g.mats };
+    baseMaps.set(sim, b);
   }
   return b;
 }
+
+/** Lado del bloque del mapa, en casillas (el de la conectividad de path/ y el de Dwarf Fortress). */
+export const MAP_BLOCK = 16;
+/** Lado del barrio de una parte del mapa, en bloques (un barrio es 64 × 64 casillas de un nivel). */
+export const PART_BARRIO = 4;
+/** Una parte más larga que esto (sin comprimir) se corta en trozos por su contenido. */
+export const PART_CHUNK_MIN = 32 * 1024;
 
 /** Bytes que crecen solos (cuerpo del guardado v5). */
 class ByteWriter {
@@ -171,21 +204,57 @@ class ByteReader {
   }
 }
 
-function writeAgents(a: Agents, dv: DataView, o: number): number {
-  dv.setUint32(o, a.count, true);
-  dv.setUint32(o + 4, a.alive, true);
-  o += 8;
-  for (let i = 0; i < a.count; i++) {
-    dv.setUint8(o, a.tier[i]);
-    dv.setUint8(o + 1, a.activity[i]);
-    dv.setInt32(o + 2, a.pos[i], true);
-    dv.setUint8(o + 6, a.hunger[i]);
-    dv.setUint8(o + 7, a.fatigue[i]);
-    dv.setUint16(o + 8, a.progress[i], true);
-    dv.setInt32(o + 10, a.nameId[i], true);
-    o += AGENT_BYTES;
+/**
+ * Colonos de la v6, por columnas (tier, actividad, casilla, hambre, cansancio, progreso, nombre): lo que casi no
+ * cambia (tier y nombre) queda en trozos iguales de un autoguardado al siguiente.
+ */
+function agentColumns(a: Agents): Uint8Array {
+  const n = a.count;
+  const out = new Uint8Array(8 + n * AGENT_BYTES);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, n, true);
+  dv.setUint32(4, a.alive, true);
+  let o = 8;
+  for (let i = 0; i < n; i++) out[o++] = a.tier[i];
+  for (let i = 0; i < n; i++) dv.setInt32(o + 4 * i, a.nameId[i], true);
+  o += 4 * n;
+  for (let i = 0; i < n; i++) out[o++] = a.activity[i];
+  for (let i = 0; i < n; i++) dv.setInt32(o + 4 * i, a.pos[i], true);
+  o += 4 * n;
+  for (let i = 0; i < n; i++) out[o++] = a.hunger[i];
+  for (let i = 0; i < n; i++) out[o++] = a.fatigue[i];
+  for (let i = 0; i < n; i++) dv.setUint16(o + 2 * i, a.progress[i], true);
+  return out;
+}
+
+function readAgentColumns(b: Uint8Array): Agents {
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 8) throw new LoadError(DAMAGED_SAVE);
+  const n = dv.getUint32(0, true);
+  const alive = dv.getUint32(4, true);
+  if (b.length !== 8 + n * AGENT_BYTES || alive > n) throw new LoadError(DAMAGED_SAVE, "colonos");
+  const agents = new Agents(Math.max(64, n * 2));
+  let o = 8;
+  for (let i = 0; i < n; i++) agents.tier[i] = b[o++];
+  for (let i = 0; i < n; i++) agents.nameId[i] = dv.getInt32(o + 4 * i, true);
+  o += 4 * n;
+  for (let i = 0; i < n; i++) {
+    let act = b[o++];
+    // Sin trabajo tras cargar (vivo.ts restaura trabajo, actividad y progreso; partidas sin ese bloque quedan en reposo).
+    if (act === Activity.Walking || act === Activity.Working) act = Activity.Idle;
+    agents.activity[i] = act;
   }
-  return o;
+  for (let i = 0; i < n; i++) agents.pos[i] = dv.getInt32(o + 4 * i, true);
+  o += 4 * n;
+  for (let i = 0; i < n; i++) agents.hunger[i] = b[o++];
+  for (let i = 0; i < n; i++) agents.fatigue[i] = b[o++];
+  for (let i = 0; i < n; i++) {
+    agents.progress[i] = 0;
+    agents.job[i] = -1;
+  }
+  agents.count = n;
+  agents.alive = alive;
+  return agents;
 }
 
 function readAgents(dv: DataView, o: number, end: number): { agents: Agents; o: number } {
@@ -234,52 +303,174 @@ function writeHeader(dv: DataView, sim: Sim): number {
 }
 
 export function saveSim(sim: Sim): ArrayBuffer {
-  const m = sim.map;
   const a = sim.agents;
-  const json = new TextEncoder().encode(
-    JSON.stringify({ names: sim.names, log: sim.log, rngs: [...sim.rngs].map(([k, r]) => [k, r.getState()]), commandLog: sim.commandLog, cards: sim.cards, nextCardId: sim.nextCardId }),
-  );
-  const body = new ByteWriter();
-  body.bytes(m.tiles);
-  body.bytes(m.marks);
-  // Materiales: solo lo que difiere del mapa recién generado (índice relativo al anterior y material).
-  const base = baseMatsOf(sim);
-  const mats = m.mats;
-  let nd = 0;
-  for (let i = 0; i < m.size; i++) if (mats[i] !== base[i]) nd++;
-  body.varint(nd);
-  for (let i = 0, last = 0; i < m.size; i++)
-    if (mats[i] !== base[i]) {
-      body.varint(i - last);
-      body.u8(mats[i]);
-      last = i;
-    }
-  const agentBuf = new Uint8Array(8 + a.count * AGENT_BYTES);
-  writeAgents(a, new DataView(agentBuf.buffer), 0);
-  body.bytes(agentBuf);
-  body.u32(json.length);
-  body.bytes(json);
-  // Bloques de los módulos, en binario (antes, base64 dentro del JSON: un tercio más).
-  const keys = [...sim.saveHooks.keys()];
-  body.u32(keys.length);
   const enc = new TextEncoder();
-  for (const k of keys) {
-    const name = enc.encode(k);
-    const blob = new Uint8Array(sim.saveHooks.get(k)!());
-    body.u32(name.length);
-    body.bytes(name);
-    body.u32(blob.length);
-    body.bytes(blob);
+  const parts: [string, Uint8Array][] = [];
+  parts.push(["agentes", agentColumns(a)]);
+  parts.push([
+    "meta",
+    enc.encode(JSON.stringify({ names: sim.names, log: sim.log, rngs: [...sim.rngs].map(([k, r]) => [k, r.getState()]), commandLog: sim.commandLog, cards: sim.cards, nextCardId: sim.nextCardId })),
+  ]);
+  for (const [k, hook] of sim.saveHooks) parts.push([`b:${k}`, new Uint8Array(hook())]);
+  for (const p of mapParts(sim.map, baseOf(sim))) parts.push(p);
+
+  // Cada parte comprimida aparte (y las largas, en trozos): el teléfono reescribe solo las que cambian.
+  const packed: { name: Uint8Array; raw: number; data: Uint8Array }[] = [];
+  let total = HEADER_BYTES + V6_EXTRA;
+  for (const [name, raw] of parts) {
+    const nb = enc.encode(name);
+    let from = 0;
+    for (const to of chunkCuts(raw)) {
+      const data = codec.compress(raw.subarray(from, to));
+      packed.push({ name: nb, raw: to - from, data });
+      total += 2 + nb.length + 8 + data.length;
+      from = to;
+    }
   }
-  const packed = codec.compress(body.buf.subarray(0, body.len));
-  const buf = new ArrayBuffer(HEADER_BYTES + V5_EXTRA + packed.length);
+  const buf = new ArrayBuffer(total);
   const dv = new DataView(buf);
+  const u8 = new Uint8Array(buf);
   let o = writeHeader(dv, sim);
   dv.setUint32(o, LOCAL_GEN_VERSION, true);
-  dv.setUint32(o + 4, body.len, true);
-  o += V5_EXTRA;
-  new Uint8Array(buf).set(packed, o);
+  dv.setUint32(o + 4, packed.length, true);
+  o += V6_EXTRA;
+  for (const p of packed) {
+    dv.setUint16(o, p.name.length, true);
+    u8.set(p.name, o + 2);
+    o += 2 + p.name.length;
+    dv.setUint32(o, p.raw, true);
+    dv.setUint32(o + 4, p.data.length, true);
+    u8.set(p.data, o + 8);
+    o += 8 + p.data.length;
+  }
   return buf;
+}
+
+/** Qué trae un bloque guardado: casillas, marcas y materiales. */
+const B_TILES = 1;
+const B_MARKS = 2;
+const B_MATS = 4;
+
+/**
+ * Las partes "m:<barrio>" del mapa: por cada barrio de PART_BARRIO × PART_BARRIO bloques de un nivel, los bloques que
+ * difieren del mapa generado o tienen marcas. Recorre el mapa una vez (unos ms en 192 × 192 × 24).
+ */
+function mapParts(m: GameMap, base: BaseMap): [string, Uint8Array][] {
+  const { w, h, d } = m;
+  const BW = Math.ceil(w / MAP_BLOCK);
+  const BH = Math.ceil(h / MAP_BLOCK);
+  const PW = Math.ceil(BW / PART_BARRIO);
+  const PH = Math.ceil(BH / PART_BARRIO);
+  const tiles = m.tiles, marks = m.marks, mats = m.mats, bt = base.tiles, bm = base.mats;
+  const out: [string, Uint8Array][] = [];
+  const wr = new ByteWriter();
+  for (let z = 0; z < d; z++)
+    for (let py = 0; py < PH; py++)
+      for (let px = 0; px < PW; px++) {
+        wr.len = 0;
+        for (let k = 0; k < PART_BARRIO * PART_BARRIO; k++) {
+          const bx = px * PART_BARRIO + (k % PART_BARRIO);
+          const by = py * PART_BARRIO + ((k / PART_BARRIO) | 0);
+          if (bx >= BW || by >= BH) continue;
+          const x0 = bx * MAP_BLOCK, y0 = by * MAP_BLOCK;
+          const x1 = Math.min(w, x0 + MAP_BLOCK), y1 = Math.min(h, y0 + MAP_BLOCK);
+          let flags = 0;
+          for (let y = y0; y < y1 && flags !== 7; y++) {
+            const row = (z * h + y) * w;
+            for (let i = row + x0; i < row + x1; i++) {
+              if (tiles[i] !== bt[i]) flags |= B_TILES;
+              if (marks[i] !== 0) flags |= B_MARKS;
+              if (mats[i] !== bm[i]) flags |= B_MATS;
+            }
+          }
+          if (!flags) continue;
+          wr.u8(k);
+          wr.u8(flags);
+          for (const f of [B_TILES, B_MARKS, B_MATS]) {
+            if (!(flags & f)) continue;
+            for (let y = y0; y < y1; y++) {
+              const row = (z * h + y) * w;
+              for (let i = row + x0; i < row + x1; i++) wr.u8(f === B_TILES ? tiles[i] ^ bt[i] : f === B_MARKS ? marks[i] : mats[i] ^ bm[i]);
+            }
+          }
+        }
+        if (wr.len) out.push([`m:${(z * PH + py) * PW + px}`, wr.buf.slice(0, wr.len)]);
+      }
+  return out;
+}
+
+/** Aplica una parte "m:<barrio>" sobre las capas (que ya traen el mapa generado). */
+/** `markLayer` es la capa nueva de la carga, no `map.marks` (el GameMap que la copia nace con todas sus pistas en 1). */
+function applyMapPart(id: number, raw: Uint8Array, w: number, h: number, d: number, tiles: Uint8Array, markLayer: Uint8Array, mats: Uint8Array): void {
+  const BW = Math.ceil(w / MAP_BLOCK);
+  const BH = Math.ceil(h / MAP_BLOCK);
+  const PW = Math.ceil(BW / PART_BARRIO);
+  const PH = Math.ceil(BH / PART_BARRIO);
+  if (!(id >= 0 && id < PW * PH * d)) throw new LoadError(DAMAGED_SAVE, `barrio ${id} fuera del mapa`);
+  const z = Math.floor(id / (PW * PH));
+  const py = Math.floor(id / PW) % PH;
+  const px = id % PW;
+  const r = new ByteReader(raw);
+  while (r.o < raw.length) {
+    const k = r.u8v();
+    const flags = r.u8v();
+    const bx = px * PART_BARRIO + (k % PART_BARRIO);
+    const by = py * PART_BARRIO + ((k / PART_BARRIO) | 0);
+    if (k >= PART_BARRIO * PART_BARRIO || bx >= BW || by >= BH || !flags || flags > 7) throw new LoadError(DAMAGED_SAVE, "bloque del mapa");
+    const x0 = bx * MAP_BLOCK, y0 = by * MAP_BLOCK;
+    const x1 = Math.min(w, x0 + MAP_BLOCK), y1 = Math.min(h, y0 + MAP_BLOCK);
+    for (const f of [B_TILES, B_MARKS, B_MATS]) {
+      if (!(flags & f)) continue;
+      const src = r.bytes((x1 - x0) * (y1 - y0));
+      let s = 0;
+      for (let y = y0; y < y1; y++) {
+        const row = (z * h + y) * w;
+        for (let i = row + x0; i < row + x1; i++, s++) {
+          if (f === B_TILES) tiles[i] ^= src[s];
+          else if (f === B_MARKS) markLayer[i] = src[s];
+          else mats[i] ^= src[s];
+        }
+      }
+    }
+  }
+}
+
+/** Tabla del corte por contenido (fija: el mismo archivo en cualquier motor). */
+const GEAR = (() => {
+  const t = new Uint32Array(256);
+  let x = 0x9e3779b9;
+  for (let i = 0; i < 256; i++) {
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    t[i] = x >>> 0;
+  }
+  return t;
+})();
+
+/**
+ * Dónde cortar una parte larga en trozos (finales exclusivos; el último es su largo): por su contenido, con un hash
+ * rodante, para que insertar o cambiar unos bytes mueva solo uno o dos cortes y los trozos de antes y de después
+ * queden iguales. Trozos de 8 KB a 64 KB, unos 16 KB de media. Una parte corta es un solo trozo.
+ */
+export function chunkCuts(raw: Uint8Array): number[] {
+  const n = raw.length;
+  if (n <= PART_CHUNK_MIN) return [n];
+  const MIN = 2 * 1024, MAX = 16 * 1024, MASK = (1 << 12) - 1;
+  const cuts: number[] = [];
+  let start = 0;
+  let hsh = 0;
+  for (let i = 0; i < n; i++) {
+    hsh = ((hsh << 1) + GEAR[raw[i]]) >>> 0;
+    const len = i + 1 - start;
+    if ((len >= MIN && (hsh & MASK) === 0) || len >= MAX) {
+      cuts.push(i + 1);
+      start = i + 1;
+      hsh = 0;
+    }
+  }
+  if (start < n) cuts.push(n);
+  return cuts;
 }
 
 /** Lee solo la cabecera (para validar antes de crear la simulación). Lanza Error si no es una partida válida. */
@@ -338,21 +529,29 @@ function readSim(buf: ArrayBuffer): Sim {
   const hd = readHeader(buf);
   const size = hd.w * hd.h * hd.d;
   if (!(size > 0) || size > MAX_BODY) throw new LoadError(DAMAGED_SAVE, "tamaño del mapa");
+  if (hd.version >= 6) return readV6(buf, hd, size);
   const p = hd.version >= 5 ? parseV5(buf, size) : parseOld(buf, size, hd.version);
 
   // El lugar (fase 4) se lee antes de crear la Sim: lo necesita el constructor. Sin bloque: DEFAULT_SITE.
-  const siteBuf = p.blobs[SITE_BLOB];
-  const place = siteBuf ? decodeSiteBlob(siteBuf) : undefined;
-  delete p.blobs[SITE_BLOB];
+  const place = takeSite(p.blobs);
   const { mats, base } = materialsFor(hd, p, place?.site ?? DEFAULT_SITE);
+  return buildSim(hd, p, mats, place, base);
+}
 
+function takeSite(blobs: Record<string, ArrayBuffer>): ReturnType<typeof decodeSiteBlob> | undefined {
+  const siteBuf = blobs[SITE_BLOB];
+  delete blobs[SITE_BLOB];
+  return siteBuf ? decodeSiteBlob(siteBuf) : undefined;
+}
+
+function buildSim(hd: SaveHeader, p: Omit<Parsed, "gen">, mats: Uint8Array, place: ReturnType<typeof decodeSiteBlob> | undefined, base: BaseMap | null): Sim {
   const sim = new Sim({
     restore: {
       w: hd.w, h: hd.h, d: hd.d, seed: hd.seed, tick: hd.tick, mapVersion: p.mapVersion, tiles: p.tiles, marks: p.marks, mats, agents: p.agents,
       names: p.meta.names, log: p.meta.log, rngs: p.meta.rngs, stock: p.stock, site: place?.site, mined: place?.mined,
     },
   });
-  if (base) baseMats.set(sim, base);
+  if (base) baseMaps.set(sim, base);
 
   sim.commandLog = p.meta.commandLog ?? [];
   sim.cards = p.meta.cards ?? [];
@@ -362,12 +561,75 @@ function readSim(buf: ArrayBuffer): Sim {
 }
 
 /**
+ * v6: las partes (comprimidas una por una; los trozos de una misma parte, seguidos). El mapa sale del generador con la
+ * semilla y el lugar, y encima van los bloques guardados: queda exactamente como estaba al guardar.
+ */
+function readV6(buf: ArrayBuffer, hd: SaveHeader, size: number): Sim {
+  const dv = new DataView(buf);
+  const { mapVersion, stock } = readStock(dv);
+  if (buf.byteLength < HEADER_BYTES + V6_EXTRA) throw new LoadError(DAMAGED_SAVE);
+  const gen = dv.getUint32(HEADER_BYTES, true);
+  if (gen !== LOCAL_GEN_VERSION) throw new LoadError(gen > LOCAL_GEN_VERSION ? NEWER_SAVE : DAMAGED_SAVE, `generador local ${gen}, este usa el ${LOCAL_GEN_VERSION}`);
+  const split = saveParts(buf);
+  if (!split) throw new LoadError(DAMAGED_SAVE);
+  const dec = new TextDecoder();
+  // Partes por nombre (los trozos se juntan en orden).
+  const byName = new Map<string, Uint8Array[]>();
+  let rawTotal = 0;
+  for (const p of split.parts) {
+    const b = p.bytes;
+    const pdv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const nl = pdv.getUint16(0, true);
+    const raw = pdv.getUint32(2 + nl, true);
+    rawTotal += raw;
+    if (raw > MAX_BODY || rawTotal > MAX_BODY) throw new LoadError(DAMAGED_SAVE, "parte demasiado grande");
+    const data = codec.decompress(b.subarray(2 + nl + 8));
+    if (data.length !== raw) throw new LoadError(DAMAGED_SAVE, `largo de la parte ${p.name}`);
+    const list = byName.get(p.name);
+    if (list) list.push(data);
+    else byName.set(p.name, [data]);
+  }
+  const whole = (name: string): Uint8Array | undefined => {
+    const list = byName.get(name);
+    if (!list) return undefined;
+    if (list.length === 1) return list[0];
+    const out = new Uint8Array(list.reduce((n, c) => n + c.length, 0));
+    let o = 0;
+    for (const c of list) {
+      out.set(c, o);
+      o += c.length;
+    }
+    return out;
+  };
+  const ag = whole("agentes");
+  const metaRaw = whole("meta");
+  if (!ag || !metaRaw) throw new LoadError(DAMAGED_SAVE, "faltan colonos o meta");
+  const agents = readAgentColumns(ag);
+  const meta = JSON.parse(dec.decode(metaRaw)) as Parsed["meta"];
+  const blobs: Record<string, ArrayBuffer> = {};
+  for (const name of byName.keys()) if (name.startsWith("b:")) blobs[name.slice(2)] = whole(name)!.slice().buffer;
+
+  const place = takeSite(blobs);
+  const base = generateMap(hd.w, hd.h, hd.d, hd.seed, place?.site ?? DEFAULT_SITE);
+  const tiles = base.tiles.slice();
+  const marks = new Uint8Array(size);
+  const mats = base.mats.slice();
+  for (const name of byName.keys()) {
+    if (!name.startsWith("m:")) continue;
+    const id = Number(name.slice(2));
+    if (!Number.isInteger(id)) throw new LoadError(DAMAGED_SAVE, `parte ${name}`);
+    applyMapPart(id, whole(name)!, hd.w, hd.h, hd.d, tiles, marks, mats);
+  }
+  return buildSim(hd, { mapVersion, stock, tiles, marks, agents, meta, blobs }, mats, place, { tiles: base.tiles, mats: base.mats });
+}
+
+/**
  * Capa de materiales de una partida cargada. v4: la guardada. v5: la del mapa generado con la semilla y el lugar,
  * más las diferencias guardadas. v3 y v5 de otra versión del generador: la del generador actual, corregida según el
  * tipo de casilla guardado (AUD4-02: sin árboles donde la partida tiene suelo abierto). En todas, ninguna planta
  * leñosa queda fuera de la tierra (partidas v4 guardadas después de cargar una v3 con árboles fantasma).
  */
-function materialsFor(hd: SaveHeader, p: Parsed, site: SiteParams): { mats: Uint8Array; base: Uint8Array | null } {
+function materialsFor(hd: SaveHeader, p: Parsed, site: SiteParams): { mats: Uint8Array; base: BaseMap | null } {
   const m = new GameMap(hd.w, hd.h, hd.d);
   m.tiles.set(p.tiles);
   let gen: GameMap | null = null;
@@ -381,7 +643,7 @@ function materialsFor(hd: SaveHeader, p: Parsed, site: SiteParams): { mats: Uint
   // Con el mismo generador, `gen` tiene los mismos tipos de casilla de origen; si no, se corrige contra él.
   repairMaterials(m, gen && !same ? gen : m, hd.seed, site);
   // El mapa generado sirve de base para el próximo guardado (no se genera de nuevo).
-  return { mats: m.mats, base: same ? gen!.mats : null };
+  return { mats: m.mats, base: same ? { tiles: gen!.tiles, mats: gen!.mats } : null };
 }
 
 /** v5: cabecera, versión del generador, largo del cuerpo y cuerpo comprimido. */

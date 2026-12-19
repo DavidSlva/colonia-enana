@@ -13,6 +13,8 @@ import { describe, it, expect } from "vitest";
 import { Sim } from "./sim";
 import { Tile } from "./map";
 import { registerSystems, systemsState } from "./systems";
+import { climateOf } from "./systems/clima";
+import type { SiteParams } from "./world/site";
 import { huertosOf, Etapa, Peste, PesteEtapa, Falta } from "./systems/huertos";
 import { NUM_SKILLS, SKILL_AGRICULTURA, isFarmJob } from "./systems/worktypes";
 import { stateHash } from "./hash";
@@ -34,8 +36,8 @@ const run = (sim: Sim, ticks: number) => {
  * Una galería de 21×9 en el nivel 1 con roca alrededor, agua en la pared del oeste (rinde entero) y los enanos
  * adentro; un bancal de `w`×`h` desde (12, 16). Comida de sobra, para medir solo el huerto.
  */
-function gallery(seed: number, colonists: number, w: number, h: number): Sim {
-  const sim = new Sim({ w: 40, h: 40, d: 3, seed, colonists });
+function gallery(seed: number, colonists: number, w: number, h: number, site?: SiteParams): Sim {
+  const sim = new Sim({ w: 40, h: 40, d: 3, seed, colonists, ...(site ? { site } : {}) });
   const m = sim.map;
   for (let i = m.w * m.h; i < 2 * m.w * m.h; i++) m.tiles[i] = Tile.Rock;
   for (let y = 15; y <= 23; y++) for (let x = 10; x <= 30; x++) m.tiles[m.idx(x, y, 1)] = Tile.Open;
@@ -88,6 +90,7 @@ describe("huertos vivos (fase 6f)", () => {
     const h = huertosOf(sim)!;
     const m = sim.map;
     let checked = 0;
+    let conFuente = 0;
     for (let k = 0; k < 10; k++) {
       const v = h.view(m.idx(at.x + (k % 5) * 3, at.y + Math.floor(k / 5) * 3, at.z))!;
       expect(v, `bancal ${k}`).toBeTruthy();
@@ -101,9 +104,14 @@ describe("huertos vivos (fase 6f)", () => {
         expect(v.why[0], `bancal ${k}`).toContain(`Crece al ${v.pct} %`);
         expect(mal.length, `bancal ${k}`).toBeGreaterThan(0);
       }
+      // CIE6-14: con agua, dice de dónde le llega.
+      const agua = v.why.find((w) => w.startsWith("💧 Agua: bien."));
+      if (agua) expect(agua, `bancal ${k}`).toMatch(/Le llega (del|de) .+\.|la humedad alcanza/);
+      if (agua && /Le llega/.test(agua)) conFuente++;
       checked++;
     }
     expect(checked).toBe(10);
+    expect(conFuente, "algún bancal de la demo dice de dónde le llega el agua").toBeGreaterThan(0);
     // Los de maleza (5: 8 días; 6: 13 días) ya no dicen "no le falta nada".
     const v6 = h.view(m.idx(at.x + 3, at.y + 3, at.z))!;
     expect(v6.line2).not.toMatch(/no le falta nada/);
@@ -126,6 +134,30 @@ describe("huertos vivos (fase 6f)", () => {
     expect(h.harvests).toBeGreaterThan(0); // sembraron y cosecharon solos
   }, 60_000);
 
+  it("DREV-05: el agua del «¿Por qué?» dice lo que suma la Acequia de piedra, con sus números", () => {
+    const sim = gallery(5, 2, 2, 2, CONTRAST_SITES.desierto);
+    sim.apply({ type: "farm", x0: 26, y0: 16, x1: 27, y1: 17, z: 1 }); // lejos del agua (9, 17)
+    run(sim, 2);
+    const h = huertosOf(sim)!;
+    h.ensure();
+    const seco = h.bancales.find((b) => b.x0 === 26)!;
+    const base = climateOf(sim).dryFarmPct;
+    expect(base).toBeLessThan(100);
+    const agua = () => h.view(seco.tiles[0])!.why.find((w) => w.startsWith("💧"))!;
+    expect(agua()).not.toMatch(/acequias/);
+    const sb = sim.saber!;
+    const orig = sb.unlocked.bind(sb);
+    sb.unlocked = (k: string) => k === "huerto_riego" || orig(k);
+    const solo = h.secoPct().solo;
+    expect(solo).toBeGreaterThan(base);
+    expect(agua()).toContain(`del ${base} al ${solo} %`);
+    // VIS6-07: el surco se dice en el mismo «¿Por qué?» (antes de saberlo, nada).
+    const rinde = () => h.view(seco.tiles[0])!.why.some((w) => w.startsWith("🌾"));
+    expect(rinde()).toBe(false);
+    sb.unlocked = (k: string) => k === "huerto_riego" || k === "huerto_rinde" || orig(k);
+    expect(rinde()).toBe(true);
+  });
+
   it("toda peste empieza en señal y no daña antes de un día entero, aunque nadie la ataje", () => {
     const sim = gallery(7, 3, 6, 2);
     const h = huertosOf(sim)!;
@@ -144,6 +176,13 @@ describe("huertos vivos (fase 6f)", () => {
     expect(brotes.length).toBeGreaterThan(0);
     for (const r of brotes) expect(r.brote - r.senal).toBeGreaterThanOrEqual(TICKS_PER_DAY);
     expect(h.bancales.some((b) => b.pStage === PesteEtapa.Brote)).toBe(true);
+    // REV6C-05: la tarjeta de un bancal con peste dice por qué llegó.
+    for (const b of h.bancales) {
+      if (b.pest === Peste.Ninguna) continue;
+      if (!b.causes) b.causes = 1; // el riesgo se forzó arriba, sin causa: la del juego la pone al empezar
+      const v = h.view(b.tiles[0])!;
+      expect(v.why.some((w) => /llegó porque/.test(w)), v.why.join(" | ")).toBe(true);
+    }
   }, 60_000);
 
   it("un granjero de nivel 3 alimenta a 4 o 5 personas contándose", () => {

@@ -20,6 +20,7 @@ export function sanitize(q: ConsultaHechos | undefined): ConsultaHechos {
   if (q.seleccion === "fin" || q.seleccion === "resumen") o.seleccion = q.seleccion;
   // Varias ciudades: solo los hechos de una (0 = la principal).
   if (Number.isInteger(q.city) && q.city! >= 0) o.city = q.city;
+  if (typeof q.prefijo === "string" && q.prefijo.length <= 32) o.prefijo = q.prefijo;
   o.order = q.order === "cronologico" ? "cronologico" : "nuevos";
   o.limit = Math.max(1, Math.min(MAX_LIMIT, Number.isFinite(q.limit) ? Math.floor(q.limit!) : 25));
   o.offset = Math.max(0, Number.isFinite(q.offset) ? Math.floor(q.offset!) : 0);

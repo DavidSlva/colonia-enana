@@ -888,6 +888,8 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
           paused = true; // quieto para la captura: sin camino, la presa se entregaría en la próxima vuelta
         }
       }
+      // REV6C-10: la cámara va a la hoguera (la que había o la que se acaba de poner), como en `?demo=agua`.
+      if (hp0 >= 0) post({ type: "demo_agua", look: [sim.map.xOf(hp0), sim.map.yOf(hp0), sim.map.zOf(hp0)] });
       dirty = true;
       lastSnap = 0;
       break;
@@ -1298,7 +1300,10 @@ let plotsKey = "";
 function farmWaterMask(z: number): Uint8Array {
   const m = sim!.map;
   const aq = aguaOf(sim!);
-  return waterMask(m.tiles, m.w, m.h, z, FARM_WATER_RADIUS, aq ? aq.levelStates(z) : undefined);
+  const out = waterMask(m.tiles, m.w, m.h, z, FARM_WATER_RADIUS, aq ? aq.levelStates(z) : undefined);
+  // CIE6-06: también lo que riegan la acequia y el pozo (la misma regla que farmBasin).
+  aq?.obras.markFarmSources(z, out);
+  return out;
 }
 
 const DIG_BASE = TILE_INFO[Tile.Rock].digTime;
@@ -1533,6 +1538,8 @@ function lifeInfo(): Pick<SlowInfo, "winter" | "growth"> {
   if (!lifeCache || lifeCache.seed !== s.seed || Math.abs(s.tick - lifeCache.tick) >= 50) {
     const winter = winterOutlookOf(s);
     const growth: GrowthInfo | null = s.people instanceof People ? s.people.growthStatus() : null;
+    const ob = obrasOf(s);
+    if (growth && ob) growth.camas = ob.lugaresDormir(); // REV6C-11
     lifeCache = { tick: s.tick, seed: s.seed, winter, growth };
   }
   return { winter: lifeCache.winter, growth: lifeCache.growth };

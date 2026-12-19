@@ -1425,20 +1425,42 @@ export class Huertos {
     for (const x of fs) {
       let extra = "";
       if (x.f === Falta.Cama) extra = b.bed > 0 ? ` Ya dio ${b.bed} ${b.bed === 1 ? "cosecha" : "cosechas"}.` : " Es nueva.";
-      if (x.f === Falta.Maleza) extra = b.weed === 0 ? " Escardado hoy." : ` ${b.weed} ${b.weed === 1 ? "día" : "días"} sin escardar.`;
-      if (x.f === Falta.Agua && x.v < 100) extra = " Sin agua viva a 3 casillas: aquí la roca da lo suyo.";
+      // REV6C-05: "Escardado hoy" solo si alguien lo escardó (un bancal que nadie cuidó todavía no tiene maleza).
+      if (x.f === Falta.Maleza) extra = b.weed === 0 ? (b.carer >= 0 ? " Escardado hoy." : " Todavía sin maleza.") : ` ${b.weed} ${b.weed === 1 ? "día" : "días"} sin escardar.`;
+      if (x.f === Falta.Agua && x.v < 100) {
+        extra = " Sin agua viva a 3 casillas: aquí la roca da lo suyo.";
+        // DREV-05: lo que la Acequia de piedra (saber) le devuelve a lo seco se dice, con sus números.
+        const base = climateOf(sim).dryFarmPct;
+        const solo = this.secoPct().solo;
+        if (solo > base) extra += ` ${TEXTOS.riegoSaber(base, solo)}`;
+      }
+      if (x.f === Falta.Agua && x.v >= 100) {
+        // CIE6-14: de dónde le llega (la cuenca, o por la acequia o el pozo que la colonia hizo).
+        const aq = aguaOf(sim);
+        extra = ` ${TEXTOS.humedad}`;
+        for (const t of aq ? b.tiles : []) {
+          const fu = aq!.fuenteAgua(t);
+          if (fu) {
+            extra = ` ${TEXTOS.fuente(fu.via, fu.nombre)}`;
+            break;
+          }
+        }
+      }
       if ((x.f === Falta.Sol || x.f === Falta.Frio) && b.z > 0 && x.v >= 100) extra = " (bajo la roca)";
       why.push(`${icon[x.f]}: ${word(x.v)}.${extra}`);
     }
     if (b.pest !== Peste.Ninguna) {
       const w = this.whyText(b);
-      if (w) why.push(`Riesgo de ${PESTES[b.pest].id}: sube porque ${w[0].toLowerCase()}${w.slice(1)}`);
+      // REV6C-05: la peste que ya está dice por qué llegó (la misma causa que la carta).
+      if (w) why.push(TEXTOS.pesteCausa(PESTES[b.pest].id, `${w[0].toLowerCase()}${w.slice(1)}`));
       if (b.carer >= 0) why.push(TEXTOS.ojo(firstName(sim.names[b.carer]), this.levelOf(b.carer), eyeOf(this.levelOf(b.carer))));
     } else {
       const r = Math.max(b.rMoho, b.rMosq);
       if (r >= 30) why.push(`Riesgo de ${b.rMoho >= b.rMosq ? "moho" : "mosquilla"}: ${r >= RIESGO_UMBRAL ? "alto" : "medio"}.${this.whyText(b) ? ` ${this.whyText(b)}` : ""}`);
     }
     if (limo > 0) why.push(TEXTOS.limo(limo, b.tiles.length));
+    // VIS6-07: el surco (o la luz fría) se dice en el bancal, con lo que da: un cuarto más al cosechar, escarda en la mitad.
+    if (sim.saber?.unlocked("huerto_rinde")) why.push(TEXTOS.rinde(sim.saber.has("surco") ? "del surco" : "de la luz fría"));
     why.push(TEXTOS.pie);
     // Cultivo ▾: cada cultivo con cuánto crecería aquí.
     const crops: { id: number; text: string }[] = [];

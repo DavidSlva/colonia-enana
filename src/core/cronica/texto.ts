@@ -585,6 +585,7 @@ export class Lector {
     if (q.kinds && q.kinds.length && !q.kinds.includes(st.k[r])) return false;
     if (q.minImportance && st.i[r] < q.minImportance) return false;
     if (q.city !== undefined && Math.max(0, st.c[r]) !== q.city) return false;
+    if (q.prefijo !== undefined && !(st.s[r] >= 0 && (st.getStr(st.s[r]) ?? "").startsWith(q.prefijo))) return false;
     return true;
   }
 

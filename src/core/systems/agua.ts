@@ -70,7 +70,7 @@ import { keepPct } from "./lugar";
 import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
 import { saberOf } from "../saber";
 import { DESCUBRIMIENTOS } from "../../content/saber";
-import { ARPON_PERDIDO } from "../../content/vista";
+import { ARPON_PERDIDO, PEZ_GRANDE } from "../../content/vista";
 /** Fase 6e, tajada 3: el arpón sin cuerda se pierde con un pez grande (ver Agua.arpon). */
 export const ARPON_PEZ_GRANDE = 4;
 export const ARPON_PIERDE = 3;
@@ -78,6 +78,7 @@ const ARPON_IDX = DESCUBRIMIENTOS.findIndex((d) => d.id === "arpon");
 const CUERDA_IDX = DESCUBRIMIENTOS.findIndex((d) => d.id === "trenzado");
 import { kill } from "./needs";
 import { TICKS_PER_DAY, dateOf } from "../calendar";
+import { HechoTipo } from "../cronica/api";
 import { waterLevel } from "../world/site";
 import { FARM_WATER_RADIUS, FORAGE_SKILL_BONUS_LEVEL } from "./tuning";
 
@@ -215,6 +216,9 @@ interface SavedBlock {
   cardDay?: number;
   juice?: number;
   half?: number[];
+  /** VIS6-11: la tanda más grande pescada y el año del último hecho del pez más grande (opcionales: bloques viejos). */
+  pezMax?: number;
+  pezAnio?: number;
 }
 
 /** Sed de la colonia para Pendientes (Agua.thirstView). */
@@ -282,6 +286,9 @@ export class Agua {
   cardDay = -1;
   /** Sorbos de la comida con agua (recolectar y cazar en un lugar seco). */
   juice = 0;
+  /** VIS6-11: la tanda más grande pescada y el año del último hecho del pez más grande. */
+  pezMax = 0;
+  pezAnio = -1;
   /** Sube cuando cambia algo que ve la pantalla (estado de una cuenca, el índice, los puestos). */
   version = 0;
   /** Lo guardado que espera el primer armado del índice (partida cargada). */
@@ -672,11 +679,6 @@ export class Agua {
       via = f[1] === 2 ? "pozo" : "acequia";
     }
     return { via, cuenca: b, pct: Math.max(1, Math.min(100, Math.floor((this.level[b] * 100) / Math.max(1, this.cap[b])))), nombre: this.nameOf(b) };
-  }
-
-  /** CONTRATO 6f: agua disponible en la casilla i, 0 (nada) a 100 (su cuenca llena). Ver `fuenteAgua`. */
-  aguaDisponible(i: number): number {
-    return this.fuenteAgua(i)?.pct ?? 0;
   }
 
   /** CONTRATO 6f: ¿la casilla i tiene limo de la crecida (un huerto ahí da la mitad más)? */
@@ -1320,6 +1322,16 @@ export class Agua {
     // Lo que trae el viaje baja con los peces que quedan: la sobrepesca se nota antes de vaciar la cuenca.
     const batch = Math.min(this.fish[b], fishBatch(this.fish[b], this.fishMax[b]));
     this.fish[b] -= batch;
+    // VIS6-11: la tanda más grande que se recuerda queda en la crónica (no la primera pesca; como mucho una por año).
+    if (batch > this.pezMax) {
+      const anio = dateOf(sim.tick).year;
+      if (this.pezMax > 0 && anio !== this.pezAnio) {
+        const p = sim.agents.nameId[a];
+        sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: p, s: "agua:pez", x: PEZ_GRANDE(sim.names[p] ?? "Alguien", batch) });
+        this.pezAnio = anio;
+      }
+      this.pezMax = batch;
+    }
     let food = batch * FISH_FOOD;
     if (sim.saber?.unlocked("arpon") === true) {
       const extra = this.arpon(a, batch);
@@ -1381,6 +1393,7 @@ export class Agua {
       cardDay: this.cardDay,
       juice: this.juice,
       half: Array.from(this.half.subarray(0, nA)).flatMap((v, a) => (v ? [a] : [])),
+      ...(this.pezMax > 0 ? { pezMax: this.pezMax, pezAnio: this.pezAnio } : {}),
     };
   }
 
@@ -1405,6 +1418,8 @@ export class Agua {
     this.thirstCard = typeof o.card === "number" ? o.card : -1;
     this.cardDay = typeof o.cardDay === "number" ? o.cardDay : -1;
     this.juice = Math.max(0, (o.juice ?? 0) | 0);
+    this.pezMax = Math.max(0, (o.pezMax ?? 0) | 0);
+    this.pezAnio = (o.pezAnio ?? -1) | 0;
     if (o.seq >= 0) this.pending = o;
   }
 }
@@ -1439,6 +1454,7 @@ export function parseAguaBlob(buf: ArrayBuffer): SavedBlock {
     cardDay: typeof o.cardDay === "number" ? o.cardDay : -1,
     juice: typeof o.juice === "number" ? o.juice : 0,
     half: arr(o.half),
+    ...(typeof o.pezMax === "number" && o.pezMax > 0 ? { pezMax: o.pezMax, pezAnio: typeof o.pezAnio === "number" ? o.pezAnio : -1 } : {}),
   } as SavedBlock;
 }
 
