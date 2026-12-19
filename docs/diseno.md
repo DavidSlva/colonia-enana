@@ -3175,7 +3175,7 @@ Propuesta: una fase **7c. Tratos (comercio)**, en tramos que siguen a lo que cad
 
 Pedido de David (18 de diciembre de 2026), en sus palabras: *"Necesito que desarrollamos todo un sistema de elaboración de distintos tipos, aparte de herramientas de diferentes tipos y calidades según lo que arme, suerte y nivel de habilidad, necesitamos que si se aprende sobre barro, que eso desbloquee que alguien arme los recipientes por ejemplo y cosas asi. Esto es re complejo. Necesitamos investigarlo, y que se puedan vender cosas asi también. Será largo y quiero ser super ambicioso"*. Decisión completa en `docs/decisiones.md` ("Elaboración", 2026-12-18) y cimiento 21. **El comercio y la venta los diseñó otro agente a la vez** ("Comercio: lo que se da, se cambia y se vende", cimiento 22): esta sección cumple su contrato ("Lo que el comercio necesita de la elaboración") en "Ganchos para el comercio" y no decide precios ni rutas. Los factores de valor por grado son los que el comercio propuso.
 
-*Cimientos 21, 14, 19, 13 y 17. Estado (19 de diciembre de 2026): tramo 1 de la 6g unido a main (piezas en `src/core/elaboracion/`, "Cuántas guardar", la mano en `A_GEAR`; decisión "Fase 6g, tramo 1"); tramo 2 en curso (decisión "Fase 6g, tramo 2", fichas G14 a G21): odre, pozal, nasa que se gasta, cuerda, resina, abrigo, banco, costumbre, piezas con nombre y encargo hechos; quedan curtido, huso, telar, carpintería y muebles, aprendiz formal (E10), mano encendida y arrebato, la pestaña Hecho a mano y el estilo en los sprites. Fichas G1 a G13 de abajo y tres decisiones del cierre de la fase 6 (la mano en `A_GEAR`, la vasija de 25 raciones, "Ojo en el hueso" al tramo 2).*
+*Cimientos 21, 14, 19, 13 y 17. Estado (19 de diciembre de 2026): tramo 1 de la 6g unido a main (piezas en `src/core/elaboracion/`, "Cuántas guardar", la mano en `A_GEAR`; decisión "Fase 6g, tramo 1"); tramo 2 (decisión "Fase 6g, tramo 2", fichas G14 a G21): odre, pozal, nasa que se gasta, cuerda, resina, abrigo, banco, costumbre, piezas con nombre y encargo hechos; tramo 3 en curso (decisión "Fase 6g, tramo 3", fichas G22 a G26): mano encendida y obra, la obra del arrebato como pieza, pérdida en la crónica, línea del Libro de inventos, odre al cinto y pozal dibujados, aprendiz formal (E10), niños que juegan a hacer, pieza de prueba y maestro (E17); quedan curtido, huso, telar, carpintería y muebles (E5 a E8), la pestaña Hecho a mano y la tarjeta del taller, y el estilo en los sprites. Fichas G1 a G13 de abajo y tres decisiones del cierre de la fase 6 (la mano en `A_GEAR`, la vasija de 25 raciones, "Ojo en el hueso" al tramo 2).*
 
 ### La idea en una frase
 
@@ -3835,6 +3835,27 @@ La mano deja de salir de lo que la persona **sabe** y pasa a salir de lo que **l
 - *Vista:* la tarjeta de la pieza: "✦ Nombre (su traducción) · de Orla", la marca del autor (glifo de 5 × 5) junto a "Hecho por…", el estilo de la cultura. La repisa lista los encargos con su ✖ y abre "✋ Encargar una pieza": forma → material → para quién (tres toques; "Para la reserva" o una persona).
 - *Mecánica:* tienen nombre en la lengua la primera de cada forma (es de la colonia, queda en la repisa), la de maestro (de su autor) y lo encargado con lo mejor que salió fino o mejor (de para quien se hizo); las dos últimas entran en lo suyo de la sociedad (`sociedadOf(sim).pieza`) y se heredan. Como mucho tres encargos; lo encargado sale antes que la reserva y alegra a quien lo recibe.
 - *Pérdida e historia:* rota, un hecho en la crónica y pena a su dueño (y a su autor, si hizo pocas).
+
+**Fichas del tramo 3 (19 de diciembre de 2026, decisión "Fase 6g, tramo 3").**
+
+**G22 · Mano encendida** (regla 6, S6)
+- *Vista:* una chispa dorada que titila sobre la cabeza de quien la tiene (bit `GEAR_CHISPA` de `A_GEAR`); la ficha: "✨ Mano encendida: le quedan 3 piezas."; el momento "{n} tiene la mano encendida" y su aviso; el porqué de la pieza nombra "la mano encendida de Orla" cuando suma entre las dos que más.
+- *Mecánica:* tras tres días seguidos tallando con buen ánimo, cada día 4 % más 2 % por punto de costumbre (flujo "elab-mano"); +3 puntos en las tres piezas siguientes; la que llega a "de maestro" es **obra**, con nombre y hecho. Sin usarla en ocho días, se apaga.
+
+**G23 · La obra del arrebato es una pieza** (S4)
+- *Vista:* la tarjeta de la pieza dice "Salió de un arrebato" y "Queda a la vista: no se presta ni se gasta"; con nombre en la lengua, de su autor.
+- *Mecánica:* el efecto "artefacto" del director anota la obra en el registro de piezas (`obraHook`); las partidas viejas se migran una vez (`obrasN`). `st.artifacts` queda como memoria del director.
+
+**G24 · Odre al cinto y pozal en el pozo**
+- *Vista:* el odre (2 × 2 px de cuero) en la cintura de quien lo lleva (`FLAG_ODRE`); el pozo con su travesaño, la soga y el pozal de cuero colgado, o la soga deshilachada si se rompió.
+
+**G25 · Aprendiz y niños que juegan** (E10, regla 12d)
+- *Vista:* carta "{m} pide un aprendiz" con su causa (un solo adulto con artesanía 5 o más); la ficha: "🧑‍🏭 Aprendiz de Selma" / "🧑‍🏭 Enseña a Ivar" / "🧸 Juega a hacer vasijitas de barro junto al taller"; la pieza del aprendiz: "Hecho por Ivar, aprendiz de Selma, año 3"; momento y hecho en la crónica.
+- *Mecánica:* Sí por defecto (carta buena); el aprendiz gana experiencia de más cada vez que trabaja; "Ahora no" espera un año. Los niños de quien hizo 20 piezas ganan un punto de costumbre por día en su familia, hasta 20 (llegan a grandes con el primer +1).
+
+**G26 · Pieza de prueba y maestro** (E17, regla 12e)
+- *Vista:* carta "{n} quiere su pieza de prueba"; momento "{n} presenta su pieza de prueba"; la pieza queda en el taller con nombre ("Pieza de prueba: queda en el taller con su nombre"); el título "Maestra talladora: 64 piezas"; el veredicto en la crónica, también el que falla.
+- *Mecánica:* nivel 12 y 60 de costumbre; "Dale lo mejor" escoge la piedra buena; fina o mejor, maestro (con dos aprendices a la vez); si no, un año.
 
 **Decidido al cerrar la fase 6: "Ojo en el hueso" (E1) pasa al tramo 2.** Abre la ropa cosida, pero el frío que la vuelve necesaria y la ropa raída están en el tramo 2: en el tramo 1 el abrigo sería una capa que no cambia nada (un "número invisible" al revés: algo que se ve sin mecánica). El tramo 1 queda con E2, E3 y E4 y los cuatro saberes que ya existen.
 

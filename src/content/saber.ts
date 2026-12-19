@@ -675,7 +675,7 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
   },
   {
     id: "taller_aprendiz",
-    name: "El que aprende al lado",
+    name: "Manos junto a manos",
     domain: "instituciones",
     era: "asentamiento",
     requires: [["relato"], ["marca_autor"]],
