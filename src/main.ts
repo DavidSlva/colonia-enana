@@ -2,8 +2,6 @@
  * Hilo principal: dibuja las fotos que manda la simulación (Web Worker) y le envía las órdenes.
  * Nada de la simulación corre aquí.
  */
-import { renderSociedad } from "./client/sociedad-ui";
-import { renderPueblo } from "./client/pueblo-ui";
 import type { PuebloView } from "./core/ciudades";
 import { Mark, Tile } from "./core/map";
 import {
@@ -18,10 +16,7 @@ import { HintEngine } from "./client/hints";
 import {
   esc, shortDate, renderGoals, renderGoalDetail, renderPendingButton, renderPendingList, renderHitos, renderGuide,
 } from "./client/colony-ui";
-import {
-  indiceHtml, relatoHtml, registroHtml, mitosHtml, biografiaHtml, consultaDe, juntarPagina, pedidoRegistro, mismoFiltro, parseMarcador, firstVisible, resumenLineas, refFromTap,
-  FILTRO_INICIAL, type FiltroRegistro, type Marcador,
-} from "./client/cronica-ui";
+import type { FiltroRegistro, Marcador } from "./client/cronica-ui";
 import type { CronicaMsg, CronicaReq } from "./core/protocol";
 import type { CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./core/cronica/api";
 import type { EventCard } from "./core/people/api";
@@ -33,7 +28,7 @@ import type { ConstruirPreviaMsg } from "./core/protocol";
 import { Renderer, type Selection, FAR_TILE } from "./client/render";
 import { attachInput, type Tool, type Rect } from "./client/input";
 import { type Camera, clampRect, screenToTile, snapTile, snapZoom } from "./client/camera";
-import { Sheet, renderColonistList, renderPriorities, renderCard, type Tab } from "./client/people-ui";
+import type { Sheet, SheetCallbacks, Tab } from "./client/people-ui";
 import {
   readSave, writeSave, clearSave, persistStorage, downloadFile, downloadText, pickFile, backupSave, readBackup, lastSavedAt, type Backup,
 } from "./client/storage";
@@ -42,33 +37,34 @@ import {
   StoneWatcher, animalNear, animalsOf, hearthAt, hearthRisk, renderAnimalCard, renderHearthCard, renderStore, HEARTH_STONE, farmCostLabel, type AnimalAt,
 } from "./client/stone-ui";
 import { FA_DANGEROUS } from "./core/protocol";
-import { renderTradition, renderPantheon, winterChip, lifeStoreHtml } from "./client/lore-ui";
-import { renderGrave, graveRows, chapterSummary } from "./client/grave-ui";
+import { winterChip } from "./client/lore-hud";
 import type { GraveSummary, VisitorCamp } from "./core/protocol";
 import { Kind, terrainPalette, flatColor, toHex } from "./art";
+import type { WorldMap } from "./client/world-ui";
+import { perezoso, conModulo, precargarEnReposo } from "./client/perezoso";
+// Lo que no se ve al arrancar se carga con import() (tope del bundle: scripts/revisar-bundle.mjs).
+const worldUi = perezoso(() => import("./client/world-ui"));
+const paneles = perezoso(() => import("./client/paneles"));
+/** Los paneles ya cargados: solo dentro de un panel abierto (se abre con `conModulo(paneles, …)`). */
+const P = () => paneles.m!;
 import { aireHint } from "./client/agua-ui";
-import { WorldMap, siteCardHtml, worldGameHtml, clanCardHtml, placeStoreHtml } from "./client/world-ui";
 import type { SiteEval, SiteSuggestion } from "./core/world";
 import type { WorldMsg, WorldPick, ClanMembers, TileMsg } from "./core/protocol";
-import { tileCardHtml, dangerStoreHtml, cavernCardHtml } from "./client/place-ui";
 import { cargarElabUi } from "./client/elab-lazy"; // fase 6g, tramo 2 (pantalla cargada aparte)
 void cargarElabUi(); // se pide al arrancar para que la repisa y las piezas estén al abrir la primera tarjeta
-import { renderTrato, tratoStoreHtml, bindTratoStore, piedraEn, piedraCardHtml } from "./client/trato-ui";
 import { NUNCA, PIEDRA } from "./content/comercio";
 import type { SaberData, Candidate, MomentoMsg } from "./core/protocol";
-import { autonomiaHtml, autonomiaIcon, tallerHtml, cuartoHtml } from "./client/obras-ui";
+import { autonomiaIcon } from "./client/obras-hud";
 import { pausaHtml } from "./client/pausa-ui";
 import { PAUSA_MODOS } from "./content/pausa";
 import { AUTONOMIA, AUTONOMIA_TITULO, PROPUESTA_TALLADO, PROPUESTA_HOGUERA } from "./content/obras";
 import { libroHtml, tiraHtml, TIRA_MS } from "./client/vista-ui";
 import { heladaEnDias } from "./content/vista";
 import type { EraView } from "./core/saber/api";
-import {
-  saberPanelHtml, novedadesSinVer, novedadMasNueva, candidatesHtml, unseenLines, learnersHtml, learnerOptions, teacherOf, saberBadge, saberChanges,
-} from "./client/saber-ui";
+import { novedadesSinVer, novedadMasNueva, unseenLines, saberBadge, saberChanges } from "./client/saber-hud";
 import { SaberEraLoadGate, type SaberEraParts } from "./client/load-gate";
 import { Registro } from "./client/registro";
-import { eraChip, eraPanelHtml, eraNotices, eraMomentHtml } from "./client/eras-ui";
+import { eraChip, eraNotices } from "./client/eras-hud";
 // Los datos de ejemplo (`?demo=saber`) se cargan aparte, solo si se piden (AUD5-10): no van en el bundle principal.
 type Fixtures = typeof import("./client/saber-fixtures");
 let fixtures: Fixtures | null = null;
@@ -200,7 +196,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     needsDraw = true;
   } else if (m.type === "pueblo") {
     puebloView = m.view;
-    if (dlgPueblo.open) drawPueblo();
+    if (dlgPueblo.open && paneles.m) drawPueblo();
   } else if (m.type === "loaded" && m.tag === "ciudad") {
     // Fase 7b: otra ciudad (otro mapa y otra gente). Como al importar, pero sin "Mientras no estabas": la carta del
     // despertar ya cuenta lo que hizo dormida.
@@ -242,21 +238,21 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
   } else if (m.type === "graves") {
     graves = m.list;
     if (chapterDlg.open) renderChapterEnd(m.list);
-    if (dlgColonists.open) drawColonistList();
+    if (dlgColonists.open && paneles.m) drawColonistList();
   } else if (m.type === "grave") {
     if (infoKind === "grave" && gravePerson === m.person) {
       $("info-title").textContent = `Lápida de ${m.name.split(" ")[0]}`;
       const main = $("grave-main");
-      if (main) renderGrave(main, m);
+      if (main) P().renderGrave(main, m);
     }
   } else if (m.type === "hitos") {
     if (infoKind === "hitos") renderHitos(infoBody, m.list);
   } else if (m.type === "tradition") {
-    if (infoKind === "tradition") keepScroll(() => renderTradition(infoBody, m));
+    if (infoKind === "tradition") keepScroll(() => P().renderTradition(infoBody, m));
   } else if (m.type === "sociedad") {
-    if (infoKind === "sociedad") keepScroll(() => renderSociedad(infoBody, m.view));
+    if (infoKind === "sociedad") keepScroll(() => P().renderSociedad(infoBody, m.view));
   } else if (m.type === "pantheon") {
-    if (infoKind === "pantheon") keepScroll(() => renderPantheon(infoBody, m));
+    if (infoKind === "pantheon") keepScroll(() => P().renderPantheon(infoBody, m));
   } else if (m.type === "person") {
     onPerson(m);
   } else if (m.type === "candidates") {
@@ -762,7 +758,7 @@ const seenCards = new Set<number>();
 let selected: number | null = null; // id de colono seleccionado
 let orderMode = false;
 
-const sheet = new Sheet({
+const sheetCb: SheetCallbacks = {
   close: () => select(null),
   order: () => setOrderMode(true),
   draft: (on) => {
@@ -770,7 +766,7 @@ const sheet = new Sheet({
     send({ type: "draft", agent: selected, on });
     const c = colonists.find((k) => k.agent === selected);
     feedback.emit(on ? "draft" : "undraft", c ? { name: c.name, x: c.x, y: c.y, z: c.z } : {});
-    if (!on) toast(`${sheet.name} vuelve a su rutina.`);
+    if (!on) toast(`${ficha().name} vuelve a su rutina.`);
   },
   center: () => selected !== null && centerOn(selected),
   priority: (skill, level) => selected !== null && send({ type: "priority", agent: selected, skill, level }),
@@ -781,13 +777,21 @@ const sheet = new Sheet({
   place: (x, y, z) => {
     // Fase 6a: "Su lugar" lleva la cámara al jergón y lo señala.
     goTile(x, y, z);
-    sheet.snap("min");
+    ficha().snap("min");
   },
   openAgent: (agent) => {
     select(agent);
     centerOn(agent);
   },
-});
+};
+/** La ficha (people-ui.ts) llega con los paneles (import()); hasta entonces, una ficha cerrada que no hace nada. */
+type Ficha = Pick<Sheet, "name" | "drafted" | "isOpen" | "open" | "close" | "collapse" | "update" | "setBio" | "showTab" | "targetRect" | "snap">;
+const sinFicha: Ficha = {
+  name: "", drafted: false, isOpen: () => false, open() {}, close() {}, collapse() {}, update() {}, setBio() {}, showTab() {}, snap() {},
+  targetRect: () => ({ left: 0, right: 0, top: 0, bottom: 0 }),
+};
+let fichaReal: Sheet | null = null;
+const ficha = (): Ficha => (fichaReal ??= paneles.m ? new paneles.m.Sheet(sheetCb) : null) ?? sinFicha;
 
 /** Dónde se leía la crónica (pestaña, capítulo, párrafo y desplazamiento), para volver a ese punto (REV6-13). */
 interface ReaderSpot {
@@ -800,6 +804,7 @@ interface ReaderSpot {
 let returnFromSheet: ReaderSpot | null = null;
 
 function select(agent: number | null): void {
+  if (agent !== null && !paneles.m) return conModulo(paneles, () => select(agent));
   // REV6-13: la ficha abierta desde el lector vuelve a él al cerrarse (aunque se haya pasado a un pariente).
   const back = agent === null ? returnFromSheet : null;
   if (agent === null) returnFromSheet = null;
@@ -807,10 +812,10 @@ function select(agent: number | null): void {
   setOrderMode(false);
   send({ type: "inspect", agent });
   if (agent === null) {
-    sheet.close();
+    ficha().close();
     if (back) backToReader(back);
   } else {
-    sheet.open();
+    ficha().open();
     keepVisible(agent);
     hintMoment("abrio_ficha");
     if (newDeaths.delete(agent)) updatePending();
@@ -822,7 +827,7 @@ function select(agent: number | null): void {
 function onPerson(m: PersonMsg): void {
   if (m.agent !== selected) return;
   // Los saberes los arma el worker (saber-data.ts), la única fuente (AUD5-05).
-  sheet.update(m);
+  ficha().update(m);
   updateHint();
 }
 
@@ -832,7 +837,7 @@ function openPerson(person: number, tab?: Tab): void {
   closeDialogs();
   setTool("select");
   select(c.agent);
-  if (tab) sheet.showTab(tab);
+  if (tab) ficha().showTab(tab);
   centerOn(c.agent);
 }
 
@@ -847,7 +852,7 @@ function centerOn(agent: number): void {
   cam.cx = c.x + 0.5;
   cam.cy = c.y + 0.5;
   if (c.z !== viewZ) setZ(c.z);
-  else if (sheet.isOpen()) keepVisible(agent);
+  else if (ficha().isOpen()) keepVisible(agent);
   needsDraw = true;
 }
 
@@ -861,7 +866,7 @@ function keepVisible(agent: number): void {
   const r = canvas.getBoundingClientRect();
   const sx = (ag[k + A_X] + 0.5 - cam.cx) * cam.tile + cam.vw / 2 + r.left;
   const sy = (ag[k + A_Y] + 0.5 - cam.cy) * cam.tile + cam.vh / 2 + r.top;
-  const sh = sheet.targetRect();
+  const sh = ficha().targetRect();
   const hudBottom = $("hud").getBoundingClientRect().bottom;
   const side = sh.left > r.left + 40; // apaisado: la hoja va a la derecha
   if (side) {
@@ -880,7 +885,7 @@ function setOrderMode(on: boolean): void {
   if (orderMode) {
     setTool("select");
     orderMode = true;
-    sheet.collapse();
+    ficha().collapse();
   }
   updateHint();
   needsDraw = true;
@@ -889,7 +894,7 @@ function setOrderMode(on: boolean): void {
 const hint = { el: $("hint"), text: $("hint-text"), btn: $<HTMLButtonElement>("hint-btn") };
 function updateHint(): void {
   if (orderMode) {
-    hint.text.textContent = `Toca una casilla marcada para que ${sheet.name || "el colono"} la trabaje ya.`;
+    hint.text.textContent = `Toca una casilla marcada para que ${ficha().name || "el colono"} la trabaje ya.`;
     hint.btn.textContent = "Cancelar";
     hint.el.hidden = false;
   } else if (tool === "hearth") {
@@ -928,8 +933,8 @@ function updateHint(): void {
     hint.text.textContent = `🌱 Claro: agua a ${pr?.waterRadius ?? 3} casillas, el bancal crece entero; ${pr?.farLine || "lejos, menos"}.`;
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
-  } else if (selected !== null && sheet.drafted) {
-    hint.text.textContent = `🛡 ${sheet.name} reclutado: toca el mapa para moverlo.`;
+  } else if (selected !== null && ficha().drafted) {
+    hint.text.textContent = `🛡 ${ficha().name} reclutado: toca el mapa para moverlo.`;
     hint.btn.textContent = "Liberar";
     hint.el.hidden = false;
   } else hint.el.hidden = true;
@@ -1007,7 +1012,7 @@ function onMapTap(sx: number, sy: number): void {
   if (orderMode && selected !== null) {
     if (inside && snap.marks[i]) {
       send({ type: "order", agent: selected, pos });
-      toast(`${sheet.name} va para allá.`);
+      toast(`${ficha().name} va para allá.`);
       setOrderMode(false);
     } else {
       feedback.emit("ui.denied", { x, y, z: viewZ });
@@ -1024,16 +1029,16 @@ function onMapTap(sx: number, sy: number): void {
   }
   const hit = colonistAt(sx, sy);
   if (hit !== null && hit !== selected) return select(hit);
-  if (hit === null && !(selected !== null && sheet.drafted)) {
+  if (hit === null && !(selected !== null && ficha().drafted)) {
     // Animales y hogueras (fase 3): tocar abre su tarjeta.
     const an = animalNear(snap, t.x, t.y, Math.max(0.6, 26 / cam.tile));
     if (an) return openAnimal(an);
-    if (inside && piedraEn(slow, x, y, viewZ)) return openPiedra();
+    if (inside && slow?.trato?.piedra && slow.trato.piedra.x === x && slow.trato.piedra.y === y && slow.trato.piedra.z === viewZ) return openPiedra();
     const vis = viewZ === 0 ? visitorNear(t.x, t.y, Math.max(0.7, 26 / cam.tile)) : null;
     if (vis) return openVisitor(vis);
     if (inside && hearthAt(snap, x, y)) return openHearth(x, y);
   }
-  if (selected !== null && sheet.drafted && inside) {
+  if (selected !== null && ficha().drafted && inside) {
     const tile = snap.tiles[i];
     if (tile === Tile.Open || tile === Tile.Farm || tile === Tile.Stair) {
       send({ type: "move", agent: selected, pos });
@@ -1052,12 +1057,13 @@ function onMapTap(sx: number, sy: number): void {
 let moverPiedra = false;
 /** Fase 7c: la tarjeta de la piedra del trato (qué es, por qué ahí, quién acampa; Tratar, Mover, No aquí). */
 function openPiedra(): void {
+  if (!paneles.m) return conModulo(paneles, () => openPiedra());
   const t = slow?.trato;
   if (!t?.piedra) return;
   feedback.emit("ui.tap", {});
   closeDialogs();
   thing = null;
-  thingBody.innerHTML = piedraCardHtml(t);
+  thingBody.innerHTML = P().piedraCardHtml(t);
   thingBody.querySelector<HTMLButtonElement>("[data-tr-mover]")?.addEventListener("click", () => {
     dlgThing.close();
     moverPiedra = true;
@@ -1142,11 +1148,12 @@ let cuartoTint: { z: number; tiles: number[]; tramo: number } | null = null;
 let cuartoTintHasta = 0;
 const CUARTO_TINT_MS = 2500;
 function onTileInfo(t: TileMsg): void {
+  if (!paneles.m) return conModulo(paneles, () => onTileInfo(t));
   const hq = hearthAsked;
   if (hq && hq.x === t.x && hq.y === t.y && hq.z === t.z) {
     hearthAsked = null;
     if (thing?.kind !== "hearth" || thing.x !== t.x || thing.y !== t.y) return;
-    hearthExtra = (t.taller ? tallerHtml(t.taller) : "") + (t.cuarto ? cuartoHtml(t.cuarto) : "");
+    hearthExtra = (t.taller ? P().tallerHtml(t.taller) : "") + (t.cuarto ? P().cuartoHtml(t.cuarto) : "");
     const c = t.cuarto;
     cuartoTint = c?.tiles ? { z: t.z, tiles: c.tiles, tramo: c.calidad?.tramo ?? 1 } : null;
     thingKey = "";
@@ -1166,7 +1173,7 @@ function onTileInfo(t: TileMsg): void {
   cuartoTint = cu?.tiles ? { z: t.z, tiles: cu.tiles, tramo: cu.calidad?.tramo ?? 1 } : null;
   needsDraw = true;
   thingKey = "";
-  thingBody.innerHTML = tileCardHtml(t);
+  thingBody.innerHTML = P().tileCardHtml(t);
   // Fase 6b: "Pescar aquí" / "Dejar de pescar aquí" en la tarjeta del agua.
   thingBody.querySelector<HTMLButtonElement>('[data-act="fish"]')?.addEventListener("click", (e) => {
     const on = (e.currentTarget as HTMLButtonElement).dataset.on === "1";
@@ -1311,9 +1318,10 @@ const pickColonist = (c: ColonistSummary) => {
 let graves: GraveSummary[] = [];
 function drawColonistList(): void {
   const bodies = new Set(colonists.map((c) => c.person));
-  renderColonistList(listEl, colonists, pickColonist, graveRows(graves.filter((g) => !bodies.has(g.person)), openGrave));
+  P().renderColonistList(listEl, colonists, pickColonist, P().graveRows(graves.filter((g) => !bodies.has(g.person)), openGrave));
 }
 $("b-colonists").addEventListener("click", () => {
+  if (!paneles.m) return conModulo(paneles, () => $("b-colonists").click());
   drawColonistList();
   send({ type: "query", what: "graves" });
   dlgColonists.showModal();
@@ -1323,7 +1331,7 @@ $("b-colonists").addEventListener("click", () => {
 const dlgPrio = $<HTMLDialogElement>("dlg-prio");
 const prioEl = $("prio-table");
 const drawPrio = () =>
-  renderPriorities(
+  P().renderPriorities(
     prioEl,
     colonists,
     (c, skill, level) => send({ type: "priority", agent: c.agent, skill, level }),
@@ -1347,7 +1355,7 @@ function onPueblo(m: Snapshot): void {
   badge.textContent = String(p.n);
 }
 function drawPueblo(): void {
-  renderPueblo($("pueblo-body"), puebloView, {
+  P().renderPueblo($("pueblo-body"), puebloView, {
     ir: (id) => {
       loadGate.begin();
       send({ type: "ciudad_ir", id });
@@ -1360,12 +1368,14 @@ function drawPueblo(): void {
   });
 }
 puebloBtn.addEventListener("click", () => {
+  if (!paneles.m) return conModulo(paneles, () => puebloBtn.click());
   drawPueblo();
   dlgPueblo.showModal();
   send({ type: "pueblo" });
 });
 
 $("b-prio").addEventListener("click", () => {
+  if (!paneles.m) return conModulo(paneles, () => $("b-prio").click());
   hintMoment("abrio_trabajo");
   drawPrio();
   dlgPrio.showModal();
@@ -1501,7 +1511,7 @@ function setColonists(list: ColonistSummary[]): void {
   if (dlgColonists.open) drawColonistList();
   // La tabla de prioridades solo se redibuja si cambió quién está (para no pisar toques en curso).
   const key = list.filter((c) => !c.dead).map((c) => `${c.agent}:${c.priorities.join("")}:${c.inBreak}`).join("|");
-  if (dlgPrio.open && key !== prioDirtyKey) drawPrio();
+  if (dlgPrio.open && paneles.m && key !== prioDirtyKey) drawPrio();
   prioDirtyKey = key;
   for (const c of list)
     if (c.dead && !knownDead.has(c.agent)) {
@@ -1559,6 +1569,7 @@ function updateCardsBadge(): void {
   cardsBadge.hidden = n === 0;
 }
 function showCard(): void {
+  if (!paneles.m) return conModulo(paneles, () => showCard());
   const c = cards[0];
   if (!c) return dlgCard.close();
   shownCard = c.id;
@@ -1577,7 +1588,7 @@ function showCard(): void {
   // Fase 7c: la carta de trato (Damos / Recibimos, balanza y "¿Por qué este precio?").
   const trato = (c as UICard).trato;
   if (trato) {
-    renderTrato(cardBody, c as UICard, trato, {
+    P().renderTrato(cardBody, c as UICard, trato, {
       choose: (option) => {
         send({ type: "choose", card: c.id, option });
         feedback.emit("ui.tap", {});
@@ -1596,7 +1607,7 @@ function showCard(): void {
     }, 0, cards.length, snap ? Math.floor((snap.tick - c.tick) / TICKS_PER_DAY) : 0);
     return;
   }
-  renderCard(
+  P().renderCard(
     cardBody,
     c,
     0,
@@ -1826,6 +1837,8 @@ requestAnimationFrame(frame);
     send({ type: "load", data, tag: "boot" }, [data]);
   } else openWorldChoice();
   refreshBackupButton();
+  // Los paneles y el mapa del mundo se piden cuando el teléfono queda libre: al tocar ya están.
+  precargarEnReposo([paneles, worldUi]);
 })();
 updatePauseUi();
 
@@ -2124,6 +2137,7 @@ document.addEventListener(
 let chapterShown = false;
 const chapterDlg = $<HTMLDialogElement>("dlg-chapter");
 function showChapterEnd(s: Snapshot): void {
+  if (!paneles.m) return conModulo(paneles, () => showChapterEnd(s));
   chapterShown = true;
   chapterSnap = s;
   setPaused(true);
@@ -2145,7 +2159,7 @@ function renderChapterEnd(list: GraveSummary[]): void {
   lastGraves = list;
   const s = chapterSnap;
   if (!s) return;
-  const sum = chapterSummary(list, s.log);
+  const sum = P().chapterSummary(list, s.log);
   const top = sum.causes.slice(0, 3);
   const rest = sum.causes.slice(3).reduce((a, [, n]) => a + n, 0);
   const line = ([c, n]: [string, number]) => `<li>${n > 1 ? `${n} murieron` : "Murió uno"} de ${esc(c)}</li>`;
@@ -2156,7 +2170,7 @@ function renderChapterEnd(list: GraveSummary[]): void {
       ? `<h4>Por qué</h4><ul class="sum-list">${top.map(line).join("")}${rest ? `<li>${rest > 1 ? `${rest} más` : "Uno más"} por otras causas</li>` : ""}</ul>`
       : "") +
     (chapterFacts.length
-      ? `<h4>Lo que se contará</h4><ul class="sum-list">${resumenLineas(chapterFacts, 4).map((l) => `<li>${esc(l.replace(/^★ /, ""))}</li>`).join("")}</ul>`
+      ? `<h4>Lo que se contará</h4><ul class="sum-list">${P().resumenLineas(chapterFacts, 4).map((l) => `<li>${esc(l.replace(/^★ /, ""))}</li>`).join("")}</ul>`
       : `<h4>Crónica</h4><ul class="sum-list">${sum.chronicle.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`) +
     // Fase 6: el final ofrece leer la historia entera, desde el primer capítulo.
     `<button id="chapter-read" class="wide-btn rd-cta">📖 Leer la historia de la colonia</button>`;
@@ -2422,6 +2436,7 @@ let gravePerson = -1;
  * La crónica y el fin de la partida quedan abiertos debajo: al cerrar la lápida se vuelve a ellos.
  */
 function openGrave(person: number): void {
+  if (!paneles.m) return conModulo(paneles, () => openGrave(person));
   document.querySelectorAll<HTMLDialogElement>("dialog[open]").forEach((d) => d !== dlgInfo && d !== dlgCronica && d !== chapterDlg && d.close());
   infoKind = "grave";
   gravePerson = person;
@@ -2437,7 +2452,7 @@ function openGrave(person: number): void {
 // En una lápida: un difunto abre su lápida; un pariente vivo, su ficha; las referencias de su vida, lo suyo.
 infoBody.addEventListener("click", (e) => {
   if (infoKind !== "grave") return;
-  const ref = refFromTap(infoBody, e); // REV6-12: área de 44 px, la más cercana
+  const ref = P().refFromTap(infoBody, e); // REV6-12: área de 44 px, la más cercana
   if (ref) return onRefTap(ref);
   const t = (e.target as HTMLElement).closest<HTMLElement>("[data-grave],[data-agent],[data-ref],[data-bio-registro]");
   if (!t) return;
@@ -2450,6 +2465,7 @@ infoBody.addEventListener("click", (e) => {
   centerOn(agent);
 });
 function openInfo(kind: Exclude<InfoKind, "grave">): void {
+  if (!paneles.m) return conModulo(paneles, () => openInfo(kind));
   menu.close();
   infoKind = kind;
   $("info-title").textContent = INFO_TITLE[kind];
@@ -2618,21 +2634,21 @@ function drawStore(): void {
   renderStore(storeBody, { food: snap.stock.food, stone: snap.stock.stone, ore: snap.stock.ore, alive: snap.alive, stone2: slow?.stone, foodDays }, setPolicy);
   // Invierno y familias (F3-VIDA-03 y la cuenta del invierno) van justo después de las reservas.
   const helada = slow?.saberVe?.lunas && slow.cold ? heladaEnDias(snap.tick, slow.cold, TICKS_PER_DAY, DAYS_PER_SEASON) : undefined;
-  const life = lifeStoreHtml(slow?.winter, slow?.growth, dateOf(snap.tick).season, slow?.cold?.[3] ?? true, cuenta, helada);
+  const life = P().lifeStoreHtml(slow?.winter, slow?.growth, dateOf(snap.tick).season, slow?.cold?.[3] ?? true, cuenta, helada);
   if (life) {
     const anchor = storeBody.querySelector("ul.store");
     if (anchor) anchor.insertAdjacentHTML("afterend", `<div class="store-life">${life}</div>`);
     else storeBody.insertAdjacentHTML("afterbegin", life);
   }
-  const place = placeStoreHtml(slow?.place, slow?.climate, slow?.mined, slow?.pressure);
+  const place = P().placeStoreHtml(slow?.place, slow?.climate, slow?.mined, slow?.pressure);
   if (place) storeBody.insertAdjacentHTML("beforeend", `<div class="store-place">${place}</div>`);
-  const danger = dangerStoreHtml(slow?.danger);
+  const danger = P().dangerStoreHtml(slow?.danger);
   if (danger) storeBody.insertAdjacentHTML("beforeend", `<div class="store-place">${danger}</div>`);
   // Fase 7c: lo apartado para tratar, por qué la reserva y la lista Nunca.
-  const trato = tratoStoreHtml(slow?.trato);
+  const trato = P().tratoStoreHtml(slow?.trato);
   if (trato) {
     storeBody.insertAdjacentHTML("beforeend", `<div class="store-place">${trato}</div>`);
-    bindTratoStore(storeBody, slow?.trato, (cat, on, titulo) => {
+    P().bindTratoStore(storeBody, slow?.trato, (cat, on, titulo) => {
       feedback.emit("ui.tap", {});
       send({ type: "trato", act: "nunca", cat, on });
       toast(on ? NUNCA.puesto(titulo) : NUNCA.quitado(titulo));
@@ -2641,6 +2657,7 @@ function drawStore(): void {
 }
 let storeKey = "";
 function openStore(): void {
+  if (!paneles.m) return conModulo(paneles, () => openStore());
   closeDialogs();
   storeKey = "";
   drawStore();
@@ -2771,10 +2788,11 @@ function onDeepSnapshot(m: Snapshot): void {
   }
 }
 function openCavern(z: number): void {
+  if (!paneles.m) return conModulo(paneles, () => openCavern(z));
   closeDialogs();
   thing = { kind: "cavern", z };
   thingKey = "";
-  thingBody.innerHTML = cavernCardHtml(z);
+  thingBody.innerHTML = P().cavernCardHtml(z);
   thingBody.querySelector('[data-act="go"]')?.addEventListener("click", () => {
     dlgThing.close();
     setZ(z);
@@ -2794,7 +2812,7 @@ const worldCard = $("w-card");
 const worldSugs = $("w-sugs");
 const worldFound = $<HTMLButtonElement>("w-found");
 const worldStatus = $("w-status");
-const worldMap = new WorldMap($<HTMLCanvasElement>("w-map"));
+let worldMap: WorldMap | null = null; // llega con world-ui (import()); mientras, "Generando el mundo…"
 let worldMode: "choose" | "game" | null = null;
 /** Lugar de la partida en curso (llega con las fotos): "Otra colonia en esta montaña" lo reutiliza. */
 let lastWorld: Snapshot["world"] = null;
@@ -2821,8 +2839,11 @@ function showWorld(mode: "choose" | "game", back: boolean): void {
   worldCard.innerHTML = "";
   worldStatus.hidden = false;
   worldStatus.textContent = mode === "choose" ? "Generando el mundo…" : "Cargando el mapa…";
-  worldMap.view = null;
-  worldMap.canvas.style.visibility = "hidden";
+  if (worldMap) {
+    worldMap.view = null;
+    worldMap.canvas.style.visibility = "hidden";
+  }
+  void worldUi.cargar().catch(() => undefined);
   wSel = null;
   wEval = null;
   wAspect = null;
@@ -2858,6 +2879,14 @@ function closeWorld(): void {
 
 function onWorld(m: WorldMsg): void {
   if (m.purpose !== worldMode) return;
+  if (!worldMap) {
+    // El mapa del mundo se carga con import(): llega mientras el worker genera el mundo.
+    conModulo(worldUi, (w) => {
+      worldMap ??= new w.WorldMap($<HTMLCanvasElement>("w-map"));
+      onWorld(m);
+    }, () => (worldStatus.textContent = "No se pudo cargar el mapa (sin conexión). Prueba de nuevo."));
+    return;
+  }
   worldStatus.hidden = true;
   if (!m.view) {
     worldCard.innerHTML = `<p class="hint">Esta partida empezó antes de que hubiera mundo: su montaña no tiene mapa ni vecinos.</p>`;
@@ -2881,14 +2910,14 @@ function onWorld(m: WorldMsg): void {
 }
 
 function layoutWorld(): void {
-  if (!worldMode || !worldMap.view) return;
+  if (!worldMode || !worldMap?.view) return;
   const r = worldBox.getBoundingClientRect();
   worldMap.fit(r.width - 12, r.height - 12);
   drawWorld();
 }
 
 function drawWorld(): void {
-  if (!worldMode) return;
+  if (!worldMode || !worldMap) return;
   worldMap.draw({ mode: worldMode, selected: wSel, suggestions: worldMode === "choose" ? wSugs : [], focusClan: wFocus });
 }
 
@@ -2912,14 +2941,15 @@ function onSiteEval(ev: SiteEval): void {
 function renderSiteCard(): void {
   if (!wEval) return;
   const sug = wSugs.findIndex((g) => g.x === wEval!.x && g.y === wEval!.y);
-  worldCard.innerHTML = siteCardHtml(wEval, sug >= 0 ? `${sug + 1} · ${wSugs[sug].label}` : null, wAspect);
+  worldCard.innerHTML = worldUi.m!.siteCardHtml(wEval, sug >= 0 ? `${sug + 1} · ${wSugs[sug].label}` : null, wAspect);
   worldFound.disabled = !wEval.canSettle;
   worldFound.textContent = wEval.canSettle ? "Fundar aquí" : (wEval.reason ?? "No se puede fundar aquí");
 }
 
 function renderWorldGame(): void {
-  const v = worldMap.view;
-  if (!v) return;
+  const v = worldMap?.view;
+  if (!v || !worldUi.m) return;
+  const { clanCardHtml, worldGameHtml } = worldUi.m;
   const c = wFocus !== null ? v.clans.find((k) => k.id === wFocus) : undefined;
   let html = "";
   if (wSel && !c) {
@@ -2940,21 +2970,22 @@ let wDown = false;
 let wMoved = 0;
 let wStart = { x: 0, y: 0 };
 function worldPointer(e: PointerEvent, final: boolean): void {
-  const v = worldMap.view;
-  if (!v || !worldMode) return;
+  const v = worldMap?.view;
+  const wm = worldMap;
+  if (!v || !worldMode || !wm) return;
   if (worldMode === "choose") {
     // Cerca del círculo de una sugerencia, se toma la sugerencia.
-    const rCells = (11 * worldMap.dpr) / worldMap.cell;
-    const sug = wSugs.find((g) => worldMap.distanceTo(e.clientX, e.clientY, g.x, g.y) <= rCells);
-    const c = sug ?? worldMap.cellAt(e.clientX, e.clientY);
+    const rCells = (11 * wm.dpr) / wm.cell;
+    const sug = wSugs.find((g) => wm.distanceTo(e.clientX, e.clientY, g.x, g.y) <= rCells);
+    const c = sug ?? wm.cellAt(e.clientX, e.clientY);
     if (c) pickCell(c.x, c.y);
     return;
   }
   if (!final || wMoved > 12) return;
-  const c = worldMap.cellAt(e.clientX, e.clientY);
+  const c = wm.cellAt(e.clientX, e.clientY);
   if (!c) return;
-  const near = (x: number, y: number) => worldMap.distanceTo(e.clientX, e.clientY, x, y) <= Math.max(1.6, (14 * worldMap.dpr) / worldMap.cell);
-  const clan = v.clans.filter((k) => near(k.x, k.y)).sort((a, b) => worldMap.distanceTo(e.clientX, e.clientY, a.x, a.y) - worldMap.distanceTo(e.clientX, e.clientY, b.x, b.y))[0];
+  const near = (x: number, y: number) => wm.distanceTo(e.clientX, e.clientY, x, y) <= Math.max(1.6, (14 * wm.dpr) / wm.cell);
+  const clan = v.clans.filter((k) => near(k.x, k.y)).sort((a, b) => wm.distanceTo(e.clientX, e.clientY, a.x, a.y) - wm.distanceTo(e.clientX, e.clientY, b.x, b.y))[0];
   if (clan) {
     wFocus = clan.id;
     wSel = null;
@@ -3010,7 +3041,7 @@ worldCard.addEventListener("click", (e) => {
   }
 });
 worldFound.addEventListener("click", async () => {
-  const v = worldMap.view;
+  const v = worldMap?.view;
   if (worldMode !== "choose" || !v || !wEval?.canSettle) return;
   const pick: WorldPick = { seed: v.seed, x: wEval.x, y: wEval.y };
   worldScreen.hidden = true;
@@ -3033,92 +3064,27 @@ window.addEventListener("resize", () => worldMode && layoutWorld());
 new ResizeObserver(() => worldMode && layoutWorld()).observe(worldBox);
 
 
-// Fase 6e: `?demo=vista` deja en la consola demoVista(noche) para revisar la brasa, la tabla, la tira y el Libro.
-if (new URLSearchParams(location.search).get("demo") === "vista")
-  (window as unknown as { demoVista: (night?: boolean) => void }).demoVista = (night = true) => {
-    send({ type: "demo_vista", night });
-    // Cámara sobre la primera hoguera del nivel, de cerca.
-    const h = snap?.hearths;
-    if (h && h.length >= 3) {
-      cam.cx = h[0] + 0.5;
-      cam.cy = h[1] + 0.5;
-      cam.tile = 40;
-    }
-  };
-
-// Fase 6b: `?demo=agua` deja en la consola demoAgua(caso) ("obras", "aviso", "crecida" o "dia") para revisar el agua.
-if (new URLSearchParams(location.search).get("demo") === "agua")
-  (window as unknown as { demoAgua: (caso: string) => void }).demoAgua = (caso) => send({ type: "demo_agua", caso });
-
-// Fase 6a: `?demo=obras` deja en la consola demoObras(caso) para revisar las obras (casos en src/client/obras-demo.ts).
-if (new URLSearchParams(location.search).get("demo") === "obras") {
-  (window as unknown as { demoObras: (caso: string) => void }).demoObras = (caso) => send({ type: "demo_obras", caso });
-  // Para las capturas: llevar la cámara a una casilla (la del anuncio del caso, en juego().slow).
-  // `tarjeta`: además abre la tarjeta de la casilla (como tocarla con 👆 Elegir).
-  (window as unknown as { verCasilla: (x: number, y: number, z: number, tarjeta?: boolean) => void }).verCasilla = (x, y, z, tarjeta) => {
-    goTile(x, y, z);
-    if (tarjeta && snap) {
-      tileAsked = { x, y, z };
-      send({ type: "query", what: "tile", x, y, z });
-    }
-  };
-}
-
-// Fase 6f: `?demo=huertos` deja en la consola demoHuertos(): diez bancales en estados distintos en el nivel 1, con la
-// cámara encima (src/client/huertos-demo.ts); verBancal(k) abre la tarjeta del bancal k (0 a 9).
-// CIE6-04: el código de la demo se carga con import() solo con `?demo=huertos` (arrastra el núcleo de la simulación,
-// que no va en el bundle de la pantalla; scripts/revisar-bundle.mjs lo comprueba en cada build).
-if (new URLSearchParams(location.search).get("demo") === "huertos") void import("./client/huertos-demo").then(({ demoHuertosAt }) => {
-  const at = () => (snap ? demoHuertosAt(snap.w, snap.h) : null);
-  (window as unknown as { demoHuertos: () => void }).demoHuertos = () => {
-    send({ type: "demo_huertos" });
-    const a = at();
-    if (a) {
-      goTile(a.x + 7, a.y + 2, a.z);
-      cam.tile = 40;
-    }
-  };
-  (window as unknown as { verBancal: (k: number) => void }).verBancal = (k) => {
-    const a = at();
-    if (!a) return;
-    const x = a.x + 1 + (k % 5) * 3;
-    const y = a.y + 1 + Math.floor(k / 5) * 3;
-    tileAsked = { x, y, z: a.z };
-    send({ type: "query", what: "tile", x, y, z: a.z });
-  };
-});
-
-// Fase 6g: `?demo=hecho` deja en la consola demoHecho(): mineros con picos de materiales y grados distintos (gastados,
-// atados), la repisa, la fosa que humea, las vasijas y los tiestos (src/client/hecho-demo.ts, en el worker).
-// verCasilla(x, y, z) abre la tarjeta de una casilla (la repisa, la fosa, las vasijas) y verEnano(agente) la ficha.
-if (new URLSearchParams(location.search).get("demo") === "hecho") {
-  const w = window as unknown as { demoHecho: () => void; verCasilla: (x: number, y: number, z: number) => void; verEnano: (a: number) => void };
-  w.demoHecho = () => send({ type: "demo_hecho" });
-  w.verCasilla = (x, y, z) => {
-    tileAsked = { x, y, z };
-    send({ type: "query", what: "tile", x, y, z });
-  };
-  w.verEnano = (a) => {
-    const c = colonists.find((k) => k.agent === a);
-    if (c) openPerson(c.person);
-  };
-  // Para las capturas: acercar la cámara (las manos se leen desde unos 64 px por casilla).
-  (window as unknown as { acercar: (t: number) => void }).acercar = (t) => { cam.tile = t; };
-}
-
-// Fase 7b: `?demo=pueblo` deja en la consola demoPueblo("carta" | "aldea"): la principal lista para fundar o ya con su aldea.
-if (new URLSearchParams(location.search).get("demo") === "pueblo")
-  (window as unknown as { demoPueblo: (caso?: string) => void }).demoPueblo = (caso = "aldea") => {
-    loadGate.begin();
-    send({ type: "demo_pueblo", caso });
-  };
-// Fase 7c: `?demo=trato` deja en la consola demoTrato(): llegan comerciantes ya, con algo apartado para tratar.
-if (new URLSearchParams(location.search).get("demo") === "trato")
-  (window as unknown as { demoTrato: () => void }).demoTrato = () => send({ type: "demo_trato" });
-
-// Fase 6d: `?demo=rarezas` deja en la consola demoRareza(caso) ("gas", "iman" o el id de un detonante).
-if (new URLSearchParams(location.search).get("demo") === "rarezas")
-  (window as unknown as { demoRareza: (caso: string) => void }).demoRareza = (caso) => send({ type: "demo_rareza", caso });
+// Las demos (`?demo=…`) salen del bundle principal: un solo cargador con import() (src/client/demos.ts). `?demo=saber`
+// y `?demo=cronica` siguen aquí abajo porque se meten en el flujo de los datos (sus datos de ejemplo ya van aparte).
+const DEMO_PEDIDA = new URLSearchParams(location.search).get("demo");
+if (DEMO_PEDIDA)
+  void import("./client/demos").then((d) =>
+    d.instalarDemos(DEMO_PEDIDA, {
+      send,
+      snap: () => snap,
+      cam,
+      goTile,
+      verTarjeta: (x, y, z) => {
+        tileAsked = { x, y, z };
+        send({ type: "query", what: "tile", x, y, z });
+      },
+      verEnano: (a) => {
+        const c = colonists.find((k) => k.agent === a);
+        if (c) openPerson(c.person);
+      },
+      cargaCiudad: () => loadGate.begin(),
+    }),
+  );
 
 // --- Fase 5: saber, medidores y era (src/client/saber-ui.ts, eras-ui.ts; decisión "Interfaz de la fase 5") ---
 /** `?demo=saber`: datos de ejemplo (saber-fixtures.ts) para revisar la pantalla sin jugar; en la consola, demoEra(fase, {near, low, era}). */
@@ -3260,7 +3226,7 @@ function setSaber(d: SaberData | null): void {
     markLinesSeen();
     drawSaber(true);
   }
-  if (sheet.isOpen() && selected !== null) send({ type: "inspect", agent: selected }); // la ficha se rearma con sus saberes
+  if (ficha().isOpen() && selected !== null) send({ type: "inspect", agent: selected }); // la ficha se rearma con sus saberes
 }
 
 function eraWeakDays(): number | null {
@@ -3312,10 +3278,11 @@ function setEra(v: EraView | null): void {
 // --- Fase 6a: el ajuste "¿Cuánto hacen solos?" (cimiento 13e) y mover la propuesta del rincón de tallado ---
 const dlgAutonomia = $<HTMLDialogElement>("dlg-autonomia");
 /** El panel de autonomía: cuánto hacen solos y, debajo, cuándo paran el juego (decisión "Solo lo importante pausa"). */
-function autonomiaBody(nivel: number, asiNo?: Parameters<typeof autonomiaHtml>[1]): string {
-  return autonomiaHtml(nivel, asiNo) + pausaHtml(modeOf(autoPause));
+function autonomiaBody(nivel: number, asiNo?: Parameters<typeof import("./client/obras-ui").autonomiaHtml>[1]): string {
+  return P().autonomiaHtml(nivel, asiNo) + pausaHtml(modeOf(autoPause));
 }
 function openAutonomia(): void {
+  if (!paneles.m) return conModulo(paneles, () => openAutonomia());
   closeDialogs();
   $("autonomia-body").innerHTML = autonomiaBody(obrasNivel < 0 ? 1 : obrasNivel, slow?.obras?.asiNo);
   dlgAutonomia.showModal();
@@ -3443,6 +3410,7 @@ type SaberMode =
 let saberMode: SaberMode = { kind: "list" };
 
 function openSaber(line?: string): void {
+  if (!paneles.m) return conModulo(paneles, () => openSaber(line));
   closeDialogs();
   showNew = new Set(unseenLines(saberData, seenLines));
   markLinesSeen();
@@ -3463,7 +3431,7 @@ function drawSaber(keep: boolean): void {
   const top = saberBody.scrollTop;
   const d = saberData;
   if (saberMode.kind === "list") {
-    saberBody.innerHTML = saberPanelHtml(d, showNew, novVistoAntes);
+    saberBody.innerHTML = P().saberPanelHtml(d, showNew, novVistoAntes);
     if (saberMode.focus) saberBody.querySelector(`.linea[data-line="${CSS.escape(saberMode.focus)}"]`)?.classList.add("focus");
   } else if (saberMode.kind === "cands") {
     const id = saberMode.line;
@@ -3472,7 +3440,7 @@ function drawSaber(keep: boolean): void {
       saberMode = { kind: "list" };
       return drawSaber(false);
     }
-    saberBody.innerHTML = candidatesHtml(line, saberMode.list, saberMode.all);
+    saberBody.innerHTML = P().candidatesHtml(line, saberMode.list, saberMode.all);
   } else if (saberMode.kind === "libro") {
     saberBody.innerHTML = libroHtml(d?.libro, d?.known);
   } else {
@@ -3482,7 +3450,7 @@ function drawSaber(keep: boolean): void {
       saberMode = { kind: "list" };
       return drawSaber(false);
     }
-    saberBody.innerHTML = learnersHtml(s, learnerOptions(s, colonists));
+    saberBody.innerHTML = P().learnersHtml(s, P().learnerOptions(s, colonists));
   }
   if (keep) saberBody.scrollTop = top;
 }
@@ -3555,7 +3523,7 @@ saberBody.addEventListener("click", (e) => {
     const id = saberMode.saber;
     const s = saberData.known.find((k) => k.id === id);
     const learner = Number(ds.learner);
-    const teacher = s ? teacherOf(s) : -1;
+    const teacher = s ? P().teacherOf(s) : -1;
     if (!s || teacher < 0) return toast("Nadie puede enseñarlo ahora.");
     send({ type: "inquiry_teach", saber: s.id, teacher, learner });
     const who = colonists.find((c) => c.agent === learner);
@@ -3578,11 +3546,12 @@ function drawEra(): void {
   const open = new Set(Array.from(eraBody.querySelectorAll<HTMLElement>("details[open][data-m]")).map((d) => d.dataset.m));
   const top = eraBody.scrollTop;
   $("era-title").textContent = "Era y medidores";
-  eraBody.innerHTML = eraPanelHtml(eraView, eraWeakDays());
+  eraBody.innerHTML = P().eraPanelHtml(eraView, eraWeakDays());
   eraBody.querySelectorAll<HTMLDetailsElement>("details[data-m]").forEach((d) => (d.open = open.has(d.dataset.m)));
   eraBody.scrollTop = top;
 }
 function openEra(): void {
+  if (!paneles.m) return conModulo(paneles, () => openEra());
   closeDialogs();
   eraBody.innerHTML = "";
   drawEra();
@@ -3612,8 +3581,9 @@ document.addEventListener("click", (e) => {
 /** El cambio de era merece un momento: carta especial, pausa, sonido y vibración (feel "era.change"/"era.fall"). */
 let momentResume = false;
 function showEraMoment(v: EraView, kind: "cambio" | "caida"): void {
+  if (!paneles.m) return conModulo(paneles, () => showEraMoment(v, kind));
   document.body.classList.toggle("reduce-motion", settings.reduceMotion());
-  $("era-moment-body").innerHTML = eraMomentHtml(v, kind);
+  $("era-moment-body").innerHTML = P().eraMomentHtml(v, kind);
   closeDialogs();
   momentResume = !userPaused;
   if (!userPaused) setPaused(true);
@@ -3669,7 +3639,7 @@ const reader = {
   chapters: [] as CapituloView[],
   view: null as RelatoView | null,
   relatoV: undefined as number | undefined,
-  filter: { ...FILTRO_INICIAL } as FiltroRegistro,
+  filter: { group: "todo", important: false, person: null, order: "nuevos" } as FiltroRegistro, // = FILTRO_INICIAL (cronica-ui, cargada aparte)
   reg: null as { q: ConsultaHechos; facts: HechoView[] } | null,
   regTotal: 0,
   /** Versión de la crónica de la primera página del registro que se ve (REV6C-01). */
@@ -3687,7 +3657,7 @@ const gameSeed = () => snap?.seed ?? -1;
 
 function loadMark(): Marcador | null {
   try {
-    return parseMarcador(localStorage.getItem(MARK_KEY(gameSeed())));
+    return P().parseMarcador(localStorage.getItem(MARK_KEY(gameSeed())));
   } catch {
     return null;
   }
@@ -3757,10 +3727,11 @@ $("rd-paper").addEventListener("click", () => {
  * `atMark` abre el capítulo del marcador en su párrafo (resumen al volver, REV6-17).
  */
 function openCronica(o: { tab?: ReaderTab; fromStart?: boolean; atMark?: boolean; person?: { id: number; name: string } } = {}): void {
+  if (!paneles.m) return conModulo(paneles, () => openCronica(o));
   returnFromSheet = null;
   if (reader.seed !== gameSeed()) {
     // Otra partida: se olvida lo que se estaba leyendo (el marcador guardado es por partida).
-    Object.assign(reader, { chapter: null, chapters: [], view: null, relatoV: undefined, reg: null, regTotal: 0, myths: null, mythsV: undefined, filter: { ...FILTRO_INICIAL } });
+    Object.assign(reader, { chapter: null, chapters: [], view: null, relatoV: undefined, reg: null, regTotal: 0, myths: null, mythsV: undefined, filter: { ...P().FILTRO_INICIAL } });
     reader.seed = gameSeed();
   }
   if (o.tab) reader.tab = o.tab;
@@ -3785,6 +3756,7 @@ function readerSpot(): ReaderSpot {
   return { tab: reader.tab, chapter: reader.chapter, para: inChapter ? currentPara() : -1, top: cronBody.scrollTop };
 }
 function backToReader(spot: ReaderSpot): void {
+  if (!paneles.m) return conModulo(paneles, () => backToReader(spot));
   reader.tab = spot.tab;
   if (spot.tab === "relato" && spot.chapter !== null && spot.para >= 0) {
     if (!dlgCronica.open) dlgCronica.showModal();
@@ -3818,24 +3790,24 @@ function showReaderTab(request: boolean): void {
     if (request) sendCronica({ type: "relato", chapter: reader.chapter });
   } else if (reader.tab === "registro") {
     drawRegistro();
-    if (request) sendCronica(pedidoRegistro(reader.filter, reader.reg, reader.regV));
+    if (request) sendCronica(P().pedidoRegistro(reader.filter, reader.reg, reader.regV));
   } else {
-    cronBody.innerHTML = reader.myths ? mitosHtml(reader.myths) : `<p class="empty">Cargando…</p>`;
+    cronBody.innerHTML = reader.myths ? P().mitosHtml(reader.myths) : `<p class="empty">Cargando…</p>`;
     cronBody.scrollTop = 0;
     if (request) sendCronica({ type: "mitos", v: reader.myths ? reader.mythsV : undefined });
   }
 }
 function drawRelato(top: boolean): void {
   if (reader.chapter === null) {
-    cronBody.innerHTML = reader.chapters.length || reader.relatoV !== undefined ? indiceHtml(reader.chapters, loadMark()) : `<p class="empty">Cargando…</p>`;
+    cronBody.innerHTML = reader.chapters.length || reader.relatoV !== undefined ? P().indiceHtml(reader.chapters, loadMark()) : `<p class="empty">Cargando…</p>`;
   } else if (reader.view && reader.view.chapter.id === reader.chapter) {
-    cronBody.innerHTML = relatoHtml(reader.view, reader.chapters);
+    cronBody.innerHTML = P().relatoHtml(reader.view, reader.chapters);
   } else cronBody.innerHTML = `<p class="empty">Cargando…</p>`;
   if (top) cronBody.scrollTop = 0;
 }
 function drawRegistro(): void {
   const top = cronBody.scrollTop;
-  cronBody.innerHTML = registroHtml(reader.filter, reader.reg?.facts ?? null, reader.regTotal);
+  cronBody.innerHTML = P().registroHtml(reader.filter, reader.reg?.facts ?? null, reader.regTotal);
   cronBody.scrollTop = top;
 }
 /** Abre un capítulo; `para` salta a ese párrafo cuando llegue. */
@@ -3849,6 +3821,7 @@ function goChapter(id: number, para = 0): void {
 }
 
 function onCronica(m: CronicaMsg): void {
+  if (!paneles.m) return conModulo(paneles, () => onCronica(m));
   if (m.type === "cronica") {
     if (m.tag === "resumen") return onResumen(m.facts);
     if (m.tag === "fin") {
@@ -3857,8 +3830,8 @@ function onCronica(m: CronicaMsg): void {
       return;
     }
     // Solo vale si es del filtro de ahora y la página que sigue (o la primera).
-    if (!mismoFiltro(m.q, consultaDe(reader.filter, 0))) return;
-    const next = juntarPagina(reader.reg, m.q, m.facts);
+    if (!P().mismoFiltro(m.q, P().consultaDe(reader.filter, 0))) return;
+    const next = P().juntarPagina(reader.reg, m.q, m.facts);
     if (!next) return;
     reader.reg = next;
     reader.regTotal = m.total;
@@ -3883,12 +3856,12 @@ function onCronica(m: CronicaMsg): void {
   } else if (m.type === "mitos") {
     reader.myths = m.list;
     reader.mythsV = m.v;
-    if (dlgCronica.open && reader.tab === "leyendas") keepReaderScroll(() => (cronBody.innerHTML = mitosHtml(m.list)));
+    if (dlgCronica.open && reader.tab === "leyendas") keepReaderScroll(() => (cronBody.innerHTML = P().mitosHtml(m.list)));
   } else if (m.type === "biografia") {
-    sheet.setBio(m.view);
+    ficha().setBio(m.view);
     if (dlgInfo.open && infoKind === "grave" && gravePerson === m.person) {
       const bio = $("grave-bio");
-      if (bio) bio.innerHTML = biografiaHtml(m.view, { registro: true });
+      if (bio) bio.innerHTML = P().biografiaHtml(m.view, { registro: true });
       // Sin lápida (persona que se fue o datos de ejemplo): se muestra solo su vida, con su nombre.
       const main = $("grave-main");
       if (main && main.querySelector(".empty")) {
@@ -3911,7 +3884,7 @@ function paraEls(): HTMLElement[] {
 }
 function currentPara(): number {
   const top = cronBody.getBoundingClientRect().top;
-  return firstVisible(paraEls().map((p) => p.getBoundingClientRect().bottom), top);
+  return P().firstVisible(paraEls().map((p) => p.getBoundingClientRect().bottom), top);
 }
 function scrollToPara(i: number, smooth: boolean): void {
   const p = paraEls()[i];
@@ -3939,7 +3912,7 @@ setInterval(() => {
 }, 4000);
 
 dlgCronica.addEventListener("click", (e) => {
-  const ref = refFromTap(cronBody, e); // REV6-12: área de 44 px, la más cercana al toque
+  const ref = P().refFromTap(cronBody, e); // REV6-12: área de 44 px, la más cercana al toque
   if (ref) return onRefTap(ref);
   const t = (e.target as HTMLElement).closest<HTMLElement>(
     "[data-rtab],[data-chapter],[data-go],[data-group],[data-opt],[data-more],[data-ref],[data-grave],[data-bio-registro]",
@@ -3961,10 +3934,10 @@ dlgCronica.addEventListener("click", (e) => {
   else if (d.opt === "order") setFilter({ order: reader.filter.order === "nuevos" ? "cronologico" : "nuevos" });
   else if (d.opt === "person") setFilter({ person: null });
   else if (d.more !== undefined && reader.reg) {
-    const pageN = Math.round(reader.reg.facts.length / consultaDe(reader.filter, 0).limit!);
+    const pageN = Math.round(reader.reg.facts.length / P().consultaDe(reader.filter, 0).limit!);
     t.setAttribute("disabled", "");
     t.textContent = "Cargando…";
-    sendCronica({ type: "cronica", q: { ...consultaDe(reader.filter, pageN), offset: reader.reg.facts.length } });
+    sendCronica({ type: "cronica", q: { ...P().consultaDe(reader.filter, pageN), offset: reader.reg.facts.length } });
   } else if (d.grave !== undefined) openGrave(Number(d.grave));
 });
 function setFilter(p: Partial<FiltroRegistro>): void {
@@ -3973,7 +3946,7 @@ function setFilter(p: Partial<FiltroRegistro>): void {
   reader.regTotal = 0;
   drawRegistro();
   cronBody.scrollTop = 0;
-  sendCronica({ type: "cronica", q: consultaDe(reader.filter, 0) });
+  sendCronica({ type: "cronica", q: P().consultaDe(reader.filter, 0) });
 }
 
 /**
@@ -4053,20 +4026,5 @@ function onResumen(facts: HechoView[]): void {
   const h = document.getElementById("sum-last-h");
   if (!ul || !h) return;
   h.textContent = lastSeenTick(snap?.seed) !== null ? "Mientras no estabas" : "Lo último";
-  ul.innerHTML = resumenLineas(facts).map((l) => `<li>${esc(l)}</li>`).join("");
+  ul.innerHTML = P().resumenLineas(facts).map((l) => `<li>${esc(l)}</li>`).join("");
 }
-
-// Menú 🔨, tramo 2: `?demo=construir` deja en la consola demoConstruir() (un cuarto con losas, paredes pulidas y
-// grabados; src/client/construir-demo.ts) y verCasilla(x, y, z) para abrir la tarjeta de una casilla.
-if (new URLSearchParams(location.search).get("demo") === "construir") {
-  const w = window as unknown as { demoConstruir: () => void; verCasilla: (x: number, y: number, z: number) => void };
-  w.demoConstruir = () => send({ type: "demo_construir" });
-  w.verCasilla = (x, y, z) => {
-    tileAsked = { x, y, z };
-    send({ type: "query", what: "tile", x, y, z });
-  };
-}
-
-// Fase 7, tramo 2: `?demo=sociedad` deja en la consola demoSociedad(): doctrina, cisma, ritos, ronda en un pozo y un pleito.
-if (new URLSearchParams(location.search).get("demo") === "sociedad")
-  (window as unknown as { demoSociedad: () => void }).demoSociedad = () => send({ type: "demo_sociedad" });

@@ -1,0 +1,18 @@
+// Los paneles que no se ven al arrancar, juntos en una parte que main.ts carga con import() (`paneles` en main.ts) y
+// precarga en reposo. Regla (CLAUDE.md, Desarrollo): lo que no se ve al arrancar se carga con import(); lo que dibuja
+// el primer cuadro (barra, chips, Pendientes, avisos) va en los `*-hud.ts`, que quedan en el bundle principal.
+export { renderSociedad } from "./sociedad-ui";
+export { renderPueblo } from "./pueblo-ui";
+export {
+  indiceHtml, relatoHtml, registroHtml, mitosHtml, biografiaHtml, consultaDe, juntarPagina, pedidoRegistro, mismoFiltro, parseMarcador, firstVisible,
+  resumenLineas, refFromTap, FILTRO_INICIAL,
+} from "./cronica-ui";
+export { Sheet, renderColonistList, renderPriorities, renderCard } from "./people-ui";
+export { renderTradition, renderPantheon, lifeStoreHtml } from "./lore-ui";
+export { renderGrave, graveRows, chapterSummary } from "./grave-ui";
+export { placeStoreHtml } from "./world-ui";
+export { tileCardHtml, dangerStoreHtml, cavernCardHtml } from "./place-ui";
+export { renderTrato, tratoStoreHtml, bindTratoStore, piedraCardHtml } from "./trato-ui";
+export { autonomiaHtml, tallerHtml, cuartoHtml } from "./obras-ui";
+export { saberPanelHtml, candidatesHtml, learnersHtml, learnerOptions, teacherOf } from "./saber-ui";
+export { eraPanelHtml, eraMomentHtml } from "./eras-ui";
