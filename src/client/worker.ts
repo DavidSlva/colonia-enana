@@ -67,7 +67,7 @@ import { cronicaOf } from "../core/cronica";
 import { answerCronica } from "./cronica-data";
 import { gearOf } from "./hand";
 import { elaboracionOf } from "../core/elaboracion";
-import { oficiosNivel } from "../core/elaboracion/oficios";
+import { oficiosNivel, vestido } from "../core/elaboracion/oficios";
 import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
 import { historiaVista, historiaDe } from "../core/historia";
@@ -240,7 +240,8 @@ function snapshot(): void {
       | (elab && elab.maestroDe.size && elab.maestroDe.has(person) ? FLAG_APRENDIZ : 0)
       | (st === 0 && elab && elab.juegaA(person) >= 0 ? FLAG_JUGUETE : 0)
       | (elab && a.activity[i] === Activity.Idle ? (elab.of.hila === person ? FLAG_HILA : 0) | (elab.of.carpintero === person ? FLAG_AZUELA : 0) : 0)
-      | (a.activity[i] === Activity.Sleeping && beds && beds.camaDe(i) === p ? FLAG_BED : 0);
+      | (a.activity[i] === Activity.Sleeping && beds && beds.camaDe(i) === p ? FLAG_BED : 0)
+      | (st !== 0 && elab ? vestido(elab, i, person) : 0); // ficha G32: delantal, abarcas y abrigo de tela
     // Fase 6g: la mano completa (pieza con tinte, brillo y mella) en A_GEAR.
     ag[k++] = st === 0 ? 0 : gearOf(sim, i);
   }

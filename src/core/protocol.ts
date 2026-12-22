@@ -947,3 +947,10 @@ export const LOOK_STAGE = 0,
   LOOK_WEED = 11,
   LOOK_SOWN = 13,
   LOOK_CENTER = 14;
+
+/**
+ * Ficha G32 (la ropa del oficio): bits de A_FLAGS de la mano vieja, libres desde la 6g (CIE6-16; 0x10 es FLAG_AZUELA).
+ * Quien cuida la tina de curtir lleva el delantal (FLAG_CURTE); el abrigo de cuero curtido trae abarcas (FLAG_ABARCAS);
+ * el abrigo es de tela (FLAG_TELA, con FLAG_ABRIGO). Los dibuja client/hecho-aparte.ts.
+ */
+export const FLAG_CURTE = 0x20, FLAG_ABARCAS = 0x40, FLAG_TELA = 0x80;

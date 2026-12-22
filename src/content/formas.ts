@@ -154,9 +154,11 @@ export const MATERIALES: readonly MaterialObjeto[] = [
   // Tramo 3 (agregar al final): el cuero de la tina (E5) y la madera de la carpintería (E8).
   { id: "cuero", nombre: "cuero curtido", puntos: 2, causa: "cuero curtido en la tina", tinte: Tinte.Cuero, dura: 160, mat: Mat.None, escogido: false },
   { id: "madera", nombre: "madera", puntos: 0, causa: "madera seca", tinte: Tinte.Fibra, dura: 100, mat: Mat.None, escogido: false },
+  // Ficha G32 (agregar al final): el abrigo de tela del telar (abriga y dura como el de piel; ahorra pieles crudas).
+  { id: "tela", nombre: "tela", puntos: 0, causa: "tela del telar", tinte: Tinte.Fibra, dura: 100, mat: Mat.None, escogido: false },
 ];
 export const MAT_PIEDRA = 0, MAT_HUESO = 16, MAT_FIBRA = 17, MAT_ARCILLA = 18, MAT_BARRO = 19, MAT_CHAMOTA = 20, MAT_PIEL = 21, MAT_MIMBRE = 22;
-export const MAT_CUERO = 23, MAT_MADERA = 24;
+export const MAT_CUERO = 23, MAT_MADERA = 24, MAT_TELA = 25;
 
 /** Índice de material de objeto de una piedra del mapa (-1 si esa piedra no se talla). */
 export const MATERIAL_DE_MAT: Readonly<Record<number, number>> = Object.fromEntries(
@@ -460,6 +462,9 @@ export const OFICIOS = {
   cartaMaterialOpciones: ["Guárdensela", "Que use la común"] as const,
   cartaMaterialSi: (who: string, mat: string) => `La próxima ${mat} que salga es para ${who}.`,
   cartaMaterialNo: (who: string) => `${who} sigue con la piedra común.`,
+  // Ficha G32: quien cuida la tina (delantal) y lo que lleva puesto, con su material.
+  fichaCurte: (n: number, dias: number) => `🟫 Cuida la tina de curtir: ${n === 1 ? "una piel" : `${n} pieles`}, ${dias <= 1 ? "falta un día" : `faltan ${dias} días`}.`,
+  conAbarcas: " y abarcas",
 };
 
 /** Los motivos dibujados (el estilo de la cultura en los sprites): índice de MOTIVOS y su color preferido. */
