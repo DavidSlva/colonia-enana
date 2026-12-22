@@ -33,6 +33,19 @@ export function cleanSite(s: Partial<SiteParams> | undefined): SiteParams {
   };
   if (typeof src.worldSeed === "number" && Number.isFinite(src.worldSeed)) out.worldSeed = src.worldSeed;
   if (typeof src.placeName === "string") out.placeName = src.placeName.slice(0, 80);
+  if (Array.isArray(src.ruinas)) {
+    const TIPOS = ["aldea", "fortaleza", "mina", "santuario"];
+    const CAUSAS = ["guerra", "hambre", "peste", "crecida", "derrumbe", "frio", "abandono"];
+    const RESTOS = ["tiestos", "escoria", "pesas", "muescas", "huesos", "muro", "tumbas", "hogar"];
+    const rs = src.ruinas
+      .filter((r) => r && TIPOS.includes(r.t) && CAUSAS.includes(r.c) && Array.isArray(r.r) && Number.isInteger(r.s) && r.s >= 0)
+      .slice(0, 8)
+      .map((r) => ({
+        s: r.s, t: r.t, c: r.c, r: r.r.filter((x) => RESTOS.includes(x)),
+        dx: int(r.dx, 0, -5, 5), dy: int(r.dy, 0, -5, 5), n: int(r.n, 1, 1, 3), p: r.p === true,
+      }));
+    if (rs.length) out.ruinas = rs;
+  }
   return out;
 }
 

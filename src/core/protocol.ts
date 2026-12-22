@@ -351,6 +351,8 @@ export interface TileMsg {
   construir?: ConstruirTile;
   /** Fase 7, tramo 2: la piedra del habla, el lugar del rito, lo disputado, los turnos del pozo, o "Aquí el rito". */
   sociedad?: SociedadTile;
+  /** Fase 8b: la casilla es de una ruina de los de antes (nombre, qué fue y cuánto se estudió). */
+  ruina?: string;
 }
 
 /** Respuesta a la vista previa del menú 🔨 (query "construir"): el rectángulo pedido y lo que pasaría. */

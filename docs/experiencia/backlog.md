@@ -1588,3 +1588,8 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 - **CA:** parecido medio de 20 pasados ≤ 0,25; 1000 años en < 300 ms aquí; visitas que cuentan en los dos primeros años; guardar y seguir igual; captura Pixel 7 y 384 px.
 - ✅ **Hecho (2026-12-22, rama `fase8-historia`).** Queda: medir en el teléfono (el registro anota "Historia previa: N años … en X ms" al crear la partida), el relato de los antepasados en la tradición (8d) y el ajuste de largo en la pantalla de elegir lugar (8d).
 
+### HIST-02 · Fase 8b: ruinas y artefactos (lo de antes en el mapa local) · fase 8 · L
+- Las ruinas cercanas entran en el mapa local con restos según pueblo, era y caída; estudiarlas expone lo perdido; artefactos con origen como pieza con nombre; tablilla de deuda vieja; lingote del río; reclamar la ruina propia con la expedición (ver fichas V8B-1 a V8B-8 en `docs/diseno.md`).
+- **CA:** en 15 de 20 partidas de 30 años se halla algo de antes (`historia/ruinas.slow.test.ts`, en partes, corre en Actions); guardar y seguir igual; partidas viejas cargan; captura Pixel 7 y 384 px.
+- ✅ **Hecho (2026-12-22, rama `fase8-ruinas`, COMMIT).** Queda: el estudio como trabajo propio (hoy basta pasar cerca), la ruina en el motor de sucesos raros y la medida de 20 partidas en Actions.
+

@@ -114,3 +114,57 @@ export const ANTES = {
   ruinaVista: (lugar: string, linea: string) => `Desde las lomas se ve ${lugar}: ${linea}`,
   agravioViejo: (lo: string) => `lo que les hicieron los de antes: ${lo}`,
 } as const;
+
+/** Fase 8b: ruinas en el mapa local, estudio, hallazgos, la tablilla, el lingote del río y reclamar. */
+export const RUINAS = {
+  /** Qué saber expone cada resto a la vista (los muros, los huesos y el hogar no enseñan un saber). */
+  saberDe: { tiestos: ["barro"], escoria: ["horno"], pesas: ["huso", "telar"], muescas: ["muescas"], tumbas: ["rito"] } as Readonly<Partial<Record<Resto, readonly string[]>>>,
+  /** El ¿Por qué? de la línea que abre un resto. */
+  porque: (resto: string, ruina: string, pueblo: string, saber: string) => `Los ${resto} de ${ruina} dicen cómo hacían los ${pueblo}: ${saber.toLowerCase()}.`,
+  porquePerdido: (ruina: string, pueblo: string, saber: string) => `En ${ruina} quedó lo que sabían los ${pueblo} y nadie más: ${saber.toLowerCase()}.`,
+  hallaTitulo: (ruina: string) => `Ruinas de ${ruina}`.slice(0, 32),
+  hallaTexto: (quien: string, ruina: string, glosa: string, linea: string, restos: string) =>
+    `${quien} dio con ${ruina} («${glosa}»). ${linea} Se ve: ${restos}. La gente la irá recorriendo en sus ratos.`,
+  hallaCausa: "Andaba cerca y vio los restos. Es de la historia de antes: lo dice la página «Lo que pasó antes».",
+  cronicaHalla: (quien: string, ruina: string, pueblo: string, hace: number) => `${quien} encontró las ruinas de ${ruina}, de los ${pueblo}, caídas hace ${hace} años.`,
+  cronicaEstudiada: (ruina: string) => `Se terminó de recorrer ${ruina}: ya no guarda nada que no se sepa.`,
+  /** Línea de la ficha de una casilla de la ruina. */
+  casilla: (ruina: string, linea: string, pct: number, vista: boolean) => `${ruina}: ${linea}${vista ? ` Estudiada ${pct} %.` : " Nadie la recorrió todavía."}`,
+  hallazgoTitulo: (ruina: string) => `Hallazgo en ${ruina}`.slice(0, 32),
+  hallazgoTexto: (nombre: string, glosa: string, que: string, quien: string, pueblo: string, hace: number) =>
+    `Entre los restos apareció ${nombre} («${glosa}»): ${que}. La hizo ${quien}, de los ${pueblo}, hace ${hace} años.`,
+  pieza: " Queda a la vista en la repisa: no se usa ni se da.",
+  hallazgoCausa: (ruina: string) => `Se estudió lo bastante ${ruina} para dar con lo que guardaba.`,
+  cronicaHallazgo: (nombre: string, glosa: string, que: string, ruina: string) => `Apareció ${nombre} («${glosa}»), ${que}, en ${ruina}.`,
+  origen: (quien: string, pueblo: string, hace: number, donde: string) => `La hizo ${quien}, de los ${pueblo}, hace ${hace} años; estaba en ${donde}.`,
+  // La tablilla de una deuda vieja.
+  tablaTitulo: "La tablilla de una deuda vieja",
+  tablaNosDeben: (clan: string, ruina: string) =>
+    `En ${ruina} apareció una tablilla con muescas: los ${clan} les debían a los nuestros y nunca pagaron. ¿Se la pedimos o la perdonamos?`,
+  tablaDebemos: (clan: string, ruina: string) =>
+    `En ${ruina} apareció una tablilla con muescas: los nuestros les debían a los ${clan} y nunca pagaron. ¿La honramos o la callamos?`,
+  tablaVieja: (de: string, a: string, ruina: string) => `En ${ruina} apareció una tablilla con muescas: los ${de} les debían a los ${a}. Ninguno de los dos sigue en el mundo.`,
+  tablaCausa: "Las muescas son de una cuenta: cada raya, una carga prestada. Lo dice la historia de antes.",
+  pedir: "Pedírsela",
+  perdonar: "Perdonarla",
+  honrar: "Honrarla",
+  callar: "Callarla",
+  cronicaPedir: (clan: string) => `Se les pidió a los ${clan} lo que debían a los nuestros desde hace siglos. No les gustó, pero queda en la cuenta.`,
+  cronicaPerdonar: (clan: string) => `Se perdonó a los ${clan} una deuda vieja de siglos. Lo agradecieron.`,
+  cronicaHonrar: (clan: string) => `Se honró ante los ${clan} una deuda de los antepasados: queda en la cuenta y la vendrán a pedir.`,
+  cronicaCallar: (clan: string) => `Se calló la tablilla de lo que los nuestros les debían a los ${clan}.`,
+  // El lingote del río.
+  rioTitulo: (lingote: boolean) => (lingote ? "El lingote del río" : "Lo que trajo el río"),
+  rioTexto: (que: string, pueblo: string) =>
+    `Al bajar la crecida, en el limo de la vega apareció ${que}. Es de los ${pueblo}, los que venían por el agua: el río lo guardó todo este tiempo.`,
+  rioLingote: "un lingote de forma extraña, con orejas",
+  rioCausa: "La crecida removió el fondo de la vega. Río arriba vivieron quienes fundían metal.",
+  cronicaRio: (que: string, pueblo: string) => `El río devolvió ${que}, de los ${pueblo}.`,
+  rioPorque: (pueblo: string) => `El lingote que trajo el río dice cómo fundían los ${pueblo}: horno de barro.`,
+  // Reclamar.
+  reclamarLinea: (ruina: string, dias: number) => `🏚 ${ruina}, de los nuestros · ${dias} ${dias === 1 ? "día" : "días"}`,
+  cronicaReclamar: (ruina: string, hace: number) => `Volvimos a ${ruina}, la que fue de los nuestros hace ${hace} años.`,
+  // La página.
+  hallado: "Lo hallado",
+  estudio: (pct: number) => ` · estudiada ${pct} %`,
+};

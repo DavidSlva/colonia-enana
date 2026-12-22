@@ -175,6 +175,8 @@ interface SaberBlob {
   lines: number[][]; // [d, prog, cost, who, spark, why, recovery, opened, wait, sum] (wait y sum desde el formato 2)
   /** Formato 2: la vuelta de tajadas en curso (sin él, se recuenta al cargar). */
   cyc?: CycleBlob;
+  /** Fase 8b: el porqué de cada línea que abrió una ruina (exposición), solo si alguna lo tiene. */
+  fu?: string[];
 }
 
 /** Estado de la vuelta de tajadas: cuentas del día y de la vuelta, metas, bolsa de maestros y cargas (dispersas). */
@@ -241,6 +243,8 @@ export class SaberModule implements SaberApi {
    */
   readonly lineWait = new Uint8Array(MAX_LINES);
   readonly lineSum = new Int32Array(MAX_LINES);
+  /** Fase 8b: el porqué de la línea cuando la abrió o adelantó una ruina ("Los tiestos de … dicen …"); "" si no. */
+  readonly lineFuente: string[] = new Array<string>(MAX_LINES).fill("");
   // --- la vuelta de tajadas (guardado en `cyc`: guardar a mitad del día y seguir = no guardar)
   /** Portadores y aprendices del día (de la última vuelta completa, con los cambios de hoy). */
   readonly carriers = new Int32Array(D);
@@ -1192,6 +1196,7 @@ export class SaberModule implements SaberApi {
     this.lineOpened[k] = 0;
     this.lineWait[k] = 0;
     this.lineSum[k] = 0;
+    this.lineFuente[k] = "";
   }
 
   private complete(k: number): void {
@@ -1203,7 +1208,8 @@ export class SaberModule implements SaberApi {
     // La chispa (el porqué) para la crónica, antes de cerrar la línea.
     const spark = this.lineSpark[k];
     const whyIx = this.lineWhy[k];
-    const why = !recovery && whyIx !== NONE && def.why?.length && spark >= 0 ? (def.why[whyIx] ?? def.why[0]).replace("{n}", this.name(spark)) : undefined;
+    const fuente = this.lineFuente[k];
+    const why = fuente ? fuente : !recovery && whyIx !== NONE && def.why?.length && spark >= 0 ? (def.why[whyIx] ?? def.why[0]).replace("{n}", this.name(spark)) : undefined;
     this.version++;
     this.closeLine(k);
     this.state[d] = SaberEstado.Sabido;
@@ -1324,7 +1330,9 @@ export class SaberModule implements SaberApi {
       const def = DEFS[d];
       const spark = this.lineSpark[k];
       const sparkName = spark >= 0 ? this.name(spark) : "Alguien";
-      const why = this.lineRecovery[k] || this.lineWhy[k] === NONE
+      const why = this.lineFuente[k]
+        ? this.lineFuente[k]
+        : this.lineRecovery[k] || this.lineWhy[k] === NONE
         ? this.lineRecovery[k]
           ? `${sparkName} intenta recordar lo que sabían los que ya no están.`
           : `${sparkName} le da vueltas a una idea.`
@@ -1380,6 +1388,7 @@ export class SaberModule implements SaberApi {
       lines,
       cyc: this.cycleBlob(n),
     };
+    if (this.lineFuente.some((x) => x)) blob.fu = [...this.lineFuente];
     return new TextEncoder().encode(JSON.stringify(blob)).buffer as ArrayBuffer;
   }
 
@@ -1468,6 +1477,7 @@ export class SaberModule implements SaberApi {
       [this.lineD[k], this.lineProg[k], this.lineCost[k], this.lineWho[k], this.lineSpark[k], this.lineWhy[k], this.lineRecovery[k], this.lineOpened[k]] = l;
       this.lineWait[k] = l[8] ?? 0;
       this.lineSum[k] = l[9] ?? 0;
+      this.lineFuente[k] = typeof b.fu?.[k] === "string" ? b.fu[k] : "";
       if (this.lineD[k] >= D) this.closeLine(k);
     }
     this.refreshUnlocked();
@@ -1508,6 +1518,27 @@ export class SaberModule implements SaberApi {
     this.version++;
     this.refreshUnlocked();
     this.recount();
+  }
+
+  /**
+   * Fase 8b (ruinas): exposición. Lo que se ve en una ruina adelanta el saber que la dejó: si su línea está abierta,
+   * avanza `pct` % de su costo (sin terminarla: la termina quien indaga); si no y se puede indagar, abre la línea con
+   * ese avance y con `porque` como su ¿Por qué?. "espera" si todavía no se puede (falta lo de antes o no hay lugar).
+   */
+  exponer(id: string, pct: number, porque: string): "sabido" | "adelanta" | "abierta" | "espera" {
+    const d = DEFS.findIndex((x) => x.id === id);
+    if (d < 0 || this.state[d] === SaberEstado.Sabido) return "sabido";
+    let k = this.lineD.indexOf(d);
+    let r: "adelanta" | "abierta" = "adelanta";
+    if (k < 0) {
+      if (!this.available(d) || this.lineD.indexOf(-1) < 0 || !this.openLine(d, this.state[d] === SaberEstado.Olvidado)) return "espera";
+      k = this.lineD.indexOf(d);
+      r = "abierta";
+    }
+    this.lineProg[k] = Math.min(this.lineCost[k] - 1, this.lineProg[k] + idiv(this.lineCost[k] * pct, 100));
+    if (!this.lineFuente[k]) this.lineFuente[k] = porque;
+    this.version++;
+    return r;
   }
 
   /** Lo que se podría indagar ahora (ids), sin las líneas abiertas: lo que una ciudad dormida puede descubrir. */

@@ -24,7 +24,7 @@ export function levelName(z: number): string {
 /** Ícono y nombre de la casilla: el material si lo tiene ("Granito"), si no el tipo ("Agua"). */
 export function tileTitle(t: TileMsg): { icon: string; name: string } {
   const plant = t.tile === Tile.Soil && t.z === 0 && (t.mat === "árbol" || t.mat === "matorral");
-  const icon =
+  let icon =
     t.tile === Tile.Rock ? "🪨"
     : t.tile === Tile.Ore ? (t.desc.includes("arde") ? "⚫" : "✨")
     : t.tile === Tile.Soil ? (plant ? (t.mat === "árbol" ? "🌳" : "🌿") : "🟫")
@@ -34,8 +34,9 @@ export function tileTitle(t: TileMsg): { icon: string; name: string } {
     : t.tile === Tile.Stair ? "🪜"
     : t.tile === Tile.Hearth ? "🔥"
     : "👣";
+  if (t.ruina) icon = "🏚";
   let name: string;
-  if (t.tile === Tile.Open) name = t.mat ? `Suelo de ${t.mat}` : "Suelo";
+  if (t.tile === Tile.Open) name = t.ruina && t.mat ? cap(t.mat) : t.mat ? `Suelo de ${t.mat}` : "Suelo";
   else if (t.tile === Tile.Farm) name = t.bancal ? "Bancal" : "Huerto";
   else if (t.tile === Tile.Water) name = "Agua";
   else if (t.tile === Tile.Stair) name = "Escalera";
@@ -57,6 +58,8 @@ export function tileCardHtml(t: TileMsg): string {
     : `<h2>${icon} ${esc(name)}</h2><p class="card-meta">${esc(kind)}${levelName(t.z)}</p>`;
   if (t.tile === Tile.Water) h += t.water ? waterHtml(t.water) : `<p class="card-text">No se excava. Un huerto a ${t.farm?.radius ?? 3} casillas o menos del agua, en este nivel, rinde entero.</p>`;
   else if (t.desc && t.tile !== Tile.Open && t.tile !== Tile.Farm) h += `<p class="card-text">${esc(t.desc)}</p>`;
+  // Fase 8b: lo que dice el resto y de qué ruina es.
+  if (t.ruina) h += `${t.tile === Tile.Open && t.desc ? `<p class="card-text">${esc(t.desc)}</p>` : ""}<p class="card-text">🏚 ${esc(t.ruina)}</p>`;
   const rows: string[] = [];
   const row = (k: string, v: string) => rows.push(`<li><span class="fk">${k}</span><span class="fv">${v}</span></li>`);
   if (t.dig)

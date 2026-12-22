@@ -69,7 +69,7 @@ import { elaboracionOf } from "../core/elaboracion";
 import { oficiosNivel } from "../core/elaboracion/oficios";
 import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
-import { historiaVista, historiaDe } from "../core/historia";
+import { historiaVista, historiaDe, conRuinas, ruinasOf } from "../core/historia";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -572,6 +572,8 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         const t0 = performance.now();
         const h = historiaDe(w);
         diag.anotar("info", "partida", `Historia previa: ${h.anios} años, ${h.pueblos.length} pueblos, ${h.sucesos.length} sucesos en ${Math.round(performance.now() - t0)} ms`);
+        // Fase 8b: las ruinas cercanas entran al mapa local (las dibuja el generador).
+        if (site) site = conRuinas(site, h);
       }
       choice = null;
       start(new Sim({ w: 128, h: 128, d: 10, colonists: FOUNDERS, seed: msg.seed >>> 0, site }));
@@ -1380,6 +1382,9 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   const out: TileMsg = {
     type: "tile", x, y, z, tile: t, kind: TILE_INFO[t]?.name ?? "", mat: named ? def.name : "", desc: named ? def.desc : "", dig, gives,
   };
+  // Fase 8b: la casilla es de una ruina de los de antes.
+  const ru = ruinasOf(s)?.linea(x, y, z);
+  if (ru) out.ruina = ru;
   if (t === Tile.Open && !m.marks[i]) out.farm = farmInfo(i, false);
   if (t === Tile.Farm) {
     // Fase 6f: el bancal (huertos.ts) en lugar del rinde fijo de antes.

@@ -1270,7 +1270,7 @@ export class Elaboracion {
     const full = pid >= 0 ? (sim.names[pid] ?? "Alguien") : "Alguien";
     // La obra del arrebato ya tiene su hecho (el del director); la de la mano encendida, el suyo (más importante).
     if (por === "obra") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, a: pid >= 0 ? pid : undefined, s: `pieza:obra:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaObraMano(full, pieza, w, gl || w) });
-    else if (por !== "arrebato") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid >= 0 ? pid : undefined, s: `pieza:nombre:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaNombre(full, pieza, w, gl || w) });
+    else if (por !== "arrebato" && por !== "hallada") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid >= 0 ? pid : undefined, s: `pieza:nombre:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaNombre(full, pieza, w, gl || w) });
     if (por === "primera" && !this.primeros.has(f)) this.primeros.set(f, { autor: pid, tick: sim.tick, w, g: gl || w });
     // La primera de cada forma es de la colonia (queda en la repisa para todos, como "el Primer Horno"); la de maestro
     // es de su autor y la del encargo, de para quien se hizo: esas entran en lo suyo de la sociedad y se heredan.
@@ -2666,6 +2666,16 @@ export class Elaboracion {
   /** Pone en la repisa una pieza de afuera (forma, material y grado de quien la hizo). Devuelve su índice. */
   ponerAjena(f: number, mat: number, g: number): number {
     return this.nueva(f, mat, g, null, -1, FL_AJENA, -1);
+  }
+  /**
+   * Fase 8b: una pieza de los de antes hallada en una ruina (o en el río): a la vista en la repisa (EXPUESTA: no se usa
+   * ni se da), con nombre en la lengua de quien la hizo. Su origen lo dice el gancho `origenHook` (historia/ruinas.ts).
+   */
+  ponerHallada(f: number, mat: number, pulida: boolean, w: string, g: string): number {
+    const k = this.nueva(f, mat, Grado.Fino, null, -1, FL_AJENA | (pulida ? FL_PULIDA : 0), -1);
+    this.holder[k] = EXPUESTA;
+    this.nombrar(k, "hallada", -1, { w, g });
+    return k;
   }
   /** Saca una vasija del grado `g` (dada en un trato). */
   sacarVasija(g: number): boolean {
