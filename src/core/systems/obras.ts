@@ -2101,7 +2101,7 @@ export class Obras {
     const x = i % W,
       y = Math.floor((i % plane) / W);
     const base = i - (i % plane);
-    const w = [0, 0, 0, 0, 0, 0];
+    const w = [0, 0, 0, 0, 0, 0, 0, 0];
     const near = Math.max(0, RADIO - dAnc) * P_DIST;
     if (fuego && lit.some((h) => dist(m, h, i) <= HEARTH_RADIUS)) w[Regla.Fuego] = P_FUEGO + near;
     else w[fuego ? Regla.Fuego : Regla.Campamento] = near;
@@ -2115,7 +2115,10 @@ export class Obras {
     if (!this.aguaCerca(i, 3)) w[Regla.Agua] = P_AGUA;
     if (nicho) w[Regla.BajoTierra] = P_BAJO;
     else if (!this.escaleraCerca(i, 2)) w[Regla.Paso] = P_PASO;
-    let score = 0;
+    // Ficha 15: el plano de la colonia (plano.ts) suma en su zona de dormitorios y resta en una ajena o en un pasillo.
+    const pl = this.st.planoHook?.(nicho ? "nicho" : "jergon", i) ?? 0;
+    let score = pl < 0 ? pl : 0;
+    if (pl > 0) w[Regla.Plano] = pl;
     let r1 = -1,
       r2 = -1;
     for (let r = 0; r < w.length; r++) {
@@ -3254,7 +3257,7 @@ export class Obras {
     const cx = Math.floor(sx / n),
       cy = Math.floor(sy / n);
     let at = -1,
-      bs = -1;
+      bs = -(1 << 30);
     for (let r = 0; r <= 6 && at < 0; r++)
       for (let dy = -r; dy <= r; dy++)
         for (let dx = -r; dx <= r; dx++) {
@@ -3267,7 +3270,8 @@ export class Obras {
           for (let yy = -1; yy <= 1; yy++)
             for (let xx = -1; xx <= 1; xx++)
               if ((xx || yy) && (!m.inBounds(cx + dx + xx, cy + dy + yy, z) || TILE_INFO[m.tiles[m.idx(cx + dx + xx, cy + dy + yy, z)]].solid)) sol++;
-          const sc = sol <= 4 ? sol : 8 - sol;
+          // Ficha 15: en el mismo anillo, la que el plano de la colonia prefiere (lejos de la despensa y las tumbas).
+          const sc = (sol <= 4 ? sol : 8 - sol) * 100 + (this.st.planoHook?.("hoguera", i) ?? 0);
           if (sc > bs) (bs = sc), (at = i);
         }
     if (at < 0) return false;
@@ -3451,7 +3455,7 @@ export class Obras {
       hx = m.xOf(hp),
       hy = m.yOf(hp);
     let best = -1,
-      bs = -1;
+      bs = -(1 << 30);
     for (let dy = -3; dy <= 3; dy++)
       for (let dx = -3; dx <= 3; dx++) {
         const r = Math.max(Math.abs(dx), Math.abs(dy));
@@ -3462,7 +3466,7 @@ export class Obras {
         for (let yy = -1; yy <= 1; yy++)
           for (let xx = -1; xx <= 1; xx++)
             if ((xx || yy) && (!m.inBounds(hx + dx + xx, hy + dy + yy, z) || TILE_INFO[m.tiles[m.idx(hx + dx + xx, hy + dy + yy, z)]].solid)) sol++;
-        const sc = sol * 10 + (r === 2 ? 5 : 0);
+        const sc = sol * 10 + (r === 2 ? 5 : 0) + (this.st.planoHook?.("tallado", i) ?? 0); // ficha 15: el plano
         if (sc > bs) {
           bs = sc;
           best = i;

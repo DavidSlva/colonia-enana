@@ -994,6 +994,9 @@ body.tira-on #log { max-height: calc(2 * 1.35em); overflow: hidden; }
 .hist-siglo b { display: block; font-size: 13px; color: #ffd36b; margin-bottom: 2px; }
 .hist-siglo p { margin: 2px 0; font-size: 13px; line-height: 1.4; }
 .hist-propio .fk { color: #ffd36b; }
+/* Ficha 15: 🗺 Plano en el menú 🔨 (prendido, con borde ámbar). */
+#build-menu button.bm-plano { border-top: 1px solid #5a4630; min-height: 48px; }
+#build-menu button.bm-plano.on { outline: 2px solid #e8b04a; outline-offset: -2px; background: #3a2e22; }
 /* Fase 8: selector de dificultad (pantalla de elegir lugar) y lo que pasa fuera (mapa del mundo). */
 #w-dif { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 4px; }
 #w-dif:empty { display: none; }
