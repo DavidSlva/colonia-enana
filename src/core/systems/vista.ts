@@ -491,6 +491,26 @@ export class Vista {
     return !!this.objeto(OBJ_ESTANTES) && this.sim.saber?.unlocked("almacen") === true;
   }
 
+  /** El sitio ideal (sitio.ts): lo que suma o resta a un objeto de tipo `t` en la casilla `i` (olor de la tina, plano). */
+  sitioHook: ((t: number, i: number) => number) | null = null;
+
+  /** El sitio ideal: el mejor lugar para el objeto de tipo `t` (su radio de siempre junto al fuego más viejo), o -1. */
+  buscarLugar(t: number): number {
+    const c = this.hogueraVieja();
+    if (c < 0) return -1;
+    const [rmin, rmax, wall] = MUDAR[t] ?? [2, TABLA_R, true];
+    return this.lugar(c, rmin, rmax, wall, t);
+  }
+
+  /** El sitio ideal: lleva el objeto a `to` si está libre. ¿Se movió? */
+  moverObjeto(o: Objeto, to: number): boolean {
+    if (to < 0 || to >= this.sim.map.size || !this.libreObj(to) || !this.objs.includes(o)) return false;
+    o.pos = to;
+    this.rehacerOcupadas();
+    this.version++;
+    return true;
+  }
+
   /**
    * Fase 6g: pone un objeto de tipo `t` cerca de `near` (o de la hoguera encendida más vieja), entre `rmin` y `rmax`
    * casillas, contra la roca si `wall`. null si no hay fuego o lugar.
@@ -738,7 +758,8 @@ export class Vista {
 
   /**
    * Casilla para un objeto cerca de `hp` (una hoguera, o la tumba): libre, sin otro objeto, entre `rmin` y `rmax`
-   * casillas y, si `wall`, mejor contra la roca (si no, mejor lejos de ella). -1 si no hay.
+   * casillas y, si `wall`, mejor contra la roca (si no, mejor lejos de ella). -1 si no hay. `t`: el tipo de objeto,
+   * para el sitio ideal (`sitioHook`: la tina lejos de las camas, el plano).
    */
   private lugar(hp: number, rmin: number, rmax: number, wall: boolean, t = 0): number {
     const tipo = PLANO_TIPO[t];
@@ -761,7 +782,9 @@ export class Vista {
         // La tabla, el ahumadero y los estantes se apoyan contra la roca; el horno y el círculo quedan al aire (sin
         // tapar el paso: lejos de la roca). Luego lo más cerca del fuego; empates por índice.
         // Ficha 15: el plano de la colonia lleva la despensa a su zona, la cocina al núcleo y los oficios al taller.
-        const score = (wall ? (walls > 0 ? 100 : 0) + Math.min(walls, 3) : walls === 0 ? 100 : 0) + (rmax - r) * 10 + (plano ? Math.trunc(plano(tipo, i) / 2) : 0);
+        let score = (wall ? (walls > 0 ? 100 : 0) + Math.min(walls, 3) : walls === 0 ? 100 : 0) + (rmax - r) * 10 + (plano ? Math.trunc(plano(tipo, i) / 2) : 0);
+        // El sitio ideal (sitio.ts): lo que el objeto necesita del sitio (la tina lejos de las camas); el plano va arriba, una vez.
+        if (this.sitioHook) score += this.sitioHook(t, i);
         if (score > bestScore) {
           bestScore = score;
           best = i;

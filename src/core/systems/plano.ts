@@ -985,6 +985,8 @@ export function installPlano(sim: Sim, st: SystemsState): Plano {
     delete sim.restoreBlobs![PLANO_BLOB];
   }
   st.planoHook = (tipo, i) => pl.valor(tipo, i);
+  // El sitio ideal (sitio.ts) dice la zona en la causa del sitio.
+  st.planoCausaHook = (tipo, i) => pl.causa(tipo, i) ?? "";
   const vi = vistaOf(sim);
   if (vi) vi.planoHook = (tipo, i) => pl.valor(tipo, i);
   sim.onCommand("plano", (_s, c: Command) => {

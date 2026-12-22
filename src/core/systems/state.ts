@@ -294,6 +294,8 @@ export class SystemsState {
    * zona del plano (+ en su zona, − en una que choca o en un eje de pasillo; 0 sin plano). Opcional.
    */
   planoHook?: (tipo: string, i: number) => number;
+  /** El sitio ideal (sitio.ts): la causa del plano para esa casilla ("Según el plano: zona de cocina"); "" si no opina. */
+  planoCausaHook?: (tipo: string, i: number) => string;
 
   constructor(map: GameMap, agents: Agents) {
     this.jobs = new JobBoard(map);

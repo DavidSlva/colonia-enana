@@ -1592,3 +1592,8 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 - **CA:** parecido medio de 20 pasados ≤ 0,25; 1000 años en < 300 ms aquí; visitas que cuentan en los dos primeros años; guardar y seguir igual; captura Pixel 7 y 384 px.
 - ✅ **Hecho (2026-12-22, rama `fase8-historia`).** Queda: medir en el teléfono (el registro anota "Historia previa: N años … en X ms" al crear la partida), el relato de los antepasados en la tradición (8d) y el ajuste de largo en la pantalla de elegir lugar (8d).
 
+### SITIO-01 · El sitio ideal: dónde y en qué estado ponen sus obras · P1 · M
+- Pedido de David (2026-12-22): que la hoguera que ponen solos (y lo demás que colocan) cumpla las condiciones que necesita, y lo diga. Ficha 14 de "Construcción" en `docs/diseno.md`; decisión "El sitio ideal".
+- **CA:** la hoguera pedida evita el humo atrapado, los bancales y hongos pegados y el dormitorio de una familia; la causa del sitio va en la carta y en la tarjeta; si junta humo se arma con su chimenea; la tina se pone lejos de las camas y, si después quedó junto a ellas, proponen moverla; guardar y seguir igual; ECON-01 igual.
+- ✅ **Hecho (2026-12-22, rama `sitio-ideal`).** `systems/sitio.ts`, pruebas en `sitio.test.ts` (9, con el costo: hoguera ≈1,5 ms y búsqueda de la tina ≈1,2 ms una vez por día con 500 camas y 10 000 N1). ECON-01 semillas 1 y 2 idénticas a main.
+- Queda: la despensa "fresca y seca" y el montón de leña cuando tengan un efecto de sitio; tumba apartada; mover una hoguera hecha que quedó pegada a un bancal (es del jugador: hoy solo avisa la carta de las chispas); que el plano base llene `planoHook`.
