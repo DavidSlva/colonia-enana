@@ -446,6 +446,16 @@ export class Huertos {
       const b = { ...o, tiles: part, z, x0, y0, x1, y1 };
       if (b.sown > part.length) b.sown = part.length;
       if (b.reaped > b.sown) b.reaped = b.sown;
+      // Un trozo de un bancal maduro a medio cosechar que hereda lo ya cortado (el bancal se partió al sumarle una
+      // casilla o al quitarle otras): no le queda nada que cosechar. Es un bancal cosechado, vacío para volver a
+      // sembrar; si quedaba "maduro" nadie lo cosechaba (need pide reaped < sown) y se pudría con "faltaron manos".
+      if ((b.stage === Etapa.Maduro || b.stage === Etapa.Pasado) && b.reaped >= b.sown) {
+        b.stage = Etapa.Vacio;
+        b.growth = 0;
+        b.ripe = 0;
+        b.sown = 0;
+        b.reaped = 0;
+      }
       return b;
     }
     const b = fresh(part, z, x0, y0, x1, y1);

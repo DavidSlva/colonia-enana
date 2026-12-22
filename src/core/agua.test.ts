@@ -251,6 +251,46 @@ describe("beber y sed ligera", () => {
   });
 });
 
+describe("encerrados sin agua (2026-12-22)", () => {
+  it("si los demás beben y uno quedó encerrado (un derrumbe tapó su nicho), cavan solos hacia él: no muere de sed", () => {
+    const run = (): { alive: number; route: number; dist: number; said: boolean } => {
+      const sim = game(DESIERTO, 4, 32, 3);
+      const aq = aguaOf(sim)!;
+      const m = sim.map;
+      for (let i = m.w * m.h; i < m.size; i++) if (m.tiles[i] === Tile.Water) m.setTile(i, Tile.Rock);
+      // Agua viva junto a los dos primeros (beben); el tercero, en un hueco cerrado del nivel −1.
+      for (const a of [0, 1]) {
+        const p = sim.agents.pos[a];
+        const x = m.xOf(p);
+        m.setTile(m.idx(x + 1 < m.w ? x + 1 : x - 1, m.yOf(p), 0), Tile.Water);
+      }
+      for (let y = 8; y <= 12; y++) for (let x = 8; x <= 12; x++) m.setTile(m.idx(x, y, 1), Tile.Rock);
+      const said: string[] = [];
+      const say = sim.say.bind(sim);
+      sim.say = (t: string) => (said.push(t), say(t));
+      const hole = m.idx(10, 10, 1);
+      m.setTile(hole, Tile.Open);
+      sim.agents.pos[2] = hole;
+      m.version++;
+      for (let d = 0; d < THIRST_DEATH_DAYS + 6; d++) {
+        sim.stock.food = 500;
+        sim.agents.pos[2] = hole; // sin moverse: nadie cava (solo la pasada del agua)
+        aq.day();
+        sim.tick += TICKS_PER_DAY;
+      }
+      const dist = aq.route.length ? Math.min(...aq.route.map((i) => Math.abs(m.xOf(i) - 10) + Math.abs(m.yOf(i) - 10) + Math.abs(m.zOf(i) - 1))) : -1;
+      return { alive: sim.agents.alive, route: aq.route.length, dist, said: said.some((l) => l.includes("encerrado")) };
+    };
+    const r = run();
+    expect(r.alive).toBe(3);
+    expect(r.route).toBeGreaterThan(0);
+    // El camino sale del encerrado (en su hueco o pegado a él: aquí, la escalera hacia el agua de arriba), no de los
+    // que ya beben.
+    expect(r.dist).toBeLessThanOrEqual(1);
+    expect(r.said).toBe(true);
+  });
+});
+
 describe("pesca", () => {
   it("un puesto pesca cuando falta comida, deja la mitad, y los peces se reponen", () => {
     const sim = game(BOSQUE, 6, 32, 4);

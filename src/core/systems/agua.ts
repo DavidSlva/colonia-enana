@@ -789,6 +789,7 @@ export class Agua {
     let thirsty = 0;
     let worst = 0;
     let n0Alive = 0;
+    let drank = 0;
     for (let k = 0; k < ag.n0Count; k++) {
       const a = ag.n0[k];
       if (ag.activity[a] === Activity.Dead) continue;
@@ -797,6 +798,7 @@ export class Agua {
       const b = c >= 0 ? compBasin[c] : this.besideBasin(ag.pos[a], compBasin);
       if (b >= 0 || (b <= CISTERNA_CODE && this.obras.beberCisterna(CISTERNA_CODE - b))) {
         if (b >= 0) this.drinkers[b]++;
+        drank++;
         this.thirst[a] = 0;
         this.half[a] = 0;
         this.odreHook?.llenar(a); // fase 6g: quien llega al agua llena su odre
@@ -880,9 +882,13 @@ export class Agua {
     if (changed) this.version++;
     // 5. Lo pescado se pudre rápido.
     this.spoilFish(cold);
-    // 6. Avisos de sed.
+    // 6. Encerrados: si los demás beben y alguno no llega al agua (un derrumbe tapó la boca de su nicho), la colonia
+    // cava sola para sacarlo, sin esperar la carta ni una muerte: el camino al agua ya lo conocen. Mientras quede marcado,
+    // la sed duele pero no mata (routeActive). La carta de un lugar seco donde nadie llega sigue igual.
+    if (thirstApplies && thirsty > 0 && drank > 0 && !guarded && this.openPath(false, true) > 0) guarded = true;
+    // 7. Avisos de sed.
     this.thirstNotes(thirsty, worst, thirstApplies, guarded);
-    // 7. Fase 6b, segunda parte: nasas, obras del agua y la crecida de la vega.
+    // 8. Fase 6b, segunda parte: nasas, obras del agua y la crecida de la vega.
     this.obras.day();
   }
 
@@ -1139,7 +1145,7 @@ export class Agua {
    * (sin helar), por casillas caminables (gratis), roca o tierra que se cava (1) y escaleras nuevas entre niveles (3).
    * Marca lo que hay que cavar y las escaleras. Devuelve cuántas casillas marcó (0 si ya llegan; −1 si no hay camino).
    */
-  openPath(desperate = false): number {
+  openPath(desperate = false, encerrados = false): number {
     this.ensure();
     const sim = this.sim;
     const m = sim.map;
@@ -1177,10 +1183,19 @@ export class Agua {
       buckets[c].push(j);
     };
     const ag = sim.agents;
+    // El camino sale de los que tienen sed (los que no llegan a ninguna orilla viva). Antes salía de todos: si alguno ya
+    // bebía, la orilla más barata era la suya (costo 0) y el "camino" no tenía ni una casilla, así que quien quedó
+    // encerrado (un derrumbe que tapó la boca de los nichos) moría de sed con el camino "hecho". Sin nadie con sed, de todos.
+    let seeded = false;
     for (let k = 0; k < ag.n0Count; k++) {
       const a = ag.n0[k];
-      if (ag.activity[a] !== Activity.Dead) push(ag.pos[a], 0, -1);
+      if (ag.activity[a] !== Activity.Dead && (this.thirst[a] ?? 0) > 0) (push(ag.pos[a], 0, -1), (seeded = true));
     }
+    if (!seeded)
+      for (let k = 0; k < ag.n0Count; k++) {
+        const a = ag.n0[k];
+        if (ag.activity[a] !== Activity.Dead) push(ag.pos[a], 0, -1);
+      }
     let goal = -1;
     for (let c = 0; c < buckets.length && goal < 0; c++) {
       const q = buckets[c];
@@ -1207,7 +1222,7 @@ export class Agua {
       }
     }
     if (goal < 0) {
-      if (!desperate) sim.say("No hay camino hasta agua con agua: todas las cuencas a mano están secas o heladas.");
+      if (!desperate && !encerrados) sim.say("No hay camino hasta agua con agua: todas las cuencas a mano están secas o heladas.");
       return -1;
     }
     const marked: number[] = [];
@@ -1230,7 +1245,11 @@ export class Agua {
     const b = this.basinOf[shore(goal)] - 1;
     this.route = marked.sort((x, y) => x - y);
     this.closeThirstCard();
-    if (marked.length > 0 && desperate) {
+    if (marked.length > 0 && encerrados) {
+      sim.say(`Hay quien quedó encerrado sin agua: los demás cavan para sacarlo (${marked.length} ${marked.length === 1 ? "casilla" : "casillas"}).`);
+    } else if (encerrados) {
+      // Nada que marcar (ya estaba): sin aviso.
+    } else if (marked.length > 0 && desperate) {
       sim.say(`Desesperados, los demás empezaron a cavar hacia ${this.nameOf(b)}: ${marked.length} casillas.`);
       sim.addCard({
         title: "Cavan hacia el agua por su cuenta",
@@ -1251,6 +1270,8 @@ export class Agua {
     const m = sim.map;
     const ag = sim.agents;
     let from = -1;
+    // Desde uno que tiene sed (el aviso es por ellos); si nadie, desde el primero vivo.
+    for (let k = 0; k < ag.n0Count && from < 0; k++) if (ag.activity[ag.n0[k]] !== Activity.Dead && (this.thirst[ag.n0[k]] ?? 0) > 0) from = ag.pos[ag.n0[k]];
     for (let k = 0; k < ag.n0Count && from < 0; k++) if (ag.activity[ag.n0[k]] !== Activity.Dead) from = ag.pos[ag.n0[k]];
     if (from < 0) return "";
     const fx = m.xOf(from);

@@ -337,3 +337,28 @@ describe("huertos vivos: costo (meta de la fase 6f)", () => {
     expect(huertosOf(wet)!.seeds[BOLLO]).toBeGreaterThan(0);
   });
 });
+
+describe("huertos vivos: un bancal maduro que se parte (2026-12-22)", () => {
+  it("el trozo que hereda lo ya cosechado queda vacío para sembrar, no maduro sin cosecha hasta pudrirse", () => {
+    const sim = gallery(5, 2, 8, 2);
+    run(sim, 2);
+    const h = huertosOf(sim)!;
+    h.ensure();
+    expect(h.bancales.length).toBe(1);
+    const b = h.bancales[0];
+    // Maduro y a medio cosechar: 12 de 16 casillas ya cortadas.
+    b.stage = Etapa.Maduro;
+    b.growth = 999_999;
+    b.sown = 16;
+    b.reaped = 12;
+    // Una fila más de huerto pegada: 24 casillas juntas se parten en 16 + 8 y las dos heredan del viejo.
+    sim.apply({ type: "farm", x0: 12, y0: 18, x1: 19, y1: 18, z: 1 });
+    h.ensure();
+    expect(h.bancales.length).toBe(2);
+    for (const x of h.bancales) {
+      // Nunca maduro sin nada que cosechar (need() no da trabajo y se pudría con "faltaron manos").
+      if (x.stage === Etapa.Maduro || x.stage === Etapa.Pasado) expect(x.reaped).toBeLessThan(x.sown);
+    }
+    expect(h.bancales.some((x) => x.stage === Etapa.Vacio)).toBe(true);
+  });
+});
