@@ -14,8 +14,9 @@ import { Activity, Tier } from "../agents";
 import { TICKS_PER_DAY } from "../calendar";
 import { HechoTipo } from "../cronica/api";
 import { stoneAgeOf } from "../systems/stoneage";
-import { obrasOf } from "../systems/obras";
-import { vistaOf, OBJ_TINA, OBJ_TELAR, OBJ_MUEBLE, type Objeto } from "../systems/vista";
+import { obrasOf, ObraEstado } from "../systems/obras";
+import { ObraTipo } from "../../content/obras";
+import { vistaOf, OBJ_TINA, OBJ_TELAR, OBJ_MUEBLE, OBJ_BANCO, type Objeto } from "../systems/vista";
 import { SKILL_ARTESANIA as ARTESANIA } from "../systems/worktypes";
 import { FORMAS, Forma, MAT_MADERA, MATERIALES, MATERIALES as MATS, MUEBLES, OFICIOS } from "../../content/formas";
 import { gradoDe6 } from "./calidad";
@@ -27,6 +28,8 @@ export const TINA_DIAS = 4, TINA_DESDE = 3, LENA_SOBRA = 30, HILO_MAX = 40, TELA
 export const MUEBLE_DIAS = 3, MUEBLE_LENA = 3, OLOR_R = 4;
 /** Artesanía desde la que se pide piedra buena (carta) y cuánto se espera si se dice que no. */
 export const CARTA_MAT_NIVEL = 8, CARTA_MAT_NO = TICKS_PER_DAY * 112;
+/** Telas de repuesto que se tejen además de una manta por cama (arreglos f7: no se tejen mantas de más). */
+export const TELA_REPUESTO = 2;
 /** Hitos de los oficios (bits de `ofHitos`). */
 const H_CUERO = 1, H_HILO = 2, H_TELA = 4, H_MESA = 8;
 
@@ -180,7 +183,9 @@ export function oficiosDia(e: Elaboracion): void {
     let telar: Objeto | null = vi.objeto(OBJ_TELAR) ?? null;
     if (!telar && o.hilo >= TELA_OVILLOS) telar = vi.ponerCerca(OBJ_TELAR, 2, 5, true);
     let tejio = 0;
-    if (telar && o.hilo >= TELA_OVILLOS && best >= 0) {
+    // Se teje para las camas que faltan y una o dos de repuesto, no más (las de una cama quitada vuelven aquí).
+    const camasHoy = obrasOf(sim)?.lugaresDormir() ?? 0;
+    if (telar && o.hilo >= TELA_OVILLOS && best >= 0 && o.tela + o.mantas < camasHoy + TELA_REPUESTO) {
       o.hilo -= TELA_OVILLOS;
       o.tela++;
       o.teje = bestPid;
@@ -192,7 +197,7 @@ export function oficiosDia(e: Elaboracion): void {
       }
     }
     if (telar) vi.ponerN(telar, tejio);
-    const camas = obrasOf(sim)?.lugaresDormir() ?? 0;
+    const camas = camasHoy;
     if (o.tela > 0 && o.mantas < camas) {
       o.tela--;
       o.mantas++;
@@ -316,6 +321,51 @@ export function responderMaterial(e: Elaboracion, option: number): void {
     sim.say(OFICIOS.cartaMaterialSi(who, "piedra buena"));
   } else sim.say(OFICIOS.cartaMaterialNo(who));
   e.version++;
+}
+
+/**
+ * Arreglos f7: la manta de una cama que se quita o se derrumba vuelve a la pila de telas (si no, quedaban más mantas
+ * que camas y el telar seguía). Va en `sim.settleHooks` (al final de cada tick y tras cada orden): no hace falta un
+ * gancho en obras.ts y leer la partida no la cambia. Barato: solo mira las camas si hay mantas.
+ */
+export function cuadrarMantas(e: Elaboracion): void {
+  const o = e.of;
+  if (o.mantas <= 0) return;
+  const camas = obrasOf(e.sim)?.lugaresDormir() ?? 0;
+  if (o.mantas <= camas) return;
+  o.tela += o.mantas - camas;
+  o.mantas = camas;
+  e.version++;
+}
+
+/** Tipos de `oficiosNivel` (siguen a los objetos de vista.ts; el dibujo va en client/hecho-aparte.ts). */
+export const OFI_MANTA = 17, OFI_TABLAS = 18;
+
+/**
+ * Arreglos f7 (ficha G31): lo de los oficios que se dibuja en el nivel z, de a tres (x, y, tipo): la manta sobre cada
+ * cama que la tiene (las primeras camas hechas, en el orden de las obras: fijo) y las tablas secándose junto al banco
+ * mientras se junta el próximo mueble. Solo lee.
+ */
+export function oficiosNivel(e: Elaboracion, z: number): Int16Array {
+  const sim = e.sim;
+  const m = sim.map;
+  const out: number[] = [];
+  const o = e.of;
+  const ob = obrasOf(sim);
+  if (ob && o.mantas > 0) {
+    let n = o.mantas;
+    for (const c of ob.obras) {
+      if (n <= 0) break;
+      if (c.estado !== ObraEstado.Hecha || (c.tipo !== ObraTipo.Jergon && c.tipo !== ObraTipo.Nicho)) continue;
+      n--;
+      if (m.zOf(c.pos) === z) out.push(m.xOf(c.pos), m.yOf(c.pos), OFI_MANTA);
+    }
+  }
+  if (o.muebleDias > 0 && e.sabe("muebles_madera")) {
+    const b = vistaOf(sim)?.objeto(OBJ_BANCO);
+    if (b && m.zOf(b.pos) === z) out.push(m.xOf(b.pos), m.yOf(b.pos), OFI_TABLAS);
+  }
+  return Int16Array.from(out);
 }
 
 /** Lo que suman los muebles y las mantas a la calidad de un cuarto (gancho de obras.ts). */

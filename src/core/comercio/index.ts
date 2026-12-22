@@ -175,6 +175,7 @@ export class AlmacenHoy implements FuenteBienes {
     const enUso = hh ? hh.enUso() : sa ? sa.toolsInUse(sim) : 0;
     const herr = hh ? hh.reserva() : Math.ceil(bocas / TOOLS_PER) + 1;
     const el = elaboracionOf(sim);
+    const piso = el ? el.pielPiso() : 0;
     const out: Existencia[] = [
       { cat: Cat.Comida, tiene: Math.floor(sim.stock.food), ...res(Cat.Comida, bocas * RESERVA_COMIDA_DIAS + winter) },
       { cat: Cat.Piedra, tiene: Math.floor(sim.stock.stone), ...res(Cat.Piedra, FARM_COST + HEARTH_COST + 2 * TOOL_STONE) },
@@ -182,7 +183,8 @@ export class AlmacenHoy implements FuenteBienes {
     ];
     if (sa) {
       out.push(
-        { cat: Cat.Cuero, tiene: sa.hide, ...res(Cat.Cuero, bocas) },
+        // Las pieles que la elaboración guarda para los mayores donde hiela (`pielPiso`) no son excedente: van sobre la reserva.
+        { cat: Cat.Cuero, tiene: sa.hide, reserva: bocas + piso, porque: RESERVA_TEXTO[Cat.Cuero](bocas + piso, { ...extra, mayores: piso }) },
         { cat: Cat.Hueso, tiene: sa.bone, ...res(Cat.Hueso, 2) },
         { cat: Cat.Combustible, tiene: sa.fuel, ...res(Cat.Combustible, 2 * hogueras * FUEL_TARGET_DAYS * Math.ceil(TICKS_PER_DAY / FUEL_TICKS)) },
         // Las que están en uso cuentan para la reserva: se guardan las que faltan para llegar.
