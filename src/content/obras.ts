@@ -91,6 +91,8 @@ export const enum Regla {
   BajoTierra = 5,
   /** Fase 6a-2: el jugador la movió ahí (Mover). */
   Jugador = 6,
+  /** Ficha 15 (systems/plano.ts): cae en la zona de dormitorios del plano de la colonia. */
+  Plano = 7,
 }
 
 export const REGLAS: readonly string[] = [
@@ -101,6 +103,7 @@ export const REGLAS: readonly string[] = [
   "Lejos del agua",
   "Bajo tierra, lejos del viento",
   "Donde lo pusiste tú",
+  "Según el plano: donde se duerme",
 ];
 
 /** Lo que dice la tarjeta de una zona donde el jugador no quiere obras solas. */

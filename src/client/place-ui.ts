@@ -78,7 +78,24 @@ export function tileCardHtml(t: TileMsg): string {
   if (t.noObras) h += noObrasHtml(t.noObras);
   if (t.construir) h += construirHtml(t);
   if (t.sociedad) h += sociedadTileHtml(t.sociedad); // fase 7, tramo 2
+  if (t.plano) h += planoTileHtml(t.plano); // ficha 15
   return h;
+}
+
+/**
+ * Ficha 15 (systems/plano.ts): la zona del plano de la colonia en la tarjeta (solo con la capa 🗺): qué va ahí, por qué
+ * aquí (dos causas), ⊘ Aquí no o Permitir y ↺ Rehacer el plano (con un segundo toque de confirmación).
+ */
+export function planoTileHtml(p: NonNullable<TileMsg["plano"]>): string {
+  const titulo = p.nucleo ? "Núcleo del plano" : p.proxima ? "Lo próximo: dormitorios" : p.zona ? `Zona de ${p.zona.toLowerCase()}` : "Plano";
+  let h = `<h4>🗺 ${esc(titulo)}</h4>`;
+  h += `<p class="card-text">${esc(p.que)}</p>`;
+  if (p.porque.length) h += `<p class="hint">¿Por qué aquí? ${p.porque.map(esc).join(" · ")}.</p>`;
+  const btns: string[] = [];
+  if (p.veto) btns.push(`<button data-act="plano" data-do="permitir">Permitir</button>`);
+  else if (!p.nucleo) btns.push(`<button data-act="plano" data-do="noaqui">⊘ Aquí no</button>`);
+  btns.push(`<button data-act="plano" data-do="rehacer">↺ Rehacer el plano</button>`);
+  return h + `<div class="card-opts">${btns.join("")}</div>`;
 }
 
 /**
