@@ -93,6 +93,10 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     case "trato":
       w.demoTrato = () => send({ type: "demo_trato" });
       break;
+    // Fase 8: demoExterior(): después de fundar en un mundo, rumores, guerras y una hueste en marcha.
+    case "exterior":
+      w.demoExterior = () => send({ type: "demo_exterior" });
+      break;
     // Fase 6d: demoRareza(caso) ("gas", "iman" o el id de un detonante).
     case "rarezas":
       w.demoRareza = (caso: string) => send({ type: "demo_rareza", caso });

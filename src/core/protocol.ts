@@ -16,6 +16,7 @@ import type { WorldView, SiteEval, SiteSuggestion } from "./world";
 import type { TratoView, TratoSlow } from "./comercio";
 import type { HechoVista } from "./elaboracion";
 import type { PuebloView } from "./ciudades";
+import type { DificultadId } from "../content/dificultad";
 import type { SaberView, LineaView, EraView, SaberCommand } from "./saber/api";
 import type { BiografiaView, CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./cronica/api";
 
@@ -38,7 +39,7 @@ export type ToSim =
    * Partida nueva. `world`: el lugar elegido en la pantalla del mundo (MUNDO-01): semilla del mundo y celda.
    * Sin `world`, la montaña templada de siempre (DEFAULT_SITE).
    */
-  | { type: "new"; seed: number; world?: WorldPick }
+  | { type: "new"; seed: number; world?: WorldPick; dificultad?: DificultadId }
   /** Pantalla de elegir lugar (MUNDO-01): genera el mundo de esa semilla y responde "world" (purpose "choose"). */
   | { type: "world"; seed: number }
   /** Evaluación de una celda del mundo en pantalla (el de elegir lugar o el de la partida): responde "site". */
@@ -54,6 +55,8 @@ export type ToSim =
   | { type: "demo_obras"; caso: string }
   /** Fase 7c, `?demo=trato`: llegan comerciantes del clan más cercano ya, con algo apartado para tratar. */
   | { type: "demo_trato" }
+  /** Fase 8, `?demo=exterior`: rumores, guerras y una hueste en marcha en la partida con mundo (src/client/exterior-demo.ts). */
+  | { type: "demo_exterior" }
   /** Fase 6b, `?demo=agua`: "obras" (nasa, pozo y acequia), "aviso" (picar bajo el agua), "crecida" o "dia". */
   | { type: "demo_agua"; caso: string }
   /**

@@ -621,6 +621,54 @@ Cada evento es una plantilla de datos con: precondiciones sobre el mundo, peso d
 
 Para acercarse a la variedad de Dwarf Fortress hace falta mucho contenido, construido de a poco: unas 40 plantillas para que la Era de la Piedra Viva se sienta viva, y varios cientos al final, repartidas entre eras. Los generadores (criaturas, dioses, nombres, textos) multiplican esa variedad sin escribir cada caso a mano.
 
+## Fase 8: mundo exterior y director
+
+Escrita el 22 de diciembre de 2026, antes del código (cimiento 19), para el tramo "mundo exterior y director" de la fase 8 (rama `fase8-mundo`). La historia previa (pueblos, rencores antiguos, figuras, ruinas) es el otro tramo de la fase (`fase8-historia`, contrato `HistoriaPrevia` en `src/core/historia/`); esta sección se une con la suya. Decisión en `docs/decisiones.md`, "Fase 8: mundo exterior, rumores, huestes y dificultad".
+
+*Cimientos 12, 16, 17, 18, 22 y 7. Código: `src/core/exterior/` (bloque "exterior", flujo de azar "exterior"), textos en `src/content/exterior.ts` y `src/content/dificultad.ts`, dibujo y lista en `src/client/world-ui.ts`.*
+
+### La idea en una frase
+
+Fuera de la colonia los clanes guerrean, enferman y pasan hambre por causas que se leen; la colonia se entera tarde, de boca de alguien, y a veces con los números agrandados; y una hueste solo marcha hacia la colonia si hay un agravio o una codicia que se lee, y siempre se sabe de ella antes de que llegue.
+
+### Qué funciona y qué frustra en otros juegos
+
+- **Dwarf Fortress.** Desde la versión 0.47 los ejércitos de las civilizaciones en guerra marchan de verdad por el mapa del mundo y los sitios caen mientras juegas; los visitantes y los mercaderes traen rumores que se leen en las conversaciones. Lo que frustra: el asedio llega con un aviso de una línea cuando ya está en el borde del mapa, sus causas (riqueza exportada, población, una guerra declarada lejos) casi nunca se ven, y los rumores están enterrados en pantallas que nadie abre.
+- **RimWorld.** El narrador (Cassandra, Phoebe, Randy) decide cuándo golpear según la riqueza, los colonos y el tiempo desde el último golpe; la dificultad es aparte y escala la amenaza (de 10 % a 220 %) y otras cosas (ánimo, enfermedades). Lo que funciona: elegir el ritmo al crear la partida y el respiro después de un golpe. Lo que frustra: las incursiones salen de la nada (una facción con la que nunca hablaste), crecen con la riqueza aunque no tengan motivo y casi todas llegan sin aviso.
+- **Lo nuestro:** el ritmo de RimWorld y el mundo de Dwarf Fortress, pero con la causa en el mundo (cimiento 22) y el aviso antes (cimiento 16). El director no fabrica la hueste: decide cuándo un motivo que ya existe puede ponerse en marcha (presupuesto y separación entre golpes).
+
+### Las reglas
+
+1. **Lo de fuera se simula a baja resolución.** Una vez por estación, con las cohortes N2 de los clanes (fase 4): **guerras** entre clanes (por codicia, si uno está apiñado y es belicoso, o por rencor, si hay uno anotado: de una guerra anterior o, desde la historia previa, uno antiguo), **pestes** (por hacinamiento o por contagio de un vecino) y **hambrunas** (invierno en tierra dura con mucha boca, o después de perder una guerra). Cada hecho tiene celda, día, clanes, cuántos y su causa. Bajan de verdad la población de los clanes (y un clan que baja de 8 se dispersa como antes).
+2. **Los rumores llegan tarde y deformados.** La colonia no ve el mundo: oye. Cada hecho llega por quien lo trae: **los nuestros** (una caravana propia que pasó cerca: fiel), **mercaderes** o **viajeros** de un clan cercano al hecho (bastante fiel) o **de boca en boca** (pastores y cazadores: tarda dos días por celda de camino, uno si es una hueste, y es poco fiel). La fidelidad baja con la distancia. Con poca fidelidad los números se agrandan (un rumor crece) y, si es muy poca, no se sabe la causa (salvo la de una hueste, que viaja siempre con ella); nunca se inventa una causa falsa. Un rumor mejor reemplaza al anterior ("Se supo mejor: …").
+3. **Una hueste solo existe con motivo.** Marcha hacia la colonia un clan con **agravio** (los agravios del comercio pesan 30 o más, o un rencor antiguo contra nuestro pueblo) o con **codicia** (belicoso, apiñado, desconfiado y la colonia rica). El director decide si puede salir ahora: no en la red de seguridad, no antes de la separación entre amenazas del ritmo y solo si el presupuesto de amenaza alcanza. Una a la vez.
+4. **Siempre se sabe antes.** La hueste se junta tres días en su clan (se ve "se arman") y marcha a dos días por celda (tres en calmo); la noticia corre a un día por celda. El aviso llega al menos 3 días antes (prueba). Al estar a dos celdas, la ven desde la ladera y el mapa la muestra donde está.
+5. **Qué se decide.** Al llegar el aviso: "Esperarlos" o "Salir con un regalo" (la mitad de lo que piden ahora, y vuelven). Al llegar: "Darles lo que piden" (piedra y mineral, nunca comida: ECON-01) o "No darles nada" (se llevan por la fuerza una parte de la piedra y el mineral, la confianza cae y queda nuestro agravio contra ellos). En la fase 8 nadie muere por una hueste; la sangre es de la fase 9 (guerra y diplomacia). En caótico, quien sale a cerrarles el paso puede quedar herido.
+6. **El director suma lo que el mundo hace posible**, y nada más: rumores (sin carta: una línea y la marca del mapa), **refugiados** de una guerra o una hambruna real (carta: recibirlos o no; no salen en una hambruna propia), **pedidos de ayuda** de un clan amigo que pasa hambre o guerra (carta: mandar comida de lo que sobra o no) y **la hueste** (aviso y llegada). Las cartas de fuera respetan la separación entre cartas que pausan y entre malas del ritmo, como los sucesos raros; el aviso de una hueste nunca se calla, solo espera unas horas si acaba de salir otra carta.
+7. **Niveles de dificultad**, elegibles al crear la partida: **Calmo** (ritmo Madre Musgo y dureza Refugio; las huestes solo por agravio, más lentas y se llevan menos; lo olvidado queda **semi-recordado**: la mitad del camino para recordarlo), **Clásico** (lo de hoy: Viejo Martillo y Crónica; no cambia el equilibrio) y **Caótico** (Hueso Loco y Leyenda: sin ciclo, golpes más seguidos; más guerras fuera, huestes por codicia, se llevan más y pueden herir; los rumores llegan más deformados). La dificultad se guarda con la partida y no se cambia a mitad (como el modo de compromiso de RimWorld, pero sin castigo: es un ajuste del mundo).
+
+### Fichas de vista (cimiento 19)
+
+**Ficha X1 · El rumor en el mapa del mundo.** *Qué se ve:* en la celda del hecho, una marca tenue (un círculo punteado y un signo: ⚔ guerra, ☠ peste, ∅ hambruna, ⚑ hueste), más tenue cuanto menos fiel y cuanto más viejo; desaparece a los dos años. En la lista del mapa, bajo "Se dice que…", una línea por rumor: "⚔ Se dice que los Rok pelean con los Tum, por codicia: a los Rok les falta tierra. Lo trajeron mercaderes del clan Bel hace 3 días; pasó a unos 7 días de camino." Con poca fidelidad: "unos 40 (de oídas)" y "no se sabe por qué". *Mecánica:* saber qué clan pasa hambre o guerra cambia con quién tratar y si recibir refugiados. *Historia:* el primer rumor de cada clase y todo lo que toca a la colonia queda en la crónica (`exterior:<clase>`).
+
+**Ficha X2 · La hueste que se acerca.** *Qué se ve:* en el mapa del mundo, un estandarte rojo con su número en la última celda sabida y una línea punteada hasta la colonia; mientras es rumor, tenue; a la vista, firme y en su celda real cada día. En la lista: "⚑ Una hueste del clan Rok, unos 25, marcha hacia aquí. Por qué: no devolvimos lo que nos dieron (año 3). Llegaría en unos 6 días." *Carta del aviso* (amenaza, pausa): título "Se acerca una hueste", texto con quién, cuántos, qué piden y cuándo llegarían; "¿Por qué?": el agravio o la codicia y quién trajo la noticia. *Carta de la llegada:* "La hueste acampa a la vista", con lo que piden. *Historia:* aviso, regalo, tributo o saqueo quedan en la crónica con la causa (importancia 3 la llegada).
+
+**Ficha X3 · Refugiados y pedidos.** *Qué se ve:* carta con el clan, cuántos y de qué huyen (la guerra con su causa, la peste, el hambre); los que se reciben llegan por la ladera con el apellido y la cultura de su clan (como los migrantes de la fase 4), y su ficha dice de qué huyeron (la crónica lo anota). El pedido de ayuda dice cuánta comida y lo que queda después.
+
+**Ficha X4 · El selector de dificultad.** *Qué se ve:* en la pantalla de elegir lugar, sobre "Fundar aquí", tres botones de 44 px (🌿 Calmo, ⚒ Clásico, 🎲 Caótico) y debajo el lema del elegido en una línea ("Golpes espaciados; lo olvidado queda a medias."). Clásico viene marcado. En el menú de la partida (mapa del mundo, cabecera), la dificultad elegida se lee al lado de la colonia.
+
+### Lo que cuesta
+
+Un sistema por día: los rumores recorren los hechos vivos (pocas decenas) y la hueste avanza una celda; la estación hace unas cuentas por par de clanes cercanos (unos 10 clanes: menos de 50 pares). Sin recorridos del mapa local. Meta: menos de 0,01 ms por tick de media (prueba de costo).
+
+### Ganchos
+
+- **Historia previa (8a):** `RencoresHook` en `src/core/exterior/` lee los rencores antiguos entre clanes y contra nuestro pueblo cuando exista el contrato `HistoriaPrevia`; hasta entonces, solo los que deja una guerra jugada y los agravios del comercio.
+- **Comercio (7c):** los agravios (`agravioPide`) son el motivo de la hueste; pagar tributo o el regalo baja su peso; la caravana propia que vuelve trae los rumores de su camino (`Caravanas.cuentanHook`).
+- **Ciudades (7b):** las otras ciudades del pueblo quedan para después (la hueste va a la ciudad mirada).
+- **Saber (5):** en calmo, `Saber.recuerdoPiso` deja lo olvidado semi-recordado.
+- **Fase 9:** las huestes de aquí son la semilla de la guerra: el rencor que deja un saqueo queda anotado para cuando haya combate.
+
 ## Sucesos raros y una historia que no se repite
 
 Pedido de David (18 de diciembre de 2026): que el mundo tenga muchísimos sucesos raros que **puedan** pasar, plausibles como en la vida real, con harta variedad pero **poco frecuentes**, de modo que cada partida sea distinta de la otra; un sinfín de posibilidades que no necesariamente ocurren y que, cuando ocurren, nacen de la historia, de las decisiones tomadas y de la suerte o la mala suerte. Decisión completa en `docs/decisiones.md` (2026-12-18, "Sucesos raros").
@@ -834,7 +882,7 @@ Qué hace que fracasar valga la pena:
 - **Legado.** Si la civilización cae del todo, la siguiente partida puede empezar en el mismo mundo, siglos después, entre las ruinas de la anterior (ver preguntas).
 - **Avisos claros.** El jugador ve los medidores, las cargas y las tensiones antes de que estallen, con explicaciones en texto (“los mineros culpan al consejo por el derrumbe”).
 
-Niveles de dificultad propuestos: velocidad del coste de complejidad, ritmo del director de eventos (calmo, clásico, caótico, inspirado en los narradores de RimWorld) y si el saber se puede perder del todo o queda “semi-recordado”. *Estado: sin fase asignada; entra con el director de la fase 8 (decisión del review del 19 de diciembre de 2026). Hoy hay una sola dificultad.*
+Niveles de dificultad propuestos: velocidad del coste de complejidad, ritmo del director de eventos (calmo, clásico, caótico, inspirado en los narradores de RimWorld) y si el saber se puede perder del todo o queda “semi-recordado”. *Estado (22 de diciembre de 2026): hecho en la fase 8 ("Fase 8: mundo exterior y director", regla 7): calmo, clásico y caótico se eligen al crear la partida; calmo deja lo olvidado semi-recordado. Falta la velocidad del costo de complejidad de las eras.*
 
 ## Qué es viable en un celular
 
@@ -4024,7 +4072,7 @@ Leyenda: ✅ cerrada · ◐ en curso o hecha en parte · ○ por hacer. Las cond
 | 7 | ◐ tramo 1 | 6, 6a; la ronda del agua, 6b | *(review)* En 20 semillas × 100 años (en GitHub Actions), al menos la mitad tiene un cisma, una disputa de sucesión o una revuelta con su causa en la crónica y un "¿Por qué?" sin cláusulas falsas; el jugador toca la sociedad como mucho una vez por día de juego de media; el costo cumple la meta |
 | 7b | ◐ tramo 1 | 6, 6a; 6c-3 antes de agrandar el mapa | La de la lista |
 | 7c | ✅ tramo 0; ✅ tramo 1 (19 de diciembre de 2026); ○ tramo 2 (después de la 7b tramo 2) | 6g, 7b | La de la lista y las de cada tramo en "Comercio" |
-| 8 | ○ | 4, 6, 6d; 7b para las ciudades viejas del pueblo | *(review)* En 20 mundos, el parecido medio de sus historias previas es ≤ 0,25; en una partida de 30 años al menos una ruina, objeto o rencor del pasado aparece en la crónica de la colonia; generar la historia tarda menos de un minuto en el teléfono |
+| 8 | ◐ mundo exterior y director (rumores, huestes con aviso, refugiados, pedidos, dificultad: rama `fase8-mundo`); historia previa en curso | 4, 6, 6d; 7b para las ciudades viejas del pueblo | *(review)* En 20 mundos, el parecido medio de sus historias previas es ≤ 0,25; en una partida de 30 años al menos una ruina, objeto o rencor del pasado aparece en la crónica de la colonia; generar la historia tarda menos de un minuto en el teléfono |
 | 9 | ○ | 7, 7b, 7c, 6g tramo 2 (armas) | *(review)* En 20 partidas de 100 años, al menos una guerra nace de un agravio o una codicia que la crónica cuenta, y 30 años después siguen sus viudas, rencores o ruinas en la crónica y en la relación con ese pueblo |
 | 10 | ○ | 6b-3, 6c-3, 6g, 7, 7b, 7c | *(review)* En 20 semillas de 300 años con la estrategia de las pruebas, al menos una llega a la Pólvora y menos de la mitad pasa del Hierro; cada saber nuevo pasa la prueba de `seVe`; lo nuevo de cada era suma menos de 0,02 ms por tick |
 | 11 | ○ | 10 | *(review)* La última era se alcanza en alguna semilla larga de las pruebas y en menos de 1 de cada 10; la electricidad no corta al azar |

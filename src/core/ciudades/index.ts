@@ -42,6 +42,7 @@ import { DESCUBRIMIENTOS } from "../../content/saber";
 import { erasOf } from "../eras";
 import { worldOf, WORLD_BLOB } from "../world";
 import { IDIOMA_BLOB } from "../cronica/api";
+import { EXTERIOR_BLOB, mezclarExterior } from "../exterior";
 import { DIALECTO_BASE } from "../idioma";
 import { puebloDe } from "../eras/meters";
 import { siteAt, canSettle, cellDistance, dangerAt, aspectLevels } from "../world/eval";
@@ -1721,6 +1722,7 @@ export function irA(simA: Sim, id: number): { sim: Sim; pf: PathFinder } {
     eA.hist = mA.hist;
     const mundoA = simA.saveHooks.get(WORLD_BLOB)?.();
     const idiomaA = simA.saveHooks.get(IDIOMA_BLOB)?.();
+    const exteriorA = simA.saveHooks.get(EXTERIOR_BLOB)?.();
     mA.durmiendo = true;
     eA.blob = new Uint8Array(saveSim(simA));
     mA.durmiendo = false;
@@ -1741,6 +1743,9 @@ export function irA(simA: Sim, id: number): { sim: Sim; pf: PathFinder } {
     const rb = b.restoreBlobs;
     if (mundoA && rb[WORLD_BLOB]) rb[WORLD_BLOB] = mezclarMundo(mundoA, rb[WORLD_BLOB]);
     if (idiomaA && rb[IDIOMA_BLOB] && mismaLengua(idiomaA, rb[IDIOMA_BLOB])) rb[IDIOMA_BLOB] = idiomaA;
+    // Fase 8: lo que se sabe de fuera también es del pueblo (src/core/exterior).
+    const ext = exteriorA ? mezclarExterior(exteriorA, rb[EXTERIOR_BLOB]) : undefined;
+    if (ext) rb[EXTERIOR_BLOB] = ext;
     const pf = mA.register(b);
     aplicarSueno(b, res);
     return { sim: b, pf };
