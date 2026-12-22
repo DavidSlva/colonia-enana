@@ -87,6 +87,22 @@ const MUDAR: Readonly<Record<number, [number, number, boolean]>> = {
   [OBJ_MUEBLE]: [1, 3, true],
   [OBJ_NICHO]: [1, 3, true],
 };
+/** Ficha 15: qué tipo de obra es cada objeto para el plano de la colonia (`planoHook` de plano.ts). */
+const PLANO_TIPO: Readonly<Record<number, string>> = {
+  [OBJ_TABLA]: "tabla",
+  [OBJ_AHUMADERO]: "ahumadero",
+  [OBJ_VASIJAS]: "vasijas",
+  [OBJ_HORNO]: "horno",
+  [OBJ_ESTANTES]: "estantes",
+  [OBJ_CIRCULO]: "circulo",
+  [OBJ_FOSA]: "fosa",
+  [OBJ_REPISA]: "repisa",
+  [OBJ_TIESTOS]: "tiestos",
+  [OBJ_BANCO]: "banco",
+  [OBJ_LASCAS]: "lascas",
+  [OBJ_TINA]: "tina",
+  [OBJ_TELAR]: "telar",
+};
 /** Comida cruda que guarda cada vasija; cuántas se hacen como mucho; una de cada VASIJA_ROMPE se rompe por día. */
 export const VASIJA_CAP = 25;
 export const VASIJAS_MAX = 12;
@@ -182,6 +198,8 @@ export function vistaOf(sim: Sim): Vista | undefined {
 }
 
 export class Vista {
+  /** Ficha 15 (plano.ts): puntos del plano de la colonia para poner un objeto de tipo `tipo` en `i` (lo pone el plano). */
+  planoHook: ((tipo: string, i: number) => number) | null = null;
   /** Hogueras (casillas) con luz toda la noche, ordenadas. */
   velar: number[] = [];
   private velarSet = new Set<number>();
@@ -369,7 +387,7 @@ export class Vista {
     if (this.tabla < 0) {
       const hp = this.hogueraVieja();
       if (hp < 0) return;
-      this.tabla = this.lugar(hp, 2, TABLA_R, true);
+      this.tabla = this.lugar(hp, 2, TABLA_R, true, OBJ_TABLA);
       if (this.tabla < 0) return;
       this.version++;
     }
@@ -480,7 +498,7 @@ export class Vista {
   ponerCerca(t: number, rmin: number, rmax: number, wall: boolean, near?: number): Objeto | null {
     const c = near ?? this.hogueraVieja();
     if (c < 0) return null;
-    return this.poner(t, this.lugar(c, rmin, rmax, wall));
+    return this.poner(t, this.lugar(c, rmin, rmax, wall, t));
   }
 
   /** Cuántas vasijas hay (con la 6g, la pila de la elaboración; el número del objeto lleva además el brillo). */
@@ -518,7 +536,7 @@ export class Vista {
     const near = hp >= 0 ? hp : i;
     const [rmin, rmax, wall] = o ? (MUDAR[o.t] ?? [2, TABLA_R, true]) : [2, TABLA_R, true];
     // La casilla de hoy sigue ocupada mientras se busca: el lugar nuevo es otro.
-    const to = this.lugar(near, rmin, rmax, wall);
+    const to = this.lugar(near, rmin, rmax, wall, o ? o.t : OBJ_TABLA);
     if (to < 0) return MUDAR_NO.sinLugar;
     if (probar) return null;
     if (o) {
@@ -566,7 +584,7 @@ export class Vista {
       if (o.t === OBJ_PIEDRA || this.libre(o.pos) || espera(m.marks[o.pos])) continue;
       const near = hp >= 0 ? hp : o.pos;
       this.ocupadas.delete(o.pos);
-      const to = o.t === OBJ_ESTANTES ? this.lugar(near, 3, 6, true) : this.lugar(near, 2, TABLA_R, o.t !== OBJ_HORNO);
+      const to = o.t === OBJ_ESTANTES ? this.lugar(near, 3, 6, true, o.t) : this.lugar(near, 2, TABLA_R, o.t !== OBJ_HORNO, o.t);
       if (to < 0) {
         this.ocupadas.add(o.pos);
         continue;
@@ -578,7 +596,7 @@ export class Vista {
     if (hp < 0) return; // sin fuego encendido no se arma nada nuevo (todo nace junto a la hoguera más vieja)
     const nuevo = (t: number, key: string, id: string, rmin: number, rmax: number, wall: boolean) => {
       if (this.objeto(t) || sab?.unlocked(key) !== true) return;
-      const o = this.poner(t, this.lugar(hp, rmin, rmax, wall));
+      const o = this.poner(t, this.lugar(hp, rmin, rmax, wall, t));
       if (o && id) this.usar(id, -1, o.pos);
     };
     nuevo(OBJ_AHUMADERO, "conserva", "ahumado", 2, TABLA_R, true);
@@ -602,7 +620,7 @@ export class Vista {
       const raw = Math.max(0, Math.floor(sim.stock.food - (st?.cooked ?? 0)));
       const want = Math.min(VASIJAS_MAX, Math.ceil(raw / VASIJA_CAP));
       if ((v?.n ?? 0) < want) {
-        if (!v) v = this.poner(OBJ_VASIJAS, this.lugar(hp, 2, TABLA_R, true)) ?? undefined;
+        if (!v) v = this.poner(OBJ_VASIJAS, this.lugar(hp, 2, TABLA_R, true, OBJ_VASIJAS)) ?? undefined;
         if (v) {
           v.n++;
           this.version++;
@@ -722,11 +740,13 @@ export class Vista {
    * Casilla para un objeto cerca de `hp` (una hoguera, o la tumba): libre, sin otro objeto, entre `rmin` y `rmax`
    * casillas y, si `wall`, mejor contra la roca (si no, mejor lejos de ella). -1 si no hay.
    */
-  private lugar(hp: number, rmin: number, rmax: number, wall: boolean): number {
+  private lugar(hp: number, rmin: number, rmax: number, wall: boolean, t = 0): number {
+    const tipo = PLANO_TIPO[t];
+    const plano = tipo ? this.planoHook : null;
     const m = this.sim.map;
     const plane = m.w * m.h;
     const hx = hp % m.w, hy = Math.floor((hp % plane) / m.w), z = Math.floor(hp / plane);
-    let best = -1, bestScore = -1;
+    let best = -1, bestScore = -(1 << 30);
     for (let dy = -rmax; dy <= rmax; dy++)
       for (let dx = -rmax; dx <= rmax; dx++) {
         const r = Math.max(Math.abs(dx), Math.abs(dy));
@@ -740,7 +760,8 @@ export class Vista {
           if (m.inBounds(x + ex, y + ey, z) && !m.walkable(m.idx(x + ex, y + ey, z)) && m.tiles[m.idx(x + ex, y + ey, z)] !== Tile.Water) walls++;
         // La tabla, el ahumadero y los estantes se apoyan contra la roca; el horno y el círculo quedan al aire (sin
         // tapar el paso: lejos de la roca). Luego lo más cerca del fuego; empates por índice.
-        const score = (wall ? (walls > 0 ? 100 : 0) + Math.min(walls, 3) : walls === 0 ? 100 : 0) + (rmax - r) * 10;
+        // Ficha 15: el plano de la colonia lleva la despensa a su zona, la cocina al núcleo y los oficios al taller.
+        const score = (wall ? (walls > 0 ? 100 : 0) + Math.min(walls, 3) : walls === 0 ? 100 : 0) + (rmax - r) * 10 + (plano ? Math.trunc(plano(tipo, i) / 2) : 0);
         if (score > bestScore) {
           bestScore = score;
           best = i;

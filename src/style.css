@@ -986,3 +986,6 @@ body.tira-on #log { max-height: calc(2 * 1.35em); overflow: hidden; }
 .hecho-fila .hecho-nom { flex: 0 0 auto; }
 .hecho-barra { display: flex; flex: 1; height: 8px; border-radius: 4px; overflow: hidden; background: #2a2420; min-width: 40px; }
 .hecho-res { font-size: 0.85em; opacity: 0.85; white-space: nowrap; }
+/* Ficha 15: 🗺 Plano en el menú 🔨 (prendido, con borde ámbar). */
+#build-menu button.bm-plano { border-top: 1px solid #5a4630; min-height: 48px; }
+#build-menu button.bm-plano.on { outline: 2px solid #e8b04a; outline-offset: -2px; background: #3a2e22; }
