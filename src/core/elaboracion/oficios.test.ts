@@ -7,12 +7,12 @@ import { Sim } from "../sim";
 import { registerSystems } from "../systems";
 import { Activity } from "../agents";
 import { stoneAgeOf } from "../systems/stoneage";
-import { obrasOf } from "../systems/obras";
+import { obrasOf, ObraEstado, NOCHES_SUELO } from "../systems/obras";
 import { vistaOf, OBJ_TINA, OBJ_TELAR, OBJ_MUEBLE, OBJ_NICHO } from "../systems/vista";
 import { TICKS_PER_DAY } from "../calendar";
 import { NUM_SKILLS, SKILL_ARTESANIA } from "../systems/worktypes";
 import { elaboracionOf, ELAB_BLOB, ELAB_FORMAT, MUEBLE, parseElabBlob } from ".";
-import { hacerMueble, TINA_DIAS } from "./oficios";
+import { hacerMueble, TINA_DIAS, TELA_REPUESTO, oficiosNivel, OFI_MANTA } from "./oficios";
 import { Forma, Grado, MAT_CUERO, MAT_PIEDRA, MATERIALES } from "../../content/formas";
 import { checkSaveResume } from "../testing/guardado";
 import { saberOf } from "../saber";
@@ -83,6 +83,43 @@ describe("E6 y E7 · huso, telar y mantas", () => {
     expect(e.of.tela + e.of.mantas).toBeGreaterThanOrEqual(2);
     const telar = vistaOf(sim)!.objeto(OBJ_TELAR)!;
     expect(e.tarjeta(telar)!.lineas.join(" ")).toMatch(/Ovillos/);
+  }, 60_000);
+
+  it("arreglos f7: quitar una cama devuelve su manta a la pila y el telar no teje de más", () => {
+    const sim = chica(7);
+    const e = elaboracionOf(sim)!;
+    const ob = obrasOf(sim)!;
+    for (let a = 0; a < sim.agents.count; a++) {
+      (ob as unknown as { fresh(a: number): void }).fresh(a);
+      ob.suelo[a] = NOCHES_SUELO;
+    }
+    ob.planificar();
+    for (const o of ob.obras) o.estado = ObraEstado.Hecha;
+    const camas = ob.lugaresDormir();
+    expect(camas).toBeGreaterThanOrEqual(2);
+    e.of.mantas = camas;
+    e.of.tela = 0;
+    const cama = ob.obras.find((o) => o.estado === ObraEstado.Hecha)!.pos;
+    sim.apply({ type: "obra", pos: cama, act: "quitar" });
+    expect(ob.lugaresDormir()).toBe(camas - 1);
+    expect(e.of.mantas).toBe(camas - 1);
+    expect(e.of.tela).toBe(1);
+    // El dibujo (ficha G31): una manta por cama que la tiene, ninguna en la casilla de la cama quitada.
+    let dibujadas = 0;
+    for (let z = 0; z < sim.map.d; z++) {
+      const v = oficiosNivel(e, z);
+      for (let k = 0; k + 2 < v.length; k += 3)
+        if (v[k + 2] === OFI_MANTA) {
+          dibujadas++;
+          expect(sim.map.idx(v[k], v[k + 1], z)).not.toBe(cama);
+        }
+    }
+    expect(dibujadas).toBe(camas - 1);
+    // Con ovillos de sobra, el telar solo llega a una manta por cama y el repuesto.
+    e.of.hilo = 40;
+    dias(sim, 6);
+    expect(e.of.mantas).toBeLessThanOrEqual(ob.lugaresDormir());
+    expect(e.of.tela + e.of.mantas).toBeLessThanOrEqual(ob.lugaresDormir() + TELA_REPUESTO);
   }, 60_000);
 
   it("con mantas para todas las camas, el cuarto suma un punto que se nombra", () => {

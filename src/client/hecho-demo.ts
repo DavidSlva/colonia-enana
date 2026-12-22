@@ -14,6 +14,8 @@ import { elaboracionOf, FL_PULIDA, FL_EXPEDICION, FL_RESINA, FL_FIRMA, MUEBLE, E
 import { Forma, Grado, MAT_PIEDRA, MAT_PIEL, MAT_MADERA, NUM_PTS } from "../content/formas";
 import { HEARTH_COST } from "../core/systems/tuning";
 import { saberOf } from "../core/saber";
+import { obrasOf, ObraEstado, NOCHES_SUELO } from "../core/systems/obras";
+import { ObraTipo } from "../content/obras";
 import { DESCUBRIMIENTOS } from "../content/saber";
 
 /** Índices de MATERIALES (src/content/formas.ts). */
@@ -157,6 +159,40 @@ export function demoHecho(sim: Sim): [number, number, number] | null {
     el.maestros.set(ag.nameId[vivos[0]], 0);
     vi.ponerN(nicho, Forma.Percutor);
   }
+  // Arreglos f7 (ficha G31): camas hechas junto al fuego, todas con su manta menos una; quien hila y quien hizo un
+  // mueble hoy, descansando junto a la hoguera; y las tablas que se secan junto al banco para el próximo mueble.
+  const ob = obrasOf(sim);
+  if (ob) {
+    const obx = ob as unknown as { fresh(a: number): void; acabar(o: unknown, a: number): void };
+    for (const a of vivos) {
+      obx.fresh(a);
+      ob.suelo[a] = NOCHES_SUELO;
+    }
+    ob.planificar();
+    for (const o of ob.obras) {
+      if ((o.tipo !== ObraTipo.Jergon && o.tipo !== ObraTipo.Nicho) || o.estado === ObraEstado.Hecha) continue;
+      for (const c of o.camas.length ? o.camas : [o.pos]) if (m.tiles[c] !== Tile.Open) m.setTile(c, Tile.Open);
+      if (m.tiles[o.pos] !== Tile.Open) m.setTile(o.pos, Tile.Open);
+      obx.acabar(o, -1);
+    }
+    el.of.mantas = Math.max(0, ob.lugaresDormir() - 1);
+  }
+  el.of.muebleDias = 1;
+  const libres = vivos.slice(xs.length);
+  const quien = [libres[0] ?? vivos[vivos.length - 1], libres[1] ?? vivos[Math.max(0, Math.min(xs.length, vivos.length) - 1)]];
+  // Sin un octavo, el último minero deja su roca y su pico: hoy hizo un mueble y descansa con la azuela.
+  if (!libres[1] && xs.length) {
+    const x = xs[Math.min(xs.length, vivos.length) - 1];
+    sim.apply({ type: "designate", x0: x, y0: y, x1: x, y1: y, z, mark: Mark.None });
+    el.perder(quien[1]);
+  }
+  quien.forEach((a, j) => {
+    const x = hx - 2 + j * 4;
+    if (m.inBounds(x, hy, z) && m.tiles[m.idx(x, hy, z)] === Tile.Open) ag.pos[a] = m.idx(x, hy, z);
+    ag.activity[a] = Activity.Idle;
+  });
+  el.of.hila = ag.nameId[quien[0]];
+  el.of.carpintero = ag.nameId[quien[1]];
   el.version++;
   el.sincronizarObjetos();
   return [hx, hy + 2, z];

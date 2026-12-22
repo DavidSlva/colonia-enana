@@ -522,6 +522,12 @@ export const FLAG_ODRE = 0x8000;
 export const GEAR_CHISPA = 0x8000;
 /** Fase 6g, tramo 3: aprendiz formal (pose de alcanzar: un brazo estirado) y niño que juega a hacer (juguete en la mano). */
 export const FLAG_APRENDIZ = 0x200, FLAG_JUGUETE = 0x400;
+/**
+ * Arreglos f7 (deuda de dibujo de la 6g, tramo 3; ficha G31): quien hila hoy y descansa (pose de hilar con el huso) y
+ * quien hizo un mueble hoy y descansa (la azuela en la mano). FLAG_AZUELA usa un bit de la mano vieja, libre desde la
+ * 6g (CIE6-16: la mano va en A_GEAR). Los dibuja client/hecho-aparte.ts.
+ */
+export const FLAG_HILA = 0x800, FLAG_AZUELA = 0x10;
 export const handFlags = (h: number): number => ((h & FLAG_HAND_MASK) << FLAG_HAND_SHIFT) | (h & 16 ? FLAG_HAND_HI : 0);
 export const handOfFlags = (f: number): number => ((f >> FLAG_HAND_SHIFT) & FLAG_HAND_MASK) | (f & FLAG_HAND_HI ? 16 : 0);
 /** Bits del tercer valor de `Snapshot.hearths` (fase 6e): encendida, dormida ahora (brasa) y con luz toda la noche. */
@@ -686,6 +692,11 @@ export interface Snapshot {
   plots?: Int32Array;
   /** Fase 6f: el semillero del nivel visible (x, y, llenado 0..2), o vacío si no hay. Como `plots`. */
   semillero?: Int32Array;
+  /**
+   * Arreglos f7 (ficha G31; elaboracion/oficios.ts `oficiosNivel`): lo de los oficios del nivel visible, de a tres:
+   * x, y y tipo (17 la manta sobre una cama, 18 las tablas secándose junto al banco). Viene en cada foto (son pocas).
+   */
+  oficios?: Int16Array;
 }
 
 /**

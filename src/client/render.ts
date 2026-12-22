@@ -17,7 +17,7 @@ import { dateOf } from "../core/calendar";
 import { TICKS_PER_DAY } from "../core/calendar";
 import {
   type Snapshot, AGENT_STRIDE, A_X, A_Y, A_ACT, A_HUNGER, A_ID, A_PERSON, A_MOOD, A_FLAGS, A_GEAR, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER,
-  FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, FLAG_APRENDIZ, FLAG_JUGUETE, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_R_SHIFT,
+  FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, FLAG_APRENDIZ, FLAG_JUGUETE, FLAG_HILA, FLAG_AZUELA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_R_SHIFT,
   FAUNA_STRIDE, F_ID, F_SPECIES, F_X, F_Y, F_FLAGS, FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK,
 } from "../core/protocol";
 import { type Camera } from "./camera";
@@ -1206,6 +1206,12 @@ export class Renderer {
     if ((ov.plots || ov.semillero) && this.drawBancales(tx0, ty0, tx1, ty1, ov, far)) life = true;
     // Fase 6a: zonas "No aquí", jergones y rincones, y el fantasma de lo que harán solos.
     if (!far) this.drawObras(tx0, ty0, tx1, ty1, ov.still ? 0 : ov.time);
+    // Arreglos f7 (ficha G31): la manta sobre la cama y las tablas que se secan (client/hecho-aparte.ts, aparte).
+    const ofi = this.snap?.oficios;
+    if (!far && ofi && ofi.length && OBJETO.f)
+      for (let k = 0; k + 2 < ofi.length; k += 3)
+        if (ofi[k] >= tx0 && ofi[k] < tx1 && ofi[k + 1] >= ty0 && ofi[k + 1] < ty1)
+          OBJETO.f(this.ctx, ofi[k + 2], this.ox + ofi[k] * this.ts, this.oy + ofi[k + 1] * this.ts, this.ts, 0, ov.time, this.snap?.estilo ?? -1);
     // Fase 6e: la tabla de muescas y el brillo de la primera vez.
     if (!far) this.drawVista(tx0, ty0, tx1, ty1, ov);
     // Fase 6b, segunda parte: puestos, nasas, pozos, acequias, gotas de aviso, vega, limo y grietas.
@@ -1715,7 +1721,7 @@ export class Renderer {
         ctx.fillRect(px + 3 * u, py + (child ? 7 : 5) * u, 6 * u, Math.max(1, u * 0.5));
       }
       // Fase 6g, tramo 3: el odre al cinto y la chispa de la mano encendida (client/hecho-aparte.ts, cargado aparte).
-      if (ENCIMA.f && (flags & (FLAG_ODRE | FLAG_ABRIGO | FLAG_APRENDIZ | FLAG_JUGUETE) || hand & 0x8000) && act !== Activity.Sleeping)
+      if (ENCIMA.f && (flags & (FLAG_ODRE | FLAG_ABRIGO | FLAG_APRENDIZ | FLAG_JUGUETE | FLAG_HILA | FLAG_AZUELA) || hand & 0x8000) && act !== Activity.Sleeping)
         ENCIMA.f(ctx, px, py, ts, flags, hand & 0x8000 ? 1 : 0, ov.time, child, s.estilo ?? -1);
       // Un solo ícono, por prioridad: crisis > reclutado > hambre > ánimo bajo > durmiendo.
       const mood = ag[k + A_MOOD];

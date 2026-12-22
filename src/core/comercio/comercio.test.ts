@@ -16,7 +16,10 @@ import { Tile } from "../map";
 import { comercioOf, COMERCIO_BLOB, SOCIAL, mismaPieza, type Comercio, type Propuesta } from ".";
 import { aplicar, pideDe, meta, bienDe, estacion } from "./valor";
 import { GRADOS } from "../../content/formas";
-import { NUM_SKILLS } from "../people/people";
+import { NUM_SKILLS, People } from "../people/people";
+import { ELDER_AGE } from "../people/life";
+import { climateOf } from "../systems/clima";
+import { Tier, Activity } from "../agents";
 import {
   Cat,
   CATS,
@@ -896,5 +899,34 @@ describe("tramo 1: guardar y seguir", () => {
     expect(b.hz[1 * NUM_CATS + Cat.Piedra]).toBe(3);
     expect(b.stats.dados.length).toBe(NUM_CATS);
     expect(Array.from(b.cul)).toEqual(Array.from(co.cul));
+  });
+});
+
+describe("arreglos f7: las pieles de los mayores no son excedente", () => {
+  it("la reserva de cuero suma las pieles que la elaboración guarda donde hiela (pielPiso) y no se apartan para tratar", () => {
+    const { sim, co } = game();
+    const cl = climateOf(sim);
+    if (!cl.cold.some((x) => x)) (cl.cold as boolean[])[3] = true;
+    const pe = sim.people as People;
+    const ag = sim.agents;
+    // Dos mayores vivos: la colonia les guarda una piel suelta a cada uno.
+    let puestos = 0;
+    for (let a = 0; a < ag.count && puestos < 2; a++)
+      if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) {
+        pe.age0[ag.nameId[a]] = ELDER_AGE;
+        puestos++;
+      }
+    const el = elaboracionOf(sim)!;
+    const piso = el.pielPiso();
+    expect(piso).toBeGreaterThanOrEqual(2);
+    const bocas = Math.max(1, ag.alive);
+    stoneAgeOf(sim)!.hide = bocas + piso;
+    const e = co.fuente.existencias().find((q) => q.cat === Cat.Cuero)!;
+    expect(e.reserva).toBe(bocas + piso);
+    expect(e.porque).toMatch(/guardadas para los mayores/);
+    expect(co.apartado(e)).toBe(0);
+    // Lo que pasa de las dos cuentas sí se aparta.
+    stoneAgeOf(sim)!.hide = bocas + piso + CATS[Cat.Cuero].lote;
+    expect(co.apartado(co.fuente.existencias().find((q) => q.cat === Cat.Cuero)!)).toBe(1);
   });
 });
