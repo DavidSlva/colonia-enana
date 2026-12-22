@@ -46,7 +46,7 @@
 import { Sim } from "./sim";
 import { Activity, Agents } from "./agents";
 import { GameMap } from "./map";
-import { LOCAL_GEN_VERSION, generateMap, repairMaterials } from "./worldgen";
+import { LOCAL_GEN_VERSION, MISMO_GEN, generateMap, repairMaterials } from "./worldgen";
 import { SITE_BLOB, decodeSiteBlob } from "./lugar";
 import { DEFAULT_SITE, type SiteParams } from "./world/site";
 import { DEFLATE_CODEC, type SaveCodec } from "./deflate";
@@ -569,7 +569,8 @@ function readV6(buf: ArrayBuffer, hd: SaveHeader, size: number): Sim {
   const { mapVersion, stock } = readStock(dv);
   if (buf.byteLength < HEADER_BYTES + V6_EXTRA) throw new LoadError(DAMAGED_SAVE);
   const gen = dv.getUint32(HEADER_BYTES, true);
-  if (gen !== LOCAL_GEN_VERSION) throw new LoadError(gen > LOCAL_GEN_VERSION ? NEWER_SAVE : DAMAGED_SAVE, `generador local ${gen}, este usa el ${LOCAL_GEN_VERSION}`);
+  // Fase 8b: la 2 da el mismo mapa que la 3 en un lugar sin ruinas (las partidas de antes no las tienen).
+  if (!MISMO_GEN.includes(gen)) throw new LoadError(gen > LOCAL_GEN_VERSION ? NEWER_SAVE : DAMAGED_SAVE, `generador local ${gen}, este usa el ${LOCAL_GEN_VERSION}`);
   const split = saveParts(buf);
   if (!split) throw new LoadError(DAMAGED_SAVE);
   const dec = new TextDecoder();
@@ -639,7 +640,7 @@ function materialsFor(hd: SaveHeader, p: Parsed, site: SiteParams): { mats: Uint
     m.mats.set(gen.mats);
     for (const [i, mat] of p.diff ?? []) m.mats[i] = mat;
   }
-  const same = !!gen && p.gen === LOCAL_GEN_VERSION;
+  const same = !!gen && p.gen !== undefined && MISMO_GEN.includes(p.gen);
   // Con el mismo generador, `gen` tiene los mismos tipos de casilla de origen; si no, se corrige contra él.
   repairMaterials(m, gen && !same ? gen : m, hd.seed, site);
   // El mapa generado sirve de base para el próximo guardado (no se genera de nuevo).

@@ -37,6 +37,8 @@ import {
 
 export * from "./api";
 export { generarHistoria, LARGOS } from "./gen";
+export { conRuinas, ruinasOf, parseRuinasBlob, RUINAS_BLOB, type RuinasModule } from "./ruinas";
+import { installRuinas, ruinasOf } from "./ruinas";
 
 export const HISTORIA_SABE_BLOB = "historia-sabe";
 const HISTORIA_FORMAT = 1;
@@ -231,6 +233,8 @@ export function installHistoria(sim: Sim, largo: Largo = "media"): HistoriaModul
   sim.saveHooks.set(HISTORIA_BLOB, () => enc.slice(0));
   sim.saveHooks.set(HISTORIA_SABE_BLOB, () => mod.serializeSabe());
   sim.addSystem({ name: "historia", period: TICKS_PER_DAY, offset: TICKS_PER_DAY - 611, run: () => mod.run() });
+  // Fase 8b: las ruinas del mapa local, sus hallazgos y lo que trae el río (bloque "ruinas").
+  installRuinas(sim, mod);
   return mod;
 }
 
@@ -293,6 +297,7 @@ export function historiaVista(sim: Sim): HistoriaVista | null {
       propio: h.pueblos[s.pueblo]?.propio ?? false,
       restos: s.restos.map((r) => RESTO_TEXTO[r]).join(", "),
       saber: s.saber.map(saberNombre),
+      estudio: ruinasOf(sim)?.estudioDe(s.id) ?? -1,
     }));
   // Por siglos, de lo más viejo a lo más nuevo.
   const siglos: HistoriaVista["siglos"] = [];
@@ -323,5 +328,6 @@ export function historiaVista(sim: Sim): HistoriaVista | null {
     return ANTES.figura(f.nombre, f.epiteto, P(f.pueblo), ANTES.papel[f.papel]);
   });
   const { sabidos: n, total } = mod.faltan();
-  return { anios: h.anios, ruinas, siglos, pueblos, rencores, perdido, figuras, faltan: total - n, sabidos: n, total };
+  const hallado = ruinasOf(sim)?.halladoLineas() ?? [];
+  return { anios: h.anios, ruinas, siglos, pueblos, rencores, perdido, figuras, faltan: total - n, sabidos: n, total, hallado };
 }

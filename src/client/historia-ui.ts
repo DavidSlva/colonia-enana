@@ -12,7 +12,7 @@ type Ruina = HistoriaVista["ruinas"][number];
 function ruinaRow(r: Ruina): string {
   return (
     `<button class="clan-row" data-ruina="${r.id}" style="--rel:${r.propio ? "#ffd36b" : "#9c8a70"}"><span class="ci">🏚</span>` +
-    `<span class="cw"><b>${esc(r.nombre)}</b><small>«${esc(r.glosa)}» · ${esc(r.linea)}</small></span><span class="chev">›</span></button>`
+    `<span class="cw"><b>${esc(r.nombre)}</b><small>«${esc(r.glosa)}»${(r.estudio ?? -1) >= 0 ? ` · estudiada ${r.estudio} %` : ""} · ${esc(r.linea)}</small></span><span class="chev">›</span></button>`
   );
 }
 
@@ -30,6 +30,7 @@ export function historiaPaginaHtml(v: HistoriaVista): string {
       .map((p) => `<li${p.propio ? ' class="hist-propio"' : ""}><span class="fk">${esc(p.nombre)}</span><span class="fv">${p.glosa ? `«${esc(p.glosa)}». ` : ""}${esc(p.linea)}</span></li>`)
       .join("")}</ul>`;
   if (v.ruinas.length) h += `<h4>Ruinas</h4><div class="clan-list">${v.ruinas.map(ruinaRow).join("")}</div>`;
+  if (v.hallado?.length) h += `<h4>Lo hallado</h4><ul class="site-list">${v.hallado.map((t) => `<li class="visit"><b>🏺</b>${esc(t)}</li>`).join("")}</ul>`;
   if (v.rencores.length) h += `<h4>Rencores que siguen</h4><ul class="site-list">${v.rencores.map((t) => `<li class="visit"><b>⚡</b>${esc(t)}</li>`).join("")}</ul>`;
   if (v.perdido.length) h += `<h4>Saber perdido</h4><ul class="site-list">${v.perdido.map((t) => `<li class="visit"><b>🕯</b>${esc(t)}</li>`).join("")}</ul>`;
   if (v.figuras.length) h += `<h4>Nombres que quedaron</h4><ul class="site-list">${v.figuras.map((t) => `<li class="visit"><b>👤</b>${esc(t)}</li>`).join("")}</ul>`;
@@ -46,8 +47,9 @@ export function ruinaHtml(r: Ruina): string {
   const row = (k: string, val: string) => rows.push(`<li><span class="fk">${k}</span><span class="fv">${val}</span></li>`);
   row("Qué fue", esc(r.linea));
   if (r.restos) row("Se ve", esc(r.restos));
+  if ((r.estudio ?? -1) >= 0) row("Estudiada", `${r.estudio} %: sus restos enseñan lo que sabían`);
   if (r.saber.length) row("Se perdió", r.saber.map((s) => `«${esc(s)}»`).join(", "));
-  if (r.propio) row("Es nuestra", "Fue de nuestros antepasados");
+  if (r.propio) row("Es nuestra", "Fue de nuestros antepasados: una expedición puede reclamarla");
   return (
     `<button class="link" id="w-historia-back" data-historia>‹ Lo que pasó antes</button>` +
     `<div class="site-head"><span class="site-tag">🏚 Ruina${r.propio ? " de los nuestros" : ""}</span><h2>${esc(r.nombre)}</h2><p class="site-sum">«${esc(r.glosa)}»</p></div>` +

@@ -3,6 +3,7 @@ import { rng } from "./rng";
 import { Mat, MATERIAL_DEFS } from "./materials";
 import { Biome, Geology, DEFAULT_SITE, type SiteParams } from "./world/site";
 import { hash3, valueNoise } from "./world/noise";
+import { dibujarRuinas } from "./world/ruinas-mapa";
 
 /**
  * Mapa local según el lugar (fase 4; decisión "Mapa local según el lugar" en docs/decisiones.md).
@@ -22,10 +23,13 @@ import { hash3, valueNoise } from "./world/noise";
 
 /**
  * Versión del generador del mapa local. 1: fase 4 con ruido en flotantes y Math.sin en el río; 2: ruido entero
- * (AUD4-11). El guardado v5 la anota: con otra versión, los materiales se rehacen con este generador y se corrigen
+ * (AUD4-11); 3: las ruinas de la historia previa (fase 8b, `site.ruinas`, world/ruinas-mapa.ts). Sin `site.ruinas` la
+ * 3 da exactamente el mapa de la 2, así que el guardado las trata como el mismo generador (`MISMO_GEN`). El guardado v5 la anota: con otra versión, los materiales se rehacen con este generador y se corrigen
  * según el tipo de casilla guardado (`repairMaterials`).
  */
-export const LOCAL_GEN_VERSION = 2;
+export const LOCAL_GEN_VERSION = 3;
+/** Versiones del generador que dan el mismo mapa que la actual para un lugar sin ruinas (las partidas de antes). */
+export const MISMO_GEN: readonly number[] = [2, 3];
 
 /** Superficie según el bioma. Densidades por casilla; bosquecillos por cada 1024 casillas de la superficie. */
 interface BiomeDef {
@@ -180,6 +184,9 @@ export function generateMap(w: number, h: number, d: number, seed: number, site:
 
   // 4. Superficie según el bioma: plantas leñosas, agua.
   surface(m, ms, site, bio);
+
+  // 5. Fase 8b: las ruinas de los de antes (flujo propio "ruinas"; sin ruinas, nada cambia).
+  if (site.ruinas?.length) dibujarRuinas(m, site.ruinas, ms);
 
   // Zona de llegada despejada en el centro de la superficie.
   const cx = w >> 1;

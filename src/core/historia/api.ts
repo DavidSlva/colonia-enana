@@ -243,7 +243,7 @@ export function rencoresContraPropio(h: HistoriaPrevia): { clan: number; r: Renc
 export interface HistoriaVista {
   anios: number;
   /** Ruinas sabidas: celda, nombre, de quién, cuándo y por qué cayó; `propio` si es del propio pueblo. */
-  ruinas: { id: number; x: number; y: number; nombre: string; glosa: string; linea: string; propio: boolean; restos: string; saber: string[] }[];
+  ruinas: { id: number; x: number; y: number; nombre: string; glosa: string; linea: string; propio: boolean; restos: string; saber: string[]; estudio?: number }[];
   /** Párrafos de la página, por siglos, con lo sabido. */
   siglos: { titulo: string; lineas: string[] }[];
   /** Pueblos que se conocen: nombre, estado ("vive: el clan X" o "cayó hace N años por…"). */
@@ -256,4 +256,6 @@ export interface HistoriaVista {
   /** Lo sabido sobre el total, para la barra ("12 de 40"). */
   sabidos: number;
   total: number;
+  /** (8b) Lo hallado: artefactos con su origen, en líneas. Estudio de cada ruina en `ruinas[].estudio` (−1: nadie la halló). */
+  hallado?: string[];
 }

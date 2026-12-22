@@ -60,9 +60,18 @@ export const enum Mat {
   CardoDulce = 38,
   TierraHelada = 39, // tierra (Tile.Soil) de la tundra, no comida: quedó aquí porque los ids no se reordenan
   HongoLadera = 40,
+  // Fase 8b: lo que queda de los de antes (ruinas en el mapa local, worldgen.ts). Muros: Tile.Rock; restos: suelo abierto.
+  Mampuesto = 41,
+  Tiestos = 42,
+  Escoria = 43,
+  Pesas = 44,
+  Muescas = 45,
+  Huesos = 46,
+  Tumba = 47,
+  Ceniza = 48,
 }
 
-export type MatKind = "ninguno" | "roca" | "mineral" | "gema" | "carbon" | "tierra" | "cubierta" | "planta" | "comida";
+export type MatKind = "ninguno" | "roca" | "mineral" | "gema" | "carbon" | "tierra" | "cubierta" | "planta" | "comida" | "resto";
 
 export interface MaterialDef {
   /** Nombre para el jugador (minúsculas salvo nombre propio; se usa en frases). */
@@ -123,6 +132,14 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   D("cardo dulce", "comida", 100, "Planta espinosa de pulpa dulce: aguanta la sequía."),
   D("tierra helada", "tierra", 160, "Tierra que nunca se deshiela del todo. Cuesta picarla."),
   D("hongos de ladera", "comida", 100, "Hongos silvestres de la ladera."),
+  D("mampuesto viejo", "roca", 55, "Piedras puestas a mano por los de antes: un muro caído. Se desarma fácil."),
+  D("tiestos", "resto", 100, "Pedazos de vasijas de los de antes: dicen cómo cocían el barro."),
+  D("escoria", "resto", 100, "Escoria negra y vidriosa: aquí se fundió algo."),
+  D("pesas de telar", "resto", 100, "Pesas de barro con agujero: colgaban los hilos de un telar."),
+  D("palos con muescas", "resto", 100, "Palos con muescas en fila: alguien contaba algo."),
+  D("huesos", "resto", 100, "Huesos viejos, blanqueados por los años."),
+  D("tumba vieja", "resto", 100, "Una losa plana sobre un muerto de los de antes."),
+  D("ceniza de un hogar", "resto", 100, "Un hogar frío: piedras ennegrecidas y ceniza apretada."),
 ];
 
 export const NUM_MATERIALS = MATERIAL_DEFS.length;

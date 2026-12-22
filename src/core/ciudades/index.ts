@@ -47,6 +47,8 @@ import { DIALECTO_BASE } from "../idioma";
 import { puebloDe } from "../eras/meters";
 import { siteAt, canSettle, cellDistance, dangerAt, aspectLevels } from "../world/eval";
 import { saveSim, loadSim, LoadError, NEWER_SAVE, DAMAGED_SAVE } from "../save";
+import { historiaOf, conRuinas } from "../historia";
+import { RUINAS } from "../../content/historia";
 import { MATERIAL_DEFS } from "../materials";
 import { releaseJob } from "../systems/jobs";
 import type { SystemsState } from "../systems/state";
@@ -1090,6 +1092,14 @@ export class CiudadesModule {
       }
     out.sort((a, b) => b.score - a.score || a.y - b.y || a.x - b.x);
     const pick: LugarAldea[] = [];
+    // Fase 8b: una ruina de los nuestros a alcance sale primero (reclamarla funda la ciudad sobre sus restos).
+    const hist = historiaOf(this.sim)?.h;
+    if (hist)
+      for (const s of hist.sitios) {
+        if (!s.reclamable || pick.length >= 1 || !this.lugarValido(s.x, s.y).ok) continue;
+        const dias = this.diasA(s.x, s.y);
+        pick.push({ x: s.x, y: s.y, lugar: s.nombre, dias, linea: RUINAS.reclamarLinea(s.nombre, dias) });
+      }
     for (const o of out) {
       if (pick.some((q) => cellDistance(q.x, q.y, o.x, o.y) < 2 || q.lugar === o.lugar)) continue;
       pick.push({ x: o.x, y: o.y, lugar: o.lugar, dias: o.dias, linea: o.linea });
@@ -1257,10 +1267,14 @@ export class CiudadesModule {
     this.exped = null;
     const id = this.sig++;
     const seed = new Rng(sim.seed, `ciudad:${id}`).nextU32();
-    const site = siteAt(worldOf(sim)!.world, e.x, e.y);
+    let site = siteAt(worldOf(sim)!.world, e.x, e.y);
     const nom = sim.lengua?.fresh(0, "lugar", seed);
-    const nombre = nom?.word || site.placeName || `la aldea ${id}`;
-    const glosa = nom?.gloss ?? "";
+    // Fase 8b: las ruinas cercanas entran al mapa de la hija; si es una ruina de los nuestros, la ciudad toma su nombre.
+    const hist = historiaOf(sim)?.h;
+    if (hist) site = conRuinas(site, hist);
+    const rec = hist?.sitios.find((s) => s.reclamable && s.x === e.x && s.y === e.y);
+    const nombre = rec?.nombre || nom?.word || site.placeName || `la aldea ${id}`;
+    const glosa = rec ? rec.glosa : (nom?.gloss ?? "");
     const era = erasOf(sim)?.st.era ?? 0;
     const blob = crearHija(this.register, { id, seed, site, tick: sim.tick, gente: e.gente, comida: e.comida, piedra: e.piedra, era, nombre, w: sim.map.w, h: sim.map.h, d: sim.map.d });
     const madre = this.tasasDe(this.entry(this.actual)!);
@@ -1277,6 +1291,7 @@ export class CiudadesModule {
     const marcha = e.percances?.length ? T.llegoPorqueCamino(e.dias, partesFrase(e.percances)) : T.llegoPorque(e.dias);
     sim.addCard({ title: T.llegoTitulo(nombre), text: T.llegoTexto(e.gente.length, nombre, glosa, e.lugar), options: [], gravity: "buena", cause: marcha });
     this.anotar(id, T.cronicaFunda(e.gente.length, nombre), 3, e.gente.filter((f) => f.g !== undefined).map((f) => ({ g: f.g!, nombre: f.name })));
+    if (rec) this.anotar(id, RUINAS.cronicaReclamar(rec.nombre, -(rec.cae ?? 0)), 3);
   }
 
   /** Lo que suman las otras ciudades a la era del pueblo (DREV-02), o null con una sola ciudad. */

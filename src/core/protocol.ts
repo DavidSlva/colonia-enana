@@ -355,6 +355,8 @@ export interface TileMsg {
   construir?: ConstruirTile;
   /** Fase 7, tramo 2: la piedra del habla, el lugar del rito, lo disputado, los turnos del pozo, o "Aquí el rito". */
   sociedad?: SociedadTile;
+  /** Fase 8b: la casilla es de una ruina de los de antes (nombre, qué fue y cuánto se estudió). */
+  ruina?: string;
   /** Ficha 15 (systems/plano.ts): la zona del plano de la colonia de la casilla (la pantalla la muestra con la capa 🗺). */
   plano?: PlanoTile;
 }
