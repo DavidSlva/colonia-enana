@@ -193,6 +193,8 @@ export interface HistoriaPrevia {
   sucesos: SucesoPrevio[];
   rencores: RencorPrevio[];
   perdido: SaberPerdidoPrevio[];
+  /** Edades de la historia: tramos de años con lo que más pesó (8c puede tomar el tema de la última para el ánimo del mundo). */
+  edades?: { desde: number; hasta: number; tema: "auge" | "guerras" | "peste" | "frio" | "sequia" }[];
 }
 
 // --- Consultas que usan las demás partes (puras) ---

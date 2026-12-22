@@ -986,3 +986,11 @@ body.tira-on #log { max-height: calc(2 * 1.35em); overflow: hidden; }
 .hecho-fila .hecho-nom { flex: 0 0 auto; }
 .hecho-barra { display: flex; flex: 1; height: 8px; border-radius: 4px; overflow: hidden; background: #2a2420; min-width: 40px; }
 .hecho-res { font-size: 0.85em; opacity: 0.85; white-space: nowrap; }
+
+/* Fase 8a: "Lo que pasó antes" (src/client/historia-ui.ts) */
+.hist-bar { height: 8px; border-radius: 4px; background: #2a231c; overflow: hidden; margin: 6px 0 2px; }
+.hist-bar i { display: block; height: 100%; background: #ffd36b; }
+.hist-siglo { margin: 6px 0 10px; }
+.hist-siglo b { display: block; font-size: 13px; color: #ffd36b; margin-bottom: 2px; }
+.hist-siglo p { margin: 2px 0; font-size: 13px; line-height: 1.4; }
+.hist-propio .fk { color: #ffd36b; }

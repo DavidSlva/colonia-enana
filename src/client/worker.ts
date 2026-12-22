@@ -68,6 +68,7 @@ import { gearOf } from "./hand";
 import { elaboracionOf } from "../core/elaboracion";
 import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
+import { historiaVista, historiaDe } from "../core/historia";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -563,6 +564,10 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (pick && Number.isInteger(pick.x) && Number.isInteger(pick.y)) {
         const w = choice && choice.seed === pick.seed >>> 0 ? choice : generateWorld(pick.seed >>> 0);
         if (canSettle(w, pick.x, pick.y)) site = siteAt(w, pick.x, pick.y);
+        // Fase 8a: el pasado del mundo se genera aquí (queda en caché para registerSystems) y su costo va al registro.
+        const t0 = performance.now();
+        const h = historiaDe(w);
+        diag.anotar("info", "partida", `Historia previa: ${h.anios} años, ${h.pueblos.length} pueblos, ${h.sucesos.length} sucesos en ${Math.round(performance.now() - t0)} ms`);
       }
       choice = null;
       start(new Sim({ w: 128, h: 128, d: 10, colonists: FOUNDERS, seed: msg.seed >>> 0, site }));
@@ -705,7 +710,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         if (!mod) post({ type: "world", purpose: "game", view: null, suggestions: [] });
         else
           postWorld({
-            type: "world", purpose: "game", view: worldViewOf(sim), suggestions: [], colony: evaluateCellOf(sim, mod.x, mod.y),
+            type: "world", purpose: "game", view: { ...worldViewOf(sim)!, historia: historiaVista(sim) }, suggestions: [], colony: evaluateCellOf(sim, mod.x, mod.y),
             members: clanMembers(), tick: sim.tick,
           });
       }
