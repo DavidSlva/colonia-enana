@@ -287,8 +287,9 @@ export class Leyes implements LeyGanchos {
         const a = pe.agentOf[p];
         let k = el.piezaDe(a);
         // La pieza con dueño (contrato de la 6g) es de su dueño, aunque la lleve otro.
-        if (k >= 0) {
-          const d = this.so.duenoDe(k);
+        // Por su id estable (`nid`), no por el índice: el índice de la pieza no es el id que guarda la sociedad.
+        if (k >= 0 && el.nid[k]) {
+          const d = this.so.duenoDe(el.nid[k]);
           if (d >= 0 && d !== p && set.has(d)) k = -1;
         }
         if (k < 0) {
