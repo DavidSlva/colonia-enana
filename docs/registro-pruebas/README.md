@@ -5,7 +5,7 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 ## Fallan ahora (7)
 
 - ⚡ sin picos en un mapa grande (PERF-MAPA-01 y PERF-MAPA-03) > 192 × 192 × 24 con 500 N0 + 10 000 N1: asignación, personas y caminos sin ticks largos · `core/mapa-grande.test.ts` · desde 2026-12-22
-- ⚡ calidad de los cuartos (regla 6) > cuesta poco: la calidad de un cuarto de 64 casillas, con caché de su geometría · `core/obras-talleres.test.ts` · desde 2026-12-22
+- ⚡ fase 7, tramo 2: guardar y seguir, costo > con 500 adultos creyentes, la pasada del día sigue costando poco · `core/sociedad/sociedad2.test.ts` · desde 2026-12-22
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -16,6 +16,7 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-22 19:50](corridas/2026-12-22_195034_rapidas.md) | ⚡ rápidas | 07c9f3d | 959 / **2** | 6 min 52 s | 1 fallas nuevas, 1 arregladas, +7 % |
 | [12-22 19:19](corridas/2026-12-22_191932_rapidas.md) | ⚡ rápidas | afdab37 | 955 / **2** | 6 min 24 s | 2 fallas nuevas, 1 arregladas, −3 % |
 | [12-22 19:07](corridas/2026-12-22_190717_rapidas-parcial.md) | ⚡ rápidas (parcial) | 7ba5aa9 | 52 / 0 | 34.7 s | 4 arregladas |
 | [12-22 19:06](corridas/2026-12-22_190637_rapidas.md) | ⚡ rápidas | 7ba5aa9 | 934 / **4** | 8 min 17 s | 3 fallas nuevas, 1 arregladas, +16 % |
@@ -65,6 +66,5 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-19 01:12](corridas/2026-12-19_011215_rapidas.md) | ⚡ rápidas | 34daf13* | 729 / **1** | 3 min 34 s | 1 arregladas, −13 % |
 | [12-19 01:11](corridas/2026-12-19_011150_rapidas.md) | ⚡ rápidas | 513ef27 | 727 / **1** | 3 min 20 s | 1 arregladas, −12 % |
 | [12-19 01:05](corridas/2026-12-19_010549_rapidas.md) | ⚡ rápidas | 34daf13* | 726 / **2** | 3 min 47 s | 2 fallas nuevas, 1 arregladas, +83 % |
-| [12-19 01:05](corridas/2026-12-19_010517_rapidas.md) | ⚡ rápidas | 34daf13* | 720 / **2** | 4 min 5 s | 2 fallas nuevas, +150 % |
 
 `*` = con cambios sin commit. Tiempos medidos en la máquina de la sesión (ver «Máquina» en cada detalle): compara solo corridas de la misma máquina.
