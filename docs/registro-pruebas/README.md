@@ -2,9 +2,8 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (6)
+## Fallan ahora (5)
 
-- ⚡ huertos vivos: costo (meta de la fase 6f) > 500 N0 + 10 000 N1 en 128×128×10 con 1 200 casillas de bancal secas: < 0,02 ms por tick de media, ninguna pasada > 8 ms · `core/huertos.test.ts` · desde 2026-12-22
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -15,9 +14,9 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
-| [12-22 18:50](corridas/2026-12-22_185019_rapidas-parcial.md) | ⚡ rápidas (parcial) | 1ffdf7d* | 2 / 0 | 6.4 s | 2 arregladas |
-| [12-22 18:48](corridas/2026-12-22_184851_rapidas-parcial.md) | ⚡ rápidas (parcial) | 1ffdf7d* | 17 / **2** | 29.6 s | 17 arregladas |
-| [12-22 18:47](corridas/2026-12-22_184723_rapidas.md) | ⚡ rápidas | 1ffdf7d* | 915 / **20** | 7 min 22 s | 20 fallas nuevas, +156 % |
+| [12-22 18:47](corridas/2026-12-22_184725_rapidas-parcial.md) | ⚡ rápidas (parcial) | 5d03812* | 11 / 0 | 16.2 s | 2 arregladas |
+| [12-22 18:45](corridas/2026-12-22_184534_rapidas.md) | ⚡ rápidas | 5d03812* | 926 / **2** | 7 min 7 s | 2 fallas nuevas, +148 % |
+| [12-22 18:38](corridas/2026-12-22_183800_rapidas-parcial.md) | ⚡ rápidas (parcial) | 5d03812* | 186 / 0 | 26.3 s | — |
 | [12-19 13:06](corridas/2026-12-19_130631_rapidas.md) | ⚡ rápidas | 1da8bbc* | 925 / 0 | 2 min 52 s | +1 % |
 | [12-19 12:12](corridas/2026-12-19_121210_rapidas.md) | ⚡ rápidas | 0a23804* | 925 / 0 | 2 min 51 s | 2 arregladas, −12 % |
 | [12-19 12:04](corridas/2026-12-19_120455_rapidas-parcial.md) | ⚡ rápidas (parcial) | 0a23804* | 10 / 0 | 6.2 s | — |

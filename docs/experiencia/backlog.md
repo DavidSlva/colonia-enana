@@ -1580,8 +1580,5 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 - ✅ **Hecho (2026-12-19, rama de la 7c tramo 2, commit e2d917a).** Pruebas en `caravana.test.ts` (7) y `comercio.test.ts` (la cláusula de la estación en el "¿Por qué?"). Capturas en Pixel 7 y 384 px.
 - Queda: la junta, la vara partida, el comercio entre clanes (N2), la dependencia y el mandato de la caravana; la caravana que se ve andar en el mapa local (sale por el borde).
 
-### HIST-01 · Fase 8a: historia previa (el pasado del mundo, lo sabido y "Lo que pasó antes") · fase 8 · L
-- Simulación de 200 a 1000 años sobre el mundo, contrato `HistoriaPrevia`, crónica "lo de antes", agravio viejo, lo que cuentan las visitas, ruinas en el mapa del mundo y la página "Lo que pasó antes" (ver "Historia previa y mundo exterior (fase 8)" en `docs/diseno.md`).
-- **CA:** parecido medio de 20 pasados ≤ 0,25; 1000 años en < 300 ms aquí; visitas que cuentan en los dos primeros años; guardar y seguir igual; captura Pixel 7 y 384 px.
-- ✅ **Hecho (2026-12-22, rama `fase8-historia`).** Queda: medir en el teléfono (el registro anota "Historia previa: N años … en X ms" al crear la partida), el relato de los antepasados en la tradición (8d) y el ajuste de largo en la pantalla de elegir lugar (8d).
-
+### ARR-F7 · Arreglos pequeños para cerrar la fase 7 · P1 · S (2026-12-22)
+- ✅ **Hecho (4447b4b, 2026-12-22).** (1) `Leyes.clases()` leía el dueño con el índice de la pieza: ahora con su `nid`. (2) La manta de una cama quitada vuelve a la pila de telas y el telar no teje de más. (3) El comercio no aparta las pieles guardadas para los mayores (`pielPiso`). (4) Deuda de dibujo de la 6g, tramo 3 (ficha G31): nube de olor completa, pose de hilar, manta sobre la cama, azuela y tablas secándose. Queda de esa deuda: delantal, calzado y ropa de tela. Decisión "Arreglos pequeños para cerrar la fase 7".

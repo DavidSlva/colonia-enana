@@ -290,6 +290,32 @@ describe("fase 7, tramo 3: clases", () => {
   });
 });
 
+describe("arreglos f7: las clases leen el dueño por el id de la pieza", () => {
+  it("la pieza fina con nombre de otro no da clase a quien la lleva; un id de sociedad igual al índice no la quita", () => {
+    const { sim, so, le, pe } = partida(5, 10);
+    dias(sim, 4);
+    neutros(so, pe);
+    const el = elaboracionOf(sim)!;
+    const ad = so.adultos();
+    for (const p of ad) el.perder(pe.agentOf[p]);
+    const [lleva, dueno, otro] = ad.filter((p) => p !== so.voz);
+    // Pieza fina con nombre cuyo dueño es otro: quien la lleva no es "de lo fino".
+    const k = el.dar(pe.agentOf[lleva], Forma.Pico, MAT_PIEDRA, Grado.Fino);
+    el.nombrar(k, "maestro", dueno);
+    expect(el.nid[k]).toBeGreaterThan(0);
+    expect(el.nid[k]).not.toBe(k);
+    expect(so.duenoDe(el.nid[k])).toBe(dueno);
+    sim.step();
+    expect(le.clases().de.get(lleva)?.c).toBe(0);
+    // Pieza fina sin nombre, y en la sociedad una cosa de otro con el mismo número que su índice: sigue siendo suya.
+    const k2 = el.dar(pe.agentOf[otro], Forma.Pico, MAT_PIEDRA, Grado.Fino);
+    expect(el.nid[k2]).toBe(0);
+    so.pieza(k2, dueno, "una pieza ajena");
+    sim.step();
+    expect(le.clases().de.get(otro)?.c).toBe(2);
+  });
+});
+
 describe("fase 7, tramo 3: gobierno por era y por ciudad", () => {
   it("la Voz en la Piedra Viva, el consejo en el Asentamiento, la ley escrita después (y recuerda más leyes)", () => {
     const { sim, so, le, pe } = partida(3, 10);
