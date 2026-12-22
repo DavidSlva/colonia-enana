@@ -36,7 +36,7 @@ jobs:
           - grupo: mapa-local
             filtro: "mapa-local"
           - grupo: cronica-saber-eras
-            filtro: "cronica saber eras"
+            filtro: "cronica saber eras historia/"
           - grupo: partidas-y-comida
             filtro: "revision3 guardar-seguir comida econ crecimiento"
           - grupo: rarezas
