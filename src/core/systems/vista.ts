@@ -473,6 +473,26 @@ export class Vista {
     return !!this.objeto(OBJ_ESTANTES) && this.sim.saber?.unlocked("almacen") === true;
   }
 
+  /** El sitio ideal (sitio.ts): lo que suma o resta a un objeto de tipo `t` en la casilla `i` (olor de la tina, plano). */
+  sitioHook: ((t: number, i: number) => number) | null = null;
+
+  /** El sitio ideal: el mejor lugar para el objeto de tipo `t` (su radio de siempre junto al fuego más viejo), o -1. */
+  buscarLugar(t: number): number {
+    const c = this.hogueraVieja();
+    if (c < 0) return -1;
+    const [rmin, rmax, wall] = MUDAR[t] ?? [2, TABLA_R, true];
+    return this.lugar(c, rmin, rmax, wall, t);
+  }
+
+  /** El sitio ideal: lleva el objeto a `to` si está libre. ¿Se movió? */
+  moverObjeto(o: Objeto, to: number): boolean {
+    if (to < 0 || to >= this.sim.map.size || !this.libreObj(to) || !this.objs.includes(o)) return false;
+    o.pos = to;
+    this.rehacerOcupadas();
+    this.version++;
+    return true;
+  }
+
   /**
    * Fase 6g: pone un objeto de tipo `t` cerca de `near` (o de la hoguera encendida más vieja), entre `rmin` y `rmax`
    * casillas, contra la roca si `wall`. null si no hay fuego o lugar.
@@ -480,7 +500,7 @@ export class Vista {
   ponerCerca(t: number, rmin: number, rmax: number, wall: boolean, near?: number): Objeto | null {
     const c = near ?? this.hogueraVieja();
     if (c < 0) return null;
-    return this.poner(t, this.lugar(c, rmin, rmax, wall));
+    return this.poner(t, this.lugar(c, rmin, rmax, wall, t));
   }
 
   /** Cuántas vasijas hay (con la 6g, la pila de la elaboración; el número del objeto lleva además el brillo). */
@@ -518,7 +538,7 @@ export class Vista {
     const near = hp >= 0 ? hp : i;
     const [rmin, rmax, wall] = o ? (MUDAR[o.t] ?? [2, TABLA_R, true]) : [2, TABLA_R, true];
     // La casilla de hoy sigue ocupada mientras se busca: el lugar nuevo es otro.
-    const to = this.lugar(near, rmin, rmax, wall);
+    const to = this.lugar(near, rmin, rmax, wall, o ? o.t : -1);
     if (to < 0) return MUDAR_NO.sinLugar;
     if (probar) return null;
     if (o) {
@@ -566,7 +586,7 @@ export class Vista {
       if (o.t === OBJ_PIEDRA || this.libre(o.pos) || espera(m.marks[o.pos])) continue;
       const near = hp >= 0 ? hp : o.pos;
       this.ocupadas.delete(o.pos);
-      const to = o.t === OBJ_ESTANTES ? this.lugar(near, 3, 6, true) : this.lugar(near, 2, TABLA_R, o.t !== OBJ_HORNO);
+      const to = o.t === OBJ_ESTANTES ? this.lugar(near, 3, 6, true, o.t) : this.lugar(near, 2, TABLA_R, o.t !== OBJ_HORNO, o.t);
       if (to < 0) {
         this.ocupadas.add(o.pos);
         continue;
@@ -578,7 +598,7 @@ export class Vista {
     if (hp < 0) return; // sin fuego encendido no se arma nada nuevo (todo nace junto a la hoguera más vieja)
     const nuevo = (t: number, key: string, id: string, rmin: number, rmax: number, wall: boolean) => {
       if (this.objeto(t) || sab?.unlocked(key) !== true) return;
-      const o = this.poner(t, this.lugar(hp, rmin, rmax, wall));
+      const o = this.poner(t, this.lugar(hp, rmin, rmax, wall, t));
       if (o && id) this.usar(id, -1, o.pos);
     };
     nuevo(OBJ_AHUMADERO, "conserva", "ahumado", 2, TABLA_R, true);
@@ -602,7 +622,7 @@ export class Vista {
       const raw = Math.max(0, Math.floor(sim.stock.food - (st?.cooked ?? 0)));
       const want = Math.min(VASIJAS_MAX, Math.ceil(raw / VASIJA_CAP));
       if ((v?.n ?? 0) < want) {
-        if (!v) v = this.poner(OBJ_VASIJAS, this.lugar(hp, 2, TABLA_R, true)) ?? undefined;
+        if (!v) v = this.poner(OBJ_VASIJAS, this.lugar(hp, 2, TABLA_R, true, OBJ_VASIJAS)) ?? undefined;
         if (v) {
           v.n++;
           this.version++;
@@ -720,9 +740,10 @@ export class Vista {
 
   /**
    * Casilla para un objeto cerca de `hp` (una hoguera, o la tumba): libre, sin otro objeto, entre `rmin` y `rmax`
-   * casillas y, si `wall`, mejor contra la roca (si no, mejor lejos de ella). -1 si no hay.
+   * casillas y, si `wall`, mejor contra la roca (si no, mejor lejos de ella). -1 si no hay. `t`: el tipo de objeto,
+   * para el sitio ideal (`sitioHook`: la tina lejos de las camas, el plano).
    */
-  private lugar(hp: number, rmin: number, rmax: number, wall: boolean): number {
+  private lugar(hp: number, rmin: number, rmax: number, wall: boolean, t = -1): number {
     const m = this.sim.map;
     const plane = m.w * m.h;
     const hx = hp % m.w, hy = Math.floor((hp % plane) / m.w), z = Math.floor(hp / plane);
@@ -740,7 +761,8 @@ export class Vista {
           if (m.inBounds(x + ex, y + ey, z) && !m.walkable(m.idx(x + ex, y + ey, z)) && m.tiles[m.idx(x + ex, y + ey, z)] !== Tile.Water) walls++;
         // La tabla, el ahumadero y los estantes se apoyan contra la roca; el horno y el círculo quedan al aire (sin
         // tapar el paso: lejos de la roca). Luego lo más cerca del fuego; empates por índice.
-        const score = (wall ? (walls > 0 ? 100 : 0) + Math.min(walls, 3) : walls === 0 ? 100 : 0) + (rmax - r) * 10;
+        let score = (wall ? (walls > 0 ? 100 : 0) + Math.min(walls, 3) : walls === 0 ? 100 : 0) + (rmax - r) * 10;
+        if (t >= 0 && this.sitioHook) score += this.sitioHook(t, i);
         if (score > bestScore) {
           bestScore = score;
           best = i;

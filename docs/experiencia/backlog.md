@@ -1579,3 +1579,9 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 - **CA:** el precio sigue sin mentir; una caravana sale, corre su riesgo y vuelve; guardar y seguir igual con una caravana en camino; ECON-01 no se rompe.
 - ✅ **Hecho (2026-12-19, rama de la 7c tramo 2, commit e2d917a).** Pruebas en `caravana.test.ts` (7) y `comercio.test.ts` (la cláusula de la estación en el "¿Por qué?"). Capturas en Pixel 7 y 384 px.
 - Queda: la junta, la vara partida, el comercio entre clanes (N2), la dependencia y el mandato de la caravana; la caravana que se ve andar en el mapa local (sale por el borde).
+
+### SITIO-01 · El sitio ideal: dónde y en qué estado ponen sus obras · P1 · M
+- Pedido de David (2026-12-22): que la hoguera que ponen solos (y lo demás que colocan) cumpla las condiciones que necesita, y lo diga. Ficha 14 de "Construcción" en `docs/diseno.md`; decisión "El sitio ideal".
+- **CA:** la hoguera pedida evita el humo atrapado, los bancales y hongos pegados y el dormitorio de una familia; la causa del sitio va en la carta y en la tarjeta; si junta humo se arma con su chimenea; la tina se pone lejos de las camas y, si después quedó junto a ellas, proponen moverla; guardar y seguir igual; ECON-01 igual.
+- ✅ **Hecho (2026-12-22, rama `sitio-ideal`).** `systems/sitio.ts`, pruebas en `sitio.test.ts` (9, con el costo: hoguera ≈1,5 ms y búsqueda de la tina ≈1,2 ms una vez por día con 500 camas y 10 000 N1). ECON-01 semillas 1 y 2 idénticas a main.
+- Queda: la despensa "fresca y seca" y el montón de leña cuando tengan un efecto de sitio; tumba apartada; mover una hoguera hecha que quedó pegada a un bancal (es del jugador: hoy solo avisa la carta de las chispas); que el plano base llene `planoHook`.

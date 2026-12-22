@@ -2468,3 +2468,20 @@ La batería lenta sobre 1eea107 (Actions, run 50447353661) falló en tres prueba
 
 **Queda.** La nube de olor (hoy tres puntos sobre la tina), delantal y calzado; la pose de hilar; la manta sobre la cama y la ropa de tela; la azuela y las tablas secándose. Los muebles no se gastan ni se mudan con el cuarto.
 
+
+## 2026-12-22 · El sitio ideal: dónde y en qué estado ponen sus obras
+
+**Pedido de David.** *"Quiero que cosas como las 'posiciones y estados ideales' de construcción de elementos también sea inteligente por parte de los aldeanos, que al colocar una hoguera por su cuenta, sea bajo las condiciones ideales que necesita."* Esta es la mitad del sitio; la del plano base de la colonia va aparte y se une por un gancho.
+
+**Duda.** Cada obra que la colonia pone sola tenía sus reglas sueltas (la hoguera pedida, el primer anillo libre; la tina, de 6 a 10 casillas de la hoguera) y ninguna miraba el humo ni las chispas, que ya tienen efecto. ¿Un evaluador común o reglas sueltas mejores? ¿Qué condiciones?
+
+**Qué hacen los dos juegos.** RimWorld no coloca nada solo; las condiciones son del cuarto: la fogata calienta solo un cuarto cerrado y gasta más con lluvia si no tiene techo, la cocina sucia sube la intoxicación, el refrigerador es un cuarto con enfriador, la impresión mezcla belleza, riqueza, espacio y limpieza (rimworldwiki.com, "Campfire", "Food poisoning", "Room"). Dwarf Fortress tampoco coloca nada; el miasma de lo podrido se junta en lo cerrado y da malos pensamientos, y el valor del cuarto es un número escondido (dwarffortresswiki.org, "Miasma", "Room"). En los dos el jugador tiene que saber las reglas y colocar bien a mano.
+
+**Qué decidimos.**
+1. **Un evaluador común** en `src/core/systems/sitio.ts`: `evaluarSitio(sim, tipo, i)` da puntos enteros, las causas en palabras y lo que bloquea. Sin estado ni azar; empates por índice. El planificador (`obras.ts`, `vista.ts`) lo llama en vez de sus reglas; la lógica queda en `sitio.ts`.
+2. **Solo condiciones con efecto real** (cimiento 16): humo (`aire.ts`: tos y calidad), chispas (`stoneage.ts`: queman bancales y hongos pegados), la hoguera que vuelve común un dormitorio de familia (ficha 7), el olor de la tina (−2 a quien duerme a 4 casillas). "Fresca y seca" para la despensa queda fuera: lo que se pudre es del almacén entero, no del sitio.
+3. **Lo mínimo para el estado ideal va en la misma obra:** la hoguera que juntaría humo se arma con su chimenea si se puede abrir (nunca hacia el agua; no cambia pasos). Si no se puede, la carta lo dice ("no hay buen sitio: el humo se quedaría; cava una salida").
+4. **Después también:** una vez por día la colonia mira la tina; si quedó junto a camas y hay otro sitio, propone moverla con una carta (Mover / Dejarla; Dejarla calla un año). Una hoguera hecha no se mueve sola: es del jugador.
+5. **Contrato con el plano:** `SystemsState.planoHook?: (tipo, i) => number` (y `planoCausaHook?` opcional para nombrar la zona) se suma al puntaje con la causa "Según el plano de la colonia". Sin plano, todo igual.
+
+**Por qué.** El jugador no tiene que aprender las reglas para que la hoguera salga bien (lo que frustra en los dos juegos), cada sitio se explica en una frase verdadera, y el costo es una pasada pura por día que no se guarda.

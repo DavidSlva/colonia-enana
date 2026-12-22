@@ -147,6 +147,8 @@ export class Aire {
   private porCasilla = new Map<number, Bolsa | null>();
   private cacheVer = -1;
   private cacheSize = 0;
+  /** Lo que alcanzó el último relleno que dio galería abierta (para la caché). */
+  private abierta = new Set<number>();
 
   constructor(private readonly sim: Sim, private readonly st: SystemsState) {}
 
@@ -198,7 +200,9 @@ export class Aire {
     const c = this.porCasilla.get(pos);
     if (c !== undefined) return c;
     const b = this.medir(pos);
-    if (!b) this.porCasilla.set(pos, null);
+    // Una galería abierta: todo lo que el relleno alcanzó es de la misma galería (también abierta), así otra casilla
+    // de ella no vuelve a rellenar (el sitio ideal mira muchas casillas seguidas).
+    if (!b) for (const t of this.abierta.size ? this.abierta : [pos]) this.porCasilla.set(t, null);
     else for (let k = 0; k < b.tiles.length; k++) this.porCasilla.set(b.tiles[k], b);
     if (this.porCasilla.size > 20000) this.porCasilla.clear();
     return b;
@@ -211,6 +215,7 @@ export class Aire {
       H = m.h,
       plane = W * H;
     const z = Math.floor(pos / plane);
+    this.abierta = new Set();
     if (z === 0 || pos < 0 || pos >= m.size || !m.walkable(pos)) return null;
     const seen = new Set<number>([pos]);
     const q = [pos];
@@ -223,7 +228,10 @@ export class Aire {
         if (j < 0 || seen.has(j) || !m.walkable(j)) continue;
         seen.add(j);
         q.push(j);
-        if (q.length > BOLSA_MAX) return null;
+        if (q.length > BOLSA_MAX) {
+          this.abierta = seen;
+          return null;
+        }
       }
     }
     q.sort((a, b) => a - b);
@@ -244,7 +252,7 @@ export class Aire {
     return s;
   }
 
-  private enBolsa(b: Bolsa, i: number): boolean {
+  enBolsa(b: Bolsa, i: number): boolean {
     const t = b.tiles;
     let lo = 0,
       hi = t.length - 1;
@@ -271,7 +279,7 @@ export class Aire {
   }
 
   /** Las fuentes de humo bajo tierra de esta hora ([casilla, humo]), en orden de casilla. */
-  private fuentes(): [number, number][] {
+  fuentes(): [number, number][] {
     const sim = this.sim;
     const m = this.m;
     const plane = m.w * m.h;
@@ -484,6 +492,16 @@ export class Aire {
     }
     this.poner(i, "");
     this.sim.say(AIRE.dicho.puesta(this.m.zOf(i)));
+  }
+
+  /**
+   * El sitio ideal (sitio.ts): la colonia abre una salida de humo junto con una obra que la necesita (la hoguera nueva
+   * en un cuarto sin tiro). true si quedó pedida; nunca donde `chimeneaWhyNot` dice que no (agua arriba, roca dura).
+   */
+  abrirSalida(i: number, porque: string): boolean {
+    if (this.chimeneaWhyNot(i) !== "") return false;
+    this.poner(i, porque);
+    return true;
   }
 
   private poner(i: number, porque: string): void {
