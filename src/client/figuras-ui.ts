@@ -9,15 +9,16 @@ import { esc } from "./colony-ui";
 
 const LARGOS: readonly Largo[] = ["corta", "media", "larga"];
 
-/** El selector: "📜 Pasado" y tres botones de 44 px, con la línea del elegido. */
+/** El selector: "📜 Pasado" y tres botones de 44 px. */
 export function largoHtml(sel: Largo): string {
   return (
     `<span class="w-largo-k">📜 Pasado</span>` +
     LARGOS.map(
       (l) =>
-        `<button type="button" role="radio" aria-checked="${l === sel}" data-largo="${l}"${l === sel ? ' class="on"' : ""}>${esc(LARGO_TEXTO[l].nombre)}</button>`,
-    ).join("") +
-    `<p>${esc(LARGO_TEXTO[sel].linea)}</p>`
+        `<button type="button" role="radio" aria-checked="${l === sel}" data-largo="${l}" title="${esc(LARGO_TEXTO[l].linea)}"${l === sel ? ' class="on"' : ""}>${esc(LARGO_TEXTO[l].nombre)}</button>`,
+    ).join("")
+    // La línea de los años (LARGO_TEXTO.linea) va en el título de cada botón: el pie ya lleva la dificultad y su lema, y
+    // "Antes de llegar" dice los años del pasado elegido. Así la tarjeta del lugar no se aprieta en 384 px.
   );
 }
 
