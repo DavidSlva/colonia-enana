@@ -9,6 +9,7 @@ import type { ClanMembers, PlacePressure } from "../core/protocol";
 import { buildWorldTiles, worldIconSprite, spriteCanvas, canvasEpoch, watchCanvas, WORLD_ICON_SIZE, hex, type WorldTiles, type WorldIconName, type AnyCanvas } from "../art";
 import { esc } from "./colony-ui";
 import { TICKS_PER_DAY } from "../core/calendar";
+import { DIFICULTADES } from "../content/dificultad";
 
 /** Agua por celda (Water en src/core/world/gen.ts). */
 const MAR = 1, LAGO = 2, RIO = 3;
@@ -247,6 +248,8 @@ export class WorldMap {
       if (v.visitors.length) drawIcon("camp", "#c4b296", v.colony.x + 1.2, v.colony.y - 0.6);
     }
     if (st.mode === "game" && v.rutas) this.caravanas(v.rutas, (x) => cx(x) + s * 0.6, (y) => cy(y) + s * 0.6);
+    // Fase 8: lo que se dice de fuera (marca tenue) y las huestes (estandarte; tenue mientras es rumor).
+    if (st.mode === "game" && v.exterior) this.exterior(v.exterior, v.colony, cx, cy, placed);
     // Sugerencias numeradas (círculo con número: se ve por forma y por cifra).
     const rad = Math.round(11 * d);
     st.suggestions.forEach((g) => {
@@ -336,6 +339,64 @@ export class WorldMap {
       ctx.fillStyle = "#7a4a22";
       ctx.fillRect(Math.round(cx(c.x) - rr / 2), Math.round(cy(c.y) - rr / 2), rr, rr);
     }
+  }
+
+  /**
+   * Fase 8 (ficha X1 y X2): cada rumor es un círculo punteado con su signo, más tenue cuanto menos fiel y más viejo; la
+   * hueste, un estandarte rojo con su número y una línea punteada hasta la colonia (firme si ya se ve desde la ladera).
+   */
+  private exterior(e: NonNullable<WorldView["exterior"]>, colony: WorldView["colony"], cx: (x: number) => number, cy: (y: number) => number, placed: Placed[]): void {
+    const ctx = this.ctx;
+    const d = this.dpr;
+    const r = Math.max(7, Math.round(9 * d));
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const q of e.rumores) {
+      const a = Math.max(0.35, Math.min(0.9, (q.f / 100) * (1 - Math.min(q.dias, 90) / 180)));
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.arc(cx(q.x), cy(q.y), r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(21,16,12,.6)";
+      ctx.fill();
+      ctx.setLineDash([Math.round(3 * d), Math.round(3 * d)]);
+      ctx.lineWidth = Math.max(1, Math.round(1.5 * d));
+      ctx.strokeStyle = "#f2e3c6";
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#f2e3c6";
+      ctx.font = `700 ${Math.round(12 * d)}px system-ui, sans-serif`;
+      ctx.fillText(q.icono, cx(q.x), cy(q.y) + d);
+      placed.push({ x0: cx(q.x) - r, y0: cy(q.y) - r, x1: cx(q.x) + r, y1: cy(q.y) + r });
+    }
+    ctx.globalAlpha = 1;
+    for (const h of e.huestes) {
+      ctx.globalAlpha = h.vista ? 1 : 0.6;
+      if (colony) {
+        ctx.setLineDash([Math.round(4 * d), Math.round(4 * d)]);
+        ctx.lineWidth = Math.max(2, Math.round(2 * d));
+        ctx.strokeStyle = "#e0604a";
+        ctx.beginPath();
+        ctx.moveTo(cx(h.x), cy(h.y));
+        ctx.lineTo(cx(colony.x), cy(colony.y));
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      // Estandarte: asta oscura y paño rojo con el número.
+      const x = cx(h.x), y = cy(h.y);
+      const fh = Math.round(14 * d), fw = Math.round(16 * d);
+      ctx.fillStyle = "#15100c";
+      ctx.fillRect(Math.round(x - fw / 2 - 2 * d), Math.round(y - fh), Math.max(2, Math.round(2 * d)), fh * 2);
+      ctx.fillStyle = "#c8402c";
+      ctx.fillRect(Math.round(x - fw / 2), Math.round(y - fh), fw, fh);
+      ctx.strokeStyle = "#15100c";
+      ctx.lineWidth = Math.max(1, Math.round(d));
+      ctx.strokeRect(Math.round(x - fw / 2), Math.round(y - fh), fw, fh);
+      ctx.fillStyle = "#fff4c2";
+      ctx.font = `700 ${Math.round(11 * d)}px system-ui, sans-serif`;
+      ctx.fillText(String(h.n), x, y - fh / 2 + d);
+      placed.push({ x0: x - fw, y0: y - fh, x1: x + fw, y1: y + fh });
+    }
+    ctx.globalAlpha = 1;
   }
 
   private labels(placed: Placed[]): void {
@@ -432,8 +493,12 @@ export function worldGameHtml(v: WorldView, colony: SiteEval | null, members: Cl
         .join("")}</ul>`
     : `<p class="hint">Nadie acampa en la ladera ahora. Las visitas llegan en primavera, verano y otoño.</p>`;
   const clans = v.clans.slice().sort((a, b) => Number(a.gone) - Number(b.gone) || a.distance - b.distance || a.id - b.id);
+  const dif = v.exterior?.dificultad;
   return (
-    (colony ? `<div class="site-head"><span class="site-tag">Tu colonia</span><h2>${esc(colony.title)}</h2><p class="site-sum">${esc(colony.summary)}</p></div>` : "") +
+    (colony
+      ? `<div class="site-head"><span class="site-tag">Tu colonia${dif ? ` · ${esc(dif.icono)} ${esc(dif.nombre)}` : ""}</span><h2>${esc(colony.title)}</h2><p class="site-sum">${esc(colony.summary)}</p></div>`
+      : "") +
+    exteriorHtml(v) +
     `<h4>Visitas</h4>${vis}` +
     rutasHtml(v) +
     `<h4>Clanes vecinos</h4><p class="hint">🏠 en paz · 🏰 belicoso · ♥ amigos · + cordial · ≈ indiferente · − recelosa · ✕ hostil</p>` +
@@ -532,5 +597,27 @@ function rutasHtml(v: WorldView): string {
     r.caravanas.map((c) => li("🐂", c.linea)).join("") +
     r.rutas.map((q) => li(q.peligrosa ? "⚠" : q.camino ? "═" : "┄", q.linea)).join("") +
     `</ul>`
+  );
+}
+
+/** Fase 8 (fichas X1 y X2): las huestes que vienen y lo que se dice que pasa fuera, con quién lo trajo y cuándo. */
+function exteriorHtml(v: WorldView): string {
+  const e = v.exterior;
+  if (!e || (!e.rumores.length && !e.huestes.length)) return "";
+  const hu = e.huestes.map((h) => `<li class="visit hueste"><b>⚑</b>${esc(h.linea)}</li>`).join("");
+  const ru = e.rumores
+    .slice(0, 6)
+    .map((r) => `<li class="visit rumor"><b>${esc(r.icono)}</b>${esc(r.linea)}</li>`)
+    .join("");
+  return (hu ? `<h4>Se acerca</h4><ul class="site-list">${hu}</ul>` : "") + (ru ? `<h4>Se dice que…</h4><ul class="site-list">${ru}</ul>` : "");
+}
+
+/** Fase 8 (ficha X4): el selector de dificultad de la pantalla de elegir lugar, con el lema del elegido. */
+export function dificultadHtml(sel: string): string {
+  const cur = DIFICULTADES.find((d) => d.id === sel) ?? DIFICULTADES[1];
+  return (
+    DIFICULTADES.map(
+      (d) => `<button type="button" role="radio" aria-checked="${d.id === cur.id}" data-dif="${d.id}"${d.id === cur.id ? ' class="on"' : ""}>${d.icono} ${esc(d.nombre)}</button>`,
+    ).join("") + `<p>${esc(cur.lema)}</p>`
   );
 }

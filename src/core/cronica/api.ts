@@ -73,7 +73,9 @@ export interface ConsultaHechos {
    *  - "trato:"    comercio (comercio/): primero, bienvenida;
    *  - "obra:"     obras solas (systems/obras): tallado;
   *  - "uso:"      primera vez que se usa un saber (systems/vista): "uso:<saber>";
-   *  - "sociedad:" la Voz, los bandos y la ronda (sociedad/).
+   *  - "sociedad:" la Voz, los bandos y la ronda (sociedad/);
+   *  - "exterior:" lo que pasa fuera (fase 8, exterior/): rumores ("exterior:guerra", "exterior:peste"…), la hueste
+   *                ("exterior:hueste:aviso", ":llega", ":regalo", ":tributo", ":saqueo"), refugio y ayuda.
    * Una familia nueva se agrega a esta lista. Se combina con `kinds` (por lo común `[HechoTipo.Otro]`).
    */
   prefijo?: string;

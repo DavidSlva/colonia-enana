@@ -161,6 +161,8 @@ export class Caravanas {
   fiador: number[];
   heredo: number[];
   version = 0;
+  /** Fase 8 (src/core/exterior): lo que vieron en el camino de lo que pasa fuera (rumores fieles); líneas para "cuentan". */
+  cuentanHook: ((v: Viaje) => string[]) | null = null;
 
   constructor(
     readonly sim: Sim,
@@ -609,6 +611,7 @@ export class Caravanas {
   private volver(v: Viaje): void {
     const sim = this.sim;
     const co = this.co;
+    if (this.cuentanHook) v.cuentan.push(...this.cuentanHook(v));
     this.viajes = this.viajes.filter((q) => q !== v);
     this.version++;
     const destino = this.destino(v.k, v.d);

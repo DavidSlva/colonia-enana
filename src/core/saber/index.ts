@@ -868,6 +868,11 @@ export class SaberModule implements SaberApi {
   }
   private boostAt = -1;
   private boost = { pct: 100, elders: false };
+  /**
+   * Fase 8 (dificultad calmo, src/content/dificultad.ts): % del camino que queda recordado al olvidarse un saber
+   * ("semi-recordado"). 0 en clásico y caótico: se pierde del todo, como antes. Lo pone el mundo exterior al instalarse.
+   */
+  recuerdoPiso = 0;
 
   private stopLearning(p: number): void {
     this.learn[p] = 0;
@@ -892,7 +897,7 @@ export class SaberModule implements SaberApi {
     }
     this.state[d] = SaberEstado.Olvidado;
     if (this.lostTimes[d] < 255) this.lostTimes[d]++;
-    this.recover[d] = Math.max(this.recover[d], best);
+    this.recover[d] = Math.max(this.recover[d], best, this.recuerdoPiso);
     this.carriers[d] = 0;
     this.learners[d] = 0;
     this.accLearners[d] = 0;

@@ -1555,6 +1555,7 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### DREV-09 · Niveles de dificultad con el director de la fase 8 · P3 · M
 - La sección "Dificultad" no tenía fase; queda en la 8.
 - **CA:** la fase 8 trae los niveles con sus números y una prueba que compare la dureza entre niveles.
+- ✅ **Hecho (2026-12-22, rama `fase8-mundo`, commit 6b8af05).** Calmo, clásico y caótico (`src/content/dificultad.ts`) se eligen al fundar; clásico = lo de antes (mismo stateHash); "la dureza crece de calmo a caótico (DREV-09)" en `src/core/exterior/exterior.test.ts`. Decisión "Fase 8: mundo exterior, rumores, huestes y dificultad".
 
 ### REV7B-01 · Fidelidad de la ciudad dormida tras la 6g · P1 · M (7b)
 - ✅ **Hecho (2026-12-19, commit 0b7be96).** Se mide contra la media de tres futuros despiertos y la persistencia (por semilla: 15 % o persistencia + 10 puntos, tope 30 %; panel de 6 semillas con media < 15 %), perfil de comida sin bajones y nacimientos que no bajan de lo que esperan las parejas. Decisión "Fidelidad de la ciudad dormida: contra varias partidas".
