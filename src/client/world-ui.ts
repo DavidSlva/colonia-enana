@@ -8,6 +8,7 @@ import type { WorldView, ClanView, SiteEval, SiteSuggestion } from "../core/worl
 import type { ClanMembers, PlacePressure } from "../core/protocol";
 import { buildWorldTiles, worldIconSprite, spriteCanvas, canvasEpoch, watchCanvas, WORLD_ICON_SIZE, hex, type WorldTiles, type WorldIconName, type AnyCanvas } from "../art";
 import { esc } from "./colony-ui";
+import { FIGURAS } from "../content/figuras";
 import { TICKS_PER_DAY } from "../core/calendar";
 
 /** Agua por celda (Water en src/core/world/gen.ts). */
@@ -453,7 +454,7 @@ function historiaBoton(v: WorldView): string {
 }
 
 /** Ficha de un clan: población (niños, adultos, ancianos), cultura, espíritu, distancia, migrantes y tratos. */
-export function clanCardHtml(c: ClanView, members: string[]): string {
+export function clanCardHtml(c: ClanView, members: string[], recuerdan?: string[]): string {
   const [kids, adults, old] = c.cohorts;
   const rows: string[] = [];
   const row = (k: string, val: string) => rows.push(`<li><span class="fk">${k}</span><span class="fv">${val}</span></li>`);
@@ -470,6 +471,8 @@ export function clanCardHtml(c: ClanView, members: string[]): string {
   if (c.trato?.aprecian.length) row("Aprecian", esc(c.trato.aprecian.join(" y ")));
   if (c.trato?.tabues.length) row("Tabúes", c.trato.tabues.map((t) => `🚫 ${esc(t)}`).join("<br>"));
   if (c.trato?.agravios.length) row("Agravios", c.trato.agravios.map((t) => `⚡ ${esc(t)}`).join("<br>"));
+  // Fase 8d (V8D-2): las figuras que recuerdan (solo si ya se sabe algo de su pasado).
+  if (recuerdan) row("Recuerdan", recuerdan.length ? recuerdan.map((t) => `📜 ${esc(t)}`).join("<br>") : esc(FIGURAS.recuerdanNada));
   return (
     `<button class="link" id="w-back">‹ Todos los clanes</button>` +
     `<div class="site-head"><span class="site-tag">${c.warlike ? "🏰 Clan belicoso" : "🏠 Clan"}</span><h2>Clan ${esc(c.name)}</h2></div>` +

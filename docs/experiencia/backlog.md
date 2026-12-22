@@ -1588,3 +1588,8 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 - **CA:** parecido medio de 20 pasados ≤ 0,25; 1000 años en < 300 ms aquí; visitas que cuentan en los dos primeros años; guardar y seguir igual; captura Pixel 7 y 384 px.
 - ✅ **Hecho (2026-12-22, rama `fase8-historia`).** Queda: medir en el teléfono (el registro anota "Historia previa: N años … en X ms" al crear la partida), el relato de los antepasados en la tradición (8d) y el ajuste de largo en la pantalla de elegir lugar (8d).
 
+### HIST-04 · Fase 8d: figuras y legado · fase 8 · M
+- Linajes en la ficha (V8D-1), lo que recuerdan los clanes (V8D-2), el relato de los antepasados en la tradición con su propio azar (V8D-3), el largo del pasado y "Antes de llegar" en la pantalla de elegir lugar (V8D-4 y V8D-5), el legado preparado sin vista (pregunta 6).
+- **CA:** "9 de 10 llevan la herramienta" y ECON-01 no se mueven; guardar y seguir igual; mirar la ficha no cambia la partida; captura Pixel 7 y 384 px.
+- ✅ **Hecho (2026-12-22, rama `fase8-figuras`, commit COMMIT8D).** Herramienta 0,920 (702/763, igual que antes) y ECON-01 semillas 1 y 2 con los mismos otoños. Queda: el legado entre partidas espera la respuesta de David (pregunta 6); el relato de los antepasados no pesa en nada del juego (decisión "Fase 8d"): soltarlo con su propia medida si se quiere.
+

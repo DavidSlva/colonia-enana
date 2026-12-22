@@ -256,4 +256,6 @@ export interface HistoriaVista {
   /** Lo sabido sobre el total, para la barra ("12 de 40"). */
   sabidos: number;
   total: number;
+  /** Fase 8d (V8D-2): por clan del mundo, las figuras que recuerda (solo de los clanes de los que se sabe algo). */
+  recuerdan?: Record<number, string[]>;
 }

@@ -230,4 +230,6 @@ export const VALOR_DE_FAMILIA: Readonly<Record<string, Partial<Record<Tono, stri
   arrebato: { orgullo: "artesania", pena: "artesania" },
   natural: { orgullo: "naturaleza", asombro: "naturaleza" },
   social: { orgullo: "familia" },
+  /** Fase 8d: el relato de los antepasados enseña la tradición. */
+  antepasados: { orgullo: "tradicion", pena: "tradicion" },
 };

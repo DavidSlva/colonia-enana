@@ -33,6 +33,7 @@ export function cleanSite(s: Partial<SiteParams> | undefined): SiteParams {
   };
   if (typeof src.worldSeed === "number" && Number.isFinite(src.worldSeed)) out.worldSeed = src.worldSeed;
   if (typeof src.placeName === "string") out.placeName = src.placeName.slice(0, 80);
+  if (src.historiaLargo === "corta" || src.historiaLargo === "larga") out.historiaLargo = src.historiaLargo; // fase 8d
   return out;
 }
 

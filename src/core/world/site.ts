@@ -53,6 +53,8 @@ export interface SiteParams {
   worldSeed?: number;
   /** (Opcional, fase 4) Nombre de la región ("Bosque Callado"), para los textos de llegada. */
   placeName?: string;
+  /** (Opcional, fase 8d) Largo de la historia previa elegido al fundar; sin él, "media". */
+  historiaLargo?: "corta" | "larga";
 }
 
 /** La montaña templada de las fases 1 a 3. */

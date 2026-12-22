@@ -69,7 +69,7 @@ import { elaboracionOf } from "../core/elaboracion";
 import { oficiosNivel } from "../core/elaboracion/oficios";
 import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
-import { historiaVista, historiaDe } from "../core/historia";
+import { historiaVista, historiaDe, linajeDe, resumenAntes } from "../core/historia";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -568,9 +568,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (pick && Number.isInteger(pick.x) && Number.isInteger(pick.y)) {
         const w = choice && choice.seed === pick.seed >>> 0 ? choice : generateWorld(pick.seed >>> 0);
         if (canSettle(w, pick.x, pick.y)) site = siteAt(w, pick.x, pick.y);
+        // Fase 8d: el largo elegido viaja en el lugar (solo si no es media: las partidas de siempre no cambian).
+        const largo = pick.largo === "corta" || pick.largo === "larga" ? pick.largo : "media";
+        if (site && largo !== "media") site = { ...site, historiaLargo: largo };
         // Fase 8a: el pasado del mundo se genera aquí (queda en caché para registerSystems) y su costo va al registro.
         const t0 = performance.now();
-        const h = historiaDe(w);
+        const h = historiaDe(w, largo);
         diag.anotar("info", "partida", `Historia previa: ${h.anios} años, ${h.pueblos.length} pueblos, ${h.sucesos.length} sucesos en ${Math.round(performance.now() - t0)} ms`);
       }
       choice = null;
@@ -587,6 +590,14 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         view: c.view,
         suggestions: c.suggestions.map((g) => ({ ...g, eval: evaluateSite(c.world, g.x, g.y) })),
       });
+      break;
+    }
+    case "antes": {
+      // Fase 8d (V8D-5): lo de antes para la tarjeta del lugar, con el largo elegido (el pasado queda en caché).
+      const w = choice;
+      const largo = msg.largo === "corta" || msg.largo === "larga" ? msg.largo : "media";
+      if (!w || !Number.isInteger(msg.x) || !Number.isInteger(msg.y)) break;
+      post({ type: "antes", x: msg.x, y: msg.y, largo, resumen: resumenAntes(historiaDe(w, largo), msg.x, msg.y) });
       break;
     }
     case "site": {
@@ -1804,6 +1815,7 @@ function sendPerson(): void {
     sociedad: dead ? undefined : sociedadOf(sim)?.persona(person),
     lleva: dead ? null : (elaboracionOf(sim!)?.piezaVista(elaboracionOf(sim!)!.piezaDe(agent)) ?? null),
     manos2: dead ? undefined : elaboracionOf(sim!)?.fichaTramo2(agent), // fase 6g, tramo 2
+    linaje: linajeDe(sim, person), // fase 8d
   });
 }
 

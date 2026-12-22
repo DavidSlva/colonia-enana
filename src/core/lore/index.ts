@@ -59,6 +59,7 @@ import { TEMPLATES, chronicle } from "../events/director";
 import { METAS } from "../events/goals";
 import { addMoodThought, targets, type EffectRun } from "../events/effects";
 import { LoreState, type Spirit, type Story } from "./state";
+import { HechoTipo } from "../cronica/api";
 
 export { LoreState, LORE_FORMAT, type Spirit, type Story } from "./state";
 
@@ -175,6 +176,11 @@ export class Lore {
     readonly rng: Rng,
   ) {}
 
+  /** Fase 8d: azar de los relatos de antes de la colonia (flujo propio; existe solo si hay uno). */
+  private get rngAntes(): Rng {
+    return this.sim.stream("antepasados");
+  }
+
   private get sim(): Sim {
     return this.ctx.sim;
   }
@@ -252,7 +258,7 @@ export class Lore {
   storiesKnownBy(p: number): number {
     if (this.knownDirty || this.knownTick !== this.ctx.tick) {
       this.known.clear();
-      for (const s of this.st.stories) for (const q of s.k) this.known.set(q, (this.known.get(q) ?? 0) + 1);
+      for (const s of this.st.stories) if (!s.a) for (const q of s.k) this.known.set(q, (this.known.get(q) ?? 0) + 1);
       this.knownDirty = false;
       this.knownTick = this.ctx.tick;
     }
@@ -280,11 +286,13 @@ export class Lore {
   }
 
   custodian(p: number): boolean {
-    for (const s of this.st.stories) if (this.inDanger(s) && s.k.includes(p)) return true;
+    for (const s of this.st.stories) if (!s.a && this.inDanger(s) && s.k.includes(p)) return true;
     return false;
   }
 
   private matchesStory(s: Story, tono: Tono | "cualquiera", estado?: "deformado" | "en_peligro"): boolean {
+    // Fase 8d: el relato de antes es heredado, no vivido: no cuenta para el director ni para la era.
+    if (s.a) return false;
     if (tono !== "cualquiera" && TONOS[s.to] !== tono) return false;
     if (estado === "deformado" && !this.deformed(s)) return false;
     if (estado === "en_peligro" && !this.inDanger(s)) return false;
@@ -360,12 +368,15 @@ export class Lore {
       });
       if (n >= MAX_PER_PERSON && old >= 0) this.lose(old);
     }
-    if (this.st.stories.length > MAX_STORIES) {
+    // Fase 8d: los relatos de antes (`a`) no cuentan para el tope ni se olvidan por él.
+    let antiguos = 0;
+    for (const x of this.st.stories) if (x.a) antiguos++;
+    if (this.st.stories.length - antiguos > MAX_STORIES) {
       // Se olvida el que menos gente sabe (a igualdad, el menos importante y el más viejo).
-      let w = 0;
+      let w = -1;
       const score = (x: Story) => x.k.length * 10 + x.i * 3;
-      for (let k = 1; k < this.st.stories.length - 1; k++) if (score(this.st.stories[k]) < score(this.st.stories[w])) w = k;
-      this.lose(w);
+      for (let k = 0; k < this.st.stories.length - 1; k++) if (!this.st.stories[k].a && (w < 0 || score(this.st.stories[k]) < score(this.st.stories[w]))) w = k;
+      if (w >= 0) this.lose(w);
     }
     return story;
   }
@@ -392,7 +403,9 @@ export class Lore {
     this.st.lost++;
     this.st.lostTitles.push(s.ti);
     if (this.st.lostTitles.length > MAX_LOST_TITLES) this.st.lostTitles.shift();
-    chronicle(this.ctx, `Ya nadie recuerda el relato «${s.ti}».`, 1, "relato_perdido", []);
+    // Fase 8d: el relato de antes se anota solo en la crónica (no en la memoria del director, que elige los sucesos).
+    if (s.a) this.sim.cronica?.record({ t: this.ctx.tick, k: HechoTipo.Otro, i: 2, s: "antes:olvido", x: `Ya nadie recuerda el relato «${s.ti}». Con él se fue lo que se sabía de los de antes.` });
+    else chronicle(this.ctx, `Ya nadie recuerda el relato «${s.ti}».`, 1, "relato_perdido", []);
     this.sim.say(`Ya nadie recuerda «${s.ti}».`);
   }
 
@@ -457,6 +470,29 @@ export class Lore {
    * Fase 6d: un suceso raro se vuelve relato (lo saben los protagonistas y, como con los hechos notables, la mitad de
    * los demás; todos si es de importancia 3), con su mito propio para cuando se deforme del todo.
    */
+  /**
+   * Fase 8d: un relato de antes de la colonia (el de los antepasados, src/core/historia/antepasados.ts). Lo saben todos
+   * los vivos con fidelidad `fid`; id 0 y su propio flujo de azar (`a`), así no mueve el azar de los demás relatos.
+   * Sin espíritu (`s` = −1: lo guarda "la montaña"), así no pesa en el credo de la sociedad.
+   * Solo uno: si ya hay, no hace nada.
+   */
+  relatoAntiguo(r: { e: string; x: string; ti: string; tono: Tono; fid: number; my: string }): Story | null {
+    if (this.st.stories.some((x) => x.a)) return null;
+    // Los vivos N0 leídos de los colonos (sin metrics.refresh: refrescar aquí cambia cuándo se barre el mapa).
+    const ag = this.sim.agents;
+    const k: number[] = [];
+    for (let i = 0; i < ag.count; i++) if (ag.tier[i] === Tier.Detailed && ag.activity[i] !== Activity.Dead && ag.nameId[i] >= 0) k.push(ag.nameId[i]);
+    if (k.length === 0) return null;
+    // Ya es una enseñanza del clan desde hace generaciones (la tradición: VALOR_DE_FAMILIA.antepasados): sus empujones a
+    // la cultura ya están dados en quienes llegan, así que contarlo no vuelve a empujar (c = todos los NUDGE_AT).
+    const v = VALUE_INDEX.get(VALOR_DE_FAMILIA.antepasados?.[r.tono] ?? "tradicion") ?? V.tradicion;
+    const story: Story = { id: 0, e: r.e, fam: "antepasados", t: this.ctx.tick, x: r.x, ti: r.ti, to: TONOS.indexOf(r.tono), i: 3, s: -1, p: [], k, f: k.map(() => r.fid), n: 0, v, c: NUDGE_AT.length, m: 0, u: this.ctx.tick, my: r.my, a: 1 };
+    this.st.stories.push(story);
+    this.touch();
+    void this.rngAntes; // crea el flujo ahora: se guarda con la partida desde el día 0
+    return story;
+  }
+
   rareStory(r: { e: string; x: string; ti: string; tono: Tono; i: number; p: number[]; my: string }): void {
     this.ctx.metrics.refresh();
     const k: number[] = [];
@@ -532,14 +568,14 @@ export class Lore {
   }
 
   /** Pérdida al contar: menos si quien cuenta valora la tradición o tiene trato social. */
-  private loss(teller: number, max: number): number {
+  private loss(teller: number, max: number, rng: Rng = this.rng): number {
     const people = this.ctx.people;
     let bonus = 0;
     if (people && teller < people.count) {
       if (people.value[teller * NUM_VALUES + V.tradicion] >= 20) bonus++;
       if (people.skillLevel(teller, SKILLS.indexOf("social")) >= 6) bonus++;
     }
-    return Math.max(0, 1 + this.rng.int(max) - bonus);
+    return Math.max(0, 1 + rng.int(max) - bonus);
   }
 
   /** `listener` oye el relato con fidelidad `fid`. Devuelve true si no lo sabía. */
@@ -553,6 +589,7 @@ export class Lore {
     s.k.push(listener);
     s.f.push(fid);
     this.touch();
+    if (s.a) return true; // fase 8d: el de antes se aprende sin pensamiento (no mueve el ánimo ni la partida)
     const th = PENSAMIENTO_RELATO[TONOS[s.to]];
     addMoodThought(this.ctx, listener, th.label, th.v, DAY);
     return true;
@@ -580,19 +617,19 @@ export class Lore {
   }
 
   /** Alguien cuenta el relato: habla el mayor de dos que lo saben; escucha el más joven de tres. */
-  private tellOnce(s: Story, living: readonly number[]): void {
+  private tellOnce(s: Story, living: readonly number[], rng: Rng = this.rng): void {
     const people = this.ctx.people;
     const age = (p: number) => (people && p < people.count ? people.ageOf(p) : 0);
-    let ti = this.rng.int(s.k.length);
+    let ti = rng.int(s.k.length);
     if (s.k.length > 1) {
-      const t2 = this.rng.int(s.k.length);
+      const t2 = rng.int(s.k.length);
       if (age(s.k[t2]) > age(s.k[ti])) ti = t2;
     }
     const teller = s.k[ti];
     let listener = -1;
     let lKnows = true;
     for (let tries = 0; tries < 3; tries++) {
-      const q = living[this.rng.int(living.length)];
+      const q = living[rng.int(living.length)];
       if (q === teller) continue;
       const knows = s.k.includes(q);
       if (listener < 0 || (lKnows && !knows) || (lKnows === knows && age(q) < age(listener))) {
@@ -601,7 +638,7 @@ export class Lore {
       }
     }
     if (listener < 0) return;
-    this.hear(s, listener, s.f[ti] - this.loss(teller, 6));
+    this.hear(s, listener, s.f[ti] - this.loss(teller, 6, rng));
     this.told(s);
   }
 
@@ -667,7 +704,10 @@ export class Lore {
     this.deathStories();
     const living = this.living();
     if (living.length >= 2)
-      for (const s of st.stories) if (s.k.length > 0 && this.rng.int(1000) < this.tellChance(s)) this.tellOnce(s, living);
+      for (const s of st.stories) if (!s.a && s.k.length > 0 && this.rng.int(1000) < this.tellChance(s)) this.tellOnce(s, living);
+    // Fase 8d: los relatos de antes se cuentan con su propio azar (no mueven el de los demás).
+    if (living.length >= 2)
+      for (const s of st.stories) if (s.a && s.k.length > 0 && this.rngAntes.int(1000) < this.tellChance(s)) this.tellOnce(s, living, this.rngAntes);
     while (st.lastDay < ctx.day) {
       st.lastDay++;
       this.daily(st.lastDay, living);
@@ -686,7 +726,7 @@ export class Lore {
       for (let k = 0; k < s.f.length; k++) if ((day + s.id + k * 7) % period === 0 && s.f[k] > 5) s.f[k]--;
       if (now - s.u > FORGET_AFTER_DAYS * DAY)
         for (let k = s.k.length - 1; k >= 0; k--)
-          if (this.rng.int(100) < 3) {
+          if ((s.a ? this.rngAntes : this.rng).int(100) < 3) {
             s.k.splice(k, 1);
             s.f.splice(k, 1);
           }
@@ -704,7 +744,7 @@ export class Lore {
     const fear = new Map<number, number>();
     for (const s of st.stories) {
       const tono = TONOS[s.to];
-      if (tono !== "orgullo" && tono !== "miedo") continue;
+      if (s.a || (tono !== "orgullo" && tono !== "miedo")) continue; // fase 8d: el de antes no suma a estos pensamientos
       const m = tono === "orgullo" ? pride : fear;
       for (let k = 0; k < s.k.length; k++) if (s.f[k] >= 40) m.set(s.k[k], (m.get(s.k[k]) ?? 0) + 1);
     }
@@ -790,7 +830,7 @@ export class Lore {
         if (card && card.k.includes(teller)) list = [card];
         else
           list = this.st.stories
-            .filter((s) => s.k.includes(teller))
+            .filter((s) => !s.a && s.k.includes(teller)) // fase 8d: el de antes se cuenta solo, con su azar
             .sort((x, y) => this.fidelity(y, teller) - this.fidelity(x, teller) || x.id - y.id)
             .slice(0, 3);
         const living = this.living();
