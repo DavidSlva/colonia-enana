@@ -53,6 +53,8 @@ export interface SiteParams {
   worldSeed?: number;
   /** (Opcional, fase 4) Nombre de la región ("Bosque Callado"), para los textos de llegada. */
   placeName?: string;
+  /** (Opcional, fase 8d) Largo de la historia previa elegido al fundar; sin él, "media". */
+  historiaLargo?: "corta" | "larga";
   /**
    * (Opcional, fase 8b) Ruinas de la historia previa que se dibujan en el mapa local (worldgen.ts, LOCAL_GEN_VERSION 3).
    * Las pone `conRuinas` (historia/ruinas.ts) al empezar la partida o fundar una ciudad; sin ellas, el mapa de siempre.

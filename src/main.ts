@@ -227,6 +227,8 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     onWorld(m);
   } else if (m.type === "site") {
     onSiteEval(m.eval);
+  } else if (m.type === "antes") {
+    onAntes(m);
   } else if (m.type === "tile") {
     onTileInfo(m);
   } else if (m.type === "construir_previa") {
@@ -2879,6 +2881,10 @@ let wFocus: number | null = null;
 /** Fase 8a: "Lo que pasó antes" abierta ("pagina") o la ficha de una ruina (su id); null = la lista de siempre. */
 let wHist: "pagina" | number | null = null;
 const historiaUi = perezoso(() => import("./client/historia-ui"));
+/** Fase 8d: el largo del pasado elegido y "Antes de llegar" de la celda elegida (src/client/figuras-ui.ts, con import()). */
+let wLargo: "corta" | "media" | "larga" = "media";
+let wAntes: Extract<FromSim, { type: "antes" }> | null = null;
+const figurasUi = perezoso(() => import("./client/figuras-ui"));
 let wGame: { colony: SiteEval | null; members: ClanMembers; tick: number } = { colony: null, members: {}, tick: 0 };
 let wWasPaused = true;
 let wCanBack = false;
@@ -2961,6 +2967,7 @@ function onWorld(m: WorldMsg): void {
       .map((g, i) => `<button data-sug="${i}" aria-label="Sugerencia ${i + 1}: ${esc(g.label)}"><b>${i + 1}</b><span>${esc(g.label)}</span></button>`)
       .join("");
     $("w-dif").innerHTML = worldUi.m!.dificultadHtml(wDif);
+    renderLargo(); // fase 8d
     // La primera sugerencia ya elegida: de abrir el juego a fundar alcanza con un toque.
     if (wSugs.length) pickCell(wSugs[0].x, wSugs[0].y);
   } else {
@@ -2988,6 +2995,7 @@ function drawWorld(): void {
 function pickCell(x: number, y: number): void {
   if (wSel && wSel.x === x && wSel.y === y) return;
   wSel = { x, y };
+  pedirAntes(); // fase 8d
   const sug = wSugs.find((g) => g.x === x && g.y === y);
   if (sug) onSiteEval(sug.eval);
   else send({ type: "site", x, y });
@@ -3004,7 +3012,8 @@ function onSiteEval(ev: SiteEval): void {
 function renderSiteCard(): void {
   if (!wEval) return;
   const sug = wSugs.findIndex((g) => g.x === wEval!.x && g.y === wEval!.y);
-  worldCard.innerHTML = worldUi.m!.siteCardHtml(wEval, sug >= 0 ? `${sug + 1} · ${wSugs[sug].label}` : null, wAspect);
+  const antes = wAntes && wAntes.x === wEval.x && wAntes.y === wEval.y && wAntes.largo === wLargo ? wAntes.resumen : null;
+  worldCard.innerHTML = worldUi.m!.siteCardHtml(wEval, sug >= 0 ? `${sug + 1} · ${wSugs[sug].label}` : null, wAspect) + (figurasUi.m ? figurasUi.m.antesHtml(antes) : "");
   worldFound.disabled = !wEval.canSettle;
   worldFound.textContent = wEval.canSettle ? "Fundar aquí" : (wEval.reason ?? "No se puede fundar aquí");
 }
@@ -3022,7 +3031,7 @@ function renderWorldGame(): void {
     const dist = v.colony ? Math.max(Math.abs(v.colony.x - wSel.x), Math.abs(v.colony.y - wSel.y)) : -1;
     html += `<p class="asp-note">📍 ${esc(region?.name ?? "Tierras sin nombre")}${dist > 0 ? ` · a ${dist === 1 ? "1 día" : `${dist} días`} de la colonia` : dist === 0 ? " · tu colonia" : ""}</p>`;
   }
-  html += c ? clanCardHtml(c, wGame.members[c.id] ?? []) : worldGameHtml(v, wGame.colony, wGame.members, wGame.tick);
+  html += c ? clanCardHtml(c, wGame.members[c.id] ?? [], v.historia ? (v.historia.recuerdan?.[c.id] ?? []) : undefined) : worldGameHtml(v, wGame.colony, wGame.members, wGame.tick);
   // Fase 8a: la página de la historia previa o la ficha de una ruina (se cargan con import()).
   if (wHist !== null && v.historia && !c) {
     if (!historiaUi.m) return conModulo(historiaUi, () => renderWorldGame());
@@ -3135,7 +3144,7 @@ worldCard.addEventListener("click", (e) => {
 worldFound.addEventListener("click", async () => {
   const v = worldMap?.view;
   if (worldMode !== "choose" || !v || !wEval?.canSettle) return;
-  const pick: WorldPick = { seed: v.seed, x: wEval.x, y: wEval.y };
+  const pick: WorldPick = { seed: v.seed, x: wEval.x, y: wEval.y, ...(wLargo !== "media" ? { largo: wLargo } : {}) };
   worldScreen.hidden = true;
   worldMode = null;
   await clearSave().catch(() => undefined);
@@ -3147,6 +3156,27 @@ $("w-dif").addEventListener("click", (e) => {
   if (!b || !worldUi.m) return;
   wDif = b.dataset.dif as DificultadId;
   $("w-dif").innerHTML = worldUi.m.dificultadHtml(wDif);
+});
+// Fase 8d (V8D-4 y V8D-5): el largo del pasado y lo de antes en la tarjeta del lugar.
+function renderLargo(): void {
+  conModulo(figurasUi, (f) => ($("w-largo").innerHTML = worldMode === "choose" ? f.largoHtml(wLargo) : ""));
+}
+function pedirAntes(): void {
+  if (worldMode !== "choose" || !wSel) return;
+  send({ type: "antes", x: wSel.x, y: wSel.y, largo: wLargo });
+}
+function onAntes(m: Extract<FromSim, { type: "antes" }>): void {
+  if (worldMode !== "choose" || !wSel || m.x !== wSel.x || m.y !== wSel.y || m.largo !== wLargo) return;
+  wAntes = m;
+  conModulo(figurasUi, () => renderSiteCard());
+}
+$("w-largo").addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-largo]");
+  if (!b) return;
+  wLargo = b.dataset.largo as typeof wLargo;
+  renderLargo();
+  pedirAntes();
+  renderSiteCard();
 });
 $("w-close").addEventListener("click", closeWorld);
 $("m-world").addEventListener("click", () => {

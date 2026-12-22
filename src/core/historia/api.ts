@@ -258,4 +258,6 @@ export interface HistoriaVista {
   total: number;
   /** (8b) Lo hallado: artefactos con su origen, en líneas. Estudio de cada ruina en `ruinas[].estudio` (−1: nadie la halló). */
   hallado?: string[];
+  /** Fase 8d (V8D-2): por clan del mundo, las figuras que recuerda (solo de los clanes de los que se sabe algo). */
+  recuerdan?: Record<number, string[]>;
 }

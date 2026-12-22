@@ -64,6 +64,11 @@ export interface Story {
   u: number;
   /** Fase 6d (sucesos raros): el mito propio en que se vuelve (si falta, el del tono). */
   my?: string;
+  /**
+   * Fase 8d: 1 = relato de antes de la colonia (el de los antepasados). Usa su propio flujo de azar
+   * ("antepasados"), tiene id 0 y no cuenta para el tope de relatos: así no mueve el azar de la tradición.
+   */
+  a?: 1;
 }
 
 export class LoreState {

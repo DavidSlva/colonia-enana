@@ -1005,3 +1005,13 @@ body.tira-on #log { max-height: calc(2 * 1.35em); overflow: hidden; }
 #w-dif p { grid-column: 1 / -1; font-size: 12px; color: #c4b296; margin: 0 2px 2px; line-height: 1.3; }
 #w-card .rumor { opacity: .9; font-style: italic; }
 #w-card .hueste { color: #ffb0a0; }
+
+/* Fase 8d: el largo del pasado (pantalla de elegir lugar, junto a la dificultad) y "Antes de llegar" en la tarjeta. */
+#w-largo { display: grid; grid-template-columns: auto repeat(3, 1fr); gap: 6px; align-items: center; margin-bottom: 4px; }
+#w-largo:empty { display: none; }
+#w-largo .w-largo-k { font-size: 13px; color: #c4b296; white-space: nowrap; }
+#w-largo button { min-height: 44px; padding: 2px 4px; font-size: 13px; border: 2px solid transparent; background: #2e271f; }
+#w-largo button.on { border-color: #ffd36b; background: #3b2f24; font-weight: 700; }
+#w-largo p { grid-column: 1 / -1; font-size: 12px; color: #c4b296; margin: 0 2px 2px; line-height: 1.3; }
+#w-card .w-antes p { font-size: 13px; margin: 2px 0; line-height: 1.35; }
+#w-card .w-antes li.ruina b { color: #ffd36b; }

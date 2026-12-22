@@ -124,7 +124,9 @@ export type ToSim =
   | { type: "autopause"; settings: AutoPauseSettings }
   /** Abre (agent) o cierra (null) la ficha de un colono: el worker responde con "person" ~2 veces por segundo. */
   | { type: "inspect"; agent: number | null }
-  | CronicaReq;
+  | CronicaReq
+  /** Fase 8d: el pasado del mundo de elegir lugar con ese largo, resumido para la celda (responde "antes"). */
+  | { type: "antes"; x: number; y: number; largo: "corta" | "media" | "larga" };
 
 /**
  * Fase 6, la crónica (contrato en src/core/cronica/api.ts). Todo bajo pedido y paginado (a lo sumo 50 hechos por
@@ -150,6 +152,8 @@ export interface WorldPick {
   seed: number;
   x: number;
   y: number;
+  /** Fase 8d: largo de la historia previa (sin él, media). */
+  largo?: "corta" | "media" | "larga";
 }
 
 /** Datos de un clan que solo tiene sentido durante la partida: quiénes de la colonia vinieron de él. */
@@ -821,6 +825,8 @@ export interface PersonMsg {
   lleva?: PiezaCard | null;
   /** Fase 6g, tramo 2: lo que lleva en el cinto (odre) y puesto (abrigo), y el título de su oficio. */
   manos2?: { cinto?: string; ropa?: string; titulo?: string; mano?: string };
+  /** Fase 8d (V8D-1): de qué figura del pasado desciende ("Nieta de …, que fundó …"), o null. */
+  linaje?: string | null;
 }
 
 /** Fase 6g: la tarjeta de una pieza (src/core/elaboracion `piezaVista`). */
@@ -938,7 +944,9 @@ export type FromSim =
   | CronicaMsg
   /** Respuesta a demo_agua: dónde mirar. */
   | { type: "demo_agua"; look: [number, number, number] | null }
-  | { type: "error"; message: string; tag?: string };
+  | { type: "error"; message: string; tag?: string }
+  /** Fase 8d: lo de antes en la tarjeta del lugar (respuesta a "antes"). */
+  | { type: "antes"; x: number; y: number; largo: "corta" | "media" | "larga"; resumen: import("./historia/resumen").ResumenAntes };
 
 /** Fase 6f (systems/huertos.ts `plots`). */
 /** Lo que la pantalla dibuja: por casilla de huerto del nivel (x, y, aspecto, %, falta). */

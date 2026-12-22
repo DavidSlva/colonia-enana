@@ -25,6 +25,8 @@ import { comercioOf } from "../comercio";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { ANTES, CAUSA_TEXTO, RESTO_TEXTO, TIPO_SITIO, caidaFrase } from "../../content/historia";
 import { generarHistoria } from "./gen";
+import { sumarRelatoAntepasados } from "./antepasados";
+import { recuerdanDe } from "./figuras";
 import {
   HISTORIA_BLOB,
   rencoresContraPropio,
@@ -39,6 +41,10 @@ export * from "./api";
 export { generarHistoria, LARGOS } from "./gen";
 export { conRuinas, ruinasOf, parseRuinasBlob, RUINAS_BLOB, type RuinasModule } from "./ruinas";
 import { installRuinas, ruinasOf } from "./ruinas";
+export { linajeDe, recuerdanDe, antepasadosDeFundadores, hechoDe } from "./figuras";
+export { textoAntepasados } from "./antepasados";
+export { legadoDe, sumarLegado } from "./legado";
+export { resumenAntes } from "./resumen";
 
 export const HISTORIA_SABE_BLOB = "historia-sabe";
 const HISTORIA_FORMAT = 1;
@@ -104,8 +110,8 @@ export class HistoriaModule {
       const ultimo = h.sitios.filter((s) => s.pueblo === propio.id).sort((a, b) => (b.cae ?? 0) - (a.cae ?? 0) || b.id - a.id)[0];
       const x = ANTES.cronicaOrigen(propio.nombre, -propio.cae, CAUSA_TEXTO[propio.causa ?? "abandono"], ultimo ? `${ultimo.nombre} («${ultimo.glosa}»)` : null);
       sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "antes:origen", x });
-      // El relato de los antepasados en la tradición oral queda para el tramo 8d (legado): sumarlo el día 0 cambia el
-      // azar de la tradición de toda la partida y movía pruebas de umbral de otras fases (decisión "Fase 8").
+      // Fase 8d: el relato de los antepasados en la tradición oral, con su propio flujo de azar (antepasados.ts).
+      sumarRelatoAntepasados(sim, h);
     }
     // Rencores contra los antepasados: el clan los guarda contra nosotros.
     const com = comercioOf(sim);
@@ -221,7 +227,8 @@ export function installHistoria(sim: Sim, largo: Largo = "media"): HistoriaModul
   if (blob) delete sim.restoreBlobs![HISTORIA_BLOB];
   if (sabe) delete sim.restoreBlobs![HISTORIA_SABE_BLOB];
   if (!mundo) return null;
-  const h = blob ? parseHistoriaBlob(blob) : historiaDe(mundo.world, largo);
+  // Fase 8d: el largo elegido en la pantalla de elegir lugar viaja en el lugar (SiteParams.historiaLargo).
+  const h = blob ? parseHistoriaBlob(blob) : historiaDe(mundo.world, sim.site.historiaLargo ?? largo);
   const mod = new HistoriaModule(sim, h, mundo);
   if (sabe) mod.restoreSabe(parseSabeBlob(sabe));
   else {
@@ -329,5 +336,8 @@ export function historiaVista(sim: Sim): HistoriaVista | null {
   });
   const { sabidos: n, total } = mod.faltan();
   const hallado = ruinasOf(sim)?.halladoLineas() ?? [];
-  return { anios: h.anios, ruinas, siglos, pueblos, rencores, perdido, figuras, faltan: total - n, sabidos: n, total, hallado };
+  // Fase 8d (V8D-2): lo que recuerdan los clanes de los que ya se sabe algo.
+  const recuerdan: Record<number, string[]> = {};
+  for (const p of h.pueblos) if (p.clan >= 0 && pueblosSabidos.has(p.id)) recuerdan[p.clan] = recuerdanDe(h, p.clan);
+  return { anios: h.anios, ruinas, siglos, pueblos, rencores, perdido, figuras, faltan: total - n, sabidos: n, total, hallado, recuerdan };
 }
