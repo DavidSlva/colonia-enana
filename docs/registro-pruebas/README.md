@@ -14,9 +14,15 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+<<<<<<< HEAD
 | [12-22 18:49](corridas/2026-12-22_184931_rapidas-parcial.md) | ⚡ rápidas (parcial) | 5d03812* | 10 / 0 | 10.9 s | 1 arregladas |
 | [12-22 18:49](corridas/2026-12-22_184916_rapidas.md) | ⚡ rápidas | 5d03812* | 934 / **1** | 6 min 13 s | 1 fallas nuevas, +116 % |
 | [12-22 18:40](corridas/2026-12-22_184024_rapidas-parcial.md) | ⚡ rápidas (parcial) | 5d03812* | 9 / 0 | 12.6 s | — |
+=======
+| [12-22 18:47](corridas/2026-12-22_184725_rapidas-parcial.md) | ⚡ rápidas (parcial) | 5d03812* | 11 / 0 | 16.2 s | 2 arregladas |
+| [12-22 18:45](corridas/2026-12-22_184534_rapidas.md) | ⚡ rápidas | 5d03812* | 926 / **2** | 7 min 7 s | 2 fallas nuevas, +148 % |
+| [12-22 18:38](corridas/2026-12-22_183800_rapidas-parcial.md) | ⚡ rápidas (parcial) | 5d03812* | 186 / 0 | 26.3 s | — |
+>>>>>>> origin/main
 | [12-19 13:06](corridas/2026-12-19_130631_rapidas.md) | ⚡ rápidas | 1da8bbc* | 925 / 0 | 2 min 52 s | +1 % |
 | [12-19 12:12](corridas/2026-12-19_121210_rapidas.md) | ⚡ rápidas | 0a23804* | 925 / 0 | 2 min 51 s | 2 arregladas, −12 % |
 | [12-19 12:04](corridas/2026-12-19_120455_rapidas-parcial.md) | ⚡ rápidas (parcial) | 0a23804* | 10 / 0 | 6.2 s | — |

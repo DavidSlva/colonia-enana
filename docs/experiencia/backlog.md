@@ -1579,3 +1579,6 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 - **CA:** el precio sigue sin mentir; una caravana sale, corre su riesgo y vuelve; guardar y seguir igual con una caravana en camino; ECON-01 no se rompe.
 - ✅ **Hecho (2026-12-19, rama de la 7c tramo 2, commit e2d917a).** Pruebas en `caravana.test.ts` (7) y `comercio.test.ts` (la cláusula de la estación en el "¿Por qué?"). Capturas en Pixel 7 y 384 px.
 - Queda: la junta, la vara partida, el comercio entre clanes (N2), la dependencia y el mandato de la caravana; la caravana que se ve andar en el mapa local (sale por el borde).
+
+### ARR-F7 · Arreglos pequeños para cerrar la fase 7 · P1 · S (2026-12-22)
+- ✅ **Hecho (4447b4b, 2026-12-22).** (1) `Leyes.clases()` leía el dueño con el índice de la pieza: ahora con su `nid`. (2) La manta de una cama quitada vuelve a la pila de telas y el telar no teje de más. (3) El comercio no aparta las pieles guardadas para los mayores (`pielPiso`). (4) Deuda de dibujo de la 6g, tramo 3 (ficha G31): nube de olor completa, pose de hilar, manta sobre la cama, azuela y tablas secándose. Queda de esa deuda: delantal, calzado y ropa de tela. Decisión "Arreglos pequeños para cerrar la fase 7".

@@ -2469,6 +2469,7 @@ La batería lenta sobre 1eea107 (Actions, run 50447353661) falló en tres prueba
 **Queda.** La nube de olor (hoy tres puntos sobre la tina), delantal y calzado; la pose de hilar; la manta sobre la cama y la ropa de tela; la azuela y las tablas secándose. Los muebles no se gastan ni se mudan con el cuarto.
 
 
+<<<<<<< HEAD
 ## 2026-12-22 · Fase 8: mundo exterior, rumores, huestes y dificultad
 
 **Dudas.** (1) Cómo se simula lo que pasa fuera sin costo y sin inventar. (2) Cómo llega a la colonia: cuándo, por quién y qué tan deformado. (3) Cuándo puede venir una hueste y cómo se cumple "nada sin aviso ni sin causa". (4) Qué suma el director. (5) Qué cambian los niveles de dificultad y cómo se deja el clásico igual.
@@ -2486,3 +2487,14 @@ La batería lenta sobre 1eea107 (Actions, run 50447353661) falló en tres prueba
 **Por qué.** El mundo de Dwarf Fortress con la claridad de RimWorld y sin sus golpes sin motivo: el jugador sabe quién viene, por qué y cuándo, y puede evitarlo (pagar, regalar, no agraviar). Los rumores tardíos y deformados hacen que la colonia decida con información imperfecta, como pide el diseño ("Noticias con retraso"), sin mentir en el "¿Por qué?". Sin muertes por huestes hasta que haya combate (fase 9) para no castigar sin forma de defenderse (cimiento 18).
 
 **Riesgo anotado.** Las guerras de fuera cambian la población de los clanes y, con ella, las visitas y los migrantes: las pruebas lentas del comercio y las ciudades pueden moverse un poco en clásico. Si la batería de Actions lo nota, el mundo exterior se puede apagar en esas pruebas (`exterior: false`) o bajar la tasa de guerras.
+=======
+## 2026-12-22 · Arreglos pequeños para cerrar la fase 7 (clases, mantas, pieles del comercio y dibujo de la 6g)
+
+**Dudas.** (1) `Leyes.clases()` buscaba el dueño de la pieza con `duenoDe(k)`, el índice de la pieza, cuando la sociedad guarda las piezas por su id estable (`nid`). (2) Al quitar o derrumbar camas quedaban más mantas que camas (10 para 8 en una semilla) y el telar seguía tejiendo telas sin tope. (3) El comercio contaba como excedente las pieles que la elaboración guarda para los mayores donde hiela (`pielPiso`). (4) La deuda de dibujo de la 6g, tramo 3. (5) Si había otros `duenoDe(` con índices.
+
+**Qué hacen los dos juegos.** RimWorld: deconstruir un mueble devuelve parte de su material y la ropa de cama no existe aparte de la cama; el comercio deja vender todo lo del almacén y es el jugador quien cuida lo que no se vende. Dwarf Fortress: lo que se desarma vuelve como objeto suelto; el mercader ve todo lo que está en el depósito, y lo que no se quiere vender se marca a mano. Ninguno de los dos guarda solo lo que una necesidad conocida pide.
+
+**Qué decidimos.** (1) Es error real: el índice de la pieza no es su `nid` (y una pieza sin nombre tiene `nid` 0), así que una pieza fina de otro daba clase a quien la llevaba y un número cualquiera de la sociedad podía quitársela a su dueño. Se lee `duenoDe(el.nid[k])` solo si la pieza tiene nombre; prueba en `leyes.test.ts` que falla con el código viejo. (5) Los demás `duenoDe(` (elaboracion/index.ts, tres) ya usaban `nid`; no hay otros `quitar`/`pieza` con índices. (2) La manta de una cama que se quita vuelve a la pila de telas (`cuadrarMantas` en `sim.settleHooks`, sin gancho en obras.ts: cubre quitar, demoler y derrumbe) y el telar teje solo hasta una manta por cama más dos de repuesto (`TELA_REPUESTO`); si vuelve la cama, la tela vuelve a ser manta sin tejer. (3) La reserva de cuero del comercio es un cuero por boca más `pielPiso`, y su porqué lo dice ("y 2 pieles guardadas para los mayores"); lo apartado nunca las incluye. (4) Ficha G31 en diseno.md: la nube de olor completa de la tina mientras curte (radio de 4 casillas), la pose de hilar (`FLAG_HILA`), la manta sobre la cama y las tablas secándose junto al banco (`Snapshot.oficios`, de `oficiosNivel`), y la azuela de quien hizo un mueble hoy (`FLAG_AZUELA`, un bit libre de la mano vieja); todo dibujado en `client/hecho-aparte.ts` (perezoso), con capturas en el scratchpad. Delantal y calzado siguen en la deuda: sin guardar quién curte no salen baratos.
+
+**Por qué.** Lo que se guarda para una necesidad que la colonia ya conoce no puede salir por otra puerta (cimiento 22: "la colonia aparta sola su excedente sobre reservas mínimas"); la manta es una cosa, no un número, y no desaparece ni se multiplica (cimiento 21); y lo que mide el olor de la tina se ve antes de que pese en el ánimo (cimientos 16 y 19).
+>>>>>>> origin/main

@@ -275,12 +275,15 @@ export function balanzaTexto(ratio: number): "a su favor" | "parejo" | "a nuestr
 
 // ------------------------------------------------------------------ reservas mínimas y lista Nunca
 
-export const RESERVA_TEXTO: Readonly<Record<Cat, (n: number, extra: { bocas: number; invierno: number; hogueras: number }) => string>> = {
+export const RESERVA_TEXTO: Readonly<Record<Cat, (n: number, extra: { bocas: number; invierno: number; hogueras: number; mayores?: number }) => string>> = {
   [Cat.Comida]: (n, e) =>
     e.invierno > 0 ? `${RESERVA_COMIDA_DIAS} días por boca y lo que pide el invierno: ${n}` : `${RESERVA_COMIDA_DIAS} días para ${e.bocas === 1 ? "1 boca" : `${e.bocas} bocas`}: ${n}`,
   [Cat.Piedra]: (n) => `un huerto, una hoguera y dos herramientas: ${n}`,
   [Cat.Mena]: (n) => `por si alguien la pide para una obra: ${n}`,
-  [Cat.Cuero]: (n, e) => `un cuero por enano para el invierno: ${n}`,
+  [Cat.Cuero]: (n, e) =>
+    e.mayores
+      ? `un cuero por enano para el invierno y ${e.mayores === 1 ? "una piel guardada" : `${e.mayores} pieles guardadas`} para los mayores: ${n}`
+      : `un cuero por enano para el invierno: ${n}`,
   [Cat.Hueso]: (n) => `para tallar herramientas: ${n}`,
   [Cat.Combustible]: (n, e) => (e.hogueras ? `el doble de lo que guardan las hogueras: ${n}` : `sin hogueras no se guarda leña: ${n}`),
   [Cat.Herramienta]: (n) => `una por cada dos enanos y una de repuesto: ${n}`,

@@ -1,14 +1,20 @@
 /**
  * Fase 6g, tramo 3 ("Hecho a mano"): lo que se dibuja de la elaboración encima del mapa y no cabe en el bundle de la
  * pantalla (tope de scripts/revisar-bundle.mjs). Se carga con import() junto con elab-ui.ts y se engancha a
- * `ENCIMA` de render.ts (el odre al cinto y la chispa de la mano encendida) y a `POZAL` de agua-ui.ts (el pozal de
- * cuero colgado sobre el brocal). Hasta que llega, eso no se dibuja (nada más cambia). Arte propio, en píxeles del
+ * `ENCIMA` de render.ts (el odre al cinto y la chispa de la mano encendida; desde los arreglos de la f7, la pose de
+ * hilar y la azuela), a `OBJETO` (tina con su nube de olor, telar, muebles, nicho; la manta sobre la cama y las tablas
+ * que se secan) y a `POZAL` de agua-ui.ts (el pozal de cuero colgado sobre el brocal). Hasta que llega, eso no se dibuja (nada más cambia). Arte propio, en píxeles del
  * enano de 12 × 12 (u = ts / 12).
  */
 import { ENCIMA, OBJETO } from "./render";
 import { POZAL } from "./agua-ui";
 import { ESTILO_COLORES } from "../content/formas";
+import { FLAG_HILA, FLAG_AZUELA } from "../core/protocol";
 
+/** Madera de los muebles (clara y oscura), el borde de maestro y el agua de la tina. */
+const MADERA = "#9a6a3a", MADERA_OSC = "#5e3e20", ORO = "#e6c25a", TINA_AGUA = "#3e3424";
+/** Arreglos f7 (ficha G31): la hebra y el copo del huso; la tela cruda de la manta y su borde. */
+const HEBRA = "#e8dfc6", TELA = "#d8cfb4", TELA_OSC = "#a89c7e";
 /** Pardo del odre (cuero ahumado), su costura clara; oro de la chispa. */
 const ODRE = "#6e4a2c", ODRE_CLARO = "#b08a5a", CHISPA = "#ffd75a", CHISPA_BLANCA = "#fff6cf";
 
@@ -34,6 +40,37 @@ export function encima(ctx: CanvasRenderingContext2D, px: number, py: number, ts
     ctx.fillRect(px + 8.5 * u, py + 9 * u, 1.6 * u, 1.4 * u);
     ctx.fillStyle = "#d89a6a";
     ctx.fillRect(px + 8.3 * u, py + 8.8 * u, 2 * u, Math.max(1, u * 0.4));
+  }
+  // Arreglos f7 (ficha G31): la pose de hilar. El brazo en alto con la hebra, el huso colgando con la tortera que gira
+  // (dos cuadros) y el copo de fibra bajo el otro brazo.
+  if (flags & FLAG_HILA && !child) {
+    const f = Math.floor(time / 220) & 1;
+    ctx.fillStyle = "#d9a77e";
+    ctx.fillRect(px + 9 * u, py + 3.5 * u, u, 2.5 * u);
+    ctx.fillStyle = HEBRA;
+    ctx.fillRect(px + 9.35 * u, py + 3.5 * u, Math.max(1, u * 0.3), 6 * u);
+    ctx.fillStyle = MADERA_OSC;
+    ctx.fillRect(px + 9.2 * u, py + 8.5 * u, Math.max(1, u * 0.6), 3 * u);
+    ctx.fillStyle = "#8a847a";
+    const w = (f ? 2.4 : 1.4) * u;
+    ctx.fillRect(px + 9.5 * u - w / 2, py + 10 * u, w, u * 0.8);
+    ctx.fillStyle = HEBRA;
+    ctx.fillRect(px + 1 * u, py + 6 * u, 2 * u, 1.8 * u);
+    ctx.fillRect(px + 1.5 * u, py + 5.5 * u, u, u * 0.6);
+  }
+  // Arreglos f7 (ficha G31): la azuela de quien hizo un mueble hoy. Mango de madera y hoja de piedra que sube y baja.
+  if (flags & FLAG_AZUELA && !child) {
+    const arriba = (Math.floor(time / 380) & 1) === 1;
+    ctx.save();
+    ctx.translate(px + 9 * u, py + 8.5 * u);
+    ctx.rotate(arriba ? -0.9 : -0.2);
+    ctx.fillStyle = MADERA;
+    ctx.fillRect(0, -u * 0.4, 3.6 * u, u * 0.8);
+    ctx.fillStyle = "#8d8a84";
+    ctx.fillRect(3.2 * u, -u * 0.2, u * 0.9, 2 * u);
+    ctx.fillStyle = "#c8c2b6";
+    ctx.fillRect(3.2 * u, 1.4 * u, u * 0.9, u * 0.4);
+    ctx.restore();
   }
   if (odre) {
     const y = py + (child ? 9 : 8) * u;
@@ -140,8 +177,7 @@ export function motivo(ctx: CanvasRenderingContext2D, x: number, y: number, w: n
   ctx.restore();
 }
 
-/** Madera de los muebles (clara y oscura), el borde de maestro y el agua de la tina. */
-const MADERA = "#9a6a3a", MADERA_OSC = "#5e3e20", ORO = "#e6c25a", TINA_AGUA = "#3e3424";
+
 
 /**
  * Los objetos de la elaboración del tramo 3 (tipos de vista.ts), en píxeles de la casilla (u = ts / 12): la tina de
@@ -168,6 +204,9 @@ export function objeto(ctx: CanvasRenderingContext2D, tipo: number, px: number, 
       ctx.fillStyle = "#5a3d22";
       ctx.fillRect(px + 1 * u, py + 1.6 * u, 10 * u, Math.max(1, u * 0.5));
     }
+    // Arreglos f7 (ficha G31): mientras curte, la nube de olor completa, del radio en que se siente (OLOR_R = 4
+    // casillas): una mancha verde pálida muy tenue y cinco jirones que suben desde la tina y se deshacen.
+    if (n > 0) nube(ctx, px + 6 * u, py + 6 * u, ts, time);
     // El olor: tres puntos verde pálido que suben despacio.
     const t = (time / 1400) % 1;
     ctx.fillStyle = "rgba(190, 210, 150, 0.6)";
@@ -208,6 +247,28 @@ export function objeto(ctx: CanvasRenderingContext2D, tipo: number, px: number, 
       ctx.fillStyle = "rgba(255, 240, 180, 0.8)";
       ctx.fillRect(px + 9 * u, py + 4.5 * u, u * 0.8, u * 0.8);
     }
+  } else if (tipo === 17) {
+    // Arreglos f7 (ficha G31): la manta de tela doblada a los pies del jergón, con una franja y el motivo de la cultura.
+    ctx.fillStyle = TELA;
+    ctx.fillRect(px + 2.5 * u, py + 7.6 * u, 7 * u, 2.4 * u);
+    ctx.fillStyle = TELA_OSC;
+    ctx.fillRect(px + 2.5 * u, py + 9.4 * u, 7 * u, u * 0.6);
+    ctx.fillRect(px + 2.5 * u, py + 7.6 * u, u * 0.5, 2.4 * u);
+    if (estilo >= 0 && ts >= 16) motivo(ctx, px + 3.2 * u, py + 8 * u, 6 * u, u * 0.7, estilo);
+    else {
+      ctx.fillStyle = "#a0624a";
+      ctx.fillRect(px + 3.2 * u, py + 8.3 * u, 6 * u, u * 0.5);
+    }
+  } else if (tipo === 18) {
+    // Arreglos f7 (ficha G31): el montón de tablas secándose junto al banco: tres tablas sobre separadores cruzados.
+    for (let j = 0; j < 3; j++) {
+      const y = py + (3.6 - j * 1.3) * u;
+      ctx.fillStyle = MADERA_OSC;
+      ctx.fillRect(px + 1.2 * u, y + u * 0.8, u * 0.6, u * 0.5);
+      ctx.fillRect(px + 4.6 * u, y + u * 0.8, u * 0.6, u * 0.5);
+      ctx.fillStyle = j & 1 ? "#b88a52" : "#c9a06a";
+      ctx.fillRect(px + 0.4 * u, y, 5.6 * u, u * 0.8);
+    }
   } else if (tipo === 16) {
     ctx.fillStyle = "#2a2420";
     ctx.beginPath();
@@ -226,6 +287,29 @@ export function objeto(ctx: CanvasRenderingContext2D, tipo: number, px: number, 
     ctx.fillRect(px + 5.7 * u, py + 8 * u, u * 0.6, 2 * u);
   }
   ctx.restore();
+}
+
+/** La nube de olor de la tina (ficha G31): radio de OLOR_R casillas (4), centrada en la tina. */
+function nube(ctx: CanvasRenderingContext2D, cx: number, cy: number, ts: number, time: number): void {
+  const r = 4 * ts;
+  const g = ctx.createRadialGradient(cx, cy, ts * 0.5, cx, cy, r);
+  g.addColorStop(0, "rgba(196, 214, 140, 0.30)");
+  g.addColorStop(0.75, "rgba(196, 214, 140, 0.14)");
+  g.addColorStop(1, "rgba(196, 214, 140, 0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, r, r * 0.85, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Jirones: cada uno sale de la tina, se aleja en su dirección y se apaga (un ciclo de ~4 s, desfasados).
+  for (let j = 0; j < 7; j++) {
+    const t = (time / 4000 + j / 7) % 1;
+    const a = j * 0.8976 + 0.4;
+    const d = (0.2 + t * 0.75) * r;
+    ctx.fillStyle = `rgba(214, 228, 160, ${(0.5 * (1 - t)).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8 - t * ts * 0.6, ts * (0.16 + t * 0.32), 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 ENCIMA.f = encima;

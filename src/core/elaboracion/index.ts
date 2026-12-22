@@ -54,7 +54,7 @@ import {
   gradoDe, nombrePieza, tramoDe,
 } from "../../content/formas";
 import { gradoDe6, porque, puntosAnimo, puntosCostumbre, suerte, type CausaCtx } from "./calidad";
-import { EstadoOficios, oficiosDia, responderMaterial, mueblesDe, TINA_DIAS } from "./oficios";
+import { EstadoOficios, oficiosDia, responderMaterial, mueblesDe, cuadrarMantas, TINA_DIAS } from "./oficios";
 
 export const ELAB_BLOB = "elaboracion";
 /**
@@ -3106,6 +3106,7 @@ export function installElaboracion(sim: Sim, st: SystemsState): Elaboracion | un
   st.n1Extra = () => e.n1Extra();
   sim.addSystem({ name: "elaboracion", period: ELAB_PERIOD, offset: 37, run: () => e.run() });
   sim.saveHooks.set(ELAB_BLOB, () => e.serialize());
+  sim.settleHooks.push(() => cuadrarMantas(e));
   return e;
 }
 

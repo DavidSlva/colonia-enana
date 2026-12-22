@@ -22,7 +22,7 @@ import {
   stoneAgeOf, stoneAgeSystemOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf, vistaOf,
 } from "../core/systems";
 import {
-  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, FLAG_APRENDIZ, FLAG_JUGUETE, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
+  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, FLAG_APRENDIZ, FLAG_JUGUETE, FLAG_HILA, FLAG_AZUELA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
   FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
   type UICard, type GrowthInfo, type WorldMsg, type ClanMembers,
@@ -68,6 +68,7 @@ import { cronicaOf } from "../core/cronica";
 import { answerCronica } from "./cronica-data";
 import { gearOf } from "./hand";
 import { elaboracionOf } from "../core/elaboracion";
+import { oficiosNivel } from "../core/elaboracion/oficios";
 import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
 
@@ -237,6 +238,7 @@ function snapshot(): void {
       | (st !== 0 && elab && i < elab.cinto.length && elab.cinto[i] >= 0 ? FLAG_ODRE : 0)
       | (elab && elab.maestroDe.size && elab.maestroDe.has(person) ? FLAG_APRENDIZ : 0)
       | (st === 0 && elab && elab.juegaA(person) >= 0 ? FLAG_JUGUETE : 0)
+      | (elab && a.activity[i] === Activity.Idle ? (elab.of.hila === person ? FLAG_HILA : 0) | (elab.of.carpintero === person ? FLAG_AZUELA : 0) : 0)
       | (a.activity[i] === Activity.Sleeping && beds && beds.camaDe(i) === p ? FLAG_BED : 0);
     // Fase 6g: la mano completa (pieza con tinte, brillo y mella) en A_GEAR.
     ag[k++] = st === 0 ? 0 : gearOf(sim, i);
@@ -289,6 +291,8 @@ function snapshot(): void {
     snap.vista = vi.nivel(z);
     const el6 = elaboracionOf(sim);
     if (el6) snap.estilo = el6.estiloIdx();
+    // Arreglos f7 (ficha G31): las mantas sobre las camas y las tablas que se secan.
+    if (el6) snap.oficios = oficiosNivel(el6, z);
     if (vi.seq !== momentoSeq) {
       momentoSeq = vi.seq;
       const mv = vi.momentoView();
