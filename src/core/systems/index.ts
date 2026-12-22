@@ -28,6 +28,8 @@
  * Determinismo: colonos y trabajos siempre en orden de id; azar solo del flujo sim.stream("trabajos");
  * aritmética entera.
  */
+import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
+import { dificultadDe, type DificultadId } from "../../content/dificultad";
 import type { Sim } from "../sim";
 import { PathFinder } from "../path";
 import { installPeople } from "../people";
@@ -172,6 +174,13 @@ export interface RegisterOptions {
   eras?: false | ErasOptions;
   /** Sucesos raros (fase 6d): false los apaga (pruebas que miden solo las cartas de siempre). */
   rarezas?: false;
+  /**
+   * Fase 8: dificultad elegida al crear la partida (calmo, clásico, caótico; src/content/dificultad.ts). Pone el ritmo y la
+   * dureza del director si `events` no los trae; al cargar manda lo guardado. Sin ella, clásico (lo de antes).
+   */
+  dificultad?: DificultadId;
+  /** Fase 8: false apaga el mundo exterior (rumores, huestes, refugiados). */
+  exterior?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -207,6 +216,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[CIUDADES_BLOB]) parseCiudadesBlob(blobs[CIUDADES_BLOB]);
     if (blobs?.[HISTORIA_BLOB]) parseHistoriaBlob(blobs[HISTORIA_BLOB]);
     if (blobs?.[HISTORIA_SABE_BLOB]) parseSabeBlob(blobs[HISTORIA_SABE_BLOB]);
+    if (blobs?.[EXTERIOR_BLOB]) parseExteriorBlob(blobs[EXTERIOR_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -305,7 +315,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   installLengua(sim, opts.world ? opts.world.world : null);
   // Eventos (director, encargos, métricas): al final, para que vean personas y sistemas instalados.
   if (opts.events !== false) {
-    installEvents(sim, opts.events ?? {}, {
+    const dif = opts.dificultad ? dificultadDe(opts.dificultad) : null;
+    installEvents(sim, { ...(dif ? { ritmo: dif.ritmo, dureza: dif.dureza } : {}), ...(opts.events ?? {}) }, {
       relocate: (a, pos) => {
         const ag = sim.agents;
         releaseJob(sim, st, a);
@@ -355,6 +366,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 8a (src/core/historia): la historia previa del mundo y lo que la colonia sabe de ella. Después del mundo, el
   // comercio, la tradición y la crónica (deja en ellos el pasado al empezar). Bloques "historia" e "historia-sabe".
   if (opts.world !== false) installHistoria(sim);
+  // Fase 8 (src/core/exterior): lo que pasa fuera, los rumores, las huestes y la dificultad (bloque "exterior").
+  if (opts.world !== false && opts.exterior !== false) installExterior(sim, opts.dificultad);
   // Estado vivo (vivo.ts): trabajos, caminos, cursores, cuadrilla… Guardar a mitad y seguir = no guardar.
   registerLiveState(sim, { st, assigner, flight, forager, reach, stone, crew });
   if (live) {

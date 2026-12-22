@@ -41,6 +41,7 @@ import { winterChip } from "./client/lore-hud";
 import type { GraveSummary, VisitorCamp } from "./core/protocol";
 import { Kind, terrainPalette, flatColor, toHex } from "./art";
 import type { WorldMap } from "./client/world-ui";
+import type { DificultadId } from "./content/dificultad";
 import { perezoso, conModulo, precargarEnReposo } from "./client/perezoso";
 // Lo que no se ve al arrancar se carga con import() (tope del bundle: scripts/revisar-bundle.mjs).
 const worldUi = perezoso(() => import("./client/world-ui"));
@@ -1726,7 +1727,10 @@ $("m-import").addEventListener("click", async () => {
 
 const randomSeed = () => (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
 /** Partida nueva. `world`: el lugar elegido en el mundo (sin él, la montaña templada de siempre). */
-function newGame(seed?: number, world?: WorldPick | null): void {
+/** Fase 8: la dificultad de la última partida creada ("Nueva partida" la repite). */
+let lastDif: DificultadId = "clasico";
+function newGame(seed?: number, world?: WorldPick | null, dif = lastDif): void {
+  lastDif = dif;
   chapterShown = false;
   foodWarned = 0;
   slow = null;
@@ -1748,7 +1752,7 @@ function newGame(seed?: number, world?: WorldPick | null): void {
   lastWorld = world ? { ...world, place: "" } : null;
   const sd = seed ?? randomSeed();
   registro.info("partida", `Partida nueva: semilla ${sd}${world ? `, mundo ${world.seed} en (${world.x}, ${world.y})` : ""}`);
-  send({ type: "new", seed: sd, world: world ?? undefined });
+  send({ type: "new", seed: sd, world: world ?? undefined, dificultad: dif });
 }
 
 // --- Guardado automático y segundo plano ---
@@ -2884,6 +2888,8 @@ const figurasUi = perezoso(() => import("./client/figuras-ui"));
 let wGame: { colony: SiteEval | null; members: ClanMembers; tick: number } = { colony: null, members: {}, tick: 0 };
 let wWasPaused = true;
 let wCanBack = false;
+/** Fase 8: la dificultad elegida en la pantalla de elegir lugar. */
+let wDif: DificultadId = "clasico";
 
 function showWorld(mode: "choose" | "game", back: boolean): void {
   worldMode = mode;
@@ -2960,6 +2966,7 @@ function onWorld(m: WorldMsg): void {
     worldSugs.innerHTML = wSugs
       .map((g, i) => `<button data-sug="${i}" aria-label="Sugerencia ${i + 1}: ${esc(g.label)}"><b>${i + 1}</b><span>${esc(g.label)}</span></button>`)
       .join("");
+    $("w-dif").innerHTML = worldUi.m!.dificultadHtml(wDif);
     renderLargo(); // fase 8d
     // La primera sugerencia ya elegida: de abrir el juego a fundar alcanza con un toque.
     if (wSugs.length) pickCell(wSugs[0].x, wSugs[0].y);
@@ -3141,9 +3148,15 @@ worldFound.addEventListener("click", async () => {
   worldScreen.hidden = true;
   worldMode = null;
   await clearSave().catch(() => undefined);
-  newGame(undefined, pick);
+  newGame(undefined, pick, wDif);
 });
 $("w-reroll").addEventListener("click", () => openWorldChoice(undefined, wCanBack));
+$("w-dif").addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-dif]");
+  if (!b || !worldUi.m) return;
+  wDif = b.dataset.dif as DificultadId;
+  $("w-dif").innerHTML = worldUi.m.dificultadHtml(wDif);
+});
 // Fase 8d (V8D-4 y V8D-5): el largo del pasado y lo de antes en la tarjeta del lugar.
 function renderLargo(): void {
   conModulo(figurasUi, (f) => ($("w-largo").innerHTML = worldMode === "choose" ? f.largoHtml(wLargo) : ""));

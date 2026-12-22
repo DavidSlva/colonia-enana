@@ -2,6 +2,8 @@
  * Web Worker de la simulación: tick fijo (10 Hz a 1x), órdenes del jugador y fotos del nivel visible.
  * El hilo principal solo dibuja las fotos (Snapshot) y manda órdenes (ToSim).
  */
+import { demoExterior } from "./exterior-demo";
+import { DIFICULTADES, type DificultadId } from "../content/dificultad";
 import { sociedadOf } from "../core/sociedad";
 import { demoSociedad } from "./sociedad-demo";
 import { Sim, CARD_TIMEOUT, type SimEvent } from "../core/sim";
@@ -135,8 +137,8 @@ function post(msg: FromSim, transfer: Transferable[] = []): void {
  * Adopta una simulación. Los sistemas se instalan antes de adoptarla: si la partida cargada está dañada
  * (registerSystems lanza al restaurar un bloque), se conserva la partida actual (AUD2 #4).
  */
-function start(s: Sim, registered?: PathFinder): void {
-  const p = registered ?? registerSystems(s);
+function start(s: Sim, registered?: PathFinder, dificultad?: DificultadId): void {
+  const p = registered ?? registerSystems(s, dificultad ? { dificultad } : {});
   sim = s;
   pf = p;
   diag.partidaNueva();
@@ -587,7 +589,9 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         diag.anotar("info", "partida", `Historia previa: ${h.anios} años, ${h.pueblos.length} pueblos, ${h.sucesos.length} sucesos en ${Math.round(performance.now() - t0)} ms`);
       }
       choice = null;
-      start(new Sim({ w: 128, h: 128, d: 10, colonists: FOUNDERS, seed: msg.seed >>> 0, site }));
+      // Fase 8: la dificultad elegida en la pantalla de elegir lugar (sin ella, clásico).
+      const dif = DIFICULTADES.some((d) => d.id === msg.dificultad) ? msg.dificultad : undefined;
+      start(new Sim({ w: 128, h: 128, d: 10, colonists: FOUNDERS, seed: msg.seed >>> 0, site }), undefined, dif);
       break;
     }
     case "world": {
@@ -970,6 +974,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       } catch (err) {
         post({ type: "error", message: err instanceof Error ? err.message : String(err) });
       }
+      break;
+    }
+    case "demo_exterior": {
+      // Fase 8, solo con `?demo=exterior`: rumores, guerras y una hueste en marcha (src/client/exterior-demo.ts).
+      if (sim) sim.say(demoExterior(sim));
+      dirty = true;
       break;
     }
     case "demo_trato": {

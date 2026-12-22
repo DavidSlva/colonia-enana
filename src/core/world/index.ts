@@ -102,9 +102,21 @@ export interface RutasView {
   caravanas: { x: number; y: number; linea: string }[];
 }
 
+/**
+ * Fase 8 (src/core/exterior): lo que el mapa del mundo dibuja de lo que pasa fuera: los rumores (marca tenue en la celda
+ * del hecho, con su línea) y las huestes (estandarte en la última celda sabida). Celdas del mundo.
+ */
+export interface ExteriorView {
+  dificultad: { id: string; nombre: string; icono: string };
+  rumores: { k: number; icono: string; x: number; y: number; f: number; dias: number; linea: string }[];
+  huestes: { x: number; y: number; n: number; vista: boolean; linea: string }[];
+}
+
 export class WorldModule {
   /** Fase 7c: el comercio, si está instalado. */
   trato: TratoHook | null = null;
+  /** Fase 8: el mundo exterior, si está instalado (rumores y huestes para el mapa). */
+  exterior: { vista(): ExteriorView } | null = null;
   /** Cohortes N2: por clan, [niños, adultos, ancianos]. */
   readonly pop: Int32Array;
   /** Relación de cada clan con la colonia (−100..100). */
@@ -600,6 +612,8 @@ export interface WorldView {
   rutas?: RutasView;
   /** Fase 8a: lo que se sabe de la historia previa (ruinas en el mapa y la página "Lo que pasó antes"). */
   historia?: import("../historia/api").HistoriaVista | null;
+  /** Fase 8: rumores, huestes y la dificultad de la partida. */
+  exterior?: ExteriorView;
 }
 
 function clanView(world: World, c: ClanDef, mod?: WorldModule): ClanView {
@@ -654,6 +668,7 @@ export function worldView(world: World, mod?: WorldModule): WorldView {
       ? mod.visitors.map((v) => ({ clan: world.clans[v.c].name, kind: v.k === TRADER ? "comerciantes" : "viajeros", count: v.n, leavesTick: v.l }))
       : [],
     ...(mod?.trato?.rutas ? { rutas: mod.trato.rutas() } : {}),
+    ...(mod?.exterior ? { exterior: mod.exterior.vista() } : {}),
   };
 }
 
