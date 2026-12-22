@@ -2,14 +2,14 @@
  * Fase 6g, tramo 3 ("Hecho a mano"): lo que se dibuja de la elaboración encima del mapa y no cabe en el bundle de la
  * pantalla (tope de scripts/revisar-bundle.mjs). Se carga con import() junto con elab-ui.ts y se engancha a
  * `ENCIMA` de render.ts (el odre al cinto y la chispa de la mano encendida; desde los arreglos de la f7, la pose de
- * hilar y la azuela), a `OBJETO` (tina con su nube de olor, telar, muebles, nicho; la manta sobre la cama y las tablas
+ * hilar y la azuela; desde la ficha G32, el delantal, las abarcas y el abrigo de tela), a `OBJETO` (tina con su nube de olor, telar, muebles, nicho; la manta sobre la cama y las tablas
  * que se secan) y a `POZAL` de agua-ui.ts (el pozal de cuero colgado sobre el brocal). Hasta que llega, eso no se dibuja (nada más cambia). Arte propio, en píxeles del
  * enano de 12 × 12 (u = ts / 12).
  */
 import { ENCIMA, OBJETO } from "./render";
 import { POZAL } from "./agua-ui";
 import { ESTILO_COLORES } from "../content/formas";
-import { FLAG_HILA, FLAG_AZUELA } from "../core/protocol";
+import { FLAG_HILA, FLAG_AZUELA, FLAG_CURTE, FLAG_ABARCAS, FLAG_TELA } from "../core/protocol";
 
 /** Madera de los muebles (clara y oscura), el borde de maestro y el agua de la tina. */
 const MADERA = "#9a6a3a", MADERA_OSC = "#5e3e20", ORO = "#e6c25a", TINA_AGUA = "#3e3424";
@@ -17,16 +17,29 @@ const MADERA = "#9a6a3a", MADERA_OSC = "#5e3e20", ORO = "#e6c25a", TINA_AGUA = "
 const HEBRA = "#e8dfc6", TELA = "#d8cfb4", TELA_OSC = "#a89c7e";
 /** Pardo del odre (cuero ahumado), su costura clara; oro de la chispa. */
 const ODRE = "#6e4a2c", ODRE_CLARO = "#b08a5a", CHISPA = "#ffd75a", CHISPA_BLANCA = "#fff6cf";
+/** Ficha G32: el delantal de curtir (cuero pardo verdoso, sus manchas y el borde), las abarcas y la trama de la tela. */
+const DELANTAL = "#6b5a3a", DELANTAL_OSC = "#463a24", DELANTAL_CLARO = "#8f7a52";
+const ABARCA = "#c8905a", ABARCA_TIRA = "#5a3a1e", ABARCA_SUELA = "#dcbc8a", TRAMA = "rgba(120, 104, 74, 0.35)";
+/** Dónde van los pies en cada postura (columnas del arte de 12 px): quieto, paso abierto y paso junto (dwarf.ts). */
+const PIES: readonly (readonly [number, number][])[] = [
+  [[3, 2], [7, 2]],
+  [[2, 2], [8, 2]],
+  [[4, 4]],
+];
 
 /**
  * Encima del enano (cimiento 19, fichas G14 y S6): el odre colgado del cinto (2 × 2 px pardos a la derecha de la
  * cintura, con una costura clara) y la chispa dorada de la mano encendida (una cruz de 1 px que titila junto a la mano).
  */
-export function encima(ctx: CanvasRenderingContext2D, px: number, py: number, ts: number, flags: number, chispa: number, time: number, child: boolean, estilo = -1): void {
+export function encima(ctx: CanvasRenderingContext2D, px: number, py: number, ts: number, flags: number, chispa: number, time: number, child: boolean, estilo = -1, pies = 0): void {
   const u = ts / 12;
   const odre = flags & 0x8000;
+  if (flags & 0x4000 && flags & FLAG_TELA && !child) abrigoTela(ctx, px, py, u, ts, estilo);
   // El estilo de la cultura (regla 9): el motivo de la colonia bordado en el borde del abrigo (FLAG_ABRIGO).
-  if (flags & 0x4000 && estilo >= 0 && ts >= 16) motivo(ctx, px + 3 * u, py + (child ? 8.5 : 6.5) * u, 6 * u, u * 0.6, estilo);
+  else if (flags & 0x4000 && estilo >= 0 && ts >= 16) motivo(ctx, px + 3 * u, py + (child ? 8.5 : 6.5) * u, 6 * u, u * 0.6, estilo);
+  // Ficha G32: el delantal de cuero de quien cuida la tina y las abarcas del abrigo de cuero curtido.
+  if (flags & FLAG_CURTE && !child) delantal(ctx, px, py, u);
+  if (flags & FLAG_ABARCAS && !child) abarcas(ctx, px, py, u, pies);
   // El aprendiz (E10): un brazo estirado hacia adelante, como quien alcanza la pieza que le pasan.
   if (flags & 0x200) {
     ctx.fillStyle = "#d9a77e";
@@ -86,6 +99,56 @@ export function encima(ctx: CanvasRenderingContext2D, px: number, py: number, ts
     ctx.fillStyle = f ? CHISPA_BLANCA : CHISPA;
     ctx.fillRect(cx - u / 2, cy - u * 1.5, u, u * 3);
     ctx.fillRect(cx - u * 1.5, cy - u / 2, u * 3, u);
+  }
+}
+
+/**
+ * Ficha G32: el abrigo de tela, una capa de tela cruda más larga que la de piel (de los hombros a la cintura), con la
+ * trama en cuadros de medio píxel y el motivo de la cultura en el borde; a menos de 16 px, una franja lisa.
+ */
+function abrigoTela(ctx: CanvasRenderingContext2D, px: number, py: number, u: number, ts: number, estilo: number): void {
+  ctx.fillStyle = TELA;
+  ctx.fillRect(px + 2.5 * u, py + 5 * u, 7 * u, 3.6 * u);
+  ctx.fillStyle = TELA_OSC;
+  ctx.fillRect(px + 2.5 * u, py + 5 * u, 7 * u, Math.max(1, u * 0.4));
+  ctx.fillRect(px + 5.8 * u, py + 5.4 * u, Math.max(1, u * 0.4), 3.2 * u);
+  if (ts >= 16) {
+    ctx.fillStyle = TRAMA;
+    for (let j = 0; j < 7; j++) for (let i = 0; i < 3; i++) if ((i + j) & 1) ctx.fillRect(px + (2.5 + j) * u, py + (5.5 + i) * u, u * 0.5, u * 0.5);
+  }
+  if (estilo >= 0 && ts >= 16) motivo(ctx, px + 2.7 * u, py + 7.8 * u, 6.6 * u, u * 0.7, estilo);
+  else {
+    ctx.fillStyle = "#a0624a";
+    ctx.fillRect(px + 2.5 * u, py + 8 * u, 7 * u, Math.max(1, u * 0.5));
+  }
+}
+
+/** Ficha G32: el delantal de curtir, peto y falda de cuero con la tira al cuello y dos manchas de la tina. */
+function delantal(ctx: CanvasRenderingContext2D, px: number, py: number, u: number): void {
+  const t = Math.max(1, u * 0.4);
+  ctx.fillStyle = DELANTAL_OSC;
+  ctx.fillRect(px + 4.2 * u, py + 5.8 * u, t, 1.4 * u);
+  ctx.fillRect(px + 7.4 * u, py + 5.8 * u, t, 1.4 * u);
+  ctx.fillStyle = DELANTAL;
+  ctx.fillRect(px + 4 * u, py + 7 * u, 4 * u, 2 * u);
+  ctx.fillRect(px + 3.2 * u, py + 9 * u, 5.6 * u, 1.2 * u);
+  ctx.fillStyle = DELANTAL_CLARO;
+  ctx.fillRect(px + 4 * u, py + 7 * u, 4 * u, t);
+  ctx.fillStyle = DELANTAL_OSC;
+  ctx.fillRect(px + 4.8 * u, py + 7.9 * u, u, u * 0.8);
+  ctx.fillRect(px + 6.6 * u, py + 9.3 * u, u * 0.9, u * 0.6);
+}
+
+/** Ficha G32: las abarcas, el pie de cuero claro con la tira oscura y la suela, en la postura de los pies del cuadro. */
+function abarcas(ctx: CanvasRenderingContext2D, px: number, py: number, u: number, pies: number): void {
+  const t = Math.max(1, u * 0.35);
+  for (const [x, w] of PIES[pies] ?? PIES[0]) {
+    ctx.fillStyle = ABARCA;
+    ctx.fillRect(px + x * u, py + 10 * u, w * u, u);
+    ctx.fillStyle = ABARCA_TIRA;
+    ctx.fillRect(px + x * u, py + 10.25 * u, w * u, t);
+    ctx.fillStyle = ABARCA_SUELA;
+    ctx.fillRect(px + (x - 0.2) * u, py + 10.8 * u, (w + 0.4) * u, t);
   }
 }
 

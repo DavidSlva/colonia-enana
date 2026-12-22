@@ -18,8 +18,9 @@ import { obrasOf, ObraEstado } from "../systems/obras";
 import { ObraTipo } from "../../content/obras";
 import { vistaOf, OBJ_TINA, OBJ_TELAR, OBJ_MUEBLE, OBJ_BANCO, type Objeto } from "../systems/vista";
 import { SKILL_ARTESANIA as ARTESANIA } from "../systems/worktypes";
-import { FORMAS, Forma, MAT_MADERA, MATERIALES, MATERIALES as MATS, MUEBLES, OFICIOS } from "../../content/formas";
+import { FORMAS, Forma, MAT_MADERA, MAT_CUERO, MAT_TELA, MATERIALES, MATERIALES as MATS, MUEBLES, OFICIOS } from "../../content/formas";
 import { gradoDe6 } from "./calidad";
+import { FLAG_CURTE, FLAG_ABARCAS, FLAG_TELA } from "../protocol";
 import { MUEBLE, firstName, type Elaboracion } from ".";
 
 /** Días en la tina; pieles desde las que se curte (queda una); leña que sobra; tope de ovillos, de telas y muebles. */
@@ -51,9 +52,11 @@ export class EstadoOficios {
   cartaMat = -1;
   cartaPid = -1;
   cartaNo = new Map<number, number>();
+  /** Ficha G32: quien cuida la tina mientras hay pieles adentro (lleva el delantal); -1 nadie. */
+  curte = -1;
 
   toJSON(): number[] {
-    return [this.tinaN, this.tinaHasta, this.cuero, this.hilo, this.tela, this.mantas, this.hila, this.teje, this.carpintero, this.muebleDias, this.hechos, this.ofHitos, this.cartaMat, this.cartaPid];
+    return [this.tinaN, this.tinaHasta, this.cuero, this.hilo, this.tela, this.mantas, this.hila, this.teje, this.carpintero, this.muebleDias, this.hechos, this.ofHitos, this.cartaMat, this.cartaPid, this.curte];
   }
   fromJSON(v: unknown, no: unknown): void {
     const a = Array.isArray(v) ? v : [];
@@ -72,6 +75,7 @@ export class EstadoOficios {
     this.ofHitos = n(11);
     this.cartaMat = n(12, -1);
     this.cartaPid = n(13, -1);
+    this.curte = n(14, -1);
     this.cartaNo.clear();
     if (Array.isArray(no)) for (const r of no) if (Array.isArray(r) && r.length >= 2) this.cartaNo.set(r[0] | 0, r[1] | 0);
   }
@@ -144,16 +148,22 @@ export function oficiosDia(e: Elaboracion): void {
       if (o.tinaN > 0 && sim.tick >= o.tinaHasta) {
         o.cuero += o.tinaN;
         o.tinaN = 0;
-        if (!(o.ofHitos & H_CUERO) && bestPid >= 0) {
+        // Ficha G32: saca el cuero quien cuidó la tina (si sigue entre los adultos); si no, el de más artesanía.
+        const quien = o.curte >= 0 && ads.some((x) => sim.agents.nameId[x] === o.curte) ? o.curte : bestPid;
+        o.curte = -1;
+        if (!(o.ofHitos & H_CUERO) && quien >= 0) {
           o.ofHitos |= H_CUERO;
-          vistaOf(sim)?.momentoOtro("cuero", "Primer cuero curtido", OFICIOS.momentoCuero(firstName(sim, bestPid)), bestPid, tina.pos);
-          sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: bestPid, s: "pieza:oficio:cuero", x: OFICIOS.cronicaCuero(sim.names[bestPid] ?? "Alguien") });
+          vistaOf(sim)?.momentoOtro("cuero", "Primer cuero curtido", OFICIOS.momentoCuero(firstName(sim, quien)), quien, tina.pos);
+          sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: quien, s: "pieza:oficio:cuero", x: OFICIOS.cronicaCuero(sim.names[quien] ?? "Alguien") });
         }
       } else if (o.tinaN === 0 && sa.hide >= TINA_DESDE + piso) {
         const n = Math.min(3, sa.hide - 1 - piso);
         sa.hide -= n;
         o.tinaN = n;
         o.tinaHasta = sim.tick + TINA_DIAS * TICKS_PER_DAY;
+        // Ficha G32: la cuida quien descansa hoy (corrido un puesto del huso) o el de más artesanía; lleva el delantal.
+        const c = ocioso(sim, ads, day + 1);
+        o.curte = c >= 0 ? sim.agents.nameId[c] : bestPid;
       }
       vi.ponerN(tina, o.tinaN);
       // El olor: quien duerme cerca de la tina lo siente (un radio fijo, mirado una vez por día).
@@ -389,4 +399,16 @@ export function mueblesDe(e: Elaboracion, tiles: Int32Array, camas: number): [nu
     if (total > 0 && e.of.mantas >= total) (out ??= []).push([1, OFICIOS.calidadMantas]);
   }
   return out;
+}
+
+/**
+ * Ficha G32: lo que lleva puesto el colono `a` (persona `pid`) que se dibuja, en bits de A_FLAGS: el delantal de quien
+ * cuida la tina mientras hay pieles adentro, las abarcas del abrigo de cuero curtido y el abrigo de tela. Solo lee.
+ */
+export function vestido(e: Elaboracion, a: number, pid: number): number {
+  let f = 0;
+  if (e.of.curte === pid && e.of.tinaN > 0) f |= FLAG_CURTE;
+  const r = a < e.ropa.length ? e.ropa[a] : -1;
+  if (r >= 0) f |= e.mat[r] === MAT_CUERO ? FLAG_ABARCAS : e.mat[r] === MAT_TELA ? FLAG_TELA : 0;
+  return f;
 }

@@ -11,7 +11,7 @@ import { Activity, Tier } from "../core/agents";
 import { stoneAgeOf } from "../core/systems/stoneage";
 import { vistaOf, OBJ_FOSA, OBJ_VASIJAS, OBJ_BANCO, OBJ_TINA, OBJ_TELAR, OBJ_MUEBLE, OBJ_NICHO } from "../core/systems/vista";
 import { elaboracionOf, FL_PULIDA, FL_EXPEDICION, FL_RESINA, FL_FIRMA, MUEBLE, EXPUESTA } from "../core/elaboracion";
-import { Forma, Grado, MAT_PIEDRA, MAT_PIEL, MAT_MADERA, NUM_PTS } from "../content/formas";
+import { Forma, Grado, MAT_PIEDRA, MAT_PIEL, MAT_MADERA, MAT_CUERO, MAT_TELA, NUM_PTS } from "../content/formas";
 import { HEARTH_COST } from "../core/systems/tuning";
 import { saberOf } from "../core/saber";
 import { obrasOf, ObraEstado, NOCHES_SUELO } from "../core/systems/obras";
@@ -101,7 +101,9 @@ export function demoHecho(sim: Sim): [number, number, number] | null {
   if (!vi.objeto(OBJ_VASIJAS)) vi.ponerCerca(OBJ_VASIJAS, 2, 4, true);
   sim.stock.stone += 20;
   // Tramo 2: abrigos puestos, un odre lleno, el pico de maestro con nombre y dueño, dos encargos, lascas y el banco.
-  for (let i = 0; i < Math.min(4, vivos.length); i++) el.dar(vivos[i], Forma.Abrigo, MAT_PIEL, i === 0 ? Grado.Bueno : Grado.Comun, 0);
+  // Ficha G32: de cuero curtido (con abarcas), de tela (con el motivo) y de piel, para verlos lado a lado.
+  const ROPAS = [MAT_CUERO, MAT_TELA, MAT_PIEL, MAT_CUERO];
+  for (let i = 0; i < Math.min(4, vivos.length); i++) el.dar(vivos[i], Forma.Abrigo, ROPAS[i], i === 0 ? Grado.Bueno : Grado.Comun, 0);
   if (vivos.length > 1) {
     el.dar(vivos[1], Forma.Odre, MAT_PIEL, Grado.Comun, 0);
     el.llenarOdre(vivos[1]);
@@ -133,6 +135,8 @@ export function demoHecho(sim: Sim): [number, number, number] | null {
     el.of.tinaN = 3;
     el.of.tinaHasta = sim.tick + 2 * 2400;
     vi.ponerN(tina, 3);
+    // Ficha G32: quien cuida la tina lleva el delantal (el quinto minero, o el primero si son menos).
+    el.of.curte = ag.nameId[vivos[Math.min(4, vivos.length - 1)]];
   }
   el.of.hilo = 6;
   el.of.tela = 2;
