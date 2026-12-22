@@ -1584,10 +1584,19 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### ARR-F7 · Arreglos pequeños para cerrar la fase 7 · P1 · S (2026-12-22)
 - ✅ **Hecho (4447b4b, 2026-12-22).** (1) `Leyes.clases()` leía el dueño con el índice de la pieza: ahora con su `nid`. (2) La manta de una cama quitada vuelve a la pila de telas y el telar no teje de más. (3) El comercio no aparta las pieles guardadas para los mayores (`pielPiso`). (4) Deuda de dibujo de la 6g, tramo 3 (ficha G31): nube de olor completa, pose de hilar, manta sobre la cama, azuela y tablas secándose. Queda de esa deuda: delantal, calzado y ropa de tela. Decisión "Arreglos pequeños para cerrar la fase 7".
 
+### ROPA-G32 · La ropa del oficio: delantal, abarcas y abrigo de tela (deuda de vista de la 6g, tramo 3) · P2 · S (2026-12-22)
+- ✅ **Hecho (rama `dibujo-ropa`, commit e868269).** Ficha G32: delantal de quien cuida la tina (`EstadoOficios.curte`, `FLAG_CURTE`), abarcas con el abrigo de cuero curtido ("Pies secos en sus abarcas", +1 en la helada; `FLAG_ABARCAS`), abrigo de tela con dos telas de sobra (material `tela`, `FLAG_TELA`; abriga y dura como la piel, ahorra pieles crudas) y la ficha que dice de qué es cada prenda. Pruebas en `elaboracion/ropa.test.ts`; capturas Pixel 7 y 384 px. Decisión "La ropa del oficio".
+- Queda: botas o abarcas como prenda propia (forma y hueco aparte, con su reserva y su comercio) si alguna vez el barro o la nieve frenan el paso; tinte de la tela con plantas.
+
 ### HIST-01 · Fase 8a: historia previa (el pasado del mundo, lo sabido y "Lo que pasó antes") · fase 8 · L
 - Simulación de 200 a 1000 años sobre el mundo, contrato `HistoriaPrevia`, crónica "lo de antes", agravio viejo, lo que cuentan las visitas, ruinas en el mapa del mundo y la página "Lo que pasó antes" (ver "Historia previa y mundo exterior (fase 8)" en `docs/diseno.md`).
 - **CA:** parecido medio de 20 pasados ≤ 0,25; 1000 años en < 300 ms aquí; visitas que cuentan en los dos primeros años; guardar y seguir igual; captura Pixel 7 y 384 px.
 - ✅ **Hecho (2026-12-22, rama `fase8-historia`).** Queda: medir en el teléfono (el registro anota "Historia previa: N años … en X ms" al crear la partida), el relato de los antepasados en la tradición (8d) y el ajuste de largo en la pantalla de elegir lugar (8d).
+
+### HIST-02 · Fase 8b: ruinas y artefactos (lo de antes en el mapa local) · fase 8 · L
+- Las ruinas cercanas entran en el mapa local con restos según pueblo, era y caída; estudiarlas expone lo perdido; artefactos con origen como pieza con nombre; tablilla de deuda vieja; lingote del río; reclamar la ruina propia con la expedición (ver fichas V8B-1 a V8B-8 en `docs/diseno.md`).
+- **CA:** en 15 de 20 partidas de 30 años se halla algo de antes (`historia/ruinas.slow.test.ts`, en partes, corre en Actions); guardar y seguir igual; partidas viejas cargan; captura Pixel 7 y 384 px.
+- ✅ **Hecho (2026-12-22, rama `fase8-ruinas`, b2dc02d).** Queda: el estudio como trabajo propio (hoy basta pasar cerca), la ruina en el motor de sucesos raros y la medida de 20 partidas en Actions.
 
 ### SITIO-01 · El sitio ideal: dónde y en qué estado ponen sus obras · P1 · M
 - Pedido de David (2026-12-22): que la hoguera que ponen solos (y lo demás que colocan) cumpla las condiciones que necesita, y lo diga. Ficha 14 de "Construcción" en `docs/diseno.md`; decisión "El sitio ideal".

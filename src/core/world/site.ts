@@ -55,6 +55,27 @@ export interface SiteParams {
   placeName?: string;
   /** (Opcional, fase 8d) Largo de la historia previa elegido al fundar; sin él, "media". */
   historiaLargo?: "corta" | "larga";
+  /**
+   * (Opcional, fase 8b) Ruinas de la historia previa que se dibujan en el mapa local (worldgen.ts, LOCAL_GEN_VERSION 3).
+   * Las pone `conRuinas` (historia/ruinas.ts) al empezar la partida o fundar una ciudad; sin ellas, el mapa de siempre.
+   */
+  ruinas?: RuinaLocal[];
+}
+
+/**
+ * Una ruina en el mapa local (fase 8b): el sitio de la historia previa (`s`, id en HistoriaPrevia.sitios), su tipo,
+ * la causa de su caída, los restos que se ven, dónde está respecto de la colonia (en celdas del mundo, −5..5), su
+ * tamaño (1..3, según la gente que tuvo) y si es del propio pueblo.
+ */
+export interface RuinaLocal {
+  s: number;
+  t: "aldea" | "fortaleza" | "mina" | "santuario";
+  c: "guerra" | "hambre" | "peste" | "crecida" | "derrumbe" | "frio" | "abandono";
+  r: ("tiestos" | "escoria" | "pesas" | "muescas" | "huesos" | "muro" | "tumbas" | "hogar")[];
+  dx: number;
+  dy: number;
+  n: number;
+  p: boolean;
 }
 
 /** La montaña templada de las fases 1 a 3. */

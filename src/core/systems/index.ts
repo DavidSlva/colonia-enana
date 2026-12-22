@@ -79,7 +79,7 @@ import { installCiudades, parseCiudadesBlob, CIUDADES_BLOB } from "../ciudades";
 import { CRONICA_BLOB } from "../cronica/api";
 import { installSociedad } from "../sociedad";
 import { IDIOMA_BLOB } from "../cronica/api";
-import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB } from "../historia";
+import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
   MARK_SCAN_SLICES,
   JOB_VALIDATE_PERIOD,
@@ -217,6 +217,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[HISTORIA_BLOB]) parseHistoriaBlob(blobs[HISTORIA_BLOB]);
     if (blobs?.[HISTORIA_SABE_BLOB]) parseSabeBlob(blobs[HISTORIA_SABE_BLOB]);
     if (blobs?.[EXTERIOR_BLOB]) parseExteriorBlob(blobs[EXTERIOR_BLOB]);
+    if (blobs?.[RUINAS_BLOB]) parseRuinasBlob(blobs[RUINAS_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }

@@ -39,6 +39,8 @@ import {
 
 export * from "./api";
 export { generarHistoria, LARGOS } from "./gen";
+export { conRuinas, ruinasOf, parseRuinasBlob, RUINAS_BLOB, type RuinasModule } from "./ruinas";
+import { installRuinas, ruinasOf } from "./ruinas";
 export { linajeDe, recuerdanDe, antepasadosDeFundadores, hechoDe } from "./figuras";
 export { textoAntepasados } from "./antepasados";
 export { legadoDe, sumarLegado } from "./legado";
@@ -238,6 +240,8 @@ export function installHistoria(sim: Sim, largo: Largo = "media"): HistoriaModul
   sim.saveHooks.set(HISTORIA_BLOB, () => enc.slice(0));
   sim.saveHooks.set(HISTORIA_SABE_BLOB, () => mod.serializeSabe());
   sim.addSystem({ name: "historia", period: TICKS_PER_DAY, offset: TICKS_PER_DAY - 611, run: () => mod.run() });
+  // Fase 8b: las ruinas del mapa local, sus hallazgos y lo que trae el río (bloque "ruinas").
+  installRuinas(sim, mod);
   return mod;
 }
 
@@ -300,6 +304,7 @@ export function historiaVista(sim: Sim): HistoriaVista | null {
       propio: h.pueblos[s.pueblo]?.propio ?? false,
       restos: s.restos.map((r) => RESTO_TEXTO[r]).join(", "),
       saber: s.saber.map(saberNombre),
+      estudio: ruinasOf(sim)?.estudioDe(s.id) ?? -1,
     }));
   // Por siglos, de lo más viejo a lo más nuevo.
   const siglos: HistoriaVista["siglos"] = [];
@@ -330,8 +335,9 @@ export function historiaVista(sim: Sim): HistoriaVista | null {
     return ANTES.figura(f.nombre, f.epiteto, P(f.pueblo), ANTES.papel[f.papel]);
   });
   const { sabidos: n, total } = mod.faltan();
+  const hallado = ruinasOf(sim)?.halladoLineas() ?? [];
   // Fase 8d (V8D-2): lo que recuerdan los clanes de los que ya se sabe algo.
   const recuerdan: Record<number, string[]> = {};
   for (const p of h.pueblos) if (p.clan >= 0 && pueblosSabidos.has(p.id)) recuerdan[p.clan] = recuerdanDe(h, p.clan);
-  return { anios: h.anios, ruinas, siglos, pueblos, rencores, perdido, figuras, faltan: total - n, sabidos: n, total, recuerdan };
+  return { anios: h.anios, ruinas, siglos, pueblos, rencores, perdido, figuras, faltan: total - n, sabidos: n, total, hallado, recuerdan };
 }

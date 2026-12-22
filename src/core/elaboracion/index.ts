@@ -49,7 +49,7 @@ import { SKILL_ARTESANIA as ARTESANIA } from "../systems/worktypes";
 import { TOOL_DURABILITY, TOOL_SPEED_PCT, TOOL_STONE } from "../systems/tuning";
 import {
   ELAB, FORMAS, Forma, GRADOS, Grado, HERR_PUNTOS, MATERIALES, MAT_ARCILLA, MAT_BARRO, MAT_CHAMOTA, MAT_FIBRA, MAT_HUESO,
-  MAT_PIEDRA, MAT_PIEL, MAT_MIMBRE, MAT_CUERO, OFICIOS, NUM_FORMAS, NUM_PTS, NUM_FAM, PTS_ANIMO, PTS_COSTUMBRE, PTS_HERR, PTS_LUGAR, PTS_MAT,
+  MAT_PIEDRA, MAT_PIEL, MAT_MIMBRE, MAT_CUERO, MAT_TELA, OFICIOS, NUM_FORMAS, NUM_PTS, NUM_FAM, PTS_ANIMO, PTS_COSTUMBRE, PTS_HERR, PTS_LUGAR, PTS_MAT,
   PTS_NIVEL, PTS_SUERTE, SIN_HERR, Tinte, TITULOS, COSTUMBRE_TITULO, MOTIVOS, MANO_HASTA, PTS_MANO, MANO_PTS, MANO_PIEZAS,
   gradoDe, nombrePieza, tramoDe,
 } from "../../content/formas";
@@ -118,6 +118,8 @@ const BANCO_PIEDRA = 3, BANCO_PIDE = 6;
 const BANCO_NO_TICKS = TICKS_PER_DAY * 112;
 /** Un abrigo se gasta un punto por día de uso en la estación fría (dura un par de inviernos). */
 const ABRIGO_DUR = 160;
+/** Ficha G32: telas sueltas que lleva un abrigo de tela (como las dos pieles del de piel). */
+export const ROPA_TELAS = 2;
 /** Lo que gana un aprendiz que talla mientras alguien 5 niveles mejor talla también (regla 12b), en experiencia. */
 const APRENDIZ_XP = 6, APRENDIZ_DIF = 5;
 
@@ -858,9 +860,17 @@ export class Elaboracion {
     if (f === Forma.Cesto) return fuel >= 1 && (sim.saber?.unlocked("tallar") ?? true);
     if (f === Forma.Arpon) return bone >= 2 || (bone >= 1 && stone >= 1);
     if (f === Forma.Odre) return (this.of.cuero >= 1 || hide >= 1 + this.pielPiso()) && this.sabe("odre");
-    if (f === Forma.Abrigo) return (this.of.cuero >= 2 || hide >= 2 + this.pielPiso()) && this.sabe("ropa_cosida");
+    if (f === Forma.Abrigo) return (this.of.cuero >= 2 || this.telaParaRopa() || hide >= 2 + this.pielPiso()) && this.sabe("ropa_cosida");
     if (f === Forma.Banco) return stone >= BANCO_PIEDRA + PIEDRA_PISO && this.sabe("herramienta_dura");
     return stone >= TOOL_STONE || (stone >= 1 && bone >= 1);
+  }
+
+  /**
+   * Ficha G32: ¿hay tela para un abrigo? Dos telas sueltas y todas las camas con su manta (las mantas van primero).
+   * La tela abriga como la piel: solo ahorra pieles crudas.
+   */
+  telaParaRopa(): boolean {
+    return this.of.tela >= ROPA_TELAS && this.of.mantas >= (obrasOf(this.sim)?.lugaresDormir() ?? 0);
   }
 
   /**
@@ -1075,6 +1085,10 @@ export class Elaboracion {
       if (this.of.cuero >= need) {
         this.of.cuero -= need;
         mat = MAT_CUERO;
+      } else if (f === Forma.Abrigo && this.telaParaRopa()) {
+        // Ficha G32: con telas de sobra, el abrigo es de tela (antes que gastar pieles crudas).
+        this.of.tela -= ROPA_TELAS;
+        mat = MAT_TELA;
       } else {
         if (!sa || sa.hide < need + this.pielPiso()) return;
         sa.hide -= need;
@@ -1270,7 +1284,7 @@ export class Elaboracion {
     const full = pid >= 0 ? (sim.names[pid] ?? "Alguien") : "Alguien";
     // La obra del arrebato ya tiene su hecho (el del director); la de la mano encendida, el suyo (más importante).
     if (por === "obra") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, a: pid >= 0 ? pid : undefined, s: `pieza:obra:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaObraMano(full, pieza, w, gl || w) });
-    else if (por !== "arrebato") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid >= 0 ? pid : undefined, s: `pieza:nombre:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaNombre(full, pieza, w, gl || w) });
+    else if (por !== "arrebato" && por !== "hallada") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid >= 0 ? pid : undefined, s: `pieza:nombre:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaNombre(full, pieza, w, gl || w) });
     if (por === "primera" && !this.primeros.has(f)) this.primeros.set(f, { autor: pid, tick: sim.tick, w, g: gl || w });
     // La primera de cada forma es de la colonia (queda en la repisa para todos, como "el Primer Horno"); la de maestro
     // es de su autor y la del encargo, de para quien se hizo: esas entran en lo suyo de la sociedad y se heredan.
@@ -1888,6 +1902,8 @@ export class Elaboracion {
           }
           if (this.tramo(k) !== t0) this.version++;
           pp?.addThought(pid, this.tramo(k) >= 2 ? "abrigo_raido" : "abrigado");
+          // Ficha G32: el abrigo de cuero curtido trae abarcas: pies secos en la helada.
+          if (this.mat[k] === MAT_CUERO) pp?.addThought(pid, "pies_secos");
         } else {
           faltanAbrigo++;
           // Solo donde hiela fuerte (otoño e invierno) y quien anda en la superficie: el frío pesa (con aviso antes).
@@ -2330,11 +2346,14 @@ export class Elaboracion {
     if (j >= 0) extra.push(ELAB.fichaJuega(ELAB.juguetes[j]));
     if (pid0 >= 0 && pid0 === this.of.hila) extra.push(OFICIOS.fichaHila);
     if (pid0 >= 0 && pid0 === this.of.carpintero) extra.push(OFICIOS.fichaCarpintero);
+    if (pid0 >= 0 && pid0 === this.of.curte && this.of.tinaN > 0)
+      extra.push(OFICIOS.fichaCurte(this.of.tinaN, Math.max(1, Math.ceil((this.of.tinaHasta - sim.tick) / TICKS_PER_DAY))));
     if (extra.length) out.mano = extra.join(" ");
     const c = a >= 0 && a < this.cinto.length ? this.cinto[a] : -1;
-    if (c >= 0) out.cinto = ELAB.cinto(FORMAS[this.forma[c]].nombre + " de piel", this.odreLleno[a] === 1, tramoDe(this.forma[c], this.tramo(c)));
+    // Ficha G32: dice de qué es (piel, cuero curtido o tela); el abrigo de cuero curtido trae abarcas.
+    if (c >= 0) out.cinto = ELAB.cinto(nombrePieza(this.forma[c], this.mat[c], false), this.odreLleno[a] === 1, tramoDe(this.forma[c], this.tramo(c)));
     const r = a >= 0 && a < this.ropa.length ? this.ropa[a] : -1;
-    if (r >= 0) out.ropa = ELAB.ropa(`${FORMAS[this.forma[r]].nombre} de piel`, gradoDe(this.forma[r], this.grado[r]), tramoDe(this.forma[r], this.tramo(r)));
+    if (r >= 0) out.ropa = ELAB.ropa(nombrePieza(this.forma[r], this.mat[r], false) + (this.mat[r] === MAT_CUERO ? OFICIOS.conAbarcas : ""), gradoDe(this.forma[r], this.grado[r]), tramoDe(this.forma[r], this.tramo(r)));
     const t = a >= 0 && a < sim.agents.count ? this.tituloDe(sim.agents.nameId[a]) : "";
     if (t) out.titulo = t;
     return out;
@@ -2666,6 +2685,16 @@ export class Elaboracion {
   /** Pone en la repisa una pieza de afuera (forma, material y grado de quien la hizo). Devuelve su índice. */
   ponerAjena(f: number, mat: number, g: number): number {
     return this.nueva(f, mat, g, null, -1, FL_AJENA, -1);
+  }
+  /**
+   * Fase 8b: una pieza de los de antes hallada en una ruina (o en el río): a la vista en la repisa (EXPUESTA: no se usa
+   * ni se da), con nombre en la lengua de quien la hizo. Su origen lo dice el gancho `origenHook` (historia/ruinas.ts).
+   */
+  ponerHallada(f: number, mat: number, pulida: boolean, w: string, g: string): number {
+    const k = this.nueva(f, mat, Grado.Fino, null, -1, FL_AJENA | (pulida ? FL_PULIDA : 0), -1);
+    this.holder[k] = EXPUESTA;
+    this.nombrar(k, "hallada", -1, { w, g });
+    return k;
   }
   /** Saca una vasija del grado `g` (dada en un trato). */
   sacarVasija(g: number): boolean {

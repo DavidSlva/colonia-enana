@@ -36,6 +36,7 @@ import { aguaOf } from "../systems/agua";
 import { REGAR_LEJOS } from "../systems/tuning";
 import { CULTIVOS } from "../../content/huertos";
 import { newWorldChoice, siteAt } from "../world";
+import { historiaDe, conRuinas } from "../historia";
 import { HechoTipo } from "../cronica/api";
 
 /**
@@ -808,7 +809,8 @@ export function playEcon(seed: number, years: number, careless = false): EconRun
   const t0 = performance.now();
   const ch = newWorldChoice(seed);
   const sg = ch.suggestions[seed % ch.suggestions.length];
-  const sim = new Sim({ ...REAL_SITE, seed, site: siteAt(ch.world, sg.x, sg.y) });
+  // Fase 8b: con las ruinas cercanas en el mapa, como la partida del teléfono (worker.ts).
+  const sim = new Sim({ ...REAL_SITE, seed, site: conRuinas(siteAt(ch.world, sg.x, sg.y), historiaDe(ch.world)) });
   registerSystems(sim);
   const s = newStrategy();
   s.careless = careless;

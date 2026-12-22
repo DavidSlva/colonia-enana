@@ -143,7 +143,7 @@ const GLOW_STOPS: [number, string][] = [[0, "rgba(255,170,70,1)"], [0.45, "rgba(
 const EMBER_STOPS: [number, string][] = [[0, "rgba(230,60,30,1)"], [0.5, "rgba(190,40,20,.5)"], [1, "rgba(150,30,20,0)"]];
 
 /** Fase 6g, tramo 3: lo que se dibuja encima de un enano (odre, chispa); lo pone client/hecho-aparte.ts al cargar. */
-export const ENCIMA: { f?: (ctx: CanvasRenderingContext2D, px: number, py: number, ts: number, flags: number, chispa: number, time: number, child: boolean, estilo: number) => void } = {};
+export const ENCIMA: { f?: (ctx: CanvasRenderingContext2D, px: number, py: number, ts: number, flags: number, chispa: number, time: number, child: boolean, estilo: number, pies: number) => void } = {};
 /**
  * Fase 6g, tramo 3: los objetos de la elaboración que se dibujan en el módulo aparte (tina, telar, muebles, nicho: tipos
  * 13 a 16) y el motivo de la cultura sobre las vasijas (3) y el banco (11). Hasta que llega, esos no se dibujan.
@@ -1721,8 +1721,9 @@ export class Renderer {
         ctx.fillRect(px + 3 * u, py + (child ? 7 : 5) * u, 6 * u, Math.max(1, u * 0.5));
       }
       // Fase 6g, tramo 3: el odre al cinto y la chispa de la mano encendida (client/hecho-aparte.ts, cargado aparte).
-      if (ENCIMA.f && (flags & (FLAG_ODRE | FLAG_ABRIGO | FLAG_APRENDIZ | FLAG_JUGUETE | FLAG_HILA | FLAG_AZUELA) || hand & 0x8000) && act !== Activity.Sleeping)
-        ENCIMA.f(ctx, px, py, ts, flags, hand & 0x8000 ? 1 : 0, ov.time, child, s.estilo ?? -1);
+      // Ficha G32: el delantal (0x20) y la postura de los pies para las abarcas (0 quieto, 1 y 2 los cuadros del paso).
+      if (ENCIMA.f && (flags & (FLAG_ODRE | FLAG_ABRIGO | FLAG_APRENDIZ | FLAG_JUGUETE | FLAG_HILA | FLAG_AZUELA | 0x20) || hand & 0x8000) && act !== Activity.Sleeping)
+        ENCIMA.f(ctx, px, py, ts, flags, hand & 0x8000 ? 1 : 0, ov.time, child, s.estilo ?? -1, act === Activity.Walking ? 1 + (frame & 1) : 0);
       // Un solo ícono, por prioridad: crisis > reclutado > hambre > ánimo bajo > durmiendo.
       const mood = ag[k + A_MOOD];
       let icon: IconName | null = null;

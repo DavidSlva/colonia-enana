@@ -61,6 +61,15 @@ export const MATERIAL_TINT: readonly (RGB | null)[] = (() => {
   set(Mat.Liquen, "#a8b898");
   set(Mat.CardoDulce, "#7aa05a");
   set(Mat.TierraHelada, "#8a9aa8");
+  // Fase 8b: ruinas.
+  set(Mat.Mampuesto, "#8a7e6e");
+  set(Mat.Tiestos, "#b8603e");
+  set(Mat.Escoria, "#2a2630");
+  set(Mat.Pesas, "#c89a50");
+  set(Mat.Muescas, "#a08a64");
+  set(Mat.Huesos, "#e8e2cc");
+  set(Mat.Tumba, "#9a9a94");
+  set(Mat.Ceniza, "#5a5450");
   return t;
 })();
 
@@ -127,10 +136,91 @@ export function paintMaterialTile(kind: Kind, mask: number, variant: number, siz
     paintCanopy(sp, mat, variant, size);
     return sp;
   }
+  if (isResto(mat) && kind === Kind.Grass) {
+    const sp = paintTile(kind, mask, variant, size, pal);
+    paintResto(sp, mat, variant, size);
+    return sp;
+  }
   const sp = paintTile(kind, mask, variant, size, pal);
   const tint = MATERIAL_TINT[mat];
+  if (mat === Mat.Mampuesto && tint) {
+    // Muro caído de los de antes (fase 8b): piedras puestas a mano, con juntas, para no confundirlo con la roca.
+    tintSprite(sp, tint, MATERIAL_TINT_AMOUNT);
+    const junta = scale(tint, 0.45);
+    const fila = Math.max(3, Math.round(size / 3));
+    for (let y = fila - 1, r = 0; y < size - 1; y += fila, r++) {
+      sp.rect(1, y, size - 2, 1, junta);
+      for (let x = (r % 2 ? fila >> 1 : 0) + 2; x < size - 1; x += fila + 1) sp.rect(x, y - fila + 1, 1, fila - 1, junta);
+    }
+    return sp;
+  }
   if (tint && kind !== Kind.Water && kind !== Kind.Hearth && kind !== Kind.Stair) tintSprite(sp, tint, kind === Kind.Grass ? 0.7 : MATERIAL_TINT_AMOUNT);
   return sp;
+}
+
+/** ¿Es un resto de ruina sobre el suelo (fase 8b)? */
+const isResto = (mat: number) => mat >= Mat.Tiestos && mat <= Mat.Ceniza;
+
+/**
+ * Restos de una ruina (fase 8b) sobre el suelo: se leen por la forma, no solo por el tono (docs/experiencia/visual.md):
+ * tiestos en esquirlas, escoria en grumos, pesas en anillos, muescas en un palo rayado, huesos en barras, la tumba en
+ * losa y el hogar en un círculo de piedras con ceniza.
+ */
+function paintResto(sp: Sprite, mat: number, variant: number, size: number): void {
+  const c = MATERIAL_TINT[mat] ?? hex("#888888");
+  const dark = scale(c, 0.6);
+  const light = scale(c, 1.25);
+  const rand = rng(hash4(mat, variant, 81));
+  const at = (k: number) => Math.max(1, Math.min(size - 3, Math.floor(rand() * (size - 3)) + k));
+  const s3 = Math.max(2, Math.round(size / 6));
+  switch (mat) {
+    case Mat.Tiestos:
+    case Mat.Escoria:
+      for (let n = 0; n < 4; n++) {
+        const x = at(0), y = at(0);
+        sp.rect(x, y, s3, Math.max(1, s3 - 1), n % 2 ? dark : c);
+        sp.set(x, y, light);
+      }
+      break;
+    case Mat.Pesas:
+      for (let n = 0; n < 3; n++) {
+        const x = at(0), y = at(0);
+        sp.rect(x, y, s3 + 1, s3 + 1, c);
+        sp.set(x + 1, y + 1, dark);
+      }
+      break;
+    case Mat.Muescas: {
+      const y = Math.floor(size / 2);
+      sp.rect(1, y, size - 2, 2, c);
+      for (let x = 2; x < size - 2; x += 2) sp.set(x, y, dark);
+      break;
+    }
+    case Mat.Huesos:
+      for (let n = 0; n < 2; n++) {
+        const x = at(0), y = at(0);
+        sp.rect(x, y, Math.min(size - x - 1, s3 * 2), 1, c);
+        sp.set(x, y - 1 < 0 ? y : y - 1, light);
+      }
+      break;
+    case Mat.Tumba: {
+      const m = Math.floor(size / 4);
+      sp.rect(m, m, size - 2 * m, size - 2 * m, c);
+      sp.rect(m, m, size - 2 * m, 1, light);
+      sp.rect(m, size - m - 1, size - 2 * m, 1, dark);
+      break;
+    }
+    default: {
+      // Hogar frío: anillo de piedras y ceniza en medio.
+      const m = Math.floor(size / 4);
+      sp.rect(m, m, size - 2 * m, size - 2 * m, c);
+      for (let k = m; k < size - m; k += 2) {
+        sp.set(k, m, dark);
+        sp.set(k, size - m - 1, dark);
+        sp.set(m, k, dark);
+        sp.set(size - m - 1, k, dark);
+      }
+    }
+  }
 }
 
 /** Color plano de un material (para minimapas y la vista lejana); null si no tiene. */
