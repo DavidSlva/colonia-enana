@@ -7,6 +7,7 @@ import type { Mark } from "./map";
 import type { Command } from "./sim";
 import type { PersonCard, EventCard, KinRef } from "./people/api";
 import type { SociedadView, PersonaSociedad, SociedadTile } from "./sociedad";
+import type { PlanoTile } from "./systems/plano";
 import type { AutoPauseSettings } from "./autopause";
 import type { GoalView } from "./events/goals";
 import type { StoryView, SpiritView } from "./lore";
@@ -29,7 +30,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" | "plano" }
     >
   | SaberCommand;
 
@@ -355,6 +356,8 @@ export interface TileMsg {
   construir?: ConstruirTile;
   /** Fase 7, tramo 2: la piedra del habla, el lugar del rito, lo disputado, los turnos del pozo, o "Aquí el rito". */
   sociedad?: SociedadTile;
+  /** Ficha 15 (systems/plano.ts): la zona del plano de la colonia de la casilla (la pantalla la muestra con la capa 🗺). */
+  plano?: PlanoTile;
 }
 
 /** Respuesta a la vista previa del menú 🔨 (query "construir"): el rectángulo pedido y lo que pasaría. */
@@ -681,6 +684,11 @@ export interface Snapshot {
   pulidas?: Int16Array;
   /** Fase 7, tramo 2 (src/core/sociedad `nivel`): marcas de la sociedad del nivel visible, de a cuatro. Solo cuando cambia. */
   sociedad?: Int16Array;
+  /**
+   * Ficha 15 (systems/plano.ts `nivel`): el plano de la colonia en el nivel visible: [nx, ny, enNivel, P, R] y por zona
+   * [x0, y0, tipo, flags]. Solo cuando cambia.
+   */
+  plano?: Int16Array;
   /**
    * Fase 6f ("Huertos vivos", systems/huertos.ts `plots`): por casilla de bancal del nivel visible, x, y, aspecto
    * (LOOK_*), % y lo que falta (PLOT_STRIDE valores). Solo viene cuando cambia; si falta, vale el anterior.

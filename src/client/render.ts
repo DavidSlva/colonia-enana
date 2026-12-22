@@ -82,6 +82,8 @@ export interface Overlay {
   pulidas?: Int16Array | null;
   /** Fase 7, tramo 2: marcas de la sociedad del nivel (sociedad-draw.ts, de a cuatro). */
   sociedad?: Int16Array | null;
+  /** Ficha 15: el plano de la colonia del nivel, si la capa 🗺 está prendida (lo dibuja client/plano-draw.ts). */
+  plano?: Int16Array | null;
   /** Fase 6f: bancales del nivel (Snapshot.plots), el semillero (x, y, llenado) y la lente 🌱 (% de cada bancal). */
   plots?: Int32Array | null;
   semillero?: Int32Array | null;
@@ -146,6 +148,8 @@ export const ENCIMA: { f?: (ctx: CanvasRenderingContext2D, px: number, py: numbe
  * Fase 6g, tramo 3: los objetos de la elaboración que se dibujan en el módulo aparte (tina, telar, muebles, nicho: tipos
  * 13 a 16) y el motivo de la cultura sobre las vasijas (3) y el banco (11). Hasta que llega, esos no se dibujan.
  */
+/** Ficha 15: la capa del plano de la colonia; la pone client/plano-draw.ts al cargar (con `import()`, por el tope). */
+export const PLANO: { f?: (ctx: CanvasRenderingContext2D, data: Int16Array, ts: number, ox: number, oy: number, tx0: number, ty0: number, tx1: number, ty1: number, far: boolean) => void } = {};
 export const OBJETO: { f?: (ctx: CanvasRenderingContext2D, tipo: number, px: number, py: number, ts: number, n: number, time: number, estilo: number) => void } = {};
 
 export class Renderer {
@@ -1213,6 +1217,7 @@ export class Renderer {
     // Fase 6b, segunda parte: puestos, nasas, pozos, acequias, gotas de aviso, vega, limo y grietas.
     if (!far && ov.pulidas && ov.pulidas.length) drawAcabados(this.ctx, ov.pulidas, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1);
     if (!far && ov.aguaObj && ov.aguaObj.length) drawAguaObj(this.ctx, ov.aguaObj, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, ov.time);
+    if (ov.plano && ov.plano.length && PLANO.f) PLANO.f(this.ctx, ov.plano, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, far); // ficha 15
     if (!far && ov.sociedad && ov.sociedad.length) drawSociedad(this.ctx, ov.sociedad, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, ov.still ? 0 : ov.time);
     this.drawRarezas(tx0, ty0, tx1, ty1, ov);
 

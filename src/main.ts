@@ -155,6 +155,11 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
       sociedadMk = m.sociedad.length ? m.sociedad : null;
       sociedadZ = m.z;
     }
+    if (m.plano) {
+      planoMk = m.plano.length ? m.plano : null;
+      planoZ = m.z;
+      if (planoVisible) needsDraw = true;
+    }
     if (m.pulidas) {
       pulidas = m.pulidas.length ? m.pulidas : null;
       pulidasZ = m.z;
@@ -630,6 +635,19 @@ $("wall-mat").addEventListener("click", () => {
 buildBtn.addEventListener("click", () => {
   if (buildMenu.hidden && selected !== null) select(null); // la ficha taparía el mapa donde se va a construir
   showBuildMenu(buildMenu.hidden);
+});
+// Ficha 15: 🗺 Plano prende y apaga la capa del plano de la colonia (su dibujo se carga con import() la primera vez).
+const planoBtn = $<HTMLButtonElement>("b-plano");
+planoBtn.addEventListener("click", () => {
+  feedback.emit("ui.tap", {});
+  showBuildMenu(false);
+  void import("./client/plano-draw").then(() => {
+    planoVisible = !planoVisible;
+    planoBtn.classList.toggle("on", planoVisible);
+    planoBtn.setAttribute("aria-pressed", String(planoVisible));
+    needsDraw = true;
+    toast(planoVisible ? "🗺 El plano: dónde irá cada cosa. Toca una zona para ver por qué." : "🗺 Plano oculto.");
+  });
 });
 // Tocar fuera del menú lo cierra (sin elegir nada).
 document.addEventListener("pointerdown", (e) => {
@@ -1129,6 +1147,10 @@ let pulidasZ = -1;
 /** Fase 7, tramo 2: las marcas de la sociedad del nivel visible (piedra del habla, rito, lo disputado, turnos). */
 let sociedadMk: Int16Array | null = null;
 let sociedadZ = -1;
+/** Ficha 15: el plano de la colonia del nivel (lo manda el worker al cambiar) y si la capa 🗺 está prendida. */
+let planoMk: Int16Array | null = null;
+let planoZ = -1;
+let planoVisible = false;
 let aguaObjZ = -1;
 /** Fase 6f: los bancales y el semillero del nivel visible (del worker cuando cambian). */
 let plots: Int32Array | null = null;
@@ -1166,8 +1188,10 @@ function onTileInfo(t: TileMsg): void {
   const a = tileAsked;
   if (!a || a.x !== t.x || a.y !== t.y || a.z !== t.z) return;
   tileAsked = null;
+  // Ficha 15: la zona del plano solo se cuenta con la capa 🗺 prendida (si no, la tarjeta de la casilla no cambia).
+  if (!planoVisible) delete t.plano;
   // Suelo sin material ni nada que contar: no vale una tarjeta.
-  if (t.tile === Tile.Open && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto && !t.agua && !t.taller && !t.sociedad && !t.construir?.marca && t.construir?.demoler !== null) return;
+  if (t.tile === Tile.Open && !t.plano && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto && !t.agua && !t.taller && !t.sociedad && !t.construir?.marca && t.construir?.demoler !== null) return;
   closeDialogs();
   thing = { kind: "tile", x: t.x, y: t.y, z: t.z };
   const cu = t.cuarto ?? t.obra?.cuarto;
@@ -1256,6 +1280,23 @@ function onTileInfo(t: TileMsg): void {
         send({ type: "bancal", pos: bc.pos, crop: Number(b.dataset.crop) });
         toast("🌱 Cultivo cambiado: entra en la próxima siembra.");
       }
+    }),
+  );
+  // Ficha 15: ⊘ Aquí no, Permitir y ↺ Rehacer en la zona del plano.
+  thingBody.querySelectorAll<HTMLButtonElement>('[data-act="plano"]').forEach((b) =>
+    b.addEventListener("click", () => {
+      const act = b.dataset.do as "noaqui" | "permitir" | "rehacer";
+      const s = snap;
+      if (!s) return;
+      if (act === "rehacer" && b.dataset.ok !== "1") {
+        b.dataset.ok = "1";
+        b.textContent = "↺ ¿Seguro? Toca otra vez";
+        return;
+      }
+      feedback.emit("ui.tap", {});
+      dlgThing.close();
+      send({ type: "plano", act, pos: (t.z * s.h + t.y) * s.w + t.x });
+      toast(act === "noaqui" ? "⊘ Aquí no: el plano pone esa zona en otra parte." : act === "permitir" ? "El plano puede volver a usar esta parcela." : "↺ El plano se rehace con lo de hoy.");
     }),
   );
   // Fase 6a: No aquí sobre una obra sola, y Permitir en una zona "No aquí" (quitarla es 🗑 Demoler, arriba).
@@ -1773,6 +1814,7 @@ function frame(now: number): void {
       aguaObj: aguaObjZ === viewZ ? aguaObj : null,
       pulidas: pulidasZ === viewZ ? pulidas : null,
       sociedad: sociedadZ === viewZ ? sociedadMk : null,
+      plano: planoVisible && planoZ === viewZ ? planoMk : null,
       plots: plotsZ === viewZ ? plots : null,
       semillero: plotsZ === viewZ ? semillero : null,
       farmLens: tool === "farm",
