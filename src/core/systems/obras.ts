@@ -3452,7 +3452,7 @@ export class Obras {
       hx = m.xOf(hp),
       hy = m.yOf(hp);
     let best = -1,
-      bs = -1;
+      bs = -(1 << 30);
     for (let dy = -3; dy <= 3; dy++)
       for (let dx = -3; dx <= 3; dx++) {
         const r = Math.max(Math.abs(dx), Math.abs(dy));
@@ -3463,7 +3463,7 @@ export class Obras {
         for (let yy = -1; yy <= 1; yy++)
           for (let xx = -1; xx <= 1; xx++)
             if ((xx || yy) && (!m.inBounds(hx + dx + xx, hy + dy + yy, z) || TILE_INFO[m.tiles[m.idx(hx + dx + xx, hy + dy + yy, z)]].solid)) sol++;
-        const sc = sol * 10 + (r === 2 ? 5 : 0);
+        const sc = sol * 10 + (r === 2 ? 5 : 0) + (this.st.planoHook?.("tallado", i) ?? 0); // ficha 15: el plano
         if (sc > bs) {
           bs = sc;
           best = i;

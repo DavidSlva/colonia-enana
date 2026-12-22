@@ -87,6 +87,22 @@ const MUDAR: Readonly<Record<number, [number, number, boolean]>> = {
   [OBJ_MUEBLE]: [1, 3, true],
   [OBJ_NICHO]: [1, 3, true],
 };
+/** Ficha 15: qué tipo de obra es cada objeto para el plano de la colonia (`planoHook` de plano.ts). */
+const PLANO_TIPO: Readonly<Record<number, string>> = {
+  [OBJ_TABLA]: "tabla",
+  [OBJ_AHUMADERO]: "ahumadero",
+  [OBJ_VASIJAS]: "vasijas",
+  [OBJ_HORNO]: "horno",
+  [OBJ_ESTANTES]: "estantes",
+  [OBJ_CIRCULO]: "circulo",
+  [OBJ_FOSA]: "fosa",
+  [OBJ_REPISA]: "repisa",
+  [OBJ_TIESTOS]: "tiestos",
+  [OBJ_BANCO]: "banco",
+  [OBJ_LASCAS]: "lascas",
+  [OBJ_TINA]: "tina",
+  [OBJ_TELAR]: "telar",
+};
 /** Comida cruda que guarda cada vasija; cuántas se hacen como mucho; una de cada VASIJA_ROMPE se rompe por día. */
 export const VASIJA_CAP = 25;
 export const VASIJAS_MAX = 12;
@@ -182,6 +198,8 @@ export function vistaOf(sim: Sim): Vista | undefined {
 }
 
 export class Vista {
+  /** Ficha 15 (plano.ts): puntos del plano de la colonia para poner un objeto de tipo `tipo` en `i` (lo pone el plano). */
+  planoHook: ((tipo: string, i: number) => number) | null = null;
   /** Hogueras (casillas) con luz toda la noche, ordenadas. */
   velar: number[] = [];
   private velarSet = new Set<number>();
@@ -369,7 +387,7 @@ export class Vista {
     if (this.tabla < 0) {
       const hp = this.hogueraVieja();
       if (hp < 0) return;
-      this.tabla = this.lugar(hp, 2, TABLA_R, true);
+      this.tabla = this.lugar(hp, 2, TABLA_R, true, OBJ_TABLA);
       if (this.tabla < 0) return;
       this.version++;
     }
@@ -538,7 +556,7 @@ export class Vista {
     const near = hp >= 0 ? hp : i;
     const [rmin, rmax, wall] = o ? (MUDAR[o.t] ?? [2, TABLA_R, true]) : [2, TABLA_R, true];
     // La casilla de hoy sigue ocupada mientras se busca: el lugar nuevo es otro.
-    const to = this.lugar(near, rmin, rmax, wall, o ? o.t : -1);
+    const to = this.lugar(near, rmin, rmax, wall, o ? o.t : OBJ_TABLA);
     if (to < 0) return MUDAR_NO.sinLugar;
     if (probar) return null;
     if (o) {
@@ -743,11 +761,13 @@ export class Vista {
    * casillas y, si `wall`, mejor contra la roca (si no, mejor lejos de ella). -1 si no hay. `t`: el tipo de objeto,
    * para el sitio ideal (`sitioHook`: la tina lejos de las camas, el plano).
    */
-  private lugar(hp: number, rmin: number, rmax: number, wall: boolean, t = -1): number {
+  private lugar(hp: number, rmin: number, rmax: number, wall: boolean, t = 0): number {
+    const tipo = PLANO_TIPO[t];
+    const plano = tipo ? this.planoHook : null;
     const m = this.sim.map;
     const plane = m.w * m.h;
     const hx = hp % m.w, hy = Math.floor((hp % plane) / m.w), z = Math.floor(hp / plane);
-    let best = -1, bestScore = -1;
+    let best = -1, bestScore = -(1 << 30);
     for (let dy = -rmax; dy <= rmax; dy++)
       for (let dx = -rmax; dx <= rmax; dx++) {
         const r = Math.max(Math.abs(dx), Math.abs(dy));
@@ -761,8 +781,10 @@ export class Vista {
           if (m.inBounds(x + ex, y + ey, z) && !m.walkable(m.idx(x + ex, y + ey, z)) && m.tiles[m.idx(x + ex, y + ey, z)] !== Tile.Water) walls++;
         // La tabla, el ahumadero y los estantes se apoyan contra la roca; el horno y el círculo quedan al aire (sin
         // tapar el paso: lejos de la roca). Luego lo más cerca del fuego; empates por índice.
-        let score = (wall ? (walls > 0 ? 100 : 0) + Math.min(walls, 3) : walls === 0 ? 100 : 0) + (rmax - r) * 10;
-        if (t >= 0 && this.sitioHook) score += this.sitioHook(t, i);
+        // Ficha 15: el plano de la colonia lleva la despensa a su zona, la cocina al núcleo y los oficios al taller.
+        let score = (wall ? (walls > 0 ? 100 : 0) + Math.min(walls, 3) : walls === 0 ? 100 : 0) + (rmax - r) * 10 + (plano ? Math.trunc(plano(tipo, i) / 2) : 0);
+        // El sitio ideal (sitio.ts): lo que el objeto necesita del sitio (la tina lejos de las camas); el plano va arriba, una vez.
+        if (this.sitioHook) score += this.sitioHook(t, i);
         if (score > bestScore) {
           bestScore = score;
           best = i;

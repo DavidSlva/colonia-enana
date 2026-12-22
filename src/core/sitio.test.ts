@@ -127,10 +127,10 @@ describe("el evaluador de la hoguera", () => {
     const sin = evaluarSitio(sim, "hoguera", i);
     const st = systemsState(sim)!;
     st.planoHook = (tipo, j) => (tipo === "hoguera" && j === i ? 500 : 0);
-    st.planoCausaHook = () => "zona de cocina";
+    st.planoCausaHook = () => "Según el plano: zona de cocina";
     const con = evaluarSitio(sim, "hoguera", i);
     expect(con.puntos).toBe(sin.puntos + 500);
-    expect(con.causas[0]).toBe(`${SITIO.plano}: zona de cocina`);
+    expect(con.causas[0]).toBe("Según el plano: zona de cocina");
     st.planoHook = () => -50;
     st.planoCausaHook = undefined;
     expect(evaluarSitio(sim, "hoguera", i).causas).toContain(SITIO.fueraPlano);

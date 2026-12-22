@@ -131,6 +131,8 @@ export type Command =
    * normal es 🗑 Demoler).
    */
   | { type: "aire"; act: "chimenea"; x: number; y: number; z: number; on?: boolean }
+  /** El plano de la colonia (systems/plano.ts): ⊘ Aquí no o Permitir en la parcela de `pos`, o ↺ Rehacer el plano. */
+  | { type: "plano"; act: "noaqui" | "permitir" | "rehacer"; pos: number }
   /** Fase 6b: trazar una acequia en L desde (x0, y0) hasta (x1, y1) en el nivel z (empieza en la orilla). */
   | { type: "canal"; x0: number; y0: number; x1: number; y1: number; z: number }
   /**

@@ -289,12 +289,12 @@ export class SystemsState {
   /** Menú 🔨 (construir.ts): ¿la marca de Demoler, Pulir o Muro sigue teniendo sentido en la casilla? (barato) */
   markOk: ((i: number, mark: number) => boolean) | null = null;
   /**
-   * El sitio ideal (sitio.ts, Ficha 14 de "Construcción"): el plano base de la colonia (otra mitad del pedido) suma o
-   * resta puntos al sitio de una obra de tipo `tipo` ("hoguera", "jergon", "nicho", "tina"…; ver `TipoSitio`) en la
-   * casilla `i`. 0 o sin gancho: el plano no opina. `planoCausaHook` (opcional) nombra la zona para la causa ("zona de
-   * cocina"); sin él, la causa dice "Según el plano de la colonia".
+   * El plano de la colonia (plano.ts, ficha 15 de Construcción) y el sitio ideal (sitio.ts): bono o castigo en puntos
+   * por poner algo de tipo `tipo` ("jergon", "nicho", "hoguera", "tallado", "estantes"…) en la casilla `i` según la
+   * zona del plano (+ en su zona, − en una que choca o en un eje de pasillo; 0 sin plano). Opcional.
    */
   planoHook?: (tipo: string, i: number) => number;
+  /** El sitio ideal (sitio.ts): la causa del plano para esa casilla ("Según el plano: zona de cocina"); "" si no opina. */
   planoCausaHook?: (tipo: string, i: number) => string;
 
   constructor(map: GameMap, agents: Agents) {

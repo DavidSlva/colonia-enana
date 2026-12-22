@@ -202,7 +202,7 @@ function plano(sim: Sim, tipo: TipoSitio, i: number, out: Cond[]): void {
   const p = st?.planoHook?.(tipo, i) ?? 0;
   if (!p || !Number.isFinite(p)) return;
   const zona = st?.planoCausaHook?.(tipo, i) ?? "";
-  out.push({ p: Math.trunc(p), t: p > 0 ? (zona ? `${SITIO.plano}: ${zona}` : SITIO.plano) : SITIO.fueraPlano, mala: false });
+  out.push({ p: Math.trunc(p), t: p > 0 ? zona || SITIO.plano : SITIO.fueraPlano, mala: false });
 }
 
 const states = new WeakMap<Sim, SystemsState>();
@@ -380,8 +380,11 @@ export function abrirSalidaHoguera(sim: Sim, pos: number): boolean {
 export function sitioObjeto(sim: Sim, t: number, i: number): number {
   const tipo = tipoDeObjeto(t);
   if (!tipo) return 0;
-  if (tipo !== "tina" && !stOf(sim)?.planoHook) return 0;
-  return evaluarSitio(sim, tipo, i).puntos;
+  // Solo lo propio del objeto: el plano ya lo suma `vista.lugar` (a la mitad), una sola vez.
+  if (tipo !== "tina") return 0;
+  const st = stOf(sim);
+  const pl = st?.planoHook?.(tipo, i) ?? 0;
+  return evaluarSitio(sim, tipo, i).puntos - (Number.isFinite(pl) ? Math.trunc(pl) : 0);
 }
 
 // ------------------------------------------------------------------ después: la tina que quedó junto a las camas
