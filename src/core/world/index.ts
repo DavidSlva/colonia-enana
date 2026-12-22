@@ -598,6 +598,8 @@ export interface WorldView {
   visitors: { clan: string; kind: "comerciantes" | "viajeros"; count: number; leavesTick: number }[];
   /** Fase 7c, tramo 2: rutas y caravanas propias. */
   rutas?: RutasView;
+  /** Fase 8a: lo que se sabe de la historia previa (ruinas en el mapa y la página "Lo que pasó antes"). */
+  historia?: import("../historia/api").HistoriaVista | null;
 }
 
 function clanView(world: World, c: ClanDef, mod?: WorldModule): ClanView {

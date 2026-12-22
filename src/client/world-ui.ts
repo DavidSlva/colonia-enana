@@ -37,6 +37,8 @@ export interface WorldDrawState {
   suggestions: SiteSuggestion[];
   /** Clan resaltado (ficha abierta o migrante). */
   focusClan: number | null;
+  /** Fase 8a: celda resaltada (la ruina con su ficha abierta). */
+  focusCell?: { x: number; y: number } | null;
 }
 
 interface Placed {
@@ -225,6 +227,8 @@ export class WorldMap {
     };
     // Fase 7c, tramo 2: las rutas propias (senda punteada, camino lleno, peligrosa en rojo) y las caravanas en camino.
     if (st.mode === "game" && v.rutas) this.rutas(v.rutas, cx, cy);
+    // Fase 8a: las ruinas que se saben (más chicas que un clan; las de los antepasados, con techo dorado).
+    if (v.historia) for (const r of v.historia.ruinas) drawIcon("ruin", r.propio ? "#ffd36b" : "#9c8a70", r.x, r.y, Math.max(1, k - 1));
     // Clanes.
     for (const c of v.clans) {
       const name: WorldIconName = c.gone ? "ruin" : c.warlike ? "fort" : "clan";
@@ -250,9 +254,9 @@ export class WorldMap {
     });
     // Nombres de las regiones más grandes (sin pisarse ni tapar íconos): texto de 12 px con contorno oscuro.
     this.labels(placed);
-    // Clan resaltado.
-    if (st.focusClan !== null) {
-      const c = v.clans.find((q) => q.id === st.focusClan);
+    // Clan (o ruina, fase 8a) resaltado.
+    if (st.focusClan !== null || st.focusCell) {
+      const c = st.focusCell ?? v.clans.find((q) => q.id === st.focusClan);
       if (c) {
         ctx.strokeStyle = "#ffd36b";
         ctx.lineWidth = Math.max(2, Math.round(2 * d));
@@ -433,7 +437,18 @@ export function worldGameHtml(v: WorldView, colony: SiteEval | null, members: Cl
     `<h4>Visitas</h4>${vis}` +
     rutasHtml(v) +
     `<h4>Clanes vecinos</h4><p class="hint">🏠 en paz · 🏰 belicoso · ♥ amigos · + cordial · ≈ indiferente · − recelosa · ✕ hostil</p>` +
-    `<div class="clan-list">${clans.map((c) => clanRow(c, members[c.id] ?? [])).join("")}</div>`
+    `<div class="clan-list">${clans.map((c) => clanRow(c, members[c.id] ?? [])).join("")}</div>` +
+    historiaBoton(v)
+  );
+}
+
+/** Fase 8a: el botón de "Lo que pasó antes" (la página se carga con import(): src/client/historia-ui.ts). */
+function historiaBoton(v: WorldView): string {
+  const h = v.historia;
+  if (!h) return "";
+  return (
+    `<h4>Antes de nosotros</h4><button class="clan-row" data-historia style="--rel:#ffd36b"><span class="ci">📜</span>` +
+    `<span class="cw"><b>Lo que pasó antes</b><small>${h.anios} años · ${h.ruinas.length} ${h.ruinas.length === 1 ? "ruina sabida" : "ruinas sabidas"} · se sabe ${h.sabidos} de ${h.total}</small></span><span class="chev">›</span></button>`
   );
 }
 
