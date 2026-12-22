@@ -77,6 +77,7 @@ import { installCiudades, parseCiudadesBlob, CIUDADES_BLOB } from "../ciudades";
 import { CRONICA_BLOB } from "../cronica/api";
 import { installSociedad } from "../sociedad";
 import { IDIOMA_BLOB } from "../cronica/api";
+import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB } from "../historia";
 import {
   MARK_SCAN_SLICES,
   JOB_VALIDATE_PERIOD,
@@ -209,6 +210,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[CONSTRUIR_BLOB]) parseConstruirBlob(blobs[CONSTRUIR_BLOB]);
     if (blobs?.[AIRE_BLOB]) parseAireBlob(blobs[AIRE_BLOB]);
     if (blobs?.[CIUDADES_BLOB]) parseCiudadesBlob(blobs[CIUDADES_BLOB]);
+    if (blobs?.[HISTORIA_BLOB]) parseHistoriaBlob(blobs[HISTORIA_BLOB]);
+    if (blobs?.[HISTORIA_SABE_BLOB]) parseSabeBlob(blobs[HISTORIA_SABE_BLOB]);
     if (blobs?.[EXTERIOR_BLOB]) parseExteriorBlob(blobs[EXTERIOR_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
@@ -352,6 +355,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   installCiudades(sim, st, registerSystems);
   // Fase 7c, tramo 2 (src/core/comercio/caravana.ts): caravanas propias, rutas y la deuda que se hereda. Bloque "comercio-rutas".
   installCaravanas(sim, st);
+  // Fase 8a (src/core/historia): la historia previa del mundo y lo que la colonia sabe de ella. Después del mundo, el
+  // comercio, la tradición y la crónica (deja en ellos el pasado al empezar). Bloques "historia" e "historia-sabe".
+  if (opts.world !== false) installHistoria(sim);
   // Fase 8 (src/core/exterior): lo que pasa fuera, los rumores, las huestes y la dificultad (bloque "exterior").
   if (opts.world !== false && opts.exterior !== false) installExterior(sim, opts.dificultad);
   // Estado vivo (vivo.ts): trabajos, caminos, cursores, cuadrilla… Guardar a mitad y seguir = no guardar.

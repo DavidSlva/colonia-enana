@@ -2834,6 +2834,9 @@ let wSel: { x: number; y: number } | null = null;
 let wEval: SiteEval | null = null;
 let wAspect: string | null = null;
 let wFocus: number | null = null;
+/** Fase 8a: "Lo que pasó antes" abierta ("pagina") o la ficha de una ruina (su id); null = la lista de siempre. */
+let wHist: "pagina" | number | null = null;
+const historiaUi = perezoso(() => import("./client/historia-ui"));
 let wGame: { colony: SiteEval | null; members: ClanMembers; tick: number } = { colony: null, members: {}, tick: 0 };
 let wWasPaused = true;
 let wCanBack = false;
@@ -2883,6 +2886,7 @@ function openWorldMap(focusClan: number | null = null): void {
   setPaused(true);
   showWorld("game", true);
   wFocus = focusClan;
+  wHist = null;
   send({ type: "query", what: "world" });
 }
 
@@ -2934,7 +2938,8 @@ function layoutWorld(): void {
 
 function drawWorld(): void {
   if (!worldMode || !worldMap) return;
-  worldMap.draw({ mode: worldMode, selected: wSel, suggestions: worldMode === "choose" ? wSugs : [], focusClan: wFocus });
+  const ruina = typeof wHist === "number" ? worldMap.view?.historia?.ruinas.find((r) => r.id === wHist) : undefined;
+  worldMap.draw({ mode: worldMode, selected: wSel, suggestions: worldMode === "choose" ? wSugs : [], focusClan: wFocus, focusCell: ruina ?? null });
 }
 
 /** Elige una celda al elegir lugar: la evaluación de una sugerencia ya está; la de otra celda la pide al worker. */
@@ -2976,6 +2981,12 @@ function renderWorldGame(): void {
     html += `<p class="asp-note">📍 ${esc(region?.name ?? "Tierras sin nombre")}${dist > 0 ? ` · a ${dist === 1 ? "1 día" : `${dist} días`} de la colonia` : dist === 0 ? " · tu colonia" : ""}</p>`;
   }
   html += c ? clanCardHtml(c, wGame.members[c.id] ?? []) : worldGameHtml(v, wGame.colony, wGame.members, wGame.tick);
+  // Fase 8a: la página de la historia previa o la ficha de una ruina (se cargan con import()).
+  if (wHist !== null && v.historia && !c) {
+    if (!historiaUi.m) return conModulo(historiaUi, () => renderWorldGame());
+    const ruina = typeof wHist === "number" ? v.historia.ruinas.find((r) => r.id === wHist) : undefined;
+    html = ruina ? historiaUi.m.ruinaHtml(ruina) : historiaUi.m.historiaPaginaHtml(v.historia);
+  }
   worldCard.innerHTML = html;
   worldCard.scrollTop = 0;
   drawWorld();
@@ -3002,7 +3013,13 @@ function worldPointer(e: PointerEvent, final: boolean): void {
   if (!c) return;
   const near = (x: number, y: number) => wm.distanceTo(e.clientX, e.clientY, x, y) <= Math.max(1.6, (14 * wm.dpr) / wm.cell);
   const clan = v.clans.filter((k) => near(k.x, k.y)).sort((a, b) => wm.distanceTo(e.clientX, e.clientY, a.x, a.y) - wm.distanceTo(e.clientX, e.clientY, b.x, b.y))[0];
-  if (clan) {
+  // Fase 8a: una ruina sabida bajo el dedo abre su ficha.
+  const ruina = !clan ? v.historia?.ruinas.find((r) => near(r.x, r.y)) : undefined;
+  wHist = ruina ? ruina.id : null;
+  if (ruina) {
+    wFocus = null;
+    wSel = null;
+  } else if (clan) {
     wFocus = clan.id;
     wSel = null;
   } else {
@@ -3051,6 +3068,15 @@ worldCard.addEventListener("click", (e) => {
     closeWorld();
     return;
   }
+  // Fase 8a: "Lo que pasó antes" y la ficha de una ruina.
+  const hist = t.closest<HTMLElement>("[data-historia],[data-ruina]");
+  if (hist) {
+    wHist = hist.dataset.ruina !== undefined ? Number(hist.dataset.ruina) : "pagina";
+    wFocus = null;
+    wSel = null;
+    renderWorldGame();
+    return;
+  }
   const clan = t.closest<HTMLElement>("[data-clan]");
   if (clan) {
     wFocus = Number(clan.dataset.clan);
@@ -3060,6 +3086,7 @@ worldCard.addEventListener("click", (e) => {
   }
   if (t.closest("#w-back")) {
     wFocus = null;
+    wHist = null;
     renderWorldGame();
   }
 });

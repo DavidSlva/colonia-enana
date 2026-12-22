@@ -13,6 +13,7 @@ import { generateWorld, suggestSites, siteAt, worldOf, cellDistance } from "../w
 import { eventsOf } from "../events";
 import { saberOf } from "../saber";
 import { comercioOf } from "../comercio";
+import { historiaOf, rencoresEntreClanes } from "../historia";
 import { exteriorOf, Exterior, AVISO_MIN_DIAS, EXTERIOR_BLOB } from ".";
 import { Clase } from "../../content/exterior";
 import type { DificultadId } from "../../content/dificultad";
@@ -246,6 +247,7 @@ describe("mundo exterior (fase 8)", () => {
     const c = cercano(sim);
     w.relation[c] = 40;
     sim.stock.food = 400;
+    ex.refugioDesde = 0;
     ex.ofrecer(ex.nuevoHecho(Clase.Hambruna, c, -1, 6, "invierno", "el invierno en la tundra con muchas bocas"));
     let card = undefined as (typeof sim.cards)[number] | undefined;
     for (let d = 0; d < 20 && !card; d++) {
@@ -276,6 +278,20 @@ describe("mundo exterior (fase 8)", () => {
     sim.apply({ type: "choose", card: card!.id, option: 1 });
     expect(sim.stock.food).toBeLessThan(food);
     expect(w.relation[c]).toBeGreaterThan(rel);
+  });
+
+  it("los rencores de la historia previa (8a) pueden empezar guerras de fuera, con su causa", () => {
+    const sim = game(31);
+    const ex = exteriorOf(sim)!;
+    const h = historiaOf(sim);
+    if (!h) return;
+    expect(ex.rencoresHook).toBeTruthy();
+    const pares = rencoresEntreClanes(h.h);
+    for (const { de, contra } of pares.slice(0, 5)) {
+      const r = ex.rencor(de, contra)!;
+      expect(r).toBeTruthy();
+      expect(r.cx).toMatch(/^los .+ hace \d+ años$/);
+    }
   });
 
   it("cuesta poco: un día del mundo exterior en menos de 0,5 ms de media", () => {

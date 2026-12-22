@@ -20,6 +20,7 @@
  * en el guardado y en stateHash; una partida vieja sin bloque empieza sin hechos de fuera y en clásico.
  * Costo: un sistema por día (los hechos vivos son pocas decenas) y la estación con los pares de clanes cercanos.
  */
+import { historiaOf, rencoresEntreClanes, type HistoriaPrevia } from "../historia";
 import type { Sim, Command } from "../sim";
 import { Activity, Tier } from "../agents";
 import { TICKS_PER_DAY, TICKS_PER_SEASON, TICKS_PER_YEAR } from "../calendar";
@@ -198,6 +199,8 @@ export class Exterior {
   cartas = 0;
   version = 0;
   rencoresHook: RencoresHook | null = null;
+  /** Desde qué tick llegan refugiados (el primer año, no: la colonia es nueva). No se guarda; las pruebas lo bajan. */
+  refugioDesde = TICKS_PER_YEAR;
 
   constructor(
     readonly sim: Sim,
@@ -723,6 +726,9 @@ export class Exterior {
       const pop = Math.max(1, sim.agents.alive);
       if (o.k === 0) {
         if (ev?.director.famine() || ev?.ctx.hooks.winterShort?.(true)) continue;
+        // El primer año la colonia es nueva y nadie la conoce: los que huyen siguen de largo (y el crecimiento del
+        // primer año queda como antes: "la colonia crece en el primer año", sin explotar).
+        if (sim.tick < this.refugioDesde) continue;
         if (!this.puedeCarta(false)) continue;
         const de = huyenDe(h.k, this.nombre(h.a));
         this.saber(h.id, Portador.Huyen, o.c, 85);
@@ -944,6 +950,8 @@ export function installExterior(sim: Sim, dif: DificultadId = "clasico"): Exteri
   if (blob) ex.restore(blob);
   modules.set(sim, ex);
   w.exterior = ex;
+  const hist = historiaOf(sim);
+  if (hist) ex.rencoresHook = rencoresDeHistoria(hist.h);
   const car = caravanasOf(sim);
   if (car) car.cuentanHook = (v) => ex.cuentanCaravana(v);
   const sab = saberOf(sim);
@@ -954,6 +962,24 @@ export function installExterior(sim: Sim, dif: DificultadId = "clasico"): Exteri
   sim.addSystem({ name: "exterior", period: PERIOD, offset: OFFSET, run: () => ex.run() });
   sim.saveHooks.set(EXTERIOR_BLOB, () => ex.serialize());
   return ex;
+}
+
+/**
+ * Los rencores de la historia previa (8a) entre clanes vivos: pueden empezar una guerra de fuera (cimiento 22: la causa
+ * es la de la historia, con su año). Los de un clan contra nosotros ya entran como agravio "viejo" del comercio (8a), que
+ * es lo que mira la hueste: aquí no se cuentan dos veces.
+ */
+export function rencoresDeHistoria(h: HistoriaPrevia): RencoresHook {
+  const entre = new Map<number, { p: number; cx: string }>();
+  for (const { de, contra, r } of rencoresEntreClanes(h)) {
+    const k = de * 4096 + contra;
+    const otro = h.pueblos[r.contra]?.nombre ?? "otros";
+    const lo = r.causa === "robo" ? "les robaron" : r.causa === "deuda" ? "no les pagaron una deuda" : "les hicieron la guerra";
+    const cx = `los ${otro} ${lo} hace ${-r.anio} años`;
+    const prev = entre.get(k);
+    if (!prev || r.peso > prev.p) entre.set(k, { p: r.peso, cx });
+  }
+  return { entre: (a, b) => entre.get(a * 4096 + b) ?? null, contraNosotros: () => null };
 }
 
 /**
