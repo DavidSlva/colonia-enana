@@ -103,6 +103,19 @@ describe("mundo exterior (fase 8)", () => {
     expect(saberOf(back)!.recuerdoPiso).toBe(50);
   });
 
+  it("la dureza crece de calmo a caótico (DREV-09)", () => {
+    const ctx = (id: DificultadId) => eventsOf(game(7, { dificultad: id }))!.ctx;
+    const [c, m, k] = (["calmo", "clasico", "caotico"] as const).map(ctx);
+    expect(c.ritmo.minEntreAmenazas).toBeGreaterThan(m.ritmo.minEntreAmenazas);
+    expect(m.ritmo.minEntreAmenazas).toBeGreaterThanOrEqual(k.ritmo.minEntreAmenazas);
+    expect(c.ritmo.minEntreMalas).toBeGreaterThanOrEqual(m.ritmo.minEntreMalas);
+    const ex = (id: DificultadId) => exteriorOf(game(7, { dificultad: id }))!.dif;
+    const [dc, dm, dk] = (["calmo", "clasico", "caotico"] as const).map(ex);
+    expect(dc.huestePct).toBeLessThan(dm.huestePct);
+    expect(dm.huestePct).toBeLessThan(dk.huestePct);
+    expect(dc.diasPorCelda).toBeGreaterThan(dk.diasPorCelda);
+  });
+
   it("en clásico, mientras no pasa nada fuera, la partida es la misma que sin mundo exterior", () => {
     const a = game(11, { exterior: false });
     const b = game(11);
