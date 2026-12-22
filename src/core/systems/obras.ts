@@ -127,6 +127,7 @@ import {
   TALLER,
 } from "../../content/obras";
 import { huertosOf } from "./huertos";
+import { sitioCama, mejorSitioHoguera, porqueHoguera, evaluarSitio, salidaParaHoguera, abrirSalidaHoguera } from "./sitio";
 
 export const OBRAS_BLOB = "obras";
 const OBRAS_FORMAT = 3;
@@ -2093,7 +2094,7 @@ export class Obras {
   }
 
   /** Puntaje y las dos reglas que más pesaron. */
-  private puntuar(i: number, dAnc: number, lit: number[], fuego: boolean, nicho: boolean): { score: number; r1: number; r2: number } {
+  private puntuar(i: number, dAnc: number, lit: number[], fuego: boolean, nicho: boolean, g = i): { score: number; r1: number; r2: number } {
     const m = this.sim.map;
     const W = m.w,
       H = m.h,
@@ -2101,7 +2102,7 @@ export class Obras {
     const x = i % W,
       y = Math.floor((i % plane) / W);
     const base = i - (i % plane);
-    const w = [0, 0, 0, 0, 0, 0];
+    const w = [0, 0, 0, 0, 0, 0, 0, 0];
     const near = Math.max(0, RADIO - dAnc) * P_DIST;
     if (fuego && lit.some((h) => dist(m, h, i) <= HEARTH_RADIUS)) w[Regla.Fuego] = P_FUEGO + near;
     else w[fuego ? Regla.Fuego : Regla.Campamento] = near;
@@ -2115,7 +2116,10 @@ export class Obras {
     if (!this.aguaCerca(i, 3)) w[Regla.Agua] = P_AGUA;
     if (nicho) w[Regla.BajoTierra] = P_BAJO;
     else if (!this.escaleraCerca(i, 2)) w[Regla.Paso] = P_PASO;
-    let score = 0;
+    // El sitio ideal (sitio.ts): el humo del cuarto resta; el plano de la colonia suma (y es su "por qué" si pesa).
+    const sit = sitioCama(this.sim, nicho ? "nicho" : "jergon", i, g);
+    if (sit.plano > 0) w[Regla.Plano] = sit.plano;
+    let score = sit.puntos - Math.max(0, sit.plano);
     let r1 = -1,
       r2 = -1;
     for (let r = 0; r < w.length; r++) {
@@ -2253,7 +2257,7 @@ export class Obras {
             if (why !== SinSitio.Lleno) rz[why]++;
             continue;
           }
-          const p = this.puntuar(a1, Math.max(Math.abs(xa - ax), Math.abs(ya - ay)), lit, v.fuego, true);
+          const p = this.puntuar(a1, Math.max(Math.abs(xa - ax), Math.abs(ya - ay)), lit, v.fuego, true, i);
           this.meter(v, { pos: a1, tipo: ObraTipo.Nicho, score: p.score, r1: p.r1, r2: p.r2, g: i, d: dd, pp, max, u: false }, i);
         }
       }
@@ -2994,6 +2998,10 @@ export class Obras {
     }
     o.pos = to;
     o.camas = [to];
+    if (o === this.hog) {
+      o.r1 = Regla.Jugador;
+      o.r2 = -1;
+    }
     const id = this.st.jobs.jobAt[pos];
     if (id >= 0 && this.st.jobs.kind[id] === JOB_TALLADO) cancelJob(sim, this.st, id);
     o.estado = ObraEstado.Fantasma;
@@ -3253,23 +3261,11 @@ export class Obras {
     if (who < 0 || n < PROPUESTA_HOGUERA.minimo) return false;
     const cx = Math.floor(sx / n),
       cy = Math.floor(sy / n);
-    let at = -1,
-      bs = -1;
-    for (let r = 0; r <= 6 && at < 0; r++)
-      for (let dy = -r; dy <= r; dy++)
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !m.inBounds(cx + dx, cy + dy, z)) continue;
-          const i = m.idx(cx + dx, cy + dy, z);
-          if (this.sitioHoguera(i, null) || this.byPos.has(i)) continue;
-          if (!this.pf.reachable(i, ag.pos[this.n0Of(who)])) continue;
-          // Al abrigo: más vecinas sólidas, pero no en un rincón cerrado (necesita aire).
-          let sol = 0;
-          for (let yy = -1; yy <= 1; yy++)
-            for (let xx = -1; xx <= 1; xx++)
-              if ((xx || yy) && (!m.inBounds(cx + dx + xx, cy + dy + yy, z) || TILE_INFO[m.tiles[m.idx(cx + dx + xx, cy + dy + yy, z)]].solid)) sol++;
-          const sc = sol <= 4 ? sol : 8 - sol;
-          if (sc > bs) (bs = sc), (at = i);
-        }
+    // El sitio ideal (sitio.ts, Ficha 14): el mejor del cuadrado de 13 × 13 alrededor de sus camas, con el humo, las
+    // chispas, el dormitorio, la luz sobre las camas, el abrigo y el plano; aquí solo lo que obras.ts sabe (vetos, alcance).
+    const desde = ag.pos[this.n0Of(who)];
+    const elegido = mejorSitioHoguera(sim, cx, cy, z, 6, (i) => !this.sitioHoguera(i, null) && !this.byPos.has(i) && this.pf.reachable(i, desde));
+    const at = elegido.pos;
     if (at < 0) return false;
     const o: Obra = {
       pos: at,
@@ -3307,6 +3303,7 @@ export class Obras {
       personId: who,
       gravity: "buena",
       cause: PROPUESTA_HOGUERA.causa(n, nivel, noches),
+      porque: [PROPUESTA_HOGUERA.causa(n, nivel, noches), ...porqueHoguera(elegido.sitio)],
       source: "obras:hoguera",
       auto: 0,
       lugar: at,
@@ -3351,11 +3348,15 @@ export class Obras {
     const m = sim.map;
     const n0 = sa.hearthPos.length;
     this.unindex(o);
+    // El sitio ideal: si el humo se quedaría en el cuarto, la salida se abre en la misma obra (antes de armarla, que el
+    // cálculo cuenta la hoguera como nueva).
+    const salida = salidaParaHoguera(sim, o.pos);
     sys.buildHearth(m.xOf(o.pos), m.yOf(o.pos), m.zOf(o.pos), false);
     if (sa.hearthPos.length === n0) {
       this.index(o);
       return false;
     }
+    if (salida) abrirSalidaHoguera(sim, o.pos);
     this.hog = null;
     this.reindex();
     if (o.dueno >= 0) {
@@ -3451,7 +3452,7 @@ export class Obras {
       hx = m.xOf(hp),
       hy = m.yOf(hp);
     let best = -1,
-      bs = -1;
+      bs = -(1 << 30);
     for (let dy = -3; dy <= 3; dy++)
       for (let dx = -3; dx <= 3; dx++) {
         const r = Math.max(Math.abs(dx), Math.abs(dy));
@@ -3462,7 +3463,7 @@ export class Obras {
         for (let yy = -1; yy <= 1; yy++)
           for (let xx = -1; xx <= 1; xx++)
             if ((xx || yy) && (!m.inBounds(hx + dx + xx, hy + dy + yy, z) || TILE_INFO[m.tiles[m.idx(hx + dx + xx, hy + dy + yy, z)]].solid)) sol++;
-        const sc = sol * 10 + (r === 2 ? 5 : 0);
+        const sc = sol * 10 + (r === 2 ? 5 : 0) + (this.st.planoHook?.("tallado", i) ?? 0); // ficha 15: el plano
         if (sc > bs) {
           bs = sc;
           best = i;
@@ -3704,7 +3705,8 @@ export class Obras {
       estado: "fantasma",
       para: `La pide ${a}`,
       texto: OBRAS[ObraTipo.Hoguera].texto,
-      porque: [o.r1, o.r2].filter((r) => r >= 0).map((r) => REGLAS[r]),
+      // El sitio ideal: por qué aquí, dicho por el evaluador (lo que movió el jugador dice "Donde lo pusiste tú").
+      porque: o.r1 === Regla.Jugador ? [REGLAS[Regla.Jugador], ...evaluarSitio(sim, "hoguera", o.pos, true).malas.slice(0, 1)] : evaluarSitio(sim, "hoguera", o.pos, true).causas,
       causa: PROPUESTA_HOGUERA.causa(Math.floor(o.noches / 1000), nivel, o.noches % 1000),
       cuando: o.pide ? "Espera tu respuesta." : PROPUESTA_HOGUERA.sinPiedra(HEARTH_COST),
       nota: o.pide ? "La pidió con una carta: tú decides." : "",

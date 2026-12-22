@@ -38,6 +38,7 @@ import { wetNear } from "../core/systems/farms";
 import { huertosOf } from "../core/systems/huertos";
 import { aguaOf } from "../core/systems/agua";
 import { aireOf } from "../core/systems/aire";
+import { planoOf } from "../core/systems/plano";
 import { vistaGanchos } from "../core/systems/vista-ganchos";
 import { demoAgua } from "./agua-demo";
 import { obrasOf } from "../core/systems/obras";
@@ -154,6 +155,7 @@ function start(s: Sim, registered?: PathFinder): void {
   aguaObjKey = "";
   pulidasKey = "";
   sociedadKey = "";
+  planoKey = "";
   plotsKey = "";
   ff = null;
   idleSince.clear();
@@ -362,6 +364,13 @@ function snapshot(): void {
     sociedadKey = soKey;
     snap.sociedad = so ? so.nivel(z) : new Int16Array(0);
   }
+  // Ficha 15: el plano de la colonia del nivel visible (la pantalla lo dibuja con la capa 🗺), solo cuando cambia.
+  const pln = planoOf(sim);
+  const pnKey = pln ? `${z}|${pln.version}` : "-";
+  if (pnKey !== planoKey) {
+    planoKey = pnKey;
+    snap.plano = pln ? pln.nivel(z) : new Int16Array(0);
+  }
   // Fase 6f: los bancales del nivel visible (etapas, cama, maleza, pestes) y el semillero, solo cuando cambian.
   const hu = huertosOf(sim);
   const plKey = hu ? `${z}|${hu.version}|${m.farmSeq}` : "-";
@@ -380,6 +389,7 @@ function snapshot(): void {
     ...(snap.aguaObj ? [snap.aguaObj.buffer] : []),
     ...(snap.pulidas ? [snap.pulidas.buffer] : []),
     ...(snap.sociedad ? [snap.sociedad.buffer] : []),
+    ...(snap.plano ? [snap.plano.buffer] : []),
     ...(snap.plots ? [snap.plots.buffer] : []), ...(snap.semillero ? [snap.semillero.buffer] : []),
     ...(snap.vista ? [snap.vista.buffer] : []),
     ...(snap.rarezas ? [snap.rarezas.buffer] : []),
@@ -833,6 +843,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
     case "canal":
       if (!sim || ![msg.x0, msg.y0, msg.x1, msg.y1, msg.z].every(Number.isInteger) || !sim.map.inBounds(msg.x0, msg.y0, msg.z) || !sim.map.inBounds(msg.x1, msg.y1, msg.z)) break;
       sim.apply({ type: "canal", x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z });
+      afterCommand();
+      break;
+    case "plano":
+      // Ficha 15 (systems/plano.ts): ⊘ Aquí no, Permitir o ↺ Rehacer el plano.
+      if (!sim || !["noaqui", "permitir", "rehacer"].includes(msg.act) || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size) break;
+      sim.apply({ type: "plano", act: msg.act, pos: msg.pos });
       afterCommand();
       break;
     case "obra":
@@ -1332,6 +1348,8 @@ let aguaObjKey = "";
 let pulidasKey = "";
 /** Fase 7, tramo 2: clave de las marcas de la sociedad enviadas (nivel, versión, día). */
 let sociedadKey = "";
+/** Ficha 15: clave del plano de la colonia enviado (nivel y versión). */
+let planoKey = "";
 /** Fase 6f: clave de los bancales enviados (nivel, versión de los huertos, cambios de casillas de huerto). */
 let plotsKey = "";
 
@@ -1433,6 +1451,8 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   if (co) out.construir = co.tile(i);
   const sot = sociedadOf(s)?.tile(i); // fase 7, tramo 2
   if (sot) out.sociedad = sot;
+  const plt = planoOf(s)?.tile(i); // ficha 15: la zona del plano
+  if (plt) out.plano = plt;
   const no = ob?.zonaProhibida(i);
   if (no) out.noObras = no;
   return out;
