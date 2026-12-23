@@ -2614,3 +2614,84 @@ La batería lenta sobre 1eea107 (Actions, run 50447353661) falló en tres prueba
 **Qué no se tocó.** Ninguna medida: ni el piso de 10 días de ECON-01 ni la regla "la simple con menos comida en invierno que la adaptada en cada semilla" de la pradera seca. El plano y el sitio ideal quedan como estaban.
 
 **Lo que queda.** Con los arreglos, la pradera seca semilla 2026 sigue fallando: simple 268, adaptada 199 (la adaptada ya no tiene muertes de sed; su mínima es el comienzo del primer invierno, día 46, con la caza y la primera cosecha grande unos días más tarde que la simple). No encontramos otra causa en el juego: es la suerte del primer año de una semilla, y con 16 semillas esa comparación sale al revés en 2 o 3 de ellas con o sin plano. El comentario de `mapa-local.slow.test.ts` ya avisaba que la pradera seca 2026 estaba en el borde. Cambiar la regla (por ejemplo, comparar la suma de las semillas, o más semillas) es una decisión sobre la medida, que queda para David. ECON-01 semillas 1, 2, 9 y 10 y la sed pasan sueltas con los arreglos.
+
+## 2026-12-23 · Propuesta: pasar a 3D
+
+**Estado: propuesta, no decidida.** David pidió (2026-12-23): *"Quiero que hagamos que sea 3d. Ya no sera in pixelart y deberia ser jugable en un pc con gpu"* y luego precisó: *"Pc y celular siempre y cuando alcance el celu"*. Esta entrada evalúa cómo hacerlo, con lo medido en un prototipo (rama `prototipo-3d`: `tres.html`, `src/tres/`, `src/client/tres-worker.ts`). No cambia `docs/cimientos.md`: eso se hace cuando David decida. Hasta entonces mandan los cimientos 5 y 7 y la pregunta 7 (pixel art).
+
+### Qué hace el prototipo
+
+- **Misma simulación, mismo worker.** `tres.html` arranca el worker del juego y le manda `{type: "tres", on: true}` (protocol.ts). Desde ahí cada foto trae los colonos de todos los niveles y `Snapshot.tres`: los bloques de 16 × 16 × 1 que cambiaron (todos la primera vez), sus casillas, materiales y marcas, el nivel de cada colono y los animales y hogueras de cada nivel. Para saber qué bloques cambiaron usa `GameMap.tileLog` (lo que pasó por `setTile`) y, cada 10 fotos o si cambió `matsVersion`, una huella por bloque (las marcas no tienen registro). La simulación, el guardado y el determinismo no se tocan; el juego de `index.html` no manda "tres" y no cambia nada.
+- **Terreno:** mallado por caras visibles de cada bloque (`src/tres/malla.ts`, sin three, arreglos tipados), color por vértice según tipo y material (`src/tres/colores.ts`) con variación por casilla y por vértice y sombra de esquina (AO) en los suelos. Sin texturas: todo generado. Árboles, matas con frutos, peñascos, bancales, escaleras y el aro de piedras de la hoguera salen de cajas. Agua transparente. Solo se rehacen los bloques que cambiaron y sus vecinos, con un tope de 6 ms por cuadro.
+- **Corte de maqueta:** los niveles por encima del elegido se ocultan; el elegido muestra sus "tapas" (lo macizo cortado, en gris apagado) y lo excavado resalta. Bajo tierra la maqueta se ve con luz aunque arriba sea de noche. Rueda con Mayús, R/F, RePág/AvPág o los botones ▲▼.
+- **Colonos:** cuerpo, piernas, cabeza, barba y gorro low-poly con `InstancedMesh` (5 llamadas para todos), colores de `dwarfLook` (los mismos de su sprite), niños más chicos y sin barba, ancianos con barba cana, acostados al dormir; interpolados entre fotos y mirando hacia donde caminan. Animales como dos cajas por especie. Hogueras con llama animada y luz puntual (las más cercanas a la vista: 8 en calidad alta, 2 en baja). Día y noche con el sol y el cielo de la hora del juego.
+- **Cámara y ratón:** izquierdo mueve, derecho gira, rueda acerca; WASD/flechas mueven y Q/E giran. Clic en una casilla abre la misma tarjeta que el juego (`query "tile"` → `tileCardHtml` de place-ui.ts) y clic en un colono, su ficha (`inspect`, resumida). **Táctil:** un dedo mueve, dos dedos pellizcan y giran (OrbitControls); probado solo en emulación.
+- **Calidad:** `alta` (PC: resolución entera, MSAA, sombras de 2048, 8 luces, todos los niveles bajo el corte) y `baja` (celular, elegida sola con puntero táctil: mitad de resolución, sin MSAA, sin sombras, 2 luces, el corte y 2 niveles debajo). Para medir por partes: `?sombras=`, `?aa=`, `?escala=`, `?debajo=`, `?colonos=N` (colonos de mentira).
+- **Compilación aparte:** `npm run build:tres` (vite.tres.config.ts → `dist/tres/`); el build del juego no cambia (mismos archivos y el mismo `main-*.js` de 205,8 KB) y `scripts/revisar-bundle.mjs` ahora falla si three entra en él. WebGPU no se probó: `WebGPURenderer` pide materiales de nodos (TSL) en vez del cambio de sombreador del prototipo; no es trivial, queda para el tramo 1.
+
+### Lo medido (Chromium sin GPU de la máquina de los agentes: SwiftShader, rasterizado por CPU; los fps son una **cota inferior** muy baja, no lo que dará una GPU)
+
+| Medida | Calidad alta, 1920 × 1080 | Calidad baja, Pixel 7 emulado (412 × 839, dpr 2,625 → lienzo 412 × 839) |
+|---|---|---|
+| Mallar un bloque de 16 × 16 (superficie / nivel 3) | 0,14 / 0,12 ms | 0,10 / 0,15 ms |
+| Mallar el mapa entero (128 × 128 × 10 = 640 bloques) | 92 ms (186 ms la primera vez, con crear la geometría) | 73 ms (195 ms) |
+| Triángulos del terreno (todos los niveles) | 392 000 | 392 000 |
+| Triángulos dibujados / llamadas, superficie | 150 000 / 625 (con sombras: la pasada de sombra dibuja todo otra vez) | 27 000 / 57 |
+| Idem, corte en el nivel 3 | 30 500 / 363 | 10 500 / 37 |
+| Sin sombras ni MSAA, 1080p, superficie | 52 000 / 192 | — |
+| Memoria de GPU estimada | 103 MB (terreno 15,7; marco con MSAA 71; sombra 16) | 20 MB (terreno 15,7; marco 4) |
+| FPS superficie / nivel 3 (SwiftShader) | 3 / 3,7 (sin sombras ni MSAA: 6,6 / 7,2; a media resolución: 6,8 / 9,8) | 38,8 / 51,3 |
+| Con 500 colonos (`?colonos=500`), superficie | 2,8 fps, 236 000 triángulos | 31,7 fps, 70 000 triángulos |
+| CPU de `renderer.render` por cuadro, superficie | 4,9 ms (625 llamadas) | 1,3 ms |
+| Costo en el worker de armar `tres` por foto | 2,4 ms de media, 7,2 ms el máximo (la huella entera de cada 10 fotos) | 3,6 / 7,1 ms |
+| JS de three (r188, solo lo usado) | 563 KB, 140 KB comprimido; el resto de la página 50 KB (21 KB) | igual |
+
+Lecturas: (1) mallar es barato (0,1 ms por bloque): cambiar un bloque por foto no se nota; el mapa entero de entrada (~0,1–0,2 s) conviene hacerlo en un worker propio y por niveles visibles, sobre todo con mapas más grandes (cimiento 11: 5 000 bloques serían ~0,7 s). (2) El cuello en PC no será la GPU sino **las llamadas** (625 con sombras ≈ 5 ms de CPU solo en enviarlas): hay que juntar bloques (32 × 32 o un lote por nivel) y recortar la sombra a lo cercano. (3) En el celular la calidad baja ya dibuja 27 000 triángulos en 57 llamadas, que es poco para cualquier GPU de teléfono de los últimos 5 años; SwiftShader en CPU da 39 fps. (4) La huella por bloque en el worker (2,4 ms por foto) es demasiado: antes de producción, `setMark` debe anotar en un registro como `setTile` y la huella entera se va. (5) La memoria de GPU la manda el marco (resolución × MSAA), no el mapa.
+
+### Opciones de motor
+
+1. **Three.js sobre el código actual (lo del prototipo).**
+   - A favor: se conserva todo lo que no es dibujo (simulación, worker, guardado, determinismo, pruebas, paneles HTML, PWA, GitHub Pages y el ciclo de 1 a 3 minutos para ver un cambio en el teléfono). El mismo dibujo sirve a PC y celular con calidades. 140 KB comprimidos que se cargan aparte. WebGL2 está en todo navegador actual; WebGPU (`WebGPURenderer`) queda como mejora posterior.
+   - En contra: no hay editor ni herramientas de escena: mallado, instancias, luces, selección y animación se programan a mano (el prototipo muestra que es abordable). El hilo principal sigue en JS: hay que cuidar llamadas y basura por cuadro.
+2. **Babylon.js sobre el código actual.**
+   - A favor: lo mismo que Three.js en lo que se conserva, y trae más motor (selección, interfaz 3D, inspector, instancias finas, WebGPU más maduro).
+   - En contra: suele pesar más que three para una escena así (no se midió aquí), su API es más grande y para un mundo de bloques hecho a mano su ventaja se usa poco. Cambiar a Babylon después sería rehacer `src/tres/`, no la simulación.
+3. **Godot o Unity, reescribiendo la simulación.**
+   - A favor: rendimiento nativo, editor, sombreadores y exportar a PC (Windows, Mac, Linux, Steam) sin esfuerzo.
+   - En contra: reescribir ~60 000 líneas de simulación probada (`src/core` sin pruebas) (GDScript o C#), sus pruebas lentas, el guardado v6 por partes y la prueba de determinismo; las partidas guardadas no cargarían. En el celular vuelve el problema de 2026-12-18: el iPhone exige Mac, cuenta de Apple y TestFlight, y cada prueba en Android es instalar un APK. Godot con C# no exporta a web; Godot web con hilos pide cabeceras que GitHub Pages no da. Trabajar con un editor gráfico es lo que peor hacen los agentes.
+
+**Recomendación:** Three.js sobre el código actual. Es la única opción que no tira el trabajo de las fases 1 a 8, que mantiene el celular en la misma compilación (el "si alcanza" de David se resuelve con calidades, no con otro proyecto) y que deja ver cada cambio en minutos. Si más adelante se quiere Steam, se empaqueta la misma web (ver el tramo 4).
+
+### Qué se conserva y qué cambia
+
+- **Se conserva:** `src/core` entero (simulación, determinismo, guardado, pruebas), el worker (con el mensaje "tres" y, en producción, la foto por bloques), los paneles HTML de `main.ts` (tarjetas, fichas, crónica, saber, cartas: el prototipo ya reusa `tileCardHtml`), el almacenamiento, el registro de diagnóstico, el sonido y la PWA.
+- **Cambia:** `src/client/render.ts` y los dibujos aparte (`hecho-aparte.ts`, `agua-aparte.ts`, `sociedad-draw.ts`, `plano-draw.ts`, `construir-draw.ts`, `trato-draw.ts`) pasan a escena 3D; `src/art/` (pixel art) deja de ser el arte del mapa (sus paletas y `dwarfLook` siguen); `input.ts` y `camera.ts` pasan a cámara orbital con ratón, teclado y gestos; la foto por nivel (`tiles`, `above`, `below`, capas `*At(z)`) pasa a **bloques cambiados de los niveles visibles** más las capas de objetos de esos niveles.
+
+### Lo que choca con los cimientos y cómo cambiarlos (propuesta)
+
+- **Cimiento 5, "Celular primero".** Choca: el objetivo principal pasa a ser PC con GPU, ratón y teclado. Propuesta: *"PC y celular. El juego se diseña para PC (ratón, teclado, pantalla grande) y sigue jugable en el celular cuando el teléfono alcanza (criterio abajo): mismos paneles, que en el celular se abren como hoja inferior y en PC como columna; objetivos táctiles ≥ 44 px y letra ≥ 12 px en el celular; partidas que se pueden cortar en cualquier momento."*
+- **Cimiento 7 (escala: 500 N0 + 10 000 N1, media ≤ 0,5 ms y máximo ≤ 8 ms por tick, dibujo a 60 fps).** La parte de la simulación no cambia: el 3D no toca el tick. Choca el "60 fps" a secas. Propuesta: *"dibujo a 60 fps en PC con GPU integrada de gama media (Intel Iris Xe o AMD 680M) en calidad alta a 1080p con 500 colonos a la vista; en el celular, 30 fps sostenidos en calidad baja"*. Solo los N0 se dibujan uno por uno (500 colonos = 5 llamadas instanciadas, medido); N1 y N2 siguen resumidos.
+- **Pregunta 7 (pixel art generado por código, confirmada el 2026-12-19).** David la revoca ("ya no será pixel art"). Propuesta: *"low-poly generado por código: sin texturas, color por vértice según material, silueta propia por cosa; se lee primero por forma y brillo y después por color (marcas en Okabe-Ito)"*. `docs/experiencia/visual.md` se reescribe con eso. Lo que ya decía la guía (cada nivel hacia abajo más frío, identidad por gorro y barba, pose = actividad) se conserva.
+- **Cimiento 19 (lo nuevo se ve) y la deuda de vista:** no choca, pero cuesta más: cada objeto nuevo pide su modelo 3D. Mientras dure el doble dibujo (abajo), cada ficha de vista nueva se dibuja en 3D y el 2D queda como está.
+
+### "Si alcanza el celular": el criterio
+
+Al abrir la partida en un teléfono (puntero táctil), el juego corre 8 s de prueba en calidad baja con la cámara girando sobre la colonia, mide el cuadro y decide; lo anota en el registro de diagnóstico y el jugador puede cambiarlo en el menú. Se vuelve a medir a los 5 minutos de juego (el calor baja la frecuencia de los teléfonos).
+
+| Resultado | Modo |
+|---|---|
+| WebGL2 disponible, p95 del cuadro ≤ 33 ms (≥ 30 fps), memoria de GPU estimada ≤ 150 MB y `navigator.deviceMemory` ≥ 4 (o sin dato) | **3D baja** (la del prototipo) |
+| p95 entre 33 y 50 ms (20 a 30 fps), o `deviceMemory` < 4 | **3D mínima**: el corte y 1 nivel debajo, 0,4 de resolución, sin luces puntuales (la hoguera como halo pintado), agua opaca, colonos sin barba ni gorro, cámara cenital ortográfica (como el 2D de hoy) |
+| Sin WebGL2, p95 > 50 ms (< 20 fps) en la mínima, o el contexto WebGL se pierde 2 veces en una sesión | **2D actual** (`render.ts` y pixel art), congelado: se mantiene funcionando pero no recibe lo nuevo |
+
+Por qué esos números: 30 fps es lo que se siente fluido al mirar una colonia (no es un juego de reflejos) y es la mitad del cimiento 7; 150 MB es un margen prudente elegido por nosotros, no un límite publicado: Chrome en Android pierde contextos de GPU cuando falta memoria (el bug de los lienzos perdidos del 2026-12-19 vino de ahí) y la calidad baja medida usa 20 MB, así que deja más de siete veces de holgura. El teléfono de David (Android 10, 384 × 668, dpr 2,8) es el caso a medir primero: `tres.html?bench=1&calidad=baja`, cuando la página se publique (hoy solo vive en esta rama).
+
+### Plan por tramos
+
+1. **Prototipo (hecho, esta rama).** Medidas de arriba y capturas.
+2. **Render 3D completo.** Mallado en un worker propio, solo de los niveles visibles y por lotes de 32 × 32 (menos llamadas); sombras solo cerca de la cámara; `setMark` con registro y la foto por bloques en producción (sin la huella entera); WebGPU como opción. Todo lo que hoy dibuja `render.ts`: marcas y designaciones, agua (llena, baja, seca) y sus obras (nasa, pozo, acequia, cisterna, desagüe, gota de "Detrás hay agua", limo), bancales por etapa y semillero, recolección pendiente, obras solas (jergón, rincón, fantasmas, zonas "No aquí"), objetos del saber (tabla de muescas, ahumadero, vasijas, horno, estantes, círculo, piedra del rito), señales de los sucesos raros, animales con sus marcas (cazar, peligro, huye), hogueras dormidas y con vela, lo de `hecho-aparte.ts` (odre, chispa, pozal, tina, telar, muebles, nicho, mantas, tablas), lo que llevan en la mano (20 manos con tinte, brillo y mella), ropa (abrigo, delantal, abarcas, tela, venda), poses (aprendiz, juguete, hilar, dormir en cama), ánimo sobre la cabeza, lo de `sociedad-draw.ts`, `plano-draw.ts` (capa 🗺), `construir-draw.ts` (losas, pulido, grabados, vista previa), `trato-draw.ts`, la lente de agua de los huertos, el rectángulo de selección y el día y la noche. Cada cosa con su ficha de vista (cimiento 19). Pruebas: capturas con Playwright por objeto y el bench en `?bench=1`.
+3. **Interfaz para ratón y teclado.** Designar arrastrando un rectángulo sobre el plano del nivel, atajos para cada herramienta, paneles como columna lateral, información al pasar el ratón, y los mismos paneles como hoja inferior en el celular. El 2D queda congelado como respaldo.
+4. **Empaquetado para PC.** (a) **Navegador**, ya: Chrome y Edge instalan la PWA en Windows, Mac y Linux; no cuesta nada y es lo primero. (b) **Electron**: trae su propio Chromium (WebGL y WebGPU iguales en todas partes) y es el camino a Steam (steamworks.js); pesa ~100 MB. (c) **Tauri**: ~10 MB, pero usa el WebView del sistema (en Linux WebKitGTK, con WebGL más lento y sin WebGPU); su versión móvil pide Mac para iPhone. Recomendación: navegador ahora; Electron solo si se decide Steam.
+   - **El celular en cada opción:** en las tres sigue siendo la misma PWA publicada en GitHub Pages, con el criterio de arriba; Electron y Tauri son solo para PC.
+
+**Abrir el prototipo:** `npm run dev` y `http://localhost:5173/tres.html` (o `npm run build:tres` y `npx vite preview -c vite.tres.config.ts`). Parámetros: `?calidad=alta|baja`, `?bench=1`, `?colonos=500`, `?noche=1` (hoguera de noche), `?cavar=1` (una escalera y salas hasta el nivel 3 a 8×), `?nivel=N`, `?seed=N`.

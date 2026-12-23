@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b1712" />
+  <link rel="icon" href="./icon.svg" />
+  <title>Colonia Enana · Prototipo 3D</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    html, body { height: 100%; overflow: hidden; background: #1b1712; color: #f2e3c6; font-family: system-ui, sans-serif; }
+    #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    .barra { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: calc(100% - 20px); }
+    .barra button { min-width: 44px; min-height: 44px; font-size: 18px; border: 0; border-radius: 10px; background: rgba(36,30,23,.88); color: #f2e3c6; padding: 0 12px; cursor: pointer; }
+    .barra button:hover { background: rgba(60,50,38,.95); }
+    .chip { background: rgba(36,30,23,.82); border-radius: 10px; padding: 8px 12px; font-size: 15px; min-height: 44px; display: flex; align-items: center; }
+    #stats { position: fixed; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); font: 13px ui-monospace, monospace; background: rgba(20,16,12,.75); padding: 6px 10px; border-radius: 8px; }
+    #ayuda { position: fixed; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); font-size: 12px; background: rgba(20,16,12,.7); padding: 6px 10px; border-radius: 8px; max-width: 360px; line-height: 1.4; opacity: .85; }
+    #panel { position: fixed; top: 70px; right: 10px; width: min(360px, calc(100% - 20px)); max-height: calc(100% - 140px); overflow: auto; background: rgba(36,30,23,.95); border-radius: 12px; padding: 12px 14px; }
+    #panel h2 { font-size: 18px; margin: 0 28px 4px 0; }
+    #panel .card-meta { font-size: 13px; opacity: .7; margin-bottom: 6px; }
+    #panel p { font-size: 14px; line-height: 1.4; margin: 4px 0; }
+    #panel button { font-size: 14px; }
+    #cerrar { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: 0; background: none; color: #f2e3c6; font-size: 20px; cursor: pointer; }
+    #bench { position: fixed; top: 70px; left: 10px; font: 12px ui-monospace, monospace; background: rgba(20,16,12,.9); padding: 8px 10px; border-radius: 8px; max-height: calc(100% - 140px); overflow: auto; white-space: pre; }
+    @media (max-width: 600px) { #ayuda { display: none; } }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="barra">
+    <button id="arriba" title="Subir un nivel (R, RePág, Mayús+rueda)">▲</button>
+    <span class="chip" id="nivel">Nivel 0</span>
+    <button id="abajo" title="Bajar un nivel (F, AvPág, Mayús+rueda)">▼</button>
+    <button id="pausa" title="Pausa (espacio)">⏸</button>
+    <button id="vel" title="Velocidad">1×</button>
+    <span class="chip" id="fecha">Cargando…</span>
+    <button id="calidad"></button>
+  </div>
+  <div id="stats"></div>
+  <div id="ayuda">Ratón: izquierdo mueve, derecho gira, rueda acerca, clic muestra la casilla o el colono. Teclado: WASD/flechas mueven, Q/E giran, R/F o RePág/AvPág cambian de nivel (también Mayús+rueda). Táctil: un dedo mueve, dos dedos pellizcan y giran.</div>
+  <div id="panel" hidden><button id="cerrar" aria-label="Cerrar">✕</button><div id="panel-in"></div></div>
+  <pre id="bench" hidden></pre>
+  <script type="module" src="./src/tres/main.ts"></script>
+</body>
+</html>

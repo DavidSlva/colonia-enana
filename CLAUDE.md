@@ -101,6 +101,7 @@ npm run dev     # servidor local
 - `src/art/` (pixel art generado por código, vista en `art.html`), `src/audio/` y `src/feel/` (sonido sintetizado, vibración y efectos, vista en `sound.html`).
 - `src/main.ts`, `index.html`, `src/style.css`: interfaz.
 - `bench.html` y `src/bench/`: prueba de rendimiento para correr en el teléfono (`/colonia-enana/bench.html`).
+- `tres.html`, `src/tres/` y `src/client/tres-worker.ts` (2026-12-23, rama `prototipo-3d`): prototipo 3D con Three.js para decidir el paso a 3D (propuesta en `docs/decisiones.md`, "2026-12-23 · Propuesta: pasar a 3D"). El worker del juego, con el mensaje `{type: "tres"}`, manda los bloques de 16 × 16 × 1 cambiados (`Snapshot.tres`); `malla.ts` malla por caras visibles; `main.ts` dibuja con calidades alta/baja y mide con `?bench=1`. Se compila aparte (`npm run build:tres`, `vite.tres.config.ts`): three nunca entra en el bundle de `index.html` (lo vigila `scripts/revisar-bundle.mjs`).
 - `docs/cimientos.md`: las bases que toda tarea respeta (leer primero).
 - `docs/registro-pruebas/`: registro de cada corrida de pruebas (índice en su `README.md`); `scripts/registro-pruebas.mjs` lo escribe y `scripts/repetir-fallidas.mjs` lo usa. Las partes de las pruebas lentas están en `src/core/partes/` (y `src/core/*/partes/`).
 - `docs/diseno.md`: documento de diseño general, con eras y fases. `docs/decisiones.md`: registro de decisiones. Cuando se contradicen, manda la decisión más reciente.

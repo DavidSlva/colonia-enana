@@ -126,7 +126,9 @@ export type ToSim =
   | { type: "inspect"; agent: number | null }
   | CronicaReq
   /** Fase 8d: el pasado del mundo de elegir lugar con ese largo, resumido para la celda (responde "antes"). */
-  | { type: "antes"; x: number; y: number; largo: "corta" | "media" | "larga" };
+  | { type: "antes"; x: number; y: number; largo: "corta" | "media" | "larga" }
+  /** Prototipo 3D (tres.html): con on, cada foto trae los colonos de todos los niveles y `tres` (TresFoto). */
+  | { type: "tres"; on: boolean };
 
 /**
  * Fase 6, la crónica (contrato en src/core/cronica/api.ts). Todo bajo pedido y paginado (a lo sumo 50 hechos por
@@ -706,6 +708,8 @@ export interface Snapshot {
    * x, y y tipo (17 la manta sobre una cama, 18 las tablas secándose junto al banco). Viene en cada foto (son pocas).
    */
   oficios?: Int16Array;
+  /** Prototipo 3D (tres.html): solo si la pantalla mandó "tres" (TresFoto). */
+  tres?: TresFoto;
 }
 
 /**
@@ -967,3 +971,23 @@ export const LOOK_STAGE = 0,
  * el abrigo es de tela (FLAG_TELA, con FLAG_ABRIGO). Los dibuja client/hecho-aparte.ts.
  */
 export const FLAG_CURTE = 0x20, FLAG_ABARCAS = 0x40, FLAG_TELA = 0x80;
+
+/**
+ * Prototipo 3D (tres.html, src/tres/): lo que viaja en cada foto mientras la pantalla 3D lo pidió (ToSim "tres").
+ * Bloques de TRES_B×TRES_B casillas de un nivel que cambiaron desde la foto anterior (todos la primera vez): id del
+ * bloque (z·bw·bh + by·bw + bx) y, por cada uno, sus TRES_B² casillas, materiales y marcas seguidos. Con "tres" la
+ * foto trae los colonos de todos los niveles (`Snapshot.agents`) y aquí va el nivel de cada uno, en el mismo orden.
+ */
+export const TRES_B = 16;
+export interface TresFoto {
+  bloques: Uint16Array;
+  tiles: Uint8Array;
+  mats: Uint8Array;
+  marks: Uint8Array;
+  agentZ: Uint8Array;
+  /** Animales y hogueras de cada nivel (como `Snapshot.fauna` y `Snapshot.hearths`), índice = z. */
+  fauna: Int16Array[];
+  hearths: Int16Array[];
+  /** ms que tomó armar esto en el worker. */
+  ms: number;
+}

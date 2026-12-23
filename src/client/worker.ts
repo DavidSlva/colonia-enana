@@ -22,7 +22,7 @@ import {
   stoneAgeOf, stoneAgeSystemOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf, vistaOf,
 } from "../core/systems";
 import {
-  BASE_TPS, AGENT_STRIDE, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, FLAG_APRENDIZ, FLAG_JUGUETE, FLAG_HILA, FLAG_AZUELA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
+  BASE_TPS, AGENT_STRIDE, A_ID, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, FLAG_APRENDIZ, FLAG_JUGUETE, FLAG_HILA, FLAG_AZUELA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
   FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
   type UICard, type GrowthInfo, type WorldMsg, type ClanMembers,
@@ -57,6 +57,7 @@ import { Geology } from "../core/world";
 import { comercioOf } from "../core/comercio";
 import type { PathFinder } from "../core/path";
 import type { PlacePressure, TileMsg, DeepInfo, DangerInfo, VisitorCamp, PersonMsg } from "../core/protocol";
+import { TresEstado, tresFoto } from "./tres-worker";
 import { relacionLabel } from "../content/mundo";
 import { saberOf } from "../core/saber";
 import { SaberEraFeed, candidatesOf, personSaberesOf } from "./saber-data";
@@ -103,6 +104,8 @@ let pf: PathFinder | null = null;
 let paused = true;
 let tps = BASE_TPS;
 let viewZ = 0;
+/** Prototipo 3D (tres.html): bloques ya enviados a la pantalla 3D, o null si no la hay. */
+let tres: TresEstado | null = null;
 let acc = 0;
 let last = performance.now();
 let lastSnap = 0;
@@ -212,8 +215,9 @@ function snapshot(): void {
   const a = sim.agents;
   const z = viewZ;
   const n = m.w * m.h;
-  const lo = z * n;
-  const hi = lo + n;
+  // Prototipo 3D (tres.html): con "tres", los colonos de todos los niveles.
+  const lo = tres ? 0 : z * n;
+  const hi = tres ? m.size : lo + n;
   let k = 0;
   for (let i = 0; i < a.count; i++) if (a.tier[i] !== 0 && a.pos[i] >= lo && a.pos[i] < hi) k++;
   // Fase 6e: quien duerme en su lugar (fase 6a) se dibuja con manta; el resto, acurrucado en la piedra.
@@ -385,7 +389,12 @@ function snapshot(): void {
     const plane = m.w * m.h;
     snap.semillero = si >= 0 && Math.floor(si / plane) === z ? Int32Array.of(si % m.w, Math.floor((si % plane) / m.w), sv!.fill) : new Int32Array(0);
   }
+  if (tres) {
+    const lv = Array.from({ length: m.d }, (_, zz) => zz);
+    snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], snap.agents, AGENT_STRIDE, A_ID, lv.map(faunaAt), lv.map(hearthsAt));
+  }
   post(snap, [
+    ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
     snap.fauna!.buffer, snap.hearths!.buffer, ...(snap.obras ? [snap.obras.buffer] : []), ...(snap.noObras ? [snap.noObras.buffer] : []), ...(snap.mats ? [snap.mats.buffer] : []), ...(snap.farmWater ? [snap.farmWater.buffer] : []),
     ...(snap.waterState ? [snap.waterState.buffer] : []),
@@ -765,6 +774,10 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (!sim || typeof msg.goal !== "string" || !goalsView(sim).some((g) => g.id === msg.goal)) break;
       sim.apply({ type: "discard_goal", goal: msg.goal });
       afterCommand();
+      break;
+    case "tres":
+      tres = msg.on ? new TresEstado() : null;
+      snapshotSoon();
       break;
     case "view":
       if (sim) viewZ = Math.max(0, Math.min(sim.map.d - 1, msg.z | 0));
