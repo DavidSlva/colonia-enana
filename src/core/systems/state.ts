@@ -296,6 +296,8 @@ export class SystemsState {
   planoHook?: (tipo: string, i: number) => number;
   /** El sitio ideal (sitio.ts): la causa del plano para esa casilla ("Según el plano: zona de cocina"); "" si no opina. */
   planoCausaHook?: (tipo: string, i: number) => string;
+  /** El sitio ideal (sitio.ts, tumbas apartadas): la etiqueta de quien lleva un difunto a las tumbas (undefined si no lleva). */
+  llevaLabel?: (a: number) => string | undefined;
 
   constructor(map: GameMap, agents: Agents) {
     this.jobs = new JobBoard(map);

@@ -17,7 +17,7 @@ import type { Rng } from "../rng";
 import type { EventoPlantilla, Gravedad } from "../../content/types";
 import { EVENTOS_ERA1 } from "../../content/events-era1";
 import { EVENTOS_ASENTAMIENTO } from "../../content/asentamiento";
-import { EVENTOS_ERAS, BANDERA_CRISIS_CERCA, MODIFICADORES } from "../../content/eras";
+import { EVENTOS_ERAS, BANDERA_CRISIS_CERCA, MODIFICADORES, RACIONES_EXCEDENTE } from "../../content/eras";
 import { AFINIDAD, DIRECTOR_PRESETS, VARIEDAD } from "../../content/director";
 import { SENALES, TEMPERAMENTOS } from "../../content/tradicion";
 import { FACETS, NUM_FACETS, TRAIT_HIGH, TRAIT_LOW, VALUES } from "../people/data";
@@ -278,7 +278,7 @@ export class Director {
     while (st.lastYear < year) {
       st.lastYear++;
       const pop = ctx.metrics.get("poblacion");
-      st.surplusYears = pop > 0 && ctx.metrics.get("comida") >= 10 * pop ? st.surplusYears + 1 : 0;
+      st.surplusYears = pop > 0 && ctx.metrics.get("comida") >= RACIONES_EXCEDENTE * pop ? st.surplusYears + 1 : 0;
     }
     st.adapt = Math.max(Math.round(d.adaptMin * 1000), Math.min(Math.round(d.adaptMax * 1000), st.adapt));
     const now = ctx.tick;

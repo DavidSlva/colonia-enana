@@ -1597,12 +1597,14 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 - Las ruinas cercanas entran en el mapa local con restos según pueblo, era y caída; estudiarlas expone lo perdido; artefactos con origen como pieza con nombre; tablilla de deuda vieja; lingote del río; reclamar la ruina propia con la expedición (ver fichas V8B-1 a V8B-8 en `docs/diseno.md`).
 - **CA:** en 15 de 20 partidas de 30 años se halla algo de antes (`historia/ruinas.slow.test.ts`, en partes, corre en Actions); guardar y seguir igual; partidas viejas cargan; captura Pixel 7 y 384 px.
 - ✅ **Hecho (2026-12-22, rama `fase8-ruinas`, b2dc02d).** Queda: el estudio como trabajo propio (hoy basta pasar cerca), la ruina en el motor de sucesos raros y la medida de 20 partidas en Actions.
+- ✅ **Ir a mirar (2026-12-23, rama `cabos-8`, commit d52795c).** El más curioso va a la ruina sabida más cercana (V8B-9, `JOB_EXPLORAR`); la semilla 18 la halla el año 1 (antes, nada en 30 años). La semilla 2 no tiene ruinas a 5 celdas: el tope es 19 de 20.
 
 ### SITIO-01 · El sitio ideal: dónde y en qué estado ponen sus obras · P1 · M
 - Pedido de David (2026-12-22): que la hoguera que ponen solos (y lo demás que colocan) cumpla las condiciones que necesita, y lo diga. Ficha 14 de "Construcción" en `docs/diseno.md`; decisión "El sitio ideal".
 - **CA:** la hoguera pedida evita el humo atrapado, los bancales y hongos pegados y el dormitorio de una familia; la causa del sitio va en la carta y en la tarjeta; si junta humo se arma con su chimenea; la tina se pone lejos de las camas y, si después quedó junto a ellas, proponen moverla; guardar y seguir igual; ECON-01 igual.
 - ✅ **Hecho (2026-12-22, rama `sitio-ideal`).** `systems/sitio.ts`, pruebas en `sitio.test.ts` (9, con el costo: hoguera ≈1,5 ms y búsqueda de la tina ≈1,2 ms una vez por día con 500 camas y 10 000 N1). ECON-01 semillas 1 y 2 idénticas a main.
 - Queda: la despensa "fresca y seca" y el montón de leña cuando tengan un efecto de sitio; tumba apartada; mover una hoguera hecha que quedó pegada a un bancal (es del jugador: hoy solo avisa la carta de las chispas); que el plano base llene `planoHook`.
+- ✅ **Cabos de la fase 8 (2026-12-23, rama `cabos-8`, commit d52795c).** Despensa seca y fresca (la mitad de conserva si no), montón de leña a cubierto (se pudre si se moja), tumbas apartadas con el difunto llevado y el pensamiento de quien duerme o come junto a ellas, la condición en cada tarjeta y la carta "La hoguera quedó en mal sitio" (Aceptar / No). Ficha 14b; pruebas en `sitio-cabos.test.ts`.
 ### HIST-04 · Fase 8d: figuras y legado · fase 8 · M
 - Linajes en la ficha (V8D-1), lo que recuerdan los clanes (V8D-2), el relato de los antepasados en la tradición con su propio azar (V8D-3), el largo del pasado y "Antes de llegar" en la pantalla de elegir lugar (V8D-4 y V8D-5), el legado preparado sin vista (pregunta 6).
 - **CA:** "9 de 10 llevan la herramienta" y ECON-01 no se mueven; guardar y seguir igual; mirar la ficha no cambia la partida; captura Pixel 7 y 384 px.
@@ -1630,3 +1632,20 @@ Tramos de "Magia y dioses" en `docs/diseno.md`; cada uno trae sus pruebas (T1 a 
 - **MD4 · Mezcla y Callada** · M · depende de MD2 y del diseño de criaturas.
 - **MD5 · Vista 3D y pantalla** · L · depende de MD0. **CA:** T9 con capturas en PC y Pixel 7.
 - **MD6 · El mundo** · M · depende de MD0 y MD1. **CA:** T8.
+
+### ERAS-EXC · El panel dice cómo se cuentan los años con excedente · P2 · S (2026-12-23)
+- ✅ **Hecho (rama `cabos-8`, commit d52795c).** Nota bajo "años con excedente": se cuentan al cerrar cada año, con 10 raciones por enano, las de hoy y los días que faltan (`NOTA_EXCEDENTE`); prueba en `eras.test.ts`.
+
+## Enfermería y zonas (diseño del 23 de diciembre de 2026)
+
+Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (1 a 10 de esa sección).
+
+- **EZ0 · Contrato** · S · `enfermeria/api.ts`, `zonas/api.ts`, textos, campos opcionales de `Injury`, `ENFERMERIA_NULA`. **CA:** `npm test` igual que antes (prueba 1).
+- **Z1 · Zonas (núcleo)** · M · depende de EZ0. **CA:** prueba 8.
+- **Z2 · Zonas en pantalla y 3D** · M · depende de EZ0 (Z1 para lo real). **CA:** prueba 10 (tira, relleno de un toque, rectángulo con ✓ ✕).
+- **E1 · La enfermería** · L · depende de EZ0. **CA:** pruebas 1, 2, 4, 5 y 9.
+- **E2 · Tratamientos y saberes** · M · depende de E1. **CA:** prueba 6.
+- **E3 · La muerte habilitada** · M · depende de E1 y de la 9b. **CA:** pruebas 3 y 4.
+- **E4 · Enfermedades y aislar** · M · depende de E1. **CA:** prueba 7.
+- **E5 · Vista 3D y pantalla de la enfermería** · L · depende de EZ0. **CA:** prueba 10 con capturas en PC, Pixel 7 y 384 px.
+- **E6 · Por era** · con la fase 10.

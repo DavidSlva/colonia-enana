@@ -9,7 +9,7 @@
  */
 
 /** Dominios del saber (docs/diseno.md, "Dominios"). */
-export const DOMINIOS = ["subsistencia", "materiales", "energia", "construccion", "salud", "transporte", "guerra", "instituciones", "pensamiento"] as const;
+export const DOMINIOS = ["subsistencia", "materiales", "energia", "construccion", "salud", "transporte", "guerra", "instituciones", "pensamiento", "arcano"] as const;
 export type Dominio = (typeof DOMINIOS)[number];
 
 /** Eras. Solo las dos primeras se juegan en la fase 5. */
@@ -167,7 +167,7 @@ export interface MedidorView {
    * hay frente a la meta en la etiqueta ("nacidos en la colonia (0 de 2)", valor 0, max 30): lo que falta es
    * `max - value`. Las que no tienen `max` son ajustes (decisiones, muertes, crisis).
    */
-  reasons: { label: string; value: number; max?: number }[];
+  reasons: { label: string; value: number; max?: number; nota?: string }[];
 }
 
 export const enum EraFase {

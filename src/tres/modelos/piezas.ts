@@ -23,29 +23,38 @@ const cs = new Array<number>(12).fill(0);
 
 /**
  * Caja girada `g` alrededor de Y, con la base en (cx, y0, cz): cara de arriba y cuatro lados (sin la de abajo); los
- * lados más oscuros abajo (`oscuro`). Diez triángulos.
+ * lados más oscuros abajo (`oscuro`). Diez triángulos. `ar` < 1 achica la cara de arriba (tronco de pirámide: copas,
+ * pinos y peñascos con forma, con los mismos triángulos; "Vista 3D: gráficos", 2026-12-23).
  */
-export function cajaG(a: Armador, cx: number, y0: number, cz: number, w: number, h: number, d: number, g: number, c: C3, oscuro = 0.75): void {
-  const ex = [Math.cos(g), 0, -Math.sin(g)], ez = [Math.sin(g), 0, Math.cos(g)];
-  const hw = w / 2, hd = d / 2;
-  const P = (sx: number, sz: number, y: number) => [cx + ex[0] * sx * hw + ez[0] * sz * hd, y, cz + ex[2] * sx * hw + ez[2] * sz * hd];
-  const cara = (p: number[], u: number[], v: number[]) => {
-    const nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0];
+export function cajaG(a: Armador, cx: number, y0: number, cz: number, w: number, h: number, d: number, g: number, c: C3, oscuro = 0.75, ar = 1): void {
+  const ex0 = Math.cos(g), ex2 = -Math.sin(g), ez0 = Math.sin(g), ez2 = Math.cos(g);
+  const hw = w / 2, hd = d / 2, y1 = y0 + h;
+  // Esquinas: abajo (b) y arriba (t), en el orden (-,-), (+,-), (+,+), (-,+).
+  const S = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const pb: number[][] = [], pt: number[][] = [];
+  for (const [sx, sz] of S) {
+    pb.push([cx + ex0 * sx * hw + ez0 * sz * hd, y0, cz + ex2 * sx * hw + ez2 * sz * hd]);
+    pt.push([cx + (ex0 * sx * hw + ez0 * sz * hd) * ar, y1, cz + (ex2 * sx * hw + ez2 * sz * hd) * ar]);
+  }
+  // Cara p0, p1, p2, p3 (p3 = p0 + (p2 − p1) en un tronco de pirámide no vale: se pasan como quad p0, u, v con
+  // la normal del triángulo p0 p1 p2; el cuarto punto se corrige con el lado opuesto).
+  const cara = (p0: number[], p1: number[], p2: number[], p3: number[]) => {
+    const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2], vx = p3[0] - p0[0], vy = p3[1] - p0[1], vz = p3[2] - p0[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const L = Math.hypot(nx, ny, nz) || 1;
-    const ys = [p[1], p[1] + u[1], p[1] + u[1] + v[1], p[1] + v[1]];
+    const ys = [p0[1], p1[1], p2[1], p3[1]];
     for (let k = 0; k < 4; k++) {
-      const f = ny > 0.5 ? 1 : ys[k] <= y0 + 1e-6 ? oscuro : 1;
+      const f = ny / L > 0.5 ? 1 : ys[k] <= y0 + 1e-6 ? oscuro : 1;
       cs[k * 3] = cl(c[0] * f); cs[k * 3 + 1] = cl(c[1] * f); cs[k * 3 + 2] = cl(c[2] * f);
     }
-    a.quad(p[0], p[1], p[2], u[0], u[1], u[2], v[0], v[1], v[2], nx / L, ny / L, nz / L, cs);
+    if (a.quad4) a.quad4(p0, p1, p2, p3, nx / L, ny / L, nz / L, cs);
+    else a.quad(p0[0], p0[1], p0[2], ux, uy, uz, vx, vy, vz, nx / L, ny / L, nz / L, cs);
   };
-  const Y = [0, h, 0];
-  const EX = [ex[0] * w, 0, ex[2] * w], EZ = [ez[0] * d, 0, ez[2] * d];
-  cara(P(-1, -1, y0 + h), EZ, EX); // arriba
-  cara(P(1, -1, y0), Y, EZ); // +X
-  cara(P(-1, -1, y0), EZ, Y); // −X
-  cara(P(-1, 1, y0), EX, Y); // +Z
-  cara(P(-1, -1, y0), Y, EX); // −Z
+  cara(pt[0], pt[3], pt[2], pt[1]); // arriba
+  for (let k = 0; k < 4; k++) {
+    const j = (k + 1) % 4;
+    cara(pb[k], pt[k], pt[j], pb[j]);
+  }
 }
 
 /** Variación de tono de una casilla. */
@@ -69,12 +78,12 @@ const arbol: PiezaMalla = {
       const n = alto(c) ? 4 : 2;
       for (let j = 0; j < n; j++) {
         const f = 1 - j / n, y = Y + h * 0.32 + j * (h * 0.7 / n);
-        cajaG(a, X, y, Z, 1.0 * f + 0.15, h * 0.32, 1.0 * f + 0.15, g + j * 0.4, vari(c, 10 + j, PINO), 0.7);
+        cajaG(a, X, y, Z, 1.0 * f + 0.15, h * 0.32, 1.0 * f + 0.15, g + j * 0.4, vari(c, 10 + j, PINO), 0.7, 0.38);
       }
     } else {
       const r = 0.85 + c.ruido(6) * 0.25;
-      cajaG(a, X, Y + h * 0.42, Z, r, h * 0.42, r, g, vari(c, 11, c.ruido(7) < 0.5 ? HOJA : HOJA_OSC), 0.72);
-      cajaG(a, X + 0.05, Y + h * 0.84, Z - 0.04, r * 0.62, h * 0.22, r * 0.62, g + 0.5, vari(c, 12, HOJA), 0.75);
+      cajaG(a, X, Y + h * 0.42, Z, r, h * 0.42, r, g, vari(c, 11, c.ruido(7) < 0.5 ? HOJA : HOJA_OSC), 0.72, 0.78);
+      cajaG(a, X + 0.05, Y + h * 0.84, Z - 0.04, r * 0.7, h * 0.22, r * 0.7, g + 0.5, vari(c, 12, HOJA), 0.75, 0.6);
       if (alto(c)) {
         cajaG(a, X - r * 0.38, Y + h * 0.55, Z + 0.1, r * 0.45, h * 0.26, r * 0.45, g + 0.9, vari(c, 13, HOJA_OSC), 0.75);
         cajaG(a, X + r * 0.35, Y + h * 0.5, Z - 0.15, r * 0.4, h * 0.24, r * 0.4, g + 1.3, vari(c, 14, HOJA), 0.75);
@@ -145,8 +154,8 @@ const penasco: PiezaMalla = {
     if (c.z !== 0 || c.mat === MAMPUESTO) return false;
     const base = colorDe(Tile.Rock, c.mat), g = c.ruido(4) * 1.5;
     const h = 0.5 + c.ruido(3) * 0.35;
-    cajaG(a, c.x + 0.5, c.piso, c.y + 0.5, 0.82, h, 0.74, g, vari(c, 1, base), 0.72);
-    cajaG(a, c.x + 0.48 + (c.ruido(5) - 0.5) * 0.2, c.piso + h, c.y + 0.5, 0.56, 0.2, 0.5, g + 0.4, vari(c, 2, base, 0.2), 0.8);
+    cajaG(a, c.x + 0.5, c.piso, c.y + 0.5, 0.86, h, 0.78, g, vari(c, 1, base), 0.72, 0.72);
+    cajaG(a, c.x + 0.48 + (c.ruido(5) - 0.5) * 0.2, c.piso + h, c.y + 0.5, 0.56, 0.2, 0.5, g + 0.4, vari(c, 2, base, 0.2), 0.8, 0.55);
     if (alto(c)) cajaG(a, c.x + 0.15 + c.ruido(6) * 0.2, c.piso, c.y + 0.8, 0.26, 0.2, 0.22, g + 1.1, vari(c, 3, base, 0.25), 0.75);
     return true;
   },

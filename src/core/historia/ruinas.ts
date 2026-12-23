@@ -27,6 +27,14 @@ import { comercioOf } from "../comercio";
 import { saberOf } from "../saber";
 import { elaboracionOf } from "../elaboracion";
 import { aguaOf } from "../systems/agua";
+import { systemsState, pathfinderOf } from "../systems";
+import { JOB_EXPLORAR } from "../systems/worktypes";
+import { cancelJob } from "../systems/jobs";
+import { refreshSpeed } from "../systems/control";
+import { FATIGUE_SLEEP } from "../systems/tuning";
+import { People } from "../people/people";
+import { F, NUM_FACETS } from "../people/data";
+import { dateOf } from "../calendar";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { Forma, MAT_ARCILLA, MAT_FIBRA, MAT_HUESO, MAT_MADERA, MAT_PIEDRA } from "../../content/formas";
 import { RUINAS as T, RESTO_TEXTO, TIPO_SITIO, caidaFrase } from "../../content/historia";
@@ -50,6 +58,16 @@ export const DEUDA_VIEJA = 12;
 const LINGOTE_MINERAL = 3;
 /** Cada cuántos ticks se mira quién anda cerca (12 veces por día: quien pasa de largo también la ve). */
 const MIRADA = TICKS_PER_DAY / 12;
+/**
+ * Cabos de la fase 8 (2026-12-23): ir a mirar. Desde el día EXPLORA_DESDE, fuera del invierno y con comida para
+ * EXPLORA_COMIDA días por enano, a media mañana (la mirada EXPLORA_MIRADA del día), el más curioso que esté libre
+ * (curiosidad + ganas de aventura ≥ EXPLORA_CURIOSO) va a mirar la ruina sabida más cercana que nadie halló. Una salida
+ * a la vez, cada EXPLORA_CADA días como mucho, EXPLORA_INTENTOS por ruina; si en EXPLORA_PLAZO días no llegó, se deja.
+ */
+const EXPLORA_DESDE = 3, EXPLORA_COMIDA = 3, EXPLORA_MIRADA = 4, EXPLORA_CURIOSO = 100, EXPLORA_CADA = 12, EXPLORA_INTENTOS = 3, EXPLORA_PLAZO = 6;
+const EXPLORA_TICKS = 60;
+/** Nodos del camino hasta la ruina (A*: unas casillas de superficie). */
+const EXPLORA_NODOS = 20000;
 
 const saberNombre = (id: string) => DESCUBRIMIENTOS.find((d) => d.id === id)?.name ?? id;
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -112,6 +130,11 @@ interface Blob {
   l: number;
   c: number;
   o?: number[];
+  /** Cabos de la fase 8 (opcionales: sin salidas no se escriben): salida en curso, próxima, intentos, buscadas. */
+  x?: [number, number, number, number] | null;
+  xn?: number;
+  xi?: number[];
+  xb?: number;
 }
 
 export class RuinasModule {
@@ -134,6 +157,12 @@ export class RuinasModule {
   crecida = 0;
   /** Lo más de colonos a la vez en cada ruina en las miradas de hoy (se cuenta al cerrar el día). */
   hoy: number[];
+  /** La salida a mirar en curso (ruina, casilla del trabajo, quién, hasta cuándo), o null; la próxima y los intentos. */
+  expl: { k: number; t: number; a: number; hasta: number } | null = null;
+  explNo = 0;
+  intentos: number[];
+  /** Ruinas que se hallaron yendo a buscarlas (bits por ruina). */
+  buscadas = 0;
   version = 0;
 
   constructor(
@@ -144,6 +173,7 @@ export class RuinasModule {
     this.cajas = cajasRuinas(sim.map.w, sim.map.h, this.ruinas);
     this.est = this.ruinas.map(() => ({ v: -1, e: 0, u: 0 }));
     this.hoy = this.ruinas.map(() => 0);
+    this.intentos = this.ruinas.map(() => 0);
     const h = mod.h;
     const { worldX: x, worldY: y } = sim.site;
     let rio = -1, rioPueblo = -1;
@@ -228,7 +258,9 @@ export class RuinasModule {
   run(): void {
     const sim = this.sim;
     if (this.ruinas.length) this.mirar();
-    if (Math.floor(sim.tick / MIRADA) % (TICKS_PER_DAY / MIRADA) !== TICKS_PER_DAY / MIRADA - 1) return; // la última mirada del día
+    const mi = Math.floor(sim.tick / MIRADA) % (TICKS_PER_DAY / MIRADA);
+    if (this.ruinas.length && (this.expl || mi === EXPLORA_MIRADA)) this.explorar(mi === EXPLORA_MIRADA);
+    if (mi !== TICKS_PER_DAY / MIRADA - 1) return; // la última mirada del día
     if (this.ruinas.length) this.estudiar();
     if (this.pend.length) this.reintentar();
     if (this.rio !== -1 && !this.lingote) {
@@ -268,6 +300,106 @@ export class RuinasModule {
     }
   }
 
+  /**
+   * Ir a mirar (cabos de la fase 8). Con una salida en curso: si ya se halló la ruina o se pasó el plazo, se deja (el
+   * trabajo se quita). Si no, `nueva` (la mirada de media mañana): ¿alguien curioso va a mirar la ruina sabida más cercana?
+   * Barato: una vez por día, colonos N0 y cajas de ruinas; un solo camino A* por salida.
+   */
+  private explorar(nueva: boolean): void {
+    const sim = this.sim;
+    const st = systemsState(sim);
+    if (!st) return;
+    const ex = this.expl;
+    if (ex) {
+      const id = st.jobs.jobAt[ex.t];
+      const vivo = id >= 0 && st.jobs.kind[id] === JOB_EXPLORAR;
+      if (!vivo || this.est[ex.k].v >= 0 || sim.tick >= ex.hasta) {
+        if (vivo) cancelJob(sim, st, id);
+        this.expl = null;
+      }
+      return;
+    }
+    if (!nueva || sim.tick < this.explNo) return;
+    const day = Math.floor(sim.tick / TICKS_PER_DAY);
+    if (day < EXPLORA_DESDE || dateOf(sim.tick).season === 3) return;
+    const pf = pathfinderOf(sim);
+    const people = sim.people instanceof People ? sim.people : null;
+    if (!pf || !people) return;
+    const ag = sim.agents;
+    const m = sim.map;
+    ag.tierLists();
+    let n = 0, sx = 0, sy = 0;
+    for (let q = 0; q < ag.n0Count; q++) {
+      const a = ag.n0[q];
+      if (ag.activity[a] === Activity.Dead) continue;
+      n++;
+      sx += m.xOf(ag.pos[a]);
+      sy += m.yOf(ag.pos[a]);
+    }
+    if (!n || sim.stock.food < EXPLORA_COMIDA * n) return;
+    const cx = Math.floor(sx / n), cy = Math.floor(sy / n);
+    // La ruina sabida más cercana que nadie halló (empates por índice).
+    let k = -1, dk = 1 << 30;
+    for (let j = 0; j < this.ruinas.length; j++) {
+      if (this.est[j].v >= 0 || this.intentos[j] >= EXPLORA_INTENTOS || !this.mod.sabeSitio[this.ruinas[j].s]) continue;
+      const c = this.cajas[j];
+      const d = dist(c.cx, c.cy, cx, cy);
+      if (d < dk) (k = j), (dk = d);
+    }
+    if (k < 0) return;
+    // El más curioso que está libre (adulto, despierto, sin trabajo ni camino, sin crisis ni reclutar).
+    let who = -1, best = EXPLORA_CURIOSO - 1;
+    for (let q = 0; q < ag.n0Count; q++) {
+      const a = ag.n0[q];
+      if (ag.activity[a] !== Activity.Idle || ag.job[a] >= 0 || st.extra.hasPath(a) || st.extra.drafted[a] === 1) continue;
+      if (ag.fatigue[a] >= FATIGUE_SLEEP) continue;
+      const pid = ag.nameId[a];
+      if (people.inBreak(pid) || (people.lifeStage?.(pid) ?? 1) !== 1) continue;
+      const fb = pid * NUM_FACETS;
+      const c = people.facet[fb + F.curiosidad] + people.facet[fb + F.aventura];
+      if (c > best) (best = c), (who = a);
+    }
+    if (who < 0) return;
+    this.explNo = sim.tick + TICKS_PER_DAY; // si no sale hoy, se prueba mañana
+    // Adónde: la casilla de superficie (con su vecina del este caminable) más cerca del campamento, a la vista de la ruina.
+    const c = this.cajas[k];
+    const r = VISTA - 2;
+    const from = ag.pos[who];
+    let t = -1, dt = 1 << 30;
+    for (let y = c.y0 - r; y <= c.y1 + r; y++)
+      for (let x = c.x0 - r; x <= c.x1 + r; x++) {
+        if (!m.inBounds(x, y, 0) || !m.inBounds(x + 1, y, 0)) continue;
+        const i = m.idx(x, y, 0);
+        if (!m.walkable(i) || !m.walkable(i + 1) || st.jobs.jobAt[i] >= 0) continue;
+        const d = dist(x, y, cx, cy);
+        if (d < dt && pf.reachable(from, i + 1)) (t = i), (dt = d);
+      }
+    this.intentos[k]++;
+    if (t < 0) return;
+    const p = pf.path(from, t + 1, EXPLORA_NODOS);
+    if (!p) return;
+    const id = st.jobs.create(t, JOB_EXPLORAR);
+    st.jobs.setClaim(id, who);
+    ag.job[who] = id;
+    ag.progress[who] = 0;
+    refreshSpeed(sim, st, who);
+    st.extra.setPath(who, p, t + 1);
+    ag.activity[who] = p.length ? Activity.Walking : Activity.Idle;
+    this.expl = { k, t, a: who, hasta: sim.tick + EXPLORA_PLAZO * TICKS_PER_DAY };
+    this.explNo = sim.tick + EXPLORA_CADA * TICKS_PER_DAY;
+    const quien = (sim.names[ag.nameId[who]] ?? "Alguien").split(" ")[0];
+    sim.say(T.sale(quien, this.sitio(k).nombre));
+    this.version++;
+  }
+
+  /** Llegó a mirar (el trabajo terminó): si nadie la había visto todavía, la halla quien fue. */
+  mirado(target: number, a: number): void {
+    const ex = this.expl;
+    if (!ex || ex.t !== target) return;
+    if (this.est[ex.k].v < 0) this.hallar(ex.k, a);
+    this.expl = null;
+  }
+
   private estudiar(): void {
     for (let k = 0; k < this.ruinas.length; k++) {
       const e = this.est[k];
@@ -285,6 +417,9 @@ export class RuinasModule {
     const s = this.sitio(k);
     const e = this.est[k];
     e.v = sim.tick;
+    // Quien fue a buscarla (la salida a mirar en curso es para esta ruina y la halló quien iba).
+    const buscada = !!this.expl && this.expl.k === k && this.expl.a === a;
+    if (buscada) this.buscadas |= 1 << k;
     if (!this.mod.sabeSitio[s.id]) {
       this.mod.sabeSitio[s.id] = 1;
     }
@@ -298,13 +433,14 @@ export class RuinasModule {
       text: T.hallaTexto(quien, s.nombre, s.glosa, this.lineaSitio(s), restos),
       options: [],
       gravity: "buena",
-      cause: T.hallaCausa,
+      cause: buscada ? T.hallaCausaBuscada : T.hallaCausa,
       personId: pid,
       source: `ruina:${s.id}`,
       lugar: sim.map.idx(c.cx, c.cy, 0),
     });
     sim.say(`${quien} encontró las ruinas de ${s.nombre}.`);
-    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid, s: "ruina:hallada", s2: s.nombre, x: T.cronicaHalla(sim.names[pid] ?? "Alguien", s.nombre, this.P(s.pueblo), -(s.cae ?? 0)) });
+    const quienC = sim.names[pid] ?? "Alguien", hace = -(s.cae ?? 0);
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid, s: "ruina:hallada", s2: s.nombre, x: buscada ? T.cronicaHallaBuscada(quienC, s.nombre, this.P(s.pueblo), hace) : T.cronicaHalla(quienC, s.nombre, this.P(s.pueblo), hace) });
     this.version++;
   }
 
@@ -475,6 +611,12 @@ export class RuinasModule {
       c: this.crecida,
       o: this.hoy,
     };
+    if (this.expl || this.explNo || this.buscadas || this.intentos.some((v) => v)) {
+      b.x = this.expl ? [this.expl.k, this.expl.t, this.expl.a, this.expl.hasta] : null;
+      b.xn = this.explNo;
+      b.xi = this.intentos;
+      b.xb = this.buscadas;
+    }
     return new TextEncoder().encode(JSON.stringify(b)).buffer as ArrayBuffer;
   }
 
@@ -489,6 +631,10 @@ export class RuinasModule {
     this.lingote = b.l;
     this.crecida = b.c;
     if (Array.isArray(b.o)) b.o.forEach((v, k) => k < this.hoy.length && (this.hoy[k] = v));
+    this.expl = Array.isArray(b.x) && b.x.length === 4 ? { k: b.x[0], t: b.x[1], a: b.x[2], hasta: b.x[3] } : null;
+    this.explNo = Number.isInteger(b.xn) ? b.xn! : 0;
+    if (Array.isArray(b.xi)) b.xi.forEach((v, k) => k < this.intentos.length && (this.intentos[k] = v));
+    this.buscadas = Number.isInteger(b.xb) ? b.xb! : 0;
   }
 }
 
@@ -514,6 +660,9 @@ export function installRuinas(sim: Sim, mod: HistoriaModule): RuinasModule | nul
   modules.set(sim, r);
   sim.saveHooks.set(RUINAS_BLOB, () => r.serialize());
   sim.addSystem({ name: "ruinas", period: MIRADA, offset: MIRADA - 43, run: () => r.run() });
+  // Cabos de la fase 8: ir a mirar una ruina (el trabajo que da la ruina al curioso; se trabaja desde una vecina).
+  const st = systemsState(sim);
+  if (st && r.ruinas.length) st.jobs.custom[JOB_EXPLORAR] = { ticks: EXPLORA_TICKS, complete: (_id, t, a) => r.mirado(t, a), label: T.label };
   sim.onCommand("choose", (_s, cmd) => {
     if (cmd.type === "choose") r.elegir(cmd.card, cmd.option);
   });

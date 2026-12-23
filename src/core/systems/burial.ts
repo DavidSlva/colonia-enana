@@ -23,12 +23,28 @@ export const BURY_SCAN_PERIOD = 20;
 /** Distancia (Chebyshev, mismo nivel) a la que se recibe "Le dimos sepultura". */
 const BURY_THOUGHT_RANGE = 8;
 
+/**
+ * El sitio ideal (sitio.ts, 2026-12-23): las tumbas apartadas. `llevar` decide, al terminar el trabajo junto al
+ * cadáver, si quien lo entierra lo lleva a un sitio apartado (true: ya salió con él; el entierro queda para allá);
+ * `llevando` dice si el cuerpo va en brazos (no se le crea otro entierro donde está).
+ */
+export interface EntierroGanchos {
+  llevar(pos: number, body: number, digger: number): boolean;
+  llevando(body: number): boolean;
+}
+const ganchos = new WeakMap<Sim, EntierroGanchos>();
+export function ponerEntierroGanchos(sim: Sim, g: EntierroGanchos): void {
+  ganchos.set(sim, g);
+}
+
 /** Crea un trabajo de entierro para cada cadáver que no lo tenga (si su casilla está libre de trabajos). */
 export function scanCorpses(sim: Sim, st: SystemsState): void {
   const ag = sim.agents;
   const jobs = st.jobs;
+  const g = ganchos.get(sim);
   for (let a = 0; a < ag.count; a++) {
     if (ag.tier[a] === Tier.Free || ag.activity[a] !== Activity.Dead) continue;
+    if (g?.llevando(a)) continue; // lo llevan a las tumbas: su entierro es allá
     const pos = ag.pos[a];
     if (jobs.jobAt[pos] >= 0) continue; // ya tiene entierro (u otro trabajo en la casilla: espera)
     jobs.create(pos, JOB_BURY);
@@ -50,6 +66,7 @@ export function buryAt(sim: Sim, pos: number, digger: number): void {
   const ag = sim.agents;
   const body = corpseAt(sim, pos);
   if (body < 0) return;
+  if (ganchos.get(sim)?.llevar(pos, body, digger)) return;
   const dead = ag.nameId[body];
   const deadName = sim.names[dead] ?? "un colono";
   const diggerName = sim.names[ag.nameId[digger]] ?? "Un colono";

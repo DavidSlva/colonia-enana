@@ -139,6 +139,8 @@ export interface Armador {
   caja(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: readonly [number, number, number], caras?: number, oscuro?: number): void;
   quad(px: number, py: number, pz: number, ux: number, uy: number, uz: number, vx: number, vy: number, vz: number,
     nx: number, ny: number, nz: number, colores12: readonly number[]): void;
+  /** Opcional (2026-12-23): cuadrilátero de cuatro puntos cualesquiera (troncos de pirámide). */
+  quad4?(p0: readonly number[], p1: readonly number[], p2: readonly number[], p3: readonly number[], nx: number, ny: number, nz: number, colores12: readonly number[]): void;
 }
 
 /** La casilla que se está mallando. `ruido(k)` da un azar fijo 0..1 por casilla y por k (para variar formas). */
