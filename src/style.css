@@ -1019,3 +1019,10 @@ body.tira-on #log { max-height: calc(2 * 1.35em); overflow: hidden; }
 /* Vista 3D (2026-12-23, src/client/vista3d.ts): el lienzo de three, debajo del HUD como el 2D. */
 #game3d { position: fixed; inset: 0; width: 100vw; height: 100dvh; touch-action: none; display: block; }
 #game3d[hidden] { display: none; }
+
+/* Vista 3D (2026-12-23): botones de la cámara (girar ±90°, restaurar), en columna a la izquierda de la barra de niveles
+   (vista3d.ts fija top y right según #zbar). */
+#cam3d { position: fixed; right: calc(var(--sar) + 92px); top: 50%; display: flex; flex-direction: column; gap: 6px;
+  background: var(--panel); padding: 4px; border-radius: 14px; z-index: 5; }
+#cam3d[hidden] { display: none; }
+#cam3d button { width: 44px; height: 44px; min-width: 44px; font-size: 20px; padding: 0; }
