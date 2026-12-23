@@ -2754,3 +2754,8 @@ Con el selector en Auto, la emulación del Pixel 7 (SwiftShader) quedó en 3D m�
 - **Pregunta 3 (cómo termina):** juego abierto, sin final. La última era no cierra la partida.
 - **Pregunta 4 (magia y criaturas):** cambia la del 19 de diciembre ("solo creencia") en lo que toca a las criaturas: existen criaturas fantásticas de verdad, con mecánicas propias, como en Dwarf Fortress. Magia y dioses no entraron en su respuesta: los espíritus de la roca, las señales (`SENALES`, favor) y la religión de la fase 7 siguen siendo creencia, sin efecto en el mundo, hasta que David diga otra cosa. Las criaturas tienen su propio diseño ("Criaturas fantásticas" en diseno.md, en curso) y la fase 9 las tiene en cuenta (bestias en la guerra, fieras que asedian).
 
+## 2026-12-23 · Magia y dioses reales (pregunta 4, completa)
+
+- **Decisión de David:** *"Que haya magia real"* y *"Y dioses reales"* (23 de diciembre de 2026), al preguntarle si los espíritus y la religión seguían siendo solo creencia.
+- **Qué cambia:** la pregunta 4 queda del todo al revés de lo decidido el 19 de diciembre: hay criaturas fantásticas, magia y dioses que actúan de verdad. Lo que ya existe sobre creencia (espíritus de la roca, favor de `SENALES`, doctrina, cisma y rito de la fase 7) se revisa en el diseño "Magia y dioses" (en curso): qué pasa a tener efecto real, con causa y aviso (cimiento 16), y qué sigue siendo solo lo que la gente cree. Lo anterior sigue funcionando igual hasta que ese diseño se implemente.
+
