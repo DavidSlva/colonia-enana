@@ -8,26 +8,29 @@
  *   al centro, y three descarta para la pasada de sombra lo que cae fuera de ella.
  * - Modelos instanciados (api.ts): un InstancedMesh por parte; en cada cuadro cada modelo emite sus instancias.
  * - Corte de maqueta: los niveles por encima del elegido se ocultan; el elegido muestra sus tapas.
- * - Controles: ratón (izquierdo mueve, derecho gira, rueda acerca), teclado (WASD/flechas, Q/E, R/F, RePág/AvPág,
- *   Mayús + rueda) y táctil (un dedo mueve, dos pellizcan y giran). Con una herramienta elegida, arrastrar (izquierdo
- *   o un dedo) marca un rectángulo sobre el nivel del corte, como en el 2D.
+ * - Cámara (control-camara.ts, camara.ts): la maneja el jugador y nada la mueve sola. Ratón (izquierdo o rueda
+ *   mueven, derecho gira e inclina, rueda acerca), teclado (WASD/flechas, Q/E giran, Z/X o T/G inclinan, + / -
+ *   acercan, Inicio restaura; R/F, RePág/AvPág y Mayús + rueda cambian de nivel) y táctil (un dedo mueve; dos
+ *   pellizcan y giran, o inclinan si se arrastran juntos en vertical). Con una herramienta elegida, arrastrar
+ *   (izquierdo o un dedo) marca un rectángulo sobre el nivel del corte, como en el 2D.
  *
  * Lo usan la pantalla del juego (src/client/vista3d.ts, con import()) y la página de prueba (tres.html, main.ts).
  */
 import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TICKS_PER_DAY } from "../core/calendar";
 import {
   AGENT_STRIDE, A_X, A_Y, A_ACT, A_ID, A_PERSON, A_FLAGS, A_GEAR, A_MOOD, A_HUNGER, FAUNA_STRIDE, F_ID, F_SPECIES, F_X, F_Y, F_FLAGS,
   TRES_B, type Snapshot, type TresFoto,
 } from "../core/protocol";
 import { AJUSTES, p95, type Ajustes, type Modo3D } from "./calidad";
+import { anguloATexto, anguloDePartida, anguloDeTexto, FOV, recordarPartida, type Angulo, type EstadoCamara } from "./camara";
+import { ControlCamara } from "./control-camara";
 import { LOTE } from "./lotes";
 import type { Malla, Mapa3 } from "./malla";
 import type { AMalla, DeMalla } from "./malla-worker";
 import type { AnimalVista, ColonoVista, Detalle, FotoModelos, Modelo3D } from "./modelos/api";
 import { MODELOS } from "./modelos/registro";
-import { CIELO_HONDO, GRAFICOS, cieloDe, nieblaDe, radioSombra, type Cielo, type Graficos } from "./aspecto";
+import { CIELO_HONDO, GRAFICOS, cieloDe, lejosDe, nieblaDe, radioSombra, type Cielo, type Graficos } from "./aspecto";
 
 export interface Toque {
   x: number;
@@ -77,8 +80,9 @@ const bytesDe = (mm: Malla) => mm.pos.byteLength + mm.nor.byteLength + mm.col.by
 export class Vista3D {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  camera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
-  controls: OrbitControls;
+  camera: THREE.PerspectiveCamera;
+  /** La cámara del jugador (control-camara.ts). `controls.target` es el punto mirado. */
+  controls: ControlCamara;
   Q: Ajustes;
   modo: Modo3D;
   mapa: Mapa3 | null = null;
@@ -103,7 +107,6 @@ export class Vista3D {
   private readonly animales = new Map<number, Animal3>();
   private listaColonos: Colono3[] = [];
   private listaAnimales: Animal3[] = [];
-  private objetivoY = 0;
   private tick = 0;
   private corriendo = false;
   private raf = 0;
@@ -111,7 +114,6 @@ export class Vista3D {
   private readonly teclas = new Set<string>();
   private readonly cuadros: number[] = [];
   private midiendo = false;
-  private auto: ((now: number) => void) | null = null;
   private primeraT0 = 0;
   private esperaPrimera = true;
   private pedido = "";
@@ -120,7 +122,7 @@ export class Vista3D {
   private readonly rect: THREE.Mesh;
   private readonly anillo: THREE.Mesh;
   private elegido: number | null = null;
-  private arrastre: { x0: number; y0: number; x1: number; y1: number; id: number } | null = null;
+  private arrastre: { x0: number; y0: number; x1: number; y1: number; id: number; sx: number; sy: number } | null = null;
   private readonly quitar: (() => void)[] = [];
   private statsT = performance.now();
   private statsN = 0;
@@ -150,8 +152,9 @@ export class Vista3D {
       };
     this.matAgua.customProgramCacheKey = () => "agua-" + this.G.aguaViva;
     this.scene.add(this.hemi, this.sol, this.sol.target);
-    this.camera = new THREE.PerspectiveCamera(45, 1, 0.3, 600);
-    this.controls = new OrbitControls(this.camera, canvas);
+    this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.3, 600);
+    this.controls = new ControlCamara(this.camera, canvas);
+    this.controls.alCambiarAngulo = (a) => this.recordarAngulo(a);
     // Rectángulo de la herramienta y anillo del colono elegido.
     this.rect = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5), new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: 0.35, depthWrite: false }));
     this.rect.visible = false;
@@ -212,41 +215,10 @@ export class Vista3D {
       this.luces.push(l);
       this.scene.add(l);
     }
-    this.ponerCamara(Q.cenital);
+    this.medirTam();
     for (const lt of this.lotes.values()) for (const me of [lt.opaca, lt.arriba]) if (me) { me.castShadow = Q.sombras; me.receiveShadow = Q.sombras; }
     this.armarModelos();
     this.aplicarAspecto();
-  }
-
-  private ponerCamara(cenital: boolean): void {
-    const prevT = this.controls?.target.clone() ?? new THREE.Vector3(64, 0, 64);
-    const prevP = this.camera?.position.clone() ?? new THREE.Vector3(82, 22, 90);
-    const esOrto = this.camera instanceof THREE.OrthographicCamera;
-    if (cenital !== esOrto || !this.controls) {
-      this.controls?.dispose();
-      this.camera = cenital ? new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 600) : new THREE.PerspectiveCamera(45, 1, 0.3, 600);
-      this.controls = new OrbitControls(this.camera, this.o.canvas);
-    }
-    const c = this.controls;
-    c.enableDamping = true;
-    c.screenSpacePanning = cenital;
-    c.minDistance = 4;
-    c.maxDistance = 260;
-    c.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
-    c.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
-    c.target.copy(prevT);
-    if (cenital) {
-      c.enableRotate = false;
-      c.minZoom = 0.3;
-      c.maxZoom = 6;
-      this.camera.position.set(prevT.x, prevT.y + 80, prevT.z + 0.001);
-      this.camera.up.set(0, 1, 0);
-    } else {
-      c.enableRotate = true;
-      c.maxPolarAngle = Math.PI * 0.47;
-      this.camera.position.copy(prevP);
-    }
-    this.medirTam();
   }
 
   private armarModelos(): void {
@@ -322,7 +294,9 @@ export class Vista3D {
     this.esperaPrimera = true;
     this.primeraT0 = performance.now();
     this.verKey = "";
-    // Cámara sobre la colonia (o la del 2D, si la hay).
+    // Cámara sobre la colonia (o la del 2D, si la hay), con el ángulo que el jugador dejó (de esta partida o el último).
+    this.controls.mapa = { w: s.w, h: s.h };
+    this.ponerAnguloGuardado(s.seed);
     const c2 = this.o.camara2D?.get();
     let cx = s.w / 2, cy = s.h / 2;
     if (c2 && Number.isFinite(c2.cx)) { cx = c2.cx; cy = c2.cy; }
@@ -331,13 +305,9 @@ export class Vista3D {
     this.aplicarNiveles();
   }
 
-  /** Pone la cámara mirando a (x, y) del nivel z, a la distancia de siempre. */
+  /** Pone el centro de la vista en (x, y) del nivel z, de una vez y sin cambiar el ángulo (al abrir un mapa). */
   mirarA(x: number, y: number, z = this.corte): void {
-    const c = this.controls;
-    c.target.set(x, -z, y);
-    if (this.camera instanceof THREE.OrthographicCamera) this.camera.position.set(x, -z + 80, y + 0.001);
-    else this.camera.position.set(x + 14, -z + 20, y + 22);
-    this.objetivoY = -z;
+    this.controls.centrar(x, y, z);
     this.ultCam2D = { cx: x, cy: y };
   }
 
@@ -453,7 +423,7 @@ export class Vista3D {
       if (lt.tapa) lt.tapa.visible = lt.tapa.userData.z === this.corte;
       if (lt.arriba) lt.arriba.visible = lt.arriba.userData.z > this.corte;
     }
-    this.objetivoY = -this.corte;
+    this.controls.zObjetivo = this.corte;
   }
 
   /** Olvida lo último pedido al worker del juego (tras apagar y prender "tres"): el próximo cuadro lo vuelve a pedir. */
@@ -495,16 +465,9 @@ export class Vista3D {
 
   /** Un cuadro: cámara, niveles pedidos, seres, luces, sombras y render. */
   dibujar(now: number, dt: number): void {
-    this.seguir2D();
+    this.seguir2D(now);
     this.teclado(dt);
-    const c = this.controls;
-    if (Math.abs(c.target.y - this.objetivoY) > 0.01) {
-      const d = (this.objetivoY - c.target.y) * Math.min(1, dt * 8);
-      c.target.y += d;
-      this.camera.position.y += d;
-    }
-    this.auto?.(now);
-    c.update();
+    this.controls.update(now, dt);
     this.escribir2D();
     this.pedirVista();
     const noche = this.luzDelDia();
@@ -519,14 +482,15 @@ export class Vista3D {
     if (now - this.statsT > 1000) { this.fps = (this.statsN * 1000) / (now - this.statsT); this.statsN = 0; this.statsT = now; }
   }
 
-  private seguir2D(): void {
+  /**
+   * El juego movió el centro (cam.cx/cy del 2D): solo pasa cuando el jugador lo pidió ("Ver", "ir a", elegir de una
+   * lista). La vista va allí en una transición corta, sin girar ni cambiar la inclinación ni la distancia.
+   */
+  private seguir2D(now: number): void {
     const c2 = this.o.camara2D?.get();
     if (!c2 || !Number.isFinite(c2.cx)) return;
     if (Math.abs(c2.cx - this.ultCam2D.cx) > 0.01 || Math.abs(c2.cy - this.ultCam2D.cy) > 0.01) {
-      const t = this.controls.target;
-      const dx = c2.cx - t.x, dz = c2.cy - t.z;
-      t.x += dx; t.z += dz;
-      this.camera.position.x += dx; this.camera.position.z += dz;
+      this.controls.irA(c2.cx, c2.cy, now);
       this.ultCam2D = { cx: c2.cx, cy: c2.cy };
     }
   }
@@ -813,9 +777,12 @@ export class Vista3D {
       this.uCielo.uSuelo.value.setHex(C.hemiSuelo, THREE.LinearSRGBColorSpace).lerp(this.uCielo.uHorizonte.value, 0.5);
       this.cieloMalla.position.copy(this.camera.position);
     }
+    // Tope de dibujo por calidad: la vista rasante y lejana no dibuja lotes que la niebla ya tapa.
+    const far = lejosDe(dist, G.tope);
+    if (Math.abs(this.camera.far - far) > 4) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
     const fog = this.scene.fog as THREE.Fog | null;
     if (fog) {
-      const n = nieblaDe(dist);
+      const n = nieblaDe(dist, far);
       fog.color.setHex(C.horizonte, THREE.LinearSRGBColorSpace);
       fog.near = n.cerca; fog.far = n.lejos;
     }
@@ -906,10 +873,17 @@ export class Vista3D {
       const k = e.key;
       if (k === "PageUp" || k === "r" || k === "R" || k === "<") this.o.alNivel?.(-1);
       else if (k === "PageDown" || k === "f" || k === "F" || k === ">") this.o.alNivel?.(1);
-      else if (/^(w|a|s|d|q|e|arrowup|arrowdown|arrowleft|arrowright)$/i.test(k)) { this.teclas.add(k.toLowerCase()); if (k.startsWith("Arrow")) e.preventDefault(); }
+      else if (k === "Home") { e.preventDefault(); this.controls.restaurar(); }
+      else if (/^(w|a|s|d|q|e|z|x|t|g|\+|=|-|_|arrowup|arrowdown|arrowleft|arrowright)$/i.test(k)) { this.teclas.add(k.toLowerCase()); if (k.startsWith("Arrow")) e.preventDefault(); }
     });
-    on(window, "keyup", (e) => this.teclas.delete(e.key.toLowerCase()));
-    on(window, "blur", () => this.teclas.clear());
+    on(window, "keyup", (e) => {
+      const k = e.key.toLowerCase();
+      this.teclas.delete(k);
+      // Con Mayús, "+" y "=" (o "-" y "_") son la misma tecla: soltar una suelta las dos.
+      if (k === "+" || k === "=") { this.teclas.delete("+"); this.teclas.delete("="); }
+      if (k === "-" || k === "_") { this.teclas.delete("-"); this.teclas.delete("_"); }
+    });
+    on(window, "blur", () => { this.teclas.clear(); this.controls.soltar(); });
     on(canvas, "wheel", (e) => {
       if (!e.shiftKey && !e.altKey) return;
       e.preventDefault();
@@ -917,21 +891,32 @@ export class Vista3D {
       this.o.alNivel?.(Math.sign(e.deltaY || e.deltaX));
     }, { capture: true, passive: false });
     on(canvas, "contextmenu", (e) => e.preventDefault());
-    // Herramienta: el primer botón o un dedo marcan el rectángulo (antes que OrbitControls, en captura).
+    // Herramienta: el primer botón o un dedo marcan el rectángulo (antes que el control de la cámara, en captura).
+    // Un segundo dedo cancela el rectángulo y los dos pasan a mover la vista (como en el 2D).
     on(canvas, "pointerdown", (e) => {
+      const a0 = this.arrastre;
+      if (a0 && e.pointerId !== a0.id) {
+        this.arrastre = null;
+        this.rect.visible = false;
+        this.o.alPrevia?.(null);
+        this.controls.tomar(a0.id, a0.sx, a0.sy);
+        this.abajoEn = null;
+        return; // el segundo dedo sigue al control de la cámara
+      }
       this.abajoEn = { x: e.clientX, y: e.clientY, t: performance.now() };
       if (!this.o.herramienta?.() || e.button !== 0 || !e.isPrimary) return;
       const p = this.enPlano(e.clientX, e.clientY);
       if (!p) return;
       e.stopImmediatePropagation();
-      canvas.setPointerCapture(e.pointerId);
-      this.arrastre = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, id: e.pointerId };
+      try { canvas.setPointerCapture(e.pointerId); } catch { /* sin captura */ }
+      this.arrastre = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, id: e.pointerId, sx: e.clientX, sy: e.clientY };
       this.mostrarRect();
     }, { capture: true });
     on(canvas, "pointermove", (e) => {
       const a = this.arrastre;
       if (!a || e.pointerId !== a.id) return;
       e.stopImmediatePropagation();
+      a.sx = e.clientX; a.sy = e.clientY;
       const p = this.enPlano(e.clientX, e.clientY);
       if (p && (p.x !== a.x1 || p.y !== a.y1)) { a.x1 = p.x; a.y1 = p.y; this.mostrarRect(); }
     }, { capture: true });
@@ -948,6 +933,7 @@ export class Vista3D {
         return;
       }
       if (cancelado || !this.abajoEn || e.button !== 0) return;
+      if (this.controls.multitoque) { this.abajoEn = null; return; } // soltar dos dedos no es un toque
       const corto = Math.hypot(e.clientX - this.abajoEn.x, e.clientY - this.abajoEn.y) <= 8;
       this.abajoEn = null;
       if (corto) this.elegir(e.clientX, e.clientY);
@@ -962,33 +948,25 @@ export class Vista3D {
     const canvas = this.o.canvas;
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
     this.renderer.setSize(w, h, false);
-    const cam = this.camera;
-    if (cam instanceof THREE.PerspectiveCamera) cam.aspect = w / h;
-    else { const k = 12; cam.left = -k * w / h; cam.right = k * w / h; cam.top = k; cam.bottom = -k; }
-    cam.updateProjectionMatrix();
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
   }
 
+  /** Teclas sostenidas: mover, girar, inclinar y acercar mientras se aprietan (y nada al soltar). */
   private teclado(dt: number): void {
     const T = this.teclas;
     if (!T.size) return;
-    const c = this.controls, cam = this.camera;
-    const fw = new THREE.Vector3().subVectors(c.target, cam.position).setY(0);
-    if (fw.lengthSq() < 1e-6) fw.set(0, 0, -1);
-    fw.normalize();
-    const rt = new THREE.Vector3().crossVectors(fw, THREE.Object3D.DEFAULT_UP);
-    const dist = cam instanceof THREE.OrthographicCamera ? 30 / cam.zoom : cam.position.distanceTo(c.target);
-    const sp = dist * 0.9 * dt;
-    const mv = new THREE.Vector3();
-    if (T.has("w") || T.has("arrowup")) mv.add(fw);
-    if (T.has("s") || T.has("arrowdown")) mv.sub(fw);
-    if (T.has("d") || T.has("arrowright")) mv.add(rt);
-    if (T.has("a") || T.has("arrowleft")) mv.sub(rt);
-    if (mv.lengthSq()) { mv.normalize().multiplyScalar(sp); cam.position.add(mv); c.target.add(mv); }
+    const c = this.controls;
+    const sp = c.s.dist * 0.9 * dt;
+    const der = (T.has("d") || T.has("arrowright") ? 1 : 0) - (T.has("a") || T.has("arrowleft") ? 1 : 0);
+    const ade = (T.has("w") || T.has("arrowup") ? 1 : 0) - (T.has("s") || T.has("arrowdown") ? 1 : 0);
+    if (der || ade) { const n = Math.hypot(der, ade); c.moverCasillas((der / n) * sp, (ade / n) * sp); }
     const giro = (T.has("q") ? 1 : 0) - (T.has("e") ? 1 : 0);
-    if (giro && c.enableRotate) {
-      const off = cam.position.clone().sub(c.target).applyAxisAngle(THREE.Object3D.DEFAULT_UP, giro * dt * 1.6);
-      cam.position.copy(c.target).add(off);
-    }
+    if (giro) c.girar(giro * dt * 1.6);
+    const inc = (T.has("z") || T.has("t") ? 1 : 0) - (T.has("x") || T.has("g") ? 1 : 0);
+    if (inc) c.inclinar(inc * dt * 50);
+    const zoom = (T.has("+") || T.has("=") ? 1 : 0) - (T.has("-") || T.has("_") ? 1 : 0);
+    if (zoom) c.acercar(Math.exp(-zoom * dt * 1.5));
   }
 
   private readonly ray = new THREE.Raycaster();
@@ -1055,25 +1033,19 @@ export class Vista3D {
 
   // --- Medir ---
 
-  /** Mide `ms` milisegundos de cuadros (con la cámara girando sobre el centro si `girar`): p95 y fps. */
-  async medir(ms: number, girar: boolean): Promise<{ p95: number; fps: number; cuadros: number }> {
-    const cen = this.controls.target.clone();
-    const r0 = this.camera.position.clone().sub(cen);
-    const radio = Math.max(20, Math.hypot(r0.x, r0.z)), alto = Math.max(14, r0.y);
-    const a0 = Math.atan2(r0.z, r0.x), t0 = performance.now();
-    if (girar && !(this.camera instanceof THREE.OrthographicCamera))
-      this.auto = (now) => {
-        const a = a0 + (now - t0) / 4000;
-        this.camera.position.set(cen.x + Math.cos(a) * radio, this.controls.target.y + alto, cen.z + Math.sin(a) * radio);
-      };
+  /**
+   * Mide `ms` milisegundos de los cuadros que se dibujan igual (p95 y fps). No toca la cámara: mide la vista que
+   * el jugador tiene, mientras juega (antes la giraba; docs/decisiones.md, 2026-12-23 "La cámara la maneja el
+   * jugador").
+   */
+  async medir(ms: number): Promise<{ p95: number; fps: number; cuadros: number; cubierto: number }> {
     this.cuadros.length = 0;
     this.midiendo = true;
     await new Promise((r) => setTimeout(r, ms));
     this.midiendo = false;
-    if (this.auto) { this.auto = null; this.camera.position.copy(cen).add(r0); }
     const c = this.cuadros.slice(1);
     const total = c.reduce((a, b) => a + b, 0);
-    return { p95: p95(c), fps: c.length ? (c.length * 1000) / total : 0, cuadros: c.length };
+    return { p95: p95(c), fps: c.length ? (c.length * 1000) / total : 0, cuadros: c.length, cubierto: total };
   }
 
   /** Memoria de GPU estimada (MB) por partes. */
@@ -1092,6 +1064,36 @@ export class Vista3D {
   /** true cuando ya se mallaron los lotes de la primera vista. */
   get listo(): boolean {
     return !!this.mapa && !this.esperaPrimera;
+  }
+
+  // --- Cámara del jugador: botones, estado y el ángulo recordado (localStorage) ---
+
+  /** Botones ⟲ ⟳ (±90°) y ⌂ (restaurar). */
+  girar90(sentido: 1 | -1): void { this.controls.girar90(sentido); }
+  restaurarVista(): void { this.controls.restaurar(); }
+  /** Copia del estado de la cámara (para las pruebas y `juego()`). */
+  camaraEstado(): EstadoCamara { return { ...this.controls.s }; }
+
+  private static readonly CLAVE_ANGULO = "colonia-enana:camara3d";
+  private static readonly CLAVE_PARTIDAS = "colonia-enana:camara3d-partidas";
+  private guardarT = 0;
+  private recordarAngulo(a: Angulo): void {
+    clearTimeout(this.guardarT);
+    const seed = this.ultimaFoto?.seed;
+    this.guardarT = window.setTimeout(() => {
+      try {
+        localStorage.setItem(Vista3D.CLAVE_ANGULO, anguloATexto(a));
+        if (seed !== undefined) localStorage.setItem(Vista3D.CLAVE_PARTIDAS, recordarPartida(localStorage.getItem(Vista3D.CLAVE_PARTIDAS), seed, a));
+      } catch { /* sin almacenamiento: vale para esta sesión */ }
+    }, 400);
+  }
+  private ponerAnguloGuardado(seed: number | undefined): void {
+    let a: Angulo | null = null;
+    try {
+      if (seed !== undefined) a = anguloDePartida(localStorage.getItem(Vista3D.CLAVE_PARTIDAS), seed);
+      a ??= anguloDeTexto(localStorage.getItem(Vista3D.CLAVE_ANGULO));
+    } catch { /* sin almacenamiento */ }
+    if (a) this.controls.ponerAngulo(a);
   }
 
   destruir(): void {

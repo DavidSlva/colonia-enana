@@ -153,21 +153,32 @@ export interface Graficos {
   matas: boolean;
   /** Posproceso de pantalla (AO de pantalla, bloom): medido y apagado por defecto, ver decisiones. */
   posproceso: boolean;
+  /**
+   * Hasta dónde se dibuja (casillas desde la cámara): el plano lejano de la cámara. Con la vista rasante y lejos se
+   * verían lotes hasta el borde del mapa; la niebla termina antes de este tope, así que el corte no se nota.
+   */
+  tope: number;
 }
 
 export const GRAFICOS: Record<Modo3D, Graficos> = {
-  alta: { cielo: true, niebla: true, sombraSuave: true, contacto: true, halos: true, borde: true, aguaViva: true, matas: true, posproceso: false },
-  baja: { cielo: true, niebla: true, sombraSuave: false, contacto: true, halos: true, borde: true, aguaViva: true, matas: false, posproceso: false },
-  minima: { cielo: false, niebla: false, sombraSuave: false, contacto: false, halos: true, borde: false, aguaViva: false, matas: false, posproceso: false },
+  alta: { cielo: true, niebla: true, sombraSuave: true, contacto: true, halos: true, borde: true, aguaViva: true, matas: true, posproceso: false, tope: 420 },
+  baja: { cielo: true, niebla: true, sombraSuave: false, contacto: true, halos: true, borde: true, aguaViva: true, matas: false, posproceso: false, tope: 200 },
+  minima: { cielo: false, niebla: false, sombraSuave: false, contacto: false, halos: true, borde: false, aguaViva: false, matas: false, posproceso: false, tope: 260 },
 };
 
 /**
  * Niebla según lo lejos que mira la cámara (distancia al centro): empieza pasado el centro y cierra antes del borde de
  * lo que se dibuja, para que el mapa no termine en un corte duro.
  */
-export function nieblaDe(dist: number): { cerca: number; lejos: number } {
-  const cerca = Math.max(30, dist * 1.6);
-  return { cerca, lejos: cerca + Math.max(90, dist * 3.2) };
+/** Plano lejano de la cámara: el tope de la calidad, pero siempre bastante más allá del punto mirado. */
+export function lejosDe(dist: number, tope: number): number {
+  return Math.max(tope, dist * 2.2);
+}
+
+export function nieblaDe(dist: number, tope = Infinity): { cerca: number; lejos: number } {
+  // La niebla se cierra antes del tope de dibujo (plano lejano), para que el borde de lo dibujado no se vea.
+  const lejos = Math.min(Math.max(30, dist * 1.6) + Math.max(90, dist * 3.2), tope * 0.95);
+  return { cerca: Math.min(Math.max(30, dist * 1.6), lejos * 0.45), lejos };
 }
 
 /** Radio (casillas) de la caja de la sombra según la distancia de la cámara: más nítida de cerca. */

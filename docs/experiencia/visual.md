@@ -56,6 +56,9 @@ Reescrita el 23 de diciembre de 2026 para la vista 3D (cimiento 5: "PC y celular
 | Agua viva | sí | sí | no |
 | Matas de pasto | sí | no | no |
 | Posproceso (bloom) | no (medido caro) | no | no |
+| Tope de dibujo (plano lejano) | 420 casillas | 200 | 260 (sin niebla) |
+
+El tope de dibujo crece con la distancia de la cámara (al menos 2,2 veces) y la niebla se cierra antes de él: con la cámara libre del jugador (rama `tres-camara`), la vista rasante y lejana no dibuja lotes que la niebla ya tapa.
 
 `tres.html?hora=0..1` fija la hora y `?graficos=efecto:0|1,…` prende o apaga cada efecto para medir.
 

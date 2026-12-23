@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AJUSTES } from "./calidad";
-import { CIELO_HONDO, GRAFICOS, cieloDe, hexARgb, luz, manchas, nieblaDe, radioSombra, ruidoSuave, vivo } from "./aspecto";
+import { CIELO_HONDO, GRAFICOS, cieloDe, hexARgb, lejosDe, luz, manchas, nieblaDe, radioSombra, ruidoSuave, vivo } from "./aspecto";
 
 const sat = (h: number) => { const [r, g, b] = hexARgb(h); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx ? (mx - mn) / mx : 0; };
 
@@ -47,7 +47,7 @@ describe("vista 3D: aspecto", () => {
 
   it("calidades: la baja no suma lo caro y la mínima es un subconjunto de la baja", () => {
     for (const k of ["posproceso", "matas", "sombraSuave"] as const) expect(GRAFICOS.baja[k]).toBe(false);
-    for (const [k, v] of Object.entries(GRAFICOS.minima)) if (v) expect(GRAFICOS.baja[k as keyof typeof GRAFICOS.baja]).toBe(true);
+    for (const [k, v] of Object.entries(GRAFICOS.minima)) if (v === true) expect(GRAFICOS.baja[k as keyof typeof GRAFICOS.baja]).toBe(true);
     expect(GRAFICOS.alta.posproceso).toBe(false); // medido: +44 % del cuadro por un brillo que los halos ya dan
     // Las matas van con el detalle alto de la malla, que es el de la calidad alta.
     expect(GRAFICOS.alta.matas).toBe(AJUSTES.alta.detalle === "alto");
@@ -56,6 +56,15 @@ describe("vista 3D: aspecto", () => {
   it("niebla y sombra siguen a la distancia de la cámara", () => {
     expect(nieblaDe(60).cerca).toBeGreaterThan(nieblaDe(20).cerca);
     expect(nieblaDe(20).lejos).toBeGreaterThan(nieblaDe(20).cerca);
+    // Con tope de dibujo, la niebla se cierra antes del plano lejano, y el plano lejano queda lejos del punto mirado.
+    for (const m of ["alta", "baja", "minima"] as const)
+      for (const d of [6, 34, 90, 160]) {
+        const far = lejosDe(d, GRAFICOS[m].tope);
+        expect(far).toBeGreaterThan(d * 2);
+        expect(nieblaDe(d, far).lejos).toBeLessThan(far);
+        expect(nieblaDe(d, far).cerca).toBeLessThan(nieblaDe(d, far).lejos);
+      }
+    expect(GRAFICOS.baja.tope).toBeLessThan(GRAFICOS.alta.tope);
     expect(radioSombra(5, 40)).toBe(12);
     expect(radioSombra(500, 40)).toBe(40);
   });
