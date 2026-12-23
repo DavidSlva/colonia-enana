@@ -13,9 +13,9 @@ Cada cimiento resume una decisión de David o una regla de trabajo. El detalle v
 
 ## Plataforma y escala
 
-5. **Celular primero.** Pantalla chica (384 px de ancho), controles táctiles (objetivos de 44 px o más, letra de 12 px o más), partidas cortas, poca información a la vez. Ver "Cómo se juega: RimWorld en el celular".
+5. **PC y celular, en 3D.** El juego se diseña para PC con GPU (ratón, teclado, pantalla grande) y sigue jugable en el celular cuando el teléfono alcanza (una prueba de 8 s al abrir y otra a los 5 minutos eligen 3D alta, baja o mínima; si no alcanza, el 2D anterior queda congelado como respaldo). Mismos paneles, que en el celular se abren como hoja inferior y en PC como columna; en el celular, objetivos táctiles de 44 px o más y letra de 12 px o más; partidas que se pueden cortar en cualquier momento. La vista es 3D low-poly generada por código (sin texturas, color por vértice según material, silueta propia por cosa; se lee primero por forma y brillo y después por color). Decidido por David el 23 de diciembre de 2026. Ver "Vista 3D" en diseno.md y el criterio "si alcanza" en decisiones.
 6. **Sin servidor por ahora.** Toda la simulación corre en el teléfono, en un Web Worker. Determinista (misma semilla, misma partida) y guardar a mitad y seguir es igual a no guardar.
-7. **Escala por niveles de detalle.** Meta confirmada en el teléfono de David: 500 colonos detallados (N0) + 10 000 resumidos (N1), media ≤ 0,5 ms y máximo ≤ 8 ms por tick, dibujo a 60 fps. Lo que está lejos o no se mira se resume (N1, N2, ciudades dormidas). Cada sistema nuevo mide su costo con esa escala.
+7. **Escala por niveles de detalle.** Meta confirmada en el teléfono de David: 500 colonos detallados (N0) + 10 000 resumidos (N1), media ≤ 0,5 ms y máximo ≤ 8 ms por tick, dibujo a 60 fps en PC con GPU integrada de gama media en calidad alta a 1080p con 500 colonos a la vista, y 30 fps sostenidos en el celular en calidad baja. Lo que está lejos o no se mira se resume (N1, N2, ciudades dormidas). Cada sistema nuevo mide su costo con esa escala.
 
 ## Mundo y simulación
 

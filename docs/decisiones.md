@@ -2617,7 +2617,7 @@ La batería lenta sobre 1eea107 (Actions, run 50447353661) falló en tres prueba
 
 ## 2026-12-23 · Propuesta: pasar a 3D
 
-**Estado: propuesta, no decidida.** David pidió (2026-12-23): *"Quiero que hagamos que sea 3d. Ya no sera in pixelart y deberia ser jugable en un pc con gpu"* y luego precisó: *"Pc y celular siempre y cuando alcance el celu"*. Esta entrada evalúa cómo hacerlo, con lo medido en un prototipo (rama `prototipo-3d`: `tres.html`, `src/tres/`, `src/client/tres-worker.ts`). No cambia `docs/cimientos.md`: eso se hace cuando David decida. Hasta entonces mandan los cimientos 5 y 7 y la pregunta 7 (pixel art).
+**Estado: adoptada el 23 de diciembre de 2026** (ver "Se deja fijo el 3D" al final). David pidió (2026-12-23): *"Quiero que hagamos que sea 3d. Ya no sera in pixelart y deberia ser jugable en un pc con gpu"* y luego precisó: *"Pc y celular siempre y cuando alcance el celu"*. Esta entrada evalúa cómo hacerlo, con lo medido en un prototipo (rama `prototipo-3d`: `tres.html`, `src/tres/`, `src/client/tres-worker.ts`). No cambia `docs/cimientos.md`: eso se hace cuando David decida. Hasta entonces mandan los cimientos 5 y 7 y la pregunta 7 (pixel art).
 
 ### Qué hace el prototipo
 
@@ -2740,3 +2740,10 @@ Con el selector en Auto, la emulación del Pixel 7 (SwiftShader) quedó en 3D m�
 **Decisión.** Modelos hechos por código (`src/tres/modelos/`), cada uno partido en piezas rígidas (tronco, piernas, brazos, cabeza, barba, herramienta…) que el motor dibuja como `InstancedMesh`, una por pieza: 500 enanos son unas 17 a 35 llamadas de dibujo. La animación es por piezas (andar, cavar, dormir, comer, hilar) y el color va por vértice con variación por cara y por instancia (el `dwarfLook` de cada enano), sin texturas. Dos detalles: alto (PC) y bajo (celular: la mitad de triángulos, sin partículas ni adornos). Lo que es parte del terreno y no se mueve (árboles, matorrales, plantas, peñascos, ruinas, escaleras, el aro de la hoguera, el marco del bancal) va como `PiezaMalla` y se funde en la malla del bloque (`piezas.ts`, sin three, para el worker del mallado). Cada estado de la vista 2D tiene su muestra en `inventario.ts`; la galería `tres.html?galeria=1` las muestra todas con su nombre y las pruebas comprueban que ninguna capa quede sin modelo.
 
 **Por qué.** Piezas rígidas instanciadas cuestan casi nada en CPU y una llamada por pieza en la GPU; los huesos multiplicarían el costo por enano. El color por vértice da el estilo plano y legible que reemplaza al pixel art sin pintar texturas. Medido: 500 enanos en alto, unos 300 000 triángulos; en bajo, 152 000 (en un celular de gama media cabe, en un PC con GPU sobra).
+
+## 2026-12-23 · Se deja fijo el 3D
+
+- **Duda:** con el dibujo 3D completo ya en el juego, faltaba que David confirmara el cambio para escribirlo en los cimientos.
+- **Decisión de David:** *"Dejemos fijo 3d"* (23 de diciembre de 2026). No informó todavía cómo anda en su teléfono, así que el criterio "si alcanza" y el 2D de respaldo siguen como estaban.
+- **Qué cambió en `docs/cimientos.md`:** el cimiento 5 pasa de "Celular primero" a "PC y celular, en 3D" con la redacción propuesta (incluye el estilo low-poly generado por código, que reemplaza la pregunta 7); el cimiento 7 cambia "60 fps" por 60 fps en PC con GPU integrada de gama media a 1080p y 30 fps en el celular en calidad baja. La simulación y su costo por tick no cambian.
+- **Consecuencias:** cada ficha de vista nueva se dibuja en 3D (cimiento 19); el 2D (`render.ts`, `src/art/`) queda congelado y no recibe lo nuevo; `docs/experiencia/visual.md` se reescribe para el 3D en el tramo 3. Pendiente medir en el teléfono de David.
