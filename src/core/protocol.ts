@@ -36,7 +36,9 @@ export type PlayerCommand =
     >
   | SaberCommand
   /** Fase 9a (src/core/guerra): comprar la paz, pedirla, ofrecer una prenda o una boda (lo valida guerra/index.ts). */
-  | Extract<Command, { type: "guerra" }>;
+  | Extract<Command, { type: "guerra" }>
+  /** Fase 8e (criaturas, contrato C0): sin manejador todavía; el worker la reenvía cuando un tramo la atienda. */
+  | import("./criaturas/api").CriaturaCommand;
 
 export type ToSim =
   /**
@@ -721,6 +723,8 @@ export interface Snapshot {
   tres?: TresFoto;
   /** Fase 9 (contrato en guerra/api.ts): guerra y paz para el panel ⚔ (lo llenan 9a y 9b; lo dibuja 9f). */
   guerra?: GuerraView;
+  /** Fase 8e (criaturas, contrato C0): bestiario, Grandes, rastros, nidos y velos. Solo cuando cambia; nadie lo llena aún. */
+  criaturas?: import("./criaturas/api").CriaturasVista;
 }
 
 /**

@@ -66,6 +66,20 @@ export interface Dificultad {
   cartaHondura: boolean;
   avisoLinaje: boolean;
   desbordeMata: boolean;
+  /**
+   * Fase 8e (criaturas, C0; docs/diseno.md "Criaturas fantásticas", Integración → Dificultad). % de lo que hacen las
+   * Grandes: más despiertas a la vez, apetitos y crías más seguido (calmo: duermen el doble).
+   */
+  bestiasPct: number;
+  /** % de los días mínimos de la escalera de avisos; nunca baja de ESCALERA_PCT_MIN (criaturas/api.ts). */
+  escaleraPct: number;
+  /** ¿Una Grande puede matar en el acto? (calmo: no; deja heridos graves con fiebre). */
+  grandeMata: boolean;
+  /**
+   * Escalones de la escalera de una Grande que usa esta dificultad (sin él, los cinco). Puerta abierta para la
+   * propuesta "un juego desquiciado" (sin decidir): hoy `escalonesDe` exige los cinco.
+   */
+  escalera?: readonly import("../core/criaturas/api").Escalon[];
 }
 
 export const DIFICULTADES: readonly Dificultad[] = [
@@ -96,6 +110,9 @@ export const DIFICULTADES: readonly Dificultad[] = [
     cartaHondura: true,
     avisoLinaje: true,
     desbordeMata: false,
+    bestiasPct: 50,
+    escaleraPct: 150,
+    grandeMata: false,
   },
   {
     id: "clasico",
@@ -124,6 +141,9 @@ export const DIFICULTADES: readonly Dificultad[] = [
     cartaHondura: true,
     avisoLinaje: true,
     desbordeMata: false,
+    bestiasPct: 100,
+    escaleraPct: 100,
+    grandeMata: true,
   },
   {
     id: "caotico",
@@ -152,6 +172,9 @@ export const DIFICULTADES: readonly Dificultad[] = [
     cartaHondura: true,
     avisoLinaje: true,
     desbordeMata: false,
+    bestiasPct: 200,
+    escaleraPct: 100,
+    grandeMata: true,
   },
 ];
 

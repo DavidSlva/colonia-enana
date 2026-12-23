@@ -10,14 +10,16 @@ export const enum Clase {
   Peste = 1,
   Hambruna = 2,
   Hueste = 3,
+  /** Fase 8e (criaturas, C0): una Grande arrasa una aldea de un clan (con refugiados posibles). Lo crea C4. */
+  Bestia = 4,
 }
 
-export const CLASE_ID = ["guerra", "peste", "hambruna", "hueste"] as const;
+export const CLASE_ID = ["guerra", "peste", "hambruna", "hueste", "bestia"] as const;
 /** Signo de cada clase en el mapa y en la lista (se lee sin color). */
-export const CLASE_ICONO = ["⚔", "☠", "∅", "⚑"] as const;
+export const CLASE_ICONO = ["⚔", "☠", "∅", "⚑", "Ѡ"] as const;
 
 /** Por qué pasó (se guarda como texto corto: agregar al final). */
-export type Causa = "codicia" | "rencor" | "agravio" | "hacinamiento" | "contagio" | "invierno" | "guerra";
+export type Causa = "codicia" | "rencor" | "agravio" | "hacinamiento" | "contagio" | "invierno" | "guerra" | "bestia";
 
 /** Quién trae la noticia (se guarda: agregar al final). */
 export const enum Portador {
@@ -51,6 +53,7 @@ export function hechoTexto(k: Clase, a: string, b: string, n: number): string {
   if (k === Clase.Guerra) return `los ${a} y los ${b} pelean (unos ${n} muertos)`;
   if (k === Clase.Peste) return `una peste mata a unos ${n} en el clan ${a}`;
   if (k === Clase.Hambruna) return `hay hambre en el clan ${a} (unos ${n} muertos)`;
+  if (k === Clase.Bestia) return `una bestia arrasa una aldea del clan ${a} (unos ${n} muertos)`;
   return `una hueste del clan ${a}, unos ${n}, marcha hacia aquí`;
 }
 

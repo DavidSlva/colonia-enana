@@ -12,6 +12,7 @@ export const CAUSA_TEXTO: Readonly<Record<CausaCaida, string>> = {
   derrumbe: "un derrumbe",
   frio: "los inviernos largos",
   abandono: "el abandono: la gente se fue yendo",
+  bestia: "una bestia", // 8e (criaturas): solo en historias v2
 };
 
 /** Cómo cayó un lugar, en una frase corta ("lo quemaron los X", "se lo tragó el río"). */
@@ -31,6 +32,8 @@ export function caidaFrase(causa: CausaCaida, por: string | null): string {
       return "lo dejaron tras inviernos que no terminaban";
     case "abandono":
       return "se fue quedando vacío";
+    case "bestia":
+      return "lo arrasó una bestia que todavía se nombra";
   }
 }
 
@@ -50,6 +53,7 @@ export const RESTO_TEXTO: Readonly<Record<Resto, string>> = {
   muro: "muros caídos",
   tumbas: "tumbas",
   hogar: "hogares fríos",
+  garras: "marcas de garras en la piedra y huesos enormes",
 };
 
 /** Forma y material de un artefacto según lo que sabía su pueblo (saber → forma). Orden: el primero que sepa. */
@@ -113,6 +117,13 @@ export const ANTES = {
   cuentan: (clan: string, linea: string) => `Los del clan ${clan} contaron algo de antes: ${linea}`,
   ruinaVista: (lugar: string, linea: string) => `Desde las lomas se ve ${lugar}: ${linea}`,
   agravioViejo: (lo: string) => `lo que les hicieron los de antes: ${lo}`,
+  /** Fase 8e (criaturas, C0): línea genérica de los sucesos de bestia (C3 los cuenta con el nombre de la bestia). */
+  bestia: (k: "bestia_llega" | "bestia_mata" | "bestia_herida" | "bestia_duerme" | "bestia_muere", p: string, quien: string) =>
+    k === "bestia_llega" ? `Llega una bestia a la tierra de los ${p}.`
+    : k === "bestia_mata" ? `Una bestia mata a ${quien || "gente"} de los ${p}.`
+    : k === "bestia_herida" ? `${quien || "Alguien"}, de los ${p}, hiere a una bestia.`
+    : k === "bestia_duerme" ? "Una bestia se duerme y deja de oírse."
+    : `Muere una bestia que asolaba a los ${p}.`,
 } as const;
 
 /** Fase 8b: ruinas en el mapa local, estudio, hallazgos, la tablilla, el lingote del río y reclamar. */
