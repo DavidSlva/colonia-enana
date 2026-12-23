@@ -1612,3 +1612,15 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### VISTA3D-02 · Vista 3D, tramo 2: motor e integración en el juego · P1 · L (2026-12-23)
 - ✅ **Hecho (rama `tres-motor`, 97f46fa).** Lotes de 32 × 32 en un worker de mallado, solo niveles visibles; sombras cerca; foto por bloques sin huella (`vistaLog` de `setMark`/`clearMark`/`setMat`); el 3D en `index.html` con prueba de calidad de 8 s (y a los 5 min), ajuste Menú → Sonido y avisos → Vista, motor con `import()`, toques y arrastres por la misma lógica del 2D, contrato `src/tres/modelos/api.ts`. Decisión "Vista 3D en el juego"; ficha "Vista 3D" en `docs/diseno.md`.
 - Queda: los modelos de todo lo que dibuja el 2D (rama `tres-modelos`); medir en el teléfono de David (`tres.html?bench=1` y el juego en Auto: el registro dice qué eligió); las pistas que dicen "dos dedos" (en el 3D un dedo mueve la vista); cambiar de baja a alta a mano no prende el antialias hasta recargar; tramo 3 (atajos, ratón encima, paneles en columna); WebGPU.
+
+## Magia y dioses (diseño del 23 de diciembre de 2026)
+
+Tramos de "Magia y dioses" en `docs/diseno.md`; cada uno trae sus pruebas (T1 a T9).
+
+- **MD0 · Contrato y contenido** · S · tipos de `dioses/api.ts` y `magia/api.ts`, `ArcanoGanchos` vacíos en `events/state.ts`, textos y campos de dificultad. **CA:** `npm test` igual que antes (T2) y T7.
+- **MD1 · Los que despiertan** · L · depende de MD0. **CA:** T1, T2, T6 y, en Actions, T3 y T5.
+- **MD2 · Ruego, Marcas y Vigilia** · L · depende de MD0. **CA:** T1, T4 (en Actions), T6.
+- **MD3 · Profanación, maldiciones y reliquias** · M · depende de MD0 (y MD1 para lo real). **CA:** T3.
+- **MD4 · Mezcla y Callada** · M · depende de MD2 y del diseño de criaturas.
+- **MD5 · Vista 3D y pantalla** · L · depende de MD0. **CA:** T9 con capturas en PC y Pixel 7.
+- **MD6 · El mundo** · M · depende de MD0 y MD1. **CA:** T8.
