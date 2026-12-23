@@ -167,7 +167,7 @@ export interface MedidorView {
    * hay frente a la meta en la etiqueta ("nacidos en la colonia (0 de 2)", valor 0, max 30): lo que falta es
    * `max - value`. Las que no tienen `max` son ajustes (decisiones, muertes, crisis).
    */
-  reasons: { label: string; value: number; max?: number }[];
+  reasons: { label: string; value: number; max?: number; nota?: string }[];
 }
 
 export const enum EraFase {
