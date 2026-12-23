@@ -9,7 +9,7 @@
  */
 
 /** Dominios del saber (docs/diseno.md, "Dominios"). */
-export const DOMINIOS = ["subsistencia", "materiales", "energia", "construccion", "salud", "transporte", "guerra", "instituciones", "pensamiento"] as const;
+export const DOMINIOS = ["subsistencia", "materiales", "energia", "construccion", "salud", "transporte", "guerra", "instituciones", "pensamiento", "arcano"] as const;
 export type Dominio = (typeof DOMINIOS)[number];
 
 /** Eras. Solo las dos primeras se juegan en la fase 5. */

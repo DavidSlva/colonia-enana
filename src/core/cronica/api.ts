@@ -222,3 +222,15 @@ export const IDIOMA_BLOB = "idioma";
  *           | { type: "biografia"; view: BiografiaView } | { type: "mitos"; list: MitoView[] }
  * (el mensaje viejo "chronicle" ya no existe).
  */
+
+/**
+ * "Magia y dioses" (MD0): familias de hechos `HechoTipo.Otro` por prefijo de `s` (se piden con `prefijo`, como las de
+ * `ConsultaHechos.prefijo`). Las escriben MD1 a MD4; los actos de importancia 3 nombran el año.
+ *  - "dios:"         despierta, senal, favor, aviso, castigo, milagro, avatar, duerme, olvidado (y lo desquiciado:
+ *                    antojo, celos, doble_filo, partido): "dios:<acto>:<esfera>";
+ *  - "magia:"        primera vez de cada técnica, marca que sostuvo, visión, mezcla fallida, habló con un muerto y los
+ *                    desbordes: "magia:<técnica>:<qué>", "magia:desborde:<desborde>";
+ *  - "profanacion:"  lo profanado: "profanacion:<altar|templo|reliquia|sierva|santuario>";
+ *  - "maldicion:"    cae, se sabe, se levanta, pasa al hijo: "maldicion:<desvelado|seco|mudado>:<qué>".
+ */
+export const PREFIJOS_ARCANOS = ["dios:", "magia:", "profanacion:", "maldicion:"] as const;
