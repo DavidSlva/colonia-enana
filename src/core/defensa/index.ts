@@ -1,0 +1,1530 @@
+/**
+ * Fase 9, tramo 9b: LA DEFENSA Y EL CHOQUE EN LA CIUDAD (docs/diseno.md, "Fase 9: guerra y diplomacia", reglas 7, 8 y
+ * 10; decisión "Fase 9b: la defensa y el choque en la ciudad" en docs/decisiones.md). Contrato en `guerra/api.ts`;
+ * la fórmula, la de `guerra/formula.ts` (la misma del choque resumido de 9d).
+ *
+ *  - LA GUARDIA (regla 7): un oficio con su ajuste de tres niveles (Pocos 1 de 15 adultos, Lo justo 1 de 8, Muchos 1
+ *    de 4). Se elige una vez por día por Combate, valentía y sin hijos chicos, sin cambiar a nadie sin motivo; el
+ *    jugador saca o pone a alguien. Con una amenaza a la vista (o con más de "Pocos") practica unas horas por día:
+ *    sube Combate (el doble con el poste de golpes del patio de armas) y deja ese trabajo sin hacer (la pantalla dice
+ *    cuánto). En paz y en Pocos no hace nada que cambie la partida: el hash de una partida sin guerra no se mueve.
+ *  - LA DEFENSA QUE SE PREPARA SOLA (cimiento 13): con una amenaza (una hueste de la 8c en marcha, una hueste en el
+ *    mapa, una bestia que viene o el gancho `ganasHook` de 9a en "afilan hachas") el planificador del día suma
+ *    necesidades de defensa: muro en las bocas que nadie usó en un día (dejan la principal), la tranca de la puerta,
+ *    el mojón del vigía (W5), el poste de golpes (W8) y el estandarte (W9); con carta, la puerta de la boca (W4), la
+ *    zanja de puntas (W6) y el humo en la boca (W7). Decide el jugador: armar a todos, el techo suelto (W7b) y anegar
+ *    la vega. Todo nace fantasma un día (Quitar, No aquí) y lo levanta un colono (JOB_DEFENSA). Los muros van por el
+ *    menú 🔨 (`construirOf(sim).orden("muro")`), con su fantasma de siempre.
+ *  - LA HUESTE EN EL MAPA (hostiles.ts): llega por el borde, acampa frente a la boca (W10) y pide la POSTURA con una
+ *    carta que pausa siempre (Cerrar la boca, Salir al paso, Tratar) y dice "lo que se espera" de cada una, calculado
+ *    con `resolverResumido` sobre cinco futuros. Cerrar: la boca se tapa (la puerta o una barricada: la casilla de la
+ *    escalera se vuelve roca hasta que se abre o la rompen), el enemigo saquea lo de arriba un poco cada día y golpea
+ *    la boca más floja una vez por día; se va si se le acaba la comida. Salir: choque en el campo. Tratar: dar lo que
+ *    piden (o el gancho `tratarHook` de 9a).
+ *  - EL CHOQUE POR LANCES (regla 8): uno por hora de juego, con el flujo "choque". Trampas que saltan la primera vez
+ *    y que el clan recuerda (la próxima rinden un tercio: prueba 7); el aguante que se rompe; el bando que cede.
+ *  - HERIDAS (regla 10): leve y grave con `injure` (la grave con su fiebre de siempre); una de cada tres graves deja
+ *    secuela (cojera, un ojo, la mano, la cara: se ve, pesa en el ánimo y da epíteto); la de muerte deja al herido
+ *    caído de 6 a 24 horas con su carta (lo que ayuda: llevarlo adentro, un curandero, una hoguera) y el desenlace por
+ *    `heridas.ts`; el DESENLACE lo pide a la enfermería (`st.enfermeria.desenlace`, tramo E3) y, mientras no esté,
+ *    nadie muere por la herida de muerte en ninguna dificultad (ni en el acto): `ENFERMERIA_NULA_9B`.
+ *  - LO QUE QUEDA: botín (lo que llevaban), caídos enemigos (carta: curarlos y devolverlos, que se queden hasta la paz
+ *    o dejarlos ir), cautivos con nombre que vuelven con la paz (`liberarCautivos`), la piedra de los caídos (W14) y
+ *    la crónica (familia "defensa:").
+ *
+ * Lo que da a los demás: `defensaOf(sim)` con `fuerzaVista()` (para las ganas de 9a), `choque(entrada, o)` (empieza
+ * el choque en la ciudad con una hueste: lo llama 9a cuando la de la 8c llega y no se le da nada), `alChoque`
+ * (oyentes del resultado: `registrarChoque` de 9a, la crónica de 9g), `liberarCautivos`, `vistaGuerra()` (la parte
+ * `postura` y `guardia` de `GuerraView`) y `capa(z)` (lo que dibuja la vista 3D, `Snapshot.defensa`).
+ *
+ * COSTO (cimiento 7): en paz, una pasada por hora que sale al instante y una por día que elige la guardia (O(adultos)).
+ * En un choque, un lance por hora en O(luchadores) con enteros y un camino de marcha por grupo, calculado una vez.
+ * Bloque "defensa" (JSON, FORMAT 1). Una partida vieja sin bloque empieza en paz.
+ */
+import { Activity, Tier } from "../agents";
+import { Tile } from "../map";
+import type { Sim, Command } from "../sim";
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
+import { HechoTipo } from "../cronica/api";
+import { eventsOf } from "../events";
+import { injure, addMoodThought } from "../events/effects";
+import { heridaDeMuerte, ayudaHerida, salvadoDeMuerte, muerePorHerida } from "../events/heridas";
+import type { SystemsState } from "../systems/state";
+import { JOB_DEFENSA, SKILL_COMBATE } from "../systems/worktypes";
+import { cancelJob } from "../systems/jobs";
+import { obrasOf, sitioDefensa, defensaPide } from "../systems/obras";
+import { construirOf } from "../systems/construir";
+import { huertosOf } from "../systems/huertos";
+import { exteriorOf } from "../exterior";
+import { worldOf } from "../world";
+import {
+  DEFENSA_BLOB,
+  FLUJO_CHOQUE,
+  HORAS_HERIDA_MUERTE,
+  LANCES,
+  TICKS_POR_HORA,
+  amenazasValidas,
+  armasDe,
+  ganchosDe,
+  modsDe,
+  magiaConocida,
+  type BandoId,
+  type CausaVista,
+  type ChoqueEntrada,
+  type ChoqueResultado,
+  type Golpe,
+  type GrupoResumido,
+  type GuerraView,
+  type Luchador,
+  type Lugar,
+  type Modificador,
+  type Postura,
+  type TrampaEnFrente,
+} from "../guerra/api";
+import { lance, aguante, aguanteInicial, cede, cabezas, fuerzaLuchador } from "../guerra/formula";
+import { DEFENSA_DIF, DEF, GUARDIA_DE, GUARDIA_NOMBRE, NIVELES_GUARDIA, OBRA_DEF, SECUELA, SECUELAS, type DefensaDif, type DefensaObraTipo, type NivelGuardia, type SecuelaTipo } from "../../content/defensa";
+import { DIFICULTAD_POR_DEFECTO, type DificultadId } from "../../content/dificultad";
+import { adultos, valentia, hijosChicos, nuestros, grupoEnemigo, esperar, lugarDe, type Espera } from "./choque";
+import { FaseHostil, marchaDe, campDe, frenteDe, ticksAlCamp, posEnemigo, TICKS_POR_PASO, DIBUJA_MAX, type Hostil, type Marcha } from "./hostiles";
+
+export { FaseHostil, type Hostil } from "./hostiles";
+const FORMAT = 1;
+const DAY = TICKS_PER_DAY;
+const HORA = TICKS_POR_HORA;
+/** Desfases de los sistemas (no chocan con los de exterior y obras). */
+const OFF_HORA = 13;
+const OFF_DIA = 617;
+/** Horas de práctica por día de la guardia. */
+const HORAS_PRACTICA = 4;
+/** Hora del día en que el asedio golpea la boca y en que saquean lo de arriba. */
+const HORA_ASALTO = 10;
+const HORA_SAQUEO = 20;
+/** Una victoria cuenta para la fuerza vista durante un año. */
+const VICTORIA_VALE = TICKS_PER_YEAR;
+/** Una propuesta rechazada no vuelve en un año. */
+const VETO_TICKS = TICKS_PER_YEAR;
+
+/** Estado de una obra de defensa. */
+export const enum ObraDefEstado {
+  Fantasma = 0,
+  Obra = 1,
+  Hecha = 2,
+  /** Propuesta con carta, esperando respuesta. */
+  Propuesta = 3,
+}
+
+export interface ObraDef {
+  id: number;
+  k: DefensaObraTipo;
+  /** Casilla (la boca, para el muro y la puerta). */
+  pos: number;
+  e: ObraDefEstado;
+  t: number;
+  card: number;
+  causa: string;
+  /** Puerta: aguante que le queda (y tranca puesta); humo: encendido; piedra: muescas. */
+  hp?: number;
+  tranca?: boolean;
+  n?: number;
+}
+
+/** Tipos de objeto de la capa `Snapshot.defensa` (de a seis: tipo, x, y, a, b, c). */
+export const DEF_PUERTA = 1, DEF_VIGIA = 2, DEF_ZANJA = 3, DEF_HUMO = 4, DEF_TECHO = 5, DEF_PATIO = 6, DEF_ESTANDARTE = 7, DEF_PIEDRA = 8;
+export const DEF_TIENDA = 9, DEF_FOGATA = 10, DEF_ENEMIGO = 11, DEF_GUARDIA = 12, DEF_CAIDO = 13, DEF_SECUELA = 14, DEF_CAUTIVO = 15;
+export const DEF_STRIDE = 6;
+const TIPO_CAPA: Record<DefensaObraTipo, number> = { muro: 0, tranca: 0, vigia: DEF_VIGIA, patio: DEF_PATIO, estandarte: DEF_ESTANDARTE, piedra: DEF_PIEDRA, puerta: DEF_PUERTA, zanja: DEF_ZANJA, humo: DEF_HUMO, techo: DEF_TECHO };
+
+/** El panel 🛡 Defensa (SlowInfo.defensa). */
+export interface DefensaSlow {
+  nivel: number;
+  niveles: { nombre: string; n: number }[];
+  guardia: { p: number; nombre: string; combate: number; secuela: string }[];
+  costo: string;
+  practica: boolean;
+  armar: boolean;
+  amenaza: string | null;
+  obras: { pos: number; nombre: string; icono: string; estado: string; causa: string }[];
+  hostiles: { nombre: string; n: number; fase: string; postura: string; comida: number }[];
+  cautivos: number;
+  vega: boolean;
+  techo: boolean;
+  fuerza: string[];
+}
+
+interface Muerte {
+  p: number;
+  a: number;
+  /** Cuándo cayó y cuándo vence el plazo. */
+  t0: number;
+  t: number;
+  de: string;
+  card: number;
+}
+interface Cautivo {
+  id: number;
+  bando: BandoId;
+  nombre: string;
+  desde: number;
+}
+interface Cerrada {
+  pos: number;
+  hp: number;
+  max: number;
+  /** Tipo de casilla que tenía (la escalera). */
+  tile: number;
+}
+interface ChoqueVivo {
+  h: number;
+  lance: number;
+  max: number;
+  donde: "campo" | "boca" | "puerta";
+  ag: [number, number];
+  nos: number[];
+  caidos: number[];
+  golpes: Golpe[];
+  causas: string[];
+  boca: number;
+  mods: Modificador[];
+  /** Trampas que ya saltaron en este choque. */
+  saltaron: number[];
+}
+
+export interface LlegadaOpts {
+  nombre: string;
+  razon?: string;
+  piedra?: number;
+  mineral?: number;
+  /** Días de comida (si falta, el de la dificultad). */
+  comida?: number;
+  /** Borde de entrada (0 N, 1 E, 2 S, 3 O); si falta, sale del bando. */
+  borde?: number;
+  /** Jefe con nombre (si falta, "su jefe"). */
+  jefe?: string;
+}
+
+const claveBando = (b: BandoId): string => (b.k === "colonia" || b.k === "hija" ? `${b.k}:${b.ciudad}` : b.k === "clan" ? `clan:${b.clan}` : `bestia:${b.id}`);
+const idiv = (a: number, b: number) => Math.trunc(a / b);
+
+/**
+ * La costura con la enfermería (diseño "Enfermería y zonas": `EnfermeriaHook` de src/core/enfermeria/api.ts, que
+ * todavía no está en main). Solo lo que la 9b llama, con la misma forma; cuando llegue, `st.enfermeria` lo cumple.
+ */
+export interface EnfermeriaDesenlace {
+  desenlace(persona: number, de: string, horasPasadas: number): { muere: boolean; secuela: string | null; causa: string[] };
+  secuelaDe(persona: number, propuesta: string): string;
+}
+/** Sin enfermería: nadie muere por la herida de muerte; la secuela propuesta queda. */
+export const ENFERMERIA_NULA_9B: EnfermeriaDesenlace = {
+  desenlace: () => ({ muere: false, secuela: null, causa: [] }),
+  secuelaDe: (_p, propuesta) => propuesta,
+};
+
+export class Defensa {
+  dif: DificultadId;
+  nivel: NivelGuardia = "pocos";
+  armar = false;
+  /**
+   * ¿Ya pasó algo de la defensa en esta partida (una amenaza, una orden, una hueste)? Hasta entonces el bloque
+   * "defensa" no existe (no entra en `stateHash`: una partida sin guerra da el mismo hash que antes de la 9b) y la
+   * guardia se calcula al vuelo, pura, de la gente de ese momento.
+   */
+  activo = false;
+  private _guardia: number[] = [];
+  private _guardiaTick = -1;
+  /** Guardia de hoy (personas). */
+  get guardia(): number[] {
+    if (this.activo) return this._guardia;
+    if (this._guardiaTick !== this.sim.tick) {
+      this._guardiaTick = this.sim.tick;
+      this._guardia = this.calcularGuardia();
+    }
+    return this._guardia;
+  }
+  set guardia(v: number[]) {
+    this._guardia = v;
+  }
+  /** Lo que pidió el jugador (sacar o poner). */
+  fuera: number[] = [];
+  dentro: number[] = [];
+  obras: ObraDef[] = [];
+  /** Lo que cada bando recuerda que le saltó ("clan:3:zanja"). */
+  vistas: string[] = [];
+  hostiles: Hostil[] = [];
+  choqueVivo: ChoqueVivo | null = null;
+  muertes: Muerte[] = [];
+  cautivos: Cautivo[] = [];
+  secuelas: { p: number; k: SecuelaTipo }[] = [];
+  cerradas: Cerrada[] = [];
+  /** Carta de los caídos enemigos: carta, grupo y cuántos. */
+  caidos: { card: number; h: number; n: number; bando: BandoId; nombre: string } | null = null;
+  /** Uso de las bocas medido bajo amenaza: boca → veces que se vio a alguien en ella; desde qué tick se mide. */
+  uso: [number, number][] = [];
+  usoDesde = -1;
+  /** Vetos de propuestas rechazadas: tipo → hasta qué tick. */
+  vetos: [string, number][] = [];
+  /** Tick de la última victoria y muertos de la colonia en guerra (para la piedra de los caídos). */
+  victoria = -1;
+  muertos = 0;
+  vega = -1;
+  sig = 1;
+  version = 0;
+  /** Gancho de 9a: el tramo de ganas más alto de los clanes ("afilan"/"puerta" = amenaza) con su nombre. */
+  ganasHook: (() => { nombre: string; afilan: boolean } | null) | null = null;
+  /** Gancho de 9a para "Tratar" (la última oferta): true si se fueron. Sin él, se da lo que piden si alcanza. */
+  tratarHook: ((h: Hostil) => boolean) | null = null;
+  /** Oyentes del resultado de cada choque (9a `registrarChoque`, 9g la crónica). */
+  alChoque: ((r: ChoqueResultado, h: Hostil) => void)[] = [];
+  private marchas = new Map<number, Marcha>();
+  private hechas = 0;
+
+  constructor(
+    readonly sim: Sim,
+    readonly st: SystemsState,
+  ) {
+    this.dif = exteriorOf(sim)?.dif.id ?? DIFICULTAD_POR_DEFECTO;
+  }
+
+  get D(): DefensaDif {
+    return DEFENSA_DIF[this.dif];
+  }
+
+  // ------------------------------------------------------------------ amenaza
+
+  /** ¿Hay una amenaza a la vista? Devuelve quién (para la causa) o null. Solo lee. */
+  amenaza(): string | null {
+    for (const h of this.hostiles) if (h.fase !== FaseHostil.Fuera) return h.nombre;
+    const ex = exteriorOf(this.sim);
+    if (ex) {
+      const w = worldOf(this.sim);
+      for (const q of ex.huestes) if (q.e >= 1 && q.e <= 3) return w?.world.clans[q.c]?.name ? `los ${w.world.clans[q.c].name}` : "una hueste";
+    }
+    const g = this.ganasHook?.();
+    if (g?.afilan) return g.nombre;
+    for (const a of amenazasValidas(ganchosDe(this.sim))) if (a.avisoTick <= this.sim.tick) return a.causa;
+    return null;
+  }
+
+  private ev() {
+    return eventsOf(this.sim)?.ctx;
+  }
+
+  private nombreDe(p: number): string {
+    return this.sim.names[p] ?? "Alguien";
+  }
+
+  private agenteDe(p: number): number {
+    const ag = this.sim.agents;
+    for (let a = 0; a < ag.count; a++) if (ag.tier[a] !== Tier.Free && ag.nameId[a] === p) return a;
+    return -1;
+  }
+
+  private herido(p: number): boolean {
+    return this.ev()?.injured(p) ?? false;
+  }
+
+  // ------------------------------------------------------------------ la guardia
+
+  /** Cuántos van a la guardia con este nivel y estos adultos. */
+  cuantos(nAdultos: number, nivel = this.nivel): number {
+    if (nAdultos < 3) return 0;
+    return Math.max(1, Math.ceil(nAdultos / GUARDIA_DE[nivel]));
+  }
+
+  /** Elige la guardia del día (estable: quien ya estaba suma, nadie cambia sin un motivo). */
+  elegirGuardia(): void {
+    if (!this.activo) return; // al vuelo (getter)
+    const nueva = this.calcularGuardia();
+    if (nueva.length !== this._guardia.length || nueva.some((p, k) => p !== this._guardia[k])) {
+      this._guardia = nueva;
+      this.version++;
+    }
+  }
+
+  private calcularGuardia(): number[] {
+    const sim = this.sim;
+    const ad = adultos(sim);
+    const n = this.cuantos(ad.length);
+    const antes = new Set(this.activo ? this._guardia : []);
+    const fuera = new Set(this.fuera);
+    const cand: { p: number; s: number }[] = [];
+    for (const a of ad) {
+      const p = sim.agents.nameId[a];
+      if (fuera.has(p)) continue;
+      let s = (sim.people?.skillLevel(p, SKILL_COMBATE) ?? 0) * 10 + idiv(valentia(sim, p), 5);
+      if (hijosChicos(sim, p)) s -= 30;
+      if (antes.has(p)) s += 15;
+      if (this.dentro.includes(p)) s += 1000;
+      cand.push({ p, s });
+    }
+    cand.sort((x, y) => y.s - x.s || x.p - y.p);
+    return cand.slice(0, Math.max(n, cand.filter((c) => c.s >= 1000).length)).map((c) => c.p);
+  }
+
+  /** Desde ahora la defensa tiene estado que guardar (bloque "defensa"). */
+  activar(): void {
+    if (this.activo) return;
+    const g = this.guardia;
+    this.activo = true;
+    this._guardia = g.slice();
+    this.sim.saveHooks.set(DEFENSA_BLOB, () => this.serialize());
+    this.version++;
+  }
+
+  /** ¿Practica hoy la guardia? (amenaza a la vista o más que "Pocos"). */
+  practica(): boolean {
+    return this.nivel !== "pocos" || this.amenaza() !== null;
+  }
+
+  /** Lo que cuesta la guardia en el trabajo (% de horas de los adultos). */
+  costoPct(): number {
+    const ad = adultos(this.sim).length;
+    if (!ad || !this.practica()) return 0;
+    return Math.round((100 * this.guardia.length * HORAS_PRACTICA) / (ad * 12));
+  }
+
+  private practicar(): void {
+    const ev = this.ev();
+    const pe = this.sim.people;
+    if (!pe) return;
+    const patio = this.obras.some((o) => o.k === "patio" && o.e === ObraDefEstado.Hecha);
+    const xp = this.D.practicaXp * (patio ? 2 : 1);
+    for (const p of this.guardia) {
+      if (this.herido(p)) continue;
+      pe.addXp(p, SKILL_COMBATE, xp);
+      if (ev) ev.st.rests.set(p, { u: this.sim.tick + HORAS_PRACTICA * HORA, m: DEF.practica });
+    }
+  }
+
+  // ------------------------------------------------------------------ bocas
+
+  /** Las bocas: escaleras de la superficie (y las cerradas por la defensa). En orden del mapa. */
+  bocas(): number[] {
+    const m = this.sim.map;
+    const P = m.w * m.h;
+    const out: number[] = [];
+    const cerr = new Set(this.cerradas.map((c) => c.pos));
+    for (let i = 0; i < P; i++) if (m.tiles[i] === Tile.Stair || cerr.has(i)) out.push(i);
+    return out;
+  }
+
+  /** La boca principal: la más cercana al ancla de la colonia (−1 sin bocas). */
+  bocaPrincipal(bocas = this.bocas()): number {
+    if (!bocas.length) return -1;
+    const m = this.sim.map;
+    const anc = obrasOf(this.sim)?.ancla().pos ?? -1;
+    const ax = anc >= 0 ? m.xOf(anc) : m.w >> 1,
+      ay = anc >= 0 ? m.yOf(anc) : m.h >> 1;
+    let best = bocas[0],
+      bd = Infinity;
+    for (const b of bocas) {
+      const d = Math.max(Math.abs(m.xOf(b) - ax), Math.abs(m.yOf(b) - ay));
+      if (d < bd) {
+        bd = d;
+        best = b;
+      }
+    }
+    return best;
+  }
+
+  /** Mide el uso de las bocas (una vez por hora bajo amenaza): quién está en la boca o al pie de ella. */
+  private medirUso(): void {
+    const m = this.sim.map;
+    const P = m.w * m.h;
+    const bocas = this.bocas();
+    if (this.usoDesde < 0) this.usoDesde = this.sim.tick;
+    const map = new Map(this.uso);
+    for (const b of bocas) if (!map.has(b)) map.set(b, 0);
+    const set = new Set(bocas);
+    const ag = this.sim.agents;
+    for (let a = 0; a < ag.count; a++) {
+      if (ag.tier[a] !== Tier.Detailed || ag.activity[a] === Activity.Dead) continue;
+      const p = ag.pos[a];
+      const b = p < P ? p : p - P;
+      if (set.has(b)) map.set(b, (map.get(b) ?? 0) + 1);
+    }
+    this.uso = [...map];
+  }
+
+  // ------------------------------------------------------------------ obras de defensa
+
+  private vetado(k: string): boolean {
+    return this.vetos.some(([t, u]) => t === k && u > this.sim.tick);
+  }
+
+  private tiene(k: DefensaObraTipo): ObraDef | undefined {
+    return this.obras.find((o) => o.k === k);
+  }
+
+  obraEn(pos: number): ObraDef | undefined {
+    return this.obras.find((o) => o.pos === pos);
+  }
+
+  /** La primera casilla buena a distancia d0..d1 (Chebyshev) de `c` en su nivel, en orden del mapa. */
+  private sitioCerca(c: number, d0: number, d1: number): number {
+    const m = this.sim.map;
+    const cx = m.xOf(c),
+      cy = m.yOf(c),
+      z = m.zOf(c);
+    const usados = new Set(this.obras.map((o) => o.pos));
+    for (let d = d0; d <= d1; d++)
+      for (let y = cy - d; y <= cy + d; y++)
+        for (let x = cx - d; x <= cx + d; x++) {
+          if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) !== d || !m.inBounds(x, y, z)) continue;
+          const i = m.idx(x, y, z);
+          if (!usados.has(i) && sitioDefensa(this.sim, i) === null) return i;
+        }
+    return -1;
+  }
+
+  private nuevaObra(k: DefensaObraTipo, pos: number, causa: string): ObraDef {
+    const pide = OBRA_DEF[k].quien === "carta" || (OBRA_DEF[k].quien === "solo" && defensaPide(this.sim));
+    const o: ObraDef = { id: this.sig++, k, pos, e: pide ? ObraDefEstado.Propuesta : ObraDefEstado.Fantasma, t: this.sim.tick, card: -1, causa };
+    if (k === "puerta") {
+      o.hp = this.D.puerta;
+      o.tranca = false;
+    }
+    this.obras.push(o);
+    this.version++;
+    if (!pide) this.sim.say(DEF.obraFantasma(OBRA_DEF[k].nombre, causa));
+    return o;
+  }
+
+  /** El planificador de la defensa (una vez por día, solo con amenaza). */
+  private planificar(quien: string): void {
+    const sim = this.sim;
+    const m = sim.map;
+    const P = m.w * m.h;
+    const bocas = this.bocas();
+    const boca = this.bocaPrincipal(bocas);
+    const por = DEF.porAmenaza(quien);
+    // 1. Muro en las bocas que nadie usó en un día de medida (dejan la principal).
+    if (bocas.length >= 2 && this.usoDesde >= 0 && sim.tick - this.usoDesde >= DAY) {
+      const uso = new Map(this.uso);
+      for (const b of bocas) {
+        if (b === boca || (uso.get(b) ?? 0) > 0 || this.obras.some((o) => o.k === "muro" && o.pos === b) || this.cerradas.some((c) => c.pos === b)) continue;
+        this.nuevaObra("muro", b, DEF.muroBoca);
+      }
+    }
+    // 2. Lo que hacen solos: vigía, poste de golpes, estandarte; la piedra de los caídos tras el primer muerto.
+    const anc = obrasOf(sim)?.ancla().pos ?? -1;
+    if (boca >= 0 && !this.tiene("vigia")) {
+      const s = this.sitioCerca(boca % P, 6, 10);
+      if (s >= 0) this.nuevaObra("vigia", s, DEF.vigiaPor);
+    }
+    if (anc >= 0 && this.guardia.length && !this.tiene("patio")) {
+      const s = this.sitioCerca(anc, 3, 7);
+      if (s >= 0) this.nuevaObra("patio", s, DEF.patioPor);
+    }
+    if (boca >= 0 && !this.tiene("estandarte")) {
+      const s = this.sitioCerca(boca % P, 1, 2);
+      if (s >= 0) this.nuevaObra("estandarte", s, DEF.estandartePor);
+    }
+    // 3. Con carta, de a una: la puerta, la zanja (con "Punta endurecida") y el humo en la boca.
+    if (this.obras.some((o) => o.e === ObraDefEstado.Propuesta && o.card >= 0)) return;
+    if (boca >= 0 && !this.tiene("puerta") && !this.vetado("puerta")) return this.proponer(this.nuevaObra("puerta", boca % P, por), DEF.propPuerta, quien);
+    if (boca >= 0 && !this.tiene("zanja") && !this.vetado("zanja") && (sim.saber?.unlocked("caza_certera") ?? true)) {
+      const s = this.sitioCerca(boca % P, 2, 3);
+      if (s >= 0) return this.proponer(this.nuevaObra("zanja", s, por), DEF.propZanja, quien);
+    }
+    if (boca >= 0 && !this.tiene("humo") && !this.vetado("humo") && m.d > 1) {
+      const s = this.sitioCerca((boca % P) + P, 1, 1);
+      if (s >= 0) return this.proponer(this.nuevaObra("humo", s, por), DEF.propHumo, quien);
+    }
+    // Lo solo con "Preguntan todo": una carta por obra, también de a una.
+    const pide = this.obras.find((o) => o.e === ObraDefEstado.Propuesta && o.card < 0);
+    if (pide) this.proponer(pide, `${OBRA_DEF[pide.k].nombre}: ${pide.causa}.`, quien);
+  }
+
+  private proponer(o: ObraDef, texto: string, quien: string): void {
+    o.card = this.sim.addCard({
+      title: DEF.propTitulo(OBRA_DEF[o.k].nombre),
+      text: texto,
+      options: [DEF.propSi, DEF.propNo],
+      gravity: "neutra",
+      cause: DEF.propCausa(quien),
+      source: `defensa:propuesta:${o.k}`,
+      lugar: o.pos,
+      auto: 0,
+    });
+  }
+
+  /** Avanza las obras: fantasma → trabajo; muros por el menú 🔨; la tranca sola en la puerta hecha. */
+  private avanzarObras(): void {
+    const sim = this.sim;
+    const jobs = this.st.jobs;
+    for (const o of this.obras) {
+      if (o.e === ObraDefEstado.Fantasma && sim.tick - o.t >= DAY) {
+        if (o.k === "muro") {
+          const co = construirOf(sim);
+          const m = sim.map;
+          const x = m.xOf(o.pos),
+            y = m.yOf(o.pos);
+          let n = 0;
+          for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
+            if (!m.inBounds(x + dx, y + dy, 0)) continue;
+            const i = m.idx(x + dx, y + dy, 0);
+            if (m.tiles[i] !== Tile.Open || sitioDefensa(sim, i) !== null) continue;
+            if (co) n += co.orden("muro", x + dx, y + dy, x + dx, y + dy, 0, undefined, true).n;
+          }
+          o.e = ObraDefEstado.Hecha; // el muro lo levantan las marcas de siempre (con su fantasma)
+          o.n = n;
+        } else o.e = ObraDefEstado.Obra;
+        this.version++;
+      }
+      if (o.e === ObraDefEstado.Obra && jobs.jobAt[o.pos] < 0 && sim.stock.stone >= OBRA_DEF[o.k].piedra && sim.map.walkable(o.pos)) jobs.create(o.pos, JOB_DEFENSA);
+      if (o.k === "puerta" && o.e === ObraDefEstado.Hecha && !o.tranca && this.amenaza()) {
+        o.tranca = true;
+        this.version++;
+      }
+    }
+  }
+
+  /** Lo terminó un colono (JOB_DEFENSA). */
+  terminar(pos: number, a: number): void {
+    const o = this.obras.find((x) => x.pos === pos && x.e === ObraDefEstado.Obra);
+    if (!o) return;
+    const sim = this.sim;
+    sim.stock.stone = Math.max(0, sim.stock.stone - OBRA_DEF[o.k].piedra);
+    o.e = ObraDefEstado.Hecha;
+    o.t = sim.tick;
+    this.hechas++;
+    this.version++;
+    sim.say(DEF.obraHecha(OBRA_DEF[o.k].nombre));
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: o.k === "puerta" || o.k === "piedra" ? 2 : 1, a: sim.agents.nameId[a], s: `defensa:obra:${o.k}`, x: DEF.obraHecha(OBRA_DEF[o.k].nombre) });
+  }
+
+  quitar(pos: number, noAqui: boolean): void {
+    const k = this.obras.findIndex((o) => o.pos === pos);
+    if (k < 0) return;
+    const o = this.obras[k];
+    const id = this.st.jobs.jobAt[pos];
+    if (id >= 0 && this.st.jobs.kind[id] === JOB_DEFENSA) cancelJob(this.sim, this.st, id);
+    this.obras.splice(k, 1);
+    this.vetos.push([o.k, this.sim.tick + VETO_TICKS]);
+    if (noAqui) obrasOf(this.sim)?.zona(pos, true);
+    this.version++;
+  }
+
+  // ------------------------------------------------------------------ cartas
+
+  choose(card: number, option: number): void {
+    const o = this.obras.find((x) => x.card === card && x.e === ObraDefEstado.Propuesta);
+    if (o) {
+      o.card = -1;
+      if (option === 0) {
+        o.e = ObraDefEstado.Fantasma;
+        o.t = this.sim.tick;
+      } else {
+        this.obras = this.obras.filter((x) => x !== o);
+        this.vetos.push([o.k, this.sim.tick + VETO_TICKS]);
+      }
+      this.version++;
+      return;
+    }
+    const h = this.hostiles.find((x) => x.card === card);
+    if (h) {
+      const ops = this.opciones(h);
+      this.elegir(h, ops[option] ?? ops[0], false);
+      return;
+    }
+    if (this.caidos && this.caidos.card === card) this.responderCaidos(option);
+  }
+
+  // ------------------------------------------------------------------ hostiles
+
+  /**
+   * Empieza un choque en la ciudad mirada con una hueste (o una bestia): la entrada del contrato (`ellos` es el grupo
+   * enemigo; `nuestros` se arma aquí con la gente de la colonia). Devuelve el id del grupo hostil.
+   */
+  choque(e: ChoqueEntrada, o: LlegadaOpts): number {
+    const ellos: GrupoResumido = Array.isArray(e.ellos)
+      ? { n: e.ellos.length, fuerza: e.ellos.reduce((s, l) => s + fuerzaLuchador(l), 0), aguante: 0, nombrados: e.ellos }
+      : e.ellos;
+    const bando = e.atacante.k === "colonia" ? e.defensor : e.atacante;
+    return this.llega(bando, e.guerra, ellos, o);
+  }
+
+  /** Llega una hueste: entra por el borde y marcha a acampar frente a la boca. */
+  llega(bando: BandoId, guerra: number, grupo: GrupoResumido | number, o: LlegadaOpts): number {
+    const sim = this.sim;
+    this.activar();
+    const m = sim.map;
+    const g = typeof grupo === "number" ? grupoEnemigo(grupo, o.jefe ?? "su jefe") : grupo;
+    const boca = this.bocaPrincipal();
+    const anc = obrasOf(sim)?.ancla().pos ?? m.idx(m.w >> 1, m.h >> 1, 0);
+    const destino = boca >= 0 ? boca : anc % (m.w * m.h);
+    const borde = o.borde ?? ((bando.k === "clan" ? bando.clan : bando.k === "bestia" ? bando.id : 0) & 3);
+    const mar = marchaDe(m, destino, borde);
+    const id = this.sig++;
+    this.marchas.set(id, mar);
+    const h: Hostil = {
+      id, bando, guerra, nombre: o.nombre, razon: o.razon ?? "", piedra: o.piedra ?? 0, mineral: o.mineral ?? 0, grupo: g,
+      comida: (o.comida ?? this.D.diasComida) * 24, fase: FaseHostil.Llegan, t0: sim.tick, tCamp: sim.tick + ticksAlCamp(mar), tFase: sim.tick,
+      borde, boca: destino, camp: campDe(mar), frente: frenteDe(mar), card: -1, postura: "", diaChoque: -1, choques: 0, dias: 0, bajas: 0, llevan: { comida: 0, piedra: 0, mineral: 0 },
+      bestia: bando.k === "bestia",
+    };
+    this.hostiles.push(h);
+    this.version++;
+    const vigia = this.obras.some((x) => x.k === "vigia" && x.e === ObraDefEstado.Hecha);
+    sim.say(vigia ? DEF.aLaVistaVigia(o.nombre, g.n) : DEF.aLaVista(o.nombre, g.n));
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:llegan", x: DEF.aLaVista(o.nombre, g.n) });
+    return id;
+  }
+
+  private marcha(h: Hostil): Marcha {
+    let mar = this.marchas.get(h.id);
+    if (!mar) this.marchas.set(h.id, (mar = marchaDe(this.sim.map, h.boca, h.borde)));
+    return mar;
+  }
+
+  /** Las posturas que ofrece la carta de este grupo, en orden. */
+  opciones(h: Hostil): Postura[] {
+    const out: Postura[] = [];
+    if (this.bocas().length) out.push("cerrar");
+    out.push("salir");
+    if (!h.bestia && (h.piedra > 0 || h.mineral > 0 || this.tratarHook)) out.push("tratar");
+    return out;
+  }
+
+  /** La entrada de un choque con este grupo (para la carta, la espera y los lances). */
+  private entrada(h: Hostil, donde: "campo" | "boca" | "puerta", puerta: number): ChoqueEntrada {
+    const g = ganchosDe(this.sim);
+    const drafted = (a: number) => a < this.st.extra.capacity && this.st.extra.drafted[a] === 1;
+    const nos = nuestros(this.sim, g, this.guardia, drafted, (p) => this.herido(p), donde !== "campo", this.armar);
+    const ancho = donde === "campo" ? 0 : 1;
+    const noche = this.sim.tick % DAY >= (DAY * 19) / 24 || this.sim.tick % DAY < (DAY * 5) / 24;
+    return {
+      guerra: h.guerra, atacante: h.bando, defensor: { k: "colonia", ciudad: 0 }, nuestros: nos, ellos: h.grupo,
+      lugar: lugarDe(0, puerta, ancho, noche && donde !== "campo"), postura: (h.postura || "cerrar") as Postura, defiende: 0,
+    };
+  }
+
+  /** Puerta (aguante) de la boca que se cerraría: la puerta hecha o una barricada. */
+  private aguantePuerta(): number {
+    const p = this.obras.find((o) => o.k === "puerta" && o.e === ObraDefEstado.Hecha);
+    return p ? (p.hp ?? this.D.puerta) : this.D.barricada;
+  }
+
+  /** "Lo que se espera" de cada postura (cinco futuros con `resolverResumido`, sin gastar azar de la partida). */
+  espera(h: Hostil): Record<Postura, string> & { sal: Espera } {
+    const e = this.entrada(h, "campo", 0);
+    const sal = esperar(e, this.dif, (this.sim.seed ^ (h.id * 7919) ^ this.sim.tick) >>> 0, { casa: [true, false] });
+    const nos = cabezas(e.nuestros);
+    const bocas = this.bocas();
+    const piden = this.piden(h);
+    const alcanza = this.sim.stock.stone >= h.piedra && this.sim.stock.ore >= h.mineral;
+    return {
+      sal,
+      cerrar: DEF.esperaCerrar(Math.ceil(h.comida / 24), this.aguantePuerta(), bocas.length === 0),
+      salir: DEF.esperaSalir(nos, h.grupo.n, sal.heridosMin, sal.heridosMax, sal.muere, sal.gana),
+      tratar: DEF.esperaTratar(piden, alcanza),
+    };
+  }
+
+  private piden(h: Hostil): string {
+    const p: string[] = [];
+    if (h.piedra) p.push(`${h.piedra} de piedra`);
+    if (h.mineral) p.push(`${h.mineral} de mineral`);
+    return p.join(" y ");
+  }
+
+  private cartaPostura(h: Hostil): void {
+    const esp = this.espera(h);
+    const ops = this.opciones(h);
+    const mag = magiaConocida(ganchosDe(this.sim), h.bando);
+    const caotico = "";
+    h.card = this.sim.addCard({
+      title: DEF.posturaTitulo(h.nombre),
+      text: DEF.posturaTexto(h.nombre, h.grupo.n, this.piden(h), esp.salir + caotico),
+      options: ops.map((p) => DEF[p]),
+      gravity: "amenaza", // la única carta de la guerra que pausa siempre (autopause: amenaza)
+      cause: DEF.posturaCausa(h.razon),
+      porque: [...ops.map((p) => esp[p]), ...mag].slice(0, 4),
+      source: "defensa:postura",
+      lugar: h.camp,
+      auto: 0,
+    });
+  }
+
+  /** La postura elegida (por la carta o sola al vencer la espera). */
+  elegir(h: Hostil, p: Postura, solo: boolean): void {
+    h.postura = p;
+    if (h.card >= 0) {
+      if (solo) this.sim.cards = this.sim.cards.filter((c) => c.id !== h.card);
+      h.card = -1;
+    }
+    if (solo) this.sim.say(DEF.porDefecto);
+    this.version++;
+  }
+
+  private irse(h: Hostil, por: string): void {
+    if (h.fase === FaseHostil.Retiran || h.fase === FaseHostil.Fuera) return;
+    h.fase = FaseHostil.Retiran;
+    h.tFase = this.sim.tick;
+    if (h.card >= 0) {
+      this.sim.cards = this.sim.cards.filter((c) => c.id !== h.card);
+      h.card = -1;
+    }
+    this.sim.say(DEF.seVan(h.nombre, por));
+    if (h.dias > 0) this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:asedio", x: DEF.cronicaAsedio(h.nombre, h.dias, por) });
+    if (!this.hostiles.some((x) => x !== h && (x.fase === FaseHostil.Asedian || x.fase === FaseHostil.Chocan))) this.abrirBocas();
+    this.version++;
+  }
+
+  // ------------------------------------------------------------------ la boca cerrada
+
+  /** Cierra todas las bocas: la principal con la puerta (si hay) y las demás con barricada. Mete adentro a los de arriba. */
+  private cerrarBocas(): void {
+    const sim = this.sim;
+    const m = sim.map;
+    const P = m.w * m.h;
+    const bocas = this.bocas().filter((b) => !this.cerradas.some((c) => c.pos === b));
+    if (!bocas.length) return;
+    const principal = this.bocaPrincipal();
+    const ev = this.ev();
+    // Todos adentro: los N0 de la superficie bajan por la boca principal antes de cerrar.
+    const ag = sim.agents;
+    for (let a = 0; a < ag.count; a++) {
+      if (ag.tier[a] === Tier.Free || ag.activity[a] === Activity.Dead || ag.pos[a] >= P) continue;
+      const pie = principal + P;
+      if (principal >= 0 && pie < m.size && m.walkable(pie)) ev?.hooks.relocate(a, pie);
+    }
+    for (const b of bocas) {
+      const max = b === principal ? this.aguantePuerta() : this.D.barricada;
+      this.cerradas.push({ pos: b, hp: max, max, tile: m.tiles[b] });
+      m.setTile(b, Tile.Rock);
+    }
+    this.version++;
+  }
+
+  /** Abre las bocas cerradas (vuelven a ser escalera). */
+  private abrirBocas(): void {
+    const m = this.sim.map;
+    for (const c of this.cerradas) if (m.tiles[c.pos] === Tile.Rock) m.setTile(c.pos, c.tile as Tile);
+    this.cerradas = [];
+    this.version++;
+  }
+
+  /** La boca cerrada más floja (la que golpea el enemigo). */
+  private masFloja(): Cerrada | null {
+    let best: Cerrada | null = null;
+    for (const c of this.cerradas) if (!best || c.hp < best.hp) best = c;
+    return best;
+  }
+
+  // ------------------------------------------------------------------ el día y la hora
+
+  /** Una vez por día: guardia, práctica, uso de las bocas, planificador de la defensa y limpieza. */
+  dia(): void {
+    if (this.sim.agents.alive <= 0) return;
+    this.elegirGuardia();
+    const quien = this.amenaza();
+    if (quien || this.nivel !== "pocos") this.activar();
+    if (this.practica()) this.practicar();
+    if (quien) this.planificar(quien);
+    else this.usoDesde = -1;
+    this.avanzarObras();
+    if (this.muertos > 0 && !this.tiene("piedra")) {
+      const anc = obrasOf(this.sim)?.ancla().pos ?? -1;
+      const s = anc >= 0 ? this.sitioCerca(anc, 4, 9) : -1;
+      if (s >= 0) this.nuevaObra("piedra", s, DEF.piedraPor(this.muertos));
+    }
+    // Cautivos: comen (vigilados, en un rincón apartado).
+    if (this.cautivos.length) this.sim.stock.food = Math.max(0, this.sim.stock.food - this.cautivos.length);
+    const antes = this.hostiles.length;
+    this.hostiles = this.hostiles.filter((h) => h.fase !== FaseHostil.Fuera);
+    if (this.hostiles.length !== antes) this.version++;
+    this.vetos = this.vetos.filter(([, u]) => u > this.sim.tick);
+  }
+
+  /** Una vez por hora: heridas de muerte, hostiles, lances. Sale al instante en paz. */
+  hora(): void {
+    const sim = this.sim;
+    if (this.muertes.length) this.vencerMuertes();
+    const bestias = ganchosDe(sim).amenazas.length ? amenazasValidas(ganchosDe(sim)) : [];
+    for (const b of bestias) if (b.llegaTick <= sim.tick && !this.hostiles.some((h) => h.bando.k === "bestia" && h.bando.id === b.bando.id))
+      this.llega(b.bando, -1, b.grupo, { nombre: b.causa, razon: b.razon?.frase ?? b.causa });
+    if (!this.hostiles.length) return;
+    if (this.amenaza()) this.medirUso();
+    const hora = Math.floor((sim.tick % DAY) / HORA);
+    const dia = Math.floor(sim.tick / DAY);
+    for (const h of this.hostiles) {
+      switch (h.fase) {
+        case FaseHostil.Llegan:
+          if (sim.tick >= h.tCamp) {
+            h.fase = FaseHostil.Acampan;
+            h.tFase = sim.tick;
+            sim.say(DEF.acampan(h.nombre));
+            this.cartaPostura(h);
+            this.version++;
+          }
+          break;
+        case FaseHostil.Acampan: {
+          h.comida--;
+          if (!h.postura && sim.tick - h.tFase >= this.D.horasPostura * HORA) this.elegir(h, this.opciones(h)[0], true);
+          if (!h.postura || sim.tick - h.tFase < this.D.horasAntesDeGolpe * HORA) break;
+          if (h.postura === "tratar") {
+            if (this.tratar(h)) break;
+            h.postura = this.bocas().length ? "cerrar" : "salir";
+          }
+          if (h.postura === "salir") this.empezar(h, "campo");
+          else {
+            this.cerrarBocas();
+            h.fase = FaseHostil.Asedian;
+            h.tFase = sim.tick;
+          }
+          this.version++;
+          break;
+        }
+        case FaseHostil.Asedian:
+          h.comida--;
+          if (h.comida <= 0) {
+            this.irse(h, DEF.sinComida);
+            break;
+          }
+          if (hora === HORA_SAQUEO) this.saquear(h);
+          if (hora === HORA_ASALTO && h.diaChoque !== dia && !this.choqueVivo) {
+            const c = this.masFloja();
+            this.empezar(h, c && c.hp > 0 ? "puerta" : "boca");
+          }
+          break;
+        case FaseHostil.Chocan:
+          if (this.choqueVivo?.h === h.id) this.lanceAhora(h);
+          break;
+        case FaseHostil.Retiran: {
+          const mar = this.marcha(h);
+          if (sim.tick - h.tFase >= Math.max(1, mar.pasos.length) * TICKS_POR_PASO) {
+            h.fase = FaseHostil.Fuera;
+            this.version++;
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  private tratar(h: Hostil): boolean {
+    const sim = this.sim;
+    if (this.tratarHook) {
+      if (this.tratarHook(h)) {
+        this.irse(h, DEF.pagaron);
+        return true;
+      }
+      return false;
+    }
+    if (sim.stock.stone < h.piedra || sim.stock.ore < h.mineral) return false;
+    sim.stock.stone -= h.piedra;
+    sim.stock.ore -= h.mineral;
+    if (h.bando.k === "clan") worldOf(sim)?.relate(h.bando.clan, 3);
+    this.irse(h, DEF.pagaron);
+    return true;
+  }
+
+  private saquear(h: Hostil): void {
+    const sim = this.sim;
+    const pct = this.D.saqueoDiaPct;
+    const arriba = (huertosOf(sim)?.plots(0).length ?? 0) > 0;
+    const comida = arriba ? Math.min(idiv(Math.floor(sim.stock.food) * pct, 100), 6 * h.grupo.n) : 0;
+    const piedra = Math.min(idiv(Math.floor(sim.stock.stone) * pct, 100), Math.max(h.piedra, 2 * h.grupo.n));
+    sim.stock.food -= comida;
+    sim.stock.stone -= piedra;
+    h.llevan.comida += comida;
+    h.llevan.piedra += piedra;
+    h.dias++;
+    h.comida += comida >> 1; // comen de lo nuestro
+    if (comida || piedra) sim.say(DEF.saqueo(h.nombre, comida, piedra));
+  }
+
+  // ------------------------------------------------------------------ el choque por lances
+
+  private empezar(h: Hostil, donde: "campo" | "boca" | "puerta"): void {
+    const sim = this.sim;
+    const c = donde === "puerta" ? this.masFloja() : null;
+    const e = this.entrada(h, donde, c ? c.hp : 0);
+    const nos = e.nuestros as Luchador[];
+    if (donde === "campo" && nos.length === 0) {
+      // Nadie para salir: se cierra la boca (o, sin boca, pelean todos en la casa).
+      if (this.bocas().length) {
+        this.cerrarBocas();
+        h.fase = FaseHostil.Asedian;
+        h.tFase = sim.tick;
+        h.postura = "cerrar";
+        return;
+      }
+      return this.empezar(h, "boca");
+    }
+    const g = ganchosDe(sim);
+    const mods: Modificador[] = [...modsDe(g, e, 0), ...modsDe(g, e, 1)];
+    if (this.obras.some((o) => o.k === "estandarte" && o.e === ObraDefEstado.Hecha)) mods.push({ bando: 0, fuerzaPct: 0, aguante: 10, golpes: [], causa: "El estandarte a la vista" });
+    if (this.obras.some((o) => o.k === "vigia" && o.e === ObraDefEstado.Hecha)) mods.push({ bando: 0, fuerzaPct: 0, aguante: 5, golpes: [], causa: "El cuerno del vigía avisó a tiempo" });
+    if (this.vega >= 0 && sim.tick - this.vega < 30 * DAY) mods.push({ bando: 1, fuerzaPct: -10, aguante: -10, golpes: [], causa: "La vega anegada: barro hasta las rodillas" });
+    const casa = true;
+    this.choqueVivo = {
+      h: h.id, lance: 0, max: LANCES.max, donde, nos: nos.map((l) => l.agente), caidos: [], golpes: [], causas: [], boca: c ? c.pos : h.boca,
+      ag: [aguanteInicial(0, 0, casa, mods), aguanteInicial(1, h.grupo.aguante, false, mods)], mods, saltaron: [],
+    };
+    h.fase = FaseHostil.Chocan;
+    h.tFase = sim.tick;
+    h.diaChoque = Math.floor(sim.tick / DAY);
+    h.choques++;
+    // Los nuestros acuden al frente (dejan el trabajo mientras dura).
+    const ev = this.ev();
+    const m = sim.map;
+    const P = m.w * m.h;
+    const frente = donde === "campo" ? h.frente : (h.boca % P) + P;
+    if (donde !== "puerta" && frente < m.size) {
+      const spots = sim.freeSpotsNear(m.xOf(frente), m.yOf(frente), m.zOf(frente), Math.min(60, nos.length));
+      nos.forEach((l, k) => {
+        if (l.agente < 0 || l.agente >= sim.agents.count) return;
+        if (spots.length) ev?.hooks.relocate(l.agente, spots[k % spots.length]);
+      });
+    }
+    for (const l of nos) if (l.persona >= 0) ev?.st.rests.set(l.persona, { u: sim.tick + LANCES.max * HORA, m: DEF.enFrente });
+    sim.say(DEF.choqueEmpieza(donde === "campo" ? DEF.enElCampo : donde === "puerta" ? DEF.enLaPuerta : DEF.enLaBoca));
+    this.version++;
+  }
+
+  /** Las trampas que saltan en este lance (la primera vez de cada una en el choque). */
+  private trampas(h: Hostil, cv: ChoqueVivo, puerta: number): TrampaEnFrente[] {
+    const out: TrampaEnFrente[] = [];
+    const key = claveBando(h.bando);
+    for (const o of this.obras) {
+      if (o.e !== ObraDefEstado.Hecha || cv.saltaron.includes(o.id)) continue;
+      const ok = o.k === "zanja" ? cv.lance === 1 : (o.k === "humo" || o.k === "techo") && cv.donde !== "campo" && puerta === 0;
+      if (!ok) continue;
+      const fuerza = o.k === "zanja" ? this.D.zanja : o.k === "humo" ? this.D.humo : this.D.techo;
+      out.push({ id: o.id, tipo: o.k, fuerza, recordada: this.vistas.includes(`${key}:${o.k}`), causa: OBRA_DEF[o.k].nombre });
+    }
+    return out;
+  }
+
+  private lanceAhora(h: Hostil): void {
+    const sim = this.sim;
+    const cv = this.choqueVivo!;
+    cv.lance++;
+    const ag = sim.agents;
+    const caidos = new Set(cv.caidos);
+    const nos: Luchador[] = [];
+    for (const a of cv.nos) if (a < ag.count && ag.activity[a] === Activity.Dead) caidos.add(a);
+    for (const a of cv.nos) if (!caidos.has(a)) nos.push(this.luchador(a));
+    const cer = cv.donde === "puerta" ? this.cerradas.find((c) => c.pos === cv.boca) : undefined;
+    const puerta = cer ? cer.hp : 0;
+    const trampas = this.trampas(h, cv, puerta);
+    const lugar: Lugar = lugarDe(0, puerta, cv.donde === "campo" ? 0 : 1, false);
+    lugar.trampas = trampas;
+    const mods = cv.lance === 1 ? cv.mods : cv.mods.map((m) => ({ ...m, golpes: [], aguante: 0, puerta: 0 }));
+    const r = lance(sim.stream(FLUJO_CHOQUE), nos, h.grupo, lugar, mods, { lance: cv.lance, defiende: 0, dificultad: this.dif, puerta });
+    if (cv.lance === 1) cv.causas.push(...r.causas);
+    for (const t of trampas) this.saltar(h, cv, t);
+    // La puerta.
+    if (cer) {
+      cer.hp = r.puerta;
+      const pu = this.obras.find((o) => o.k === "puerta" && o.e === ObraDefEstado.Hecha && o.pos === cer.pos);
+      if (pu) pu.hp = r.puerta;
+      if (r.puerta <= 0) {
+        sim.say(DEF.puertaCede);
+        const m = sim.map;
+        if (m.tiles[cer.pos] === Tile.Rock) m.setTile(cer.pos, cer.tile as Tile);
+        this.cerradas = this.cerradas.filter((c) => c !== cer);
+        cv.donde = "boca";
+        cv.causas.push("La puerta cedió");
+      }
+    }
+    // Los golpes.
+    for (const gl of r.golpes) {
+      cv.golpes.push(gl);
+      if (gl.bando === 0) {
+        if (gl.a >= 0 && gl.grado !== "leve") caidos.add(gl.a);
+        if (gl.persona >= 0) this.herir(gl);
+      } else if (gl.grado !== "leve") h.bajas++;
+    }
+    cv.caidos = [...caidos];
+    // Los caídos enemigos salen del frente (el grupo pierde cabezas).
+    let bajasLance = 0;
+    for (const gl of r.golpes) if (gl.bando === 1 && gl.grado !== "leve") bajasLance++;
+    if (bajasLance) {
+      const n = Math.max(0, h.grupo.n - bajasLance);
+      h.grupo = { ...h.grupo, fuerza: h.grupo.n > 0 ? Math.floor((h.grupo.fuerza * n) / h.grupo.n) : 0, n };
+    }
+    cv.ag = [aguante(cv.ag[0], r.golpes, 0, Math.max(1, nos.length)), aguante(cv.ag[1], r.golpes, 1, Math.max(1, h.grupo.n + bajasLance))];
+    const caeA = cede(cv.ag[0]) || nos.length - [...caidos].filter((a) => cv.nos.includes(a)).length <= 0;
+    const caeB = cede(cv.ag[1]) || h.grupo.n <= 0;
+    const conPuerta = this.cerradas.some((c) => c.pos === cv.boca);
+    if (cv.lance >= LANCES.min && (caeA || caeB)) this.terminarChoque(h, caeA && caeB ? (cv.ag[0] < cv.ag[1] ? "nosotros" : "ellos") : caeA ? "nosotros" : "ellos");
+    else if (cv.lance >= cv.max || (conPuerta && cv.lance >= LANCES.min && r.golpes.length === 0)) this.terminarChoque(h, null);
+  }
+
+  private luchador(a: number): Luchador {
+    const sim = this.sim;
+    const g = ganchosDe(sim);
+    const p = sim.agents.nameId[a];
+    const combate = sim.people?.skillLevel(p, SKILL_COMBATE) ?? 0;
+    let ar = armasDe(g, a);
+    if (this.armar && ar.arma === 0) ar = { arma: 3, armadura: ar.armadura, causa: "un palo aguzado" };
+    return { agente: a, persona: p, combate, arma: ar.arma, armadura: ar.armadura, animo: sim.people?.mood(p) ?? 0, causa: `Combate ${combate}${ar.arma ? ` y ${ar.causa}` : ""}` };
+  }
+
+  private saltar(h: Hostil, cv: ChoqueVivo, t: TrampaEnFrente): void {
+    const sim = this.sim;
+    cv.saltaron.push(t.id);
+    const key = `${claveBando(h.bando)}:${t.tipo}`;
+    if (!this.vistas.includes(key)) this.vistas.push(key);
+    sim.say(t.tipo === "techo" ? DEF.techoCae(Math.min(h.grupo.n, 7)) : DEF.trampa(t.causa));
+    if (t.tipo === "techo") {
+      // El techo se viene abajo: la galería se pierde (hay que volver a cavar).
+      const o = this.obras.find((x) => x.id === t.id);
+      if (o) {
+        if (sim.map.walkable(o.pos)) sim.map.setTile(o.pos, Tile.Rock);
+        this.obras = this.obras.filter((x) => x !== o);
+      }
+    }
+    this.version++;
+  }
+
+  /** Un golpe a uno de los nuestros (regla 10). */
+  private herir(gl: Golpe): void {
+    const sim = this.sim;
+    const ev = this.ev();
+    if (!ev) return;
+    const p = gl.persona;
+    const a = gl.a;
+    if (gl.grado === "leve") injure(ev, p, false, gl.de);
+    else if (gl.grado === "grave") {
+      injure(ev, p, true, `Lo hirió ${gl.de} en el choque.`);
+      if (gl.secuela) this.secuela(p);
+    } else {
+      if (this.muertes.some((x) => x.p === p)) return;
+      // "En el acto" (caótico) también deja su plazo: nadie muere sin aviso hasta que la enfermería decida (E3).
+      const horas = Math.max(HORAS_HERIDA_MUERTE.min, gl.avisoHoras);
+      heridaDeMuerte(ev, p, `Lo hirió ${gl.de} en el choque.`);
+      const ay = ayudaHerida(ev, p);
+      const ayuda = `${ay.hoguera ? "Hay una hoguera encendida" : "No hay hoguera encendida"} y ${ay.curandero >= 0 ? `${this.nombreDe(ay.curandero).split(" ")[0]} sabe curar` : "nadie sabe curar"}.`;
+      const card = sim.addCard({
+        title: DEF.muerteTitulo(this.nombreDe(p).split(" ")[0]),
+        text: DEF.muerteTexto(this.nombreDe(p), gl.de, horas, ayuda),
+        options: [],
+        personId: p,
+        gravity: "mala",
+        source: "herida:muerte", // de vida o muerte: pausa en "Solo lo importante" (autopause.ts, DANGER_SOURCES)
+        cause: DEF.muerteCausa(gl.de),
+      });
+      this.muertes.push({ p, a, t0: sim.tick, t: sim.tick + horas * HORA, de: gl.de, card });
+      // La familia va a su lado (pensamiento de los suyos).
+      const lin = sim.people?.lineage?.(p);
+      if (lin) for (const q of [lin.mother, lin.father, ...lin.children]) if (q >= 0) addMoodThought(ev, q, `${this.nombreDe(p).split(" ")[0]} está malherido`, -12, 2 * DAY);
+    }
+  }
+
+  private secuela(p: number): void {
+    if (this.secuelas.some((s) => s.p === p)) return;
+    const propuesta = SECUELAS[this.sim.stream(FLUJO_CHOQUE).int(SECUELAS.length)];
+    // La 9b propone; la enfermería (si está) decide cuál queda (`secuelaDe`).
+    const k = this.enfermeria().secuelaDe(p, propuesta);
+    if ((SECUELAS as readonly string[]).includes(k)) this.ponerSecuela(p, k as SecuelaTipo);
+  }
+
+  private ponerSecuela(p: number, k: SecuelaTipo): void {
+    this.secuelas.push({ p, k });
+    const ev = this.ev();
+    if (ev) addMoodThought(ev, p, SECUELA[k].pensamiento, -6, 60 * DAY);
+    this.sim.say(DEF.secuela(this.nombreDe(p), SECUELA[k].nombre));
+    this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 2, a: p, s: `defensa:secuela:${k}`, x: DEF.secuela(this.nombreDe(p), SECUELA[k].nombre) });
+    this.version++;
+  }
+
+  /** La secuela de una persona (para la ficha, el oficio y la vista 3D). */
+  secuelaDe(p: number): SecuelaTipo | null {
+    return this.secuelas.find((s) => s.p === p)?.k ?? null;
+  }
+
+  /** Vencen los plazos de las heridas de muerte: con lo que ayuda, vive o muere. */
+  /** La enfermería (tramo E3), si ya está: decide el desenlace. Sin ella, `ENFERMERIA_NULA_9B`: nadie muere. */
+  private enfermeria(): EnfermeriaDesenlace {
+    return (this.st as unknown as { enfermeria?: EnfermeriaDesenlace }).enfermeria ?? ENFERMERIA_NULA_9B;
+  }
+
+  /**
+   * Vencen los plazos de las heridas de muerte. El desenlace NO lo decide la defensa: se lo pide a la enfermería
+   * (`st.enfermeria.desenlace`, diseño "Enfermería y zonas", tramo E3). Mientras no esté, nadie muere por la herida
+   * de muerte, en ninguna dificultad (David, 2026-12-23): el herido queda grave y se salva.
+   */
+  private vencerMuertes(): void {
+    const sim = this.sim;
+    const ev = this.ev();
+    const quedan: Muerte[] = [];
+    for (const x of this.muertes) {
+      if (sim.tick < x.t) {
+        quedan.push(x);
+        continue;
+      }
+      const a = this.agenteDe(x.p);
+      if (!ev || a < 0 || sim.agents.activity[a] === Activity.Dead) continue;
+      sim.cards = sim.cards.filter((c) => c.id !== x.card);
+      const horas = Math.round((sim.tick - x.t0) / HORA);
+      const d = this.enfermeria().desenlace(x.p, x.de, horas);
+      if (!d.muere || ev.safetyNet || !ev.dureza.eventosMatan) {
+        salvadoDeMuerte(ev, x.p);
+        sim.say(DEF.salvado(this.nombreDe(x.p)));
+        if (d.secuela && !this.secuelas.some((q) => q.p === x.p) && (SECUELAS as readonly string[]).includes(d.secuela)) this.ponerSecuela(x.p, d.secuela as SecuelaTipo);
+        continue;
+      }
+      this.muertos++;
+      muerePorHerida(ev, a, x.p, DEF.muerteWhy(x.de, d.causa));
+    }
+    this.muertes = quedan;
+  }
+
+  private terminarChoque(h: Hostil, quien: "nosotros" | "ellos" | null): void {
+    const sim = this.sim;
+    const cv = this.choqueVivo!;
+    this.choqueVivo = null;
+    const ev = this.ev();
+    for (const a of cv.nos) {
+      const p = a < sim.agents.count ? sim.agents.nameId[a] : -1;
+      if (p >= 0 && ev?.st.rests.get(p)?.m === DEF.enFrente) ev.st.rests.delete(p);
+    }
+    const botin = { bienes: {} as Record<string, number>, cautivos: [] as number[] };
+    let heridos = 0,
+      muertos = 0;
+    for (const g of cv.golpes) if (g.bando === 0) g.grado === "muerte" ? muertos++ : heridos++; // "muertos": caídos con herida de muerte
+    let gano: string = DEF.parejo;
+    if (quien === "ellos") {
+      gano = DEF.ganamos(h.nombre);
+      this.victoria = sim.tick;
+      // Dejan lo que cargaban.
+      sim.stock.food += h.llevan.comida;
+      sim.stock.stone += h.llevan.piedra;
+      sim.stock.ore += h.llevan.mineral;
+      if (h.llevan.comida) botin.bienes.comida = h.llevan.comida;
+      if (h.llevan.piedra) botin.bienes.piedra = h.llevan.piedra;
+      h.llevan = { comida: 0, piedra: 0, mineral: 0 };
+      const n = Math.min(h.bajas, 12);
+      if (n > 0 && !h.bestia && !this.caidos) {
+        this.caidos = { card: -1, h: h.id, n, bando: h.bando, nombre: h.nombre };
+        this.caidos.card = sim.addCard({ title: DEF.caidosTitulo(n), text: DEF.caidosTexto(n, h.nombre), options: [DEF.curar, DEF.quedarse, DEF.dejar], gravity: "neutra", cause: DEF.caidosCausa, source: "defensa:caidos", auto: 0 });
+      }
+      this.irse(h, DEF.cedieron);
+    } else if (quien === "nosotros") {
+      gano = DEF.perdimos;
+      if (cv.donde === "campo") {
+        sim.say(DEF.perdimos);
+        if (this.bocas().length) this.cerrarBocas();
+        h.fase = FaseHostil.Asedian;
+        h.tFase = sim.tick;
+        h.postura = "cerrar";
+      } else {
+        // Entraron: se llevan lo que pueden y se van (nadie extermina a nadie).
+        const pct = exteriorOf(sim)?.dif.tomaPct ?? 33;
+        const piedra = idiv(Math.floor(sim.stock.stone) * pct, 100),
+          mineral = idiv(Math.floor(sim.stock.ore) * pct, 100),
+          comida = idiv(Math.floor(sim.stock.food) * pct, 200);
+        sim.stock.stone -= piedra;
+        sim.stock.ore -= mineral;
+        sim.stock.food -= comida;
+        sim.say(DEF.saqueo(h.nombre, comida, piedra));
+        this.irse(h, DEF.saqueo(h.nombre, comida, piedra));
+      }
+    } else if (cv.donde === "campo") {
+      if (this.bocas().length) this.cerrarBocas();
+      h.fase = FaseHostil.Asedian;
+      h.tFase = sim.tick;
+      h.postura = "cerrar";
+    } else {
+      h.fase = FaseHostil.Asedian;
+      h.tFase = sim.tick;
+    }
+    const donde = cv.donde === "campo" ? DEF.enElCampo : DEF.enLaBoca;
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, s: `defensa:choque:${quien ?? "parejo"}`, x: DEF.cronicaChoque(h.nombre, donde, gano, heridos, muertos) });
+    const res: ChoqueResultado = { golpes: cv.golpes, cede: quien, lances: cv.lance, botin, aguante: cv.ag, puerta: this.cerradas.find((c) => c.pos === cv.boca)?.hp ?? 0, causas: cv.causas };
+    for (const f of this.alChoque) f(res, h);
+    this.version++;
+  }
+
+  private responderCaidos(option: number): void {
+    const c = this.caidos!;
+    this.caidos = null;
+    const sim = this.sim;
+    if (option === 0) {
+      if (c.bando.k === "clan") worldOf(sim)?.relate(c.bando.clan, 4);
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:caidos:curados", x: `Curamos a ${c.n} de ${c.nombre} y los devolvimos.` });
+    } else if (option === 1) {
+      const cultura = c.bando.k === "clan" ? c.bando.clan + 1 : 0;
+      for (let k = 0; k < c.n; k++) {
+        const id = this.sig++;
+        const nombre = sim.lengua?.name(cultura, "persona", (sim.seed ^ (id * 2654435761)) >>> 0).word ?? `Cautivo ${id}`;
+        this.cautivos.push({ id, bando: c.bando, nombre, desde: sim.tick });
+      }
+      sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:cautivos", x: `${c.n} de ${c.nombre} quedan con nosotros, vigilados, hasta la paz.` });
+    }
+    this.version++;
+  }
+
+  /** Los cautivos de un bando vuelven con la paz (lo llama 9a al firmar los términos). Devuelve cuántos. */
+  liberarCautivos(bando: BandoId): number {
+    const k = claveBando(bando);
+    const van = this.cautivos.filter((c) => claveBando(c.bando) === k);
+    if (!van.length) return 0;
+    this.cautivos = this.cautivos.filter((c) => claveBando(c.bando) !== k);
+    const nombre = this.hostiles.find((h) => claveBando(h.bando) === k)?.nombre ?? "su clan";
+    this.sim.say(DEF.cautivosVuelven(van.length, nombre));
+    this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:cautivos:vuelven", x: DEF.cautivosVuelven(van.length, nombre) });
+    this.version++;
+    return van.length;
+  }
+
+  // ------------------------------------------------------------------ lo que ven los demás
+
+  /** Nuestra fuerza VISTA (regla 1: resta a las ganas de guerra de 9a), cada parte con su frase. */
+  fuerzaVista(): CausaVista[] {
+    const out: CausaVista[] = [];
+    if (this.guardia.length) out.push({ frase: `Una guardia de ${this.guardia.length}`, p: Math.min(15, this.guardia.length * 3) });
+    if (this.obras.some((o) => o.k === "puerta" && o.e === ObraDefEstado.Hecha)) out.push({ frase: "La puerta de la boca", p: 8 });
+    const muros = this.obras.filter((o) => o.k === "muro" && o.e === ObraDefEstado.Hecha).length;
+    if (muros) out.push({ frase: "Las bocas tapadas con muro", p: Math.min(6, muros * 3) });
+    if (this.armar) out.push({ frase: "Cada adulto lleva un arma", p: 6 });
+    if (this.victoria >= 0 && this.sim.tick - this.victoria < VICTORIA_VALE) out.push({ frase: "Les ganamos un choque hace poco", p: 12 });
+    return out;
+  }
+
+  /** La parte de `GuerraView` que llena 9b (la postura pedida y la guardia). */
+  vistaGuerra(): Pick<GuerraView, "postura" | "guardia"> {
+    const h = this.hostiles.find((x) => x.card >= 0);
+    let postura: GuerraView["postura"] = null;
+    if (h) {
+      const e = this.espera(h);
+      postura = { guerra: h.guerra, quienes: h.nombre, cuantos: h.grupo.n, espera: { cerrar: e.cerrar, salir: e.salir, tratar: e.tratar } };
+    }
+    const pct = this.costoPct();
+    return { postura, guardia: { nivel: this.nivel, n: this.guardia.length, armarATodos: this.armar, costo: `${GUARDIA_NOMBRE[this.nivel]}: ${DEF.guardiaCosto(pct)}` } };
+  }
+
+  /** Lo que muestra el panel 🛡 Defensa (SlowInfo.defensa). Solo lee. */
+  slow(): DefensaSlow {
+    const sim = this.sim;
+    const ad = adultos(sim).length;
+    const FASE = ["vienen", "acampan", "asedian", "chocan", "se van", "se fueron"];
+    return {
+      nivel: NIVELES_GUARDIA.indexOf(this.nivel),
+      niveles: NIVELES_GUARDIA.map((n) => ({ nombre: GUARDIA_NOMBRE[n], n: this.cuantos(ad, n) })),
+      guardia: this.guardia.map((p) => ({ p, nombre: this.nombreDe(p), combate: sim.people?.skillLevel(p, SKILL_COMBATE) ?? 0, secuela: this.secuelaDe(p) ? SECUELA[this.secuelaDe(p)!].nombre : "" })),
+      costo: DEF.guardiaCosto(this.costoPct()),
+      practica: this.practica(),
+      armar: this.armar,
+      amenaza: this.amenaza(),
+      obras: this.obras.filter((o) => TIPO_CAPA[o.k] || o.k === "muro").map((o) => ({ pos: o.pos, nombre: OBRA_DEF[o.k].nombre, icono: OBRA_DEF[o.k].icono, estado: ["por hacer", "en obra", "hecha", "propuesta"][o.e], causa: o.causa })),
+      hostiles: this.hostiles.filter((h) => h.fase !== FaseHostil.Fuera).map((h) => ({ nombre: h.nombre, n: h.grupo.n, fase: FASE[h.fase], postura: h.postura ? DEF[h.postura as Postura] : "", comida: Math.max(0, Math.ceil(h.comida / 24)) })),
+      cautivos: this.cautivos.length,
+      vega: (huertosOf(sim)?.plots(0).length ?? 0) > 0 && !(this.vega >= 0 && sim.tick - this.vega < 30 * DAY),
+      techo: this.bocas().length > 0 && sim.map.d > 1,
+      fuerza: this.fuerzaVista().map((c) => c.frase),
+    };
+  }
+
+  /**
+   * La capa de la vista 3D (`Snapshot.defensa`), de a DEF_STRIDE: tipo, x, y, a, b, c (enemigo: a clan, b jefe,
+   * c = número << 5 | fase << 1 | bestia). Objetos del nivel `z`; los
+   * enemigos y el campamento en la superficie (hasta DIBUJA_MAX); la guardia, los caídos y las secuelas por agente
+   * (la vista los pone sobre el colono). Solo lee.
+   */
+  capa(z: number): Int16Array {
+    const sim = this.sim;
+    const m = sim.map;
+    const P = m.w * m.h;
+    const v: number[] = [];
+    const put = (t: number, i: number, a = 0, b = 0, c = 0) => v.push(t, m.xOf(i), m.yOf(i), a, b, c);
+    for (const o of this.obras) {
+      const t = TIPO_CAPA[o.k];
+      if (!t || m.zOf(o.pos) !== z) continue;
+      const est = o.e === ObraDefEstado.Hecha ? 2 : o.e === ObraDefEstado.Obra ? 1 : 0;
+      if (o.e === ObraDefEstado.Propuesta) continue;
+      if (o.k === "puerta") {
+        const cer = this.cerradas.find((c) => c.pos === o.pos);
+        put(t, o.pos, est, cer ? 1 : o.tranca ? 1 : 0, Math.round((100 * (o.hp ?? this.D.puerta)) / this.D.puerta));
+      } else if (o.k === "zanja") put(t, o.pos, est, this.vistas.some((k) => k.endsWith(":zanja")) ? 1 : 0);
+      else if (o.k === "piedra") put(t, o.pos, est, Math.min(30, this.muertos));
+      else if (o.k === "vigia") put(t, o.pos, est, (sim.tick % DAY) / DAY > 0.8 || (sim.tick % DAY) / DAY < 0.2 ? 1 : 0, this.amenaza() ? 1 : 0);
+      else put(t, o.pos, est);
+    }
+    for (const c of this.cerradas) if (z === 0 && !this.obras.some((o) => o.k === "puerta" && o.pos === c.pos)) put(DEF_PUERTA, c.pos, 3, 1, Math.round((100 * c.hp) / Math.max(1, c.max)));
+    if (z === 0)
+      for (const h of this.hostiles) {
+        if (h.fase === FaseHostil.Fuera) continue;
+        const mar = this.marcha(h);
+        if (h.fase !== FaseHostil.Llegan && h.fase !== FaseHostil.Retiran) {
+          const camp = h.camp;
+          const cul = h.bando.k === "clan" ? h.bando.clan : 7;
+          if (!h.bestia) {
+            for (let k = 0; k < Math.min(6, 1 + (h.grupo.n >> 3)); k++) {
+              const i = camp + ((k % 3) - 1) * 3 + (Math.floor(k / 3) * 2 - 1) * 2 * m.w;
+              if (i >= 0 && i < P) put(DEF_TIENDA, i, cul, k === 0 ? 1 : 0);
+            }
+            put(DEF_FOGATA, camp, (sim.tick % DAY) / DAY > 0.75 ? 1 : 0);
+          }
+        }
+        const n = Math.min(DIBUJA_MAX, h.grupo.n);
+        for (let k = 0; k < n; k++) {
+          let i = posEnemigo(h, mar, k, sim.tick, m.w);
+          if (i < 0 || i >= P) i = h.boca % P;
+          put(DEF_ENEMIGO, i, h.bando.k === "clan" ? h.bando.clan & 7 : 7, k === 0 && !h.bestia ? 1 : 0, (k << 5) | (h.fase << 1) | (h.bestia ? 1 : 0));
+        }
+      }
+    const g = ganchosDe(sim);
+    const pid2a = new Map<number, number>();
+    const ag = sim.agents;
+    if (this.guardia.length || this.muertes.length || this.secuelas.length)
+      for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) pid2a.set(ag.nameId[a], a);
+    for (const p of this.guardia) {
+      const a = pid2a.get(p);
+      if (a === undefined) continue;
+      const c = armasDe(g, a).causa;
+      const escudo = /bronce/.test(c) ? 2 : /cuero/.test(c) ? 1 : 0;
+      const casco = /metal|bronce|hierro/.test(c) ? 1 : 0;
+      v.push(DEF_GUARDIA, 0, 0, a, escudo, casco);
+    }
+    for (const x of this.muertes) {
+      const a = pid2a.get(x.p);
+      if (a !== undefined) v.push(DEF_CAIDO, 0, 0, a, 0, 0);
+    }
+    for (const s of this.secuelas) {
+      const a = pid2a.get(s.p);
+      if (a !== undefined) v.push(DEF_SECUELA, 0, 0, a, SECUELAS.indexOf(s.k), 0);
+    }
+    if (this.cautivos.length) {
+      const anc = obrasOf(sim)?.ancla().pos ?? -1;
+      if (anc >= 0 && m.zOf(anc) === z) this.cautivos.slice(0, 12).forEach((c, k) => put(DEF_CAUTIVO, anc + (k % 4) - 6 + (Math.floor(k / 4) - 6) * m.w, k, c.bando.k === "clan" ? c.bando.clan : 0));
+    }
+    return Int16Array.from(v);
+  }
+
+  // ------------------------------------------------------------------ órdenes del jugador
+
+  orden(c: Extract<Command, { type: "defensa" }>): void {
+    const sim = this.sim;
+    this.activar();
+    switch (c.act) {
+      case "nivel":
+        if (typeof c.n === "number" && NIVELES_GUARDIA[c.n]) {
+          this.nivel = NIVELES_GUARDIA[c.n];
+          this.elegirGuardia();
+          this.version++;
+        }
+        break;
+      case "armar":
+        this.armar = !!c.on;
+        if (this.armar) sim.say(DEF.armarSi);
+        this.version++;
+        break;
+      case "guardia":
+        if (typeof c.p !== "number") break;
+        this.fuera = this.fuera.filter((p) => p !== c.p);
+        this.dentro = this.dentro.filter((p) => p !== c.p);
+        if (c.on) this.dentro.push(c.p);
+        else this.fuera.push(c.p);
+        this.elegirGuardia();
+        this.version++;
+        break;
+      case "quitar":
+      case "noaqui":
+        if (typeof c.pos === "number") this.quitar(c.pos, c.act === "noaqui");
+        break;
+      case "techo": {
+        const m = sim.map;
+        // Sin casilla: la galería junto al pie de la boca principal.
+        const b = this.bocaPrincipal();
+        const pos = typeof c.pos === "number" ? c.pos : b >= 0 && m.d > 1 ? this.sitioCerca((b % (m.w * m.h)) + m.w * m.h, 2, 4) : -1;
+        if (pos < 0 || m.zOf(pos) === 0 || sitioDefensa(sim, pos) !== null || this.obraEn(pos)) {
+          sim.say(DEF.techoNo);
+          break;
+        }
+        this.obras.push({ id: this.sig++, k: "techo", pos, e: ObraDefEstado.Fantasma, t: sim.tick, card: -1, causa: DEF.techoHecho });
+        sim.say(DEF.techoHecho);
+        this.version++;
+        break;
+      }
+      case "vega":
+        if ((huertosOf(sim)?.plots(0).length ?? 0) === 0) {
+          sim.say(DEF.vegaNo);
+          break;
+        }
+        this.vega = sim.tick;
+        // La cosecha de arriba se pierde: la comida que daría la vega este mes no llega (se descuenta ahora).
+        sim.stock.food = Math.max(0, sim.stock.food - Math.floor((huertosOf(sim)?.plots(0).length ?? 0) / 4));
+        sim.say(DEF.vegaAnegada);
+        sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:vega", x: DEF.vegaAnegada });
+        this.version++;
+        break;
+    }
+  }
+
+  // ------------------------------------------------------------------ guardado
+
+  serialize(): ArrayBuffer {
+    const d = {
+      f: FORMAT, dif: this.dif, nivel: this.nivel, armar: this.armar, guardia: this._guardia, fuera: this.fuera, dentro: this.dentro, obras: this.obras,
+      vistas: this.vistas, hostiles: this.hostiles, choque: this.choqueVivo, muertes: this.muertes, cautivos: this.cautivos, secuelas: this.secuelas,
+      cerradas: this.cerradas, caidos: this.caidos, uso: this.uso, usoDesde: this.usoDesde, vetos: this.vetos, victoria: this.victoria, muertos: this.muertos,
+      vega: this.vega, sig: this.sig, hechas: this.hechas,
+    };
+    return new TextEncoder().encode(JSON.stringify(d)).buffer as ArrayBuffer;
+  }
+
+  restore(buf: ArrayBuffer): void {
+    const d = parseDefensaBlob(buf);
+    if (!d) return;
+    this.activar();
+    Object.assign(this, {
+      dif: d.dif ?? this.dif, nivel: d.nivel, armar: d.armar, guardia: d.guardia, fuera: d.fuera, dentro: d.dentro, obras: d.obras, vistas: d.vistas,
+      hostiles: d.hostiles, choqueVivo: d.choque, muertes: d.muertes, cautivos: d.cautivos, secuelas: d.secuelas, cerradas: d.cerradas, caidos: d.caidos,
+      uso: d.uso, usoDesde: d.usoDesde, vetos: d.vetos, victoria: d.victoria, muertos: d.muertos, vega: d.vega, sig: d.sig, hechas: d.hechas ?? 0,
+    });
+  }
+}
+
+/** Lee el bloque (null si es de otro formato o está dañado: la defensa empieza de cero, en paz). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function parseDefensaBlob(buf: ArrayBuffer): any | null {
+  try {
+    const d = JSON.parse(new TextDecoder().decode(buf));
+    return d && d.f === FORMAT ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+const modules = new WeakMap<Sim, Defensa>();
+
+/** La defensa de una partida (undefined si no se instaló). */
+export function defensaOf(sim: Sim): Defensa | undefined {
+  return modules.get(sim);
+}
+
+/**
+ * Instala la defensa (registerSystems, después del exterior y antes del estado vivo: el trabajo JOB_DEFENSA tiene que
+ * existir antes de que se restauren los trabajos guardados).
+ */
+export function installDefensa(sim: Sim, st: SystemsState): Defensa {
+  const d = new Defensa(sim, st);
+  const blob = sim.restoreBlobs?.[DEFENSA_BLOB];
+  if (blob) {
+    d.restore(blob);
+    delete sim.restoreBlobs![DEFENSA_BLOB];
+  }
+  modules.set(sim, d);
+  st.jobs.custom[JOB_DEFENSA] = {
+    ticks: 300,
+    time: (t) => OBRA_DEF[d.obras.find((o) => o.pos === t)?.k ?? "patio"].trabajo,
+    complete: (_id, t, a) => d.terminar(t, a),
+    label: (w) => (w ? "Levanta una obra de defensa" : "Va a levantar una obra de defensa"),
+    n1: true,
+  };
+  sim.onCommand("choose", (_s, c: Command) => {
+    if (c.type === "choose") d.choose(c.card, c.option);
+  });
+  sim.onCommand("defensa", (_s, c: Command) => {
+    if (c.type === "defensa") d.orden(c);
+  });
+  sim.addSystem({ name: "defensa-hora", period: TICKS_POR_HORA, offset: OFF_HORA, run: () => d.hora() });
+  sim.addSystem({ name: "defensa-dia", period: TICKS_PER_DAY, offset: OFF_DIA, run: () => d.dia() });
+  // El bloque se registra solo al activarse (`activar`): sin guerra, el hash es el de antes.
+  return d;
+}

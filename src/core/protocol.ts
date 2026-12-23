@@ -34,6 +34,8 @@ export type PlayerCommand =
       Command,
       { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" | "plano" }
     >
+  /** Fase 9, tramo 9b: el panel 🛡 Defensa. */
+  | Extract<Command, { type: "defensa" }>
   | SaberCommand;
 
 export type ToSim =
@@ -275,6 +277,8 @@ export interface SlowInfo {
   trato?: TratoSlow | null;
   /** Fase 6g, tramo 3: la pestaña "Hecho a mano" del almacén (null sin elaboración). */
   hecho?: HechoVista | null;
+  /** Fase 9, tramo 9b: el panel 🛡 Defensa (guardia, obras de defensa, hostiles; src/core/defensa). */
+  defensa?: import("./defensa").DefensaSlow | null;
 }
 
 /** REV4-11: campamento de una visita en el mapa local: la tienda y una casilla por figura (pares x, y). */
@@ -717,6 +721,13 @@ export interface Snapshot {
   tres?: TresFoto;
   /** Fase 9 (contrato en guerra/api.ts): guerra y paz para el panel ⚔ (lo llenan 9a y 9b; lo dibuja 9f). */
   guerra?: GuerraView;
+  /**
+   * Fase 9, tramo 9b (`defensaOf(sim).capa(z)`): lo de la defensa en el nivel visible, de a seis valores (tipo, x, y,
+   * a, b, c; tipos DEF_* de src/core/defensa): puerta, vigía, zanja, humo, techo suelto, poste de golpes, estandarte,
+   * piedra de los caídos, tiendas y fogata del campamento enemigo, enemigos, y por agente la guardia (escudo y casco),
+   * los caídos y las secuelas. Solo viene si hay algo.
+   */
+  defensa?: Int16Array;
 }
 
 /**

@@ -150,6 +150,12 @@ export type Command =
   | { type: "ciudad"; act: "mudanza"; id: number; a: number }
   /** Fase 7c, tramo 2 (src/core/comercio/caravana.ts): mandar una caravana a tratar desde la ciudad que se mira a `a`. */
   | { type: "ciudad"; act: "trato"; id: number; a: number }
+  /**
+   * Fase 9, tramo 9b (src/core/defensa): el nivel de la guardia (n: 0 Pocos, 1 Lo justo, 2 Muchos), armar a todos
+   * (on), sacar o poner a alguien en la guardia (p, on), quitar una obra de defensa o "No aquí" (pos), el techo suelto
+   * (pos, una galería) y anegar la vega.
+   */
+  | { type: "defensa"; act: "nivel" | "armar" | "guardia" | "quitar" | "noaqui" | "techo" | "vega"; n?: number; on?: boolean; p?: number; pos?: number }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
   | SaberCommand;
 

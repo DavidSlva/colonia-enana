@@ -17,9 +17,10 @@ import { agua } from "./agua";
 import { huertos } from "./huertos";
 import { construir } from "./construir";
 import { senales } from "./senales";
+import { defensa } from "./defensa";
 import { PIEZAS_MALLA } from "./piezas";
 
-export const MODELOS: Modelo3D[] = [colono, fauna, hoguera, objetos, obras, agua, huertos, construir, senales, humo];
+export const MODELOS: Modelo3D[] = [colono, fauna, hoguera, objetos, obras, agua, huertos, construir, senales, humo, defensa];
 export const PIEZAS: PiezaMalla[] = PIEZAS_MALLA;
 
 export { nivelAgua } from "./agua";

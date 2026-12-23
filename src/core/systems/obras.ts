@@ -4137,3 +4137,33 @@ export function installObras(sim: Sim, st: SystemsState, pf: PathFinder): Obras 
   sim.saveHooks.set(OBRAS_BLOB, () => ob.serialize());
   return ob;
 }
+
+// ------------------------------------------------------------------ fase 9, tramo 9b: necesidades de defensa
+// La defensa (src/core/defensa) entra al planificador con la regla de siempre (cimiento 13): necesidad medible (una
+// amenaza a la vista) y causa dicha, fantasma antes, Quitar y No aquí. Estas dos funciones son las que comparte con
+// las obras solas: dónde no se pone nada y cuánto hacen solos.
+
+/** ¿Se puede poner sola una obra de defensa en `i`? null si sí; si no, la causa (13b: lo del jugador, el agua). */
+export function sitioDefensa(sim: Sim, i: number): string | null {
+  const m = sim.map;
+  if (i < 0 || i >= m.size) return ZONA_PROHIBIDA;
+  const ob = obrasOf(sim);
+  if (ob?.zonaProhibida(i)) return ZONA_PROHIBIDA;
+  if (m.marks[i] !== Mark.None) return "Hay algo marcado ahí.";
+  if (m.tiles[i] !== Tile.Open) return "Hace falta suelo libre.";
+  if (ob?.obraAt(i) || vistaOf(sim)?.ocupa(i)) return "Ya hay algo ahí.";
+  const x = m.xOf(i),
+    y = m.yOf(i),
+    z = m.zOf(i);
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      if (!m.inBounds(x + dx, y + dy, z)) continue;
+      if (m.tiles[m.idx(x + dx, y + dy, z)] === Tile.Water) return "Junto al agua, no.";
+    }
+  return null;
+}
+
+/** Con "¿Cuánto hacen solos?" en Preguntan, lo que la defensa haría sola también se pide con carta. */
+export function defensaPide(sim: Sim): boolean {
+  return (obrasOf(sim)?.autonomia ?? Autonomia.Basico) === Autonomia.Preguntan;
+}

@@ -4202,3 +4202,27 @@ const vista3d = new Vista3DJuego({
   cambio: () => (needsDraw = true),
 });
 (window as unknown as { vista3d: Vista3DJuego }).vista3d = vista3d;
+
+// Fase 9, tramo 9b: el panel 🛡 Defensa (src/client/defensa-ui.ts, cargado con import()). Datos en `slow.defensa`.
+const dlgDefensa = $("dlg-defensa") as HTMLDialogElement;
+function openDefensa(): void {
+  if (!paneles.m) return conModulo(paneles, () => openDefensa());
+  $("defensa-body").innerHTML = P().defensaHtml(slow?.defensa);
+  if (!dlgDefensa.open) dlgDefensa.showModal();
+  feedback.emit("ui.tap", {});
+}
+$("m-defensa").addEventListener("click", () => {
+  menu.close();
+  openDefensa();
+});
+dlgDefensa.querySelector(".close")?.addEventListener("click", () => dlgDefensa.close());
+$("defensa-body").addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-defensa]");
+  if (!t) return;
+  const act = t.dataset.defensa as "nivel" | "armar" | "guardia" | "quitar" | "noaqui" | "techo" | "vega";
+  const num = (k: string) => (t.dataset[k] !== undefined ? Number(t.dataset[k]) : undefined);
+  send({ type: "defensa", act, n: num("n"), on: act === "armar" ? t.dataset.on === "1" : act === "guardia" ? false : undefined, p: num("p"), pos: num("pos") });
+  feedback.emit("ui.tap", {});
+  // Se rearma con la próxima foto lenta.
+  setTimeout(() => dlgDefensa.open && openDefensa(), 600);
+});
