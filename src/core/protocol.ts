@@ -1003,4 +1003,6 @@ export interface TresFoto {
   pendientes: number;
   /** ms que tomó armar esto en el worker. */
   ms: number;
+  /** "Magia y dioses" (MD5): altares, luces y avatar de los niveles pedidos. Ausente hasta MD1/MD5. */
+  dioses?: import("./dioses/api").DiosesFoto;
 }
