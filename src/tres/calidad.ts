@@ -24,15 +24,13 @@ export interface Ajustes {
   /** Niveles visibles bajo el corte. */
   debajo: number;
   aguaOpaca: boolean;
-  /** Cámara cenital ortográfica (como el 2D). */
-  cenital: boolean;
   detalle: "alto" | "bajo" | "minimo";
 }
 
 export const AJUSTES: Record<Modo3D, Ajustes> = {
-  alta: { escala: 1, aa: true, sombras: true, sombraMapa: 2048, sombraRadio: 40, luces: 8, debajo: 99, aguaOpaca: false, cenital: false, detalle: "alto" },
-  baja: { escala: 0.5, aa: false, sombras: false, sombraMapa: 0, sombraRadio: 0, luces: 2, debajo: 2, aguaOpaca: false, cenital: false, detalle: "bajo" },
-  minima: { escala: 0.4, aa: false, sombras: false, sombraMapa: 0, sombraRadio: 0, luces: 0, debajo: 1, aguaOpaca: true, cenital: true, detalle: "minimo" },
+  alta: { escala: 1, aa: true, sombras: true, sombraMapa: 2048, sombraRadio: 40, luces: 8, debajo: 99, aguaOpaca: false, detalle: "alto" },
+  baja: { escala: 0.5, aa: false, sombras: false, sombraMapa: 0, sombraRadio: 0, luces: 2, debajo: 2, aguaOpaca: false, detalle: "bajo" },
+  minima: { escala: 0.4, aa: false, sombras: false, sombraMapa: 0, sombraRadio: 0, luces: 0, debajo: 1, aguaOpaca: true, detalle: "minimo" },
 };
 
 /** Umbrales del criterio (ms del cuadro p95 y MB de GPU estimados). */
@@ -43,6 +41,20 @@ export const MEMORIA_MIN_GB = 4;
 /** Duración de la prueba al abrir y cuándo se vuelve a medir. */
 export const PRUEBA_MS = 8000;
 export const REPRUEBA_MS = 5 * 60_000;
+/**
+ * Cuándo vale una medida. Desde 2026-12-23 se mide la vista que el jugador tiene, sin tocar la cámara (decisiones:
+ * "La cámara la maneja el jugador"); con la pestaña oculta el navegador no dibuja y la medida queda vacía o
+ * cubre poco tiempo: no se decide nada y se vuelve a medir más tarde (antes un p95 vacío valía Infinity y bajaba al
+ * 2D). Un equipo lento (pocos cuadros pero seguidos) sí vale: es justo el que hay que bajar.
+ */
+export const MIN_CUADROS = 5;
+/** Parte de la ventana de medida que los cuadros deben cubrir. */
+export const MIN_CUBIERTO = 0.5;
+/** Cuánto esperar para volver a medir cuando la medida no valió. */
+export const REINTENTO_MS = 20_000;
+
+/** true si la medida sirve para decidir: `cuadros` medidos que suman `cubierto` ms de una ventana de `ms`. */
+export const medidaValida = (cuadros: number, cubierto: number, ms: number): boolean => cuadros >= MIN_CUADROS && cubierto >= ms * MIN_CUBIERTO;
 
 export interface Medida {
   webgl2: boolean;

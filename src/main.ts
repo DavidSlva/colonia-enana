@@ -888,7 +888,8 @@ function centerOn(agent: number): void {
 
 /** Si la hoja tapa al colono, mueve la cámara para dejarlo en el centro del mapa que queda libre. */
 function keepVisible(agent: number): void {
-  if (!snap) return;
+  // En 3D la cámara no se mueve sola al elegir a alguien (2026-12-23: "La cámara la maneja el jugador").
+  if (!snap || vista3d.activa) return;
   const ag = snap.agents;
   let k = 0;
   while (k < ag.length && ag[k + A_ID] !== agent) k += AGENT_STRIDE;

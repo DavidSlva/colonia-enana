@@ -44,6 +44,13 @@
     <button id="z-down" aria-label="Bajar un nivel">▼</button>
   </div>
 
+  <!-- Vista 3D (2026-12-23): girar ±90° y restaurar la vista. Solo con el 3D (src/client/vista3d.ts). -->
+  <div id="cam3d" hidden>
+    <button id="cam-izq" aria-label="Girar la vista 90° a la izquierda" title="Girar a la izquierda (Q)">⟲</button>
+    <button id="cam-casa" aria-label="Restaurar la vista" title="Restaurar la vista (Inicio)">⌂</button>
+    <button id="cam-der" aria-label="Girar la vista 90° a la derecha" title="Girar a la derecha (E)">⟳</button>
+  </div>
+
   <div id="sidebar">
     <!-- Fase 5: la era siempre a la vista (transición o retroceso en curso) y el panel del Saber. Ocultos sin el núcleo. -->
     <button id="b-era" hidden aria-haspopup="dialog" aria-label="Era"><span id="era-icon">🪨</span><b id="era-label"></b><small id="era-sub"></small><i id="era-bar" hidden><i></i></i></button>

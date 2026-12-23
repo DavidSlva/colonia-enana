@@ -5,10 +5,13 @@
  * Los paneles, cartas, Pendientes y tarjetas siguen siendo los mismos: el 3D solo cambia el mapa.
  *
  * El ajuste del menú (Sonido y avisos → Vista: Auto / 3D alta / 3D baja / 2D) se guarda en localStorage.
+ *
+ * La cámara la maneja el jugador (2026-12-23): la prueba mide la vista que tiene, sin girarla ni moverla, y los
+ * botones ⟲ ⌂ ⟳ (#cam3d) giran ±90° y restauran la vista.
  */
 import type { Snapshot, ToSim } from "../core/protocol";
 import {
-  decidir, modoDe, modoInicial, NOMBRE_MODO, NOMBRE_PREFERENCIA, PREFERENCIAS, PRUEBA_MS, REPRUEBA_MS,
+  decidir, medidaValida, modoDe, modoInicial, NOMBRE_MODO, NOMBRE_PREFERENCIA, PREFERENCIAS, PRUEBA_MS, REINTENTO_MS, REPRUEBA_MS,
   type Medida, type Modo, type Modo3D, type Preferencia,
 } from "../tres/calidad";
 import type { Rect3, Toque, Vista3D } from "../tres/motor";
@@ -69,6 +72,29 @@ export class Vista3DJuego {
 
   constructor(private readonly j: Juego) {
     this.engancharMenu();
+    this.engancharBotones();
+  }
+
+  /** Botones de la cámara 3D: girar ±90° y restaurar la vista. */
+  private engancharBotones(): void {
+    const on = (id: string, f: (v: Vista3D) => void) => document.getElementById(id)?.addEventListener("click", () => { if (this.motor && this.activa) f(this.motor); });
+    on("cam-izq", (v) => v.girar90(-1));
+    on("cam-der", (v) => v.girar90(1));
+    on("cam-casa", (v) => v.restaurarVista());
+    addEventListener("resize", () => this.ubicarBotones());
+  }
+
+  /**
+   * Los botones van en columna a la izquierda de la barra de niveles, a la altura de su borde de arriba: sin taparla
+   * ni tapar los encargos (arriba) ni el registro (abajo a la izquierda).
+   */
+  private ubicarBotones(): void {
+    const b = document.getElementById("cam3d"), z = document.getElementById("zbar");
+    if (!b || !z || b.hidden) return;
+    const r = z.getBoundingClientRect();
+    if (!r.height) return;
+    b.style.top = `${Math.round(r.top)}px`;
+    b.style.right = `${Math.round(innerWidth - r.left + 8)}px`;
   }
 
   /** true si el mapa se dibuja en 3D (el 2D no dibuja). */
@@ -126,6 +152,8 @@ export class Vista3DJuego {
     const en3D = modo !== "2d" && !!this.motor;
     this.j.canvas3D.hidden = !en3D;
     this.j.canvas2D.style.visibility = en3D ? "hidden" : "";
+    const botones = document.getElementById("cam3d");
+    if (botones) { botones.hidden = !en3D; this.ubicarBotones(); }
     this.motor?.activar(en3D);
     if (en3D) {
       this.motor!.ponerCorte(this.j.viewZ());
@@ -152,20 +180,28 @@ export class Vista3DJuego {
       this.j.info("Vista: 2D (sin WebGL2).");
       return this.mostrar("2d");
     }
-    await this.probar(inicial, true);
+    await this.probar(inicial);
   }
 
-  /** Prueba `modo` (8 s), decide y, si hace falta, prueba el siguiente. `girar`: con la cámara girando (al abrir). */
-  private async probar(modo: Modo3D, girar: boolean): Promise<void> {
+  /**
+   * Prueba `modo` (8 s), decide y, si hace falta, prueba el siguiente. Mide la vista que el jugador tiene, mientras
+   * juega: no mueve ni gira la cámara. Si la medida no valió (pestaña oculta: no se dibujó), lo intenta más tarde.
+   */
+  private async probar(modo: Modo3D): Promise<void> {
     const v = await this.cargar(modo);
     if (!v) return this.mostrar("2d");
     this.mostrar(modo);
     this.probando = true;
     const t0 = performance.now();
     while (!v.listo && performance.now() - t0 < 15_000) await new Promise((r) => setTimeout(r, 100));
-    const r = await v.medir(PRUEBA_MS, girar);
+    const r = await v.medir(PRUEBA_MS);
     this.probando = false;
     if (this.pref !== "auto") return; // se cambió a mano mientras tanto
+    if (!medidaValida(r.cuadros, r.cubierto, PRUEBA_MS)) {
+      clearTimeout(this.reprueba);
+      this.reprueba = window.setTimeout(() => void this.probar(modo), REINTENTO_MS);
+      return;
+    }
     const nav = navigator as Navigator & { deviceMemory?: number };
     const med: Medida = { webgl2: true, p95: r.p95, mb: v.memoria().total, memoria: nav.deviceMemory, perdidas: this.perdidas };
     const d = decidir(modo, med);
@@ -173,7 +209,7 @@ export class Vista3DJuego {
       + `${med.memoria !== undefined ? `, ${med.memoria} GB de memoria` : ""}`;
     if ("probar" in d) {
       this.j.info(`Vista 3D: ${txt} → no alcanza, pruebo ${NOMBRE_MODO[d.probar]}.`);
-      return this.probar(d.probar, girar);
+      return this.probar(d.probar);
     }
     this.porque = `${txt}`;
     this.j.info(`Vista 3D: ${txt} → ${NOMBRE_MODO[d.modo]}.`);
@@ -181,7 +217,7 @@ export class Vista3DJuego {
     else if (d.modo !== modo) v.ponerModo(d.modo); // p. ej. la baja justa queda en mínima sin volver a probar
     this.mostrar(d.modo);
     // Se vuelve a medir a los 5 minutos de juego (el calor baja la frecuencia de los teléfonos); solo baja.
-    if (d.modo !== "2d") this.reprueba = window.setTimeout(() => void this.probar(d.modo as Modo3D, false), REPRUEBA_MS);
+    if (d.modo !== "2d") this.reprueba = window.setTimeout(() => void this.probar(d.modo as Modo3D), REPRUEBA_MS);
   }
 
   private contextoPerdido(n: number): void {
@@ -217,6 +253,6 @@ export class Vista3DJuego {
     if (!b) return;
     b.innerHTML = `Vista <b>${NOMBRE_PREFERENCIA[this.pref]}</b>`;
     const info = document.getElementById("o-vista-info");
-    if (info) info.textContent = `Ahora: ${NOMBRE_MODO[this.modo]}${this.porque ? ` (${this.porque})` : ""}. Auto prueba 8 s al abrir y otra vez a los 5 minutos.`;
+    if (info) info.textContent = `Ahora: ${NOMBRE_MODO[this.modo]}${this.porque ? ` (${this.porque})` : ""}. Auto mide 8 s al abrir y otra vez a los 5 minutos, sin mover la cámara.`;
   }
 }
