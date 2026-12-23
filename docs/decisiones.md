@@ -2747,3 +2747,10 @@ Con el selector en Auto, la emulación del Pixel 7 (SwiftShader) quedó en 3D m�
 - **Decisión de David:** *"Dejemos fijo 3d"* (23 de diciembre de 2026). No informó todavía cómo anda en su teléfono, así que el criterio "si alcanza" y el 2D de respaldo siguen como estaban.
 - **Qué cambió en `docs/cimientos.md`:** el cimiento 5 pasa de "Celular primero" a "PC y celular, en 3D" con la redacción propuesta (incluye el estilo low-poly generado por código, que reemplaza la pregunta 7); el cimiento 7 cambia "60 fps" por 60 fps en PC con GPU integrada de gama media a 1080p y 30 fps en el celular en calidad baja. La simulación y su costo por tick no cambian.
 - **Consecuencias:** cada ficha de vista nueva se dibuja en 3D (cimiento 19); el 2D (`render.ts`, `src/art/`) queda congelado y no recibe lo nuevo; `docs/experiencia/visual.md` se reescribe para el 3D en el tramo 3. Pendiente medir en el teléfono de David.
+
+## 2026-12-23 · Juego abierto y criaturas fantásticas (preguntas 3 y 4)
+
+- **Decisión de David:** *"El juego es abierto. Y la idea es que hayan criaturas fantásticas con mecánicas asociadas como en dwarf fortress"* (23 de diciembre de 2026).
+- **Pregunta 3 (cómo termina):** juego abierto, sin final. La última era no cierra la partida.
+- **Pregunta 4 (magia y criaturas):** cambia la del 19 de diciembre ("solo creencia") en lo que toca a las criaturas: existen criaturas fantásticas de verdad, con mecánicas propias, como en Dwarf Fortress. Magia y dioses no entraron en su respuesta: los espíritus de la roca, las señales (`SENALES`, favor) y la religión de la fase 7 siguen siendo creencia, sin efecto en el mundo, hasta que David diga otra cosa. Las criaturas tienen su propio diseño ("Criaturas fantásticas" en diseno.md, en curso) y la fase 9 las tiene en cuenta (bestias en la guerra, fieras que asedian).
+
