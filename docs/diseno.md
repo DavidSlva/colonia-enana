@@ -4161,6 +4161,115 @@ Capturas de verificación (Pixel 7 y 384 px): `/tmp/claude-0/s/548215010341/scra
 
 Capturas de verificación (Pixel 7 y 384 px): `/tmp/claude-0/s/548215010341/scratchpad/8b/` (no van al repositorio).
 
+## Vista 3D: modelos (2026-12-23, tramo 2 del paso a 3D)
+
+**Qué es.** David decidió el paso a 3D (*"Quiero que hagamos que sea 3d. Ya no sera in pixelart y deberia ser jugable en un pc con gpu"*, *"Pc y celular siempre y cuando alcance el celu"*). Esta ficha es la de los **modelos**: cada cosa que hoy se dibuja en 2D (render.ts, hecho-aparte.ts, agua-aparte.ts y agua-ui.ts, sociedad-draw.ts, plano-draw.ts, construir-draw.ts, trato-draw.ts y src/art/) tiene su modelo 3D, hecho por código (low-poly, sin texturas ni modelos copiados), con el mismo estado que muestra la vista 2D. El motor (rama `tres-motor`) los dibuja con el contrato `src/tres/modelos/api.ts`.
+
+**Estilo propio.** Volúmenes simples de pocas caras, sombreado plano y color por vértice con una variación pequeña por cara (nada de texturas); un oscurecido junto al piso hace de oclusión. Los enanos son anchos y bajos (cabeza grande, barba que cae sobre el pecho, piernas cortas), con el color de pelo, barba, gorro y ropa de `dwarfLook` (el mismo enano en 2D y en 3D). Lo que brilla (llama, chispa, luz fría, señales) no recibe luz.
+
+**Cómo se lee desde la cámara de maqueta.** De lejos importa la silueta y el color: el gorro y la barba identifican a cada enano, la herramienta sobresale de la mano, los muebles tienen alto distinto (mesa, arcón, estante), los fantasmas son translúcidos con un borde de puntos y una chispa encima (como en 2D) y los íconos de lo que falta en un bancal flotan sobre él. El celular usa el detalle bajo (menos caras por pieza, sin partículas ni piezas solo decorativas).
+
+**Dos detalles.** `alto` (PC): todo, sombras, humo en partículas, hasta 8 luces de hoguera. `bajo` (celular): las mismas partes con menos caras (bolas de 20 caras, cilindros de 4 a 6 lados) y sin las piezas `soloAlto` (cejas, bordes, adornos); el humo no existe. `minimo` es igual a bajo.
+
+**Lo que mide (galería, `tres.html?galeria=1`).** Triángulos sumando todas las partes de cada modelo (alto / bajo): colono 2686 / 1520 (46 partes; un enano típico usa de 12 a 15, unos 600 triángulos en alto y 300 en bajo), fauna 1916 / 828, hoguera 348 / 180, objetos 2430 / 1614, obras 1492 / 1166, agua 2634 / 1318, huertos 1100 / 718, construcción 1058 / 738, señales 1212 / 1056. 500 colonos: unos 300 000 triángulos en alto y 152 000 en bajo, unas 6 000 instancias en 17 partes (17 a 35 llamadas de dibujo), y armar el cuadro cuesta de 2 a 3 ms en la CPU.
+
+**Inventario.** Cada fila sale de `src/tres/modelos/inventario.ts` (una muestra por estado, que usan la galería y las pruebas; `modelos.test.ts` falla si a una capa le falta un tipo o si una muestra no dibuja nada).
+
+| Grupo | Lo que se dibuja en 2D | Modelo 3D | Estados que muestra | Sale de |
+|---|---|---|---|---|
+| Colonos | Colono | `colono` | quieto; andando; cavando (pico de lasca); comiendo (sentado); durmiendo en su jergón; durmiendo en la piedra; muerto; niño con su vasijita; anciano (canas, encorvado); reclutado (casco y escudo); herido con venda; abrigo de piel con el motivo; abrigo de cuero y abarcas; abrigo de tela; delantal de curtir; odre al cinto; mano encendida (chispa); hilando con el huso; con la azuela; aprendiz que alcanza; mano: a mano; mano: pico lasca; mano: pico pulido; mano: lanza; mano: lanza endurecida; mano: lanza palo; mano: arpon; mano: arpon cuerda; mano: espeton; mano: percutor; mano: cesto; mano: haz; mano: palo cavar; mano: cargar; mano: cargar presa; mano: soplar; mano: azada; mano: hoz; mano: barro; pico de obsidiana gastado y atado; pico pulido de maestro | agents, A_ACT, A_GEAR, A_ACT, FLAG_BED, FLAG_CHILD, FLAG_JUGUETE… |
+| Colonos | Visitantes (comerciantes) | `colono` | acampados con su tienda | slow.visitors |
+| Fauna | corzuelo | `fauna` | cría | fauna / tres.fauna, FA_YOUNG |
+| Fauna | hozador | `fauna` | marcado para cazar | fauna / tres.fauna, FA_MARKED |
+| Fauna | garrón | `fauna` | fiera (ojos rojos) | fauna / tres.fauna |
+| Fauna | tragaluz | `fauna` | fiera (ojos rojos) | fauna / tres.fauna |
+| Fauna | lanudo | `fauna` | — | fauna / tres.fauna |
+| Fauna | saltarena | `fauna` | — | fauna / tres.fauna |
+| Fauna | ojoverde | `fauna` | fiera (ojos rojos) | fauna / tres.fauna |
+| Fauna | trotahongo | `fauna` | — | fauna / tres.fauna |
+| Fuego | Hoguera | `hoguera` | encendida (llama, luz, humo); brasa dormida; luz toda la noche; apagada (ceniza) | hearths HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, hearths 0 |
+| Fuego | Humo | `humo` | de la hoguera (partículas) | hearths |
+| Fuego | Aro de la hoguera | `pieza:aro-hoguera` | piedras fundidas en el terreno | Tile.Hearth |
+| Objetos (vista.ts) | Tabla de muescas | `objetos` | 7 días contados | vista tipo 1 |
+| Objetos (vista.ts) | Ahumadero | `objetos` | humeando | vista tipo 2 |
+| Objetos (vista.ts) | Vasijas | `objetos` | 3; 1, de maestro | vista tipo 3 |
+| Objetos (vista.ts) | Horno | `objetos` | con fuego; frío | vista tipo 4 |
+| Objetos (vista.ts) | Estantes de la despensa | `objetos` | — | vista tipo 5 |
+| Objetos (vista.ts) | Círculo de los mayores | `objetos` | — | vista tipo 6 |
+| Objetos (vista.ts) | Piedra de rito | `objetos` | minero; lanza | vista tipo 7 |
+| Objetos (vista.ts) | Fosa de cocción | `objetos` | cociendo; fría | vista tipo 8 |
+| Objetos (vista.ts) | Repisa de herramientas | `objetos` | 2 de 4; llena | vista tipo 9 |
+| Objetos (vista.ts) | Tiestos | `objetos` | 5 | vista tipo 10 |
+| Objetos (vista.ts) | Banco de piedra pulida | `objetos` | fino | vista tipo 11 |
+| Objetos (vista.ts) | Lascas | `objetos` | 6 | vista tipo 12 |
+| Objetos (vista.ts) | Tina de curtir | `objetos` | con 2 pieles (olor) | vista tipo 13 |
+| Objetos (vista.ts) | Telar de pesas | `objetos` | tejiendo | vista tipo 14 |
+| Objetos (vista.ts) | Mueble: mesa | `objetos` | buena | vista tipo 15 |
+| Objetos (vista.ts) | Mueble: arcón | `objetos` | fino | vista tipo 15 |
+| Objetos (vista.ts) | Mueble: estante | `objetos` | común | vista tipo 15 |
+| Objetos (vista.ts) | Nicho con pieza de prueba | `objetos` | vasija | vista tipo 16 |
+| Objetos (vista.ts) | Manta doblada sobre la cama | `objetos` | — | oficios 17 |
+| Objetos (vista.ts) | Tablas secándose | `objetos` | — | oficios 18 |
+| Objetos (vista.ts) | Humo del ahumadero, horno, fosa y tina | `humo` | partículas | vista n > 0 |
+| Obras solas | Jergón del corro | `obras` | hecho | obras forma 1 |
+| Obras solas | Jergón de rincón | `obras` | hecho | obras forma 2 |
+| Obras solas | Jergón chico | `obras` | hecho | obras forma 3 |
+| Obras solas | Jergón enrollado | `obras` | aquí dormía | obras forma 5 |
+| Obras solas | Jergón | `obras` | fantasma (pedido); en obra | obras forma 1 |
+| Obras solas | Hueco por cavar | `obras` | fantasma | obras forma 0 |
+| Obras solas | Rincón de tallado | `obras` | hecho; fantasma | obras forma 8 |
+| Obras solas | Hoguera propuesta | `obras` | fantasma | obras forma 9 |
+| Obras solas | No aquí | `obras` | rayado ocre | noObras |
+| Agua y aire | Puesto de pesca | `agua` | — | aguaObj tipo 1 |
+| Agua y aire | Nasa | `agua` | con peces; en obra | aguaObj tipo 2 |
+| Agua y aire | Pozo | `agua` | con agua y pozal; sin pozal; seco; en obra | aguaObj tipo 3 |
+| Agua y aire | Acequia | `agua` | con agua (viene del oeste); seca; en obra | aguaObj tipo 4 |
+| Agua y aire | Detrás hay agua | `agua` | gota | aguaObj tipo 5 |
+| Agua y aire | Vega avisada | `agua` | crecida | aguaObj tipo 6 |
+| Agua y aire | Limo | `agua` | — | aguaObj tipo 7 |
+| Agua y aire | Grieta | `agua` | filtra; tapada | aguaObj tipo 8 |
+| Agua y aire | Chimenea | `agua` | tirando | aguaObj tipo 9 |
+| Agua y aire | Cisterna | `agua` | llena; a medias | aguaObj tipo 10 |
+| Agua y aire | Velo de humo del cuarto | `agua` | denso | aguaObj tipo 11 |
+| Agua y aire | Pluma de humo | `humo` | con viento | aguaObj tipo 12 |
+| Agua y aire | Caída de acequia | `agua` | con agua | aguaObj tipo 13 |
+| Agua y aire | Sumidero | `agua` | tragando | aguaObj tipo 14 |
+| Agua y aire | Cuenca | `agua` | baja (orilla mojada); seca (barro) | waterState 2, waterState 3 |
+| Huertos | Bancal | `huertos` | bollo de cueva maduro; barba de roca maduro; oreja de charca maduro; luz fría maduro; bollo, etapa 1; bollo, etapa 2; bollo, etapa 3; bollo, etapa 4; bollo, etapa 5; cama gastada; sin cama (barro); con maleza; moho (señal); moho (brote); mosquilla (brote); ícono: falta agua; ícono: falta sol; ícono: frío; ícono: falta cama; ícono: maleza; ícono: moho; ícono: muy hondo; ícono: sin azada | plots |
+| Huertos | Semillero | `huertos` | lleno | semillero |
+| Huertos | Marco del bancal | `pieza:bancal` | fundido en el terreno | Tile.Farm |
+| Construcción | Marca | `construir` | picar; escalera; demoler; pulir; muro (fantasma); suelo de losas (fantasma); grabar | marks 1, marks 2, marks 3, marks 4… |
+| Construcción | Acabado | `construir` | losa; suelo pulido; losa grabada; pared pulida y grabada | pulidas bit 2, pulidas bit 1, pulidas bit 4, pulidas en pared |
+| Sociedad y comercio | Piedra del habla | `senales` | respaldo alto; se disputa la voz | sociedad 1 |
+| Sociedad y comercio | Lugar del rito | `senales` | doctrina | sociedad 2 |
+| Sociedad y comercio | Templo | `senales` | credo apartado | sociedad 2 |
+| Sociedad y comercio | Lo disputado | `senales` | estaca con trapo | sociedad 3 |
+| Sociedad y comercio | Turnos de la ronda | `senales` | hoy el 2.º | sociedad 4 |
+| Sociedad y comercio | Piedra de las leyes | `senales` | 4 leyes; ley escrita | sociedad 5 |
+| Sociedad y comercio | Piedra del trato | `senales` | levantada | slow.trato.piedra |
+| Sociedad y comercio | Manta de los comerciantes | `senales` | con lo que traen | visitors.manta |
+| Sociedad y comercio | Fogata del depósito mudo | `humo` | solo humo | visitors.mudo |
+| Sociedad y comercio | Plano: zona | `senales` | dormitorios (5 × 5) | plano |
+| Sociedad y comercio | Suceso raro | `senales` | aire dulce; alguien perdido; grietas en el huerto; moho en lo guardado; carne mala | rarezas 1, rarezas 2, rarezas 3, rarezas 4… |
+| Terreno y ruinas | Árbol | `pieza:arbol` | — | Tile 2, mat 33 |
+| Terreno y ruinas | Matorral | `pieza:matorral` | — | Tile 2, mat 34 |
+| Terreno y ruinas | Bayas | `pieza:comestible` | — | Tile 4, mat 36 |
+| Terreno y ruinas | Liquen | `pieza:comestible` | — | Tile 4, mat 37 |
+| Terreno y ruinas | Cardo dulce | `pieza:comestible` | — | Tile 4, mat 38 |
+| Terreno y ruinas | Hongo de ladera | `pieza:comestible` | — | Tile 4, mat 40 |
+| Terreno y ruinas | Peñasco | `pieza:penasco` | granito | Tile 1, mat 7 |
+| Terreno y ruinas | Escalera | `pieza:escalera` | — | Tile 7, mat 7 |
+| Terreno y ruinas | Ruina: muro de mampuesto | `pieza:mampuesto` | mat 41 | Tile 1, mat 41 |
+| Terreno y ruinas | Ruina: tiestos | `pieza:restos` | mat 42 | Tile 0, mat 42 |
+| Terreno y ruinas | Ruina: escoria | `pieza:restos` | mat 43 | Tile 0, mat 43 |
+| Terreno y ruinas | Ruina: pesas de telar | `pieza:restos` | mat 44 | Tile 0, mat 44 |
+| Terreno y ruinas | Ruina: tabla de muescas | `pieza:restos` | mat 45 | Tile 0, mat 45 |
+| Terreno y ruinas | Ruina: huesos | `pieza:restos` | mat 46 | Tile 0, mat 46 |
+| Terreno y ruinas | Ruina: tumba | `pieza:restos` | mat 47 | Tile 0, mat 47 |
+| Terreno y ruinas | Ruina: ceniza | `pieza:restos` | mat 48 | Tile 0, mat 48 |
+
+**Lo que no es un modelo (queda para el motor o el HTML).** Los íconos sobre la cabeza (hambre, sueño), los nombres de zona del plano, el brillo de la primera vez (`vista-ui`), los avisos y tarjetas; el color del terreno (`src/tres/colores.ts`, del motor); el mapa del mundo (`art/world.ts`) sigue en 2D, en su panel. La superficie del agua la dibuja el motor con `nivelAgua(estado)` (exportado por `modelos.ts`); el modelo `agua` pone la orilla mojada y el barro seco.
+
 ## Orden de implementación por fases
 
 El orden propuesto parte de lo que el repositorio ya tiene (colonia bajo tierra, piedra, huertos de hongos y guardado automático) y deja la Era de la Piedra Viva jugable y profunda antes de sumar eras. Cada fase termina con algo jugable y con una condición para darla por cerrada.

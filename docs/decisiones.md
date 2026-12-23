@@ -2695,3 +2695,13 @@ Por qué esos números: 30 fps es lo que se siente fluido al mirar una colonia (
    - **El celular en cada opción:** en las tres sigue siendo la misma PWA publicada en GitHub Pages, con el criterio de arriba; Electron y Tauri son solo para PC.
 
 **Abrir el prototipo:** `npm run dev` y `http://localhost:5173/tres.html` (o `npm run build:tres` y `npx vite preview -c vite.tres.config.ts`). Parámetros: `?calidad=alta|baja`, `?bench=1`, `?colonos=500`, `?noche=1` (hoguera de noche), `?cavar=1` (una escalera y salas hasta el nivel 3 a 8×), `?nivel=N`, `?seed=N`.
+
+## 2026-12-23 · Vista 3D: los modelos (tramo 2)
+
+**Duda.** Cómo hacer los modelos 3D de todo lo que hoy se dibuja en 2D, sin texturas ni modelos copiados, que se lean desde la cámara de maqueta y que alcancen en el celular.
+
+**Lo que hacen otros.** RimWorld y Dwarf Fortress (Premium) siguen en 2D. Los juegos de colonias en 3D (Timberborn, Going Medieval) usan modelos hechos a mano, con texturas y animación por huesos: eso no se puede hacer aquí, ni con un equipo de un solo autor ni con lo que aguanta un celular con cientos de personajes.
+
+**Decisión.** Modelos hechos por código (`src/tres/modelos/`), cada uno partido en piezas rígidas (tronco, piernas, brazos, cabeza, barba, herramienta…) que el motor dibuja como `InstancedMesh`, una por pieza: 500 enanos son unas 17 a 35 llamadas de dibujo. La animación es por piezas (andar, cavar, dormir, comer, hilar) y el color va por vértice con variación por cara y por instancia (el `dwarfLook` de cada enano), sin texturas. Dos detalles: alto (PC) y bajo (celular: la mitad de triángulos, sin partículas ni adornos). Lo que es parte del terreno y no se mueve (árboles, matorrales, plantas, peñascos, ruinas, escaleras, el aro de la hoguera, el marco del bancal) va como `PiezaMalla` y se funde en la malla del bloque (`piezas.ts`, sin three, para el worker del mallado). Cada estado de la vista 2D tiene su muestra en `inventario.ts`; la galería `tres.html?galeria=1` las muestra todas con su nombre y las pruebas comprueban que ninguna capa quede sin modelo.
+
+**Por qué.** Piezas rígidas instanciadas cuestan casi nada en CPU y una llamada por pieza en la GPU; los huesos multiplicarían el costo por enano. El color por vértice da el estilo plano y legible que reemplaza al pixel art sin pintar texturas. Medido: 500 enanos en alto, unos 300 000 triángulos; en bajo, 152 000 (en un celular de gama media cabe, en un PC con GPU sobra).

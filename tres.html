@@ -41,6 +41,10 @@
   <div id="ayuda">Ratón: izquierdo mueve, derecho gira, rueda acerca, clic muestra la casilla o el colono. Teclado: WASD/flechas mueven, Q/E giran, R/F o RePág/AvPág cambian de nivel (también Mayús+rueda). Táctil: un dedo mueve, dos dedos pellizcan y giran.</div>
   <div id="panel" hidden><button id="cerrar" aria-label="Cerrar">✕</button><div id="panel-in"></div></div>
   <pre id="bench" hidden></pre>
-  <script type="module" src="./src/tres/main.ts"></script>
+  <script type="module">
+    // ?galeria=1: la galería de modelos 3D (src/tres/modelos/galeria.ts) en vez del juego.
+    if (new URLSearchParams(location.search).has("galeria")) import("./src/tres/modelos/galeria.ts");
+    else import("./src/tres/main.ts");
+  </script>
 </body>
 </html>

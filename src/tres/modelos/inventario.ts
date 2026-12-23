@@ -1,0 +1,279 @@
+/**
+ * Vista 3D, modelos: el inventario de lo que el juego dibuja en 2D y su modelo 3D (la tabla de la ficha "Vista 3D:
+ * modelos" de docs/diseno.md sale de aquí). Cada entrada es una MUESTRA: pone en una escena de mentira lo que haría
+ * aparecer esa cosa en la foto (una capa de `Snapshot`, un colono, una casilla del mapa) y dice qué modelo la dibuja.
+ * Lo usan la galería (`tres.html?galeria=1`, una fila por grupo con su nombre) y las pruebas (cada entrada tiene que
+ * emitir algo, con partes válidas). Sin three.
+ */
+import type { AnimalVista, ColonoVista, Detalle, FotoModelos, Mapa3 } from "./api";
+import type { Snapshot, TresFoto } from "../../core/protocol";
+import {
+  FLAG_CHILD, FLAG_ELDER, FLAG_DRAFTED, FLAG_BED, FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, GEAR_CHISPA, FLAG_APRENDIZ, FLAG_JUGUETE,
+  FLAG_HILA, FLAG_AZUELA, FLAG_CURTE, FLAG_ABARCAS, FLAG_TELA, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT,
+  FA_YOUNG, FA_DANGEROUS, FA_MARKED, LOOK_STAGE, LOOK_CROP, LOOK_PEST, LOOK_PSTAGE, LOOK_BED, LOOK_WEED, LOOK_SOWN, LOOK_CENTER,
+} from "../../core/protocol";
+import { Tile, Mark } from "../../core/map";
+import { HAND_NAMES } from "../../art/dwarf";
+import { SPECIES } from "../../core/systems/fauna";
+
+/** Escena de mentira: el mapa (un nivel) y las capas de la foto, para armar un `FotoModelos`. */
+export class Escena {
+  readonly w: number;
+  readonly h: number;
+  readonly mapa: Mapa3;
+  capas: Record<string, number[]> = {};
+  colonos: ColonoVista[] = [];
+  animales: AnimalVista[] = [];
+  hogueras: number[] = [];
+  visitors: NonNullable<NonNullable<Snapshot["slow"]>["visitors"]> = [];
+  piedra: { x: number; y: number; estado: number } | null = null;
+  waterState: Uint8Array;
+  estilo = 2;
+  constructor(w: number, h: number) {
+    this.w = w;
+    this.h = h;
+    const n = w * h * 2;
+    this.mapa = { w, h, d: 2, tiles: new Uint8Array(n), mats: new Uint8Array(n), marks: new Uint8Array(n) };
+    this.mapa.tiles.fill(Tile.Rock, w * h); // nivel 1 macizo: el piso del nivel 0
+    this.waterState = new Uint8Array(w * h);
+  }
+  push(capa: string, ...v: number[]): void {
+    (this.capas[capa] ??= []).push(...v);
+  }
+  casilla(x: number, y: number, tile: number, mat = 0, mark = 0): void {
+    const i = y * this.w + x;
+    this.mapa.tiles[i] = tile;
+    this.mapa.mats[i] = mat;
+    this.mapa.marks[i] = mark;
+  }
+  colono(x: number, y: number, o: Partial<ColonoVista>): void {
+    this.colonos.push({ id: this.colonos.length, person: 7 + this.colonos.length * 13, x, y, z: 0, yaw: 0.5, act: 0, flags: 0, gear: 0, mood: 0, hunger: 0, ...o });
+  }
+  /** La foto de modelos de esta escena en el instante `ahora` (ms). */
+  foto(ahora: number, detalle: Detalle): FotoModelos {
+    const c = this.capas;
+    const I16 = (k: string) => (c[k] ? Int16Array.from(c[k]) : undefined);
+    const hearths = Int16Array.from(this.hogueras);
+    const snap = {
+      type: "snapshot", tick: 1000, w: this.w, h: this.h, d: 2, z: 0, tiles: this.mapa.tiles.subarray(0, this.w * this.h), marks: this.mapa.marks.subarray(0, this.w * this.h),
+      agents: new Int16Array(0), estilo: this.estilo, hearths,
+      vista: I16("vista"), oficios: I16("oficios"), aguaObj: I16("aguaObj"), pulidas: I16("pulidas"), sociedad: I16("sociedad"), plano: I16("plano"),
+      obras: I16("obras"), noObras: I16("noObras"), rarezas: I16("rarezas"), plots: c.plots ? Int32Array.from(c.plots) : undefined,
+      semillero: c.semillero ? Int32Array.from(c.semillero) : undefined, waterState: this.waterState,
+      slow: { visitors: this.visitors, trato: this.piedra ? { piedra: this.piedra } : null },
+    } as unknown as Snapshot;
+    const tres = { bloques: new Uint16Array(0), tiles: new Uint8Array(0), mats: new Uint8Array(0), marks: new Uint8Array(0), agentZ: new Uint8Array(0), fauna: [], hearths: [hearths], ms: 0 } as TresFoto;
+    return { snap, tres, mapa: this.mapa, corte: 0, hasta: 0, colonos: this.colonos, animales: this.animales, ahora, noche: 0, detalle };
+  }
+}
+
+export interface Muestra {
+  grupo: string;
+  /** Lo que se dibuja hoy en 2D (y dónde). */
+  nombre: string;
+  /** Lo que muestra esta muestra (estado). */
+  estado: string;
+  /** Modelo que la dibuja: la `clave` de un Modelo3D, o "pieza:<clave>" de una PiezaMalla. */
+  modelo: string;
+  /** De dónde sale en la foto (para la tabla). */
+  fuente: string;
+  poner(e: Escena, x: number, y: number): void;
+}
+
+const M: Muestra[] = [];
+const add = (grupo: string, nombre: string, estado: string, modelo: string, fuente: string, poner: (e: Escena, x: number, y: number) => void) =>
+  M.push({ grupo, nombre, estado, modelo, fuente, poner });
+
+// ---------------------------------------------------------------- colonos
+const COL = "Colonos";
+const col = (estado: string, o: Partial<ColonoVista>, fuente = "agents") => add(COL, "Colono", estado, "colono", fuente, (e, x, y) => e.colono(x, y, o));
+col("quieto", {});
+col("andando", { act: 1 });
+col("cavando (pico de lasca)", { act: 2, gear: 2 }, "A_ACT, A_GEAR");
+col("comiendo (sentado)", { act: 3 });
+col("durmiendo en su jergón", { act: 4, flags: FLAG_BED }, "A_ACT, FLAG_BED");
+col("durmiendo en la piedra", { act: 4 });
+col("muerto", { act: 5 });
+col("niño con su vasijita", { flags: FLAG_CHILD | FLAG_JUGUETE }, "FLAG_CHILD, FLAG_JUGUETE");
+col("anciano (canas, encorvado)", { flags: FLAG_ELDER }, "FLAG_ELDER");
+col("reclutado (casco y escudo)", { flags: FLAG_DRAFTED, gear: 4 }, "FLAG_DRAFTED");
+col("herido con venda", { flags: FLAG_VENDA }, "FLAG_VENDA");
+col("abrigo de piel con el motivo", { flags: FLAG_ABRIGO }, "FLAG_ABRIGO, estilo");
+col("abrigo de cuero y abarcas", { flags: FLAG_ABRIGO | FLAG_ABARCAS, act: 1 }, "FLAG_ABARCAS");
+col("abrigo de tela", { flags: FLAG_ABRIGO | FLAG_TELA }, "FLAG_TELA");
+col("delantal de curtir", { flags: FLAG_CURTE }, "FLAG_CURTE");
+col("odre al cinto", { flags: FLAG_ODRE }, "FLAG_ODRE");
+col("mano encendida (chispa)", { gear: GEAR_CHISPA | 0 }, "GEAR_CHISPA");
+col("hilando con el huso", { flags: FLAG_HILA }, "FLAG_HILA");
+col("con la azuela", { flags: FLAG_AZUELA }, "FLAG_AZUELA");
+col("aprendiz que alcanza", { flags: FLAG_APRENDIZ }, "FLAG_APRENDIZ");
+for (let h = 1; h < HAND_NAMES.length; h++) {
+  const act = h === 14 || h === 15 ? 1 : h === 16 ? 0 : 2;
+  col(`mano: ${HAND_NAMES[h].replace(/_/g, " ")}`, { act, gear: h }, `A_GEAR mano ${h}`);
+}
+col("pico de obsidiana gastado y atado", { act: 0, gear: 2 | (1 << 6) | (2 << 12) | (1 << 14) }, "A_GEAR tinte, tramo, atada");
+col("pico pulido de maestro", { act: 0, gear: 3 | (6 << 6) | (2 << 10) }, "A_GEAR brillo");
+add(COL, "Visitantes (comerciantes)", "acampados con su tienda", "colono", "slow.visitors", (e, x, y) =>
+  e.visitors.push({ clan: 1, name: "", kind: "comerciantes", card: -1, tent: [x, y], people: [x + 1, y] }));
+
+// ---------------------------------------------------------------- fauna
+SPECIES.forEach((s, sp) => {
+  add("Fauna", s.name, s.dangerous ? "fiera (ojos rojos)" : "", "fauna", "fauna / tres.fauna", (e, x, y) => e.animales.push({ id: sp, sp, x, y, z: 0, yaw: 0.6, flags: s.dangerous ? FA_DANGEROUS : 0 }));
+});
+add("Fauna", "corzuelo", "cría", "fauna", "FA_YOUNG", (e, x, y) => e.animales.push({ id: 50, sp: 0, x, y, z: 0, yaw: 0.6, flags: FA_YOUNG }));
+add("Fauna", "hozador", "marcado para cazar", "fauna", "FA_MARKED", (e, x, y) => e.animales.push({ id: 51, sp: 1, x, y, z: 0, yaw: 0.6, flags: FA_MARKED }));
+
+// ---------------------------------------------------------------- fuego
+const FU = "Fuego";
+add(FU, "Hoguera", "encendida (llama, luz, humo)", "hoguera", "hearths HEARTH_LIT", (e, x, y) => { e.casilla(x, y, Tile.Hearth); e.hogueras.push(x, y, HEARTH_LIT | (5 << HEARTH_R_SHIFT)); });
+add(FU, "Hoguera", "brasa dormida", "hoguera", "HEARTH_DOZING", (e, x, y) => { e.casilla(x, y, Tile.Hearth); e.hogueras.push(x, y, HEARTH_LIT | HEARTH_DOZING); });
+add(FU, "Hoguera", "luz toda la noche", "hoguera", "HEARTH_VELA", (e, x, y) => { e.casilla(x, y, Tile.Hearth); e.hogueras.push(x, y, HEARTH_LIT | HEARTH_VELA | (6 << HEARTH_R_SHIFT)); });
+add(FU, "Hoguera", "apagada (ceniza)", "hoguera", "hearths 0", (e, x, y) => { e.casilla(x, y, Tile.Hearth); e.hogueras.push(x, y, 0); });
+add(FU, "Humo", "de la hoguera (partículas)", "humo", "hearths", (e, x, y) => e.hogueras.push(x, y, HEARTH_LIT | (4 << HEARTH_R_SHIFT)));
+add(FU, "Aro de la hoguera", "piedras fundidas en el terreno", "pieza:aro-hoguera", "Tile.Hearth", (e, x, y) => e.casilla(x, y, Tile.Hearth));
+
+// ---------------------------------------------------------------- objetos de vista.ts
+const OB = "Objetos (vista.ts)";
+const obj = (nombre: string, estado: string, tipo: number, n: number) => add(OB, nombre, estado, "objetos", `vista tipo ${tipo}`, (e, x, y) => e.push("vista", tipo, x, y, n));
+obj("Tabla de muescas", "7 días contados", 1, 7);
+obj("Ahumadero", "humeando", 2, 1);
+obj("Vasijas", "3", 3, 3);
+obj("Vasijas", "1, de maestro", 3, 1 | 0x2000);
+obj("Horno", "con fuego", 4, 1);
+obj("Horno", "frío", 4, 0);
+obj("Estantes de la despensa", "", 5, 0);
+obj("Círculo de los mayores", "", 6, 0);
+obj("Piedra de rito", "minero", 7, 0);
+obj("Piedra de rito", "lanza", 7, 5);
+obj("Fosa de cocción", "cociendo", 8, 1);
+obj("Fosa de cocción", "fría", 8, 0);
+obj("Repisa de herramientas", "2 de 4", 9, 2);
+obj("Repisa de herramientas", "llena", 9, 4);
+obj("Tiestos", "5", 10, 5);
+obj("Banco de piedra pulida", "fino", 11, 3);
+obj("Lascas", "6", 12, 6);
+obj("Tina de curtir", "con 2 pieles (olor)", 13, 2);
+obj("Telar de pesas", "tejiendo", 14, 1);
+obj("Mueble: mesa", "buena", 15, 11 * 8 + 2);
+obj("Mueble: arcón", "fino", 15, 12 * 8 + 3);
+obj("Mueble: estante", "común", 15, 13 * 8 + 1);
+obj("Nicho con pieza de prueba", "vasija", 16, 7);
+add(OB, "Manta doblada sobre la cama", "", "objetos", "oficios 17", (e, x, y) => e.push("oficios", x, y, 17));
+add(OB, "Tablas secándose", "", "objetos", "oficios 18", (e, x, y) => e.push("oficios", x, y, 18));
+add(OB, "Humo del ahumadero, horno, fosa y tina", "partículas", "humo", "vista n > 0", (e, x, y) => e.push("vista", 13, x, y, 1));
+
+// ---------------------------------------------------------------- obras solas
+const OS = "Obras solas";
+const obra = (nombre: string, estado: string, forma: number, st: number) => add(OS, nombre, estado, "obras", `obras forma ${forma}`, (e, x, y) => e.push("obras", x, y, forma, st));
+obra("Jergón del corro", "hecho", 1, 2);
+obra("Jergón de rincón", "hecho", 2, 2);
+obra("Jergón chico", "hecho", 3, 2);
+obra("Jergón enrollado", "aquí dormía", 1 | 4, 2);
+obra("Jergón", "fantasma (pedido)", 1, 0);
+obra("Jergón", "en obra", 1, 1);
+obra("Hueco por cavar", "fantasma", 0, 0);
+obra("Rincón de tallado", "hecho", 8, 2);
+obra("Rincón de tallado", "fantasma", 8, 0);
+obra("Hoguera propuesta", "fantasma", 9, 0);
+add(OS, "No aquí", "rayado ocre", "obras", "noObras", (e, x, y) => e.push("noObras", x, y));
+
+// ---------------------------------------------------------------- agua y aire
+const AG = "Agua y aire";
+const ag = (nombre: string, estado: string, tipo: number, st: number) => add(AG, nombre, estado, "agua", `aguaObj tipo ${tipo}`, (e, x, y) => e.push("aguaObj", tipo, x, y, st));
+ag("Puesto de pesca", "", 1, 1);
+ag("Nasa", "con peces", 2, 2);
+ag("Nasa", "en obra", 2, 0);
+ag("Pozo", "con agua y pozal", 3, 1 | (1 << 4));
+ag("Pozo", "sin pozal", 3, 1 | (2 << 4));
+ag("Pozo", "seco", 3, 2);
+ag("Pozo", "en obra", 3, 0);
+ag("Acequia", "con agua (viene del oeste)", 4, 1 | (1 << 3));
+ag("Acequia", "seca", 4, 2 | (3 << 3));
+ag("Acequia", "en obra", 4, 0);
+ag("Detrás hay agua", "gota", 5, 0);
+ag("Vega avisada", "crecida", 6, 0);
+ag("Limo", "", 7, 0);
+ag("Grieta", "filtra", 8, 0);
+ag("Grieta", "tapada", 8, 1);
+ag("Chimenea", "tirando", 9, 2);
+ag("Cisterna", "llena", 10, 3);
+ag("Cisterna", "a medias", 10, 2);
+ag("Velo de humo del cuarto", "denso", 11, 3);
+add(AG, "Pluma de humo", "con viento", "humo", "aguaObj tipo 12", (e, x, y) => e.push("aguaObj", 12, x, y, 2 | (2 << 2)));
+ag("Caída de acequia", "con agua", 13, 1);
+ag("Sumidero", "tragando", 14, 1);
+add(AG, "Cuenca", "baja (orilla mojada)", "agua", "waterState 2", (e, x, y) => { e.casilla(x, y, Tile.Water); e.waterState[y * e.w + x] = 2; });
+add(AG, "Cuenca", "seca (barro)", "agua", "waterState 3", (e, x, y) => { e.casilla(x, y, Tile.Water); e.waterState[y * e.w + x] = 3; });
+
+// ---------------------------------------------------------------- huertos
+const HU = "Huertos";
+const look = (o: { stage?: number; crop?: number; pest?: number; pstage?: number; bed?: number; weed?: number; center?: boolean }) =>
+  ((o.stage ?? 0) << LOOK_STAGE) | ((o.crop ?? 0) << LOOK_CROP) | ((o.pest ?? 0) << LOOK_PEST) | ((o.pstage ?? 0) << LOOK_PSTAGE) |
+  ((o.bed ?? 0) << LOOK_BED) | ((o.weed ?? 0) << LOOK_WEED) | ((o.stage ? 1 : 0) << LOOK_SOWN) | ((o.center ? 1 : 0) << LOOK_CENTER);
+const ban = (estado: string, o: Parameters<typeof look>[0], pct = 100, lack = 0) =>
+  add(HU, "Bancal", estado, "huertos", "plots", (e, x, y) => { e.casilla(x, y, Tile.Farm); e.push("plots", x, y, look(o), pct, lack); });
+const CULT = ["bollo de cueva", "barba de roca", "oreja de charca", "luz fría"];
+for (let crop = 0; crop < 4; crop++) ban(`${CULT[crop]} maduro`, { stage: 4, crop });
+for (let s = 1; s <= 5; s++) ban(`bollo, etapa ${s}`, { stage: s });
+ban("cama gastada", { stage: 3, bed: 1 });
+ban("sin cama (barro)", { bed: 2 });
+ban("con maleza", { stage: 3, weed: 2 });
+ban("moho (señal)", { stage: 3, pest: 1, pstage: 1 });
+ban("moho (brote)", { stage: 3, pest: 1, pstage: 2 });
+ban("mosquilla (brote)", { stage: 3, pest: 2, pstage: 2 });
+const FALTA = ["", "falta agua", "falta sol", "frío", "falta cama", "maleza", "moho", "muy hondo", "sin azada"];
+for (let lack = 1; lack < FALTA.length; lack++) ban(`ícono: ${FALTA[lack]}`, { stage: 2, center: true }, 50, lack);
+add(HU, "Semillero", "lleno", "huertos", "semillero", (e, x, y) => e.push("semillero", x, y, 2));
+add(HU, "Marco del bancal", "fundido en el terreno", "pieza:bancal", "Tile.Farm", (e, x, y) => e.casilla(x, y, Tile.Farm));
+
+// ---------------------------------------------------------------- construcción
+const CO = "Construcción";
+const marca = (nombre: string, mk: number, tile: number) => add(CO, "Marca", nombre, "construir", `marks ${mk}`, (e, x, y) => e.casilla(x, y, tile, 7, mk));
+marca("picar", Mark.Dig, Tile.Rock);
+marca("escalera", Mark.Stair, Tile.Rock);
+marca("demoler", Mark.Quitar, Tile.Open);
+marca("pulir", Mark.Pulir, Tile.Open);
+marca("muro (fantasma)", Mark.Muro, Tile.Open);
+marca("suelo de losas (fantasma)", Mark.Suelo, Tile.Open);
+marca("grabar", Mark.Grabar, Tile.Open);
+add(CO, "Acabado", "losa", "construir", "pulidas bit 2", (e, x, y) => e.push("pulidas", x, y, 2, 3));
+add(CO, "Acabado", "suelo pulido", "construir", "pulidas bit 1", (e, x, y) => e.push("pulidas", x, y, 1, 0));
+add(CO, "Acabado", "losa grabada", "construir", "pulidas bit 4", (e, x, y) => e.push("pulidas", x, y, 2 | 4, 5));
+add(CO, "Acabado", "pared pulida y grabada", "construir", "pulidas en pared", (e, x, y) => { e.casilla(x, y, Tile.Rock, 7); e.push("pulidas", x, y, 1 | 4, 0); });
+
+// ---------------------------------------------------------------- sociedad, plano, rarezas, comercio
+const SO = "Sociedad y comercio";
+add(SO, "Piedra del habla", "respaldo alto", "senales", "sociedad 1", (e, x, y) => e.push("sociedad", 1, x, y, 2));
+add(SO, "Piedra del habla", "se disputa la voz", "senales", "sociedad 1", (e, x, y) => e.push("sociedad", 1, x, y, 3));
+add(SO, "Lugar del rito", "doctrina", "senales", "sociedad 2", (e, x, y) => e.push("sociedad", 2, x, y, 0));
+add(SO, "Templo", "credo apartado", "senales", "sociedad 2", (e, x, y) => e.push("sociedad", 2, x, y, 3));
+add(SO, "Lo disputado", "estaca con trapo", "senales", "sociedad 3", (e, x, y) => e.push("sociedad", 3, x, y, 0));
+add(SO, "Turnos de la ronda", "hoy el 2.º", "senales", "sociedad 4", (e, x, y) => e.push("sociedad", 4, x, y, 1));
+add(SO, "Piedra de las leyes", "4 leyes", "senales", "sociedad 5", (e, x, y) => e.push("sociedad", 5, x, y, 4));
+add(SO, "Piedra de las leyes", "ley escrita", "senales", "sociedad 5", (e, x, y) => e.push("sociedad", 5, x, y, 3 | 8));
+add(SO, "Piedra del trato", "levantada", "senales", "slow.trato.piedra", (e, x, y) => (e.piedra = { x, y, estado: 1 }));
+add(SO, "Manta de los comerciantes", "con lo que traen", "senales", "visitors.manta", (e, x, y) =>
+  e.visitors.push({ clan: 2, name: "", kind: "comerciantes", card: -1, tent: [x, y], people: [], manta: [x, y], goods: [0, 1, 2, 3, 4, 5], mudo: true }));
+add(SO, "Fogata del depósito mudo", "solo humo", "humo", "visitors.mudo", (e, x, y) =>
+  e.visitors.push({ clan: 3, name: "", kind: "viajeros", card: -1, tent: [x, y], people: [], mudo: true }));
+add(SO, "Plano: zona", "dormitorios (5 × 5)", "senales", "plano", (e, x, y) => e.capas.plano = [x, y, 0, 3, 1, x, y, 2, 0]);
+const RZ = ["", "aire dulce", "alguien perdido", "grietas en el huerto", "moho en lo guardado", "carne mala"];
+for (let r = 1; r <= 5; r++) add(SO, "Suceso raro", RZ[r], "senales", `rarezas ${r}`, (e, x, y) => e.push("rarezas", x, y, r));
+
+// ---------------------------------------------------------------- terreno y ruinas (piezas fundidas)
+const TE = "Terreno y ruinas";
+const pieza = (nombre: string, estado: string, clave: string, tile: number, mat: number) => add(TE, nombre, estado, `pieza:${clave}`, `Tile ${tile}, mat ${mat}`, (e, x, y) => e.casilla(x, y, tile, mat));
+pieza("Árbol", "", "arbol", Tile.Soil, 33);
+pieza("Matorral", "", "matorral", Tile.Soil, 34);
+pieza("Bayas", "", "comestible", Tile.Fungus, 36);
+pieza("Liquen", "", "comestible", Tile.Fungus, 37);
+pieza("Cardo dulce", "", "comestible", Tile.Fungus, 38);
+pieza("Hongo de ladera", "", "comestible", Tile.Fungus, 40);
+pieza("Peñasco", "granito", "penasco", Tile.Rock, 7);
+pieza("Escalera", "", "escalera", Tile.Stair, 7);
+pieza("Ruina: muro de mampuesto", "mat 41", "mampuesto", Tile.Rock, 41);
+const RESTO = ["tiestos", "escoria", "pesas de telar", "tabla de muescas", "huesos", "tumba", "ceniza"];
+RESTO.forEach((n, j) => pieza(`Ruina: ${n}`, `mat ${42 + j}`, "restos", Tile.Open, 42 + j));
+
+export const MUESTRAS: readonly Muestra[] = M;
+export const GRUPOS: readonly string[] = [...new Set(M.map((m) => m.grupo))];

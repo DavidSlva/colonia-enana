@@ -1,0 +1,106 @@
+/**
+ * Vista 3D, modelos: las obras solas (`Snapshot.obras`, de a cuatro: x, y, forma, estado; systems/obras.ts) y las
+ * casillas "No aquí" (`Snapshot.noObras`). Formas: 0 hueco cavado, 1 jergón del corro, 2 jergón de rincón o nicho,
+ * 3 jergón chico; +4 enrollado ("Aquí dormía"); 8 rincón de tallado; 9 hoguera propuesta. Estado 0 fantasma, 1 en
+ * obra, 2 hecha. Lo que todavía no está va al 40 % (material fantasma) con un contorno de puntos color hueso, más
+ * tupido si ya trabajan, y la chispa de "obra sola" que flota en la esquina; el hueco por cavar es la sombra del hueco.
+ * "No aquí": una lámina ocre rayada, muy tenue, sobre el piso.
+ */
+import type { Emitir, FotoModelos, Modelo3D } from "./api";
+import { Capas, cadaUno, juego, ruidoCasilla } from "./comun";
+import type { Forja } from "./geo";
+
+const PI = Math.PI;
+const PAJA = 0xc9a55a, PAJA_CLARA = 0xead08c, CUERDA = 0x6b4a1e;
+
+const jergon = (k: Forja, chico: boolean) => {
+  const w = chico ? 0.52 : 0.78, d = chico ? 0.34 : 0.5;
+  k.caja(w, 0.1, d, PAJA, { vari: 0.1 });
+  k.cil(d / 2, d / 2, w, PAJA, { y: 0.05, rz: PI / 2, s: [1, 0.25, 1], soloAlto: true });
+  for (let j = -1; j <= 1; j++) k.caja(w * 0.8, 0.012, 0.015, PAJA_CLARA, { y: 0.1, z: j * d * 0.25, ry: 0.05 * j, ao: false, soloAlto: true });
+  k.caja(w * 0.3, 0.06, d * 0.7, 0xd8c08a, { y: 0.1, x: -w * 0.32 }); // almohada de paja
+};
+const enrollado = (k: Forja) => {
+  k.cil(0.12, 0.12, 0.5, PAJA, { y: 0.12, rz: PI / 2 });
+  k.cil(0.125, 0.125, 0.03, CUERDA, { y: 0.12, rz: PI / 2, ao: false });
+};
+const tallado = (k: Forja) => {
+  k.cil(0.26, 0.3, 0.16, 0x8d8a84, { s: [1, 1, 0.7] });
+  k.losa(0.3, 0.06, 0xb3b0a8, { y: 0.165, z: 0.0, ao: false });
+  for (let j = 0; j < 6; j++) k.cono(0.05, 0.02, 0xe4ddc8, { x: Math.cos(j * 1.9) * 0.36, z: Math.sin(j * 1.9) * 0.32, lados: 3, ao: false });
+  k.bola(0.08, 0x6e5a48, { x: 0.32, y: 0.06, z: -0.2, det: 0 });
+};
+const aro = (k: Forja) => {
+  for (let j = 0; j < 6; j++) {
+    const a = (j / 6) * 2 * PI;
+    k.bola(0.09, 0x8d8a84, { x: Math.cos(a) * 0.3, y: 0.05, z: Math.sin(a) * 0.3, s: [1, 0.7, 1], det: 0 });
+  }
+};
+const contorno = (n: number) => (k: Forja) => {
+  // Puntos en el borde de la casilla (4 lados × n).
+  for (let s = 0; s < 4; s++)
+    for (let j = 0; j < n; j++) {
+      const u = -0.42 + (j + 0.5) * (0.84 / n);
+      const [x, z] = s === 0 ? [u, -0.42] : s === 1 ? [0.42, u] : s === 2 ? [-u, 0.42] : [-0.42, -u];
+      k.caja(0.05, 0.03, 0.05, 0xefe4c8, { x, z, y: 0.01, ao: false, vari: 0 });
+    }
+};
+
+const J = juego(6, 512, {
+  jergon: [(k) => jergon(k, false)],
+  jergonChico: [(k) => jergon(k, true)],
+  enrollado: [enrollado],
+  tallado: [tallado],
+  hueco: [(k) => k.losa(0.76, 0.76, 0x1c1814, { y: 0.012, ao: false, vari: 0 }), { sombra: false }],
+  // Lo mismo, para lo que todavía no está (fantasma).
+  jergonF: [(k) => jergon(k, false), { mat: "fantasma", sombra: false }],
+  jergonChicoF: [(k) => jergon(k, true), { mat: "fantasma", sombra: false }],
+  talladoF: [tallado, { mat: "fantasma", sombra: false }],
+  aroF: [aro, { mat: "fantasma", sombra: false }],
+  llamaF: [(k) => k.cono(0.12, 0.34, 0xff9a3c, { y: 0.05, ao: false, vari: 0 }), { mat: "fantasma", sombra: false }],
+  puntos: [contorno(5), { sombra: false }],
+  puntosObra: [contorno(9), { sombra: false }],
+  chispa: [(k) => k.punta(0.06, 0xefe4c8, { ao: false, vari: 0, s: [0.8, 1.2, 0.8] }), { mat: "brillo", sombra: false }],
+  noAqui: [(k) => {
+    k.losa(0.98, 0.98, 0xc49646, { y: 0.01, ao: false, vari: 0 });
+    for (let j = -2; j <= 2; j++) k.caja(1.3 - Math.abs(j) * 0.4, 0.004, 0.04, 0x7a5a24, { x: j * 0.18, z: -j * 0.18, ry: PI / 4, y: 0.012, ao: false, vari: 0 });
+  }, { mat: "tenue", sombra: false, max: 4096 }],
+});
+const I = J.I;
+export const PARTES_OBRAS = J.nombres;
+const capas = new Capas();
+
+/** Emite una obra (forma, estado) en la casilla. Exportada para la galería. */
+export function emitirObra(emitir: Emitir, x: number, y: number, Y: number, forma: number, estado: number, t: number): void {
+  const X = x + 0.5, Z = y + 0.5;
+  const ghost = estado !== 2;
+  const tall = forma === 8, hog = forma === 9, f = forma & 3, roll = !hog && !tall && (forma & 4) !== 0;
+  const g = (ruidoCasilla(x, y, 21) - 0.5) * 0.3;
+  if (hog) {
+    emitir(I.aroF, X, Y, Z, 0);
+    emitir(I.llamaF, X, Y, Z, 0, [1, 0.9 + 0.1 * Math.sin(t * 4), 1]);
+  } else if (tall) emitir(ghost ? I.talladoF : I.tallado, X, Y, Z, g);
+  else if (f !== 1 && ghost) emitir(I.hueco, X, Y, Z, 0);
+  if (roll) emitir(I.enrollado, X - 0.18, Y, Z + 0.22, g);
+  else if (f !== 0 && !tall && !hog) {
+    const chico = f === 3;
+    emitir(ghost ? (chico ? I.jergonChicoF : I.jergonF) : chico ? I.jergonChico : I.jergon, X, Y, Z + 0.1, g);
+  }
+  if (ghost) {
+    emitir(estado === 1 ? I.puntosObra : I.puntos, X, Y, Z, 0, 1 + 0.02 * Math.sin(t * 2.4 + x * 0.7 + y * 0.3));
+    emitir(I.chispa, X + 0.32, Y + 0.35 + 0.05 * Math.sin(t * 2 + x), Z - 0.32, t);
+  }
+}
+
+export const obras: Modelo3D = {
+  clave: "obras",
+  partes: J.partes,
+  instancias(f: FotoModelos, emitir: Emitir) {
+    capas.al(f);
+    const Y = -capas.nivel, t = f.ahora / 1000;
+    const ob = capas.get("obras");
+    cadaUno(ob, 4, (k) => emitirObra(emitir, ob![k], ob![k + 1], Y, ob![k + 2], ob![k + 3], t));
+    const no = capas.get("noObras");
+    cadaUno(no, 2, (k) => emitir(I.noAqui, no![k] + 0.5, Y, no![k + 1] + 0.5, 0));
+  },
+};
