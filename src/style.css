@@ -1041,3 +1041,5 @@ body.tira-on #log { max-height: calc(2 * 1.35em); overflow: hidden; }
 .def-obras li span { display: flex; gap: 6px; margin-left: auto; }
 .def-amenaza { color: #f0a060; font-weight: 700; }
 .def-costo, .def-fuerza { font-size: 13px; opacity: 0.9; }
+
+details.medidor .reasons small.nota { display: block; margin-top: 2px; color: #d8c8a8; }

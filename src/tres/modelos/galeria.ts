@@ -7,6 +7,7 @@
  * Parámetros: `detalle=alto|bajo|minimo`, `grupo=N` (mirar ese grupo), `colonos=N` (N colonos en cuadrícula, para
  * medir), `nombres=0` (sin rótulos), `noche=1`.
  */
+import { cieloDe } from "../aspecto";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Armador, Detalle, Emitir, Modelo3D } from "./api";
@@ -54,19 +55,22 @@ const canvas = document.getElementById("c") as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: DETALLE === "alto", powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * (DETALLE === "alto" ? 1 : 0.75));
 renderer.setSize(innerWidth, innerHeight, false);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = DETALLE === "alto";
 const scene = new THREE.Scene();
 const noche = qs.get("noche") === "1";
-scene.background = new THREE.Color(noche ? 0x0b1020 : 0x9cc8e6);
+// La luz de la hora del motor (aspecto.ts): mediodía o medianoche.
+const cielo = cieloDe(noche ? 0.02 : 0.5);
+scene.background = new THREE.Color(cielo.horizonte);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.2, 400);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.47;
 controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
 controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
-scene.add(new THREE.HemisphereLight(0xdfeaff, 0x4a3c30, noche ? 0.25 : 0.9));
-const sol = new THREE.DirectionalLight(0xfff1d6, noche ? 0.15 : 2.0);
+scene.add(new THREE.HemisphereLight(cielo.hemiCielo, cielo.hemiSuelo, cielo.hemiI));
+const sol = new THREE.DirectionalLight(cielo.sol, cielo.solI);
 sol.position.set(lado * 0.3 - 20, 40, alto * 0.3 - 10);
 sol.target.position.set(lado / 2, 0, alto / 2);
 if (renderer.shadowMap.enabled) {

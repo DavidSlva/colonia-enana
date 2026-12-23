@@ -18,6 +18,7 @@ export const DOMINIO: Record<Dominio, { icon: string; label: string }> = {
   guerra: { icon: "🗡", label: "Guerra" },
   instituciones: { icon: "⚖", label: "Instituciones" },
   pensamiento: { icon: "💭", label: "Pensamiento" },
+  arcano: { icon: "✶", label: "Lo arcano" },
 };
 const count = (s: SaberUI) => (s.carrierCount ?? s.carriers.length) + (s.learnerCount ?? s.learners.length);
 

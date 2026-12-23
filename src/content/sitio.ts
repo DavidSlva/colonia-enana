@@ -54,3 +54,55 @@ export const TINA_MOVER = {
 
 /** Por qué abrieron la chimenea junto con la hoguera (la tarjeta de la chimenea: "La cavaron solos: …"). */
 export const SALIDA_HOGUERA = "la hoguera nueva necesitaba por dónde sacar el humo.";
+
+/**
+ * Cabos de la fase 8 (2026-12-23): la despensa fresca y seca, el montón de leña seco y a cubierto, las tumbas apartadas
+ * y la hoguera que quedó en mal sitio. Cada cláusula dice una condición con efecto (cimiento 16): la despensa húmeda o
+ * pegada al fuego conserva la mitad, la leña mojada se pudre, quien duerme o come junto a las tumbas lo siente y el agua
+ * se lleva lo que toca.
+ */
+export const SITIO2 = {
+  // Despensa (los estantes).
+  despensaHumeda: "Junto al agua: lo guardado se humedece y los estantes conservan la mitad",
+  despensaCalor: "Pegada al fuego: el calor echa a perder lo guardado y los estantes conservan la mitad",
+  despensaSeca: "Seca: el agua queda lejos",
+  despensaFresca: (n: number) => `Fresca y cerca de la cocina: a ${n} pasos del fuego, sin su calor`,
+  despensaLejos: (n: number) => `Fresca: el fuego queda a ${n} pasos`,
+  // Leña.
+  lenaAgua: "Junto al agua: la leña se moja y se pudre",
+  lenaLluvia: "Al descubierto donde llueve mucho: la leña se moja y se pudre",
+  lenaSeca: "Seca: el agua queda lejos",
+  lenaBajo: "A cubierto: bajo la roca",
+  lenaAbrigo: "A cubierto: contra la roca",
+  lenaPocaLluvia: "Aquí llueve poco: no hace falta techo",
+  lenaCerca: (n: number) => (n <= 1 ? "Al lado de la hoguera" : `A ${n} pasos de la hoguera`),
+  lenaPudre: (n: number) => `La leña mojada se pudre: se perdió ${n === 1 ? "1 de combustible" : `${n} de combustible`}.`,
+  // Tumbas.
+  tumbaCamas: (n: number) => (n === 1 ? "Una cama a 4 pasos: quien duerme ahí lo siente" : `${n} camas a 4 pasos: quienes duermen ahí lo sienten`),
+  tumbaFuego: "Junto al fuego donde comen: quien come ahí lo siente",
+  tumbaAgua: "Junto al agua: una crecida se llevaría la tumba",
+  tumbaApartada: "Apartada: lejos de las camas y del fuego",
+  tumbaSeca: "Sin agua cerca",
+  tumbaSuyos: "Junto a los suyos",
+  /** Barra: lo llevan a enterrar lejos. */
+  lleva: (quien: string, muerto: string) => `${quien} lleva a ${muerto} a enterrar lejos de las camas y del fuego.`,
+  /** Ficha del colono mientras lo lleva. */
+  llevaLabel: "Llevando al difunto a las tumbas",
+  /** Lo que se lee en la tarjeta del objeto: lo que cumple o lo que le falta. */
+  tarjetaBien: (buenas: string[]) => `Sitio: ${buenas.join(" · ").toLowerCase()}.`,
+  tarjetaFalta: (mala: string) => `Le falta: ${mala.charAt(0).toLowerCase()}${mala.slice(1)}.`,
+} as const;
+
+/** La carta de "después": una hoguera hecha que quedó en mal sitio (cimiento 13: propuesta, nunca sola). */
+export const HOGUERA_MOVER = {
+  titulo: "La hoguera quedó en mal sitio",
+  texto: (por: string, nivel: string) =>
+    `La hoguera de ${nivel} ya no está bien: ${por.charAt(0).toLowerCase()}${por.slice(1)}. Proponen llevar sus piedras y el fuego a otro sitio del mismo nivel. "Ver dónde" muestra el sitio nuevo.`,
+  causa: (por: string, dias: number) => `${por} (lleva ${dias} días así).`,
+  opciones: ["Aceptar", "No"] as readonly string[],
+  humo: "El humo se queda en el cuarto: no hay por dónde sacarlo y no se puede abrir una chimenea",
+  agua: "El agua llegó junto a la hoguera: si sube, la apaga",
+  movida: "Llevaron la hoguera a un sitio mejor: las piedras y el fuego siguen.",
+  dejada: "La hoguera se queda donde está. No lo vuelven a pedir en un año.",
+  cronica: (nivel: string) => `La hoguera de ${nivel} se mudó a un sitio mejor.`,
+} as const;

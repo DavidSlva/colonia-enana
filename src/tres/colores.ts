@@ -37,7 +37,7 @@ const POR_MAT: Record<number, C3> = {
   26: [84, 64, 44], // turba
   27: [140, 130, 116], // grava
   28: [104, 82, 60], // barro
-  29: [96, 150, 70], // hierba
+  29: [90, 140, 72], // hierba
   30: [236, 240, 246], // nieve
   31: [146, 140, 128], // pedregal
   32: [130, 108, 62], // hojarasca
