@@ -210,6 +210,8 @@ Propongo nueve eras, y una era no se “compra” con puntos: es la etiqueta que
 3. **Desenlace.** Si los medidores se sostienen hasta el final, la era cambia. Según cómo se cruzó, la nueva era empieza con un legado: una Edad Dorada (por ejemplo, saber conservado o instituciones fuertes) o una Edad Oscura (deudas, rencores, conocimiento perdido).
 4. **Retroceso.** Si los medidores caen bajo el umbral de la era actual por mucho tiempo, la sociedad pierde complejidad: se olvidan técnicas, se abandonan ciudades, las leyes dejan de cumplirse. Se puede bajar una era y volver a subir siglos después.
 
+**Los años con excedente se cuentan al cerrar el año** (cabos de la fase 8, 2026-12-23): el director suma uno si el año cierra con 10 raciones guardadas por enano y vuelve la cuenta a 0 si cierra con menos. El panel de la era lo dice bajo esa parte de la energía, con las raciones de hoy y los días que faltan para cerrar el año (`NOTA_EXCEDENTE` de `src/content/eras.ts`, campo `nota` de la razón).
+
 Lo que se conserva siempre entre eras son los propios enanos, sus linajes, la crónica, las ruinas y los artefactos. Lo que cambia son las herramientas, las instituciones y la escala a la que juega el jugador.
 
 **Estado y ganchos** (cimiento 8; fase 5, cerrada). Están hechas la Piedra Viva y el Asentamiento, con los cinco medidores (energía, población, conocimiento, instituciones y estabilidad, cada punto con su causa en `src/core/eras/meters.ts`), la transición con sus crisis, el legado y el retroceso (`src/content/eras.ts`). Las eras 3 a 9 tienen sus fichas en "Eras futuras" (fases 10 y 11). **Con varias ciudades (7b), regla propuesta (la confirma o la cambia la 7b en su decisión):** la era es del pueblo, no de cada ciudad. Población, energía y conocimiento suman todas las ciudades (las dormidas, por su resumen); instituciones y estabilidad se miden en la principal y bajan con cada ciudad díscola o en ruptura. Así fundar ayuda a pasar de era, pero una hija descontenta la frena, y eso se lee en el "¿Por qué?" del medidor.
@@ -1616,7 +1618,20 @@ Pedido de David (22 de diciembre de 2026): *"que al colocar una hoguera por su c
 | Reemplaza | El anillo de la hoguera pedida (primera casilla válida más cerca) por un mapa de interés de 13 × 13 con el evaluador; el "6 a 10 de la hoguera" de la tina por "lejos de las camas" de verdad; la chimenea que se abría dos días después de toser, cuando la hoguera nueva la necesita |
 | Historia | Ninguna nueva: el sitio es parte de la obra. La carta de la tina dice quién duerme cerca |
 | Costo | Puro y sin estado: la hoguera se evalúa como mucho una vez por día (169 casillas, el cuarto en caché de `aire.ts`); las camas suman una lectura de humo por candidata (cero si no hay humo en el mapa); la tina, una vez por día (≤ 441 casillas). Bloque `sitio-ideal` chico (la carta de la tina y su veto) |
-| No entra | Mover una hoguera hecha (es del jugador: mover la hoguera central es "tuya"); la despensa "fresca y seca" y el montón de leña, hasta que tengan un efecto de sitio |
+| No entra | ~~Mover una hoguera hecha; la despensa "fresca y seca" y el montón de leña, hasta que tengan un efecto de sitio~~ Entraron el 23 de diciembre de 2026: ver "Ficha 14b" |
+
+#### Ficha 14b · Lo que faltó del sitio ideal (2026-12-23, cabos de la fase 8)
+
+Pedido de David (23 de diciembre de 2026): *"Avancemos con más desarrollo tmbn"*. Decisión "Cabos de la fase 8" de `docs/decisiones.md`. Código en `src/core/systems/sitio.ts` (y `vista.ts`, `burial.ts`); textos en `SITIO2` y `HOGUERA_MOVER` de `src/content/sitio.ts`. Cada condición tiene un efecto (cimiento 16) y se lee en la tarjeta del objeto ("Sitio: seca · fresca y cerca de la cocina…" o "Le falta: …").
+
+| Obra | Condición (lo bueno no puntúa; lo malo resta) | Efecto de verdad | Vista |
+| --- | --- | --- | --- |
+| Despensa (estantes, a 3–6 de la hoguera más vieja) | Seca (sin agua a 2) y fresca (sin hoguera a 2), cerca de la cocina | Húmeda o pegada al fuego: los estantes conservan la mitad (10 % en vez de 20 %) | La tarjeta de los estantes dice lo que cumple o lo que le falta |
+| Montón de leña (nuevo, objeto 19, a 2–3 de la hoguera, contra la roca) | Seco (sin agua a 2) y a cubierto (bajo tierra, contra la roca, o donde llueve poco) | Mojado: se pudre 1 de combustible cada 10 días, con su línea en la barra | Troncos en capas, más cuanto más combustible guardado (3D: `objetos` tipo 19) |
+| Tumbas (nuevo: montículo sin rito, objeto 20; con rito, la piedra de siempre) | Lejos de las camas y del fuego (4 casillas), sin agua a 2; mejor junto a las otras | Quien duerme o come a 4 casillas lo siente (−1, "Duerme o come junto a las tumbas"); el agua que sube se lleva la tumba | Quien entierra **lleva al difunto** (el cuerpo va con él; "Llevando al difunto a las tumbas") a un sitio apartado a 12 casillas o menos que se alcanza; si ahí ya está apartado, lo entierra ahí. Montículo de tierra con piedritas (3D: `objetos` tipo 20) |
+| Hoguera hecha | Humo encerrado sin chimenea posible, o agua al lado, 2 días seguidos | El humo hace toser y baja la calidad (aire.ts); el agua la apaga si sube | Carta "La hoguera quedó en mal sitio" (Aceptar / No; No calla un año) con "Ver dónde": aceptar lleva piedras y fuego al mejor sitio sin nada malo del mismo nivel (con chimenea si hace falta), en un instante, sin costo |
+
+Costo: la despensa y la leña se evalúan al ponerlas y una vez por día (≤ 25 casillas); la tumba, una vez por entierro (≤ 625 casillas y un camino A*); las tumbas cercanas, 12 veces por día solo si hay tumbas (81 lecturas por colono que come; las camas, una vez por día); la hoguera, una vez por día. Guardado: el bloque `sitio-ideal` pasa a FORMAT 2 (carga el 1) con la carta de la hoguera, los días en mal sitio y los difuntos que llevan; `vista` gana los objetos 19 y 20 (`OBJ_ULTIMO`).
 
 ## Descubrimientos que se ven
 
@@ -4169,6 +4184,7 @@ Capturas de verificación (Pixel 7 y 384 px): `/tmp/claude-0/s/548215010341/scra
 - **V8B-6 · El lingote del río.** Suceso raro: con río, un artefacto que el río se llevó a 5 celdas o menos (o un pueblo que fundía metal cerca, entonces un lingote), al bajar una crecida aparece en la vega (una vez por partida). Carta con su relato ("los que venían por el agua"), crónica (`hallazgo:rio`, importancia 3), mineral +3 si es lingote y exposición del horno.
 - **V8B-7 · Reclamar una ruina de los nuestros.** En la carta de lugares de la expedición (7b), una ruina propia a alcance sale primero: "🏚 Kud Gunuchi, de los nuestros · 6 días". La ciudad que se funda ahí **toma el nombre de la ruina** (con su glosa), su mapa trae los restos, y la crónica dice "Volvimos a Kud Gunuchi, la que fue de los nuestros hace 140 años".
 - **V8B-8 · Lo hallado en la página.** "Lo que pasó antes" suma la sección **Lo hallado** (artefactos y tablillas con su origen) y cada ruina dice cuánto se estudió.
+- **V8B-9 · Ir a mirar (cabos de la fase 8, 2026-12-23).** Qué se ve: un enano curioso que sale del campamento hacia la ruina sabida más cercana (su ficha dice "Yendo a mirar unas ruinas", y al llegar "Mirando las ruinas"), con la línea en la barra "Selma sale a mirar Kolkal Artir: lo que contaban al llegar le dio curiosidad". Mecánica: a media mañana, desde el día 3, fuera del invierno y con comida para 3 días por enano, si hay una ruina sabida (las de 5 celdas se saben al llegar) que nadie halló, el más curioso que esté libre (curiosidad más ganas de aventura de 100 o más) va a mirarla: un trabajo propio (`JOB_EXPLORAR`, combate) con un solo camino A*; una salida a la vez, cada 12 días como mucho, 3 intentos por ruina, 6 días de plazo. Historia: la carta y la crónica dicen que fue a buscarla ("fue a buscar las ruinas de…, de las que se hablaba desde la llegada, y las encontró"). Costo: una pasada por día sobre los N0 y las cajas de las ruinas.
 
 Capturas de verificación (Pixel 7 y 384 px): `/tmp/claude-0/s/548215010341/scratchpad/8b/` (no van al repositorio).
 
@@ -4219,6 +4235,8 @@ Capturas de verificación (Pixel 7 y 384 px): `/tmp/claude-0/s/548215010341/scra
 | Objetos (vista.ts) | Mueble: arcón | `objetos` | fino | vista tipo 15 |
 | Objetos (vista.ts) | Mueble: estante | `objetos` | común | vista tipo 15 |
 | Objetos (vista.ts) | Nicho con pieza de prueba | `objetos` | vasija | vista tipo 16 |
+| Objetos (vista.ts) | Montón de leña | `objetos` | lleno; casi vacío; vacío | vista tipo 19 |
+| Objetos (vista.ts) | Tumba sin piedra | `objetos` | montículo de tierra | vista tipo 20 |
 | Objetos (vista.ts) | Manta doblada sobre la cama | `objetos` | — | oficios 17 |
 | Objetos (vista.ts) | Tablas secándose | `objetos` | — | oficios 18 |
 | Objetos (vista.ts) | Humo del ahumadero, horno, fosa y tina | `humo` | partículas | vista n > 0 |

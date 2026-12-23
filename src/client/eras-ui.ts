@@ -52,15 +52,17 @@ export function sortedReasons(m: MedidorView): ReasonUI[] {
 
 function reasonHtml(r: ReasonUI): string {
   const v = Math.round(r.value);
+  // Cabos de la fase 8: la nota de cómo se cuenta una parte (los años con excedente, al cerrar el año).
+  const nota = r.nota ? `<small class="nota">${esc(r.nota)}</small>` : "";
   const num = `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}`;
   if (r.value >= 0 && gap(r) > 0) {
     // Lo que falta: "→ nacidos en la colonia (0 de 2)  0 / 30 · falta 30".
     const of = r.max !== undefined ? `${v} / ${Math.round(r.max)}` : num;
     const miss = r.max !== undefined ? ` <small>falta ${Math.round(gap(r))}</small>` : "";
-    return `<li class="falta"><span>→ ${esc(r.label)}</span><b>${of}${miss}</b></li>`;
+    return `<li class="falta"><span>→ ${esc(r.label)}${nota}</span><b>${of}${miss}</b></li>`;
   }
   const of = r.max !== undefined && r.value >= 0 ? ` <small>/ ${Math.round(r.max)}</small>` : "";
-  return `<li><span>${esc(r.label)}</span><b class="${r.value >= 0 ? "pos" : "neg"}">${num}${of}</b></li>`;
+  return `<li><span>${esc(r.label)}${nota}</span><b class="${r.value >= 0 ? "pos" : "neg"}">${num}${of}</b></li>`;
 }
 
 /** Lo que más falta de un medidor: "nacidos en la colonia (0 de 2): hasta +30", o null si el núcleo no manda partes con máximo. */

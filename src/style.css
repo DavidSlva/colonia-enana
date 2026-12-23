@@ -1019,3 +1019,4 @@ body.tira-on #log { max-height: calc(2 * 1.35em); overflow: hidden; }
 /* Vista 3D (2026-12-23, src/client/vista3d.ts): el lienzo de three, debajo del HUD como el 2D. */
 #game3d { position: fixed; inset: 0; width: 100vw; height: 100dvh; touch-action: none; display: block; }
 #game3d[hidden] { display: none; }
+details.medidor .reasons small.nota { display: block; margin-top: 2px; color: #d8c8a8; }
