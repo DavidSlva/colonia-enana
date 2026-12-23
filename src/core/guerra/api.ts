@@ -344,6 +344,10 @@ export interface AmenazaBestia {
   aviso: string;
   avisoTick: number;
   llegaTick: number;
+  /** La razón "bestia" con la frase del apetito (o de la cría que venga), para la crónica y el "¿Por qué?". */
+  razon?: Razon;
+  /** El escalón de la escalera de avisos de las criaturas ("rastro", "ronda", "llegada"…), si lo dan. */
+  escalon?: string;
 }
 /** Aviso mínimo de una bestia: un día (provisional hasta el diseño de criaturas). */
 export const AVISO_BESTIA_MIN_TICKS = TICKS_PER_DAY;

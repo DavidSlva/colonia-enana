@@ -66,6 +66,9 @@ Cada gancho está descrito en las dos secciones que une. Si falta en una, es un 
 | Sucesos raros ↔ todo | Toman lugares, personas y objetos reales de cada sistema: la despensa vieja, la crecida grande, la saltona, la hornada que cantó, la sal con arena; dejan relato, nombre del año y ganchos | "Sucesos raros" (En qué era y fase entra) y la subsección "Sucesos raros" de cada sistema | Motor hecho; catálogos por fase |
 | Saber → todo | Cada saber se ve (`seVe`), abre oficio y, al olvidarse, deja las cosas sin quien las haga ni repare | "Descubrimientos que se ven" (reglas 5 a 7) | Hecho en la 6e; deuda en el backlog |
 | Todos → crónica | `sim.cronica?.record({...})` con `c` si no es la ciudad principal | "La crónica" | Hecho |
+| Criaturas ↔ lugar, historia y exterior | Fauna por bioma, roca, agua, salvajismo y capa; Grandes con leyenda en `HistoriaPrevia.bestias` (historia v2), ruinas con causa "bestia", rumores y hecho de fuera "bestia", riesgo del camino | "Criaturas fantásticas" (Integración) y "Historia previa y mundo exterior" | Diseño (23 dic, fase 8e) |
+| Criaturas ↔ elaboración, saber y comida | Materiales de criatura (seda, cera, quitina, escamas, cuernos, restos de una Grande como pieza con nombre); saberes de rastreo y crianza; crianza y ofrendas cuestan comida (ECON-01) | "Criaturas fantásticas" (Materiales) y "Elaboración" | Diseño (23 dic, fase 8e) |
+| Criaturas → guerra (9) y magia | `AmenazaHook` y `LuchadoresHook` de la 9 (la bestia que asedia como bando `bestia`, criados que pelean), `bestiasDeClan` y `renombre` y `MagiaCriaturasHook` (origen obra o sierva, don, esencia, alMorir, ofrenda) | "Criaturas fantásticas" (Ganchos) | Diseño (23 dic); los usan la 9 y "Magia y dioses" |
 
 ### Números vigentes
 
@@ -561,7 +564,7 @@ Escritas antes del código. Mismos límites que los tramos 1 y 2.
 Todo el contenido sale de reglas y datos, en cinco capas que se generan en orden y quedan guardadas.
 
 1. **Mundo físico.** Capas de elevación, temperatura, lluvia, drenaje y vulcanismo; luego ríos, lagos, biomas y capas geológicas, siguiendo el orden que usa Dwarf Fortress ([wiki](https://dwarffortresswiki.org/index.php/DF2014:World_gen)). Para un juego de enanos se agregan capas subterráneas: cavernas, ríos ocultos, vetas, bolsas de gas y el mar de magma. Los minerales siguen la geología, así que dónde hay estaño o carbón tiene lógica y decide la historia.
-2. **Pueblos y culturas.** Varios pueblos enanos con valores, idioma, estética, dioses y oficios distintos, y otros pueblos o criaturas (ver preguntas). Cada cultura nace del bioma donde aparece: un clan de cavernas húmedas no piensa igual que uno de montañas volcánicas.
+2. **Pueblos y culturas.** Varios pueblos enanos con valores, idioma, estética, dioses y oficios distintos, y criaturas fantásticas reales ligadas a cada lugar (ver "Criaturas fantásticas"; los pueblos son solo enanos, pregunta 5). Cada cultura nace del bioma donde aparece: un clan de cavernas húmedas no piensa igual que uno de montañas volcánicas.
 3. **Historia previa.** Antes de empezar, el juego simula entre 200 y 1000 años a baja resolución: pueblos que crecen, migran, guerrean, descubren y caen. El resultado son ruinas, artefactos, rencores antiguos, linajes y saber perdido que el jugador encuentra al jugar. *Estado (22 de diciembre de 2026): tramo 8a hecho (`src/core/historia/`); el plan por tramos está en "Historia previa y mundo exterior (fase 8)".*
 4. **Eventos.** Cada evento es un dato con precondiciones sobre el estado del mundo, una probabilidad, consecuencias y posibles eventos siguientes (cadenas). Ejemplo: “Epidemia en la ciudad” exige densidad alta y poca higiene; si un sabio con medicina está vivo, la cadena puede terminar en un descubrimiento.
 5. **Textos.** Crónicas, mitos, biografías, nombres y canciones se escriben con gramáticas de reemplazo, como en Caves of Qud ([Grinblat y Bucklew](https://pcgworkshop.com/archive/grinblat2017subverting.pdf)). En la historia previa lejana se puede rellenar la causa de un hecho con lo que ya existe; en la historia jugable las causas son siempre reales.
@@ -613,7 +616,7 @@ Cada evento es una plantilla de datos con: precondiciones sobre el mundo, peso d
 | Sociales | Cismas, herejías, huelgas de gremio, crímenes y juicios, disputas de sucesión, golpes, independencia de una colonia hija | Facciones, valores, legitimidad |
 | Naturales y del subsuelo | Derrumbes, inundación por un río oculto, bolsas de gas, erupción de magma, plagas en los huertos, sequía, terremotos | Geología e hidrografía del mundo generado |
 | Salud | Epidemias en ciudades densas, intoxicaciones, heridas que se infectan | Densidad, higiene, saber médico |
-| Criaturas | Bestias de las profundidades generadas con cuerpo, poderes y biografía propios; maldiciones lanzadas por dioses ofendidos; muertos que no fueron enterrados como corresponde. Dwarf Fortress genera criaturas así a partir de la historia del mundo ([wiki, criaturas nocturnas](https://dwarffortresswiki.org/Night_creature)) | Historia previa, religión, profundidad excavada (depende de la pregunta sobre magia) |
+| Criaturas | Fauna fantástica por bioma y profundidad, criaturas que se crían y Grandes con nombre, guarida y leyenda de la historia previa, con una escalera de avisos antes de todo daño: diseño en "Criaturas fantásticas" (23 de diciembre de 2026). Las maldiciones de los dioses y los muertos que vuelven, si los hay, son del diseño "Magia y dioses". Dwarf Fortress genera criaturas así a partir de la historia del mundo ([wiki, criaturas nocturnas](https://dwarffortresswiki.org/Night_creature)) | Lugar (bioma, roca, agua, salvajismo), profundidad excavada, historia previa; la magia y los dioses por sus ganchos |
 | Externos | Caravanas, migrantes, refugiados de una guerra lejana, enviados, espías, ladrones de artefactos, asedios | Pueblos y figuras del mundo vivo |
 | Descubrimientos | Ruinas con saber perdido, artefactos antiguos, una veta nueva, un pueblo desconocido | Historia previa y exploración |
 | De era | Resistencia del orden viejo, revoluciones, colapsos, edades doradas | Los cinco medidores de la sociedad |
@@ -909,9 +912,10 @@ La regla de diseño: cada sistema nuevo debe mostrar su estado en una pantalla d
 *Decisión "2026-12-23 · Vista 3D en el juego" en `docs/decisiones.md`. Ficha de vista (cimiento 19) del mapa en 3D; los modelos de cada cosa tienen su ficha aparte (rama `tres-modelos`).*
 
 - **Qué se ve.** La misma colonia, en una maqueta de bloques low-poly sin texturas (color por material, sombra en las esquinas). El nivel elegido en la barra de niveles es el **corte**: lo de arriba se oculta, lo macizo cortado se ve en gris apagado y lo excavado resalta; debajo se ven los niveles que la calidad deja (todos en la alta, 2 en la baja, 1 en la mínima). Colonos, animales y hogueras se mueven entre fotos; el día y la noche cambian el cielo y el sol, y bajo tierra la maqueta se ve con luz.
-- **Cómo se maneja en PC.** Ratón: izquierdo mueve, derecho gira, rueda acerca; clic en una casilla abre su tarjeta (la misma del 2D) y en un colono su ficha. Teclado: WASD o flechas mueven, Q/E giran, R/F o RePág/AvPág (y Mayús + rueda) suben y bajan de nivel. Con una herramienta (Excavar, Escalera, Huerto, Muro…), arrastrar con el izquierdo marca el rectángulo sobre el nivel del corte, como el dedo en el 2D; las de un toque (hoguera, chimenea, cisterna) se ponen con un clic.
-- **Cómo se maneja en el celular.** Un dedo mueve; dos dedos pellizcan (acercar) y giran; tocar abre la tarjeta o la ficha; con herramienta, un dedo marca. La barra de niveles (▲ ▼) de siempre elige el corte. Los paneles, cartas, Pendientes, tarjetas y la barra de abajo son los mismos del 2D (objetivos ≥ 44 px).
-- **Calidades y "si alcanza".** Al abrir la partida, 8 s de prueba con la cámara girando: en PC empieza por la **3D alta** (resolución entera, antialias, sombras cerca de la vista, 8 luces), en el celular por la **3D baja** (media resolución, sin sombras, 2 luces). Si no alcanza (cuadro p95 > 33 ms, más de 150 MB de GPU o menos de 4 GB de memoria) baja a la **3D mínima** (cámara cenital como el 2D, 0,4 de resolución, agua opaca, colonos sin barba ni gorro); con menos de 20 fps en la mínima, sin WebGL2 o con dos pérdidas del contexto, queda el **2D** de siempre, congelado como respaldo. A los 5 minutos se mide otra vez (solo puede bajar). Lo decidido y su causa quedan en el registro de diagnóstico (tema "vista").
+- **La cámara la maneja el jugador (2026-12-23).** Nada la mueve ni la gira sola: ni la prueba de calidad, ni elegir a un colono, ni un aviso, ni el cambio de calidad; al soltar se queda donde está (sin inercia). Solo un pedido explícito ("Ver", "ir a", "Su lugar", elegir a alguien de una lista) lleva el centro allí en ¼ de segundo, sin cambiar giro, inclinación ni distancia; cambiar de nivel sube o baja el centro con el corte, con el mismo ángulo. El ángulo tiene tres partes: **giro** (vuelta entera), **inclinación** de 25° (rasante) a 85° (casi desde arriba) y **distancia** (6 a 160 casillas). Por defecto: mirando al norte como el 2D, 58° y 34 casillas. El ángulo elegido se recuerda en el teléfono o el PC (el último y el de cada partida, las 12 últimas). Límites: el centro no sale del mapa y la cámara queda siempre al menos 2,5 casillas sobre el nivel del corte (lo de arriba del corte no se dibuja), así que nunca atraviesa la roca; el corte por niveles funciona igual con cualquier ángulo.
+- **Cómo se maneja en PC.** Ratón: izquierdo o rueda (botón del medio) arrastran = mover; **derecho arrastrar = girar (horizontal) e inclinar (vertical: hacia abajo, más desde arriba)**; rueda = acercar; clic en una casilla abre su tarjeta (la misma del 2D) y en un colono su ficha. Teclado: WASD o flechas mueven, Q/E giran, **Z/X o T/G inclinan** (Z y T hacia la vista desde arriba, X y G hacia rasante), **+ / − acercan y alejan, Inicio restaura la vista**, R/F o RePág/AvPág (y Mayús + rueda) suben y bajan de nivel. Con una herramienta (Excavar, Escalera, Huerto, Muro…), arrastrar con el izquierdo marca el rectángulo sobre el nivel del corte, como el dedo en el 2D; las de un toque (hoguera, chimenea, cisterna) se ponen con un clic.
+- **Cómo se maneja en el celular.** Con **Elegir**, un dedo mueve; con una herramienta, un dedo marca el rectángulo (un segundo dedo lo cancela y los dos pasan a mover la vista). Dos dedos: pellizcar acerca, girarlos gira la vista, **arrastrarlos juntos hacia arriba inclina hacia rasante y hacia abajo hacia la vista desde arriba** (como los mapas del teléfono). Tocar abre la tarjeta o la ficha. Botones **⟲ ⌂ ⟳** (44 px, encima de la barra de niveles, sin taparla): girar 90° a cada lado (la vista queda recta) y restaurar la vista; en PC también están, con Q, Inicio y E en su rótulo. La barra de niveles (▲ ▼) de siempre elige el corte. Los paneles, cartas, Pendientes, tarjetas y la barra de abajo son los mismos del 2D (objetivos ≥ 44 px). La pista de bienvenida dice: "Esta es tu colonia. Arrastra para moverte y pellizca para acercar. Gira e inclina con dos dedos o el clic derecho."
+- **Calidades y "si alcanza".** Al abrir la partida, 8 s de prueba midiendo los cuadros de la vista que el jugador tiene, sin mover la cámara (si la pestaña está oculta y no se dibujó, no decide y vuelve a medir a los 20 s): en PC empieza por la **3D alta** (resolución entera, antialias, sombras cerca de la vista, 8 luces), en el celular por la **3D baja** (media resolución, sin sombras, 2 luces). Si no alcanza (cuadro p95 > 33 ms, más de 150 MB de GPU o menos de 4 GB de memoria) baja a la **3D mínima** (0,4 de resolución, un nivel debajo, agua opaca, colonos sin barba ni gorro); con menos de 20 fps en la mínima, sin WebGL2 o con dos pérdidas del contexto, queda el **2D** de siempre, congelado como respaldo. A los 5 minutos se mide otra vez (solo puede bajar). Lo decidido y su causa quedan en el registro de diagnóstico (tema "vista").
 - **El ajuste.** Menú → Sonido y avisos → **Vista: Auto / 3D alta / 3D baja / 2D** (debajo dice qué quedó y por qué). Se guarda en el teléfono.
 - **Qué falta (tramos 2b y 3).** Los modelos de todo lo que dibuja el 2D (marcas, agua y sus obras, bancales, objetos del saber, obras solas, piezas, ropa, señales…) llegan con la rama de modelos; mientras, el 3D muestra el terreno (con las marcas como tinte), colonos, animales y hogueras. Designar con atajos, información al pasar el ratón y paneles como columna en PC son del tramo 3.
 
@@ -4282,6 +4286,414 @@ Capturas de verificación (Pixel 7 y 384 px): `/tmp/claude-0/s/548215010341/scra
 
 **Lo que no es un modelo (queda para el motor o el HTML).** Los íconos sobre la cabeza (hambre, sueño), los nombres de zona del plano, el brillo de la primera vez (`vista-ui`), los avisos y tarjetas; el color del terreno (`src/tres/colores.ts`, del motor); el mapa del mundo (`art/world.ts`) sigue en 2D, en su panel. La superficie del agua la dibuja el motor con `nivelAgua(estado)` (exportado por `modelos.ts`); el modelo `agua` pone la orilla mojada y el barro seco.
 
+## Criaturas fantásticas: lo que vive en el mundo, lo que deja y lo que se decide
+
+Escrito el 23 de diciembre de 2026 por el agente de "vista y profundidad" (cimiento 19), antes del código, con la decisión de David de ese día: *"El juego es abierto. Y la idea es que hayan criaturas fantásticas con mecánicas asociadas como en dwarf fortress"*, y la que vino después: *"Que haya magia real"* y *"Y dioses reales"*. Decisiones en `docs/decisiones.md`: "Juego abierto y criaturas fantásticas", "Magia y dioses reales" y "Criaturas fantásticas: el diseño" (esta). *Cimientos 3, 5, 7, 9, 10, 12, 13, 15, 16, 17, 18, 19 y 21.* La magia y los dioses los diseña aparte "Magia y dioses" (rama `magia-diseno`); la guerra, la fase 9 (rama `fase9-diseno`). Aquí solo quedan los **ganchos** con las dos.
+
+### La idea en una frase
+
+El mundo tiene criaturas que existen de verdad, cada una **ligada a un lugar** (bioma, profundidad, roca, agua) y a **una pregunta que el jugador tiene que contestar** (¿la cazo, la crío, la evito, le doy de comer, la echo?). Las más grandes tienen **nombre, guarida y una leyenda de siglos** que sale de la historia previa del mundo, se conocen primero **por lo que se cuenta** y **siempre avisan antes de hacer daño**.
+
+### Por qué
+
+- **Juego abierto (pregunta 3).** Sin final, el juego largo necesita algo que no se agote: las criaturas renuevan el peligro y la maravilla en cada era. Lo hondo se abre a medida que se cava, las Grandes duermen, despiertan, crían y mueren, y aparecen nuevas.
+- **El lugar importa (cimiento 9).** Elegir dónde fundar ya decide qué fauna hay; con las criaturas, decide también qué materiales raros hay a mano (seda en la caliza húmeda, cuerno en la montaña) y qué leyenda duerme cerca.
+- **Historia que se puede leer (15).** Una bestia que derribó una aldea hace 300 años, que hirió a una heroína con nombre y que todavía duerme en la ruina, cruza la historia previa, la crónica y la lengua.
+
+### Qué funciona y qué frustra en otros juegos
+
+La wiki de Dwarf Fortress respondió "429 Too Many Requests" en cada página pedida (bestias olvidadas, megabestias, cavernas) el 23 de diciembre de 2026: lo que se dice de DF sale de lo leído el 18 de diciembre (citado en "Fuentes": bestias olvidadas, criaturas nocturnas, leyendas) y de la memoria. De la wiki de RimWorld se leyeron "Infestation", "Thrumbo", "Manhunter pack" y "Anomaly".
+
+| Juego | Lo que hace | Lo que funciona | Lo que frustra |
+| --- | --- | --- | --- |
+| Dwarf Fortress: bestias olvidadas | Generadas al crear el mundo: cuerpo (gusano, araña, bulto, ave…), material (piedra, hielo, fuego, carne), rasgos y a veces un aliento o polvo que enferma. Viven en guaridas de las cavernas y suben cuando la fortaleza abre la caverna. Su descripción sale en el anuncio y su historia en Leyendas | Cada mundo tiene las suyas; la frase que las describe es memorable; vencer a una es un hito, y sus restos sirven | Llegan con un anuncio y nada más: si su polvo enferma, la fortaleza puede vaciarse en un día por contagio, sin causa que se lea ni remedio que se pueda aprender. Muchas son solo "más vida y más daño" con un adjetivo |
+| Dwarf Fortress: megabestias y semimegabestias | Dragones, hidras, aves gigantes, colosos y titanes generados; atacan cuando la fortaleza pasa ciertos umbrales de gente y riqueza. Tienen biografía: a quién mataron, qué ciudades arrasaron | La leyenda previa (sus víctimas tienen nombre) y que el ataque responda al crecimiento | El umbral no se ve: el jugador no sabe que su riqueza "la llamó". Llega y se pelea o se encierra; poco más se decide |
+| Dwarf Fortress: cavernas por capa | Tres estratos, cada uno con su fauna, más peligrosa cuanto más hondo; la seda de araña gigante es un recurso valioso que obliga a convivir con un peligro | El riesgo y la recompensa están en el mismo lugar; bajar es una decisión | Abrir la caverna es irreversible y llena el mapa de criaturas que entran por cualquier lado |
+| Dwarf Fortress: no muertos, maldiciones, domar | Biomas malignos, hombres bestia por mordida, vampiros; domar con jaulas y adiestrador; animales de guerra y de carga | La variedad y que la criatura cambie la vida (un animal de guerra, una maldición que se hereda) | La doma es una pantalla de jaulas y adiestradores: mucho toque para poco relato |
+| RimWorld: insectoides | Colmenas que nacen bajo montaña, en lo oscuro y templado, cerca de la base; dejan jalea; hay que destruir todas | Reglas claras de dónde nacen; se puede prevenir (frío, muros); la jalea da motivo para convivir | Las aleatorias llegan sin aviso; un insecto herido por otro enfurece a toda la colmena; si queda una, vuelve |
+| RimWorld: thrumbo | Manada rara que llega, pasta lejos y se va en un día o dos; tranquila salvo que la ataquen; cuerno y piel muy valiosos; casi imposible de domar | Es una **decisión** limpia: arriesgar por el botín o dejarla pasar, con tiempo para pensar | Ninguna: es el mejor modelo de "amenaza que se elige" |
+| RimWorld: manadas que cazan hombres, venganza al cazar | Un suceso del narrador vuelve agresivos a animales del bioma; cazar ciertas especies puede volverlas contra el cazador | El riesgo de la caza depende de la especie | La manada es "más daño" sin causa en el mundo; la venganza al cazar es un porcentaje que no se ve antes |
+| RimWorld: Anomaly | Amenazas raras que escalan por niveles si se las estudia; se capturan y se estudian para investigar; hay un modo de "horror ambiental" en que son solo raras | El jugador elige cuánto de lo extraño quiere (frecuencia y modo); estudiar abre saber | Si no se elige el modo raro, lo extraño se vuelve el centro del juego y tapa lo demás |
+
+**Lo que tomamos:** las criaturas generadas con historia (DF), el riesgo y la recompensa en el mismo lugar (cavernas de DF, jalea de RW), la amenaza que se elige (thrumbo), las reglas legibles de dónde nace algo (insectoides) y el dial de cuánto de lo extraño (Anomaly). **Lo que no:** el anuncio sin aviso, el contagio que vacía la colonia sin remedio, el umbral invisible que llama a la bestia, la criatura que es solo números más altos y la doma por pantallas.
+
+### Las reglas
+
+1. **Cada criatura es una pregunta.** Ninguna entra al juego si no tiene las cuatro cosas: **qué la atrae** (algo que la colonia hace y se ve: ruido de cantera, humo, olor de la despensa, ganado, luz en lo oscuro, agua desviada, metal fundido, sangre en su territorio), **qué la aleja** (fuego, humo amargo, silencio, agua corriendo, sal, su propia muda), **qué deja** (un material con un uso que no tiene otro: ver "Materiales") y **qué vínculo admite** (cazar, criar, domar, evitar, apaciguar, ahuyentar). "Más vida y más daño" no es una criatura.
+2. **Nunca muerte sin aviso (cimiento 16): la escalera.** Toda criatura que puede herir sube una escalera de señales antes del primer daño a una persona, con días mínimos que no se bajan en ninguna dificultad:
+   - **Fauna fiera común:** rastro en el mapa (huellas, mudas, presas a medio comer) y una carta o una línea de pensamiento ("Bruni vio huellas de escarchón junto al ahumadero") **al menos 1 día** antes del primer ataque.
+   - **Grandes:** cinco escalones, cada uno visible y con su causa: **se sabe** (rumor, crónica o ruina), **despertó** (rumor o ruido en la roca; ≥ 10 días antes de poder llegar), **rastro** en el mapa (≥ 5 días), **ronda** (ganado perdido, olor, ruido; carta con opciones; ≥ 2 días) y **llegada** (carta que pausa). La primera vez que una Grande entra al mapa en una partida golpea **cosas** (obras, ganado, puertas), no personas, salvo que alguien la ataque.
+   - La escalera se puede **saltar hacia arriba** solo por el jugador (cazarla, cavar en su guarida a sabiendas: la carta lo dice antes de confirmar), nunca por el azar.
+3. **Lo que ataca tiene remedio que se aprende.** Ninguna criatura contagia a la colonia entera. Cada arma deja un daño que ya existe y se cura (herida grave con su fiebre de `events/heridas.ts`, tos y ceguera de días, susto que baja el ánimo, derrumbe local), y su remedio es un saber que se descubre viviéndolo (como las pestes de los huertos).
+4. **Ligada al lugar (cimiento 9).** Cada criatura vive donde su forma lo explica: la que caza bajo la nieve en la tundra, la que teje velos en la caliza húmeda, la que come vetas en la roca ígnea, la que se oculta en las charcas del pantano. La tarjeta de elegir lugar lo dice antes ("⚔ peligro: dicen que cerca duerme Ulvarak, la que bebe el río").
+5. **Ligada a la historia (cimiento 15).** Las Grandes salen de la historia previa: llegaron un año, mataron a gente con nombre, hicieron caer un lugar (ruina con causa "bestia"), alguien las hirió (y eso se sabe: "le falta el ojo izquierdo"). Se conocen por rumor con su fidelidad (8c): "dicen que" no es un dato seguro, y la carta lo dice así.
+6. **La colonia sola hace lo cotidiano; el jugador, lo que cambia el rumbo (cimientos 13 y 17).** Solos: leer rastros, guardar el ganado de noche, encender la hoguera que la aleja, no cazar en un lindero, juntar seda y cera, cuidar lo criado, refugiarse cuando una carta lo pide y el jugador no contesta. El jugador: trazar un **lindero**, dar una **ofrenda**, mandar una **gran cacería**, **domar** una cría, **sellar** una galería, qué hacer con los **restos** de una Grande. Cada cosa en tres toques como mucho.
+7. **No frustrar (18).** Un lugar con una Grande cerca se juega respondiendo a los avisos: la estrategia de las pruebas que responde sobrevive siempre (ver "Pruebas"). El fracaso se entiende: la carta de muerte dice qué la atrajo y qué la habría alejado.
+8. **Crecen con las eras y no se acaban (juego abierto).** Cada era abre lo hondo y sus criaturas, cambia qué se puede hacer con ellas (una lanza de piedra resbala en la pizarra de una Grande; el bronce no) y las Grandes **nacen, crían, envejecen y mueren** en el mundo, así que el bestiario se renueva (regla 12 de "Bestias generadas").
+9. **Lo que se ve (cimiento 19).** Toda criatura, nido, rastro y material tiene modelo 3D low-poly por código, con silueta propia, y una tarjeta que dice lo que se sabe de ella. Una Grande se arma de piezas según su cuerpo y sus rasgos: cada una se ve distinta.
+10. **Magia y dioses: solo ganchos.** Desde el 23 de diciembre hay magia y dioses reales; su diseño es de "Magia y dioses". Las criaturas dejan tres puertas abiertas (ver "Ganchos con la magia y los dioses"): una Grande puede ser **obra** o **sierva** de un dios, tener un **don** (un arma o rasgo mágico del catálogo de la magia) y sus materiales pueden tener **esencia** que la magia usa. Sin ese diseño, todo funciona igual con lo natural.
+
+### El bestiario base
+
+Catorce especies fijas, con nombres, formas y textos propios. Los índices de `SPECIES` se guardan: las nuevas van **al final**, en este orden (8 a 21), reservado por el contrato (tramo C0). Las ocho de hoy (corzuelo, hozador, garrón, tragaluz, lanudo, saltarena, ojoverde, trotahongo) siguen igual; el garrón suma la cría que se doma (ficha 15).
+
+Cada ficha: **dónde vive** · **en 3D** (silueta low-poly, color por vértice, cómo se lee primero por forma y brillo) · **qué hace** · **cómo avisa** · **mecánica** (atrae / aleja / vínculo) · **qué deja** · **qué decide el jugador** · **crónica**.
+
+#### Superficie
+
+**1. Bramador** (`bramador`, índice 8)
+- *Dónde:* pradera y bosque abierto; también la tundra en verano. Pasa una vez por año, por una **ruta del paso** que se elige al generar el lugar (de un borde a otro) y se repite.
+- *En 3D:* lomo enorme en joroba con crin oscura que cae como cortina, cabeza baja con dos cuernos en arco hacia adelante, patas cortas y gruesas. Una manada de 12 a 30 se lee como una ola parda. Alto 0,9 casillas; detalle bajo: joroba, cabeza y patas en una sola pieza.
+- *Qué hace:* la manada cruza el mapa en un día; pisotea lo que hay en la ruta (huertos de superficie, cercas, hogueras apagadas). Uno que se queda atrás (viejo o herido) se queda unos días.
+- *Cómo avisa:* 3 días antes, la tierra tiembla (pensamiento "La tierra tiembla de lejos"); 1 día antes, polvo en el horizonte (partículas en el borde) y la carta "Viene el paso de los bramadores". La ruta se dibuja en el mapa como franja de pasto aplastado desde el primer año.
+- *Mecánica:* **atrae** el pasto alto (la ruta sigue la pradera sin tocar); **aleja** una línea de fuego (desvía la manada a la ruta vecina, con su costo de leña). **Vínculo:** cazar (el rezagado es mucha carne con poco riesgo; atacar la manada, heridas graves seguras) o domar la cría del rezagado (Asentamiento, con corral).
+- *Deja:* carne (12), cuero grueso (3), cuerno en arco (pieza para mango y arco).
+- *Decide el jugador:* no sembrar en la ruta (la tarjeta del bancal lo dice), cazar al rezagado o a la manada, encender la línea de fuego.
+- *Crónica:* "El paso de los bramadores" cada año; el año que no vienen se anota ("Ese año no vinieron: la pradera ardió en el sur"). El rezagado domado recibe nombre.
+
+**2. Riscón** (`riscon`, índice 9)
+- *Dónde:* montaña (y tundra alta), en los riscos de la superficie y las bocas de cueva.
+- *En 3D:* cuadrúpedo bajo y ancho, de pelo pardo en mechones, con cuernos que crecen **en capas planas como pizarra** hacia atrás; pezuñas grandes y claras. Se lee por la silueta de los cuernos en escalones.
+- *Qué hace:* trepa y topa las piedras sueltas: en primavera, en celo, derriba piedras desde lo alto (pequeños desprendimientos junto a las bocas).
+- *Cómo avisa:* balidos que se oyen de lejos y piedras sueltas marcadas en el mapa 2 días antes de cada desprendimiento; la tarjeta de la boca dice "Riscones en celo arriba".
+- *Mecánica:* **atrae** la sal (lame las vetas de sal y las piedras del hogar); **aleja** el ruido de cantera. **Vínculo:** domar la cría (Asentamiento): carga en la montaña (una narria que sube pendientes), leche (comida que no se pudre en vasija), lana de mechón.
+- *Deja:* cuerno en capas (se parte en láminas: hojas de raspar y peines), lana, carne.
+- *Decide el jugador:* poner o no una piedra de sal lejos de las bocas (los atrae lejos de la entrada), domar crías, cazar en celo (más fácil, pero la cría queda sin madre: carta).
+- *Crónica:* el primer riscón domado; los desprendimientos que mataron algo ("la piedra del riscón").
+
+**3. Escarchón** (`escarchon`, índice 10)
+- *Dónde:* tundra y montaña fría, solo en invierno, bajo la nieve.
+- *En 3D:* largo y bajo, blanco azulado, con el lomo de pelo erizado en púas romas y patas delanteras anchas como palas; casi siempre se ve solo un **bulto que avanza bajo la nieve** (un montículo que se mueve) y, al salir, la cabeza estrecha con dos ojos negros. Fiera: ojos que brillan.
+- *Qué hace:* caza bajo la nieve: sale junto a lo que huele y vuelve a hundirse.
+- *Cómo avisa:* túneles de nieve marcados (montículos en hilera) 1 día antes de acercarse; huellas de pala junto a la carne.
+- *Mecánica:* **atrae** el olor de la carne curada al aire (ahumadero y secadero de superficie en invierno); **aleja** fuego y ruido. **Vínculo:** cazar (difícil bajo la nieve; fácil si sale al cebo) o evitar.
+- *Deja:* piel blanca espesa (el mejor abrigo de invierno: +1 grado al abrigo, ver "Materiales"), grasa (luz de lámpara).
+- *Decide el jugador:* bajar el ahumadero a la roca en invierno, o dejar un **cebo** (carne vieja lejos) para cazarlo.
+- *Crónica:* "El invierno del escarchón" si mata ganado; la primera piel blanca.
+
+**4. Zahorillo** (`zahorillo`, índice 11)
+- *Dónde:* desierto y pradera seca.
+- *En 3D:* pájaro pequeño de patas largas y pico curvo largo, pardo arena, que vuela en bandadas bajas; al alba **se posa en corro** en un punto del suelo. Se lee por el corro.
+- *Qué hace:* cava con el pico la arena húmeda donde hay agua honda; nada más.
+- *Cómo avisa:* no hace daño.
+- *Mecánica:* **atrae** el agua honda: donde se juntan al alba hay agua a 2 o 3 niveles (sale de la cuenca de `agua.ts`; el corro dice la verdad). **Aleja** la caza: si se los caza, se van del mapa por una estación. **Vínculo:** seguirlos (es un saber: "Seguir al zahorillo", que vuelve la señal legible en la tarjeta).
+- *Deja:* plumas (adorno y emplumado de flechas, desde el Bronce).
+- *Decide el jugador:* cavar el pozo donde se posan; no cazarlos en un año seco.
+- *Crónica:* "El pozo del zahorillo" (el pozo toma ese nombre en la lengua).
+
+**5. Bocalodo** (`bocalodo`, índice 12)
+- *Dónde:* pantano y selva, en charcas y cuencas quietas (`agua.ts`); también en la cisterna abandonada.
+- *En 3D:* casi siempre se ven **dos bultos de ojos y una fila de escamas** a ras del agua; al salir, cabeza ancha y chata de boca enorme, cuerpo corto de escamas en placas verde oscuro y cola gruesa. Fiera: ojos que brillan bajo el agua.
+- *Qué hace:* embosca a lo que bebe o saca agua siempre en el mismo sitio.
+- *Cómo avisa:* burbujas y ondas en la charca (marca en la casilla) y "el corzuelo no volvió del agua" 1 a 2 días antes; la tarjeta de la charca dice "Algo vive en esta charca".
+- *Mecánica:* **atrae** que se saque agua siempre del mismo punto; **aleja** el agua que corre (una acequia que la renueva) y vaciar la charca (desagüe de la 6b-3). **Vínculo:** cazar (con arpón de cuerda: saber "Arpón"), echar o evitar (sacar el agua de un pozo).
+- *Deja:* escamas en placas (armadura: gancho con la 9), hiel (acelera el curtido de la tina).
+- *Decide el jugador:* cavar un pozo en vez de usar la charca, vaciarla, o cazarlo.
+- *Crónica:* "La charca de la boca": el lugar toma el nombre si se lleva a alguien.
+
+**6. Mañoso** (`manoso`, índice 13)
+- *Dónde:* selva y bosque, en los árboles de la superficie; en tropa de 4 a 8.
+- *En 3D:* trepador pequeño de brazos largos, cola enroscada en espiral y cara clara con anillos oscuros alrededor de los ojos; uno siempre lleva **algo robado en la mano** (una pieza con su color de material).
+- *Qué hace:* roba objetos sueltos de la superficie y de la repisa de la boca: herramientas gastadas, tiestos, cuentas.
+- *Cómo avisa:* chillidos y "falta la azada de Hilde" la primera vez (pérdida chica); los mañosos solo se llevan lo que está fuera y sin guardar.
+- *Mecánica:* **atrae** lo brillante y lo suelto; **aleja** el humo. **Vínculo: el trato mudo con animales.** Si se deja una ofrenda de baratijas en un tocón (tiestos, cuentas), dejan de robar y a veces dejan frutos y semillas raras en el mismo tocón (un depósito mudo como el del comercio, cimiento 22, sin persona: la colonia lo nombra igual).
+- *Deja:* nada al cazarlo (piel chica); con el trato, semillas de la selva (una variedad de cultivo que el comercio no trae).
+- *Decide el jugador:* el tocón de las ofrendas, guardar lo de afuera o cazarlos.
+- *Crónica:* "El tocón de los mañosos" y lo que se llevaron con nombre ("se llevaron la cuenta de Asa, y la devolvieron un año después").
+
+**7. Cornamusgo** (`cornamusgo`, índice 14)
+- *Dónde:* bosque viejo y pantano; uno o dos por mapa, casi quietos.
+- *En 3D:* el animal más grande de la superficie: lomo alto y largo **cubierto de musgo verde y helechos** que crecen en él, patas como troncos, cabeza pequeña y baja con dos cuernos ramificados como raíces. Quieto, se confunde con un montículo; se mueve despacio. Detalle bajo: lomo y musgo en una pieza.
+- *Qué hace:* pasta despacio; en verano baja a los huertos de superficie y se los come.
+- *Cómo avisa:* se ve venir: tarda 2 días en cruzar el mapa; la tarjeta del bancal dice "Un cornamusgo viene hacia aquí".
+- *Mecánica:* **atrae** lo verde tierno (huertos de superficie); **aleja** el humo de hierba amarga. **Vínculo:** domar con paciencia (un adulto, con comida durante días: lo único que se doma adulto): tira del arado (el surco de un solo animal hace tres bancales) y su musgo es cama de hongos para los huertos de abajo.
+- *Deja:* musgo vivo (cama de hongos nueva), cuerno de raíz (pieza para mango).
+- *Decide el jugador:* espantarlo con humo, domarlo (cuesta comida días seguidos) o cazarlo (mucha carne, mucho riesgo: es lento pero aplasta).
+- *Crónica:* el cornamusgo domado tiene nombre y vive décadas: su muerte de viejo es un hecho notable.
+
+#### Cavernas, por profundidad
+
+La profundidad manda (como los tres estratos de DF, pero cada uno con una pregunta propia): **capa alta** (z 1 a 3 y el primer estrato de cavernas), **capa media** (z 4 a 6 y el segundo), **capa honda** (z 7 en adelante y el último estrato). Hoy el mapa es de 128 × 128 × 10; cuando la 6c-3 abra el marco de 64 niveles, las capas se reparten por tercios de la ventana abierta en la era.
+
+**8. Brasilla** (`brasilla`, índice 15) · capa alta
+- *Dónde:* galerías con hongos y charcas de la capa alta; más en la caliza.
+- *En 3D:* lagartija del largo de un antebrazo, oscura, con **puntos que brillan** a lo largo del lomo (verde frío; color emisivo, sin luz real salvo en detalle alto, donde una de cada cuatro da una luz chica como la hoguera). Se lee por los puntos de luz en la oscuridad.
+- *Qué hace:* come polillas y mohos; huye de la gente.
+- *Cómo avisa:* no hace daño.
+- *Mecánica:* **atrae** el moho de la despensa húmeda (se ve la brasilla: hay humedad que pudre); **aleja** el fuego. **Vínculo:** criar fácil (corral chico o nicho): una brasilla criada en una galería es **luz viva**: el tragaluz (que huye de la luz) no entra, y se trabaja sin quemar leña. Con el saber "Luz fría" (hongo de luz) se suman.
+- *Deja:* nada al cazarla (no vale la pena); criada, nada más que luz.
+- *Decide el jugador:* dónde poner las brasillas criadas (galería de trabajo, dormitorio, la boca de la capa media).
+- *Crónica:* "La galería de las brasillas" (nombre del lugar); la primera vez que se cría.
+
+**9. Velatriz** (`velatriz`, índice 16) · capa alta y media
+- *Dónde:* cavernas húmedas, mejor en caliza; cerca del agua de abajo.
+- *En 3D:* bicho de cuerpo largo y segmentado, del tamaño de un enano tendido, de color hueso, con **seis patas finas y altas** y un abdomen claro; cuelga **velos**: láminas blancas casi transparentes tendidas de pared a pared (plano fino de color claro con transparencia, una pieza por velo). Se lee por los velos.
+- *Qué hace:* tiende velos para cazar polillas; si alguien rompe un velo, se acerca y muerde solo si la acorralan.
+- *Cómo avisa:* velos nuevos en las galerías (se ven); quien entra en un velo queda **enredado** medio día (no herido): la primera vez, carta.
+- *Mecánica:* **atrae** las polillas, que siguen la luz (brasillas y hongos de luz); **aleja** el humo y la sequedad. **Vínculo:** criar en un **velario** (saber "Velario": una galería cerrada con luz para las polillas, donde las velatrices tejen y se junta la seda sola).
+- *Deja:* **seda de velo** (el hilo más fuerte: cuerda que no se pudre, tela fina con el telar, red de pesca que dura).
+- *Decide el jugador:* quemar los velos (se van) o armar un velario (seda de por vida a cambio de una galería y luz).
+- *Crónica:* el primer manto de seda de velo es casi siempre una pieza con nombre.
+
+**10. Tamborileros** (`tamborilero`, índice 17) · capa media · *colonia con nido*
+- *Dónde:* roca blanda (sedimentaria, caliza) de la capa media, en lo templado.
+- *En 3D:* escarabajos del tamaño de un perro, de caparazón pardo rojizo en anillos, con **un cuerno corto con el que golpean la roca**; el **nido** es un montículo de roca masticada y cera clara con bocas redondas (pieza de la malla, que crece en tres tamaños). Se lee por el nido.
+- *Qué hace:* la colonia cava su nido y sus túneles; cuando crece, sus túneles **cortan** las paredes de las galerías de la colonia y se encuentran con ellas.
+- *Cómo avisa:* **el tamborileo**: un tic-tic en la roca que se oye días antes (pensamiento "Algo golpea dentro de la pared", marca de sonido en las casillas de roca donde cavan) y polvillo en el suelo de la galería vecina; la tarjeta dice hacia dónde cavan. Desde el primer tamborileo hasta que abren paso hay **al menos 5 días**.
+- *Mecánica:* **atrae** el calor (hornos y hogueras de la capa media: crecen hacia ellos); **aleja** la roca dura (no cavan ígnea: un muro de piedra dura los frena) y el humo dentro del nido (con la chimenea de la 6b-3 al revés: humo hacia el nido). **Vínculo:** convivir (dejar el nido, sellar con muro duro, y juntar su cera), quemar el nido (humo: se van todos, sin cera) o pelear (si se rompe el nido, todos salen: la regla de RimWorld, pero avisada en la carta antes de confirmar).
+- *Deja:* **cera de tambor** (sella vasijas: la comida dura el doble; velas que dan luz sin humo), **quitina** (placas duras: protección; gancho con la 9).
+- *Decide el jugador:* convivir con muro, quemar o romper. Es la decisión de RimWorld (¿destruyo la colmena o la ordeño?), pero con un aviso de días y un muro que la resuelve.
+- *Crónica:* "El muro de los tambores"; si abren paso a un dormitorio, el susto en la crónica.
+
+**11. Rumiapiedra** (`rumiapiedra`, índice 18) · capa media
+- *Dónde:* roca ígnea y metamórfica con vetas, capa media.
+- *En 3D:* bulto lento del tamaño de un jabalí grande, de **piel gris con placas como lajas**, sin ojos visibles, boca ancha con dientes planos; deja **raspaduras** en la roca (marca en las vetas). Se lee por el lomo de lajas.
+- *Qué hace:* come la roca blanda de las vetas de mineral abiertas: se lleva mineral.
+- *Cómo avisa:* raspaduras en la veta 1 día antes de cada pérdida; la tarjeta del almacén dice "Una rumiapiedra come de la veta del este".
+- *Mecánica:* **atrae** la veta abierta y sin trabajar; **aleja** el ruido del pico (la veta que se trabaja no la toca). **Vínculo:** domar (de cría, Asentamiento): **carga bajo tierra** (narria por galerías estrechas y escaleras, donde el carro no pasa) y sus **gastrolitos**.
+- *Deja:* **gastrolitos** (piedras pulidas del buche: cuentas, pesas del telar, y, con la magia, posibles piedras de esencia), placas de piel, carne dura.
+- *Decide el jugador:* trabajar la veta, cerrarla o domar una.
+- *Crónica:* la rumiapiedra domada con nombre que "subió la piedra del templo".
+
+**12. Oyelejos** (`oyelejos`, índice 19) · capa honda
+- *Dónde:* el último estrato de cavernas y lo más hondo que se cava.
+- *En 3D:* cazador grande (dos casillas de largo), de cuerpo bajo y largo, **ciego**, con la cabeza cubierta por **dos abanicos de piel fina como orejas enormes** que se abren y se cierran, y patas de garfio. Se lee por los abanicos. Fiera, sin ojos que brillen: los abanicos se iluminan apenas al abrirse.
+- *Qué hace:* caza por el ruido: va hacia lo que golpea.
+- *Cómo avisa:* "algo responde al pico" (pensamiento y marca de eco) cuando se cava fuerte en la capa honda; 2 días antes de llegar, sus garfios se oyen en la roca. La carta dice qué ruido lo trae.
+- *Mecánica:* **atrae** el ruido (cantera, pico en roca dura, taller ruidoso de la capa honda); **aleja** el silencio: trabajar con pausas (la colonia lo hace sola si se sabe), y los **muros sordos** (de tierra o barro: absorben). **Vínculo:** evitar o cazar con trampa (un foso: el ruido lo atrae al foso).
+- *Deja:* **hueso que suena** (sus abanicos tienen huesos finos que vibran: la **campana de hueso** suena sola cuando algo grande se acerca o la roca se mueve: alarma real que da un día más de aviso de derrumbes y de Grandes; gancho con sucesos raros).
+- *Decide el jugador:* cavar despacio o rápido en lo hondo; poner el foso.
+- *Crónica:* la campana de hueso que sonó antes del derrumbe.
+
+**13. Ascuana** (`ascuana`, índice 20) · lo más hondo, junto a la roca caliente · *desde el Bronce*
+- *Dónde:* grietas calientes y, cuando se abra, el Mar de Brasa (eras 3 en adelante).
+- *En 3D:* salamandra larga de piel **negra con grietas naranjas que brillan** (emisivo) como brasa, de cola gruesa y patas abiertas; deja un rastro de piedra caliente que humea. Se lee por las grietas encendidas.
+- *Qué hace:* busca calor; se mete en hornos apagados y fraguas.
+- *Cómo avisa:* rastro de piedra caliente y humo en la galería 1 día antes; el horno "no se enfría".
+- *Mecánica:* **atrae** el calor y el combustible (carbón); **aleja** el agua (una cuba o una acequia). **Vínculo:** cazar o criar en una fragua (una ascuana criada mantiene el calor del horno con menos carbón: gancho con la energía de las eras).
+- *Deja:* **escama que no arde** (crisol que no se raja, guante de fragua; y, con la magia, esencia de fuego).
+- *Decide el jugador:* dejarla en el horno (menos carbón, riesgo de quemaduras) o echarla.
+- *Crónica:* la primera fragua "con ascuana".
+
+#### Rara y de paso
+
+**14. Albadón** (`albadon`, índice 21)
+- *Dónde:* cualquier bioma abierto; cruza el mapa una vez cada varias décadas (1 cada 20 a 40 años por mundo, según el salvajismo de la celda, `World.savagery`).
+- *En 3D:* el más grande de los no Grandes: cuadrúpedo altísimo, **blanco hueso**, de cuello largo, cabeza pequeña con **un cuerno único en espiral hacia atrás** y una crin larga que se mueve con el viento; pasos lentos. Se lee por el blanco en el paisaje y la altura.
+- *Qué hace:* llega, pasta lejos de la colonia de 3 a 5 días y se va. Nunca ataca si no lo atacan; si lo atacan, es la cosa más peligrosa de la superficie.
+- *Cómo avisa:* rumor de los visitantes 10 días antes ("Vieron un albadón cruzando el río"); llega con carta (pausa en "Solo lo importante").
+- *Mecánica:* **atrae** el pasto alto y la quietud; **aleja** el humo y el ruido. **Vínculo:** dejarlo pasar, cazarlo (el botín de una vida: el cuerno y la crin son siempre materia de pieza con nombre) o, desde el Hierro y con el saber "Trato con bestias", **acercarse** (si vuelve varias veces y no se lo caza, un día se queda: un animal sin dueño que vive cerca y protege; la magia puede leerlo como sagrado).
+- *Deja:* cuerno espiral, crin blanca, carne y piel (enormes).
+- *Decide el jugador:* la decisión del thrumbo: arriesgar o mirar. La carta dice los dos lados en palabras ("Si se lo caza, cuerno y crin para una pieza que se contará siempre. Si se defiende, heridas graves: es más rápido que nadie").
+- *Crónica:* "El año del albadón" (nombre del año, como en los sucesos raros); si se lo caza, el cazador gana un epíteto.
+
+#### 15. El garrón de cachorro (especie de hoy, índice 2)
+
+La fiera del invierno suma su vínculo: una **cría de garrón** hallada sin madre (la madre cazada o muerta de frío; la carta pregunta) se cría en el corral y se vuelve **guardián**: avisa de las fieras (da medio día más de aviso a la escalera), acompaña a las caravanas (baja el riesgo de "fieras" del camino de la 7b) y es el primer **animal de pelea** (gancho con la 9). Si se olvida el saber "Amansar", el garrón criado se vuelve arisco y hay que soltarlo (carta).
+
+### Bestias generadas por semilla: las Grandes
+
+**Qué son.** Criaturas únicas, con nombre, de tres tamaños (grande: 2 × 2 casillas; enorme: 3 × 3; colosal: 4 × 4 o más, solo de lo hondo y de eras tardías). Cada mundo tiene **de 4 a 10** (más con más salvajismo y con historia "larga"), de las que como mucho **dos** tienen su guarida a 5 celdas o menos de un lugar donde se puede fundar.
+
+**Cómo se arman (todo entero y por semilla: flujo "historia:bestias").**
+
+`cuerpo × piel × arma × guarida × apetito × lo que la aleja × tamaño × leyenda`
+
+1. **Cuerpo** (8, cada uno con su silueta 3D):
+   - *serpentina*: larga, de muchas costillas que se marcan bajo la piel, cabeza de quijada ancha.
+   - *mole*: bulto de cuatro patas cortas con el lomo cubierto de losas.
+   - *alada*: alas de cuero sin plumas, patas de garfio, cuello corto; anida en lo alto.
+   - *coraza*: caparazón de roca, ocho patas, dos pinzas desiguales.
+   - *gusano*: tubo sin patas con la boca redonda de dientes en anillos.
+   - *seis patas*: fiera de seis patas, cuello largo y cabeza estrecha.
+   - *raigambre*: masa de raíces y carne que se arrastra y se planta.
+   - *cresta*: lagarto erguido sobre dos patas, con cresta de espinas que se abre.
+2. **Piel o rasgo** (10; cada uno cambia una decisión, no un número escondido):
+   - *pizarra*: las puntas de piedra resbalan (hace falta bronce, obsidiana o trampa).
+   - *muchos ojos*: no se la sorprende (la trampa no sirve; el lindero sí).
+   - *dormidora*: duerme décadas y despierta con hambre (la escalera empieza por "despertó").
+   - *anfibia*: vive en el agua (guarida en charca o lago; se la echa vaciando o se la evita con pozos).
+   - *con crías*: deja un nido (ver "Crías").
+   - *luz propia*: brilla (se ve de lejos: más aviso; la luz atrae polillas y velatrices a su guarida).
+   - *cavadora*: llega por la roca, no por la boca (el aviso es el tamborileo grande en las paredes).
+   - *trepadora*: entra por arriba (por los pozos de luz y las chimeneas).
+   - *olfato de sangre*: la caza en su territorio la despierta.
+   - *vieja*: lenta, con una herida vieja que la leyenda cuenta ("le falta el ojo izquierdo": acercarse por la izquierda en la cacería).
+3. **Arma** (8; cada daño existe ya y se cura; ninguno contagia):
+   - *hiel que quema*: herida grave (fiebre de `heridas.ts`); el agua y la ceniza sobre la herida bajan la fiebre (remedio que se descubre).
+   - *aliento de polvo*: tos y ceguera de 2 días para los que estaban cerca; no contagia; el paño mojado lo evita (remedio).
+   - *espinas*: veneno que da fiebre con aviso (la escalera de las heridas).
+   - *cola que barre*: tumba puntales y muros de tierra (derrumbe local con su aviso de grietas).
+   - *abrazo*: atrapa a uno; los demás pueden soltarlo (decisión en la carta: ir o no).
+   - *chillido*: el ganado huye del corral y baja el ánimo de todos un día ("Nadie durmió").
+   - *pisotón*: derriba obras de superficie.
+   - *mordida que no suelta*: herida grave a uno, que la bestia se lleva si nadie la sigue.
+4. **Guarida** (6), elegida por la celda del mundo y por la historia: *cueva del risco* (montaña), *charca honda o lago* (anfibia), *caverna* (un estrato de cavernas: se llega a ella cavando), *ruina tomada* (un sitio caído de la historia previa: la bestia vive en la aldea que hizo caer), *bosque viejo*, *grieta caliente* (lo hondo).
+5. **Apetito** (lo que la despierta y la trae; uno o dos): ruido de cantera en su estrato, humo, olor de la despensa, ganado, metal recién fundido, agua desviada de su charca, luz en lo oscuro, sangre en su territorio. **Siempre es algo que la colonia hace y puede dejar de hacer**, y la carta lo nombra cuando se sabe ("La trae el humo de tus hornos").
+6. **Lo que la aleja** (uno): fuego grande, humo amargo, silencio, agua que corre, sal en el lindero, su propia muda (la piel que dejó en un encuentro anterior: guardarla la aleja).
+7. **Tamaño** (grande, enorme, colosal): sube su vida y el daño a las obras, y lo que deja.
+8. **Leyenda** (sale de la historia previa, ver "Integración"): el año en que llegó, sus víctimas (figuras y pueblos con nombre), el lugar que hizo caer, quién la hirió y cómo, cuántas veces durmió, a quién sirve (si la magia lo decide).
+
+**Nombre.** Lo pone el primer pueblo que la sufrió, **en su lengua** (gramática nueva "bestia" en `idioma/`: raíz de la lengua de ese pueblo + epíteto), con su traducción, y un epíteto en castellano armado del cuerpo, el arma y la leyenda: "Ulvarak, la que bebe el río", "Teshmun Pizarra, la de los seis pasos", "Oronde, la que tumbó Kel-Ama". Cada pueblo puede llamarla distinto: los rumores usan el nombre de quien cuenta (la tarjeta dice los dos).
+
+**Textos propios (muestras, para `src/content/grandes.ts`).**
+- Descripción armada: "Una {cuerpo} {tamaño} de piel de {piel}. {Rasgo en una frase}. {Arma en una frase}. Dicen que {leyenda en una frase}."
+  - "Una serpentina enorme de piel de pizarra. Duerme en el fondo de la charca de Ama y sale cuando le desvían el agua. Escupe una hiel que quema. Dicen que hace trescientos años se tragó la aldea de Kel-Ama con su gente dentro."
+  - "Una coraza grande de ocho patas y dos pinzas desiguales. Llega por la roca: antes se oye un golpe lento en las paredes. Su cola tumba los puntales. Dicen que Hrenna la de la lanza negra le partió la pinza izquierda, y que desde entonces camina en círculo."
+- Rumor: "Los de Tolank dicen que Ulvarak despertó: vieron el lago bajar sin sequía." (fidelidad de la 8c; "dicen que" siempre que no se vio).
+- Carta de ronda: "**Ulvarak ronda la charca del este.** Se llevó un lanudo anoche. La trae el agua que sacamos de su charca. *Lindero* (no sacar agua de allí) · *Ofrenda* (un lanudo cada estación) · *Esperar*."
+- Crónica: "Año 34, otoño · Ulvarak, la que bebe el río, salió de la charca por tercera vez. Le dimos dos lanudos. No volvió en todo el invierno."
+
+**Vida en el mundo (una vez por estación, a baja resolución, como el mundo exterior de la 8c).** Cada Grande tiene un estado: *dormida* (años que le quedan), *ronda* (su territorio, un radio en celdas), *hambrienta* (sale de su territorio hacia lo que la atrae: una aldea de un clan, la colonia), *herida* (se esconde una o dos estaciones), *vieja* (más lenta, duerme más) y *muerta* (sus huesos quedan en la guarida: se pueden hallar). Lo que hace fuera llega como **rumor** (8c): "Una bestia arrasó una aldea de los Tolank" (hecho de fuera nuevo, clase "bestia", con refugiados posibles).
+
+**Contacto con la colonia: la escalera de cinco escalones (regla 2), con lo que el jugador puede hacer en cada uno.**
+
+| Escalón | Lo que se ve | Mínimo antes del siguiente | Lo que se puede hacer |
+| --- | --- | --- | --- |
+| Se sabe | Línea en "Lo que pasó antes", ruina con causa "bestia", rumor; la guarida en el mapa del mundo si se sabe dónde | — | Leer la leyenda; elegir otro lugar al fundar |
+| Despertó | Rumor ("dicen que despertó") o señal en el lugar (el lago baja, la roca golpea) | 10 días | Dejar de hacer lo que la atrae (la carta lo dice si se sabe) |
+| Rastro | En el mapa: huellas enormes, árboles tumbados, una muda, un animal a medio comer, piedra raspada; tarjeta con lo que se sabe | 5 días | Trazar un lindero; preparar la cacería; guardar el ganado |
+| Ronda | Ganado perdido, olor, ruido; carta con tres opciones | 2 días | Lindero, ofrenda, ahuyentar, cacería, refugio |
+| Llegada | Carta que pausa; la bestia en la boca o en la pared | — | Refugio (la colonia baja y cierra; nadie sale), ofrenda en el acto, cacería si está preparada |
+
+**Lo que el jugador decide (cada cosa en tres toques o menos):**
+- **Lindero.** Se traza con el dedo una línea en el mapa local (como la acequia) o se elige "no cavar más hondo que aquí" o "no sacar agua de esa charca". La colonia lo respeta sola. Si el apetito de la bestia está detrás del lindero, deja de subir la escalera. Queda en la crónica y en las leyes de la 7 (puede volverse ley: "Nadie caza más allá del arroyo").
+- **Ofrenda.** Una cosa por estación en el lindero (ganado, carne, una pieza). La bestia saciada no sube la escalera esa estación. Cuesta de verdad (la comida no sale gratis: ECON-01), y la tarjeta dice cuánto se lleva dado en total. Puede volverse costumbre y credo (sociedad de la 7; con dioses reales, la magia decide si alguien la escucha).
+- **Ahuyentar.** Con lo que la aleja, si se sabe (por leyenda, rumor o porque se vio). Si lo que se sabe era un rumor falso, no sirve, y la carta ya había dicho "dicen que".
+- **Gran cacería.** Un encargo de tres toques: quiénes van, con qué, dónde (foso, boca, guarida). La carta dice las probabilidades **en palabras** con sus causas ("Muy arriesgado: su piel de pizarra hace resbalar las puntas de piedra; el foso ayuda; Hrenna le partió la pinza izquierda: entrar por la izquierda"). El desenlace va a la crónica con nombres; quien da el golpe gana epíteto; los muertos tienen la causa en su lápida.
+- **Dejarla.** Es una opción: la bestia vuelve cada vez que su apetito se cumple, y la colonia aprende a vivir con ella (o se va).
+
+**Lo que deja una Grande muerta (o hallada muerta de vieja).** Sus **restos** son materia de piezas con nombre (cimiento 21): hueso colosal (obra o puerta), diente o pinza (arma), piel (según su rasgo: la de pizarra es escudo), escama, hiel (remedio). Lo que se haga con ellos lo decide el jugador (reliquia expuesta, pieza, venta; o "Nunca", lista del comercio). La guarida queda: se puede explorar (y en ella, lo que se llevó: artefactos de la ruina tomada, `ponerHallada`).
+
+**Crías.** Una Grande *con crías* deja un nido (huevos o crías) en su guarida. Si se halla, carta: **destruir**, **dejar** (crecerá: en unas décadas será una Grande nueva con la leyenda de su madre) o **criar** (desde el Hierro y con "Trato con bestias"; una cría criada es la bestia de la colonia: gancho con la 9). Criar una cuesta comida cada día y su apetito sigue siendo el de su especie.
+
+**Renovación (regla 8, juego abierto).** El mundo no se vacía: cada estación, el mundo puede sumar una Grande nueva (cría que creció en otra parte, una que sube de lo hondo cuando alguien cava, una que llega del borde del mundo), con tope por salvajismo y una media de **una nueva cada 30 a 60 años** por mundo. La historia de su origen se escribe al nacer en la crónica del mundo ("Dicen que en las Lomas Rojas salió algo del pozo de los Tolank").
+
+### Cómo crecen con las eras
+
+| Era | Lo que se abre | Lo que cambia |
+| --- | --- | --- |
+| Piedra Viva | Superficie por bioma (bramador, riscón, escarchón, zahorillo, bocalodo, mañoso, cornamusgo), capa alta (brasilla, velatriz), el albadón de paso, el garrón de cachorro | Las Grandes casi solo por rumor y ruina; una puede despertar si se funda junto a su guarida (la tarjeta lo dijo) |
+| Asentamiento | Capa media al cavar (tamborileros, rumiapiedra); corral y "Amansar": criar riscón, rumiapiedra, cornamusgo, brasilla y garrón; el velario | La primera Grande que despierta suele hacerlo por lo que la colonia hace (cantera, agua, humo): el lindero y la ofrenda nacen aquí |
+| Bronce y Runas | Capa honda (oyelejos), grietas calientes (ascuana); el metal fundido atrae; puntas de bronce que no resbalan | La gran cacería se vuelve posible contra la piel de pizarra; la campana de hueso; los bestiarios escritos (lo que se sabe de cada criatura deja de depender de quien lo recuerda) |
+| Hierro y Reinos | "Trato con bestias": crías de Grande, el albadón que se queda; bestias en la guerra (fase 9) | Las Grandes cazadas escasean: aparece la decisión de **conservar** ("la última": lindero para siempre) o terminar con ellas; los reinos vecinos tienen sus bestias |
+| Gremios en adelante | Lo más hondo (Mar de Brasa, "las que estaban antes": colosales) | El ruido de las máquinas despierta lo hondo; las criaturas criadas entran en la economía (seda, cera, carga) por tasas en las ciudades dormidas |
+
+### Ganchos con la magia y los dioses
+
+Lo diseña "Magia y dioses" (rama `magia-diseno`). Las criaturas dejan estas puertas, que funcionan vacías hasta que se usen:
+
+- **Origen de una Grande:** `origen: "natural" | "obra" | "sierva"` y `dios?: number` (id del catálogo de la magia). Por defecto "natural". Una *sierva* puede guardar un santuario de la historia previa (`TipoSitio` "santuario": su guarida es la ruina) y su apetito puede ser "profanar el santuario"; matarla avisa a su dios (lo que pase lo decide la magia, con su aviso).
+- **Don:** `don?: string`, un arma o rasgo mágico del catálogo de la magia que ocupa el lugar del arma o se suma a ella. Debe cumplir la regla 2 (escalera) y la 3 (remedio que se aprende); la carta lo nombra igual que las armas naturales.
+- **Esencia de los materiales:** cada material de criatura reserva `esencia?: { de: string; n: number }` (afinidad y cantidad), que la magia lee para sus usos. Candidatos naturales: gastrolito, escama que no arde, hueso que suena, crin de albadón, restos de una Grande.
+- **Creencia y realidad:** la ofrenda, el lindero y los credos alrededor de una Grande existen ya como cosa de la gente (sociedad de la 7). Si con los dioses reales una ofrenda "llega" a alguien, es decisión de la magia; las criaturas solo cuentan qué se dio y cuándo (`ofrendas(bestia)`).
+- **No muertos y maldiciones:** si los hay, son de la magia (cuerpos, maldiciones, lo que dejan los dioses ofendidos). Las criaturas exponen `alMorir(bestia | animal)` y `lugarDeMuerte` para que la magia pueda engancharse.
+
+Interfaz única: `MagiaCriaturasHook` en `src/core/criaturas/api.ts` (`donDe`, `esencia`, `alMorir`, `ofrenda`), nula por defecto. Si el diseño de la magia nombra distinto estas costuras (como hizo la 9 con las suyas), manda el suyo y este se adapta.
+
+### Gancho con la fase 9 (guerra y diplomacia)
+
+No se diseña la guerra aquí. "Fase 9: guerra y diplomacia" (regla 16 y su contrato) dejó tres enchufes para las criaturas, y este diseño los llena tal como están, sin cambiarles el nombre:
+
+- **`AmenazaHook { pendientes(): AmenazaBestia[] }`** (lo da `criaturas/grandes.ts`, C4): la Grande en **ronda** o **llegada** entra al choque de la 9 como bando `{ k: "bestia"; id }` (el `id` es el de la Grande), con su fuerza y su aguante (del tamaño y la piel), lo que busca (su apetito, su guarida, vengar a su cría) y su causa y su aviso (el escalón y su frase). Una Grande que ronda muchos días seguidos es el **asedio sin hueste**: corta salidas y caravanas, y la 9 lo muestra con su vista de asedio. No hay enviado ni términos: las respuestas son las de aquí (lindero, ofrenda, cebo, ahuyentar, cacería), y la `Razon` "bestia" lleva la frase del apetito.
+- **`LuchadoresHook { extra(ciudad): Luchador[] }`** (lo da `criaturas/crianza.ts`, C2): los criados que pueden pelear (garrón de cachorro, riscón; crías de Grande desde el Hierro) entran como `Luchador` con `criatura` = ranura del animal, su fuerza, su riesgo (pueden huir o herir a los propios si se olvidó "Amansar") y la `causa` ("garrón criado por Asa"). Las monturas, si David las quiere (pregunta 11c), entran por aquí.
+- **Peligro por celda:** una Grande despierta suma la causa "bestia" al riesgo de su territorio (`riesgoCelda`), y una hueste que lo cruza puede perderse por ella (suceso raro de la 9).
+- **Además, para la diplomacia:** cada clan N2 puede criar bestias según su bioma (`bestiasDeClan(clan)`, para que la 9 las ponga en sus huestes), una Grande puede arrasar una aldea de un clan (hecho de fuera "bestia", con refugiados), y matar o apaciguar a la que asolaba a un clan suma a su confianza (`renombre(clan)`, cuenta de favores del comercio, cimiento 22). Escama de bocalodo, quitina, piel de pizarra y dientes de Grande son materiales de armadura y arma (6g tramo 2 y 9c).
+- Los `Modificador` que devuelvan las criaturas al choque (el foso, la campana de hueso que avisa, una brasilla que alumbra la boca) siempre llevan su `causa`.
+
+### Integración con lo que existe
+
+- **Fauna (`systems/fauna.ts`, `stoneage.ts`).** Las 14 especies se agregan al final de `SPECIES` con los mismos campos; lo nuevo (atrae, aleja, vínculo, señales, capa) va en una tabla paralela `CRIATURA[sp]` de `src/content/criaturas.ts` para no cambiar `SpeciesDef`. `faunaPlan` suma geología, agua (`waterLevel`), salvajismo de la celda (`World.savagery`, que hoy solo usa el riesgo del camino) y capa. `FAUNA_CAP` (48) no cambia en el primer tramo: los nidos y velos no son animales (van en el bloque "criaturas") y la colonia de tamborileros tiene como mucho 4 fuera a la vez.
+- **Caza (`stoneage.ts`, política por especie).** La política de caza de hoy (siempre, si hay hambre, nunca) sirve igual; la tarjeta de cada especie dice su riesgo y lo que deja. La caza de una fiera en su territorio puede subir la escalera (si el rasgo es *olfato de sangre*): la carta de la caza lo dice antes.
+- **Heridas (`events/heridas.ts`).** Las armas usan `injure` y la fiebre de siempre; se suman dos daños leves (tos y ceguera de días, sin muerte) y la herida "se la llevó" (carta para seguirla). Toda muerte por criatura nombra en la carta qué la atrajo y qué la habría alejado.
+- **Historia previa (`historia/`).** `HistoriaPrevia.bestias?: BestiaPrevia[]` (campo opcional, como pide el contrato de la 8a). El generador de la historia sube a `HISTORIA_GEN_VERSION` 2 y conserva el 1: las Grandes llegan, matan figuras, hacen caer sitios (`CausaCaida` "bestia"), duermen y son heridas, con sucesos nuevos (`SucesoK` "bestia_llega", "bestia_mata", "bestia_herida", "bestia_duerme", "bestia_muere"). Una partida con historia v1 guardada no cambia: sus Grandes salen aparte, por semilla, sin sitios caídos (solo rumor: "se dice que").
+- **Ruinas (8b).** Causa "bestia" y resto nuevo "garras" (marcas en la piedra, huesos grandes); la ruina tomada como guarida tiene a la bestia (o sus huesos) dentro. La tarjeta de la ruina cuenta la leyenda. Ruinas de historias v1: iguales (`MISMO_GEN`).
+- **Mundo exterior (8c).** Hecho de fuera nuevo "bestia" (aldea arrasada, refugiados) y rumores de las Grandes con la misma fidelidad; el riesgo del camino (`riesgoCelda`) suma la causa "bestia" en el territorio de una Grande despierta.
+- **Saber y descubrimientos (fase 5, 6e).** Saberes nuevos al final de `src/content/saber.ts`, cada uno con lo que se ve (`seVe`): **Rastreo** (los rastros se ven un día antes y la tarjeta dice la especie), **Amansar** (criar), **Velario**, **Seguir al zahorillo**, **Trampa de foso**, **Cera de sello**, **Campana de hueso** (Bronce), **Trato con bestias** (Hierro). Los remedios de las armas (agua y ceniza, paño mojado) se descubren viviéndolas, como los de las pestes. Si se olvida "Amansar", los criados se vuelven ariscos (no trabajan, no se van: carta para soltarlos).
+- **Oficios y materiales (6g).** Materiales de objeto nuevos al final de `MATERIALES` (ver tabla); la calidad dice el material como causa ("seda de velo: no se pudre"). Los restos de una Grande y lo del albadón son siempre pieza con nombre.
+- **Agua (6b).** Bocalodo y Grandes anfibias viven en las cuencas; el zahorillo dice dónde hay agua; desviar agua (acequia) puede despertar a la que vive en la charca: la carta de la acequia lo dice antes de confirmar.
+- **Construcción (6a).** El lindero respeta la regla 13b (nunca se cava hacia una guarida sin confirmar); la colonia no pone camas junto a un nido ni en el paso de los bramadores (`sitio.ts`: causa "rondan bestias", que ya existe como "peligro").
+- **Sucesos raros (6d).** Tercer catálogo `src/content/rarezas-criaturas.ts` con detonantes del estado real: la muda en el pozo, la velatriz en el dormitorio, la cría que sigue a un niño, la campana de hueso que suena sola antes del derrumbe, el bramador que no siguió a la manada, la Grande que murió de vieja en la boca, el mañoso que devolvió la cuenta.
+- **Dificultad (8c).** *Calmo:* las Grandes duermen el doble, la escalera tiene los mínimos × 1,5 y una Grande nunca mata en el acto (deja heridos graves con fiebre). *Clásico:* lo de esta sección. *Caótico:* más Grandes despiertas a la vez, apetitos dobles y crías más seguido; los mínimos de la escalera **no bajan**. Campo nuevo en `Dificultad`: `bestiasPct`, `escaleraPct`, `grandeMata`.
+- **Varias ciudades (7b).** Una ciudad dormida tiene sus criaturas como tasa (seda, cera, carga) y las Grandes como noticia con retraso (como la fiera de hoy); al despertar, lo pasado se ve en su mapa.
+- **Crónica y lengua (fase 6).** Prefijo nuevo de hechos `criatura:` (fauna, crianza) y `bestia:` (Grandes) en `cronica/api.ts`; gramática "bestia" en `idioma/` (nueva: no cambia lo que sale de las demás, así que no obliga a subir `GEN_VERSION`; si se toca una lista compartida, se sube y se conserva el anterior). En el lector, una pestaña **Bestiario** junto a Leyendas.
+
+### Materiales de criatura
+
+| Material | De | Uso que no tiene otro | Era |
+| --- | --- | --- | --- |
+| Seda de velo | Velatriz (velario) | Cuerda y red que no se pudren; tela fina | Piedra Viva / Asentamiento |
+| Cera de tambor | Tamborileros | Sella vasijas (la comida dura el doble); velas sin humo | Asentamiento |
+| Quitina | Tamborileros | Placas duras (protección; 9) | Asentamiento |
+| Cuerno en capas | Riscón | Láminas de raspar y peines | Piedra Viva |
+| Cuerno en arco, cuerno de raíz | Bramador, cornamusgo | Mangos, arcos | Piedra Viva |
+| Piel blanca | Escarchón | Abrigo de invierno (+1 grado) | Piedra Viva |
+| Escamas en placa, hiel | Bocalodo | Armadura (9); la hiel acelera el curtido | Asentamiento |
+| Gastrolito | Rumiapiedra | Cuentas, pesas del telar; posible esencia | Asentamiento |
+| Hueso que suena | Oyelejos | Campana de hueso: alarma real | Bronce |
+| Escama que no arde | Ascuana | Crisol y guante de fragua; posible esencia | Bronce |
+| Musgo vivo | Cornamusgo | Cama de hongos nueva para los huertos de abajo | Piedra Viva |
+| Pluma | Zahorillo | Adorno; emplumado de flechas | Bronce |
+| Cuerno espiral, crin blanca | Albadón | Siempre pieza con nombre | Toda era |
+| Restos de una Grande | Grande | Hueso colosal, diente, pinza, piel, escama, hiel: piezas con nombre | Toda era |
+
+### Fichas de vista (cimiento 19): lo que la pantalla muestra
+
+- **V1 · Tarjeta de criatura** (al tocar un animal o un nido): nombre, dibujo de su silueta, **qué la atrae / qué la aleja** (solo lo que se sabe: "¿?" si no), **qué deja**, **vínculo** posible con su botón ("Cazar", "Criar", "Dejar"), y su riesgo en palabras. Para una Grande, además la **leyenda** (víctimas con nombre, años) y el **escalón** actual de la escalera.
+- **V2 · Rastros en el mapa 3D:** huellas (hendiduras en el suelo, una por especie), mudas, velos, nido, raspaduras, montículos de nieve, burbujas en la charca, piedra caliente; marcas de sonido (ondas finas) donde tamborilean o hay eco. Un toque en el rastro dice de quién es si se sabe "Rastreo".
+- **V3 · Bestiario** (pestaña en el lector de la crónica): cada criatura vista o rumoreada con **cuánto se sabe** (oída, vista, estudiada), lo que se sabe de ella y su primer hecho en la crónica. Las Grandes del mundo con su guarida en el mapa del mundo si se sabe.
+- **V4 · Mapa del mundo:** guaridas sabidas (ícono por cuerpo), territorio de la que ronda (sombra), rumores de bestia (como los de la 8c).
+- **V5 · Elegir lugar:** "⚔ peligro" nombra la Grande cercana y su escalón ("duerme", "despierta").
+- **V6 · Primera vez** (6e): la primera brasilla criada, el primer velario, la primera campana de hueso, la primera cacería grande; uno por día como mucho.
+- **V7 · Modelos 3D** (`src/tres/modelos/`): las 14 especies en `ESPECIES_3D` (mismo orden que `SPECIES`), con alto y bajo; nidos, velos y rastros como piezas; las Grandes armadas por partes según cuerpo × piel × tamaño (`armarGrande`), una geometría por bestia hecha una vez y guardada en caché. La galería (`tres.html?galeria=1`) muestra una por cuerpo y cada especie con sus estados (quieta, andando, criada con su marca, fiera con ojos que brillan, cría).
+
+### Lo que cuesta
+
+- **Fauna:** las especies nuevas usan los arreglos de siempre (`FAUNA_CAP` 48); sus conductas propias (velo, nido, raspado, ruido, emboscada, robo) corren en un sistema propio cada 10 ticks, solo por los animales con conducta y sin caminos nuevos (los de hoy). Meta: ≤ 0,005 ms de media por tick con la fauna llena.
+- **Nidos, velos y rastros:** listas de tope fijo (16 nidos, 32 velos, 64 rastros que se borran por edad), revisadas una vez por día en 24 tajadas como el saber.
+- **Grandes:** en el mundo, una pasada por estación (≤ 12 bestias, como el exterior); en el mapa local, como mucho una a la vez, que se mueve cada 5 ticks por los caminos de siempre (A* acotado de la 6c). Meta: ≤ 0,005 ms de media; ningún tick sobre 0,5 ms por ellas.
+- **Guardado:** bloques "criaturas" (≤ 2 KB), "crianza" (≤ 1 KB) y "grandes" (≤ 4 KB); la historia v2 suma ≤ 3 KB al bloque "historia".
+- **3D:** cada especie ≤ 400 triángulos en alto y ≤ 160 en bajo; una Grande ≤ 2500 en alto y ≤ 800 en bajo; velos y nidos en la malla de su lote. Las brasillas y la ascuana brillan por color emisivo; luces reales solo en alto, con el tope de luces cercanas del motor.
+
+### Pruebas con semillas que validan
+
+1. **Bestiario por mundo** (rápida, `criaturas/grandes-gen.test.ts`): en 20 mundos, cada uno tiene de 4 a 10 Grandes; cada una con nombre, guarida compatible con su cuerpo (la anfibia en agua, la cavadora bajo tierra), apetito que la colonia puede dejar de hacer y leyenda con al menos un suceso; el parecido medio entre dos bestiarios (huella: cuerpo, piel, arma, guarida, apetito) es ≤ 0,25.
+2. **Determinismo y guardar-seguir** (rápida): misma semilla, mismas Grandes (v2 y v1 por la vía aparte); guardar a mitad con una Grande en "ronda", un nido de tamborileros cavando, un velario y una cría de garrón da el mismo `stateHash` que no guardar.
+3. **Nunca sin aviso** (lenta, en partes): 20 semillas × 30 años con la estrategia que **no responde**: toda herida grave o muerte por criatura tiene antes al menos dos señales visibles (≥ 1 día para la fauna, ≥ 2 días para una Grande desde "ronda"). Cero excepciones.
+4. **Responder sirve** (lenta): con la estrategia que responde (lindero, refugio, ahuyentar, sellar el nido), ninguna colonia de las 20 muere por criaturas, y muere menos gente que con la que no responde (diferencia que se anota).
+5. **La leyenda llega** (lenta): en al menos la mitad de 20 partidas × 30 años, una criatura con nombre o una Grande aparece en la crónica de la colonia; en al menos una de cada cuatro, una Grande de la historia previa se cruza con la colonia (rumor, rastro o ruina con causa "bestia").
+6. **La comida no sale gratis** (lenta, la de ECON-01): con la crianza y las ofrendas, la comida por cabeza sigue en la banda en 20 semillas × 30 años.
+7. **Costo** (`criaturas/criaturas.perf.test.ts`): fauna llena + una Grande en el mapa + 3 nidos + 10 velos con 500 N0: la media sube ≤ 0,01 ms por tick y el máximo queda bajo 8 ms.
+8. **Se ve** (`modelos.test.ts` y la prueba de `seVe`): cada especie, nido, rastro, material y saber nuevo tiene su muestra en el inventario 3D y su `seVe`.
+9. **Juego abierto** (Actions, 300 años): en cada siglo quedan al menos 2 Grandes vivas en el mundo, y al menos una nació durante la partida.
+
+### Tramos paralelos y sus contratos
+
+Un tramo de contrato primero (corto), y después cinco a la vez. Los archivos compartidos se tocan **solo agregando al final** (`systems/index.ts`, `protocol.ts`, `worker.ts`, `content/saber.ts`, `content/formas.ts`, `systems/worktypes.ts`, `content/exterior.ts`, `content/dificultad.ts`, `cronica/api.ts`).
+
+**C0 · Contrato** (primero; un agente, sin conducta).
+- `src/core/criaturas/api.ts`: tipos `CriaturaDef` (atrae, aleja, vínculo, señales, capa, deja), `Vinculo`, `Senal`, `Escalon` (`"sabe" | "desperto" | "rastro" | "ronda" | "llegada"`), `GrandeDef` (cuerpo, piel, arma, guarida, apetito, aleja, tamaño, nombre por pueblo, epíteto, leyenda: ids de sucesos; `origen`, `dios?`, `don?`), `GrandeEstado`, `BestiaPrevia` (la que va en la historia), `MaterialCriatura` (con `esencia?`), `MagiaCriaturasHook`, `CriaturasVista`; las criaturas implementan `AmenazaHook` y `LuchadoresHook` del contrato de la 9 (los importan de su tramo 0; si la 9 no unió, C0 copia sus firmas tal cual) (lo que va en la foto).
+- Las 14 especies como datos al final de `SPECIES` (índices 8 a 21, orden de "El bestiario base") con sus constantes `SP_*`, y tope 0 en `faunaPlan`: no aparecen hasta que C1 las encienda, así que no cambia ninguna partida ni el guardado; nombres de bloque "criaturas", "crianza", "grandes"; flujos "criaturas", "crianza", "grandes" e "historia:bestias"; prefijos de crónica `criatura:` y `bestia:`.
+- Agregados a tipos existentes (opcionales o al final): `HistoriaPrevia.bestias?`, `CausaCaida` + "bestia", `RuinaLocal.c` + "bestia", `Resto` + "garras", `SucesoK` + los cinco de bestia, `Clase` de exterior + "bestia", `CausaCamino` + "bestia", `Snapshot.criaturas?`, mensaje `{type: "criatura", act, ...}` en `protocol.ts`, `Dificultad.bestiasPct/escaleraPct/grandeMata`.
+- `src/client/criaturas-fixtures.ts`: datos de ejemplo para que la pantalla y el 3D trabajen sin núcleo.
+
+**C1 · Fauna fantástica** (núcleo). Archivos: `systems/fauna.ts` (las 14 al final de `SPECIES`, `faunaPlan` con geología, agua, salvajismo y capa), `criaturas/fauna.ts` (conductas propias y su sistema), `criaturas/senales.ts` (escalera de la fauna: rastros y cartas), `src/content/criaturas.ts` (`CRIATURA[sp]` y textos). Bloque **"criaturas"** FORMAT 1 (nidos, velos, rastros, ruta del paso, tocón de los mañosos). Pruebas: `criaturas/fauna.test.ts` (cada especie aparece solo donde debe, cada fiera avisa antes) y la parte de la prueba 3.
+
+**C2 · Domar y criar** (núcleo). Archivos: `criaturas/crianza.ts` (criados por ranura de `Fauna`: dueño, nombre, uso; corral, velario, luz viva, carga, guardián), trabajos nuevos al final de `worktypes.ts`, saberes "Amansar", "Velario", "Seguir al zahorillo" al final de `content/saber.ts`. Bloque **"crianza"** FORMAT 1. Gancho: `luzViva(i)` que lee `stoneage.ts` para la timidez del tragaluz (una línea en `shy`), `cargaHook` de la narria. Depende de C0 (las especies ya están como datos), no de C1: prueba con animales puestos a mano aunque C1 no haya unido.
+
+**C3 · Las Grandes en la historia** (núcleo, puro). Archivos: `criaturas/grandes-gen.ts` (semilla + mundo + historia → `GrandeDef[]`; y la vía aparte para historias v1), `historia/gen.ts` (v2 con las bestias, conservando v1), `src/content/grandes.ts` (cuerpos, pieles, armas, guaridas, apetitos, alejas, textos de leyenda y nombre), gramática "bestia" en `src/content/idioma.ts` (agregada, sin tocar las demás), `historia/ruinas.ts` y `world/ruinas-mapa.ts` (causa "bestia" y resto "garras", solo en historias v2). Sin bloque nuevo (va en "historia"). Pruebas 1 y la parte v1/v2 de la 2.
+
+**C4 · Las Grandes en la partida** (núcleo). Archivos: `criaturas/grandes.ts` (vida por estación en el mundo, escalera, cartas, entidad en el mapa local, lindero, ofrenda, ahuyentar, cacería, restos, crías, renovación; `criaturasOf(sim)` con `AmenazaHook`, `bestiasDeClan`, `renombre` y la `magia` nula), `src/content/grandes-cartas.ts`, ganchos agregados en `exterior/` (rumores y hecho "bestia") y `ciudades/caravanas.ts` (causa "bestia"). Bloque **"grandes"** FORMAT 1. Depende de C0; trabaja con `GrandeDef` de las fixtures hasta que C3 una. Pruebas 3, 4 y 5 (partes) y la de guardar-seguir con una Grande.
+
+**C5 · Materiales, saber, oficios y sucesos raros.** Archivos: materiales al final de `MATERIALES` (`content/formas.ts`), saberes "Rastreo", "Trampa de foso", "Cera de sello", "Campana de hueso", "Trato con bestias" al final de `content/saber.ts` (después de los de C2: se unen en orden C2 → C5 si chocan; cada uno agrega su bloque al final), usos en `elaboracion/` (vasija sellada, campana como objeto 17 de `vista.ts`), precio de lo raro en `comercio/valor.ts`, `src/content/rarezas-criaturas.ts` y su registro en `events/rarezas/`. Sin bloque nuevo (usan los de cada módulo; el objeto nuevo va en el de `vista`). Prueba 6 y la de `seVe`.
+
+**C6 · Vista 3D y pantalla.** Archivos: `src/tres/modelos/fauna.ts` (las 14 al final de `ESPECIES_3D`), `src/tres/modelos/criaturas.ts` (nidos, velos, rastros, `armarGrande`), muestras en `inventario.ts`; `src/client/criaturas-ui.ts` (tarjeta V1 y Bestiario V3, reexportado en `paneles.ts`, perezoso), `src/client/criaturas-data.ts` (en el worker), guaridas y rumores en `world-ui.ts` (V4), `?demo=criaturas` en `demos.ts`. Trabaja con las fixtures de C0. Captura Playwright en Pixel 7 y 384 px (toques ≥ 44 px) y en PC. Prueba 8.
+
+**Orden:** C0 → (C1, C2, C3, C5, C6 a la vez) → C4 (puede empezar con fixtures y unir después de C3). Al cerrar, el agente de vista revisa con capturas que cada criatura se vea (paso 2b de `cierre-de-fase`).
+
+### En qué fase entra
+
+**Fase 8e, "Criaturas fantásticas"**, después de la 8 (necesita la historia previa, las ruinas y el exterior, que ya están) y **en paralelo con la 9**, que solo lee sus ganchos. *Lista cuando:* las pruebas 1 a 8 pasan; ninguna carta de criatura dice algo falso; el jugador toca las criaturas como mucho una vez por día de juego de media; y el costo cumple la meta en el teléfono.
 ## Fase 9: guerra y diplomacia
 
 Escrita el 23 de diciembre de 2026, antes del código (cimiento 19), por el agente de diseño de "vista y profundidad", a pedido de David ("Avancemos con más desarrollo tmbn"). Decisión en `docs/decisiones.md`, "Fase 9: guerra y diplomacia (diseño y tramos)". *Cimientos 7, 12, 13, 14, 15, 16, 17, 18, 19, 21 y 22; el 5 en su forma nueva: todo lo nuevo se ve en 3D.* Todavía sin código de juego: esta sección es el plano para que varios agentes la hagan en paralelo, como la fase 8. Las criaturas fantásticas y la magia y los dioses reales (decisiones de David del 23 de diciembre) tienen sus propios diseños; aquí solo se dejan las costuras (reglas 16 y 17).
@@ -4562,6 +4974,7 @@ Leyenda: ✅ cerrada · ◐ en curso o hecha en parte · ○ por hacer. Las cond
 | 7b | ◐ tramo 1 | 6, 6a; 6c-3 antes de agrandar el mapa | La de la lista |
 | 7c | ✅ tramo 0; ✅ tramo 1 (19 de diciembre de 2026); ○ tramo 2 (después de la 7b tramo 2) | 6g, 7b | La de la lista y las de cada tramo en "Comercio" |
 | 8 | ◐ 8a historia previa (22 dic, rama `fase8-historia`); 8c mundo exterior y director (22 dic, rama `fase8-mundo`: rumores, huestes con aviso, refugiados, pedidos, dificultad; ver "Fase 8: mundo exterior y director"); ○ 8b y 8d (ver "Historia previa y mundo exterior (fase 8)") | 4, 6, 6d; 7b para las ciudades viejas del pueblo | *(review)* En 20 mundos, el parecido medio de sus historias previas es ≤ 0,25; en una partida de 30 años al menos una ruina, objeto o rencor del pasado aparece en la crónica de la colonia; generar la historia tarda menos de un minuto en el teléfono |
+| 8e | ○ diseño hecho (23 dic, rama `criaturas-diseno`: "Criaturas fantásticas", tramos C0 a C6) | 8 (8a, 8b, 8c), 6g; en paralelo con la 9 | Las pruebas 1 a 8 de "Criaturas fantásticas": ningún daño de criatura sin dos señales antes, la estrategia que responde no pierde ninguna colonia por criaturas, la leyenda llega a la crónica en la mitad de 20 partidas de 30 años, y el costo cumple la meta |
 | 9 | ○ diseñada el 23 de diciembre de 2026 (rama `fase9-diseno`; ver "Fase 9: guerra y diplomacia": tramo 0 de contrato y tramos 9a a 9g en paralelo) | 7, 7b, 7c, 6g tramo 2 (armas), 8c | *(review)* En 20 partidas de 100 años, al menos una guerra nace de un agravio o una codicia que la crónica cuenta, y 30 años después siguen sus viudas, rencores o ruinas en la crónica y en la relación con ese pueblo |
 | 10 | ○ | 6b-3, 6c-3, 6g, 7, 7b, 7c | *(review)* En 20 semillas de 300 años con la estrategia de las pruebas, al menos una llega a la Pólvora y menos de la mitad pasa del Hierro; cada saber nuevo pasa la prueba de `seVe`; lo nuevo de cada era suma menos de 0,02 ms por tick |
 | 11 | ○ | 10 | *(review)* La última era se alcanza en alguna semilla larga de las pruebas y en menos de 1 de cada 10; la electricidad no corta al azar |
@@ -4589,6 +5002,7 @@ Leyenda: ✅ cerrada · ◐ en curso o hecha en parte · ○ por hacer. Las cond
    - **7b. Varias ciudades** (agregada el 18 de diciembre de 2026, ver "Varias ciudades y mapas grandes"). Expedición y aldea hija (hasta 2 en el Asentamiento), ciudad dormida con tasas aprendidas y despertar con obras de sueño, envíos y mudanzas, caravanas con riesgo, apego con tramos y peticiones, gobernador, encargo y tributo, lengua que deriva. *Lista cuando:* un año dormida y uno despierta quedan a menos de 15 % en población y comida, despertar cuesta menos de 300 ms en el teléfono, y una ciudad hija pide algo sin que nadie lo haya programado.
    - **7c. Tratos (comercio)** (agregada el 18 de diciembre de 2026 a pedido de David, ver "Comercio: lo que se da, se cambia y se vende"). Tramo 0 (hecho el 18 de diciembre de 2026): carta de trato con "¿Por qué este precio?", voz del trato, reserva mínima y lista Nunca, cuenta de favores, hartazgo y la piedra del trato con forasteros que acampan a la vista. Tramo 1 (con los objetos de la elaboración): valor por material, calidad, trabajo y autor, gusto de cada cultura, escasez por región, tabúes, agravios, depósito mudo y el objeto ajeno en la mano. Tramo 2 (con la 7b): caravanas propias, rutas en el mapa del mundo, la junta, la vara partida, comercio entre ciudades y entre clanes. *Lista cuando:* un trato se hace en 3 toques o menos, ningún "¿Por qué?" miente, el comercio no saca la comida de la banda de ECON-01 en 20 semillas × 30 años, vender lo mismo cansa (la quinta venta paga la mitad o menos) y el costo cumple la meta en el teléfono.
 8. ○ **Historia previa y mundo exterior.** Simulación de siglos antes de empezar, ruinas y artefactos, figuras históricas, ejércitos y rumores que llegan con retraso; el director (que existe desde la fase 3) suma lo que el mundo exterior hace posible y los niveles de dificultad. *Lista cuando:* cada mundo nuevo trae un pasado distinto que se descubre jugando (medida en la tabla de arriba).
+   - ○ **8e. Criaturas fantásticas** (agregada el 23 de diciembre de 2026 por la decisión de David, ver "Criaturas fantásticas"). Fauna fantástica de superficie y de cavernas por capa, criaturas que se crían, el albadón de paso y las Grandes generadas por semilla con su leyenda en la historia previa, escalera de avisos, lindero, ofrenda, cacería, restos y crías; ganchos con la 9 y con "Magia y dioses". Tramos C0 (contrato) y C1 a C6 en paralelo. *Lista cuando:* lo dice la tabla de arriba.
 9. ○ **Guerra y diplomacia.** Ejércitos de enanos con nombre, logística, asedios, tratados, rencores entre pueblos; independencia de una ciudad propia, guerra civil y reunificación. *Lista cuando:* una guerra deja consecuencias que duran generaciones. Diseño, reglas, fichas 3D, pruebas y tramos en "Fase 9: guerra y diplomacia" (23 de diciembre de 2026).
 10. ○ **Eras 3 a 6.** Bronce, hierro, gremios, imprenta y pólvora; el jugador pasa de dirigir una colonia a dirigir una red de ciudades (topes de ciudades y de mapa por era, moneda y mercaderes, ciudades libres, caverna honda y Mar de Brasa). Incluye la fuerza mecánica: noria, rueda hidráulica, acueducto, presa, compuertas, molino de viento y bombas de mina. *Lista cuando:* se puede llegar a la Era de la Pólvora en una partida larga, y la mayoría no llega. Las fichas de sus descubrimientos, crisis y sucesos raros están en "Eras futuras: fichas listas para programar".
 11. ○ **Eras 7 a 9.** Vapor, electricidad y futuro, con un nivel de abstracción mayor (ciudades y naciones como unidades, enanos destacados como individuos). La energía va por los tres caminos (carbón, vapor de magma, ruedas) y la electricidad por barrios con acumuladores, sin cortes al azar. *Lista cuando:* la última era es alcanzable pero rara.
@@ -4602,13 +5016,14 @@ Estas decisiones cambian el diseño de fondo y son tuyas; la propuesta de arriba
 1. **Cómo pasa el tiempo.** Confirmada por ti el 18 de diciembre: una colonia continua en tiempo real con pausa y velocidades, como RimWorld, con avance rápido de temporada cuando está estable. Las eras avanzan a lo largo de generaciones de esa colonia.
 2. **Qué dirige el jugador a medida que crece.** Decidida en parte: se juega una colonia con control de RimWorld. *Propuesta del 18 de diciembre ("Varias ciudades y mapas grandes"), a pedido tuyo:* desde el Asentamiento el pueblo funda otras ciudades; el jugador mira y maneja una a la vez con el control de siempre, y a las demás les da órdenes de alto nivel desde la principal (encargo, tributo, gobernador, envíos).
 3. **Cómo termina.** ¿La última era es una meta con final, o el juego es abierto y sigue para siempre? *Decidida por David el 23 de diciembre de 2026: "El juego es abierto". No hay final: la última era no cierra la partida, que sigue mientras el jugador quiera.*
-4. **Magia y criaturas.** ¿Mundo “realista” donde lo fantástico es solo creencia, o hay magia, monstruos y dioses que actúan de verdad? *Decidida por David el 19 de diciembre de 2026: lo fantástico es solo creencia (espíritus de la roca, mitos, sucesos raros con causa natural que la gente lee como señal). No hay magia ni monstruos que actúen de verdad.* *Cambiada en parte por David el 23 de diciembre de 2026: "la idea es que hayan criaturas fantásticas con mecánicas asociadas como en dwarf fortress". Hay criaturas fantásticas que existen de verdad, cada una con mecánicas propias (diseño pendiente: "Criaturas fantásticas"). Y luego: "Que haya magia real" y "Y dioses reales" (23 de diciembre de 2026): la magia y los dioses existen y actúan de verdad (diseño pendiente: "Magia y dioses").*
+4. **Magia y criaturas.** ¿Mundo “realista” donde lo fantástico es solo creencia, o hay magia, monstruos y dioses que actúan de verdad? *Decidida por David el 19 de diciembre de 2026: lo fantástico es solo creencia (espíritus de la roca, mitos, sucesos raros con causa natural que la gente lee como señal). No hay magia ni monstruos que actúen de verdad.* *Cambiada en parte por David el 23 de diciembre de 2026: "la idea es que hayan criaturas fantásticas con mecánicas asociadas como en dwarf fortress". Hay criaturas fantásticas que existen de verdad, cada una con mecánicas propias (diseñado el 23 de diciembre de 2026: "Criaturas fantásticas", fase 8e). Y luego: "Que haya magia real" y "Y dioses reales" (23 de diciembre de 2026): la magia y los dioses existen y actúan de verdad (diseño pendiente: "Magia y dioses").*
 5. **Otros pueblos.** ¿Solo enanos de culturas distintas, o también otras razas propias del juego? *Decidida por David el 19 de diciembre de 2026: solo enanos de culturas distintas, cada clan con su lengua (fase 6).*
 6. **Legado entre partidas.** ¿Quieres que una nueva partida pueda empezar en el mismo mundo, siglos después, entre las ruinas de la anterior? *Pendiente. La 8d (22 de diciembre de 2026) dejó preparado lo que no compromete y no se ve (`legadoDe` y `sumarLegado` en `src/core/historia/legado.ts`): si dices que sí, falta la opción al terminar o empezar una partida.*
 7. **Estilo visual.** ¿Símbolos tipo texto, mosaicos 2D sencillos o pixel art? *Decidida, y confirmada por David el 19 de diciembre de 2026: pixel art generado por código. Cambiada por David el 23 de diciembre de 2026: 3D low-poly generado por código (ver "Vista 3D" y `src/tres/`); el pixel art queda solo en el 2D de respaldo.*
 8. **Tono.** ¿Serio e histórico, o con el humor negro de las historias de Dwarf Fortress?
 9. **Cantidad de eras.** ¿Te sirven las nueve propuestas o prefieres menos, más largas?
 10. **Nombre del juego.** “Colonia enana” es el nombre del repositorio; ¿quieres un nombre propio para el juego?
+11. **Criaturas (gusto, 23 de diciembre de 2026).** Tres preguntas del diseño "Criaturas fantásticas"; vale la recomendación mientras no contestes. (a) ¿Las Grandes son terribles o maravillosas? *Recomendado: más extrañas y maravillosas que sangrientas; el miedo sale de los avisos, no del gore.* (b) ¿Alguna criatura entiende o habla? *Recomendado: ninguna habla; las siervas de un dios se entienden por ofrendas si la magia lo quiere.* (c) ¿Se montan? *Recomendado: monturas desde el Bronce (riscón, bramador criado); la cría de una Grande, solo desde el Hierro y muy rara.*
 
 11. **Muerte en batalla (fase 9).** ¿Quieres que enanos con nombre puedan morir en una batalla en el nivel clásico? *Propuesta (23 de diciembre de 2026, "Fase 9: guerra y diplomacia", regla 10):* sí, pero solo por **herida de muerte**, con 6 a 24 horas de aviso para llevarlo adentro y curarlo; en calmo nadie muere por guerra y en caótico se puede morir en el acto, dicho antes en la carta.
 12. **Conquista (fase 9 y 10).** ¿Quieres poder tomar la ciudad de otro clan y hacerla tuya? *Propuesta:* en la fase 9 no; sí el **vasallaje** desde el Hierro (el clan vencido te paga tributo y sigue tus guerras), y la conquista con la fase 10 si la quieres.
@@ -4616,6 +5031,7 @@ Estas decisiones cambian el diseño de fondo y son tuyas; la propuesta de arriba
 
 ## Fuentes
 
+- Criaturas fantásticas (leídas el 23 de diciembre de 2026): [Infestation](https://rimworldwiki.com/wiki/Infestation), [Thrumbo](https://rimworldwiki.com/wiki/Thrumbo), [Manhunter pack](https://rimworldwiki.com/wiki/Manhunter_pack) y [Anomaly](https://rimworldwiki.com/wiki/Anomaly) en la wiki de RimWorld. La wiki de Dwarf Fortress respondió 429 ([Forgotten beast](https://dwarffortresswiki.org/index.php/Forgotten_beast), [Megabeast](https://dwarffortresswiki.org/index.php/Megabeast), [Cavern](https://dwarffortresswiki.org/index.php/Cavern)): lo de DF sale de las páginas leídas el 18 de diciembre y de la memoria.
 - [Dwarf Fortress, Wikipedia](https://en.wikipedia.org/wiki/Dwarf_Fortress)
 - [Generación de mundo, wiki de Dwarf Fortress](https://dwarffortresswiki.org/index.php/DF2014:World_gen)
 - [Personalidad, wiki de Dwarf Fortress](https://dwarffortresswiki.org/Personality)
