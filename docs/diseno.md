@@ -914,6 +914,15 @@ La regla de diseño: cada sistema nuevo debe mostrar su estado en una pantalla d
 - **El ajuste.** Menú → Sonido y avisos → **Vista: Auto / 3D alta / 3D baja / 2D** (debajo dice qué quedó y por qué). Se guarda en el teléfono.
 - **Qué falta (tramos 2b y 3).** Los modelos de todo lo que dibuja el 2D (marcas, agua y sus obras, bancales, objetos del saber, obras solas, piezas, ropa, señales…) llegan con la rama de modelos; mientras, el 3D muestra el terreno (con las marcas como tinte), colonos, animales y hogueras. Designar con atajos, información al pasar el ratón y paneles como columna en PC son del tramo 3.
 
+### Vista 3D: gráficos (2026-12-23)
+
+*Decisión "2026-12-23 · Vista 3D: gráficos" en `docs/decisiones.md`; dirección visual en `docs/experiencia/visual.md`. Pedido de David: "que se mejoren los graficos".*
+
+- **Qué se ve.** Cielo con degradado que cambia con la hora (mañana celeste, atardecer naranja, noche azul legible) y niebla del mismo color que funde el borde del mapa. Suelo sin damero: el color pasa suave de una casilla a otra, con manchas secas en el pasto y matas de pasto en PC. Paredes con estratos, tapa de lo cortado en pizarra con las menas y gemas a la vista. Agua que se mueve y refleja el cielo. Enanos más grandes y de colores vivos, con sombra de contacto; árboles y rocas con más silueta. De noche, cada hoguera tiene halo y alumbra fuerte alrededor.
+- **Cómo se maneja.** No hay controles nuevos: la hora la da el juego. Para revisar, `tres.html?hora=0..1` fija la hora y `?graficos=matas:0,niebla:1…` prende o apaga cada efecto.
+- **Calidades.** Alta (PC): todo, con sombras suaves ajustadas a lo que se ve y matas de pasto. Baja (celular): cielo, niebla, contacto, halos, borde y agua viva, que no cuestan más (medido); sin sombras ni matas. Mínima: solo los halos del fuego. El bloom de posproceso queda apagado (medido: +44 % del cuadro).
+- **Dónde está.** `src/tres/aspecto.ts` (puro: cielo por hora, ruido, colores vivos, qué lleva cada calidad), el bloque "Aspecto (gráficos)" de `src/tres/motor.ts`, el suelo y las paredes en `src/tres/malla.ts`.
+
 ## Agua, viento y energía
 
 Pedido de David (18 de diciembre de 2026): que el agua, la pesca, el viento y la energía sean mecánicas de verdad, con riego, pozos, molinos, norias y lo que de ahí salga. Cuando se escribió, el agua era una casilla quieta: las charcas y bolsas solo hacían rendir a un huerto a 3 casillas, no se gastaban, no se bebían y no fluían. *Estado (19 de diciembre de 2026): la 6b está hecha en dos partes (cuencas con nivel, sequía, sed ligera, pesca y arpón; filtraciones con aviso, nasa, pozo, acequia, crecida y limo). Humo y chimenea, viento del lugar, cisterna, desagüe y acequias entre niveles quedaron hechos en la 6b-3 (19 de diciembre de 2026). Cimientos 10, 9, 16 y 19.* La decisión completa, con lo que hacen otros juegos, está en `docs/decisiones.md` ("Agua, viento y energía", 2026-12-18).
