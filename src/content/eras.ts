@@ -126,6 +126,15 @@ export const ERAS_DEF: readonly EraDef[] = [
   },
 ];
 
+/**
+ * Cabos de la fase 8 (2026-12-23): cómo se cuentan los años con excedente (el director los suma al cerrar cada año,
+ * `events/director.ts`), para que el panel de la era no deje adivinarlo.
+ */
+export const NOTA_EXCEDENTE = (raciones: number, hoy: number, dias: number): string =>
+  `Se cuentan al cerrar cada año: cuenta si termina con ${raciones} raciones guardadas por enano (hoy ${hoy}; el año cierra en ${dias === 1 ? "1 día" : `${dias} días`}). Un año que cierra con menos vuelve la cuenta a 0.`;
+/** Raciones guardadas por enano al cerrar el año para que cuente como año con excedente (lo que mira el director). */
+export const RACIONES_EXCEDENTE = 10;
+
 export const MEDIDOR_LABEL: Record<Medidor, string> = {
   energia: "Energía",
   poblacion: "Población",

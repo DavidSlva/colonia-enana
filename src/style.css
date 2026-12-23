@@ -1026,3 +1026,4 @@ body.tira-on #log { max-height: calc(2 * 1.35em); overflow: hidden; }
   background: var(--panel); padding: 4px; border-radius: 14px; z-index: 5; }
 #cam3d[hidden] { display: none; }
 #cam3d button { width: 44px; height: 44px; min-width: 44px; font-size: 20px; padding: 0; }
+details.medidor .reasons small.nota { display: block; margin-top: 2px; color: #d8c8a8; }
