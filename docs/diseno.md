@@ -69,6 +69,7 @@ Cada gancho está descrito en las dos secciones que une. Si falta en una, es un 
 | Criaturas ↔ lugar, historia y exterior | Fauna por bioma, roca, agua, salvajismo y capa; Grandes con leyenda en `HistoriaPrevia.bestias` (historia v2), ruinas con causa "bestia", rumores y hecho de fuera "bestia", riesgo del camino | "Criaturas fantásticas" (Integración) y "Historia previa y mundo exterior" | Diseño (23 dic, fase 8e) |
 | Criaturas ↔ elaboración, saber y comida | Materiales de criatura (seda, cera, quitina, escamas, cuernos, restos de una Grande como pieza con nombre); saberes de rastreo y crianza; crianza y ofrendas cuestan comida (ECON-01) | "Criaturas fantásticas" (Materiales) y "Elaboración" | Diseño (23 dic, fase 8e) |
 | Criaturas → guerra (9) y magia | `AmenazaHook` y `LuchadoresHook` de la 9 (la bestia que asedia como bando `bestia`, criados que pelean), `bestiasDeClan` y `renombre` y `MagiaCriaturasHook` (origen obra o sierva, don, esencia, alMorir, ofrenda) | "Criaturas fantásticas" (Ganchos) | Diseño (23 dic); los usan la 9 y "Magia y dioses" |
+| Dioses y magia ↔ religión, saber, construcción, agua, huertos, criaturas, guerra | Las ofensas llegan por ganchos de cada sistema (`DiosesApi.ofender`, aviso en la tarjeta con `ofenderia`); los favores, castigos y marcas vuelven por `st.arcano` (`ArcanoGanchos`); las técnicas son saber del dominio "arcano" | "Magia y dioses" (Integración) | Diseño (23 dic 2026) |
 
 ### Números vigentes
 
@@ -213,6 +214,8 @@ Propongo nueve eras, y una era no se “compra” con puntos: es la etiqueta que
 3. **Desenlace.** Si los medidores se sostienen hasta el final, la era cambia. Según cómo se cruzó, la nueva era empieza con un legado: una Edad Dorada (por ejemplo, saber conservado o instituciones fuertes) o una Edad Oscura (deudas, rencores, conocimiento perdido).
 4. **Retroceso.** Si los medidores caen bajo el umbral de la era actual por mucho tiempo, la sociedad pierde complejidad: se olvidan técnicas, se abandonan ciudades, las leyes dejan de cumplirse. Se puede bajar una era y volver a subir siglos después.
 
+**Los años con excedente se cuentan al cerrar el año** (cabos de la fase 8, 2026-12-23): el director suma uno si el año cierra con 10 raciones guardadas por enano y vuelve la cuenta a 0 si cierra con menos. El panel de la era lo dice bajo esa parte de la energía, con las raciones de hoy y los días que faltan para cerrar el año (`NOTA_EXCEDENTE` de `src/content/eras.ts`, campo `nota` de la razón).
+
 Lo que se conserva siempre entre eras son los propios enanos, sus linajes, la crónica, las ruinas y los artefactos. Lo que cambia son las herramientas, las instituciones y la escala a la que juega el jugador.
 
 **Estado y ganchos** (cimiento 8; fase 5, cerrada). Están hechas la Piedra Viva y el Asentamiento, con los cinco medidores (energía, población, conocimiento, instituciones y estabilidad, cada punto con su causa en `src/core/eras/meters.ts`), la transición con sus crisis, el legado y el retroceso (`src/content/eras.ts`). Las eras 3 a 9 tienen sus fichas en "Eras futuras" (fases 10 y 11). **Con varias ciudades (7b), regla propuesta (la confirma o la cambia la 7b en su decisión):** la era es del pueblo, no de cada ciudad. Población, energía y conocimiento suman todas las ciudades (las dormidas, por su resumen); instituciones y estabilidad se miden en la principal y bajan con cada ciudad díscola o en ruptura. Así fundar ayuda a pasar de era, pero una hija descontenta la frena, y eso se lee en el "¿Por qué?" del medidor.
@@ -315,6 +318,7 @@ Las instituciones no se “construyen” con un botón: surgen cuando los enanos
 ### Religión
 
 - Cada cultura empieza con espíritus o dioses generados a partir de “esferas” (la piedra, el fuego, la muerte, la herrería, la profundidad), con mitos escritos por gramáticas.
+- Desde el 23 de diciembre de 2026 (decisión de David: *"Que haya magia real"*, *"Y dioses reales"*), un espíritu sostenido por la colonia **despierta** y actúa de verdad, con una ofensa que se lee, aviso antes de cada castigo y votos; la magia es saber. Ver "Magia y dioses".
 - Las doctrinas son datos: qué se permite, qué se castiga, qué se promete. Evolucionan cuando un profeta, un desastre o un descubrimiento las desafía.
 - Cismas, herejías, reformas y secularización aparecen solos cuando las creencias de muchos enanos se alejan de la doctrina oficial.
 - La fe afecta la ciencia: una doctrina que santifica la magma puede frenar o empujar la geotermia.
@@ -423,7 +427,7 @@ Escritas antes del código. Límites de `LIMITES`: título 32, texto 230, opció
 
 #### Las reglas del tramo 2 (19 de diciembre de 2026)
 
-Decisión "Fase 7, tramo 2: creencias, cisma, consejo, rango y lo reclamado" en `docs/decisiones.md`. Lo fantástico es solo creencia (decisión de David del 19 de diciembre; desde el 23 de diciembre hay criaturas, magia y dioses reales: este tramo se revisa en el diseño "Magia y dioses"): los espíritus no hacen nada; la doctrina, el cisma y el rito cambian a la gente, no al mundo.
+Decisión "Fase 7, tramo 2: creencias, cisma, consejo, rango y lo reclamado" en `docs/decisiones.md`. Lo fantástico es solo creencia (decisión de David del 19 de diciembre; desde el 23 de diciembre hay criaturas, magia y dioses reales: revisado en "Magia y dioses", 23 de diciembre de 2026): mientras un espíritu no despierta, no hace nada y la doctrina, el cisma y el rito cambian a la gente, no al mundo, exactamente como dicen estas reglas. Cuando despierta, lo que su doctrina castiga es su ofensa, lo que promete se cumple, el lugar del rito es su altar y el cisma puede despertar a otro dios (tabla "Qué es real y qué sigue siendo creencia").
 
 1. **La doctrina nace de la tradición oral.** Desde el día 10, con 3 creyentes o más (devoción ≥ 50 de `src/core/lore`), la colonia toma como doctrina el espíritu que más pesa entre ellos: cada creyente cuenta 10 por el espíritu que venera (el de su oficio) y cada relato que se le atribuye suma las veces que se contó. La doctrina es **datos**: lo que **manda** sale de la costumbre del mito más contado de ese espíritu ("Por eso nadie golpea una pared nueva sin pedir permiso"), y lo que **permite**, **castiga** y **promete** sale de su esfera (`DOCTRINA` en `src/content/sociedad.ts`; lo que promete se dice como creencia: "Dicen que…").
 2. **Creyentes que se alejan.** Cada día, la **lejanía** de cada creyente (0 a 100, pura, no se guarda) suma causas que se leen: venera a otro espíritu (+30), es ferviente (devoción ≥ 75: +15), sus valores chocan con los de la doctrina (hasta +20), el espíritu de la doctrina "no responde" (su favor está enojado y el suyo no: +20), le exigieron volver (+10); y resta si quien habla venera a su mismo espíritu (−15) o si su credo tiene lugar del rito (−10). Con 40 o más se aleja.
@@ -1630,7 +1634,20 @@ Pedido de David (22 de diciembre de 2026): *"que al colocar una hoguera por su c
 | Reemplaza | El anillo de la hoguera pedida (primera casilla válida más cerca) por un mapa de interés de 13 × 13 con el evaluador; el "6 a 10 de la hoguera" de la tina por "lejos de las camas" de verdad; la chimenea que se abría dos días después de toser, cuando la hoguera nueva la necesita |
 | Historia | Ninguna nueva: el sitio es parte de la obra. La carta de la tina dice quién duerme cerca |
 | Costo | Puro y sin estado: la hoguera se evalúa como mucho una vez por día (169 casillas, el cuarto en caché de `aire.ts`); las camas suman una lectura de humo por candidata (cero si no hay humo en el mapa); la tina, una vez por día (≤ 441 casillas). Bloque `sitio-ideal` chico (la carta de la tina y su veto) |
-| No entra | Mover una hoguera hecha (es del jugador: mover la hoguera central es "tuya"); la despensa "fresca y seca" y el montón de leña, hasta que tengan un efecto de sitio |
+| No entra | ~~Mover una hoguera hecha; la despensa "fresca y seca" y el montón de leña, hasta que tengan un efecto de sitio~~ Entraron el 23 de diciembre de 2026: ver "Ficha 14b" |
+
+#### Ficha 14b · Lo que faltó del sitio ideal (2026-12-23, cabos de la fase 8)
+
+Pedido de David (23 de diciembre de 2026): *"Avancemos con más desarrollo tmbn"*. Decisión "Cabos de la fase 8" de `docs/decisiones.md`. Código en `src/core/systems/sitio.ts` (y `vista.ts`, `burial.ts`); textos en `SITIO2` y `HOGUERA_MOVER` de `src/content/sitio.ts`. Cada condición tiene un efecto (cimiento 16) y se lee en la tarjeta del objeto ("Sitio: seca · fresca y cerca de la cocina…" o "Le falta: …").
+
+| Obra | Condición (lo bueno no puntúa; lo malo resta) | Efecto de verdad | Vista |
+| --- | --- | --- | --- |
+| Despensa (estantes, a 3–6 de la hoguera más vieja) | Seca (sin agua a 2) y fresca (sin hoguera a 2), cerca de la cocina | Húmeda o pegada al fuego: los estantes conservan la mitad (10 % en vez de 20 %) | La tarjeta de los estantes dice lo que cumple o lo que le falta |
+| Montón de leña (nuevo, objeto 19, a 2–3 de la hoguera, contra la roca) | Seco (sin agua a 2) y a cubierto (bajo tierra, contra la roca, o donde llueve poco) | Mojado: se pudre 1 de combustible cada 10 días, con su línea en la barra | Troncos en capas, más cuanto más combustible guardado (3D: `objetos` tipo 19) |
+| Tumbas (nuevo: montículo sin rito, objeto 20; con rito, la piedra de siempre) | Lejos de las camas y del fuego (4 casillas), sin agua a 2; mejor junto a las otras | Quien duerme o come a 4 casillas lo siente (−1, "Duerme o come junto a las tumbas"); el agua que sube se lleva la tumba | Quien entierra **lleva al difunto** (el cuerpo va con él; "Llevando al difunto a las tumbas") a un sitio apartado a 12 casillas o menos que se alcanza; si ahí ya está apartado, lo entierra ahí. Montículo de tierra con piedritas (3D: `objetos` tipo 20) |
+| Hoguera hecha | Humo encerrado sin chimenea posible, o agua al lado, 2 días seguidos | El humo hace toser y baja la calidad (aire.ts); el agua la apaga si sube | Carta "La hoguera quedó en mal sitio" (Aceptar / No; No calla un año) con "Ver dónde": aceptar lleva piedras y fuego al mejor sitio sin nada malo del mismo nivel (con chimenea si hace falta), en un instante, sin costo |
+
+Costo: la despensa y la leña se evalúan al ponerlas y una vez por día (≤ 25 casillas); la tumba, una vez por entierro (≤ 625 casillas y un camino A*); las tumbas cercanas, 12 veces por día solo si hay tumbas (81 lecturas por colono que come; las camas, una vez por día); la hoguera, una vez por día. Guardado: el bloque `sitio-ideal` pasa a FORMAT 2 (carga el 1) con la carta de la hoguera, los días en mal sitio y los difuntos que llevan; `vista` gana los objetos 19 y 20 (`OBJ_ULTIMO`).
 
 ## Descubrimientos que se ven
 
@@ -4183,8 +4200,421 @@ Capturas de verificación (Pixel 7 y 384 px): `/tmp/claude-0/s/548215010341/scra
 - **V8B-6 · El lingote del río.** Suceso raro: con río, un artefacto que el río se llevó a 5 celdas o menos (o un pueblo que fundía metal cerca, entonces un lingote), al bajar una crecida aparece en la vega (una vez por partida). Carta con su relato ("los que venían por el agua"), crónica (`hallazgo:rio`, importancia 3), mineral +3 si es lingote y exposición del horno.
 - **V8B-7 · Reclamar una ruina de los nuestros.** En la carta de lugares de la expedición (7b), una ruina propia a alcance sale primero: "🏚 Kud Gunuchi, de los nuestros · 6 días". La ciudad que se funda ahí **toma el nombre de la ruina** (con su glosa), su mapa trae los restos, y la crónica dice "Volvimos a Kud Gunuchi, la que fue de los nuestros hace 140 años".
 - **V8B-8 · Lo hallado en la página.** "Lo que pasó antes" suma la sección **Lo hallado** (artefactos y tablillas con su origen) y cada ruina dice cuánto se estudió.
+- **V8B-9 · Ir a mirar (cabos de la fase 8, 2026-12-23).** Qué se ve: un enano curioso que sale del campamento hacia la ruina sabida más cercana (su ficha dice "Yendo a mirar unas ruinas", y al llegar "Mirando las ruinas"), con la línea en la barra "Selma sale a mirar Kolkal Artir: lo que contaban al llegar le dio curiosidad". Mecánica: a media mañana, desde el día 3, fuera del invierno y con comida para 3 días por enano, si hay una ruina sabida (las de 5 celdas se saben al llegar) que nadie halló, el más curioso que esté libre (curiosidad más ganas de aventura de 100 o más) va a mirarla: un trabajo propio (`JOB_EXPLORAR`, combate) con un solo camino A*; una salida a la vez, cada 12 días como mucho, 3 intentos por ruina, 6 días de plazo. Historia: la carta y la crónica dicen que fue a buscarla ("fue a buscar las ruinas de…, de las que se hablaba desde la llegada, y las encontró"). Costo: una pasada por día sobre los N0 y las cajas de las ruinas.
 
 Capturas de verificación (Pixel 7 y 384 px): `/tmp/claude-0/s/548215010341/scratchpad/8b/` (no van al repositorio).
+
+## Magia y dioses (2026-12-23, diseño de vista y profundidad, antes del código)
+
+Escrito el 23 de diciembre de 2026 por la decisión de David (*"El juego es abierto. Y la idea es que hayan criaturas fantásticas con mecánicas asociadas como en dwart fortress"*, *"Que haya magia real"* y *"Y dioses reales"*). Decisión "Magia y dioses: diseño" de `docs/decisiones.md`. *Cimientos 5, 7, 12, 13, 14, 15, 16, 17, 18 y 19.* Lo diseña el agente de vista y profundidad; las criaturas fantásticas (rama `criaturas-diseno`) y la fase 9 (rama `fase9-diseno`) se diseñan aparte: aquí solo van sus ganchos.
+
+### La idea en una frase
+
+**Los espíritus de la roca que la colonia ya venera pueden despertar y volverse dioses que actúan de verdad, siempre por causas que se leen (antes cuando castigan, después cuando se les antoja); y la magia es saber que vive en las personas, que se aprende, se enseña y se pierde, que ahorra pérdidas, abre información y compra tiempo, nunca crea bienes de la nada ni gana una guerra, y a veces se desboca y arrastra a los demás sistemas.**
+
+### Por qué así
+
+- **Conservar lo hecho.** Ya existen tres espíritus por colonia con esferas, temperamento y mito (`src/core/lore`), un favor que suben y bajan las señales (`SENALES`), una doctrina que nace del mito, la lejanía, el cisma, el lugar del rito y el templo (fase 7, tramo 2). No se tira nada: el dios real **es** ese espíritu, despierto. Mientras ningún espíritu despierte, la partida se juega exactamente como hoy.
+- **Lo que frustra en otros juegos, y lo que hacemos al revés.**
+  - *Dioses arbitrarios.* En Dwarf Fortress los dioses casi no se ven hasta que una maldición cae sobre alguien por algo que pasó en la generación del mundo; en Black & White la fe es un número que se gasta en milagros. Aquí **cada dios tiene una sola cosa que lo ofende** (la de su doctrina), dicha en el panel desde el primer día.
+  - *Castigos sin causa.* Las maldiciones de DF (vampiros, licántropos) llegan escondidas y el jugador las descubre por los cadáveres. Aquí **no hay castigo sin ofensa pendiente ni sin aviso de al menos 3 días** (2 en Caótico, 5 en Calmo) con su remedio; la maldición solo cae sobre quien profanó, y la carta lo dice en el momento.
+  - *La magia como botón de ganar.* Los psicasters de RimWorld (Royalty) con Berserk o Skip deshacen incursiones; el nigromante de DF levanta ejércitos. Aquí **ningún efecto arcano mata a un ejército, crea comida o duplica un bien**: cada efecto tiene tope por día y por estación, sustituye una pérdida dentro de los rangos que ya existen y tiene una tecnología que hace lo mismo más tarde y sin riesgo.
+  - *Microgestión.* El psyfocus y el calor neural de RimWorld piden mirar barras; los rituales de Ideology piden casillas. Aquí lo cotidiano lo hacen solos (cimiento 13) con un ajuste de tres niveles; el jugador decide solo lo trascendental (un milagro, una profanación, hablar con un muerto, despertar a un dios olvidado), en cartas de tres toques.
+- **Lo que tomamos.** De DF: dioses con esferas, templos, profanación y maldición, el secreto de la muerte que da un dios, artefactos con historia, y la idea que Tarn Adams describe para su magia futura (cosmologías y mitos generados que dan panteones que obran maravillas, una magia por mundo en vez de una lista fija de hechizos). De RimWorld: el precio físico de la magia (desgaste, crisis), los lugares que potencian la meditación (árbol ánima), los rituales con calidad, el estudio oscuro de Anomaly que avanza solo. De Black & White y Populous: el poder del dios sale de sus creyentes. De Crusader Kings: lugares santos, herejía, devoción como cosa de personas con nombre. De Frostpunk: la fe como forma de sostener a la gente, con su costo.
+
+### Qué es real y qué sigue siendo creencia
+
+| Lo que ya existe | Qué conserva | Qué gana efecto real, y cuándo |
+| --- | --- | --- |
+| Espíritus de la roca (`Spirit`: nombre, epíteto, forma, mito, esferas, temperamento, favor `fa`) | Todo, con el mismo bloque "tradicion" (`LORE_FORMAT` 1 no cambia) y la misma generación | El día que **despierta** (abajo), ese espíritu es un dios: su favor, además de cambiar ánimo y creencia, decide sus actos. Los dormidos siguen como hoy |
+| `SENALES`: los eventos naturales suben o bajan el favor | Igual: un temblor sigue siendo un temblor (causa natural) y la gente lo lee como señal | Nada nuevo en el evento natural. Su carta, con un dios despierto, suma una línea honesta: "Causa: lluvia de 5 días. Los creyentes lo leen como señal de Bruma." Los actos del dios son otros, con su marca ("Obra de Bruma") |
+| Doctrina (`DOCTRINA`: permite, castiga, promete) | Nace igual, del mito más contado | Lo que **castiga** pasa a ser la **ofensa** medible del dios despierto; lo que **promete** deja de decirse "Dicen que…" y se dice "Promete:", porque se cumple (su favor) |
+| Lejanía ("la doctrina no responde": +20) | La misma cuenta | Con un dios despierto y enojado, es verdad: no responde a ruegos hasta la expiación |
+| Cisma ("la palabra de {espíritu}") | Las mismas reglas | El credo apartado puede **despertar a su propio espíritu**: dos dioses reales que compiten por creyentes (los celos de los dioses, abajo) |
+| Lugar del rito y templo (deseo de los creyentes) | Igual: se pide en Pendientes, se pone con un toque | Es **el altar** del dios: hace falta para despertar, sube su poder y es el lugar de los ruegos. Quitarlo con el dios despierto es profanación si no hay rito de despedida (la tarjeta lo avisa antes del toque) |
+| Consejo de los mayores | Pleitos y peleas | Decide la expiación cuando nadie reza por todos y la Voz no quiere |
+| Ofrendas (efecto `ofrenda` de los eventos) | Igual, con su costo visible | Suben el favor de un dios despierto como hoy y saldan votos |
+| Sucesos raros (6d), visiones y prodigios | Siguen con causa natural | Un dios despierto suma su propia familia de actos (`dios:*`), con el mismo presupuesto de rareza |
+| Tradición oral: el relato confuso se atribuye a un espíritu | Igual | Los actos de un dios entran como relatos de importancia 3; si se deforman, quedan como mito |
+
+**Regla de honestidad.** La pantalla nunca miente sobre la causa: lo natural dice su causa natural y lo que creen; lo divino dice "Obra de {dios}" y por qué. Los colonos pueden equivocarse (creer que la crecida fue castigo); el jugador lee la verdad en "¿Por qué?".
+
+### Los dioses
+
+#### Cómo despierta un espíritu
+
+Un espíritu despierta cuando la colonia lo sostiene de verdad, todo junto y durante 30 días:
+
+1. es el de la doctrina o el de un credo apartado;
+2. tiene altar (lugar del rito) desde hace un año o más;
+3. tiene 5 creyentes o un tercio de los adultos, lo que sea menos;
+4. su favor está en 30 o más (complacido), o la colonia le hizo una **súplica** en una crisis (abajo).
+
+Ese día: momento en pantalla ("La roca late: {dios} despertó"), crónica de importancia 3, el altar cambia en el mapa y el panel 🗿 pasa a llamarse **Dioses y espíritus**. Sin pausa, salvo que el jugador la pida. En una partida típica de Clásico se espera entre el año 2 y el 6; muchas partidas no despiertan a ninguno en el primer siglo si la fe es tibia (prueba T5).
+
+Un dios **se duerme** (se apaga) si pasa 10 años con menos de 2 creyentes: queda en la crónica, su altar se enfría y vuelve a ser espíritu. Puede volver a despertar. (Si un dios puede morir para siempre es la pregunta 15 para David.)
+
+#### Poder, favor y lo que lo ofende
+
+- **Poder (0 a 100), puro, no se guarda.** Sale de sus creyentes vivos (devoción sumada), del altar (+10) o templo (+20), de las reliquias consagradas (+5 cada una, hasta 15) y de los relatos suyos que se cuentan. El panel lo dice en renglones como el respaldo de la Voz ("12 creyentes +38", "Templo +20", "Nadie le reza en la ciudad hija −0"). El poder decide qué **puede** hacer: señales desde 10, favores desde 30, milagros desde 60, avatar desde 85.
+- **Favor (−100 a 100), el de siempre** (`Spirit.fa`), que mueven las señales, las ofrendas, el temperamento y ahora las ofensas y los votos. Decide qué **quiere** hacer.
+- **Una ofensa por dios**, la de su esfera principal (lo que castiga su doctrina), medida en el juego, más dos que valen para todos: **profanar** su altar, su templo o una reliquia, y **romper un voto**. Las ofensas que nacen de una orden del jugador se avisan **en la tarjeta antes del toque** ("Ofende a Bruma: es una pared grabada"); las que nacen de lo que hace la gente, en Pendientes cuando se juntan.
+
+#### Lo que hace un dios despierto (escalera de actos)
+
+Siempre en este orden y con su causa:
+
+1. **Señal.** Algo visible, sin efecto en el mundo, que dice qué siente y por qué: la roca del altar late de su color, humo que sube recto, polillas sobre las camas. Carta corta, sin pausa: "Bruma está contenta: se enterró a los muertos con despedida".
+2. **Favor.** Con poder ≥ 30 y favor ≥ 30, como mucho uno por estación y dios, el de la esfera que más sirve ahora (tabla abajo). Mejora acotada: nunca más de lo que da una buena obra de la misma era.
+3. **Aviso.** Con favor ≤ −30 (enojado) **y una ofensa pendiente**: carta "Bruma está ofendida: {ofensa}. Si sigue, {castigo} en {d} días." con tres opciones: **Expiar** (la ofrenda que pide, con su costo, o el rito de perdón de quien reza por todos, medio día), **Arreglar** (deshacer la causa: enterrar, volver a encender) o **Dejarlo** (se acepta el castigo). La opción sola es la de quien reza por todos (si nadie, la Voz).
+4. **Castigo.** Solo si pasaron los días del aviso y la ofensa sigue sin expiar. Es el espejo del favor, local y reversible (tabla), y nunca mata a nadie sin una segunda señal en el lugar (las grietas del derrumbe se ven antes, como hoy). Uno a la vez por dios; después, el favor vuelve a −10 (el dios "se cobró").
+5. **Milagro.** Solo pedido: en una crisis (hambruna, peste en todos los bancales, hueste a las puertas, sequía larga) aparece la carta **Súplica** ("Pedirle a Bruma"). Con poder ≥ 60 y favor ≥ 0, responde con un milagro de su esfera; el precio es un **voto** grande (abajo). Uno por dios cada 10 años como mucho.
+6. **Avatar.** Rarísimo (poder ≥ 85): el dios toma su forma (la de su mito: "un topo ciego grande como una colina") y anda por la colonia un día, en tres momentos posibles: cuando se consagra su primer templo, cuando se le profana el templo y cuando la colonia pasa de era. No pelea; hace una sola cosa de su esfera y se va. Queda como el relato más contado de la colonia.
+
+#### Las diez esferas como dios (fichas)
+
+Cada dios tiene de 3 a 4 esferas (las reparte `generateSpirits`); la ofensa sale de la **primera**, y los favores y castigos de **cualquiera** de las suyas, la que sirva al caso. Los nombres, epítetos y formas siguen saliendo de la lengua de la colonia y de las gramáticas de `src/content/tradicion.ts`.
+
+| Esfera | Lo ofende (medible) | Favor (acotado) | Castigo (con aviso y remedio) | Señal | Milagro (súplica) | Vista 3D |
+| --- | --- | --- | --- | --- | --- | --- |
+| Piedra | Demoler lo pulido o grabado | **La veta que se muestra**: una veta a 12 casillas de lo cavado queda a la vista con su material | **La roca que se cierra**: la sala ofensora se cubre de grietas (se ven) y una casilla cae a los 3 días si no se expía; nadie está debajo (el aviso los saca) | La pared del altar late en su color | Un techo que iba a caer no cae (ese día, ningún derrumbe en la colonia) | Vetas que brillan en la roca; polvo dorado |
+| Fuego | Dejar morir la hoguera del clan | **La brasa que no se apaga**: la hoguera aguanta una noche sin leña | **El fuego que no prende**: un día sin encender la hoguera (se come frío, como cuando falta leña) | Llamas azules un momento | En el invierno más duro, la hoguera calienta como dos | Llama de color, chispas que suben en espiral |
+| Muerte | Muertos sin tumba más de 3 días, o enterrar sin despedida | **El buen morir**: el duelo pesa la mitad a quienes lo lloran | **Los muertos inquietos**: pesadillas a todos 3 noches; en Caótico, gancho de criaturas ("el que vuelve") | Silencio: los sonidos del lugar bajan | Un herido de muerte vive (una vez) | Niebla pálida sobre las tumbas; murciélagos blancos |
+| Lo hondo | Cavar solo bajo el nivel 6 | **Lo que se muestra abajo**: una caverna o una veta honda se marca en el mapa | **El aire que pesa**: aire viciado en la galería ofensora (el suceso de siempre, con su aviso) | Eco que contesta | Muestra el camino a una caverna con agua en una sequía | Pulso que sube desde abajo, roca tibia |
+| Agua | Ensuciar el agua: tina, tumba o desagüe junto a una cuenca de beber | **El agua que vuelve**: una cuenca no baja de la mitad en la sequía, una estación | **El pozo agrio**: un pozo no se bebe 3 días (aprieta la ronda del agua) | Gotas que caen hacia arriba | Una crecida que iba a anegar se queda en la vega | Gotas del color del dios; superficie que tiembla |
+| Hongos | Arrancar un huerto entero o comer la semilla | **El bancal bendecido**: una peste retrocede una etapa, o la cama vieja aguanta una cosecha más | **La peste que llega**: una peste del catálogo en un bancal, con su señal de siempre (cimiento 20) | Esporas que brillan | Todos los bancales con peste retroceden una etapa | Esporas luminosas, setas que crecen alrededor del altar |
+| Oscuridad | Matar una criatura de lo oscuro que no atacó (gancho de criaturas) | **La oscuridad que esconde**: en una huida, las fieras y las bestias pierden el rastro de los que huyen | **El que se pierde**: alguien se pierde un día en las galerías y vuelve (el suceso raro de siempre) | Las antorchas bajan | Ante una bestia, la colonia entera se esconde una noche | Sombras que se alargan, ojos que se cierran en la pared |
+| Cielo | Dormir arriba sin techo | **El cielo que avisa**: los avisos de tormenta, helada y crecida llegan con 3 días más | **El rayo seco** o la helada temprana en la superficie, con su aviso | Una nube quieta sobre la entrada | Una tormenta que iba a llegar no llega | Nube de su color sobre la colonia, rayo sin trueno |
+| Montaña | Cavar de noche | **La montaña quieta**: un temblor no tira nada | **El temblor**: grietas en la sala cavada de noche (como el castigo de la piedra) | Un temblor chico que no rompe | Se cierra una grieta hacia el agua que ya empezaba | La tierra respira: el piso sube y baja apenas |
+| Sueños | Despertar a quien duerme (reclutar o mandar a alguien dormido) | **El sueño que dice**: el próximo suceso grande del director se anuncia en un sueño con 5 días más de aviso | **Las noches sin sueño**: todos descansan peor 3 noches | Polillas sobre las camas | Un sueño revela la solución de una línea de indagación (la adelanta un tercio) | Polillas luminosas, el que duerme brilla apenas |
+
+Las ofensas medidas leen lo que ya existe: `construir.ts` (Demoler con pulido o grabado), `burial.ts` (días sin tumba), la hoguera de `stoneage.ts`, `assign.ts` (quién cava solo y a qué hora), `sitio.ts` (lo que está junto al agua), las cartas de huertos (quemar, comer la semilla), `fauna.ts` y la caza, `obras.ts` (dónde duerme cada uno) y `control.ts` (reclutar a quien duerme). Ningún barrido nuevo del mapa.
+
+#### Quien reza por todos
+
+Un papel que sale de la gente, como la Voz: el creyente con más devoción, Trato social y el saber del Ruego. No es un cargo que el jugador compra. Hace los ritos de perdón, los ruegos de siempre y la súplica; si es también la Voz, el clan es de los que **la Voz reza** (gancho con las formas de gobierno del tramo 3: el gobierno de la fe). Sin nadie que rece, el dios despierto actúa igual, pero no hay ruego ni rito de perdón: solo ofrenda o arreglo.
+
+#### Votos: la deuda con un dios
+
+Todo milagro y todo ruego grande deja un **voto** con plazo y algo concreto que cumplir: una reliquia consagrada, un templo en un año, no cavar de noche hasta el invierno, la primera cosecha. El panel lo muestra con su plazo ("Prometimos a Bruma un templo: quedan 40 días"). Romperlo es ofensa grave (favor −40) y carta de aviso como las otras. Los votos se heredan: si muere quien prometió, la colonia sigue debiendo.
+
+#### Los celos de los dioses
+
+Con dos dioses despiertos (por un cisma o por un dios olvidado), lo que sube a uno puede pesar al otro: cada creyente que se pasa de credo baja 3 el favor del dios que deja; una ofrenda a uno con el otro enojado suma "Le dan a {otro} lo que me deben". No es una ofensa nueva: entra en la escalera con su aviso. Así el cisma tiene precio real y una colonia puede vivir siglos entre dos dioses.
+
+#### Otros dioses del mundo
+
+- **Los dioses de los clanes vecinos.** Cada clan tiene su espíritu (fase 4). Duermen o despiertan a baja resolución con su gente (N2, una vez por estación, en `exterior/`): un clan grande y viejo tiene su dios despierto. Lo que hacen llega como **rumor** (8c: "Dicen que la diosa de los Rirubes les secó el río a sus enemigos"), cambia la escasez de su tierra (comercio, cimiento 22) y puede ser causa de guerra (fase 9: la guerra por la fe). Un migrante trae su dios; un credo puede apartarse hacia un dios ajeno.
+- **Los dioses olvidados.** Los santuarios de la historia previa (8a, `TipoSitio` "santuario") eran de dioses de pueblos que ya no están. Al estudiar su ruina (8b) al 60 %, su mito entra en la tradición; al 100 %, una carta trascendental: **"Volver a encender su altar"**. Si se acepta, despierta como dios de la colonia, con la memoria de cómo cayó su pueblo: si cayó en guerra, con rencor contra los descendientes de quien lo tomó; si cayó de hambre, agradecido con quien lo alimente. Es una de las fuentes del juego largo.
+- **Los dioses nuevos de cada era.** Cada era trae una esfera que la colonia vive por primera vez (tabla de eras, abajo). Cuando un relato de ese dominio (la primera fundición con nombre, la primera ley escrita) llega a mito con 5 creyentes, nace un espíritu nuevo con esa esfera, que puede despertar como los demás. Las esferas viejas no se van.
+
+### La magia: fuentes, mecánica y precio
+
+**Regla de la magia.** Es saber (cimiento 14): cada técnica es un descubrimiento de `src/content/saber.ts` con portadores, enseñanza, olvido y líneas de indagación, del dominio nuevo **"arcano"**. Solo la usa quien la sabe **y** tiene **don** (sensibilidad 0 a 100, pura: sale de la semilla y la persona, sin guardar, más alta en los imaginativos y los devotos; uno de cada cuatro tiene don suficiente). Lo cotidiano lo hacen solos, con el ajuste **"¿Cuánto usan lo arcano?"**: Nada / Lo de siempre / Cuando aprieta. Lo trascendental lo decide el jugador.
+
+**El precio común: la hondura.** Cada lanzador tiene **hondura** (0 a 100), que sube con cada uso y baja con el descanso (5 por día de sueño en cama). Se ve en la ficha como una barra con su causa ("Marcó tres galerías esta semana"). Solos nunca pasan de 60; solo una orden del jugador lo lleva más arriba, y la carta lo dice: "Hondura 85: puede perder la cabeza (1 de cada 4)". Pasado 60: pensamiento "Le pesa lo hondo"; pasado 85: riesgo de crisis con la regla de crisis de siempre (`people/`), con su "¿Por qué?". Se ve en el cuerpo (abajo).
+
+**El tope común.** Ningún efecto arcano buscado crea comida, piedra, mineral ni piezas; ninguno mata (un desborde puede herir, ver "Lo desquiciado"); ninguno pasa los rangos que ya tiene el sistema que toca (la vasija, la despensa, la cuenca, la peste). La suma de lo que la magia ahorra en una partida se mide (prueba T4) y no pasa el 10 % de las pérdidas de la colonia.
+
+#### Ficha M1 · El Ruego (lo que se pide a un dios)
+
+| Campo | Qué es |
+| --- | --- |
+| De dónde viene | De un dios despierto. El saber "La palabra que pide" aparece como línea de indagación el día que despierta el primer dios (raro, social o fe); lo saben quien reza por todos y los devotos que lo aprenden |
+| Mecánica | Quien lo sabe **pide** el favor de la tabla cuando su condición se cumple (sequía → agua; peste → bancal), uno por estación y dios, solo si el dios tiene poder ≥ 30 y favor ≥ 0. Con el ajuste en "Cuando aprieta", solo pide en crisis. La **súplica** (milagro) es siempre del jugador. Pedir con el dios molesto ofende (un dios celoso más) |
+| Precio y riesgo | Hondura +15 por ruego, +40 la súplica; un voto por cada favor grande; si el dios no responde, la carta dice por qué ("Bruma no responde: el pozo sigue sucio") |
+| Aviso | La carta del ruego antes de pedir, en "Cuando aprieta"; Pendientes muestra los votos con plazo |
+| Vista 3D | El que ruega en el altar con los brazos alzados; una columna de luz del color del dios sobre el altar mientras escucha; la respuesta cae como partículas de la esfera en el lugar (gotas en el pozo, esporas en el bancal) |
+| Reemplaza / si se pierde | Nada lo reemplaza. Si se olvida, el altar queda y el dios sigue, pero nadie sabe pedir: solo actúa por su cuenta |
+| Historia | Crónica: "{n} le pidió agua a Bruma y el pozo volvió" (2); la súplica respondida, importancia 3 y nombre del año ("el Año del Ruego"); palabra en la lengua del concepto "pedir" |
+| Momento | El primer ruego respondido: la columna de luz y una línea en la barra |
+| Era | Piedra Viva en adelante |
+
+#### Ficha M2 · Las Marcas (lo que se graba y sostiene)
+
+| Campo | Qué es |
+| --- | --- |
+| De dónde viene | De la piedra y de la escritura: "La marca tallada" (Asentamiento; pide Grabar y Muescas de cuenta) y "Las runas que sostienen" (Bronce y Runas; pide la escritura rúnica, cuya palabra ya sale del concepto "secreto") |
+| Mecánica | Una marca se graba en una pared, un suelo, un umbral o una pieza (sobre el Grabar del menú 🔨) y obra en un radio chico mientras dure. Cinco marcas: **firmeza** (en 5 casillas el techo no se derrumba por el suceso de siempre), **frescor** (en la despensa, lo guardado se pudre a la mitad, nunca menos que la vasija), **guarda** (en un umbral, una fiera o bestia no lo cruza sin romperla, y romperla avisa: gancho de criaturas), **calma** (en un dormitorio, sin pesadillas de sucesos) y **hallazgo** (en la mina, la veta más cercana a 8 casillas se ve). La colonia propone marcas nuevas con carta (lo intermedio, cimiento 13: "La marquera propone una marca de firmeza en la galería agrietada": aceptar, mover o rechazar) y **las repasa sola** |
+| Precio y riesgo | Cuesta ocre o ceniza de hueso; las fuertes (guarda), un material de criatura (gancho). Hondura +10 al grabar. Se gasta en cuatro tramos como lo hecho a mano (cimiento 21) y avisa antes de apagarse |
+| Aviso | "La marca de firmeza se está gastando: repasarla" en Pendientes, si no hay quien la repase |
+| Vista 3D | Surcos que brillan suave en la pared, del color de su marca (firmeza ocre, frescor azul, guarda rojo, calma violeta, hallazgo dorado); al gastarse, el brillo late; muerta, el surco queda oscuro |
+| Reemplaza / si se pierde | Si se olvida, las marcas siguen hasta gastarse y nadie las repasa: quedan **marcas muertas** a la vista. Las tecnologías que hacen lo mismo más tarde (puntales, despensa fresca, puerta) no las borran |
+| Historia | Cada marca lleva firma ("Marcada por Hilda, año 12"); crónica "La galería de Kud no cayó: la sostenía la marca de Hilda" (2); la tarjeta dice "La sostiene una marca" en el "¿Por qué?" del derrumbe que no pasó |
+| Momento | La primera marca: el surco se enciende en un trazo |
+| Era | Asentamiento (marca tallada, firmeza y frescor); Bronce y Runas (las cinco); Imprenta (libros de marcas: las de firmeza y frescor se aprenden sin maestro) |
+
+#### Ficha M3 · La Vigilia (los lugares que hablan)
+
+| Campo | Qué es |
+| --- | --- |
+| De dónde viene | De los **lugares de poder** de cada sitio: de 0 a 3 por mapa local, salidos de la semilla del lugar sin cambiar el generador (una lista aparte, como las ruinas): la **veta que canta**, el **agua honda**, la **piedra del rayo**, la **grieta que respira**. Más en montaña y cavernas, menos en llanura. Se dicen en la tarjeta del lugar al elegir dónde empezar (cimiento 9). El saber "Velar" es de la Piedra Viva |
+| Mecánica | Quien sabe velar y tiene don va solo, en sus ratos, a velar una noche en el lugar (Lo de siempre): su línea de indagación avanza un día más. El jugador puede pedir una **vigilia larga** ("Que vele por {línea}", tres toques): adelanta la línea un tercio, o da una **visión** de lo que viene (el próximo suceso grande del director con 5 días más de aviso, una por estación), o acerca el despertar de un espíritu (cuenta como 10 días del umbral) |
+| Precio y riesgo | Hondura +20 la noche, +50 la vigilia larga; con hondura alta, riesgo de **quedarse en la visión** (dos días ausente, sin comer, con su carta); un lugar velado mucho se **cansa** (rinde la mitad una estación) |
+| Aviso | La carta de la vigilia larga dice la hondura con la que sale y el riesgo |
+| Vista 3D | El lugar tiene su luz tenue y su partícula (zumbido de polvo dorado en la veta que canta, vapor en el agua honda, chispas en la piedra del rayo, neblina en la grieta); el que vela, sentado, con un halo que crece con la noche |
+| Reemplaza / si se pierde | Si se olvida, los lugares siguen ahí y nadie los vela; la tarjeta dice "Antes velaban aquí" |
+| Historia | La chispa de un saber cuenta dónde nació: "En la grieta que respira, Ovo soñó la rueda" (crónica 2); el lugar toma nombre en la lengua la primera vez que da una visión |
+| Momento | La primera visión: el halo y una línea en la barra |
+| Era | Piedra Viva en adelante; en Bronce, la vigilia en el templo; en Gremios, los monasterios de la vigilia (gancho con las academias) |
+
+#### Ficha M4 · La Mezcla (lo que dan los cuerpos)
+
+| Campo | Qué es |
+| --- | --- |
+| De dónde viene | De los materiales de las **criaturas fantásticas** (gancho: escamas, hiel, ceniza de su hueso; lo define el diseño de criaturas) y de hongos raros que ya existen (luz fría, setas de luz). Saber "La olla que cura" (Asentamiento: pide barro cocido y fuego) |
+| Mecánica | Remedios y brebajes que se cuecen en una vasija: **ungüento** (una herida baja un tramo; rutina sola para los heridos), **brebaje del ojo** (ver en lo oscuro 5 días: cavar lo hondo sin antorcha), **brebaje del aguante** (frío y fatiga sin pensamiento malo 3 días), **sueño hondo** (descanso de dos noches en una). Lo cotidiano (ungüento) solo; los brebajes, a pedido o en "Cuando aprieta". El veneno para la caza queda como gancho de la fase 9 y de criaturas |
+| Precio y riesgo | Material raro (lo limita la criatura, que no se cría a voluntad); la mezcla sale bien o mal con la misma regla de calidad de lo hecho a mano (cimiento 21: mano, material, saber y una suerte chica que se dice); mal hecha, enferma un día; tomada seguido, **la piden** (pensamiento "Pide el brebaje" una estación) |
+| Aviso | La tarjeta del brebaje dice su grado y su riesgo; la dependencia se ve en la ficha antes de que pese |
+| Vista 3D | Vasija humeante de su color sobre el fuego; frascos en la repisa; quien tomó el brebaje del ojo tiene los ojos claros que brillan en lo oscuro |
+| Reemplaza / si se pierde | El ungüento lo reemplaza la medicina de las eras siguientes (que no la borra: quedan las dos); sin portador, las vasijas hechas se usan y no se hacen |
+| Historia | La primera mezcla con material de una criatura lleva su nombre ("la hiel del {criatura} que mató Durna"); crónica 2 |
+| Momento | La primera mezcla: el humo de color sube |
+| Era | Asentamiento; Bronce (alambiques); Vapor (la química la vuelve oficio) |
+
+#### Ficha M5 · La Callada (el secreto de la muerte)
+
+| Campo | Qué es |
+| --- | --- |
+| De dónde viene | Raro y prohibido. Lo da un dios con la esfera de la muerte despierto y con poder ≥ 60 a un devoto (un sueño, como el secreto que en Dwarf Fortress da un dios de la muerte), o se halla en la tablilla de un santuario (8b). Saber "Lo que dicen los callados" |
+| Mecánica | **Hablar con un muerto** en su tumba (decisión del jugador cada vez, tres toques): recuperar **un saber que el muerto sabía y la colonia perdió** (vuelve a un portador, que lo sabe a medias: cimiento 14, lo perdido tiene un camino de vuelta con precio), saber qué quiso dejar (cierra un pleito de herencia), o qué vio (una ruina, una veta). Levantar a los muertos **no** es de la colonia (pregunta 16 para David): existe solo en el mundo, como gancho de criaturas y de la fase 9 (el nigromante de fuera) |
+| Precio y riesgo | Hondura +60; quien habla **envejece** dos años cada vez (canas en el modelo); los demás dioses se ofenden (favor −15, salvo el de la muerte); quienes lo saben se asustan (pensamiento, y el bando "Los que temen a los callados" si son tres o más); un muerto sin tumba no contesta |
+| Aviso | La carta dice todo eso antes del toque |
+| Vista 3D | Niebla fría sobre la tumba; la figura del muerto, translúcida y azulada, sentada frente a quien habla (el modelo del colono con su `dwarfLook`, sin color propio) |
+| Reemplaza / si se pierde | Si se olvida, nadie vuelve a hablar con ellos; la crónica guarda lo que dijeron |
+| Historia | Crónica 3: "Ovo habló con Hilda en su tumba: volvió «Barro cocido»"; la palabra en la lengua sale del concepto "silencio" |
+| Momento | La primera vez: la niebla, la figura y una línea en la barra, sin pausa |
+| Era | Desde el Asentamiento, si se da; más común en Bronce (templos de los muertos) |
+
+#### Las bendiciones y maldiciones de las personas
+
+- **Tocado por un dios.** Una vez por generación, un dios despierto con favor alto marca a un devoto: tiene don alto, aprende el Ruego más rápido y por él habla el avatar si aparece. Se ve (una línea de luz en el gorro) y queda en su biografía.
+- **Profanación.** Quitar el altar de un dios despierto sin rito de despedida; llevarse una reliquia de su templo o de un santuario de las ruinas; matar en su templo; vender una reliquia consagrada (el comercio la pone en "Nunca" por defecto: cimiento 22). Toda profanación que nace de una orden del jugador lleva su aviso en la carta o la tarjeta **antes** ("Llevarse el cuenco del alba ofende a Duru, la de los de antes").
+- **Maldición.** Cae sobre **quien lo hizo** (si fue por orden, la carta lo dice: "Lo hizo Ovo por orden tuya"), el mismo día, con carta que dice quién, por qué, qué dios y cómo se levanta. Tres maldiciones, con nombres propios:
+  - **El Desvelado**: no duerme ni sueña; trabaja de noche; quienes duermen cerca descansan peor (se ve: ojos sin párpado caído, siempre de pie).
+  - **El Seco**: lo que cocina se agria y el bancal que cuida no crece (la colonia lo aparta sola de la cocina y los huertos si lo sabe; se ve: manos grises).
+  - **El Mudado**: en las noches de la señal de su dios se vuelve una criatura de su esfera (el cuerpo lo pone el diseño de criaturas; sin él, queda como fiera de la fauna). No se contagia en el tramo de las maldiciones; si el diseño de criaturas da contagio, entra con su aviso.
+- **Levantarla.** Devolver lo robado, rehacer el altar con el rito, una peregrinación (expedición de la 7b al santuario) o una súplica con voto. Quien muere maldito y sin rito puede no descansar (gancho de criaturas: "el que vuelve"). En Caótico, la maldición puede pasar a un hijo (con su aviso al nacer); en Calmo y Clásico, nunca.
+- **Los demás lo saben o no.** La colonia se entera de una maldición cuando la ve (tres noches de Desvelado, dos guisos agrios); antes, solo el jugador lo sabe por la carta. Eso abre decisiones sociales: esconderlo, apartarlo o pedirle al consejo.
+
+#### Reliquias y artefactos
+
+Una pieza con nombre (6g) o un artefacto hallado (8b) se puede **consagrar** a un dios en su templo (carta de tres toques): +5 de poder, ánimo de los creyentes al verla, no se usa ni se da. Una reliquia robada por otro pueblo es agravio grave (comercio y fase 9). Los artefactos de los santuarios ya vienen consagrados a su dios olvidado.
+
+### Cómo crece con las eras
+
+| Era | Dioses | Magia |
+| --- | --- | --- |
+| 1 · Piedra Viva | Espíritus que despiertan; altar de piedras paradas; señales y favores | Ruego, Vigilia |
+| 2 · Asentamiento | Templo en un cuarto; votos de cosecha; dioses olvidados de las ruinas | Marca tallada (firmeza, frescor), Mezcla, Callada (rara) |
+| 3 · Bronce y Runas | Esfera nueva: **la fragua**. Templos grandes con nombre, reliquias, peregrinaciones entre ciudades | Las cinco runas; vigilia en el templo; alambiques |
+| 4 · Hierro y Reinos | Esfera nueva: **el juramento**. La ley de la fe (leyes que nacen de ofensas repetidas: "Nadie cava de noche"); dioses del reino que valen para todas las ciudades | Runas en armas y puertas (solo guarda: gancho de la fase 9) |
+| 5 · Gremios | Esfera nueva: **el oficio**. Cada gremio con su santo (un muerto con nombre que se venera) | Monasterios de la vigilia; Mezcla de gremio |
+| 6 · Pólvora e Imprenta | Esfera nueva: **la letra**. Reforma: el credo apartado puede volverse doctrina | Libros de marcas: firmeza y frescor sin maestro |
+| 7 · Vapor | Esfera nueva: **el humo**. La fe aprieta: el poder de los dioses baja si los templos se vacían en las ciudades densas (causa en renglones), y la colonia decide si los sostiene | La química vuelve oficio a la Mezcla; las runas en las calderas (menos averías, con su tope) |
+| 8 · Rayo | Esfera nueva: **el rayo atado** | Marcas en las máquinas y en las líneas: avisan antes de un corte |
+| 9 · Estrellas Profundas | Esfera nueva: **lo que está arriba de todo**. Dioses de las estrellas; los dioses viejos siguen en sus templos hondos | La vigilia de las estrellas (visión desde el observatorio); lo que sigue lo escribe la partida |
+
+Lo viejo no desaparece en silencio (cimiento 19): un altar de piedras paradas sigue en la sala más vieja aunque haya catedral, y la tarjeta dice "Aquí despertó Bruma, año 4".
+
+### El juego abierto (pregunta 3): por qué esto sostiene una partida larga
+
+- **Los dioses tienen vida.** Nacen con las eras, despiertan, envejecen con sus creyentes, se duermen, vuelven desde las ruinas. En cien años una colonia puede tener la edad de un dios y la de otro, y la crónica las nombra ("la Edad de Bruma").
+- **El panteón compite.** El cisma con dioses reales, los celos, los dioses ajenos de los migrantes y los olvidados de las ruinas son tensiones que no se cierran.
+- **Lo perdido vuelve con precio.** La Callada, las ruinas y la vigilia abren caminos para recuperar saber, y cada uno cuesta algo distinto.
+- **Las deudas se heredan.** Los votos y las maldiciones cruzan generaciones y ciudades.
+- **El legado.** Si David dice sí a la pregunta 6, los dioses del pueblo pasan a la historia previa de la partida siguiente (`legadoDe` suma `dioses`) y sus templos son santuarios en las ruinas.
+
+### Lo desquiciado: dioses caprichosos, magia que se desboca y cadenas (agregado el 23 de diciembre de 2026)
+
+David, el mismo día: *"Si me preocupa que lo estamos haciendo poco caótico, quiero que de verdad puedan pasar cosas inesperadas, como en nuestros juegos de referencia. Que sea desquiciado el juego"*. Lo de arriba es el piso legible; esto es lo que lo vuelve impredecible. La regla que no se afloja: **todo tiene una causa que se puede leer después** (el "¿Por qué?" arma la cadena entera, eslabón por eslabón), aunque no siempre haya aviso antes. Los cimientos 16 y 18 no se cambian aquí (otro agente prepara la propuesta general del caos, rama `caos-propuesta`); si se acepta esa propuesta ("Propuesta: un juego desquiciado", que además llama "Desquiciado" al nivel Caótico), lo de Caótico de este diseño vale para ese nivel; la tabla del final marca qué avisos de este diseño serían opcionales si se aflojan.
+
+**1. Dioses con antojos.** El temperamento deja de ser solo un multiplicador:
+- **Caprichoso:** una vez por año (dos en Caótico) tiene un **antojo** que sale del estado real: la persona que más le rezó, la última cosa de su esfera que pasó, el relato suyo más contado ("Bruma quiso oír otra vez el canto de Ovo"). El antojo se cumple solo, para bien o para mal, sin ofensa: cambia el color del agua del pozo una estación, se lleva a alguien a velar tres noches, hace crecer setas en la cama de la Voz. La carta llega cuando pasa y dice el antojo.
+- **Celoso:** si otro dios recibe una ofrenda grande, se cobra una pequeña sin avisar (una vasija rota en su altar, una noche sin sueño a quien la dio). Sin daño a la vida.
+- **Generoso:** **regalos de doble filo**: el favor llega más grande de lo pedido y trae su problema: la veta que se muestra pasa justo debajo de una cuenca, la brasa que no se apaga prende la leña acopiada, el bancal bendecido crece tanto que invade el pasillo y pide manos, el tocado por el dios se cree más que la Voz (bando nuevo).
+- **Los dioses se meten donde nadie pidió:** con poder ≥ 50, un dios puede tomar partido en un pleito, una sucesión o un cisma (favorece a su devoto: el otro bando lo lee como trampa), o bendecir al hijo de alguien y no al de otro. Es causa de bandos y de rencores, no de muertes.
+
+**2. Magia que se desboca.** Cada uso tiene una probabilidad de **desborde** que crece con la hondura de quien la usa y baja con el grado de su mano (la regla de calidad del cimiento 21; en Calmo la mitad, en Caótico el doble). La carta dice después qué pesó ("Hondura 72, mano torpe, el lugar cansado"):
+
+| Fuente | Desbordes posibles |
+| --- | --- |
+| Ruego | **Responde otro dios** (el que no se pidió, y ahora quiere su parte: voto nuevo); **responde de más** (llueve tres días en vez de uno: crecida en la vega); el dios **se queda mirando** (señales sin parar una estación: los creyentes no duermen bien) |
+| Marcas | **La marca se invierte**: la de firmeza **pega** la roca y un pasillo se cierra (se cava de nuevo); la de guarda **encierra** a los de adentro hasta que alguien la rompe; la de frescor **hiela** lo guardado (se pierde un tercio, pero dura); la de hallazgo muestra una veta **que no existe** (mineros cavando en vano, codicia sin premio) |
+| Vigilia | **Visión compartida**: toda la colonia sueña lo mismo y actúa en consecuencia un día (gancho de la "aldea que bailó" de los sucesos raros); el velador vuelve con un **saber torcido** (sabe hacer algo que nadie entiende y que sale mal la primera vez); **el lugar despierta** (un lugar de poder cambia de clase o se apaga para siempre) |
+| Mezcla | **La vasija estalla** (herida leve, fuego en la cocina); el brebaje **muda** a quien lo toma (ojos que no se cierran una estación, voz que cambia: los demás lo miran distinto); **plaga de la mezcla** (la hiel de la criatura atrae a otras de su especie: gancho de criaturas) |
+| Callada | **El muerto no se va** (se queda junto a su tumba y habla de noche: gancho de criaturas, "el que no se fue"); **dice de más** (un secreto que abre un pleito o un cisma: "Hilda dijo que el pozo era de Durna"); **contesta otro muerto** (uno que nadie llamó, con un saber que nadie sabía que se había perdido) |
+
+**3. Cadenas con los otros sistemas.** Los actos y desbordes entran al motor de sucesos raros (6d) como **detonantes**: detonante divino o arcano × lugar × persona × desenlace, con su presupuesto de rareza y sus ganchos de décadas. Ejemplos de cadenas que deben poder salir (cada eslabón con su causa en la crónica):
+- El castigo del agua agria un pozo → la ronda del agua aprieta → alguien rompe su turno → pelea en la orilla → el consejo falla a favor de su sangre → bando → cisma hacia el dios del agua.
+- El milagro del fuego en el invierno más duro → la hoguera calienta como dos → chispas en la leña → incendio de la despensa → hambre → la Voz pierde el respaldo → disputa de sucesión.
+- La marca de hallazgo muestra una veta rica → la crónica la cuenta → una caravana lo lleva como rumor deformado ("tienen oro de los dioses") → codicia de un clan → hueste (8c, fase 9).
+- El avatar del dios de los hongos anda por los huertos → donde pisa crecen setas de luz y la peste retrocede → un bancal ajeno queda sin bendecir → envidia → pleito por el bancal.
+- El Seco cocina sin que nadie lo sepa → tres guisos agrios → todos lo culpan al cocinero equivocado → agravio → cuando se sabe la verdad, el consejo decide qué hacer con el maldito.
+- Una visión compartida hace que todos caven hacia el mismo lugar → se abre una caverna con una criatura dormida (gancho de criaturas).
+- El dios olvidado que se volvió a encender guarda rencor contra los descendientes de quien tomó su santuario → castiga las caravanas de ese clan → el clan culpa a la colonia → guerra por la fe.
+
+**3b. Lo escondido entre nosotros** (idea 10 de la "Propuesta: un juego desquiciado" de `docs/decisiones.md`). Un migrante puede llegar **ya maldito** (profanó en otro lado: el santuario de un clan, una reliquia ajena) o **tocado** por un dios ajeno. Ni la colonia ni el jugador lo saben al llegar; las señales están en el mundo (no duerme, lo que cocina se agria, desaparece en las noches de la señal de su dios) y la crónica cuenta después "lo que de verdad pasó", con la profanación que lo causó. Es la única maldición sin carta en el momento, y solo en Clásico y Caótico (en Calmo, la carta llega cuando entra).
+
+**4. Lo que el jugador puede hacer.** Leer la cadena entera en el "¿Por qué?" de la última carta (hasta 5 eslabones, cada uno tocable a su hecho de la crónica), cortar una cadena en su siguiente eslabón (la carta del pleito, la de la sucesión, la expiación), y en el ajuste "¿Cuánto usan lo arcano?" bajar el riesgo de desborde a cambio de menos efecto.
+
+**5. Qué avisos serían opcionales si se aflojan los cimientos 16 y 18** (hoy todos se cumplen; esta es la lista para la propuesta del caos):
+
+| Aviso de este diseño | Hoy | Si se aflojan 16 y 18 | Recomendación |
+| --- | --- | --- | --- |
+| Días de aviso antes de un castigo (3 / 5 / 2) | Siempre | Opcional en Caótico: el castigo puede llegar sin aviso, pero solo con una ofensa pendiente que ya se veía en el panel | Aflojar solo en Caótico |
+| Aviso en la tarjeta antes de una orden que ofende o profana | Siempre | Opcional: la ofensa se dice después | Mantener (es información que el jugador ya pidió al tocar) |
+| Señal en el lugar antes de una muerte por causa divina (grietas, aire que pesa) | Siempre | Opcional en Caótico | Mantener: la muerte sin señal es la que más frustra en DF |
+| Carta del riesgo de hondura antes de una orden arcana | Siempre | Opcional: basta la barra de la ficha | Aflojar (es la barra que critican en RimWorld) |
+| Antojos, celos, regalos de doble filo, desbordes | **Sin aviso** (solo causa después) | Igual | Ya son lo inesperado |
+| Carta de la maldición en el momento | Siempre (después del hecho) | Opcional: el jugador se entera cuando la colonia lo ve | Aflojar en Caótico (es el detective de los vampiros de DF) |
+| Aviso al nacer un hijo con maldición de linaje (Caótico) | Siempre | Opcional | Aflojar |
+| Tope "ningún efecto arcano mata" | Siempre | Un desborde puede matar en Caótico, con causa después | Mantener en Calmo y Clásico |
+
+**6. Lo que lo mide.** Dos pruebas más en "Las pruebas con semillas": **T10** (todo suceso divino o arcano sin aviso tiene en la crónica su cadena de causas con al menos un eslabón anterior que existe, y el "¿Por qué?" no tiene cláusulas falsas) y **T11** (en 20 semillas × 100 años en Caótico, al menos 15 tienen una cadena de 3 eslabones o más que empieza en un dios o en la magia y termina en otro sistema; en Clásico, al menos 8; en Calmo, al menos 3).
+
+### Integración con lo existente
+
+- **Religión (fase 7, tramo 2).** Ver la tabla "Qué es real y qué sigue siendo creencia". Una regla nueva en la lejanía: "Su dios despertó" (−10: la fe se afirma) y "Su dios no responde" (+20, la de siempre, ahora verdad). Una ley nueva posible (tramo 3): **la ley de la fe**, que nace de una ofensa repetida tres veces en un año, con la misma carta de tres toques.
+- **Saber (cimiento 14).** Las técnicas son descubrimientos del dominio "arcano" agregados al final de `src/content/saber.ts`, con `seVe`, portadores y olvido; los lugares de poder y las ruinas son exposición; la Callada es el único camino nuevo para recuperar lo perdido. El medidor de conocimiento las cuenta como cualquier otro saber; ninguna es clave para pasar de era (la magia no reemplaza el camino de la era).
+- **Eras.** La tabla de arriba. El medidor de estabilidad suma una causa: "Bruma está complacida +3" o "Dos dioses se disputan la fe −4".
+- **Historia previa (8a).** Cada pueblo de la historia tiene dioses (de su espíritu, con un flujo propio "historia:dioses" para no mover lo que ya sale de la semilla); los sucesos de la leyenda suman milagros, profanaciones y templos (como sucesos de importancia 2 y 3 en un arreglo aparte); los santuarios son de dioses con nombre.
+- **Ruinas (8b).** El santuario en ruinas muestra su altar caído; estudiarlo da el mito, la tablilla de la Callada (rara) y el altar que se vuelve a encender; sus artefactos vienen consagrados y llevárselos es profanación avisada.
+- **Mundo exterior (8c).** Dioses de los clanes, rumores de milagros, la escasez que dejan sus bendiciones y castigos, y la hueste por una profanación (agravio "profanación" que pesa como el de la guerra).
+- **Criaturas (ganchos de "Criaturas fantásticas", que este diseño llena con sus nombres).** Por `MagiaCriaturasHook` de `src/core/criaturas/api.ts`:
+  - **`origen` y `dios`.** Una Grande **sierva** es mensajera y guardiana de un dios (a menudo de un santuario de las ruinas): matarla es **profanación** de ese dios, y la carta de la cacería lo dice antes ("Es sierva de Duru"). Una Grande **obra** nació de un dios en la leyenda (8a: un castigo o un milagro de los de antes); en la partida no nacen obras nuevas salvo por un desborde rarísimo de una súplica en Caótico, con su cadena después.
+  - **`donDe` (el don).** El catálogo de dones sale de las esferas (`DONES` en `src/content/magia.ts`): piel de roca (piedra), aliento de brasa (fuego), mirada que hiela (muerte: golpe de miedo, no de muerte), arrastre (agua), vuelo corto (cielo), temblor al pisar (montaña), esconderse en la sombra (oscuridad), esporas que adormecen (hongos), olor de lo hondo que pierde (profundidad), sueño que llama (sueños). Cada uno con su escalón de aviso y su remedio que se aprende (reglas 2 y 3 de las criaturas).
+  - **`esencia`.** `esencia.de` es una esfera; la Mezcla la usa para sus brebajes (ojo: oscuridad o profundidad; aguante: montaña o fuego; sueño hondo: sueños; ungüento: hongos o agua) y las marcas de guarda la piden (cualquier esencia de una Grande); la cantidad `n` es cuántas mezclas o marcas da.
+  - **`ofrenda`.** Lo que se le da a una Grande sierva sube el favor de su dios despierto (como una ofrenda en su altar); a una natural, nada más que lo que dicen las criaturas.
+  - **`alMorir` y `lugarDeMuerte`.** Los usan los muertos inquietos del dios de la muerte, el Mudado (que muere como su criatura y deja sus restos) y los lugares de poder (el lugar de una muerte grande puede volverse uno). Los muertos que vuelven son de este diseño y, si existen, usan un cuerpo del bestiario.
+  - **Criaturas sagradas.** Matar a una criatura de lo oscuro que no atacó es la ofensa del dios de la oscuridad; los dioses mandan criaturas de su esfera como **señal** (bandada, polillas, un pez blanco en el pozo).
+- **Fase 9 (enchufes de su regla 17, con sus nombres).**
+  - **`FeHook.ganas(clan)`** suma la parte "fe" a las ganas de guerra de un clan cuando su dios despierto tiene una ofensa nuestra: una reliquia suya robada o vendida, su santuario profanado, el dios olvidado que encendimos y que era de sus antepasados, o una maldición que cayó sobre uno de los suyos por algo que le hicimos. La frase sale de la ofensa ("Su diosa pide el cuenco que nos llevamos de Kud"). Va como `Razon` `{ k: "fe" }`, con el enviado y los avisos de la 9: un dios no salta el aviso.
+  - **`FeHook.perjurio(bando, dios)`.** La cláusula **juramento** de una tregua es un **voto** ante el dios nombrado; romperlo es la ofensa "voto" (favor −40) de ese dios contra quien rompe, con aviso en la carta que ofrece romperla y castigo con la escalera de siempre.
+  - **`MagiaHook.lance(choque, bando)`** devuelve `Modificador` con causa: la marca de guarda en una puerta (aguante +), la oscuridad que esconde (la emboscada no se ve), el cielo que avisa (la hueste no sorprende), la súplica respondida (niebla: fuerza del atacante −20 %). La magia de la colonia **no daña** en la guerra; un **desborde** sí puede, con los grados de golpe de la 9 y su regla de aviso antes de morir.
+  - **Lo que queda:** una batalla con milagro o con avatar puede volverse lugar de poder o santuario (la fase 9 anota el hecho; este diseño lo convierte).
+  - Maldecir a un enemigo **no existe** para la colonia.
+- **Varias ciudades (7b).** El dios es del pueblo; su poder suma los creyentes de todas las ciudades (las dormidas, por su resumen); cada ciudad puede tener su altar; los actos solo ocurren en la ciudad mirada, y en las dormidas como tasa (una sequía aliviada, una peste que retrocede) que se cuenta al despertar.
+- **Dificultad.** En `src/content/dificultad.ts`, cinco campos nuevos:
+
+| Campo | Calmo | Clásico | Caótico |
+| --- | --- | --- | --- |
+| Días de aviso antes de un castigo (`diosAvisoDias`) | 5 | 3 | 2 |
+| % de la fuerza del castigo (`diosCastigoPct`) | 50 | 100 | 130 |
+| % de lo rápido que se olvida una ofensa (`diosOlvidoPct`) | 200 | 100 | 70 |
+| % de la frecuencia de señales, favores y avatares (`diosActosPct`) | 80 | 100 | 160 |
+| Maldición que pasa a los hijos (`maldicionLinaje`) | no | no | sí |
+| % del riesgo de desborde de la magia (`desbordePct`) | 50 | 100 | 200 |
+| Antojos del dios caprichoso por año (`antojosAnio`) | 1 | 1 | 2 |
+
+  En los tres, toda la escalera vale: no hay castigo sin ofensa ni sin aviso. Los antojos, celos, regalos de doble filo y desbordes ("Lo desquiciado") no tienen aviso antes, pero sí su causa después.
+
+### Vista 3D (cimientos 5 y 19)
+
+Modelos por código, low-poly, color por vértice, en `src/tres/modelos/dioses.ts` (registrado por `modelos.ts`; muestras en `inventario.ts`):
+
+| Modelo | Estados | Alto (PC) / bajo (celular) |
+| --- | --- | --- |
+| Altar (`altar`) | espíritu dormido (piedras paradas de siempre, del modelo `senales`); despierto (la piedra del medio con una franja que late del color del dios); enfriado (se durmió) ; profanado (piedras caídas) | ≤ 300 / 160 triángulos |
+| Templo (`templo`) | dintel y altar; con reliquias en nichos; grande (Bronce: columnas cortas, escalones) | ≤ 900 / 500 |
+| Columna de luz (`luz_dios`) | escucha; responde | un cono sin luz propia, aditivo; en bajo, sin partículas |
+| Partículas de esfera (`esfera_fx`) | diez estilos (polvo dorado, chispas, niebla, pulso, gotas, esporas, sombras, nube, ondulación del piso, polillas) | solo alto; en bajo, un destello de un cuadro |
+| Señal en el cielo (`cielo_dios`) | nube quieta o velo de su color sobre la entrada; bajo tierra, la roca del altar y las vetas cercanas laten | un plano con degradé |
+| Avatar (`avatar`) | la forma del mito armada por partes (topo, anciana, gusano, pez, ave, gigante, tortuga, oso, polilla, zorro de humo…: las formas de `ESFERAS_DEF.forma`), grande (3 a 5 casillas), con el color del dios y sin sombra dura | ≤ 2500 / 1200; uno a la vez |
+| Marca (`marca`) | encendida; gastándose (late); muerta | se funde en la malla del muro como el grabado (`PiezaMalla`) |
+| Lanzador (en `colono`) | brazos alzados (ruego); sentado con halo (vigilia); ojos claros (brebaje); canas y espalda curva con la hondura alta; línea de luz en el gorro (tocado); maldiciones: siempre de pie (desvelado), manos grises (seco) | partes nuevas del colono, `soloAlto` las finas |
+| Lugar de poder (`lugar_poder`) | los cuatro, con su luz tenue | ≤ 200 / 100 |
+| Muerto que habla (`callado`) | el colono translúcido sentado frente a su tumba, con niebla | el mismo modelo del colono, material translúcido |
+
+**Color de cada dios:** sale de un hash de su nombre a una de 10 tintas que no chocan con las de la sociedad (ámbar de la doctrina y violeta del cisma se conservan como borde). **Se lee primero por forma y brillo:** lo divino brilla y no recibe luz; lo natural, no. **Costo de dibujo:** como mucho un avatar y 12 columnas o partículas a la vez; en el celular, sin partículas.
+
+**Pantalla.** El panel 🗿 pasa a **Dioses y espíritus**: cada dios con su poder en renglones, su favor (la barra de siempre), **lo que lo ofende** en una línea, lo que dio y lo que cobró, sus votos con plazo y sus creyentes; los dormidos, como hoy. La ficha suma "Hondura" con su barra en quien usa lo arcano y "Maldito: {nombre} ({por qué})". Todas las cartas nuevas respetan `LIMITES` (título 32, texto 230, opción 40) y los 44 px. El panel se carga con `import()` (`src/client/dioses-ui.ts`, reexportado en `paneles.ts`).
+
+**Lo que se cuenta.** Prefijos nuevos de la crónica (`cronica/api.ts`): `dios:` (despierta, señal, favor, aviso, castigo, milagro, avatar, duerme, olvidado), `magia:` (primera vez de cada técnica, marca que sostuvo, visión, mezcla fallida, habló con un muerto), `profanacion:` y `maldicion:`. Los actos de importancia 3 nombran el año. Las palabras de la magia salen de la lengua de cada cultura por conceptos (pedir, secreto, ojo abierto, hiel, silencio) y derivan en los dialectos de las ciudades hijas.
+
+### Lo que cuesta (cimiento 7)
+
+- **Dioses:** una pasada por día de O(dioses + creyentes) que reusa la lista de creyentes que ya arma la sociedad (meta: mediana < 1 ms con 500 creyentes y 10 dioses, como la sociedad hoy). Las ofensas llegan por ganchos de los sistemas que ya existen, en el momento en que pasa la cosa (sin barrer el mapa). Los dioses de los clanes, una vez por estación en el paso del exterior.
+- **Magia:** la hondura vive en el bloque (un mapa persona → número, solo de quienes usan lo arcano: decenas); las marcas son una lista (tope 64 por ciudad) con su casilla y su desgaste, consultada por los ganchos del derrumbe, la despensa, el sueño y la fauna con un índice por bloque de 16 × 16; la sensibilidad es pura.
+- **Meta por tick:** menos de 0,01 ms de media; nada en el tick salvo los ganchos (el resto, en la pasada del día en tajadas, como el saber).
+- **N1 y ciudades dormidas:** los favores y castigos como tasa en el resumen; nada por persona.
+- **Guardado:** bloques chicos (menos de 20 KB con todo despierto).
+
+### Las pruebas con semillas que lo validan
+
+| # | Prueba | Dónde | Cómo se mide |
+| --- | --- | --- | --- |
+| T1 | Determinismo y guardar y seguir igual a no guardar, con un dios despierto, una ofensa pendiente, un voto, cinco marcas, un lanzador con hondura 70 y una maldición | rápida, `src/core/dioses/dioses.test.ts` | `stateHash` igual guardando a mitad de un aviso |
+| T2 | **Lo de antes no cambia**: con el módulo instalado y ningún dios despierto, dos años de las semillas 1, 2026 y la partida guardada de la fase 7 dan el mismo `stateHash` de todos los bloques viejos que sin el módulo (ningún flujo viejo saca un número de más) | rápida | comparación de huellas por bloque |
+| T3 | **Ningún castigo sin aviso**: en 20 semillas × 100 años, cada `dios:castigo` tiene antes un `dios:aviso` del mismo dios y la misma ofensa con los días de su dificultad, y cada `maldicion:` tiene antes su `profanacion:` con la carta de aviso; ninguna muerte con causa divina sin señal en el lugar | lenta, partes en `src/core/dioses/partes/` (`reparto.ts`) | recorrido de la crónica |
+| T4 | **No es el botón de ganar**: las mismas 20 semillas con lo arcano en "Lo de siempre" y en "Nada": la comida queda en la banda de ECON-01 en las dos; las muertes y las hambrunas no difieren más de 15 %; los milagros ≤ 1 por dios cada 10 años; lo que la magia ahorra ≤ 10 % de las pérdidas | lenta, partes | métricas de `events/` y un contador de lo ahorrado por gancho |
+| T5 | **Despiertan, pero no siempre**: en 20 semillas × 100 años, al menos 10 despiertan un dios y como mucho 18; al menos 3 tienen un segundo dios (cisma u olvidado) o uno que se durmió | lenta, partes | crónica |
+| T6 | Costo: 500 creyentes, 10 dioses, 64 marcas y 20 lanzadores | rápida con `testing/perf.ts` | pasada del día mediana < `perfLimit(1)`; tick +0,01 ms |
+| T7 | Contenido: cada esfera tiene ofensa, favor, castigo, señal, milagro, expiación y textos dentro de `LIMITES`; cada técnica tiene `seVe` y su riesgo | `content.test.ts` | lista |
+| T8 | Historia: con dioses previos, `huellaHistoria` de los 20 mundos de la 8a no cambia (los dioses van aparte) y cada santuario tiene dios con nombre | rápida | huella |
+| T9 | Vista: el inventario tiene muestra de cada modelo nuevo; capturas en PC (1080p) y Pixel 7 (384 px) del panel, las cartas, el altar despierto, una marca y el avatar | `modelos.test.ts` y Playwright | capturas en el scratchpad, nunca en `docs/` |
+| T10 | Lo inesperado se lee después: cada suceso divino o arcano sin aviso tiene su cadena de causas en la crónica | lenta, partes | recorrido de la crónica |
+| T11 | Cadenas: en 20 semillas × 100 años, una cadena de 3 eslabones o más que empieza en un dios o en la magia: Caótico ≥ 15, Clásico ≥ 8, Calmo ≥ 3 | lenta, partes | crónica (`dios:`, `magia:` y el hecho que cierra) |
+
+### Tramos paralelos y sus contratos
+
+El primero es corto y abre los demás, que pueden ir a la vez.
+
+| Tramo | Qué | Archivos propios | Contrato que expone o usa | Bloque y flujo | Depende de |
+| --- | --- | --- | --- | --- | --- |
+| **MD0 · Contrato y contenido** | Tipos, ganchos vacíos y textos | `src/core/dioses/api.ts`, `src/core/magia/api.ts`, `src/content/dioses.ts`, `src/content/magia.ts`; campos nuevos en `dificultad.ts`; `st.arcano` (ganchos que no hacen nada) en `events/state.ts`; prefijos en `cronica/api.ts` | Expone todos los tipos de abajo | — | Nada |
+| **MD1 · Los que despiertan** | Despertar, poder, ofensas, escalera de actos, votos, celos, quien reza por todos, súplica; la religión de la fase 7 leyendo al dios | `src/core/dioses/index.ts`, `src/core/dioses/ofensas.ts`, `src/client/dioses-ui.ts` | `diosesOf(sim)`: `DiosesVista`; llena `st.arcano.*` de los favores y castigos; lee `Lore.st.spirits` y la doctrina por `Sociedad` (sin cambiar sus bloques) | "dioses" FORMAT 1; flujos "dioses" y "dioses-actos" | MD0 |
+| **MD2 · Ruego, Marcas y Vigilia** | Sensibilidad, hondura, las técnicas como saber, el ajuste de tres niveles, marcas con desgaste, lugares de poder | `src/core/magia/index.ts`, `src/core/magia/marcas.ts`, `src/core/magia/lugares.ts`; saberes al final de `src/content/saber.ts`; el dominio "arcano" en `saber/api.ts` | `magiaOf(sim)`: `MagiaVista`; usa `DiosesApi.pedir` (con un dios de prueba si MD1 no está) | "magia" FORMAT 1; flujo "magia" | MD0 |
+| **MD3 · Profanación, maldiciones y reliquias** | Profanaciones con aviso, las tres maldiciones, levantarlas, reliquias consagradas | `src/core/dioses/maldiciones.ts`, `src/core/dioses/reliquias.ts` | `Maldicion`; usa `ObjetosConDueno` y la elaboración para consagrar; `MudadoHook.cuerpo` (si no hay criaturas, fiera de la fauna) y `alMorir` de `MagiaCriaturasHook` | "maldiciones" FORMAT 1; flujo "maldicion" | MD0; MD1 para probar con dioses reales |
+| **MD4 · Mezcla y Callada** | Remedios y brebajes; hablar con los muertos y recuperar saber | `src/core/magia/mezcla.ts`, `src/core/magia/callada.ts` | Usa `esencia` de `MagiaCriaturasHook` y `saber.devolver` (un portador a medias) | dentro de "magia" (FORMAT 2) | MD2; criaturas para los materiales |
+| **MD5 · Vista 3D y pantalla** | Los modelos de la tabla, la galería, el panel, las cartas, `?demo=dioses` | `src/tres/modelos/dioses.ts`, `src/client/dioses-demo.ts`, partes nuevas de `colono` | Lee `Snapshot.tres.dioses` (`DiosesFoto`) | — | MD0 (con fixtures); MD1 y MD2 para lo real |
+| **MD6 · El mundo** | Dioses de la historia previa, santuarios, dioses de los clanes y sus rumores, agravio "profanación", el legado | `src/core/historia/dioses.ts`, cambios chicos en `ruinas.ts`, `exterior/index.ts`, `legado.ts`, `comercio` (agravio) | `HistoriaPrevia.dioses?: DiosPrevio[]` (opcional, con la misma regla de versión del generador que `HistoriaPrevia.bestias` de las criaturas; sin él se genera de la semilla al cargar); da `FeHook` a la 9 | dentro de "historia", "exterior" FORMAT 2 | MD0, MD1 |
+| **MD7 · Eras** | Esferas nuevas por era y el crecimiento de las escuelas | Con la fase 10 | `ESFERAS` crece al final (los índices viejos no cambian) | — | MD1, MD2, fase 10 |
+
+**El contrato (MD0), en resumen** (los nombres son el contrato; el detalle lo fija MD0):
+
+```ts
+// src/core/dioses/api.ts
+export type ActoK = "senal" | "favor" | "aviso" | "castigo" | "milagro" | "avatar" | "antojo" | "celos" | "doble_filo" | "partido";
+export interface Eslabon { hecho: number; causa: string } // la cadena que arma el "¿Por qué?" (hasta 5)
+export type OfensaK = Esfera | "profanacion" | "voto";
+export interface Ofensa { dios: number; k: OfensaK; causa: string; dia: number; avisoDia: number; persona: number }
+export interface Voto { dios: number; que: string; plazo: number; de: number }
+export interface DiosEstado { espiritu: number; origen: "propio" | "olvidado" | "nuevo"; despierto: number; dormido: number;
+  ofensas: Ofensa[]; votos: Voto[]; ultimoFavor: number; ultimoMilagro: number; tocado: number }
+export interface DiosesApi {
+  despierto(espiritu: number): boolean;
+  poder(espiritu: number): { total: number; causas: { texto: string; n: number }[] };
+  ofender(k: OfensaK, causa: string, persona: number, casilla?: number): void; // lo llaman los sistemas
+  ofenderia(k: OfensaK, casilla?: number): string | null; // para el aviso en la tarjeta antes del toque
+  pedir(espiritu: number, favor: Esfera, quien: number): "si" | "no_responde" | "sin_poder";
+}
+// events/state.ts: lo que consultan los sistemas sin importar dioses ni magia
+export interface ArcanoGanchos {
+  derrumbe(i: number): string | null;   // causa si no cae (marca de firmeza, montaña quieta)
+  podrir(i: number): number;            // % de lo que se pudre (100 sin nada)
+  cuencaPiso(c: number): number;        // nivel mínimo en sequía (0 sin nada)
+  avisoExtra(k: string): number;        // días más de aviso (cielo, sueños, visión)
+  umbral(i: number): boolean;           // marca de guarda: la bestia no cruza
+  esconde(): boolean;                   // oscuridad que esconde en una huida
+}
+// src/core/magia/api.ts
+export interface TecnicaDef { id: string; escuela: "ruego" | "marca" | "vigilia" | "mezcla" | "callada";
+  saber: string; hondura: number; tope: string; riesgo: string }
+export interface Marca { k: "firmeza" | "frescor" | "guarda" | "calma" | "hallazgo"; i: number; c: number; desgaste: number; autor: number; dia: number }
+// Criaturas: se usa MagiaCriaturasHook de src/core/criaturas/api.ts (donDe, esencia, alMorir, ofrenda) con los nombres
+// de su diseño; la magia le agrega solo esto, para el Mudado:
+export interface MudadoHook { cuerpo(esfera: Esfera): number | null } // especie del bestiario; null = fiera de la fauna
+// Fase 9: FeHook { ganas(clan), perjurio(bando, dios) } y MagiaHook { lance(choque, bando): Modificador[] } de su contrato
+```
+
+**Lo desquiciado, por tramo:** antojos, celos, doble filo y tomar partido van en MD1 (flujo propio "dioses-antojo", para que cambiar su frecuencia no mueva los demás actos); los desbordes de Ruego, Marcas y Vigilia en MD2 y los de Mezcla y Callada en MD4 (flujo "magia-desborde"); los detonantes para los sucesos raros (6d) y la cadena del "¿Por qué?" (`Eslabon`) en MD0, con su registro en `events/rarezas/`.
+
+Los archivos compartidos (`events/state.ts`, `cronica/api.ts`, `dificultad.ts`, `saber/api.ts`, `protocol.ts`, `worker.ts`) se tocan solo en MD0 y con agregados al final.
+
+### Lo primero que se puede implementar
+
+MD0 y, encima, de MD1 solo el despertar, el poder en renglones, la ofensa de la doctrina con su aviso antes del toque y el castigo espejo de la piedra y del fuego; de MD5, el altar despierto y el panel. Con eso ya se juega la promesa: un dios que se ve despertar, que dice qué lo ofende y que avisa antes de cobrar.
 
 ## Vista 3D: modelos (2026-12-23, tramo 2 del paso a 3D)
 
@@ -4233,6 +4663,8 @@ Capturas de verificación (Pixel 7 y 384 px): `/tmp/claude-0/s/548215010341/scra
 | Objetos (vista.ts) | Mueble: arcón | `objetos` | fino | vista tipo 15 |
 | Objetos (vista.ts) | Mueble: estante | `objetos` | común | vista tipo 15 |
 | Objetos (vista.ts) | Nicho con pieza de prueba | `objetos` | vasija | vista tipo 16 |
+| Objetos (vista.ts) | Montón de leña | `objetos` | lleno; casi vacío; vacío | vista tipo 19 |
+| Objetos (vista.ts) | Tumba sin piedra | `objetos` | montículo de tierra | vista tipo 20 |
 | Objetos (vista.ts) | Manta doblada sobre la cama | `objetos` | — | oficios 17 |
 | Objetos (vista.ts) | Tablas secándose | `objetos` | — | oficios 18 |
 | Objetos (vista.ts) | Humo del ahumadero, horno, fosa y tina | `humo` | partículas | vista n > 0 |
@@ -4985,6 +5417,7 @@ Leyenda: ✅ cerrada · ◐ en curso o hecha en parte · ○ por hacer. Las cond
 | 8 | ◐ 8a historia previa (22 dic, rama `fase8-historia`); 8c mundo exterior y director (22 dic, rama `fase8-mundo`: rumores, huestes con aviso, refugiados, pedidos, dificultad; ver "Fase 8: mundo exterior y director"); ○ 8b y 8d (ver "Historia previa y mundo exterior (fase 8)") | 4, 6, 6d; 7b para las ciudades viejas del pueblo | *(review)* En 20 mundos, el parecido medio de sus historias previas es ≤ 0,25; en una partida de 30 años al menos una ruina, objeto o rencor del pasado aparece en la crónica de la colonia; generar la historia tarda menos de un minuto en el teléfono |
 | 8e | ○ diseño hecho (23 dic, rama `criaturas-diseno`: "Criaturas fantásticas", tramos C0 a C6) | 8 (8a, 8b, 8c), 6g; en paralelo con la 9 | Las pruebas 1 a 8 de "Criaturas fantásticas": ningún daño de criatura sin dos señales antes, la estrategia que responde no pierde ninguna colonia por criaturas, la leyenda llega a la crónica en la mitad de 20 partidas de 30 años, y el costo cumple la meta |
 | 9 | ○ diseñada el 23 de diciembre de 2026 (rama `fase9-diseno`; ver "Fase 9: guerra y diplomacia": tramo 0 de contrato y tramos 9a a 9g en paralelo) | 7, 7b, 7c, 6g tramo 2 (armas), 8c | *(review)* En 20 partidas de 100 años, al menos una guerra nace de un agravio o una codicia que la crónica cuenta, y 30 años después siguen sus viudas, rencores o ruinas en la crónica y en la relación con ese pueblo |
+| MD (magia y dioses) | ○ (diseño del 23 dic, "Magia y dioses") | 7 tramo 2, 5, 6g; 8a y 8b para los dioses olvidados; criaturas para la Mezcla y el Mudado | T3, T4 y T5 de "Magia y dioses": ningún castigo sin aviso, la magia no saca a la comida de la banda de ECON-01, y en 20 semillas × 100 años despierta un dios en 10 a 18 |
 | 10 | ○ | 6b-3, 6c-3, 6g, 7, 7b, 7c | *(review)* En 20 semillas de 300 años con la estrategia de las pruebas, al menos una llega a la Pólvora y menos de la mitad pasa del Hierro; cada saber nuevo pasa la prueba de `seVe`; lo nuevo de cada era suma menos de 0,02 ms por tick |
 | 11 | ○ | 10 | *(review)* La última era se alcanza en alguna semilla larga de las pruebas y en menos de 1 de cada 10; la electricidad no corta al azar |
 
@@ -5025,7 +5458,7 @@ Estas decisiones cambian el diseño de fondo y son tuyas; la propuesta de arriba
 1. **Cómo pasa el tiempo.** Confirmada por ti el 18 de diciembre: una colonia continua en tiempo real con pausa y velocidades, como RimWorld, con avance rápido de temporada cuando está estable. Las eras avanzan a lo largo de generaciones de esa colonia.
 2. **Qué dirige el jugador a medida que crece.** Decidida en parte: se juega una colonia con control de RimWorld. *Propuesta del 18 de diciembre ("Varias ciudades y mapas grandes"), a pedido tuyo:* desde el Asentamiento el pueblo funda otras ciudades; el jugador mira y maneja una a la vez con el control de siempre, y a las demás les da órdenes de alto nivel desde la principal (encargo, tributo, gobernador, envíos).
 3. **Cómo termina.** ¿La última era es una meta con final, o el juego es abierto y sigue para siempre? *Decidida por David el 23 de diciembre de 2026: "El juego es abierto". No hay final: la última era no cierra la partida, que sigue mientras el jugador quiera.*
-4. **Magia y criaturas.** ¿Mundo “realista” donde lo fantástico es solo creencia, o hay magia, monstruos y dioses que actúan de verdad? *Decidida por David el 19 de diciembre de 2026: lo fantástico es solo creencia (espíritus de la roca, mitos, sucesos raros con causa natural que la gente lee como señal). No hay magia ni monstruos que actúen de verdad.* *Cambiada en parte por David el 23 de diciembre de 2026: "la idea es que hayan criaturas fantásticas con mecánicas asociadas como en dwarf fortress". Hay criaturas fantásticas que existen de verdad, cada una con mecánicas propias (diseñado el 23 de diciembre de 2026: "Criaturas fantásticas", fase 8e). Y luego: "Que haya magia real" y "Y dioses reales" (23 de diciembre de 2026): la magia y los dioses existen y actúan de verdad (diseño pendiente: "Magia y dioses").*
+4. **Magia y criaturas.** ¿Mundo “realista” donde lo fantástico es solo creencia, o hay magia, monstruos y dioses que actúan de verdad? *Decidida por David el 19 de diciembre de 2026: lo fantástico es solo creencia (espíritus de la roca, mitos, sucesos raros con causa natural que la gente lee como señal). No hay magia ni monstruos que actúen de verdad.* *Cambiada en parte por David el 23 de diciembre de 2026: "la idea es que hayan criaturas fantásticas con mecánicas asociadas como en dwarf fortress". Hay criaturas fantásticas que existen de verdad, cada una con mecánicas propias (diseñado el 23 de diciembre de 2026: "Criaturas fantásticas", fase 8e). Y luego: "Que haya magia real" y "Y dioses reales" (23 de diciembre de 2026): la magia y los dioses existen y actúan de verdad (diseño en "Magia y dioses", 23 de diciembre de 2026: los espíritus que la colonia sostiene despiertan como dioses con causa legible; la magia es saber con precio y a veces se desboca).*
 5. **Otros pueblos.** ¿Solo enanos de culturas distintas, o también otras razas propias del juego? *Decidida por David el 19 de diciembre de 2026: solo enanos de culturas distintas, cada clan con su lengua (fase 6).*
 6. **Legado entre partidas.** ¿Quieres que una nueva partida pueda empezar en el mismo mundo, siglos después, entre las ruinas de la anterior? *Pendiente. La 8d (22 de diciembre de 2026) dejó preparado lo que no compromete y no se ve (`legadoDe` y `sumarLegado` en `src/core/historia/legado.ts`): si dices que sí, falta la opción al terminar o empezar una partida.*
 7. **Estilo visual.** ¿Símbolos tipo texto, mosaicos 2D sencillos o pixel art? *Decidida, y confirmada por David el 19 de diciembre de 2026: pixel art generado por código. Cambiada por David el 23 de diciembre de 2026: 3D low-poly generado por código (ver "Vista 3D" y `src/tres/`); el pixel art queda solo en el 2D de respaldo.*
@@ -5037,6 +5470,9 @@ Estas decisiones cambian el diseño de fondo y son tuyas; la propuesta de arriba
 11. **Muerte en batalla (fase 9).** ¿Quieres que enanos con nombre puedan morir en una batalla en el nivel clásico? *Propuesta (23 de diciembre de 2026, "Fase 9: guerra y diplomacia", regla 10):* sí, pero solo por **herida de muerte**, con 6 a 24 horas de aviso para llevarlo adentro y curarlo; en calmo nadie muere por guerra y en caótico se puede morir en el acto, dicho antes en la carta.
 12. **Conquista (fase 9 y 10).** ¿Quieres poder tomar la ciudad de otro clan y hacerla tuya? *Propuesta:* en la fase 9 no; sí el **vasallaje** desde el Hierro (el clan vencido te paga tributo y sigue tus guerras), y la conquista con la fase 10 si la quieres.
 13. **El mapa del mundo en 3D.** Las huestes, rutas cortadas y prendas de la fase 9 se dibujan en el mapa del mundo, que hoy es un panel. ¿Lo quieres también en 3D? *Propuesta:* en la fase 9 sigue como panel (es interfaz, cimiento 19) y todo lo que llega al mapa local se ve en 3D; un mapa del mundo en 3D (relieve low-poly con las huestes andando) como tarea aparte del paso a 3D.
+14. **Tono de los dioses.** ¿Cercanos y caseros (espíritus de la roca que se enojan como abuelos y se contentan con una lasca) o lejanos y terribles? *Propuesta del agente ("Magia y dioses", 23 de diciembre de 2026): cercanos en la Piedra Viva y el Asentamiento, más grandes y terribles con las eras (templos, avatares, reinos), siempre con causa y aviso.*
+15. **¿Un dios puede morir para siempre?** *Propuesta: no; sin creyentes se duerme y queda en la crónica, y puede volver a despertar desde su altar o desde las ruinas. Si prefieres que muera, se borra del panteón y su altar queda como ruina sin dueño.*
+16. **¿Los muertos se levantan?** *Propuesta: la colonia puede hablar con sus muertos (la Callada, con precio) pero no levantarlos; levantar muertos existe solo fuera (el nigromante como amenaza, con el diseño de criaturas y la fase 9). Si quieres que la colonia pueda, entra como lo más prohibido, con la ofensa de todos los demás dioses.*
 
 ## Fuentes
 
@@ -5082,3 +5518,4 @@ Estas decisiones cambian el diseño de fondo y son tuyas; la propuesta de arriba
 **Elaboración** (leídas con curl el 18 de diciembre de 2026). Dwarf Fortress Wiki: [Item quality](https://dwarffortresswiki.org/index.php/Item_quality), [Item value](https://dwarffortresswiki.org/index.php/Item_value), [Decoration](https://dwarffortresswiki.org/index.php/Decoration), [Glaze](https://dwarffortresswiki.org/index.php/Glaze), [Masterwork](https://dwarffortresswiki.org/index.php/Masterwork), [Strange mood](https://dwarffortresswiki.org/index.php/Strange_mood), [Wear](https://dwarffortresswiki.org/index.php/Wear), [Workshop](https://dwarffortresswiki.org/index.php/Workshop), [Work order](https://dwarffortresswiki.org/index.php/Work_order). RimWorld Wiki: [Quality](https://rimworldwiki.com/wiki/Quality), [Mental inspiration](https://rimworldwiki.com/wiki/Inspiration), [Stuff](https://rimworldwiki.com/wiki/Stuff), [Bill](https://rimworldwiki.com/wiki/Bills), [Crafting](https://rimworldwiki.com/wiki/Crafting), [Deterioration](https://rimworldwiki.com/wiki/Deterioration), [Art](https://rimworldwiki.com/wiki/Art), [Production specialist](https://rimworldwiki.com/wiki/Production_specialist). Wikipedia: [Pottery](https://en.wikipedia.org/wiki/Pottery), [Pit fired pottery](https://en.wikipedia.org/wiki/Pit_fired_pottery), [Kiln](https://en.wikipedia.org/wiki/Kiln), [Ceramic glaze](https://en.wikipedia.org/wiki/Ceramic_glaze), [Wood ash](https://en.wikipedia.org/wiki/Wood_ash), [Potter's wheel](https://en.wikipedia.org/wiki/Potter%27s_wheel), [Basket weaving](https://en.wikipedia.org/wiki/Basket_weaving), [Spindle whorl](https://en.wikipedia.org/wiki/Spindle_whorl), [Warp-weighted loom](https://en.wikipedia.org/wiki/Warp-weighted_loom), [Tanning (leather)](https://en.wikipedia.org/wiki/Tanning_(leather)), [Hafting](https://en.wikipedia.org/wiki/Hafting), [Flint knapping](https://en.wikipedia.org/wiki/Flint_knapping), [Cooperage](https://en.wikipedia.org/wiki/Cooperage), [Pole lathe](https://en.wikipedia.org/wiki/Pole_lathe), [Glassblowing](https://en.wikipedia.org/wiki/Glassblowing), [Terra sigillata](https://en.wikipedia.org/wiki/Terra_sigillata), [Mason's mark](https://en.wikipedia.org/wiki/Mason%27s_mark), [Hallmark](https://en.wikipedia.org/wiki/Hallmark), [Masterpiece](https://en.wikipedia.org/wiki/Masterpiece), [Apprenticeship](https://en.wikipedia.org/wiki/Apprenticeship), [Journeyman](https://en.wikipedia.org/wiki/Journeyman), [Guild](https://en.wikipedia.org/wiki/Guild), [Kintsugi](https://en.wikipedia.org/wiki/Kintsugi), [Sumptuary law](https://en.wikipedia.org/wiki/Sumptuary_law), [Craft production](https://en.wikipedia.org/wiki/Craft_production), [Vintage Story](https://en.wikipedia.org/wiki/Vintage_Story), [Stonehearth](https://en.wikipedia.org/wiki/Stonehearth), [Kenshi (video game)](https://en.wikipedia.org/wiki/Kenshi_(video_game)), [Anno 1800](https://en.wikipedia.org/wiki/Anno_1800). No se pudieron abrir desde la red de la sesión la wiki de Vintage Story ni las de Fandom (Kenshi, Stonehearth, Going Medieval, Banished, Anno), y la página de Wikipedia de Going Medieval y de Banished no respondió: lo que se dice de Kenshi, Stonehearth, Going Medieval, Banished y Anno sale de la memoria, y de Vintage Story, de su artículo en Wikipedia. La API de Wikipedia limitó los pedidos ("too many requests"); se leyeron las páginas comunes.
 
 **Fase 9: guerra y diplomacia** (leídas el 23 de diciembre de 2026). Wiki de Dwarf Fortress: [Siege](https://dwarffortresswiki.org/index.php/Siege). Wiki de RimWorld: [Goodwill](https://rimworldwiki.com/wiki/Goodwill), [Raid](https://rimworldwiki.com/wiki/Raid), [Downed](https://rimworldwiki.com/wiki/Downed). La wiki de Crusader Kings III (ck3.paradoxwikis.com) no se pudo abrir desde la sesión; lo de Crusader Kings, Going Medieval, Battle Brothers y Frostpunk 2 es conocimiento general de esos juegos.
+**Magia y dioses** (23 de diciembre de 2026). Leídas: RimWorld Wiki, [Psycasts](https://rimworldwiki.com/wiki/Psycasts) y [Anomaly](https://rimworldwiki.com/wiki/Anomaly); PC Gamer, [Tarn Adams sobre el sistema de magia](https://www.pcgamer.com/dwarf-fortress-creator-tarn-adams-talks-about-simulating-the-most-complex-magic-system-ever) y [la actualización de mito y magia](https://www.pcgamer.com/games/sim/holy-crap-its-happening-dwarf-fortress-gets-its-first-myth-and-magic-update-later-this-year-bringing-each-players-world-its-own-procedural-magic-system/). La wiki de Dwarf Fortress respondió 429 (demasiados pedidos): lo de dioses, templos, profanación, vampiros, licántropos, nigromantes y artefactos sale de lo que ya sabíamos y de las páginas citadas en la fase 3 ([deidades](https://dwarffortresswiki.org/Deity), [templos](https://dwarffortresswiki.org/Temple), [criaturas nocturnas](https://dwarffortresswiki.org/Night_creature)).

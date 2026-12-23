@@ -197,6 +197,11 @@ describe("eras: las razones de cada medidor (REV5-03)", () => {
     expect(born.label).toMatch(/\(0 de \d+\)/);
     const en = ms.find((m) => m.id === "energia")!;
     expect(en.reasons.some((r) => r.label.startsWith("años con excedente (0 de "))).toBe(true);
+    // Cabos de la fase 8: la parte dice cómo y cuándo se cuenta (al cerrar el año, con 10 raciones por enano).
+    const exc = en.reasons.find((r) => r.label.startsWith("años con excedente"))!;
+    expect(exc.nota).toContain("al cerrar cada año");
+    expect(exc.nota).toContain("10 raciones");
+    expect(exc.nota).toMatch(/cierra en \d+ días/);
     for (const m of ms) for (const r of m.reasons) if (r.max !== undefined) expect(r.value).toBeLessThanOrEqual(r.max);
   });
 });

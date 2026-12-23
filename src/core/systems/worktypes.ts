@@ -89,6 +89,12 @@ export const JOB_REGAR = 30;
  */
 export const JOB_COCER = 44;
 export const isFarmJob = (kind: number): boolean => kind >= JOB_SEMBRAR && kind <= JOB_REGAR;
+/**
+ * Cabos de la fase 8 (historia/ruinas.ts, 2026-12-23): ir a mirar una ruina cercana de la que se sabe (lo contaron al
+ * llegar). Lo crea y lo da la ruina al más curioso que esté libre; se trabaja desde una vecina. Combate (como cazar:
+ * salir lejos). Número alto: 60 a 62 son de aire y agua-obras.
+ */
+export const JOB_EXPLORAR = 63;
 /** Distancia (Chebyshev, mismo nivel) desde la que se puede cazar: lanza o piedra con honda. */
 export const HUNT_RANGE = 3;
 
@@ -133,7 +139,7 @@ export function skillOfMark(mark: Mark | number): number {
   if (mark === Mark.Pulir || mark === Mark.Grabar) return SKILL_ARTESANIA;
   if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO || mark === JOB_TAPAR) return SKILL_CONSTRUCCION;
   if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH || mark === JOB_NASA || isFarmJob(mark)) return SKILL_AGRICULTURA;
-  if (mark === JOB_HUNT) return SKILL_COMBATE;
+  if (mark === JOB_HUNT || mark === JOB_EXPLORAR) return SKILL_COMBATE;
   if (mark === JOB_COOK) return SKILL_COCINA;
   if (mark === JOB_CARVE || mark === JOB_COCER) return SKILL_ARTESANIA;
   return SKILL_MINERIA;

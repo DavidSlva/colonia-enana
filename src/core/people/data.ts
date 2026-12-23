@@ -464,6 +464,8 @@ export const THOUGHTS = [
   { id: "olor_tina", label: "Duerme cerca de la tina de curtir: huele fuerte", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
   // Ficha G32: las abarcas del abrigo de cuero curtido, en la estación fría (agregado al final: el orden se guarda)
   { id: "pies_secos", label: "Pies secos en sus abarcas", mood: 1, duration: D, stack: 1, stackPct: 0, memory: null },
+  // Cabos de la fase 8 (sitio.ts, tumbas apartadas): duerme o come junto a las tumbas (agregado al final: el orden se guarda)
+  { id: "tumbas_cerca", label: "Duerme o come junto a las tumbas", mood: -1, duration: D, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

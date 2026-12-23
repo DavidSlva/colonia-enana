@@ -249,7 +249,7 @@ export function taskLabel(sim: Sim, st: SystemsState, a: number): string {
   if (a < st.extra.capacity && st.extra.drafted[a] === 1) return st.extra.hasPath(a) ? "Reclutado: moviéndose" : "Reclutado";
   const id = ag.job[a];
   if (id >= 0 && st.jobs.target[id] >= 0) {
-    if (st.jobs.kind[id] === JOB_BURY) return act === Activity.Working ? "Cavando una tumba" : "Caminando hacia el difunto";
+    if (st.jobs.kind[id] === JOB_BURY) return act === Activity.Working ? "Cavando una tumba" : (st.llevaLabel?.(a) ?? "Caminando hacia el difunto");
     if (st.jobs.kind[id] === JOB_FORAGE) return act === Activity.Working ? "Recolectando hongos silvestres" : "Buscando comida";
     const custom = st.jobs.custom[st.jobs.kind[id]];
     if (custom) return custom.label(act === Activity.Working);
