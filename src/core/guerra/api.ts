@@ -288,6 +288,9 @@ export interface Modificador {
   aguante: number;
   golpes: Golpe[];
   causa: string;
+  /** Aguante que suma (o resta) a la puerta trancada de quien defiende, si `bando` es el que defiende (la marca de
+   * guarda de la magia). Se aplica una vez, en el lance en que llega. */
+  puerta?: number;
 }
 
 // ─── Lo que ve la pantalla (Snapshot.guerra) ────────────────────────────────────────────────────────────────────────

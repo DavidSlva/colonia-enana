@@ -1616,3 +1616,17 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 ### VISTA3D-CAMARA · La cámara la maneja el jugador (pedido de David) · P1 · M (2026-12-23)
 - ✅ **Hecho (rama `tres-camara`).** Nada mueve ni gira la cámara sola (la prueba de calidad mide la vista del jugador; sin inercia; elegir un colono no la mueve; la mínima ya no es cenital; "Ver"/"ir a" solo el centro, 0,26 s). Giro, inclinación 25°–85° y distancia con ratón (derecho), teclado (Q/E, Z/X o T/G, + / −, Inicio) y dos dedos (pellizco, giro, inclinar en vertical); botones ⟲ ⌂ ⟳; ángulo recordado. Excavar arrastrando un dedo en el celular marca. Pista de bienvenida para 3D. Decisión "La cámara la maneja el jugador".
 - Queda: medir la vista rasante lejana en el teléfono de David (si pesa, tope de distancia o niebla por calidad).
+
+- Queda: los modelos de todo lo que dibuja el 2D (rama `tres-modelos`); medir en el teléfono de David (`tres.html?bench=1` y el juego en Auto: el registro dice qué eligió); las pistas que dicen "dos dedos" (en el 3D un dedo mueve la vista); cambiar de baja a alta a mano no prende el antialias hasta recargar; tramo 3 (atajos, ratón encima, paneles en columna); WebGPU.
+
+## Magia y dioses (diseño del 23 de diciembre de 2026)
+
+Tramos de "Magia y dioses" en `docs/diseno.md`; cada uno trae sus pruebas (T1 a T9).
+
+- **MD0 · Contrato y contenido** · S · tipos de `dioses/api.ts` y `magia/api.ts`, `ArcanoGanchos` vacíos en `events/state.ts`, textos y campos de dificultad. **CA:** `npm test` igual que antes (T2) y T7.
+- **MD1 · Los que despiertan** · L · depende de MD0. **CA:** T1, T2, T6 y, en Actions, T3 y T5.
+- **MD2 · Ruego, Marcas y Vigilia** · L · depende de MD0. **CA:** T1, T4 (en Actions), T6.
+- **MD3 · Profanación, maldiciones y reliquias** · M · depende de MD0 (y MD1 para lo real). **CA:** T3.
+- **MD4 · Mezcla y Callada** · M · depende de MD2 y del diseño de criaturas.
+- **MD5 · Vista 3D y pantalla** · L · depende de MD0. **CA:** T9 con capturas en PC y Pixel 7.
+- **MD6 · El mundo** · M · depende de MD0 y MD1. **CA:** T8.

@@ -205,6 +205,11 @@ describe("lance y aguante", () => {
     const r = lance(new Rng(5, "choque"), grupo(10), grupo(40, 100), lugar, [], { lance: 1, defiende: 0, dificultad: "clasico" });
     expect(r.puerta).toBeLessThan(200);
     expect(r.golpes.every((g) => g.bando === 1)).toBe(true);
+    const guarda: Modificador = { bando: 0, fuerzaPct: 0, aguante: 0, golpes: [], causa: "La marca de guarda en la puerta", puerta: 50 };
+    const g2 = lance(new Rng(5, "choque"), grupo(10), grupo(40, 100), lugar, [guarda], { lance: 1, defiende: 0, dificultad: "clasico" });
+    expect(g2.puerta).toBe(r.puerta + 50);
+    const sinCausa = lance(new Rng(5, "choque"), grupo(10), grupo(40, 100), lugar, [{ ...guarda, causa: "" }], { lance: 1, defiende: 0, dificultad: "clasico" });
+    expect(sinCausa.puerta).toBe(r.puerta);
   });
 
   it("más golpes, o más graves, nunca suben el aguante", () => {

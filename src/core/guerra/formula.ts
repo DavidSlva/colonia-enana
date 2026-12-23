@@ -227,6 +227,7 @@ export function lance(rng: Azar, a: Luchador[] | GrupoResumido, b: Luchador[] | 
   const fb = fuerzaGrupo(b, lugar, mods, 1, o.defiende);
   const causas = [`Fuerza ${fa.fuerza} contra ${fb.fuerza}`, ...fa.causas, ...fb.causas];
   let puerta = Math.max(0, o.puerta ?? lugar.puerta);
+  if (puerta > 0) for (const m of mods) if (m.bando === o.defiende && m.puerta && modValido(m)) puerta = Math.max(0, puerta + (m.puerta | 0));
   const golpes: Golpe[] = [];
   const atacaFuerza = o.defiende === 0 ? fb.fuerza : fa.fuerza;
   let fuerzaContraA = fb.fuerza;
@@ -301,7 +302,7 @@ function sinCaidos(g: Luchador[] | GrupoResumido, golpes: readonly Golpe[], lado
 
 export interface ResumidoOpciones {
   dificultad: DificultadId;
-  /** Modificadores de todo el choque (magia, criaturas). Los golpes que traen se dan en el primer lance. */
+  /** Modificadores de todo el choque (magia, criaturas). Los golpes y la puerta que traen cuentan en el primer lance. */
   mods?: readonly Modificador[];
   /** Si defiende su casa cada lado (suma aguante). */
   casa?: [boolean, boolean];
@@ -327,7 +328,7 @@ export function resolverResumido(rng: Azar, e: ChoqueEntrada, o: ResumidoOpcione
   let quien: "nosotros" | "ellos" | null = null;
   let lances = 0;
   const sinTrampas: Lugar = { ...e.lugar, trampas: [] };
-  const sinGolpes: Modificador[] = mods.map((m) => ({ ...m, golpes: [] }));
+  const sinGolpes: Modificador[] = mods.map((m) => ({ ...m, golpes: [], puerta: 0 }));
   for (let l = 1; l <= max; l++) {
     lances = l;
     const lugar = l === 1 ? e.lugar : sinTrampas;
