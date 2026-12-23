@@ -1526,6 +1526,22 @@ class StoneAgeSystem {
     sim.say(fuel > 0 ? `Se encendió una hoguera.${risk}` : `Se armó una hoguera, pero falta combustible: los huertos 🌱 dan tallos secos, y excavar tierra u hongos, raíces y tallos.${risk}`);
   }
 
+  /**
+   * El sitio ideal (sitio.ts, carta "La hoguera quedó en mal sitio", aceptada): la hoguera de `from` pasa a `to` (suelo
+   * libre del mismo nivel) con sus piedras y su fuego; no cuesta piedra ni combustible. ¿Se movió?
+   */
+  moverHoguera(from: number, to: number): boolean {
+    const m = this.sim.map;
+    const s = this.s;
+    const h = s.hearthPos.indexOf(from);
+    if (h < 0 || m.tiles[from] !== Tile.Hearth || to < 0 || to >= m.size || m.tiles[to] !== Tile.Open || m.marks[to] !== Mark.None || this.st.jobs.jobAt[to] >= 0) return false;
+    if (m.zOf(from) !== m.zOf(to)) return false;
+    m.setTile(from, Tile.Open);
+    m.setTile(to, Tile.Hearth);
+    s.hearthPos[h] = to;
+    return true;
+  }
+
   setHunt(k: number, on: boolean): void {
     const f = this.s.fauna;
     if (!Number.isInteger(k) || !f.alive(k)) return;

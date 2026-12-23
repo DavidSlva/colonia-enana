@@ -8,7 +8,8 @@
  *  (cociendo: brasa) · 9 repisa (0 a 4 herramientas; lo que falta, en silueta) · 10 tiestos (más cuantos más) ·
  *  11 banco de piedra pulida (grado ≥ 3: brillo) · 12 lascas · 13 tina de curtir (pieles colgadas) · 14 telar de pesas
  *  (teje: los hilos se mueven) · 15 mueble (mesa, arcón o estante; con su grado) · 16 nicho con la pieza de prueba ·
- *  17 manta doblada · 18 tablas secándose. El motivo de la cultura (`Snapshot.estilo`) va en vasijas, banco, telar,
+ *  17 manta doblada · 18 tablas secándose · 19 montón de leña (más troncos cuanto más combustible guardado; vacío: la
+ *  base de piedras) · 20 tumba sin piedra (montículo de tierra con piedritas; cabos de la fase 8, sitio.ts). El motivo de la cultura (`Snapshot.estilo`) va en vasijas, banco, telar,
  *  muebles y manta. Lo que va contra la pared le da la espalda.
  */
 import type { Emitir, FotoModelos, Modelo3D } from "./api";
@@ -148,6 +149,23 @@ const J = juego(5, 256, {
     k.caja(0.7, 0.08, 0.24, 0xd8cfb4, { vari: 0.05 });
     k.caja(0.7, 0.085, 0.05, 0xa89c7e, { z: 0.1, ao: false });
   }],
+  lenaBase: [(k) => {
+    for (let j = 0; j < (k.alto ? 6 : 4); j++) {
+      const a = (j / (k.alto ? 6 : 4)) * 2 * PI;
+      k.bola(0.06, PIEDRA, { x: Math.cos(a) * 0.36, y: 0.02, z: Math.sin(a) * 0.22 - 0.05, s: [1, 0.6, 1], det: 0 });
+    }
+    k.caja(0.7, 0.02, 0.4, 0x3a2e22, { z: -0.05, ao: false, vari: 0.05 });
+  }],
+  tronco: [(k) => {
+    k.cil(0.075, 0.08, 0.64, MADERA, { rz: PI / 2, lados: k.alto ? 7 : 5, vari: 0.12 });
+    k.cil(0.06, 0.06, 0.012, 0xc9a06a, { x: 0.325, rz: PI / 2, lados: k.alto ? 7 : 5, ao: false, soloAlto: true }); // el corte claro
+  }, { max: 2048 }],
+  tumba: [(k) => {
+    k.bola(0.36, 0x6e5238, { y: 0, s: [0.85, 0.32, 1.25], det: k.alto ? 1 : 0 });
+    k.bola(0.05, PIEDRA, { x: -0.12, y: 0.1, z: 0.18, s: [1, 0.6, 1], det: 0 });
+    k.bola(0.04, 0x9a948a, { x: 0.1, y: 0.1, z: -0.12, s: [1, 0.6, 1], det: 0, soloAlto: true });
+    k.bola(0.06, PIEDRA, { x: 0.02, y: 0.04, z: 0.46, s: [1.2, 0.7, 1], det: 0 }); // la piedra de la cabecera
+  }, { max: 512 }],
   tablas: [(k) => {
     for (let j = 0; j < 3; j++) {
       for (const x of [-0.26, 0.26]) k.caja(0.05, 0.04, 0.5, MADERA_OSC, { x, y: j * 0.09, z: 0 });
@@ -281,11 +299,24 @@ export function emitirObjeto(emitir: Emitir, tipo: number, x: number, y: number,
       motivo(0.15, 0.37, 0.6);
       return;
     case 18: en(0, 0, 0, I.tablas); return;
+    case 19: {
+      // El montón de leña: troncos en capas que se cruzan, más cuanto más combustible guardado (hasta 9).
+      en(0, 0, 0, I.lenaBase);
+      const c = Math.max(0, Math.min(9, Math.ceil(n / 3)));
+      for (let j = 0; j < c; j++) {
+        const capa = Math.floor(j / 3), q = j % 3;
+        const g = capa & 1 ? PI / 2 : 0;
+        const off = (q - 1) * 0.17;
+        en(capa & 1 ? off : 0, 0.08 + capa * 0.14, capa & 1 ? -0.05 : off - 0.05, I.tronco, g, 0.95 + ruidoCasilla(x, y, j) * 0.1);
+      }
+      return;
+    }
+    case 20: en(0, 0, 0, I.tumba); return;
   }
 }
 
 /** Los tipos que van contra la pared. */
-const CONTRA = new Set([5, 9, 13, 14, 15, 16]);
+const CONTRA = new Set([5, 9, 13, 14, 15, 16, 19]);
 
 export const objetos: Modelo3D = {
   clave: "objetos",

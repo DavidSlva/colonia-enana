@@ -4,7 +4,7 @@ import { MODELOS, PIEZAS } from "./modelos";
 import { Escena, MUESTRAS } from "./inventario";
 import { trisDe } from "./geo";
 import { emitirColono } from "./colono";
-import { OBJ_TABLA, OBJ_NICHO } from "../../core/systems/vista";
+import { OBJ_TABLA, OBJ_NICHO, OBJ_LENA, OBJ_TUMBA } from "../../core/systems/vista";
 import { MK_HABLA, MK_LEYES } from "../../core/sociedad/marcas";
 import { NUM_SPECIES, NUM_SPECIES_BASE } from "../../core/systems/fauna";
 import { ESPECIES_3D } from "./fauna";
@@ -66,6 +66,7 @@ describe("vista 3D: modelos", () => {
   it("el inventario cubre todos los tipos de cada capa", () => {
     const fuentes = MUESTRAS.map((m) => m.fuente).join(" | ");
     for (let t = OBJ_TABLA; t <= OBJ_NICHO; t++) expect(fuentes).toContain(`vista tipo ${t}`);
+    for (const t of [OBJ_LENA, OBJ_TUMBA]) expect(fuentes).toContain(`vista tipo ${t}`);
     for (const t of [17, 18]) expect(fuentes).toContain(`oficios ${t}`);
     for (let t = 1; t <= 14; t++) expect(fuentes).toContain(`aguaObj tipo ${t}`);
     for (let t = MK_HABLA; t <= MK_LEYES; t++) expect(fuentes).toContain(`sociedad ${t}`);

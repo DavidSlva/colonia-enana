@@ -15,8 +15,7 @@
  *  - C5 materiales, saber y oficios: `MaterialCriatura` en `MATERIALES` de content/formas.ts.
  *  - C6 vista: `CriaturasVista` (`Snapshot.criaturas`), con las fixtures de src/client/criaturas-fixtures.ts.
  *  - Magia y dioses (MD0..): `MagiaCriaturasHook` (nulo por defecto: MAGIA_CRIATURAS_NULA).
- *  - Fase 9: `AmenazaHook` y `LuchadoresHook`. Su contrato (src/core/guerra/api.ts) aún no está en main: abajo van
- *    sus firmas copiadas tal cual (rama fase9-contrato). Cuando una, este archivo las reexporta de allí sin cambiar nada.
+ *  - Fase 9: `AmenazaHook` y `LuchadoresHook` de su contrato (src/core/guerra/api.ts), reexportados abajo.
  *
  * Se guarda por índice todo lo que va en un arreglo `as const` (CUERPOS, PIELES…): agregar al final, nunca reordenar.
  * Si hace falta algo más, campo opcional al final y una línea en docs/decisiones.md.
@@ -24,6 +23,7 @@
 import type { Esfera } from "../../content/types";
 import type { Dificultad } from "../../content/dificultad";
 import { TICKS_PER_DAY } from "../calendar";
+import type { AmenazaHook, LuchadoresHook } from "../guerra/api";
 
 // ─── Nombres reservados (bloques, flujos, prefijos de crónica) ───────────────────────────────────────────────────
 
@@ -441,12 +441,15 @@ export interface MaterialCriatura {
 
 // ─── Gancho con la magia y los dioses ────────────────────────────────────────────────────────────────────────────
 
-/** Lo que dice la carta de un don (la magia lo arma de su catálogo `DONES`; cumple la escalera y el remedio). */
+/**
+ * Lo que dice la carta de un don: una entrada del catálogo `DONES` de src/content/magia.ts (id, nombre, golpe, aviso,
+ * remedio; cumple la escalera y el remedio) más si ocupa el lugar del arma. `GrandeDef.don` es su `id`.
+ */
 export interface DonVista {
   id: string;
   nombre: string;
-  /** Una frase para la descripción y la carta ("Su aliento es de brasa"). */
-  frase: string;
+  /** Su golpe en una frase, para la descripción y la carta (`DONES[esfera].golpe` de content/magia.ts). */
+  golpe: string;
   /** Lo que se ve antes (el escalón de aviso propio del don) y el remedio que se aprende. */
   aviso: string;
   remedio: string;
@@ -497,57 +500,11 @@ export function magiaCriaturasNula(materiales: readonly MaterialCriatura[] = [])
 }
 export const MAGIA_CRIATURAS_NULA: MagiaCriaturasHook = magiaCriaturasNula();
 
-// ─── Ganchos con la fase 9 (copia de src/core/guerra/api.ts, rama fase9-contrato, hasta que una) ────────────────
-
-/** Copia de `Razon` de la 9. Las criaturas dan k "bestia" con la frase del apetito. */
-export interface Razon {
-  k: "agravio" | "codicia" | "rencor" | "venganza" | "ruptura" | "aliado" | "fe" | "bestia";
-  frase: string;
-  t: number;
-  peso: number;
-}
-/** Copia de `Objetivo` de la 9 ("comer" y "guarida" son de las bestias). */
-export type Objetivo = "cobrar" | "escarmentar" | "tomar" | "liberar" | "tributo" | "someter" | "socorrer" | "comer" | "guarida";
-/** Copia de `Luchador` de la 9. `criatura`: ranura del animal criado. */
-export interface Luchador {
-  agente: number;
-  persona: number;
-  combate: number;
-  arma: number;
-  armadura: number;
-  animo: number;
-  criatura?: number;
-  causa: string;
-}
-/** Copia de `GrupoResumido` de la 9 (una Grande va como grupo de uno: fuerza y aguante del tamaño y la piel). */
-export interface GrupoResumido {
-  n: number;
-  fuerza: number;
-  aguante: number;
-  nombrados: Luchador[];
-  causa?: string;
-}
-/** Copia de `AmenazaBestia` de la 9: la Grande en ronda o llegada, con causa y aviso. */
-export interface AmenazaBestia {
-  bando: { k: "bestia"; id: number };
-  objetivo: Objetivo;
-  grupo: GrupoResumido;
-  causa: string;
-  aviso: string;
-  avisoTick: number;
-  llegaTick: number;
-  razon?: Razon;
-  escalon?: string;
-}
-/** Copia de `AmenazaHook` de la 9 (lo da criaturas/grandes.ts, C4). */
-export interface AmenazaHook {
-  pendientes(): AmenazaBestia[];
-}
-/** Copia de `LuchadoresHook` de la 9 (lo da criaturas/crianza.ts, C2). */
-export interface LuchadoresHook {
-  extra(ciudad: number): Luchador[];
-}
-
+// ─── Ganchos con la fase 9 (de su contrato, src/core/guerra/api.ts, sin cambiarles el nombre) ───────────────────
+// Las criaturas dan `AmenazaHook` (criaturas/grandes.ts, C4: la Grande en ronda o llegada como bando { k: "bestia" },
+// con `Razon` "bestia" y el escalón) y `LuchadoresHook` (criaturas/crianza.ts, C2: `Luchador.criatura` = ranura).
+// Los `Modificador` que devuelvan (foso, campana de hueso, brasilla en la boca) llevan siempre su `causa`.
+export type { Razon, Objetivo, Luchador, GrupoResumido, AmenazaBestia, AmenazaHook, LuchadoresHook, Modificador } from "../guerra/api";
 // ─── Lo que expone el módulo (`criaturasOf(sim)`, C4) ────────────────────────────────────────────────────────────
 
 export interface CriaturasApi {

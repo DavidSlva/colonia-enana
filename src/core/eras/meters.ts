@@ -13,9 +13,9 @@
 import type { Sim } from "../sim";
 import type { EventsCtx } from "../events/ctx";
 import type { EraDef } from "../../content/eras";
-import { MEDIDOR_LABEL, MODIFICADORES, RITMO_ERAS } from "../../content/eras";
+import { MEDIDOR_LABEL, MODIFICADORES, RITMO_ERAS, NOTA_EXCEDENTE, RACIONES_EXCEDENTE } from "../../content/eras";
 import { MEDIDORES, type Medidor, type MedidorView, type SaberApi, type EraId } from "../saber/api";
-import { TICKS_PER_DAY } from "../calendar";
+import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { stoneAgeOf } from "../systems/stoneage";
 import { People, DEATH_CAUSES } from "../people/people";
 import { NUM_SKILLS } from "../systems/worktypes";
@@ -173,7 +173,7 @@ export function measureMeters(sim: Sim, ctx: EventsCtx, saber: SaberApi | null, 
   const g = def.metas;
   const pop = Math.max(1, raw.pop);
   const out: MedidorView[] = [];
-  const reasons: Record<Medidor, { label: string; value: number; max?: number }[]> = { energia: [], poblacion: [], conocimiento: [], instituciones: [], estabilidad: [] };
+  const reasons: Record<Medidor, { label: string; value: number; max?: number; nota?: string }[]> = { energia: [], poblacion: [], conocimiento: [], instituciones: [], estabilidad: [] };
   /** Un ajuste (solo si pesa algo). */
   const add = (k: Medidor, label: string, value: number) => {
     if (value !== 0) reasons[k].push({ label, value });
@@ -194,6 +194,12 @@ export function measureMeters(sim: Sim, ctx: EventsCtx, saber: SaberApi | null, 
   part2("energia", `combustible (${raw.fuel} de ${pop * g.combustiblePorEnano})`, part(raw.fuel, pop * g.combustiblePorEnano, 5), 5);
   const surplus = ctx.st.surplusYears;
   part2("energia", `años con excedente (${surplus} de ${g.aniosExcedente})`, part(surplus, g.aniosExcedente, 45), 45);
+  // Cabos de la fase 8: cuándo y cómo se cuentan (el director, al cerrar cada año, con la comida de esta ciudad).
+  reasons.energia[reasons.energia.length - 1].nota = NOTA_EXCEDENTE(
+    RACIONES_EXCEDENTE,
+    Math.floor(raw.food / pop),
+    Math.max(1, Math.ceil((TICKS_PER_YEAR - (sim.tick % TICKS_PER_YEAR)) / TICKS_PER_DAY)),
+  );
 
   // Sin ningún fuego encendido, la energía vale la mitad: sin fuego no hay excedente que sostenga quedarse.
   if (raw.lit === 0) {

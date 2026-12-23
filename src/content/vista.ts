@@ -116,6 +116,15 @@ export const OBJETO = {
     titulo: "🪦 Piedra de rito",
     texto: (quien: string, oficio: string) => `Aquí descansa ${quien}. La piedra lleva la marca de su oficio: ${oficio}.`,
   },
+  // Cabos de la fase 8 (sitio.ts, 2026-12-23): el montón de leña y la tumba sin piedra.
+  lena: {
+    titulo: "🪵 Montón de leña",
+    texto: (n: number) => (n > 0 ? `Lo que arde, apilado junto al fuego: ${n} de combustible guardado.` : "El lugar de la leña, vacío: no queda combustible guardado."),
+  },
+  tumba: {
+    titulo: "⚱ Tumba",
+    texto: (quien: string) => `Aquí descansa ${quien}, bajo un montículo de tierra. Sin el rito no lleva piedra.`,
+  },
 } as const;
 
 /** El cazador que trae la presa (stoneage.ts). */

@@ -18,6 +18,7 @@ import type { TratoView, TratoSlow } from "./comercio";
 import type { HechoVista } from "./elaboracion";
 import type { PuebloView } from "./ciudades";
 import type { DificultadId } from "../content/dificultad";
+import type { GuerraView } from "./guerra/api";
 import type { SaberView, LineaView, EraView, SaberCommand } from "./saber/api";
 import type { BiografiaView, CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./cronica/api";
 
@@ -716,6 +717,8 @@ export interface Snapshot {
   oficios?: Int16Array;
   /** Prototipo 3D (tres.html): solo si la pantalla mandó "tres" (TresFoto). */
   tres?: TresFoto;
+  /** Fase 9 (contrato en guerra/api.ts): guerra y paz para el panel ⚔ (lo llenan 9a y 9b; lo dibuja 9f). */
+  guerra?: GuerraView;
   /** Fase 8e (criaturas, contrato C0): bestiario, Grandes, rastros, nidos y velos. Solo cuando cambia; nadie lo llena aún. */
   criaturas?: import("./criaturas/api").CriaturasVista;
 }
@@ -1004,4 +1007,6 @@ export interface TresFoto {
   pendientes: number;
   /** ms que tomó armar esto en el worker. */
   ms: number;
+  /** "Magia y dioses" (MD5): altares, luces y avatar de los niveles pedidos. Ausente hasta MD1/MD5. */
+  dioses?: import("./dioses/api").DiosesFoto;
 }
