@@ -89,3 +89,32 @@ export const DIFICULTAD_POR_DEFECTO: DificultadId = "clasico";
 export function dificultadDe(id: string | undefined): Dificultad {
   return DIFICULTADES.find((d) => d.id === id) ?? DIFICULTADES.find((d) => d.id === DIFICULTAD_POR_DEFECTO)!;
 }
+
+/**
+ * Fase 9a (src/core/guerra): los avisos y frenos de la guerra por dificultad (tabla "La dificultad" de la fase 9 en
+ * docs/diseno.md). Todo número que avisa o frena está aquí para poder aflojarlo después sin reescribir el sistema (la
+ * propuesta "un juego desquiciado" de docs/decisiones.md no está decidida: estos son los valores del diseño).
+ */
+export interface GuerraDificultad {
+  /** % con que suben las ganas cada día hacia su meta (calmo: a la mitad). */
+  subePct: number;
+  /** % con que pesan la codicia y la ocasión en la meta (calmo casi nada; caótico el doble). */
+  codiciaPct: number;
+  ocasionPct: number;
+  /** % con que crece el peso de la guerra (calmo rápido: paces pronto; caótico lento: guerras largas). */
+  pesoPct: number;
+  /** Días de juego entre "afilan hachas" y el primer golpe, como mínimo (también en DIAS_AVISO_MIN de guerra/api.ts). */
+  avisoDias: number;
+  /** ¿El clan sin lengua común ni trato llega sin enviado (solo con los 3 días de la hueste de la 8c)? */
+  mudoSinEnviado: boolean;
+  /** Días que espera la carta del enviado (la del juego elige sola a los 2 días; el clan declara si nadie responde). */
+  esperaEnviado: number;
+  /** Días como mínimo entre dos cartas de "recelo" del mismo clan. */
+  receloCada: number;
+}
+
+export const GUERRA_POR_DIFICULTAD: Readonly<Record<DificultadId, GuerraDificultad>> = {
+  calmo: { subePct: 50, codiciaPct: 25, ocasionPct: 50, pesoPct: 200, avisoDias: 15, mudoSinEnviado: false, esperaEnviado: 3, receloCada: 30 },
+  clasico: { subePct: 100, codiciaPct: 100, ocasionPct: 100, pesoPct: 100, avisoDias: 10, mudoSinEnviado: false, esperaEnviado: 3, receloCada: 30 },
+  caotico: { subePct: 100, codiciaPct: 200, ocasionPct: 200, pesoPct: 50, avisoDias: 6, mudoSinEnviado: true, esperaEnviado: 3, receloCada: 20 },
+};

@@ -151,7 +151,9 @@ export type Command =
   /** Fase 7c, tramo 2 (src/core/comercio/caravana.ts): mandar una caravana a tratar desde la ciudad que se mira a `a`. */
   | { type: "ciudad"; act: "trato"; id: number; a: number }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
-  | SaberCommand;
+  | SaberCommand
+  /** Fase 9a (src/core/guerra): la paz que se compra, pedir la paz, ofrecer una prenda de paz u ofrecer una boda a un clan. */
+  | { type: "guerra"; act: "comprar" | "paz" | "prenda" | "boda"; clan: number };
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;

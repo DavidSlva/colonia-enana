@@ -3,6 +3,8 @@
  * El hilo principal solo dibuja las fotos (Snapshot) y manda órdenes (ToSim).
  */
 import { demoExterior } from "./exterior-demo";
+import { demoGuerra, lugarDemo } from "./guerra-demo";
+import { guerraOf } from "../core/guerra";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
 import { sociedadOf } from "../core/sociedad";
 import { demoSociedad } from "./sociedad-demo";
@@ -401,6 +403,9 @@ function snapshot(): void {
     const tAg = agentesEntre(tz0 * n, (tz1 + 1) * n);
     snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt);
   }
+  // Fase 9a: guerra y paz para el panel ⚔ (lo dibuja 9f), con el resumen.
+  const gu = withSummary ? guerraOf(sim) : undefined;
+  if (gu) snap.guerra = gu.vista();
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
@@ -781,6 +786,18 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
     case "discard_goal":
       if (!sim || typeof msg.goal !== "string" || !goalsView(sim).some((g) => g.id === msg.goal)) break;
       sim.apply({ type: "discard_goal", goal: msg.goal });
+      afterCommand();
+      break;
+    case "demo_guerra":
+      // Fase 9a, solo con `?demo=guerra`: la escalada con el clan más cercano (src/client/guerra-demo.ts).
+      if (sim && !worldOf(sim)) scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
+      if (sim) sim.say(demoGuerra(sim, typeof msg.caso === "string" ? msg.caso : undefined));
+      dirty = true;
+      break;
+    case "guerra":
+      // Fase 9a: comprar la paz, pedirla, ofrecer una prenda o una boda (lo valida src/core/guerra).
+      if (!sim || !["comprar", "paz", "prenda", "boda"].includes(msg.act) || !Number.isInteger(msg.clan)) break;
+      sim.apply({ type: "guerra", act: msg.act, clan: msg.clan });
       afterCommand();
       break;
     case "tres":
