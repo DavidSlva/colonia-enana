@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Prototipo 3D aparte del juego (docs/decisiones.md, 2026-12-23): sale en dist/tres/tres.html
+      - run: npm run build:tres
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
