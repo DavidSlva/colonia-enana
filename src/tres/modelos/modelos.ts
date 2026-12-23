@@ -1,0 +1,25 @@
+/**
+ * Vista 3D: el REGISTRO de los modelos (contrato en api.ts). El motor lo encuentra con `import.meta.glob`.
+ *  - `MODELOS`: los instanciados (colonos, animales, hogueras, humo, objetos, obras, agua, huertos, construcción y
+ *    señales). Cada uno lee su capa de la foto y emite sus partes.
+ *  - `PIEZAS`: las que se funden en la malla del terreno (árbol, matorral, plantas, peñasco, ruinas, escalera, aro de
+ *    la hoguera, marco del bancal). Viven en piezas.ts, sin three: el worker del mallado puede importar solo ese
+ *    archivo (`./modelos/piezas`) para no cargar three.
+ * El inventario (qué cosa 2D dibuja cada uno, con una muestra para la galería y las pruebas) está en inventario.ts.
+ */
+import type { Modelo3D, PiezaMalla } from "./api";
+import { colono } from "./colono";
+import { fauna } from "./fauna";
+import { hoguera, humo } from "./fuego";
+import { objetos } from "./objetos";
+import { obras } from "./obras";
+import { agua } from "./agua";
+import { huertos } from "./huertos";
+import { construir } from "./construir";
+import { senales } from "./senales";
+import { PIEZAS_MALLA } from "./piezas";
+
+export const MODELOS: Modelo3D[] = [colono, fauna, hoguera, objetos, obras, agua, huertos, construir, senales, humo];
+export const PIEZAS: PiezaMalla[] = PIEZAS_MALLA;
+
+export { nivelAgua } from "./agua";
