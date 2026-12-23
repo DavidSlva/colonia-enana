@@ -1613,6 +1613,12 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 
 ### VISTA3D-02 · Vista 3D, tramo 2: motor e integración en el juego · P1 · L (2026-12-23)
 - ✅ **Hecho (rama `tres-motor`, 97f46fa).** Lotes de 32 × 32 en un worker de mallado, solo niveles visibles; sombras cerca; foto por bloques sin huella (`vistaLog` de `setMark`/`clearMark`/`setMat`); el 3D en `index.html` con prueba de calidad de 8 s (y a los 5 min), ajuste Menú → Sonido y avisos → Vista, motor con `import()`, toques y arrastres por la misma lógica del 2D, contrato `src/tres/modelos/api.ts`. Decisión "Vista 3D en el juego"; ficha "Vista 3D" en `docs/diseno.md`.
+- Queda: los modelos de todo lo que dibuja el 2D (rama `tres-modelos`); medir en el teléfono de David (`tres.html?bench=1` y el juego en Auto: el registro dice qué eligió); ~~las pistas que dicen "dos dedos" (en el 3D un dedo mueve la vista)~~ (✅ VISTA3D-CAMARA, rama `tres-camara`); cambiar de baja a alta a mano no prende el antialias hasta recargar; tramo 3 (atajos, ratón encima, paneles en columna); WebGPU.
+
+### VISTA3D-CAMARA · La cámara la maneja el jugador (pedido de David) · P1 · M (2026-12-23)
+- ✅ **Hecho (rama `tres-camara`).** Nada mueve ni gira la cámara sola (la prueba de calidad mide la vista del jugador; sin inercia; elegir un colono no la mueve; la mínima ya no es cenital; "Ver"/"ir a" solo el centro, 0,26 s). Giro, inclinación 25°–85° y distancia con ratón (derecho), teclado (Q/E, Z/X o T/G, + / −, Inicio) y dos dedos (pellizco, giro, inclinar en vertical); botones ⟲ ⌂ ⟳; ángulo recordado. Excavar arrastrando un dedo en el celular marca. Pista de bienvenida para 3D. Decisión "La cámara la maneja el jugador".
+- Queda: medir la vista rasante lejana en el teléfono de David (si pesa, tope de distancia o niebla por calidad).
+
 - Queda: los modelos de todo lo que dibuja el 2D (rama `tres-modelos`); medir en el teléfono de David (`tres.html?bench=1` y el juego en Auto: el registro dice qué eligió); las pistas que dicen "dos dedos" (en el 3D un dedo mueve la vista); cambiar de baja a alta a mano no prende el antialias hasta recargar; tramo 3 (atajos, ratón encima, paneles en columna); WebGPU.
 
 ### ERAS-EXC · El panel dice cómo se cuentan los años con excedente · P2 · S (2026-12-23)

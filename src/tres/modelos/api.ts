@@ -32,7 +32,7 @@
 import type { BufferGeometry, Material } from "three";
 import type { Snapshot, TresFoto } from "../../core/protocol";
 
-/** Nivel de detalle. "alto": PC con GPU; "bajo": celular; "minimo": celular justo (cenital, sin luces). */
+/** Nivel de detalle. "alto": PC con GPU; "bajo": celular; "minimo": celular justo (sin luces). */
 export type Detalle = "alto" | "bajo" | "minimo";
 
 /** El mapa que conoce la pantalla 3D (copia de lo recibido por bloques). Índice i = (z·h + y)·w + x. */

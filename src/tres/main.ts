@@ -173,7 +173,7 @@ async function bench(): Promise<void> {
     await esperar(400);
     while (!vista.listo) await esperar(100);
     await esperar(800);
-    const m = await vista.medir(5000, true);
+    const m = await vista.medir(5000);
     const cpu0 = performance.now();
     for (let k = 0; k < 10; k++) r.render(vista.scene, vista.camera);
     const msCpu = (performance.now() - cpu0) / 10;
