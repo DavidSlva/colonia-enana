@@ -44,7 +44,7 @@ import type { Rng } from "../rng";
 import type { SystemsState } from "./state";
 import { cancelJob, canWorkFrom, releaseJob } from "./jobs";
 import { JOB_HUNT, JOB_COOK, JOB_CARVE, JOB_FUEL, SKILL_MINERIA, SKILL_COMBATE, SKILL_COCINA, SKILL_CONSTRUCCION } from "./worktypes";
-import { Beast, Fauna, NO_SPECIES, NUM_SPECIES, SPECIES, SP_TROTAHONGO, faunaPlan, type FaunaPlan } from "./fauna";
+import { Beast, Fauna, NO_SPECIES, NUM_SPECIES, NUM_SPECIES_BASE, SPECIES, SP_TROTAHONGO, faunaPlan, type FaunaPlan } from "./fauna";
 import { climateOf } from "./clima";
 import { DEFAULT_SITE } from "../world/site";
 import { MATERIAL_DEFS } from "../materials";
@@ -121,8 +121,13 @@ export class StoneAge {
   tools = 0;
   cooked = 0;
   readonly fauna = new Fauna(FAUNA_CAP);
-  /** Política de caza por especie (HUNT_NEVER / HUNT_WHEN_HUNGRY / HUNT_ALWAYS). */
-  readonly policy = new Uint8Array(NUM_SPECIES);
+  /**
+   * Política de caza por especie (HUNT_NEVER / HUNT_WHEN_HUNGRY / HUNT_ALWAYS). 8e (C0): solo las especies de antes
+   * (NUM_SPECIES_BASE): las criaturas fantásticas no aparecen todavía y este arreglo va en "piedra" y en "vivo", así
+   * que alargarlo cambiaría la huella. C1 lo alarga a NUM_SPECIES al encenderlas (y, como "vivo" reemplaza un arreglo
+   * de otro largo al cargar, lo vuelve a alargar después de `liveRestore`).
+   */
+  readonly policy = new Uint8Array(NUM_SPECIES_BASE);
   /** Hogueras: casilla y ticks de fuego que le quedan (0 = apagada). */
   hearthPos: number[] = [];
   hearthFuel: number[] = [];
@@ -205,19 +210,20 @@ export class StoneAge {
     const f = this.fauna;
     const nh = this.hearthPos.length;
     const per = 1 + 1 + 4 + 1 + 1 + 4 + 4 + 1;
-    const size = 8 + 6 * 4 + NUM_SPECIES + 2 + nh * 8 + 2 + f.live * per + 4 + nAgents * 2;
+    const np = this.policy.length;
+    const size = 8 + 6 * 4 + np + 2 + nh * 8 + 2 + f.live * per + 4 + nAgents * 2;
     const buf = new ArrayBuffer(size);
     const dv = new DataView(buf);
     let o = 0;
     dv.setUint32(o, STONE_MAGIC, true);
     dv.setUint16(o + 4, STONE_SAVE_VERSION, true);
-    dv.setUint16(o + 6, NUM_SPECIES, true);
+    dv.setUint16(o + 6, np, true);
     o += 8;
     for (const v of [this.hide, this.bone, this.fuel, this.tools, this.cooked, this.saidOutTick]) {
       dv.setInt32(o, v, true);
       o += 4;
     }
-    for (let s = 0; s < NUM_SPECIES; s++) dv.setUint8(o++, this.policy[s]);
+    for (let s = 0; s < np; s++) dv.setUint8(o++, this.policy[s]);
     dv.setUint16(o, nh, true);
     o += 2;
     for (let h = 0; h < nh; h++) {
@@ -263,7 +269,7 @@ export class StoneAge {
     const ints: number[] = [];
     for (let k = 0; k < 6; k++, o += 4) ints.push(dv.getInt32(o, true));
     [s.hide, s.bone, s.fuel, s.tools, s.cooked, s.saidOutTick] = ints.map((v, k) => (k < 5 ? Math.max(0, v) : v));
-    for (let k = 0; k < ns; k++, o++) if (k < NUM_SPECIES) s.policy[k] = Math.min(HUNT_ALWAYS, dv.getUint8(o));
+    for (let k = 0; k < ns; k++, o++) if (k < s.policy.length) s.policy[k] = Math.min(HUNT_ALWAYS, dv.getUint8(o));
     const nh = dv.getUint16(o, true);
     o += 2;
     need(o, nh * 8 + 2);

@@ -33,7 +33,9 @@ export type PlayerCommand =
       Command,
       { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" | "plano" }
     >
-  | SaberCommand;
+  | SaberCommand
+  /** Fase 8e (criaturas, contrato C0): sin manejador todavía; el worker la reenvía cuando un tramo la atienda. */
+  | import("./criaturas/api").CriaturaCommand;
 
 export type ToSim =
   /**
@@ -714,6 +716,8 @@ export interface Snapshot {
   oficios?: Int16Array;
   /** Prototipo 3D (tres.html): solo si la pantalla mandó "tres" (TresFoto). */
   tres?: TresFoto;
+  /** Fase 8e (criaturas, contrato C0): bestiario, Grandes, rastros, nidos y velos. Solo cuando cambia; nadie lo llena aún. */
+  criaturas?: import("./criaturas/api").CriaturasVista;
 }
 
 /**
