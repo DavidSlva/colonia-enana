@@ -2748,6 +2748,17 @@ Con el selector en Auto, la emulación del Pixel 7 (SwiftShader) quedó en 3D m�
 - **Qué cambió en `docs/cimientos.md`:** el cimiento 5 pasa de "Celular primero" a "PC y celular, en 3D" con la redacción propuesta (incluye el estilo low-poly generado por código, que reemplaza la pregunta 7); el cimiento 7 cambia "60 fps" por 60 fps en PC con GPU integrada de gama media a 1080p y 30 fps en el celular en calidad baja. La simulación y su costo por tick no cambian.
 - **Consecuencias:** cada ficha de vista nueva se dibuja en 3D (cimiento 19); el 2D (`render.ts`, `src/art/`) queda congelado y no recibe lo nuevo; `docs/experiencia/visual.md` se reescribe para el 3D en el tramo 3. Pendiente medir en el teléfono de David.
 
+## 2026-12-23 · Juego abierto y criaturas fantásticas (preguntas 3 y 4)
+
+- **Decisión de David:** *"El juego es abierto. Y la idea es que hayan criaturas fantásticas con mecánicas asociadas como en dwarf fortress"* (23 de diciembre de 2026).
+- **Pregunta 3 (cómo termina):** juego abierto, sin final. La última era no cierra la partida.
+- **Pregunta 4 (magia y criaturas):** cambia la del 19 de diciembre ("solo creencia") en lo que toca a las criaturas: existen criaturas fantásticas de verdad, con mecánicas propias, como en Dwarf Fortress. Magia y dioses no entraron en su respuesta: los espíritus de la roca, las señales (`SENALES`, favor) y la religión de la fase 7 siguen siendo creencia, sin efecto en el mundo, hasta que David diga otra cosa. Las criaturas tienen su propio diseño ("Criaturas fantásticas" en diseno.md, en curso) y la fase 9 las tiene en cuenta (bestias en la guerra, fieras que asedian).
+
+## 2026-12-23 · Magia y dioses reales (pregunta 4, completa)
+
+- **Decisión de David:** *"Que haya magia real"* y *"Y dioses reales"* (23 de diciembre de 2026), al preguntarle si los espíritus y la religión seguían siendo solo creencia.
+- **Qué cambia:** la pregunta 4 queda del todo al revés de lo decidido el 19 de diciembre: hay criaturas fantásticas, magia y dioses que actúan de verdad. Lo que ya existe sobre creencia (espíritus de la roca, favor de `SENALES`, doctrina, cisma y rito de la fase 7) se revisa en el diseño "Magia y dioses" (en curso): qué pasa a tener efecto real, con causa y aviso (cimiento 16), y qué sigue siendo solo lo que la gente cree. Lo anterior sigue funcionando igual hasta que ese diseño se implemente.
+
 ## 2026-12-23 · La cámara la maneja el jugador (nada se mueve solo; giro, inclinación y distancia)
 
 **Duda.** David (2026-12-23): *"Quiero que uno maneje el ángulo de vista, no que se mueva solo y que se mejoren los graficos"*. Este tramo es la cámara (los gráficos van en la rama `tres-graficos`). Qué movía la cámara sin que el jugador lo pidiera, cómo se maneja el ángulo en PC y en el celular, y cómo medir la calidad sin tocar la vista.
