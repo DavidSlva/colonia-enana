@@ -10,7 +10,7 @@
  * La pista solo baja aquí: cuando se recorre el final de una página y la página entera quedó sin marcas.
  */
 import type { Sim } from "../sim";
-import { Mark, TILE_PAGE_SHIFT } from "../map";
+import { TILE_PAGE_SHIFT } from "../map";
 import type { SystemsState } from "./state";
 import { validMark } from "./jobs";
 
@@ -45,7 +45,7 @@ export function scanMarkPages(sim: Sim, st: SystemsState, slices: number): void 
       else if (validMark(m, i, mk, st)) {
         st.jobs.create(i, mk);
         left++;
-      } else marks[i] = Mark.None;
+      } else m.clearMark(i);
     }
     // Página entera recorrida y vacía: se baja la pista. Una página partida entre dos fracciones (el tamaño de la
     // fracción no es múltiplo de 256, AUD6A-15) se mira al recorrer su final: su principio ya pasó en la fracción

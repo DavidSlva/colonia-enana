@@ -2695,3 +2695,39 @@ Por qué esos números: 30 fps es lo que se siente fluido al mirar una colonia (
    - **El celular en cada opción:** en las tres sigue siendo la misma PWA publicada en GitHub Pages, con el criterio de arriba; Electron y Tauri son solo para PC.
 
 **Abrir el prototipo:** `npm run dev` y `http://localhost:5173/tres.html` (o `npm run build:tres` y `npx vite preview -c vite.tres.config.ts`). Parámetros: `?calidad=alta|baja`, `?bench=1`, `?colonos=500`, `?noche=1` (hoguera de noche), `?cavar=1` (una escalera y salas hasta el nivel 3 a 8×), `?nivel=N`, `?seed=N`.
+
+## 2026-12-23 · Vista 3D en el juego (tramo 2: motor e integración)
+
+**Duda.** David decidió pasar a 3D (2026-12-23): *"Quiero que hagamos que sea 3d. Ya no sera in pixelart y deberia ser jugable en un pc con gpu"*, *"Pc y celular siempre y cuando alcance el celu"* y *"Publica la página de prueba y arranca el dibujo completo 3d"*. Con eso, la propuesta de arriba ("Propuesta: pasar a 3D") pasa a plan. Este tramo es el motor y su entrada en el juego de verdad (`index.html`); los modelos de cada cosa van en paralelo en la rama `tres-modelos` con el contrato `src/tres/modelos/api.ts`. `docs/cimientos.md` lo cambia David aparte.
+
+**Qué hacen Dwarf Fortress y RimWorld.** Dwarf Fortress (también en Steam) muestra un nivel z a la vez, cortado, y se cambia con `<` y `>`; la vista 3D existe solo en programas aparte (visualizadores como Stonesense), no en el juego. RimWorld es un solo plano: WASD o flechas mueven, la rueda acerca, el clic elige y el arrastre designa. Lo que se aprende: el corte por nivel es la forma probada de leer una colonia bajo tierra (no una cámara libre que choca con la roca), y en PC el teclado mueve mientras el ratón elige y designa.
+
+**Qué decidimos.**
+
+1. **Corte de maqueta = la barra de niveles.** El nivel que elige la barra (▲ ▼), R/F, RePág/AvPág, `<` `>` o Mayús + rueda es el corte del 3D; arriba se oculta, abajo se ven los niveles que deja la calidad. `setZ` de `main.ts` mueve los dos (2D y 3D) a la vez.
+2. **Lotes de 32 × 32.** El terreno se malla por lotes de 32 × 32 casillas de un nivel (`src/tres/lotes.ts`) en un worker propio (`src/tres/malla-worker.ts`), solo de los niveles visibles y lo cercano primero. Se midió 64 × 64: 129 llamadas en vez de 207 en la superficie, pero cada cambio de una casilla rehace 4 veces más (6,2 ms de media y 24 ms de máximo por lote en el worker, contra 1,1 y 13,5) y se descarta menos fuera de la vista (195 000 triángulos dibujados contra 123 000). 32 es el término medio.
+3. **Sombras solo cerca.** La cámara de la sombra es una caja de 40 casillas que sigue al centro de la vista; three salta en la pasada de sombra lo que cae fuera.
+4. **La foto por bloques sin huella.** `GameMap.setMark` (y el `clearMark` nuevo) y `setMat` (losas y muros) anotan la casilla en `vistaLog`, como `setTile` en `tileLog`. Todos los borrados directos de `map.marks` del núcleo pasan por `clearMark` (lo vigila `mapa-grande.test.ts`). El registro es solo para la pantalla: no se guarda (`systems/vivo.ts` lo salta) y no entra en `stateHash`; una prueba mira en 3D, guarda y sigue, y da el mismo hash que no mirar ni guardar (`src/client/tres-worker.test.ts`). El worker manda solo los bloques no al día de los niveles pedidos (los visibles ± 1), los cercanos primero y como mucho 1024 por foto; lo de otros niveles espera a que se vean (cimiento 11). Los colonos de esos niveles van en `TresFoto.agents`; `Snapshot.agents` sigue siendo del nivel visible (el 2D y los toques no cambian).
+5. **Calidad "si alcanza" (`src/tres/calidad.ts`, pura).** Se prueba 8 s al abrir con la cámara girando: PC empieza en alta, táctil en baja. Alta se queda con p95 ≤ 33 ms; baja con p95 ≤ 33 ms, ≤ 150 MB de GPU y `deviceMemory` ≥ 4 (o sin dato); entre 33 y 50 ms o con poca memoria, mínima sin volver a probar; peor, se prueba la mínima, que se queda con p95 ≤ 50 ms; si no, 2D. Sin WebGL2 o con dos pérdidas del contexto, 2D. A los 5 minutos se mide otra vez sin girar y solo puede bajar (para no ir y volver). Todo queda en el registro de diagnóstico (tema "vista"). Ajuste en Menú → Sonido y avisos → Vista: Auto / 3D alta / 3D baja / 2D.
+6. **three nunca en el bundle principal.** `src/client/vista3d.ts` (en el bundle, ~6 KB) carga `src/tres/motor.ts` con `import()`: `main-*.js` pasó de 205,8 a 212,3 KB (tope 260) y `scripts/revisar-bundle.mjs` sigue fallando si three entra. El service worker (`CACHE` v4) **precarga a propósito** el motor (590 KB, 150 KB comprimido) y el worker del mallado: sin conexión el 3D sigue andando. En un teléfono que se queda en 2D se descargan igual una vez por versión; se aceptó por simple.
+7. **Toques y paneles iguales.** El clic o toque en el 3D llama a la misma lógica que el del 2D (`onMapTapEn` de `main.ts`): tarjeta de casilla (`tileCardHtml`), ficha del colono, animales, hogueras, órdenes del reclutado. Una casilla de un nivel visible de abajo abre su tarjeta de ese nivel. Con herramienta, el arrastre del 3D llama a los mismos `preview`/`commit` que el del 2D.
+8. **Contrato con los modelos (`src/tres/modelos/api.ts`).** `Modelo3D` (instanciado: partes con geometría y material; en cada cuadro emite sus instancias desde la foto, con colonos y animales ya interpolados; luces opcionales) y `PiezaMalla` (sin three, fundida en el terreno por el worker del mallado). El motor los busca con `import.meta.glob` en `modelos/modelos.ts` y `modelos/piezas.ts`; mientras no estén, usa los del prototipo (`modelos/prototipo.ts`: colono, animal, hoguera) y completa con ellos las claves que falten.
+
+**Medidas (Chromium con SwiftShader, rasterizado por CPU: los fps son cota inferior; la comparación sirve en llamadas, CPU y worker).**
+
+| Medida | Prototipo | Tramo 2 |
+|---|---|---|
+| Llamadas de dibujo, superficie, alta 1920 × 1080 (con sombra) | 625 | 207 |
+| Idem, corte en el nivel 3 | 363 | 119 |
+| CPU de `renderer.render` por cuadro, superficie alta | 4,9 ms | 3,3 ms en marcha (1,3 ms diez cuadros seguidos) |
+| Triángulos dibujados, superficie alta | 150 000 | 123 000 |
+| Llamadas, Pixel 7 en baja (superficie / nivel 3) | 57 / 37 | 21 / 17 |
+| FPS Pixel 7 en baja, superficie / nivel 3 (SwiftShader) | 38,8 / 51,3 | 44,1 / 57,8 (p95 33,4 / 16,8 ms) |
+| FPS 1080p alta (SwiftShader, limitado por rasterizar) | 3 / 3,7 | 2,9 / 3,5 |
+| Costo en el worker de armar `tres` por foto, siguiendo la partida | 2,4 ms de media, 7,2 ms de máximo (huella entera cada 10 fotos) | 0,02 ms de media, 0,1 ms de máximo |
+| Mallar (en el hilo principal → en su worker) | 0,1 ms por bloque de 16², en el cuadro | 1,1 ms por lote de 32², fuera del hilo principal |
+| Memoria de GPU estimada (alta / baja) | 103 / 20 MB | 106 / 16 MB (en baja solo se mallan los niveles visibles) |
+
+Con el selector en Auto, la emulación del Pixel 7 (SwiftShader) quedó en 3D mínima (p95 33,4 ms en baja, justo arriba del umbral) y la de 1080p bajó de alta a baja a mínima. En un teléfono o PC con GPU se espera la baja y la alta; hay que medirlo en el teléfono de David (`tres.html?bench=1`, publicado en Pages, y el juego con Auto: el registro dice qué eligió y por qué).
+
+**Qué queda.** Los modelos de todo lo del 2D (rama `tres-modelos`); designar con atajos, información al pasar el ratón y paneles en columna en PC (tramo 3); WebGPU; las pistas del 2D que hablan de "dos dedos" (en el 3D un dedo mueve la vista); el antialias no cambia sin recrear el contexto (pasar de baja a alta a mano lo deja como se creó: hay que recargar).

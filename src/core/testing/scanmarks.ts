@@ -1,4 +1,3 @@
-import { Mark } from "../map";
 import type { Sim } from "../sim";
 import type { SystemsState } from "../systems/state";
 import { validMark } from "../systems/jobs";
@@ -32,7 +31,7 @@ export function scanMarks(sim: Sim, st: SystemsState, slices: number): void {
       const mk = marks[i];
       if (mk === 0 || jobAt[i] >= 0) continue;
       if (validMark(m, i, mk)) st.jobs.create(i, mk);
-      else marks[i] = Mark.None;
+      else m.clearMark(i);
     }
   }
   // Las casillas que no llenan una palabra (tamaño no múltiplo de 4) van con la última fracción.
@@ -41,7 +40,7 @@ export function scanMarks(sim: Sim, st: SystemsState, slices: number): void {
       const mk = marks[i];
       if (mk === 0 || jobAt[i] >= 0) continue;
       if (validMark(m, i, mk)) st.jobs.create(i, mk);
-      else marks[i] = Mark.None;
+      else m.clearMark(i);
     }
 }
 

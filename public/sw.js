@@ -4,7 +4,10 @@
 // Después responde primero desde la red y, sin conexión, desde la caché.
 // v3 (2026-12-19): los paneles y las demos van en partes que se cargan con import(); el cambio de nombre hace que
 // el service worker se reinstale y precargue las partes nuevas (las encuentra en los import("./…js") del JS).
-const CACHE = "colonia-v3";
+// v4 (2026-12-23): la vista 3D (motor-*.js con three, ~590 KB, y malla-worker-*.js) se precarga a propósito, igual
+// que los paneles (los encuentra en el import() de main-*.js): sin conexión el 3D sigue andando. Cuesta ~150 KB
+// comprimidos una vez por versión; en un teléfono que se queda en 2D se descargan igual (no se piden al dibujar).
+const CACHE = "colonia-v4";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 // Rutas entre comillas a archivos estáticos; se resuelven respecto al archivo que las nombra
 // (en el JS de Vite el worker aparece como "worker-<hash>.js", relativo a assets/).

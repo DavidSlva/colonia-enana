@@ -15,15 +15,15 @@
  *    cuando cambia la casilla (árbol, mata, peñasco, planta con frutos, escalera, aro de la hoguera, bancal, ruina…).
  *    Se funden en la malla del terreno: no cuestan llamadas. Reciben la casilla y un `Armador` con `caja`/`quad`.
  *
- * El registro es `src/tres/modelos/modelos.ts` y exporta:
+ * El registro son dos archivos de la rama de modelos:
  *
- *     export const MODELOS: Modelo3D[];       // los instanciados
- *     export const PIEZAS: PiezaMalla[];      // las que se funden en el terreno (las mira el worker del mallado)
+ *     src/tres/modelos/modelos.ts:  export const MODELOS: Modelo3D[];   // los instanciados (hilo principal, con three)
+ *     src/tres/modelos/piezas.ts:   export const PIEZAS: PiezaMalla[];  // las del terreno (worker del mallado, SIN three)
  *
- * Mientras ese archivo no exista, el motor usa los del prototipo (`prototipo.ts`). El motor lo busca con
- * `import.meta.glob`, así que crear `modelos.ts` basta: no hay que tocar el motor. Ojo: `modelos.ts` y todo lo que
- * importe `PIEZAS` corre también en el worker del mallado, así que las piezas NO importan three ni nada del DOM
- * (mejor: pon las piezas en su propio archivo y reexpórtalas desde modelos.ts).
+ * El motor los busca con `import.meta.glob` (registro.ts y piezas-registro.ts), así que crearlos basta: no hay que
+ * tocar el motor. Mientras no existan, usa los del prototipo (`prototipo.ts`: "colono", "animal", "hoguera") y las
+ * formas por defecto de malla.ts. Si `MODELOS` no trae alguna de esas claves, el motor completa con la del
+ * prototipo. `piezas.ts` y lo que importe corren en un worker: nada de three ni del DOM.
  *
  * Ejes (los mismos de malla.ts): X = x del mapa, Z = y del mapa, Y = -z (z crece hacia abajo). La casilla (x, y, z)
  * ocupa X∈[x,x+1], Z∈[y,y+1], Y∈[-z,-z+1]; el piso de la casilla está en Y = -z. Una unidad = una casilla; un

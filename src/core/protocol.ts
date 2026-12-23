@@ -127,8 +127,12 @@ export type ToSim =
   | CronicaReq
   /** Fase 8d: el pasado del mundo de elegir lugar con ese largo, resumido para la celda (responde "antes"). */
   | { type: "antes"; x: number; y: number; largo: "corta" | "media" | "larga" }
-  /** Prototipo 3D (tres.html): con on, cada foto trae los colonos de todos los niveles y `tres` (TresFoto). */
-  | { type: "tres"; on: boolean };
+  /**
+   * Vista 3D: con on, cada foto trae los colonos de todos los niveles y `tres` (TresFoto). Tramo 2: `z0`–`z1` son los
+   * niveles que la pantalla quiere al día (los visibles ± 1) y `cx`, `cy` el centro de la vista (lo cercano va primero);
+   * se puede mandar otra vez con on para cambiarlos sin volver a empezar.
+   */
+  | { type: "tres"; on: boolean; z0?: number; z1?: number; cx?: number; cy?: number };
 
 /**
  * Fase 6, la crónica (contrato en src/core/cronica/api.ts). Todo bajo pedido y paginado (a lo sumo 50 hechos por
@@ -976,18 +980,24 @@ export const FLAG_CURTE = 0x20, FLAG_ABARCAS = 0x40, FLAG_TELA = 0x80;
  * Prototipo 3D (tres.html, src/tres/): lo que viaja en cada foto mientras la pantalla 3D lo pidió (ToSim "tres").
  * Bloques de TRES_B×TRES_B casillas de un nivel que cambiaron desde la foto anterior (todos la primera vez): id del
  * bloque (z·bw·bh + by·bw + bx) y, por cada uno, sus TRES_B² casillas, materiales y marcas seguidos. Con "tres" la
- * foto trae los colonos de todos los niveles (`Snapshot.agents`) y aquí va el nivel de cada uno, en el mismo orden.
+ * foto trae aquí los colonos de los niveles pedidos (`agents`) y el nivel de cada uno (`agentZ`), en el mismo orden.
  */
 export const TRES_B = 16;
 export interface TresFoto {
-  bloques: Uint16Array;
+  /** Tramo 2: ids en 32 bits (mapas grandes) y solo de los niveles pedidos (ToSim "tres" z0–z1). */
+  bloques: Uint32Array;
   tiles: Uint8Array;
   mats: Uint8Array;
   marks: Uint8Array;
+  /** Tramo 2: los colonos de los niveles pedidos (como `Snapshot.agents`, que sigue siendo solo del nivel visible). */
+  agents: Int16Array;
+  /** El nivel de cada colono de `agents`, en el mismo orden. */
   agentZ: Uint8Array;
   /** Animales y hogueras de cada nivel (como `Snapshot.fauna` y `Snapshot.hearths`), índice = z. */
   fauna: Int16Array[];
   hearths: Int16Array[];
+  /** Bloques de los niveles pedidos que siguen sin mandar (llegan en las fotos siguientes). */
+  pendientes: number;
   /** ms que tomó armar esto en el worker. */
   ms: number;
 }

@@ -13,6 +13,8 @@
 </head>
 <body>
   <canvas id="game" aria-label="Mapa de la colonia"></canvas>
+  <!-- Vista 3D (src/client/vista3d.ts, src/tres/motor.ts): reemplaza al 2D cuando el equipo alcanza. -->
+  <canvas id="game3d" aria-label="Mapa de la colonia en 3D" hidden></canvas>
 
   <header id="hud">
     <div id="hud-left" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Almacén: toca para ver todo lo guardado">
@@ -260,6 +262,9 @@
         <button type="button" class="opt" id="o-haptics" aria-pressed="true">Vibración <b>Sí</b></button>
         <button type="button" class="opt" id="o-captions" aria-pressed="false">Subtítulos <b>No</b></button>
         <button type="button" class="opt" id="o-motion" aria-pressed="false">Reducir movimiento <b>No</b></button>
+        <!-- Vista 3D (src/client/vista3d.ts): Auto / 3D alta / 3D baja / 2D. -->
+        <button type="button" class="opt" id="o-vista">Vista <b>Auto</b></button>
+        <p class="hint" id="o-vista-info"></p>
         <!-- "¿Cuándo paran el juego?" (src/client/pausa-ui.ts): el mismo ajuste que en el panel de autonomía. -->
         <div id="o-pausa"></div>
         <div id="o-pausa-todo">

@@ -1608,3 +1608,7 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 - **CA:** "9 de 10 llevan la herramienta" y ECON-01 no se mueven; guardar y seguir igual; mirar la ficha no cambia la partida; captura Pixel 7 y 384 px.
 - ✅ **Hecho (2026-12-22, rama `fase8-figuras`, commit e5ba777).** Herramienta 0,920 (702/763, igual que antes); tras unir la 8c, 0,938 con y sin el relato y ECON-01 semillas 1 y 2 con los mismos otoños. Queda: el legado entre partidas espera la respuesta de David (pregunta 6); el relato de los antepasados no pesa en nada del juego (decisión "Fase 8d"): soltarlo con su propia medida si se quiere.
 
+
+### VISTA3D-02 · Vista 3D, tramo 2: motor e integración en el juego · P1 · L (2026-12-23)
+- ✅ **Hecho (rama `tres-motor`).** Lotes de 32 × 32 en un worker de mallado, solo niveles visibles; sombras cerca; foto por bloques sin huella (`vistaLog` de `setMark`/`clearMark`/`setMat`); el 3D en `index.html` con prueba de calidad de 8 s (y a los 5 min), ajuste Menú → Sonido y avisos → Vista, motor con `import()`, toques y arrastres por la misma lógica del 2D, contrato `src/tres/modelos/api.ts`. Decisión "Vista 3D en el juego"; ficha "Vista 3D" en `docs/diseno.md`.
+- Queda: los modelos de todo lo que dibuja el 2D (rama `tres-modelos`); medir en el teléfono de David (`tres.html?bench=1` y el juego en Auto: el registro dice qué eligió); las pistas que dicen "dos dedos" (en el 3D un dedo mueve la vista); cambiar de baja a alta a mano no prende el antialias hasta recargar; tramo 3 (atajos, ratón encima, paneles en columna); WebGPU.

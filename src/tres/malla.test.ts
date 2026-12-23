@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GameMap, Tile } from "../core/map";
+import { Tile } from "../core/map";
 import { mallarBloque, type Mapa3 } from "./malla";
-import { TresEstado, tresFoto } from "../client/tres-worker";
 
 const quads = (n: number) => n / 6;
 
@@ -30,21 +29,5 @@ describe("prototipo 3D: mallado por caras visibles", () => {
     expect(quads(b.tapa.idx.length)).toBe(255);
     expect(quads(b.opaca.idx.length)).toBe(64 + 4 + 5); // bordes + paredes del hueco + losa (no hay nivel debajo)
     for (const v of b.opaca.pos) expect(Number.isFinite(v)).toBe(true);
-  });
-});
-
-describe("prototipo 3D: bloques cambiados en el worker", () => {
-  it("la primera foto manda todos los bloques y después solo el que cambió", () => {
-    const g = new GameMap(32, 32, 2);
-    const st = new TresEstado();
-    const ag = new Int16Array(0);
-    const f1 = tresFoto(st, g, () => 0, ag, 9, 4, [], []);
-    expect(f1.bloques.length).toBe(8);
-    const f2 = tresFoto(st, g, () => 0, ag, 9, 4, [], []);
-    expect(f2.bloques.length).toBe(0);
-    g.setTile(g.idx(20, 3, 1), Tile.Stair);
-    const f3 = tresFoto(st, g, () => 0, ag, 9, 4, [], []);
-    expect(Array.from(f3.bloques)).toEqual([4 + 1]); // z = 1, by = 0, bx = 1
-    expect(f3.tiles[3 * 16 + 4]).toBe(Tile.Stair);
   });
 });

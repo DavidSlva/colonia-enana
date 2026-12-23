@@ -209,20 +209,16 @@ function levelCopy(z: number, src: Uint8Array): Uint8Array {
   return src.slice(z * n, (z + 1) * n);
 }
 
-function snapshot(): void {
-  if (!sim) return;
-  const m = sim.map;
-  const a = sim.agents;
-  const z = viewZ;
-  const n = m.w * m.h;
-  // Prototipo 3D (tres.html): con "tres", los colonos de todos los niveles.
-  const lo = tres ? 0 : z * n;
-  const hi = tres ? m.size : lo + n;
+/** Los colonos con casilla en [lo, hi) (un nivel para el 2D; los niveles pedidos para la vista 3D). */
+function agentesEntre(lo: number, hi: number): Int16Array {
+  const sim_ = sim!;
+  const m = sim_.map;
+  const a = sim_.agents;
   let k = 0;
   for (let i = 0; i < a.count; i++) if (a.tier[i] !== 0 && a.pos[i] >= lo && a.pos[i] < hi) k++;
   // Fase 6e: quien duerme en su lugar (fase 6a) se dibuja con manta; el resto, acurrucado en la piedra.
-  const beds = obrasOf(sim);
-  const elab = elaboracionOf(sim); // fase 6g, tramo 2: el abrigo
+  const beds = obrasOf(sim_);
+  const elab = elaboracionOf(sim_); // fase 6g, tramo 2: el abrigo
   const ag = new Int16Array(k * AGENT_STRIDE);
   k = 0;
   for (let i = 0; i < a.count; i++) {
@@ -249,8 +245,18 @@ function snapshot(): void {
       | (a.activity[i] === Activity.Sleeping && beds && beds.camaDe(i) === p ? FLAG_BED : 0)
       | (st !== 0 && elab ? vestido(elab, i, person) : 0); // ficha G32: delantal, abarcas y abrigo de tela
     // Fase 6g: la mano completa (pieza con tinte, brillo y mella) en A_GEAR.
-    ag[k++] = st === 0 ? 0 : gearOf(sim, i);
+    ag[k++] = st === 0 ? 0 : gearOf(sim_, i);
   }
+  return ag;
+}
+
+function snapshot(): void {
+  if (!sim) return;
+  const m = sim.map;
+  const a = sim.agents;
+  const z = viewZ;
+  const n = m.w * m.h;
+  const ag = agentesEntre(z * n, z * n + n);
   const now = performance.now();
   const withSummary = now - lastSummary >= SUMMARY_MS;
   if (withSummary) lastSummary = now;
@@ -390,11 +396,13 @@ function snapshot(): void {
     snap.semillero = si >= 0 && Math.floor(si / plane) === z ? Int32Array.of(si % m.w, Math.floor((si % plane) / m.w), sv!.fill) : new Int32Array(0);
   }
   if (tres) {
-    const lv = Array.from({ length: m.d }, (_, zz) => zz);
-    snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], snap.agents, AGENT_STRIDE, A_ID, lv.map(faunaAt), lv.map(hearthsAt));
+    // Vista 3D: los colonos de los niveles pedidos van aparte (`tres.agents`); `snap.agents` sigue siendo del nivel visible.
+    const tz0 = Math.max(0, tres.z0), tz1 = Math.min(m.d - 1, tres.z1);
+    const tAg = agentesEntre(tz0 * n, (tz1 + 1) * n);
+    snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt);
   }
   post(snap, [
-    ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer] : []),
+    ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
     snap.fauna!.buffer, snap.hearths!.buffer, ...(snap.obras ? [snap.obras.buffer] : []), ...(snap.noObras ? [snap.noObras.buffer] : []), ...(snap.mats ? [snap.mats.buffer] : []), ...(snap.farmWater ? [snap.farmWater.buffer] : []),
     ...(snap.waterState ? [snap.waterState.buffer] : []),
@@ -776,7 +784,9 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       afterCommand();
       break;
     case "tres":
-      tres = msg.on ? new TresEstado() : null;
+      // Vista 3D: "tres" otra vez con on solo cambia los niveles pedidos y el centro (no vuelve a mandar todo).
+      if (!msg.on) tres = null;
+      else (tres ??= new TresEstado()).pedir(msg.z0, msg.z1, msg.cx, msg.cy);
       snapshotSoon();
       break;
     case "view":

@@ -172,7 +172,7 @@ describe("barrido de marcas por páginas (PERF-MAPA-02)", () => {
     }
   });
 
-  it("nadie pone una marca escribiendo map.marks directamente (debe usar setMark)", () => {
+  it("nadie pone ni borra una marca escribiendo map.marks directamente (setMark / clearMark: la vista 3D lleva su registro)", () => {
     const bad: string[] = [];
     const walk = (dir: URL) => {
       for (const f of fs.readdirSync(dir)) {
@@ -182,9 +182,9 @@ describe("barrido de marcas por páginas (PERF-MAPA-02)", () => {
           fs.readFileSync(p, "utf8")
             .split("\n")
             .forEach((line: string, k: number) => {
-              // Una asignación a marks[...] que no sea Mark.None ni 0.
+              // Cualquier asignación a marks[...] (desde 2026-12-23 también borrar: `clearMark`, por la foto por bloques).
               const m = /\bmarks\[[^\]]+\]\s*=(?!=)\s*([^;]+)/.exec(line);
-              if (m && !/^(Mark\.None|0)\b/.test(m[1].trim())) bad.push(`${p.pathname}:${k + 1}: ${line.trim()}`);
+              if (m) bad.push(`${p.pathname}:${k + 1}: ${line.trim()}`);
             });
         }
       }

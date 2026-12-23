@@ -342,7 +342,7 @@ export class AguaObras {
         this.ok.add(i);
         return;
       }
-      m.marks[i] = Mark.None; // borrar una marca se puede sin setMark
+      m.clearMark(i);
       if (!this.ask.some(([k]) => k === i)) fresh.push([i, mk]);
     };
     for (let y = y0; y <= y1; y++)

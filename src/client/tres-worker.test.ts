@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { GameMap, Mark, Tile, TILE_LOG_SIZE, VISTA_LOG_SIZE } from "../core/map";
+import { TresEstado, anotarCambios, elegirBloques, tresFoto } from "./tres-worker";
+
+const vacio = () => new Int16Array(0);
+const foto = (st: TresEstado, g: GameMap) => tresFoto(st, g, () => 0, new Int16Array(0), 9, 4, vacio, vacio);
+
+describe("vista 3D: la foto por bloques (solo lo que cambió)", () => {
+  it("la primera foto manda todos los bloques y después solo el que cambió", () => {
+    const g = new GameMap(32, 32, 2);
+    const st = new TresEstado();
+    expect(foto(st, g).bloques.length).toBe(8);
+    expect(foto(st, g).bloques.length).toBe(0);
+    g.setTile(g.idx(20, 3, 1), Tile.Stair);
+    const f3 = foto(st, g);
+    expect(Array.from(f3.bloques)).toEqual([4 + 1]); // z = 1, by = 0, bx = 1
+    expect(f3.tiles[3 * 16 + 4]).toBe(Tile.Stair);
+  });
+
+  it("las marcas (poner y borrar) y los materiales cambiados llegan sin huella", () => {
+    const g = new GameMap(32, 32, 2);
+    const st = new TresEstado();
+    foto(st, g);
+    g.setMark(g.idx(3, 20, 0), Mark.Dig);
+    let f = foto(st, g);
+    expect(Array.from(f.bloques)).toEqual([2]);
+    expect(f.marks[4 * 16 + 3]).toBe(Mark.Dig);
+    g.clearMark(g.idx(3, 20, 0));
+    f = foto(st, g);
+    expect(Array.from(f.bloques)).toEqual([2]);
+    expect(f.marks[4 * 16 + 3]).toBe(0);
+    // Poner la misma marca otra vez no anota nada.
+    g.setMark(g.idx(3, 20, 0), Mark.None);
+    expect(foto(st, g).bloques.length).toBe(0);
+    g.setMat(g.idx(31, 31, 1), 7);
+    f = foto(st, g);
+    expect(Array.from(f.bloques)).toEqual([7]);
+    expect(f.mats[15 * 16 + 15]).toBe(7);
+  });
+
+  it("solo los niveles pedidos; lo de los otros queda pendiente hasta que se pidan", () => {
+    const g = new GameMap(32, 32, 6);
+    const st = new TresEstado();
+    st.pedir(0, 1);
+    let f = foto(st, g);
+    expect(f.bloques.length).toBe(8);
+    expect(f.pendientes).toBe(0);
+    g.setTile(g.idx(1, 1, 4), Tile.Open);
+    expect(foto(st, g).bloques.length).toBe(0);
+    st.pedir(3, 5);
+    f = foto(st, g);
+    expect(f.bloques.length).toBe(12); // los tres niveles nunca mandados (el cambio del 4 va con ellos)
+    expect(f.bloques[0]).toBe(3 * 4);
+  });
+
+  it("con tope por foto, lo cercano al centro va primero y el resto en las siguientes", () => {
+    const g = new GameMap(128, 128, 1);
+    const st = new TresEstado();
+    st.pedir(0, 0, 120, 120);
+    anotarCambios(st, g);
+    const ids = elegirBloques(st, g, 4);
+    expect(Array.from(ids).sort((a, b) => a - b)).toEqual([54, 55, 62, 63]); // la esquina de (120, 120)
+    const f = foto(st, g);
+    expect(f.bloques.length).toBe(60);
+    expect(f.pendientes).toBe(0);
+  });
+
+  it("si un registro se desborda o el mapa es otro, se manda todo otra vez", () => {
+    const g = new GameMap(32, 32, 1);
+    const st = new TresEstado();
+    foto(st, g);
+    for (let k = 1; k <= VISTA_LOG_SIZE + 1; k++) g.setMark(0, k % 2 ? Mark.Dig : Mark.None);
+    expect(foto(st, g).bloques.length).toBe(4);
+    for (let k = 0; k <= TILE_LOG_SIZE; k++) g.setTile(0, k % 2 ? Tile.Open : Tile.Rock);
+    expect(foto(st, g).bloques.length).toBe(4);
+    expect(foto(st, new GameMap(32, 32, 1)).bloques.length).toBe(4);
+  });
+});
+
+describe("vista 3D: el registro de marcas no cambia la partida", () => {
+  it("mirar en 3D, guardar y seguir es igual a no mirar ni guardar (stateHash)", async () => {
+    const { Sim } = await import("../core/sim");
+    const { registerSystems } = await import("../core/systems");
+    const { saveSim, loadSim } = await import("../core/save");
+    const { stateHash } = await import("../core/hash");
+    const nueva = () => {
+      const s = new Sim({ w: 48, h: 48, d: 4, seed: 11, colonists: 6 });
+      registerSystems(s, { events: false });
+      return s;
+    };
+    const a = nueva(), b = nueva();
+    const ordenes = (s: InstanceType<typeof Sim>) => {
+      s.apply({ type: "designate", x0: 20, y0: 20, x1: 24, y1: 22, z: 1, mark: Mark.Dig });
+      s.apply({ type: "designate", x0: 22, y0: 21, x1: 22, y1: 21, z: 0, mark: Mark.Stair });
+    };
+    ordenes(a); ordenes(b);
+    const st = new TresEstado();
+    const mirar = (s: InstanceType<typeof Sim>) => tresFoto(st, s.map, (id) => s.agents.pos[id], new Int16Array(0), 9, 4, vacio, vacio);
+    for (let t = 0; t < 600; t++) {
+      a.step(); b.step();
+      if (t % 7 === 0) mirar(a);
+    }
+    expect(a.map.vistaSeq).toBeGreaterThan(0);
+    expect(stateHash(a)).toBe(stateHash(b));
+    const c = loadSim(saveSim(a));
+    registerSystems(c, { events: false });
+    expect(c.map.vistaSeq).toBe(0); // el registro no se guarda
+    expect(stateHash(c)).toBe(stateHash(a));
+    for (let t = 0; t < 600; t++) {
+      a.step(); b.step(); c.step();
+      if (t % 5 === 0) { mirar(a); mirar(c); }
+    }
+    expect(stateHash(a)).toBe(stateHash(b));
+    expect(stateHash(c)).toBe(stateHash(b));
+  });
+});

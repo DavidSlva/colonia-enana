@@ -41,8 +41,9 @@ export function registerLiveState(sim: Sim, p: LiveParts): void {
   // Mapa: contadores de cambios (versión, registro circular para el buscador de caminos, huertos). La cubierta sale
   // del lugar y `matsVersion` es solo para la pantalla.
   // Fase 6c: los registros de casillas tocadas y de agua, la pista de marcas y los huertos por página son derivados (los
-  // que los leen rehacen todo al cargar; la pista nace en 1 y los huertos por página se cuentan de nuevo).
-  liveRegister(sim, "mapa", sim.map, { skip: ["tiles", "marks", "mats", "cover", "matsVersion", "tileLog", "waterLog", "markHint", "farmPg"] });
+  // que los leen rehacen todo al cargar; la pista nace en 1 y los huertos por página se cuentan de nuevo). Vista 3D: el
+  // registro de marcas y materiales (`vistaLog`, `vistaSeq`) es solo para la pantalla.
+  liveRegister(sim, "mapa", sim.map, { skip: ["tiles", "marks", "mats", "cover", "matsVersion", "tileLog", "waterLog", "markHint", "farmPg", "vistaLog", "vistaSeq"] });
   const st = p.st;
   liveRegister(
     sim,

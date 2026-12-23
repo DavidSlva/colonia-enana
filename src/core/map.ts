@@ -57,6 +57,11 @@ export const CHANGE_LOG_SIZE = 1024;
 export const TILE_LOG_SIZE = 16384;
 /** Tamaño (potencia de 2) del registro de casillas que se volvieron agua o dejaron de serlo (índice de cuencas). */
 export const WATER_LOG_SIZE = 1024;
+/**
+ * Tamaño (potencia de 2) del registro de casillas cuya marca o material cambió fuera de `setTile` (`setMark`, `setMat`):
+ * la foto por bloques de la vista 3D (client/tres-worker.ts) lo junta con `tileLog`.
+ */
+export const VISTA_LOG_SIZE = 8192;
 /** Casillas seguidas (en el orden del mapa) por página de las pistas por página (`markHint`, `farmPages`). */
 export const TILE_PAGE_SHIFT = 8;
 
@@ -105,6 +110,13 @@ export class GameMap {
   readonly tileLog = new Int32Array(TILE_LOG_SIZE);
   tileSeq = 0;
   /**
+   * Vista 3D (2026-12-23): registro circular de las casillas cuya marca o material cambió por `setMark` o `setMat` (las
+   * últimas VISTA_LOG_SIZE); `vistaSeq` cuenta las entradas. Solo lo lee la pantalla (la foto por bloques): no es estado
+   * de la partida, no se guarda (systems/vivo.ts lo salta) y no entra en stateHash.
+   */
+  readonly vistaLog = new Int32Array(VISTA_LOG_SIZE);
+  vistaSeq = 0;
+  /**
    * Pista de marcas por página de 2^TILE_PAGE_SHIFT casillas: 0 = seguro que la página no tiene marcas; 1 = puede
    * tenerlas. `setMark` la sube; el barrido de marcas (systems/marcas.ts) la baja cuando recorre una página entera y la
    * encuentra vacía. Nace en 1 (un mapa cargado o generado se recorre una vez). Por eso toda marca nueva se pone con
@@ -142,8 +154,28 @@ export class GameMap {
 
   /** Pone la marca de la casilla i (Mark.None la borra) y avisa al barrido de marcas. */
   setMark(i: number, mark: Mark): void {
-    this.marks[i] = mark;
     if (mark !== Mark.None) this.markHint[i >>> TILE_PAGE_SHIFT] = 1;
+    if (this.marks[i] === mark) return;
+    this.marks[i] = mark;
+    this.vistaLog[this.vistaSeq & (VISTA_LOG_SIZE - 1)] = i;
+    this.vistaSeq++;
+  }
+
+  /** Borra la marca de la casilla i (igual que `setMark(i, Mark.None)`). */
+  clearMark(i: number): void {
+    this.setMark(i, Mark.None);
+  }
+
+  /**
+   * Cambia el material de la casilla i después de generar el mapa (losas del suelo, muros con material) y lo anota
+   * para la pantalla (`matsVersion`, `vistaLog`). El generador y la carga escriben `mats` directo.
+   */
+  setMat(i: number, mat: number): void {
+    if (this.mats[i] === mat) return;
+    this.mats[i] = mat;
+    this.matsVersion++;
+    this.vistaLog[this.vistaSeq & (VISTA_LOG_SIZE - 1)] = i;
+    this.vistaSeq++;
   }
 
   /** Ticks para excavar la casilla, según su tipo y la dureza de su material (0 = no excavable). */

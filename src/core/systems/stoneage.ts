@@ -1128,7 +1128,7 @@ class StoneAgeSystem {
         n++;
         if (burn) {
           m.setTile(j, Tile.Open);
-          m.marks[j] = Mark.None;
+          m.clearMark(j);
         }
       }
     return n;

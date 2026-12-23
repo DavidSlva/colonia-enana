@@ -43,6 +43,9 @@ import { Kind, terrainPalette, flatColor, toHex } from "./art";
 import type { WorldMap } from "./client/world-ui";
 import type { DificultadId } from "./content/dificultad";
 import { perezoso, conModulo, precargarEnReposo } from "./client/perezoso";
+// Vista 3D (2026-12-23): el motor y three se cargan con import() desde vista3d.ts.
+import { Vista3DJuego } from "./client/vista3d";
+import type { Toque } from "./tres/motor";
 // Lo que no se ve al arrancar se carga con import() (tope del bundle: scripts/revisar-bundle.mjs).
 const worldUi = perezoso(() => import("./client/world-ui"));
 const paneles = perezoso(() => import("./client/paneles"));
@@ -177,6 +180,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     }
     if (!measuring) renderer.setSnapshot(m);
     if (!centered) centerOnColony(m);
+    vista3d.foto(m); // vista 3D (src/client/vista3d.ts): elige la calidad con la primera foto
     updateHud(m);
     if (m.colonists) setColonists(m.colonists);
     if (m.cards) setCards(m.cards);
@@ -660,6 +664,7 @@ function setZ(z: number): void {
   updateZ(snap.d);
   if (viewZ > 0) hintMoment("bajo_nivel");
   send({ type: "view", z: viewZ });
+  vista3d.corte(viewZ);
 }
 hud.zUp.addEventListener("click", () => setZ(viewZ - 1));
 hud.zDown.addEventListener("click", () => setZ(viewZ + 1));
@@ -678,9 +683,8 @@ hud.speed.addEventListener("click", () => {
   } else send({ type: "speed", ticksPerSecond: BASE_TPS * SPEEDS[speedIdx] });
 });
 
-attachInput(canvas, cam, {
-  tool: () => (orderMode ? "select" : tool),
-  mapSize: () => (snap ? { w: snap.w, h: snap.h } : null),
+/** Marcar con la herramienta (el arrastre del 2D y el del 3D). */
+const designar = {
   preview: (r: Rect | null) => {
     // Cada casilla nueva al arrastrar suena (el sonido tiene enfriamiento propio).
     if (r && (!selection || selection.x1 !== r.x1 || selection.y1 !== r.y1) && tool !== "cancel" && tool !== "select")
@@ -710,6 +714,11 @@ attachInput(canvas, cam, {
       if (mark === Mark.Stair) hints.done("pista_escalera"); // REV6C-09: ya puso una escalera, no se la explican
     }
   },
+};
+attachInput(canvas, cam, {
+  tool: () => (orderMode ? "select" : tool),
+  mapSize: () => (snap ? { w: snap.w, h: snap.h } : null),
+  ...designar,
   changed: () => (needsDraw = true),
   tap: (sx, sy) => onMapTap(sx, sy),
   zoomEnd: (sx, sy) => {
@@ -1005,8 +1014,12 @@ document.addEventListener(
 );
 function onMapTap(sx: number, sy: number): void {
   if (!snap) return;
+  onMapTapEn(screenToTile(cam, sx, sy), () => colonistAt(sx, sy), Math.max(0.6, 26 / cam.tile));
+}
+/** El toque en el punto t (en casillas) del nivel visible; `colono` dice qué colono hay ahí; `r`, el radio del dedo. */
+function onMapTapEn(t: { x: number; y: number }, colono: () => number | null, r: number): void {
+  if (!snap) return;
   mapTapAt = performance.now();
-  const t = screenToTile(cam, sx, sy);
   const x = Math.floor(t.x), y = Math.floor(t.y);
   const inside = x >= 0 && y >= 0 && x < snap.w && y < snap.h;
   const i = y * snap.w + x;
@@ -1048,14 +1061,14 @@ function onMapTap(sx: number, sy: number): void {
     send(tool === "chimney" ? { type: "aire", act: "chimenea", x, y, z: viewZ, on: true } : { type: "agua", act: "cisterna", x, y, z: viewZ, on: true });
     return feedback.emit("designate", { x, y, z: viewZ });
   }
-  const hit = colonistAt(sx, sy);
+  const hit = colono();
   if (hit !== null && hit !== selected) return select(hit);
   if (hit === null && !(selected !== null && ficha().drafted)) {
     // Animales y hogueras (fase 3): tocar abre su tarjeta.
-    const an = animalNear(snap, t.x, t.y, Math.max(0.6, 26 / cam.tile));
+    const an = animalNear(snap, t.x, t.y, r);
     if (an) return openAnimal(an);
     if (inside && slow?.trato?.piedra && slow.trato.piedra.x === x && slow.trato.piedra.y === y && slow.trato.piedra.z === viewZ) return openPiedra();
-    const vis = viewZ === 0 ? visitorNear(t.x, t.y, Math.max(0.7, 26 / cam.tile)) : null;
+    const vis = viewZ === 0 ? visitorNear(t.x, t.y, r + 0.1) : null;
     if (vis) return openVisitor(vis);
     if (inside && hearthAt(snap, x, y)) return openHearth(x, y);
   }
@@ -1808,7 +1821,8 @@ function frame(now: number): void {
   const animated = (cuartoTintHasta > 0 && cuartoTint !== null) || selected !== null || orderMode || thing?.kind === "animal" || pending.some((p) => p.key.startsWith("b")) || (flashTarget !== null && flashTarget.until > now) || fx.busy || shaking;
   // Sprites (280 ms) y agua (350 ms): solo cuando cambia el cuadro de animación, para gastar poca batería.
   const animKey = cam.tile >= FAR_TILE && snap && (snap.agents.length || renderer.waterVisible || renderer.lifeVisible) ? Math.floor(now / 140) : -1;
-  if (needsDraw || animated || animKey !== lastAnimKey) {
+  // Con la vista 3D, el 2D no dibuja (src/client/vista3d.ts).
+  if (!vista3d.activa && (needsDraw || animated || animKey !== lastAnimKey)) {
     lastAnimKey = animKey;
     renderer.draw(cam, selection, {
       selected, orderMode, time: now, still: settings.reduceMotion(), shakeX: feedback.shake.x, shakeY: feedback.shake.y,
@@ -4156,3 +4170,34 @@ function onResumen(facts: HechoView[]): void {
   h.textContent = lastSeenTick(snap?.seed) !== null ? "Mientras no estabas" : "Lo último";
   ul.innerHTML = P().resumenLineas(facts).map((l) => `<li>${esc(l)}</li>`).join("");
 }
+
+// --- Vista 3D (tramo 2, 2026-12-23): calidad elegida sola, motor con import() y los toques del 3D ---
+/** Un toque en el 3D: en el nivel visible hace lo mismo que el del 2D; en un nivel de abajo abre la casilla de ese nivel. */
+function tocar3D(t: Toque): void {
+  if (!snap) return;
+  if (t.z === viewZ) return onMapTapEn({ x: t.x + 0.5, y: t.y + 0.5 }, () => t.agente, 0.6);
+  mapTapAt = performance.now();
+  if (t.agente !== null) return select(t.agente);
+  if (selected !== null) select(null);
+  tileAsked = { x: t.x, y: t.y, z: t.z };
+  send({ type: "query", what: "tile", x: t.x, y: t.y, z: t.z });
+}
+const vista3d = new Vista3DJuego({
+  canvas2D: canvas,
+  canvas3D: $<HTMLCanvasElement>("game3d"),
+  send: (m) => send(m),
+  viewZ: () => viewZ,
+  setZ,
+  tocar: tocar3D,
+  herramienta: () => !orderMode && tool !== "select" && tool !== "hearth" && tool !== "chimney" && tool !== "cistern",
+  colorHerramienta: () => TOOL_COLOR[tool],
+  previa: (r) => designar.preview(r),
+  confirmar: (r) => designar.commit(r),
+  cam,
+  seleccionado: () => selected,
+  aviso: (t) => registro.aviso("vista", t),
+  info: (t) => registro.info("vista", t),
+  toast,
+  cambio: () => (needsDraw = true),
+});
+(window as unknown as { vista3d: Vista3DJuego }).vista3d = vista3d;

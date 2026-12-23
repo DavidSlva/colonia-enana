@@ -21,6 +21,8 @@ export default defineConfig({
     __APP_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC"),
   },
   build: {
+    // Vista 3D: el motor con three (~590 KB, 150 KB comprimido) se carga con import() aparte del bundle principal.
+    chunkSizeWarningLimit: 700,
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL("./index.html", import.meta.url)),

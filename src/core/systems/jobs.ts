@@ -87,7 +87,7 @@ export function validateJobs(sim: Sim, st: SystemsState): void {
     const mk = m.marks[i];
     if (mk !== jobs.kind[id]) cancelJob(sim, st, id);
     else if (!validMark(m, i, mk, st)) {
-      m.marks[i] = Mark.None;
+      m.clearMark(i);
       cancelJob(sim, st, id);
     }
   }
@@ -132,7 +132,7 @@ export function completeJob(sim: Sim, st: SystemsState, id: number, a: number): 
   // da leña como árbol.
   const mat = m.mats[i];
   m.setTile(i, kind === Mark.Stair ? Tile.Stair : Tile.Open);
-  m.marks[i] = Mark.None;
+  m.clearMark(i);
   if (TILE_INFO[t].solid) sim.emit({ type: "dig", pos: i, tile: t });
   if (TILE_INFO[t].solid) {
     // Cuenta de lo excavado por material (la cubierta del suelo no cuenta: un hongo que brotó sobre la hierba).

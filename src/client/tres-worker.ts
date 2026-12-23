@@ -1,62 +1,91 @@
 /**
- * Prototipo 3D (tres.html, src/tres/): la parte del worker. Solo lee el mapa y arma, por foto, los bloques de
- * TRES_B×TRES_B casillas de un nivel que cambiaron (TresFoto en core/protocol.ts). Para saber cuáles usa el registro de
- * casillas de `setTile` (GameMap.tileLog); si se desbordó, cambió algún material (`matsVersion`) o cada tanto (las marcas
- * se escriben sin registro), compara una huella por bloque de casillas, materiales y marcas.
+ * Vista 3D (tramo 2): la parte del worker del juego. Solo lee el mapa y arma, por foto, los bloques de TRES_B×TRES_B
+ * casillas de un nivel que la pantalla 3D no tiene al día (TresFoto en core/protocol.ts).
+ *
+ * - Qué cambió: los registros del mapa. `tileLog` (lo que pasó por `setTile`) y `vistaLog` (marcas y materiales:
+ *   `setMark`, `clearMark`, `setMat`). Sin huella ni recorrido del mapa: el costo es proporcional a lo que cambió.
+ *   Si un registro se desbordó (más cambios entre dos fotos que su tamaño) o el mapa es otro (partida nueva o
+ *   cargada), todos los bloques pasan a "no al día".
+ * - Qué se manda: solo los bloques no al día de los niveles que la pantalla pidió (`pedir`: los visibles y uno de
+ *   cada lado, que el mallado mira), los más cercanos al centro de la vista primero y como mucho `max` por foto.
+ *   Lo de los niveles que no se ven queda pendiente hasta que se vean (mapas grandes, cimiento 11).
+ *
+ * Solo lee: no toca la partida (guardar y seguir, stateHash). El estado de aquí es de la pantalla y no se guarda.
  */
-import { TILE_LOG_SIZE, type GameMap } from "../core/map";
+import { TILE_LOG_SIZE, VISTA_LOG_SIZE, type GameMap } from "../core/map";
 import { TRES_B, type TresFoto } from "../core/protocol";
 
+/** Bloques como mucho por foto (≈ 0,8 MB con 16×16×3 bytes): el resto va en las fotos siguientes. */
+export const TRES_MAX_BLOQUES = 1024;
+
 export class TresEstado {
-  seq = -1;
-  matsV = -1;
-  /** Huella de cada bloque (0 = nunca enviado). */
-  huellas: Uint32Array | null = null;
-  fotos = 0;
+  mapa: GameMap | null = null;
+  tileSeq = 0;
+  vistaSeq = 0;
+  /** 1 = la pantalla tiene el bloque al día. */
+  alDia = new Uint8Array(0);
+  bw = 0;
+  bh = 0;
+  z0 = 0;
+  z1 = 1 << 20;
+  cx = 0;
+  cy = 0;
+  /** Niveles pedidos (los visibles ± 1) y el centro de la vista en casillas. Sin datos: todos. */
+  pedir(z0?: number, z1?: number, cx?: number, cy?: number): void {
+    if (typeof z0 === "number" && typeof z1 === "number" && z1 >= z0) { this.z0 = z0 | 0; this.z1 = z1 | 0; }
+    if (typeof cx === "number" && typeof cy === "number") { this.cx = cx; this.cy = cy; }
+  }
 }
 
-function huella(m: GameMap, bx: number, by: number, z: number): number {
-  let h = 2166136261 >>> 0;
-  const base = z * m.w * m.h;
-  for (let y = by * TRES_B; y < (by + 1) * TRES_B && y < m.h; y++) {
-    let i = base + y * m.w + bx * TRES_B;
-    for (let x = 0; x < TRES_B && bx * TRES_B + x < m.w; x++, i++) {
-      h = Math.imul(h ^ m.tiles[i], 16777619);
-      h = Math.imul(h ^ m.mats[i], 16777619);
-      h = Math.imul(h ^ m.marks[i], 16777619);
-    }
-  }
-  return (h >>> 0) || 1;
+function bloqueDe(st: TresEstado, m: GameMap, i: number): number {
+  const x = m.xOf(i), y = m.yOf(i), z = m.zOf(i);
+  return (z * st.bh + ((y / TRES_B) | 0)) * st.bw + ((x / TRES_B) | 0);
 }
 
-/** Bloques que cambiaron (ids) y sus datos. `agents` es `Snapshot.agents` con los colonos de todos los niveles. */
-export function tresFoto(st: TresEstado, m: GameMap, posOf: (agent: number) => number, agents: Int16Array, stride: number, idOff: number,
-  fauna: Int16Array[], hearths: Int16Array[]): TresFoto {
-  const t0 = performance.now();
-  const bw = Math.ceil(m.w / TRES_B), bh = Math.ceil(m.h / TRES_B), nb = bw * bh * m.d;
-  if (!st.huellas || st.huellas.length !== nb) st.huellas = new Uint32Array(nb);
-  const sucios = new Set<number>();
-  const completo = st.seq < 0 || m.tileSeq - st.seq > TILE_LOG_SIZE || m.matsVersion !== st.matsV || st.fotos % 10 === 0;
-  if (completo) {
-    for (let z = 0, b = 0; z < m.d; z++)
-      for (let by = 0; by < bh; by++)
-        for (let bx = 0; bx < bw; bx++, b++) {
-          const h = huella(m, bx, by, z);
-          if (h !== st.huellas[b]) { st.huellas[b] = h; sucios.add(b); }
-        }
-  } else {
-    for (let s = st.seq; s < m.tileSeq; s++) {
-      const i = m.tileLog[s & (TILE_LOG_SIZE - 1)];
-      const x = m.xOf(i), y = m.yOf(i), z = m.zOf(i);
-      const b = (z * bh + Math.floor(y / TRES_B)) * bw + Math.floor(x / TRES_B);
-      const h = huella(m, Math.floor(x / TRES_B), Math.floor(y / TRES_B), z);
-      if (h !== st.huellas[b]) { st.huellas[b] = h; sucios.add(b); }
-    }
+/** Pasa a "no al día" los bloques que tocaron los registros del mapa desde la última vez. */
+export function anotarCambios(st: TresEstado, m: GameMap): void {
+  if (st.mapa !== m) {
+    st.mapa = m;
+    st.bw = Math.ceil(m.w / TRES_B);
+    st.bh = Math.ceil(m.h / TRES_B);
+    st.alDia = new Uint8Array(st.bw * st.bh * m.d);
+    st.tileSeq = m.tileSeq;
+    st.vistaSeq = m.vistaSeq;
+    return;
   }
-  st.seq = m.tileSeq;
-  st.matsV = m.matsVersion;
-  st.fotos++;
-  const ids = Uint16Array.from([...sucios].sort((a, b) => a - b));
+  if (m.tileSeq - st.tileSeq > TILE_LOG_SIZE || m.vistaSeq - st.vistaSeq > VISTA_LOG_SIZE) st.alDia.fill(0);
+  else {
+    for (let s = st.tileSeq; s < m.tileSeq; s++) st.alDia[bloqueDe(st, m, m.tileLog[s & (TILE_LOG_SIZE - 1)])] = 0;
+    for (let s = st.vistaSeq; s < m.vistaSeq; s++) st.alDia[bloqueDe(st, m, m.vistaLog[s & (VISTA_LOG_SIZE - 1)])] = 0;
+  }
+  st.tileSeq = m.tileSeq;
+  st.vistaSeq = m.vistaSeq;
+}
+
+/** Ids de los bloques a mandar ahora (y los marca al día): niveles pedidos, los cercanos al centro primero. */
+export function elegirBloques(st: TresEstado, m: GameMap, max = TRES_MAX_BLOQUES): Uint32Array {
+  const z0 = Math.max(0, st.z0), z1 = Math.min(m.d - 1, st.z1);
+  const plano = st.bw * st.bh;
+  const ccx = st.cx / TRES_B - 0.5, ccy = st.cy / TRES_B - 0.5;
+  const cand: number[] = [];
+  for (let z = z0; z <= z1; z++)
+    for (let b = z * plano, fin = b + plano; b < fin; b++) if (!st.alDia[b]) cand.push(b);
+  if (cand.length > max) {
+    const dist = (b: number) => {
+      const r = b % plano;
+      return (r % st.bw - ccx) ** 2 + (((r / st.bw) | 0) - ccy) ** 2;
+    };
+    cand.sort((a, b) => dist(a) - dist(b) || a - b);
+    cand.length = max;
+    cand.sort((a, b) => a - b);
+  }
+  const ids = Uint32Array.from(cand);
+  for (const b of ids) st.alDia[b] = 1;
+  return ids;
+}
+
+/** Copia las casillas, materiales y marcas de los bloques `ids` (TRES_B² seguidas por bloque). */
+export function copiarBloques(m: GameMap, bw: number, bh: number, ids: Uint32Array): { tiles: Uint8Array; mats: Uint8Array; marks: Uint8Array } {
   const n = TRES_B * TRES_B;
   const tiles = new Uint8Array(ids.length * n), mats = new Uint8Array(ids.length * n), marks = new Uint8Array(ids.length * n);
   for (let k = 0; k < ids.length; k++) {
@@ -65,18 +94,36 @@ export function tresFoto(st: TresEstado, m: GameMap, posOf: (agent: number) => n
     for (let yy = 0; yy < TRES_B; yy++) {
       const y = by * TRES_B + yy;
       if (y >= m.h) break;
-      for (let xx = 0; xx < TRES_B; xx++) {
-        const x = bx * TRES_B + xx;
-        if (x >= m.w) break;
-        const i = (z * m.h + y) * m.w + x, o = k * n + yy * TRES_B + xx;
-        tiles[o] = m.tiles[i];
-        mats[o] = m.mats[i];
-        marks[o] = m.marks[i];
-      }
+      const x0 = bx * TRES_B, ancho = Math.min(TRES_B, m.w - x0);
+      const i = (z * m.h + y) * m.w + x0, o = k * n + yy * TRES_B;
+      tiles.set(m.tiles.subarray(i, i + ancho), o);
+      mats.set(m.mats.subarray(i, i + ancho), o);
+      marks.set(m.marks.subarray(i, i + ancho), o);
     }
   }
+  return { tiles, mats, marks };
+}
+
+/** La parte 3D de la foto. `agents`: los colonos de los niveles pedidos (como `Snapshot.agents`). */
+export function tresFoto(st: TresEstado, m: GameMap, posOf: (agent: number) => number, agents: Int16Array, stride: number, idOff: number,
+  faunaAt: (z: number) => Int16Array, hearthsAt: (z: number) => Int16Array): TresFoto {
+  const t0 = performance.now();
+  anotarCambios(st, m);
+  const ids = elegirBloques(st, m);
+  const { tiles, mats, marks } = copiarBloques(m, st.bw, st.bh, ids);
   const na = agents.length / stride;
   const agentZ = new Uint8Array(na);
   for (let k = 0; k < na; k++) agentZ[k] = m.zOf(posOf(agents[k * stride + idOff]));
-  return { bloques: ids, tiles, mats, marks, agentZ, fauna, hearths, ms: performance.now() - t0 };
+  // Animales y hogueras solo de los niveles pedidos (el resto, vacío).
+  const vacio = new Int16Array(0);
+  const fauna: Int16Array[] = [], hearths: Int16Array[] = [];
+  for (let z = 0; z < m.d; z++) {
+    const ve = z >= st.z0 && z <= st.z1;
+    fauna.push(ve ? faunaAt(z) : vacio);
+    hearths.push(ve ? hearthsAt(z) : vacio);
+  }
+  let pendientes = 0;
+  for (let z = Math.max(0, st.z0); z <= Math.min(m.d - 1, st.z1); z++)
+    for (let b = z * st.bw * st.bh, fin = b + st.bw * st.bh; b < fin; b++) if (!st.alDia[b]) pendientes++;
+  return { bloques: ids, tiles, mats, marks, agents, agentZ, fauna, hearths, pendientes, ms: performance.now() - t0 };
 }

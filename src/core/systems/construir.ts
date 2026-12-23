@@ -550,7 +550,7 @@ export class Construir {
   demolido(i: number, a: number): void {
     const sim = this.sim;
     const m = sim.map;
-    if (m.marks[i] === Mark.Quitar) m.marks[i] = Mark.None;
+    if (m.marks[i] === Mark.Quitar) m.clearMark(i);
     const r = this.queDemoler(i);
     if (typeof r === "string") {
       if (m.tiles[i] === Tile.Stair) sim.say(T.hecho.escaleraNo);
@@ -594,7 +594,7 @@ export class Construir {
         this.losas.delete(i);
         this.pulidas.delete(i);
         this.grabados.delete(i);
-        m.mats[i] = antes;
+        m.setMat(i, antes);
         // La piedra vuelve con su material (y la reserva por material sigue cuadrando con stock.stone).
         this.piedras[mat] += r.piedra;
         sim.stock.stone += r.piedra;
@@ -618,7 +618,7 @@ export class Construir {
   pulido(i: number, a: number): void {
     const sim = this.sim;
     const m = sim.map;
-    if (m.marks[i] === Mark.Pulir) m.marks[i] = Mark.None;
+    if (m.marks[i] === Mark.Pulir) m.clearMark(i);
     if (this.quePulir(i)) return;
     this.pulidas.set(i, m.tiles[i]);
     this.version++;
@@ -633,7 +633,7 @@ export class Construir {
   enlosado(i: number, a: number): void {
     const sim = this.sim;
     const m = sim.map;
-    if (m.marks[i] === Mark.Suelo) m.marks[i] = Mark.None;
+    if (m.marks[i] === Mark.Suelo) m.clearMark(i);
     const mat = this.muroMat.get(i) ?? this.masAbundante();
     this.muroMat.delete(i);
     if (this.queSuelo(i)) return;
@@ -644,7 +644,7 @@ export class Construir {
     this.piedras[mat] -= SUELO_COST;
     sim.stock.stone -= SUELO_COST;
     this.losas.set(i, [m.mats[i], mat]);
-    if (mat > 0) m.mats[i] = mat;
+    if (mat > 0) m.setMat(i, mat);
     // La losa nueva tapa lo que había: si el suelo estaba pulido o grabado, ya no.
     this.pulidas.delete(i);
     this.grabados.delete(i);
@@ -675,7 +675,7 @@ export class Construir {
   grabadoHecho(i: number, a: number): void {
     const sim = this.sim;
     const m = sim.map;
-    if (m.marks[i] === Mark.Grabar) m.marks[i] = Mark.None;
+    if (m.marks[i] === Mark.Grabar) m.clearMark(i);
     if (this.queGrabar(i)) return;
     const { tema, de } = this.tema(a);
     this.grabados.set(i, { t: m.tiles[i], tema, de, autor: sim.agents.nameId[a], tick: sim.tick });
@@ -688,7 +688,7 @@ export class Construir {
   levantado(i: number, a: number): void {
     const sim = this.sim;
     const m = sim.map;
-    if (m.marks[i] === Mark.Muro) m.marks[i] = Mark.None;
+    if (m.marks[i] === Mark.Muro) m.clearMark(i);
     const mat = this.muroMat.get(i) ?? this.masAbundante();
     this.muroMat.delete(i);
     if (this.queMuro(i)) return;
@@ -707,7 +707,7 @@ export class Construir {
     this.piedras[mat] -= MURO_COST;
     sim.stock.stone -= MURO_COST;
     m.setTile(i, Tile.Rock);
-    m.mats[i] = mat;
+    m.setMat(i, mat);
     this.muros.add(i);
     this.pulidas.delete(i);
     this.grabados.delete(i);

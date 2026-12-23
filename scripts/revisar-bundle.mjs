@@ -12,7 +12,8 @@ const TOPE_KB = 260;
 const DEL_NUCLEO = ["Cavando el pozo", "Rehaciendo la cama del bancal"];
 // Textos que solo existen en las demos (src/client/demos.ts, cargado con import() solo con `?demo=`).
 const DE_DEMOS = ["demoConstruir", "demoSociedad"];
-// Prototipo 3D (tres.html, 2026-12-23): three se compila aparte (vite.tres.config.ts) y no entra en la pantalla.
+// Vista 3D (2026-12-23): three va solo en el motor (src/tres/motor.ts), que src/client/vista3d.ts carga con import();
+// nunca en el bundle de la pantalla.
 const DE_TRES = ["WebGLRenderer", "three.module"];
 const mains = readdirSync(dir).filter((f) => /^main-.*\.js$/.test(f));
 if (!mains.length) {
@@ -36,7 +37,7 @@ for (const f of mains) {
     }
   for (const t of DE_TRES)
     if (txt.includes(t)) {
-      console.error(`revisar-bundle: ${f} lleva three ("${t}"): el prototipo 3D se compila aparte (npm run build:tres).`);
+      console.error(`revisar-bundle: ${f} lleva three ("${t}"): el motor 3D se carga con import() (src/client/vista3d.ts).`);
       mal = true;
     }
   if (kb > TOPE_KB) {

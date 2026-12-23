@@ -9,21 +9,16 @@
 import { Tile } from "../core/map";
 import { TRES_B } from "../core/protocol";
 import { colorDe, CULTIVO, HOJA, HOJA_OSCURA, type C3 } from "./colores";
+import type { Armador as ArmadorApi, CasillaMalla, Detalle, Mapa3, PiezaMalla } from "./modelos/api";
 
-export interface Mapa3 {
-  w: number;
-  h: number;
-  d: number;
-  tiles: Uint8Array;
-  mats: Uint8Array;
-  marks: Uint8Array;
-}
+export type { Mapa3 };
 
 export interface Malla {
   pos: Float32Array;
   nor: Int8Array;
   col: Uint8Array;
-  idx: Uint16Array;
+  /** Tramo 2: 32 bits (un lote de 32×32 pasa de 65 536 vértices). */
+  idx: Uint32Array;
 }
 export interface MallaBloque {
   opaca: Malla;
@@ -48,24 +43,24 @@ export function maciza(m: Mapa3, x: number, y: number, z: number): boolean {
 }
 
 /** Arreglo creciente de vértices de una malla. */
-class Armador {
+class Armador implements ArmadorApi {
   pos: Float32Array;
   nor: Int8Array;
   col: Uint8Array;
-  idx: Uint16Array;
+  idx: Uint32Array;
   nv = 0;
   ni = 0;
   constructor(cap: number) {
     this.pos = new Float32Array(cap * 3);
     this.nor = new Int8Array(cap * 3);
     this.col = new Uint8Array(cap * 3);
-    this.idx = new Uint16Array(cap * 1.5);
+    this.idx = new Uint32Array(cap * 1.5);
   }
   reset(): void {
     this.nv = this.ni = 0;
   }
   private crecer(): void {
-    const g = <T extends Float32Array | Int8Array | Uint8Array | Uint16Array>(a: T): T => {
+    const g = <T extends Float32Array | Int8Array | Uint8Array | Uint32Array>(a: T): T => {
       const b = new (a.constructor as new (n: number) => T)(a.length * 2);
       b.set(a);
       return b;
@@ -92,7 +87,7 @@ class Armador {
     this.nv += 4;
   }
   /** Caja con las caras que pide `caras` (bits: 1 arriba, 2 -X, 4 +X, 8 -Z, 16 +Z). */
-  caja(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: C3, caras = 31, oscuro = 0.8): void {
+  caja(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: readonly [number, number, number], caras = 31, oscuro = 0.8): void {
     const top = [c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2]];
     const s = c.map((v) => v * oscuro);
     const lado = [s[0], s[1], s[2], c[0], c[1], c[2], c[0], c[1], c[2], s[0], s[1], s[2]];
@@ -109,7 +104,7 @@ class Armador {
   }
 }
 
-const opaca = new Armador(8192), agua = new Armador(1024), tapa = new Armador(2048), arriba = new Armador(2048);
+const opaca = new Armador(32768), agua = new Armador(4096), tapa = new Armador(8192), arriba = new Armador(8192);
 
 /** Azar fijo por punto (para la variación por vértice y por casilla). */
 function ruido(x: number, y: number, z: number, k: number): number {
@@ -133,12 +128,33 @@ function esquina(out: number[], o: number, c: C3, f: number, vx: number, vy: num
 
 /** Malla de un bloque (bx, by en bloques; z nivel). */
 export function mallarBloque(m: Mapa3, bx: number, by: number, z: number): MallaBloque {
+  return mallarRegion(m, bx * TRES_B, by * TRES_B, (bx + 1) * TRES_B, (by + 1) * TRES_B, z);
+}
+
+/** Piezas por tipo de casilla (las del registro de modelos), armadas una vez por lista. */
+let piezasLista: readonly PiezaMalla[] | null = null;
+let piezasPorTile: (PiezaMalla[] | undefined)[] = [];
+function piezasDe(lista: readonly PiezaMalla[]): (PiezaMalla[] | undefined)[] {
+  if (lista === piezasLista) return piezasPorTile;
+  piezasLista = lista;
+  piezasPorTile = [];
+  for (const p of lista) for (const t of p.tiles) (piezasPorTile[t] ??= []).push(p);
+  return piezasPorTile;
+}
+const casilla: CasillaMalla = { m: null as unknown as Mapa3, x: 0, y: 0, z: 0, i: 0, tile: 0, mat: 0, mark: 0, piso: 0, ruido: (k) => ruido(casilla.x, casilla.y, casilla.z, k + 100), detalle: "alto" };
+
+/**
+ * Tramo 2: malla de la región [x0, x1) × [y0, y1) del nivel z (un lote de varios bloques: menos llamadas de dibujo).
+ * `piezas` (del registro de modelos) dibujan las casillas que les toca en vez de la forma por defecto.
+ */
+export function mallarRegion(m: Mapa3, x0: number, y0: number, x1: number, y1: number, z: number, piezas: readonly PiezaMalla[] = [], detalle: Detalle = "alto"): MallaBloque {
   opaca.reset(); agua.reset(); tapa.reset(); arriba.reset();
   const W = m.w, H = m.h;
   const cs = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   const Y0 = -z, Y1 = -z + 1;
-  for (let y = by * TRES_B; y < (by + 1) * TRES_B && y < H; y++)
-    for (let x = bx * TRES_B; x < (bx + 1) * TRES_B && x < W; x++) {
+  const pz = piezas.length ? piezasDe(piezas) : null;
+  for (let y = y0; y < y1 && y < H; y++)
+    for (let x = x0; x < x1 && x < W; x++) {
       const i = (z * H + y) * W + x;
       const t = m.tiles[i], mat = m.mats[i];
       const marcada = m.marks[i] !== 0;
@@ -208,6 +224,14 @@ export function mallarBloque(m: Mapa3, bx: number, by: number, z: number): Malla
       if (!abajo && t !== Tile.Water) {
         const c = colorDe(Tile.Open, mat);
         opaca.caja(x, Y0 - 0.12, y, x + 1, Y0, y + 1, c, 31);
+      }
+      const ps = pz?.[t];
+      if (ps) {
+        casilla.m = m; casilla.x = x; casilla.y = y; casilla.z = z; casilla.i = i; casilla.tile = t; casilla.mat = mat;
+        casilla.mark = m.marks[i]; casilla.piso = Y0; casilla.detalle = detalle;
+        let hecha = false;
+        for (const p of ps) if (p.mallar(casilla, opaca)) { hecha = true; break; }
+        if (hecha) continue;
       }
       if (t === Tile.Water) {
         const c = colorDe(Tile.Water, 0);

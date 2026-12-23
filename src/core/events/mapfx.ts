@@ -89,7 +89,7 @@ function pocket(map: EventsCtx["sim"]["map"], start: number): Set<number> | null
 
 function setSolid(ctx: EventsCtx, i: number, t: Tile, changed: Set<number>): void {
   ctx.sim.map.setTile(i, t);
-  ctx.sim.map.marks[i] = Mark.None;
+  ctx.sim.map.clearMark(i);
   changed.add(i);
 }
 
@@ -227,7 +227,7 @@ export function hueco(ctx: EventsCtx, actor: number, r: number, rng: Rng): MapFx
     const cur = map.tiles[i];
     if (!TILE_INFO[cur].solid || cur === Tile.Water) return;
     map.setTile(i, t);
-    map.marks[i] = Mark.None;
+    map.clearMark(i);
     if (t === Tile.Open) opened++;
   };
   for (let y = cy - r; y <= cy + r; y++)
