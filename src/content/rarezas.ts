@@ -213,6 +213,15 @@ export const PRESUPUESTO = {
   tope: 120,
   /** Días mínimos entre dos sucesos raros cualesquiera. */
   entreSucesos: 12,
+  /**
+   * Días mínimos desde el último suceso raro (cualquiera, peligro incluido) hasta el siguiente CURIOSO (lo que no es
+   * peligro físico). FX3 (24-12-2026): el cupo de un punto por año casi no frenaba (salen unos 2 por década, uno cada
+   * 5 años), y con 12 días entre sucesos las semillas con mucha exposición juntaban racimos y empujaban el promedio al
+   * borde de la banda (2,05 por década en 100 semillas). Como el respiro de los narradores de RimWorld entre sucesos:
+   * después de algo raro, la colonia vive un tiempo lo de siempre. Los peligros no esperan esto (frenarlos sería
+   * mentir sobre la causa); siguen con `entreSucesos` y la separación de golpes del director. 180 días = 3 años.
+   */
+  diasEntreCuriosos: 180,
   /** Años en que el mismo detonante no vuelve (salvo los peligros físicos): una generación. La novedad manda. */
   aniosPorDetonante: 30,
   /**

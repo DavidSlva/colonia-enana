@@ -9,7 +9,8 @@
  *    doble. Sin la causa no puede pasar.
  *  - Presupuesto de rareza: un cupo que se llena un punto por año (tope 2) y que frena lo curioso, lo bueno y los
  *    prodigios; los peligros físicos no se frenan (sería mentir sobre la causa) pero siempre dan SEÑAL antes y respetan
- *    la separación entre golpes del director.
+ *    la separación entre golpes del director. Después de cualquier suceso raro, lo curioso espera 3 años
+ *    (`diasEntreCuriosos`, FX3): el respiro entre sucesos que reparte la rareza en vez de amontonarla.
  *  - Señal antes del daño: lo que hace daño empieza como señal (carta con decisión y marca en el mapa) de 3 días o más;
  *    el desenlace depende de lo que se hizo.
  *  - Memoria: la firma (detonante × desenlace) no se repite salvo en los peligros, que citan al anterior; entre
@@ -322,6 +323,7 @@ export class Rarezas {
       if (ctx.tick - st.prodigio < PRESUPUESTO.aniosEntreProdigios * TICKS_PER_YEAR) return false;
     }
     if (!d.peligro && st.cupo < GRADOS[d.grado].costo) return false;
+    if (!d.peligro && ctx.tick - st.ultimo < PRESUPUESTO.diasEntreCuriosos * TICKS_PER_DAY) return false;
     if (d.peligro && ctx.tick - ctx.st.lastBad < ctx.ritmo.minEntreMalas * TICKS_PER_DAY) return false;
     if (!d.peligro && d.desenlaces.every((o) => this.visto(d, o))) return false;
     {
