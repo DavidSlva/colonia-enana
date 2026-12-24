@@ -241,3 +241,155 @@ export const FAUNA_CRIATURAS = {
     caza: (quien: string, nombre: string) => `${quien} cazó ${nombre}.`,
   },
 };
+
+// ─── Tramo C2: domar y criar (src/core/criaturas/crianza.ts) ──────────────────────────────────────────────────────
+// Lo que cada especie criable pide y da. Nada se cría sin decidirlo el jugador ("Criar" en la tarjeta del animal);
+// lo cotidiano (darles de comer, ordeñar, juntar la seda, llevarlos de noche al corral) lo hacen los cuidadores solos.
+
+/** Cómo se consigue el animal criado. */
+export type ComoSeCria =
+  | "el" // el mismo animal (brasilla)
+  | "cria" // una cría del grupo: la colonia la aparta junto a un adulto (riscón, rumiapiedra) o una cría que ya anda (garrón)
+  | "rezagado" // el rezagado del paso (bramador)
+  | "paciencia" // un adulto, con comida varios días seguidos (cornamusgo)
+  | "velario"; // vienen solas al velario (velatriz)
+
+export interface CrianzaDef {
+  sp: number;
+  uso: import("../core/criaturas/api").UsoCriado;
+  como: ComoSeCria;
+  /** Saber que pide (clave de `unlocks`); "" si ninguno. */
+  saber: string;
+  /** Era desde la que se puede (0 Piedra Viva, 1 Asentamiento, 2 Bronce). El saber (Amansar, Velario: del
+   * Asentamiento) es la puerta de casi todos; la era solo frena lo que no tiene saber propio (la ascuana del Bronce). */
+  era: number;
+  /** Comida por cada 2 días (0: se arregla sola), y si solo en invierno. Piedra en vez de comida (rumiapiedra). */
+  come: number;
+  soloInvierno: boolean;
+  piedra: boolean;
+  /** Días de doma (paciencia) y comida por día de doma. */
+  domaDias: number;
+  /** Años que vive criado (su muerte de viejo va a la crónica). */
+  vida: number;
+  /** Pelea con la colonia (LuchadoresHook de la fase 9): fuerza 0..10. */
+  pelea: number;
+  /** Era en que se monta (pregunta 11c sin confirmar: la recomendación del diseño, desde el Bronce). −1: no se monta. */
+  montura: number;
+  /** Lo que da cada estación (material de criatura) y cuánto. */
+  daEstacion: string;
+}
+
+const CRIANZA_DEFS: CrianzaDef[] = [
+  { sp: SP_GARRON, uso: "guardian", como: "cria", saber: "amansar", era: 0, come: 1, soloInvierno: false, piedra: false, domaDias: 1, vida: 12, pelea: 4, montura: -1, daEstacion: "" },
+  { sp: SP_BRAMADOR, uso: "carga", como: "rezagado", saber: "amansar", era: 0, come: 2, soloInvierno: true, piedra: false, domaDias: 1, vida: 20, pelea: 3, montura: 2, daEstacion: "" },
+  { sp: SP_RISCON, uso: "leche", como: "cria", saber: "amansar", era: 0, come: 1, soloInvierno: true, piedra: false, domaDias: 1, vida: 15, pelea: 2, montura: 2, daEstacion: "lana" },
+  { sp: SP_CORNAMUSGO, uso: "arado", como: "paciencia", saber: "amansar", era: 0, come: 1, soloInvierno: false, piedra: false, domaDias: 3, vida: 60, pelea: 0, montura: -1, daEstacion: "musgo_vivo" },
+  { sp: SP_BRASILLA, uso: "luz", como: "el", saber: "", era: 0, come: 0, soloInvierno: false, piedra: false, domaDias: 1, vida: 8, pelea: 0, montura: -1, daEstacion: "" },
+  { sp: SP_VELATRIZ, uso: "seda", como: "velario", saber: "velario", era: 0, come: 0, soloInvierno: false, piedra: false, domaDias: 1, vida: 6, pelea: 0, montura: -1, daEstacion: "" },
+  { sp: SP_RUMIAPIEDRA, uso: "carga", como: "cria", saber: "amansar", era: 0, come: 1, soloInvierno: false, piedra: true, domaDias: 1, vida: 40, pelea: 0, montura: -1, daEstacion: "gastrolito" },
+  { sp: SP_ASCUANA, uso: "calor", como: "el", saber: "amansar", era: 2, come: 0, soloInvierno: false, piedra: false, domaDias: 1, vida: 30, pelea: 0, montura: -1, daEstacion: "" },
+];
+/** Por índice de especie: null si no se cría. */
+export const CRIANZA: readonly (CrianzaDef | null)[] = Array.from({ length: NUM_SPECIES }, (_, sp) => CRIANZA_DEFS.find((d) => d.sp === sp) ?? null);
+
+const ERA_NOMBRE = ["la Piedra Viva", "el Asentamiento", "el Bronce", "el Hierro"];
+const SABER_NOMBRE: Record<string, string> = { amansar: "Amansar", velario: "Velario" };
+
+/** Textos de la crianza (C2). Cada función recibe lo que el estado real sabe. */
+export const CRIANZA_TEXTO = {
+  /** Lo que hace cada uso, para la tarjeta y el "¿Por qué?". */
+  uso: {
+    guardian: "Guarda el corral: ninguna fiera ataca a quien está cerca de él, y ladra cuando una se acerca.",
+    carga: "Tira de la narria: quien construye en su nivel avanza un décimo más rápido.",
+    leche: "Da leche cada día que se lo ordeña, menos en invierno; lana cada estación.",
+    arado: "Deja musgo vivo cada estación: se guarda para rehacer las camas de hongos.",
+    luz: "Es luz viva: el tragaluz y lo que huye de la luz no se acercan a su galería, sin quemar leña.",
+    seda: "Teje en el velario: cada pocos días hay seda de velo para juntar.",
+    calor: "Mantiene el calor del fuego.",
+    pelea: "Sale a pelear con la colonia.",
+    ninguno: "",
+    lana: "Da lana cada estación.",
+  } as Record<string, string>,
+  come: (n: number, invierno: boolean, piedra: boolean) =>
+    n <= 0 ? "Se arregla sola: no pide comida." : `${piedra ? "Come piedra" : "Come"}: ${n} ${piedra ? "de piedra" : "de comida"} cada dos días${invierno ? ", solo en invierno" : ""}.`,
+  noSePuede: {
+    especie: "No se deja criar.",
+    era: (era: number) => `Todavía no: se cría desde ${ERA_NOMBRE[era] ?? "una era más tarde"}.`,
+    saber: (s: string) => `Falta quien sepa ${SABER_NOMBRE[s] ?? s}.`,
+    tope: "Ya hay tantos criados como se pueden cuidar.",
+    cria: "Hace falta una cría: esta ya es adulta.",
+    rezagado: "Solo el que se queda atrás de la manada se deja amansar.",
+    velario: "Las velatrices se crían en un velario: hay que armarlo primero.",
+    yaEs: "Ya es de la colonia.",
+    enDoma: "Ya la están amansando.",
+    fiera: "Está demasiado brava para acercarse.",
+  },
+  boton: { criar: "Criar", soltar: "Soltar", velario: "Armar velario" },
+  pedido: (nombre: string) => `Alguien irá a amansar ${nombre}: queda quieto mientras tanto.`,
+  domaDia: (quien: string, dia: number, de: number) => `${quien} le dio de comer al cornamusgo: día ${dia} de ${de}.`,
+  domaFalla: (nombre: string) => `${nombre} se fue antes de que lo amansaran.`,
+  criado: (quien: string, que: string, nombre: string, glosa: string) => `${quien} crió ${que}: la colonia lo llama ${nombre}${glosa ? ` («${glosa}»)` : ""}.`,
+  lleva: (quien: string, nombre: string, a: string) => `${quien} lleva a ${nombre} ${a}.`,
+  aCorral: "al corral",
+  aGaleria: "a su galería",
+  aVelario: "al velario",
+  corral: (donde: string) => `Los criados ya tienen corral, ${donde}: un cerco de piedras junto al fuego.`,
+  hambre: (nombre: string) => `${nombre} tiene hambre en el corral: nadie le dio de comer hoy.`,
+  seEscapa: {
+    title: (nombre: string) => `Se escapó ${nombre}`,
+    text: (nombre: string, que: string) => `${nombre}, ${que} de la colonia, pasó tres días sin que nadie le diera de comer y se fue al monte.`,
+    cause: "Nadie le dio de comer en tres días: los criados piden su ración y la mano que la lleva.",
+  },
+  ladra: (nombre: string, fiera: string) => `${nombre} ladra: ${fiera} se acerca al corral y se queda lejos.`,
+  leche: (n: number) => `Se ordeñó a los riscones: +${n} de comida.`,
+  da: (nombre: string, que: string) => `${nombre} dejó ${que}.`,
+  seda: (n: number) => `Se juntó la seda del velario: ${n} ${n === 1 ? "madeja" : "madejas"}.`,
+  velario: {
+    puesto: "Se armó un velario: una galería cerrada con luz, para que las velatrices tejan.",
+    sinLuz: "Un velario necesita luz para las polillas: una brasilla criada cerca o saber de hongos de luz.",
+    lugar: "El velario va en una galería bajo tierra.",
+    llega: (nombre: string) => `Una velatriz se quedó en el velario. La colonia la llama ${nombre}.`,
+  },
+  cria: (madre: string, nombre: string) => `Nació una cría en el corral, de ${madre}: se llama ${nombre}.`,
+  viejo: (nombre: string, que: string, anios: number) => `Murió de viejo ${nombre}, ${que} de la colonia, a los ${anios} años.`,
+  arisco: {
+    title: "Los criados se volvieron ariscos",
+    text: (n: number) =>
+      `Ya nadie sabe amansar: ${n === 1 ? "el criado ya no se deja" : `los ${n} criados ya no se dejan`} llevar ni trabajar. No se van, pero no sirven. Se pueden soltar o esperar a que alguien vuelva a saber.`,
+    cause: "Se olvidó el saber Amansar: murió o se fue quien lo sabía y no lo enseñó.",
+    options: ["Esperar", "Soltarlos"],
+  },
+  amansa: "Alguien volvió a saber amansar: los criados dejan de ser ariscos.",
+  suelto: (nombre: string) => `Se soltó a ${nombre}: vuelve al monte.`,
+  criaGarron: {
+    title: "Quedó una cría de garrón",
+    text: (quien: string) =>
+      `Junto a la garrona que cazó ${quien} quedó una cría que no sabe cazar sola. Criada en el corral, sería un guardián: ninguna fiera ataca a quien está cerca de ella. Cuesta comida cada dos días y la mano que la cuide.`,
+    options: ["Dejarla", "Criarla"],
+    cause: "Se cazó a su madre; alguien sabe amansar.",
+  },
+  primera: {
+    title: (que: string) => `Primera vez: ${que} criada`,
+    text: (que: string, nombre: string, uso: string) => `La colonia crió por primera vez ${que}: ${nombre}. ${uso}`,
+  },
+  porque: {
+    criado: (quien: string, cuando: string) => `Lo crió ${quien} ${cuando}.`,
+    deTodos: "Es de todos: quien lo crió ya no está.",
+    arisco: "Está arisco: ya nadie sabe amansar.",
+    hambre: (d: number) => `Lleva ${d} ${d === 1 ? "día" : "días"} sin comer.`,
+  },
+  cronica: {
+    criado: (quien: string, que: string, nombre: string) => `${quien} crió ${que} y la colonia lo llamó ${nombre}.`,
+    primera: (que: string, nombre: string) => `La colonia crió por primera vez ${que}: ${nombre}.`,
+    velario: "La colonia armó su primer velario: la galería donde tejen las velatrices.",
+    viejo: (nombre: string, que: string, anios: number) => `Murió de viejo ${nombre}, ${que} de la colonia, a los ${anios} años.`,
+    escapo: (nombre: string) => `${nombre} se escapó del corral: nadie le daba de comer.`,
+    cria: (nombre: string) => `Nació ${nombre} en el corral.`,
+    suelto: (nombre: string) => `Se soltó a ${nombre}.`,
+    ariscos: "Se olvidó cómo amansar: los criados se volvieron ariscos.",
+  },
+  /** El corro con "Seguir al zahorillo": se sabe la hondura. */
+  corroSabe: (donde: string, z: number) => `Al alba los zahorillos se juntan en corro ${donde}: abajo hay agua, a ${z} niveles. Ahí conviene el pozo.`,
+  /** Nombres de respaldo si la partida no tiene lengua (pruebas sin idioma). */
+  nombres: ["Tolo", "Brin", "Muska", "Arre", "Lumbre", "Pizca", "Garra", "Tizne", "Mocho", "Hebra", "Ceniza", "Trueno"],
+};

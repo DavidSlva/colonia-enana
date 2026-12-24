@@ -496,6 +496,15 @@ class StoneAgeSystem {
    */
   defensaHook: ((k: number, a: number) => boolean) | null = null;
   abatidaHook: ((k: number, sp: number, a: number) => void) | null = null;
+  /**
+   * 8e (C2, criaturas/crianza.ts): la ranura es de un criado o de un animal que se amansa (no se mueve, no migra, no se
+   * caza aquí); la luz viva de una brasilla criada (lo que huye de la luz no la pisa); un guardián criado cerca (ninguna
+   * fiera ataca ahí); y un animal de carga en el nivel de quien construye. Sin criados, todos dan false.
+   */
+  criadoHook: ((k: number) => boolean) | null = null;
+  luzVivaHook: ((i: number) => boolean) | null = null;
+  guardaHook: ((i: number) => boolean) | null = null;
+  cargaHook: ((a: number) => boolean) | null = null;
   /** Fase 6a-2: ¿la colonia quiere tallar ahora? (lo pregunta obras.ts para llevar a quien pidió el rincón a tallar
    * ahí). La misma cuenta que `workAtHearths`, hecha al momento: no depende de cuándo corrió la última pasada. */
   quiereTallar(): boolean {
@@ -722,7 +731,7 @@ class StoneAgeSystem {
   private canStep(sp: number, j: number): boolean {
     const m = this.sim.map;
     if (!m.walkable(j) || m.tiles[j] === Tile.Hearth) return false;
-    if (SPECIES[sp].shy && this.lit(j)) return false;
+    if (SPECIES[sp].shy && (this.lit(j) || this.luzVivaHook?.(j))) return false;
     return true;
   }
 
@@ -780,6 +789,7 @@ class StoneAgeSystem {
     for (let k = 0; k < f.cap; k++) {
       const sp = f.species[k];
       if (sp === NO_SPECIES || sp >= NUM_SPECIES_BASE) continue; // 8e (C1): las criaturas las mueve criaturas/fauna.ts
+      if (this.criadoHook?.(k)) continue; // 8e (C2): los criados los mueve criaturas/crianza.ts
       const def = SPECIES[sp];
       const i = f.pos[k];
       // Casilla que dejó de ser pisable (excavación cerrada, hoguera nueva…): se aparta o se va.
@@ -808,7 +818,7 @@ class StoneAgeSystem {
       }
       if (def.aggro > 0) {
         const n = this.nearestDwarf(i, def.aggro, false);
-        if (n >= 0 && !this.lit(this.sim.agents.pos[s.dAgent[n]])) {
+        if (n >= 0 && !this.lit(this.sim.agents.pos[s.dAgent[n]]) && !this.guardaHook?.(this.sim.agents.pos[s.dAgent[n]])) {
           f.state[k] = Beast.Stalk;
           const a = s.dAgent[n];
           const d = Math.max(Math.abs(s.dX[n] - this.xOf(i)), Math.abs(s.dY[n] - this.yOf(i)));
@@ -911,7 +921,7 @@ class StoneAgeSystem {
     // Migración: quien no es de esta estación se va por el borde.
     for (let k = 0; k < f.cap; k++) {
       const sp = f.species[k];
-      if (sp !== NO_SPECIES && !SPECIES[sp].seasons[season] && f.state[k] !== Beast.Leave) f.state[k] = Beast.Leave;
+      if (sp !== NO_SPECIES && !SPECIES[sp].seasons[season] && f.state[k] !== Beast.Leave && !this.criadoHook?.(k)) f.state[k] = Beast.Leave;
     }
     const plan = this.plan;
     const cold = climateOf(sim).cold[season];
@@ -925,7 +935,7 @@ class StoneAgeSystem {
       let n = 0;
       let adults = 0;
       for (let k = 0; k < f.cap; k++)
-        if (f.species[k] === sp && f.state[k] !== Beast.Leave) {
+        if (f.species[k] === sp && f.state[k] !== Beast.Leave && !this.criadoHook?.(k)) {
           n++;
           if (sim.tick - f.born[k] >= FAUNA_GROWN_TICKS) adults++;
         }
@@ -944,7 +954,7 @@ class StoneAgeSystem {
       if (adults < 2 || (cold && !def.cave) || rng.int(100) >= FAUNA_BREED_PCT) continue;
       let pick = rng.int(adults);
       for (let k = 0; k < f.cap; k++) {
-        if (f.species[k] !== sp || f.state[k] === Beast.Leave || sim.tick - f.born[k] < FAUNA_GROWN_TICKS) continue;
+        if (f.species[k] !== sp || f.state[k] === Beast.Leave || sim.tick - f.born[k] < FAUNA_GROWN_TICKS || this.criadoHook?.(k)) continue;
         if (pick-- > 0) continue;
         const p = this.spotNear(sp, f.pos[k]);
         if (p >= 0) f.add(sp, p, sim.tick, Math.max(1, def.hp >> 1));
@@ -967,7 +977,7 @@ class StoneAgeSystem {
     const hungry = foodLowForHunt(sim);
     let repaths = 0;
     for (let k = 0; k < f.cap; k++) {
-      if (f.species[k] === NO_SPECIES) continue;
+      if (f.species[k] === NO_SPECIES || this.criadoHook?.(k)) continue; // 8e (C2): a los criados no se los caza
       const pos = f.pos[k];
       let id = f.job[k];
       if (id >= 0 && (jobs.target[id] < 0 || jobs.kind[id] !== JOB_HUNT)) id = f.job[k] = -1; // terminado o reemplazado
@@ -1469,6 +1479,8 @@ class StoneAgeSystem {
     // El saber (fase 5): galería apuntalada (excavar +15 %) y narria (construir +10 %).
     if (skill === SKILL_MINERIA && better(this.sim, "excavar_rapido")) v = Math.floor((v * 115) / 100);
     else if (skill === SKILL_CONSTRUCCION && better(this.sim, "acarreo")) v = Math.floor((v * 110) / 100);
+    // 8e (C2): un animal de carga criado en su nivel tira de la narria (crianza.ts, CARGA_PCT).
+    if (skill === SKILL_CONSTRUCCION && this.cargaHook?.(a)) v = Math.floor((v * 110) / 100);
     if (this.herr) return this.herr.speed(a, v);
     if (skill !== SKILL_MINERIA && skill !== SKILL_COMBATE) return v;
     const s = this.s;

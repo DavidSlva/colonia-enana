@@ -38,3 +38,7 @@ MODELOS.push(zonas);
 import { secuelas } from "./secuelas";
 import { guerra } from "./guerra";
 MODELOS.push(secuelas, guerra);
+
+// 8e, tramo C6: rastros, nidos, velos y las Grandes armadas por piezas (src/tres/modelos/criaturas.ts).
+import { criaturas } from "./criaturas";
+MODELOS.push(criaturas);

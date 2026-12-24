@@ -519,6 +519,8 @@ export const FAUNA_STRIDE = 5;
 export const F_ID = 0, F_SPECIES = 1, F_X = 2, F_Y = 3, F_FLAGS = 4;
 /** Bits de F_FLAGS. HUNTED = se va a cazar (marca del jugador, defensa o política); MARKED = marca del jugador. */
 export const FA_DANGEROUS = 1, FA_HUNTED = 2, FA_YOUNG = 4, FA_STALK = 8, FA_FLEE = 16, FA_MARKED = 32, FA_DEFENSE = 64, FA_LEAVING = 128;
+/** Fase 8e (C2): el animal es un criado de la colonia (o se lo está amansando): la vista lo dibuja con su marca. */
+export const FA_CRIADO = 256;
 
 /** Datos por colono visible en `Snapshot.agents` (Int16, AGENT_STRIDE valores por colono). */
 export const AGENT_STRIDE = 9;

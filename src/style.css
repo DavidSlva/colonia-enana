@@ -1089,3 +1089,27 @@ article.spirit.dios { background: #33291f; }
 .gu-acc button { display: flex; flex-direction: column; align-items: flex-start; flex: 1 1 160px; min-height: 52px; padding: 6px 10px; text-align: left; font-size: 14px; }
 .gu-acc button small { font-size: 12px; opacity: .8; font-weight: 400; }
 .gu-acc button.gu-confirma { background: #6a3020; border-color: #e0703a; }
+
+/* 8e, tramo C6: tarjeta de criatura (V1) y Bestiario (V3), src/client/criaturas-ui.ts. Toques de 44 px o más. */
+.cr-tarjeta { margin-top: 10px; padding-top: 8px; border-top: 1px solid #3a3128; }
+.cr-tarjeta h4 { margin: 4px 0 6px; }
+.cr-sabe { font-weight: 400; color: var(--muted, #b8a990); font-size: 13px; }
+.cr-dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0 0 8px; font-size: 14px; }
+.cr-dl dt { color: var(--muted, #b8a990); }
+.cr-dl dd { margin: 0; }
+button.cr-act { width: 100%; min-height: 48px; margin: 6px 0 2px; font-weight: 700; background: #6a8a4a; color: #13170f; }
+.cr-vinculos { margin: 6px 0; padding-left: 18px; font-size: 14px; }
+.cr-falta { color: var(--muted, #b8a990); }
+.cr-porque summary, .cr-entrada > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.cr-porque summary { font-weight: 700; color: #e8b04a; }
+.cr-porque p { margin: 4px 0; font-size: 14px; }
+.cr-dicen { font-style: italic; color: #d8c890; margin: 4px 0; }
+.cr-escalon { margin: 6px 0; }
+.cr-leyenda { padding-left: 18px; font-size: 14px; }
+.cr-bestiario h3 { margin: 12px 0 6px; font-size: 15px; color: #e8b04a; }
+.cr-entrada { background: #2e271f; border-radius: 10px; padding: 0 10px; margin-bottom: 6px; }
+.cr-entrada > summary { flex-wrap: wrap; gap: 2px 8px; padding: 8px 0; list-style: none; }
+.cr-entrada > summary::-webkit-details-marker { display: none; }
+.cr-entrada .cr-nombre { font-weight: 700; }
+.cr-entrada .cr-linea { flex-basis: 100%; font-size: 13px; color: var(--muted, #b8a990); }
+.cr-entrada[open] { padding-bottom: 8px; }
