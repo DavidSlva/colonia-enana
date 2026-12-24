@@ -264,7 +264,10 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
   } else if (m.type === "sociedad") {
     if (infoKind === "sociedad") keepScroll(() => P().renderSociedad(infoBody, m.view));
   } else if (m.type === "pantheon") {
-    if (infoKind === "pantheon") keepScroll(() => P().renderPantheon(infoBody, m));
+    if (infoKind === "pantheon") {
+      keepScroll(() => P().renderDioses(infoBody, m)); // MD1: con un dios despierto, "Dioses y espíritus"
+      $("info-title").textContent = P().tituloDioses(m) ?? INFO_TITLE.pantheon;
+    }
   } else if (m.type === "person") {
     onPerson(m);
   } else if (m.type === "candidates") {
