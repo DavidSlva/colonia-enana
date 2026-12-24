@@ -72,6 +72,10 @@ export const MATERIAL_TINT: readonly (RGB | null)[] = (() => {
   set(Mat.Ceniza, "#5a5450");
   // Fase 8e (C3): las marcas de una Grande.
   set(Mat.Garras, "#d8cfb4");
+  // Fase 10, tramo 10·0: las menas y la roca de las eras 3 a 6 (nadie las genera todavía).
+  set(Mat.CobreGris, "#8c9488");
+  set(Mat.RocaBrasa, "#3a2420");
+  set(Mat.PiedraIman, "#2c2a30");
   return t;
 })();
 

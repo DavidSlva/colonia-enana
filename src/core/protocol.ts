@@ -21,6 +21,7 @@ import type { DificultadId } from "../content/dificultad";
 import type { GuerraView } from "./guerra/api";
 import type { SaberView, LineaView, EraView, SaberCommand } from "./saber/api";
 import type { BiografiaView, CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./cronica/api";
+import type { EdadesFoto } from "./edades/api";
 
 /** Ticks por segundo a velocidad 1x. */
 export const BASE_TPS = 10;
@@ -795,6 +796,11 @@ export interface Snapshot {
    * Lo dibuja src/tres/modelos/trofeos.ts, colgados en la pared sobre la repisa.
    */
   trofeos3d?: Int32Array;
+  /**
+   * Fase 10, tramo 10·0 (contrato en src/core/edades/api.ts): lo que la vista 3D (10i) dibuja de las eras 3 a 6
+   * (carboneras, vehículos, máquinas y redes de fuerza, el Mar de Brasa). Hoy nadie lo manda.
+   */
+  edades?: EdadesFoto;
 }
 
 /**

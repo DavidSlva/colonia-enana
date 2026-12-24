@@ -18,7 +18,7 @@ import { checkSaveResume } from "../testing/guardado";
 import { perfLimit } from "../testing/perf";
 import { saberOf } from "../saber";
 import { DESCUBRIMIENTOS, SABER_FUTURO, FUERA_DE_HISTORIA } from "../../content/saber";
-import { MATERIALES, MAT_CRIATURA_DESDE } from "../../content/formas";
+import { MATERIALES, MAT_CRIATURA_DESDE, MAT_CRIATURA_HASTA } from "../../content/formas";
 import { CRIATURA, MATERIALES_CRIATURA } from "../../content/criaturas";
 import { RAREZAS } from "../../content/rarezas";
 import { RAREZAS_CRIATURAS, GANCHOS_CRIATURA } from "../../content/rarezas-criaturas";
@@ -70,7 +70,7 @@ function entrada(defiende: 0 | 1, noche = false): ChoqueEntrada {
 
 describe("criaturas C5: materiales y saberes", () => {
   it("los 17 materiales de criatura van al final de MATERIALES, en orden, con su especie y su esencia", () => {
-    const tail = MATERIALES.slice(MAT_CRIATURA_DESDE);
+    const tail = MATERIALES.slice(MAT_CRIATURA_DESDE, MAT_CRIATURA_HASTA);
     expect(tail.map((m) => m.id)).toEqual(MATERIALES_CRIATURA.map((m) => m.id));
     for (const [i, m] of MATERIALES_CRIATURA.entries()) {
       const f = tail[i];

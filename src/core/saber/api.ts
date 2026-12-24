@@ -56,6 +56,18 @@ export interface DescubrimientoDef {
    * todavía no. Solo datos: el núcleo no lo lee. La prueba de contenido (content.test.ts) cuenta la deuda de vista.
    */
   seVe?: SeVe;
+  // --- Fase 10, tramo 10·0 (regla 2 de "Eras futuras"; contrato en src/core/edades/api.ts). Solo tipos: hasta que 10a
+  // los lea, nadie los usa y ningún saber de hoy los lleva. ---
+  /** Cómo pasa de una persona a otra: "comun", "oficio" (la enseñanza de hoy), "taller" (ayudando) o "secreto" (gremio). */
+  ensena?: "comun" | "oficio" | "taller" | "secreto";
+  /** Si se puede guardar en una tablilla o un libro: sin portadores queda dormido, no olvidado (10c). */
+  escrito?: boolean;
+  /** La condición para que SIRVA (no para saberlo), con la gramática de `when`; si falta, "no sirve todavía" con su causa. */
+  sirve?: string;
+  /** La idea con la que la lengua de la colonia lo nombra ("tronco que camina"). */
+  concepto?: string;
+  /** Texto de la tira del momento ({n} = quien lo usa por primera vez), ≤ 60 caracteres. */
+  primeraVez?: string;
 }
 
 /** Lo que se ve de un descubrimiento (fase 6e). Ver "Descubrimientos que se ven" en docs/diseno.md. */
