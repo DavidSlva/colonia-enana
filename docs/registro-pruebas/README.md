@@ -2,34 +2,22 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (88)
+## Fallan ahora (8)
 
-- ⚡ vista 3D: el registro de marcas no cambia la partida > mirar en 3D, guardar y seguir es igual a no mirar ni guardar (stateHash) · `client/tres-worker.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `client/cronica-ui.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `client/hand.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `client/place-ui.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `client/registro.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `client/saber-data.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `client/trato-ui.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `core/agua-obras.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `core/agua.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `core/aire.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `core/auditoria4.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `core/autopause.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `core/cartas.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `core/determinism.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `core/guardar-seguir.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `core/huertos-causas.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `core/huertos.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `core/lugar-aprieta.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `core/mapa-grande.test.ts` · desde 2026-12-24
-- ⚡ (el archivo no carga) · `core/mapa-local.test.ts` · desde 2026-12-24
-- … y 68 más
+- ⚡ eventos: rendimiento > 500 colonos: métricas + encargos + director < 0,1 ms por tick de media, mientras se excava · `core/events/perf.test.ts` · desde 2026-12-24
+- ⚡ fase 7, tramo 1: guardar y seguir, costo > con 500 adultos, la pasada del día cuesta poco · `core/sociedad/sociedad.test.ts` · desde 2026-12-24
+- 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
+- 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
+- 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
+- 🐢 ciudad dormida: fidelidad (lento) > semilla 13: un año dormida se parece a jugarlo (gente, y comida contra la persistencia) · `core/ciudades/partes/ciudades.semilla-13.slow.test.ts` · desde 2026-12-19
+- 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida se parece a jugarlo (gente, y comida contra la persistencia) · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
+- 🐢 el lugar cambia qué se puede hacer (5 años, estrategia simple y adaptada) > mundo: pradera_seca: la adaptada vive; la simple sufre solo donde la tarjeta avisa · `core/partes/mapa-local.lugar-mundo-pradera-seca.slow.test.ts` · desde 2026-12-22
 
 ## Corridas
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-24 00:47](corridas/2026-12-24_004700_rapidas.md) | ⚡ rápidas | 8bb1514 | 1166 / **2** | 7 min 8 s | 2 fallas nuevas, 1 arregladas, +398 % |
 | [12-24 00:36](corridas/2026-12-24_003602_rapidas.md) | ⚡ rápidas | 16dfb3d* | 222 / **82** | 1 min 26 s | 1 fallas nuevas, −93 % |
 | [12-24 00:21](corridas/2026-12-24_002140_rapidas-parcial.md) | ⚡ rápidas (parcial) | db64184* | 119 / 0 | 3 min 13 s | — |
 | [12-24 00:16](corridas/2026-12-24_001629_rapidas-parcial.md) | ⚡ rápidas (parcial) | 6697d89 | 404 / **1** | 8 min 42 s | — |
