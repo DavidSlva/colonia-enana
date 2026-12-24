@@ -120,10 +120,12 @@ export const DEF = {
   // Heridas (regla 10).
   muerteTitulo: (n: string) => corto(`${n} cayó malherido`, 32),
   muerteTexto: (nombre: string, de: string, horas: number, ayuda: string) =>
-    corto(`${nombre} cayó con una herida de muerte (${de}). Puede morir en unas ${horas} horas. Ayudan llevarlo adentro, un curandero y una hoguera. ${ayuda}`, 230),
+    corto(`${nombre} cayó con una herida de muerte (${de}). En unas ${horas} horas se sabrá. Si queda grave, la fiebre puede matarlo si nadie lo atiende. ${ayuda}`, 230),
   muerteCausa: (de: string) => corto(`Una herida de muerte en el choque: ${de}.`, 120),
   muerteWhy: (de: string, faltas: string[]) => `Lo hirió ${de} en el choque.${faltas.length ? ` Faltó ${faltas.join(" y ")}.` : " Ni con cuidados se salvó."}`,
-  salvado: (n: string) => `${n} pasó lo peor de su herida y vivirá.`,
+  salvado: (n: string) => `${n} pasó lo peor de su herida, pero queda grave: si nadie lo atiende, la fiebre puede matarlo.`,
+  /** Herido grave en el choque (la fiebre de heridas.ts puede matar; la tratan E1 y E3 de la enfermería). */
+  graveFiebre: (n: string, de: string) => `${n} quedó herido de gravedad (${de}): si nadie lo atiende, la fiebre puede matarlo.`,
   enElActo: (n: string, de: string) => `${n} murió en el choque: ${de}.`,
   secuela: (n: string, s: string) => `${n} ${s} desde el choque.`,
   // Caídos enemigos y cautivos.

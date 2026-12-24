@@ -28,3 +28,7 @@ export { nivelAgua } from "./agua";
 // Fase 9, tramo 9c: el estante de armas (src/tres/modelos/armas.ts; las armas en la mano van en colono.ts).
 import { armas } from "./armas";
 MODELOS.push(armas);
+
+// Z2 (zonas en pantalla y en 3D): postes, suelo teñido y vista previa de las zonas del jugador (src/tres/modelos/zonas.ts).
+import { zonas } from "./zonas";
+MODELOS.push(zonas);

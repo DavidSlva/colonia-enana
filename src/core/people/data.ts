@@ -470,6 +470,13 @@ export const THOUGHTS = [
   { id: "todos_armados", label: "Todos andan armados: se nota la tensión", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "corte_arma", label: "Se cortó con un arma", mood: -3, duration: D * 2, stack: 1, stackPct: 0, memory: null },
   { id: "rodela_salvo", label: "Su rodela le paró un golpe de muerte", mood: 4, duration: D * 6, stack: 1, stackPct: 0, memory: "El golpe que paró la rodela" },
+  // Fase 8e, tramo C1 (criaturas/fauna.ts): lo que se ve y se oye de la fauna fantástica (agregados al final: el orden se guarda)
+  { id: "tierra_tiembla", label: "Sintió temblar la tierra de lejos", mood: -1, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "vio_rastro", label: "Vio el rastro de una criatura", mood: -1, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "golpe_pared", label: "Algo golpea dentro de la pared", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "responde_pico", label: "Algo responde al pico en lo hondo", mood: -3, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "enredado_velo", label: "Quedó enredado en un velo", mood: -3, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "susto_bestia", label: "Se llevó un susto con una criatura", mood: -4, duration: D * 2, stack: 1, stackPct: 0, memory: "El susto de la criatura" },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

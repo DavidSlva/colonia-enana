@@ -32,13 +32,15 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" | "plano" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" | "plano" | "campana" }
     >
   | SaberCommand
   /** Fase 9a (src/core/guerra): comprar la paz, pedirla, ofrecer una prenda o una boda (lo valida guerra/index.ts). */
   | Extract<Command, { type: "guerra" }>
   /** Fase 8e (criaturas, contrato C0): sin manejador todavía; el worker la reenvía cuando un tramo la atienda. */
   | import("./criaturas/api").CriaturaCommand
+  /** "Enfermería y zonas", Z1 (src/core/zonas): las órdenes de zonas y destinos (las valida `ordenZonaValida`). */
+  | import("./zonas/api").OrdenZona
   /** Fase 9, tramo 9b: el panel 🛡 Defensa. */
   | Extract<Command, { type: "defensa" }>;
 
@@ -65,6 +67,8 @@ export type ToSim =
   | { type: "demo_trato" }
   /** Fase 8, `?demo=exterior`: rumores, guerras y una hueste en marcha en la partida con mundo (src/client/exterior-demo.ts). */
   | { type: "demo_exterior" }
+  /** Fase 9, tramo 9d, `?demo=campana`: una hueste del mundo, una ruta cortada y los nuestros marchando (src/client/campana-demo.ts). */
+  | { type: "demo_campana" }
   /** Fase 6b, `?demo=agua`: "obras" (nasa, pozo y acequia), "aviso" (picar bajo el agua), "crecida" o "dia". */
   | { type: "demo_agua"; caso: string }
   /**

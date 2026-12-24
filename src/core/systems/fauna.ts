@@ -6,7 +6,7 @@
  * Decisión del 2026-12-18 en docs/decisiones.md ("Fauna y caza, fuego y piedra tallada"); fauna por lugar en
  * "Mapa local según el lugar" (fase 4).
  */
-import { Biome, type SiteParams } from "../world/site";
+import { Biome, Geology, waterLevel, type SiteParams } from "../world/site";
 
 /** Estado de un animal. */
 export const enum Beast {
@@ -517,7 +517,7 @@ export interface FaunaPlan {
  * presas y el peligro a las fieras. Con DEFAULT_SITE da los topes de la fase 3 ([10, 6, 3, 3], sin las nuevas).
  * Los estratos de cavernas traen fauna de lo hondo (trotahongos y más tragaluces).
  */
-export function faunaPlan(site: SiteParams, arrivePct: number, depth: number): FaunaPlan {
+export function faunaPlan(site: SiteParams, arrivePct: number, depth: number, salvaje = SALVAJE_SIN_MUNDO): FaunaPlan {
   // [corzuelo, hozador, garrón, tragaluz, lanudo, saltarena, ojoverde, trotahongo]
   const BY_BIOME: Record<number, number[]> = {
     [Biome.Bosque]: [10, 6, 3, 3, 0, 0, 0, 0],
@@ -529,7 +529,8 @@ export function faunaPlan(site: SiteParams, arrivePct: number, depth: number): F
     [Biome.Selva]: [8, 6, 0, 3, 0, 0, 3, 0],
   };
   const base = (BY_BIOME[site.biome] ?? BY_BIOME[Biome.Bosque]).slice();
-  for (let sp = base.length; sp < NUM_SPECIES; sp++) base.push(0); // 8e (C0): tope 0 hasta que C1 las encienda
+  for (let sp = base.length; sp < NUM_SPECIES; sp++) base.push(0);
+  criaturasDelLugar(site, depth, base); // 8e (C1): las criaturas fantásticas, por bioma, capa, geología y agua
   const caverns = site.cavernDepths.filter((z) => z >= 1 && z < depth);
   if (caverns.length > 0) {
     base[SP_TROTAHONGO] = 4 + 2 * caverns.length;
@@ -537,11 +538,14 @@ export function faunaPlan(site: SiteParams, arrivePct: number, depth: number): F
   }
   const lifeK = (site.life + 50) / 100;
   const dangerK = (site.danger + 30) / 60;
+  // 8e (C1): el salvajismo de la celda del mundo (World.savagery, 0..100) escala a las criaturas (no a las de antes).
+  const salvajeK = (Math.max(0, Math.min(100, salvaje)) + 50) / 100;
   const caps = base.map((c, sp) => {
     if (c === 0) return 0;
     const def = SPECIES[sp];
-    const k = def.dangerous ? dangerK : def.cave ? 1 : lifeK;
-    return Math.max(def.dangerous ? 0 : 1, Math.round(c * k));
+    const k = (def.dangerous ? dangerK : def.cave ? 1 : lifeK) * (sp >= NUM_SPECIES_BASE ? salvajeK : 1);
+    const cap = Math.max(def.dangerous ? 0 : 1, Math.round(c * k));
+    return sp >= NUM_SPECIES_BASE ? Math.min(def.cap, cap) : cap;
   });
   let grazer = SP_CORZUELO;
   for (const sp of [SP_CORZUELO, SP_LANUDO, SP_SALTARENA]) if (caps[sp] > caps[grazer]) grazer = sp;
@@ -621,3 +625,49 @@ export class Fauna {
 export const NUM_SPECIES_BASE = 8;
 export const SP_BRAMADOR = 8, SP_RISCON = 9, SP_ESCARCHON = 10, SP_ZAHORILLO = 11, SP_BOCALODO = 12, SP_MANOSO = 13, SP_CORNAMUSGO = 14;
 export const SP_BRASILLA = 15, SP_VELATRIZ = 16, SP_TAMBORILERO = 17, SP_RUMIAPIEDRA = 18, SP_OYELEJOS = 19, SP_ASCUANA = 20, SP_ALBADON = 21;
+
+// --- Fase 8e, tramo C1: dónde vive cada criatura fantástica (docs/diseno.md, "El bestiario base"). ---
+
+/** Salvajismo que se supone sin mundo (pruebas, partidas viejas): el medio. */
+export const SALVAJE_SIN_MUNDO = 50;
+/** Capas de cavernas (diseño: alta z 1 a 3, media 4 a 6, honda 7 en adelante). */
+export const CAPA_ALTA_Z = 1, CAPA_MEDIA_Z = 4, CAPA_HONDA_Z = 7;
+/** Capa de una profundidad (0 superficie, 1 alta, 2 media, 3 honda). */
+export function capaDeZ(z: number): number {
+  return z <= 0 ? 0 : z < CAPA_MEDIA_Z ? 1 : z < CAPA_HONDA_Z ? 2 : 3;
+}
+
+/**
+ * Tope base de cada criatura según el lugar (antes de escalar por vida, peligro y salvajismo). Datos de "El bestiario
+ * base" (la tabla paralela CRIATURA[sp] de src/content/criaturas.ts dice lo mismo en palabras; fauna.test.ts lo
+ * compara). Las de superficie, por bioma y con su condición (frío, seco, agua quieta); las de caverna, por capa y
+ * geología, y solo si el mapa llega a su capa.
+ */
+function criaturasDelLugar(site: SiteParams, depth: number, base: number[]): void {
+  const b = site.biome;
+  const g = site.geology;
+  const agua = waterLevel(site);
+  const pon = (sp: number, n: number) => {
+    if (n > 0 && SPECIES[sp].minZ < depth) base[sp] = n;
+  };
+  // Superficie.
+  pon(SP_BRAMADOR, b === Biome.Pradera || b === Biome.Bosque || b === Biome.Tundra ? BRAMADOR_VISIBLES : 0);
+  pon(SP_RISCON, b === Biome.Montaña ? 5 : b === Biome.Tundra && site.elevation >= 50 ? 3 : 0);
+  pon(SP_ESCARCHON, (b === Biome.Tundra || b === Biome.Montaña) && site.temperature <= 5 ? (b === Biome.Tundra ? 2 : 1) : 0);
+  pon(SP_ZAHORILLO, (b === Biome.Desierto || b === Biome.Pradera) && site.rainfall <= 40 ? (b === Biome.Desierto ? 12 : 10) : 0);
+  pon(SP_BOCALODO, (b === Biome.Pantano || b === Biome.Selva) && agua >= 2 ? 1 : 0);
+  pon(SP_MANOSO, b === Biome.Selva ? 8 : b === Biome.Bosque ? 6 : 0);
+  pon(SP_CORNAMUSGO, b === Biome.Pantano ? 2 : b === Biome.Bosque ? 1 : 0);
+  pon(SP_ALBADON, b === Biome.Selva ? 0 : 1);
+  // Capa alta.
+  pon(SP_BRASILLA, g === Geology.Caliza ? 6 : 3);
+  pon(SP_VELATRIZ, g === Geology.Caliza && agua >= 1 ? 3 : agua >= 2 ? 1 : 0);
+  // Capa media.
+  pon(SP_TAMBORILERO, g === Geology.Sedimentaria || g === Geology.Caliza ? 4 : 0);
+  pon(SP_RUMIAPIEDRA, g === Geology.Ignea || g === Geology.Metamorfica ? 2 : 0);
+  // Capa honda.
+  pon(SP_OYELEJOS, 1);
+  pon(SP_ASCUANA, 2);
+}
+/** Bramadores a la vista a la vez (la manada de 12 a 30 es un grupo: el resto se cuenta, no ocupa ranuras). */
+export const BRAMADOR_VISIBLES = 6;

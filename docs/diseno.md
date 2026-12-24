@@ -5131,6 +5131,7 @@ Un tramo de contrato primero (corto), y después cinco a la vez. Los archivos co
 - `src/client/criaturas-fixtures.ts`: datos de ejemplo para que la pantalla y el 3D trabajen sin núcleo.
 
 **C1 · Fauna fantástica** (núcleo). Archivos: `systems/fauna.ts` (las 14 al final de `SPECIES`, `faunaPlan` con geología, agua, salvajismo y capa), `criaturas/fauna.ts` (conductas propias y su sistema), `criaturas/senales.ts` (escalera de la fauna: rastros y cartas), `src/content/criaturas.ts` (`CRIATURA[sp]` y textos). Bloque **"criaturas"** FORMAT 1 (nidos, velos, rastros, ruta del paso, tocón de los mañosos). Pruebas: `criaturas/fauna.test.ts` (cada especie aparece solo donde debe, cada fiera avisa antes) y la parte de la prueba 3.
+- *Hecho (2026-12-24, rama `criaturas-c1`; decisión "Fase 8e, tramo C1").* Solo con mundo. La manada de bramadores es un grupo (12 a 30 en el bloque, 6 a la vista) y las criaturas ocupan como mucho 16 de las 48 ranuras. Vista provisional hasta C6: cuerpo 3D genérico con el color y la escala de cada especie (`CRIATURA_GENERICA`); los rastros, nidos y velos salen por `faunaFantasticaOf(sim).vistaNivel(z)` en los formatos de `CriaturasVista` para que C6 los pinte (V2), y `bestiario()` da las vistas para V3. El ⚔ del lugar sigue contando solo la fauna de antes (V5 lo hará con la Grande).
 
 **C2 · Domar y criar** (núcleo). Archivos: `criaturas/crianza.ts` (criados por ranura de `Fauna`: dueño, nombre, uso; corral, velario, luz viva, carga, guardián), trabajos nuevos al final de `worktypes.ts`, saberes "Amansar", "Velario", "Seguir al zahorillo" al final de `content/saber.ts`. Bloque **"crianza"** FORMAT 1. Gancho: `luzViva(i)` que lee `stoneage.ts` para la timidez del tragaluz (una línea en `shy`), `cargaHook` de la narria. Depende de C0 (las especies ya están como datos), no de C1: prueba con animales puestos a mano aunque C1 no haya unido.
 
@@ -5317,6 +5318,19 @@ Lo que el tramo 9b pone en 3D para W4 a W10, W13 a W15 y la guardia, mientras la
 - **Lo que aún no está** (fantasma, en obra) usa el material fantasma de las obras solas.
 - **Pantalla:** Menú → 🛡 Defensa (`src/client/defensa-ui.ts`, con `import()`): los tres niveles de la guardia con cuántos va cada uno y lo que cuesta, quiénes están (Sacar), armar a todos, techo suelto, anegar la vega (cada uno dice lo que pierde), las obras de defensa con Quitar y No aquí, los que están a la puerta y lo que ven de nosotros. La carta de la postura es la carta de siempre (pausa: gravedad "amenaza") con "lo que se espera" en su "¿Por qué?".
 
+### Ficha 9d · La guerra en el mapa del mundo (cimiento 19, 23 de diciembre de 2026, antes del código del tramo)
+
+El mapa del mundo sigue siendo un panel en 2D (recomendación del diseño: la vista 3D es de la colonia). Lo nuevo se lee por **forma, color y cifra**, sin depender solo del color:
+
+- **La hueste de una guerra entre clanes:** estandarte rojo oscuro con borde claro y su número (cuántos marchan), sobre la celda donde va ese día, con una línea punteada hasta a donde va (al clan que ataca o, de vuelta, a su casa). Se ve solo si se sabe de esa guerra (un rumor) o si pasa a 4 celdas de la colonia o a 3 de una ciudad nuestra; si no, la guerra existe igual pero no se dibuja.
+- **Los nuestros que marchan:** el mismo estandarte en dorado (el color de la colonia) con borde oscuro y su número, y la línea a su destino o de vuelta.
+- **Ruta cortada:** una ✕ roja sobre un camino nuestro, en la primera celda por donde marcha una hueste.
+- **Lista "La guerra afuera"** en el panel, debajo de "Se dice que…": ⚔ los nuestros ("Tórvalo, Mirta y Erza: marchan hacia los Somom · vuelven en 13 días"), ⚑ cada hueste ("Hueste de los Kris (unos 27) marcha contra los Tigóra"), ✕ cada corte con su causa ("Cortada: por ahí marcha la hueste de los Kris"); y, si hay un camino nuestro hecho, la línea del peaje con su botón (⚖ Cobrar peaje de guerra / Dejar pasar sin peaje, 44 px de alto) y su causa en una línea.
+- **Ficha de un clan en guerra con nosotros:** "⚔ Marchar contra ellos" con tres botones de 44 px o más (⚖ Cobrar, 🔥 Escarmentar, ⛓ Liberar, cada uno con su lema); grises con la causa en una línea cuando no se puede ("Somos pocos: si marchan, la colonia queda sin manos.", "Ya hay gente nuestra marchando.", "Falta comida para el camino…").
+- **Cartas:** "Marchar contra los X" (Sí/No: quiénes irían, quiénes no y por qué, la comida y los días; en la causa, la cuenta de fuerzas y lo que se espera), "Herido de muerte allá" (nombres, de qué, cuántas horas; si vive o muere lo decide la enfermería, y hasta la E3 nadie muere de una herida de guerra), "Volvieron de los X" (cómo terminó, lo que trajeron, muertos con nombre, heridos, a quiénes les queda la marca), "Los X piden ayuda" (No / comida / gente, con la causa "son del círculo") y la noticia "Asedian <ciudad>" con el mensajero.
+- **Crónica:** familia "campana:" (marcha, choque, vuelta, mundo, rodeo, peaje, ayuda, ayuda_negada).
+- **Qué cuesta:** cada hueste y marcha es una cuenta por día; la vista se arma solo cuando se pide el mapa del mundo. Capturas de verificación (Pixel 7 y 384 px) con `?demo=campana` → `demoCampana()`.
+
 ### Sucesos raros de guerra (6d)
 
 Con el motor de los sucesos raros (detonante real × lugar × persona × objeto × desenlace, señal antes del daño, "¿Por qué?" sin cláusulas falsas), en un catálogo nuevo, `src/content/rarezas3.ts`, para no chocar con los otros:
@@ -5497,6 +5511,8 @@ En el menú 🔨, una fila **🗺 Zonas** (junto a la capa 🗺 Plano de hoy, qu
 - **Teclado (PC):** `Z` abre la tira; `1`–`5` eligen; `Supr` quita la zona bajo el cursor; `Esc` cancela.
 
 Ningún gesto pinta casillas sueltas. Lo más fino que se marca es un rectángulo de 1 × 1, que en el celular se hace con un toque (sin arrastrar) y la confirmación.
+
+*Ficha Z2 (2026-12-24, al hacerlo):* la tecla de la tira es **N** (la `Z` inclina la cámara 3D); con **Cuarto** elegido un dedo mueve la vista y el toque rellena; un toque en suelo libre deja un 1 × 1 con ✓ ✕; la tira va sobre la barra (a su derecha en apaisado), la hoja y la tarjeta sobre la tira, y ✓ ✕ (52 px) junto a la esquina de abajo a la derecha del rectángulo, siguiéndolo si se mueve la vista. `?demo=zonas` → `demoZonas()` y `demoZonas("cuarto")`. Decisión "Zonas en pantalla y en 3D (tramo Z2)".
 
 ### Cómo se ven en 3D
 

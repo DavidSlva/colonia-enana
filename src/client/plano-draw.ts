@@ -16,6 +16,8 @@ export const PLANO_COLOR: Readonly<Record<number, string>> = {
   5: "#8fd16b",
   6: "#6fd3e8",
   7: "#b39ddb",
+  /** Z1: la parcela de curar (blanco hueso). */
+  8: "#e8e0cc",
 };
 
 function dibujar(ctx: CanvasRenderingContext2D, d: Int16Array, ts: number, ox: number, oy: number, tx0: number, ty0: number, tx1: number, ty1: number, far: boolean): void {

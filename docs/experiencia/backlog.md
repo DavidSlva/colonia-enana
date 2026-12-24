@@ -1646,8 +1646,8 @@ Tramos de "Magia y dioses" en `docs/diseno.md`; cada uno trae sus pruebas (T1 a 
 Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (1 a 10 de esa sección).
 
 - ✅ (`4fb1f91`) **EZ0 · Contrato** · S · `enfermeria/api.ts`, `zonas/api.ts`, textos, campos opcionales de `Injury`, `ENFERMERIA_NULA`. **CA:** `npm test` igual que antes (prueba 1).
-- **Z1 · Zonas (núcleo)** · M · depende de EZ0. **CA:** prueba 8.
-- **Z2 · Zonas en pantalla y 3D** · M · depende de EZ0 (Z1 para lo real). **CA:** prueba 10 (tira, relleno de un toque, rectángulo con ✓ ✕).
+- ✅ (`eef0892`, rama `zonas-z1`) **Z1 · Zonas (núcleo)** · M · depende de EZ0. **CA:** prueba 8.
+- ✅ (rama `zonas-z2`) **Z2 · Zonas en pantalla y 3D** · M · depende de EZ0 (Z1 para lo real). **CA:** prueba 10 (tira, relleno de un toque, rectángulo con ✓ ✕).
 - **E1 · La enfermería** · L · depende de EZ0. **CA:** pruebas 1, 2, 4, 5 y 9.
 - **E2 · Tratamientos y saberes** · M · depende de E1. **CA:** prueba 6.
 - **E3 · La muerte habilitada** · M · depende de E1 y de la 9b. **CA:** pruebas 3 y 4.

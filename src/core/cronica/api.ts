@@ -77,7 +77,9 @@ export interface ConsultaHechos {
    *  - "exterior:" lo que pasa fuera (fase 8, exterior/): rumores ("exterior:guerra", "exterior:peste"…), la hueste
    *                ("exterior:hueste:aviso", ":llega", ":regalo", ":tributo", ":saqueo"), refugio y ayuda;
    *  - "criatura:" fauna fantástica y crianza (fase 8e, criaturas/): "criatura:<especie>:<qué>";
-   *  - "bestia:"   las Grandes (fase 8e, criaturas/grandes.ts): escalones, ofrenda, cacería, restos.
+   *  - "bestia:"   las Grandes (fase 8e, criaturas/grandes.ts): escalones, ofrenda, cacería, restos;
+   *  - "campana:"  la guerra en el mundo y los que marchan (fase 9, tramo 9d, campana/): marcha, choque, vuelta,
+   *                mundo (choque entre clanes), rodeo, peaje, ayuda, ayuda_negada.
    * Una familia nueva se agrega a esta lista. Se combina con `kinds` (por lo común `[HechoTipo.Otro]`).
    */
   prefijo?: string;

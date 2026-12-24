@@ -58,6 +58,7 @@ import { huertosOf } from "../systems/huertos";
 import { exteriorOf } from "../exterior";
 import { worldOf } from "../world";
 import { guerraOf } from "../guerra";
+import { zonasOf } from "../zonas";
 import { armasOf } from "../elaboracion/armas";
 import { elaboracionOf } from "../elaboracion";
 import type { EnfermeriaHook } from "../enfermeria/api";
@@ -838,12 +839,19 @@ export class Defensa {
     if (!bocas.length) return;
     const principal = this.bocaPrincipal();
     const ev = this.ev();
-    // Todos adentro: los N0 de la superficie bajan por la boca principal antes de cerrar.
+    // Todos adentro: los N0 de la superficie van a la zona Adentro del jugador (Z1, `zonasOf(sim).refugio`) si la hay
+    // bajo tierra; si no, al pie de la boca principal, antes de cerrar.
     const ag = sim.agents;
+    const zs = zonasOf(sim);
     for (let a = 0; a < ag.count; a++) {
       if (ag.tier[a] === Tier.Free || ag.activity[a] === Activity.Dead || ag.pos[a] >= P) continue;
-      const pie = principal + P;
-      if (principal >= 0 && pie < m.size && m.walkable(pie)) ev?.hooks.relocate(a, pie);
+      let dest = principal >= 0 ? principal + P : -1;
+      const camino = zs?.refugio(ag.pos[a]);
+      if (camino && camino.length) {
+        const fin = zs!.zonaEn(camino[camino.length - 1]) === "adentro" ? camino[camino.length - 1] : camino[0];
+        if (fin >= P) dest = fin;
+      }
+      if (dest >= 0 && dest < m.size && m.walkable(dest)) ev?.hooks.relocate(a, dest);
     }
     for (const b of bocas) {
       const max = b === principal ? this.aguantePuerta() : this.D.barricada;
@@ -1160,6 +1168,7 @@ export class Defensa {
     if (gl.grado === "leve") injure(ev, p, false, gl.de);
     else if (gl.grado === "grave") {
       injure(ev, p, true, `Lo hirió ${gl.de} en el choque.`);
+      sim.say(DEF.graveFiebre(this.nombreDe(p), gl.de));
       if (gl.secuela) this.secuela(p);
     } else {
       if (this.muertes.some((x) => x.p === p)) return;

@@ -125,9 +125,11 @@ export class StoneAge {
    * Política de caza por especie (HUNT_NEVER / HUNT_WHEN_HUNGRY / HUNT_ALWAYS). 8e (C0): solo las especies de antes
    * (NUM_SPECIES_BASE): las criaturas fantásticas no aparecen todavía y este arreglo va en "piedra" y en "vivo", así
    * que alargarlo cambiaría la huella. C1 lo alarga a NUM_SPECIES al encenderlas (y, como "vivo" reemplaza un arreglo
-   * de otro largo al cargar, lo vuelve a alargar después de `liveRestore`).
+   * de otro largo al cargar, lo vuelve a alargar después de `liveRestore`). C1 (criaturas/fauna.ts) lo hace con
+   * `alargarPolitica()` solo en las partidas con mundo, donde viven las criaturas: las de antes sin mundo guardan
+   * los mismos bytes que siempre.
    */
-  readonly policy = new Uint8Array(NUM_SPECIES_BASE);
+  policy = new Uint8Array(NUM_SPECIES_BASE);
   /** Hogueras: casilla y ticks de fuego que le quedan (0 = apagada). */
   hearthPos: number[] = [];
   hearthFuel: number[] = [];
@@ -165,6 +167,14 @@ export class StoneAge {
     // Por defecto no se caza nada sin que el jugador lo pida (marcar un animal o una especie): la caza es la
     // respuesta del jugador a la presión de comida, no una red automática más (la recolección ya lo es).
     this.policy.fill(HUNT_NEVER);
+  }
+
+  /** 8e (C1): la política de caza para todas las especies (las nuevas empiezan en "nunca"). Idempotente. */
+  alargarPolitica(): void {
+    if (this.policy.length >= NUM_SPECIES) return;
+    const p = new Uint8Array(NUM_SPECIES).fill(HUNT_NEVER);
+    p.set(this.policy);
+    this.policy = p;
   }
 
   ensureAgents(n: number): void {
@@ -264,6 +274,7 @@ export class StoneAge {
     if (ver !== STONE_SAVE_VERSION) throw new Error(`Versión del estado de la Era de la Piedra Viva no soportada: ${ver}.`);
     const ns = dv.getUint16(6, true);
     const s = new StoneAge();
+    if (ns > s.policy.length) s.alargarPolitica(); // 8e (C1): partidas con las criaturas
     let o = 8;
     need(o, 24 + ns + 2);
     const ints: number[] = [];
@@ -479,6 +490,12 @@ class StoneAgeSystem {
    * desgaste. Con ella, `tools` y `toolDur` quedan en cero (se migraron) y todo pasa por aquí.
    */
   herr: HerrHook | null = null;
+  /**
+   * 8e (C1, criaturas/fauna.ts): cómo se defiende una criatura que se cazó sin abatirla (true: ya respondió y no va la
+   * coz de siempre), y lo que pasa cuando se la abate (la bandada que se va, el año del albadón, la crónica).
+   */
+  defensaHook: ((k: number, a: number) => boolean) | null = null;
+  abatidaHook: ((k: number, sp: number, a: number) => void) | null = null;
   /** Fase 6a-2: ¿la colonia quiere tallar ahora? (lo pregunta obras.ts para llevar a quien pidió el rincón a tallar
    * ahí). La misma cuenta que `workAtHearths`, hecha al momento: no depende de cuándo corrió la última pasada. */
   quiereTallar(): boolean {
@@ -762,7 +779,7 @@ class StoneAgeSystem {
     const tick = this.sim.tick;
     for (let k = 0; k < f.cap; k++) {
       const sp = f.species[k];
-      if (sp === NO_SPECIES) continue;
+      if (sp === NO_SPECIES || sp >= NUM_SPECIES_BASE) continue; // 8e (C1): las criaturas las mueve criaturas/fauna.ts
       const def = SPECIES[sp];
       const i = f.pos[k];
       // Casilla que dejó de ser pisable (excavación cerrada, hoguera nueva…): se aparta o se va.
@@ -898,7 +915,9 @@ class StoneAgeSystem {
     }
     const plan = this.plan;
     const cold = climateOf(sim).cold[season];
-    for (let sp = 0; sp < NUM_SPECIES; sp++) {
+    // 8e (C1): las criaturas fantásticas (8 en adelante) llegan y se mueven por su módulo (criaturas/fauna.ts), con su
+    // propio flujo de azar: aquí solo las de antes, así su azar no cambia.
+    for (let sp = 0; sp < NUM_SPECIES_BASE; sp++) {
       const def = SPECIES[sp];
       const cap = plan.caps[sp]; // fauna del lugar (fase 4); 0 = no vive aquí
       if (cap <= 0 || !def.seasons[season]) continue;
@@ -1018,6 +1037,7 @@ class StoneAgeSystem {
       f.hp[k] -= dmg;
     }
     // Herida o fallo: la presa huye; la fiera responde.
+    if (this.defensaHook?.(k, a)) return;
     if (def.dangerous) {
       if (rng.int(100) < HUNT_REVENGE_PCT) this.attack(k, a, true);
     } else {
@@ -1061,6 +1081,7 @@ class StoneAgeSystem {
         gravity: "buena",
         cause: `${name} salió a cazarla.`,
       });
+    this.abatidaHook?.(k, f.species[k], a);
     f.remove(k);
   }
 

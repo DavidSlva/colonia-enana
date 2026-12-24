@@ -8,7 +8,7 @@
  */
 import { type Camera, pan, zoomAt, screenToTile, clampCamera } from "./camera";
 
-export type Tool = "select" | "dig" | "stair" | "farm" | "hearth" | "cancel" | "canal" | "wall" | "polish" | "demolish" | "floor" | "chimney" | "cistern";
+export type Tool = "select" | "dig" | "stair" | "farm" | "hearth" | "cancel" | "canal" | "wall" | "polish" | "demolish" | "floor" | "chimney" | "cistern" | "zona";
 
 /** Herramientas de un toque (no pintan un rectángulo): arrastrar mueve la cámara y tocar llama a `tap`. */
 const TAP_TOOLS: readonly Tool[] = ["select", "hearth", "chimney", "cistern"];
@@ -34,6 +34,8 @@ export interface InputHandlers {
   tap(sx: number, sy: number): void;
   /** Terminó un pellizco o la rueda (para ajustar el zoom a una escala entera), con el punto fijo. */
   zoomEnd?(sx: number, sy: number): void;
+  /** Z2: true si la herramienta de ahora es de toque aunque no esté en TAP_TOOLS (🗺 Zonas → Cuarto). */
+  tapMode?(): boolean;
 }
 
 interface Pt {
@@ -82,7 +84,7 @@ export function attachInput(canvas: HTMLCanvasElement, cam: Camera, h: InputHand
       down = p;
       moved = 0;
       if (e.pointerType === "mouse" && e.button !== 0) mode = "pan";
-      else if (TAP_TOOLS.includes(tool)) mode = "select";
+      else if (TAP_TOOLS.includes(tool) || h.tapMode?.()) mode = "select";
       else {
         mode = "paint";
         const t = tileAt(p);

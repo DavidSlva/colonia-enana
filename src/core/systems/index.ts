@@ -30,6 +30,7 @@
  */
 import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
 import { installGuerra, GUERRA_BLOB, parseGuerraBlob } from "../guerra";
+import { installCampana } from "../campana";
 import { installDefensa } from "../defensa";
 import { dificultadDe, type DificultadId } from "../../content/dificultad";
 import type { Sim } from "../sim";
@@ -59,6 +60,8 @@ import { installElaboracion, parseElabBlob, ELAB_BLOB, elaboracionOf } from "../
 import { installConstruir, parseConstruirBlob, CONSTRUIR_BLOB } from "./construir";
 import { installAire, parseAireBlob, AIRE_BLOB } from "./aire";
 import { installSitio, parseSitioBlob, SITIO_BLOB } from "./sitio";
+import { installZonas, parseZonasBlob } from "../zonas";
+import { ZONAS_BLOB } from "../zonas/api";
 import { installPlano, parsePlanoBlob, PLANO_BLOB } from "./plano";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
@@ -82,6 +85,8 @@ import { CRONICA_BLOB } from "../cronica/api";
 import { installSociedad } from "../sociedad";
 import { installDioses } from "../dioses";
 import { IDIOMA_BLOB } from "../cronica/api";
+import { installFaunaFantastica, faunaFantasticaAlCargar, parseCriaturasBlob } from "../criaturas/fauna";
+import { CRIATURAS_BLOB } from "../criaturas/api";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
   MARK_SCAN_SLICES,
@@ -191,6 +196,10 @@ export interface RegisterOptions {
   dioses?: boolean;
   /** Fase 8: false apaga el mundo exterior (rumores, huestes, refugiados). */
   exterior?: false;
+  /** Fase 9, tramo 9d: false apaga la campaña (huestes del mundo y los que marchan; las pruebas que comparan sin ella). */
+  campana?: false;
+  /** Fase 8e (C1): false apaga la fauna fantástica (pruebas que miden la fauna de antes en un lugar del mundo). */
+  criaturas?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -223,12 +232,14 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[AIRE_BLOB]) parseAireBlob(blobs[AIRE_BLOB]);
     if (blobs?.[SITIO_BLOB]) parseSitioBlob(blobs[SITIO_BLOB]);
     if (blobs?.[PLANO_BLOB]) parsePlanoBlob(blobs[PLANO_BLOB]);
+    if (blobs?.[ZONAS_BLOB]) parseZonasBlob(blobs[ZONAS_BLOB]);
     if (blobs?.[CIUDADES_BLOB]) parseCiudadesBlob(blobs[CIUDADES_BLOB]);
     if (blobs?.[HISTORIA_BLOB]) parseHistoriaBlob(blobs[HISTORIA_BLOB]);
     if (blobs?.[HISTORIA_SABE_BLOB]) parseSabeBlob(blobs[HISTORIA_SABE_BLOB]);
     if (blobs?.[EXTERIOR_BLOB]) parseExteriorBlob(blobs[EXTERIOR_BLOB]);
     if (blobs?.[RUINAS_BLOB]) parseRuinasBlob(blobs[RUINAS_BLOB]);
     if (blobs?.[GUERRA_BLOB]) parseGuerraBlob(blobs[GUERRA_BLOB]);
+    if (blobs?.[CRIATURAS_BLOB]) parseCriaturasBlob(blobs[CRIATURAS_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -317,6 +328,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   installSitio(sim, st, pf);
   // El plano de la colonia (plano.ts, ficha 15 de Construcción): zonas que crecen con las condiciones (bloque "plano").
   installPlano(sim, st);
+  // "Enfermería y zonas", Z1 (src/core/zonas): zonas y destinos del jugador, que el plano, las obras y los caminos
+  // respetan. Después del plano y las obras (les pone sus ganchos); su bloque "zonas" nace con la primera zona.
+  installZonas(sim, st, pf);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];
@@ -383,6 +397,10 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.world !== false && opts.exterior !== false) installExterior(sim, opts.dificultad);
   // Fase 9a (src/core/guerra): ganas de guerra, enviado, guerra y paz (bloque "guerra"). Después del mundo exterior.
   if (opts.world !== false && opts.exterior !== false) installGuerra(sim, st);
+  // Fase 9, tramo 9d (src/core/campana): huestes del mundo, los que marchan y el choque resumido (bloque "campana").
+  if (opts.world !== false && opts.exterior !== false && opts.campana !== false) installCampana(sim, st);
+  // Fase 8e, tramo C1 (src/core/criaturas/fauna.ts): la fauna fantástica, solo con mundo (bloque "criaturas").
+  if (opts.world !== false && opts.criaturas !== false) installFaunaFantastica(sim, st);
   // Fase 9, tramo 9b (src/core/defensa): la guardia, la defensa que se prepara sola y el choque en la ciudad (bloque
   // "defensa", flujo "choque"). Antes del estado vivo: su trabajo JOB_DEFENSA tiene que existir al restaurarlo.
   installDefensa(sim, st);
@@ -394,6 +412,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   }
   // Fase 6g: una partida vieja migra sus herramientas a piezas cuando ya está todo cargado (también el estado vivo).
   elaboracionOf(sim)?.alCargar();
+  // 8e (C1): la política de caza llega a todas las especies después de liveRestore (el bloque "vivo" la deja del largo guardado).
+  faunaFantasticaAlCargar(sim);
   // "Magia y dioses", MD1 (src/core/dioses): los espíritus que despiertan. Al final de todo (después del estado vivo):
   // su bloque "dioses" nace solo cuando hay algo que guardar y así queda en el mismo lugar del archivo al cargarlo.
   if (opts.events !== false && opts.dioses !== false) installDioses(sim, st, opts.dificultad);

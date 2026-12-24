@@ -117,6 +117,8 @@ export class WorldModule {
   trato: TratoHook | null = null;
   /** Fase 8: el mundo exterior, si está instalado (rumores y huestes para el mapa). */
   exterior: { vista(): ExteriorView } | null = null;
+  /** Fase 9, tramo 9d (src/core/campana): huestes del mundo, los que marchan y rutas cortadas. */
+  campana: { vista(): import("../campana").CampanaView } | null = null;
   /** Cohortes N2: por clan, [niños, adultos, ancianos]. */
   readonly pop: Int32Array;
   /** Relación de cada clan con la colonia (−100..100). */
@@ -614,6 +616,8 @@ export interface WorldView {
   historia?: import("../historia/api").HistoriaVista | null;
   /** Fase 8: rumores, huestes y la dificultad de la partida. */
   exterior?: ExteriorView;
+  /** Fase 9, tramo 9d: huestes del mundo, los que marchan, rutas cortadas, "Marchar contra ellos" y el peaje. */
+  campana?: import("../campana").CampanaView;
 }
 
 function clanView(world: World, c: ClanDef, mod?: WorldModule): ClanView {
@@ -669,6 +673,7 @@ export function worldView(world: World, mod?: WorldModule): WorldView {
       : [],
     ...(mod?.trato?.rutas ? { rutas: mod.trato.rutas() } : {}),
     ...(mod?.exterior ? { exterior: mod.exterior.vista() } : {}),
+    ...(mod?.campana ? { campana: mod.campana.vista() } : {}),
   };
 }
 
