@@ -1716,6 +1716,7 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 ## Las cadenas entre sistemas (apartado D de "Un juego desquiciado", 2026-12-24)
 
 - ✅ **D1 · Fuego que se propaga** · M · Hecho (rama `caos-b`): `src/core/caos/index.ts`, ficha 19. Pendiente: que los colonos despiertos se aparten de las casillas encendidas al caminar (hoy se queman leve si pasan al lado).
+- ✅ **D1b · Esquivar el fuego y salir a apagarlo** · M · Hecho (rama `caos-b2`, commit 181fdc7; Ficha 19b): los caminos rodean la llama y su anillo (`PathFinder.fuego`), al borde se espera (`pasoHook`), quien tiene su trabajo en el fuego lo deja con causa, solo se quema quien queda atrapado o apaga, y quien tiene odre, cántaro o charca va a apagar con `JOB_APAGAR` (`caos/esquivar.ts`). La demo junto a la colonia pasó de 6 o 7 heridos a 0. Pendiente: que la ficha de la persona diga a quién le apaga y con qué (hoy solo "Va a apagar el fuego"), y que un trabajo de apagar haga ir a buscar agua a la charca lejana con el cántaro vacío.
 - ✅ **D2 · Crisis que hacen cosas** (rabieta que rompe, pega, pisa o abre el corral; la furia) · M · Hecho (rama `caos-b`).
 - ✅ **D3 · Comida podrida que llama** · S · Hecho (rama `caos-b`).
 - ✅ **D5 · Hambre que se vuelve robo** · S · Hecho (rama `caos-b`). Pendiente: que la ley nazca del robo repetido (`sociedad/leyes.ts`).

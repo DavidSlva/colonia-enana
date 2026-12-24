@@ -58,6 +58,7 @@ export function moveAndWork(sim: Sim, st: SystemsState, pf: PathFinder): void {
         replan(sim, st, pf, a);
         continue;
       }
+      if (st.pasoHook !== null && !st.pasoHook(a, ag.pos[a], next)) continue; // el fuego (caos): espera al borde
       // 10b (src/core/carros): quien lleva un carro va a su paso (0 = espera este tick); en camino allanado, un paso más.
       const r = paso ? paso(a, next) : 1;
       if (r === 0) {
@@ -67,7 +68,7 @@ export function moveAndWork(sim: Sim, st: SystemsState, pf: PathFinder): void {
       ag.pos[a] = next;
       ex.pathIdx[a] = k + 1;
       ag.activity[a] = Activity.Walking;
-      if (r === 2 && k + 1 < ex.pathLen[a] && m.walkable(ex.paths[a][k + 1]) && paso!(a, ex.paths[a][k + 1]) === 2) {
+      if (r === 2 && k + 1 < ex.pathLen[a] && m.walkable(ex.paths[a][k + 1]) && (st.pasoHook === null || st.pasoHook(a, next, ex.paths[a][k + 1])) && paso!(a, ex.paths[a][k + 1]) === 2) {
         ag.pos[a] = ex.paths[a][k + 1];
         ex.pathIdx[a] = k + 2;
       }

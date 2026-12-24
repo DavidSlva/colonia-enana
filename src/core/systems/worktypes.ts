@@ -189,6 +189,12 @@ export const JOB_CUIDAR = 77;
 export const JOB_DEFENSA = 80;
 
 /**
+ * Las cadenas (src/core/caos/esquivar.ts, Ficha 19b): apagar una casilla que arde, desde una vecina, con el agua del
+ * odre, de un cántaro o de una charca cercana. Lo crea y lo da caos a quien tiene con qué. Número alto (los demás
+ * tramos agregan trabajos en paralelo).
+ */
+export const JOB_APAGAR = 88;
+/**
  * Fase 10, tramo 10a (src/core/metal): cuidar la carbonera (construcción, desde una vecina), fundir en el horno y pisar
  * el fuelle (artesanía, desde una vecina). Números altos para no chocar con los tramos en paralelo. Los crea y valida
  * el metal. El fuego contra la roca usa la marca `Mark.FuegoRoca` (24) como trabajo (minería).
