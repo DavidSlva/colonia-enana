@@ -277,8 +277,9 @@ export class Campana {
     return this.w.pop[c * 3 + 1];
   }
 
+  /** La era con la que se arman los clanes: la nuestra más lo que crecieron sin nosotros ("Todavía no", 2026-12-24). */
   private era(): number {
-    return erasOf(this.sim)?.st.era ?? 0;
+    return erasOf(this.sim)?.eraDeLosClanes() ?? 0;
   }
 
   /** El agente vivo de una persona en el mapa (−1 si no está: afuera o muerta). Recorre los agentes (pocas veces). */

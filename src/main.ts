@@ -3415,6 +3415,12 @@ if (DEMO)
       setCards([c, ...cards.filter((x) => x.id !== c.id)]);
       openCardById(c.id);
     };
+    // Paso de era con sentido (2026-12-24): la carta "¿Nos asentamos?" con sus formas.
+    (window as unknown as { demoPasoCard: () => void }).demoPasoCard = () => {
+      const c = f.demoPasoCard(snap?.tick ?? 0);
+      setCards([c, ...cards.filter((x) => x.id !== c.id)]);
+      openCardById(c.id);
+    };
   });
 let saberData: SaberData | null = null;
 let eraView: EraView | null = null;

@@ -31,6 +31,8 @@ export interface Op {
   soloAlto?: boolean;
   /** Lados de lo redondo (por defecto 8 en alto, 5 en bajo). */
   lados?: number;
+  /** Cilindro sin tapas (lo que queda tapado por otra parte: mangas, perneras, cintos). */
+  abierto?: boolean;
 }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -97,7 +99,28 @@ export class Forja {
   /** Cilindro (o tronco de cono) con la base en (x, y, z). */
   cil(rArriba: number, rAbajo: number, h: number, c: Col, op?: Op): this {
     if (op?.soloAlto && !this.alto) return this;
-    return this.geo(new THREE.CylinderGeometry(rArriba, rAbajo, h, this.lados(op), 1).translate(0, h / 2, 0), c, op);
+    return this.geo(new THREE.CylinderGeometry(rArriba, rAbajo, h, this.lados(op), 1, op?.abierto ?? false).translate(0, h / 2, 0), c, op);
+  }
+  /**
+   * Torno: el perfil [radio, alto] de abajo arriba girado alrededor de Y, sin tapas (troncos, cuellos, capuchas).
+   * Triángulos: lados × (puntos − 1) × 2. Con lados = n, phi = 0 cae en +Z (una arista al frente; ry = π/n pone una cara).
+   */
+  torno(perfil: readonly (readonly [number, number])[], c: Col, op?: Op): this {
+    if (op?.soloAlto && !this.alto) return this;
+    return this.geo(new THREE.LatheGeometry(perfil.map(([r, y]) => new THREE.Vector2(r, y)), this.lados(op)), c, op);
+  }
+  /**
+   * Globo de `u` × `v` (cabezas y casquetes; menos caras que el icosaedro a igual redondez). `hasta` < π corta un
+   * casquete desde arriba. Triángulos: u × (2v − 2) entero, u × (2v − 1) casquete.
+   */
+  globo(r: number, c: Col, op?: Op & { u?: number; v?: number; hasta?: number }): this {
+    if (op?.soloAlto && !this.alto) return this;
+    return this.geo(new THREE.SphereGeometry(r, op?.u ?? (this.alto ? 10 : 6), op?.v ?? (this.alto ? 6 : 4), 0, Math.PI * 2, 0, op?.hasta ?? Math.PI), c, op);
+  }
+  /** Placa vertical de w × h que mira a +Z (dos triángulos: ojos, cejas, hebillas), centrada en (x, y, z). */
+  placa(w: number, h: number, c: Col, op?: Op): this {
+    if (op?.soloAlto && !this.alto) return this;
+    return this.geo(new THREE.PlaneGeometry(w, h), c, op);
   }
   /** Cono con la base en (x, y, z). */
   cono(r: number, h: number, c: Col, op?: Op): this {

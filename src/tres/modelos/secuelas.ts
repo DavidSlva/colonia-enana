@@ -27,14 +27,14 @@ const muleta = (k: Forja) => {
   k.caja(0.05, 0.035, 0.16, MADERA_OSC, { y: 0.6 }); // la horquilla bajo el sobaco
 };
 const parche = (k: Forja) => {
-  k.caja(0.065, 0.055, 0.025, 0x1a1614, { x: -0.05, y: 0.03, z: 0.125, ao: false, vari: 0 });
-  k.cil(0.142, 0.142, 0.014, 0x2a2420, { y: 0.045, rz: 0.35, ao: false, lados: 10, soloAlto: true }); // la cinta
+  k.caja(0.065, 0.058, 0.025, 0x1a1614, { x: -0.056, y: 0.04, z: 0.146, ao: false, vari: 0 });
+  k.cil(0.158, 0.158, 0.014, 0x2a2420, { y: 0.05, rz: 0.35, ao: false, lados: 10, soloAlto: true }); // la cinta
 };
 const manoVendada = (k: Forja) => {
   k.bola(0.065, 0xf4f0e8, { s: [1, 1.25, 1], det: 0, ao: false });
   k.cil(0.05, 0.05, 0.04, 0xd8cfb8, { y: 0.06, ao: false, lados: 6, soloAlto: true }); // la vuelta de la muñeca
 };
-const cicatriz = (k: Forja) => k.caja(0.022, 0.12, 0.014, 0xf6e2d0, { x: 0.075, y: 0.0, z: 0.12, rz: 0.5, ao: false, vari: 0 });
+const cicatriz = (k: Forja) => k.caja(0.022, 0.12, 0.014, 0xf6e2d0, { x: 0.075, y: 0.01, z: 0.133, rz: 0.5, ao: false, vari: 0 });
 
 const J = juego(19, 128, {
   muleta: [muleta, { sombra: true, colorPorInstancia: false }],

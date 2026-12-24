@@ -111,27 +111,49 @@ function alTrofeo(sim: Sim, pid: number, pos: number): void {
 export function piezasCriaturaFoto(sim: Sim): Int32Array | null {
   const e = elaboracionOf(sim);
   if (!e || !e.materiaCriatura) return null;
-  let out: Map<number, number> | null = null;
   const n = sim.agents.count;
-  for (let k = 0; k < e.n; k++) {
-    if (e.flags[k] & 128 /* libre */ || e.mat[k] < MAT_CRIATURA_DESDE) continue;
-    const a = e.holder[k];
-    if (a < 0 || a >= n || a === ARMERO) continue;
-    const f = e.forma[k];
-    let b = 0;
-    if (f === Forma.Abrigo && e.mat[k] === MAT_PIEL_BLANCA && e.ropa[a] === k) b = PC_ABRIGO_BLANCO;
-    else if (f === 14 /* rodela */) b = placaVista(e.mat[k]) << PC_RODELA_SHIFT;
-    else if (f === 15 /* casco */) b = placaVista(e.mat[k]) << PC_CASCO_SHIFT;
-    if (!b) continue;
-    out ??= new Map();
-    out.set(a, (out.get(a) ?? 0) | b);
+  // Sin Map, sin arreglos de pares ni orden con closure: los bits por agente en un búfer del módulo (vuelve a cero al
+  // salir) y los agentes tocados, ordenados con el orden nativo del arreglo tipado. La foto corre en cada foto 3D: así
+  // cuesta poco también en frío (decisión "El plano en frío", el caso de la foto de las piezas).
+  if (fotoBits.length < n) {
+    fotoBits = new Int32Array(n);
+    fotoTocados = new Int32Array(n);
   }
-  if (!out) return null;
-  const r = new Int32Array(out.size * 2);
-  let i = 0;
-  for (const [a, b] of [...out].sort((x, y) => x[0] - y[0])) (r[i++] = a), (r[i++] = b);
+  const bits = fotoBits,
+    tocados = fotoTocados;
+  const flags = e.flags,
+    mat = e.mat,
+    holder = e.holder,
+    forma = e.forma,
+    ropa = e.ropa;
+  let m = 0;
+  for (let k = 0, np = e.n; k < np; k++) {
+    if (flags[k] & 128 /* libre */ || mat[k] < MAT_CRIATURA_DESDE) continue;
+    const a = holder[k];
+    if (a < 0 || a >= n || a === ARMERO) continue;
+    const f = forma[k];
+    let b = 0;
+    if (f === Forma.Abrigo && mat[k] === MAT_PIEL_BLANCA && ropa[a] === k) b = PC_ABRIGO_BLANCO;
+    else if (f === 14 /* rodela */) b = placaVista(mat[k]) << PC_RODELA_SHIFT;
+    else if (f === 15 /* casco */) b = placaVista(mat[k]) << PC_CASCO_SHIFT;
+    if (!b) continue;
+    if (bits[a] === 0) tocados[m++] = a;
+    bits[a] |= b;
+  }
+  if (!m) return null;
+  const orden = tocados.subarray(0, m).sort();
+  const r = new Int32Array(m * 2);
+  for (let j = 0; j < m; j++) {
+    const a = orden[j];
+    r[2 * j] = a;
+    r[2 * j + 1] = bits[a];
+    bits[a] = 0;
+  }
   return r;
 }
+/** Búferes de `piezasCriaturaFoto` (bits por agente, siempre en cero entre fotos, y agentes tocados). */
+let fotoBits = new Int32Array(0),
+  fotoTocados = new Int32Array(0);
 
 // ---------------------------------------------------------------- tramo C5e: el trofeo en la pared y la raspadura
 

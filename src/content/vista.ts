@@ -266,3 +266,7 @@ export const MUDAR_NO = {
   sinLugar: "No hay otro lugar libre junto al fuego para llevarlo.",
 } as const;
 
+/** Lo que arde no queda pegado a la hoguera (2026-12-24, rama caos-b2): la línea de la barra cuando la colonia lo aparta. */
+export const LEJOS_DEL_FUEGO = {
+  repisa: "Apartaron la repisa de la hoguera: pegada a ella, las chispas la prendían.",
+} as const;

@@ -73,6 +73,8 @@ import {
   type SaberCommand,
   type SaberView,
 } from "./api";
+import { tieneForma } from "../eras/forma";
+import { EFECTO_FORMA } from "../../content/eras";
 
 export { SABER_BLOB, SABER_STREAM } from "./api";
 
@@ -903,7 +905,9 @@ export class SaberModule implements SaberApi {
       if (ctx?.flag("era_aprendices")) pct += 50;
       if (ctx?.flag("era_ensenanza")) pct += 30;
       if (ctx?.flag("era_secreto")) pct -= 25;
-      this.boost = { pct, elders: !!ctx?.flag("era_viejos_ensenan") };
+      // Paso de era con sentido (2026-12-24): "Lo de todos" enseña más lento; "La casa de los mayores", los viejos mejor.
+      if (tieneForma(this.sim, "comun")) pct = Math.floor((pct * EFECTO_FORMA.ensenaPct) / 100);
+      this.boost = { pct, elders: !!ctx?.flag("era_viejos_ensenan") || tieneForma(this.sim, "mayores") };
     }
     return this.boost;
   }
@@ -1051,6 +1055,7 @@ export class SaberModule implements SaberApi {
     let v = 60 + 6 * Math.min(lv, 15) + idiv(this.curiosity(p), 4) + idiv(pe.facet[p * NUM_FACETS + F.imaginacion], 10);
     if (lv < def.minLevel) v = idiv(v, 2);
     if (pe.inspired(p)) v = idiv(v * 3, 2);
+    if (tieneForma(this.sim, "mayores")) v = idiv(v * EFECTO_FORMA.indagaPct, 100); // lo nuevo va lento (2026-12-24)
     return v;
   }
 

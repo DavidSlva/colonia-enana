@@ -221,6 +221,8 @@ export interface BancalView {
 
 export { PLOT_STRIDE, LOOK_STAGE, LOOK_CROP, LOOK_PEST, LOOK_PSTAGE, LOOK_BED, LOOK_WEED, LOOK_SOWN, LOOK_CENTER } from "../protocol";
 import { LOOK_STAGE, LOOK_CROP, LOOK_PEST, LOOK_PSTAGE, LOOK_BED, LOOK_WEED, LOOK_SOWN, LOOK_CENTER, PLOT_STRIDE } from "../protocol";
+import { tieneForma } from "../eras/forma";
+import { EFECTO_FORMA } from "../../content/eras";
 
 export const multOf = (level: number): number => (level >= 9 ? 175 : level >= 6 ? 150 : level >= 3 ? 125 : 100);
 /** Días de señal antes del brote según el ojo de quien cuida (regla 8): 1, y 2–4 con buen ojo. */
@@ -868,7 +870,7 @@ export class Huertos {
    * 2026-12-24 (decisión "La barba vuelve a aguantar lo árido"): la colonia cuenta lo que viene antes de sembrar más.
    */
   enCamino(): number {
-    const bonus = this.sim.saber?.unlocked("huerto_rinde") ? 125 : 100;
+    const bonus = surcos(this.sim, this.sim.saber?.unlocked("huerto_rinde") ? 125 : 100);
     const next = (dateOf(this.sim.tick).season + 1) % 4;
     let milli = 0;
     for (const b of this.bancales) {
@@ -995,7 +997,7 @@ export class Huertos {
     if (b.stage === Etapa.Pasado) f = f / 2;
     if (b.pest === Peste.Mosquilla && b.pStage === PesteEtapa.Brote) f = f / 2;
     if (green) f = (f * b.growth) / (2 * c.ciclo * 100);
-    const bonus = sim.saber?.unlocked("huerto_rinde") ? 125 : 100;
+    const bonus = surcos(sim, sim.saber?.unlocked("huerto_rinde") ? 125 : 100);
     // CIE6-01: el limo de la crecida (agua-obras.ts) no da comida solo: la casilla con limo rinde la mitad más al
     // cosecharla. Solo en la vega (la superficie).
     const limo = this.limoTiles(b, b.reaped, b.reaped + n);
@@ -1428,7 +1430,7 @@ export class Huertos {
    * cuidado que la colonia le da sola (escarda y riego a mano): la maleza de hoy y la falta de riego no cuentan.
    */
   bancalFood(b: Bancal, season: number, cared: Cuidado = true): number {
-    const bonus = this.sim.saber?.unlocked("huerto_rinde") ? 1.25 : 1;
+    const bonus = surcos(this.sim, this.sim.saber?.unlocked("huerto_rinde") ? 125 : 100) / 100;
     const c = CULTIVOS[b.crop];
     const [pct] = this.conditions(b, season, b.crop, cared);
     const n = b.tiles.length;
@@ -1542,6 +1544,7 @@ export class Huertos {
     if (limo > 0) why.push(TEXTOS.limo(limo, b.tiles.length));
     // VIS6-07: el surco (o la luz fría) se dice en el bancal, con lo que da: un cuarto más al cosechar, escarda en la mitad.
     if (sim.saber?.unlocked("huerto_rinde")) why.push(TEXTOS.rinde(sim.saber.has("surco") ? "del surco" : "de la luz fría"));
+    if (tieneForma(sim, "surcos")) why.push(`Rinde un ${EFECTO_FORMA.cosechaPct - 100} % más: cada familia cuida su parcela (los surcos con dueño).`);
     why.push(TEXTOS.pie);
     // Cultivo ▾: cada cultivo con cuánto crecería aquí.
     const crops: { id: number; text: string }[] = [];
@@ -1842,4 +1845,9 @@ export function installHuertos(sim: Sim, st: SystemsState): Huertos {
   // Los bancales se rearman al final de cada tick (si cambió una casilla de huerto), no cuando alguien los mira.
   sim.settleHooks.push(() => h.ensure());
   return h;
+}
+
+/** Paso de era con sentido (2026-12-24): con "Los surcos con dueño", la cosecha rinde EFECTO_FORMA.cosechaPct %. */
+function surcos(sim: Sim, pct: number): number {
+  return tieneForma(sim, "surcos") ? Math.floor((pct * EFECTO_FORMA.cosechaPct) / 100) : pct;
 }
