@@ -2,8 +2,8 @@
  * Prueba lenta de los sucesos raros (fase 6d, `npm run test:lento`): partidas de 30 años con todos los sistemas en los
  * cuatro lugares de contraste, con la estrategia de las pruebas largas. En la mitad el jugador responde "seguir igual"
  * a cada señal (para que el daño llegue); en la otra deja que la carta elija sola (lo prudente). Mide:
- *  - variedad: dos partidas no comparten la mayoría de sus sucesos raros (firma detonante:desenlace): como mucho uno
- *    de cada diez pares (los del mismo lugar con la misma estrategia), y parecido medio (Jaccard) ≤ 0,25;
+ *  - variedad: dos partidas no comparten la mayoría de sus sucesos raros (firma detonante:desenlace; más de 0,4 de
+ *    lo que vieron entre las dos, desde "El juego desquiciado"): como mucho uno de cada diez pares (los del mismo lugar con la misma estrategia), y parecido medio (Jaccard) ≤ 0,25;
  *  - ninguna mentira en el "¿Por qué?" (el verificador de testkit.ts, carta por carta, en el momento en que se arma);
  *  - toda carta con daño tiene antes su señal, del mismo suceso, al menos 3 días antes, y solo si se eligió seguir;
  *  - cuántos hay: ni ninguno ni una lluvia (entre 3 y 12 cada 10 años en promedio; corre en clásico, cuya meta es 3 a 8
@@ -112,8 +112,10 @@ describe(`sucesos raros: ${ANIOS} años en los lugares de contraste`, () => {
           if (union === 0) continue;
           suma += comun / union;
           pares++;
-          // "La mayoría": más de la mitad de los sucesos de la partida más corta (con 1 o 2 sucesos, compartir uno no dice nada).
-          if (comun * 2 > Math.min(a.size, b.size) && Math.min(a.size, b.size) >= 3) malos.push(`${rs[i].seed}~${rs[j].seed}: ${comun} de ${a.size}/${b.size}`);
+          // Un par "se parece" si comparte más de 0,4 de lo que vieron entre las dos (un juego desquiciado, 2026-12-24:
+          // antes, "más de la mitad de la partida más corta", pensado para 3 o 4 sucesos por partida; con 11 a 27, los
+          // detonantes de persona cubren la más corta aunque las dos sean distintas). Con 1 o 2 sucesos no dice nada.
+          if (comun / union > 0.4 && Math.min(a.size, b.size) >= 3) malos.push(`${rs[i].seed}~${rs[j].seed}: ${comun} de ${a.size}/${b.size}`);
         }
       const media = pares ? suma / pares : 0;
       const porDecada = rs.reduce((n, r) => n + r.firmas.length, 0) / rs.length / (ANIOS / 10);

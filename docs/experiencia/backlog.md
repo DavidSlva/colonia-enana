@@ -1707,6 +1707,7 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - ✅ (rama `caos-a`) **CAOS-A · El núcleo**: cimientos 16 y 18 reescritos; clásico sin frenos de calma (tensión 70/85, media separación, dado de 0,5 a 1,5, antiespiral a la mitad, en hambruna llegan, golpes juntos en "Mala noche: …"); el tercer nivel se llama Desquiciado 🌀 (Montaña Hambrienta, sin respiros, muerte en el lance dicha antes); avisos aflojables por dificultad (escalera de las Grandes, primera visita que hiere, enviado del clan mudo, la hija que ataca primero, dioses y magia); sucesos raros ×4 y ×8 con cadenas. Decisión "El juego desquiciado: clásico sin frenos de calma y Desquiciado".
 - Pendiente (otras ramas): **CAOS-B** cadenas D1, D2, D3, D5 y D8 (rama `caos-b`); **CAOS-C** la colonia que cae y queda como ruina (rama `caos-c`).
 - Pendiente: medir en la revisión de jugabilidad las pausas por hora de clásico con los golpes juntos (meta ≤ 6).
+- Pendiente: más desenlaces para los detonantes de persona (`lengua_de_hermanos`, `viejo_recuerda`, `mismo_sueno`): con el ritmo de clásico `lengua_de_hermanos:palabras_al_relato` sale en 6 de las 8 partidas de contraste.
 - Pendiente: "El lugar cambia qué se puede hacer" (`mapa-local.slow.test.ts`) falla en mundo: desierto y montaña sobre `caos-a` (la simple no queda apretada en esas semillas) y en tundra sobre main: semillas en el borde; buscar una medida del lugar que no dependa de dos semillas.
 
 ### Fase 10, tramo 10h (sucesos raros y cadenas de las eras, 2026-12-24)

@@ -816,6 +816,7 @@ Una prueba (`testing/huella`) juega **100 semillas** con la estrategia de las pr
 | Suceso raro que sale en más semillas | ≤ 15 % de las semillas |
 | Sucesos raros por siglo en una colonia | 40 a 80 en total; rarísimos 2 a 6; prodigios 0 a 2 |
 | Sucesos raros por década en una colonia, por dificultad (24 de diciembre de 2026, "El juego desquiciado") | calmo 0,5 a 2; clásico 3 a 8; Desquiciado 5 a 14 |
+| Dos partidas de 30 años que se parecen (8 partidas de contraste, 24 de diciembre de 2026) | como mucho 1 de cada 10 pares comparte más de 0,4 de sus sucesos (Jaccard de las firmas del par); antes, con un suceso por década, "más de la mitad de la partida más corta" |
 | Repeticiones de una firma rara en la misma partida | 0 (salvo peligros físicos, que citan al anterior) |
 | Cláusulas falsas en el "¿Por qué?" | 0 |
 
