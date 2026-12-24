@@ -2,7 +2,7 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (16)
+## Fallan ahora (17)
 
 - ⚡ vista 3D: el registro de marcas no cambia la partida > mirar en 3D, guardar y seguir es igual a no mirar ni guardar (stateHash) · `client/tres-worker.test.ts` · desde 2026-12-24
 - ⚡ sin picos en un mapa grande (PERF-MAPA-01 y PERF-MAPA-03) > 192 × 192 × 24 con 500 N0 + 10 000 N1: asignación, personas y caminos sin ticks largos · `core/mapa-grande.test.ts` · desde 2026-12-24
@@ -15,6 +15,7 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 - ⚡ fase 7, tramo 1: guardar y seguir, costo > con 500 adultos, la pasada del día cuesta poco · `core/sociedad/sociedad.test.ts` · desde 2026-12-24
 - ⚡ fase 7, tramo 2: guardar y seguir, costo > con 500 adultos creyentes, la pasada del día sigue costando poco · `core/sociedad/sociedad2.test.ts` · desde 2026-12-24
 - ⚡ saber: rendimiento > 500 N0 + 10 000 N1: la pasada diaria es barata y no crece con lo que se guarda · `core/saber/saber.test.ts` · desde 2026-12-24
+- ⚡ guardado y costo > la hora del humo y el día del aire con 500 N0 y 10 000 N1 (128×128×10, 40 cuartos con hoguera) · `core/aire.test.ts` · desde 2026-12-24
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -25,8 +26,8 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-24 18:13](corridas/2026-12-24_181325_rapidas-parcial.md) | ⚡ rápidas (parcial) | 8ff0135 | 28 / 0 | 1 min 10 s | — |
 | [12-24 18:04](corridas/2026-12-24_180423_rapidas-parcial.md) | ⚡ rápidas (parcial) | 636aefd* | 74 / 0 | 2 min 7 s | — |
-| [12-24 17:48](corridas/2026-12-24_174811_rapidas.md) | ⚡ rápidas | d1c292d | 1425 / **19** | 81 min 47 s | 7 fallas nuevas, +204 % (fase10e; las 19 son umbrales de tiempo con la máquina a carga 25–43) |
 | [12-24 17:34](corridas/2026-12-24_173424_rapidas-parcial.md) | ⚡ rápidas (parcial) | 11425f6* | 95 / **1** | 4 min 55 s | 1 fallas nuevas |
 | [12-24 16:30](corridas/2026-12-24_163001_rapidas-parcial.md) | ⚡ rápidas (parcial) | 4fdab09 | 53 / 0 | 2 min 24 s | — |
 | [12-24 15:37](corridas/2026-12-24_153745_rapidas-parcial.md) | ⚡ rápidas (parcial) | 6667acb | 11 / **1** | 28.6 s | 1 arregladas |
@@ -37,7 +38,6 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-24 14:30](corridas/2026-12-24_143030_lentas-parcial.md) | 🐢 lentas (parcial) | 9932e18 | 0 / 0 | 17.0 s | — |
 | [12-24 14:30](corridas/2026-12-24_143011_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9932e18 | 1 / **10** | 1 min 24 s | 1 arregladas |
 | [12-24 14:26](corridas/2026-12-24_142650_rapidas.md) | ⚡ rápidas | 9932e18 | 1419 / **12** | 26 min 56 s | 12 fallas nuevas, +265 % |
-| [12-24 13:55](corridas/2026-12-24_135535_rapidas-parcial.md) | ⚡ rápidas (parcial) | ed703c9* | 43 / 0 | 36.3 s | — |
 | [12-24 12:31](corridas/2026-12-24_123106_rapidas.md) | ⚡ rápidas | 94fdf3e | 1416 / 0 | 7 min 22 s | 1 arregladas, −6 % |
 | [12-24 11:11](corridas/2026-12-24_111100_rapidas.md) | ⚡ rápidas | 951b0a3 | 1415 / **1** | 7 min 52 s | 1 fallas nuevas, −0 % |
 | [12-24 09:24](corridas/2026-12-24_092438_rapidas.md) | ⚡ rápidas | 9214c11* | 1413 / 0 | 7 min 53 s | +2 % |
