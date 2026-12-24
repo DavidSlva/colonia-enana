@@ -434,6 +434,8 @@ export interface ObraInfo {
   moverTxt?: string;
   /** "Así no" (poner: deja de hacerse solo) o "Que lo hagan solos" (quitar), según el tipo de obra. */
   asiNo?: "poner" | "quitar";
+  /** La colonia cava (cava.ts): una sala que abren solos (la tarjeta lleva ✕ Quitar en vez de Demoler). */
+  cava?: boolean;
 }
 
 /** El pendiente de "no hay sitio" (Pendientes): la causa y dónde mirar. */
@@ -2803,7 +2805,7 @@ export class Obras {
   /** Quitar: deshace la obra y no la vuelve a poner en esas casillas en un año. */
   quitar(pos: number): void {
     const o = this.byPos.get(pos);
-    if (!o) return;
+    if (!o) return void this.cavaHook?.quitar(pos);
     if (o === this.hog) return this.rechazarHoguera();
     if (o === this.tall) {
       // Quitar el rincón de tallado es decirle que no: no lo pide de nuevo en un año.
@@ -2843,6 +2845,7 @@ export class Obras {
           }
         } else this.prohibidas.delete(i);
       }
+    if (on && this.cavaHook?.noAqui(pos)) quitadas++;
     this.version++;
     this.sim.say(
       on
@@ -2872,7 +2875,8 @@ export class Obras {
    */
   asiNoPoner(pos: number): void {
     const o = this.byPos.get(pos);
-    if (!o || (o.tipo !== ObraTipo.Jergon && o.tipo !== ObraTipo.Nicho) || this.asiNo.has(o.tipo)) return;
+    if (!o) return void this.cavaHook?.asiNo(pos, true);
+    if ( (o.tipo !== ObraTipo.Jergon && o.tipo !== ObraTipo.Nicho) || this.asiNo.has(o.tipo)) return;
     this.asiNo.add(o.tipo);
     for (const x of this.obras)
       if (x.tipo === o.tipo && x.estado === ObraEstado.Fantasma && !x.pide) {
@@ -2899,7 +2903,8 @@ export class Obras {
   /** Sí a una obra que espera tu sí (o a la propuesta del rincón de tallado): empieza en un rato. */
   si(pos: number): void {
     const o = this.byPos.get(pos);
-    if (!o || !o.pide) return;
+    if (!o) return void this.cavaHook?.si(pos);
+    if (!o.pide) return;
     if (o === this.tall) return this.aceptar();
     if (o === this.hog) return this.aceptarHoguera();
     o.pide = false;
@@ -2911,7 +2916,8 @@ export class Obras {
   /** No a una obra que espera tu sí: como Quitar (el rincón de tallado, como el No de su carta). */
   no(pos: number): void {
     const o = this.byPos.get(pos);
-    if (!o || !o.pide) return;
+    if (!o) return void this.cavaHook?.quitar(pos);
+    if (!o.pide) return;
     if (o === this.tall) return this.rechazar();
     if (o === this.hog) return this.rechazarHoguera();
     this.quitar(pos);
@@ -3545,7 +3551,7 @@ export class Obras {
       piden: this.piden(),
       avisos: this.avisos(),
       asiNo: [...this.asiNo].sort((x, y) => x - y),
-      ...(this.anuncio && ap >= 0 && this.byPos.has(ap) ? { anuncio: { texto: this.anuncio, x: m.xOf(ap), y: m.yOf(ap), z: m.zOf(ap) } } : {}),
+      ...(this.anuncio && ap >= 0 && (this.byPos.has(ap) || !!this.cavaHook?.info(ap)) ? { anuncio: { texto: this.anuncio, x: m.xOf(ap), y: m.yOf(ap), z: m.zOf(ap) } } : {}),
     };
   }
 
@@ -3574,6 +3580,7 @@ export class Obras {
         out.push(m.xOf(t), m.yOf(t), f === 0 ? 0 : f + roll, o.estado);
       }
     }
+    this.cavaHook?.nivel(z, out);
     const zs: number[] = [];
     const plane = m.w * m.h;
     for (const i of this.prohibidas) if (Math.floor(i / plane) === z) zs.push(m.xOf(i), m.yOf(i));
@@ -3599,7 +3606,7 @@ export class Obras {
   enMarcha(): number {
     let n = (this.tall && this.tall.estado !== ObraEstado.Hecha && !this.tall.pide ? 1 : 0) + (this.hog && !this.hog.pide ? 1 : 0);
     for (const o of this.obras) if (o.estado !== ObraEstado.Hecha && !o.pide) n++; // lo que espera tu sí no está en marcha
-    return n;
+    return n + (this.cavaHook?.enMarcha() ?? 0);
   }
 
   /** El pendiente "no hay sitio" (hoy o ayer), con su causa y el ancla donde se buscó; null si hubo sitio. */
@@ -3620,7 +3627,7 @@ export class Obras {
   /** La tarjeta de la obra en la casilla (null si no hay). */
   info(pos: number): ObraInfo | null {
     const o = this.byPos.get(pos);
-    if (!o) return null;
+    if (!o) return this.cavaHook?.info(pos) ?? null;
     const sim = this.sim;
     const def = OBRAS[o.tipo];
     if (o === this.tall) return this.infoTallado(o);
@@ -4045,6 +4052,36 @@ export class Obras {
    * `installZonas`. No se guarda: el estado está en el bloque "zonas".
    */
   zonasHook: ZonasObras | null = null;
+  /** La colonia cava sola (cava.ts, decisión "La colonia baja y abre sus salas"): tarjeta, Quitar, No aquí, Así no y el fantasma de sus salas. No se guarda. */
+  cavaHook: CavaObras | null = null;
+
+  /**
+   * La colonia cava (cava.ts): el jergón hecho de `pos` pasa a `to` (el dormitorio que abrieron bajo la roca); quien
+   * dormía ahí sigue teniéndolo como su lugar. false si `to` no sirve (las reglas de siempre del jergón).
+   */
+  /** La colonia cava (cava.ts): ¿cabe un jergón en `i`? (las mismas reglas que la búsqueda y Mover; sin dueño). */
+  sirveJergon(i: number): boolean {
+    return this.sitioJergon(i, null) === null;
+  }
+
+  mudarJergon(pos: number, to: number): boolean {
+    const o = this.byPos.get(pos);
+    if (!o || o.tipo !== ObraTipo.Jergon || o.estado !== ObraEstado.Hecha || o.vacia > this.sim.tick || o === this.tall || o === this.hog) return false;
+    if (this.sitioJergon(to, o)) return false;
+    this.unindex(o);
+    if (o.tallos) {
+      const sa = stoneAgeOf(this.sim);
+      if (sa) sa.fuel += o.tallos;
+      o.tallos = 0;
+    }
+    this.cancelarTrabajos(o);
+    this.recolocar(o, to, [], [to]);
+    o.r1 = Regla.BajoTierra;
+    o.r2 = Regla.Abrigo;
+    o.pide = false;
+    o.inicio = this.sim.tick;
+    return true;
+  }
   /** Mientras es true, `funcion` da lo deducido aunque el cuarto tenga destino ("Hoy es: …" de la hoja del destino). */
   private sinDestino = false;
 
@@ -4289,6 +4326,7 @@ export function installObras(sim: Sim, st: SystemsState, pf: PathFinder): Obras 
       const o = ob.obraAt(c.pos);
       if (o) ob.asiNoQuitar(o.tipo);
       else if (typeof c.to === "number") ob.asiNoQuitar(c.to); // desde el ajuste: `to` es el tipo
+      else ob.cavaHook?.asiNo(c.pos, false); // la colonia cava (cava.ts): la sala vuelve a hacerse sola
     }
   });
   // La vuelta del día en OB_SLICES tajadas (censo, reparto al alba, deseos, búsqueda y crear) y la validación.
@@ -4328,4 +4366,18 @@ export function sitioDefensa(sim: Sim, i: number): string | null {
 /** Con "¿Cuánto hacen solos?" en Preguntan, lo que la defensa haría sola también se pide con carta. */
 export function defensaPide(sim: Sim): boolean {
   return (obrasOf(sim)?.autonomia ?? Autonomia.Basico) === Autonomia.Preguntan;
+}
+
+/** Lo que las obras preguntan a la colonia que cava (cava.ts): sus salas viven allá; aquí solo la tarjeta y el veto. */
+export interface CavaObras {
+  info(pos: number): ObraInfo | null;
+  quitar(pos: number): boolean;
+  si(pos: number): boolean;
+  /** "Así no" (on) o "Que lo hagan solos" (off) del tipo de sala de la casilla. */
+  asiNo(pos: number, on: boolean): boolean;
+  /** "No aquí" sobre la casilla: deja la sala que había (true si había una). */
+  noAqui(pos: number): boolean;
+  /** El fantasma de lo que van a cavar en el nivel z: [x, y, 0, estado]… (forma 0: hueco). */
+  nivel(z: number, out: number[]): void;
+  enMarcha(): number;
 }

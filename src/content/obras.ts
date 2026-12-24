@@ -151,9 +151,9 @@ export const enum Autonomia {
 }
 export const AUTONOMIA_TITULO = "¿Cuánto hacen solos?";
 export const AUTONOMIA: readonly { nombre: string; linea: string }[] = [
-  { nombre: "Preguntan todo", linea: "Solo reparan y entierran; lo demás te lo piden." },
-  { nombre: "Lo básico solos", linea: "Se hacen sus camas y lo de cada día." },
-  { nombre: "Hacen mucho", linea: "También lo que nadie rechazó en un año." },
+  { nombre: "Preguntan todo", linea: "Reparan, entierran y tallan la bajada; las salas te las piden." },
+  { nombre: "Lo básico solos", linea: "Se hacen sus camas, bajan y abren sus salas." },
+  { nombre: "Hacen mucho", linea: "También lo que nadie rechazó en un año, y salas más grandes." },
 ];
 
 /**

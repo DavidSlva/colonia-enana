@@ -17,7 +17,7 @@ export const PISTAS: readonly Pista[] = [
   { id: "pista_tocar_colono", tema: "colonos", momento: "inicio", prioridad: 60, ancla: "mapa", texto: "Con 👆 Elegir, toca a un colono para ver quién es y cómo se siente." },
 
   // --- Excavar y niveles ---
-  { id: "pista_escalera", tema: "niveles", prioridad: 90, ancla: "herramienta_escalera", si: [{ m: "profundidad_max", op: "==", v: 0 }, { m: "dia", op: ">=", v: 1 }], texto: "Abre 🔨 Construir → 🪜 Escalera y toca el suelo: tus colonos cavarán un paso hacia la roca." },
+  { id: "pista_escalera", tema: "niveles", prioridad: 90, ancla: "herramienta_escalera", si: [{ m: "profundidad_max", op: "==", v: 0 }, { m: "dia", op: ">=", v: 1 }], texto: "Tus colonos ya eligen dónde bajar a la roca (lo punteado). ¿Otro lugar? 🔨 Construir → 🪜 Escalera y toca el suelo." },
   { id: "pista_niveles", tema: "niveles", momento: "bajo_nivel", prioridad: 80, ancla: "boton_nivel", texto: "Con ▲ y ▼ cambias de nivel. Lo de abajo se ve como una sombra." },
   { id: "pista_excavar", tema: "excavar", prioridad: 85, ancla: "herramienta_excavar", si: [{ m: "profundidad_max", op: ">=", v: 1 }, { m: "casillas_excavadas", op: "<", v: 4 }], texto: "Elige ⛏ Excavar y arrastra un dedo sobre la roca para marcar lo que quieres abrir." },
   { id: "pista_inalcanzable", tema: "excavar", momento: "excavacion_inalcanzable", prioridad: 70, ancla: "herramienta_escalera", texto: "Nadie llega a esa marca. Hace falta una escalera (🔨 Construir → 🪜 Escalera) o un pasillo hasta ella." },

@@ -83,7 +83,7 @@ export function obraHtml(o: ObraInfo, conTitulo = false): string {
   else
     h +=
       `<div class="card-opts obra-opts">${mover}` +
-      `<button data-act="construir" data-do="demoler" class="secondary">🗑 Demoler</button>` +
+      (o.cava ? `<button data-act="obra" data-do="quitar" class="secondary">✕ Quitar</button>` : `<button data-act="construir" data-do="demoler" class="secondary">🗑 Demoler</button>`) +
       `<button data-act="obra" data-do="noaqui" class="secondary">⊘ No aquí</button></div>`;
   if (o.asiNo === "poner")
     h += `<div class="card-opts obra-asino"><button data-act="obra" data-do="asino" class="secondary">${esc(ASI_NO.boton)}<span class="opt-note">${esc(ASI_NO.ayuda(ASI_NO.plural[o.tipo ?? 0] ?? ""))}</span></button></div>`;
