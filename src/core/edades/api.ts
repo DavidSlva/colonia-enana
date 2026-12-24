@@ -512,4 +512,6 @@ export interface EdadesFoto {
   redes?: { id: number; da: number; pide: number; causa: string }[];
   /** 10f: primer nivel del Mar de Brasa abierto (-1 si no). */
   marDeBrasa?: number;
+  /** 10d: de a cuatro: casilla, trazo (0 ejes, 1 acueducto, 2 presa), hecha (0/1), agua (acueducto 0/1; presa 0..2). */
+  trazos?: Int32Array;
 }

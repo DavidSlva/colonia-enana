@@ -1255,6 +1255,19 @@ dl.atajos dt { font-weight: 700; color: #ffd36b; white-space: nowrap; }
 #tira-gestos button { min-width: 44px; min-height: 44px; flex-shrink: 0; }
 body.tira-gestos-on #log { display: none; }
 
+/* La colonia que cae (src/client/caida-ui.ts): la pantalla de la caída. */
+.caida-t { margin: 0.1em 0 0; }
+.caida-glosa { margin: 0 0 0.4em; font-style: italic; opacity: 0.8; font-size: 13px; }
+.caida-cadena { list-style: none; margin: 0.3em 0 0.6em; padding: 0; border-left: 2px solid #6b5a44; }
+.caida-es { display: flex; gap: 0.5em; align-items: flex-start; padding: 0.35em 0 0.35em 0.6em; position: relative; font-size: 13px; line-height: 1.35; }
+.caida-es::before { content: ""; position: absolute; left: -5px; top: 0.85em; width: 8px; height: 8px; border-radius: 50%; background: #6b5a44; }
+.caida-fuerte::before { background: #e0703a; }
+.caida-fuerte .caida-li b { color: #f0a070; }
+.caida-ico { flex: 0 0 1.4em; text-align: center; font-size: 16px; }
+.caida-li small { display: block; opacity: 0.75; font-style: italic; margin-top: 0.15em; font-size: 12px; }
+.caida-piezas li { font-size: 13px; }
+.caida-otra { margin-top: 0.6em; }
+
 /* Paso de era con sentido (2026-12-24): los hechos ✓/✗, la forma de la era y la salud (ficha en docs/diseno.md). */
 .paso { background: #2e271f; border-radius: 12px; padding: 10px 12px; border: 2px solid #4a3e30; margin-top: 8px; }
 .paso .ft { font-size: 16px; font-weight: 700; }

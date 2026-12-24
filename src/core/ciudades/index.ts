@@ -49,7 +49,7 @@ import { DIALECTO_BASE } from "../idioma";
 import { puebloDe } from "../eras/meters";
 import { siteAt, canSettle, cellDistance, dangerAt, aspectLevels } from "../world/eval";
 import { saveSim, loadSim, LoadError, NEWER_SAVE, DAMAGED_SAVE } from "../save";
-import { historiaOf, conRuinas } from "../historia";
+import { historiaOf, conRuinas, HISTORIA_BLOB } from "../historia";
 import { RUINAS } from "../../content/historia";
 import { MATERIAL_DEFS } from "../materials";
 import { releaseJob } from "../systems/jobs";
@@ -57,8 +57,10 @@ import type { SystemsState } from "../systems/state";
 import type { PathFinder } from "../path";
 import { CIUDADES_TXT as T, listaNombres, partesFrase } from "../../content/ciudades";
 import { aprender, nuevoResumen, pasoDormido, prestar, comidaDe, piedraDe, HIST_DIAS, type Muestra, type Resumen, type Tasas } from "./dormida";
-import { causasApego, metaApego, tramoDe, elegirPeticion, leyesDistintas, DIALECTO_UMBRAL, type CausaApego, type PeticionTipo, type Tramo } from "./apego";
-import { celdaDelDia, riesgoCelda, PERDIDA_CARGA, type CausaCamino } from "./caravanas";
+import { causasApego, metaApego, tramoDe, elegirPeticion, leyesDistintas, apegoExtra, DIALECTO_UMBRAL, type CausaApego, type PeticionTipo, type Tramo } from "./apego";
+import { topesDeEra } from "../edades/api";
+import { MERCADO_TXT } from "../../content/mercado";
+import { celdaDelDia, riesgoCelda, caminoHook, PERDIDA_CARGA, type CausaCamino } from "./caravanas";
 
 export { aprender, pasoDormido, nuevoResumen, prestar, HIST_DIAS, ENCARGO_PCT, type Muestra, type Resumen, type Tasas } from "./dormida";
 export { causasApego, metaApego, tramoDe, elegirPeticion, DIALECTO_UMBRAL, FIEL, TIBIA, DISCOLA, type CausaApego, type Tramo } from "./apego";
@@ -473,7 +475,12 @@ export class CiudadesModule {
       for (const c of this.ciudades) if (c.id !== 0) this.diaHija(c);
     }
     this.entregarNoticias();
+    // La colonia que cae (historia/caida.ts): una dormida que se quedó sin nadie queda como ruina y sale del pueblo.
+    if (this.caeHook) for (const c of this.ciudades.slice()) if (c.id !== this.actual && c.res && c.res.pop <= 0) this.caeHook(c);
   }
+
+  /** La colonia que cae (historia/caida.ts): lo llama `run` con cada dormida que llegó a 0. */
+  caeHook?: (c: Ciudad) => void;
 
   /** Lo que aprendió la despierta (si su historia es corta, lo de antes o lo prestado de la principal). */
   tasasDe(c: Ciudad): Tasas {
@@ -530,7 +537,9 @@ export class CiudadesModule {
   diasEntre(a: number, b: number): number {
     const ca = this.entry(a), cb = this.entry(b);
     if (!ca || !cb || ca.x < 0 || cb.x < 0) return 1;
-    return Math.max(1, cellDistance(ca.x, ca.y, cb.x, cb.y));
+    const d = Math.max(1, cellDistance(ca.x, ca.y, cb.x, cb.y));
+    // Fase 10, tramo 10e: un camino de túnel (src/core/mercado/liga.ts) los deja en la mitad.
+    return caminoHook.get(this.sim)?.(a, b, d) ?? d;
   }
 
   /** Lo que se puede mandar de `id` sin tocar su reserva (RESERVA_ENVIO por cabeza). */
@@ -863,7 +872,7 @@ export class CiudadesModule {
       parientes: c.parientes,
       favor: c.favor,
       leyes: leyesDistintas(c.leyes, this.entry(0)?.leyes),
-    }, this.indepHook?.causas(c));
+    }, [...(this.indepHook?.causas(c) ?? []), ...(apegoExtra.get(this.sim)?.(c.id, this.diasEntre(c.id, 0)) ?? [])]);
   }
 
   /** Un día de una ciudad hija: el apego se mueve hacia su meta, la lengua deriva, y si está tibia, pide. */
@@ -1063,8 +1072,8 @@ export class CiudadesModule {
   // ------------------------------------------------------------------ expedición
 
   tope(): number {
-    const era = erasOf(this.sim)?.st.era ?? 0;
-    return TOPE_POR_ERA[Math.min(era, TOPE_POR_ERA.length - 1)];
+    // Fase 10, tramo 10e: el tope sale de la función del contrato con la era real (cómo se pasa de era, en revisión).
+    return topesDeEra(erasOf(this.sim)?.st.era ?? 0).ciudades;
   }
 
   /** ¿Se puede mandar una expedición ahora? (sin mirar el lugar). La causa es la primera que falla. */
@@ -1074,7 +1083,11 @@ export class CiudadesModule {
     if ((erasOf(sim)?.st.era ?? 0) < 1) return { ok: false, causa: T.noEra };
     const tope = this.tope();
     const futuras = this.ciudades.length + (this.exped?.estado === 1 ? 1 : 0);
-    if (futuras >= tope) return { ok: false, causa: T.noTope(tope) };
+    if (futuras >= tope) {
+      const era = erasOf(sim)?.st.era ?? 0;
+      const sig = topesDeEra(era + 1).ciudades;
+      return { ok: false, causa: MERCADO_TXT.topeCausa(tope, era, sig > tope ? sig : null) };
+    }
     // Tramo 2: en el Asentamiento hace falta "Marcha larga" (en eras más altas ya se sabe ir lejos).
     const sab = saberOf(sim);
     if (sab && (erasOf(sim)?.st.era ?? 0) <= 1 && !sab.unlocked("marcha_larga")) return { ok: false, causa: T.noMarcha };
@@ -1294,7 +1307,9 @@ export class CiudadesModule {
     const nombre = rec?.nombre || nom?.word || site.placeName || `la aldea ${id}`;
     const glosa = rec ? rec.glosa : (nom?.gloss ?? "");
     const era = erasOf(sim)?.st.era ?? 0;
-    const blob = crearHija(this.register, { id, seed, site, tick: sim.tick, gente: e.gente, comida: e.comida, piedra: e.piedra, era, nombre, w: sim.map.w, h: sim.map.h, d: sim.map.d });
+    // La hija lleva la misma historia que la madre (con su largo y las colonias que cayeron en el mundo: historia/caida.ts).
+    const historia = sim.saveHooks.get(HISTORIA_BLOB)?.();
+    const blob = crearHija(this.register, { id, seed, site, tick: sim.tick, gente: e.gente, comida: e.comida, piedra: e.piedra, era, nombre, w: sim.map.w, h: sim.map.h, d: sim.map.d, historia });
     const madre = this.tasasDe(this.entry(this.actual)!);
     const res = nuevoResumen({ pop: e.gente.length, food: e.comida, stone: e.piedra, saber: new Set(e.gente.flatMap((f) => f.saber)).size }, prestar(madre, e.comida, e.gente.length));
     const c = nuevaCiudad({ id, nombre, glosa, x: e.x, y: e.y, seed, fundada: sim.tick, durmio: sim.tick, res, rng: [...new Rng(seed, `ciudad:${id}`).s], tasas: res.tasas, hist: null, blob });
@@ -1566,6 +1581,8 @@ interface Hija {
   w: number;
   h: number;
   d: number;
+  /** El bloque "historia" de la madre (la misma historia previa; historia/caida.ts). */
+  historia?: ArrayBuffer;
 }
 
 /** El bloque "ciudades" de una partida dormida: solo quién es. */
@@ -1589,7 +1606,7 @@ function crearHija(register: RegisterFn, h: Hija): Uint8Array {
   b.tick = h.tick;
   const spots = b.freeSpotsNear(h.w >> 1, h.h >> 1, 0, h.gente.length);
   for (let k = 0; k < h.gente.length; k++) b.spawn(spots[k % Math.max(1, spots.length)], Tier.Detailed, h.gente[k].name);
-  b.restoreBlobs = { [CIUDADES_BLOB]: stubBlob(h.id) };
+  b.restoreBlobs = { [CIUDADES_BLOB]: stubBlob(h.id), ...(h.historia ? { [HISTORIA_BLOB]: h.historia } : {}) };
   register(b);
   const sab = saberOf(b);
   if (sab) sab.known.fill(0);

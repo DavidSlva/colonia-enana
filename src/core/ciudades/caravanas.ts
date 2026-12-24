@@ -57,3 +57,14 @@ export const peligroExtra = new WeakMap<World, (x: number, y: number) => { ppm: 
 
 /** Fase 8e, tramo C4: ppm que suma el territorio de las Grandes despiertas a una celda (lo registra criaturas/grandes.ts). */
 export const peligroBestia = new WeakMap<World, (x: number, y: number) => number>();
+
+/**
+ * Fase 10, tramo 10e (src/core/mercado/liga.ts): los caminos de túnel (Hierro: la mitad de días). Lo registra la liga
+ * por partida; `diasEntre` de las ciudades lo consulta. Sin él, los días son los de siempre.
+ */
+export const caminoHook = new WeakMap<object, (a: number, b: number, dias: number) => number>();
+
+/** Días por un camino de túnel: la mitad, hacia arriba, nunca menos de 1. */
+export function diasPorTunel(dias: number): number {
+  return Math.max(1, Math.ceil(dias / 2));
+}

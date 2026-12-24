@@ -23,3 +23,4 @@ export { defensaHtml } from "./defensa-ui";
 export { crianzaMasHtml } from "./criaturas-ui"; // 8e (C2, vista): dueño, hambre, doma, Armar velario y la galería de la brasilla
 export { guerraHtml, choqueHtml } from "./guerra-ui"; // Fase 9, tramo 9f: panel ⚔ Guerra y paz y el aviso del choque
 export { heridosHtml, cuartoCurarHtml } from "./enfermeria-ui"; // Enfermería E5: la lista de heridos y el cuarto de curar
+export { caidaHtml } from "./caida-ui"; // La colonia que cae: la pantalla de la caída

@@ -81,6 +81,7 @@ import { erasOf } from "../core/eras";
 import { ciudadesOf, irA, alAlba, puedeIr } from "../core/ciudades";
 import { armarPueblo } from "./pueblo-demo";
 import { armarIndependencia } from "./independencia-demo";
+import { armarMercado } from "./mercado-demo";
 import type { CronicaApi } from "../core/cronica/api";
 import { cronicaOf } from "../core/cronica";
 import { answerCronica } from "./cronica-data";
@@ -91,9 +92,13 @@ import { defensaOf } from "../core/defensa";
 import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
 import { historiaVista, historiaDe, conRuinas, ruinasOf, linajeDe, resumenAntes } from "../core/historia";
+import { demoCaida } from "./caida-demo";
+import { caidaDe, caidasOf, seguirTrasCaida, prepararCaidas, hayCaidas, type Caida } from "../core/historia";
 import { zonasOf, ordenZonaValida } from "../core/zonas";
 import { ordenCriaturaValida } from "../core/criaturas/api";
 import { crianzaOf } from "../core/criaturas/crianza";
+import { rarezasEdadesOf } from "../core/edades/rarezas";
+import { publicarEdad } from "../core/edades/api";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -200,6 +205,9 @@ function start(s: Sim, registered?: PathFinder, dificultad?: DificultadId): void
   saberFeed.reset();
   // Fase 6e: el momento que ya salió antes de guardar no vuelve a salir al cargar.
   momentoSeq = vistaOf(s)?.seq ?? -1;
+  // La colonia que cae: una partida que los vivos dejaron no sigue; las caídas ya anotadas no se vuelven a mandar.
+  if (caidasOf(s)?.terminada()) paused = true;
+  caidasVisto = caidasOf(s)?.version ?? 0;
   cronica = null;
   viewZ = Math.min(viewZ, s.map.d - 1);
   acc = 0;
@@ -537,6 +545,51 @@ function loopBody(): void {
 }
 setInterval(loop, LOOP_MS);
 
+/**
+ * La colonia que cae: en la pantalla de elegir lugar, las ruinas de las colonias que cayeron en este mundo (las que la
+ * pantalla mandó con "caida_mundo"), para que se vean en el mapa antes de fundar. Sin caídas, la vista de siempre.
+ */
+function conCaidasVista(view: WorldView, w: World): WorldView {
+  if (!hayCaidas(w.seed)) return view;
+  const h = historiaDe(w);
+  const ruinas = h.sitios
+    .filter((s) => s.caida && s.cae !== null)
+    .map((s) => ({ id: s.id, x: s.x, y: s.y, nombre: s.nombre, glosa: s.glosa, linea: `Los nuestros; hace ${-(s.cae ?? 0)} años ${s.caida!.frase}.`, propio: true, restos: s.caida!.lineas.join(" "), saber: [] as string[] }));
+  if (!ruinas.length) return view;
+  return { ...view, historia: { anios: h.anios, ruinas, siglos: [], pueblos: [], rencores: [], perdido: [], figuras: [], faltan: 0, sabidos: 0, total: 0 } };
+}
+
+/** La colonia que cae: versión de las caídas ya mandadas a la pantalla. */
+let caidasVisto = 0;
+
+/**
+ * La ciudad mirada se quedó sin nadie y hay otras vivas (7b): la partida sigue en la más poblada, en pausa, con la carta
+ * de la caída. true si siguió.
+ */
+function seguirCaida(s: Sim): boolean {
+  const t0 = performance.now();
+  let r: ReturnType<typeof seguirTrasCaida> = null;
+  try {
+    r = seguirTrasCaida(s);
+  } catch (err) {
+    diag.anotar("error", "ciudades", `No se pudo seguir en otra ciudad tras la caída: ${err instanceof Error ? err.message : String(err)}`, cuando());
+  }
+  if (!r) return false;
+  paused = true;
+  start(r.sim, r.pf);
+  diag.anotar("aviso", "partida", `Cayó ${r.caida.nombre}: la partida sigue en otra ciudad (${Math.round(performance.now() - t0)} ms)`, cuando());
+  post({ type: "caida", caida: r.caida, fin: false });
+  post({ type: "loaded", tag: "ciudad" });
+  return true;
+}
+
+/** La caída de la partida terminada (nadie vivo o se fueron), o null si sigue. */
+function caidaFin(s: Sim): Caida | null {
+  const t = caidasOf(s)?.terminada();
+  if (t) return t;
+  return s.agents.alive <= 0 && worldOf(s) ? caidaDe(s) : null;
+}
+
 /** Un tick y la pausa automática (EXP-03). Devuelve true si la simulación quedó en pausa. */
 function stepAndCheck(): boolean {
   const s = sim!;
@@ -553,6 +606,13 @@ function stepAndCheck(): boolean {
   if (ff && fastForwardCheck(newCards, fresh)) return true;
   if (!newCards && !fresh.some((e) => e.type === "death" || e.type === "crisis")) return false;
   for (const e of fresh) if (e.type === "death" && !deaths.has(e.agent)) deaths.set(e.agent, { cause: e.cause, tick: s.tick });
+  // La colonia que cae: una ciudad dormida que quedó sin nadie (su caída va a la pantalla, que la guarda).
+  const cm = caidasOf(s);
+  if (cm && cm.version !== caidasVisto) {
+    caidasVisto = cm.version;
+    for (const c of cm.caidas) post({ type: "caida", caida: c, fin: false });
+  }
+  if (s.agents.alive <= 0 && seguirCaida(s)) return true;
   if (s.agents.alive <= 0) {
     // Fin de un capítulo: no queda nadie. Se pausa y la pantalla muestra la carta de cierre.
     autoPause = { pause: true, reason: "Fin de un capítulo", openCard: null, slowDown: false };
@@ -695,7 +755,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       postWorld({
         type: "world",
         purpose: "choose",
-        view: c.view,
+        view: conCaidasVista(c.view, c.world),
         suggestions: c.suggestions.map((g) => ({ ...g, eval: evaluateSite(c.world, g.x, g.y) })),
       });
       break;
@@ -787,7 +847,8 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     }
     case "pause":
-      paused = msg.paused;
+      // La colonia que cae: la que dejaron los vivos no sigue.
+      paused = msg.paused || !!(sim && caidasOf(sim)?.terminada());
       // Pausar (a mano, por el aviso de comida o al ir a segundo plano) termina el ⏩: al seguir, va a 1×.
       if (paused && ff) {
         ff = null;
@@ -868,6 +929,40 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "discard_goal", goal: msg.goal });
       afterCommand();
       break;
+    case "demo_caida":
+      if (sim && !worldOf(sim)) scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
+      if (sim) {
+        sim.say(demoCaida(sim, typeof msg.caso === "string" ? msg.caso : undefined));
+        if (sim.agents.alive <= 0) stepAndCheck();
+      }
+      dirty = true;
+      lastSnap = 0;
+      break;
+    case "caida_mundo":
+      // La colonia que cae: las caídas guardadas de este mundo entran a su historia (elegir lugar y partida nueva).
+      diag.anotar("info", "partida", `Caídas de este mundo: ${prepararCaidas(msg.seed >>> 0, Array.isArray(msg.caidas) ? msg.caidas : [])}`);
+      break;
+    case "caida_pedir": {
+      const c = sim ? caidaFin(sim) : null;
+      if (c) post({ type: "caida", caida: c, fin: true });
+      break;
+    }
+    case "caida_dejar": {
+      const m = sim ? caidasOf(sim) : undefined;
+      const ok = m?.puedeDejar();
+      if (!sim || !m || !ok?.ok) {
+        post({ type: "error", message: ok?.causa || "No se puede dejar la colonia ahora.", tag: "caida" });
+        break;
+      }
+      const c = m.dejar()!;
+      paused = true;
+      ff = null;
+      diag.anotar("aviso", "partida", `Los vivos dejaron ${c.nombre}: fin de la partida.`, cuando());
+      dirty = true;
+      lastSnap = 0;
+      post({ type: "caida", caida: c, fin: true });
+      break;
+    }
     case "demo_guerra":
       // Fase 9a, solo con `?demo=guerra`: la escalada con el clan más cercano (src/client/guerra-demo.ts).
       if (sim && !worldOf(sim)) scope.onmessage?.({ data: { type: "new", seed: 31, world: lugarDemo() } } as MessageEvent<ToSim>);
@@ -1139,7 +1234,8 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       try {
         paused = true;
         // Fase 9e: los casos "indep…" (la independencia de una hija) se arman aparte.
-        const d = msg.caso.startsWith("indep") ? armarIndependencia(msg.caso) : armarPueblo(msg.caso);
+        // Fase 10e: los casos "mercado…" (la moneda, los mercaderes y la liga) también.
+        const d = msg.caso.startsWith("indep") ? armarIndependencia(msg.caso) : msg.caso.startsWith("mercado") ? armarMercado(msg.caso) : armarPueblo(msg.caso);
         // armarPueblo ya instaló los sistemas: se adopta con su buscador de caminos rehecho al cargarla.
         const again = loadSim(saveSim(d));
         start(again);
@@ -1202,6 +1298,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       // 9g: demoRareza("guerra") arma un choque parejo, uno perdido y el que volvió (events/rarezas/guerra.ts).
       if (msg.caso === "guerra") {
         rarezasGuerraOf(sim)?.demo();
+        afterCommand();
+        break;
+      }
+      // 10h: demoRareza("edades") publica a mano la cadena de la carbonera (src/core/edades/rarezas.ts).
+      if (msg.caso === "edades") {
+        const s10h = sim;
+        rarezasEdadesOf(s10h)?.demo((e) => publicarEdad(s10h, e));
         afterCommand();
         break;
       }

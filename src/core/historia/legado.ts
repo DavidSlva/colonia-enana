@@ -23,7 +23,7 @@ import { People } from "../people/people";
 import { SKILLS } from "../people/api";
 import { TICKS_PER_YEAR } from "../calendar";
 import { elaboracionOf } from "../elaboracion";
-import { FORMAS } from "../../content/formas";
+import { FORMAS, MATERIALES } from "../../content/formas";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { RESTO_DE_SABER } from "../../content/historia";
 import { worldOf } from "../world";
@@ -37,9 +37,13 @@ import { HISTORIA_GEN_VERSION, type CausaCaida, type FiguraPrevia, type Historia
 const RENCOR_POR_SIGLO = 30;
 /** Figuras como mucho (fundadores primero). */
 const MAX_FIGURAS = 40;
+/** La colonia que cayó: piezas con nombre que quedan entre sus restos, como mucho. */
+const MAX_PIEZAS = 8;
+/** Bit de pulida de la elaboración (FL_PULIDA de elaboracion/index.ts, que no se exporta). */
+const FL_PULIDA_LEGADO = 1;
 
 /** La partida como pasado (años de la partida: 0 = fundación, `fin` = el año en que se acabó). */
-export function legadoDe(sim: Sim, causa: CausaCaida = "abandono"): HistoriaPrevia {
+export function legadoDe(sim: Sim, causa: CausaCaida = "abandono", caida?: SitioPrevio["caida"], piezas = false): HistoriaPrevia {
   const fin = Math.max(1, Math.floor(sim.tick / TICKS_PER_YEAR) + 1);
   const mundo = worldOf(sim);
   const x = mundo ? mundo.x : sim.site.worldX;
@@ -72,9 +76,20 @@ export function legadoDe(sim: Sim, causa: CausaCaida = "abandono"): HistoriaPrev
       figuras[i].padre = figDe.get(m) ?? figDe.get(f) ?? -1;
     }
   }
-  // Artefactos: la primera pieza de cada forma (Libro de inventos), con su autor si es figura.
+  // Artefactos: la primera pieza de cada forma (Libro de inventos), con su autor si es figura. La colonia que cayó
+  // (historia/caida.ts, `piezas`): también las piezas con nombre que había al caer (las de maestro y las obras primero),
+  // con su forma y material para que vuelvan iguales, y su autor como figura aunque no lo fuera.
   const elab = elaboracionOf(sim);
   const artefactos: HistoriaPrevia["artefactos"] = [];
+  const autorFig = (q: number): number => {
+    if (q < 0) return -1;
+    const f = figDe.get(q);
+    if (f !== undefined || !p || !piezas || q >= p.count || figuras.length >= MAX_FIGURAS + MAX_PIEZAS) return f ?? -1;
+    const nace = Math.floor(p.born[q] / TICKS_PER_YEAR) - p.age0[q];
+    figDe.set(q, figuras.length);
+    figuras.push({ id: figuras.length, nombre: sim.names[q] ?? "?", pueblo: 0, papel: "artesano", nace, muere: p.dead[q] ? Math.max(nace + 1, nace + p.ageOf(q)) : fin, padre: -1 });
+    return figuras.length - 1;
+  };
   if (elab)
     for (const [f, pr] of [...elab.primeros].sort((a, b) => a[0] - b[0]))
       artefactos.push({
@@ -83,11 +98,40 @@ export function legadoDe(sim: Sim, causa: CausaCaida = "abandono"): HistoriaPrev
         glosa: pr.g,
         forma: FORMAS[f]?.nombre ?? "pieza",
         material: "lo de su tierra",
-        autor: figDe.get(pr.autor) ?? -1,
+        autor: piezas ? autorFig(pr.autor) : (figDe.get(pr.autor) ?? -1),
         pueblo: 0,
         anio: Math.floor(pr.tick / TICKS_PER_YEAR),
         donde: { k: "sitio", id: 0 },
       });
+  if (elab && piezas) {
+    const ya = new Set(artefactos.map((a) => a.nombre));
+    for (const k of elab.conNombre()) {
+      if (artefactos.length >= MAX_PIEZAS) break;
+      const nm = elab.nombres.get(elab.nid[k]);
+      if (!nm || ya.has(nm.w)) continue;
+      ya.add(nm.w);
+      const f = elab.forma[k], mt = elab.mat[k];
+      artefactos.push({
+        id: artefactos.length,
+        nombre: nm.w,
+        glosa: nm.g,
+        forma: FORMAS[f]?.nombre ?? "pieza",
+        material: MATERIALES[mt]?.nombre ?? "lo de su tierra",
+        autor: autorFig(elab.autor[k]),
+        pueblo: 0,
+        anio: Math.floor(elab.tick[k] / TICKS_PER_YEAR),
+        donde: { k: "sitio", id: 0 },
+        fm: f,
+        mt,
+        pu: (elab.flags[k] & FL_PULIDA_LEGADO) !== 0,
+      });
+    }
+    // Las primeras del Libro también vuelven con su forma (el material, el de su clase).
+    for (const a of artefactos) if (a.fm === undefined) {
+      const f = FORMAS.findIndex((x) => x.nombre === a.forma);
+      if (f >= 0) a.fm = f;
+    }
+  }
   // Restos: lo que sabían deja su huella; muros si cavaron; tumbas si enterraron; hogares siempre.
   const restos = new Set<Resto>(["hogar", "muro"]);
   for (const id of saber) if (RESTO_DE_SABER[id]) restos.add(RESTO_DE_SABER[id]);
@@ -133,7 +177,7 @@ export function legadoDe(sim: Sim, causa: CausaCaida = "abandono"): HistoriaPrev
       { id: 0, nombre: nombre?.word ?? sim.site.placeName ?? "la colonia", glosa: nombre?.spanish ?? nombre?.gloss ?? "", cultura: 0, clan: -1, propio: true, padre: -1, nace: 0, cae: fin, causa, pico, x, y, belicoso: false, saber },
     ],
     sitios: [
-      { id: 0, nombre: nombre?.word ?? sim.site.placeName ?? "la colonia", glosa: nombre?.spanish ?? nombre?.gloss ?? "", pueblo: 0, x, y, tipo: "aldea", funda: 0, cae: fin, causa, por: -1, pico, restos: [...restos], artefactos: artefactos.map((a) => a.id), saber, reclamable: true },
+      { id: 0, nombre: nombre?.word ?? sim.site.placeName ?? "la colonia", glosa: nombre?.spanish ?? nombre?.gloss ?? "", pueblo: 0, x, y, tipo: "aldea", funda: 0, cae: fin, causa, por: -1, pico, restos: [...restos], artefactos: artefactos.map((a) => a.id), saber, reclamable: true, ...(caida ? { caida } : {}) },
       ...santuarios,
     ],
     figuras,
@@ -151,7 +195,12 @@ export function legadoDe(sim: Sim, causa: CausaCaida = "abandono"): HistoriaPrev
  * el propio y desciende del viejo pueblo propio, que deja de serlo (sus ruinas ya no se reclaman).
  */
 export function sumarLegado(h: HistoriaPrevia, leg: HistoriaPrevia, siglos: number): HistoriaPrevia {
-  const corre = leg.anios + Math.max(1, siglos) * 100;
+  return sumarLegadoAnios(h, leg, Math.max(1, siglos) * 100);
+}
+
+/** Como `sumarLegado`, con la partida nueva `despues` años (1 o más) después de que la del legado se acabó. */
+export function sumarLegadoAnios(h: HistoriaPrevia, leg: HistoriaPrevia, despues: number): HistoriaPrevia {
+  const corre = leg.anios + Math.max(1, Math.floor(despues));
   const dP = h.pueblos.length, dS = h.sitios.length, dF = h.figuras.length, dA = h.artefactos.length;
   const viejo = h.pueblos.find((p) => p.propio)?.id ?? -1;
   const yr = (a: number) => a - corre;
