@@ -2,20 +2,15 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (17)
+## Fallan ahora (12)
 
-- ⚡ vista 3D: el registro de marcas no cambia la partida > mirar en 3D, guardar y seguir es igual a no mirar ni guardar (stateHash) · `client/tres-worker.test.ts` · desde 2026-12-24
 - ⚡ sin picos en un mapa grande (PERF-MAPA-01 y PERF-MAPA-03) > 192 × 192 × 24 con 500 N0 + 10 000 N1: asignación, personas y caminos sin ticks largos · `core/mapa-grande.test.ts` · desde 2026-12-24
 - ⚡ calidad de los cuartos (regla 6) > cuesta poco: la calidad de un cuarto de 64 casillas, con caché de su geometría · `core/obras-talleres.test.ts` · desde 2026-12-24
-- ⚡ el plano de la colonia (ficha 15) > costo (cimiento 7): con 500 enanos y la ventana más grande, la pasada del día cabe en la meta · `core/plano.test.ts` · desde 2026-12-24
 - ⚡ C5b–d · guardar y seguir, determinismo, sin criaturas y costo > cuesta poco: la foto 3D y la materia del trato · `core/criaturas/piezas.test.ts` · desde 2026-12-24
-- ⚡ costo (prueba 10, cimiento 7) > un choque de 60 contra 40 con 500 N0 + 10 000 N1: el tick con lance y la media del día · `core/defensa/defensa.test.ts` · desde 2026-12-24
 - ⚡ eventos: rendimiento > 500 colonos: métricas + encargos + director < 0,1 ms por tick de media, mientras se excava · `core/events/perf.test.ts` · desde 2026-12-24
 - ⚡ vida: un siglo > 100 años sin pantalla: no se cuelga, tarda < 60 s y deja una población plausible · `core/people/life.test.ts` · desde 2026-12-24
 - ⚡ fase 7, tramo 1: guardar y seguir, costo > con 500 adultos, la pasada del día cuesta poco · `core/sociedad/sociedad.test.ts` · desde 2026-12-24
 - ⚡ fase 7, tramo 2: guardar y seguir, costo > con 500 adultos creyentes, la pasada del día sigue costando poco · `core/sociedad/sociedad2.test.ts` · desde 2026-12-24
-- ⚡ saber: rendimiento > 500 N0 + 10 000 N1: la pasada diaria es barata y no crece con lo que se guarda · `core/saber/saber.test.ts` · desde 2026-12-24
-- ⚡ guardado y costo > la hora del humo y el día del aire con 500 N0 y 10 000 N1 (128×128×10, 40 cuartos con hoguera) · `core/aire.test.ts` · desde 2026-12-24
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -26,6 +21,7 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-24 19:03](corridas/2026-12-24_190316_rapidas.md) | ⚡ rápidas | cbdd3e3 | 1508 / **7** | 24 min 28 s | 11 arregladas, −66 % |
 | [12-24 18:37](corridas/2026-12-24_183737_rapidas-parcial.md) | ⚡ rápidas (parcial) | 5b86307 | 60 / 0 | 1 min 3 s | — |
 | [12-24 18:13](corridas/2026-12-24_181325_rapidas-parcial.md) | ⚡ rápidas (parcial) | 8ff0135 | 28 / 0 | 1 min 10 s | — |
 | [12-24 18:11](corridas/2026-12-24_181117_rapidas-parcial.md) | ⚡ rápidas (parcial) | e64a38d | 88 / 0 | 3 min 37 s | — |
