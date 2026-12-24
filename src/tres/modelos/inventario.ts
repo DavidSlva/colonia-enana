@@ -576,7 +576,7 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   const FORMAS = ["topo", "zorro de humo", "murciélago blanco", "gusano", "pez", "hongo que habla", "gato sin ojos", "ave", "tortuga", "polilla"];
   const i = (e: Escena, x: number, y: number) => y * e.w + x;
   const rito = (e: Escena, x: number, y: number, templo = false) => e.push("sociedad", 2, x, y, templo ? 2 : 0);
-  for (const [estado, n, templo] of [["dormido: el surco oscuro", 0, false], ["despierto: la franja late de su tinta", 1, false], ["despierto, con templo: el santuario", 1, true], ["enfriado: se durmió", 2, false], ["profanado: piedras caídas", 3, false]] as const)
+  for (const [estado, n, templo] of [["dormido: el surco oscuro", 0, false], ["despierto: la franja late de su tinta", 1, false], ["despierto, con templo: el santuario", 1, true], ["enfriado: se durmió", 2, false], ["profanado: piedras caídas", 3, false], ["caído: el de un santuario de antes (MD6)", 4, false]] as const)
     add(DG, "Altar", estado, "dioses", `tres.dioses.altares estado ${n}`, (e, x, y) => {
       if (n !== 3) rito(e, x, y, templo);
       e.arcanos().altares.push(i(e, x, y), 4, n);

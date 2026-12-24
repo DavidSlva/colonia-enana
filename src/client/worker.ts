@@ -426,6 +426,13 @@ function snapshot(): void {
     if (dz && dz.st.dioses.length) snap.tres.dioses = dz.foto(tz0, tz1);
     const mgz = magiaOf(sim!); // MD2 → MD5: marcas, lugares de poder y quienes usan lo arcano
     if (mgz?.activo) snap.tres.magia = mgz.foto(tz0, tz1);
+    // MD6 → MD5: los altares caídos de los santuarios de antes, en su ruina (estado 4 caído, 3 profanado), en la superficie.
+    const caidos = tz0 === 0 ? ruinasOf(sim!)?.altaresCaidos() : undefined;
+    if (caidos?.length) {
+      const d0 = snap.tres.dioses ?? { altares: new Int32Array(0), luces: new Int32Array(0), avatar: new Int32Array(0) };
+      const extra = caidos.flatMap((a) => [a.casilla, a.tinta, a.estado === 2 ? 4 : 3]);
+      snap.tres.dioses = { ...d0, altares: Int32Array.from([...d0.altares, ...extra]) };
+    }
   }
   // Z1 ("Enfermería y zonas"): las zonas y destinos del jugador (lo dibuja Z2), solo cuando cambian.
   const zon = zonasOf(sim);

@@ -47,6 +47,9 @@ export { linajeDe, recuerdanDe, antepasadosDeFundadores, hechoDe } from "./figur
 export { textoAntepasados } from "./antepasados";
 export { legadoDe, sumarLegado } from "./legado";
 export { resumenAntes } from "./resumen";
+export { generarDioses, diosesDe, diosDeSitio, diosDePueblo, herederos, lineaDios, lineaHechoDios, huellaDioses } from "./dioses";
+import { generarDioses, diosDeSitio, diosesVista } from "./dioses";
+import { DIOSES_ANTES } from "../../content/historia-dioses";
 
 export const HISTORIA_SABE_BLOB = "historia-sabe";
 const HISTORIA_FORMAT = 1;
@@ -231,6 +234,9 @@ export function installHistoria(sim: Sim, largo: Largo = "media"): HistoriaModul
   if (!mundo) return null;
   // Fase 8d: el largo elegido en la pantalla de elegir lugar viaja en el lugar (SiteParams.historiaLargo).
   const h = blob ? parseHistoriaBlob(blob) : historiaDe(mundo.world, sim.site.historiaLargo ?? largo);
+  // MD6: el bloque guarda la historia como vino (una v1 o v2 guardada no cambia sus bytes); sus dioses salen de la semilla.
+  const enc = encodeHistoria(h);
+  if (!h.dioses) h.dioses = generarDioses(mundo.world, h);
   const mod = new HistoriaModule(sim, h, mundo);
   if (sabe) mod.restoreSabe(parseSabeBlob(sabe));
   else {
@@ -238,7 +244,6 @@ export function installHistoria(sim: Sim, largo: Largo = "media"): HistoriaModul
     if (!blob && sim.tick === 0) mod.alEmpezar();
   }
   modules.set(sim, mod);
-  const enc = encodeHistoria(h);
   sim.saveHooks.set(HISTORIA_BLOB, () => enc.slice(0));
   sim.saveHooks.set(HISTORIA_SABE_BLOB, () => mod.serializeSabe());
   sim.addSystem({ name: "historia", period: TICKS_PER_DAY, offset: TICKS_PER_DAY - 611, run: () => mod.run() });
@@ -319,6 +324,7 @@ export function historiaVista(sim: Sim): HistoriaVista | null {
       restos: s.restos.map((r) => RESTO_TEXTO[r]).join(", "),
       saber: s.saber.map(saberNombre),
       estudio: ruinasOf(sim)?.estudioDe(s.id) ?? -1,
+      ...((d) => (d ? { dios: DIOSES_ANTES.ruina(d.nombre, d.epiteto, !d.vive) } : {}))(diosDeSitio(h, s.id)),
     }));
   // Por siglos, de lo más viejo a lo más nuevo.
   const siglos: HistoriaVista["siglos"] = [];
@@ -353,5 +359,7 @@ export function historiaVista(sim: Sim): HistoriaVista | null {
   // Fase 8d (V8D-2): lo que recuerdan los clanes de los que ya se sabe algo.
   const recuerdan: Record<number, string[]> = {};
   for (const p of h.pueblos) if (p.clan >= 0 && pueblosSabidos.has(p.id)) recuerdan[p.clan] = recuerdanDe(h, p.clan);
-  return { anios: h.anios, ruinas, siglos, pueblos, rencores, perdido, figuras, faltan: total - n, sabidos: n, total, hallado, recuerdan };
+  // MD6: los dioses de los pueblos que se conocen.
+  const dioses = diosesVista(h, pueblosSabidos);
+  return { anios: h.anios, ruinas, siglos, pueblos, rencores, perdido, figuras, faltan: total - n, sabidos: n, total, hallado, recuerdan, ...(dioses.length ? { dioses } : {}) };
 }

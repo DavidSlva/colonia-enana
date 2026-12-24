@@ -295,10 +295,25 @@ const brillo = (c: number, f: number) => tono(c, f);
 /** La escala que vuelve una piedra caída (0,13 × 0,1 × 0,42) la mitad de la del medio (0,2 × 0,3 × 0,16). */
 const MITAD = [1.54, 3, 0.38] as const;
 
-/** Emite el altar de la casilla (x, y) a la altura Y en su `estado` (0 dormido, 1 despierto, 2 enfriado, 3 profanado). */
+/**
+ * Emite el altar de la casilla (x, y) a la altura Y en su `estado` (0 dormido, 1 despierto, 2 enfriado, 3 profanado,
+ * 4 caído: el de un santuario de antes en su ruina, MD6).
+ */
 export function emitirAltar(emitir: Emitir, x: number, y: number, Y: number, tinta: number, estado: number, t: number, santuario: boolean): void {
   const X = x + 0.5, Z = y + 0.5;
   const col = tintaHex(tinta);
+  if (estado === 4) {
+    // Caído con los años: la mitad de las piedras echadas, las otras en pie, y la del medio inclinada con un resto
+    // apagado de la tinta de su dios (sin quemado: nadie lo profanó).
+    for (let j = 0; j < 6; j++) {
+      const a = (j / 6) * 2 * PI + 0.3;
+      const r = ruidoCasilla(x + j, y, 9);
+      emitir(I.caida, X + Math.cos(a) * 0.38, Y, Z + Math.sin(a) * 0.38, -a + (r - 0.5) * 1.2, 1, PIEDRA, undefined, r < 0.5 ? PI / 2 : 0);
+    }
+    emitir(I.monolito, X, Y, Z, 0.4, 1, undefined, undefined, 0.35);
+    emitir(I.franja, X, Y, Z, 0.4, 1, mezcla(col, 0x5a5650, 0.85), undefined, 0.35);
+    return;
+  }
   if (estado === 3) {
     emitir(I.quemado, X, Y + 0.006, Z, 0);
     for (let j = 0; j < 6; j++) {

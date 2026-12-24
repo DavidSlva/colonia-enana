@@ -28,6 +28,11 @@ export function demoExterior(sim: Sim): string {
     g.x = (a.x + b.x) >> 1;
     g.y = (a.y + b.y) >> 1;
   }
+  // MD6: que obre el dios de un clan grande y viejo (castigo o bendición), para ver su rumor.
+  for (let k = 0; k < 60 && !ex.hechos.some((h) => h.k === Clase.Dios) && w.world.clans.some((c) => ex.diosDeClan(c.id)); k++) {
+    ex.diosesDeClanes();
+    if (!ex.hechos.some((h) => h.k === Clase.Dios)) ex.diosActo = [];
+  }
   for (const h of ex.hechos) h.t -= 40 * TICKS_PER_DAY;
   const near = w.world.clans.filter((c) => !w.gone[c.id]).sort((a, b) => w.distance(b) - w.distance(a) || a.id - b.id);
   // El más lejano de los cercanos (a 4 celdas o más) para que la marcha se vea en el mapa.

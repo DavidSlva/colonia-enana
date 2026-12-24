@@ -41,6 +41,14 @@ import { Forma, MAT_ARCILLA, MAT_FIBRA, MAT_HUESO, MAT_MADERA, MAT_PIEDRA } from
 import { RUINAS as T, RESTO_TEXTO, TIPO_SITIO, caidaFrase } from "../../content/historia";
 import { puebloPropio, ruinasCerca, type ArtefactoPrevio, type HistoriaPrevia, type SitioPrevio } from "./api";
 import type { HistoriaModule } from "./index";
+import { diosDeSitio, herederos } from "./dioses";
+import { agravioFe } from "../dioses";
+import { loreOf } from "../lore";
+import { tintaDe } from "../dioses/api";
+import { DIOSES_ANTES as TD, SANTUARIO } from "../../content/historia-dioses";
+
+/** MD6: lo que pesa en las ganas de guerra de un clan que honra al dios de un santuario profanado (como un agravio de guerra). */
+export const PROFANA_FE = 30;
 
 export const RUINAS_BLOB = "ruinas";
 const RUINAS_FORMAT = 1;
@@ -131,6 +139,8 @@ interface Blob {
   l: number;
   c: number;
   o?: number[];
+  /** MD6 (opcional: sin santuarios con algo consagrado no se escribe): [artefacto, carta, 0 espera | 1 dejado | 2 llevado]. */
+  s?: [number, number, number][];
   /** Cabos de la fase 8 (opcionales: sin salidas no se escriben): salida en curso, próxima, intentos, buscadas. */
   x?: [number, number, number, number] | null;
   xn?: number;
@@ -164,6 +174,8 @@ export class RuinasModule {
   intentos: number[];
   /** Ruinas que se hallaron yendo a buscarlas (bits por ruina). */
   buscadas = 0;
+  /** MD6: lo consagrado de los santuarios que se halló: [artefacto, carta, 0 espera | 1 dejado | 2 llevado]. */
+  consagrado: [number, number, number][] = [];
   version = 0;
 
   constructor(
@@ -224,7 +236,8 @@ export class RuinasModule {
     const k = this.ruinaEn(x, y);
     if (k < 0) return null;
     const s = this.sitio(k);
-    return T.casilla(s.nombre, this.lineaSitio(s), this.est[k].e, this.est[k].v >= 0);
+    const d = diosDeSitio(this.mod.h, s.id);
+    return T.casilla(s.nombre, this.lineaSitio(s), this.est[k].e, this.est[k].v >= 0) + (d ? TD.casilla(d.nombre, d.epiteto) : "");
   }
 
   /** Estudio (0..100) de una ruina de la historia (id de sitio), o −1 si no está en este mapa o nadie la halló. */
@@ -459,11 +472,37 @@ export class RuinasModule {
     };
     if (pasa(1, U_EXPO1)) this.exponerRestos(s);
     if (pasa(2, U_ARTE)) for (const id of s.artefactos) this.hallarArtefacto(id, s.nombre);
-    if (pasa(4, U_EXPO2)) this.exponerRestos(s);
+    if (pasa(4, U_EXPO2)) {
+      this.exponerRestos(s);
+      this.mito(s);
+    }
     if (pasa(8, U_FIN)) {
       for (const sb of s.saber) this.exponer(sb, PERDIDO_PCT, T.porquePerdido(s.nombre, this.P(s.pueblo), saberNombre(sb)));
       this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 1, s: "ruina:estudiada", s2: s.nombre, x: T.cronicaEstudiada(s.nombre) });
     }
+  }
+
+  /** MD6: al 60 % del estudio de un santuario, el mito de su dios entra en la tradición (y en la crónica). */
+  private mito(s: SitioPrevio): void {
+    const d = diosDeSitio(this.mod.h, s.id);
+    if (!d) return;
+    const pueblo = this.P(d.pueblo);
+    this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 2, s: "antes:mito", s2: d.nombre, x: TD.mitoCronica(d.nombre, d.epiteto, s.nombre, pueblo) });
+    loreOf(this.sim)?.rareStory({ e: `mito:${d.nombre}`, x: TD.mitoTexto(d.nombre, d.epiteto, pueblo, d.forma, s.nombre), ti: TD.mitoTitulo(d.nombre), tono: "asombro", i: 2, p: [], my: TD.mitoCorto(d.nombre) });
+  }
+
+  /** MD6: los altares caídos de los santuarios de este mapa (para la vista 3D, MD5): casilla, tinta y estado (2 caído, 3 profanado). */
+  altaresCaidos(): { casilla: number; tinta: number; estado: 2 | 3 }[] {
+    const out: { casilla: number; tinta: number; estado: 2 | 3 }[] = [];
+    for (let k = 0; k < this.ruinas.length; k++) {
+      const s = this.sitio(k);
+      const d = diosDeSitio(this.mod.h, s.id);
+      if (!d) continue;
+      const c = this.cajas[k];
+      const llevado = this.consagrado.some(([a, , e]) => e === 2 && s.artefactos.includes(a));
+      out.push({ casilla: this.sim.map.idx(c.cx, c.cy, 0), tinta: tintaDe(d.nombre), estado: llevado ? 3 : 2 });
+    }
+    return out;
   }
 
   private exponerRestos(s: SitioPrevio): void {
@@ -500,6 +539,63 @@ export class RuinasModule {
       this.tabla(a, donde);
       return;
     }
+    // MD6: lo de un santuario está consagrado a su dios; llevárselo es profanación, y la carta lo dice antes.
+    const santo = !rio && a.donde.k === "sitio" ? diosDeSitio(h, a.donde.id) : undefined;
+    if (santo) {
+      const clanes = this.clanesDe(santo);
+      const sitio = h.sitios[(a.donde as { id: number }).id];
+      const aviso = clanes.length ? SANTUARIO.avisoClan(santo.nombre, santo.epiteto, clanes.map((c) => worldOf(sim)!.world.clans[c].name).join(", ")) : SANTUARIO.avisoOlvidado(santo.nombre, santo.epiteto);
+      const card = sim.addCard({
+        title: SANTUARIO.titulo(santo.nombre),
+        text: `${SANTUARIO.texto(`${a.nombre} («${a.glosa}»)`, que, sitio.nombre, santo.nombre, santo.epiteto, this.P(santo.pueblo))} ${aviso}`,
+        options: [SANTUARIO.dejar, SANTUARIO.llevar],
+        auto: 0,
+        gravity: "neutra",
+        cause: aviso,
+        source: `santuario:${id}`,
+      });
+      this.consagrado.push([id, card, 0]);
+      return;
+    }
+    this.ponerPieza(id, a, que, quien, donde, rio);
+  }
+
+  /** Clanes vivos que honran al dios (su pueblo o sus descendientes). */
+  private clanesDe(d: import("./api").DiosPrevio): number[] {
+    const w = worldOf(this.sim);
+    return w ? herederos(this.mod.h, d, (c) => !w.gone[c]) : [];
+  }
+
+  /** MD6: la respuesta a la carta de lo consagrado. Dejarlo: nada. Llevárselo: la pieza y la profanación. */
+  private elegirConsagrado(i: number, option: number): void {
+    const sim = this.sim;
+    const h = this.mod.h;
+    const c = this.consagrado[i];
+    const a = h.artefactos[c[0]];
+    const sitio = a.donde.k === "sitio" ? h.sitios[a.donde.id] : undefined;
+    const d = sitio ? diosDeSitio(h, sitio.id) : undefined;
+    c[1] = -1;
+    this.version++;
+    const art = `${a.nombre} («${a.glosa}»)`;
+    if (option !== 1 || !d || !sitio) {
+      c[2] = 1;
+      if (d) sim.say(SANTUARIO.dejado(art, d.nombre));
+      return;
+    }
+    c[2] = 2;
+    this.ponerPieza(a.id, a, `${a.forma} de ${a.material}`, h.figuras[a.autor]?.nombre ?? "alguien", sitio.nombre, false, true);
+    const x = SANTUARIO.cronica(art, sitio.nombre, d.nombre);
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "profanacion:santuario", s2: d.nombre, x });
+    sim.say(x);
+    const com = comercioOf(sim);
+    for (const clan of this.clanesDe(d)) {
+      com?.agraviar(clan, "profanacion", SANTUARIO.agravio(a.nombre, d.nombre));
+      agravioFe(sim, clan, PROFANA_FE, SANTUARIO.fe(d.nombre, a.nombre));
+    }
+  }
+
+  private ponerPieza(id: number, a: ArtefactoPrevio, que: string, quien: string, donde: string, rio: boolean, sinCarta = false): void {
+    const sim = this.sim;
     let pieza = false;
     const fm = formaDe(a);
     const el = elaboracionOf(sim);
@@ -508,7 +604,7 @@ export class RuinasModule {
       this.piezas.set(el.nid[k], id);
       pieza = true;
     }
-    if (rio) return;
+    if (rio || sinCarta) return;
     sim.addCard({
       title: T.hallazgoTitulo(donde),
       text: T.hallazgoTexto(a.nombre, a.glosa, que, quien, this.P(a.pueblo), -a.anio) + (pieza ? T.pieza : ""),
@@ -545,6 +641,8 @@ export class RuinasModule {
 
   /** Respuesta a la carta de una tablilla. */
   elegir(card: number, option: number): void {
+    const j = card >= 0 ? this.consagrado.findIndex((c) => c[1] === card) : -1;
+    if (j >= 0) return this.elegirConsagrado(j, option);
     const i = this.tablas.findIndex((t) => t.card === card);
     if (i < 0) return;
     const t = this.tablas.splice(i, 1)[0];
@@ -616,6 +714,7 @@ export class RuinasModule {
       c: this.crecida,
       o: this.hoy,
     };
+    if (this.consagrado.length) b.s = this.consagrado.map((c) => [c[0], c[1], c[2]]);
     if (this.expl || this.explNo || this.buscadas || this.intentos.some((v) => v)) {
       b.x = this.expl ? [this.expl.k, this.expl.t, this.expl.a, this.expl.hasta] : null;
       b.xn = this.explNo;
@@ -640,6 +739,7 @@ export class RuinasModule {
     this.explNo = Number.isInteger(b.xn) ? b.xn! : 0;
     if (Array.isArray(b.xi)) b.xi.forEach((v, k) => k < this.intentos.length && (this.intentos[k] = v));
     this.buscadas = Number.isInteger(b.xb) ? b.xb! : 0;
+    if (Array.isArray(b.s)) this.consagrado = b.s.filter((c) => Array.isArray(c) && c.length === 3).map((c) => [c[0], c[1], c[2]]);
   }
 }
 
