@@ -7,6 +7,7 @@ import { demoGuerra, lugarDemo } from "./guerra-demo";
 import { guerraOf } from "../core/guerra";
 import { enfermeriaOf } from "../core/enfermeria";
 import { enfermeriaTres } from "./enfermeria-vista"; // E5
+import { demoDioses } from "./dioses-demo";
 import { demoEnfermeria } from "./enfermeria-demo"; // E5, ?demo=enfermeria
 import { guerraTres } from "./guerra-vista";
 import { demoCampana } from "./campana-demo";
@@ -1280,6 +1281,15 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       const r = demoCrianza(sim, typeof msg.caso === "string" ? msg.caso : "");
       sim.say(r.dice);
       post({ type: "demo_agua", look: r.look });
+      dirty = true;
+      lastSnap = 0;
+      break;
+    }
+    case "demo_dioses": {
+      // "Magia y dioses", MD5, solo con `?demo=dioses`: un dios despierto de verdad con lo que se ve (dioses-demo.ts).
+      // No mueve la cámara: dice dónde está el altar (`verAltar()` de demos.ts la lleva solo si se lo llama).
+      if (!sim) break;
+      sim.say(demoDioses(sim, typeof msg.caso === "string" ? msg.caso : "").dice);
       dirty = true;
       lastSnap = 0;
       break;

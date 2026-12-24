@@ -113,7 +113,12 @@ export interface MagiaFoto {
   lugares: Int32Array;
   /** Quien usa lo arcano hoy: colono, hondura, pose (1 ruega, 2 vela, 3 marca), de a tres. */
   lanzadores: Int32Array;
+  /** MD5: desbordes del último día: casilla, escuela (índice de ESCUELAS_FOTO), ticks que le quedan a la señal, de a tres. */
+  desbordes?: Int32Array;
 }
+
+/** MD5: el orden de las escuelas en `MagiaFoto.desbordes` (los colores de la vista 3D van en este orden). */
+export const ESCUELAS_FOTO: readonly Escuela[] = ["ruego", "marca", "vigilia", "mezcla", "callada"];
 
 /** El panel 🗿 suma lo arcano (solo desde el primer uso). */
 export interface MagiaPanel extends MagiaVista {
@@ -128,6 +133,8 @@ export class Magia {
   private registrado = false;
   /** Pose de hoy por persona (para la foto): 1 ruega, 2 vela, 3 marca. No se guarda (dura el día). */
   private poses = new Map<number, [number, number]>();
+  /** MD5: los desbordes que se ven un día en su casilla (casilla, escuela, hasta). No se guarda (es solo vista). */
+  private fxDesborde: [number, number, number][] = [];
 
   constructor(readonly sim: Sim, dif: DificultadId | undefined, st?: MagiaEstado) {
     this.dif = dificultadDe(dif);
@@ -309,6 +316,10 @@ export class Magia {
       { hecho: sim.tick, causa: texto.slice(0, 120) },
     ]);
     this.st.stats.desbordes++;
+    if (lugar >= 0) {
+      this.fxDesborde = this.fxDesborde.filter((x) => x[2] > sim.tick).slice(-7);
+      this.fxDesborde.push([lugar, ESCUELAS_FOTO.indexOf(esc), sim.tick + DIA]);
+    }
     this.st.desbordes.push({ dia: this.dia, escuela: esc, k, p, que: texto.slice(0, 120), cadena });
     if (this.st.desbordes.length > DESBORDES_LOG) this.st.desbordes.splice(0, this.st.desbordes.length - DESBORDES_LOG);
     sim.addCard({ title: titulo.slice(0, 32), text: `${texto} ${pesaron}`.slice(0, 230), options: [], gravity: grav, lugar: lugar >= 0 ? lugar : undefined, personId: p >= 0 ? p : undefined, cause: cadena.map((c) => c.causa).join(" ").slice(0, 230), porque: cadena.map((c) => c.causa), source: `magia:desborde:${esc}:${k}` });
@@ -857,7 +868,9 @@ export class Magia {
     }
     const la: number[] = [];
     for (const [a, x] of this.poses) if (x[1] > this.sim.tick && enZ(this.sim.agents.pos[a])) la.push(a, this.hondura(this.sim.agents.nameId[a]), x[0]);
-    return { marcas: Int32Array.from(ma), lugares: Int32Array.from(lu), lanzadores: Int32Array.from(la) };
+    const de: number[] = [];
+    for (const x of this.fxDesborde) if (x[2] > this.sim.tick && enZ(x[0])) de.push(x[0], x[1], x[2] - this.sim.tick);
+    return { marcas: Int32Array.from(ma), lugares: Int32Array.from(lu), lanzadores: Int32Array.from(la), ...(de.length ? { desbordes: Int32Array.from(de) } : {}) };
   }
 }
 

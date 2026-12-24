@@ -11,9 +11,10 @@ import { DIOSES_MD1, CARTAS_DIOSES } from "../content/dioses";
 import { renderPantheon } from "./lore-ui";
 import { esc } from "./colony-ui";
 import { magiaPanelHtml } from "./magia-ui";
+import { TINTAS_DIOS } from "../content/tintas";
 
-/** Tintas de los dioses (0..9): la del nombre, la misma en el mapa, las cartas y la vista 3D. */
-const TINTAS = ["#e0a458", "#c9a0dc", "#7fc8f8", "#9fd88f", "#f28f6b", "#d8c27a", "#8fb8de", "#e6a0b4", "#b0d0a0", "#c8b0f0"];
+/** Tintas de los dioses (0..9): la del nombre, la misma en el mapa, las cartas y la vista 3D (MD5: una sola tabla). */
+const TINTAS = TINTAS_DIOS;
 const fill = (s: string, v: Record<string, string | number>): string => s.replace(/\{([a-z.]+)\}/g, (m, k) => (k in v ? String(v[k]) : m));
 const favorColor = (f: number) => (f <= -40 ? "#ff6f4f" : f < -10 ? "#ffb347" : f >= 40 ? "#8fdc78" : f > 10 ? "#b8e08a" : "#cdbb9c");
 const favorPalabra = (f: number) => (f <= -30 ? "▼▼ Enojado" : f < -10 ? "▼ Molesto" : f >= 30 ? "▲▲ Complacido" : f > 10 ? "▲ Conforme" : "● Quieto");
@@ -23,7 +24,7 @@ function diosCard(d: DiosVista): string {
   const tinta = TINTAS[d.tinta % TINTAS.length];
   const pos = Math.round((d.favor + 100) / 2);
   let h = `<article class="spirit dios" style="border-left:4px solid ${tinta}">`;
-  h += `<header><b>${esc(d.nombre)}</b><small>${esc(d.epiteto)} · despierto</small></header>`;
+  h += `<header><b><i class="dios-punto" style="background:${tinta}" aria-hidden="true"></i>${esc(d.nombre)}</b><small>${esc(d.epiteto)} · despierto</small></header>`;
   h += `<p class="dios-ofende"><b>${esc(P.ofende)}:</b> ${esc(d.ofende)}</p>`;
   h += `<div class="favor" role="img" aria-label="${esc(P.favor)} ${d.favor}">`;
   h += `<span class="favor-bar"><i style="left:${pos}%;background:${favorColor(d.favor)}"></i></span>`;

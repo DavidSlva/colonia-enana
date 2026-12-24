@@ -67,6 +67,9 @@ const P = {
   // Enfermería E5 (agregadas al final): la venda donde está la herida, la tablilla, el cabestrillo, lo que tiene en la
   // mano quien atiende (cuenco, hilo, vara) y el sudor de la fiebre.
   vendaBrazo: 60, vendaPierna: 61, tablillaPierna: 62, tablillaBrazo: 63, cabestrillo: 64, cuenco: 65, hilo: 66, varaCura: 67, sudor: 68,
+  // "Magia y dioses", MD5 (agregadas al final): el halo de quien vela, el cincel de quien graba, el temblor de luz en
+  // los ojos de lo muy hondo (y los ojos claros del brebaje de MD4) y el cuenco del brebaje.
+  halo: 69, cincel: 70, ojosClaros: 71, brebaje: 72,
 } as const;
 export const PARTES_COLONO = Object.keys(P);
 
@@ -261,6 +264,7 @@ function partesColono(d: Detalle): ParteModelo[] {
   partesArmas(d, out);
   partesGuerra(d, out);
   partesEnfermeria(d, out);
+  partesArcano(d, out);
   return out;
 }
 
@@ -350,6 +354,7 @@ function posar(c: ColonoVista, mano: number, t: number, fase: number, anda: bool
     return;
   }
   if (cuid && poseCuidado(p, t, fase)) return; // Enfermería E5: arrodillado, acostado o llevado al hombro
+  if (arc && poseArcana(p, t, fase, act === WALK || anda)) return; // MD5: ruega, vela o graba (y la espalda curva de lo hondo)
   if (act === SLEEP) {
     // Acostado boca arriba; sin cama, encogido (rodillas arriba) y con los brazos cruzados.
     p.inc = -PI / 2; p.dy = c.flags & FLAG_BED ? 0.2 : 0.14;
@@ -472,7 +477,7 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   posar(c, mano, t, fase, false);
   const l = lookDe(c.person);
   const apaga = (col: number) => (muerto ? mezcla(col, 0x8a8a8a, 0.6) : col);
-  const tunica = apaga(tunicaDe === undefined ? l.tunica : tunicaDe), piel = apaga(cuid & CUI_FIEBRE ? mezcla(l.piel, PALIDO, 0.42) : l.piel), pelo = apaga(viejo ? mezcla(l.pelo, CANAS, 0.75) : l.pelo);
+  const tunica = apaga(tunicaDe === undefined ? l.tunica : tunicaDe), piel = apaga(cuid & CUI_FIEBRE ? mezcla(l.piel, PALIDO, 0.42) : l.piel), pelo = apaga(viejo || arc & ARC_HONDO ? mezcla(l.pelo, CANAS, 0.75) : l.pelo);
   const s = (nino ? 0.72 : 1) * ESCALA_COLONO;
   m.fijar(c.x + 0.5, -c.z + pose.dy * s, c.y + 0.5, c.yaw, pose.inc, s);
   const id = c.id;
@@ -505,7 +510,7 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
     m.poner(emitir, P.brazo, lado * HOMBRO_X, HOMBRO_Y, 0, a, tunica, id);
     if (alto) {
       m.extremo(lado * HOMBRO_X, HOMBRO_Y, 0, BRAZO + 0.03, a);
-      m.aqui(emitir, P.mano, a, piel);
+      m.aqui(emitir, P.mano, a, arc & ARC_SECO ? 0x9a9690 : piel);
     }
   };
   brazo(-1, pose.brazoI);
@@ -552,6 +557,7 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   else if (l.gorroEstilo === 1) m.aqui(emitir, P.gorro, cab, apaga(l.gorro), undefined, ec);
   if (c.flags & FLAG_VENDA || cuid & CUI_VENDA_CABEZA) m.aqui(emitir, P.venda, cab, undefined, undefined, ec * 1.02);
   if (cuid) emitirCuidado(emitir, t, fase, alto, cab, ec);
+  if (arc && !muerto) emitirArcano(emitir, t, fase, alto, cab, ec, c.act === WALK);
 }
 
 function herramienta(c: ColonoVista, mano: number, gear: number, emitir: Emitir, t: number, fase: number, alto: boolean): void {
@@ -624,11 +630,14 @@ export const colono: Modelo3D = {
     // Fase 9f: quién cojea (secuelas.ts) y las prendas de otro pueblo (W12: su ropa se va pareciendo a la nuestra).
     cojosAhora = secuelasDe(f);
     const cu = cuidadoDe(f);
+    const ar = arcanoDe(f);
     const g3 = f.snap.guerra3d;
     prendas.clear();
     if (g3) for (const p of g3.prendas) prendas.set(p.persona, p);
-    for (const c of f.colonos) {
-      if (c.z < f.corte || c.z > f.hasta) continue;
+    for (const c0 of f.colonos) {
+      if (c0.z < f.corte || c0.z > f.hasta) continue;
+      arc = ar.size ? (ar.get(c0.id) ?? 0) : 0;
+      const c = arc & ARC_DESVELADO && c0.act === SLEEP ? despierto(c0) : c0; // MD3: el desvelado no se acuesta
       const pr = prendas.size ? prendas.get(c.person) : undefined;
       let k = cu.size ? (cu.get(c.id) ?? 0) : 0;
       if ((k & CUI_POSE) === CUI_CARGADO && !porId.has(cuidOtro.get(c.id) ?? -1)) k &= ~CUI_POSE; // sin quien lo lleve a la vista
@@ -640,6 +649,7 @@ export const colono: Modelo3D = {
       if (pr) emitirColono(c, t, f.detalle, estilo, emitir, mezcla(tono(CLAN[pr.clan & 7], 0.8), lookDe(c.person).tunica, pr.mezcla), mezcla(CLAN[pr.clan & 7], 0xf4e6c8, 0.45));
       else emitirColono(c, t, f.detalle, estilo, emitir);
     }
+    arc = 0;
     cojosAhora = null;
     if (g3 && f.corte === 0 && !sin9f()) for (const e of g3.enviados) emitirEnviado(e, t, f.detalle, emitir);
     // Los visitantes acampados (superficie): enanos de afuera, con el banderín de su tienda a la espalda.
@@ -858,4 +868,108 @@ function colocarCuidado(f: FotoModelos, c: ColonoVista, k: number): ColonoVista 
     return llevado;
   }
   return c;
+}
+
+// --------------------------------------------------------------------------------------------- magia y dioses, MD5
+
+/**
+ * Lo arcano de cada colono (ficha MD5 de docs/diseno.md; bits que llena `src/tres/modelos/dioses.ts` con
+ * `fuenteArcano` desde `Snapshot.tres.magia` y los huecos de MD3 y MD4). La pose en los dos bits bajos.
+ */
+export const ARC_POSE = 3, ARC_RUEGA = 1, ARC_VELA = 2, ARC_GRABA = 3;
+/** Hondura ≥ 60 (canas y espalda curva) y > 85 (temblor de luz en los ojos). */
+export const ARC_HONDO = 4, ARC_MUY_HONDO = 8;
+/** Huecos: MD3 desvelado (siempre de pie) y seco (manos grises); MD4 bebió (ojos claros) y lleva el cuenco. */
+export const ARC_DESVELADO = 16, ARC_SECO = 32, ARC_OJOS = 64, ARC_CUENCO = 128;
+
+/** Lo arcano del colono que se dibuja (0: nada). */
+let arc = 0;
+
+function partesArcano(d: Detalle, out: ParteModelo[]): void {
+  const N = 64;
+  out[P.halo] = parte(d, 83, N, (k) => k.aro(0.15, 0.012, 0xfff2c8, { ao: false, vari: 0 }), { mat: "brilloSuave", colorPorInstancia: false });
+  out[P.cincel] = parte(d, 84, N, (k) => {
+    k.caja(0.022, 0.16, 0.022, 0x8a6236, { y: -0.04, ao: false });
+    k.caja(0.016, 0.06, 0.03, 0xc8c4bc, { y: 0.12, ao: false, vari: 0 });
+  }, { colorPorInstancia: false, sombra: true });
+  out[P.ojosClaros] = parte(d, 85, N, (k) => {
+    for (const x of [-0.05, 0.05]) k.caja(0.036, 0.032, 0.02, 0xffffff, { x, y: 0.16, z: 0.122, ao: false, vari: 0 });
+  }, { mat: "brillo" });
+  out[P.brebaje] = parte(d, 86, N, (k) => {
+    k.cil(0.07, 0.045, 0.06, 0x6a4a3a, { ao: false, lados: d === "alto" ? 9 : 6 });
+    k.cil(0.058, 0.058, 0.01, 0x8fdc78, { y: 0.05, ao: false, vari: 0 });
+  }, { colorPorInstancia: false });
+}
+
+/** La pose de lo arcano (después de la del cuidado): true si la deja completa. Lo hondo curva la espalda igual. */
+function poseArcana(p: Pose, t: number, fase: number, andando: boolean): boolean {
+  if (arc & ARC_HONDO) { p.inc += 0.16; p.cabeza += 0.1; }
+  if (andando) return false; // la pose es de quien está quieto en lo suyo; andando, solo la espalda curva
+  const k = arc & ARC_POSE;
+  if (k === ARC_RUEGA) {
+    // De pie, los brazos alzados; se mece un poco.
+    const s = Math.sin(t * 1.2 + fase);
+    p.brazoI = -2.75 + 0.08 * s; p.brazoD = -2.75 - 0.08 * s; p.cabeza = -0.35; p.inc -= 0.08;
+    return true;
+  }
+  if (k === ARC_VELA) {
+    // Sentado con las piernas cruzadas, las manos en las rodillas; respira lento.
+    p.dy = -0.2; p.piernaI = -1.5; p.piernaD = -1.5; p.brazoI = -0.75; p.brazoD = -0.75;
+    p.cabeza = 0.12 + 0.03 * Math.sin(t * 0.8 + fase);
+    return true;
+  }
+  if (k === ARC_GRABA) {
+    // De rodillas, el brazo derecho adelante con el cincel; golpecitos.
+    const g = Math.max(0, Math.sin(t * 6 + fase));
+    p.dy = -0.16; p.piernaI = -1.45; p.piernaD = -1.45; p.inc = 0.18;
+    p.brazoD = -1.5 - 0.15 * g; p.brazoI = -1.2; p.cabeza = 0.1;
+    return true;
+  }
+  return false;
+}
+
+/** Las partes de lo arcano sobre el cuerpo ya posado (el marco `m` sigue en la cabeza). */
+function emitirArcano(emitir: Emitir, t: number, fase: number, alto: boolean, cab: number, ec: number, andando: boolean): void {
+  if ((arc & ARC_POSE) === ARC_VELA && !andando) {
+    m.punto(0, CUELLO_Y + 0.42, 0);
+    emitir(P.halo, m.px, m.py + 0.02 * Math.sin(t * 1.3 + fase), m.pz, m.giro, m.s * ec);
+  }
+  if (arc & ARC_OJOS || (arc & ARC_MUY_HONDO && alto && Math.sin(t * 4.3 + fase) > 0.2)) {
+    m.punto(0, CUELLO_Y, 0);
+    m.aqui(emitir, P.ojosClaros, cab, undefined, undefined, ec * 1.01);
+  }
+  if ((arc & ARC_POSE) === ARC_GRABA && !andando) {
+    m.extremo(HOMBRO_X, HOMBRO_Y, 0.02, BRAZO + 0.04, pose.brazoD);
+    m.aqui(emitir, P.cincel, pose.brazoD + PI / 2);
+  }
+  if (arc & ARC_CUENCO) {
+    m.extremo(-HOMBRO_X, HOMBRO_Y, 0.03, BRAZO + 0.06, pose.brazoI);
+    m.aqui(emitir, P.brebaje, 0);
+  }
+}
+
+/** Otra fuente de lo arcano (los dioses y la magia, `src/tres/modelos/dioses.ts`): agente → bits ARC_*. */
+export type FuenteArcano = (f: FotoModelos, bits: Map<number, number>) => void;
+const fuentesArcano: FuenteArcano[] = [];
+export function fuenteArcano(fu: FuenteArcano): void {
+  fuentesArcano.push(fu);
+}
+const arcBits = new Map<number, number>();
+function arcanoDe(f: FotoModelos): ReadonlyMap<number, number> {
+  arcBits.clear();
+  for (const fu of fuentesArcano) fu(f, arcBits);
+  return arcBits;
+}
+const deshora: ColonoVista = { id: -1, person: 0, x: 0, y: 0, z: 0, yaw: 0, act: IDLE, flags: 0, gear: 0, mood: 0, hunger: 0 };
+function despierto(c: ColonoVista): ColonoVista {
+  Object.assign(deshora, c);
+  deshora.act = IDLE;
+  return deshora;
+}
+
+/** Emite un colono con lo arcano dado (para la galería y las medidas). */
+export function emitirColonoArcano(c: ColonoVista, bits: number, t: number, detalle: Detalle, emitir: Emitir): void {
+  arc = bits;
+  emitirColono(c, t, detalle, 1, emitir);
+  arc = 0;
 }

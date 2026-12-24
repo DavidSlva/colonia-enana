@@ -10,6 +10,8 @@ import { formatDate, dateOf, SEASONS, TICKS_PER_DAY } from "../core/calendar";
 import { moodColor } from "./render";
 import { ACTIVE_SKILLS } from "../core/systems/worktypes";
 import { ageLine, familyHtml, storiesHtml, spiritLine } from "./lore-ui";
+import { tintaDe } from "../core/dioses/api";
+import { TINTAS_DIOS } from "../content/tintas";
 import { esc } from "./colony-ui";
 import { magiaFichaHtml } from "./magia-ui";
 import { biografiaHtml, refFromTap } from "./cronica-ui";
@@ -620,6 +622,7 @@ export function renderCard(
     clanLine((card as UICard).clan) +
     (rz ? `<p class="rz-line">${esc(rz.linea)}${rz.sello ? `<br><b class="rz-sello">${esc(rz.sello)}</b>` : ""}</p>` : "") +
     (card.cause ? `<button class="link card-why" aria-expanded="false">¿Por qué?</button>${whyHtml}` : "") +
+    arcanoBand(card.source, (card as UICard).spirit) +
     spiritLine((card as UICard).spirit, (card as UICard).spiritBelievers) +
     (personName !== null ? `<button class="link person">👤 Ver ficha de ${esc(personName)}</button>` : "") +
     // Fase 5: las cartas del saber y de la era llevan a su panel.
@@ -640,4 +643,17 @@ export function renderCard(
     why.textContent = cause.hidden ? "¿Por qué?" : "Ocultar la causa";
   });
   el.querySelectorAll<HTMLButtonElement>("[data-opt]").forEach((b) => b.addEventListener("click", () => onChoose(Number(b.dataset.opt))));
+}
+
+/**
+ * "Magia y dioses", MD5: la franja de las cartas de un dios (`source` "dios:…") con su tinta, la misma del panel 🗿 y
+ * de la vista 3D, y su nombre; las de lo arcano ("magia:…"), la franja azul de lo arcano.
+ */
+function arcanoBand(source: string | undefined, dios: string | undefined): string {
+  if (source?.startsWith("dios:") && dios) {
+    const c = TINTAS_DIOS[tintaDe(dios)];
+    return `<p class="arcano-band" style="border-color:${c};color:${c}">🗿 ${esc(dios)}</p>`;
+  }
+  if (source?.startsWith("magia:")) return `<p class="arcano-band magia">✶ Lo arcano</p>`;
+  return "";
 }

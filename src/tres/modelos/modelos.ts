@@ -56,3 +56,8 @@ MODELOS.push(crianza);
 // 8e, tramo C5: el foso junto a la boca y la campana de hueso (src/tres/modelos/criaturas-oficios.ts).
 import { criaturasOficios } from "./criaturas-oficios";
 MODELOS.push(criaturasOficios);
+
+// "Magia y dioses", MD5: altares, santuario, luz y señal del dios, avatar, marcas, lugares de poder, la vela y el desborde
+// (src/tres/modelos/dioses.ts; las poses de quien ruega, vela o graba son partes al final de colono.ts: `fuenteArcano`).
+import { dioses } from "./dioses";
+MODELOS.push(dioses);

@@ -3475,3 +3475,24 @@ Lo que **sí** está bien y no se toca: todo dice por qué (la cláusula verdade
 
 **Por qué.** El teclado de los dos juegos es lo que más se extraña al pasar de PC a una interfaz táctil; lo hacemos al revés: lo táctil manda y el teclado es un atajo de lo mismo que ya hay en pantalla, así nada queda escondido detrás de una tecla. La columna resuelve la queja de los paneles que tapan el mapa en Dwarf Fortress.
 
+
+## 2026-12-24 · Magia y dioses, tramo MD5: la vista 3D y la pantalla
+
+**La duda.** Cómo se ve en 3D y en la pantalla lo que MD1 y MD2 ya hacen (altares, luz que responde, avatar, marcas que se gastan, lugares de poder, quienes ruegan, velan y graban, desbordes), sin pasar el costo del celular, sin mover la cámara y dejando huecos para MD3 (maldiciones, reliquias) y MD4 (la mezcla, la callada) sin inventar sus datos.
+
+**Lo que hacen los dos juegos.** Dwarf Fortress marca el templo como una zona con altar y nombre del dios; lo divino casi no se ve: se lee en textos, y las apariciones (megabestias, ángeles) son una figura más del mapa. Los jugadores se quejan de que la fe es invisible hasta que alguien la pide. RimWorld (Royalty, Ideology) muestra la meditación con un brillo suave sobre el que medita y el foco (árbol, altar) con su aura; los poderes tienen su efecto en el lugar, breve y legible, y el altar del culto se ve distinto según su calidad. Lo que frustra ahí es la cámara que salta a cada suceso y los efectos que tapan el cuadro.
+
+**Lo que decidimos.**
+1. Un modelo `dioses` (`src/tres/modelos/dioses.ts`) dibuja `Snapshot.tres.dioses` y `.magia`: el altar dormido, despierto (la franja late de su tinta), enfriado y profanado; el santuario cuando hay templo; la columna de luz con un estilo por esfera (diez, solo en alto; en bajo, un destello que late); el avatar, una forma por esfera (topo, zorro de humo, murciélago, gusano, pez, hongo, gato sin ojos, ave, tortuga, polilla), grande y translúcido, que anda un círculo junto al altar; las marcas grabadas en la cara de la pared vecina (o en el suelo si no hay pared) con su desgaste en cuatro tramos, la muerta oscura y la invertida girada y latiendo; los lugares de poder vivo, cansado y apagado; la vela; el desborde (un fogonazo y astillas de su escuela, un día).
+2. El tercer número del avatar en `DiosesFoto` es la esfera (de `es[0]` del espíritu): una forma por esfera, no por dios, para que se lea qué hace.
+3. Las marcas son instancias en la cara de la pared, no una `PiezaMalla`: cambian cada día con el desgaste y no deben rehacer el lote.
+4. Quien ruega, vela o graba lleva su pose y su señal en `colono.ts` (manos juntas, de rodillas con halo, cincel); la hondura encorva y encanece; el maldito "desvelado" se dibuja de pie aunque duerma, el "seco" con manos grises; el brebaje (MD4) con ojos claros o el cuenco. La pose solo vale quieto: andando, solo la espalda curva.
+5. Huecos opcionales sin datos inventados: `DiosesFotoMas.reliquias` (casilla, clase, consagrada o robada) y `.malditos` para MD3; `MagiaFotoMas.brebajes` para MD4. Si no llegan, no se dibuja nada.
+6. `MagiaFoto.desbordes` (casilla, escuela, hasta): solo vista, sin guardar (no cambia el hash), un día y como mucho ocho. Las escuelas en `ESCUELAS_FOTO`.
+7. Una tabla de tintas compartida (`src/content/tintas.ts`): el punto del dios en el panel 🗿, la banda "🗿 {dios}" de sus cartas y su altar en 3D son del mismo color. Las cartas de `magia:` llevan la banda "✶ Lo arcano".
+8. La cámara no se mueve sola: `?demo=dioses` no la toca; `verAltar()` la lleva solo si se lo llama.
+9. `?demo=dioses` → `demoDioses(esfera?)` con la partida de verdad: prepara el espíritu, el altar con templo y creyentes, lo sostiene hasta que despierta (~32 días) y pone luz, avatar, quienes usan lo arcano, marcas en sus tramos, el lugar de poder a la vista, un altar profanado y un desborde.
+
+**Medidas (prueba de costo al final de `modelos.test.ts`, peor caso: 8 altares, 12 luces, avatar, 64 marcas, 3 lugares, 20 que usan lo arcano y un desborde, sobre 40 colonos).** Bajo: de 19 a 44 llamadas y de 12 864 a 18 512 triángulos (+25, +5 648). Alto: de 20 a 51 llamadas y de 23 622 a 40 912 triángulos (+31, +17 290). En la partida de la demo (PC, alta, mismo cuadro): 155 → 182 llamadas, 167 769 → 171 115 triángulos. `?sinMD5` lo apaga para medir.
+
+**Por qué.** Lo divino tiene que verse sin abrir un panel (la queja de DF), pero breve y en su lugar (lo que funciona en RimWorld), y sin quitarle la cámara al jugador. Una forma por esfera dice qué obra el dios con una mirada. Las marcas en la pared se leen como grabadas y su desgaste es la señal antes del daño. Los huecos de MD3 y MD4 dejan a esos tramos llenar su foto sin tocar el modelo.
