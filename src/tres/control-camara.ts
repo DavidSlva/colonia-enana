@@ -5,7 +5,10 @@
  *
  * - PC: izquierdo o rueda (botón del medio) arrastran = mover; derecho arrastrar = girar (horizontal) e inclinar
  *   (vertical); rueda = acercar; teclado (lo lee el motor): WASD/flechas, Q/E, Z/X o T/G, + / -, Inicio.
- * - Celular: un dedo mueve; dos dedos pellizcan y giran, o inclinan si se arrastran juntos en vertical.
+ * - Celular: un dedo mueve; dos dedos pellizcan y giran, o inclinan si se arrastran juntos en vertical; dos toques
+ *   seguidos con dos dedos vuelven a la vista de siempre (2026-12-24: reemplaza al botón ⌂ en el celular).
+ *   Un dedo no mueve la vista hasta pasar `HOLGURA` px (lo de menos es un toque a una casilla, como en el 2D); el giro
+ *   con dos dedos tiene su propio umbral (`GestoDosDedos.UMBRAL_GIRO`) para que arrastrar no gire sin querer.
  * Con una herramienta, el motor toma el primer botón o el primer dedo antes que este control (en captura).
  */
 import * as THREE from "three";
@@ -15,6 +18,13 @@ import {
 } from "./camara";
 
 interface Dedo { x: number; y: number }
+
+/** Px que puede moverse un dedo (o el ratón) sin mover la vista: sigue siendo un toque (el motor usa la misma cifra). */
+export const HOLGURA = 8;
+/** Un toque con dos dedos dura menos que esto (ms) y no pasa el umbral del gesto. */
+export const TOQUE_DOS_MS = 300;
+/** Entre dos toques con dos dedos, como mucho (ms), para que cuenten como doble toque. */
+export const DOBLE_TOQUE_MS = 450;
 
 export class ControlCamara {
   readonly s: EstadoCamara = { x: 64, y: 64, z: 0, ...POR_DEFECTO };
@@ -27,6 +37,13 @@ export class ControlCamara {
   multitoque = false;
   /** Se llama cuando el jugador cambió el ángulo (para recordarlo). */
   alCambiarAngulo: ((a: Angulo) => void) | null = null;
+  /** Se llama tras el doble toque con dos dedos (ya restaurada la vista). */
+  alDobleToqueDos: (() => void) | null = null;
+  /** El primer dedo ya pasó la holgura (mueve la vista). */
+  private libre = false;
+  private inicio: Dedo = { x: 0, y: 0 };
+  private dosDesde = 0;
+  private ultimoToqueDos = -1e9;
   private readonly dedos = new Map<number, Dedo>();
   private gesto: GestoDosDedos | null = null;
   private boton = -1;
@@ -58,11 +75,12 @@ export class ControlCamara {
   /** Un dedo o botón que el motor no tomó (o que soltó una herramienta). */
   tomar(id: number, x: number, y: number, boton = 0): void {
     this.dedos.set(id, { x, y });
-    if (this.dedos.size === 1) { this.boton = boton; this.multitoque = false; }
+    if (this.dedos.size === 1) { this.boton = boton; this.multitoque = false; this.libre = false; this.inicio = { x, y }; }
     if (this.dedos.size === 2) {
       const [a, b] = [...this.dedos.values()];
       this.gesto = new GestoDosDedos(a, b);
       this.multitoque = true;
+      this.dosDesde = performance.now();
     }
     this.viaje = null; // tocar corta un "ir a" en curso
   }
@@ -91,6 +109,11 @@ export class ControlCamara {
       this.aplicar();
       return;
     }
+    if (!this.libre) {
+      // Holgura: hasta HOLGURA px es un toque; al pasarla, la vista recupera lo que el dedo ya se movió (d no cambió).
+      if (Math.hypot(e.clientX - this.inicio.x, e.clientY - this.inicio.y) <= HOLGURA) return;
+      this.libre = true;
+    }
     d.x = e.clientX; d.y = e.clientY;
     if (this.boton === 2) this.cambiarAngulo(() => { girar(this.s, -dx * GIRO_POR_PX); inclinar(this.s, dy * INCLINA_POR_PX); });
     else mover(this.s, dx, dy, this.alto(), this.mapa);
@@ -99,9 +122,22 @@ export class ControlCamara {
 
   private arriba(e: PointerEvent): void {
     if (!this.dedos.delete(e.pointerId)) return;
+    if (this.dedos.size === 1 && this.gesto) this.toqueDos(this.gesto.modo === "nada", e.type === "pointerup");
     if (this.dedos.size < 2) this.gesto = null;
+    // El dedo que queda tras dos no mueve la vista de golpe: vuelve a contar la holgura desde donde está.
+    if (this.dedos.size === 1) { const [d] = [...this.dedos.values()]; this.inicio = { ...d }; this.libre = false; }
     if (this.dedos.size === 0) this.boton = -1;
     // Sin inercia: al soltar, la vista queda donde está.
+  }
+
+  /** Terminó un gesto de dos dedos: si fue un toque corto y quieto, cuenta para el doble toque (restaurar la vista). */
+  private toqueDos(quieto: boolean, soltado: boolean, ahora = performance.now()): void {
+    if (!quieto || !soltado || ahora - this.dosDesde > TOQUE_DOS_MS) { this.ultimoToqueDos = -1e9; return; }
+    if (ahora - this.ultimoToqueDos <= DOBLE_TOQUE_MS) {
+      this.ultimoToqueDos = -1e9;
+      this.restaurar();
+      this.alDobleToqueDos?.();
+    } else this.ultimoToqueDos = ahora;
   }
 
   /** Suelta todo (al perder el foco o al tomar una herramienta). */

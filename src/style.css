@@ -1207,3 +1207,50 @@ dl.atajos dt { font-weight: 700; color: #ffd36b; white-space: nowrap; }
 #cava-mover .tip-btns button { min-height: 44px; min-width: 44px; padding: 0 16px; }
 #cava-mover .tip-btns button[hidden] { display: none; }
 #cava-mover [data-cm="si"] { background: #5f7f2f; color: #fff; font-weight: 700; }
+
+/* Celular (2026-12-24, decisión "El celular sin botones de cámara"; src/client/movil.ts): menos botones encima del mapa.
+   La misma consulta que MOVIL de vista3d.ts. En PC (ratón o 1200 px o más) nada de esto aplica. */
+#sidebar #b-lateral { display: none; }
+#cam-casa .aguja { display: none; }
+#goals[hidden] { display: none; }
+#goals-head .goals-t { font-style: normal; }
+@media (pointer: coarse) and (max-width: 1199px) {
+  /* 🔊 vive en Menú → Sonido y avisos → Silencio. */
+  #mute { display: none; }
+  /* La columna, plegada en un botón con la era; Cartas y Heridos quedan fuera (salen solos cuando hay). */
+  #sidebar #b-lateral { display: flex; border: 2px solid #4a3e30; gap: 0; }
+  #b-lateral #lat-icon { font-size: 20px; }
+  #b-lateral small { font-size: 12px; max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #b-lateral small::after { content: " ▾"; }
+  #b-lateral[data-tono~="cerca"] { border-color: #e8b04a; }
+  #b-lateral[data-tono~="transicion"] { border-color: #ffd36b; background: #4a3a1a; }
+  #b-lateral[data-tono~="retroceso"] { border-color: #ff6f4f; background: #5a1f18; }
+  #b-lateral[data-tono~="piso"] { border-color: #ff8a70; }
+  #sidebar:not(.abierta) > #b-era, #sidebar:not(.abierta) > #b-colonists, #sidebar:not(.abierta) > #b-prio,
+  #sidebar:not(.abierta) > #b-saber, #sidebar:not(.abierta) > #b-pueblo { display: none; }
+  #sidebar.abierta { z-index: 6; }
+  #sidebar.abierta #b-lateral small::after { content: " ▴"; }
+  /* Niveles: solo ▲ ▼ (el nivel ya está en la barra de arriba); se desliza con el dedo. */
+  #z-label, #z-gauge { display: none; }
+  #zbar { padding: 4px; gap: 4px; touch-action: none; }
+  #zbar button { width: 48px; height: 48px; }
+  /* Cámara: girar es torcer dos dedos; ⌂ es una brújula que sale solo fuera de la vista de siempre. */
+  #cam-izq, #cam-der { display: none; }
+  #cam3d:not(.fuera) { display: none; }
+  #cam3d { padding: 0; background: transparent; }
+  #cam3d button { width: 48px; height: 48px; border-radius: 24px; background: var(--panel); box-shadow: 0 2px 8px #0006; }
+  #cam-casa .casa { display: none; }
+  #cam-casa .aguja { display: inline-block; transform: rotate(var(--giro, 0deg)); color: #ff8a70; font-size: 20px; line-height: 1; }
+  /* Encargos plegados: solo 🎯 y el número. */
+  #goals.folded { width: auto; }
+  #goals.folded .goals-t { display: none; }
+  /* El registro, dos renglones. */
+  #log div:nth-child(n+3) { display: none; }
+}
+/* La tira de los gestos (una vez por equipo, src/client/movil.ts): abajo, sobre la barra; ✕ de 44 px. */
+#tira-gestos { position: fixed; z-index: 7; left: 50%; transform: translateX(-50%); bottom: calc(var(--sab) + var(--tools-h) + 10px);
+  width: min(380px, calc(100vw - 24px)); display: flex; gap: 8px; align-items: center; padding: 8px 8px 8px 12px; background: var(--panel);
+  border: 2px solid #e8b04a; border-radius: 14px; box-shadow: 0 4px 14px #0009; }
+#tira-gestos p { margin: 0; flex: 1; font-size: 14px; line-height: 1.35; }
+#tira-gestos button { min-width: 44px; min-height: 44px; flex-shrink: 0; }
+body.tira-gestos-on #log { display: none; }

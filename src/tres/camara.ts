@@ -108,7 +108,7 @@ export function acercar(s: EstadoCamara, f: number): void {
   if (!(f > 0)) return;
   s.dist = Math.max(DIST_MIN, Math.min(DIST_MAX, s.dist * f));
 }
-/** Gira ±90° al múltiplo de 90° siguiente (los botones ⟲ ⟳ del celular): la vista queda recta. */
+/** Gira ±90° al múltiplo de 90° siguiente (los botones ⟲ ⟳ de PC y las teclas): la vista queda recta. */
 export function girar90(s: EstadoCamara, sentido: 1 | -1): void {
   const q = Math.PI / 2;
   const k = s.giro / q;
@@ -189,7 +189,15 @@ export interface Pt {
 }
 export class GestoDosDedos {
   static readonly UMBRAL = 14;
+  /**
+   * Giro (radianes, ~9°) que tienen que acumular los dedos antes de que la vista gire (2026-12-24, celular): al
+   * arrastrar o pellizcar con dos dedos siempre se tuerce un poco, y la vista no debe girar sin querer. Pasado el
+   * umbral gira lo que sobra (sin salto) y sigue a los dedos hasta soltar.
+   */
+  static readonly UMBRAL_GIRO = 0.16;
   modo: ModoDosDedos = "nada";
+  private giroAcum = 0;
+  private girando = false;
   private a0: Pt;
   private b0: Pt;
   private ia: Pt;
@@ -220,7 +228,15 @@ export class GestoDosDedos {
       const d0 = Math.hypot(this.b0.x - this.a0.x, this.b0.y - this.a0.y), d1 = Math.hypot(b.x - a.x, b.y - a.y);
       if (d0 > 1 && d1 > 1) r.escala = d0 / d1;
       const g0 = Math.atan2(this.b0.y - this.a0.y, this.b0.x - this.a0.x), g1 = Math.atan2(b.y - a.y, b.x - a.x);
-      r.giro = normalizarGiro(g1 - g0);
+      const paso = normalizarGiro(g1 - g0);
+      if (this.girando) r.giro = paso;
+      else {
+        this.giroAcum += paso;
+        if (Math.abs(this.giroAcum) > GestoDosDedos.UMBRAL_GIRO) {
+          this.girando = true;
+          r.giro = this.giroAcum - Math.sign(this.giroAcum) * GestoDosDedos.UMBRAL_GIRO;
+        }
+      }
     }
     this.a0 = { ...a }; this.b0 = { ...b };
     return r;

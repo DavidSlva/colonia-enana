@@ -45,6 +45,8 @@ import type { DificultadId } from "./content/dificultad";
 import { perezoso, conModulo, precargarEnReposo } from "./client/perezoso";
 // Vista 3D (2026-12-23): el motor y three se cargan con import() desde vista3d.ts.
 import { Vista3DJuego } from "./client/vista3d";
+// Celular (2026-12-24): menos botones encima del mapa (columna plegada, niveles que se deslizan, tira de los gestos).
+import { esMovil, instalarMovil, tiraGestos } from "./client/movil";
 import { CavaMover } from "./client/cava-ui";
 import type { Toque } from "./tres/motor";
 // Lo que no se ve al arrancar se carga con import() (tope del bundle: scripts/revisar-bundle.mjs).
@@ -680,6 +682,7 @@ function setZ(z: number): void {
 }
 hud.zUp.addEventListener("click", () => setZ(viewZ - 1));
 hud.zDown.addEventListener("click", () => setZ(viewZ + 1));
+instalarMovil({ viewZ: () => viewZ, setZ });
 hud.pause.addEventListener("click", () => setPaused(!userPaused));
 hud.speed.addEventListener("click", () => ponerVelocidad((speedIdx + 1) % SPEEDS.length));
 /** La velocidad `i` de SPEEDS (el botón la pasa a la siguiente; en PC, las teclas 1 a 4 la eligen). */
@@ -2093,6 +2096,11 @@ function showIntro(kind: "new" | "resume", s: Snapshot): void {
 summaryGo.addEventListener("click", () => {
   summary.close();
   setPaused(false);
+  // Celular: la tira de los gestos (una vez por equipo) reemplaza a la pista de bienvenida de esa partida.
+  if (tiraGestos(vista3d.pref !== "2d")) {
+    const p = PISTAS.find((k) => k.id === "pista_bienvenida");
+    if (p) hints.shown(p);
+  }
   hintMoment("inicio");
 });
 summary.addEventListener("cancel", (e) => e.preventDefault()); // se cierra con el botón (y sigue la partida)
@@ -2362,12 +2370,14 @@ function setGoalsFolded(folded: boolean): void {
     updatePending();
   }
 }
-setGoalsFolded(localStorage.getItem(GOALS_FOLD_KEY) === "1");
+// En el celular los Encargos empiezan plegados (2026-12-24): una fila de 44 px en vez de tres renglones sobre el mapa.
+setGoalsFolded((localStorage.getItem(GOALS_FOLD_KEY) ?? (esMovil() ? "1" : "0")) === "1");
 goalsHead.addEventListener("click", () => setGoalsFolded(!goalsEl.classList.contains("folded")));
 function updateGoals(s: SlowInfo): void {
   goals = s.goals;
   canDiscard = s.canDiscard;
   goalsCount.textContent = goals.length ? String(goals.length) : "";
+  goalsEl.hidden = !goals.length; // sin encargos no ocupa lugar
   const key = goals.map((g) => `${g.id}:${g.progreso}`).join("|");
   if (key !== goalsKey) {
     goalsKey = key;
@@ -2422,6 +2432,11 @@ const tipText = $("tip-text");
 let tipPista: Pista | null = null;
 let tipTarget: HTMLElement | null = null;
 let tipTimer = 0;
+/** Celular: si el botón está en la columna plegada, la pista apunta al botón que la despliega. */
+const lat = (id: string) => () => {
+  const el = $(id);
+  return el && !el.hidden && !el.getBoundingClientRect().width ? $("b-lateral") : el;
+};
 const ANCHOR: Record<Ancla, () => HTMLElement | null> = {
   herramienta_excavar: () => document.querySelector('#tools [data-tool="dig"]'),
   herramienta_escalera: () => buildBtn, // la escalera vive en 🔨 Construir → Roca
@@ -2432,8 +2447,8 @@ const ANCHOR: Record<Ancla, () => HTMLElement | null> = {
   boton_nivel: () => $("z-down"),
   boton_velocidad: () => $("speed"),
   boton_pausa: () => $("pause"),
-  boton_colonos: () => $("b-colonists"),
-  boton_trabajo: () => $("b-prio"),
+  boton_colonos: lat("b-colonists"),
+  boton_trabajo: lat("b-prio"),
   boton_cartas: () => $("b-cards"),
   pendientes: () => $("pending"),
   encargos: () => goalsEl,
@@ -2441,15 +2456,15 @@ const ANCHOR: Record<Ancla, () => HTMLElement | null> = {
   hud_piedra: () => $("s-stone"),
   ficha: () => $("sheet"),
   menu: () => $("menu-btn"),
-  boton_saber: () => $("b-saber"),
-  indicador_era: () => $("b-era"),
+  boton_saber: lat("b-saber"),
+  indicador_era: lat("b-era"),
   mapa: () => null,
 };
 function hintMoment(m: Momento): void {
   hints.moment(m, performance.now());
 }
 /** Hay algo abierto que la burbuja no debe tapar ni interrumpir. */
-const tipBlocked = () => !!document.querySelector("dialog[open]") || orderMode;
+const tipBlocked = () => !!document.querySelector("dialog[open]") || orderMode || document.body.classList.contains("tira-gestos-on");
 function showTip(p: Pista, forced = false): void {
   hideTip(false);
   tipPista = p;
