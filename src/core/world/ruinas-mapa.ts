@@ -74,10 +74,11 @@ export const MAT_RESTO: Readonly<Record<RuinaLocal["r"][number], Mat>> = {
   muro: Mat.Mampuesto,
   tumbas: Mat.Tumba,
   hogar: Mat.Ceniza,
+  garras: Mat.Huesos, // 8e: solo en historias v2 (C3 puede darle material propio)
 };
 
 /** % de muro que sigue en pie según cómo cayó. */
-const EN_PIE: Readonly<Record<RuinaLocal["c"], number>> = { guerra: 45, crecida: 25, derrumbe: 40, frio: 80, hambre: 75, abandono: 70, peste: 70 };
+const EN_PIE: Readonly<Record<RuinaLocal["c"], number>> = { guerra: 45, crecida: 25, derrumbe: 40, frio: 80, hambre: 75, abandono: 70, peste: 70, bestia: 50 };
 
 /** Dibuja las ruinas en el nivel 0 de `m` (el generador local las pone antes de despejar la llegada). */
 export function dibujarRuinas(m: GameMap, ruinas: readonly RuinaLocal[], seed: number): void {

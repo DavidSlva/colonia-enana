@@ -201,6 +201,12 @@ export class Exterior {
   rencoresHook: RencoresHook | null = null;
   /** Desde qué tick llegan refugiados (el primer año, no: la colonia es nueva). No se guarda; las pruebas lo bajan. */
   refugioDesde = TICKS_PER_YEAR;
+  /**
+   * Fase 9a (src/core/guerra): con la guerra instalada, la hueste sale solo si su clan está en guerra con nosotros
+   * (`gate`, ninguna guerra sin la razón dicha y sin enviado), "No darles nada" llama al choque (`negar` devuelve true si
+   * se hizo cargo) y "Darles lo que piden" se le cuenta (`dar`). No se guarda: lo pone `installGuerra`.
+   */
+  huesteHook: { gate(c: number): boolean; negar(q: Hueste): boolean; dar?(q: Hueste): void } | null = null;
 
   constructor(
     readonly sim: Sim,
@@ -400,12 +406,19 @@ export class Exterior {
     const cands: { c: number; cz: Causa; cx: string }[] = [];
     for (const cl of this.w.world.clans) {
       if (!this.vivo(cl.id) || this.adultos(cl.id) < 20) continue;
+      if (!forzar && this.huesteHook && !this.huesteHook.gate(cl.id)) continue;
       const m = this.motivo(cl.id, riqueza);
       if (m) cands.push({ c: cl.id, ...m });
     }
     if (!cands.length || !this.directorDeja()) return null;
     if (!forzar && this.rng.int(100) >= idiv(HUESTE_PCT * this.dif.huestePct, 100)) return null;
     const m = cands[this.rng.int(cands.length)];
+    return this.crearHueste(m, sim.tick + JUNTA_DIAS * TICKS_PER_DAY);
+  }
+
+  private crearHueste(m: { c: number; cz: Causa; cx: string }, sale: number): Hueste {
+    const sim = this.sim;
+    const ev = eventsOf(sim);
     const n = Math.max(4, Math.min(40, idiv(this.adultos(m.c) * 12, 100)));
     const cl = this.clan(m.c);
     const h = this.nuevoHecho(Clase.Hueste, m.c, -1, n, m.cz, m.cx);
@@ -414,7 +427,7 @@ export class Exterior {
       c: m.c,
       ox: cl.x,
       oy: cl.y,
-      sale: sim.tick + JUNTA_DIAS * TICKS_PER_DAY,
+      sale,
       v: this.dif.diasPorCelda,
       n,
       piedra: n * 3,
@@ -427,8 +440,23 @@ export class Exterior {
     };
     this.huestes.push(q);
     // El director cuenta la amenaza desde que sale (no se le amontona otra).
-    ev.ctx.st.lastThreat = sim.tick;
+    if (ev) ev.ctx.st.lastThreat = sim.tick;
     return q;
+  }
+
+  /**
+   * Fase 9a: la hueste de una guerra declarada (con su razón dicha) sale de su clan; `sale` es el tick en que se pone en
+   * marcha (la guerra lo pone para que el primer golpe llegue al menos `DIAS_AVISO_MIN` días después de "afilan
+   * hachas"). Null si ya hay una hueste en marcha o el clan no puede.
+   */
+  lanzarHueste(c: number, cz: Causa, cx: string, sale: number): Hueste | null {
+    if (this.huestes.some((h) => h.e < 4) || !this.vivo(c) || this.adultos(c) < 8) return null;
+    return this.crearHueste({ c, cz, cx }, Math.max(sale, this.sim.tick + JUNTA_DIAS * TICKS_PER_DAY));
+  }
+
+  /** Fase 9a: anota un rencor (a guarda contra b; −1 = la colonia) desde la guerra. */
+  anotar(a: number, b: number, p: number, cx: string): void {
+    this.anotarRencor(a, b, p, cx);
   }
 
   /** Días que le faltan a la hueste para llegar (desde hoy). */
@@ -584,8 +612,24 @@ export class Exterior {
       const line = HUESTE.dado(clan, piedra, mineral);
       sim.say(line);
       sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "exterior:hueste:tributo", x: line });
+      this.huesteHook?.dar?.(q);
       return;
     }
+    // Fase 9a: "No darles nada" llama al choque (src/core/guerra; la defensa de 9b o el choque por defecto).
+    if (this.huesteHook?.negar(q)) return;
+    const r = this.saquear(q);
+    sim.say(r.line);
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, s: "exterior:hueste:saqueo", x: r.line });
+  }
+
+  /**
+   * Lo que se lleva una hueste a la que no se le dio nada y nadie le cerró el paso (lo de la 8c): piedra y mineral (nunca
+   * comida), nuestro rencor contra ellos y, en caótico, un herido leve. Devuelve lo llevado y la línea.
+   */
+  saquear(q: Hueste): { piedra: number; mineral: number; line: string } {
+    const sim = this.sim;
+    const st = sim.stock;
+    const clan = this.nombre(q.c);
     const pct = this.dif.tomaPct;
     const piedra = Math.min(idiv(q.piedra * 3, 2), idiv(Math.floor(st.stone) * pct, 100));
     const mineral = Math.min(idiv(q.mineral * 3, 2), idiv(Math.floor(st.ore) * pct, 100));
@@ -604,8 +648,7 @@ export class Exterior {
         line += ` ${HUESTE.herido(sim.names[p] ?? "Alguien")}`;
       }
     }
-    sim.say(line);
-    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, s: "exterior:hueste:saqueo", x: line });
+    return { piedra, mineral, line };
   }
 
   private primerAdulto(): number {

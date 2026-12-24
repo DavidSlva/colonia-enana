@@ -6,7 +6,8 @@ import { trisDe } from "./geo";
 import { emitirColono } from "./colono";
 import { OBJ_TABLA, OBJ_NICHO, OBJ_LENA, OBJ_TUMBA } from "../../core/systems/vista";
 import { MK_HABLA, MK_LEYES } from "../../core/sociedad/marcas";
-import { NUM_SPECIES } from "../../core/systems/fauna";
+import { NUM_SPECIES, NUM_SPECIES_BASE } from "../../core/systems/fauna";
+import { ESPECIES_3D } from "./fauna";
 import { HAND_COUNT } from "../../art/dwarf";
 
 const DETALLES: Detalle[] = ["alto", "bajo", "minimo"];
@@ -73,7 +74,9 @@ describe("vista 3D: modelos", () => {
     for (let r = 1; r <= 5; r++) expect(fuentes).toContain(`rarezas ${r}`);
     for (let h = 1; h < HAND_COUNT; h++) expect(fuentes).toContain(`A_GEAR mano ${h}`);
     for (let m = 41; m <= 48; m++) expect(fuentes).toContain(`mat ${m}`);
-    expect(MUESTRAS.filter((m) => m.modelo === "fauna").length).toBeGreaterThanOrEqual(NUM_SPECIES);
+    // 8e: las 14 criaturas (NUM_SPECIES_BASE en adelante) suman su modelo y su muestra en el tramo C6.
+    expect(ESPECIES_3D.length).toBeGreaterThanOrEqual(NUM_SPECIES_BASE);
+    expect(MUESTRAS.filter((m) => m.modelo === "fauna").length).toBeGreaterThanOrEqual(Math.min(NUM_SPECIES, ESPECIES_3D.length));
     for (const f of [0, 1, 2, 3, 5, 8, 9]) expect(fuentes).toContain(`obras forma ${f}`);
   });
 
