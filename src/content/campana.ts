@@ -96,7 +96,7 @@ export interface CampanaDif {
   huesteMundoPct: number;
   /** Peligro por día (ppm) que suma una hueste en su celda y las de al lado a las caravanas que pasan. */
   cortePpm: number;
-  /** % de que un herido de muerte de los que marchan sobreviva (calmo no tiene: baja a grave). */
+  /** % de los muertos sin nombre de una ciudad DORMIDA asediada que sobreviven (los colonos que marchan no: los decide la enfermería). */
   sobrevivePct: number;
   /** % de las veces que una hueste ajena con motivo asedia una ciudad dormida al pasar. */
   asedioPct: number;
@@ -183,6 +183,8 @@ export const MARCHA = {
   // El camino.
   caminoHerido: (n: string, causa: string) => `${n} se hirió en el camino (${causa})`,
   // Herida de muerte, lejos de casa (regla 10: carta y horas antes de morir).
+  /** La secuela que la campaña propone a la enfermería para quien sobrevive a un golpe de muerte. */
+  secuela: "cicatriz",
   muerteTitulo: "Herido de muerte allá",
   muerteTexto: (n: string, clan: string, de: string, horas: number) =>
     `${n} cayó en el choque contra los ${clan} (${de}). Lo traen en andas; puede morir en unas ${horas} horas.`,

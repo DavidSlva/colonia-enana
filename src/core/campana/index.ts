@@ -10,7 +10,9 @@
  *    chocan allá con el choque resumido y vuelven con lo conseguido, sus heridos y sus muertos con nombre.
  *  - EL CHOQUE RESUMIDO (regla 12, `resumido.ts`): la fórmula del contrato (`resolverResumido`) por grupos: los clanes
  *    por sus cohortes N2, la ciudad dormida por su resumen; los nuestros, con nombre. La herida de muerte avisa con su
- *    carta y de 6 a 24 horas antes de morir (regla 10); en calmo nadie muere (lo baja la fórmula).
+ *    carta y de 6 a 24 horas antes de que se sepa (regla 10); si vive o muere lo decide la enfermería
+ *    (`st.enfermeria.desenlace`, contrato EZ0): hasta que esté la E3, nadie muere de una herida de guerra en ninguna
+ *    dificultad (vuelven heridos, con su marca y su carta).
  *  - LA GUERRA EN EL MUNDO (regla 13): cada guerra entre clanes del exterior (8c) saca su hueste, que marcha una celda
  *    por día de un clan al otro y se ve en el mapa del mundo (si se sabe de la guerra o pasa cerca): corta las rutas
  *    por donde pasa (suma peligro a las caravanas, con la causa "una hueste de los Rok"), choca con el otro clan
@@ -150,7 +152,7 @@ export interface MarchaP {
   comida: number;
   /** Heridos: [persona, 1 si grave, 1 si le queda secuela]. */
   heridos: [number, number, number][];
-  /** Heridos de muerte que esperan: [persona, tick en que se sabe, 1 si muere, qué lo hirió]. */
+  /** Heridos de muerte que esperan: [persona, tick en que se sabe, tick del golpe, qué lo hirió]. */
   graves: [number, number, number, string][];
   /** Muertos con lo que los mató. */
   muertos: [number, string][];
@@ -454,7 +456,6 @@ export class Campana {
     const [f, g] = p.fuerza!;
     const r = g > 0 ? idiv(f * 100, g) : 999;
     let text = MARCHA.texto(listaCampana(nombres, 5), OBJETIVO_TEXTO[objetivo] ?? objetivo, p.comida!, 2 * p.dias! + 1, p.noVan!.length ? listaCampana(p.noVan!, 3) : "");
-    if (this.difId === "caotico") text += " Allá, un golpe de muerte puede matar en el acto.";
     return { text: corto(text, TEXTO_MAX), cause: corto(MARCHA.causa(nombres.length, f, p.ellos!, g, espera(r)), CAUSA_MAX) };
   }
 
@@ -657,12 +658,15 @@ export class Campana {
       if (g.grado === "muerte") {
         if (m.graves.some((q) => q[0] === p) || m.muertos.some((q) => q[0] === p)) continue;
         if (g.enElActo) {
-          m.muertos.push([p, g.de]);
-          m.percances.push(MARCHA.muerteActo(this.nombre(p), contraNombre, g.de));
+          // Caótico: el golpe que podría matar en el acto también lo decide la enfermería (sin E3, no mata).
+          const d = this.st.enfermeria.desenlace(p, g.de, 0, MARCHA.secuela);
+          if (d.muere) {
+            m.muertos.push([p, conCausa(g.de, d.causa)]);
+            m.percances.push(MARCHA.muerteActo(this.nombre(p), contraNombre, g.de));
+          } else this.herido(m, p, d.secuela);
           continue;
         }
-        const muere = rng.int(100) >= this.dif.sobrevivePct ? 1 : 0;
-        m.graves.push([p, sim.tick + Math.max(6, g.avisoHoras) * TICKS_POR_HORA, muere, g.de]);
+        m.graves.push([p, sim.tick + Math.max(6, g.avisoHoras) * TICKS_POR_HORA, sim.tick, g.de]);
         deMuerte.push(this.nombre(p));
         ultimoDe = g.de;
         continue;
@@ -702,7 +706,7 @@ export class Campana {
       const c = contra.clan;
       this.w.relate(c, CAMPANA.confianzaMarcha);
       if (gana === 1) {
-        const vuelven = this.vivos(m).length - m.graves.filter((q) => q[2]).length;
+        const vuelven = this.vivos(m).length;
         if (m.objetivo === "cobrar" || m.objetivo === "escarmentar") {
           const pide = m.objetivo === "cobrar" ? this.enlace?.cobro?.(m.guerra) : null;
           const b = botinPor(m.objetivo, Math.max(0, vuelven));
@@ -739,17 +743,28 @@ export class Campana {
     this.w.pop[i] = Math.max(0, this.w.pop[i] - n);
   }
 
+  /** Herido grave que vive; con secuela si la enfermería deja una. */
+  private herido(m: MarchaP, p: number, secuela: string | null): void {
+    const h = m.heridos.find((q) => q[0] === p);
+    const marca = secuela ? 1 : 0;
+    if (h) {
+      h[1] = 1;
+      h[2] = Math.max(h[2], marca);
+    } else m.heridos.push([p, 1, marca]);
+  }
+
   /** Los heridos de muerte: a su hora se sabe si murieron (o, al volver, todos). */
   private heridasDeMuerte(m: MarchaP, todas: boolean): void {
     const now = this.sim.tick;
     m.graves = m.graves.filter((q) => {
       if (!todas && now < q[1]) return true;
-      const [p, , muere, de] = q;
-      if (muere) {
-        m.muertos.push([p, de]);
+      const [p, , golpe, de] = q;
+      const d = this.st.enfermeria.desenlace(p, de, Math.floor((now - golpe) / TICKS_POR_HORA), MARCHA.secuela);
+      if (d.muere) {
+        m.muertos.push([p, conCausa(de, d.causa)]);
         m.percances.push(MARCHA.murioAlla(this.nombre(p)));
       } else {
-        m.heridos.push([p, 1, 1]);
+        this.herido(m, p, d.secuela);
         m.percances.push(MARCHA.salvo(this.nombre(p)));
       }
       this.version++;
@@ -1241,6 +1256,11 @@ export class Campana {
     this.pedidos = arr(d.p);
     this.ayudas = arr(d.ay);
   }
+}
+
+/** Qué lo hirió y, si la enfermería las da, las cláusulas de por qué murió. */
+function conCausa(de: string, causa: readonly string[]): string {
+  return causa.length ? `${de}; ${causa.join("; ")}` : de;
 }
 
 /** La causa del camino en palabras (las de las caravanas y las de las huestes). */

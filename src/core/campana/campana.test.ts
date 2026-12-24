@@ -24,6 +24,7 @@ import { Clase, CAUSA } from "../../content/exterior";
 import { CAMPANA_BLOB, FLUJO_CAMPANA, ganchosDe, type BandoId } from "../guerra/api";
 import type { DificultadId } from "../../content/dificultad";
 import { guerraOf } from "../guerra";
+import { eventsOf } from "../events";
 import { campanaOf, type Campana } from ".";
 
 function game(seed = 31, opts: { dificultad?: DificultadId; campana?: false; colonists?: number } = {}) {
@@ -136,42 +137,52 @@ describe("la guerra en el mundo y los que marchan (9d)", () => {
     expect(worldOf(sim)!.relation[c]).toBeLessThan(100);
   });
 
-  it("muerte con aviso: toda muerte de los que marchan la precede su carta de herida de muerte (≥ 6 h); en calmo nadie muere", () => {
+  it("muerte con aviso: la herida de muerte de los que marchan la decide la enfermería; sin E3 (gancho nulo) nadie muere; con un gancho que mata, la carta va antes (≥ 6 h) y la causa sale bien", () => {
+    const mata = { atencion: () => null, desenlace: () => ({ muere: true, secuela: null, causa: ["nadie lo cosió en el camino"] }), secuelaDe: (_p: number, q: string) => q };
+    let cartas = 0;
     let conMuerte = 0;
-    for (const dificultad of ["clasico", "caotico", "calmo"] as DificultadId[])
-      for (const seed of [11, 12, 13, 14, 15, 16, 17, 18]) {
-        const sim = game(seed, { dificultad });
-        const c = cercano(sim);
-        enGuerraCon(sim, c);
-        const ca = campanaOf(sim)!;
-        // Contra muchos y con hierro (era alta), y los nuestros armados (un ArmasHook de prueba): golpes de muerte.
-        const w = worldOf(sim)!;
-        w.pop[c * 3 + 1] = 400;
-        erasOf(sim)!.st.era = 2;
-        ganchosDe(sim).armas = { fuerza: () => ({ arma: 6, armadura: 0, causa: "lanza de prueba" }) };
-        const p = ca.plan("clan", c, "escarmentar");
-        if (!p.ok) continue;
-        ca.enviar(7, { k: "colonia", ciudad: 0 }, { k: "clan", clan: c }, "escarmentar", p.gente!, p.comida!);
-        const m = ca.marchas[0];
-        let cartaMuerte = -1;
-        let muere = -1;
-        for (let d = 0; d < 2 * m.dias + 3; d++) {
-          days(sim, 1);
-          const k = sim.cards.find((x) => x.source === "campana:herida_muerte");
-          if (k && cartaMuerte < 0) cartaMuerte = k.tick;
-        }
-        const pe = sim.people as People;
-        for (const q of p.gente!) if (pe.dead[q]) muere = q;
-        if (dificultad === "calmo") expect(muere).toBe(-1);
-        if (muere >= 0 && dificultad === "clasico") {
+    for (const gancho of ["nulo", "mata"] as const)
+      for (const dificultad of ["clasico", "caotico", "calmo"] as DificultadId[])
+        for (const seed of [11, 12, 13, 14, 15, 16, 17, 18]) {
+          const sim = game(seed, { dificultad });
+          const c = cercano(sim);
+          enGuerraCon(sim, c);
+          const ca = campanaOf(sim)!;
+          if (gancho === "mata") ca.st.enfermeria = mata;
+          // Contra muchos y con hierro (era 2), y los nuestros armados (un ArmasHook de prueba): golpes de muerte.
+          const w = worldOf(sim)!;
+          w.pop[c * 3 + 1] = 400;
+          erasOf(sim)!.st.era = 2;
+          ganchosDe(sim).armas = { fuerza: () => ({ arma: 6, armadura: 0, causa: "lanza de prueba" }) };
+          const p = ca.plan("clan", c, "escarmentar");
+          if (!p.ok) continue;
+          ca.enviar(7, { k: "colonia", ciudad: 0 }, { k: "clan", clan: c }, "escarmentar", p.gente!, p.comida!);
+          const m = ca.marchas[0];
+          let cartaMuerte = -1;
+          for (let d = 0; d < 2 * m.dias + 3; d++) {
+            days(sim, 1);
+            const k = sim.cards.find((x) => x.source === "campana:herida_muerte");
+            if (k && cartaMuerte < 0) cartaMuerte = k.tick;
+          }
+          if (cartaMuerte >= 0) cartas++;
+          const pe = sim.people as People;
+          const muertos = p.gente!.filter((q) => pe.dead[q]);
+          if (gancho === "nulo" || dificultad === "calmo") {
+            expect(muertos, `${gancho} ${dificultad} ${seed}`).toEqual([]);
+            continue;
+          }
+          if (!muertos.length || dificultad !== "clasico") continue;
           conMuerte++;
           expect(cartaMuerte).toBeGreaterThanOrEqual(0);
           // La muerte se aplica al volver: al menos 6 horas de juego (300 ticks) después de la carta.
           expect(sim.tick - cartaMuerte).toBeGreaterThanOrEqual(300);
+          const por = eventsOf(sim)!.state.deathWhy.get(muertos[0]) ?? "";
+          expect(por).toMatch(/choque contra los/);
+          expect(por).toMatch(/nadie lo cosió en el camino/);
         }
-      }
-    expect(conMuerte, "alguna semilla con un muerto en clásico").toBeGreaterThanOrEqual(1);
-  }, 60_000);
+    expect(cartas, "alguna carta de herida de muerte").toBeGreaterThanOrEqual(1);
+    expect(conMuerte, "con el gancho que mata, algún muerto en clásico").toBeGreaterThanOrEqual(1);
+  }, 120_000);
 
   it("las guerras entre clanes sacan huestes que marchan por el mundo, chocan (bajas) y cortan las rutas con su causa", () => {
     const sim = game(21);
