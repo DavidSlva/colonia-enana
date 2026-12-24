@@ -274,7 +274,9 @@ export const RAREZAS_TRAMO2: readonly Detonante[] = [
     exp: { m: "sala", base: 40 },
     causas: [
       { si: { c: { m: "sala_mayor", op: ">=", v: 25 } }, t: "La sala grande tiene {v} casillas: el techo queda lejos de la luz." },
-      { si: { c: { m: "profundidad_max", op: ">=", v: 2 } }, t: "La colonia ya bajó {v} niveles." },
+      // 2026-12-24 (decisiones, "El techo que se mueve salía en casi todas"): antes "bajó 2 niveles", que con la cava
+      // sola (cimiento 13g) se cumple el primer año en toda partida. Los murciélagos suben de una caverna.
+      { si: { cavernaAlcanzada: true }, t: "La colonia ya bajó al nivel {v}, donde se abren las cavernas: de ahí suben." },
     ],
     lugar: "sala",
     lugarTexto: "Fue en la sala grande.",
