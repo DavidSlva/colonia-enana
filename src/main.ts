@@ -264,7 +264,10 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
   } else if (m.type === "sociedad") {
     if (infoKind === "sociedad") keepScroll(() => P().renderSociedad(infoBody, m.view));
   } else if (m.type === "pantheon") {
-    if (infoKind === "pantheon") keepScroll(() => P().renderPantheon(infoBody, m));
+    if (infoKind === "pantheon") {
+      keepScroll(() => P().renderDioses(infoBody, m)); // MD1: con un dios despierto, "Dioses y espíritus"
+      $("info-title").textContent = P().tituloDioses(m) ?? INFO_TITLE.pantheon;
+    }
   } else if (m.type === "person") {
     onPerson(m);
   } else if (m.type === "candidates") {
@@ -1276,6 +1279,16 @@ function onTileInfo(t: TileMsg): void {
       dlgThing.close();
       send({ type: "reserva", fam, nivel });
       toast(`Guardar: ${["poco", "lo justo", "de sobra"][nivel] ?? "lo justo"}.`);
+    }),
+  );
+  // Fase 9, tramo 9c: "Armar a todos" en el estante de armas.
+  thingBody.querySelectorAll<HTMLButtonElement>('[data-act="armar"]').forEach((b) =>
+    b.addEventListener("click", () => {
+      const on = b.dataset.on === "1";
+      feedback.emit("ui.tap", {});
+      dlgThing.close();
+      send({ type: "armar", on });
+      toast(on ? "⚔ Todos los adultos se arman." : "Solo se arma la guardia.");
     }),
   );
   // Fase 6g, tramo 2: el encargo de tres toques y el ✖ de cada encargo (src/client/elab-ui.ts).

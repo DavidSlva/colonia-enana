@@ -80,6 +80,12 @@ export interface Dificultad {
    * propuesta "un juego desquiciado" (sin decidir): hoy `escalonesDe` exige los cinco.
    */
   escalera?: readonly import("../core/criaturas/api").Escalon[];
+  /**
+   * Enfermería (contrato EZ0; docs/diseno.md, "Cómo esto habilita la muerte", y pregunta abierta 17): ¿la herida de
+   * muerte mata a quien nadie atendió a tiempo? Calmo nunca; caótico sí; clásico APAGADO hasta que David responda la
+   * pregunta 17 (si dice que sí, se cambia aquí y no el código). Lo lee E3; hoy nada (y `ENFERMERIA_NULA` no mata).
+   */
+  muerteDesatencion: boolean;
 }
 
 export const DIFICULTADES: readonly Dificultad[] = [
@@ -113,6 +119,7 @@ export const DIFICULTADES: readonly Dificultad[] = [
     bestiasPct: 50,
     escaleraPct: 150,
     grandeMata: false,
+    muerteDesatencion: false,
   },
   {
     id: "clasico",
@@ -144,6 +151,7 @@ export const DIFICULTADES: readonly Dificultad[] = [
     bestiasPct: 100,
     escaleraPct: 100,
     grandeMata: true,
+    muerteDesatencion: false,
   },
   {
     id: "caotico",
@@ -175,6 +183,7 @@ export const DIFICULTADES: readonly Dificultad[] = [
     bestiasPct: 200,
     escaleraPct: 100,
     grandeMata: true,
+    muerteDesatencion: true,
   },
 ];
 

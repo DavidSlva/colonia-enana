@@ -115,6 +115,12 @@ export function derrumbe(ctx: EventsCtx, actor: number, r: number, rng: Rng): Ma
   const map = ctx.sim.map;
   const ap = actorPos(ctx, actor);
   const center = ap >= 0 && room.includes(ap) ? ap : room[rng.int(room.length)];
+  // "Magia y dioses": lo que sostiene la roca (la montaña quieta de un dios; las marcas de firmeza de MD2).
+  const sostiene = ctx.st.arcano.derrumbe(center);
+  if (sostiene) {
+    ctx.sim.say(sostiene);
+    return { tiles: 0, trapped: [] };
+  }
   const cx = map.xOf(center);
   const cy = map.yOf(center);
   const changed = new Set<number>();

@@ -7,6 +7,7 @@ import { Agents } from "../agents";
 import { STAIR_BUILD_TICKS, STAIR_EXTRA_TICKS, JOB_BACKOFF_TICKS, DEFAULT_PRIORITY, FORAGE_TICKS } from "./tuning";
 import { NUM_SKILLS, skillOfMark, JOB_BURY, JOB_FORAGE, isMarkJob, type CustomJob } from "./worktypes";
 import { BURY_WORK_TICKS } from "./burial";
+import { ENFERMERIA_NULA, type EnfermeriaHook } from "../enfermeria/api";
 
 const growI32 = (a: Int32Array, n: number, fill = 0): Int32Array<ArrayBuffer> => {
   const b = new Int32Array(n);
@@ -298,6 +299,12 @@ export class SystemsState {
   planoCausaHook?: (tipo: string, i: number) => string;
   /** El sitio ideal (sitio.ts, tumbas apartadas): la etiqueta de quien lleva un difunto a las tumbas (undefined si no lleva). */
   llevaLabel?: (a: number) => string | undefined;
+  /**
+   * Enfermería (contrato EZ0, src/core/enfermeria/api.ts): la atención, el desenlace de la herida de muerte (lo pide la
+   * 9b) y la secuela. `ENFERMERIA_NULA` hasta que E1 instale la suya: nadie atendido y la herida de muerte no mata. No
+   * se guarda (es un gancho; el estado vive en el bloque "enfermeria").
+   */
+  enfermeria: EnfermeriaHook = ENFERMERIA_NULA;
 
   constructor(map: GameMap, agents: Agents) {
     this.jobs = new JobBoard(map);
