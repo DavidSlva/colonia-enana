@@ -71,6 +71,8 @@ export type ToSim =
   | { type: "demo_obras"; caso: string }
   /** CAVA-02/03: solo con `?demo=cava` (client/cava-demo.ts): juega hasta el caso y responde "demo_agua" con dónde mirar. */
   | { type: "demo_cava"; caso: string }
+  /** Las cadenas (Ficha 19): solo con `?demo=caos` (client/caos-demo.ts): prende un huerto y responde "demo_agua". */
+  | { type: "demo_caos"; caso: string }
   /** Fase 7c, `?demo=trato`: llegan comerciantes del clan más cercano ya, con algo apartado para tratar. */
   | { type: "demo_trato" }
   /** Fase 8, `?demo=exterior`: rumores, guerras y una hueste en marcha en la partida con mundo (src/client/exterior-demo.ts). */
@@ -789,6 +791,11 @@ export interface Snapshot {
    * de a dos, agente y bits PC_*: el abrigo de piel blanca y las placas de la rodela y del casco. Lo dibuja colono.ts.
    */
   piezasCriatura3d?: Int32Array;
+  /**
+   * Las cadenas (src/core/caos, D1; Ficha 19), en cada foto solo mientras haya fuego o ceniza: de a cinco
+   * [x, y, z, tipo (1 fuego, 2 ceniza), fuerza 0..3]. Lo dibujan src/tres/modelos/caos.ts y render.ts.
+   */
+  incendio?: Int16Array;
 }
 
 /**

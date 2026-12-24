@@ -1699,3 +1699,12 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 ### UI-MOVIL · El celular sin botones de cámara (pedido de David) · P1 · M (2026-12-24)
 - ✅ **Hecho (rama `ui-movil`, commit f83c61f).** Sin ⟲ ⟳ (torcer dos dedos, umbral de ~9°); ⌂ como brújula que sale solo fuera de la vista de siempre, y dos toques con dos dedos; ▲ ▼ compactos que además se deslizan; columna plegada en "Colonia" (Cartas y Heridos fuera, cuando los hay); Encargos plegado y oculto sin encargos; 🔊 al menú; registro en dos renglones; holgura de 8 px antes de mover la vista 3D; tira de los gestos una vez por equipo y "👆 Con los dedos" en la Guía. Pixel 7, 3D: de 22 a 13 botones y del 56 % al 76 % del mapa libre en una partida nueva (47 % → 62 % con algo pendiente). Decisión "El celular sin botones de cámara"; ficha "La pantalla del celular".
 - Queda: probar en el teléfono de David si el umbral de giro (0,16 rad) y la holgura (8 px) se sienten bien con la mano; si la brújula se pierde, sumarla a la tira.
+
+## Las cadenas entre sistemas (apartado D de "Un juego desquiciado", 2026-12-24)
+
+- ✅ **D1 · Fuego que se propaga** · M · Hecho (rama `caos-b`): `src/core/caos/index.ts`, ficha 19. Pendiente: que los colonos despiertos se aparten de las casillas encendidas al caminar (hoy se queman leve si pasan al lado).
+- ✅ **D2 · Crisis que hacen cosas** (rabieta que rompe, pega, pisa o abre el corral; la furia) · M · Hecho (rama `caos-b`).
+- ✅ **D3 · Comida podrida que llama** · S · Hecho (rama `caos-b`).
+- ✅ **D5 · Hambre que se vuelve robo** · S · Hecho (rama `caos-b`). Pendiente: que la ley nazca del robo repetido (`sociedad/leyes.ts`).
+- ✅ **D8 · Criados sin corral que se multiplican** · S · Hecho (rama `caos-b`).
+- **D4, D6, D7, D10** · pendientes (diseno.md, "Las cadenas entre sistemas"). D9 (la tos del humo) ya existe en `enfermeria/males.ts`.

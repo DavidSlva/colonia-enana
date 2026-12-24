@@ -2758,6 +2758,18 @@ export class Elaboracion {
    * de "vino de afuera"). Null si no se sabe.
    */
   origenHook: ((k: number) => string | null) | null = null;
+  /**
+   * Cadenas (src/core/caos): la pieza `k` se rompe de golpe (una rabieta, el fuego), con lo de siempre al romperse:
+   * el hecho si era de maestro o tenía nombre y el dolor de su dueño y su autor. `a`: el colono que la rompió (−1).
+   */
+  romperPor(k: number, a: number): void {
+    if (k < 0 || k >= this.n || this.flags[k] & FL_LIBRE) return;
+    this.romper(k, a);
+  }
+  /** Cadenas: ¿la ranura `k` es una pieza viva? */
+  viva(k: number): boolean {
+    return k >= 0 && k < this.n && !(this.flags[k] & FL_LIBRE);
+  }
   /** Saca de la repisa la pieza `k` (dada en un trato). False si no está libre en la repisa. */
   sacarPieza(k: number): boolean {
     if (k < 0 || k >= this.n || this.flags[k] & FL_LIBRE || this.holder[k] !== -1) return false; // (el banco, MUEBLE, no se da)
