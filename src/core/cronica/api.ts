@@ -75,7 +75,9 @@ export interface ConsultaHechos {
   *  - "uso:"      primera vez que se usa un saber (systems/vista): "uso:<saber>";
    *  - "sociedad:" la Voz, los bandos y la ronda (sociedad/);
    *  - "exterior:" lo que pasa fuera (fase 8, exterior/): rumores ("exterior:guerra", "exterior:peste"…), la hueste
-   *                ("exterior:hueste:aviso", ":llega", ":regalo", ":tributo", ":saqueo"), refugio y ayuda.
+   *                ("exterior:hueste:aviso", ":llega", ":regalo", ":tributo", ":saqueo"), refugio y ayuda;
+   *  - "criatura:" fauna fantástica y crianza (fase 8e, criaturas/): "criatura:<especie>:<qué>";
+   *  - "bestia:"   las Grandes (fase 8e, criaturas/grandes.ts): escalones, ofrenda, cacería, restos.
    * Una familia nueva se agrega a esta lista. Se combina con `kinds` (por lo común `[HechoTipo.Otro]`).
    */
   prefijo?: string;
@@ -222,3 +224,15 @@ export const IDIOMA_BLOB = "idioma";
  *           | { type: "biografia"; view: BiografiaView } | { type: "mitos"; list: MitoView[] }
  * (el mensaje viejo "chronicle" ya no existe).
  */
+
+/**
+ * "Magia y dioses" (MD0): familias de hechos `HechoTipo.Otro` por prefijo de `s` (se piden con `prefijo`, como las de
+ * `ConsultaHechos.prefijo`). Las escriben MD1 a MD4; los actos de importancia 3 nombran el año.
+ *  - "dios:"         despierta, senal, favor, aviso, castigo, milagro, avatar, duerme, olvidado (y lo desquiciado:
+ *                    antojo, celos, doble_filo, partido): "dios:<acto>:<esfera>";
+ *  - "magia:"        primera vez de cada técnica, marca que sostuvo, visión, mezcla fallida, habló con un muerto y los
+ *                    desbordes: "magia:<técnica>:<qué>", "magia:desborde:<desborde>";
+ *  - "profanacion:"  lo profanado: "profanacion:<altar|templo|reliquia|sierva|santuario>";
+ *  - "maldicion:"    cae, se sabe, se levanta, pasa al hijo: "maldicion:<desvelado|seco|mudado>:<qué>".
+ */
+export const PREFIJOS_ARCANOS = ["dios:", "magia:", "profanacion:", "maldicion:"] as const;

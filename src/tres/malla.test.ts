@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Tile } from "../core/map";
-import { mallarBloque, type Mapa3 } from "./malla";
+import { mallarBloque, mallarRegion, type Mapa3 } from "./malla";
 
 const quads = (n: number) => n / 6;
 
@@ -29,5 +29,32 @@ describe("prototipo 3D: mallado por caras visibles", () => {
     expect(quads(b.tapa.idx.length)).toBe(255);
     expect(quads(b.opaca.idx.length)).toBe(64 + 4 + 5); // bordes + paredes del hueco + losa (no hay nivel debajo)
     for (const v of b.opaca.pos) expect(Number.isFinite(v)).toBe(true);
+  });
+
+  it("sin damero: dos casillas de pasto vecinas comparten el color de sus esquinas", () => {
+    const m = mapa();
+    for (let i = 0; i < 256; i++) { m.mats[i] = 29; m.mats[256 + i] = 23; } // hierba sobre tierra negra
+    // La casilla (6, 5) de hierba seca y la (5, 5) de hierba: la esquina compartida mezcla las dos.
+    m.mats[5 * 16 + 6] = 25; // arena
+    const b = mallarRegion(m, 0, 0, 16, 16, 1);
+    const P = b.arriba.pos, C = b.arriba.col;
+    const porPunto = new Map<string, string>();
+    let compartidas = 0;
+    for (let v = 0; v < P.length / 3; v++) {
+      const k = `${P[v * 3]}|${P[v * 3 + 2]}`, c = `${C[v * 3]},${C[v * 3 + 1]},${C[v * 3 + 2]}`;
+      const antes = porPunto.get(k);
+      if (antes !== undefined) { expect(c).toBe(antes); compartidas++; }
+      else porPunto.set(k, c);
+    }
+    expect(compartidas).toBeGreaterThan(500);
+  });
+
+  it("matas de hierba solo con detalle alto (y en la superficie)", () => {
+    const m = mapa();
+    for (let i = 0; i < 256; i++) m.mats[i] = 29;
+    const alto = mallarRegion(m, 0, 0, 16, 16, 1, [], "alto"), bajo = mallarRegion(m, 0, 0, 16, 16, 1, [], "bajo");
+    expect(bajo.arriba.idx.length).toBe(256 * 6);
+    expect(alto.arriba.idx.length).toBeGreaterThan(256 * 6);
+    expect(alto.arriba.idx.length / 3 - 512).toBeLessThan(256 * 18); // a lo más ~2 matas de 9 triángulos por casilla
   });
 });

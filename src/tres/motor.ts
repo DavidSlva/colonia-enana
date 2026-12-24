@@ -30,6 +30,7 @@ import type { Malla, Mapa3 } from "./malla";
 import type { AMalla, DeMalla } from "./malla-worker";
 import type { AnimalVista, ColonoVista, Detalle, FotoModelos, Modelo3D } from "./modelos/api";
 import { MODELOS } from "./modelos/registro";
+import { CIELO_HONDO, GRAFICOS, cieloDe, lejosDe, nieblaDe, radioSombra, type Cielo, type Graficos } from "./aspecto";
 
 export interface Toque {
   x: number;
@@ -74,7 +75,6 @@ interface ModeloVivo { m: Modelo3D; partes: ParteViva[] }
 interface Colono3 extends ColonoVista { px: number; py: number; pz: number; tx: number; ty: number; tz: number; t0: number }
 interface Animal3 extends AnimalVista { px: number; py: number; tx: number; ty: number; t0: number }
 
-const CIELO_DIA = new THREE.Color(0x9cc8e6), CIELO_NOCHE = new THREE.Color(0x0b1020);
 const bytesDe = (mm: Malla) => mm.pos.byteLength + mm.nor.byteLength + mm.col.byteLength + mm.idx.byteLength;
 
 export class Vista3D {
@@ -135,10 +135,12 @@ export class Vista3D {
     this.Q = { ...AJUSTES[o.modo], ...o.ajustes };
     const canvas = o.canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.Q.aa, powerPreference: "high-performance" });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
+    // Tono "neutral" (Khronos PBR Neutral): ACES apagaba y viraba los verdes, AgX los lavaba (decisiones, 2026-12-23).
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.scene.background = CIELO_DIA.clone();
+    this.scene.background = new THREE.Color(0x9cc8e6);
     this.matOpaca = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.matTapa = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.matAgua = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.72, depthWrite: false });
@@ -146,7 +148,9 @@ export class Vista3D {
     for (const m of [this.matOpaca, this.matTapa, this.matAgua])
       m.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader.replace("#include <color_vertex>", "#include <color_vertex>\n\tvColor.rgb = pow(vColor.rgb, vec3(2.2));");
+        if (m === this.matAgua) this.aguaViva(sh);
       };
+    this.matAgua.customProgramCacheKey = () => "agua-" + this.G.aguaViva;
     this.scene.add(this.hemi, this.sol, this.sol.target);
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.3, 600);
     this.controls = new ControlCamara(this.camera, canvas);
@@ -214,6 +218,7 @@ export class Vista3D {
     this.medirTam();
     for (const lt of this.lotes.values()) for (const me of [lt.opaca, lt.arriba]) if (me) { me.castShadow = Q.sombras; me.receiveShadow = Q.sombras; }
     this.armarModelos();
+    this.aplicarAspecto();
   }
 
   private armarModelos(): void {
@@ -468,9 +473,10 @@ export class Vista3D {
     const noche = this.luzDelDia();
     this.interpolar(now);
     this.dibujarModelos(now, noche);
+    this.dibujarAmbiente(now);
     this.dibujarElegido();
     const r0 = performance.now();
-    this.renderer.render(this.scene, this.camera);
+    this.pintar();
     this.msRender = this.msRender * 0.9 + (performance.now() - r0) * 0.1;
     this.statsN++;
     if (now - this.statsT > 1000) { this.fps = (this.statsN * 1000) / (now - this.statsT); this.statsN = 0; this.statsT = now; }
@@ -576,7 +582,7 @@ export class Vista3D {
       const o = orden[k] * 5;
       l.position.set(cl[o], cl[o + 1], cl[o + 2]);
       l.distance = cl[o + 3];
-      const base = cl[o + 1] > -0.5 ? 3 + 22 * noche : 12;
+      const base = cl[o + 1] > -0.5 ? 3 + 30 * this.cieloAhora.fuego : 14;
       l.intensity = cl[o + 4] * base * (0.9 + Math.sin(now / 70 + k) * 0.1);
     }
   }
@@ -598,29 +604,256 @@ export class Vista3D {
     return p < 0.5 ? DAWN + (p / 0.5) * (DUSK - DAWN) : (DUSK + ((p - 0.5) / 0.5) * (1 + DAWN - DUSK)) % 1;
   }
 
-  /** Sol, cielo y la caja de la sombra (cerca del centro de la vista). Devuelve cuánto es de noche (0..1). */
+  /** Sol, cielo, niebla y la caja de la sombra (cerca del centro de la vista). Devuelve cuánto es de noche (0..1). */
   private luzDelDia(): number {
-    const f = this.horaDe(this.tick);
+    const f = this.horaFija ?? this.horaDe(this.tick);
     const alto = Math.sin((f - 0.25) * Math.PI * 2);
     const dia = THREE.MathUtils.smoothstep(alto, -0.15, 0.25);
     const t = this.controls.target;
     const ang = (f - 0.25) * Math.PI * 2;
-    const el = Math.max(0.25, Math.abs(alto));
+    // Bajo tierra la luz es pareja (aspecto.ts, CIELO_HONDO); arriba, la de la hora.
+    const C: Cielo = this.corte > 0 ? CIELO_HONDO : cieloDe(f);
+    this.cieloAhora = C;
     const sol = this.sol;
-    // El sol sigue al centro de la vista: la sombra solo cubre lo cercano (sombraRadio).
-    sol.position.set(t.x + Math.cos(ang) * 60, t.y + 30 + el * 80, t.z + 35);
-    sol.target.position.set(t.x, t.y, t.z);
-    const luz = this.corte > 0 ? Math.max(dia, 0.8) : dia;
-    sol.intensity = 0.2 + 2.15 * luz;
-    sol.color.setRGB(1, 0.78 + 0.2 * luz, 0.62 + 0.35 * luz).lerp(new THREE.Color(0x8fa6d8), 1 - luz);
-    this.hemi.intensity = 0.12 + 0.83 * luz;
-    (this.scene.background as THREE.Color).copy(CIELO_NOCHE).lerp(CIELO_DIA, dia);
+    // El sol (o la luna) bajo en el alba y el ocaso: sombras largas. Sigue al centro de la vista (sombraRadio).
+    const el = this.corte > 0 ? 0.8 : Math.max(0.22, Math.abs(alto));
+    const dir = this.v3.set(Math.cos(ang) * 0.9, el * 1.6, 0.42).normalize();
+    const cam = this.camera.position;
+    const dist = cam.distanceTo(t);
+    // Caja de la sombra según lo cerca que mira la cámara, con el centro pegado a la grilla de texeles (no tiembla).
+    const r = this.Q.sombras ? radioSombra(dist, this.Q.sombraRadio) : 20;
+    const paso = (2 * r) / Math.max(1, this.Q.sombraMapa);
+    const cx = Math.round(t.x / paso) * paso, cz = Math.round(t.z / paso) * paso;
+    sol.position.set(cx + dir.x * 90, t.y + dir.y * 90, cz + dir.z * 90);
+    sol.target.position.set(cx, t.y, cz);
+    sol.color.setHex(C.sol);
+    sol.intensity = C.solI;
+    this.hemi.color.setHex(C.hemiCielo);
+    this.hemi.groundColor.setHex(C.hemiSuelo);
+    this.hemi.intensity = C.hemiI;
+    this.ponerCielo(C, dist, dir);
     if (this.Q.sombras) {
       const sc = sol.shadow.camera;
-      const r = this.Q.sombraRadio;
       if (sc.right !== r) { sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 1; sc.far = 300; sc.updateProjectionMatrix(); }
     }
     return 1 - dia;
+  }
+
+  // --- Aspecto (gráficos): cielo, niebla, agua viva, borde de los modelos, sombra de contacto y halos del fuego ---
+  // Decisión "Vista 3D: gráficos" (docs/decisiones.md, 2026-12-23). Lo que entra en cada calidad: GRAFICOS (aspecto.ts).
+
+  /** Hora fija 0..1 (para capturas y la galería); null sigue al reloj de la partida. */
+  horaFija: number | null = null;
+  G: Graficos = GRAFICOS.alta;
+  cieloAhora: Cielo = cieloDe(0.5);
+  private cieloMalla: THREE.Mesh | null = null;
+  private readonly uCielo = { uCenit: { value: new THREE.Color() }, uHorizonte: { value: new THREE.Color() }, uSuelo: { value: new THREE.Color() } };
+  private readonly uAgua = { uTiempo: { value: 0 }, uCieloA: { value: new THREE.Color() }, uSolDir: { value: new THREE.Vector3(0, 1, 0) }, uSolCol: { value: new THREE.Color() } };
+  /** Luz de borde de los modelos (color × fuerza), compartida por todos sus materiales. */
+  private static readonly uBorde = { value: new THREE.Color(0, 0, 0) };
+  private static bordeOn = true;
+  private contacto: THREE.InstancedMesh | null = null;
+  private halos: THREE.InstancedMesh | null = null;
+  private static mancha: THREE.DataTexture | null = null;
+
+  /** Mancha radial (generada aquí, sin archivos): la de la sombra de contacto y la del halo. */
+  private static texMancha(): THREE.DataTexture {
+    if (Vista3D.mancha) return Vista3D.mancha;
+    const n = 64, d = new Uint8Array(n * n * 4);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const r = Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2);
+      const v = Math.round(255 * Math.max(0, 1 - r) ** 1.6);
+      d.set([v, v, v, v], (y * n + x) * 4);
+    }
+    const t = new THREE.DataTexture(d, n, n);
+    t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return (Vista3D.mancha = t);
+  }
+
+  /** Cambia efectos sueltos sobre los de la calidad (para medir cada uno: tres.html?graficos=…). */
+  ponerGraficos(g: Partial<Graficos>): void {
+    this.Gx = { ...this.Gx, ...g };
+    this.aplicarAspecto();
+    this.matAgua.needsUpdate = true;
+  }
+  private Gx: Partial<Graficos> = {};
+
+  private aplicarAspecto(): void {
+    const G = (this.G = { ...GRAFICOS[this.modo], ...this.Gx });
+    // three 0.18x quitó PCFSoftShadowMap: el PCF de ahora filtra con `radius` (borde suave sin costo de VSM).
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    if (this.Q.sombras) { this.sol.shadow.normalBias = G.sombraSuave ? 0.035 : 0.02; this.sol.shadow.radius = G.sombraSuave ? 3 : 1; }
+    // Cielo: una esfera que sigue a la cámara, con degradado del horizonte al cenit (colores tal cual, sin tono).
+    if (G.cielo && !this.cieloMalla) {
+      const m = new THREE.ShaderMaterial({
+        uniforms: this.uCielo, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
+        vertexShader: "varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }",
+        fragmentShader: "uniform vec3 uCenit, uHorizonte, uSuelo; varying vec3 vD; void main(){ float h = normalize(vD).y;"
+          + " vec3 c = h > 0.0 ? mix(uHorizonte, uCenit, pow(h, 0.6)) : mix(uHorizonte, uSuelo, clamp(-h * 4.0, 0.0, 1.0)); gl_FragColor = vec4(c, 1.0); }",
+      });
+      this.cieloMalla = new THREE.Mesh(new THREE.SphereGeometry(250, 24, 12), m);
+      this.cieloMalla.frustumCulled = false;
+      // Después de lo opaco y en el fondo (z = w): solo pinta lo que quedó sin tapar (no repinta la pantalla entera).
+      this.cieloMalla.renderOrder = 9;
+      this.scene.add(this.cieloMalla);
+    }
+    if (this.cieloMalla) this.cieloMalla.visible = G.cielo;
+    this.scene.fog = G.niebla ? (this.scene.fog ?? new THREE.Fog(0xffffff, 60, 200)) : null;
+    // Borde: se engancha una vez en cada material opaco de los modelos.
+    const cambia = Vista3D.bordeOn !== G.borde;
+    Vista3D.bordeOn = G.borde;
+    for (const mv of this.modelos) for (const p of mv.partes) {
+      const m = p.im.material as THREE.Material;
+      Vista3D.conBorde(m);
+      if (cambia) m.needsUpdate = true;
+    }
+    // Sombra de contacto y halos: un InstancedMesh cada uno (una llamada de dibujo).
+    const tex = Vista3D.texMancha();
+    if (G.contacto && !this.contacto) {
+      const ge = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+      const ma = new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: tex, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      this.contacto = new THREE.InstancedMesh(ge, ma, 1500);
+      this.contacto.frustumCulled = false;
+      this.contacto.count = 0;
+      this.scene.add(this.contacto);
+    }
+    if (this.contacto) this.contacto.visible = G.contacto;
+    if (G.halos && !this.halos) {
+      const ma = new THREE.MeshBasicMaterial({ color: 0xffffff, alphaMap: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
+      this.halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), ma, 96);
+      this.halos.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(96 * 3), 3);
+      this.halos.frustumCulled = false;
+      this.halos.count = 0;
+      this.halos.renderOrder = 5;
+      this.scene.add(this.halos);
+    }
+    if (this.halos) this.halos.visible = G.halos;
+    this.matAgua.needsUpdate = true;
+  }
+
+  /** Luz de borde (Fresnel) en un material Lambert opaco de los modelos: separa a los colonos y las cosas del suelo. */
+  private static conBorde(m: THREE.Material): void {
+    if (!(m instanceof THREE.MeshLambertMaterial) || m.transparent || m.userData.borde) return;
+    m.userData.borde = true;
+    const antes = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      antes.call(m, sh, r);
+      if (!Vista3D.bordeOn) return;
+      sh.uniforms.uBorde = Vista3D.uBorde;
+      sh.fragmentShader = "uniform vec3 uBorde;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
+        "float bordeF = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\n"
+        + "outgoingLight += uBorde * (bordeF * bordeF * bordeF) * (diffuseColor.rgb + 0.15);\n#include <opaque_fragment>");
+    };
+    m.customProgramCacheKey = () => "borde" + Vista3D.bordeOn;
+    m.needsUpdate = true;
+  }
+
+  /** Agua del terreno: refleja el cielo al mirar de lado (Fresnel), brilla con el sol y se ondula (sin texturas). */
+  private aguaViva(sh: THREE.WebGLProgramParametersWithUniforms): void {
+    if (!this.G.aguaViva) return;
+    Object.assign(sh.uniforms, this.uAgua);
+    sh.vertexShader = "varying vec3 vMundo;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n\tvMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    sh.fragmentShader = "uniform float uTiempo; uniform vec3 uCieloA, uSolDir, uSolCol; varying vec3 vMundo;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", `
+      vec2 pa = vMundo.xz; float ta = uTiempo;
+      vec3 Na = normalize(vec3(sin(pa.x * 2.3 + ta * 1.3) * 0.07 + sin(pa.y * 3.7 - ta * 0.9 + pa.x * 1.3) * 0.05, 1.0,
+        cos(pa.y * 2.1 + ta * 1.1) * 0.07 + sin((pa.x + pa.y) * 4.3 + ta * 1.7) * 0.04));
+      vec3 Va = normalize(cameraPosition - vMundo);
+      float fa = 0.1 + 0.75 * pow(1.0 - clamp(dot(Na, Va), 0.0, 1.0), 3.0);
+      float sa = pow(clamp(dot(reflect(-Va, Na), uSolDir), 0.0, 1.0), 90.0);
+      outgoingLight = mix(outgoingLight, uCieloA, fa) + uSolCol * sa * 1.5;
+      diffuseColor.a = mix(diffuseColor.a, 1.0, fa * 0.6);
+      #include <opaque_fragment>`);
+  }
+
+  /** Colores del cielo, la niebla y el agua de este cuadro. */
+  private ponerCielo(C: Cielo, dist: number, dirSol: THREE.Vector3): void {
+    const G = this.G;
+    (this.scene.background as THREE.Color).setHex(C.horizonte);
+    if (this.cieloMalla?.visible) {
+      // Sin conversión: el degradado sale con los colores tal cual (igual que la niebla, que se mezcla a la salida).
+      this.uCielo.uCenit.value.setHex(C.cenit, THREE.LinearSRGBColorSpace);
+      this.uCielo.uHorizonte.value.setHex(C.horizonte, THREE.LinearSRGBColorSpace);
+      this.uCielo.uSuelo.value.setHex(C.hemiSuelo, THREE.LinearSRGBColorSpace).lerp(this.uCielo.uHorizonte.value, 0.5);
+      this.cieloMalla.position.copy(this.camera.position);
+    }
+    // Tope de dibujo por calidad: la vista rasante y lejana no dibuja lotes que la niebla ya tapa.
+    const far = lejosDe(dist, G.tope);
+    if (Math.abs(this.camera.far - far) > 4) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
+    const fog = this.scene.fog as THREE.Fog | null;
+    if (fog) {
+      const n = nieblaDe(dist, far);
+      fog.color.setHex(C.horizonte, THREE.LinearSRGBColorSpace);
+      fog.near = n.cerca; fog.far = n.lejos;
+    }
+    this.uAgua.uCieloA.value.setHex(C.horizonte).lerp(this.cieloA.setHex(C.cenit), 0.45);
+    this.uAgua.uSolDir.value.copy(dirSol);
+    this.uAgua.uSolCol.value.setHex(C.sol).multiplyScalar(Math.min(1, C.solI / 2));
+    if (G.borde) Vista3D.uBorde.value.setHex(C.hemiCielo).multiplyScalar(0.35 + 0.25 * C.fuego);
+  }
+  private readonly cieloA = new THREE.Color();
+
+  /**
+   * Posproceso (solo para medir: GRAFICOS lo deja apagado; ?graficos=posproceso en tres.html): bloom de pantalla con
+   * MSAA en el búfer intermedio. Se carga con import() para que no pese en el motor.
+   */
+  private compo: { render(): void; setSize(w: number, h: number): void; dispose(): void } | null = null;
+  private cargandoCompo = false;
+  private pintar(): void {
+    if (this.G.posproceso && this.compo) { this.compo.render(); return; }
+    if (this.G.posproceso && !this.cargandoCompo) void this.armarCompo();
+    this.renderer.render(this.scene, this.camera);
+  }
+  private async armarCompo(): Promise<void> {
+    this.cargandoCompo = true;
+    const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
+      import("three/examples/jsm/postprocessing/EffectComposer.js"), import("three/examples/jsm/postprocessing/RenderPass.js"),
+      import("three/examples/jsm/postprocessing/UnrealBloomPass.js"), import("three/examples/jsm/postprocessing/OutputPass.js"),
+    ]);
+    const tam = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    const rt = new THREE.WebGLRenderTarget(tam.x, tam.y, { type: THREE.HalfFloatType, samples: this.Q.aa ? 4 : 0 });
+    const c = new EffectComposer(this.renderer, rt);
+    c.addPass(new RenderPass(this.scene, this.camera));
+    c.addPass(new UnrealBloomPass(new THREE.Vector2(tam.x / 2, tam.y / 2), 0.35, 0.4, 0.92));
+    c.addPass(new OutputPass());
+    this.compo = c;
+  }
+
+  /** Sombra de contacto bajo colonos y animales, halos del fuego y el reloj del agua. */
+  private dibujarAmbiente(now: number): void {
+    this.uAgua.uTiempo.value = (now / 1000) % 1000;
+    const ct = this.contacto;
+    if (ct?.visible) {
+      let n = 0;
+      const put = (x: number, y: number, z: number, s: number) => {
+        if (n >= ct.instanceMatrix.count) return;
+        this.m4.makeScale(s, 1, s).setPosition(x + 0.5, -z + 0.02, y + 0.5);
+        ct.setMatrixAt(n++, this.m4);
+      };
+      for (const c of this.listaColonos) put(c.x, c.y, c.tz, 0.95);
+      for (const a of this.listaAnimales) put(a.x, a.y, a.z, 1.1);
+      ct.count = n;
+      ct.instanceMatrix.needsUpdate = true;
+    }
+    const h = this.halos;
+    if (h?.visible) {
+      const cl = this.candLuces, fu = this.cieloAhora.fuego;
+      let n = 0;
+      const q = this.camera.quaternion;
+      for (let o = 0; o + 4 < cl.length && n < h.instanceMatrix.count; o += 5) {
+        const s = cl[o + 3] * (0.35 + 0.35 * fu) * (0.95 + Math.sin(now / 90 + o) * 0.05);
+        this.v3.set(cl[o], cl[o + 1] + 0.15, cl[o + 2]);
+        this.s3.set(s, s, s);
+        this.m4.compose(this.v3, q, this.s3);
+        h.setMatrixAt(n, this.m4);
+        const k = cl[o + 4] * (0.04 + 0.6 * fu);
+        this.col.setRGB(1.0 * k, 0.55 * k, 0.22 * k);
+        h.setColorAt(n++, this.col);
+      }
+      h.count = n;
+      h.instanceMatrix.needsUpdate = true;
+      if (h.instanceColor) h.instanceColor.needsUpdate = true;
+    }
   }
 
   // --- Entrada ---

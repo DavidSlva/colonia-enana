@@ -34,7 +34,11 @@ export type PlayerCommand =
       Command,
       { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" | "plano" }
     >
-  | SaberCommand;
+  | SaberCommand
+  /** Fase 9a (src/core/guerra): comprar la paz, pedirla, ofrecer una prenda o una boda (lo valida guerra/index.ts). */
+  | Extract<Command, { type: "guerra" }>
+  /** Fase 8e (criaturas, contrato C0): sin manejador todavía; el worker la reenvía cuando un tramo la atienda. */
+  | import("./criaturas/api").CriaturaCommand;
 
 export type ToSim =
   /**
@@ -134,6 +138,8 @@ export type ToSim =
    * se puede mandar otra vez con on para cambiarlos sin volver a empezar.
    */
   | { type: "tres"; on: boolean; z0?: number; z1?: number; cx?: number; cy?: number }
+  /** Fase 9a, `?demo=guerra`: la escalada con el clan más cercano ("afilan", "enviado" o "paz"; src/client/guerra-demo.ts). */
+  | { type: "demo_guerra"; caso?: string }
   /** Fase 9, tramo 9c (src/core/elaboracion/armas.ts): "Armar a todos" (lo decide el jugador) o que solo se arme la guardia. */
   | { type: "armar"; on: boolean };
 
@@ -719,6 +725,8 @@ export interface Snapshot {
   tres?: TresFoto;
   /** Fase 9 (contrato en guerra/api.ts): guerra y paz para el panel ⚔ (lo llenan 9a y 9b; lo dibuja 9f). */
   guerra?: GuerraView;
+  /** Fase 8e (criaturas, contrato C0): bestiario, Grandes, rastros, nidos y velos. Solo cuando cambia; nadie lo llena aún. */
+  criaturas?: import("./criaturas/api").CriaturasVista;
 }
 
 /**
@@ -1007,6 +1015,8 @@ export interface TresFoto {
   pendientes: number;
   /** ms que tomó armar esto en el worker. */
   ms: number;
+  /** "Magia y dioses" (MD5): altares, luces y avatar de los niveles pedidos. Ausente hasta MD1/MD5. */
+  dioses?: import("./dioses/api").DiosesFoto;
 }
 
 /**

@@ -152,6 +152,10 @@ export type Command =
   | { type: "ciudad"; act: "trato"; id: number; a: number }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
   | SaberCommand
+  /** Fase 9a (src/core/guerra): la paz que se compra, pedir la paz, ofrecer una prenda de paz u ofrecer una boda a un clan. */
+  | { type: "guerra"; act: "comprar" | "paz" | "prenda" | "boda"; clan: number }
+  /** Fase 8e (src/core/criaturas/api.ts): cazar, criar, lindero, ofrenda, cacería… (contrato C0, sin manejador aún). */
+  | import("./criaturas/api").CriaturaCommand
   /** Fase 9, tramo 9c (src/core/elaboracion/armas.ts): "Armar a todos" (on) o que solo se arme la guardia. */
   | { type: "armar"; on: boolean };
 

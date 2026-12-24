@@ -29,6 +29,7 @@
  * aritmética entera.
  */
 import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
+import { installGuerra, GUERRA_BLOB, parseGuerraBlob } from "../guerra";
 import { dificultadDe, type DificultadId } from "../../content/dificultad";
 import type { Sim } from "../sim";
 import { PathFinder } from "../path";
@@ -103,6 +104,11 @@ export { huertosOf, type BancalView } from "./huertos";
 export { type WinterOutlook } from "./seasons";
 
 const states = new WeakMap<Sim, SystemsState>();
+/** El buscador de caminos de cada partida (para los módulos que se instalan fuera de aquí: las ruinas de la 8b). */
+const pathfinders = new WeakMap<Sim, PathFinder>();
+export function pathfinderOf(sim: Sim): PathFinder | undefined {
+  return pathfinders.get(sim);
+}
 const reaches = new WeakMap<Sim, ReachWatch>();
 
 /**
@@ -218,6 +224,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[HISTORIA_SABE_BLOB]) parseSabeBlob(blobs[HISTORIA_SABE_BLOB]);
     if (blobs?.[EXTERIOR_BLOB]) parseExteriorBlob(blobs[EXTERIOR_BLOB]);
     if (blobs?.[RUINAS_BLOB]) parseRuinasBlob(blobs[RUINAS_BLOB]);
+    if (blobs?.[GUERRA_BLOB]) parseGuerraBlob(blobs[GUERRA_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -231,6 +238,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   const pf = new PathFinder(sim.map);
   const st = new SystemsState(sim.map, sim.agents);
   states.set(sim, st);
+  pathfinders.set(sim, pf);
   const assigner = new Assigner(sim, st, pf);
   const ensure = () => st.extra.ensure(sim.agents);
   installCommands(sim, st, pf);
@@ -302,7 +310,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 6b-3 (aire.ts): humo por cuarto, chimeneas y el viento del día (bloque "aire").
   installAire(sim, st);
   // El sitio ideal (sitio.ts, Ficha 14 de "Construcción"): el evaluador de sitio, la tina que quedó junto a las camas (bloque "sitio-ideal").
-  installSitio(sim, st);
+  installSitio(sim, st, pf);
   // El plano de la colonia (plano.ts, ficha 15 de Construcción): zonas que crecen con las condiciones (bloque "plano").
   installPlano(sim, st);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
@@ -369,6 +377,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.world !== false) installHistoria(sim);
   // Fase 8 (src/core/exterior): lo que pasa fuera, los rumores, las huestes y la dificultad (bloque "exterior").
   if (opts.world !== false && opts.exterior !== false) installExterior(sim, opts.dificultad);
+  // Fase 9a (src/core/guerra): ganas de guerra, enviado, guerra y paz (bloque "guerra"). Después del mundo exterior.
+  if (opts.world !== false && opts.exterior !== false) installGuerra(sim, st);
   // Estado vivo (vivo.ts): trabajos, caminos, cursores, cuadrilla… Guardar a mitad y seguir = no guardar.
   registerLiveState(sim, { st, assigner, flight, forager, reach, stone, crew });
   if (live) {

@@ -9,6 +9,8 @@
 import { Tile } from "../core/map";
 import { TRES_B } from "../core/protocol";
 import { colorDe, CULTIVO, HOJA, HOJA_OSCURA, type C3 } from "./colores";
+import { manchas } from "./aspecto";
+import { MATERIAL_DEFS } from "../core/materials";
 import type { Armador as ArmadorApi, CasillaMalla, Detalle, Mapa3, PiezaMalla } from "./modelos/api";
 
 export type { Mapa3 };
@@ -86,6 +88,38 @@ class Armador implements ArmadorApi {
     else { I[this.ni++] = v + 1; I[this.ni++] = v + 2; I[this.ni++] = v + 3; I[this.ni++] = v + 1; I[this.ni++] = v + 3; I[this.ni++] = v; }
     this.nv += 4;
   }
+  /** Cuadrilátero de cuatro puntos cualesquiera (p0 → p3 en orden), con la normal dada. */
+  quad4(p0: readonly number[], p1: readonly number[], p2: readonly number[], p3: readonly number[], nx: number, ny: number, nz: number, c: readonly number[]): void {
+    if ((this.nv + 4) * 3 > this.pos.length || this.ni + 6 > this.idx.length) this.crecer();
+    const v = this.nv, P = this.pos, N = this.nor, C = this.col, ps = [p0, p1, p2, p3];
+    for (let k = 0; k < 4; k++) {
+      const o = (v + k) * 3;
+      P[o] = ps[k][0]; P[o + 1] = ps[k][1]; P[o + 2] = ps[k][2];
+      N[o] = nx * 127; N[o + 1] = ny * 127; N[o + 2] = nz * 127;
+      C[o] = c[k * 3]; C[o + 1] = c[k * 3 + 1]; C[o + 2] = c[k * 3 + 2];
+    }
+    const I = this.idx;
+    I[this.ni++] = v; I[this.ni++] = v + 1; I[this.ni++] = v + 2; I[this.ni++] = v; I[this.ni++] = v + 2; I[this.ni++] = v + 3;
+    this.nv += 4;
+  }
+  /** Triángulo a, b, c (antihorario visto desde afuera) con un color por vértice. */
+  tri(ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number, c: readonly number[]): void {
+    if ((this.nv + 3) * 3 > this.pos.length || this.ni + 3 > this.idx.length) this.crecer();
+    const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const L = Math.hypot(nx, ny, nz) || 1;
+    nx /= L; ny /= L; nz /= L;
+    const v = this.nv, P = this.pos, N = this.nor, C = this.col;
+    const xs = [ax, bx, cx], ys = [ay, by, cy], zs = [az, bz, cz];
+    for (let k = 0; k < 3; k++) {
+      const o = (v + k) * 3;
+      P[o] = xs[k]; P[o + 1] = ys[k]; P[o + 2] = zs[k];
+      N[o] = nx * 127; N[o + 1] = ny * 127; N[o + 2] = nz * 127;
+      C[o] = c[k * 3]; C[o + 1] = c[k * 3 + 1]; C[o + 2] = c[k * 3 + 2];
+    }
+    this.idx[this.ni++] = v; this.idx[this.ni++] = v + 1; this.idx[this.ni++] = v + 2;
+    this.nv += 3;
+  }
   /** Caja con las caras que pide `caras` (bits: 1 arriba, 2 -X, 4 +X, 8 -Z, 16 +Z). */
   caja(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: readonly [number, number, number], caras = 31, oscuro = 0.8): void {
     const top = [c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2]];
@@ -143,6 +177,112 @@ function piezasDe(lista: readonly PiezaMalla[]): (PiezaMalla[] | undefined)[] {
 }
 const casilla: CasillaMalla = { m: null as unknown as Mapa3, x: 0, y: 0, z: 0, i: 0, tile: 0, mat: 0, mark: 0, piso: 0, ruido: (k) => ruido(casilla.x, casilla.y, casilla.z, k + 100), detalle: "alto" };
 
+// --- Suelo y tapa sin damero (decisión "Vista 3D: gráficos", 2026-12-23) ---
+
+/** El color del suelo (cara de arriba) de la casilla maciza (x, y, z) bajo un nivel abierto, o null si no es suelo. */
+function sueloDe(m: Mapa3, x: number, y: number, z: number): C3 | null {
+  if (!maciza(m, x, y, z) || maciza(m, x, y, z - 1)) return null;
+  const W = m.w, H = m.h, i = (z * H + y) * W + x;
+  const c = colorDe(m.tiles[i], m.mats[i]);
+  if (z === 0) return c;
+  const ia = i - W * H, ta = m.tiles[ia];
+  if (ta === Tile.Farm) return colorDe(Tile.Farm, 0);
+  if (ta === Tile.Water || !m.mats[ia]) return c;
+  // Bajo un árbol, una mata o un peñasco, el suelo de al lado (la cubierta del bioma).
+  let ma = m.mats[ia];
+  if (ta !== Tile.Open) for (const [dx, dy] of VECINOS) {
+    const xx = x + dx, yy = y + dy;
+    if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+    const k = ia + dy * W + dx;
+    if (m.tiles[k] === Tile.Open && m.mats[k]) { ma = m.mats[k]; break; }
+  }
+  return colorDe(Tile.Open, ma);
+}
+
+/** Caché del suelo de la región que se malla (la casilla y su borde de una): cada suelo se calcula una vez. */
+const cacheSuelo = { x0: 0, y0: 0, z: -1, ancho: 0, alto: 0, m: null as Mapa3 | null, est: new Uint8Array(0), col: new Float32Array(0) };
+function prepararSuelo(m: Mapa3, x0: number, y0: number, x1: number, y1: number, z: number): void {
+  const C = cacheSuelo;
+  C.m = m; C.x0 = x0 - 1; C.y0 = y0 - 1; C.z = z; C.ancho = x1 - x0 + 2; C.alto = y1 - y0 + 2;
+  const n = C.ancho * C.alto;
+  if (C.est.length < n) { C.est = new Uint8Array(n); C.col = new Float32Array(n * 3); }
+  C.est.fill(0, 0, n);
+}
+/** El suelo de (x, y) del nivel z desde la caché (null si no es suelo). */
+function sueloEn(m: Mapa3, x: number, y: number, z: number, _x0: number, _y0: number, _z: number): C3 | null {
+  const C = cacheSuelo;
+  const lx = x - C.x0, ly = y - C.y0;
+  if (C.m !== m || z !== C.z || lx < 0 || ly < 0 || lx >= C.ancho || ly >= C.alto) return sueloDe(m, x, y, z);
+  const k = ly * C.ancho + lx;
+  if (C.est[k] === 0) {
+    const c = x >= 0 && y >= 0 && x < m.w && y < m.h ? sueloDe(m, x, y, z) : null;
+    C.est[k] = c ? 1 : 2;
+    if (c) { C.col[k * 3] = c[0]; C.col[k * 3 + 1] = c[1]; C.col[k * 3 + 2] = c[2]; }
+  }
+  return C.est[k] === 1 ? [C.col[k * 3], C.col[k * 3 + 1], C.col[k * 3 + 2]] : null;
+}
+
+/** Esquina (vx, vy) de una cara de suelo: promedio de los suelos que la tocan, manchas suaves, AO y un pelo de azar. */
+function esquinaSuelo(out: number[], o: number, m: Mapa3, vx: number, vy: number, z: number, x0: number, y0: number, propio: C3, ao: number): void {
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) {
+    const s = sueloEn(m, vx + dx, vy + dy, z, x0, y0, z);
+    if (s) { r += s[0]; g += s[1]; b += s[2]; n++; }
+  }
+  if (!n) { r = propio[0]; g = propio[1]; b = propio[2]; n = 1; }
+  r /= n; g /= n; b /= n;
+  // Pasto: manchas más secas (amarillentas) y más frescas, de varias casillas de ancho.
+  if (g > r * 1.12 && g > b * 1.2) {
+    const seco = manchas(vx, vy, 3) * 0.75;
+    r += (r * 1.2 + 8 - r) * seco; b += (b * 0.8 - b) * seco;
+  }
+  const br = (0.84 + 0.26 * manchas(vx, vy, 1)) * ao * (1 + (ruido(vx, vy, z, 7) - 0.5) * 0.05);
+  out[o] = cl(r * br); out[o + 1] = cl(g * br); out[o + 2] = cl(b * br);
+}
+
+const PIZARRA: C3 = [100, 97, 104];
+/**
+ * Esquina de la tapa del corte: pizarra tibia con un poco del color de su roca y mucho del de las menas y gemas (que
+ * importan), sin promediar con las vecinas (las menas quedan nítidas), con manchas suaves continuas (sin damero).
+ */
+function esquinaTapa(out: number[], o: number, m: Mapa3, x: number, y: number, z: number, vx: number, vy: number): void {
+  const i = (z * m.h + y) * m.w + x, t = m.tiles[i], mat = m.mats[i];
+  const c = colorDe(t, mat), d = MATERIAL_DEFS[mat];
+  // Las menas y gemas se leen nítidas; los hongos (comida) un poco; roca y tierra casi iguales (no es damero).
+  const k = t === Tile.Ore || d?.kind === "mineral" || d?.kind === "gema" ? 0.62 : t === Tile.Fungus ? 0.4 : 0.1;
+  const br = 0.84 + 0.2 * manchas(vx, vy, 11 + z);
+  out[o] = cl((PIZARRA[0] + (c[0] - PIZARRA[0]) * k) * br);
+  out[o + 1] = cl((PIZARRA[1] + (c[1] - PIZARRA[1]) * k) * br);
+  out[o + 2] = cl((PIZARRA[2] + (c[2] - PIZARRA[2]) * k) * br);
+}
+
+const HIERBA = 29;
+const mata = new Array<number>(9).fill(0);
+/** Matas de hierba (detalle alto): 1 o 2 por casilla en la mitad del pasto, tres hojas de tres caras cada una. */
+function matas(a: Armador, m: Mapa3, x: number, y: number, ia: number, Y: number, ct: C3): void {
+  if (m.tiles[ia] !== Tile.Open || m.mats[ia] !== HIERBA) return;
+  const r = ruido(x, y, 0, 40);
+  if (r > 0.5) return;
+  const n = r < 0.18 ? 2 : 1;
+  for (let j = 0; j < n; j++) {
+    const bx = x + 0.18 + ruido(x, y, j, 41) * 0.64, bz = y + 0.18 + ruido(x, y, j, 42) * 0.64;
+    for (let h = 0; h < 3; h++) {
+      const a0 = ruido(x, y, j * 3 + h, 43) * 6.283, alto = 0.1 + ruido(x, y, j * 3 + h, 44) * 0.13, w = 0.035;
+      const lx = Math.cos(a0) * 0.07, lz = Math.sin(a0) * 0.07;
+      const ox = bx + Math.cos(a0) * 0.05, oz = bz + Math.sin(a0) * 0.05;
+      const tx = ox + lx, ty = Y + alto, tz = oz + lz;
+      for (let f = 0; f < 3; f++) {
+        const p = a0 + (f * 2.0944), q = a0 + ((f + 1) * 2.0944);
+        const ax = ox + Math.cos(p) * w, az = oz + Math.sin(p) * w, bx2 = ox + Math.cos(q) * w, bz2 = oz + Math.sin(q) * w;
+        for (let k = 0; k < 2; k++) { mata[k * 3] = ct[0] * 0.8; mata[k * 3 + 1] = ct[1] * 0.84; mata[k * 3 + 2] = ct[2] * 0.76; }
+        mata[6] = cl(ct[0] * 1.18 + 14); mata[7] = cl(ct[1] * 1.12 + 10); mata[8] = cl(ct[2] * 0.85);
+        // Afuera: (b − a) × (t − a) apunta hacia afuera si el giro es horario visto desde arriba.
+        a.tri(bx2, Y, bz2, ax, Y, az, tx, ty, tz, mata);
+      }
+    }
+  }
+}
+
 /**
  * Tramo 2: malla de la región [x0, x1) × [y0, y1) del nivel z (un lote de varios bloques: menos llamadas de dibujo).
  * `piezas` (del registro de modelos) dibujan las casillas que les toca en vez de la forma por defecto.
@@ -153,6 +293,7 @@ export function mallarRegion(m: Mapa3, x0: number, y0: number, x1: number, y1: n
   const cs = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   const Y0 = -z, Y1 = -z + 1;
   const pz = piezas.length ? piezasDe(piezas) : null;
+  prepararSuelo(m, x0, y0, x1, y1, z);
   for (let y = y0; y < y1 && y < H; y++)
     for (let x = x0; x < x1 && x < W; x++) {
       const i = (z * H + y) * W + x;
@@ -160,30 +301,12 @@ export function mallarRegion(m: Mapa3, x0: number, y0: number, x1: number, y1: n
       const marcada = m.marks[i] !== 0;
       if (maciza(m, x, y, z)) {
         let c = colorDe(t, mat);
-        const jc = 0.9 + ruido(x, y, z, 1) * 0.2;
+        // Variación por bloque solo en las paredes (la piedra cambia de bloque a bloque); arriba, el ruido suave.
+        const jc = 0.95 + ruido(x, y, z, 1) * 0.1;
         c = [c[0] * jc, c[1] * jc, c[2] * jc];
         if (t === Tile.Ore && ruido(x, y, z, 2) < 0.5) c = [c[0] * 1.25, c[1] * 1.2, c[2] * 1.1];
         if (marcada) c = [c[0] * 0.6 + MARCA[0] * 0.4, c[1] * 0.6 + MARCA[1] * 0.4, c[2] * 0.6 + MARCA[2] * 0.4];
-        // Arriba: el suelo del nivel de encima (si está abierto) toma su material (la hierba, el granito excavado).
         const arribaMaciza = maciza(m, x, y, z - 1);
-        let ct: C3 = c;
-        if (z > 0 && !arribaMaciza) {
-          const ia = i - W * H, ta = m.tiles[ia];
-          if (ta === Tile.Farm) ct = colorDe(Tile.Farm, 0);
-          else if (ta !== Tile.Water && m.mats[ia]) {
-            // Bajo un árbol, una mata o un peñasco, el suelo de al lado (la cubierta del bioma).
-            let ma = m.mats[ia];
-            if (ta !== Tile.Open) for (const [dx, dy] of VECINOS) {
-              const xx = x + dx, yy = y + dy;
-              if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
-              const k = ia + dy * W + dx;
-              if (m.tiles[k] === Tile.Open && m.mats[k]) { ma = m.mats[k]; break; }
-            }
-            const ca = colorDe(Tile.Open, ma);
-            ct = [ca[0] * jc, ca[1] * jc, ca[2] * jc];
-          }
-          if (m.marks[ia]) ct = [ct[0] * 0.6 + MARCA[0] * 0.4, ct[1] * 0.6 + MARCA[1] * 0.4, ct[2] * 0.6 + MARCA[2] * 0.4];
-        }
         // Cara de arriba con sombra de esquina (AO) según lo macizo del nivel de encima.
         const zu = z - 1;
         const aoDe = (cx: number, cy: number) => {
@@ -192,25 +315,38 @@ export function mallarRegion(m: Mapa3, x0: number, y0: number, x1: number, y1: n
           return AO[a && b ? 0 : 3 - (a + b + k)];
         };
         if (!arribaMaciza) {
-          esquina(cs, 0, ct, aoDe(0, 0), x, y, z, 0.16);
-          esquina(cs, 3, ct, aoDe(0, 1), x, y + 1, z, 0.16);
-          esquina(cs, 6, ct, aoDe(1, 1), x + 1, y + 1, z, 0.16);
-          esquina(cs, 9, ct, aoDe(1, 0), x + 1, y, z, 0.16);
-          (z === 0 ? opaca : arriba).quad(x, Y1, y, 0, 0, 1, 1, 0, 0, 0, 1, 0, cs);
+          // Arriba: el suelo del nivel de encima. Cada esquina promedia el suelo de las casillas que la comparten
+          // (transición suave entre tipos de suelo, sin damero) y lleva manchas de ruido suave.
+          const marcaArriba = z > 0 ? m.marks[i - W * H] !== 0 : marcada;
+          const ct = sueloEn(m, x, y, z, x0, y0, z) ?? c;
+          for (let k = 0; k < 4; k++) {
+            const cx = k === 2 || k === 3 ? 1 : 0, cy = k === 1 || k === 2 ? 1 : 0;
+            esquinaSuelo(cs, k * 3, m, x + cx, y + cy, z, x0, y0, ct, aoDe(cx, cy));
+            if (marcaArriba) for (let j = 0; j < 3; j++) cs[k * 3 + j] = cs[k * 3 + j] * 0.6 + MARCA[j] * 0.4;
+          }
+          const dest = z === 0 ? opaca : arriba;
+          dest.quad(x, Y1, y, 0, 0, 1, 1, 0, 0, 0, 1, 0, cs);
+          if (detalle === "alto" && z === 1 && !marcaArriba) matas(dest, m, x, y, i - W * H, Y1, ct);
         }
         if (z > 0) {
-          // Tapa del corte: piedra apagada (la mitad hacia un gris tibio) para que lo excavado y lo abierto resalten.
-          const f = 0.6;
-          const g: C3 = [c[0] * 0.22 + 92, c[1] * 0.22 + 86, c[2] * 0.22 + 80];
-          esquina(cs, 0, g, f, x, y, z, 0.1); esquina(cs, 3, g, f, x, y + 1, z, 0.1);
-          esquina(cs, 6, g, f, x + 1, y + 1, z, 0.1); esquina(cs, 9, g, f, x + 1, y, z, 0.1);
+          // Tapa del corte: piedra de tono propio (pizarra tibia) con un poco del color del material (más en las menas),
+          // promediada por esquina y con manchas suaves: se lee como un plano, y lo excavado y lo abierto resaltan.
+          for (let k = 0; k < 4; k++) {
+            const cx = k === 2 || k === 3 ? 1 : 0, cy = k === 1 || k === 2 ? 1 : 0;
+            esquinaTapa(cs, k * 3, m, x, y, z, x + cx, y + cy);
+            if (marcada) for (let j = 0; j < 3; j++) cs[k * 3 + j] = cs[k * 3 + j] * 0.6 + MARCA[j] * 0.4;
+          }
           tapa.quad(x, Y1, y, 0, 0, 1, 1, 0, 0, 0, 1, 0, cs);
         }
-        // Lados hacia lo abierto (y en el borde del mapa: el corte de la maqueta). Abajo más oscuro.
+        // Lados hacia lo abierto (y en el borde del mapa: el corte de la maqueta). Abajo más oscuro y con estratos.
         const lado = (bbtt: boolean, px: number, pz: number, ux: number, uy: number, uz: number, vx: number, vy: number, vz: number, nx: number, nz: number) => {
-          const f = bbtt ? [0.7, 0.7, 0.92, 0.92] : [0.7, 0.92, 0.92, 0.7];
+          const f = bbtt ? [0.66, 0.66, 0.9, 0.9] : [0.66, 0.9, 0.9, 0.66];
           const vxs = [px, px + ux, px + ux + vx, px + vx], vzs = [pz, pz + uz, pz + uz + vz, pz + vz], vys = [0, uy, uy + vy, vy];
-          for (let k = 0; k < 4; k++) esquina(cs, k * 3, c, f[k], vxs[k], vzs[k], z + 1 - vys[k], 0.22);
+          for (let k = 0; k < 4; k++) {
+            const hondo = z + 1 - vys[k];
+            const estrato = 0.9 + 0.1 * Math.sin(hondo * 2.3 + manchas(vxs[k], vzs[k], 5) * 7);
+            esquina(cs, k * 3, c, f[k] * estrato, vxs[k], vzs[k], hondo, 0.08);
+          }
           opaca.quad(px, Y0, pz, ux, uy, uz, vx, vy, vz, nx, 0, nz, cs);
         };
         if (!maciza(m, x - 1, y, z)) lado(true, x, y, 0, 0, 1, 0, 1, 0, -1, 0);

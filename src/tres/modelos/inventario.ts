@@ -15,6 +15,7 @@ import {
 import { Tile, Mark } from "../../core/map";
 import { HAND_NAMES } from "../../art/dwarf";
 import { SPECIES } from "../../core/systems/fauna";
+import { ESPECIES_3D } from "./fauna";
 
 /** Escena de mentira: el mapa (un nivel) y las capas de la foto, para armar un `FotoModelos`. */
 export class Escena {
@@ -118,6 +119,7 @@ add(COL, "Visitantes (comerciantes)", "acampados con su tienda", "colono", "slow
 
 // ---------------------------------------------------------------- fauna
 SPECIES.forEach((s, sp) => {
+  if (sp >= ESPECIES_3D.length) return; // 8e: las criaturas fantásticas suman su modelo en el tramo C6
   add("Fauna", s.name, s.dangerous ? "fiera (ojos rojos)" : "", "fauna", "fauna / tres.fauna", (e, x, y) => e.animales.push({ id: sp, sp, x, y, z: 0, yaw: 0.6, flags: s.dangerous ? FA_DANGEROUS : 0 }));
 });
 add("Fauna", "corzuelo", "cría", "fauna", "FA_YOUNG", (e, x, y) => e.animales.push({ id: 50, sp: 0, x, y, z: 0, yaw: 0.6, flags: FA_YOUNG }));
@@ -158,6 +160,10 @@ obj("Mueble: mesa", "buena", 15, 11 * 8 + 2);
 obj("Mueble: arcón", "fino", 15, 12 * 8 + 3);
 obj("Mueble: estante", "común", 15, 13 * 8 + 1);
 obj("Nicho con pieza de prueba", "vasija", 16, 7);
+obj("Montón de leña", "lleno", 19, 27);
+obj("Montón de leña", "casi vacío", 19, 4);
+obj("Montón de leña", "vacío", 19, 0);
+obj("Tumba sin piedra", "montículo de tierra", 20, 0);
 add(OB, "Manta doblada sobre la cama", "", "objetos", "oficios 17", (e, x, y) => e.push("oficios", x, y, 17));
 add(OB, "Tablas secándose", "", "objetos", "oficios 18", (e, x, y) => e.push("oficios", x, y, 18));
 add(OB, "Humo del ahumadero, horno, fosa y tina", "partículas", "humo", "vista n > 0", (e, x, y) => e.push("vista", 13, x, y, 1));

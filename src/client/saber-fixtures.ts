@@ -5,7 +5,7 @@
  */
 import type { EraView, MedidorView } from "../core/saber/api";
 import type { SaberData, Candidate, UICard } from "../core/protocol";
-import { EVENTOS_ERAS } from "../content/eras";
+import { EVENTOS_ERAS, NOTA_EXCEDENTE, RACIONES_EXCEDENTE } from "../content/eras";
 import { crisisOptionNotes } from "./crisis-notes";
 
 export const DEMO_SABER: SaberData = {
@@ -121,7 +121,7 @@ export const DEMO_CANDIDATES: Candidate[] = [
 ];
 
 /** Partes con su máximo (`max`): si el núcleo lo manda, la pantalla muestra lo que falta (REV5-03). */
-type R = { label: string; value: number; max?: number };
+type R = { label: string; value: number; max?: number; nota?: string };
 const meter = (id: MedidorView["id"], label: string, value: number, threshold: number, floor: number, reasons: R[]): MedidorView => ({
   id, label, value, threshold, floor, reasons,
 });
@@ -139,7 +139,7 @@ export function demoEra(
       { label: "hogueras encendidas (2 de 2)", value: 35, max: 35 },
       { label: "comida guardada (24 días por enano)", value: 16, max: 20 },
       { label: "combustible (14)", value: 8, max: 10 },
-      { label: "1 año con excedente", value: 12, max: 35 },
+      { label: "años con excedente (1 de 3)", value: 12, max: 35, nota: NOTA_EXCEDENTE(RACIONES_EXCEDENTE, 6, 41) },
       ...(opts.weak ? [{ label: "se aguanta el frío", value: -10 }] : []),
     ]),
     meter("poblacion", "Población", opts.near ? 66 : 48, 60, 20, [

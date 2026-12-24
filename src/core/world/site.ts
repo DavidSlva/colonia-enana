@@ -70,8 +70,8 @@ export interface SiteParams {
 export interface RuinaLocal {
   s: number;
   t: "aldea" | "fortaleza" | "mina" | "santuario";
-  c: "guerra" | "hambre" | "peste" | "crecida" | "derrumbe" | "frio" | "abandono";
-  r: ("tiestos" | "escoria" | "pesas" | "muescas" | "huesos" | "muro" | "tumbas" | "hogar")[];
+  c: "guerra" | "hambre" | "peste" | "crecida" | "derrumbe" | "frio" | "abandono" | "bestia";
+  r: ("tiestos" | "escoria" | "pesas" | "muescas" | "huesos" | "muro" | "tumbas" | "hogar" | "garras")[];
   dx: number;
   dy: number;
   n: number;

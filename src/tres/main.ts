@@ -3,7 +3,7 @@
  * el resto de la pantalla del juego. Sirve para medir (?bench=1) y para mirar el motor solo.
  *
  * Parámetros: ?calidad=alta|baja|minima, ?seed=N, ?noche=1, ?bench=1, ?nivel=N, ?cavar=1, ?sombras=0|1, ?aa=0|1,
- * ?escala=0.5, ?debajo=N.
+ * ?escala=0.5, ?debajo=N, ?hora=0..1, ?graficos=efecto:0|1,…
  */
 import {
   A_X, A_Y, BASE_TPS, type FromSim, type Snapshot, type ToSim, type TileMsg, type PersonMsg,
@@ -190,3 +190,7 @@ async function bench(): Promise<void> {
 }
 if (BENCH) void bench();
 (window as unknown as { tres: unknown }).tres = { vista, send };
+
+// Aspecto (2026-12-23): ?hora=0.75 fija la hora de la luz; ?graficos=cielo:0,halos:1 prende o apaga efectos sueltos.
+if (qs.has("hora")) vista.horaFija = Number(qs.get("hora"));
+if (qs.has("graficos")) vista.ponerGraficos(Object.fromEntries((qs.get("graficos") ?? "").split(",").filter(Boolean).map((p) => { const [k, v] = p.split(":"); return [k, v !== "0"]; })));

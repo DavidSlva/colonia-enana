@@ -464,6 +464,8 @@ export const THOUGHTS = [
   { id: "olor_tina", label: "Duerme cerca de la tina de curtir: huele fuerte", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
   // Ficha G32: las abarcas del abrigo de cuero curtido, en la estación fría (agregado al final: el orden se guarda)
   { id: "pies_secos", label: "Pies secos en sus abarcas", mood: 1, duration: D, stack: 1, stackPct: 0, memory: null },
+  // Cabos de la fase 8 (sitio.ts, tumbas apartadas): duerme o come junto a las tumbas (agregado al final: el orden se guarda)
+  { id: "tumbas_cerca", label: "Duerme o come junto a las tumbas", mood: -1, duration: D, stack: 1, stackPct: 0, memory: null },
   // Fase 9, tramo 9c (src/core/elaboracion/armas.ts; agregados al final: el orden se guarda)
   { id: "todos_armados", label: "Todos andan armados: se nota la tensión", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "corte_arma", label: "Se cortó con un arma", mood: -3, duration: D * 2, stack: 1, stackPct: 0, memory: null },

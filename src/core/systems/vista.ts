@@ -43,6 +43,7 @@ import { saberOf } from "../saber";
 import { SKILLS } from "../people/api";
 import { ponerVistaGanchos } from "./vista-ganchos";
 import { FALTA_VERSE, OBJETO, TABLA, MUDAR_NO } from "../../content/vista";
+import { SITIO2 } from "../../content/sitio";
 import { SKILL_LABEL } from "../people/api";
 
 export const VISTA_BLOB = "vista";
@@ -69,7 +70,14 @@ export const OBJ_BANCO = 11, OBJ_LASCAS = 12;
  * cuarto por su gancho (`mueblesHook` de obras.ts), no como "cosas del saber".
  */
 export const OBJ_TINA = 13, OBJ_TELAR = 14, OBJ_MUEBLE = 15, OBJ_NICHO = 16;
-const OBJ_ULTIMO = OBJ_NICHO;
+/**
+ * Cabos de la fase 8 (2026-12-23, sitio.ts): el montón de leña (n = combustible guardado, hasta 99) y la tumba sin
+ * piedra (montículo; p = el difunto). 17 y 18 no se usan aquí: son la manta y las tablas de `Snapshot.oficios`.
+ */
+export const OBJ_LENA = 19, OBJ_TUMBA = 20;
+/** Cada cuántos días se pudre 1 de la leña mojada. */
+export const LENA_PUDRE_DIAS = 10;
+const OBJ_ULTIMO = OBJ_TUMBA;
 /** Una marca de Demoler o Pulir no muda el objeto: lo lleva (o lo deja) un colono (systems/construir.ts). */
 const espera = (mk: number): boolean => mk === Mark.Quitar || mk === Mark.Pulir || mk === Mark.Grabar;
 /** Menú 🔨, Demoler: dónde busca otro lugar cada objeto (entre rmin y rmax casillas del fuego; contra la roca). */
@@ -86,6 +94,7 @@ const MUDAR: Readonly<Record<number, [number, number, boolean]>> = {
   [OBJ_TELAR]: [2, 5, true],
   [OBJ_MUEBLE]: [1, 3, true],
   [OBJ_NICHO]: [1, 3, true],
+  [OBJ_LENA]: [2, 3, true],
 };
 /** Ficha 15: qué tipo de obra es cada objeto para el plano de la colonia (`planoHook` de plano.ts). */
 const PLANO_TIPO: Readonly<Record<number, string>> = {
@@ -102,6 +111,7 @@ const PLANO_TIPO: Readonly<Record<number, string>> = {
   [OBJ_LASCAS]: "lascas",
   [OBJ_TINA]: "tina",
   [OBJ_TELAR]: "telar",
+  [OBJ_LENA]: "lena",
 };
 /** Comida cruda que guarda cada vasija; cuántas se hacen como mucho; una de cada VASIJA_ROMPE se rompe por día. */
 export const VASIJA_CAP = 25;
@@ -189,6 +199,9 @@ interface SavedBlock {
   objs?: number[][];
   objDia?: number;
 }
+
+/** La tarjeta de un objeto con su línea del sitio ideal (lo que le falta o lo que cumple), si la hay. */
+const conSitio = (texto: string, sitio: string | null | undefined): string => (sitio ? `${texto} ${sitio}` : texto);
 
 const modules = new WeakMap<Sim, Vista>();
 
@@ -479,7 +492,10 @@ export class Vista {
     const nv = v ? this.cuantas(v) : 0;
     if (nv > 0) red += raw <= 0 ? CONSERVA_VASIJAS : Math.floor((CONSERVA_VASIJAS * Math.min(raw, nv * VASIJA_CAP)) / raw);
     if (this.humea()) red += CONSERVA_HUMO;
-    if (this.estantesSirven()) red += CONSERVA_DESPENSA;
+    if (this.estantesSirven()) {
+      const e = this.objeto(OBJ_ESTANTES)!;
+      red += this.sitioMaloHook?.(OBJ_ESTANTES, e.pos) ? Math.floor(CONSERVA_DESPENSA / 2) : CONSERVA_DESPENSA;
+    }
     return red;
   }
 
@@ -493,6 +509,10 @@ export class Vista {
 
   /** El sitio ideal (sitio.ts): lo que suma o resta a un objeto de tipo `t` en la casilla `i` (olor de la tina, plano). */
   sitioHook: ((t: number, i: number) => number) | null = null;
+  /** El sitio ideal: la línea de la tarjeta (lo que le falta o lo que cumple) de la despensa, la leña y las tumbas. */
+  sitioTarjetaHook: ((t: number, i: number) => string | null) | null = null;
+  /** El sitio ideal: ¿el sitio lo daña? (la despensa húmeda o pegada al fuego conserva la mitad; la leña mojada se pudre) */
+  sitioMaloHook: ((t: number, i: number) => boolean) | null = null;
 
   /** El sitio ideal: el mejor lugar para el objeto de tipo `t` (su radio de siempre junto al fuego más viejo), o -1. */
   buscarLugar(t: number): number {
@@ -551,7 +571,7 @@ export class Vista {
   mudarObjeto(i: number, probar: boolean): string | null {
     const o = i === this.tabla ? null : this.objetoEn(i);
     if (i !== this.tabla && !o) return MUDAR_NO.nada;
-    if (o && o.t === OBJ_PIEDRA) return MUDAR_NO.piedra;
+    if (o && (o.t === OBJ_PIEDRA || o.t === OBJ_TUMBA)) return MUDAR_NO.piedra;
     const hp = this.hogueraVieja();
     const near = hp >= 0 ? hp : i;
     const [rmin, rmax, wall] = o ? (MUDAR[o.t] ?? [2, TABLA_R, true]) : [2, TABLA_R, true];
@@ -601,7 +621,7 @@ export class Vista {
         this.quitar(o);
         continue;
       }
-      if (o.t === OBJ_PIEDRA || this.libre(o.pos) || espera(m.marks[o.pos])) continue;
+      if (o.t === OBJ_PIEDRA || o.t === OBJ_TUMBA || this.libre(o.pos) || espera(m.marks[o.pos])) continue;
       const near = hp >= 0 ? hp : o.pos;
       this.ocupadas.delete(o.pos);
       const to = o.t === OBJ_ESTANTES ? this.lugar(near, 3, 6, true, o.t) : this.lugar(near, 2, TABLA_R, o.t !== OBJ_HORNO, o.t);
@@ -623,6 +643,7 @@ export class Vista {
     nuevo(OBJ_HORNO, "horno", "", 2, 3, false); // su primera vez es la primera tanda (stoneage.ts)
     nuevo(OBJ_ESTANTES, "almacen", "despensa", 3, 6, true);
     nuevo(OBJ_CIRCULO, "consejo", "", 2, TABLA_R, false); // su primera vez es la primera discusión que zanja
+    this.lenaDelDia(hp);
     // Vasijas: el alfarero (quien sabe barro cocido) cuece una por día hasta cubrir lo crudo guardado.
     let v = this.objeto(OBJ_VASIJAS);
     if (this.vasijasHook) {
@@ -657,6 +678,28 @@ export class Vista {
     }
   }
 
+  /**
+   * El montón de leña (sitio.ts): con una hoguera encendida y combustible guardado aparece junto a la hoguera más vieja,
+   * seco y a cubierto si se puede; su número es lo guardado (se ve crecer y bajar). Mojado (agua a 2 casillas, o al
+   * descubierto donde llueve mucho), se pudre 1 de combustible cada LENA_PUDRE_DIAS días, y se dice.
+   */
+  private lenaDelDia(hp: number): void {
+    const sa = stoneAgeOf(this.sim);
+    if (!sa) return;
+    let o = this.objeto(OBJ_LENA);
+    if (!o) {
+      if (sa.fuel <= 0) return;
+      o = this.poner(OBJ_LENA, this.lugar(hp, 2, 3, true, OBJ_LENA)) ?? undefined;
+      if (!o) return;
+    }
+    const dia = Math.floor(this.sim.tick / TICKS_PER_DAY);
+    if (dia % LENA_PUDRE_DIAS === 0 && sa.fuel > 0 && this.sitioMaloHook?.(OBJ_LENA, o.pos)) {
+      sa.fuel--;
+      this.sim.say(SITIO2.lenaPudre(1));
+    }
+    this.ponerN(o, Math.min(99, Math.max(0, sa.fuel)));
+  }
+
   private rngV: ReturnType<Sim["stream"]> | null = null;
   private rng(): ReturnType<Sim["stream"]> {
     return (this.rngV ??= this.sim.stream("vista"));
@@ -667,8 +710,15 @@ export class Vista {
    */
   tumba(pos: number, person: number, digger: number): boolean {
     const sim = this.sim;
-    if (sim.saber?.unlocked("ritos") !== true) return false;
     const i = sim.map.tiles[pos] === Tile.Open && !this.ocupa(pos) ? pos : this.lugar(pos, 1, 2, false);
+    if (sim.saber?.unlocked("ritos") !== true) {
+      // Cabos de la fase 8: sin el rito, la tumba es un montículo de tierra (se ve dónde quedó; sitio.ts lo aparta).
+      if (i >= 0) {
+        this.poner(OBJ_TUMBA, i, 0, person);
+        this.podarTumbas();
+      }
+      return false;
+    }
     if (i < 0) return false;
     let oficio = 0, best = -1;
     const pp = sim.people;
@@ -681,12 +731,16 @@ export class Vista {
         }
       }
     this.poner(OBJ_PIEDRA, i, oficio, person);
-    // Las más viejas se borran si hay demasiadas (el mapa no se llena de piedras).
-    let piedras = 0;
-    for (const o of this.objs) if (o.t === OBJ_PIEDRA) piedras++;
-    if (piedras > PIEDRAS_MAX) this.quitar(this.objs.find((o) => o.t === OBJ_PIEDRA)!);
+    this.podarTumbas();
     this.usar("rito", digger, i);
     return true;
+  }
+
+  /** Las más viejas se borran si hay demasiadas tumbas (piedras y montículos: el mapa no se llena). */
+  private podarTumbas(): void {
+    let n = 0;
+    for (const o of this.objs) if (o.t === OBJ_PIEDRA || o.t === OBJ_TUMBA) n++;
+    if (n > PIEDRAS_MAX) this.quitar(this.objs.find((o) => o.t === OBJ_PIEDRA || o.t === OBJ_TUMBA)!);
   }
 
   /** La tarjeta del objeto de la casilla (tabla incluida), o null. */
@@ -711,13 +765,17 @@ export class Vista {
       case OBJ_HORNO:
         return { titulo: OBJETO.horno.titulo, texto: sim.saber?.unlocked("horno") === true ? OBJETO.horno.texto(this.fuegoCerca(o.pos)) : OBJETO.horno.olvidado };
       case OBJ_ESTANTES:
-        return { titulo: OBJETO.estantes.titulo, texto: this.estantesSirven() ? OBJETO.estantes.texto : OBJETO.estantes.olvidado };
+        return { titulo: OBJETO.estantes.titulo, texto: conSitio(this.estantesSirven() ? OBJETO.estantes.texto : OBJETO.estantes.olvidado, this.sitioTarjetaHook?.(o.t, o.pos)) };
+      case OBJ_LENA:
+        return { titulo: OBJETO.lena.titulo, texto: conSitio(OBJETO.lena.texto(o.n), this.sitioTarjetaHook?.(o.t, o.pos)) };
+      case OBJ_TUMBA:
+        return { titulo: OBJETO.tumba.titulo, texto: conSitio(OBJETO.tumba.texto(o.p >= 0 ? (sim.names[o.p] ?? ALGUIEN) : ALGUIEN), this.sitioTarjetaHook?.(o.t, o.pos)) };
       case OBJ_CIRCULO:
         return { titulo: OBJETO.circulo.titulo, texto: sim.saber?.unlocked("consejo") === true ? OBJETO.circulo.texto : OBJETO.circulo.olvidado };
       case OBJ_PIEDRA:
         return {
           titulo: OBJETO.piedra.titulo,
-          texto: OBJETO.piedra.texto(o.p >= 0 ? (sim.names[o.p] ?? ALGUIEN) : ALGUIEN, SKILL_LABEL[SKILLS[o.n] ?? "mineria"].toLowerCase()),
+          texto: conSitio(OBJETO.piedra.texto(o.p >= 0 ? (sim.names[o.p] ?? ALGUIEN) : ALGUIEN, SKILL_LABEL[SKILLS[o.n] ?? "mineria"].toLowerCase()), this.sitioTarjetaHook?.(o.t, o.pos)),
         };
     }
     return null;
