@@ -131,6 +131,8 @@ export class Rarezas {
    * para volver a evaluar cada cláusula contra el estado. Null en el juego.
    */
   onCarta: ((r: RegistroCarta) => void) | null = null;
+  /** 8e (C5, criaturas/oficios.ts): guarda la materia de criatura del efecto `rz_materia`. Null: no se guarda. */
+  materiaHook: ((mat: string, n: number) => void) | null = null;
 
   constructor(
     readonly sim: Sim,
@@ -732,6 +734,10 @@ export class Rarezas {
           if (g.length > PRESUPUESTO.maxGanchos) g.splice(0, g.length - PRESUPUESTO.maxGanchos);
           break;
         }
+        case "rz_materia":
+          // 8e (C5): materia de criatura que se junta (la seda del velo); la guarda criaturas/oficios.ts.
+          this.materiaHook?.(e.mat, e.n);
+          break;
         case "rz_soltarGancho":
           this.st.ganchos = this.st.ganchos.filter((g) => g.k !== e.k);
           break;

@@ -18,6 +18,7 @@
  */
 import type { Condicion, Efecto, FiltroActor, Gravedad, Op, Rol, Tono, Esfera, Actor } from "./types";
 import { RAREZAS_TRAMO2 } from "./rarezas2";
+import { RAREZAS_CRIATURAS } from "./rarezas-criaturas";
 
 export type Grado = "poco_comun" | "raro" | "rarisimo" | "prodigio";
 export type Familia = "natural" | "subsuelo" | "animal" | "salud" | "social" | "hallazgo" | "prodigio";
@@ -106,7 +107,9 @@ export type EfectoRaro =
   /** Hiere a quien esté a 2 casillas del lugar o menos (fuera de los actores). */
   | { tipo: "rz_heridaLugar"; gravedad: "leve" | "grave" }
   /** Lleva a la persona al lugar (se perdió ahí) y la deja sin trabajar esos días. */
-  | { tipo: "rz_llevar"; a: Rol; dias: number; motivo: string };
+  | { tipo: "rz_llevar"; a: Rol; dias: number; motivo: string }
+  /** 8e (C5): se junta materia de criatura (id de MATERIALES_CRIATURA): la seda de un velo, la cera de un muro. */
+  | { tipo: "rz_materia"; mat: string; n: number };
 
 export interface OpcionRara {
   texto: string;
@@ -1190,7 +1193,7 @@ const TRAMO1: readonly Detonante[] = [
 ];
 
 /** El catálogo entero: el primer lote (aquí) y el segundo (rarezas2.ts). El orden decide la tajada del día de cada uno. */
-export const RAREZAS: readonly Detonante[] = [...TRAMO1, ...RAREZAS_TRAMO2];
+export const RAREZAS: readonly Detonante[] = [...TRAMO1, ...RAREZAS_TRAMO2, ...RAREZAS_CRIATURAS]; // 8e (C5): las criaturas al final
 
 export const RAREZA_DE: ReadonlyMap<string, Detonante> = new Map(RAREZAS.map((d) => [d.id, d]));
 

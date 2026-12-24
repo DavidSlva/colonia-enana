@@ -93,6 +93,7 @@ import { installFaunaFantastica, faunaFantasticaAlCargar, parseCriaturasBlob } f
 import { CRIATURAS_BLOB, GRANDES_BLOB } from "../criaturas/api";
 import { installGrandes, parseGrandesBlob } from "../criaturas/grandes";
 import { installCrianza } from "../criaturas/crianza";
+import { installOficiosCriaturas } from "../criaturas/oficios";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
   MARK_SCAN_SLICES,
@@ -212,6 +213,8 @@ export interface RegisterOptions {
   grandes?: false;
   /** Fase 8e (C2): false apaga la crianza (la prueba de que sin criados la huella es la de antes). */
   crianza?: false;
+  /** Fase 8e (C5): false apaga los oficios, el foso y los ganchos de sucesos raros de las criaturas. */
+  oficiosCriaturas?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -446,5 +449,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 9, tramo 9e (src/core/ciudades/independencia.ts): la independencia de las hijas y la guerra civil. Al final:
   // envuelve el enlace de la campaña; su bloque "independencia" nace con la primera declaración.
   installIndependencia(sim, st);
+  // Fase 8e, tramo C5 (src/core/criaturas/oficios.ts): materia, oficios, foso, campana y ganchos de sucesos raros de
+  // las criaturas. Después de la crianza (encadena su abatidaHook; sin crianza no hay materia, lo demás corre); su
+  // bloque nace con lo primero que guarda.
+  if (opts.criaturas !== false && opts.oficiosCriaturas !== false) installOficiosCriaturas(sim);
   return pf;
 }

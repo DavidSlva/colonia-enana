@@ -47,3 +47,7 @@ MODELOS.push(criaturas);
 // la cinta del criado con el color de su dueño la pone fauna.ts con `colorCinta`).
 import { crianza } from "./crianza";
 MODELOS.push(crianza);
+
+// 8e, tramo C5: el foso junto a la boca y la campana de hueso (src/tres/modelos/criaturas-oficios.ts).
+import { criaturasOficios } from "./criaturas-oficios";
+MODELOS.push(criaturasOficios);

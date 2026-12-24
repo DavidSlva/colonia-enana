@@ -71,6 +71,19 @@ export const PRIMERA_VEZ: Readonly<Record<string, { tira: (a: string) => string;
     tira: (a) => `El agua corre por la acequia de ${a}`,
     cronica: (a) => `${a} abrió la última piedra y el agua corrió por la primera acequia hasta los huertos.`,
   },
+  // Fase 8e, tramo C5 (criaturas/oficios.ts).
+  rastreo: {
+    tira: (a) => `${a} lee un rastro: sabe de quién es`,
+    cronica: (a) => `${a} leyó por primera vez un rastro hasta su dueño: desde entonces las fieras se ven venir.`,
+  },
+  trampa_foso: {
+    tira: (a) => `${a} tapa el primer foso con ramas`,
+    cronica: (a) => `${a} cavó el primer foso junto a la boca y lo tapó con ramas y estacas.`,
+  },
+  cera_sello: {
+    tira: (a) => `${a} sella una vasija con cera`,
+    cronica: (a) => `${a} selló por primera vez una vasija con cera de tambor: lo de adentro no se echa a perder.`,
+  },
 };
 
 /** Los objetos del saber (systems/vista.ts) en su tarjeta de casilla y sus avisos. */

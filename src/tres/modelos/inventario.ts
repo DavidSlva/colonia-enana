@@ -501,3 +501,14 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
       (e.crianza ??= vacia()).velario = [x, y, 0, seda];
     });
 }
+
+// ---------------------------------------------------------------- 8e, tramo C5: lo que se arma con lo que se sabe de las criaturas
+// El foso tapado junto a la boca (vista tipo 41, OBJ_FOSO) y la campana de hueso (vista tipo 42, OBJ_CAMPANA).
+// Ficha "C5 · Lo que se ve" de "Criaturas fantásticas" en docs/diseno.md.
+{
+  const CO = "Criaturas: foso y campana";
+  add(CO, "Foso tapado", "nadie cayó", "criaturas-oficios", "vista tipo 41", (e, x, y) => e.push("vista", 41, x, y, 0));
+  add(CO, "Foso tapado", "ya cayeron (rama rota)", "criaturas-oficios", "vista tipo 41 n 2", (e, x, y) => e.push("vista", 41, x, y, 2));
+  add(CO, "Campana de hueso", "quieta", "criaturas-oficios", "vista tipo 42", (e, x, y) => e.push("vista", 42, x, y, 0));
+  add(CO, "Campana de hueso", "sonó hoy", "criaturas-oficios", "vista tipo 42 n 1", (e, x, y) => e.push("vista", 42, x, y, 1));
+}

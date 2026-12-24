@@ -398,3 +398,38 @@ export const CRIANZA_TEXTO = {
   /** Nombres de respaldo si la partida no tiene lengua (pruebas sin idioma). */
   nombres: ["Tolo", "Brin", "Muska", "Arre", "Lumbre", "Pizca", "Garra", "Tizne", "Mocho", "Hebra", "Ceniza", "Trueno"],
 };
+
+// ─── Fase 8e, tramo C5: lo que se hace con lo que dejan las criaturas (src/core/criaturas/oficios.ts) ─────────────
+
+const unUna = (s: string) => (/a$|ión$/.test(s.split(" ")[0]) ? "una" : "un");
+
+export const OFICIOS_CRIATURA_TEXTO = {
+  /** La caza trae materia de criatura. */
+  caza: (quien: string, lista: string) => `${quien} trae de la caza ${lista}.`,
+  /** Rastreo: el rastro nuevo de una fiera, leído. */
+  rastro: (quien: string, especie: string) => `${quien} leyó un rastro fresco: es de ${unUna(especie)} ${especie}. Se la ve venir.`,
+  lana: "La lana del riscón va al huso: dos ovillos más.",
+  seda: "La seda de velo se trenza en cuerda: no se pudre.",
+  musgo: "El musgo vivo del cornamusgo va a los bancales: la tierra se rehace sola.",
+  pesas: "Los gastrolitos pulidos cuelgan del telar como pesas: se gasta menos hilo.",
+  hiel: "Un poco de hiel de bocalodo en la tina: el cuero sale dos días antes.",
+  cera: "Se juntó cera del muro de los tamborileros, ya quieto.",
+  sello: (n: number) => `Se sellaron ${n === 1 ? "una vasija" : `${n} vasijas`} con cera de tambor.`,
+  foso: "Se cavó un foso junto a la boca y se tapó con ramas: hay fieras cerca.",
+  campana: "Se colgó la campana de hueso junto a la boca.",
+  /** Las causas en la carta del choque (siempre con su porqué). */
+  causaFoso: "Cayeron en el foso tapado junto a la boca",
+  causaCampana: "La campana de hueso sonó antes de que llegaran",
+  causaBrasilla: (nombre: string) => `La luz viva de ${nombre} alumbra la boca de noche`,
+  /** Tarjetas de los objetos y la línea de las vasijas. */
+  tarjetaFoso: {
+    titulo: "Foso tapado",
+    texto: (n: number, sabe: boolean) =>
+      `Un hoyo hondo con estacas, tapado con ramas junto a la boca. ${n === 0 ? "Nadie cayó todavía" : `Cayeron ${n === 1 ? "una vez" : `${n} veces`}`}: lo que entra sin mirar, cae.${sabe ? "" : " Ya nadie sabe tapar fosos: las ramas no se cambian y no sirve."}`,
+  },
+  tarjetaCampana: {
+    titulo: "Campana de hueso",
+    texto: (sono: boolean) => `Huesos de oyelejos colgados de un poste junto a la boca. ${sono ? "Hoy sonó: algo grande anda cerca." : "Está quieta."} Suena sola antes de que llegue lo que se acerca.`,
+  },
+  vasijas: (n: number) => `${n === 1 ? "Una va sellada" : `${n} van selladas`} con cera de tambor: guardan más.`,
+};
