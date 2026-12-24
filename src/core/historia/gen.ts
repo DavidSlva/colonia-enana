@@ -24,7 +24,7 @@ import { Rng } from "../rng";
 import { Biome, Geology } from "../world/site";
 import { Water, type World } from "../world/gen";
 import { Lenguas } from "../idioma/lengua";
-import { DESCUBRIMIENTOS } from "../../content/saber";
+import { DESCUBRIMIENTOS, FUERA_DE_HISTORIA } from "../../content/saber";
 import { FORMAS_ARTEFACTO, RESTO_DE_SABER } from "../../content/historia";
 import { BestiasHistoria, EP_HIRIO, EP_MATO, nombrarBestias, type Viva } from "../criaturas/grandes-gen";
 import {
@@ -56,7 +56,7 @@ export const CULTURA_ANTIGUA = 200;
 const RENCOR_GASTO_SIGLO = 30;
 
 const SABER_BASE = DESCUBRIMIENTOS.filter((d) => d.era === "piedra_viva").map((d) => d.id);
-const SABER_ASENT = DESCUBRIMIENTOS.filter((d) => d.era === "asentamiento");
+const SABER_ASENT = DESCUBRIMIENTOS.filter((d) => d.era === "asentamiento" && !FUERA_DE_HISTORIA.has(d.id)); // (los nuevos, fuera: lo que sale de una semilla no cambia)
 
 interface Sit {
   pueblo: number;

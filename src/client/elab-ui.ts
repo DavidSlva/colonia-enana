@@ -67,6 +67,9 @@ export function elabCardHtml(c: ElabCard): string {
       h += `<button data-act="reserva" data-fam="${r.fam}" data-nivel="${n}"${n === r.nivel ? ' class="on" aria-pressed="true"' : ' class="secondary" aria-pressed="false"'}>${esc(cap(RESERVA_TXT[n]))}</button>`;
     h += `</div><p class="hint">${esc(r.porque)}</p>`;
   }
+  // Fase 9, tramo 9c: "Armar a todos" (lo decide el jugador), con lo que cuesta dicho antes.
+  const ar = c.armar;
+  if (ar) h += `<div class="card-opts"><button data-act="armar" data-on="${ar.on ? 0 : 1}" class="${ar.on ? "secondary" : ""}" aria-pressed="${ar.on}">${ar.on ? "Que solo se arme la guardia" : "⚔ Armar a todos"}</button></div><p class="hint">${esc(ar.porque)}</p>`;
   if (c.encargos?.length) {
     h += `<p class="hint">Encargos:</p>`;
     c.encargos.forEach((e, i) => (h += `<div class="encargo" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(e)}</span><button class="secondary" data-act="encargo-quitar" data-i="${i}" aria-label="Quitar el encargo">✖</button></div>`));

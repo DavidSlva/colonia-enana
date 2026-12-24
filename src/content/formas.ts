@@ -50,7 +50,7 @@ export interface FormaDef {
   /** "el pico", "la lanza" (para los avisos). */
   art: "el" | "la";
   /** Clase del material de la cabeza (lo que el artesano escoge). */
-  clase: "piedra" | "hueso" | "fibra" | "arcilla" | "cuero" | "madera";
+  clase: "piedra" | "hueso" | "fibra" | "arcilla" | "cuero" | "madera" | "metal";
   /** Familia (regla 2): 0 herramientas, 1 recipientes, 2 ropa, 3 muebles. La costumbre se cuenta por familia. */
   fam: number;
   /** Saber (clave de `unlocks`) que hace falta para hacerla; "" = sin saber propio (la abre "tallar"). */
@@ -75,6 +75,16 @@ export const FORMAS: readonly FormaDef[] = [
   { id: "mesa", nombre: "mesa", plural: "mesas", art: "la", clase: "madera", fam: 3, clave: "muebles_madera", uso: "junta a la mesa" },
   { id: "arcon", nombre: "arcón", plural: "arcones", art: "el", clase: "madera", fam: 3, clave: "muebles_madera", uso: "guarda lo de cada uno" },
   { id: "estante", nombre: "estante", plural: "estantes", art: "el", clase: "madera", fam: 3, clave: "muebles_madera", uso: "ordena" },
+  // Fase 9, tramo 9c (agregar al final): armas y armaduras (ver ARMAS al final del archivo). Las de eras siguientes
+  // quedan como datos sin abrir: su clave no la abre ningún saber de hoy.
+  { id: "escudo", nombre: "rodela", plural: "rodelas", art: "la", clase: "cuero", fam: 2, clave: "parar", uso: "para el golpe" },
+  { id: "casco", nombre: "casco", plural: "cascos", art: "el", clase: "cuero", fam: 2, clave: "parar", uso: "cubre la cabeza" },
+  { id: "lanza_guerra", nombre: "lanza de guerra", plural: "lanzas de guerra", art: "la", clase: "piedra", fam: 0, clave: "caza_certera", uso: "golpea desde atrás del escudo" },
+  { id: "maza", nombre: "maza", plural: "mazas", art: "la", clase: "piedra", fam: 0, clave: "tallar", uso: "golpea al que lleva casco" },
+  { id: "honda", nombre: "honda", plural: "hondas", art: "la", clase: "fibra", fam: 1, clave: "honda", uso: "tira desde lo alto" },
+  { id: "hacha_guerra", nombre: "hacha de guerra", plural: "hachas de guerra", art: "el", clase: "metal", fam: 0, clave: "bronce_armas", uso: "corta escudos" },
+  { id: "hoja_dura", nombre: "hoja de filo duro", plural: "hojas de filo duro", art: "la", clase: "metal", fam: 0, clave: "agua_que_endurece", uso: "corta y no se mella" },
+  { id: "carro_guerra", nombre: "carro de guerra", plural: "carros de guerra", art: "el", clase: "madera", fam: 3, clave: "rueda_rayos", uso: "carga en campo abierto" },
 ];
 
 /** Familias (regla 2) con costumbre en el tramo 2, y el título del oficio desde COSTUMBRE_TITULO piezas. */
@@ -156,6 +166,9 @@ export const MATERIALES: readonly MaterialObjeto[] = [
   { id: "madera", nombre: "madera", puntos: 0, causa: "madera seca", tinte: Tinte.Fibra, dura: 100, mat: Mat.None, escogido: false },
   // Ficha G32 (agregar al final): el abrigo de tela del telar (abriga y dura como el de piel; ahorra pieles crudas).
   { id: "tela", nombre: "tela", puntos: 0, causa: "tela del telar", tinte: Tinte.Fibra, dura: 100, mat: Mat.None, escogido: false },
+  // Fase 9, tramo 9c (agregar al final): los metales de las armas de las eras siguientes (datos sin abrir hoy).
+  { id: "bronce", nombre: "bronce", puntos: 2, causa: "bronce colado", tinte: 10 as Tinte, dura: 180, mat: Mat.None, escogido: false },
+  { id: "acero", nombre: "acero de forja", puntos: 3, causa: "acero de forja templado en agua", tinte: 11 as Tinte, dura: 260, mat: Mat.None, escogido: false },
 ];
 export const MAT_PIEDRA = 0, MAT_HUESO = 16, MAT_FIBRA = 17, MAT_ARCILLA = 18, MAT_BARRO = 19, MAT_CHAMOTA = 20, MAT_PIEL = 21, MAT_MIMBRE = 22;
 export const MAT_CUERO = 23, MAT_MADERA = 24, MAT_TELA = 25;
@@ -469,3 +482,111 @@ export const OFICIOS = {
 
 /** Los motivos dibujados (el estilo de la cultura en los sprites): índice de MOTIVOS y su color preferido. */
 export const ESTILO_COLORES = ["#b8742e", "#7a9a3a", "#3a7a9a", "#9a3a5a", "#c9a43a", "#6a5a9a"] as const;
+
+// ------------------------------------------------------------------ Fase 9, tramo 9c: armas y armaduras
+/**
+ * Fase 9, tramo 9c (fichas W1, W2, W3 y W17 de "Fase 9: guerra y diplomacia" en docs/diseno.md; decisión "Fase 9,
+ * tramo 9c: armas y armaduras" en docs/decisiones.md). Las armas son formas como las herramientas (material, grado,
+ * autor, desgaste, ataduras): ids 14 en adelante de FORMAS. NUM_FORMAS sigue en 14 (las herramientas y lo de la
+ * economía de siempre); las armas las maneja src/core/elaboracion/armas.ts. Texto propio.
+ */
+export const enum Arma {
+  Escudo = 14,
+  Casco = 15,
+  LanzaGuerra = 16,
+  Maza = 17,
+  Honda = 18,
+  HachaGuerra = 19,
+  HojaDura = 20,
+  CarroGuerra = 21,
+}
+/** La primera forma de arma (las de antes son herramientas, recipientes, ropa y muebles). */
+export const ARMAS_DESDE = 14;
+export const MAT_BRONCE = 26, MAT_ACERO = 27;
+/** Tinte de las armas de metal (4 bits de A_GEAR; tres/modelos/colono.ts los pinta). */
+export const TINTE_BRONCE = 10, TINTE_ACERO = 11;
+
+export interface ArmaDef {
+  /** Forma (índice de FORMAS). */
+  f: number;
+  /** Dónde se lleva: el arma en la mano derecha, el escudo en la izquierda, el casco en la cabeza; el carro, aparte. */
+  hueco: "arma" | "escudo" | "casco" | "carro";
+  /** Puntos de ataque y de defensa de una común nueva (ArmasHook: 0..30; formula.ts los suma a la fuerza). */
+  ataque: number;
+  defensa: number;
+  /** Lo que dura (días de guardia o golpes recibidos) una común de material común. */
+  dura: number;
+  /** Lo que tiene de propio en el choque, en palabras (la causa y el "¿Por qué?"; 9b lo usa con `detalle`). */
+  rinde: string;
+  /** Era en que entra su mecánica (fase 10): hasta entonces es un dato sin abrir que nadie hace. */
+  futura?: string;
+  /** Mano del 3D (MANO_ARMA de protocol.ts), si se lleva en la mano. */
+  mano: number;
+}
+
+/** Las armas y armaduras (índice = forma − ARMAS_DESDE). Agregar al final. */
+export const ARMAS: readonly ArmaDef[] = [
+  { f: Arma.Escudo, hueco: "escudo", ataque: 0, defensa: 8, dura: 90, rinde: "para el golpe grave", mano: 0 },
+  { f: Arma.Casco, hueco: "casco", ataque: 0, defensa: 4, dura: 140, rinde: "cubre la cabeza", mano: 0 },
+  { f: Arma.LanzaGuerra, hueco: "arma", ataque: 9, defensa: 0, dura: 120, rinde: "rinde en la boca angosta: golpea desde atrás del escudo", mano: 35 },
+  { f: Arma.Maza, hueco: "arma", ataque: 8, defensa: 0, dura: 160, rinde: "rinde contra quien lleva casco", mano: 34 },
+  { f: Arma.Honda, hueco: "arma", ataque: 5, defensa: 0, dura: 60, rinde: "tira antes de que lleguen, desde lo alto", mano: 33 },
+  { f: Arma.HachaGuerra, hueco: "arma", ataque: 13, defensa: 0, dura: 180, rinde: "corta escudos", futura: "bronce", mano: 36 },
+  { f: Arma.HojaDura, hueco: "arma", ataque: 18, defensa: 0, dura: 400, rinde: "corta y casi no se mella", futura: "hierro", mano: 37 },
+  { f: Arma.CarroGuerra, hueco: "carro", ataque: 20, defensa: 4, dura: 200, rinde: "carga en campo abierto; en la galería no sirve", futura: "bronce", mano: 0 },
+];
+export const armaDe = (f: number): ArmaDef | undefined => (f >= ARMAS_DESDE ? ARMAS[f - ARMAS_DESDE] : undefined);
+
+/** Defensa del escudo y del casco según su material (rodela de mimbre, de piel, de cuero curtido, de bronce). */
+export const DEFENSA_MAT: Readonly<Record<number, number>> = { [MAT_FIBRA]: 5, [MAT_MIMBRE]: 6, [MAT_PIEL]: 7, [MAT_CUERO]: 9, [MAT_BRONCE]: 12 };
+export const DEFENSA_CASCO: Readonly<Record<number, number>> = { [MAT_PIEL]: 3, [MAT_CUERO]: 4, [MAT_BRONCE]: 7, [MAT_ACERO]: 8 };
+/** Lo que vale como arma la herramienta del trabajo, sin arma de verdad (forma → puntos). */
+export const HERR_COMO_ARMA: Readonly<Record<number, number>> = { [Forma.Lanza]: 4, [Forma.Arpon]: 3, [Forma.Pico]: 3, [Forma.Percutor]: 2, [Forma.Hoz]: 2, [Forma.Azada]: 1 };
+
+/** Escudo y casco en A_GEAR cuando la mano es un arma (bits 10–11 y 12–13): 0 nada, 1 mimbre o fibra, 2 piel o cuero, 3 bronce. */
+export const escudoVista = (mat: number): number => (mat === MAT_BRONCE ? 3 : mat === MAT_PIEL || mat === MAT_CUERO ? 2 : 1);
+/** Casco: 1 piel, 2 cuero curtido, 3 metal. */
+export const cascoVista = (mat: number): number => (mat === MAT_BRONCE || mat === MAT_ACERO ? 3 : mat === MAT_CUERO ? 2 : 1);
+
+/**
+ * "Armar a todos" (regla 7 y regla 15 de la elaboración): lo decide el jugador. Sube la fuerza, la tensión y los
+ * accidentes. Frenos por dificultad (propuesta "un juego desquiciado": se pueden aflojar aquí sin reescribir): por mil
+ * por día y por armado de un corte leve, y lo que pesa en el ánimo.
+ */
+export const ARMAR_FRENOS: Readonly<Record<"calmo" | "clasico" | "caotico", { accidentePm: number; tension: boolean }>> = {
+  calmo: { accidentePm: 0, tension: true },
+  clasico: { accidentePm: 4, tension: true },
+  caotico: { accidentePm: 10, tension: true },
+};
+
+/** Textos de las armas (tarjeta del estante, ficha, avisos ≤ 120, momentos ≤ 60, crónica ≤ 100). */
+export const ARMAS_TXT = {
+  armero: "Estante de armas",
+  cuenta: (hay: number, pide: number) => `Armas: ${hay} de ${pide}`,
+  nadie: "Nadie las lleva hoy: esperan en el estante.",
+  llevan: (n: number) => (n === 1 ? "Una persona va armada." : `${n} personas van armadas.`),
+  faltan: (n: number) => `Faltan ${n}: las hacen quienes tallan y cosen, después de las herramientas.`,
+  sobran: "Alcanzan para todos los que se arman.",
+  sinPedido: "En paz nadie las pide: la guardia y los reclutados se arman aquí.",
+  reservaPorque: [
+    "Poco: un arma para cada uno que se arma, sin escudo.",
+    "Lo justo: arma y rodela para cada uno, casco para la guardia y una de repuesto cada cinco.",
+    "De sobra: arma, rodela y casco para todos, y la mitad más de repuesto.",
+  ] as const,
+  armarSi: "Armar a todos",
+  armarNo: "Que solo se arme la guardia",
+  armarPorque: "Cada adulto lleva un arma: más fuerza, pero se nota la tensión y hay más cortes.",
+  armarOn: "Todos los adultos van armados.",
+  armarDicho: (on: boolean) => (on ? "Todos los adultos se arman: buscan su arma en el estante." : "Las armas vuelven al estante: solo se arma la guardia."),
+  ficha: (partes: string[]) => `⚔ Lleva: ${partes.join("; ")}.`,
+  /** "lanza de guerra de basalto, buena (usada)". */
+  parte: (pieza: string, grado: string, tramo: string) => `${pieza}, ${grado} (${tramo})`,
+  causaHerr: (pieza: string) => `con ${pieza} del trabajo`,
+  accidente: (who: string, arma: string) => `${who} se cortó con ${arma}: herida leve. Andar todos armados trae estos cortes.`,
+  accidenteOrigen: (arma: string) => `un corte con ${arma}`,
+  // La historia (W1): el escudo que paró un golpe de muerte tiene nombre y se hereda.
+  salvoGloss: (n: string) => `el que salvó a ${n}`,
+  momentoSalvo: (n: string) => `${n} para el golpe con la rodela`,
+  cronicaSalvo: (n: string, pieza: string, w: string) => `La rodela de ${n} paró un golpe de muerte: ${pieza}, que desde entonces llaman ${w}.`,
+  momentoPrimera: (a: string, arma: string) => `${a} termina ${arma}`,
+};
