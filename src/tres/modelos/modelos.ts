@@ -23,3 +23,7 @@ export const MODELOS: Modelo3D[] = [colono, fauna, hoguera, objetos, obras, agua
 export const PIEZAS: PiezaMalla[] = PIEZAS_MALLA;
 
 export { nivelAgua } from "./agua";
+
+// Fase 9, tramo 9c: el estante de armas (src/tres/modelos/armas.ts; las armas en la mano van en colono.ts).
+import { armas } from "./armas";
+MODELOS.push(armas);
