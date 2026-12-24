@@ -438,7 +438,7 @@ export class Vista {
   }
 
   /** Casilla de la hoguera encendida más vieja (-1 si no hay ninguna encendida). */
-  private hogueraVieja(): number {
+  hogueraVieja(): number {
     const st = stoneAgeOf(this.sim);
     const h = st ? st.hearthPos.findIndex((_, k) => st.hearthFuel[k] > 0) : -1;
     return h >= 0 ? st!.hearthPos[h] : -1;
@@ -1068,8 +1068,34 @@ export const OBJ_FUERA: number[] = [OBJ_ARMERO];
  */
 export const OBJ_FOSO = 41, OBJ_CAMPANA = 42;
 OBJ_FUERA.push(OBJ_FOSO, OBJ_CAMPANA);
+
+/**
+ * Fase 10, tramo 10a (src/core/metal los pone; números de OBJ_EDADES en edades/api.ts): la carbonera (n = humo: 0
+ * blanco, 1 gris, 2 azul, 3 negro; 4 apagada), el horno de fundir (n = 1 si funde), el molde, el fuelle (n = 1 si
+ * soplan) y el montón de escoria (n = tandas).
+ */
+export const OBJ_CARBONERA = 61, OBJ_HORNO_FUNDIR = 62, OBJ_MOLDE = 63, OBJ_FUELLE = 64, OBJ_ESCORIAL = 86;
+OBJ_FUERA.push(OBJ_CARBONERA, OBJ_HORNO_FUNDIR, OBJ_MOLDE, OBJ_FUELLE, OBJ_ESCORIAL);
+
+/**
+ * Fase 10, tramo 10a: el campo `primeraVez` de los saberes de las eras 3 a 6 ("{n}" = quien lo usa) llena su tira de
+ * primera vez sin escribirla en content/vista.ts (que va en el bundle de la pantalla y no debe cargar los saberes); la
+ * crónica es la misma frase con el nombre completo.
+ */
+for (const d of DESCUBRIMIENTOS) {
+  const t = d.primeraVez;
+  if (!t || PRIMERA_VEZ[d.id]) continue;
+  (PRIMERA_VEZ as Record<string, { tira: (a: string) => string; cronica: (a: string) => string }>)[d.id] = {
+    tira: (a) => t.replace("{n}", a),
+    cronica: (a) => `${t.replace("{n}", a)}.`,
+  };
+}
 /**
  * Fase 10, tramo 10c (src/core/escrito los pone): la piedra con runas (65; p = quien la talló, n = 0 la primera, o
  * 1 + el muerto de su tumba) y el archivo (66; n = tablillas). Números de `OBJ_EDADES` (edades/api.ts).
  */
 OBJ_FUERA.push(65, 66);
+
+/** Fase 10, tramo 10b (src/core/carros los pone): el torno junto a la fosa y la rueda rajada junto a la cochera (OBJ_EDADES 60 y 85). */
+export const OBJ_TORNO = 60, OBJ_RUEDA_ROTA = 85;
+OBJ_FUERA.push(OBJ_TORNO, OBJ_RUEDA_ROTA);

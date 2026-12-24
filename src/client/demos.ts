@@ -180,6 +180,15 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     case "crianza":
       w.demoCrianza = (caso?: string) => send({ type: "demo_crianza", caso });
       break;
+    // Fase 10, tramo 10a: demoMetal() / demoMetal("azul" | "negro"): el Bronce a mano con carbonera y horno
+    // (src/client/metal-demo.ts); verCasilla(x, y, z, tarjeta) como en las obras.
+    case "metal":
+      w.demoMetal = (caso?: string) => send({ type: "demo_metal", caso });
+      w.verCasilla = (x: number, y: number, z: number, tarjeta?: boolean) => {
+        c.goTile(x, y, z);
+        if (tarjeta && c.snap()) c.verTarjeta(x, y, z);
+      };
+      break;
     // Z2: demoZonas() / demoZonas("cuarto"): zonas de ejemplo sin el núcleo (src/client/zonas-demo.ts).
     case "zonas":
       void import("./zonas-demo").then((m) => m.instalarDemoZonas(c));
@@ -203,6 +212,11 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       void import("./fuerza-demo").then(({ demoFuerza }) => {
         w.demoFuerza = demoFuerza;
       });
+      break;
+    // Fase 10, tramo 10b: demoCarros() / demoCarros("carro" | "juguete" | "cuna"): rueda, carro, cantera y la carta del
+    // caso, de verdad (src/client/carros-demo.ts).
+    case "carros":
+      w.demoCarros = (caso?: string) => send({ type: "demo_carros", caso });
       break;
   }
 }

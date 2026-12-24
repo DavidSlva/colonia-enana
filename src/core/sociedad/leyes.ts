@@ -296,7 +296,9 @@ export class Leyes implements LeyGanchos {
           if (!de.has(p)) de.set(p, { c: 0, pieza: "" });
           continue;
         }
-        const finoK = el.grado[k] >= Grado.Fino || MATERIALES[el.mat[k]]?.escogido === true;
+        // Fase 10, tramo 10a (decisión de David, "las tres preguntas de la fase 10"): desde el Bronce se ve quién lleva
+        // metal, y el metal en la mano cuenta como lo fino (semilla de las clases). Sin el metal activo, `el.metal` es null.
+        const finoK = el.grado[k] >= Grado.Fino || MATERIALES[el.mat[k]]?.escogido === true || el.metal?.esMetal(el.mat[k]) === true;
         const pieza = `${FORMAS[el.forma[k]]?.nombre ?? "herramienta"} de ${MATERIALES[el.mat[k]]?.nombre ?? "piedra"}`;
         de.set(p, { c: finoK ? 2 : 1, pieza });
         if (finoK) fino.push(p);

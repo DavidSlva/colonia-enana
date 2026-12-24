@@ -119,6 +119,13 @@ export interface SaberView {
   learnerCount?: number;
   /** Qué deja de funcionar si se pierde ("Sin él no se arman hogueras nuevas."), solo para los que habilitan algo. */
   lossText?: string;
+  // --- Fase 10, tramo 10a (los campos nuevos de DescubrimientoDef) ---
+  /** Se sabe pero no sirve todavía: la causa ("no hay estaño"). */
+  noSirve?: string;
+  /** El nombre en la lengua de la colonia con su concepto ("Durvak, «leña dormida»"). */
+  lengua?: string;
+  /** Se aprende ayudando a un portador en su obra, no de maestro y aprendiz. */
+  taller?: boolean;
 }
 
 /** Línea de indagación abierta (de 2 a 4 a la vez, como en Stellaris). */

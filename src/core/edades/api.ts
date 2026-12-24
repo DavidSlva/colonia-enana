@@ -432,4 +432,14 @@ export interface EdadesFoto {
   marDeBrasa?: number;
   /** 10d: de a cuatro: casilla, trazo (0 ejes, 1 acueducto, 2 presa), hecha (0/1), agua (acueducto 0/1; presa 0..2). */
   trazos?: Int32Array;
+  /** 10b (agregado): de a dos: casilla, tipo (CAMINO_TIPO de src/core/carros: allanado, tablones, rampa, vía, montón, fantasma). */
+  caminos?: Int32Array;
+}
+
+/**
+ * 10b (agregado): el `CarrosHook` de la partida sin crear su registro (n1.ts lo lee en cada pasada: sin carros, null y
+ * la cuadrilla va como siempre). `CarrosHook.enBarrio` recibe la casilla del frente y la lleva a su barrio de 16 × 16.
+ */
+export function carrosDe(sim: Sim | object): CarrosHook | null {
+  return registro.get(sim)?.carros ?? null;
 }
