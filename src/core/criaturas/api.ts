@@ -584,6 +584,15 @@ export interface GrandeVista {
   radio?: number;
   /** Dios del que es obra o sierva, si se sabe ("Es sierva de Duru"). */
   dios?: string;
+  /**
+   * C6 (vista 3D, agregado opcional): piel y arma para armarla en 3D (`armarGrande` de src/tres/modelos/criaturas.ts)
+   * y su herida vieja con el lado; sin ellos se arma solo con su cuerpo y tamaño. Los llena C4 desde su `GrandeDef`.
+   */
+  piel?: Piel;
+  arma?: Arma;
+  herida?: { texto: string; lado: "izquierda" | "derecha" | null };
+  /** C6: si está en el mapa local, su esquina (x, y: la casilla de menor x e y de su lado × lado), su nivel y hacia dónde mira (radianes). */
+  local?: { x: number; y: number; z: number; yaw: number };
 }
 
 /** Una entrada del Bestiario (V3): criatura de la fauna o Grande. */
@@ -609,6 +618,15 @@ export interface CriaturasVista {
   rumores: { grande: number; x: number; y: number; f: number; linea: string }[];
   /** Para la tarjeta de elegir lugar (V5): la Grande cercana y su escalón ("duerme", "despierta"). */
   peligro?: { grande: number; linea: string };
+  /** 8e (C2): la crianza de los animales del nivel visible que se pueden criar o ya son criados (por ranura). */
+  crianza?: CrianzaAnimal[];
+}
+
+/** 8e (C2): el botón de crianza de un animal ("Criar" o "Soltar", con su porqué si no se puede) y, si es criado, lo suyo. */
+export interface CrianzaAnimal {
+  id: number;
+  vinculo: VinculoVista;
+  criado?: { nombre: string; dueno: string; uso: UsoCriado; arisco: boolean; porque: string };
 }
 
 // ─── La orden del jugador ({ type: "criatura" }) ─────────────────────────────────────────────────────────────────

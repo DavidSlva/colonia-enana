@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Armador, Detalle, Emitir, Modelo3D } from "./api";
 import { MODELOS, PIEZAS } from "./modelos";
+import { ranurasGrandes } from "./criaturas";
 import { Escena, GRUPOS, MUESTRAS } from "./inventario";
 import { trisDe } from "./geo";
 import { ruidoCasilla } from "./comun";
@@ -22,6 +23,8 @@ const movil = matchMedia("(pointer: coarse)").matches;
 const DETALLE = ((qs.get("detalle") ?? (movil ? "bajo" : "alto")) as Detalle);
 const COLONOS = Math.max(0, Math.min(5000, Number(qs.get("colonos") ?? 0) | 0));
 const NOMBRES = qs.get("nombres") !== "0";
+// 8e (C6): la galería muestra muchas Grandes a la vez (en la partida hay una): una ranura por muestra.
+ranurasGrandes(MUESTRAS.filter((m) => (m.ancho ?? 1) > 1).length + 1);
 
 // ------------------------------------------------------------------ la escena de muestras
 const POR_FILA = 12, PASO = 2;
@@ -32,8 +35,17 @@ const gruposY: number[] = [];
 for (let g = 0; g < GRUPOS.length; g++) {
   const ms = MUESTRAS.filter((m) => m.grupo === GRUPOS[g]);
   gruposY.push(filas * 3 + 2);
-  ms.forEach((m, j) => sitios.push({ x: 2 + (j % POR_FILA) * PASO, y: (filas + Math.floor(j / POR_FILA)) * 3 + 2, nombre: m.nombre, estado: m.estado, grupo: g }));
-  filas += Math.ceil(ms.length / POR_FILA) + 1;
+  // 8e (C6): las muestras anchas (las Grandes) ocupan su lado: la fila sigue por ancho y su alto crece.
+  let col = 0, fila = 0, altoFila = 1;
+  ms.forEach((m) => {
+    const a = m.ancho ?? 1;
+    const paso = a > 1 ? a + 1 : PASO;
+    if (col + paso > POR_FILA * PASO) { col = 0; fila += altoFila; altoFila = 1; }
+    altoFila = Math.max(altoFila, a > 1 ? Math.ceil((a + 2) / 3) : 1);
+    sitios.push({ x: 2 + col + (a > 1 ? Math.floor(a / 2) : 0), y: (filas + fila) * 3 + 2 + (a > 1 ? Math.floor(a / 2) : 0), nombre: m.nombre, estado: m.estado, grupo: g });
+    col += paso;
+  });
+  filas += fila + altoFila + 1;
 }
 const lado = Math.max(2 + POR_FILA * PASO + 2, COLONOS ? Math.ceil(Math.sqrt(COLONOS)) * 2 + 4 : 0);
 const alto = Math.max(filas * 3 + 4, COLONOS ? Math.ceil(Math.sqrt(COLONOS)) * 2 + 4 : 0);

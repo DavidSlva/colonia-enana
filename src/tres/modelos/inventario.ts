@@ -14,8 +14,10 @@ import {
 } from "../../core/protocol";
 import { Tile, Mark } from "../../core/map";
 import { HAND_NAMES } from "../../art/dwarf";
-import { SPECIES } from "../../core/systems/fauna";
+import { SPECIES, NUM_SPECIES_BASE, NUM_SPECIES } from "../../core/systems/fauna";
 import { ESPECIES_3D } from "./fauna";
+import { FA_CRIADO } from "../../core/protocol";
+import { RASTROS, CUERPOS, PIELES, ARMAS, TAMANOS, TAMANO_LADO, type GrandeVista } from "../../core/criaturas/api";
 
 /** Escena de mentira: el mapa (un nivel) y las capas de la foto, para armar un `FotoModelos`. */
 export class Escena {
@@ -32,6 +34,13 @@ export class Escena {
   estilo = 2;
   /** Z2: las zonas del jugador (`Snapshot.zonas`). */
   zonas: import("../../core/zonas/api").ZonasView | undefined = undefined;
+  /** Fase 9f: el enviado, las prendas y el choque (`Snapshot.guerra3d`). */
+  guerra3d: import("../../core/protocol").GuerraTres | undefined = undefined;
+  /** 8e (C6): rastros, nidos y velos (de a su STRIDE) y Grandes, para `Snapshot.criaturas`. */
+  cria: { rastros: number[]; nidos: number[]; velos: number[]; grandes: import("../../core/criaturas/api").GrandeVista[] } | null = null;
+  criar(): NonNullable<Escena["cria"]> {
+    return (this.cria ??= { rastros: [], nidos: [], velos: [], grandes: [] });
+  }
   constructor(w: number, h: number) {
     this.w = w;
     this.h = h;
@@ -65,6 +74,8 @@ export class Escena {
       semillero: c.semillero ? Int32Array.from(c.semillero) : undefined, waterState: this.waterState,
       slow: { visitors: this.visitors, trato: this.piedra ? { piedra: this.piedra } : null },
       zonas: this.zonas,
+      guerra3d: this.guerra3d,
+      criaturas: this.cria ? { bestiario: [], grandes: this.cria.grandes, rastros: Int16Array.from(this.cria.rastros), nidos: Int16Array.from(this.cria.nidos), velos: Int16Array.from(this.cria.velos), rumores: [] } : undefined,
     } as unknown as Snapshot;
     const tres = { bloques: new Uint32Array(0), agents: new Int16Array(0), pendientes: 0, tiles: new Uint8Array(0), mats: new Uint8Array(0), marks: new Uint8Array(0), agentZ: new Uint8Array(0), fauna: [], hearths: [hearths], ms: 0 } as TresFoto;
     return { snap, tres, mapa: this.mapa, corte: 0, hasta: 0, colonos: this.colonos, animales: this.animales, ahora, noche: 0, detalle };
@@ -81,6 +92,8 @@ export interface Muestra {
   modelo: string;
   /** De dónde sale en la foto (para la tabla). */
   fuente: string;
+  /** Casillas que ocupa de ancho en la galería (por defecto 1: las Grandes ocupan su lado). */
+  ancho?: number;
   poner(e: Escena, x: number, y: number): void;
 }
 
@@ -122,7 +135,7 @@ add(COL, "Visitantes (comerciantes)", "acampados con su tienda", "colono", "slow
 
 // ---------------------------------------------------------------- fauna
 SPECIES.forEach((s, sp) => {
-  if (sp >= ESPECIES_3D.length) return; // 8e: las criaturas fantásticas suman su modelo en el tramo C6
+  if (sp >= NUM_SPECIES_BASE) return; // 8e: las criaturas fantásticas van en su grupo (abajo)
   add("Fauna", s.name, s.dangerous ? "fiera (ojos rojos)" : "", "fauna", "fauna / tres.fauna", (e, x, y) => e.animales.push({ id: sp, sp, x, y, z: 0, yaw: 0.6, flags: s.dangerous ? FA_DANGEROUS : 0 }));
 });
 add("Fauna", "corzuelo", "cría", "fauna", "FA_YOUNG", (e, x, y) => e.animales.push({ id: 50, sp: 0, x, y, z: 0, yaw: 0.6, flags: FA_YOUNG }));
@@ -283,6 +296,7 @@ pieza("Escalera", "", "escalera", Tile.Stair, 7);
 pieza("Ruina: muro de mampuesto", "mat 41", "mampuesto", Tile.Rock, 41);
 const RESTO = ["tiestos", "escoria", "pesas de telar", "tabla de muescas", "huesos", "tumba", "ceniza"];
 RESTO.forEach((n, j) => pieza(`Ruina: ${n}`, `mat ${42 + j}`, "restos", Tile.Open, 42 + j));
+pieza("Ruina: marcas de garras", "mat 49 (8e: la bestia que la hizo caer)", "restos", Tile.Open, 49);
 
 // ---------------------------------------------------------------- defensa (fase 9, tramo 9b)
 const DF = "Defensa (fase 9b)";
@@ -312,10 +326,6 @@ const dfc = (nombre: string, estado: string, tipo: number, b: number, c: number)
 dfc("Guardia", "escudo de madera", 12, 0, 0);
 dfc("Guardia", "escudo de bronce y casco", 12, 2, 1);
 dfc("Caído con herida de muerte", "manta roja y la marca", 13, 0, 0);
-dfc("Secuela", "cojera (muleta)", 14, 0, 0);
-dfc("Secuela", "un ojo (parche)", 14, 1, 0);
-dfc("Secuela", "la mano", 14, 2, 0);
-dfc("Secuela", "la cara (cicatriz)", 14, 3, 0);
 
 export const MUESTRAS: readonly Muestra[] = M;
 /** Los grupos en orden (es una vista de M: incluye las muestras que se agregan más abajo, fase 9 en adelante). */
@@ -363,4 +373,87 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   zona("Adentro", "adentro");
   zona("Cuarto para curar", "curar", true);
   zona("Cuarto para dormir", "dormir", true);
+}
+
+// ---------------------------------------------------------------- fase 9, tramo 9f: guerra (vista y secuelas)
+// Secuelas (secuelas.ts, las comparte la enfermería), el enviado con su vara (W11), la prenda con la faja de su pueblo
+// (W12) y las marcas del choque de un vistazo (guerra.ts: aro dorado, rombo rojo, punta de quien cae, tendidos).
+{
+  const SG = "Secuelas (9f, enfermería)";
+  const sec = (estado: string, b: number, o: Partial<ColonoVista> = {}) =>
+    add(SG, "Secuela", estado, "secuelas", "defensa tipo 14 (por agente)", (e, x, y) => { e.colono(x, y, o); e.push("defensa", 14, 0, 0, e.colonos.length - 1, b, 0); });
+  sec("cojera (muleta)", 0);
+  sec("cojera, andando con la muleta", 0, { act: 1 });
+  sec("un ojo (parche)", 1);
+  sec("la mano vendada", 2);
+  sec("la cara (cicatriz)", 3);
+  const GG = "Guerra (9f)";
+  const g3 = (e: Escena) => (e.guerra3d ??= { enviados: [], prendas: [], choque: null });
+  add(GG, "Enviado", "camina con la vara y sus cintas", "colono", "guerra3d.enviados", (e, x, y) => g3(e).enviados.push({ clan: 2, nombre: "los Rok", de: [x, y - 3], a: [x, y + 3], p: 0.5 }));
+  add(GG, "Enviado", "espera en la piedra", "colono", "guerra3d.enviados", (e, x, y) => g3(e).enviados.push({ clan: 4, nombre: "los Tum", de: [x - 5, y], a: [x, y], p: 1 }));
+  add(GG, "Prenda de paz", "recién llegada (ropa de su pueblo)", "colono", "guerra3d.prendas", (e, x, y) => { e.colono(x, y, {}); g3(e).prendas.push({ persona: e.colonos[e.colonos.length - 1].person, clan: 1, mezcla: 0 }); });
+  add(GG, "Prenda de paz", "a los años (ya se parece)", "colono", "guerra3d.prendas", (e, x, y) => { e.colono(x, y, {}); g3(e).prendas.push({ persona: e.colonos[e.colonos.length - 1].person, clan: 1, mezcla: 0.8 }); });
+  const choque = (e: Escena, x: number, y: number) => {
+    const ch = (g3(e).choque ??= { clave: "m", donde: "campo", lance: 3, max: 8, ellos: { nombre: "los Rok", clan: 2, n: 0, bajas: 0, bestia: false }, aguante: [70, 40], nos: [], caidos: [], frente: [x, y, 0], golpes: [], causas: [] });
+    return ch;
+  };
+  add(GG, "En el choque", "uno de los nuestros (aro dorado)", "guerra", "guerra3d.choque.nos", (e, x, y) => { e.colono(x, y, { flags: FLAG_DRAFTED }); choque(e, x, y).nos.push(e.colonos.length - 1); });
+  add(GG, "En el choque", "golpe leve (punta amarilla)", "guerra", "guerra3d.choque.golpes", (e, x, y) => {
+    e.colono(x, y, { flags: FLAG_DRAFTED });
+    const a = e.colonos.length - 1, ch = choque(e, x, y);
+    ch.nos.push(a);
+    ch.golpes.push({ a, bando: 0, grado: "leve", nombre: "Brom", de: "una lanza de los Rok" });
+  });
+  add(GG, "En el choque", "cayó (punta naranja que late)", "guerra", "guerra3d.choque.caidos", (e, x, y) => { e.colono(x, y, {}); const ch = choque(e, x, y); ch.nos.push(e.colonos.length - 1); ch.caidos.push(e.colonos.length - 1); });
+  add(GG, "En el choque", "enemigo (rombo rojo)", "guerra", "guerra3d.choque + defensa tipo 11", (e, x, y) => { choque(e, x, y); e.push("defensa", 11, x, y, 2, 0, (5 << 5) | (3 << 1)); });
+  add(GG, "En el choque", "sus caídos, tendidos", "guerra", "guerra3d.choque.ellos.bajas", (e, x, y) => { const ch = choque(e, x, y); ch.ellos.bajas = 3; ch.frente = [x, y, 0]; });
+}
+
+// ---------------------------------------------------------------- 8e, tramo C6: criaturas fantásticas
+// Las 14 especies (fichas "En 3D" de "Criaturas fantásticas") con sus estados, lo que dejan en el mapa (V2) y las
+// Grandes armadas por piezas (V7): una por cuerpo, una por piel, una por arma, los tres tamaños y la herida vieja.
+{
+  const CR = "Criaturas fantásticas";
+  for (let sp = NUM_SPECIES_BASE; sp < NUM_SPECIES; sp++) {
+    const s = SPECIES[sp];
+    add(CR, s.name, s.dangerous ? "fiera (ojos que brillan)" : "quieta", "fauna", `fauna sp ${sp}`, (e, x, y) =>
+      e.animales.push({ id: 200 + sp, sp, x, y, z: 0, yaw: 0.6, flags: s.dangerous ? FA_DANGEROUS : 0 }));
+  }
+  const animal = (sp: number, estado: string, flags: number, fuente: string) =>
+    add(CR, SPECIES[sp].name, estado, "fauna", fuente, (e, x, y) => e.animales.push({ id: 300 + sp + flags, sp, x, y, z: 0, yaw: 0.6, flags }));
+  animal(8, "cría", FA_YOUNG, "FA_YOUNG");
+  animal(14, "criado, con su marca", FA_CRIADO, "FA_CRIADO");
+  animal(15, "criada (luz viva), con su marca", FA_CRIADO, "FA_CRIADO");
+  animal(21, "marcado para cazar", FA_MARKED, "FA_MARKED");
+  void ESPECIES_3D;
+
+  const RA = "Rastros, nidos y velos";
+  const SP_DE: Partial<Record<(typeof RASTROS)[number], number>> = { huellas: 10, tunel_nieve: 10, burbujas: 12, raspadura: 18, piedra_caliente: 20, eco: 19, tamborileo: 17, polvo: 8, pasto_aplastado: 8, piedras_sueltas: 9, velo: 16, muda: -1, presa: 10, arboles_tumbados: -1 };
+  RASTROS.forEach((k, i) => add(RA, `Rastro: ${k.replace(/_/g, " ")}`, "", "criaturas", `criaturas.rastros ${i}`, (e, x, y) => e.criar().rastros.push(x, y, i, SP_DE[k] ?? -1, 0)));
+  add(RA, "Rastro: huellas", "de una Grande", "criaturas", "criaturas.rastros 0 sp -1", (e, x, y) => e.criar().rastros.push(x, y, 0, -1, 1));
+  for (let t = 0; t < 3; t++) add(RA, "Nido de tamborileros", ["chico", "mediano", "grande"][t], "criaturas", `criaturas.nidos tamaño ${t}`, (e, x, y) => e.criar().nidos.push(x, y, 17, t, 0));
+  add(RA, "Velo de velatriz", "tendido", "criaturas", "criaturas.velos", (e, x, y) => e.criar().velos.push(x - 1, y, x + 1, y, 0));
+  add(RA, "Velo de velatriz", "roto", "criaturas", "criaturas.velos roto", (e, x, y) => e.criar().velos.push(x, y - 1, x, y + 1, 1));
+
+  const GR = "Grandes";
+  let gid = 0;
+  const grande = (estado: string, g: Partial<GrandeVista> & Pick<GrandeVista, "cuerpo" | "tamano">) => {
+    const id = gid++;
+    const lado = TAMANO_LADO[g.tamano];
+    M.push({
+      grupo: GR, nombre: `Grande: ${g.cuerpo.replace(/_/g, " ")}`, estado, modelo: "criaturas", fuente: `criaturas.grandes ${g.cuerpo} ${g.piel ?? ""} ${g.arma ?? ""} ${g.tamano}`, ancho: lado,
+      poner: (e, x, y) => e.criar().grandes.push({
+        id, nombre: "", glosa: "", epiteto: "", otros: [], texto: "", escalon: "llegada", vida: "ronda", sabe: "vista", dicen: false,
+        apetito: null, aleja: null, leyenda: [], ...g, local: { x: x + 0.5 - lado / 2, y: y + 0.5 - lado / 2, z: 0, yaw: 0.5 },
+      }),
+    });
+  };
+  const PIEL_DE: Record<string, (typeof PIELES)[number]> = { serpentina: "pizarra", mole: "dormidora", alada: "trepadora", coraza: "cavadora", gusano: "olfato_sangre", seis_patas: "muchos_ojos", raigambre: "con_crias", cresta: "luz_propia" };
+  const ARMA_DE: Record<string, (typeof ARMAS)[number]> = { serpentina: "hiel", mole: "pisoton", alada: "chillido", coraza: "cola", gusano: "mordida", seis_patas: "espinas", raigambre: "abrazo", cresta: "polvo" };
+  for (const c of CUERPOS) grande(`${PIEL_DE[c]}, ${ARMA_DE[c]}`, { cuerpo: c, piel: PIEL_DE[c], arma: ARMA_DE[c], tamano: "grande" });
+  for (const p of PIELES) grande(`piel: ${p.replace(/_/g, " ")}`, { cuerpo: "mole", piel: p, tamano: "grande" });
+  for (const a of ARMAS) grande(`arma: ${a}`, { cuerpo: "seis_patas", arma: a, tamano: "grande" });
+  for (const t of TAMANOS) grande(`tamaño: ${t}`, { cuerpo: "serpentina", piel: "pizarra", arma: "hiel", tamano: t });
+  grande("herida vieja: le falta la pinza izquierda", { cuerpo: "coraza", piel: "vieja", arma: "cola", tamano: "enorme", herida: { texto: "le falta la pinza izquierda", lado: "izquierda" } });
+  grande("herida vieja: le falta el ojo derecho", { cuerpo: "cresta", piel: "pizarra", arma: "mordida", tamano: "grande", herida: { texto: "le falta el ojo derecho", lado: "derecha" } });
 }

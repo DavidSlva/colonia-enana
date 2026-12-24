@@ -11,8 +11,8 @@
  *  - Campamento enemigo: tiendas cónicas del color del clan (a), la del jefe más grande y con banderín; la fogata.
  *  - Enemigos: figuras con lanza del color del clan; el jefe con cresta; las bestias, cuadrúpedos oscuros.
  *  - Por colono (a = agente): la guardia con escudo (b: 0 madera, 1 cuero, 2 bronce) y casco (c), el caído con la
- *    manta roja bajo el cuerpo y la marca que late, la secuela (muleta, parche, mano vendada, cicatriz) y los cautivos
- *    sentados con su soga.
+ *    manta roja bajo el cuerpo y la marca que late, y los cautivos sentados con su soga. Las secuelas (muleta, parche,
+ *    mano vendada, cicatriz) las dibuja secuelas.ts (9f: las comparte la enfermería).
  * Lo que todavía no está (fantasma, en obra) va con el material fantasma, como las obras solas.
  */
 import type { Emitir, FotoModelos, Modelo3D } from "./api";
@@ -23,7 +23,7 @@ import { mezcla } from "./geo";
 const PI = Math.PI;
 const MADERA = 0x8a5a2b, MADERA_OSC = 0x5e3d1c, PIEDRA = 0x8d8a84, PIEDRA_CLARA = 0xb3b0a8, ROJO = 0xb3342a, HUESO = 0xefe4c8;
 /** Colores de los clanes (enemigos y tiendas), por número de clan. */
-const CLAN = [0x7a4a8c, 0x3f6f8f, 0x8f3f3f, 0x6f8f3f, 0x8f7a3f, 0x3f8f7a, 0x5a5a8f, 0x4a4038];
+export const CLAN = [0x7a4a8c, 0x3f6f8f, 0x8f3f3f, 0x6f8f3f, 0x8f7a3f, 0x3f8f7a, 0x5a5a8f, 0x4a4038];
 /** Escudos por material: madera, cuero, bronce. */
 const ESCUDO = [0x8a5a2b, 0xa0703a, 0xc08a3a];
 
@@ -123,13 +123,6 @@ const casco = (k: Forja) => {
 };
 const manta = (k: Forja) => k.losa(0.8, 0.5, 0x9a2a22, { y: 0.006, ao: false, vari: 0.1 });
 const marca = (k: Forja) => k.punta(0.07, 0xff4a3a, { ao: false, vari: 0, s: [0.8, 1.3, 0.8] });
-const muleta = (k: Forja) => {
-  k.cil(0.015, 0.015, 0.8, MADERA, { y: 0 });
-  k.caja(0.14, 0.03, 0.04, MADERA_OSC, { y: 0.8 });
-};
-const parche = (k: Forja) => k.caja(0.07, 0.06, 0.02, 0x1a1614, { ao: false, vari: 0 });
-const vendaMano = (k: Forja) => k.bola(0.06, 0xf4f0e8, { s: [1, 1.3, 1], det: 0, ao: false });
-const cicatriz = (k: Forja) => k.caja(0.015, 0.1, 0.01, 0xa02a22, { rz: 0.5, ao: false, vari: 0 });
 const cautivo = (k: Forja) => {
   k.cil(0.16, 0.2, 0.3, 0xffffff, { y: 0.04 });
   k.bola(0.13, 0xd8a880, { y: 0.48, det: 1 });
@@ -148,11 +141,14 @@ const J = juego(9, 256, {
   enemigo: [enemigo, { colorPorInstancia: true, max: 128 }], cresta: [cresta, { max: 16 }], bestia: [bestia, { max: 64 }],
   escudo: [escudo, { colorPorInstancia: true }], casco: [casco],
   manta: [manta, { sombra: false }], marca: [marca, { mat: "brillo", sombra: false }],
-  muleta: [muleta], parche: [parche, { sombra: false }], vendaMano: [vendaMano, { sombra: false }], cicatriz: [cicatriz, { sombra: false }],
   cautivo: [cautivo, { colorPorInstancia: true, max: 32 }],
 });
 const I = J.I;
 export const PARTES_DEFENSA = J.nombres;
+
+/** Dónde se para el enemigo `c >> 5` dentro de su casilla (lo usan también las marcas del choque de guerra.ts). */
+export const enemigoDx = (x: number, y: number, c: number): number => (ruidoCasilla(x + (c >> 5), y, 33) - 0.5) * 0.5;
+export const enemigoDz = (x: number, y: number, c: number): number => (ruidoCasilla(x, y + (c >> 5), 34) - 0.5) * 0.5;
 
 /** Índice del colono por agente (reusado entre cuadros: sin crear objetos). */
 let porAgente = new Int32Array(1024);
@@ -211,7 +207,7 @@ export function emitirDefensa(f: FotoModelos, emitir: Emitir, d: ArrayLike<numbe
       break;
     case T_ENEMIGO: {
       const bestiaE = (c & 1) !== 0, n = c >> 5;
-      const dx = (ruidoCasilla(x + n, y, 33) - 0.5) * 0.5, dz = (ruidoCasilla(x, y + n, 34) - 0.5) * 0.5;
+      const dx = enemigoDx(x, y, c), dz = enemigoDz(x, y, c);
       const giro = ruidoCasilla(n, 7, 35) * 2 * PI;
       if (bestiaE) emitir(I.bestia, X + dx, Y, Z + dz, giro);
       else {
@@ -221,8 +217,7 @@ export function emitirDefensa(f: FotoModelos, emitir: Emitir, d: ArrayLike<numbe
       break;
     }
     case T_GUARDIA:
-    case T_CAIDO:
-    case T_SECUELA: {
+    case T_CAIDO: {
       const j = a < porAgente.length ? porAgente[a] : -1;
       if (j < 0) break;
       const co = f.colonos[j];
@@ -231,13 +226,10 @@ export function emitirDefensa(f: FotoModelos, emitir: Emitir, d: ArrayLike<numbe
       if (tipo === T_GUARDIA) {
         emitir(I.escudo, CX - cz * 0.24 + sx * 0.05, CY + 0.42, CZ + sx * 0.24 + cz * 0.05, co.yaw + PI / 2, 1, ESCUDO[Math.min(2, b)]);
         if (c) emitir(I.casco, CX, CY + 0.92, CZ, co.yaw);
-      } else if (tipo === T_CAIDO) {
+      } else {
         emitir(I.manta, CX, CY, CZ, co.yaw);
         emitir(I.marca, CX, CY + 1.25 + 0.05 * Math.sin(t * 4), CZ, t, 0.8 + 0.25 * Math.abs(Math.sin(t * 3)));
-      } else if (b === 0) emitir(I.muleta, CX + cz * 0.2, CY, CZ - sx * 0.2, co.yaw);
-      else if (b === 1) emitir(I.parche, CX + sx * 0.13 + cz * 0.05, CY + 0.88, CZ + cz * 0.13 - sx * 0.05, co.yaw);
-      else if (b === 2) emitir(I.vendaMano, CX + cz * 0.22, CY + 0.32, CZ - sx * 0.22, co.yaw);
-      else emitir(I.cicatriz, CX + sx * 0.15 - cz * 0.05, CY + 0.82, CZ + cz * 0.15 + sx * 0.05, co.yaw);
+      }
       break;
     }
     case T_CAUTIVO:
@@ -254,7 +246,7 @@ export const defensa: Modelo3D = {
     if (!d || !d.length) return;
     // Índice de los colonos por agente (solo si hay registros por agente).
     let porColono = false;
-    for (let k = 0; k + DEFENSA_STRIDE - 1 < d.length; k += DEFENSA_STRIDE) if (d[k] >= T_GUARDIA && d[k] <= T_SECUELA) porColono = true;
+    for (let k = 0; k + DEFENSA_STRIDE - 1 < d.length; k += DEFENSA_STRIDE) if (d[k] === T_GUARDIA || d[k] === T_CAIDO) porColono = true;
     if (porColono) {
       let max = 0;
       for (const c of f.colonos) if (c.id > max) max = c.id;

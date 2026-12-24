@@ -45,6 +45,9 @@
   </div>
 
   <!-- Vista 3D (2026-12-23): girar ±90° y restaurar la vista. Solo con el 3D (src/client/vista3d.ts). -->
+  <!-- Fase 9, tramo 9f: el aviso del choque en curso (src/client/guerra-ui.ts, choqueHtml). -->
+  <section id="choque" hidden aria-live="polite" aria-label="Choque en curso"></section>
+
   <div id="cam3d" hidden>
     <button id="cam-izq" aria-label="Girar la vista 90° a la izquierda" title="Girar a la izquierda (Q)">⟲</button>
     <button id="cam-casa" aria-label="Restaurar la vista" title="Restaurar la vista (Inicio)">⌂</button>
@@ -155,6 +158,11 @@
     <div id="card-body"></div>
   </dialog>
 
+  <dialog id="dlg-guerra" class="panel">
+    <div class="panel-head"><h2>⚔ Guerra y paz</h2><button class="close" aria-label="Cerrar">✕</button></div>
+    <div id="guerra-body" class="panel-body"></div>
+  </dialog>
+
   <dialog id="dlg-defensa" class="panel">
     <div class="panel-head"><h2>🛡 Defensa</h2><button class="close" aria-label="Cerrar">✕</button></div>
     <div id="defensa-body" class="panel-body"></div>
@@ -193,6 +201,7 @@
       <button role="tab" data-rtab="relato">Relato</button>
       <button role="tab" data-rtab="registro">Registro</button>
       <button role="tab" data-rtab="leyendas">Leyendas</button>
+      <button role="tab" data-rtab="bestiario">Bestiario</button>
     </div>
     <div id="cronica-body" class="panel-body"></div>
   </dialog>
@@ -261,6 +270,7 @@
         <button type="button" id="m-import">Importar partida</button>
         <button type="button" id="m-autonomia">🛏 ¿Cuánto hacen solos?</button>
         <button type="button" id="m-defensa">🛡 Defensa</button>
+        <button type="button" id="m-guerra">⚔ Guerra y paz</button>
         <div class="menu-row">
           <button type="button" id="m-settings">Sonido y avisos</button>
           <button type="button" id="m-registro">🧾 Registro</button>

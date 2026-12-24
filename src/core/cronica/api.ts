@@ -80,6 +80,8 @@ export interface ConsultaHechos {
    *  - "bestia:"   las Grandes (fase 8e, criaturas/grandes.ts): escalones, ofrenda, cacería, restos;
    *  - "campana:"  la guerra en el mundo y los que marchan (fase 9, tramo 9d, campana/): marcha, choque, vuelta,
    *                mundo (choque entre clanes), rodeo, peaje, ayuda, ayuda_negada.
+   *  - "guerra:"   la crónica de la guerra (9g, events/rarezas/guerra): "guerra:batalla" (cada choque con nombre),
+   *                "guerra:epiteto:heroe" y "guerra:epiteto:cobarde", "guerra:capitulo" (al terminar una guerra);
    * Una familia nueva se agrega a esta lista. Se combina con `kinds` (por lo común `[HechoTipo.Otro]`).
    */
   prefijo?: string;

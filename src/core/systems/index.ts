@@ -85,9 +85,11 @@ import { installIndependencia } from "../ciudades/independencia";
 import { CRONICA_BLOB } from "../cronica/api";
 import { installSociedad } from "../sociedad";
 import { installDioses } from "../dioses";
+import { installRarezasGuerra } from "../events/rarezas/guerra";
 import { IDIOMA_BLOB } from "../cronica/api";
 import { installFaunaFantastica, faunaFantasticaAlCargar, parseCriaturasBlob } from "../criaturas/fauna";
 import { CRIATURAS_BLOB } from "../criaturas/api";
+import { installCrianza } from "../criaturas/crianza";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
   MARK_SCAN_SLICES,
@@ -201,6 +203,8 @@ export interface RegisterOptions {
   campana?: false;
   /** Fase 8e (C1): false apaga la fauna fantástica (pruebas que miden la fauna de antes en un lugar del mundo). */
   criaturas?: false;
+  /** Fase 8e (C2): false apaga la crianza (la prueba de que sin criados la huella es la de antes). */
+  crianza?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -418,6 +422,12 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // "Magia y dioses", MD1 (src/core/dioses): los espíritus que despiertan. Al final de todo (después del estado vivo):
   // su bloque "dioses" nace solo cuando hay algo que guardar y así queda en el mismo lugar del archivo al cargarlo.
   if (opts.events !== false && opts.dioses !== false) installDioses(sim, st, opts.dificultad);
+  // Fase 8e, tramo C2 (src/core/criaturas/crianza.ts): domar y criar. Al final de todo: su bloque "crianza" nace con el
+  // primer criado y así queda en el mismo lugar del archivo al cargarlo. Sin criados no corre ni se guarda.
+  if (opts.criaturas !== false && opts.crianza !== false) installCrianza(sim, st);
+  // Fase 9, tramo 9g (src/core/events/rarezas/guerra.ts): sucesos raros de guerra y la crónica de la guerra. Al final:
+  // lee la guerra, la defensa, la campaña, la fauna y los dioses; su estado va dentro del bloque "rarezas".
+  installRarezasGuerra(sim, st);
   // Fase 9, tramo 9e (src/core/ciudades/independencia.ts): la independencia de las hijas y la guerra civil. Al final:
   // envuelve el enlace de la campaña; su bloque "independencia" nace con la primera declaración.
   installIndependencia(sim, st);

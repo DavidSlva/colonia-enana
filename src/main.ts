@@ -180,8 +180,10 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     }
     if (!measuring) renderer.setSnapshot(m);
     if (!centered) centerOnColony(m);
+    criaturasFoto(m); // 8e (C6): la última vista de criaturas (llega solo cuando cambia), para el 3D y el Bestiario
     zonasFoto(m); // Z2: las zonas del jugador (antes del 3D: con ?demo=zonas les pone las de ejemplo)
     vista3d.foto(m); // vista 3D (src/client/vista3d.ts): elige la calidad con la primera foto
+    onGuerraFoto(m); // fase 9, tramo 9f: el aviso del choque y el panel ⚔
     updateHud(m);
     if (m.colonists) setColonists(m.colonists);
     if (m.cards) setCards(m.cards);
@@ -832,7 +834,7 @@ const ficha = (): Ficha => (fichaReal ??= paneles.m ? new paneles.m.Sheet(sheetC
 
 /** Dónde se leía la crónica (pestaña, capítulo, párrafo y desplazamiento), para volver a ese punto (REV6-13). */
 interface ReaderSpot {
-  tab: "relato" | "registro" | "leyendas";
+  tab: ReaderTab;
   chapter: number | null;
   para: number;
   top: number;
@@ -2638,7 +2640,8 @@ function refreshThing(): void {
     const th = thing;
     const a = viewZ === snap.z ? animalsOf(snap).find((k) => k.id === th.id && k.species === th.species) ?? null : null;
     const pol = st?.policy[th.species] ?? 0;
-    const key = `a${th.id}|${a ? a.flags : "x"}|${pol}`;
+    const cria = criaturasUltima?.crianza?.find((c) => c.id === th.id); // 8e (C2)
+    const key = `a${th.id}|${a ? a.flags : "x"}|${pol}|${cria ? JSON.stringify(cria) : ""}`;
     if (key === thingKey) return;
     thingKey = key;
     renderAnimalCard(thingBody, a, th.species, pol, {
@@ -2650,6 +2653,8 @@ function refreshThing(): void {
       },
       policy: (level) => setPolicy(th.species, level),
     });
+    if (th.species >= SP_CRIATURA0) criaturaEnTarjeta(th.species, a); // 8e (C6): lo que se sabe, vínculos y "¿Por qué?"
+    if (cria && a) crianzaEnTarjeta(th.id); // 8e (C2): Criar / Soltar
   } else {
     const th = thing;
     const h = snap.z === th.z ? hearthAt(snap, th.x, th.y) : null;
@@ -3804,7 +3809,7 @@ function sendCronica(m: CronicaReq): void {
 const dlgCronica = $<HTMLDialogElement>("dlg-cronica");
 const cronBody = $("cronica-body");
 const glossEl = $("gloss");
-type ReaderTab = "relato" | "registro" | "leyendas";
+type ReaderTab = "relato" | "registro" | "leyendas" | "bestiario"; // 8e (C6): + Bestiario
 /** Estado del lector: se conserva al cerrarlo, así al volver sigue donde estaba. */
 const reader = {
   tab: "relato" as ReaderTab,
@@ -3965,6 +3970,9 @@ function showReaderTab(request: boolean): void {
   } else if (reader.tab === "registro") {
     drawRegistro();
     if (request) sendCronica(P().pedidoRegistro(reader.filter, reader.reg, reader.regV));
+  } else if (reader.tab === "bestiario") {
+    cronBody.innerHTML = P().bestiarioHtml(criaturasUltima); // 8e (C6): V3, con lo que trajo la última foto
+    cronBody.scrollTop = 0;
   } else {
     cronBody.innerHTML = reader.myths ? P().mitosHtml(reader.myths) : `<p class="empty">Cargando…</p>`;
     cronBody.scrollTop = 0;
@@ -4305,3 +4313,136 @@ addEventListener("keydown", (e) => {
   if ((t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) || document.querySelector("dialog[open]")) return;
   zonasAbrir();
 });
+
+// --- Fase 9, tramo 9f: ⚔ Guerra y paz (src/client/guerra-ui.ts, con import()) y el aviso del choque en curso ---
+// `Snapshot.guerra` llega con el resumen (se guarda el último); el choque, en cada foto (`Snapshot.guerra3d`).
+const dlgGuerra = $("dlg-guerra") as HTMLDialogElement;
+const elChoque = $("choque");
+let guerraVista: Snapshot["guerra"] | undefined;
+let choqueClave = "";
+let choquePorque = false;
+let choqueAhora: NonNullable<Snapshot["guerra3d"]>["choque"] = null;
+function onGuerraFoto(m: Snapshot): void {
+  if (m.guerra) {
+    const cambio = m.guerra.version !== guerraVista?.version;
+    guerraVista = m.guerra;
+    if (cambio && dlgGuerra.open && paneles.m) drawGuerra();
+  }
+  choqueAhora = m.guerra3d?.choque ?? null;
+  if (!choqueAhora) {
+    if (!elChoque.hidden) elChoque.hidden = true;
+    choqueClave = "";
+    choquePorque = false;
+    return;
+  }
+  drawChoque();
+}
+function drawChoque(): void {
+  const c = choqueAhora;
+  if (!c) return;
+  const k = `${c.clave}:${choquePorque}`;
+  if (k === choqueClave && !elChoque.hidden) return;
+  if (!paneles.m) return conModulo(paneles, () => drawChoque());
+  choqueClave = k;
+  elChoque.innerHTML = P().choqueHtml(c, choquePorque);
+  elChoque.hidden = false;
+}
+elChoque.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-choque]");
+  if (!b) return;
+  if (b.dataset.choque === "porque") {
+    choquePorque = !choquePorque;
+    drawChoque();
+  } else if (b.dataset.choque === "ver") {
+    // Pedido explícito: lleva el centro al frente (sin cambiar giro, inclinación ni distancia).
+    cam.cx = Number(b.dataset.x) + 0.5;
+    cam.cy = Number(b.dataset.y) + 0.5;
+    const z = Number(b.dataset.z) | 0;
+    if (z !== viewZ) setZ(z);
+    needsDraw = true;
+  }
+  feedback.emit("ui.tap", {});
+});
+function drawGuerra(): void {
+  $("guerra-body").innerHTML = P().guerraHtml(guerraVista, snap?.tick ?? 0);
+}
+function openGuerra(): void {
+  if (!paneles.m) return conModulo(paneles, () => openGuerra());
+  drawGuerra();
+  if (!dlgGuerra.open) dlgGuerra.showModal();
+  feedback.emit("ui.tap", {});
+}
+$("m-guerra").addEventListener("click", () => {
+  menu.close();
+  openGuerra();
+});
+dlgGuerra.querySelector(".close")?.addEventListener("click", () => dlgGuerra.close());
+$("guerra-body").addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-guerra]");
+  if (!t) return;
+  const act = t.dataset.guerra as "comprar" | "paz" | "prenda" | "boda" | "defensa";
+  if (act === "defensa") {
+    dlgGuerra.close();
+    openDefensa();
+    return;
+  }
+  // Lo que no se deshace (un joven se va años) pide un segundo toque.
+  if (t.dataset.confirma === "1" && t.dataset.armado !== "1") {
+    t.dataset.armado = "1";
+    t.classList.add("gu-confirma");
+    const sm = t.querySelector("small");
+    if (sm) sm.textContent = "Toca otra vez para mandarlo: no vuelve hasta que venza el plazo.";
+    setTimeout(() => dlgGuerra.open && drawGuerra(), 4000);
+    return;
+  }
+  send({ type: "guerra", act, clan: Number(t.dataset.clan) });
+  feedback.emit("ui.tap", {});
+  setTimeout(() => dlgGuerra.open && drawGuerra(), 600);
+});
+
+// --- 8e, tramo C6: criaturas en pantalla (src/client/criaturas-ui.ts, en paneles.ts; datos de criaturas-data.ts) ---
+/** Primer índice de las criaturas fantásticas en SPECIES (NUM_SPECIES_BASE de core/systems/fauna.ts; el núcleo no va en el bundle). */
+const SP_CRIATURA0 = 8;
+let criaturasUltima: Snapshot["criaturas"];
+/** El worker manda `criaturas` solo cuando cambia: cada foto lleva la última (el modelo 3D la lee de la foto). */
+function criaturasFoto(m: Snapshot): void {
+  if (m.criaturas) criaturasUltima = m.criaturas;
+  else if (criaturasUltima) m.criaturas = criaturasUltima;
+}
+/** `?demo=criaturas` (demos.ts) pone la vista de ejemplo. */
+(window as unknown as { ponerCriaturas: (v: Snapshot["criaturas"]) => void }).ponerCriaturas = (v) => {
+  criaturasUltima = v;
+  if (snap) snap.criaturas = v;
+  if (dlgCronica.open && reader.tab === "bestiario") showReaderTab(false);
+};
+/** Suma a la tarjeta de animal lo de la criatura (V1) y engancha sus botones (órdenes de la fauna fantástica). */
+function criaturaEnTarjeta(sp: number, a: AnimalAt | null): void {
+  thingBody.insertAdjacentHTML("beforeend", P().tarjetaCriaturaHtml(sp, P().sabeDe(criaturasUltima, sp), !!a));
+  thingBody.querySelectorAll<HTMLButtonElement>("[data-cr-act]").forEach((b) =>
+    b.addEventListener("click", () => {
+      if (!a || !snap) return;
+      const act = b.dataset.crAct as "quemar" | "toco" | "sal" | "cebo";
+      send({ type: "criatura", act, pos: (viewZ * snap.h + a.y) * snap.w + a.x });
+      feedback.emit("ui.tap", {});
+      toast(({ quemar: "🔥 Se echará humo a lo de alrededor.", toco: "🪵 Baratijas en el tocón.", sal: "🧂 Piedra de sal puesta.", cebo: "🍖 Cebo de carne vieja puesto." } as const)[act]);
+      dlgThing.close();
+    }),
+  );
+}
+
+// --- 8e, tramo C2: Criar y Soltar en la tarjeta de animal (crianzaHtml de criaturas-ui.ts; datos en Snapshot.criaturas.crianza) ---
+function crianzaEnTarjeta(id: number): void {
+  if (!paneles.m) return;
+  thingBody.insertAdjacentHTML("beforeend", P().crianzaHtml(criaturasUltima, id));
+  thingBody.querySelectorAll<HTMLButtonElement>("[data-cr-id]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const act = b.dataset.crAct === "soltar" ? "soltar" : "criar";
+      send({ type: "criatura", act, id });
+      feedback.emit("ui.tap", {});
+      toast(act === "criar" ? "🤝 Alguien irá a amansarlo." : "Se lo deja ir.");
+      thingKey = "";
+      dlgThing.close();
+    }),
+  );
+}
+
