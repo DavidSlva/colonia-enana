@@ -4,7 +4,7 @@ import { registerSystems } from "../core/systems";
 import { generateWorld, siteAt, suggestSites } from "../core/world";
 import { stateHash } from "../core/hash";
 import { enfermeriaOf } from "../core/enfermeria";
-import { CUI_POSE, CUI_ARRODILLA, CUI_CARGA, CUI_CARGADO, ENF3_CAMA, ENF3_CUIDADO } from "../core/protocol";
+import { CUI_POSE, CUI_ARRODILLA, CUI_CARGA, CUI_CARGADO, ENF3_CAMA, ENF3_CUIDADO, CUI_TOS, CUI_MANTA } from "../core/protocol";
 import type { HeridoVista } from "../core/enfermeria/api";
 import { demoEnfermeria } from "./enfermeria-demo";
 import { enfermeriaTres } from "./enfermeria-vista";
@@ -95,5 +95,26 @@ describe("enfermería E5: la vista y la pantalla", () => {
     const h = cuartoCurarHtml({ llave: 0, grado: "buena", camas: 2, limpias: 1, falta: ["agua cerca"], delJugador: true } as never);
     expect(h).toContain("1 cama limpia de 2");
     expect(h).toContain("Falta: agua cerca");
+  });
+
+  it("E4: los enfermos llevan manta y la tos se ve; la ficha dice el mal, su causa y por qué no hay dónde aislar", () => {
+    const sim = game(33);
+    expect(demoEnfermeria(sim, "males")).toMatch(/enfermos/);
+    const h0 = stateHash(sim);
+    const e3 = enfermeriaTres(sim)!;
+    expect(stateHash(sim)).toBe(h0);
+    const bits: number[] = [];
+    for (let k = 0; k < e3.cuidado.length; k += ENF3_CUIDADO) bits.push(e3.cuidado[k + 1]);
+    expect(bits.filter((b) => b & CUI_MANTA).length).toBe(3);
+    expect(bits.filter((b) => b & CUI_TOS).length).toBe(1);
+    const e = enfermeriaOf(sim)!;
+    const p = [...e.males.e.entries()].find(([, x]) => x.mal === "tos")![0];
+    const html = saludHtml(e.ficha(p)!);
+    expect(html).toContain("Tos");
+    expect(html).toContain("Durnak");
+    expect(html).toContain("No hay dónde aislar");
+    const con = saludHtml({ ...e.ficha(p)!, enfermo: { ...e.ficha(p)!.enfermo!, puedeAislar: true, sinDonde: undefined } });
+    expect(con).toMatch(/data-aislar="1"/);
+    expect(con).toContain("Aislar a");
   });
 });

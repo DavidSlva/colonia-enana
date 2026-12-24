@@ -194,6 +194,12 @@ export interface EnfermeriaHook {
   deMuerte?(persona: number, de: string, hasta: number): void;
   /** La 9b propone una secuela ("cojera", "mano torpe", "cicatriz"); la enfermería decide cuál queda. */
   secuelaDe(persona: number, propuesta: string): string;
+  /**
+   * E4 (opcional): `persona` enferma de `mal` por `causa` (frase que se lee: "La trajo la caravana de los Durnak"). Lo
+   * llaman las criaturas, el exterior, las caravanas y los sucesos raros. false si no prendió (ya enfermo, inmune, la
+   * mitad de la colonia ya está enferma o no está en el mapa).
+   */
+  enfermar?(persona: number, mal: Mal, causa: string): boolean;
 }
 
 /**
@@ -254,6 +260,10 @@ export interface HeridoVista {
   plazoHoras?: number;
   /** E2: con Mirar antes de tocar, lo que la herida pide y no se le hizo todavía ("Pide coser"). */
   pide?: string;
+  /** E4: el mal que tiene (si tiene uno), con su causa y cómo va. */
+  enfermo?: EnfermoVista;
+  /** E4: no tiene herida, solo el mal (la ficha muestra solo el bloque del mal). */
+  soloMal?: boolean;
 }
 
 /** Un cuarto de curar (E-V7). `llave`: la casilla llave del cuarto; `falta`: las condiciones que no cumple. */
@@ -273,4 +283,35 @@ export interface EnfermeriaView {
   cuartos: CuartoCurarVista[];
   /** E2: las secuelas que dejó la enfermería, para el 3D: [agente, tipo de `tres/modelos/secuelas.ts`, …]. */
   secuelas?: number[];
+}
+
+// ─── Enfermedades (E4, 2026-12-24): lo que ve la ficha y el riesgo de morir ─────────────────────────────────────────
+
+/** Cómo va un mal: 0 con síntomas (tose), 1 agravado (guarda cama), 2 sanando. */
+export type FaseMal = 0 | 1 | 2;
+
+/** El bloque del mal en la ficha de salud (ficha E4). */
+export interface EnfermoVista {
+  mal: Mal;
+  /** La causa en una frase ("La trajo la caravana que volvió de los Durnak"). */
+  causa: string;
+  fase: FaseMal;
+  /** Cómo va, en palabras ("Tose; si no se cuida, puede agravarse en 1 día"). */
+  como: string;
+  /** ¿Se pega? (la tos, mientras no sana). */
+  contagia: boolean;
+  /** Dónde está aislado ("" si no). */
+  aislado: string;
+  /** ¿Se puede pedir "Aislar a {n}"? (contagioso, no aislado y hay dónde). Si no hay dónde, `sinDonde` lo dice. */
+  puedeAislar: boolean;
+  sinDonde?: string;
+  /** Lo pidió el jugador (para "Dejar de aislar"). */
+  pedido: boolean;
+}
+
+/** Morir de un mal agravado (solo el débil y solo donde la dificultad mata, E3): 40 − atención × 35 / 100, piso 5. */
+export const MAL_MUERTE = { base: 40, atencion: 35, piso: 5 } as const;
+export function riesgoMal(atencion: number | null): number {
+  if (atencion === null) return MAL_MUERTE.base;
+  return Math.max(MAL_MUERTE.piso, MAL_MUERTE.base - Math.floor((tope(atencion, 0, 100) * MAL_MUERTE.atencion) / 100));
 }

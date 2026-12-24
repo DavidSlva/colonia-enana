@@ -30,6 +30,15 @@ export function demoEnfermeria(sim: Sim, caso = "atendiendo"): string {
   const cura = vivos[vivos.length - 1];
   people.addXp(ag.nameId[cura], SKILL_MEDICINA, 5000);
   const p = (k: number) => ag.nameId[vivos[k]];
+  if (caso === "males") {
+    // E4: tres males con su causa (la tos de una caravana con peste, la fiebre de charca, el mal de tripa); el primero
+    // se agrava enseguida (para ver la cama y el plazo) y se corre hasta que alguien lo atiende o pasan dos horas.
+    e.males.enfermar(p(0), "tos", "La trajo la caravana que volvió de los Durnak, donde hubo peste");
+    e.males.enfermar(p(1), "charca", "Duerme a dos pasos de la Charca Quieta, agua quieta que no corre");
+    e.males.enfermar(p(2), "tripa", "Comió de la carne cruda con manchas verdes");
+    for (let t = 0; t < TICKS_PER_DAY / 12; t++) sim.step();
+    return `${e.males.e.size} enfermos: la ficha de cada uno dice su mal y su causa.`;
+  }
   injure(ev.ctx, p(0), true, "Se le cayó una piedra del techo encima.");
   if (vivos.length > 3) injure(ev.ctx, p(1), false, "Se cortó con una lasca.");
   // El rincón y la cama: la colonia los pide y los arma sola.

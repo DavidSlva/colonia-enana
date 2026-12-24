@@ -30,7 +30,9 @@ import type { SystemsState } from "../systems/state";
 import { People } from "../people";
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { eventsOf } from "../events";
-import { ponerHeridasEnfermeria } from "../events/heridas";
+import { ponerHeridasEnfermeria, ponerEnfermar } from "../events/heridas";
+import { exteriorOf } from "../exterior";
+import { caravanasOf } from "../comercio/caravana";
 import { cancelJob, releaseJob } from "../systems/jobs";
 import { refreshSpeed } from "../systems/control";
 import { JOB_ATENDER, JOB_LLEVAR, JOB_ARMAR_CURA, SKILL_MEDICINA, NUM_SKILLS } from "../systems/worktypes";
@@ -63,7 +65,8 @@ import {
 import { atender, lineaAtencion, type Lugar, type Mano, type Tratar } from "./atencion";
 import { ordenarFila, type EnFila } from "./triage";
 import { Muertes } from "./muerte";
-import { Tratamientos, type Eleccion } from "./tratar";
+import { Tratamientos, ABRE_DIAGNOSTICO, type Eleccion } from "./tratar";
+import { Males, type GuardadoE4 } from "./males";
 import type { Injury } from "../events/state";
 import type { ClaseHerida } from "./api";
 import * as T from "../../content/enfermeria";
@@ -172,6 +175,8 @@ interface Saved {
   m?: unknown[];
   /** E2 (tratar.ts): opcional; un bloque sin él empieza de cero. */
   e2?: import("./tratar").GuardadoE2;
+  /** E4 (males.ts): los enfermos, lo inmune y los brotes; solo si hubo un mal (sin él, el bloque es el de antes). */
+  e4?: GuardadoE4;
 }
 
 const modules = new WeakMap<Sim, Enfermeria>();
@@ -211,6 +216,8 @@ export class Enfermeria {
   readonly hook: EnfermeriaHook;
   /** E3 (muerte.ts): el desenlace de la herida de muerte, su tramo del triage, desangrarse y la causa que se lee. */
   readonly muerte: Muertes;
+  /** E4 (males.ts): las enfermedades, el contagio por cuarto y aislar. */
+  readonly males: Males;
   private registrado = false;
   private camaEn = new Map<number, Cama>();
   /** E5: quién lleva a cada herido a la cama de curar (persona → agente). Solo para la vista 3D: no se guarda ni entra al hash. */
@@ -232,7 +239,25 @@ export class Enfermeria {
         self.recDe(p);
       },
     });
+    this.males = new Males({
+      sim,
+      st,
+      pf,
+      muerte: this.muerte,
+      e2: this.e2,
+      agente: (p) => self.agentOf(p),
+      lugarEn: (i) => self.lugarEn(i),
+      activar: () => self.activar(),
+      cambio: () => void self.version++,
+      conHierba: () => self.conHierba(),
+      camas: () => self.camas,
+      atiende: (p) => {
+        const e = self.env.find((x) => x.k === 2 && x.p === p);
+        return e ? sim.agents.nameId[e.a] : -1;
+      },
+    });
     this.hook = {
+      enfermar: (p, mal, causa) => self.males.enfermar(p, mal, causa),
       atencion: (p) => self.rec.get(p)?.a ?? null,
       desenlace: (p, de, h, propuesta, acompanan) => self.muerte.desenlace(p, de, h, propuesta, acompanan),
       secuelaDe: (p, propuesta) => self.e2.secuelaDe(p, propuesta),
@@ -457,6 +482,8 @@ export class Enfermeria {
     const ev = eventsOf(sim);
     if (!ev) return;
     const inj = ev.state.injuries;
+    // E4: los detonantes del lugar y el contagio, una vez por día (sin estado si nadie enferma).
+    if ((sim.tick % DIA) === DIA_TICK) this.males.delDia();
     if (!this.act && inj.size === 0) return;
     const now = sim.tick;
     const ag = sim.agents;
@@ -490,6 +517,7 @@ export class Enfermeria {
       this.version++;
     }
     this.muerte.pasada();
+    this.males.pasada(); // E4: los dos momentos de cada mal y el aislado
     this.validarEnvios();
     this.validarPedidos();
     if ((now % DIA) === DIA_TICK) this.delDia();
@@ -499,7 +527,7 @@ export class Enfermeria {
   private soltar(e: Envio): void {
     const st = this.st;
     const id = st.jobs.jobAt[e.t];
-    if (id >= 0 && st.jobs.kind[id] === (e.k === 0 ? JOB_ATENDER : JOB_LLEVAR)) cancelJob(this.sim, st, id);
+    if (id >= 0 && st.jobs.kind[id] === (e.k === 1 ? JOB_LLEVAR : JOB_ATENDER)) cancelJob(this.sim, st, id);
     const k = this.env.indexOf(e);
     if (k >= 0) this.env.splice(k, 1);
     this.version++;
@@ -511,10 +539,11 @@ export class Enfermeria {
     const ag = sim.agents;
     for (const e of this.env.slice()) {
       const id = st.jobs.jobAt[e.t];
-      const vivo = id >= 0 && st.jobs.kind[id] === (e.k === 0 ? JOB_ATENDER : JOB_LLEVAR) && st.jobs.claim[id] === e.a && ag.job[e.a] === id;
+      const vivo = id >= 0 && st.jobs.kind[id] === (e.k === 1 ? JOB_LLEVAR : JOB_ATENDER) && st.jobs.claim[id] === e.a && ag.job[e.a] === id;
       const h = this.agentOf(e.p);
       const movido = h < 0 || (ag.pos[h] !== e.t && ag.progress[e.a] === 0);
-      if (!vivo || movido || sim.tick > e.hasta || !this.rec.has(e.p)) this.soltar(e);
+      const sigue = e.k === 2 ? this.males.e.has(e.p) : this.rec.has(e.p);
+      if (!vivo || movido || sim.tick > e.hasta || !sigue) this.soltar(e);
     }
   }
 
@@ -522,7 +551,7 @@ export class Enfermeria {
     const sim = this.sim;
     const ev = eventsOf(sim);
     const people = this.people;
-    if (!ev || !people || this.rec.size === 0) return;
+    if (!ev || !people || (this.rec.size === 0 && this.males.e.size === 0)) return;
     const inj = ev.state.injuries;
     const now = sim.tick;
     const ag = sim.agents;
@@ -531,6 +560,14 @@ export class Enfermeria {
     for (const f of fila) {
       if (caminos >= DESPACHOS) break;
       const p = f.persona;
+      if (f.mal) {
+        // E4: cuidar un mal (envío k = 2).
+        const h = this.agentOf(p);
+        if (h < 0 || this.env.some((e) => e.p === p)) continue;
+        caminos++;
+        this.enviarAtender(p, h, f.tramo, 2);
+        continue;
+      }
       const i = inj.get(p)!;
       const r = this.rec.get(p)!;
       const h = this.agentOf(p);
@@ -595,6 +632,14 @@ export class Enfermeria {
         }
       out.push({ persona: p, tramo, horas: tramo === "muerte" ? hm : -1, nino: (people?.lifeStage?.(p) ?? 1) === 0, saberUnico: unico, orden: orden++, primero: this.primero === p });
     }
+    // E4: los enfermos que esperan cuidado (el agravado sin atender hoy, como la fiebre; el que tiene síntomas, como leve).
+    if (this.males.e.size)
+      for (const p of this.males.e.keys()) {
+        if (out.some((f) => f.persona === p)) continue;
+        const tramo = this.males.tramo(p);
+        if (!tramo) continue;
+        out.push({ persona: p, tramo, horas: -1, nino: (people?.lifeStage?.(p) ?? 1) === 0, saberUnico: false, orden: orden++, primero: this.primero === p, mal: true });
+      }
     return ordenarFila(out);
   }
 
@@ -670,11 +715,11 @@ export class Enfermeria {
     return true;
   }
 
-  private enviarAtender(p: number, h: number, tramo: TramoTriage): boolean {
+  private enviarAtender(p: number, h: number, tramo: TramoTriage, k = 0): boolean {
     const t = this.sim.agents.pos[h];
     const a = this.quienVa(p, t, true, tramo === "leve", []);
     if (a < 0 || !this.mandar(a, t, JOB_ATENDER)) return false;
-    this.env.push({ k: 0, p, a, t, hasta: this.sim.tick + PLAZO_ENVIO });
+    this.env.push({ k, p, a, t, hasta: this.sim.tick + PLAZO_ENVIO });
     this.version++;
     return true;
   }
@@ -722,10 +767,15 @@ export class Enfermeria {
     const ag = sim.agents;
     const ev = eventsOf(sim);
     const people = this.people;
-    const e = this.env.find((x) => x.k === 0 && x.t === t && x.a === a);
+    const e = this.env.find((x) => (x.k === 0 || x.k === 2) && x.t === t && x.a === a);
     if (e) this.env.splice(this.env.indexOf(e), 1);
     if (!ev || !people || !e) return;
     const p = e.p;
+    if (e.k === 2) {
+      this.males.atendido(p, a, t); // E4: el cuidado de un mal
+      if (this.primero === p) this.primero = -1;
+      return;
+    }
     const i = ev.state.injuries.get(p);
     const r = this.rec.get(p);
     if (!i || !r || i.u <= sim.tick) return;
@@ -1025,10 +1075,14 @@ export class Enfermeria {
     const size = sim.map.size;
     if (c.act === "primero") {
       const p = c.persona ?? -1;
-      if (!this.rec.has(p)) return;
+      if (!this.rec.has(p) && !this.males.e.has(p)) return;
       this.primero = p;
       sim.say(T.DICE.primero(sim.names[p] ?? "alguien"));
       this.version++;
+      return;
+    }
+    if (c.act === "aislar" || c.act === "noaislar") {
+      this.males.orden(c.persona ?? -1, c.act === "aislar"); // E4: "Aislar a {n}" y "Dejar de aislar"
       return;
     }
     const pos = c.pos ?? -1;
@@ -1156,6 +1210,47 @@ export class Enfermeria {
 
   /** La ficha de salud de `p` (E-V9), o null si no hay nada que decir. */
   ficha(p: number): HeridoVista | null {
+    const h = this.fichaHerida(p);
+    if (!this.males.e.size) return h;
+    const en = this.males.vista(p);
+    if (!en) return h;
+    if (h) return { ...h, mal: en.mal, enfermo: en };
+    return this.fichaMal(p, en);
+  }
+
+  /** E4: la ficha de quien solo tiene un mal. */
+  private fichaMal(p: number, en: import("./api").EnfermoVista): HeridoVista {
+    const sim = this.sim;
+    const x = this.males.e.get(p)!;
+    const fila = this.fila();
+    const k = fila.findIndex((f) => f.persona === p);
+    const e = this.env.find((y) => y.k === 2 && y.p === p);
+    const linea = this.males.lineaAtencion(p);
+    const mirar = sim.saber?.unlocked(ABRE_DIAGNOSTICO) === true;
+    return {
+      persona: p,
+      nombre: sim.names[p] ?? "",
+      gravedad: x.fase === 1 ? 1 : 0,
+      clase: null,
+      mal: x.mal,
+      grado: x.a ? x.a.grado : null,
+      causas: linea ? [linea] : [x.fase === 1 && x.ta >= 0 ? T.SIN_ATENDER_HOY : T.SIN_ATENDER],
+      falto: x.a ? x.a.falto : "",
+      riesgo: en.como,
+      pct: mirar ? this.males.riesgo(p) : -1,
+      tramo: k >= 0 ? fila[k].tramo : x.fase === 1 ? "fiebre" : "leve",
+      lugar: k,
+      atiende: e ? sim.agents.nameId[e.a] : -1,
+      primero: this.primero === p,
+      quedan: -1,
+      atiendeNombre: e ? primerNombre(sim, sim.agents.nameId[e.a]) : x.a ? primerNombre(sim, x.a.quien) : undefined,
+      hecho: x.a && x.a.hecho.length ? x.a.hecho : undefined,
+      enfermo: en,
+      soloMal: true,
+    };
+  }
+
+  private fichaHerida(p: number): HeridoVista | null {
     const sim = this.sim;
     const ev = eventsOf(sim);
     const i = ev?.state.injuries.get(p);
@@ -1199,6 +1294,12 @@ export class Enfermeria {
   vista(): EnfermeriaView {
     const heridos: HeridoVista[] = [];
     for (const p of this.rec.keys()) {
+      const f = this.ficha(p);
+      if (f) heridos.push(f);
+    }
+    // E4: los que solo tienen un mal.
+    for (const p of this.males.e.keys()) {
+      if (this.rec.has(p)) continue;
       const f = this.ficha(p);
       if (f) heridos.push(f);
     }
@@ -1247,6 +1348,8 @@ export class Enfermeria {
       e2: this.e2.guardar(),
       // E3: las heridas de muerte abiertas, solo si hay (sin ellas el bloque es el de E1 byte a byte).
       ...(this.muerte.m.size ? { m: this.muerte.guardar() } : {}),
+      // E4: los males, solo si hubo alguno (sin ellos el bloque es el de antes byte a byte).
+      ...(this.males.hay() ? { e4: this.males.guardar() } : {}),
     };
     const u8 = new TextEncoder().encode(JSON.stringify(b));
     return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
@@ -1280,6 +1383,7 @@ export class Enfermeria {
     this.dichos = n(o.dichos);
     this.muerte.cargar(o.m);
     this.e2.cargar(o.e2);
+    this.males.cargar(o.e4);
     this.rehacerCamas();
     this.act = true;
     this.registrar();
@@ -1309,6 +1413,7 @@ export function parseEnfermeriaBlob(buf: ArrayBuffer): Saved {
     dichos: typeof o.dichos === "number" ? o.dichos : 0,
     e2: o.e2,
     ...(Array.isArray(o.m) ? { m: o.m } : {}),
+    ...(o.e4 && typeof o.e4 === "object" ? { e4: o.e4 } : {}),
   };
 }
 
@@ -1330,7 +1435,8 @@ export function installEnfermeria(sim: Sim, st: SystemsState, pf: PathFinder): E
   st.jobs.custom[JOB_ATENDER] = {
     ticks: TICKS_GRAVE,
     time: (t) => {
-      const h = e.env.find((x) => x.k === 0 && x.t === t);
+      const h = e.env.find((x) => (x.k === 0 || x.k === 2) && x.t === t);
+      if (h && h.k === 2) return TICKS_FIEBRE; // E4: cuidar un mal, una hora
       const i = h ? eventsOf(sim)?.state.injuries.get(h.p) : undefined;
       return !i ? TICKS_LEVE : i.f !== undefined ? TICKS_FIEBRE : i.g >= 1 ? TICKS_GRAVE : TICKS_LEVE;
     },
@@ -1355,10 +1461,42 @@ export function installEnfermeria(sim: Sim, st: SystemsState, pf: PathFinder): E
   if (vi) vi.curaTarjetaHook = (o) => e.tarjetaRincon(o);
   // El herido en su cama de curar duerme ahí (no camina a su jergón).
   const sueno = st.sleepHook;
-  st.sleepHook = (a) => (e.duermeAqui(a) ? false : (sueno ? sueno(a) : false));
+  st.sleepHook = (a) => (e.duermeAqui(a) || e.males.duermeAqui(a) ? false : (sueno ? sueno(a) : false));
+  // E4: el enfermo agravado guarda cama y el aislado no trabaja (encadenado al reposo de los eventos).
+  if (sim.people instanceof People) {
+    const pe = sim.people;
+    const prev = pe.restHook;
+    pe.restHook = (p) => (prev ? prev(p) : null) ?? e.males.reposo(p);
+  }
+  conectarMales(sim, e);
   sim.onCommand("enfermeria", (_s, c: Command) => {
     if (c.type === "enfermeria") e.orden(c);
   });
   sim.addSystem({ name: "enfermeria", period: ENF_PERIOD, offset: ENF_OFFSET, run: () => e.pasada() });
   return e;
+}
+
+/**
+ * E4: los que traen la tos de fuera. Los refugiados de un clan con peste reciente (exterior) y la caravana propia que
+ * vuelve de uno (comercio/caravana.ts); y el efecto "mal" de los sucesos raros (events/heridas.ts). Ganchos que solo
+ * miran: sin peste afuera ni suceso, nada cambia.
+ */
+function conectarMales(sim: Sim, e: Enfermeria): void {
+  ponerEnfermar(sim, (p, mal, causa) => e.males.enfermar(p, mal, causa));
+  const ex = exteriorOf(sim);
+  if (ex) {
+    const prev = ex.llegadaHook;
+    ex.llegadaHook = (pids, clan) => {
+      prev?.(pids, clan);
+      if (ex.pesteReciente(clan)) e.males.llegan(pids, ex.nombre(clan));
+    };
+  }
+  const car = caravanasOf(sim);
+  if (car) {
+    const prev = car.vueltaHook;
+    car.vueltaHook = (v, vivos) => {
+      prev?.(v, vivos);
+      if (v.k === 0 && ex?.pesteReciente(v.d)) e.males.vuelven(vivos, ex.nombre(v.d));
+    };
+  }
 }
