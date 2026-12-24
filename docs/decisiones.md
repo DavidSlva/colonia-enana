@@ -4328,3 +4328,40 @@ David aprobó la alternativa A con las cuatro respuestas recomendadas (*"Sí, co
 **Por qué.** Las dos estrategias de prueba deben jugar igual lo mismo, o una prueba mide el precio de un descuido que no es suyo. Y la opción que se elige sola debe ser la que menos daña lo que ya está flojo: elegir la primera a ciegas era un sesgo del orden de las opciones, no una decisión del clan.
 
 **Añadido (misma fecha).** En la batería sobre la rama, el relato del siglo de la semilla 2026 cambió (las crisis del paso eligen otra opción) y "# y # se hicieron pareja." salió 8 veces en 385 frases (2,08 %, la prueba pide menos del 2 %). No es la estrategia: en un siglo hay unas treinta parejas y `F_PAREJA` tenía cinco frases, así que la más usada rozaba el límite en cualquier semilla (la 7 ya iba en 7 de 377). Se añaden tres frases a `F_PAREJA` (`src/content/cronica.ts`); con eso la más repetida queda en 6 de 385 (2026) y 6 de 377 (7). No se toca el umbral.
+
+## 2026-12-24 · El lugar cambia qué se puede hacer: no hay una causa nueva en el juego; la prueba de dos semillas está en el borde (batería lenta, run 51662533743 sobre main 24833bf, grupo mapa-local)
+
+**Duda.** La batería sobre main falla solo en `mapa-local.lugar-mundo-desierto`: «expected 132 to be less than 130». Es la condición «la simple guarda menos en invierno que la adaptada en cada semilla»: semilla 5, simple 132, adaptada 130 (la simple sí queda «apretada»: muere uno de sed). Antes fallaron la tundra (ninguna semilla apretada) y la montaña (171/261 y 128/222 en `caos-a`). ¿Qué cambió en el juego para que la simple ya no sufra donde la tarjeta avisa, o la adaptada no viva mejor?
+
+**Cómo se buscó.** Mismo código que Actions (aquí sale 132/130 calcado). Las corridas de Actions desde el 23 (`gh run list --workflow pruebas-lentas.yml`, mínimas de invierno simple/adaptada semillas 5 y 2026):
+
+| Corrida (lo que se probó) | Desierto | Montaña | Tundra |
+|---|---|---|---|
+| 51573601616 (main c6d1262) | 122/260, 81/262 | 167/268, 113/347 | 189/419, 199/364 |
+| 51637421710 (`arreglo-fx4`) | igual | 167/268, 113/347 | 189/419, 199/364 |
+| 51659725557 (`eras-paso-econ`) | 122/260, 81/262 | 167/270, 113/347 | 152/419, 185/343 |
+| 51621619512 (`caos-a`) | 133/130 ✗ | 171/261, 128/222 ✗ | 160/421, 221/378 |
+| 51662533743 (main 24833bf, con `caos-a`) | 132/130 ✗ | 171/272, 128/318 | 160/401, 221/350 |
+
+El salto del desierto entra con `caos-a` (dfa8965, «Un juego desquiciado»). Pero dos semillas no dicen si el lugar pesa menos: se jugaron **16 semillas** (5, 2026 y 1–4, 6–15) por lugar con la misma `playSite`, sobre main antes de `caos-a` (9259808), sobre main de hoy (3d947c5), y sobre main de hoy con una pieza quitada cada vez. "Apretada" es `squeezed`; "s < a" es la simple con menos que la adaptada.
+
+| 16 semillas | Desierto: apretada / s < a | Montaña: apretada (media s/a) | Tundra: apretada |
+|---|---|---|---|
+| main antes de `caos-a` (9259808) | 15 / 16 | 8 (139/271 = 0,51) | 8 |
+| main de hoy (3d947c5, clásico) | 15 / 15 | 6 (146/286 = 0,51) | 14 |
+| hoy, en calmo | 15 / 16 | 4 (174/308 = 0,56) | 10 |
+| hoy, sin el derrumbe de la sala grande | 15 / 16 | 7 | — |
+| hoy, sin contar lo que ya crece (`enCamino`) | 15 / 15 | 8 (adaptada +36 de media) | 13 |
+
+**Lo que dicen los números.**
+- **`caos-a` no hizo que el lugar pese menos.** Con 16 semillas, el desierto aprieta igual (15 de 16, siempre por la sed), la montaña queda en la misma proporción (la simple guarda la mitad que la adaptada, 0,51 antes y después) y la tundra aprieta **más** (14 de 16 contra 8). En calmo la montaña aprieta menos que en clásico (4 de 16). No es el director, ni el fuego, ni el robo, ni los carros, ni el paso de era (`eras-paso-econ` pasa).
+- **El desierto, semilla 5, es un día.** La mínima de la adaptada es el primer día del primer invierno (día 45: 130; el 46 cosecha y sube a 224); antes de `caos-a` era 260, el día 55. En esta partida un derrumbe de la sala grande (suceso de amenaza, que en clásico sale más) enterró el día 34 parte de la sala grande (con un herido) diez días antes del invierno, y el 36 la adaptada volvió a plantar de golpe. Sin ese suceso la semilla da 97/220. Con las 16 semillas, quitar el derrumbe no cambia nada (montaña 7 contra 6, desierto 16 contra 15): es la suerte de esa partida, no un defecto del derrumbe.
+- **La montaña está en el borde por diseño.** Desde que la roca somera hiela a la mitad (`HELADA_SOMERA_PCT` 50, decisión "La barba vuelve a aguantar lo árido") la simple pasa el invierno con la mitad de lo que guarda la adaptada, y "apretada" pide la mitad **o menos**: en cada semilla es casi una moneda (6 a 8 de 16). La prueba pide una de dos semillas: falla en una de cada tres o cuatro corridas por pura trayectoria (0,62² ≈ 0,39 con 6 de 16; 0,25 con 8). Lo mismo le pasaba a la tundra antes (8 de 16). Contar lo que ya crece (`enCamino`, el techo de 30 días por cabeza) frena un poco a la adaptada y mueve la montaña de 8 a 6; no es la causa.
+- **El desierto pesa por la sed, no por la comida.** El riego a mano lleva al bancal seco al 75 % y la barba aguanta al 75 %: la tierra seca le quita a la simple una cuarta parte, no las tres cuartas partes que dice la tarjeta para "un huerto sin agua cerca" (la simple tiene 48 de sus 53 huertos secos y igual guarda 80–130 en invierno). Lo que el lugar le quita es el agua de beber (todas las semillas menos la 2 pierden a alguien por sed).
+
+**Qué decidimos.** No se cambia el juego: no hay una causa nueva que arreglar, y mover algo (el derrumbe, la helada, el techo de la despensa) solo cambiaría qué semilla cae en el borde. No se tocó la prueba (ni el umbral, ni la condición, ni las semillas, ni la estrategia). Queda para **David** una decisión sobre la medida, con estas opciones (ninguna aplicada):
+1. *La medida:* comparar con más semillas o con la suma de las dos (la montaña da 0,51 de media: "apretada" a la mitad queda justo en el borde), o pedir que la simple guarde menos que la adaptada en la suma y no en cada semilla (el desierto, semilla 5, pierde por 2 de comida un solo día).
+2. *El juego:* que el frío largo pese más para quien no lo lee (la roca somera a menos de la mitad ya mataba de hambre a la simple en la tundra a mano y desbordaba ECON-01, decisión "La barba vuelve…"), o que la tierra seca vuelva a costar comida (el riego a mano al 75 % se decidió en la 6f para que lo seco no frustre).
+3. *La estrategia adaptada:* hoy planta todo en el nivel 1, donde la roca hiela; quien lee la tarjeta ❄ 3 ("más hondo crece entero") plantaría más hondo y guardaría bastante más que el doble. No se hizo porque cambiar la estrategia para que pase está fuera de las reglas de esta tarea.
+
+**Por qué.** Cimiento 9: el lugar cambia qué se puede hacer, y los números de 16 semillas muestran que sigue cambiándolo igual que antes de `caos-a` (más en la tundra). Lo que falla es una prueba de dos semillas cuyas condiciones caen, por cómo se fijaron los números del juego, justo en la proporción que miden.
