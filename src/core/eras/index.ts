@@ -417,7 +417,8 @@ export class ErasModule implements ErasApi {
       personId: p >= 0 ? p : undefined,
     });
     this.sim.say(`${nombre} pregunta: ${nx.pregunta.titulo}`);
-    this.note(`${nombre} preguntó: ${nx.pregunta.titulo}`, st.noVeces > 0 ? 1 : 2, "era_paso");
+    if (st.noVeces > 0) this.historia(`${nombre} volvió a preguntar: ${nx.pregunta.titulo}`);
+    else this.note(`${nombre} preguntó: ${nx.pregunta.titulo}`, 2, "era_paso");
     this.version++;
   }
 
@@ -442,8 +443,10 @@ export class ErasModule implements ErasApi {
     if (st.noPrecio === NEVER) st.noPrecio = now + PRECIO_NO.primero * DAY;
     const quien = this.nombre(st.pideQuien);
     this.sim.addCard({ title: PASO_TX.noTitulo, text: PASO_TX.noTexto(quien, st.noVeces), options: [], gravity: "neutra", source: "era_paso_no", cause: PASO_TX.noCausa });
-    // La primera vez es un hecho de la historia; las siguientes, menores (no llenan la crónica de un siglo).
-    this.note(st.noVeces > 1 ? `La colonia volvió a decir «${TODAVIA_NO}» a la ${nx.name}.` : `La colonia dijo «${TODAVIA_NO}» a la ${nx.name}: siguió como siempre.`, st.noVeces > 1 ? 1 : 2, "era_paso_no");
+    // La primera vez es un hecho de la crónica; las siguientes quedan solo en la historia de la era (no llenan el relato
+    // de un siglo: la batería del 2026-12-24 vio la misma frase 11 veces).
+    if (st.noVeces > 1) this.historia(`La colonia volvió a decir «${TODAVIA_NO}» a la ${nx.name}.`);
+    else this.note(`La colonia dijo «${TODAVIA_NO}» a la ${nx.name}: siguió como siempre.`, 2, "era_paso_no");
   }
 
   /** El precio de "Todavía no": cada año un joven se va con un clan que se asentó y los vecinos se arman más. */
@@ -964,10 +967,15 @@ export class ErasModule implements ErasApi {
 
   /** Crónica e historial de la era. */
   private note(text: string, imp: 1 | 2 | 3, id: string): void {
+    this.historia(text);
+    chronicle(this.ctx, text, imp, id, []);
+  }
+
+  /** Solo el historial de la era (lo que se repite y no merece la crónica). */
+  private historia(text: string): void {
     const d = dateOf(this.sim.tick);
     this.st.history.push({ t: this.sim.tick, x: `Año ${d.year}: ${text}` });
     if (this.st.history.length > 40) this.st.history.splice(0, this.st.history.length - 40);
-    chronicle(this.ctx, text, imp, id, []);
   }
 }
 
