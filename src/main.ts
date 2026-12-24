@@ -4603,6 +4603,24 @@ if (DEMO_PEDIDA)
     if (a) openAnimal(a);
   };
 
+// --- "Magia y dioses", MD2: los botones de lo arcano (ficha, tarjeta y panel 🗿) llevan su orden en `data-magia`. ---
+document.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-magia]");
+  if (!b?.dataset.magia) return;
+  let cmd: Extract<ToSim, { type: "magia" }>;
+  try {
+    cmd = JSON.parse(b.dataset.magia) as Extract<ToSim, { type: "magia" }>;
+  } catch {
+    return;
+  }
+  if (cmd.type !== "magia") return;
+  feedback.emit("ui.tap", {});
+  send(cmd);
+  if (cmd.act === "borrar") dlgThing.close();
+  toast(cmd.act === "vigilia" ? "🕯 Sale su carta: para qué velaría." : cmd.act === "borrar" ? "Se borra la marca." : "✶ Ajuste de lo arcano cambiado.");
+  if (cmd.act === "ajuste" && dlgInfo.open) send({ type: "query", what: "pantheon" });
+});
+
 // --- Vista 3D, tramo 3: jugar bien en PC (src/client/pc.ts, con import()): atajos, la línea al pasar el ratón y la
 // columna en pantalla ancha. Se pide solo con ratón o pantalla ancha, o con la primera tecla: el celular no la carga.
 const pcUi = perezoso(() => import("./client/pc"));

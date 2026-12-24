@@ -178,7 +178,14 @@ export type Command =
    */
   | { type: "enfermeria"; act: "primero" | "quitar" | "noaqui" | "mover" | "asino" | "solos" | "si" | "no" | "aislar" | "noaislar"; pos?: number; to?: number; persona?: number }
   /** "Enfermería y zonas", tramo Z1 (src/core/zonas): poner, recortar, mover, agrandar, quitar o copiar abajo una zona del jugador, o el destino de un cuarto. */
-  | import("./zonas/api").OrdenZona;
+  | import("./zonas/api").OrdenZona
+  /**
+   * "Magia y dioses", MD2 (src/core/magia): el ajuste "¿Cuánto usan lo arcano?" (n: 0 Nada, 1 Lo de siempre, 2 Cuando
+   * aprieta), borrar la marca de `pos` y pedir la vigilia larga de `persona` ("Que vele", sale su carta).
+   */
+  | { type: "magia"; act: "ajuste"; n: number }
+  | { type: "magia"; act: "borrar"; pos: number }
+  | { type: "magia"; act: "vigilia"; persona: number };
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;

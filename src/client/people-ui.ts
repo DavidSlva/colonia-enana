@@ -12,6 +12,7 @@ import { moodColor } from "./render";
 import { ACTIVE_SKILLS } from "../core/systems/worktypes";
 import { ageLine, familyHtml, storiesHtml, spiritLine } from "./lore-ui";
 import { esc } from "./colony-ui";
+import { magiaFichaHtml } from "./magia-ui";
 import { biografiaHtml, refFromTap } from "./cronica-ui";
 import type { BiografiaView } from "../core/cronica/api";
 import { autonomiaPie } from "./obras-ui";
@@ -331,6 +332,7 @@ export class Sheet {
         }
         if (c.breakState) h += `<div class="crisis">💢 En crisis: <b>${esc(c.breakState)}</b>. No acepta trabajos.</div>`;
         if (m.salud) h += saludHtml(m.salud); // enfermería E1: la ficha de salud y "Primero a"
+        if (m.magia) h += magiaFichaHtml(m.magia, c.id); // MD2: don, hondura y "Que vele"
         // Fase 6a: su lugar para dormir (tocarlo lleva la cámara al jergón).
         const lg = m.lugar;
         if (lg)

@@ -10,6 +10,7 @@ import type { DiosVista } from "../core/dioses/api";
 import { DIOSES_MD1, CARTAS_DIOSES } from "../content/dioses";
 import { renderPantheon } from "./lore-ui";
 import { esc } from "./colony-ui";
+import { magiaPanelHtml } from "./magia-ui";
 
 /** Tintas de los dioses (0..9): la del nombre, la misma en el mapa, las cartas y la vista 3D. */
 const TINTAS = ["#e0a458", "#c9a0dc", "#7fc8f8", "#9fd88f", "#f28f6b", "#d8c27a", "#8fb8de", "#e6a0b4", "#b0d0a0", "#c8b0f0"];
@@ -56,6 +57,7 @@ export function renderDioses(el: HTMLElement, p: PantheonMsg): void {
   const d = p.dioses;
   if (!d) {
     renderPantheon(el, p);
+    if (p.magia) el.insertAdjacentHTML("afterbegin", magiaPanelHtml(p)); // MD2: lo arcano, desde el primer uso
     return;
   }
   const P = DIOSES_MD1.panel;
@@ -65,6 +67,7 @@ export function renderDioses(el: HTMLElement, p: PantheonMsg): void {
     h += d.dioses.map(diosCard).join("");
   }
   if (d.faltas.length) h += d.faltas.map(faltaCard).join("");
+  h += magiaPanelHtml(p); // MD2: lo arcano (vacío antes del primer uso)
   h += `<h4>${esc(d.dioses.length ? P.dormidos : "Espíritus")}</h4><div class="dioses-esp"></div>`;
   el.innerHTML = h;
   // Los despiertos ya están arriba: abajo, solo los que duermen.

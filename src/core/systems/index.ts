@@ -87,6 +87,7 @@ import { installIndependencia } from "../ciudades/independencia";
 import { CRONICA_BLOB } from "../cronica/api";
 import { installSociedad } from "../sociedad";
 import { installDioses } from "../dioses";
+import { installMagia } from "../magia";
 import { installRarezasGuerra } from "../events/rarezas/guerra";
 import { IDIOMA_BLOB } from "../cronica/api";
 import { installFaunaFantastica, faunaFantasticaAlCargar, parseCriaturasBlob } from "../criaturas/fauna";
@@ -201,6 +202,8 @@ export interface RegisterOptions {
   dificultad?: DificultadId;
   /** "Magia y dioses" (MD1): false = sin dioses (las pruebas que comparan con la partida de antes, T2). */
   dioses?: boolean;
+  /** "Magia y dioses" (MD2): false = sin magia (la prueba de que, sin uso, la partida es la de antes). */
+  magia?: false;
   /** Fase 8: false apaga el mundo exterior (rumores, huestes, refugiados). */
   exterior?: false;
   /** Enfermería E1 (src/core/enfermeria): false = sin enfermería (las heridas como antes: la prueba "sin enfermería, nada cambia"). */
@@ -440,6 +443,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // "Magia y dioses", MD1 (src/core/dioses): los espíritus que despiertan. Al final de todo (después del estado vivo):
   // su bloque "dioses" nace solo cuando hay algo que guardar y así queda en el mismo lugar del archivo al cargarlo.
   if (opts.events !== false && opts.dioses !== false) installDioses(sim, st, opts.dificultad);
+  // "Magia y dioses", MD2 (src/core/magia): Ruego, Marcas y Vigilia. Después de los dioses (el Ruego los usa); su
+  // bloque "magia" nace con el primer uso de lo arcano.
+  if (opts.events !== false && opts.magia !== false) installMagia(sim, opts.dificultad);
   // Fase 8e, tramo C2 (src/core/criaturas/crianza.ts): domar y criar. Al final de todo: su bloque "crianza" nace con el
   // primer criado y así queda en el mismo lugar del archivo al cargarlo. Sin criados no corre ni se guarda.
   if (opts.criaturas !== false && opts.crianza !== false) installCrianza(sim, st);
