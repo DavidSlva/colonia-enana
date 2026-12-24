@@ -3204,3 +3204,24 @@ Lo que **sí** está bien y no se toca: todo dice por qué (la cláusula verdade
 **Por qué.** Lo del jugador manda (cimiento 13), pero sin encerrar ni matar a nadie: el costo de RimWorld por casilla y sus áreas que encierran son lo que más frustra; los rectángulos con índice por página cuestan como nada con 500 enanos (tick medio igual con y sin 60 zonas, medido alternado en la misma máquina).
 
 **Riesgos.** El cambio toca el bucle caliente del A* (una lectura más por vecino solo con No pasar). Las órdenes ⊘ del plano y No aquí de obra ahora crean zonas (cambia lo que se guarda tras usarlas). `obras-ui.ts` todavía dice "Al dormir" para los cuartos de curar y aislados (texto de pantalla, para E1/E5).
+
+## 2026-12-24 · La ciudad dormida sin el sesgo hacia arriba
+
+- **Duda:** con la enfermería E1, la prueba de fidelidad de la semilla 1 pasó a fallar por 0,6 puntos (15,6 % con tope 15 %). Se miró si la ciudad dormida debía aprender el efecto de la enfermería sobre las muertes por heridas: no hay nada que aprender, porque el año que aprende tiene 0 muertes en las 14 partidas del panel (7 semillas, con y sin enfermería) y su tasa `muer` vale 0. Lo que falla es otra cosa: la dormida guarda **más** comida que la despierta en 11 de las 14 partidas.
+- **La causa:** en `pasoDormido` el objetivo de comida por cabeza era la mitad de la estación (subida al piso de la media del año, regla de REV7B-01: un bajón no se repite) más la mitad "del año", pero esa mitad del año se sacaba de las estaciones **ya subidas al piso**. El bajón se borraba dos veces y el objetivo quedaba siempre por encima de lo que la ciudad tuvo de verdad.
+- **Lo que hacen los dos juegos:** ninguno duerme ciudades (Dwarf Fortress resume los sitios fuera de foco con tasas de población sin economía fina; RimWorld no simula los otros mapas). La regla es nuestra (decisión "Fidelidad de la ciudad dormida: contra varias partidas").
+- **Lo que decidimos:** la estación sigue con su piso (la media del año) y la otra mitad es la **media verdadera del año**. Sin números ajustados a una semilla: es quitar la doble cuenta. Sin enfermería deja de dar exactamente lo de antes, porque corrige un sesgo. La gente dormida no cambia (la comida nunca baja de una ración en el panel).
+- **Medido** con la prueba de fidelidad real (`fidelidad(seed, 2, 3, reg)`; `testkit.ts` ahora acepta las opciones de `registerSystems`). Comida media, dormida contra despierta (tope de cada una: 15 % o persistencia + 10, nunca 30):
+
+| Semilla | Sin enfermería antes | Sin enfermería después | Con enfermería antes | Con enfermería después |
+|---|---|---|---|---|
+| 1 | 15,0 % | 12,1 % | 15,6 % (falla) | 12,4 % |
+| 2026 | 1,5 % | 1,5 % | 2,6 % | 0,2 % |
+| 7 | 0,7 % | 2,2 % | 3,9 % | 0,8 % |
+| 42 | 3,2 % | 4,2 % | 0,3 % | 1,1 % |
+| 3 | 2,5 % | 0,7 % | 4,9 % | 1,6 % |
+| 11 | 10,9 % | 7,9 % | 3,1 % | 4,3 % |
+| 13 | 12,9 % | 10,2 % | 8,3 % | 4,9 % |
+| **Media** | **6,7 %** | **5,5 %** | **5,5 %** | **3,6 %** |
+
+  Las 14 pasan `fallaFidelidad` sin tocar el tope; la gente queda igual que antes (la peor, 12,5 %, semilla 7 con enfermería).
