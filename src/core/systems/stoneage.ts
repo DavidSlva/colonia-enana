@@ -50,6 +50,7 @@ import { DEFAULT_SITE } from "../world/site";
 import { MATERIAL_DEFS } from "../materials";
 import { TICKS_PER_DAY, dateOf } from "../calendar";
 import { eventsOf } from "../events";
+import { cavernasAbiertas } from "./cavernas";
 import { injure } from "../events/effects";
 import { exposeCold } from "../events/heridas";
 import {
@@ -899,9 +900,20 @@ class StoneAgeSystem {
     const def = SPECIES[sp];
     if (def.minZ >= m.d) return;
     const caverns = this.plan.caverns;
+    // Batería lenta del 2026-12-24 (decisión "La barba vuelve a aguantar lo árido"): una fiera de lo hondo sale de una
+    // caverna a la que la colonia ya se abrió paso, no de la roca maciza que se cava (como en Dwarf Fortress: lo que
+    // vive abajo llega cuando se rompe la caverna). Sin caverna abierta, la cava honda de la tierra tranquila no trae
+    // tragaluces.
+    let open: number[] | null = null;
+    if (def.dangerous) {
+      const flags = eventsOf(this.sim)?.state.flags;
+      open = cavernasAbiertas(this.sim, (f) => flags?.has(f) ?? false).filter((z) => z >= def.minZ && z < m.d);
+      if (open.length === 0) return;
+    }
     for (let t = 0; t < 24; t++) {
-      // Los trotahongos viven en los estratos de cavernas abiertas (fase 4); los demás, en cualquier túnel hondo.
-      const z = sp === SP_TROTAHONGO && caverns.length > 0 ? caverns[rng.int(caverns.length)] : def.minZ + rng.int(m.d - def.minZ);
+      // Los trotahongos viven en los estratos de cavernas abiertas (fase 4); las fieras, en las cavernas abiertas; los
+      // demás, en cualquier túnel hondo.
+      const z = open ? open[rng.int(open.length)] : sp === SP_TROTAHONGO && caverns.length > 0 ? caverns[rng.int(caverns.length)] : def.minZ + rng.int(m.d - def.minZ);
       const i = m.idx(rng.int(this.W), rng.int(this.H), z);
       if (m.tiles[i] !== Tile.Open || !this.canStep(sp, i) || this.lit(i)) continue;
       if (this.nearestDwarf(i, 6, false) >= 0) continue;

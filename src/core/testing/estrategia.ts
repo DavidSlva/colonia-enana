@@ -263,13 +263,16 @@ function adaptedFarms(sim: Sim, s: StrategyState, alive: number): void {
   }
   const dryPct = climateOf(sim).dryFarmPct;
   const hand = dryPct < 75 ? handWaterPlane(sim) : null;
+  // Con poca comida guardada pide más huerto, como la simple (FARM_TARGET_SHORT): quien lee la tarjeta del lugar
+  // también lee la despensa (batería lenta del 2026-12-24, decisión "La barba vuelve a aguantar lo árido").
+  const target = alive > 0 && sim.stock.food / alive < FOOD_SHORT ? FARM_TARGET_SHORT : FARM_TARGET;
   const areas: [number, number, number, number][] = [...s.gardens, ...s.rooms.map(([x0, y0]) => [x0, y0, x0 + ROOM - 1, y0 + ROOM - 1] as [number, number, number, number])];
   for (const pass of [100, 75, 0]) {
     if (pass === 0 && s.gardens.length > 0) return;
     for (const [x0, y0, x1, y1] of areas)
       for (let y = y0; y <= y1; y++)
         for (let x = x0; x <= x1; x++) {
-          if (food >= alive * FARM_TARGET || sim.stock.stone < FARM_COST || seedTiles <= 0) return;
+          if (food >= alive * target || sim.stock.stone < FARM_COST || seedTiles <= 0) return;
           const i = m.idx(x, y, 1);
           if (m.tiles[i] !== Tile.Open || m.marks[i] !== Mark.None) continue;
           if (Math.max(Math.abs(x - hx), Math.abs(y - hy)) <= 1 || Math.max(Math.abs(x - sx), Math.abs(y - sy)) <= 1) continue;

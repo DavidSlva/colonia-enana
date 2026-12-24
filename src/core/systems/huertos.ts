@@ -60,8 +60,6 @@ import {
   MALEZA_JUSTA,
   COLD_MAX_Z,
   HELADA_SOMERA_PCT,
-  ARIDO_PCT,
-  BARBA_ARIDO_PCT,
   MALEZA_MAL,
   RIEGO_DURA,
   CAMA_COSECHAS,
@@ -84,7 +82,8 @@ export const NO_AGUA = 255;
 
 /**
  * Cómo se cuentan las condiciones: false, las de hoy; true, con el cuidado que la colonia da sola (escarda y riego a
- * mano); "agua", además como si tuviera agua cerca (la cuenta de quien no leyó la tarjeta del lugar: estrategia simple).
+ * mano); "agua", además como si tuviera agua cerca y la roca de arriba no helara (la cuenta de quien no leyó la tarjeta
+ * del lugar: estrategia simple).
  */
 export type Cuidado = boolean | "agua";
 const HUERTOS_FORMAT = 1;
@@ -519,10 +518,9 @@ export class Huertos {
     // La acequia (saber) recupera la mitad de lo que pierde lo seco.
     let dry = sim.saber?.unlocked("huerto_riego") ? clim.dryFarmPct + Math.floor((100 - clim.dryFarmPct) / 2) : clim.dryFarmPct;
     if (!ignoreWatering && ((cared && b.fetch !== NO_AGUA) || b.watered < RIEGO_DURA)) dry = Math.max(dry, 75);
-    // Batería lenta del 2026-12-24 (decisión "El lugar vuelve a apretar"): la barba aguanta lo seco, no lo
-    // árido: en tierra seca (agua 0 de la tarjeta, lo seco rinde ARIDO_PCT o menos) se queda en BARBA_ARIDO_PCT.
-    const min = clim.dryFarmPct <= ARIDO_PCT ? Math.min(c.aguaMin, BARBA_ARIDO_PCT) : c.aguaMin;
-    return Math.max(dry, min);
+    // La barba aguanta lo seco, también lo árido: es la respuesta del lugar sin agua (decisión "La barba vuelve a
+    // aguantar lo árido", 2026-12-24; ECON-01 en las semillas sin agua en todo el mapa).
+    return Math.max(dry, c.aguaMin);
   }
 
   /**
@@ -569,7 +567,7 @@ export class Huertos {
     // de una tierra de helada larga en las estaciones que hiela (`rocaHiela`).
     const e = b.z === 0 ? (climateOf(this.sim).farmSurfaceEvery[season] ?? 1) : 1;
     const v = e === 0 ? 0 : Math.floor(100 / e);
-    out.push({ f: Falta.Frio, v: this.rocaHelada(b, season) ? Math.min(v, HELADA_SOMERA_PCT) : v });
+    out.push({ f: Falta.Frio, v: cared !== "agua" && this.rocaHelada(b, season) ? Math.min(v, HELADA_SOMERA_PCT) : v });
     out.push({ f: Falta.Cama, v: b.bed < CAMA_COSECHAS ? 100 : b.bed < 2 * CAMA_COSECHAS ? 75 : 50 });
     out.push({ f: Falta.Maleza, v: cared || b.weed < MALEZA_JUSTA ? 100 : b.weed < MALEZA_MAL ? 75 : 50 });
     // Fase 6g (G4): la azada entra en el cuidado: sin ella (o por romperse), justo.
@@ -845,7 +843,7 @@ export class Huertos {
     if (b.stage === Etapa.Vacio) {
       if (!b.fixed && this.seeds[b.crop] === 0) b.crop = this.bestCrop(b);
       if (knows && b.bed >= CAMA_COSECHAS && this.materia >= b.tiles.length) return JOB_CAMA;
-      if (knows && !b.fallow && this.seeds[b.crop] > 0 && !this.despensaLlena()) return JOB_SEMBRAR;
+      if (knows && !b.fallow && this.seeds[b.crop] > 0 && !this.despensaLlenara()) return JOB_SEMBRAR;
       return b.weed >= ESCARDA_CADA * 2 && !b.fallow ? JOB_ESCARDAR : 0;
     }
     if (b.stage === Etapa.Sembrado && b.sown < b.tiles.length && knows && this.seeds[b.crop] > 0) return JOB_SEMBRAR;
@@ -862,6 +860,40 @@ export class Huertos {
   despensaLlena(): boolean {
     const alive = this.sim.agents.alive;
     return alive > 0 && this.sim.stock.food >= DESPENSA_LLENA_DIAS * alive;
+  }
+
+  /**
+   * Lo que darán pronto los bancales que ya crecen (sembrados y sin cosechar), en comida: rinde × casillas × mano ×
+   * saber, como al cosechar (`harvest`), sin la parte de la semilla, por el % al que crecen hoy. Batería lenta del
+   * 2026-12-24 (decisión "La barba vuelve a aguantar lo árido"): la colonia cuenta lo que viene antes de sembrar más.
+   */
+  enCamino(): number {
+    const bonus = this.sim.saber?.unlocked("huerto_rinde") ? 125 : 100;
+    const next = (dateOf(this.sim.tick).season + 1) % 4;
+    let milli = 0;
+    for (const b of this.bancales) {
+      if (b.stage < Etapa.Sembrado || b.stage > Etapa.Maduro) continue;
+      const n = Math.max(0, b.sown - b.reaped);
+      // Al ritmo al que crece (la ley del mínimo), hoy y en la estación que viene, el menor: lo que crecerá a la cuarta
+      // parte (la roca que hiela en otoño, lo seco) no llega antes del invierno y cuenta un cuarto. Sin eso, la colonia
+      // dejaba de sembrar en verano por una cosecha que el otoño frena, y pasaba el invierno sin nada.
+      const pct = Math.min(b.pct, this.conditions(b, next)[0]);
+      milli += Math.floor((CULTIVOS[b.crop].rinde * n * b.mult * bonus * pct) / 1000);
+    }
+    return Math.floor(milli / 1000);
+  }
+
+  /**
+   * ¿Llenará la despensa lo que ya crece? Con lo guardado más lo que viene de los bancales sembrados (`enCamino`) se
+   * llega a DESPENSA_LLENA_DIAS por cabeza: el bancal cosechado espera, como con la despensa llena. Es el "hacer hasta
+   * tener X" contando lo que está en camino: sin esto, al bajar la despensa se sembraba todo de golpe, todo maduraba
+   * junto y la despensa se pasaba de largo (ECON-01, semilla 2: 62,6 días por cabeza en el año 4).
+   */
+  despensaLlenara(): boolean {
+    const alive = this.sim.agents.alive;
+    if (alive <= 0) return false;
+    const full = DESPENSA_LLENA_DIAS * alive;
+    return this.sim.stock.food >= full || this.sim.stock.food + this.enCamino() >= full;
   }
 
   /** Crea el trabajo que el bancal necesita (uno por bancal a la vez). */
@@ -1457,6 +1489,7 @@ export class Huertos {
     else if (b.pest === Peste.Mosquilla) line3 = b.pStage === PesteEtapa.Senal ? TEXTOS.mosqSenal(b.pDays) : TEXTOS.mosqBrote;
     else if (b.stage === Etapa.Vacio && this.seeds[b.crop] <= 0) line3 = TEXTOS.sinSemilla(c.id);
     else if (b.stage === Etapa.Vacio && !b.fallow && this.despensaLlena()) line3 = TEXTOS.despensaLlena(DESPENSA_LLENA_DIAS);
+    else if (b.stage === Etapa.Vacio && !b.fallow && this.despensaLlenara()) line3 = TEXTOS.despensaLlenara(DESPENSA_LLENA_DIAS);
     else if (b.carer < 0) line3 = TEXTOS.nadie;
     else if (b.idle >= 2) line3 = TEXTOS.nadieLlega(b.idle);
     else line3 = TEXTOS.cuida(firstName(sim.names[b.carer]), this.levelOf(b.carer), CAMA_COSECHAS - b.bed);

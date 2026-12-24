@@ -144,6 +144,8 @@ export const TEXTOS = {
   nadieLlega: (dias: number) => `Hace ${dias} días que nadie llega: ¿manos o camino?`,
   sinSemilla: (c: string) => `Sin semilla de ${c}: sale con la recolección`,
   despensaLlena: (dias: number) => `Espera: la despensa pasa de ${dias} días por cabeza`,
+  /** Lo que ya crece llenará la despensa (decisión "La barba vuelve a aguantar lo árido", 2026-12-24). */
+  despensaLlenara: (dias: number) => `Espera: con lo que ya crece pasa de ${dias} días`,
   mohoSenal: (d: number) => `Moho en señal: rehacer la cama antes de ${dias(d)}`,
   mosqSenal: (d: number) => `Mosquilla en señal: cosechar antes de ${dias(d)}`,
   mohoBrote: "Moho: el bancal no da. Hay que tirar la cama",

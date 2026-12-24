@@ -108,7 +108,7 @@ export const ASPECTO_TEXTO: Readonly<Record<Aspecto, readonly [string, string, s
   piedra: ["Mucha tierra y poca roca a mano", "Roca debajo de la tierra", "Roca firme cerca de la superficie", "Montaña entera para tallar"],
   mineral: ["Casi sin vetas", "Alguna veta suelta", "Vetas a la vista", "Roca rica en vetas"],
   agua: [
-    "Tierra seca: un huerto sin agua cerca da la cuarta parte (la barba, la mitad)",
+    "Tierra seca: un huerto sin agua cerca da la cuarta parte (la barba de roca, tres cuartos)",
     "Llueve poco: un huerto sin agua cerca da la mitad",
     "Roca húmeda: los huertos rinden enteros",
     "Río o lago a la mano: los huertos rinden enteros",
