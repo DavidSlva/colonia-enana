@@ -150,6 +150,8 @@ export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_ATENDER) return SKILL_MEDICINA;
   if (mark === JOB_LLEVAR || mark === JOB_ARMAR_CURA) return SKILL_CONSTRUCCION;
   if (mark === JOB_DEFENSA) return SKILL_CONSTRUCCION;
+  if (mark === JOB_FUERZA) return SKILL_CONSTRUCCION;
+  if (mark === JOB_CIGONAL) return SKILL_AGRICULTURA;
   if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO || mark === JOB_TAPAR) return SKILL_CONSTRUCCION;
   if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH || mark === JOB_NASA || isFarmJob(mark)) return SKILL_AGRICULTURA;
   if (mark === JOB_HUNT || mark === JOB_EXPLORAR) return SKILL_COMBATE;
@@ -181,3 +183,11 @@ export const JOB_CUIDAR = 77;
  * se trabaja desde una vecina. Número alto a propósito (los demás tramos agregan trabajos en paralelo).
  */
 export const JOB_DEFENSA = 80;
+
+/**
+ * Fase 10, tramo 10d (src/core/fuerza): levantar, sacar, volver a poner o arreglar una obra de fuerza (rueda, molino,
+ * noria…) o una casilla de un trazo (ejes, acueducto, presa): construcción, desde una vecina. Tirar del cigoñal por la
+ * mañana: campo. Números altos para no chocar con los otros tramos de la fase 10, que agregan trabajos en paralelo.
+ */
+export const JOB_FUERZA = 110;
+export const JOB_CIGONAL = 111;

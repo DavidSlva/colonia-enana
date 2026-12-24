@@ -37,7 +37,10 @@ import { People } from "../people/people";
 import { F, NUM_FACETS } from "../people/data";
 import { dateOf } from "../calendar";
 import { DESCUBRIMIENTOS } from "../../content/saber";
-import { Forma, MAT_ARCILLA, MAT_FIBRA, MAT_HUESO, MAT_MADERA, MAT_PIEDRA } from "../../content/formas";
+import { Forma, FORMAS, MATERIALES, NUM_FORMAS, MAT_ARCILLA, MAT_FIBRA, MAT_HUESO, MAT_MADERA, MAT_PIEDRA } from "../../content/formas";
+import { CAIDA } from "../../content/caida";
+/** Las piezas de la colonia que cayó vuelven si su forma es de las de antes de las armas (herramientas, vasijas, ropa, muebles). */
+const ARMAS_HALLADAS = NUM_FORMAS;
 import { RUINAS as T, RESTO_TEXTO, TIPO_SITIO, caidaFrase } from "../../content/historia";
 import { puebloPropio, ruinasCerca, type ArtefactoPrevio, type HistoriaPrevia, type SitioPrevio } from "./api";
 import type { HistoriaModule } from "./index";
@@ -98,12 +101,16 @@ export function conRuinas(site: SiteParams, h: HistoriaPrevia): SiteParams {
     dy: s.y - site.worldY,
     n: s.pico > 150 ? 3 : s.pico > 60 ? 2 : 1,
     p: h.pueblos[s.pueblo]?.propio ?? false,
+    ...(s.caida?.fuego ? { q: true as const } : {}),
   }));
   return { ...site, ruinas };
 }
 
 /** Forma de la elaboración de un artefacto (o −1 si no es de las que se hacen aquí) y su material. */
 function formaDe(a: ArtefactoPrevio): { f: number; mat: number; pulida: boolean } | null {
+  // La colonia que cayó (caida.ts): la pieza vuelve con su forma y su material de la elaboración.
+  if (a.fm !== undefined && a.fm >= 0 && a.fm < FORMAS.length && FORMAS[a.fm].id !== "banco" && a.fm < ARMAS_HALLADAS)
+    return { f: a.fm, mat: a.mt !== undefined && a.mt >= 0 && a.mt < MATERIALES.length ? a.mt : MAT_PIEDRA, pulida: !!a.pu };
   const fm: Record<string, number> = { vasija: Forma.Vasija, "hacha pulida": Forma.Pico, punta: Forma.Lanza, manto: Forma.Abrigo, "arcón": Forma.Arcon };
   const f = fm[a.forma];
   if (f === undefined) return null;
@@ -217,7 +224,8 @@ export class RuinasModule {
     const h = this.mod.h;
     // 8e (historia v2): la que cayó por una Grande la nombra ("lo arrasó Ulvarak, la que bebe el río").
     const e = s.causa === "bestia" ? h.sucesos.find((x) => x.k === "cae" && x.s === s.id) : undefined;
-    const causa = e ? tumboFrase(h, e) : caidaFrase(s.causa ?? "abandono", s.por >= 0 ? this.P(s.por) : null);
+    // La colonia que cayó (caida.ts): su frase dice lo que de verdad pasó, no la genérica de la causa.
+    const causa = s.caida ? s.caida.frase : e ? tumboFrase(h, e) : caidaFrase(s.causa ?? "abandono", s.por >= 0 ? this.P(s.por) : null);
     return `${tipo[0].toUpperCase()}${tipo.slice(1)} de los ${this.P(s.pueblo)}; hace ${-(s.cae ?? 0)} años ${causa}.`;
   }
 
@@ -448,7 +456,9 @@ export class RuinasModule {
     const restos = s.restos.map((r) => RESTO_TEXTO[r]).join(", ");
     sim.addCard({
       title: T.hallaTitulo(s.nombre),
-      text: T.hallaTexto(quien, s.nombre, s.glosa, this.lineaSitio(s), restos),
+      text: s.caida
+        ? `${CAIDA.hallaCaida(quien, s.nombre, s.caida.frase, -(s.cae ?? 0), s.causa === "fuego")}${s.caida.lineas.length ? ` ${CAIDA.cuentan} ${s.caida.lineas.slice(-3).join(" ")}` : ""}`
+        : T.hallaTexto(quien, s.nombre, s.glosa, this.lineaSitio(s), restos),
       options: [],
       gravity: "buena",
       cause: buscada ? T.hallaCausaBuscada : T.hallaCausa,
@@ -605,9 +615,13 @@ export class RuinasModule {
       pieza = true;
     }
     if (rio || sinCarta) return;
+    const sitio = a.donde.k === "sitio" ? this.mod.h.sitios[a.donde.id] : undefined;
+    const caida = sitio?.caida;
     sim.addCard({
       title: T.hallazgoTitulo(donde),
-      text: T.hallazgoTexto(a.nombre, a.glosa, que, quien, this.P(a.pueblo), -a.anio) + (pieza ? T.pieza : ""),
+      text: caida
+        ? (sitio!.causa === "fuego" || sitio!.caida?.fuego ? CAIDA.entreCeniza : CAIDA.entreRestos)(a.nombre, a.glosa, que, quien, donde, -a.anio) + (pieza ? T.pieza : "")
+        : T.hallazgoTexto(a.nombre, a.glosa, que, quien, this.P(a.pueblo), -a.anio) + (pieza ? T.pieza : ""),
       options: [],
       gravity: "buena",
       cause: T.hallazgoCausa(donde),

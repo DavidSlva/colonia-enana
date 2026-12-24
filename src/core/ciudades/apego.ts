@@ -128,3 +128,21 @@ export function leyesDistintas(a: readonly string[] | undefined, b: readonly str
   for (const x of sb) if (!sa.has(x)) n++;
   return n;
 }
+
+/**
+ * Fase 10, tramo 10e (src/core/mercado/liga.ts): causas del apego que suma la red de ciudades (las cartas rúnicas que
+ * achican la distancia, la ciudad libre). Lo registra la liga por partida; sin él, nada cambia.
+ */
+export const apegoExtra = new WeakMap<object, (ciudad: number, dias: number) => CausaApego[]>();
+
+/** Lo que resta la distancia en días (la misma cuenta de `causasApego`). */
+export function pesoDistancia(dias: number): number {
+  return Math.min(16, 2 * Math.max(0, dias - 2));
+}
+
+/** Las cartas rúnicas (Bronce, con 10c) devuelven la mitad de lo que resta la distancia; si en la ciudad leen, 2 más. */
+export function causaCartas(dias: number, leen: boolean, label: string): CausaApego | null {
+  const d = pesoDistancia(dias);
+  if (d <= 0) return null;
+  return { k: "distancia", label, v: Math.min(d, Math.trunc(d / 2) + (leen ? 2 : 0)) };
+}

@@ -79,6 +79,7 @@ import { registerLiveState } from "./vivo";
 import { installEvents, parseEventsBlob, parseLoreBlob, eventsOf, EVENTS_BLOB, LORE_BLOB, type EventsOptions } from "../events";
 import { installRarezas, parseRarezasBlob, RAREZAS_BLOB } from "../events/rarezas";
 import { installSaber, parseSaberBlob, SABER_BLOB } from "../saber";
+import { installEscrito } from "../escrito";
 import { installEras, parseErasBlob, type ErasOptions } from "../eras";
 import { ERAS_BLOB } from "../saber/api";
 import { installLengua, parseIdiomaBlob } from "../idioma";
@@ -98,6 +99,8 @@ import { CRIATURAS_BLOB, GRANDES_BLOB } from "../criaturas/api";
 import { installGrandes, parseGrandesBlob } from "../criaturas/grandes";
 import { installCrianza } from "../criaturas/crianza";
 import { installPiezasCriatura } from "../criaturas/piezas";
+import { installRarezasEdades } from "../edades/rarezas";
+import { installFuerza } from "../fuerza/index";
 import { installOficiosCriaturas } from "../criaturas/oficios";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
@@ -109,6 +112,8 @@ import {
   FORAGE_PERIOD,
 } from "./tuning";
 
+import { installMercado } from "../mercado";
+import { installLiga } from "../mercado/liga";
 export { SystemsState } from "./state";
 export { SYSTEMS_SAVE_VERSION } from "./control";
 export { NUM_SKILLS, SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, ACTIVE_SKILLS, JOB_BURY, JOB_FORAGE, skillOfMark } from "./worktypes";
@@ -226,6 +231,14 @@ export interface RegisterOptions {
   oficiosCriaturas?: false;
   /** La colonia que cava sola (cava.ts, 2026-12-24): false = no baja ni abre salas sola (pruebas que miden lo de antes). */
   cava?: false;
+  /** Fase 10, tramo 10e: false apaga la moneda, los mercaderes y la liga (la prueba de que sin ellos la huella es la de antes). */
+  mercado?: false;
+  /** Fase 10, tramo 10h: false apaga los sucesos raros y las cadenas de las eras (la prueba de que sin ellos la huella es la misma). */
+  rarezasEdades?: false;
+  /** Fase 10, tramo 10c: false no instala el escrito (src/core/escrito; las pruebas de la huella lo comparan). */
+  escrito?: false;
+  /** Fase 10, tramo 10d (src/core/fuerza): false apaga la fuerza y el agua (pruebas que miden la huella de antes). */
+  fuerza?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -477,8 +490,24 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 8e, tramos C5b, C5c y C5d (src/core/criaturas/piezas.ts): la materia de criatura en el trato, el abrigo y las
   // armaduras, y los trofeos con nombre. Sin bloque propio; sin crianza no hace nada.
   if (opts.criaturas !== false) installPiezasCriatura(sim);
+  // Fase 10, tramo 10c (src/core/escrito): runas, archivo, saber dormido y libros. Sin runas sabidas no hace nada ni
+  // guarda; su bloque "escrito" nace con la primera piedra. Orden de la fase 10: metal, carros, escrito, fuerza…
+  if (opts.escrito !== false) installEscrito(sim);
+  // Fase 10, tramo 10d (src/core/fuerza): ruedas, molinos, norias, tornillos, presas, compuertas, bomba y redes de
+  // fuerza. Al final: envuelve AguaObras.farmSource en la instancia; sin un saber del tramo no corre ni guarda nada.
+  if (opts.fuerza !== false) installFuerza(sim, st, opts.dificultad);
+  // Fase 10, tramo 10e (src/core/mercado): la moneda, los mercaderes, las ciudades libres y los caminos de túnel. En el
+  // orden de la fase 10 (metal, carros, escrito, fuerza, mercado, hondo, gremios, rarezas) y después de la
+  // independencia (encadena su línea del 🏘 Pueblo). Sus bloques nacen con lo primero que pasa.
+  if (opts.mercado !== false) {
+    installMercado(sim);
+    installLiga(sim);
+  }
   // Las cadenas entre sistemas (src/core/caos, 2026-12-24): fuego que se propaga, crisis que hacen cosas, comida que se
   // pudre y llama, robo y criados sueltos. Al final: lee a casi todos; su bloque "caos" nace con la primera cadena.
   if (opts.caos !== false) installCaos(sim, st, pf);
+  // Fase 10, tramo 10h (src/core/edades/rarezas.ts): sucesos raros y cadenas de las eras. Al final de todo: solo oye lo
+  // que publican los tramos 10a a 10g (`oirEdades`); su bloque "edades-rarezas" nace con el primer hecho oído.
+  if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);
   return pf;
 }
