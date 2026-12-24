@@ -56,9 +56,7 @@ describe("variedad del director", () => {
     expect(firsts).toEqual([]);
     // 2026-12-22, el plano de la colonia (decisión en docs/decisiones.md): dónde cae cada obra cambia el azar de cada
     // partida; las semillas 6 y 2026 bajan a 14 y 15 (media 18,3 frente a 19,2; el solapamiento baja de 0,61 a 0,57).
-    // 2026-12-24, la enfermería temprana (decisión en docs/decisiones.md): el rincón y la cama desde el día 3 mueven el
-    // azar; la semilla 6 baja a 13 (media 18,4; solapamiento 0,56). Tope bajado de 14 a 13.
-    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(13);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
     // Dos partidas no deben contar casi lo mismo: menos de 0,62 de plantillas en común, de media.
     expect(jac / pairs).toBeLessThan(0.62);
     expect(inAll.length).toBeLessThanOrEqual(5);
