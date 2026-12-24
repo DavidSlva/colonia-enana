@@ -31,7 +31,7 @@
 import type { Sim, Command } from "../sim";
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { HechoTipo } from "../cronica/api";
-import { INDEPENDENCIA_BLOB, type BandoId } from "../guerra/api";
+import { INDEPENDENCIA_BLOB, registrarHijas, avisarChoqueCivil, type BandoId, type ParientesEnBandos } from "../guerra/api";
 import type { ChoqueResultado } from "../guerra/api";
 import type { SystemsState } from "../systems/state";
 import { worldOf, sumarClan, cellDistance, type ClanDef } from "../world";
@@ -44,6 +44,7 @@ import { guerraOf } from "../guerra";
 import { campanaOf } from "../campana";
 import { erasOf } from "../eras";
 import { V } from "../people/data";
+import { Activity } from "../agents";
 import { ciudadesOf, BLOQUES_DEL_PUEBLO, type Ciudad, type CiudadesModule, type PuebloView } from ".";
 import { tramoDe, type CausaApego } from "./apego";
 import { INDEPENDENCIA_DIF, INDEPENDENCIA as K, INDEPENDENCIA_TXT as T, PROMESA_TXT, type IndependenciaDif } from "../../content/ciudades";
@@ -539,6 +540,8 @@ export class Independencia {
         if (g.bando === 1 && g.persona < 0 && g.grado === "muerte" && !this.st.enfermeria.desenlace(-1, g.de, 0, "").muere) vuelven++;
       c.res.pop += vuelven;
     }
+    // Costura con 9g ("Los dos hermanos", "Hermano contra hermano"): el choque con los parientes de cada lado.
+    avisarChoqueCivil(sim, { ciudad: c.id, nombre: c.nombre, guerra, t: sim.tick, parientes: this.parientesEnBandos(c.id), res });
     if (c.parientes > 0 && res.golpes.some((g) => g.grado !== "leve")) {
       sim.say(T.hermanos(c.nombre));
       this.cronica(c.id, T.cronicaHermanos(c.nombre), "independencia:hermanos");
@@ -740,6 +743,30 @@ export class Independencia {
     this.version++;
   }
 
+  // ------------------------------------------------------------------ lo que leen otros (9g)
+
+  /** Colonos vivos de la ciudad mirada con el apellido de un nombrado de la hija (hasta 4, en orden). */
+  parientesEnBandos(ciudad: number): ParientesEnBandos[] {
+    const c = this.m?.entry(ciudad) ?? this.idas.find((i) => i.ciudad.id === ciudad)?.ciudad;
+    if (!c) return [];
+    const sim = this.sim;
+    const out: ParientesEnBandos[] = [];
+    const usados = new Set<number>();
+    for (const n of c.nombrados) {
+      const ap = n.nombre.split(" ")[1];
+      if (!ap) continue;
+      for (let a = 0; a < sim.agents.count && out.length < 4; a++) {
+        if (usados.has(a) || sim.agents.activity[a] === Activity.Dead) continue;
+        if (sim.names[a]?.split(" ")[1] !== ap) continue;
+        usados.add(a);
+        out.push({ aqui: a, alla: n.nombre, apellido: ap });
+        break;
+      }
+      if (out.length >= 4) break;
+    }
+    return out;
+  }
+
   // ------------------------------------------------------------------ lo que ve la 7b
 
   causasDe(c: Ciudad): CausaApego[] {
@@ -890,6 +917,11 @@ export function installIndependencia(sim: Sim, st: SystemsState): Independencia 
     }
   }
   modules.set(sim, mod);
+  registrarHijas(sim, {
+    civiles: () => mod.procs.filter((p) => p.fase === "civil" || p.fase === "que").map((p) => ({ ciudad: p.c, nombre: m.entry(p.c)?.nombre ?? "", guerra: p.g, desde: p.desde })),
+    parientesEnBandos: (c) => mod.parientesEnBandos(c),
+    hijaDeClan: (clan) => mod.idas.find((i) => i.clan === clan)?.ciudad.id ?? -1,
+  });
   m.indepHook = { causas: (c) => mod.causasDe(c), fila: (c) => mod.fila(c), vista: (v) => mod.vista(v), noIr: (id) => mod.noIr(id) };
   const cam = campanaOf(sim);
   if (cam) {

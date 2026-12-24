@@ -13,7 +13,7 @@ import { worldOf } from "../world";
 import { comercioOf } from "../comercio";
 import { campanaOf } from "../campana";
 import { guerraOf } from "../guerra";
-import { INDEPENDENCIA_BLOB } from "../guerra/api";
+import { INDEPENDENCIA_BLOB, alChoqueCivil, hijasDe } from "../guerra/api";
 import { ciudadesOf, irA, alAlba, tramoDe, type Ciudad } from ".";
 import { independenciaOf, hijaComoBando, parseIndependenciaBlob } from "./independencia";
 import { principalLista, fundarAldea } from "./testkit";
@@ -223,7 +223,13 @@ describe("la independencia de una hija (regla 14)", () => {
       const pop = h.res!.pop;
       // Un golpe de muerte a uno de ellos sin nombre: la enfermería decide (hoy, vive).
       const res: ChoqueResultado = { golpes: [{ lance: 1, a: 0, grado: "muerte", de: "una lanza", bando: 1, persona: -1, avisoHoras: 6, enElActo: false, secuela: false }], cede, lances: 3, botin: {}, causas: [] } as unknown as ChoqueResultado;
+      const oidos: number[] = [];
+      alChoqueCivil(sim, (c) => oidos.push(c.ciudad));
+      expect(hijasDe(sim)!.civiles().map((c) => c.ciudad)).toEqual([h.id]);
       campanaOf(sim)!.enlace!.registrarChoque!(p.g, res, { k: "colonia", ciudad: 0 }, { k: "hija", ciudad: h.id });
+      // La costura con 9g: el choque civil se publica con los parientes de cada lado.
+      expect(oidos).toEqual([h.id]);
+      for (const x of hijasDe(sim)!.parientesEnBandos(h.id)) expect(sim.names[x.aqui].endsWith(x.apellido)).toBe(true);
       expect(h.res!.pop).toBe(pop + 1);
       dias(sim, 1);
       if (cede === "ellos") {

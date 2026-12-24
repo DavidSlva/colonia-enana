@@ -1662,7 +1662,7 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 
 ## Fase 9 · tramo 9e: las hijas
 
-- ✅ **9e · Las hijas (independencia y guerra civil)** · L · **Hecho (2026-12-24, rama `fase9-e`, commit COMMIT9E).** Declarar con su razón y quien la empuja, Ceder (díscola en deuda), Negociar (promesa con plazo), Dejar ir (clan N2 con `world.sumarClan`, lengua de la colonia, apellido del linaje mayor = parientes para la 9a), Sofocar (guerra civil por la marcha de la 9d, rencor que dura generaciones), volver por diplomacia o vasallaje. Prueba 8 del diseño en `src/core/ciudades/independencia.slow.test.ts` (6 semillas, partes) y `independencia.test.ts`.
+- ✅ **9e · Las hijas (independencia y guerra civil)** · L · **Hecho (2026-12-24, rama `fase9-e`, commit 877644e).** Declarar con su razón y quien la empuja, Ceder (díscola en deuda), Negociar (promesa con plazo), Dejar ir (clan N2 con `world.sumarClan`, lengua de la colonia, apellido del linaje mayor = parientes para la 9a), Sofocar (guerra civil por la marcha de la 9d, rencor que dura generaciones), volver por diplomacia o vasallaje. Prueba 8 del diseño en `src/core/ciudades/independencia.slow.test.ts` (6 semillas, partes) y `independencia.test.ts`.
 - **9e-2 · Pendiente:** la hija díscola que ataca primero sin declarar (hoy solo en caótico y al decir "No ceder"); conquistar una ciudad ida (fase 10); el clan nuevo en el mapa del mundo con un dibujo propio de "los que fueron nuestros".
 ## Fase 9 · tramo 9g: sucesos raros de guerra
 
