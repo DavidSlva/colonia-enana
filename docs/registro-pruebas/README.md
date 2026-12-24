@@ -2,9 +2,8 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (7)
+## Fallan ahora (6)
 
-- ⚡ ciudad dormida: tasas y paso diario > fidelidad (semilla 1): un año dormida se parece a jugarlo (media de tres futuros despiertos, como la regla de REV7B-01) · `core/ciudades/ciudades.test.ts` · desde 2026-12-24
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -16,18 +15,18 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
-| [12-24 01:37](corridas/2026-12-24_013755_rapidas-parcial.md) | ⚡ rápidas (parcial) | cfe2d61* | 1 / 0 | 5.7 s | 1 arregladas |
-| [12-24 01:37](corridas/2026-12-24_013749_rapidas-parcial.md) | ⚡ rápidas (parcial) | cfe2d61* | 1 / 0 | 5.8 s | 1 arregladas |
-| [12-24 01:36](corridas/2026-12-24_013630_rapidas.md) | ⚡ rápidas | cfe2d61* | 1226 / **2** | 8 min 12 s | 1 fallas nuevas, +74 % |
-| [12-24 01:28](corridas/2026-12-24_012813_rapidas-parcial.md) | ⚡ rápidas (parcial) | cfe2d61* | 94 / 0 | 1 min 4 s | — |
+| [12-24 02:25](corridas/2026-12-24_022550_rapidas-parcial.md) | ⚡ rápidas (parcial) | d44a991* | 18 / 0 | 7.6 s | 1 arregladas |
+| [12-24 02:25](corridas/2026-12-24_022542_rapidas-parcial.md) | ⚡ rápidas (parcial) | d44a991* | 18 / 0 | 6.1 s | 1 arregladas |
+| [12-24 02:25](corridas/2026-12-24_022531_rapidas-parcial.md) | ⚡ rápidas (parcial) | d44a991* | 48 / **1** | 23.2 s | 4 arregladas |
+| [12-24 02:23](corridas/2026-12-24_022304_rapidas.md) | ⚡ rápidas | d44a991* | 1225 / **5** | 13 min 7 s | 4 fallas nuevas, 1 arregladas, +60 % |
+| [12-24 01:57](corridas/2026-12-24_015737_rapidas-parcial.md) | ⚡ rápidas (parcial) | d44a991* | 77 / 0 | 1 min 53 s | 1 arregladas |
+| [12-24 01:39](corridas/2026-12-24_013955_rapidas-parcial.md) | ⚡ rápidas (parcial) | 8af5100* | 216 / 0 | 1 min 6 s | — |
 | [12-24 01:15](corridas/2026-12-24_011559_rapidas-parcial.md) | ⚡ rápidas (parcial) | 3be052f | 118 / 0 | 1 min 23 s | — |
 | [12-24 01:06](corridas/2026-12-24_010603_rapidas-parcial.md) | ⚡ rápidas (parcial) | e6e8db0 | 11 / 0 | 52.3 s | — |
 | [12-24 01:05](corridas/2026-12-24_010506_rapidas-parcial.md) | ⚡ rápidas (parcial) | 3038f11* | 314 / 0 | 1 min 12 s | 1 arregladas |
 | [12-24 01:04](corridas/2026-12-24_010433_rapidas-parcial.md) | ⚡ rápidas (parcial) | e6e8db0 | 157 / 0 | 1 min 22 s | 1 arregladas |
 | [12-24 01:02](corridas/2026-12-24_010222_rapidas.md) | ⚡ rápidas | 507d189 | 1167 / **6** | 8 min 58 s | 5 fallas nuevas, 1 arregladas, +26 % |
 | [12-24 00:58](corridas/2026-12-24_005828_rapidas-parcial.md) | ⚡ rápidas (parcial) | fe52250 | 183 / 0 | 25.5 s | — |
-| [12-24 00:51](corridas/2026-12-24_005151_rapidas-parcial.md) | ⚡ rápidas (parcial) | b336870 | 108 / 0 | 2 min 14 s | — |
-| [12-24 00:41](corridas/2026-12-24_004107_rapidas-parcial.md) | ⚡ rápidas (parcial) | 17f7959 | 108 / 0 | 1 min 42 s | — |
 | [12-23 23:08](corridas/2026-12-23_230841_rapidas.md) | ⚡ rápidas | 63168ed* | 1046 / **3** | 7 min 35 s | 3 fallas nuevas, +4 % |
 | [12-23 22:46](corridas/2026-12-23_224640_rapidas.md) | ⚡ rápidas | 08f072b | 1035 / 0 | 7 min 19 s | 2 arregladas, −12 % |
 | [12-23 22:21](corridas/2026-12-23_222156_rapidas.md) | ⚡ rápidas | d5ac449 | 1033 / **2** | 8 min 18 s | 2 fallas nuevas, +53 % |

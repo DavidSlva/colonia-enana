@@ -32,3 +32,7 @@ MODELOS.push(armas);
 // Z2 (zonas en pantalla y en 3D): postes, suelo teñido y vista previa de las zonas del jugador (src/tres/modelos/zonas.ts).
 import { zonas } from "./zonas";
 MODELOS.push(zonas);
+
+// 8e, tramo C6: rastros, nidos, velos y las Grandes armadas por piezas (src/tres/modelos/criaturas.ts).
+import { criaturas } from "./criaturas";
+MODELOS.push(criaturas);

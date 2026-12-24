@@ -9,6 +9,10 @@ import { MK_HABLA, MK_LEYES } from "../../core/sociedad/marcas";
 import { NUM_SPECIES, NUM_SPECIES_BASE } from "../../core/systems/fauna";
 import { ESPECIES_3D } from "./fauna";
 import { HAND_COUNT } from "../../art/dwarf";
+import { trisEspecie } from "./fauna";
+import { armarGrande, GRANDE_TRIS, criaturas } from "./criaturas";
+import { RASTROS, CUERPOS, PIELES, ARMAS, TAMANOS, RASTROS_MAX, VELOS_MAX } from "../../core/criaturas/api";
+import { FA_DANGEROUS } from "../../core/protocol";
 
 const DETALLES: Detalle[] = ["alto", "bajo", "minimo"];
 const partesDe = new Map<string, ParteModelo[]>();
@@ -74,9 +78,14 @@ describe("vista 3D: modelos", () => {
     for (let r = 1; r <= 5; r++) expect(fuentes).toContain(`rarezas ${r}`);
     for (let h = 1; h < HAND_COUNT; h++) expect(fuentes).toContain(`A_GEAR mano ${h}`);
     for (let m = 41; m <= 48; m++) expect(fuentes).toContain(`mat ${m}`);
-    // 8e: las 14 criaturas (NUM_SPECIES_BASE en adelante) suman su modelo y su muestra en el tramo C6.
-    expect(ESPECIES_3D.length).toBeGreaterThanOrEqual(NUM_SPECIES_BASE);
-    expect(MUESTRAS.filter((m) => m.modelo === "fauna").length).toBeGreaterThanOrEqual(Math.min(NUM_SPECIES, ESPECIES_3D.length));
+    // 8e (C6): las 14 criaturas tienen modelo propio y muestra; cada rastro, los nidos, los velos y las Grandes también.
+    expect(ESPECIES_3D.length).toBe(NUM_SPECIES);
+    for (let sp = 0; sp < NUM_SPECIES; sp++) expect(fuentes).toMatch(sp < NUM_SPECIES_BASE ? /fauna/ : new RegExp(`fauna sp ${sp}\\b`));
+    for (let i = 0; i < RASTROS.length; i++) expect(fuentes).toContain(`criaturas.rastros ${i}`);
+    for (let t = 0; t < 3; t++) expect(fuentes).toContain(`criaturas.nidos tamaño ${t}`);
+    expect(fuentes).toContain("criaturas.velos roto");
+    for (const c of CUERPOS) expect(fuentes).toContain(`criaturas.grandes ${c}`);
+    expect(fuentes).toContain("mat 49");
     for (const f of [0, 1, 2, 3, 5, 8, 9]) expect(fuentes).toContain(`obras forma ${f}`);
   });
 
@@ -133,6 +142,65 @@ describe("vista 3D: modelos", () => {
       const ms = performance.now() - t0;
       console.log(`[3D] 500 colonos (${d}): ${tris} triángulos, ${inst} instancias, ${llamadas.size} partes usadas, ${ms.toFixed(2)} ms de emitir`);
       expect(tris / 500).toBeLessThan(d === "alto" ? 900 : 450);
+    }
+  });
+
+  it("8e (C6): topes de triángulos de las criaturas y las Grandes", () => {
+    for (const [d, tope] of [["alto", 400], ["bajo", 160]] as const) {
+      const ps = partes("fauna", d);
+      const fila: string[] = [];
+      for (let sp = NUM_SPECIES_BASE; sp < NUM_SPECIES; sp++) {
+        const t = trisEspecie(sp, ps, (p) => trisDe(p.geometria));
+        fila.push(`${ESPECIES_3D[sp].nombre} ${t}`);
+        expect(t, `${ESPECIES_3D[sp].nombre} en ${d}`).toBeLessThanOrEqual(tope);
+      }
+      console.log(`[3D] criaturas (${d}): ${fila.join(", ")}`);
+    }
+    // Todas las combinaciones de cuerpo × piel × arma × tamaño, con y sin herida: dentro del tope y con geometría válida.
+    for (const d of ["alto", "bajo"] as const) {
+      let max = 0, maxK = "";
+      for (const cuerpo of CUERPOS) for (const piel of [undefined, ...PIELES]) for (const arma of [undefined, ...ARMAS]) for (const tamano of piel === undefined || arma === undefined ? TAMANOS : (["colosal"] as const))
+        for (const lado of [null, "izquierda"] as const) {
+          const g = armarGrande({ cuerpo, piel, arma, tamano, herida: lado ? { lado } : null }, d);
+          if (g.tris > max) { max = g.tris; maxK = `${cuerpo} ${piel} ${arma} ${tamano}`; }
+          expect(g.opaca.pos.length / 9 + g.brillo.pos.length / 9).toBe(g.tris);
+          for (const v of g.opaca.pos) if (!Number.isFinite(v)) throw new Error(`${cuerpo}: posición no finita`);
+          expect(g.brillo.pos.length / 9).toBeLessThanOrEqual(Math.ceil(GRANDE_TRIS[d] / 4));
+        }
+      console.log(`[3D] Grande más cara (${d}): ${max} triángulos (${maxK})`);
+      expect(max).toBeLessThanOrEqual(GRANDE_TRIS[d]);
+    }
+  });
+
+  it("8e (C6): peor caso en el celular: 16 criaturas, una Grande, rastros, velos y nidos llenos", () => {
+    for (const d of ["bajo", "alto"] as const) {
+      const pf = partes("fauna", d), pc = partes("criaturas", d);
+      const e = new Escena(64, 64);
+      // Las 16 ranuras de criaturas: la manada a la vista (6) y una de cada otra especie hasta 16.
+      for (let i = 0; i < 16; i++) {
+        const sp = i < 6 ? 8 : 9 + (i - 6);
+        e.animales.push({ id: i, sp, x: 2 + (i % 8) * 3, y: 2 + Math.floor(i / 8) * 3, z: 0, yaw: i, flags: FA_DANGEROUS });
+      }
+      const cr = e.criar();
+      for (let i = 0; i < RASTROS_MAX; i++) cr.rastros.push(i % 60, 20 + (i % 5), i % RASTROS.length, 10, 0);
+      for (let i = 0; i < VELOS_MAX; i++) cr.velos.push(i, 40, i + 2, 40, i & 1);
+      for (let i = 0; i < 3; i++) cr.nidos.push(10 + i * 4, 50, 17, i, 0);
+      cr.grandes.push({ id: 0, nombre: "", glosa: "", epiteto: "", otros: [], cuerpo: "coraza", tamano: "colosal", texto: "", escalon: "llegada", vida: "ronda", sabe: "vista", dicen: false, apetito: null, aleja: null, leyenda: [], piel: "muchos_ojos", arma: "cola", local: { x: 30, y: 30, z: 0, yaw: 0 } });
+      const f = e.foto(1000, d);
+      let tris = 0;
+      const llamadas = new Set<string>();
+      const em = (clave: string, ps: ParteModelo[]): Emitir => (p) => {
+        const g = ps[p].geometria;
+        tris += g.drawRange.count !== Infinity ? g.drawRange.count / 3 : trisDe(g);
+        llamadas.add(`${clave}${p}`);
+      };
+      MODELOS.find((m) => m.clave === "fauna")!.instancias(f, em("f", pf));
+      criaturas.instancias(f, em("c", pc));
+      console.log(`[3D] peor caso de criaturas (${d}): ${tris} triángulos, ${llamadas.size} llamadas de dibujo`);
+      if (d === "bajo") {
+        expect(llamadas.size).toBeLessThanOrEqual(40);
+        expect(tris).toBeLessThan(12000);
+      }
     }
   });
 });
