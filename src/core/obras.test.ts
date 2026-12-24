@@ -34,9 +34,8 @@ function days(sim: Sim, n: number): void {
 describe("se acomodan solos: la condición de la fase", () => {
   it("desde el día 10, sin órdenes, al menos 9 de cada 10 duermen en su propio lugar (varias semillas)", () => {
     const pct: string[] = [];
-    // Un juego desquiciado (2026-12-24): en clásico llegan los rezagados y los forasteros aunque falte comida para el
-    // invierno; la colonia les tiende el jergón antes de su primera noche (`Motivo.Llegada`), así que la condición de
-    // la fase es la misma en las dos: 9 de cada 10. Calmo va como prueba aparte, con la misma gente de siempre.
+    // Un juego desquiciado (2026-12-24): la condición de la fase (9 de cada 10) es la misma en clásico, donde llegan
+    // rezagados y forasteros aunque falte comida (91,8 a 98 % en estas semillas), y en calmo, que va como vuelta aparte.
     for (const [dif, min] of [["calmo", 9], ["clasico", 9]] as const)
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10 });

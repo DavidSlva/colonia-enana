@@ -2,13 +2,16 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (10)
+## Fallan ahora (13)
 
-- ⚡ guardado y costo > la hora del humo y el día del aire con 500 N0 y 10 000 N1 (128×128×10, 40 cuartos con hoguera) · `core/aire.test.ts` · desde 2026-12-24
+- ⚡ CAVA-02: mover una sala con el dedo > la prueba no cambia la partida y dice lo que bloquea; confirmar la mueve, empieza enseguida y la cavan ahí · `core/cava2.test.ts` · desde 2026-12-24
+- ⚡ determinismo > la misma semilla y las mismas órdenes dan la misma colonia después de 10 años · `core/determinism.test.ts` · desde 2026-12-24
 - ⚡ sin picos en un mapa grande (PERF-MAPA-01 y PERF-MAPA-03) > 192 × 192 × 24 con 500 N0 + 10 000 N1: asignación, personas y caminos sin ticks largos · `core/mapa-grande.test.ts` · desde 2026-12-24
 - ⚡ C5b–d · guardar y seguir, determinismo, sin criaturas y costo > cuesta poco: la foto 3D y la materia del trato · `core/criaturas/piezas.test.ts` · desde 2026-12-24
-- ⚡ vida: un siglo > 100 años sin pantalla: no se cuelga, tarda < 60 s y deja una población plausible · `core/people/life.test.ts` · desde 2026-12-24
-- ⚡ fase 7, tramo 2: guardar y seguir, costo > con 500 adultos creyentes, la pasada del día sigue costando poco · `core/sociedad/sociedad2.test.ts` · desde 2026-12-24
+- ⚡ MD3 · profanar el altar: aviso antes, maldición el mismo día y cómo se levanta > la tarjeta avisa; quitar el altar maldice a quien lo hizo, con su carta; rehacerlo la levanta · `core/dioses/maldiciones.test.ts` · desde 2026-12-24
+- ⚡ MD3 · las tres maldiciones > el Mudado anda como criatura en las noches de su dios (sin criaturas, una fiera), nadie muere · `core/dioses/maldiciones.test.ts` · desde 2026-12-24
+- ⚡ Listo cuando (tramo 1) > sin órdenes, desde el día 30 al menos 9 de cada 10 trabajadores llevan la herramienta de su oficio · `core/elaboracion/elaboracion.test.ts` · desde 2026-12-24
+- ⚡ fase 7, tramo 1: guardar y seguir, costo > con 500 adultos, la pasada del día cuesta poco · `core/sociedad/sociedad.test.ts` · desde 2026-12-24
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -19,6 +22,7 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-24 19:57](corridas/2026-12-24_195706_rapidas.md) | ⚡ rápidas | 58b2583 | 1517 / **8** | 19 min 11 s | 6 fallas nuevas, 3 arregladas, +10 % |
 | [12-24 19:19](corridas/2026-12-24_191903_rapidas-parcial.md) | ⚡ rápidas (parcial) | a99b335 | 68 / 0 | 28.7 s | — |
 | [12-24 19:09](corridas/2026-12-24_190949_rapidas.md) | ⚡ rápidas | 44f0340 | 1495 / **5** | 17 min 22 s | 12 arregladas, −76 % |
 | [12-24 18:13](corridas/2026-12-24_181325_rapidas-parcial.md) | ⚡ rápidas (parcial) | 8ff0135 | 28 / 0 | 1 min 10 s | — |
