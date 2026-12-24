@@ -63,7 +63,7 @@ function casilla(sim: Sim, z: number, dx = 3): number {
 }
 function entrada(defiende: 0 | 1, noche = false): ChoqueEntrada {
   return {
-    guerra: 0, atacante: 1, defensor: 0, nuestros: [], ellos: [], postura: "cerrar", defiende,
+    guerra: 0, atacante: { k: "clan", clan: 0 }, defensor: { k: "colonia", ciudad: 0 }, nuestros: [], ellos: [], postura: "cerrar", defiende,
     lugar: { muro: 0, puerta: 0, ancho: 2, altura: false, noche, trampas: [] },
   };
 }
@@ -89,7 +89,7 @@ describe("criaturas C5: materiales y saberes", () => {
       const d = DESCUBRIMIENTOS[idx(id)];
       expect(d, id).toBeDefined();
       expect(d.era).toBe("asentamiento");
-      expect(d.seVe?.vista.length, id).toBeGreaterThan(20);
+      expect(d.seVe?.vista?.length ?? 0, id).toBeGreaterThan(20);
       expect(d.unlocks).toContain(id);
       expect(FUERA_DE_HISTORIA.has(id)).toBe(true);
     }
