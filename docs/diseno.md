@@ -4651,6 +4651,20 @@ MD0 y, encima, de MD1 solo el despertar, el poder en renglones, la ofensa de la 
 | Capturas | Pixel 7 y 384 px (toques ≥ 44 px, sin desplazamiento horizontal), en el scratchpad de la tarea (nunca en `docs/`). |
 | Vista 3D | MD5 dibuja `Snapshot.tres.magia` (`MagiaFoto`): marcas (casilla, clase, tramo, invertida), lugares de poder (casilla, clase, vivo/cansado/apagado) y quien usa lo arcano hoy (colono, hondura, pose: ruega, vela o marca). |
 
+#### Ficha de vista MD6 · El mundo: dioses de antes, santuarios, dioses de los clanes y el legado (2026-12-24)
+
+| | |
+|---|---|
+| Dónde | Lugares que ya existen, nada nuevo en la barra: la página "Lo que pasó antes" y la ficha de una ruina (mapa del mundo, `historia-ui.ts`, con `import()`), la tarjeta de casilla de una ruina, las cartas y la lista "Se dice" del mapa del mundo. |
+| "Lo que pasó antes" | Sección **Dioses de los de antes**, una fila por dios de cada pueblo que se conoce, con el borde de su tinta (la del panel 🗿): "✶ Lótezul, la Guardiana del Techo: la diosa de la piedra de los Naztelu. Sigue: es el espíritu del clan Naztelu." o "🕯 … Nadie lo honra desde que cayeron, hace 312 años." (apagado). Debajo, hasta tres hechos de su leyenda en letra de 12 px: "Hace 280 años: Los Kud alzaron a Duru su santuario de Gana («el ojo»).", el milagro de una batalla o de un hallazgo, "los Rirubes tomaron el santuario de Duru… y tumbaron su altar". |
+| Ficha de la ruina | Si fue santuario, la fila **Su dios**: "Santuario de Duru, la Madre de las Vetas: su altar está caído y nadie lo honra". La tarjeta de casilla suma "Era el santuario de Duru, …; su altar está caído." |
+| Estudio | Al 60 % del estudio de un santuario, su mito entra en la tradición (relato "El mito de Duru", tono asombro) y la crónica dice "Estudiando Gana se supo el mito de Duru, el dios de los Kud." (`antes:mito`). |
+| Carta de lo consagrado | Al 35 % el artefacto de un santuario **no** se lleva solo: carta "Consagrado a Duru" con el texto y el aviso en la misma carta (cimiento 16): "⚠ Llevárselo ofende a Duru: los Rirubes lo honran todavía y lo tomarán como profanación." (o "Nadie vivo lo honra hoy"). Opciones **Dejarlo en su altar** (la que sale sola) y **Llevárnoslo**: la pieza con nombre, `profanacion:santuario` en la crónica, el agravio "profanación" con cada clan que lo honra (pesa 30: solo alcanza para mover una hueste) y la fe en sus ganas de guerra (`FeHook`). |
+| "Se dice" | Los dioses de los clanes grandes y viejos obran una vez cada tanto (sin muertos) y llegan como rumor con el signo ✶: "Se dice que la diosa de los Naztelu, Lótezul, les calmó la montaña (de oídas)…" o "…les secó el río a los Kud, por la fe: los suyos le piden por…". El castigo deja un rencor que puede ser guerra. |
+| Legado | Sin vista (pregunta 6): `legadoDe` suma los dioses que despertaron y su altar como santuario; en la partida siguiente aparecen en "Lo que pasó antes" como los de cualquier pueblo. |
+| Vista 3D (MD5) | `ruinasOf(sim).altaresCaidos()`: casilla, tinta y estado (2 caído, 3 profanado) del altar de cada santuario del mapa local, para el modelo `altar`. |
+| Capturas | Pixel 7 y 384 px (toques ≥ 44 px, letra ≥ 12 px, sin desplazamiento horizontal), en el scratchpad de la tarea (nunca en `docs/`). |
+
 ## Vista 3D: modelos (2026-12-23, tramo 2 del paso a 3D)
 
 **Qué es.** David decidió el paso a 3D (*"Quiero que hagamos que sea 3d. Ya no sera in pixelart y deberia ser jugable en un pc con gpu"*, *"Pc y celular siempre y cuando alcance el celu"*). Esta ficha es la de los **modelos**: cada cosa que hoy se dibuja en 2D (render.ts, hecho-aparte.ts, agua-aparte.ts y agua-ui.ts, sociedad-draw.ts, plano-draw.ts, construir-draw.ts, trato-draw.ts y src/art/) tiene su modelo 3D, hecho por código (low-poly, sin texturas ni modelos copiados), con el mismo estado que muestra la vista 2D. El motor (rama `tres-motor`) los dibuja con el contrato `src/tres/modelos/api.ts`.

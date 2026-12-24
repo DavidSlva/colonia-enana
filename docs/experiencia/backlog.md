@@ -1635,7 +1635,7 @@ Tramos de "Magia y dioses" en `docs/diseno.md`; cada uno trae sus pruebas (T1 a 
 - **MD3 · Profanación, maldiciones y reliquias** · M · depende de MD0 (y MD1 para lo real). **CA:** T3.
 - **MD4 · Mezcla y Callada** · M · depende de MD2 y del diseño de criaturas.
 - **MD5 · Vista 3D y pantalla** · L · depende de MD0. **CA:** T9 con capturas en PC y Pixel 7.
-- **MD6 · El mundo** · M · depende de MD0 y MD1. **CA:** T8.
+- ✅ **MD6 · El mundo** · M · depende de MD0 y MD1. **CA:** T8. (Rama `magia-md6`; ver decisiones, "Magia y dioses, tramo MD6". Pendiente: "Volver a encender su altar" (necesita a MD1), la escasez por los dioses de los clanes y cablear `altaresCaidos` en la vista 3D (MD5).)
 
 ## Fase 9 · tramo 9b: la defensa y el choque en la ciudad
 

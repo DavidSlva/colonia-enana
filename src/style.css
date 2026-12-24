@@ -1181,3 +1181,9 @@ dl.atajos dt { font-weight: 700; color: #ffd36b; white-space: nowrap; }
   body.pc-col.sheet-open dialog.panel.columna { top: 50%; height: 50dvh; border-top: 2px solid #5a4a36; }
   body.pc-col.sheet-open:has(dialog.panel.columna[open]) #sheet { bottom: 50%; }
 }
+
+/* MD6: los dioses de los de antes en "Lo que pasó antes" (borde de su tinta; los olvidados, más apagados). */
+.site-list li.hist-dios { display: block; border-left: 4px solid var(--tinta, #9c8a70); padding-left: 8px; }
+.hist-dios > b { margin-right: 6px; }
+.hist-dios.olvidado { opacity: 0.85; }
+.hist-dios small { display: block; font-size: 12px; line-height: 1.4; color: #cdbb9c; margin-top: 2px; }

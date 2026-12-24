@@ -26,6 +26,7 @@ import { Water, type World } from "../world/gen";
 import { Lenguas } from "../idioma/lengua";
 import { DESCUBRIMIENTOS, FUERA_DE_HISTORIA } from "../../content/saber";
 import { FORMAS_ARTEFACTO, RESTO_DE_SABER } from "../../content/historia";
+import { generarDioses } from "./dioses";
 import { BestiasHistoria, EP_HIRIO, EP_MATO, nombrarBestias, type Viva } from "../criaturas/grandes-gen";
 import {
   HISTORIA_GEN_VERSION,
@@ -541,6 +542,8 @@ export function generarHistoria(W: World, largo: Largo = "media", v = HISTORIA_G
     delete out.bestias;
     out.bestias = b;
   }
+  // Historia v3 (MD6): los dioses de los pueblos, al final y con su propio azar (lo de antes no cambia).
+  if (v >= 3) out.dioses = generarDioses(W, out);
   return out;
 }
 
