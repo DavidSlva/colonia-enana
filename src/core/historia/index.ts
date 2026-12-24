@@ -45,13 +45,16 @@ export { conRuinas, ruinasOf, parseRuinasBlob, RUINAS_BLOB, type RuinasModule } 
 import { installRuinas, ruinasOf } from "./ruinas";
 export { linajeDe, recuerdanDe, antepasadosDeFundadores, hechoDe } from "./figuras";
 export { textoAntepasados } from "./antepasados";
-export { legadoDe, sumarLegado } from "./legado";
+export { legadoDe, sumarLegado, sumarLegadoAnios } from "./legado";
+export { caidaDe, cadenaDe, sumarCaidas, leerCaida, caidasOf, seguirTrasCaida, CAIDAS_BLOB, ANIOS_DESPUES, MAX_CAIDAS_MUNDO, type Caida, type Eslabon, type CaidasModule } from "./caida";
+import { installCaidas, caidasOf, leerCaida, sumarCaidas, claveCaidas, type Caida } from "./caida";
 export { resumenAntes } from "./resumen";
 export { generarDioses, diosesDe, diosDeSitio, diosDePueblo, herederos, lineaDios, lineaHechoDios, huellaDioses } from "./dioses";
 import { generarDioses, diosDeSitio, diosesVista } from "./dioses";
 import { DIOSES_ANTES } from "../../content/historia-dioses";
 
 export const HISTORIA_SABE_BLOB = "historia-sabe";
+const CAIDAS_BLOB_ = "caidas";
 const HISTORIA_FORMAT = 1;
 const SABE_FORMAT = 1;
 /** Ruinas que se ven desde la colonia al llegar. */
@@ -63,10 +66,32 @@ const saberNombre = (id: string) => DESCUBRIMIENTOS.find((d) => d.id === id)?.na
 
 /** Caché del último pasado generado (un mundo pide el mismo al crear, al cargar y en cada ciudad). */
 let ultima: { seed: number; w: number; h: number; largo: Largo; hist: HistoriaPrevia } | null = null;
+/**
+ * La colonia que cae (caida.ts): las caídas de un mundo que la pantalla guardó y mandó con la elección del lugar. Las suma
+ * `historiaDe` a la historia de ese mundo (la partida nueva las tiene; luego viajan en su bloque "historia"). Sin ellas,
+ * el pasado de siempre.
+ */
+let caidasPend: { seed: number; lista: Caida[] } | null = null;
+let ultimaSuma: { base: HistoriaPrevia; clave: string; hist: HistoriaPrevia } | null = null;
+export function prepararCaidas(seed: number, lista: readonly unknown[] | undefined): number {
+  const cs = (lista ?? []).map(leerCaida).filter((c): c is Caida => !!c && c.mundo >>> 0 === seed >>> 0);
+  caidasPend = cs.length ? { seed: seed >>> 0, lista: cs } : null;
+  return cs.length;
+}
+/** ¿Hay caídas preparadas para el mundo `seed`? (sin ellas no hace falta generar el pasado para el mapa de elegir lugar). */
+export const hayCaidas = (seed: number) => !!caidasPend && caidasPend.seed === seed >>> 0;
 export function historiaDe(world: World, largo: Largo = "media"): HistoriaPrevia {
-  if (ultima && ultima.seed === world.seed && ultima.w === world.w && ultima.h === world.h && ultima.largo === largo) return ultima.hist;
-  const hist = generarHistoria(world, largo);
-  ultima = { seed: world.seed, w: world.w, h: world.h, largo, hist };
+  let base: HistoriaPrevia;
+  if (ultima && ultima.seed === world.seed && ultima.w === world.w && ultima.h === world.h && ultima.largo === largo) base = ultima.hist;
+  else {
+    base = generarHistoria(world, largo);
+    ultima = { seed: world.seed, w: world.w, h: world.h, largo, hist: base };
+  }
+  if (!caidasPend || caidasPend.seed !== world.seed >>> 0) return base;
+  const clave = claveCaidas(caidasPend.lista);
+  if (ultimaSuma && ultimaSuma.base === base && ultimaSuma.clave === clave) return ultimaSuma.hist;
+  const hist = sumarCaidas(base, caidasPend.lista);
+  ultimaSuma = { base, clave, hist };
   return hist;
 }
 
@@ -231,7 +256,10 @@ export function installHistoria(sim: Sim, largo: Largo = "media"): HistoriaModul
   const sabe = sim.restoreBlobs?.[HISTORIA_SABE_BLOB];
   if (blob) delete sim.restoreBlobs![HISTORIA_BLOB];
   if (sabe) delete sim.restoreBlobs![HISTORIA_SABE_BLOB];
-  if (!mundo) return null;
+  if (!mundo) {
+    if (sim.restoreBlobs?.[CAIDAS_BLOB_]) delete sim.restoreBlobs[CAIDAS_BLOB_];
+    return null;
+  }
   // Fase 8d: el largo elegido en la pantalla de elegir lugar viaja en el lugar (SiteParams.historiaLargo).
   const h = blob ? parseHistoriaBlob(blob) : historiaDe(mundo.world, sim.site.historiaLargo ?? largo);
   // MD6: el bloque guarda la historia como vino (una v1 o v2 guardada no cambia sus bytes); sus dioses salen de la semilla.
@@ -249,6 +277,8 @@ export function installHistoria(sim: Sim, largo: Largo = "media"): HistoriaModul
   sim.addSystem({ name: "historia", period: TICKS_PER_DAY, offset: TICKS_PER_DAY - 611, run: () => mod.run() });
   // Fase 8b: las ruinas del mapa local, sus hallazgos y lo que trae el río (bloque "ruinas").
   installRuinas(sim, mod);
+  // La colonia que cae: las ciudades que cayeron en esta partida y los que se fueron (bloque "caidas", solo si hay).
+  installCaidas(sim);
   return mod;
 }
 
@@ -256,6 +286,7 @@ export function installHistoria(sim: Sim, largo: Largo = "media"): HistoriaModul
 
 /** Por qué cayó una ruina, en palabras; si fue una Grande (historia v2), con su nombre. */
 export function causaDeRuina(h: HistoriaPrevia, s: SitioPrevio): string {
+  if (s.caida) return s.caida.frase;
   if (s.causa === "bestia") {
     const e = h.sucesos.find((x) => x.k === "cae" && x.s === s.id);
     if (e) return tumboFrase(h, e);
@@ -361,5 +392,7 @@ export function historiaVista(sim: Sim): HistoriaVista | null {
   for (const p of h.pueblos) if (p.clan >= 0 && pueblosSabidos.has(p.id)) recuerdan[p.clan] = recuerdanDe(h, p.clan);
   // MD6: los dioses de los pueblos que se conocen.
   const dioses = diosesVista(h, pueblosSabidos);
+  // La colonia que cae: las ciudades que cayeron en esta partida, en el mapa del mundo.
+  for (const r of caidasOf(sim)?.ruinasVista() ?? []) ruinas.push({ ...r, estudio: -1 });
   return { anios: h.anios, ruinas, siglos, pueblos, rencores, perdido, figuras, faltan: total - n, sabidos: n, total, hallado, recuerdan, ...(dioses.length ? { dioses } : {}) };
 }

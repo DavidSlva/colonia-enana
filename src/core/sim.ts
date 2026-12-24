@@ -195,7 +195,9 @@ export type Command =
    * consagrar) o pedir sacar la reliquia `pieza` (id estable de la elaboración; sale la carta del aviso).
    */
   | { type: "reliquia"; act: "proponer"; dios: number }
-  | { type: "reliquia"; act: "sacar"; pieza: number };
+  | { type: "reliquia"; act: "sacar"; pieza: number }
+  /** Fase 10, tramo 10d (src/core/fuerza): poner, quitar y manejar las obras de fuerza y sus trazos. */
+  | import("./fuerza/index").OrdenFuerza;
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;

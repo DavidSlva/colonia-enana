@@ -32,6 +32,8 @@ import type { Sheet, SheetCallbacks, Tab } from "./client/people-ui";
 import {
   readSave, writeSave, clearSave, persistStorage, downloadFile, downloadText, pickFile, backupSave, readBackup, lastSavedAt, type Backup,
 } from "./client/storage";
+import { caidasDe, guardarCaida } from "./client/storage";
+import type { Caida } from "./core/historia/caida";
 import { feedback, SnapshotWatcher, settings, type FeedbackType } from "./feel";
 import {
   StoneWatcher, animalNear, animalsOf, hearthAt, hearthRisk, renderAnimalCard, renderHearthCard, renderStore, HEARTH_STONE, farmCostLabel, type AnimalAt,
@@ -236,6 +238,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
       toast("Partida importada.");
     }
     pendingIntro = "resume";
+    send({ type: "caida_pedir" }); // la colonia que cae: una partida que dejaron abre en su caída
   } else if (m.type === "world") {
     onWorld(m);
   } else if (m.type === "site") {
@@ -307,6 +310,8 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
           registro.error("guardado", `No se pudo guardar en el teléfono: ${err instanceof Error ? err.message : String(err)}`);
         });
     }
+  } else if (m.type === "caida") {
+    onCaida(m);
   } else if (m.type === "error") {
     registro.error("worker", `${m.tag ? `(${m.tag}) ` : ""}${m.message}`);
     if (m.tag === "boot" || m.tag === "import" || m.tag === "ciudad") applySaberEra(loadGate.end()); // sigue la partida de antes
@@ -1825,6 +1830,7 @@ let lastDif: DificultadId = "clasico";
 function newGame(seed?: number, world?: WorldPick | null, dif = lastDif): void {
   lastDif = dif;
   chapterShown = false;
+  chapterCaida = null;
   foodWarned = 0;
   slow = null;
   loadGate.clear();
@@ -1845,8 +1851,53 @@ function newGame(seed?: number, world?: WorldPick | null, dif = lastDif): void {
   lastWorld = world ? { ...world, place: "" } : null;
   const sd = seed ?? randomSeed();
   registro.info("partida", `Partida nueva: semilla ${sd}${world ? `, mundo ${world.seed} en (${world.x}, ${world.y})` : ""}`);
-  send({ type: "new", seed: sd, world: world ?? undefined, dificultad: dif });
+  // La colonia que cae: las caídas guardadas de este mundo entran en su historia antes de la partida nueva.
+  const go = () => send({ type: "new", seed: sd, world: world ?? undefined, dificultad: dif });
+  if (world) void conCaidas(world.seed).then(go);
+  else go();
 }
+
+// --- La colonia que cae (src/core/historia/caida.ts; pantalla en src/client/caida-ui.ts) ---
+/** La caída que muestra la pantalla de fin (null: el fin de siempre, sin mundo). */
+let chapterCaida: Caida | null = null;
+/** Manda al worker las caídas guardadas del mundo `seed` (las de esta sesión primero, por si IndexedDB tarda). */
+const caidasSesion = new Map<string, Caida>();
+async function conCaidas(seed: number): Promise<void> {
+  const guardadas = await caidasDe(seed).catch(() => [] as unknown[]);
+  const ids = new Set(guardadas.map((c) => (c as Caida)?.id));
+  const extra = [...caidasSesion.values()].filter((c) => c.mundo >>> 0 === seed >>> 0 && !ids.has(c.id));
+  send({ type: "caida_mundo", seed: seed >>> 0, caidas: [...guardadas, ...extra] });
+}
+function onCaida(m: Extract<FromSim, { type: "caida" }>): void {
+  const c = m.caida;
+  if (!caidasSesion.has(c.id)) {
+    caidasSesion.set(c.id, c);
+    registro.info("partida", `Caída guardada para este mundo: ${c.nombre} (${c.frase}; ${c.piezas.length} piezas con nombre)`);
+    void guardarCaida(c).catch((err) => registro.error("guardado", `No se pudo guardar la caída: ${err instanceof Error ? err.message : String(err)}`));
+  }
+  if (!m.fin) return;
+  chapterCaida = c;
+  if (!chapterDlg.open && snap) showChapterEnd(snap);
+  else if (chapterDlg.open) renderChapterEnd(lastGraves);
+}
+$("m-dejar").addEventListener("click", () => {
+  $("menu-main").hidden = true;
+  $("menu-dejar").hidden = false;
+  // (El texto vive en content/caida.ts, dejarPregunta; aquí repetido para no sumar ese módulo al primer cuadro.)
+  const n = snap?.alive ?? 0;
+  $("m-dejar-q").textContent = `¿Se van ${n === 1 ? "la única persona que queda" : `los ${n} que quedan`}? La colonia queda como ruina en el mundo y la partida termina.`;
+});
+$("m-dejar-no").addEventListener("click", () => {
+  $("menu-dejar").hidden = true;
+  $("menu-main").hidden = false;
+});
+$("m-dejar-yes").addEventListener("click", () => {
+  $("menu-dejar").hidden = true;
+  $("menu-main").hidden = false;
+  menu.close();
+  send({ type: "caida_dejar" });
+});
+$("menu-btn").addEventListener("click", () => ($("menu-dejar").hidden = true));
 
 // --- Guardado automático y segundo plano ---
 const autosave = () => send({ type: "save", tag: "auto" });
@@ -2289,6 +2340,7 @@ function showChapterEnd(s: Snapshot): void {
   chapterSnap = s;
   setPaused(true);
   chapterFacts = [];
+  if (!chapterCaida) send({ type: "caida_pedir" });
   renderChapterEnd([]);
   // REV4-12: la lista de difuntos de toda la partida (llega por "graves" y vuelve a dibujar el resumen).
   send({ type: "query", what: "graves" });
@@ -2306,6 +2358,11 @@ function renderChapterEnd(list: GraveSummary[]): void {
   lastGraves = list;
   const s = chapterSnap;
   if (!s) return;
+  // La colonia que cae: con mundo, la pantalla de la caída (la cadena del último año y lo que queda).
+  if (chapterCaida) {
+    $("chapter-body").innerHTML = P().caidaHtml(chapterCaida) + `<button id="chapter-read" class="wide-btn rd-cta">📖 Leer la historia de la colonia</button>`;
+    return;
+  }
   const sum = P().chapterSummary(list, s.log);
   const top = sum.causes.slice(0, 3);
   const rest = sum.causes.slice(3).reduce((a, [, n]) => a + n, 0);
@@ -3034,7 +3091,9 @@ function openWorldChoice(seed?: number, back = false): void {
     setPaused(true);
   }
   showWorld("choose", back && !!snap);
-  send({ type: "world", seed: seed ?? randomSeed() });
+  const sd = seed ?? randomSeed();
+  // La colonia que cae: las caídas de este mundo, para el mapa, lo de antes y la partida nueva.
+  void conCaidas(sd).then(() => send({ type: "world", seed: sd }));
 }
 
 /** Menú → Mundo: el mapa con la colonia, los clanes y las visitas. `focusClan` resalta un clan y abre su ficha. */

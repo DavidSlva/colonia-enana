@@ -78,7 +78,7 @@ export const MAT_RESTO: Readonly<Record<RuinaLocal["r"][number], Mat>> = {
 };
 
 /** % de muro que sigue en pie según cómo cayó. */
-const EN_PIE: Readonly<Record<RuinaLocal["c"], number>> = { guerra: 45, crecida: 25, derrumbe: 40, frio: 80, hambre: 75, abandono: 70, peste: 70, bestia: 50 };
+const EN_PIE: Readonly<Record<RuinaLocal["c"], number>> = { guerra: 45, crecida: 25, derrumbe: 40, frio: 80, hambre: 75, abandono: 70, peste: 70, bestia: 50, fuego: 55 };
 
 /** Dibuja las ruinas en el nivel 0 de `m` (el generador local las pone antes de despejar la llegada). */
 export function dibujarRuinas(m: GameMap, ruinas: readonly RuinaLocal[], seed: number): void {
@@ -146,5 +146,7 @@ export function dibujarRuinas(m: GameMap, ruinas: readonly RuinaLocal[], seed: n
       const n = 2 + ru.n * 2 + (re === "tumbas" && ru.c === "peste" ? 3 : 0);
       for (let j = 0, puestos = 0; j < n * 3 && puestos < n; j++) if (suelo(c.x0 + int(w + 1), c.y0 + int(w + 1), mat)) puestos++;
     }
+    // La colonia que cayó por el fuego (historia/caida.ts; solo ruinas de una partida, nunca del generador): ceniza por todo.
+    if (ru.c === "fuego" || ru.q) for (let j = 0, n = 4 + ru.n * 4; j < n; j++) suelo(c.x0 + int(w + 1), c.y0 + int(w + 1), Mat.Ceniza);
   }
 }

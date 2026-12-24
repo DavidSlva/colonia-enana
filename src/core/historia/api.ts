@@ -31,7 +31,7 @@ export const HISTORIA_BLOB = "historia";
 export type Largo = "corta" | "media" | "larga";
 
 /** Por qué cayó un lugar o un pueblo. */
-export type CausaCaida = "guerra" | "hambre" | "peste" | "crecida" | "derrumbe" | "frio" | "abandono" | "bestia"; // "bestia": 8e, solo historia v2
+export type CausaCaida = "guerra" | "hambre" | "peste" | "crecida" | "derrumbe" | "frio" | "abandono" | "bestia" | "fuego"; // "bestia": 8e, solo historia v2; "fuego": la caída de una partida (historia/caida.ts), nunca del generador
 
 /** Qué era un lugar. */
 export type TipoSitio = "aldea" | "fortaleza" | "mina" | "santuario";
@@ -113,6 +113,11 @@ export interface SitioPrevio {
   saber: string[];
   /** Ruina del propio pueblo: la 7b puede reclamarla (8b). */
   reclamable: boolean;
+  /**
+   * (Opcional, la colonia que cayó: historia/caida.ts) Lo que se sabe de su caída: la frase de cómo cayó (reemplaza a la
+   * genérica de `caidaFrase`), la crónica del último año en líneas, cuántas tumbas dejó y si murieron o se fueron.
+   */
+  caida?: { frase: string; lineas: string[]; tumbas: number; como: "murieron" | "se_fueron"; fuego?: true };
 }
 
 export type PapelFigura = "jefe" | "heroe" | "sabio" | "artesano" | "fundador";
@@ -147,6 +152,10 @@ export interface ArtefactoPrevio {
   donde: LugarArtefacto;
   /** Tablilla de deuda: quién debía a quién (ids de pueblo). */
   deuda?: { de: number; a: number };
+  /** (Opcional, legado de una partida) La forma y el material de la elaboración, y si era pulida: la pieza vuelve igual. */
+  fm?: number;
+  mt?: number;
+  pu?: boolean;
 }
 
 export interface SucesoPrevio {
