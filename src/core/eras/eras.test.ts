@@ -19,7 +19,7 @@ import { erasOf, crisisSeverity, ErasState, type ErasOptions } from ".";
 import { emptyRaw } from "./meters";
 import { newStrategy, strategyDay } from "../testing/estrategia";
 import { checkSaveResume, strategyCase } from "../testing/guardado";
-import { playEras } from "../testing/eras";
+import { playEras, strategyPaso } from "../testing/eras";
 
 /** Doble simple del saber: cuenta claves por era y anota lo que se olvida. */
 class SaberDoble implements SaberApi {
@@ -108,7 +108,8 @@ describe("eras: contenido", () => {
     }
     // Cada bandera de los modificadores la pone alguna decisión (o el legado).
     const set = new Set(EVENTOS_ERAS.flatMap((t) => (t.opciones ?? []).flatMap((o) => o.efectos.filter((e) => e.tipo === "bandera").map((e) => (e as { nombre: string }).nombre))));
-    for (const m of MODIFICADORES) if (!m.bandera.startsWith("era_legado_")) expect(set.has(m.bandera), m.bandera).toBe(true);
+    // Las de la forma de la era (era_forma_*) las pone el paso de era al llegar (2026-12-24).
+    for (const m of MODIFICADORES) if (!m.bandera.startsWith("era_legado_") && !m.bandera.startsWith("era_forma_")) expect(set.has(m.bandera), m.bandera).toBe(true);
   });
 
   it("la gravedad de cada crisis sale del estado", () => {
@@ -161,7 +162,11 @@ describe("eras: guardado", () => {
 type Mode = Partial<Record<(typeof MEDIDORES)[number], number>> | null;
 
 /** Partida chica jugada por la estrategia, con el saber de prueba y los medidores que pida `mode()`. */
-function forced(mode: () => Mode, saber = new SaberDoble(), setup?: (sim: Sim) => void) {
+/**
+ * Paso de era con sentido (2026-12-24): las pruebas de la era siguiente se dan por cumplidas (`hechos`, salvo
+ * `sinHechos`) y la carta de la pregunta se responde con `forma` (la primera si no se dice; "no" = "Todavía no").
+ */
+function forced(mode: () => Mode, saber = new SaberDoble(), setup?: (sim: Sim) => void, o: { forma?: string; sinHechos?: boolean } = {}) {
   const opts: ErasOptions = {
     saber: () => saber,
     adjust: (ms: MedidorView[]) => {
@@ -175,8 +180,10 @@ function forced(mode: () => Mode, saber = new SaberDoble(), setup?: (sim: Sim) =
   setup?.(sim);
   const s = newStrategy();
   const eras = erasOf(sim)!;
+  if (!o.sinHechos && eras.nextDef) eras.st.hechos = eras.nextDef.pruebas.map((p) => p.id);
   const day = () => {
     strategyDay(sim, s);
+    strategyPaso(sim, eras, o.forma);
     for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
   };
   return { sim, eras, saber, day };
@@ -207,7 +214,9 @@ describe("eras: las razones de cada medidor (REV5-03)", () => {
 });
 
 describe("eras: transición, fracaso, legado y retroceso", () => {
-  it("todo sobre el umbral: tras unos días empieza la transición, salen tres crisis espaciadas y cambia la era", () => {
+  // Meta reescrita el 2026-12-24 (paso de era con sentido): antes "todo sobre el umbral R.sostener días empieza solo";
+  // ahora, con los hechos cumplidos y la salud sobre el piso de la era nueva, alguien pregunta y se elige la forma.
+  it("hechos cumplidos y buena salud: alguien pregunta, se elige la forma, salen tres crisis de la forma y cambia la era", () => {
     const { sim, eras, day } = forced(() => ALL(95));
     let startDay = -1;
     const crisisTicks: number[] = [];
@@ -225,10 +234,19 @@ describe("eras: transición, fracaso, legado y retroceso", () => {
       if (eventsOf(sim)!.ctx.flag(BANDERA_CRISIS_CERCA)) blockedDirector = true;
       for (const c of sim.cards) if (c.source?.startsWith("era_crisis_") && !crisisTicks.includes(c.tick)) crisisTicks.push(c.tick);
     }
-    expect(startDay).toBeGreaterThanOrEqual(RITMO_ERAS.sostener - 1);
-    expect(startDay).toBeLessThan(RITMO_ERAS.sostener + 2);
+    expect(startDay).toBeGreaterThanOrEqual(0);
+    expect(startDay).toBeLessThan(3);
     expect(eras.current()).toBe("asentamiento");
+    expect(eras.forma()).toBe("surcos");
+    expect(eventsOf(sim)!.ctx.flag("era_forma_surcos")).toBe(true);
     expect(crisisTicks.length).toBe(3);
+    // Las crisis son las que pone la forma elegida, una por etapa.
+    const surcos = ERAS_DEF[1].formas[0];
+    eras.st.trUsed.forEach((id, k) => expect(surcos.crisis[k]).toContain(id));
+    // La carta de llegada dice lo que abre la era y quién nos mira ahora.
+    const llegada = sim.cards.find((c) => c.source === "era_cambio")?.text ?? "";
+    expect(llegada).toContain("Ahora se puede");
+    expect(llegada).toContain(surcos.abre);
     // REV5-07: cada crisis dice qué hace cada opción a los medidores (lo mismo que MODIFICADORES).
     for (const c of sim.cards.filter((x) => x.source?.startsWith("era_crisis_"))) {
       expect(c.optionEffects?.length).toBe(c.options.length);
@@ -253,7 +271,8 @@ describe("eras: transición, fracaso, legado y retroceso", () => {
 
   it("un medidor cae durante la transición: aviso, fracaso, se olvida un saber y hay que esperar", () => {
     let drop = false;
-    const { sim, eras, saber, day } = forced(() => (drop ? { ...ALL(90), energia: 30 } : ALL(90)));
+    // Meta reescrita el 2026-12-24: el cambio fracasa bajo el PISO de la era nueva (30), no bajo su umbral.
+    const { sim, eras, saber, day } = forced(() => (drop ? { ...ALL(90), energia: 20 } : ALL(90)));
     let d = 0;
     for (; d < 20 && eras.st.phase !== EraFase.Transicion; d++) day();
     expect(eras.st.phase).toBe(EraFase.Transicion);

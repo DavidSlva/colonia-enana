@@ -14,6 +14,7 @@
  */
 import type { EventoPlantilla } from "./types";
 import type { EraId, Medidor } from "../core/saber/api";
+import type { EraFutura, FormaDef, PasoDeEra, PruebaDef } from "../core/edades/api";
 
 /** Metas de normalización de una era: lo que vale "lleno" en cada parte de cada medidor. */
 export interface MetasEra {
@@ -37,13 +38,22 @@ export interface MetasEra {
   diasSinHambre: number;
 }
 
-export interface EraDef {
+/**
+ * Una era. Desde el 24 de diciembre de 2026 (decisión "Propuesta: el paso de era con sentido", alternativa A) lleva
+ * también CÓMO SE ENTRA en ella (`PasoDeEra` de src/core/edades/api.ts): `pruebas` (los hechos), `formas` (lo que se
+ * elige al pasar), la `pregunta` y lo que `abre` y `pierde`. La primera era no tiene paso (listas vacías).
+ */
+export interface EraDef extends PasoDeEra {
   id: EraId;
   name: string;
   /** Frase corta de la era (panel). */
   text: string;
-  /** Umbral (para salir hacia la siguiente) y piso (por debajo, retroceso) de cada medidor. */
+  /**
+   * Umbral: ya no es la puerta (lo son las pruebas de la era siguiente). Queda como "buena salud": la Edad Dorada pide
+   * cada medidor `DORADA_MARGEN` sobre él al terminar el paso, y el panel lo usa de referencia.
+   */
   umbral: Record<Medidor, number>;
+  /** Piso: por debajo, retroceso (desde la segunda era). El de la era siguiente es la salud que pide su paso. */
   piso: Record<Medidor, number>;
   metas: MetasEra;
   /** ¿Se puede pasar de esta era a la siguiente en esta versión? (la Era del Bronce aún no se juega). */
@@ -79,6 +89,12 @@ export const ERAS_DEF: readonly EraDef[] = [
       diasSinHambre: 20,
     },
     salida: true,
+    // La primera era: nadie entra en ella.
+    pruebas: [],
+    formas: [],
+    pregunta: { titulo: "", texto: "" },
+    abre: [],
+    pierde: [],
   },
   {
     id: "asentamiento",
@@ -100,7 +116,9 @@ export const ERAS_DEF: readonly EraDef[] = [
       saberInstitucional: 5,
       diasSinHambre: 30,
     },
+    // La Era del Bronce todavía no se juega: sus pruebas piden la fundición (10a) y lo escrito (10c). Su paso está listo.
     salida: false,
+    ...PASO_ASENTAMIENTO(),
   },
   {
     id: "bronce_runas",
@@ -123,6 +141,7 @@ export const ERAS_DEF: readonly EraDef[] = [
       diasSinHambre: 40,
     },
     salida: false,
+    ...PASO_BRONCE(),
   },
 ];
 
@@ -196,6 +215,10 @@ export const MODIFICADORES: readonly Modificador[] = [
   // Legados (los pone el módulo de eras al cambiar de era)
   { bandera: "era_legado_dorado", medidor: "estabilidad", valor: 10, etiqueta: "orgullo de la Edad Dorada" },
   { bandera: "era_legado_oscuro", medidor: "estabilidad", valor: -10, etiqueta: "heridas de la Edad Oscura" },
+  // Formas de la era (paso de era con sentido, 2026-12-24): banderas permanentes que pone el módulo de eras al entrar
+  // en la era con esa forma y quita si la era se pierde. Lo mismo que dice la carta de la forma.
+  { bandera: "era_forma_surcos", medidor: "estabilidad", valor: -5, etiqueta: "rencillas por las lindes" },
+  { bandera: "era_forma_mayores", medidor: "instituciones", valor: 6, etiqueta: "el consejo de los mayores manda" },
 ];
 
 /**
@@ -494,3 +517,281 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
     importancia: 2,
   },
 ];
+
+
+// ---------------------------------------------------------------------------------------------
+// El paso de era con sentido (decisión "Propuesta: el paso de era con sentido", alternativa A, 24 de diciembre de
+// 2026). Pruebas, formas, la pregunta y lo que abre cada era. El motor está en src/core/eras/index.ts.
+// ---------------------------------------------------------------------------------------------
+
+/** Ids de las formas del Asentamiento (se guardan en `ErasState.formas`: no se renombran). */
+export const FORMA_SURCOS = "surcos";
+export const FORMA_COMUN = "comun";
+export const FORMA_MAYORES = "mayores";
+/** Forma que recibe una partida guardada que ya estaba en el Asentamiento antes de que hubiera formas. */
+export const FORMA_POR_DEFECTO: Readonly<Record<number, string>> = { 1: FORMA_COMUN };
+
+/** Lo que cada forma del Asentamiento cambia en el juego (lo leen huertos, lugar, saber y sociedad). */
+export const EFECTO_FORMA = {
+  /** Los surcos con dueño: % de la cosecha (100 = igual). */
+  cosechaPct: 120,
+  /** Lo de todos: % de lo crudo que se sigue pudriendo con la ronda del almacén común. */
+  pudrePct: 75,
+  /** Lo de todos: % de la velocidad de enseñar un oficio. */
+  ensenaPct: 80,
+  /** La casa de los mayores: % de la velocidad de indagar. */
+  indagaPct: 75,
+  /** La casa de los mayores: lo que suma a enseñar un maestro viejo (como "Que enseñen lo que saben"). */
+  viejoEnsena: 10,
+} as const;
+
+// Funciones (no constantes): ERAS_DEF, más arriba, las llama al cargarse el módulo.
+function prueba(id: string, texto: string, medida: PruebaDef["medida"]): PruebaDef {
+  return { id, texto, medida };
+}
+
+/** Entrar en el Asentamiento (desde la Piedra Viva). */
+function PASO_ASENTAMIENTO(): PasoDeEra {
+  return {
+    pruebas: [
+      prueba("excedente", "Un año cerrado con la despensa llena", { k: "excedente", anios: 1 }),
+      prueba("fuego", "El fuego en el mismo lugar todo un año", { k: "fuego", dias: 60 }),
+      prueba("cosecha", "Huertos que rinden", { k: "cosecha", comida: 30 }),
+      prueba("gente", "Diez enanos o uno nacido aquí", { k: "gente", enanos: 10, nacidos: 1 }),
+    ],
+    formas: [
+      {
+        id: "surcos", // FORMA_SURCOS
+        nombre: "Los surcos con dueño",
+        abre: "cada familia, su parcela: la cosecha rinde un quinto más",
+        cuesta: "rencillas por las lindes: estabilidad −5",
+        pierde: "el reparto de siempre: los mayores pueden irse",
+        crisis: [["era_crisis_hambre", "era_crisis_fuego"], ["era_crisis_propiedad"], ["era_crisis_viejos", "era_crisis_saber"]],
+        caos: "se_van_mayores",
+      },
+      {
+        id: "comun", // FORMA_COMUN
+        nombre: "Lo de todos",
+        abre: "almacén común con ronda: lo crudo se pudre un cuarto menos y los mayores no extrañan",
+        cuesta: "nadie es dueño de su oficio: se enseña un quinto más lento",
+        pierde: "la mano propia: el mejor artesano puede irse",
+        crisis: [["era_crisis_hambre"], ["era_crisis_densidad", "era_crisis_propiedad"], ["era_crisis_saber", "era_crisis_viejos"]],
+        caos: "se_va_artesano",
+      },
+      {
+        id: "mayores", // FORMA_MAYORES
+        nombre: "La casa de los mayores",
+        abre: "el consejo de los tres mayores manda desde ya (instituciones +6); los viejos enseñan mejor y no extrañan",
+        cuesta: "lo nuevo va lento: indagar cuesta un cuarto más",
+        pierde: "las ganas de los jóvenes: uno puede irse",
+        crisis: [["era_crisis_fuego", "era_crisis_hambre"], ["era_crisis_densidad"], ["era_crisis_saber"]],
+        caos: "se_va_joven",
+      },
+    ],
+    pregunta: {
+      titulo: "¿Nos asentamos?",
+      texto: "«Cerramos un año con la despensa llena, el fuego no se movió y los huertos dan. Podemos quedarnos aquí para siempre. ¿Cómo vamos a vivir?»",
+    },
+    abre: [
+      "fundar una aldea hija (🏘 Pueblo, con la Marcha larga)",
+      "marchar a la guerra con la hueste",
+      "bodas entre linajes con los clanes",
+      "un consejo puede gobernar en vez de la Voz",
+      "el plano pide un taller más",
+      "el humo y la despensa fija atraen al tamborilero y al rumiapiedra",
+      "un dios puede tomar forma",
+      "cartas, encargos e hitos propios del Asentamiento",
+    ],
+    pierde: [
+      "algunas cartas y encargos de la Piedra Viva dejan de salir",
+      "desde aquí se puede retroceder: un medidor bajo el piso 10 días empieza la cuenta atrás",
+    ],
+  };
+}
+
+/** Entrar en la Era del Bronce y las Runas (desde el Asentamiento). Listo, sin salida todavía (piden 10a y 10c). */
+function PASO_BRONCE(): PasoDeEra {
+  return {
+    pruebas: [
+      prueba("caravana", "Una caravana que fue y volvió", { k: "caravana", viajes: 1 }),
+      prueba("fundicion", "Mena de cobre vista y una fundición", { k: "gancho", tramo: "10a" }),
+      prueba("escrito", "Una tablilla o veinte muescas", { k: "gancho", tramo: "10c" }),
+      prueba("ciudades", "Dos ciudades", { k: "ciudades", n: 2 }),
+    ],
+    formas: [
+      {
+        id: "metal",
+        nombre: "Metal propio",
+        abre: "mina y fundición en casa: el bronce no depende de nadie",
+        cuesta: "humo con ajo en la fundición y una Grande que huele la cantera",
+        pierde: "la paz de la cantera: lo hondo se entera",
+        crisis: [["era3_crisis_humo", "era_crisis_fuego"], ["era3_crisis_cantera"], ["era3_crisis_voz"]],
+        caos: "humo_enferma",
+      },
+      {
+        id: "estano",
+        nombre: "Estaño del trato",
+        abre: "el estaño llega de un clan: menos humo y más trato",
+        cuesta: "dependemos de ellos: la ruta se puede cortar",
+        pierde: "la mano libre: lo que pidan, hay que darlo",
+        crisis: [["era3_crisis_ruta", "era_crisis_hambre"], ["era3_crisis_precio"], ["era3_crisis_voz"]],
+        caos: "ruta_cortada",
+      },
+      {
+        id: "runas",
+        nombre: "Las runas del templo",
+        abre: "el templo guarda lo escrito: el saber duerme en tablillas y no se pierde",
+        cuesta: "el dios gana poder y pide",
+        pierde: "el saber de todos: leer es del templo",
+        crisis: [["era_crisis_saber"], ["era3_crisis_celos"], ["era3_crisis_voz"]],
+        caos: "celos_de_dios",
+      },
+    ],
+    pregunta: {
+      titulo: "¿Levantamos la ciudad?",
+      texto: "«Ya volvió la caravana, el cobre corre y lo escrito queda. Si nos volvemos ciudad, hay que decidir de dónde sale el metal y quién guarda las runas.»",
+    },
+    abre: [
+      "la ley escrita en vez de la Voz",
+      "tributo de las hijas",
+      "hasta cuatro ciudades",
+      "el saber escrito duerme en tablillas en vez de perderse",
+      "el carro y el camino",
+      "el oyelejos y la ascuana; criar ascuanas",
+      "la técnica Las runas sostienen",
+    ],
+    pierde: ["la Voz pierde ante la ley escrita, y quien la tenía se resiente"],
+  };
+}
+
+/**
+ * El paso de las eras 4 a 6, listo para cuando 10g las agregue a `ERAS` (en el orden de `ERAS_FUTURAS`). Sus pruebas
+ * las miden los tramos con `ganchosEdades(sim).pruebas` (salvo las ciudades). Solo datos: nada los lee todavía.
+ */
+export const PASOS_FUTUROS: Readonly<Record<EraFutura, PasoDeEra>> = {
+  hierro_reinos: {
+    pruebas: [
+      prueba("hierro", "Hierro en esponja, o la ruta del estaño cortada", { k: "gancho", tramo: "10g" }),
+      prueba("rueda_agua", "Una rueda del agua", { k: "gancho", tramo: "10d" }),
+      prueba("ciudades", "Tres ciudades", { k: "ciudades", n: 3 }),
+    ],
+    formas: [
+      forma("reino", "Reino", "una ciudad manda: vasallaje y tributo", "las hijas se rebelan más", "las hijas iguales: la independencia se acerca", [["era4_crisis_tributo"], ["era4_crisis_hija"], ["era4_crisis_bronce"]], "hija_rebelde"),
+      forma("liga", "Liga", "ciudades iguales: el comercio pesa más", "la guerra va lenta: hay que ponerse de acuerdo", "la mano firme: la ciudad más rica pide más voto", [["era4_crisis_voto"], ["era4_crisis_camino"], ["era4_crisis_bronce"]], "rica_pide"),
+    ],
+    pregunta: { titulo: "¿Quién manda en el pueblo?", texto: "«El hierro ya es de todos y el río trabaja. Las ciudades preguntan si una manda o si se juntan como iguales.»" },
+    abre: ["vasallaje", "caminos de túnel trazados", "burocracia: decidir por trazo y zona", "hasta seis ciudades"],
+    pierde: ["el bronce como prestigio: los broncistas se quedan sin oficio"],
+  },
+  gremios: {
+    pruebas: [
+      prueba("gremio_archivo", "Un gremio formado o un archivo de veinte tablillas", { k: "gancho", tramo: "10g" }),
+      prueba("molino", "Un molino", { k: "gancho", tramo: "10d" }),
+      prueba("bosque", "El bosque que empieza a faltar", { k: "gancho", tramo: "10a" }),
+    ],
+    formas: [
+      forma("cerrados", "Gremios cerrados", "maestros de calidad que guardan su secreto", "el saber se pierde fácil", "el aprendiz que ayuda: solo enseña el gremio", [["era5_crisis_secreto"], ["era5_crisis_maestro"], ["era5_crisis_monte"]], "secreto_perdido"),
+      forma("abiertos", "Gremios abiertos", "aprende quien ayuda: el oficio corre rápido", "menos maestros de calidad", "el orgullo de los maestros: pueden parar", [["era5_crisis_huelga"], ["era5_crisis_maestro"], ["era5_crisis_monte"]], "huelga"),
+      forma("senorio", "Señorío", "el señor manda y los gremios pagan", "los talleres se resienten", "la voz de los talleres: puede haber revuelta", [["era5_crisis_tributo"], ["era5_crisis_revuelta"], ["era5_crisis_monte"]], "revuelta_talleres"),
+    ],
+    pregunta: { titulo: "¿Cómo se guarda el oficio?", texto: "«Los talleres crecen, el molino muele y el monte ya no alcanza. Hay que decidir quién enseña y quién manda en el oficio.»" },
+    abre: ["el gremio como actor que pide y veta", "el monte que rebrota con turnos", "las vías", "hasta ocho ciudades"],
+    pierde: ["el taller de cada casa: lo que se hace bien lo hace el gremio"],
+  },
+  polvora_imprenta: {
+    pruebas: [
+      prueba("prensa", "La prensa", { k: "gancho", tramo: "10c" }),
+      prueba("academia", "Una academia", { k: "gancho", tramo: "10g" }),
+      prueba("papel", "Papel", { k: "gancho", tramo: "10c" }),
+    ],
+    formas: [
+      forma("libre", "Imprenta libre", "libros que enseñan sin maestro, para todos", "la hoja contra el que manda", "el silencio: todo se dice", [["era6_crisis_hoja"], ["era6_crisis_copistas"], ["era6_crisis_errata"]], "hoja_contra"),
+      forma("censura", "Imprenta del templo o del señor", "libros que enseñan lo que se aprueba", "el libro prohibido que circula igual", "la palabra libre", [["era6_crisis_prohibido"], ["era6_crisis_copistas"], ["era6_crisis_errata"]], "libro_prohibido"),
+      forma("copistas", "Solo copistas", "el saber sigue en maestros: nadie queda sin pan", "lo nuevo llega tarde", "los libros baratos", [["era6_crisis_lento"], ["era6_crisis_vecino"], ["era6_crisis_saber"]], "vecino_imprime"),
+    ],
+    pregunta: { titulo: "¿Quién imprime?", texto: "«La prensa anda y el papel alcanza. Si los libros enseñan solos, hay que decidir quién los imprime y qué dicen.»" },
+    abre: ["libros que enseñan sin maestro", "hojas de noticias con el sesgo de quien imprime", "hasta diez ciudades"],
+    pierde: ["los copistas sin pan"],
+  },
+};
+
+function forma(id: string, nombre: string, abre: string, cuesta: string, pierde: string, crisis: FormaDef["crisis"], caos: string): FormaDef {
+  return { id, nombre, abre, cuesta, pierde, crisis, caos };
+}
+
+/** La opción que no cambia nada (siempre la última de la carta, y la que se elige sola si nadie responde). */
+export const TODAVIA_NO = "Todavía no";
+/** El precio de "Todavía no" (decisión de David, pregunta 3): días hasta el primer joven que se va y entre uno y otro. */
+export const PRECIO_NO = {
+  primero: 40,
+  cada: 60,
+  /** Días de aviso antes de que se vaya, en calmo. */
+  avisoCalmo: 5,
+  /** Adultos que tienen que quedar para que alguien se vaya. */
+  quedanAdultos: 6,
+  /** Escalones de armas que ganan los clanes vecinos que se asientan sin nosotros (tope). */
+  vecinosTope: 2,
+  /** Días hasta que la Voz vuelve a preguntar (la primera vez; después, ×2, ×3… hasta `repreguntaTope` veces). */
+  repregunta: 60,
+  repreguntaTope: 4,
+  /**
+   * "Algunos jóvenes se van" (respuesta 3 de David): como mucho estos se van por "Todavía no" en toda la partida; después
+   * solo crecen los vecinos. Sin tope, una colonia que nunca responde perdía un adulto por año durante un siglo.
+   */
+  seVanTope: 3,
+} as const;
+
+/** El paso fracasa si el clan se parte: quedan menos de estos adultos (en %) de los que había al empezarlo. */
+export const PASO_PARTE_PCT = 67;
+
+/** Lo que la forma rompe a mitad del paso: día de la transición en que pasa y días de aviso en calmo. */
+export const CAOS_PASO = { dia: 16, avisoCalmo: 5 } as const;
+
+/** Textos del paso de era (el módulo pone nombres y clanes). */
+export const PASO_TX = {
+  quien: (nombre: string, rol: "voz" | "consejo" | "mayor") =>
+    rol === "voz" ? `${nombre}, que habla por todos, junta a la colonia junto al fuego:` : rol === "consejo" ? `${nombre}, del consejo, junta a la colonia junto al fuego:` : `${nombre}, la voz más vieja del clan, junta a todos junto al fuego:`,
+  notaForma: (f: FormaDef) => `＋ ${f.abre} · − ${f.cuesta} · ✗ ${f.pierde}`,
+  notaNo: "Se sigue como siempre. Cada año un joven se va con un clan que se asentó, y los clanes vecinos se arman más.",
+  causaPregunta: (hechos: string[]) => `La colonia cumplió lo que pide la era: ${hechos.join("; ").toLowerCase()}.`,
+  noTitulo: "Todavía no",
+  noTexto: (quien: string, veces: number) =>
+    veces > 1
+      ? `${quien} asiente y se calla. La colonia sigue andando como siempre. Volverá a preguntar dentro de un año.`
+      : `${quien} asiente. La colonia sigue como siempre, sin lindes ni despensa fija. Algunos jóvenes miran a los clanes que ya se asentaron. Volverá a preguntar dentro de un año.`,
+  noCausa: "Se eligió «Todavía no»: la colonia no se asienta, y eso tiene su precio.",
+  seVaAvisoTitulo: (n: string) => `${n} quiere irse`,
+  seVaAvisoTexto: (n: string, clan: string, dias: number) => `${n} dice que si no nos asentamos se irá con ${clan}, que ya tienen huertos fijos. Faltan ${dias} días.`,
+  seVaTitulo: (n: string) => `${n} se fue`,
+  seVaTexto: (n: string, clan: string) => `${n} juntó lo suyo y se fue a vivir con ${clan}, que ya se asentaron. Allá crecen; aquí somos uno menos.`,
+  seVaCausa: "Se dijo «Todavía no» a asentarse: los jóvenes que quieren una vida fija se van con los clanes que ya la tienen.",
+  vecinosCronica: (clan: string) => `${clan} se asentaron sin nosotros y se arman mejor.`,
+  aOtroLado: "un clan de más allá",
+  /** "Ahora somos alguien": la escalada de los clanes, dicha al llegar (y su causa en el choque). */
+  nosMiran: (clanes: string[]) => (clanes.length ? `Ahora somos alguien: ${clanes.join(" y ")} nos miran y se arman como un pueblo asentado.` : "Ahora somos alguien: los clanes de la región nos miran y se arman como un pueblo asentado."),
+  armados: (escalon: number) => (escalon >= 2 ? "armados como una ciudad" : "armados como un pueblo asentado"),
+  parte: "El clan se partió: se fue o murió más de un tercio de los adultos que empezaron el paso.",
+  migrada: (forma: string) => `La colonia se había asentado antes de que se eligiera cómo: quedó con ${forma}.`,
+} as const;
+
+/** Lo que rompe cada forma a mitad del paso: quién se va, el aviso (calmo) y la carta después (con su causa). */
+export const CAOS_TX: Readonly<Record<string, { aviso: (n: string) => string; titulo: string; texto: (n: string, clan: string) => string; causa: string }>> = {
+  se_van_mayores: {
+    aviso: (n) => `${n} y los más viejos murmuran que la tierra no es de nadie. Si siguen las lindes, se irán.`,
+    titulo: "Los mayores se fueron",
+    texto: (n, clan) => `${n} no quiso lindes: «la tierra no es de nadie». Se fue${n.includes(" y ") ? "ron" : ""} con lo suyo a vivir con ${clan}, y lo que sabía${n.includes(" y ") ? "n" : ""} se fue con ell${n.includes(" y ") ? "os" : "o"}.`,
+    causa: "Se eligió «Los surcos con dueño»: las parcelas rompen el reparto de siempre que defendían los mayores.",
+  },
+  se_va_artesano: {
+    aviso: (n) => `${n} dice que si lo que hace con sus manos es de todos, se irá a donde sea suyo.`,
+    titulo: "El mejor artesano se fue",
+    texto: (n, clan) => `${n} se cansó de que su trabajo fuera de todos y se fue con ${clan}, donde lo suyo es suyo.`,
+    causa: "Se eligió «Lo de todos»: nadie es dueño de su oficio, y quien mejor trabaja lo siente primero.",
+  },
+  se_va_joven: {
+    aviso: (n) => `${n} dice que en la casa de los mayores nadie escucha a los jóvenes. Si sigue así, se irá.`,
+    titulo: "Un joven se fue",
+    texto: (n, clan) => `${n} se cansó de esperar su turno para hablar y se fue con ${clan}, donde los jóvenes también deciden.`,
+    causa: "Se eligió «La casa de los mayores»: lo nuevo va lento y los jóvenes con ganas no tienen voz.",
+  },
+};

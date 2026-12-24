@@ -16,12 +16,11 @@
  *  - 10h (`src/core/edades/rarezas.ts`): los sucesos raros y las cadenas de las eras (bloque y flujo propios).
  *  - 10i (`src/tres/modelos/edades.ts`, `src/client/edades-ui.ts`): la vista 3D y la pantalla de todo lo nuevo.
  *
- * CÓMO SE PASA DE ERA: pendiente de la revisión del paso de era (David, 24 de diciembre de 2026: "siento que es un
- * poco rara la mecánica actualmente y que no abre mucho"; la propuesta la escribe otro agente). Este contrato NO fija
- * medidores, umbrales, claves ni crisis de transición; solo nombra las eras que vienen (`ERAS_FUTURAS`) y deja el hueco
- * `PasoDeEra`. Ningún tramo de la fase 10 cambia `src/content/eras.ts` ni `src/core/eras/` hasta que esa revisión se
- * decida, salvo el gancho de energía (`FuerzaHook`, regla 12 de "Agua, viento y energía"), que vale con cualquier
- * forma de pasar de era.
+ * CÓMO SE PASA DE ERA: decidido el 24 de diciembre de 2026 (propuesta "El paso de era con sentido", alternativa A).
+ * El tipo es `PasoDeEra` (abajo): pruebas por hechos, la carta con las formas y "Todavía no", y lo que cada forma
+ * abre, cuesta y pierde. Los datos de las eras 3 a 6 ya están (`ERAS_DEF[2]` y `PASOS_FUTUROS` de src/content/eras.ts);
+ * cada tramo mide sus pruebas `gancho` con `ganchosEdades(sim).pruebas` y lee la forma con `formaDe(sim)`. El
+ * gancho de energía (`FuerzaHook`, regla 12 de "Agua, viento y energía") vale igual.
  *
  * Reglas para todos los tramos:
  *  - Ids, materiales, formas, saberes, objetos y marcas se agregan al final y nunca se reordenan (se guardan).
@@ -41,7 +40,7 @@ import type { Sim } from "../sim";
 import type { Eslabon } from "../dioses/api";
 
 // ---------------------------------------------------------------------------------------------
-// Las eras que vienen (los nombres; cómo se pasa: pendiente de la revisión del paso de era)
+// Las eras que vienen (los nombres) y cómo se pasa de una a otra
 // ---------------------------------------------------------------------------------------------
 
 /** Eras 4 a 6, en el orden en que crecerán al final de `ERAS` (src/core/saber/api.ts) cuando entre 10g. */
@@ -55,10 +54,91 @@ export const ERA_DE_SABER_FUTURO: Readonly<Record<string, keyof typeof ERA_INDIC
 };
 
 /**
- * HUECO: cómo se pasa de una era a la siguiente (medidores, umbrales, claves, crisis). Pendiente de la revisión del
- * paso de era; el tipo lo fija esa propuesta. Hasta entonces nadie lo usa.
+ * CÓMO SE PASA DE ERA (decisión "Propuesta: el paso de era con sentido", alternativa A, aprobada por David el 24 de
+ * diciembre de 2026: "Sí, con todo"; docs/diseno.md, "Eras y cómo se pasa entre ellas"). Lo lleva cada era destino:
+ * `EraDef` de src/content/eras.ts lo extiende para las eras de `ERAS`, y `PASOS_FUTUROS` (mismo archivo) lo tiene listo
+ * para las eras 4 a 6 hasta que 10g las agregue a `ERAS`.
+ *  1. Pruebas, no barras: 3 o 4 HECHOS (`pruebas`) que se ven en el panel con ✓/✗ y su línea. Pasan de una vez y
+ *     quedan (no hay que sostenerlos); los cinco medidores solo deben estar sobre el piso de la era nueva.
+ *  2. Lo pide alguien: cumplidas, la Voz (o el consejo, o el mayor) trae la carta `pregunta` con las `formas` y
+ *     "Todavía no" (la que se elige sola). No hay transición sola.
+ *  3. La forma tiene precio: cada una abre, cuesta y pierde algo, pone las crisis de la transición (`crisis`, una lista
+ *     de ids de plantillas por etapa) y su `caos` (lo que rompe, a mitad del paso; en calmo con aviso, en clásico sin
+ *     aviso y contado después). Los sistemas leen la forma elegida con `ErasApi.forma()` (o `formaDe(sim)` de
+ *     src/core/eras/forma.ts, sin importar el módulo de eras), nunca un número de era suelto.
+ * Un tramo que mide una prueba suya (`medida.k === "gancho"`) la registra en `ganchosEdades(sim).pruebas` con el mismo
+ * id; sin gancho, la prueba sale ✗ con "todavía no se puede" y esa era no se ofrece (`salida` de la era anterior).
  */
-export type PasoDeEra = { pendiente: "revision-paso-de-era" };
+export interface PasoDeEra {
+  /** Los hechos que pide la era (3 o 4). */
+  pruebas: readonly PruebaDef[];
+  /** Las formas para elegir al pasar (2 o 3); "Todavía no" la agrega el módulo de eras. */
+  formas: readonly FormaDef[];
+  /** La carta: título ("¿Nos asentamos?") y lo que dice quien pide, sin su nombre (lo pone el módulo). */
+  pregunta: { titulo: string; texto: string };
+  /** Lo que la era abre de por sí, cualquiera sea la forma (la carta de llegada lo lista; frases cortas). */
+  abre: readonly string[];
+  /** Lo que la era deja atrás de por sí (la carta de llegada). */
+  pierde: readonly string[];
+}
+
+/** Un hecho que pide una era: id (se guarda en `ErasState.hechos`), su texto corto y cómo se mide. */
+export interface PruebaDef {
+  id: string;
+  texto: string;
+  medida: MedidaPrueba;
+}
+
+/**
+ * Cómo se mide una prueba. Las primeras las mide el módulo de eras con lo que ya existe; `gancho` la mide un tramo
+ * (`ganchosEdades(sim).pruebas.get(id)`), y `tramo` dice cuál.
+ */
+export type MedidaPrueba =
+  /** Años cerrados con excedente (`surplusYears` del director). */
+  | { k: "excedente"; anios: number }
+  /** Días con una hoguera encendida en el mismo lugar. */
+  | { k: "fuego"; dias: number }
+  /** Comida cosechada de los bancales, en total. */
+  | { k: "cosecha"; comida: number }
+  /** Enanos vivos o nacidos en la colonia vivos (cualquiera de los dos). */
+  | { k: "gente"; enanos: number; nacidos: number }
+  /** Viajes de caravanas propias que fueron y volvieron. */
+  | { k: "caravana"; viajes: number }
+  /** Ciudades del pueblo (la mirada más las dormidas). */
+  | { k: "ciudades"; n: number }
+  /** Cuántos de estos saberes sabe la colonia. */
+  | { k: "saber"; ids: readonly string[]; n: number }
+  /** Lo mide un tramo de la fase 10. */
+  | { k: "gancho"; tramo: Tramo };
+
+/** Lo que dice una prueba medida: si está hecha y su línea ("hoy 6 de 10 raciones por enano"). */
+export interface PruebaMedida {
+  ok: boolean;
+  linea: string;
+}
+
+/**
+ * Una forma de la era: lo que se elige al pasar. `abre`, `cuesta` y `pierde` son frases cortas que la carta muestra
+ * tal cual (cada una dice el efecto real en el juego); `crisis` son las plantillas que pueden salir en cada etapa de la
+ * transición (las que no existen todavía se saltan); `caos` es el id de lo que la forma rompe a mitad del paso.
+ */
+export interface FormaDef {
+  id: string;
+  nombre: string;
+  abre: string;
+  cuesta: string;
+  pierde: string;
+  crisis: readonly [readonly string[], readonly string[], readonly string[]];
+  caos: string;
+}
+
+/** Un tramo mide una prueba `gancho` suya. */
+export type PruebaHook = () => PruebaMedida;
+
+/** La medida de una prueba `gancho` (null si ningún tramo la registró). */
+export function medirPruebaGancho(sim: Sim | object, id: string): PruebaMedida | null {
+  return registro.get(sim)?.pruebas.get(id)?.() ?? null;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Nombres reservados: bloques de guardado (sim.saveHooks) y flujos de azar (sim.stream)
@@ -341,7 +421,7 @@ export interface EventoEdad { k: HechoEdad; tick: number; persona: number; casil
 // Ganchos: cada uno opcional; sin él todo funciona como hoy
 // ---------------------------------------------------------------------------------------------
 
-/** Lo da 10d; lo lee el medidor de energía (regla 12) cuando la revisión del paso de era lo decida. */
+/** Lo da 10d; lo lee el medidor de energía (regla 12) (la salud de la era; el paso de era se decidió el 2026-12-24 y no lo usa todavía). */
 export interface FuerzaHook {
   /** Fuerza por enano de la ciudad (0 sin redes) y la causa en palabras. */
   porEnano(): { n: number; causa: string };
@@ -371,6 +451,8 @@ export interface GanchosEdades {
   mercado: MercadoHook | null;
   hondo: HondoHook | null;
   oyentes: ((e: EventoEdad) => void)[];
+  /** Paso de era: las pruebas `gancho` que mide cada tramo, por id de prueba (vacío: ninguna se cumple). */
+  pruebas: Map<string, PruebaHook>;
 }
 
 const registro = new WeakMap<object, GanchosEdades>();
@@ -379,7 +461,7 @@ const registro = new WeakMap<object, GanchosEdades>();
 export function ganchosEdades(sim: Sim | object): GanchosEdades {
   let g = registro.get(sim);
   if (!g) {
-    g = { fuerza: null, saber: [], carros: null, escrito: null, mercado: null, hondo: null, oyentes: [] };
+    g = { fuerza: null, saber: [], carros: null, escrito: null, mercado: null, hondo: null, oyentes: [], pruebas: new Map() };
     registro.set(sim, g);
   }
   return g;
@@ -432,4 +514,14 @@ export interface EdadesFoto {
   marDeBrasa?: number;
   /** 10d: de a cuatro: casilla, trazo (0 ejes, 1 acueducto, 2 presa), hecha (0/1), agua (acueducto 0/1; presa 0..2). */
   trazos?: Int32Array;
+  /** 10b (agregado): de a dos: casilla, tipo (CAMINO_TIPO de src/core/carros: allanado, tablones, rampa, vía, montón, fantasma). */
+  caminos?: Int32Array;
+}
+
+/**
+ * 10b (agregado): el `CarrosHook` de la partida sin crear su registro (n1.ts lo lee en cada pasada: sin carros, null y
+ * la cuadrilla va como siempre). `CarrosHook.enBarrio` recibe la casilla del frente y la lleva a su barrio de 16 × 16.
+ */
+export function carrosDe(sim: Sim | object): CarrosHook | null {
+  return registro.get(sim)?.carros ?? null;
 }

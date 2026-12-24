@@ -81,7 +81,7 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       break;
     // CAVA-02/03 (ficha 16b): demoCava("mover" | "comedor" | "cementerio") juega hasta el caso y lleva la cámara;
     // verCasilla(x, y, z, tarjeta) como en las obras.
-    // Las cadenas (Ficha 19): demoCaos("fuego" | "ceniza") prende un huerto junto a la colonia y lleva la cámara.
+    // Las cadenas (Ficha 19 y 19b): demoCaos("fuego" | "ceniza" | "apagar") prende un huerto junto a la colonia y lleva la cámara.
     case "caos":
       w.demoCaos = (caso: string) => send({ type: "demo_caos", caso });
       break;
@@ -212,6 +212,11 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       void import("./fuerza-demo").then(({ demoFuerza }) => {
         w.demoFuerza = demoFuerza;
       });
+      break;
+    // Fase 10, tramo 10b: demoCarros() / demoCarros("carro" | "juguete" | "cuna"): rueda, carro, cantera y la carta del
+    // caso, de verdad (src/client/carros-demo.ts).
+    case "carros":
+      w.demoCarros = (caso?: string) => send({ type: "demo_carros", caso });
       break;
   }
 }

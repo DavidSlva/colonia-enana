@@ -127,6 +127,7 @@ export interface CustomJob {
 
 /** ¿El trabajo se hace parado sobre su casilla (entierro, cocinar, tallar)? */
 export function worksOnTile(kind: number): boolean {
+  if (kind >= JOB_ALLANAR && kind <= JOB_ARREGLAR) return true; // 10b: carros y caminos, parados sobre la casilla
   return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_COCER || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO || kind === JOB_ARMAR_CURA || isFarmJob(kind);
 }
 
@@ -145,6 +146,7 @@ export function onOrBeside(kind: number): boolean {
 
 /** Oficio de un tipo de trabajo (marca del mapa o JOB_BURY). */
 export function skillOfMark(mark: Mark | number): number {
+  if (mark >= JOB_ALLANAR && mark <= JOB_ARREGLAR) return SKILL_CONSTRUCCION; // 10b: carros y caminos
   if (mark === Mark.Quitar || mark === Mark.Muro || mark === Mark.Suelo) return SKILL_CONSTRUCCION;
   if (mark === Mark.Pulir || mark === Mark.Grabar) return SKILL_ARTESANIA;
   if (mark === JOB_ATENDER) return SKILL_MEDICINA;
@@ -187,6 +189,12 @@ export const JOB_CUIDAR = 77;
 export const JOB_DEFENSA = 80;
 
 /**
+ * Las cadenas (src/core/caos/esquivar.ts, Ficha 19b): apagar una casilla que arde, desde una vecina, con el agua del
+ * odre, de un cántaro o de una charca cercana. Lo crea y lo da caos a quien tiene con qué. Número alto (los demás
+ * tramos agregan trabajos en paralelo).
+ */
+export const JOB_APAGAR = 88;
+/**
  * Fase 10, tramo 10a (src/core/metal): cuidar la carbonera (construcción, desde una vecina), fundir en el horno y pisar
  * el fuelle (artesanía, desde una vecina). Números altos para no chocar con los tramos en paralelo. Los crea y valida
  * el metal. El fuego contra la roca usa la marca `Mark.FuegoRoca` (24) como trabajo (minería).
@@ -210,3 +218,16 @@ export function jobDeMarca(mk: number): number {
  */
 export const JOB_FUERZA = 110;
 export const JOB_CIGONAL = 111;
+
+/**
+ * Fase 10, tramo 10b (src/core/carros): allanar una casilla de camino, tender tablones, hacer una rampa de carro,
+ * tender vía, llevar un carro (engancharlo, cargarlo o descargarlo, parado junto a él), hacer un vehículo y arreglar su
+ * rueda. Construcción; parados sobre la casilla. Números altos (120 a 129) para no chocar con los demás tramos.
+ */
+export const JOB_ALLANAR = 120;
+export const JOB_TABLONES = 121;
+export const JOB_RAMPA = 122;
+export const JOB_VIA = 123;
+export const JOB_CARRO = 124;
+export const JOB_HACER_CARRO = 125;
+export const JOB_ARREGLAR = 126;

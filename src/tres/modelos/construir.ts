@@ -97,6 +97,12 @@ export function emitirMarca(emitir: Emitir, mk: number, x: number, y: number, Y:
     case 5: emitir(I.muro, X, Y, Z, 0); return;
     case 6: emitir(I.losaF, X, Y, Z, 0); return;
     case 7: emitir(I.cincel, X, Y + 0.45, Z, PI / 4); return;
+    // Fase 10, tramo 10b (src/core/carros): el trazo pendiente de camino allanado, tablones, rampa y vía (el borde de su
+    // color; el camino hecho y los vehículos los dibuja 10i con `Snapshot.edades`).
+    case 20: emitir(I.borde, X, Y + 0.01, Z, 0, 1, 0xc9a46a); return;
+    case 21: emitir(I.borde, X, Y + 0.01, Z, 0, 1, 0x9a9a9a); return;
+    case 22: emitir(I.borde, X, Y + 0.01, Z, 0, 1, 0x8a5a2b); return;
+    case 23: emitir(I.borde, X, Y + 0.01, Z, 0, 1, 0x5c6670); return;
   }
 }
 

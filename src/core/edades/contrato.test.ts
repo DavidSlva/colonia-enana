@@ -33,6 +33,8 @@ const PUESTOS_F10 = new Set<number>([
   ...Object.entries(OBJ_EDADES).filter(([k]) => OBJ_EDADES_TRAMO[k as keyof typeof OBJ_EDADES] === "10a").map(([, n]) => n),
   OBJ_EDADES.piedraRunica,
   OBJ_EDADES.archivo,
+  OBJ_EDADES.torno, // 10b
+  OBJ_EDADES.ruedaRota, // 10b
 ]);
 
 describe("10·0 · los saberes de las eras 3 a 6 (datos sin abrir)", () => {

@@ -81,6 +81,7 @@ import {
   PIDE,
   MARCA,
 } from "../../content/sociedad";
+import { tieneForma } from "../eras/forma";
 
 export const SOCIEDAD_BLOB = "sociedad";
 const FORMAT = 2;
@@ -1357,7 +1358,8 @@ export class Sociedad implements ObjetosConDueno {
     const sim = this.sim;
     const pe = this.pe!;
     let m: number[] = [];
-    if (sim.saber?.unlocked("consejo") === true && (vistaGanchos(sim)?.circulo() ?? -1) >= 0)
+    // "La casa de los mayores" (paso de era con sentido, 2026-12-24): el consejo manda desde la llegada, sin más.
+    if (tieneForma(sim, "mayores") || (sim.saber?.unlocked("consejo") === true && (vistaGanchos(sim)?.circulo() ?? -1) >= 0))
       m = adultos
         .slice()
         .sort((x, y) => pe.ageOf(y) - pe.ageOf(x) || x - y)
@@ -1844,8 +1846,11 @@ export class Sociedad implements ObjetosConDueno {
     if (era > this.eraVista) {
       const vieja = Math.min(this.eraVista, ANTES.length - 1);
       const lista = ANTES[vieja];
-      for (const p of adultos)
-        if (pe.lifeStage(p) === 2 || this.valor(p, V.tradicion) >= 10) this.extranan.push([p, p % lista.length, vieja, sim.tick + 3 * TICKS_PER_YEAR]);
+      // "Lo de todos" y "La casa de los mayores" guardan lo de siempre: los viejos no extrañan (2026-12-24).
+      const guarda = tieneForma(sim, "comun") || tieneForma(sim, "mayores");
+      if (!guarda)
+        for (const p of adultos)
+          if (pe.lifeStage(p) === 2 || this.valor(p, V.tradicion) >= 10) this.extranan.push([p, p % lista.length, vieja, sim.tick + 3 * TICKS_PER_YEAR]);
       this.version++;
     }
     this.eraVista = era;

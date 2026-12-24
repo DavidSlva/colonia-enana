@@ -482,6 +482,9 @@ function snapshot(): void {
   // Fase 8e, C5e: los trofeos colgados sobre la repisa del nivel que se mira (src/core/criaturas/piezas.ts).
   const tro3 = trofeosFoto(sim, snap.z);
   if (tro3) snap.trofeos3d = tro3;
+  // Fase 10, tramo 10b: vehículos, caminos, montones y el trazo que propone la carta (src/core/carros; null sin el tramo).
+  const ed = carrosFoto(sim);
+  if (ed) snap.edades = { ...snap.edades, ...ed };
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
@@ -1464,6 +1467,22 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       lastSnap = 0;
       break;
     }
+    case "carros":
+      // Fase 10, tramo 10b: trazar un camino, vía o rampa en L (lo valida src/core/carros; sin el saber no hace nada).
+      if (!sim || ![msg.x0, msg.y0, msg.x1, msg.y1, msg.z].every(Number.isInteger)) break;
+      sim.apply({ type: "carros", act: msg.act, x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z });
+      afterCommand();
+      break;
+    case "demo_carros": {
+      // 10b, solo con `?demo=carros`: carros, cantera y la carta del caso (src/client/carros-demo.ts).
+      if (!sim) break;
+      const r = demoCarros(sim, typeof msg.caso === "string" ? msg.caso : "");
+      sim.say(r.dice);
+      if (r.look) post({ type: "demo_agua", look: r.look });
+      dirty = true;
+      lastSnap = 0;
+      break;
+    }
   }
 };
 
@@ -2399,3 +2418,7 @@ import { caosFoto } from "../core/caos";
 
 // --- Fase 10, tramo 10a: `?demo=metal` ---
 import { demoMetal } from "./metal-demo";
+
+// --- Fase 10, tramo 10b: la foto de los carros y caminos para la vista (Snapshot.edades) y `?demo=carros` ---
+import { demoCarros } from "./carros-demo";
+import { carrosFoto } from "../core/carros";

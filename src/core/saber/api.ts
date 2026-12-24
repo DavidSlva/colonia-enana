@@ -215,6 +215,21 @@ export interface EraView {
   legacy?: { kind: "dorada" | "oscura" | "normal"; text: string };
   /** Historial corto: "Año 12: entró en la Era del Asentamiento", "Año 30: volvió a la Piedra Viva". */
   history: { tick: number; text: string }[];
+  // --- El paso de era con sentido (24 de diciembre de 2026; PasoDeEra de src/core/edades/api.ts) ---
+  /** Era a la que se pasaría (nombre) y los hechos que pide, ✓/✗ con su línea. Sin era siguiente jugable, sin esto. */
+  next?: { era: EraId; name: string; salida: boolean };
+  pruebas?: { id: string; texto: string; ok: boolean; linea: string }[];
+  /** Salud que pide el paso: cada medidor sobre este piso (el de la era siguiente). */
+  pisoPaso?: number;
+  /** Dónde está la pregunta: faltan hechos, la salud no alcanza, la carta espera, dijeron "Todavía no", en el paso, sin salida. */
+  paso?: { estado: "faltan" | "salud" | "carta" | "no" | "paso" | "sin_salida" | "enfria"; texto: string };
+  /** La forma de la era actual, la elegida para el paso en curso y lo que abre, cuesta y pierde. */
+  forma?: { id: string; nombre: string; abre: string; cuesta: string; pierde: string };
+  elegida?: { id: string; nombre: string; abre: string; cuesta: string; pierde: string };
+  /** Lo que abre y deja la era actual (para la carta de llegada), y quién nos mira ahora. */
+  abre?: string[];
+  pierde?: string[];
+  nosMiran?: string;
 }
 
 /** API que el saber expone a eras, eventos y sistemas (implementada en src/core/saber/index.ts). */
@@ -246,6 +261,11 @@ export interface SaberApi {
 export interface ErasApi {
   current(): EraId;
   view(): EraView;
+  /**
+   * La forma de la era actual ("surcos", "comun", "mayores"…; "" en la Piedra Viva o si no tiene). Paso de era con
+   * sentido (2026-12-24): los sistemas leen esto (o `formaDe(sim)` de eras/forma.ts) en vez de un número de era.
+   */
+  forma(): string;
 }
 
 /** Nombres de los bloques de guardado (sim.saveHooks) y de los flujos de azar. */

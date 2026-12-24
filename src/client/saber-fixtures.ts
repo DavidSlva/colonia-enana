@@ -5,7 +5,7 @@
  */
 import type { EraView, MedidorView } from "../core/saber/api";
 import type { SaberData, Candidate, UICard } from "../core/protocol";
-import { EVENTOS_ERAS, NOTA_EXCEDENTE, RACIONES_EXCEDENTE } from "../content/eras";
+import { ERAS_DEF, EVENTOS_ERAS, NOTA_EXCEDENTE, PASO_TX, RACIONES_EXCEDENTE, TODAVIA_NO } from "../content/eras";
 import { crisisOptionNotes } from "./crisis-notes";
 
 export const DEMO_SABER: SaberData = {
@@ -132,7 +132,7 @@ const meter = (id: MedidorView["id"], label: string, value: number, threshold: n
  */
 export function demoEra(
   phase: 0 | 1 | 2 = 0,
-  opts: { near?: boolean; low?: boolean; weak?: boolean; era?: EraView["era"]; legacy?: "dorada" | "normal" | "oscura" } = {},
+  opts: { near?: boolean; low?: boolean; weak?: boolean; era?: EraView["era"]; legacy?: "dorada" | "normal" | "oscura"; paso?: "faltan" | "carta" } = {},
 ): EraView {
   const meters: MedidorView[] = [
     meter("energia", "Energía", opts.weak ? 53 : 71, 60, 15, [
@@ -188,7 +188,43 @@ export function demoEra(
     };
     v.history.push({ tick: 120000, text: `La colonia entró en la Era del Asentamiento (${kind === "dorada" ? "Edad Dorada" : kind === "oscura" ? "Edad Oscura" : "sin legado especial"}).` });
   }
+  if (opts.paso) demoPaso(v, opts.paso);
   return v;
+}
+
+/** Paso de era con sentido (2026-12-24): los hechos, la forma y la salud, como los manda el núcleo. */
+function demoPaso(v: EraView, kind: "faltan" | "carta"): void {
+  const a = ERAS_DEF[1];
+  const lineas = ["Cerrado con 10 raciones por enano.", "La misma hoguera, 23 de 60 días encendida.", "30 de 30 de comida cosechada de los bancales.", "Hoy 11 enanos y 0 nacidos aquí."];
+  v.next = { era: "asentamiento", name: a.name, salida: true };
+  v.pisoPaso = 30;
+  v.pruebas = a.pruebas.map((p, k) => ({ id: p.id, texto: p.texto, ok: kind === "carta" || k !== 1, linea: kind === "carta" && k === 1 ? "La misma hoguera, encendida 60 días." : lineas[k] }));
+  v.paso = kind === "carta" ? { estado: "carta", texto: `Lía pregunta: ${a.pregunta.titulo} Elige la forma en la carta.` } : { estado: "faltan", texto: `Falta un hecho para que alguien pida el paso a la ${a.name}.` };
+  if (v.era === "asentamiento") {
+    const f = a.formas[1];
+    v.forma = { id: f.id, nombre: f.nombre, abre: f.abre, cuesta: f.cuesta, pierde: f.pierde };
+    v.abre = a.abre.slice();
+    v.nosMiran = PASO_TX.nosMiran(["los Brasaltos", "los Hondarra"]);
+    delete v.pruebas;
+    delete v.next;
+    v.paso = { estado: "sin_salida", texto: "La Edad del Bronce todavía no se juega: su paso está listo y espera lo que traen sus saberes." };
+  }
+}
+
+/** La carta "¿Nos asentamos?" de ejemplo (`demoPasoCard()` en la consola). */
+export function demoPasoCard(tick: number): UICard {
+  const a = ERAS_DEF[1];
+  return {
+    id: 899999,
+    tick,
+    title: a.pregunta.titulo,
+    text: `${PASO_TX.quien("Lía", "voz")} ${a.pregunta.texto}`,
+    options: [...a.formas.map((f) => f.nombre), TODAVIA_NO],
+    optionNotes: [...a.formas.map((f) => PASO_TX.notaForma(f)), PASO_TX.notaNo],
+    gravity: "buena",
+    source: "era_paso",
+    cause: PASO_TX.causaPregunta(a.pruebas.map((p) => p.texto)),
+  };
 }
 
 /** Carta de una crisis de la transición (`demoCrisis(id)` en la consola), con lo que pesa cada opción (REV5-07). */

@@ -9,7 +9,7 @@ import type { EraView, MedidorView } from "../core/saber/api";
 import { esc } from "./colony-ui";
 import { dateOf, SEASONS } from "../core/calendar";
 import { ERAS_DEF, RITMO_ERAS } from "../content/eras";
-import { TRANSICION, RETROCESO, ERA_ICON, METER_ICON, eraIndex, daysLeft, plural, past, belowFloor, weakLeft } from "./eras-hud";
+import { TRANSICION, RETROCESO, ERA_ICON, METER_ICON, eraIndex, daysLeft, plural, past, belowFloor, weakLeft, conPaso, flaquea } from "./eras-hud";
 export * from "./eras-hud";
 
 /** Fecha corta para el historial: "Año 3, otoño". */
@@ -19,7 +19,8 @@ export function shortWhen(tick: number): string {
 }
 
 /** Un medidor: barra con umbral (línea gruesa ▲) y piso (línea punteada ▼), valor y estado en palabras; razones al tocar. */
-export function meterHtml(m: MedidorView): string {
+export function meterHtml(m: MedidorView, pisoPaso?: number): string {
+  if (pisoPaso !== undefined) return saludHtml(m, pisoPaso);
   const v = Math.max(0, Math.min(100, Math.round(m.value)));
   const st = belowFloor(m)
     ? `<span class="mst low">▼ bajo el piso</span>`
@@ -36,6 +37,46 @@ export function meterHtml(m: MedidorView): string {
   const rs = sortedReasons(m);
   h += rs.length ? `<ul class="reasons">${rs.map(reasonHtml).join("")}</ul>` : `<p class="empty">Nada lo mueve por ahora.</p>`;
   return h + `</details>`;
+}
+
+/**
+ * Paso de era con sentido (2026-12-24): el medidor como salud de la era. La barra marca el piso (debajo, retroceso) y
+ * lo que pide el paso; las palabras: bajo el piso, sana o lo que falta para el paso.
+ */
+export function saludHtml(m: MedidorView, pisoPaso: number): string {
+  const v = Math.max(0, Math.min(100, Math.round(m.value)));
+  const pide = Math.max(pisoPaso, m.floor);
+  const st = belowFloor(m)
+    ? `<span class="mst low">▼ bajo el piso</span>`
+    : m.value >= pide
+      ? `<span class="mst ok">✓ sana</span>`
+      : `<span class="mst">falta ${Math.max(1, Math.ceil(pide - m.value))} para el paso</span>`;
+  const cls = belowFloor(m) ? " low" : m.value >= pide ? " ok" : "";
+  const icon = METER_ICON[m.id] ?? "•";
+  let h = `<details class="medidor salud${cls}" data-m="${esc(m.id)}"><summary>`;
+  h += `<span class="ml">${icon} ${esc(m.label)}</span>${st}`;
+  h += `<div class="mbar" role="img" aria-label="${esc(m.label)}: ${v} de 100; el paso pide ${pide}${m.floor > 0 ? `, piso ${m.floor}` : ""}">`;
+  h += `<i class="fill" style="width:${v}%"></i>${m.floor > 0 ? `<i class="floor" style="left:${m.floor}%"></i>` : ""}<i class="thr pide" style="left:${pide}%"></i></div>`;
+  h += `<span class="mv"><b>${v}</b></span></summary>`;
+  const rs = sortedReasons(m);
+  h += rs.length ? `<ul class="reasons">${rs.map(reasonHtml).join("")}</ul>` : `<p class="empty">Nada lo mueve por ahora.</p>`;
+  return h + `</details>`;
+}
+
+/** Los hechos del paso, ✓/✗ con su línea, y dónde está la pregunta. */
+export function pasoHtml(v: EraView): string {
+  if (!v.pruebas || !v.next) return "";
+  let h = `<div class="paso"><p class="ft">Para la ${esc(v.next.name)}</p><ul class="hechos">`;
+  for (const p of v.pruebas)
+    h += `<li class="${p.ok ? "ok" : "no"}"><span class="hm" aria-hidden="true">${p.ok ? "✓" : "✗"}</span><span><b>${esc(p.texto)}</b><small>${esc(p.linea)}</small></span><span class="sr">${p.ok ? "cumplido" : "falta"}</span></li>`;
+  h += `</ul>`;
+  if (v.paso) h += `<p class="paso-est ${esc(v.paso.estado)}">${esc(v.paso.texto)}</p>`;
+  return h + `</div>`;
+}
+
+/** La forma de la era: nombre y sus tres líneas. */
+export function formaHtml(f: NonNullable<EraView["forma"]>, titulo = "Cómo vivimos"): string {
+  return `<div class="forma"><p class="ft">${esc(titulo)}: <b>${esc(f.nombre)}</b></p><ul><li class="abre">＋ ${esc(f.abre)}</li><li class="cuesta">− ${esc(f.cuesta)}</li><li class="pierde">✗ ${esc(f.pierde)}</li></ul></div>`;
 }
 
 /** Una parte del medidor. `max` (si el núcleo lo manda): lo más que puede sumar; con él se ve lo que falta (REV5-03). */
@@ -85,18 +126,22 @@ export function phaseHtml(v: EraView, weakDays: number | null = null): string {
     h += `<p class="fd"><b>${d} ${plural(d, "día", "días")}</b> ${tr ? "para la nueva era" : "para volver a la era anterior"}</p>`;
     // REV5-16: el texto ya dice "Primera crisis: …"; "Etapa N de 3" queda en la barra.
     if (v.stageText) h += `<p class="fs">${esc(v.stageText)}</p>`;
-    const under = tr ? v.meters.filter((m) => !past(m)) : [];
+    if (tr && v.elegida) h += formaHtml(v.elegida, "Se eligió");
+    const under = tr ? v.meters.filter((m) => flaquea(v, m)) : [];
+    const nuevo = v.pisoPaso !== undefined;
     if (under.length) {
       // REV5-07: el cambio flaquea; cuántos días quedan para recuperarlo.
       const names = under.map((m) => esc(m.label)).join(" y ");
       const left = weakLeft(v, weakDays);
-      h += `<p class="fweak">⚠ ${names} bajo el umbral: ${left !== null ? `<b>${left} ${plural(left, "día", "días")}</b> para recuperar${under.length > 1 ? "los" : "lo"}` : `recupéra${under.length > 1 ? "los" : "lo"} en menos de ${RITMO_ERAS.flaquea} días`} o el cambio fracasa.</p>`;
-    } else h += `<p class="hint">${tr ? `Si un medidor cae bajo su umbral ${RITMO_ERAS.flaquea} días seguidos, el cambio fracasa.` : "Sube los medidores sobre su piso para frenarlo."}</p>`;
+      h += `<p class="fweak">⚠ ${names} bajo ${nuevo ? "el piso de la era nueva" : "el umbral"}: ${left !== null ? `<b>${left} ${plural(left, "día", "días")}</b> para recuperar${under.length > 1 ? "los" : "lo"}` : `recupéra${under.length > 1 ? "los" : "lo"} en menos de ${RITMO_ERAS.flaquea} días`} o el cambio fracasa.</p>`;
+    } else h += `<p class="hint">${tr ? `Si un medidor cae bajo ${nuevo ? `el piso de la era nueva (${v.pisoPaso})` : "su umbral"} ${RITMO_ERAS.flaquea} días seguidos, el cambio fracasa.` : "Sube los medidores sobre su piso para frenarlo."}</p>`;
     return h + `</div>`;
   }
   const low = v.meters.filter(belowFloor);
   if (low.length)
-    return `<div class="fase piso"><p class="ft">⚠ ${low.map((m) => esc(m.label)).join(", ")} bajo el piso</p><p class="hint">Si sigue así mucho tiempo, la colonia retrocede de era y olvida saberes.</p></div>`;
+    return `<div class="fase piso"><p class="ft">⚠ ${low.map((m) => esc(m.label)).join(", ")} bajo el piso</p><p class="hint">Si sigue así mucho tiempo, la colonia retrocede de era y olvida saberes.</p></div>${conPaso(v) ? pasoHtml(v) : ""}`;
+  if (conPaso(v)) return pasoHtml(v);
+  if (v.paso?.estado === "sin_salida") return `<div class="fase"><p class="ft">${esc(v.paso.texto)}</p><p class="hint">Por ahora, el reto es sostener la era: que ningún medidor caiga bajo el piso.</p></div>`;
   const missing = v.meters.filter((m) => !past(m));
   if (!missing.length) return `<div class="fase cerca"><p class="ft">✦ Todo listo: la colonia está por cambiar de era</p><p class="hint">Si los cinco se sostienen ${RITMO_ERAS.sostener} días, empieza el cambio.</p></div>`;
   // REV5-03: qué falta, medidor por medidor, con la parte que más puede sumar.
@@ -114,11 +159,19 @@ export function eraPanelHtml(v: EraView | null, weakDays: number | null = null):
   if (!v) return `<p class="empty">Sin datos de la era todavía.</p>`;
   let h = `<div class="era-head"><span class="ei">${ERA_ICON[v.era] ?? "⏳"}</span><div><b>${esc(v.eraName)}</b><small>Era ${eraIndex(v.era) + 1}</small></div></div>`;
   h += phaseHtml(v, weakDays);
-  h += `<h3 class="sec">Medidores <small>toca uno para ver qué lo mueve</small></h3>`;
+  if (v.forma) h += formaHtml(v.forma);
   // En la primera era no hay piso (no hay era a la que volver): la marca y la leyenda solo salen si alguno lo tiene.
   const floors = v.meters.some((m) => m.floor > 0);
-  h += `<p class="hint legend"><span class="lg thr"></span> umbral para avanzar${floors ? ` · <span class="lg floor"></span> piso (debajo: retroceso)` : ""}</p>`;
-  h += `<div class="medidores">${v.meters.map(meterHtml).join("")}</div>`;
+  if (v.pisoPaso !== undefined) {
+    // Paso de era con sentido: los medidores son la salud de la era, no la puerta.
+    h += `<h3 class="sec">Salud de la era <small>toca uno para ver qué lo mueve</small></h3>`;
+    h += `<p class="hint legend"><span class="lg thr"></span> lo que pide el paso${floors ? ` · <span class="lg floor"></span> piso (debajo: retroceso)` : ""}</p>`;
+    h += `<div class="medidores">${v.meters.map((m) => meterHtml(m, v.pisoPaso)).join("")}</div>`;
+  } else {
+    h += `<h3 class="sec">Medidores <small>toca uno para ver qué lo mueve</small></h3>`;
+    h += `<p class="hint legend"><span class="lg thr"></span> umbral para avanzar${floors ? ` · <span class="lg floor"></span> piso (debajo: retroceso)` : ""}</p>`;
+    h += `<div class="medidores">${v.meters.map((m) => meterHtml(m)).join("")}</div>`;
+  }
   if (v.legacy) h += `<h3 class="sec">Legado</h3>${legacyHtml(v.legacy)}`;
   if (v.history.length)
     h += `<h3 class="sec">Historia</h3><ul class="era-hist">${v.history
@@ -144,7 +197,11 @@ export function eraMomentHtml(v: EraView, kind: "cambio" | "caida"): string {
     const def = ERAS_DEF.find((d) => d.id === v.era);
     const items: string[] = [];
     if (def?.text) items.push(`Llega lo nuevo de la era: ${esc(def.text.charAt(0).toLowerCase() + def.text.slice(1))}`);
-    if (thr !== undefined) items.push(`Las metas suben: cada medidor ahora pide <b>${thr}</b>.`);
+    // Paso de era con sentido (2026-12-24): la forma, lo que abre la era y quién nos mira, en vez de "las metas suben".
+    if (v.forma) h += formaHtml(v.forma, "Con");
+    if (v.abre?.length) items.push(`Ahora se puede: ${v.abre.slice(0, 4).map(esc).join("; ")}.`);
+    if (v.nosMiran) items.push(`<b>Quién nos mira.</b> ${esc(v.nosMiran)}`);
+    if (thr !== undefined && !v.forma) items.push(`Las metas suben: cada medidor ahora pide <b>${thr}</b>.`);
     if (floor > 0) items.push(`Si un medidor cae bajo <b>${floor}</b> (el piso) ${RITMO_ERAS.bajoPiso} días seguidos, empieza un retroceso de ${RITMO_ERAS.retroceso} días hacia la era anterior.`);
     if (def && !def.salida) items.push("Por ahora es la última era del juego: el reto es sostenerla.");
     if (items.length) h += `<ul class="em-new">${items.map((t) => `<li>${t}</li>`).join("")}</ul>`;
