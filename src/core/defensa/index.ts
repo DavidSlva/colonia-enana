@@ -378,7 +378,17 @@ export class Defensa {
     const g = this.guardia;
     this.activo = true;
     this._guardia = g.slice();
-    this.sim.saveHooks.set(DEFENSA_BLOB, () => this.serialize());
+    // El bloque va donde lo pone una partida cargada (antes de "vivo", que se instala después de la defensa): si no,
+    // activarse a mitad de partida lo deja al final y guardar y seguir da otro archivo (lo encontró C4 con una Grande).
+    const hooks = this.sim.saveHooks;
+    if (hooks.has("vivo")) {
+      const todos = [...hooks];
+      hooks.clear();
+      for (const [k, f] of todos) {
+        if (k === "vivo") hooks.set(DEFENSA_BLOB, () => this.serialize());
+        hooks.set(k, f);
+      }
+    } else hooks.set(DEFENSA_BLOB, () => this.serialize());
     this.version++;
   }
 

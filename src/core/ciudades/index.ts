@@ -43,6 +43,8 @@ import { erasOf } from "../eras";
 import { worldOf, WORLD_BLOB } from "../world";
 import { IDIOMA_BLOB } from "../cronica/api";
 import { EXTERIOR_BLOB, mezclarExterior } from "../exterior";
+import { GRANDES_BLOB } from "../criaturas/api";
+import { mezclarGrandes } from "../criaturas/grandes";
 import { DIALECTO_BASE } from "../idioma";
 import { puebloDe } from "../eras/meters";
 import { siteAt, canSettle, cellDistance, dangerAt, aspectLevels } from "../world/eval";
@@ -574,7 +576,8 @@ export class CiudadesModule {
     if (r.ppm <= 0) return false;
     const golpe = this.azar((g) => (g.int(1_000_000) < r.ppm ? g.int(3) : -1));
     if (golpe < 0) return false;
-    if (car.gente.length > 0 && golpe === 0) {
+    // Fase 8e, tramo C4: una Grande no mata a nadie todavía (regla del 23-12-2026): en su territorio solo se pierde carga.
+    if (car.gente.length > 0 && golpe === 0 && r.causa !== "bestia") {
       const k = this.azar((g) => g.int(car.gente.length));
       const f = car.gente.splice(k, 1)[0];
       for (const o of car.gente) {
@@ -1739,6 +1742,7 @@ export function irA(simA: Sim, id: number): { sim: Sim; pf: PathFinder } {
     const mundoA = simA.saveHooks.get(WORLD_BLOB)?.();
     const idiomaA = simA.saveHooks.get(IDIOMA_BLOB)?.();
     const exteriorA = simA.saveHooks.get(EXTERIOR_BLOB)?.();
+    const grandesA = simA.saveHooks.get(GRANDES_BLOB)?.();
     mA.durmiendo = true;
     eA.blob = new Uint8Array(saveSim(simA));
     mA.durmiendo = false;
@@ -1762,6 +1766,9 @@ export function irA(simA: Sim, id: number): { sim: Sim; pf: PathFinder } {
     // Fase 8: lo que se sabe de fuera también es del pueblo (src/core/exterior).
     const ext = exteriorA ? mezclarExterior(exteriorA, rb[EXTERIOR_BLOB]) : undefined;
     if (ext) rb[EXTERIOR_BLOB] = ext;
+    // Fase 8e, C4: las Grandes son del mundo (su vida, sus muertes, las nuevas); la escalera es de cada ciudad.
+    const gra = grandesA ? mezclarGrandes(grandesA, rb[GRANDES_BLOB]) : undefined;
+    if (gra) rb[GRANDES_BLOB] = gra;
     const pf = mA.register(b);
     aplicarSueno(b, res);
     return { sim: b, pf };
