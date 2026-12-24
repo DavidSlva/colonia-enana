@@ -147,6 +147,12 @@ export class EventsState {
    */
   chronicle: ChronicleEntry[] = [];
 
+  /**
+   * "Magia y dioses" (MD0): lo que los sistemas consultan de los dioses y la magia sin importarlos. No se guarda: lo
+   * llenan MD1 y MD2 al instalarse (y al cargar). Vacío, cada gancho da lo de siempre.
+   */
+  arcano: ArcanoGanchos = arcanoVacio();
+
   serialize(): ArrayBuffer {
     const o = {
       f: EVENTS_FORMAT,
@@ -211,4 +217,37 @@ export class EventsState {
     }
     return s;
   }
+}
+
+/**
+ * "Magia y dioses" (tramo MD0; docs/diseno.md, "Tramos paralelos y sus contratos"): lo que consultan el derrumbe, la
+ * despensa, el agua, los avisos, la fauna y la huida, sin importar dioses ni magia. Cada gancho es puro (no saca
+ * azar ni cambia nada) y, vacío, da exactamente lo de antes. Los llenan MD1 (favores y castigos de los dioses) y MD2
+ * (marcas, vigilia), encadenando el anterior.
+ */
+export interface ArcanoGanchos {
+  /** Causa si la casilla `i` NO se derrumba (marca de firmeza, montaña quieta, milagro de la piedra); null = cae como siempre. */
+  derrumbe(i: number): string | null;
+  /** % de lo que se pudre en la casilla `i` (100 sin nada; marca de frescor 50, nunca menos que la vasija). */
+  podrir(i: number): number;
+  /** Nivel mínimo de la cuenca `c` en la sequía (0 sin nada; el agua que vuelve). */
+  cuencaPiso(c: number): number;
+  /** Días más de aviso para un aviso de clase `k` ("tormenta", "helada", "crecida", "director"…; 0 sin nada). */
+  avisoExtra(k: string): number;
+  /** ¿Una marca de guarda en la casilla `i` le cierra el paso a una fiera o bestia? */
+  umbral(i: number): boolean;
+  /** ¿La oscuridad que esconde cubre una huida hoy? */
+  esconde(): boolean;
+}
+
+/** Los ganchos vacíos: lo de siempre. Uno nuevo por estado (nadie comparte el objeto que otro va a envolver). */
+export function arcanoVacio(): ArcanoGanchos {
+  return {
+    derrumbe: () => null,
+    podrir: () => 100,
+    cuencaPiso: () => 0,
+    avisoExtra: () => 0,
+    umbral: () => false,
+    esconde: () => false,
+  };
 }

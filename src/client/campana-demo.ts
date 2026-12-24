@@ -2,7 +2,7 @@
  * Fase 9, tramo 9d, solo con `?demo=campana` (demoCampana() en la consola, después de fundar en un mundo): arma en el
  * worker lo que se ve de la guerra en el mapa del mundo para revisar la pantalla. Dos clanes cercanos entran en guerra
  * (sale su hueste, que ya marcha), se sabe de ella, hay un camino nuestro hecho, el clan más cercano está en guerra con
- * nosotros (un enlace de prueba: 9a todavía no está) y salen los nuestros a cobrar. No es parte del juego: cambia la
+ * nosotros (9a: `Relaciones.abrir`) y salen los nuestros a cobrar. No es parte del juego: cambia la
  * partida.
  */
 import type { Sim } from "../core/sim";
@@ -11,6 +11,7 @@ import { worldOf } from "../core/world";
 import { exteriorOf } from "../core/exterior";
 import { erasOf } from "../core/eras";
 import { campanaOf } from "../core/campana";
+import { guerraOf } from "../core/guerra";
 import { caravanasOf } from "../core/comercio/caravana";
 import { Clase, CAUSA } from "../content/exterior";
 import { CAMINO_DESDE } from "../content/caravanas";
@@ -26,7 +27,11 @@ export function demoCampana(sim: Sim): string {
   const vivos = w.world.clans.filter((c) => !w.gone[c.id]).sort((p, q) => w.distance(p) - w.distance(q) || p.id - q.id);
   if (vivos.length < 3) return "Faltan clanes vecinos.";
   const enemigo = vivos[0];
-  ca.enlace = { guerraCon: (b) => (b.k === "clan" && b.clan === enemigo.id ? 1 : -1) };
+  // La guerra con nosotros es de 9a; sin ella (partida sin guerra), un enlace de prueba.
+  const rel = guerraOf(sim);
+  if (rel) {
+    if (!rel.guerraCon(enemigo.id)) rel.abrir(enemigo.id, { k: "agravio", frase: "Por la demo", t: sim.tick, peso: 40 }, "cobrar", false, true);
+  } else ca.enlace = { guerraCon: (b) => (b.k === "clan" && b.clan === enemigo.id ? 1 : -1) };
   // Una guerra del mundo entre dos clanes lejos entre sí, para que la hueste cruce el mapa.
   const [a, b] = [vivos[1], vivos.slice(2).sort((p, q) => Math.abs(q.x - vivos[1].x) + Math.abs(q.y - vivos[1].y) - (Math.abs(p.x - vivos[1].x) + Math.abs(p.y - vivos[1].y)) || p.id - q.id)[0]];
   w.pop[a.id * 3 + 1] = Math.max(w.pop[a.id * 3 + 1], 50);

@@ -83,6 +83,7 @@ import {
   lugarDormida,
   luchadorDe,
 } from "./resumido";
+import { guerraOf, type Relaciones } from "../guerra";
 import {
   CAMPANA,
   campanaDif,
@@ -1250,6 +1251,26 @@ function causaTexto(c: string): string {
 
 // ------------------------------------------------------------------ instalación
 
+/**
+ * El enlace con 9a: la guerra abierta con un clan (`Relaciones.guerraCon`), los nuestros que tiene como prenda (para
+ * "liberar": vuelven con los que marchan, al día siguiente, por la vuelta de prendas de 9a) y el choque que suma peso.
+ */
+export function enlaceDe9a(sim: Sim, rel: Relaciones): GuerraEnlace {
+  const clanDe = (guerra: number) => rel.guerras.find((g) => g.id === guerra && g.hasta < 0)?.c ?? -1;
+  return {
+    guerraCon: (b) => (b.k === "clan" ? (rel.guerraCon(b.clan)?.id ?? -1) : -1),
+    cautivos: (guerra) => {
+      const c = clanDe(guerra);
+      return c < 0 ? [] : rel.prendas.filter((p) => p.c === c && p.nuestra).map((p) => p.persona);
+    },
+    liberados: (_guerra, personas) => {
+      for (const p of rel.prendas) if (p.nuestra && personas.includes(p.persona)) p.hasta = Math.min(p.hasta, sim.tick);
+      rel.version++;
+    },
+    registrarChoque: (guerra, res) => rel.registrarChoque(res, guerra),
+  };
+}
+
 const modules = new WeakMap<Sim, Campana>();
 
 export function campanaOf(sim: Sim): Campana | undefined {
@@ -1284,6 +1305,9 @@ export function installCampana(sim: Sim, st: SystemsState): Campana | null {
     asedioDormida: (ciudad, contra) => mod.asedio(ciudad, contra),
   };
   ganchosDe(sim).campana = hook;
+  // Las guerras con la colonia son de 9a (src/core/guerra, instalada antes): el enlace se arma con `guerraOf`.
+  const rel = guerraOf(sim);
+  if (rel) mod.enlace = enlaceDe9a(sim, rel);
   peligroExtra.set(w.world, (x, y) => mod.peligro(x, y));
   sim.onCommand("campana", (_s, c: Command) => {
     if (c.type !== "campana") return;

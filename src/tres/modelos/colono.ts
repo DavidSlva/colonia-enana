@@ -22,6 +22,7 @@ import {
   FLAG_HILA, FLAG_AZUELA, FLAG_CURTE, FLAG_ABARCAS, FLAG_TELA,
 } from "../../core/protocol";
 import { ESTILO_COLORES } from "../../content/formas";
+import { vivo } from "../aspecto";
 
 const MAX = 1024;
 const PI = Math.PI;
@@ -349,7 +350,8 @@ function lookDe(person: number): Look {
   let l = looks.get(person);
   if (!l) {
     const d = dwarfLook(person);
-    l = { tunica: hexDe(d.tunic), piel: hexDe(d.skin), pelo: hexDe(d.hair), gorro: hexDe(d.hat), gorroEstilo: d.hatStyle, barba: d.beard };
+    // Ropa y gorro más vivos que en el arte 2D: con luz y sombra encima se perdían contra el suelo (aspecto.ts).
+    l = { tunica: vivo(hexDe(d.tunic)), piel: hexDe(d.skin), pelo: hexDe(d.hair), gorro: vivo(hexDe(d.hat), 1.35, 0.4), gorroEstilo: d.hatStyle, barba: d.beard };
     if (looks.size > 4096) looks.clear();
     looks.set(person, l);
   }
@@ -359,6 +361,12 @@ function lookDe(person: number): Look {
 const BARBA = [P.barbaLarga, P.barbaCorta, P.barbaHorca, P.barbaTrenzas];
 const m = new Marco();
 const mb = new Marco();
+
+/**
+ * Escala del colono en la vista 3D (2026-12-23, "Vista 3D: gráficos"): a la distancia de juego un enano de 0,8
+ * casillas se leía como una mancha; a 1,2 se ven la ropa, el gorro y lo que lleva sin tapar la casilla de al lado.
+ */
+export const ESCALA_COLONO = 1.2;
 
 /** Hombros, cadera y cuello en el cuerpo (adulto, antes de la escala). */
 const HOMBRO_X = 0.215, HOMBRO_Y = 0.56, BRAZO = 0.24, CADERA_X = 0.085, CADERA_Y = 0.27, CUELLO_Y = 0.6;
@@ -377,7 +385,7 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   const l = lookDe(c.person);
   const apaga = (col: number) => (muerto ? mezcla(col, 0x8a8a8a, 0.6) : col);
   const tunica = apaga(l.tunica), piel = apaga(l.piel), pelo = apaga(viejo ? mezcla(l.pelo, CANAS, 0.75) : l.pelo);
-  const s = nino ? 0.72 : 1;
+  const s = (nino ? 0.72 : 1) * ESCALA_COLONO;
   m.fijar(c.x + 0.5, -c.z + pose.dy * s, c.y + 0.5, c.yaw, pose.inc, s);
   const id = c.id;
   // Piernas (cuelgan de la cadera) y abarcas.

@@ -14,7 +14,7 @@ export const RIESGO_PPM_POR_PUNTO = 600;
 /** Fracción de la carga que se pierde en un percance sin muertos. */
 export const PERDIDA_CARGA = 4;
 
-export type CausaCamino = "clan" | "fieras" | "frio" | "sed" | "rio" | `hueste:${string}`;
+export type CausaCamino = "clan" | "fieras" | "frio" | "sed" | "rio" | "bestia" | `hueste:${string}`; // "bestia": 8e, territorio de una Grande despierta (C4); "hueste:<clan>": 9d, una hueste del mundo (src/core/campana)
 
 /** Celda donde está la caravana el día `k` (0 = la salida) de un viaje de `dias` días. */
 export function celdaDelDia(x0: number, y0: number, x1: number, y1: number, k: number, dias: number): { x: number; y: number } {

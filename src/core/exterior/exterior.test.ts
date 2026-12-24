@@ -16,6 +16,7 @@ import { comercioOf } from "../comercio";
 import { historiaOf, rencoresEntreClanes } from "../historia";
 import { exteriorOf, Exterior, AVISO_MIN_DIAS, EXTERIOR_BLOB } from ".";
 import { Clase } from "../../content/exterior";
+import { GUERRA_BLOB, guerraOf } from "../guerra";
 import type { DificultadId } from "../../content/dificultad";
 
 function game(seed = 31, opts: { dificultad?: DificultadId; exterior?: false } = {}) {
@@ -32,18 +33,25 @@ const days = (sim: Sim, n: number) => {
 
 /** Hash sin el bloque ni el flujo del mundo exterior (para comparar con una partida sin él). */
 function hashSin(sim: Sim): number {
+  // Fase 9a: la guerra va con el mundo exterior (sin él no se instala): también se saca su bloque y su flujo.
   const hook = sim.saveHooks.get(EXTERIOR_BLOB);
+  const hookG = sim.saveHooks.get(GUERRA_BLOB);
   const rngs = (sim as unknown as { rngs: Map<string, unknown> }).rngs;
   const r = rngs.get("exterior");
+  const rg = rngs.get("guerra");
+  sim.saveHooks.delete(EXTERIOR_BLOB);
+  sim.saveHooks.delete(GUERRA_BLOB);
   // Fase 9, tramo 9d: la campaña se instala con el exterior y su bloque (vacío sin guerras) tampoco cuenta.
   const campana = sim.saveHooks.get("campana");
-  sim.saveHooks.delete(EXTERIOR_BLOB);
   sim.saveHooks.delete("campana");
   rngs.delete("exterior");
+  rngs.delete("guerra");
   const h = stateHash(sim);
   if (hook) sim.saveHooks.set(EXTERIOR_BLOB, hook);
+  if (hookG) sim.saveHooks.set(GUERRA_BLOB, hookG);
   if (campana) sim.saveHooks.set("campana", campana);
   if (r) rngs.set("exterior", r);
+  if (rg) rngs.set("guerra", rg);
   return h;
 }
 
@@ -129,7 +137,7 @@ describe("mundo exterior (fase 8)", () => {
     for (let d = 0; d < 20; d++) {
       days(a, 1);
       days(b, 1);
-      if (ex.hechos.length || ex.cartas) break;
+      if (ex.hechos.length || ex.cartas || guerraOf(b)?.cartas) break;
       expect(hashSin(b), `día ${d + 1}`).toBe(stateHash(a));
       comparados++;
     }

@@ -23,6 +23,7 @@ import { perfLimit } from "../testing/perf";
 import { Clase, CAUSA } from "../../content/exterior";
 import { CAMPANA_BLOB, FLUJO_CAMPANA, ganchosDe, type BandoId } from "../guerra/api";
 import type { DificultadId } from "../../content/dificultad";
+import { guerraOf } from "../guerra";
 import { campanaOf, type Campana } from ".";
 
 function game(seed = 31, opts: { dificultad?: DificultadId; campana?: false; colonists?: number } = {}) {
@@ -243,6 +244,24 @@ describe("la guerra en el mundo y los que marchan (9d)", () => {
     expect(run(false)).toBe(a);
     expect(run(true)).toBe(a);
   }, 60_000);
+
+  it("con 9a: una guerra abierta de verdad (Relaciones) deja marchar y el choque le suma a esa guerra", () => {
+    const sim = game(11);
+    const c = cercano(sim);
+    const ca = campanaOf(sim)!;
+    const rel = guerraOf(sim)!;
+    expect(rel).toBeTruthy();
+    expect(ca.plan("clan", c, "cobrar").ok).toBe(false);
+    const g = rel.abrir(c, { k: "agravio", frase: "Por la prueba", t: 0, peso: 40 }, "escarmentar", false, true);
+    const p = ca.plan("clan", c, "cobrar");
+    expect(p.ok, p.causa).toBe(true);
+    expect(p.guerra).toBe(g.id);
+    marchar(sim, c);
+    const m = ca.marchas[0];
+    days(sim, 2 * m.dias + 2);
+    expect(ca.marchas.length).toBe(0);
+    expect(g.choques).toBeGreaterThanOrEqual(1);
+  });
 
   it("una partida vieja sin el bloque carga y empieza sin marchas ni huestes", () => {
     const sim = game(5);
