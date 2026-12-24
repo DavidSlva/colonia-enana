@@ -1052,3 +1052,40 @@ article.spirit.dios { background: #33291f; }
 .dios-lista small { opacity: .8; }
 .dios-falta { background: #2e271f; border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; font-size: 14px; line-height: 1.4; }
 .dios-aviso { background: #3a2418; border-left: 4px solid #ffb347; border-radius: 8px; padding: 8px 12px; font-size: 15px; line-height: 1.35; margin: 6px 0; }
+
+/* Fase 9, tramo 9f: el aviso del choque (src/client/guerra-ui.ts, choqueHtml) y el panel ⚔ Guerra y paz. */
+#choque { position: fixed; left: calc(var(--sal) + 76px); right: calc(var(--sar) + 8px); top: calc(var(--hud-b) + 60px); z-index: 4; max-width: 420px;
+  background: rgba(30, 18, 14, 0.97); border: 2px solid #b8402e; border-radius: 12px; padding: 6px 10px 8px; font-size: 13px; color: #f4ead8; }
+#choque[hidden] { display: none; }
+#choque p { margin: 2px 0; }
+.ch-cab { display: flex; align-items: center; gap: 8px; }
+.ch-tit { display: flex; flex-direction: column; min-width: 0; }
+.ch-tit b { font-size: 14px; }
+.ch-tit small { opacity: .8; font-size: 12px; }
+.ch-bot { margin-left: auto; display: flex; gap: 6px; }
+.ch-bot button { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+.ch-lado { display: flex; align-items: center; gap: 6px; }
+.ch-lado b { min-width: 74px; }
+.ch-lado small { font-size: 12px; opacity: .9; }
+.ch-forma { font-style: normal; font-weight: 700; width: 16px; text-align: center; }
+.ch-lado.nos .ch-forma { color: #f2c030; }
+.ch-lado.ellos .ch-forma { color: #ff5a40; }
+.ch-ult { font-weight: 600; color: #ffd8a0; }
+.ch-causas { margin: 4px 0 0; padding-left: 18px; font-size: 12px; }
+.gu-barra { display: inline-block; vertical-align: middle; width: 72px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.18); overflow: hidden; flex-shrink: 0; }
+.gu-barra > i { display: block; height: 100%; background: #c8a060; }
+.gu-barra.nos > i { background: #f2c030; }
+.gu-barra.ellos > i { background: #e0482e; }
+.gu-barra.ganas > i { background: linear-gradient(90deg, #c8a060, #e0482e); }
+.gu-alerta { color: #ffb08a; font-weight: 600; }
+.gu-guerra { border: 1px solid #8a3a2a; border-radius: 10px; padding: 6px 10px; margin: 6px 0; }
+.gu-razon { font-style: italic; }
+.gu-clanes, .gu-lista, .gu-causas { list-style: none; padding: 0; margin: 4px 0; }
+.gu-clan { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
+.gu-clan.t-afilan b, .gu-clan.t-puerta b { color: #ff9a7a; }
+.gu-clan summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.gu-causas li { font-size: 13px; padding: 2px 0; }
+.gu-acc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.gu-acc button { display: flex; flex-direction: column; align-items: flex-start; flex: 1 1 160px; min-height: 52px; padding: 6px 10px; text-align: left; font-size: 14px; }
+.gu-acc button small { font-size: 12px; opacity: .8; font-weight: 400; }
+.gu-acc button.gu-confirma { background: #6a3020; border-color: #e0703a; }

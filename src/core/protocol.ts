@@ -748,6 +748,12 @@ export interface Snapshot {
    * los caídos y las secuelas. Solo viene si hay algo.
    */
   defensa?: Int16Array;
+  /**
+   * Fase 9, tramo 9f (src/client/guerra-vista.ts, en cada foto, solo si hay algo): el enviado que camina a la piedra
+   * con su vara (W11), las prendas de otro pueblo que viven aquí (W12) y el choque en curso para que se lea de un
+   * vistazo (quién pelea, quién cae y por qué). Lo dibujan src/tres/modelos/guerra.ts y el aviso del choque.
+   */
+  guerra3d?: GuerraTres;
 }
 
 /**
@@ -1064,3 +1070,34 @@ export const gearArma = (mano: number, tinte: number, escudo: number, casco: num
   (mano & 63) | ((tinte & 15) << 6) | ((escudo & 3) << 10) | ((casco & 3) << 12) | (gastada ? 1 << 14 : 0);
 export const escudoDeGear = (g: number): number => ((g & 63) >= MANO_ARMA_DESDE ? (g >> 10) & 3 : 0);
 export const cascoDeGear = (g: number): number => ((g & 63) >= MANO_ARMA_DESDE ? (g >> 12) & 3 : 0);
+
+/** Fase 9, tramo 9f: lo de la guerra que ve la pantalla en cada foto (`Snapshot.guerra3d`; lo arma src/client/guerra-vista.ts). */
+export interface GuerraTres {
+  /** Enviados (W11): del borde (`de`) a la piedra del trato (`a`); `p` lo hecho del camino (1 = esperando la respuesta). */
+  enviados: { clan: number; nombre: string; de: [number, number]; a: [number, number]; p: number }[];
+  /** Prendas de otro pueblo que viven aquí (W12): persona, clan y cuánto se parece ya su ropa a la nuestra (0..1). */
+  prendas: { persona: number; clan: number; mezcla: number }[];
+  choque: ChoqueVista | null;
+}
+
+/** Un choque en la ciudad mirada, para leerlo de un vistazo (aviso arriba y marcas en 3D). */
+export interface ChoqueVista {
+  /** Para rearmar el aviso solo si cambió. */
+  clave: string;
+  donde: "campo" | "boca" | "puerta";
+  lance: number;
+  max: number;
+  /** Los de enfrente: nombre ("los Rok"), clan (para el color; 7 sin clan), cuántos quedan de pie y cuántos cayeron. */
+  ellos: { nombre: string; clan: number; n: number; bajas: number; bestia: boolean };
+  /** Aguante de cada lado (0..100: a 0 cede). */
+  aguante: [number, number];
+  /** Los nuestros en el frente (agentes) y los que cayeron (agentes). */
+  nos: number[];
+  caidos: number[];
+  /** Dónde está el frente (casilla x, y, z). */
+  frente: [number, number, number];
+  /** Los golpes del último lance (los nuestros con nombre; los suyos, con quién los dio). */
+  golpes: { a: number; bando: 0 | 1; grado: "leve" | "grave" | "muerte"; nombre: string; de: string }[];
+  /** Por qué va como va: las causas del primer lance (fuerza, lugar, trampas, armas). */
+  causas: string[];
+}

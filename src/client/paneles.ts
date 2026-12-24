@@ -19,3 +19,4 @@ export { eraPanelHtml, eraMomentHtml } from "./eras-ui";
 export { hechoStoreHtml, bindHechoStore } from "./hecho-ui";
 export { renderDioses, tituloDioses } from "./dioses-ui"; // "Magia y dioses", MD1: el panel 🗿 con los dioses
 export { defensaHtml } from "./defensa-ui";
+export { guerraHtml, choqueHtml } from "./guerra-ui"; // Fase 9, tramo 9f: panel ⚔ Guerra y paz y el aviso del choque
