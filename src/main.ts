@@ -822,6 +822,11 @@ const sheetCb: SheetCallbacks = {
     select(agent);
     centerOn(agent);
   },
+  // Enfermería E1: "Primero a {n}" desde la ficha de salud.
+  primero: (person) => {
+    feedback.emit("ui.tap", {});
+    send({ type: "enfermeria", act: "primero", persona: person });
+  },
 };
 /** La ficha (people-ui.ts) llega con los paneles (import()); hasta entonces, una ficha cerrada que no hace nada. */
 type Ficha = Pick<Sheet, "name" | "drafted" | "isOpen" | "open" | "close" | "collapse" | "update" | "setBio" | "showTab" | "targetRect" | "snap">;
@@ -1332,6 +1337,16 @@ function onTileInfo(t: TileMsg): void {
       dlgThing.close();
       send({ type: "plano", act, pos: (t.z * s.h + t.y) * s.w + t.x });
       toast(act === "noaqui" ? "⊘ Aquí no: el plano pone esa zona en otra parte." : act === "permitir" ? "El plano puede volver a usar esta parcela." : "↺ El plano se rehace con lo de hoy.");
+    }),
+  );
+  // Enfermería E1: Quitar, No aquí, Así no, Sí y No sobre el rincón del curandero, una cama de curar o lo pedido.
+  thingBody.querySelectorAll<HTMLButtonElement>('[data-act="enfermeria"]').forEach((b) =>
+    b.addEventListener("click", () => {
+      const s = snap;
+      if (!s) return;
+      feedback.emit("ui.tap", {});
+      dlgThing.close();
+      send({ type: "enfermeria", act: b.dataset.do as "quitar" | "noaqui" | "asino" | "si" | "no", pos: (t.z * s.h + t.y) * s.w + t.x });
     }),
   );
   // Fase 6a: No aquí sobre una obra sola, y Permitir en una zona "No aquí" (quitarla es 🗑 Demoler, arriba).

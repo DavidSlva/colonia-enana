@@ -30,6 +30,8 @@
  */
 import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
 import { installGuerra, GUERRA_BLOB, parseGuerraBlob } from "../guerra";
+import { installEnfermeria, parseEnfermeriaBlob } from "../enfermeria";
+import { ENFERMERIA_BLOB } from "../enfermeria/api";
 import { installCampana } from "../campana";
 import { installDefensa } from "../defensa";
 import { dificultadDe, type DificultadId } from "../../content/dificultad";
@@ -199,6 +201,8 @@ export interface RegisterOptions {
   dioses?: boolean;
   /** Fase 8: false apaga el mundo exterior (rumores, huestes, refugiados). */
   exterior?: false;
+  /** Enfermería E1 (src/core/enfermeria): false = sin enfermería (las heridas como antes: la prueba "sin enfermería, nada cambia"). */
+  enfermeria?: false;
   /** Fase 9, tramo 9d: false apaga la campaña (huestes del mundo y los que marchan; las pruebas que comparan sin ella). */
   campana?: false;
   /** Fase 8e (C1): false apaga la fauna fantástica (pruebas que miden la fauna de antes en un lugar del mundo). */
@@ -246,6 +250,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[EXTERIOR_BLOB]) parseExteriorBlob(blobs[EXTERIOR_BLOB]);
     if (blobs?.[RUINAS_BLOB]) parseRuinasBlob(blobs[RUINAS_BLOB]);
     if (blobs?.[GUERRA_BLOB]) parseGuerraBlob(blobs[GUERRA_BLOB]);
+    if (blobs?.[ENFERMERIA_BLOB] && opts.enfermeria !== false) parseEnfermeriaBlob(blobs[ENFERMERIA_BLOB]);
     if (blobs?.[CRIATURAS_BLOB]) parseCriaturasBlob(blobs[CRIATURAS_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
@@ -402,6 +407,10 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.world !== false) installHistoria(sim);
   // Fase 8 (src/core/exterior): lo que pasa fuera, los rumores, las huestes y la dificultad (bloque "exterior").
   if (opts.world !== false && opts.exterior !== false) installExterior(sim, opts.dificultad);
+  // Enfermería E1 (src/core/enfermeria): atender y llevar, el rincón y la cama de curar, la atención en los dos momentos
+  // de las heridas, el triage y la ficha de salud (bloque "enfermeria", solo desde la primera herida). Después de obras,
+  // vista, plano y eventos; antes de la guerra (que le pide el desenlace) y del estado vivo (sus trabajos).
+  if (opts.enfermeria !== false && opts.events !== false) installEnfermeria(sim, st, pf);
   // Fase 9a (src/core/guerra): ganas de guerra, enviado, guerra y paz (bloque "guerra"). Después del mundo exterior.
   if (opts.world !== false && opts.exterior !== false) installGuerra(sim, st);
   // Fase 9, tramo 9d (src/core/campana): huestes del mundo, los que marchan y el choque resumido (bloque "campana").

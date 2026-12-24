@@ -11,7 +11,7 @@
  * anterior tal cual (la comida media de los últimos `HIST_DIAS` días), la vara de cualquier resumen.
  */
 import { Sim } from "../sim";
-import { registerSystems } from "../systems";
+import { registerSystems, type RegisterOptions } from "../systems";
 import { newStrategy, strategyDay, type StrategyState } from "../testing/estrategia";
 import { saveSim, loadSim } from "../save";
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
@@ -78,9 +78,10 @@ function jugar(s: Sim, st: StrategyState, ticks: number): number {
   return suma / (ticks / TICKS_PER_DAY);
 }
 
-export function fidelidad(seed: number, aprende = 2, futuros = 3): Fidelidad {
+/** `reg`: las opciones de `registerSystems` (por ejemplo `{ enfermeria: false }` para medir sin la enfermería). */
+export function fidelidad(seed: number, aprende = 2, futuros = 3, reg?: RegisterOptions): Fidelidad {
   const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10 });
-  registerSystems(sim);
+  registerSystems(sim, reg);
   const st = newStrategy();
   jugar(sim, st, aprende * TICKS_PER_YEAR);
   const hist = (ciudadesOf(sim)?.hist ?? []).slice(-DIAS_AÑO);
@@ -91,7 +92,7 @@ export function fidelidad(seed: number, aprende = 2, futuros = 3): Fidelidad {
   const fut: [number, number][] = [];
   for (let k = 0; k < futuros; k++) {
     const copia = loadSim(blob);
-    registerSystems(copia);
+    registerSystems(copia, reg);
     // Otro futuro igual de posible: cada flujo de azar corrido k pasos (el primero, el de siempre).
     for (const r of copia.rngs.values()) for (let i = 0; i < k; i++) r.nextU32();
     const media = jugar(copia, JSON.parse(JSON.stringify(st)) as StrategyState, TICKS_PER_YEAR);

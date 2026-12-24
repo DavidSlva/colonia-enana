@@ -5,6 +5,7 @@
 import { demoExterior } from "./exterior-demo";
 import { demoGuerra, lugarDemo } from "./guerra-demo";
 import { guerraOf } from "../core/guerra";
+import { enfermeriaOf } from "../core/enfermeria";
 import { guerraTres } from "./guerra-vista";
 import { demoCampana } from "./campana-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
@@ -437,6 +438,9 @@ function snapshot(): void {
   // Fase 9a: guerra y paz para el panel ⚔ (lo dibuja 9f), con el resumen.
   const gu = withSummary ? guerraOf(sim) : undefined;
   if (gu) snap.guerra = gu.vista();
+  // Enfermería E1: heridos, fila y cuartos de curar (solo desde la primera herida atendible).
+  const enf = withSummary && sim ? enfermeriaOf(sim) : undefined;
+  if (enf?.act) snap.enfermeria = enf.vista();
   // Fase 9, tramo 9f: el enviado, las prendas y el choque en curso, en cada foto (src/client/guerra-vista.ts).
   const g3 = guerraTres(sim);
   if (g3) snap.guerra3d = g3;
@@ -834,6 +838,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (!sim || !["comprar", "paz", "prenda", "boda"].includes(msg.act) || !Number.isInteger(msg.clan)) break;
       sim.apply({ type: "guerra", act: msg.act, clan: msg.clan });
       afterCommand();
+      break;
+    case "enfermeria":
+      // Enfermería E1: "Primero a {n}" y Quitar, No aquí, Así no, Sí y No del rincón y la cama de curar (lo valida el núcleo).
+      if (!sim || typeof msg.act !== "string") break;
+      sim.apply({ type: "enfermeria", act: msg.act, pos: msg.pos, to: msg.to, persona: msg.persona });
+      afterCommand();
+      if (inspected !== null) sendPerson();
       break;
     case "tres":
       // Vista 3D: "tres" otra vez con on solo cambia los niveles pedidos y el centro (no vuelve a mandar todo).
@@ -1594,6 +1605,8 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   if (plt) out.plano = plt;
   const diosT = diosesOf(s)?.tarjeta(i); // MD1: lo que ofendería a un dios despierto, antes del toque
   if (diosT) out.dios = diosT;
+  const enfT = enfermeriaOf(s)?.tarjetaEn(i); // enfermería E1: la cama de curar o lo pedido
+  if (enfT) out.enfermeria = enfT;
   const no = ob?.zonaProhibida(i);
   if (no) out.noObras = no;
   return out;
@@ -1972,6 +1985,7 @@ function sendPerson(): void {
     lleva: dead ? null : (elaboracionOf(sim!)?.piezaVista(elaboracionOf(sim!)!.piezaDe(agent)) ?? null),
     manos2: dead ? undefined : elaboracionOf(sim!)?.fichaTramo2(agent), // fase 6g, tramo 2
     linaje: linajeDe(sim, person), // fase 8d
+    salud: dead ? undefined : (enfermeriaOf(sim)?.ficha(person) ?? undefined), // enfermería E1
   });
 }
 

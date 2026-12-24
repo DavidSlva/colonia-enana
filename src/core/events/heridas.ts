@@ -101,7 +101,12 @@ export function woundInflicted(ctx: EventsCtx, p: number, reopened: boolean, ori
     if (a >= 0) vistaGanchos(ctx.sim)?.usar("hierba_herida", -1, ctx.sim.agents.pos[a]);
   }
   const pct = reopened ? 100 : Math.max(0, WOUND.empeoraPct + (elder(ctx, p) ? WOUND.empeoraAnciano : 0) - herb);
-  if (ctx.sim.stream("heridas").int(100) < pct) inj.w = ctx.tick + Math.round(WOUND.fiebreTrasDias * DAY);
+  const roll = ctx.sim.stream("heridas").int(100);
+  if (roll < pct) {
+    inj.w = ctx.tick + Math.round(WOUND.fiebreTrasDias * DAY);
+    // Enfermería (E1, al final del archivo): recuerda la tirada para mirarla de nuevo con la atención (no tira otra vez).
+    heridasEnf.get(ctx.sim)?.complicaria(p, roll, pct, reopened);
+  }
 }
 
 /** El mejor curandero vivo (adulto, sano, con medicina ≥ curanderoNivel), sin contar a `p`; -1 si no hay. */
@@ -145,6 +150,9 @@ export function feverRisk(ctx: EventsCtx, p: number): { pct: number; hearth: boo
   let pct = WOUND.muerteBase - (hearth ? WOUND.menosHoguera : 0) - (h >= 0 ? WOUND.menosCurandero : 0) + (old ? WOUND.masAnciano : 0);
   if (ctx.sim.saber?.unlocked("curar")) pct -= 5; // hierba de la herida (saber, fase 5)
   pct = Math.max(WOUND.muerteMin, pct);
+  // Enfermería (E1): con ella instalada, la atención de la fiebre puede bajarlo (nunca subirlo: ver al final).
+  const enf = heridasEnf.get(ctx.sim);
+  if (enf) pct = Math.min(pct, enf.riesgoFiebre(p, hearth, old));
   return { pct, hearth, healer: h, elder: old };
 }
 
@@ -167,6 +175,13 @@ export function runWounds(ctx: EventsCtx): void {
       continue;
     }
     const name = nameOf(ctx, p);
+    const enf = heridasEnf.get(ctx.sim);
+    if (inj.f === undefined && enf && !enf.seComplica(p)) {
+      // Enfermería (E1): la atención la dejó limpia; la tirada de la herida ya no alcanza.
+      delete inj.w;
+      ctx.sim.say(enf.sanoLimpia(p));
+      continue;
+    }
     if (inj.f === undefined) {
       // Aviso: fiebre. La convalecencia dura hasta el desenlace y un día más.
       inj.f = now;
@@ -174,7 +189,8 @@ export function runWounds(ctx: EventsCtx): void {
       const r = feverRisk(ctx, p);
       const help =
         `${r.hearth ? "Hay una hoguera encendida" : "No hay ninguna hoguera encendida"} y ` +
-        `${r.healer >= 0 ? `${firstName(ctx, r.healer)} sabe de medicina` : "nadie sabe de medicina"}.`;
+        `${r.healer >= 0 ? `${firstName(ctx, r.healer)} sabe de medicina` : "nadie sabe de medicina"}.` +
+        (enf ? ` ${enf.lineaFiebre(p)}` : "");
       ctx.sim.addCard({
         title: `${firstName(ctx, p)} tiene fiebre`,
         text: `La herida de ${name} empeoró. Si en ${WOUND.fiebreDias} días no mejora, puede morir. Ayudan el calor de una hoguera y alguien que sepa de medicina. ${help}`,
@@ -201,7 +217,9 @@ export function runWounds(ctx: EventsCtx): void {
     }
     const missing: string[] = [];
     if (!r.hearth) missing.push("no había una hoguera encendida");
-    if (r.healer < 0) missing.push("nadie en la colonia sabía de medicina");
+    const fm = enf ? enf.faltoMuerte(p) : [];
+    if (fm.length) missing.push(...fm);
+    else if (r.healer < 0) missing.push("nadie en la colonia sabía de medicina");
     const why =
       `${from ? `${from} ` : ""}La herida se le infectó y la fiebre no cedió` +
       (missing.length ? `: ${missing.join(" y ")}.` : ", aun con fuego y cuidados.") +
@@ -250,6 +268,37 @@ export function exposeCold(ctx: EventsCtx, p: number, agent: number, exposed: bo
       `Era mayor y pasó ${days} días a la intemperie en pleno invierno, sin una hoguera cerca ni pieles que lo abrigaran. Bajo tierra, junto al fuego o con una piel de cuero, se habría salvado.`,
     );
   }
+}
+
+// ─── Enfermería (tramo E1, 2026-12-24) ──────────────────────────────────────────────────────────────────────────────
+/**
+ * Lo que la enfermería (src/core/enfermeria) le dice a las heridas en sus dos momentos (regla E6 de "Enfermería y
+ * zonas"). Sin enfermería instalada no hay gancho y todo es exactamente lo de antes (misma tirada del flujo "heridas",
+ * mismo riesgo, mismo `stateHash`). Con ella:
+ *  1. ¿Se complica? La tirada de siempre se hace al herir (no se tira otra vez); si complicaría, a los 1,5 días se mira
+ *     de nuevo contra `riesgoComplica(pct, atención)`: una herida bien atendida puede quedar limpia. Sin atender, igual
+ *     que antes. Una herida reabierta se complica siempre (como antes).
+ *  2. ¿Mata la fiebre? El riesgo es el menor entre el de antes y el de la atención de la fiebre (`riesgoFiebre` de
+ *     enfermeria/api.ts, con la hoguera y la hierba): la atención nunca lo sube.
+ */
+export interface HeridasEnfermeria {
+  /** La herida grave de `p` se complicaría (tirada `roll` < `pct`): se recuerda para el primer momento. */
+  complicaria(p: number, roll: number, pct: number, reopened: boolean): void;
+  /** Primer momento: ¿se complica de verdad, con la atención que tuvo? (true sin datos: como antes) */
+  seComplica(p: number): boolean;
+  /** Segundo momento: el riesgo (%) con la atención de la fiebre. */
+  riesgoFiebre(p: number, hearth: boolean, elder: boolean): number;
+  /** La línea de la barra cuando la atención la dejó limpia. */
+  sanoLimpia(p: number): string;
+  /** Lo que se suma a la carta de la fiebre ("Lo atiende Ovo"). */
+  lineaFiebre(p: number): string;
+  /** Lo que faltó en la atención (vacío: lo de hoy, "nadie sabía de medicina" si no hay curandero). */
+  faltoMuerte(p: number): string[];
+}
+const heridasEnf = new WeakMap<object, HeridasEnfermeria>();
+/** Lo llama la enfermería al instalarse (una por partida). */
+export function ponerHeridasEnfermeria(sim: object, h: HeridasEnfermeria): void {
+  heridasEnf.set(sim, h);
 }
 
 // ------------------------------------------------------------------ fase 9, tramo 9b: la herida de muerte del choque

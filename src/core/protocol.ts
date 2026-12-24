@@ -34,6 +34,8 @@ export type PlayerCommand =
       Command,
       { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" | "plano" | "campana" }
     >
+  /** Enfermería E1 (src/core/enfermeria): "Primero a {n}" y Quitar, No aquí, Así no… del rincón y la cama de curar. */
+  | Extract<Command, { type: "enfermeria" }>
   | SaberCommand
   /** Fase 9a (src/core/guerra): comprar la paz, pedirla, ofrecer una prenda o una boda (lo valida guerra/index.ts). */
   | Extract<Command, { type: "guerra" }>
@@ -388,6 +390,8 @@ export interface TileMsg {
   plano?: PlanoTile;
   /** "Magia y dioses" (MD1): lo que ofendería a un dios despierto tocar esta casilla (antes del toque), o ausente. */
   dios?: string;
+  /** Enfermería E1: el rincón del curandero, una cama de curar o lo pedido, con lo que se puede hacer (orden "enfermeria"). */
+  enfermeria?: { titulo: string; texto: string; acciones: string[]; k: number };
 }
 
 /** Respuesta a la vista previa del menú 🔨 (query "construir"): el rectángulo pedido y lo que pasaría. */
@@ -877,6 +881,8 @@ export interface PersonMsg {
   manos2?: { cinto?: string; ropa?: string; titulo?: string; mano?: string };
   /** Fase 8d (V8D-1): de qué figura del pasado desciende ("Nieta de …, que fundó …"), o null. */
   linaje?: string | null;
+  /** Enfermería E1: la ficha de salud (herida, quién la atendió y cómo, riesgo, lugar en la fila) o ausente si está sano. */
+  salud?: import("./enfermeria/api").HeridoVista;
 }
 
 /** Fase 6g: la tarjeta de una pieza (src/core/elaboracion `piezaVista`). */
