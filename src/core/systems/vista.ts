@@ -866,7 +866,7 @@ export class Vista {
     this.tablaN = Math.max(0, o.tablaN | 0);
     this.tablaDia = o.tablaDia | 0;
     this.objs = (o.objs ?? [])
-      .filter((r) => Array.isArray(r) && r.length >= 5 && r[0] >= OBJ_AHUMADERO && r[0] <= OBJ_ULTIMO && ok(r[1]))
+      .filter((r) => Array.isArray(r) && r.length >= 5 && ((r[0] >= OBJ_AHUMADERO && r[0] <= OBJ_ULTIMO) || OBJ_FUERA.includes(r[0])) && ok(r[1]))
       .map((r) => ({ t: r[0] | 0, pos: r[1], n: Math.max(0, r[2] | 0), p: r[3] | 0, d: r[4] | 0 }));
     this.rehacerOcupadas();
     // Partida vieja sin objetos: se revisan el día siguiente (como la tabla).
@@ -927,3 +927,12 @@ export function installVista(sim: Sim): Vista {
   sim.saveHooks.set(VISTA_BLOB, () => v.serialize());
   return v;
 }
+
+/**
+ * Fase 9, tramo 9c (src/core/elaboracion/armas.ts lo pone y le da su número): el estante de armas (n = lo que cuelga:
+ * lanzas, mazas, rodelas, cascos y honda, con el material de la mejor rodela y del mejor casco). Lleva un número alto
+ * para no chocar con los OBJ_* que agregan otros tramos después de OBJ_ULTIMO.
+ */
+export const OBJ_ARMERO = 40;
+/** Objetos válidos al cargar fuera de OBJ_AHUMADERO..OBJ_ULTIMO (agregar aquí los de número alto). */
+export const OBJ_FUERA: number[] = [OBJ_ARMERO];

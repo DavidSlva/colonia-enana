@@ -919,9 +919,15 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "bancal", pos: msg.pos, crop: msg.crop, ...(msg.fallow !== undefined ? { fallow: !!msg.fallow } : {}) });
       afterCommand();
       break;
+    case "armar":
+      // Fase 9, tramo 9c: "Armar a todos" del estante de armas (src/core/elaboracion/armas.ts).
+      if (!sim) break;
+      sim.apply({ type: "armar", on: !!msg.on });
+      afterCommand();
+      break;
     case "reserva":
-      // Fase 6g: el ajuste de tres niveles de una reserva (0 herramientas, 1 vasijas; lo valida src/core/elaboracion).
-      if (!sim || !Number.isInteger(msg.fam) || !Number.isInteger(msg.nivel) || msg.fam < 0 || msg.fam > 1 || msg.nivel < 0 || msg.nivel > 2) break;
+      // Fase 6g: el ajuste de tres niveles de una reserva (0 herramientas, 1 vasijas, 2 armas; lo valida src/core/elaboracion).
+      if (!sim || !Number.isInteger(msg.fam) || !Number.isInteger(msg.nivel) || msg.fam < 0 || msg.fam > 2 || msg.nivel < 0 || msg.nivel > 2) break;
       sim.apply({ type: "reserva", fam: msg.fam, nivel: msg.nivel });
       afterCommand();
       break;

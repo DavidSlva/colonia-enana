@@ -464,6 +464,10 @@ export const THOUGHTS = [
   { id: "olor_tina", label: "Duerme cerca de la tina de curtir: huele fuerte", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
   // Ficha G32: las abarcas del abrigo de cuero curtido, en la estación fría (agregado al final: el orden se guarda)
   { id: "pies_secos", label: "Pies secos en sus abarcas", mood: 1, duration: D, stack: 1, stackPct: 0, memory: null },
+  // Fase 9, tramo 9c (src/core/elaboracion/armas.ts; agregados al final: el orden se guarda)
+  { id: "todos_armados", label: "Todos andan armados: se nota la tensión", mood: -2, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "corte_arma", label: "Se cortó con un arma", mood: -3, duration: D * 2, stack: 1, stackPct: 0, memory: null },
+  { id: "rodela_salvo", label: "Su rodela le paró un golpe de muerte", mood: 4, duration: D * 6, stack: 1, stackPct: 0, memory: "El golpe que paró la rodela" },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

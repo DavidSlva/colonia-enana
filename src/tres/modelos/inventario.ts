@@ -10,7 +10,7 @@ import type { Snapshot, TresFoto } from "../../core/protocol";
 import {
   FLAG_CHILD, FLAG_ELDER, FLAG_DRAFTED, FLAG_BED, FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, GEAR_CHISPA, FLAG_APRENDIZ, FLAG_JUGUETE,
   FLAG_HILA, FLAG_AZUELA, FLAG_CURTE, FLAG_ABARCAS, FLAG_TELA, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT,
-  FA_YOUNG, FA_DANGEROUS, FA_MARKED, LOOK_STAGE, LOOK_CROP, LOOK_PEST, LOOK_PSTAGE, LOOK_BED, LOOK_WEED, LOOK_SOWN, LOOK_CENTER,
+  FA_YOUNG, FA_DANGEROUS, FA_MARKED, MANO_ARMA, gearArma, LOOK_STAGE, LOOK_CROP, LOOK_PEST, LOOK_PSTAGE, LOOK_BED, LOOK_WEED, LOOK_SOWN, LOOK_CENTER,
 } from "../../core/protocol";
 import { Tile, Mark } from "../../core/map";
 import { HAND_NAMES } from "../../art/dwarf";
@@ -276,4 +276,32 @@ const RESTO = ["tiestos", "escoria", "pesas de telar", "tabla de muescas", "hues
 RESTO.forEach((n, j) => pieza(`Ruina: ${n}`, `mat ${42 + j}`, "restos", Tile.Open, 42 + j));
 
 export const MUESTRAS: readonly Muestra[] = M;
-export const GRUPOS: readonly string[] = [...new Set(M.map((m) => m.grupo))];
+/** Los grupos en orden (es una vista de M: incluye las muestras que se agregan más abajo, fase 9 en adelante). */
+export const GRUPOS: readonly string[] = new Proxy([] as string[], {
+  get: (_t, k) => {
+    const g = [...new Set(M.map((m) => m.grupo))];
+    const v = Reflect.get(g, k);
+    return typeof v === "function" ? v.bind(g) : v;
+  },
+});
+
+// ---------------------------------------------------------------- fase 9, tramo 9c: armas y armaduras
+// Las armas en la mano (A_GEAR con MANO_ARMA de protocol.ts: tinte 6–9, rodela 10–11, casco 12–13, gastada 14) y el
+// estante de armas (vista tipo 40, OBJ_ARMERO). Fichas W1, W2, W3 y W17 de "Fase 9" en docs/diseno.md.
+{
+  const AR = "Armas y armaduras";
+  const g = (mano: number, tinte: number, rodela: number, casco: number, gastada = false) => gearArma(mano, tinte, rodela, casco, gastada);
+  const armado = (nombre: string, estado: string, gear: number, act = 0) =>
+    add(AR, nombre, estado, "colono", `A_GEAR mano ${gear & 63}`, (e, x, y) => e.colono(x, y, { act, gear, flags: FLAG_DRAFTED }));
+  armado("Lanza de guerra", "con rodela de mimbre y casco de cuero", g(MANO_ARMA.lanzaGuerra, 3, 1, 2));
+  armado("Lanza de guerra", "de obsidiana, gastada, caminando", g(MANO_ARMA.lanzaGuerra, 1, 2, 0, true), 1);
+  armado("Maza", "con rodela de cuero y casco de piel", g(MANO_ARMA.maza, 3, 2, 1));
+  armado("Honda", "con la bolsa de piedras", g(MANO_ARMA.honda, 7, 0, 1));
+  armado("Rodela y casco", "sin arma", g(MANO_ARMA.soloArmadura, 0, 2, 2));
+  armado("Hacha de guerra (bronce)", "era siguiente: muestra", g(MANO_ARMA.hacha, 10, 3, 3));
+  armado("Hoja de filo duro (hierro)", "era siguiente: muestra", g(MANO_ARMA.hoja, 11, 3, 3));
+  const est = (estado: string, n: number) => add(AR, "Estante de armas", estado, "armas", "vista tipo 40", (e, x, y) => e.push("vista", 40, x, y, n));
+  est("vacío", 0);
+  est("2 lanzas, 1 maza, 2 rodelas de cuero, 1 casco, honda", 2 | (1 << 2) | (2 << 4) | (1 << 6) | (1 << 8) | (2 << 9) | (2 << 11));
+  est("lleno, rodelas de mimbre", 3 | (3 << 2) | (3 << 4) | (3 << 6) | (1 << 8) | (1 << 9) | (1 << 11));
+}

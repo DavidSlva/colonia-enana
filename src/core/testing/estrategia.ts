@@ -805,7 +805,7 @@ export interface EconRun {
  * fundadores) jugada `years` años con la estrategia normal (o la descuidada: nunca deja un bancal vacío), y la
  * comida por cabeza al final de cada otoño, con las pestes que hubo.
  */
-export function playEcon(seed: number, years: number, careless = false): EconRun {
+export function playEcon(seed: number, years: number, careless = false, alEmpezar?: (sim: Sim) => void): EconRun {
   const t0 = performance.now();
   const ch = newWorldChoice(seed);
   const sg = ch.suggestions[seed % ch.suggestions.length];
@@ -814,6 +814,7 @@ export function playEcon(seed: number, years: number, careless = false): EconRun
   registerSystems(sim);
   const s = newStrategy();
   s.careless = careless;
+  alEmpezar?.(sim); // fase 9, tramo 9c: la prueba de la economía con armas (elaboracion/armas-economia.slow.test.ts)
   const autumns: AutumnFood[] = [];
   const days = years * (TICKS_PER_YEAR / TICKS_PER_DAY);
   for (let d = 0; d < days; d++) {

@@ -19,7 +19,7 @@ import { hexDe, mezcla, tono } from "./geo";
 import { dwarfLook } from "../../art/dwarf";
 import {
   FLAG_CHILD, FLAG_ELDER, FLAG_DRAFTED, FLAG_BED, FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, GEAR_CHISPA, FLAG_APRENDIZ, FLAG_JUGUETE,
-  FLAG_HILA, FLAG_AZUELA, FLAG_CURTE, FLAG_ABARCAS, FLAG_TELA,
+  FLAG_HILA, FLAG_AZUELA, FLAG_CURTE, FLAG_ABARCAS, FLAG_TELA, MANO_ARMA, MANO_ARMA_DESDE, MANO_ARMA_HASTA, escudoDeGear, cascoDeGear,
 } from "../../core/protocol";
 import { ESTILO_COLORES } from "../../content/formas";
 
@@ -35,7 +35,10 @@ const H = {
 } as const;
 
 /** Tinte de la cabeza de la herramienta por material (Tinte de content/formas.ts; los de art/dwarf.ts, el claro). */
-export const TINTE = [0xa8a298, 0x3c3848, 0xd6d4ce, 0xaaa398, 0x8e7c66, 0xefe4c8, 0xd8d4ca, 0xe2c25a, 0xa8603e];
+export const TINTE = [0xa8a298, 0x3c3848, 0xd6d4ce, 0xaaa398, 0x8e7c66, 0xefe4c8, 0xd8d4ca, 0xe2c25a, 0xa8603e, 0x9a6a40, 0xc8903c, 0xd0d8e0];
+/** Fase 9, tramo 9c: color de la rodela y del casco por material (escudoDeGear / cascoDeGear de protocol.ts). */
+export const RODELA_COL = [0, 0xd8c078, 0x8a5a32, 0xc8903c];
+export const CASCO_COL = [0, 0x7a5232, 0x9a6a40, 0x9aa0a8];
 const PIEL = 0x7a5232, CUERO = 0x9a6a40, TELA = 0xd8cfb4;
 const CANAS = 0xd9d4c8;
 
@@ -48,6 +51,8 @@ const P = {
   venda: 20, manta: 21, huso: 22, copo: 23, juguete: 24, bulto: 25, presa: 26,
   mangoCorto: 27, mangoMedio: 28, mangoLargo: 29, cabPico: 30, cabPulido: 31, punta: 32, puntaArpon: 33, cuerda: 34,
   espeton: 35, percutor: 36, cesto: 37, haz: 38, hojaAzada: 39, hojaHoz: 40, hojaAzuela: 41, barro: 42, atadura: 43, brillo: 44, banderin: 45,
+  // Fase 9, tramo 9c (agregadas al final): las armas y armaduras de verdad.
+  rodela: 46, cascoPieza: 47, astaGuerra: 48, tiraGuerra: 49, puntaGuerra: 50, cabMaza: 51, honda: 52, bolsaPiedras: 53, hojaHacha: 54, hojaDura: 55, filo: 56,
 } as const;
 export const PARTES_COLONO = Object.keys(P);
 
@@ -239,7 +244,63 @@ function partesColono(d: Detalle): ParteModelo[] {
     k.cil(0.012, 0.012, 0.5, 0x15100c, { lados: 4, ao: false });
     k.caja(0.16, 0.1, 0.012, 0xffffff, { x: 0.08, y: 0.42, ao: false, vari: 0 });
   }, {});
+  partesArmas(d, out);
   return out;
+}
+
+/**
+ * Fase 9, tramo 9c (fichas W1, W2, W3 y W17): la rodela con su borde cosido y su aro, el casco de cuero cocido o de
+ * metal (color por instancia: su material), la lanza de guerra (más larga que la de caza, con la tira del color de la
+ * colonia), la maza de piedra atada al mango, la honda colgando con la bolsa de piedras al cinto, el hacha de guerra y
+ * la hoja de filo duro con su borde claro (eras siguientes: se ven en la galería).
+ */
+function partesArmas(d: Detalle, out: ParteModelo[]): void {
+  const a = d === "alto";
+  const sombra = { sombra: true };
+  const fijo = { colorPorInstancia: false, sombra: true };
+  const madera = 0x8a5e36;
+  out[P.rodela] = parte(d, 60, MAX, (k) => {
+    k.cil(0.17, 0.17, 0.035, 0xffffff, { rx: PI / 2, z: 0.02, ao: false, lados: a ? 12 : 8 });
+    k.aro(0.165, 0.018, 0xd8d0c0, { z: 0.04, ao: false, soloAlto: true }); // borde cosido (lo oscurece el color)
+    k.bola(0.045, 0xb0a890, { z: 0.065, det: 0, ao: false });
+  }, sombra);
+  out[P.cascoPieza] = parte(d, 61, MAX, (k) => {
+    k.bola(0.157, 0xffffff, { y: 0.17, s: [1, 0.72, 1], ao: false });
+    k.cil(0.165, 0.165, 0.03, 0xd0d0d0, { y: 0.15, ao: false });
+    k.caja(0.03, 0.11, 0.03, 0xc0c0c0, { y: 0.07, z: 0.15, ao: false, soloAlto: true }); // nasal
+  }, sombra);
+  out[P.astaGuerra] = parte(d, 62, MAX, (k) => {
+    k.cil(0.019, 0.022, 1.25, madera, { y: -0.52, ao: false, lados: a ? 6 : 4 });
+    k.cono(0.022, 0.05, 0x5e3e20, { y: 0.71, ao: false });
+  }, fijo);
+  out[P.tiraGuerra] = parte(d, 63, MAX, (k) => k.cil(0.027, 0.027, 0.07, 0xffffff, { y: 0.56, ao: false, lados: 5 }), {});
+  out[P.puntaGuerra] = parte(d, 64, MAX, (k) => {
+    k.cono(0.04, 0.17, 0xffffff, { y: 0.76, ao: false, lados: a ? 5 : 4 });
+    k.caja(0.09, 0.015, 0.015, 0xe6e6e6, { y: 0.69, ao: false, soloAlto: true }); // tope
+  }, {});
+  out[P.cabMaza] = parte(d, 65, MAX, (k) => {
+    k.bola(0.085, 0xffffff, { y: 0.28, s: [1, 0.9, 1], det: a ? 1 : 0, ao: false });
+    k.cil(0.03, 0.03, 0.06, 0xc9a860, { y: 0.2, ao: false, lados: 5 }); // atadura
+  }, {});
+  out[P.honda] = parte(d, 66, MAX, (k) => {
+    k.cil(0.006, 0.006, 0.34, 0xc9a860, { x: -0.025, y: -0.17, rz: 0.08, ao: false, lados: 3 });
+    k.cil(0.006, 0.006, 0.34, 0xc9a860, { x: 0.025, y: -0.17, rz: -0.08, ao: false, lados: 3 });
+    k.bola(0.04, 0x9a7650, { y: -0.35, s: [1.2, 0.7, 1], det: 0, ao: false });
+  }, fijo);
+  out[P.bolsaPiedras] = parte(d, 67, MAX, (k) => {
+    k.bola(0.06, 0x8a6a46, { s: [0.9, 1, 0.7], det: 0, ao: false });
+    k.bola(0.025, 0x9a948a, { y: 0.05, x: 0.02, det: 0, ao: false, soloAlto: true });
+  }, fijo);
+  out[P.hojaHacha] = parte(d, 68, MAX, (k) => {
+    k.caja(0.03, 0.16, 0.13, 0xffffff, { y: 0.29, z: 0.08, ao: false });
+    k.caja(0.035, 0.05, 0.05, 0xe0e0e0, { y: 0.29, z: -0.02, ao: false });
+  }, {});
+  out[P.hojaDura] = parte(d, 69, MAX, (k) => {
+    k.caja(0.05, 0.06, 0.02, 0x6a5a48, { y: 0.0, ao: false }); // cruz
+    k.caja(0.035, 0.5, 0.012, 0xffffff, { y: 0.28, ao: false });
+    k.cono(0.018, 0.06, 0xffffff, { y: 0.56, ao: false, lados: 4 });
+  }, {});
+  out[P.filo] = parte(d, 70, MAX, (k) => k.caja(0.008, 0.48, 0.014, 0xf4f8fc, { x: 0.02, y: 0.28, ao: false, vari: 0 }), { mat: "brillo", colorPorInstancia: false });
 }
 
 // --------------------------------------------------------------------------------------------- pose
@@ -366,6 +427,7 @@ const HOMBRO_X = 0.215, HOMBRO_Y = 0.56, BRAZO = 0.24, CADERA_X = 0.085, CADERA_
 /** Emite un colono. Exportada para la galería y las medidas. */
 export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo: number, emitir: Emitir): void {
   const alto = detalle === "alto";
+  estiloColor = estilo >= 0 ? parseInt(ESTILO_COLORES[estilo % ESTILO_COLORES.length].slice(1), 16) : 0xb03a2e;
   const nino = (c.flags & FLAG_CHILD) !== 0, viejo = (c.flags & FLAG_ELDER) !== 0;
   const muerto = c.act === DEAD, duerme = c.act === SLEEP;
   const recluta = (c.flags & FLAG_DRAFTED) !== 0 && !nino && !muerto;
@@ -413,11 +475,18 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   };
   brazo(-1, pose.brazoI);
   brazo(1, pose.brazoD);
-  // Lo de la mano izquierda: escudo, chispa, copo.
-  if (recluta) {
+  // Lo de la mano izquierda: escudo, chispa, copo. Fase 9, tramo 9c: si se armó (mano de arma), la rodela de verdad
+  // con el color de su material; el reclutado sin armas del estante, el escudo de siempre.
+  const armado = !nino && !muerto && mano >= MANO_ARMA_DESDE && mano <= MANO_ARMA_HASTA;
+  const rodela = armado ? escudoDeGear(gear) : 0, casco = armado ? cascoDeGear(gear) : 0;
+  if (rodela && !duerme) {
+    m.extremo(-HOMBRO_X - 0.03, HOMBRO_Y, 0, BRAZO * 0.6, pose.brazoI);
+    m.aqui(emitir, P.rodela, pose.brazoI * 0.3, apaga(RODELA_COL[rodela]));
+  } else if (recluta && !armado) {
     m.extremo(-HOMBRO_X - 0.03, HOMBRO_Y, 0, BRAZO * 0.6, pose.brazoI);
     m.aqui(emitir, P.escudo, pose.brazoI * 0.3, l.gorro);
   }
+  if (armado && mano === MANO_ARMA.honda && alto) m.poner(emitir, P.bolsaPiedras, -0.2, 0.3, 0.06);
   if (gear & GEAR_CHISPA && !muerto) {
     m.extremo(-HOMBRO_X, HOMBRO_Y, 0.04, BRAZO + 0.06, pose.brazoI);
     const tit = 0.8 + 0.35 * Math.abs(Math.sin(t * 13 + fase));
@@ -442,7 +511,8 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   m.poner(emitir, P.cabeza, 0, CUELLO_Y, 0, cab, piel, id, ec);
   m.aqui(emitir, P.pelo, cab, pelo, undefined, ec);
   if (!nino) m.aqui(emitir, BARBA[l.barba] ?? P.barbaLarga, cab, pelo, undefined, ec);
-  if (recluta) m.aqui(emitir, P.casco, cab, undefined, undefined, ec);
+  if (casco) m.aqui(emitir, P.cascoPieza, cab, apaga(CASCO_COL[casco]), undefined, ec);
+  else if (recluta && !armado) m.aqui(emitir, P.casco, cab, undefined, undefined, ec);
   else if (l.gorroEstilo === 0) m.aqui(emitir, P.capucha, cab, apaga(l.gorro), undefined, ec);
   else if (l.gorroEstilo === 1) m.aqui(emitir, P.gorro, cab, apaga(l.gorro), undefined, ec);
   if (c.flags & FLAG_VENDA) m.aqui(emitir, P.venda, cab, undefined, undefined, ec * 1.02);
@@ -458,6 +528,11 @@ function herramienta(c: ColonoVista, mano: number, gear: number, emitir: Emitir,
   const tinteIdx = (gear >> 6) & 15, brillo = (gear >> 10) & 3, tramo = (gear >> 12) & 3, atada = (gear & (1 << 14)) !== 0;
   const tinte = tono(TINTE[tinteIdx] ?? TINTE[0], 1 - 0.13 * tramo);
   const mella = 1 - 0.07 * tramo;
+  if (mano >= MANO_ARMA_DESDE) {
+    const gastada = (gear & (1 << 14)) !== 0;
+    armaTinte = tono(TINTE[tinteIdx] ?? TINTE[0], gastada ? 0.8 : 1);
+    armaMella = gastada ? 0.9 : 1;
+  }
   const cabeza = (p: number) => {
     m.aqui(emitir, p, inc, tinte, undefined, mella);
     if (alto && atada) m.aqui(emitir, P.atadura, inc);
@@ -483,8 +558,23 @@ function herramienta(c: ColonoVista, mano: number, gear: number, emitir: Emitir,
     case H.Hoe: m.aqui(emitir, P.mangoMedio, inc); return cabeza(P.hojaAzada);
     case H.Sickle: m.aqui(emitir, P.mangoCorto, inc); return cabeza(P.hojaHoz);
     case H.Clay: m.aqui(emitir, P.barro, inc); return;
+    // Fase 9, tramo 9c: las armas (A_GEAR con MANO_ARMA; el bit 14 es "gastada": la cabeza más oscura y mellada).
+    case MANO_ARMA.lanzaGuerra:
+      m.aqui(emitir, P.astaGuerra, inc);
+      if (estiloColor >= 0) m.aqui(emitir, P.tiraGuerra, inc, estiloColor);
+      return void m.aqui(emitir, P.puntaGuerra, inc, armaTinte, undefined, armaMella);
+    case MANO_ARMA.maza: m.aqui(emitir, P.mangoMedio, inc); return void m.aqui(emitir, P.cabMaza, inc, armaTinte, undefined, armaMella);
+    case MANO_ARMA.honda: return void m.aqui(emitir, P.honda, a);
+    case MANO_ARMA.hacha: m.aqui(emitir, P.mangoMedio, inc); return void m.aqui(emitir, P.hojaHacha, inc, armaTinte, undefined, armaMella);
+    case MANO_ARMA.hoja:
+      m.aqui(emitir, P.hojaDura, inc, armaTinte);
+      if (alto) m.aqui(emitir, P.filo, inc);
+      return;
   }
 }
+
+/** Fase 9, tramo 9c: el tinte del arma de la mano (bits 6–9) y su mella (bit 14), y el color de la colonia para la tira. */
+let armaTinte = 0, armaMella = 1, estiloColor = -1;
 
 const capas = new Capas();
 const visita: ColonoVista = { id: -1, person: 0, x: 0, y: 0, z: 0, yaw: 0, act: IDLE, flags: 0, gear: 0, mood: 0, hunger: 0 };

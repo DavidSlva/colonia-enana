@@ -1278,6 +1278,16 @@ function onTileInfo(t: TileMsg): void {
       toast(`Guardar: ${["poco", "lo justo", "de sobra"][nivel] ?? "lo justo"}.`);
     }),
   );
+  // Fase 9, tramo 9c: "Armar a todos" en el estante de armas.
+  thingBody.querySelectorAll<HTMLButtonElement>('[data-act="armar"]').forEach((b) =>
+    b.addEventListener("click", () => {
+      const on = b.dataset.on === "1";
+      feedback.emit("ui.tap", {});
+      dlgThing.close();
+      send({ type: "armar", on });
+      toast(on ? "⚔ Todos los adultos se arman." : "Solo se arma la guardia.");
+    }),
+  );
   // Fase 6g, tramo 2: el encargo de tres toques y el ✖ de cada encargo (src/client/elab-ui.ts).
   void cargarElabUi().then(({ cablearEncargo }) => cablearEncargo(thingBody, (o) => (feedback.emit("ui.tap", {}), send({ type: "encargo", ...o })), (txt) => (dlgThing.close(), toast(txt))));
   // Fase 6f: Cultivo ▾ y "Dejar vacío" en la tarjeta del bancal.
