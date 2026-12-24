@@ -35,6 +35,13 @@ export interface Injury {
   w?: number;
   f?: number;
   o?: string;
+  /**
+   * Enfermería (contrato EZ0, src/core/enfermeria/api.ts; los escriben E1 y E2, hoy nadie): `k` clase de la herida,
+   * `q` puntos de la última atención (0..100), `t` tick en que se atendió. Ausentes = como hoy (sin subir SAVE_VERSION).
+   */
+  k?: import("../enfermeria/api").ClaseHerida;
+  q?: number;
+  t?: number;
 }
 
 /** Evento encadenado programado: plantilla, tick y actores heredados. */

@@ -2,15 +2,8 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (13)
+## Fallan ahora (6)
 
-- ⚡ guardado y costo > la hora del humo y el día del aire con 500 N0 y 10 000 N1 (128×128×10, 40 cuartos con hoguera) · `core/aire.test.ts` · desde 2026-12-24
-- ⚡ sin picos en un mapa grande (PERF-MAPA-01 y PERF-MAPA-03) > 192 × 192 × 24 con 500 N0 + 10 000 N1: asignación, personas y caminos sin ticks largos · `core/mapa-grande.test.ts` · desde 2026-12-24
-- ⚡ mapa local: clima y fauna > la fauna depende del bioma, la vida y el peligro · `core/mapa-local.test.ts` · desde 2026-12-24
-- ⚡ calidad de los cuartos (regla 6) > cuesta poco: la calidad de un cuarto de 64 casillas, con caché de su geometría · `core/obras-talleres.test.ts` · desde 2026-12-24
-- ⚡ ruinas en la partida > la tablilla de una deuda vieja: pedirla deja la deuda en la cuenta del comercio · `core/historia/ruinas.test.ts` · desde 2026-12-24
-- ⚡ vida: un siglo > 100 años sin pantalla: no se cuelga, tarda < 60 s y deja una población plausible · `core/people/life.test.ts` · desde 2026-12-24
-- ⚡ fase 7, tramo 2: guardar y seguir, costo > con 500 adultos creyentes, la pasada del día sigue costando poco · `core/sociedad/sociedad2.test.ts` · desde 2026-12-24
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -22,8 +15,7 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
-| [12-24 00:40](corridas/2026-12-24_004027_rapidas.md) | ⚡ rápidas | 661dc35* | 1118 / **7** | 11 min 33 s | 2 fallas nuevas, 4 arregladas, −39 % |
-| [12-24 00:22](corridas/2026-12-24_002212_rapidas-parcial.md) | ⚡ rápidas (parcial) | 661dc35* | 23 / **3** | 31.4 s | 3 fallas nuevas |
+| [12-24 00:21](corridas/2026-12-24_002140_rapidas-parcial.md) | ⚡ rápidas (parcial) | db64184* | 119 / 0 | 3 min 13 s | — |
 | [12-23 23:48](corridas/2026-12-23_234831_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9961053 | 124 / 0 | 3 min 47 s | — |
 | [12-23 23:47](corridas/2026-12-23_234734_rapidas-parcial.md) | ⚡ rápidas (parcial) | 0c59062 | 13 / 0 | 1 min 48 s | — |
 | [12-23 23:45](corridas/2026-12-23_234540_rapidas-parcial.md) | ⚡ rápidas (parcial) | 0c59062 | 82 / 0 | 1 min 32 s | — |

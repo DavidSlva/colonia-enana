@@ -55,6 +55,9 @@ import {
 } from "../../content/formas";
 import { gradoDe6, porque, puntosAnimo, puntosCostumbre, suerte, type CausaCtx } from "./calidad";
 import { EstadoOficios, oficiosDia, responderMaterial, mueblesDe, cuadrarMantas, TINA_DIAS } from "./oficios";
+import { ARMAS_DESDE, armaDe } from "../../content/formas";
+import { instalarArmas, ARMERO, FAM_ARMAS } from "./armas";
+import { OBJ_ARMERO } from "../systems/vista";
 
 export const ELAB_BLOB = "elaboracion";
 /**
@@ -215,6 +218,8 @@ export interface ElabTarjeta {
   aviso: string;
   /** Familia de la reserva y su nivel (0..2), si se ajusta aquí. */
   reserva?: { fam: number; nivel: number; porque: string };
+  /** Fase 9, tramo 9c: "Armar a todos" en el estante de armas (lo decide el jugador), con lo que cuesta. */
+  armar?: { on: boolean; porque: string };
   /** La mejor pieza (su porqué). */
   mejor?: string;
   /** Tramo 2: los encargos abiertos (texto) y lo que se puede encargar aquí (tres toques). */
@@ -244,6 +249,21 @@ export interface EncargarVista {
   mats: { m: number; nombre: string; n: number; rara: boolean }[];
   personas: { pid: number; nombre: string }[];
   lleno: boolean;
+}
+
+/**
+ * Fase 9, tramo 9c: lo que la elaboración le pide a las armas (src/core/elaboracion/armas.ts, `Armas`), sin importar
+ * su clase (así index.ts no depende de ella para los tipos).
+ */
+export interface ArmasElab {
+  aHacer(): number;
+  material(f: number, elegirPiedra: (need: number) => number): number;
+  run(): void;
+  tarjeta(): ElabTarjeta;
+  ficha(a: number): string;
+  nivel(n: number): void;
+  /** La mano del 3D cuando se arma (A_GEAR con el arma, la rodela y el casco); 0 si no lleva nada. */
+  gear(a: number): number;
 }
 
 interface SavedElab {
@@ -302,6 +322,8 @@ interface SavedElab {
   mtros?: number[][];
   prueba?: number[];
   pruebaNo?: number[][];
+  /** Fase 9, tramo 9c (dentro del FORMAT 4, opcional): [nivel de la reserva de armas, armar a todos]; falta = [1, 0]. */
+  arm?: number[];
   /** FORMAT 4 (E5 a E8): el estado de los oficios (EstadoOficios.toJSON) y las esperas de la carta de piedra buena. */
   of?: number[];
   ofNo?: number[][];
@@ -411,6 +433,10 @@ export class Elaboracion {
   pruebaNo = new Map<number, number>();
   /** E5 a E8 (oficios.ts): la tina, el hilo, la tela, las mantas, los muebles y la carta de piedra buena. */
   of = new EstadoOficios();
+  /** Fase 9, tramo 9c (armas.ts): el módulo de las armas, el nivel de su reserva y "Armar a todos" (lo decide el jugador). */
+  armas: ArmasElab | null = null;
+  nivelArmas = 1;
+  armarTodos = false;
   /** Sube cuando cambia algo que la pantalla muestra. */
   version = 0;
   private rngE: ReturnType<Sim["stream"]> | null = null;
@@ -572,6 +598,7 @@ export class Elaboracion {
       : f === Forma.Odre ? 40 // sorbos de un día (se rellena en el agua)
       : f === Forma.Abrigo ? ABRIGO_DUR
       : f === Forma.Banco ? 60000
+      : f >= ARMAS_DESDE ? (armaDe(f)?.dura ?? TOOL_DURABILITY)
       : TOOL_DURABILITY;
     let d = Math.floor((base * GRADOS[g].dura * (MATERIALES[mat]?.dura ?? 100)) / 10000);
     if (pulida) d = Math.floor((d * 3) / 2);
@@ -736,7 +763,7 @@ export class Elaboracion {
   }
 
   /** Una pasada de trabajo con la pieza `k`: baja el desgaste, avisa en "por romperse" y se rompe al llegar a 0. */
-  private gastar(k: number, a: number): void {
+  gastar(k: number, a: number): void {
     const antes = this.tramo(k);
     if (this.dur[k] > 0) this.dur[k]--;
     const sim = this.sim;
@@ -952,7 +979,8 @@ export class Elaboracion {
   /**
    * Lo próximo que hará quien talla (en orden): atar lo que está por romperse, el encargo más viejo, el banco pedido,
    * la herramienta que más falta (con la azada primero si un bancal la pide), el odre, el abrigo y la cuerda. -1 nada.
-   * Devuelve un código: 0 atar, 1 encargo, 2 banco, 3 herramienta, 4 odre, 5 abrigo, 6 cuerda.
+   * Devuelve un código: 0 atar, 1 encargo, 2 banco, 3 herramienta, 4 odre, 5 abrigo, 6 cuerda, 7 arma (fase 9, tramo
+   * 9c: la última, después de todo lo demás).
    */
   private proxima(): number {
     if (this.porAtar() >= 0) return 0;
@@ -964,6 +992,7 @@ export class Elaboracion {
     if (this.abrigosPide() > c[Forma.Abrigo] && this.hayMaterial(Forma.Abrigo)) return 5;
     const sa = stoneAgeOf(this.sim);
     if (this.cuerda < this.cuerdaPide() && sa && sa.fuel >= 2) return 6;
+    if (this.armas && this.armas.aHacer() >= 0) return 7;
     return -1;
   }
 
@@ -1061,12 +1090,17 @@ export class Elaboracion {
     } else if (que === 2) f = Forma.Banco;
     else if (que === 4) f = Forma.Odre;
     else if (que === 5) f = Forma.Abrigo;
+    else if (que === 7) f = this.armas ? this.armas.aHacer() : -1;
     else f = this.aHacer();
     if (f < 0) return;
     // Material (y lo que se gasta).
     let mat = MAT_PIEDRA;
     let flags = 0;
-    if (f === Forma.Cesto) {
+    if (f >= ARMAS_DESDE) {
+      // Fase 9, tramo 9c: el arma gasta lo suyo (piedra escogida, cuerda, mimbre, cuero o piel) en armas.ts.
+      mat = this.armas ? this.armas.material(f, (need) => this.elegirPiedra(need)) : -1;
+      if (mat < 0) return;
+    } else if (f === Forma.Cesto) {
       if (!sa || sa.fuel < 1) return;
       sa.fuel--; // un haz de tallos (la hoguera tiene prioridad: solo con lo que sobra hoy)
       // E4: con la cestería, el cesto grande de mimbre (dura el doble y lleva más).
@@ -1127,7 +1161,7 @@ export class Elaboracion {
     // fuego, −1; al aire, −2. La ropa y el odre se cosen sentado junto al fuego: el lugar es el del fuego.
     const tl = obrasOf(sim)?.tallerDeOficio(TallerTipo.Tallado) ?? null;
     const lugar = tl && pos === tl.pos ? tl.lugar : stoneAgeSystemOf(sim)?.hearthBesideAny?.(pos) ? -1 : -2;
-    const herr = f === Forma.Odre || f === Forma.Abrigo ? (sa && sa.bone >= 0 && this.sabe("aguja") ? 0 : SIN_HERR) : herrG < 0 ? SIN_HERR : HERR_PUNTOS[herrG];
+    const herr = f === Forma.Odre || f === Forma.Abrigo || (f >= ARMAS_DESDE && FORMAS[f].clase === "cuero") ? (sa && sa.bone >= 0 && this.sabe("aguja") ? 0 : SIN_HERR) : herrG < 0 ? SIN_HERR : HERR_PUNTOS[herrG];
     const fam = FORMAS[f].fam;
     const pts = this.puntos(pid, herr, lugar, MATERIALES[mat].puntos, fam);
     // Tramo 3: la mano encendida suma +3 (un punto más que se dice) en sus próximas tres piezas, y la que llega a "de
@@ -1138,6 +1172,7 @@ export class Elaboracion {
     let g = gradoDe6(pts);
     if (mano && g >= Grado.Maestro) g = Grado.Obra;
     const k = this.nueva(f, mat, g, pts, pid, flags, herrG);
+    if (f >= ARMAS_DESDE) this.holder[k] = ARMERO; // al estante de armas
     if (g >= Grado.Bueno && this.sabe("firma") && (sim.people?.skillLevel(pid, ARTESANIA) ?? 0) >= 5) this.flags[k] |= FL_FIRMA;
     this.sumarCostumbre(pid, fam);
     this.aprendiz(a, pid);
@@ -1844,6 +1879,7 @@ export class Elaboracion {
     }
     this.cocer();
     this.sincronizarObjetos();
+    this.armas?.run();
     if (sim.tick % TICKS_PER_DAY < ELAB_PERIOD) this.dia();
   }
 
@@ -2348,6 +2384,8 @@ export class Elaboracion {
     if (pid0 >= 0 && pid0 === this.of.carpintero) extra.push(OFICIOS.fichaCarpintero);
     if (pid0 >= 0 && pid0 === this.of.curte && this.of.tinaN > 0)
       extra.push(OFICIOS.fichaCurte(this.of.tinaN, Math.max(1, Math.ceil((this.of.tinaHasta - sim.tick) / TICKS_PER_DAY))));
+    const ar = this.armas && a >= 0 ? this.armas.ficha(a) : "";
+    if (ar) extra.push(ar);
     if (extra.length) out.mano = extra.join(" ");
     const c = a >= 0 && a < this.cinto.length ? this.cinto[a] : -1;
     // Ficha G32: dice de qué es (piel, cuero curtido o tela); el abrigo de cuero curtido trae abarcas.
@@ -2396,6 +2434,7 @@ export class Elaboracion {
       return { titulo: ELAB.banco, lineas, aviso: "" };
     }
     if (o.t === OBJ_VASIJAS) return this.tarjetaVasijas();
+    if (o.t === OBJ_ARMERO) return this.armas ? this.armas.tarjeta() : null;
     return this.tarjetaOficio(o);
   }
 
@@ -2544,7 +2583,7 @@ export class Elaboracion {
     }
     // La mejor pieza (su porqué: nunca miente).
     let best = -1;
-    for (let k = 0; k < this.n; k++) if (!(this.flags[k] & FL_LIBRE) && (best < 0 || this.grado[k] > this.grado[best])) best = k;
+    for (let k = 0; k < this.n; k++) if (!(this.flags[k] & FL_LIBRE) && this.forma[k] < ARMAS_DESDE && (best < 0 || this.grado[k] > this.grado[best])) best = k;
     const pv = best >= 0 ? this.piezaVista(best) : null;
     const aviso = this.faltaDias >= FALTA_DIAS ? ELAB.faltaReserva(pide - hay, this.sinHerramienta() || "trabajadores") : "";
     // Tramo 2: la cuerda, los odres y los abrigos guardados.
@@ -2628,6 +2667,7 @@ export class Elaboracion {
 
   /** Orden "reserva": el ajuste de tres niveles de una familia. */
   command(fam: number, nivel: number): void {
+    if (fam === FAM_ARMAS) return this.armas?.nivel(nivel);
     if ((fam !== FAM_HERR && fam !== FAM_VASIJAS) || !Number.isInteger(nivel) || nivel < 0 || nivel > 2) return;
     if (this.nivel[fam] === nivel) return;
     this.nivel[fam] = nivel;
@@ -2831,6 +2871,8 @@ export class Elaboracion {
       humedoDia: this.humedoDia,
       abrigoDia: this.abrigoDia,
       dotacion: this.dotacion,
+      // Fase 9, tramo 9c: solo si no es lo de siempre (una partida sin armas guarda lo mismo que antes).
+      ...(this.nivelArmas !== 1 || this.armarTodos ? { arm: [this.nivelArmas, this.armarTodos ? 1 : 0] } : {}),
     } as SavedElab;
     const u8 = new TextEncoder().encode(JSON.stringify(o));
     return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
@@ -2850,7 +2892,7 @@ export class Elaboracion {
       const f = int(r[0]);
       const mat = int(r[1]);
       const g = int(r[2]);
-      if (f < 0 || f >= NUM_FORMAS || mat < 0 || mat >= MATERIALES.length || g < 0 || g > Grado.Obra) continue;
+      if (f < 0 || f >= FORMAS.length || mat < 0 || mat >= MATERIALES.length || g < 0 || g > Grado.Obra) continue;
       const k = this.n++;
       deFila[fila] = k;
       this.forma[k] = f;
@@ -2869,7 +2911,9 @@ export class Elaboracion {
       this.sitio[k] = Array.isArray(x) ? int(x[0], -1) : -1;
       this.nid[k] = Array.isArray(x) ? Math.max(0, int(x[1])) : 0;
       const hu = this.hueco(f);
-      if (h === MUEBLE && f === Forma.Banco) this.holder[k] = MUEBLE;
+      // Fase 9, tramo 9c: las armas no van en la mano de trabajo: en quien se arma o en el estante.
+      if (f >= ARMAS_DESDE) this.holder[k] = h >= 0 && h < ag.capacity ? h : ARMERO;
+      else if (h === MUEBLE && (f === Forma.Banco || f >= Forma.Mesa)) this.holder[k] = MUEBLE; // (los muebles de E7 también: antes volvían a la repisa al cargar)
       else if (h === EXPUESTA) this.holder[k] = EXPUESTA;
       else if (h >= 0 && h < hu.length && hu[h] < 0) {
         this.holder[k] = h;
@@ -2928,6 +2972,8 @@ export class Elaboracion {
     this.humedoDia = int(o.humedoDia, -1);
     this.abrigoDia = int(o.abrigoDia, -1);
     this.dotacion = Math.max(0, Math.min(100, int(o.dotacion)));
+    this.nivelArmas = Math.max(0, Math.min(2, int(o.arm?.[0], 1)));
+    this.armarTodos = int(o.arm?.[1]) === 1;
     o.oficio.forEach((x, a) => {
       if (a < this.oficio.length) this.oficio[a] = Math.max(0, Math.min(NUM_FORMAS, int(x)));
     });
@@ -2989,7 +3035,7 @@ export function parseElabBlob(buf: ArrayBuffer): SavedElab {
   const arr = (v: unknown) => (Array.isArray(v) ? (v as number[]) : []);
   const opt = <T>(v: unknown): T | undefined => (v === undefined ? undefined : (v as T));
   return {
-    ...(o.v === ELAB_FORMAT ? { of: opt<number[]>(o.of), ofNo: opt<number[][]>(o.ofNo) } : {}),
+    ...(o.v === ELAB_FORMAT ? { of: opt<number[]>(o.of), ofNo: opt<number[][]>(o.ofNo), arm: opt<number[]>(o.arm) } : {}),
     ...(o.v === ELAB_FORMAT || o.v === 3
       ? {
           mano: opt<number[][]>(o.mano), manoDias: opt<number[][]>(o.manoDias), obrasN: opt<number>(o.obrasN),
@@ -3136,6 +3182,7 @@ export function installElaboracion(sim: Sim, st: SystemsState): Elaboracion | un
   sim.addSystem({ name: "elaboracion", period: ELAB_PERIOD, offset: 37, run: () => e.run() });
   sim.saveHooks.set(ELAB_BLOB, () => e.serialize());
   sim.settleHooks.push(() => cuadrarMantas(e));
+  instalarArmas(sim, e, st); // fase 9, tramo 9c: da ArmasHook
   return e;
 }
 

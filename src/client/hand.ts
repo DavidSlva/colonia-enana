@@ -11,7 +11,7 @@ import { Activity } from "../core/agents";
 import { Mark } from "../core/map";
 import type { Sim } from "../core/sim";
 import { saberOf } from "../core/saber";
-import { stoneAgeOf, systemsState } from "../core/systems";
+import { stoneAgeOf, systemsState, isDrafted } from "../core/systems";
 import {
   JOB_BURY, JOB_CARVE, JOB_COCER, JOB_COOK, JOB_COSECHAR, JOB_ESCARDAR, JOB_FISH, JOB_FORAGE, JOB_FUEL, JOB_HUNT, JOB_SEMBRAR,
   JOB_POZO, JOB_ACEQUIA, JOB_CAMA, JOB_NASA, JOB_TAPAR,
@@ -82,6 +82,16 @@ export function handFor(kind: number, activity: number, hasTool: boolean, knows:
  */
 export function gearOf(sim: Sim, a: number): number {
   const h = handOf(sim, a);
+  // Fase 9, tramo 9c: quien se arma lleva el arma, la rodela y el casco (src/core/elaboracion/armas.ts): el reclutado
+  // siempre; la guardia y los demás armados cuando no tienen herramienta en la mano (vigilan, caminan, descansan).
+  const ar = elaboracionOf(sim)?.armas;
+  if (ar && (h === Hand.None || isDrafted(sim, a))) {
+    const g = ar.gear(a);
+    if (g) {
+      lastGear = null;
+      return g;
+    }
+  }
   if (h === Hand.None || !lastGear) return h;
   const g = lastGear;
   lastGear = null;
