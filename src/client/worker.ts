@@ -75,6 +75,7 @@ import { answerCronica } from "./cronica-data";
 import { gearOf } from "./hand";
 import { elaboracionOf } from "../core/elaboracion";
 import { oficiosNivel, vestido } from "../core/elaboracion/oficios";
+import { defensaOf } from "../core/defensa";
 import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
 import { historiaVista, historiaDe, conRuinas, ruinasOf, linajeDe, resumenAntes } from "../core/historia";
@@ -404,6 +405,9 @@ function snapshot(): void {
     const plane = m.w * m.h;
     snap.semillero = si >= 0 && Math.floor(si / plane) === z ? Int32Array.of(si % m.w, Math.floor((si % plane) / m.w), sv!.fill) : new Int32Array(0);
   }
+  // Fase 9, tramo 9b: la defensa del nivel visible (puerta, vigía, trampas, campamento enemigo, guardia, caídos).
+  const dfc = defensaOf(sim)?.capa(z);
+  if (dfc && dfc.length) snap.defensa = dfc;
   if (tres) {
     // Vista 3D: los colonos de los niveles pedidos van aparte (`tres.agents`); `snap.agents` sigue siendo del nivel visible.
     const tz0 = Math.max(0, tres.z0), tz1 = Math.min(m.d - 1, tres.z1);
@@ -439,6 +443,7 @@ function snapshot(): void {
     ...(snap.plots ? [snap.plots.buffer] : []), ...(snap.semillero ? [snap.semillero.buffer] : []),
     ...(snap.vista ? [snap.vista.buffer] : []),
     ...(snap.rarezas ? [snap.rarezas.buffer] : []),
+    ...(snap.defensa ? [snap.defensa.buffer] : []),
   ]);
   dirty = false;
   lastSnap = performance.now();
@@ -1357,6 +1362,7 @@ function slowInfo(): SlowInfo {
     visitors: visitorCamps(),
     trato: comercioOf(sim!)?.slow() ?? null,
     hecho: elaboracionOf(s)?.hechoVista() ?? null,
+    defensa: defensaOf(s)?.slow() ?? null,
     thirst: aguaOf(s)?.thirstView() ?? null,
     obras: obrasSlow(),
     piedras: construirOf(s)?.piedrasView() ?? [],

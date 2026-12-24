@@ -5313,6 +5313,20 @@ Cada ficha dice qué se ve **en 3D** (modelo low-poly por código, color por vé
 - **W18 · Muro con almenas y torre** (Hierro). *Vista:* muro de mampuesto con dientes y una torre cuadrada en la boca. *Mecánica:* el ×1,5 del lugar y altura para los honderos; el planificador los propone en la boca más usada. *Historia:* la torre con nombre.
 - **W19 · El polvo que truena** (Pólvora, era 6; saber nuevo **"Polvo que truena"**: salitre de las cuevas de murciélagos, carbón y azufre). *Vista:* barriles chicos marcados en un cuarto apartado y sin fuego; la **carga** en un agujero de la roca que abre una galería de golpe con una nube; después, la bombarda en la torre. *Mecánica:* primero sirve para **cavar** (abre roca dura de un golpe, con peligro de derrumbe que se avisa); después, para la guerra: rompe puertas y muros, y los muros altos dejan de bastar (la defensa pasa a muros gruesos y bajos); el cuarto de la pólvora puede volar (aviso por humedad o fuego cerca). *Historia:* el primero que la probó y lo que perdió.
 
+#### Ficha 9b · Cómo se ve la defensa (tramo 9b, 23 dic 2026, antes del código)
+
+Lo que el tramo 9b pone en 3D para W4 a W10, W13 a W15 y la guardia, mientras la 9f arma el panel ⚔ y los modelos de las armas (W1 a W3). Todo sale de una sola capa, `Snapshot.defensa` (de a seis enteros: tipo, x, y, a, b, c; la arma `defensaOf(sim).capa(z)` y la dibuja `src/tres/modelos/defensa.ts`), con una muestra por estado en `inventario.ts` (grupo "Defensa (fase 9b)"):
+
+- **Puerta de la boca (W4):** dos postes oscuros y siete tablas; con la **tranca**, el travesaño cruzado; golpeada, se inclina hacia afuera según el aguante que le queda. Sin puerta, la boca cerrada es una **barricada** de piedras y troncos.
+- **Mojón del vigía (W5):** tres piedras apiladas con el cuerno de hueso; de noche, una tea; con amenaza, un banderín rojo.
+- **Zanja de puntas (W6):** la franja oscura en el camino; cuando el clan ya la conoce, las estacas quedan al aire (ya no engaña).
+- **Humo en la boca (W7):** el montón de ramas verdes junto al pie de la boca. **Techo suelto (W7b):** dos puntales y su viga en la galería.
+- **Poste de golpes (W8)** con su fardo y el piso pisado; **estandarte (W9)** con la tela que ondea; **piedra de los caídos (W14)** con una muesca por muerto (hasta diez).
+- **Campamento enemigo (W10):** tiendas cónicas del color del clan (la del jefe más grande y con banderín) y la fogata; los enemigos, figuras con lanza del color del clan (el jefe con cresta roja), hasta 40; las bestias, cuadrúpedos oscuros de ojos rojos. Llegan por el borde, acampan frente a la boca, golpean y se van por el mismo camino.
+- **Por colono (guardia, W13, W15):** la guardia con escudo y casco solo si no está la 9c (con ella, la rodela y el casco de verdad los dibuja el colono por `A_GEAR`); el caído con herida de muerte sobre una manta roja con una marca que late encima; las secuelas (muleta, parche, mano vendada, cicatriz); los cautivos, sentados con su soga, del tinte de su clan.
+- **Lo que aún no está** (fantasma, en obra) usa el material fantasma de las obras solas.
+- **Pantalla:** Menú → 🛡 Defensa (`src/client/defensa-ui.ts`, con `import()`): los tres niveles de la guardia con cuántos va cada uno y lo que cuesta, quiénes están (Sacar), armar a todos, techo suelto, anegar la vega (cada uno dice lo que pierde), las obras de defensa con Quitar y No aquí, los que están a la puerta y lo que ven de nosotros. La carta de la postura es la carta de siempre (pausa: gravedad "amenaza") con "lo que se espera" en su "¿Por qué?".
+
 ### Ficha 9d · La guerra en el mapa del mundo (cimiento 19, 23 de diciembre de 2026, antes del código del tramo)
 
 El mapa del mundo sigue siendo un panel en 2D (recomendación del diseño: la vista 3D es de la colonia). Lo nuevo se lee por **forma, color y cifra**, sin depender solo del color:

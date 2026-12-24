@@ -137,6 +137,7 @@ export function onOrBeside(kind: number): boolean {
 export function skillOfMark(mark: Mark | number): number {
   if (mark === Mark.Quitar || mark === Mark.Muro || mark === Mark.Suelo) return SKILL_CONSTRUCCION;
   if (mark === Mark.Pulir || mark === Mark.Grabar) return SKILL_ARTESANIA;
+  if (mark === JOB_DEFENSA) return SKILL_CONSTRUCCION;
   if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO || mark === JOB_TAPAR) return SKILL_CONSTRUCCION;
   if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH || mark === JOB_NASA || isFarmJob(mark)) return SKILL_AGRICULTURA;
   if (mark === JOB_HUNT || mark === JOB_EXPLORAR) return SKILL_COMBATE;
@@ -161,3 +162,10 @@ export const ACTIVE_SKILLS: readonly number[] = [SKILL_MINERIA, SKILL_AGRICULTUR
  */
 export const JOB_AMANSAR = 76;
 export const JOB_CUIDAR = 77;
+
+/**
+ * Fase 9, tramo 9b (src/core/defensa): levantar una obra de defensa (puerta de la boca, mojón del vigía, zanja de
+ * puntas, humo en la boca, poste de golpes, estandarte, piedra de los caídos, puntales del techo suelto). Construcción;
+ * se trabaja desde una vecina. Número alto a propósito (los demás tramos agregan trabajos en paralelo).
+ */
+export const JOB_DEFENSA = 80;
