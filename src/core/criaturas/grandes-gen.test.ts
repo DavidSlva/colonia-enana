@@ -10,6 +10,7 @@ import { Mat } from "../materials";
 import { cleanSite } from "../lugar";
 import { generarHistoria, parecido } from "../historia/gen";
 import { conRuinas, encodeHistoria, lineaSuceso, parseHistoriaBlob, type HistoriaPrevia } from "../historia";
+import { HISTORIA_GEN_VERSION } from "../historia/api";
 import { Water, type World } from "../world/gen";
 import { APETITOS, GRANDES_CERCA_CELDAS, GRANDES_CERCA_MAX, GRANDES_POR_MUNDO, type GrandeDef } from "./api";
 import { grandesAparte, grandesDe, huellaBestiario, leyendaDe, textoGrande } from "./grandes-gen";
@@ -59,14 +60,14 @@ describe("las Grandes en la historia (C3)", () => {
       expect(v1.sucesos.some((s) => s.g !== undefined || s.k.startsWith("bestia_") || s.causa === "bestia")).toBe(false);
       expect(huellaBytes(v1)).toBe(h);
     }
-    expect(() => generarHistoria(generateWorld(1), "media", 3)).toThrow();
+    expect(() => generarHistoria(generateWorld(1), "media", 4)).toThrow();
   });
 
   it("bestiario por mundo: en 20 mundos, de 4 a 10 Grandes con nombre, guarida que les va, apetito y leyenda", () => {
     const huellas = [];
     for (let k = 0; k < mundos.length; k++) {
       const W = mundos[k], h = historias[k];
-      expect(h.v).toBe(2);
+      expect(h.v).toBe(HISTORIA_GEN_VERSION); // MD6 subió la historia a la v3 (los dioses van aparte: la huella de la v2 no cambia)
       const gs = grandesDe(W, h);
       expect(gs.length).toBeGreaterThanOrEqual(GRANDES_POR_MUNDO[0]);
       expect(gs.length).toBeLessThanOrEqual(GRANDES_POR_MUNDO[1]);
