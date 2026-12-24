@@ -17,6 +17,7 @@
  * Los ids se guardan en partidas: agregar al final, nunca reordenar ni reutilizar. Texto propio.
  */
 import type { DescubrimientoDef } from "../core/saber/api";
+import { SABER_METAL } from "./metal";
 
 /** Qué deja de andar si se pierde cada clave que habilita algo (para la vista y las cartas de aviso). */
 export const LOSS_TEXT: Readonly<Record<string, string>> = {
@@ -1146,6 +1147,8 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
       pendiente: "La niebla fría sobre la tumba y el muerto translúcido sentado frente a quien habla (MD5).",
     },
   },
+  // Fase 10, tramo 10a (src/content/metal.ts): el Bronce en el núcleo, salidos de SABER_FUTURO.
+  ...SABER_METAL,
 ];
 
 /**
@@ -1300,76 +1303,6 @@ export const SABER_FUTURO: readonly SaberFuturo[] = [
     vista: "El camino de piedra apisonada, la rampa con rodadas y los tablones en el barro.",
     requires: ["rueda"],
     tramo: "10b",
-  },
-  {
-    id: "carbon_lena",
-    name: "Leña dormida",
-    era: "bronce",
-    unlocks: ["carbonera"],
-    text: "La leña que se duerme bajo tierra despierta el doble de caliente: la única que funde.",
-    vista: "La carbonera con su humo blanco, gris o azulado y los tocones del bosque talado.",
-    requires: ["brasa_dormida", "galeria"],
-    tramo: "10a",
-  },
-  {
-    id: "fuego_roca",
-    name: "Fuego contra la roca",
-    era: "bronce",
-    unlocks: ["fuego_roca"],
-    text: "Calentar la roca dura y echarle agua para que se raje: rápido, pero llena de humo.",
-    vista: "La hoguera pegada a la pared, la roca roja que se raja y el vapor.",
-    requires: ["fuego", "galeria"],
-    tramo: "10a",
-  },
-  {
-    id: "cobre_frio",
-    name: "Cobre a golpes",
-    era: "bronce",
-    unlocks: ["cobre_frio"],
-    text: "Martillar el cobre en frío: cuentas, punzones y anzuelos.",
-    vista: "Cuentas rojizas al cuello y la tierra verde en la boca de la galería.",
-    requires: ["piedra_pulida"],
-    tramo: "10a",
-  },
-  {
-    id: "fuelle",
-    name: "Odre que sopla",
-    era: "bronce",
-    unlocks: ["fuelle"],
-    text: "Un cuero que sopla aviva el horno hasta que funde.",
-    vista: "El fuelle de piel junto al horno y quien lo pisa.",
-    requires: ["corral", "horno"],
-    tramo: "10a",
-  },
-  {
-    id: "fundicion",
-    name: "Piedra que sangra",
-    era: "bronce",
-    unlocks: ["fundicion", "cobre"],
-    text: "La mena verde se funde y corre: lingotes de cobre.",
-    vista: "El horno de fundir con su resplandor, la escoria amontonada y el lingote.",
-    requires: ["cobre_frio", "fuelle", "carbon_lena"],
-    tramo: "10a",
-  },
-  {
-    id: "cobre_ajo",
-    name: "Cobre que huele a ajo",
-    era: "bronce",
-    unlocks: ["bronce_gris"],
-    text: "La veta gris da un metal más duro, y un humo blanco que enferma a quien funde.",
-    vista: "El humo blanco sobre el horno y el tinte gris del metal.",
-    requires: ["fundicion"],
-    tramo: "10a",
-  },
-  {
-    id: "bronce",
-    name: "Cobre casado",
-    era: "bronce",
-    unlocks: ["bronce", "colada"],
-    text: "Cobre con estaño: el metal duro de la era, si el estaño llega.",
-    vista: "El molde que se rompe, la primera hacha de bronce y el lingote de estaño con orejas.",
-    requires: ["fundicion"],
-    tramo: "10a",
   },
   {
     id: "runas",
@@ -1797,4 +1730,6 @@ export const FUERA_DE_HISTORIA: ReadonlySet<string> = new Set([
   "palabra_que_pide", "velar", "marca_tallada", "runas_sostienen",
   // "Magia y dioses", MD4: la Mezcla y la Callada.
   "olla_que_cura", "dicen_los_callados",
+  // Fase 10, tramo 10a: el Bronce en el núcleo.
+  "carbon_lena", "fuego_roca", "cobre_frio", "fuelle", "fundicion", "cobre_ajo", "bronce",
 ]);

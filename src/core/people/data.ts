@@ -488,6 +488,11 @@ export const THOUGHTS = [
   // Fase 8e, tramos C5c y C5d (criaturas/piezas.ts y elaboracion): el abrigo de piel blanca y el trofeo propio.
   { id: "abrigo_blanco", label: "Pasó la helada en su abrigo de piel blanca", mood: 4, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "trofeo_propio", label: "Su trofeo cuelga en la repisa", mood: 6, duration: D * 8, stack: 1, stackPct: 0, memory: "El trofeo de su caza" },
+  // Fase 10, tramo 10a (src/core/metal): la carbonera, la fundición y el bronce.
+  { id: "vio_correr_cobre", label: "Vio correr el cobre del horno", mood: 6, duration: D * 3, stack: 1, stackPct: 0, memory: "El primer cobre" },
+  { id: "quemo_colada", label: "Se quemó las manos con la colada", mood: -6, duration: D * 3, stack: 1, stackPct: 0, memory: "La colada que saltó" },
+  { id: "carbonera_ardio", label: "Se le quemó la carbonera", mood: -3, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "manos_tiemblan", label: "Le tiemblan las manos por el humo blanco", mood: -4, duration: D * 6, stack: 1, stackPct: 0, memory: "El humo que huele a ajo" },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

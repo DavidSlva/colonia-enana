@@ -49,6 +49,8 @@ export const enum Mark {
   Suelo = 6,
   /** Grabar una pared o un suelo pulidos con un tema de la tradición o la crónica. */
   Grabar = 7,
+  /** Fase 10, tramo 10a (MARCA_EDADES.fuegoRoca de edades/api.ts): abrir la roca con fuego (src/core/metal). */
+  FuegoRoca = 24,
 }
 
 /** Tamaño (potencia de 2) del registro de cambios de caminabilidad de GameMap. */

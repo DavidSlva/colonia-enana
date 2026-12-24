@@ -53,9 +53,15 @@ import { ADULT_AGE, CHILD_WORK_AGE, ELDER_AGE } from "../people/life";
 import { TICKS_PER_DAY } from "../calendar";
 import { eventsOf } from "../events";
 import { chronicle } from "../events/director";
+import { erasOf } from "../eras";
+import { lenguaOf } from "../idioma";
+import { hashString } from "../rng";
+import { noSirve, TALLER_VECES } from "../edades/api";
+import { METAL } from "../../content/metal";
 import type { SystemsState } from "../systems/state";
 import { DESCUBRIMIENTOS, LOSS_TEXT } from "../../content/saber";
 import {
+  ERAS,
   SABER_BLOB,
   SABER_STREAM,
   SaberEstado,
@@ -142,6 +148,19 @@ export function parseWhen(s: string | undefined): Cond[] {
   return out;
 }
 const WHEN = DEFS.map((d) => parseWhen(d.when));
+// --- Fase 10, tramo 10a: los campos nuevos de DescubrimientoDef (ensena, sirve, concepto, primeraVez) ---
+/**
+ * Primer descubrimiento de las eras 3 a 6 (los que traen `ensena`; los de antes no lo llevan). Mientras ninguno desde
+ * aquí se toque, el bloque se escribe con D_LEGADO descubrimientos: una partida sin las eras guarda lo mismo que antes
+ * (mismo `stateHash`), y un bloque de D_LEGADO carga sin recontar.
+ */
+const D_LEGADO = ((k: number) => (k < 0 ? D : k))(DEFS.findIndex((d) => d.ensena !== undefined));
+const W_LEGADO = Math.max(1, Math.ceil(D_LEGADO / 32));
+/** "taller": se aprende ayudando a un portador en su obra (TALLER_VECES), nunca de maestro y aprendiz. */
+const TALLER = DEFS.map((d) => d.ensena === "taller");
+/** Saber de las eras 3 a 6: no se indaga hasta que la colonia llega a su era. */
+const EDAD10 = DEFS.map((d) => d.ensena !== undefined);
+const SIRVE = DEFS.map((d) => parseWhen(d.sirve));
 
 const cmp = (a: number, op: Op, b: number) => (op === "<" ? a < b : op === "<=" ? a <= b : op === ">" ? a > b : op === ">=" ? a >= b : a === b);
 const idiv = (a: number, b: number) => Math.floor(a / b);
@@ -179,6 +198,10 @@ interface SaberBlob {
   fu?: string[];
   /** MD4: portadores a medias [d, persona, d, persona…], solo si hay alguno. */
   me?: number[];
+  /** 10a: ayudas en los saberes "taller" [clave, n, …]; nombres en la lengua [[id, palabra]]; cartas de "no sirve" dadas. */
+  ta?: number[];
+  co?: [string, string][];
+  ns?: string[];
 }
 
 /** Estado de la vuelta de tajadas: cuentas del día y de la vuelta, metas, bolsa de maestros y cargas (dispersas). */
@@ -538,6 +561,7 @@ export class SaberModule implements SaberApi {
     return this.isN0(p) && this.people.ageOf(p) >= ADULT_AGE;
   }
   private canLearn(p: number, d: number): boolean {
+    if (TALLER[d]) return false; // 10a: lo de taller se aprende ayudando
     return this.people.ageOf(p) >= (DEFS[d].common ? COMMON_LEARN_AGE : CHILD_WORK_AGE);
   }
 
@@ -812,7 +836,7 @@ export class SaberModule implements SaberApi {
     this.needTotal = 0;
     this.orphanWant.fill(0);
     for (let d = 0; d < D; d++) {
-      this.need[d] = this.state[d] === SaberEstado.Sabido ? Math.max(0, this.target(d) - this.carriers[d] - this.learners[d]) : 0;
+      this.need[d] = this.state[d] === SaberEstado.Sabido && !TALLER[d] ? Math.max(0, this.target(d) - this.carriers[d] - this.learners[d]) : 0;
       this.needTotal += this.need[d];
     }
     this.sortOrder();
@@ -1047,6 +1071,7 @@ export class SaberModule implements SaberApi {
     const st = this.state[d];
     if (st === SaberEstado.Sabido) return false;
     if (DEFS[d].domain === "arcano" && !this.arcanoAbre?.(DEFS[d].id)) return false; // MD2: hasta que la colonia lo vio
+    if (EDAD10[d] && !this.enSuEra(d)) return false; // 10a: lo de las eras 3 a 6, solo desde su era
     for (const g of REQ[d]) {
       let ok = g.length === 0;
       for (const r of g) if (this.state[r] === SaberEstado.Sabido) ok = true;
@@ -1058,7 +1083,7 @@ export class SaberModule implements SaberApi {
       const ev = eventsOf(this.sim);
       if (!ev) return false;
       const m = ev.ctx.metrics as unknown as { get(k: string): number };
-      for (const c of WHEN[d]) if (!cmp(m.get(c.m) ?? 0, c.op, c.v)) return false;
+      for (const c of WHEN[d]) if (!cmp(this.metricaExtra.get(c.m)?.() ?? m.get(c.m) ?? 0, c.op, c.v)) return false;
     }
     return true;
   }
@@ -1236,6 +1261,7 @@ export class SaberModule implements SaberApi {
       this.people.addThought(p, "creo_algo");
     }
     this.refreshUnlocked();
+    if (EDAD10[d]) this.edadAlSaber(d);
     const who = p >= 0 ? this.name(p) : "Alguien";
     const title = recovery ? `Se recordó: ${def.name}` : `Descubrimiento: ${def.name}`;
     sim.addCard({
@@ -1324,6 +1350,14 @@ export class SaberModule implements SaberApi {
         learnerCount: nl[d],
       };
       if (LOSS[d]) v.lossText = LOSS[d]!;
+      if (EDAD10[d]) {
+        // 10a: "no sirve todavía" con su causa, y el nombre en la lengua (concepto).
+        const ns = st === SaberEstado.Sabido ? this.sirveCausa(def.id) : null;
+        if (ns) v.noSirve = ns;
+        const nomL = this.nombreEnLengua(def.id);
+        if (nomL) v.lengua = nomL;
+        if (TALLER[d]) v.taller = true;
+      }
       v.riskText = this.riskText(d, st, carriers[d], learners[d], nc[d], nl[d], pop);
       out.push(v);
     }
@@ -1390,36 +1424,66 @@ export class SaberModule implements SaberApi {
     const lines: number[][] = [];
     for (let k = 0; k < MAX_LINES; k++)
       lines.push([this.lineD[k], this.lineProg[k], this.lineCost[k], this.lineWho[k], this.lineSpark[k], this.lineWhy[k], this.lineRecovery[k], this.lineOpened[k], this.lineWait[k], this.lineSum[k]]);
+    const ds = this.dGuardar(n);
+    const ws = ds === D ? W : W_LEGADO;
+    let known: number[];
+    if (ws === W) known = Array.from(this.known.subarray(0, n * W));
+    else {
+      known = new Array<number>(n * ws);
+      for (let p = 0; p < n; p++) for (let w = 0; w < ws; w++) known[p * ws + w] = this.known[p * W + w];
+    }
     const blob: SaberBlob = {
       f: FORMAT,
       n,
-      state: Array.from(this.state),
-      lost: Array.from(this.lostTimes),
-      warned: Array.from(this.warned),
-      recover: Array.from(this.recover),
-      wide: Array.from(this.wide),
-      known: Array.from(this.known.subarray(0, n * W)),
+      state: Array.from(this.state.subarray(0, ds)),
+      lost: Array.from(this.lostTimes.subarray(0, ds)),
+      warned: Array.from(this.warned.subarray(0, ds)),
+      recover: Array.from(this.recover.subarray(0, ds)),
+      wide: Array.from(this.wide.subarray(0, ds)),
+      known,
       learn: Array.from(this.learn.subarray(0, n)),
       pct: Array.from(this.pct.subarray(0, n)),
       teacher: Array.from(this.teacher.subarray(0, n)),
       seen: Array.from(this.seen.subarray(0, n)),
       lines,
-      cyc: this.cycleBlob(n),
+      cyc: this.cycleBlob(n, ds),
     };
+    this.serializarEdades(blob);
     if (this.lineFuente.some((x) => x)) blob.fu = [...this.lineFuente];
     const me = this.medias.filter((m) => !this.people.dead[m[1]]);
     if (me.length) blob.me = me.flat();
     return new TextEncoder().encode(JSON.stringify(blob)).buffer as ArrayBuffer;
   }
 
-  private cycleBlob(n: number): CycleBlob {
+  private cycleBlob(n: number, ds = D): CycleBlob {
     const sparse = (a: Uint8Array) => {
       const out: number[] = [];
       for (let p = 0; p < n; p++) if (a[p]) out.push(p, a[p]);
       return out;
     };
     const pool: number[][] = [];
-    for (let d = 0; d < D; d++) pool.push(Array.from(this.freeT.subarray(d * TEACH_SLOTS, d * TEACH_SLOTS + this.freeN[d])));
+    for (let d = 0; d < ds; d++) pool.push(Array.from(this.freeT.subarray(d * TEACH_SLOTS, d * TEACH_SLOTS + this.freeN[d])));
+    const cut = <T extends Int32Array | Uint32Array>(a: T, k: number) => Array.from(k === a.length ? a : a.subarray(0, k));
+    if (ds < D)
+      return {
+        n: this.cycN,
+        full: this.cycFull,
+        pop: this.pop,
+        apop: this.accPop,
+        car: cut(this.carriers, ds),
+        lea: cut(this.learners, ds),
+        acar: cut(this.accCarriers, ds),
+        one: cut(this.one, ds),
+        aone: cut(this.accOne, ds),
+        alea: cut(this.accLearners, ds),
+        need: cut(this.need, ds),
+        // Los de las eras sin tocar no tienen portadores: su lugar en el orden no cambia nada (ver dGuardar).
+        order: Array.from(this.order).filter((d) => d < ds),
+        ow: cut(this.orphanWant, W_LEGADO),
+        pool,
+        load: sparse(this.load),
+        aload: sparse(this.accLoad),
+      };
     return {
       n: this.cycN,
       full: this.cycFull,
@@ -1441,8 +1505,16 @@ export class SaberModule implements SaberApi {
   }
 
   /** Vuelta guardada (formato 2, con los mismos descubrimientos); false si hay que recontar. */
-  private restoreCycle(c: CycleBlob | undefined): boolean {
-    if (!c || c.car.length !== D || c.order.length !== D || c.ow.length !== W || c.pool.length !== D) return false;
+  private restoreCycle(c: CycleBlob | undefined, nd = D): boolean {
+    const nw = nd === D ? W : W_LEGADO;
+    if (!c || (nd !== D && nd !== D_LEGADO) || c.car.length !== nd || c.order.length !== nd || c.ow.length !== nw || c.pool.length !== nd) return false;
+    if (nd < D) {
+      // 10a: un bloque sin los descubrimientos de las eras (sin tocar): se completan vacíos y al final del orden.
+      const z = (a: number[], v = 0) => [...a, ...new Array<number>(D - nd).fill(v)];
+      const ord = [...c.order];
+      for (let d = nd; d < D; d++) ord.push(d);
+      c = { ...c, car: z(c.car), lea: z(c.lea), acar: z(c.acar), alea: z(c.alea), need: z(c.need), one: c.one ? z(c.one, -1) : c.one, aone: c.aone ? z(c.aone, -1) : c.aone, order: ord, ow: [...c.ow, ...new Array<number>(W - nw).fill(0)], pool: [...c.pool, ...Array.from({ length: D - nd }, () => [] as number[])] };
+    }
     this.cycN = c.n;
     this.cycFull = c.full;
     this.pop = c.pop;
@@ -1503,7 +1575,8 @@ export class SaberModule implements SaberApi {
     this.medias = [];
     if (Array.isArray(b.me)) for (let k = 0; k + 1 < b.me.length; k += 2) if (Number.isInteger(b.me[k]) && b.me[k] < D) this.medias.push([b.me[k], b.me[k + 1]]);
     this.refreshUnlocked();
-    return b.state.length === D && this.restoreCycle(b.cyc);
+    this.restaurarEdades(b);
+    return (b.state.length === D || b.state.length === D_LEGADO) && this.restoreCycle(b.cyc, b.state.length);
   }
 
   // ------------------------------------------------------------------ fase 7b: varias ciudades (src/core/ciudades)
@@ -1517,6 +1590,9 @@ export class SaberModule implements SaberApi {
     this.ensure(Math.max(this.people.count, p + 1));
     this.setKnown(p, d);
     this.seen[p] = 1;
+    // 10a: dado a mitad de la vuelta del día, que la cuenta lo vea (si no, el cierre del día lo da por perdido).
+    if (this.carriers[d] === 0) this.carriers[d] = 1;
+    if (this.accCarriers[d] === 0) this.accCarriers[d] = 1;
     if (this.state[d] !== SaberEstado.Sabido) {
       this.state[d] = SaberEstado.Sabido;
       this.recover[d] = 0;
@@ -1524,6 +1600,7 @@ export class SaberModule implements SaberApi {
     }
     this.version++;
     this.refreshUnlocked();
+    if (EDAD10[d]) this.edadAlSaber(d);
   }
 
   /**
@@ -1587,6 +1664,142 @@ export class SaberModule implements SaberApi {
     const out: string[] = [];
     for (let d = 0; d < D; d++) if (this.state[d] !== SaberEstado.Olvidado && !this.lineD.includes(d) && this.available(d)) out.push(DEFS[d].id);
     return out;
+  }
+
+  // ------------------------------------------------------------------ fase 10, tramo 10a: los campos nuevos
+
+  /**
+   * Métricas de las condiciones (`when`, `sirve`) que el motor de eventos no tiene ("combustible", "mena_cobre",
+   * "estano"): las dan los tramos de la fase 10 al instalarse. No se guardan (se leen del estado de cada módulo).
+   */
+  readonly metricaExtra = new Map<string, () => number>();
+  /** Ayudas (TALLER_VECES) de cada persona en la obra de un saber "taller": clave persona · 1024 + descubrimiento. */
+  private ayudas = new Map<number, number>();
+  /** El nombre en la lengua de la colonia de cada saber con `concepto` (al saberse por primera vez). */
+  private conceptos = new Map<string, string>();
+  /** Saberes que ya dieron su carta de "no sirve todavía". */
+  private noSirveDicho = new Set<string>();
+
+  /** ¿La colonia llegó a la era del descubrimiento `d`? (las eras 3 a 6 se ponen a mano en las pruebas hasta la revisión del paso de era). */
+  private enSuEra(d: number): boolean {
+    const e = erasOf(this.sim)?.st.era ?? 0;
+    return e >= Math.max(0, (ERAS as readonly string[]).indexOf(DEFS[d].era));
+  }
+
+  /** Cuántos descubrimientos escribe el bloque: D, o D_LEGADO si ninguno de las eras 3 a 6 se tocó (mismo bloque que antes). */
+  private dGuardar(n: number): number {
+    if (D_LEGADO >= D) return D;
+    for (let d = D_LEGADO; d < D; d++) {
+      if (this.state[d] || this.lostTimes[d] || this.warned[d] || this.recover[d] || this.wide[d]) return D;
+      if (this.carriers[d] || this.learners[d] || this.accCarriers[d] || this.accLearners[d] || this.need[d] || this.freeN[d]) return D;
+      if (this.one[d] >= 0 || this.accOne[d] >= 0 || this.orphanWant[d >> 5] & (1 << (d & 31))) return D;
+    }
+    for (let k = 0; k < MAX_LINES; k++) if (this.lineD[k] >= D_LEGADO) return D;
+    for (const m of this.medias) if (m[0] >= D_LEGADO) return D;
+    const w0 = D_LEGADO >> 5;
+    const bit0 = D_LEGADO & 31;
+    const alto = bit0 === 0 ? 0 : ~((1 << bit0) - 1) >>> 0;
+    for (let p = 0; p < n; p++) {
+      if (this.learn[p] > D_LEGADO) return D;
+      for (let w = w0; w < W; w++) {
+        const v = this.known[p * W + w];
+        if (w === w0 && bit0 ? v & alto : v) return D;
+      }
+    }
+    return D_LEGADO;
+  }
+
+  private serializarEdades(b: SaberBlob): void {
+    if (this.ayudas.size) b.ta = [...this.ayudas].sort((x, y) => x[0] - y[0]).flat();
+    if (this.conceptos.size) b.co = [...this.conceptos].sort((x, y) => (x[0] < y[0] ? -1 : 1));
+    if (this.noSirveDicho.size) b.ns = [...this.noSirveDicho].sort();
+  }
+
+  private restaurarEdades(b: SaberBlob): void {
+    this.ayudas = new Map();
+    this.conceptos = new Map();
+    this.noSirveDicho = new Set();
+    if (Array.isArray(b.ta)) for (let k = 0; k + 1 < b.ta.length; k += 2) if (Number.isInteger(b.ta[k])) this.ayudas.set(b.ta[k], b.ta[k + 1] | 0);
+    if (Array.isArray(b.co)) for (const e of b.co) if (Array.isArray(e) && typeof e[0] === "string" && typeof e[1] === "string") this.conceptos.set(e[0], e[1]);
+    if (Array.isArray(b.ns)) for (const x of b.ns) if (typeof x === "string") this.noSirveDicho.add(x);
+  }
+
+  /**
+   * `sirve` (regla 2 de "Eras futuras"): la causa por la que un saber sabido NO SIRVE todavía, o null. Primero los
+   * ganchos de los tramos (`noSirve` de edades/api.ts, con su causa en palabras); si no, la condición `sirve` del
+   * dato con las métricas (la causa genérica). Sin `sirve` ni ganchos, null (sirve como hoy).
+   */
+  sirveCausa(id: string): string | null {
+    const c = noSirve(this.sim, id);
+    if (c) return c;
+    const d = INDEX.get(id);
+    if (d === undefined || !SIRVE[d].length) return null;
+    const ev = eventsOf(this.sim);
+    const m = ev?.ctx.metrics as unknown as { get(k: string): number } | undefined;
+    for (const k of SIRVE[d]) if (!cmp(this.metricaExtra.get(k.m)?.() ?? m?.get(k.m) ?? 0, k.op, k.v)) return `Falta: ${k.m.replace(/_/g, " ")}.`;
+    return null;
+  }
+
+  /** El nombre de un saber en la lengua de la colonia con su concepto ("Durvak, «leña dormida»"), si ya lo tiene. */
+  nombreEnLengua(id: string): string | null {
+    const w = this.conceptos.get(id);
+    const def = DEFS[INDEX.get(id) ?? -1];
+    return w && def?.concepto ? METAL.nombreLengua(w, def.concepto) : null;
+  }
+
+  /** Se sabe por primera vez un saber de las eras 3 a 6: su nombre en la lengua (`concepto`) y, si no sirve, su carta. */
+  private edadAlSaber(d: number): void {
+    const def = DEFS[d];
+    const sim = this.sim;
+    if (def.concepto && !this.conceptos.has(def.id)) {
+      const lg = lenguaOf(sim);
+      const w = lg ? lg.fresh(0, "obra", hashString(`saber:${def.id}`)).word : "";
+      if (w) this.conceptos.set(def.id, w);
+    }
+    this.mirarSirve(def.id);
+  }
+
+  /** Si un saber sabido no sirve todavía, su carta (una vez por partida) con la causa. Lo llaman los tramos al cambiar lo que pide. */
+  mirarSirve(id: string): void {
+    const d = INDEX.get(id);
+    if (d === undefined || this.state[d] !== SaberEstado.Sabido || this.noSirveDicho.has(id)) return;
+    const c = this.sirveCausa(id);
+    if (!c) return;
+    this.noSirveDicho.add(id);
+    const def = DEFS[d];
+    this.sim.addCard({ title: METAL.noSirve.cartaTitulo(def.name), text: METAL.noSirve.cartaTexto(def.name, c), options: [], gravity: "neutra", cause: c, source: `saber:nosirve:${id}` });
+    this.version++;
+  }
+
+  /**
+   * `ensena: "taller"`: la persona `p` trabajó junto a un portador en la obra del saber `id` (cuidar la carbonera
+   * mientras el carbonero abre, soplar el fuelle mientras el fundidor funde). A las TALLER_VECES lo sabe. `de` es el
+   * portador (para el aviso). Devuelve true si con esto lo aprendió.
+   */
+  ayudar(p: number, id: string, de: number): boolean {
+    const d = INDEX.get(id);
+    if (d === undefined || !TALLER[d] || p < 0 || this.state[d] !== SaberEstado.Sabido) return false;
+    this.ensure(Math.max(this.people.count, p + 1));
+    if (this.knows(p, d) || this.people.dead[p] || this.people.ageOf(p) < CHILD_WORK_AGE) return false;
+    if (de < 0 || !this.knows(de, d)) return false;
+    const k = p * 1024 + d;
+    const n = (this.ayudas.get(k) ?? 0) + 1;
+    if (n < TALLER_VECES) {
+      this.ayudas.set(k, n);
+      return false;
+    }
+    this.ayudas.delete(k);
+    this.setKnown(p, d);
+    this.seen[p] = 1;
+    this.version++;
+    this.sim.say(METAL.taller.aprendio(this.name(p), DEFS[d].name, this.first(de)));
+    return true;
+  }
+
+  /** Ayudas que lleva una persona en un saber "taller" (para la ficha y las pruebas). */
+  ayudasDe(p: number, id: string): number {
+    const d = INDEX.get(id);
+    return d === undefined ? 0 : (this.ayudas.get(p * 1024 + d) ?? 0);
   }
 }
 

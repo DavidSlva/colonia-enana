@@ -13,6 +13,7 @@ import type { Sim } from "../sim";
 import { TILE_PAGE_SHIFT } from "../map";
 import type { SystemsState } from "./state";
 import { validMark } from "./jobs";
+import { jobDeMarca } from "./worktypes";
 
 const PAGE = 1 << TILE_PAGE_SHIFT;
 
@@ -43,7 +44,7 @@ export function scanMarkPages(sim: Sim, st: SystemsState, slices: number): void 
       if (mk === 0) continue;
       if (jobAt[i] >= 0) left++;
       else if (validMark(m, i, mk, st)) {
-        st.jobs.create(i, mk);
+        st.jobs.create(i, jobDeMarca(mk));
         left++;
       } else m.clearMark(i);
     }

@@ -26,10 +26,14 @@ import { worldCase } from "../testing/guardado";
 import { TICKS_PER_DAY } from "../calendar";
 
 const SABERES_F10 = SABER_FUTURO.filter((s) => s.tramo?.startsWith("10"));
+/** Los que ya abrió su tramo (10a: al final de DESCUBRIMIENTOS, con los campos nuevos). */
+const ABIERTOS_F10 = DESCUBRIMIENTOS.filter((d) => d.ensena !== undefined);
+/** Tramos ya abiertos: ponen sus objetos en vista.ts. */
+const TRAMOS_ABIERTOS = new Set(["10a"]);
 
 describe("10·0 · los saberes de las eras 3 a 6 (datos sin abrir)", () => {
   it("van en SABER_FUTURO con ids únicos, ninguno indagable hoy, y lo que piden existe", () => {
-    expect(SABERES_F10.length).toBeGreaterThanOrEqual(50);
+    expect(SABERES_F10.length + ABIERTOS_F10.length).toBeGreaterThanOrEqual(50);
     const hoy = new Set(DESCUBRIMIENTOS.map((d) => d.id));
     const todos = new Set([...hoy, ...SABER_FUTURO.map((s) => s.id)]);
     expect(todos.size).toBe(hoy.size + SABER_FUTURO.length);
@@ -46,7 +50,16 @@ describe("10·0 · los saberes de las eras 3 a 6 (datos sin abrir)", () => {
   });
 
   it("ningún saber de hoy usa los campos nuevos (ensena, escrito, sirve, concepto, primeraVez)", () => {
-    for (const d of DESCUBRIMIENTOS) for (const k of ["ensena", "escrito", "sirve", "concepto", "primeraVez"] as const) expect(d[k], `${d.id}.${k}`).toBeUndefined();
+    // Los de hoy van primero y sin los campos; los que abrió su tramo (10a), todos juntos al final y con `ensena` y `era`.
+    const desde = DESCUBRIMIENTOS.findIndex((d) => d.ensena !== undefined);
+    expect(desde).toBeGreaterThan(0);
+    DESCUBRIMIENTOS.forEach((d, i) => {
+      if (i < desde) for (const k of ["ensena", "escrito", "sirve", "concepto", "primeraVez"] as const) expect(d[k], `${d.id}.${k}`).toBeUndefined();
+      else {
+        expect(d.ensena, d.id).toBeDefined();
+        expect(d.era, d.id).toBe("bronce_runas");
+      }
+    });
     expect(PRIMERA_VEZ_MAX).toBe(60);
   });
 
@@ -87,10 +100,16 @@ describe("10·0 · nombres reservados (nada corre todavía)", () => {
     for (const n of ns) {
       expect(n).toBeGreaterThanOrEqual(OBJ_EDADES_DESDE);
       expect(n).toBeLessThanOrEqual(OBJ_EDADES_HASTA);
-      expect(Vista.OBJ_FUERA).not.toContain(n);
     }
     const usados = Object.entries(Vista).filter(([k, v]) => k.startsWith("OBJ_") && typeof v === "number").map(([, v]) => v as number);
-    for (const n of ns) expect(usados).not.toContain(n);
+    for (const [k, n] of Object.entries(OBJ_EDADES)) {
+      // Solo el tramo dueño lo pone en vista.ts.
+      const abierto = TRAMOS_ABIERTOS.has(OBJ_EDADES_TRAMO[k as keyof typeof OBJ_EDADES]);
+      if (!abierto) {
+        expect(Vista.OBJ_FUERA, k).not.toContain(n);
+        expect(usados, k).not.toContain(n);
+      } else expect(Vista.OBJ_FUERA, k).toContain(n);
+    }
     expect(Object.keys(OBJ_EDADES_TRAMO).sort()).toEqual(Object.keys(OBJ_EDADES).sort());
   });
 

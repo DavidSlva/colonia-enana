@@ -97,6 +97,7 @@ import { CRIATURAS_BLOB, GRANDES_BLOB } from "../criaturas/api";
 import { installGrandes, parseGrandesBlob } from "../criaturas/grandes";
 import { installCrianza } from "../criaturas/crianza";
 import { installPiezasCriatura } from "../criaturas/piezas";
+import { installMetal } from "../metal";
 import { installOficiosCriaturas } from "../criaturas/oficios";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
@@ -203,6 +204,8 @@ export interface RegisterOptions {
    * dureza del director si `events` no los trae; al cargar manda lo guardado. Sin ella, clásico (lo de antes).
    */
   dificultad?: DificultadId;
+  /** Fase 10, tramo 10a: `false` apaga el metal (src/core/metal). */
+  metal?: boolean;
   /** "Magia y dioses" (MD1): false = sin dioses (las pruebas que comparan con la partida de antes, T2). */
   dioses?: boolean;
   /** "Magia y dioses" (MD2): false = sin magia (la prueba de que, sin uso, la partida es la de antes). */
@@ -474,5 +477,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 8e, tramos C5b, C5c y C5d (src/core/criaturas/piezas.ts): la materia de criatura en el trato, el abrigo y las
   // armaduras, y los trofeos con nombre. Sin bloque propio; sin crianza no hace nada.
   if (opts.criaturas !== false) installPiezasCriatura(sim);
+  // Fase 10, tramo 10a (src/core/metal): carbonera, fundición, bronce y fuego contra la roca. Al final, después de la
+  // crianza y de los oficios de las criaturas; su bloque "metal" nace con lo primero que la colonia sabe del Bronce.
+  if (opts.metal !== false) installMetal(sim, st, opts.dificultad);
   return pf;
 }

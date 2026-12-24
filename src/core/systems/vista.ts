@@ -435,7 +435,7 @@ export class Vista {
   }
 
   /** Casilla de la hoguera encendida más vieja (-1 si no hay ninguna encendida). */
-  private hogueraVieja(): number {
+  hogueraVieja(): number {
     const st = stoneAgeOf(this.sim);
     const h = st ? st.hearthPos.findIndex((_, k) => st.hearthFuel[k] > 0) : -1;
     return h >= 0 ? st!.hearthPos[h] : -1;
@@ -1032,3 +1032,11 @@ export const OBJ_FUERA: number[] = [OBJ_ARMERO];
  */
 export const OBJ_FOSO = 41, OBJ_CAMPANA = 42;
 OBJ_FUERA.push(OBJ_FOSO, OBJ_CAMPANA);
+
+/**
+ * Fase 10, tramo 10a (src/core/metal los pone; números de OBJ_EDADES en edades/api.ts): la carbonera (n = humo: 0
+ * blanco, 1 gris, 2 azul, 3 negro; 4 apagada), el horno de fundir (n = 1 si funde), el molde, el fuelle (n = 1 si
+ * soplan) y el montón de escoria (n = tandas).
+ */
+export const OBJ_CARBONERA = 61, OBJ_HORNO_FUNDIR = 62, OBJ_MOLDE = 63, OBJ_FUELLE = 64, OBJ_ESCORIAL = 86;
+OBJ_FUERA.push(OBJ_CARBONERA, OBJ_HORNO_FUNDIR, OBJ_MOLDE, OBJ_FUELLE, OBJ_ESCORIAL);
