@@ -275,6 +275,9 @@ export function lineaSuceso(h: HistoriaPrevia, s: SucesoPrevio): string {
     case "deuda": t = ANTES.deuda(P(s.a), P(s.b), art(s.art)); break;
     case "jefe": t = ANTES.jefe(fig(s.f), P(s.a)); break;
     case "extingue": t = ANTES.extingue(P(s.a), CAUSA_TEXTO[s.causa ?? "abandono"]); break;
+    // 8e (criaturas, C0): solo en historias v2; C3 pone los textos propios con el nombre de la bestia.
+    case "bestia_llega": case "bestia_mata": case "bestia_herida": case "bestia_duerme": case "bestia_muere":
+      t = ANTES.bestia(s.k, P(s.a), fig(s.f)); break;
   }
   return `Hace ${-s.anio} años: ${t}`;
 }

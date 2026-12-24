@@ -34,9 +34,13 @@ export type PlayerCommand =
       Command,
       { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" | "plano" }
     >
+  | SaberCommand
+  /** Fase 9a (src/core/guerra): comprar la paz, pedirla, ofrecer una prenda o una boda (lo valida guerra/index.ts). */
+  | Extract<Command, { type: "guerra" }>
+  /** Fase 8e (criaturas, contrato C0): sin manejador todavía; el worker la reenvía cuando un tramo la atienda. */
+  | import("./criaturas/api").CriaturaCommand
   /** Fase 9, tramo 9b: el panel 🛡 Defensa. */
-  | Extract<Command, { type: "defensa" }>
-  | SaberCommand;
+  | Extract<Command, { type: "defensa" }>;
 
 export type ToSim =
   /**
@@ -135,7 +139,9 @@ export type ToSim =
    * niveles que la pantalla quiere al día (los visibles ± 1) y `cx`, `cy` el centro de la vista (lo cercano va primero);
    * se puede mandar otra vez con on para cambiarlos sin volver a empezar.
    */
-  | { type: "tres"; on: boolean; z0?: number; z1?: number; cx?: number; cy?: number };
+  | { type: "tres"; on: boolean; z0?: number; z1?: number; cx?: number; cy?: number }
+  /** Fase 9a, `?demo=guerra`: la escalada con el clan más cercano ("afilan", "enviado" o "paz"; src/client/guerra-demo.ts). */
+  | { type: "demo_guerra"; caso?: string };
 
 /**
  * Fase 6, la crónica (contrato en src/core/cronica/api.ts). Todo bajo pedido y paginado (a lo sumo 50 hechos por
@@ -721,6 +727,8 @@ export interface Snapshot {
   tres?: TresFoto;
   /** Fase 9 (contrato en guerra/api.ts): guerra y paz para el panel ⚔ (lo llenan 9a y 9b; lo dibuja 9f). */
   guerra?: GuerraView;
+  /** Fase 8e (criaturas, contrato C0): bestiario, Grandes, rastros, nidos y velos. Solo cuando cambia; nadie lo llena aún. */
+  criaturas?: import("./criaturas/api").CriaturasVista;
   /**
    * Fase 9, tramo 9b (`defensaOf(sim).capa(z)`): lo de la defensa en el nivel visible, de a seis valores (tipo, x, y,
    * a, b, c; tipos DEF_* de src/core/defensa): puerta, vigía, zanja, humo, techo suelto, poste de golpes, estandarte,

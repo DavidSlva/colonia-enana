@@ -24,13 +24,13 @@ export const HISTORIA_BLOB = "historia";
 export type Largo = "corta" | "media" | "larga";
 
 /** Por qué cayó un lugar o un pueblo. */
-export type CausaCaida = "guerra" | "hambre" | "peste" | "crecida" | "derrumbe" | "frio" | "abandono";
+export type CausaCaida = "guerra" | "hambre" | "peste" | "crecida" | "derrumbe" | "frio" | "abandono" | "bestia"; // "bestia": 8e, solo historia v2
 
 /** Qué era un lugar. */
 export type TipoSitio = "aldea" | "fortaleza" | "mina" | "santuario";
 
 /** Lo que queda en una ruina y se ve (la 8b lo pone en el mapa local; cada uno es exposición de un saber). */
-export type Resto = "tiestos" | "escoria" | "pesas" | "muescas" | "huesos" | "muro" | "tumbas" | "hogar";
+export type Resto = "tiestos" | "escoria" | "pesas" | "muescas" | "huesos" | "muro" | "tumbas" | "hogar" | "garras"; // "garras": 8e (marcas en la piedra, huesos grandes)
 
 export type SucesoK =
   | "nace" // un pueblo aparece (a)
@@ -46,7 +46,13 @@ export type SucesoK =
   | "roba" // a se lleva el artefacto art de b
   | "deuda" // a presta a b; queda en la tablilla art
   | "jefe" // f empieza a mandar en a
-  | "extingue"; // el pueblo a se acaba (causa)
+  | "extingue" // el pueblo a se acaba (causa)
+  // Fase 8e (criaturas, C0; los genera la historia v2 de C3). `g` = la bestia (id en HistoriaPrevia.bestias).
+  | "bestia_llega" // la bestia g llega a la celda (x, y)
+  | "bestia_mata" // g mata a la figura f (o a gente de a)
+  | "bestia_herida" // f de a hiere a g (HeridaVieja)
+  | "bestia_duerme" // g se duerme
+  | "bestia_muere"; // g muere (de vieja o a manos de f)
 
 /** Un pueblo de la historia. Los que siguen vivos son los clanes del mundo (`clan` ≥ 0). */
 export interface PuebloPrevio {
@@ -156,6 +162,8 @@ export interface SucesoPrevio {
   y: number;
   /** 1 menor, 2 notable, 3 de los que se cuentan por generaciones. */
   i: 1 | 2 | 3;
+  /** Fase 8e: la bestia de los sucesos "bestia_*" (id en HistoriaPrevia.bestias). */
+  g?: number;
 }
 
 /** Rencor de un pueblo contra otro, con su causa. `peso` 0..100 al empezar la partida (ya gastado por los años). */
@@ -195,6 +203,11 @@ export interface HistoriaPrevia {
   perdido: SaberPerdidoPrevio[];
   /** Edades de la historia: tramos de años con lo que más pesó (8c puede tomar el tema de la última para el ánimo del mundo). */
   edades?: { desde: number; hasta: number; tema: "auge" | "guerras" | "peste" | "frio" | "sequia" }[];
+  /**
+   * Fase 8e (criaturas, C0): las Grandes de la historia (solo historia v2, C3). Sin él (v1), sus Grandes salen aparte,
+   * por semilla (flujo "historia:bestias"), sin sitios caídos: solo rumor.
+   */
+  bestias?: import("../criaturas/api").BestiaPrevia[];
 }
 
 // --- Consultas que usan las demás partes (puras) ---

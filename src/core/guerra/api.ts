@@ -477,3 +477,42 @@ export function perjurio(g: GanchosGuerra, bando: BandoId, dios: number): string
 export function modValido(m: Modificador): boolean {
   return conTexto(m.causa);
 }
+
+// ─── Agregado por 9a (2026-12-23): la costura con la defensa (9b) ───────────────────────────────────────────────────
+
+/**
+ * Una hueste a la puerta a la que no se le dio lo que pedía (la salida "No darles nada" de la 8c). La manda 9a a la
+ * defensa: `guerra` es la guerra abierta con ese clan (9a la abre si no la había), `pide` lo que pedía.
+ */
+export interface HuesteALaPuerta {
+  guerra: number;
+  clan: number;
+  n: number;
+  pide: Bienes;
+  razon: string;
+}
+
+/**
+ * Lo que la defensa (9b, `defensaOf(sim)`) le da a 9a. 9b lo registra con `registrarDefensa(sim, hook)` al instalarse.
+ *  - `fuerzaVista()`: nuestra fuerza que los clanes VEN (muros, guardia, una victoria reciente), con su frase; resta a
+ *    las ganas (regla 1). null si no hay nada que ver.
+ *  - `hueste(h)`: una hueste a la puerta sin pago: 9b pide la postura y resuelve el choque, y al terminar llama a
+ *    `guerraOf(sim).registrarChoque(res, h.guerra)`. Devuelve true si se hizo cargo; false para que 9a use el choque
+ *    por defecto (`choqueSinDefensa` de guerra/index.ts: se cierran como pueden y se llevan lo de afuera, sin sangre).
+ *  - `vista()`: la postura pedida y la guardia para `GuerraView`.
+ * Sin defensa registrada, las ganas y la guerra funcionan igual (regla de los ganchos).
+ */
+export interface DefensaHook {
+  fuerzaVista(): CausaVista | null;
+  hueste(h: HuesteALaPuerta): boolean;
+  vista?(): Pick<GuerraView, "postura" | "guardia">;
+}
+
+const defensas = new WeakMap<object, DefensaHook>();
+export function registrarDefensa(sim: Sim | object, h: DefensaHook | null): void {
+  if (h) defensas.set(sim, h);
+  else defensas.delete(sim);
+}
+export function defensaDe(sim: Sim | object): DefensaHook | null {
+  return defensas.get(sim) ?? null;
+}

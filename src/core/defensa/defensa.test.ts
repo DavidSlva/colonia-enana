@@ -13,7 +13,7 @@ import { saveSim, loadSim } from "../save";
 import { defensaOf, FaseHostil, ObraDefEstado, DEF_ENEMIGO, DEF_GUARDIA, DEF_STRIDE, type Defensa } from ".";
 import { grupoEnemigo } from "./choque";
 import { fuerzaGrupo } from "../guerra/formula";
-import { FLUJO_CHOQUE, TICKS_POR_HORA, type Lugar } from "../guerra/api";
+import { FLUJO_CHOQUE, TICKS_POR_HORA, defensaDe, type Lugar } from "../guerra/api";
 import { eventsOf } from "../events";
 import { perfLimit } from "../testing/perf";
 import type { DificultadId } from "../../content/dificultad";
@@ -194,6 +194,20 @@ function jugar(sim: Sim, n: number, postura: 0 | 1, dias = 10): Defensa {
   hasta(sim, () => h.fase === FaseHostil.Retiran || h.fase === FaseHostil.Fuera, dias * DAY);
   return d;
 }
+
+describe("lo que da a la 9a (DefensaHook)", () => {
+  it("se registra al instalarse: la hueste de 'No darles nada' entra al mapa y la fuerza vista viene en una frase", () => {
+    const sim = valle(25, 16);
+    const h = defensaDe(sim)!;
+    expect(h).toBeTruthy();
+    expect(h.fuerzaVista()?.frase).toMatch(/guardia/);
+    expect(h.hueste({ guerra: -1, clan: 2, n: 9, pide: { piedra: 12 }, razon: "Por el grano" })).toBe(true);
+    const d = defensaOf(sim)!;
+    expect(d.hostiles.length).toBe(1);
+    expect(d.hostiles[0].grupo.n).toBe(9);
+    expect(h.vista!().guardia.n).toBe(d.guardia.length);
+  });
+});
 
 describe("el choque por lances (reglas 8 y 10)", () => {
   it("Salir al paso con la guardia contra pocos: ganan, quedan caídos enemigos y los cautivos vuelven con la paz", () => {

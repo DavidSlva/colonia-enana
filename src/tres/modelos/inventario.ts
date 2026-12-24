@@ -15,6 +15,7 @@ import {
 import { Tile, Mark } from "../../core/map";
 import { HAND_NAMES } from "../../art/dwarf";
 import { SPECIES } from "../../core/systems/fauna";
+import { ESPECIES_3D } from "./fauna";
 
 /** Escena de mentira: el mapa (un nivel) y las capas de la foto, para armar un `FotoModelos`. */
 export class Escena {
@@ -118,6 +119,7 @@ add(COL, "Visitantes (comerciantes)", "acampados con su tienda", "colono", "slow
 
 // ---------------------------------------------------------------- fauna
 SPECIES.forEach((s, sp) => {
+  if (sp >= ESPECIES_3D.length) return; // 8e: las criaturas fantásticas suman su modelo en el tramo C6
   add("Fauna", s.name, s.dangerous ? "fiera (ojos rojos)" : "", "fauna", "fauna / tres.fauna", (e, x, y) => e.animales.push({ id: sp, sp, x, y, z: 0, yaw: 0.6, flags: s.dangerous ? FA_DANGEROUS : 0 }));
 });
 add("Fauna", "corzuelo", "cría", "fauna", "FA_YOUNG", (e, x, y) => e.animales.push({ id: 50, sp: 0, x, y, z: 0, yaw: 0.6, flags: FA_YOUNG }));

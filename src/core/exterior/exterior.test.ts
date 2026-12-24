@@ -3,6 +3,7 @@
  * nada sin causa ni sin aviso (la hueste se sabe al menos AVISO_MIN_DIAS antes), rumores tardíos con quién los trajo,
  * la dificultad que se elige y el costo.
  */
+import { registrarDefensa } from "../guerra/api";
 import { describe, it, expect } from "vitest";
 import { Sim } from "../sim";
 import { registerSystems } from "../systems";
@@ -16,6 +17,7 @@ import { comercioOf } from "../comercio";
 import { historiaOf, rencoresEntreClanes } from "../historia";
 import { exteriorOf, Exterior, AVISO_MIN_DIAS, EXTERIOR_BLOB } from ".";
 import { Clase } from "../../content/exterior";
+import { GUERRA_BLOB, guerraOf } from "../guerra";
 import type { DificultadId } from "../../content/dificultad";
 
 function game(seed = 31, opts: { dificultad?: DificultadId; exterior?: false } = {}) {
@@ -32,14 +34,21 @@ const days = (sim: Sim, n: number) => {
 
 /** Hash sin el bloque ni el flujo del mundo exterior (para comparar con una partida sin él). */
 function hashSin(sim: Sim): number {
+  // Fase 9a: la guerra va con el mundo exterior (sin él no se instala): también se saca su bloque y su flujo.
   const hook = sim.saveHooks.get(EXTERIOR_BLOB);
+  const hookG = sim.saveHooks.get(GUERRA_BLOB);
   const rngs = (sim as unknown as { rngs: Map<string, unknown> }).rngs;
   const r = rngs.get("exterior");
+  const rg = rngs.get("guerra");
   sim.saveHooks.delete(EXTERIOR_BLOB);
+  sim.saveHooks.delete(GUERRA_BLOB);
   rngs.delete("exterior");
+  rngs.delete("guerra");
   const h = stateHash(sim);
   if (hook) sim.saveHooks.set(EXTERIOR_BLOB, hook);
+  if (hookG) sim.saveHooks.set(GUERRA_BLOB, hookG);
   if (r) rngs.set("exterior", r);
+  if (rg) rngs.set("guerra", rg);
   return h;
 }
 
@@ -125,7 +134,7 @@ describe("mundo exterior (fase 8)", () => {
     for (let d = 0; d < 20; d++) {
       days(a, 1);
       days(b, 1);
-      if (ex.hechos.length || ex.cartas) break;
+      if (ex.hechos.length || ex.cartas || guerraOf(b)?.cartas) break;
       expect(hashSin(b), `día ${d + 1}`).toBe(stateHash(a));
       comparados++;
     }
@@ -201,6 +210,7 @@ describe("mundo exterior (fase 8)", () => {
       sim.stock.stone = 300;
       sim.stock.ore = 90;
       const foodAntes = sim.stock.food;
+      registrarDefensa(sim, null); // el choque por defecto (sin la 9b, que se registra al instalarse)
       sim.apply({ type: "choose", card: card.id, option: 1 });
       expect(sim.stock.stone).toBeLessThan(300);
       expect(sim.stock.food).toBe(foodAntes);

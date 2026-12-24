@@ -57,6 +57,7 @@ import { construirOf } from "../systems/construir";
 import { huertosOf } from "../systems/huertos";
 import { exteriorOf } from "../exterior";
 import { worldOf } from "../world";
+import { guerraOf } from "../guerra";
 import {
   DEFENSA_BLOB,
   FLUJO_CHOQUE,
@@ -80,6 +81,9 @@ import {
   type Modificador,
   type Postura,
   type TrampaEnFrente,
+  registrarDefensa,
+  tramoDeGanas,
+  type HuesteALaPuerta,
 } from "../guerra/api";
 import { lance, aguante, aguanteInicial, cede, cabezas, fuerzaLuchador } from "../guerra/formula";
 import { DEFENSA_DIF, DEF, GUARDIA_DE, GUARDIA_NOMBRE, NIVELES_GUARDIA, OBRA_DEF, SECUELA, SECUELAS, type DefensaDif, type DefensaObraTipo, type NivelGuardia, type SecuelaTipo } from "../../content/defensa";
@@ -300,6 +304,14 @@ export class Defensa {
     }
     const g = this.ganasHook?.();
     if (g?.afilan) return g.nombre;
+    // Con la 9a: un clan en "afilan hachas" o peor, o en guerra con nosotros.
+    const gu = this.ganasHook ? undefined : guerraOf(this.sim);
+    const w = gu ? worldOf(this.sim) : undefined;
+    if (gu && w)
+      for (const c of w.world.clans) {
+        const t = tramoDeGanas(gu.ganas(c.id));
+        if (t === "afilan" || t === "puerta" || gu.enGuerra(c.id)) return gu.nombre(c.id);
+      }
     for (const a of amenazasValidas(ganchosDe(this.sim))) if (a.avisoTick <= this.sim.tick) return a.causa;
     return null;
   }
@@ -644,6 +656,20 @@ export class Defensa {
     return this.llega(bando, e.guerra, ellos, o);
   }
 
+  /** La hueste de la 8c a la que no se le dio nada (9a, `DefensaHook.hueste`): entra al mapa y pide la postura. */
+  hueste(q: HuesteALaPuerta): boolean {
+    const nombre = guerraOf(this.sim)?.nombre(q.clan) ?? worldOf(this.sim)?.world.clans[q.clan]?.name ?? "Los de afuera";
+    this.llega({ k: "clan", clan: q.clan }, q.guerra, Math.max(1, q.n), { nombre, razon: q.razon, piedra: q.pide.piedra ?? 0, mineral: q.pide.mineral ?? 0 });
+    return true;
+  }
+
+  /** Lo que ven de nosotros, en una frase y un peso (lo que la 9a resta a las ganas). */
+  fuerzaVistaUna(): CausaVista | null {
+    const v = this.fuerzaVista();
+    if (!v.length) return null;
+    return { frase: v.map((c) => c.frase).join("; "), p: v.reduce((a, c) => a + c.p, 0) };
+  }
+
   /** Llega una hueste: entra por el borde y marcha a acampar frente a la boca. */
   llega(bando: BandoId, guerra: number, grupo: GrupoResumido | number, o: LlegadaOpts): number {
     const sim = this.sim;
@@ -829,8 +855,12 @@ export class Defensa {
       const s = anc >= 0 ? this.sitioCerca(anc, 4, 9) : -1;
       if (s >= 0) this.nuevaObra("piedra", s, DEF.piedraPor(this.muertos));
     }
-    // Cautivos: comen (vigilados, en un rincón apartado).
-    if (this.cautivos.length) this.sim.stock.food = Math.max(0, this.sim.stock.food - this.cautivos.length);
+    // Cautivos: comen (vigilados, en un rincón apartado) y vuelven cuando la 9a firma la paz con su clan.
+    if (this.cautivos.length) {
+      this.sim.stock.food = Math.max(0, this.sim.stock.food - this.cautivos.length);
+      const gu = guerraOf(this.sim);
+      if (gu) for (const c of [...new Set(this.cautivos.map((x) => (x.bando.k === "clan" ? x.bando.clan : -1)))]) if (c >= 0 && !gu.enGuerra(c)) this.liberarCautivos({ k: "clan", clan: c });
+    }
     const antes = this.hostiles.length;
     this.hostiles = this.hostiles.filter((h) => h.fase !== FaseHostil.Fuera);
     if (this.hostiles.length !== antes) this.version++;
@@ -1236,6 +1266,8 @@ export class Defensa {
     const donde = cv.donde === "campo" ? DEF.enElCampo : DEF.enLaBoca;
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, s: `defensa:choque:${quien ?? "parejo"}`, x: DEF.cronicaChoque(h.nombre, donde, gano, heridos, muertos) });
     const res: ChoqueResultado = { golpes: cv.golpes, cede: quien, lances: cv.lance, botin, aguante: cv.ag, puerta: this.cerradas.find((c) => c.pos === cv.boca)?.hp ?? 0, causas: cv.causas };
+    // 9a: el choque cuenta en el peso de la guerra (y en sus ganas).
+    if (h.guerra >= 0) guerraOf(sim)?.registrarChoque(res, h.guerra);
     for (const f of this.alChoque) f(res, h);
     this.version++;
   }
@@ -1510,6 +1542,8 @@ export function installDefensa(sim: Sim, st: SystemsState): Defensa {
     delete sim.restoreBlobs![DEFENSA_BLOB];
   }
   modules.set(sim, d);
+  // Lo que da a la 9a (guerra/api.ts, `DefensaHook`).
+  registrarDefensa(sim, { fuerzaVista: () => d.fuerzaVistaUna(), hueste: (q) => d.hueste(q), vista: () => d.vistaGuerra() });
   st.jobs.custom[JOB_DEFENSA] = {
     ticks: 300,
     time: (t) => OBRA_DEF[d.obras.find((o) => o.pos === t)?.k ?? "patio"].trabajo,

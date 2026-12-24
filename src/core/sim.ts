@@ -157,7 +157,11 @@ export type Command =
    */
   | { type: "defensa"; act: "nivel" | "armar" | "guardia" | "quitar" | "noaqui" | "techo" | "vega"; n?: number; on?: boolean; p?: number; pos?: number }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
-  | SaberCommand;
+  | SaberCommand
+  /** Fase 9a (src/core/guerra): la paz que se compra, pedir la paz, ofrecer una prenda de paz u ofrecer una boda a un clan. */
+  | { type: "guerra"; act: "comprar" | "paz" | "prenda" | "boda"; clan: number }
+  /** Fase 8e (src/core/criaturas/api.ts): cazar, criar, lindero, ofrenda, cacería… (contrato C0, sin manejador aún). */
+  | import("./criaturas/api").CriaturaCommand;
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;
