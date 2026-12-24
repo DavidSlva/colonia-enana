@@ -42,8 +42,8 @@ function partida(seed: number, register: Parameters<typeof registerSystems>[1] =
 }
 
 /** Una partida con un dios despierto de la esfera dada (sostenido hasta despertar). */
-function conDios(seed: number, esfera: Esfera, dias = 32) {
-  const p = partida(seed);
+function conDios(seed: number, esfera: Esfera, dias = 32, register: Parameters<typeof registerSystems>[1] = {}) {
+  const p = partida(seed, register);
   const e = prepararDios(p.sim, { esfera });
   p.step(dias, (s) => {
     if (!diosesOf(s)!.despierto(e)) sostener(s, e);
@@ -272,7 +272,8 @@ describe("MD1 · lo desquiciado y la fase 7", () => {
 
 describe("MD1 · las ofensas medidas", () => {
   it("fuego: la hoguera que se apaga ofende (una vez), con su causa", () => {
-    const { sim, mod, step } = conDios(17, "fuego");
+    // Sin las salas solas (2026-12-24): con la segunda hoguera, la del dormitorio de abajo, la encienden antes de la pasada.
+    const { sim, mod, step } = conDios(17, "fuego", 32, { cava: false });
     const sa = stoneAgeOf(sim)!;
     if (!sa.hearthPos.length) {
       sa.hearthPos.push(sim.agents.pos[0]);

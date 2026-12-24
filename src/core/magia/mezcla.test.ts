@@ -84,8 +84,9 @@ function muertoQueSabia(sim: Sim, step: (d: number) => void, salvo: number): [nu
 
 describe("MD4 · sin uso, nada cambia", () => {
   it("60 días con y sin el módulo: el mismo hash y nadie sabe la olla ni la Callada", () => {
-    const a = partida(1);
-    const b = partida(1, { magia: false });
+    // Sin las salas solas (2026-12-24): al cavar hallan un lugar de la semilla y alguien con don aprende a velar.
+    const a = partida(1, { cava: false });
+    const b = partida(1, { magia: false, cava: false });
     a.step(60);
     b.step(60);
     expect(stateHash(a.sim)).toBe(stateHash(b.sim));
