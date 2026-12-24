@@ -21,6 +21,38 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
   const w = window as unknown as Record<string, unknown>;
   const { send, cam } = c;
   switch (demo) {
+    // 8e (C6): demoCriaturas() pone la vista de ejemplo (src/client/criaturas-fixtures.ts) alrededor de la cámara:
+    // rastros, un nido, velos y las dos Grandes en el mapa local; abre el Bestiario con verBestiario().
+    case "criaturas":
+      void import("./criaturas-fixtures").then(({ DEMO_CRIATURAS }) => {
+        w.demoCriaturas = () => {
+          const s = c.snap();
+          if (!s) return;
+          const cx = Math.round(cam.cx), cy = Math.round(cam.cy);
+          const mover = (a: Int16Array, stride: number, pares: number[]) => {
+            const o = Int16Array.from(a);
+            for (let k = 0; k + stride <= o.length; k += stride) for (const j of pares) o[k + j] += j % 2 === 0 ? cx - 26 : cy - 24;
+            return o;
+          };
+          const v = {
+            ...DEMO_CRIATURAS,
+            rastros: mover(DEMO_CRIATURAS.rastros, 5, [0, 1]),
+            nidos: mover(DEMO_CRIATURAS.nidos, 5, [0, 1]),
+            velos: mover(DEMO_CRIATURAS.velos, 5, [0, 1, 2, 3]),
+            grandes: DEMO_CRIATURAS.grandes.map((g, i) => ({
+              ...g, piel: i === 0 ? ("pizarra" as const) : ("cavadora" as const), arma: i === 0 ? ("hiel" as const) : ("cola" as const),
+              herida: i === 1 ? { texto: "le falta la pinza izquierda", lado: "izquierda" as const } : undefined,
+              local: { x: cx + (i === 0 ? 1 : -5), y: cy + (i === 0 ? 2 : -4), z: s.z, yaw: i === 0 ? 2.4 : 0.6 },
+            })),
+          };
+          (w.ponerCriaturas as (x: unknown) => void)(v);
+        };
+        w.verBestiario = () => {
+          (document.getElementById("m-chronicle") as HTMLButtonElement | null)?.click();
+          setTimeout(() => (document.querySelector('[data-rtab="bestiario"]') as HTMLButtonElement | null)?.click(), 300);
+        };
+      });
+      break;
     // Fase 6e: demoVista(noche) para revisar la brasa, la tabla, la tira y el Libro.
     case "vista":
       w.demoVista = (night = true) => {

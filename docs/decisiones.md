@@ -3191,6 +3191,26 @@ Lo que **sí** está bien y no se toca: todo dice por qué (la cláusula verdade
 
 **Riesgos.** El cambio toca el bucle caliente del A* (una lectura más por vecino solo con No pasar). Las órdenes ⊘ del plano y No aquí de obra ahora crean zonas (cambia lo que se guarda tras usarlas). `obras-ui.ts` todavía dice "Al dormir" para los cuartos de curar y aislados (texto de pantalla, para E1/E5).
 
+## 2026-12-24 · Fase 8e, tramo C6: vista 3D y pantalla de las criaturas
+
+**La duda.** Cómo se ven las 14 criaturas, sus rastros, nidos y velos y las Grandes generadas por semilla, cómo se lee lo que se sabe de cada una y cuánto puede costar todo eso en el celular (cimiento 7, calidad baja).
+
+**Lo que hacen los dos juegos.** Dwarf Fortress describe a sus bestias olvidadas con texto armado por partes (cuerpo, piel, aliento, tamaño) y no las dibuja; su bestiario sale de los libros y de lo que cuentan los visitantes, y queda incompleto. RimWorld dibuja cada animal con un sprite propio y lo explica en su ficha ("Info") con estadísticas completas desde el principio; las huellas no existen y el peligro se avisa con cartas. Lo que frustra: en DF, no saber qué aspecto tiene la bestia que mató a medio fuerte; en RimWorld, que todo se sepa de golpe y no haya nada que descubrir.
+
+**Lo que decidimos.**
+1. **Un cuerpo propio por especie, hecho por código** con la misma `Forja` que el resto: de 128 a 288 triángulos en alto y de 98 a 154 en bajo, con patas (incluidas) bajo el tope de 400/160. Solo tres llevan una parte de brillo (brasilla, oyelejos, ascuana) y solo la ascuana y una de cada cuatro brasillas dan luz, y solo en alto. El criado lleva una cinta ocre en el lomo (`FA_CRIADO` = 256, nuevo bit de `protocol.ts`; lo pone C2). Se quitó `CRIATURA_GENERICA`.
+2. **Las Grandes se arman por partes, como en DF, pero se ven:** `armarGrande` junta cuerpo × piel × arma × tamaño y deja visible la herida vieja del lado que dice el texto (ojo vacío y cicatriz; la coraza pierde la pinza, la alada tiene el ala rota). Una geometría por bestia, en caché, volcada en ranuras de geometría reservada (`drawRange`), así el contrato del motor no cambia. Peor caso medido sobre todas las combinaciones: 920 triángulos en alto y 576 en bajo (tope 2500/800). Para eso `GrandeVista` suma campos opcionales `piel`, `arma`, `herida` y `local` (el rincón de su lado en el mapa local); los llena C4.
+3. **Rastros, nidos y velos son partes instanciadas**, una por clase de rastro: no cuestan nada si no hay. Los velos van instanciados y no en la malla del terreno como decía la ficha V2, porque llegan en la foto (`Snapshot.criaturas`) y no en el mapa; así romperlos o quemarlos se ve en el cuadro siguiente sin remallar.
+4. **Se sabe por partes, como en DF:** la tarjeta (V1) y el Bestiario (V3, pestaña del lector de la crónica) muestran "¿?" en lo que la atrae y la aleja mientras la criatura solo es oída; el "¿Por qué?" de `PORQUE` dice que se sabrá al verla. Los botones de la tarjeta son solo las órdenes que C1 ya atiende (quemar velos o nido, tocón, sal, cebo); los vínculos que todavía no se pueden dicen qué saber falta. Toques de 44 px o más (medido: el menor es 44).
+5. **`Snapshot.criaturas` solo cuando cambia** (`criaturas-data.ts`, como las zonas), y main.ts lo vuelve a poner en cada foto para el 3D. Hoy lo llena la fauna fantástica de C1; Grandes, rumores y peligro, C4.
+6. `Mat.Garras` (49) tiene color en `POR_MAT` y la pieza de restos dibuja tres surcos y un hueso largo.
+
+**Medidas.** Prueba de peor caso (16 criaturas, 6 de ellas bramadores, una Grande colosal, 64 rastros, 10 velos y 3 nidos): bajo 33 llamadas y 6854 triángulos; alto 33 y 10450. En el juego con `?demo=criaturas` (dos Grandes, rastros, nido y velos a la vista): Pixel 7 en baja 48 llamadas y 44 880 triángulos, 384 px en baja 50 y 42 564, PC en alta 147 y 255 039. Antes (decisión "Vista 3D: gráficos", sin criaturas): Pixel 7 baja 53 a 56 llamadas y ~42 000 triángulos; PC alta 202 y 253 000. Lo sumado entra en lo que el cimiento 7 deja en baja.
+
+**Por qué.** Ver la bestia es lo que DF no da y lo que más pide quien juega en un teléfono; saber por partes es lo que RimWorld pierde. Las ranuras y las partes por clase hacen que lo que no está no cueste.
+
+**Riesgos.** Las ranuras de las Grandes son 2 en la partida (`ranurasGrandes`): si C4 muestra más a la vez, hay que subirlas. Los rastros de las Grandes usan `sp = −1` y una huella grande fija. La tarjeta V1 lee `CRIATURA[sp]` en la pantalla (paneles, perezoso), no el saber real de la colonia: "estudiada" solo sale del Bestiario de C1. Falta V4 (guaridas y rumores en el mapa del mundo).
+
 ## 2026-12-24 · Fase 8e, tramo C2: domar y criar
 
 **Duda.** Cómo criar criaturas (brasilla, velatriz, riscón, rumiapiedra, cornamusgo, bramador, el garrón de cachorro) con un efecto que se vea, sin micromanejo en el celular, sin muertes nuevas de personas (David: "Quiero que puedan morir, pero para eso tenemos que desarrollar todo el tema de enfermería") y sin cambiar las partidas que no crían.
