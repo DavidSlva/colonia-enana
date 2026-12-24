@@ -4187,6 +4187,28 @@ export class Obras {
     if (n) this.version++;
     return n;
   }
+
+  /**
+   * Cadenas (src/core/caos, D1): el fuego llegó a la cama de la casilla `pos` (un jergón hecho). Lo quema: deshace la
+   * obra sin devolver sus tallos (ardieron). Devuelve el dueño (persona o −1), o null si ahí no había jergón.
+   */
+  quemar(pos: number): number | null {
+    for (const o of this.obras) {
+      if (o.tipo !== ObraTipo.Jergon || o.estado !== ObraEstado.Hecha || (o.pos !== pos && !o.camas.includes(pos))) continue;
+      o.tallos = 0;
+      const dueno = o.dueno;
+      this.quitarObra(o);
+      this.version++;
+      return dueno;
+    }
+    return null;
+  }
+
+  /** Cadenas (D1): las casillas de cama de los jergones hechos (en orden de obra). */
+  camasHechas(out: number[] = []): number[] {
+    for (const o of this.obras) if (o.tipo === ObraTipo.Jergon && o.estado === ObraEstado.Hecha) for (const c of o.camas.length ? o.camas : [o.pos]) out.push(c);
+    return out;
+  }
 }
 
 /** Z1 (src/core/zonas/index.ts): lo que las obras leen de las zonas del jugador. */

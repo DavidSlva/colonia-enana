@@ -126,7 +126,7 @@ export const MATERIALES_CRIATURA: readonly MaterialCriatura[] = [
   { id: "pluma", nombre: "pluma de zahorillo", sp: SP_ZAHORILLO, uso: "adorno y emplumado de flechas", era: 2, conNombre: false },
   { id: "cuerno_espiral", nombre: "cuerno espiral", sp: SP_ALBADON, uso: "siempre pieza con nombre", era: 0, conNombre: true, esencia: { de: "cielo", n: 2 } },
   { id: "crin_blanca", nombre: "crin blanca", sp: SP_ALBADON, uso: "siempre pieza con nombre", era: 0, conNombre: true, esencia: { de: "cielo", n: 1 } },
-  { id: "restos_grande", nombre: "restos de una Grande", sp: -1, uso: "hueso colosal, diente, pinza, piel, escama o hiel: piezas con nombre", era: 0, conNombre: true },
+  { id: "restos_grande", nombre: "restos de una Grande", sp: -1, uso: "hueso colosal, diente, pinza, piel, escama o hiel: piezas con nombre", era: 0, conNombre: true, esencia: { de: "sueno", n: 2 } },
 ];
 
 // ─── Tramo C1: textos de la fauna fantástica (señales, conductas, cartas y "¿Por qué?") ─────────────────────────────
