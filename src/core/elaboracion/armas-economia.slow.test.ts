@@ -8,7 +8,10 @@
  *  - "guardia": tres de guardia armados desde el día 1 (lo que hará 9b), reserva en "Lo justo";
  *  - "todos": "Armar a todos" desde el día 1 (lo más caro que puede pedir el jugador).
  * En las tres, la comida por cabeza de cada otoño queda sobre el piso de ECON-01 (10 días), nadie muere de hambre y
- * la colonia no pierde a más de uno respecto de "paz". (Comparar la comida de una variante con la de otra semilla a
+ * la colonia no pierde a más de uno respecto de "paz": se cuentan los muertos, no los vivos, porque los vivos suman
+ * también a los forasteros y los de los clanes que llegan o no según el azar de los sucesos (semilla 2 sobre bfd45b9:
+ * nadie murió en ninguna variante, pero a "paz" le llegaron dos forasteros más en el año 2 y "todos" quedaba con dos
+ * vivos menos; docs/decisiones.md, "Arreglos de la batería lenta (run 51525695034)"). (Comparar la comida de una variante con la de otra semilla a
  * semilla no sirve: un solo cambio temprano desvía la partida y la comida varía ±40 % entre variantes sin armas de
  * por medio; medido en la primera corrida, docs/decisiones.md, "Fase 9, tramo 9c".) Cada línea imprime lo medido.
  * Las semillas van en partes/armas-economia.semilla-*.slow.test.ts (src/core/testing/reparto.ts).
@@ -44,13 +47,20 @@ const sinGrandes = (sim: Sim) => {
   }
 };
 
-function medir(r: EconRun, nombre: string, seed: number): { dias: number; vivos: number; armas: number } {
+function medir(r: EconRun, nombre: string, seed: number): { dias: number; vivos: number; muertos: number; armas: number } {
   const e = elaboracionOf(r.sim)!;
   let armas = 0;
   for (let k = 0; k < e.n; k++) if (!(e.flags[k] & 128) && e.forma[k] >= ARMAS_DESDE) armas++;
   const dias = r.autumns.at(-1)?.days ?? 0;
-  console.log(`semilla ${seed} ${nombre}: otoños ${r.autumns.map((a) => a.days).join(" ")} | vivos ${r.alive} | hambre ${r.hungerDeaths} | armas ${armas} (llevan ${armasOf(r.sim)!.portadores().length}) | piedra ${Math.floor(r.sim.stock.stone)} | ${Math.round(r.ms)} ms`);
-  return { dias, vivos: r.alive, armas };
+  const pe = r.sim.people as unknown as { count: number; dead: Uint8Array; gen: Uint8Array; born: Int32Array };
+  let muertos = 0;
+  let llegaron = 0;
+  for (let p = 0; p < pe.count; p++) {
+    if (pe.dead[p]) muertos++;
+    if (pe.gen[p] === 0 && pe.born[p] > 0) llegaron++;
+  }
+  console.log(`semilla ${seed} ${nombre}: otoños ${r.autumns.map((a) => a.days).join(" ")} | vivos ${r.alive} | muertos ${muertos} | llegaron ${llegaron} | hambre ${r.hungerDeaths} | armas ${armas} (llevan ${armasOf(r.sim)!.portadores().length}) | piedra ${Math.floor(r.sim.stock.stone)} | ${Math.round(r.ms)} ms`);
+  return { dias, vivos: r.alive, muertos, armas };
 }
 
 describe("9c · las armas no rompen la economía", () => {
@@ -63,8 +73,8 @@ describe("9c · las armas no rompen la economía", () => {
       const todos = medir(to, "todos", seed);
       expect(paz.armas).toBe(0);
       expect(gu.armas).toBeGreaterThan(0);
-      expect(gu.vivos).toBeGreaterThanOrEqual(paz.vivos - 1);
-      expect(todos.vivos).toBeGreaterThanOrEqual(paz.vivos - 1);
+      expect(gu.muertos).toBeLessThanOrEqual(paz.muertos + 1);
+      expect(todos.muertos).toBeLessThanOrEqual(paz.muertos + 1);
       expect(todos.armas).toBeGreaterThan(0);
       for (const r of [g, to]) {
         expect(r.hungerDeaths).toBe(0);

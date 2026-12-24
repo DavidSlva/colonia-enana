@@ -337,7 +337,15 @@ export const FALSO = {
     `Murió ${N}. ${A ? `${A} pide ${cosa} (${ca}). ` : `Nadie hereda ${cosa}. `}${F} dice que ${N} se lo prometió; nadie lo oyó. ` +
     (voz ? `Si no eliges, decide ${voz}.` : A ? "Si no eliges, queda para la sangre." : "Si no eliges, queda de todos."),
   opcionTodos: "Que sea de todos",
-  cronica: (F: string, N: string, cosa: string, G: string) => `${F} dijo que ${N} le prometió ${cosa}: se le dio a ${G}.`.slice(0, 100),
+  // Hasta 100 letras, como toda línea de la crónica, pero sin cortar el nombre de una pieza a la mitad de sus comillas
+  // («Luniglishu» («la Pi…): si no cabe, primero sin lo que quiere decir el nombre y después sin el nombre.
+  cronica: (F: string, N: string, cosa: string, G: string) => {
+    const f = (c: string) => `${F} dijo que ${N} le prometió ${c}: se le dio a ${G}.`;
+    let t = f(cosa);
+    if (t.length > 100) t = f(cosa.replace(/\s*\(«[^»]*»\)/g, ""));
+    if (t.length > 100) t = f(cosa.replace(/\s*\(«[^»]*»\)/g, "").replace(/\s*«[^»]*»/g, ""));
+    return t.slice(0, 100);
+  },
 } as const;
 
 export const PIDE = {

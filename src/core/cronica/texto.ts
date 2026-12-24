@@ -1367,7 +1367,7 @@ export class Lector {
       if (nb === 1 && births.length === 1) res.push({ tb: this.frase(births[0], cx), t: st.t[births[0]] });
       else if (nb <= 4 && names.length === nb) res.push({ tb: fill(cx.ch.pick(C.F_NACIMIENTOS_VARIOS, yy), { lista: names }), t: yy * Y });
       else if (names.length) res.push({ tb: fill(cx.ch.pick(C.F_NACIMIENTOS_MUCHOS, yy), { n: cuenta(nb), lista: names.slice(0, 3) }), t: yy * Y });
-      else res.push({ tb: new TB().add(nb === 1 ? "Nació una criatura." : `Nacieron ${cuenta(nb)} criaturas.`), t: yy * Y });
+      else res.push({ tb: fill(cx.ch.pick(nb === 1 ? C.F_NACIO_SIN_NOMBRE : C.F_NACIERON_SIN_NOMBRE, yy), { n: cuenta(nb) }), t: yy * Y });
     }
     const nd = deaths.length + folded(HechoTipo.Muerte);
     if (nd > 0) {
@@ -1375,7 +1375,7 @@ export class Lector {
       if (nd === 1 && deaths.length === 1) res.push({ tb: this.frase(deaths[0], cx), t: st.t[deaths[0]] });
       else if (nd <= 4 && names.length === nd) res.push({ tb: fill(cx.ch.pick(C.F_MUERTES_VARIAS, yy), { lista: names }), t: yy * Y });
       else if (names.length) res.push({ tb: fill(cx.ch.pick(C.F_MUERTES_MUCHAS, yy), { n: cuenta(nd), lista: names.slice(0, 3) }), t: yy * Y });
-      else res.push({ tb: new TB().add(nd === 1 ? "Murió uno." : `Murieron ${cuenta(nd)}.`), t: yy * Y });
+      else res.push({ tb: fill(cx.ch.pick(nd === 1 ? C.F_MURIO_SIN_NOMBRE : C.F_MURIERON_SIN_NOMBRE, yy), { n: cuenta(nd) }), t: yy * Y });
     }
     if (couples.length === 1) res.push({ tb: this.frase(couples[0], cx), t: st.t[couples[0]] });
     else if (couples.length > 1) {

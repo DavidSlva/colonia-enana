@@ -1248,8 +1248,10 @@ export class SaberModule implements SaberApi {
     });
     sim.say(`${title}.`);
     const line = `${who} ${recovery ? "recordó" : "descubrió"} ${def.name.toLowerCase()}.`;
-    // Quien tuvo la chispa (b) puede no ser quien terminó la línea (a): la crónica nombra a los dos (REV6-01).
-    const sparkB = why !== undefined && spark >= 0 && spark !== p ? spark : undefined;
+    // Quien tuvo la chispa (b) puede no ser quien terminó la línea (a): la crónica nombra a los dos (REV6-01). Si el
+    // porqué es una fuente de fuera (el lingote del río, una ruina, un dios: `exponer`), la idea no fue de nadie de la
+    // colonia y el porqué no nombra a la chispa: b queda vacío y la frase no dice "la idea fue de" alguien que no sale.
+    const sparkB = !fuente && why !== undefined && spark >= 0 && spark !== p ? spark : undefined;
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Descubrimiento, i: 3, a: p >= 0 ? p : undefined, b: sparkB, s: def.id, s2: why, n: recovery ? 1 : undefined, x: line });
     this.chron(line, 3, `saber:${def.id}`, p >= 0 ? [p] : []);
   }

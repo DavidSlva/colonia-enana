@@ -39,6 +39,20 @@ export const F_NACIMIENTOS_MUCHOS = [
   "La colonia sumó {n} recién nacidos; los primeros fueron {lista}.",
 ] as const;
 
+/**
+ * Lo que nació o murió en un año cuando el registro ya fundió esos hechos menores (no queda el nombre): varias
+ * maneras, para que un capítulo de años largos no diga diez veces "Nació una criatura." (AUD6-02).
+ */
+export const F_NACIO_SIN_NOMBRE = [
+  "Nació una criatura.",
+  "Hubo una cuna más en la colonia.",
+  "La colonia sumó un recién nacido.",
+  "Se oyó llorar a un recién nacido bajo la roca.",
+] as const;
+export const F_NACIERON_SIN_NOMBRE = ["Nacieron {n} criaturas.", "Hubo {n} cunas nuevas.", "La colonia sumó {n} recién nacidos."] as const;
+export const F_MURIO_SIN_NOMBRE = ["Murió uno.", "Hubo una tumba más.", "La colonia despidió a uno de los suyos."] as const;
+export const F_MURIERON_SIN_NOMBRE = ["Murieron {n}.", "Hubo {n} tumbas nuevas.", "La colonia despidió a {n} de los suyos."] as const;
+
 /** Muertes, por causa (las claves son las de DEATH_CAUSES). */
 export const F_MUERTE: Readonly<Record<string, readonly string[]>> = {
   vejez: [
