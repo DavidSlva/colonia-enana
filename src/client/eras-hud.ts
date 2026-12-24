@@ -26,6 +26,15 @@ export const plural = (n: number, one: string, many: string) => (n === 1 ? one :
 export const past = (m: MedidorView) => m.value >= m.threshold;
 export const belowFloor = (m: MedidorView) => m.floor > 0 && m.value < m.floor;
 
+/**
+ * Paso de era con sentido (2026-12-24): con `pruebas` en la vista, la puerta son los hechos ✓/✗ y los medidores son la
+ * salud. Sin ellas (vistas viejas, fixtures), todo sigue como antes.
+ */
+export const conPaso = (v: EraView) => !!v.pruebas && v.paso?.estado !== "sin_salida";
+export const hechosOk = (v: EraView) => (v.pruebas ?? []).filter((p) => p.ok).length;
+/** En el paso, lo que flaquea: bajo el piso de la era nueva (núcleo nuevo) o bajo el umbral (vistas viejas). */
+export const flaquea = (v: EraView, m: MedidorView) => (v.pisoPaso !== undefined ? m.value < m.floor : !past(m));
+
 /** Estado del indicador: forma (ícono) + palabra; el color solo acompaña. */
 export type ChipTone = "estable" | "cerca" | "transicion" | "retroceso" | "piso";
 export interface EraChip {
@@ -63,6 +72,13 @@ export function eraChip(v: EraView): EraChip {
   }
   const low = v.meters.filter(belowFloor);
   if (low.length) return { icon, label, sub: "⚠ piso", tone: "piso", pct: null, aria: `${v.eraName}: ${low.map((m) => m.label).join(", ")} bajo el piso` };
+  if (conPaso(v)) {
+    const k = hechosOk(v);
+    const t = v.pruebas!.length;
+    const nx = v.next?.name ?? "la era siguiente";
+    if (v.paso?.estado === "carta") return { icon, label, sub: "❓", tone: "cerca", pct: null, aria: `${v.eraName}: preguntan si pasar a la ${nx}` };
+    return { icon, label, sub: `${k}/${t} ✓`, tone: k === t ? "cerca" : "estable", pct: null, aria: `${v.eraName}: ${k} de ${t} hechos para la ${nx}` };
+  }
   if (n >= NEAR_COUNT) return { icon, label, sub: `${n}/${total} ✦`, tone: "cerca", pct: null, aria: `${v.eraName}: ${n} de ${total} medidores listos` };
   return { icon, label, sub: `${n}/${total}`, tone: "estable", pct: null, aria: `${v.eraName}: ${n} de ${total} medidores pasan el umbral` };
 }
@@ -75,7 +91,7 @@ export function weakLeft(v: EraView, weakDays: number | null): number | null {
 }
 
 export interface EraNotice {
-  kind: "cerca" | "transicion" | "etapa" | "cambio" | "caida" | "retroceso" | "piso" | "frena";
+  kind: "cerca" | "transicion" | "etapa" | "cambio" | "caida" | "retroceso" | "piso" | "frena" | "prueba";
   text: string;
   big?: boolean;
 }
@@ -103,7 +119,11 @@ export function eraNotices(prev: EraView | null, next: EraView): EraNotice[] {
   if (next.phase === ESTABLE && prev.phase === ESTABLE) {
     const nPrev = prev.meters.filter(past).length;
     const nNext = next.meters.filter(past).length;
-    if (nNext >= NEAR_COUNT && nPrev < NEAR_COUNT && nNext < next.meters.length) {
+    if (conPaso(next)) {
+      // Cada hecho nuevo del paso, en vez de "se acerca otra era".
+      const antes = new Set((prev.pruebas ?? []).filter((p) => p.ok).map((p) => p.id));
+      for (const p of next.pruebas!) if (p.ok && !antes.has(p.id)) out.push({ kind: "prueba", text: `✓ ${p.texto}` });
+    } else if (nNext >= NEAR_COUNT && nPrev < NEAR_COUNT && nNext < next.meters.length) {
       const miss = next.meters.filter((m) => !past(m)).map((m) => m.label);
       out.push({ kind: "cerca", text: `Se acerca otra era: falta ${miss.join(" y ")}` });
     }
@@ -126,11 +146,11 @@ export function eraPending(v: EraView | null, weakDays: number | null = null): P
     return [{ rank: 3, key: "era:rt", icon: "↓", text: `Retroceso de era: quedan ${d} ${plural(d, "día", "días")}`, action: { kind: "era" } }];
   }
   if (v.phase === TRANSICION) {
-    const under = v.meters.filter((m) => !past(m));
+    const under = v.meters.filter((m) => flaquea(v, m));
     if (!under.length) return [];
     const left = weakLeft(v, weakDays);
     const names = under.map((m) => m.label).join(" y ");
-    return [{ rank: 4, key: "era:weak", icon: "⚠", text: `${names} bajo el umbral: ${left !== null ? `${left} ${plural(left, "día", "días")} para recuperar${under.length > 1 ? "los" : "lo"}` : "el cambio flaquea"}`, action: { kind: "era" } }];
+    return [{ rank: 4, key: "era:weak", icon: "⚠", text: `${names} bajo ${v.pisoPaso !== undefined ? "el piso" : "el umbral"}: ${left !== null ? `${left} ${plural(left, "día", "días")} para recuperar${under.length > 1 ? "los" : "lo"}` : "el cambio flaquea"}`, action: { kind: "era" } }];
   }
   const low = v.meters.filter(belowFloor);
   if (v.phase === ESTABLE && low.length)

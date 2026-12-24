@@ -22,6 +22,11 @@ export interface ErasPlay {
   /** Estrategia adaptada al lugar (huertos junto al agua, caza en el frío), como playSite. */
   adapted?: boolean;
   register?: RegisterOptions;
+  /**
+   * Paso de era con sentido (2026-12-24): qué responde a "¿Nos asentamos?" (id de la forma, o "no" para "Todavía
+   * no"). Sin esto, quien indaga elige la primera forma y la descuidada deja que la carta se elija sola ("Todavía no").
+   */
+  forma?: string;
   /** Cada día, después de la estrategia (desastres forzados, cortes). Devuelve true para terminar. */
   daily?: (sim: Sim, day: number, eras: ErasModule) => boolean | void;
 }
@@ -55,6 +60,7 @@ export function playEras(seed: number, years: number, opts: ErasPlay = {}): Eras
       strategyHearths(sim, s, eras);
       strategyCrisis(sim, eras);
     }
+    if (opts.inquire || opts.forma) strategyPaso(sim, eras, opts.forma);
     if (opts.daily?.(sim, d, eras)) break;
     for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
     if (transitionAt === null && eras.st.phase === 1) transitionAt = sim.tick / TICKS_PER_YEAR;
@@ -119,4 +125,13 @@ export function strategyCrisis(sim: Sim, eras: ErasModule): void {
     });
     sim.apply({ type: "choose", card: c.id, option: best });
   }
+}
+
+/** Responde la carta de la pregunta del paso de era: la forma pedida (o la primera); "no" dice "Todavía no". */
+export function strategyPaso(sim: Sim, eras: ErasModule, forma?: string): void {
+  const c = sim.cards.find((x) => x.id === eras.st.pideCard);
+  const nx = eras.nextDef;
+  if (!c || !nx) return;
+  const k = forma === "no" ? nx.formas.length : Math.max(0, nx.formas.findIndex((f) => f.id === forma));
+  sim.apply({ type: "choose", card: c.id, option: k });
 }

@@ -13,6 +13,7 @@ import { armasDe, type ChoqueEntrada, type ChoqueResultado, type GanchosGuerra, 
 import type { DificultadId } from "../../content/dificultad";
 import { CAMPANA } from "../../content/campana";
 import type { Resumen } from "../ciudades/dormida";
+import { PASO_TX } from "../../content/eras";
 
 /** Índice de Combate en SKILLS (people/data). */
 export const COMBATE = 5;
@@ -49,7 +50,7 @@ export function fuerzaClan(belicoso: boolean, era: number): number {
 /** Un grupo de un clan: `n` cabezas sin nombre con su fuerza y la causa ("unos 25 de los Rok, belicosos"). */
 export function grupoClan(n: number, nombre: string, belicoso: boolean, era: number): GrupoResumido {
   const k = Math.max(0, n | 0);
-  return { n: k, fuerza: k * fuerzaClan(belicoso, era), aguante: 0, nombrados: [], causa: `unos ${k} de los ${nombre}${belicoso ? ", belicosos" : ""}` };
+  return { n: k, fuerza: k * fuerzaClan(belicoso, era), aguante: 0, nombrados: [], causa: `unos ${k} de los ${nombre}${belicoso ? ", belicosos" : ""}${era > 0 ? `, ${PASO_TX.armados(era)}` : ""}` };
 }
 
 /**

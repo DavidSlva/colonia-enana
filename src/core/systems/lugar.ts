@@ -22,6 +22,8 @@ import { eventsOf } from "../events";
 import { FARM_WATER_RADIUS } from "./tuning";
 import { worldOf } from "../world";
 import { huertosOf } from "./huertos";
+import { tieneForma } from "../eras/forma";
+import { EFECTO_FORMA } from "../../content/eras";
 
 /** Lo que se pudre hoy: milésimas por día de la estación, comida cruda guardada y cuánto se pierde. */
 export interface Spoilage {
@@ -39,7 +41,9 @@ export function spoilageOf(sim: Sim): Spoilage {
   const keep = keepPct(sim);
   const pod = eventsOf(sim)?.ctx.st.arcano.podrir(-1) ?? 100;
   const k = pod >= 100 ? keep : Math.max(Math.min(keep, 25), Math.floor((keep * pod) / 100));
-  return { permille: pm, raw, loss: Math.floor((raw * pm * k) / 100_000) };
+  // Paso de era con sentido (2026-12-24): "Lo de todos" guarda lo crudo en el almacén común, con ronda.
+  const kc = tieneForma(sim, "comun") ? Math.floor((k * EFECTO_FORMA.pudrePct) / 100) : k;
+  return { permille: pm, raw, loss: Math.floor((raw * pm * kc) / 100_000) };
 }
 
 /**
@@ -123,5 +127,5 @@ function spoilCause(sim: Sim): string {
   if (!s) return "el clima templado";
   const hot = s.temperature >= 22 ? "el calor" : s.temperature >= 16 ? "el clima templado cálido" : s.temperature <= 0 ? "el frío, que ayuda" : "el clima templado";
   const wet = s.rainfall >= 60 ? " y la humedad" : s.rainfall < 25 ? " (el aire seco ayuda un poco)" : "";
-  return `${hot}${wet}`;
+  return `${hot}${wet}${tieneForma(sim, "comun") ? ` (el almacén común con ronda pierde un ${100 - EFECTO_FORMA.pudrePct} % menos)` : ""}`;
 }

@@ -49,11 +49,13 @@ function killCarriers(sim: Sim, lost: number, max: number, eras?: ErasModule): n
     return n;
   };
   let done = 0;
-  // Con `eras`: además, hasta que el conocimiento caiga bajo el umbral (la colonia bien jugada aguanta 4 pérdidas).
+  // Con `eras`: además, hasta que el conocimiento caiga bajo lo que pide el paso (la colonia bien jugada aguanta 4
+  // pérdidas). Meta reescrita el 2026-12-24 (paso de era con sentido): en el paso, lo que lo hace fracasar es caer bajo
+  // el piso de la era nueva (`floor` en la transición), no bajo el umbral.
   const low = () => {
     if (!eras) return true;
     const m = eras.meters().find((x) => x.id === "conocimiento")!;
-    return m.value < m.threshold;
+    return eras.st.phase === EraFase.Transicion ? m.value < m.floor : m.value < m.threshold;
   };
   while (done < max && (gone() < lost || !low())) {
     const alive = living().sort((x, y) => known(y) - known(x) || y - x);
