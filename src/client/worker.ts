@@ -27,7 +27,7 @@ import {
 } from "../core/systems";
 import {
   BASE_TPS, AGENT_STRIDE, A_ID, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, FLAG_APRENDIZ, FLAG_JUGUETE, FLAG_HILA, FLAG_AZUELA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
-  FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
+  FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING, FA_CRIADO,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
   type UICard, type GrowthInfo, type WorldMsg, type ClanMembers,
 } from "../core/protocol";
@@ -80,6 +80,8 @@ import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
 import { historiaVista, historiaDe, conRuinas, ruinasOf, linajeDe, resumenAntes } from "../core/historia";
 import { zonasOf, ordenZonaValida } from "../core/zonas";
+import { ordenCriaturaValida } from "../core/criaturas/api";
+import { crianzaOf } from "../core/criaturas/crianza";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -1219,6 +1221,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (r) post(r);
       break;
     }
+    case "criatura":
+      // Fase 8e (C1 y C2): lo que se decide de las criaturas (tocón, sal, cebo, quemar, criar, soltar, velario…).
+      if (!sim || !ordenCriaturaValida(msg as unknown as Record<string, unknown>)) break;
+      sim.apply({ ...msg, type: "criatura" });
+      afterCommand();
+      break;
   }
 };
 
@@ -1669,7 +1677,7 @@ function dangerInfo(): DangerInfo | null {
   const n = new Array<number>(NUM_SPECIES).fill(0);
   for (let k = 0; k < st.fauna.cap; k++) {
     const sp = st.fauna.species[k];
-    if (sp < NUM_SPECIES && SPECIES[sp].dangerous) n[sp]++;
+    if (sp < NUM_SPECIES && SPECIES[sp].dangerous && !crianzaOf(s)?.criado(k)) n[sp]++;
   }
   const beasts = SPECIES.map((d, k) => ({ name: d.name, n: n[k] })).filter((b) => b.n > 0);
   let hurt = 0;
@@ -1767,7 +1775,8 @@ function faunaAt(z: number): Int16Array {
       (state === Beast.Flee ? FA_FLEE : 0) |
       (state === Beast.Leave ? FA_LEAVING : 0) |
       (f.mark[k] === 1 ? FA_MARKED : 0) |
-      (f.mark[k] === 2 ? FA_DEFENSE : 0);
+      (f.mark[k] === 2 ? FA_DEFENSE : 0) |
+      (crianzaOf(sim!)?.criado(k) ? FA_CRIADO : 0);
     tmp.push(k, sp, m.xOf(p), m.yOf(p), flags);
   }
   return Int16Array.from(tmp);
