@@ -112,6 +112,8 @@ import {
   FORAGE_PERIOD,
 } from "./tuning";
 
+import { installMercado } from "../mercado";
+import { installLiga } from "../mercado/liga";
 export { SystemsState } from "./state";
 export { SYSTEMS_SAVE_VERSION } from "./control";
 export { NUM_SKILLS, SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, ACTIVE_SKILLS, JOB_BURY, JOB_FORAGE, skillOfMark } from "./worktypes";
@@ -229,6 +231,8 @@ export interface RegisterOptions {
   oficiosCriaturas?: false;
   /** La colonia que cava sola (cava.ts, 2026-12-24): false = no baja ni abre salas sola (pruebas que miden lo de antes). */
   cava?: false;
+  /** Fase 10, tramo 10e: false apaga la moneda, los mercaderes y la liga (la prueba de que sin ellos la huella es la de antes). */
+  mercado?: false;
   /** Fase 10, tramo 10h: false apaga los sucesos raros y las cadenas de las eras (la prueba de que sin ellos la huella es la misma). */
   rarezasEdades?: false;
   /** Fase 10, tramo 10c: false no instala el escrito (src/core/escrito; las pruebas de la huella lo comparan). */
@@ -492,6 +496,13 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 10, tramo 10d (src/core/fuerza): ruedas, molinos, norias, tornillos, presas, compuertas, bomba y redes de
   // fuerza. Al final: envuelve AguaObras.farmSource en la instancia; sin un saber del tramo no corre ni guarda nada.
   if (opts.fuerza !== false) installFuerza(sim, st, opts.dificultad);
+  // Fase 10, tramo 10e (src/core/mercado): la moneda, los mercaderes, las ciudades libres y los caminos de túnel. En el
+  // orden de la fase 10 (metal, carros, escrito, fuerza, mercado, hondo, gremios, rarezas) y después de la
+  // independencia (encadena su línea del 🏘 Pueblo). Sus bloques nacen con lo primero que pasa.
+  if (opts.mercado !== false) {
+    installMercado(sim);
+    installLiga(sim);
+  }
   // Las cadenas entre sistemas (src/core/caos, 2026-12-24): fuego que se propaga, crisis que hacen cosas, comida que se
   // pudre y llama, robo y criados sueltos. Al final: lee a casi todos; su bloque "caos" nace con la primera cadena.
   if (opts.caos !== false) installCaos(sim, st, pf);

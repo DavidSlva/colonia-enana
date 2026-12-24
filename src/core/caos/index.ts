@@ -291,6 +291,7 @@ export class Caos {
 
   /** ¿Qué arde en la casilla? (tiles y lo que hay encima). `extra`: camas y objetos de la pasada. */
   private arde(j: number, extra: Map<number, Arde>): Arde | null {
+    if (this.esCeniza(j)) return null;
     const t = this.sim.map.tiles[j];
     if (t === Tile.Farm) return "huerto";
     if (t === Tile.Fungus) return "hongos";
@@ -316,6 +317,13 @@ export class Caos {
 
   ardiendo(j: number): boolean {
     for (let k = 0; k < this.ar.length; k += 2) if (this.ar[k] === j) return true;
+    return false;
+  }
+
+  /** ¿Es ceniza todavía? Lo que ya ardió no vuelve a prender hasta que la ceniza se va (antes la despensa y la repisa
+   * pegadas se prendían una a la otra durante horas, y cada vez se quemaba otra parte de lo crudo). */
+  private esCeniza(j: number): boolean {
+    for (let k = 0; k < this.ce.length; k += 2) if (this.ce[k] === j && this.ce[k + 1] > this.sim.tick) return true;
     return false;
   }
 
@@ -451,7 +459,7 @@ export class Caos {
         for (const [dx, dy] of D8) {
           const j = this.en(x + dx, y + dy, z);
           const que = j >= 0 ? cosas.get(j) : undefined;
-          if (!que || this.ardiendo(j)) continue;
+          if (!que || this.ardiendo(j) || this.esCeniza(j)) continue;
           if (this.rng("caos-fuego").int(1000) < d.chispaPermille) this.encender(j, que, T.fuego.chispaCausa(T.fuego.que[que]));
           break; // una tirada por hoguera y hora
         }
