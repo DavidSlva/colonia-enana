@@ -172,6 +172,21 @@ export interface PiezasDe {
 }
 
 /** El almacén de hoy como fuente de bienes. */
+/**
+ * La materia de criatura que se da (rareza con `daSe`), en orden de material, con su id y lo que se guarda: es dato
+ * fijo, así que se arma una vez y `materia()` no recorre todos los materiales en cada consulta.
+ */
+let materiaDaSe: { mt: number; id: string; guarda: number }[] | null = null;
+function materiaQueSeDa(): { mt: number; id: string; guarda: number }[] {
+  if (materiaDaSe) return materiaDaSe;
+  const out: { mt: number; id: string; guarda: number }[] = [];
+  for (let mt = 0; mt < MATERIALES.length; mt++) {
+    const r = rarezaDe(mt);
+    if (r && r.daSe) out.push({ mt, id: MATERIALES[mt].id, guarda: r.guarda });
+  }
+  return (materiaDaSe = out);
+}
+
 export class AlmacenHoy implements FuenteBienes {
   constructor(
     private readonly sim: Sim,
@@ -299,11 +314,11 @@ export class AlmacenHoy implements FuenteBienes {
     const mc = this.materiaCriatura;
     if (!mc) return [];
     const out: { mt: number; n: number }[] = [];
-    for (let mt = 0; mt < MATERIALES.length; mt++) {
-      const r = rarezaDe(mt);
-      if (!r || !r.daSe) continue;
-      const n = mc.hay(MATERIALES[mt].id) - r.guarda;
-      if (n > 0) out.push({ mt, n });
+    const ds = materiaQueSeDa();
+    for (let j = 0; j < ds.length; j++) {
+      const d = ds[j];
+      const n = mc.hay(d.id) - d.guarda;
+      if (n > 0) out.push({ mt: d.mt, n });
     }
     return out;
   }

@@ -234,6 +234,151 @@ const T_AGUA: number = Tile.Water,
 /** ¿La marca es una orden del jugador que el plano no pisa? (Demoler, Pulir y Grabar no cuentan: no ocupan.) */
 const pisaMarca = (mm: number) => mm !== Mark.Quitar && mm !== Mark.Pulir && mm !== Mark.Grabar;
 
+/**
+ * Clases de casilla para las cuentas de una parcela (`contarNivel`): una tabla en vez de una cadena de comparaciones.
+ * Lo que no es agua, roca (roca, tierra, hongos) ni mena es suelo, y del suelo se cuentan aparte huerto, escalera y
+ * hoguera. K_MARCA cuenta las casillas con una marca que pisa (o prohibidas por las obras).
+ */
+const K_AGUA = 0,
+  K_ROCA = 1,
+  K_MENA = 2,
+  K_SUELO = 3,
+  K_HUERTO = 4,
+  K_ESCALERA = 5,
+  K_HOGUERA = 6,
+  K_MARCA = 7,
+  CLASES = 8;
+const CLASE = new Uint8Array(256).fill(K_SUELO);
+CLASE[T_AGUA] = K_AGUA;
+CLASE[T_ROCA] = K_ROCA;
+CLASE[T_TIERRA] = K_ROCA;
+CLASE[T_HONGO] = K_ROCA;
+CLASE[T_MENA] = K_MENA;
+CLASE[T_HUERTO] = K_HUERTO;
+CLASE[T_ESCALERA] = K_ESCALERA;
+CLASE[T_HOGUERA] = K_HOGUERA;
+/** 1 si la marca es una orden del jugador que el plano no pisa (`pisaMarca`), por valor de marca. */
+const MARCA_PISA = new Uint8Array(256);
+for (let mm = 1; mm < 256; mm++) MARCA_PISA[mm] = pisaMarca(mm) ? 1 : 0;
+/** Búfer de las cuentas por parcela (CLASES por parcela), reusado entre niveles y pasadas. */
+let cuentas = new Int32Array(0);
+
+/**
+ * Cuenta las casillas de un nivel (el que empieza en `base`) por parcela y clase. La ventana empieza en (wx, wy) y
+ * tiene L × L parcelas de PARCELA casillas; lo que cae fuera del mapa no cuenta. Es el bucle de toda la pasada (L² × P²
+ * casillas por nivel, unas 16 000 con R = 12) y corre una vez por día, casi siempre sin optimizar: por eso es corto y
+ * monomórfico (arreglos tipados y enteros), para que el intérprete haga poco por casilla y el compilador lo optimice
+ * pronto y barato (la función grande de antes tardaba 13 a 25 ms en compilarse en otro hilo, y mientras tanto la pasada
+ * corría en el intérprete).
+ */
+function contarNivel(tiles: Uint8Array, marks: Uint8Array, base: number, W: number, H: number, wx: number, wy: number, L: number, cnt: Int32Array): void {
+  const lado = L * PARCELA;
+  const ya = wy < 0 ? 0 : wy,
+    yb = wy + lado > H ? H : wy + lado;
+  const xa = wx < 0 ? 0 : wx,
+    xb = wx + lado > W ? W : wx + lado;
+  for (let y = ya; y < yb; y++) {
+    const fila = (((y - wy) / PARCELA) | 0) * L;
+    const row = base + y * W;
+    let x = xa;
+    while (x < xb) {
+      const pc = ((x - wx) / PARCELA) | 0;
+      let fin = wx + (pc + 1) * PARCELA;
+      if (fin > xb) fin = xb;
+      const o = (fila + pc) * CLASES;
+      for (let i = row + x, e = row + fin; i < e; i++) {
+        cnt[o + CLASE[tiles[i]]]++;
+        const mm = marks[i];
+        if (mm !== 0) cnt[o + K_MARCA] += MARCA_PISA[mm];
+      }
+      x = fin;
+    }
+  }
+}
+
+/** Suma a K_MARCA las casillas prohibidas por las obras del nivel (una casilla marcada y prohibida cuenta una vez). */
+function contarProhibidas(prohib: Set<number>, marks: Uint8Array, base: number, W: number, H: number, wx: number, wy: number, L: number, cnt: Int32Array): void {
+  const lado = L * PARCELA;
+  for (const i of prohib) {
+    if (i < base || i >= base + W * H || MARCA_PISA[marks[i]]) continue;
+    const qx = ((i - base) % W) - wx,
+      qy = Math.floor((i - base) / W) - wy;
+    if (qx < 0 || qy < 0 || qx >= lado || qy >= lado) continue;
+    cnt[(Math.floor(qy / PARCELA) * L + Math.floor(qx / PARCELA)) * CLASES + K_MARCA]++;
+  }
+}
+
+/** Pasa las cuentas al resumen (las parcelas fuera del mapa quedan en cero). Devuelve si alguna parcela tiene agua. */
+function cerrarNivel(r: Resumen, cnt: Int32Array, wx: number, wy: number, W: number, H: number, L: number): boolean {
+  let agua = false;
+  for (let k = 0, n = L * L; k < n; k++) {
+    const x0 = wx + (k % L) * PARCELA,
+      y0 = wy + ((k / L) | 0) * PARCELA;
+    if (x0 + PARCELA <= 0 || y0 + PARCELA <= 0 || x0 >= W || y0 >= H) continue;
+    const o = k * CLASES;
+    const water = cnt[o + K_AGUA],
+      farm = cnt[o + K_HUERTO],
+      stair = cnt[o + K_ESCALERA],
+      hearth = cnt[o + K_HOGUERA];
+    r.open[k] = cnt[o + K_SUELO] + farm + stair + hearth;
+    r.rock[k] = cnt[o + K_ROCA];
+    r.ore[k] = cnt[o + K_MENA];
+    r.water[k] = water;
+    r.farm[k] = farm;
+    r.stair[k] = stair;
+    r.hearth[k] = hearth;
+    r.marc[k] = cnt[o + K_MARCA];
+    r.inb[k] = ((y0 + PARCELA > H ? H : y0 + PARCELA) - (y0 < 0 ? 0 : y0)) * ((x0 + PARCELA > W ? W : x0 + PARCELA) - (x0 < 0 ? 0 : x0));
+    if (water > 0) {
+      r.wet[k] = 1;
+      agua = true;
+    }
+  }
+  return agua;
+}
+
+/** La luz de una hoguera encendida en (hx, hy) (relativa al núcleo): el centro de la parcela a HEARTH_RADIUS + 1 o menos. */
+function luzDe(r: Resumen, hx: number, hy: number, R: number, L: number): void {
+  for (let k = 0, n = L * L; k < n; k++) {
+    if (!r.inb[k]) continue;
+    const cx = ((k % L) - R) * PARCELA,
+      cy = (((k / L) | 0) - R) * PARCELA;
+    if (Math.max(Math.abs(hx - cx), Math.abs(hy - cy)) <= HEARTH_RADIUS + 1) r.luz[k] = 1;
+  }
+}
+
+/** `wet` de las parcelas secas con una vecina (8) con agua: hay agua a 2 casillas o menos de su borde. */
+function aguaCerca(r: Resumen, tiles: Uint8Array, base: number, W: number, H: number, wx: number, wy: number, R: number, L: number): void {
+  for (let py = -R; py <= R; py++)
+    for (let px = -R; px <= R; px++) {
+      const k = (py + R) * L + px + R;
+      if (r.wet[k] || !r.inb[k]) continue;
+      let cerca = false;
+      for (let dy = -1; dy <= 1 && !cerca; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const qx = px + dx,
+            qy = py + dy;
+          if (Math.abs(qx) <= R && Math.abs(qy) <= R && r.water[(qy + R) * L + qx + R]) {
+            cerca = true;
+            break;
+          }
+        }
+      if (!cerca) continue;
+      const x0 = wx + (px + R) * PARCELA,
+        y0 = wy + (py + R) * PARCELA;
+      let wet = 0;
+      for (let y = Math.max(0, y0 - 2); y < Math.min(H, y0 + PARCELA + 2) && !wet; y++) {
+        const row = base + y * W;
+        for (let x = Math.max(0, x0 - 2); x < Math.min(W, x0 + PARCELA + 2); x++)
+          if (tiles[row + x] === T_AGUA) {
+            wet = 1;
+            break;
+          }
+      }
+      r.wet[k] = wet;
+    }
+}
+
 const H_PRIMERO = 1;
 const H_NUCLEO = 2;
 
@@ -502,105 +647,59 @@ export class Plano {
     const sa = stoneAgeOf(sim);
     if (sa) for (let h = 0; h < sa.hearthPos.length; h++) if (sa.hearthFuel[h] > 0 && m.zOf(sa.hearthPos[h]) === z) lit.push(sa.hearthPos[h]);
     const air = aireOf(sim);
-    for (let py = -R; py <= R; py++)
-      for (let px = -R; px <= R; px++) {
-        const k = (py + R) * L + px + R;
-        const x0 = nx + px * PARCELA - MITAD,
-          y0 = ny + py * PARCELA - MITAD;
-        if (x0 + PARCELA <= 0 || y0 + PARCELA <= 0 || x0 >= W || y0 >= H) continue;
-        let open = 0,
-          rock = 0,
-          ore = 0,
-          water = 0,
-          farm = 0,
-          stair = 0,
-          hearth = 0,
-          mk = 0,
-          inb = 0,
-          veda = 0;
+    // Las cuentas de cada parcela (agua, roca, mena, suelo, huerto, escalera, hoguera y marcas que pisan) en una sola
+    // pasada por las casillas de la ventana, en un núcleo chico aparte; lo demás, en funciones chicas del módulo. Ver la
+    // decisión "El plano en frío" (la pasada corre una vez por día, casi siempre sin optimizar).
+    if (cuentas.length < n * CLASES) cuentas = new Int32Array(n * CLASES);
+    const cnt = cuentas;
+    cnt.fill(0, 0, n * CLASES);
+    const wx = nx - R * PARCELA - MITAD,
+      wy = ny - R * PARCELA - MITAD;
+    contarNivel(tiles, marks, base, W, H, wx, wy, L, cnt);
+    if (hayProhib) contarProhibidas(prohib!, marks, base, W, H, wx, wy, L, cnt);
+    const hayAgua = cerrarNivel(r, cnt, wx, wy, W, H, L);
+    if (zh !== null)
+      for (let k = 0; k < n; k++) {
+        if (!r.inb[k]) continue;
+        const x0 = wx + (k % L) * PARCELA,
+          y0 = wy + Math.floor(k / L) * PARCELA;
         const ya = y0 < 0 ? 0 : y0,
           yb = y0 + PARCELA > H ? H : y0 + PARCELA,
           xa = x0 < 0 ? 0 : x0,
           xb = x0 + PARCELA > W ? W : x0 + PARCELA;
+        let farm = 0,
+          veda = 0;
         for (let y = ya; y < yb; y++) {
           const row = base + y * W;
           for (let i = row + xa; i < row + xb; i++) {
-            const t = tiles[i];
-            if (t === T_AGUA) water++;
-            else if (t === T_ROCA || t === T_TIERRA || t === T_HONGO) rock++;
-            else if (t === T_MENA) ore++;
-            else {
-              open++;
-              if (t === T_HUERTO) farm++;
-              else if (t === T_ESCALERA) stair++;
-              else if (t === T_HOGUERA) hearth++;
-            }
-            const mm = marks[i];
-            if ((mm !== 0 && pisaMarca(mm)) || (hayProhib && prohib!.has(i))) mk++;
-            if (zh !== null) {
-              // Huerto del jugador: la parcela es del huerto (como un bancal hecho); Aquí no y No pasar: no es del plano.
-              const zk = zh.zonaEn(i);
-              if (zk === "huerto") farm++;
-              else if (zk === "noaqui" || zk === "nopasar") veda++;
-            }
+            // Huerto del jugador: la parcela es del huerto (como un bancal hecho); Aquí no y No pasar: no es del plano.
+            const zk = zh.zonaEn(i);
+            if (zk === "huerto") farm++;
+            else if (zk === "noaqui" || zk === "nopasar") veda++;
           }
         }
-        inb = (yb - ya) * (xb - xa);
-        r.open[k] = open;
-        r.rock[k] = rock;
-        r.ore[k] = ore;
-        r.water[k] = water;
-        r.farm[k] = farm;
-        r.stair[k] = stair;
-        r.hearth[k] = hearth;
-        r.marc[k] = mk + veda;
+        r.farm[k] += farm;
+        r.marc[k] += veda;
         r.veda[k] = veda;
-        r.inb[k] = inb;
-        r.wet[k] = water > 0 ? 1 : 0;
-        // Luz: el centro de la parcela a HEARTH_RADIUS + 1 o menos de una hoguera encendida.
-        const cx = nx + px * PARCELA,
-          cy = ny + py * PARCELA;
-        for (const h of lit)
-          if (Math.max(Math.abs(m.xOf(h) - cx), Math.abs(m.yOf(h) - cy)) <= HEARTH_RADIUS + 1) {
-            r.luz[k] = 1;
-            break;
-          }
-        // Humo del cuarto del centro (aire.ts; bajo tierra), si el centro es suelo.
-        if (air && open > 0 && z > 0 && cx >= 0 && cy >= 0 && cx < W && cy < H) {
-          const c = base + cy * W + cx;
-          if (m.walkable(c) && air.restaCalidad(c) > 0) r.humo[k] = 1;
-        }
       }
+    // Luz: el centro de la parcela a HEARTH_RADIUS + 1 o menos de una hoguera encendida.
+    for (let j = 0; j < lit.length; j++) luzDe(r, m.xOf(lit[j]) - nx, m.yOf(lit[j]) - ny, R, L);
+    // Humo del cuarto del centro (aire.ts; bajo tierra), si el centro es suelo.
+    if (air && z > 0)
+      for (let py = -R; py <= R; py++)
+        for (let px = -R; px <= R; px++) {
+          const k = (py + R) * L + px + R;
+          if (!r.inb[k] || !r.open[k]) continue;
+          const cx = nx + px * PARCELA,
+            cy = ny + py * PARCELA;
+          if (cx >= 0 && cy >= 0 && cx < W && cy < H) {
+            const c = base + cy * W + cx;
+            if (m.walkable(c) && air.restaCalidad(c) > 0) r.humo[k] = 1;
+          }
+        }
     // Agua a 2 casillas del borde (dormitorios y despensa lejos de la humedad; huertos cerca): solo se mira casilla por
     // casilla donde una parcela vecina tiene agua (lo normal es que ninguna tenga: la pasada no lee el borde).
-    for (let py = -R; py <= R; py++)
-      for (let px = -R; px <= R; px++) {
-        const k = (py + R) * L + px + R;
-        if (r.wet[k] || !r.inb[k]) continue;
-        let cerca = false;
-        for (let dy = -1; dy <= 1 && !cerca; dy++)
-          for (let dx = -1; dx <= 1; dx++) {
-            const qx = px + dx,
-              qy = py + dy;
-            if (Math.abs(qx) <= R && Math.abs(qy) <= R && r.water[(qy + R) * L + qx + R]) {
-              cerca = true;
-              break;
-            }
-          }
-        if (!cerca) continue;
-        const x0 = nx + px * PARCELA - MITAD,
-          y0 = ny + py * PARCELA - MITAD;
-        let wet = 0;
-        for (let y = Math.max(0, y0 - 2); y < Math.min(H, y0 + PARCELA + 2) && !wet; y++) {
-          const row = base + y * W;
-          for (let x = Math.max(0, x0 - 2); x < Math.min(W, x0 + PARCELA + 2); x++)
-            if (tiles[row + x] === Tile.Water) {
-              wet = 1;
-              break;
-            }
-        }
-        r.wet[k] = wet;
-      }
+    if (hayAgua) aguaCerca(r, tiles, base, W, H, wx, wy, R, L);
     // Camas hechas (o por hacer) de las obras solas.
     if (ob)
       for (const o of ob.obras)
@@ -667,16 +766,6 @@ export class Plano {
       const k = r ? at(z, px, py) : -1;
       if (k >= 0 && !r!.g[k]) r!.g[k] = G_VETO;
     }
-    /** ¿Alguna vecina (4) de la parcela tiene un código que cumple `f`? */
-    const vecinas = (r: Resumen, px: number, py: number, f: (g: number) => boolean) => {
-      if (py > -R && (g0 = r.g[(py - 1 + R) * L + px + R]) && f(g0)) return true;
-      if (px < R && (g0 = r.g[(py + R) * L + px + 1 + R]) && f(g0)) return true;
-      if (py < R && (g0 = r.g[(py + 1 + R) * L + px + R]) && f(g0)) return true;
-      if (px > -R && (g0 = r.g[(py + R) * L + px - 1 + R]) && f(g0)) return true;
-      return false;
-    };
-    let g0 = 0;
-    const zona = (g: number) => g > 0 && g !== G_VETO;
     let rehacerNotas = (_z: number, _px: number, _py: number): void => {};
     const poner = (z: number, px: number, py: number, t: Zona, c1: Causa, c2: Causa, reserva = false) => {
       this.zonas.push({ z, px, py, t, c1, c2, dia: day, res: reserva ? 1 : 0 });
@@ -690,134 +779,24 @@ export class Plano {
     // 2. El núcleo.
     if (!this.idx.has(clave(nz, 0, 0))) poner(nz, 0, 0, Z_NUCLEO, this.fuego ? C_CENTRO : C_CAMPAMENTO, C_NINGUNA);
 
-    // 3. Puntaje de una parcela para un tipo (NaN si no sirve) y sus dos causas más pesadas (en c1, c2). Sin crear
-    //    objetos: corre por cada parcela de la ventana y cada zona nueva.
-    let s0 = 0,
-      p1 = 0,
-      p2 = 0,
-      c1: Causa = C_NINGUNA,
-      c2: Causa = C_NINGUNA;
-    const add = (p: number, c: Causa) => {
-      s0 += p;
-      if (c === C_NINGUNA || p <= 0) return;
-      if (p > p1 || (p === p1 && c < c1)) {
-        p2 = p1;
-        c2 = c1;
-        p1 = p;
-        c1 = c;
-      } else if (p > p2 || (p === p2 && c < c2)) {
-        p2 = p;
-        c2 = c;
-      }
-    };
-    const esTaller = (g: number) => g === Z_TALLER;
-    const esDormir = (g: number) => g === Z_DORMIR || g === G_RESERVA;
-    const noTumba = (g: number) => zona(g) && g !== Z_TALLER && g !== Z_TUMBAS;
-    const nota = (t: Zona, r: Resumen, px: number, py: number): number => {
-      const k = (py + R) * L + px + R;
-      if (r.inb[k] < 15 || r.g[k] || r.marc[k] > 0) return NaN;
-      if (t !== Z_AGUA && r.water[k] > 0) return NaN;
-      const d = (px < 0 ? -px : px) > (py < 0 ? -py : py) ? (px < 0 ? -px : px) + Math.abs(r.z - nz) : (py < 0 ? -py : py) + Math.abs(r.z - nz);
-      const sameZ = r.z === nz;
-      s0 = 0;
-      p1 = p2 = 0;
-      c1 = c2 = C_NINGUNA;
-      switch (t) {
-        case Z_AGUA:
-          if (!r.water[k]) return NaN;
-          add(100, C_HAY_AGUA);
-          add(-10 * d, C_NINGUNA);
-          add(d <= 2 ? 10 : 0, C_CERCA_NUCLEO);
-          break;
-        case Z_HUERTO:
-          if (r.beds[k] || r.hearth[k]) return NaN;
-          if (r.farm[k]) add(100, C_HUERTO_HECHO);
-          else {
-            if (!(r.open[k] > 0 || vecinas(r, px, py, zona))) return NaN;
-            if (r.wet[k]) add(40, C_AGUA_CERCA);
-            if (r.open[k] + r.rock[k] >= 15) add(20, C_ESPACIO);
-            add(Math.max(0, 20 - 5 * d), C_CERCA_NUCLEO);
-            if (!sameZ) add(-15, C_NINGUNA);
-          }
-          break;
-        case Z_DESPENSA:
-          if (r.wet[k] || r.hearth[k] || !(r.open[k] > 0 || vecinas(r, px, py, zona))) return NaN;
-          add(d === 1 ? 60 : d === 2 ? 30 : 0, C_CERCA_NUCLEO);
-          if (r.z > 0) add(20, C_FRESCO);
-          if (r.rock[k] + r.ore[k] >= 8) add(10, C_ROCA);
-          add(10, C_SECO);
-          break;
-        case Z_DORMIR:
-          if (r.wet[k] || r.humo[k] || !(r.open[k] > 0 || vecinas(r, px, py, zona))) return NaN;
-          add(d === 1 ? 60 : d === 2 ? 45 : d === 3 ? 20 : 0, C_CERCA_NUCLEO);
-          if (r.luz[k]) add(25, C_LUZ);
-          if (r.z > 0) add(15, C_ROCA);
-          if (r.beds[k]) add(40, C_HECHO);
-          if (sameZ) add(10, C_NINGUNA);
-          add(10, C_SECO);
-          if (vecinas(r, px, py, esTaller)) add(-30, C_NINGUNA);
-          else add(12, C_LEJOS_RUIDO);
-          break;
-        case Z_TALLER:
-          if (r.beds[k] || !(r.open[k] > 0 || vecinas(r, px, py, zona))) return NaN;
-          add(d === 1 ? 35 : d === 2 ? 50 : d === 3 ? 25 : 0, C_CERCA_NUCLEO);
-          if (r.open[k] >= 10) add(20, C_ESPACIO);
-          if (r.rock[k] + r.ore[k] >= 8) add(15, C_PIEDRA);
-          if (vecinas(r, px, py, esDormir)) add(-25, C_NINGUNA);
-          if (!sameZ) add(-10, C_NINGUNA);
-          break;
-        case Z_CURAR: {
-          // Z1 (regla "Zona.Curar"): pegada al núcleo, seca, sin humo, lejos de las tumbas y del taller (la tina), con agua cerca.
-          if (r.wet[k] || r.humo[k] || r.farm[k] || !(r.open[k] > 0 || vecinas(r, px, py, zona))) return NaN;
-          if (vecinas(r, px, py, (g) => g === Z_TUMBAS)) return NaN;
-          add(d === 1 ? 60 : d === 2 ? 30 : 0, C_CERCA_NUCLEO);
-          add(10, C_SECO);
-          let agua = false;
-          for (let dy = -1; dy <= 1 && !agua; dy++)
-            for (let dx = -1; dx <= 1; dx++)
-              if (Math.abs(px + dx) <= R && Math.abs(py + dy) <= R && r.water[(py + dy + R) * L + px + dx + R]) {
-                agua = true;
-                break;
-              }
-          if (agua) add(30, C_AGUA_CERCA);
-          if (vecinas(r, px, py, esTaller)) add(-25, C_NINGUNA);
-          else add(12, C_LEJOS_RUIDO);
-          if (!sameZ) add(-20, C_NINGUNA);
-          break;
-        }
-        case Z_TUMBAS:
-          if (r.wet[k] || r.beds[k] || r.farm[k] || r.hearth[k] || d < 2) return NaN;
-          if (!(r.open[k] > 0 || r.stair[k] > 0 || vecinas(r, px, py, zona))) return NaN;
-          if (vecinas(r, px, py, noTumba)) return NaN;
-          add(10 * d, C_APARTADO);
-          if (!sameZ) add(30, C_OTRO_NIVEL);
-          break;
-        default:
-          return NaN;
-      }
-      return s0;
-    };
+    // 3. Puntaje de una parcela para un tipo (NaN si no sirve) y sus dos causas más pesadas: `nota` y `causasDe`, en el
+    //    módulo (decisión "El plano en frío").
+    fijarVentana(R, L, nz);
     /**
-     * Notas por tipo, calculadas una vez por pasada (la primera vez que se busca ese tipo) y rehechas solo alrededor de
-     * cada parcela que se pone (lo único que cambia es quién es vecina de quién): poner varias zonas no vuelve a mirar
-     * toda la ventana.
+     * Notas por tipo y nivel, calculadas una vez por pasada (la primera vez que se busca ese tipo) y rehechas solo
+     * alrededor de cada parcela que se pone (lo único que cambia es quién es vecina de quién): poner varias zonas no
+     * vuelve a mirar toda la ventana.
      */
-    const notas = new Map<Zona, Map<number, { s: Float64Array; a: Uint8Array; b: Uint8Array }>>();
-    const anotar = (t: Zona, r: Resumen, c: { s: Float64Array; a: Uint8Array; b: Uint8Array }, px: number, py: number) => {
-      const k = (py + R) * L + px + R;
-      c.s[k] = nota(t, r, px, py);
-      c.a[k] = c1;
-      c.b[k] = c2;
-    };
+    const notas = new Map<Zona, Map<number, Float64Array>>();
     rehacerNotas = (z: number, px: number, py: number) => {
       const r = res.get(z);
       if (!r) return;
       for (const [t, porZ] of notas) {
-        const c = porZ.get(z)!;
+        const sc = porZ.get(z)!;
         for (const [dx, dy] of CRUZ) {
           const qx = px + dx,
             qy = py + dy;
-          if (qx >= -R && qx <= R && qy >= -R && qy <= R) anotar(t, r, c, qx, qy);
+          if (qx >= -R && qx <= R && qy >= -R && qy <= R) sc[(qy + R) * L + qx + R] = nota(t, r, qx, qy);
         }
       }
     };
@@ -826,23 +805,17 @@ export class Plano {
       let porZ = notas.get(t);
       if (!porZ) {
         porZ = new Map();
-        for (const [z, r] of res) {
-          const c = { s: new Float64Array(L * L), a: new Uint8Array(L * L), b: new Uint8Array(L * L) };
-          for (let py = -R; py <= R; py++) for (let px = -R; px <= R; px++) anotar(t, r, c, px, py);
-          porZ.set(z, c);
-        }
+        for (const [z, r] of res) porZ.set(z, notasNivel(t, r, R, L));
         notas.set(t, porZ);
       }
-      let bs = -Infinity,
-        bz = -1,
-        bk = 0;
-      for (const [z, c] of porZ) {
-        const sc = c.s;
-        for (let k = 0; k < sc.length; k++) if (sc[k] > bs) (bs = sc[k]), (bz = z), (bk = k);
-      }
-      if (bz < 0) return null;
-      const c = porZ.get(bz)!;
-      return { z: bz, px: (bk % L) - R, py: Math.floor(bk / L) - R, n: [bs, c.a[bk] as Causa, c.b[bk] as Causa] };
+      bS = -Infinity;
+      bZ = -1;
+      bK = 0;
+      for (const [z, sc] of porZ) mejorEn(z, sc);
+      if (bZ < 0) return null;
+      const px = (bK % L) - R,
+        py = Math.floor(bK / L) - R;
+      return { z: bZ, px, py, n: causasDe(t, res.get(bZ)!, px, py) };
     };
 
     // 4. Lo que hace falta, por la población y la era.
@@ -1007,6 +980,268 @@ export class Plano {
   radio(): number {
     return this.R;
   }
+}
+
+// ---------------------------------------------------------------- el puntaje de una parcela
+
+/**
+ * El puntaje de una parcela para un tipo (NaN si no sirve), en funciones del módulo: una por tipo, chicas y sin
+ * closures ni objetos por parcela. Corre por cada parcela de la ventana (L² × 3 niveles) y cada tipo que se busca, una
+ * vez por día: casi siempre en frío. Así el intérprete hace poco y el compilador optimiza cada tipo aparte (una sola
+ * `nota` con todos los casos y un `add` por término se compilaba grande y se desoptimizaba al llegar a un tipo que
+ * todavía no había visto). Ver la decisión "El plano en frío".
+ *
+ * Las dos causas más pesadas (nC1, nC2) solo se leen de la parcela elegida: la búsqueda solo suma (`nCausas` apagado) y
+ * `causasDe` vuelve a puntuar la elegida anotando las causas. Da lo mismo que guardarlas por parcela: la nota es función
+ * de la parcela y de sus cuatro vecinas, y cada cambio rehace la nota de la parcela y de sus vecinas. Cada término suma
+ * sus puntos (`nS += p`) y, con causas, los anota (`causa(p, c)`) en el orden de siempre (los empates de causas
+ * dependen del orden). `fijarVentana` pone el radio, el lado y el nivel del núcleo de la pasada.
+ */
+let vR = 0,
+  vL = 0,
+  vNz = 0;
+let nS = 0,
+  nP1 = 0,
+  nP2 = 0,
+  nC1: Causa = C_NINGUNA,
+  nC2: Causa = C_NINGUNA,
+  nCausas = false;
+/** La mejor nota vista (`mejorEn`), su nivel y su parcela. */
+let bS = -Infinity,
+  bZ = -1,
+  bK = 0;
+function fijarVentana(R: number, L: number, nz: number): void {
+  vR = R;
+  vL = L;
+  vNz = nz;
+}
+/** Anota la causa de un término de `p` puntos (las dos más pesadas; a igual peso, la de menor código). */
+function causa(p: number, c: Causa): void {
+  if (c === C_NINGUNA || p <= 0) return;
+  if (p > nP1 || (p === nP1 && c < nC1)) {
+    nP2 = nP1;
+    nC2 = nC1;
+    nP1 = p;
+    nC1 = c;
+  } else if (p > nP2 || (p === nP2 && c < nC2)) {
+    nP2 = p;
+    nC2 = c;
+  }
+}
+/** Máscaras de códigos de `Resumen.g` para `vecinas` (bit g): cualquier zona o la reserva (no el veto), y otras. */
+const M_ZONA = 0b0111_1111_1110;
+const M_TALLER = 1 << Z_TALLER;
+const M_DORMIR = (1 << Z_DORMIR) | (1 << G_RESERVA);
+const M_NO_TUMBA = M_ZONA & ~(1 << Z_TALLER) & ~(1 << Z_TUMBAS);
+const M_TUMBAS = 1 << Z_TUMBAS;
+/** ¿Alguna vecina (4) de la parcela tiene un código de la máscara? */
+function vecinas(g: Uint8Array, px: number, py: number, mask: number): boolean {
+  const R = vR,
+    L = vL;
+  let v = 0;
+  if (py > -R && (v = g[(py - 1 + R) * L + px + R]) !== 0 && ((mask >> v) & 1) !== 0) return true;
+  if (px < R && (v = g[(py + R) * L + px + 1 + R]) !== 0 && ((mask >> v) & 1) !== 0) return true;
+  if (py < R && (v = g[(py + 1 + R) * L + px + R]) !== 0 && ((mask >> v) & 1) !== 0) return true;
+  if (px > -R && (v = g[(py + R) * L + px - 1 + R]) !== 0 && ((mask >> v) & 1) !== 0) return true;
+  return false;
+}
+/** La nota de la parcela (px, py) del resumen `r` para el tipo `t` (NaN si no sirve), sin causas. */
+function nota(t: Zona, r: Resumen, px: number, py: number): number {
+  const R = vR,
+    nz = vNz;
+  const k = (py + R) * vL + px + R;
+  if (r.inb[k] < 15 || r.g[k] || r.marc[k] > 0) return NaN;
+  if (t !== Z_AGUA && r.water[k] > 0) return NaN;
+  const d = (px < 0 ? -px : px) > (py < 0 ? -py : py) ? (px < 0 ? -px : px) + Math.abs(r.z - nz) : (py < 0 ? -py : py) + Math.abs(r.z - nz);
+  const sameZ = r.z === nz;
+  nS = 0;
+  switch (t) {
+    case Z_AGUA:
+      return notaAgua(r, k, d);
+    case Z_HUERTO:
+      return notaHuerto(r, k, px, py, d, sameZ);
+    case Z_DESPENSA:
+      return notaDespensa(r, k, px, py, d);
+    case Z_DORMIR:
+      return notaDormir(r, k, px, py, d, sameZ);
+    case Z_TALLER:
+      return notaTaller(r, k, px, py, d, sameZ);
+    case Z_CURAR:
+      return notaCurar(r, k, px, py, d, sameZ);
+    case Z_TUMBAS:
+      return notaTumbas(r, k, px, py, d, sameZ);
+    default:
+      return NaN;
+  }
+}
+/** Las notas de todas las parcelas del nivel para el tipo (índice (py + R) × L + px + R). */
+function notasNivel(t: Zona, r: Resumen, R: number, L: number): Float64Array {
+  const sc = new Float64Array(L * L);
+  for (let py = -R; py <= R; py++)
+    for (let px = -R; px <= R; px++) {
+      const k = (py + R) * L + px + R;
+      // Lo que no sirve para ningún tipo, sin llamar a la nota (casi toda la roca maciza): fuera del mapa o casi, ya
+      // puesto, marcado, o sin suelo, escalera, huerto ni agua y sin una zona vecina (toda nota pide alguna de esas).
+      if (r.inb[k] < 15 || r.g[k] || r.marc[k] > 0 || (!r.open[k] && !r.stair[k] && !r.farm[k] && !r.water[k] && !vecinas(r.g, px, py, M_ZONA))) {
+        sc[k] = NaN;
+        continue;
+      }
+      sc[k] = nota(t, r, px, py);
+    }
+  return sc;
+}
+/** La mejor nota del nivel `z` contra la mejor vista (bS, bZ, bK): gana la mayor; a igual nota, la vista primero. */
+function mejorEn(z: number, sc: Float64Array): void {
+  for (let k = 0; k < sc.length; k++)
+    if (sc[k] > bS) {
+      bS = sc[k];
+      bZ = z;
+      bK = k;
+    }
+}
+/** Vuelve a puntuar la parcela elegida, ahora con sus causas: [puntaje, causa 1, causa 2]. */
+function causasDe(t: Zona, r: Resumen, px: number, py: number): [number, Causa, Causa] {
+  nP1 = nP2 = 0;
+  nC1 = nC2 = C_NINGUNA;
+  nCausas = true;
+  const s = nota(t, r, px, py);
+  nCausas = false;
+  return [s, nC1, nC2];
+}
+function notaAgua(r: Resumen, k: number, d: number): number {
+  if (!r.water[k]) return NaN;
+  nS += 100;
+  if (nCausas) causa(100, C_HAY_AGUA);
+  nS += -10 * d;
+  const p = d <= 2 ? 10 : 0;
+  nS += p;
+  if (nCausas) causa(p, C_CERCA_NUCLEO);
+  return nS;
+}
+function notaHuerto(r: Resumen, k: number, px: number, py: number, d: number, sameZ: boolean): number {
+  if (r.beds[k] || r.hearth[k]) return NaN;
+  if (r.farm[k]) {
+    nS += 100;
+    if (nCausas) causa(100, C_HUERTO_HECHO);
+    return nS;
+  }
+  if (!(r.open[k] > 0 || vecinas(r.g, px, py, M_ZONA))) return NaN;
+  if (r.wet[k]) {
+    nS += 40;
+    if (nCausas) causa(40, C_AGUA_CERCA);
+  }
+  if (r.open[k] + r.rock[k] >= 15) {
+    nS += 20;
+    if (nCausas) causa(20, C_ESPACIO);
+  }
+  const p = Math.max(0, 20 - 5 * d);
+  nS += p;
+  if (nCausas) causa(p, C_CERCA_NUCLEO);
+  if (!sameZ) nS += -15;
+  return nS;
+}
+function notaDespensa(r: Resumen, k: number, px: number, py: number, d: number): number {
+  if (r.wet[k] || r.hearth[k] || !(r.open[k] > 0 || vecinas(r.g, px, py, M_ZONA))) return NaN;
+  const p = d === 1 ? 60 : d === 2 ? 30 : 0;
+  nS += p;
+  if (nCausas) causa(p, C_CERCA_NUCLEO);
+  if (r.z > 0) {
+    nS += 20;
+    if (nCausas) causa(20, C_FRESCO);
+  }
+  if (r.rock[k] + r.ore[k] >= 8) {
+    nS += 10;
+    if (nCausas) causa(10, C_ROCA);
+  }
+  nS += 10;
+  if (nCausas) causa(10, C_SECO);
+  return nS;
+}
+function notaDormir(r: Resumen, k: number, px: number, py: number, d: number, sameZ: boolean): number {
+  if (r.wet[k] || r.humo[k] || !(r.open[k] > 0 || vecinas(r.g, px, py, M_ZONA))) return NaN;
+  const p = d === 1 ? 60 : d === 2 ? 45 : d === 3 ? 20 : 0;
+  nS += p;
+  if (nCausas) causa(p, C_CERCA_NUCLEO);
+  if (r.luz[k]) {
+    nS += 25;
+    if (nCausas) causa(25, C_LUZ);
+  }
+  if (r.z > 0) {
+    nS += 15;
+    if (nCausas) causa(15, C_ROCA);
+  }
+  if (r.beds[k]) {
+    nS += 40;
+    if (nCausas) causa(40, C_HECHO);
+  }
+  if (sameZ) nS += 10;
+  nS += 10;
+  if (nCausas) causa(10, C_SECO);
+  if (vecinas(r.g, px, py, M_TALLER)) nS += -30;
+  else {
+    nS += 12;
+    if (nCausas) causa(12, C_LEJOS_RUIDO);
+  }
+  return nS;
+}
+function notaTaller(r: Resumen, k: number, px: number, py: number, d: number, sameZ: boolean): number {
+  if (r.beds[k] || !(r.open[k] > 0 || vecinas(r.g, px, py, M_ZONA))) return NaN;
+  const p = d === 1 ? 35 : d === 2 ? 50 : d === 3 ? 25 : 0;
+  nS += p;
+  if (nCausas) causa(p, C_CERCA_NUCLEO);
+  if (r.open[k] >= 10) {
+    nS += 20;
+    if (nCausas) causa(20, C_ESPACIO);
+  }
+  if (r.rock[k] + r.ore[k] >= 8) {
+    nS += 15;
+    if (nCausas) causa(15, C_PIEDRA);
+  }
+  if (vecinas(r.g, px, py, M_DORMIR)) nS += -25;
+  if (!sameZ) nS += -10;
+  return nS;
+}
+function notaCurar(r: Resumen, k: number, px: number, py: number, d: number, sameZ: boolean): number {
+  // Z1 (regla "Zona.Curar"): pegada al núcleo, seca, sin humo, lejos de las tumbas y del taller (la tina), con agua cerca.
+  if (r.wet[k] || r.humo[k] || r.farm[k] || !(r.open[k] > 0 || vecinas(r.g, px, py, M_ZONA))) return NaN;
+  if (vecinas(r.g, px, py, M_TUMBAS)) return NaN;
+  const p = d === 1 ? 60 : d === 2 ? 30 : 0;
+  nS += p;
+  if (nCausas) causa(p, C_CERCA_NUCLEO);
+  nS += 10;
+  if (nCausas) causa(10, C_SECO);
+  const R = vR,
+    L = vL;
+  let agua = false;
+  for (let dy = -1; dy <= 1 && !agua; dy++)
+    for (let dx = -1; dx <= 1; dx++)
+      if (Math.abs(px + dx) <= R && Math.abs(py + dy) <= R && r.water[(py + dy + R) * L + px + dx + R]) {
+        agua = true;
+        break;
+      }
+  if (agua) {
+    nS += 30;
+    if (nCausas) causa(30, C_AGUA_CERCA);
+  }
+  if (vecinas(r.g, px, py, M_TALLER)) nS += -25;
+  else {
+    nS += 12;
+    if (nCausas) causa(12, C_LEJOS_RUIDO);
+  }
+  if (!sameZ) nS += -20;
+  return nS;
+}
+function notaTumbas(r: Resumen, k: number, px: number, py: number, d: number, sameZ: boolean): number {
+  if (r.wet[k] || r.beds[k] || r.farm[k] || r.hearth[k] || d < 2) return NaN;
+  if (!(r.open[k] > 0 || r.stair[k] > 0 || vecinas(r.g, px, py, M_ZONA))) return NaN;
+  if (vecinas(r.g, px, py, M_NO_TUMBA)) return NaN;
+  nS += 10 * d;
+  if (nCausas) causa(10 * d, C_APARTADO);
+  if (!sameZ) {
+    nS += 30;
+    if (nCausas) causa(30, C_OTRO_NIVEL);
+  }
+  return nS;
 }
 
 /** Valida un bloque "plano" (lanza si está dañado). */
