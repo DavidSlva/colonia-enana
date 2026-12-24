@@ -74,7 +74,7 @@ export const MAT_RESTO: Readonly<Record<RuinaLocal["r"][number], Mat>> = {
   muro: Mat.Mampuesto,
   tumbas: Mat.Tumba,
   hogar: Mat.Ceniza,
-  garras: Mat.Huesos, // 8e: solo en historias v2 (C3 puede darle material propio)
+  garras: Mat.Garras, // 8e (C3): solo en historias v2
 };
 
 /** % de muro que sigue en pie según cómo cayó. */

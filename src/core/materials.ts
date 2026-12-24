@@ -69,6 +69,8 @@ export const enum Mat {
   Huesos = 46,
   Tumba = 47,
   Ceniza = 48,
+  // Fase 8e (C3): lo que deja una Grande en el lugar que hizo caer (solo en ruinas de historias v2).
+  Garras = 49,
 }
 
 export type MatKind = "ninguno" | "roca" | "mineral" | "gema" | "carbon" | "tierra" | "cubierta" | "planta" | "comida" | "resto";
@@ -140,6 +142,7 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   D("huesos", "resto", 100, "Huesos viejos, blanqueados por los años."),
   D("tumba vieja", "resto", 100, "Una losa plana sobre un muerto de los de antes."),
   D("ceniza de un hogar", "resto", 100, "Un hogar frío: piedras ennegrecidas y ceniza apretada."),
+  D("marcas de garras", "resto", 100, "Surcos hondos en la piedra y un hueso más largo que un enano: aquí pasó una Grande."),
 ];
 
 export const NUM_MATERIALS = MATERIAL_DEFS.length;

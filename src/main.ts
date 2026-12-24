@@ -3064,7 +3064,7 @@ function renderWorldGame(): void {
     const dist = v.colony ? Math.max(Math.abs(v.colony.x - wSel.x), Math.abs(v.colony.y - wSel.y)) : -1;
     html += `<p class="asp-note">📍 ${esc(region?.name ?? "Tierras sin nombre")}${dist > 0 ? ` · a ${dist === 1 ? "1 día" : `${dist} días`} de la colonia` : dist === 0 ? " · tu colonia" : ""}</p>`;
   }
-  html += c ? clanCardHtml(c, wGame.members[c.id] ?? [], v.historia ? (v.historia.recuerdan?.[c.id] ?? []) : undefined) : worldGameHtml(v, wGame.colony, wGame.members, wGame.tick);
+  html += c ? clanCardHtml(c, wGame.members[c.id] ?? [], v.historia ? (v.historia.recuerdan?.[c.id] ?? []) : undefined) + worldUi.m.campanaClanHtml(v, c.id) : worldGameHtml(v, wGame.colony, wGame.members, wGame.tick);
   // Fase 8a: la página de la historia previa o la ficha de una ruina (se cargan con import()).
   if (wHist !== null && v.historia && !c) {
     if (!historiaUi.m) return conModulo(historiaUi, () => renderWorldGame());
@@ -3150,6 +3150,19 @@ worldCard.addEventListener("click", (e) => {
   if (ir) {
     if (!ir.disabled) send({ type: "trato", act: "ir", clan: Number(ir.dataset.tratar) });
     closeWorld();
+    return;
+  }
+  // Fase 9, tramo 9d: "Marchar contra ellos" (sale la carta de quiénes van) y el peaje de guerra.
+  const mar = t.closest<HTMLButtonElement>("[data-marchar]");
+  if (mar) {
+    const objetivo = mar.dataset.objetivo as "cobrar" | "escarmentar" | "liberar";
+    if (!mar.disabled) send({ type: "campana", act: "marchar", clan: Number(mar.dataset.marchar), objetivo });
+    closeWorld();
+    return;
+  }
+  const pj = t.closest<HTMLButtonElement>("[data-peaje]");
+  if (pj) {
+    send({ type: "campana", act: "peaje", on: pj.dataset.peaje === "1" });
     return;
   }
   // Fase 8a: "Lo que pasó antes" y la ficha de una ruina.
