@@ -268,7 +268,7 @@ describe("el choque por lances (reglas 8 y 10)", () => {
       // Las de la fiebre (heridas.ts, con su propia carta "herida:fiebre") no son las de la herida de muerte.
       if (cause === "sus heridas" && !why.includes("fiebre")) {
         const t = avisos.get(p);
-        ok.push(t !== undefined && sim.tick - t >= 6 * TICKS_POR_HORA);
+        ok.push(t !== undefined && sim.tick - t >= (dif === "clasico" ? 24 : 6) * TICKS_POR_HORA);
       }
       kill(a, cause, why);
     };
@@ -285,12 +285,12 @@ describe("el choque por lances (reglas 8 y 10)", () => {
     return { muertes: ok.length, conAviso: ok.every(Boolean), cartas };
   }
 
-  it("muerte con aviso (prueba 4): con la enfermería de E3, calmo y clásico (pregunta 17 sin contestar) no mueren; caótico, siempre 6 horas después de su carta", () => {
+  it("muerte con aviso (prueba 4): con la enfermería de E3, calmo no muere; clásico (24 horas, pregunta 17) y caótico, siempre después de su carta", () => {
     let cartas = 0;
     for (const dif of ["calmo", "clasico", "caotico"] as const)
       for (const seed of [41, 42, 43]) {
         const r = duro(seed, dif, false);
-        if (dif === "caotico") expect(r.conAviso, `${dif} ${seed}`).toBe(true);
+        if (dif !== "calmo") expect(r.conAviso, `${dif} ${seed}`).toBe(true);
         else expect(r.muertes, `${dif} ${seed}`).toBe(0);
         if (dif === "calmo") expect(r.cartas).toBe(0);
         cartas += r.cartas;

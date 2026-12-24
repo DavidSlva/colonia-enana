@@ -5,8 +5,8 @@
  *
  *  - EL DESENLACE de la herida de muerte (`EnfermeriaHook.desenlace`, lo piden la 9b, la 9d, la 9e y las Grandes al
  *    vencer el plazo): según la dificultad (`content/dificultad.ts`) y lo que la enfermería hizo. Si la dificultad no
- *    mata (`muerteDesatencion` falso: calmo siempre; clásico hasta que David conteste la pregunta 17), o no pasó el
- *    aviso mínimo (`muerteAvisoMin` horas desde el golpe; "en el acto" no cuenta), o la red de seguridad o la dureza no
+ *    mata (`muerteDesatencion` falso: calmo), o no pasó el aviso mínimo (`muerteAvisoMin` horas desde el golpe:
+ *    24 en clásico por la pregunta 17, "Normal, deberian ser 24"; 6 en caótico; "en el acto" no cuenta), o la red de seguridad o la dureza no
  *    dejan, vive. Si no: atendido después del golpe, muere con `riesgoHeridaMuerte(atención)` (60 − atención / 2, piso
  *    5); nadie lo atendió, muere al vencer el plazo. Lejos del mapa (la marcha), lo atiende el mejor de los que van si
  *    sabe algo de curar (solo lava y aprieta).
@@ -15,12 +15,12 @@
  *    heridas.ts (`porqueFiebre`), que sigue matando como antes (mismo riesgo y misma tirada del flujo "heridas").
  *  - EL TRAMO "muerte" DEL TRIAGE: quien recibió una herida de muerte va primero (el de menos horas antes) hasta que lo
  *    atiendan (`deMuerte`, que llaman la 9b y las Grandes al dar el golpe). Solo donde puede matar (`muerteDesatencion`):
- *    en calmo y en clásico apagado el triage y el `stateHash` son los de antes.
+ *    en calmo el triage y el `stateHash` son los de antes.
  *  - DESANGRARSE (solo caótico, `desangra`): un corte grave (`Injury.k === "corte"`, la clase que pone E2) que nadie
  *    apretó en dos horas pasa a herida de muerte con su carta y su plazo; aquí mismo se decide al vencer.
  *
- * Determinismo: la tirada del desenlace sale del flujo "enfermeria" y solo cuando la dificultad puede matar (en calmo y
- * en clásico apagado no se tira nada). Lo que se recuerda (las heridas de muerte abiertas) va en el bloque
+ * Determinismo: la tirada del desenlace sale del flujo "enfermeria" y solo cuando la dificultad puede matar (en calmo no
+ * se tira nada). Lo que se recuerda (las heridas de muerte abiertas) va en el bloque
  * "enfermeria" bajo `m`, que solo se escribe si hay alguna: sin heridas de muerte el bloque es el de E1 byte a byte.
  * Costo: una mirada por herido y por hora (la pasada de E1); nada sin heridos.
  */
@@ -104,7 +104,7 @@ export class Muertes {
 
   /** Una herida de muerte en el mapa (la 9b, las Grandes o el corte que se desangra). */
   deMuerte(p: number, de: string, hasta: number, propio = false): void {
-    // Solo donde la herida de muerte puede matar: en calmo y en clásico apagado todo queda como antes (mismo triage,
+    // Solo donde la herida de muerte puede matar: en calmo (campo apagado) todo queda como antes (mismo triage,
     // mismo `stateHash`); al encender `muerteDesatencion` se enciende también su tramo del triage.
     if (p < 0 || this.e.agente(p) < 0 || !this.dif().muerteDesatencion) return;
     this.e.activar(p);

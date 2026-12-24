@@ -2,7 +2,7 @@
  * Tramo E3 de "Enfermería y zonas": la muerte. Las pruebas del diseño ("Las pruebas con semillas que la validan", 3 y 4,
  * y la tabla "Cómo esto habilita la muerte"): en calmo nadie muere; en clásico, con `muerteDesatencion` apagado, nadie
  * muere de una herida de muerte (como hoy) y, encendido, mata solo a quien nadie atendió a tiempo o con el riesgo de la
- * atención; en caótico, toda muerte tiene su carta al menos 6 horas antes y su causa en una frase; el tramo "muerte" del
+ * atención (David, pregunta 17, 2026-12-24: "Normal, deberian ser 24": encendido, con 24 horas de aviso); en caótico, toda muerte tiene su carta al menos 6 horas antes y su causa en una frase; el tramo "muerte" del
  * triage; desangrarse; la fiebre con la misma frase; guardar y seguir, determinismo y costo.
  */
 import { describe, expect, it } from "vitest";
@@ -40,9 +40,9 @@ const sinCurar = (sim: Sim) => {
   const st = systemsState(sim)!;
   for (let a = 0; a < sim.agents.count; a++) st.extra.prio[a * NUM_SKILLS + SKILL_MEDICINA] = 0;
 };
-/** Clásico con la pregunta 17 contestada que sí (el campo encendido), solo en la prueba. */
-const encender = (sim: Sim) => {
-  enfermeriaOf(sim)!.muerte.dif = () => ({ ...dificultadDe("clasico"), muerteDesatencion: true });
+/** Clásico con el campo apagado (como estuvo hasta la pregunta 17), solo en la prueba. */
+const apagar = (sim: Sim) => {
+  enfermeriaOf(sim)!.muerte.dif = () => ({ ...dificultadDe("clasico"), muerteDesatencion: false });
 };
 
 /**
@@ -99,11 +99,11 @@ describe("E3 · la tabla por dificultad", () => {
     }
   });
 
-  it("clásico con el campo apagado: nadie muere de la herida de muerte (como hoy) y no se tira nada", () => {
-    expect(dificultadDe("clasico").muerteDesatencion).toBe(false);
+  it("con el campo apagado (clásico antes de la pregunta 17): nadie muere de la herida de muerte y no se tira nada", () => {
     for (const seed of [11, 12, 13]) {
       const sim = partida(seed, "clasico");
       correr(sim, DIAS_RED * DIA);
+      apagar(sim);
       sinCurar(sim);
       const r = golpes(sim, [0, 1, 2], [6, 12, 24]);
       expect(r.muertes, `semilla ${seed}`).toBe(0);
@@ -113,12 +113,19 @@ describe("E3 · la tabla por dificultad", () => {
     }
   });
 
-  it("clásico encendido: sin atender muere al vencer el plazo, con aviso y su causa; antes del aviso mínimo, nunca", () => {
+  it("clásico (pregunta 17: encendido, 24 horas): sin atender muere al vencer las 24 horas, con aviso y su causa; antes, nunca", () => {
+    const d = dificultadDe("clasico");
+    expect(d.muerteDesatencion).toBe(true);
+    expect(d.muerteAvisoMin).toBe(24);
+    // Un plazo más corto que 24 horas (no lo da la fórmula en clásico, pero por si alguien lo pide): vive.
+    const corto = partida(21, "clasico");
+    correr(corto, DIAS_RED * DIA);
+    sinCurar(corto);
+    expect(golpes(corto, [0, 1], [6, 23]).muertes).toBe(0);
     const sim = partida(21, "clasico");
     correr(sim, DIAS_RED * DIA);
-    encender(sim);
     sinCurar(sim);
-    const r = golpes(sim, [0, 1], [6, 9]);
+    const r = golpes(sim, [0, 1], [24, 24]);
     expect(r.muertes).toBe(2);
     expect(r.conAviso).toBe(true);
     for (const w of r.porques) {
@@ -128,20 +135,19 @@ describe("E3 · la tabla por dificultad", () => {
     const e = enfermeriaOf(sim)!;
     const p = sim.agents.nameId[2];
     expect(e.hook.desenlace(p, "x", 0).muere).toBe(false);
-    expect(e.hook.desenlace(p, "x", 5).muere).toBe(false);
+    expect(e.hook.desenlace(p, "x", 23).muere).toBe(false);
     expect(e.hook.desenlace(-1, "x", 30).muere).toBe(false); // sin persona (la hija resumida): no hay aviso que dar
   });
 
-  it("clásico encendido: atendido a tiempo, muere con el riesgo de la atención (60 − atención / 2, piso 5) y la carta dice quién y a las cuántas horas", () => {
+  it("clásico: atendido a tiempo, muere con el riesgo de la atención (60 − atención / 2, piso 5) y la carta dice quién y a las cuántas horas", () => {
     let muertes = 0,
       vivos = 0;
     const frases: string[] = [];
     for (const seed of [31, 32, 33, 34, 35, 36]) {
       const sim = partida(seed, "clasico");
       correr(sim, DIAS_RED * DIA);
-      encender(sim);
       curandero(sim, 3);
-      const r = golpes(sim, [0, 1], [18, 24]);
+      const r = golpes(sim, [0, 1], [24, 24]);
       muertes += r.muertes;
       vivos += 2 - r.muertes;
       frases.push(...r.porques);
@@ -188,7 +194,6 @@ describe("E3 · el triage, desangrarse y la fiebre", () => {
   it("la herida de muerte va primera (tramo muerte, menos horas antes) hasta que la atienden", () => {
     const sim = partida(61, "clasico");
     correr(sim, DIAS_RED * DIA);
-    encender(sim);
     const ev = eventsOf(sim)!;
     const e = enfermeriaOf(sim)!;
     const [p0, p1, p2] = [0, 1, 2].map((a) => sim.agents.nameId[a]);
@@ -311,7 +316,6 @@ describe("E3 · guardar, determinismo y costo", () => {
     expect(a.r.porques).toEqual(b.r.porques);
     const sim = partida(93, "clasico");
     correr(sim, DIAS_RED * DIA);
-    encender(sim);
     const ev = eventsOf(sim)!;
     const p = sim.agents.nameId[2];
     heridaDeMuerte(ev.ctx, p, "Lo hirió X.");
