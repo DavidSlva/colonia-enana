@@ -39,8 +39,8 @@ export interface Tratamiento0 {
   noSupo: string;
 }
 
-/** La costura de E2: qué tratamiento hace `quien` (persona) sobre la herida de clase `clase` (null sin clase). */
-export type Tratar = (quien: number, clase: ClaseHerida | null, conHierba: boolean) => Tratamiento0;
+/** La costura de E2: qué tratamiento hace `quien` (persona) sobre la herida de clase `clase` (null sin clase) en `lugar`. */
+export type Tratar = (quien: number, clase: ClaseHerida | null, conHierba: boolean, lugar?: Lugar) => Tratamiento0;
 
 /** E1: sin clases de herida, lavar y apretar; con la Hierba de la herida, saber entero y musgo como remedio. */
 export const TRATAR_E1: Tratar = (_q, _clase, conHierba) =>

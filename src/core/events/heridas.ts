@@ -26,6 +26,8 @@ import { skillIndex } from "./conditions";
 import { EVENTOS_ERA1 } from "../../content/events-era1";
 import { EVENTOS_ASENTAMIENTO } from "../../content/asentamiento";
 import { vistaGanchos } from "../systems/vista-ganchos";
+import type { Injury } from "./state";
+import type { ClaseHerida } from "../enfermeria/api";
 
 const CAUSAS = new Map([...EVENTOS_ERA1, ...EVENTOS_ASENTAMIENTO].map((t) => [t.id, t.causa]));
 
@@ -100,7 +102,10 @@ export function woundInflicted(ctx: EventsCtx, p: number, reopened: boolean, ori
     const a = ctx.agentOf(p);
     if (a >= 0) vistaGanchos(ctx.sim)?.usar("hierba_herida", -1, ctx.sim.agents.pos[a]);
   }
-  const pct = reopened ? 100 : Math.max(0, WOUND.empeoraPct + (elder(ctx, p) ? WOUND.empeoraAnciano : 0) - herb);
+  let pct = reopened ? 100 : Math.max(0, WOUND.empeoraPct + (elder(ctx, p) ? WOUND.empeoraAnciano : 0) - herb);
+  // Enfermería E2 (al final del archivo): la mordida se complica el doble (sin enfermería, nada cambia).
+  const e2 = heridasEnf.get(ctx.sim);
+  if (!reopened && e2?.pctComplica) pct = Math.min(100, e2.pctComplica(p, pct));
   const roll = ctx.sim.stream("heridas").int(100);
   if (roll < pct) {
     inj.w = ctx.tick + Math.round(WOUND.fiebreTrasDias * DAY);
@@ -294,6 +299,10 @@ export interface HeridasEnfermeria {
   lineaFiebre(p: number): string;
   /** Lo que faltó en la atención (vacío: lo de hoy, "nadie sabía de medicina" si no hay curandero). */
   faltoMuerte(p: number): string[];
+  /** E2: anota la clase de la herida recién hecha (`clase` del que hiere o, si no, la del origen dicho). */
+  anotar?(p: number, inj: Injury, grave: boolean, nueva: boolean, clase: ClaseHerida | undefined, origen: string): void;
+  /** E2: el % de complicarse de una herida recién hecha, según su clase (la mordida, el doble). */
+  pctComplica?(p: number, pct: number): number;
 }
 const heridasEnf = new WeakMap<object, HeridasEnfermeria>();
 /** Lo llama la enfermería al instalarse (una por partida). */
@@ -342,4 +351,19 @@ export function muerePorHerida(ctx: EventsCtx, agent: number, p: number, why: st
   if (!ctx.hooks.kill) return;
   ctx.st.injuries.delete(p);
   ctx.hooks.kill(agent, "sus heridas", why);
+}
+
+// ─── Enfermería (tramo E2, 2026-12-24): la clase de la herida ───────────────────────────────────────────────────────
+
+/**
+ * La llama `injure` (effects.ts) al herir, antes de decidir si se complica: con la enfermería instalada, anota la clase
+ * (`Injury.k`). Sin ella no hace nada (mismo `stateHash`). `nueva`: no es la misma herida grave reabierta.
+ */
+export function anotarHerida(ctx: EventsCtx, p: number, inj: Injury, grave: boolean, nueva: boolean, clase: ClaseHerida | undefined, origen: string): void {
+  heridasEnf.get(ctx.sim)?.anotar?.(p, inj, grave, nueva, clase, origen);
+}
+
+/** Lo que originó la herida de `p` (lo anotado o la última línea de la crónica que lo nombra), para su clase. */
+export function origenHerida(ctx: EventsCtx, p: number, since: number): string {
+  return origin(ctx, p, since);
 }

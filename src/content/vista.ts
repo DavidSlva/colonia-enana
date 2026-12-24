@@ -84,6 +84,23 @@ export const PRIMERA_VEZ: Readonly<Record<string, { tira: (a: string) => string;
     tira: (a) => `${a} sella una vasija con cera`,
     cronica: (a) => `${a} selló por primera vez una vasija con cera de tambor: lo de adentro no se echa a perder.`,
   },
+  // "Enfermería y zonas", tramo E2: los saberes de curar (fichas E-V3 y E-V4).
+  hueso_derecho: {
+    tira: (a) => `${a} pone su primera tablilla`,
+    cronica: (a) => `${a} tiró del hueso roto hasta dejarlo derecho y lo ató entre dos varas: la primera tablilla de la colonia.`,
+  },
+  hilo_carne: {
+    tira: (a) => `${a} cose su primera herida`,
+    cronica: (a) => `${a} cerró un corte con la aguja de hueso y un tendón: la primera herida cosida de la colonia.`,
+  },
+  agua_hervida: {
+    tira: (a) => `${a} lava una herida con agua hervida`,
+    cronica: (a) => `${a} hirvió agua en la vasija, la dejó enfriar y lavó con ella una herida: no se pudrió.`,
+  },
+  mirar_antes: {
+    tira: (a) => `${a} mira la herida antes de tocarla`,
+    cronica: (a) => `${a} se sentó junto a un herido y, sin tocarlo, dijo qué pedía la herida y cuánto riesgo había.`,
+  },
 };
 
 /** Los objetos del saber (systems/vista.ts) en su tarjeta de casilla y sus avisos. */

@@ -952,6 +952,80 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
       donde: ["interfaz"],
     },
   },
+  // "Enfermería y zonas", tramo E2 (2026-12-24): los saberes de curar con portadores (regla E4). Van en el Asentamiento
+  // (también Hueso derecho, que el diseño ponía en la Piedra Viva) para no tocar las siete de la Piedra Viva ni lo que
+  // saben los fundadores (como E1 y E2 de la 6g); fuera de la historia previa (FUERA_DE_HISTORIA).
+  {
+    id: "hueso_derecho",
+    name: "Hueso derecho",
+    domain: "salud",
+    era: "asentamiento",
+    requires: [["piedra_tallada"]],
+    skill: "medicina",
+    minLevel: 0,
+    cost: 6,
+    unlocks: ["entablillar"],
+    text: "Tirar del hueso roto hasta que quede derecho y atarlo entre dos varas: suelda sin cojera.",
+    why: ["{n} ató una pata rota de hozador entre dos ramas y el animal volvió a andar.", "{n} vio soldar torcido el brazo de un niño y no quiso verlo otra vez."],
+    seVe: {
+      vista: "El curandero entablilla el hueso roto con una tablilla de madera o hueso; la ficha dice \"entablilló\" y, al sanar, si soldó derecho o torcido. Quien queda cojo recibe una muleta tallada.",
+      donde: ["interfaz", "mapa"],
+      pendiente: "La tablilla en la pierna del herido y las dos varas en la mano del curandero (E5).",
+    },
+  },
+  {
+    id: "hilo_carne",
+    name: "Hilo en la carne",
+    domain: "salud",
+    era: "asentamiento",
+    requires: [["aguja_hueso"]],
+    skill: "medicina",
+    minLevel: 1,
+    cost: 8,
+    unlocks: ["coser"],
+    text: "Coser un corte con la aguja de hueso y un tendón: cierra limpio y deja menos marca.",
+    why: ["{n} cerró un odre roto con la aguja y pensó en la pierna abierta de su hermano."],
+    seVe: {
+      vista: "El curandero cose los cortes; la ficha dice \"cosió\" y el corte cosido no deja la cicatriz grande.",
+      donde: ["interfaz"],
+      pendiente: "El hilo fino en la mano del que cose (E5).",
+    },
+  },
+  {
+    id: "agua_hervida",
+    name: "Agua que hirvió",
+    domain: "salud",
+    era: "asentamiento",
+    requires: [["barro"]],
+    skill: "medicina",
+    minLevel: 1,
+    cost: 10,
+    unlocks: ["hervida"],
+    text: "Lavar la herida con agua que hirvió en la vasija y se dejó enfriar: se pudre mucho menos.",
+    why: ["{n} notó que el caldo hervido no criaba gusanos y el agua del charco sí."],
+    seVe: {
+      vista: "Junto al fuego, el curandero lava con agua hervida: la ficha dice \"lavó con agua hervida\" y la atención sube.",
+      donde: ["interfaz"],
+      pendiente: "La vasija humeando junto al herido (E5).",
+    },
+  },
+  {
+    id: "mirar_antes",
+    name: "Mirar antes de tocar",
+    domain: "salud",
+    era: "asentamiento",
+    requires: [["hierba_herida"]],
+    skill: "medicina",
+    minLevel: 3,
+    cost: 12,
+    unlocks: ["diagnostico"],
+    text: "Mirar la herida antes de tocarla: se sabe qué pide y cuánto riesgo hay.",
+    why: ["{n} se sentó un rato junto al herido, sin tocarlo, y supo qué le faltaba."],
+    seVe: {
+      vista: "La ficha de salud dice qué pide la herida y su riesgo en números (\"Riesgo: 12 de cada 100\"); sin portador, solo \"Está mal\".",
+      donde: ["interfaz"],
+    },
+  },
 ];
 
 /**
@@ -1021,6 +1095,56 @@ export const SABER_FUTURO: readonly SaberFuturo[] = [
     text: "Acercarse sin cazar: el albadón que vuelve se queda, y la cría de una Grande se deja criar.",
     vista: "El albadón que se queda pastando cerca de la colonia y la cría de Grande en el corral, con su nombre.",
   },
+  // "Enfermería y zonas", tramo E2: los saberes de curar de las eras siguientes (regla E4), como datos sin abrir (E6, con
+  // la fase 10). La sangría y la amputación esperan las preguntas 18 y 19 de David: aquí solo están escritas.
+  {
+    id: "cuchillo_limpio",
+    name: "Cuchillo limpio",
+    era: "bronce",
+    unlocks: ["sacar", "amputar"],
+    text: "Abrir con un filo pasado por el fuego: se saca la punta, se abre el absceso y, si hay que salvar, se corta.",
+    vista: "El cuchillo de bronce junto al rincón y la carta de dos caminos de cortar para salvar (E9).",
+  },
+  {
+    id: "sangria",
+    name: "Sacar la sangre mala",
+    era: "bronce",
+    unlocks: ["sangrar"],
+    text: "Creen que la fiebre es sangre mala y la sacan: en verdad debilita al febril.",
+    vista: "El cuenco con la sangre junto al febril; lo desmiente \"La sangre no se saca\".",
+  },
+  {
+    id: "pata_roble",
+    name: "Pata de roble",
+    era: "bronce",
+    unlocks: ["pata_roble"],
+    text: "Una pierna de madera que encaja en el muñón: el cojo vuelve a andar sin muleta.",
+    vista: "El pie de madera bajo la pierna; a veces el epíteto (\"Pata-de-Roble\").",
+  },
+  {
+    id: "mano_bronce",
+    name: "Mano de bronce",
+    era: "hierro",
+    unlocks: ["mano_bronce"],
+    text: "Una mano de metal colado con correas: la mano torpe vuelve a cargar.",
+    vista: "La mano de bronce con su brillo cálido.",
+  },
+  {
+    id: "casa_curar",
+    name: "Casa de curar",
+    era: "gremios",
+    unlocks: ["casa_curar"],
+    text: "Un cuarto grande con varias camas, curandero fijo y jabón de ceniza y grasa.",
+    vista: "El cuarto grande de curar con el jabón en su repisa.",
+  },
+  {
+    id: "libro_cura",
+    name: "El libro del que cura",
+    era: "polvora",
+    unlocks: ["libro_cura"],
+    text: "Lo que sabe el que cura queda escrito: se aprende sin maestro.",
+    vista: "El libro abierto sobre el banco del rincón.",
+  },
 ];
 
 /**
@@ -1028,4 +1152,8 @@ export const SABER_FUTURO: readonly SaberFuturo[] = [
  * ese generador no conoce: sorteaba entre los del Asentamiento, y uno más cambiaba la historia de cada semilla. Se
  * agregan aquí los que entren al final sin subir esa versión (fase 9, tramo 9c: las armas).
  */
-export const FUERA_DE_HISTORIA: ReadonlySet<string> = new Set(["mano_que_para", "brazo_largo", "amansar", "velario", "seguir_zahorillo", "rastreo", "trampa_foso", "cera_sello"]);
+export const FUERA_DE_HISTORIA: ReadonlySet<string> = new Set([
+  "mano_que_para", "brazo_largo", "amansar", "velario", "seguir_zahorillo", "rastreo", "trampa_foso", "cera_sello",
+  // "Enfermería y zonas", tramo E2: los saberes de curar.
+  "hueso_derecho", "hilo_carne", "agua_hervida", "mirar_antes",
+]);

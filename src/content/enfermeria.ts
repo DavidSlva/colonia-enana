@@ -231,3 +231,49 @@ export const FICHA = {
   espera: (k: number) => (k === 0 ? "Es el próximo en la fila" : `Hay ${k} antes en la fila`),
   primeroHecho: "Lo atienden primero: lo pediste tú",
 } as const;
+
+// ─── Tramo E2 (2026-12-24): tratamientos, saberes de curar y secuelas ────────────────────────────────────────────────
+
+/** Lo que pedía y no se supo hacer (va en "faltó alguien que supiera {x}"). */
+export const NO_SUPO: Readonly<Record<ClaseHerida, string>> = {
+  corte: "coser el corte",
+  hueso: "entablillar",
+  golpe: "",
+  quemadura: "curar la quemadura",
+  mordida: "lavar la mordida",
+  punta: "sacar la punta",
+};
+
+/** La barra, con los tratamientos nuevos. */
+export const DICE_E2 = {
+  musgo: (c: string, n: number) => `${c} juntó musgo de herida (${n} manojos en el rincón).`,
+  tablilla: (c: string, n: string) => `${c} le puso una tablilla a ${n}.`,
+  cosio: (c: string, n: string) => `${c} le cosió el corte a ${n}.`,
+  derecho: (n: string) => `El hueso de ${n} soldó derecho: no cojea.`,
+  muleta: (c: string, n: string) => `${c} talló una muleta para ${n}.`,
+} as const;
+
+/** Las secuelas que deja una herida según cómo se trató (E8), en la barra, la crónica y el pensamiento. */
+export const SECUELA_E2 = {
+  cojera: { dice: (n: string) => `${n} cojea: el hueso soldó torcido.`, pensamiento: "Cojea desde que se rompió el hueso" },
+  mano: { dice: (n: string) => `${n} quedó con la mano torpe: la mordida se le pudrió.`, pensamiento: "La mano no le responde" },
+  cara: { dice: (n: string) => `${n} lleva una cicatriz grande: nadie le cosió el corte.`, pensamiento: "Lleva una cicatriz grande" },
+  ojo: { dice: (n: string) => `${n} perdió un ojo.`, pensamiento: "Le falta un ojo" },
+} as const;
+
+/** La ficha de salud con Mirar antes de tocar: qué necesita y cuánto riesgo (E-V9). */
+export const MIRAR = {
+  pct: (p: number) => `Riesgo: ${p} de cada 100`,
+  sabe: (c: string) => `${c} sabe mirar la herida antes de tocarla`,
+} as const;
+
+/** Lo que dice la ficha de la secuela y de la muleta. */
+export const FICHA_E2 = {
+  conMuleta: (autor: string) => `Anda con la muleta que le talló ${autor}`,
+  sinMuleta: "Cojea: todavía no tiene muleta",
+} as const;
+
+/** Momentos y crónica de las primeras veces que no son de un saber (la primera muleta). */
+export const MOMENTO_E2 = {
+  muleta: { nombre: "La primera muleta", tira: (c: string, n: string) => `${c} talla la primera muleta, para ${n}` },
+} as const;

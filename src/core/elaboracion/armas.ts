@@ -486,7 +486,7 @@ export class Armas implements ArmasElab, ArmasHook {
       if (freno.tension) sim.people?.addThought(pid, "todos_armados");
       if (l.arma >= 0 && rng.int(1000) < freno.accidentePm) {
         const arma = `${FORMAS[e.forma[l.arma]].art} ${FORMAS[e.forma[l.arma]].nombre}`;
-        if (ctx) injure(ctx, pid, false, ARMAS_TXT.accidenteOrigen(arma));
+        if (ctx) injure(ctx, pid, false, ARMAS_TXT.accidenteOrigen(arma), "corte");
         sim.people?.addThought(pid, "corte_arma");
         sim.say(ARMAS_TXT.accidente((sim.names[pid] ?? "Alguien").split(" ")[0], arma));
       }
