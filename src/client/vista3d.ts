@@ -34,6 +34,8 @@ export interface Juego {
   toast(texto: string): void;
   /** Se cambió a 3D o a 2D (para volver a dibujar el 2D). */
   cambio(activa3D: boolean): void;
+  /** Z2: no mostrar el rectángulo del arrastre (mover o agrandar una zona dibuja su propia vista previa). */
+  ocultarRect?(): boolean;
 }
 
 const CLAVE = "colonia-enana:vista";
@@ -133,6 +135,7 @@ export class Vista3DJuego {
         alPerderContexto: (n) => this.contextoPerdido(n),
         camara2D: { get: () => this.j.cam, set: (cx, cy) => { this.j.cam.cx = cx; this.j.cam.cy = cy; } },
         tecladoOcupado: () => !!document.querySelector("dialog[open]"),
+        ocultarRect: () => !!this.j.ocultarRect?.(),
       });
       v.corte = this.j.viewZ();
       this.motor = v;
@@ -254,5 +257,10 @@ export class Vista3DJuego {
     b.innerHTML = `Vista <b>${NOMBRE_PREFERENCIA[this.pref]}</b>`;
     const info = document.getElementById("o-vista-info");
     if (info) info.textContent = `Ahora: ${NOMBRE_MODO[this.modo]}${this.porque ? ` (${this.porque})` : ""}. Auto mide 8 s al abrir y otra vez a los 5 minutos, sin mover la cámara.`;
+  }
+
+  /** Z2: el motor, si el mapa se dibuja en 3D (para proyectar las zonas y su ✓ ✕). */
+  get vista(): Vista3D | null {
+    return this.activa ? this.motor : null;
   }
 }

@@ -134,23 +134,55 @@ function partesFauna(d: Detalle): ParteModelo[] {
     k.caja(0.05, 0.2, 0.05, 0xe0533d, { x: -0.06, rz: 0.6, ao: false });
     k.caja(0.05, 0.2, 0.05, 0xe0533d, { x: 0.06, rz: -0.6, ao: false });
   }, { mat: "brillo", colorPorInstancia: false }));
+  // 8e (C1): cuerpo genérico de las criaturas fantásticas hasta que C6 haga sus modelos; el color va por instancia.
+  out.push(parte(d, 323, MAX, (k) => {
+    k.caja(0.26, 0.22, 0.5, 0xffffff, { y: 0.36 });
+    k.caja(0.14, 0.13, 0.18, 0xffffff, { y: 0.44, z: 0.32 });
+    k.caja(0.06, 0.05, 0.06, 0x222222, { y: 0.46, z: 0.42, soloAlto: true });
+  }, { sombra: true, elegible: true }));
   return out;
 }
 
-const PATA = ESPECIES_3D.length, OJOS = PATA + 1, CAZA = PATA + 2;
+/**
+ * 8e (C1): las criaturas fantásticas (SPECIES 8 a 21) mientras no tengan su modelo (C6, `ESPECIES_3D`): el cuerpo
+ * genérico con el color de cada una y su escala (alto, largo), y las patas de una especie parecida.
+ */
+export const CRIATURA_GENERICA: readonly { color: number; esc: [number, number, number]; patas: number }[] = [
+  { color: 0x5a3e28, esc: [1.5, 1.6, 1.6], patas: 4 }, // bramador: pardo, joroba enorme
+  { color: 0x7a6248, esc: [1.1, 0.9, 1], patas: 4 }, // riscón
+  { color: 0xdfe8f0, esc: [0.9, 0.6, 1.4], patas: 1 }, // escarchón: blanco azulado, largo y bajo
+  { color: 0xc8a878, esc: [0.4, 0.4, 0.4], patas: 5 }, // zahorillo
+  { color: 0x3c5a34, esc: [1.2, 0.5, 1.6], patas: 3 }, // bocalodo
+  { color: 0x8a7a60, esc: [0.5, 0.5, 0.6], patas: 5 }, // mañoso
+  { color: 0x4e7a3a, esc: [2, 1.8, 2], patas: 4 }, // cornamusgo
+  { color: 0x2e3a30, esc: [0.4, 0.3, 0.7], patas: 3 }, // brasilla
+  { color: 0xe6dcc6, esc: [0.8, 0.5, 1.3], patas: 0 }, // velatriz
+  { color: 0x8a4a30, esc: [0.8, 0.6, 0.9], patas: 1 }, // tamborilero
+  { color: 0x8a8a84, esc: [1.2, 0.8, 1.2], patas: 1 }, // rumiapiedra
+  { color: 0x6a5a5a, esc: [1.2, 0.7, 2], patas: 2 }, // oyelejos
+  { color: 0x2a1a14, esc: [0.7, 0.4, 1.2], patas: 3 }, // ascuana
+  { color: 0xf2eee4, esc: [1.6, 2.2, 1.6], patas: 0 }, // albadón: blanco hueso, altísimo
+];
+const NUM_BASE_3D = 8;
+
+const PATA = ESPECIES_3D.length, OJOS = PATA + 1, CAZA = PATA + 2, GENERICO = PATA + 3;
 const m = new Marco();
 /** Para saber si se mueve: última posición y cuándo cambió. */
 const previo = new Map<number, { x: number; y: number; t: number }>();
 
 export function emitirAnimal(a: AnimalVista, t: number, detalle: Detalle, emitir: Emitir, anda: boolean): void {
-  const e = ESPECIES_3D[a.sp];
+  const g = a.sp >= ESPECIES_3D.length ? CRIATURA_GENERICA[a.sp - NUM_BASE_3D] : undefined;
+  const e = g ? ESPECIES_3D[g.patas] : ESPECIES_3D[a.sp];
   if (!e) return;
   const s = a.flags & FA_YOUNG ? 0.6 : 1;
   const fase = (a.id * 1.7) % (2 * PI);
   const w = Math.sin(t * 10 + fase) * (anda ? 0.5 : 0);
   const salto = anda ? Math.abs(Math.cos(t * 10 + fase)) * 0.03 : 0;
   m.fijar(a.x + 0.5, -a.z + salto, a.y + 0.5, a.yaw, 0, s);
-  m.poner(emitir, a.sp, 0, 0, 0, 0, undefined, a.id);
+  if (g) {
+    m.punto(0, 0, 0);
+    emitir(GENERICO, m.px, m.py, m.pz, a.yaw, [g.esc[0] * s, g.esc[1] * s, g.esc[2] * s], g.color, a.id);
+  } else m.poner(emitir, a.sp, 0, 0, 0, 0, undefined, a.id);
   const esc: [number, number, number] = [e.grueso * s, e.pata * s, e.grueso * s];
   const pata = (x: number, z: number, ang: number) => {
     m.punto(x, e.alto, z);

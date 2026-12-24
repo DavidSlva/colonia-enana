@@ -45,6 +45,7 @@ import { DESCUBRIMIENTOS } from "../../content/saber";
 import { Zona } from "../../content/plano";
 import { Autonomia } from "../../content/obras";
 import { ZONAS_NULA, type ZonasApi } from "../zonas/api";
+import { zonasOf } from "../zonas";
 import {
   ENFERMERIA_BLOB,
   FLUJO_ENFERMERIA,
@@ -193,7 +194,7 @@ export class Enfermeria {
   /** Bits de lo ya dicho una vez (sin lugar). */
   dichos = 0;
   version = 0;
-  /** Las zonas del jugador (Z1 las pone: `enfermeriaOf(sim).zonas = zonasOf(sim)`); sin ellas, todo deducido. */
+  /** Las zonas del jugador (`zonasOf(sim)` de Z1, al instalar); sin ellas, todo deducido. */
   zonas: ZonasApi = ZONAS_NULA;
   /** La costura con E2: qué tratamiento hace quien atiende. */
   tratar: Tratar = TRATAR_E1;
@@ -1281,7 +1282,10 @@ export function installEnfermeria(sim: Sim, st: SystemsState, pf: PathFinder): E
   const ob = obrasOf(sim);
   if (ob) ob.curaHook = (i) => e.esCama(i);
   const pl = planoOf(sim);
-  if (pl) pl.curarHook = () => e.quiere;
+  if (pl) pl.pideCurar = () => e.quiere;
+  // Z1: las zonas del jugador (Aquí no, No pasar y el destino "curar" de un cuarto, que gana a lo deducido).
+  const zo = zonasOf(sim);
+  if (zo) e.zonas = zo;
   const vi = vistaOf(sim);
   if (vi) vi.curaTarjetaHook = (o) => e.tarjetaRincon(o);
   // El herido en su cama de curar duerme ahí (no camina a su jergón).

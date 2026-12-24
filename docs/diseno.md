@@ -5131,6 +5131,7 @@ Un tramo de contrato primero (corto), y después cinco a la vez. Los archivos co
 - `src/client/criaturas-fixtures.ts`: datos de ejemplo para que la pantalla y el 3D trabajen sin núcleo.
 
 **C1 · Fauna fantástica** (núcleo). Archivos: `systems/fauna.ts` (las 14 al final de `SPECIES`, `faunaPlan` con geología, agua, salvajismo y capa), `criaturas/fauna.ts` (conductas propias y su sistema), `criaturas/senales.ts` (escalera de la fauna: rastros y cartas), `src/content/criaturas.ts` (`CRIATURA[sp]` y textos). Bloque **"criaturas"** FORMAT 1 (nidos, velos, rastros, ruta del paso, tocón de los mañosos). Pruebas: `criaturas/fauna.test.ts` (cada especie aparece solo donde debe, cada fiera avisa antes) y la parte de la prueba 3.
+- *Hecho (2026-12-24, rama `criaturas-c1`; decisión "Fase 8e, tramo C1").* Solo con mundo. La manada de bramadores es un grupo (12 a 30 en el bloque, 6 a la vista) y las criaturas ocupan como mucho 16 de las 48 ranuras. Vista provisional hasta C6: cuerpo 3D genérico con el color y la escala de cada especie (`CRIATURA_GENERICA`); los rastros, nidos y velos salen por `faunaFantasticaOf(sim).vistaNivel(z)` en los formatos de `CriaturasVista` para que C6 los pinte (V2), y `bestiario()` da las vistas para V3. El ⚔ del lugar sigue contando solo la fauna de antes (V5 lo hará con la Grande).
 
 **C2 · Domar y criar** (núcleo). Archivos: `criaturas/crianza.ts` (criados por ranura de `Fauna`: dueño, nombre, uso; corral, velario, luz viva, carga, guardián), trabajos nuevos al final de `worktypes.ts`, saberes "Amansar", "Velario", "Seguir al zahorillo" al final de `content/saber.ts`. Bloque **"crianza"** FORMAT 1. Gancho: `luzViva(i)` que lee `stoneage.ts` para la timidez del tragaluz (una línea en `shy`), `cargaHook` de la narria. Depende de C0 (las especies ya están como datos), no de C1: prueba con animales puestos a mano aunque C1 no haya unido.
 
@@ -5496,6 +5497,8 @@ En el menú 🔨, una fila **🗺 Zonas** (junto a la capa 🗺 Plano de hoy, qu
 - **Teclado (PC):** `Z` abre la tira; `1`–`5` eligen; `Supr` quita la zona bajo el cursor; `Esc` cancela.
 
 Ningún gesto pinta casillas sueltas. Lo más fino que se marca es un rectángulo de 1 × 1, que en el celular se hace con un toque (sin arrastrar) y la confirmación.
+
+*Ficha Z2 (2026-12-24, al hacerlo):* la tecla de la tira es **N** (la `Z` inclina la cámara 3D); con **Cuarto** elegido un dedo mueve la vista y el toque rellena; un toque en suelo libre deja un 1 × 1 con ✓ ✕; la tira va sobre la barra (a su derecha en apaisado), la hoja y la tarjeta sobre la tira, y ✓ ✕ (52 px) junto a la esquina de abajo a la derecha del rectángulo, siguiéndolo si se mueve la vista. `?demo=zonas` → `demoZonas()` y `demoZonas("cuarto")`. Decisión "Zonas en pantalla y en 3D (tramo Z2)".
 
 ### Cómo se ven en 3D
 

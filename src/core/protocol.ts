@@ -40,7 +40,9 @@ export type PlayerCommand =
   /** Fase 9a (src/core/guerra): comprar la paz, pedirla, ofrecer una prenda o una boda (lo valida guerra/index.ts). */
   | Extract<Command, { type: "guerra" }>
   /** Fase 8e (criaturas, contrato C0): sin manejador todavía; el worker la reenvía cuando un tramo la atienda. */
-  | import("./criaturas/api").CriaturaCommand;
+  | import("./criaturas/api").CriaturaCommand
+  /** "Enfermería y zonas", Z1 (src/core/zonas): las órdenes de zonas y destinos (las valida `ordenZonaValida`). */
+  | import("./zonas/api").OrdenZona;
 
 export type ToSim =
   /**

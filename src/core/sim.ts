@@ -169,7 +169,9 @@ export type Command =
    * de curar en `pos` (hecha o pedida): Quitar, No aquí, Mover (a `to`), Así no, Sí y No; "solos" (con `pos` = 0 el
    * rincón, 1 la cama) vuelve a armarlos solos.
    */
-  | { type: "enfermeria"; act: "primero" | "quitar" | "noaqui" | "mover" | "asino" | "solos" | "si" | "no"; pos?: number; to?: number; persona?: number };
+  | { type: "enfermeria"; act: "primero" | "quitar" | "noaqui" | "mover" | "asino" | "solos" | "si" | "no"; pos?: number; to?: number; persona?: number }
+  /** "Enfermería y zonas", tramo Z1 (src/core/zonas): poner, recortar, mover, agrandar, quitar o copiar abajo una zona del jugador, o el destino de un cuarto. */
+  | import("./zonas/api").OrdenZona;
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;

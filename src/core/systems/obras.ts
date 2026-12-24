@@ -125,10 +125,12 @@ import {
   LUGAR_PUNTOS,
   TALLERES,
   TALLER,
+  CUARTO_Z1,
 } from "../../content/obras";
 import { CUARTO_CURAR } from "../../content/enfermeria";
 import { huertosOf } from "./huertos";
 import { sitioCama, mejorSitioHoguera, porqueHoguera, evaluarSitio, salidaParaHoguera, abrirSalidaHoguera } from "./sitio";
+import type { Destino } from "../zonas/api";
 
 export const OBRAS_BLOB = "obras";
 const OBRAS_FORMAT = 3;
@@ -1022,7 +1024,7 @@ export class Obras {
    * solo hogar, dormitorio de ese hogar; de varios, o con el fuego adentro, común; con el rincón de tallado y camas sin
    * fuego, revuelto; con el rincón y sin camas, taller. Abierto: el corro si está en la luz de una hoguera encendida.
    */
-  funcion(pos: number): CuartoFn {
+  funcionDeducida(pos: number): CuartoFn {
     const g = this.geometria(pos);
     if (!g.cerrado) {
       const o = this.byPos.get(pos);
@@ -1091,13 +1093,20 @@ export class Obras {
     if (fn === CuartoFn.Cocina) return mas({ fn, nombre: CUARTO.cocina, porque: CUARTO.porCocina, efecto: CUARTO.efCocina });
     if (fn === CuartoFn.Despensa) return mas({ fn, nombre: CUARTO.despensa, porque: CUARTO.porDespensa(this.objetosEn(g.tiles) || "estantes"), efecto: CUARTO.efDespensa });
     if (fn === CuartoFn.Revuelto) return mas({ fn, nombre: CUARTO.revuelto, porque: CUARTO.porRevuelto, efecto: CUARTO.efComun });
-    if (fn === CuartoFn.Curar) return mas({ fn, nombre: CUARTO_CURAR.nombre, porque: CUARTO_CURAR.porque, efecto: CUARTO_CURAR.efecto });
+    // Z1: los cuartos que solo existen por el destino del jugador (el aislado llega con E4). E1: el de curar también se
+    // deduce de sus camas de curar (`curaHook`); con el destino "curar" del jugador, manda el suyo.
+    if (fn === CuartoFn.Curar && (this.sinDestino || this.zonasHook?.destino(pos) !== "curar"))
+      return mas({ fn, nombre: CUARTO_CURAR.nombre, porque: CUARTO_CURAR.porque, efecto: CUARTO_CURAR.efecto });
+    if (fn === CuartoFn.Curar) return mas({ fn, nombre: CUARTO_Z1.curar, porque: CUARTO_Z1.porTuyo, efecto: CUARTO_Z1.efCurar });
+    if (fn === CuartoFn.Aislar) return mas({ fn, nombre: CUARTO_Z1.aislar, porque: CUARTO_Z1.porTuyo, efecto: CUARTO_Z1.efAislar });
     // Los hogares con cama adentro.
     const hs: Obra[] = [];
     for (let k = 0; k < g.tiles.length; k++) {
       const o = this.byPos.get(g.tiles[k]);
       if (o && o !== this.tall && o !== this.hog && o.camas.includes(g.tiles[k]) && !hs.includes(o)) hs.push(o);
     }
+    // Z1: un cuarto para dormir que el jugador marcó y todavía no tiene camas.
+    if (!hs.length) return mas({ fn, nombre: CUARTO.comun, porque: CUARTO_Z1.porTuyo, efecto: CUARTO.efComun });
     if (fn === CuartoFn.Comun)
       return mas({ fn, nombre: g.fuego ? CUARTO.comunFuego : CUARTO.comun, porque: g.fuego ? CUARTO.porComunFuego : CUARTO.porComun(hs.length), efecto: CUARTO.efComun });
     const o = hs[0];
@@ -1992,13 +2001,14 @@ export class Obras {
   /** ¿Lo puso el jugador (marca, No aquí, veto de Quitar)? */
   private delJugador(i: number): boolean {
     if (this.sim.map.marks[i] !== Mark.None || this.prohibidas.has(i)) return true;
+    if (this.zonasHook !== null && this.zonasHook.veda(i)) return true; // Z1: Aquí no, No pasar y Huerto del jugador
     const v = this.vetadas.get(i);
     return v !== undefined && v > this.sim.tick;
   }
 
   /** ¿Se puede poner una obra sola en la casilla (no pisa nada del jugador ni otra obra ni un trabajo)? */
   private libre(i: number): boolean {
-    return !this.delJugador(i) && !this.byPos.has(i) && this.st.jobs.jobAt[i] < 0 && i !== this.tablaMuescas && !vistaOf(this.sim)?.ocupa(i) && !this.curaHook?.(i);
+    return !this.delJugador(i) && !this.byPos.has(i) && this.st.jobs.jobAt[i] < 0 && i !== this.tablaMuescas && !vistaOf(this.sim)?.ocupa(i) && !this.vedaDestino(ObraTipo.Jergon, i) && !this.curaHook?.(i);
   }
 
   /** Casilla de la tabla de muescas (fase 6e, solo lectura) al empezar la búsqueda: no se propone obra encima. */
@@ -2052,6 +2062,7 @@ export class Obras {
       plane = W * H;
     const z = Math.floor(g / plane);
     if (z === 0) return SinSitio.Lleno;
+    if (this.vedaDestino(ObraTipo.Nicho, g)) return SinSitio.Prohibido; // Z1: la galería es un cuarto con otro destino
     const gx = g % W,
       gy = Math.floor((g % plane) / W);
     const dx = DX[d],
@@ -2583,6 +2594,10 @@ export class Obras {
    */
   private pisada(o: Obra): number {
     const m = this.sim.map;
+    if (this.zonasHook !== null) {
+      const p = this.pisadaZonas(o);
+      if (p >= 0) return p;
+    }
     for (let k = 0; k < o.celdas.length; k++) {
       const t = o.celdas[k];
       if (pisa(m.marks[t]) || this.prohibidas.has(t)) return t;
@@ -2811,12 +2826,16 @@ export class Obras {
       x0 = pos % W,
       y0 = Math.floor((pos % plane) / W);
     let quitadas = 0;
+    // Z1 (decisión "Zonas del jugador, tramo Z1"): con las zonas instaladas, "No aquí" es la zona Aquí no del jugador
+    // (la misma que la del plano y la de la tira 🗺 Zonas); solo si no cabe (otra zona tuya encima, el tope) queda en
+    // `prohibidas`, como antes. Permitir saca el cuadrado de las dos.
+    const enZona = this.zonasHook !== null && this.zonasHook.noAqui(z, x0 - NOAQUI_R, y0 - NOAQUI_R, x0 + NOAQUI_R, y0 + NOAQUI_R, on) && on;
     for (let y = y0 - NOAQUI_R; y <= y0 + NOAQUI_R; y++)
       for (let x = x0 - NOAQUI_R; x <= x0 + NOAQUI_R; x++) {
         if (!m.inBounds(x, y, z)) continue;
         const i = m.idx(x, y, z);
         if (on) {
-          this.prohibidas.add(i);
+          if (!enZona) this.prohibidas.add(i);
           const o = this.byPos.get(i);
           if (o) {
             this.quitarObra(o);
@@ -3049,7 +3068,7 @@ export class Obras {
     const m = this.sim.map;
     const ahi = MOVER.ahiNo;
     if (m.tiles[i] !== Tile.Open) return ahi.suelo;
-    if (this.delJugador(i)) return ahi.jugador;
+    if (this.delJugador(i) || this.vedaDestino(ObraTipo.Jergon, i)) return ahi.jugador;
     const o = this.byPos.get(i);
     if ((o && o !== propia) || (this.st.jobs.jobAt[i] >= 0 && !(propia && propia.camas.includes(i))) || i === this.tablaMuescas) return ahi.suelo;
     if (this.esPaso(i)) return ahi.paso;
@@ -3099,7 +3118,7 @@ export class Obras {
     const m = this.sim.map;
     const ahi = PROPUESTA_TALLADO.ahiNo;
     if (m.tiles[i] !== Tile.Open) return ahi.suelo;
-    if (this.delJugador(i)) return ahi.jugador;
+    if (this.delJugador(i) || this.vedaDestino(ObraTipo.Tallado, i)) return ahi.jugador;
     const o = this.byPos.get(i);
     if ((o && o !== propia) || (this.st.jobs.jobAt[i] >= 0 && !(propia && i === propia.pos)) || i === this.tablaMuescas || vistaOf(this.sim)?.ocupa(i)) return ahi.suelo;
     const sa = stoneAgeOf(this.sim);
@@ -3323,7 +3342,7 @@ export class Obras {
     const ahi = PROPUESTA_HOGUERA.ahiNo;
     if (m.tiles[i] !== Tile.Open) return ahi.suelo;
     if (propia && m.zOf(i) !== m.zOf(propia.pos)) return ahi.nivel;
-    if (this.delJugador(i)) return ahi.jugador;
+    if (this.delJugador(i) || this.vedaDestino(ObraTipo.Hoguera, i)) return ahi.jugador;
     const o = this.byPos.get(i);
     if ((o && o !== propia) || this.st.jobs.jobAt[i] >= 0 || i === this.tablaMuescas) return ahi.suelo;
     if (this.esPaso(i)) return ahi.paso;
@@ -3563,7 +3582,7 @@ export class Obras {
 
   /** Texto de la zona "No aquí" de la casilla, o null. */
   zonaProhibida(pos: number): string | null {
-    return this.prohibidas.has(pos) ? ZONA_PROHIBIDA : null;
+    return this.prohibidas.has(pos) || (this.zonasHook !== null && this.zonasHook.noAquiEn(pos)) ? ZONA_PROHIBIDA : null;
   }
 
   /**
@@ -4018,6 +4037,130 @@ export class Obras {
     this.geo.clear();
     this.reindex();
   }
+
+  // ---------------------------------------------------------------- Z1: las zonas y los destinos del jugador
+
+  /**
+   * Z1 (src/core/zonas): lo que las obras preguntan a las zonas del jugador; null sin el módulo (lo de antes). Lo pone
+   * `installZonas`. No se guarda: el estado está en el bloque "zonas".
+   */
+  zonasHook: ZonasObras | null = null;
+  /** Mientras es true, `funcion` da lo deducido aunque el cuarto tenga destino ("Hoy es: …" de la hoja del destino). */
+  private sinDestino = false;
+
+  /**
+   * Función del cuarto de la casilla `pos`: la deducida (`funcionDeducida`, cimiento 13d) salvo que el jugador le dio
+   * un destino ("Este cuarto es para…"), que manda aunque falte algo (regla 2 de "Zonas en general").
+   */
+  funcion(pos: number): CuartoFn {
+    const zh = this.zonasHook;
+    const d = zh === null || this.sinDestino ? null : zh.destino(pos);
+    const fn = this.funcionDeducida(pos);
+    if (d === null || !this.geometria(pos).cerrado) return fn;
+    switch (d) {
+      case "dormir":
+        return fn === CuartoFn.Familia || fn === CuartoFn.Comun ? fn : CuartoFn.Comun;
+      case "curar":
+        return CuartoFn.Curar;
+      case "guardar":
+        return CuartoFn.Despensa;
+      case "trabajar":
+        return CuartoFn.Taller;
+      case "comer":
+        return CuartoFn.Cocina;
+      default:
+        return CuartoFn.Aislar;
+    }
+  }
+
+  /** El cuarto de `pos` como lo deduce la colonia, sin el destino del jugador (para "Hoy es: …"). */
+  cuartoDeducido(pos: number): CuartoInfo | null {
+    this.sinDestino = true;
+    try {
+      return this.cuarto(pos);
+    } finally {
+      this.sinDestino = false;
+    }
+  }
+
+  /** La geometría del cuarto de `pos` (cerrado, casillas de suelo, bocas): la misma de la función deducida. */
+  geoCuarto(pos: number): { readonly cerrado: boolean; readonly tiles: Int32Array; readonly bocas: number; readonly fuego: boolean } {
+    return this.geometria(pos);
+  }
+
+  /** Lo que hay en el cuarto de `pos` (para lo que le falta a un destino): camas, rincón de oficio y estantes o vasijas. */
+  contenidoCuarto(pos: number): { camas: number; oficio: boolean; guarda: boolean; fuego: boolean } | null {
+    const g = this.geometria(pos);
+    if (!g.cerrado) return null;
+    let camas = 0,
+      oficio = false,
+      guarda = false;
+    const vi = vistaOf(this.sim);
+    for (let k = 0; k < g.tiles.length; k++) {
+      const t = g.tiles[k];
+      const o = this.byPos.get(t);
+      if (o && o === this.tall) oficio = true;
+      else if (o && o !== this.hog && o.camas.includes(t)) camas++;
+      const ob = vi?.objetoEn(t);
+      if (ob && (ob.t === OBJ_ESTANTES || ob.t === OBJ_VASIJAS)) guarda = true;
+    }
+    return { camas, oficio, guarda, fuego: g.fuego };
+  }
+
+  /**
+   * ¿El destino del cuarto de `i` no pide una obra de tipo `tipo`? (regla 2: en un cuarto con destino solo ponen lo
+   * que el destino pide). Camas solo en el de dormir (las de curar y aislar llegan con E1 y E4), el rincón de oficio
+   * en el de trabajar y la hoguera en el de comer. Sin destino, false.
+   */
+  private vedaDestino(tipo: ObraTipo, i: number): boolean {
+    const zh = this.zonasHook;
+    if (zh === null) return false;
+    const d = zh.destino(i);
+    if (d === null) return false;
+    if (tipo === ObraTipo.Tallado) return d !== "trabajar";
+    if (tipo === ObraTipo.Hoguera) return d !== "comer";
+    return d !== "dormir";
+  }
+
+  /**
+   * Primera casilla de la obra en una zona vedada del jugador (como una marca: también la hecha se va) o, si todavía no
+   * está hecha, en un cuarto con otro destino (lo hecho se queda: el destino no desarma camas tendidas), o -1.
+   */
+  private pisadaZonas(o: Obra): number {
+    const zh = this.zonasHook!;
+    const dest = o.estado !== ObraEstado.Hecha;
+    for (let k = 0; k < o.celdas.length; k++) if (zh.veda(o.celdas[k]) || (dest && this.vedaDestino(o.tipo, o.celdas[k]))) return o.celdas[k];
+    for (let k = 0; k < o.camas.length; k++) if (zh.veda(o.camas[k]) || (dest && this.vedaDestino(o.tipo, o.camas[k]))) return o.camas[k];
+    if (!o.celdas.length && !o.camas.length && (zh.veda(o.pos) || (dest && this.vedaDestino(o.tipo, o.pos)))) return o.pos;
+    return -1;
+  }
+
+  /**
+   * Z1: el jugador puso una zona donde no se pone nada solo (o le dio otro destino a un cuarto): se desarman las obras
+   * solas que quedaron pisadas (las hechas quedan: lo cavado es hueco y la cama tendida sigue). Devuelve cuántas.
+   */
+  desarmarPisadas(): number {
+    let n = 0;
+    for (const o of [...this.obras, ...(this.tall ? [this.tall] : []), ...(this.hog ? [this.hog] : [])]) {
+      if (this.pisada(o) < 0) continue;
+      this.quitarObra(o);
+      n++;
+    }
+    if (n) this.version++;
+    return n;
+  }
+}
+
+/** Z1 (src/core/zonas/index.ts): lo que las obras leen de las zonas del jugador. */
+export interface ZonasObras {
+  /** ¿La casilla está en una zona del jugador donde no se pone nada solo (Aquí no, No pasar, Huerto)? */
+  veda(i: number): boolean;
+  /** ¿La casilla está en una zona Aquí no del jugador? */
+  noAquiEn(i: number): boolean;
+  /** El destino del cuarto de la casilla (null: ninguno). */
+  destino(i: number): Destino | null;
+  /** "No aquí" / "Permitir" de una obra: el rectángulo entra a la zona Aquí no (on) o sale de ella. false si no cupo. */
+  noAqui(z: number, x0: number, y0: number, x1: number, y1: number, on: boolean): boolean;
 }
 
 /** Distancia de Chebyshev en el plano (sin mirar el nivel). */
