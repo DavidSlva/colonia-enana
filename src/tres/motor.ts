@@ -945,6 +945,17 @@ export class Vista3D {
     on(window, "resize", () => this.medirTam());
   }
   private abajoEn: { x: number; y: number; t: number } | null = null;
+  /** Tramo 3 (Esc en PC): cancela el rectángulo que se está marcando, sin marcar nada. true si había uno. */
+  cancelarArrastre(): boolean {
+    const a = this.arrastre;
+    if (!a) return false;
+    this.arrastre = null;
+    this.abajoEn = null;
+    this.rect.visible = false;
+    this.o.alPrevia?.(null);
+    try { this.o.canvas.releasePointerCapture(a.id); } catch { /* ya suelto */ }
+    return true;
+  }
 
   private medirTam(): void {
     const canvas = this.o.canvas;
