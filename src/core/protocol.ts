@@ -1053,3 +1053,9 @@ export const gearArma = (mano: number, tinte: number, escudo: number, casco: num
   (mano & 63) | ((tinte & 15) << 6) | ((escudo & 3) << 10) | ((casco & 3) << 12) | (gastada ? 1 << 14 : 0);
 export const escudoDeGear = (g: number): number => ((g & 63) >= MANO_ARMA_DESDE ? (g >> 10) & 3 : 0);
 export const cascoDeGear = (g: number): number => ((g & 63) >= MANO_ARMA_DESDE ? (g >> 12) & 3 : 0);
+
+/**
+ * Fase 8e (tramo C6, vista): animal criado por la colonia (`Fauna`, lo pone la crianza de C2 en `F_FLAGS`); el 3D le
+ * dibuja su cinta ocre. Bit libre después de FA_LEAVING (128); `F_FLAGS` va en Int16.
+ */
+export const FA_CRIADO = 256;

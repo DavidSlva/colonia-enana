@@ -169,6 +169,7 @@ function start(s: Sim, registered?: PathFinder, dificultad?: DificultadId): void
   plotsKey = "";
   zonasKey = "";
   zonasJs = "";
+  criaturasFeed.olvidar(); // 8e (C6)
   ff = null;
   idleSince.clear();
   doneSeen = eventsOf(s)?.state.done.length ?? 0;
@@ -422,6 +423,9 @@ function snapshot(): void {
       snap.zonas = { version: ++zonasSeq, zonas: zv.zonas };
     }
   }
+  // 8e (C6): rastros, nidos, velos y Bestiario (src/client/criaturas-data.ts), solo cuando cambian.
+  const crv = criaturasFeed.foto(sim, z);
+  if (crv) snap.criaturas = crv;
   // Fase 9a: guerra y paz para el panel ⚔ (lo dibuja 9f), con el resumen.
   const gu = withSummary ? guerraOf(sim) : undefined;
   if (gu) snap.guerra = gu.vista();
@@ -2105,3 +2109,7 @@ function diosesPanel(s: Sim): { dioses?: import("../core/protocol").DiosesPanel 
   const r = v.rezaPorTodos;
   return { dioses: { ...v, rezaNombre: r >= 0 ? (s.names[r] ?? "") : "", faltas: mod.faltas() } };
 }
+
+// --- 8e, tramo C6: lo que viaja de las criaturas (src/client/criaturas-data.ts) ---
+import { CriaturasFeed } from "./criaturas-data";
+const criaturasFeed = new CriaturasFeed();
