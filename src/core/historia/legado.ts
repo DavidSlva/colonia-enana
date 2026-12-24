@@ -12,6 +12,10 @@
  *                                   empieza `siglos` siglos después de que la colonia se acabó: corre todos los años, gasta
  *                                   los rencores (30 por siglo, como gen.ts) y el viejo pueblo propio pasa a ser el padre.
  *
+ * MD6 (magia y dioses): `legadoDe` suma los dioses que despertaron en la partida (`dioses`, con su leyenda) y el altar
+ * de cada uno como un santuario en las ruinas (sitio "santuario" junto a la aldea); `sumarLegado` los lleva a la
+ * historia del mundo como los dioses del pueblo que se acabó.
+ *
  * Puro respecto de la partida (solo lee); no usa azar.
  */
 import type { Sim } from "../sim";
@@ -23,6 +27,10 @@ import { FORMAS } from "../../content/formas";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { RESTO_DE_SABER } from "../../content/historia";
 import { worldOf } from "../world";
+import { diosesOf } from "../dioses";
+import { loreOf } from "../lore";
+import { ESFERAS } from "../../content/types";
+import type { DiosPrevio, SitioPrevio } from "./api";
 import { HISTORIA_GEN_VERSION, type CausaCaida, type FiguraPrevia, type HistoriaPrevia, type PapelFigura, type Resto, type SucesoPrevio } from "./api";
 
 /** Rencor que gastan los siglos (el mismo de gen.ts). */
@@ -91,6 +99,28 @@ export function legadoDe(sim: Sim, causa: CausaCaida = "abandono"): HistoriaPrev
   ev(0, "nace", 3);
   ev(0, "funda", 2, { s: 0 });
   artefactos.forEach((a) => ev(a.anio, "obra", 1, { f: a.autor, art: a.id }));
+  // MD6: los dioses que despertaron y sus altares, que quedan como santuarios.
+  const dioses: DiosPrevio[] = [];
+  const santuarios: SitioPrevio[] = [];
+  const dm = diosesOf(sim);
+  const spirits = loreOf(sim)?.st.spirits ?? [];
+  if (dm)
+    for (const g of [...dm.st.dioses].sort((a, b) => a.espiritu - b.espiritu)) {
+      const sp = spirits[g.espiritu];
+      if (!sp || g.despierto < 0) continue;
+      const al = dm.altarDe(g.espiritu);
+      const sit: number[] = [];
+      const hechos: DiosPrevio["hechos"] = [];
+      if (al) {
+        const id = 1 + santuarios.length;
+        const anio = Math.floor(al.desde / TICKS_PER_YEAR);
+        santuarios.push({ id, nombre: sp.n, glosa: sp.ep, pueblo: 0, x, y, tipo: "santuario", funda: anio, cae: fin, causa, por: -1, pico: 0, restos: ["muro", "hogar"], artefactos: [], saber: [], reclamable: true });
+        sit.push(id);
+        hechos.push({ anio, k: "templo", otro: -1, sitio: id, suceso: -1, i: 2 });
+      }
+      dioses.push({ id: dioses.length, pueblo: 0, nombre: sp.n, epiteto: sp.ep, esfera: ESFERAS[sp.es[0] ?? 0], forma: sp.fo, santuarios: sit, vive: false, memoria: { causa, contra: -1, anio: fin }, hechos, legado: true });
+    }
+  for (const sa of santuarios) ev(sa.funda, "funda", 2, { s: sa.id });
   ev(fin, "cae", 3, { s: 0, causa });
   ev(fin, "extingue", 3, { causa });
   sucesos.sort((a, b) => a.anio - b.anio || a.id - b.id).forEach((s, i) => (s.id = i));
@@ -104,12 +134,14 @@ export function legadoDe(sim: Sim, causa: CausaCaida = "abandono"): HistoriaPrev
     ],
     sitios: [
       { id: 0, nombre: nombre?.word ?? sim.site.placeName ?? "la colonia", glosa: nombre?.spanish ?? nombre?.gloss ?? "", pueblo: 0, x, y, tipo: "aldea", funda: 0, cae: fin, causa, por: -1, pico, restos: [...restos], artefactos: artefactos.map((a) => a.id), saber, reclamable: true },
+      ...santuarios,
     ],
     figuras,
     artefactos,
     sucesos,
     rencores: [],
     perdido: saber.map((s) => ({ saber: s, pueblo: 0, anio: fin, sitio: 0 })),
+    ...(dioses.length ? { dioses } : {}),
   };
 }
 
@@ -161,8 +193,26 @@ export function sumarLegado(h: HistoriaPrevia, leg: HistoriaPrevia, siglos: numb
     ...h.perdido.map((x) => ({ ...x, anio: yr(x.anio) })),
     ...leg.perdido.map((x) => ({ ...x, pueblo: x.pueblo + dP, anio: yr(x.anio), sitio: sh(x.sitio, dS) })),
   ];
+  // MD6: los dioses de los dos, con los ids corridos (los del legado son los del pueblo que se acabó).
+  const dH = h.dioses ?? [];
+  const dL = leg.dioses ?? [];
+  const dioses: DiosPrevio[] | undefined =
+    h.dioses || leg.dioses
+      ? [
+          ...dH.map((d) => ({ ...d, memoria: d.memoria && { ...d.memoria, anio: yr(d.memoria.anio) }, hechos: d.hechos.map((x) => ({ ...x, anio: yr(x.anio), suceso: x.suceso >= 0 ? (remap.get(x.suceso) ?? -1) : -1 })) })),
+          ...dL.map((d, i) => ({
+            ...d,
+            id: dH.length + i,
+            pueblo: d.pueblo + dP,
+            santuarios: d.santuarios.map((s) => s + dS),
+            memoria: d.memoria && { ...d.memoria, contra: sh(d.memoria.contra, dP), anio: yr(d.memoria.anio) },
+            hechos: d.hechos.map((x) => ({ ...x, anio: yr(x.anio), otro: sh(x.otro, dP), sitio: sh(x.sitio, dS), suceso: -1 })),
+          })),
+        ]
+      : undefined;
   return {
     ...h,
+    ...(dioses ? { dioses } : {}),
     anios: h.anios + corre,
     pueblos,
     sitios,

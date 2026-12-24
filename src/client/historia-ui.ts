@@ -8,6 +8,9 @@ import { esc } from "./colony-ui";
 
 type Ruina = HistoriaVista["ruinas"][number];
 
+/** Tintas de los dioses (0..9), las mismas que usa el panel de los dioses para el borde. */
+const TINTAS = ["#e0a458", "#c9a0dc", "#7fc8f8", "#9fd88f", "#f28f6b", "#d8c27a", "#8fb8de", "#e6a0b4", "#b0d0a0", "#c8b0f0"];
+
 /** Línea de una ruina en la lista (botón de 44 px). */
 function ruinaRow(r: Ruina): string {
   return (
@@ -29,6 +32,11 @@ export function historiaPaginaHtml(v: HistoriaVista): string {
     h += `<h4>Pueblos</h4><ul class="family">${v.pueblos
       .map((p) => `<li${p.propio ? ' class="hist-propio"' : ""}><span class="fk">${esc(p.nombre)}</span><span class="fv">${p.glosa ? `«${esc(p.glosa)}». ` : ""}${esc(p.linea)}</span></li>`)
       .join("")}</ul>`;
+  // MD6: los dioses de los pueblos que se conocen (borde de su tinta; los olvidados, apagados).
+  if (v.dioses?.length)
+    h += `<h4>Dioses de los de antes</h4><ul class="site-list">${v.dioses
+      .map((d) => `<li class="visit hist-dios${d.vive ? "" : " olvidado"}" style="--tinta:${TINTAS[d.tinta % TINTAS.length]}"><b>${d.vive ? "✶" : "🕯"}</b>${esc(d.linea)}${d.hechos.map((x) => `<small>${esc(x)}</small>`).join("")}</li>`)
+      .join("")}</ul>`;
   if (v.ruinas.length) h += `<h4>Ruinas</h4><div class="clan-list">${v.ruinas.map(ruinaRow).join("")}</div>`;
   if (v.hallado?.length) h += `<h4>Lo hallado</h4><ul class="site-list">${v.hallado.map((t) => `<li class="visit"><b>🏺</b>${esc(t)}</li>`).join("")}</ul>`;
   if (v.rencores.length) h += `<h4>Rencores que siguen</h4><ul class="site-list">${v.rencores.map((t) => `<li class="visit"><b>⚡</b>${esc(t)}</li>`).join("")}</ul>`;
@@ -46,6 +54,7 @@ export function ruinaHtml(r: Ruina): string {
   const rows: string[] = [];
   const row = (k: string, val: string) => rows.push(`<li><span class="fk">${k}</span><span class="fv">${val}</span></li>`);
   row("Qué fue", esc(r.linea));
+  if (r.dios) row("Su dios", esc(r.dios));
   if (r.restos) row("Se ve", esc(r.restos));
   if ((r.estudio ?? -1) >= 0) row("Estudiada", `${r.estudio} %: sus restos enseñan lo que sabían`);
   if (r.saber.length) row("Se perdió", r.saber.map((s) => `«${esc(s)}»`).join(", "));

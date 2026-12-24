@@ -12,14 +12,16 @@ export const enum Clase {
   Hueste = 3,
   /** Fase 8e (criaturas, C0): una Grande arrasa una aldea de un clan (con refugiados posibles). Lo crea C4. */
   Bestia = 4,
+  /** MD6 (magia y dioses): el dios despierto de un clan grande y viejo obra algo (castigo o bendición). Sin muertos. */
+  Dios = 5,
 }
 
-export const CLASE_ID = ["guerra", "peste", "hambruna", "hueste", "bestia"] as const;
+export const CLASE_ID = ["guerra", "peste", "hambruna", "hueste", "bestia", "dios"] as const;
 /** Signo de cada clase en el mapa y en la lista (se lee sin color). */
-export const CLASE_ICONO = ["⚔", "☠", "∅", "⚑", "Ѡ"] as const;
+export const CLASE_ICONO = ["⚔", "☠", "∅", "⚑", "Ѡ", "✶"] as const;
 
 /** Por qué pasó (se guarda como texto corto: agregar al final). */
-export type Causa = "codicia" | "rencor" | "agravio" | "hacinamiento" | "contagio" | "invierno" | "guerra" | "bestia";
+export type Causa = "codicia" | "rencor" | "agravio" | "hacinamiento" | "contagio" | "invierno" | "guerra" | "bestia" | "fe";
 
 /** Quién trae la noticia (se guarda: agregar al final). */
 export const enum Portador {
@@ -49,7 +51,8 @@ export const CAUSA = {
 };
 
 /** El hecho dicho como verdad (crónica y "lo que de verdad pasó"). `n` = cuántos. */
-export function hechoTexto(k: Clase, a: string, b: string, n: number): string {
+export function hechoTexto(k: Clase, a: string, b: string, n: number, q?: string): string {
+  if (k === Clase.Dios) return q ?? `el dios del clan ${a} obró algo`;
   if (k === Clase.Guerra) return `los ${a} y los ${b} pelean (unos ${n} muertos)`;
   if (k === Clase.Peste) return `una peste mata a unos ${n} en el clan ${a}`;
   if (k === Clase.Hambruna) return `hay hambre en el clan ${a} (unos ${n} muertos)`;
@@ -88,8 +91,10 @@ export function rumorLinea(o: {
   haceDias: number;
   distancia: number;
   deOidas: boolean;
+  /** MD6: lo que hizo un dios (Clase.Dios). */
+  q?: string;
 }): string {
-  const que = hechoTexto(o.k, o.a, o.b, o.n) + (o.deOidas ? " (de oídas)" : "");
+  const que = hechoTexto(o.k, o.a, o.b, o.n, o.q) + (o.deOidas ? " (de oídas)" : "");
   const por = o.causa ? `, por ${o.causa}` : ", no se sabe por qué";
   const cuando = o.haceDias <= 0 ? "hoy" : `hace ${dias(o.haceDias)}`;
   const lejos = o.distancia <= 1 ? "a un día" : `a unos ${dias(o.distancia)}`;

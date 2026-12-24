@@ -16,7 +16,9 @@ import { checkSaveResume, type ResumeCase } from "../testing/guardado";
 import { SKILL_MEDICINA, JOB_ATENDER, JOB_ARMAR_CURA } from "../systems/worktypes";
 import { vistaOf, OBJ_CURA } from "../systems/vista";
 import { People } from "../people";
-import { enfermeriaOf, parseEnfermeriaBlob, ENF_PERIOD } from ".";
+import { enfermeriaOf, parseEnfermeriaBlob, ENF_PERIOD, TEMPRANO_DIA } from ".";
+import { obrasOf } from "../systems/obras";
+import { Autonomia } from "../../content/obras";
 import { ENFERMERIA_BLOB, FLUJO_ENFERMERIA, ENFERMERIA_NULA, riesgoComplica } from "./api";
 import { ordenarFila, type EnFila } from "./triage";
 import { atender, TRATAR_E1 } from "./atencion";
@@ -36,8 +38,8 @@ const correr = (sim: Sim, ticks: number) => {
 /** Hace curandero (medicina 5) a la persona del colono 1. */
 const curandero = (sim: Sim, a = 1) => (sim.people as People).addXp(sim.agents.nameId[a], SKILL_MEDICINA, 5000);
 
-describe("E1 · sin heridas, nada cambia", () => {
-  it("mismo stateHash con y sin enfermería, sin bloque ni flujo", () => {
+describe("E1 · sin heridas, nada cambia (hasta la enfermería temprana)", () => {
+  it("mismo stateHash con y sin enfermería, sin bloque ni flujo, antes del día de la enfermería temprana", () => {
     for (const seed of [2026, 7]) {
       const a = partida(seed);
       const b = partida(seed, { enfermeria: false });
@@ -249,4 +251,37 @@ describe("E1 · guardado, determinismo y costo", () => {
     for (let i = 0; i < sim.map.size; i++) if (st.jobs.jobAt[i] >= 0 && st.jobs.kind[st.jobs.jobAt[i]] === JOB_ATENDER) atender++;
     expect(atender).toBeLessThanOrEqual(20 * 3);
   }, 60_000);
+});
+
+describe("Enfermería temprana (David, 2026-12-24: \"No los veo construyendo enfermería tampoco\")", () => {
+  it("con techo y comida, la colonia pide el rincón y la cama antes del primer herido, aunque nadie sepa curar", () => {
+    for (const seed of [2026, 7]) {
+      const sim = partida(seed);
+      const e = enfermeriaOf(sim)!;
+      correr(sim, TEMPRANO_DIA * DIA);
+      expect(e.quiere, "no antes del día de la enfermería temprana").toBe(false);
+      let pedido = "";
+      for (let t = 0; t < 8 * DIA && !(vistaOf(sim)!.objeto(OBJ_CURA) && e.camas.length); t++) {
+        sim.step();
+        if (!pedido && e.ped.length) pedido = e.tarjetaEn(e.ped[0].pos)!.texto;
+      }
+      expect(eventsOf(sim)!.state.injuries.size, "sin heridos").toBe(0);
+      expect(e.temprano).toBe(true);
+      expect(pedido).toMatch(/antes del primer herido/);
+      expect(vistaOf(sim)!.objeto(OBJ_CURA), "rincón armado").toBeTruthy();
+      expect(e.camas.length, "cama de curar armada").toBeGreaterThan(0);
+      // Sigue en el guardado (quiere = 2).
+      expect(parseEnfermeriaBlob(sim.saveHooks.get(ENFERMERIA_BLOB)!()).quiere).toBe(2);
+    }
+  }, 120_000);
+
+  it("con \"Preguntan\" queda como fantasma que espera el Sí", () => {
+    const sim = partida(2026);
+    obrasOf(sim)!.autonomia = Autonomia.Preguntan;
+    const e = enfermeriaOf(sim)!;
+    for (let t = 0; t < 10 * DIA && !e.ped.length; t++) sim.step();
+    expect(e.ped.length).toBeGreaterThan(0);
+    expect(e.ped.every((x) => x.pide)).toBe(true);
+    expect(sim.agents.count).toBeGreaterThan(0);
+  }, 120_000);
 });

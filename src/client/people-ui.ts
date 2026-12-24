@@ -2,7 +2,8 @@
  * Interfaz de la fase 2 ("enanos como personas"): ficha del colono (hoja inferior con pestañas),
  * lista de colonos, tabla de prioridades y cartas de evento. Solo DOM; los datos llegan del worker.
  */
-import { FICHA, CLASE_NOMBRE, CLASE_PIDE, TRIAGE, GRADO_NOMBRE, SALUD } from "../content/enfermeria";
+import { FICHA, CLASE_NOMBRE, CLASE_PIDE, TRIAGE, GRADO_NOMBRE, SALUD, MAL_NOMBRE } from "../content/enfermeria";
+import { MALES_T } from "../content/males";
 import { personSaberesHtml } from "./saber-ui";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
 import type { ColonistSummary, PersonMsg, UICard } from "../core/protocol";
@@ -11,6 +12,7 @@ import { moodColor } from "./render";
 import { ACTIVE_SKILLS } from "../core/systems/worktypes";
 import { ageLine, familyHtml, storiesHtml, spiritLine } from "./lore-ui";
 import { esc } from "./colony-ui";
+import { magiaFichaHtml } from "./magia-ui";
 import { biografiaHtml, refFromTap } from "./cronica-ui";
 import type { BiografiaView } from "../core/cronica/api";
 import { autonomiaPie } from "./obras-ui";
@@ -76,6 +78,8 @@ export interface SheetCallbacks {
   place?(x: number, y: number, z: number): void;
   /** Enfermería E1: "Primero a {n}" (orden "enfermeria"). */
   primero?(person: number): void;
+  /** Enfermería E4: "Aislar a {n}" (si) y "Dejar de aislar" (no). */
+  aislar?(person: number, si: boolean): void;
 }
 
 /**
@@ -87,8 +91,10 @@ export interface SheetCallbacks {
 export function saludHtml(v: NonNullable<PersonMsg["salud"]>): string {
   const que = v.tramo === "muerte" ? FICHA.muerte : v.tramo === "fiebre" ? FICHA.fiebre : v.gravedad >= 1 ? FICHA.grave : FICHA.leve;
   const clase = v.clase ? ` · ${CLASE_NOMBRE[v.clase]}` : "";
-  let h = `<div class="salud salud-${v.tramo}"><b>🩹 ${esc(que)}${esc(clase)}</b>`;
+  let h = `<div class="salud salud-${v.tramo}">`;
+  if (!v.soloMal) h += `<b>🩹 ${esc(que)}${esc(clase)}</b>`;
   if (v.clase) h += `<p class="hint">${esc(CLASE_PIDE[v.clase])}.</p>`;
+  if (v.enfermo) h += malHtml(v.enfermo, v.persona, v.nombre);
   if (v.hecho?.length) h += `<p class="card-text">${esc(SALUD.hecho(juntarY(v.hecho)))}.</p>`;
   // La atención: el grado como etiqueta y sus dos causas (sin repetir el grado ni lo que faltó, que va en su línea).
   h += `<p class="salud-at"><span class="grado ${v.grado ? `grado-${v.grado}` : "grado-nada"}">${esc(v.grado ? SALUD.atencion(GRADO_NOMBRE[v.grado]) : SALUD.sinAtencion)}</span>`;
@@ -98,7 +104,9 @@ export function saludHtml(v: NonNullable<PersonMsg["salud"]>): string {
   if (v.falto) h += `<p class="card-text salud-falto"><b>${esc(SALUD.falto)}:</b> ${esc(v.falto)}</p>`;
   if (v.secuela) h += `<p class="hint">${esc(SALUD.secuela(v.secuela))}</p>`;
   const riesgo = v.pct >= 0 ? `${v.riesgo} (${SALUD.pct(v.pct)})` : v.riesgo;
-  h += `<p class="hint salud-riesgo">${esc(riesgo)}</p>`;
+  // E4: con solo un mal, "cómo va" ya lo dijo el bloque del mal (el número, si se sabe, sí va).
+  if (!v.soloMal) h += `<p class="hint salud-riesgo">${esc(riesgo)}</p>`;
+  else if (v.pct >= 0) h += `<p class="hint salud-riesgo">${esc(SALUD.pct(v.pct))}</p>`;
   const horas = v.plazoHoras ?? (v.quedan >= 0 ? Math.max(0, Math.round(v.quedan / TICKS_HORA)) : -1);
   if (horas >= 0) h += `<p class="card-text salud-plazo">⏳ ${esc(SALUD.plazo(horas))}</p>`;
   if (v.pide) h += `<p class="hint">${esc(v.pide)}</p>`; // E2: con Mirar antes de tocar
@@ -109,6 +117,23 @@ export function saludHtml(v: NonNullable<PersonMsg["salud"]>): string {
     if (v.lugar > 0) h += `<button class="lugar" data-primero="${v.persona}">${esc(TRIAGE.primero.replace("{n}", v.nombre.split(" ")[0]))}</button>`;
   }
   return h + `</div>`;
+}
+
+/**
+ * Enfermería E4 (ficha E4): el bloque del mal. El nombre, la causa en una frase, cómo va, si se pega y dónde está
+ * aislado, con "Aislar a {n}" o "Dejar de aislar" (≥ 44 px, clase `lugar`) o por qué no hay dónde.
+ */
+export function malHtml(e: NonNullable<NonNullable<PersonMsg["salud"]>["enfermo"]>, persona: number, nombre: string): string {
+  const n = nombre.split(" ")[0];
+  let h = `<b>🤒 ${esc(MAL_NOMBRE[e.mal])}${e.contagia ? " · se pega" : ""}</b>`;
+  h += `<p class="card-text salud-causa">${esc(e.causa)}.</p>`;
+  h += `<p class="hint">${esc(e.como)}.</p>`;
+  if (e.aislado) {
+    h += `<p class="hint">${esc(`Aislado ${e.aislado}`)}.</p>`;
+    if (e.pedido) h += `<button class="lugar" data-aislar="0" data-persona="${persona}">${esc(MALES_T.botonSoltar)}</button>`;
+  } else if (e.puedeAislar) h += `<button class="lugar" data-aislar="1" data-persona="${persona}">${esc(MALES_T.botonAislar(n))}</button>`;
+  else if (e.sinDonde) h += `<p class="hint">${esc(e.sinDonde)}.</p>`;
+  return h;
 }
 
 /** Horas de juego en ticks (la ficha dice el plazo en horas). */
@@ -161,9 +186,10 @@ export class Sheet {
       // REV6-12: las referencias de la biografía con su área de 44 px (la más cercana al toque).
       const ref = refFromTap(this.body, e);
       if (ref) return cb.ref(ref);
-      const t = (e.target as HTMLElement).closest<HTMLElement>("[data-skill],[data-person],[data-agent],[data-grave],[data-ref],[data-bio-registro],[data-lugar],[data-primero]");
+      const t = (e.target as HTMLElement).closest<HTMLElement>("[data-skill],[data-person],[data-agent],[data-grave],[data-ref],[data-bio-registro],[data-lugar],[data-primero],[data-aislar]");
       if (!t) return;
       if (t.dataset.primero !== undefined) return cb.primero?.(Number(t.dataset.primero));
+      if (t.dataset.aislar !== undefined) return cb.aislar?.(Number(t.dataset.persona), t.dataset.aislar === "1");
       if (t.dataset.lugar !== undefined) {
         const [x, y, z] = t.dataset.lugar.split(",").map(Number);
         return cb.place?.(x, y, z);
@@ -306,6 +332,7 @@ export class Sheet {
         }
         if (c.breakState) h += `<div class="crisis">💢 En crisis: <b>${esc(c.breakState)}</b>. No acepta trabajos.</div>`;
         if (m.salud) h += saludHtml(m.salud); // enfermería E1: la ficha de salud y "Primero a"
+        if (m.magia) h += magiaFichaHtml(m.magia, c.id); // MD2: don, hondura y "Que vele"
         // Fase 6a: su lugar para dormir (tocarlo lleva la cámara al jergón).
         const lg = m.lugar;
         if (lg)

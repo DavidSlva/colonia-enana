@@ -20,7 +20,8 @@
  * en el guardado y en stateHash; una partida vieja sin bloque empieza sin hechos de fuera y en clásico.
  * Costo: un sistema por día (los hechos vivos son pocas decenas) y la estación con los pares de clanes cercanos.
  */
-import { historiaOf, rencoresEntreClanes, type HistoriaPrevia } from "../historia";
+import { historiaOf, rencoresEntreClanes, puebloDeClan, diosDePueblo, type HistoriaPrevia } from "../historia";
+import { BENDICION_CLAN, CASTIGO_CLAN, DIOS_CLAN } from "../../content/historia-dioses";
 import type { Sim, Command } from "../sim";
 import { Activity, Tier } from "../agents";
 import { TICKS_PER_DAY, TICKS_PER_SEASON, TICKS_PER_YEAR } from "../calendar";
@@ -58,10 +59,14 @@ import {
 
 export const EXTERIOR_BLOB = "exterior";
 const FORMAT = 1;
+/** MD6: el bloque con lo de los dioses de los clanes (lo que hizo cada uno y cuándo); sin ellos se escribe el 1 de siempre. */
+const FORMAT_DIOSES = 2;
 const PERIOD = TICKS_PER_DAY;
 /** Corre a otra hora que el mundo (613) y las caravanas (611). */
 const OFFSET = TICKS_PER_DAY - 607;
 const STREAM = "exterior";
+/** MD6: el azar de los dioses de los clanes, aparte (solo existe desde que hay un dios despierto que pueda obrar). */
+export const STREAM_DIOSES = "exterior-dioses";
 
 // --- números (decisión "Fase 8: mundo exterior…") ---
 /** Distancia máxima entre dos clanes para guerrear. */
@@ -103,6 +108,20 @@ export const AYUDA_COMIDA = 10;
 /** Raciones por boca que la colonia no da (como la reserva del comercio). */
 export const AYUDA_RESERVA_DIAS = 12;
 
+/**
+ * MD6 (magia y dioses): los dioses de los clanes. Un clan grande y viejo tiene su dios despierto (puro: no se guarda):
+ * su pueblo tiene `DIOS_CLAN_ANIOS` años o más y su gente llega al `DIOS_CLAN_GENTE` % de lo que su tierra da. Una vez
+ * por estación, cada uno obra con `DIOS_CLAN_PCT` % (× mundoPct), como mucho uno cada `DIOS_CLAN_CADA` años: castiga
+ * a quien su clan guarda rencor (deja un rencor que puede ser guerra) o bendice a los suyos (algo más de gente). Nadie
+ * muere. Llega a la colonia como rumor, por los caminos de siempre.
+ */
+export const DIOS_CLAN_ANIOS = 300;
+export const DIOS_CLAN_GENTE = 60;
+export const DIOS_CLAN_PCT = 10;
+export const DIOS_CLAN_CADA = 2;
+export const DIOS_CLAN_RENCOR = 25;
+export const DIOS_CLAN_BENDICE = 2;
+
 /** Un hecho de fuera. */
 export interface HechoFuera {
   id: number;
@@ -121,6 +140,8 @@ export interface HechoFuera {
   cz: Causa;
   /** La causa en palabras (verdadera). */
   cx: string;
+  /** MD6: lo que hizo (Clase.Dios), dicho como verdad. */
+  q?: string;
 }
 
 /** Lo que la colonia sabe de un hecho. */
@@ -195,12 +216,22 @@ export class Exterior {
   huestes: Hueste[] = [];
   rencores: Rencor[] = [];
   ofertas: Oferta[] = [];
+  /** MD6: último tick en que obró el dios de cada clan ([clan, tick]). */
+  diosActo: [number, number][] = [];
   /** Cartas de fuera mostradas (para las pruebas y el registro). */
   cartas = 0;
   version = 0;
   rencoresHook: RencoresHook | null = null;
   /** Desde qué tick llegan refugiados (el primer año, no: la colonia es nueva). No se guarda; las pruebas lo bajan. */
   refugioDesde = TICKS_PER_YEAR;
+  /** Enfermería E4: llegaron a quedarse personas del clan `clan` (los refugiados recibidos). Sin guardar. */
+  llegadaHook: ((pids: readonly number[], clan: number) => void) | null = null;
+
+  /** Enfermería E4: ¿hubo peste en el clan `c` en el último medio año? (solo mira) */
+  pesteReciente(c: number): boolean {
+    const now = this.sim.tick;
+    return this.hechos.some((h) => h.k === Clase.Peste && h.a === c && now - h.t <= 2 * TICKS_PER_SEASON);
+  }
   /**
    * Fase 9a (src/core/guerra): con la guerra instalada, la hueste sale solo si su clan está en guerra con nosotros
    * (`gate`, ninguna guerra sin la razón dicha y sin enviado), "No darles nada" llama al choque (`negar` devuelve true si
@@ -224,7 +255,7 @@ export class Exterior {
     return this.w.world.clans[c];
   }
 
-  private nombre(c: number): string {
+  nombre(c: number): string {
     return c < 0 ? "" : (this.w.world.clans[c]?.name ?? "?");
   }
 
@@ -361,7 +392,54 @@ export class Exterior {
         nuevos++;
       }
     }
+    this.diosesDeClanes();
     this.planearHueste();
+  }
+
+  // ------------------------------------------------------------------ MD6: los dioses de los clanes
+
+  /** El dios despierto de un clan (o null): el de su pueblo en la historia, si el clan es grande y viejo. Puro. */
+  diosDeClan(c: number): { nombre: string; epiteto: string; esfera: import("../../content/types").Esfera; anios: number } | null {
+    const h = historiaOf(this.sim)?.h;
+    if (!h || !this.vivo(c)) return null;
+    const p = puebloDeClan(h, c);
+    const d = p ? diosDePueblo(h, p.id) : undefined;
+    if (!p || !d) return null;
+    const anios = -p.nace + Math.floor(this.sim.tick / TICKS_PER_YEAR);
+    if (anios < DIOS_CLAN_ANIOS || this.w.total(c) * 100 < this.clan(c).capacity * DIOS_CLAN_GENTE) return null;
+    return { nombre: d.nombre, epiteto: d.epiteto, esfera: d.esfera, anios };
+  }
+
+  diosesDeClanes(): void {
+    const sim = this.sim;
+    const anio = Math.floor(sim.tick / TICKS_PER_YEAR) + 1;
+    for (const A of this.w.world.clans) {
+      const d = this.diosDeClan(A.id);
+      if (!d) continue;
+      const ult = this.diosActo.find((x) => x[0] === A.id);
+      if (ult && sim.tick - ult[1] < DIOS_CLAN_CADA * TICKS_PER_YEAR) continue;
+      const r = sim.stream(STREAM_DIOSES);
+      if (r.int(100) >= idiv(DIOS_CLAN_PCT * this.dif.mundoPct, 100)) continue;
+      // A quién castiga: el vecino contra quien su clan guarda más rencor.
+      let b = -1, bp = RENCOR_GUERRA - 1, bcx = "";
+      for (const B of this.w.world.clans) {
+        if (B.id === A.id || !this.vivo(B.id) || cellDistance(A.x, A.y, B.x, B.y) > GUERRA_DIST) continue;
+        const ren = this.rencor(A.id, B.id);
+        if (ren && ren.p > bp) (b = B.id), (bp = ren.p), (bcx = ren.cx);
+      }
+      let g: HechoFuera;
+      if (b >= 0) {
+        g = this.nuevoHecho(Clase.Dios, A.id, b, 0, "fe", DIOS_CLAN.causaCastigo(bcx));
+        g.q = DIOS_CLAN.castigo(d.nombre, d.epiteto, A.name, CASTIGO_CLAN[d.esfera], this.nombre(b));
+        this.anotarRencor(b, A.id, DIOS_CLAN_RENCOR, DIOS_CLAN.rencor(d.nombre, d.epiteto, A.name, anio));
+      } else {
+        g = this.nuevoHecho(Clase.Dios, A.id, -1, 0, "fe", DIOS_CLAN.causaBendicion(d.anios));
+        g.q = DIOS_CLAN.bendicion(d.nombre, d.epiteto, A.name, BENDICION_CLAN[d.esfera]);
+        if (this.w.total(A.id) < A.capacity) this.w.pop[A.id * 3 + 1] += DIOS_CLAN_BENDICE;
+      }
+      if (ult) ult[1] = sim.tick;
+      else this.diosActo.push([A.id, sim.tick]);
+    }
   }
 
   // ------------------------------------------------------------------ la hueste
@@ -684,7 +762,7 @@ export class Exterior {
     if (old) Object.assign(old, r);
     else this.rumores.push(r);
     this.version++;
-    const que = hechoTexto(h.k, this.nombre(h.a), this.nombre(h.b), n);
+    const que = hechoTexto(h.k, this.nombre(h.a), this.nombre(h.b), n, h.q);
     const quien = portadorTexto(q, this.nombre(c));
     if (old) this.sim.say(RUMOR.mejor(que));
     else {
@@ -733,7 +811,7 @@ export class Exterior {
       }
       if (!cerca) continue;
       const r = this.saber(h.id, Portador.Caravana, -1, 90);
-      if (r && out.length < 2) out.push(RUMOR.caravana(hechoTexto(h.k, this.nombre(h.a), this.nombre(h.b), r.n)));
+      if (r && out.length < 2) out.push(RUMOR.caravana(hechoTexto(h.k, this.nombre(h.a), this.nombre(h.b), r.n, h.q)));
     }
     return out;
   }
@@ -820,6 +898,7 @@ export class Exterior {
       const spots = sim.freeSpotsNear(sim.map.w >> 1, 1, 0, o.n);
       const cl = this.clan(o.c);
       let n = 0;
+      const llegan: number[] = [];
       for (const pos of spots) {
         if (this.w.pop[o.c * 3 + 1] <= 0) break;
         if (people) people.newcomer(pos, { surname: cl.name, values: cl.values });
@@ -827,8 +906,10 @@ export class Exterior {
         this.w.pop[o.c * 3 + 1]--;
         this.w.migrants[o.c]++;
         sim.cronica?.record({ t: sim.tick, k: HechoTipo.Llegada, i: 1, a: sim.names.length - 1, s: cl.name });
+        llegan.push(sim.names.length - 1);
         n++;
       }
+      this.llegadaHook?.(llegan, o.c); // enfermería E4: los de un clan con peste pueden traer la tos
       this.w.relate(o.c, 8);
       const de = h ? huyenDe(h.k, this.nombre(h.a)) : "";
       const line = REFUGIO.cronica(n, clan, de);
@@ -902,6 +983,7 @@ export class Exterior {
         haceDias: Math.floor((now - r.t) / TICKS_PER_DAY),
         distancia: Math.max(1, cellDistance(h.x, h.y, this.w.x, this.w.y)),
         deOidas: r.f < 50,
+        q: h.q,
       });
       if (hu) {
         const vista = hu.e >= 2;
@@ -924,16 +1006,18 @@ export class Exterior {
   // ------------------------------------------------------------------ guardado
 
   serialize(): ArrayBuffer {
+    const dioses = this.diosActo.length > 0 || this.hechos.some((h) => h.q !== undefined);
     const d = {
-      f: FORMAT,
+      f: dioses ? FORMAT_DIOSES : FORMAT,
       dif: this.dif.id,
       sig: this.sig,
       cartas: this.cartas,
-      h: this.hechos.map((h) => [h.id, h.k, h.t, h.fin, h.r, h.x, h.y, h.a, h.b, h.n, h.cz, h.cx]),
+      h: this.hechos.map((h) => (h.q !== undefined ? [h.id, h.k, h.t, h.fin, h.r, h.x, h.y, h.a, h.b, h.n, h.cz, h.cx, h.q] : [h.id, h.k, h.t, h.fin, h.r, h.x, h.y, h.a, h.b, h.n, h.cz, h.cx])),
       r: this.rumores.map((r) => [r.h, r.t, r.q, r.c, r.f, r.n, r.x, r.y]),
       q: this.huestes.map((q) => [q.h, q.c, q.ox, q.oy, q.sale, q.v, q.n, q.piedra, q.mineral, q.e, q.x, q.y, q.aviso, q.card]),
       re: this.rencores.map((r) => [r.a, r.b, r.p, r.cx, r.t]),
       o: this.ofertas.map((o) => [o.k, o.h, o.c, o.n, o.desde, o.card]),
+      ...(this.diosActo.length ? { dz: this.diosActo.map((x) => [x[0], x[1]]) } : {}),
     };
     return new TextEncoder().encode(JSON.stringify(d)).buffer as ArrayBuffer;
   }
@@ -944,11 +1028,12 @@ export class Exterior {
     this.dif = dificultadDe(d.dif);
     this.sig = d.sig;
     this.cartas = d.cartas;
-    this.hechos = d.h.map((a) => ({ id: a[0], k: a[1], t: a[2], fin: a[3], r: a[4], x: a[5], y: a[6], a: a[7], b: a[8], n: a[9], cz: a[10], cx: a[11] }));
+    this.hechos = d.h.map((a) => ({ id: a[0], k: a[1], t: a[2], fin: a[3], r: a[4], x: a[5], y: a[6], a: a[7], b: a[8], n: a[9], cz: a[10], cx: a[11], ...(typeof a[12] === "string" ? { q: a[12] } : {}) }));
     this.rumores = d.r.map((a) => ({ h: a[0], t: a[1], q: a[2], c: a[3], f: a[4], n: a[5], x: a[6], y: a[7] }));
     this.huestes = d.q.map((a) => ({ h: a[0], c: a[1], ox: a[2], oy: a[3], sale: a[4], v: a[5], n: a[6], piedra: a[7], mineral: a[8], e: a[9], x: a[10], y: a[11], aviso: a[12], card: a[13] }));
     this.rencores = d.re.map((a) => ({ a: a[0], b: a[1], p: a[2], cx: a[3], t: a[4] }));
     this.ofertas = d.o.map((a) => ({ k: a[0], h: a[1], c: a[2], n: a[3], desde: a[4], card: a[5] }));
+    this.diosActo = Array.isArray(d.dz) ? d.dz.filter((x) => Array.isArray(x) && x.length === 2).map((x) => [x[0], x[1]]) : [];
   }
 }
 
@@ -963,12 +1048,14 @@ interface ExteriorBlob {
   q: any[][];
   re: any[][];
   o: any[][];
+  /** MD6 (FORMAT 2): último acto del dios de cada clan. */
+  dz?: any[][];
 }
 
 /** Lee y valida un bloque "exterior" (lanza Error si está dañado; null si es de otro formato: empieza de cero). */
 export function parseExteriorBlob(buf: ArrayBuffer): ExteriorBlob | null {
   const d = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as ExteriorBlob;
-  if (d.f !== FORMAT) return null;
+  if (d.f !== FORMAT && d.f !== FORMAT_DIOSES) return null;
   const arr = (v: unknown) => Array.isArray(v) && v.every(Array.isArray);
   if (typeof d.dif !== "string" || !Number.isInteger(d.sig) || ![d.h, d.r, d.q, d.re, d.o].every(arr)) throw new Error("exterior: bloque dañado");
   return d;

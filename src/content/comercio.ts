@@ -454,11 +454,12 @@ export function cuantosTabues(v: readonly number[], h: number): number {
 // ------------------------------------------------------------------ tramo 1: agravios
 
 /** "viejo" (fase 8a): un rencor de la historia previa contra el propio pueblo, que la colonia hereda. */
-export type AgravioK = "tabu" | "poco" | "deuda" | "viejo";
+/** "profanacion" (MD6, magia y dioses): nos llevamos lo consagrado a un dios que su gente todavía honra; pesa como el de una guerra (sola, alcanza para mover una hueste). */
+export type AgravioK = "tabu" | "poco" | "deuda" | "viejo" | "profanacion";
 /** Peso con que nace cada agravio (baja un cuarto por año; se olvida bajo 3). */
-export const AGRAVIO_PESO: Readonly<Record<AgravioK, number>> = { tabu: 15, poco: 8, deuda: 20, viejo: 12 };
+export const AGRAVIO_PESO: Readonly<Record<AgravioK, number>> = { tabu: 15, poco: 8, deuda: 20, viejo: 12, profanacion: 30 };
 /** Cuánto baja la confianza en el momento. */
-export const AGRAVIO_CONFIANZA: Readonly<Record<AgravioK, number>> = { tabu: -10, poco: -3, deuda: -8, viejo: -6 };
+export const AGRAVIO_CONFIANZA: Readonly<Record<AgravioK, number>> = { tabu: -10, poco: -3, deuda: -8, viejo: -6, profanacion: -15 };
 export const AGRAVIOS_MAX = 4;
 export const AGRAVIO_OLVIDO = 3;
 /** Lo que piden de más por los agravios vivos: la mitad del peso sumado, hasta +20 %. */
@@ -469,6 +470,7 @@ export function agravioFrase(k: AgravioK, x: string): string {
   if (k === "tabu") return `rompimos su tabú: ${x}`;
   if (k === "poco") return "les dejamos poco en la piedra";
   if (k === "viejo") return `lo que les hicieron los de antes: ${x}`;
+  if (k === "profanacion") return `profanamos lo de su dios: ${x}`;
   return "no devolvimos lo que nos dieron";
 }
 

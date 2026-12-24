@@ -174,10 +174,22 @@ export type Command =
    * Enfermería, tramo E1 (src/core/enfermeria): "Primero a {n}" (`persona`), y sobre el rincón del curandero o una cama
    * de curar en `pos` (hecha o pedida): Quitar, No aquí, Mover (a `to`), Así no, Sí y No; "solos" (con `pos` = 0 el
    * rincón, 1 la cama) vuelve a armarlos solos.
+   * E4: "aislar" y "noaislar" (persona): "Aislar a {n}" y "Dejar de aislar".
    */
-  | { type: "enfermeria"; act: "primero" | "quitar" | "noaqui" | "mover" | "asino" | "solos" | "si" | "no"; pos?: number; to?: number; persona?: number }
+  | { type: "enfermeria"; act: "primero" | "quitar" | "noaqui" | "mover" | "asino" | "solos" | "si" | "no" | "aislar" | "noaislar"; pos?: number; to?: number; persona?: number }
   /** "Enfermería y zonas", tramo Z1 (src/core/zonas): poner, recortar, mover, agrandar, quitar o copiar abajo una zona del jugador, o el destino de un cuarto. */
-  | import("./zonas/api").OrdenZona;
+  | import("./zonas/api").OrdenZona
+  /**
+   * "Magia y dioses", MD2 (src/core/magia): el ajuste "¿Cuánto usan lo arcano?" (n: 0 Nada, 1 Lo de siempre, 2 Cuando
+   * aprieta), borrar la marca de `pos` y pedir la vigilia larga de `persona` ("Que vele", sale su carta).
+   */
+  | { type: "magia"; act: "ajuste"; n: number }
+  | { type: "magia"; act: "borrar"; pos: number }
+  | { type: "magia"; act: "vigilia"; persona: number }
+  /** MD4: "Darle un brebaje" a `persona` (sale su carta), hablar con el muerto de la tumba de `pos` (sale su carta) y apartar la olla que silba. */
+  | { type: "magia"; act: "brebaje"; persona: number }
+  | { type: "magia"; act: "callada"; pos: number }
+  | { type: "magia"; act: "apartar" };
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;

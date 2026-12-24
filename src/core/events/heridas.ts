@@ -370,3 +370,15 @@ export function anotarHerida(ctx: EventsCtx, p: number, inj: Injury, grave: bool
 export function origenHerida(ctx: EventsCtx, p: number, since: number): string {
   return origin(ctx, p, since);
 }
+
+// ------------------------------------------------------------------ Enfermería E4: los males (enfermeria/males.ts)
+
+const enfermarHooks = new WeakMap<object, (p: number, mal: "tos" | "charca" | "tripa", causa: string) => boolean>();
+/** Lo pone la enfermería al instalarse: el efecto "mal" de los sucesos y las plantillas lo llama. */
+export function ponerEnfermar(sim: object, f: (p: number, mal: "tos" | "charca" | "tripa", causa: string) => boolean): void {
+  enfermarHooks.set(sim, f);
+}
+/** `p` enferma de `mal` por `causa` (false sin la enfermería o si no prendió). */
+export function enfermarDe(sim: object, p: number, mal: "tos" | "charca" | "tripa", causa: string): boolean {
+  return enfermarHooks.get(sim)?.(p, mal, causa) ?? false;
+}

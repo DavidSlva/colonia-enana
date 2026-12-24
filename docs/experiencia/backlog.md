@@ -1613,13 +1613,17 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 
 ### VISTA3D-02 · Vista 3D, tramo 2: motor e integración en el juego · P1 · L (2026-12-23)
 - ✅ **Hecho (rama `tres-motor`, 97f46fa).** Lotes de 32 × 32 en un worker de mallado, solo niveles visibles; sombras cerca; foto por bloques sin huella (`vistaLog` de `setMark`/`clearMark`/`setMat`); el 3D en `index.html` con prueba de calidad de 8 s (y a los 5 min), ajuste Menú → Sonido y avisos → Vista, motor con `import()`, toques y arrastres por la misma lógica del 2D, contrato `src/tres/modelos/api.ts`. Decisión "Vista 3D en el juego"; ficha "Vista 3D" en `docs/diseno.md`.
-- Queda: los modelos de todo lo que dibuja el 2D (rama `tres-modelos`); medir en el teléfono de David (`tres.html?bench=1` y el juego en Auto: el registro dice qué eligió); ~~las pistas que dicen "dos dedos" (en el 3D un dedo mueve la vista)~~ (✅ VISTA3D-CAMARA, rama `tres-camara`); cambiar de baja a alta a mano no prende el antialias hasta recargar; tramo 3 (atajos, ratón encima, paneles en columna); WebGPU.
+- Queda: los modelos de todo lo que dibuja el 2D (rama `tres-modelos`); medir en el teléfono de David (`tres.html?bench=1` y el juego en Auto: el registro dice qué eligió); ~~las pistas que dicen "dos dedos" (en el 3D un dedo mueve la vista)~~ (✅ VISTA3D-CAMARA, rama `tres-camara`); cambiar de baja a alta a mano no prende el antialias hasta recargar; ~~tramo 3 (atajos, ratón encima, paneles en columna)~~ (✅ VISTA3D-03, rama `tres-tramo3`); WebGPU.
+
+### VISTA3D-03 · Vista 3D, tramo 3: jugar bien en PC sin romper el celular · P1 · M (2026-12-24)
+- ✅ **Hecho (rama `tres-tramo3`).** Atajos (Espacio, 1–4, C, B, L/M/U/P, H/Y/O, Retroceso, Esc, ? y los de la cámara de antes; en el 2D, WASD/flechas y R/F), Esc cancela el rectángulo del ratón, línea al pasar el ratón (colono, animal, hoguera u objeto, casilla; de la foto, sin pedir nada al worker, ~0,01 ms), columna a la derecha en pantalla ancha (≥ 1200 px) con la ficha y la tarjeta sin velo, hoja ⌨ Atajos. Todo en `src/client/pc.ts` con `import()` (8,5 KB), que el celular no pide. Ficha "Vista 3D, tramo 3" de `docs/diseno.md`; decisión del mismo nombre.
+- Queda: mover el resto de los paneles (Colonos, Trabajo, Saber…) a la columna si se pide; atajos para Colonos y Crónica; la línea del ratón sobre lo que se ve en niveles de abajo (hoy dice la casilla del corte).
 
 ### VISTA3D-CAMARA · La cámara la maneja el jugador (pedido de David) · P1 · M (2026-12-23)
 - ✅ **Hecho (rama `tres-camara`).** Nada mueve ni gira la cámara sola (la prueba de calidad mide la vista del jugador; sin inercia; elegir un colono no la mueve; la mínima ya no es cenital; "Ver"/"ir a" solo el centro, 0,26 s). Giro, inclinación 25°–85° y distancia con ratón (derecho), teclado (Q/E, Z/X o T/G, + / −, Inicio) y dos dedos (pellizco, giro, inclinar en vertical); botones ⟲ ⌂ ⟳; ángulo recordado. Excavar arrastrando un dedo en el celular marca. Pista de bienvenida para 3D. Decisión "La cámara la maneja el jugador".
 - Queda: medir la vista rasante lejana en el teléfono de David (si pesa, tope de distancia o niebla por calidad).
 
-- Queda: los modelos de todo lo que dibuja el 2D (rama `tres-modelos`); medir en el teléfono de David (`tres.html?bench=1` y el juego en Auto: el registro dice qué eligió); las pistas que dicen "dos dedos" (en el 3D un dedo mueve la vista); cambiar de baja a alta a mano no prende el antialias hasta recargar; tramo 3 (atajos, ratón encima, paneles en columna); WebGPU.
+- Queda: los modelos de todo lo que dibuja el 2D (rama `tres-modelos`); medir en el teléfono de David (`tres.html?bench=1` y el juego en Auto: el registro dice qué eligió); las pistas que dicen "dos dedos" (en el 3D un dedo mueve la vista); cambiar de baja a alta a mano no prende el antialias hasta recargar; ~~tramo 3 (atajos, ratón encima, paneles en columna)~~ (✅ VISTA3D-03, rama `tres-tramo3`); WebGPU.
 
 ## Magia y dioses (diseño del 23 de diciembre de 2026)
 
@@ -1627,11 +1631,11 @@ Tramos de "Magia y dioses" en `docs/diseno.md`; cada uno trae sus pruebas (T1 a 
 
 - **MD0 · Contrato y contenido** · S · tipos de `dioses/api.ts` y `magia/api.ts`, `ArcanoGanchos` vacíos en `events/state.ts`, textos y campos de dificultad. **CA:** `npm test` igual que antes (T2) y T7.
 - ✅ **MD1 · Los que despiertan** · L · depende de MD0. **CA:** T1, T2, T6 y, en Actions, T3 y T5. (Rama `magia-md1`; ver decisiones, "Magia y dioses, tramo MD1".)
-- **MD2 · Ruego, Marcas y Vigilia** · L · depende de MD0. **CA:** T1, T4 (en Actions), T6.
+- ✅ **MD2 · Ruego, Marcas y Vigilia** · L · depende de MD0. **CA:** T1, T4 (en Actions), T6. (Rama `magia-md2`; ver decisiones, "Magia y dioses, tramo MD2". T4 queda para Actions.)
 - **MD3 · Profanación, maldiciones y reliquias** · M · depende de MD0 (y MD1 para lo real). **CA:** T3.
-- **MD4 · Mezcla y Callada** · M · depende de MD2 y del diseño de criaturas.
+- ✅ **MD4 · Mezcla y Callada** · M · depende de MD2 y del diseño de criaturas. (Rama `magia-md4`; ver decisiones, "Magia y dioses, tramo MD4".)
 - **MD5 · Vista 3D y pantalla** · L · depende de MD0. **CA:** T9 con capturas en PC y Pixel 7.
-- **MD6 · El mundo** · M · depende de MD0 y MD1. **CA:** T8.
+- ✅ **MD6 · El mundo** · M · depende de MD0 y MD1. **CA:** T8. (Rama `magia-md6`; ver decisiones, "Magia y dioses, tramo MD6". Pendiente: "Volver a encender su altar" (necesita a MD1), la escasez por los dioses de los clanes y cablear `altaresCaidos` en la vista 3D (MD5).)
 
 ## Fase 9 · tramo 9b: la defensa y el choque en la ciudad
 
@@ -1658,7 +1662,8 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - ✅ (rama `zonas-z2`) **Z2 · Zonas en pantalla y 3D** · M · depende de EZ0 (Z1 para lo real). **CA:** prueba 10 (tira, relleno de un toque, rectángulo con ✓ ✕).
 - ✅ **E2 · Tratamientos y saberes** · M · depende de E1. **CA:** prueba 6. (rama `enfermeria-e2`; pruebas en `src/core/enfermeria/tratar.test.ts`. Pendiente para E5: la tablilla en la pierna, el hilo y las dos varas en la mano; para E6: Cuchillo limpio, sangría, amputar y prótesis, hoy datos en `SABER_FUTURO`)
 - ✅ **E3 · La muerte habilitada** · M · depende de E1 y de la 9b. **CA:** pruebas 3 y 4. (rama `enfermeria-e3`; `enfermeria/muerte.ts`, pruebas en `enfermeria/muerte.test.ts`; clásico encendido con 24 horas de aviso por la pregunta 17)
-- **E4 · Enfermedades y aislar** · M · depende de E1. **CA:** prueba 7.
+- ✅ (rama `enfermeria-e4`) **E4 · Enfermedades y aislar** · M · depende de E1. **CA:** prueba 7. (`enfermeria/males.ts`, pruebas en `enfermeria/males.test.ts`)
+- **E4-2 · Pendiente:** captura del aislado con su cortina en el juego (la demo no arma un cuarto cerrado); los males de los animales criados si el diseño los pide.
 - ✅ (rama `enfermeria-e5`) **E5 · Vista 3D y pantalla de la enfermería** · L · depende de EZ0. **CA cumplido:** capturas en PC 1920 × 1080 (alta), Pixel 7 y 384 px (baja); toques de 44 px o más; +7 llamadas y +356 triángulos en baja con cuatro heridos y un curandero, cero en paz.
 - **E5-2 · Pendiente:** la captura en el juego del caído al hombro (la galería y la prueba lo muestran; la demo en el navegador no siempre lo encuentra); el plazo de la herida de muerte en horas cuando llegue E3 (`plazoHoras`); la secuela que va a quedar en la ficha (`HeridoVista.secuela`) si E2 la adelanta.
 - **E6 · Por era** · con la fase 10.

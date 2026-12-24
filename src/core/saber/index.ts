@@ -177,6 +177,8 @@ interface SaberBlob {
   cyc?: CycleBlob;
   /** Fase 8b: el porqué de cada línea que abrió una ruina (exposición), solo si alguna lo tiene. */
   fu?: string[];
+  /** MD4: portadores a medias [d, persona, d, persona…], solo si hay alguno. */
+  me?: number[];
 }
 
 /** Estado de la vuelta de tajadas: cuentas del día y de la vuelta, metas, bolsa de maestros y cargas (dispersas). */
@@ -289,6 +291,12 @@ export class SaberModule implements SaberApi {
    * descubrimientos; el avance de cada aprendiz se ve al cerrar el día). La pantalla rearma sus datos solo si cambió (AUD5-01). No se guarda ni entra en la huella.
    */
   version = 0;
+  /**
+   * "Magia y dioses", MD2: lo arcano (dominio "arcano") no se indaga ni lo saben los fundadores hasta que la colonia lo
+   * vio (la magia lo abre al exponerlo: un dios que despierta, un lugar que habla, un grabado de alguien con don). Sin
+   * el módulo de la magia, nunca. No se guarda (lo guarda la magia).
+   */
+  arcanoAbre: ((id: string) => boolean) | null = null;
 
   constructor(sim: Sim, people: People) {
     this.sim = sim;
@@ -558,7 +566,7 @@ export class SaberModule implements SaberApi {
     }
     for (let d = 0; d < D; d++) {
       const def = DEFS[d];
-      if (def.era !== "piedra_viva") continue;
+      if (def.era !== "piedra_viva" || def.domain === "arcano") continue; // MD2: lo arcano no lo trae nadie
       const adults = living.filter((p) => pe.ageOf(p) >= ADULT_AGE);
       if (def.common) for (const p of living) {
         if (pe.ageOf(p) >= COMMON_LEARN_AGE) this.setKnown(p, d);
@@ -713,8 +721,10 @@ export class SaberModule implements SaberApi {
           this.wantBits[d >> 5] |= 1 << (d & 31);
         }
       } else {
-        const v = this.pct[p] + this.teachRate(t, p, d);
+        const v = this.pct[p] + (this.medias.length && this.aMedias(t, d) ? Math.max(1, idiv(this.teachRate(t, p, d), 2)) : this.teachRate(t, p, d));
         if (v >= 100) {
+          // MD4: quien lo sabía a medias termina de entenderlo al enseñarlo entero.
+          if (this.medias.length) this.medias = this.medias.filter((m) => !(m[0] === d && m[1] === t));
           this.setKnown(p, d);
           this.carriers[d]++;
           if (this.learners[d] > 0) this.learners[d]--;
@@ -1036,6 +1046,7 @@ export class SaberModule implements SaberApi {
   available(d: number): boolean {
     const st = this.state[d];
     if (st === SaberEstado.Sabido) return false;
+    if (DEFS[d].domain === "arcano" && !this.arcanoAbre?.(DEFS[d].id)) return false; // MD2: hasta que la colonia lo vio
     for (const g of REQ[d]) {
       let ok = g.length === 0;
       for (const r of g) if (this.state[r] === SaberEstado.Sabido) ok = true;
@@ -1394,6 +1405,8 @@ export class SaberModule implements SaberApi {
       cyc: this.cycleBlob(n),
     };
     if (this.lineFuente.some((x) => x)) blob.fu = [...this.lineFuente];
+    const me = this.medias.filter((m) => !this.people.dead[m[1]]);
+    if (me.length) blob.me = me.flat();
     return new TextEncoder().encode(JSON.stringify(blob)).buffer as ArrayBuffer;
   }
 
@@ -1485,6 +1498,8 @@ export class SaberModule implements SaberApi {
       this.lineFuente[k] = typeof b.fu?.[k] === "string" ? b.fu[k] : "";
       if (this.lineD[k] >= D) this.closeLine(k);
     }
+    this.medias = [];
+    if (Array.isArray(b.me)) for (let k = 0; k + 1 < b.me.length; k += 2) if (Number.isInteger(b.me[k]) && b.me[k] < D) this.medias.push([b.me[k], b.me[k + 1]]);
     this.refreshUnlocked();
     return b.state.length === D && this.restoreCycle(b.cyc);
   }
@@ -1544,6 +1559,25 @@ export class SaberModule implements SaberApi {
     if (!this.lineFuente[k]) this.lineFuente[k] = porque;
     this.version++;
     return r;
+  }
+
+  /**
+   * "Magia y dioses", MD4 (la Callada): un saber OLVIDADO vuelve a `p` A MEDIAS (se lo dijo un muerto). Queda sabido
+   * con `p` de portador, pero lo enseña a la mitad de lo de siempre hasta que alguien lo aprende entero de él (`medias`:
+   * [descubrimiento, persona]; en el bloque solo si hay alguno, clave `me`). Devuelve false si no estaba olvidado.
+   */
+  devolver(id: string, p: number): boolean {
+    const d = DEFS.findIndex((x) => x.id === id);
+    if (d < 0 || this.state[d] !== SaberEstado.Olvidado || p < 0) return false;
+    this.darSaber(p, d);
+    this.carriers[d]++;
+    this.medias.push([d, p]);
+    return true;
+  }
+  /** Portadores a medias: [descubrimiento, persona] (MD4). */
+  medias: [number, number][] = [];
+  aMedias(p: number, d: number): boolean {
+    return this.medias.some((m) => m[0] === d && m[1] === p);
   }
 
   /** Lo que se podría indagar ahora (ids), sin las líneas abiertas: lo que una ciudad dormida puede descubrir. */

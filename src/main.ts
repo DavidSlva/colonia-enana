@@ -181,6 +181,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (!measuring) renderer.setSnapshot(m);
     if (!centered) centerOnColony(m);
     criaturasFoto(m); // 8e (C6): la última vista de criaturas (llega solo cuando cambia), para el 3D y el Bestiario
+    pcUi.m?.foto(m); // Vista 3D, tramo 3: lo de PC (la línea del ratón lee la foto)
     zonasFoto(m); // Z2: las zonas del jugador (antes del 3D: con ?demo=zonas les pone las de ejemplo)
     vista3d.foto(m); // vista 3D (src/client/vista3d.ts): elige la calidad con la primera foto
     onGuerraFoto(m); // fase 9, tramo 9f: el aviso del choque y el panel ⚔
@@ -676,9 +677,11 @@ function setZ(z: number): void {
 hud.zUp.addEventListener("click", () => setZ(viewZ - 1));
 hud.zDown.addEventListener("click", () => setZ(viewZ + 1));
 hud.pause.addEventListener("click", () => setPaused(!userPaused));
-hud.speed.addEventListener("click", () => {
+hud.speed.addEventListener("click", () => ponerVelocidad((speedIdx + 1) % SPEEDS.length));
+/** La velocidad `i` de SPEEDS (el botón la pasa a la siguiente; en PC, las teclas 1 a 4 la eligen). */
+function ponerVelocidad(i: number): void {
   speedToRestore = null;
-  speedIdx = (speedIdx + 1) % SPEEDS.length;
+  speedIdx = i;
   hud.speed.textContent = speedLabel(speedIdx);
   hud.speed.classList.toggle("active", speedIdx === FF);
   if (speedIdx === FF) {
@@ -688,7 +691,7 @@ hud.speed.addEventListener("click", () => {
     updatePauseUi();
     toast("⏩ Avanza hasta que pase algo (máximo 2 días).");
   } else send({ type: "speed", ticksPerSecond: BASE_TPS * SPEEDS[speedIdx] });
-});
+}
 
 /** Marcar con la herramienta (el arrastre del 2D y el del 3D). */
 const designar = {
@@ -827,6 +830,11 @@ const sheetCb: SheetCallbacks = {
   primero: (person) => {
     feedback.emit("ui.tap", {});
     send({ type: "enfermeria", act: "primero", persona: person });
+  },
+  // Enfermería E4: "Aislar a {n}" y "Dejar de aislar" desde la ficha de salud.
+  aislar: (person, si) => {
+    feedback.emit("ui.tap", {});
+    send({ type: "enfermeria", act: si ? "aislar" : "noaislar", persona: person });
   },
 };
 /** La ficha (people-ui.ts) llega con los paneles (import()); hasta entonces, una ficha cerrada que no hace nada. */
@@ -1111,7 +1119,9 @@ function onMapTapEn(t: { x: number; y: number }, colono: () => number | null, r:
     }
     return;
   }
-  if (hit === null && selected !== null) select(null);
+  // Vista 3D, tramo 3: en pantalla ancha la ficha va en la columna y no tapa el mapa: tocar una casilla abre su
+  // tarjeta debajo de la ficha (se cierra con ✕ o Esc). En el celular, tocar el mapa cierra la ficha, como siempre.
+  if (hit === null && selected !== null && !document.body.classList.contains("pc-col")) select(null);
   else if (hit === null && tool === "select" && inside) tileInfo(i);
 }
 
@@ -4346,7 +4356,7 @@ $<HTMLButtonElement>("b-zonas").addEventListener("click", () => {
 addEventListener("keydown", (e) => {
   if (zonasUi.m || e.ctrlKey || e.metaKey || e.altKey || (e.key !== "n" && e.key !== "N")) return;
   const t = e.target as HTMLElement | null;
-  if ((t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) || document.querySelector("dialog[open]")) return;
+  if ((t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) || document.querySelector("dialog[open]:not(.columna)")) return;
   zonasAbrir();
 });
 
@@ -4594,3 +4604,63 @@ if (DEMO_PEDIDA)
     const a = animalsOf(snap).find((k) => k.id === id);
     if (a) openAnimal(a);
   };
+
+// --- "Magia y dioses", MD2: los botones de lo arcano (ficha, tarjeta y panel 🗿) llevan su orden en `data-magia`. ---
+document.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-magia]");
+  if (!b?.dataset.magia) return;
+  let cmd: Extract<ToSim, { type: "magia" }>;
+  try {
+    cmd = JSON.parse(b.dataset.magia) as Extract<ToSim, { type: "magia" }>;
+  } catch {
+    return;
+  }
+  if (cmd.type !== "magia") return;
+  feedback.emit("ui.tap", {});
+  send(cmd);
+  if (cmd.act === "borrar") dlgThing.close();
+  toast(cmd.act === "vigilia" ? "🕯 Sale su carta: para qué velaría." : cmd.act === "borrar" ? "Se borra la marca." : "✶ Ajuste de lo arcano cambiado.");
+  if (cmd.act === "ajuste" && dlgInfo.open) send({ type: "query", what: "pantheon" });
+});
+
+// --- Vista 3D, tramo 3: jugar bien en PC (src/client/pc.ts, con import()): atajos, la línea al pasar el ratón y la
+// columna en pantalla ancha. Se pide solo con ratón o pantalla ancha, o con la primera tecla: el celular no la carga.
+const pcUi = perezoso(() => import("./client/pc"));
+function pcInstalar(m: typeof import("./client/pc")): void {
+  m.instalar({
+    snap: () => snap,
+    colonos: () => colonists,
+    viewZ: () => viewZ,
+    setZ,
+    tool: () => tool,
+    herramienta: (t) => (t === "select" ? setTool("select") : pickTool(t)),
+    menuConstruir: (on) => {
+      if (on && selected !== null && !matchMedia("(min-width: 1200px)").matches) select(null);
+      showBuildMenu(on);
+    },
+    menuAbierto: () => !buildMenu.hidden,
+    pausar: () => setPaused(!userPaused),
+    velocidad: (i) => ponerVelocidad(i),
+    vista3D: () => vista3d.vista,
+    cam,
+    canvas,
+    canvas3D: $<HTMLCanvasElement>("game3d"),
+    redibujar: () => (needsDraw = true),
+    fichaAbierta: () => selected !== null,
+    cerrarFicha: () => select(null),
+    tarjeta: dlgThing,
+  });
+}
+function pcCargar(e?: KeyboardEvent): void {
+  if (pcUi.m) return;
+  void pcUi.cargar().then((m) => {
+    pcInstalar(m);
+    if (e) m.tecla(e); // la tecla que la pidió también cuenta
+  });
+}
+if (matchMedia("(pointer: fine)").matches || matchMedia("(min-width: 1200px)").matches) pcCargar();
+else addEventListener("keydown", function primera(e) {
+  if (pcUi.m || e.key === "n" || e.key === "N") return removeEventListener("keydown", primera);
+  removeEventListener("keydown", primera);
+  pcCargar(e);
+});

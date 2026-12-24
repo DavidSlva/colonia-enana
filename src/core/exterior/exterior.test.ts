@@ -15,7 +15,7 @@ import { eventsOf } from "../events";
 import { saberOf } from "../saber";
 import { comercioOf } from "../comercio";
 import { historiaOf, rencoresEntreClanes } from "../historia";
-import { exteriorOf, Exterior, AVISO_MIN_DIAS, EXTERIOR_BLOB } from ".";
+import { exteriorOf, Exterior, AVISO_MIN_DIAS, EXTERIOR_BLOB, STREAM_DIOSES } from ".";
 import { Clase } from "../../content/exterior";
 import { GUERRA_BLOB, guerraOf } from "../guerra";
 import type { DificultadId } from "../../content/dificultad";
@@ -47,12 +47,16 @@ function hashSin(sim: Sim): number {
   sim.saveHooks.delete("campana");
   rngs.delete("exterior");
   rngs.delete("guerra");
+  // MD6: el azar de los dioses de los clanes es del exterior.
+  const rd = rngs.get(STREAM_DIOSES);
+  rngs.delete(STREAM_DIOSES);
   const h = stateHash(sim);
   if (hook) sim.saveHooks.set(EXTERIOR_BLOB, hook);
   if (hookG) sim.saveHooks.set(GUERRA_BLOB, hookG);
   if (campana) sim.saveHooks.set("campana", campana);
   if (r) rngs.set("exterior", r);
   if (rg) rngs.set("guerra", rg);
+  if (rd) rngs.set(STREAM_DIOSES, rd);
   return h;
 }
 

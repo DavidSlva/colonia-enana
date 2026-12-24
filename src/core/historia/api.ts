@@ -18,10 +18,12 @@
 /**
  * Versión del generador. Súbela si cambia lo que sale de una semilla y conserva la anterior (`generarHistoria(W, largo, v)`).
  * 1: la de la fase 8a. 2 (fase 8e, C3): las Grandes viven en la historia (`bestias`, sucesos "bestia_*", causa "bestia"
- * y resto "garras"); con v = 1 sale exactamente lo de antes.
+ * y resto "garras"); con v = 1 sale exactamente lo de antes. 3 (MD6, magia y dioses): los dioses de los pueblos
+ * (`dioses`), con su propio azar ("historia:dioses") y después de todo lo demás: lo que sale con v = 3 es lo de la
+ * v = 2 más `dioses` (la huella no cambia). Una historia v1 o v2 guardada los genera al cargar (`diosesDe`).
  */
-export const HISTORIA_GEN_VERSION = 2;
-export const HISTORIA_GEN_VERSIONS: readonly number[] = [1, 2];
+export const HISTORIA_GEN_VERSION = 3;
+export const HISTORIA_GEN_VERSIONS: readonly number[] = [1, 2, 3];
 /** Bloque de guardado. */
 export const HISTORIA_BLOB = "historia";
 
@@ -213,6 +215,49 @@ export interface HistoriaPrevia {
    * por semilla (flujo "historia:bestias"), sin sitios caídos: solo rumor.
    */
   bestias?: import("../criaturas/api").BestiaPrevia[];
+  /**
+   * MD6 (magia y dioses): los dioses de los pueblos de la historia, uno por pueblo (el de un clan vivo es el espíritu
+   * de su clan). Solo historia v3 (y el legado); sin él, `diosesDe` los genera de la semilla al cargar.
+   */
+  dioses?: DiosPrevio[];
+}
+
+/**
+ * MD6: un hecho de la leyenda de un dios (aparte de `sucesos`, para que la huella de la historia no cambie): cuando le
+ * alzaron un santuario ("templo"), cuando obró algo en una batalla o en un hallazgo ("milagro") y cuando otro pueblo
+ * tomó su santuario ("profanacion": `otro` lo tomó). Importancia 2 (templo, milagro) o 3 (profanación).
+ */
+export interface HechoDiosPrevio {
+  anio: number;
+  k: "templo" | "milagro" | "profanacion";
+  /** Pueblo que lo hizo (−1 si no hay) y sitio (−1 si no hay); `suceso`: el suceso de la historia que lo acompaña (−1). */
+  otro: number;
+  sitio: number;
+  suceso: number;
+  i: 2 | 3;
+}
+
+/**
+ * MD6: el dios de un pueblo de la historia. `vive`: su pueblo sigue (es el espíritu del clan, con su nombre); si no,
+ * es un dios olvidado y sus santuarios en ruinas guardan su altar caído. `memoria`: cómo cayó su pueblo y contra quién
+ * guarda rencor (el que tomó su último santuario), para el dios olvidado que se vuelva a encender.
+ */
+export interface DiosPrevio {
+  id: number;
+  pueblo: number;
+  nombre: string;
+  /** Epíteto en castellano ("la Madre de las Vetas"). */
+  epiteto: string;
+  esfera: import("../../content/types").Esfera;
+  /** Cómo lo imaginaban ("un topo ciego grande como una colina"). */
+  forma: string;
+  /** Sitios de tipo "santuario" de su pueblo (ids). */
+  santuarios: number[];
+  vive: boolean;
+  memoria?: { causa: CausaCaida; contra: number; anio: number };
+  hechos: HechoDiosPrevio[];
+  /** Del legado: el dios de una partida anterior. */
+  legado?: boolean;
 }
 
 // --- Consultas que usan las demás partes (puras) ---
@@ -261,7 +306,7 @@ export function rencoresContraPropio(h: HistoriaPrevia): { clan: number; r: Renc
 export interface HistoriaVista {
   anios: number;
   /** Ruinas sabidas: celda, nombre, de quién, cuándo y por qué cayó; `propio` si es del propio pueblo. */
-  ruinas: { id: number; x: number; y: number; nombre: string; glosa: string; linea: string; propio: boolean; restos: string; saber: string[]; estudio?: number }[];
+  ruinas: { id: number; x: number; y: number; nombre: string; glosa: string; linea: string; propio: boolean; restos: string; saber: string[]; estudio?: number; dios?: string }[];
   /** Párrafos de la página, por siglos, con lo sabido. */
   siglos: { titulo: string; lineas: string[] }[];
   /** Pueblos que se conocen: nombre, estado ("vive: el clan X" o "cayó hace N años por…"). */
@@ -278,4 +323,6 @@ export interface HistoriaVista {
   hallado?: string[];
   /** Fase 8d (V8D-2): por clan del mundo, las figuras que recuerda (solo de los clanes de los que se sabe algo). */
   recuerdan?: Record<number, string[]>;
+  /** MD6: los dioses de los pueblos que se conocen, una línea cada uno, y lo que se cuenta de ellos. */
+  dioses?: { nombre: string; linea: string; hechos: string[]; tinta: number; vive: boolean }[];
 }

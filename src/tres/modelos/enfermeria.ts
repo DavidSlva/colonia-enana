@@ -19,7 +19,7 @@ import { ENF3_CAMA, ENF3_CUIDADO } from "../../core/protocol";
 export const VISTA_CURA = 21;
 const PIEDRA = 0x8e887e, PIEDRA_OSC = 0x6a655d, MADERA = 0x8a6236, MADERA_OSC = 0x5a3e22, PAJA = 0xb89a62;
 const MANTA = 0xf0ead8, MANTA_MOJADA = 0xc4bdaa, MANCHA = 0x6a1c18, AGUA = 0x6aa6c0;
-const MUSGO = 0x6f9a3c, MUSGO_SECO = 0x8a7448;
+const MUSGO = 0x6f9a3c, MUSGO_SECO = 0x8a7448, CORTINA = 0x8a6a4a;
 
 const J = juego(41, 32, {
   // E-V1: el banco, las estacas con la cuerda y el cubo (una parte).
@@ -56,6 +56,13 @@ const J = juego(41, 32, {
     k.caja(0.6, 0.016, 0.016, MADERA_OSC, { y: 0.48, z: 0.47, ao: false, vari: 0 });
     k.caja(0.52, 0.34, 0.025, MANTA_MOJADA, { y: 0.14, z: 0.47, ao: false });
     k.caja(0.52, 0.34, 0.025, MANTA_MOJADA, { y: 0.14, z: 0.5, ao: false, soloAlto: true });
+  }, { sombra: true }],
+  // E4: la cortina del aislado, una tela parda colgada de una vara entre dos estacas, del lado abierto de su lugar.
+  cortina: [(k) => {
+    for (const x of [-0.4, 0.4]) k.cil(0.018, 0.022, 0.9, MADERA_OSC, { x, lados: 4 });
+    k.caja(0.86, 0.016, 0.016, MADERA_OSC, { y: 0.88, ao: false, vari: 0 });
+    k.caja(0.76, 0.7, 0.025, CORTINA, { y: 0.5, ao: false });
+    k.caja(0.76, 0.05, 0.03, 0x5e4630, { y: 0.84, ao: false, vari: 0, soloAlto: true }); // el doblez de arriba
   }, { sombra: true }],
 });
 const I = J.I;
@@ -117,6 +124,15 @@ export const enfermeria: Modelo3D = {
       if (cz < f.corte || cz > f.hasta) continue;
       emitirCama(emitir, c[k], c[k + 1], -cz, giroContraPared(f.mapa, c[k], c[k + 1], cz), c[k + 3], c[k + 4] === 1, c[k + 5] === 1);
     }
+    // E4: la cortina de cada aislado, a medio paso de su lugar hacia el lado abierto (de espaldas a la pared).
+    const co = e3.cortinas;
+    if (co)
+      for (let k = 0; k + 2 < co.length; k += 3) {
+        const cz = co[k + 2];
+        if (cz < f.corte || cz > f.hasta) continue;
+        const g = giroContraPared(f.mapa, co[k], co[k + 1], cz);
+        emitir(I.cortina, co[k] + 0.5 + Math.sin(g) * 0.48, -cz, co[k + 1] + 0.5 + Math.cos(g) * 0.48, g, 1);
+      }
   },
 };
 

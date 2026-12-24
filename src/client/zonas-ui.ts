@@ -418,7 +418,7 @@ function cancelarTodo(): void {
 function tecla(e: KeyboardEvent): void {
   if (!C || e.ctrlKey || e.metaKey || e.altKey) return;
   const t = e.target as HTMLElement | null;
-  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable) || document.querySelector("dialog[open]")) return;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable) || document.querySelector("dialog[open]:not(.columna)")) return;
   if (e.key === "n" || e.key === "N") { abrir(); return; }
   if (!ZV.abierta) return;
   const k = Number(e.key);

@@ -1149,3 +1149,41 @@ button.cr-act:disabled { opacity: 0.45; cursor: default; }
 /* 8e, tramo C2 (vista de la crianza): el color del dueño, lo que falta y los botones Velario / Elegir su galería. */
 .crz-cinta { display: inline-block; width: 22px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 3px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
 .crz-mal { color: #e8a060; }
+
+/* "Magia y dioses", MD2: la franja de lo arcano en la ficha, la tarjeta y el panel 🗿 (toques ≥ 44 px). */
+.magia-ficha, .magia-tarjeta, .magia-panel { margin: 6px 0; padding: 6px 8px; border-left: 3px solid #9fb8de; background: rgba(159, 184, 222, 0.08); border-radius: 4px; }
+.magia-btn { min-height: 44px; min-width: 44px; margin: 4px 4px 0 0; padding: 0 12px; font-size: 14px; }
+.magia-btn.on { outline: 2px solid #9fb8de; font-weight: bold; }
+.magia-ajuste { display: flex; flex-wrap: wrap; }
+
+/* Vista 3D, tramo 3 (src/client/pc.ts): la línea al pasar el ratón, la hoja Atajos y, en pantalla ancha, la columna. */
+#pc-linea { position: fixed; z-index: 40; pointer-events: none; max-width: 420px; padding: 4px 10px; border-radius: 8px; background: #1b1712e8;
+  border: 1px solid #5a4a36; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 8px #0008; }
+#pc-linea[hidden] { display: none; }
+dl.atajos { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 14px; padding: 4px 6px; }
+dl.atajos dt { font-weight: 700; color: #ffd36b; white-space: nowrap; }
+@media (min-width: 1200px) {
+  body.pc-col { --col-w: clamp(340px, 23vw, 440px); --sar: calc(env(safe-area-inset-right) + var(--col-w)); }
+  body.pc-col #game, body.pc-col #game3d { right: var(--col-w); width: calc(100vw - var(--col-w)); }
+  body.pc-col #hud, body.pc-col #tools { right: var(--col-w); padding-right: calc(env(safe-area-inset-right) + 8px); }
+  body.pc-col #log { right: calc(var(--col-w) + 90px); }
+  body.pc-col #toast, body.pc-col #paused-tag { left: calc((100vw - var(--col-w)) / 2); }
+  #pc-columna { position: fixed; top: 0; right: 0; bottom: 0; width: var(--col-w); z-index: 4; display: flex; flex-direction: column; gap: 10px;
+    padding: calc(var(--sat) + 14px) calc(env(safe-area-inset-right) + 14px) 14px 14px; background: #1f1a14; border-left: 1px solid #3a3128; }
+  #pc-columna .pc-vacio { font-size: 14px; opacity: .7; line-height: 1.4; }
+  #pc-columna .pc-debajo { font-size: 15px; min-height: 1.4em; color: #ffd36b; }
+  #pc-columna .wide-btn { margin-top: auto; }
+  body.pc-col #sheet { left: auto; right: 0; top: 0; bottom: 0; height: auto !important; width: var(--col-w); border-radius: 0; z-index: 6;
+    padding: calc(var(--sat) + 4px) calc(env(safe-area-inset-right) + 12px) 0 12px; box-shadow: none; border-left: 1px solid #3a3128; transition: none; }
+  body.pc-col #sheet .grip { display: none; }
+  body.pc-col dialog.panel.columna { position: fixed; inset: 0 0 0 auto; margin: 0; width: var(--col-w); max-width: var(--col-w); height: 100dvh; max-height: none;
+    border-radius: 0; z-index: 7; border-left: 1px solid #3a3128; box-shadow: none; }
+  body.pc-col.sheet-open dialog.panel.columna { top: 50%; height: 50dvh; border-top: 2px solid #5a4a36; }
+  body.pc-col.sheet-open:has(dialog.panel.columna[open]) #sheet { bottom: 50%; }
+}
+
+/* MD6: los dioses de los de antes en "Lo que pasó antes" (borde de su tinta; los olvidados, más apagados). */
+.site-list li.hist-dios { display: block; border-left: 4px solid var(--tinta, #9c8a70); padding-left: 8px; }
+.hist-dios > b { margin-right: 6px; }
+.hist-dios.olvidado { opacity: 0.85; }
+.hist-dios small { display: block; font-size: 12px; line-height: 1.4; color: #cdbb9c; margin-top: 2px; }

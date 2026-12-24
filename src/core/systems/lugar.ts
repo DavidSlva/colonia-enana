@@ -35,7 +35,11 @@ export function spoilageOf(sim: Sim): Spoilage {
   const pm = climateOf(sim).spoilPermille[dateOf(sim.tick).season] ?? 0;
   const cooked = stoneAgeOf(sim)?.cooked ?? 0;
   const raw = Math.max(0, Math.floor(sim.stock.food - cooked));
-  return { permille: pm, raw, loss: Math.floor((raw * pm * keepPct(sim)) / 100_000) };
+  // "Magia y dioses" (MD2): la marca de frescor (st.arcano.podrir, 100 sin nada) parte lo que se pudre, nunca bajo el 25 %.
+  const keep = keepPct(sim);
+  const pod = eventsOf(sim)?.ctx.st.arcano.podrir(-1) ?? 100;
+  const k = pod >= 100 ? keep : Math.max(Math.min(keep, 25), Math.floor((keep * pod) / 100));
+  return { permille: pm, raw, loss: Math.floor((raw * pm * k) / 100_000) };
 }
 
 /**

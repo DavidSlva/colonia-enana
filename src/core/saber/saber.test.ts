@@ -65,7 +65,7 @@ describe("saber: contenido", () => {
     const asent = DESCUBRIMIENTOS.filter((d) => d.era === "asentamiento");
     expect(asent.length).toBeGreaterThanOrEqual(12);
     // Fase 7b, tramo 2: 21 con "Marcha larga"; la 6g tramo 2 suma cinco (E1–E4, E9) y la 7c los suyos (diseño, "Comercio": C1 a C4). La 6g tramo 3 suma E10 y E17.
-    expect(asent.length).toBeLessThanOrEqual(45); // Enfermería E2: Hueso derecho, Hilo en la carne, Agua que hirvió y Mirar antes de tocar. 8e C5: Rastreo, Trampa de foso, Cera de sello. 8e C2: Amansar, Velario, Seguir al zahorillo. 7c tramo 2: "Los que van" (C4); quedan C1 a C3. 6g tramo 3: E5 a E8
+    expect(asent.length).toBeLessThanOrEqual(48); // MD4: La olla que cura y Lo que dicen los callados. MD2: La marca tallada (las demás arcanas son de la Piedra viva y del Bronce). Enfermería E2: Hueso derecho, Hilo en la carne, Agua que hirvió y Mirar antes de tocar. 8e C5: Rastreo, Trampa de foso, Cera de sello. 8e C2: Amansar, Velario, Seguir al zahorillo. 7c tramo 2: "Los que van" (C4); quedan C1 a C3. 6g tramo 3: E5 a E8
     expect(new Set(asent.map((d) => d.domain)).size).toBeGreaterThanOrEqual(6);
     expect(asent.filter((d) => d.key).length).toBeGreaterThanOrEqual(6);
     expect(asent.some((d) => d.requires.some((g) => g.length > 1))).toBe(true); // rutas alternativas
@@ -76,7 +76,9 @@ describe("saber: partida", () => {
   it("los fundadores saben la Piedra Viva y lo habilitado está abierto", () => {
     const { sim, s } = newGame();
     expect(sim.saber).toBe(s);
-    for (const d of DESCUBRIMIENTOS.filter((x) => x.era === "piedra_viva")) expect(s.has(d.id), d.id).toBe(true);
+    // MD2: lo arcano de la Piedra viva (La palabra que pide, Velar) no lo trae nadie: se abre al verlo.
+    for (const d of DESCUBRIMIENTOS.filter((x) => x.era === "piedra_viva" && x.domain !== "arcano")) expect(s.has(d.id), d.id).toBe(true);
+    for (const d of DESCUBRIMIENTOS.filter((x) => x.era === "piedra_viva" && x.domain === "arcano")) expect(s.has(d.id), d.id).toBe(false);
     for (const k of ["hogueras", "tallar", "caza", "huertos", "cocinar"]) expect(s.unlocked(k)).toBe(true);
     expect(s.unlocked("vasijas")).toBe(false);
     expect(s.keyCount("piedra_viva").known).toBe(s.keyCount("piedra_viva").total);
