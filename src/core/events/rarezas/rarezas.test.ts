@@ -3,6 +3,7 @@
  * qué?" miente, guardar a mitad de una señal es igual a no guardar y las partidas viejas cargan. La variedad entre
  * semillas y el "¿Por qué?" en partidas largas están en rarezas.slow.test.ts.
  */
+import { CAVERNA_ABIERTA } from "../../systems/cavernas";
 import { describe, it, expect } from "vitest";
 import { Sim } from "../../sim";
 import { registerSystems } from "../../systems";
@@ -166,6 +167,9 @@ describe("sucesos raros: señal antes del daño", () => {
     verificador(rz, lies, cartas);
     // El niño de la caverna (nadie lo busca), el huerto que se hunde (nadie apuntala) y la carne verde (se come).
     eventsOf(sim)!.state.maxDepth = 3;
+    // Bajar al nivel no basta: la caverna tiene que estar abierta (cavernas.ts).
+    expect(rz.forzar("nino_caverna")).toBe(false);
+    eventsOf(sim)!.state.flags.set(`${CAVERNA_ABIERTA}3`, -1);
     expect(rz.forzar("nino_caverna")).toBe(true);
     sim.apply({ type: "choose", card: sim.cards[sim.cards.length - 1].id, option: 1 });
     for (let t = 0; t < 4 * TICKS_PER_DAY; t++) sim.step();

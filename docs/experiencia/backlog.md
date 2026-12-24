@@ -1693,3 +1693,4 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - ✅ **CAVA-02** Mover una sala con el dedo (rama `colonia-cava2`, commit 5ff6002): fantasma, la tira "Aquí sí / Aquí no" con lo que bloquea y ✓ Abrir aquí.
 - ✅ **CAVA-03** Comedor y cementerio cavados (rama `colonia-cava2`, commit 5ff6002): decisión "Mover una sala, el comedor y el cementerio cavados", ficha 16b.
 - Pendiente: **CAVA-04** mirar en Actions las lentas que suponían que la colonia no cava (mapa local, eras, ECON-01, ciudades dormidas, variedad).
+  - ✅ **CAVA-04, mapa local** (rama `arreglo-fx-mapa`): la caverna sellada ya no se visita (zarpazos en ⚔️ 0 de 6,4 a 0,1), la roca somera hiela en la tierra de helada larga y la barba no aguanta lo árido; la pradera seca, la tundra y "la tarjeta dice lo que pasa" vuelven a pasar sin tocar medidas. Decisión "El lugar vuelve a apretar". Quedan eras, ECON-01, ciudades dormidas y variedad.

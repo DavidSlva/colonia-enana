@@ -58,6 +58,10 @@ import {
   REGAR_POR_CASILLA,
   ESCARDA_CADA,
   MALEZA_JUSTA,
+  COLD_MAX_Z,
+  HELADA_SOMERA_PCT,
+  ARIDO_PCT,
+  BARBA_ARIDO_PCT,
   MALEZA_MAL,
   RIEGO_DURA,
   CAMA_COSECHAS,
@@ -464,6 +468,18 @@ export class Huertos {
     return b;
   }
 
+  /**
+   * Batería lenta del 2026-12-24 (decisión "El lugar vuelve a apretar"): en una tierra de helada larga
+   * (temperatura media ≤ 0, el ❄ 3 de la tarjeta), la roca de los niveles 1..COLD_MAX_Z hiela con la estación, como
+   * hiela para quien duerme ahí sin fuego (stoneage.ts `warmth`). El bancal de esa roca crece a HELADA_SOMERA_PCT: la
+   * hoguera abriga a la gente, no la cama helada del bancal. Más hondo, la roca no siente el invierno.
+   */
+  rocaHelada(b: Bancal, season: number): boolean {
+    if (b.z === 0 || b.z > COLD_MAX_Z) return false;
+    const clim = climateOf(this.sim);
+    return clim.rocaHiela && clim.cold[season];
+  }
+
   /** Lo que mejor crece aquí (cuando la colonia elige): la barba si falta el agua; el bollo si no. */
   private bestCrop(b: Bancal): number {
     // Solo entre los que tienen semilla: una barba sin semilla deja el bancal vacío para siempre.
@@ -503,7 +519,10 @@ export class Huertos {
     // La acequia (saber) recupera la mitad de lo que pierde lo seco.
     let dry = sim.saber?.unlocked("huerto_riego") ? clim.dryFarmPct + Math.floor((100 - clim.dryFarmPct) / 2) : clim.dryFarmPct;
     if (!ignoreWatering && ((cared && b.fetch !== NO_AGUA) || b.watered < RIEGO_DURA)) dry = Math.max(dry, 75);
-    return Math.max(dry, c.aguaMin);
+    // Batería lenta del 2026-12-24 (decisión "El lugar vuelve a apretar"): la barba aguanta lo seco, no lo
+    // árido: en tierra seca (agua 0 de la tarjeta, lo seco rinde ARIDO_PCT o menos) se queda en BARBA_ARIDO_PCT.
+    const min = clim.dryFarmPct <= ARIDO_PCT ? Math.min(c.aguaMin, BARBA_ARIDO_PCT) : c.aguaMin;
+    return Math.max(dry, min);
   }
 
   /**
@@ -546,9 +565,11 @@ export class Huertos {
     out.push({ f: Falta.Agua, v: this.waterPct(b, crop, false, cared) });
     // Luz: los hongos bajo tierra crecen enteros; al sol, a la mitad. La luz fría pide lo hondo.
     out.push(b.z === 0 ? { f: Falta.Sol, v: 50 } : b.z < CULTIVOS[crop].hondo ? { f: Falta.Hondura, v: 50 } : { f: Falta.Sol, v: 100 });
-    // Frío y calor: bajo la roca siempre bien; arriba, la estación del lugar (la helada, el verano seco).
+    // Frío y calor: arriba, la estación del lugar (la helada, el verano seco); bajo la roca, bien, salvo la roca somera
+    // de una tierra de helada larga en las estaciones que hiela (`rocaHiela`).
     const e = b.z === 0 ? (climateOf(this.sim).farmSurfaceEvery[season] ?? 1) : 1;
-    out.push({ f: Falta.Frio, v: e === 0 ? 0 : Math.floor(100 / e) });
+    const v = e === 0 ? 0 : Math.floor(100 / e);
+    out.push({ f: Falta.Frio, v: this.rocaHelada(b, season) ? Math.min(v, HELADA_SOMERA_PCT) : v });
     out.push({ f: Falta.Cama, v: b.bed < CAMA_COSECHAS ? 100 : b.bed < 2 * CAMA_COSECHAS ? 75 : 50 });
     out.push({ f: Falta.Maleza, v: cared || b.weed < MALEZA_JUSTA ? 100 : b.weed < MALEZA_MAL ? 75 : 50 });
     // Fase 6g (G4): la azada entra en el cuidado: sin ella (o por romperse), justo.
@@ -1259,6 +1280,7 @@ export class Huertos {
     const seedless: number[] = [];
     const pestes = [0, 0, 0];
     const lack = new Map<number, { n: number; pct: number }>();
+    let b0z = 0; // la roca somera que hiela (rocaHelada): el frío de un bancal bajo tierra
     for (const b of this.bancales) {
       const n = b.tiles.length;
       if (b.pest !== Peste.Ninguna && b.pStage === PesteEtapa.Brote) {
@@ -1271,6 +1293,7 @@ export class Huertos {
         if (!seedless.includes(b.crop)) seedless.push(b.crop);
       } else if (b.stage >= Etapa.Sembrado && b.pct < 100) {
         const e = lack.get(b.lack) ?? { n: 0, pct: 100 };
+        if (b.lack === Falta.Frio && b.z > 0) b0z = b.z;
         e.n += n;
         e.pct = Math.min(e.pct, b.pct);
         lack.set(b.lack, e);
@@ -1318,7 +1341,9 @@ export class Huertos {
             : worstLack === Falta.Maleza
               ? `la maleza ${v("las tapa", "las tapaba")}`
               : worstLack === Falta.Frio
-                ? `${v("hace", "hacía")} frío (arriba)`
+                ? b0z > 0
+                  ? `${v("hiela", "helaba")} la roca de arriba (más hondo, enteros)`
+                  : `${v("hace", "hacía")} frío (arriba)`
                 : worstLack === Falta.Hondura
                   ? `${v("les falta", "les faltaba")} hondura`
                   : worstLack === Falta.Moho
@@ -1469,6 +1494,7 @@ export class Huertos {
         }
       }
       if ((x.f === Falta.Sol || x.f === Falta.Frio) && b.z > 0 && x.v >= 100) extra = " (bajo la roca)";
+      if (x.f === Falta.Frio && b.z > 0 && x.v < 100) extra = ` ${TEXTOS.rocaHiela}`;
       why.push(`${icon[x.f]}: ${word(x.v)}.${extra}`);
     }
     if (b.pest !== Peste.Ninguna) {

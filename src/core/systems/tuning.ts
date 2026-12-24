@@ -306,6 +306,15 @@ export const SOPLO_TICKS = 40;
 export const isNightTick = (tick: number): boolean => tick % TICKS_PER_DAY >= TICKS_PER_DAY / 2;
 /** En invierno pasa frío quien está en los niveles 0..COLD_MAX_Z sin una hoguera cerca (más hondo, la roca abriga). */
 export const COLD_MAX_Z = 2;
+/**
+ * La roca somera hiela (decisión "El lugar vuelve a apretar", 2026-12-24): en una tierra de helada larga (`Climate.rocaHiela`), el bancal de los
+ * niveles 1..COLD_MAX_Z sin una hoguera encendida cerca crece a este % en las estaciones que hiela.
+ */
+export const HELADA_SOMERA_PCT = 25;
+/** La tierra árida (decisión "El lugar vuelve a apretar", 2026-12-24): donde lo seco rinde este % o menos (agua 0 de la tarjeta, DRY_FARM_PCT)… */
+export const ARIDO_PCT = 25;
+/** …la barba, que aguanta lo seco, se queda en este % sin agua cerca ni riego (75 % en lo apenas seco). */
+export const BARBA_ARIDO_PCT = 50;
 /** Cada cuántos ticks se reparte el frío o el calor del fuego en invierno. */
 export const COLD_PERIOD = 600;
 /** Probabilidad (en milésimas por pasada) de que una hoguera con hongos o huerto pegados suelte chispas. */

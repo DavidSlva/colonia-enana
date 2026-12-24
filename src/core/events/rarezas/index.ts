@@ -28,6 +28,7 @@ import { Tile, Mark } from "../../map";
 import { Mat } from "../../materials";
 import { HechoTipo } from "../../cronica/api";
 import { hashString, type Rng } from "../../rng";
+import { cavernasAbiertas } from "../../systems/cavernas";
 import { Geology } from "../../world/site";
 import { climateOf } from "../../systems/clima";
 import { stoneAgeOf } from "../../systems/stoneage";
@@ -238,7 +239,9 @@ export class Rarezas {
     if ("lluvia" in r) return compare(sim.site.rainfall, r.lluvia, r.v);
     if ("temperatura" in r) return compare(sim.site.temperature, r.temperatura, r.v);
     if ("aguaSuperficie" in r) return sim.site.surfaceWater;
-    if ("cavernaAlcanzada" in r) return sim.site.cavernDepths.length > 0 && ctx.metrics.get("profundidad_max") >= Math.min(...sim.site.cavernDepths);
+    // Batería lenta del 2026-12-24 (decisión "El lugar vuelve a apretar"): no basta con bajar al nivel de la
+    // caverna (la colonia ahora cava sola hasta ahí); hace falta haberse abierto paso a ella (cavernas.ts).
+    if ("cavernaAlcanzada" in r) return cavernasAbiertas(sim, (f) => ctx.flag(f)).length > 0;
     if ("combustible" in r) return (stoneAgeOf(sim)?.fuel ?? 0) >= r.combustible;
     if ("hoguera" in r) return this.hogueraEncendida() >= 0 === r.hoguera;
     if ("sinCocido" in r) return (stoneAgeOf(sim)?.cooked ?? 0) === 0;
@@ -272,7 +275,7 @@ export class Rarezas {
     if ("geologia" in r) return GEO_NOMBRE[sim.site.geology] ?? "";
     if ("lluvia" in r) return String(sim.site.rainfall);
     if ("temperatura" in r) return String(sim.site.temperature);
-    if ("cavernaAlcanzada" in r) return String(Math.min(...sim.site.cavernDepths));
+    if ("cavernaAlcanzada" in r) return String(cavernasAbiertas(sim, (f) => this.ctx.flag(f))[0] ?? Math.min(...sim.site.cavernDepths));
     if ("combustible" in r) return String(stoneAgeOf(sim)?.fuel ?? 0);
     if ("inicioHelada" in r) return String(this.diasDeHelada());
     if ("comidaPorColono" in r) return String(this.medida("comida_colono"));
@@ -584,8 +587,9 @@ export class Rarezas {
       case "galeria_alta":
         return pick(scan(1, 2, dug));
       case "caverna": {
-        if (sim.site.cavernDepths.length === 0) return -2;
-        const z = Math.min(...sim.site.cavernDepths);
+        // Solo una caverna abierta: el que se pierde baja caminando, no aparece dentro de una cueva sellada.
+        const z = cavernasAbiertas(sim, (f) => this.ctx.flag(f))[0];
+        if (z === undefined) return -2;
         return pick(scan(z, z, (i) => map.walkable(i)));
       }
       case "hoguera": {

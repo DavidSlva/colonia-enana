@@ -42,6 +42,11 @@ export interface Climate {
   n1GatherMilli: readonly number[];
   /** % de la superficie que puede cubrir la comida silvestre. */
   wildCapPct: number;
+  /**
+   * Batería lenta del 2026-12-24 (decisión "El lugar vuelve a apretar"): tierra de helada larga (temperatura media ≤ 0, el
+   * ❄ 3 de la tarjeta), donde la roca de los primeros niveles (1..COLD_MAX_Z) también hiela en las estaciones `cold`.
+   */
+  rocaHiela: boolean;
   /** Verano seco (lluvia < 25): la ladera no da nada ni rebrota y los huertos de arriba dan la mitad. */
   drought: boolean;
   /** Nombre del clima para la interfaz. */
@@ -106,7 +111,7 @@ export function climateFor(site: SiteParams): Climate {
   const damp = rain >= 60 ? 10 : dry ? -5 : 0;
   const spoil = cold.map((c, s) => (c ? SPOIL_FROZEN : heat + (s === 1 ? 5 : 0) + damp));
   const dryFarmPct = DRY_FARM_PCT[waterLevel(site)];
-  return { forageYield: fy, regrowPct: rg, farmSurfaceEvery: fe, dryFarmPct, spoilPermille: spoil, cold, n1GatherMilli: n1, wildCapPct, drought: dry, label };
+  return { forageYield: fy, regrowPct: rg, farmSurfaceEvery: fe, dryFarmPct, spoilPermille: spoil, cold, rocaHiela: t <= 0, n1GatherMilli: n1, wildCapPct, drought: dry, label };
 }
 
 /** "1,5 %" a partir de milésimas (para los textos de lo que se pudre). */

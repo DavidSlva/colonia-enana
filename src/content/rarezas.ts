@@ -433,7 +433,7 @@ const TRAMO1: readonly Detonante[] = [
     grado: "raro",
     eras: [1, 2],
     tasa: 40,
-    causas: [{ si: { cavernaAlcanzada: true }, t: "La colonia ya bajó al nivel {v}, donde se abren las cavernas." }],
+    causas: [{ si: { cavernaAlcanzada: true }, t: "La colonia ya se abrió paso a la caverna del nivel {v}." }],
     lugar: "caverna",
     lugarTexto: "Se metió en la caverna del nivel {nivel}.",
     actores: [{ rol: "a", filtro: { edad: { op: ">=", v: 5 }, disponible: false }, t: "{a.nombre} tiene {a.edad} años y quiere saber qué hay más abajo.", preferir: [{ rasgo: { id: "curiosidad", es: "alto" } }, { rasgo: { id: "aventura", es: "alto" } }, { edad: { op: "<", v: 12 } }] }],

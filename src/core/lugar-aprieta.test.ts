@@ -23,7 +23,9 @@ const YEARS = 2;
  * 8 semillas la simple sufre en la tundra en 6; la 3 queda lejos del umbral (1,7 días). 2026-12-24 (la colonia baja y
  * abre sus salas sola: la despensa bajo la roca guarda mejor): con la 3 la simple pasa el invierno de la tundra con 195
  * contra 362 de la adaptada (el umbral es la mitad); en las semillas 1 a 8 la regla se cumple en los cuatro lugares en
- * la 5, la 6 y la 8. La 6: tundra 202 contra 443.
+ * la 5, la 6 y la 8. La 6: tundra 202 contra 443. 2026-12-24, más tarde (decisión "El lugar vuelve a apretar"): con la
+ * roca somera que hiela en la tierra de helada larga, la 6 da tundra 78 contra 458; la 3 sigue sin cumplir (260 contra
+ * 329), así que se queda la 6.
  */
 const SEED = 6;
 const SITES: (keyof typeof REAL_CELLS)[] = ["desierto", "tundra", "selva", "bosque"];

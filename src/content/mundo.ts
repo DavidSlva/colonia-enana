@@ -108,12 +108,12 @@ export const ASPECTO_TEXTO: Readonly<Record<Aspecto, readonly [string, string, s
   piedra: ["Mucha tierra y poca roca a mano", "Roca debajo de la tierra", "Roca firme cerca de la superficie", "Montaña entera para tallar"],
   mineral: ["Casi sin vetas", "Alguna veta suelta", "Vetas a la vista", "Roca rica en vetas"],
   agua: [
-    "Tierra seca: un huerto sin agua cerca da la cuarta parte",
+    "Tierra seca: un huerto sin agua cerca da la cuarta parte (la barba, la mitad)",
     "Llueve poco: un huerto sin agua cerca da la mitad",
     "Roca húmeda: los huertos rinden enteros",
     "Río o lago a la mano: los huertos rinden enteros",
   ],
-  frio: ["Sin invierno: la ladera da todo el año", "Invierno suave: la ladera sigue dando algo", "Invierno helado: hace falta acopio", "Frío largo: otoño e invierno helados"],
+  frio: ["Sin invierno: la ladera da todo el año", "Invierno suave: la ladera sigue dando algo", "Invierno helado: hace falta acopio", "Frío largo: otoño e invierno helados, también la roca de arriba"],
   peligro: ["Tierra tranquila: casi sin fieras", "Alguna fiera, sobre todo en invierno", "Fieras que rondan todo el año", "Tierra salvaje: muchas fieras todo el año"],
 };
 

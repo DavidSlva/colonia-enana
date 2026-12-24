@@ -132,6 +132,8 @@ export const TEXTOS = {
   /** DREV-05: el renglón del agua cuando se sabe la Acequia de piedra (lo seco pierde la mitad de lo que perdía). */
   /** Sin agua viva cerca, pero el lugar es húmedo y alcanza. */
   humedad: "Sin agua viva cerca, pero aquí la humedad alcanza.",
+  /** La roca somera hiela (decisión "El lugar vuelve a apretar", 2026-12-24): el porqué del ❄ de un bancal bajo tierra. */
+  rocaHiela: "(en esta tierra la roca de los dos primeros niveles hiela en otoño e invierno: más hondo crece entero)",
   /** CIE6-14: de dónde le llega el agua al bancal (`fuenteAgua` de agua.ts). */
   fuente: (via: "cuenca" | "acequia" | "pozo", nombre: string) =>
     `Le llega ${nombre.startsWith("el ") ? `del ${nombre.slice(3)}` : `de ${nombre}`}${via === "acequia" ? " por la acequia" : via === "pozo" ? " por el pozo" : ""}.`,

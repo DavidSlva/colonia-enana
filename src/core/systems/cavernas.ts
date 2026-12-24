@@ -14,7 +14,14 @@ import { Activity, Tier } from "../agents";
 import { eventsOf } from "../events";
 import { chronicle } from "../events/director";
 
-const FLAG = "lugar:caverna:";
+/** Marca (para siempre) de la caverna del nivel z a la que la colonia ya se abrió paso: `CAVERNA_ABIERTA + z`. */
+export const CAVERNA_ABIERTA = "lugar:caverna:";
+const FLAG = CAVERNA_ABIERTA;
+
+/** Los niveles de caverna a los que la colonia ya se abrió paso (hay camino), de arriba abajo. */
+export function cavernasAbiertas(sim: Sim, flag: (name: string) => boolean): number[] {
+  return sim.site.cavernDepths.filter((z) => flag(FLAG + z));
+}
 
 export function checkCaverns(sim: Sim, pf: PathFinder): void {
   const ev = eventsOf(sim);
