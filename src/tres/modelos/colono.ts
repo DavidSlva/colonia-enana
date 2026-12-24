@@ -15,7 +15,7 @@
  */
 import type { ColonoVista, Detalle, Emitir, FotoModelos, Modelo3D, ParteModelo } from "./api";
 import { parte, Marco, Capas } from "./comun";
-import { hexDe, mezcla, tono } from "./geo";
+import { azar, hexDe, mezcla, tono } from "./geo";
 import { dwarfLook } from "../../art/dwarf";
 import {
   FLAG_CHILD, FLAG_ELDER, FLAG_DRAFTED, FLAG_BED, FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, GEAR_CHISPA, FLAG_APRENDIZ, FLAG_JUGUETE,
@@ -50,6 +50,12 @@ export const RODELA_COL = [0, 0xd8c078, 0x8a5a32, 0xc8903c];
 export const CASCO_COL = [0, 0x7a5232, 0x9a6a40, 0x9aa0a8];
 const PIEL = 0x7a5232, CUERO = 0x9a6a40, TELA = 0xd8cfb4;
 const CANAS = 0xd9d4c8;
+/** La cabeza (desde el cuello) y los ojos: de aquí cuelgan las cejas, el velo de los ojos claros, el parche y el sudor. */
+const CABEZA_R = 0.152, CABEZA_Y = 0.145, OJO_X = 0.056, OJO_Y = 0.17;
+/** La bota oscurece la calza (se multiplica por su color). */
+const BOTA = 0x8a6a58;
+/** Calzas: tonos de tierra, uno por persona (rediseño 2026-12-24: la variedad también de la cintura para abajo). */
+const CALZAS = [0x6a5038, 0x5c4632, 0x4e4034, 0x6a6458, 0x56603e, 0x4a4e58, 0x7a5a3c, 0x5a4a44];
 
 // --------------------------------------------------------------------------------------------- partes
 
@@ -74,6 +80,9 @@ const P = {
   halo: 71, cincel: 72, ojosClaros: 73, brebaje: 74,
   // MD5b (las costuras con MD3 y MD4, agregadas al final): la cuchara de quien cuece y el velo gris del maldito.
   cuchara: 75, veloMaldito: 76,
+  // Rediseño 2026-12-24 (agregada al final): las cejas de quien no tiene barba (los niños; los adultos las llevan con
+  // la barba, del color del pelo).
+  cejas: 77,
 } as const;
 export const PARTES_COLONO = Object.keys(P);
 
@@ -82,80 +91,122 @@ function partesColono(d: Detalle): ParteModelo[] {
   const sombra = { sombra: true };
   const fijo = { colorPorInstancia: false, sombra: true };
   const out: ParteModelo[] = [];
-  // tronco: barril de la túnica con su faja (oscura: la multiplica el color de la túnica) y la hebilla.
+  // Rediseño 2026-12-24 ("Me gustaría que los enanos tengan un diseño más bonito", decisión en docs/decisiones.md):
+  // el mismo esqueleto (hombros, cadera y cuello en su sitio: todo lo que cuelga del colono sigue donde estaba) con
+  // formas que se leen. Lo que da la silueta y la cara va también en bajo, con pocas caras: el tronco es un torno con
+  // hombros, la cabeza un globo con nariz, ojos y orejas (los ojos en bajo son placas de dos triángulos), las cejas van
+  // con la barba (color del pelo), la capucha cae atrás con su borla y el gorro tiene su vuelta y su borla.
+  const nT = a ? 8 : 6, giroT = PI / nT, anchoT: [number, number, number] = [1.06, 1, 0.92];
+  // tronco: la túnica con hombros redondos, el cinto (oscuro: lo multiplica el color de la túnica) y la hebilla.
   out[P.tronco] = parte(d, 11, MAX, (k) => {
-    k.cil(0.17, 0.2, 0.36, 0xffffff, { y: 0.25, vari: 0.04 });
-    k.cil(0.205, 0.205, 0.055, 0x5a5048, { y: 0.31, vari: 0 });
-    k.caja(0.06, 0.05, 0.03, 0xe8d8b0, { y: 0.312, z: 0.2, soloAlto: true });
-    // Hombros redondeados.
-    k.cil(0.12, 0.17, 0.06, 0xf0f0f0, { y: 0.6, vari: 0.03, lados: 6, soloAlto: true });
+    k.torno(a
+      ? [[0.212, 0.165], [0.21, 0.3], [0.214, 0.44], [0.19, 0.53], [0.135, 0.605], [0.06, 0.645]]
+      : [[0.21, 0.165], [0.214, 0.46], [0.165, 0.585], [0.065, 0.645]], 0xffffff, { ry: giroT, s: anchoT, lados: nT, vari: 0.04 });
+    k.cil(0.224, 0.224, 0.052, 0x4a3c30, { y: 0.278, ry: giroT, s: anchoT, lados: nT, abierto: true, vari: 0, ao: false });
+    const zf = 0.224 * Math.cos(PI / nT) * anchoT[2] + 0.004;
+    if (a) k.caja(0.066, 0.048, 0.022, 0xf2dca0, { y: 0.28, z: zf, ao: false, vari: 0 });
+    else k.placa(0.066, 0.048, 0xf2dca0, { y: 0.304, z: zf, ao: false, vari: 0 });
   }, { ...sombra, elegible: true });
-  // pierna: cuelga de la cadera; calza parda y bota oscura con su puntera.
+  // pierna: cuelga de la cadera; la calza más ancha arriba (color de cada uno) y la bota, que la oscurece.
   out[P.pierna] = parte(d, 12, MAX * 2, (k) => {
-    k.caja(0.12, 0.2, 0.13, 0x5c4632, { y: -0.2 });
-    k.caja(0.13, 0.08, 0.17, 0x2e241c, { y: -0.27, z: 0.02, ao: false });
-  }, fijo);
+    k.cil(0.074, 0.058, 0.2, 0xffffff, { y: -0.2, lados: a ? 7 : 5, abierto: true, ao: false, vari: 0.05 });
+    if (a) {
+      k.caja(0.122, 0.09, 0.15, BOTA, { y: -0.27, z: 0.005, ao: false });
+      k.bola(0.062, BOTA, { y: -0.243, z: 0.07, s: [1, 0.6, 1.1], det: 0, ao: false }); // la puntera redonda
+    } else k.caja(0.124, 0.09, 0.175, BOTA, { y: -0.27, z: 0.02, ao: false });
+  }, sombra);
+  // brazo: la manga más ancha en el hombro; en alto, el puño. La mano (abajo) se toca con la manga en los dos detalles.
   out[P.brazo] = parte(d, 13, MAX * 2, (k) => {
-    k.caja(0.09, 0.22, 0.1, 0xffffff, { y: -0.22 });
-    k.caja(0.1, 0.04, 0.11, 0xd8d0c8, { y: -0.23, soloAlto: true }); // puño de la manga
+    k.cil(0.062, 0.049, 0.25, 0xffffff, { y: -0.215, lados: a ? 6 : 5, vari: 0.04, ao: false });
+    k.cil(0.056, 0.056, 0.04, 0xcfc8c0, { y: -0.228, lados: 6, abierto: true, soloAlto: true, ao: false });
   }, sombra);
-  out[P.mano] = parte(d, 14, MAX * 2, (k) => k.bola(0.052, 0xffffff, { det: 0, ao: false }), {});
-  // cabeza: bola con nariz grande y ojos (oscuros: los multiplica la piel). Origen en el cuello.
-  out[P.cabeza] = parte(d, 15, MAX, (k) => {
-    k.bola(0.135, 0xffffff, { y: 0.13, vari: 0.03, ao: false });
-    k.caja(0.07, 0.08, 0.07, 0xe6d2c8, { y: 0.07, z: 0.13, ry: PI / 4, ao: false });
-    k.caja(0.032, 0.03, 0.02, 0x201814, { x: -0.05, y: 0.16, z: 0.118, soloAlto: true, ao: false, vari: 0 });
-    k.caja(0.032, 0.03, 0.02, 0x201814, { x: 0.05, y: 0.16, z: 0.118, soloAlto: true, ao: false, vari: 0 });
-    k.caja(0.04, 0.06, 0.05, 0xead6c8, { x: -0.13, y: 0.1, soloAlto: true, ao: false }); // orejas
-    k.caja(0.04, 0.06, 0.05, 0xead6c8, { x: 0.13, y: 0.1, soloAlto: true, ao: false });
-  }, sombra);
-  // pelo: la nuca y la coronilla (debajo del gorro; con "sin gorro" es lo que se ve).
-  out[P.pelo] = parte(d, 16, MAX, (k) => {
-    k.bola(0.145, 0xffffff, { y: 0.15, z: -0.025, s: [1, 0.92, 0.95], det: 0, ao: false, vari: 0.06 });
-    k.caja(0.24, 0.13, 0.07, 0xf0f0f0, { y: 0.02, z: -0.1, ao: false });
+  // mano: manopla (en alto con el pulgar adelante).
+  out[P.mano] = parte(d, 14, MAX * 2, (k) => {
+    if (a) k.bola(0.052, 0xffffff, { s: [1, 1.1, 0.85], det: 0, ao: false });
+    else k.punta(0.054, 0xffffff, { s: [0.95, 1.15, 0.8], ao: false });
   }, {});
-  const bigote = (k: import("./geo").Forja) => {
-    k.caja(0.07, 0.035, 0.05, 0xffffff, { x: -0.04, y: 0.075, z: 0.135, rz: 0.25, ao: false });
-    k.caja(0.07, 0.035, 0.05, 0xffffff, { x: 0.04, y: 0.075, z: 0.135, rz: -0.25, ao: false });
-  };
-  out[P.barbaLarga] = parte(d, 17, MAX, (k) => {
-    k.cil(0.13, 0.05, 0.34, 0xffffff, { y: -0.24, z: 0.11, s: [1, 1, 0.55], ao: false });
-    bigote(k);
-  }, sombra);
-  out[P.barbaCorta] = parte(d, 18, MAX, (k) => {
-    k.cil(0.13, 0.1, 0.14, 0xffffff, { y: -0.04, z: 0.1, s: [1, 1, 0.6], ao: false });
-    bigote(k);
-  }, sombra);
-  out[P.barbaHorca] = parte(d, 19, MAX, (k) => {
-    k.cil(0.13, 0.11, 0.1, 0xffffff, { y: 0.0, z: 0.1, s: [1, 1, 0.6], ao: false });
-    k.cono(0.055, 0.2, 0xffffff, { x: -0.055, y: 0.0, z: 0.13, rx: PI, ao: false });
-    k.cono(0.055, 0.2, 0xffffff, { x: 0.055, y: 0.0, z: 0.13, rx: PI, ao: false });
-    bigote(k);
-  }, sombra);
-  out[P.barbaTrenzas] = parte(d, 20, MAX, (k) => {
-    k.cil(0.13, 0.11, 0.1, 0xffffff, { y: 0.0, z: 0.1, s: [1, 1, 0.6], ao: false });
-    for (const x of [-0.06, 0.06]) {
-      k.cil(0.025, 0.03, 0.22, 0xffffff, { x, y: -0.2, z: 0.14, ao: false, lados: 5 });
-      k.bola(0.032, 0x9a9488, { x, y: -0.21, z: 0.14, det: 0, ao: false }); // cuenta de la trenza
+  // cabeza: grande y redonda, con la nariz de papa, los ojos y las orejas (oscuros y rosados: los multiplica la piel).
+  // Origen en el cuello.
+  out[P.cabeza] = parte(d, 15, MAX, (k) => {
+    k.globo(CABEZA_R, 0xffffff, { y: CABEZA_Y, u: a ? 10 : 8, v: a ? 6 : 4, ry: a ? 0 : PI / 8, s: [1.02, 0.96, 0.98], ao: false, vari: 0.03 });
+    if (a) k.bola(0.046, 0xf6cbbb, { y: 0.128, z: 0.152, s: [0.9, 0.82, 1], det: 0, ao: false });
+    else k.punta(0.05, 0xf6cbbb, { y: 0.128, z: 0.15, s: [0.85, 0.75, 1], ao: false });
+    for (const l of [-1, 1]) {
+      k.placa(0.034, 0.042, 0x1c1410, { x: l * OJO_X, y: OJO_Y, z: 0.142, ao: false, vari: 0 });
+      k.punta(0.042, 0xeed6c8, { x: l * 0.15, y: 0.135, s: [0.5, 1, 0.75], ao: false });
     }
+  }, sombra);
+  // pelo: la coronilla y la nuca (se ve sin gorro y bajo el gorro; la capucha la tapa y no se dibuja).
+  out[P.pelo] = parte(d, 16, MAX, (k) => {
+    k.globo(0.163, 0xffffff, { y: 0.15, z: -0.012, rx: -0.9, u: a ? 10 : 7, v: a ? 4 : 2, hasta: 1.85, ao: false, vari: 0.06 });
+  }, {});
+  // Lo de todas las barbas: las cejas pobladas (un poco caídas hacia adentro: el ceño del enano), el bigote que cae a
+  // los lados y la barba que envuelve la quijada.
+  const cejas = (k: import("./geo").Forja) => {
+    for (const l of [-1, 1]) k.placa(0.064, 0.024, 0xffffff, { x: l * 0.058, y: 0.207, z: 0.136, rz: l * 0.18, ao: false });
+  };
+  const bigote = (k: import("./geo").Forja) => {
+    for (const l of [-1, 1]) k.punta(0.03, 0xf4f4f4, { x: l * 0.05, y: 0.092, z: 0.172, rz: -l * 0.45, s: [2.1, 0.8, 0.9], ao: false });
+  };
+  const quijada = (k: import("./geo").Forja) => {
+    cejas(k);
     bigote(k);
+    k.cil(0.158, 0.135, 0.115, 0xffffff, { y: 0, z: 0.055, lados: a ? 10 : 6, ry: a ? PI / 10 : PI / 6, s: [1.02, 1, 0.85], abierto: true, ao: false });
+  };
+  // Larga: la barba en pala que baja hasta el cinto (en alto, con un bulto más que le da volumen).
+  out[P.barbaLarga] = parte(d, 17, MAX, (k) => {
+    quijada(k);
+    k.torno(a ? [[0.03, -0.33], [0.1, -0.25], [0.145, -0.13], [0.152, 0.0], [0.13, 0.06]] : [[0.035, -0.32], [0.14, -0.14], [0.15, 0.05]], 0xffffff,
+      { y: 0.02, z: 0.125, rx: -0.3, s: [1, 1, 0.45], lados: a ? 8 : 5, ao: false });
+    k.bola(0.105, 0xececec, { y: -0.05, z: 0.15, s: [1.25, 1, 0.55], det: 0, ao: false, soloAlto: true });
   }, sombra);
-  // capucha: punta caída hacia atrás y el faldón sobre la nuca.
+  // Corta: redonda en el mentón, con un mechón.
+  out[P.barbaCorta] = parte(d, 18, MAX, (k) => {
+    quijada(k);
+    if (a) k.bola(0.1, 0xffffff, { y: 0.0, z: 0.12, s: [1.3, 0.85, 0.75], det: 0, ao: false });
+    else k.punta(0.11, 0xffffff, { y: 0.0, z: 0.12, s: [1.25, 0.8, 0.72], ao: false });
+    k.cono(0.06, 0.11, 0xececec, { y: -0.02, z: 0.15, rx: PI - 0.3, lados: a ? 6 : 4, ao: false });
+  }, sombra);
+  // Horca: dos puntas que se abren.
+  out[P.barbaHorca] = parte(d, 19, MAX, (k) => {
+    quijada(k);
+    for (const l of [-1, 1]) k.cono(0.072, 0.26, 0xffffff, { x: l * 0.058, y: 0.02, z: 0.13, rx: PI - 0.3, rz: -l * 0.18, s: [1, 1, 0.6], lados: a ? 7 : 5, ao: false });
+  }, sombra);
+  // Trenzas: barba corta al medio y dos trenzas con su cuenta (en alto, atadas con una vuelta).
+  out[P.barbaTrenzas] = parte(d, 20, MAX, (k) => {
+    quijada(k);
+    k.cono(0.12, 0.16, 0xffffff, { y: 0.02, z: 0.12, rx: PI - 0.3, s: [1, 1, 0.55], lados: a ? 7 : 5, ao: false });
+    for (const l of [-1, 1]) {
+      const x = l * 0.075;
+      k.cil(0.026, 0.03, 0.22, 0xffffff, { x, y: -0.22, z: 0.17, rx: -0.15, lados: a ? 6 : 4, abierto: true, ao: false });
+      if (a) k.bola(0.033, 0x9a9488, { x, y: -0.225, z: 0.17, det: 0, ao: false }); // cuenta de la trenza
+      else k.punta(0.034, 0x9a9488, { x, y: -0.225, z: 0.17, ao: false });
+    }
+  }, sombra);
+  // capucha: el capuchón que enmarca la cara, la punta larga que cae atrás con su borla y la esclavina corta sobre
+  // los hombros. La borla es más clara que la tela (la multiplica el color del gorro).
   out[P.capucha] = parte(d, 21, MAX, (k) => {
-    k.cil(0.08, 0.155, 0.16, 0xffffff, { y: 0.17, ao: false });
-    k.cono(0.08, 0.16, 0xffffff, { y: 0.31, z: -0.03, rx: -0.6, ao: false });
-    k.caja(0.27, 0.14, 0.07, 0xe0e0e0, { y: 0.0, z: -0.11, ao: false });
+    // El capuchón es un casquete inclinado hacia atrás: arriba deja ver las cejas, a los lados baja hasta la quijada
+    // y atrás cubre la nuca.
+    k.globo(0.178, 0xe6e6e6, { y: 0.148, z: -0.008, rx: -1.16, u: a ? 10 : 7, v: a ? 5 : 3, hasta: 2.29, ao: false, vari: 0.05 });
+    k.cono(0.072, 0.23, 0xdadada, { y: 0.27, z: -0.12, rx: -1.75, lados: a ? 7 : 5, ao: false });
+    if (a) k.bola(0.05, 0xffffff, { y: 0.23, z: -0.345, det: 0, ao: false });
+    else k.punta(0.052, 0xffffff, { y: 0.23, z: -0.345, ao: false });
+    k.cil(0.17, 0.285, 0.13, 0xd2d2d2, { y: -0.11, lados: a ? 8 : 6, ry: a ? PI / 8 : PI / 6, s: [1.06, 1, 0.95], abierto: true, ao: false });
   }, sombra);
-  // gorro: casquete con el borde vuelto y una borla.
+  // gorro: de punto, con la vuelta, la copa un poco ladeada y la borla arriba.
   out[P.gorro] = parte(d, 22, MAX, (k) => {
-    k.cil(0.12, 0.145, 0.1, 0xffffff, { y: 0.19, ao: false });
-    k.cil(0.16, 0.16, 0.03, 0xd8d8d8, { y: 0.18, ao: false });
-    k.bola(0.04, 0xf4f4f4, { y: 0.31, det: 0, ao: false, soloAlto: true });
+    const n = a ? 10 : 7;
+    k.cil(0.165, 0.167, 0.058, 0xc4c4c4, { y: 0.222, lados: n, abierto: true, ao: false, vari: 0.03 });
+    k.globo(0.16, 0xeaeaea, { y: 0.262, u: n, v: a ? 3 : 2, hasta: PI / 2, s: [1, 1.15, 1], rz: 0.1, ao: false });
+    if (a) k.bola(0.054, 0xffffff, { x: -0.024, y: 0.465, det: 0, ao: false });
+    else k.punta(0.058, 0xffffff, { x: -0.022, y: 0.465, ao: false });
   }, sombra);
+  // casco del reclutado: casquete que deja ver los ojos, con el nasal y (en alto) el borde.
   out[P.casco] = parte(d, 23, MAX, (k) => {
-    k.bola(0.155, 0x9aa0a8, { y: 0.17, s: [1, 0.75, 1], ao: false });
-    k.caja(0.03, 0.12, 0.03, 0x7a8088, { y: 0.06, z: 0.15, ao: false });
-    k.cil(0.16, 0.16, 0.025, 0x6a7078, { y: 0.15, ao: false, soloAlto: true });
+    k.globo(0.172, 0x9aa0a8, { y: 0.15, u: a ? 10 : 7, v: a ? 3 : 2, hasta: 1.35, s: [1, 0.95, 1], ao: false });
+    k.caja(0.03, 0.08, 0.03, 0x7a8088, { y: 0.125, z: 0.165, ao: false });
+    k.cil(0.176, 0.176, 0.022, 0x6a7078, { y: 0.184, lados: 10, abierto: true, ao: false, soloAlto: true });
   }, fijo);
   out[P.escudo] = parte(d, 24, MAX, (k) => {
     k.cil(0.15, 0.15, 0.035, 0xffffff, { rx: PI / 2, z: 0.02, ao: false });
@@ -177,9 +228,9 @@ function partesColono(d: Detalle): ParteModelo[] {
     k.caja(0.06, 0.04, 0.033, 0x463a24, { x: 0.05, y: 0.3, z: 0.207, soloAlto: true }); // mancha
   }, fijo);
   out[P.abarca] = parte(d, 28, MAX * 2, (k) => {
-    k.caja(0.145, 0.025, 0.2, 0xdcbc8a, { y: -0.31, z: 0.02, ao: false });
-    k.caja(0.15, 0.022, 0.03, 0x5a3a1e, { y: -0.27, z: 0.05, ao: false });
-    k.caja(0.15, 0.022, 0.03, 0x5a3a1e, { y: -0.22, z: 0.0, ao: false, soloAlto: true });
+    k.caja(0.145, 0.025, 0.21, 0xdcbc8a, { y: -0.285, z: 0.022, ao: false });
+    k.caja(0.15, 0.022, 0.03, 0x5a3a1e, { y: -0.245, z: 0.06, ao: false });
+    k.caja(0.15, 0.022, 0.03, 0x5a3a1e, { y: -0.21, z: 0.0, ao: false, soloAlto: true });
   }, fijo);
   out[P.odre] = parte(d, 29, MAX, (k) => {
     k.bola(0.075, 0x6e4a2c, { s: [0.75, 1, 0.6], ao: false });
@@ -190,8 +241,8 @@ function partesColono(d: Detalle): ParteModelo[] {
     k.punta(0.03, 0xfff6cf, { ry: PI / 4, s: [1, 1.8, 1], ao: false, vari: 0, soloAlto: true });
   }, { mat: "brillo", colorPorInstancia: false });
   out[P.venda] = parte(d, 31, MAX, (k) => {
-    k.cil(0.142, 0.142, 0.045, 0xefe6cf, { y: 0.17, ao: false });
-    k.caja(0.04, 0.035, 0.02, 0x5f8a3a, { y: 0.175, z: 0.14, ao: false });
+    k.cil(0.156, 0.156, 0.045, 0xefe6cf, { y: 0.2, ao: false });
+    k.caja(0.04, 0.035, 0.02, 0x5f8a3a, { y: 0.205, z: 0.156, ao: false });
   }, fijo);
   out[P.manta] = parte(d, 32, MAX, (k) => k.caja(0.48, 0.06, 0.62, 0xc8b490, { y: 0.36, z: -0.34, ao: false }), fijo);
   // huso: la hebra que baja de la mano, el palo y la tortera (gira con el giro de la instancia).
@@ -265,6 +316,7 @@ function partesColono(d: Detalle): ParteModelo[] {
     k.cil(0.012, 0.012, 0.5, 0x15100c, { lados: 4, ao: false });
     k.caja(0.16, 0.1, 0.012, 0xffffff, { x: 0.08, y: 0.42, ao: false, vari: 0 });
   }, {});
+  out[P.cejas] = parte(d, 91, MAX, cejas, {});
   partesArmas(d, out);
   partesGuerra(d, out);
   partesEnfermeria(d, out);
@@ -289,9 +341,9 @@ function partesArmas(d: Detalle, out: ParteModelo[]): void {
     k.bola(0.045, 0xb0a890, { z: 0.065, det: 0, ao: false });
   }, sombra);
   out[P.cascoPieza] = parte(d, 61, MAX, (k) => {
-    k.bola(0.157, 0xffffff, { y: 0.17, s: [1, 0.72, 1], ao: false });
-    k.cil(0.165, 0.165, 0.03, 0xd0d0d0, { y: 0.15, ao: false });
-    k.caja(0.03, 0.11, 0.03, 0xc0c0c0, { y: 0.07, z: 0.15, ao: false, soloAlto: true }); // nasal
+    k.globo(0.174, 0xffffff, { y: 0.15, u: a ? 10 : 7, v: a ? 3 : 2, hasta: 1.35, s: [1, 0.92, 1], ao: false });
+    k.cil(0.18, 0.18, 0.03, 0xd0d0d0, { y: 0.18, lados: a ? 10 : 7, abierto: true, ao: false });
+    k.caja(0.03, 0.08, 0.03, 0xc0c0c0, { y: 0.125, z: 0.167, ao: false, soloAlto: true }); // nasal
   }, sombra);
   out[P.astaGuerra] = parte(d, 62, MAX, (k) => {
     k.cil(0.019, 0.022, 1.25, madera, { y: -0.52, ao: false, lados: a ? 6 : 4 });
@@ -438,14 +490,20 @@ function posar(c: ColonoVista, mano: number, t: number, fase: number, anda: bool
 
 // --------------------------------------------------------------------------------------------- el modelo
 
-interface Look { tunica: number; piel: number; pelo: number; gorro: number; gorroEstilo: number; barba: number }
+/** Lo de cada persona: los colores de `dwarfLook` (los del 2D) y, solo en 3D, la calza y el cuerpo (ancho y panza). */
+interface Look { tunica: number; piel: number; pelo: number; gorro: number; gorroEstilo: number; barba: number; calza: number; ancho: number; panza: number }
 const looks = new Map<number, Look>();
 function lookDe(person: number): Look {
   let l = looks.get(person);
   if (!l) {
     const d = dwarfLook(person);
     // Ropa y gorro más vivos que en el arte 2D: con luz y sombra encima se perdían contra el suelo (aspecto.ts).
-    l = { tunica: vivo(hexDe(d.tunic)), piel: hexDe(d.skin), pelo: hexDe(d.hair), gorro: vivo(hexDe(d.hat), 1.35, 0.4), gorroEstilo: d.hatStyle, barba: d.beard };
+    l = {
+      tunica: vivo(hexDe(d.tunic)), piel: hexDe(d.skin), pelo: hexDe(d.hair), gorro: vivo(hexDe(d.hat), 1.35, 0.4), gorroEstilo: d.hatStyle, barba: d.beard,
+      // Sin tocar `dwarfLook` (el 2D queda igual): un azar fijo por persona para la calza y la figura.
+      calza: CALZAS[Math.floor(azar(person, 31) * CALZAS.length) % CALZAS.length],
+      ancho: 0.96 + 0.08 * azar(person, 32), panza: 0.94 + 0.18 * azar(person, 33),
+    };
     if (looks.size > 4096) looks.clear();
     looks.set(person, l);
   }
@@ -487,12 +545,14 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   const id = c.id;
   // Piernas (cuelgan de la cadera) y abarcas.
   const abarcas = (c.flags & FLAG_ABARCAS) !== 0 && !nino;
-  m.poner(emitir, P.pierna, -CADERA_X, CADERA_Y, 0, pose.piernaI, undefined, id);
+  const calza = apaga(l.calza);
+  m.poner(emitir, P.pierna, -CADERA_X, CADERA_Y, 0, pose.piernaI, calza, id);
   if (abarcas && alto) m.aqui(emitir, P.abarca, pose.piernaI);
-  m.poner(emitir, P.pierna, CADERA_X, CADERA_Y, 0, pose.piernaD, undefined, id);
+  m.poner(emitir, P.pierna, CADERA_X, CADERA_Y, 0, pose.piernaD, calza, id);
   if (abarcas && alto) m.aqui(emitir, P.abarca, pose.piernaD);
-  // Tronco (el origen del cuerpo).
-  m.poner(emitir, P.tronco, 0, 0, 0, 0, tunica, id);
+  // Tronco (el origen del cuerpo), con el ancho y la panza de cada uno (escala por eje: no cuesta nada).
+  m.punto(0, 0, 0);
+  emitir(P.tronco, m.px, m.py, m.pz, m.giro, [s * l.ancho, s, s * l.panza], tunica, id, m.inclina);
   if (faja !== undefined && !nino) m.poner(emitir, P.faja, 0, 0, 0, 0, apaga(faja));
   if (c.flags & FLAG_CURTE && !nino) m.poner(emitir, P.delantal, 0, 0, 0);
   if (c.flags & FLAG_ODRE) m.poner(emitir, P.odre, 0.2, 0.3, 0.05);
@@ -512,10 +572,10 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   // Brazos y manos.
   const brazo = (lado: number, a: number) => {
     m.poner(emitir, P.brazo, lado * HOMBRO_X, HOMBRO_Y, 0, a, tunica, id);
-    if (alto || arc & ARC_SECO) { // MD3: las manos grises del Seco se ven también en bajo
-      m.extremo(lado * HOMBRO_X, HOMBRO_Y, 0, BRAZO + 0.03, a);
-      m.aqui(emitir, P.mano, a, arc & ARC_SECO ? 0x9a9690 : piel);
-    }
+    // La mano se ve en los dos detalles (rediseño 2026-12-24: antes, en bajo, el brazo terminaba en la manga); las
+    // manos grises del Seco (MD3), también.
+    m.extremo(lado * HOMBRO_X, HOMBRO_Y, 0, BRAZO + 0.03, a);
+    m.aqui(emitir, P.mano, a, arc & ARC_SECO ? 0x9a9690 : piel);
   };
   brazo(-1, pose.brazoI);
   brazo(1, pose.brazoD);
@@ -553,8 +613,11 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   const ec = nino ? 1.2 : 1;
   const cab = pose.cabeza;
   m.poner(emitir, P.cabeza, 0, CUELLO_Y, 0, cab, piel, id, ec);
-  m.aqui(emitir, P.pelo, cab, pelo, undefined, ec);
+  // El pelo solo donde se ve: la capucha y el casco lo tapan. Las cejas van con la barba; el niño, sin barba, las suyas.
+  const tapado = casco || (recluta && !armado) || l.gorroEstilo === 0;
+  if (!tapado) m.aqui(emitir, P.pelo, cab, pelo, undefined, ec);
   if (!nino) m.aqui(emitir, BARBA[l.barba] ?? P.barbaLarga, cab, pelo, undefined, ec);
+  else m.aqui(emitir, P.cejas, cab, pelo, undefined, ec);
   if (casco) m.aqui(emitir, P.cascoPieza, cab, apaga(PLACA_COL[(pc >> PC_CASCO_SHIFT) & PC_PLACA] || CASCO_COL[casco]), undefined, ec);
   else if (recluta && !armado) m.aqui(emitir, P.casco, cab, undefined, undefined, ec);
   else if (l.gorroEstilo === 0) m.aqui(emitir, P.capucha, cab, apaga(l.gorro), undefined, ec);
@@ -701,7 +764,7 @@ function partesGuerra(d: Detalle, out: ParteModelo[]): void {
     for (let j = 0; j < 3; j++) k.caja(0.035, 0.34 - j * 0.05, 0.012, 0xffffff, { x: 0.03 + j * 0.035, y: 1.2 - (0.34 - j * 0.05) / 2, rz: -0.12 - j * 0.1, ao: false, vari: 0 });
   }, {});
   out[P.faja] = parte(d, 73, 64, (k) => {
-    k.cil(0.215, 0.215, 0.09, 0xffffff, { y: 0.29, ao: false, vari: 0, lados: a ? 10 : 7 });
+    k.cil(0.23, 0.23, 0.09, 0xffffff, { y: 0.272, ao: false, vari: 0, lados: a ? 10 : 7, s: [1.06, 1, 0.92], abierto: true });
     // La banda cruzada del hombro izquierdo a la cadera derecha, por delante y por detrás: se ve de lejos.
     k.caja(0.075, 0.44, 0.02, 0xffffff, { y: 0.48, z: 0.19, rz: 0.62, ao: false, vari: 0 });
     k.caja(0.075, 0.44, 0.02, 0xffffff, { y: 0.48, z: -0.19, rz: 0.62, ao: false, vari: 0, soloAlto: true });
@@ -771,8 +834,8 @@ function partesEnfermeria(d: Detalle, out: ParteModelo[]): void {
   }, fijo);
   out[P.varaCura] = parte(d, 81, N * 2, (k) => k.caja(0.024, 0.3, 0.024, MADERA_CURA, { ao: false }), fijo);
   out[P.sudor] = parte(d, 82, N, (k) => {
-    k.bola(0.018, 0xe8f6ff, { x: 0.05, y: 0.23, z: 0.12, det: 0, ao: false });
-    k.bola(0.013, 0xe8f6ff, { x: -0.06, y: 0.2, z: 0.125, det: 0, ao: false, soloAlto: true });
+    k.bola(0.018, 0xe8f6ff, { x: 0.05, y: 0.235, z: 0.13, det: 0, ao: false });
+    k.bola(0.013, 0xe8f6ff, { x: -0.075, y: 0.225, z: 0.125, det: 0, ao: false, soloAlto: true });
   }, { mat: "brillo", colorPorInstancia: false });
   // E4: la manta parda sobre los hombros (cae por la espalda) y el soplo de la tos (dos bolitas frente a la boca).
   out[P.mantaHombros] = parte(d, 83, N, (k) => {
@@ -927,7 +990,7 @@ function partesArcano(d: Detalle, out: ParteModelo[]): void {
     k.caja(0.016, 0.06, 0.03, 0xc8c4bc, { y: 0.12, ao: false, vari: 0 });
   }, { colorPorInstancia: false, sombra: true });
   out[P.ojosClaros] = parte(d, 87, N, (k) => {
-    for (const x of [-0.05, 0.05]) k.caja(0.036, 0.032, 0.02, 0xffffff, { x, y: 0.16, z: 0.122, ao: false, vari: 0 });
+    for (const x of [-OJO_X, OJO_X]) k.caja(0.038, 0.046, 0.02, 0xffffff, { x, y: OJO_Y - 0.023, z: 0.134, ao: false, vari: 0 });
   }, { mat: "brillo" });
   out[P.brebaje] = parte(d, 88, N, (k) => {
     k.cil(0.07, 0.045, 0.06, 0x6a4a3a, { ao: false, lados: d === "alto" ? 9 : 6 });

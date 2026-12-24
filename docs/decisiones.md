@@ -4088,3 +4088,29 @@ Gestos con toques reales de dos dedos (CDP) en Pixel 7 y 384 px, en 3D y 2D: toq
 **Por qué.** No era un número alto sino una cuenta mal hecha: un incendio que nadie apaga se termina cuando no le queda qué quemar (el texto de fin ya lo dice), y quemar lo crudo cuatro veces es injusto y no lo explica ninguna señal. Con el arreglo, ECON-01 semilla 12 queda en 22,1 20,6 22,6 18,8 27,7 días y la tundra en 189/419 y 199/364 (simple/adaptada, mínima de invierno): pasan las dos sin tocar umbrales, semillas ni años.
 
 **Lo que queda a la vista** (para David): la repisa se pone a 1–3 casillas del rincón de tallado o de la hoguera, la más cerca primero, así que suele quedar pegada a la hoguera, y la chispa (2 ‰ por hora en clásico) la prende cada pocas semanas (siete veces en cuatro años en la tundra adaptada), sin que el jugador la haya puesto ahí. El diseño ya pide la leña y los jergones "no pegados" por las chispas; la repisa y los muebles (`MUDAR` [1, 3] en `vista.ts`) no siguen esa regla. No se tocó aquí (es colocación, fuera de las cadenas, y en paralelo se trabaja en el fuego).
+
+## 2026-12-24 · Enanos más bonitos (cara, barba, gorro y cuerpo con forma)
+
+**Duda.** David pidió: "Me gustaría que los enanos tengan un diseño más bonito". Juega casi siempre en el celular (detalle bajo) y a veces en una PC con tarjeta de video (alto). El enano 3D era de cajas y conos: la cara casi no se leía a la distancia del celular, la barba era una cuña, el gorro un cono y no había cinturón, botas ni manos unidas al brazo.
+
+**Qué hacen los dos juegos.** *Dwarf Fortress:* letras o mosaicos de 2D; el enano se distingue por su descripción, no por su dibujo. *RimWorld:* cabeza y cuerpo de 2D vistos desde arriba, con ropa y pelo pintados encima. Ninguno resuelve lo nuestro (3D de pocas caras visto de lejos en un teléfono), así que el diseño es propio y no copia nada de ellos.
+
+**Qué decidimos** (`src/tres/modelos/colono.ts`, con tres primitivas nuevas en `geo.ts`: `torno`, `globo` y `placa`, y el cilindro `abierto`):
+1. **Proporciones de enano:** cabeza grande y redonda (esfera de pocas caras), tronco de torno ancho y bajo que se angosta hacia los hombros, piernas cortas.
+2. **Cara legible de lejos:** dos ojos oscuros y dos cejas del color de la barba (placas de 2 triángulos), nariz de papa color piel más rosada, orejas y bigote de dos puntas.
+3. **Barba con volumen:** un "manguito" de barba que abraza la quijada y, encima, la forma de cada persona según `dwarfLook`: larga (torno en punta), corta (mentón redondo), en horca (dos puntas) o en trenzas (dos trenzas con su cuenta).
+4. **Extremidades con forma:** brazos y piernas más gruesos arriba, botas con puntera (alto), manos siempre unidas al brazo (también en bajo), puño de manga en alto.
+5. **Gorro o capucha con borla:** el gorro de lana tiene banda, copa y borla; la capucha cae hacia atrás con su punta, su borla y una caperuza sobre los hombros. El pelo se ve solo cuando la cabeza está descubierta.
+6. **Ropa con cinturón y hebilla**, y calzas de un color propio de cada persona.
+7. **Variedad:** además de lo de `dwarfLook` (que no cambia: el 2D queda igual), cada persona tiene su ancho de hombros, su panza y su color de calzas (salen del id, deterministas).
+8. **Lo que va encima sigue en su lugar:** el esqueleto (hombros, caderas, cuello, `MANO_ARMA`) no cambió; se movieron el casco, la venda, la faja, el sudor, los ojos claros y las secuelas (parche, su cinta y la cicatriz) a la cara nueva, que quedó más adelante.
+
+**Presupuesto** (prueba "500 colonos" de `modelos.test.ts`, sin tocar sus topes de 900 alto y 450 bajo por colono):
+- antes: 600 por colono en alto y 304 en bajo;
+- ahora: unos 742 en alto y 369 en bajo. Un enano quieto típico usa de 295 a 365 triángulos en bajo (antes 220 a 342) y de 594 a 736 en alto (antes 464 a 604).
+- Para quedar bajo el tope se sacaron en alto el ruedo de la túnica, la suela, el pulgar y las bandas de las trenzas, y en bajo se usan ojos y cejas planos, puntas en vez de bolas y menos lados. Lo que no se ve a la distancia del celular (puntera de la bota, puño de manga, hebilla con volumen, lóbulo de la barba larga) va solo en alto.
+- Galería con 200 colonos: de 79 000 a 92 000 triángulos dibujados en bajo.
+
+**Por qué.** David quiere enanos con más carácter, y la cara es lo que da carácter. Se gastan unos 65 triángulos más por enano en el celular porque a la distancia del juego (unos 10 píxeles por enano) lo que se lee es la silueta del gorro, el color y la barba; los ojos y las cejas se ven al acercar la cámara. El tope del celular sigue con margen (369 de 450).
+
+**Registro de pruebas.** En la corrida de `src/tres` y `src/client` se pusieron más lentas pruebas de la interfaz que no dibujan enanos (MD5, E5, 9f, 7c, saber-data). La máquina estaba con carga 12 a 16 en 4 núcleos; corridas solas bajan (MD5 3,7 s, E5 2,2 s). "500 colonos" tardó 93 ms.
