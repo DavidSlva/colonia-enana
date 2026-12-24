@@ -28,6 +28,7 @@
  * Determinismo: colonos y trabajos siempre en orden de id; azar solo del flujo sim.stream("trabajos");
  * aritmética entera.
  */
+import { installCaos } from "../caos";
 import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
 import { installGuerra, GUERRA_BLOB, parseGuerraBlob } from "../guerra";
 import { installEnfermeria, parseEnfermeriaBlob } from "../enfermeria";
@@ -222,6 +223,8 @@ export interface RegisterOptions {
   grandes?: false;
   /** Fase 8e (C2): false apaga la crianza (la prueba de que sin criados la huella es la de antes). */
   crianza?: false;
+  /** Las cadenas entre sistemas (src/core/caos): false las apaga (todo como antes). */
+  caos?: false;
   /** Fase 8e (C5): false apaga los oficios, el foso y los ganchos de sucesos raros de las criaturas. */
   oficiosCriaturas?: false;
   /** La colonia que cava sola (cava.ts, 2026-12-24): false = no baja ni abre salas sola (pruebas que miden lo de antes). */
@@ -480,5 +483,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 10, tramo 10a (src/core/metal): carbonera, fundición, bronce y fuego contra la roca. Al final, después de la
   // crianza y de los oficios de las criaturas; su bloque "metal" nace con lo primero que la colonia sabe del Bronce.
   if (opts.metal !== false) installMetal(sim, st, opts.dificultad);
+  // Las cadenas entre sistemas (src/core/caos, 2026-12-24): fuego que se propaga, crisis que hacen cosas, comida que se
+  // pudre y llama, robo y criados sueltos. Al final: lee a casi todos; su bloque "caos" nace con la primera cadena.
+  if (opts.caos !== false) installCaos(sim, st, pf);
   return pf;
 }

@@ -1221,6 +1221,9 @@ export class Renderer {
     if (!far && ov.sociedad && ov.sociedad.length) drawSociedad(this.ctx, ov.sociedad, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, ov.still ? 0 : ov.time);
     this.drawRarezas(tx0, ty0, tx1, ty1, ov);
     if (ZONAS2D.f) ZONAS2D.f(this.ctx, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, far, ov.time); // Z2: zonas del jugador
+    // Las cadenas (src/core/caos, D1; Ficha 19): rombo naranja que late donde arde, cuadro gris donde quedó ceniza.
+    const inc = this.snap?.incendio;
+    if (inc && inc.length) dibujarIncendio(this.ctx, inc, this.snap!.z, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, ov.time);
 
     // Recolección automática (sin marca del jugador): un punto discreto en la esquina de la casilla.
     const fo = s.forage;
@@ -1745,3 +1748,30 @@ export class Renderer {
 
 /** Z2: las zonas del jugador en el 2D de respaldo; las pone client/zonas-ui.ts al cargar (con `import()`, por el tope). */
 export const ZONAS2D: { f?: (ctx: CanvasRenderingContext2D, ts: number, ox: number, oy: number, tx0: number, ty0: number, tx1: number, ty1: number, far: boolean, time: number) => void } = {};
+
+/** Las cadenas (D1): el fuego que se propaga y la ceniza en el 2D (de a cinco: x, y, z, tipo, fuerza). */
+function dibujarIncendio(ctx: CanvasRenderingContext2D, v: Int16Array, z: number, ts: number, ox: number, oy: number, tx0: number, ty0: number, tx1: number, ty1: number, time: number): void {
+  for (let k = 0; k + 4 < v.length; k += 5) {
+    const x = v[k], y = v[k + 1];
+    if (v[k + 2] !== z || x < tx0 || x >= tx1 || y < ty0 || y >= ty1) continue;
+    const px = ox + x * ts, py = oy + y * ts;
+    if (v[k + 3] === 2) {
+      ctx.fillStyle = "rgba(70, 66, 62, 0.7)";
+      ctx.fillRect(px + ts * 0.15, py + ts * 0.15, ts * 0.7, ts * 0.7);
+      continue;
+    }
+    const late = 0.8 + 0.2 * Math.sin(time / 90 + x * 1.7 + y);
+    const r = ts * 0.42 * late;
+    const cx = px + ts / 2, cy = py + ts / 2;
+    ctx.fillStyle = "rgba(255, 110, 24, 0.9)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx + r * 0.8, cy);
+    ctx.lineTo(cx, cy + r);
+    ctx.lineTo(cx - r * 0.8, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(255, 230, 150, 0.95)";
+    ctx.fillRect(cx - r * 0.18, cy - r * 0.18, r * 0.36, r * 0.36);
+  }
+}

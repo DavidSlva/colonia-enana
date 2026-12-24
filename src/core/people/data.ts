@@ -488,6 +488,14 @@ export const THOUGHTS = [
   // Fase 8e, tramos C5c y C5d (criaturas/piezas.ts y elaboracion): el abrigo de piel blanca y el trofeo propio.
   { id: "abrigo_blanco", label: "Pasó la helada en su abrigo de piel blanca", mood: 4, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "trofeo_propio", label: "Su trofeo cuelga en la repisa", mood: 6, duration: D * 8, stack: 1, stackPct: 0, memory: "El trofeo de su caza" },
+  // Las cadenas entre sistemas (src/core/caos, 2026-12-24; agregado al final: el orden se guarda).
+  { id: "fuego_su_cama", label: "El fuego quemó su cama", mood: -8, duration: D * 3, stack: 1, stackPct: 0, memory: "La noche del incendio" },
+  { id: "rompieron_su_obra", label: "Rompieron su obra en una rabieta", mood: -15, duration: D * 6, stack: 2, stackPct: 50, memory: "El día que rompieron su obra" },
+  { id: "vio_rabieta", label: "Vio una rabieta de cerca", mood: -3, duration: D, stack: 2, stackPct: 50, memory: null },
+  { id: "vio_golpe", label: "Vio cómo golpeaban a alguien", mood: -6, duration: D * 2, stack: 2, stackPct: 50, memory: null },
+  { id: "le_robaron", label: "Robaron de la despensa de todos", mood: -4, duration: D * 2, stack: 1, stackPct: 0, memory: null },
+  { id: "castigado", label: "Lo castigaron por robar", mood: -10, duration: D * 5, stack: 1, stackPct: 0, memory: "El día que lo castigaron" },
+  { id: "perdonado", label: "Lo perdonaron por robar", mood: 4, duration: D * 3, stack: 1, stackPct: 0, memory: null },
   // Fase 10, tramo 10a (src/core/metal): la carbonera, la fundición y el bronce.
   { id: "vio_correr_cobre", label: "Vio correr el cobre del horno", mood: 6, duration: D * 3, stack: 1, stackPct: 0, memory: "El primer cobre" },
   { id: "quemo_colada", label: "Se quemó las manos con la colada", mood: -6, duration: D * 3, stack: 1, stackPct: 0, memory: "La colada que saltó" },

@@ -81,6 +81,10 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
       break;
     // CAVA-02/03 (ficha 16b): demoCava("mover" | "comedor" | "cementerio") juega hasta el caso y lleva la cámara;
     // verCasilla(x, y, z, tarjeta) como en las obras.
+    // Las cadenas (Ficha 19): demoCaos("fuego" | "ceniza") prende un huerto junto a la colonia y lleva la cámara.
+    case "caos":
+      w.demoCaos = (caso: string) => send({ type: "demo_caos", caso });
+      break;
     case "cava":
       w.demoCava = (caso: string) => send({ type: "demo_cava", caso });
       w.verCasilla = (x: number, y: number, z: number, tarjeta?: boolean) => {
