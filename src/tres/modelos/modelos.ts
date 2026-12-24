@@ -61,3 +61,11 @@ MODELOS.push(criaturasOficios);
 // (src/tres/modelos/dioses.ts; las poses de quien ruega, vela o graba son partes al final de colono.ts: `fuenteArcano`).
 import { dioses } from "./dioses";
 MODELOS.push(dioses);
+
+// Las cadenas entre sistemas (src/core/caos, D1; Ficha 19): el fuego que se propaga, su humo negro y la ceniza
+// (src/tres/modelos/caos.ts; lee `Snapshot.incendio`).
+import { caos } from "./caos";
+MODELOS.push(caos);
+// 8e, tramo C5e: los trofeos colgados sobre la repisa (src/tres/modelos/trofeos.ts, `Snapshot.trofeos3d`).
+import { trofeos } from "./trofeos";
+MODELOS.push(trofeos);

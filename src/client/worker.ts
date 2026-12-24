@@ -57,6 +57,7 @@ import { demoAgua } from "./agua-demo";
 import { obrasOf } from "../core/systems/obras";
 import { cavaOf } from "../core/systems/cava";
 import { demoCava } from "./cava-demo";
+import { demoCaos } from "./caos-demo";
 import { construirOf, ACTS_CONSTRUIR } from "../core/systems/construir";
 import { demoObras } from "./obras-demo";
 import { rarezasGuerraOf } from "../core/events/rarezas/guerra";
@@ -467,6 +468,12 @@ function snapshot(): void {
   // Fase 8e, C5c: el abrigo blanco y las placas de escama o quitina sobre cada colono (src/core/criaturas/piezas.ts).
   const pc3 = piezasCriaturaFoto(sim);
   if (pc3) snap.piezasCriatura3d = pc3;
+  // Las cadenas (src/core/caos, D1): el fuego que se propaga y la ceniza, solo mientras haya.
+  const inc = caosFoto(sim);
+  if (inc) snap.incendio = inc;
+  // Fase 8e, C5e: los trofeos colgados sobre la repisa del nivel que se mira (src/core/criaturas/piezas.ts).
+  const tro3 = trofeosFoto(sim, snap.z);
+  if (tro3) snap.trofeos3d = tro3;
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
@@ -1249,6 +1256,14 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       // Solo con `?demo=obras` (main.ts): arma el caso para revisar la pantalla sin jugar días (obras-demo.ts).
       if (!sim) break;
       demoObras(sim, msg.caso);
+      dirty = true;
+      lastSnap = 0;
+      break;
+    }
+    case "demo_caos": {
+      // Solo con `?demo=caos` (main.ts): un huerto que prende (client/caos-demo.ts) y dónde mirar. No es parte del juego.
+      if (!sim) break;
+      post({ type: "demo_agua", look: demoCaos(sim, String(msg.caso)) });
       dirty = true;
       lastSnap = 0;
       break;
@@ -2266,4 +2281,5 @@ function maldicionesPanel(s: Sim): { maldiciones?: import("../core/dioses/maldic
 }
 
 // Fase 8e, tramo C5c: las piezas de criatura sobre cada colono en la vista 3D.
-import { piezasCriaturaFoto } from "../core/criaturas/piezas";
+import { piezasCriaturaFoto, trofeosFoto } from "../core/criaturas/piezas";
+import { caosFoto } from "../core/caos";

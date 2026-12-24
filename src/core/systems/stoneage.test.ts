@@ -127,7 +127,8 @@ describe("fuego", () => {
     expect(sim.log[0]).toContain("las chispas pueden prenderlos");
     sys.wildfire(m.idx(cx + 5, cy, 0));
     expect(m.tiles[m.idx(cx + 6, cy, 0)]).toBe(Tile.Open);
-    const card = sim.cards.find((c) => c.title.includes("chispas"));
+    // Desde las cadenas (src/core/caos, 2026-12-24) el fuego entra a su lista y la carta es "¡Fuego en …!".
+    const card = sim.cards.find((c) => c.title.includes("chispas") || c.source === "caos:fuego");
     expect(card?.cause).toContain("pegada");
   });
 });
