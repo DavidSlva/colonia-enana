@@ -96,6 +96,8 @@ import { caidaDe, caidasOf, seguirTrasCaida, prepararCaidas, hayCaidas, type Cai
 import { zonasOf, ordenZonaValida } from "../core/zonas";
 import { ordenCriaturaValida } from "../core/criaturas/api";
 import { crianzaOf } from "../core/criaturas/crianza";
+import { rarezasEdadesOf } from "../core/edades/rarezas";
+import { publicarEdad } from "../core/edades/api";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -1294,6 +1296,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       // 9g: demoRareza("guerra") arma un choque parejo, uno perdido y el que volvió (events/rarezas/guerra.ts).
       if (msg.caso === "guerra") {
         rarezasGuerraOf(sim)?.demo();
+        afterCommand();
+        break;
+      }
+      // 10h: demoRareza("edades") publica a mano la cadena de la carbonera (src/core/edades/rarezas.ts).
+      if (msg.caso === "edades") {
+        const s10h = sim;
+        rarezasEdadesOf(s10h)?.demo((e) => publicarEdad(s10h, e));
         afterCommand();
         break;
       }
