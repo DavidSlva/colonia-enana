@@ -72,6 +72,8 @@ const P = {
   // "Magia y dioses", MD5 (agregadas al final): el halo de quien vela, el cincel de quien graba, el temblor de luz en
   // los ojos de lo muy hondo (y los ojos claros del brebaje de MD4) y el cuenco del brebaje.
   halo: 71, cincel: 72, ojosClaros: 73, brebaje: 74,
+  // MD5b (las costuras con MD3 y MD4, agregadas al final): la cuchara de quien cuece y el velo gris del maldito.
+  cuchara: 75, veloMaldito: 76,
 } as const;
 export const PARTES_COLONO = Object.keys(P);
 
@@ -510,7 +512,7 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   // Brazos y manos.
   const brazo = (lado: number, a: number) => {
     m.poner(emitir, P.brazo, lado * HOMBRO_X, HOMBRO_Y, 0, a, tunica, id);
-    if (alto) {
+    if (alto || arc & ARC_SECO) { // MD3: las manos grises del Seco se ven también en bajo
       m.extremo(lado * HOMBRO_X, HOMBRO_Y, 0, BRAZO + 0.03, a);
       m.aqui(emitir, P.mano, a, arc & ARC_SECO ? 0x9a9690 : piel);
     }
@@ -639,6 +641,8 @@ export const colono: Modelo3D = {
     for (const c0 of f.colonos) {
       if (c0.z < f.corte || c0.z > f.hasta) continue;
       arc = ar.size ? (ar.get(c0.id) ?? 0) : 0;
+      if (arc & ARC_MUDADO) continue; // MD3: el Mudado en su noche anda como criatura (lo dibuja fauna.ts)
+      malK = arc & ARC_MALDITO ? (malditoK.get(c0.id) ?? 0) : 0;
       const c = arc & ARC_DESVELADO && c0.act === SLEEP ? despierto(c0) : c0; // MD3: el desvelado no se acuesta
       const pr = prendas.size ? prendas.get(c.person) : undefined;
       let k = cu.size ? (cu.get(c.id) ?? 0) : 0;
@@ -894,8 +898,20 @@ function colocarCuidado(f: FotoModelos, c: ColonoVista, k: number): ColonoVista 
 export const ARC_POSE = 3, ARC_RUEGA = 1, ARC_VELA = 2, ARC_GRABA = 3;
 /** Hondura ≥ 60 (canas y espalda curva) y > 85 (temblor de luz en los ojos). */
 export const ARC_HONDO = 4, ARC_MUY_HONDO = 8;
-/** Huecos: MD3 desvelado (siempre de pie) y seco (manos grises); MD4 bebió (ojos claros) y lleva el cuenco. */
+/** MD3: desvelado (siempre de pie) y seco (manos grises); MD4: ojos claros y el cuenco de quien cuece. */
 export const ARC_DESVELADO = 16, ARC_SECO = 32, ARC_OJOS = 64, ARC_CUENCO = 128;
+/**
+ * MD5b: MD4 cuece (en cuclillas, revolviendo con la cuchara) y habla con un muerto (de rodillas, la mano en la tumba);
+ * MD3: el velo gris de todo maldito (`ARC_MALDITO`) y el Mudado en su noche (`ARC_MUDADO`: no se dibuja el enano, lo
+ * dibuja fauna.ts como la criatura de su esfera con `fuenteFaunaExtra`, desde dioses.ts).
+ */
+export const ARC_CUECE = 256, ARC_HABLA = 512, ARC_MALDITO = 1024, ARC_MUDADO = 2048;
+/** Tono del velo de cada maldición (MALDICIONES de dioses/api.ts: desvelado, seco, mudado). */
+const VELO_COL = [0x3e4658, 0x5a4a38, 0x4e3a5e];
+/** La maldición del colono que se dibuja (0..2), para el tono de su velo. */
+let malK = 0;
+/** Lo de cada colono además de los bits: la maldición (agente → índice de MALDICIONES). */
+export const malditoK = new Map<number, number>();
 
 /** Lo arcano del colono que se dibuja (0: nada). */
 let arc = 0;
@@ -914,12 +930,38 @@ function partesArcano(d: Detalle, out: ParteModelo[]): void {
     k.cil(0.07, 0.045, 0.06, 0x6a4a3a, { ao: false, lados: d === "alto" ? 9 : 6 });
     k.cil(0.058, 0.058, 0.01, 0x8fdc78, { y: 0.05, ao: false, vari: 0 });
   }, { colorPorInstancia: false });
+  // La cuchara de palo de quien cuece: el mango largo y la pala que entra en la olla.
+  out[P.cuchara] = parte(d, 89, N, (k) => {
+    k.cil(0.012, 0.014, 0.34, 0x8a6236, { y: -0.04, lados: d === "alto" ? 5 : 4, ao: false });
+    k.bola(0.03, 0x7a5430, { y: 0.31, s: [1, 0.5, 1.3], det: 0, ao: false });
+  }, { colorPorInstancia: false, sombra: true });
+  // El velo del maldito: una nube baja y gris que le cuelga sobre la cabeza y no se va (de su tono por maldición).
+  out[P.veloMaldito] = parte(d, 90, N, (k) => {
+    k.bola(0.22, 0xffffff, { s: [1.35, 0.45, 1.2], det: 0, ao: false, vari: 0.1 });
+    k.bola(0.14, 0xffffff, { x: 0.16, y: -0.04, z: -0.06, s: [1.2, 0.55, 1], det: 0, ao: false, vari: 0.1 });
+    // Hilachas que cuelgan del velo (solo alto).
+    for (const [x, z] of [[-0.14, 0.08], [0.06, -0.12], [0.18, 0.1]]) k.cono(0.03, 0.16, 0xd8d8d8, { x, y: -0.2, z, rx: PI, ao: false, vari: 0.1, lados: 4, soloAlto: true });
+  }, { mat: "humo" });
 }
 
 /** La pose de lo arcano (después de la del cuidado): true si la deja completa. Lo hondo curva la espalda igual. */
 function poseArcana(p: Pose, t: number, fase: number, andando: boolean): boolean {
   if (arc & ARC_HONDO) { p.inc += 0.16; p.cabeza += 0.1; }
   if (andando) return false; // la pose es de quien está quieto en lo suyo; andando, solo la espalda curva
+  if (arc & ARC_DESVELADO) { p.cabeza += 0.22 + 0.06 * Math.sin(t * 0.9 + fase); p.inc += 0.04 * Math.sin(t * 0.7 + fase); } // cabecea de sueño
+  if (arc & ARC_CUECE) {
+    // En cuclillas frente a la olla: el brazo derecho revuelve en círculo, el izquierdo sostiene el cuenco.
+    const g = t * 2.4 + fase;
+    p.dy = -0.2; p.piernaI = -1.7; p.piernaD = -1.7; p.inc = 0.22;
+    p.brazoD = -1.15 + 0.18 * Math.sin(g); p.brazoI = -0.95; p.cabeza = 0.28;
+    return true;
+  }
+  if (arc & ARC_HABLA) {
+    // De rodillas junto a la tumba, la cabeza gacha y la mano derecha puesta en la tierra; casi no se mueve.
+    p.dy = -0.16; p.piernaI = -1.45; p.piernaD = -1.45; p.inc = 0.3;
+    p.brazoD = -1.05; p.brazoI = -0.35; p.cabeza = 0.42 + 0.03 * Math.sin(t * 0.6 + fase);
+    return true;
+  }
   const k = arc & ARC_POSE;
   if (k === ARC_RUEGA) {
     // De pie, los brazos alzados; se mece un poco.
@@ -961,6 +1003,16 @@ function emitirArcano(emitir: Emitir, t: number, fase: number, alto: boolean, ca
     m.extremo(-HOMBRO_X, HOMBRO_Y, 0.03, BRAZO + 0.06, pose.brazoI);
     m.aqui(emitir, P.brebaje, 0);
   }
+  if (arc & ARC_CUECE && !andando) {
+    m.extremo(HOMBRO_X, HOMBRO_Y, 0.02, BRAZO + 0.04, pose.brazoD);
+    m.aqui(emitir, P.cuchara, pose.brazoD + PI / 2);
+  }
+  if (arc & ARC_MALDITO) {
+    // Sobre la cabeza, sin la inclinación del cuerpo: baja y sube despacio, y respira (se lee de lejos, también en bajo).
+    m.punto(0, CUELLO_Y + 0.62, 0);
+    const r = 1 + 0.08 * Math.sin(t * 1.1 + fase);
+    emitir(P.veloMaldito, m.px, m.py + 0.03 * Math.sin(t * 0.8 + fase), m.pz, t * 0.15 + fase, [r * ec, ec, r * ec], VELO_COL[malK] ?? VELO_COL[0]);
+  }
 }
 
 /** Otra fuente de lo arcano (los dioses y la magia, `src/tres/modelos/dioses.ts`): agente → bits ARC_*. */
@@ -972,6 +1024,7 @@ export function fuenteArcano(fu: FuenteArcano): void {
 const arcBits = new Map<number, number>();
 function arcanoDe(f: FotoModelos): ReadonlyMap<number, number> {
   arcBits.clear();
+  malditoK.clear();
   for (const fu of fuentesArcano) fu(f, arcBits);
   return arcBits;
 }
@@ -983,8 +1036,10 @@ function despierto(c: ColonoVista): ColonoVista {
 }
 
 /** Emite un colono con lo arcano dado (para la galería y las medidas). */
-export function emitirColonoArcano(c: ColonoVista, bits: number, t: number, detalle: Detalle, emitir: Emitir): void {
+export function emitirColonoArcano(c: ColonoVista, bits: number, t: number, detalle: Detalle, emitir: Emitir, maldicion = 0): void {
   arc = bits;
+  malK = maldicion;
   emitirColono(c, t, detalle, 1, emitir);
   arc = 0;
+  malK = 0;
 }

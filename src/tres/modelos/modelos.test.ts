@@ -315,4 +315,57 @@ describe("vista 3D: modelos", () => {
       }
     }
   });
+
+  it("MD5b: las costuras con MD3 y MD4 (reliquias, malditos, la olla, ojos claros, quien cuece y la Callada) en el celular", async () => {
+    const { PARTES_DIOSES } = await import("./dioses");
+    const { Tile } = await import("../../core/map");
+    for (const [d, topeOlla, topeCallado, topeRel] of [["alto", 700, 300, 420], ["bajo", 400, 200, 150]] as const) {
+      const ps = partes("dioses", d);
+      const t = (n: string) => trisDe(ps[PARTES_DIOSES.indexOf(n)].geometria);
+      expect(t("olla") + t("tapa") + 8 * t("vapor") + t("silbido"), `olla ${d}`).toBeLessThanOrEqual(topeOlla);
+      expect(t("callado") + t("calladoLuz"), `callado ${d}`).toBeLessThanOrEqual(topeCallado);
+      expect(t("ara") + 3 * (t("reliquiaPano") + (d === "alto" ? t("halo") : 0)), `reliquias ${d}`).toBeLessThanOrEqual(topeRel);
+    }
+    for (const d of ["bajo", "alto"] as const) {
+      const pcol = partes("colono", d), pd = partes("dioses", d), pf = partes("fauna", d);
+      const contar = (con: boolean) => {
+        const e = new Escena(64, 64);
+        for (let k = 0; k < 40; k++) e.colono(2 + (k % 10) * 5, 2 + Math.floor(k / 10) * 5, { act: k % 7 === 0 ? 4 : 0 });
+        for (let k = 0; k < 3; k++) e.push("sociedad", 2, 4 + k * 7, 40, k === 0 ? 2 : 0);
+        const a = e.arcanos();
+        // Lo de MD5 igual en los dos casos: tres altares despiertos y quienes ruegan, velan o graban.
+        for (let k = 0; k < 3; k++) a.altares.push(40 * 64 + 4 + k * 7, k, 1);
+        for (let k = 0; k < 6; k++) a.lanzadores.push(20 + k, 40, 1 + (k % 3));
+        if (con) {
+          for (let k = 0; k < 3; k++) a.reliquias.push(40 * 64 + 4 + k * 7, k, 3);
+          // Doce malditos: cuatro de cada maldición, dos Mudados en su noche.
+          for (let k = 0; k < 12; k++) a.malditos.push(k, k % 3, k % 3 === 2 && k < 6 ? 9 + k : -1);
+          e.casilla(30, 30, Tile.Hearth);
+          e.hogueras.push(30, 30, 0x01);
+          a.ollas.push(30 * 64 + 30, 1, 1);
+          for (let k = 0; k < 4; k++) a.lanzadores.push(12 + k, 30, 4);
+          for (let k = 0; k < 20; k++) a.ojos.push(k + 16);
+          for (let k = 0; k < 2; k++) a.lanzadores.push(36 + k, 45, 5);
+          a.callados.push(45 * 64 + 10, 36, 900, 45 * 64 + 20, 37, 901, 45 * 64 + 30, -1, 902);
+        }
+        const f = e.foto(1000, d);
+        let tris = 0;
+        const llamadas = new Set<string>();
+        const em = (clave: string, lista: ParteModelo[]): Emitir => (p) => {
+          tris += trisDe(lista[p].geometria);
+          llamadas.add(`${clave}${p}`);
+        };
+        MODELOS.find((m) => m.clave === "colono")!.instancias(f, em("c", pcol));
+        MODELOS.find((m) => m.clave === "dioses")!.instancias(f, em("d", pd));
+        MODELOS.find((m) => m.clave === "fauna")!.instancias(f, em("f", pf));
+        return { tris, llamadas: llamadas.size };
+      };
+      const sin = contar(false), con = contar(true);
+      console.log(`[3D] MD5b peor caso (${d}): ${con.llamadas} llamadas y ${con.tris} triángulos, contra ${sin.llamadas} y ${sin.tris} solo con lo de MD5 (+${con.llamadas - sin.llamadas}, +${con.tris - sin.tris})`);
+      if (d === "bajo") {
+        expect(con.llamadas - sin.llamadas).toBeLessThanOrEqual(16);
+        expect(con.tris - sin.tris).toBeLessThan(8000);
+      }
+    }
+  });
 });

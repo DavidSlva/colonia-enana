@@ -30,9 +30,21 @@ describe("MD5 · ?demo=dioses", () => {
     expect(mf.marcas.length).toBeGreaterThanOrEqual(16);
     const poses = new Set<number>();
     for (let k = 2; k < mf.lanzadores.length; k += 3) poses.add(mf.lanzadores[k]);
-    expect([...poses].sort()).toEqual([1, 2, 3]);
+    for (const q of [1, 2, 3]) expect(poses.has(q)).toBe(true);
     expect(mf.desbordes?.length).toBe(3);
     expect(z).toBeGreaterThanOrEqual(0);
+    // MD5b: lo de MD3 y MD4 también llega a la foto, en el formato de cada uno.
+    expect(df.reliquias?.length).toBe(3);
+    const mal = Array.from(df.malditos ?? []).filter((_, j) => j % 3 === 1).sort();
+    expect(mal).toEqual([0, 1, 2]);
+    expect(mf.ojos?.length).toBeGreaterThanOrEqual(1);
+    expect(mf.callados?.length).toBe(6);
+    for (let k = 2; k < mf.lanzadores.length; k += 3) poses.add(mf.lanzadores[k]);
+    expect(poses.has(5)).toBe(true);
+    if (mf.ollas) {
+      expect(mf.ollas[2]).toBe(1);
+      expect(poses.has(4)).toBe(true);
+    }
     console.log(`[MD5] demo: ${r.dice}`);
   }, 240_000);
 });

@@ -47,9 +47,9 @@ export class Escena {
   /** 8e (C2, vista de la crianza): corrales, velario, criados y domas (`Snapshot.criaturas.crianzaMapa`). */
   crianza: import("../../core/criaturas/api").CrianzaMapa | undefined = undefined;
   /** "Magia y dioses" (MD5): lo que va en `tres.dioses` y `tres.magia` (de a su paso; casillas i = y·w + x del nivel 0). */
-  arcano: { altares: number[]; luces: number[]; avatar: number[]; marcas: number[]; lugares: number[]; lanzadores: number[]; desbordes: number[]; reliquias: number[]; malditos: number[]; brebajes: number[] } | null = null;
+  arcano: { altares: number[]; luces: number[]; avatar: number[]; marcas: number[]; lugares: number[]; lanzadores: number[]; desbordes: number[]; reliquias: number[]; malditos: number[]; ollas: number[]; ojos: number[]; callados: number[] } | null = null;
   arcanos(): NonNullable<Escena["arcano"]> {
-    return (this.arcano ??= { altares: [], luces: [], avatar: [], marcas: [], lugares: [], lanzadores: [], desbordes: [], reliquias: [], malditos: [], brebajes: [] });
+    return (this.arcano ??= { altares: [], luces: [], avatar: [], marcas: [], lugares: [], lanzadores: [], desbordes: [], reliquias: [], malditos: [], ollas: [], ojos: [], callados: [] });
   }
   criar(): NonNullable<Escena["cria"]> {
     return (this.cria ??= { rastros: [], nidos: [], velos: [], grandes: [] });
@@ -95,7 +95,7 @@ export class Escena {
     const ar = this.arcano, I32 = (a: number[]) => Int32Array.from(a);
     if (ar) {
       tres.dioses = { altares: I32(ar.altares), luces: I32(ar.luces), avatar: I32(ar.avatar), ...(ar.reliquias.length ? { reliquias: I32(ar.reliquias) } : {}), ...(ar.malditos.length ? { malditos: I32(ar.malditos) } : {}) } as TresFoto["dioses"];
-      tres.magia = { marcas: I32(ar.marcas), lugares: I32(ar.lugares), lanzadores: I32(ar.lanzadores), ...(ar.desbordes.length ? { desbordes: I32(ar.desbordes) } : {}), ...(ar.brebajes.length ? { brebajes: I32(ar.brebajes) } : {}) } as TresFoto["magia"];
+      tres.magia = { marcas: I32(ar.marcas), lugares: I32(ar.lugares), lanzadores: I32(ar.lanzadores), ...(ar.desbordes.length ? { desbordes: I32(ar.desbordes) } : {}), ...(ar.ollas.length ? { ollas: I32(ar.ollas) } : {}), ...(ar.ojos.length ? { ojos: I32(ar.ojos) } : {}), ...(ar.callados.length ? { callados: I32(ar.callados) } : {}) } as TresFoto["magia"];
     }
     return { snap, tres, mapa: this.mapa, corte: 0, hasta: 0, colonos: this.colonos, animales: this.animales, ahora, noche: 0, detalle };
   }
@@ -581,12 +581,14 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
       if (n !== 3) rito(e, x, y, templo);
       e.arcanos().altares.push(i(e, x, y), 4, n);
     });
-  add(DG, "Reliquia en su nicho", "hueco de MD3 (consagrada)", "dioses", "tres.dioses.reliquias", (e, x, y) => {
-    rito(e, x, y, true);
-    const a = e.arcanos();
-    a.altares.push(i(e, x, y), 2, 1);
-    a.reliquias.push(i(e, x, y), 1, 0);
-  });
+  // MD3 (MD5b): las reliquias por altar tal como las manda MD3 (casilla del altar, tinta, cuántas).
+  for (const [estado, n, templo] of [["una, en la repisa del altar", 1, false], ["tres, en la repisa del altar", 3, false], ["dos, en los nichos del santuario", 2, true], ["tres: los nichos y el pie de la piedra", 3, true]] as const)
+    add(DG, "Reliquia", estado, "dioses", `tres.dioses.reliquias ${n}${templo ? " templo" : ""}`, (e, x, y) => {
+      rito(e, x, y, templo);
+      const a = e.arcanos();
+      a.altares.push(i(e, x, y), 2, 1);
+      a.reliquias.push(i(e, x, y), 2, n);
+    });
   for (let es = 0; es < 10; es++)
     add(DG, "Columna de luz", `responde: ${ESF[es]}`, "dioses", `tres.dioses.luces esfera ${es}`, (e, x, y) => {
       const a = e.arcanos();
@@ -626,16 +628,53 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   lanza("hondura 70: canas, espalda curva", 1, 70);
   lanza("hondura 90: los ojos tiemblan de luz", 2, 90);
   lanza("la vela de la vigilia", 2, 40, "dioses");
-  add(DG, "Maldito", "desvelado: de pie aunque duerma (hueco de MD3)", "colono", "tres.dioses.malditos 1", (e, x, y) => {
+  // MD3 (MD5b): los malditos tal como los manda MD3 (agente, maldición 0 desvelado / 1 seco / 2 mudado, especie o −1).
+  add(DG, "Maldito", "desvelado: de pie aunque duerma, cabecea, el velo gris", "colono", "tres.dioses.malditos 0", (e, x, y) => {
     e.colono(x, y, { act: 4 });
-    e.arcanos().malditos.push(e.colonos.length - 1, 1, 0);
+    e.arcanos().malditos.push(e.colonos.length - 1, 0, -1);
   });
-  add(DG, "Maldito", "seco: manos grises (hueco de MD3)", "colono", "tres.dioses.malditos 2", (e, x, y) => {
+  add(DG, "Maldito", "seco: manos grises (también en bajo), el velo pardo", "colono", "tres.dioses.malditos 1", (e, x, y) => {
     e.colono(x, y, {});
-    e.arcanos().malditos.push(e.colonos.length - 1, 2, 0);
+    e.arcanos().malditos.push(e.colonos.length - 1, 1, -1);
   });
-  add(DG, "Brebaje", "bebió (ojos claros) y lleva el cuenco (hueco de MD4)", "colono", "tres.magia.brebajes", (e, x, y) => {
+  add(DG, "Maldito", "mudado, de día: el enano con su velo violáceo", "colono", "tres.dioses.malditos 2 -1", (e, x, y) => {
     e.colono(x, y, {});
-    e.arcanos().brebajes.push(e.colonos.length - 1, 3);
+    e.arcanos().malditos.push(e.colonos.length - 1, 2, -1);
+  });
+  add(DG, "Maldito", "mudado en su noche: anda como la criatura de su esfera", "fauna", "tres.dioses.malditos 2 especie", (e, x, y) => {
+    e.colono(x, y, {});
+    e.arcanos().malditos.push(e.colonos.length - 1, 2, 9);
+  });
+  // MD4 (MD5b): la olla, los ojos claros, quien cuece y quien habla con un muerto en su tumba.
+  const BR = ["ungüento", "ojo", "aguante", "sueño hondo"];
+  for (let b = 0; b < 4; b++)
+    add(DG, "Olla de la Mezcla", `cuece ${BR[b]}`, "dioses", `tres.magia.ollas ${b} 0`, (e, x, y) => {
+      e.casilla(x, y, Tile.Hearth);
+      e.hogueras.push(x, y, HEARTH_LIT | (5 << HEARTH_R_SHIFT));
+      e.arcanos().ollas.push(i(e, x, y), b, 0);
+    });
+  add(DG, "Olla de la Mezcla", "silba: la tapa salta, el chorro y el aro del aviso", "dioses", "tres.magia.ollas silba", (e, x, y) => {
+    e.casilla(x, y, Tile.Hearth);
+    e.hogueras.push(x, y, HEARTH_LIT | (5 << HEARTH_R_SHIFT));
+    e.arcanos().ollas.push(i(e, x, y), 1, 1);
+  });
+  add(DG, "Quien usa lo arcano", "cuece: en cuclillas, la cuchara y el cuenco", "colono", "tres.magia.lanzadores pose 4", (e, x, y) => {
+    e.colono(x, y, { yaw: 0 });
+    e.arcanos().lanzadores.push(e.colonos.length - 1, 30, 4);
+  });
+  add(DG, "Ojos claros", "tomó el brebaje del ojo", "colono", "tres.magia.ojos", (e, x, y) => {
+    e.colono(x, y, { yaw: 0 });
+    e.arcanos().ojos.push(e.colonos.length - 1);
+  });
+  add(DG, "La Callada", "habla con un muerto: de rodillas junto a la tumba y su voz", "dioses", "tres.magia.callados + pose 5", (e, x, y) => {
+    e.push("vista", 20, x, y, 0);
+    e.colono(x, y + 1, { yaw: Math.PI });
+    const a = e.arcanos();
+    a.lanzadores.push(e.colonos.length - 1, 45, 5);
+    a.callados.push(i(e, x, y), e.colonos.length - 1, 99);
+  });
+  add(DG, "La Callada", "el muerto que no se va: su voz sola, de noche", "dioses", "tres.magia.callados -1", (e, x, y) => {
+    e.push("vista", 20, x, y, 0);
+    e.arcanos().callados.push(i(e, x, y), -1, 99);
   });
 }

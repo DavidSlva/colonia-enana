@@ -414,6 +414,18 @@ export const fauna: Modelo3D = {
       if (Math.abs(p.x - a.x) + Math.abs(p.y - a.y) > 0.001) { p.x = a.x; p.y = a.y; p.t = f.ahora; }
       emitirAnimal(a, t, f.detalle, emitir, f.ahora - p.t < 250);
     }
+    if (extras.length) {
+      // MD5b: lo que otros modelos piden dibujar como animal (el Mudado de MD3 en su noche, desde dioses.ts).
+      lista.length = 0;
+      for (const fu of extras) fu(f, lista);
+      for (const a of lista) {
+        if (a.z < f.corte || a.z > f.hasta) continue;
+        let p = previo.get(a.id);
+        if (!p) previo.set(a.id, (p = { x: a.x, y: a.y, t: -1e9 }));
+        if (Math.abs(p.x - a.x) + Math.abs(p.y - a.y) > 0.001) { p.x = a.x; p.y = a.y; p.t = f.ahora; }
+        emitirAnimal(a, t, f.detalle, emitir, f.ahora - p.t < 250);
+      }
+    }
     if (previo.size > 2048) previo.clear();
   },
   // 8e (C6): luces reales solo en alto (ficha 8 y 13): una de cada cuatro brasillas da una luz chica, y la ascuana la
@@ -427,3 +439,15 @@ export const fauna: Modelo3D = {
     }
   },
 };
+
+/**
+ * MD5b: otra fuente de animales que no vienen en `f.animales` (el Mudado de MD3 anda en su noche como la criatura de su
+ * esfera: lo agrega `src/tres/modelos/dioses.ts` en la casilla del colono). Se dibujan con las mismas partes, sin costo
+ * de llamadas si la especie ya está a la vista.
+ */
+export type FuenteFauna = (f: FotoModelos, out: AnimalVista[]) => void;
+const extras: FuenteFauna[] = [];
+const lista: AnimalVista[] = [];
+export function fuenteFaunaExtra(fu: FuenteFauna): void {
+  extras.push(fu);
+}

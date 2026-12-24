@@ -18,6 +18,14 @@ import { diosesOf } from "../core/dioses";
 import { magiaOf } from "../core/magia";
 import { tintaDe } from "../core/dioses/api";
 import { MARCA_TRAMOS, type MarcaK } from "../core/magia/api";
+import { maldicionesOf } from "../core/dioses/maldiciones";
+import { consagrar } from "../core/dioses/reliquias";
+import { elaboracionOf } from "../core/elaboracion";
+import { Forma, Grado, MAT_PIEDRA } from "../content/formas";
+import { ollaPos } from "../core/magia/mezcla";
+import { tumbas } from "../core/magia/callada";
+import { vistaOf } from "../core/systems/vista";
+import { stoneAgeSystemOf } from "../core/systems/stoneage";
 
 const DIA = TICKS_PER_DAY;
 
@@ -87,9 +95,72 @@ export function demoDioses(sim: Sim, caso = ""): { dice: string; look: [number, 
   if (mg.semilla.length) mg.lugarG(0).revelado = true;
   // Un desborde de la vigilia donde vela.
   mg.contarDesborde("vigilia", "vision_compartida", p(1), ag.pos[vivos[1 % vivos.length]], "Lo que vio en la vela lo vieron todos un momento.", ["hondura 70"]);
+  const mas = demoCosturas(sim, e, vivos, look);
   mg.version++;
   dz.version++;
-  return { dice: `${N} despierto; altar en (${look.join(", ")}). Luz, avatar, ${puestas} marcas, ${mg.semilla.length ? "un lugar de poder" : "sin lugar de poder"} y un desborde.`, look };
+  return { dice: `${N} despierto; altar en (${look.join(", ")}). Luz, avatar, ${puestas} marcas, ${mg.semilla.length ? "un lugar de poder" : "sin lugar de poder"} y un desborde.${mas}`, look };
+}
+
+/**
+ * MD5b: lo de MD3 y MD4 con sus propias APIs, para ver las costuras en 3D: una reliquia consagrada (una pieza de
+ * maestro con nombre), tres malditos (desvelado, seco y mudado, este con su noche hoy: de noche anda como criatura),
+ * la olla que silba sobre la primera hoguera con quien cuece (se aparta desde su tarjeta, o estalla en dos días con
+ * una quemadura leve), unos ojos claros y la Callada: quien habla con un muerto en su tumba y un muerto que no se va.
+ * Sin tumbas, pone dos montículos sin nombre junto al altar (solo se ven: no hay a quién hablarle de verdad).
+ */
+function demoCosturas(sim: Sim, e: number, vivos: number[], look: [number, number, number]): string {
+  const md = maldicionesOf(sim), mg = magiaOf(sim)!, el = elaboracionOf(sim);
+  const ag = sim.agents, m = sim.map;
+  const p = (k: number) => ag.nameId[vivos[k % vivos.length]];
+  const out: string[] = [];
+  const ap = m.idx(look[0], look[1], look[2]);
+  if (md && el) {
+    const k = el.nueva(Forma.Hoz, MAT_PIEDRA, Grado.Maestro, null, p(3), 0, -1);
+    el.nombrar(k, "maestro", p(3));
+    if (consagrar(md, e, el.nid[k])) out.push("una reliquia");
+    const ks = ["desvelado", "seco", "mudado"] as const;
+    let n = 0;
+    for (let j = 0; j < 3; j++) {
+      const mm = md.maldecir(p(3 + j), e, "altar", "La demo de la vista.", false, 0, -1, "", ks[j]);
+      if (mm && ks[j] === "mudado") mm.mudaDia = md.dia; // su noche es hoy: de noche anda como la criatura de su esfera
+      if (mm) n++;
+    }
+    if (n) out.push(`${n} malditos (el mudado, de noche)`);
+  }
+  const md4 = mg.st.md4;
+  // Sin hoguera, se arma una cerca del altar como la pediría el jugador (con su piedra y si saben encender fuego).
+  if (ollaPos(mg) < 0) {
+    const h = libreCerca(sim, ap, 3, 9);
+    if (h >= 0) stoneAgeSystemOf(sim)?.buildHearth(m.xOf(h), m.yOf(h), m.zOf(h), false);
+  }
+  const op = ollaPos(mg);
+  if (op >= 0) {
+    md4.olla = { autor: p(6), pos: op, dia: mg.dia + 2, k: "ojo" };
+    mg.usar(p(6), 15, "mezcla", "ojo");
+    out.push("la olla que silba (Apartar la olla, en su tarjeta)");
+  }
+  md4.tomas.push({ p: p(7), k: "ojo", g: 2, autor: p(6), hasta: mg.dia + 5 });
+  out.push("ojos claros");
+  let ts = tumbas(mg).filter((t) => m.zOf(t.pos) === look[2]);
+  const vi = vistaOf(sim);
+  if (ts.length < 2 && vi) {
+    for (let j = ts.length; j < 2; j++) {
+      const pos = libreCerca(sim, ap, 3 + j, 9);
+      if (pos >= 0) vi.tumba(pos, -1, p(8));
+    }
+    ts = [...ts, ...vi.objs.filter((o) => o.t === 20 && o.p < 0 && m.zOf(o.pos) === look[2]).map((o, j) => ({ pos: o.pos, m: -1 - j }))];
+  }
+  if (ts.length) {
+    // Habla quien está más cerca de la tumba (nadie se mueve a la fuerza).
+    const t0 = ts[0].pos;
+    const cerca = (a: number) => Math.abs(m.xOf(ag.pos[a]) - m.xOf(t0)) + Math.abs(m.yOf(ag.pos[a]) - m.yOf(t0)) + 8 * Math.abs(m.zOf(ag.pos[a]) - m.zOf(t0));
+    const h = ag.nameId[vivos.filter((_, j) => j >= 3 && j !== 6 && j !== 7).sort((a, b) => cerca(a) - cerca(b) || a - b)[0] ?? vivos[8 % vivos.length]];
+    mg.usar(h, 20, "callada", "");
+    mg.charla(h, ts[0].m, ts[0].pos);
+    if (ts[1]) md4.noSeVan = [...md4.noSeVan, [ts[1].m, ts[1].pos, mg.dia + 5]];
+    out.push(ts[1] ? "la Callada y un muerto que no se va" : "la Callada");
+  }
+  return out.length ? ` Y ${out.join(", ")}.` : "";
 }
 
 /** Una casilla abierta y sin marcas a distancia r0..r1 de i (en su nivel), o -1. */

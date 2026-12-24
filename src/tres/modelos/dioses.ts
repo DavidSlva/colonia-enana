@@ -13,10 +13,13 @@
  *    (brillo y mellas), muerta (el surco oscuro) o latiendo al revés (la runa dada vuelta, violeta y roja).
  *  - LOS LUGARES DE PODER (veta que canta, agua honda, piedra del rayo, grieta que respira; vivo, cansado, apagado), LA
  *    VELA DE LA VIGILIA junto a quien vela y EL DESBORDE (astillas y fogonazo del color de su escuela, por un día).
- *  - Las poses de quien ruega, vela o graba, la hondura, y los huecos de MD3 y MD4 (maldito, brebaje) van en colono.ts:
- *    este archivo le pasa los bits con `fuenteArcano`.
- * Huecos opcionales para MD3 (reliquias y maldiciones) y MD4 (brebaje), que se dibujan solo si la foto los trae, sin
- * inventar sus datos (ver `DiosesFotoMas` y `MagiaFotoMas`). Sin dioses ni magia no hay capa ni instancias: cero llamadas.
+ *  - Las poses de quien ruega, vela, graba, cuece o habla con un muerto, la hondura, el velo y las manos de los malditos
+ *    y los ojos claros van en colono.ts: este archivo le pasa los bits con `fuenteArcano`. El Mudado en su noche lo
+ *    dibuja fauna.ts como la criatura de su esfera (`fuenteFaunaExtra`).
+ *  - MD5b (las costuras con MD3 y MD4): LAS RELIQUIAS sobre su paño (en los nichos del santuario o en la repisa del
+ *    altar), LA OLLA de la Mezcla sobre la hoguera (cuece con el vapor de su brebaje; silba con la tapa que salta, el
+ *    chorro y el aro del aviso) y LA VOZ DEL MUERTO sobre su tumba (la que habla con alguien y la que no se va).
+ * Sin dioses ni magia no hay capa ni instancias: cero llamadas.
  */
 import type { ColonoVista, Detalle, Emitir, FotoModelos, Mapa3, Modelo3D, ParteModelo } from "./api";
 import type { DiosesFoto } from "../../core/dioses/api";
@@ -26,21 +29,26 @@ import { mezcla, tono, type Forja } from "./geo";
 import { tintaHex } from "../../content/tintas";
 import { TICKS_PER_DAY } from "../../core/calendar";
 import {
-  fuenteArcano, ARC_RUEGA, ARC_VELA, ARC_GRABA, ARC_HONDO, ARC_MUY_HONDO, ARC_DESVELADO, ARC_SECO, ARC_OJOS, ARC_CUENCO,
+  fuenteArcano, malditoK, ARC_RUEGA, ARC_VELA, ARC_GRABA, ARC_HONDO, ARC_MUY_HONDO, ARC_DESVELADO, ARC_SECO, ARC_OJOS, ARC_CUENCO,
+  ARC_CUECE, ARC_HABLA, ARC_MALDITO, ARC_MUDADO,
 } from "./colono";
+import { fuenteFaunaExtra } from "./fauna";
+import type { AnimalVista } from "./api";
 
 /**
- * Huecos para MD3 (todos opcionales; los llena MD3 en su foto, de a tres):
- *  - `reliquias`: casilla del altar, clase de la reliquia (0..7, solo para el color), estado (0 consagrada, 1 robada:
- *    el nicho vacío con su marca).
- *  - `malditos`: agente, clase (1 desvelado: siempre de pie; 2 seco: manos grises; 3 otra: solo el velo gris), 0.
+ * MD5b (las costuras): los datos van tal como los mandan MD3 y MD4, sin huecos inventados.
+ *  - `DiosesFoto.malditos` (MD3, de a tres): agente, maldición (índice de MALDICIONES: 0 desvelado, 1 seco, 2 mudado)
+ *    y la especie en que anda el Mudado esta noche (−1 si no).
+ *  - `DiosesFoto.reliquias` (MD3, de a tres): casilla del altar, tinta del dios y cuántas tiene (tope 3 por dios).
+ *  - `MagiaFoto.ollas` (MD4, de a tres): casilla de la hoguera, brebaje (índice de BREBAJES), silba 0/1.
+ *  - `MagiaFoto.ojos` (MD4): los agentes con ojos claros.
+ *  - `MagiaFoto.callados` (MD4, de a tres): casilla de la tumba, agente que habla (−1: el muerto "no se va") y la
+ *    persona del muerto.
+ *  - `MagiaFoto.lanzadores` (MD2 y MD4): pose 4 cuece, 5 habla con un muerto.
+ * Los alias siguen para quien los importaba.
  */
-export type DiosesFotoMas = DiosesFoto & { reliquias?: Int32Array; malditos?: Int32Array };
-/**
- * Hueco para MD4 (opcional): `brebajes`, de a dos: agente, bits (1 bebió: ojos claros; 2 lleva el cuenco del brebaje).
- * Y el desborde (MD2, `desbordes`, de a tres: casilla, escuela 0..4 de ESCUELAS, ticks que le quedan a la señal).
- */
-export type MagiaFotoMas = MagiaFoto & { brebajes?: Int32Array; desbordes?: Int32Array };
+export type DiosesFotoMas = DiosesFoto;
+export type MagiaFotoMas = MagiaFoto;
 
 const PI = Math.PI;
 const PIEDRA = 0x9a948a, PIEDRA_OSC = 0x5a554e, SURCO = 0x2a2622, QUEMADO = 0x1c1712, CERA = 0xefe4c8;
@@ -50,6 +58,11 @@ export const MARCA_COL = [0xf0b84a, 0x9fe0ff, 0xff7a5a, 0xc8b0ff, 0xd8f070];
 export const ESCUELA_COL = [0xffd36b, 0xf0b84a, 0x9fb8de, 0x8fdc78, 0xb8a8e0];
 /** Luz de cada lugar de poder (LUGARES_PODER: veta_canta, agua_honda, piedra_rayo, grieta_respira). */
 export const LUGAR_COL = [0x9fe8ff, 0x6fb8ff, 0xfff0a0, 0xd0f0e0];
+/** Color del vapor de cada brebaje (BREBAJES de magia/api.ts: ungüento, ojo, aguante, sueño hondo). */
+export const BREBAJE_COL = [0x9fdc88, 0xc8ecff, 0xf0b060, 0xc8b8f0];
+const BARRO = 0x9a5a36, BARRO_OSC = 0x5e3420, PALO = 0x6a4a2a, AVISO = 0xff6a2a;
+/** Tono de la voz del muerto: la que habla con alguien (fría y clara) y la que no se va (gris, más honda). */
+const CALLADO_COL = 0xb8d0e8, NO_SE_VA_COL = 0x8a98b0;
 /** Altura del avatar en casillas (la forma mide ~1 de largo). */
 export const AVATAR_ESCALA = 3.5;
 /** Las formas del avatar por esfera (ESFERAS de content/types.ts), para la galería y la tabla. */
@@ -198,10 +211,6 @@ const J = juego(51, 64, {
     k.caja(1.1, 0.85, 0.1, PIEDRA_OSC, { y: 0.14, z: -0.5 });
     for (const x of [-0.3, 0.3]) k.caja(0.2, 0.24, 0.04, SURCO, { x, y: 0.5, z: -0.44, ao: false, vari: 0 }); // los nichos
   }],
-  reliquia: [(k) => {
-    k.punta(0.06, 0xffffff, { y: 0.07, ao: false });
-    k.caja(0.1, 0.02, 0.06, 0xd8c8a0, { ao: false, vari: 0 });
-  }, { mat: "brillo", colorPorInstancia: true, sombra: false }],
   // --- la luz y la señal
   columna: [(k) => k.cil(0.1, 0.42, 3.4, 0xffffff, { ao: false, vari: 0, lados: k.alto ? 12 : 7 }), { mat: "brilloSuave", colorPorInstancia: true, sombra: false, max: 12 }],
   destello: [(k) => k.punta(0.14, 0xffffff, { ao: false, vari: 0 }), { mat: "brillo", colorPorInstancia: true, sombra: false, max: 12 }],
@@ -273,6 +282,53 @@ const J = juego(51, 64, {
   llama: [(k) => k.cono(0.022, 0.07, 0xffd070, { ao: false, vari: 0, lados: 5 }), { mat: "brillo", colorPorInstancia: true, sombra: false, max: 32 }],
   astilla: [(k) => k.punta(0.06, 0xffffff, { s: [0.5, 1.8, 0.5], ao: false, vari: 0 }), { mat: "brillo", colorPorInstancia: true, sombra: false, max: 64 }],
   fogonazo: [(k) => k.bola(0.45, 0xffffff, { ao: false, vari: 0 }), { mat: "brilloSuave", colorPorInstancia: true, sombra: false, max: 8 }],
+  // --- MD5b: las costuras con MD3 (reliquias) y MD4 (la olla, la voz del muerto)
+  // La repisa baja del altar sin templo, donde se ponen las reliquias.
+  ara: [(k) => {
+    k.caja(0.66, 0.16, 0.22, PIEDRA, { y: 0, vari: 0.06 });
+    k.caja(0.7, 0.03, 0.26, PIEDRA_OSC, { y: 0.16, vari: 0.04, soloAlto: true });
+  }, { max: 16 }],
+  // La reliquia sobre su paño (el paño, más oscuro, en la misma pieza: una llamada menos).
+  reliquiaPano: [(k) => {
+    k.caja(0.15, 0.015, 0.12, 0x6a5e50, { ao: false, vari: 0.05 });
+    k.punta(0.06, 0xffffff, { y: 0.085, ao: false });
+    k.caja(0.1, 0.02, 0.06, 0xd8c8a0, { y: 0.016, ao: false, vari: 0 });
+  }, { mat: "brillo", colorPorInstancia: true, sombra: false, max: 48 }],
+  halo: [(k) => k.aro(0.1, 0.008, 0xffffff, { rx: PI / 2, ao: false, vari: 0, lados: k.alto ? 10 : 6 }), { mat: "brilloSuave", colorPorInstancia: true, sombra: false, max: 48 }],
+  // La olla de barro sobre tres palos, con su tapa aparte (la que silba salta).
+  olla: [(k) => {
+    for (let j = 0; j < 3; j++) {
+      const a = (j / 3) * 2 * PI + 0.4;
+      k.cil(0.018, 0.02, 0.62, PALO, { x: Math.cos(a) * 0.24, y: 0, z: Math.sin(a) * 0.24, rx: Math.sin(a) * 0.38, rz: -Math.cos(a) * 0.38, lados: 4, ao: false });
+    }
+    k.bola(0.17, BARRO, { y: 0.4, s: [1, 0.85, 1], vari: 0.06 });
+    k.cil(0.12, 0.13, 0.05, BARRO_OSC, { y: 0.52, lados: k.alto ? 10 : 6 });
+    k.cil(0.005, 0.005, 0.2, 0x3a2a1a, { y: 0.55, lados: 3, ao: false, soloAlto: true }); // el colgadero
+  }, { max: 4 }],
+  tapa: [(k) => {
+    k.cil(0.125, 0.12, 0.025, BARRO_OSC, { lados: k.alto ? 10 : 6, vari: 0.05 });
+    k.bola(0.025, BARRO, { y: 0.03, det: 0 });
+  }, { max: 4 }],
+  vapor: [(k) => k.bola(0.09, 0xffffff, { det: 0, ao: false, vari: 0.1 }), { mat: "humo", colorPorInstancia: true, sombra: false, max: 32 }],
+  // Lo de la olla que silba en una pieza: el chorro blanco que sale de la tapa y el aro rojo del aviso en el suelo.
+  silbido: [(k) => {
+    k.cono(0.045, 0.5, 0xf8f8ff, { x: 0.1, y: 0.6, rz: -0.5, ao: false, vari: 0, lados: k.alto ? 6 : 4 });
+    k.aro(0.36, 0.02, AVISO, { y: 0.02, ao: false, vari: 0, lados: k.alto ? 14 : 8 });
+  }, { mat: "brilloSuave", colorPorInstancia: true, sombra: false, max: 4 }],
+  // La voz del muerto (ficha MD4: "la niebla y el muerto translúcido sentado"): sentado sobre su tumba, de vaho que
+  // brilla frío, encorvado y con capucha, y la niebla baja alrededor (más oscura: se suma poco). Habla; no se levanta.
+  callado: [(k) => {
+    k.bola(0.5, 0x4a5462, { y: 0.04, s: [1, 0.12, 1], ao: false, det: 0, vari: 0.08 }); // la niebla
+    k.cil(0.13, 0.2, 0.4, 0xffffff, { y: 0.1, ao: false, vari: 0.06, lados: k.alto ? 9 : 6 }); // el cuerpo sentado
+    for (const x of [-0.08, 0.08]) k.caja(0.09, 0.08, 0.26, 0xd8d8d8, { x, y: 0.12, z: 0.14, ao: false, vari: 0.05 }); // las rodillas
+    k.bola(0.11, 0xffffff, { y: 0.6, z: 0.04, ao: false, det: 0, vari: 0.05 });
+    k.cono(0.15, 0.24, 0xffffff, { y: 0.55, z: 0.02, rx: 0.25, ao: false, vari: 0.06, lados: k.alto ? 8 : 5 }); // la capucha
+  }, { mat: "brilloSuave", colorPorInstancia: true, sombra: false, max: 8 }],
+  calladoLuz: [(k) => {
+    k.punta(0.016, 0xffffff, { x: -0.04, y: 0.62, z: 0.13, ao: false, vari: 0 });
+    k.punta(0.016, 0xffffff, { x: 0.04, y: 0.62, z: 0.13, ao: false, vari: 0 });
+    k.aro(0.3, 0.01, 0xffffff, { y: 0.03, ao: false, vari: 0, lados: k.alto ? 12 : 7 });
+  }, { mat: "brillo", colorPorInstancia: true, sombra: false, max: 8 }],
 });
 const I = J.I as Record<string, number>;
 export const PARTES_DIOSES = J.nombres;
@@ -338,12 +394,72 @@ export function emitirAltar(emitir: Emitir, x: number, y: number, Y: number, tin
   emitir(I.aroAltar, X, Yb + 0.005, Z, 0, 0.95 + 0.08 * Math.sin(t * 1.4 + x), brillo(col, 0.5 * late));
 }
 
-/** La reliquia en su nicho (hueco de MD3): `robada` deja el nicho vacío con una marca oscura. */
-function emitirReliquia(emitir: Emitir, x: number, y: number, Y: number, clase: number, robada: boolean, nicho: number, santuario: boolean): void {
-  const X = x + 0.5 + (nicho & 1 ? 0.3 : -0.3) * (santuario ? 1 : 0.6), Z = y + 0.5 + (santuario ? -0.42 : 0.3);
-  const Yr = santuario ? Y + 0.52 : Y;
-  if (robada) emitir(I.mella, X, Yr + 0.1, Z + 0.03, 0, 0.6);
-  else emitir(I.reliquia, X, Yr, Z, 0, 1, tintaHex(clase + 3));
+/**
+ * Las reliquias de un altar (MD3: `n` consagradas a su dios, tinta `tinta`): con templo, en los dos nichos del muro y la
+ * tercera al pie de la piedra; sin templo, sobre la repisa baja delante del altar. Cada una sobre su paño, brilla de la
+ * tinta del dios y late despacio (en alto, con su aro).
+ */
+/** La reliquia se agranda (como el avatar, más que su tamaño real) para leerse de lejos junto al altar. */
+export const RELIQUIA_ESCALA = 1.6;
+export function emitirReliquias(emitir: Emitir, x: number, y: number, Y: number, tinta: number, n: number, t: number, santuario: boolean, alto: boolean): void {
+  const col = tintaHex(tinta);
+  const X = x + 0.5, Z = y + 0.5;
+  const k = Math.max(0, Math.min(3, n));
+  if (!k) return;
+  if (!santuario) emitir(I.ara, X, Y, Z + 0.21, 0);
+  for (let j = 0; j < k; j++) {
+    let px: number, py: number, pz: number;
+    if (santuario) {
+      // Los nichos del muro del fondo (x ±0,3, a media altura) y, la tercera, en el escalón delante de la piedra.
+      if (j < 2) { px = X + (j ? 0.3 : -0.3); py = Y + 0.4; pz = Z - 0.43; }
+      else { px = X; py = Y + 0.14; pz = Z + 0.22; }
+    } else { px = X + (j - (k - 1) / 2) * 0.22; py = Y + 0.19; pz = Z + 0.21; }
+    const late = 0.8 + 0.2 * Math.sin(t * 1.2 + j * 2.1 + x);
+    emitir(I.reliquiaPano, px, py, pz, j * 0.7, RELIQUIA_ESCALA, brillo(mezcla(col, 0xfff0c0, 0.35), late));
+    if (alto) emitir(I.halo, px, py + 0.14, pz, 0, 1.4 + 0.2 * Math.sin(t * 1.2 + j * 2.1 + x), brillo(col, 0.5 * late));
+  }
+}
+
+/**
+ * La olla de la Mezcla sobre la hoguera (MD4): `brebaje` (BREBAJES) da el color del vapor. Cociendo, el vapor sube
+ * tranquilo; si `silba` (la señal del desborde, un día antes de estallar), la tapa salta, sale un chorro blanco que
+ * tiembla y el aro rojo del aviso late en el suelo (se ve de lejos, también en bajo).
+ */
+export function emitirOlla(emitir: Emitir, x: number, y: number, Y: number, brebaje: number, silba: boolean, t: number, alto: boolean): void {
+  const X = x + 0.5, Z = y + 0.5;
+  const col = BREBAJE_COL[brebaje] ?? BREBAJE_COL[0];
+  emitir(I.olla, X, Y, Z, 0.3);
+  const salto = silba ? Math.max(0, Math.sin(t * 17)) * 0.05 : 0;
+  emitir(I.tapa, X, Y + 0.565 + salto, Z, t * (silba ? 3 : 0.1), 1, undefined, undefined, silba ? 0.12 * Math.sin(t * 23) : 0);
+  const n = silba ? (alto ? 8 : 4) : alto ? 5 : 3;
+  for (let j = 0; j < n; j++) {
+    const c = ((t * (silba ? 0.9 : 0.35) + j / n) % 1 + 1) % 1;
+    const a = j * 2.4 + t * 0.3;
+    const r = 0.04 + c * (silba ? 0.35 : 0.18);
+    emitir(I.vapor, X + Math.cos(a) * r, Y + 0.62 + c * (silba ? 1.3 : 0.9), Z + Math.sin(a) * r, 0, 0.6 + c * 1.4, mezcla(col, 0xf4f4f0, 0.35 + 0.4 * c));
+  }
+  if (silba) {
+    const late = 0.5 + 0.5 * Math.sin(t * 6), tiembla = 0.06 * Math.sin(t * 29);
+    emitir(I.silbido, X, Y + 0.01, Z, tiembla, 1 + 0.12 * late, brillo(0xffffff, 0.45 + 0.55 * late));
+  }
+}
+
+/**
+ * La voz de un muerto sobre su tumba (MD4, la Callada): si habla con alguien, la figura de vaho se inclina hacia él y
+ * sus ojos claros laten; si "no se va" (`aquien` −1), queda sola, más gris, sube y baja, y de noche se ve más.
+ */
+export function emitirCallado(emitir: Emitir, x: number, y: number, Y: number, aquien: ColonoVista | null, noSeVa: boolean, t: number, noche: number, alto: boolean, sem: number): void {
+  const X = x + 0.5, Z = y + 0.5;
+  const giro = aquien ? Math.atan2(aquien.x - x, aquien.y - y) : (ruidoCasilla(x, y, 11) - 0.5) * 2 * PI + 0.2 * Math.sin(t * 0.3 + sem);
+  const sube = noSeVa ? 0.1 + 0.06 * Math.sin(t * 0.7 + sem) : 0.08 + 0.02 * Math.sin(t * 1.1 + sem);
+  const f = noSeVa ? 0.7 + 0.3 * noche + 0.12 * Math.sin(t * 3.1 + sem) : 0.95;
+  const col = brillo(noSeVa ? NO_SE_VA_COL : CALLADO_COL, 0.38 * f); // aditiva: se suma al suelo, como una luz fría
+  emitir(I.callado, X, Y + sube, Z, giro, [1, 1 + 0.04 * Math.sin(t * 1.7 + sem), 1], col, undefined, aquien ? 0.18 : 0);
+  emitir(I.calladoLuz, X, Y + sube, Z, giro, 1, brillo(noSeVa ? 0x9ab0d0 : 0xe8f4ff, 0.6 + 0.4 * Math.abs(Math.sin(t * (aquien ? 2.2 : 0.9) + sem))), undefined, aquien ? 0.18 : 0);
+  if (noSeVa && alto) for (let j = 0; j < 5; j++) {
+    const a = t * 0.5 + j * 1.25;
+    emitir(I.mota, X + Math.cos(a) * 0.45, Y + 0.3 + 0.25 * Math.sin(t * 0.8 + j), Z + Math.sin(a) * 0.45, a, 0.8, 0x9ab0d0);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------- luz, partículas y señal
@@ -525,12 +641,15 @@ export const dioses: Modelo3D = {
         const x = xDe(i), y = yDe(i), z = zDe(i);
         emitirAltar(emitir, x, y, -z, al[k + 1], al[k + 2], t, z === f.corte && tp.has(x + y * W));
       }
-      const re = df.reliquias;
-      if (re) for (let k = 0, n = 0; k + 2 < re.length; k += 3, n++) {
+      const re = sinMD5b() ? undefined : df.reliquias;
+      if (re) for (let k = 0; k + 2 < re.length; k += 3) {
         const i = re[k];
         if (!ve(i)) continue;
         const x = xDe(i), y = yDe(i), z = zDe(i);
-        emitirReliquia(emitir, x, y, -z, re[k + 1], re[k + 2] === 1, n, z === f.corte && tp.has(x + y * W));
+        // El santuario solo se arma con el dios despierto (estado 1 del altar de esa casilla): si no, la repisa.
+        let sant = false;
+        if (z === f.corte && tp.has(x + y * W)) for (let q = 0; q + 2 < al.length; q += 3) if (al[q] === i && al[q + 2] === 1) sant = true;
+        emitirReliquias(emitir, x, y, -z, re[k + 1], re[k + 2], t, sant, alto);
       }
       const lu = df.luces;
       for (let k = 0, n = 0; k + 2 < lu.length && n < 12; k += 3, n++) {
@@ -575,6 +694,24 @@ export const dioses: Modelo3D = {
           emitirVela(emitir, c.x + 0.5, -c.z, c.y + 0.5, c.yaw, t, la[k]);
         }
       }
+      const b = !sinMD5b();
+      const ol = b ? mf.ollas : undefined;
+      if (ol) for (let k = 0; k + 2 < ol.length; k += 3) {
+        const i = ol[k];
+        if (ve(i)) emitirOlla(emitir, xDe(i), yDe(i), -zDe(i), ol[k + 1], ol[k + 2] === 1, t, alto);
+      }
+      const ca = b ? mf.callados : undefined;
+      if (ca) {
+        const ids = colonosPorId(f);
+        for (let k = 0; k + 2 < ca.length; k += 3) {
+          const i = ca[k];
+          if (!ve(i)) continue;
+          const c0 = ca[k + 1] >= 0 ? (ids.get(ca[k + 1]) ?? null) : null;
+          // Se vuelve hacia quien le habla solo si está cerca (la Callada se pide desde la tarjeta: puede estar lejos).
+          const c = c0 && Math.abs(c0.x - xDe(i)) + Math.abs(c0.y - yDe(i)) <= 4 ? c0 : null;
+          emitirCallado(emitir, xDe(i), yDe(i), -zDe(i), c, ca[k + 1] < 0, t, f.noche, alto, ca[k + 2] & 0xffff);
+        }
+      }
       const de = mf.desbordes;
       if (de) for (let k = 0; k + 2 < de.length; k += 3) {
         const i = de[k];
@@ -596,30 +733,54 @@ export const dioses: Modelo3D = {
     if (av && av.length >= 3 && ve(av[0])) luz(xDe(av[0]) + 0.5, -zDe(av[0]) + 1.5, yDe(av[0]) + 0.5, 6, 0.6);
     const lg = mf?.lugares;
     if (lg) for (let k = 0; k + 2 < lg.length; k += 3) if (ve(lg[k]) && lg[k + 2] === 0) luz(xDe(lg[k]) + 0.5, -zDe(lg[k]) + 0.5, yDe(lg[k]) + 0.5, 2.5, 0.35);
+    const ca = sinMD5b() ? undefined : mf?.callados;
+    if (ca) for (let k = 0; k + 2 < ca.length; k += 3) if (ve(ca[k])) luz(xDe(ca[k]) + 0.5, -zDe(ca[k]) + 0.9, yDe(ca[k]) + 0.5, 2.2, 0.25);
   },
 };
 
-/** Lo de cada colono que usa lo arcano (pose, hondura) y los huecos de MD3 y MD4, para colono.ts. */
+/** Lo de cada colono que usa lo arcano (pose, hondura), los malditos de MD3 y los ojos claros de MD4, para colono.ts. */
 fuenteArcano((f, bits) => {
   if (sinMD5()) return;
-  const mf = f.tres?.magia as MagiaFotoMas | undefined, df = f.tres?.dioses as DiosesFotoMas | undefined;
+  const mf = f.tres?.magia, df = f.tres?.dioses;
+  const or = (a: number, b: number) => bits.set(a, (bits.get(a) ?? 0) | b);
+  const sinB = sinMD5b();
   const la = mf?.lanzadores;
   if (la) for (let k = 0; k + 2 < la.length; k += 3) {
     const h = la[k + 1], pose = la[k + 2];
-    let b = pose === 1 ? ARC_RUEGA : pose === 2 ? ARC_VELA : pose === 3 ? ARC_GRABA : 0;
+    let b = pose === 1 ? ARC_RUEGA : pose === 2 ? ARC_VELA : pose === 3 ? ARC_GRABA : sinB ? 0 : pose === 4 ? ARC_CUECE | ARC_CUENCO : pose === 5 ? ARC_HABLA : 0;
     if (h >= 60) b |= ARC_HONDO;
     if (h > 85) b |= ARC_MUY_HONDO;
-    bits.set(la[k], (bits.get(la[k]) ?? 0) | b);
+    or(la[k], b);
   }
-  const ma = df?.malditos;
+  const ma = sinB ? undefined : df?.malditos;
   if (ma) for (let k = 0; k + 2 < ma.length; k += 3) {
-    const b = ma[k + 1] === 1 ? ARC_DESVELADO : ma[k + 1] === 2 ? ARC_SECO : 0;
-    if (b) bits.set(ma[k], (bits.get(ma[k]) ?? 0) | b);
+    const mk = ma[k + 1];
+    let b = ARC_MALDITO | (mk === 0 ? ARC_DESVELADO : mk === 1 ? ARC_SECO : 0);
+    if (mk === 2 && ma[k + 2] >= 0) b |= ARC_MUDADO;
+    or(ma[k], b);
+    malditoK.set(ma[k], mk);
   }
-  const br = mf?.brebajes;
-  if (br) for (let k = 0; k + 1 < br.length; k += 2) {
-    const b = (br[k + 1] & 1 ? ARC_OJOS : 0) | (br[k + 1] & 2 ? ARC_CUENCO : 0);
-    if (b) bits.set(br[k], (bits.get(br[k]) ?? 0) | b);
+  const oj = sinB ? undefined : mf?.ojos;
+  if (oj) for (let k = 0; k < oj.length; k++) or(oj[k], ARC_OJOS);
+});
+
+/** El Mudado de MD3 en su noche: la criatura de su esfera en la casilla del colono (lo dibuja fauna.ts). */
+const mudados: AnimalVista[] = [];
+fuenteFaunaExtra((f, out) => {
+  if (sinMD5() || sinMD5b()) return;
+  const ma = f.tres?.dioses?.malditos;
+  if (!ma) return;
+  let ids: Map<number, ColonoVista> | null = null;
+  let n = 0;
+  for (let k = 0; k + 2 < ma.length; k += 3) {
+    if (ma[k + 1] !== 2 || ma[k + 2] < 0) continue;
+    ids ??= colonosPorId(f);
+    const c = ids.get(ma[k]);
+    if (!c) continue;
+    const a = (mudados[n] ??= { id: 0, sp: 0, x: 0, y: 0, z: 0, yaw: 0, flags: 0 });
+    a.id = -70000 - c.id; a.sp = ma[k + 2]; a.x = c.x; a.y = c.y; a.z = c.z; a.yaw = c.yaw; a.flags = 0;
+    out.push(a);
+    n++;
   }
 });
 
@@ -629,3 +790,6 @@ fuenteArcano((f, bits) => {
  */
 const SIN_URL = typeof location !== "undefined" && new URLSearchParams(location.search).has("sinMD5");
 export const sinMD5 = (): boolean => SIN_URL || (globalThis as { __sinMD5?: boolean }).__sinMD5 === true;
+/** `?sinMD5b=1` (o `__sinMD5b = true`) apaga solo las costuras con MD3 y MD4 (MD5b), para medirlas en el mismo cuadro. */
+const SIN_B_URL = typeof location !== "undefined" && new URLSearchParams(location.search).has("sinMD5b");
+export const sinMD5b = (): boolean => SIN_B_URL || (globalThis as { __sinMD5b?: boolean }).__sinMD5b === true;
