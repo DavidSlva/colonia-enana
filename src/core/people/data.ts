@@ -477,6 +477,11 @@ export const THOUGHTS = [
   { id: "responde_pico", label: "Algo responde al pico en lo hondo", mood: -3, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "enredado_velo", label: "Quedó enredado en un velo", mood: -3, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "susto_bestia", label: "Se llevó un susto con una criatura", mood: -4, duration: D * 2, stack: 1, stackPct: 0, memory: "El susto de la criatura" },
+  // Fase 8e, tramo C4: las Grandes en la partida.
+  { id: "huella_enorme", label: "Vio una huella del tamaño de una casa", mood: -3, duration: D * 2, stack: 1, stackPct: 0, memory: "La huella enorme" },
+  { id: "vio_grande", label: "Vio a la Grande entrar", mood: -6, duration: D * 3, stack: 1, stackPct: 0, memory: "El día que entró la bestia" },
+  { id: "nadie_durmio", label: "Nadie durmió con ese chillido", mood: -4, duration: D, stack: 1, stackPct: 0, memory: "La noche del chillido" },
+  { id: "cazo_grande", label: "Estuvo en la caída de una Grande", mood: 12, duration: D * 10, stack: 1, stackPct: 0, memory: "La gran cacería" },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

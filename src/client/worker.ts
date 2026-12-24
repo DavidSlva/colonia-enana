@@ -1244,7 +1244,8 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     }
     case "criatura":
-      // Fase 8e (C1 y C2): lo que se decide de las criaturas (tocón, sal, cebo, quemar, criar, soltar, velario…).
+      // Fase 8e (C1, C2 y C4): lo que se decide de las criaturas (tocón, sal, cebo, quemar, criar, soltar, velario…,
+      // y de las Grandes: lindero, ofrenda, ahuyentar, cacería, restos y nido).
       if (!sim || !ordenCriaturaValida(msg as unknown as Record<string, unknown>)) break;
       sim.apply({ ...msg, type: "criatura" });
       afterCommand();

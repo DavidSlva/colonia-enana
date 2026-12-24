@@ -352,8 +352,8 @@ export interface AmenazaBestia {
   /** El escalón de la escalera de avisos de las criaturas ("rastro", "ronda", "llegada"…), si lo dan. */
   escalon?: string;
 }
-/** Aviso mínimo de una bestia: un día (provisional hasta el diseño de criaturas). */
-export const AVISO_BESTIA_MIN_TICKS = TICKS_PER_DAY;
+/** Aviso mínimo de una bestia: dos días (C4: la ronda de una Grande dura al menos 2 días, decisión "Fase 8e, tramo C4"). */
+export const AVISO_BESTIA_MIN_TICKS = 2 * TICKS_PER_DAY;
 
 export interface AmenazaHook {
   pendientes(): AmenazaBestia[];

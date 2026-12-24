@@ -467,7 +467,16 @@ export class Caravanas {
     const r = this.sim.stream("caravanas");
     if (r.int(1_000_000) >= ppm) return;
     const vivos = this.vivos(v);
-    if (r.int(PERCANCE_MATA) === 0 || !carga.length) {
+    const mata = r.int(PERCANCE_MATA) === 0 || !carga.length;
+    // Fase 8e, tramo C4: una Grande no mata a nadie todavía (regla del 23-12-2026): en su territorio solo se pierde carga.
+    if (mata && causa === "bestia") {
+      if (carga.length) {
+        const perdido = perder(carga, Math.max(1, Math.ceil(unidades(carga) / PERCANCE_CARGA)));
+        if (perdido.length) v.percances.push(VUELTA.perdio(lista(perdido), causa));
+      }
+      return;
+    }
+    if (mata) {
       const p = vivos[r.int(vivos.length)];
       v.muertos.push([p, causa]);
       v.percances.push(VUELTA.murio(this.nombre(p), causa));

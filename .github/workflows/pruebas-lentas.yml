@@ -41,6 +41,8 @@ jobs:
             filtro: "revision3 guardar-seguir comida econ crecimiento"
           - grupo: rarezas
             filtro: "rarezas/"
+          - grupo: criaturas
+            filtro: "criaturas/"
     steps:
       - uses: actions/checkout@v4
         with:
