@@ -97,6 +97,20 @@ describe("sucesos raros: contenido", () => {
       }
     }
     expect(problems).toEqual([]);
+    // El "¿Por qué?" dice lo medido (testkit.ts: «no dice lo medido»): toda cláusula que mide algo lleva {v}, o, si es
+    // de una sola roca, su nombre. Arreglo de 2026-12-24: hueso_grande decía "de capas" sin "sedimentaria" y solo lo
+    // vio la huella de 100 semillas (semilla 42, la primera que llegó a ese desenlace).
+    const MIDEN = ["c", "minado", "geologia", "lluvia", "temperatura", "cavernaAlcanzada", "combustible", "inicioHelada", "comidaPorColono", "animalManso"];
+    const ROCA: Record<string, string> = { sedimentaria: "sedimentaria", ignea: "ígnea", metamorfica: "metamórfica", caliza: "caliza" };
+    const mudas: string[] = [];
+    for (const d of RAREZAS)
+      for (const [w, c] of [...d.causas.map((c) => [d.id, c] as const), ...d.desenlaces.flatMap((o) => (o.requiere ?? []).map((c) => [`${d.id}:${o.id}`, c] as const))]) {
+        const k = Object.keys(c.si)[0];
+        if (!MIDEN.includes(k) || ("c" in c.si && !("m" in c.si.c)) || c.t.includes("{v}")) continue;
+        if ("geologia" in c.si && c.si.geologia.length === 1 && c.t.includes(ROCA[c.si.geologia[0]])) continue;
+        mudas.push(`${w}: «${c.t}»`);
+      }
+    expect(mudas).toEqual([]);
     // Primer lote: Piedra Viva y Asentamiento.
     expect(RAREZAS.length).toBeGreaterThanOrEqual(15);
     expect(RAREZAS.reduce((n, d) => n + d.desenlaces.length, 0)).toBeGreaterThanOrEqual(35);

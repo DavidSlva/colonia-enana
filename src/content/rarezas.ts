@@ -476,7 +476,7 @@ const TRAMO1: readonly Detonante[] = [
       {
         id: "hueso_grande",
         requiere: [
-          { si: { geologia: ["sedimentaria"] }, t: "La roca de aquí es de capas, de las que guardan huesos viejos." },
+          { si: { geologia: ["sedimentaria"] }, t: "La roca de aquí es sedimentaria: sus capas guardan huesos viejos." },
           { si: { respuesta: "prudente" }, t: "Lo buscaron y lo encontraron a tiempo." },
         ],
         gravedad: "buena",
