@@ -30,6 +30,8 @@ export class Escena {
   piedra: { x: number; y: number; estado: number } | null = null;
   waterState: Uint8Array;
   estilo = 2;
+  /** Z2: las zonas del jugador (`Snapshot.zonas`). */
+  zonas: import("../../core/zonas/api").ZonasView | undefined = undefined;
   constructor(w: number, h: number) {
     this.w = w;
     this.h = h;
@@ -62,6 +64,7 @@ export class Escena {
       obras: I16("obras"), noObras: I16("noObras"), rarezas: I16("rarezas"), plots: c.plots ? Int32Array.from(c.plots) : undefined,
       semillero: c.semillero ? Int32Array.from(c.semillero) : undefined, waterState: this.waterState,
       slow: { visitors: this.visitors, trato: this.piedra ? { piedra: this.piedra } : null },
+      zonas: this.zonas,
     } as unknown as Snapshot;
     const tres = { bloques: new Uint32Array(0), agents: new Int16Array(0), pendientes: 0, tiles: new Uint8Array(0), mats: new Uint8Array(0), marks: new Uint8Array(0), agentZ: new Uint8Array(0), fauna: [], hearths: [hearths], ms: 0 } as TresFoto;
     return { snap, tres, mapa: this.mapa, corte: 0, hasta: 0, colonos: this.colonos, animales: this.animales, ahora, noche: 0, detalle };
@@ -310,4 +313,21 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   est("vacío", 0);
   est("2 lanzas, 1 maza, 2 rodelas de cuero, 1 casco, honda", 2 | (1 << 2) | (2 << 4) | (1 << 6) | (1 << 8) | (2 << 9) | (2 << 11));
   est("lleno, rodelas de mimbre", 3 | (3 << 2) | (3 << 4) | (3 << 6) | (1 << 8) | (1 << 9) | (1 << 11));
+}
+
+// ---------------------------------------------------------------- Z2: zonas del jugador
+// El poste de cada zona (capa cerrada) y el borde de piedras de "No pasar". Ficha E-V10 de "Enfermería y zonas".
+{
+  const ZG = "Zonas del jugador";
+  let ver = 0;
+  const zona = (nombre: string, k: import("../../core/zonas/api").ZonaK | import("../../core/zonas/api").Destino, cuarto = false) =>
+    add(ZG, nombre, cuarto ? "destino de cuarto: poste en la boca" : "poste en la esquina", "zonas", `zonas ${k}`, (e, x, y) => {
+      e.zonas = { version: ++ver, zonas: [{ id: 1, k, cuarto, z: 0, rects: [{ x0: x - 1, y0: y - 1, x1: x + 1, y1: y + 1 }], poste: y * e.w + x, deducido: "", falta: [] }] };
+    });
+  zona("Huerto", "huerto");
+  zona("Aquí no", "noaqui");
+  zona("No pasar (con su borde de piedras)", "nopasar");
+  zona("Adentro", "adentro");
+  zona("Cuarto para curar", "curar", true);
+  zona("Cuarto para dormir", "dormir", true);
 }

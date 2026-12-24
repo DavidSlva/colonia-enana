@@ -215,11 +215,10 @@ export function emitirPlano(emitir: Emitir, d: ArrayLike<number>, Y: number): vo
     const x0 = d[k], y0 = d[k + 1], tipo = d[k + 2], res = (d[k + 3] & 1) === 1;
     const col = PLANO_COLOR[tipo] ?? 0xffffff;
     const cx = x0 + P / 2, cz = y0 + P / 2;
-    if (!res) {
-      emitir(I.zona, cx, Y + 0.02, cz, 0, [P, 1, P], col);
-      emitir(I.bordeZona, cx, Y + 0.02, cz, 0, [P, 1, P], col);
-    } else {
-      // Borde a trazos y el "+".
+    // Z2: lo que deduce la colonia va tenue y a trazos (lo que marca el jugador, lleno: modelos/zonas.ts).
+    if (!res) emitir(I.zona, cx, Y + 0.02, cz, 0, [P, 1, P], col);
+    {
+      // Borde a trazos (y el "+" en la reserva).
       for (let j = 0; j < P; j++) {
         if (j & 1) continue;
         emitir(I.trazo, x0 + j + 0.5, Y + 0.02, y0 + 0.05, 0, 1, col);
@@ -227,7 +226,7 @@ export function emitirPlano(emitir: Emitir, d: ArrayLike<number>, Y: number): vo
         emitir(I.trazo, x0 + 0.05, Y + 0.02, y0 + j + 0.5, PI / 2, 1, col);
         emitir(I.trazo, x0 + P - 0.05, Y + 0.02, y0 + j + 0.5, PI / 2, 1, col);
       }
-      emitir(I.mas, cx, Y + 0.03, cz, 0, 1, col);
+      if (res) emitir(I.mas, cx, Y + 0.03, cz, 0, 1, col);
     }
   }
   if (enNivel) {

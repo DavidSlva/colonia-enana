@@ -395,8 +395,11 @@ export interface BestiaPrevia {
   duerme: number;
   herida?: HeridaVieja;
   origen?: OrigenGrande;
+  /** Clan del mundo cuyo espíritu es su dios (`W.clans[dios].spirit`; C3: en la historia todavía no hay dioses de la colonia). */
   dios?: number;
   don?: string;
+  /** C3: el nombre de su dios (el espíritu del clan), para leer la leyenda sin el mundo. */
+  diosNombre?: string;
 }
 
 // ─── Lo criado (C2) y los materiales (C5) ────────────────────────────────────────────────────────────────────────

@@ -36,8 +36,8 @@ export function cleanSite(s: Partial<SiteParams> | undefined): SiteParams {
   if (src.historiaLargo === "corta" || src.historiaLargo === "larga") out.historiaLargo = src.historiaLargo; // fase 8d
   if (Array.isArray(src.ruinas)) {
     const TIPOS = ["aldea", "fortaleza", "mina", "santuario"];
-    const CAUSAS = ["guerra", "hambre", "peste", "crecida", "derrumbe", "frio", "abandono"];
-    const RESTOS = ["tiestos", "escoria", "pesas", "muescas", "huesos", "muro", "tumbas", "hogar"];
+    const CAUSAS = ["guerra", "hambre", "peste", "crecida", "derrumbe", "frio", "abandono", "bestia"]; // "bestia": 8e (historia v2)
+    const RESTOS = ["tiestos", "escoria", "pesas", "muescas", "huesos", "muro", "tumbas", "hogar", "garras"]; // "garras": 8e
     const rs = src.ruinas
       .filter((r) => r && TIPOS.includes(r.t) && CAUSAS.includes(r.c) && Array.isArray(r.r) && Number.isInteger(r.s) && r.s >= 0)
       .slice(0, 8)

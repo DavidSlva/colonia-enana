@@ -150,6 +150,12 @@ export type Command =
   | { type: "ciudad"; act: "mudanza"; id: number; a: number }
   /** Fase 7c, tramo 2 (src/core/comercio/caravana.ts): mandar una caravana a tratar desde la ciudad que se mira a `a`. */
   | { type: "ciudad"; act: "trato"; id: number; a: number }
+  /**
+   * Fase 9, tramo 9d (src/core/campana): "Marchar contra ellos" (un clan en guerra con nosotros, con su objetivo; sale la
+   * carta de quiénes van) o el peaje de guerra en nuestros caminos.
+   */
+  | { type: "campana"; act: "marchar"; clan: number; objetivo: "cobrar" | "escarmentar" | "liberar" }
+  | { type: "campana"; act: "peaje"; on: boolean }
   /** El saber (src/core/saber): asignar un enano a una línea de indagación y pedir que alguien enseñe. */
   | SaberCommand
   /** Fase 9a (src/core/guerra): la paz que se compra, pedir la paz, ofrecer una prenda de paz u ofrecer una boda a un clan. */

@@ -5,6 +5,7 @@
 import { demoExterior } from "./exterior-demo";
 import { demoGuerra, lugarDemo } from "./guerra-demo";
 import { guerraOf } from "../core/guerra";
+import { demoCampana } from "./campana-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
 import { diosesOf } from "../core/dioses";
 import { sociedadOf } from "../core/sociedad";
@@ -925,6 +926,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "plano", act: msg.act, pos: msg.pos });
       afterCommand();
       break;
+    case "campana":
+      // Fase 9, tramo 9d (src/core/campana): "Marchar contra ellos" o el peaje de guerra (lo valida el núcleo).
+      if (!sim) break;
+      if (msg.act === "marchar" && Number.isInteger(msg.clan) && ["cobrar", "escarmentar", "liberar"].includes(msg.objetivo)) sim.apply({ type: "campana", act: "marchar", clan: msg.clan, objetivo: msg.objetivo });
+      else if (msg.act === "peaje") sim.apply({ type: "campana", act: "peaje", on: !!msg.on });
+      afterCommand();
+      break;
     case "obra":
       // Fase 6a: No aquí o Permitir sobre una obra sola o una zona (lo valida systems/obras.ts). Quitarla es 🗑 Demoler.
       if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["noaqui", "permitir", "si", "no", "mover", "asino", "solos"].includes(msg.act)) break;
@@ -1052,6 +1060,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
     case "demo_exterior": {
       // Fase 8, solo con `?demo=exterior`: rumores, guerras y una hueste en marcha (src/client/exterior-demo.ts).
       if (sim) sim.say(demoExterior(sim));
+      dirty = true;
+      break;
+    }
+    case "demo_campana": {
+      // Fase 9, tramo 9d, solo con `?demo=campana` (src/client/campana-demo.ts).
+      if (sim) sim.say(demoCampana(sim));
       dirty = true;
       break;
     }

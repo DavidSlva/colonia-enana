@@ -157,6 +157,9 @@ export const NUCLEO_OBRA: readonly Significado[] = ["canto", "martillo", "memori
 export const NUCLEO_ESPIRITU: readonly Significado[] = ["fuego", "piedra", "agua", "sombra", "luz", "raiz", "hongo", "eco", "grieta", "brasa", "ceniza", "bestia", "madre", "padre", "guardian", "silencio", "sangre", "hierro", "oro"];
 /** Capítulos y mitos: tiempos y sucesos. */
 export const NUCLEO_TIEMPO: readonly Significado[] = ["invierno", "verano", "hambre", "fiesta", "pacto", "silencio", "canto", "muerte", "vida", "memoria", "olvido", "sangre", "fuego", "sombra", "camino"];
+/** Fase 8e (C3): las Grandes, lo que trae y lo que deja (núcleo) y de qué son (modificador). */
+export const NUCLEO_BESTIA: readonly Significado[] = ["hambre", "sombra", "fuego", "piedra", "agua", "grieta", "muerte", "silencio", "eco", "brasa", "ceniza", "raiz", "lago", "rio", "invierno", "olvido", "hondo", "bestia"];
+export const MOD_BESTIA: readonly Significado[] = ["piedra", "sombra", "hambre", "frio", "fuego", "agua", "barro", "ceniza", "hierro", "luz", "olvido", "eco", "silencio", "raiz", "invierno", "brasa"];
 /** Apellidos y clanes: tierra, metal y oficio. */
 export const NUCLEO_LINAJE: readonly Significado[] = ["piedra", "fuego", "hierro", "cobre", "oro", "martillo", "raiz", "grieta", "cumbre", "valle", "brasa", "ceniza", "barro", "hongo", "hogar", "puerta", "rio", "bosque", "sangre", "eco"];
 
@@ -200,6 +203,9 @@ export const GRAMATICAS: Readonly<Record<ClaseNombre, GramaticaClase>> = {
   capitulo: { patrones: [{ forma: "N-de Npl", peso: 4 }, { forma: "M-de N", peso: 2 }, { forma: "primer N", peso: 1 }], nucleo: NUCLEO_TIEMPO, mod: MOD_LUGAR, unaPalabra: false, maxLetras: 10, castellano: "titulo", articulo: true },
   mito: { patrones: [{ forma: "M-de N", peso: 3 }, { forma: "Q+N", peso: 2 }, { forma: "primer N", peso: 1 }], nucleo: NUCLEO_ESPIRITU, mod: NUCLEO_TIEMPO, unaPalabra: false, maxLetras: 10, castellano: "titulo", articulo: true },
   epiteto: { patrones: [{ forma: "N-ag", peso: 3 }, { forma: "Q+N-ag", peso: 2 }, { forma: "M+N-ag", peso: 2 }], nucleo: TODOS_SIG, mod: TODOS_SIG, unaPalabra: true, maxLetras: 11, castellano: "propio", articulo: false },
+  // Fase 8e (C3): el nombre de una Grande en la lengua del pueblo que la sufrió ("la del Hambre de Piedra"). Gramática
+  // nueva: cada clase tiene su propio flujo de azar, así que no cambia lo que sale de las demás (no sube GEN_VERSION).
+  bestia: { patrones: [{ forma: "M+N-ag", peso: 3 }, { forma: "N-ag", peso: 2 }, { forma: "Q+N-ag", peso: 2 }], nucleo: NUCLEO_BESTIA, mod: MOD_BESTIA, unaPalabra: true, maxLetras: 10, castellano: "propio", articulo: false },
 };
 
 /** Glosa de los afijos (para la traducción literal). */

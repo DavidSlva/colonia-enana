@@ -5136,6 +5136,8 @@ Un tramo de contrato primero (corto), y después cinco a la vez. Los archivos co
 
 **C3 · Las Grandes en la historia** (núcleo, puro). Archivos: `criaturas/grandes-gen.ts` (semilla + mundo + historia → `GrandeDef[]`; y la vía aparte para historias v1), `historia/gen.ts` (v2 con las bestias, conservando v1), `src/content/grandes.ts` (cuerpos, pieles, armas, guaridas, apetitos, alejas, textos de leyenda y nombre), gramática "bestia" en `src/content/idioma.ts` (agregada, sin tocar las demás), `historia/ruinas.ts` y `world/ruinas-mapa.ts` (causa "bestia" y resto "garras", solo en historias v2). Sin bloque nuevo (va en "historia"). Pruebas 1 y la parte v1/v2 de la 2.
 
+*C3 hecho (23 de diciembre de 2026):* `criaturas/grandes-gen.ts` (`BestiasHistoria` dentro de la simulación v2, `grandesDe`, `grandesAparte`, `textoGrande`, `leyendaDe`, `lineaBestia`, `tumboFrase`, `huellaBestiario`), textos en `src/content/grandes.ts`, gramática "bestia", `Mat.Garras` (49) y la historia v2 conservando la 1. Lo que se ve: las marcas de garras en el suelo de la ruina (2D: surcos y hueso; 3D: color de resto), la ruina y "Lo que pasó antes" con el nombre de la bestia. Decisión: "Fase 8e, tramo C3".
+
 **C4 · Las Grandes en la partida** (núcleo). Archivos: `criaturas/grandes.ts` (vida por estación en el mundo, escalera, cartas, entidad en el mapa local, lindero, ofrenda, ahuyentar, cacería, restos, crías, renovación; `criaturasOf(sim)` con `AmenazaHook`, `bestiasDeClan`, `renombre` y la `magia` nula), `src/content/grandes-cartas.ts`, ganchos agregados en `exterior/` (rumores y hecho "bestia") y `ciudades/caravanas.ts` (causa "bestia"). Bloque **"grandes"** FORMAT 1. Depende de C0; trabaja con `GrandeDef` de las fixtures hasta que C3 una. Pruebas 3, 4 y 5 (partes) y la de guardar-seguir con una Grande.
 
 **C5 · Materiales, saber, oficios y sucesos raros.** Archivos: materiales al final de `MATERIALES` (`content/formas.ts`), saberes "Rastreo", "Trampa de foso", "Cera de sello", "Campana de hueso", "Trato con bestias" al final de `content/saber.ts` (después de los de C2: se unen en orden C2 → C5 si chocan; cada uno agrega su bloque al final), usos en `elaboracion/` (vasija sellada, campana como objeto 17 de `vista.ts`), precio de lo raro en `comercio/valor.ts`, `src/content/rarezas-criaturas.ts` y su registro en `events/rarezas/`. Sin bloque nuevo (usan los de cada módulo; el objeto nuevo va en el de `vista`). Prueba 6 y la de `seVe`.
@@ -5300,6 +5302,19 @@ Cada ficha dice qué se ve **en 3D** (modelo low-poly por código, color por vé
 - **W17 · La hoja de filo duro** (Hierro, "Agua que endurece" H3). *Vista:* la hoja con el borde claro (ficha H3), en la vaina al costado de la guardia. *Mecánica:* ataque alto y poco desgaste; el saber es **secreto** de pocos: si mueren, las hojas quedan y nadie las rehace (cimiento 14); un clan puede **pedir** una hoja con nombre (como el artefacto pedido de Dwarf Fortress), y negarla es un agravio. *Historia:* la genealogía de cada hoja.
 - **W18 · Muro con almenas y torre** (Hierro). *Vista:* muro de mampuesto con dientes y una torre cuadrada en la boca. *Mecánica:* el ×1,5 del lugar y altura para los honderos; el planificador los propone en la boca más usada. *Historia:* la torre con nombre.
 - **W19 · El polvo que truena** (Pólvora, era 6; saber nuevo **"Polvo que truena"**: salitre de las cuevas de murciélagos, carbón y azufre). *Vista:* barriles chicos marcados en un cuarto apartado y sin fuego; la **carga** en un agujero de la roca que abre una galería de golpe con una nube; después, la bombarda en la torre. *Mecánica:* primero sirve para **cavar** (abre roca dura de un golpe, con peligro de derrumbe que se avisa); después, para la guerra: rompe puertas y muros, y los muros altos dejan de bastar (la defensa pasa a muros gruesos y bajos); el cuarto de la pólvora puede volar (aviso por humedad o fuego cerca). *Historia:* el primero que la probó y lo que perdió.
+
+### Ficha 9d · La guerra en el mapa del mundo (cimiento 19, 23 de diciembre de 2026, antes del código del tramo)
+
+El mapa del mundo sigue siendo un panel en 2D (recomendación del diseño: la vista 3D es de la colonia). Lo nuevo se lee por **forma, color y cifra**, sin depender solo del color:
+
+- **La hueste de una guerra entre clanes:** estandarte rojo oscuro con borde claro y su número (cuántos marchan), sobre la celda donde va ese día, con una línea punteada hasta a donde va (al clan que ataca o, de vuelta, a su casa). Se ve solo si se sabe de esa guerra (un rumor) o si pasa a 4 celdas de la colonia o a 3 de una ciudad nuestra; si no, la guerra existe igual pero no se dibuja.
+- **Los nuestros que marchan:** el mismo estandarte en dorado (el color de la colonia) con borde oscuro y su número, y la línea a su destino o de vuelta.
+- **Ruta cortada:** una ✕ roja sobre un camino nuestro, en la primera celda por donde marcha una hueste.
+- **Lista "La guerra afuera"** en el panel, debajo de "Se dice que…": ⚔ los nuestros ("Tórvalo, Mirta y Erza: marchan hacia los Somom · vuelven en 13 días"), ⚑ cada hueste ("Hueste de los Kris (unos 27) marcha contra los Tigóra"), ✕ cada corte con su causa ("Cortada: por ahí marcha la hueste de los Kris"); y, si hay un camino nuestro hecho, la línea del peaje con su botón (⚖ Cobrar peaje de guerra / Dejar pasar sin peaje, 44 px de alto) y su causa en una línea.
+- **Ficha de un clan en guerra con nosotros:** "⚔ Marchar contra ellos" con tres botones de 44 px o más (⚖ Cobrar, 🔥 Escarmentar, ⛓ Liberar, cada uno con su lema); grises con la causa en una línea cuando no se puede ("Somos pocos: si marchan, la colonia queda sin manos.", "Ya hay gente nuestra marchando.", "Falta comida para el camino…").
+- **Cartas:** "Marchar contra los X" (Sí/No: quiénes irían, quiénes no y por qué, la comida y los días; en la causa, la cuenta de fuerzas y lo que se espera), "Herido de muerte allá" (nombres, de qué, cuántas horas; si vive o muere lo decide la enfermería, y hasta la E3 nadie muere de una herida de guerra), "Volvieron de los X" (cómo terminó, lo que trajeron, muertos con nombre, heridos, a quiénes les queda la marca), "Los X piden ayuda" (No / comida / gente, con la causa "son del círculo") y la noticia "Asedian <ciudad>" con el mensajero.
+- **Crónica:** familia "campana:" (marcha, choque, vuelta, mundo, rodeo, peaje, ayuda, ayuda_negada).
+- **Qué cuesta:** cada hueste y marcha es una cuenta por día; la vista se arma solo cuando se pide el mapa del mundo. Capturas de verificación (Pixel 7 y 384 px) con `?demo=campana` → `demoCampana()`.
 
 ### Sucesos raros de guerra (6d)
 
@@ -5481,6 +5496,8 @@ En el menú 🔨, una fila **🗺 Zonas** (junto a la capa 🗺 Plano de hoy, qu
 - **Teclado (PC):** `Z` abre la tira; `1`–`5` eligen; `Supr` quita la zona bajo el cursor; `Esc` cancela.
 
 Ningún gesto pinta casillas sueltas. Lo más fino que se marca es un rectángulo de 1 × 1, que en el celular se hace con un toque (sin arrastrar) y la confirmación.
+
+*Ficha Z2 (2026-12-24, al hacerlo):* la tecla de la tira es **N** (la `Z` inclina la cámara 3D); con **Cuarto** elegido un dedo mueve la vista y el toque rellena; un toque en suelo libre deja un 1 × 1 con ✓ ✕; la tira va sobre la barra (a su derecha en apaisado), la hoja y la tarjeta sobre la tira, y ✓ ✕ (52 px) junto a la esquina de abajo a la derecha del rectángulo, siguiéndolo si se mueve la vista. `?demo=zonas` → `demoZonas()` y `demoZonas("cuarto")`. Decisión "Zonas en pantalla y en 3D (tramo Z2)".
 
 ### Cómo se ven en 3D
 

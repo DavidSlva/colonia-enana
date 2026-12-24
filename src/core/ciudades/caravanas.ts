@@ -14,7 +14,7 @@ export const RIESGO_PPM_POR_PUNTO = 600;
 /** Fracción de la carga que se pierde en un percance sin muertos. */
 export const PERDIDA_CARGA = 4;
 
-export type CausaCamino = "clan" | "fieras" | "frio" | "sed" | "rio" | "bestia"; // "bestia": 8e, territorio de una Grande despierta (C4)
+export type CausaCamino = "clan" | "fieras" | "frio" | "sed" | "rio" | "bestia" | `hueste:${string}`; // "bestia": 8e, territorio de una Grande despierta (C4); "hueste:<clan>": 9d, una hueste del mundo (src/core/campana)
 
 /** Celda donde está la caravana el día `k` (0 = la salida) de un viaje de `dias` días. */
 export function celdaDelDia(x0: number, y0: number, x1: number, y1: number, k: number, dias: number): { x: number; y: number } {
@@ -34,5 +34,17 @@ export function riesgoCelda(world: World, x: number, y: number, guardia: boolean
     const b = world.biome[i];
     causa = b === 2 || b === 5 ? "frio" : b === 3 ? "sed" : "rio";
   }
+  // Fase 9, tramo 9d (src/core/campana): una hueste que marcha por ahí corta la ruta (suma su peligro y es la causa).
+  const extra = peligroExtra.get(world)?.(x, y);
+  if (extra && extra.ppm > 0) {
+    ppm += guardia ? Math.trunc(extra.ppm / 2) : extra.ppm;
+    causa = extra.causa;
+  }
   return { ppm, causa };
 }
+
+/**
+ * Fase 9, tramo 9d: peligro que suman las huestes del mundo a una celda (lo registra src/core/campana por mundo; sin él,
+ * nada cambia). Devuelve el ppm extra y la causa ("hueste:<clan>").
+ */
+export const peligroExtra = new WeakMap<World, (x: number, y: number) => { ppm: number; causa: CausaCamino } | null>();
