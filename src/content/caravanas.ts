@@ -108,6 +108,9 @@ export const CUENTAN = {
   masAlla: (otro: string, dias: number) => `más allá, a ${plural(dias, "día", "días")}, viven los ${otro}`,
   seArman: (otro: string) => `los ${otro} afilan hachas`,
   ciudad: (ciudad: string, gente: number, comida: number) => `en ${ciudad} son ${gente} y tienen ${comida} de comida`,
+  /** Fase 8e, C5e: lo raro de las bestias que se dio, con su precio (pct de la cláusula "rareza": 300 → ×3). */
+  rareza: (clan: string, que: string, pct: number) =>
+    `los ${clan} pagaron como cosa rara ${que} (×${Math.floor(pct / 100)}${pct % 100 ? "," + String(pct % 100).padStart(2, "0").replace(/0$/, "") : ""})`,
 };
 
 export const RUTA = {

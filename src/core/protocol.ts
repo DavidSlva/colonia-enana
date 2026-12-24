@@ -72,6 +72,8 @@ export type ToSim =
   | { type: "demo_obras"; caso: string }
   /** CAVA-02/03: solo con `?demo=cava` (client/cava-demo.ts): juega hasta el caso y responde "demo_agua" con dónde mirar. */
   | { type: "demo_cava"; caso: string }
+  /** Las cadenas (Ficha 19): solo con `?demo=caos` (client/caos-demo.ts): prende un huerto y responde "demo_agua". */
+  | { type: "demo_caos"; caso: string }
   /** Fase 7c, `?demo=trato`: llegan comerciantes del clan más cercano ya, con algo apartado para tratar. */
   | { type: "demo_trato" }
   /** Fase 8, `?demo=exterior`: rumores, guerras y una hueste en marcha en la partida con mundo (src/client/exterior-demo.ts). */
@@ -801,6 +803,17 @@ export interface Snapshot {
    */
   piezasCriatura3d?: Int32Array;
   /**
+   * Las cadenas (src/core/caos, D1; Ficha 19), en cada foto solo mientras haya fuego o ceniza: de a cinco
+   * [x, y, z, tipo (1 fuego, 2 ceniza), fuerza 0..3]. Lo dibujan src/tres/modelos/caos.ts y render.ts.
+   */
+  incendio?: Int16Array;
+  /**
+   * Fase 8e, tramo C5e (src/core/criaturas/piezas.ts, `trofeosFoto`, en cada foto, solo si hay trofeos en la repisa del
+   * nivel que se mira): de a cuatro, x e y de la repisa, la forma del trofeo (bits TRO_*) y sus raspaduras (0 a 3).
+   * Lo dibuja src/tres/modelos/trofeos.ts, colgados en la pared sobre la repisa.
+   */
+  trofeos3d?: Int32Array;
+  /**
    * Fase 10, tramo 10·0 (contrato en src/core/edades/api.ts): lo que la vista 3D (10i) dibuja de las eras 3 a 6
    * (carboneras, vehículos, máquinas y redes de fuerza, el Mar de Brasa). Hoy nadie lo manda.
    */
@@ -1215,3 +1228,13 @@ export interface CavaPreviaMsg {
   antes: number[];
   antesZ: number;
 }
+
+/**
+ * Fase 8e, tramo C5e: la forma de un trofeo en `Snapshot.trofeos3d`. Bits 0–1: TRO_CUERNO, TRO_CRIN o TRO_GRANDE. Para
+ * los restos de una Grande: su cuerpo (bits 2–4, índice de CUERPOS), su piel (5–8, índice de PIELES + 1; 0 sin) y su
+ * arma (9–12, índice de ARMAS + 1; 0 sin) de src/core/criaturas/api.ts, su tamaño (13–14) y el lado de su herida vieja
+ * (15–16: 0 ninguna, 1 izquierda, 2 derecha).
+ */
+export const TRO_CUERNO = 0, TRO_CRIN = 1, TRO_GRANDE = 2, TRO_TIPO = 3;
+export const TRO_CUERPO_SHIFT = 2, TRO_PIEL_SHIFT = 5, TRO_ARMA_SHIFT = 9, TRO_TAMANO_SHIFT = 13, TRO_HERIDA_SHIFT = 15;
+export const TROFEO_STRIDE = 4;

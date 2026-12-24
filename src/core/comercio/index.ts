@@ -160,6 +160,8 @@ export interface FuenteBienes {
    */
   materia?(): { mt: number; n: number }[];
   sacarMateria?(mt: number, n: number): boolean;
+  /** Fase 8e, tramo C5e: devuelve materia de criatura (la que la caravana trae de vuelta sin darla). */
+  ponerMateria?(mt: number, n: number): void;
 }
 
 export interface PiezasDe {
@@ -291,7 +293,7 @@ export class AlmacenHoy implements FuenteBienes {
   }
 
   /** C5b (lo pone criaturas/piezas.ts): la materia de criatura de la crianza, por id. Nulo sin las criaturas. */
-  materiaCriatura: { hay(id: string): number; tomar(id: string, n: number): number } | null = null;
+  materiaCriatura: { hay(id: string): number; tomar(id: string, n: number): number; poner?(id: string, n: number): void } | null = null;
 
   materia(): { mt: number; n: number }[] {
     const mc = this.materiaCriatura;
@@ -311,6 +313,12 @@ export class AlmacenHoy implements FuenteBienes {
     const id = MATERIALES[mt]?.id;
     if (!mc || !id || mc.hay(id) < n) return false;
     return mc.tomar(id, n) === n;
+  }
+
+  /** C5e: lo que vuelve en la caravana sin darse (devuelto por un tabú, o que no llegó a darse). */
+  ponerMateria(mt: number, n: number): void {
+    const id = MATERIALES[mt]?.id;
+    if (id && n > 0) this.materiaCriatura?.poner?.(id, n);
   }
 
   sacar(cat: Cat, n: number): boolean {
@@ -1615,11 +1623,14 @@ function textoLinea(l: Linea): string {
 export function lista(ls: readonly Linea[]): string {
   const por = new Map<Cat, number>();
   const pzs: string[] = [];
+  // C5e: la materia de bestia va de a una línea por unidad; se dice junta ("4 de cera de tambor").
+  const mts = new Map<number, number>();
   for (const l of ls) {
-    if (l.pz || l.mt !== undefined) pzs.push(textoLinea(l));
+    if (l.mt !== undefined) mts.set(l.mt, (mts.get(l.mt) ?? 0) + l.n);
+    else if (l.pz) pzs.push(textoLinea(l));
     else por.set(l.cat, (por.get(l.cat) ?? 0) + l.n);
   }
-  const t = [...[...por].map(([cat, n]) => cantidad(cat, n)), ...pzs];
+  const t = [...[...por].map(([cat, n]) => cantidad(cat, n)), ...pzs, ...[...mts].map(([mt, n]) => textoLinea({ cat: Cat.Hueso, n, v: 0, cl: [], mt }))];
   return t.length <= 1 ? (t[0] ?? "nada") : `${t.slice(0, -1).join(", ")} y ${t[t.length - 1]}`;
 }
 
