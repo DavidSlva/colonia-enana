@@ -82,7 +82,7 @@ describe("10a · el Bronce en el núcleo", () => {
     expect(sim.saveHooks.has(METAL_BLOB)).toBe(false);
     expect([...sim.rngs.keys()]).not.toContain("carbonera");
     const b = JSON.parse(new TextDecoder().decode(new Uint8Array(sim.saveHooks.get("saber")!())));
-    const legado = DESCUBRIMIENTOS.findIndex((d) => d.ensena !== undefined);
+    const legado = DESCUBRIMIENTOS.findIndex((d) => d.id === "carbon_lena"); // los del 10c (antes) sí se guardan, como en main
     expect(legado).toBeGreaterThan(0);
     expect(b.state.length).toBe(legado);
     // Los saberes del Bronce no se indagan fuera de su era.

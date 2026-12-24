@@ -501,6 +501,8 @@ export const THOUGHTS = [
   { id: "quemo_colada", label: "Se quemó las manos con la colada", mood: -6, duration: D * 3, stack: 1, stackPct: 0, memory: "La colada que saltó" },
   { id: "carbonera_ardio", label: "Se le quemó la carbonera", mood: -3, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "manos_tiemblan", label: "Le tiemblan las manos por el humo blanco", mood: -4, duration: D * 6, stack: 1, stackPct: 0, memory: "El humo que huele a ajo" },
+  // Fase 10, tramo 10d (src/core/fuerza): quien duerme cerca del martillo del río.
+  { id: "martillo_noche", label: "Durmió con el golpe del martillo del río", mood: -3, duration: D / 2, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

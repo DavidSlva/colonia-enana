@@ -13,6 +13,7 @@ export const CAUSA_TEXTO: Readonly<Record<CausaCaida, string>> = {
   frio: "los inviernos largos",
   abandono: "el abandono: la gente se fue yendo",
   bestia: "una bestia", // 8e (criaturas): solo en historias v2
+  fuego: "el fuego", // la caída de una partida (historia/caida.ts)
 };
 
 /** Cómo cayó un lugar, en una frase corta ("lo quemaron los X", "se lo tragó el río"). */
@@ -34,6 +35,8 @@ export function caidaFrase(causa: CausaCaida, por: string | null): string {
       return "se fue quedando vacío";
     case "bestia":
       return "lo arrasó una bestia que todavía se nombra";
+    case "fuego":
+      return "se quemó";
   }
 }
 

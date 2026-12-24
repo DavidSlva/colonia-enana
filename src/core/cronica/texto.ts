@@ -18,6 +18,7 @@ import { ETAPAS } from "../../content/tradicion";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { ERAS_DEF } from "../../content/eras";
 import * as C from "../../content/cronica";
+import { ANIO_ESCRITO } from "../../content/escrito";
 import {
   HechoTipo,
   type BiografiaView,
@@ -1085,7 +1086,7 @@ export class Lector {
         // "Al año siguiente" y "Pasó el invierno" solo detrás del año anterior contado (no al abrir un capítulo).
         // Tampoco "Pasó el invierno" si lo primero del año ya habla del invierno (REV6-15: la estación una vez por frase).
         const winter = /\binvierno\b/.test(paras[0]?.tb[0]?.text ?? "");
-        const list = C.ANIO_APERTURA.filter((x) => (consecutive || !x.startsWith("Al año")) && ((consecutive && !winter) || !x.startsWith("Pasó el invierno")));
+        const list = aperturasDelAnio(st, yy).filter((x) => (consecutive || !x.startsWith("Al año")) && ((consecutive && !winter) || !x.startsWith("Pasó el invierno")));
         opener = fill(pick(list, yy), { anio }).text;
       }
       prevYear = yy;
@@ -1828,3 +1829,20 @@ const KIND_WEIGHT: Record<number, number> = {
   [HechoTipo.Partida]: 1,
   [HechoTipo.Otro]: 0,
 };
+
+// ---------------------------------------------------------------------------------------------
+// Fase 10, tramo 10c (src/core/escrito): la voz de lo escrito. Desde el año de la primera tablilla ("Desde aquí, lo
+// escrito", hecho `edad:escrito:desde`), la crónica deja de contar como relato que se deforma y abre cada año como
+// registro, con su número (ANIO_ESCRITO de content/escrito.ts). Sin ese hecho, las aperturas de siempre.
+// ---------------------------------------------------------------------------------------------
+
+/** Año (desde 0) de la primera tablilla, o -1 si la colonia no escribe. */
+export function anioEscrito(st: HechoStore): number {
+  for (let r = 0; r < st.len; r++) if (st.k[r] === HechoTipo.Otro && st.getStr(st.s[r]) === "edad:escrito:desde") return Math.floor(st.t[r] / Y);
+  return -1;
+}
+/** Las aperturas del año `yy`: las de lo escrito desde el año de la primera tablilla. */
+function aperturasDelAnio(st: HechoStore, yy: number): readonly string[] {
+  const a = anioEscrito(st);
+  return a >= 0 && yy >= a ? ANIO_ESCRITO : C.ANIO_APERTURA;
+}

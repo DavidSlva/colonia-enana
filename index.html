@@ -276,6 +276,7 @@
         <button type="button" id="m-hitos">⭐ Hitos</button>
         <button type="button" id="m-guide">💡 Guía</button>
         <button type="button" id="m-new">Nueva partida</button>
+        <button type="button" id="m-dejar">🚶 Dejar la colonia</button>
         <button type="button" id="m-export">Exportar partida</button>
         <button type="button" id="m-import">Importar partida</button>
         <button type="button" id="m-autonomia">🛏 ¿Cuánto hacen solos?</button>
@@ -318,6 +319,12 @@
         <button type="button" id="m-reg-copy">📋 Copiar registro</button>
         <button type="button" id="m-reg-down">⬇️ Descargar registro (.txt)</button>
         <button type="button" id="m-reg-back">Volver</button>
+      </div>
+      <!-- La colonia que cae (src/core/historia/caida.ts): los vivos se van y queda la ruina. -->
+      <div id="menu-dejar" hidden>
+        <p id="m-dejar-q"></p>
+        <button type="button" id="m-dejar-yes" class="danger">Sí, que se vayan</button>
+        <button type="button" id="m-dejar-no">No, volver</button>
       </div>
       <div id="menu-confirm" hidden>
         <p>¿Empezar una partida nueva? Se pierde la actual (expórtala antes si quieres conservarla).</p>

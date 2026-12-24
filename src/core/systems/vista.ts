@@ -1054,3 +1054,8 @@ for (const d of DESCUBRIMIENTOS) {
     cronica: (a) => `${t.replace("{n}", a)}.`,
   };
 }
+/**
+ * Fase 10, tramo 10c (src/core/escrito los pone): la piedra con runas (65; p = quien la talló, n = 0 la primera, o
+ * 1 + el muerto de su tumba) y el archivo (66; n = tablillas). Números de `OBJ_EDADES` (edades/api.ts).
+ */
+OBJ_FUERA.push(65, 66);

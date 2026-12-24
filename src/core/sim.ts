@@ -201,7 +201,9 @@ export type Command =
    * estaño traído de afuera (`n`; lo manda quien lo trae: el trato, la caravana o una prueba).
    */
   | { type: "metal"; op: "fuego_roca"; x0: number; y0: number; x1: number; y1: number; z: number; n?: number }
-  | { type: "metal"; op: "estano"; n: number; x0?: number; y0?: number; x1?: number; y1?: number; z?: number };
+  | { type: "metal"; op: "estano"; n: number; x0?: number; y0?: number; x1?: number; y1?: number; z?: number }
+  /** Fase 10, tramo 10d (src/core/fuerza): poner, quitar y manejar las obras de fuerza y sus trazos. */
+  | import("./fuerza/index").OrdenFuerza;
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;

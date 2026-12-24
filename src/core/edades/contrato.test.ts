@@ -26,14 +26,18 @@ import { worldCase } from "../testing/guardado";
 import { TICKS_PER_DAY } from "../calendar";
 
 const SABERES_F10 = SABER_FUTURO.filter((s) => s.tramo?.startsWith("10"));
-/** Los que ya abrió su tramo (10a: al final de DESCUBRIMIENTOS, con los campos nuevos). */
-const ABIERTOS_F10 = DESCUBRIMIENTOS.filter((d) => d.ensena !== undefined);
-/** Tramos ya abiertos: ponen sus objetos en vista.ts. */
-const TRAMOS_ABIERTOS = new Set(["10a"]);
+/** Los saberes que un tramo ya abrió (salieron de SABER_FUTURO y entraron al final de DESCUBRIMIENTOS con sus campos). */
+const ABIERTOS_F10 = new Set(DESCUBRIMIENTOS.filter((d) => d.ensena !== undefined).map((d) => d.id)); // 10a, 10c
+/** Los objetos que un tramo ya pone (están en OBJ_FUERA de vista.ts): todos los del 10a y los dos del 10c. */
+const PUESTOS_F10 = new Set<number>([
+  ...Object.entries(OBJ_EDADES).filter(([k]) => OBJ_EDADES_TRAMO[k as keyof typeof OBJ_EDADES] === "10a").map(([, n]) => n),
+  OBJ_EDADES.piedraRunica,
+  OBJ_EDADES.archivo,
+]);
 
 describe("10·0 · los saberes de las eras 3 a 6 (datos sin abrir)", () => {
   it("van en SABER_FUTURO con ids únicos, ninguno indagable hoy, y lo que piden existe", () => {
-    expect(SABERES_F10.length + ABIERTOS_F10.length).toBeGreaterThanOrEqual(50);
+    expect(SABERES_F10.length + ABIERTOS_F10.size).toBeGreaterThanOrEqual(50);
     const hoy = new Set(DESCUBRIMIENTOS.map((d) => d.id));
     const todos = new Set([...hoy, ...SABER_FUTURO.map((s) => s.id)]);
     expect(todos.size).toBe(hoy.size + SABER_FUTURO.length);
@@ -50,13 +54,13 @@ describe("10·0 · los saberes de las eras 3 a 6 (datos sin abrir)", () => {
   });
 
   it("ningún saber de hoy usa los campos nuevos (ensena, escrito, sirve, concepto, primeraVez)", () => {
-    // Los de hoy van primero y sin los campos; los que abrió su tramo (10a), todos juntos al final y con `ensena` y `era`.
+    // Los de hoy van primero y sin los campos; los que abrió su tramo (10a, 10c), todos juntos al final, del Bronce.
     const desde = DESCUBRIMIENTOS.findIndex((d) => d.ensena !== undefined);
     expect(desde).toBeGreaterThan(0);
     DESCUBRIMIENTOS.forEach((d, i) => {
       if (i < desde) for (const k of ["ensena", "escrito", "sirve", "concepto", "primeraVez"] as const) expect(d[k], `${d.id}.${k}`).toBeUndefined();
       else {
-        expect(d.ensena, d.id).toBeDefined();
+        expect(ABIERTOS_F10.has(d.id), d.id).toBe(true);
         expect(d.era, d.id).toBe("bronce_runas");
       }
     });
@@ -100,16 +104,11 @@ describe("10·0 · nombres reservados (nada corre todavía)", () => {
     for (const n of ns) {
       expect(n).toBeGreaterThanOrEqual(OBJ_EDADES_DESDE);
       expect(n).toBeLessThanOrEqual(OBJ_EDADES_HASTA);
+      if (!PUESTOS_F10.has(n)) expect(Vista.OBJ_FUERA).not.toContain(n);
+      else expect(Vista.OBJ_FUERA).toContain(n);
     }
     const usados = Object.entries(Vista).filter(([k, v]) => k.startsWith("OBJ_") && typeof v === "number").map(([, v]) => v as number);
-    for (const [k, n] of Object.entries(OBJ_EDADES)) {
-      // Solo el tramo dueño lo pone en vista.ts.
-      const abierto = TRAMOS_ABIERTOS.has(OBJ_EDADES_TRAMO[k as keyof typeof OBJ_EDADES]);
-      if (!abierto) {
-        expect(Vista.OBJ_FUERA, k).not.toContain(n);
-        expect(usados, k).not.toContain(n);
-      } else expect(Vista.OBJ_FUERA, k).toContain(n);
-    }
+    for (const n of ns) if (!PUESTOS_F10.has(n)) expect(usados).not.toContain(n);
     expect(Object.keys(OBJ_EDADES_TRAMO).sort()).toEqual(Object.keys(OBJ_EDADES).sort());
   });
 

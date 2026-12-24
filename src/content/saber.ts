@@ -1147,7 +1147,56 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
       pendiente: "La niebla fría sobre la tumba y el muerto translúcido sentado frente a quien habla (MD5).",
     },
   },
-  // Fase 10, tramo 10a (src/content/metal.ts): el Bronce en el núcleo, salidos de SABER_FUTURO.
+  // Fase 10, tramo 10c (2026-12-24): "Muesca que habla" y "Barro que recuerda" salen de SABER_FUTURO (B11 y B12 de "Eras
+  // futuras"). Del Bronce (era que ya está en ERAS); ninguno es clave hasta que se decida la revisión del paso de era
+  // (no tocan el medidor de conocimiento); fuera de la historia previa. El escrito (src/core/escrito) los lee.
+  {
+    id: "runas",
+    name: "Muesca que habla",
+    domain: "instituciones",
+    era: "bronce_runas",
+    requires: [["muescas"]],
+    when: "poblacion>=50",
+    skill: "social",
+    minLevel: 6,
+    cost: 34,
+    unlocks: ["runas", "piedra_runica"],
+    text: "Las marcas que dicen un nombre: piedras con runas en las tumbas y quien sabe leerlas.",
+    why: ["{n} talló su marca en una vasija y otro supo de quién era sin preguntar.", "{n} juntó las muescas de cuenta con las marcas de dueño y salió un nombre."],
+    ensena: "oficio",
+    escrito: true,
+    concepto: "muesca que habla",
+    primeraVez: "{n} talla la primera piedra con runas",
+    seVe: {
+      vista: "La piedra con runas junto al fuego más viejo y una junto a cada tumba nueva, con su tarjeta (qué nombre dice y quién la talló); el momento de la primera piedra.",
+      donde: ["mapa", "interfaz"],
+      pendiente: "El modelo 3D de la piedra (10i), los carteles de las salas en la lengua y el punzón en la mano.",
+    },
+  },
+  {
+    id: "tablillas",
+    name: "Barro que recuerda",
+    domain: "instituciones",
+    era: "bronce_runas",
+    requires: [["runas"], ["barro"]],
+    skill: "social",
+    minLevel: 6,
+    cost: 30,
+    unlocks: ["archivo", "escrito"],
+    text: "Lo sabido queda en tablillas: si muere el último que lo sabe, el saber duerme en el archivo y no se pierde.",
+    why: ["{n} quiso contar el almacén sin olvidarse y apretó las runas en el barro."],
+    ensena: "oficio",
+    escrito: true,
+    concepto: "barro que recuerda",
+    primeraVez: "{n} guarda la primera tablilla en el archivo",
+    seVe: {
+      vista: "El archivo junto al fuego, con su tarjeta: cuántas tablillas crudas y cocidas guarda, qué saber dice cada una y quién la escribió; si se moja, la carta lo avisa antes de que se borren; la crónica cambia de voz (\"Desde aquí, lo escrito\").",
+      donde: ["mapa", "interfaz"],
+      pendiente: "El estante con sus cuatro grados de lleno y el escriba con el punzón (10i).",
+    },
+  },
+  // Fase 10, tramo 10a (src/content/metal.ts): el Bronce en el núcleo, salidos de SABER_FUTURO. Después de los del 10c
+  // (que main ya guardaba en el bloque del saber): desde aquí, el bloque no se escribe mientras no se toquen (D_LEGADO).
   ...SABER_METAL,
 ];
 
@@ -1303,26 +1352,6 @@ export const SABER_FUTURO: readonly SaberFuturo[] = [
     vista: "El camino de piedra apisonada, la rampa con rodadas y los tablones en el barro.",
     requires: ["rueda"],
     tramo: "10b",
-  },
-  {
-    id: "runas",
-    name: "Muesca que habla",
-    era: "bronce",
-    unlocks: ["runas", "piedra_runica"],
-    text: "Las marcas que dicen un nombre: piedras rúnicas, marcas de dueño y la crónica con fechas.",
-    vista: "Piedras rúnicas, los nombres de las salas sobre la puerta y el escriba con su punzón.",
-    requires: ["muescas"],
-    tramo: "10c",
-  },
-  {
-    id: "tablillas",
-    name: "Barro que recuerda",
-    era: "bronce",
-    unlocks: ["archivo", "escrito"],
-    text: "Lo sabido queda en tablillas: si muere el último que lo sabe, el saber duerme y no se pierde.",
-    vista: "El archivo con tablillas crudas y cocidas en sus estantes.",
-    requires: ["runas", "barro"],
-    tramo: "10c",
   },
   {
     id: "cigonal",
@@ -1732,4 +1761,6 @@ export const FUERA_DE_HISTORIA: ReadonlySet<string> = new Set([
   "olla_que_cura", "dicen_los_callados",
   // Fase 10, tramo 10a: el Bronce en el núcleo.
   "carbon_lena", "fuego_roca", "cobre_frio", "fuelle", "fundicion", "cobre_ajo", "bronce",
+  // Fase 10, tramo 10c: la palabra que queda.
+  "runas", "tablillas",
 ]);

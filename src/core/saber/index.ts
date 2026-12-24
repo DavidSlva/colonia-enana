@@ -57,7 +57,7 @@ import { erasOf } from "../eras";
 import { lenguaOf } from "../idioma";
 import { hashString } from "../rng";
 import { dormido, noSirve, TALLER_VECES } from "../edades/api";
-import { METAL } from "../../content/metal";
+import { METAL, SABER_METAL } from "../../content/metal";
 import type { SystemsState } from "../systems/state";
 import { DESCUBRIMIENTOS, LOSS_TEXT } from "../../content/saber";
 import {
@@ -150,17 +150,20 @@ export function parseWhen(s: string | undefined): Cond[] {
 const WHEN = DEFS.map((d) => parseWhen(d.when));
 // --- Fase 10, tramo 10a: los campos nuevos de DescubrimientoDef (ensena, sirve, concepto, primeraVez) ---
 /**
- * Primer descubrimiento de las eras 3 a 6 (los que traen `ensena`; los de antes no lo llevan). Mientras ninguno desde
+ * Primer descubrimiento del tramo 10a (`SABER_METAL`, al final; los del 10c van antes). Mientras ninguno desde
  * aquí se toque, el bloque se escribe con D_LEGADO descubrimientos: una partida sin las eras guarda lo mismo que antes
  * (mismo `stateHash`), y un bloque de D_LEGADO carga sin recontar.
  */
-const D_LEGADO = ((k: number) => (k < 0 ? D : k))(DEFS.findIndex((d) => d.ensena !== undefined));
+const SABER_METAL_IDS = new Set(SABER_METAL.map((d) => d.id));
+const D_LEGADO = ((k: number) => (k < 0 ? D : k))(DEFS.findIndex((d) => SABER_METAL_IDS.has(d.id)));
 const W_LEGADO = Math.max(1, Math.ceil(D_LEGADO / 32));
 /** "taller": se aprende ayudando a un portador en su obra (TALLER_VECES), nunca de maestro y aprendiz. */
 const TALLER = DEFS.map((d) => d.ensena === "taller");
 /** Saber de las eras 3 a 6: no se indaga hasta que la colonia llega a su era. */
 const EDAD10 = DEFS.map((d) => d.ensena !== undefined);
 const SIRVE = DEFS.map((d) => parseWhen(d.sirve));
+/** Los del 10a no se indagan antes de su era (puesta a mano hasta la revisión del paso de era); runas y tablillas siguen su `when`. */
+const ERA_PUESTA = DEFS.map((d) => SABER_METAL_IDS.has(d.id));
 
 const cmp = (a: number, op: Op, b: number) => (op === "<" ? a < b : op === "<=" ? a <= b : op === ">" ? a > b : op === ">=" ? a >= b : a === b);
 const idiv = (a: number, b: number) => Math.floor(a / b);
@@ -1077,7 +1080,7 @@ export class SaberModule implements SaberApi {
     const st = this.state[d];
     if (st === SaberEstado.Sabido) return false;
     if (DEFS[d].domain === "arcano" && !this.arcanoAbre?.(DEFS[d].id)) return false; // MD2: hasta que la colonia lo vio
-    if (EDAD10[d] && !this.enSuEra(d)) return false; // 10a: lo de las eras 3 a 6, solo desde su era
+    if (ERA_PUESTA[d] && !this.enSuEra(d)) return false; // 10a: lo del tramo, solo desde su era (el 10c decide lo suyo)
     for (const g of REQ[d]) {
       let ok = g.length === 0;
       for (const r of g) if (this.state[r] === SaberEstado.Sabido) ok = true;
