@@ -50,6 +50,7 @@ import { demoAgua } from "./agua-demo";
 import { obrasOf } from "../core/systems/obras";
 import { construirOf, ACTS_CONSTRUIR } from "../core/systems/construir";
 import { demoObras } from "./obras-demo";
+import { rarezasGuerraOf } from "../core/events/rarezas/guerra";
 import { rarezasOf } from "../core/events/rarezas";
 import { demoHuertos } from "./huertos-demo";
 import { demoHecho } from "./hecho-demo";
@@ -1111,6 +1112,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       // Solo con `?demo=rarezas` (main.ts): no es parte del juego.
       const rz = sim && rarezasOf(sim);
       if (!sim || !rz) break;
+      // 9g: demoRareza("guerra") arma un choque parejo, uno perdido y el que volvió (events/rarezas/guerra.ts).
+      if (msg.caso === "guerra") {
+        rarezasGuerraOf(sim)?.demo();
+        afterCommand();
+        break;
+      }
       const mat = msg.caso === "gas" ? Mat.Hulla : msg.caso === "iman" ? Mat.Hierro : -1;
       if (mat >= 0 && sim.agents.count) {
         const m = sim.map, p0 = sim.agents.pos[0];
