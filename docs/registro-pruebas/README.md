@@ -26,7 +26,9 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-24 18:37](corridas/2026-12-24_183737_rapidas-parcial.md) | ⚡ rápidas (parcial) | 5b86307 | 60 / 0 | 1 min 3 s | — |
 | [12-24 18:13](corridas/2026-12-24_181325_rapidas-parcial.md) | ⚡ rápidas (parcial) | 8ff0135 | 28 / 0 | 1 min 10 s | — |
+| [12-24 18:11](corridas/2026-12-24_181117_rapidas-parcial.md) | ⚡ rápidas (parcial) | e64a38d | 88 / 0 | 3 min 37 s | — |
 | [12-24 18:04](corridas/2026-12-24_180423_rapidas-parcial.md) | ⚡ rápidas (parcial) | 636aefd* | 74 / 0 | 2 min 7 s | — |
 | [12-24 17:34](corridas/2026-12-24_173424_rapidas-parcial.md) | ⚡ rápidas (parcial) | 11425f6* | 95 / **1** | 4 min 55 s | 1 fallas nuevas |
 | [12-24 16:30](corridas/2026-12-24_163001_rapidas-parcial.md) | ⚡ rápidas (parcial) | 4fdab09 | 53 / 0 | 2 min 24 s | — |
@@ -35,8 +37,6 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-24 15:34](corridas/2026-12-24_153408_rapidas.md) | ⚡ rápidas | 6667acb | 1431 / **11** | 47 min 9 s | 1 fallas nuevas, 2 arregladas, +75 % |
 | [12-24 14:45](corridas/2026-12-24_144527_rapidas-parcial.md) | ⚡ rápidas (parcial) | 6667acb | 124 / 0 | 1 min 51 s | — |
 | [12-24 14:31](corridas/2026-12-24_143133_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9932e18 | 0 / **10** | 56.6 s | — |
-| [12-24 14:30](corridas/2026-12-24_143030_lentas-parcial.md) | 🐢 lentas (parcial) | 9932e18 | 0 / 0 | 17.0 s | — |
-| [12-24 14:30](corridas/2026-12-24_143011_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9932e18 | 1 / **10** | 1 min 24 s | 1 arregladas |
 | [12-24 14:26](corridas/2026-12-24_142650_rapidas.md) | ⚡ rápidas | 9932e18 | 1419 / **12** | 26 min 56 s | 12 fallas nuevas, +265 % |
 | [12-24 12:31](corridas/2026-12-24_123106_rapidas.md) | ⚡ rápidas | 94fdf3e | 1416 / 0 | 7 min 22 s | 1 arregladas, −6 % |
 | [12-24 11:11](corridas/2026-12-24_111100_rapidas.md) | ⚡ rápidas | 951b0a3 | 1415 / **1** | 7 min 52 s | 1 fallas nuevas, −0 % |
