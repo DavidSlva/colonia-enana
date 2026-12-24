@@ -75,7 +75,9 @@ export interface ConsultaHechos {
   *  - "uso:"      primera vez que se usa un saber (systems/vista): "uso:<saber>";
    *  - "sociedad:" la Voz, los bandos y la ronda (sociedad/);
    *  - "exterior:" lo que pasa fuera (fase 8, exterior/): rumores ("exterior:guerra", "exterior:peste"…), la hueste
-   *                ("exterior:hueste:aviso", ":llega", ":regalo", ":tributo", ":saqueo"), refugio y ayuda.
+   *                ("exterior:hueste:aviso", ":llega", ":regalo", ":tributo", ":saqueo"), refugio y ayuda;
+   *  - "criatura:" fauna fantástica y crianza (fase 8e, criaturas/): "criatura:<especie>:<qué>";
+   *  - "bestia:"   las Grandes (fase 8e, criaturas/grandes.ts): escalones, ofrenda, cacería, restos.
    * Una familia nueva se agrega a esta lista. Se combina con `kinds` (por lo común `[HechoTipo.Otro]`).
    */
   prefijo?: string;

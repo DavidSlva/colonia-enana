@@ -70,6 +70,7 @@ Cada gancho está descrito en las dos secciones que une. Si falta en una, es un 
 | Criaturas ↔ elaboración, saber y comida | Materiales de criatura (seda, cera, quitina, escamas, cuernos, restos de una Grande como pieza con nombre); saberes de rastreo y crianza; crianza y ofrendas cuestan comida (ECON-01) | "Criaturas fantásticas" (Materiales) y "Elaboración" | Diseño (23 dic, fase 8e) |
 | Criaturas → guerra (9) y magia | `AmenazaHook` y `LuchadoresHook` de la 9 (la bestia que asedia como bando `bestia`, criados que pelean), `bestiasDeClan` y `renombre` y `MagiaCriaturasHook` (origen obra o sierva, don, esencia, alMorir, ofrenda) | "Criaturas fantásticas" (Ganchos) | Diseño (23 dic); los usan la 9 y "Magia y dioses" |
 | Dioses y magia ↔ religión, saber, construcción, agua, huertos, criaturas, guerra | Las ofensas llegan por ganchos de cada sistema (`DiosesApi.ofender`, aviso en la tarjeta con `ofenderia`); los favores, castigos y marcas vuelven por `st.arcano` (`ArcanoGanchos`); las técnicas son saber del dominio "arcano" | "Magia y dioses" (Integración) | Diseño (23 dic 2026) |
+| Enfermería ↔ heridas, guerra, saber, construcción y zonas | La atención (quién, dónde, con qué) cambia la fiebre y decide el desenlace de la herida de muerte de la 9b (`EnfermeriaHook.desenlace`); el cuarto de curar se deduce (`CuartoFn.Curar`) y la colonia lo arma en la Zona.Curar del plano; saberes de curar con portadores; zonas y destinos de cuarto del jugador que el plano y las obras respetan (`zonasOf(sim)`) | "Enfermería y zonas" (reglas, tramos) y "Fase 9" (regla 10) | Diseño (23 dic 2026) |
 
 ### Números vigentes
 
@@ -922,6 +923,15 @@ La regla de diseño: cada sistema nuevo debe mostrar su estado en una pantalla d
 - **Calidades y "si alcanza".** Al abrir la partida, 8 s de prueba midiendo los cuadros de la vista que el jugador tiene, sin mover la cámara (si la pestaña está oculta y no se dibujó, no decide y vuelve a medir a los 20 s): en PC empieza por la **3D alta** (resolución entera, antialias, sombras cerca de la vista, 8 luces), en el celular por la **3D baja** (media resolución, sin sombras, 2 luces). Si no alcanza (cuadro p95 > 33 ms, más de 150 MB de GPU o menos de 4 GB de memoria) baja a la **3D mínima** (0,4 de resolución, un nivel debajo, agua opaca, colonos sin barba ni gorro); con menos de 20 fps en la mínima, sin WebGL2 o con dos pérdidas del contexto, queda el **2D** de siempre, congelado como respaldo. A los 5 minutos se mide otra vez (solo puede bajar). Lo decidido y su causa quedan en el registro de diagnóstico (tema "vista").
 - **El ajuste.** Menú → Sonido y avisos → **Vista: Auto / 3D alta / 3D baja / 2D** (debajo dice qué quedó y por qué). Se guarda en el teléfono.
 - **Qué falta (tramos 2b y 3).** Los modelos de todo lo que dibuja el 2D (marcas, agua y sus obras, bancales, objetos del saber, obras solas, piezas, ropa, señales…) llegan con la rama de modelos; mientras, el 3D muestra el terreno (con las marcas como tinte), colonos, animales y hogueras. Designar con atajos, información al pasar el ratón y paneles como columna en PC son del tramo 3.
+
+### Vista 3D: gráficos (2026-12-23)
+
+*Decisión "2026-12-23 · Vista 3D: gráficos" en `docs/decisiones.md`; dirección visual en `docs/experiencia/visual.md`. Pedido de David: "que se mejoren los graficos".*
+
+- **Qué se ve.** Cielo con degradado que cambia con la hora (mañana celeste, atardecer naranja, noche azul legible) y niebla del mismo color que funde el borde del mapa. Suelo sin damero: el color pasa suave de una casilla a otra, con manchas secas en el pasto y matas de pasto en PC. Paredes con estratos, tapa de lo cortado en pizarra con las menas y gemas a la vista. Agua que se mueve y refleja el cielo. Enanos más grandes y de colores vivos, con sombra de contacto; árboles y rocas con más silueta. De noche, cada hoguera tiene halo y alumbra fuerte alrededor.
+- **Cómo se maneja.** No hay controles nuevos: la hora la da el juego. Para revisar, `tres.html?hora=0..1` fija la hora y `?graficos=matas:0,niebla:1…` prende o apaga cada efecto.
+- **Calidades.** Alta (PC): todo, con sombras suaves ajustadas a lo que se ve y matas de pasto. Baja (celular): cielo, niebla, contacto, halos, borde y agua viva, que no cuestan más (medido); sin sombras ni matas. Mínima: solo los halos del fuego. El bloom de posproceso queda apagado (medido: +44 % del cuadro).
+- **Dónde está.** `src/tres/aspecto.ts` (puro: cielo por hora, ruido, colores vivos, qué lleva cada calidad), el bloque "Aspecto (gráficos)" de `src/tres/motor.ts`, el suelo y las paredes en `src/tres/malla.ts`.
 
 ## Agua, viento y energía
 
@@ -5279,6 +5289,7 @@ Cada ficha dice qué se ve **en 3D** (modelo low-poly por código, color por vé
 - **W10 · El campamento enemigo** (al acampar una hueste en el mapa local). *Vista:* tiendas con el color de su cultura (otra forma que las de los forasteros: más bajas y apiñadas), su estandarte, fogatas y el jefe con su tocado; los suyos van y vienen; de noche las fogatas se ven desde la ladera. Se dibujan hasta 40 enemigos; el resto es "y 30 más en el campamento" en su tarjeta. *Mecánica:* la tarjeta dice quiénes son, cuántos, qué piden, cuánta comida les queda ("aguantan unos 4 días") y la razón. *Historia:* queda la marca "donde acamparon los Rok".
 - **W11 · La vara del enviado**. *Vista:* un forastero solo, sin armas, con una vara alta con cintas, que camina a la piedra del trato; los nuestros no lo tocan. *Mecánica:* trae la razón y lo que quieren (regla 2); matar o retener a un enviado es el peor agravio (todos los clanes lo saben y suben sus ganas). *Historia:* el enviado que se quedó a vivir.
 - **W12 · La prenda de paz**. *Vista:* el joven de otro pueblo, con ropa de otro tinte que año a año se va pareciendo a la nuestra (ropa de la 6g); el nuestro allá no se ve en el mapa local (está en su ficha y como un punto en la tierra del clan en el mapa del mundo). *Mecánica:* regla 6. *Historia:* "La prenda que no quiso volver" (suceso raro), las parejas, la lengua prestada.
+- **Ficha de vista del tramo 9a (cartas, 2026-12-23).** Lo nuevo de 9a se ve en cartas del sistema de siempre, sin panel propio (el panel ⚔ es de 9f, que lee `Snapshot.guerra`): *Recelo* (información, sin pausa: "Los X nos miran raro", con las tres causas mayores en "¿Por qué?"); *Afilan hachas* (amenaza, pausa: la causa mayor, "Mandar un regalo (62 → 45)" con el número que baja, y "Esperar"); *Un enviado de los X* (amenaza: la razón entre comillas con el hecho y su año, lo que piden en números; Dar lo que piden / Ofrecer otra cosa / No, "No" por defecto a los 2 días; "¿Por qué?" con las partes); *Los X nos declaran la guerra* (mala, con la razón y cuándo puede llegar la hueste); *Paz con los X* (los términos en una línea cada uno; Aceptar / Pedir otros términos / Seguir la guerra); *Boda entre linajes* y la prenda que llega o vuelve (información). En 384 px y en Pixel 7 la carta del enviado cabe sin desplazar con sus tres botones de 48 a 56 px de alto. En el mapa (3D) la hueste es la de la 8c; la vara del enviado (W11) y la ropa de la prenda (W12) quedan como deuda de vista de 9f.
 - **W13 · Caídos y secuelas**. *Vista:* el caído en el suelo con la venda roja y alguien de rodillas a su lado; el cojo con muleta (paso distinto), el de un ojo con parche, la mano envuelta, la cicatriz (una franja más clara en la cara). *Mecánica:* regla 10. *Historia:* epítetos y pensamientos largos.
 - **W14 · La piedra de los caídos** (obra sola después del primer muerto en guerra, junto a las tumbas). *Vista:* una piedra alta con una muesca por muerto, y sus nombres grabados cuando hay runas (era 3); los parientes se paran ahí en los aniversarios. *Mecánica:* alivia la pena de las viudas que la visitan; el día de la batalla se vuelve una fecha que se recuerda (fase 7, ritos). *Historia:* los nombres quedan aunque ya nadie recuerde la guerra; una piedra así en una ruina (8b) cuenta una guerra antigua.
 - **W15 · Los cautivos**. *Vista:* enanos de otro tinte con un cordón en la muñeca, que comen y duermen en un rincón apartado con un guardia cerca. *Mecánica:* regla 10. *Historia:* el cautivo que se volvió amigo.
@@ -5391,6 +5402,247 @@ Como en la fase 8: primero un **tramo 0** chico que escribe solo el contrato (ti
 
 Tomar la ciudad de un clan para hacerla nuestra (el vasallaje sí entra; la conquista va con la fase 10 si David la quiere, ver las preguntas), las guerras entre bandos dentro de una misma ciudad (la 7 ya tiene revueltas), la logística fina (raciones por día de la hueste propia: va con la comida que lleva y vuelve si se acaba) y el asedio con máquinas (ariete y torre, con la era 4 en la fase 10).
 
+## Enfermería y zonas (2026-12-23, diseño de vista y profundidad, antes del código)
+
+Escrita el 23 de diciembre de 2026 por el agente de diseño de "vista y profundidad" (cimiento 19), a pedido de David: *"Quiero que puedan morir, pero para eso tenemos que desarrollar todo el tema de enfermería, zonas en general, etc"*. Decisión en `docs/decisiones.md`, "Enfermería y zonas (diseño y tramos)". *Cimientos 7, 13, 14, 16, 17, 18, 19 y 21; el 5 en su forma nueva: todo se ve en 3D y se marca con el dedo y con el ratón.* Sin código de juego todavía: esta sección es el plano para que varios agentes trabajen en paralelo con la fase 9, MD1, criaturas C0 y los gráficos 3D sin pisarse.
+
+### La idea en una frase
+
+**Morir pasa a depender de lo que la colonia hizo por el herido.** Hoy la fiebre mata o no según haya "una hoguera encendida" y "alguien que sabe de medicina" en algún lugar de la colonia; con la enfermería, alguien con nombre **va**, **limpia, cose o entablilla** con lo que sabe, en un **cuarto de curar** que se deduce de lo que tiene (camas limpias, agua, luz), con un **remedio** que alguien juntó o coció, y la **calidad de esa atención** sale de causas que se leen (cimiento 21). Cuando alguien muere, la carta dice qué se hizo, quién lo hizo y qué faltó; y por eso, recién entonces, las muertes duras de la fase 9 se encienden. Las **zonas** son la otra mitad: casi todas las deducen los enanos solos (cuartos y plano); el jugador marca pocas, de un toque sobre un cuarto o arrastrando un rectángulo, nunca casilla por casilla.
+
+### Qué hay hoy en el código (auditoría, `1cf5a09`)
+
+| Qué | Dónde | Estado |
+| --- | --- | --- |
+| Heridas leve y grave, convalecencia, reabrir la herida | `src/core/events/effects.ts` (`injure`), `Injury` en `events/state.ts` (`g`, `u`, `w`, `f`, `o`) | Hecho. La grave no deja trabajar; nadie la atiende: solo pasa el tiempo |
+| Fiebre: aviso y desenlace | `src/core/events/heridas.ts` (`WOUND`, `feverRisk`, `runWounds`) | Hecho. Riesgo 45 % − hoguera (15) − curandero (20) − hierba (5) + anciano (15), piso 20. "Curandero" = cualquiera con medicina ≥ 3 vivo y sano, **esté donde esté**: no va, no hace nada |
+| Frío de los mayores | `heridas.ts` (`exposeCold`) | Hecho |
+| Otras muertes | hambre (`systems/needs.ts`), sed (`systems/agua.ts`), accidente de caravana (`comercio/caravana.ts`), vejez (`people/life.ts`); `DEATH_CAUSES` en `people/people.ts` ya tiene "enfermedad" sin uso | Hecho; "enfermedad" sin usar |
+| Durezas que matan | `eventosMatan` y la red de seguridad (`content/director.ts`); dificultad calmo / clásico / caótico (`content/dificultad.ts`) | Hecho. Refugio (calmo) no mata por sucesos |
+| Oficio de medicina | `SKILLS` en `people/api.ts` | Existe, pero **ningún trabajo lo usa**: solo sube con sucesos raros (`content/rarezas2.ts`) |
+| Saber médico | `hierba_herida` ("Hierba de la herida", dominio salud, desbloquea `curar`) en `content/saber.ts`; dominio "salud" en `saber/api.ts` | Uno solo, multiplicador invisible (−10 complicaciones, −5 fiebre); su `pendiente` dice "El rincón del curandero con sus manojos" |
+| Vista del herido | `FLAG_VENDA` (worker) y la venda en `tres/modelos/colono.ts` | Hecho (venda en la frente) |
+| Enfermedades de personas | `era_fiebre` (bandera de la crisis de era, `content/eras.ts`), pestes de fuera (`exterior/`), pestes de los bancales (`huertos.ts`) | No hay enfermedad de personas que se contagie ni se cure |
+| Herida de muerte, secuelas, caídos | Contrato de la fase 9: `Grado`, `Golpe.avisoHoras`, `secuela`, `HORAS_HERIDA_MUERTE` en `guerra/api.ts`; `herida()` en `guerra/formula.ts` | Solo contrato; 9b lo implementa "al final de `events/heridas.ts`" |
+| Camas y su reparto | `systems/obras.ts` (jergón, rincón, nicho; reparto del alba) | Hecho |
+| Función del cuarto deducida (13d) | `obras.funcion` y `CuartoFn` (`content/obras.ts`: Familia, Común, Corro, Taller, Revuelto, Cocina, Despensa); `geometria` (relleno ≤ 64 casillas, ≤ 4 bocas) | Hecho, sin guardar. **No hay cuarto de curar** |
+| Plano de la colonia | `systems/plano.ts`, `Zona` en `content/plano.ts` (Núcleo, Dormitorios, Despensa y leña, Talleres, Huertos, Agua, Tumbas), capa 🗺 en `client/plano-draw.ts`, órdenes ⊘ Aquí no / Permitir / ↺ Rehacer | Hecho. Su ficha 15 deja fuera "zonas dibujadas a mano y mover una zona arrastrándola" |
+| Sitio ideal | `systems/sitio.ts` (`evaluarSitio`): humo, chispas, luz, olor de la tina, despensa seca, leña a cubierto, tumbas apartadas | Hecho; no evalúa sitio de curar |
+| Marcas del jugador | `Mark` en `map.ts` (Excavar, Escalera, Quitar, Pulir, Muro, Suelo, Grabar); barrido `systems/marcas.ts` | Hecho. **Ninguna marca de zona** |
+| Herramientas | `Tool` en `client/input.ts` (rectángulo al arrastrar; toque para hoguera, chimenea, cisterna); `main.ts` (`setTool`, `pickTool`, menú 🔨); en 3D, `tres/motor.ts` (`Rect3`, `alPrevia`, `alConfirmar`: el rectángulo sobre el nivel del corte) | Hecho. Sin relleno de cuarto de un toque ni herramienta de zona |
+| Almacén y estantes | `sim.stock` (cuentas de la colonia), objetos `OBJ_ESTANTES` y `OBJ_VASIJAS` (`systems/vista.ts`) que deducen la despensa; pilas de la 6g | Hecho. No hay zonas de almacén con filtros (y no las queremos: ver abajo) |
+| Brebajes | Ficha M4 "La Mezcla" (ungüento, brebajes) del diseño de magia, tramo MD4 | Diseño |
+
+**Lo que falta:** que curar sea un trabajo con persona, lugar, cosa y tiempo; el cuarto de curar; saberes de curar con portadores; remedios que se juntan; infección que dependa del cuidado; calidad de la atención con causas; secuelas que dependan de cómo se trató; triage; enfermedades de personas; las zonas que marca el jugador y su herramienta en 3D.
+
+### Qué funciona y qué frustra en otros juegos
+
+Leídas hoy: rimworldwiki.com "Medicine", "Doctoring" y "Zones" respondieron. **dwarffortresswiki.org dio 429** (Too Many Requests) en "Hospital" y "Health care": lo de Dwarf Fortress sale de una búsqueda con fragmentos de esas páginas y de sus discusiones, y de lo que ya sabíamos.
+
+- **Dwarf Fortress.** El hospital es una **zona** que el jugador dibuja; adentro van camas, mesas (cirugía) y bancos de tracción (fracturas complejas: mesa + mecanismo + cuerda o cadena). La zona **pide** hilo, tela, tablillas, muletas, yeso, cubos y jabón. Nada se hace sin **diagnóstico**: un diagnosticador "receta" y después cada oficio (vendar, coser, componer huesos, cirugía) hace lo suyo; el agua la traen en cubos y el jabón baja la infección. Existe un "jefe médico" cuyo papel la wiki misma discute. *Funciona:* la cadena de oficios, que la herida tenga partes (un hueso roto pide cosas distintas que un corte), las secuelas para toda la vida, el hospital como lugar con cosas. *Frustra:* el paciente "olvidado" en tracción un año, el diagnosticador que no aparece, la lista de suministros que nadie sabe que falta, el que no se puede curar y ocupa la cama hasta morir, y que todo pase sin que se vea por qué.
+- **RimWorld.** La **calidad de la atención** es una cuenta: habilidad del médico (20 % a nivel 0, 110 % a 10, 155 % a 20) × potencia del remedio (sin 30 %, herbal 60 %, normal 100 %, superior 160 %), +10 % por cama de hospital, ×0,7 si se atiende a sí mismo, ×0,75 a 1,25 de azar, con tope por remedio (70 % sin o con herbal). La **infección** sale de esa calidad por el modificador de limpieza del cuarto (100 % al aire libre; ~30 % en un cuarto limpio). Las enfermedades son una **carrera** entre la gravedad y la inmunidad, que la atención frena. El médico elige por un orden fijo (primero quien se desangra en menos de 18 h, después el más cercano) que **no mira la gravedad**: la wiki recomienda hacer triage a mano. Prótesis y cirugías con éxito según habilidad, luz y limpieza. *Funciona:* la cuenta es legible y cada factor se puede mejorar con algo que se ve; el caído que se rescata; la carrera contra la infección da tensión con tiempo para actuar. *Frustra:* la microgestión (qué remedio para quién, camas médicas asignadas, encender y apagar "médico" en el horario), el triage manual, y las **zonas y áreas pintadas casilla a casilla** (almacén con filtros, área permitida, hogar, techo, nieve), con expandir y encoger, que en una pantalla chica son imposibles; el área permitida que bloquea sin que se entienda.
+- **Going Medieval.** Los cuartos se reconocen por lo que tienen (dormitorio, sala, hospital con camas) y la zona de almacén se pinta. *Funciona:* el cuarto deducido (lo mismo que ya hacemos, 13d). *Frustra:* el almacén con filtros por casilla.
+- **Timberborn.** Casi no hay zonas: el **distrito** es el área de trabajo de un centro, y lo demás lo deciden los edificios. *Funciona:* una sola noción de área, grande y que se entiende. *Frustra:* poco, porque casi no se marca.
+- **Lo nuestro.** La cadena de DF (limpiar, coser, entablillar; el hospital con cosas) con la cuenta legible de RimWorld, pero **sin pedir nada a mano**: la colonia arma el cuarto de curar sola, el curandero va solo, el triage sigue una regla fija que se dice, y el jugador decide lo que pesa (a quién primero si se lo pide, amputar o no, aislar o no). Zonas: lo de Timberborn y Going Medieval (pocas, grandes, deducidas); nada de filtros de almacén ni áreas permitidas.
+
+### Zonas en general: las reglas
+
+1. **Tres clases de zona, y solo una la marca el jugador.**
+   - **Deducidas (no se marcan):** la función de cada cuarto (13d, `obras.funcion`): dormitorio, sala común, corro, taller, revuelto, cocina, despensa y, nuevo, **cuarto de curar** (regla E2). Nacen y cambian con lo que el cuarto tiene.
+   - **Del plano (las pone la colonia):** las parcelas de 5 × 5 de `plano.ts` (núcleo, dormitorios, despensa y leña, talleres, huertos, agua, tumbas, reserva) y, nueva, **Zona.Curar** (8): una parcela pegada al núcleo, seca, sin humo, lejos de tumbas y de la tina, con agua a 6 casillas como mucho. Ya se vetan (⊘ Aquí no).
+   - **Del jugador (pocas, siempre ganan):** el **destino de un cuarto** ("Este cuarto es para…": dormir, curar, guardar, trabajar, comer, aislar) y cuatro **zonas de suelo**: **Huerto** (las de hoy: bancales), **Aquí no** (la de hoy del plano, ahora también para obras sueltas), **No pasar** (peligro: la galería que se derrumba, el lago de lava; los enanos la rodean salvo para huir o rescatar) y **Adentro** (dónde se refugia todo el mundo cuando suena la campana: lo usa la postura "Cerrar la boca" de la 9b; sin zona, adentro = bajo tierra lejos de las bocas). Nada más: **no hay zonas de almacén con filtros** (lo común se cuenta en pilas y los estantes los pone la colonia, cimiento 21) ni **áreas permitidas** por persona (cimiento 17).
+2. **Lo del jugador manda y se dice.** Un cuarto con destino conserva la función aunque falte algo; la tarjeta dice lo que falta ("Cuarto de curar · lo marcaste tú · falta: agua cerca"). El plano no pone otra zona encima de una del jugador (lo mismo que hoy con las marcas). Las obras solas no se ponen en "Aquí no" ni en "No pasar" (13b), y en un cuarto con destino solo ponen lo que el destino pide (camas de curar en el de curar, estantes en el de guardar).
+3. **Todo en rectángulos o cuartos, nunca casilla por casilla.** Una zona de suelo es una lista de hasta 8 rectángulos en un nivel; un destino es una casilla llave del cuarto (como `cuarto(pos)` usa la primera cama) que se rehace con `geometria`. Tope de 64 zonas del jugador por ciudad: llegar al tope es una señal de diseño, no del jugador.
+4. **Se mueven y se borran con un toque.** La tarjeta de una zona tiene **Mover** (el contorno sigue al dedo o al ratón y se suelta: un toque confirma), **Agrandar** (arrastrar una esquina) y **Quitar**. Quitar un destino devuelve el cuarto a lo deducido.
+5. **Ninguna zona obliga a volver.** Una zona nunca necesita mantenimiento: si el cuarto cambia (se tapia, se agranda), el destino se mantiene mientras su llave siga en un cuarto cerrado; si no, se quita sola con una línea ("El cuarto de curar ya no está cerrado: se quitó su destino").
+
+### Con el dedo y con el ratón (la vista 3D)
+
+En el menú 🔨, una fila **🗺 Zonas** (junto a la capa 🗺 Plano de hoy, que pasa a ser su primera opción) abre una tira de cinco botones de 44 px: **Cuarto**, **Huerto**, **Aquí no**, **No pasar**, **Adentro**. Mientras la tira está abierta, la capa de zonas se ve.
+
+- **Cuarto (relleno de un toque):** se toca el suelo de un cuarto cerrado; se tiñe entero (la misma `geometria` de `obras.ts`, que ya rellena hasta 64 casillas con 4 bocas) y sale una hoja corta "¿Para qué es este cuarto?" con seis botones (Dormir, Curar, Guardar, Trabajar, Comer, Aislar) y debajo la función deducida de hoy ("Hoy es: dormitorio de Durna y Ovo"). Un toque decide. Si el suelo tocado no es un cuarto cerrado, la hoja lo dice en una línea ("Esto es una galería abierta: cierra el cuarto o marca un rectángulo") y ofrece **Marcar rectángulo**.
+- **Huerto, Aquí no, No pasar, Adentro (arrastre):** en el celular, un dedo arrastra un rectángulo sobre el nivel del corte (el mismo `Rect3` de `tres/motor.ts`, con su color); dos dedos siguen moviendo la cámara y cancelan el rectángulo (como hoy). Al soltar, el rectángulo queda en vista previa con dos botones flotantes **✓** y **✕** de 44 px junto a su esquina (en el celular el pulgar tapa el dibujo: confirmar después de mirar). Con el ratón: arrastrar con el izquierdo y soltar confirma; **Mayús + arrastrar** suma un rectángulo a la zona tocada, **Ctrl + arrastrar** lo resta. En el celular, sumar es arrastrar empezando dentro de la zona; restar, desde la tarjeta (**Recortar**).
+- **Varios niveles:** la zona vive en el nivel del corte. "Adentro" y "No pasar" ofrecen en su tarjeta **También abajo** (copia al nivel de abajo el mismo rectángulo, recortado a lo caminable).
+- **Mover y borrar:** tocar una zona (con la tira abierta, o tocar su poste con la capa cerrada) abre su tarjeta con Mover, Agrandar, Recortar y Quitar.
+- **Teclado (PC):** `Z` abre la tira; `1`–`5` eligen; `Supr` quita la zona bajo el cursor; `Esc` cancela.
+
+Ningún gesto pinta casillas sueltas. Lo más fino que se marca es un rectángulo de 1 × 1, que en el celular se hace con un toque (sin arrastrar) y la confirmación.
+
+### Cómo se ven en 3D
+
+- **Capa cerrada (lo normal):** las zonas no se ven salvo por su **poste**: una estaca baja de madera con una tablilla del color de la zona y su ícono tallado, en la boca del cuarto o en la esquina del rectángulo (un modelo instanciado por zona, `poste_zona`). El cuarto de curar se reconoce además por lo que tiene (camas claras, cubo, manojos colgados: fichas E5 a E7). "No pasar" lleva siempre su borde de piedras pintadas de rojo apagado en el suelo: es un peligro y se ve sin capas.
+- **Capa abierta:** el suelo se tiñe con alfa 0,18 y borde fino del color: Huerto verde, Aquí no gris con rayas, No pasar rojo apagado, Adentro ámbar, y los destinos de cuarto con el color de su función (los mismos de la lente de cuartos: curar en blanco hueso con una cruz de dos varas). Las zonas del plano (deducidas) se ven más tenues y punteadas; las del jugador, llenas: así se distingue lo que decidió la colonia de lo que decidió el jugador. Letra de 12 px con el nombre en la primera casilla, siempre de cara a la cámara.
+- **Vista previa:** el rectángulo en curso es el de hoy (`rect` de `motor.ts`); el cuarto a punto de rellenarse se tiñe al tocar, antes de la hoja.
+
+### La enfermería: las reglas
+
+**E1. Curar es un trabajo con persona, lugar, cosa y tiempo.** Un trabajo nuevo, **atender** (`JOB_ATENDER`, oficio medicina), nace solo por cada herido que lo necesita (no por marca): el curandero va hasta el herido o, si el herido puede moverse o alguien lo lleva, al cuarto de curar. Atender dura de media hora a dos horas de juego según el tratamiento y deja la herida **atendida** con una **calidad** (regla E5). Un segundo trabajo, **llevar** (`JOB_LLEVAR`, cualquiera adulto y sano, prefiere familia), mueve al caído o al herido grave que no anda hasta la cama de curar (o a su cama si no hay cuarto de curar). Los dos entran al tablero de trabajos de siempre: con "Cuánto hacen solos" en su nivel más bajo, siguen (curar no es una obra).
+
+**E2. El cuarto de curar se deduce.** `CuartoFn.Curar` (8): un cuarto cerrado con al menos una **cama de curar** (la cama con manta clara y cabecera, que pone la colonia o el jugador marca con el destino "Curar") y sin taller, tina ni fuego de cocina adentro. Sus cuatro condiciones (cada una con su línea en la tarjeta y su punto de atención, regla E5): **camas limpias** (las mantas se gastan con la sangre: cada herida grave atendida ensucia la cama; la colonia la lava sola si hay agua), **agua a mano** (cubo o cántaro en el cuarto, o agua a 6 casillas), **luz** (hoguera a la vista o, con las eras, candil) y **limpio** (sin humo, sin olor de la tina, sin tumbas a 8 casillas, sin comida podrida). Sin cuarto de curar se atiende igual, en la cama del herido o en el suelo, con menos puntos de lugar.
+
+**E3. La colonia lo arma sola, con su necesidad y su causa (13a, 13c).** Necesidad medible: la primera herida grave del año en una colonia con alguien de medicina ≥ 1 o con la Hierba de la herida. Entonces el planificador pide el **rincón del curandero** (objeto `OBJ_CURA`: un banco bajo con manojos colgados y un cubo, el que ya prometía la ficha de la Hierba de la herida) y una **cama de curar** por cada 15 enanos (mínimo una), en la Zona.Curar del plano, con `evaluarSitio` ("seco, sin humo, cerca del agua, lejos de las tumbas"). Se ve antes como fantasma con su causa ("Ovo pidió un rincón para curar: Brom se hirió y no había dónde atenderlo"), se deshace con Quitar, Mover, No aquí y Así no, como toda obra sola. Si el jugador ya dio el destino "Curar" a un cuarto, la colonia pone las cosas ahí.
+
+**E4. Quién cura: oficio y saber con portadores (cimiento 14).** Cura quien tiene **medicina** (el oficio, que por fin sube con cada atención) y lo que puede hacer depende de los **saberes de curar** que porta. Sin portador, la cama de curar y la tablilla se usan pero no se saben hacer: el que atiende solo limpia. Saberes (dominio salud, al final de `content/saber.ts`; nombres propios):
+
+| Saber | Era | Abre | Pide |
+| --- | --- | --- | --- |
+| (ninguno) | Piedra Viva | **Lavar y apretar**: limpiar con agua y apretar la herida con un trapo o musgo | — |
+| Hierba de la herida (existe) | Asentamiento | **Musgo de herida** como remedio (pila que se junta en lugares húmedos: recolección, el lugar importa) | Ojo para los hongos (recolección) |
+| **Hueso derecho** | Piedra Viva | **Entablillar**: tablilla de madera o hueso (forma nueva de la 6g) | Lasca y filo |
+| **Hilo en la carne** | Asentamiento | **Coser** un corte con aguja de hueso y tendón | Ojo en el hueso (`aguja_hueso`) |
+| **Agua que hirvió** | Asentamiento | Lavar con agua hervida en vasija: la infección baja un tramo | Barro cocido, Fuego guardado |
+| **Mirar antes de tocar** | Asentamiento | **Ver la herida**: la ficha del herido dice su pronóstico (qué necesita y cuánto riesgo) antes de atender; sin él, solo "Está mal" | Hierba de la herida, medicina 3 |
+| **Cuchillo limpio** | Bronce y Runas | **Cortar para salvar**: sacar la punta de flecha, abrir el absceso, **amputar** (con carta, regla E9) | Agua que hirvió, metal |
+| **Sacar la sangre mala** (saber equivocado) | Bronce y Runas | **Sangrar al febril**: la colonia lo cree remedio; en verdad sube el riesgo (−1 tramo de atención); lo desmiente **"La sangre no se saca"** cuando un curandero con medicina 6 ve morir a tres sangrados | Lo descubre quien cree en espíritus (fase 7); raro |
+| **Pata de roble** | Bronce y Runas | Prótesis de madera para el pie o la pierna (pieza de la 6g con autor) | Madera que encaja |
+| **Mano de bronce** | Hierro y Reinos | Prótesis de metal: la mano torpe vuelve a cargar | Fundición |
+| **Casa de curar** | Gremios | El cuarto de curar grande (varias camas, curandero fijo, jabón de ceniza y grasa como remedio que se hace) | Gremios |
+| **El libro del que cura** | Pólvora e Imprenta | El saber de curar se enseña sin maestro (como el resto del saber en esa era) | Imprenta |
+
+Los brebajes de la magia (ficha M4, MD4: ungüento, sueño hondo) entran como **remedios** más (regla E6) cuando existan, sin que la enfermería dependa de ellos.
+
+**E5. La calidad de la atención sale de causas que se leen (cimiento 21).** Cada atención suma **puntos** (enteros, de 0 a 100):
+- **Mano** (0–40): nivel de medicina × 4, tope 40.
+- **Saber** (0–15): 15 si sabe hacer lo que la herida pide (coser el corte, entablillar el hueso); 5 si solo lava y aprieta.
+- **Lugar** (0–25): cama de curar 10, agua a mano 5, luz 5, limpio 5 (regla E2). En el suelo al raso: 0.
+- **Remedio** (0–20): nada 0, musgo 10, agua hervida +5, ungüento de la Mezcla 15, jabón (Gremios) +5; tope 20. La calidad del remedio (si es pieza o pila con grado, 6g) suma o resta 2.
+- **Ánimo y cansancio** (−10–0): curandero agotado, con hambre o en crisis.
+- **Suerte chica:** ±8 puntos que mueven como mucho un grado, y se dice ("le tembló la mano").
+- **Grados:** **torpe** (< 30), **sencilla** (30–54), **buena** (55–79), **de maestro** (≥ 80). La tarjeta de la herida nombra las **dos causas que más pesaron y la que faltó**: "Atención buena: Ovo sabe coser y la cama estaba limpia; faltó agua cerca".
+
+**E6. Infección contra cuidado: dos momentos, no una carrera continua.** Para no recorrer cada herida cada tick y para que se entienda, la herida grave tiene los dos momentos de hoy (`heridas.ts`):
+1. **¿Se complica?** (a los 1,5 días): `empeoraPct` de hoy × (100 − atención) / 100, más el anciano; sin atender, igual que hoy. Una herida atendida "de maestro" casi nunca se infecta; una sin atender, como hoy.
+2. **¿Mata la fiebre?** (2 días después): `feverRisk` cambia sus dos términos fijos (hoguera −15, curandero −20) por **la atención de la fiebre** (el curandero vuelve a atender: lavar, bajar la fiebre, remedio): riesgo = 45 − atención × 35 / 100 + anciano 15, piso 10 en clásico y 20 en caótico. Sin enfermería instalada, `feverRisk` da exactamente lo de hoy (misma semilla, mismo `stateHash`).
+La atención se repite: cada medio día de fiebre sin atender, la ficha lo dice en rojo ("Nadie la atendió hoy").
+
+**E7. Las heridas tienen clase, y la clase pide un tratamiento.** Al herir (`injure`, `Golpe.de`) se anota una clase: **corte** (pide coser), **hueso** (pide entablillar), **golpe** (reposo), **quemadura** (agua y musgo), **mordida** (lavar: se infecta el doble), **flecha o punta** (sacarla: Cuchillo limpio). Sin el tratamiento que pide, la atención pierde los 15 de saber y la herida queda más tiempo (el hueso sin tablilla tarda el doble y deja cojera).
+
+**E8. Secuelas que dependen de cómo se trató.** La fase 9 decide que una de cada tres graves deja secuela (`Golpe.secuela`); la enfermería decide **cuál y cuánto**: el hueso entablillado con atención buena o de maestro **no** deja cojera (la secuela baja a "cicatriz"); mal entablillado, cojera; el corte sin coser, cicatriz grande; la mordida infectada, mano torpe. Cojera y mano torpe cambian oficios (9b) y piden cosa: **muleta** (forma nueva de la 6g, la hace el tallador sola cuando hay un cojo; con ella, el cojo vuelve a trabajar sin cargar), **pata de roble** y **mano de bronce** por era (prótesis: piezas con autor y desgaste, cimiento 21; quien la lleva gana a veces el epíteto, "Brom Pata-de-Roble").
+
+**E9. Cortar para salvar (decisión trascendental).** Desde Cuchillo limpio, una herida de mano o pierna con fiebre que no cede puede **amputarse**: carta de dos caminos con la cuenta ("Si se corta: 1 de cada 10 muere y queda sin la pierna. Si no: 4 de cada 10 mueren"). Es la única decisión médica del jugador además del triage; el resto lo hacen solos.
+
+**E10. Triage: una regla fija que se dice, y un toque para cambiarla.** Con más heridos que curanderos libres, el orden es: (1) **de muerte**, el de menos horas primero; (2) **con fiebre sin atender hoy**; (3) **graves sin atender**; (4) leves. Empates: niños, después quien porta un saber único, después el orden del mapa. La ficha de cada herido dice su lugar ("Lo atiende Ovo después de Durna"). El jugador puede tocar **Primero a {n}** en la ficha o en la carta (un herido a la vez, dura hasta que lo atiendan). Con muchos heridos (más de 6), la carta se agrupa ("Seis heridos tras la batalla del vado: Ovo y Ulda atienden primero a Brom, que puede morir esta noche").
+
+**E11. Enfermedades (con el caos, sin vaciar la colonia).** Tres enfermedades de personas, cada una con **causa que se lee después** y una **señal** en el mundo: **tos** (la trae una caravana, refugiados o una criatura; se pega por cuarto con mucha gente: D9 de "un juego desquiciado"), **fiebre de charca** (agua quieta cerca de las camas; el lugar importa), **mal de tripa** (comida podrida o agua sucia: D3). Mismo esquema de dos momentos (se agrava / sana) con la atención en vez de la carrera de inmunidad de RimWorld; el destino de cuarto **Aislar** corta el contagio. La muerte por enfermedad (`"enfermedad"` de `DEATH_CAUSES`, hoy sin uso) solo alcanza a los débiles (anciano, niño chico, herido) y solo fuera de calmo; nunca más de una por día; la crónica la nombra ("la tos del año 14").
+
+### Cómo esto habilita la muerte
+
+La regla general: **una muerte por herida o enfermedad la decide la atención que hubo**, y la carta lo cuenta. Las muertes duras **no se encienden antes de que la enfermería exista** (tramo E1 unido): hasta entonces todo queda como hoy y la herida de muerte de la 9b baja a grave con secuela en todas las dificultades (regla de los tramos, abajo).
+
+| | Calmo | Clásico | Caótico (o "Desquiciado", si David lo acepta) |
+| --- | --- | --- | --- |
+| Fiebre de herida grave (hoy) | No mata (como hoy: refugio) | Mata según la atención (E6), piso 10 % | Piso 20 %; la fiebre puede llegar sin carta previa si la herida estaba a la vista (D2 del desquiciado), pero el desenlace siempre deja 1 día |
+| Herida de muerte (9b) | No existe: baja a grave con secuela | **Muere si nadie la atiende a tiempo**: el caído vive de 6 a 24 h; si un curandero lo atiende antes, el riesgo es 60 − atención × 50 / 100 (piso 5); si nadie, muere al vencer el plazo | Igual que clásico con ventana de 1 a 6 h, y la muerte en el lance que ya dice la carta de la postura |
+| Desangrarse (nuevo, con E7) | No | No | Un corte grave sin apretar en 2 h pasa a herida de muerte |
+| Enfermedad (E11) | Nadie muere | Solo los débiles, con aviso de 1 día | Solo los débiles, sin carta previa (la señal es la tos que se oye y se ve) |
+| Amputación (E9) | Riesgo 0 | Riesgo según atención | Igual |
+
+**La causa que se lee.** La carta de muerte arma su porqué con las cláusulas verdaderas del momento (como el precio del comercio): **qué lo hirió** (`Injury.o` o `Golpe.de`), **qué se hizo** ("Ovo le cosió la herida en el suelo de la galería"), **qué faltó** ("no había cama de curar ni agua cerca; nadie sabía entablillar") y, si hubo triage, **a quién se atendió antes** ("Ovo estaba con Durna, que vivió"). La crónica guarda la cadena (`Eslabon` de MD0) para el "¿Por qué?": "Murió Brom: el hacha Durnak en el vado → la herida de muerte → Ovo llegó a las 9 horas → sin agua, la atención fue torpe".
+
+**Conexión con la fase 9 y con el caos.** La 9b sigue haciendo el golpe, el caído y la carta de la herida de muerte (regla 10); **el desenlace se lo pregunta a la enfermería** (`EnfermeriaHook.desenlace`). La "pregunta F" del desquiciado (ventana en clásico, muerte en el lance) queda como una sola fila de la tabla y se responde con la pregunta 1 de abajo. Las cadenas D2 (fuego), D3 (comida podrida), D8 (furia) y D9 (tos de la caravana) de la propuesta terminan aquí: su daño es una herida o una enfermedad que la enfermería atiende o no, así que la muerte siempre tiene una persona que llegó o no llegó.
+
+### Fichas de vista (cimiento 19)
+
+- **E-V1 · El rincón del curandero** (`OBJ_CURA`). *Vista:* banco bajo de piedra con manojos de musgo colgados de una cuerda (verde que se oscurece al secarse) y un cubo de madera con agua (el agua se ve). *Mecánica:* E3, remedio y agua a mano. *Historia:* quien lo armó queda en la tarjeta; olvidada la Hierba, el musgo sigue colgado y nadie sabe cuál sirve. *Momento:* "Ovo cuelga el primer musgo".
+- **E-V2 · La cama de curar.** *Vista:* el jergón con manta **clara** y cabecera de dos piedras; se mancha (manchas rojo oscuro, tres grados) con cada herida y vuelve a clara al lavarla (la manta tendida al lado, mojada). *Mecánica:* E2. *Historia:* "La cama donde curaron a la Voz".
+- **E-V3 · El curandero trabajando.** *Vista:* arrodillado junto al herido con la vasija o el hilo en la mano (`Hand` de `src/art/dwarf.ts` → partes nuevas de `colono`); al coser, un hilo fino; al entablillar, dos varas. *Mecánica:* E1. *Momento:* la primera cosida, la primera tablilla.
+- **E-V4 · El herido tratado.** *Vista:* la venda de hoy (`FLAG_VENDA`) en el lugar de la herida (cabeza, brazo, pierna), la **tablilla** en la pierna o el brazo, el brazo en cabestrillo; con fiebre, la cara un tono más pálido y un brillo de sudor (color por vértice). *Mecánica:* E7.
+- **E-V5 · Llevar al caído.** *Vista:* uno carga a otro al hombro (pose `cargar` del colono) o dos lo llevan en una manta. *Mecánica:* E1. *Historia:* el que cargó al caído bajo las hachas queda en la crónica.
+- **E-V6 · Muleta, pata de roble, mano de bronce.** *Vista:* muleta bajo el brazo con paso corto (la muleta y el parche ya están pedidos a la 9f: misma parte); la pata con el pie de madera; la mano de bronce con brillo. *Mecánica:* E8.
+- **E-V7 · El cuarto de curar.** *Vista:* sin capa, se reconoce por las camas claras, el rincón y una cruz de dos varas sobre la boca (el poste de zona); con la lente de cuartos, blanco hueso. *Tarjeta:* "Cuarto de curar · buena · 2 camas limpias · agua a 3 casillas · luz de la hoguera · falta: lejos de las tumbas".
+- **E-V8 · El enfermo y el aislado.** *Vista:* tos (dos soplos de vapor cada tanto), manta sobre los hombros; el cuarto "Aislar" con una cortina en la boca. *Mecánica:* E11.
+- **E-V9 · La ficha de salud.** En la ficha del enano, una franja **Salud** (solo si hay algo): cada herida con su clase, su atención (grado y dos causas), su riesgo en palabras ("puede morir esta noche") y, con Mirar antes de tocar, el porcentaje; el botón **Primero a {n}**.
+- **E-V10 · Postes de zona.** Ver "Cómo se ven en 3D".
+
+Encargo de modelos (`src/tres/modelos/enfermeria.ts`, registrado al final de `modelos.ts` y de `inventario.ts`): `rincon_cura`, `cama_cura` (tres grados de mancha), `cubo`, `manta_tendida`, `poste_zona` (cinco colores e íconos), y partes nuevas al final de `colono.ts`: venda por parte, tablilla, cabestrillo, hilo en la mano, pose arrodillado y pose cargar, cara febril. Detalle alto y bajo como el resto. Galería: `tres.html?galeria=1`.
+
+### Lo que cuesta (cimiento 7)
+
+- **Heridos:** son pocos (en paz 0 a 3; tras una batalla, hasta 30). El sistema corre con el de heridas (cada 100 ticks) sobre la lista de heridos; la atención es una suma de enteros al terminar el trabajo. Sin heridos, el costo es leer un mapa vacío.
+- **Cuarto de curar:** su deducción usa la `geometria` de `obras.ts` (perezosa, ≤ 64 casillas) solo para los cuartos con cama de curar, una vez por día y al cambiar algo; no se guarda.
+- **Zonas:** hasta 64 por ciudad, cada una ≤ 8 rectángulos; la consulta "¿qué zona hay en la casilla i?" va por un índice por página de 256 casillas (como `markHint`) que solo existe donde hay zona: O(1) en el gancho del plano y de las obras. Se rehace al cargar.
+- **Triage:** orden de a lo sumo 30 heridos una vez por hora de juego.
+- **Enfermedades:** contagio por cuarto (no por casilla) una vez por día; el cuarto de cada persona sale de su cama.
+- **3D:** unos 6 modelos chicos instanciados y 7 partes del colono; los postes, uno por zona.
+- **Meta:** con 500 N0 + 10 000 N1 y 30 heridos tras una batalla, el tick sigue en el máximo de 8 ms y la media en 0,5 ms (prueba de rendimiento del tramo E1).
+- **Guardado:** bloque "enfermeria" (JSON compacto, FORMAT 1: atenciones por herida, manchas de cama, triage pedido, enfermedades) y bloque "zonas" (JSON, FORMAT 1: rectángulos y destinos). Un bloque viejo sin ellos empieza de cero. `Injury` gana campos opcionales (`k` clase, `q` atención, `t` atendida), sin subir `SAVE_VERSION`.
+
+### Las pruebas con semillas que la validan
+
+Deterministas con `sim.stream` (flujo propio **"enfermeria"**; la fiebre sigue en "heridas" para que, sin enfermería, nada cambie). Las lentas, repartidas en partes (`testing/reparto.ts`).
+
+1. **Sin enfermería, nada cambia:** con el sistema sin instalar, el `stateHash` de las semillas de `determinism.test.ts` es el de hoy.
+2. **La atención salva:** en 20 semillas de 30 años en clásico con la estrategia de las pruebas, las muertes por herida bajan al menos a la mitad con el cuarto de curar y un curandero de medicina ≥ 3 que con la enfermería apagada; y nunca suben.
+3. **Toda muerte se explica y es verdad:** cada carta de muerte por herida o enfermedad tiene qué la hirió, qué se hizo y qué faltó, y cada cláusula se vuelve a evaluar como verdadera contra el estado del momento (como la prueba 1 de la fase 9).
+4. **Aviso:** en clásico, toda muerte por herida la precede una carta (fiebre o herida de muerte) al menos 6 horas de juego antes; en calmo, cero muertes por herida o enfermedad en 20 partidas.
+5. **Triage:** una partida armada con 6 heridos (uno de muerte con 8 horas) y un curandero: el de muerte se atiende primero; con "Primero a" sobre otro, ese va primero y la ficha lo dice.
+6. **Secuelas:** de 100 huesos rotos entablillados "buena" o mejor, ninguno deja cojera; sin tablilla, la mayoría.
+7. **Enfermedad acotada:** en 20 semillas con la tos de una caravana, nunca enferma más de la mitad de la colonia ni muere más de uno por día; con un cuarto "Aislar", enferman menos.
+8. **Zonas:** marcar, mover, agrandar y quitar de cada clase; el plano nunca pone una zona encima de una del jugador; ninguna obra sola en "Aquí no" ni en "No pasar"; un destino "Curar" hace que la colonia ponga ahí la cama de curar; guardar y seguir es igual a no guardar.
+9. **Costo:** la prueba de rendimiento con 30 heridos.
+10. **Vista:** captura Playwright (PC, Pixel 7 y 384 px) de cada ficha, de la tira de zonas, del relleno de cuarto y del rectángulo con ✓ ✕; toques de 44 px o más; bundle bajo 260 KB.
+
+### Tramos paralelos y sus contratos
+
+El tramo 0 es corto y abre los demás.
+
+| Tramo | Qué | Archivos propios | Contrato que expone o usa | Bloque y flujo | Depende de |
+| --- | --- | --- | --- | --- | --- |
+| **EZ0 · Contrato** | Tipos, ganchos vacíos, nombres reservados, textos | `src/core/enfermeria/api.ts`, `src/core/zonas/api.ts`, `src/content/enfermeria.ts`, `src/content/zonas.ts`; campos opcionales al final de `Injury` (`events/state.ts`); `st.enfermeria` (ganchos vacíos, sin guardar) en `systems/state.ts` | Todo lo de abajo | Nombres reservados: bloques "enfermeria", "zonas"; flujo "enfermeria" | Nada |
+| **Z1 · Zonas (núcleo)** | Zonas del jugador, destinos de cuarto, órdenes, índice por página; el plano y las obras las respetan | `src/core/zonas/index.ts`; agregados chicos al final de `plano.ts` (Zona.Curar 8, respetar zonas del jugador) y de `obras.ts` (`funcion` lee el destino; `CuartoFn.Curar` y `Aislar` al final de `content/obras.ts`) | `zonasOf(sim)`: `zonaEn(i)`, `destinoDe(i)`, `zonas()`; orden `{type: "zona", act: "poner"\|"mover"\|"quitar"\|"destino", …}` | "zonas" FORMAT 1 | EZ0 |
+| **Z2 · Zonas en pantalla y 3D** | Tira 🗺 Zonas, relleno de un toque, rectángulo con ✓ ✕, Mayús/Ctrl, teclado, tarjeta, capa, postes | `src/client/zonas-ui.ts` (con `import()` desde `paneles.ts`), `src/tres/modelos/zonas.ts`; agregado al final de `Tool` en `input.ts` y una opción en `motor.ts` (toque de relleno) | Lee `Snapshot.zonas` (agregado al final de `protocol.ts`) | — | EZ0 (con datos de ejemplo); Z1 para lo real |
+| **E1 · La enfermería** | Atender y llevar, cuarto de curar deducido, rincón y cama solos, calidad de la atención (E5), infección y fiebre por atención (E6), triage (E10), ficha de salud | `src/core/enfermeria/index.ts`, `atencion.ts`, `triage.ts`; `JOB_ATENDER` y `JOB_LLEVAR` al final de `worktypes.ts`; un agregado al final de `heridas.ts` (`feverRisk` y `woundInflicted` preguntan `st.enfermeria.atencion(p)`; sin enfermería, lo de hoy) | `enfermeriaOf(sim)`: `atencion(p)`, `cola()`, `cuartos()`; da `EnfermeriaHook.desenlace` y `cuidado` | "enfermeria" FORMAT 1; flujo "enfermeria" | EZ0; Z1 para el destino "Curar" (sin él, solo lo deducido) |
+| **E2 · Tratamientos y saberes** | Clases de herida (E7), saberes de la tabla E4 hasta el Asentamiento, musgo como pila, tablilla y muleta como formas, secuelas por atención (E8) | `src/core/enfermeria/tratar.ts`; saberes al final de `content/saber.ts`; formas al final de `content/formas.ts` | Usa `Golpe.secuela` de la 9 y `ArmasHook` no; da `secuelaDe(p)` para la 9b | dentro de "enfermeria" | EZ0, E1 |
+| **E3 · La muerte habilitada** | La tabla de dificultad, `desenlace` de la herida de muerte, desangrarse en caótico, la carta de muerte con sus cláusulas y la cadena `Eslabon` | `src/core/enfermeria/muerte.ts`; campos al final de `content/dificultad.ts` | Implementa `EnfermeriaHook.desenlace(golpe, horas)` que llama la 9b | dentro de "enfermeria" | E1; 9b para la prueba final |
+| **E4 · Enfermedades y aislar** | Tos, fiebre de charca, mal de tripa, contagio por cuarto, destino Aislar | `src/core/enfermeria/males.ts`; detonantes al final de `events/rarezas/` (catálogo nuevo `content/males.ts`) | Expone `enfermar(p, mal, causa)` para criaturas (tos y ceguera de sus armas), exterior y caravanas | dentro de "enfermeria" (FORMAT 2) | E1 |
+| **E5 · Vista 3D y pantalla de la enfermería** | Fichas E-V1 a E-V9, galería, `?demo=enfermeria` | `src/tres/modelos/enfermeria.ts`, partes al final de `tres/modelos/colono.ts`, `src/client/enfermeria-ui.ts`, `src/client/enfermeria-demo.ts` | Lee `Snapshot.enfermeria` (al final de `protocol.ts`) y bits nuevos de flags del colono (al final) | — | EZ0 (con datos de ejemplo); E1 y E2 para lo real |
+| **E6 · Por era** | Cuchillo limpio, amputar (E9), sangría y su desmentida, pata de roble, mano de bronce, casa de curar, el libro | Con la fase 10 | Agregados a E2 | — | E2, fase 10 |
+
+**El contrato (EZ0), en resumen** (los nombres son el contrato; el detalle lo fija EZ0):
+
+```ts
+// src/core/enfermeria/api.ts
+export type ClaseHerida = "corte" | "hueso" | "golpe" | "quemadura" | "mordida" | "punta";
+export type GradoAtencion = "torpe" | "sencilla" | "buena" | "maestro";
+export interface Atencion { quien: number; dia: number; puntos: number; grado: GradoAtencion;
+  causas: string[]; falto: string; hecho: string[] }        // "cosió", "entablilló", "lavó"
+export interface Desenlace { muere: boolean; secuela: string | null; causa: string[] } // causas verdaderas, en palabras
+export interface EnfermeriaHook {
+  atencion(persona: number): Atencion | null;               // la última de su herida activa; null = nadie la atendió
+  desenlace(persona: number, de: string, horasPasadas: number): Desenlace; // lo llama la 9b al vencer la herida de muerte
+  secuelaDe(persona: number, propuesta: string): string;    // la 9b propone; la enfermería decide cuál queda
+}
+export const ENFERMERIA_NULA: EnfermeriaHook; // sin enfermería: atencion null, desenlace { muere: false, secuela: propuesta }
+export const ENFERMERIA_BLOB = "enfermeria", FLUJO_ENFERMERIA = "enfermeria";
+// src/core/zonas/api.ts
+export type ZonaK = "huerto" | "noaqui" | "nopasar" | "adentro";
+export type Destino = "dormir" | "curar" | "guardar" | "trabajar" | "comer" | "aislar";
+export interface Rect { x0: number; y0: number; x1: number; y1: number }
+export interface ZonaJugador { id: number; k: ZonaK; z: number; rects: Rect[]; dia: number }
+export interface DestinoCuarto { id: number; llave: number; d: Destino; dia: number }
+export interface ZonasApi { zonaEn(i: number): ZonaK | null; destinoDe(i: number): Destino | null; version(): number }
+export const ZONAS_BLOB = "zonas";
+// Snapshot.zonas y Snapshot.enfermeria: al final de protocol.ts
+```
+
+**Orden de trabajo.**
+1. **EZ0** (medio día), ya.
+2. En paralelo después de EZ0: **Z1**, **Z2** (con datos de ejemplo), **E1**, **E2** (sobre E1 en rama propia desde que E1 tenga `atencion`) y **E5** (con datos de ejemplo). Ninguno toca los archivos propios de la fase 9, de MD1, de criaturas ni de `tres/motor.ts` salvo la opción de relleno de Z2 (un agregado al final, revisado con el tramo de gráficos 3D).
+3. **E3** cuando E1 esté unido; su prueba final espera a la 9b. **E4** cuando E1 esté unido; su enchufe con criaturas espera a C1.
+4. **E6** con la fase 10.
+
+**Cómo no pisarse con lo que está en curso.**
+- **Fase 9b** iba a escribir "al final de `events/heridas.ts`" el grado muerte y las secuelas: sigue haciéndolo, pero el **desenlace** lo pide a `st.enfermeria.desenlace` (con `ENFERMERIA_NULA` mientras E3 no esté: **nadie muere por la herida de muerte** hasta que la enfermería exista, en ninguna dificultad; eso es lo que pidió David). E1 agrega su parte de `heridas.ts` en otro bloque al final; si las dos llegan juntas, se conservan las dos.
+- **Fase 9f** dibuja muleta y parche: E5 las reusa (misma parte de `colono`); quien llegue segundo no la duplica.
+- **MD1/MD4:** el ungüento de la Mezcla entra como remedio por `st.enfermeria` cuando exista; la enfermería no importa `magia/`.
+- **Criaturas C0/C1:** sus heridas usan `injure` como hoy (con la clase "mordida" si E2 está); su tos y ceguera esperan a `enfermar` de E4.
+- **Gráficos 3D:** modelos en archivos propios, registrados al final; `vista.ts` gana `OBJ_CURA` (y la cama de curar es una cama con bit) al final: EZ0 reserva el número; si la 9b reservó antes, toma el siguiente.
+- **Archivos compartidos** (cambios chicos y al final): `systems/index.ts` (instalar `zonas` y `enfermeria` después de `obras` y antes de `guerra`), `protocol.ts`, `worker.ts`, `main.ts`, `paneles.ts`, `input.ts`, `content/saber.ts`, `content/formas.ts`, `content/obras.ts`, `plano.ts`, `obras.ts`, `heridas.ts`, `vista.ts`.
+
+### Lo que todavía no entra
+
+Cirugía fina por parte del cuerpo (DF), embarazo y parto con partera (va con la fase de la vida), drogas y adicción (fuera de los brebajes de MD4), salud mental como enfermedad (las crisis ya existen), las zonas de barrio de las eras 3 a 6 (serán este mismo sistema de zonas con destinos de barrio).
+
 ## Orden de implementación por fases
 
 El orden propuesto parte de lo que el repositorio ya tiene (colonia bajo tierra, piedra, huertos de hongos y guardado automático) y deja la Era de la Piedra Viva jugable y profunda antes de sumar eras. Cada fase termina con algo jugable y con una condición para darla por cerrada.
@@ -5475,6 +5727,9 @@ Estas decisiones cambian el diseño de fondo y son tuyas; la propuesta de arriba
 14. **Tono de los dioses.** ¿Cercanos y caseros (espíritus de la roca que se enojan como abuelos y se contentan con una lasca) o lejanos y terribles? *Propuesta del agente ("Magia y dioses", 23 de diciembre de 2026): cercanos en la Piedra Viva y el Asentamiento, más grandes y terribles con las eras (templos, avatares, reinos), siempre con causa y aviso.*
 15. **¿Un dios puede morir para siempre?** *Propuesta: no; sin creyentes se duerme y queda en la crónica, y puede volver a despertar desde su altar o desde las ruinas. Si prefieres que muera, se borra del panteón y su altar queda como ruina sin dueño.*
 16. **¿Los muertos se levantan?** *Propuesta: la colonia puede hablar con sus muertos (la Callada, con precio) pero no levantarlos; levantar muertos existe solo fuera (el nigromante como amenaza, con el diseño de criaturas y la fase 9). Si quieres que la colonia pueda, entra como lo más prohibido, con la ofensa de todos los demás dioses.*
+17. **La herida de muerte en clásico (enfermería, 23 de diciembre de 2026).** ¿En clásico muere quien recibió una herida de muerte y nadie atendió a tiempo, o eso queda solo para caótico? *Propuesta:* sí en clásico, con la ventana de 6 a 24 horas y la carta que dice qué ayudaría (llevarlo al cuarto de curar, el curandero); si lo atienden, el riesgo baja con la calidad de la atención. Es la misma pregunta 11, ahora con la enfermería que lo hace justo.
+18. **Saberes equivocados (enfermería).** ¿Quieres que la colonia pueda creer en remedios que hacen daño (sangrar al febril) hasta que un curandero lo desmienta? *Propuesta:* sí, raros y desde Bronce y Runas: dan historias y el saber que corrige queda en la crónica.
+19. **Cortar para salvar (enfermería).** ¿Te gusta que, desde Bronce y Runas, el jugador decida en una carta si se amputa una pierna con fiebre (menos riesgo de morir, secuela para siempre)? *Propuesta:* sí, como única decisión médica además de "Primero a".
 
 ## Fuentes
 
@@ -5521,3 +5776,5 @@ Estas decisiones cambian el diseño de fondo y son tuyas; la propuesta de arriba
 
 **Fase 9: guerra y diplomacia** (leídas el 23 de diciembre de 2026). Wiki de Dwarf Fortress: [Siege](https://dwarffortresswiki.org/index.php/Siege). Wiki de RimWorld: [Goodwill](https://rimworldwiki.com/wiki/Goodwill), [Raid](https://rimworldwiki.com/wiki/Raid), [Downed](https://rimworldwiki.com/wiki/Downed). La wiki de Crusader Kings III (ck3.paradoxwikis.com) no se pudo abrir desde la sesión; lo de Crusader Kings, Going Medieval, Battle Brothers y Frostpunk 2 es conocimiento general de esos juegos.
 **Magia y dioses** (23 de diciembre de 2026). Leídas: RimWorld Wiki, [Psycasts](https://rimworldwiki.com/wiki/Psycasts) y [Anomaly](https://rimworldwiki.com/wiki/Anomaly); PC Gamer, [Tarn Adams sobre el sistema de magia](https://www.pcgamer.com/dwarf-fortress-creator-tarn-adams-talks-about-simulating-the-most-complex-magic-system-ever) y [la actualización de mito y magia](https://www.pcgamer.com/games/sim/holy-crap-its-happening-dwarf-fortress-gets-its-first-myth-and-magic-update-later-this-year-bringing-each-players-world-its-own-procedural-magic-system/). La wiki de Dwarf Fortress respondió 429 (demasiados pedidos): lo de dioses, templos, profanación, vampiros, licántropos, nigromantes y artefactos sale de lo que ya sabíamos y de las páginas citadas en la fase 3 ([deidades](https://dwarffortresswiki.org/Deity), [templos](https://dwarffortresswiki.org/Temple), [criaturas nocturnas](https://dwarffortresswiki.org/Night_creature)).
+
+**Enfermería y zonas** (23 de diciembre de 2026). Leídas: RimWorld Wiki, [Medicine](https://rimworldwiki.com/wiki/Medicine), [Doctoring](https://rimworldwiki.com/wiki/Doctoring) y [Zones](https://rimworldwiki.com/wiki/Zones). La wiki de Dwarf Fortress respondió 429 en [Hospital](https://dwarffortresswiki.org/Hospital) y [Health care](https://dwarffortresswiki.org/index.php/Talk:Health_care); se usaron los fragmentos de una búsqueda sobre esas páginas, [Bone doctor](https://dwarffortresswiki.org/index.php/Bone_doctor) y [Cast](https://dwarffortresswiki.org/index.php/Cast).

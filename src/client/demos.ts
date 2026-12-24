@@ -111,5 +111,9 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     case "sociedad":
       w.demoSociedad = () => send({ type: "demo_sociedad" });
       break;
+    // Fase 9a: demoGuerra("afilan" | "enviado" | "paz"): la escalada con el clan más cercano.
+    case "guerra":
+      w.demoGuerra = (caso?: string) => send({ type: "demo_guerra", caso });
+      break;
   }
 }

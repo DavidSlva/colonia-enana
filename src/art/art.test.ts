@@ -5,7 +5,7 @@ import {
   CONTRAST_RULES, Kind, KIND_COUNT, N, E, S, W, UI, VARIANTS, autoMask, contrast, dwarfLook, dwarfSprite, hex,
   iconSprite, ICON_NAMES, kindOf, paintTile, terrainPalette, tileMask, creatureSprite, CREATURE_KINDS,
 } from "./index";
-import { SPECIES } from "../core/systems/fauna";
+import { SPECIES, NUM_SPECIES_BASE } from "../core/systems/fauna";
 import { MATERIAL_TINT, paintMaterialTile, tintSprite } from "./index";
 import { pack, unpack, mix, scale } from "./color";
 import { Mat, NUM_MATERIALS } from "../core/materials";
@@ -71,7 +71,9 @@ describe("arte procedural", () => {
   });
 
   it("hay un dibujo por especie de la fauna", () => {
-    expect(CREATURE_KINDS).toBe(SPECIES.length);
+    // El 2D quedó congelado (cimiento 5): las criaturas de la 8e (índices NUM_SPECIES_BASE en adelante) solo van en 3D.
+    expect(CREATURE_KINDS).toBe(NUM_SPECIES_BASE);
+    expect(SPECIES.length).toBeGreaterThanOrEqual(CREATURE_KINDS);
   });
 
   it("los materiales tiñen la casilla y los árboles llevan copa (fase 4)", () => {
