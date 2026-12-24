@@ -151,6 +151,12 @@ export type Command =
   /** Fase 7c, tramo 2 (src/core/comercio/caravana.ts): mandar una caravana a tratar desde la ciudad que se mira a `a`. */
   | { type: "ciudad"; act: "trato"; id: number; a: number }
   /**
+   * Fase 9, tramo 9b (src/core/defensa): el nivel de la guardia (n: 0 Pocos, 1 Lo justo, 2 Muchos), armar a todos
+   * (on), sacar o poner a alguien en la guardia (p, on), quitar una obra de defensa o "No aquí" (pos), el techo suelto
+   * (pos, una galería) y anegar la vega.
+   */
+  | { type: "defensa"; act: "nivel" | "armar" | "guardia" | "quitar" | "noaqui" | "techo" | "vega"; n?: number; on?: boolean; p?: number; pos?: number }
+  /**
    * Fase 9, tramo 9d (src/core/campana): "Marchar contra ellos" (un clan en guerra con nosotros, con su objetivo; sale la
    * carta de quiénes van) o el peaje de guerra en nuestros caminos.
    */

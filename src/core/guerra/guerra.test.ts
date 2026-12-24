@@ -250,6 +250,7 @@ describe("relaciones de guerra en una partida (fase 9a)", () => {
     const card = sim.cards.find((k) => k.source === "exterior:hueste:llega")!;
     sim.stock.stone = 300;
     sim.stock.ore = 90;
+    registrarDefensa(sim, null); // el choque por defecto (sin la 9b, que se registra al instalarse)
     sim.apply({ type: "choose", card: card.id, option: 1 });
     const g = r.rel.guerraCon(r.c)!;
     expect(g.choques).toBe(1);

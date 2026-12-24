@@ -42,7 +42,9 @@ export type PlayerCommand =
   /** Fase 8e (criaturas, contrato C0): sin manejador todavía; el worker la reenvía cuando un tramo la atienda. */
   | import("./criaturas/api").CriaturaCommand
   /** "Enfermería y zonas", Z1 (src/core/zonas): las órdenes de zonas y destinos (las valida `ordenZonaValida`). */
-  | import("./zonas/api").OrdenZona;
+  | import("./zonas/api").OrdenZona
+  /** Fase 9, tramo 9b: el panel 🛡 Defensa. */
+  | Extract<Command, { type: "defensa" }>;
 
 export type ToSim =
   /**
@@ -289,6 +291,8 @@ export interface SlowInfo {
   trato?: TratoSlow | null;
   /** Fase 6g, tramo 3: la pestaña "Hecho a mano" del almacén (null sin elaboración). */
   hecho?: HechoVista | null;
+  /** Fase 9, tramo 9b: el panel 🛡 Defensa (guardia, obras de defensa, hostiles; src/core/defensa). */
+  defensa?: import("./defensa").DefensaSlow | null;
 }
 
 /** REV4-11: campamento de una visita en el mapa local: la tienda y una casilla por figura (pares x, y). */
@@ -741,6 +745,13 @@ export interface Snapshot {
   zonas?: import("./zonas/api").ZonasView;
   /** Enfermería y zonas (contrato EZ0, enfermeria/api.ts): heridos, cola y cuartos de curar (lo llena E1; lo dibuja E5). */
   enfermeria?: import("./enfermeria/api").EnfermeriaView;
+  /**
+   * Fase 9, tramo 9b (`defensaOf(sim).capa(z)`): lo de la defensa en el nivel visible, de a seis valores (tipo, x, y,
+   * a, b, c; tipos DEF_* de src/core/defensa): puerta, vigía, zanja, humo, techo suelto, poste de golpes, estandarte,
+   * piedra de los caídos, tiendas y fogata del campamento enemigo, enemigos, y por agente la guardia (escudo y casco),
+   * los caídos y las secuelas. Solo viene si hay algo.
+   */
+  defensa?: Int16Array;
 }
 
 /**

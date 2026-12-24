@@ -1,0 +1,270 @@
+/**
+ * Vista 3D, modelos: lo de la defensa (fase 9, tramo 9b; ficha "Fase 9b: cómo se ve la defensa" de docs/diseno.md).
+ * Lee `Snapshot.defensa` (de a seis: tipo, x, y, a, b, c; tipos DEF_* de src/core/defensa) sin guardar nada entre
+ * cuadros: la capa viene en cada foto mientras haya algo.
+ *  - Puerta de la boca: dos postes y tablas de madera; con la tranca, el travesaño; golpeada, se inclina y oscurece
+ *    (c = aguante en %). La barricada (a = 3) es un montón de piedras y troncos.
+ *  - Mojón del vigía: piedras apiladas con el cuerno; de noche, una tea encendida; con amenaza, el banderín rojo.
+ *  - Zanja de puntas: la franja oscura con estacas; recordada (b = 1), las estacas al aire (ya no engaña).
+ *  - Humo en la boca: el montón de ramas verdes junto a la boca. Techo suelto: dos puntales bajo la galería.
+ *  - Poste de golpes, estandarte (la tela ondea) y la piedra de los caídos (una muesca por muerto, hasta 10).
+ *  - Campamento enemigo: tiendas cónicas del color del clan (a), la del jefe más grande y con banderín; la fogata.
+ *  - Enemigos: figuras con lanza del color del clan; el jefe con cresta; las bestias, cuadrúpedos oscuros.
+ *  - Por colono (a = agente): la guardia con escudo (b: 0 madera, 1 cuero, 2 bronce) y casco (c), el caído con la
+ *    manta roja bajo el cuerpo y la marca que late, la secuela (muleta, parche, mano vendada, cicatriz) y los cautivos
+ *    sentados con su soga.
+ * Lo que todavía no está (fantasma, en obra) va con el material fantasma, como las obras solas.
+ */
+import type { Emitir, FotoModelos, Modelo3D } from "./api";
+import { juego, ruidoCasilla } from "./comun";
+import type { Forja } from "./geo";
+import { mezcla } from "./geo";
+
+const PI = Math.PI;
+const MADERA = 0x8a5a2b, MADERA_OSC = 0x5e3d1c, PIEDRA = 0x8d8a84, PIEDRA_CLARA = 0xb3b0a8, ROJO = 0xb3342a, HUESO = 0xefe4c8;
+/** Colores de los clanes (enemigos y tiendas), por número de clan. */
+const CLAN = [0x7a4a8c, 0x3f6f8f, 0x8f3f3f, 0x6f8f3f, 0x8f7a3f, 0x3f8f7a, 0x5a5a8f, 0x4a4038];
+/** Escudos por material: madera, cuero, bronce. */
+const ESCUDO = [0x8a5a2b, 0xa0703a, 0xc08a3a];
+
+// Tipos de la capa (los mismos números que src/core/defensa/index.ts: no se importa el núcleo en la vista).
+const T_PUERTA = 1, T_VIGIA = 2, T_ZANJA = 3, T_HUMO = 4, T_TECHO = 5, T_PATIO = 6, T_ESTANDARTE = 7, T_PIEDRA = 8;
+const T_TIENDA = 9, T_FOGATA = 10, T_ENEMIGO = 11, T_GUARDIA = 12, T_CAIDO = 13, T_SECUELA = 14, T_CAUTIVO = 15;
+export const DEFENSA_STRIDE = 6;
+
+const puerta = (k: Forja) => {
+  k.caja(0.1, 0.95, 0.1, MADERA_OSC, { x: -0.42 });
+  k.caja(0.1, 0.95, 0.1, MADERA_OSC, { x: 0.42 });
+  for (let j = -3; j <= 3; j++) k.caja(0.12, 0.85, 0.06, MADERA, { x: j * 0.115, y: 0.02, vari: 0.15 });
+  k.caja(0.86, 0.06, 0.08, MADERA_OSC, { y: 0.2, z: 0.04 });
+  k.caja(0.86, 0.06, 0.08, MADERA_OSC, { y: 0.66, z: 0.04, soloAlto: true });
+};
+const tranca = (k: Forja) => k.caja(1.0, 0.09, 0.09, 0x4a3018, { y: 0.45, z: 0.1 });
+const barricada = (k: Forja) => {
+  for (let j = 0; j < 7; j++) k.bola(0.14 + (j % 3) * 0.03, PIEDRA, { x: -0.36 + j * 0.12, y: 0.1 + (j % 2) * 0.12, z: (j % 3) * 0.08 - 0.08, det: 0 });
+  k.cil(0.05, 0.05, 0.95, MADERA, { y: 0.32, rz: PI / 2 - 0.2 });
+  k.cil(0.05, 0.05, 0.9, MADERA, { y: 0.28, rz: PI / 2 + 0.25, z: 0.1, soloAlto: true });
+};
+const mojon = (k: Forja) => {
+  k.cil(0.26, 0.32, 0.22, PIEDRA, { y: 0, lados: 6 });
+  k.cil(0.2, 0.25, 0.22, PIEDRA_CLARA, { y: 0.22, lados: 6 });
+  k.cil(0.12, 0.18, 0.2, PIEDRA, { y: 0.44, lados: 6 });
+  k.cono(0.05, 0.3, HUESO, { y: 0.66, x: 0.05, rz: -1.1 }); // el cuerno
+};
+const tea = (k: Forja) => k.cono(0.06, 0.18, 0xffa040, { ao: false, vari: 0 });
+const banderin = (k: Forja) => {
+  k.cil(0.015, 0.015, 0.5, MADERA_OSC, { y: 0.25 });
+  k.caja(0.22, 0.12, 0.01, ROJO, { y: 0.42, x: 0.11, ao: false });
+};
+const zanja = (k: Forja) => k.losa(0.9, 0.5, 0x2a2018, { y: 0.008, ao: false, vari: 0.05 });
+const estacas = (k: Forja) => {
+  for (let j = 0; j < 6; j++) k.cono(0.035, 0.22, 0xc8b08a, { x: -0.35 + j * 0.14, z: ((j % 2) - 0.5) * 0.16, rx: ((j % 2) - 0.5) * 0.5 });
+};
+const ramas = (k: Forja) => {
+  for (let j = 0; j < 7; j++) k.cil(0.02, 0.035, 0.5, j % 2 ? 0x5a6a2a : 0x6f5a2a, { y: 0.08 + (j % 3) * 0.05, rz: PI / 2 - 0.3 + j * 0.1, ry: j * 0.9 });
+  k.bola(0.18, 0x4f6a2a, { y: 0.15, s: [1.4, 0.6, 1], det: 0, soloAlto: true });
+};
+const puntales = (k: Forja) => {
+  k.cil(0.04, 0.05, 0.98, MADERA, { x: -0.3, y: 0, rz: 0.12 });
+  k.cil(0.04, 0.05, 0.98, MADERA, { x: 0.3, y: 0, rz: -0.12 });
+  k.caja(0.8, 0.06, 0.12, MADERA_OSC, { y: 0.93 });
+};
+const poste = (k: Forja) => {
+  k.cil(0.07, 0.08, 0.9, MADERA, { y: 0 });
+  k.caja(0.5, 0.07, 0.07, MADERA_OSC, { y: 0.62 });
+  k.cil(0.12, 0.12, 0.28, 0xa08a5a, { y: 0.3, soloAlto: true }); // el fardo de paja que se golpea
+  k.losa(0.8, 0.8, 0x6a5a40, { y: 0.004, ao: false, vari: 0.2 });
+};
+const asta = (k: Forja) => {
+  k.cil(0.025, 0.03, 1.5, MADERA_OSC, { y: 0 });
+  k.bola(0.04, 0xc08a3a, { y: 1.52, det: 0 });
+};
+const tela = (k: Forja) => k.caja(0.42, 0.3, 0.012, 0xffffff, { x: 0.21, ao: false, vari: 0.05 });
+const estela = (k: Forja) => {
+  k.caja(0.34, 0.8, 0.16, PIEDRA_CLARA, { y: 0 });
+  k.cono(0.2, 0.12, PIEDRA_CLARA, { y: 0.8, s: [1, 1, 0.45], lados: 4, ry: PI / 4 });
+  k.caja(0.5, 0.08, 0.28, PIEDRA, { y: 0 });
+};
+const muesca = (k: Forja) => k.caja(0.14, 0.025, 0.01, 0x3a3630, { ao: false, vari: 0 });
+const tienda = (k: Forja) => {
+  k.cono(0.55, 0.9, 0xffffff, { lados: 7 });
+  k.cil(0.02, 0.02, 0.25, MADERA_OSC, { y: 0.85 });
+  k.caja(0.18, 0.4, 0.02, 0x2a2018, { y: 0, z: 0.47, ao: false, vari: 0 }); // la abertura
+};
+const fogata = (k: Forja) => {
+  for (let j = 0; j < 5; j++) k.bola(0.07, PIEDRA, { x: Math.cos(j * 1.26) * 0.2, y: 0.03, z: Math.sin(j * 1.26) * 0.2, det: 0 });
+  k.cil(0.025, 0.025, 0.3, MADERA_OSC, { y: 0.03, rz: PI / 2, ry: 0.6 });
+};
+const llama = (k: Forja) => k.cono(0.1, 0.28, 0xff8a30, { ao: false, vari: 0 });
+const enemigo = (k: Forja) => {
+  k.cil(0.16, 0.2, 0.42, 0xffffff, { y: 0.14 }); // el cuerpo del color del clan
+  k.cil(0.06, 0.07, 0.16, 0x4a3a2a, { y: 0, x: -0.07 });
+  k.cil(0.06, 0.07, 0.16, 0x4a3a2a, { y: 0, x: 0.07 });
+  k.bola(0.14, 0xd8a880, { y: 0.66, det: 1 });
+  k.bola(0.1, 0x6a4a2a, { y: 0.58, z: 0.08, s: [1, 1.2, 0.6], det: 0 }); // la barba
+  k.cil(0.015, 0.015, 1.1, MADERA_OSC, { y: 0.0, x: 0.2 }); // la lanza
+  k.cono(0.035, 0.12, 0x9aa0a8, { y: 1.1, x: 0.2, ao: false });
+};
+const cresta = (k: Forja) => k.caja(0.04, 0.12, 0.26, ROJO, { y: 0.78, ao: false });
+const bestia = (k: Forja) => {
+  k.caja(0.7, 0.32, 0.3, 0x3a3430, { y: 0.28, vari: 0.1 });
+  for (const [x, z] of [[-0.26, -0.1], [-0.26, 0.1], [0.26, -0.1], [0.26, 0.1]] as const) k.caja(0.08, 0.28, 0.08, 0x2a2420, { x, z });
+  k.caja(0.24, 0.22, 0.22, 0x3a3430, { x: 0.42, y: 0.38 });
+  k.bola(0.025, 0xd03020, { x: 0.55, y: 0.45, z: 0.06, det: 0, ao: false });
+  k.bola(0.025, 0xd03020, { x: 0.55, y: 0.45, z: -0.06, det: 0, ao: false });
+};
+const escudo = (k: Forja) => {
+  k.cil(0.17, 0.17, 0.04, 0xffffff, { rx: PI / 2, ao: false });
+  k.bola(0.045, 0x9aa0a8, { z: 0.03, det: 0, ao: false });
+};
+const casco = (k: Forja) => {
+  k.bola(0.16, 0x9aa0a8, { s: [1, 0.72, 1], ao: false });
+  k.caja(0.03, 0.12, 0.03, 0x7a8088, { y: -0.1, z: 0.15, ao: false });
+};
+const manta = (k: Forja) => k.losa(0.8, 0.5, 0x9a2a22, { y: 0.006, ao: false, vari: 0.1 });
+const marca = (k: Forja) => k.punta(0.07, 0xff4a3a, { ao: false, vari: 0, s: [0.8, 1.3, 0.8] });
+const muleta = (k: Forja) => {
+  k.cil(0.015, 0.015, 0.8, MADERA, { y: 0 });
+  k.caja(0.14, 0.03, 0.04, MADERA_OSC, { y: 0.8 });
+};
+const parche = (k: Forja) => k.caja(0.07, 0.06, 0.02, 0x1a1614, { ao: false, vari: 0 });
+const vendaMano = (k: Forja) => k.bola(0.06, 0xf4f0e8, { s: [1, 1.3, 1], det: 0, ao: false });
+const cicatriz = (k: Forja) => k.caja(0.015, 0.1, 0.01, 0xa02a22, { rz: 0.5, ao: false, vari: 0 });
+const cautivo = (k: Forja) => {
+  k.cil(0.16, 0.2, 0.3, 0xffffff, { y: 0.04 });
+  k.bola(0.13, 0xd8a880, { y: 0.48, det: 1 });
+  k.aro(0.18, 0.02, 0x9a8a5a, { y: 0.2, rx: PI / 2, ao: false });
+};
+
+const F = { mat: "fantasma", sombra: false } as const;
+const J = juego(9, 256, {
+  puerta: [puerta], puertaF: [puerta, F], tranca: [tranca], barricada: [barricada],
+  mojon: [mojon], mojonF: [mojon, F], tea: [tea, { mat: "brillo", sombra: false }], banderin: [banderin],
+  zanja: [zanja, { sombra: false }], zanjaF: [zanja, F], estacas: [estacas],
+  ramas: [ramas], ramasF: [ramas, F], puntales: [puntales], puntalesF: [puntales, F],
+  poste: [poste], posteF: [poste, F], asta: [asta], astaF: [asta, F], tela: [tela, { colorPorInstancia: true }],
+  estela: [estela], estelaF: [estela, F], muesca: [muesca, { sombra: false }],
+  tienda: [tienda, { colorPorInstancia: true, max: 64 }], fogata: [fogata, { max: 16 }], llama: [llama, { mat: "brillo", sombra: false, max: 16 }],
+  enemigo: [enemigo, { colorPorInstancia: true, max: 128 }], cresta: [cresta, { max: 16 }], bestia: [bestia, { max: 64 }],
+  escudo: [escudo, { colorPorInstancia: true }], casco: [casco],
+  manta: [manta, { sombra: false }], marca: [marca, { mat: "brillo", sombra: false }],
+  muleta: [muleta], parche: [parche, { sombra: false }], vendaMano: [vendaMano, { sombra: false }], cicatriz: [cicatriz, { sombra: false }],
+  cautivo: [cautivo, { colorPorInstancia: true, max: 32 }],
+});
+const I = J.I;
+export const PARTES_DEFENSA = J.nombres;
+
+/** Índice del colono por agente (reusado entre cuadros: sin crear objetos). */
+let porAgente = new Int32Array(1024);
+
+/** Emite un registro de la capa (exportada para la galería y las pruebas). */
+export function emitirDefensa(f: FotoModelos, emitir: Emitir, d: ArrayLike<number>, k: number, Y: number, t: number): void {
+  const tipo = d[k], x = d[k + 1], y = d[k + 2], a = d[k + 3], b = d[k + 4], c = d[k + 5];
+  const X = x + 0.5, Z = y + 0.5;
+  const g = (ruidoCasilla(x, y, 31) - 0.5) * 0.4;
+  const hecho = a === 2;
+  switch (tipo) {
+    case T_PUERTA: {
+      if (a === 3) {
+        emitir(I.barricada, X, Y, Z, g);
+        break;
+      }
+      const golpe = hecho ? Math.max(0, 1 - c / 100) : 0;
+      emitir(hecho ? I.puerta : I.puertaF, X, Y, Z, 0, 1, undefined, undefined, -golpe * 0.25);
+      if (hecho && b) emitir(I.tranca, X, Y, Z, 0);
+      break;
+    }
+    case T_VIGIA:
+      emitir(hecho ? I.mojon : I.mojonF, X, Y, Z, g);
+      if (hecho && b) emitir(I.tea, X + 0.1, Y + 0.72, Z, 0, [1, 0.85 + 0.15 * Math.sin(t * 9 + x), 1]);
+      if (hecho && c) emitir(I.banderin, X - 0.15, Y + 0.64, Z, Math.sin(t * 2) * 0.3);
+      break;
+    case T_ZANJA:
+      emitir(hecho ? I.zanja : I.zanjaF, X, Y, Z, g);
+      if (hecho && b) emitir(I.estacas, X, Y, Z, g);
+      break;
+    case T_HUMO:
+      emitir(hecho ? I.ramas : I.ramasF, X, Y, Z, g);
+      break;
+    case T_TECHO:
+      emitir(hecho ? I.puntales : I.puntalesF, X, Y, Z, g);
+      break;
+    case T_PATIO:
+      emitir(hecho ? I.poste : I.posteF, X, Y, Z, g);
+      break;
+    case T_ESTANDARTE:
+      emitir(hecho ? I.asta : I.astaF, X, Y, Z, 0);
+      if (hecho) emitir(I.tela, X, Y + 1.25, Z, 0.4 * Math.sin(t * 1.7 + x), [1, 1, 1], 0xc8a040);
+      break;
+    case T_PIEDRA: {
+      emitir(hecho ? I.estela : I.estelaF, X, Y, Z, 0);
+      if (hecho) for (let j = 0; j < Math.min(10, b); j++) emitir(I.muesca, X, Y + 0.12 + j * 0.06, Z + 0.085, 0);
+      break;
+    }
+    case T_TIENDA:
+      emitir(I.tienda, X, Y, Z, g, b ? 1.3 : 1, CLAN[a & 7]);
+      if (b) emitir(I.banderin, X, Y + 1.1, Z, Math.sin(t * 2) * 0.4);
+      break;
+    case T_FOGATA:
+      emitir(I.fogata, X, Y, Z, 0);
+      emitir(I.llama, X, Y + 0.04, Z, t, [1, 0.8 + 0.25 * Math.sin(t * 8), 1]);
+      break;
+    case T_ENEMIGO: {
+      const bestiaE = (c & 1) !== 0, n = c >> 5;
+      const dx = (ruidoCasilla(x + n, y, 33) - 0.5) * 0.5, dz = (ruidoCasilla(x, y + n, 34) - 0.5) * 0.5;
+      const giro = ruidoCasilla(n, 7, 35) * 2 * PI;
+      if (bestiaE) emitir(I.bestia, X + dx, Y, Z + dz, giro);
+      else {
+        emitir(I.enemigo, X + dx, Y + Math.abs(Math.sin(t * 3 + n)) * 0.03, Z + dz, giro, 1, CLAN[a & 7]);
+        if (b) emitir(I.cresta, X + dx, Y, Z + dz, giro);
+      }
+      break;
+    }
+    case T_GUARDIA:
+    case T_CAIDO:
+    case T_SECUELA: {
+      const j = a < porAgente.length ? porAgente[a] : -1;
+      if (j < 0) break;
+      const co = f.colonos[j];
+      const CX = co.x + 0.5, CZ = co.y + 0.5, CY = -co.z;
+      const sx = Math.sin(co.yaw), cz = Math.cos(co.yaw);
+      if (tipo === T_GUARDIA) {
+        emitir(I.escudo, CX - cz * 0.24 + sx * 0.05, CY + 0.42, CZ + sx * 0.24 + cz * 0.05, co.yaw + PI / 2, 1, ESCUDO[Math.min(2, b)]);
+        if (c) emitir(I.casco, CX, CY + 0.92, CZ, co.yaw);
+      } else if (tipo === T_CAIDO) {
+        emitir(I.manta, CX, CY, CZ, co.yaw);
+        emitir(I.marca, CX, CY + 1.25 + 0.05 * Math.sin(t * 4), CZ, t, 0.8 + 0.25 * Math.abs(Math.sin(t * 3)));
+      } else if (b === 0) emitir(I.muleta, CX + cz * 0.2, CY, CZ - sx * 0.2, co.yaw);
+      else if (b === 1) emitir(I.parche, CX + sx * 0.13 + cz * 0.05, CY + 0.88, CZ + cz * 0.13 - sx * 0.05, co.yaw);
+      else if (b === 2) emitir(I.vendaMano, CX + cz * 0.22, CY + 0.32, CZ - sx * 0.22, co.yaw);
+      else emitir(I.cicatriz, CX + sx * 0.15 - cz * 0.05, CY + 0.82, CZ + cz * 0.15 + sx * 0.05, co.yaw);
+      break;
+    }
+    case T_CAUTIVO:
+      emitir(I.cautivo, X, Y, Z, g + a, 1, mezcla(CLAN[b & 7], 0xd8c8a8, 0.4));
+      break;
+  }
+}
+
+export const defensa: Modelo3D = {
+  clave: "defensa",
+  partes: J.partes,
+  instancias(f: FotoModelos, emitir: Emitir) {
+    const d = (f.snap as { defensa?: Int16Array }).defensa;
+    if (!d || !d.length) return;
+    // Índice de los colonos por agente (solo si hay registros por agente).
+    let porColono = false;
+    for (let k = 0; k + DEFENSA_STRIDE - 1 < d.length; k += DEFENSA_STRIDE) if (d[k] >= T_GUARDIA && d[k] <= T_SECUELA) porColono = true;
+    if (porColono) {
+      let max = 0;
+      for (const c of f.colonos) if (c.id > max) max = c.id;
+      if (porAgente.length <= max) porAgente = new Int32Array(max * 2 + 1);
+      porAgente.fill(-1);
+      f.colonos.forEach((c, j) => (porAgente[c.id] = j));
+    }
+    const Y = -f.snap.z, t = f.ahora / 1000;
+    for (let k = 0; k + DEFENSA_STRIDE - 1 < d.length; k += DEFENSA_STRIDE) emitirDefensa(f, emitir, d, k, Y, t);
+  },
+};
+
+export const DEFENSA_TIPOS = { T_PUERTA, T_VIGIA, T_ZANJA, T_HUMO, T_TECHO, T_PATIO, T_ESTANDARTE, T_PIEDRA, T_TIENDA, T_FOGATA, T_ENEMIGO, T_GUARDIA, T_CAIDO, T_SECUELA, T_CAUTIVO };
