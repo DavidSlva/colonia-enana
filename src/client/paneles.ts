@@ -17,4 +17,3 @@ export { autonomiaHtml, tallerHtml, cuartoHtml } from "./obras-ui";
 export { saberPanelHtml, candidatesHtml, learnersHtml, learnerOptions, teacherOf } from "./saber-ui";
 export { eraPanelHtml, eraMomentHtml } from "./eras-ui";
 export { hechoStoreHtml, bindHechoStore } from "./hecho-ui";
-export { renderDioses, tituloDioses } from "./dioses-ui"; // "Magia y dioses", MD1: el panel 🗿 con los dioses

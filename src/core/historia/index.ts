@@ -25,6 +25,7 @@ import { comercioOf } from "../comercio";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { ANTES, CAUSA_TEXTO, RESTO_TEXTO, TIPO_SITIO, caidaFrase } from "../../content/historia";
 import { generarHistoria } from "./gen";
+import { lineaBestia, tumboFrase } from "../criaturas/grandes-gen";
 import { sumarRelatoAntepasados } from "./antepasados";
 import { recuerdanDe } from "./figuras";
 import {
@@ -34,6 +35,7 @@ import {
   type HistoriaPrevia,
   type HistoriaVista,
   type Largo,
+  type SitioPrevio,
   type SucesoPrevio,
 } from "./api";
 
@@ -178,7 +180,7 @@ export class HistoriaModule {
 // --- Guardado ---
 
 /** Orden fijo de las claves de un suceso guardado (para que guardar lo cargado dé los mismos bytes). */
-const CLAVES_SUCESO = ["anio", "k", "a", "b", "f", "s", "art", "saber", "causa", "por", "x", "y", "i"] as const;
+const CLAVES_SUCESO = ["anio", "k", "a", "b", "f", "s", "art", "saber", "causa", "por", "x", "y", "i", "g"] as const; // "g": 8e, historia v2
 
 /** La historia entera, compacta: los -1 de los sucesos no se escriben. */
 export function encodeHistoria(h: HistoriaPrevia): ArrayBuffer {
@@ -247,6 +249,15 @@ export function installHistoria(sim: Sim, largo: Largo = "media"): HistoriaModul
 
 // --- Textos y vista ---
 
+/** Por qué cayó una ruina, en palabras; si fue una Grande (historia v2), con su nombre. */
+export function causaDeRuina(h: HistoriaPrevia, s: SitioPrevio): string {
+  if (s.causa === "bestia") {
+    const e = h.sucesos.find((x) => x.k === "cae" && x.s === s.id);
+    if (e) return tumboFrase(h, e);
+  }
+  return caidaFrase(s.causa ?? "abandono", s.por >= 0 ? (h.pueblos[s.por]?.nombre ?? null) : null);
+}
+
 /** Un suceso en una línea ("Hace 312 años: Cae Kud Gunuchi, de los Rirubes: lo vació una peste."). */
 export function lineaSuceso(h: HistoriaPrevia, s: SucesoPrevio): string {
   const P = (i: number) => h.pueblos[i]?.nombre ?? "otros";
@@ -267,7 +278,7 @@ export function lineaSuceso(h: HistoriaPrevia, s: SucesoPrevio): string {
     case "guerra": t = ANTES.guerra(P(s.a), P(s.b), s.por); break;
     case "batalla": t = ANTES.batalla(P(s.a), P(s.b), s.f >= 0 ? fig(s.f) : null); break;
     case "paz": t = ANTES.paz(P(s.a), P(s.b)); break;
-    case "cae": t = ANTES.cae(sitio(s.s), P(s.a), caidaFrase(s.causa ?? "abandono", s.b >= 0 ? P(s.b) : null)); break;
+    case "cae": t = ANTES.cae(sitio(s.s), P(s.a), s.causa === "bestia" ? tumboFrase(h, s) : caidaFrase(s.causa ?? "abandono", s.b >= 0 ? P(s.b) : null)); break;
     case "descubre": t = ANTES.descubre(P(s.a), fig(s.f) || "Alguien", saberNombre(s.saber ?? "")); break;
     case "olvida": t = ANTES.olvida(P(s.a), saberNombre(s.saber ?? "")); break;
     case "obra": t = ANTES.obra(fig(s.f), P(s.a), art(s.art), `${h.artefactos[s.art]?.forma ?? "una pieza"} de ${h.artefactos[s.art]?.material ?? "piedra"}`); break;
@@ -277,7 +288,7 @@ export function lineaSuceso(h: HistoriaPrevia, s: SucesoPrevio): string {
     case "extingue": t = ANTES.extingue(P(s.a), CAUSA_TEXTO[s.causa ?? "abandono"]); break;
     // 8e (criaturas, C0): solo en historias v2; C3 pone los textos propios con el nombre de la bestia.
     case "bestia_llega": case "bestia_mata": case "bestia_herida": case "bestia_duerme": case "bestia_muere":
-      t = ANTES.bestia(s.k, P(s.a), fig(s.f)); break;
+      t = lineaBestia(h, s) ?? ANTES.bestia(s.k, P(s.a), fig(s.f)); break;
   }
   return `Hace ${-s.anio} años: ${t}`;
 }
@@ -303,7 +314,7 @@ export function historiaVista(sim: Sim): HistoriaVista | null {
       y: s.y,
       nombre: s.nombre,
       glosa: s.glosa,
-      linea: `${TIPO_SITIO[s.tipo][0].toUpperCase()}${TIPO_SITIO[s.tipo].slice(1)} de los ${P(s.pueblo)}; hace ${-(s.cae ?? 0)} años ${caidaFrase(s.causa ?? "abandono", s.por >= 0 ? P(s.por) : null)}.`,
+      linea: `${TIPO_SITIO[s.tipo][0].toUpperCase()}${TIPO_SITIO[s.tipo].slice(1)} de los ${P(s.pueblo)}; hace ${-(s.cae ?? 0)} años ${causaDeRuina(h, s)}.`,
       propio: h.pueblos[s.pueblo]?.propio ?? false,
       restos: s.restos.map((r) => RESTO_TEXTO[r]).join(", "),
       saber: s.saber.map(saberNombre),

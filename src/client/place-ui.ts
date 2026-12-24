@@ -11,7 +11,6 @@ import { aguaTileHtml } from "./agua-ui";
 import { elabUi } from "./elab-lazy";
 import { CONSTRUIR } from "../content/construir";
 import { sociedadTileHtml } from "./sociedad-ui";
-import { diosTileHtml } from "./dioses-ui";
 
 /** Color de la lente 🌱 según el % (el mismo que `lensColor` de render.ts, sin cargar el dibujante). */
 const lensColor = (pct: number) => (pct >= 100 ? "#8fd16b" : pct >= 75 ? "#d6d36b" : pct >= 50 ? "#ffb347" : "#ff7a66");
@@ -83,7 +82,6 @@ export function tileCardHtml(t: TileMsg): string {
   if (t.construir) h += construirHtml(t);
   if (t.sociedad) h += sociedadTileHtml(t.sociedad); // fase 7, tramo 2
   if (t.plano) h += planoTileHtml(t.plano); // ficha 15
-  if (t.dios) h += diosTileHtml(t.dios); // MD1: lo que ofendería a un dios despierto, antes del toque
   return h;
 }
 

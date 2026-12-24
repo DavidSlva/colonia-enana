@@ -17,9 +17,9 @@ import { systemsState } from "../systems";
 import { JOB_EXPLORAR } from "../systems/worktypes";
 import { historiaDe, conRuinas, ruinasOf, RUINAS_BLOB } from ".";
 
-/** La partida del teléfono en la semilla 18 (4 ruinas, ninguna cerca del campamento). */
+/** La partida del teléfono en la semilla 20 (ruinas lejos del campamento; era la 18 hasta la historia v2 de la 8e, que le puso una al lado). */
 function partida() {
-  const seed = 18;
+  const seed = 20;
   const ch = newWorldChoice(seed);
   const sg = ch.suggestions[seed % ch.suggestions.length];
   const sim = new Sim({ ...REAL_SITE, seed, site: conRuinas(siteAt(ch.world, sg.x, sg.y), historiaDe(ch.world)) });

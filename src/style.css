@@ -1027,12 +1027,3 @@ body.tira-on #log { max-height: calc(2 * 1.35em); overflow: hidden; }
 #cam3d[hidden] { display: none; }
 #cam3d button { width: 44px; height: 44px; min-width: 44px; font-size: 20px; padding: 0; }
 details.medidor .reasons small.nota { display: block; margin-top: 2px; color: #d8c8a8; }
-
-/* "Magia y dioses", MD1: el panel 🗿 con los dioses (src/client/dioses-ui.ts) y el aviso de la tarjeta de casilla. */
-article.spirit.dios { background: #33291f; }
-.dios-ofende { font-size: 15px; line-height: 1.35; }
-.dios-renglones, .dios-lista { list-style: none; padding: 0 4px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-.dios-renglones li { display: flex; justify-content: space-between; gap: 8px; }
-.dios-lista small { opacity: .8; }
-.dios-falta { background: #2e271f; border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; font-size: 14px; line-height: 1.4; }
-.dios-aviso { background: #3a2418; border-left: 4px solid #ffb347; border-radius: 8px; padding: 8px 12px; font-size: 15px; line-height: 1.35; margin: 6px 0; }

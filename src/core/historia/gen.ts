@@ -26,8 +26,10 @@ import { Water, type World } from "../world/gen";
 import { Lenguas } from "../idioma/lengua";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { FORMAS_ARTEFACTO, RESTO_DE_SABER } from "../../content/historia";
+import { BestiasHistoria, EP_HIRIO, EP_MATO, nombrarBestias, type Viva } from "../criaturas/grandes-gen";
 import {
   HISTORIA_GEN_VERSION,
+  HISTORIA_GEN_VERSIONS,
   type ArtefactoPrevio,
   type CausaCaida,
   type FiguraPrevia,
@@ -123,7 +125,8 @@ const TEMAS: readonly Tema[] = ["auge", "guerras", "peste", "frio", "sequia"];
 const cheb = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 
 /** Simula la historia previa de un mundo. Pura y determinista: misma semilla del mundo (y largo), misma historia. */
-export function generarHistoria(W: World, largo: Largo = "media"): HistoriaPrevia {
+export function generarHistoria(W: World, largo: Largo = "media", v = HISTORIA_GEN_VERSION): HistoriaPrevia {
+  if (!HISTORIA_GEN_VERSIONS.includes(v)) throw new Error(`historia: generador ${v}, este usa el ${HISTORIA_GEN_VERSION}`);
   const seed = W.seed >>> 0;
   const r = new Rng(seed, "historia:sim");
   const [lo, hi] = LARGOS[largo];
@@ -247,7 +250,7 @@ export function generarHistoria(W: World, largo: Largo = "media"): HistoriaPrevi
   for (const p of pueblos) if (p.clan >= 0) ev(t0, "nace", pueblos.indexOf(p), p.x, p.y, 2);
 
   // --- Lo que cae -----------------------------------------------------------------------------
-  const caer = (si: number, anio: number, causa: CausaCaida, por = -1) => {
+  const caer = (si: number, anio: number, causa: CausaCaida, por = -1, g?: number) => {
     const s = sitios[si];
     if (s.cae !== null) return;
     s.cae = anio;
@@ -258,6 +261,7 @@ export function generarHistoria(W: World, largo: Largo = "media"): HistoriaPrevi
     for (const k of p.saber) if (RESTO_DE_SABER[k]) s.restos.add(RESTO_DE_SABER[k]);
     s.restos.add(s.tipo === "fortaleza" ? "muro" : "hogar");
     if (causa === "guerra" || causa === "peste" || causa === "hambre") s.restos.add("huesos");
+    if (causa === "bestia") s.restos.add("garras"); // 8e (historia v2): marcas en la piedra y huesos grandes
     // Los sobrevivientes van al lugar vivo más cercano del mismo pueblo.
     const otros = vivos(p);
     if (otros.length) {
@@ -265,7 +269,7 @@ export function generarHistoria(W: World, largo: Largo = "media"): HistoriaPrevi
       sitios[near].pop += Math.floor(s.pop / 3);
     }
     s.pop = 0;
-    ev(anio, "cae", s.pueblo, s.x, s.y, s.tipo === "fortaleza" || s.pico >= 80 ? 3 : 2, { s: si, causa, b: por });
+    ev(anio, "cae", s.pueblo, s.x, s.y, s.tipo === "fortaleza" || s.pico >= 80 ? 3 : 2, { s: si, causa, b: por, ...(g !== undefined ? { g } : {}) });
     if (!otros.length) acabar(s.pueblo, anio, causa, si);
   };
   const acabar = (pi: number, anio: number, causa: CausaCaida, ultimo: number) => {
@@ -308,6 +312,22 @@ export function generarHistoria(W: World, largo: Largo = "media"): HistoriaPrevi
     if (k > 0 && tema === edades[k - 1].tema) tema = TEMAS[(TEMAS.indexOf(tema) + 1) % TEMAS.length];
     edades.push({ desde: cortes[k], hasta: cortes[k + 1], tema });
   }
+  // Historia v2 (fase 8e): las Grandes, con su propio azar ("historia:bestias"); en la v1 no existen.
+  const epFig = new Map<number, string>();
+  const bestias =
+    v >= 2
+      ? new BestiasHistoria({
+          W, t0, anios, largo, sitios, pueblos,
+          ev: (anio, k, a, x, y, i, o) => ev(anio, k, a, x, y, i, o),
+          caer: (si, anio, g) => caer(si, anio, "bestia", -1, g),
+          figura: (pueblo, papel, anio, muere) => {
+            const rb = bestias!.r;
+            figuras.push({ pueblo, papel, nace: anio - 20 - rb.int(30), muere: Math.min(-1, muere), padre: -1 });
+            return figuras.length - 1;
+          },
+          epitetoFigura: (f, ep) => epFig.set(f, ep),
+        })
+      : null;
   let sep = 0;
   for (let anio = t0; anio < 0; anio++) {
     const tema = edades.find((e) => anio >= e.desde && anio < e.hasta)?.tema ?? "auge";
@@ -500,6 +520,7 @@ export function generarHistoria(W: World, largo: Largo = "media"): HistoriaPrevi
         }
       }
     }
+    bestias?.anio(anio);
     // Los rencores se gastan con los siglos.
     if (anio % 10 === 0) for (const e of rencor.values()) e.peso = Math.max(0, e.peso - Math.floor(RENCOR_GASTO_SIGLO / 10));
   }
@@ -511,8 +532,15 @@ export function generarHistoria(W: World, largo: Largo = "media"): HistoriaPrevi
         arts[a].donde = { k: "rio", x: s.x, y: s.y };
       }
 
-  const out = nombrar(W, seed, largo, anios, pueblos, sitios, figuras, arts, sucesos, rencor, perdido);
+  const out = nombrar(W, seed, largo, anios, pueblos, sitios, figuras, arts, sucesos, rencor, perdido, bestias?.cerrar() ?? null, epFig);
+  out.v = v;
   out.edades = edades;
+  if (out.bestias) {
+    // Al final, para que la v1 y la v2 tengan las mismas claves en el mismo orden hasta aquí.
+    const b = out.bestias;
+    delete out.bestias;
+    out.bestias = b;
+  }
   return out;
 }
 
@@ -539,6 +567,8 @@ function nombrar(
   sucesos: SucesoPrevio[],
   rencor: Map<number, { peso: number; causa: RencorPrevio["causa"]; anio: number; suceso: number }>,
   perdido: SaberPerdidoPrevio[],
+  bestias: Viva[] | null = null,
+  epFig: Map<number, string> = new Map(),
 ): HistoriaPrevia {
   const lenguas = new Lenguas(seed, (c) => W.clans[c - 1]?.lang, 2);
   const usados = new Set<string>(W.clans.flatMap((c) => [c.name.toLowerCase(), c.spirit.name.toLowerCase()]));
@@ -612,7 +642,27 @@ function nombrar(
     s.id = i;
   });
   for (const x of R) x.suceso = remap.get(x.suceso) ?? -1;
-  return { v: HISTORIA_GEN_VERSION, seed, largo, anios, pueblos: P, sitios: S, figuras: F, artefactos: A, sucesos, rencores: R, perdido };
+  const out: HistoriaPrevia = { v: HISTORIA_GEN_VERSION, seed, largo, anios, pueblos: P, sitios: S, figuras: F, artefactos: A, sucesos, rencores: R, perdido };
+  if (bestias) {
+    // Fase 8e (historia v2): las Grandes se nombran al final, con su propio azar, así no cambia ningún otro nombre.
+    const cerca = (b: { x: number; y: number }) => {
+      let best = 0, bd = 1e9;
+      for (const p of P) {
+        const d = cheb(p.x, p.y, b.x, b.y) * 2 + (p.cae === null ? 0 : 1);
+        if (d < bd) (bd = d), (best = p.id);
+      }
+      return best;
+    };
+    out.bestias = nombrarBestias(W, bestias, lenguas, usados, (p) => P[p]?.cultura ?? 0, (si) => S[si]?.nombre ?? "un lugar", cerca, (f) => F[f]?.nombre ?? "alguien");
+    // Los epítetos de quien hirió o mató a una bestia, ya con su nombre.
+    for (const [f, ep] of epFig) {
+      const mato = ep.startsWith(EP_MATO);
+      const g = Number(ep.slice((mato ? EP_MATO : EP_HIRIO).length));
+      const b = out.bestias[g];
+      if (F[f] && b) F[f].epiteto = `${mato ? "quien mató a" : "quien hirió a"} ${b.nombres[0]?.nombre ?? "la bestia"}`;
+    }
+  }
+  return out;
 }
 
 /**
@@ -633,6 +683,8 @@ export function huellaHistoria(h: HistoriaPrevia, W?: World): Map<string, number
   for (const s of h.sitios) if (s.cae !== null) add(`r:${s.tipo}:${s.causa}:${W ? W.biome[s.y * W.w + s.x] : ""}:${quinto(s.cae)}`);
   (h.edades ?? []).forEach((e, k) => add(`e:${e.tema}:${k}`));
   for (const p of h.pueblos) add(`p:${quien(p.id)}:${p.causa ?? "vive"}:${p.cae === null ? "" : quinto(p.cae)}:${p.saber.length >> 2}`);
+  // Fase 8e (historia v2): cada Grande por su forma y su guarida, y cuándo llegó.
+  for (const b of h.bestias ?? []) add(`g:${b.cuerpo}:${b.guarida}:${quinto(b.nace)}`);
   return m;
 }
 

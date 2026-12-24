@@ -4617,17 +4617,6 @@ Los archivos compartidos (`events/state.ts`, `cronica/api.ts`, `dificultad.ts`, 
 
 MD0 y, encima, de MD1 solo el despertar, el poder en renglones, la ofensa de la doctrina con su aviso antes del toque y el castigo espejo de la piedra y del fuego; de MD5, el altar despierto y el panel. Con eso ya se juega la promesa: un dios que se ve despertar, que dice qué lo ofende y que avisa antes de cobrar.
 
-#### Ficha de vista MD1 · El panel "Dioses y espíritus" y el aviso de la tarjeta (2026-12-23)
-
-| | |
-|---|---|
-| Dónde | Menú → 🗿 (el mismo botón de "Espíritus"); el título cambia a **Dioses y espíritus** el día que despierta el primero. Se carga con `import()` (`src/client/dioses-ui.ts`, en `paneles.ts`). |
-| Qué se ve | Arriba "🙏 Reza por todos: {nombre}" (o "Nadie reza por todos…"). Una tarjeta por dios despierto, con borde de su tinta (la misma del mapa y la vista 3D): nombre, epíteto · despierto; **Lo ofende:** en una línea; la barra de favor de siempre con su palabra (▼▼ Enojado … ▲▲ Complacido); "Poder 47 · 👥 7 creyentes", que al tocarlo (44 px) abre los renglones del poder ("7 creyentes +22", "Altar +10", "Relatos… +6"); las ofensas pendientes en naranja con "castigo en N días" o "sin aviso todavía"; los votos con su plazo; lo último que dio y que cobró. Debajo, por cada espíritu que junta días, "Para despertar le faltan: …". Al final "Los que duermen": las tarjetas de siempre, sin los despiertos. |
-| Tarjeta de casilla | Antes de una orden que ofende, una franja naranja "⚠ Quitar este altar ofendería a {dios}…" o la ofensa de la piedra sobre lo pulido o grabado (`TileInfo.dios`, `place-ui.ts`). |
-| Sin dioses | El panel es el de hoy, igual, con el título "Espíritus". |
-| Capturas | Pixel 7 y 384 px (toques ≥ 44 px), en el scratchpad de la tarea (nunca en `docs/`). |
-| Vista 3D | MD5 dibuja `Snapshot.tres.dioses` (`DiosesFoto`): altares con su estado (dormido, despierto, enfriado, profanado), luces y el avatar. |
-
 ## Vista 3D: modelos (2026-12-23, tramo 2 del paso a 3D)
 
 **Qué es.** David decidió el paso a 3D (*"Quiero que hagamos que sea 3d. Ya no sera in pixelart y deberia ser jugable en un pc con gpu"*, *"Pc y celular siempre y cuando alcance el celu"*). Esta ficha es la de los **modelos**: cada cosa que hoy se dibuja en 2D (render.ts, hecho-aparte.ts, agua-aparte.ts y agua-ui.ts, sociedad-draw.ts, plano-draw.ts, construir-draw.ts, trato-draw.ts y src/art/) tiene su modelo 3D, hecho por código (low-poly, sin texturas ni modelos copiados), con el mismo estado que muestra la vista 2D. El motor (rama `tres-motor`) los dibuja con el contrato `src/tres/modelos/api.ts`.
@@ -5135,6 +5124,8 @@ Un tramo de contrato primero (corto), y después cinco a la vez. Los archivos co
 **C2 · Domar y criar** (núcleo). Archivos: `criaturas/crianza.ts` (criados por ranura de `Fauna`: dueño, nombre, uso; corral, velario, luz viva, carga, guardián), trabajos nuevos al final de `worktypes.ts`, saberes "Amansar", "Velario", "Seguir al zahorillo" al final de `content/saber.ts`. Bloque **"crianza"** FORMAT 1. Gancho: `luzViva(i)` que lee `stoneage.ts` para la timidez del tragaluz (una línea en `shy`), `cargaHook` de la narria. Depende de C0 (las especies ya están como datos), no de C1: prueba con animales puestos a mano aunque C1 no haya unido.
 
 **C3 · Las Grandes en la historia** (núcleo, puro). Archivos: `criaturas/grandes-gen.ts` (semilla + mundo + historia → `GrandeDef[]`; y la vía aparte para historias v1), `historia/gen.ts` (v2 con las bestias, conservando v1), `src/content/grandes.ts` (cuerpos, pieles, armas, guaridas, apetitos, alejas, textos de leyenda y nombre), gramática "bestia" en `src/content/idioma.ts` (agregada, sin tocar las demás), `historia/ruinas.ts` y `world/ruinas-mapa.ts` (causa "bestia" y resto "garras", solo en historias v2). Sin bloque nuevo (va en "historia"). Pruebas 1 y la parte v1/v2 de la 2.
+
+*C3 hecho (23 de diciembre de 2026):* `criaturas/grandes-gen.ts` (`BestiasHistoria` dentro de la simulación v2, `grandesDe`, `grandesAparte`, `textoGrande`, `leyendaDe`, `lineaBestia`, `tumboFrase`, `huellaBestiario`), textos en `src/content/grandes.ts`, gramática "bestia", `Mat.Garras` (49) y la historia v2 conservando la 1. Lo que se ve: las marcas de garras en el suelo de la ruina (2D: surcos y hueso; 3D: color de resto), la ruina y "Lo que pasó antes" con el nombre de la bestia. Decisión: "Fase 8e, tramo C3".
 
 **C4 · Las Grandes en la partida** (núcleo). Archivos: `criaturas/grandes.ts` (vida por estación en el mundo, escalera, cartas, entidad en el mapa local, lindero, ofrenda, ahuyentar, cacería, restos, crías, renovación; `criaturasOf(sim)` con `AmenazaHook`, `bestiasDeClan`, `renombre` y la `magia` nula), `src/content/grandes-cartas.ts`, ganchos agregados en `exterior/` (rumores y hecho "bestia") y `ciudades/caravanas.ts` (causa "bestia"). Bloque **"grandes"** FORMAT 1. Depende de C0; trabaja con `GrandeDef` de las fixtures hasta que C3 una. Pruebas 3, 4 y 5 (partes) y la de guardar-seguir con una Grande.
 
