@@ -192,7 +192,7 @@ export const SIGNIFICADOS = [
 export type Significado = (typeof SIGNIFICADOS)[number];
 
 /** Clases de nombre que arma la lengua con sus gramáticas. */
-export type ClaseNombre = "persona" | "apellido" | "lugar" | "obra" | "espiritu" | "capitulo" | "mito" | "clan" | "epiteto";
+export type ClaseNombre = "persona" | "apellido" | "lugar" | "obra" | "espiritu" | "capitulo" | "mito" | "clan" | "epiteto" | "bestia"; // "bestia": fase 8e (C3), las Grandes
 
 export interface NombreGenerado {
   /** En la lengua ("Kud Gunuchi"). */
