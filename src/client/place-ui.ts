@@ -84,7 +84,15 @@ export function tileCardHtml(t: TileMsg): string {
   if (t.sociedad) h += sociedadTileHtml(t.sociedad); // fase 7, tramo 2
   if (t.plano) h += planoTileHtml(t.plano); // ficha 15
   if (t.dios) h += diosTileHtml(t.dios); // MD1: lo que ofendería a un dios despierto, antes del toque
+  if (t.enfermeria) h += enfermeriaTileHtml(t.enfermeria); // enfermería E1
   return h;
+}
+
+/** Enfermería E1: el rincón del curandero, una cama de curar o lo pedido (fantasma), con Quitar, No aquí, Así no, Sí y No. */
+const ENF_BOTON: Record<string, string> = { quitar: "🗑 Quitar", noaqui: "⊘ No aquí", asino: "✋ Así no (pregúntame)", si: "✔ Sí, que lo armen", no: "✖ No" };
+export function enfermeriaTileHtml(e: NonNullable<TileMsg["enfermeria"]>): string {
+  const btns = e.acciones.filter((a) => ENF_BOTON[a]).map((a) => `<button data-act="enfermeria" data-do="${a}">${ENF_BOTON[a]}</button>`);
+  return `<h4>${esc(e.titulo)}</h4><p class="card-text">${esc(e.texto)}</p>${btns.length ? `<div class="card-opts">${btns.join("")}</div>` : ""}`;
 }
 
 /**

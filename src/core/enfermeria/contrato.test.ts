@@ -16,6 +16,7 @@ import { DIFICULTADES, dificultadDe } from "../../content/dificultad";
 import { OBJ_CURA, OBJ_TUMBA } from "../systems/vista";
 import { Sim } from "../sim";
 import { registerSystems, systemsState } from "../systems";
+import { enfermeriaOf } from ".";
 import { checkSaveResume, worldCase } from "../testing/guardado";
 import { stateHash } from "../hash";
 import { liveSerialize } from "../vivo";
@@ -36,10 +37,13 @@ describe("EZ0 · la enfermería nula", () => {
     expect([ZONAS_NULA.zonaEn(5), ZONAS_NULA.destinoDe(5), ZONAS_NULA.version()]).toEqual([null, null, 0]);
   });
 
-  it("st.enfermeria es la nula por defecto", () => {
+  it("st.enfermeria es la nula sin enfermería, y la de enfermeriaOf con ella (E1)", () => {
     const sim = new Sim({ w: 32, h: 32, d: 3, seed: 2026, colonists: 5 });
-    registerSystems(sim);
+    registerSystems(sim, { enfermeria: false });
     expect(systemsState(sim)!.enfermeria).toBe(ENFERMERIA_NULA);
+    const con = new Sim({ w: 32, h: 32, d: 3, seed: 2026, colonists: 5 });
+    registerSystems(con);
+    expect(systemsState(con)!.enfermeria).toBe(enfermeriaOf(con)!.hook);
   });
 
   it("el gancho no entra en el hash ni en el estado vivo (cambiarlo no cambia nada)", () => {
@@ -59,7 +63,7 @@ describe("EZ0 · la enfermería nula", () => {
   it("guardar a mitad y seguir = no guardar (con el gancho en st)", () => {
     const r = checkSaveResume(worldCase(2026, 1200, [601], 10));
     expect(r.diverged).toBeNull();
-    expect(systemsState(r.reference)!.enfermeria).toBe(ENFERMERIA_NULA);
+    expect(systemsState(r.reference)!.enfermeria).toBe(enfermeriaOf(r.reference)!.hook);
   }, 120_000);
 });
 
@@ -161,7 +165,7 @@ describe("EZ0 · dificultad y vista", () => {
     for (const d of DIFICULTADES) expect(typeof d.muerteDesatencion, d.id).toBe("boolean");
   });
 
-  it("OBJ_CURA va después del último objeto y nadie lo pone todavía", () => {
+  it("OBJ_CURA va después del último objeto (lo pone la enfermería E1)", () => {
     expect(OBJ_CURA).toBe(OBJ_TUMBA + 1);
   });
 });
@@ -174,10 +178,10 @@ describe("EZ0 · nombres reservados (nada corre todavía)", () => {
     expect([...RESERVADOS.flujos]).toEqual(["enfermeria"]);
   });
 
-  it("una partida con todo instalado no crea esos bloques ni esos flujos, ni pone el rincón", () => {
+  it("una partida sin enfermería (E1 apagada) no crea esos bloques ni esos flujos, ni pone el rincón", () => {
     const c = worldCase(2026, 0, []);
     const sim = new Sim(c.sim);
-    registerSystems(sim, c.register);
+    registerSystems(sim, { ...c.register, enfermeria: false });
     const st = c.newState?.();
     for (let t = 0; t < 12 * TICKS_PER_DAY; t++) {
       if (sim.tick % TICKS_PER_DAY === 0) c.daily?.(sim, st);

@@ -126,6 +126,7 @@ import {
   TALLERES,
   TALLER,
 } from "../../content/obras";
+import { CUARTO_CURAR } from "../../content/enfermeria";
 import { huertosOf } from "./huertos";
 import { sitioCama, mejorSitioHoguera, porqueHoguera, evaluarSitio, salidaParaHoguera, abrirSalidaHoguera } from "./sitio";
 
@@ -1047,6 +1048,9 @@ export class Obras {
     if (!camas) {
       if (tall) return CuartoFn.Taller;
       if (g.fuego) return CuartoFn.Cocina;
+      // Enfermería (E1): con una cama de curar adentro, cuarto de curar.
+      const cura = this.curaHook;
+      if (cura) for (let k = 0; k < t.length; k++) if (cura(t[k])) return CuartoFn.Curar;
       const vi = vistaOf(this.sim);
       if (vi)
         for (let k = 0; k < t.length; k++) {
@@ -1087,6 +1091,7 @@ export class Obras {
     if (fn === CuartoFn.Cocina) return mas({ fn, nombre: CUARTO.cocina, porque: CUARTO.porCocina, efecto: CUARTO.efCocina });
     if (fn === CuartoFn.Despensa) return mas({ fn, nombre: CUARTO.despensa, porque: CUARTO.porDespensa(this.objetosEn(g.tiles) || "estantes"), efecto: CUARTO.efDespensa });
     if (fn === CuartoFn.Revuelto) return mas({ fn, nombre: CUARTO.revuelto, porque: CUARTO.porRevuelto, efecto: CUARTO.efComun });
+    if (fn === CuartoFn.Curar) return mas({ fn, nombre: CUARTO_CURAR.nombre, porque: CUARTO_CURAR.porque, efecto: CUARTO_CURAR.efecto });
     // Los hogares con cama adentro.
     const hs: Obra[] = [];
     for (let k = 0; k < g.tiles.length; k++) {
@@ -1993,7 +1998,7 @@ export class Obras {
 
   /** ¿Se puede poner una obra sola en la casilla (no pisa nada del jugador ni otra obra ni un trabajo)? */
   private libre(i: number): boolean {
-    return !this.delJugador(i) && !this.byPos.has(i) && this.st.jobs.jobAt[i] < 0 && i !== this.tablaMuescas && !vistaOf(this.sim)?.ocupa(i);
+    return !this.delJugador(i) && !this.byPos.has(i) && this.st.jobs.jobAt[i] < 0 && i !== this.tablaMuescas && !vistaOf(this.sim)?.ocupa(i) && !this.curaHook?.(i);
   }
 
   /** Casilla de la tabla de muescas (fase 6e, solo lectura) al empezar la búsqueda: no se propone obra encima. */
@@ -3746,6 +3751,20 @@ export class Obras {
   }
 
   /** "Su lugar" para la ficha de un colono. */
+  /**
+   * Enfermería (E1): ¿hay una cama de curar en la casilla? (lo pone src/core/enfermeria; null sin enfermería). Con ella,
+   * un cuarto cerrado sin camas de dormir, taller ni fuego es un cuarto de curar (`funcion`).
+   */
+  curaHook: ((i: number) => boolean) | null = null;
+
+  /** Enfermería (E1): el suelo del cuarto cerrado de `pos` (la misma geometría de los cuartos), o null si no es uno. */
+  cuartoCerrado(pos: number): Int32Array | null {
+    const m = this.sim.map;
+    if (pos < 0 || pos >= m.size || !m.walkable(pos)) return null;
+    const g = this.geometria(pos);
+    return g.cerrado ? g.tiles : null;
+  }
+
   lugarDe(a: number): string {
     const sim = this.sim;
     const ag = sim.agents;

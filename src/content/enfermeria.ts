@@ -148,3 +148,86 @@ export const NOMBRE = {
   cama: "Cama de curar",
   cuarto: "Cuarto de curar",
 } as const;
+
+// ─── Tramo E1 (2026-12-24): atender, llevar, el rincón y la cama de curar, la ficha de salud ────────────────────────
+
+/** Etiquetas de los trabajos (la ficha: "Atendiendo a Brom"). */
+export const TRABAJO = {
+  atender: (n: string) => `Atendiendo a ${n}`,
+  aAtender: (n: string) => `Va a atender a ${n}`,
+  llevar: (n: string) => `Lleva a ${n} a la cama de curar`,
+  aLlevar: (n: string) => `Va a buscar a ${n}`,
+  armar: (que: string) => `Arma ${que}`,
+  aArmar: (que: string) => `Va a armar ${que}`,
+} as const;
+
+/** Lo que dice la barra. */
+export const DICE = {
+  atendio: (c: string, n: string, g: string) => `${c} atendió a ${n}: atención ${g}.`,
+  limpia: (n: string, c: string) => `La herida de ${n} sanó limpia: ${c} la atendió bien.`,
+  limpiaSola: (n: string) => `La herida de ${n} sanó limpia.`,
+  lleva: (c: string, n: string) => `${c} lleva a ${n} a la cama de curar.`,
+  rincon: (c: string) => `${c} armó el rincón del curandero: cuelga el primer musgo.`,
+  cama: (c: string) => `${c} tendió una cama de curar, con la manta clara.`,
+  lavada: "Lavaron la manta de la cama de curar.",
+  primero: (n: string) => `Atenderán primero a ${n}.`,
+  quitado: (que: string) => `Quitaron ${que}.`,
+  noaqui: (que: string) => `⊘ Aquí no: ${que} irá a otro lado.`,
+  asino: (que: string) => `Así no: ${que} se pedirá antes de armarse.`,
+  solos: (que: string) => `${que} vuelve a armarse solo.`,
+  sinLugar: (que: string) => `No hallan lugar para ${que}.`,
+} as const;
+
+/** Lo que se pide (E3) con su causa: el fantasma la dice en su tarjeta. */
+export const PIDE_CAMA = "{c} pidió una cama de curar: {n} se hirió y no había dónde tenderlo";
+export const QUE = { rincon: "el rincón del curandero", cama: "una cama de curar" } as const;
+
+/** La tarjeta del rincón, de la cama y de su fantasma. */
+export const TARJETA = {
+  rincon: (quien: string, musgo: boolean) =>
+    `Banco bajo con manojos colgados y un cubo de agua. Lo armó ${quien}. ${musgo ? "El musgo sirve para las heridas." : "Nadie recuerda cuál de los manojos sirve: el musgo sigue colgado."}`,
+  cama: (quien: string, mancha: number, ocupa: string) =>
+    `Jergón con manta clara y cabecera de dos piedras. Lo tendió ${quien}. ${mancha === 0 ? "La manta está limpia." : mancha >= 3 ? "La manta está muy manchada: la lavan cuando hay agua cerca." : "La manta tiene manchas."}${ocupa ? ` Ahí cura ${ocupa}.` : ""}`,
+  fantasma: (que: string) => `Todavía no está: van a armar ${que} aquí.`,
+  espera: "Espera tu sí para armarse.",
+} as const;
+
+/** El cuarto de curar deducido (tarjeta del cuarto en obras.ts). Porqué y efecto ≤ 120. */
+export const CUARTO_CURAR = {
+  nombre: "Cuarto de curar",
+  porque: "Tiene una cama de curar y no hay camas de dormir, taller ni fuego adentro.",
+  efecto: "Aquí se atiende mejor: cuentan la cama limpia, el agua a mano, la luz y que esté limpio.",
+} as const;
+
+/** Lo que falta a un cuarto de curar (E-V7), en palabras. */
+export const FALTA_CUARTO = {
+  limpias: "camas limpias",
+  agua: "agua cerca",
+  luz: "luz",
+  limpio: "lejos de humo y tumbas",
+} as const;
+
+/** Lo que faltó, en la carta de muerte de la fiebre (cláusulas verdaderas del momento). */
+export const FALTO_MUERTE = {
+  nadie: "nadie la atendió durante la fiebre",
+  torpe: (c: string, g: string, x: string) => `${c} la atendió, pero la atención fue ${g}${x ? `: faltó ${x}` : ""}`,
+} as const;
+
+/** La línea de la carta de la fiebre. */
+export const FIEBRE_LINEA = {
+  atiende: (c: string) => `${c} va a atenderla.`,
+  atendida: (c: string, g: string) => `${c} ya la atendió (atención ${g}).`,
+  nadie: "Todavía nadie la atiende.",
+} as const;
+
+/** La ficha de salud (E-V9). */
+export const FICHA = {
+  titulo: "Salud",
+  grave: "Herida grave",
+  leve: "Herida leve",
+  fiebre: "Con fiebre",
+  muerte: "Herida de muerte",
+  atiende: (c: string) => `Lo atiende ${c}`,
+  espera: (k: number) => (k === 0 ? "Es el próximo en la fila" : `Hay ${k} antes en la fila`),
+  primeroHecho: "Lo atienden primero: lo pediste tú",
+} as const;

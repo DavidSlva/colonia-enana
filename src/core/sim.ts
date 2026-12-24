@@ -157,7 +157,13 @@ export type Command =
   /** Fase 8e (src/core/criaturas/api.ts): cazar, criar, lindero, ofrenda, cacería… (contrato C0, sin manejador aún). */
   | import("./criaturas/api").CriaturaCommand
   /** Fase 9, tramo 9c (src/core/elaboracion/armas.ts): "Armar a todos" (on) o que solo se arme la guardia. */
-  | { type: "armar"; on: boolean };
+  | { type: "armar"; on: boolean }
+  /**
+   * Enfermería, tramo E1 (src/core/enfermeria): "Primero a {n}" (`persona`), y sobre el rincón del curandero o una cama
+   * de curar en `pos` (hecha o pedida): Quitar, No aquí, Mover (a `to`), Así no, Sí y No; "solos" (con `pos` = 0 el
+   * rincón, 1 la cama) vuelve a armarlos solos.
+   */
+  | { type: "enfermeria"; act: "primero" | "quitar" | "noaqui" | "mover" | "asino" | "solos" | "si" | "no"; pos?: number; to?: number; persona?: number };
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;

@@ -260,6 +260,11 @@ export const enum CuartoFn {
   Cocina = 6,
   /** Fase 6a, tramo 2: cuarto cerrado sin camas ni fuego con estantes o vasijas: donde se guarda la comida. */
   Despensa = 7,
+  /**
+   * Enfermería, tramo E1 (2026-12-24): cuarto cerrado con al menos una cama de curar y sin camas de dormir, taller ni
+   * fuego adentro (regla E2). Lo deduce `obras.funcion` con `curaHook` (lo pone src/core/enfermeria).
+   */
+  Curar = 8,
 }
 
 /** Casillas de suelo que puede tener un cuarto (el relleno se corta ahí: más grande es una galería abierta). */

@@ -51,6 +51,7 @@ const Z_HUERTO = Zona.Huerto;
 const Z_NUCLEO = Zona.Nucleo;
 const Z_TALLER = Zona.Taller;
 const Z_TUMBAS = Zona.Tumbas;
+const Z_CURAR = Zona.Curar;
 const C_AGUA_CERCA = Causa.AguaCerca;
 const C_APARTADO = Causa.Apartado;
 const C_CENTRO = Causa.Centro;
@@ -125,6 +126,9 @@ const ZONA_DE_TIPO: Readonly<Record<string, Zona>> = {
   acequia: Z_AGUA,
   cisterna: Z_AGUA,
   tumba: Z_TUMBAS,
+  curar: Z_CURAR,
+  rincon_cura: Z_CURAR,
+  cama_cura: Z_CURAR,
 };
 
 /** ¿Choca lo que se quiere poner (fila) con la zona donde cae (columna)? (dormir en la despensa, la tumba en el núcleo) */
@@ -135,11 +139,12 @@ const CHOCA: Readonly<Record<number, readonly number[]>> = {
   [Z_TALLER]: [Z_DORMIR, Z_TUMBAS],
   [Z_HUERTO]: [Z_DORMIR, Z_TUMBAS, Z_NUCLEO, Z_DESPENSA],
   [Z_AGUA]: [],
-  [Z_TUMBAS]: [Z_NUCLEO, Z_DORMIR, Z_DESPENSA, Z_TALLER, Z_HUERTO, Z_AGUA],
+  [Z_TUMBAS]: [Z_NUCLEO, Z_DORMIR, Z_DESPENSA, Z_TALLER, Z_HUERTO, Z_AGUA, Z_CURAR],
+  [Z_CURAR]: [Z_TUMBAS, Z_TALLER, Z_HUERTO],
 };
 
 /** Tipos que no pueden tener agua cerca (la zona se quita si el agua entra). */
-const SECOS: readonly number[] = [Z_DORMIR, Z_DESPENSA, Z_TALLER, Z_TUMBAS];
+const SECOS: readonly number[] = [Z_DORMIR, Z_DESPENSA, Z_TALLER, Z_TUMBAS, Z_CURAR];
 /** Los ejes de pasillo no castigan a lo que va junto al agua o al campo. */
 const SIN_PASO = new Set<string>(["acequia", "pozo", "nasa", "huerto", "cisterna"]);
 
@@ -199,11 +204,12 @@ interface Resumen {
   inb: Uint8Array;
   luz: Uint8Array;
   humo: Uint8Array;
-  /** Lo que ya está en la parcela: 0 nada, el tipo de zona (1..7), G_RESERVA o G_VETO. */
+  /** Lo que ya está en la parcela: 0 nada, el tipo de zona (1..8), G_RESERVA o G_VETO. */
   g: Uint8Array;
 }
 
-const G_RESERVA = 8;
+/** Fuera de los tipos de zona (la 8 es Curar desde la enfermería E1). */
+const G_RESERVA = 30;
 /** La parcela y sus cuatro vecinas. */
 const CRUZ: readonly [number, number][] = [
   [0, 0],
@@ -212,7 +218,7 @@ const CRUZ: readonly [number, number][] = [
   [0, 1],
   [-1, 0],
 ];
-const G_VETO = 9;
+const G_VETO = 31;
 
 const T_AGUA: number = Tile.Water,
   T_ROCA: number = Tile.Rock,
@@ -254,6 +260,9 @@ export class Plano {
   version = 0;
   private idx = new Map<number, number>();
   private R = R_BASE;
+
+  /** Enfermería (E1): ¿la colonia pidió un lugar para curar? (pone la zona de curar; sin el gancho, nunca). */
+  curarHook: (() => boolean) | null = null;
 
   constructor(private readonly sim: Sim) {}
 
@@ -688,6 +697,19 @@ export class Plano {
     const esTaller = (g: number) => g === Z_TALLER;
     const esDormir = (g: number) => g === Z_DORMIR || g === G_RESERVA;
     const noTumba = (g: number) => zona(g) && g !== Z_TALLER && g !== Z_TUMBAS;
+    const esTumba = (g: number) => g === Z_TUMBAS;
+    /** ¿Alguna parcela vecina tiene agua (adentro o a 2 casillas)? (para la zona de curar) */
+    const aguaVecina = (r: Resumen, px: number, py: number) => {
+      for (const [dx, dy] of CRUZ) {
+        const qx = px + dx,
+          qy = py + dy;
+        if ((dx || dy) && qx >= -R && qx <= R && qy >= -R && qy <= R) {
+          const q = (qy + R) * L + qx + R;
+          if (r.water[q] > 0 || r.wet[q] > 0) return true;
+        }
+      }
+      return false;
+    };
     const nota = (t: Zona, r: Resumen, px: number, py: number): number => {
       const k = (py + R) * L + px + R;
       if (r.inb[k] < 15 || r.g[k] || r.marc[k] > 0) return NaN;
@@ -739,6 +761,18 @@ export class Plano {
           if (r.open[k] >= 10) add(20, C_ESPACIO);
           if (r.rock[k] + r.ore[k] >= 8) add(15, C_PIEDRA);
           if (vecinas(r, px, py, esDormir)) add(-25, C_NINGUNA);
+          if (!sameZ) add(-10, C_NINGUNA);
+          break;
+        case Z_CURAR:
+          // Enfermería (E1): pegada al núcleo, seca, sin humo ni fuego, lejos de las tumbas y del taller; el agua cerca suma.
+          if (r.wet[k] || r.humo[k] || r.hearth[k] || r.farm[k] || !(r.open[k] > 0 || vecinas(r, px, py, zona))) return NaN;
+          if (vecinas(r, px, py, esTumba)) return NaN;
+          add(d === 1 ? 60 : d === 2 ? 35 : d === 3 ? 10 : 0, C_CERCA_NUCLEO);
+          if (aguaVecina(r, px, py)) add(25, C_AGUA_CERCA);
+          if (r.luz[k]) add(15, C_LUZ);
+          if (r.z > 0) add(15, C_ROCA);
+          add(10, C_SECO);
+          if (vecinas(r, px, py, esTaller)) add(-25, C_NINGUNA);
           if (!sameZ) add(-10, C_NINGUNA);
           break;
         case Z_TUMBAS:
@@ -816,6 +850,8 @@ export class Plano {
       [Z_DORMIR, Math.max(1, Math.ceil(pop / 5))],
       [Z_TALLER, 1 + Math.floor(pop / 12) + (era >= 2 ? 1 : 0)],
       [Z_TUMBAS, pop >= 3 ? 1 : 0],
+      // Enfermería (E1): solo cuando la colonia pidió dónde curar (sin heridas, el plano es el de antes).
+      [Z_CURAR, this.curarHook?.() ? 1 : 0],
     ];
     const nuevas: ZonaPlano[] = [];
     for (const [t, n] of need) {
@@ -935,7 +971,7 @@ export class Plano {
     this.fuego = o.fuego === 1;
     const int = (v: unknown) => (Number.isInteger(v) ? (v as number) : 0);
     this.zonas = o.zonas
-      .filter((r) => Array.isArray(r) && r.length >= 8 && int(r[3]) >= Z_NUCLEO && int(r[3]) <= Z_TUMBAS && int(r[0]) >= 0 && int(r[0]) < m.d && Math.abs(int(r[1])) <= 31 && Math.abs(int(r[2])) <= 31)
+      .filter((r) => Array.isArray(r) && r.length >= 8 && int(r[3]) >= Z_NUCLEO && int(r[3]) <= Z_CURAR && int(r[0]) >= 0 && int(r[0]) < m.d && Math.abs(int(r[1])) <= 31 && Math.abs(int(r[2])) <= 31)
       .map((r) => ({ z: int(r[0]), px: int(r[1]), py: int(r[2]), t: int(r[3]) as Zona, c1: int(r[4]) as Causa, c2: int(r[5]) as Causa, dia: int(r[6]), res: r[7] === 1 ? 1 : 0 }));
     this.vetos = new Set(o.vetos.filter((k) => Number.isInteger(k)));
     this.card = o.card;

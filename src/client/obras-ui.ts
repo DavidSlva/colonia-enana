@@ -30,7 +30,7 @@ export function cuartoHtml(c: CuartoInfo): string {
   let h =
     `<div class="cuarto"><p class="cuarto-nombre">🚪 <b>${esc(c.nombre)}</b>${tramo}</p>` +
     `<ul class="family tile-facts"><li><span class="fk">¿Por qué?</span><span class="fv">${esc(c.porque)}</span></li>` +
-    `<li><span class="fk">${c.fn === 4 || c.fn === 6 || c.fn === 7 ? "Para qué" : "Al dormir"}</span><span class="fv">${esc(c.efecto)}</span></li>`;
+    `<li><span class="fk">${c.fn === 4 || c.fn === 6 || c.fn === 7 || c.fn === 8 ? "Para qué" : "Al dormir"}</span><span class="fv">${esc(c.efecto)}</span></li>`;
   // Fase 6a, tramo 2: el tramo de calidad con lo que sumó y restó, lo que falta para subir y lo que da al despertar.
   if (q) {
     const extra = [q.sube, q.efecto].filter(Boolean).map(esc).join(" ");

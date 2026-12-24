@@ -12,6 +12,8 @@ export const enum Zona {
   Huerto = 5,
   Agua = 6,
   Tumbas = 7,
+  /** Enfermería, tramo E1 (2026-12-24): el cuarto de curar, pegado al núcleo, seco y sin humo, lejos de las tumbas. */
+  Curar = 8,
 }
 
 export const ZONA_NOMBRE: Readonly<Record<number, string>> = {
@@ -22,6 +24,7 @@ export const ZONA_NOMBRE: Readonly<Record<number, string>> = {
   5: "Huertos",
   6: "Agua",
   7: "Tumbas",
+  8: "Curar",
 };
 
 /** "zona de dormitorios", para la causa de las obras ("Según el plano: zona de dormitorios"). */
@@ -33,6 +36,7 @@ export const ZONA_DE: Readonly<Record<number, string>> = {
   5: "zona de huertos",
   6: "zona del agua",
   7: "zona de tumbas",
+  8: "zona de curar",
 };
 
 /** Qué va en cada zona (la tarjeta). */
@@ -44,6 +48,7 @@ export const ZONA_QUE: Readonly<Record<number, string>> = {
   5: "Bancales donde el agua llega.",
   6: "Pozo, nasa y acequias.",
   7: "Donde descansan los muertos, lejos de camas y comida.",
+  8: "El rincón del curandero y las camas de curar: seco, sin humo, con agua cerca y lejos de las tumbas.",
 };
 
 /** Causas de un sitio del plano (se guardan por número: agregar al final). */
