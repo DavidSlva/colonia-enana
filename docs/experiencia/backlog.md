@@ -1706,6 +1706,12 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 
 - ✅ **10h · Sucesos raros y cadenas de las eras** (rama `fase10h`): 23 sucesos de las fichas de las eras 3 a 6 y las siete cadenas con causa, solo por `oirEdades`; ritmo por dificultad en `src/content/rarezas-edades.ts`; ficha "Ficha 10h" de `docs/diseno.md`.
 - **10h-2 · Pendiente:** que 10a a 10g publiquen sus hechos (hoy las pruebas publican a mano); el gancho con causa para que "lo que subió por la mina" sea una Grande de C4; que "el fuego que guardó" toque el saber dormido de 10c; la condición "día de fiesta" de la montaña que rugió (no hay fiesta en el núcleo: hoy decide la carta de "La montaña cruje"); las muestras 10 y 11 (lluvia roja, nudo de ratas) cuando tengan un hecho de era.
+### F10C · La palabra que queda (fase 10, tramo 10c) · P1 · L (2026-12-24)
+- ✅ (rama `fase10c`) `src/core/escrito/`: piedra con runas (objeto 65), archivo con tablillas crudas y cocidas (objeto 66), filtración con aviso que borra lo crudo, saber dormido que se recuerda al cuarto del costo con un lector de runas, la crónica "Desde aquí, lo escrito" y su voz de registro, libros que enseñan sin maestro (detrás de "libro"). Decisión "Fase 10, tramo 10c"; "Ficha de vista 10c".
+- Pendiente: **F10C-01** carteles de las salas en la lengua y los modelos 3D de la piedra, el archivo y el escriba (10i).
+- Pendiente: **F10C-02** el texto de "Se perdió" y la ficha del saber dicen "Dormido en su tablilla" (consulta del saber de 10a con `dormido(sim, id)`).
+- Pendiente: **F10C-03** escuela de runas por carta; marcas de dueño contra los robos; crisis "Lo dicho y lo escrito"; la piedra que baja el duelo.
+- Pendiente: **F10C-04** "Hoja de pulpa" y "Letras sueltas" a `DESCUBRIMIENTOS` cuando 10g abra la Pólvora (y existan `molino_agua` y `bronce`); la prensa y la tina (objetos 79 y 80).
 
 ## Las cadenas entre sistemas (apartado D de "Un juego desquiciado", 2026-12-24)
 

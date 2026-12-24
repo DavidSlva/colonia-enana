@@ -26,10 +26,14 @@ import { worldCase } from "../testing/guardado";
 import { TICKS_PER_DAY } from "../calendar";
 
 const SABERES_F10 = SABER_FUTURO.filter((s) => s.tramo?.startsWith("10"));
+/** Los saberes que un tramo ya abrió (salieron de SABER_FUTURO y entraron al final de DESCUBRIMIENTOS con sus campos). */
+const ABIERTOS_F10 = new Set(["runas", "tablillas"]); // 10c
+/** Los objetos que un tramo ya pone (están en OBJ_FUERA de vista.ts). */
+const PUESTOS_F10 = new Set<number>([OBJ_EDADES.piedraRunica, OBJ_EDADES.archivo]); // 10c
 
 describe("10·0 · los saberes de las eras 3 a 6 (datos sin abrir)", () => {
   it("van en SABER_FUTURO con ids únicos, ninguno indagable hoy, y lo que piden existe", () => {
-    expect(SABERES_F10.length).toBeGreaterThanOrEqual(50);
+    expect(SABERES_F10.length + ABIERTOS_F10.size).toBeGreaterThanOrEqual(50);
     const hoy = new Set(DESCUBRIMIENTOS.map((d) => d.id));
     const todos = new Set([...hoy, ...SABER_FUTURO.map((s) => s.id)]);
     expect(todos.size).toBe(hoy.size + SABER_FUTURO.length);
@@ -46,7 +50,7 @@ describe("10·0 · los saberes de las eras 3 a 6 (datos sin abrir)", () => {
   });
 
   it("ningún saber de hoy usa los campos nuevos (ensena, escrito, sirve, concepto, primeraVez)", () => {
-    for (const d of DESCUBRIMIENTOS) for (const k of ["ensena", "escrito", "sirve", "concepto", "primeraVez"] as const) expect(d[k], `${d.id}.${k}`).toBeUndefined();
+    for (const d of DESCUBRIMIENTOS.filter((x) => !ABIERTOS_F10.has(x.id))) for (const k of ["ensena", "escrito", "sirve", "concepto", "primeraVez"] as const) expect(d[k], `${d.id}.${k}`).toBeUndefined();
     expect(PRIMERA_VEZ_MAX).toBe(60);
   });
 
@@ -87,10 +91,10 @@ describe("10·0 · nombres reservados (nada corre todavía)", () => {
     for (const n of ns) {
       expect(n).toBeGreaterThanOrEqual(OBJ_EDADES_DESDE);
       expect(n).toBeLessThanOrEqual(OBJ_EDADES_HASTA);
-      expect(Vista.OBJ_FUERA).not.toContain(n);
+      if (!PUESTOS_F10.has(n)) expect(Vista.OBJ_FUERA).not.toContain(n);
     }
     const usados = Object.entries(Vista).filter(([k, v]) => k.startsWith("OBJ_") && typeof v === "number").map(([, v]) => v as number);
-    for (const n of ns) expect(usados).not.toContain(n);
+    for (const n of ns) if (!PUESTOS_F10.has(n)) expect(usados).not.toContain(n);
     expect(Object.keys(OBJ_EDADES_TRAMO).sort()).toEqual(Object.keys(OBJ_EDADES).sort());
   });
 
