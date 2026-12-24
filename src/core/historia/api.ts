@@ -15,8 +15,13 @@
  * que cambiar el generador (subir HISTORIA_GEN_VERSION) no cambia el pasado de una partida guardada.
  */
 
-/** Versión del generador. Súbela si cambia lo que sale de una semilla. */
-export const HISTORIA_GEN_VERSION = 1;
+/**
+ * Versión del generador. Súbela si cambia lo que sale de una semilla y conserva la anterior (`generarHistoria(W, largo, v)`).
+ * 1: la de la fase 8a. 2 (fase 8e, C3): las Grandes viven en la historia (`bestias`, sucesos "bestia_*", causa "bestia"
+ * y resto "garras"); con v = 1 sale exactamente lo de antes.
+ */
+export const HISTORIA_GEN_VERSION = 2;
+export const HISTORIA_GEN_VERSIONS: readonly number[] = [1, 2];
 /** Bloque de guardado. */
 export const HISTORIA_BLOB = "historia";
 

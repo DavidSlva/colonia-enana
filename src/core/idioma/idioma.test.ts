@@ -343,7 +343,9 @@ function huella(ver: number): string {
     parts.push(L.colonia().word);
     for (const c of [0, 2]) {
       parts.push(SIGNIFICADOS.slice(0, 10).map((m) => L.word(c, m)).join(","));
-      for (const k of CLASES) for (const sd of [7, 12345]) {
+      // Las nueve clases de la fase 6 (las que se agregan al final, como "bestia" de la 8e, tienen su propio azar y no
+      // cambian a estas: lo prueba que la huella siga igual).
+      for (const k of CLASES.slice(0, 9)) for (const sd of [7, 12345]) {
         const n = L.name(c, k, sd);
         parts.push(`${n.word}/${n.gloss}/${n.spanish ?? ""}`);
       }
