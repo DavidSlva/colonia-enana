@@ -519,6 +519,8 @@ export const FAUNA_STRIDE = 5;
 export const F_ID = 0, F_SPECIES = 1, F_X = 2, F_Y = 3, F_FLAGS = 4;
 /** Bits de F_FLAGS. HUNTED = se va a cazar (marca del jugador, defensa o política); MARKED = marca del jugador. */
 export const FA_DANGEROUS = 1, FA_HUNTED = 2, FA_YOUNG = 4, FA_STALK = 8, FA_FLEE = 16, FA_MARKED = 32, FA_DEFENSE = 64, FA_LEAVING = 128;
+/** Fase 8e (C2): el animal es un criado de la colonia (o se lo está amansando): la vista lo dibuja con su marca. */
+export const FA_CRIADO = 256;
 
 /** Datos por colono visible en `Snapshot.agents` (Int16, AGENT_STRIDE valores por colono). */
 export const AGENT_STRIDE = 9;
@@ -748,6 +750,12 @@ export interface Snapshot {
    * los caídos y las secuelas. Solo viene si hay algo.
    */
   defensa?: Int16Array;
+  /**
+   * Fase 9, tramo 9f (src/client/guerra-vista.ts, en cada foto, solo si hay algo): el enviado que camina a la piedra
+   * con su vara (W11), las prendas de otro pueblo que viven aquí (W12) y el choque en curso para que se lea de un
+   * vistazo (quién pelea, quién cae y por qué). Lo dibujan src/tres/modelos/guerra.ts y el aviso del choque.
+   */
+  guerra3d?: GuerraTres;
 }
 
 /**
@@ -1065,8 +1073,33 @@ export const gearArma = (mano: number, tinte: number, escudo: number, casco: num
 export const escudoDeGear = (g: number): number => ((g & 63) >= MANO_ARMA_DESDE ? (g >> 10) & 3 : 0);
 export const cascoDeGear = (g: number): number => ((g & 63) >= MANO_ARMA_DESDE ? (g >> 12) & 3 : 0);
 
-/**
- * Fase 8e (tramo C6, vista): animal criado por la colonia (`Fauna`, lo pone la crianza de C2 en `F_FLAGS`); el 3D le
- * dibuja su cinta ocre. Bit libre después de FA_LEAVING (128); `F_FLAGS` va en Int16.
- */
-export const FA_CRIADO = 256;
+/** Fase 9, tramo 9f: lo de la guerra que ve la pantalla en cada foto (`Snapshot.guerra3d`; lo arma src/client/guerra-vista.ts). */
+export interface GuerraTres {
+  /** Enviados (W11): del borde (`de`) a la piedra del trato (`a`); `p` lo hecho del camino (1 = esperando la respuesta). */
+  enviados: { clan: number; nombre: string; de: [number, number]; a: [number, number]; p: number }[];
+  /** Prendas de otro pueblo que viven aquí (W12): persona, clan y cuánto se parece ya su ropa a la nuestra (0..1). */
+  prendas: { persona: number; clan: number; mezcla: number }[];
+  choque: ChoqueVista | null;
+}
+
+/** Un choque en la ciudad mirada, para leerlo de un vistazo (aviso arriba y marcas en 3D). */
+export interface ChoqueVista {
+  /** Para rearmar el aviso solo si cambió. */
+  clave: string;
+  donde: "campo" | "boca" | "puerta";
+  lance: number;
+  max: number;
+  /** Los de enfrente: nombre ("los Rok"), clan (para el color; 7 sin clan), cuántos quedan de pie y cuántos cayeron. */
+  ellos: { nombre: string; clan: number; n: number; bajas: number; bestia: boolean };
+  /** Aguante de cada lado (0..100: a 0 cede). */
+  aguante: [number, number];
+  /** Los nuestros en el frente (agentes) y los que cayeron (agentes). */
+  nos: number[];
+  caidos: number[];
+  /** Dónde está el frente (casilla x, y, z). */
+  frente: [number, number, number];
+  /** Los golpes del último lance (los nuestros con nombre; los suyos, con quién los dio). */
+  golpes: { a: number; bando: 0 | 1; grado: "leve" | "grave" | "muerte"; nombre: string; de: string }[];
+  /** Por qué va como va: las causas del primer lance (fuerza, lugar, trampas, armas). */
+  causas: string[];
+}

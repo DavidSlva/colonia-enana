@@ -620,6 +620,15 @@ export interface CriaturasVista {
   peligro?: { grande: number; linea: string };
   /** C4: sube cuando algo de lo que se ve cambia (la pantalla rearma solo entonces). */
   version?: number;
+  /** 8e (C2): la crianza de los animales del nivel visible que se pueden criar o ya son criados (por ranura). */
+  crianza?: CrianzaAnimal[];
+}
+
+/** 8e (C2): el botón de crianza de un animal ("Criar" o "Soltar", con su porqué si no se puede) y, si es criado, lo suyo. */
+export interface CrianzaAnimal {
+  id: number;
+  vinculo: VinculoVista;
+  criado?: { nombre: string; dueno: string; uso: UsoCriado; arisco: boolean; porque: string };
 }
 
 // ─── La orden del jugador ({ type: "criatura" }) ─────────────────────────────────────────────────────────────────

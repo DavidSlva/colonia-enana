@@ -3191,6 +3191,23 @@ Lo que **sí** está bien y no se toca: todo dice por qué (la cláusula verdade
 
 **Riesgos.** El cambio toca el bucle caliente del A* (una lectura más por vecino solo con No pasar). Las órdenes ⊘ del plano y No aquí de obra ahora crean zonas (cambia lo que se guarda tras usarlas). `obras-ui.ts` todavía dice "Al dormir" para los cuartos de curar y aislados (texto de pantalla, para E1/E5).
 
+## 2026-12-24 · Fase 9, tramo 9f: el choque de un vistazo, el enviado y la prenda
+
+**Duda.** Cómo hacer que un choque se lea de un vistazo en el teléfono (quién es quién, quién cae y por qué) sin mover la cámara sola, y dónde dibujar la vara del enviado (W11), la ropa de la prenda (W12) y la muleta y el parche que también pide la enfermería (E5, E-V6).
+
+**Qué hacen otros.** En Dwarf Fortress el combate se lee en el registro de texto, golpe por golpe: exacto pero ilegible sin pausar y leer; en el mapa todos son letras iguales. En RimWorld cada uno lleva su barra de vida y el color del bando, y los caídos quedan tendidos; los jugadores lo entienden rápido, pero en una pelea grande las barras tapan todo y el "por qué" está en el registro de combate, escondido. Los dos mueven poco la cámara (RimWorld la mueve con las cartas si se lo pide el jugador).
+
+**Qué decidimos.**
+1. **Forma y color a la vez, con borde oscuro**: aro dorado bajo los nuestros, rombo rojo (teñido de su clan) bajo los de ellos, punta naranja que late sobre el nuestro que cayó, punta amarilla chica sobre el herido leve, sus caídos tendidos. Sin barras sobre las cabezas: en la pantalla chica tapan la pelea. La misma forma (◯, ◇) en el cartel une el 3D con el texto.
+2. **El "por qué" en un cartel HTML chico** (`#choque`): lance, aguante de cada lado en barras, de pie y caídos, la línea de lo peor del último lance con nombre y de quién, y "¿Por qué?" con las causas. "Ver" centra la cámara en el frente solo cuando el jugador lo toca: la cámara nunca se mueve sola (decisión de la cámara del 23 de diciembre).
+3. **Una capa nueva y chica, `Snapshot.guerra3d`**, armada en el worker por `client/guerra-vista.ts`, en vez de agrandar `GuerraView` (que es del contrato de 9a) o pedir al 3D que deduzca el choque. Solo lee; va solo cuando hay algo; una partida sin guerra no cambia su huella.
+4. **Las secuelas, en su propio archivo** (`tres/modelos/secuelas.ts`), sacadas de `defensa.ts` (9b), con `fuenteSecuelas` para que la enfermería sume las suyas sin duplicar la parte. El paso cojo va en `colono.ts` (la pose es del colono).
+5. **El enviado y la prenda, como partes al final de `colono.ts`** (vara, cintas, faja): son colonos con otra ropa. El enviado camina las últimas 8 horas antes de llegar desde el borde del lado de su clan, para que se lo vea venir.
+
+**Medidas** (en el juego, `?demo=guerra` → `demoGuerra("choque")`, en pausa y en la misma escena con y sin lo de la 9f; `__sin9f`): Pixel 7, calidad baja: 49 llamadas y 78 350 triángulos con la 9f, contra 46 y 76 590 sin ella (+3 llamadas, +1 760 triángulos); en otra corrida, con un herido leve a la vista, 51 contra 47 (+4) y 68 006 contra 66 270 (+1 736). PC 1920 × 1080, calidad alta: 249 llamadas y 321 303 triángulos, contra 244 y 319 119 (+5 llamadas: con sombras, +2 184 triángulos). En paz, cero: las partes sin instancias no hacen llamadas. Galería con todas las muestras: secuelas 132 triángulos y guerra 788 en detalle bajo.
+
+**Riesgos.** `defensa.ts` (9b) perdió las secuelas (las dibuja ahora `secuelas.ts`); si otra rama las toca allí, el merge debe quedarse con `secuelas.ts`. `colono.ts` es compartido con 9c: las partes nuevas van al final (57 a 59). La demo "choque" abre la guerra a mano (`rel.abrir`) para llegar al choque en pocos segundos.
+
 ## 2026-12-24 · Fase 8e, tramo C6: vista 3D y pantalla de las criaturas
 
 **La duda.** Cómo se ven las 14 criaturas, sus rastros, nidos y velos y las Grandes generadas por semilla, cómo se lee lo que se sabe de cada una y cuánto puede costar todo eso en el celular (cimiento 7, calidad baja).
@@ -3211,6 +3228,26 @@ Lo que **sí** está bien y no se toca: todo dice por qué (la cláusula verdade
 
 **Riesgos.** Las ranuras de las Grandes son 2 en la partida (`ranurasGrandes`): si C4 muestra más a la vez, hay que subirlas. Los rastros de las Grandes usan `sp = −1` y una huella grande fija. La tarjeta V1 lee `CRIATURA[sp]` en la pantalla (paneles, perezoso), no el saber real de la colonia: "estudiada" solo sale del Bestiario de C1. Falta V4 (guaridas y rumores en el mapa del mundo).
 
+## 2026-12-24 · Fase 8e, tramo C2: domar y criar
+
+**Duda.** Cómo criar criaturas (brasilla, velatriz, riscón, rumiapiedra, cornamusgo, bramador, el garrón de cachorro) con un efecto que se vea, sin micromanejo en el celular, sin muertes nuevas de personas (David: "Quiero que puedan morir, pero para eso tenemos que desarrollar todo el tema de enfermería") y sin cambiar las partidas que no crían.
+
+**Qué hacen DF y RimWorld.** En Dwarf Fortress se domestica al animal entrenándolo (y las crías nacidas en la fortaleza salen mansas); si nadie lo entrena, se vuelve salvaje de nuevo; los animales pastan o comen solos y el corral es una zona de pasto que hay que asignar a mano a cada animal, lo que los jugadores encuentran tedioso. RimWorld tiene "Domar" como orden sobre el animal salvaje con un colono con habilidad de Animales, vínculo con un dueño, entrenamiento por niveles (guardia, rescate, carga) que se pierde si no se repasa, comida de la despensa y zonas de animales; lo que más frustra es el repaso del entrenamiento y la zona por animal. Ambos le dan nombre y dueño, y eso es lo que más gusta.
+
+**Qué decidimos.**
+- **El criado es un animal de los arreglos de siempre** (ranura de `Fauna`) marcado en `criaturas/crianza.ts`: dueño, nombre en la lengua de la colonia, uso y casa. stoneage.ts y criaturas/fauna.ts lo saltan (`criadoHook`): no migra, no se caza, no huye. Tope `CRIADOS_MAX` = 6 (con las domas).
+- **Un toque por animal** ("Criar"); lo demás lo hace la colonia sola: amansar (`JOB_AMANSAR`, agricultura, junto al animal quieto), llevarlo a casa y cuidar (`JOB_CUIDAR`: comida cada dos días de la despensa, leche, seda). Corral automático por nivel junto al fuego (como RimWorld, sin pintar zonas). La brasilla elige su galería con el segundo toque.
+- **Cada especie con su manera** (`CRIANZA_DEFS` en `content/criaturas.ts`): riscón y rumiapiedra apartan una cría; el garrón solo de cachorro, y al abatir una garrona sale la carta de la cría huérfana; el bramador, el rezagado del paso; el cornamusgo, tres días de comida; la brasilla, sin saber; la velatriz llega sola al velario (con saber y luz). La ascuana espera al Bronce; las monturas también (recomendación del diseño: monturas desde el Bronce).
+- **Efectos que se ven**: luz viva (el tragaluz y lo tímido no entran a 3 casillas de una brasilla criada), guardián (ninguna fiera ataca a 6 casillas del garrón; ladra), carga (+10 % al construir en su nivel), leche, lana, musgo vivo, gastrolitos y seda (`materia`, para C5), y `LuchadoresHook` para la 9 con causa.
+- **El saber manda** (cimiento 14): sin "Amansar" los criados se vuelven ariscos (no dan nada; carta Esperar / Soltarlos), sin repaso de entrenamiento como RimWorld. "Seguir al zahorillo" hace que el corro diga a cuántos niveles está el agua.
+- **Nadie muere por esto**: los criados no hieren; los animales mueren de viejos (crónica) o se van si pasan tres días sin comer (carta con causa).
+- **Perezoso**: bloque "crianza" JSON FORMAT 1 y flujo "crianza" solo desde la primera doma, criado, velario o carta; instalado al final de `registerSystems` (después de dioses) para que el bloque nazca en el mismo lugar del archivo al cargar.
+
+**Por qué.** El vínculo con nombre es lo que gusta de los dos; la zona por animal y el repaso del entrenamiento es lo que frustra, y en el celular pesa más. Cimientos 1 (≤ 6 criados, una pasada cada 10 ticks), 13 y 17 (lo decide el jugador, con su porqué y su crónica), 14, 15 y 20 (la comida sale de la despensa).
+
+**Cambio de huella.** Sin criados, `stateHash` y los bytes del archivo son los de antes del módulo (probado con y sin mundo, `crianza.test.ts`, y a 12 y 120 días contra main a5b3cdb con el saber de antes). Lo que sí cambia la huella de todas las partidas son los tres saberes nuevos al final de `DESCUBRIMIENTOS` (el saber guarda y sortea por descubrimiento), como cualquier saber agregado.
+
+**Costo medido.** Seis criados con 500 colonos: 0,002 a 0,007 ms/tick con la máquina cargada (carga ≈ 11); el gancho de luz viva o guarda, ≈ 0,26 µs por consulta. Bloque con cinco criados, una doma y el velario: 371 bytes.
 
 ## 2026-12-24 · Fase 8e, tramo C4: las Grandes en la partida
 

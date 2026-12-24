@@ -138,3 +138,19 @@ export function sabeDe(v: CriaturasVista | null | undefined, sp: number): Conoci
   const e = v?.bestiario.find((x) => x.sp === sp);
   return e && e.sabe === "estudiada" ? "estudiada" : "vista";
 }
+
+/**
+ * 8e (C2): la crianza en la tarjeta de animal (V1): "Criar" (o "Soltar" si ya es criado) con `data-cr-act`, apagado con
+ * su porqué si no se puede, y lo del criado (nombre, dueño y su "¿Por qué?"). Vacío si el animal no se cría.
+ */
+export function crianzaHtml(v: CriaturasVista | null | undefined, id: number): string {
+  const c = v?.crianza?.find((x) => x.id === id);
+  if (!c) return "";
+  const cr = c.criado;
+  const act = cr ? "soltar" : "criar";
+  const quien = cr ? `<p class="card-meta">${esc(cap(cr.nombre))} · ${esc(cr.dueno === "de todos" ? "de todos" : `de ${cr.dueno}`)}${cr.arisco ? ` · ${esc(T.arisco)}` : ""}</p>` : "";
+  const boton = `<button class="cr-act" data-cr-act="${act}" data-cr-id="${id}"${c.vinculo.puede ? "" : " disabled"}>${esc(c.vinculo.boton)}</button>`;
+  const no = !c.vinculo.puede && c.vinculo.porque ? `<p class="beast-note">${esc(c.vinculo.porque)}</p>` : "";
+  const porque = cr?.porque ? `<details class="cr-porque"><summary>${esc(T.porQue)}</summary><p>${esc(cr.porque)}</p></details>` : "";
+  return `<section class="cr-tarjeta cr-crianza">${quien}${boton}${no}${porque}</section>`;
+}
