@@ -97,6 +97,8 @@ const ESPERA_CAMA = DIA / 4;
 const XP_ATENCION = 60;
 /** Una cama de curar por cada tantos enanos (mínimo una). */
 const ENANOS_POR_CAMA = 15;
+/** La enfermería temprana: desde qué día, con cuántos colonos y cuánta comida por cabeza; y el día en que no espera las camas. */
+export const TEMPRANO_DIA = 3, TEMPRANO_MIN = 3, TEMPRANO_COMIDA = 4, TEMPRANO_TARDE = 8;
 /** Radio de búsqueda del sitio (Chebyshev) alrededor del ancla, y de la cama alrededor del rincón. */
 const RADIO_SITIO = 6;
 const RADIO_CAMA = 4;
@@ -192,6 +194,12 @@ export class Enfermeria {
   act = false;
   /** ¿Hubo una herida grave? (la colonia quiere dónde curar: zona del plano, rincón y cama). */
   quiere = false;
+  /**
+   * La enfermería temprana (David, 2026-12-24: "No los veo construyendo enfermería tampoco"; dijo que sí a "que dejen
+   * lista una enfermería básica antes del primer herido"): la colonia la quiso antes de la primera herida grave, en
+   * cuanto tuvo techo y comida (`listaTemprano`). Entonces pide el rincón y la cama aunque nadie sepa curar.
+   */
+  temprano = false;
   rec = new Map<number, Rec>();
   env: Envio[] = [];
   ped: Pedido[] = [];
@@ -483,7 +491,15 @@ export class Enfermeria {
     if (!ev) return;
     const inj = ev.state.injuries;
     // E4: los detonantes del lugar y el contagio, una vez por día (sin estado si nadie enferma).
-    if ((sim.tick % DIA) === DIA_TICK) this.males.delDia();
+    if ((sim.tick % DIA) === DIA_TICK) {
+      this.males.delDia();
+      // La enfermería temprana: con camas para todos y comida guardada, la colonia la quiere antes del primer herido.
+      if (!this.quiere && this.listaTemprano()) {
+        this.quiere = this.temprano = true;
+        this.activar();
+        sim.say(T.DICE.temprano);
+      }
+    }
     if (!this.act && inj.size === 0) return;
     const now = sim.tick;
     const ag = sim.agents;
@@ -914,7 +930,7 @@ export class Enfermeria {
         sim.say(T.DICE.lavada);
         this.version++;
       }
-    if (!this.quiere || !this.sabenCurar()) return;
+    if (!this.quiere || (!this.temprano && !this.sabenCurar())) return;
     const vi = vistaOf(sim);
     if (!vi) return;
     const now = sim.tick;
@@ -926,6 +942,30 @@ export class Enfermeria {
     const pop = Math.max(1, sim.agents.alive);
     const quieren = Math.max(1, Math.floor(pop / ENANOS_POR_CAMA));
     if (hayRincon && now >= this.noAntes[K_CAMA] && this.camas.length + this.ped.filter((x) => x.k === K_CAMA).length < quieren) this.pedir(K_CAMA);
+  }
+
+  /**
+   * ¿Ya conviene la enfermería temprana? Desde el día `TEMPRANO_DIA`, con al menos `TEMPRANO_MIN` colonos, comida para
+   * unos días (`TEMPRANO_COMIDA` raciones por cabeza) y cada colono con su lugar de dormir hecho; o, si las camas no
+   * llegan, desde el día `TEMPRANO_TARDE` con la comida. Así no le quita brazos a la comida ni al refugio de las
+   * primeras horas (decisión "Enfermería temprana"). Solo mira: sin herida ni momento, nada cambia.
+   */
+  private listaTemprano(): boolean {
+    const sim = this.sim;
+    const now = sim.tick;
+    if (now < TEMPRANO_DIA * DIA) return false;
+    const ag = sim.agents;
+    const vivos = ag.alive;
+    if (vivos < TEMPRANO_MIN || sim.stock.food < vivos * TEMPRANO_COMIDA) return false;
+    if (now >= TEMPRANO_TARDE * DIA) return true;
+    const ob = obrasOf(sim);
+    if (!ob) return false;
+    ag.tierLists();
+    for (let q = 0; q < ag.n0Count; q++) {
+      const a = ag.n0[q];
+      if (ag.activity[a] !== Activity.Dead && ob.camaDe(a) < 0) return false;
+    }
+    return true;
   }
 
   /** El herido grave más reciente (para la causa del pedido) y quien más sabe de curar (quien lo pide). */
@@ -1313,7 +1353,9 @@ export class Enfermeria {
     const pd = this.ped.find((x) => x.pos === i);
     if (pd) {
       const que = pd.k === K_RINCON ? T.QUE.rincon : T.QUE.cama;
-      const causa = fmt(pd.k === K_RINCON ? T.PIDE_RINCON : T.PIDE_CAMA, { c: primerNombre(sim, pd.quien), n: primerNombre(sim, pd.herido) });
+      const causa = pd.herido < 0
+        ? fmt(pd.k === K_RINCON ? T.PIDE_RINCON_ANTES : T.PIDE_CAMA_ANTES, { c: primerNombre(sim, pd.quien) })
+        : fmt(pd.k === K_RINCON ? T.PIDE_RINCON : T.PIDE_CAMA, { c: primerNombre(sim, pd.quien), n: primerNombre(sim, pd.herido) });
       const texto = `${T.TARJETA.fantasma(que)} ${causa}.${pd.pide ? ` ${T.TARJETA.espera}` : ""}`;
       return { titulo: pd.k === K_RINCON ? T.NOMBRE.rincon : T.NOMBRE.cama, texto, acciones: pd.pide ? ["si", "mover", "no", "noaqui"] : ["mover", "quitar", "noaqui", "asino"], k: pd.k };
     }
@@ -1340,7 +1382,7 @@ export class Enfermeria {
       camas: this.camas.map((c) => [c.pos, c.mancha, c.autor, c.ocupa]),
       rincon: this.rinconAutor,
       primero: this.primero,
-      quiere: this.quiere ? 1 : 0,
+      quiere: this.quiere ? (this.temprano ? 2 : 1) : 0,
       vetos: [...this.vetos].sort((a, b) => a - b),
       asino: this.asino,
       noAntes: this.noAntes,
@@ -1377,6 +1419,7 @@ export class Enfermeria {
     this.rinconAutor = n(o.rincon, -1);
     this.primero = n(o.primero, -1);
     this.quiere = !!o.quiere;
+    this.temprano = o.quiere === 2;
     this.vetos = new Set(o.vetos.filter(ok));
     this.asino = n(o.asino) & 3;
     this.noAntes = [n(o.noAntes?.[0]), n(o.noAntes?.[1])];
