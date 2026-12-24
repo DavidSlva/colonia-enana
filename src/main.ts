@@ -4245,7 +4245,7 @@ function zonasInstalar(m: typeof import("./client/zonas-ui")): typeof import("./
     viewZ: () => viewZ,
     tool: () => tool,
     setTool,
-    send: (o) => send(o as unknown as ToSim), // la orden "zona" la atiende el worker desde Z1 (antes, nadie)
+    send: (o) => send(o), // la orden "zona" la atiende el worker (Z1, src/core/zonas)
     toast,
     redibujar: () => (needsDraw = true),
     vista3D: () => vista3d.vista,
@@ -4258,7 +4258,11 @@ function zonasInstalar(m: typeof import("./client/zonas-ui")): typeof import("./
   return m;
 }
 /** Cada foto: si trae zonas (o es la demo), carga la parte para dibujar sus postes; si ya está, se la pasa. */
+/** Z1: el worker manda `zonas` solo cuando cambian; cada foto lleva la última para que la parte cargada tarde la vea. */
+let zonasUltima: Snapshot["zonas"];
 function zonasFoto(m: Snapshot): void {
+  if (m.zonas) zonasUltima = m.zonas;
+  else if (zonasUltima) m.zonas = zonasUltima;
   if (zonasUi.m) return zonasUi.m.foto(m);
   if ((m.zonas && m.zonas.zonas.length) || DEMO_ZONAS) void zonasUi.cargar().then(zonasInstalar).then((z) => snap && z.foto(snap));
 }

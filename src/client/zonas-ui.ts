@@ -288,7 +288,7 @@ function pintarHoja(): void {
   if (!hoja.cerrado) {
     el.innerHTML = `<p>${esc(ZONAS_UI.abierto)}</p><div class="zn-fila"><button data-z="rect">▭ ${esc(ZONAS_UI.marcar)}</button><button data-z="x" aria-label="Cerrar">✕</button></div>`;
   } else {
-    const hoy = hoja.deducido || ya?.deducido || "un cuarto cerrado";
+    const hoy = ya?.deducido || hoja.deducido || "un cuarto cerrado"; // con destino, la casilla dice el destino: lo deducido viene en la vista (Z1)
     el.innerHTML = `<h3>${esc(ZONAS_UI.pregunta)}</h3><div class="zn-dest">${DESTINOS.map((d) => {
       const df = DESTINO_DEF[d];
       return `<button data-d="${d}" class="${ya?.k === d ? "active" : ""}" style="--c:${hex(df.color)}"><span>${df.icono}</span>${esc(df.nombre)}</button>`;

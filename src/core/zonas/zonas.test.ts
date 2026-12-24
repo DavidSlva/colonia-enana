@@ -19,7 +19,8 @@ import { HEARTH_COST } from "../systems/tuning";
 import { CuartoFn } from "../../content/obras";
 import { Zona } from "../../content/plano";
 import { perfLimit } from "../testing/perf";
-import { zonasOf, COSTO_NOPASAR } from ".";
+import { zonasOf, COSTO_NOPASAR, ordenZonaValida } from ".";
+import { rellenarCuarto, zonaEn as zonaEnVista } from "../../client/zonas-vista";
 import { ZONAS_BLOB, ZONAS_MAX, type OrdenZona, type Rect } from "./api";
 
 const run = (sim: Sim, n: number) => {
@@ -240,6 +241,42 @@ describe("zonas del jugador (Z1)", () => {
     zona(sim, { type: "zona", act: "destino", llave: m.idx(14, 23, 1), d: "aislar" });
     expect(ob.funcion(m.idx(14, 23, 1))).toBe(CuartoFn.Aislar);
     zona(sim, { type: "zona", act: "destino", llave: m.idx(15, 24, 1), d: null });
+    expect(zs.destinos.length).toBe(0);
+  });
+
+  it("de punta a punta con la pantalla (Z2): tocar un cuarto da su destino, un rectángulo da su zona, y la vista lo muestra", () => {
+    const { sim, m, zs } = colonia();
+    run(sim, 2);
+    const ob = obrasOf(sim)!;
+    const nivel = (z: number) => m.tiles.slice(z * m.w * m.h, (z + 1) * m.w * m.h);
+    // El relleno de un toque de la pantalla y la geometría del núcleo dicen lo mismo.
+    for (const [x, y] of [[31, 23], [14, 24], [23, 22], [5, 35]] as const) {
+      const cu = rellenarCuarto(nivel(1), m.w, m.h, x, y, 1);
+      const g = ob.geoCuarto(m.idx(x, y, 1));
+      expect(cu.cerrado, `(${x}, ${y})`).toBe(g.cerrado);
+      if (cu.cerrado) expect(cu.tiles.slice().sort((a, b) => a - b)).toEqual(Array.from(g.tiles, (i) => i % (m.w * m.h)).sort((a, b) => a - b));
+    }
+    // Las órdenes como las arma la pantalla, por la misma puerta que el worker.
+    const mandar = (o: OrdenZona) => {
+      expect(ordenZonaValida(o as never, m)).toBe(true);
+      zona(sim, o);
+    };
+    mandar({ type: "zona", act: "destino", llave: (1 * m.h + 23) * m.w + 31, d: "curar" });
+    mandar({ type: "zona", act: "poner", k: "nopasar", z: 1, rect: R(6, 33, 9, 34) });
+    expect(ordenZonaValida({ type: "zona", act: "poner", k: "nada", z: 1, rect: R(0, 0, 1, 1) } as never, m)).toBe(false);
+    const v = zs.vista();
+    const c = zonaEnVista(v, 32, 24, 1)!;
+    expect(c.cuarto).toBe(true);
+    expect(c.k).toBe("curar");
+    expect(c.poste).toBe(m.idx(29, 24, 1));
+    expect(zonaEnVista(v, 7, 33, 1)!.k).toBe("nopasar");
+    expect(zonaEnVista(v, 7, 33, 1)!.poste).toBeGreaterThanOrEqual(0);
+    // Quitar desde la tarjeta (por id para las zonas, destino null para los cuartos).
+    mandar({ type: "zona", act: "quitar", id: zonaEnVista(v, 7, 33, 1)!.id });
+    mandar({ type: "zona", act: "destino", llave: m.idx(32, 24, 1), d: null });
+    expect(zs.vista().zonas.length).toBe(0);
+    mandar({ type: "zona", act: "destino", llave: m.idx(14, 23, 1), d: "trabajar" });
+    mandar({ type: "zona", act: "quitar", id: zonaEnVista(zs.vista(), 14, 23, 1)!.id }); // la tarjeta del cuarto
     expect(zs.destinos.length).toBe(0);
   });
 
