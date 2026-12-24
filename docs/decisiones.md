@@ -3342,3 +3342,24 @@ Lo que **sí** está bien y no se toca: todo dice por qué (la cláusula verdade
 **Medidas.** Bloque de 0,4 a 0,6 KB. Costo medido en la prueba (14 días con una visita entera): ver "C4 hecho" en el diseño. Cambia el `stateHash` de toda partida con mundo (bloque y flujo nuevos); las partidas sin mundo no cambian.
 
 **Pendiente.** La colonia sola todavía no respeta el lindero al cavar (solo deja de contar para el apetito); los apetitos ganado, metal y santuario esperan a C2 y la 6g; la magia de las criaturas es la nula.
+
+## 2026-12-24 · Fase 8e, tramo C2 (vista): corral, velario, cinta y doma en 3D
+
+**Duda.** Cómo se ve la crianza en el mapa (el corral, el velario, de quién es cada criado y la doma en curso) sin cargar el celular ni duplicar la tarjeta, y cómo se elige la galería de la brasilla y dónde va el velario con pocos toques.
+
+**Qué hacen DF y RimWorld.** Dwarf Fortress no dibuja el corral: es una zona de pasto pintada a mano, y el dueño de un animal solo se lee en su ficha. RimWorld dibuja el corral con su cerca (la construye el jugador, pieza por pieza) y muestra el amo en la ficha; el entrenamiento se ve solo como barra en la ficha. A los jugadores de los dos les cuesta saber, mirando el mapa, de quién es cada animal y cuál está a medio domar.
+
+**Qué decidimos.**
+- **El corral sale solo** de los `corrales` de `crianzaOf(sim)`: un cerco bajo de estacas de 7 × 7 casillas alrededor de la casa (cada tramo es una pieza con sus dos estacas y dos varas), con la puerta en el medio del lado sur y sin tramos sobre pared, agua u hoguera. En la casa, el comedero: lleno, o vacío si alguno de ese nivel lleva días sin comer (la causa del hambre se ve desde lejos).
+- **El velario**: dos postes, la cuerda a lo largo de la galería, tres telas que se mecen (color por instancia) y hasta seis madejas de seda al pie, una por cada una que espera.
+- **La cinta del criado** (la marca de C6) toma el color de la ropa de su dueño, el mismo `vivo(dwarfLook(persona).tunic)` del colono: se ve de quién es sin abrir nada. Gris si está arisco, ocre si es "de todos". La tarjeta muestra la misma muestra de color ("Su cinta · Guardián").
+- **La doma en curso**: el animal atado con una soga a una estaca, y un cuenco por día de comida pedida (lleno el día cumplido) cuando la doma pide más de un día (el cornamusgo, 3).
+- **La luz viva de la brasilla criada**: un aro tenue del radio de su luz (3), para que se vea por qué el tragaluz no entra.
+- **Botones** (sin duplicar los de C2 en main): en la tarjeta de una velatriz o brasilla de un nivel sin velario, "Armar velario aquí" (orden `velario` con `pos`), apagado con su porqué (`porQueNoVelario`: saber, nivel, luz); en la brasilla, "Criarla y elegir su galería" / "Llevarla a otra galería": el segundo toque en el mapa manda `criar` con `pos`. Con velario, la velatriz salvaje dice que llega sola (o que el velario está en otro nivel).
+- **Datos**: `CriaturasVista.crianzaMapa` (al final de `criaturas/api.ts`) con `crianzaOf(sim).vistaMapa(z)`, solo cuando cambia, como el resto de `Snapshot.criaturas`.
+
+**Por qué.** Cimiento 19 (lo nuevo se ve), 13 y 17 (la causa a la vista: hambre por el comedero vacío, de quién por la cinta, la doma por los cuencos), 2 (pocas piezas: el peor caso de la prueba, dos corrales, velario con seis madejas, cinco criados y una doma, cabe en 12 llamadas y 3254 triángulos en bajo).
+
+**Costo medido** (Playwright, demo `?demo=crianza`, misma cámara con y sin `crianzaMapa`): Pixel 7 en "baja", +9 llamadas de dibujo (45 → 54) y +2300 triángulos (33 886 → 36 182; con sombras); PC 1920 × 1080 en "alta", +17 llamadas (133 → 150) y +7200 triángulos (190 085 → 197 253). Prueba de costo en `modelos.test.ts` ("8e (C2, vista de la crianza)"): ≤ 16 llamadas, < 6000 triángulos en bajo.
+
+**Riesgos.** Con muchos corrales en un mismo nivel (hoy uno por nivel) el cerco crecería; la cinta usa el color de ropa, que puede parecerse entre dos dueños; la vista lee `cv.crianzaMapa` por identidad del objeto (main.ts vuelve a poner el último).

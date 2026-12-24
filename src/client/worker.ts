@@ -1252,6 +1252,16 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ ...msg, type: "criatura" });
       afterCommand();
       break;
+    case "demo_crianza": {
+      // 8e (C2, vista), solo con `?demo=crianza`: una crianza de verdad para revisar el 3D y la tarjeta (crianza-demo.ts).
+      if (!sim) break;
+      const r = demoCrianza(sim, typeof msg.caso === "string" ? msg.caso : "");
+      sim.say(r.dice);
+      post({ type: "demo_agua", look: r.look });
+      dirty = true;
+      lastSnap = 0;
+      break;
+    }
   }
 };
 
@@ -2156,3 +2166,6 @@ function diosesPanel(s: Sim): { dioses?: import("../core/protocol").DiosesPanel 
 // --- 8e, tramo C6: lo que viaja de las criaturas (src/client/criaturas-data.ts) ---
 import { CriaturasFeed } from "./criaturas-data";
 const criaturasFeed = new CriaturasFeed();
+
+// --- 8e, tramo C2 (vista de la crianza): `?demo=crianza` ---
+import { demoCrianza } from "./crianza-demo";

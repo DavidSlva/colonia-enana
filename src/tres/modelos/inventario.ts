@@ -38,6 +38,8 @@ export class Escena {
   guerra3d: import("../../core/protocol").GuerraTres | undefined = undefined;
   /** 8e (C6): rastros, nidos y velos (de a su STRIDE) y Grandes, para `Snapshot.criaturas`. */
   cria: { rastros: number[]; nidos: number[]; velos: number[]; grandes: import("../../core/criaturas/api").GrandeVista[] } | null = null;
+  /** 8e (C2, vista de la crianza): corrales, velario, criados y domas (`Snapshot.criaturas.crianzaMapa`). */
+  crianza: import("../../core/criaturas/api").CrianzaMapa | undefined = undefined;
   criar(): NonNullable<Escena["cria"]> {
     return (this.cria ??= { rastros: [], nidos: [], velos: [], grandes: [] });
   }
@@ -75,7 +77,7 @@ export class Escena {
       slow: { visitors: this.visitors, trato: this.piedra ? { piedra: this.piedra } : null },
       zonas: this.zonas,
       guerra3d: this.guerra3d,
-      criaturas: this.cria ? { bestiario: [], grandes: this.cria.grandes, rastros: Int16Array.from(this.cria.rastros), nidos: Int16Array.from(this.cria.nidos), velos: Int16Array.from(this.cria.velos), rumores: [] } : undefined,
+      criaturas: this.cria || this.crianza ? { bestiario: [], grandes: this.cria?.grandes ?? [], rastros: Int16Array.from(this.cria?.rastros ?? []), nidos: Int16Array.from(this.cria?.nidos ?? []), velos: Int16Array.from(this.cria?.velos ?? []), rumores: [], ...(this.crianza ? { crianzaMapa: this.crianza } : {}) } : undefined,
     } as unknown as Snapshot;
     const tres = { bloques: new Uint32Array(0), agents: new Int16Array(0), pendientes: 0, tiles: new Uint8Array(0), mats: new Uint8Array(0), marks: new Uint8Array(0), agentZ: new Uint8Array(0), fauna: [], hearths: [hearths], ms: 0 } as TresFoto;
     return { snap, tres, mapa: this.mapa, corte: 0, hasta: 0, colonos: this.colonos, animales: this.animales, ahora, noche: 0, detalle };
@@ -456,4 +458,46 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   for (const t of TAMANOS) grande(`tamaño: ${t}`, { cuerpo: "serpentina", piel: "pizarra", arma: "hiel", tamano: t });
   grande("herida vieja: le falta la pinza izquierda", { cuerpo: "coraza", piel: "vieja", arma: "cola", tamano: "enorme", herida: { texto: "le falta la pinza izquierda", lado: "izquierda" } });
   grande("herida vieja: le falta el ojo derecho", { cuerpo: "cresta", piel: "pizarra", arma: "mordida", tamano: "grande", herida: { texto: "le falta el ojo derecho", lado: "derecha" } });
+}
+
+// ---------------------------------------------------------------- 8e, tramo C2: domar y criar (vista)
+// El corral (cerco bajo de estacas con su comedero, lleno o vacío), el velario (telas tendidas y madejas), la cinta
+// del criado con el color de su dueño (gris si está arisco, ocre si es de todos), la doma en curso (lazo y cuencos de
+// los días) y la luz viva de la brasilla. Ficha de vista C2 de "Criaturas fantásticas" en docs/diseno.md.
+{
+  const CG = "Crianza";
+  const vacia = (): import("../../core/criaturas/api").CrianzaMapa => ({ corrales: [], velario: [], criados: [], domas: [], velarioAqui: [] });
+  const criado = (ranura: number, sp: number, persona: number, o: { arisco?: boolean; hambre?: number } = {}) =>
+    ({ ranura, sp, persona, arisco: o.arisco ?? false, hambre: o.hambre ?? 0 });
+  const corral = (estado: string, hambre: number) =>
+    add(CG, "Corral", estado, "crianza", "criaturas.crianza.corrales", (e, x, y) => {
+      const v = (e.crianza ??= vacia());
+      v.corrales.push(x, y, 0);
+      const id = 400 + x;
+      e.animales.push({ id, sp: 2, x: x + 1, y, z: 0, yaw: 0.6, flags: FA_CRIADO | FA_YOUNG });
+      v.criados.push(criado(id, 2, 7, { hambre }));
+    });
+  corral("con el comedero lleno y un garrón criado", 0);
+  corral("comedero vacío: un criado lleva días sin comer", 2);
+  for (const [estado, persona, arisco] of [["cinta del color de su dueño", 20, false], ["cinta de otro dueño", 46, false], ["arisco: cinta gris", 20, true], ["de todos: cinta ocre", -1, false]] as const)
+    add(CG, "Riscón criado", estado, "fauna", "FA_CRIADO + criaturas.crianza.criados", (e, x, y) => {
+      const id = 500 + x * 3 + y;
+      e.animales.push({ id, sp: 9, x, y, z: 0, yaw: 0.6, flags: FA_CRIADO });
+      (e.crianza ??= vacia()).criados.push(criado(id, 9, persona, { arisco }));
+    });
+  add(CG, "Brasilla criada", "luz viva (aro de su luz)", "crianza", "criaturas.crianza.criados sp 15", (e, x, y) => {
+    const id = 600 + x;
+    e.animales.push({ id, sp: 15, x, y, z: 0, yaw: 0.6, flags: FA_CRIADO });
+    (e.crianza ??= vacia()).criados.push(criado(id, 15, 33));
+  });
+  for (const [estado, sp, dias, de] of [["amansando un riscón", 9, 0, 1], ["cornamusgo: día 2 de 3", 14, 2, 3]] as const)
+    add(CG, "Doma en curso", estado, "crianza", "criaturas.crianza.domas", (e, x, y) => {
+      const id = 700 + x;
+      e.animales.push({ id, sp, x, y, z: 0, yaw: 0.6, flags: 0 });
+      (e.crianza ??= vacia()).domas.push({ ranura: id, sp, dias, de });
+    });
+  for (const [estado, seda] of [["recién armado", 0], ["con cuatro madejas que esperan", 4]] as const)
+    add(CG, "Velario", estado, "crianza", "criaturas.crianza.velario", (e, x, y) => {
+      (e.crianza ??= vacia()).velario = [x, y, 0, seda];
+    });
 }

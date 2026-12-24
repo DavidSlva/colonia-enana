@@ -203,4 +203,28 @@ describe("vista 3D: modelos", () => {
       }
     }
   });
+
+  it("8e (C2, vista de la crianza): peor caso: dos corrales, el velario con seis madejas, cinco criados y una doma", () => {
+    for (const d of ["bajo", "alto"] as const) {
+      const pc = partes("crianza", d);
+      const e = new Escena(40, 40);
+      const v = (e.crianza = { corrales: [10, 10, 0, 28, 28, 0], velario: [20, 30, 0, 6], criados: [], domas: [], velarioAqui: [] });
+      for (let i = 0; i < 5; i++) {
+        e.animales.push({ id: i, sp: i === 0 ? 15 : 9, x: 9 + i, y: 10, z: 0, yaw: i, flags: 256 });
+        (v.criados as { ranura: number; sp: number; persona: number; arisco: boolean; hambre: number }[]).push({ ranura: i, sp: i === 0 ? 15 : 9, persona: i * 7, arisco: false, hambre: i === 4 ? 2 : 0 });
+      }
+      e.animales.push({ id: 9, sp: 14, x: 28, y: 28, z: 0, yaw: 0, flags: 0 });
+      (v.domas as { ranura: number; sp: number; dias: number; de: number }[]).push({ ranura: 9, sp: 14, dias: 1, de: 3 });
+      const f = e.foto(1000, d);
+      let tris = 0;
+      const llamadas = new Set<number>();
+      MODELOS.find((m) => m.clave === "crianza")!.instancias(f, (p) => {
+        tris += trisDe(pc[p].geometria);
+        llamadas.add(p);
+      });
+      console.log(`[3D] peor caso de la crianza (${d}): ${tris} triángulos, ${llamadas.size} llamadas de dibujo`);
+      expect(llamadas.size).toBeLessThanOrEqual(16);
+      if (d === "bajo") expect(tris).toBeLessThan(6000);
+    }
+  });
 });

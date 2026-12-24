@@ -80,6 +80,8 @@ export type ToSim =
   | { type: "demo_rareza"; caso: string }
   /** Fase 6f, `?demo=huertos`: diez bancales de 2×2 en estados distintos en el nivel 1 (src/client/huertos-demo.ts). */
   | { type: "demo_huertos" }
+  /** 8e, tramo C2 (vista de la crianza), `?demo=crianza`: corral, criados, doma y velario de verdad (src/client/crianza-demo.ts). */
+  | { type: "demo_crianza"; caso?: string }
   | { type: "demo_hecho" }
   /** Solo con `?demo=construir` (main.ts): un cuarto con losas, paredes pulidas y grabados (construir-demo.ts). */
   | { type: "demo_construir" }

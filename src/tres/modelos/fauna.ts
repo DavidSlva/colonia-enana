@@ -12,6 +12,7 @@ import type { AnimalVista, Detalle, Emitir, FotoModelos, Modelo3D, ParteModelo }
 import { parte, Marco } from "./comun";
 import type { Forja } from "./geo";
 import { FA_YOUNG, FA_MARKED, FA_HUNTED, FA_DANGEROUS, FA_CRIADO } from "../../core/protocol";
+import { colorCinta, tomarCrianza } from "./crianza";
 import { SP_BRASILLA, SP_ASCUANA } from "../../core/systems/fauna";
 
 const MAX = 384;
@@ -342,11 +343,12 @@ function partesFauna(d: Detalle): ParteModelo[] {
     k.caja(0.05, 0.2, 0.05, 0xe0533d, { x: -0.06, rz: 0.6, ao: false });
     k.caja(0.05, 0.2, 0.05, 0xe0533d, { x: 0.06, rz: -0.6, ao: false });
   }, { mat: "brillo", colorPorInstancia: false }));
-  // 8e (C6): la marca de lo criado (FA_CRIADO): una cinta ocre con su borla sobre el lomo.
+  // 8e (C6): la marca de lo criado (FA_CRIADO): una cinta con su borla sobre el lomo. C2 (vista de la crianza): del
+  // color de la ropa de su dueño (`colorCinta` de crianza.ts; ocre si es de todos, gris si está arisco).
   out.push(parte(d, 323, MAX, (k) => {
-    k.caja(0.16, 0.03, 0.05, 0xc8963c, { ao: false });
-    k.caja(0.03, 0.08, 0.03, 0xa8762c, { x: 0.07, y: -0.08, ao: false });
-  }, { colorPorInstancia: false }));
+    k.caja(0.24, 0.035, 0.09, 0xffffff, { ao: false });
+    k.caja(0.04, 0.11, 0.04, 0xd0d0d0, { x: 0.1, y: -0.1, ao: false });
+  }, { colorPorInstancia: true }));
   // 8e (C6): lo que brilla de cada criatura (una parte por especie que lo tiene).
   for (const i of CON_BRILLO) out.push(parte(d, 360 + i, MAX, ESPECIES_3D[i].brillo!, { mat: "brillo", colorPorInstancia: false }));
   return out;
@@ -392,7 +394,7 @@ export function emitirAnimal(a: AnimalVista, t: number, detalle: Detalle, emitir
     m.punto(0, e.ojos[1], e.ojos[2]);
     emitir(OJOS, m.px, m.py, m.pz, a.yaw, s);
   }
-  if (a.flags & FA_CRIADO) m.poner(emitir, MARCA, 0, (e.lomo ?? e.alto + 0.3) + 0.02, 0);
+  if (a.flags & FA_CRIADO) m.poner(emitir, MARCA, 0, (e.lomo ?? e.alto + 0.3) + 0.02, 0, 0, colorCinta(a.id));
   if (a.flags & (FA_MARKED | FA_HUNTED) && detalle !== "minimo") {
     m.punto(0, Math.max(1.1, (e.lomo ?? 0) + 0.4) + 0.05 * Math.sin(t * 3), 0);
     emitir(CAZA, m.px, m.py, m.pz, t * 1.5, 1);
@@ -404,6 +406,7 @@ export const fauna: Modelo3D = {
   partes: partesFauna,
   instancias(f: FotoModelos, emitir: Emitir) {
     const t = f.ahora / 1000;
+    tomarCrianza(f.snap.criaturas); // C2: los colores de las cintas
     for (const a of f.animales) {
       if (a.z < f.corte || a.z > f.hasta) continue;
       let p = previo.get(a.id);

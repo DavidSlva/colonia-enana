@@ -390,6 +390,11 @@ export const CRIANZA_TEXTO = {
   },
   /** El corro con "Seguir al zahorillo": se sabe la hondura. */
   corroSabe: (donde: string, z: number) => `Al alba los zahorillos se juntan en corro ${donde}: abajo hay agua, a ${z} niveles. Ahí conviene el pozo.`,
+  /** C2, vista: lo que dice la tarjeta de la velatriz cuando ya hay velario. */
+  vista: {
+    llegaSola: "Llega sola al velario: se queda una por día, si hay lugar.",
+    otroNivel: "El velario está en otro nivel: solo llegan las de su nivel.",
+  },
   /** Nombres de respaldo si la partida no tiene lengua (pruebas sin idioma). */
   nombres: ["Tolo", "Brin", "Muska", "Arre", "Lumbre", "Pizca", "Garra", "Tizne", "Mocho", "Hebra", "Ceniza", "Trueno"],
 };
