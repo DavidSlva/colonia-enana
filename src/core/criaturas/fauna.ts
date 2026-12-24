@@ -45,7 +45,7 @@
  * Costo: una pasada cada PERIOD ticks por los animales de este módulo (≤ RANURAS_MAX) y una pasada al día por las
  * listas fijas (rastros 64, velos 32, nidos 16). Bloque "criaturas" (JSON, FORMAT 1, ≤ 2 KB).
  */
-import { CRIATURA, SENAL_TEXTO, PORQUE, FAUNA_CRIATURAS as T } from "../../content/criaturas";
+import { CRIATURA, SENAL_TEXTO, PORQUE, FAUNA_CRIATURAS as T, CRIANZA_TEXTO } from "../../content/criaturas";
 import { dificultadDe, type Dificultad } from "../../content/dificultad";
 import { Activity, Tier } from "../agents";
 import { TICKS_PER_DAY, TICKS_PER_SEASON, TICKS_PER_YEAR, DAYS_PER_SEASON, dateOf } from "../calendar";
@@ -188,6 +188,10 @@ export class FaunaFantastica {
   /** Algo se cava cerca en esta pasada, por nivel (ruido de cantera y del pico). */
   private picos: number[] = [];
   /** Carta del albadón (no se guarda aparte: va en `alb`). */
+  /** 8e (C2, criaturas/crianza.ts): criados (los mueve la crianza), luz viva de las brasillas y guardianes. */
+  criadoHook: ((k: number) => boolean) | null = null;
+  luzVivaHook: ((i: number) => boolean) | null = null;
+  guardaHook: ((i: number) => boolean) | null = null;
 
   constructor(readonly sim: Sim, readonly st: SystemsState, readonly stone: StoneAge, salvaje: number) {
     this.W = sim.map.w;
@@ -240,7 +244,7 @@ export class FaunaFantastica {
   private puedePisar(sp: number, j: number): boolean {
     const m = this.sim.map;
     if (!m.walkable(j) || m.tiles[j] === Tile.Hearth) return false;
-    if (SPECIES[sp].shy && this.lit(j)) return false;
+    if (SPECIES[sp].shy && (this.lit(j) || this.luzVivaHook?.(j))) return false;
     if (sp === SP_BOCALODO && !this.junto(j, Tile.Water, 1)) return false; // no deja la orilla
     return true;
   }
@@ -437,7 +441,7 @@ export class FaunaFantastica {
   private deEspecie(sp: number): number {
     const f = this.stone.fauna;
     let n = 0;
-    for (let k = 0; k < f.cap; k++) if (f.species[k] === sp && f.state[k] !== Beast.Leave) n++;
+    for (let k = 0; k < f.cap; k++) if (f.species[k] === sp && f.state[k] !== Beast.Leave && !this.criadoHook?.(k)) n++;
     return n;
   }
   /** Agrega un animal de este módulo (−1 si no hay ranura o se llegó al tope propio). */
@@ -640,7 +644,7 @@ export class FaunaFantastica {
     const dif = this.dif;
     for (let k = 0; k < f.cap; k++) {
       const sp = f.species[k];
-      if (!esCriatura(sp)) continue;
+      if (!esCriatura(sp) || this.criadoHook?.(k)) continue; // 8e (C2): los criados los mueve la crianza
       const def = SPECIES[sp];
       const i = f.pos[k];
       if (!this.sim.map.walkable(i)) {
@@ -705,7 +709,7 @@ export class FaunaFantastica {
     const f = this.stone.fauna;
     const def = SPECIES[sp];
     const n = this.cercano(i, def.aggro);
-    if (n < 0 || this.lit(this.dP[n])) return false;
+    if (n < 0 || this.lit(this.dP[n]) || this.guardaHook?.(this.dP[n])) return false;
     f.state[k] = Beast.Stalk;
     if (this.dist(i, this.dP[n]) <= 1) {
       if (f.cd[k] <= tick) this.atacar(k, this.dA[n], this.comoAtaca(sp));
@@ -1082,13 +1086,15 @@ export class FaunaFantastica {
       const i = m.idx(x, y, 0);
       if (m.tiles[i] !== Tile.Open) continue;
       let agua = false;
+      let hondo = 0;
       for (let z = 2; z <= Math.min(3, m.d - 1) && !agua; z++)
         for (let dy = -1; dy <= 1 && !agua; dy++)
-          for (let dx = -1; dx <= 1 && !agua; dx++) if (m.inBounds(x + dx, y + dy, z) && m.tiles[m.idx(x + dx, y + dy, z)] === Tile.Water) agua = true;
+          for (let dx = -1; dx <= 1 && !agua; dx++) if (m.inBounds(x + dx, y + dy, z) && m.tiles[m.idx(x + dx, y + dy, z)] === Tile.Water) (agua = true), (hondo = z);
       if (!agua) continue;
       this.zah[1] = i;
       this.rastros.poner(i, "huellas", SP_ZAHORILLO, this.sim.tick);
-      this.sim.say(T.corro(this.donde(i)));
+      // 8e (C2): con "Seguir al zahorillo" se sabe a cuántos niveles está el agua.
+      this.sim.say(this.sim.saber?.unlocked("seguir_zahorillo") ? CRIANZA_TEXTO.corroSabe(this.donde(i), hondo) : T.corro(this.donde(i)));
       if (!(this.pr & (1 << 30))) {
         this.pr |= 1 << 30;
         this.hecho(SP_ZAHORILLO, "corro", T.cronica.corro, 2);
@@ -1286,7 +1292,7 @@ export class FaunaFantastica {
     }
     this.velos = quedan;
     for (let k = 0; k < f.cap; k++) {
-      if (f.species[k] !== SP_VELATRIZ || f.state[k] === Beast.Leave || this.rng.int(100) >= 40) continue;
+      if (f.species[k] !== SP_VELATRIZ || f.state[k] === Beast.Leave || this.criadoHook?.(k) || this.rng.int(100) >= 40) continue;
       if (this.velos.length / 3 >= VELOS_MAX) break;
       const p = this.pasillo(f.pos[k]);
       if (p < 0) continue;
@@ -1655,8 +1661,8 @@ export class FaunaFantastica {
   }
   private echar(sp: number, pos: number, r: number): void {
     const f = this.stone.fauna;
-    for (let k = 0; k < f.cap; k++) if (f.species[k] === sp && this.dist(f.pos[k], pos) <= r) f.state[k] = Beast.Leave;
-    if (r >= 1e8) for (let k = 0; k < f.cap; k++) if (f.species[k] === sp) f.state[k] = Beast.Leave;
+    for (let k = 0; k < f.cap; k++) if (f.species[k] === sp && this.dist(f.pos[k], pos) <= r && !this.criadoHook?.(k)) f.state[k] = Beast.Leave;
+    if (r >= 1e8) for (let k = 0; k < f.cap; k++) if (f.species[k] === sp && !this.criadoHook?.(k)) f.state[k] = Beast.Leave;
   }
 
   // ---------------------------------------------------------------- lo que se ve (para la pantalla, C6)

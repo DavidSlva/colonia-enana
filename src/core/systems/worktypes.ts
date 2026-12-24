@@ -153,6 +153,7 @@ export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO || mark === JOB_TAPAR) return SKILL_CONSTRUCCION;
   if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH || mark === JOB_NASA || isFarmJob(mark)) return SKILL_AGRICULTURA;
   if (mark === JOB_HUNT || mark === JOB_EXPLORAR) return SKILL_COMBATE;
+  if (mark === JOB_AMANSAR || mark === JOB_CUIDAR) return SKILL_AGRICULTURA; // 8e (C2): criar es oficio de campo
   if (mark === JOB_COOK) return SKILL_COCINA;
   if (mark === JOB_CARVE || mark === JOB_COCER) return SKILL_ARTESANIA;
   return SKILL_MINERIA;
@@ -164,6 +165,15 @@ export function skillOfMark(mark: Mark | number): number {
  * sumarlo aquí y su columna aparece sola.
  */
 export const ACTIVE_SKILLS: readonly number[] = [SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, SKILL_COCINA, SKILL_ARTESANIA, SKILL_COMBATE, SKILL_MEDICINA];
+
+/**
+ * Fase 8e, tramo C2 (criaturas/crianza.ts): domar y criar. Agricultura (el cuidado de los animales es oficio de campo).
+ * Números altos para no chocar con los que agregan otros tramos en paralelo. Los crea y valida la crianza.
+ *  - JOB_AMANSAR: junto al animal quieto que se amansa (el cornamusgo, un día de comida por vez).
+ *  - JOB_CUIDAR: en la casa de los criados (corral, galería o velario): darles de comer, ordeñar, juntar la seda.
+ */
+export const JOB_AMANSAR = 76;
+export const JOB_CUIDAR = 77;
 
 /**
  * Fase 9, tramo 9b (src/core/defensa): levantar una obra de defensa (puerta de la boca, mojón del vigía, zanja de

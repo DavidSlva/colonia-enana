@@ -6,6 +6,7 @@ import { demoExterior } from "./exterior-demo";
 import { demoGuerra, lugarDemo } from "./guerra-demo";
 import { guerraOf } from "../core/guerra";
 import { enfermeriaOf } from "../core/enfermeria";
+import { guerraTres } from "./guerra-vista";
 import { demoCampana } from "./campana-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
 import { diosesOf } from "../core/dioses";
@@ -28,7 +29,7 @@ import {
 } from "../core/systems";
 import {
   BASE_TPS, AGENT_STRIDE, A_ID, MOOD_UNKNOWN, FLAG_DRAFTED, FLAG_BREAK, FLAG_CHILD, FLAG_ELDER, FLAG_VENDA, FLAG_ABRIGO, FLAG_ODRE, FLAG_APRENDIZ, FLAG_JUGUETE, FLAG_HILA, FLAG_AZUELA, FLAG_BED, HEARTH_LIT, HEARTH_DOZING, HEARTH_VELA, HEARTH_R_SHIFT, FAST_FORWARD_X, FAST_FORWARD_MAX_TICKS,
-  FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING,
+  FA_DANGEROUS, FA_HUNTED, FA_YOUNG, FA_STALK, FA_FLEE, FA_MARKED, FA_DEFENSE, FA_LEAVING, FA_CRIADO,
   type FromSim, type Snapshot, type ToSim, type ColonistSummary, type GameEvent, type SlowInfo, type StoneInfo,
   type UICard, type GrowthInfo, type WorldMsg, type ClanMembers,
 } from "../core/protocol";
@@ -51,6 +52,7 @@ import { demoAgua } from "./agua-demo";
 import { obrasOf } from "../core/systems/obras";
 import { construirOf, ACTS_CONSTRUIR } from "../core/systems/construir";
 import { demoObras } from "./obras-demo";
+import { rarezasGuerraOf } from "../core/events/rarezas/guerra";
 import { rarezasOf } from "../core/events/rarezas";
 import { demoHuertos } from "./huertos-demo";
 import { demoHecho } from "./hecho-demo";
@@ -81,6 +83,8 @@ import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
 import { historiaVista, historiaDe, conRuinas, ruinasOf, linajeDe, resumenAntes } from "../core/historia";
 import { zonasOf, ordenZonaValida } from "../core/zonas";
+import { ordenCriaturaValida } from "../core/criaturas/api";
+import { crianzaOf } from "../core/criaturas/crianza";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -437,6 +441,9 @@ function snapshot(): void {
   // Enfermería E1: heridos, fila y cuartos de curar (solo desde la primera herida atendible).
   const enf = withSummary && sim ? enfermeriaOf(sim) : undefined;
   if (enf?.act) snap.enfermeria = enf.vista();
+  // Fase 9, tramo 9f: el enviado, las prendas y el choque en curso, en cada foto (src/client/guerra-vista.ts).
+  const g3 = guerraTres(sim);
+  if (g3) snap.guerra3d = g3;
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
@@ -1126,6 +1133,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       // Solo con `?demo=rarezas` (main.ts): no es parte del juego.
       const rz = sim && rarezasOf(sim);
       if (!sim || !rz) break;
+      // 9g: demoRareza("guerra") arma un choque parejo, uno perdido y el que volvió (events/rarezas/guerra.ts).
+      if (msg.caso === "guerra") {
+        rarezasGuerraOf(sim)?.demo();
+        afterCommand();
+        break;
+      }
       const mat = msg.caso === "gas" ? Mat.Hulla : msg.caso === "iman" ? Mat.Hierro : -1;
       if (mat >= 0 && sim.agents.count) {
         const m = sim.map, p0 = sim.agents.pos[0];
@@ -1230,6 +1243,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (r) post(r);
       break;
     }
+    case "criatura":
+      // Fase 8e (C1 y C2): lo que se decide de las criaturas (tocón, sal, cebo, quemar, criar, soltar, velario…).
+      if (!sim || !ordenCriaturaValida(msg as unknown as Record<string, unknown>)) break;
+      sim.apply({ ...msg, type: "criatura" });
+      afterCommand();
+      break;
   }
 };
 
@@ -1682,7 +1701,7 @@ function dangerInfo(): DangerInfo | null {
   const n = new Array<number>(NUM_SPECIES).fill(0);
   for (let k = 0; k < st.fauna.cap; k++) {
     const sp = st.fauna.species[k];
-    if (sp < NUM_SPECIES && SPECIES[sp].dangerous) n[sp]++;
+    if (sp < NUM_SPECIES && SPECIES[sp].dangerous && !crianzaOf(s)?.criado(k)) n[sp]++;
   }
   const beasts = SPECIES.map((d, k) => ({ name: d.name, n: n[k] })).filter((b) => b.n > 0);
   let hurt = 0;
@@ -1780,7 +1799,8 @@ function faunaAt(z: number): Int16Array {
       (state === Beast.Flee ? FA_FLEE : 0) |
       (state === Beast.Leave ? FA_LEAVING : 0) |
       (f.mark[k] === 1 ? FA_MARKED : 0) |
-      (f.mark[k] === 2 ? FA_DEFENSE : 0);
+      (f.mark[k] === 2 ? FA_DEFENSE : 0) |
+      (crianzaOf(sim!)?.criado(k) ? FA_CRIADO : 0);
     tmp.push(k, sp, m.xOf(p), m.yOf(p), flags);
   }
   return Int16Array.from(tmp);

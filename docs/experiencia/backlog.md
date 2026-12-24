@@ -1638,6 +1638,11 @@ Tramos de "Magia y dioses" en `docs/diseno.md`; cada uno trae sus pruebas (T1 a 
 - ✅ **9b · Defensa y choque en la ciudad** · L · **Hecho (2026-12-23, rama `fase9-b`, commits 6466b65 y el de unión con la 9a).** Guardia con ajuste de tres niveles, defensa que se prepara sola con amenaza, postura con "lo que se espera", choque por lances, trampas recordadas, heridas, secuelas, botín y cautivos; panel 🛡 Defensa y capa 3D `Snapshot.defensa`. Pruebas 4, 5, 7, 9 y 10 del diseño en `src/core/defensa/defensa.test.ts`. La herida de muerte no mata hasta la enfermería (E3).
 - **9b-2 · Pendiente:** caminar de verdad al frente (hoy se ponen en su sitio); cautivos nuestros que se llevan ellos; el humo que ahoga a los propios sin chimenea; enchufar `st.enfermeria` cuando E3 esté (la costura ya llama `desenlace` y `secuelaDe`).
 
+## Fase 9 · tramo 9f: la vista 3D y la pantalla de la guerra
+
+- ✅ (rama `fase9-f`) **9f · El choque de un vistazo, el enviado y la prenda** · L · ficha 9f de `docs/diseno.md`. Aro dorado / rombo rojo / punta que late / caídos tendidos en 3D (`tres/modelos/guerra.ts`), el cartel del choque con ¿Por qué? y Ver (la cámara no se mueve sola), el panel ⚔ Guerra y paz, la vara del enviado (W11), la ropa de la prenda (W12), muleta, parche, mano vendada y cicatriz en `tres/modelos/secuelas.ts` (para E5), `demoGuerra("choque")`. **CA cumplido:** capturas en PC 1920 × 1080 (alta) y Pixel 7 (baja); toques de 44 px o más; +3 o 4 llamadas y unos +1 750 triángulos en un choque en baja, cero en paz.
+- **9f-2 · Pendiente:** captura a 384 px del cartel con nombres largos; el enviado esperando en el mapa con su carta abierta, en el juego (la galería ya lo muestra); que E5 enchufe sus secuelas con `fuenteSecuelas`.
+
 ### ERAS-EXC · El panel dice cómo se cuentan los años con excedente · P2 · S (2026-12-23)
 - ✅ **Hecho (rama `cabos-8`, commit d52795c).** Nota bajo "años con excedente": se cuentan al cerrar cada año, con 10 raciones por enano, las de hoy y los días que faltan (`NOTA_EXCEDENTE`); prueba en `eras.test.ts`.
 
@@ -1656,3 +1661,8 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - **E4 · Enfermedades y aislar** · M · depende de E1. **CA:** prueba 7.
 - **E5 · Vista 3D y pantalla de la enfermería** · L · depende de EZ0. **CA:** prueba 10 con capturas en PC, Pixel 7 y 384 px.
 - **E6 · Por era** · con la fase 10.
+
+## Fase 9 · tramo 9g: sucesos raros de guerra
+
+- ✅ **9g · Sucesos raros de guerra y la crónica de la guerra** · M · **Hecho (2026-12-24, rama `fase9-g`).** Once sucesos con causa de la 9a, 9b, 9d, C1 y MD1 (`src/content/rarezas3.ts`, `src/core/events/rarezas/guerra.ts`), con cadenas que se guardan y entran en las ganas por `GanasRarasHook`; batallas con nombre en la lengua, epítetos y el capítulo de cada guerra (familia `guerra:`). Pruebas en `guerra.test.ts` (cada "¿Por qué?" se vuelve a evaluar al salir la carta).
+- **9g-2 · Pendiente:** "Los dos hermanos" y el momento "Hermano contra hermano" (esperan a 9e); "El jefe que huyó primero" (jefe de clan vivo); "La hoja que pidieron" (Hierro); "El estandarte en la ruina" (ruinas de la 8b); la huella con guerra de 100 semillas en `huella.slow.test.ts` (batería de Actions); captura de la carta en el celular cuando haya una demo de guerra con choque.
