@@ -3191,6 +3191,23 @@ Lo que **sí** está bien y no se toca: todo dice por qué (la cláusula verdade
 
 **Riesgos.** El cambio toca el bucle caliente del A* (una lectura más por vecino solo con No pasar). Las órdenes ⊘ del plano y No aquí de obra ahora crean zonas (cambia lo que se guarda tras usarlas). `obras-ui.ts` todavía dice "Al dormir" para los cuartos de curar y aislados (texto de pantalla, para E1/E5).
 
+## 2026-12-24 · Fase 9, tramo 9f: el choque de un vistazo, el enviado y la prenda
+
+**Duda.** Cómo hacer que un choque se lea de un vistazo en el teléfono (quién es quién, quién cae y por qué) sin mover la cámara sola, y dónde dibujar la vara del enviado (W11), la ropa de la prenda (W12) y la muleta y el parche que también pide la enfermería (E5, E-V6).
+
+**Qué hacen otros.** En Dwarf Fortress el combate se lee en el registro de texto, golpe por golpe: exacto pero ilegible sin pausar y leer; en el mapa todos son letras iguales. En RimWorld cada uno lleva su barra de vida y el color del bando, y los caídos quedan tendidos; los jugadores lo entienden rápido, pero en una pelea grande las barras tapan todo y el "por qué" está en el registro de combate, escondido. Los dos mueven poco la cámara (RimWorld la mueve con las cartas si se lo pide el jugador).
+
+**Qué decidimos.**
+1. **Forma y color a la vez, con borde oscuro**: aro dorado bajo los nuestros, rombo rojo (teñido de su clan) bajo los de ellos, punta naranja que late sobre el nuestro que cayó, punta amarilla chica sobre el herido leve, sus caídos tendidos. Sin barras sobre las cabezas: en la pantalla chica tapan la pelea. La misma forma (◯, ◇) en el cartel une el 3D con el texto.
+2. **El "por qué" en un cartel HTML chico** (`#choque`): lance, aguante de cada lado en barras, de pie y caídos, la línea de lo peor del último lance con nombre y de quién, y "¿Por qué?" con las causas. "Ver" centra la cámara en el frente solo cuando el jugador lo toca: la cámara nunca se mueve sola (decisión de la cámara del 23 de diciembre).
+3. **Una capa nueva y chica, `Snapshot.guerra3d`**, armada en el worker por `client/guerra-vista.ts`, en vez de agrandar `GuerraView` (que es del contrato de 9a) o pedir al 3D que deduzca el choque. Solo lee; va solo cuando hay algo; una partida sin guerra no cambia su huella.
+4. **Las secuelas, en su propio archivo** (`tres/modelos/secuelas.ts`), sacadas de `defensa.ts` (9b), con `fuenteSecuelas` para que la enfermería sume las suyas sin duplicar la parte. El paso cojo va en `colono.ts` (la pose es del colono).
+5. **El enviado y la prenda, como partes al final de `colono.ts`** (vara, cintas, faja): son colonos con otra ropa. El enviado camina las últimas 8 horas antes de llegar desde el borde del lado de su clan, para que se lo vea venir.
+
+**Medidas** (en el juego, `?demo=guerra` → `demoGuerra("choque")`, en pausa y en la misma escena con y sin lo de la 9f; `__sin9f`): Pixel 7, calidad baja: 49 llamadas y 78 350 triángulos con la 9f, contra 46 y 76 590 sin ella (+3 llamadas, +1 760 triángulos); en otra corrida, con un herido leve a la vista, 51 contra 47 (+4) y 68 006 contra 66 270 (+1 736). PC 1920 × 1080, calidad alta: 249 llamadas y 321 303 triángulos, contra 244 y 319 119 (+5 llamadas: con sombras, +2 184 triángulos). En paz, cero: las partes sin instancias no hacen llamadas. Galería con todas las muestras: secuelas 132 triángulos y guerra 788 en detalle bajo.
+
+**Riesgos.** `defensa.ts` (9b) perdió las secuelas (las dibuja ahora `secuelas.ts`); si otra rama las toca allí, el merge debe quedarse con `secuelas.ts`. `colono.ts` es compartido con 9c: las partes nuevas van al final (57 a 59). La demo "choque" abre la guerra a mano (`rel.abrir`) para llegar al choque en pocos segundos.
+
 ## 2026-12-24 · Fase 8e, tramo C6: vista 3D y pantalla de las criaturas
 
 **La duda.** Cómo se ven las 14 criaturas, sus rastros, nidos y velos y las Grandes generadas por semilla, cómo se lee lo que se sabe de cada una y cuánto puede costar todo eso en el celular (cimiento 7, calidad baja).

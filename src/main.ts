@@ -183,6 +183,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     criaturasFoto(m); // 8e (C6): la última vista de criaturas (llega solo cuando cambia), para el 3D y el Bestiario
     zonasFoto(m); // Z2: las zonas del jugador (antes del 3D: con ?demo=zonas les pone las de ejemplo)
     vista3d.foto(m); // vista 3D (src/client/vista3d.ts): elige la calidad con la primera foto
+    onGuerraFoto(m); // fase 9, tramo 9f: el aviso del choque y el panel ⚔
     updateHud(m);
     if (m.colonists) setColonists(m.colonists);
     if (m.cards) setCards(m.cards);
@@ -4311,6 +4312,92 @@ addEventListener("keydown", (e) => {
   const t = e.target as HTMLElement | null;
   if ((t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) || document.querySelector("dialog[open]")) return;
   zonasAbrir();
+});
+
+// --- Fase 9, tramo 9f: ⚔ Guerra y paz (src/client/guerra-ui.ts, con import()) y el aviso del choque en curso ---
+// `Snapshot.guerra` llega con el resumen (se guarda el último); el choque, en cada foto (`Snapshot.guerra3d`).
+const dlgGuerra = $("dlg-guerra") as HTMLDialogElement;
+const elChoque = $("choque");
+let guerraVista: Snapshot["guerra"] | undefined;
+let choqueClave = "";
+let choquePorque = false;
+let choqueAhora: NonNullable<Snapshot["guerra3d"]>["choque"] = null;
+function onGuerraFoto(m: Snapshot): void {
+  if (m.guerra) {
+    const cambio = m.guerra.version !== guerraVista?.version;
+    guerraVista = m.guerra;
+    if (cambio && dlgGuerra.open && paneles.m) drawGuerra();
+  }
+  choqueAhora = m.guerra3d?.choque ?? null;
+  if (!choqueAhora) {
+    if (!elChoque.hidden) elChoque.hidden = true;
+    choqueClave = "";
+    choquePorque = false;
+    return;
+  }
+  drawChoque();
+}
+function drawChoque(): void {
+  const c = choqueAhora;
+  if (!c) return;
+  const k = `${c.clave}:${choquePorque}`;
+  if (k === choqueClave && !elChoque.hidden) return;
+  if (!paneles.m) return conModulo(paneles, () => drawChoque());
+  choqueClave = k;
+  elChoque.innerHTML = P().choqueHtml(c, choquePorque);
+  elChoque.hidden = false;
+}
+elChoque.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-choque]");
+  if (!b) return;
+  if (b.dataset.choque === "porque") {
+    choquePorque = !choquePorque;
+    drawChoque();
+  } else if (b.dataset.choque === "ver") {
+    // Pedido explícito: lleva el centro al frente (sin cambiar giro, inclinación ni distancia).
+    cam.cx = Number(b.dataset.x) + 0.5;
+    cam.cy = Number(b.dataset.y) + 0.5;
+    const z = Number(b.dataset.z) | 0;
+    if (z !== viewZ) setZ(z);
+    needsDraw = true;
+  }
+  feedback.emit("ui.tap", {});
+});
+function drawGuerra(): void {
+  $("guerra-body").innerHTML = P().guerraHtml(guerraVista, snap?.tick ?? 0);
+}
+function openGuerra(): void {
+  if (!paneles.m) return conModulo(paneles, () => openGuerra());
+  drawGuerra();
+  if (!dlgGuerra.open) dlgGuerra.showModal();
+  feedback.emit("ui.tap", {});
+}
+$("m-guerra").addEventListener("click", () => {
+  menu.close();
+  openGuerra();
+});
+dlgGuerra.querySelector(".close")?.addEventListener("click", () => dlgGuerra.close());
+$("guerra-body").addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-guerra]");
+  if (!t) return;
+  const act = t.dataset.guerra as "comprar" | "paz" | "prenda" | "boda" | "defensa";
+  if (act === "defensa") {
+    dlgGuerra.close();
+    openDefensa();
+    return;
+  }
+  // Lo que no se deshace (un joven se va años) pide un segundo toque.
+  if (t.dataset.confirma === "1" && t.dataset.armado !== "1") {
+    t.dataset.armado = "1";
+    t.classList.add("gu-confirma");
+    const sm = t.querySelector("small");
+    if (sm) sm.textContent = "Toca otra vez para mandarlo: no vuelve hasta que venza el plazo.";
+    setTimeout(() => dlgGuerra.open && drawGuerra(), 4000);
+    return;
+  }
+  send({ type: "guerra", act, clan: Number(t.dataset.clan) });
+  feedback.emit("ui.tap", {});
+  setTimeout(() => dlgGuerra.open && drawGuerra(), 600);
 });
 
 // --- 8e, tramo C6: criaturas en pantalla (src/client/criaturas-ui.ts, en paneles.ts; datos de criaturas-data.ts) ---

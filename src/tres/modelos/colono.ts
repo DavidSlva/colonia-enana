@@ -23,6 +23,9 @@ import {
 } from "../../core/protocol";
 import { ESTILO_COLORES } from "../../content/formas";
 import { vivo } from "../aspecto";
+import { secuelasDe, esCojo } from "./secuelas";
+import { CLAN } from "./defensa";
+import { sin9f } from "./guerra";
 
 const MAX = 1024;
 const PI = Math.PI;
@@ -54,6 +57,8 @@ const P = {
   espeton: 35, percutor: 36, cesto: 37, haz: 38, hojaAzada: 39, hojaHoz: 40, hojaAzuela: 41, barro: 42, atadura: 43, brillo: 44, banderin: 45,
   // Fase 9, tramo 9c (agregadas al final): las armas y armaduras de verdad.
   rodela: 46, cascoPieza: 47, astaGuerra: 48, tiraGuerra: 49, puntaGuerra: 50, cabMaza: 51, honda: 52, bolsaPiedras: 53, hojaHacha: 54, hojaDura: 55, filo: 56,
+  // Fase 9, tramo 9f (agregadas al final): la vara del enviado con sus cintas (W11) y la faja de la prenda (W12).
+  vara: 57, cintas: 58, faja: 59,
 } as const;
 export const PARTES_COLONO = Object.keys(P);
 
@@ -246,6 +251,7 @@ function partesColono(d: Detalle): ParteModelo[] {
     k.caja(0.16, 0.1, 0.012, 0xffffff, { x: 0.08, y: 0.42, ao: false, vari: 0 });
   }, {});
   partesArmas(d, out);
+  partesGuerra(d, out);
   return out;
 }
 
@@ -343,7 +349,13 @@ function posar(c: ColonoVista, mano: number, t: number, fase: number, anda: bool
     return;
   }
   const w = (anda || act === WALK ? 9 : 0) * vel;
-  if (anda || act === WALK) {
+  if (cojo && (anda || act === WALK)) {
+    // Fase 9f (W13, E-V6): el cojo da el paso corto; la pierna mala va casi tiesa y el cuerpo cae sobre la muleta.
+    const s = Math.sin(t * 6.3 + fase);
+    p.piernaI = 0.5 * s; p.piernaD = -0.12 * s;
+    p.brazoI = -0.35 * s; p.brazoD = -0.3;
+    p.dy = Math.max(0, s) * 0.05; p.inc += 0.08;
+  } else if (anda || act === WALK) {
     const s = Math.sin(t * w + fase);
     p.piernaI = 0.55 * s; p.piernaD = -0.55 * s;
     p.brazoI = -0.45 * s; p.brazoD = 0.45 * s;
@@ -433,7 +445,7 @@ export const ESCALA_COLONO = 1.2;
 const HOMBRO_X = 0.215, HOMBRO_Y = 0.56, BRAZO = 0.24, CADERA_X = 0.085, CADERA_Y = 0.27, CUELLO_Y = 0.6;
 
 /** Emite un colono. Exportada para la galería y las medidas. */
-export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo: number, emitir: Emitir): void {
+export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo: number, emitir: Emitir, tunicaDe?: number, faja?: number): void {
   const alto = detalle === "alto";
   estiloColor = estilo >= 0 ? parseInt(ESTILO_COLORES[estilo % ESTILO_COLORES.length].slice(1), 16) : 0xb03a2e;
   const nino = (c.flags & FLAG_CHILD) !== 0, viejo = (c.flags & FLAG_ELDER) !== 0;
@@ -443,10 +455,11 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   const mano = nino ? H.None : gear & 63;
   const fase = (c.id * 2.399) % (2 * PI);
   // Se mueve si el motor lo está interpolando (la actividad dice "camina").
+  cojo = cojosAhora !== null && esCojo(cojosAhora, c.id);
   posar(c, mano, t, fase, false);
   const l = lookDe(c.person);
   const apaga = (col: number) => (muerto ? mezcla(col, 0x8a8a8a, 0.6) : col);
-  const tunica = apaga(l.tunica), piel = apaga(l.piel), pelo = apaga(viejo ? mezcla(l.pelo, CANAS, 0.75) : l.pelo);
+  const tunica = apaga(tunicaDe === undefined ? l.tunica : tunicaDe), piel = apaga(l.piel), pelo = apaga(viejo ? mezcla(l.pelo, CANAS, 0.75) : l.pelo);
   const s = (nino ? 0.72 : 1) * ESCALA_COLONO;
   m.fijar(c.x + 0.5, -c.z + pose.dy * s, c.y + 0.5, c.yaw, pose.inc, s);
   const id = c.id;
@@ -458,6 +471,7 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   if (abarcas && alto) m.aqui(emitir, P.abarca, pose.piernaD);
   // Tronco (el origen del cuerpo).
   m.poner(emitir, P.tronco, 0, 0, 0, 0, tunica, id);
+  if (faja !== undefined && !nino) m.poner(emitir, P.faja, 0, 0, 0, 0, apaga(faja));
   if (c.flags & FLAG_CURTE && !nino) m.poner(emitir, P.delantal, 0, 0, 0);
   if (c.flags & FLAG_ODRE) m.poner(emitir, P.odre, 0.2, 0.3, 0.05);
   const abrigo = (c.flags & FLAG_ABRIGO) !== 0 && !duerme;
@@ -593,7 +607,19 @@ export const colono: Modelo3D = {
   instancias(f: FotoModelos, emitir: Emitir) {
     const t = f.ahora / 1000;
     const estilo = f.snap.estilo ?? -1;
-    for (const c of f.colonos) if (c.z >= f.corte && c.z <= f.hasta) emitirColono(c, t, f.detalle, estilo, emitir);
+    // Fase 9f: quién cojea (secuelas.ts) y las prendas de otro pueblo (W12: su ropa se va pareciendo a la nuestra).
+    cojosAhora = secuelasDe(f);
+    const g3 = f.snap.guerra3d;
+    prendas.clear();
+    if (g3) for (const p of g3.prendas) prendas.set(p.persona, p);
+    for (const c of f.colonos) {
+      if (c.z < f.corte || c.z > f.hasta) continue;
+      const pr = prendas.size ? prendas.get(c.person) : undefined;
+      if (pr) emitirColono(c, t, f.detalle, estilo, emitir, mezcla(tono(CLAN[pr.clan & 7], 0.8), lookDe(c.person).tunica, pr.mezcla), mezcla(CLAN[pr.clan & 7], 0xf4e6c8, 0.45));
+      else emitirColono(c, t, f.detalle, estilo, emitir);
+    }
+    cojosAhora = null;
+    if (g3 && f.corte === 0 && !sin9f()) for (const e of g3.enviados) emitirEnviado(e, t, f.detalle, emitir);
     // Los visitantes acampados (superficie): enanos de afuera, con el banderín de su tienda a la espalda.
     capas.al(f);
     if (f.corte !== 0) return;
@@ -612,3 +638,53 @@ export const colono: Modelo3D = {
     }
   },
 };
+
+// --------------------------------------------------------------------------------------------- fase 9, tramo 9f
+
+/** Quién cojea en este cuadro (lo llena `instancias`; la galería no lo usa) y si el colono que se dibuja cojea. */
+let cojosAhora: ReadonlyMap<number, number> | null = null;
+let cojo = false;
+const prendas = new Map<number, { persona: number; clan: number; mezcla: number }>();
+
+/**
+ * W11 y W12: la vara alta del enviado (más alta que él, con la punta clara) y sus tres cintas del color de su clan,
+ * que se ven de lejos; la faja de la prenda, del color de su pueblo, sobre la túnica.
+ */
+function partesGuerra(d: Detalle, out: ParteModelo[]): void {
+  const a = d === "alto";
+  out[P.vara] = parte(d, 71, 16, (k) => {
+    k.cil(0.02, 0.024, 1.75, 0x6a4626, { y: -0.35, lados: a ? 6 : 4, ao: false });
+    k.bola(0.04, 0xefe4c8, { y: 1.42, det: 0, ao: false }); // la perilla de hueso
+  }, { colorPorInstancia: false, sombra: true });
+  out[P.cintas] = parte(d, 72, 16, (k) => {
+    for (let j = 0; j < 3; j++) k.caja(0.035, 0.34 - j * 0.05, 0.012, 0xffffff, { x: 0.03 + j * 0.035, y: 1.2 - (0.34 - j * 0.05) / 2, rz: -0.12 - j * 0.1, ao: false, vari: 0 });
+  }, {});
+  out[P.faja] = parte(d, 73, 64, (k) => {
+    k.cil(0.215, 0.215, 0.09, 0xffffff, { y: 0.29, ao: false, vari: 0, lados: a ? 10 : 7 });
+    // La banda cruzada del hombro izquierdo a la cadera derecha, por delante y por detrás: se ve de lejos.
+    k.caja(0.075, 0.44, 0.02, 0xffffff, { y: 0.48, z: 0.19, rz: 0.62, ao: false, vari: 0 });
+    k.caja(0.075, 0.44, 0.02, 0xffffff, { y: 0.48, z: -0.19, rz: 0.62, ao: false, vari: 0, soloAlto: true });
+    k.caja(0.06, 0.16, 0.02, 0xffffff, { x: 0.12, y: 0.2, z: 0.2, rz: 0.2, ao: false, vari: 0, soloAlto: true }); // la punta que cuelga
+  }, {});
+}
+
+const enviado: ColonoVista = { id: -1, person: 0, x: 0, y: 0, z: 0, yaw: 0, act: IDLE, flags: 0, gear: 0, mood: 0, hunger: 0 };
+/** W11: el enviado camina solo y sin armas desde el borde hasta la piedra, con la vara en alto; allí espera. */
+function emitirEnviado(e: { clan: number; de: [number, number]; a: [number, number]; p: number }, t: number, detalle: Detalle, emitir: Emitir): void {
+  const dx = e.a[0] - e.de[0], dy = e.a[1] - e.de[1];
+  enviado.id = -2000 - e.clan;
+  enviado.person = 200000 + e.clan * 7;
+  enviado.x = e.de[0] + dx * e.p;
+  enviado.y = e.de[1] + dy * e.p;
+  enviado.act = e.p < 1 ? WALK : IDLE;
+  enviado.yaw = Math.atan2(dx, dy); // mira hacia la colonia, también al esperar
+  const col = CLAN[e.clan & 7];
+  emitirColono(enviado, t, detalle, -1, emitir, col);
+  // La vara en la mano derecha, derecha y apenas adelante; sube y baja con el paso.
+  const s = ESCALA_COLONO;
+  m.fijar(enviado.x + 0.5, 0, enviado.y + 0.5, enviado.yaw, 0, s);
+  m.punto(HOMBRO_X + 0.06, HOMBRO_Y - BRAZO, 0.1);
+  const paso = enviado.act === WALK ? Math.abs(Math.sin(t * 9)) * 0.03 : 0;
+  emitir(P.vara, m.px, m.py + paso, m.pz, enviado.yaw, s);
+  emitir(P.cintas, m.px, m.py + paso, m.pz, enviado.yaw + 0.25 * Math.sin(t * 2.2), s, mezcla(col, 0xffffff, 0.25));
+}

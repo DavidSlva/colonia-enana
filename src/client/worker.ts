@@ -5,6 +5,7 @@
 import { demoExterior } from "./exterior-demo";
 import { demoGuerra, lugarDemo } from "./guerra-demo";
 import { guerraOf } from "../core/guerra";
+import { guerraTres } from "./guerra-vista";
 import { demoCampana } from "./campana-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
 import { diosesOf } from "../core/dioses";
@@ -435,6 +436,9 @@ function snapshot(): void {
   // Fase 9a: guerra y paz para el panel ⚔ (lo dibuja 9f), con el resumen.
   const gu = withSummary ? guerraOf(sim) : undefined;
   if (gu) snap.guerra = gu.vista();
+  // Fase 9, tramo 9f: el enviado, las prendas y el choque en curso, en cada foto (src/client/guerra-vista.ts).
+  const g3 = guerraTres(sim);
+  if (g3) snap.guerra3d = g3;
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
