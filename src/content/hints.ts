@@ -13,7 +13,7 @@ import { FARM_COST, piedrasEnPalabras } from "../core/systems/tuning";
 
 export const PISTAS: readonly Pista[] = [
   // --- Cámara y mapa ---
-  { id: "pista_bienvenida", tema: "camara", momento: "inicio", prioridad: 100, ancla: "mapa", texto: "Esta es tu colonia. Arrastra para moverte. Con dos dedos acercas, giras (tuerce los dedos) e inclinas (los dos hacia arriba o abajo); dos toques con dos dedos vuelven a la vista. Con ratón: rueda y clic derecho." },
+  { id: "pista_bienvenida", tema: "camara", momento: "inicio", prioridad: 100, ancla: "mapa", texto: "Esta es tu colonia. Arrastra para moverte. Dos dedos: acercar, girar (tuerce) e inclinar. Ratón: rueda y clic derecho." },
   { id: "pista_tocar_colono", tema: "colonos", momento: "inicio", prioridad: 60, ancla: "mapa", texto: "Con 👆 Elegir, toca a un colono para ver quién es y cómo se siente." },
 
   // --- Excavar y niveles ---
