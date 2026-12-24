@@ -4651,6 +4651,42 @@ MD0 y, encima, de MD1 solo el despertar, el poder en renglones, la ofensa de la 
 | Capturas | Pixel 7 y 384 px (toques ≥ 44 px, sin desplazamiento horizontal), en el scratchpad de la tarea (nunca en `docs/`). |
 | Vista 3D | MD5 dibuja `Snapshot.tres.magia` (`MagiaFoto`): marcas (casilla, clase, tramo, invertida), lugares de poder (casilla, clase, vivo/cansado/apagado) y quien usa lo arcano hoy (colono, hondura, pose: ruega, vela o marca). |
 
+#### Ficha de vista MD5 · Dioses y lo arcano en 3D, el panel 🗿 y las cartas (2026-12-24)
+
+Escrita antes del código por el tramo MD5 (decisión "Magia y dioses, tramo MD5: la vista 3D y la pantalla" de `docs/decisiones.md`). Modelos en `src/tres/modelos/dioses.ts` (registrado al final de `modelos.ts`, muestras en el grupo "Dioses y lo arcano" de `inventario.ts`, galería `tres.html?galeria=1`); las poses y lo que lleva cada colono, partes al final de `colono.ts`. Lee `Snapshot.tres.dioses` (`DiosesFoto`, MD1) y `Snapshot.tres.magia` (`MagiaFoto`, MD2). Lo divino **brilla y no recibe luz**; lo natural, no: se lee primero por forma y brillo.
+
+| Qué | Cómo se ve | Alto / bajo |
+| --- | --- | --- |
+| Altar dormido | Las seis piedras paradas de siempre (`senales`) y, en el medio, la piedra alta con su surco oscuro, sin luz | ≤ 300 / 160 triángulos |
+| Altar despierto | La piedra alta con una franja de la tinta del dios que late lenta (de 0,7 a 1), un aro tenue de su tinta en el suelo; si hay templo (rito con templo), el santuario | ídem |
+| Altar enfriado | La franja gris, quieta, con un resto de su tinta | ídem |
+| Altar profanado | Las piedras caídas, la del medio partida en dos (una mitad echada) y el suelo quemado | ídem |
+| Altar caído (MD6) | El de un santuario de antes en su ruina (`ruinasOf(sim).altaresCaidos()`, estado 4 en la foto): la mitad de las piedras echadas, la del medio inclinada con un resto apagado de su tinta, sin quemado; el que se llevaron su artefacto se ve profanado | ídem |
+| Santuario | Sobre el templo: dos escalones, cuatro columnas cortas, el muro de atrás con dos nichos. Hueco para MD3: la reliquia en su nicho (`DiosesFoto.reliquias`, opcional) | ≤ 900 / 500 |
+| Columna de luz | Un cono abierto de su tinta, aditivo, sin luz propia, que respira; tope 12 | 1 llamada |
+| Partículas de la esfera | Diez estilos (polvo dorado, chispas azules, ceniza que cae, eco en aros, gotas que suben, esporas que brillan, sombras que bajan, nube quieta, piso que ondula, polillas) alrededor de la columna; en bajo, un solo destello que parpadea | solo alto |
+| Señal del dios | En la superficie, la nube quieta de su tinta sobre el altar mientras hay luz; bajo tierra, la roca del altar late (el aro del suelo crece) | 1–2 llamadas |
+| Avatar | La forma del mito de su esfera, armada por partes y grande (3,5 casillas): topo, zorro de humo, murciélago blanco, gusano, pez, hongo que habla, gato sin ojos, ave, tortuga, polilla; de la tinta del dios, brilla, sin sombra, con los ojos claros; anda despacio en círculo junto al altar. Uno a la vez | ≤ 2500 / 1200 |
+| Marca grabada | Una placa de runa sobre la pared vecina (o en el suelo si no hay pared) del color de su clase; los cuatro tramos se leen: brillo 1, 0,8, 0,6, 0,4 y, desde el tramo 3, mellas oscuras (en alto); muerta, el surco oscuro sin luz; late al revés: la runa dada vuelta, violeta y rojo, latiendo rápido | 2 llamadas |
+| Lugar de poder | Veta que canta (cristales que brillan en la roca), agua honda (el pozo oscuro con su aro de luz), piedra del rayo (la piedra partida con la grieta encendida), grieta que respira (la grieta del suelo con su vaho); vivo con luz, cansado a media luz, apagado gris | ≤ 200 / 100 |
+| La vela de la vigilia | Junto a quien vela, una vela de sebo con su llama (la llama tiembla) | 2 llamadas |
+| El desborde | Donde se desbordó, por un día: astillas de luz del color de su escuela en un aro y un fogonazo que se apaga; en alto, chispas que suben | 2–3 llamadas |
+| Quien ruega | De pie, los brazos alzados | partes del colono |
+| Quien vela | Sentado con las piernas cruzadas, las manos en las rodillas, un halo tenue sobre la cabeza | ídem |
+| Quien graba | De rodillas, el brazo derecho adelante con el cincel | ídem |
+| Hondura | Desde 60, canas y la espalda curva; desde 85, además un temblor de luz en los ojos | ídem |
+| Huecos de MD3 y MD4 | Maldito desvelado (siempre de pie), seco (manos grises), quien bebió el brebaje (ojos claros) y el cuenco del brebaje en la mano: se dibujan si la foto trae `DiosesFoto.malditos` o `MagiaFoto.brebajes` (opcionales; sin ellos, nada) | ídem |
+
+**Pantalla.** El panel 🗿 ya es "Dioses y espíritus" (MD1) y suma lo arcano (MD2); MD5 le pone a cada dios la misma tinta del 3D (una sola tabla, `src/content/tintas.ts`), el borde y un punto de color junto al nombre. Las cartas con `source` `dios:` llevan una franja de la tinta de su dios con su nombre ("🗿 {dios}"); las de `magia:`, la franja azul de lo arcano. Todo toque ≥ 44 px.
+
+**Cámara.** Nada de esto mueve la cámara: la demo dice dónde está el altar y `verAltar()` la lleva solo si se la llama.
+
+**Demo.** `?demo=dioses` y `demoDioses()` en la consola: en la partida empezada prepara un espíritu con doctrina y altar, lo sostiene hasta que despierta (unos 32 días), y pone de verdad una luz, el avatar, tres que usan lo arcano (ruega, vela, graba), marcas en sus cuatro tramos y una que late al revés, un lugar de poder hallado, un altar profanado y un desborde. Lo mismo de mentira, cada estado por separado, está en la galería (`tres.html?galeria=1`, grupo "Dioses y lo arcano").
+
+**Costo.** Medido en `modelos.test.ts` (prueba "MD5"): el peor caso (un avatar, 12 columnas, 64 marcas, 3 lugares, 8 altares, 20 que usan lo arcano y un desborde) en bajo, llamadas y triángulos antes y después.
+
+**Capturas.** PC 1920 × 1080 en alta y Pixel 7 en baja: el panel, una carta, el altar despierto, una marca y el avatar (T9), en el scratchpad de la tarea (nunca en `docs/`).
+
 #### Ficha de vista MD6 · El mundo: dioses de antes, santuarios, dioses de los clanes y el legado (2026-12-24)
 
 | | |

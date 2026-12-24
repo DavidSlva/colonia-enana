@@ -248,7 +248,7 @@ export interface DiosesVista {
 
 /** Lo que la vista 3D necesita de los dioses del nivel visible (MD5; va en `Snapshot.tres.dioses`). */
 export interface DiosesFoto {
-  /** Altares: casilla, tinta (0..9) y estado (0 dormido, 1 despierto, 2 enfriado, 3 profanado), de a tres. */
+  /** Altares: casilla, tinta (0..9) y estado (0 dormido, 1 despierto, 2 enfriado, 3 profanado; 4 caído, el de un santuario de antes en su ruina: lo agrega el worker desde `ruinasOf(sim).altaresCaidos()`, MD6), de a tres. */
   altares: Int32Array;
   /** Columnas de luz y partículas activas: casilla, tinta, esfera (índice de ESFERAS), de a tres (tope 12). */
   luces: Int32Array;

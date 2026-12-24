@@ -7,6 +7,7 @@ import { demoGuerra, lugarDemo } from "./guerra-demo";
 import { guerraOf } from "../core/guerra";
 import { enfermeriaOf } from "../core/enfermeria";
 import { enfermeriaTres } from "./enfermeria-vista"; // E5
+import { demoDioses } from "./dioses-demo";
 import { demoEnfermeria } from "./enfermeria-demo"; // E5, ?demo=enfermeria
 import { guerraTres } from "./guerra-vista";
 import { demoCampana } from "./campana-demo";
@@ -426,6 +427,13 @@ function snapshot(): void {
     if (dz && dz.st.dioses.length) snap.tres.dioses = dz.foto(tz0, tz1);
     const mgz = magiaOf(sim!); // MD2 → MD5: marcas, lugares de poder y quienes usan lo arcano
     if (mgz?.activo) snap.tres.magia = mgz.foto(tz0, tz1);
+    // MD6 → MD5: los altares caídos de los santuarios de antes, en su ruina (estado 4 caído, 3 profanado), en la superficie.
+    const caidos = tz0 === 0 ? ruinasOf(sim!)?.altaresCaidos() : undefined;
+    if (caidos?.length) {
+      const d0 = snap.tres.dioses ?? { altares: new Int32Array(0), luces: new Int32Array(0), avatar: new Int32Array(0) };
+      const extra = caidos.flatMap((a) => [a.casilla, a.tinta, a.estado === 2 ? 4 : 3]);
+      snap.tres.dioses = { ...d0, altares: Int32Array.from([...d0.altares, ...extra]) };
+    }
   }
   // Z1 ("Enfermería y zonas"): las zonas y destinos del jugador (lo dibuja Z2), solo cuando cambian.
   const zon = zonasOf(sim);
@@ -1291,6 +1299,15 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       const r = demoCrianza(sim, typeof msg.caso === "string" ? msg.caso : "");
       sim.say(r.dice);
       post({ type: "demo_agua", look: r.look });
+      dirty = true;
+      lastSnap = 0;
+      break;
+    }
+    case "demo_dioses": {
+      // "Magia y dioses", MD5, solo con `?demo=dioses`: un dios despierto de verdad con lo que se ve (dioses-demo.ts).
+      // No mueve la cámara: dice dónde está el altar (`verAltar()` de demos.ts la lleva solo si se lo llama).
+      if (!sim) break;
+      sim.say(demoDioses(sim, typeof msg.caso === "string" ? msg.caso : "").dice);
       dirty = true;
       lastSnap = 0;
       break;
