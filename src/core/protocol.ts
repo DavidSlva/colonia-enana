@@ -727,6 +727,10 @@ export interface Snapshot {
   guerra?: GuerraView;
   /** Fase 8e (criaturas, contrato C0): bestiario, Grandes, rastros, nidos y velos. Solo cuando cambia; nadie lo llena aún. */
   criaturas?: import("./criaturas/api").CriaturasVista;
+  /** Enfermería y zonas (contrato EZ0, zonas/api.ts): las zonas y destinos del jugador (lo llena Z1; lo dibuja Z2). */
+  zonas?: import("./zonas/api").ZonasView;
+  /** Enfermería y zonas (contrato EZ0, enfermeria/api.ts): heridos, cola y cuartos de curar (lo llena E1; lo dibuja E5). */
+  enfermeria?: import("./enfermeria/api").EnfermeriaView;
 }
 
 /**

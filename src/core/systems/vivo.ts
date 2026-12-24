@@ -51,7 +51,8 @@ export function registerLiveState(sim: Sim, p: LiveParts): void {
     st,
     {
       deep: ["jobs", "extra"],
-      skip: ["syncedTier", "syncedTierVersion"],
+      // Enfermería (EZ0): `enfermeria` es un gancho (ENFERMERIA_NULA o el de E1), no estado: su estado va en su bloque.
+      skip: ["syncedTier", "syncedTierVersion", "enfermeria"],
       nested: { jobs: { refs: ["map"], skip: ["jobAt", "custom"] } },
     },
     () => {
