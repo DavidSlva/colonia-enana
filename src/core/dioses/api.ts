@@ -248,12 +248,19 @@ export interface DiosesVista {
 
 /** Lo que la vista 3D necesita de los dioses del nivel visible (MD5; va en `Snapshot.tres.dioses`). */
 export interface DiosesFoto {
-  /** Altares: casilla, tinta (0..9) y estado (0 dormido, 1 despierto, 2 enfriado, 3 profanado), de a tres. */
+  /** Altares: casilla, tinta (0..9) y estado (0 dormido, 1 despierto, 2 enfriado, 3 profanado; 4 caído, el de un santuario de antes en su ruina: lo agrega el worker desde `ruinasOf(sim).altaresCaidos()`, MD6), de a tres. */
   altares: Int32Array;
   /** Columnas de luz y partículas activas: casilla, tinta, esfera (índice de ESFERAS), de a tres (tope 12). */
   luces: Int32Array;
   /** Avatar que anda (uno a la vez): casilla, tinta, forma (índice en ESFERAS_DEF.forma de su esfera); vacío sin avatar. */
   avatar: Int32Array;
+  /**
+   * MD3: los malditos del nivel, de a tres: agente, maldición (índice de MALDICIONES) y la especie en que anda el
+   * Mudado esta noche (−1 si no; `SPECIES` de systems/fauna.ts). Ausente sin malditos.
+   */
+  malditos?: Int32Array;
+  /** MD3: reliquias por altar, de a tres: casilla del altar, tinta y cuántas. Ausente sin reliquias. */
+  reliquias?: Int32Array;
 }
 
 /**

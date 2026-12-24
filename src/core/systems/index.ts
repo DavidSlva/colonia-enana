@@ -88,6 +88,7 @@ import { installIndependencia } from "../ciudades/independencia";
 import { CRONICA_BLOB } from "../cronica/api";
 import { installSociedad } from "../sociedad";
 import { installDioses } from "../dioses";
+import { installMaldiciones } from "../dioses/maldiciones";
 import { installMagia } from "../magia";
 import { installRarezasGuerra } from "../events/rarezas/guerra";
 import { IDIOMA_BLOB } from "../cronica/api";
@@ -449,7 +450,10 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   faunaFantasticaAlCargar(sim);
   // "Magia y dioses", MD1 (src/core/dioses): los espíritus que despiertan. Al final de todo (después del estado vivo):
   // su bloque "dioses" nace solo cuando hay algo que guardar y así queda en el mismo lugar del archivo al cargarlo.
-  if (opts.events !== false && opts.dioses !== false) installDioses(sim, st, opts.dificultad);
+  const diosesMod = opts.events !== false && opts.dioses !== false ? installDioses(sim, st, opts.dificultad) : null;
+  // MD3 (src/core/dioses/maldiciones.ts y reliquias.ts): profanación, maldiciones y reliquias, justo después de los
+  // dioses; su bloque "maldiciones" nace con la primera maldición o reliquia.
+  if (diosesMod) installMaldiciones(sim, st, diosesMod);
   // "Magia y dioses", MD2 (src/core/magia): Ruego, Marcas y Vigilia. Después de los dioses (el Ruego los usa); su
   // bloque "magia" nace con el primer uso de lo arcano.
   if (opts.events !== false && opts.magia !== false) installMagia(sim, opts.dificultad, st);

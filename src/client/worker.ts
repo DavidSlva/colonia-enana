@@ -7,12 +7,14 @@ import { demoGuerra, lugarDemo } from "./guerra-demo";
 import { guerraOf } from "../core/guerra";
 import { enfermeriaOf } from "../core/enfermeria";
 import { enfermeriaTres } from "./enfermeria-vista"; // E5
+import { demoDioses } from "./dioses-demo";
 import { demoEnfermeria } from "./enfermeria-demo"; // E5, ?demo=enfermeria
 import { guerraTres } from "./guerra-vista";
 import { demoCampana } from "./campana-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
 import { diosesOf } from "../core/dioses";
 import { magiaOf } from "../core/magia";
+import { maldicionesOf } from "../core/dioses/maldiciones";
 import { sociedadOf } from "../core/sociedad";
 import { demoSociedad } from "./sociedad-demo";
 import { Sim, CARD_TIMEOUT, type SimEvent } from "../core/sim";
@@ -425,6 +427,13 @@ function snapshot(): void {
     if (dz && dz.st.dioses.length) snap.tres.dioses = dz.foto(tz0, tz1);
     const mgz = magiaOf(sim!); // MD2 → MD5: marcas, lugares de poder y quienes usan lo arcano
     if (mgz?.activo) snap.tres.magia = mgz.foto(tz0, tz1);
+    // MD6 → MD5: los altares caídos de los santuarios de antes, en su ruina (estado 4 caído, 3 profanado), en la superficie.
+    const caidos = tz0 === 0 ? ruinasOf(sim!)?.altaresCaidos() : undefined;
+    if (caidos?.length) {
+      const d0 = snap.tres.dioses ?? { altares: new Int32Array(0), luces: new Int32Array(0), avatar: new Int32Array(0) };
+      const extra = caidos.flatMap((a) => [a.casilla, a.tinta, a.estado === 2 ? 4 : 3]);
+      snap.tres.dioses = { ...d0, altares: Int32Array.from([...d0.altares, ...extra]) };
+    }
   }
   // Z1 ("Enfermería y zonas"): las zonas y destinos del jugador (lo dibuja Z2), solo cuando cambian.
   const zon = zonasOf(sim);
@@ -805,7 +814,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (msg.what === "hitos") post({ type: "hitos", list: hitosView(sim) });
       else if (msg.what === "tradition") post({ type: "tradition", ...traditionView(sim) });
       else if (msg.what === "sociedad") post({ type: "sociedad", view: sociedadOf(sim)?.view() ?? null });
-      else if (msg.what === "pantheon") post({ type: "pantheon", ...pantheonView(sim), ...diosesPanel(sim), ...(magiaOf(sim)?.activo ? { magia: magiaOf(sim)!.vista() } : {}) });
+      else if (msg.what === "pantheon") post({ type: "pantheon", ...pantheonView(sim), ...diosesPanel(sim), ...(magiaOf(sim)?.activo ? { magia: magiaOf(sim)!.vista() } : {}), ...maldicionesPanel(sim) });
       else if (msg.what === "graves") post({ type: "graves", list: gravesOf(sim) });
       else if (msg.what === "world") {
         const mod = worldOf(sim);
@@ -859,6 +868,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       else if (msg.act === "apartar") sim.apply({ type: "magia", act: "apartar" }); // MD4
       afterCommand();
       if (inspected !== null) sendPerson();
+      break;
+    case "reliquia":
+      // "Magia y dioses", MD3: proponer una reliquia o pedir sacarla (lo valida src/core/dioses/reliquias.ts).
+      if (!sim) break;
+      if (msg.act === "proponer" && Number.isInteger(msg.dios)) sim.apply({ type: "reliquia", act: "proponer", dios: msg.dios });
+      else if (msg.act === "sacar" && Number.isInteger(msg.pieza)) sim.apply({ type: "reliquia", act: "sacar", pieza: msg.pieza });
+      afterCommand();
       break;
     case "demo_enfermeria":
       // Enfermería E5, solo con `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts).
@@ -1283,6 +1299,15 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       const r = demoCrianza(sim, typeof msg.caso === "string" ? msg.caso : "");
       sim.say(r.dice);
       post({ type: "demo_agua", look: r.look });
+      dirty = true;
+      lastSnap = 0;
+      break;
+    }
+    case "demo_dioses": {
+      // "Magia y dioses", MD5, solo con `?demo=dioses`: un dios despierto de verdad con lo que se ve (dioses-demo.ts).
+      // No mueve la cámara: dice dónde está el altar (`verAltar()` de demos.ts la lleva solo si se lo llama).
+      if (!sim) break;
+      sim.say(demoDioses(sim, typeof msg.caso === "string" ? msg.caso : "").dice);
       dirty = true;
       lastSnap = 0;
       break;
@@ -2038,6 +2063,7 @@ function sendPerson(): void {
     linaje: linajeDe(sim, person), // fase 8d
     salud: dead ? undefined : (enfermeriaOf(sim)?.ficha(person) ?? undefined), // enfermería E1
     magia: dead ? undefined : (magiaOf(sim)?.ficha(person) ?? undefined), // MD2: don, hondura y "Que vele"
+    maldicion: dead ? undefined : (maldicionesOf(sim)?.ficha(person) ?? undefined), // MD3: maldito, por qué y cómo se levanta
   });
 }
 
@@ -2208,3 +2234,9 @@ const criaturasFeed = new CriaturasFeed();
 
 // --- 8e, tramo C2 (vista de la crianza): `?demo=crianza` ---
 import { demoCrianza } from "./crianza-demo";
+
+/** "Magia y dioses", MD3: malditos y reliquias en el panel 🗿 (ausente sin nada de eso). */
+function maldicionesPanel(s: Sim): { maldiciones?: import("../core/dioses/maldiciones").MaldicionesPanel } {
+  const p = maldicionesOf(s)?.panel();
+  return p ? { maldiciones: p } : {};
+}

@@ -166,6 +166,19 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     // Z2: demoZonas() / demoZonas("cuarto"): zonas de ejemplo sin el núcleo (src/client/zonas-demo.ts).
     case "zonas":
       void import("./zonas-demo").then((m) => m.instalarDemoZonas(c));
+      break;    // "Magia y dioses", MD5: demoDioses() / demoDioses("cielo"): un dios despierto de verdad con luz, avatar, marcas,
+    // lugar de poder, quienes usan lo arcano y un desborde (src/client/dioses-demo.ts). La cámara no se mueve sola:
+    // verAltar() la lleva al primer altar de la foto (o verAltar(x, y, z)).
+    case "dioses":
+      w.demoDioses = (caso?: string) => send({ type: "demo_dioses", caso });
+      w.verAltar = (x?: number, y?: number, z?: number) => {
+        const s = c.snap();
+        if (x !== undefined && y !== undefined) return c.goTile(x, y, z ?? s?.z ?? 0);
+        const al = s?.tres?.dioses?.altares;
+        if (!s || !al?.length) return "Sin altar a la vista.";
+        const i = al[0], pl = s.w * s.h;
+        c.goTile(i % s.w, Math.floor((i % pl) / s.w), Math.floor(i / pl));
+      };
       break;
   }
 }

@@ -189,7 +189,13 @@ export type Command =
   /** MD4: "Darle un brebaje" a `persona` (sale su carta), hablar con el muerto de la tumba de `pos` (sale su carta) y apartar la olla que silba. */
   | { type: "magia"; act: "brebaje"; persona: number }
   | { type: "magia"; act: "callada"; pos: number }
-  | { type: "magia"; act: "apartar" };
+  | { type: "magia"; act: "apartar" }
+  /**
+   * "Magia y dioses", MD3 (src/core/dioses/reliquias.ts): proponer una reliquia al dios `dios` (sale la carta de
+   * consagrar) o pedir sacar la reliquia `pieza` (id estable de la elaboración; sale la carta del aviso).
+   */
+  | { type: "reliquia"; act: "proponer"; dios: number }
+  | { type: "reliquia"; act: "sacar"; pieza: number };
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;

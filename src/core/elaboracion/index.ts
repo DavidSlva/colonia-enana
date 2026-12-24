@@ -2736,6 +2736,41 @@ export class Elaboracion {
     this.nombrar(k, "hallada", -1, { w, g });
     return k;
   }
+  /** "Magia y dioses", MD3: la pieza con nombre `nid` (índice, o -1 si ya no está). */
+  porNid(nid: number): number {
+    if (nid <= 0) return -1;
+    for (let k = 0; k < this.n; k++) if (!(this.flags[k] & FL_LIBRE) && this.nid[k] === nid) return k;
+    return -1;
+  }
+  /**
+   * MD3: ¿se puede consagrar la pieza `k`? Con nombre, en la repisa o en una mano (no un mueble, un arma ni la que ya
+   * está a la vista).
+   */
+  consagrable(k: number): boolean {
+    if (k < 0 || k >= this.n || this.flags[k] & FL_LIBRE || !this.nid[k]) return false;
+    const f = this.forma[k];
+    if (f >= ARMAS_DESDE || f === Forma.Banco || f >= Forma.Mesa) return false;
+    return this.holder[k] === -1 || this.holder[k] >= 0;
+  }
+  /** MD3: la pieza pasa al altar (EXPUESTA: no se usa, no se presta, no se da). Si estaba en una mano, la suelta. */
+  consagrar(k: number): boolean {
+    if (!this.consagrable(k)) return false;
+    const h = this.holder[k];
+    if (h >= 0) {
+      const hu = this.hueco(this.forma[k]);
+      if (h < hu.length && hu[h] === k) hu[h] = -1;
+    }
+    this.holder[k] = EXPUESTA;
+    this.version++;
+    return true;
+  }
+  /** MD3: la reliquia sale del altar a la repisa. */
+  desconsagrar(k: number): boolean {
+    if (k < 0 || k >= this.n || this.flags[k] & FL_LIBRE || this.holder[k] !== EXPUESTA) return false;
+    this.holder[k] = -1;
+    this.version++;
+    return true;
+  }
   /** Saca una vasija del grado `g` (dada en un trato). */
   sacarVasija(g: number): boolean {
     if (!(this.vasijas[g] > 0)) return false;

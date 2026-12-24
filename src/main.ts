@@ -4623,6 +4623,22 @@ document.addEventListener("click", (e) => {
   if (cmd.act === "ajuste" && dlgInfo.open) send({ type: "query", what: "pantheon" });
 });
 
+// --- "Magia y dioses", MD3: los botones de las reliquias del panel 🗿 llevan su orden en `data-reliquia`. ---
+document.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-reliquia]");
+  if (!b?.dataset.reliquia) return;
+  let cmd: Extract<ToSim, { type: "reliquia" }>;
+  try {
+    cmd = JSON.parse(b.dataset.reliquia) as Extract<ToSim, { type: "reliquia" }>;
+  } catch {
+    return;
+  }
+  if (cmd.type !== "reliquia") return;
+  feedback.emit("ui.tap", {});
+  send(cmd);
+  toast(cmd.act === "sacar" ? "Sale la carta del aviso: sacarla es profanación." : "✦ Sale la carta para consagrar una pieza.");
+});
+
 // --- Vista 3D, tramo 3: jugar bien en PC (src/client/pc.ts, con import()): atajos, la línea al pasar el ratón y la
 // columna en pantalla ancha. Se pide solo con ratón o pantalla ancha, o con la primera tecla: el celular no la carga.
 const pcUi = perezoso(() => import("./client/pc"));
