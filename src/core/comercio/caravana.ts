@@ -163,6 +163,8 @@ export class Caravanas {
   version = 0;
   /** Fase 8 (src/core/exterior): lo que vieron en el camino de lo que pasa fuera (rumores fieles); líneas para "cuentan". */
   cuentanHook: ((v: Viaje) => string[]) | null = null;
+  /** Enfermería E4: volvieron a casa (`vivos`: las personas que llegaron). Sin guardar. */
+  vueltaHook: ((v: Viaje, vivos: number[]) => void) | null = null;
 
   constructor(
     readonly sim: Sim,
@@ -676,6 +678,7 @@ export class Caravanas {
       }
       return;
     }
+    this.vueltaHook?.(v, vivos); // enfermería E4: de un clan con peste pueden traer la tos
     const dimos = v.dado.length ? lista(v.dado) : VUELTA.nadaTrajeron;
     const trajeron = v.trae.length ? lista(v.trae) : VUELTA.nadaTrajeron;
     // Si no cabe en la carta, se dejan afuera las últimas cosas que cuentan (la crónica anota el viaje igual).
