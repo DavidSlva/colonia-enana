@@ -18,8 +18,14 @@ export interface CaosDif {
   chispaPermille: number;
   /** Horas que arde cada casilla. */
   ardeHoras: number;
-  /** % de apagar por hora cuando alguien despierto con agua a mano está a 3 casillas. */
+  /** % de que una tanda de agua de quien va a apagar (odre, cántaro o charca) apague su casilla (0 = nadie va a apagar). */
   apagaPct: number;
+  /** Cuántos van a apagar a la vez como mucho (trabajo de apagar, Ficha 19b). */
+  apagadores: number;
+  /** Ticks de trabajo de una tanda de agua (a velocidad 100 %; con cántaro, la mitad). */
+  apagaTicks: number;
+  /** % de las tandas que dejan una quemadura leve a quien apaga (una por incendio). */
+  apagaQuemaPct: number;
   /** Humo que suma cada casilla encendida bajo tierra a su cuarto, por hora. */
   humoIncendio: number;
   /** Humo del cuarto desde el que ahoga (mata) a quien duerme; 0 = nunca (la herida grave sigue con su fiebre). */
@@ -57,7 +63,7 @@ export interface CaosDif {
 }
 
 const NADA: CaosDif = {
-  fuego: false, propagaPct: 0, vientoSalta: 99, arribaPct: 0, chispaPermille: 0, ardeHoras: 3, apagaPct: 0, humoIncendio: 0, humoMata: 0, despensaQuemaPct: 0,
+  fuego: false, propagaPct: 0, vientoSalta: 99, arribaPct: 0, chispaPermille: 0, ardeHoras: 3, apagaPct: 0, apagadores: 0, apagaTicks: 30, apagaQuemaPct: 0, humoIncendio: 0, humoMata: 0, despensaQuemaPct: 0,
   rabietaPct: 0, golpeGravePct: 0, furiaPct: 0, furiaMataPct: 0,
   podridaDias: 0, podridaPct: 0, olorDias: 0,
   roboGenerosidad: -1, roboPct: 0,
@@ -67,14 +73,14 @@ const NADA: CaosDif = {
 export const CAOS: Readonly<Record<DificultadId, CaosDif>> = {
   calmo: NADA,
   clasico: {
-    fuego: true, propagaPct: 40, vientoSalta: 2, arribaPct: 20, chispaPermille: 2, ardeHoras: 3, apagaPct: 60, humoIncendio: 8, humoMata: 0, despensaQuemaPct: 30,
+    fuego: true, propagaPct: 40, vientoSalta: 2, arribaPct: 20, chispaPermille: 2, ardeHoras: 3, apagaPct: 60, apagadores: 3, apagaTicks: 30, apagaQuemaPct: 20, humoIncendio: 8, humoMata: 0, despensaQuemaPct: 30,
     rabietaPct: 70, golpeGravePct: 10, furiaPct: 30, furiaMataPct: 0,
     podridaDias: 3, podridaPct: 10, olorDias: 5,
     roboGenerosidad: 30, roboPct: 30,
     sueltosMax: 10, sueltosEstaciones: [0], sueltosPorRacion: 2,
   },
   caotico: {
-    fuego: true, propagaPct: 60, vientoSalta: 1, arribaPct: 35, chispaPermille: 5, ardeHoras: 4, apagaPct: 45, humoIncendio: 12, humoMata: 90, despensaQuemaPct: 50,
+    fuego: true, propagaPct: 60, vientoSalta: 1, arribaPct: 35, chispaPermille: 5, ardeHoras: 4, apagaPct: 45, apagadores: 2, apagaTicks: 40, apagaQuemaPct: 35, humoIncendio: 12, humoMata: 90, despensaQuemaPct: 50,
     rabietaPct: 100, golpeGravePct: 25, furiaPct: 70, furiaMataPct: 35,
     podridaDias: 2, podridaPct: 25, olorDias: 8,
     roboGenerosidad: 45, roboPct: 60,
@@ -121,6 +127,15 @@ export const CAOS_TEXTO = {
     apago: (quien: string, con: string) => `Lo apagó ${quien} con ${con}.`,
     conCharca: "agua de la charca",
     conOdre: "el agua de su odre",
+    conCantaro: "un cántaro de la charca",
+    apagaron: (quienes: string, con: string) => `Lo apagaron ${quienes} con ${con}.`,
+    quemoApagando: (n: string) => `${n} se quemó apagando el fuego.`,
+    quemoApagandoOrigen: "Se quemó apagando el fuego.",
+    atrapado: (n: string) => `${n} quedó atrapado junto a la llama.`,
+    atrapadoOrigen: "Quedó atrapado junto a la llama.",
+    dejaron: (quienes: string, varios: boolean) => `${quienes} ${varios ? "dejaron" : "dejó"} lo que hacía${varios ? "n" : ""}: estaba junto al fuego.`,
+    vaApagar: "Va a apagar el fuego",
+    apaga: "Apaga el fuego",
     llegoA: (que: string) => `La llama llegó a ${que}.`,
     subio: "Subió al nivel de arriba por lo que ardía encima.",
     humo: (cuarto: string) => `El humo del incendio llenó ${cuarto}.`,

@@ -167,6 +167,12 @@ export class PathFinder {
    * entra desde afuera a una casilla con costo. Lo pone y lo quita el módulo de zonas; huir lo apaga (`sinEvitar`).
    */
   evitar: PagedI32 | null = null;
+  /**
+   * El fuego que se propaga (src/core/caos/esquivar.ts): costo de la llama y de su anillo, o null sin fuego. El A* lo
+   * suma como `evitar`; `nearest` nunca se mete más adentro del fuego (de afuera al anillo, del anillo a la llama). Lo
+   * pone y lo quita caos; `sinEvitar` (huir) no lo apaga: se huye de "No pasar", no a través de la llama.
+   */
+  fuego: PagedI32 | null = null;
 
   readonly stats: PathStats = {
     recomputes: 0,
@@ -672,6 +678,7 @@ export class PathFinder {
     const stamp = this.stamp, closed = this.closedStamp, g = this.g, parent = this.parent;
     const cap = this.slotCap;
     const ev = this.evitar;
+    const fu = this.fuego;
     this.overflow = false;
 
     const tx = to % w, ty = ((to - tx) / w) % h, tz = Math.floor(to / plane);
@@ -708,7 +715,8 @@ export class PathFinder {
       for (let q = 0; q < k; q++) {
         const j = nb[q];
         if (cg !== 0 && corr[this.dense(region.get(j))] !== cg) continue;
-        const gc = ev === null ? gc1 : gc1 + ev.get(j);
+        let gc = ev === null ? gc1 : gc1 + ev.get(j);
+        if (fu !== null) gc += fu.get(j);
         const pj = j >>> PAGE_SHIFT;
         let sj: number;
         if (pj === pc) sj = (sc & ~PAGE_MASK) | (j & PAGE_MASK);
@@ -884,6 +892,7 @@ export class PathFinder {
     const stamp = this.stamp, parent = this.parent;
     const cap = this.slotCap;
     const ev = this.evitar;
+    const fu = this.fuego;
     this.overflow = false;
     const sf = this.slot(from);
     if (sf < 0) {
@@ -902,9 +911,11 @@ export class PathFinder {
       const k = this.fillNeighbors(c);
       // Zonas (Z1): no se entra a "No pasar" desde afuera (quien ya está adentro sale por donde pueda).
       const fuera = ev === null || ev.get(c) === 0;
+      const fc = fu === null ? 0 : fu.get(c); // el fuego: nunca más adentro
       for (let s = 0; s < k; s++) {
         const j = nb[s];
         if (fuera && ev !== null && ev.get(j) !== 0) continue;
+        if (fu !== null && fu.get(j) > fc) continue;
         const pj = j >>> PAGE_SHIFT;
         let sj: number;
         if (pj === pc) sj = bc | (j & PAGE_MASK);

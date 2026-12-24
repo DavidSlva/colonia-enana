@@ -19,6 +19,11 @@ import { TICKS_PER_DAY } from "../calendar";
 import { stateHash } from "../hash";
 import { saveSim, loadSim } from "../save";
 import { caosOf, FUEGO_MAX, CAOS_BLOB } from ".";
+import { LLAMA, ANILLO } from "./esquivar";
+import { pathfinderOf } from "../systems";
+import { eventsOf } from "../events";
+import { JOB_APAGAR } from "../systems/worktypes";
+import { demoCaos } from "../../client/caos-demo";
 import { CAOS_TEXTO as T, FURIA } from "../../content/caos";
 
 const HORA = TICKS_PER_DAY / 24;
@@ -144,6 +149,97 @@ describe("D1: el fuego que se propaga", () => {
     expect(c.ar.length / 2).toBeGreaterThan(0);
     expect(sim.cards.some((k) => k.title === "Las chispas prendieron fuego")).toBe(false);
     expect(casillas.length).toBeGreaterThan(0);
+  });
+});
+
+describe("D1: esquivar el fuego y salir a apagarlo (Ficha 19b)", () => {
+  /** Llena el odre de todos (con su odre al cinto, el agua a mano). */
+  const odres = (sim: Sim) => {
+    const el = elaboracionOf(sim)!;
+    el.ensureAgents(sim.agents.capacity);
+    for (let a = 0; a < sim.agents.count; a++) el.odreLleno[a] = 1;
+  };
+  const heridos = (sim: Sim) => [...eventsOf(sim)!.ctx.st.injuries.keys()];
+
+  it("los caminos rodean la llama y su anillo; huir no la cruza; sin fuego no queda capa", () => {
+    const sim = campo();
+    const c = caosOf(sim)!;
+    const pf = pathfinderOf(sim)!;
+    const m = sim.map;
+    // Una franja de huerto de x 10..12, y 5..30 encendida.
+    const franja: number[] = [];
+    for (let y = 5; y <= 30; y++) for (let x = 10; x <= 12; x++) (m.setTile(m.idx(x, y, 0), Tile.Farm), franja.push(m.idx(x, y, 0)));
+    c.difHook = (d) => ({ ...d, propagaPct: 0 });
+    for (const i of franja.filter((i) => m.yOf(i) % 2 === 0 || m.xOf(i) === 11)) c.encender(i, "huerto", "prueba");
+    expect(pf.fuego!.get(m.idx(11, 6, 0))).toBe(LLAMA);
+    expect(pf.fuego!.get(m.idx(9, 10, 0))).toBe(ANILLO);
+    const p = pf.path(m.idx(5, 15, 0), m.idx(20, 15, 0))!;
+    expect(p).not.toBeNull();
+    for (const i of p) expect(pf.fuego!.get(i)).toBe(0);
+    const huye = pf.sinEvitar(() => pf.path(m.idx(5, 15, 0), m.idx(20, 15, 0)))!;
+    for (const i of huye) expect(pf.fuego!.get(i)).toBe(0);
+    // nearest no entra desde afuera.
+    expect(pf.nearest(m.idx(5, 15, 0), (i) => i === m.idx(9, 15, 0), 5000)).toBeNull();
+    for (let h = 0; h < 24 * 4 && c.ar.length; h++) pasos(sim, HORA);
+    expect(c.ar.length).toBe(0);
+    expect(pf.fuego).toBeNull();
+  });
+
+  it("el fuego de la demo junto a la colonia deja como mucho 1 herido leve en clásico", () => {
+    for (const seed of [1, 2]) {
+      const sim = new Sim({ w: 128, h: 128, d: 10, colonists: 7, seed });
+      registerSystems(sim, {});
+      pasos(sim, 200);
+      expect(demoCaos(sim, "ceniza")).not.toBeNull();
+      expect(caosOf(sim)!.ar.length).toBe(0);
+      expect(heridos(sim).length).toBeLessThanOrEqual(1);
+      const fin = sim.cards.find((k) => k.title === T.fuego.fin)!;
+      expect(fin).toBeTruthy();
+    }
+  }, 120_000);
+
+  it("quien tiene odre va a apagar con un trabajo, lo apaga y es quien lo apagó; solo él puede quemarse", () => {
+    const sim = campo();
+    const c = caosOf(sim)!;
+    const casillas = huerto(sim, 6, 6, 6);
+    odres(sim);
+    c.difHook = (d) => ({ ...d, propagaPct: 20 });
+    c.encender(casillas[14], "huerto", "prueba");
+    let vieron = false;
+    for (let h = 0; h < 24 * 2 && c.ar.length; h++) {
+      pasos(sim, HORA / 2);
+      for (let a = 0; a < sim.agents.count; a++) {
+        const id = sim.agents.job[a];
+        if (id >= 0 && c.st.jobs.kind[id] === JOB_APAGAR) vieron = true;
+      }
+    }
+    expect(vieron).toBe(true);
+    expect(c.ar.length).toBe(0);
+    const fin = sim.cards.find((k) => k.title === T.fuego.fin)!;
+    expect(fin.text).toMatch(/Lo apag(ó|aron) .* con el agua de su odre/);
+    // Los heridos son de quienes apagaron (su causa en la carta).
+    const quemados = heridos(sim);
+    for (const p of quemados) expect(fin.text).toContain(T.fuego.quemoApagando(sim.names[p].split(" ")[0]));
+  });
+
+  it("guardar mientras apagan es igual a no guardar", () => {
+    const corre = (guardar: boolean) => {
+      let sim = campo(5);
+      const casillas = huerto(sim, 6, 6, 6);
+      odres(sim);
+      caosOf(sim)!.encender(casillas[14], "huerto", T.fuego.hogueraCausa);
+      pasos(sim, HORA + 9);
+      if (guardar) {
+        sim = loadSim(saveSim(sim));
+        registerSystems(sim, { events: { director: false, goals: false }, cava: false });
+      }
+      pasos(sim, HORA * 4);
+      return { h: stateHash(sim), ar: caosOf(sim)!.ar.slice() };
+    };
+    const a = corre(false);
+    const b = corre(true);
+    expect(b.ar).toEqual(a.ar);
+    expect(b.h).toBe(a.h);
   });
 });
 

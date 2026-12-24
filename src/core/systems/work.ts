@@ -57,6 +57,7 @@ export function moveAndWork(sim: Sim, st: SystemsState, pf: PathFinder): void {
         replan(sim, st, pf, a);
         continue;
       }
+      if (st.pasoHook !== null && !st.pasoHook(a, ag.pos[a], next)) continue; // el fuego (caos): espera al borde
       ag.pos[a] = next;
       ex.pathIdx[a] = k + 1;
       ag.activity[a] = Activity.Walking;

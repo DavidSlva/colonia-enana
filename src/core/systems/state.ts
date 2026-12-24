@@ -311,6 +311,11 @@ export class SystemsState {
    */
   comerHook: ((a: number) => boolean) | null = null;
   comioHook: ((a: number) => void) | null = null;
+  /**
+   * El fuego (src/core/caos/esquivar.ts): ¿puede el colono `a` dar el paso de `desde` a `hacia`? false = espera donde
+   * está (no se mete al fuego). null sin fuego: el paso de siempre. No se guarda (lo rehace caos desde su bloque).
+   */
+  pasoHook: ((a: number, desde: number, hacia: number) => boolean) | null = null;
 
   constructor(map: GameMap, agents: Agents) {
     this.jobs = new JobBoard(map);

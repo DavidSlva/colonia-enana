@@ -45,9 +45,12 @@ import { dificultadDeSim } from "../enfermeria/muerte";
 import { FORMAS } from "../../content/formas";
 import type { DificultadId } from "../../content/dificultad";
 import { CAOS, CAOS_TEXTO as T, FURIA, RABIETA_R, ROBO, type CaosDif } from "../../content/caos";
+import { Esquivar } from "./esquivar";
+import { JOB_APAGAR } from "../systems/worktypes";
 
 export const CAOS_BLOB = "caos";
-const FORMAT = 1;
+/** 2: el incendio lleva quién salió, quién dejó lo suyo y quiénes apagaron (Ficha 19b); el 1 carga. */
+const FORMAT = 2;
 /** Casillas encendidas a la vez como mucho. */
 export const FUEGO_MAX = 256;
 /** Manchas de ceniza a la vez y cuánto duran. */
@@ -58,9 +61,6 @@ const FUEGO_OFFSET = 37;
 const CRISIS_PERIOD = 50;
 const CRISIS_OFFSET = 13;
 const DIA_OFFSET = 611;
-/** Quien apaga: a cuántas casillas del fuego; el agua: a cuántas de él. */
-const APAGA_R = 3;
-const AGUA_R = 6;
 /** Despensa húmeda: agua a esta distancia (la de sitio.ts). Días entre dos podridas. Bichos del olor a la vez. */
 const DESPENSA_R = 2;
 const PODRIDA_CADA = 10;
@@ -71,7 +71,7 @@ const D8: readonly (readonly [number, number])[] = [[1, 0], [1, 1], [0, 1], [-1,
 /** Lo que arde (las claves de `CAOS_TEXTO.fuego.que`). */
 type Arde = "huerto" | "hongos" | "lena" | "cama" | "mueble" | "repisa" | "despensa";
 
-interface Incendio {
+export interface Incendio {
   /** Tick en que empezó, qué prendió primero y dónde. */
   t: number;
   q: string;
@@ -86,6 +86,13 @@ interface Incendio {
   ap: string;
   /** Dueños de las camas quemadas. */
   cd: number[];
+  /** Ficha 19b (FORMAT 2): quien salía de junto a la llama, de a dos [persona, desde dónde]; quienes dejaron su
+   *  trabajo; quienes apagaron y con qué el primero; quienes se quemaron apagando. */
+  es?: number[];
+  dj?: number[];
+  qa?: number[];
+  qc?: string;
+  hq?: number[];
 }
 
 interface CaosBlob {
@@ -111,7 +118,7 @@ interface CaosBlob {
 
 export function parseCaosBlob(buf: ArrayBuffer): CaosBlob | null {
   const d = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as CaosBlob;
-  if (d.f !== FORMAT) return null;
+  if (d.f !== FORMAT && d.f !== 1) return null;
   const ints = (v: unknown) => Array.isArray(v) && v.every((x) => Number.isInteger(x));
   if (![d.ar, d.ce, d.vi, d.fu, d.ro, d.ol, d.be, d.rc, d.su].every(ints) || d.ar.length % 2 || d.ce.length % 2 || d.vi.length % 2 || d.fu.length % 3 || d.su.length % 2 || d.be.length % 2)
     throw new Error("caos: bloque dañado");
@@ -125,7 +132,7 @@ export function caosOf(sim: Sim): Caos | undefined {
   return modules.get(sim);
 }
 
-const primer = (sim: Sim, p: number) => (p >= 0 ? (sim.names[p] ?? "Alguien") : "Alguien").split(" ")[0];
+export const primer = (sim: Sim, p: number) => (p >= 0 ? (sim.names[p] ?? "Alguien") : "Alguien").split(" ")[0];
 
 export class Caos {
   readonly W: number;
@@ -162,6 +169,10 @@ export class Caos {
   difHook: ((d: CaosDif) => CaosDif) | null = null;
   /** Sube cuando cambia lo que se ve (fuego, ceniza). */
   version = 0;
+  /** Esquivar el fuego y salir a apagarlo (esquivar.ts, Ficha 19b). */
+  readonly esq: Esquivar;
+  /** En la pasada del fuego (la capa se rehace al final, no en cada casilla que prende). */
+  private enPasada = false;
   private rngs = new Map<string, Rng>();
 
   constructor(
@@ -172,6 +183,17 @@ export class Caos {
     this.W = sim.map.w;
     this.plane = sim.map.w * sim.map.h;
     this.difId = () => dificultadDeSim(sim).id;
+    this.esq = new Esquivar(this);
+  }
+
+  /** El nombre corto de la persona. */
+  primer(p: number): string {
+    return primer(this.sim, p);
+  }
+
+  /** El flujo del fuego (para esquivar.ts). */
+  rngFuego(): Rng {
+    return this.rng("caos-fuego");
   }
 
   dif(): CaosDif {
@@ -292,7 +314,7 @@ export class Caos {
     return out;
   }
 
-  private ardiendo(j: number): boolean {
+  ardiendo(j: number): boolean {
     for (let k = 0; k < this.ar.length; k += 2) if (this.ar[k] === j) return true;
     return false;
   }
@@ -379,6 +401,7 @@ export class Caos {
     this.quemar(j, que, inc);
     this.ar.push(j, this.dif().ardeHoras);
     this.version++;
+    if (!this.enPasada) this.esq.zona();
     if (nuevo) {
       const v = aireOf(sim)?.vientoHoy() ?? 0;
       sim.addCard({
@@ -439,33 +462,21 @@ export class Caos {
 
   private avanzar(d: CaosDif, cosas: Map<number, Arde>): void {
     const sim = this.sim;
-    const ag = sim.agents;
     const inc = this.inc!;
     const r = this.rng("caos-fuego");
     const aire = aireOf(sim);
     const viento = aire?.vientoHoy() ?? 0;
     const [wx, wy] = D8[aire?.rumboHoy() ?? 0];
     const vivos = this.vivos();
-    const el = elaboracionOf(sim);
     const antes = this.ar.slice();
+    this.enPasada = true;
     const siguen: number[] = [];
     for (let k = 0; k < antes.length; k += 2) {
       const i = antes[k];
       let horas = antes[k + 1];
       const x = this.x(i), y = this.y(i), z = this.z(i);
-      // Apagar: el agua al lado, o alguien despierto con agua a mano.
-      let apaga = this.aguaA(i, 1) ? "agua" : "";
-      if (!apaga && d.apagaPct > 0)
-        for (const a of vivos) {
-          const p = ag.nameId[a];
-          if (ag.activity[a] === Activity.Sleeping || this.dist(ag.pos[a], i) > APAGA_R || this.people?.inBreak(p)) continue;
-          const odre = !!el && a < el.odreLleno.length && el.odreLleno[a] === 1;
-          if (!odre && !this.aguaA(ag.pos[a], AGUA_R)) continue;
-          if (r.int(100) >= d.apagaPct) break;
-          apaga = primer(sim, p);
-          if (!inc.ap) inc.ap = T.fuego.apago(apaga, odre ? T.fuego.conOdre : T.fuego.conCharca);
-          break;
-        }
+      // Apagar sola: el agua al lado (quien apaga con odre, cántaro o charca va con su trabajo: esquivar.ts).
+      const apaga = this.aguaA(i, 1);
       if (apaga) {
         this.ceniza(i);
         continue;
@@ -499,8 +510,28 @@ export class Caos {
     // Lo encendido en esta pasada (al final de `ar`) sigue con sus horas.
     for (let k = antes.length; k < this.ar.length; k += 2) siguen.push(this.ar[k], this.ar[k + 1]);
     this.ar = siguen;
+    this.enPasada = false;
     this.version++;
+    this.esq.zona();
     this.heridas(d, vivos);
+    if (this.ar.length === 0) {
+      this.terminar();
+      return;
+    }
+    this.esq.despejar(inc);
+    this.esq.mandar(d);
+  }
+
+  /** Quien apaga apagó la casilla `i` (esquivar.ts): sale de la lista y queda ceniza. */
+  apagar(i: number): void {
+    for (let k = 0; k < this.ar.length; k += 2)
+      if (this.ar[k] === i) {
+        this.ar.splice(k, 2);
+        break;
+      }
+    this.ceniza(i);
+    this.version++;
+    this.esq.zona();
     if (this.ar.length === 0) this.terminar();
   }
 
@@ -533,10 +564,11 @@ export class Caos {
       let cerca = false;
       for (let k = 0; k < this.ar.length && !cerca; k += 2) if (this.dist(pos, this.ar[k]) <= 1) cerca = true;
       if (cerca) {
-        if (ctx) injure(ctx, p, false, T.fuego.quemado(primer(sim, p)), "quemadura");
-        inc.h.push(p);
+        // Sale caminando; se quema solo si queda atrapado (quien va a apagar se arriesga en su tanda).
+        this.esq.junto(a, p, inc);
         continue;
       }
+      this.esq.lejos(p, inc);
       if (!aire || !cuartos.size || pos < this.plane) continue;
       const b = aire.bolsaDe(pos);
       if (!b || !cuartos.has(b.key)) continue;
@@ -561,6 +593,7 @@ export class Caos {
     const inc = this.inc;
     if (!inc) return;
     this.inc = null;
+    this.esq.limpiar();
     const q = inc.qm;
     const partes: string[] = [];
     if (q.lena) partes.push(T.fuego.leña(q.lena));
@@ -571,10 +604,17 @@ export class Caos {
     if (q.huerto) partes.push(T.fuego.huerto(q.huerto));
     if (q.hongos) partes.push(T.fuego.hongos(q.hongos));
     const quemado = T.lista(partes);
-    const heridos = [...inc.h.map((p) => `${primer(sim, p)} salió herido.`), ...inc.mu.map((p) => T.fuego.ahogado(primer(sim, p)))].join(" ");
+    const hq = inc.hq ?? [];
+    const lineas = [
+      ...inc.h.map((p) => (hq.includes(p) ? T.fuego.quemoApagando(primer(sim, p)) : `${primer(sim, p)} salió herido.`)),
+      ...inc.mu.map((p) => T.fuego.ahogado(primer(sim, p))),
+    ];
+    if (inc.dj?.length) lineas.push(T.fuego.dejaron(T.lista(inc.dj.map((p) => primer(sim, p))), inc.dj.length > 1));
+    const heridos = lineas.join(" ");
+    const apago = inc.qa && inc.qa.length > 1 ? T.fuego.apagaron(T.lista(inc.qa.map((p) => primer(sim, p))), inc.qc ?? T.fuego.conCharca) : inc.ap;
     sim.addCard({
       title: T.fuego.fin,
-      text: T.fuego.finTexto(quemado, heridos, inc.ap),
+      text: T.fuego.finTexto(quemado, heridos, apago),
       options: [],
       gravity: inc.mu.length ? "mala" : "neutra",
       cause: inc.por.join(" "),
@@ -1099,7 +1139,20 @@ export class Caos {
   restore(d: CaosBlob): void {
     this.ar = d.ar.slice();
     this.ce = d.ce.slice();
-    this.inc = d.inc ? { ...d.inc, por: d.inc.por.slice(), qm: { ...d.inc.qm }, h: d.inc.h.slice(), mu: d.inc.mu.slice(), cd: d.inc.cd.slice() } : null;
+    this.inc = d.inc
+      ? {
+          ...d.inc,
+          por: d.inc.por.slice(),
+          qm: { ...d.inc.qm },
+          h: d.inc.h.slice(),
+          mu: d.inc.mu.slice(),
+          cd: d.inc.cd.slice(),
+          ...(d.inc.es ? { es: d.inc.es.slice() } : {}),
+          ...(d.inc.dj ? { dj: d.inc.dj.slice() } : {}),
+          ...(d.inc.qa ? { qa: d.inc.qa.slice() } : {}),
+          ...(d.inc.hq ? { hq: d.inc.hq.slice() } : {}),
+        }
+      : null;
     this.vi = d.vi.slice();
     this.fu = d.fu.slice();
     this.ro = d.ro.slice();
@@ -1114,6 +1167,7 @@ export class Caos {
     this.sc = d.sc;
     this.se = d.se;
     this.sd = d.sd;
+    this.esq.zona();
     for (const name of ["caos-fuego", "caos-crisis", "caos-comida"] as const) if (this.sim.rngs.has(name)) this.rngs.set(name, this.sim.stream(name));
     this.activar();
   }
@@ -1155,6 +1209,15 @@ export function installCaos(sim: Sim, st: SystemsState, pf: PathFinder): Caos {
       return base ? `${T.comida.tarjeta(dias)} ${base}` : T.comida.tarjeta(dias);
     };
   }
+  // Ficha 19b: el trabajo de apagar, y quien sale de junto a la llama no se echa a dormir en el camino.
+  st.jobs.custom[JOB_APAGAR] = {
+    ticks: c.dif().apagaTicks,
+    time: (t) => c.esq.tanda(t),
+    complete: (_id, t, a) => c.esq.apagado(t, a),
+    label: (w) => (w ? T.fuego.apaga : T.fuego.vaApagar),
+  };
+  const dormir = st.sleepHook;
+  st.sleepHook = (a) => (c.ar.length > 0 && c.esq.saliendo(a)) || (dormir ? dormir(a) : false);
   sim.onCommand("choose", (_s, cmd: Command) => {
     if (cmd.type === "choose") c.elegir(cmd.card, cmd.option);
   });
