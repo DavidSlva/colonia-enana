@@ -163,6 +163,22 @@ describe("cámara 3D: dos dedos", () => {
     const g = new GestoDosDedos({ x: 100, y: 400 }, { x: 200, y: 400 });
     expect(g.mover({ x: 103, y: 402 }, { x: 198, y: 401 }).modo).toBe("nada");
   });
+  it("arrastrar con dos dedos torcidos unos grados no gira; pasado el umbral gira sin salto (celular, 2026-12-24)", () => {
+    const g = new GestoDosDedos({ x: 100, y: 400 }, { x: 200, y: 400 });
+    let giro = 0;
+    // 100 px a la derecha con una torcida de ~4,6° (8 px de diferencia en 100): mueve, no gira.
+    for (let k = 1; k <= 10; k++) giro += g.mover({ x: 100 + 10 * k, y: 400 - 0.4 * k }, { x: 200 + 10 * k, y: 400 + 0.4 * k }).giro;
+    expect(giro).toBe(0);
+    // Seguir torciendo hasta ~30° en total: gira lo que pasa del umbral.
+    const h = new GestoDosDedos({ x: 100, y: 400 }, { x: 200, y: 400 });
+    let t = 0;
+    const r = 50, c = { x: 150, y: 400 };
+    for (let k = 1; k <= 30; k++) {
+      const a = (k * Math.PI) / 180;
+      t += h.mover({ x: c.x - r * Math.cos(a), y: c.y - r * Math.sin(a) }, { x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a) }).giro;
+    }
+    expect(t).toBeCloseTo((30 * Math.PI) / 180 - GestoDosDedos.UMBRAL_GIRO, 2);
+  });
 });
 
 describe("calidad: medir sin tocar la cámara", () => {

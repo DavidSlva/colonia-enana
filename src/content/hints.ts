@@ -13,12 +13,12 @@ import { FARM_COST, piedrasEnPalabras } from "../core/systems/tuning";
 
 export const PISTAS: readonly Pista[] = [
   // --- Cámara y mapa ---
-  { id: "pista_bienvenida", tema: "camara", momento: "inicio", prioridad: 100, ancla: "mapa", texto: "Esta es tu colonia. Arrastra para moverte y pellizca para acercar. Gira e inclina con dos dedos o el clic derecho." },
+  { id: "pista_bienvenida", tema: "camara", momento: "inicio", prioridad: 100, ancla: "mapa", texto: "Esta es tu colonia. Arrastra para moverte. Con dos dedos acercas, giras (tuerce los dedos) e inclinas (los dos hacia arriba o abajo); dos toques con dos dedos vuelven a la vista. Con ratón: rueda y clic derecho." },
   { id: "pista_tocar_colono", tema: "colonos", momento: "inicio", prioridad: 60, ancla: "mapa", texto: "Con 👆 Elegir, toca a un colono para ver quién es y cómo se siente." },
 
   // --- Excavar y niveles ---
   { id: "pista_escalera", tema: "niveles", prioridad: 90, ancla: "herramienta_escalera", si: [{ m: "profundidad_max", op: "==", v: 0 }, { m: "dia", op: ">=", v: 1 }], texto: "Tus colonos ya eligen dónde bajar a la roca (lo punteado). ¿Otro lugar? 🔨 Construir → 🪜 Escalera y toca el suelo." },
-  { id: "pista_niveles", tema: "niveles", momento: "bajo_nivel", prioridad: 80, ancla: "boton_nivel", texto: "Con ▲ y ▼ cambias de nivel. Lo de abajo se ve como una sombra." },
+  { id: "pista_niveles", tema: "niveles", momento: "bajo_nivel", prioridad: 80, ancla: "boton_nivel", texto: "Con ▲ y ▼ cambias de nivel (o desliza el dedo sobre ellos para pasar varios). Lo de abajo se ve como una sombra." },
   { id: "pista_excavar", tema: "excavar", prioridad: 85, ancla: "herramienta_excavar", si: [{ m: "profundidad_max", op: ">=", v: 1 }, { m: "casillas_excavadas", op: "<", v: 4 }], texto: "Elige ⛏ Excavar y arrastra un dedo sobre la roca para marcar lo que quieres abrir." },
   { id: "pista_inalcanzable", tema: "excavar", momento: "excavacion_inalcanzable", prioridad: 70, ancla: "herramienta_escalera", texto: "Nadie llega a esa marca. Hace falta una escalera (🔨 Construir → 🪜 Escalera) o un pasillo hasta ella." },
   { id: "pista_cancelar", tema: "excavar", prioridad: 20, ancla: "herramienta_cancelar", si: [{ m: "casillas_excavadas", op: ">=", v: 20 }], texto: "¿Marcaste de más? ✖ Cancelar borra las marcas que arrastres." },
@@ -97,5 +97,9 @@ export const GUIA_FIJA: readonly { titulo: string; texto: string }[] = [
   {
     titulo: "⏳ La era y sus medidores",
     texto: "El indicador de arriba muestra la era y cuántos de sus cinco medidores pasan el umbral («3/5»). Cuando pasan los cinco unos días, empieza el cambio de era: un mes con tres crisis. Si un medidor cae bajo el umbral, el cambio flaquea y puede fracasar. Toca el indicador para ver qué falta.",
+  },
+  {
+    titulo: "👆 Con los dedos",
+    texto: "Un dedo mueve el mapa y un toque elige. Dos dedos: separarlos acerca, torcerlos gira la vista, arrastrarlos juntos hacia arriba o abajo la inclina. Dos toques con dos dedos (o la brújula que sale cuando la vista está girada) vuelven a la vista de siempre. ▲ ▼ cambian de nivel; desliza el dedo sobre ellos para pasar varios. El botón de arriba a la izquierda despliega la era, Colonos, Trabajo, Saber y Pueblo. 🔊 está en Menú → Sonido y avisos.",
   },
 ];

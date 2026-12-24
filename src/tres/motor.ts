@@ -69,6 +69,10 @@ export interface OpcionesVista {
   tecladoOcupado?(): boolean;
   /** Z2: no mostrar el rectángulo del arrastre (la pantalla dibuja otra vista previa: mover o agrandar una zona). */
   ocultarRect?(): boolean;
+  /** Celular (2026-12-24): cambió el ángulo de la cámara (para mostrar u ocultar el botón de volver a la vista). */
+  alAngulo?(a: Angulo): void;
+  /** Celular: el jugador volvió a la vista con dos toques de dos dedos. */
+  alDobleToqueDos?(): void;
 }
 
 interface Lote3 { opaca: THREE.Mesh | null; agua: THREE.Mesh | null; tapa: THREE.Mesh | null; arriba: THREE.Mesh | null; tris: number; bytes: number }
@@ -156,7 +160,8 @@ export class Vista3D {
     this.scene.add(this.hemi, this.sol, this.sol.target);
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.3, 600);
     this.controls = new ControlCamara(this.camera, canvas);
-    this.controls.alCambiarAngulo = (a) => this.recordarAngulo(a);
+    this.controls.alCambiarAngulo = (a) => { this.recordarAngulo(a); this.o.alAngulo?.(a); };
+    this.controls.alDobleToqueDos = () => this.o.alDobleToqueDos?.();
     // Rectángulo de la herramienta y anillo del colono elegido.
     this.rect = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5), new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: 0.35, depthWrite: false }));
     this.rect.visible = false;
@@ -1107,6 +1112,7 @@ export class Vista3D {
       a ??= anguloDeTexto(localStorage.getItem(Vista3D.CLAVE_ANGULO));
     } catch { /* sin almacenamiento */ }
     if (a) this.controls.ponerAngulo(a);
+    this.o.alAngulo?.(this.controls.angulo());
   }
 
   // --- Z2 (zonas): de la pantalla al nivel del corte y del mundo a la pantalla ---

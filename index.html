@@ -50,11 +50,14 @@
 
   <div id="cam3d" hidden>
     <button id="cam-izq" aria-label="Girar la vista 90° a la izquierda" title="Girar a la izquierda (Q)">⟲</button>
-    <button id="cam-casa" aria-label="Restaurar la vista" title="Restaurar la vista (Inicio)">⌂</button>
+    <button id="cam-casa" aria-label="Restaurar la vista" title="Restaurar la vista (Inicio)"><span class="casa">⌂</span><span class="aguja" aria-hidden="true">▲</span></button>
     <button id="cam-der" aria-label="Girar la vista 90° a la derecha" title="Girar a la derecha (E)">⟳</button>
   </div>
 
   <div id="sidebar">
+    <!-- Celular (2026-12-24): la columna se pliega en este botón (la era a la vista y la suma de los avisos); las
+         Cartas y los Heridos quedan fuera cuando los hay. En PC no se ve (style.css, src/client/movil.ts). -->
+    <button id="b-lateral" aria-expanded="false" aria-controls="sidebar" aria-label="Colonia: era, colonos, trabajo, saber y pueblo"><span id="lat-icon">🪨</span><small id="lat-sub">Colonia</small><i id="lat-badge" class="badge" hidden>0</i></button>
     <!-- Fase 5: la era siempre a la vista (transición o retroceso en curso) y el panel del Saber. Ocultos sin el núcleo. -->
     <button id="b-era" hidden aria-haspopup="dialog" aria-label="Era"><span id="era-icon">🪨</span><b id="era-label"></b><small id="era-sub"></small><i id="era-bar" hidden><i></i></i></button>
     <button id="b-colonists" aria-label="Colonos"><span>👥</span>Colonos</button>
@@ -70,7 +73,7 @@
   <button id="pending" hidden aria-haspopup="dialog"></button>
 
   <section id="goals" aria-label="Encargos">
-    <button id="goals-head" aria-expanded="true" aria-controls="goals-list"><span>🎯 Encargos</span><b id="goals-count"></b><i id="goals-caret" aria-hidden="true">▾</i></button>
+    <button id="goals-head" aria-expanded="true" aria-controls="goals-list"><span>🎯 <em class="goals-t">Encargos</em></span><b id="goals-count"></b><i id="goals-caret" aria-hidden="true">▾</i></button>
     <div id="goals-list"></div>
   </section>
 

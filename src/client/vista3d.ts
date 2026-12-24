@@ -8,6 +8,10 @@
  *
  * La cámara la maneja el jugador (2026-12-23): la prueba mide la vista que tiene, sin girarla ni moverla, y los
  * botones ⟲ ⌂ ⟳ (#cam3d) giran ±90° y restauran la vista.
+ *
+ * Celular (2026-12-24, decisión "El celular sin botones de cámara"): ⟲ y ⟳ no están (girar es torcer dos dedos) y ⌂
+ * es una brújula que sale solo cuando la vista no es la de siempre, encima de la barra de niveles; dos toques con dos
+ * dedos hacen lo mismo.
  */
 import type { Snapshot, ToSim } from "../core/protocol";
 import {
@@ -15,6 +19,16 @@ import {
   type Medida, type Modo, type Modo3D, type Preferencia,
 } from "../tres/calidad";
 import type { Rect3, Toque, Vista3D } from "../tres/motor";
+import { normalizarGiro, POR_DEFECTO, type Angulo } from "../tres/camara";
+
+/** El celular: sin botones de cámara (la misma consulta que style.css). */
+export const MOVIL = "(pointer: coarse) and (max-width: 1199px)";
+
+/** La vista no es la de siempre: girada, inclinada o muy lejos o muy cerca (entonces sale la brújula en el celular). */
+export function fueraDeVista(a: Angulo): boolean {
+  return Math.abs(normalizarGiro(a.giro - POR_DEFECTO.giro)) > 0.03 || Math.abs(a.inclina - POR_DEFECTO.inclina) > 1.5
+    || a.dist > POR_DEFECTO.dist * 2 || a.dist < POR_DEFECTO.dist / 2;
+}
 
 export interface Juego {
   canvas2D: HTMLCanvasElement;
@@ -71,6 +85,7 @@ export class Vista3DJuego {
   private readonly tactil = matchMedia("(pointer: coarse)").matches;
   private perdidas = 0;
   private arrancado = false;
+  private readonly movil = typeof matchMedia === "function" ? matchMedia(MOVIL) : null;
 
   constructor(private readonly j: Juego) {
     this.engancharMenu();
@@ -84,6 +99,17 @@ export class Vista3DJuego {
     on("cam-der", (v) => v.girar90(1));
     on("cam-casa", (v) => v.restaurarVista());
     addEventListener("resize", () => this.ubicarBotones());
+    this.movil?.addEventListener?.("change", () => this.ubicarBotones());
+  }
+
+  /** El ángulo cambió: la brújula del celular aparece fuera de la vista de siempre y su aguja sigue el giro. */
+  private angulo(a: Angulo): void {
+    const b = document.getElementById("cam3d"), casa = document.getElementById("cam-casa");
+    if (!b || !casa) return;
+    const fuera = fueraDeVista(a);
+    if (b.classList.contains("fuera") !== fuera) { b.classList.toggle("fuera", fuera); this.ubicarBotones(); }
+    // La aguja apunta al norte del mapa: con la cámara girada `giro`, el norte queda girado `giro` en el sentido del reloj.
+    casa.style.setProperty("--giro", `${(a.giro * 180) / Math.PI}deg`);
   }
 
   /**
@@ -95,6 +121,13 @@ export class Vista3DJuego {
     if (!b || !z || b.hidden) return;
     const r = z.getBoundingClientRect();
     if (!r.height) return;
+    if (this.movil?.matches) {
+      // Celular: la brújula sola, centrada sobre la barra de niveles.
+      const h = b.getBoundingClientRect().height || 44, w = b.getBoundingClientRect().width || 44;
+      b.style.top = `${Math.round(r.top - h - 8)}px`;
+      b.style.right = `${Math.round(innerWidth - r.right + (r.width - w) / 2)}px`;
+      return;
+    }
     b.style.top = `${Math.round(r.top)}px`;
     b.style.right = `${Math.round(innerWidth - r.left + 8)}px`;
   }
@@ -136,6 +169,8 @@ export class Vista3DJuego {
         camara2D: { get: () => this.j.cam, set: (cx, cy) => { this.j.cam.cx = cx; this.j.cam.cy = cy; } },
         tecladoOcupado: () => !!document.querySelector("dialog[open]:not(.columna)"), // tramo 3: la columna no para el mapa
         ocultarRect: () => !!this.j.ocultarRect?.(),
+        alAngulo: (a) => this.angulo(a),
+        alDobleToqueDos: () => this.j.toast("Vista de siempre."),
       });
       v.corte = this.j.viewZ();
       this.motor = v;
