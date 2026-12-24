@@ -70,12 +70,14 @@ export interface SiteParams {
 export interface RuinaLocal {
   s: number;
   t: "aldea" | "fortaleza" | "mina" | "santuario";
-  c: "guerra" | "hambre" | "peste" | "crecida" | "derrumbe" | "frio" | "abandono" | "bestia";
+  c: "guerra" | "hambre" | "peste" | "crecida" | "derrumbe" | "frio" | "abandono" | "bestia" | "fuego";
   r: ("tiestos" | "escoria" | "pesas" | "muescas" | "huesos" | "muro" | "tumbas" | "hogar" | "garras")[];
   dx: number;
   dy: number;
   n: number;
   p: boolean;
+  /** La colonia que cayó (historia/caida.ts): hubo fuego en su último año aunque cayera por otra cosa (ceniza en el suelo). */
+  q?: true;
 }
 
 /** La montaña templada de las fases 1 a 3. */
