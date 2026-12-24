@@ -3827,3 +3827,16 @@ Gestos con toques reales de dos dedos (CDP) en Pixel 7 y 384 px, en 3D y 2D: toq
 **Por qué así y no bajar el ritmo.** El ritmo (4 %) decide **cuáles** salen en cada partida (con el carácter del lugar y la exposición); bajarlo deja igual los racimos y quita sucesos sobre todo a las partidas que ya tienen pocos. La separación quita donde sobra: a la semilla con 10 sucesos le saca dos, a la de 3 casi nada, y reparte lo raro en la vida de la colonia (cimiento 12: raros pero plausibles). Probado aquí antes de Actions en 20 semillas (1–20, sobre 126 sucesos de main): 60 días, 114 (−10 %); 120 días, 110 (−13 %); con eso se eligió 180 para dejar margen.
 
 **Medido en Actions** (run 51584212993, rama `arreglo-fx3-rarezas`): **1,67 por década** (antes 2,05), **77 de 100** semillas con 3 sucesos propios (antes 78), parecido de los sucesos raros 0,016 (antes 0,019), 429 sucesos armados distintos (antes 506), el más común en 5 semillas (antes 6); ningún "¿Por qué?" falso ni daño sin señal; las 100 semillas llegan a los 30 años. La prueba de 8 semillas (`rarezas.slow.test.ts`): 1,6 por década, 33 firmas. Los otros cinco grupos de la batería pasan en la misma corrida. `stateHash`: cambia la partida desde el primer suceso curioso que ahora espera (otra historia con la misma semilla); guardar y seguir sigue igual a no guardar (`determinism.test.ts` y `npm test` pasan).
+
+## 2026-12-24 · David contesta las preguntas 14, 15, 16, 18 y 19
+
+**Duda.** Cinco preguntas de gusto pendientes de "Magia y dioses" y de "Enfermería y zonas" (`docs/diseno.md`, "Preguntas abiertas para David").
+
+**Qué decidió David** (24 de diciembre de 2026, a la propuesta de las cinco recomendaciones): *"Las cinco"*. Quedan decididas como estaban propuestas:
+- **14. Tono de los dioses:** cercanos y caseros al principio; más poderosos y lejanos con las eras (lo lleva MD7, con la fase 10).
+- **15. Un dios no muere para siempre:** sin creyentes se duerme, queda en la crónica y puede volver a despertar.
+- **16. Los muertos no se levantan en la colonia:** se habla con ellos (la Callada, con precio); levantar muertos existe solo fuera, como amenaza (criaturas y guerra).
+- **18. Saberes equivocados:** sí, raros y desde Bronce y Runas (la sangría que daña hasta que un curandero la desmiente; E6, con la fase 10).
+- **19. Cortar para salvar:** sí, con carta desde Bronce y Runas, como única decisión médica además de "Primero a" (E6/E9, con la fase 10).
+
+**Por qué.** Son de gusto y David eligió la recomendación en las cinco; lo ya hecho (MD1 duerme a los dioses, MD4 la Callada sin levantar muertos) queda como está, y lo que falta entra con la fase 10.
