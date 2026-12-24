@@ -44,7 +44,7 @@ export function riesgoPalabra(ppm: number): string {
 }
 
 const CAUSA: Record<string, string> = { clan: "un clan belicoso", fieras: "las fieras", frio: "el frío del paso", sed: "la sed", rio: "el río crecido" };
-export const causaCamino = (c: string) => CAUSA[c] ?? "el camino";
+export const causaCamino = (c: string) => (c.startsWith("hueste:") ? `una hueste de los ${c.slice(7)}` : (CAUSA[c] ?? "el camino"));
 
 const plural = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
 

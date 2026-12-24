@@ -11,6 +11,7 @@ import { esc } from "./colony-ui";
 import { FIGURAS } from "../content/figuras";
 import { TICKS_PER_DAY } from "../core/calendar";
 import { DIFICULTADES } from "../content/dificultad";
+import { HUESTE_MUNDO, MARCHA, OBJETIVOS_MARCHA } from "../content/campana";
 
 /** Agua por celda (Water en src/core/world/gen.ts). */
 const MAR = 1, LAGO = 2, RIO = 3;
@@ -251,6 +252,8 @@ export class WorldMap {
     if (st.mode === "game" && v.rutas) this.caravanas(v.rutas, (x) => cx(x) + s * 0.6, (y) => cy(y) + s * 0.6);
     // Fase 8: lo que se dice de fuera (marca tenue) y las huestes (estandarte; tenue mientras es rumor).
     if (st.mode === "game" && v.exterior) this.exterior(v.exterior, v.colony, cx, cy, placed);
+    // Fase 9, tramo 9d: huestes del mundo, los nuestros que marchan y las rutas cortadas.
+    if (st.mode === "game" && v.campana) dibujarCampana(this.ctx, this.dpr, v.campana, cx, cy, placed);
     // Sugerencias numeradas (círculo con número: se ve por forma y por cifra).
     const rad = Math.round(11 * d);
     st.suggestions.forEach((g) => {
@@ -500,6 +503,7 @@ export function worldGameHtml(v: WorldView, colony: SiteEval | null, members: Cl
       ? `<div class="site-head"><span class="site-tag">Tu colonia${dif ? ` · ${esc(dif.icono)} ${esc(dif.nombre)}` : ""}</span><h2>${esc(colony.title)}</h2><p class="site-sum">${esc(colony.summary)}</p></div>`
       : "") +
     exteriorHtml(v) +
+    campanaHtml(v) +
     `<h4>Visitas</h4>${vis}` +
     rutasHtml(v) +
     `<h4>Clanes vecinos</h4><p class="hint">🏠 en paz · 🏰 belicoso · ♥ amigos · + cordial · ≈ indiferente · − recelosa · ✕ hostil</p>` +
@@ -623,4 +627,92 @@ export function dificultadHtml(sel: string): string {
       (d) => `<button type="button" role="radio" aria-checked="${d.id === cur.id}" data-dif="${d.id}"${d.id === cur.id ? ' class="on"' : ""}>${d.icono} ${esc(d.nombre)}</button>`,
     ).join("") + `<p>${esc(cur.lema)}</p>`
   );
+}
+
+// ------------------------------------------------------------------ Fase 9, tramo 9d: la guerra en el mapa del mundo
+
+/**
+ * Ficha 9d (docs/diseno.md): la hueste del mundo es un estandarte rojo oscuro con su número y una flecha punteada hacia
+ * a donde va; los nuestros que marchan, un estandarte dorado (el color de la colonia) con su número y la línea a su
+ * destino; donde una hueste corta un camino nuestro, un ✕ rojo sobre la ruta. Se lee por forma, color y cifra.
+ */
+function dibujarCampana(
+  ctx: CanvasRenderingContext2D,
+  d: number,
+  v: NonNullable<WorldView["campana"]>,
+  cx: (x: number) => number,
+  cy: (y: number) => number,
+  placed: { x0: number; y0: number; x1: number; y1: number }[],
+): void {
+  const r = Math.max(8, Math.round(10 * d));
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const estandarte = (x: number, y: number, tx: number, ty: number, n: number, fondo: string, borde: string, texto: string) => {
+    const X = cx(x) + r * 0.4, Y = cy(y) - r * 0.4;
+    ctx.setLineDash([Math.round(3 * d), Math.round(4 * d)]);
+    ctx.lineWidth = Math.max(2, Math.round(2 * d));
+    ctx.strokeStyle = fondo;
+    ctx.beginPath();
+    ctx.moveTo(X, Y);
+    ctx.lineTo(cx(tx), cy(ty));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Asta y paño.
+    ctx.fillStyle = "#15100c";
+    ctx.fillRect(Math.round(X - r), Math.round(Y - r), Math.max(2, Math.round(2 * d)), Math.round(2 * r));
+    ctx.beginPath();
+    ctx.moveTo(X - r, Y - r);
+    ctx.lineTo(X + r, Y - r);
+    ctx.lineTo(X + r * 0.6, Y);
+    ctx.lineTo(X + r, Y + r * 0.4);
+    ctx.lineTo(X - r, Y + r * 0.4);
+    ctx.closePath();
+    ctx.fillStyle = fondo;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, Math.round(1.5 * d));
+    ctx.strokeStyle = borde;
+    ctx.stroke();
+    ctx.fillStyle = texto;
+    ctx.font = `700 ${Math.round(11 * d)}px system-ui, sans-serif`;
+    ctx.fillText(String(n), X - r * 0.05, Y - r * 0.3 + d);
+    placed.push({ x0: X - r, y0: Y - r, x1: X + r, y1: Y + r });
+  };
+  for (const h of v.huestes) estandarte(h.x, h.y, h.tx, h.ty, h.n, "#a8322a", "#f2e3c6", "#f2e3c6");
+  for (const m of v.marchas) estandarte(m.x, m.y, m.tx, m.ty, m.n, "#ffd36b", "#15100c", "#15100c");
+  for (const c of v.cortes) {
+    const X = cx(c.x), Y = cy(c.y), q = Math.round(r * 0.7);
+    ctx.lineWidth = Math.max(3, Math.round(3 * d));
+    ctx.strokeStyle = "#15100c";
+    ctx.beginPath();
+    ctx.moveTo(X - q, Y - q);
+    ctx.lineTo(X + q, Y + q);
+    ctx.moveTo(X + q, Y - q);
+    ctx.lineTo(X - q, Y + q);
+    ctx.stroke();
+    ctx.lineWidth = Math.max(2, Math.round(2 * d));
+    ctx.strokeStyle = "#e0604a";
+    ctx.stroke();
+  }
+}
+
+/** La lista "La guerra afuera": los nuestros que marchan, las huestes del mundo, las rutas cortadas y el peaje. */
+export function campanaHtml(v: WorldView): string {
+  const c = v.campana;
+  if (!c || (!c.marchas.length && !c.huestes.length && !c.cortes.length && !c.peaje)) return "";
+  const li = (cls: string, ico: string, t: string) => `<li class="visit ${cls}"><b>${ico}</b>${esc(t)}</li>`;
+  const filas = c.marchas.map((m) => li("marcha", "⚔", m.linea)).join("") + c.huestes.map((h) => li("hueste", "⚑", h.linea)).join("") + c.cortes.map((k) => li("hueste", "✕", k.linea)).join("");
+  const peaje = c.peaje
+    ? `<p class="hint">${esc(c.peaje.linea)}</p><button type="button" class="w-tratar" data-peaje="${c.peaje.on ? 0 : 1}">${esc(c.peaje.on ? HUESTE_MUNDO.peajeOff : HUESTE_MUNDO.peajeOn)}</button><p class="hint">${esc(HUESTE_MUNDO.peajeCausa)}</p>`
+    : "";
+  return (filas || peaje ? `<h4>La guerra afuera</h4>` : "") + (filas ? `<ul class="site-list">${filas}</ul>` : "") + peaje;
+}
+
+/** En la ficha de un clan en guerra con nosotros: "Marchar contra ellos" con sus tres objetivos (gris con su causa). */
+export function campanaClanHtml(v: WorldView, clan: number): string {
+  const q = v.campana?.marchar.find((m) => m.clan === clan);
+  if (!q) return "";
+  const botones = OBJETIVOS_MARCHA.map(
+    (o) => `<button type="button" class="w-tratar" data-marchar="${clan}" data-objetivo="${o.k}"${q.ok ? "" : " disabled"}>${esc(o.icono)} ${esc(o.nombre)}<small> · ${esc(o.lema)}</small></button>`,
+  ).join("");
+  return `<h4>${esc(MARCHA.boton)}</h4>${botones}${q.ok ? "" : `<p class="hint">${esc(q.causa)}</p>`}`;
 }

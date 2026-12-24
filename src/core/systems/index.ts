@@ -32,6 +32,7 @@ import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
 import { installGuerra, GUERRA_BLOB, parseGuerraBlob } from "../guerra";
 import { installEnfermeria, parseEnfermeriaBlob } from "../enfermeria";
 import { ENFERMERIA_BLOB } from "../enfermeria/api";
+import { installCampana } from "../campana";
 import { dificultadDe, type DificultadId } from "../../content/dificultad";
 import type { Sim } from "../sim";
 import { PathFinder } from "../path";
@@ -194,6 +195,8 @@ export interface RegisterOptions {
   exterior?: false;
   /** Enfermería E1 (src/core/enfermeria): false = sin enfermería (las heridas como antes: la prueba "sin enfermería, nada cambia"). */
   enfermeria?: false;
+  /** Fase 9, tramo 9d: false apaga la campaña (huestes del mundo y los que marchan; las pruebas que comparan sin ella). */
+  campana?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -391,6 +394,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.enfermeria !== false && opts.events !== false) installEnfermeria(sim, st, pf);
   // Fase 9a (src/core/guerra): ganas de guerra, enviado, guerra y paz (bloque "guerra"). Después del mundo exterior.
   if (opts.world !== false && opts.exterior !== false) installGuerra(sim, st);
+  // Fase 9, tramo 9d (src/core/campana): huestes del mundo, los que marchan y el choque resumido (bloque "campana").
+  if (opts.world !== false && opts.exterior !== false && opts.campana !== false) installCampana(sim, st);
   // Estado vivo (vivo.ts): trabajos, caminos, cursores, cuadrilla… Guardar a mitad y seguir = no guardar.
   registerLiveState(sim, { st, assigner, flight, forager, reach, stone, crew });
   if (live) {

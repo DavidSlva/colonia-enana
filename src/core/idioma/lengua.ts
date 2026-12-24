@@ -26,7 +26,7 @@ import {
 import { GEN_VERSION, GEN_VERSIONS, NUM_FAMILIAS, STREAM, join, makeLengua, makeProto, normForm, spell, unspell, type LenguaDef } from "./gen";
 import { legible, prohibida } from "./filtro";
 
-export const CLASES: readonly ClaseNombre[] = ["persona", "apellido", "lugar", "obra", "espiritu", "capitulo", "mito", "clan", "epiteto"];
+export const CLASES: readonly ClaseNombre[] = ["persona", "apellido", "lugar", "obra", "espiritu", "capitulo", "mito", "clan", "epiteto", "bestia"]; // se guarda por índice (bloque "idioma"): agregar al final
 
 /** Lo que la partida necesita además del contrato. */
 export interface Lengua extends LenguaApi {

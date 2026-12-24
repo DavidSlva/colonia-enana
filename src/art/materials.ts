@@ -70,6 +70,8 @@ export const MATERIAL_TINT: readonly (RGB | null)[] = (() => {
   set(Mat.Huesos, "#e8e2cc");
   set(Mat.Tumba, "#9a9a94");
   set(Mat.Ceniza, "#5a5450");
+  // Fase 8e (C3): las marcas de una Grande.
+  set(Mat.Garras, "#d8cfb4");
   return t;
 })();
 
@@ -159,7 +161,7 @@ export function paintMaterialTile(kind: Kind, mask: number, variant: number, siz
 }
 
 /** ¿Es un resto de ruina sobre el suelo (fase 8b)? */
-const isResto = (mat: number) => mat >= Mat.Tiestos && mat <= Mat.Ceniza;
+const isResto = (mat: number) => (mat >= Mat.Tiestos && mat <= Mat.Ceniza) || mat === Mat.Garras;
 
 /**
  * Restos de una ruina (fase 8b) sobre el suelo: se leen por la forma, no solo por el tono (docs/experiencia/visual.md):
@@ -202,6 +204,12 @@ function paintResto(sp: Sprite, mat: number, variant: number, size: number): voi
         sp.set(x, y - 1 < 0 ? y : y - 1, light);
       }
       break;
+    case Mat.Garras: {
+      // Tres surcos en diagonal (las garras) y un hueso largo.
+      for (let n = 0; n < 3; n++) for (let k = 1; k < size - 2; k++) if (k + n * 2 < size - 1) sp.set(k + n * 2, k, dark);
+      sp.rect(1, size - 3, size - 2, 1, light);
+      break;
+    }
     case Mat.Tumba: {
       const m = Math.floor(size / 4);
       sp.rect(m, m, size - 2 * m, size - 2 * m, c);
