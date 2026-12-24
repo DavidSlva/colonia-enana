@@ -1702,6 +1702,11 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - ✅ **Hecho (rama `ui-movil`, commit f83c61f).** Sin ⟲ ⟳ (torcer dos dedos, umbral de ~9°); ⌂ como brújula que sale solo fuera de la vista de siempre, y dos toques con dos dedos; ▲ ▼ compactos que además se deslizan; columna plegada en "Colonia" (Cartas y Heridos fuera, cuando los hay); Encargos plegado y oculto sin encargos; 🔊 al menú; registro en dos renglones; holgura de 8 px antes de mover la vista 3D; tira de los gestos una vez por equipo y "👆 Con los dedos" en la Guía. Pixel 7, 3D: de 22 a 13 botones y del 56 % al 76 % del mapa libre en una partida nueva (47 % → 62 % con algo pendiente). Decisión "El celular sin botones de cámara"; ficha "La pantalla del celular".
 - Queda: probar en el teléfono de David si el umbral de giro (0,16 rad) y la holgura (8 px) se sienten bien con la mano; si la brújula se pierde, sumarla a la tira.
 
+### Fase 10, tramo 10h (sucesos raros y cadenas de las eras, 2026-12-24)
+
+- ✅ **10h · Sucesos raros y cadenas de las eras** (rama `fase10h`): 23 sucesos de las fichas de las eras 3 a 6 y las siete cadenas con causa, solo por `oirEdades`; ritmo por dificultad en `src/content/rarezas-edades.ts`; ficha "Ficha 10h" de `docs/diseno.md`.
+- **10h-2 · Pendiente:** que 10a a 10g publiquen sus hechos (hoy las pruebas publican a mano); el gancho con causa para que "lo que subió por la mina" sea una Grande de C4; que "el fuego que guardó" toque el saber dormido de 10c; la condición "día de fiesta" de la montaña que rugió (no hay fiesta en el núcleo: hoy decide la carta de "La montaña cruje"); las muestras 10 y 11 (lluvia roja, nudo de ratas) cuando tengan un hecho de era.
+
 ## Las cadenas entre sistemas (apartado D de "Un juego desquiciado", 2026-12-24)
 
 - ✅ **D1 · Fuego que se propaga** · M · Hecho (rama `caos-b`): `src/core/caos/index.ts`, ficha 19. Pendiente: que los colonos despiertos se aparten de las casillas encendidas al caminar (hoy se queman leve si pasan al lado).

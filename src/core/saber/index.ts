@@ -56,7 +56,7 @@ import { chronicle } from "../events/director";
 import { erasOf } from "../eras";
 import { lenguaOf } from "../idioma";
 import { hashString } from "../rng";
-import { noSirve, TALLER_VECES } from "../edades/api";
+import { dormido, noSirve, TALLER_VECES } from "../edades/api";
 import { METAL } from "../../content/metal";
 import type { SystemsState } from "../systems/state";
 import { DESCUBRIMIENTOS, LOSS_TEXT } from "../../content/saber";
@@ -951,7 +951,13 @@ export class SaberModule implements SaberApi {
     // REV5-10: una pérdida forzada (fracaso o retroceso de la era) va en la carta de la era, que ya la nombra.
     if (forced) return;
     const loss = LOSS[d] ? ` ${LOSS[d]}` : "";
-    const back = best > 0 ? ` Alguien alcanzó a aprender parte (${best} %): recordarlo costará menos.` : " Puede volver a descubrirse, a mitad de esfuerzo.";
+    // 10a con 10c: lo escrito queda dormido en su tablilla y el descuento lo da `exponer` al leerla (no `costOf`):
+    // la carta no promete "a mitad de esfuerzo".
+    const back = dormido(sim, def.id)
+      ? " Queda dormido en su tablilla: quien la lea podrá recordarlo."
+      : best > 0
+        ? ` Alguien alcanzó a aprender parte (${best} %): recordarlo costará menos.`
+        : " Puede volver a descubrirse, a mitad de esfuerzo.";
     sim.addCard({
       title: `Se perdió: ${def.name}`,
       text: `Murió quien lo sabía y nadie más ${def.common ? "lo sabe" : "aprendió"} ${def.name.toLowerCase()}.${loss}${back}`,
@@ -1366,6 +1372,7 @@ export class SaberModule implements SaberApi {
   }
 
   private riskText(d: number, st: SaberEstado, cs: SaberView["carriers"], ls: SaberView["learners"], c: number, l: number, pop: number): string | undefined {
+    if (st === SaberEstado.Olvidado && dormido(this.sim, DEFS[d].id)) return "Dormido en su tablilla: nadie vivo lo sabe, pero quedó escrito.";
     if (st === SaberEstado.Olvidado) return this.recover[d] > 0 ? `Olvidado. Quedó un ${this.recover[d]} % en la memoria de un aprendiz.` : "Olvidado: nadie vivo lo sabe.";
     const learning = ls.length ? ` ${ls[0].name.split(" ")[0]} lo está aprendiendo (${ls[0].pct} %).` : "";
     if (c === 1 && cs.length) return `Solo lo sabe ${cs[0].name}, que tiene ${cs[0].age} años.${learning || " Nadie lo está aprendiendo."}`;

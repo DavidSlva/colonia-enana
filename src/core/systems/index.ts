@@ -99,6 +99,7 @@ import { installGrandes, parseGrandesBlob } from "../criaturas/grandes";
 import { installCrianza } from "../criaturas/crianza";
 import { installPiezasCriatura } from "../criaturas/piezas";
 import { installMetal } from "../metal";
+import { installRarezasEdades } from "../edades/rarezas";
 import { installOficiosCriaturas } from "../criaturas/oficios";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
@@ -229,6 +230,8 @@ export interface RegisterOptions {
   oficiosCriaturas?: false;
   /** La colonia que cava sola (cava.ts, 2026-12-24): false = no baja ni abre salas sola (pruebas que miden lo de antes). */
   cava?: false;
+  /** Fase 10, tramo 10h: false apaga los sucesos raros y las cadenas de las eras (la prueba de que sin ellos la huella es la misma). */
+  rarezasEdades?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -486,5 +489,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Las cadenas entre sistemas (src/core/caos, 2026-12-24): fuego que se propaga, crisis que hacen cosas, comida que se
   // pudre y llama, robo y criados sueltos. Al final: lee a casi todos; su bloque "caos" nace con la primera cadena.
   if (opts.caos !== false) installCaos(sim, st, pf);
+  // Fase 10, tramo 10h (src/core/edades/rarezas.ts): sucesos raros y cadenas de las eras. Al final de todo: solo oye lo
+  // que publican los tramos 10a a 10g (`oirEdades`); su bloque "edades-rarezas" nace con el primer hecho oído.
+  if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);
   return pf;
 }

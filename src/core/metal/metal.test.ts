@@ -14,7 +14,7 @@ import { saberOf } from "../saber";
 import { stoneAgeOf } from "../systems/stoneage";
 import { vistaOf, OBJ_CARBONERA, OBJ_HORNO_FUNDIR, OBJ_ESCORIAL } from "../systems/vista";
 import { elaboracionOf } from "../elaboracion";
-import { oirEdades, type EventoEdad, METAL_BLOB } from "../edades/api";
+import { oirEdades, type EventoEdad, METAL_BLOB, ganchosEdades } from "../edades/api";
 import { metalOf } from "./index";
 import { JOB_CARBONERA } from "../systems/worktypes";
 import { DESCUBRIMIENTOS } from "../../content/saber";
@@ -230,4 +230,21 @@ describe("10a · el Bronce en el núcleo", () => {
     correr(sim, 4);
     expect(ms / ticks).toBeLessThan(perfLimit(0.02, 5));
   }, 120_000);
+  it("con 10c, lo escrito que se pierde queda dormido: la carta no dice «a mitad de esfuerzo» y la ficha lo nombra", () => {
+    const sim = nueva(5);
+    armar(sim, [...BASE, ...BRONCE, "bronce"]);
+    const s = saberOf(sim)!;
+    // El gancho de 10c tal como lo registra (aquí, solo para el bronce).
+    ganchosEdades(sim).saber.push({ sirve: () => null, dormido: (id) => id === "bronce" });
+    const d = IDX.get("bronce")!;
+    s.lose(d, false);
+    const carta = sim.cards.find((c) => c.source === "saber:perdido:bronce")!;
+    expect(carta.text).toMatch(/dormido en su tablilla/);
+    expect(carta.text).not.toMatch(/mitad de esfuerzo/);
+    expect(s.views().known.find((k) => k.id === "bronce")?.riskText).toMatch(/^Dormido en su tablilla/);
+    // Sin el gancho, como siempre.
+    const d2 = IDX.get("cobre_frio")!;
+    s.lose(d2, false);
+    expect(sim.cards.find((c) => c.source === "saber:perdido:cobre_frio")!.text).toMatch(/mitad de esfuerzo|recordarlo costará menos/);
+  });
 });
