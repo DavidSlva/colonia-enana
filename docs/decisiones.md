@@ -3928,3 +3928,12 @@ Gestos con toques reales de dos dedos (CDP) en Pixel 7 y 384 px, en 3D y 2D: toq
 2. ¿Las cinco barras dejan de ser la puerta (quedan como la salud de la era, para el retroceso) y el panel muestra 3 o 4 hechos con ✓? *Recomendación:* sí.
 3. ¿"Todavía no" puede ser para siempre (quedarse en la Piedra Viva como camino), con su precio (los jóvenes se van, los clanes asentados crecen más)? *Recomendación:* sí.
 4. ¿En clásico, el paso puede traer caos sin carta antes (los que pierden se van o se rebelan, el mundo nos nota), siempre contado después? *Recomendación:* sí; en calmo, con aviso.
+
+## 2026-12-24 · David contesta las tres preguntas de la fase 10
+
+**Duda.** Tres preguntas de gusto del tramo 10·0 ("Fase 10, tramo 0: el contrato de las eras 3 a 6").
+
+**Qué decidió David** (24 de diciembre de 2026): *"Sí, las tres"*, como la recomendación:
+1. **El metal se ve:** desde Bronce y Runas se nota quién lleva metal, y eso es semilla de las clases (`sociedad/leyes.ts`: rango y envidia por lo que cada uno tiene en la mano). Tramo 10a (y la vista, 10i).
+2. **El horno alto no se apaga sin arruinarse:** encenderlo es la decisión trascendental de los Gremios, con su carta y su costo dichos antes. Tramo 10g.
+3. **Conquista (pregunta 12):** en la fase 10 solo vasallaje desde el Hierro; la conquista de ciudades queda para la fase 11. Tramo 10e.
