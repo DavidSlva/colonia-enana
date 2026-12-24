@@ -845,6 +845,60 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
       pendiente: "El brazo que gira la honda en lo alto del muro (pose del choque).",
     },
   },
+  // Fase 8e, tramo C2 (src/core/criaturas/crianza.ts): domar y criar (docs/diseno.md, "Criaturas fantásticas").
+  {
+    id: "amansar",
+    name: "Amansar",
+    domain: "subsistencia",
+    era: "asentamiento",
+    requires: [["corral"]],
+    skill: "agricultura",
+    minLevel: 2,
+    cost: 14,
+    unlocks: ["amansar"],
+    text: "Dar de comer de la mano sin soltar: garrones de cría, riscones y rumiapiedras se crían en el corral.",
+    why: ["{n} se quedó quieto junto a una cría perdida hasta que le comió de la mano."],
+    seVe: {
+      vista: "\"Criar\" aparece en la tarjeta de los animales que se dejan; el criado vive en el corral (un cerco de piedras junto al fuego), lleva el nombre que le puso la colonia y su tarjeta dice quién lo cuida y qué da.",
+      donde: ["mapa", "interfaz"],
+      pendiente: "El cerco del corral y la marca del criado en 3D (C6).",
+    },
+  },
+  {
+    id: "velario",
+    name: "Velario",
+    domain: "materiales",
+    era: "asentamiento",
+    requires: [["amansar"]],
+    skill: "artesania",
+    minLevel: 2,
+    cost: 16,
+    unlocks: ["velario"],
+    text: "Una galería con luz: vienen las polillas y las velatrices tejen allí. Se junta seda de velo.",
+    why: ["{n} vio que las velatrices tejían más donde dormía la brasilla."],
+    seVe: {
+      vista: "\"Armar velario\" en la tarjeta de una galería; los velos blancos tendidos dentro del velario y la seda que se junta.",
+      donde: ["mapa", "interfaz"],
+      pendiente: "Los velos del velario en 3D (C6).",
+    },
+  },
+  {
+    id: "seguir_zahorillo",
+    name: "Seguir al zahorillo",
+    domain: "subsistencia",
+    era: "asentamiento",
+    requires: [["acequia"]],
+    skill: "agricultura",
+    minLevel: 1,
+    cost: 8,
+    unlocks: ["seguir_zahorillo"],
+    text: "Donde los zahorillos se juntan al alba hay agua honda: se sabe a cuántos niveles.",
+    why: ["{n} cavó donde se posaban los zahorillos y dio con agua."],
+    seVe: {
+      vista: "El aviso del corro dice a cuántos niveles está el agua.",
+      donde: ["interfaz"],
+    },
+  },
 ];
 
 /**
@@ -902,4 +956,4 @@ export const SABER_FUTURO: readonly SaberFuturo[] = [
  * ese generador no conoce: sorteaba entre los del Asentamiento, y uno más cambiaba la historia de cada semilla. Se
  * agregan aquí los que entren al final sin subir esa versión (fase 9, tramo 9c: las armas).
  */
-export const FUERA_DE_HISTORIA: ReadonlySet<string> = new Set(["mano_que_para", "brazo_largo"]);
+export const FUERA_DE_HISTORIA: ReadonlySet<string> = new Set(["mano_que_para", "brazo_largo", "amansar", "velario", "seguir_zahorillo"]);
