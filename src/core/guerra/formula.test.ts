@@ -291,7 +291,7 @@ describe("contrato", () => {
     expect(armasDe(g, 3).arma).toBe(9);
     g.luchadores.push({ extra: () => [luch(1, { causa: "" }), luch(2, { criatura: 7, causa: "el oso de guerra" })] });
     expect(luchadoresExtra(g, 0).map((l) => l.agente)).toEqual([2]);
-    const bestia = { bando: { k: "bestia" as const, id: 1 }, objetivo: "comer" as const, grupo: { n: 1, fuerza: 90, aguante: 0, nombrados: [] }, causa: "Tiene hambre", aviso: "Huellas en la vega", avisoTick: 0, llegaTick: 1200 };
+    const bestia = { bando: { k: "bestia" as const, id: 1 }, objetivo: "comer" as const, grupo: { n: 1, fuerza: 90, aguante: 0, nombrados: [] }, causa: "Tiene hambre", aviso: "Huellas en la vega", avisoTick: 0, llegaTick: 2400 };
     g.amenazas.push({ pendientes: () => [bestia, { ...bestia, aviso: "" }, { ...bestia, llegaTick: 10 }] });
     expect(amenazasValidas(g)).toHaveLength(1);
     g.magia.push({ lance: () => [{ bando: 1, fuerzaPct: 10, aguante: 0, golpes: [], causa: "" }], conocida: () => [] });

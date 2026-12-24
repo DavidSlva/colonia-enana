@@ -85,7 +85,8 @@ import { installSociedad } from "../sociedad";
 import { installDioses } from "../dioses";
 import { IDIOMA_BLOB } from "../cronica/api";
 import { installFaunaFantastica, faunaFantasticaAlCargar, parseCriaturasBlob } from "../criaturas/fauna";
-import { CRIATURAS_BLOB } from "../criaturas/api";
+import { CRIATURAS_BLOB, GRANDES_BLOB } from "../criaturas/api";
+import { installGrandes, parseGrandesBlob } from "../criaturas/grandes";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
   MARK_SCAN_SLICES,
@@ -199,6 +200,8 @@ export interface RegisterOptions {
   campana?: false;
   /** Fase 8e (C1): false apaga la fauna fantástica (pruebas que miden la fauna de antes en un lugar del mundo). */
   criaturas?: false;
+  /** Fase 8e (C4): false apaga las Grandes en la partida (con `criaturas: false` también se apagan). */
+  grandes?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -239,6 +242,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[RUINAS_BLOB]) parseRuinasBlob(blobs[RUINAS_BLOB]);
     if (blobs?.[GUERRA_BLOB]) parseGuerraBlob(blobs[GUERRA_BLOB]);
     if (blobs?.[CRIATURAS_BLOB]) parseCriaturasBlob(blobs[CRIATURAS_BLOB]);
+    if (blobs?.[GRANDES_BLOB]) parseGrandesBlob(blobs[GRANDES_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -400,6 +404,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.world !== false && opts.exterior !== false && opts.campana !== false) installCampana(sim, st);
   // Fase 8e, tramo C1 (src/core/criaturas/fauna.ts): la fauna fantástica, solo con mundo (bloque "criaturas").
   if (opts.world !== false && opts.criaturas !== false) installFaunaFantastica(sim, st);
+  // Fase 8e, tramo C4 (src/core/criaturas/grandes.ts): las Grandes en la partida (bloque y flujo "grandes" solo si las hay).
+  if (opts.world !== false && opts.criaturas !== false && opts.grandes !== false) installGrandes(sim, st);
   // Estado vivo (vivo.ts): trabajos, caminos, cursores, cuadrilla… Guardar a mitad y seguir = no guardar.
   registerLiveState(sim, { st, assigner, flight, forager, reach, stone, crew });
   if (live) {

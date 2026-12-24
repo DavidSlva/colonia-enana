@@ -609,6 +609,10 @@ export interface CriaturasVista {
   rumores: { grande: number; x: number; y: number; f: number; linea: string }[];
   /** Para la tarjeta de elegir lugar (V5): la Grande cercana y su escalón ("duerme", "despierta"). */
   peligro?: { grande: number; linea: string };
+  /** C4: la Grande que está en el mapa local (en este nivel), con su lado en casillas y si ya se va. */
+  local?: { grande: number; x: number; y: number; z: number; lado: number; sale: boolean };
+  /** C4: sube cuando algo de lo que se ve cambia (la pantalla rearma solo entonces). */
+  version?: number;
 }
 
 // ─── La orden del jugador ({ type: "criatura" }) ─────────────────────────────────────────────────────────────────

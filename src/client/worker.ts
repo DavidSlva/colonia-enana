@@ -79,6 +79,8 @@ import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
 import { historiaVista, historiaDe, conRuinas, ruinasOf, linajeDe, resumenAntes } from "../core/historia";
 import { zonasOf, ordenZonaValida } from "../core/zonas";
+import { criaturasOf } from "../core/criaturas/grandes";
+import { ordenCriaturaValida } from "../core/criaturas/api";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -169,6 +171,7 @@ function start(s: Sim, registered?: PathFinder, dificultad?: DificultadId): void
   plotsKey = "";
   zonasKey = "";
   zonasJs = "";
+  criaturasKey = "";
   ff = null;
   idleSince.clear();
   doneSeen = eventsOf(s)?.state.done.length ?? 0;
@@ -425,6 +428,13 @@ function snapshot(): void {
   // Fase 9a: guerra y paz para el panel ⚔ (lo dibuja 9f), con el resumen.
   const gu = withSummary ? guerraOf(sim) : undefined;
   if (gu) snap.guerra = gu.vista();
+  // Fase 8e, C4: las criaturas del nivel mirado (bestiario, Grandes, rastros, la que está en el mapa), solo cuando cambian.
+  const crg = criaturasOf(sim);
+  const crKey = crg ? `${crg.version}|${z}|${Math.floor(sim.tick / 1200)}` : "-";
+  if (crg && crKey !== criaturasKey) {
+    criaturasKey = crKey;
+    snap.criaturas = crg.vistaNivel(z);
+  }
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
@@ -962,6 +972,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "bancal", pos: msg.pos, crop: msg.crop, ...(msg.fallow !== undefined ? { fallow: !!msg.fallow } : {}) });
       afterCommand();
       break;
+    case "criatura":
+      // Fase 8e, C4: lindero, ofrenda, ahuyentar, cacería, restos y nido (y las de C1: toco, sal, cebo, quemar, dejar).
+      if (!sim || !ordenCriaturaValida(msg as unknown as { act?: unknown; [k: string]: unknown })) break;
+      sim.apply(msg);
+      afterCommand();
+      break;
     case "zona":
       // Z1 ("Enfermería y zonas"): zonas del jugador y destinos de cuarto (lo valida src/core/zonas).
       if (!sim || !ordenZonaValida(msg, sim.map)) break;
@@ -1462,6 +1478,8 @@ let plotsKey = "";
 let zonasKey = "";
 let zonasJs = "";
 let zonasSeq = 0;
+/** C4: la clave de la última vista de criaturas que se mandó. */
+let criaturasKey = "";
 
 /** Casillas del nivel z con agua a FARM_WATER_RADIUS o menos (farm-water.ts, la misma regla que farms.ts waterNear). */
 function farmWaterMask(z: number): Uint8Array {

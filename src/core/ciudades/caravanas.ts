@@ -40,6 +40,12 @@ export function riesgoCelda(world: World, x: number, y: number, guardia: boolean
     ppm += guardia ? Math.trunc(extra.ppm / 2) : extra.ppm;
     causa = extra.causa;
   }
+  // Fase 8e, tramo C4 (src/core/criaturas/grandes.ts): el territorio de una Grande despierta (causa "bestia").
+  const bestia = peligroBestia.get(world)?.(x, y) ?? 0;
+  if (bestia > 0) {
+    ppm += guardia ? Math.trunc(bestia / 2) : bestia;
+    if (!extra || extra.ppm < bestia) causa = "bestia";
+  }
   return { ppm, causa };
 }
 
@@ -48,3 +54,6 @@ export function riesgoCelda(world: World, x: number, y: number, guardia: boolean
  * nada cambia). Devuelve el ppm extra y la causa ("hueste:<clan>").
  */
 export const peligroExtra = new WeakMap<World, (x: number, y: number) => { ppm: number; causa: CausaCamino } | null>();
+
+/** Fase 8e, tramo C4: ppm que suma el territorio de las Grandes despiertas a una celda (lo registra criaturas/grandes.ts). */
+export const peligroBestia = new WeakMap<World, (x: number, y: number) => number>();
