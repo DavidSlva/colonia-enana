@@ -96,7 +96,7 @@ export function renderPueblo(body: HTMLElement, v: PuebloView | null, on: Pueblo
       const det = abre && abierta === c.id ? detalle(c, v) : "";
       return (
         `<div class="pb-fila pb-${c.estado}${abre ? " pb-abre" : ""}"${abre ? ` data-abre="${c.id}" role="button" tabindex="0" aria-expanded="${abierta === c.id}"` : ""}><span class="pb-ico" aria-hidden="true">${ico}</span>` +
-        `<div class="pb-txt"><b>${esc(c.nombre)}</b>${gl}${dial}<small>👥 ${c.gente} · 🍄 ${c.comida} · ${esc(c.linea)}</small>${apego}</div>${btn}</div>` +
+        `<div class="pb-txt"><b>${esc(c.nombre)}</b>${gl}${dial}<small>👥 ${c.gente} · 🍄 ${c.comida} · ${esc(c.linea)}</small>${apego}${c.indep ? `<small class="pb-indep">${esc(c.indep)}</small>` : ""}</div>${btn}</div>` +
         det
       );
     })
@@ -114,6 +114,8 @@ export function renderPueblo(body: HTMLElement, v: PuebloView | null, on: Pueblo
   body.innerHTML =
     `<div class="pb-lista">${filas}</div>` +
     (varias ? `<p class="hint pb-ayuda">Toca una ciudad para ver su apego, sus perillas y mandarle cosas.</p>` : "") +
+    // Fase 9e: las hijas que se fueron (son clanes vecinos).
+    (v.idas?.length ? `<h3 class="pb-h">🏳 Se fueron</h3><ul class="pb-lineas">${v.idas.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : "") +
     car +
     cron +
     `<h3 class="pb-h">🏕 Fundar una aldea <small>(${v.ciudades.filter((c) => c.estado !== "camino").length} de ${v.tope})</small></h3>` +

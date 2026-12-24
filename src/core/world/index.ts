@@ -437,6 +437,8 @@ export class WorldModule {
       gone: Array.from(this.gone),
       vis: this.visitors.map((v) => [v.c, v.k, v.n, v.a, v.l, v.card, ...v.o]),
       next: this.nextVisit,
+      // Fase 9e: los clanes que no salen de la semilla (hijas que se fueron); solo si los hay (mismos bytes sin ellos).
+      ...(extrasDe(this).length ? { extra: extrasDe(this) } : {}),
     };
     return new TextEncoder().encode(JSON.stringify(data)).buffer as ArrayBuffer;
   }
@@ -472,6 +474,8 @@ interface WorldBlob {
   gone: number[];
   vis: number[][];
   next: number;
+  /** Fase 9e: clanes sumados a los de la semilla (`sumarClan`), en orden de id. */
+  extra?: ClanDef[];
 }
 
 /** Lee y valida un bloque "mundo" (lanza Error si está dañado). */
@@ -482,6 +486,8 @@ export function parseWorldBlob(buf: ArrayBuffer): WorldBlob {
   if (![d.seed, d.w, d.h, d.x, d.y, d.next].every(int)) throw new Error("mundo: cabecera dañada");
   if (d.w < 8 || d.h < 8 || d.w * d.h >= 65536 || d.x < 0 || d.y < 0 || d.x >= d.w || d.y >= d.h) throw new Error("mundo: tamaño fuera de rango");
   const n = d.names?.length ?? -1;
+  if (d.extra !== undefined && (!Array.isArray(d.extra) || d.extra.length > n || d.extra.some((c) => !c || !int(c.id) || !int(c.x) || !int(c.y) || !Array.isArray(c.pop) || !Array.isArray(c.values))))
+    throw new Error("mundo: clanes nuevos dañados");
   if (n < 0 || d.pop?.length !== n * 3 || d.rel?.length !== n || d.mig?.length !== n || d.tr?.length !== n || d.gone?.length !== n) throw new Error("mundo: clanes dañados");
   if (d.ln !== undefined && (!int(d.ln) || d.ln < 0 || d.ln > WORLD_NAMING)) throw new Error(`mundo: nombres ${d.ln}`);
   if (!Array.isArray(d.vis) || d.vis.some((v) => !Array.isArray(v) || v.length !== 10 || !v.every(int) || v[0] < 0 || v[0] >= n)) throw new Error("mundo: visitas dañadas");
@@ -519,10 +525,12 @@ export function installWorld(sim: Sim, choice?: WorldChoice | null): WorldModule
       throw new LoadError("La partida es de un mundo hecho con otra versión del juego y no se puede abrir con esta.", `mundo: generador ${d.g}, este usa el ${WORLD_GEN_VERSION}`);
     // Fase 6: una partida de antes (sin `ln`) rehace su mundo con los nombres de entonces (los de sus espíritus).
     const world = worldFor(d.seed, d.w, d.h, d.ln ?? 0);
-    if (world.clans.length !== d.names.length) throw new Error("mundo: los clanes no coinciden con la semilla");
+    const extra = d.extra ?? [];
+    if (world.clans.length + extra.length !== d.names.length) throw new Error("mundo: los clanes no coinciden con la semilla");
     // Los nombres de los clanes son los guardados (si el contenido cambió, la partida no los renombra).
-    const clans = world.clans.map((c, i) => ({ ...c, name: d.names[i] }));
+    const clans = [...world.clans, ...extra.map((c, i) => ({ ...c, id: world.clans.length + i }))].map((c, i) => ({ ...c, name: d.names[i] }));
     mod = new WorldModule(sim, { ...world, clans }, d.x, d.y);
+    if (extra.length) extras.set(mod, clans.slice(world.clans.length));
     mod.pop.set(d.pop);
     mod.relation.set(d.rel);
     mod.migrants.set(d.mig);
@@ -695,3 +703,40 @@ export function newWorldChoice(seed: number): { world: World; view: WorldView; s
   return { world, view: worldView(world), suggestions: suggestSites(world) };
 }
 
+
+// ─── Fase 9, tramo 9e: un clan que no sale de la semilla (una hija que se fue) ─────────────────────────────────────
+
+/** Los clanes sumados con `sumarClan` (viajan en el bloque "mundo" como `extra`; sin ellos el bloque es el de antes). */
+const extras = new WeakMap<WorldModule, ClanDef[]>();
+
+export function extrasDe(mod: WorldModule): readonly ClanDef[] {
+  return extras.get(mod) ?? [];
+}
+
+/**
+ * Suma un clan N2 al mundo de la partida (una hija que se va, regla 14 de la fase 9): queda al final de
+ * `world.clans` con id = el largo de antes, con su población en las cohortes y su relación con la colonia. El mundo
+ * de la semilla no cambia (se copia: `World` puede ser el que la pantalla tiene en caché) y los arreglos por clan
+ * crecen en uno. Quien guarda algo por clan en arreglos de largo fijo tiene que crecer después (el comercio:
+ * `crecerClanesComercio`). Devuelve el id del clan nuevo.
+ */
+export function sumarClan(mod: WorldModule, def: Omit<ClanDef, "id">, o: { relacion: number }): number {
+  const id = mod.world.clans.length;
+  const cl: ClanDef = { ...def, id, values: [...def.values], pop: [def.pop[0], def.pop[1], def.pop[2]], spirit: { ...def.spirit } };
+  const crece = <T extends Int32Array | Int16Array | Uint8Array>(a: T, k: number): T => {
+    const b = new (a.constructor as { new (n: number): T })(a.length + k);
+    b.set(a);
+    return b;
+  };
+  const w = mod as unknown as { world: World; pop: Int32Array; relation: Int16Array; migrants: Int32Array; trades: Int32Array; gone: Uint8Array };
+  w.world = { ...mod.world, clans: [...mod.world.clans, cl] };
+  w.pop = crece(mod.pop, 3);
+  w.relation = crece(mod.relation, 1);
+  w.migrants = crece(mod.migrants, 1);
+  w.trades = crece(mod.trades, 1);
+  w.gone = crece(mod.gone, 1);
+  for (let b = 0; b < 3; b++) w.pop[id * 3 + b] = Math.max(0, cl.pop[b] | 0);
+  w.relation[id] = Math.max(-100, Math.min(100, o.relacion | 0));
+  extras.set(mod, [...extrasDe(mod), cl]);
+  return id;
+}

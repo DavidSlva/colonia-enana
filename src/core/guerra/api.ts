@@ -545,6 +545,54 @@ export function partesRaras(sim: Sim | object, clan: number): ParteRara[] {
   return h.partes(clan).filter((p) => conTexto(p.frase) && p.p !== 0);
 }
 
+// ─── Agregado del tramo 9e: lo que la guerra civil con una hija publica (para los sucesos raros de 9g) ────────────────
+/**
+ * Parientes en los dos bandos de una guerra civil (9e, `ciudades/independencia.ts`): `aqui` es un colono vivo de la
+ * ciudad mirada (PersonId) y `alla` un nombrado de la hija con el mismo apellido. Es la costura de "Los dos hermanos"
+ * y del momento "Hermano contra hermano" (9g): 9e no decide si se perdonan; solo dice quiénes podrían encontrarse.
+ */
+export interface ParientesEnBandos {
+  aqui: number;
+  alla: string;
+  apellido: string;
+}
+/** Un choque de una guerra civil, tal como llegó (después de que la enfermería decidió los golpes de muerte de ellos). */
+export interface ChoqueCivil {
+  ciudad: number;
+  nombre: string;
+  guerra: number;
+  t: number;
+  parientes: ParientesEnBandos[];
+  res: ChoqueResultado;
+}
+export interface HijasHook {
+  /** Las guerras civiles abiertas (con marcha o esperándola). */
+  civiles(): { ciudad: number; nombre: string; guerra: number; desde: number }[];
+  /** Parientes en los dos bandos con esa hija (pocos, en orden; vacío si no hay). */
+  parientesEnBandos(ciudad: number): ParientesEnBandos[];
+  /** La ciudad que fue ese clan (una hija que se fue), o −1. */
+  hijaDeClan(clan: number): number;
+}
+const hijas = new WeakMap<object, HijasHook>();
+const oyentesCivil = new WeakMap<object, ((c: ChoqueCivil) => void)[]>();
+export function registrarHijas(sim: Sim | object, h: HijasHook | null): void {
+  if (h) hijas.set(sim, h);
+  else hijas.delete(sim);
+}
+export function hijasDe(sim: Sim | object): HijasHook | null {
+  return hijas.get(sim) ?? null;
+}
+/** 9g se suscribe a los choques civiles (sin estado: se vuelve a suscribir al instalarse en cada Sim). */
+export function alChoqueCivil(sim: Sim | object, f: (c: ChoqueCivil) => void): void {
+  const l = oyentesCivil.get(sim) ?? [];
+  l.push(f);
+  oyentesCivil.set(sim, l);
+}
+/** Lo llama 9e en cada choque civil. */
+export function avisarChoqueCivil(sim: Sim | object, c: ChoqueCivil): void {
+  for (const f of oyentesCivil.get(sim) ?? []) f(c);
+}
+
 // ─── Agregado por criaturas C5 (2026-12-24): lo que las criaturas suman al choque ─────────────────────────────────
 
 /**

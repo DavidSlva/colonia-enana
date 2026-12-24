@@ -5357,6 +5357,19 @@ El mapa del mundo sigue siendo un panel en 2D (recomendación del diseño: la vi
 - **Crónica:** familia "campana:" (marcha, choque, vuelta, mundo, rodeo, peaje, ayuda, ayuda_negada).
 - **Qué cuesta:** cada hueste y marcha es una cuenta por día; la vista se arma solo cuando se pide el mapa del mundo. Capturas de verificación (Pixel 7 y 384 px) con `?demo=campana` → `demoCampana()`.
 
+### Ficha 9e · Las hijas que se van (cimiento 19, 24 de diciembre de 2026, antes del código del tramo)
+
+Nada nuevo en el mapa ni en 3D: la independencia es una decisión del pueblo y se ve en las cartas y en el panel 🏘 Pueblo (HTML), que ya existen. Se lee por **texto y forma**, sin depender del color:
+
+- **Carta "X declara su independencia"** (llega con el mensajero, no el día que pasa): quién habla por ella (el gobernador ambicioso o el nombrado que la empuja), la razón (la causa que más pesa en su apego, la misma línea del "¿Por qué?") y lo que deja cada salida. Tres botones de 44 px o más: **Ceder** (queda díscola, sin tributo, con la deuda en la cuenta), **Negociar** (una promesa con plazo), **No ceder**. Si ya se le incumplió una promesa, solo dos (Ceder, No ceder). En caótico, con un gobernador muy ambicioso, el texto avisa "Se están armando: si no cedes, vienen ellos". En la causa: el apego, los días de ruptura y quién la empuja. Si no se contesta, a los dos días se cede (lo que menos rompe).
+- **Carta "¿Y X?"** tras No ceder: **Dejarla ir** / **Sofocarla**. Sofocarla dice cuántos marcharían y cuántos días; si la campaña no puede (pocos, sin comida, ya marchan), el segundo botón es **Ceder al fin** y el texto dice por qué no. Causa: "Hermano contra hermano: los que se fueron tienen parientes aquí."
+- **La promesa:** carta sin botones "Lo prometido a X" (qué, cuántos días) y, en la fila de la hija, "🤝 Le prometimos <qué>: quedan N días". Cumplida o no, una noticia con el mensajero.
+- **La guerra civil:** la fila dice "⚔ En guerra civil"; la marcha es la de la 9d (su carta, su estandarte en el mapa del mundo, su vuelta). Si nadie cede, "La guerra con X sigue" con [Marchar otra vez, Dejarla ir]. Si había parientes, "Hermano contra hermano" en la crónica.
+- **La que se fue:** carta "X se fue: ahora son los <apellido>" con su gente y las familias con parientes aquí. En el 🏘 Pueblo, sección **🏳 Se fueron** con una línea por clan y su confianza. El clan aparece en el mapa del mundo como cualquier otro (mismo dibujo que los clanes).
+- **Volver:** carta "Los <clan> quieren volver" (por confianza, por un enemigo común o por una boda) con [Recibirlos, No]; por vasallaje de una paz (desde el Hierro), una noticia.
+- **Ir a mirar** una hija que declaró: gris, con "X declaró su independencia: no te dejan entrar."
+- **Crónica:** familia "independencia:" (declara, cede, promesa, cumple, rompe, civil, hermanos, somete, ida, vuelve), importancia 3.
+- **Qué cuesta:** una pasada diaria por las ciudades dormidas (pocas), sin azar; nada si no hay ruptura. Capturas (Pixel 7 y 384 px) con `?demo=pueblo` → `demoPueblo("indep" | "indep-negocia" | "indep-ida")`.
 ### Ficha 9f · El choque de un vistazo, el enviado y la prenda (cimiento 19, 24 de diciembre de 2026, antes del código del tramo)
 
 Lo que la 9f agrega sobre lo de 9a a 9d (las cartas de 9a, la capa `Snapshot.defensa` de 9b, las armas en la mano de 9c y los estandartes del mapa del mundo de 9d ya están y no se repiten). Todo lee el estado; nada lo cambia, y una partida sin guerra no manda nada nuevo (misma huella).

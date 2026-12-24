@@ -180,3 +180,143 @@ export function partesFrase(ps: readonly string[]): string {
   if (ps.length <= 1) return ps[0] ?? "";
   return `${ps.slice(0, -1).join(", ")} y ${ps[ps.length - 1]}`;
 }
+
+// ─── Fase 9, tramo 9e (src/core/ciudades/independencia.ts): la guerra con las hijas ─────────────────────────────────
+
+/**
+ * Lo que cambia por dificultad (tabla "La dificultad" de la fase 9): cuántos días de ruptura hacen falta para declarar
+ * (calmo: dos estaciones; clásico y caótico: una), si la hija puede atacar primero (caótico: con un gobernador muy
+ * ambicioso, "No ceder" ya es la guerra), el plazo de las promesas y el de la guerra civil. Todo aviso y freno vive
+ * aquí para poder aflojarlo (propuesta "un juego desquiciado", no decidida) sin reescribir el módulo.
+ */
+export interface IndependenciaDif {
+  diasRuptura: number;
+  atacaPrimero: boolean;
+  /** Ambición del gobernador desde la que "empuja" la ruptura; una facción (otro nombrado) empuja desde `ambFaccion`. */
+  ambEmpuje: number;
+  ambFaccion: number;
+  /** Ambición desde la que, en caótico, la hija ataca primero. */
+  ambAtaca: number;
+  /** Días de plazo de una promesa (más los de camino). */
+  plazoPromesa: number;
+  /** Días que espera la guerra civil a los que marchan antes de que la hija se vaya sola. */
+  plazoCivil: number;
+  /** Días sin volver a declarar después de ceder o de cumplir lo prometido. */
+  calmaDias: number;
+}
+
+export const INDEPENDENCIA_DIF: Record<"calmo" | "clasico" | "caotico", IndependenciaDif> = {
+  calmo: { diasRuptura: 30, atacaPrimero: false, ambEmpuje: 50, ambFaccion: 70, ambAtaca: 101, plazoPromesa: 20, plazoCivil: 30, calmaDias: 90 },
+  clasico: { diasRuptura: 15, atacaPrimero: false, ambEmpuje: 50, ambFaccion: 70, ambAtaca: 101, plazoPromesa: 15, plazoCivil: 30, calmaDias: 60 },
+  caotico: { diasRuptura: 15, atacaPrimero: true, ambEmpuje: 45, ambFaccion: 65, ambAtaca: 70, plazoPromesa: 12, plazoCivil: 20, calmaDias: 45 },
+};
+
+/** Números de la independencia que no dependen de la dificultad (enteros). */
+export const INDEPENDENCIA = {
+  /** Apego con que queda una hija que cedió (díscola) y la deuda por cabeza que se le reconoce (en la cuenta `dio`). */
+  apegoCedida: 15,
+  deudaCabeza: 12,
+  /** Apego mientras se negocia (díscola, sin ruptura) y al cumplir lo prometido (tibia). */
+  apegoNegocia: 12,
+  apegoCumplida: 36,
+  /** Lo que piden las promesas: comida por cabeza y piedra para el templo. */
+  comidaCabeza: 4,
+  piedraTemplo: 60,
+  /** Confianza del clan nuevo: base + apego que tenía (lo de antes, regla 14). */
+  confianzaBase: 10,
+  /** Rencor del exterior contra la colonia cuando la hija ganó su guerra (grande) o se fue sola durante ella (medio). */
+  rencorGanada: 60,
+  rencorSola: 30,
+  /** Rencor en el apego de la hija sometida: lo que resta y cuánto se gasta por año (tarda generaciones). */
+  rencorSometida: 24,
+  /** Volver por diplomacia: confianza desde la que se puede, años mínimos desde la ida. */
+  confianzaVolver: 60,
+  aniosVolver: 1,
+  /** Apego al volver por diplomacia y por vasallaje. */
+  apegoVuelve: 45,
+  apegoVasalla: 20,
+} as const;
+
+const plural9e = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
+/** Lo que se promete al negociar, según la causa que más pesa (k de CausaApego). */
+export const PROMESA_TXT: Record<string, { corto: string; texto: (n: string, cuanto: number) => string; hecho: string }> = {
+  tributo: { corto: "no cobrarles tributo", texto: (n) => `bajar a nada el tributo de ${n}`, hecho: "el tributo está en nada" },
+  gobernador: { corto: "otro gobernador", texto: (n) => `poner otro gobernador en ${n}`, hecho: "gobierna otro" },
+  comida: { corto: "mandarles comida", texto: (n, c) => `mandar ${c} 🍄 a ${n}`, hecho: "llegó la comida" },
+  familias: { corto: "mandarles familias", texto: (n) => `mudar una familia de la principal a ${n}`, hecho: "llegó la familia" },
+  templo: { corto: "un templo propio", texto: (n, c) => `mandar ${c} 🪨 para el templo de ${n}`, hecho: "llegó la piedra del templo" },
+};
+
+export const INDEPENDENCIA_TXT = {
+  declaraTitulo: (n: string) => `${n} declara su independencia`,
+  declara: (n: string, razon: string, quien: string, ataca: boolean) =>
+    `${quien} habló en nombre de ${n}: ya no son del pueblo${razon ? ` (${razon})` : ""}.${ataca ? " Se están armando: si no cedes, vienen ellos." : ""} Ceder la deja díscola y en deuda; negociar es prometer algo con plazo.`,
+  declaraRota: (n: string, razon: string, quien: string) =>
+    `${quien} habló en nombre de ${n}: no creen más en promesas${razon ? ` (${razon})` : ""}. Puedes ceder, o no ceder y decidir si se va o la sofocas.`,
+  declaraPorque: (n: string, apego: number, dias: number, quien: string) => `Apego ${apego}: bajo 10 por ${plural9e(dias, "día", "días")}, y ${quien} la empuja.`,
+  opCeder: "Ceder",
+  opNegociar: "Negociar",
+  opNoCeder: "No ceder",
+  queHacerTitulo: (n: string) => `¿Y ${n}?`,
+  queHacer: (n: string, sofocar: string) => `Dejarla ir la vuelve un clan vecino, con sus parientes aquí. ${sofocar}`,
+  sofocarSi: (van: number, dias: number) => `Sofocarla es la guerra civil: marcharían ${van}, a ${plural9e(dias, "día", "días")}.`,
+  sofocarNo: (causa: string) => `Sofocarla no se puede ahora: ${causa}`,
+  queHacerPorque: "Hermano contra hermano: los que se fueron tienen parientes aquí.",
+  opDejar: "Dejarla ir",
+  opSofocar: "Sofocarla",
+  opCederAlFin: "Ceder al fin",
+  cedida: (n: string, deuda: number) => `${n} sigue con nosotros, díscola: no paga tributo y le reconocemos ${deuda} en la cuenta.`,
+  cronicaDeclara: (n: string, razon: string) => `${n} declaró su independencia${razon ? ` (${razon})` : ""}.`,
+  cronicaCedida: (n: string) => `La principal cedió ante ${n}: sigue en el pueblo, díscola y en deuda.`,
+  negociaTitulo: (n: string) => `Lo prometido a ${n}`,
+  negocia: (n: string, que: string, dias: number) => `Prometimos ${que}. Hay ${plural9e(dias, "día", "días")}: si no se cumple, volverá a irse y peor que antes.`,
+  negociaPorque: (causa: string) => `Es lo que más le pesa${causa ? `: ${causa}` : ""}.`,
+  cronicaNegocia: (n: string, que: string) => `La principal prometió a ${n} ${que}.`,
+  cumplidaTitulo: (n: string) => `Cumplimos con ${n}`,
+  cumplida: (n: string, hecho: string) => `${n} vuelve a confiar un poco: ${hecho}.`,
+  cronicaCumplida: (n: string) => `La principal cumplió lo prometido a ${n}.`,
+  rotaTitulo: (n: string) => `No cumplimos con ${n}`,
+  rota: (n: string, que: string) => `Prometimos ${que} y no se hizo. En ${n} ya nadie defiende al pueblo.`,
+  cronicaRota: (n: string) => `La principal no cumplió lo prometido a ${n}.`,
+  idaTitulo: (n: string, clan: string) => `${n} se fue: ahora son los ${clan}`,
+  ida: (n: string, clan: string, gente: number, par: number) =>
+    `${n} ya no es del pueblo: sus ${gente} son ahora los ${clan}, un clan vecino${par > 0 ? `, con ${plural9e(par, "familia", "familias")} que tienen parientes aquí` : ""}. Se fueron en paz.`,
+  idaGuerra: (n: string, clan: string) => `${n} ganó su guerra: ahora son los ${clan}, un clan vecino que nos guarda rencor.`,
+  idaSola: (n: string, clan: string) => `Nadie marchó contra ${n} y se fue igual: ahora son los ${clan}, y nos guardan rencor.`,
+  cronicaIda: (n: string, clan: string) => `${n} se fue en paz: desde hoy son los ${clan}.`,
+  cronicaIdaGuerra: (n: string, clan: string) => `${n} ganó la guerra civil y se fue: desde hoy son los ${clan}.`,
+  civilTitulo: (n: string) => `Guerra civil con ${n}`,
+  civil: (n: string) => `Sofocarla: los que marchan van contra ${n}, que se defiende con lo que tiene.`,
+  cronicaCivil: (n: string, razon: string) => `Empezó la guerra civil con ${n}${razon ? ` (${razon})` : ""}.`,
+  razonCivil: (n: string) => `Por la independencia de ${n}`,
+  sometidaTitulo: (n: string) => `${n} vuelve al pueblo`,
+  sometida: (n: string, gob: string) => `Ganamos: ${n} vuelve, díscola, con ${gob} de gobernador. El rencor tardará generaciones en gastarse.`,
+  cronicaSometida: (n: string) => `La guerra civil terminó: ${n} volvió al pueblo por la fuerza.`,
+  rencorApego: (anio: number) => `la guerra civil del año ${anio}`,
+  rencorClan: (n: string, anio: number) => `por la guerra de ${n} (año ${anio})`,
+  hermanos: (n: string) => `Hermano contra hermano: en ${n} había parientes de los que marcharon.`,
+  cronicaHermanos: (n: string) => `En la guerra con ${n} pelearon hermanos contra hermanos.`,
+  sigueTitulo: (n: string) => `La guerra con ${n} sigue`,
+  sigue: (n: string) => `Nadie cedió. Se puede marchar otra vez o dejarla ir.`,
+  opMarchar: "Marchar otra vez",
+  vuelveTitulo: (clan: string, n: string) => `Los ${clan} quieren volver`,
+  vuelve: (clan: string, n: string, porque: string) => `Los ${clan}, los que fueron ${n}, piden volver al pueblo: ${porque}.`,
+  vuelvePorConfianza: "nos tienen confianza",
+  vuelvePorEnemigo: (e: string) => `tenemos un enemigo común, los ${e}`,
+  vuelvePorBoda: "una boda ató los dos linajes",
+  opRecibir: "Recibirlos",
+  opNo: "No",
+  vuelvePorque: (conf: number) => `Confianza ${conf}. Una hija que se fue puede volver por diplomacia.`,
+  cronicaVuelve: (n: string) => `${n} volvió al pueblo.`,
+  vasallaTitulo: (n: string) => `${n} vuelve como vasalla`,
+  vasalla: (clan: string, n: string) => `Con la paz, los ${clan} vuelven a ser ${n}: díscola, pero del pueblo.`,
+  /** La fila del 🏘 Pueblo. */
+  filaDeclarada: "📜 Declaró su independencia: esperan respuesta",
+  filaNegocia: (que: string, dias: number) => `🤝 Le prometimos ${que}: quedan ${plural9e(dias, "día", "días")}`,
+  filaCivil: "⚔ En guerra civil",
+  filaRencor: (p: number) => `rencor de la guerra civil (−${p})`,
+  idaFila: (clan: string, n: string, conf: number) => `${n} se fue: son los ${clan} (confianza ${conf})`,
+  noIr: (n: string) => `${n} declaró su independencia: no te dejan entrar.`,
+  porqueIda: "Una hija que se va se vuelve un clan vecino con su gente, su lengua y su tierra.",
+} as const;
