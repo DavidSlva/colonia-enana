@@ -2,29 +2,39 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (15)
+## Fallan ahora (22)
 
-- ⚡ vista 3D: el registro de marcas no cambia la partida > mirar en 3D, guardar y seguir es igual a no mirar ni guardar (stateHash) · `client/tres-worker.test.ts` · desde 2026-12-24
+- ⚡ guardado y costo > la hora del humo y el día del aire con 500 N0 y 10 000 N1 (128×128×10, 40 cuartos con hoguera) · `core/aire.test.ts` · desde 2026-12-24
+- ⚡ la colonia baja y abre sus salas (cava.ts) > costo (cimiento 7): la pasada del día y la validación caben con 500 enanos · `core/cava.test.ts` · desde 2026-12-24
+- ⚡ CAVA-02: mover una sala con el dedo > la prueba no cambia la partida y dice lo que bloquea; confirmar la mueve, empieza enseguida y la cavan ahí · `core/cava2.test.ts` · desde 2026-12-24
+- ⚡ huertos vivos: costo (meta de la fase 6f) > 500 N0 + 10 000 N1 en 128×128×10 con 1 200 casillas de bancal secas: < 0,02 ms por tick de media, ninguna pasada > 8 ms · `core/huertos.test.ts` · desde 2026-12-24
 - ⚡ sin picos en un mapa grande (PERF-MAPA-01 y PERF-MAPA-03) > 192 × 192 × 24 con 500 N0 + 10 000 N1: asignación, personas y caminos sin ticks largos · `core/mapa-grande.test.ts` · desde 2026-12-24
+- ⚡ mapa local: lugar por defecto > se genera rápido (128×128×10, la meta en el teléfono es < 500 ms) · `core/mapa-local.test.ts` · desde 2026-12-24
 - ⚡ calidad de los cuartos (regla 6) > cuesta poco: la calidad de un cuarto de 64 casillas, con caché de su geometría · `core/obras-talleres.test.ts` · desde 2026-12-24
 - ⚡ el plano de la colonia (ficha 15) > costo (cimiento 7): con 500 enanos y la ventana más grande, la pasada del día cabe en la meta · `core/plano.test.ts` · desde 2026-12-24
 - ⚡ C5b–d · guardar y seguir, determinismo, sin criaturas y costo > cuesta poco: la foto 3D y la materia del trato · `core/criaturas/piezas.test.ts` · desde 2026-12-24
+- ⚡ costo > registrar es barato y las vistas se arman bajo pedido · `core/cronica/cronica.test.ts` · desde 2026-12-24
 - ⚡ costo (prueba 10, cimiento 7) > un choque de 60 contra 40 con 500 N0 + 10 000 N1: el tick con lance y la media del día · `core/defensa/defensa.test.ts` · desde 2026-12-24
 - ⚡ eventos: rendimiento > 500 colonos: métricas + encargos + director < 0,1 ms por tick de media, mientras se excava · `core/events/perf.test.ts` · desde 2026-12-24
 - ⚡ vida: un siglo > 100 años sin pantalla: no se cuelga, tarda < 60 s y deja una población plausible · `core/people/life.test.ts` · desde 2026-12-24
+- ⚡ fase 7, tramo 3: en el mapa, guardar y seguir, costo > con 500 adultos y cinco leyes, la pasada del día cuesta poco · `core/sociedad/leyes.test.ts` · desde 2026-12-24
 - ⚡ fase 7, tramo 1: guardar y seguir, costo > con 500 adultos, la pasada del día cuesta poco · `core/sociedad/sociedad.test.ts` · desde 2026-12-24
 - ⚡ fase 7, tramo 2: guardar y seguir, costo > con 500 adultos creyentes, la pasada del día sigue costando poco · `core/sociedad/sociedad2.test.ts` · desde 2026-12-24
+- ⚡ generador del mundo > es rápido (presupuesto del teléfono: 300 ms; en el servidor, menos de 100) · `core/world/world.test.ts` · desde 2026-12-24
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
-- 🐢 ciudad dormida: fidelidad (lento) > semilla 13: un año dormida se parece a jugarlo (gente, y comida contra la persistencia) · `core/ciudades/partes/ciudades.semilla-13.slow.test.ts` · desde 2026-12-19
-- 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida se parece a jugarlo (gente, y comida contra la persistencia) · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
+- … y 2 más
 
 ## Corridas
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-24 18:05](corridas/2026-12-24_180515_rapidas-parcial.md) | ⚡ rápidas (parcial) | 788796f | 20 / **1** | 46.4 s | 1 arregladas |
+| [12-24 17:58](corridas/2026-12-24_175811_rapidas.md) | ⚡ rápidas | 788796f | 1442 / **18** | 78 min 23 s | 8 fallas nuevas, 1 arregladas, +66 % |
+| [12-24 16:39](corridas/2026-12-24_163940_rapidas-parcial.md) | ⚡ rápidas (parcial) | 259a70d | 27 / 0 | 1 min 26 s | — |
 | [12-24 15:37](corridas/2026-12-24_153745_rapidas-parcial.md) | ⚡ rápidas (parcial) | 6667acb | 11 / **1** | 28.6 s | 1 arregladas |
+| [12-24 15:37](corridas/2026-12-24_153720_rapidas-parcial.md) | ⚡ rápidas (parcial) | d1e2948 | 265 / **1** | 19 min 59 s | — |
 | [12-24 15:34](corridas/2026-12-24_153408_rapidas.md) | ⚡ rápidas | 6667acb | 1431 / **11** | 47 min 9 s | 1 fallas nuevas, 2 arregladas, +75 % |
 | [12-24 14:45](corridas/2026-12-24_144527_rapidas-parcial.md) | ⚡ rápidas (parcial) | 6667acb | 124 / 0 | 1 min 51 s | — |
 | [12-24 14:31](corridas/2026-12-24_143133_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9932e18 | 0 / **10** | 56.6 s | — |
@@ -35,9 +45,6 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-24 12:31](corridas/2026-12-24_123106_rapidas.md) | ⚡ rápidas | 94fdf3e | 1416 / 0 | 7 min 22 s | 1 arregladas, −6 % |
 | [12-24 11:13](corridas/2026-12-24_111329_rapidas-parcial.md) | ⚡ rápidas (parcial) | 951b0a3 | 0 / **1** | 731 ms | — |
 | [12-24 11:11](corridas/2026-12-24_111100_rapidas.md) | ⚡ rápidas | 951b0a3 | 1415 / **1** | 7 min 52 s | 1 fallas nuevas, −0 % |
-| [12-24 11:03](corridas/2026-12-24_110303_rapidas-parcial.md) | ⚡ rápidas (parcial) | 951b0a3 | 118 / 0 | 1 min 19 s | — |
-| [12-24 10:08](corridas/2026-12-24_100818_rapidas-parcial.md) | ⚡ rápidas (parcial) | 4592c2d* | 205 / 0 | 17.1 s | — |
-| [12-24 10:05](corridas/2026-12-24_100558_rapidas-parcial.md) | ⚡ rápidas (parcial) | 4592c2d* | 30 / 0 | 928 ms | — |
 | [12-24 09:24](corridas/2026-12-24_092438_rapidas.md) | ⚡ rápidas | 9214c11* | 1413 / 0 | 7 min 53 s | +2 % |
 | [12-24 08:28](corridas/2026-12-24_082855_rapidas.md) | ⚡ rápidas | dd4a4a9* | 1413 / 0 | 7 min 44 s | 4 arregladas, −5 % |
 | [12-24 05:51](corridas/2026-12-24_055148_rapidas.md) | ⚡ rápidas | 71ee6cd | 1391 / **4** | 8 min 10 s | 2 fallas nuevas, 1 arregladas, +3 % |
@@ -72,7 +79,5 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-19 11:07](corridas/2026-12-19_110723_rapidas.md) | ⚡ rápidas | a090e99 | 893 / **2** | 4 min 14 s | 1 fallas nuevas, −20 % |
 | [12-19 10:56](corridas/2026-12-19_105657_rapidas.md) | ⚡ rápidas | 2248386 | 894 / **1** | 5 min 19 s | 2 arregladas, −37 % |
 | [12-19 10:44](corridas/2026-12-19_104442_rapidas.md) | ⚡ rápidas | 32e478a | 874 / **3** | 8 min 24 s | 3 fallas nuevas, +185 % |
-| [12-19 05:07](corridas/2026-12-19_050729_rapidas.md) | ⚡ rápidas | 088bd3c* | 862 / 0 | 2 min 57 s | +3 % |
-| [12-19 04:53](corridas/2026-12-19_045325_rapidas.md) | ⚡ rápidas | a5b9e63 | 851 / 0 | 2 min 52 s | 1 arregladas, +11 % |
 
 `*` = con cambios sin commit. Tiempos medidos en la máquina de la sesión (ver «Máquina» en cada detalle): compara solo corridas de la misma máquina.
