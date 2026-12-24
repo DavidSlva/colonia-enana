@@ -2,7 +2,7 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (16)
+## Fallan ahora (17)
 
 - ⚡ guardado y costo > la hora del humo y el día del aire con 500 N0 y 10 000 N1 (128×128×10, 40 cuartos con hoguera) · `core/aire.test.ts` · desde 2026-12-24
 - ⚡ CAVA-02: mover una sala con el dedo > la prueba no cambia la partida y dice lo que bloquea; confirmar la mueve, empieza enseguida y la cavan ahí · `core/cava2.test.ts` · desde 2026-12-24
@@ -15,6 +15,7 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 - ⚡ eventos: rendimiento > 500 colonos: métricas + encargos + director < 0,1 ms por tick de media, mientras se excava · `core/events/perf.test.ts` · desde 2026-12-24
 - ⚡ fase 7, tramo 1: guardar y seguir, costo > con 500 adultos, la pasada del día cuesta poco · `core/sociedad/sociedad.test.ts` · desde 2026-12-24
 - ⚡ fase 7, tramo 2: guardar y seguir, costo > con 500 adultos creyentes, la pasada del día sigue costando poco · `core/sociedad/sociedad2.test.ts` · desde 2026-12-24
+- ⚡ 10e · disco con marca > a ley plena nadie la mira mal · `core/mercado/mercado.test.ts` · desde 2026-12-24
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -25,6 +26,10 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-24 15:04](corridas/2026-12-24_150443_rapidas-parcial.md) | ⚡ rápidas (parcial) | f0eb6c4* | 2 / 0 | 42.1 s | — |
+| [12-24 15:03](corridas/2026-12-24_150349_rapidas-parcial.md) | ⚡ rápidas (parcial) | f0eb6c4* | 12 / 0 | 1 min 21 s | — |
+| [12-24 15:01](corridas/2026-12-24_150105_rapidas-parcial.md) | ⚡ rápidas (parcial) | f0eb6c4* | 12 / 0 | 1 min 30 s | — |
+| [12-24 14:59](corridas/2026-12-24_145920_rapidas-parcial.md) | ⚡ rápidas (parcial) | f0eb6c4* | 9 / **3** | 1 min 4 s | 3 fallas nuevas |
 | [12-24 14:31](corridas/2026-12-24_143133_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9932e18 | 0 / **10** | 56.6 s | — |
 | [12-24 14:30](corridas/2026-12-24_143030_lentas-parcial.md) | 🐢 lentas (parcial) | 9932e18 | 0 / 0 | 17.0 s | — |
 | [12-24 14:30](corridas/2026-12-24_143011_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9932e18 | 1 / **10** | 1 min 24 s | 1 arregladas |
@@ -34,12 +39,8 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-24 11:13](corridas/2026-12-24_111329_rapidas-parcial.md) | ⚡ rápidas (parcial) | 951b0a3 | 0 / **1** | 731 ms | — |
 | [12-24 11:11](corridas/2026-12-24_111100_rapidas.md) | ⚡ rápidas | 951b0a3 | 1415 / **1** | 7 min 52 s | 1 fallas nuevas, −0 % |
 | [12-24 11:03](corridas/2026-12-24_110303_rapidas-parcial.md) | ⚡ rápidas (parcial) | 951b0a3 | 118 / 0 | 1 min 19 s | — |
-| [12-24 10:08](corridas/2026-12-24_100818_rapidas-parcial.md) | ⚡ rápidas (parcial) | 4592c2d* | 205 / 0 | 17.1 s | — |
-| [12-24 10:05](corridas/2026-12-24_100558_rapidas-parcial.md) | ⚡ rápidas (parcial) | 4592c2d* | 30 / 0 | 928 ms | — |
 | [12-24 09:24](corridas/2026-12-24_092438_rapidas.md) | ⚡ rápidas | 9214c11* | 1413 / 0 | 7 min 53 s | +2 % |
 | [12-24 08:28](corridas/2026-12-24_082855_rapidas.md) | ⚡ rápidas | dd4a4a9* | 1413 / 0 | 7 min 44 s | 4 arregladas, −5 % |
-| [12-24 08:12](corridas/2026-12-24_081237_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9fdd445 | 112 / 0 | 2 min 28 s | — |
-| [12-24 08:08](corridas/2026-12-24_080825_lentas-parcial.md) | 🐢 lentas (parcial) | 9fdd445 | 1 / 0 | 2 min 8 s | — |
 | [12-24 05:51](corridas/2026-12-24_055148_rapidas.md) | ⚡ rápidas | 71ee6cd | 1391 / **4** | 8 min 10 s | 2 fallas nuevas, 1 arregladas, +3 % |
 | [12-24 05:42](corridas/2026-12-24_054202_rapidas.md) | ⚡ rápidas | a2d104e* | 1380 / **3** | 7 min 55 s | 4 arregladas, −0 % |
 | [12-24 05:26](corridas/2026-12-24_052627_rapidas.md) | ⚡ rápidas | a2d104e | 1376 / **7** | 7 min 56 s | 7 fallas nuevas, 1 arregladas, +16 % |

@@ -108,6 +108,8 @@ import {
   FORAGE_PERIOD,
 } from "./tuning";
 
+import { installMercado } from "../mercado";
+import { installLiga } from "../mercado/liga";
 export { SystemsState } from "./state";
 export { SYSTEMS_SAVE_VERSION } from "./control";
 export { NUM_SKILLS, SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, ACTIVE_SKILLS, JOB_BURY, JOB_FORAGE, skillOfMark } from "./worktypes";
@@ -223,6 +225,8 @@ export interface RegisterOptions {
   oficiosCriaturas?: false;
   /** La colonia que cava sola (cava.ts, 2026-12-24): false = no baja ni abre salas sola (pruebas que miden lo de antes). */
   cava?: false;
+  /** Fase 10, tramo 10e: false apaga la moneda, los mercaderes y la liga (la prueba de que sin ellos la huella es la de antes). */
+  mercado?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -474,5 +478,12 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 8e, tramos C5b, C5c y C5d (src/core/criaturas/piezas.ts): la materia de criatura en el trato, el abrigo y las
   // armaduras, y los trofeos con nombre. Sin bloque propio; sin crianza no hace nada.
   if (opts.criaturas !== false) installPiezasCriatura(sim);
+  // Fase 10, tramo 10e (src/core/mercado): la moneda, los mercaderes, las ciudades libres y los caminos de túnel. En el
+  // orden de la fase 10 (metal, carros, escrito, fuerza, mercado, hondo, gremios, rarezas) y después de la
+  // independencia (encadena su línea del 🏘 Pueblo). Sus bloques nacen con lo primero que pasa.
+  if (opts.mercado !== false) {
+    installMercado(sim);
+    installLiga(sim);
+  }
   return pf;
 }

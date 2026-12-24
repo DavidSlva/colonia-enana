@@ -57,8 +57,10 @@ import type { SystemsState } from "../systems/state";
 import type { PathFinder } from "../path";
 import { CIUDADES_TXT as T, listaNombres, partesFrase } from "../../content/ciudades";
 import { aprender, nuevoResumen, pasoDormido, prestar, comidaDe, piedraDe, HIST_DIAS, type Muestra, type Resumen, type Tasas } from "./dormida";
-import { causasApego, metaApego, tramoDe, elegirPeticion, leyesDistintas, DIALECTO_UMBRAL, type CausaApego, type PeticionTipo, type Tramo } from "./apego";
-import { celdaDelDia, riesgoCelda, PERDIDA_CARGA, type CausaCamino } from "./caravanas";
+import { causasApego, metaApego, tramoDe, elegirPeticion, leyesDistintas, apegoExtra, DIALECTO_UMBRAL, type CausaApego, type PeticionTipo, type Tramo } from "./apego";
+import { topesDeEra } from "../edades/api";
+import { MERCADO_TXT } from "../../content/mercado";
+import { celdaDelDia, riesgoCelda, caminoHook, PERDIDA_CARGA, type CausaCamino } from "./caravanas";
 
 export { aprender, pasoDormido, nuevoResumen, prestar, HIST_DIAS, ENCARGO_PCT, type Muestra, type Resumen, type Tasas } from "./dormida";
 export { causasApego, metaApego, tramoDe, elegirPeticion, DIALECTO_UMBRAL, FIEL, TIBIA, DISCOLA, type CausaApego, type Tramo } from "./apego";
@@ -530,7 +532,9 @@ export class CiudadesModule {
   diasEntre(a: number, b: number): number {
     const ca = this.entry(a), cb = this.entry(b);
     if (!ca || !cb || ca.x < 0 || cb.x < 0) return 1;
-    return Math.max(1, cellDistance(ca.x, ca.y, cb.x, cb.y));
+    const d = Math.max(1, cellDistance(ca.x, ca.y, cb.x, cb.y));
+    // Fase 10, tramo 10e: un camino de túnel (src/core/mercado/liga.ts) los deja en la mitad.
+    return caminoHook.get(this.sim)?.(a, b, d) ?? d;
   }
 
   /** Lo que se puede mandar de `id` sin tocar su reserva (RESERVA_ENVIO por cabeza). */
@@ -863,7 +867,7 @@ export class CiudadesModule {
       parientes: c.parientes,
       favor: c.favor,
       leyes: leyesDistintas(c.leyes, this.entry(0)?.leyes),
-    }, this.indepHook?.causas(c));
+    }, [...(this.indepHook?.causas(c) ?? []), ...(apegoExtra.get(this.sim)?.(c.id, this.diasEntre(c.id, 0)) ?? [])]);
   }
 
   /** Un día de una ciudad hija: el apego se mueve hacia su meta, la lengua deriva, y si está tibia, pide. */
@@ -1063,8 +1067,8 @@ export class CiudadesModule {
   // ------------------------------------------------------------------ expedición
 
   tope(): number {
-    const era = erasOf(this.sim)?.st.era ?? 0;
-    return TOPE_POR_ERA[Math.min(era, TOPE_POR_ERA.length - 1)];
+    // Fase 10, tramo 10e: el tope sale de la función del contrato con la era real (cómo se pasa de era, en revisión).
+    return topesDeEra(erasOf(this.sim)?.st.era ?? 0).ciudades;
   }
 
   /** ¿Se puede mandar una expedición ahora? (sin mirar el lugar). La causa es la primera que falla. */
@@ -1074,7 +1078,11 @@ export class CiudadesModule {
     if ((erasOf(sim)?.st.era ?? 0) < 1) return { ok: false, causa: T.noEra };
     const tope = this.tope();
     const futuras = this.ciudades.length + (this.exped?.estado === 1 ? 1 : 0);
-    if (futuras >= tope) return { ok: false, causa: T.noTope(tope) };
+    if (futuras >= tope) {
+      const era = erasOf(sim)?.st.era ?? 0;
+      const sig = topesDeEra(era + 1).ciudades;
+      return { ok: false, causa: MERCADO_TXT.topeCausa(tope, era, sig > tope ? sig : null) };
+    }
     // Tramo 2: en el Asentamiento hace falta "Marcha larga" (en eras más altas ya se sabe ir lejos).
     const sab = saberOf(sim);
     if (sab && (erasOf(sim)?.st.era ?? 0) <= 1 && !sab.unlocked("marcha_larga")) return { ok: false, causa: T.noMarcha };

@@ -80,6 +80,7 @@ import { erasOf } from "../core/eras";
 import { ciudadesOf, irA, alAlba, puedeIr } from "../core/ciudades";
 import { armarPueblo } from "./pueblo-demo";
 import { armarIndependencia } from "./independencia-demo";
+import { armarMercado } from "./mercado-demo";
 import type { CronicaApi } from "../core/cronica/api";
 import { cronicaOf } from "../core/cronica";
 import { answerCronica } from "./cronica-data";
@@ -1132,7 +1133,8 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       try {
         paused = true;
         // Fase 9e: los casos "indep…" (la independencia de una hija) se arman aparte.
-        const d = msg.caso.startsWith("indep") ? armarIndependencia(msg.caso) : armarPueblo(msg.caso);
+        // Fase 10e: los casos "mercado…" (la moneda, los mercaderes y la liga) también.
+        const d = msg.caso.startsWith("indep") ? armarIndependencia(msg.caso) : msg.caso.startsWith("mercado") ? armarMercado(msg.caso) : armarPueblo(msg.caso);
         // armarPueblo ya instaló los sistemas: se adopta con su buscador de caminos rehecho al cargarla.
         const again = loadSim(saveSim(d));
         start(again);
