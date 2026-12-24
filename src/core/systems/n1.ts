@@ -32,6 +32,7 @@ import { TICKS_PER_DAY, dateOf } from "../calendar";
 import { climateOf } from "./clima";
 import { DETAIL_CAP, DETAIL_HYSTERESIS, Stage } from "../people/life";
 import { People } from "../people/people";
+import { carrosDe } from "../edades/api";
 import {
   WORK_UNIT,
   N1_MOVE_STRIDE,
@@ -235,6 +236,7 @@ export class Crew {
     if (open < want && jobs.count > 0) open += this.openFronts(want - open);
     // 3. Avance: N1_HANDS_PER_FRONT manos por frente durante la pasada.
     const perFront = Math.floor((N1_HANDS_PER_FRONT * N1_WORK_PERIOD * WORK_UNIT * N1_EFFORT_PCT) / 100);
+    const carrosH = carrosDe(sim);
     let busy = 0;
     for (let f = 0; f < N1_MAX_FRONTS; f++) {
       const a = this.fronts[f];
@@ -242,7 +244,9 @@ export class Crew {
       busy += N1_HANDS_PER_FRONT;
       const id = ag.job[a];
       const need = jobs.workTime(id) * WORK_UNIT;
-      const pr = Math.min(need, ag.progress[a] + perFront);
+      // 10b: los vehículos que trabajaron en el barrio del frente ese día (CarrosHook; sin carros, nada).
+      const car = carrosH ? Math.floor((perFront * carrosH.enBarrio(jobs.target[id])) / 100) : 0;
+      const pr = Math.min(need, ag.progress[a] + perFront + car);
       ag.progress[a] = pr;
       if (pr < need) continue;
       completeJob(sim, st, id, a);

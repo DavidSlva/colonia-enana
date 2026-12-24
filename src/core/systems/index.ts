@@ -29,6 +29,7 @@
  * aritmética entera.
  */
 import { installCaos } from "../caos";
+import { installCarros } from "../carros";
 import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
 import { installGuerra, GUERRA_BLOB, parseGuerraBlob } from "../guerra";
 import { installEnfermeria, parseEnfermeriaBlob } from "../enfermeria";
@@ -192,6 +193,8 @@ export function restoreSystems(sim: Sim, buf: ArrayBuffer): void {
 }
 
 export interface RegisterOptions {
+  /** false: sin el tramo 10b (src/core/carros; para comparar la huella con y sin él). */
+  carros?: false;
   /** false: no instala el módulo de personas (pruebas con un módulo simulado o sin personas). */
   installPeople?: boolean;
   /** false: sin módulo de eventos (director, encargos). Un objeto elige ritmo, dureza o apaga partes. */
@@ -512,6 +515,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Las cadenas entre sistemas (src/core/caos, 2026-12-24): fuego que se propaga, crisis que hacen cosas, comida que se
   // pudre y llama, robo y criados sueltos. Al final: lee a casi todos; su bloque "caos" nace con la primera cadena.
   if (opts.caos !== false) installCaos(sim, st, pf);
+  // Fase 10, tramo 10b (src/core/carros): rueda, carro y caminos. Al final, antes de 10h (que oye lo que publica): su bloque "carros" nace con el primer
+  // saber del tramo y así queda en el mismo lugar del archivo al cargarlo. Sin ese saber no corre, no guarda ni toca nada.
+  if (opts.carros !== false) installCarros(sim, st, opts.dificultad);
   // Fase 10, tramo 10h (src/core/edades/rarezas.ts): sucesos raros y cadenas de las eras. Al final de todo: solo oye lo
   // que publican los tramos 10a a 10g (`oirEdades`); su bloque "edades-rarezas" nace con el primer hecho oído.
   if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);

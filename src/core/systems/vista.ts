@@ -1059,3 +1059,7 @@ for (const d of DESCUBRIMIENTOS) {
  * 1 + el muerto de su tumba) y el archivo (66; n = tablillas). Números de `OBJ_EDADES` (edades/api.ts).
  */
 OBJ_FUERA.push(65, 66);
+
+/** Fase 10, tramo 10b (src/core/carros los pone): el torno junto a la fosa y la rueda rajada junto a la cochera (OBJ_EDADES 60 y 85). */
+export const OBJ_TORNO = 60, OBJ_RUEDA_ROTA = 85;
+OBJ_FUERA.push(OBJ_TORNO, OBJ_RUEDA_ROTA);

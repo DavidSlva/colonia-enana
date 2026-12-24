@@ -52,6 +52,15 @@ export const enum Mark {
   /** Fase 10, tramo 10a (MARCA_EDADES.fuegoRoca de edades/api.ts): abrir la roca con fuego (src/core/metal). */
   FuegoRoca = 24,
   /**
+   * Fase 10, tramo 10b (src/core/carros; números de `MARCA_EDADES` de edades/api.ts): el trazo pendiente de un camino
+   * allanado, una rampa de carro, tablones en el barro y una vía. Las pone y las borra el módulo de carros junto con su
+   * trabajo (el barrido de marcas no las crea: sin trabajo en la casilla, se borran).
+   */
+  Allanar = 20,
+  Rampa = 21,
+  Tablones = 22,
+  Via = 23,
+  /**
    * Fase 10, tramo 10d (src/core/fuerza): trazos que esperan su trabajo (línea de ejes, acueducto y presa; números
    * reservados en MARCA_EDADES de edades/api.ts). Solo viven mientras su trabajo de fuerza está en la casilla: hechos,
    * quedan en el bloque "fuerza" y la marca se borra.
