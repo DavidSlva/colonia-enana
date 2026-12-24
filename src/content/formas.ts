@@ -204,11 +204,21 @@ export const MATERIALES: readonly MaterialObjeto[] = [
   { id: "cuerno_espiral", nombre: "cuerno espiral", puntos: 3, causa: "cuerno espiral de albadón", tinte: Tinte.Hueso, dura: 300, mat: Mat.None, escogido: false, sp: 21, conNombre: true, esencia: { de: "cielo", n: 2 } },
   { id: "crin_blanca", nombre: "crin blanca", puntos: 3, causa: "crin blanca de albadón", tinte: Tinte.Fibra, dura: 200, mat: Mat.None, escogido: false, sp: 21, conNombre: true, esencia: { de: "cielo", n: 1 } },
   { id: "restos_grande", nombre: "restos de una Grande", puntos: 3, causa: "restos de una Grande", tinte: Tinte.Hueso, dura: 300, mat: Mat.None, escogido: false, sp: -1, conNombre: true },
+  // Fase 10, tramo 10·0 (agregar al final; contrato en src/core/edades/api.ts, `METALES`): los metales del Bronce y del
+  // Hierro que faltaban (bronce y acero ya están arriba). Datos sin abrir: nadie los hace hasta 10a y 10g. Tintes 12 a
+  // 14 de A_GEAR, reservados (el bronce de arsénico usa el del bronce).
+  { id: "cobre", nombre: "cobre", puntos: 1, causa: "cobre fundido", tinte: 12 as Tinte, dura: 140, mat: Mat.None, escogido: false },
+  { id: "bronce_gris", nombre: "bronce gris", puntos: 1, causa: "bronce de la veta gris", tinte: 10 as Tinte, dura: 160, mat: Mat.None, escogido: false },
+  { id: "hierro", nombre: "hierro", puntos: 2, causa: "hierro martillado", tinte: 13 as Tinte, dura: 220, mat: Mat.None, escogido: false },
+  { id: "hierro_colado", nombre: "hierro colado", puntos: 0, causa: "hierro colado, que se quiebra", tinte: 14 as Tinte, dura: 120, mat: Mat.None, escogido: false },
 ];
 export const MAT_PIEDRA = 0, MAT_HUESO = 16, MAT_FIBRA = 17, MAT_ARCILLA = 18, MAT_BARRO = 19, MAT_CHAMOTA = 20, MAT_PIEL = 21, MAT_MIMBRE = 22;
 export const MAT_CUERO = 23, MAT_MADERA = 24, MAT_TELA = 25;
 /** Fase 8e, tramo C5: el primer material de criatura (los 17 de MATERIALES_CRIATURA van de 28 a 44). */
 export const MAT_CRIATURA_DESDE = 28;
+/** Fase 10, tramo 10·0: el fin (sin incluir) de los materiales de criatura; desde aquí, los metales de las eras 3 a 6. */
+export const MAT_CRIATURA_HASTA = 45;
+export const MAT_COBRE = 45, MAT_BRONCE_GRIS = 46, MAT_HIERRO = 47, MAT_HIERRO_COLADO = 48;
 /** Fase 8e, tramo C5c/C5d: los materiales de criatura que entran a las piezas (índices de MATERIALES). */
 export const MAT_QUITINA = 30, MAT_PIEL_BLANCA = 34, MAT_ESCAMA_PLACA = 35, MAT_CUERNO_ESPIRAL = 42, MAT_CRIN_BLANCA = 43, MAT_RESTOS_GRANDE = 44;
 

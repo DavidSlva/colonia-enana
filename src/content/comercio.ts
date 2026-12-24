@@ -9,7 +9,7 @@
  * Tramo 1 (al final del archivo): el valor de las piezas de la 6g (trabajo, material, grado, desgaste, autor), lo que
  * cada clan aprecia y sus tabúes (por su cultura y su familia de lengua), los agravios y el depósito mudo.
  */
-import { MATERIALES, GRADOS, TRAMOS, Forma, MAT_HUESO, MAT_CRIATURA_DESDE } from "./formas";
+import { MATERIALES, GRADOS, TRAMOS, Forma, MAT_HUESO, MAT_CRIATURA_DESDE, MAT_CRIATURA_HASTA } from "./formas";
 
 /** Categorías comerciales del tramo 0 (lo que hay hoy en el almacén). El orden se guarda: agregar al final. */
 export const enum Cat {
@@ -553,7 +553,7 @@ const ESTACION_TEXTO: Readonly<Partial<Record<Cat, readonly [string, string, str
 /** Materiales de objeto (índices de MATERIALES) de la seda de velo y la cera de tambor. */
 const MAT_SEDA = MAT_CRIATURA_DESDE, MAT_CERA = MAT_CRIATURA_DESDE + 1;
 /** ¿Es materia de criatura (de C5)? */
-export const esBestia = (mat: number): boolean => mat >= MAT_CRIATURA_DESDE && mat < MATERIALES.length;
+export const esBestia = (mat: number): boolean => mat >= MAT_CRIATURA_DESDE && mat < MAT_CRIATURA_HASTA && mat < MATERIALES.length;
 
 /**
  * Lo raro de cada materia de criatura (por id de MATERIALES): cuánto más vale que lo común de su categoría (%), en
