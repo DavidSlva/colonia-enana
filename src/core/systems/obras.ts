@@ -2984,6 +2984,7 @@ export class Obras {
   mover(pos: number, to: number): void {
     const o = this.byPos.get(pos);
     const sim = this.sim;
+    if (!o && Number.isInteger(to) && to >= 0 && to < sim.map.size) return void this.cavaHook?.mover(pos, to); // CAVA-02: una sala
     if (!o || !Number.isInteger(to) || to < 0 || to >= sim.map.size) return;
     if (o === this.tall || o === this.hog) return this.moverPropuesta(o, pos, to);
     if (o.vacia > sim.tick) return;
@@ -4380,4 +4381,6 @@ export interface CavaObras {
   /** El fantasma de lo que van a cavar en el nivel z: [x, y, 0, estado]… (forma 0: hueco). */
   nivel(z: number, out: number[]): void;
   enMarcha(): number;
+  /** CAVA-02: Mover la sala de la casilla a donde cabe con `to` adentro (la barra dice por qué si no cabe). */
+  mover(pos: number, to: number): boolean;
 }

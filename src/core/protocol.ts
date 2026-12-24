@@ -69,6 +69,8 @@ export type ToSim =
   | { type: "demo_vista"; night: boolean }
   /** Fase 6a, `?demo=obras`: "fantasma" (todos piden lugar ya), "tallado" (alguien pide su rincón) o "dia" (avanza un día). */
   | { type: "demo_obras"; caso: string }
+  /** CAVA-02/03: solo con `?demo=cava` (client/cava-demo.ts): juega hasta el caso y responde "demo_agua" con dónde mirar. */
+  | { type: "demo_cava"; caso: string }
   /** Fase 7c, `?demo=trato`: llegan comerciantes del clan más cercano ya, con algo apartado para tratar. */
   | { type: "demo_trato" }
   /** Fase 8, `?demo=exterior`: rumores, guerras y una hueste en marcha en la partida con mundo (src/client/exterior-demo.ts). */
@@ -127,6 +129,8 @@ export type ToSim =
    * Responde "construir_previa". No cambia la partida.
    */
   | { type: "query"; what: "construir"; act: ActConstruir; x0: number; y0: number; x1: number; y1: number; z: number; mat?: number }
+  /** CAVA-02: la prueba de Mover una sala (`pos`) a `to`: si cabe y qué bloquea. Responde "cava_previa". No cambia la partida. */
+  | { type: "query"; what: "cava_mover"; pos: number; to: number }
   /** Qué es una casilla (MAPA-02, LUGAR-02): material, dureza, qué da y, si es huerto, cuánto rinde. Responde "tile". */
   | { type: "query"; what: "tile"; x: number; y: number; z: number }
   /**
@@ -1044,6 +1048,7 @@ export type FromSim =
   | { type: "candidates"; line: string; list: Candidate[] }
   | TileMsg
   | ConstruirPreviaMsg
+  | CavaPreviaMsg
   | CronicaMsg
   /** Respuesta a demo_agua: dónde mirar. */
   | { type: "demo_agua"; look: [number, number, number] | null }
@@ -1174,3 +1179,18 @@ export const CUI_TOS = 8192, CUI_MANTA = 16384;
  * placa de la rodela (bits 1–2) y del casco (bits 3–4): 1 quitina, 2 escama en placa (`placaVista` de content/formas.ts).
  */
 export const PC_ABRIGO_BLANCO = 1, PC_RODELA_SHIFT = 1, PC_CASCO_SHIFT = 3, PC_PLACA = 3;
+
+/** CAVA-02 (ficha 16b): la prueba de Mover una sala (query "cava_mover"): si cabe, sus casillas (x, y) del nivel z. */
+export interface CavaPreviaMsg {
+  type: "cava_previa";
+  pos: number;
+  to: number;
+  ok: boolean;
+  z: number;
+  /** x, y alternados (vacío si no cabe). */
+  celdas: number[];
+  texto: string;
+  /** Donde está hoy la sala (x, y alternados, nivel `antesZ`): su fantasma se esconde mientras se prueba otro sitio. */
+  antes: number[];
+  antesZ: number;
+}

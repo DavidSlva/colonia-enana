@@ -482,6 +482,9 @@ export const THOUGHTS = [
   { id: "vio_grande", label: "Vio a la Grande entrar", mood: -6, duration: D * 3, stack: 1, stackPct: 0, memory: "El día que entró la bestia" },
   { id: "nadie_durmio", label: "Nadie durmió con ese chillido", mood: -4, duration: D, stack: 1, stackPct: 0, memory: "La noche del chillido" },
   { id: "cazo_grande", label: "Estuvo en la caída de una Grande", mood: 12, duration: D * 10, stack: 1, stackPct: 0, memory: "La gran cacería" },
+  // CAVA-03 (cava.ts, ficha 16b): el comedor cavado (agregados al final: el orden se guarda)
+  { id: "comio_en_comedor", label: "Comió en el comedor, bajo la roca", mood: 3, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "comio_con_los_suyos", label: "Comió con los suyos en el comedor", mood: 2, duration: D, stack: 1, stackPct: 0, memory: null },
   // Fase 8e, tramos C5c y C5d (criaturas/piezas.ts y elaboracion): el abrigo de piel blanca y el trofeo propio.
   { id: "abrigo_blanco", label: "Pasó la helada en su abrigo de piel blanca", mood: 4, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "trofeo_propio", label: "Su trofeo cuelga en la repisa", mood: 6, duration: D * 8, stack: 1, stackPct: 0, memory: "El trofeo de su caza" },

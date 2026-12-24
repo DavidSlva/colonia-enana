@@ -45,6 +45,7 @@ import type { DificultadId } from "./content/dificultad";
 import { perezoso, conModulo, precargarEnReposo } from "./client/perezoso";
 // Vista 3D (2026-12-23): el motor y three se cargan con import() desde vista3d.ts.
 import { Vista3DJuego } from "./client/vista3d";
+import { CavaMover } from "./client/cava-ui";
 import type { Toque } from "./tres/motor";
 // Lo que no se ve al arrancar se carga con import() (tope del bundle: scripts/revisar-bundle.mjs).
 const worldUi = perezoso(() => import("./client/world-ui"));
@@ -178,6 +179,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
       farmWaterZ = m.z;
       updateHint();
     }
+    cavaMover.inyectar(m); // CAVA-02: el fantasma de la sala que se está moviendo
     if (!measuring) renderer.setSnapshot(m);
     if (!centered) centerOnColony(m);
     criaturasFoto(m); // 8e (C6): la última vista de criaturas (llega solo cuando cambia), para el 3D y el Bestiario
@@ -242,6 +244,8 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (!zonasUi.m?.alTile(m)) onTileInfo(m); // Z2: la hoja del cuarto pide lo deducido de la casilla tocada
   } else if (m.type === "construir_previa") {
     onPrevia(m);
+  } else if (m.type === "cava_previa") {
+    cavaMover.alPrevia(m); // CAVA-02: la prueba de Mover una sala
   } else if (m.type === "demo_agua") {
     // `?demo=agua`: la cámara va a lo armado, de cerca.
     if (m.look) {
@@ -1069,6 +1073,12 @@ function onMapTapEn(t: { x: number; y: number }, colono: () => number | null, r:
     }
     return;
   }
+  if (cavaMover.activo()) {
+    // CAVA-02: cada toque prueba un sitio para la sala; la tira confirma o cancela.
+    cavaMover.tocar(inside ? pos : -1);
+    if (inside) feedback.emit("ui.tap", {});
+    return;
+  }
   if (moverObra !== null) {
     const from = moverObra;
     setMoverObra(null);
@@ -1386,6 +1396,7 @@ function onTileInfo(t: TileMsg): void {
       const pos = (t.z * s.h + t.y) * s.w + t.x;
       feedback.emit("ui.tap", {});
       dlgThing.close();
+      if (act === "mover" && t.obra?.cava) return cavaMover.empezar(pos, t.obra.moverTxt); // CAVA-02
       if (act === "mover") return setMoverObra(pos, t.obra?.moverTxt);
       send({ type: "obra", pos, act });
       // "Así no" y "Que lo hagan solos" los dice la barra (con el tipo de obra); no hace falta otro aviso.
@@ -3556,6 +3567,8 @@ document.addEventListener("click", (e) => {
 });
 /** Casilla de la obra que se está moviendo (el próximo toque en el mapa dice dónde) o null. */
 let moverObra: number | null = null;
+/** CAVA-02: Mover una sala de la colonia que cava (fantasma, tira con lo que bloquea y confirmar). */
+const cavaMover = new CavaMover((m) => send(m), (t) => toast(t), () => (needsDraw = true));
 /** Lleva la cámara a la casilla y la señala un momento ("Su lugar", la línea de las obras de la barra). */
 function goTile(x: number, y: number, z: number): void {
   cam.cx = x + 0.5;

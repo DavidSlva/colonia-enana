@@ -1690,4 +1690,6 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 ### CAVA-01 · La colonia baja y abre sus salas sola (pedido de David, 2026-12-24) · P1 · M
 - David: *"siento que los aldeanos no toman la iniciativa solos de comenzar a construir en un nivel abajo cuando por ejemplo estamos arriba al iniciar partida nueva, debo construir yo escaleras para que inicien?"* → "Sí, que excaven solos".
 - ✅ (rama `colonia-cava`) `systems/cava.ts`: bajada y salas del plano con fantasma, causa, Quitar / No aquí / Así no, lo del jugador primero, nunca hacia el agua; el ajuste "¿Cuánto hacen solos?" dice cuánto. Decisión "La colonia baja y abre sus salas"; ficha 16. Pruebas en `src/core/cava.test.ts`.
-- Pendiente: **CAVA-02** Mover una sala con el dedo (hoy, Quitar o No aquí); **CAVA-03** comedor y tumbas cavadas; **CAVA-04** mirar en Actions las lentas que suponían que la colonia no cava (mapa local, eras, ECON-01, ciudades dormidas, variedad).
+- ✅ **CAVA-02** Mover una sala con el dedo (rama `colonia-cava2`, commit 5ff6002): fantasma, la tira "Aquí sí / Aquí no" con lo que bloquea y ✓ Abrir aquí.
+- ✅ **CAVA-03** Comedor y cementerio cavados (rama `colonia-cava2`, commit 5ff6002): decisión "Mover una sala, el comedor y el cementerio cavados", ficha 16b.
+- Pendiente: **CAVA-04** mirar en Actions las lentas que suponían que la colonia no cava (mapa local, eras, ECON-01, ciudades dormidas, variedad).

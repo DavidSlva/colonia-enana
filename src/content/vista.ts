@@ -155,6 +155,11 @@ export const OBJETO = {
     titulo: "⚱ Tumba",
     texto: (quien: string) => `Aquí descansa ${quien}, bajo un montículo de tierra. Sin el rito no lleva piedra.`,
   },
+  /** CAVA-03 (ficha 16b): la tumba del cementerio cavado (OBJ_TUMBA con n = 1). */
+  tumbaCavada: {
+    titulo: "⚱ Tumba cavada",
+    texto: (quien: string) => `Aquí descansa ${quien}, en la roca del cementerio, bajo una losa con su piedrita.`,
+  },
 } as const;
 
 /** El cazador que trae la presa (stoneage.ts). */

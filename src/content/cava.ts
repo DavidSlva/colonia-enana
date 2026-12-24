@@ -11,6 +11,10 @@ export const enum SalaTipo {
   Despensa = 3,
   Taller = 4,
   Curar = 5,
+  /** CAVA-03 (ficha 16b): donde se come. */
+  Comedor = 6,
+  /** CAVA-03: el cementerio cavado, apartado. */
+  Cementerio = 7,
 }
 
 /** Nombre de la sala (la tarjeta) y "el dormitorio" (la barra: "Vamos a abrir el dormitorio aquí"). */
@@ -20,6 +24,8 @@ export const SALA_NOMBRE: Readonly<Record<number, string>> = {
   3: "Despensa bajo la roca",
   4: "Taller bajo la roca",
   5: "Cuarto de curar",
+  6: "Comedor bajo la roca",
+  7: "Cementerio bajo la roca",
 };
 export const SALA_EL: Readonly<Record<number, string>> = {
   1: "la bajada",
@@ -27,6 +33,8 @@ export const SALA_EL: Readonly<Record<number, string>> = {
   3: "la despensa",
   4: "el taller",
   5: "el cuarto de curar",
+  6: "el comedor",
+  7: "el cementerio",
 };
 /** Para "Así no": qué deja de hacerse solo. */
 export const SALA_PLURAL: Readonly<Record<number, string>> = {
@@ -35,6 +43,8 @@ export const SALA_PLURAL: Readonly<Record<number, string>> = {
   3: "despensas",
   4: "talleres",
   5: "cuartos de curar",
+  6: "comedores",
+  7: "cementerios",
 };
 /** El tipo de sala como lo lee el plano (`planoHook(tipo, i)`). */
 export const SALA_PLANO: Readonly<Record<number, string>> = {
@@ -43,6 +53,8 @@ export const SALA_PLANO: Readonly<Record<number, string>> = {
   3: "despensa",
   4: "taller",
   5: "curar",
+  6: "comedor",
+  7: "tumba",
 };
 
 /** Por qué ahí (las dos que más pesaron, en la tarjeta). Se guardan por número: agregar al final. */
@@ -55,6 +67,10 @@ export const enum SalaRegla {
   CercaNucleo = 5,
   Paso = 6,
   RocaSana = 7,
+  /** CAVA-02: la moviste tú. */
+  Jugador = 8,
+  /** CAVA-03: el cementerio, lejos de donde duermen y comen. */
+  Apartado = 9,
 }
 export const SALA_REGLA: readonly string[] = [
   "",
@@ -65,6 +81,8 @@ export const SALA_REGLA: readonly string[] = [
   "Cerca del fuego del centro",
   "Sobre el eje de paso del plano",
   "Roca sana alrededor, sin agua encima",
+  "Donde la pusiste tú",
+  "Apartado de donde duermen y comen",
 ];
 
 /** La causa después de dos puntos, con minúscula. */
@@ -112,4 +130,50 @@ export const CAVA = {
   /** Crónica: la primera bajada y la primera sala. */
   cronicaBajada: "La colonia talló sola su primera bajada hacia la roca.",
   cronicaSala: (t: number) => `La colonia abrió sola ${SALA_EL[t] ?? "su primera sala"} bajo la roca: empezó a vivir abajo.`,
+};
+
+/** CAVA-02 y CAVA-03 (ficha 16b, 2026-12-24): Mover una sala, el comedor y el cementerio cavados. */
+export const CAVA2 = {
+  /** Lo que dice la barra al tocar ↔ Mover. */
+  moverAyuda: (t: number) => `↔ Toca dónde abrir ${SALA_EL[t] ?? "la sala"} (junto a lo ya cavado).`,
+  /** La tira de la prueba. */
+  aquiSi: (n: number) => `Aquí sí: ${n} casillas de roca sana, con su puerta al pasillo.`,
+  aquiNo: (por: string) => `Aquí no: ${por}.`,
+  abrir: "✓ Abrir aquí",
+  cancelar: "✕ Cancelar",
+  movida: (t: number) => `Movieron ${SALA_EL[t] ?? "la sala"}: la cavan donde dijiste.`,
+  noMover: {
+    bajada: "La bajada no se mueve: quítala y la buscan en otra parte.",
+    empezada: "Ya empezaron a picarla: quítala y la buscan en otra parte.",
+  },
+  /** Lo que bloquea, en palabras (la primera regla que falla). */
+  por: {
+    roca: "ahí no hay roca para cavar",
+    agua: "hay agua a menos de 3 casillas: nunca cavan hacia el agua",
+    tuyo: "ahí marcaste algo tú (o es Aquí no)",
+    pulido: "hay piedra pulida, un muro o una losa",
+    obra: "hay una obra o un objeto",
+    otra: "ahí ya van a cavar otra sala",
+    anillo: "se abriría a otro hueco: la sala necesita roca alrededor y una sola puerta",
+    puerta: "no hay pasillo cavado al lado para su puerta",
+    grande: "juntaría más de 24 casillas de suelo en el nivel y se derrumbaría",
+    borde: "está pegado al borde del mapa",
+    apartado: "las tumbas van apartadas: queda muy cerca de donde duermen o comen",
+    nivel: "en la superficie no: las salas van bajo la roca",
+  },
+  causa: {
+    comedor: (n: number) => `Ayer comieron ${n} veces de pie, donde los agarró el hambre: no hay un lugar para comer juntos.`,
+    comedorMas: (pop: number) => `Ya son ${pop}: el comedor de abajo no da abasto.`,
+    tumbas: (n: number) => `${n === 1 ? "Hay una tumba" : `Hay ${n} tumbas`} al raso: los difuntos piden un lugar apartado bajo la roca.`,
+    muerto: "Hay un muerto sin sepultura y ningún lugar apartado para él.",
+    lleno: "El cementerio de abajo ya no tiene lugar.",
+  },
+  /** La tarjeta de lo ya abierto. */
+  comedorHoy: (n: number) => (n === 0 ? "Ya está abierto. Hoy nadie comió aquí todavía." : `Ya está abierto: hoy comieron aquí ${n === 1 ? "una vez" : `${n} veces`}.`),
+  cementerioHoy: (n: number, de: number) =>
+    n === 0 ? `Ya está abierto: caben ${de} tumbas y nadie descansa aquí todavía.` : `Ya está abierto: ${n === 1 ? "una tumba ocupada" : `${n} tumbas ocupadas`} de ${de}.`,
+  textoHecha: "La colonia la abrió sola siguiendo el plano. ✕ Quitar hace que dejen de usarla (lo cavado queda), ⊘ No aquí veda el lugar.",
+  quitadaHecha: (t: number) => `Dejan de usar ${SALA_EL[t] ?? "la sala"}: lo cavado queda como hueco.`,
+  /** Lo que se dice al bajar a comer, una vez (la primera). */
+  primeraComida: (quien: string) => `${quien} baja a comer al comedor: bajo la roca y con los suyos.`,
 };

@@ -25,12 +25,17 @@
  *  - LA MUDANZA (13d): con el dormitorio abierto, hasta tres jergones de arriba por día bajan a él (Obras.mudarJergon):
  *    quien dormía ahí lo sigue teniendo; el motivo se dice en la barra.
  *
+ *  - CAVA-02 y CAVA-03 (ficha 16b, 2026-12-24): MOVER una sala que no empezaron a picar (`probarMover` dice si cabe y
+ *    qué bloquea, sin cambiar nada; `mover` la pone ahí), el COMEDOR (ayer comieron todos donde los agarró el hambre:
+ *    con hambre bajan a comer ahí, `irAComer`, y comer ahí alegra, `comio`) y el CEMENTERIO cavado (hay tumbas al raso
+ *    o un muerto sin sepultura: el entierro va allá, `tumbaEn`, y la tumba es cavada, no el montículo).
+ *
  * COSTO (cimiento 7): una pasada por día (sistema "cava") que mira una ventana de 25 × 25 casillas alrededor de la
  * bajada y una validación cada CAVA_VALIDAR ticks que recorre solo las celdas de las salas abiertas y los trabajos
  * de excavar. Nada del tamaño del mapa. Estado en el bloque "cava" (JSON, FORMAT 1), que entra en stateHash. Sin azar:
  * orden fijo y empates por índice. Guardar y seguir es igual a no guardar: solo cambia en sus sistemas y sus órdenes.
  */
-import { Activity } from "../agents";
+import { Activity, Tier } from "../agents";
 import { Mark, Tile, TILE_INFO } from "../map";
 import type { Sim } from "../sim";
 import type { PathFinder } from "../path";
@@ -42,14 +47,18 @@ import { planoOf } from "./plano";
 import { stoneAgeOf, foodLowForHunt } from "./stoneage";
 import { aguaOf } from "./agua";
 import { construirOf } from "./construir";
-import { vistaOf } from "./vista";
+import { vistaOf, OBJ_TUMBA, OBJ_PIEDRA } from "./vista";
+import { sitioOf } from "./sitio";
+import { releaseJob } from "./jobs";
+import { CAMA_NODOS } from "./tuning";
 import { zonasOf } from "../zonas";
 import { HechoTipo } from "../cronica/api";
 import { Autonomia, ObraTipo } from "../../content/obras";
-import { SalaTipo, SalaRegla, SALA_NOMBRE, SALA_PLANO, SALA_REGLA, CAVA } from "../../content/cava";
+import { SalaTipo, SalaRegla, SALA_NOMBRE, SALA_PLANO, SALA_REGLA, CAVA, CAVA2 } from "../../content/cava";
 
 export const CAVA_BLOB = "cava";
-const FORMAT = 1;
+/** FORMAT 2 (CAVA-03): suma las comidas de hoy y de ayer y los intentos de ir a comer (el 1 carga). */
+const FORMAT = 2;
 /** Hora del día de la pasada (después de la del plano, tick 150). */
 const CAVA_TICK = 170;
 /** Cada cuánto se miran las salas abiertas (validez, marcas, fin). */
@@ -77,7 +86,22 @@ const MEDIDA: Readonly<Record<number, readonly [number, number]>> = {
   [SalaTipo.Despensa]: [3, 3],
   [SalaTipo.Taller]: [4, 3],
   [SalaTipo.Curar]: [3, 3],
+  [SalaTipo.Comedor]: [4, 3],
+  [SalaTipo.Cementerio]: [3, 3],
 };
+/** CAVA-03: ir a comer al comedor si está a lo sumo a estos pasos; un intento por agente cada COMER_REINTENTO ticks. */
+const COMER_PASOS = 40;
+const COMER_REINTENTO = 200;
+/** Tope de caminos al comedor por tick (como el de las camas). */
+const COMER_CAMINOS_TICK = 4;
+/** Un comedor más cuando son más que esto por comedor abierto. */
+const COMEDOR_POR = 12;
+/** El cementerio, a más de esto (Chebyshev, mismo nivel) de dormitorios, comedores, despensas y cuartos de curar. */
+const APARTADO = 4;
+/** Lo que pide estar lejos del cementerio. */
+const VIVOS: ReadonlySet<number> = new Set([SalaTipo.Dormir, SalaTipo.Comedor, SalaTipo.Despensa, SalaTipo.Curar]);
+/** Lo que se recuerda aunque la lista esté llena (sigue sirviendo). */
+const SIRVEN: ReadonlySet<number> = new Set([SalaTipo.Escalera, SalaTipo.Comedor, SalaTipo.Cementerio]);
 const MEDIDA_MUCHO_DORMIR: readonly [number, number] = [5, 3];
 
 const DX = [0, 1, 0, -1];
@@ -119,10 +143,27 @@ interface SavedBlock {
   nextId: number;
   mudaDia: number;
   arriba: number;
+  /** FORMAT 2: comidas al raso hoy y ayer, comidas en el comedor hoy, intentos de ir a comer [agente, tick]. */
+  fuera?: number;
+  fueraAyer?: number;
+  enComedor?: number;
+  intentos?: [number, number][];
+}
+
+/** Lo que bloquea una sala en un sitio (CAVA2.por). */
+type Por = keyof typeof CAVA2.por;
+/** La prueba de Mover: si cabe, sus casillas; si no, por qué. */
+export interface PruebaMover {
+  ok: boolean;
+  t: SalaTipo;
+  z: number;
+  celdas: number[];
+  texto: string;
 }
 
 const H_BAJADA = 1;
 const H_SALA = 2;
+const H_COMIDA = 4;
 /** Lo que la barra ya dijo (no repetirlo en cada validación). */
 const D_PAUSA = 1;
 const D_ESPERA = 2;
@@ -148,9 +189,19 @@ export class Cava {
   mudaDia = -1;
   /** Días seguidos con la mayoría durmiendo a la intemperie (la necesidad de la primera bajada). */
   arriba = 0;
+  /** CAVA-03: comidas al raso hoy y ayer, comidas en el comedor hoy (la tarjeta), intentos de ir a comer. */
+  fuera = 0;
+  fueraAyer = 0;
+  enComedor = 0;
+  intentos = new Map<number, number>();
   /** Sube cuando cambia algo que la pantalla dibuja. */
   version = 0;
   private porCelda = new Map<number, Sala>();
+  /** Comedores y cementerios abiertos, por casilla (su tarjeta y quién come ahí). */
+  private hechaPorCelda = new Map<number, Sala>();
+  private comedorCeldas = new Set<number>();
+  private camTick = -1;
+  private camN = 0;
 
   constructor(
     private readonly sim: Sim,
@@ -167,7 +218,16 @@ export class Cava {
 
   private reindex(): void {
     this.porCelda.clear();
-    for (const s of this.salas) if (s.estado !== Estado.Hecha) for (const c of s.celdas) this.porCelda.set(c, s);
+    this.hechaPorCelda.clear();
+    this.comedorCeldas.clear();
+    for (const s of this.salas) {
+      if (s.estado !== Estado.Hecha) for (const c of s.celdas) this.porCelda.set(c, s);
+      else if (s.t === SalaTipo.Comedor || s.t === SalaTipo.Cementerio)
+        for (const c of s.celdas) {
+          this.hechaPorCelda.set(c, s);
+          if (s.t === SalaTipo.Comedor) this.comedorCeldas.add(c);
+        }
+    }
     this.version++;
     const ob = obrasOf(this.sim);
     if (ob) ob.version++;
@@ -203,7 +263,7 @@ export class Cava {
   /** La tarjeta de la sala de la casilla (la lee `Obras.info`). */
   info(pos: number): ObraInfo | null {
     const s = this.porCelda.get(pos);
-    if (!s) return null;
+    if (!s) return this.infoHecha(pos);
     const T = CAVA.tarjeta;
     let hechas = 0;
     for (const c of s.celdas) if (this.cavada(s, c)) hechas++;
@@ -220,28 +280,77 @@ export class Cava {
       icono: "⛏",
       cava: true,
       ...(s.pide ? { pide: true } : {}),
+      ...(this.movible(s) ? { moverTxt: CAVA2.moverAyuda(s.t) } : {}),
       ...(s.t !== SalaTipo.Escalera ? { asiNo: this.asiNo.has(s.t) ? ("quitar" as const) : ("poner" as const) } : {}),
     };
   }
 
   // ---------------------------------------------------------------- reglas de sitio
 
-  /** ¿Lo puso o lo vedó el jugador (o es de otra obra)? */
-  private vedado(i: number): boolean {
+  /** La tarjeta de un comedor o un cementerio ya abiertos (su uso de hoy, ✕ Quitar y ⊘ No aquí). */
+  private infoHecha(pos: number): ObraInfo | null {
+    const s = this.hechaPorCelda.get(pos);
+    if (!s) return null;
+    const cem = s.t === SalaTipo.Cementerio;
+    let tumbas = 0;
+    if (cem) {
+      const vi = vistaOf(this.sim);
+      for (const c of s.celdas) {
+        const o = vi?.objetoEn(c);
+        if (o && (o.t === OBJ_TUMBA || o.t === OBJ_PIEDRA)) tumbas++;
+      }
+    }
+    return {
+      nombre: SALA_NOMBRE[s.t] ?? "Sala",
+      estado: "hecha",
+      para: CAVA.tarjeta.para,
+      texto: CAVA2.textoHecha,
+      porque: [s.r1, s.r2].filter((r) => r > 0).map((r) => SALA_REGLA[r] ?? ""),
+      causa: s.causa,
+      cuando: cem ? CAVA2.cementerioHoy(tumbas, s.celdas.length - 1) : CAVA2.comedorHoy(this.enComedor),
+      nota: "",
+      icono: cem ? "⚱" : "🍲",
+      cava: true,
+    };
+  }
+
+  /** ¿Se puede mover? Una sala (no la bajada) que todavía no empezaron a picar. */
+  movible(s: Sala): boolean {
+    if (s.t === SalaTipo.Escalera || s.estado === Estado.Hecha) return false;
+    for (const c of s.celdas) if (this.cavada(s, c)) return false;
+    return true;
+  }
+
+  // ---------------------------------------------------------------- reglas de sitio
+
+  /**
+   * ¿Lo puso o lo vedó el jugador (o es de otra obra)? Qué, en palabras (null: nada). `conVeto`: también lo quitado hace
+   * poco (Mover lo pide el jugador: su veto no lo frena).
+   */
+  private vedadoPor(i: number, conVeto = true): Por | null {
     const sim = this.sim;
     const m = sim.map;
     const mk = m.marks[i];
-    if (mk !== Mark.None && !this.marcadas.has(i)) return true;
-    const v = this.vetadas.get(i);
-    if (v !== undefined && v > sim.tick) return true;
+    if (mk !== Mark.None && !this.marcadas.has(i)) return "tuyo";
+    if (conVeto) {
+      const v = this.vetadas.get(i);
+      if (v !== undefined && v > sim.tick) return "tuyo";
+    }
     const ob = obrasOf(sim);
-    if (ob && (ob.zonaProhibida(i) !== null || ob.obraAt(i))) return true;
+    if (ob) {
+      if (ob.zonaProhibida(i) !== null) return "tuyo";
+      if (ob.obraAt(i)) return "obra";
+    }
     const zk = zonasOf(sim)?.zonaEn(i) ?? null;
-    if (zk === "noaqui" || zk === "nopasar" || zk === "huerto") return true;
+    if (zk === "noaqui" || zk === "nopasar" || zk === "huerto") return "tuyo";
     const co = construirOf(sim);
-    if (co && (co.pulida(i) || co.esMuro(i) || co.losa(i))) return true;
-    if (vistaOf(sim)?.ocupa(i)) return true;
-    return false;
+    if (co && (co.pulida(i) || co.esMuro(i) || co.losa(i))) return "pulido";
+    if (vistaOf(sim)?.ocupa(i)) return "obra";
+    return null;
+  }
+
+  private vedado(i: number): boolean {
+    return this.vedadoPor(i) !== null;
   }
 
   /** ¿Hay agua a 2 casillas en su nivel, encima (o encima al lado) o un riesgo de filtración? (13b: nunca hacia el agua) */
@@ -262,12 +371,107 @@ export class Cava {
     return false;
   }
 
-  /** ¿Se puede cavar la celda para una sala? (roca, tierra o mena, libre y seca) */
-  private cavable(i: number): boolean {
+  /** ¿Por qué no se puede cavar la celda para una sala? (roca, tierra o mena, libre y seca; null: se puede) `excl`: sus celdas valen. */
+  private porNo(i: number, excl: Sala | null = null, conVeto = true): Por | null {
     const t = this.sim.map.tiles[i];
-    if (t !== Tile.Rock && t !== Tile.Soil && t !== Tile.Ore) return false;
-    if (this.porCelda.has(i) || this.st.jobs.jobAt[i] >= 0) return false;
-    return !this.vedado(i) && !this.mojada(i);
+    if (t !== Tile.Rock && t !== Tile.Soil && t !== Tile.Ore) return "roca";
+    const otra = this.porCelda.get(i);
+    if (otra && otra !== excl) return "otra";
+    if (this.st.jobs.jobAt[i] >= 0 && !(otra && this.marcadas.has(i))) return "tuyo";
+    const v = this.vedadoPor(i, conVeto);
+    if (v) return v;
+    return this.mojada(i) ? "agua" : null;
+  }
+
+  /** ¿Se puede cavar la celda para una sala? */
+  private cavable(i: number): boolean {
+    return this.porNo(i) === null;
+  }
+
+  /** Largo y ancho de la sala de tipo `t`. */
+  private medida(t: SalaTipo, mucho: boolean): readonly [number, number] {
+    return t === SalaTipo.Dormir && mucho ? MEDIDA_MUCHO_DORMIR : MEDIDA[t];
+  }
+
+  /**
+   * El rectángulo de una sala desde el suelo (x, y) de su nivel z hacia la dirección d con el corrimiento `off`: deja en
+   * `out` la puerta y las casillas de adentro, en orden, y devuelve lo que bloquea (null: cabe). Comprueba la sala y
+   * su anillo de roca (una sola puerta; sin hongos, que se recolectan y abren un hueco).
+   */
+  private rect(z: number, x: number, y: number, d: number, off: number, L: number, A: number, out: number[], excl: Sala | null, conVeto: boolean): Por | null {
+    const m = this.sim.map;
+    const W = m.w,
+      H = m.h,
+      plane = W * H;
+    const dx = DX[d],
+      dy = DY[d];
+    const qx = -dy,
+      qy = dx;
+    out.length = 0;
+    const door = z * plane + (y + dy) * W + (x + dx);
+    const pd = this.porNo(door, excl, conVeto);
+    if (pd) return pd;
+    out.push(door);
+    for (let k = 0; k <= L + 1; k++)
+      for (let j = off - 1; j <= off + A; j++) {
+        const xx = x + dx * (k + 1) + qx * j,
+          yy = y + dy * (k + 1) + qy * j;
+        if (xx < 1 || yy < 1 || xx >= W - 1 || yy >= H - 1) return "borde";
+        if (k === 0 && j === 0) continue; // la puerta
+        const i = z * plane + yy * W + xx;
+        const dentro = k >= 1 && k <= L && j >= off && j < off + A;
+        if (dentro) {
+          const p = this.porNo(i, excl, conVeto);
+          if (p) return p;
+          out.push(i);
+        } else {
+          const tt = m.tiles[i];
+          const otra = this.porCelda.get(i);
+          if (!TILE_INFO[tt].solid || tt === Tile.Water || tt === Tile.Fungus || (otra && otra !== excl)) return "anillo";
+        }
+      }
+    return null;
+  }
+
+  /** Caja de unas casillas de un nivel: [x0, y0, x1, y1]. */
+  private caja(celdas: readonly number[]): [number, number, number, number] {
+    const m = this.sim.map;
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity;
+    for (const c of celdas) {
+      const x = m.xOf(c),
+        y = m.yOf(c);
+      if (x < x0) x0 = x;
+      if (y < y0) y0 = y;
+      if (x > x1) x1 = x;
+      if (y > y1) y1 = y;
+    }
+    return [x0, y0, x1, y1];
+  }
+
+  /** CAVA-03: ¿el cementerio queda apartado de lo de los vivos (y lo de los vivos, del cementerio)? */
+  private apartado(t: SalaTipo, z: number, celdas: readonly number[], excl: Sala | null): boolean {
+    const cem = t === SalaTipo.Cementerio;
+    if (!cem && !VIVOS.has(t)) return true;
+    const [ax0, ay0, ax1, ay1] = this.caja(celdas);
+    for (const o of this.salas) {
+      if (o === excl || o.z !== z || (cem ? !VIVOS.has(o.t) : o.t !== SalaTipo.Cementerio)) continue;
+      const [bx0, by0, bx1, by1] = this.caja(o.celdas);
+      const gx = Math.max(0, bx0 - ax1, ax0 - bx1),
+        gy = Math.max(0, by0 - ay1, ay0 - by1);
+      if (Math.max(gx, gy) <= APARTADO) return false;
+    }
+    return true;
+  }
+
+  /** Casillas que todavía faltan abrir en el nivel (las salas sin terminar, menos `excl`): cuentan como suelo junto. */
+  private pendiente(z: number, excl: Sala | null): number {
+    const m = this.sim.map;
+    let n = 0;
+    for (const s of this.salas) if (s !== excl && s.z === z && s.estado !== Estado.Hecha && s.t !== SalaTipo.Escalera) for (const c of s.celdas) if (m.tiles[c] !== Tile.Open) n++;
+    return n;
   }
 
   /**
@@ -283,7 +487,7 @@ export class Cava {
     const z = Math.floor(pie / plane);
     const px = pie % W,
       py = Math.floor((pie % plane) / W);
-    const [L, A] = t === SalaTipo.Dormir && mucho ? MEDIDA_MUCHO_DORMIR : MEDIDA[t];
+    const [L, A] = this.medida(t, mucho);
     const pl = planoOf(sim);
     const talleres = this.salas.filter((s) => s.t === SalaTipo.Taller && s.z === z);
     const dormir = this.salas.filter((s) => s.t === SalaTipo.Dormir && s.z === z);
@@ -292,8 +496,7 @@ export class Cava {
     const offs = [-(A >> 1), 0, -(A - 1)];
     const celdas: number[] = [];
     // Lo que ya se va a abrir en el nivel (salas sin terminar) cuenta como suelo junto, por las dudas.
-    let pendiente = 0;
-    for (const s of this.salas) if (s.z === z && s.estado !== Estado.Hecha && s.t !== SalaTipo.Escalera) for (const c of s.celdas) if (m.tiles[c] !== Tile.Open) pendiente++;
+    const pendiente = this.pendiente(z, null);
     // Sin `abierto`, la puerta sale solo del pie (la primera bajada: el pie todavía es roca).
     const R = abierto ? RADIO_SALAS : 0;
     for (let y = Math.max(1, py - R); y <= Math.min(H - 2, py + R); y++)
@@ -304,46 +507,21 @@ export class Cava {
         for (let d = 0; d < 4; d++) {
           const dx = DX[d],
             dy = DY[d];
-          // Perpendicular.
           const qx = -dy,
             qy = dx;
-          const door = o + dx + dy * W;
-          if (!this.cavable(door)) continue;
+          if (!this.cavable(o + dx + dy * W)) continue;
           for (const off of offs) {
-            celdas.length = 0;
-            celdas.push(door);
-            let ok = true;
-            // La sala y su anillo de roca: k = 0 (fila de la puerta) a L + 1; j = off − 1 a off + A.
-            for (let k = 0; k <= L + 1 && ok; k++)
-              for (let j = off - 1; j <= off + A && ok; j++) {
-                const xx = x + dx * (k + 1) + qx * j,
-                  yy = y + dy * (k + 1) + qy * j;
-                if (xx < 1 || yy < 1 || xx >= W - 1 || yy >= H - 1) {
-                  ok = false;
-                  break;
-                }
-                const i = z * plane + yy * W + xx;
-                if (k === 0 && j === 0) continue; // la puerta
-                const dentro = k >= 1 && k <= L && j >= off && j < off + A;
-                if (dentro) {
-                  if (!this.cavable(i)) ok = false;
-                  else celdas.push(i);
-                } else {
-                  // Anillo: roca, nada abierto (una sola puerta) ni de otra sala; el agua ya la miró `mojada`. Sin hongos:
-                  // los recolectan y abren un hueco que junta salas (y la sala grande se derrumba).
-                  const tt = m.tiles[i];
-                  if (!TILE_INFO[tt].solid || tt === Tile.Water || tt === Tile.Fungus || this.porCelda.has(i)) ok = false;
-                }
-              }
-            if (!ok) continue;
+            if (this.rect(z, x, y, d, off, L, A, celdas, null, true)) continue;
             if (junto < 0) junto = this.conexo(o, CONEXA_MAX + 1);
             if (junto + pendiente + celdas.length > CONEXA_MAX) continue;
-            // Puntaje: cerca de la bajada, según el plano, lejos del ruido; empates por la puerta y el orden.
+            if (!this.apartado(t, z, celdas, null)) continue;
+            // Puntaje: cerca de la bajada, según el plano, lejos del ruido; empates por la puerta y el orden. El
+            // cementerio, al revés: lo más lejos de la bajada que se pueda (apartado).
             const cx = x + dx * (1 + ((L + 1) >> 1)) + qx * (off + (A >> 1)),
               cy = y + dy * (1 + ((L + 1) >> 1)) + qy * (off + (A >> 1));
             const centro = z * plane + cy * W + cx;
             const dist = Math.max(Math.abs(cx - px), Math.abs(cy - py));
-            let s = 1000 - 8 * dist;
+            let s = t === SalaTipo.Cementerio ? 1000 + 4 * dist : 1000 - 8 * dist;
             const pv = pl ? pl.valor(SALA_PLANO[t], centro) : 0;
             s += pv;
             let lejos = true;
@@ -356,7 +534,7 @@ export class Cava {
             if (s > bs) {
               bs = s;
               const r2 = pv > 0 ? SalaRegla.Plano : lejos && ruido.length ? SalaRegla.LejosTaller : SalaRegla.RocaSana;
-              best = { celdas: celdas.slice(), r1: SalaRegla.CercaBajada, r2 };
+              best = t === SalaTipo.Cementerio ? { celdas: celdas.slice(), r1: SalaRegla.Apartado, r2: pv > 0 ? SalaRegla.Plano : SalaRegla.RocaSana } : { celdas: celdas.slice(), r1: SalaRegla.CercaBajada, r2 };
             }
           }
         }
@@ -511,6 +689,11 @@ export class Cava {
   planear(): void {
     const sim = this.sim;
     const m = sim.map;
+    // CAVA-03: el día que pasó (las comidas al raso de ayer dicen si hace falta el comedor).
+    this.fueraAyer = this.fuera;
+    this.fuera = 0;
+    this.enComedor = 0;
+    for (const [a, t] of this.intentos) if (sim.tick - t >= COMER_REINTENTO) this.intentos.delete(a);
     const pl = planoOf(sim);
     if (!pl || pl.nucleo < 0) return;
     this.mudar();
@@ -571,16 +754,39 @@ export class Cava {
     };
     let quiere: SalaTipo | null = null;
     let causa = "";
+    const abiertaDe = (t: SalaTipo) => abiertas.some((s) => s.t === t);
     if (pl.pideCurar() && !hay(SalaTipo.Curar)) {
       quiere = SalaTipo.Curar;
       causa = CAVA.causa.curar;
     } else if (g.arriba > 0 && sim.tick >= TICKS_PER_DAY && lleno()) {
       quiere = SalaTipo.Dormir;
       causa = hay(SalaTipo.Dormir) ? CAVA.causa.lleno(g.arriba) : CAVA.causa.arriba(g.arriba, g.pop);
-    } else if (hay(SalaTipo.Dormir) && !hay(SalaTipo.Despensa) && sim.stock.food > 0) {
+    }
+    // CAVA-03: el cementerio, cuando hay tumbas al raso o un muerto sin sepultura y ningún cementerio con lugar.
+    if (quiere === null && hay(SalaTipo.Dormir) && !abiertaDe(SalaTipo.Cementerio) && this.tumbaEn(-1) < 0) {
+      const raso = this.tumbasRaso();
+      const muertos = this.muertos();
+      if (raso > 0 || muertos > 0) {
+        quiere = SalaTipo.Cementerio;
+        causa = this.hechas(SalaTipo.Cementerio).length ? CAVA2.causa.lleno : raso > 0 ? CAVA2.causa.tumbas(raso) : CAVA2.causa.muerto;
+      }
+    }
+    if (quiere === null && hay(SalaTipo.Dormir) && !hay(SalaTipo.Despensa) && sim.stock.food > 0) {
       quiere = SalaTipo.Despensa;
       causa = CAVA.causa.despensa(Math.floor(sim.stock.food));
-    } else if (hay(SalaTipo.Despensa) && !hay(SalaTipo.Taller)) {
+    }
+    // CAVA-03: el comedor, cuando ayer comieron todos donde los agarró el hambre (o ya son muchos por comedor).
+    if (quiere === null && hay(SalaTipo.Despensa) && g.pop >= 4 && !abiertaDe(SalaTipo.Comedor)) {
+      const n = this.hechas(SalaTipo.Comedor).length;
+      if (n === 0 && this.fueraAyer >= g.pop) {
+        quiere = SalaTipo.Comedor;
+        causa = CAVA2.causa.comedor(this.fueraAyer);
+      } else if (n > 0 && g.pop > COMEDOR_POR * n && this.fueraAyer * 2 >= g.pop) {
+        quiere = SalaTipo.Comedor;
+        causa = CAVA2.causa.comedorMas(g.pop);
+      }
+    }
+    if (quiere === null && hay(SalaTipo.Despensa) && !hay(SalaTipo.Taller)) {
       const sa = stoneAgeOf(sim);
       const tallas = sa ? sa.tools : 0;
       if (tallas > 0 || g.pop >= 5) {
@@ -611,7 +817,7 @@ export class Cava {
     const keep: Sala[] = [];
     let quitar = this.salas.length - SALAS_MAX + 8;
     for (const s of this.salas) {
-      if (quitar > 0 && s.estado === Estado.Hecha && s.t !== SalaTipo.Escalera) {
+      if (quitar > 0 && s.estado === Estado.Hecha && !SIRVEN.has(s.t)) {
         quitar--;
         continue;
       }
@@ -854,6 +1060,15 @@ export class Cava {
   // ---------------------------------------------------------------- órdenes (desde la tarjeta, por obras.ts)
 
   quitar(pos: number): boolean {
+    const h = this.hechaPorCelda.get(pos);
+    if (!this.porCelda.has(pos) && h) {
+      // Un comedor o un cementerio abiertos: dejan de usarlo (lo cavado queda; las tumbas, también).
+      const k = this.salas.indexOf(h);
+      if (k >= 0) this.salas.splice(k, 1);
+      this.reindex();
+      this.sim.say(CAVA2.quitadaHecha(h.t));
+      return true;
+    }
     const s = this.porCelda.get(pos);
     if (!s) return false;
     this.dejar(s, true);
@@ -891,10 +1106,254 @@ export class Cava {
 
   /** "No aquí" sobre una sala (obras.ts ya pintó la zona): se deja sin veto propio (la zona ya veda). */
   noAqui(pos: number): boolean {
-    const s = this.porCelda.get(pos);
+    const s = this.porCelda.get(pos) ?? this.hechaPorCelda.get(pos);
     if (!s) return false;
+    if (s.estado === Estado.Hecha) {
+      this.salas.splice(this.salas.indexOf(s), 1);
+      this.reindex();
+      return true;
+    }
     this.dejar(s, false);
     return true;
+  }
+
+  // ---------------------------------------------------------------- CAVA-02: mover una sala
+
+  /**
+   * La prueba de Mover (no cambia nada): la sala de `pos` con la casilla `to` adentro, en las 4 direcciones y todos los
+   * corrimientos, con las reglas de siempre. La que cabe más centrada en `to`; si ninguna, lo que bloquea (la regla que
+   * falla más tarde, de la que más cerca quedó). null si en `pos` no hay sala.
+   */
+  probarMover(pos: number, to: number): PruebaMover | null {
+    const sim = this.sim;
+    const m = sim.map;
+    const s = this.porCelda.get(pos);
+    if (!s) return null;
+    const z = Number.isInteger(to) && to >= 0 && to < m.size ? m.zOf(to) : -1;
+    const no = (texto: string): PruebaMover => ({ ok: false, t: s.t, z, celdas: [], texto });
+    if (s.t === SalaTipo.Escalera) return no(CAVA2.noMover.bajada);
+    if (!this.movible(s)) return no(CAVA2.noMover.empezada);
+    if (z < 0) return no(CAVA2.aquiNo(CAVA2.por.borde));
+    const p0 = this.porNo(to, s, false);
+    if (p0) return no(CAVA2.aquiNo(CAVA2.por[p0]));
+    const W = m.w,
+      plane = W * m.h;
+    const tx = m.xOf(to),
+      ty = m.yOf(to);
+    const [L, A] = this.medida(s.t, this.autonomia() === Autonomia.Mucho);
+    const pie = this.pie();
+    const pl = planoOf(sim);
+    const desde = pie >= 0 ? pie : pl && pl.nucleo >= 0 ? pl.nucleo : -1;
+    // Lo que falta de una bajada pendiente cuenta como suelo para la puerta (el primer dormitorio sale de su pie).
+    const pies = new Set<number>();
+    for (const b of this.salas) if (b.t === SalaTipo.Escalera && b.estado !== Estado.Hecha && b.celdas[1] !== undefined) pies.add(b.celdas[1]);
+    const abierto = (i: number) => pies.has(i) || (m.walkable(i) && desde >= 0 && this.pf.reachable(desde, i));
+    const pendiente = this.pendiente(z, s);
+    const celdas: number[] = [];
+    let best: number[] | null = null;
+    let bd = Infinity;
+    let peor: Por = "puerta";
+    let ps = -1,
+      pd = Infinity;
+    const anotar = (por: Por, etapa: number, dist: number) => {
+      if (etapa > ps || (etapa === ps && dist < pd)) {
+        ps = etapa;
+        pd = dist;
+        peor = por;
+      }
+    };
+    for (let d = 0; d < 4; d++) {
+      const dx = DX[d],
+        dy = DY[d];
+      const qx = -dy,
+        qy = dx;
+      for (let k = 1; k <= L; k++)
+        for (let off = -(A - 1); off <= 0; off++)
+          for (let u = 0; u < A; u++) {
+            const j = off + u;
+            const x = tx - dx * (k + 1) - qx * j,
+              y = ty - dy * (k + 1) - qy * j;
+            // Qué tan centrada queda `to` (dos veces la distancia, para comparar con medios).
+            const dist = Math.abs(2 * k - (L + 1)) + Math.abs(2 * u - (A - 1));
+            if (x < 1 || y < 1 || x >= W - 1 || y >= m.h - 1) {
+              anotar("borde", 0, dist);
+              continue;
+            }
+            const r = this.rect(z, x, y, d, off, L, A, celdas, s, false);
+            if (r) {
+              anotar(r, r === "anillo" ? 1 : 0, dist);
+              continue;
+            }
+            const o = z * plane + y * W + x;
+            if (!abierto(o)) {
+              anotar("puerta", 2, dist);
+              continue;
+            }
+            if (this.conexo(o, CONEXA_MAX + 1) + pendiente + celdas.length > CONEXA_MAX) {
+              anotar("grande", 3, dist);
+              continue;
+            }
+            if (!this.apartado(s.t, z, celdas, s)) {
+              anotar("apartado", 4, dist);
+              continue;
+            }
+            if (dist < bd) {
+              bd = dist;
+              best = celdas.slice();
+            }
+          }
+    }
+    if (best) return { ok: true, t: s.t, z, celdas: best, texto: CAVA2.aquiSi(best.length) };
+    return no(CAVA2.aquiNo(CAVA2.por[peor]));
+  }
+
+  /** Mover (cimiento 13c): la sala de `pos` pasa a donde cabe con `to` adentro; si no cabe, la barra dice por qué. */
+  mover(pos: number, to: number): boolean {
+    const sim = this.sim;
+    const s = this.porCelda.get(pos);
+    const r = this.probarMover(pos, to);
+    if (!s || !r) return false;
+    if (!r.ok) {
+      sim.say(r.texto);
+      return false;
+    }
+    const m = sim.map;
+    for (const c of s.celdas)
+      if (this.marcadas.has(c)) {
+        if (m.marks[c] === Mark.Dig || m.marks[c] === Mark.Stair) m.clearMark(c);
+        this.marcadas.delete(c);
+      }
+    s.celdas = r.celdas;
+    s.z = r.z;
+    s.estado = Estado.Fantasma;
+    s.pide = 0;
+    s.inicio = sim.tick; // Mover es decidir: empiezan enseguida (como las obras)
+    s.r1 = SalaRegla.Jugador;
+    s.r2 = SalaRegla.Ninguna;
+    this.reindex();
+    this.anunciar(CAVA2.movida(s.t), s.celdas[0]);
+    return true;
+  }
+
+  // ---------------------------------------------------------------- CAVA-03: el comedor y el cementerio
+
+  /** Tumbas al raso (montículos y piedras fuera de un cementerio cavado). */
+  tumbasRaso(): number {
+    const vi = vistaOf(this.sim);
+    if (!vi) return 0;
+    let n = 0;
+    for (const o of vi.objs) if ((o.t === OBJ_TUMBA || o.t === OBJ_PIEDRA) && this.hechaPorCelda.get(o.pos)?.t !== SalaTipo.Cementerio) n++;
+    return n;
+  }
+
+  /** Muertos sin sepultura (N0 y N1). */
+  private muertos(): number {
+    const ag = this.sim.agents;
+    let n = 0;
+    for (let a = 0; a < ag.count; a++) if (ag.tier[a] !== Tier.Free && ag.activity[a] === Activity.Dead) n++;
+    return n;
+  }
+
+  /** ¿La casilla es de un cementerio cavado? (la tumba ahí es cavada, no un montículo) */
+  enCementerio(i: number): boolean {
+    return this.hechaPorCelda.get(i)?.t === SalaTipo.Cementerio;
+  }
+
+  /**
+   * El lugar libre de un cementerio abierto para una tumba, del fondo hacia la puerta, alcanzable desde `desde` (−1: no
+   * mira el alcance), o −1 si no hay. Lo pide el sitio ideal al llevar un difunto (`cementerioHook`).
+   */
+  tumbaEn(desde: number): number {
+    const sim = this.sim;
+    const m = sim.map;
+    const vi = vistaOf(sim);
+    for (const s of this.salas) {
+      if (s.t !== SalaTipo.Cementerio || s.estado !== Estado.Hecha) continue;
+      for (let k = s.celdas.length - 1; k >= 1; k--) {
+        const c = s.celdas[k];
+        if (m.tiles[c] !== Tile.Open || vi?.ocupa(c) || this.st.jobs.jobAt[c] >= 0 || m.marks[c] !== Mark.None) continue;
+        if (desde >= 0 && !this.pf.reachable(desde, c)) continue;
+        return c;
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * Con hambre (needs.ts, `st.comerHook`): si hay un comedor a COMER_PASOS o menos, va a comer ahí (true: ya va). Quien
+   * está en el comedor, en crisis o lo intentó hace poco come donde está (false).
+   */
+  irAComer(a: number): boolean {
+    if (!this.comedorCeldas.size) return false;
+    const sim = this.sim;
+    const ag = sim.agents;
+    const pos = ag.pos[a];
+    if (this.comedorCeldas.has(pos)) return false;
+    if (sim.people?.inBreak(ag.nameId[a])) return false;
+    const ex = this.st.extra;
+    if (ex.hasPath(a) && this.comedorCeldas.has(ex.pathGoal[a]) && ag.job[a] < 0) return true; // ya va
+    const t0 = this.intentos.get(a);
+    if (t0 !== undefined && sim.tick - t0 < COMER_REINTENTO) return false;
+    if (sim.tick !== this.camTick) {
+      this.camTick = sim.tick;
+      this.camN = 0;
+    }
+    if (this.camN >= COMER_CAMINOS_TICK) return false;
+    const m = sim.map;
+    const px = m.xOf(pos),
+      py = m.yOf(pos),
+      pz = m.zOf(pos);
+    let to = -1,
+      bd = Infinity;
+    for (const s of this.salas) {
+      if (s.t !== SalaTipo.Comedor || s.estado !== Estado.Hecha || s.celdas.length < 2) continue;
+      // Cada uno a su lugar (por su nombre): no se amontonan en la puerta.
+      const c = s.celdas[1 + (ag.nameId[a] % (s.celdas.length - 1))];
+      const d = Math.max(Math.abs(m.xOf(c) - px), Math.abs(m.yOf(c) - py)) + 4 * Math.abs(m.zOf(c) - pz);
+      if (d > COMER_PASOS || d >= bd || !m.walkable(c)) continue;
+      bd = d;
+      to = c;
+    }
+    if (to < 0 || !this.pf.reachable(pos, to)) return false;
+    this.camN++;
+    this.intentos.set(a, sim.tick);
+    const p = this.pf.path(pos, to, CAMA_NODOS);
+    if (!p || p.length === 0 || p.length > COMER_PASOS) return false;
+    releaseJob(sim, this.st, a);
+    ex.setPath(a, p, to);
+    ag.activity[a] = Activity.Walking;
+    if (!(this.hitos & H_COMIDA)) {
+      this.hitos |= H_COMIDA;
+      sim.say(CAVA2.primeraComida((sim.names[ag.nameId[a]] ?? "Alguien").split(" ")[0]));
+    }
+    return true;
+  }
+
+  /** Acaba de comer (needs.ts, `st.comioHook`): en el comedor alegra (y más si alguien come ahí a la vez); al raso, cuenta. */
+  comio(a: number): void {
+    const sim = this.sim;
+    const ag = sim.agents;
+    const pos = ag.pos[a];
+    const s = this.comedorCeldas.has(pos) ? this.hechaPorCelda.get(pos) : undefined;
+    const destino = s ? null : (zonasOf(sim)?.destino(pos) ?? null);
+    if (!s && destino !== "comer") {
+      this.fuera++;
+      return;
+    }
+    const people = sim.people;
+    if (!people) return;
+    const pid = ag.nameId[a];
+    people.addThought(pid, "comio_en_comedor");
+    if (!s) return;
+    this.enComedor++;
+    const celdas = new Set(s.celdas);
+    // Sin `tierLists`: lo llaman desde el bucle de necesidades, que recorre esa lista.
+    for (let b = 0; b < ag.count; b++) {
+      if (b !== a && ag.tier[b] !== Tier.Free && ag.activity[b] === Activity.Eating && celdas.has(ag.pos[b])) {
+        people.addThought(pid, "comio_con_los_suyos");
+        break;
+      }
+    }
   }
 
   // ---------------------------------------------------------------- guardado
@@ -911,6 +1370,10 @@ export class Cava {
       nextId: this.nextId,
       mudaDia: this.mudaDia,
       arriba: this.arriba,
+      fuera: this.fuera,
+      fueraAyer: this.fueraAyer,
+      enComedor: this.enComedor,
+      intentos: [...this.intentos].sort((a, b) => a[0] - b[0]),
     };
     const u8 = new TextEncoder().encode(JSON.stringify(o));
     return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
@@ -926,7 +1389,7 @@ export class Cava {
       if (!Array.isArray(r) || r.length < 11) continue;
       const t = int(r[1]);
       const celdas = Array.isArray(r[10]) ? (r[10] as unknown[]).filter(ok) : [];
-      if (t < SalaTipo.Escalera || t > SalaTipo.Curar || !celdas.length) continue;
+      if (t < SalaTipo.Escalera || t > SalaTipo.Cementerio || !celdas.length) continue;
       const e = int(r[3]);
       this.salas.push({ id: int(r[0]), t, z: int(r[2]), estado: (e >= 0 && e <= 2 ? e : 0) as Estado, dia: int(r[4]), inicio: int(r[5]), pide: r[6] === 1 ? 1 : 0, r1: int(r[7]) as SalaRegla, r2: int(r[8]) as SalaRegla, causa: typeof r[9] === "string" ? r[9] : "", celdas });
     }
@@ -938,6 +1401,10 @@ export class Cava {
     this.nextId = Math.max(1, o.nextId | 0);
     this.mudaDia = o.mudaDia | 0;
     this.arriba = o.arriba | 0;
+    this.fuera = (o.fuera ?? 0) | 0;
+    this.fueraAyer = (o.fueraAyer ?? 0) | 0;
+    this.enComedor = (o.enComedor ?? 0) | 0;
+    this.intentos = new Map((o.intentos ?? []).filter((v) => Array.isArray(v) && Number.isInteger(v[0]) && v[0] >= 0 && Number.isInteger(v[1])));
     this.reindex();
   }
 }
@@ -945,7 +1412,7 @@ export class Cava {
 /** Valida un bloque "cava" (lanza si está dañado). */
 export function parseCavaBlob(buf: ArrayBuffer): SavedBlock {
   const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as Partial<SavedBlock>;
-  if (!o || typeof o !== "object" || o.v !== FORMAT) throw new Error("bloque de la colonia que cava inválido");
+  if (!o || typeof o !== "object" || (o.v !== FORMAT && o.v !== 1)) throw new Error("bloque de la colonia que cava inválido");
   const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
   const num = (v: unknown, d: number) => (typeof v === "number" ? v : d);
   return {
@@ -959,6 +1426,10 @@ export function parseCavaBlob(buf: ArrayBuffer): SavedBlock {
     nextId: num(o.nextId, 1),
     mudaDia: num(o.mudaDia, -1),
     arriba: num(o.arriba, 0),
+    fuera: num(o.fuera, 0),
+    fueraAyer: num(o.fueraAyer, 0),
+    enComedor: num(o.enComedor, 0),
+    intentos: arr<[number, number]>(o.intentos),
   };
 }
 
@@ -981,7 +1452,15 @@ export function installCava(sim: Sim, st: SystemsState, pf: PathFinder): Cava {
       noAqui: (p) => cv.noAqui(p),
       nivel: (z, out) => cv.nivel(z, out),
       enMarcha: () => cv.enMarcha(),
+      mover: (p, to) => cv.mover(p, to),
     };
+  // CAVA-03: ir a comer al comedor, lo que alegra comer ahí, el cementerio para los entierros y la tumba cavada.
+  st.comerHook = (a) => cv.irAComer(a);
+  st.comioHook = (a) => cv.comio(a);
+  const si = sitioOf(sim);
+  if (si) si.cementerioHook = (desde) => cv.tumbaEn(desde);
+  const vi = vistaOf(sim);
+  if (vi) vi.tumbaCavadaHook = (i) => cv.enCementerio(i);
   sim.addSystem({ name: "cava", period: TICKS_PER_DAY, offset: (TICKS_PER_DAY - CAVA_TICK) % TICKS_PER_DAY, run: () => cv.planear() });
   sim.addSystem({ name: "cava-validar", period: CAVA_VALIDAR, offset: 17, run: () => cv.validar() });
   sim.saveHooks.set(CAVA_BLOB, () => cv.serialize());
