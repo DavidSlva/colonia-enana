@@ -51,6 +51,7 @@ const Z_HUERTO = Zona.Huerto;
 const Z_NUCLEO = Zona.Nucleo;
 const Z_TALLER = Zona.Taller;
 const Z_TUMBAS = Zona.Tumbas;
+const Z_CURAR = Zona.Curar;
 const C_AGUA_CERCA = Causa.AguaCerca;
 const C_APARTADO = Causa.Apartado;
 const C_CENTRO = Causa.Centro;
@@ -125,6 +126,10 @@ const ZONA_DE_TIPO: Readonly<Record<string, Zona>> = {
   acequia: Z_AGUA,
   cisterna: Z_AGUA,
   tumba: Z_TUMBAS,
+  // Z1: lo de curar (las camas de curar y el rincón del curandero los pone E1).
+  curar: Z_CURAR,
+  cama_cura: Z_CURAR,
+  rincon_cura: Z_CURAR,
 };
 
 /** ¿Choca lo que se quiere poner (fila) con la zona donde cae (columna)? (dormir en la despensa, la tumba en el núcleo) */
@@ -135,11 +140,12 @@ const CHOCA: Readonly<Record<number, readonly number[]>> = {
   [Z_TALLER]: [Z_DORMIR, Z_TUMBAS],
   [Z_HUERTO]: [Z_DORMIR, Z_TUMBAS, Z_NUCLEO, Z_DESPENSA],
   [Z_AGUA]: [],
-  [Z_TUMBAS]: [Z_NUCLEO, Z_DORMIR, Z_DESPENSA, Z_TALLER, Z_HUERTO, Z_AGUA],
+  [Z_TUMBAS]: [Z_NUCLEO, Z_DORMIR, Z_DESPENSA, Z_TALLER, Z_HUERTO, Z_AGUA, Z_CURAR],
+  [Z_CURAR]: [Z_TUMBAS, Z_TALLER, Z_DESPENSA, Z_AGUA, Z_HUERTO],
 };
 
 /** Tipos que no pueden tener agua cerca (la zona se quita si el agua entra). */
-const SECOS: readonly number[] = [Z_DORMIR, Z_DESPENSA, Z_TALLER, Z_TUMBAS];
+const SECOS: readonly number[] = [Z_DORMIR, Z_DESPENSA, Z_TALLER, Z_TUMBAS, Z_CURAR];
 /** Los ejes de pasillo no castigan a lo que va junto al agua o al campo. */
 const SIN_PASO = new Set<string>(["acequia", "pozo", "nasa", "huerto", "cisterna"]);
 
@@ -199,11 +205,14 @@ interface Resumen {
   inb: Uint8Array;
   luz: Uint8Array;
   humo: Uint8Array;
+  /** Z1: casillas de zonas Aquí no o No pasar del jugador (la parcela no es del plano). */
+  veda: Uint8Array;
   /** Lo que ya está en la parcela: 0 nada, el tipo de zona (1..7), G_RESERVA o G_VETO. */
   g: Uint8Array;
 }
 
-const G_RESERVA = 8;
+/** Códigos de `Resumen.g` que no son zonas (Z1: pasaron de 8 y 9 a 10 y 11 para dejar el 8 a Zona.Curar; no se guardan). */
+const G_RESERVA = 10;
 /** La parcela y sus cuatro vecinas. */
 const CRUZ: readonly [number, number][] = [
   [0, 0],
@@ -212,7 +221,7 @@ const CRUZ: readonly [number, number][] = [
   [0, 1],
   [-1, 0],
 ];
-const G_VETO = 9;
+const G_VETO = 11;
 
 const T_AGUA: number = Tile.Water,
   T_ROCA: number = Tile.Rock,
@@ -254,6 +263,10 @@ export class Plano {
   version = 0;
   private idx = new Map<number, number>();
   private R = R_BASE;
+  /** Z1 (src/core/zonas): las zonas del jugador que el plano respeta; null sin el módulo. No se guarda. */
+  zonasHook: ZonasPlano | null = null;
+  /** Z1 → E1: ¿la colonia necesita la parcela de curar (Zona.Curar)? Lo cambia la enfermería; sin ella, nunca. */
+  pideCurar: () => boolean = () => false;
 
   constructor(private readonly sim: Sim) {}
 
@@ -318,7 +331,7 @@ export class Plano {
   tile(i: number): PlanoTile | null {
     const p = this.parcela(i);
     if (!p) return null;
-    const veto = this.vetos.has(clave(p.z, p.px, p.py));
+    const veto = this.vetos.has(clave(p.z, p.px, p.py)) || (this.zonasHook !== null && this.zonasHook.zonaEn(i) === "noaqui");
     const zo = this.zonaEn(i);
     if (!zo && !veto) return null;
     if (!zo) return { zona: "", que: PLANO.vetoTarjeta, porque: [], tipo: 0, veto: true, proxima: false, nucleo: false };
@@ -469,6 +482,7 @@ export class Plano {
       inb: new Uint8Array(n),
       luz: new Uint8Array(n),
       humo: new Uint8Array(n),
+      veda: new Uint8Array(n),
       g: new Uint8Array(n),
     };
     const W = m.w,
@@ -481,6 +495,8 @@ export class Plano {
     const ob = obrasOf(sim);
     const prohib = ob?.prohibidas;
     const hayProhib = !!prohib && prohib.size > 0;
+    // Z1: las zonas del jugador (sin zonas, null: la pasada es la de siempre).
+    const zh = this.zonasHook !== null && this.zonasHook.hay() ? this.zonasHook : null;
     // Hogueras encendidas del nivel (luz).
     const lit: number[] = [];
     const sa = stoneAgeOf(sim);
@@ -500,7 +516,8 @@ export class Plano {
           stair = 0,
           hearth = 0,
           mk = 0,
-          inb = 0;
+          inb = 0,
+          veda = 0;
         const ya = y0 < 0 ? 0 : y0,
           yb = y0 + PARCELA > H ? H : y0 + PARCELA,
           xa = x0 < 0 ? 0 : x0,
@@ -520,6 +537,12 @@ export class Plano {
             }
             const mm = marks[i];
             if ((mm !== 0 && pisaMarca(mm)) || (hayProhib && prohib!.has(i))) mk++;
+            if (zh !== null) {
+              // Huerto del jugador: la parcela es del huerto (como un bancal hecho); Aquí no y No pasar: no es del plano.
+              const zk = zh.zonaEn(i);
+              if (zk === "huerto") farm++;
+              else if (zk === "noaqui" || zk === "nopasar") veda++;
+            }
           }
         }
         inb = (yb - ya) * (xb - xa);
@@ -530,7 +553,8 @@ export class Plano {
         r.farm[k] = farm;
         r.stair[k] = stair;
         r.hearth[k] = hearth;
-        r.marc[k] = mk;
+        r.marc[k] = mk + veda;
+        r.veda[k] = veda;
         r.inb[k] = inb;
         r.wet[k] = water > 0 ? 1 : 0;
         // Luz: el centro de la parcela a HEARTH_RADIUS + 1 o menos de una hoguera encendida.
@@ -618,6 +642,7 @@ export class Plano {
       if (this.vetos.has(clave(zo.z, zo.px, zo.py))) continue;
       const r = res.get(zo.z);
       const k = r ? at(zo.z, zo.px, zo.py) : -1;
+      if (r && k >= 0 && r.veda[k] > 0 && !(zo.t === Z_NUCLEO && zo.px === 0 && zo.py === 0)) continue; // Z1: zona tuya encima
       if (r && k >= 0 && SECOS.includes(zo.t) && r.water[k] > 0) {
         if (!zo.res) dichas.push(PLANO.agua(zo.t));
         continue;
@@ -741,6 +766,25 @@ export class Plano {
           if (vecinas(r, px, py, esDormir)) add(-25, C_NINGUNA);
           if (!sameZ) add(-10, C_NINGUNA);
           break;
+        case Z_CURAR: {
+          // Z1 (regla "Zona.Curar"): pegada al núcleo, seca, sin humo, lejos de las tumbas y del taller (la tina), con agua cerca.
+          if (r.wet[k] || r.humo[k] || r.farm[k] || !(r.open[k] > 0 || vecinas(r, px, py, zona))) return NaN;
+          if (vecinas(r, px, py, (g) => g === Z_TUMBAS)) return NaN;
+          add(d === 1 ? 60 : d === 2 ? 30 : 0, C_CERCA_NUCLEO);
+          add(10, C_SECO);
+          let agua = false;
+          for (let dy = -1; dy <= 1 && !agua; dy++)
+            for (let dx = -1; dx <= 1; dx++)
+              if (Math.abs(px + dx) <= R && Math.abs(py + dy) <= R && r.water[(py + dy + R) * L + px + dx + R]) {
+                agua = true;
+                break;
+              }
+          if (agua) add(30, C_AGUA_CERCA);
+          if (vecinas(r, px, py, esTaller)) add(-25, C_NINGUNA);
+          else add(12, C_LEJOS_RUIDO);
+          if (!sameZ) add(-20, C_NINGUNA);
+          break;
+        }
         case Z_TUMBAS:
           if (r.wet[k] || r.beds[k] || r.farm[k] || r.hearth[k] || d < 2) return NaN;
           if (!(r.open[k] > 0 || r.stair[k] > 0 || vecinas(r, px, py, zona))) return NaN;
@@ -816,6 +860,8 @@ export class Plano {
       [Z_DORMIR, Math.max(1, Math.ceil(pop / 5))],
       [Z_TALLER, 1 + Math.floor(pop / 12) + (era >= 2 ? 1 : 0)],
       [Z_TUMBAS, pop >= 3 ? 1 : 0],
+      // Z1: la parcela de curar, solo cuando la enfermería la pide (sin ella, el plano es el de siempre).
+      [Z_CURAR, this.pideCurar() ? 1 : 0],
     ];
     const nuevas: ZonaPlano[] = [];
     for (const [t, n] of need) {
@@ -880,13 +926,21 @@ export class Plano {
     if (!p || Math.abs(p.px) > 31 || Math.abs(p.py) > 31) return;
     if (p.px === 0 && p.py === 0 && p.z === this.sim.map.zOf(this.nucleo)) return;
     const k = clave(p.z, p.px, p.py);
+    // Z1 (decisión "Zonas del jugador, tramo Z1"): con las zonas instaladas, ⊘ Aquí no pone la parcela entera en la
+    // zona Aquí no del jugador (la misma que la de las obras y la de la tira 🗺 Zonas: un solo "Aquí no"); los vetos de
+    // antes siguen valiendo y Permitir los quita de las dos partes.
+    const m = this.sim.map;
+    const x0 = m.xOf(this.nucleo) + p.px * PARCELA - MITAD,
+      y0 = m.yOf(this.nucleo) + p.py * PARCELA - MITAD;
+    const zh = this.zonasHook;
     if (act === "noaqui") {
       if (this.vetos.has(k)) return;
-      this.vetos.add(k);
+      if (!(zh !== null && zh.noAqui(p.z, x0, y0, x0 + PARCELA - 1, y0 + PARCELA - 1, true))) this.vetos.add(k);
       this.generar();
       this.version++;
     } else if (act === "permitir") {
-      if (!this.vetos.delete(k)) return;
+      const z1 = zh !== null && zh.noAqui(p.z, x0, y0, x0 + PARCELA - 1, y0 + PARCELA - 1, false);
+      if (!this.vetos.delete(k) && !z1) return;
       this.version++;
     }
   }
@@ -935,7 +989,7 @@ export class Plano {
     this.fuego = o.fuego === 1;
     const int = (v: unknown) => (Number.isInteger(v) ? (v as number) : 0);
     this.zonas = o.zonas
-      .filter((r) => Array.isArray(r) && r.length >= 8 && int(r[3]) >= Z_NUCLEO && int(r[3]) <= Z_TUMBAS && int(r[0]) >= 0 && int(r[0]) < m.d && Math.abs(int(r[1])) <= 31 && Math.abs(int(r[2])) <= 31)
+      .filter((r) => Array.isArray(r) && r.length >= 8 && int(r[3]) >= Z_NUCLEO && int(r[3]) <= Z_CURAR && int(r[0]) >= 0 && int(r[0]) < m.d && Math.abs(int(r[1])) <= 31 && Math.abs(int(r[2])) <= 31)
       .map((r) => ({ z: int(r[0]), px: int(r[1]), py: int(r[2]), t: int(r[3]) as Zona, c1: int(r[4]) as Causa, c2: int(r[5]) as Causa, dia: int(r[6]), res: r[7] === 1 ? 1 : 0 }));
     this.vetos = new Set(o.vetos.filter((k) => Number.isInteger(k)));
     this.card = o.card;
@@ -1000,4 +1054,14 @@ export function installPlano(sim: Sim, st: SystemsState): Plano {
   sim.addSystem({ name: "plano", period: TICKS_PER_DAY, offset: (TICKS_PER_DAY - PLANO_TICK) % TICKS_PER_DAY, run: () => void pl.generar() });
   sim.saveHooks.set(PLANO_BLOB, () => pl.serialize());
   return pl;
+}
+
+/** Z1 (src/core/zonas/index.ts): lo que el plano lee de las zonas del jugador. */
+export interface ZonasPlano {
+  /** ¿Hay alguna zona de suelo del jugador? (sin ninguna, la pasada no pregunta casilla por casilla) */
+  hay(): boolean;
+  /** La zona del jugador en la casilla (null: ninguna). */
+  zonaEn(i: number): "huerto" | "noaqui" | "nopasar" | "adentro" | null;
+  /** ⊘ Aquí no (on) o Permitir sobre un rectángulo del nivel z. false si no cupo o no cambió nada. */
+  noAqui(z: number, x0: number, y0: number, x1: number, y1: number, on: boolean): boolean;
 }

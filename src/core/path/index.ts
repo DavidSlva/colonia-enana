@@ -161,6 +161,12 @@ export class PathFinder {
   private cut = false;
   /** Vecinos de la casilla actual (máximo 6). */
   private readonly nb = new Int32Array(6);
+  /**
+   * Zonas del jugador (Z1, src/core/zonas): costo extra de entrar a cada casilla ("No pasar"), o null (lo de siempre,
+   * sin ningún costo de más). El A* lo suma al paso (sigue siendo admisible: todo paso cuesta al menos 1) y `nearest` no
+   * entra desde afuera a una casilla con costo. Lo pone y lo quita el módulo de zonas; huir lo apaga (`sinEvitar`).
+   */
+  evitar: PagedI32 | null = null;
 
   readonly stats: PathStats = {
     recomputes: 0,
@@ -665,6 +671,7 @@ export class PathFinder {
     const gen = this.nextGen();
     const stamp = this.stamp, closed = this.closedStamp, g = this.g, parent = this.parent;
     const cap = this.slotCap;
+    const ev = this.evitar;
     this.overflow = false;
 
     const tx = to % w, ty = ((to - tx) / w) % h, tz = Math.floor(to / plane);
@@ -696,11 +703,12 @@ export class PathFinder {
         this.cut = true;
         break;
       }
-      const gc = g[sc] + 1;
+      const gc1 = g[sc] + 1;
       const k = this.fillNeighbors(c);
       for (let q = 0; q < k; q++) {
         const j = nb[q];
         if (cg !== 0 && corr[this.dense(region.get(j))] !== cg) continue;
+        const gc = ev === null ? gc1 : gc1 + ev.get(j);
         const pj = j >>> PAGE_SHIFT;
         let sj: number;
         if (pj === pc) sj = (sc & ~PAGE_MASK) | (j & PAGE_MASK);
@@ -875,6 +883,7 @@ export class PathFinder {
     const gen = this.nextGen();
     const stamp = this.stamp, parent = this.parent;
     const cap = this.slotCap;
+    const ev = this.evitar;
     this.overflow = false;
     const sf = this.slot(from);
     if (sf < 0) {
@@ -891,8 +900,11 @@ export class PathFinder {
       const pc = c >>> PAGE_SHIFT;
       const bc = pageSlot[pc] << PAGE_SHIFT;
       const k = this.fillNeighbors(c);
+      // Zonas (Z1): no se entra a "No pasar" desde afuera (quien ya está adentro sale por donde pueda).
+      const fuera = ev === null || ev.get(c) === 0;
       for (let s = 0; s < k; s++) {
         const j = nb[s];
+        if (fuera && ev !== null && ev.get(j) !== 0) continue;
         const pj = j >>> PAGE_SHIFT;
         let sj: number;
         if (pj === pc) sj = bc | (j & PAGE_MASK);
@@ -924,6 +936,18 @@ export class PathFinder {
     }
     this.stats.lastExpanded = head;
     return null;
+  }
+
+  /** Corre `f` sin el costo de las zonas (huir, rescatar: "No pasar" no frena a quien huye). */
+  sinEvitar<T>(f: () => T): T {
+    const ev = this.evitar;
+    if (ev === null) return f();
+    this.evitar = null;
+    try {
+      return f();
+    } finally {
+      this.evitar = ev;
+    }
   }
 
   /** Reconstruye el camino (sin el origen) siguiendo `parent`. */

@@ -213,6 +213,8 @@ export function vistaOf(sim: Sim): Vista | undefined {
 export class Vista {
   /** Ficha 15 (plano.ts): puntos del plano de la colonia para poner un objeto de tipo `tipo` en `i` (lo pone el plano). */
   planoHook: ((tipo: string, i: number) => number) | null = null;
+  /** Z1 (src/core/zonas): ¿la casilla está en una zona del jugador donde no se pone nada solo? null sin zonas. */
+  zonaHook: ((i: number) => boolean) | null = null;
   /** Hogueras (casillas) con luz toda la noche, ordenadas. */
   velar: number[] = [];
   private velarSet = new Set<number>();
@@ -806,7 +808,7 @@ export class Vista {
   /** ¿La tabla puede estar en la casilla? Suelo libre, sin marca, sin obra, sin hoguera ni escalera. */
   private libre(i: number): boolean {
     const m = this.sim.map;
-    return m.tiles[i] === Tile.Open && m.marks[i] === Mark.None && !obrasOf(this.sim)?.obraAt(i);
+    return m.tiles[i] === Tile.Open && m.marks[i] === Mark.None && !obrasOf(this.sim)?.obraAt(i) && (this.zonaHook === null || !this.zonaHook(i));
   }
 
   /** ¿Libre y sin otro objeto del saber (ni la tabla)? */

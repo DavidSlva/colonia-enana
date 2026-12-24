@@ -88,7 +88,7 @@ export class Flight {
       if (!still) continue;
       this.home[a] = -1;
       if (home === ag.pos[a] || !sim.map.walkable(home)) continue;
-      const p = this.pf.path(ag.pos[a], home);
+      const p = this.pf.sinEvitar(() => this.pf.path(ag.pos[a], home)); // Z1: huir no mira "No pasar"
       if (p) {
         ex.setPath(a, p, home);
         ag.activity[a] = Activity.Walking;
@@ -121,7 +121,7 @@ export class Flight {
     this.cy = n > 0 ? Math.floor(sy / n) : py;
     this.minD = Math.max(Math.abs(px - this.cx), Math.abs(py - this.cy)) + FLEE_DISTANCE;
     this.fled[a] = 1;
-    const p = this.pf.nearest(pos, this.goal, FLEE_MAX_NODES);
+    const p = this.pf.sinEvitar(() => this.pf.nearest(pos, this.goal, FLEE_MAX_NODES));
     if (!p || p.length === 0) return; // encerrado: se queda donde está
     this.home[a] = pos;
     this.st.extra.setPath(a, p, p[p.length - 1]);
