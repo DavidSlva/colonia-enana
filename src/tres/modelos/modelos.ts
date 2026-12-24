@@ -66,3 +66,6 @@ MODELOS.push(dioses);
 // (src/tres/modelos/caos.ts; lee `Snapshot.incendio`).
 import { caos } from "./caos";
 MODELOS.push(caos);
+// 8e, tramo C5e: los trofeos colgados sobre la repisa (src/tres/modelos/trofeos.ts, `Snapshot.trofeos3d`).
+import { trofeos } from "./trofeos";
+MODELOS.push(trofeos);

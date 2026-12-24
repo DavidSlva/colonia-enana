@@ -203,7 +203,7 @@ export const MATERIALES: readonly MaterialObjeto[] = [
   { id: "pluma", nombre: "pluma de zahorillo", puntos: 1, causa: "pluma de zahorillo, que guía la flecha", tinte: Tinte.Fibra, dura: 100, mat: Mat.None, escogido: false, sp: 11 },
   { id: "cuerno_espiral", nombre: "cuerno espiral", puntos: 3, causa: "cuerno espiral de albadón", tinte: Tinte.Hueso, dura: 300, mat: Mat.None, escogido: false, sp: 21, conNombre: true, esencia: { de: "cielo", n: 2 } },
   { id: "crin_blanca", nombre: "crin blanca", puntos: 3, causa: "crin blanca de albadón", tinte: Tinte.Fibra, dura: 200, mat: Mat.None, escogido: false, sp: 21, conNombre: true, esencia: { de: "cielo", n: 1 } },
-  { id: "restos_grande", nombre: "restos de una Grande", puntos: 3, causa: "restos de una Grande", tinte: Tinte.Hueso, dura: 300, mat: Mat.None, escogido: false, sp: -1, conNombre: true },
+  { id: "restos_grande", nombre: "restos de una Grande", puntos: 3, causa: "restos de una Grande", tinte: Tinte.Hueso, dura: 300, mat: Mat.None, escogido: false, sp: -1, conNombre: true, esencia: { de: "sueno", n: 2 } },
   // Fase 10, tramo 10·0 (agregar al final; contrato en src/core/edades/api.ts, `METALES`): los metales del Bronce y del
   // Hierro que faltaban (bronce y acero ya están arriba). Datos sin abrir: nadie los hace hasta 10a y 10g. Tintes 12 a
   // 14 de A_GEAR, reservados (el bronce de arsénico usa el del bronce).
@@ -681,4 +681,21 @@ export const PIEZAS_CRIATURA = {
   /** El trofeo dicho en la crónica y el registro: "el cuerno espiral", "la crin blanca", "los restos de Zadriyi". */
   dicho: (id: string, grande?: string) =>
     id === "cuerno_espiral" ? "el cuerno espiral" : id === "crin_blanca" ? "la crin blanca" : `los restos de ${grande ?? "una Grande"}`,
+};
+
+/**
+ * Fase 8e, tramo C5e: la raspadura del trofeo para la olla (criaturas/piezas.ts y magia/mezcla.ts). Cada raspadura
+ * baja la vida de la pieza un paso (`RASPA_PASO`): así queda guardada en la pieza misma, sin bloque nuevo, y nunca
+ * llega a "por romperse" (después de la última queda en la mitad). `raspadurasDe` las cuenta desde la vida que queda.
+ */
+export const RASPA_TOPE = 3;
+export const raspaPaso = (max: number, n: number): number => Math.max(1, Math.floor(max / (2 * Math.max(1, n))));
+export const raspadurasDe = (dur: number, max: number, n: number): number =>
+  Math.max(0, Math.min(RASPA_TOPE, Math.round(Math.max(0, max - dur) / raspaPaso(max, n))));
+export const TROFEO_RASPA = {
+  /** La línea de la tarjeta del trofeo raspado (≤ 80). */
+  tarjeta: (r: number, quedan: number) =>
+    quedan > 0 ? `Raspado ${r === 1 ? "1 vez" : `${r} veces`} para la olla: le queda para ${quedan}.` : "Raspado del todo: ya no da esencia.",
+  /** Lo que la olla saca del trofeo: "raspadura del cuerno espiral Xyz". */
+  material: (dicho: string, w: string) => `raspadura de${dicho.startsWith("el ") ? "l " + dicho.slice(3) : " " + dicho}${w ? ` ${w}` : ""}`,
 };

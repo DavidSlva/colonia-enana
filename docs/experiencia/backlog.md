@@ -1686,6 +1686,8 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - ✅ (rama `criaturas-c5bcd`) **C5b · El precio de lo raro** · S · cláusula en `comercio/valor.ts` para la materia de criatura (la seda, la cera, el cuerno espiral). Depende de C5.
 - ✅ (rama `criaturas-c5bcd`) **C5c · Piel blanca y escama en las piezas** · M · la piel blanca como abrigo de la 6g y la quitina y la escama en placa como armadura de la 9c (formas que acepten esos materiales). Depende de C5 y 9c.
 - ✅ (rama `criaturas-c5bcd`) **C5d · Piezas con nombre de criatura** · S · el cuerno espiral, la crin blanca y los restos de una Grande como piezas con nombre (`conNombre`) al cazarlas (C4).
+- ✅ (rama `c5-pendientes`) **C5e · Lo que faltó de C5b–d** · M · el trofeo 3D en la pared sobre la repisa (ficha V9), la raspadura del trofeo para la olla (la esencia del albadón y el sueño de las Grandes, con su precio dicho antes) y la materia de bestia en las caravanas propias con lo que cuentan al volver. Decisión "Fase 8e, tramo C5e"; pruebas en `criaturas/trofeos.test.ts`.
+- **C5f · Pendiente:** los restos de una Grande como piezas útiles (hueso colosal, diente) y el trato con bestias (Hierro).
 
 ### CAVA-01 · La colonia baja y abre sus salas sola (pedido de David, 2026-12-24) · P1 · M
 - David: *"siento que los aldeanos no toman la iniciativa solos de comenzar a construir en un nivel abajo cuando por ejemplo estamos arriba al iniciar partida nueva, debo construir yo escaleras para que inicien?"* → "Sí, que excaven solos".
