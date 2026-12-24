@@ -45,7 +45,7 @@ export const LUGARES_DEF: Readonly<Record<LugarPoderK, { nombre: string; particu
 export const BREBAJES_DEF: Readonly<Record<BrebajeK, { nombre: string; esencia: readonly Esfera[]; efecto: string }>> = {
   unguento: { nombre: "Ungüento", esencia: ["hongos", "agua"], efecto: "Una herida baja un tramo." },
   ojo: { nombre: "Brebaje del ojo", esencia: ["oscuridad", "profundidad"], efecto: "Ve en lo oscuro cinco días: cava lo hondo sin antorcha." },
-  aguante: { nombre: "Brebaje del aguante", esencia: ["montana", "fuego"], efecto: "Frío y fatiga no le pesan tres días." },
+  aguante: { nombre: "Brebaje del aguante", esencia: ["montana", "fuego", "cielo"], efecto: "Frío y fatiga no le pesan tres días." },
   sueno_hondo: { nombre: "Sueño hondo", esencia: ["sueno"], efecto: "Descansa dos noches en una." },
 };
 
@@ -330,3 +330,14 @@ export const MAGIA_MD4 = {
     otroNada: "Contestó {c.nombre}, que nadie llamó, y habló de cosas que nadie entiende.",
   },
 } as const;
+
+/**
+ * Fase 8e, tramo C5e: la raspadura de un trofeo para un brebaje (magia/mezcla.ts con criaturas/piezas.ts). El precio se
+ * dice en la carta antes de decidir; al rasparlo, la crónica (≤ 100) y lo que siente su dueño.
+ */
+export const MAGIA_TROFEO = {
+  /** Se suma a la carta del brebaje (con el resto, ≤ 230). */
+  pedir: (dueno: string) => (dueno ? ` Lo raspan: queda marcado y a ${dueno} le dolerá.` : " Lo raspan: queda marcado para siempre."),
+  cronica: (quien: string, trofeo: string, brebaje: string) => `${quien} raspó ${trofeo} para ${brebaje}.`,
+  duele: "Rasparon su trofeo",
+};

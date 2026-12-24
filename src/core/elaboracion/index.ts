@@ -55,7 +55,7 @@ import {
 } from "../../content/formas";
 import { gradoDe6, porque, puntosAnimo, puntosCostumbre, suerte, type CausaCtx } from "./calidad";
 import { EstadoOficios, oficiosDia, responderMaterial, mueblesDe, cuadrarMantas, TINA_DIAS } from "./oficios";
-import { ARMAS_DESDE, Arma, placaVista, armaDe, ABRIGO_BLANCO_PIELES, ABRIGO_BLANCO_PTS, FORMA_TROFEO, MAT_PIEL_BLANCA, MAT_RESTOS_GRANDE, PIEZAS_CRIATURA } from "../../content/formas";
+import { ARMAS_DESDE, Arma, placaVista, armaDe, ABRIGO_BLANCO_PIELES, ABRIGO_BLANCO_PTS, FORMA_TROFEO, MAT_PIEL_BLANCA, MAT_RESTOS_GRANDE, PIEZAS_CRIATURA, raspadurasDe, TROFEO_RASPA } from "../../content/formas";
 import { instalarArmas, ARMERO, FAM_ARMAS } from "./armas";
 import { OBJ_ARMERO } from "../systems/vista";
 
@@ -2377,6 +2377,10 @@ export class Elaboracion {
       out.hecho = PIEZAS_CRIATURA.trofeoExtra(autor || "alguien", de, anio);
       out.porque = `${gradoDe(f, g)[0].toUpperCase()}${gradoDe(f, g).slice(1)}: ${MATERIALES[this.mat[k]]?.causa ?? "de una bestia"}; no lo hizo la mano.`;
       delete out.extra;
+      // C5e: lo que se raspó para la olla queda en la pieza (criaturas/piezas.ts).
+      const es = MATERIALES[this.mat[k]]?.esencia;
+      const r = es ? raspadurasDe(this.dur[k], this.max[k], es.n) : 0;
+      if (es && r > 0) out.extra = TROFEO_RASPA.tarjeta(r, Math.max(0, es.n - r));
     } else if (f === Forma.Abrigo && this.mat[k] === MAT_PIEL_BLANCA) out.extra = PIEZAS_CRIATURA.abrigoBlanco;
     else if ((f === Arma.Escudo || f === Arma.Casco) && placaVista(this.mat[k])) out.extra = PIEZAS_CRIATURA.placas(MATERIALES[this.mat[k]].nombre);
     return out;
@@ -2758,6 +2762,18 @@ export class Elaboracion {
    * de "vino de afuera"). Null si no se sabe.
    */
   origenHook: ((k: number) => string | null) | null = null;
+  /**
+   * Cadenas (src/core/caos): la pieza `k` se rompe de golpe (una rabieta, el fuego), con lo de siempre al romperse:
+   * el hecho si era de maestro o tenía nombre y el dolor de su dueño y su autor. `a`: el colono que la rompió (−1).
+   */
+  romperPor(k: number, a: number): void {
+    if (k < 0 || k >= this.n || this.flags[k] & FL_LIBRE) return;
+    this.romper(k, a);
+  }
+  /** Cadenas: ¿la ranura `k` es una pieza viva? */
+  viva(k: number): boolean {
+    return k >= 0 && k < this.n && !(this.flags[k] & FL_LIBRE);
+  }
   /** Saca de la repisa la pieza `k` (dada en un trato). False si no está libre en la repisa. */
   sacarPieza(k: number): boolean {
     if (k < 0 || k >= this.n || this.flags[k] & FL_LIBRE || this.holder[k] !== -1) return false; // (el banco, MUEBLE, no se da)

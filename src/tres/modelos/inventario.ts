@@ -22,6 +22,7 @@ import {
   CUI_VENDA_CABEZA, CUI_VENDA_BRAZO, CUI_VENDA_PIERNA, CUI_TABLILLA_BRAZO, CUI_TABLILLA_PIERNA, CUI_CABESTRILLO, CUI_FIEBRE, CUI_EN_CAMA,
 } from "../../core/protocol";
 import { RASTROS, CUERPOS, PIELES, ARMAS, TAMANOS, TAMANO_LADO, type GrandeVista } from "../../core/criaturas/api";
+import { TRO_CUERNO, TRO_CRIN, TRO_GRANDE, TRO_CUERPO_SHIFT, TRO_PIEL_SHIFT, TRO_ARMA_SHIFT, TRO_TAMANO_SHIFT, TRO_HERIDA_SHIFT } from "../../core/protocol";
 
 /** Escena de mentira: el mapa (un nivel) y las capas de la foto, para armar un `FotoModelos`. */
 export class Escena {
@@ -46,6 +47,8 @@ export class Escena {
   enf3: import("../../core/protocol").EnfermeriaTres | undefined = undefined;
   /** 8e (C5c): de a dos, agente y bits PC_* (`Snapshot.piezasCriatura3d`). */
   pc3: number[] = [];
+  /** 8e (C5e): de a cuatro, x, y, forma (TRO_*) y raspaduras (`Snapshot.trofeos3d`). */
+  tro3: number[] = [];
   /** 8e (C2, vista de la crianza): corrales, velario, criados y domas (`Snapshot.criaturas.crianzaMapa`). */
   crianza: import("../../core/criaturas/api").CrianzaMapa | undefined = undefined;
   /** "Magia y dioses" (MD5): lo que va en `tres.dioses` y `tres.magia` (de a su paso; casillas i = y·w + x del nivel 0). */
@@ -92,6 +95,7 @@ export class Escena {
       guerra3d: this.guerra3d,
       enfermeria3d: this.enf3,
       ...(this.pc3.length ? { piezasCriatura3d: Int32Array.from(this.pc3) } : {}),
+      ...(this.tro3.length ? { trofeos3d: Int32Array.from(this.tro3) } : {}),
       criaturas: this.cria || this.crianza ? { bestiario: [], grandes: this.cria?.grandes ?? [], rastros: Int16Array.from(this.cria?.rastros ?? []), nidos: Int16Array.from(this.cria?.nidos ?? []), velos: Int16Array.from(this.cria?.velos ?? []), rumores: [], ...(this.crianza ? { crianzaMapa: this.crianza } : {}) } : undefined,
     } as unknown as Snapshot;
     const tres = { bloques: new Uint32Array(0), agents: new Int16Array(0), pendientes: 0, tiles: new Uint8Array(0), mats: new Uint8Array(0), marks: new Uint8Array(0), agentZ: new Uint8Array(0), fauna: [], hearths: [hearths], ms: 0 } as TresFoto;
@@ -701,4 +705,42 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   pc("abrigo blanco y rodela de escama", 1 | (2 << 1), { flags: FLAG_ABRIGO | FLAG_DRAFTED, gear: gearArma(MANO_ARMA.lanzaGuerra, 3, 2, 0, false) });
   add(CP, "Estante de armas", "2 rodelas de escama en placa, 1 casco", "armas", "vista tipo 40 bits 13–14", (e, x, y) =>
     e.push("vista", 40, x, y, 2 | (2 << 4) | (1 << 6) | (2 << 9) | (2 << 11) | (2 << 13)));
+}
+
+// ---------------------------------------------------------------- 8e, tramo C5e: los trofeos en la pared
+// El cuerno espiral y la crin blanca del albadón y los restos de cada cuerpo de Grande, colgados sobre la repisa
+// (`Snapshot.trofeos3d`, bits TRO_* de protocol.ts; ficha V9 de "Criaturas fantásticas" en docs/diseno.md).
+{
+  const TR = "Trofeos";
+  // La repisa contra la roca de atrás (y −1), como en la partida: bajo tierra la roca es un muro entero; aquí (nivel
+  // de la superficie, donde la roca suelta es un peñasco que tapa la pared) se pone un muro de mampuesto (mat 41).
+  const MURO = 41;
+  const repisa = (e: Escena, x: number, y: number) => {
+    e.casilla(x, y - 1, Tile.Rock, MURO);
+    e.push("vista", 9, x, y, 2);
+  };
+  const tro = (estado: string, formas: readonly (readonly [number, number])[]) =>
+    add(TR, "Trofeo", estado, "trofeos", `trofeos3d ${formas.map((f) => f[0]).join(" ")}`, (e, x, y) => {
+      repisa(e, x, y);
+      for (const [f, r] of formas) e.tro3.push(x, y, f, r);
+    });
+  tro("cuerno espiral del albadón", [[TRO_CUERNO, 0]]);
+  tro("crin blanca del albadón", [[TRO_CRIN, 0]]);
+  tro("cuerno y crin, juntos", [[TRO_CUERNO, 0], [TRO_CRIN, 0]]);
+  tro("cuerno raspado dos veces (más corto)", [[TRO_CUERNO, 2]]);
+  tro("crin raspada (más rala)", [[TRO_CRIN, 1]]);
+  const grande = (cuerpo: number, piel: number, arma: number, tam: number, her: number) =>
+    TRO_GRANDE | (cuerpo << TRO_CUERPO_SHIFT) | ((piel + 1) << TRO_PIEL_SHIFT) | ((arma + 1) << TRO_ARMA_SHIFT) | (tam << TRO_TAMANO_SHIFT) | (her << TRO_HERIDA_SHIFT);
+  CUERPOS.forEach((c, i) => tro(`restos de una Grande ${c} (${PIELES[i % PIELES.length]}, ${ARMAS[i]})`, [[grande(i, i % PIELES.length, i, i % 3, i % 3), 0]]));
+  tro("restos colosales, raspados una vez", [[grande(1, 0, 7, 2, 1), 1]]);
+  tro("seis trofeos: la pared de la repisa y la vecina (+X)", [
+    [grande(0, 2, 2, 1, 0), 0], [grande(3, 4, 5, 0, 2), 0], [TRO_CUERNO, 0], [TRO_CRIN, 0], [TRO_CUERNO, 1], [grande(7, 9, 1, 2, 0), 0],
+  ]);
+  const seis = M[M.length - 1];
+  const poner = seis.poner;
+  seis.ancho = 2;
+  seis.poner = (e, x, y) => {
+    e.casilla(x + 1, y - 1, Tile.Rock, MURO);
+    poner(e, x, y);
+  };
 }

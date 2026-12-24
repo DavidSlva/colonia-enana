@@ -1032,3 +1032,8 @@ export const OBJ_FUERA: number[] = [OBJ_ARMERO];
  */
 export const OBJ_FOSO = 41, OBJ_CAMPANA = 42;
 OBJ_FUERA.push(OBJ_FOSO, OBJ_CAMPANA);
+/**
+ * Fase 10, tramo 10c (src/core/escrito los pone): la piedra con runas (65; p = quien la talló, n = 0 la primera, o
+ * 1 + el muerto de su tumba) y el archivo (66; n = tablillas). Números de `OBJ_EDADES` (edades/api.ts).
+ */
+OBJ_FUERA.push(65, 66);
