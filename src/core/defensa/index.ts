@@ -72,6 +72,7 @@ import {
   armasDe,
   ganchosDe,
   modsDe,
+  modsCriaturas,
   magiaConocida,
   type BandoId,
   type CausaVista,
@@ -1022,7 +1023,7 @@ export class Defensa {
       return this.empezar(h, "boca");
     }
     const g = ganchosDe(sim);
-    const mods: Modificador[] = [...modsDe(g, e, 0), ...modsDe(g, e, 1), ...this.modsArmas(nos, donde)];
+    const mods: Modificador[] = [...modsDe(g, e, 0), ...modsDe(g, e, 1), ...this.modsArmas(nos, donde), ...modsCriaturas(sim, e, 0), ...modsCriaturas(sim, e, 1)];
     if (this.obras.some((o) => o.k === "estandarte" && o.e === ObraDefEstado.Hecha)) mods.push({ bando: 0, fuerzaPct: 0, aguante: 10, golpes: [], causa: "El estandarte a la vista" });
     if (this.obras.some((o) => o.k === "vigia" && o.e === ObraDefEstado.Hecha)) mods.push({ bando: 0, fuerzaPct: 0, aguante: 5, golpes: [], causa: "El cuerno del vigía avisó a tiempo" });
     if (this.vega >= 0 && sim.tick - this.vega < 30 * DAY) mods.push({ bando: 1, fuerzaPct: -10, aguante: -10, golpes: [], causa: "La vega anegada: barro hasta las rodillas" });

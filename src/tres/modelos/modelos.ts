@@ -36,3 +36,7 @@ MODELOS.push(zonas);
 // 8e, tramo C6: rastros, nidos, velos y las Grandes armadas por piezas (src/tres/modelos/criaturas.ts).
 import { criaturas } from "./criaturas";
 MODELOS.push(criaturas);
+
+// 8e, tramo C5: el foso junto a la boca y la campana de hueso (src/tres/modelos/criaturas-oficios.ts).
+import { criaturasOficios } from "./criaturas-oficios";
+MODELOS.push(criaturasOficios);

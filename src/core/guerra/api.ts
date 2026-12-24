@@ -516,3 +516,28 @@ export function registrarDefensa(sim: Sim | object, h: DefensaHook | null): void
 export function defensaDe(sim: Sim | object): DefensaHook | null {
   return defensas.get(sim) ?? null;
 }
+
+// ─── Agregado por criaturas C5 (2026-12-24): lo que las criaturas suman al choque ─────────────────────────────────
+
+/**
+ * Los `Modificador` de las criaturas (docs/diseno.md, "Criaturas fantásticas", gancho con la fase 9: "el foso, la
+ * campana de hueso que avisa, una brasilla que alumbra la boca", siempre con su `causa`). Lo registra
+ * src/core/criaturas/oficios.ts con `registrarCriaturasChoque(sim, hook)`; el choque de la defensa (9b) los suma con
+ * `modsCriaturas` junto a los de la magia. Aparte de `GanchosGuerra` (un registro propio, como `registrarDefensa`) para
+ * no cambiar su forma: sin registro, ningún modificador y el choque es el de antes.
+ */
+export interface CriaturasChoqueHook {
+  lance(entrada: ChoqueEntrada, bando: 0 | 1): Modificador[];
+}
+
+const criaturasChoque = new WeakMap<object, CriaturasChoqueHook>();
+export function registrarCriaturasChoque(sim: Sim | object, h: CriaturasChoqueHook | null): void {
+  if (h) criaturasChoque.set(sim, h);
+  else criaturasChoque.delete(sim);
+}
+/** Modificadores de criaturas para un lado de un choque; los que no traen causa se descartan. */
+export function modsCriaturas(sim: Sim | object, entrada: ChoqueEntrada, bando: 0 | 1): Modificador[] {
+  const h = criaturasChoque.get(sim);
+  if (!h) return [];
+  return h.lance(entrada, bando).filter(modValido);
+}

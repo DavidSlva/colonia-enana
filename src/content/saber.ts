@@ -899,6 +899,59 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
       donde: ["interfaz"],
     },
   },
+  // Fase 8e, tramo C5 (src/core/criaturas/oficios.ts): rastreo, foso y cera (docs/diseno.md, "Criaturas fantásticas").
+  {
+    id: "rastreo",
+    name: "Rastreo",
+    domain: "subsistencia",
+    era: "asentamiento",
+    requires: [["caza"]],
+    skill: "combate",
+    minLevel: 1,
+    cost: 10,
+    when: "poblacion>=12",
+    unlocks: ["rastreo"],
+    text: "Leer la huella, la muda y el pasto pisado: se sabe de quién es y las fieras llegan un día más tarde.",
+    why: ["{n} siguió una huella hasta su dueño y volvió a contar cuántos días traía de ventaja."],
+    seVe: {
+      vista: "Cada rastro nuevo de una fiera sale en el registro con el nombre de quien lo leyó y la especie; la fiera espera un día más antes de poder atacar.",
+      donde: ["interfaz", "mapa"],
+    },
+  },
+  {
+    id: "trampa_foso",
+    name: "Trampa de foso",
+    domain: "guerra",
+    era: "asentamiento",
+    requires: [["rastreo"]],
+    skill: "combate",
+    minLevel: 2,
+    cost: 12,
+    unlocks: ["trampa_foso"],
+    text: "Un hoyo hondo tapado con ramas junto a la boca: lo que entra sin mirar cae dentro.",
+    why: ["{n} vio caer a un corzuelo en una grieta tapada por la hojarasca y no salir más."],
+    seVe: {
+      vista: "El foso tapado con ramas y estacas junto a la boca, en el mapa; su tarjeta dice para qué está, y la carta del choque cuenta a los que cayeron.",
+      donde: ["mapa", "interfaz"],
+    },
+  },
+  {
+    id: "cera_sello",
+    name: "Cera de sello",
+    domain: "materiales",
+    era: "asentamiento",
+    requires: [["barro"]],
+    skill: "artesania",
+    minLevel: 1,
+    cost: 8,
+    unlocks: ["cera_sello"],
+    text: "La cera de los tamborileros cierra la boca de la vasija: lo que se guarda dentro dura el doble.",
+    why: ["{n} encontró una vasija tapada con cera en el muro de los tamborileros y lo de adentro seguía bueno."],
+    seVe: {
+      vista: "La tarjeta de las vasijas dice cuántas van selladas con cera de tambor; el registro dice cuándo se juntó la cera del muro.",
+      donde: ["interfaz"],
+    },
+  },
 ];
 
 /**
@@ -949,6 +1002,25 @@ export const SABER_FUTURO: readonly SaberFuturo[] = [
     text: "Salitre de las cuevas de murciélagos, carbón y azufre: primero abre la roca de un golpe; después, las puertas.",
     vista: "Barriles chicos marcados en un cuarto sin fuego y la carga que abre una galería con su nube (W19).",
   },
+  // Fase 8e, tramo C5: los saberes de criaturas de las eras siguientes (diseño de criaturas: la campana desde el Bronce,
+  // el trato desde el Hierro). Su mecánica ya existe (criaturas/oficios.ts, la campana junto a la boca; C4, el trato)
+  // y espera a que la era se abra.
+  {
+    id: "campana_hueso",
+    name: "Campana de hueso",
+    era: "bronce",
+    unlocks: ["campana_hueso"],
+    text: "Los huesos finos del oyelejos colgados junto a la boca suenan solos cuando algo grande se acerca o la roca se mueve.",
+    vista: "La campana de hueso colgada de un poste junto a la boca; su tarjeta y la carta del choque dicen cuándo sonó.",
+  },
+  {
+    id: "trato_bestias",
+    name: "Trato con bestias",
+    era: "hierro",
+    unlocks: ["trato_bestias"],
+    text: "Acercarse sin cazar: el albadón que vuelve se queda, y la cría de una Grande se deja criar.",
+    vista: "El albadón que se queda pastando cerca de la colonia y la cría de Grande en el corral, con su nombre.",
+  },
 ];
 
 /**
@@ -956,4 +1028,4 @@ export const SABER_FUTURO: readonly SaberFuturo[] = [
  * ese generador no conoce: sorteaba entre los del Asentamiento, y uno más cambiaba la historia de cada semilla. Se
  * agregan aquí los que entren al final sin subir esa versión (fase 9, tramo 9c: las armas).
  */
-export const FUERA_DE_HISTORIA: ReadonlySet<string> = new Set(["mano_que_para", "brazo_largo", "amansar", "velario", "seguir_zahorillo"]);
+export const FUERA_DE_HISTORIA: ReadonlySet<string> = new Set(["mano_que_para", "brazo_largo", "amansar", "velario", "seguir_zahorillo", "rastreo", "trampa_foso", "cera_sello"]);

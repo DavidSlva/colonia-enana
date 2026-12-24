@@ -1654,3 +1654,10 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - **E4 · Enfermedades y aislar** · M · depende de E1. **CA:** prueba 7.
 - **E5 · Vista 3D y pantalla de la enfermería** · L · depende de EZ0. **CA:** prueba 10 con capturas en PC, Pixel 7 y 384 px.
 - **E6 · Por era** · con la fase 10.
+
+## Criaturas fantásticas · tramo C5 (24 de diciembre de 2026)
+
+- ✅ (rama `criaturas-c5`) **C5 · Materiales, saber, oficios y sucesos raros** · M · materiales al final de `MATERIALES` con esencia, Rastreo / Trampa de foso / Cera de sello (y Campana de hueso, Trato con bestias en `SABER_FUTURO`), `criaturas/oficios.ts`, `CriaturasChoqueHook`, cinco sucesos raros con gancho. **CA:** `criaturas/oficios.test.ts`, la de `seVe` y la de los sucesos raros.
+- **C5b · El precio de lo raro** · S · cláusula en `comercio/valor.ts` para la materia de criatura (la seda, la cera, el cuerno espiral). Depende de C5.
+- **C5c · Piel blanca y escama en las piezas** · M · la piel blanca como abrigo de la 6g y la quitina y la escama en placa como armadura de la 9c (formas que acepten esos materiales). Depende de C5 y 9c.
+- **C5d · Piezas con nombre de criatura** · S · el cuerno espiral, la crin blanca y los restos de una Grande como piezas con nombre (`conNombre`) al cazarlas (C4).

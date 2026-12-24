@@ -22,22 +22,28 @@ export const RASTRO_DIAS = 4;
 
 export const rastroK = (k: RastroK): number => RASTROS.indexOf(k);
 
+/**
+ * Lo que la escalera de la fauna lee de la dificultad. `avisoExtraDias` (C5, opcional): días que se suman al aviso de
+ * toda fiera; lo pone criaturas/fauna.ts cuando la colonia sabe "Rastreo" (los rastros se leen un día antes).
+ */
+export type DifAviso = Pick<Dificultad, "escaleraPct"> & { avisoExtraDias?: number };
+
 /** Días mínimos de aviso de la especie (0 si no hiere a nadie). */
-export function diasAviso(sp: number, dif: Pick<Dificultad, "escaleraPct">): number {
+export function diasAviso(sp: number, dif: DifAviso): number {
   const c = CRIATURA[sp];
   if (!c || !c.hiere) return 0;
   let d = FAUNA_AVISO_MIN_DIAS;
   for (const s of c.senales) if (s.dias > d) d = s.dias;
-  return Math.ceil((d * Math.max(ESCALERA_PCT_MIN, dif.escaleraPct)) / 100);
+  return Math.ceil((d * Math.max(ESCALERA_PCT_MIN, dif.escaleraPct)) / 100) + Math.max(0, dif.avisoExtraDias ?? 0);
 }
 
 /** Ticks mínimos de aviso de la especie. */
-export function ticksAviso(sp: number, dif: Pick<Dificultad, "escaleraPct">): number {
+export function ticksAviso(sp: number, dif: DifAviso): number {
   return diasAviso(sp, dif) * TICKS_PER_DAY;
 }
 
 /** ¿Ya pasó el aviso? `desde`: tick de la primera señal (−1: nadie avisó todavía, así que no). */
-export function listo(desde: number, tick: number, sp: number, dif: Pick<Dificultad, "escaleraPct">): boolean {
+export function listo(desde: number, tick: number, sp: number, dif: DifAviso): boolean {
   return desde >= 0 && tick - desde >= ticksAviso(sp, dif);
 }
 

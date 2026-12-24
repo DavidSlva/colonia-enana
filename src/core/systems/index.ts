@@ -88,6 +88,7 @@ import { IDIOMA_BLOB } from "../cronica/api";
 import { installFaunaFantastica, faunaFantasticaAlCargar, parseCriaturasBlob } from "../criaturas/fauna";
 import { CRIATURAS_BLOB } from "../criaturas/api";
 import { installCrianza } from "../criaturas/crianza";
+import { installOficiosCriaturas } from "../criaturas/oficios";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
   MARK_SCAN_SLICES,
@@ -203,6 +204,8 @@ export interface RegisterOptions {
   criaturas?: false;
   /** Fase 8e (C2): false apaga la crianza (la prueba de que sin criados la huella es la de antes). */
   crianza?: false;
+  /** Fase 8e (C5): false apaga los oficios, el foso y los ganchos de sucesos raros de las criaturas. */
+  oficiosCriaturas?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -423,5 +426,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 8e, tramo C2 (src/core/criaturas/crianza.ts): domar y criar. Al final de todo: su bloque "crianza" nace con el
   // primer criado y así queda en el mismo lugar del archivo al cargarlo. Sin criados no corre ni se guarda.
   if (opts.criaturas !== false && opts.crianza !== false) installCrianza(sim, st);
+  // Fase 8e, tramo C5 (src/core/criaturas/oficios.ts): materia, oficios, foso, campana y ganchos de sucesos raros de
+  // las criaturas. Después de la crianza (encadena su abatidaHook; sin crianza no hay materia, lo demás corre); su
+  // bloque nace con lo primero que guarda.
+  if (opts.criaturas !== false && opts.oficiosCriaturas !== false) installOficiosCriaturas(sim);
   return pf;
 }

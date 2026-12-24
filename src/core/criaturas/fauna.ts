@@ -209,9 +209,17 @@ export class FaunaFantastica {
   }
   readonly salvaje: number;
 
-  get dif(): Dificultad {
-    return exteriorOf(this.sim)?.dif ?? dificultadDe("clasico");
+  get dif(): Dificultad & { avisoExtraDias?: number } {
+    const d = exteriorOf(this.sim)?.dif ?? dificultadDe("clasico");
+    // 8e (C5, criaturas/oficios.ts): con "Rastreo" toda fiera avisa un día antes (senales.ts, `avisoExtraDias`).
+    const extra = this.avisoExtraHook?.() ?? 0;
+    if (extra <= 0) return d;
+    if (this.difExtra?.[0] !== d || this.difExtra[1] !== extra) this.difExtra = [d, extra, { ...d, avisoExtraDias: extra }];
+    return this.difExtra[2];
   }
+  /** 8e (C5): días que se suman al aviso de las fieras (Rastreo), y la dificultad con ellos, en caché. */
+  avisoExtraHook: (() => number) | null = null;
+  private difExtra: [Dificultad, number, Dificultad & { avisoExtraDias: number }] | null = null;
   private era(): number {
     return (eventsOf(this.sim)?.ctx.eraNum() ?? 1) - 1;
   }
