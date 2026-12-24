@@ -4285,3 +4285,33 @@ David aprobó la alternativa A con las cuatro respuestas recomendadas (*"Sí, co
   - Foto de las piezas en la prueba: 4 a 12,6 µs → ~3 µs (tope 10); caliente 1,5 → 0,8 µs. Materia del trato: 4 a 8 µs → 1 a 4 µs.
 - **Igual que antes:** la salida de `generar()` (el bloque serializado tras cada pasada) y el `stateHash` comparados entre la versión de main y la nueva: la escena de la prueba de costo con cuatro semillas, marcas que pisan y que no, prohibidas, un ⊘ Aquí no, agua nueva y ↺ Rehacer (30 pasadas cada una); mapas de 48 y 64 (la ventana sale del mapa por los cuatro lados); zonas del jugador (Aquí no, No pasar, Huerto); y seis partidas generadas (8 a 40 días): 301 líneas idénticas. Mutaciones a propósito (contar las marcas que no pisan, mover la luz, olvidar la veda) sí cambian la salida, así que la comparación las ve. La foto nueva contra la vieja en 5000 estados al azar de las piezas: idénticas.
 - **Pruebas:** la de costo de `plano.test.ts` queda igual (escena, tope y 12 llamadas). Nueva, más estricta y fiel al juego: `src/core/plano-frio.test.ts`, en su propio archivo (un proceso aparte, nada calentó el plano): la PRIMERA pasada < `perfLimit(12)` (30 ms en `npm test`) y la media de las cuatro siguientes < `perfLimit(4)`. Con la versión de antes falla (primera 16 a 38 ms, siguientes 12 a 14 ms); con la nueva, 8 a 14 ms y 2 a 4 ms.
+
+## 2026-12-24 · Enanos con más luz y color
+
+**Duda.** David vio el rediseño y pidió: "Dales más luz y color". De cerca y en el juego los enanos se veían oscuros: la túnica casi negra, las botas y las calzas apagadas, y de noche o en sombra se perdían contra el suelo.
+
+**Qué hacen los dos juegos.** *Dwarf Fortress* y *RimWorld* dibujan en 2D con colores planos que no dependen de la luz: el personaje se lee igual en cualquier hora. En 3D con luz de verdad hay que darle al enano algo propio para que no se apague.
+
+**Qué decidimos.**
+1. **Color** (`colono.ts`, `lookDe`). La paleta de `dwarfLook` no cambia, así que el 2D queda igual. Lo que cambia es cómo la pasa a 3D `vivo` (de `aspecto.ts`):
+   - túnica con más saturación (×1,6) y luminosidad mínima 0,5;
+   - gorro ×1,4 y 0,52;
+   - pelo y barba con luminosidad mínima 0,3: el pelo negro queda castaño oscuro, no negro;
+   - piel un poco más cálida (18 % hacia un durazno) y con luminosidad mínima 0,45;
+   - botas de cuero claro y calzas de colores vivos y distintos entre sí.
+   Lo único casi negro que queda son los ojos y el cinturón.
+2. **Luz propia del enano** (material `enano` en `modelos/comun.ts`, que usan las partes del colono salvo las que brillan):
+   - un **piso de luz**: una parte de su color que se ve aunque no le dé ninguna luz;
+   - una **luz de borde cálida**, que separa la silueta del suelo oscuro.
+   Es un cambio del shader, sin vértices ni llamadas de dibujo nuevas.
+3. **Lo que ajusta el motor** (`ponerCielo`). Cada cuadro fija los dos valores en `LUZ_ENANO` según `fuego`:
+   - de día: piso 0,13 y borde 0,32;
+   - de noche: piso 0,16 y borde 0,57;
+   - bajo tierra (`fuego` 0,6): un punto intermedio.
+   Primero probé un piso de 0,3. De noche el enano quedaba como de día y plano, y se perdía la noche; por eso lo bajé.
+4. **Arreglo en `conBorde`** (`motor.ts`). La luz de borde general cambiaba la clave de programa de cada material a "borde" más el encendido. Con eso, el material del enano habría compartido programa con el opaco y perdido su shader. Ahora la clave incluye `userData.clave`.
+5. La galería usa los mismos valores según su hora.
+
+**Por qué.** Lo principal es el enano, y se pidió no empeorar el resto: la escena, el suelo y las otras cosas no cambian. El costo en el celular es una suma y un producto por píxel del enano. Los triángulos, las instancias y los topes quedan igual.
+
+**Capturas.** En `/tmp/claude-0/s/548215010341/scratchpad/enanos-luz/`, antes y después, en Pixel 7, 384 px y PC: juego de día, de noche y bajo tierra, y galería de día, de noche y a la distancia del juego.

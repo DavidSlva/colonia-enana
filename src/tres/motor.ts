@@ -30,6 +30,7 @@ import type { Malla, Mapa3 } from "./malla";
 import type { AMalla, DeMalla } from "./malla-worker";
 import type { AnimalVista, ColonoVista, Detalle, FotoModelos, Modelo3D } from "./modelos/api";
 import { MODELOS } from "./modelos/registro";
+import { LUZ_ENANO } from "./modelos/comun";
 import { CIELO_HONDO, GRAFICOS, cieloDe, lejosDe, nieblaDe, radioSombra, type Cielo, type Graficos } from "./aspecto";
 
 export interface Toque {
@@ -752,7 +753,8 @@ export class Vista3D {
         "float bordeF = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\n"
         + "outgoingLight += uBorde * (bordeF * bordeF * bordeF) * (diffuseColor.rgb + 0.15);\n#include <opaque_fragment>");
     };
-    m.customProgramCacheKey = () => "borde" + Vista3D.bordeOn;
+    const clave = String(m.userData.clave ?? ""); // los materiales con su propio shader (el del enano) no comparten programa
+    m.customProgramCacheKey = () => "borde" + Vista3D.bordeOn + clave;
     m.needsUpdate = true;
   }
 
@@ -797,6 +799,8 @@ export class Vista3D {
     this.uAgua.uSolDir.value.copy(dirSol);
     this.uAgua.uSolCol.value.setHex(C.sol).multiplyScalar(Math.min(1, C.solI / 2));
     if (G.borde) Vista3D.uBorde.value.setHex(C.hemiCielo).multiplyScalar(0.35 + 0.25 * C.fuego);
+    // Los enanos no se apagan contra el suelo: más piso de luz y borde de noche y bajo tierra (modelos/comun.ts).
+    LUZ_ENANO.value.set(0.13 + 0.03 * C.fuego, G.borde ? 0.32 + 0.25 * C.fuego : 0.25);
   }
   private readonly cieloA = new THREE.Color();
 

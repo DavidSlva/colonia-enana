@@ -15,7 +15,7 @@ import { MODELOS, PIEZAS } from "./modelos";
 import { ranurasGrandes } from "./criaturas";
 import { Escena, GRUPOS, MUESTRAS } from "./inventario";
 import { trisDe } from "./geo";
-import { ruidoCasilla } from "./comun";
+import { LUZ_ENANO, ruidoCasilla } from "./comun";
 
 const qs = new URLSearchParams(location.search);
 document.querySelectorAll<HTMLElement>(".barra, #ayuda, #stats, #panel, #bench").forEach((el) => (el.style.display = "none"));
@@ -74,6 +74,7 @@ const scene = new THREE.Scene();
 const noche = qs.get("noche") === "1";
 // La luz de la hora del motor (aspecto.ts): mediodía o medianoche.
 const cielo = cieloDe(noche ? 0.02 : 0.5);
+LUZ_ENANO.value.set(0.13 + 0.03 * cielo.fuego, 0.32 + 0.25 * cielo.fuego); // como en el motor
 scene.background = new THREE.Color(cielo.horizonte);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.2, 400);
 const controls = new OrbitControls(camera, canvas);

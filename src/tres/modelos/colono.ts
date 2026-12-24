@@ -14,7 +14,8 @@
  * (boca abajo y apagado).
  */
 import type { ColonoVista, Detalle, Emitir, FotoModelos, Modelo3D, ParteModelo } from "./api";
-import { parte, Marco, Capas } from "./comun";
+import { parte as parteComun, Marco, Capas, type ClaseMat } from "./comun";
+import type { Forja } from "./geo";
 import { azar, hexDe, mezcla, tono } from "./geo";
 import { dwarfLook } from "../../art/dwarf";
 import {
@@ -31,6 +32,11 @@ import {
   CUI_VENDA_CABEZA, CUI_VENDA_BRAZO, CUI_VENDA_PIERNA, CUI_TABLILLA_BRAZO, CUI_TABLILLA_PIERNA, CUI_CABESTRILLO, CUI_FIEBRE, CUI_EN_CAMA, CUI_TOS, CUI_MANTA,
 } from "../../core/protocol";
 import { giroContraPared } from "./comun";
+
+/** Las partes del enano usan su material (piso de luz y borde cálido) salvo que pidan otro (lo que brilla). */
+const parte = (d: Detalle, semilla: number, max: number, f: (k: Forja) => void,
+  o: { mat?: ClaseMat; sombra?: boolean; colorPorInstancia?: boolean; elegible?: boolean } = {}): ParteModelo =>
+  parteComun(d, semilla, max, f, { mat: "enano", ...o });
 
 const MAX = 1024;
 const PI = Math.PI;
@@ -53,9 +59,9 @@ const CANAS = 0xd9d4c8;
 /** La cabeza (desde el cuello) y los ojos: de aquí cuelgan las cejas, el velo de los ojos claros, el parche y el sudor. */
 const CABEZA_R = 0.152, CABEZA_Y = 0.145, OJO_X = 0.056, OJO_Y = 0.17;
 /** La bota oscurece la calza (se multiplica por su color). */
-const BOTA = 0x8a6a58;
+const BOTA = 0xa8704a;
 /** Calzas: tonos de tierra, uno por persona (rediseño 2026-12-24: la variedad también de la cintura para abajo). */
-const CALZAS = [0x6a5038, 0x5c4632, 0x4e4034, 0x6a6458, 0x56603e, 0x4a4e58, 0x7a5a3c, 0x5a4a44];
+const CALZAS = [0xa8743e, 0x8a5a3a, 0x6f8a42, 0x4f74a6, 0x9a5048, 0x7a6a9a, 0x5a9284, 0xb89048];
 
 // --------------------------------------------------------------------------------------------- partes
 
@@ -497,9 +503,11 @@ function lookDe(person: number): Look {
   let l = looks.get(person);
   if (!l) {
     const d = dwarfLook(person);
-    // Ropa y gorro más vivos que en el arte 2D: con luz y sombra encima se perdían contra el suelo (aspecto.ts).
+    // Ropa, gorro, barba y piel más vivos y claros que en el arte 2D (que queda igual): con luz y sombra encima la
+    // paleta de píxeles se veía casi negra contra el suelo (2026-12-24, "Dales más luz y color").
     l = {
-      tunica: vivo(hexDe(d.tunic)), piel: hexDe(d.skin), pelo: hexDe(d.hair), gorro: vivo(hexDe(d.hat), 1.35, 0.4), gorroEstilo: d.hatStyle, barba: d.beard,
+      tunica: vivo(hexDe(d.tunic), 1.6, 0.5), piel: vivo(mezcla(hexDe(d.skin), 0xffb08a, 0.18), 1.15, 0.45), pelo: vivo(hexDe(d.hair), 1.25, 0.3),
+      gorro: vivo(hexDe(d.hat), 1.4, 0.52), gorroEstilo: d.hatStyle, barba: d.beard,
       // Sin tocar `dwarfLook` (el 2D queda igual): un azar fijo por persona para la calza y la figura.
       calza: CALZAS[Math.floor(azar(person, 31) * CALZAS.length) % CALZAS.length],
       ancho: 0.96 + 0.08 * azar(person, 32), panza: 0.94 + 0.18 * azar(person, 33),

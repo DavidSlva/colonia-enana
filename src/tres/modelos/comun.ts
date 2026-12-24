@@ -10,11 +10,34 @@ import { Tile } from "../../core/map";
 
 // ------------------------------------------------------------------ materiales (uno de cada clase para todos)
 
+/**
+ * Luz propia de los enanos (2026-12-24, "Dales más luz y color"): x = piso de luz (parte de su color que se ve aunque
+ * no les dé ninguna luz: de noche, en sombra y bajo tierra no se apagan contra el suelo) e y = fuerza de su luz de
+ * borde cálida (separa la silueta del suelo oscuro). El motor la sube de noche y bajo tierra (`ponerCielo`).
+ */
+export const LUZ_ENANO = { value: new THREE.Vector2(0.13, 0.32) };
+
+/** Material de los enanos: Lambert con el piso de luz y el borde cálido de `LUZ_ENANO` (sin costo de vértices). */
+function matEnano(): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uLuzEnano = LUZ_ENANO;
+    sh.fragmentShader = "uniform vec2 uLuzEnano;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
+      "float enanoF = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\n"
+      + "outgoingLight += diffuseColor.rgb * uLuzEnano.x + uLuzEnano.y * (enanoF * enanoF) * (diffuseColor.rgb * 0.7 + vec3(0.16, 0.11, 0.05));\n"
+      + "#include <opaque_fragment>");
+  };
+  m.userData.clave = "enano";
+  m.customProgramCacheKey = () => "enano";
+  return m;
+}
+
 let mats: Record<string, THREE.Material> | null = null;
 function crearMats(): Record<string, THREE.Material> {
   const lam = (o: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
   return {
     opaca: lam({}),
+    enano: matEnano(),
     // Lo que brilla (llama, brasa, chispa, ojos de fiera): sin luz ni niebla de tono, se ve de noche.
     brillo: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     brilloSuave: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }),
@@ -27,7 +50,7 @@ function crearMats(): Record<string, THREE.Material> {
     tenue: lam({ transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
 }
-export type ClaseMat = "opaca" | "brillo" | "brilloSuave" | "agua" | "humo" | "velo" | "fantasma" | "tenue";
+export type ClaseMat = "opaca" | "enano" | "brillo" | "brilloSuave" | "agua" | "humo" | "velo" | "fantasma" | "tenue";
 export function material(c: ClaseMat): THREE.Material {
   if (!mats) mats = crearMats();
   return mats[c];
