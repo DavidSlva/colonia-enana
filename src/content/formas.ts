@@ -85,7 +85,13 @@ export const FORMAS: readonly FormaDef[] = [
   { id: "hacha_guerra", nombre: "hacha de guerra", plural: "hachas de guerra", art: "el", clase: "metal", fam: 0, clave: "bronce_armas", uso: "corta escudos" },
   { id: "hoja_dura", nombre: "hoja de filo duro", plural: "hojas de filo duro", art: "la", clase: "metal", fam: 0, clave: "agua_que_endurece", uso: "corta y no se mella" },
   { id: "carro_guerra", nombre: "carro de guerra", plural: "carros de guerra", art: "el", clase: "madera", fam: 3, clave: "rueda_rayos", uso: "carga en campo abierto" },
+  // "Enfermería y zonas", tramo E2 (agregar al final): la tablilla y la muleta (E8, E-V4 y E-V6). Las cuenta la
+  // enfermería en pilas (src/core/enfermeria/tratar.ts), no los arreglos de piezas de la elaboración.
+  { id: "tablilla", nombre: "tablilla", plural: "tablillas", art: "la", clase: "madera", fam: 0, clave: "entablillar", uso: "sostiene el hueso derecho" },
+  { id: "muleta", nombre: "muleta", plural: "muletas", art: "la", clase: "madera", fam: 0, clave: "entablillar", uso: "sostiene al cojo" },
 ];
+/** Las formas de la enfermería (E2): índices de FORMAS. */
+export const FORMA_TABLILLA = 22, FORMA_MULETA = 23;
 
 /** Familias (regla 2) con costumbre en el tramo 2, y el título del oficio desde COSTUMBRE_TITULO piezas. */
 export const FAMILIAS = ["herramientas", "recipientes", "ropa", "muebles"] as const;

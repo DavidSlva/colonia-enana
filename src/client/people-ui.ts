@@ -2,7 +2,7 @@
  * Interfaz de la fase 2 ("enanos como personas"): ficha del colono (hoja inferior con pestañas),
  * lista de colonos, tabla de prioridades y cartas de evento. Solo DOM; los datos llegan del worker.
  */
-import { FICHA, CLASE_NOMBRE, TRIAGE } from "../content/enfermeria";
+import { FICHA, CLASE_NOMBRE, TRIAGE, MIRAR } from "../content/enfermeria";
 import { personSaberesHtml } from "./saber-ui";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
 import type { ColonistSummary, PersonMsg, UICard } from "../core/protocol";
@@ -84,7 +84,8 @@ export function saludHtml(v: NonNullable<PersonMsg["salud"]>): string {
   const clase = v.clase ? ` · ${CLASE_NOMBRE[v.clase]}` : "";
   let h = `<div class="salud"><b>🩹 ${esc(que)}${esc(clase)}</b>`;
   for (const c of v.causas) h += `<p class="card-text">${esc(c)}</p>`;
-  h += `<p class="hint">${esc(v.riesgo)}</p>`;
+  h += `<p class="hint">${esc(v.riesgo)}${v.pct >= 0 ? ` · ${esc(MIRAR.pct(v.pct))}` : ""}</p>`;
+  if (v.pide) h += `<p class="hint">${esc(v.pide)}</p>`; // E2: con Mirar antes de tocar
   if (v.atiende >= 0 && v.atiendeNombre) h += `<p class="hint">${esc(FICHA.atiende(v.atiendeNombre))}</p>`;
   else if (v.primero) h += `<p class="hint">${esc(FICHA.primeroHecho)}</p>`;
   else if (v.lugar >= 0) {

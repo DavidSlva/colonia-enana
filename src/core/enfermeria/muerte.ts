@@ -136,7 +136,8 @@ export class Muertes {
   /** Qué lo hirió, como cláusula ("Lo hirió uno de los suyos en el choque"). */
   private hirio(p: number, de: string): string {
     const o = eventsOf(this.sim)?.state.injuries.get(p)?.o;
-    if (o) return sinPunto(o);
+    if (o && o.includes(" ")) return sinPunto(o);
+    if (o) return T.MUERTE.origenCorto(o); // "guerra", "hueste": el origen de una sola palabra
     if (!de) return "";
     const d = sinPunto(de);
     return /[A-ZÁÉÍÓÚÑ]/.test(d[0] ?? "") ? d : T.MUERTE.hirio(d);
@@ -207,7 +208,7 @@ export class Muertes {
     const sim = this.sim;
     const r = this.e.rec(p);
     const partes: string[] = [];
-    if (origen) partes.push(sinPunto(origen));
+    if (origen) partes.push(origen.includes(" ") ? sinPunto(origen) : T.MUERTE.origenCorto(origen));
     partes.push(T.MUERTE.fiebre);
     const a = r?.a ?? null;
     if (a && qf >= 0) {

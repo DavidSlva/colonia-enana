@@ -801,7 +801,7 @@ export class Campana {
       if (h) {
         heridos.push(this.nombre(p));
         if (h[2]) marcados.push(this.nombre(p));
-        if (ev) injure(ev.ctx, p, h[1] === 1, "guerra");
+        if (ev) injure(ev.ctx, p, h[1] === 1, "guerra", "corte");
       }
     });
     // Lo que traen: el botín (con gente que lo cargue) y los liberados.

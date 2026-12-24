@@ -638,7 +638,7 @@ class StoneAgeSystem {
     const sim = this.sim;
     const pid = sim.agents.nameId[a];
     const mod = eventsOf(sim);
-    if (mod) injure(mod.ctx, pid, grave, `Fue el ataque de ${by.toLowerCase()}. ${cause}`);
+    if (mod) injure(mod.ctx, pid, grave, `Fue el ataque de ${by.toLowerCase()}. ${cause}`, "mordida");
     sim.people?.addThought(pid, "ataque_fiera");
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Ataque, i: grave ? 2 : 1, a: pid, s: by, n: grave ? 1 : 0 });
     const name = nameOf(sim, a);
@@ -1339,7 +1339,7 @@ class StoneAgeSystem {
       const d = this.dist(ag.pos[a], i);
       if (d <= 1) {
         const mod = eventsOf(sim);
-        if (mod) injure(mod.ctx, ag.nameId[a], false);
+        if (mod) injure(mod.ctx, ag.nameId[a], false, "", "quemadura");
       }
       if (d <= HEARTH_RADIUS + 3) sim.people?.addThought(ag.nameId[a], "vio_incendio");
     }

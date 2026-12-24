@@ -246,6 +246,8 @@ export interface HeridoVista {
   quedan: number;
   /** E1: el nombre de quien lo atiende ahora (o de quien lo atendió la última vez), para la ficha. */
   atiendeNombre?: string;
+  /** E2: con Mirar antes de tocar, lo que la herida pide y no se le hizo todavía ("Pide coser"). */
+  pide?: string;
 }
 
 /** Un cuarto de curar (E-V7). `llave`: la casilla llave del cuarto; `falta`: las condiciones que no cumple. */
@@ -263,4 +265,6 @@ export interface EnfermeriaView {
   version: number;
   heridos: HeridoVista[];
   cuartos: CuartoCurarVista[];
+  /** E2: las secuelas que dejó la enfermería, para el 3D: [agente, tipo de `tres/modelos/secuelas.ts`, …]. */
+  secuelas?: number[];
 }

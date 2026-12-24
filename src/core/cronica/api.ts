@@ -82,6 +82,7 @@ export interface ConsultaHechos {
    *                mundo (choque entre clanes), rodeo, peaje, ayuda, ayuda_negada.
    *  - "guerra:"   la crónica de la guerra (9g, events/rarezas/guerra): "guerra:batalla" (cada choque con nombre),
    *                "guerra:epiteto:heroe" y "guerra:epiteto:cobarde", "guerra:capitulo" (al terminar una guerra);
+   *  - "enfermeria:" (tramo E2, enfermeria/tratar.ts): "enfermeria:secuela:<cojera|mano|cara|ojo>", "enfermeria:muleta";
    * Una familia nueva se agrega a esta lista. Se combina con `kinds` (por lo común `[HechoTipo.Otro]`).
    */
   prefijo?: string;

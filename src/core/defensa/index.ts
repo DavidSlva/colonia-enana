@@ -94,6 +94,7 @@ import { lance, aguante, aguanteInicial, cede, cabezas, fuerzaLuchador } from ".
 import { DEFENSA_DIF, DEF, GUARDIA_DE, GUARDIA_NOMBRE, NIVELES_GUARDIA, OBRA_DEF, SECUELA, SECUELAS, type DefensaDif, type DefensaObraTipo, type NivelGuardia, type SecuelaTipo } from "../../content/defensa";
 import { DIFICULTAD_POR_DEFECTO, type DificultadId } from "../../content/dificultad";
 import { adultos, valentia, hijosChicos, nuestros, grupoEnemigo, esperar, lugarDe, ENEMIGO, type Espera } from "./choque";
+import { claseDeOrigen } from "../enfermeria/clases";
 import { FaseHostil, marchaDe, campDe, frenteDe, ticksAlCamp, posEnemigo, TICKS_POR_PASO, DIBUJA_MAX, type Hostil, type Marcha } from "./hostiles";
 
 export { FaseHostil, type Hostil } from "./hostiles";
@@ -1176,9 +1177,9 @@ export class Defensa {
       arm.salvo(a);
       gl = { ...gl, grado: "grave", avisoHoras: 0, enElActo: false };
     }
-    if (gl.grado === "leve") injure(ev, p, false, gl.de);
+    if (gl.grado === "leve") injure(ev, p, false, gl.de, claseDeOrigen(gl.de) ?? "golpe");
     else if (gl.grado === "grave") {
-      injure(ev, p, true, `Lo hirió ${gl.de} en el choque.`);
+      injure(ev, p, true, `Lo hirió ${gl.de} en el choque.`, claseDeOrigen(gl.de) ?? "golpe");
       sim.say(DEF.graveFiebre(this.nombreDe(p), gl.de));
       if (gl.secuela) this.secuela(p);
     } else {
