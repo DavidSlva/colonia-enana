@@ -717,6 +717,10 @@ export interface Snapshot {
   tres?: TresFoto;
   /** Fase 9 (contrato en guerra/api.ts): guerra y paz para el panel ⚔ (lo llenan 9a y 9b; lo dibuja 9f). */
   guerra?: GuerraView;
+  /** Enfermería y zonas (contrato EZ0, zonas/api.ts): las zonas y destinos del jugador (lo llena Z1; lo dibuja Z2). */
+  zonas?: import("./zonas/api").ZonasView;
+  /** Enfermería y zonas (contrato EZ0, enfermeria/api.ts): heridos, cola y cuartos de curar (lo llena E1; lo dibuja E5). */
+  enfermeria?: import("./enfermeria/api").EnfermeriaView;
 }
 
 /**

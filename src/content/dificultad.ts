@@ -66,6 +66,12 @@ export interface Dificultad {
   cartaHondura: boolean;
   avisoLinaje: boolean;
   desbordeMata: boolean;
+  /**
+   * Enfermería (contrato EZ0; docs/diseno.md, "Cómo esto habilita la muerte", y pregunta abierta 17): ¿la herida de
+   * muerte mata a quien nadie atendió a tiempo? Calmo nunca; caótico sí; clásico APAGADO hasta que David responda la
+   * pregunta 17 (si dice que sí, se cambia aquí y no el código). Lo lee E3; hoy nada (y `ENFERMERIA_NULA` no mata).
+   */
+  muerteDesatencion: boolean;
 }
 
 export const DIFICULTADES: readonly Dificultad[] = [
@@ -96,6 +102,7 @@ export const DIFICULTADES: readonly Dificultad[] = [
     cartaHondura: true,
     avisoLinaje: true,
     desbordeMata: false,
+    muerteDesatencion: false,
   },
   {
     id: "clasico",
@@ -124,6 +131,7 @@ export const DIFICULTADES: readonly Dificultad[] = [
     cartaHondura: true,
     avisoLinaje: true,
     desbordeMata: false,
+    muerteDesatencion: false,
   },
   {
     id: "caotico",
@@ -152,6 +160,7 @@ export const DIFICULTADES: readonly Dificultad[] = [
     cartaHondura: true,
     avisoLinaje: true,
     desbordeMata: false,
+    muerteDesatencion: true,
   },
 ];
 
