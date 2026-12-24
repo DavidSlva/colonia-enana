@@ -2,31 +2,47 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (6)
+## Fallan ahora (88)
 
-- 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
-- 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
-- 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
-- 🐢 ciudad dormida: fidelidad (lento) > semilla 13: un año dormida se parece a jugarlo (gente, y comida contra la persistencia) · `core/ciudades/partes/ciudades.semilla-13.slow.test.ts` · desde 2026-12-19
-- 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida se parece a jugarlo (gente, y comida contra la persistencia) · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
-- 🐢 el lugar cambia qué se puede hacer (5 años, estrategia simple y adaptada) > mundo: pradera_seca: la adaptada vive; la simple sufre solo donde la tarjeta avisa · `core/partes/mapa-local.lugar-mundo-pradera-seca.slow.test.ts` · desde 2026-12-22
+- ⚡ vista 3D: el registro de marcas no cambia la partida > mirar en 3D, guardar y seguir es igual a no mirar ni guardar (stateHash) · `client/tres-worker.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `client/cronica-ui.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `client/hand.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `client/place-ui.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `client/registro.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `client/saber-data.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `client/trato-ui.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `core/agua-obras.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `core/agua.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `core/aire.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `core/auditoria4.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `core/autopause.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `core/cartas.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `core/determinism.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `core/guardar-seguir.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `core/huertos-causas.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `core/huertos.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `core/lugar-aprieta.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `core/mapa-grande.test.ts` · desde 2026-12-24
+- ⚡ (el archivo no carga) · `core/mapa-local.test.ts` · desde 2026-12-24
+- … y 68 más
 
 ## Corridas
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-24 00:36](corridas/2026-12-24_003602_rapidas.md) | ⚡ rápidas | 16dfb3d* | 222 / **82** | 1 min 26 s | 1 fallas nuevas, −93 % |
 | [12-24 00:21](corridas/2026-12-24_002140_rapidas-parcial.md) | ⚡ rápidas (parcial) | db64184* | 119 / 0 | 3 min 13 s | — |
+| [12-24 00:16](corridas/2026-12-24_001629_rapidas-parcial.md) | ⚡ rápidas (parcial) | 6697d89 | 404 / **1** | 8 min 42 s | — |
+| [12-24 00:13](corridas/2026-12-24_001323_rapidas-parcial.md) | ⚡ rápidas (parcial) | d96e586 | 1 / 0 | 25.0 s | 1 arregladas |
+| [12-24 00:12](corridas/2026-12-24_001246_rapidas-parcial.md) | ⚡ rápidas (parcial) | d96e586 | 74 / **1** | 4 min 26 s | — |
 | [12-23 23:48](corridas/2026-12-23_234831_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9961053 | 124 / 0 | 3 min 47 s | — |
 | [12-23 23:47](corridas/2026-12-23_234734_rapidas-parcial.md) | ⚡ rápidas (parcial) | 0c59062 | 13 / 0 | 1 min 48 s | — |
 | [12-23 23:45](corridas/2026-12-23_234540_rapidas-parcial.md) | ⚡ rápidas (parcial) | 0c59062 | 82 / 0 | 1 min 32 s | — |
 | [12-23 23:22](corridas/2026-12-23_232236_rapidas-parcial.md) | ⚡ rápidas (parcial) | ccb017c | 43 / 0 | 12.4 s | — |
 | [12-23 23:14](corridas/2026-12-23_231450_rapidas-parcial.md) | ⚡ rápidas (parcial) | 7c970d6 | 200 / 0 | 2 min 19 s | — |
 | [12-23 23:09](corridas/2026-12-23_230944_rapidas-parcial.md) | ⚡ rápidas (parcial) | 63168ed* | 1 / 0 | 6.4 s | 1 arregladas |
-| [12-23 23:09](corridas/2026-12-23_230933_rapidas-parcial.md) | ⚡ rápidas (parcial) | 63168ed* | 40 / **1** | 39.5 s | 2 arregladas |
 | [12-23 23:08](corridas/2026-12-23_230841_rapidas.md) | ⚡ rápidas | 63168ed* | 1046 / **3** | 7 min 35 s | 3 fallas nuevas, +4 % |
 | [12-23 22:46](corridas/2026-12-23_224640_rapidas.md) | ⚡ rápidas | 08f072b | 1035 / 0 | 7 min 19 s | 2 arregladas, −12 % |
-| [12-23 22:25](corridas/2026-12-23_222555_rapidas-parcial.md) | ⚡ rápidas (parcial) | d5ac449 | 9 / **2** | 32.8 s | — |
-| [12-23 22:23](corridas/2026-12-23_222347_rapidas-parcial.md) | ⚡ rápidas (parcial) | d5ac449 | 9 / **2** | 28.6 s | — |
 | [12-23 22:21](corridas/2026-12-23_222156_rapidas.md) | ⚡ rápidas | d5ac449 | 1033 / **2** | 8 min 18 s | 2 fallas nuevas, +53 % |
 | [12-23 22:12](corridas/2026-12-23_221238_rapidas.md) | ⚡ rápidas | 24b7f23* | 1035 / 0 | 5 min 25 s | 1 arregladas, +18 % |
 | [12-23 22:06](corridas/2026-12-23_220627_rapidas.md) | ⚡ rápidas | 24b7f23* | 1034 / **1** | 4 min 37 s | 1 fallas nuevas, 3 arregladas, −35 % |

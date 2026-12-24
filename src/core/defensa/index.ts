@@ -58,6 +58,8 @@ import { huertosOf } from "../systems/huertos";
 import { exteriorOf } from "../exterior";
 import { worldOf } from "../world";
 import { guerraOf } from "../guerra";
+import { armasOf } from "../elaboracion/armas";
+import { elaboracionOf } from "../elaboracion";
 import type { EnfermeriaHook } from "../enfermeria/api";
 import {
   DEFENSA_BLOB,
@@ -89,7 +91,7 @@ import {
 import { lance, aguante, aguanteInicial, cede, cabezas, fuerzaLuchador } from "../guerra/formula";
 import { DEFENSA_DIF, DEF, GUARDIA_DE, GUARDIA_NOMBRE, NIVELES_GUARDIA, OBRA_DEF, SECUELA, SECUELAS, type DefensaDif, type DefensaObraTipo, type NivelGuardia, type SecuelaTipo } from "../../content/defensa";
 import { DIFICULTAD_POR_DEFECTO, type DificultadId } from "../../content/dificultad";
-import { adultos, valentia, hijosChicos, nuestros, grupoEnemigo, esperar, lugarDe, type Espera } from "./choque";
+import { adultos, valentia, hijosChicos, nuestros, grupoEnemigo, esperar, lugarDe, ENEMIGO, type Espera } from "./choque";
 import { FaseHostil, marchaDe, campDe, frenteDe, ticksAlCamp, posEnemigo, TICKS_POR_PASO, DIBUJA_MAX, type Hostil, type Marcha } from "./hostiles";
 
 export { FaseHostil, type Hostil } from "./hostiles";
@@ -214,7 +216,16 @@ const idiv = (a: number, b: number) => Math.trunc(a / b);
 export class Defensa {
   dif: DificultadId;
   nivel: NivelGuardia = "pocos";
-  armar = false;
+  /** "Armar a todos" sin la 9c (con la 9c manda `elaboracionOf(sim).armarTodos`, orden `{type:"armar"}`). */
+  private _armar = false;
+  get armar(): boolean {
+    return elaboracionOf(this.sim)?.armarTodos ?? this._armar;
+  }
+  set armar(on: boolean) {
+    const ar = armasOf(this.sim);
+    if (ar) ar.armar(on);
+    else this._armar = on;
+  }
   /**
    * ¿Ya pasó algo de la defensa en esta partida (una amenaza, una orden, una hueste)? Hasta entonces el bloque
    * "defensa" no existe (no entra en `stateHash`: una partida sin guerra da el mismo hash que antes de la 9b) y la
@@ -785,6 +796,37 @@ export class Defensa {
     this.version++;
   }
 
+  /** Agentes de la guardia para la 9c (vacío hasta que la defensa se activa). */
+  agentesGuardia(): number[] {
+    if (!this.activo || !this._guardia.length) return [];
+    const set = new Set(this._guardia);
+    const ag = this.sim.agents;
+    const out: number[] = [];
+    for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead && set.has(ag.nameId[a])) out.push(a);
+    return out;
+  }
+
+  /** Lo propio de las armas de la 9c en este choque (honda antes del frente, lanza en la boca, maza contra casco). */
+  private modsArmas(nos: readonly Luchador[], donde: "campo" | "boca" | "puerta"): Modificador[] {
+    const ar = armasOf(this.sim);
+    if (!ar) return [];
+    let honda = 0,
+      lanza = 0,
+      maza = 0;
+    for (const l of nos) {
+      if (l.agente < 0) continue;
+      const d = ar.detalle(l.agente);
+      if (d.honda) honda++;
+      else if (d.lanza) lanza++;
+      else if (d.maza) maza++;
+    }
+    const out: Modificador[] = [];
+    if (honda) out.push({ bando: 0, fuerzaPct: Math.min(30, honda * 5), aguante: 0, golpes: [], causa: `${honda} con honda tiran antes de que lleguen` });
+    if (lanza && donde !== "campo") out.push({ bando: 0, fuerzaPct: Math.min(20, lanza * 4), aguante: 0, golpes: [], causa: `${lanza} lanzas de guerra rinden en la boca angosta` });
+    if (maza && ENEMIGO.armadura > 0) out.push({ bando: 0, fuerzaPct: Math.min(15, maza * 3), aguante: 0, golpes: [], causa: `${maza} mazas contra los cascos` });
+    return out;
+  }
+
   // ------------------------------------------------------------------ la boca cerrada
 
   /** Cierra todas las bocas: la principal con la puerta (si hay) y las demás con barricada. Mete adentro a los de arriba. */
@@ -972,7 +1014,7 @@ export class Defensa {
       return this.empezar(h, "boca");
     }
     const g = ganchosDe(sim);
-    const mods: Modificador[] = [...modsDe(g, e, 0), ...modsDe(g, e, 1)];
+    const mods: Modificador[] = [...modsDe(g, e, 0), ...modsDe(g, e, 1), ...this.modsArmas(nos, donde)];
     if (this.obras.some((o) => o.k === "estandarte" && o.e === ObraDefEstado.Hecha)) mods.push({ bando: 0, fuerzaPct: 0, aguante: 10, golpes: [], causa: "El estandarte a la vista" });
     if (this.obras.some((o) => o.k === "vigia" && o.e === ObraDefEstado.Hecha)) mods.push({ bando: 0, fuerzaPct: 0, aguante: 5, golpes: [], causa: "El cuerno del vigía avisó a tiempo" });
     if (this.vega >= 0 && sim.tick - this.vega < 30 * DAY) mods.push({ bando: 1, fuerzaPct: -10, aguante: -10, golpes: [], causa: "La vega anegada: barro hasta las rodillas" });
@@ -1030,7 +1072,7 @@ export class Defensa {
     const trampas = this.trampas(h, cv, puerta);
     const lugar: Lugar = lugarDe(0, puerta, cv.donde === "campo" ? 0 : 1, false);
     lugar.trampas = trampas;
-    const mods = cv.lance === 1 ? cv.mods : cv.mods.map((m) => ({ ...m, golpes: [], aguante: 0, puerta: 0 }));
+    const mods = cv.lance === 1 ? cv.mods : cv.mods.filter((m) => !m.causa.includes("con honda")).map((m) => ({ ...m, golpes: [], aguante: 0, puerta: 0 }));
     const r = lance(sim.stream(FLUJO_CHOQUE), nos, h.grupo, lugar, mods, { lance: cv.lance, defiende: 0, dificultad: this.dif, puerta });
     if (cv.lance === 1) cv.causas.push(...r.causas);
     for (const t of trampas) this.saltar(h, cv, t);
@@ -1048,6 +1090,9 @@ export class Defensa {
         cv.causas.push("La puerta cedió");
       }
     }
+    // Las armas se gastan (9c): una pasada por lance para quien pelea.
+    const arm = armasOf(sim);
+    if (arm) for (const l of nos) if (l.agente >= 0) arm.gastar(l.agente, 1);
     // Los golpes.
     for (const gl of r.golpes) {
       cv.golpes.push(gl);
@@ -1106,6 +1151,12 @@ export class Defensa {
     if (!ev) return;
     const p = gl.persona;
     const a = gl.a;
+    // La rodela de la 9c para uno de cada tres golpes de muerte: queda grave y la rodela toma nombre (`salvo`).
+    const arm = armasOf(sim);
+    if (gl.grado === "muerte" && a >= 0 && arm?.detalle(a).escudo && sim.stream(FLUJO_CHOQUE).int(3) === 0) {
+      arm.salvo(a);
+      gl = { ...gl, grado: "grave", avisoHoras: 0, enElActo: false };
+    }
     if (gl.grado === "leve") injure(ev, p, false, gl.de);
     else if (gl.grado === "grave") {
       injure(ev, p, true, `Lo hirió ${gl.de} en el choque.`);
@@ -1393,7 +1444,8 @@ export class Defensa {
     const ag = sim.agents;
     if (this.guardia.length || this.muertes.length || this.secuelas.length)
       for (let a = 0; a < ag.count; a++) if (ag.tier[a] === Tier.Detailed && ag.activity[a] !== Activity.Dead) pid2a.set(ag.nameId[a], a);
-    for (const p of this.guardia) {
+    // Con la 9c, la rodela y el casco de verdad los dibuja el colono (A_GEAR): aquí solo sin ella.
+    if (!armasOf(sim)) for (const p of this.guardia) {
       const a = pid2a.get(p);
       if (a === undefined) continue;
       const c = armasDe(g, a).causa;
@@ -1431,7 +1483,7 @@ export class Defensa {
         break;
       case "armar":
         this.armar = !!c.on;
-        if (this.armar) sim.say(DEF.armarSi);
+        if (this.armar && !armasOf(sim)) sim.say(DEF.armarSi); // con la 9c lo dice ella
         this.version++;
         break;
       case "guardia":
@@ -1480,7 +1532,7 @@ export class Defensa {
 
   serialize(): ArrayBuffer {
     const d = {
-      f: FORMAT, dif: this.dif, nivel: this.nivel, armar: this.armar, guardia: this._guardia, fuera: this.fuera, dentro: this.dentro, obras: this.obras,
+      f: FORMAT, dif: this.dif, nivel: this.nivel, armar: this._armar, guardia: this._guardia, fuera: this.fuera, dentro: this.dentro, obras: this.obras,
       vistas: this.vistas, hostiles: this.hostiles, choque: this.choqueVivo, muertes: this.muertes, cautivos: this.cautivos, secuelas: this.secuelas,
       cerradas: this.cerradas, caidos: this.caidos, uso: this.uso, usoDesde: this.usoDesde, vetos: this.vetos, victoria: this.victoria, muertos: this.muertos,
       vega: this.vega, sig: this.sig, hechas: this.hechas,
@@ -1493,7 +1545,7 @@ export class Defensa {
     if (!d) return;
     this.activar();
     Object.assign(this, {
-      dif: d.dif ?? this.dif, nivel: d.nivel, armar: d.armar, guardia: d.guardia, fuera: d.fuera, dentro: d.dentro, obras: d.obras, vistas: d.vistas,
+      dif: d.dif ?? this.dif, nivel: d.nivel, _armar: d.armar, guardia: d.guardia, fuera: d.fuera, dentro: d.dentro, obras: d.obras, vistas: d.vistas,
       hostiles: d.hostiles, choqueVivo: d.choque, muertes: d.muertes, cautivos: d.cautivos, secuelas: d.secuelas, cerradas: d.cerradas, caidos: d.caidos,
       uso: d.uso, usoDesde: d.usoDesde, vetos: d.vetos, victoria: d.victoria, muertos: d.muertos, vega: d.vega, sig: d.sig, hechas: d.hechas ?? 0,
     });
@@ -1530,6 +1582,9 @@ export function installDefensa(sim: Sim, st: SystemsState): Defensa {
     delete sim.restoreBlobs![DEFENSA_BLOB];
   }
   modules.set(sim, d);
+  // 9c: la guardia se arma del estante (solo desde que la defensa se activó: en paz la economía no cambia).
+  const ar = armasOf(sim);
+  if (ar) ar.guardia = () => d.agentesGuardia();
   // Lo que da a la 9a (guerra/api.ts, `DefensaHook`).
   registrarDefensa(sim, { fuerzaVista: () => d.fuerzaVistaUna(), hueste: (q) => d.hueste(q), vista: () => d.vistaGuerra() });
   st.jobs.custom[JOB_DEFENSA] = {

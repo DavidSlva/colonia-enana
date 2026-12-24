@@ -808,4 +808,98 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
       pendiente: "La azuela en la mano y el montón de tablas secándose.",
     },
   },
+  // Fase 9, tramo 9c (agregados al final): las armas y armaduras de verdad (fichas W1 y W3 de "Fase 9").
+  {
+    id: "mano_que_para",
+    name: "Mano que para",
+    domain: "guerra",
+    era: "asentamiento",
+    requires: [["trenzado", "piel_raspada"]],
+    skill: "artesania",
+    minLevel: 1,
+    cost: 8,
+    unlocks: ["parar"],
+    text: "Un aro de rama con mimbre o cuero tenso: rodelas y cascos que paran el golpe.",
+    why: ["{n} vio que el cuero tenso de un aro devolvía la piedra que le tiraron."],
+    seVe: {
+      vista: "En 3D, quien se arma lleva la rodela en la mano izquierda y el casco con el color de su material (mimbre claro, cuero pardo); cuelgan en el estante de armas y su tarjeta dice de qué son y quién las hizo.",
+      donde: ["mapa", "interfaz"],
+      pendiente: "La rodela con el borde cosido y el casco de metal de la era del bronce.",
+    },
+  },
+  {
+    id: "brazo_largo",
+    name: "Brazo largo",
+    domain: "guerra",
+    era: "asentamiento",
+    requires: [["trenzado"]],
+    skill: "combate",
+    minLevel: 2,
+    cost: 10,
+    unlocks: ["honda"],
+    text: "Una cuerda trenzada con una bolsa: la piedra va más lejos que el brazo. Se hacen hondas.",
+    why: ["{n} hizo girar una piedra atada a una cuerda y la soltó sin querer: llegó al otro lado del río."],
+    seVe: {
+      vista: "En 3D, el hondero lleva la honda colgando de la mano y la bolsa de piedras; las hondas cuelgan en el estante de armas y su tarjeta las cuenta.",
+      donde: ["mapa", "interfaz"],
+      pendiente: "El brazo que gira la honda en lo alto del muro (pose del choque).",
+    },
+  },
 ];
+
+/**
+ * Fase 9, tramo 9c: los saberes de guerra de las eras siguientes, como DATOS sin abrir (su era no existe todavía en
+ * ERAS: entran con la fase 10). Nadie los indaga ni los sabe; las formas que abren (hacha de guerra, hoja de filo duro,
+ * carro de guerra) quedan en FORMAS sin que nadie las haga. Agregar al final.
+ */
+export interface SaberFuturo {
+  id: string;
+  name: string;
+  /** "bronce", "hierro", "polvora". */
+  era: string;
+  unlocks: string[];
+  text: string;
+  /** Lo que se verá (ficha W16, W17 o W19). */
+  vista: string;
+}
+export const SABER_FUTURO: readonly SaberFuturo[] = [
+  {
+    id: "rueda_rayos",
+    name: "Rueda de rayos",
+    era: "bronce",
+    unlocks: ["rueda_rayos"],
+    text: "La rueda liviana de rayos: el carro de guerra con su escudo de cuero al frente.",
+    vista: "El carro ligero con dos enanos, uno que guía y otro que lanza (W16).",
+  },
+  {
+    id: "bronce_armas",
+    name: "Filo colado",
+    era: "bronce",
+    unlocks: ["bronce_armas"],
+    text: "El bronce colado en el molde de piedra: hachas de guerra, rodelas y cascos de metal.",
+    vista: "El hacha de guerra de hoja ancha y la rodela con brillo cálido.",
+  },
+  {
+    id: "agua_que_endurece",
+    name: "Agua que endurece",
+    era: "hierro",
+    unlocks: ["agua_que_endurece"],
+    text: "El hierro al rojo hundido en agua sale duro: la hoja de filo duro, secreto de pocos.",
+    vista: "La hoja con el borde claro, en la vaina al costado de la guardia (W17).",
+  },
+  {
+    id: "polvo_que_truena",
+    name: "Polvo que truena",
+    era: "polvora",
+    unlocks: ["polvo_que_truena"],
+    text: "Salitre de las cuevas de murciélagos, carbón y azufre: primero abre la roca de un golpe; después, las puertas.",
+    vista: "Barriles chicos marcados en un cuarto sin fuego y la carga que abre una galería con su nube (W19).",
+  },
+];
+
+/**
+ * Saberes agregados después del generador de la historia previa (`HISTORIA_GEN_VERSION` 1 de historia/api.ts), que
+ * ese generador no conoce: sorteaba entre los del Asentamiento, y uno más cambiaba la historia de cada semilla. Se
+ * agregan aquí los que entren al final sin subir esa versión (fase 9, tramo 9c: las armas).
+ */
+export const FUERA_DE_HISTORIA: ReadonlySet<string> = new Set(["mano_que_para", "brazo_largo"]);

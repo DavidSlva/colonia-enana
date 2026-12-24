@@ -141,7 +141,9 @@ export type ToSim =
    */
   | { type: "tres"; on: boolean; z0?: number; z1?: number; cx?: number; cy?: number }
   /** Fase 9a, `?demo=guerra`: la escalada con el clan más cercano ("afilan", "enviado" o "paz"; src/client/guerra-demo.ts). */
-  | { type: "demo_guerra"; caso?: string };
+  | { type: "demo_guerra"; caso?: string }
+  /** Fase 9, tramo 9c (src/core/elaboracion/armas.ts): "Armar a todos" (lo decide el jugador) o que solo se arme la guardia. */
+  | { type: "armar"; on: boolean };
 
 /**
  * Fase 6, la crónica (contrato en src/core/cronica/api.ts). Todo bajo pedido y paginado (a lo sumo 50 hechos por
@@ -889,6 +891,8 @@ export interface ElabCard {
   lineas: string[];
   aviso: string;
   reserva?: { fam: number; nivel: number; porque: string };
+  /** Fase 9, tramo 9c: el estante de armas ofrece "Armar a todos" (orden "armar"), con lo que cuesta. */
+  armar?: { on: boolean; porque: string };
   mejor?: string;
   /** Tramo 2: los encargos abiertos y el "Encargar" de tres toques (forma, material, para quién). */
   encargos?: string[];
@@ -1043,3 +1047,16 @@ export interface TresFoto {
   /** "Magia y dioses" (MD5): altares, luces y avatar de los niveles pedidos. Ausente hasta MD1/MD5. */
   dioses?: import("./dioses/api").DiosesFoto;
 }
+
+/**
+ * Fase 9, tramo 9c (src/core/elaboracion/armas.ts; fichas W1–W3 y W17): cuando el colono se arma, A_GEAR lleva un
+ * ARMA en vez de una herramienta. La mano va de 32 en adelante (el 2D las dibuja como la mano vacía: HAND_COUNT es 20);
+ * los bits 6–9 son el tinte del arma, 10–11 el escudo (0 nada, 1 mimbre o fibra, 2 piel o cuero, 3 bronce), 12–13 el
+ * casco (0 nada, 1 piel, 2 cuero curtido, 3 metal) y 14 si el arma está gastada. 32 = sin arma pero con escudo o casco.
+ */
+export const MANO_ARMA = { soloArmadura: 32, honda: 33, maza: 34, lanzaGuerra: 35, hacha: 36, hoja: 37 } as const;
+export const MANO_ARMA_DESDE = 32, MANO_ARMA_HASTA = 37;
+export const gearArma = (mano: number, tinte: number, escudo: number, casco: number, gastada: boolean): number =>
+  (mano & 63) | ((tinte & 15) << 6) | ((escudo & 3) << 10) | ((casco & 3) << 12) | (gastada ? 1 << 14 : 0);
+export const escudoDeGear = (g: number): number => ((g & 63) >= MANO_ARMA_DESDE ? (g >> 10) & 3 : 0);
+export const cascoDeGear = (g: number): number => ((g & 63) >= MANO_ARMA_DESDE ? (g >> 12) & 3 : 0);

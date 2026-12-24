@@ -15,6 +15,8 @@ import { grupoEnemigo } from "./choque";
 import { fuerzaGrupo } from "../guerra/formula";
 import { FLUJO_CHOQUE, TICKS_POR_HORA, defensaDe, type Lugar } from "../guerra/api";
 import { eventsOf } from "../events";
+import { armasOf } from "../elaboracion/armas";
+import { elaboracionOf } from "../elaboracion";
 import { perfLimit } from "../testing/perf";
 import type { DificultadId } from "../../content/dificultad";
 
@@ -206,6 +208,19 @@ describe("lo que da a la 9a (DefensaHook)", () => {
     expect(d.hostiles.length).toBe(1);
     expect(d.hostiles[0].grupo.n).toBe(9);
     expect(h.vista!().guardia.n).toBe(d.guardia.length);
+  });
+
+  it("9c: la guardia se arma solo desde que la defensa se activa; Armar a todos es el de la elaboración", () => {
+    const sim = valle(26, 16);
+    const d = defensaOf(sim)!;
+    const ar = armasOf(sim);
+    if (!ar) return; // sin elaboración no hay armas
+    expect(ar.guardia).toBeTruthy();
+    expect(ar.guardia!().length).toBe(0); // en paz la economía no cambia
+    sim.apply({ type: "defensa", act: "armar", on: true });
+    expect(elaboracionOf(sim)!.armarTodos).toBe(true);
+    expect(d.armar).toBe(true);
+    expect(ar.guardia!().length).toBe(d.guardia.length);
   });
 });
 
