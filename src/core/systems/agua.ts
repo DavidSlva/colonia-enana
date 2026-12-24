@@ -301,6 +301,11 @@ export class Agua {
   private pending: SavedBlock | null = null;
   /** Fase 6b, segunda parte (agua-obras.ts): filtraciones, nasas, pozos, acequias y crecidas. */
   readonly obras: AguaObras;
+  /**
+   * Fase 10, tramo 10d (src/core/fuerza): lo que la presa guarda y suelta, por cuenca, al final del balance del día
+   * (recibe la cuenca, su nivel de hoy, su capacidad y su clase; devuelve el nivel). Null sin presas: todo como antes.
+   */
+  cuencaHook: ((b: number, level: number, cap: number, kind: number) => number) | null = null;
 
   constructor(private readonly sim: Sim, private readonly st: SystemsState, private readonly pf: PathFinder) {
     this.basinOf = new Uint16Array(sim.map.size);
@@ -880,6 +885,8 @@ export class Agua {
           if (piso > 0) this.level[b] = Math.max(this.level[b], Math.min(before, piso));
         }
       }
+      // Fase 10, tramo 10d (fuerza/obras.ts): la presa guarda agua cuando la cuenca está llena y la suelta en la sequía.
+      if (this.cuencaHook) this.level[b] = clampInt(this.cuencaHook(b, this.level[b], cap, k), 0, cap);
       this.lastLoss[b] = Math.max(0, before - this.level[b]);
       changed = this.dryCheck(b, before) || changed;
       this.fishDay(b, cold);

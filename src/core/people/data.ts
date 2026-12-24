@@ -488,6 +488,8 @@ export const THOUGHTS = [
   // Fase 8e, tramos C5c y C5d (criaturas/piezas.ts y elaboracion): el abrigo de piel blanca y el trofeo propio.
   { id: "abrigo_blanco", label: "Pasó la helada en su abrigo de piel blanca", mood: 4, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "trofeo_propio", label: "Su trofeo cuelga en la repisa", mood: 6, duration: D * 8, stack: 1, stackPct: 0, memory: "El trofeo de su caza" },
+  // Fase 10, tramo 10d (src/core/fuerza): quien duerme cerca del martillo del río.
+  { id: "martillo_noche", label: "Durmió con el golpe del martillo del río", mood: -3, duration: D / 2, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

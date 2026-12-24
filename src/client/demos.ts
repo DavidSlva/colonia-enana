@@ -189,5 +189,12 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
         c.goTile(i % s.w, Math.floor((i % pl) / s.w), Math.floor(i / pl));
       };
       break;
+    // Fase 10, tramo 10d: demoFuerza("taller" | "sequia" | "crecida" | "mina"): la barra de la red y la tarjeta de una
+    // obra de fuerza sobre una partida chica armada en la pantalla (src/client/fuerza-demo.ts, con import()).
+    case "fuerza":
+      void import("./fuerza-demo").then(({ demoFuerza }) => {
+        w.demoFuerza = demoFuerza;
+      });
+      break;
   }
 }

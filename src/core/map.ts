@@ -49,6 +49,14 @@ export const enum Mark {
   Suelo = 6,
   /** Grabar una pared o un suelo pulidos con un tema de la tradición o la crónica. */
   Grabar = 7,
+  /**
+   * Fase 10, tramo 10d (src/core/fuerza): trazos que esperan su trabajo (línea de ejes, acueducto y presa; números
+   * reservados en MARCA_EDADES de edades/api.ts). Solo viven mientras su trabajo de fuerza está en la casilla: hechos,
+   * quedan en el bloque "fuerza" y la marca se borra.
+   */
+  Ejes = 25,
+  Acueducto = 26,
+  Presa = 27,
 }
 
 /** Tamaño (potencia de 2) del registro de cambios de caminabilidad de GameMap. */
