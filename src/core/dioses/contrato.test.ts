@@ -187,7 +187,7 @@ describe("MD0 · ganchos vacíos y funciones puras", () => {
     expect(DOMINIOS[DOMINIOS.length - 1]).toBe(DOMINIO_ARCANO);
     // MD2 los usa: La palabra que pide, Velar, La marca tallada y Las runas que sostienen, siempre raros.
     const arc = DESCUBRIMIENTOS.filter((d) => d.domain === DOMINIO_ARCANO);
-    expect(arc.map((d) => d.id)).toEqual(["palabra_que_pide", "velar", "marca_tallada", "runas_sostienen"]);
+    expect(arc.map((d) => d.id)).toEqual(["palabra_que_pide", "velar", "marca_tallada", "runas_sostienen", "olla_que_cura", "dicen_los_callados"]);
     for (const d of arc) expect(d.rare, d.id).toBe(true);
   });
 });

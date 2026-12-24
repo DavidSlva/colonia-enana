@@ -401,7 +401,7 @@ export interface TileMsg {
   /** Enfermería E5 (ficha E-V7): el cuarto de curar de la casilla con su grado, camas limpias y lo que le falta. */
   cuartoCurar?: import("./enfermeria/api").CuartoCurarVista;
   /** "Magia y dioses", MD2: las marcas y el lugar de poder de la casilla, en líneas; `marca` si hay una que se puede borrar. */
-  magia?: { lineas: string[]; marca: boolean; pos: number };
+  magia?: { lineas: string[]; marca: boolean; pos: number; /** MD4: la olla silba (botón Apartar). */ apartar?: boolean; /** MD4: nombre del muerto con quien se puede hablar (botón). */ hablar?: string };
 }
 
 /** Respuesta a la vista previa del menú 🔨 (query "construir"): el rectángulo pedido y lo que pasaría. */

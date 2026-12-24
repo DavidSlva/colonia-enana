@@ -62,8 +62,15 @@ import { F, NUM_FACETS } from "../people/data";
 import { construirOf } from "../systems/construir";
 import { vistaOf } from "../systems/vista";
 import { spoilageOf, keepPct } from "../systems/lugar";
+import type { SystemsState } from "../systems/state";
+import { enfermeriaOf } from "../enfermeria";
+import { MAGIA_MD4 } from "../../content/magia";
+import { diaMezcla, remedio, pedirBrebaje, elegirBrebaje, brebajePosible, velocidad, apartar, fichaMezcla, tarjetaMezcla, hayEsencia, ollaPos, SABER_OLLA, BREBAJE_IDX } from "./mezcla";
+import { mirarCallada, pedirCallada, elegirCallada, fichaCallada, tarjetaCallada, SABER_CALLADA } from "./callada";
 
 export { MagiaEstado } from "./estado";
+import { crianzaOf } from "../criaturas/crianza";
+import { MATERIALES } from "../../content/formas";
 
 const DIA = TICKS_PER_DAY;
 const ESF_INDEX = new Map<string, number>(ESFERAS.map((e, i) => [e, i]));
@@ -103,6 +110,10 @@ export interface MagiaFicha {
   sabe: string[];
   /** Puede pedirse su vigilia larga ("Que vele"). */
   velar: boolean;
+  /** MD4: lo que obra en la persona (brebaje, si lo piden, si lo mudó, lo que sabe a medias, los años que envejeció). */
+  obra?: string[];
+  /** MD4: se le puede dar un brebaje ("Darle un brebaje"). */
+  brebaje?: boolean;
 }
 
 /** Lo que la vista 3D (MD5) necesita de la magia del nivel visible (`Snapshot.tres.magia`). */
@@ -111,8 +122,14 @@ export interface MagiaFoto {
   marcas: Int32Array;
   /** Lugares de poder hallados: casilla, clase (índice de LUGARES_PODER), estado (0 vivo, 1 cansado, 2 apagado), de a tres. */
   lugares: Int32Array;
-  /** Quien usa lo arcano hoy: colono, hondura, pose (1 ruega, 2 vela, 3 marca), de a tres. */
+  /** Quien usa lo arcano hoy: colono, hondura, pose (1 ruega, 2 vela, 3 marca; MD4: 4 cuece, 5 habla con un muerto), de a tres. */
   lanzadores: Int32Array;
+  /** MD4: la olla (casilla de la hoguera, brebaje: índice de BREBAJES, silba 0/1), de a tres; vacío sin olla. */
+  ollas?: Int32Array;
+  /** MD4: colonos con ojos claros (tomó el brebaje del ojo o lo mudó un brebaje). */
+  ojos?: Int32Array;
+  /** MD4: muertos que hablan (casilla de la tumba, colono que habla o −1 si el muerto "no se va", persona del muerto), de a tres. */
+  callados?: Int32Array;
 }
 
 /** El panel 🗿 suma lo arcano (solo desde el primer uso). */
@@ -128,6 +145,8 @@ export class Magia {
   private registrado = false;
   /** Pose de hoy por persona (para la foto): 1 ruega, 2 vela, 3 marca. No se guarda (dura el día). */
   private poses = new Map<number, [number, number]>();
+  /** MD4: la Callada de hoy para la foto: [casilla de la tumba, colono, muerto, hasta (tick)]. No se guarda. */
+  private charlas3d: [number, number, number, number][] = [];
 
   constructor(readonly sim: Sim, dif: DificultadId | undefined, st?: MagiaEstado) {
     this.dif = dificultadDe(dif);
@@ -197,6 +216,20 @@ export class Magia {
     return !!s && d !== undefined && s.knows(p, d);
   }
 
+  /** Colonos N0 vivos por persona (para la Mezcla y la Callada). */
+  vivosMap(): Map<number, number> {
+    return this.vivos();
+  }
+  /** Abre una técnica (MD4 y otros tramos: la tablilla de un santuario, MD6). */
+  exponerTecnica(id: string, p: number, porque: string): void {
+    this.exponer(id, p, porque);
+  }
+  /** MD4: la pose de quien habla con un muerto, para la foto (dura un día). */
+  charla(h: number, m: number, pos: number): void {
+    const a = this.vivos().get(h);
+    if (a !== undefined) this.charlas3d.push([pos, a, m, this.sim.tick + DIA]);
+  }
+
   /** Colonos N0 vivos por persona (una vuelta por llamada; se arma solo cuando hace falta). */
   private vivos(): Map<number, number> {
     const ag = this.sim.agents;
@@ -251,7 +284,7 @@ export class Magia {
     l.de = de;
     if (que === "marca") l.marcas = [...l.marcas.filter((d) => this.dia - d < 7), this.dia];
     const a = this.vivos().get(p);
-    if (a !== undefined) this.poses.set(a, [que === "ruego" ? 1 : que === "marca" ? 3 : 2, this.sim.tick + DIA]);
+    if (a !== undefined) this.poses.set(a, [que === "ruego" ? 1 : que === "marca" ? 3 : que === "mezcla" ? 4 : que === "callada" ? 5 : 2, this.sim.tick + DIA]);
     this.version++;
   }
 
@@ -353,6 +386,16 @@ export class Magia {
         if (this.st.abiertos.includes("velar")) break;
       }
     }
+    // MD4: la olla se abre con un material de criatura con esencia (o el musgo vivo) y el barro cocido sabido.
+    if (!ab.includes(SABER_OLLA) && this.sabido("barro")) {
+      const mat = hayEsencia(this) || ((crianzaMateria(this).get("musgo_vivo") ?? 0) > 0 ? "musgo_vivo" : "");
+      if (mat) {
+        let p = -1;
+        for (const q of vivos.keys()) if (conDon(q) && (p < 0 || this.don(q) > this.don(p))) p = q;
+        if (p >= 0) this.exponer(SABER_OLLA, p, fill(MAGIA_MD4.expone.olla, { "a.nombre": this.nombre(p), material: matNombre(mat) }));
+      }
+    }
+    mirarCallada(this, vivos);
     if (!ab.includes("marca_tallada")) {
       const co = construirOf(sim);
       if (co) for (const g of co.grabados.values()) if (vivos.has(g.autor) && conDon(g.autor)) {
@@ -420,6 +463,10 @@ export class Magia {
     if (this.st.ajuste !== "nada") this.ruegos(vivos);
     diaMarcas(this);
     if (this.st.ajuste !== "nada") this.velas(vivos);
+    diaMezcla(this, vivos);
+    this.st.md4.noSeVan = this.st.md4.noSeVan.filter((x) => x[2] >= dia);
+    this.st.md4.hablaron = this.st.md4.hablaron.filter((x) => dia - x[1] < 60);
+    this.charlas3d = this.charlas3d.filter((x) => x[3] > sim.tick);
     this.version++;
   }
 
@@ -732,6 +779,7 @@ export class Magia {
       this.version++;
       return;
     }
+    if (elegirBrebaje(this, card, op) || elegirCallada(this, card, op)) return;
     const v = this.st.vigilias.find((x) => x.card === card);
     if (v) {
       this.st.vigilias = this.st.vigilias.filter((x) => x !== v);
@@ -800,19 +848,30 @@ export class Magia {
     const don = this.don(p);
     const sabe = ARCANOS.filter((id) => this.sabe(p, id)).map((id) => DESCUBRIMIENTOS[IDX.get(id)!].name);
     const l = this.lanzador(p);
-    if (don < DON_SUFICIENTE && !sabe.length && !l) return null;
+    const obra = [...fichaMezcla(this, p), ...fichaCallada(this, p)];
+    if (don < DON_SUFICIENTE && !sabe.length && !l && !obra.length) return null;
     const F2 = MAGIA_MD2.ficha;
     let causa = "";
     if (l) {
       const d = this.dia - l.dia;
-      causa = l.que === "ruego" ? fill(F2.causaRuego, { dios: l.de, d }) : l.que === "marca" ? fill(F2.causaMarca, { n: l.marcas.length }) : l.que === "larga" ? fill(F2.causaLarga, { d }) : fill(F2.causaVela, { lugar: l.de.toLowerCase(), d });
+      causa =
+        l.que === "ruego" ? fill(F2.causaRuego, { dios: l.de, d })
+        : l.que === "marca" ? fill(F2.causaMarca, { n: l.marcas.length })
+        : l.que === "larga" ? fill(F2.causaLarga, { d })
+        : l.que === "mezcla" ? fill(MAGIA_MD4.mezcla.causa, { brebaje: l.de.toLowerCase(), d })
+        : l.que === "callada" ? fill(MAGIA_MD4.callada.causa, { "b.nombre": l.de, d })
+        : fill(F2.causaVela, { lugar: l.de.toLowerCase(), d });
     }
-    return { don, conDon: don >= DON_SUFICIENTE, hondura: l?.h ?? 0, causa, sabe, velar: this.puede(p, "velar", 0, 100) && this.lugarPara(p) >= 0 };
+    const f: MagiaFicha = { don, conDon: don >= DON_SUFICIENTE, hondura: l?.h ?? 0, causa, sabe, velar: this.puede(p, "velar", 0, 100) && this.lugarPara(p) >= 0 };
+    if (obra.length) f.obra = obra;
+    if (brebajePosible(this, p)) f.brebaje = true;
+    return f;
   }
 
   tarjeta(i: number): string[] {
     if (!this.registrado) return [];
     const out = tarjetaMarcas(this, i);
+    out.push(...this.tarjetaMd4(i).lineas);
     const V = MAGIA_MD2.vigilia;
     for (let n = 0; n < this.semilla.length; n++) {
       if (this.semilla[n].i !== i || !this.halladoN(n)) continue;
@@ -823,6 +882,13 @@ export class Magia {
       if (this.lugarG(n).velado && !this.sabido("velar")) out.push(V.antes);
     }
     return out;
+  }
+
+  /** MD4: las líneas de la olla y de la tumba, y sus botones (apartar la olla, hablar con el muerto: su persona o −1). */
+  tarjetaMd4(i: number): { lineas: string[]; apartar: boolean; hablar: number } {
+    const m = tarjetaMezcla(this, i);
+    const c = this.st.abiertos.includes(SABER_CALLADA) ? tarjetaCallada(this, i) : { lineas: [], hablar: -1 };
+    return { lineas: [...m.lineas, ...c.lineas], apartar: m.apartar, hablar: c.hablar };
   }
 
   vista(): MagiaPanel {
@@ -857,7 +923,21 @@ export class Magia {
     }
     const la: number[] = [];
     for (const [a, x] of this.poses) if (x[1] > this.sim.tick && enZ(this.sim.agents.pos[a])) la.push(a, this.hondura(this.sim.agents.nameId[a]), x[0]);
-    return { marcas: Int32Array.from(ma), lugares: Int32Array.from(lu), lanzadores: Int32Array.from(la) };
+    const md4 = this.st.md4;
+    const ol: number[] = [];
+    const op = ollaPos(this);
+    if (enZ(op) && (md4.olla || md4.vasijas.length || this.st.primeras.includes("magia:mezcla"))) ol.push(op, BREBAJE_IDX(md4.olla?.k ?? md4.vasijas[md4.vasijas.length - 1]?.k ?? "unguento"), md4.olla ? 1 : 0);
+    const oj: number[] = [];
+    const vv = md4.tomas.length || md4.mudados.length ? this.vivos() : null;
+    if (vv) for (const [p, a] of vv) if ((md4.tomas.some((t) => t.p === p && t.k === "ojo") || md4.mudados.some((x) => x[0] === p)) && enZ(this.sim.agents.pos[a])) oj.push(a);
+    const ca: number[] = [];
+    for (const c of this.charlas3d) if (c[3] > this.sim.tick && enZ(c[0])) ca.push(c[0], c[1], c[2]);
+    for (const x of md4.noSeVan) if (enZ(x[1]) && !this.charlas3d.some((c) => c[2] === x[0])) ca.push(x[1], -1, x[0]);
+    const out: MagiaFoto = { marcas: Int32Array.from(ma), lugares: Int32Array.from(lu), lanzadores: Int32Array.from(la) };
+    if (ol.length) out.ollas = Int32Array.from(ol);
+    if (oj.length) out.ojos = Int32Array.from(oj);
+    if (ca.length) out.callados = Int32Array.from(ca);
+    return out;
   }
 }
 
@@ -885,7 +965,7 @@ export function magiaOf(sim: Sim): Magia | undefined {
 }
 
 /** Instala la magia (al final de `registerSystems`, después de los dioses). */
-export function installMagia(sim: Sim, dificultad?: DificultadId): Magia | null {
+export function installMagia(sim: Sim, dificultad?: DificultadId, sst?: SystemsState): Magia | null {
   const sa = saberOf(sim);
   if (!sa || !(sim.people instanceof People)) return null;
   const blob = sim.restoreBlobs?.[MAGIA_BLOB];
@@ -912,7 +992,26 @@ export function installMagia(sim: Sim, dificultad?: DificultadId): Magia | null 
     if (c.act === "ajuste") mod.ajustar((["nada", "siempre", "aprieta"] as const)[clamp(c.n | 0, 0, 2)]);
     else if (c.act === "borrar") mod.borrar(c.pos | 0);
     else if (c.act === "vigilia") mod.pedirVigilia(c.persona | 0);
+    else if (c.act === "brebaje") pedirBrebaje(mod, c.persona | 0);
+    else if (c.act === "callada") pedirCallada(mod, c.pos | 0);
+    else if (c.act === "apartar") apartar(mod);
   });
+  // MD4: el ungüento entra a la enfermería por el hueco de E2; el brebaje del ojo, a la velocidad de cavar.
+  const enf = enfermeriaOf(sim);
+  if (enf) {
+    const prev = enf.e2.remedioHook;
+    enf.e2.remedioHook = (q) => {
+      const r = remedio(mod, q);
+      return r > 0 ? r : prev ? prev(q) : 0;
+    };
+  }
+  if (sst) {
+    const prev = sst.speedHook;
+    sst.speedHook = (a, skill, v) => {
+      const w = prev ? prev(a, skill, v) : v;
+      return mod.st.md4.tomas.length ? velocidad(mod, sim.agents.nameId[a], skill, w) : w;
+    };
+  }
   const ev = eventsOf(sim);
   if (ev) ev.ctx.st.arcano = mod.ganchos(ev.ctx.st.arcano);
   ganchosDe(sim).magia.push(mod.magiaHook());
@@ -923,3 +1022,9 @@ export function installMagia(sim: Sim, dificultad?: DificultadId): Magia | null 
 export function parseMagiaBlob(buf: ArrayBuffer): MagiaEstado {
   return MagiaEstado.deserialize(buf);
 }
+
+/** MD4: la materia de la crianza (C5), o vacía. */
+function crianzaMateria(mg: Magia): Map<string, number> {
+  return crianzaOf(mg.sim)?.materia ?? new Map();
+}
+const matNombre = (id: string) => MATERIALES.find((m) => m.id === id)?.nombre ?? id;

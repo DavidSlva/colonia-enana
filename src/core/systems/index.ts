@@ -445,7 +445,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.events !== false && opts.dioses !== false) installDioses(sim, st, opts.dificultad);
   // "Magia y dioses", MD2 (src/core/magia): Ruego, Marcas y Vigilia. Después de los dioses (el Ruego los usa); su
   // bloque "magia" nace con el primer uso de lo arcano.
-  if (opts.events !== false && opts.magia !== false) installMagia(sim, opts.dificultad);
+  if (opts.events !== false && opts.magia !== false) installMagia(sim, opts.dificultad, st);
   // Fase 8e, tramo C2 (src/core/criaturas/crianza.ts): domar y criar. Al final de todo: su bloque "crianza" nace con el
   // primer criado y así queda en el mismo lugar del archivo al cargarlo. Sin criados no corre ni se guarda.
   if (opts.criaturas !== false && opts.crianza !== false) installCrianza(sim, st);
