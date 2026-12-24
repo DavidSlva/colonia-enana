@@ -478,6 +478,8 @@ class StoneAgeSystem {
    */
   velando: ((pos: number) => boolean) | null = null;
   usoHook: ((id: string, a: number, pos: number) => void) | null = null;
+  /** Cadenas (src/core/caos, D1): la hoguera `i` soltó chispas a hongos o a un huerto; true si el fuego lo lleva ese módulo. */
+  incendioHook: ((i: number) => boolean) | null = null;
   /**
    * Fase 6a (systems/obras.ts los pone): dónde se talla si hay rincón de tallado (-1: en el borde del fuego), y hasta
    * dónde alumbra la brasa dormida de una hoguera (alcanza al corro que duerme alrededor: AUD6A-03).
@@ -1328,6 +1330,8 @@ class StoneAgeSystem {
   }
 
   wildfire(i: number): void {
+    // Cadenas (src/core/caos, D1): donde el fuego se propaga, la chispa entra a su lista y la carta la da ese módulo.
+    if (this.incendioHook?.(i)) return;
     const sim = this.sim;
     const ag = sim.agents;
     const m = sim.map;

@@ -1686,6 +1686,8 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - ✅ (rama `criaturas-c5bcd`) **C5b · El precio de lo raro** · S · cláusula en `comercio/valor.ts` para la materia de criatura (la seda, la cera, el cuerno espiral). Depende de C5.
 - ✅ (rama `criaturas-c5bcd`) **C5c · Piel blanca y escama en las piezas** · M · la piel blanca como abrigo de la 6g y la quitina y la escama en placa como armadura de la 9c (formas que acepten esos materiales). Depende de C5 y 9c.
 - ✅ (rama `criaturas-c5bcd`) **C5d · Piezas con nombre de criatura** · S · el cuerno espiral, la crin blanca y los restos de una Grande como piezas con nombre (`conNombre`) al cazarlas (C4).
+- ✅ (rama `c5-pendientes`) **C5e · Lo que faltó de C5b–d** · M · el trofeo 3D en la pared sobre la repisa (ficha V9), la raspadura del trofeo para la olla (la esencia del albadón y el sueño de las Grandes, con su precio dicho antes) y la materia de bestia en las caravanas propias con lo que cuentan al volver. Decisión "Fase 8e, tramo C5e"; pruebas en `criaturas/trofeos.test.ts`.
+- **C5f · Pendiente:** los restos de una Grande como piezas útiles (hueso colosal, diente) y el trato con bestias (Hierro).
 
 ### CAVA-01 · La colonia baja y abre sus salas sola (pedido de David, 2026-12-24) · P1 · M
 - David: *"siento que los aldeanos no toman la iniciativa solos de comenzar a construir en un nivel abajo cuando por ejemplo estamos arriba al iniciar partida nueva, debo construir yo escaleras para que inicien?"* → "Sí, que excaven solos".
@@ -1706,3 +1708,17 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - Pendiente (otras ramas): **CAOS-B** cadenas D1, D2, D3, D5 y D8 (rama `caos-b`); **CAOS-C** la colonia que cae y queda como ruina (rama `caos-c`).
 - Pendiente: medir en la revisión de jugabilidad las pausas por hora de clásico con los golpes juntos (meta ≤ 6).
 - Pendiente: "El lugar cambia qué se puede hacer" (`mapa-local.slow.test.ts`) falla en mundo: desierto y montaña sobre `caos-a` (la simple no queda apretada en esas semillas) y en tundra sobre main: semillas en el borde; buscar una medida del lugar que no dependa de dos semillas.
+
+### Fase 10, tramo 10h (sucesos raros y cadenas de las eras, 2026-12-24)
+
+- ✅ **10h · Sucesos raros y cadenas de las eras** (rama `fase10h`): 23 sucesos de las fichas de las eras 3 a 6 y las siete cadenas con causa, solo por `oirEdades`; ritmo por dificultad en `src/content/rarezas-edades.ts`; ficha "Ficha 10h" de `docs/diseno.md`.
+- **10h-2 · Pendiente:** que 10a a 10g publiquen sus hechos (hoy las pruebas publican a mano); el gancho con causa para que "lo que subió por la mina" sea una Grande de C4; que "el fuego que guardó" toque el saber dormido de 10c; la condición "día de fiesta" de la montaña que rugió (no hay fiesta en el núcleo: hoy decide la carta de "La montaña cruje"); las muestras 10 y 11 (lluvia roja, nudo de ratas) cuando tengan un hecho de era.
+
+## Las cadenas entre sistemas (apartado D de "Un juego desquiciado", 2026-12-24)
+
+- ✅ **D1 · Fuego que se propaga** · M · Hecho (rama `caos-b`): `src/core/caos/index.ts`, ficha 19. Pendiente: que los colonos despiertos se aparten de las casillas encendidas al caminar (hoy se queman leve si pasan al lado).
+- ✅ **D2 · Crisis que hacen cosas** (rabieta que rompe, pega, pisa o abre el corral; la furia) · M · Hecho (rama `caos-b`).
+- ✅ **D3 · Comida podrida que llama** · S · Hecho (rama `caos-b`).
+- ✅ **D5 · Hambre que se vuelve robo** · S · Hecho (rama `caos-b`). Pendiente: que la ley nazca del robo repetido (`sociedad/leyes.ts`).
+- ✅ **D8 · Criados sin corral que se multiplican** · S · Hecho (rama `caos-b`).
+- **D4, D6, D7, D10** · pendientes (diseno.md, "Las cadenas entre sistemas"). D9 (la tos del humo) ya existe en `enfermeria/males.ts`.

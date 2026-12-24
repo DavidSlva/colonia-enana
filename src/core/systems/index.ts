@@ -28,6 +28,7 @@
  * Determinismo: colonos y trabajos siempre en orden de id; azar solo del flujo sim.stream("trabajos");
  * aritmética entera.
  */
+import { installCaos } from "../caos";
 import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
 import { installGuerra, GUERRA_BLOB, parseGuerraBlob } from "../guerra";
 import { installEnfermeria, parseEnfermeriaBlob } from "../enfermeria";
@@ -97,6 +98,7 @@ import { CRIATURAS_BLOB, GRANDES_BLOB } from "../criaturas/api";
 import { installGrandes, parseGrandesBlob } from "../criaturas/grandes";
 import { installCrianza } from "../criaturas/crianza";
 import { installPiezasCriatura } from "../criaturas/piezas";
+import { installRarezasEdades } from "../edades/rarezas";
 import { installOficiosCriaturas } from "../criaturas/oficios";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
@@ -219,10 +221,14 @@ export interface RegisterOptions {
   grandes?: false;
   /** Fase 8e (C2): false apaga la crianza (la prueba de que sin criados la huella es la de antes). */
   crianza?: false;
+  /** Las cadenas entre sistemas (src/core/caos): false las apaga (todo como antes). */
+  caos?: false;
   /** Fase 8e (C5): false apaga los oficios, el foso y los ganchos de sucesos raros de las criaturas. */
   oficiosCriaturas?: false;
   /** La colonia que cava sola (cava.ts, 2026-12-24): false = no baja ni abre salas sola (pruebas que miden lo de antes). */
   cava?: false;
+  /** Fase 10, tramo 10h: false apaga los sucesos raros y las cadenas de las eras (la prueba de que sin ellos la huella es la misma). */
+  rarezasEdades?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -474,5 +480,11 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 8e, tramos C5b, C5c y C5d (src/core/criaturas/piezas.ts): la materia de criatura en el trato, el abrigo y las
   // armaduras, y los trofeos con nombre. Sin bloque propio; sin crianza no hace nada.
   if (opts.criaturas !== false) installPiezasCriatura(sim);
+  // Las cadenas entre sistemas (src/core/caos, 2026-12-24): fuego que se propaga, crisis que hacen cosas, comida que se
+  // pudre y llama, robo y criados sueltos. Al final: lee a casi todos; su bloque "caos" nace con la primera cadena.
+  if (opts.caos !== false) installCaos(sim, st, pf);
+  // Fase 10, tramo 10h (src/core/edades/rarezas.ts): sucesos raros y cadenas de las eras. Al final de todo: solo oye lo
+  // que publican los tramos 10a a 10g (`oirEdades`); su bloque "edades-rarezas" nace con el primer hecho oído.
+  if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);
   return pf;
 }
