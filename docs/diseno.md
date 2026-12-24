@@ -6031,6 +6031,58 @@ noSirve(sim, id) → causa | null;  dormido(sim, id);  fuerzaPorEnano(sim);  pub
 
 **Orden y choques.** El 10·0 ya está. **Se pueden lanzar ya, en paralelo:** 10a, 10b, 10c, 10d, 10e, 10h e 10i (con datos de ejemplo). **Esperan algo:** 10f espera la 6c-3 para lo que va en el mapa (puede empezar el contenido); 10g espera a 10a para la fundición y la revisión del paso de era para tocar `ERAS`; MD7 y E6 esperan la era real (la revisión) y E6 además a 10a y 10c. Archivos compartidos, con cambios chicos y al final: `saber/index.ts` (solo 10a), `saber/api.ts` (solo 10g, `ERAS`), `map.ts` (`Mark` 20 a 28 y `Tile.Brasa`: cada tramo su número reservado), `systems/vista.ts` (`OBJ_FUERA.push` de sus números), `systems/agua.ts` y `agua-obras.ts` (solo 10d), `elaboracion/index.ts` (10a y después 10g), `ciudades/apego.ts`, `ciudades/caravanas.ts` y `comercio/valor.ts` (solo 10e), `cronica/texto.ts` (solo 10c), `systems/index.ts` (instalar `metal`, `carros`, `escrito`, `fuerza`, `mercado`, `hondo`, `gremios` y al final `edades/rarezas`, en ese orden, después de la crianza y los oficios de las criaturas), `protocol.ts` y `worker.ts` (solo 10i). Ningún tramo importa a otro: se hablan por `ganchosEdades(sim)` y `publicarEdad`.
 
+### Ficha 10d · Fuerza y agua: lo que se ve (cimiento 19, 24 de diciembre de 2026, antes del código)
+
+*Tramo 10d (`src/core/fuerza/`). Decisión "Fase 10, tramo 10d: fuerza y agua" en `docs/decisiones.md`. Lo que dibuja la vista 3D y la pantalla de verdad es de 10i (modelos de `OBJ_EDADES` 67 y 70 a 78, la barra en la tarjeta); este tramo deja el estado, los textos y la foto (`EdadesFoto.maquinas`, `redes` y, agregado al final, `trazos`), y una tira de prueba en `?demo=fuerza` para la captura. Las fichas de H5, H6, H7, H8, G1, G2, G6 y P3 están arriba en "Eras futuras"; aquí van las tres que faltaban (tornillo, acueducto, presa) con la misma plantilla y lo común a todas.*
+
+**Lo común: obra, red y barra.**
+- *Cómo se pone:* toda obra de fuerza la decide el jugador (cimiento 13: es trascendental, cambia dónde se vive): tocar una casilla con el saber abierto muestra primero la **prueba** en una línea ("Aquí rinde poco: lo tapa la ladera", "Ya hay una rueda en este tramo: las dos darán la mitad", "El martillo quedaría a 4 casillas de 3 camas") y después **Poner**. Cuesta piedra y un trabajo de construcción; mientras se hace es un fantasma (marca o casilla con su obra a medias). Las líneas de ejes, el acueducto y la presa se **trazan con el dedo** en L como la acequia (marcas 25, 26 y 27 mientras se hacen; hechas quedan en la foto, no en las marcas).
+- *La red:* una fuente (noria, rueda, molino de aspas) mueve las máquinas que están a 2 casillas o unidas por una línea de ejes hecha; se arma de nuevo solo al poner o quitar algo, y el balance va una vez por hora. **La barra** de cada red: "Fuerza 40/60: la rueda va floja, el río está bajo". Si falta, **todo va más lento en proporción**: la muela muele más despacio, el tornillo moja menos, la bomba saca menos; nada pierde lo que llevaba hecho. Si sobra: "Fuerza 100/60: sobra fuerza para otra máquina".
+- *Las causas de la barra* (la de la fuente que más falta): "el río está bajo", "el río está helado", "la rueda está fuera del agua", "dos ruedas en el mismo tramo se quitan agua", "hay poco viento hoy", "las velas están recogidas", "un aspa está rota", "las aspas están heladas", "no hay animal que tire", "el animal descansa", "esa agua está quieta: la rueda pide agua que corre".
+- *Sin movimiento perpetuo:* la rueda solo cuenta agua de un río (cuenca con caudal); lo que suben el tornillo, la noria y el cigoñal moja huertos y nunca vuelve a una cuenca, y lo que saca la bomba se va. Una bomba que llena el agua de su propia rueda no da nada (prueba).
+- *Tarjeta de cada obra* (para 10i): nombre, de quién es (quien la levantó), su red con la barra y lo propio (la muela: sacos molidos y los de la maquila; el tornillo: cuántos bancales moja; la bomba: "saca 2 casillas por hora, entran 1 cada 8 horas"; el molino de aspas: "rinde bien / regular / poco aquí"). Un botón por obra: ✕ Quitar, y los propios (⤒ Sacar la rueda / Volver a ponerla, ⛵ Recoger las velas / Soltarlas, ▤ Abrir o cerrar la compuerta). Todos de 44 px o más.
+- *Crónica y momentos:* la primera vez que gira cada cosa sale su momento (como mucho uno por día, por `momentoOtro` de la 6e) y queda un hecho `edad:fuerza:…` en la crónica; la rueda que se lleva el río queda como hecho importante con su causa.
+
+**Tornillo de agua** (`tornillo_agua`, Hierro)
+- *Vista:* un tubo de madera inclinado que gira, con el agua que sale arriba a una canaleta corta; gira al ritmo de su red (la foto lleva su %).
+- *Mecánica:* máquina de la red (pide 20) que sube agua **un nivel**: se pone en una casilla con agua viva justo debajo (o al lado, un nivel más abajo) y moja los bancales de su nivel a 3 casillas, gastando de esa cuenca como cualquier riego. Con la red floja **moja menos**: el radio baja con el % (a 60 %, 2 casillas; a 30 %, 1), y la tarjeta lo dice. Quieto, no moja.
+- *Reemplaza:* el cigoñal y la noria para subir agua donde hay rueda o molino; el cigoñal sigue en los huertos chicos.
+- *Historia:* crónica "El agua subió sola por el tornillo de {lugar}"; gancho: el niño que se metió en el tubo.
+- *Momento:* "El agua sube girando por el tornillo".
+- *Dibujos:* tubo (objeto 74, 1 × 2, 4 cuadros de giro), canaleta.
+- *Costo:* una máquina en la red; el riego se calcula con el de siempre (sin cuenta nueva por día).
+
+**Acueducto** (`acueducto`, Hierro)
+- *Vista:* un canal de piedra sobre arcos bajos que cruza galerías y salas **por encima**: se camina por debajo; lleva agua azul cuando su punta toca agua.
+- *Mecánica:* se traza en L con el dedo sobre suelo libre (marca 26) y se levanta casilla por casilla desde la punta. Lleva agua si su primera casilla está junto a agua viva de su nivel o del nivel de arriba (baja un nivel) o junto a un tornillo, noria o cigoñal que suben agua; moja los bancales a 3 casillas de lo hecho, como la acequia, **sin cavar** y sin cortar caminos. El agua corre hasta la primera casilla sin hacer.
+- *Reemplaza:* la acequia cavada donde cruzarla cortaría un pasillo; la acequia sigue donde se puede cavar.
+- *Historia:* concepto "río en alto"; crónica "El agua cruzó la sala por el aire"; mito del río que aprendió a caminar sobre piedras.
+- *Momento:* "El agua cruza la galería por el acueducto".
+- *Dibujos:* tramo de canal sobre arco (autoconexión recta y curva), agua dentro; los arcos dejan pasar.
+- *Costo:* una lista de casillas; el mapa de lo mojado se rehace solo al cambiar algo.
+
+**Presa de piedra** (`presa`, Hierro)
+- *Vista:* un muro de piedra pegado a la orilla de un río o una charca, con el **agua quieta detrás** que sube y baja: alta después de las lluvias y la crecida, baja al final del verano (tres alturas, de la foto).
+- *Mecánica:* se traza en L sobre suelo junto al agua (marca 27); cada casilla hecha guarda una parte de la cuenca (10 % de su capacidad). Se llena cuando la cuenca está llena (lluvias, crecida) y **suelta en la sequía** hasta dejar la cuenca en 60 % mientras le quede: el río bajo del verano se aguanta unos días más y la rueda no afloja. La tarjeta dice "Guarda 140 %: aguanta ~7 días de sequía". No inunda nada: el muro no corta el paso más que su propia casilla.
+- *Reemplaza:* nada: es la respuesta a la barra "el río está bajo" (antes solo quedaba esperar).
+- *Historia:* crónica "Se cerró la presa de {lugar}: el agua de la primavera se quedó"; nace la pregunta de quién abre la presa en la sequía (crisis `era4_agua`, cuando la revisión del paso de era lo permita).
+- *Momento:* "La presa guarda su primera agua".
+- *Dibujos:* muro (autoconexión), agua detrás en tres alturas.
+- *Costo:* un número por cuenca con presa, una vez por día dentro de la pasada del agua.
+
+**Cigoñal, noria, rueda, muela, martillo, aspas, fuelle, compuerta y bomba en este tramo** (lo que agrega a sus fichas de arriba):
+- *Cigoñal:* junto a un pozo hecho o a agua un nivel abajo; **alguien tira de él cada día** (trabajo de campo de la mañana) y mientras tanto moja los bancales a 3 casillas (el pozo solo, a 1). Sin quien tire: "Nadie tiró hoy del cigoñal".
+- *Noria de tiro:* fuente de 40 si hay un animal de carga o de arado de la crianza; **un animal tira medio día** (de 6 a 18) y con dos, todo el día: la decisión de cuántos tiran se ve en la barra ("el animal descansa"). También sube agua como el cigoñal, sin manos.
+- *Rueda del agua:* sobre agua de río, en la orilla; da `fuerzaRueda` del nivel del río (40 en el verano seco, 0 helado); dos a 6 casillas en el mismo río dan la mitad cada una, dicho antes de ponerla. **La crecida:** días antes (5 en calmo, 3 en clásico, 1 en caótico) sale la carta "El río viene crecido: sacar la rueda" con ⤒ Sacar (un trabajo) o Dejarla; si nadie la saca, el río se la lleva (hecho `rueda:crecida`, crónica con la causa) y hay que volver a hacerla; sacada, vuelve sola a su sitio cuando baja el agua.
+- *Muela del río:* máquina (pide 20); cada tanda a pleno tarda 6 horas, toma 10 de comida del almacén y devuelve 12 (la harina rinde y dura); **el dueño** (quien la levantó) se queda un saco de cada diez (la **maquila**, contada en su tarjeta). Con la red floja la tanda tarda más, nunca se pierde.
+- *Martillo del río:* máquina (pide 40); golpea al ritmo de su red y quien **duerme a 6 casillas** se despierta mal (pensamiento "Durmió con el golpe del martillo"); la prueba al ponerlo dice cuántas camas alcanza. Lo que martilla (la esponja de hierro) es de 10g: hasta entonces su tarjeta dice "No hay herrería que lo use todavía".
+- *Brazos del aire:* solo en la superficie; rinde según lo que lo tapa alrededor (bueno, regular, poco, dicho al ponerlo); quieto en la helada; **tormenta** con aviso el día antes ("Viene tormenta: recoger las velas"); si se queda con las velas puestas se rompe un aspa (`molino:tormenta`) y hasta que alguien la arregla no gira. En calmo las recoge sola; en los demás, sola solo con "¿Cuánto hacen solos?" en Mucho.
+- *Fuelle de rueda:* máquina (pide 30) junto a un horno; mientras su red da fuerza el horno "sopla solo" (lo lee 10a/10g por `ganchosEdades(sim).fuerza.redes()`); sin horno, "No hay horno que soplar".
+- *Compuerta:* sobre una casilla de acequia hecha; ▤ con un toque la cierra o la abre; cerrada, la acequia lleva agua solo hasta ella.
+- *Bomba de émbolo:* máquina (pide 30) junto a una galería anegada por una filtración; saca hasta 2 casillas por hora a pleno (menos con la red floja) y la galería se seca. Si lo que saca es menos de lo que entra, **la mina se anega de a poco** y sale el aviso "La bomba no da abasto: la mina se anega" (hecho `mina:acuifero`) con la causa de la barra.
+
+**Lista cuando (la de la tabla de tramos) se prueba con una partida armada** (`fuerza/testkit.ts`) que da los saberes de este tramo, porque sus eras no existen todavía en `ERAS`.
+
 ### Sucesos raros y cadenas de la fase 10 (lo desquiciado, con causa)
 
 Cada tramo **publica** lo que pasa (la señal en el mundo: humo negro, la roca que cruje, el molde mojado) y 10h arma con eso los sucesos y las **cadenas**: el desenlace de uno sube la exposición de otro, como en Dwarf Fortress, donde el caos casi nunca es un evento sino un efecto que cae en otro sistema. Ejemplos que 10h debe poder contar entero en su "¿Por qué?":
@@ -6107,6 +6159,22 @@ Qué no se ve todavía (deuda, de otros tramos): la señal misma en el mapa (hum
 | Largo máximo de una cadena | 2 | 4 | 6 |
 | Fuerza que falla al azar | Nunca | Nunca | Nunca |
 
+### Ficha 10e · La red de ciudades, la moneda y los mercaderes (cimiento 19, 24 de diciembre de 2026, antes del código del tramo)
+
+*Decisión "Fase 10, tramo 10e" en `docs/decisiones.md`.* Lo de 10e se ve **sin pantalla nueva**: en cartas del sistema de siempre (con su "¿Por qué?"), en la fila de cada ciudad del 🏘 Pueblo (la línea de abajo y las causas del apego) y en la crónica. Los modelos 3D de la balanza, el puesto, el peaje y la ceca (`OBJ_EDADES` 81 a 84) y el panel del mercado los pone 10i con `mercadoOf(sim).vista()` (`MercadoVista`, sin efectos). Cada carta cabe en 384 px con botones de 48 px (título ≤ 32 letras, texto ≤ 230, causa ≤ 120).
+
+| Qué | Dónde se ve | Lo que dice (textos de `src/content/mercado.ts`) |
+| --- | --- | --- |
+| **Disco con marca** (C8) | Carta "Disco con marca" con cuatro botones: Ley plena, Ley media, Ley liviana, Todavía no | El nombre de la moneda en nuestra lengua con su glosa ("el *Kudrem*, «cobre del hogar»"), cuántas monedas da un lingote con cada ley y que poca ley puede hacer que los clanes la miren mal. Al acuñar: tira "Se acuña la primera moneda de la colonia" y la crónica la nombra |
+| **Moneda liviana** (ficha 21) | Carta mala una vez por año con la causa en la cláusula ("El kudrem lleva 60 de cada 100: los Peñahonda lo miran mal (−3 de confianza)"): Reacuñar (con su costo en mena) o Dejarla así | La ley, el umbral de la dificultad y a qué clanes les baja la confianza; también cuando una ciudad libre acuña aparte (Gresham: "la buena se guarda y la mala corre") |
+| **Mercader por su cuenta** (7b, C5, C6, C7, C10, C13) | Carta "Mercader de los X": Comprar (N monedas, o N pesos de cobre con la balanza), Comprar a deuda (con la deuda en barro), No por ahora; con Los del camino largo se compra solo lo de rutina | Lo que trae y por qué ("os falta comida"), el precio con cada cláusula en el "¿Por qué?" (escasez, moneda liviana, sin hoja de precios); el asaltado llega como carta mala con la causa del camino (`riesgoCelda`) |
+| **Lo que se declara** (C9) | Carta del primer peaje en el camino de túnel: Cobrar lo justo / Cobrar de más | Cuántas monedas deja por estación y que cobrar de más baja la confianza de los que pasan |
+| **Mercaderes entre las ciudades** (regla 7 de "Varias ciudades") | La línea de la fila del 🏘 Pueblo y la crónica del pueblo: "Los mercaderes llevan 40 🍄 de Hondaroca a la principal" | Con la letra (C11), el doble: viaja la promesa, no el metal |
+| **Ciudad libre** (Gremios) | Carta "Hondaroca quiere ser libre" (Que sea libre / No) y después, una estación sí y otra no, "La liga de Hondaroca pide" (Conceder / Negociar / No); en el 🏘 Pueblo, "Ciudad libre" en la fila y las causas "Ciudad libre: se gobierna sola" (+) y "Le negaron lo que pidió" (−) en su apego | Qué pide (acuñar aparte, grano para sus artesanos, sus propias leyes) y que negarse sube sus ganas de irse (por dificultad, `ligaGanasPct`); no se declara independiente por pedir |
+| **Camino de túnel** (Hierro) | Carta "Un camino de túnel a X" (Cavarlo / Ahora no) con los días de hoy y los de después, la piedra y los días de obra; la fila del 🏘 Pueblo dice "Túnel a X: faltan N días" y después "Por el túnel: N días" | Los viajes, el apego por distancia y las caravanas usan la mitad de días |
+| **Cartas rúnicas** (Bronce, con 10c) | La causa "Las cartas rúnicas acortan el camino" (+) junto a la distancia en el "¿Por qué?" del apego | Achica a la mitad lo que resta la distancia |
+| **Tope de ciudades** | La causa de "Fundar" en el 🏘 Pueblo | "El pueblo ya tiene 6 ciudades: en la Era del Hierro no se sostienen más. Con los Gremios, hasta 8." (lee `topesDeEra` de la era real) |
+
 ### Lista cuando (la fase entera)
 
 La fase 10 queda **lista** cuando: (1) cada tramo cumple su "Lista cuando" de la tabla; (2) con la forma de pasar de era que decida la revisión, **se puede llegar a la Era de la Pólvora en una partida larga y la mayoría no llega** (lo que ya pedía el orden de fases): medido en Actions con 20 semillas de 100 años, al menos una llega a la Pólvora y menos de la mitad pasa del Hierro; (3) cada saber de las eras 3 a 6 tiene su `seVe` y algo que se ve en una captura (deuda de vista ≤ la de hoy); (4) en el mapa de la Pólvora (384 × 384 × 56) con 500 N0 + 10 000 N1, media ≤ 0,5 ms y máximo ≤ 4 ms por tick, lo nuevo de cada era suma menos de 0,02 ms por tick y 0,1 ms por cuadro, medido en `bench.html` en el teléfono de David; (5) guardar a mitad y seguir es igual a no guardar con todo lo nuevo; (6) en 20 partidas, cada una cuenta al menos una cadena de las eras de dos eslabones o más con su "¿Por qué?" verdadero; (7) ninguna máquina falla sin causa y no hay movimiento perpetuo.
@@ -6116,6 +6184,43 @@ La fase 10 queda **lista** cuando: (1) cada tramo cumple su "Lista cuando" de la
 1. **¿El metal se ve en quién lo tiene?** Las fichas dicen que el metal reemplaza a la piedra pulida "que queda para los pobres" y que se ve quién tiene metal (semilla de clase, fase 7). *Recomendación:* sí, desde el Bronce: da historias (la crisis "El metal tiene dueño") y se lee de un vistazo.
 2. **¿El horno alto que no se apaga?** Apagarlo lo arruina y se come el bosque. *Recomendación:* sí, como la decisión trascendental de los Gremios: una de las pocas cosas que el jugador enciende sabiendo que no puede volver atrás sin perder.
 3. **¿Conquista con la fase 10?** (era la pregunta 12). *Recomendación:* no todavía; el vasallaje desde el Hierro alcanza para la red de ciudades y la conquista puede ir con la fase 11.
+
+## La colonia que cae y la ruina que queda (2026-12-24, pedido "caos", parte C; ficha de vista, cimiento 19)
+
+David aprobó la pregunta 3 de "Propuesta: un juego desquiciado": una colonia puede caer entera (*Losing is fun*) y queda como ruina en el mundo para otra partida. Es también el desastre 11 de la propuesta: en otra partida alguien encuentra la jarra de Orla entre la ceniza. Código en `src/core/historia/caida.ts`, textos en `src/content/caida.ts`, pantalla en `src/client/caida-ui.ts`. La decisión, con lo que hacen Dwarf Fortress y RimWorld, está en `docs/decisiones.md` ("La colonia que cae").
+
+### Cuándo cae
+
+- **No queda nadie vivo** en la ciudad mirada. Si hay otras ciudades vivas (7b), la partida no termina: sigue en la más poblada (pausada, con la carta "Cayó X") y la caída queda como ruina del mundo. Una ciudad dormida que se queda sin gente sale del pueblo igual (carta, crónica y ruina).
+- **Los vivos se van**: Menú → "🚶 Dejar la colonia" con confirmación (cuántos se van). Solo con una ciudad. La partida termina: no se puede quitar la pausa.
+
+### Lo que ve el jugador al caer (pantalla de la caída, en `#dlg-chapter`)
+
+1. **Título**: "Cayó X" (o "Dejaron X"), año, glosa del nombre. Debajo, quién fue el último y de qué murió ("Erza Raíz fue el último: murió de hambre"), o cuántos se fueron.
+2. **"El último año, en orden"**: como mucho 7 eslabones con icono (🔥 fuego, 🍂 hambre, ⚔ hueste, 🐉 una Grande, 🗣 cisma…), cuándo, cuántos hechos y cuántos murieron, y la frase de la crónica en cursiva. El eslabón que más pesó va en otro color. Las muertes por "sus heridas" o "un accidente" van al fuego, la hueste o la Grande que pasó hasta 3 días antes; si no hubo nada, quedan como heridas o accidente. **Ninguna culpa inventada**: un eslabón sale solo de un hecho anotado o de una muerte con su causa. Si no hubo nada que contar: "No hubo nada grande: se fue apagando".
+3. **"Lo que más pesó"**: "El hambre: 5 de los 7 muertos del último año".
+4. **"Lo que queda"**: la ruina con su causa en una frase ("aldea que se apagó con el hambre y el fuego"), las piezas con nombre (hasta 4 a la vista, con autor), las tumbas y el altar si lo hubo.
+5. "Otra colonia en este mundo la encontrará" y los botones de siempre ("Otra colonia en esta montaña", "Otra montaña"), de 48 px de alto.
+
+### Lo que queda en el mundo y cómo se guarda
+
+- La caída se arma con `caidaDe(sim, como)` (solo lee: `stateHash` igual) y es un JSON chico (`Caida`, `CAIDA_FORMAT` 1) con su legado (`legadoDe` con piezas: hasta 8 con nombre, forma y material; autores como figuras; el sitio con `caida`: frase, líneas, tumbas, si hubo fuego).
+- La pantalla la guarda en IndexedDB por mundo (`caidas:<semilla del mundo>`, las 6 últimas). Viaja al worker con `caida_mundo` antes de elegir lugar, de "Lo de antes" y de la partida nueva. Una partida guardada no lo necesita: lleva su historia en el bloque "historia".
+- Dentro de una partida (varias ciudades), las caídas van en el bloque "caidas" (FORMAT 1), del pueblo, solo desde la primera.
+
+### Otra partida en el mismo mundo
+
+- La historia del mundo suma la caída 30 años después (`ANIOS_DESPUES`): la colonia nueva desciende de la caída (su pueblo es el propio), así que la ruina se sabe al llegar y se ve en el mapa del mundo (también al elegir lugar). Sin caídas, la historia es la misma de siempre (mismas partidas, mismos hashes).
+- En el mapa local, la ruina está donde estaba (en la misma celda, a pocos pasos) con muros, hogar, tumbas y **ceniza en el suelo si hubo fuego**.
+- Se halla como toda ruina: carta "Ruinas de X" con "Hace 30 años se apagó con…" y "Se cuenta que cayó así:" con la cadena. Al estudiarla sueltan sus piezas: "Entre la ceniza de X apareció Duvagul («la jarra del alba»), vasija de arcilla que hizo Orla hace 31 años". La pieza vuelve con su forma y material.
+
+### Costo y pruebas
+
+`caidaDe` recorre la crónica del último año y a la gente una vez (pocos milisegundos; prueba con tope). Pruebas en `src/core/historia/caida.test.ts`: cadena sin culpas inventadas, JSON de ida y vuelta, historia igual sin caídas, otra partida que halla la ruina y la jarra, dejar la colonia con guardar y seguir igual, y las dos caídas con varias ciudades. `?demo=caida` → `demoCaida()` (fuego, heridas y hambre de verdad) y `demoCaida("estudiar")`.
+
+### Lo que todavía no entra
+
+Fantasmas de los no enterrados; llevarse lo de la ruina a mano (hoy se estudia y suelta las piezas); la caída de otra colonia del jugador en la vista 3D con un modelo propio (usa los restos de siempre).
 
 ## Orden de implementación por fases
 

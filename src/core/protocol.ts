@@ -161,6 +161,16 @@ export type ToSim =
   | { type: "tres"; on: boolean; z0?: number; z1?: number; cx?: number; cy?: number }
   /** Fase 9a, `?demo=guerra`: la escalada con el clan más cercano ("afilan", "enviado" o "paz"; src/client/guerra-demo.ts). */
   | { type: "demo_guerra"; caso?: string }
+  /**
+   * La colonia que cae (historia/caida.ts): "pedir" responde "caida" con la caída de la partida terminada (o null si no
+   * terminó: `puede` dice si se puede dejar); "dejar" hace que los vivos se vayan; "mundo" deja las caídas guardadas
+   * de un mundo para la próxima historia de ese mundo (elegir lugar, lo de antes y la partida nueva).
+   */
+  | { type: "caida_pedir" }
+  | { type: "caida_dejar" }
+  | { type: "caida_mundo"; seed: number; caidas: unknown[] }
+  /** `?demo=caida`: tumba la colonia de verdad (src/client/caida-demo.ts). */
+  | { type: "demo_caida"; caso?: string }
   /** Enfermería E5, `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts). */
   | { type: "demo_enfermeria"; caso?: string }
   /** Fase 9, tramo 9c (src/core/elaboracion/armas.ts): "Armar a todos" (lo decide el jugador) o que solo se arme la guardia. */
@@ -1077,7 +1087,12 @@ export type FromSim =
   | { type: "demo_agua"; look: [number, number, number] | null }
   | { type: "error"; message: string; tag?: string }
   /** Fase 8d: lo de antes en la tarjeta del lugar (respuesta a "antes"). */
-  | { type: "antes"; x: number; y: number; largo: "corta" | "media" | "larga"; resumen: import("./historia/resumen").ResumenAntes };
+  | { type: "antes"; x: number; y: number; largo: "corta" | "media" | "larga"; resumen: import("./historia/resumen").ResumenAntes }
+  /**
+   * La colonia que cae (historia/caida.ts): una caída de la partida (la de todos, la de los que se fueron o la de una
+   * ciudad). La pantalla la guarda por mundo para la próxima partida; `fin`: la partida terminó (pantalla de la caída).
+   */
+  | { type: "caida"; caida: import("./historia/caida").Caida; fin: boolean; dejar?: { ok: boolean; causa: string } };
 
 /** Fase 6f (systems/huertos.ts `plots`). */
 /** Lo que la pantalla dibuja: por casilla de huerto del nivel (x, y, aspecto, %, falta). */

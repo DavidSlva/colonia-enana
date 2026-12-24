@@ -160,6 +160,10 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     case "sociedad":
       w.demoSociedad = () => send({ type: "demo_sociedad" });
       break;
+    // La colonia que cae: demoCaida() tumba la colonia (fuego, heridas y hambre) para ver la pantalla de la caída.
+    case "caida":
+      w.demoCaida = (caso?: string) => send({ type: "demo_caida", caso });
+      break;
     // Fase 9a: demoGuerra("afilan" | "enviado" | "paz"): la escalada con el clan más cercano.
     case "guerra":
       w.demoGuerra = (caso?: string) => send({ type: "demo_guerra", caso });
@@ -192,6 +196,13 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
         const i = al[0], pl = s.w * s.h;
         c.goTile(i % s.w, Math.floor((i % pl) / s.w), Math.floor(i / pl));
       };
+      break;
+    // Fase 10, tramo 10d: demoFuerza("taller" | "sequia" | "crecida" | "mina"): la barra de la red y la tarjeta de una
+    // obra de fuerza sobre una partida chica armada en la pantalla (src/client/fuerza-demo.ts, con import()).
+    case "fuerza":
+      void import("./fuerza-demo").then(({ demoFuerza }) => {
+        w.demoFuerza = demoFuerza;
+      });
       break;
     // Fase 10, tramo 10b: demoCarros() / demoCarros("carro" | "juguete" | "cuna"): rueda, carro, cantera y la carta del
     // caso, de verdad (src/client/carros-demo.ts).

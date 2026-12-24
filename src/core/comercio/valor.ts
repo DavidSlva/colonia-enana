@@ -303,3 +303,58 @@ export function lineaMateria(mt: number, cat: Cat, values: readonly number[], h:
   for (const c of [rareza(mt), aprecian(cul, bienDe(cat, undefined, mt)), gusto(values, cat), hartazgo(h, m)]) if (c) cl.push(c);
   return { cat, n, v: aplicar(cl), cl, mt };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Fase 10, tramo 10e (src/core/mercado): la moneda como cláusula del precio del mercader por su cuenta
+// ---------------------------------------------------------------------------------------------
+
+/** Una cláusula del precio de un mercader (10e): su clase, el % (en "base", el valor) y su línea del "¿Por qué?". */
+export interface ClausulaMercado {
+  k: "base" | "escasez" | "liviana" | "sin_hoja";
+  p: number;
+}
+
+/** Lo que entra a calcular el precio de un mercader, puro. */
+export interface PrecioMercader {
+  /** Unidades y valor de cada una (la medida del trato). */
+  n: number;
+  valorUnidad: number;
+  /** Nos falta lo que trae (cláusula de escasez). */
+  falta: boolean;
+  escasezPct: number;
+  /** Ley de la moneda (o −1 sin moneda: se paga al peso) y el umbral de la dificultad bajo el que es liviana. */
+  ley: number;
+  umbral: number;
+  /** Una ciudad libre acuña aparte: la moneda es liviana aunque tenga ley (Gresham). */
+  aparte: boolean;
+  /** Hay hoja de precios (sin ella, `sinHojaPct`). */
+  hoja: boolean;
+  sinHojaPct: number;
+}
+
+/** % de la cláusula de la moneda liviana: sube un punto por cada punto de ley bajo el umbral (o 10 si acuñan aparte). */
+export function livianaPct(ley: number, umbral: number, aparte: boolean): number {
+  if (ley < 0) return 100;
+  const falta = Math.max(0, umbral - ley);
+  return 100 + Math.max(falta, aparte ? 10 : 0);
+}
+
+/** El precio del mercader en la medida del trato, con cada cláusula en orden (en enteros, con piso 1). */
+export function precioMercader(e: PrecioMercader): { v: number; cl: ClausulaMercado[] } {
+  let v = Math.max(1, Math.floor(e.n * e.valorUnidad));
+  const cl: ClausulaMercado[] = [{ k: "base", p: v }];
+  const aplicar = (k: ClausulaMercado["k"], p: number) => {
+    if (p === 100) return;
+    v = Math.max(1, Math.floor((v * p) / 100));
+    cl.push({ k, p });
+  };
+  if (e.falta) aplicar("escasez", e.escasezPct);
+  aplicar("liviana", livianaPct(e.ley, e.umbral, e.aparte));
+  if (!e.hoja) aplicar("sin_hoja", e.sinHojaPct);
+  return { v, cl };
+}
+
+/** Lo que vale en monedas (o en pesos de cobre) un precio en la medida del trato: hacia arriba. */
+export function enMonedas(v: number, valorMoneda: number): number {
+  return Math.max(1, Math.ceil(v / Math.max(1, valorMoneda)));
+}

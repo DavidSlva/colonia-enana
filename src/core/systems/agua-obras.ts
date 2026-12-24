@@ -265,6 +265,8 @@ export class AguaObras {
   firsts = 0;
   /** Sube cuando cambia algo que ve la pantalla o el beber (Agua.liveComponents lo usa en su caché). */
   version = 0;
+  /** Fase 10, tramo 10d (src/core/fuerza): ¿hay una compuerta cerrada en esta casilla de acequia? Null sin compuertas. */
+  compuertaHook: ((t: number) => boolean) | null = null;
   /** Casilla de acequia con agua → cuenca (derivado). */
   private wet = new Map<number, number>();
   private wetKey = "";
@@ -1017,6 +1019,7 @@ export class AguaObras {
         for (let k = 0; k < c.tiles.length; k++) {
           const t = c.tiles[k];
           if (!c.built[k] || m.tiles[t] !== Tile.Open) break;
+          if (this.compuertaHook?.(t)) break; // fase 10d: la compuerta cerrada corta el agua aquí
           if (!this.wet.has(t)) this.wet.set(t, b);
         }
       }
@@ -1522,6 +1525,65 @@ export class AguaObras {
     this.ok = new Set(o.ok.filter(okI));
     this.firsts = o.firsts | 0;
     this.cisternas = (o.cisternas ?? []).filter((c) => okI(c.pos)).map((c) => ({ pos: c.pos, built: c.built ? 1 : 0, agua: Math.max(0, Math.min(CISTERNA_CAP, c.agua | 0)), beben: Math.max(0, c.beben | 0), hoy: Math.max(0, c.hoy | 0) }));
+  }
+
+  // ---------------------------------------------------------------- fase 10, tramo 10d: la bomba de émbolo
+
+  /**
+   * Las filtraciones con agua en la galería a `r` casillas de `pos` (en su nivel): cuánta agua dejaron (casillas) y
+   * cuánta entra por hora, en centésimas de casilla (0 si ya no entra). Para la bomba (src/core/fuerza) y su tarjeta.
+   */
+  anegadasCerca(pos: number, r: number): { agua: number; entra: number }[] {
+    const m = this.m;
+    const z = m.zOf(pos), x = m.xOf(pos), y = m.yOf(pos);
+    const cerca = (t: number) => m.zOf(t) === z && Math.max(Math.abs(m.xOf(t) - x), Math.abs(m.yOf(t) - y)) <= r;
+    const out: { agua: number; entra: number }[] = [];
+    for (const br of this.brechas) {
+      if (br.drain === 2 || br.drain === 3) continue;
+      const todas = [br.pos, ...br.flooded];
+      if (!todas.some(cerca)) continue;
+      const agua = todas.filter((t) => m.tiles[t] === Tile.Water).length;
+      const entra = !br.active ? 0 : br.kind === BasinKind.Acuifero ? Math.floor(100 / AQUIFER_DRIP_HOURS) : br.kind === BasinKind.Rio ? FLOOD_RIVER_PER_HOUR * 100 : FLOOD_BASIN_PER_HOUR * 100;
+      out.push({ agua, entra });
+    }
+    return out;
+  }
+
+  /**
+   * La bomba saca una casilla de agua de la filtración más cercana a `pos` (a `r` casillas, en su nivel): la última que
+   * se anegó vuelve a ser suelo. Si la filtración se había quedado quieta porque la galería estaba llena y su fuente
+   * sigue con agua, vuelve a entrar (la bomba hizo lugar). Devuelve si sacó algo. El agua sacada se va: no llena ninguna
+   * cuenca (sin movimiento perpetuo).
+   */
+  bombear(pos: number, r: number): boolean {
+    const m = this.m;
+    const z = m.zOf(pos), x = m.xOf(pos), y = m.yOf(pos);
+    const d = (t: number) => (m.zOf(t) === z ? Math.max(Math.abs(m.xOf(t) - x), Math.abs(m.yOf(t) - y)) : Infinity);
+    let mejor: Brecha | null = null;
+    let dm = Infinity;
+    for (const br of this.brechas) {
+      if (br.drain === 2 || br.drain === 3) continue;
+      const dd = Math.min(d(br.pos), ...br.flooded.map(d));
+      if (dd <= r && dd < dm) {
+        dm = dd;
+        mejor = br;
+      }
+    }
+    if (!mejor) return false;
+    while (mejor.flooded.length) {
+      const t = mejor.flooded.pop()!;
+      if (m.tiles[t] !== Tile.Water) continue;
+      m.setTile(t, Tile.Open);
+      if (!mejor.active && !mejor.tapar && m.tiles[mejor.src] === Tile.Water && m.tiles[mejor.pos] !== Tile.Rock) mejor.active = 1;
+      this.version++;
+      return true;
+    }
+    if (m.tiles[mejor.pos] === Tile.Water) {
+      m.setTile(mejor.pos, Tile.Open);
+      this.version++;
+      return true;
+    }
+    return false;
   }
 }
 

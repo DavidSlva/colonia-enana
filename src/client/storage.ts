@@ -165,3 +165,26 @@ export function pickFile(accept: string): Promise<ArrayBuffer | null> {
     input.click();
   });
 }
+
+// --- La colonia que cae (src/core/historia/caida.ts): las caídas de cada mundo, para la próxima partida en él ---
+/** Caídas que se guardan por mundo (las más nuevas; las mismas que suma el núcleo, MAX_CAIDAS_MUNDO). */
+const CAIDAS_MAX = 6;
+const caidasKey = (seed: number) => `caidas:${seed >>> 0}`;
+
+/** Las caídas guardadas de un mundo, en el orden en que cayeron (lista vacía si no hay o no se puede leer). */
+export async function caidasDe(seed: number): Promise<unknown[]> {
+  try {
+    const v = await tx<unknown>("readonly", (s) => s.get(caidasKey(seed)));
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Guarda una caída en su mundo (una vez por id; se quedan las CAIDAS_MAX más nuevas). */
+export async function guardarCaida(c: { id: string; mundo: number }): Promise<void> {
+  const lista = (await caidasDe(c.mundo)) as { id?: string }[];
+  if (lista.some((x) => x && x.id === c.id)) return;
+  lista.push(c);
+  await tx("readwrite", (s) => s.put(lista.slice(-CAIDAS_MAX), caidasKey(c.mundo)));
+}
