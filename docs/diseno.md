@@ -5279,6 +5279,19 @@ Cada ficha dice qué se ve **en 3D** (modelo low-poly por código, color por vé
 - **W18 · Muro con almenas y torre** (Hierro). *Vista:* muro de mampuesto con dientes y una torre cuadrada en la boca. *Mecánica:* el ×1,5 del lugar y altura para los honderos; el planificador los propone en la boca más usada. *Historia:* la torre con nombre.
 - **W19 · El polvo que truena** (Pólvora, era 6; saber nuevo **"Polvo que truena"**: salitre de las cuevas de murciélagos, carbón y azufre). *Vista:* barriles chicos marcados en un cuarto apartado y sin fuego; la **carga** en un agujero de la roca que abre una galería de golpe con una nube; después, la bombarda en la torre. *Mecánica:* primero sirve para **cavar** (abre roca dura de un golpe, con peligro de derrumbe que se avisa); después, para la guerra: rompe puertas y muros, y los muros altos dejan de bastar (la defensa pasa a muros gruesos y bajos); el cuarto de la pólvora puede volar (aviso por humedad o fuego cerca). *Historia:* el primero que la probó y lo que perdió.
 
+### Ficha 9d · La guerra en el mapa del mundo (cimiento 19, 23 de diciembre de 2026, antes del código del tramo)
+
+El mapa del mundo sigue siendo un panel en 2D (recomendación del diseño: la vista 3D es de la colonia). Lo nuevo se lee por **forma, color y cifra**, sin depender solo del color:
+
+- **La hueste de una guerra entre clanes:** estandarte rojo oscuro con borde claro y su número (cuántos marchan), sobre la celda donde va ese día, con una línea punteada hasta a donde va (al clan que ataca o, de vuelta, a su casa). Se ve solo si se sabe de esa guerra (un rumor) o si pasa a 4 celdas de la colonia o a 3 de una ciudad nuestra; si no, la guerra existe igual pero no se dibuja.
+- **Los nuestros que marchan:** el mismo estandarte en dorado (el color de la colonia) con borde oscuro y su número, y la línea a su destino o de vuelta.
+- **Ruta cortada:** una ✕ roja sobre un camino nuestro, en la primera celda por donde marcha una hueste.
+- **Lista "La guerra afuera"** en el panel, debajo de "Se dice que…": ⚔ los nuestros ("Tórvalo, Mirta y Erza: marchan hacia los Somom · vuelven en 13 días"), ⚑ cada hueste ("Hueste de los Kris (unos 27) marcha contra los Tigóra"), ✕ cada corte con su causa ("Cortada: por ahí marcha la hueste de los Kris"); y, si hay un camino nuestro hecho, la línea del peaje con su botón (⚖ Cobrar peaje de guerra / Dejar pasar sin peaje, 44 px de alto) y su causa en una línea.
+- **Ficha de un clan en guerra con nosotros:** "⚔ Marchar contra ellos" con tres botones de 44 px o más (⚖ Cobrar, 🔥 Escarmentar, ⛓ Liberar, cada uno con su lema); grises con la causa en una línea cuando no se puede ("Somos pocos: si marchan, la colonia queda sin manos.", "Ya hay gente nuestra marchando.", "Falta comida para el camino…").
+- **Cartas:** "Marchar contra los X" (Sí/No: quiénes irían, quiénes no y por qué, la comida y los días; en la causa, la cuenta de fuerzas y lo que se espera), "Herido de muerte allá" (nombres, de qué, cuántas horas), "Volvieron de los X" (cómo terminó, lo que trajeron, muertos con nombre, heridos, a quiénes les queda la marca), "Los X piden ayuda" (No / comida / gente, con la causa "son del círculo") y la noticia "Asedian <ciudad>" con el mensajero.
+- **Crónica:** familia "campana:" (marcha, choque, vuelta, mundo, rodeo, peaje, ayuda, ayuda_negada).
+- **Qué cuesta:** cada hueste y marcha es una cuenta por día; la vista se arma solo cuando se pide el mapa del mundo. Capturas de verificación (Pixel 7 y 384 px) con `?demo=campana` → `demoCampana()`.
+
 ### Sucesos raros de guerra (6d)
 
 Con el motor de los sucesos raros (detonante real × lugar × persona × objeto × desenlace, señal antes del daño, "¿Por qué?" sin cláusulas falsas), en un catálogo nuevo, `src/content/rarezas3.ts`, para no chocar con los otros:

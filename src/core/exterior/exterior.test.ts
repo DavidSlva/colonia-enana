@@ -35,10 +35,14 @@ function hashSin(sim: Sim): number {
   const hook = sim.saveHooks.get(EXTERIOR_BLOB);
   const rngs = (sim as unknown as { rngs: Map<string, unknown> }).rngs;
   const r = rngs.get("exterior");
+  // Fase 9, tramo 9d: la campaña se instala con el exterior y su bloque (vacío sin guerras) tampoco cuenta.
+  const campana = sim.saveHooks.get("campana");
   sim.saveHooks.delete(EXTERIOR_BLOB);
+  sim.saveHooks.delete("campana");
   rngs.delete("exterior");
   const h = stateHash(sim);
   if (hook) sim.saveHooks.set(EXTERIOR_BLOB, hook);
+  if (campana) sim.saveHooks.set("campana", campana);
   if (r) rngs.set("exterior", r);
   return h;
 }

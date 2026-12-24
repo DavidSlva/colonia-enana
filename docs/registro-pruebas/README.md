@@ -2,8 +2,16 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (6)
+## Fallan ahora (14)
 
+- ⚡ guardado y costo > la hora del humo y el día del aire con 500 N0 y 10 000 N1 (128×128×10, 40 cuartos con hoguera) · `core/aire.test.ts` · desde 2026-12-24
+- ⚡ huertos vivos: costo (meta de la fase 6f) > 500 N0 + 10 000 N1 en 128×128×10 con 1 200 casillas de bancal secas: < 0,02 ms por tick de media, ninguna pasada > 8 ms · `core/huertos.test.ts` · desde 2026-12-24
+- ⚡ sin picos en un mapa grande (PERF-MAPA-01 y PERF-MAPA-03) > 192 × 192 × 24 con 500 N0 + 10 000 N1: asignación, personas y caminos sin ticks largos · `core/mapa-grande.test.ts` · desde 2026-12-24
+- ⚡ calidad de los cuartos (regla 6) > cuesta poco: la calidad de un cuarto de 64 casillas, con caché de su geometría · `core/obras-talleres.test.ts` · desde 2026-12-24
+- ⚡ el plano de la colonia (ficha 15) > costo (cimiento 7): con 500 enanos y la ventana más grande, la pasada del día cabe en la meta · `core/plano.test.ts` · desde 2026-12-24
+- ⚡ eventos: rendimiento > 500 colonos: métricas + encargos + director < 0,1 ms por tick de media, mientras se excava · `core/events/perf.test.ts` · desde 2026-12-24
+- ⚡ vida: un siglo > 100 años sin pantalla: no se cuelga, tarda < 60 s y deja una población plausible · `core/people/life.test.ts` · desde 2026-12-24
+- ⚡ fase 7, tramo 2: guardar y seguir, costo > con 500 adultos creyentes, la pasada del día sigue costando poco · `core/sociedad/sociedad2.test.ts` · desde 2026-12-24
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -15,6 +23,11 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-24 00:13](corridas/2026-12-24_001348_rapidas.md) | ⚡ rápidas | 50661de* | 1068 / **8** | 19 min 32 s | 8 fallas nuevas, +167 % |
+| [12-23 23:44](corridas/2026-12-23_234410_rapidas-parcial.md) | ⚡ rápidas (parcial) | 50661de* | 12 / 0 | 20.8 s | — |
+| [12-23 23:43](corridas/2026-12-23_234332_rapidas-parcial.md) | ⚡ rápidas (parcial) | 50661de* | 70 / **1** | 3 min 38 s | 1 fallas nuevas |
+| [12-23 23:01](corridas/2026-12-23_230130_rapidas-parcial.md) | ⚡ rápidas (parcial) | 86a6a23* | 10 / 0 | 17.0 s | 1 arregladas |
+| [12-23 22:57](corridas/2026-12-23_225754_rapidas.md) | ⚡ rápidas | 86a6a23* | 1043 / **1** | 8 min 11 s | 1 arregladas, −2 % |
 | [12-23 22:56](corridas/2026-12-23_225629_rapidas-parcial.md) | ⚡ rápidas (parcial) | b2030dd* | 21 / 0 | 4.5 s | — |
 | [12-23 22:46](corridas/2026-12-23_224640_rapidas.md) | ⚡ rápidas | 08f072b | 1035 / 0 | 7 min 19 s | 2 arregladas, −12 % |
 | [12-23 22:25](corridas/2026-12-23_222555_rapidas-parcial.md) | ⚡ rápidas (parcial) | d5ac449 | 9 / **2** | 32.8 s | — |
@@ -26,12 +39,9 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-23 20:02](corridas/2026-12-23_200217_rapidas-parcial.md) | ⚡ rápidas (parcial) | 7583c03* | 17 / 0 | 3.3 s | — |
 | [12-23 20:01](corridas/2026-12-23_200129_rapidas-parcial.md) | ⚡ rápidas (parcial) | 7583c03 | 23 / 0 | 3.2 s | — |
 | [12-23 19:59](corridas/2026-12-23_195955_rapidas-parcial.md) | ⚡ rápidas (parcial) | 4f84839* | 33 / 0 | 36.4 s | 3 arregladas |
-| [12-23 19:59](corridas/2026-12-23_195924_rapidas-parcial.md) | ⚡ rápidas (parcial) | 4f84839* | 10 / 0 | 12.4 s | 1 arregladas |
 | [12-23 19:59](corridas/2026-12-23_195912_rapidas.md) | ⚡ rápidas | 4f84839* | 1008 / **3** | 7 min 3 s | 3 fallas nuevas, +30 % |
 | [12-23 19:59](corridas/2026-12-23_195906_rapidas.md) | ⚡ rápidas | 4f84839* | 1000 / **1** | 7 min 3 s | 1 fallas nuevas, +84 % |
 | [12-23 19:47](corridas/2026-12-23_194708_rapidas.md) | ⚡ rápidas | 4f84839* | 1011 / 0 | 5 min 25 s | +41 % |
-| [12-23 19:41](corridas/2026-12-23_194130_rapidas-parcial.md) | ⚡ rápidas (parcial) | 4f84839* | 18 / 0 | 4.1 s | — |
-| [12-23 19:21](corridas/2026-12-23_192105_rapidas-parcial.md) | ⚡ rápidas (parcial) | 4f84839* | 2 / 0 | 407 ms | — |
 | [12-23 18:42](corridas/2026-12-23_184217_rapidas.md) | ⚡ rápidas | 99bb0f5* | 996 / 0 | 3 min 50 s | +22 % |
 | [12-22 20:21](corridas/2026-12-22_202133_rapidas.md) | ⚡ rápidas | c42ae34* | 993 / 0 | 3 min 9 s | 1 arregladas, −11 % |
 | [12-22 20:07](corridas/2026-12-22_200745_rapidas.md) | ⚡ rápidas | 47fdd7e | 990 / **1** | 3 min 32 s | 2 arregladas, −56 % |
