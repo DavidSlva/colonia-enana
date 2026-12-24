@@ -151,6 +151,11 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     case "guerra":
       w.demoGuerra = (caso?: string) => send({ type: "demo_guerra", caso });
       break;
+    // 8e, tramo C2 (vista de la crianza): demoCrianza() / demoCrianza("sin_velario"): corral, criados, doma y velario
+    // de verdad (src/client/crianza-demo.ts).
+    case "crianza":
+      w.demoCrianza = (caso?: string) => send({ type: "demo_crianza", caso });
+      break;
     // Z2: demoZonas() / demoZonas("cuarto"): zonas de ejemplo sin el núcleo (src/client/zonas-demo.ts).
     case "zonas":
       void import("./zonas-demo").then((m) => m.instalarDemoZonas(c));

@@ -49,7 +49,7 @@ import { Beast, NO_SPECIES, SPECIES, SP_GARRON, SP_BRASILLA, SP_VELATRIZ, SP_RIS
 import { stoneAgeOf, stoneAgeSystemOf, type StoneAge } from "../systems/stoneage";
 import { pathfinderOf } from "../systems";
 import { FAUNA_GROWN_TICKS } from "../systems/tuning";
-import { CRIANZA_BLOB, FLUJO_CRIANZA, PREFIJO_CRIATURA, type Criado, type CrianzaAnimal, type UsoCriado, type VinculoVista } from "./api";
+import { CRIANZA_BLOB, FLUJO_CRIANZA, PREFIJO_CRIATURA, type Criado, type CrianzaAnimal, type CrianzaMapa, type UsoCriado, type VinculoVista } from "./api";
 import { faunaFantasticaOf } from "./fauna";
 
 export const CRIANZA_FORMAT = 1;
@@ -138,7 +138,7 @@ export function parseCrianzaBlob(buf: ArrayBuffer): CrianzaBlob | null {
   return d;
 }
 
-const art = (name: string) => (name.endsWith("a") ? "una" : "un");
+const art = (name: string) => (name.endsWith("a") || name.endsWith("triz") ? "una" : "un");
 const deLa = (sp: number) => `${art(SPECIES[sp].name)} ${SPECIES[sp].name}`;
 
 export class Crianza {
@@ -346,6 +346,9 @@ export class Crianza {
     const f = this.stone.fauna;
     if (!f.alive(k) || !this.def(f.species[k])) return [];
     if (this.marca[k] === 1) return [{ v: "criar", boton: T.boton.soltar, puede: true }];
+    // C2, vista: la velatriz no se cría a mano; con velario llega sola (si es de su nivel).
+    if (f.species[k] === SP_VELATRIZ && this.marca[k] === 0 && this.velario[0] >= 0)
+      return [{ v: "criar", boton: T.boton.criar, puede: false, porque: this.z(this.velario[0]) === this.z(f.pos[k]) ? T.vista.llegaSola : T.vista.otroNivel }];
     const no = this.porQueNo(k);
     return [{ v: "criar", boton: T.boton.criar, puede: no === null, ...(no ? { porque: no } : {}) }];
   }
@@ -412,17 +415,9 @@ export class Crianza {
   private armarVelario(pos: number): void {
     const m = this.sim.map;
     if (!Number.isInteger(pos) || pos < 0 || pos >= m.size) return;
-    if (!this.sabe("velario")) {
-      this.sim.say(T.noSePuede.saber("velario"));
-      return;
-    }
-    if (this.z(pos) < 1 || !this.pisable(pos)) {
-      this.sim.say(T.velario.lugar);
-      return;
-    }
-    const luz = this.criados.some((c) => c.sp === SP_BRASILLA && !c.arisco && this.dist(this.stone.fauna.pos[c.ranura], pos) <= 6) || (this.sim.saber?.has("hongo_luz") ?? true);
-    if (!luz) {
-      this.sim.say(T.velario.sinLuz);
+    const no = this.porQueNoVelario(pos);
+    if (no) {
+      this.sim.say(no);
       return;
     }
     this.activar();
@@ -434,6 +429,15 @@ export class Crianza {
       this.pr |= 1 << 30;
       this.hecho(SP_VELATRIZ, "velario", T.cronica.velario, 2);
     }
+  }
+
+  /** null si se puede armar el velario en pos; si no, el porqué en palabras (la orden y la tarjeta). */
+  porQueNoVelario(pos: number): string | null {
+    if (!Number.isInteger(pos) || pos < 0 || pos >= this.sim.map.size) return T.velario.lugar;
+    if (!this.sabe("velario")) return T.noSePuede.saber("velario");
+    if (this.z(pos) < 1 || !this.pisable(pos)) return T.velario.lugar;
+    const luz = this.criados.some((c) => c.sp === SP_BRASILLA && !c.arisco && this.dist(this.stone.fauna.pos[c.ranura], pos) <= 6) || (this.sim.saber?.has("hongo_luz") ?? true);
+    return luz ? null : T.velario.sinLuz;
   }
 
   private soltar(c: CriadoVivo): void {
@@ -929,6 +933,40 @@ export class Crianza {
       corrales: corr,
       velario: this.velario[0] >= 0 && this.z(this.velario[0]) === z ? this.velario[0] : -1,
       criados: this.criados.filter((c) => this.z(f.pos[c.ranura]) === z).map((c) => c.ranura),
+    };
+  }
+
+  /**
+   * C2, vista en 3D: corrales, velario, criados (para el color de su cinta), domas en curso y "Armar velario" donde
+   * está cada velatriz (si aún no hay velario) o brasilla criada del nivel z.
+   */
+  vistaMapa(z: number): CrianzaMapa {
+    const f = this.stone.fauna;
+    const m = this.sim.map;
+    const dia = this.dia();
+    const inv = this.invierno();
+    const corrales: number[] = [];
+    for (let i = 0; i < this.corrales.length; i += 2) corrales.push(m.xOf(this.corrales[i + 1]), m.yOf(this.corrales[i + 1]), this.corrales[i]);
+    const v = this.velario[0];
+    const criados = this.criados.map((c) => {
+      const d = this.def(c.sp)!;
+      const pide = d.come > 0 && (!d.soloInvierno || inv);
+      return { ranura: c.ranura, sp: c.sp, persona: this.agenteDe(c.dueno) >= 0 ? c.dueno : -1, arisco: c.arisco, hambre: pide ? Math.max(0, dia - c.comio) : 0 };
+    });
+    const velarioAqui: CrianzaMapa["velarioAqui"] = [];
+    if (v < 0)
+      for (let k = 0; k < f.cap; k++) {
+        const sp = f.species[k];
+        if (!f.alive(k) || this.z(f.pos[k]) !== z || !(sp === SP_VELATRIZ ? this.marca[k] === 0 : sp === SP_BRASILLA && this.marca[k] === 1)) continue;
+        const no = this.porQueNoVelario(f.pos[k]);
+        velarioAqui.push({ ranura: k, puede: no === null, ...(no ? { porque: no } : {}) });
+      }
+    return {
+      corrales,
+      velario: v >= 0 ? [m.xOf(v), m.yOf(v), this.z(v), this.velario[1]] : [],
+      criados,
+      domas: this.domas.map((d) => ({ ranura: d.k, sp: d.sp, dias: d.dias, de: Math.max(1, this.def(d.sp)?.domaDias ?? 1) })),
+      velarioAqui,
     };
   }
 

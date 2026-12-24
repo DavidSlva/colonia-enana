@@ -1035,6 +1035,7 @@ function onMapTapEn(t: { x: number; y: number }, colono: () => number | null, r:
   const pos = (viewZ * snap.h + y) * snap.w + x;
   // Fase 6a: "Mover" de la carta del rincón de tallado: el próximo toque dice dónde (la barra dice si no sirve).
   // Fase 7c: "Mover" la piedra del trato: el próximo toque dice dónde.
+  if (tocarGaleria(x, y, inside)) return; // 8e (C2, vista): la galería de la brasilla
   if (moverPiedra) {
     moverPiedra = false;
     if (inside && viewZ === 0) {
@@ -2640,7 +2641,7 @@ function refreshThing(): void {
     const a = viewZ === snap.z ? animalsOf(snap).find((k) => k.id === th.id && k.species === th.species) ?? null : null;
     const pol = st?.policy[th.species] ?? 0;
     const cria = criaturasUltima?.crianza?.find((c) => c.id === th.id); // 8e (C2)
-    const key = `a${th.id}|${a ? a.flags : "x"}|${pol}|${cria ? JSON.stringify(cria) : ""}`;
+    const key = `a${th.id}|${a ? a.flags : "x"}|${pol}|${cria ? JSON.stringify(cria) : ""}|${crianzaClave(th.id)}`;
     if (key === thingKey) return;
     thingKey = key;
     renderAnimalCard(thingBody, a, th.species, pol, {
@@ -2654,6 +2655,7 @@ function refreshThing(): void {
     });
     if (th.species >= SP_CRIATURA0) criaturaEnTarjeta(th.species, a); // 8e (C6): lo que se sabe, vínculos y "¿Por qué?"
     if (cria && a) crianzaEnTarjeta(th.id); // 8e (C2): Criar / Soltar
+    crianzaMasEnTarjeta(th.id, th.species, a); // 8e (C2, vista): dueño, hambre, doma, Armar velario y la galería de la brasilla
   } else {
     const th = thing;
     const h = snap.z === th.z ? hearthAt(snap, th.x, th.y) : null;
@@ -4330,7 +4332,9 @@ function criaturasFoto(m: Snapshot): void {
 };
 /** Suma a la tarjeta de animal lo de la criatura (V1) y engancha sus botones (órdenes de la fauna fantástica). */
 function criaturaEnTarjeta(sp: number, a: AnimalAt | null): void {
-  thingBody.insertAdjacentHTML("beforeend", P().tarjetaCriaturaHtml(sp, P().sabeDe(criaturasUltima, sp), !!a));
+  // 8e (C2): si la crianza de este animal va en su propia sección (crianzaHtml), la lista no repite "Criarla".
+  const sinCriar = a && criaturasUltima?.crianza?.some((c) => c.id === a.id) ? (["criar", "domar"] as const) : [];
+  thingBody.insertAdjacentHTML("beforeend", P().tarjetaCriaturaHtml(sp, P().sabeDe(criaturasUltima, sp), !!a, sinCriar));
   thingBody.querySelectorAll<HTMLButtonElement>("[data-cr-act]").forEach((b) =>
     b.addEventListener("click", () => {
       if (!a || !snap) return;
@@ -4359,3 +4363,65 @@ function crianzaEnTarjeta(id: number): void {
   );
 }
 
+
+// --- 8e, tramo C2 (vista de la crianza): lo que suma a la tarjeta del animal (crianzaMasHtml de criaturas-ui.ts) ---
+/** SP_BRASILLA (core/systems/fauna.ts; el núcleo no va en el bundle). */
+const SP_BRASILLA_UI = 15;
+/** "Elegir su galería" de la brasilla: el próximo toque en el mapa dice dónde vivirá (su ranura). */
+let galeriaBrasilla: number | null = null;
+/** Lo que cambia la parte de crianza en 3D de la tarjeta (para redibujarla solo entonces). */
+function crianzaClave(id: number): string {
+  const c = criaturasUltima?.crianzaMapa;
+  if (!c) return "";
+  return JSON.stringify([c.criados.find((x) => x.ranura === id), c.domas.find((x) => x.ranura === id), c.velarioAqui.find((x) => x.ranura === id)]);
+}
+/** Suma a la tarjeta: el color del dueño y el hambre del criado, la doma en curso, "Armar velario" y la galería de la brasilla. */
+function crianzaMasEnTarjeta(id: number, sp: number, a: AnimalAt | null): void {
+  const v = criaturasUltima;
+  if (!a || !snap || !paneles.m || (!v?.crianzaMapa && !v?.crianza)) return;
+  const brasilla = sp === SP_BRASILLA_UI ? v.crianza?.find((c) => c.id === id) : undefined;
+  const html = P().crianzaMasHtml(v, id, !!brasilla && (brasilla.criado ? !brasilla.criado.arisco : brasilla.vinculo.puede));
+  if (!html) return;
+  // Un criado no se caza (la regla de su especie lo salta): el botón de cazar sobra.
+  if (v.crianza?.find((c) => c.id === id)?.criado) thingBody.querySelector('[data-act="hunt"]')?.remove();
+  // Debajo del nombre y el dueño (o al principio de la sección de crianza), antes de su botón.
+  const sec = thingBody.querySelector(".cr-crianza");
+  const meta = sec?.querySelector(":scope > .card-meta");
+  if (meta) meta.insertAdjacentHTML("afterend", html);
+  else if (sec) sec.insertAdjacentHTML("afterbegin", html);
+  else thingBody.insertAdjacentHTML("beforeend", html);
+  const pos = (viewZ * snap.h + a.y) * snap.w + a.x;
+  thingBody.querySelectorAll<HTMLButtonElement>("[data-crz-act]").forEach((b) =>
+    b.addEventListener("click", () => {
+      if (b.disabled) return;
+      feedback.emit("ui.tap", {});
+      if (b.dataset.crzAct === "galeria") {
+        galeriaBrasilla = id;
+        toast("🔥 Toca la galería donde vivirá: su luz viva aparta al tragaluz.");
+      } else {
+        send({ type: "criatura", act: "velario", pos });
+        toast("🕸 Se arma el velario aquí: las velatrices del nivel llegarán solas.");
+      }
+      thingKey = "";
+      dlgThing.close();
+    }),
+  );
+}
+/** El toque que sigue a "Elegir su galería": la orden `criar` con la casilla (cría la brasilla o la muda). */
+function tocarGaleria(x: number, y: number, inside: boolean): boolean {
+  if (galeriaBrasilla === null || !snap) return false;
+  const id = galeriaBrasilla;
+  galeriaBrasilla = null;
+  if (inside) {
+    send({ type: "criatura", act: "criar", id, pos: (viewZ * snap.h + y) * snap.w + x });
+    feedback.emit("ui.tap", {});
+    toast("🔥 La brasilla irá a esa galería.");
+  }
+  return true;
+}
+// `?demo=crianza` (y las demás demos): verAnimal(ranura) abre la tarjeta de un animal del nivel visible (capturas).
+if (DEMO_PEDIDA)
+  (window as unknown as { verAnimal: (id: number) => void }).verAnimal = (id) => {
+    const a = animalsOf(snap).find((k) => k.id === id);
+    if (a) openAnimal(a);
+  };

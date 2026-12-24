@@ -259,13 +259,24 @@ describe("crianza (C2): criar", () => {
     // Sin luz no hay velario; con una brasilla criada al lado, sí.
     sim.apply({ type: "criatura", act: "velario", pos: gal });
     expect(cr.velario[0]).toBe(-1);
+    // La vista (C2): "Armar velario" junto a la velatriz, apagado con su causa mientras no haya luz.
+    const vt0 = animal(sim, SP_VELATRIZ, m.idx(sx + 8, sy, z));
+    expect(cr.vistaMapa(z).velarioAqui).toEqual([{ ranura: vt0, puede: false, porque: cr.porQueNoVelario(gal)! }]);
+    expect(cr.porQueNoVelario(gal)).toContain("luz");
+    expect(cr.porQueNoVelario(m.idx(sx, sy, 0))).toContain("bajo tierra");
     cr.criar(animal(sim, SP_BRASILLA, m.idx(sx + 5, sy, z)), -1, m.idx(sx + 5, sy, z), -1);
+    expect(cr.vistaMapa(z).velarioAqui.every((v) => v.puede)).toBe(true);
     sim.apply({ type: "criatura", act: "velario", pos: gal });
     expect(cr.velario[0]).toBe(gal);
+    const vm = cr.vistaMapa(z);
+    expect(vm.velario.slice(0, 3)).toEqual([sx + 8, sy, z]);
+    expect(vm.velarioAqui).toEqual([]);
+    expect(vm.criados.map((c) => c.sp)).toEqual([SP_BRASILLA]);
+    expect(cr.vinculos(vt0)[0]).toMatchObject({ puede: false, porque: expect.stringContaining("sola") });
     animal(sim, SP_VELATRIZ, m.idx(sx + 10, sy, z));
     animal(sim, SP_VELATRIZ, m.idx(sx + 11, sy, z));
-    pasos(sim, 3 * TICKS_PER_DAY);
-    expect(cr.criados.filter((c) => c.sp === SP_VELATRIZ).length).toBe(2);
+    pasos(sim, 4 * TICKS_PER_DAY);
+    expect(cr.criados.filter((c) => c.sp === SP_VELATRIZ).length).toBe(3);
     pasos(sim, 10 * TICKS_PER_DAY);
     expect((cr.materia.get("seda_velo") ?? 0) + cr.velario[1]).toBeGreaterThan(0);
     expect(sim.cronica!.facts({ prefijo: "criatura:velatriz:velario" }).length).toBe(1);
