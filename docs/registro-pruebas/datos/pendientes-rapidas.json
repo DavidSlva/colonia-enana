@@ -1,1 +1,1 @@
-[{"file":"src/core/people/life.test.ts","name":"vida: un siglo > 100 años sin pantalla: no se cuelga, tarda < 60 s y deja una población plausible","since":"2026-12-24_010111_rapidas"},{"file":"src/core/saber/saber.test.ts","name":"saber: contenido > ids únicos, requisitos que existen, dominios y eras válidos, condiciones que se leen","since":"2026-12-24_013724_rapidas-parcial"}]
+[{"file":"src/core/people/life.test.ts","name":"vida: un siglo > 100 años sin pantalla: no se cuelga, tarda < 60 s y deja una población plausible","since":"2026-12-24_010111_rapidas"}]
