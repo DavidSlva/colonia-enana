@@ -6030,6 +6030,21 @@ Cada tramo **publica** lo que pasa (la señal en el mundo: humo negro, la roca q
 
 Regla de las cadenas: largo máximo por dificultad (`cadenaMax`), cada eslabón es un hecho de la crónica que se puede tocar, y ninguno nace de un sorteo sin causa en el mundo.
 
+#### Ficha 10h · Lo que se ve de los sucesos raros de las eras (cimiento 19, 24 de diciembre de 2026, antes del código)
+
+Lo de 10h no tiene objeto propio en el mapa: lo que se ve en el mundo (el humo negro, la roca que cruje, el molde mojado, el polvo en el molino) es la **señal** que pone el tramo que publica el hecho. 10h pone lo que se lee: la carta, el "¿Por qué?" y la crónica. Todo cabe en lo que ya existe (la carta de suceso raro de la 6d y la crónica), sin pantalla nueva.
+
+| Qué | Cómo se ve | Dónde | En 384 px |
+| --- | --- | --- | --- |
+| **La carta del suceso** ("La colada que saltó") | El marco de carta rara de la 6d con su grado ("Raro"), la línea de rareza en palabras ("Pasa cuando se cuela con el molde húmedo") y, si salió por cadena, el sello "Viene de antes" | La cola de cartas de siempre; pausa solo si es mala o pide decidir | Título de 32 letras como mucho, texto de 230, opciones de 40: los mismos topes de la 6d; botones de 44 px |
+| **El "¿Por qué?" eslabón por eslabón** | Una línea por eslabón, de la causa más vieja a la más nueva: "Día 12: el carbonero fue a la fiesta y la carbonera quedó sin cuidar." → "Día 13: ardió la tanda." → "Día 13: el borde del bosque raleado prendió." Cada línea es verdad al salir la carta (las pruebas la vuelven a evaluar) | Dentro de la carta, el desplegable "¿Por qué?" que ya usan las rarezas | Una línea por eslabón, de 120 letras como mucho, sin tablas |
+| **La señal antes, en calmo** | En calmo, todo peligro que nace de algo a la vista trae además una carta de aviso 3 días antes ("El polvo cuelga en el molino"), con el sello de señal ("Todavía no pasó nada"); en clásico y desquiciado la señal es la del mundo y la carta llega cuando pasa | La cola de cartas | Igual que una carta |
+| **Lo invisible avisa siempre** | Lo que sube de lo hondo y el ruido que despierta abajo traen aviso en todos los niveles ("Algo contesta desde abajo"), con los días del nivel | La cola de cartas | Igual |
+| **La crónica** | Cada suceso es un hecho de la familia `edad:` ("La colada saltó en el taller de Durna"); cuando una cadena se cierra, un hecho de importancia 3 con su título ("El bosque que se volvió humo") y la cadena entera en una línea | Crónica y biografía de quien lo vivió; los rarísimos entran a la tradición como relato | Las líneas de la crónica de siempre (100 letras) |
+| **Lo que se aprende** | "Desde la colada que saltó, se seca el molde": la regla queda dicha en la crónica y la carta siguiente de ese peligro la cita (el peligro baja a la mitad) | Crónica | Una línea |
+
+Qué no se ve todavía (deuda, de otros tramos): la señal misma en el mapa (humo, grietas, polvo) la dibuja el tramo que publica el hecho y la 10i; 10h solo la nombra.
+
 ### La dificultad
 
 `EDADES_POR_DIFICULTAD` en `src/content/edades.ts` (aparte de `dificultad.ts` a propósito; "desquiciado" lee "caótico").
