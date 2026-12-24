@@ -1721,6 +1721,13 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - ✅ **D5 · Hambre que se vuelve robo** · S · Hecho (rama `caos-b`). Pendiente: que la ley nazca del robo repetido (`sociedad/leyes.ts`).
 - ✅ **D8 · Criados sin corral que se multiplican** · S · Hecho (rama `caos-b`).
 - **D4, D6, D7, D10** · pendientes (diseno.md, "Las cadenas entre sistemas"). D9 (la tos del humo) ya existe en `enfermeria/males.ts`.
+
+## Fase 10, tramo 10a: el Bronce en el núcleo (2026-12-24)
+
+- ✅ Carbonera con humo de colores, cuidado por taller, arde sin cuidar con su cadena; bosque raleado; fuego contra la roca (núcleo y orden); cuentas de cobre; carta y horno de fundir con fuelle, molde y escoria; bronce y bronce gris; herramientas de metal con desgaste y refundición; el saber lee `ensena`, `sirve`, `concepto` y `primeraVez`; quien lleva metal cuenta como lo fino (commit de la rama `fase10a`).
+- Queda (10a): botón del fuego contra la roca en el menú 🔨 (la orden existe), zona "No talar", la veta gris en el generador (`Mat.CobreGris` sin poner), el estaño de la caravana y del trato (la orden `op:"estano"` existe; falta el bien en comercio), lo grave y la muerte de la colada (`coladaDano`, por la enfermería), E11 a E14 de "Elaboración" (vidriado, torno de arco, tinte, cuentas de vidrio) y hoz de bronce y granero alzado de "Huertos vivos".
+- Queda (10i): modelos y dibujo de la carbonera, el horno, el fuelle, el molde y la escoria; `Snapshot.edades.carboneras`; el brillo del metal en la mano.
+
 ## Fase 10 · tramo 10d: fuerza y agua (24 de diciembre de 2026)
 - ✅ **10d** (rama `fase10d`): obras de fuerza, trazos (ejes, acueducto, presa), redes con su barra y causa, crecida con ⤒ Sacar la rueda, tormenta del molino, bomba de la mina, sin movimiento perpetuo (decisión "Fase 10, tramo 10d: fuerza y agua", ficha 10d).
 - Pendiente **F10D-01 · P1 · M**: el menú para poner obras de fuerza y trazar con el dedo en la pantalla (hoy solo la orden `{type:"fuerza"}` y `?demo=fuerza`), con la prueba antes de Poner (`Fuerza.probar`) en la tira; la tarjeta de la casilla con `Fuerza.tarjeta(pos)` (va con 10i, la vista).

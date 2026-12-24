@@ -49,6 +49,8 @@ export const enum Mark {
   Suelo = 6,
   /** Grabar una pared o un suelo pulidos con un tema de la tradición o la crónica. */
   Grabar = 7,
+  /** Fase 10, tramo 10a (MARCA_EDADES.fuegoRoca de edades/api.ts): abrir la roca con fuego (src/core/metal). */
+  FuegoRoca = 24,
   /**
    * Fase 10, tramo 10d (src/core/fuerza): trazos que esperan su trabajo (línea de ejes, acueducto y presa; números
    * reservados en MARCA_EDADES de edades/api.ts). Solo viven mientras su trabajo de fuerza está en la casilla: hechos,

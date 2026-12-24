@@ -6047,6 +6047,27 @@ noSirve(sim, id) → causa | null;  dormido(sim, id);  fuerzaPorEnano(sim);  pub
 
 **Orden y choques.** El 10·0 ya está. **Se pueden lanzar ya, en paralelo:** 10a, 10b, 10c, 10d, 10e, 10h e 10i (con datos de ejemplo). **Esperan algo:** 10f espera la 6c-3 para lo que va en el mapa (puede empezar el contenido); 10g espera a 10a para la fundición y el paso de era (decidido; sus pruebas por `ganchosEdades(sim).pruebas`) para tocar `ERAS`; MD7 y E6 esperan la era real (Bronce jugable: `salida` del Asentamiento) y E6 además a 10a y 10c. Archivos compartidos, con cambios chicos y al final: `saber/index.ts` (solo 10a), `saber/api.ts` (solo 10g, `ERAS`), `map.ts` (`Mark` 20 a 28 y `Tile.Brasa`: cada tramo su número reservado), `systems/vista.ts` (`OBJ_FUERA.push` de sus números), `systems/agua.ts` y `agua-obras.ts` (solo 10d), `elaboracion/index.ts` (10a y después 10g), `ciudades/apego.ts`, `ciudades/caravanas.ts` y `comercio/valor.ts` (solo 10e), `cronica/texto.ts` (solo 10c), `systems/index.ts` (instalar `metal`, `carros`, `escrito`, `fuerza`, `mercado`, `hondo`, `gremios` y al final `edades/rarezas`, en ese orden, después de la crianza y los oficios de las criaturas), `protocol.ts` y `worker.ts` (solo 10i). Ningún tramo importa a otro: se hablan por `ganchosEdades(sim)` y `publicarEdad`.
 
+### Ficha 10a: el Bronce en el núcleo (vista y profundidad)
+
+Lo que se ve de cada cosa nueva del tramo 10a (cimiento 19). Los modelos 3D y el dibujo en el mapa son del tramo 10i; aquí, lo que dice la tarjeta, la tira y la crónica desde ya.
+
+| Cosa | Dónde se ve | Qué dice (causa a la vista) | Estados |
+|---|---|---|---|
+| **Carbonera** (`OBJ_CARBONERA` 61, n = humo) | A unos pasos del fuego más viejo; su tarjeta | "Humo gris. Va por la mitad. Lleva el 41 % de la tanda. La cuida Ruda." Sin cuidar: "Lleva 13 h sin que nadie abra y tape sus agujeros." Apagada: cuánta leña dormida hay y cuánta se quiere | 0 blanco (verde), 1 gris, 2 azulado (lista), 3 negro (sin cuidar: puede arder), 4 apagada |
+| **Humo negro** | Tira de abajo y la carbonera | "La carbonera echa humo negro: nadie la cuida y puede arder entera." (la señal antes del daño) | Una vez por tanda |
+| **La carbonera ardió** | Tira, crónica (`edad:carbonera:ardio`), pensamiento del carbonero | "…se perdió la tanda. Ruda la dejó y nadie la cuidó en 14 horas." | — |
+| **Bosque raleado** | Tira y crónica al 40 % talado | "El bosque se ralea: ya se taló el 40 % de los árboles, y las carboneras piden más leña." | Una vez |
+| **Carta de la fundición** | Carta con "¿Por qué?" y "Ver dónde" | "Ruda quiere levantar un horno de fundir. Echa mucho humo…": Que lo levanten / Todavía no (20 días) | — |
+| **Horno de fundir** (62), **fuelle** (64), **molde** (63), **escoria** (86) | Tarjetas | Horno: frío con lo que falta ("falta leña dormida (0 de 2)"), esperando a quien funde o sopla, o fundiendo ("faltan 4 h; funde Ruda; sopla Olaf") con el humo del cuarto y lo guardado. Molde: "Está junto al agua: si no se seca, la colada salta" (la señal antes). Escoria: cuántas tandas | Horno n = 1 si funde; fuelle n = 1 si lo pisan; escoria n = tandas |
+| **Primera vez** | La tira del momento (campo `primeraVez`) y la crónica | "Ruda abre la primera carbonera: la leña salió negra"; "rompe el molde: sale el primer pico de bronce"; "La montaña sangró cobre…" | Una vez |
+| **Saber "no sirve todavía"** | Ficha del saber (⛔) y una carta | "No sirve todavía: Saben casar el cobre, pero no hay estaño: ni veta picada en el mapa ni lingotes guardados." | Hasta que llegue lo que falta |
+| **Nombre en la lengua** (`concepto`) | Ficha del saber (🗣) | "Contoror Shícron, «cobre casado»" | Desde que se sabe |
+| **Taller** (`ensena: "taller"`) | Ficha del saber (🔨) y la tira al aprender | "Se aprende ayudando a quien lo sabe en su obra"; "Olaf aprendió leña dormida ayudando a Ruda." | 3 ayudas |
+| **Herramienta de metal** | Tarjeta de la pieza y su tinte (10 bronce, 12 cobre) | "De bronce: dura más que la piedra y, rota, se refunde (nada se tira)." | — |
+| **Quién lleva metal** (decisión de David del 24 de diciembre) | "Quién tiene qué" de las leyes | El metal en la mano cuenta como lo fino: rango en el reparto y envidia de los de a mano | Semilla de las clases |
+
+Capturas de verificación (Pixel 7 y 384 px) con `?demo=metal` → `demoMetal()` / `demoMetal("azul")`.
+
 ### Ficha 10d · Fuerza y agua: lo que se ve (cimiento 19, 24 de diciembre de 2026, antes del código)
 
 *Tramo 10d (`src/core/fuerza/`). Decisión "Fase 10, tramo 10d: fuerza y agua" en `docs/decisiones.md`. Lo que dibuja la vista 3D y la pantalla de verdad es de 10i (modelos de `OBJ_EDADES` 67 y 70 a 78, la barra en la tarjeta); este tramo deja el estado, los textos y la foto (`EdadesFoto.maquinas`, `redes` y, agregado al final, `trazos`), y una tira de prueba en `?demo=fuerza` para la captura. Las fichas de H5, H6, H7, H8, G1, G2, G6 y P3 están arriba en "Eras futuras"; aquí van las tres que faltaban (tornillo, acueducto, presa) con la misma plantilla y lo común a todas.*

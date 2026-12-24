@@ -173,6 +173,8 @@ export type ToSim =
   | { type: "demo_caida"; caso?: string }
   /** Enfermería E5, `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts). */
   | { type: "demo_enfermeria"; caso?: string }
+  /** Fase 10, tramo 10a, solo con `?demo=metal` (src/client/metal-demo.ts). */
+  | { type: "demo_metal"; caso?: string }
   /** Fase 9, tramo 9c (src/core/elaboracion/armas.ts): "Armar a todos" (lo decide el jugador) o que solo se arme la guardia. */
   | { type: "armar"; on: boolean }
   /** "Magia y dioses", MD5, `?demo=dioses`: un dios despierto de verdad con todo lo que se ve en 3D (src/client/dioses-demo.ts). */

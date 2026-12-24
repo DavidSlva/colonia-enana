@@ -150,6 +150,8 @@ export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_ATENDER) return SKILL_MEDICINA;
   if (mark === JOB_LLEVAR || mark === JOB_ARMAR_CURA) return SKILL_CONSTRUCCION;
   if (mark === JOB_DEFENSA) return SKILL_CONSTRUCCION;
+  if (mark === JOB_CARBONERA) return SKILL_CONSTRUCCION; // 10a: cuidar la carbonera
+  if (mark === JOB_FUNDIR || mark === JOB_SOPLAR) return SKILL_ARTESANIA; // 10a: fundir y soplar el fuelle
   if (mark === JOB_FUERZA) return SKILL_CONSTRUCCION;
   if (mark === JOB_CIGONAL) return SKILL_AGRICULTURA;
   if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO || mark === JOB_TAPAR) return SKILL_CONSTRUCCION;
@@ -183,6 +185,23 @@ export const JOB_CUIDAR = 77;
  * se trabaja desde una vecina. Número alto a propósito (los demás tramos agregan trabajos en paralelo).
  */
 export const JOB_DEFENSA = 80;
+
+/**
+ * Fase 10, tramo 10a (src/core/metal): cuidar la carbonera (construcción, desde una vecina), fundir en el horno y pisar
+ * el fuelle (artesanía, desde una vecina). Números altos para no chocar con los tramos en paralelo. Los crea y valida
+ * el metal. El fuego contra la roca usa la marca `Mark.FuegoRoca` (24) como trabajo (minería).
+ */
+export const JOB_CARBONERA = 90;
+export const JOB_FUNDIR = 91;
+export const JOB_SOPLAR = 92;
+/**
+ * 10a: el trabajo de la marca "Fuego contra la roca" (`Mark.FuegoRoca`, 24) no puede usar el número de la marca: el 24
+ * ya es `JOB_NICHO`. El barrido de marcas y las órdenes directas lo traducen con `jobDeMarca`.
+ */
+export const JOB_FUEGO_ROCA = 93;
+export function jobDeMarca(mk: number): number {
+  return mk === Mark.FuegoRoca ? JOB_FUEGO_ROCA : mk;
+}
 
 /**
  * Fase 10, tramo 10d (src/core/fuerza): levantar, sacar, volver a poner o arreglar una obra de fuerza (rueda, molino,
