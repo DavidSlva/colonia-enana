@@ -23,7 +23,7 @@ import { riesgoCelda } from "../ciudades/caravanas";
 import { amenazasValidas, ganchosDe } from "../guerra/api";
 import type { DificultadId } from "../../content/dificultad";
 import { dificultadDe } from "../../content/dificultad";
-import { ALEJAS_GRANDE, FLUJO_GRANDES, GRANDES_BLOB, ticksMinimos, type Escalon } from "./api";
+import { ALEJAS_GRANDE, FLUJO_GRANDES, GRANDES_BLOB, escalonesDe, ticksMinimos, type Escalon } from "./api";
 import { criaturasOf, parseGrandesBlob, mezclarGrandes, ALCANCE, type Grandes, type EstadoGrande } from "./grandes";
 import { grandesDe } from "./grandes-gen";
 import { historiaOf } from "../historia";
@@ -102,18 +102,25 @@ describe("las Grandes en la partida (C4)", () => {
       }
       expect(e.visitas).toBe(1);
       const dif2 = dificultadDe(dif);
-      expect(cuando.rastro! - cuando.desperto!).toBeGreaterThanOrEqual(ticksMinimos("desperto", dif2));
-      expect(cuando.ronda! - cuando.rastro!).toBeGreaterThanOrEqual(ticksMinimos("rastro", dif2));
-      expect(cuando.llegada! - cuando.ronda!).toBeGreaterThanOrEqual(Math.max(ticksMinimos("ronda", dif2), 2 * TICKS_PER_DAY));
+      // Un juego desquiciado (2026-12-24): los escalones que no avisan con carta (escalonesDe) pasan sin carta pero con
+      // sus días mínimos (la Grande tarda lo mismo). La ronda guarda siempre el aviso de la amenaza (2 días).
+      const avisa = escalonesDe(dif2);
+      const min = (k: Escalon) => ticksMinimos(k, dif2);
+      expect(cuando.rastro! - cuando.desperto!).toBeGreaterThanOrEqual(min("desperto"));
+      expect(cuando.ronda! - cuando.rastro!).toBeGreaterThanOrEqual(min("rastro"));
+      expect(cuando.llegada! - cuando.ronda!).toBeGreaterThanOrEqual(Math.max(min("ronda"), 2 * TICKS_PER_DAY));
       expect(amenazaVista).toBe(true);
       expect(enMapa).toBe(true);
       const src = (k: string) => vistas.filter((c) => c.source === `bestia:${k}`);
-      for (const k of ["desperto", "rastro", "ronda", "llegada"]) expect(src(k).length, k).toBeGreaterThan(0);
+      for (const k of ["desperto", "rastro", "ronda", "llegada"] as const) {
+        if (avisa.includes(k)) expect(src(k).length, k).toBeGreaterThan(0);
+        else expect(src(k).length, `${k} sin carta`).toBe(0);
+      }
       for (const c of [...src("desperto"), ...src("rastro"), ...src("ronda"), ...src("llegada")]) expect(c.cause?.length ?? 0).toBeGreaterThan(8);
-      expect(src("rastro")[0].lugar).toBeGreaterThanOrEqual(0);
-      expect(src("ronda")[0].options).toEqual(expect.arrayContaining(["Lindero", "Esperar"]));
+      if (avisa.includes("rastro")) expect(src("rastro")[0].lugar).toBeGreaterThanOrEqual(0);
+      if (avisa.includes("ronda")) expect(src("ronda")[0].options).toEqual(expect.arrayContaining(["Lindero", "Esperar"]));
       expect(src("llegada")[0].gravity).toBe("amenaza");
-      // Se fue: vuelve a "despertó", saciada unas estaciones. Una Grande no mata a nadie todavía.
+      // Se fue: vuelve a "despertó", saciada unas estaciones. Una Grande no mata a nadie en el acto.
       expect(e.escalon).toBe("desperto");
       expect(e.saciada).toBeGreaterThan(sim.tick);
       expect(g.hm.length).toBe(0);

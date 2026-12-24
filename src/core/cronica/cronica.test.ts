@@ -316,7 +316,9 @@ describe("cierre de la fase 6: lo que pidieron la revisión y la auditoría", ()
   });
 
   it("(AUD6-03) la misma carta de importancia 3 dos veces en poco tiempo: la segunda baja a 2", () => {
-    const t = sim.tick + 40;
+    // Años después de lo jugado: un derrumbe de verdad en los 20 días (el director de clásico, desde el 2026-12-24, ya
+    // no separa los golpes como antes) no cuenta como "la primera vez".
+    const t = sim.tick + 8 * TICKS_PER_YEAR;
     c.record({ t, k: HechoTipo.Carta, i: 3, s: "subsuelo_derrumbe", x: "La sala grande se derrumbó." });
     c.record({ t: t + TICKS_PER_DAY, k: HechoTipo.Carta, i: 3, s: "subsuelo_derrumbe", x: "La sala grande se derrumbó." });
     const two = c.facts({ limit: 2 });

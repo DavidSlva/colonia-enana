@@ -95,7 +95,9 @@ function gravityOf(c: Pick<EventCard, "gravity">): CardGravity {
 }
 
 /** ¿Pausa esta carta con estos ajustes? */
-export function cardPauses(c: Pick<EventCard, "gravity" | "options" | "source">, s: AutoPauseSettings): boolean {
+export function cardPauses(c: Pick<EventCard, "gravity" | "options" | "source" | "junta">, s: AutoPauseSettings): boolean {
+  // Un juego desquiciado: el golpe que llegó pegado a otro ("Mala noche: …") va en la pausa del primero.
+  if (c.junta !== undefined) return false;
   if (importantCard(c)) return true;
   if (modeOf(s) === "importante") return false;
   const g = gravityOf(c);

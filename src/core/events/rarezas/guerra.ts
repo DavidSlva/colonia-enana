@@ -317,9 +317,12 @@ export class RarezasGuerra {
   }
   private tirar(d: SucesoGuerraDef): boolean {
     if (this.siempre) return true;
+    // El ritmo de la dificultad sube los sucesos por día; los de un choque ya dependen de cuántos choques hay y
+    // guardan su probabilidad del contenido (un juego desquiciado, 2026-12-24: doblar "la batalla de los dos" la
+    // volvía segura).
+    if (d.cuando === "choque") return this.rng.int(100) < d.prob;
     const pct = RAREZAS_GUERRA_POR_DIFICULTAD[this.dif()].ritmoPct;
-    const p = idiv(d.prob * pct, 100);
-    return d.cuando === "choque" ? this.rng.int(100) < p : this.rng.int(100_000) < p;
+    return this.rng.int(100_000) < idiv(d.prob * pct, 100);
   }
   private separados(): boolean {
     const g = this.eg;

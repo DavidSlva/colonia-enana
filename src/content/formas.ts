@@ -599,13 +599,13 @@ export const cascoVista = (mat: number): number => (mat === MAT_BRONCE || mat ==
 
 /**
  * "Armar a todos" (regla 7 y regla 15 de la elaboración): lo decide el jugador. Sube la fuerza, la tensión y los
- * accidentes. Frenos por dificultad (propuesta "un juego desquiciado": se pueden aflojar aquí sin reescribir): por mil
- * por día y por armado de un corte leve, y lo que pesa en el ánimo.
+ * accidentes. Frenos por dificultad (un juego desquiciado, 2026-12-24: más cortes en clásico y en Desquiciado): por
+ * mil por día y por armado de un corte leve, y lo que pesa en el ánimo.
  */
 export const ARMAR_FRENOS: Readonly<Record<"calmo" | "clasico" | "caotico", { accidentePm: number; tension: boolean }>> = {
   calmo: { accidentePm: 0, tension: true },
-  clasico: { accidentePm: 4, tension: true },
-  caotico: { accidentePm: 10, tension: true },
+  clasico: { accidentePm: 6, tension: true },
+  caotico: { accidentePm: 14, tension: true },
 };
 
 /** Textos de las armas (tarjeta del estante, ficha, avisos ≤ 120, momentos ≤ 60, crónica ≤ 100). */

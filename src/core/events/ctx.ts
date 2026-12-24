@@ -6,6 +6,7 @@ import type { Sim } from "../sim";
 import { People } from "../people";
 import { TICKS_PER_DAY } from "../calendar";
 import { DIRECTOR_PRESETS, DUREZAS, RITMOS, type Dureza, type Ritmo } from "../../content/director";
+import { DIRECTOR_POR_DIFICULTAD, dificultadDeDureza, type DificultadId, type DirectorDificultad } from "../../content/dificultad";
 import { ColonyMetrics } from "./metrics";
 import { EventsState } from "./state";
 import type { Lore } from "../lore";
@@ -60,6 +61,19 @@ export class EventsCtx {
 
   get dureza(): Dureza {
     return DUREZAS.find((r) => r.id === this.st.dureza) ?? DUREZAS.find((r) => r.id === DIRECTOR_PRESETS.durezaPorDefecto)!;
+  }
+
+  /**
+   * La dificultad de la partida según la dureza guardada (refugio → calmo, crónica → clásico, Montaña Hambrienta o la
+   * leyenda de antes → Desquiciado). La leen los frenos del director y el presupuesto de los sucesos raros.
+   */
+  get dificultad(): DificultadId {
+    return dificultadDeDureza(this.st.dureza);
+  }
+
+  /** Los frenos del director para la dificultad (un juego desquiciado, 2026-12-24; calmo es el director de antes). */
+  get frenos(): DirectorDificultad {
+    return DIRECTOR_POR_DIFICULTAD[this.dificultad];
   }
 
   get tick(): number {

@@ -2869,7 +2869,7 @@ Con el selector en Auto, la emulación del Pixel 7 (SwiftShader) quedó en 3D m�
 
 ## 2026-12-23 · Propuesta: un juego desquiciado
 
-**Estado: propuesta, no decidida.** No cambia `docs/cimientos.md` ni los diseños en curso (fase 9, criaturas 8e, magia y dioses) hasta que David decida. La muerte en batalla (pregunta abierta 11) sigue pendiente y esta propuesta no la toca.
+**Estado: decidida por David el 24 de diciembre de 2026** (*"Sí, a las 3 y aumenta lo de los sucesos raros"*): sí a las tres preguntas, con las recomendaciones de abajo (clásico pasa a ser el juego desquiciado, calmo queda como refugio y el tercer nivel se llama "Desquiciado"; muertes sin aviso solo en Desquiciado; una colonia puede caer entera y quedar como ruina para otra partida) y con los sucesos raros más seguidos. Cómo se aplicó: "2026-12-24 · El juego desquiciado: clásico sin frenos de calma y Desquiciado", más abajo. Los cimientos 16 y 18 se reescribieron con el apartado A. *(Texto original de la propuesta: "Estado: propuesta, no decidida. No cambia `docs/cimientos.md` ni los diseños en curso (fase 9, criaturas 8e, magia y dioses) hasta que David decida. La muerte en batalla (pregunta abierta 11) sigue pendiente y esta propuesta no la toca.")*
 
 **Duda.** David (23 de diciembre de 2026): *"Si me preocupa que lo estamos haciendo poco caótico, quiero que de verdad puedan pasar cosas inesperadas, como en nuestros juegos de referencia. Que sea desquiciado el juego"*. Choca con los cimientos 16 ("Ningún castigo sin aviso previo ni sin causa visible") y 18 ("No frustrar") y con sus reglas derivadas. ¿Qué cambiar para que pasen cosas que nadie esperaba sin que el juego se vuelva injusto ni caro?
 
@@ -3827,6 +3827,84 @@ Gestos con toques reales de dos dedos (CDP) en Pixel 7 y 384 px, en 3D y 2D: toq
 **Por qué así y no bajar el ritmo.** El ritmo (4 %) decide **cuáles** salen en cada partida (con el carácter del lugar y la exposición); bajarlo deja igual los racimos y quita sucesos sobre todo a las partidas que ya tienen pocos. La separación quita donde sobra: a la semilla con 10 sucesos le saca dos, a la de 3 casi nada, y reparte lo raro en la vida de la colonia (cimiento 12: raros pero plausibles). Probado aquí antes de Actions en 20 semillas (1–20, sobre 126 sucesos de main): 60 días, 114 (−10 %); 120 días, 110 (−13 %); con eso se eligió 180 para dejar margen.
 
 **Medido en Actions** (run 51584212993, rama `arreglo-fx3-rarezas`): **1,67 por década** (antes 2,05), **77 de 100** semillas con 3 sucesos propios (antes 78), parecido de los sucesos raros 0,016 (antes 0,019), 429 sucesos armados distintos (antes 506), el más común en 5 semillas (antes 6); ningún "¿Por qué?" falso ni daño sin señal; las 100 semillas llegan a los 30 años. La prueba de 8 semillas (`rarezas.slow.test.ts`): 1,6 por década, 33 firmas. Los otros cinco grupos de la batería pasan en la misma corrida. `stateHash`: cambia la partida desde el primer suceso curioso que ahora espera (otra historia con la misma semilla); guardar y seguir sigue igual a no guardar (`determinism.test.ts` y `npm test` pasan).
+
+## 2026-12-24 · El juego desquiciado: clásico sin frenos de calma y Desquiciado
+
+- **Duda:** cómo aplicar lo que David decidió sobre la propuesta "2026-12-23 · Propuesta: un juego desquiciado" (*"Sí, a las 3 y aumenta lo de los sucesos raros"*): clásico pasa a ser el juego desquiciado, el tercer nivel se llama "Desquiciado", calmo queda como refugio, muertes sin aviso solo en Desquiciado, una colonia puede caer y quedar como ruina, y más sucesos raros. Este tramo (rama `caos-a`) hace el núcleo: cimientos, dificultad, director, avisos por dificultad y sucesos raros. Las cadenas D1, D2, D3, D5 y D8 (fuego, crisis que hacen cosas, comida podrida, hambre que roba, crías) van por la rama `caos-b`; la colonia que cae y queda como ruina, por `caos-c`.
+- **Qué hacen ellos:** lo dicho en la propuesta (Randy Random sin ciclo ni respiro, con factor 0,5 a 1,5 por golpe y amenazas juntas; DF sin director, con espirales entre sistemas). Lo que frustra en los dos (la amenaza "caída del cielo" y la combinación sin salida) es lo que la regla de siempre impide: toda causa se lee después.
+- **Qué decidimos:**
+  1. **Cimientos 16 y 18 reescritos** con el apartado A ("Lo inesperado sí, lo injusto no" y "El fracaso se entiende y se cuenta"), con la muerte en el lance solo en Desquiciado y calmo como refugio.
+  2. **Los ids no cambian** (`"calmo" | "clasico" | "caotico"`: partidas guardadas, pruebas y ajustes siguen valiendo). Cambian nombre, lema e icono: Desquiciado 🌀. La dificultad del director se deduce de la dureza que ya se guarda en el bloque "eventos" (`dificultadDeDureza`): ningún formato cambia. Desquiciado usa la dureza **Montaña Hambrienta** (`polvo_y_ceniza`: sin red, ×2). Una partida caótica vieja sigue con su dureza "leyenda" pero recibe los frenos de Desquiciado.
+  3. **Frenos del director por dificultad** (`DIRECTOR_POR_DIFICULTAD` en `content/dificultad.ts`; calmo, como antes):
+
+     | | Calmo | Clásico | Desquiciado |
+     | --- | --- | --- | --- |
+     | Tensión que apaga amenazas / malas | 40 / 60 | 70 / 85 | nunca |
+     | Separación entre golpes | entera | la mitad | ninguna |
+     | Dado por golpe (presupuesto ×0,5 a ×1,5, flujo del director) | no | sí | sí |
+     | Ánimo medio < −25 (antiespiral) | corta malas personales y sociales | pesan la mitad | nada |
+     | Red de setas en los días de red | sí | no | no (ni días de red) |
+     | En hambruna (o sin comida para el invierno) nadie llega | sí | no | no |
+     | En hambruna, la carta sin respuesta elige la que menos comida cuesta (la prudente) | sí | sí | sí |
+     | Crisis de era frena | malas y amenazas | solo amenazas | nada |
+     | Golpes juntos en una carta ("Mala noche: …", "Mal día: …") | no | 6 h | 6 h |
+
+     El dado sale de un flujo propio, "director-dado" (solo en clásico y Desquiciado): tirarlo no corre el azar del director, así que una partida tranquila de clásico ve las mismas cartas que antes hasta el primer golpe que cambie (sin eso, la semilla 1 de `cava2.test.ts` perdía las setas del día 1 por pura suerte y no bajaba a cavar).
+     *Varios golpes juntos:* una carta mala o amenaza del director que llega antes de 6 h de otra sin leer lleva el título "Mala noche: …" (de noche) o "Mal día: …" y el campo `junta`; "Solo lo importante pausa" no vuelve a pausar por ella (ya pausó la primera).
+  4. **Avisos aflojables por dificultad:**
+
+     | | Calmo | Clásico | Desquiciado |
+     | --- | --- | --- | --- |
+     | Escalera de las Grandes (escalones con carta) | los 5 | se sabe, rastro, llegada | se sabe, llegada |
+     | La primera visita de una Grande hiere (no mata) | no | sí | sí |
+     | Aviso antes del castigo de un dios | sí | sí | no |
+     | Carta de la maldición, aviso de linaje | sí | sí | no |
+     | Carta de la hondura | sí | no (la barra de la ficha es la señal) | no |
+     | Muerte en el lance (si la carta de la postura o de la marcha lo dijo) | no | no | sí |
+     | El clan mudo declara sin enviado | no | sí | sí |
+     | La hija independiente ataca primero | no | sí, con ambición ≥ 85 | sí |
+     | Accidentes de "Armar a todos" (por mil) | como antes | 6 | 14 |
+     | Rarezas de guerra (ritmo por día, días entre, por guerra) | como antes | 200 %, 5, 3 | 400 %, 2, 3 |
+
+     Un escalón sin carta conserva sus días mínimos (la Grande tarda lo mismo en subir; solo calla la carta) y la ronda el aviso de amenaza de 2 días que usa la defensa; la carta de la llegada ya no promete "no golpea a nadie" donde la primera visita hiere. En clásico la herida de muerte sigue con su plazo de 24 horas y la muerte pasa siempre por herida con plazo o por fiebre. En Desquiciado la herida "en el acto" de la defensa y de la marcha puede matar en el lance (`desenlace(…, enLance)`, `Dificultad.muerteEnLance`) y la carta de la postura o de la marcha lo dice antes ("Aquí se puede morir en el lance."). La cacería de las Grandes no: su aviso es una línea en la barra, no una carta. `desbordeMata` sigue en false en las tres (MD2 y MD4: un desborde hiere como mucho).
+  5. **Más sucesos raros** (C5; `PRESUPUESTO_POR_DIFICULTAD` en `content/rarezas.ts`):
+
+     | | Calmo | Clásico | Desquiciado |
+     | --- | --- | --- | --- |
+     | Ritmo (`ritmo`) | 4 % (como antes) | 16 % (×4) | 32 % (×8) |
+     | Días entre dos sucesos | 12 | 4 | 4 |
+     | Lo curioso espera después de un suceso (FX3) | 3 años | no | no |
+     | Años entre dos de la misma persona | 10 | 2 | 2 |
+     | Años antes de que vuelva el mismo detonante (con otro desenlace) | 30 | 6 | 2 |
+     | Años antes de que vuelva el mismo peligro | 3 | 2 | 1 |
+     | Cadena: otro suceso de la misma familia o el mismo lugar, hace poco | no | exposición ×2, 60 días | ×3, 90 días |
+     | Separación de los peligros con el director | entera | la mitad | ninguna |
+
+     La cadena es una cláusula verdadera del "¿Por qué?" ("Hace N días pasó «…», y eso lo hizo más probable."), como pide la regla 9. El presupuesto, las firmas que no se repiten, los 30 años por detonante y el prodigio por década siguen: son variedad, no calma.
+     *Por qué los años por detonante y por peligro* (no estaban en la propuesta): medido con una sonda de 3 semillas de 30 años (tundra, desierto, selva), el ritmo ×4 y ×8 solo daba 2,1 y 2,6 por década, porque cada lugar tiene una docena de detonantes posibles y con 30 años por detonante todos salían una vez y se acababan (calmo dio 1,2). Las firmas siguen sin repetirse: vuelve el detonante con un desenlace que no salió, y los peligros (que sí repiten y citan al anterior) vuelven antes. Con eso: clásico 3,4 por década (3 semillas, con 6 años por detonante y 3 por peligro) y Desquiciado 6,3 (4 semillas: tundra 13, desierto 13, selva 21, bosque 28 en 30 años), sin cláusulas falsas ni daño sin señal.
+     **Meta de sucesos raros por década en una colonia** (antes 0,5 a 2 para todas; la miden `huella.slow.test.ts` y `rarezas.slow.test.ts`, que corren en clásico): **calmo 0,5 a 2; clásico 3 a 8; Desquiciado 5 a 14.** Lo demás de esas pruebas no es meta de diseño y no se afloja: cero cláusulas falsas, daño después de su señal cuando hay señal, determinismo y costo.
+  6. **Lo que no cambia:** toda causa se lee después (la carta y la crónica), `MAX_PER_YEAR` (variedad), lo determinista (los dados salen del flujo del director) y el costo (el agrupar mira solo las cartas abiertas).
+- **Pruebas cuya meta era del diseño viejo** (reescritas con la regla nueva, una por una):
+  - `events.test.ts`, antiespiral: corre en calmo; nueva prueba de clásico (pesa la mitad) y Desquiciado (no frena).
+  - `repeticion.test.ts`, REV3-09 hambruna: la parte de "en hambruna no llega nadie" corre en calmo; en clásico la carta sola sigue eligiendo la que menos comida cuesta. *Primero probé que en clásico la carta sola eligiera la primera opción ("Recibirlos") aunque hubiera hambre; la batería lenta (run 51621619512, ECON-01 semilla 2: 3 muertes de hambre y 2 hambrunas) mostró que eso no es "la prudente" de la propuesta, sino recibir bocas en plena hambruna: volvió a la regla de antes.*
+  - `exterior.test.ts`: la dureza del tercer nivel es `polvo_y_ceniza`.
+  - `dioses/contrato.test.ts`, MD0: los avisos aflojables por dificultad (antes, todos puestos).
+  - `criaturas/api.test.ts` y `grandes.test.ts`: los escalones con carta por dificultad; los callados pasan sin carta y con sus días.
+  - `defensa.test.ts`, prueba 4: en Desquiciado también cuenta la muerte en el lance si la carta de la postura lo dijo antes.
+  - `guerra.test.ts`, prueba 3: en clásico el clan mudo puede declarar sin enviado; la declaración sigue después del aviso.
+  - `independencia.test.ts`: la ambición por defecto de la prueba baja a 80 (con 90 la hija de clásico ya atacaba primero, que es lo nuevo).
+  - `enfermeria/males.test.ts`, E4: "nunca más de la mitad" sigue siendo 4 de los 8 de partida; solo si la colonia creció (en clásico llegan refugiados aunque haya hambre) se mide contra la colonia de cada momento, paso por paso. *Primero lo había medido contra la colonia más grande de la partida; eso aflojaba la prueba cuando, después, morían: corregido.*
+  - `obras.test.ts`, "se acomodan solos": la condición de la fase (9 de cada 10 noches en su lugar) sigue igual en clásico, más una vuelta en calmo. *Primero la había bajado a 8 en clásico (89 %, cuando la carta sola en hambruna elegía "Recibirlos"); eso era aflojar.* Con la regla que quedó (la carta sola elige lo prudente), clásico da 91,8 a 98 % por semilla y calmo 99 a 100 %, sin tocar el juego. *Probé además que el hogar de quien llega pidiera jergón esa misma tarde, como los fundadores* (clásico subía a 93,6–99,1 %), *pero lo deshice:* cualquier cambio de un día en las camas desvía las partidas cortas, y tres pruebas cuyo resultado dependía de su camino fallaron (MD3 ×2, "9 de cada 10 llevan su herramienta" con 0,89, y la colonia de 32 × 32 de `determinism.test.ts`, que en clásico, sin la red de setas, se moría de hambre en el segundo invierno). Queda en el backlog (CAOS-A) para hacerlo con esas pruebas a la vista.
+  - `cronica.test.ts`, AUD6-03: la carta de prueba se anota años después, para que un derrumbe de verdad en la partida (el director de clásico ya no separa) no cuente como "la vez anterior".
+  - `rarezas/guerra.ts`: el ritmo de la dificultad sube solo los sucesos por día; los de un choque guardan su probabilidad (doblarla volvía casi segura "la batalla que ganaron los dos" y la prueba de frecuencia daba 24 de 24). Es un arreglo del juego, no de la prueba.
+- **La batería lenta, una por una** (runs 51621619512 y 51632439363 sobre `caos-a`; a la vez corrió main, run 51621567874, como base):
+  - *Sucesos raros* (grupo rarezas, verde): **clásico 5,32 por década en 100 semillas** (93 con 3 propios, parecido 0,047), **calmo 1,79** y **Desquiciado 7,46** (8 semillas cada uno), `rarezas.slow` 5,0 por década; ningún "¿Por qué?" falso ni daño sin señal.
+  - *ECON-01, semilla 2* (`comida.slow.test.ts`) y *9c, semilla 2* (`armas-economia.slow.test.ts`, la variante con guardia): tres (y dos) muertes de hambre en el primer otoño. En main la misma semilla llega al día 29 con 28 de comida para 9; aquí la Grande entraba el día 26 en vez del 35, porque los escalones sin carta pasaban **sin sus días**. Eso no era lo decidido (se aflojan los avisos, no el paso de la Grande): ahora un escalón callado conserva sus días mínimos y solo calla la carta. Con eso la semilla 2 vuelve a 0 muertes y 0 hambrunas (otoños 31,7 y 37,2), y la meta "sin muertes de hambre ni hambrunas" de ECON-01 queda **como estaba**. Antes de encontrarlo había probado aceptar hambre en 1 de 20 semillas y volver la respuesta sola en hambruna; lo primero se deshizo, lo segundo era un arreglo aparte (ver la prueba de REV3-09).
+  - *El lugar cambia qué se puede hacer* (`mapa-local.slow.test.ts`, mundo: desierto y montaña): la simple no queda "apretada" frente a la adaptada en esas semillas (desierto: inviernos 132 y 130; montaña: 171/261 y 128/222, no la mitad). En la misma corrida de main falla otra del mismo grupo (tundra). Probé jugarla en calmo: el desierto pasa y la montaña sigue igual, así que no es el director; lo dejé en clásico y queda **pendiente** como el resto de esa familia de semillas en el borde (backlog, CAOS-A).
+  - *La variedad de las 8 partidas de contraste* (`rarezas.slow.test.ts`, run 51645488974, tras unir main): tres pares (1~8 tundra y bosque, 2~3 desierto y selva, 10~7 desierto y selva) comparten «más de la mitad de la partida más corta»: 6 de 11, 5 de 9 y 8 de 12; el tope era 2 de 28. El parecido medio es 0,12 (meta ≤ 0,25), la huella de 100 semillas da 0,047 y 95 con 3 propios: no hay partidas iguales. Lo que se comparte son los detonantes de persona, que no dependen del lugar (`lengua_de_hermanos:palabras_al_relato` sale en 6 de 8, `viejo_recuerda`, `mismo_sueno`). Esa medida estaba pensada para 3 o 4 sucesos por partida: con 11 a 27, la partida más corta queda cubierta por los de persona aunque las dos sean distintas. **La meta se reescribe** (tabla de medidas de `diseno.md`): un par «se parece» si comparte más de 0,4 de lo que vieron entre las dos (Jaccard del par; los tres pares de hoy dan 0,27, 0,29 y 0,29), y como mucho uno de cada diez pares. Queda como **pendiente** del catálogo (backlog, CAOS-A): más desenlaces para los detonantes de persona, para que con el ritmo de clásico no se repita la misma firma en casi todas.
+  - *9c, semilla 2, variante "guardia"* (`armas-economia.slow.test.ts`, run 51652839220): el segundo otoño queda en 8,3 días de comida por cabeza (piso de ECON-01: 10); nadie muere de hambre. En main la misma variante da 23,5. Bisecado aquí con la partida entera: devolver a clásico la separación entera de los golpes (`separacionPct` 100) la deja en 25,1; ninguno de los otros frenos (dado, tensión, antiespiral, hambre, agrupar, setas) la cambia. Es la media separación que pidió la propuesta, no un error del juego. **No se afloja el piso**: queda **pendiente de decidir** (backlog, CAOS-A) si el piso de 10 días de 9c (que mide que las armas no rompan la economía) debe medirse con el director de calmo, que separa los golpes, o si clásico necesita algo que lo sostenga en la economía chica de 7 fundadores con 3 de guardia.
+  - Todo lo demás (siglo, crónica, saber y eras, criaturas, partidas, guardar y seguir) pasó igual que en main.
+- **Riesgos:** las partidas caóticas viejas tienen la dureza "leyenda" (×1,4) con frenos de Desquiciado; con más golpes juntos sube la cuenta de pausas por hora en clásico (la meta de 6 la mide la revisión de jugabilidad); los textos de ayuda de otras pantallas que dicen "clásico es lo de antes" se cambian donde los hay.
 
 ## 2026-12-24 · Cadenas entre sistemas: fuego, crisis, comida podrida, robo y criados sueltos (apartado D de "Un juego desquiciado")
 

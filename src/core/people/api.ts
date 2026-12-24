@@ -171,6 +171,11 @@ export interface EventCard {
   porque?: string[];
   /** Fase 6d: grado de rareza, cuán raro es en palabras, sello de suerte y si es la señal (todavía no pasó nada). */
   rareza?: { grado: string; linea: string; sello?: string; suerte?: "buena" | "mala"; senal?: boolean };
+  /**
+   * Un juego desquiciado (2026-12-24, director): esta carta llegó pegada a otro golpe de pocas horas antes (id de la
+   * carta que ya paró el juego) y va como "Mala noche: …" en la misma pausa: no vuelve a parar (autopause.ts).
+   */
+  junta?: number;
   /** Paso de era (2026-12-24): una línea bajo cada opción (lo que abre, cuesta y pierde cada forma). Viaja como `UICard.optionNotes`. */
   optionNotes?: string[];
 }

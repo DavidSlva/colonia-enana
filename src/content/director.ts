@@ -2,6 +2,8 @@
  * Ajustes del director de eventos v1 (era 1): "ritmos" (la personalidad que reparte los eventos) y
  * "durezas" (cuánto golpea). Son datos; el algoritmo está en docs/experiencia/jugabilidad.md §5.
  * Nombres propios, inspirados en la idea de los narradores de RimWorld, sin copiar los suyos.
+ * Un juego desquiciado (2026-12-24): los umbrales de tensión, la separación y el antiespiral de aquí son los de calmo;
+ * clásico y Desquiciado los aflojan o los quitan con `DIRECTOR_POR_DIFICULTAD` (src/content/dificultad.ts).
  */
 import type { Gravedad } from "./types";
 

@@ -9,8 +9,10 @@
  *    doble. Sin la causa no puede pasar.
  *  - Presupuesto de rareza: un cupo que se llena un punto por año (tope 2) y que frena lo curioso, lo bueno y los
  *    prodigios; los peligros físicos no se frenan (sería mentir sobre la causa) pero siempre dan SEÑAL antes y respetan
- *    la separación entre golpes del director. Después de cualquier suceso raro, lo curioso espera 3 años
- *    (`diasEntreCuriosos`, FX3): el respiro entre sucesos que reparte la rareza en vez de amontonarla.
+ *    la separación entre golpes del director. Lo que cambia por dificultad va en `PRESUPUESTO_POR_DIFICULTAD` (un
+ *    juego desquiciado, C5): en calmo, después de cualquier suceso raro lo curioso espera 3 años (FX3); en clásico y
+ *    Desquiciado el ritmo sube ×4 y ×8, sin esa espera, y un suceso sube la exposición de los de su familia o su lugar
+ *    (cadenas, `cadenaDe`).
  *  - Señal antes del daño: lo que hace daño empieza como señal (carta con decisión y marca en el mapa) de 3 días o más;
  *    el desenlace depende de lo que se hizo.
  *  - Memoria: la firma (detonante × desenlace) no se repite salvo en los peligros, que citan al anterior; entre
@@ -40,6 +42,9 @@ import {
   RAREZA_DE,
   GRADOS,
   PRESUPUESTO,
+  PRESUPUESTO_POR_DIFICULTAD,
+  CADENA_TEXTO,
+  type PresupuestoDificultad,
   ANIOS_REDONDOS,
   SELLO,
   TESTIGO,
@@ -145,9 +150,33 @@ export class Rarezas {
 
   // ------------------------------------------------------------------ medidas y condiciones
 
+  /** Lo que cambia del presupuesto por dificultad (un juego desquiciado, C5). */
+  get pres(): PresupuestoDificultad {
+    return PRESUPUESTO_POR_DIFICULTAD[this.ctx.dificultad];
+  }
+
+  /**
+   * C5, cadenas: el suceso raro más reciente de la misma familia o del mismo lugar que `d` (otro detonante), si pasó
+   * hace menos de `cadenaDias`. Sube la exposición de `d` y la carta lo dice. Null en calmo o sin uno así.
+   */
+  cadenaDe(d: Detonante): { det: Detonante; dias: number } | null {
+    const pr = this.pres;
+    if (pr.cadenaPct <= 0) return null;
+    const now = this.ctx.tick;
+    for (let k = this.st.vistos.length - 1; k >= 0; k--) {
+      const v = this.st.vistos[k];
+      if (now - v.t >= pr.cadenaDias * TICKS_PER_DAY) break;
+      const id = v.f.slice(0, v.f.indexOf(":"));
+      if (id === d.id) continue;
+      const o = RAREZA_DE.get(id);
+      if (o && (o.familia === d.familia || o.lugar === d.lugar)) return { det: o, dias: Math.max(1, idiv(now - v.t, TICKS_PER_DAY)) };
+    }
+    return null;
+  }
+
   /** Probabilidad por año en millonésimas: tasa × exposición × carácter de la partida × novedad. */
   probAnio(d: Detonante): number {
-    const p = idiv(d.tasa * PRESUPUESTO.ritmo * this.exposicion(d) * this.caracter(d), 100);
+    const p = idiv(d.tasa * this.pres.ritmo * this.exposicion(d) * this.caracter(d), 100);
     return this.st.vistos.some((v) => v.f.startsWith(`${d.id}:`)) ? idiv(p, REPETIDO_DIV) : p * NUEVO_MUL;
   }
 
@@ -161,6 +190,7 @@ export class Rarezas {
       const g = this.gancho(d.gancho);
       if (g) pct = idiv(pct * Math.max(10, 100 - idiv(this.ctx.tick - g.t, TICKS_PER_YEAR) * PRESUPUESTO.ganchoPorAnio), 100);
     }
+    if (this.cadenaDe(d)) pct = idiv(pct * this.pres.cadenaPct, 100);
     return pct;
   }
 
@@ -309,7 +339,7 @@ export class Rarezas {
       }
     }
     if (this.sim.agents.alive === 0 || ctx.safetyNet || st.activos.length > 0) return;
-    if (ctx.tick - st.ultimo < PRESUPUESTO.entreSucesos * TICKS_PER_DAY) return;
+    if (ctx.tick - st.ultimo < this.pres.entreSucesos * TICKS_PER_DAY) return;
     for (let i = slice; i < RAREZAS.length; i += 24) this.probar(RAREZAS[i]);
   }
 
@@ -323,12 +353,13 @@ export class Rarezas {
       if (ctx.tick - st.prodigio < PRESUPUESTO.aniosEntreProdigios * TICKS_PER_YEAR) return false;
     }
     if (!d.peligro && st.cupo < GRADOS[d.grado].costo) return false;
-    if (!d.peligro && ctx.tick - st.ultimo < PRESUPUESTO.diasEntreCuriosos * TICKS_PER_DAY) return false;
-    if (d.peligro && ctx.tick - ctx.st.lastBad < ctx.ritmo.minEntreMalas * TICKS_PER_DAY) return false;
+    if (!d.peligro && ctx.tick - st.ultimo < this.pres.diasEntreCuriosos * TICKS_PER_DAY) return false;
+    // La separación de golpes del director, con su % por dificultad (un juego desquiciado, C1).
+    if (d.peligro && ctx.tick - ctx.st.lastBad < (ctx.ritmo.minEntreMalas * TICKS_PER_DAY * ctx.frenos.separacionPct) / 100) return false;
     if (!d.peligro && d.desenlaces.every((o) => this.visto(d, o))) return false;
     {
       const pre = `${d.id}:`;
-      const anios = d.peligro ? PRESUPUESTO.aniosPorPeligro : PRESUPUESTO.aniosPorDetonante;
+      const anios = d.peligro ? this.pres.aniosPorPeligro : this.pres.aniosPorDetonante;
       for (let k = st.vistos.length - 1; k >= 0; k--)
         if (st.vistos[k].f.startsWith(pre)) {
           if (ctx.tick - st.vistos[k].t < anios * TICKS_PER_YEAR) return false;
@@ -422,6 +453,9 @@ export class Rarezas {
       const p = actors[ROLE_INDEX[a.rol]];
       if (p >= 0) out.push({ texto: this.fill(a.t, actors, vars, d), rol: a.rol, filtro: a.filtro });
     }
+    // C5: la cadena, si la hubo (verdadera por construcción: es lo que subió la exposición).
+    const c = this.cadenaDe(d);
+    if (c) out.push({ texto: CADENA_TEXTO(c.dias, c.det.nombre) });
     return out;
   }
 
@@ -631,7 +665,7 @@ export class Rarezas {
     const chosen = [-1, -1, -1];
     const busy = new Set<number>();
     for (const a of this.st.activos) for (const p of a.a) busy.add(p);
-    const cool = PRESUPUESTO.aniosPorPersona * TICKS_PER_YEAR;
+    const cool = this.pres.aniosPorPersona * TICKS_PER_YEAR;
     for (const ac of list) {
       let best: number[] = [];
       let bestScore = -1;

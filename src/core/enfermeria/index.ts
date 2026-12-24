@@ -267,7 +267,7 @@ export class Enfermeria {
     this.hook = {
       enfermar: (p, mal, causa) => self.males.enfermar(p, mal, causa),
       atencion: (p) => self.rec.get(p)?.a ?? null,
-      desenlace: (p, de, h, propuesta, acompanan) => self.muerte.desenlace(p, de, h, propuesta, acompanan),
+      desenlace: (p, de, h, propuesta, acompanan, enLance) => self.muerte.desenlace(p, de, h, propuesta, acompanan, enLance),
       secuelaDe: (p, propuesta) => self.e2.secuelaDe(p, propuesta),
       deMuerte: (p, de, hasta) => self.muerte.deMuerte(p, de, hasta),
     };

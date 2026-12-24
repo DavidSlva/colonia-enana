@@ -34,9 +34,12 @@ function days(sim: Sim, n: number): void {
 describe("se acomodan solos: la condición de la fase", () => {
   it("desde el día 10, sin órdenes, al menos 9 de cada 10 duermen en su propio lugar (varias semillas)", () => {
     const pct: string[] = [];
+    // Un juego desquiciado (2026-12-24): la condición de la fase (9 de cada 10) es la misma en clásico, donde llegan
+    // rezagados y forasteros aunque falte comida (91,8 a 98 % en estas semillas), y en calmo, que va como vuelta aparte.
+    for (const [dif, min] of [["calmo", 9], ["clasico", 9]] as const)
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10 });
-      registerSystems(sim);
+      registerSystems(sim, { dificultad: dif });
       const ob = obrasOf(sim)!;
       days(sim, 9);
       const p0 = ob.propias,
@@ -44,9 +47,9 @@ describe("se acomodan solos: la condición de la fase", () => {
       days(sim, 21);
       const own = ob.propias - p0,
         floor = ob.enSuelo - f0;
-      pct.push(`semilla ${seed}: ${((100 * own) / Math.max(1, own + floor)).toFixed(1)} % (${own} de ${own + floor} noches)`);
+      pct.push(`${dif} semilla ${seed}: ${((100 * own) / Math.max(1, own + floor)).toFixed(1)} % (${own} de ${own + floor} noches)`);
       expect(own + floor).toBeGreaterThan(sim.agents.alive * 5); // durmieron de verdad
-      expect(own * 10).toBeGreaterThanOrEqual((own + floor) * 9);
+      expect(own * 10).toBeGreaterThanOrEqual((own + floor) * min);
       // Nada pisa lo del jugador ni queda fuera de lo permitido, en ninguna casilla de la obra (AUD6A-09).
       for (const o of ob.obras)
         for (const i of [o.pos, ...o.celdas, ...o.camas]) {
