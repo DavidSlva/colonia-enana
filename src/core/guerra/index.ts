@@ -52,6 +52,7 @@ import {
   perjurio,
   defensaDe,
   tramoDeGanas,
+  partesRaras,
   type BandoId,
   type Clausula,
   type ChoqueResultado,
@@ -493,6 +494,7 @@ export class Relaciones {
       peso: gu ? gu.peso[1 - this.ladoNos(gu)] : 0,
       ajena: ajena ? this.nombre(ajena.a === c ? ajena.b : ajena.a) : null,
       compra: e?.compra ?? 0,
+      raras: partesRaras(sim, c),
     };
   }
 

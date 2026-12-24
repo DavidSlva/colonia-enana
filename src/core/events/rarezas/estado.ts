@@ -72,9 +72,15 @@ export class RarezasState {
   /** Persona → tick del último suceso raro que protagonizó. */
   personas = new Map<number, number>();
   ganchos: Gancho[] = [];
+  /**
+   * Agregado del tramo 9g: el estado de los sucesos raros de guerra (events/rarezas/guerra.ts lo arma y lo lee). Opaco
+   * aquí; se guarda solo si existe, así un bloque sin guerra queda idéntico al de antes (mismo FORMAT, mismo hash).
+   */
+  g?: unknown;
 
   serialize(): ArrayBuffer {
-    const o = { f: RAREZAS_FORMAT, cupo: this.cupo, ultimo: this.ultimo, prodigio: this.prodigio, activos: this.activos, pend: this.pend, vistos: this.vistos, personas: [...this.personas], ganchos: this.ganchos };
+    const o: Record<string, unknown> = { f: RAREZAS_FORMAT, cupo: this.cupo, ultimo: this.ultimo, prodigio: this.prodigio, activos: this.activos, pend: this.pend, vistos: this.vistos, personas: [...this.personas], ganchos: this.ganchos };
+    if (this.g !== undefined) o.g = this.g;
     return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
   }
 
@@ -99,6 +105,7 @@ export class RarezasState {
     s.vistos = o.vistos as Visto[];
     s.personas = new Map(o.personas as [number, number][]);
     s.ganchos = o.ganchos as Gancho[];
+    if (o.g !== undefined) s.g = o.g;
     return s;
   }
 }

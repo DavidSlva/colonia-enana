@@ -49,7 +49,7 @@ import { Beast, NO_SPECIES, SPECIES, SP_GARRON, SP_BRASILLA, SP_VELATRIZ, SP_RIS
 import { stoneAgeOf, stoneAgeSystemOf, type StoneAge } from "../systems/stoneage";
 import { pathfinderOf } from "../systems";
 import { FAUNA_GROWN_TICKS } from "../systems/tuning";
-import { CRIANZA_BLOB, FLUJO_CRIANZA, PREFIJO_CRIATURA, type Criado, type UsoCriado, type VinculoVista } from "./api";
+import { CRIANZA_BLOB, FLUJO_CRIANZA, PREFIJO_CRIATURA, type Criado, type CrianzaAnimal, type UsoCriado, type VinculoVista } from "./api";
 import { faunaFantasticaOf } from "./fauna";
 
 export const CRIANZA_FORMAT = 1;
@@ -905,6 +905,20 @@ export class Crianza {
   }
 
   // ---------------------------------------------------------------- lo que se ve (para C6)
+
+  /** La crianza de los animales del nivel z que se pueden criar o son criados (la tarjeta V1). */
+  vistaAnimales(z: number): CrianzaAnimal[] {
+    const f = this.stone.fauna;
+    const out: CrianzaAnimal[] = [];
+    for (let k = 0; k < f.cap; k++) {
+      if (!f.alive(k) || !this.def(f.species[k]) || this.z(f.pos[k]) !== z) continue;
+      const v = this.vinculos(k)[0];
+      if (!v) continue;
+      const t = this.tarjeta(k);
+      out.push({ id: k, vinculo: v, ...(t ? { criado: { nombre: t.nombre, dueno: t.dueno, uso: t.uso, arisco: t.arisco, porque: t.porque } } : {}) });
+    }
+    return out;
+  }
 
   /** Corrales, velario y criados del nivel z (casillas y ranuras). */
   vistaNivel(z: number): { corrales: number[]; velario: number; criados: number[] } {

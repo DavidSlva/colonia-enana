@@ -5,6 +5,7 @@
 import { demoExterior } from "./exterior-demo";
 import { demoGuerra, lugarDemo } from "./guerra-demo";
 import { guerraOf } from "../core/guerra";
+import { guerraTres } from "./guerra-vista";
 import { demoCampana } from "./campana-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
 import { diosesOf } from "../core/dioses";
@@ -50,6 +51,7 @@ import { demoAgua } from "./agua-demo";
 import { obrasOf } from "../core/systems/obras";
 import { construirOf, ACTS_CONSTRUIR } from "../core/systems/construir";
 import { demoObras } from "./obras-demo";
+import { rarezasGuerraOf } from "../core/events/rarezas/guerra";
 import { rarezasOf } from "../core/events/rarezas";
 import { demoHuertos } from "./huertos-demo";
 import { demoHecho } from "./hecho-demo";
@@ -435,6 +437,9 @@ function snapshot(): void {
   // Fase 9a: guerra y paz para el panel ⚔ (lo dibuja 9f), con el resumen.
   const gu = withSummary ? guerraOf(sim) : undefined;
   if (gu) snap.guerra = gu.vista();
+  // Fase 9, tramo 9f: el enviado, las prendas y el choque en curso, en cada foto (src/client/guerra-vista.ts).
+  const g3 = guerraTres(sim);
+  if (g3) snap.guerra3d = g3;
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
@@ -1117,6 +1122,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       // Solo con `?demo=rarezas` (main.ts): no es parte del juego.
       const rz = sim && rarezasOf(sim);
       if (!sim || !rz) break;
+      // 9g: demoRareza("guerra") arma un choque parejo, uno perdido y el que volvió (events/rarezas/guerra.ts).
+      if (msg.caso === "guerra") {
+        rarezasGuerraOf(sim)?.demo();
+        afterCommand();
+        break;
+      }
       const mat = msg.caso === "gas" ? Mat.Hulla : msg.caso === "iman" ? Mat.Hierro : -1;
       if (mat >= 0 && sim.agents.count) {
         const m = sim.map, p0 = sim.agents.pos[0];

@@ -34,6 +34,8 @@ export class Escena {
   estilo = 2;
   /** Z2: las zonas del jugador (`Snapshot.zonas`). */
   zonas: import("../../core/zonas/api").ZonasView | undefined = undefined;
+  /** Fase 9f: el enviado, las prendas y el choque (`Snapshot.guerra3d`). */
+  guerra3d: import("../../core/protocol").GuerraTres | undefined = undefined;
   /** 8e (C6): rastros, nidos y velos (de a su STRIDE) y Grandes, para `Snapshot.criaturas`. */
   cria: { rastros: number[]; nidos: number[]; velos: number[]; grandes: import("../../core/criaturas/api").GrandeVista[] } | null = null;
   criar(): NonNullable<Escena["cria"]> {
@@ -72,6 +74,7 @@ export class Escena {
       semillero: c.semillero ? Int32Array.from(c.semillero) : undefined, waterState: this.waterState,
       slow: { visitors: this.visitors, trato: this.piedra ? { piedra: this.piedra } : null },
       zonas: this.zonas,
+      guerra3d: this.guerra3d,
       criaturas: this.cria ? { bestiario: [], grandes: this.cria.grandes, rastros: Int16Array.from(this.cria.rastros), nidos: Int16Array.from(this.cria.nidos), velos: Int16Array.from(this.cria.velos), rumores: [] } : undefined,
     } as unknown as Snapshot;
     const tres = { bloques: new Uint32Array(0), agents: new Int16Array(0), pendientes: 0, tiles: new Uint8Array(0), mats: new Uint8Array(0), marks: new Uint8Array(0), agentZ: new Uint8Array(0), fauna: [], hearths: [hearths], ms: 0 } as TresFoto;
@@ -323,10 +326,6 @@ const dfc = (nombre: string, estado: string, tipo: number, b: number, c: number)
 dfc("Guardia", "escudo de madera", 12, 0, 0);
 dfc("Guardia", "escudo de bronce y casco", 12, 2, 1);
 dfc("Caído con herida de muerte", "manta roja y la marca", 13, 0, 0);
-dfc("Secuela", "cojera (muleta)", 14, 0, 0);
-dfc("Secuela", "un ojo (parche)", 14, 1, 0);
-dfc("Secuela", "la mano", 14, 2, 0);
-dfc("Secuela", "la cara (cicatriz)", 14, 3, 0);
 
 export const MUESTRAS: readonly Muestra[] = M;
 /** Los grupos en orden (es una vista de M: incluye las muestras que se agregan más abajo, fase 9 en adelante). */
@@ -374,6 +373,40 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   zona("Adentro", "adentro");
   zona("Cuarto para curar", "curar", true);
   zona("Cuarto para dormir", "dormir", true);
+}
+
+// ---------------------------------------------------------------- fase 9, tramo 9f: guerra (vista y secuelas)
+// Secuelas (secuelas.ts, las comparte la enfermería), el enviado con su vara (W11), la prenda con la faja de su pueblo
+// (W12) y las marcas del choque de un vistazo (guerra.ts: aro dorado, rombo rojo, punta de quien cae, tendidos).
+{
+  const SG = "Secuelas (9f, enfermería)";
+  const sec = (estado: string, b: number, o: Partial<ColonoVista> = {}) =>
+    add(SG, "Secuela", estado, "secuelas", "defensa tipo 14 (por agente)", (e, x, y) => { e.colono(x, y, o); e.push("defensa", 14, 0, 0, e.colonos.length - 1, b, 0); });
+  sec("cojera (muleta)", 0);
+  sec("cojera, andando con la muleta", 0, { act: 1 });
+  sec("un ojo (parche)", 1);
+  sec("la mano vendada", 2);
+  sec("la cara (cicatriz)", 3);
+  const GG = "Guerra (9f)";
+  const g3 = (e: Escena) => (e.guerra3d ??= { enviados: [], prendas: [], choque: null });
+  add(GG, "Enviado", "camina con la vara y sus cintas", "colono", "guerra3d.enviados", (e, x, y) => g3(e).enviados.push({ clan: 2, nombre: "los Rok", de: [x, y - 3], a: [x, y + 3], p: 0.5 }));
+  add(GG, "Enviado", "espera en la piedra", "colono", "guerra3d.enviados", (e, x, y) => g3(e).enviados.push({ clan: 4, nombre: "los Tum", de: [x - 5, y], a: [x, y], p: 1 }));
+  add(GG, "Prenda de paz", "recién llegada (ropa de su pueblo)", "colono", "guerra3d.prendas", (e, x, y) => { e.colono(x, y, {}); g3(e).prendas.push({ persona: e.colonos[e.colonos.length - 1].person, clan: 1, mezcla: 0 }); });
+  add(GG, "Prenda de paz", "a los años (ya se parece)", "colono", "guerra3d.prendas", (e, x, y) => { e.colono(x, y, {}); g3(e).prendas.push({ persona: e.colonos[e.colonos.length - 1].person, clan: 1, mezcla: 0.8 }); });
+  const choque = (e: Escena, x: number, y: number) => {
+    const ch = (g3(e).choque ??= { clave: "m", donde: "campo", lance: 3, max: 8, ellos: { nombre: "los Rok", clan: 2, n: 0, bajas: 0, bestia: false }, aguante: [70, 40], nos: [], caidos: [], frente: [x, y, 0], golpes: [], causas: [] });
+    return ch;
+  };
+  add(GG, "En el choque", "uno de los nuestros (aro dorado)", "guerra", "guerra3d.choque.nos", (e, x, y) => { e.colono(x, y, { flags: FLAG_DRAFTED }); choque(e, x, y).nos.push(e.colonos.length - 1); });
+  add(GG, "En el choque", "golpe leve (punta amarilla)", "guerra", "guerra3d.choque.golpes", (e, x, y) => {
+    e.colono(x, y, { flags: FLAG_DRAFTED });
+    const a = e.colonos.length - 1, ch = choque(e, x, y);
+    ch.nos.push(a);
+    ch.golpes.push({ a, bando: 0, grado: "leve", nombre: "Brom", de: "una lanza de los Rok" });
+  });
+  add(GG, "En el choque", "cayó (punta naranja que late)", "guerra", "guerra3d.choque.caidos", (e, x, y) => { e.colono(x, y, {}); const ch = choque(e, x, y); ch.nos.push(e.colonos.length - 1); ch.caidos.push(e.colonos.length - 1); });
+  add(GG, "En el choque", "enemigo (rombo rojo)", "guerra", "guerra3d.choque + defensa tipo 11", (e, x, y) => { choque(e, x, y); e.push("defensa", 11, x, y, 2, 0, (5 << 5) | (3 << 1)); });
+  add(GG, "En el choque", "sus caídos, tendidos", "guerra", "guerra3d.choque.ellos.bajas", (e, x, y) => { const ch = choque(e, x, y); ch.ellos.bajas = 3; ch.frente = [x, y, 0]; });
 }
 
 // ---------------------------------------------------------------- 8e, tramo C6: criaturas fantásticas

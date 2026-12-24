@@ -33,6 +33,12 @@ MODELOS.push(armas);
 import { zonas } from "./zonas";
 MODELOS.push(zonas);
 
+// Fase 9, tramo 9f: las secuelas (muleta, parche, mano vendada, cicatriz; las comparte la enfermería) y las marcas del
+// choque que se lee de un vistazo (aro de los nuestros, rombo de ellos, quién cae). El enviado y la prenda, en colono.ts.
+import { secuelas } from "./secuelas";
+import { guerra } from "./guerra";
+MODELOS.push(secuelas, guerra);
+
 // 8e, tramo C6: rastros, nidos, velos y las Grandes armadas por piezas (src/tres/modelos/criaturas.ts).
 import { criaturas } from "./criaturas";
 MODELOS.push(criaturas);

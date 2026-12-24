@@ -84,6 +84,7 @@ import { installCiudades, parseCiudadesBlob, CIUDADES_BLOB } from "../ciudades";
 import { CRONICA_BLOB } from "../cronica/api";
 import { installSociedad } from "../sociedad";
 import { installDioses } from "../dioses";
+import { installRarezasGuerra } from "../events/rarezas/guerra";
 import { IDIOMA_BLOB } from "../cronica/api";
 import { installFaunaFantastica, faunaFantasticaAlCargar, parseCriaturasBlob } from "../criaturas/fauna";
 import { CRIATURAS_BLOB } from "../criaturas/api";
@@ -426,6 +427,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 8e, tramo C2 (src/core/criaturas/crianza.ts): domar y criar. Al final de todo: su bloque "crianza" nace con el
   // primer criado y así queda en el mismo lugar del archivo al cargarlo. Sin criados no corre ni se guarda.
   if (opts.criaturas !== false && opts.crianza !== false) installCrianza(sim, st);
+  // Fase 9, tramo 9g (src/core/events/rarezas/guerra.ts): sucesos raros de guerra y la crónica de la guerra. Al final:
+  // lee la guerra, la defensa, la campaña, la fauna y los dioses; su estado va dentro del bloque "rarezas".
+  installRarezasGuerra(sim, st);
   // Fase 8e, tramo C5 (src/core/criaturas/oficios.ts): materia, oficios, foso, campana y ganchos de sucesos raros de
   // las criaturas. Después de la crianza (encadena su abatidaHook; sin crianza no hay materia, lo demás corre); su
   // bloque nace con lo primero que guarda.

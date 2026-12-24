@@ -618,6 +618,15 @@ export interface CriaturasVista {
   rumores: { grande: number; x: number; y: number; f: number; linea: string }[];
   /** Para la tarjeta de elegir lugar (V5): la Grande cercana y su escalón ("duerme", "despierta"). */
   peligro?: { grande: number; linea: string };
+  /** 8e (C2): la crianza de los animales del nivel visible que se pueden criar o ya son criados (por ranura). */
+  crianza?: CrianzaAnimal[];
+}
+
+/** 8e (C2): el botón de crianza de un animal ("Criar" o "Soltar", con su porqué si no se puede) y, si es criado, lo suyo. */
+export interface CrianzaAnimal {
+  id: number;
+  vinculo: VinculoVista;
+  criado?: { nombre: string; dueno: string; uso: UsoCriado; arisco: boolean; porque: string };
 }
 
 // ─── La orden del jugador ({ type: "criatura" }) ─────────────────────────────────────────────────────────────────
