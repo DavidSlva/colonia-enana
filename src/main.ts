@@ -184,6 +184,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     zonasFoto(m); // Z2: las zonas del jugador (antes del 3D: con ?demo=zonas les pone las de ejemplo)
     vista3d.foto(m); // vista 3D (src/client/vista3d.ts): elige la calidad con la primera foto
     onGuerraFoto(m); // fase 9, tramo 9f: el aviso del choque y el panel ⚔
+    onEnfermeriaFoto(m); // enfermería E5: el botón 🩹 y la lista de heridos
     updateHud(m);
     if (m.colonists) setColonists(m.colonists);
     if (m.cards) setCards(m.cards);
@@ -1050,6 +1051,16 @@ function onMapTapEn(t: { x: number; y: number }, colono: () => number | null, r:
     }
     return;
   }
+  // Enfermería E5: "Mover" del rincón del curandero, de la cama de curar libre o de lo pedido.
+  if (moverEnf !== null) {
+    const from = moverEnf;
+    moverEnf = null;
+    if (inside) {
+      send({ type: "enfermeria", act: "mover", pos: from, to: pos });
+      feedback.emit("ui.tap", {});
+    }
+    return;
+  }
   if (moverObra !== null) {
     const from = moverObra;
     setMoverObra(null);
@@ -1347,6 +1358,12 @@ function onTileInfo(t: TileMsg): void {
       if (!s) return;
       feedback.emit("ui.tap", {});
       dlgThing.close();
+      if (b.dataset.do === "mover") {
+        // E5: el próximo toque en el mapa dice dónde (lo valida el núcleo: suelo libre).
+        moverEnf = (t.z * s.h + t.y) * s.w + t.x;
+        toast("↔ Toca dónde ponerlo.");
+        return;
+      }
       send({ type: "enfermeria", act: b.dataset.do as "quitar" | "noaqui" | "asino" | "si" | "no", pos: (t.z * s.h + t.y) * s.w + t.x });
     }),
   );
@@ -4465,6 +4482,54 @@ function crianzaEnTarjeta(id: number): void {
   );
 }
 
+
+// --- Enfermería E5: 🩹 Heridos (la lista del triage de un vistazo, src/client/enfermeria-ui.ts con import()) ---
+// `Snapshot.enfermeria` llega con el resumen (se guarda el último); el botón aparece solo cuando hay heridos.
+const dlgHeridos = $("dlg-heridos") as HTMLDialogElement;
+const btnHeridos = $<HTMLButtonElement>("heridos");
+let enfermeriaVista: Snapshot["enfermeria"];
+/** E5: la casilla de lo que se mueve (rincón, cama de curar o lo pedido); el próximo toque en el mapa dice dónde. */
+let moverEnf: number | null = null;
+function onEnfermeriaFoto(m: Snapshot): void {
+  if (!m.enfermeria) return;
+  const cambio = m.enfermeria.version !== enfermeriaVista?.version || m.enfermeria.heridos.length !== enfermeriaVista?.heridos.length;
+  enfermeriaVista = m.enfermeria;
+  const n = m.enfermeria.heridos.length;
+  btnHeridos.hidden = n === 0;
+  if (n) {
+    const muerte = m.enfermeria.heridos.some((h) => h.tramo === "muerte" || h.tramo === "fiebre");
+    $("heridos-n").textContent = String(n);
+    btnHeridos.classList.toggle("urge", muerte);
+    btnHeridos.setAttribute("aria-label", n === 1 ? "1 herido: ver la fila" : `${n} heridos: ver la fila`);
+  }
+  if (cambio && dlgHeridos.open && paneles.m) drawHeridos();
+}
+function drawHeridos(): void {
+  $("heridos-body").innerHTML = P().heridosHtml(enfermeriaVista);
+}
+function openHeridos(): void {
+  if (!paneles.m) return conModulo(paneles, () => openHeridos());
+  drawHeridos();
+  if (!dlgHeridos.open) dlgHeridos.showModal();
+  feedback.emit("ui.tap", {});
+}
+btnHeridos.addEventListener("click", () => openHeridos());
+dlgHeridos.querySelector(".close")?.addEventListener("click", () => dlgHeridos.close());
+$("heridos-body").addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-primero],[data-ficha]");
+  if (!t) return;
+  feedback.emit("ui.tap", {});
+  if (t.dataset.primero) {
+    send({ type: "enfermeria", act: "primero", persona: Number(t.dataset.primero) });
+    return;
+  }
+  // "Ficha": abre la ficha del herido sin mover la cámara (para ir hasta él está "Ver" en la ficha).
+  const c = colonists.find((k) => k.person === Number(t.dataset.ficha));
+  if (!c) return toast("Esa persona no está en la colonia.");
+  dlgHeridos.close();
+  setTool("select");
+  select(c.agent);
+});
 
 // --- 8e, tramo C2 (vista de la crianza): lo que suma a la tarjeta del animal (crianzaMasHtml de criaturas-ui.ts) ---
 /** SP_BRASILLA (core/systems/fauna.ts; el núcleo no va en el bundle). */

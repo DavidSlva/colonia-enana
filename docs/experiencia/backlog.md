@@ -1659,7 +1659,8 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - ✅ **E2 · Tratamientos y saberes** · M · depende de E1. **CA:** prueba 6. (rama `enfermeria-e2`; pruebas en `src/core/enfermeria/tratar.test.ts`. Pendiente para E5: la tablilla en la pierna, el hilo y las dos varas en la mano; para E6: Cuchillo limpio, sangría, amputar y prótesis, hoy datos en `SABER_FUTURO`)
 - ✅ **E3 · La muerte habilitada** · M · depende de E1 y de la 9b. **CA:** pruebas 3 y 4. (rama `enfermeria-e3`; `enfermeria/muerte.ts`, pruebas en `enfermeria/muerte.test.ts`; clásico encendido con 24 horas de aviso por la pregunta 17)
 - **E4 · Enfermedades y aislar** · M · depende de E1. **CA:** prueba 7.
-- **E5 · Vista 3D y pantalla de la enfermería** · L · depende de EZ0. **CA:** prueba 10 con capturas en PC, Pixel 7 y 384 px.
+- ✅ (rama `enfermeria-e5`) **E5 · Vista 3D y pantalla de la enfermería** · L · depende de EZ0. **CA cumplido:** capturas en PC 1920 × 1080 (alta), Pixel 7 y 384 px (baja); toques de 44 px o más; +7 llamadas y +356 triángulos en baja con cuatro heridos y un curandero, cero en paz.
+- **E5-2 · Pendiente:** la captura en el juego del caído al hombro (la galería y la prueba lo muestran; la demo en el navegador no siempre lo encuentra); el plazo de la herida de muerte en horas cuando llegue E3 (`plazoHoras`); la secuela que va a quedar en la ficha (`HeridoVista.secuela`) si E2 la adelanta.
 - **E6 · Por era** · con la fase 10.
 
 ## Fase 9 · tramo 9e: las hijas

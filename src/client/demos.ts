@@ -151,6 +151,13 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     case "guerra":
       w.demoGuerra = (caso?: string) => send({ type: "demo_guerra", caso });
       break;
+    // Enfermería E5: demoEnfermeria() hiere de verdad a cuatro con un curandero y corre hasta que alguien atiende;
+    // demoEnfermeria("armado") se detiene apenas están el rincón y la cama (src/client/enfermeria-demo.ts).
+    case "enfermeria":
+      w.demoEnfermeria = (caso?: string) => send({ type: "demo_enfermeria", caso });
+      // verTarjetaE5(x, y): abre la tarjeta de una casilla del nivel mirado (el rincón, la cama de curar) sin mover la cámara.
+      w.verTarjetaE5 = (x: number, y: number) => c.verTarjeta(x, y, c.snap()?.z ?? 0);
+      break;
     // 8e, tramo C2 (vista de la crianza): demoCrianza() / demoCrianza("sin_velario"): corral, criados, doma y velario
     // de verdad (src/client/crianza-demo.ts).
     case "crianza":

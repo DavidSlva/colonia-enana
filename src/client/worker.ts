@@ -6,6 +6,8 @@ import { demoExterior } from "./exterior-demo";
 import { demoGuerra, lugarDemo } from "./guerra-demo";
 import { guerraOf } from "../core/guerra";
 import { enfermeriaOf } from "../core/enfermeria";
+import { enfermeriaTres } from "./enfermeria-vista"; // E5
+import { demoEnfermeria } from "./enfermeria-demo"; // E5, ?demo=enfermeria
 import { guerraTres } from "./guerra-vista";
 import { demoCampana } from "./campana-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
@@ -445,6 +447,9 @@ function snapshot(): void {
   // Fase 9, tramo 9f: el enviado, las prendas y el choque en curso, en cada foto (src/client/guerra-vista.ts).
   const g3 = guerraTres(sim);
   if (g3) snap.guerra3d = g3;
+  // Enfermería E5: camas de curar y cuidado de cada colono para el 3D (src/client/enfermeria-vista.ts), en cada foto.
+  const e3 = enfermeriaTres(sim);
+  if (e3) snap.enfermeria3d = e3;
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
@@ -839,6 +844,11 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (!sim || !["comprar", "paz", "prenda", "boda"].includes(msg.act) || !Number.isInteger(msg.clan)) break;
       sim.apply({ type: "guerra", act: msg.act, clan: msg.clan });
       afterCommand();
+      break;
+    case "demo_enfermeria":
+      // Enfermería E5, solo con `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts).
+      if (sim) sim.say(demoEnfermeria(sim, typeof msg.caso === "string" ? msg.caso : undefined));
+      dirty = true;
       break;
     case "enfermeria":
       // Enfermería E1: "Primero a {n}" y Quitar, No aquí, Así no, Sí y No del rincón y la cama de curar (lo valida el núcleo).
@@ -1620,6 +1630,13 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   if (diosT) out.dios = diosT;
   const enfT = enfermeriaOf(s)?.tarjetaEn(i); // enfermería E1: la cama de curar o lo pedido
   if (enfT) out.enfermeria = enfT;
+  // Enfermería E5 (E-V7): el cuarto de curar de la casilla, con su grado y lo que le falta.
+  const cc = (out.cuarto ?? out.obra?.cuarto)?.fn === 8 ? enfermeriaOf(s)?.cuartos() : undefined;
+  if (cc?.length) {
+    const tiles = ob?.cuartoCerrado(i);
+    const q = tiles ? cc.find((x) => tiles.includes(x.llave)) : undefined;
+    if (q) out.cuartoCurar = q;
+  }
   const no = ob?.zonaProhibida(i);
   if (no) out.noObras = no;
   return out;

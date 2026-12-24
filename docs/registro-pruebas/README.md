@@ -2,10 +2,9 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (8)
+## Fallan ahora (7)
 
-- ⚡ EZ0 · dificultad y vista > la muerte por desatención: calmo no, clásico apagado hasta la pregunta 17, caótico sí · `core/enfermeria/contrato.test.ts` · desde 2026-12-24
-- ⚡ la guerra en el mundo y los que marchan (9d) > muerte con aviso: la herida de muerte de los que marchan la decide la enfermería; sin E3 (gancho nulo) nadie muere; con un gancho que mata, la carta va antes (≥ 6 h) y la causa sale bien · `core/campana/campana.test.ts` · desde 2026-12-24
+- ⚡ mundo exterior (fase 8) > en clásico, mientras no pasa nada fuera, la partida es la misma que sin mundo exterior · `core/exterior/exterior.test.ts` · desde 2026-12-24
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -17,16 +16,17 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
-| [12-24 03:41](corridas/2026-12-24_034129_rapidas-parcial.md) | ⚡ rápidas (parcial) | 89055fe | 64 / 0 | 1 min 23 s | — |
-| [12-24 03:40](corridas/2026-12-24_034056_lentas-parcial.md) | 🐢 lentas (parcial) | 89055fe | 1 / 0 | 10 min 53 s | — |
-| [12-24 03:40](corridas/2026-12-24_034003_lentas-parcial.md) | 🐢 lentas (parcial) | 89055fe | 1 / 0 | 14.4 s | — |
-| [12-24 03:36](corridas/2026-12-24_033621_lentas-parcial.md) | 🐢 lentas (parcial) | 89055fe | 1 / 0 | 6 min 18 s | — |
+| [12-24 03:41](corridas/2026-12-24_034158_rapidas.md) | ⚡ rápidas | efcea27* | 1330 / **1** | 6 min 51 s | +5 % |
 | [12-24 03:21](corridas/2026-12-24_032136_rapidas-parcial.md) | ⚡ rápidas (parcial) | 97f2fe7* | 202 / 0 | 2 min 18 s | — |
 | [12-24 03:15](corridas/2026-12-24_031537_rapidas-parcial.md) | ⚡ rápidas (parcial) | 97f2fe7* | 201 / **1** | 2 min 22 s | 1 fallas nuevas |
 | [12-24 03:07](corridas/2026-12-24_030738_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9bbc140* | 11 / 0 | 10.4 s | — |
 | [12-24 03:05](corridas/2026-12-24_030542_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9bbc140* | 225 / 0 | 2 min 32 s | — |
 | [12-24 02:48](corridas/2026-12-24_024837_rapidas-parcial.md) | ⚡ rápidas (parcial) | b1adfe5 | 136 / 0 | 1 min 13 s | — |
 | [12-24 02:43](corridas/2026-12-24_024325_rapidas-parcial.md) | ⚡ rápidas (parcial) | c04074e* | 244 / 0 | 1 min 6 s | — |
+| [12-24 02:31](corridas/2026-12-24_023141_rapidas-parcial.md) | ⚡ rápidas (parcial) | c15d9b5* | 33 / 0 | 50.5 s | — |
+| [12-24 02:30](corridas/2026-12-24_023058_rapidas-parcial.md) | ⚡ rápidas (parcial) | 05a54de* | 184 / 0 | 3 min 15 s | 1 arregladas |
+| [12-24 02:28](corridas/2026-12-24_022836_rapidas-parcial.md) | ⚡ rápidas (parcial) | 31bdedd* | 77 / 0 | 1 min 55 s | — |
+| [12-24 02:18](corridas/2026-12-24_021848_rapidas-parcial.md) | ⚡ rápidas (parcial) | e4c5dd5* | 183 / 0 | 4 min 4 s | — |
 | [12-24 01:02](corridas/2026-12-24_010222_rapidas.md) | ⚡ rápidas | 507d189 | 1167 / **6** | 8 min 58 s | 5 fallas nuevas, 1 arregladas, +26 % |
 | [12-23 23:08](corridas/2026-12-23_230841_rapidas.md) | ⚡ rápidas | 63168ed* | 1046 / **3** | 7 min 35 s | 3 fallas nuevas, +4 % |
 | [12-23 22:46](corridas/2026-12-23_224640_rapidas.md) | ⚡ rápidas | 08f072b | 1035 / 0 | 7 min 19 s | 2 arregladas, −12 % |

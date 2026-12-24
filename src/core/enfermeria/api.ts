@@ -246,6 +246,12 @@ export interface HeridoVista {
   quedan: number;
   /** E1: el nombre de quien lo atiende ahora (o de quien lo atendió la última vez), para la ficha. */
   atiendeNombre?: string;
+  /** E5 (huecos opcionales que la ficha muestra si vienen): lo que se hizo en la última atención ("cosió", "lavó"). */
+  hecho?: string[];
+  /** E5: la secuela que va a quedar (E2, "cojera"), o la que ya quedó. */
+  secuela?: string;
+  /** E5: el plazo en horas de juego de la herida de muerte (E3; si falta, se usa `quedan`). */
+  plazoHoras?: number;
   /** E2: con Mirar antes de tocar, lo que la herida pide y no se le hizo todavía ("Pide coser"). */
   pide?: string;
 }

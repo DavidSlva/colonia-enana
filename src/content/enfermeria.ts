@@ -232,6 +232,39 @@ export const FICHA = {
   primeroHecho: "Lo atienden primero: lo pediste tú",
 } as const;
 
+// ─── Tramo E5 (2026-12-24): la pantalla de la enfermería ────────────────────────────────────────────────────────────
+
+/** La ficha de salud completa (E-V9) y la lista de heridos (triage de un vistazo). */
+export const SALUD = {
+  atencion: (g: string) => `Atención ${g}`,
+  sinAtencion: "Sin atender",
+  hecho: (que: string) => `Lo que se hizo: ${que}`,
+  falto: "Faltó",
+  secuela: (s: string) => `Le va a quedar: ${s}`,
+  plazo: (h: number) => (h <= 1 ? "Le queda menos de una hora" : `Le quedan unas ${h} horas`),
+  pct: (p: number) => `${p} de cada 100`,
+  lista: "🩹 Heridos",
+  vacia: "No hay heridos.",
+  reglaFila: "Primero el que puede morir, después la fiebre sin atender hoy, los graves y los leves. Puedes cambiar a quién primero.",
+  ficha: "Ficha",
+  atiende: (c: string) => `Lo atiende ${c}`,
+  atendio: (c: string) => `Lo atendió ${c}`,
+  proximo: "Es el próximo",
+  antes: (k: number) => (k === 1 ? "Hay 1 antes" : `Hay ${k} antes`),
+  nadieCura: "Nadie sabe curar: lo atenderán cuando alguien pueda",
+  boton: (n: number) => `🩹 ${n}`,
+  botonAyuda: (n: number) => (n === 1 ? "1 herido: ver la fila" : `${n} heridos: ver la fila`),
+} as const;
+
+/** El cuarto de curar en su tarjeta (E-V7): "Cuarto de curar · buena · 2 camas limpias de 2 · falta: agua cerca". */
+export const CUARTO_CURAR_TARJETA = {
+  grado: (g: string) => `Se atiende ${g}`,
+  camas: (l: number, n: number) => (n === 1 ? (l ? "1 cama limpia" : "1 cama, manchada") : l === 1 ? `1 cama limpia de ${n}` : `${l} camas limpias de ${n}`),
+  nadaFalta: "No le falta nada",
+  falta: (x: string) => `Falta: ${x}`,
+  tuyo: "Lo marcaste tú",
+} as const;
+
 // ─── Tramo E3 (2026-12-24): la muerte que decide la atención ─────────────────────────────────────────────────────────
 
 /**

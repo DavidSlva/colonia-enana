@@ -12,6 +12,7 @@ import { elabUi } from "./elab-lazy";
 import { CONSTRUIR } from "../content/construir";
 import { sociedadTileHtml } from "./sociedad-ui";
 import { diosTileHtml } from "./dioses-ui";
+import { cuartoCurarHtml } from "./enfermeria-ui"; // Enfermería E5
 
 /** Color de la lente 🌱 según el % (el mismo que `lensColor` de render.ts, sin cargar el dibujante). */
 const lensColor = (pct: number) => (pct >= 100 ? "#8fd16b" : pct >= 75 ? "#d6d36b" : pct >= 50 ? "#ffb347" : "#ff7a66");
@@ -74,7 +75,7 @@ export function tileCardHtml(t: TileMsg): string {
   const f = t.farm;
   if (f && !t.bancal && f.dryPct < 100 && !t.obra) h += farmHtml(f);
   // Fase 6a: la obra sola de la casilla (¿Por qué?, Quitar, No aquí) y la zona "No aquí" (Permitir).
-  if (t.objeto) h += `<h4>${esc(t.objeto.titulo)}</h4><p class="card-text">${esc(t.objeto.texto)}</p>`;
+  if (t.objeto && !(t.enfermeria && t.enfermeria.titulo === t.objeto.titulo)) h += `<h4>${esc(t.objeto.titulo)}</h4><p class="card-text">${esc(t.objeto.texto)}</p>`;
   if (t.elab && elabUi) h += elabUi.elabCardHtml(t.elab); // fase 6g: repisa, fosa, tiestos y vasijas, con la reserva
   if (t.obra) h += obraHtml(t.obra);
   else if (t.cuarto) h += cuartoHtml(t.cuarto); // fase 6a-2: el suelo de un cuarto dice qué cuarto es
@@ -85,11 +86,12 @@ export function tileCardHtml(t: TileMsg): string {
   if (t.plano) h += planoTileHtml(t.plano); // ficha 15
   if (t.dios) h += diosTileHtml(t.dios); // MD1: lo que ofendería a un dios despierto, antes del toque
   if (t.enfermeria) h += enfermeriaTileHtml(t.enfermeria); // enfermería E1
+  if (t.cuartoCurar) h += cuartoCurarHtml(t.cuartoCurar); // enfermería E5 (E-V7): el cuarto de curar
   return h;
 }
 
 /** Enfermería E1: el rincón del curandero, una cama de curar o lo pedido (fantasma), con Quitar, No aquí, Así no, Sí y No. */
-const ENF_BOTON: Record<string, string> = { quitar: "🗑 Quitar", noaqui: "⊘ No aquí", asino: "✋ Así no (pregúntame)", si: "✔ Sí, que lo armen", no: "✖ No" };
+const ENF_BOTON: Record<string, string> = { mover: "↔ Mover", quitar: "🗑 Quitar", noaqui: "⊘ No aquí", asino: "✋ Así no (pregúntame)", si: "✔ Sí, que lo armen", no: "✖ No" };
 export function enfermeriaTileHtml(e: NonNullable<TileMsg["enfermeria"]>): string {
   const btns = e.acciones.filter((a) => ENF_BOTON[a]).map((a) => `<button data-act="enfermeria" data-do="${a}">${ENF_BOTON[a]}</button>`);
   return `<h4>${esc(e.titulo)}</h4><p class="card-text">${esc(e.texto)}</p>${btns.length ? `<div class="card-opts">${btns.join("")}</div>` : ""}`;

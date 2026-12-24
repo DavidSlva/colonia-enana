@@ -63,6 +63,8 @@
     <!-- Fase 7b: el pueblo (src/client/pueblo-ui.ts). Desde el Asentamiento o con más de una ciudad. -->
     <button id="b-pueblo" aria-label="Pueblo" aria-haspopup="dialog" hidden><span>🏘</span><b id="pueblo-label">Pueblo</b><i id="pueblo-badge" class="badge" hidden>0</i></button>
     <button id="b-cards" aria-label="Cartas de evento" hidden><span>📜</span>Cartas<i id="cards-badge">0</i></button>
+    <!-- Enfermería E5: los heridos (la fila del triage, src/client/enfermeria-ui.ts); solo cuando hay alguno. -->
+    <button id="heridos" aria-label="Heridos" aria-haspopup="dialog" hidden><span>🩹</span>Heridos<i id="heridos-n" class="badge">0</i></button>
   </div>
 
   <button id="pending" hidden aria-haspopup="dialog"></button>
@@ -156,6 +158,11 @@
   <dialog id="dlg-card" class="panel">
     <div class="panel-head"><span></span><button class="close" aria-label="Cerrar (responder después)">✕</button></div>
     <div id="card-body"></div>
+  </dialog>
+
+  <dialog id="dlg-heridos" class="panel">
+    <div class="panel-head"><h2>🩹 Heridos</h2><button class="close" aria-label="Cerrar">✕</button></div>
+    <div id="heridos-body" class="panel-body"></div>
   </dialog>
 
   <dialog id="dlg-guerra" class="panel">

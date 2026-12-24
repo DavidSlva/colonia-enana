@@ -204,6 +204,40 @@ describe("vista 3D: modelos", () => {
     }
   });
 
+  it("E5: la enfermería tras una batalla (30 heridos, 30 que atienden o llevan, 8 camas, el rincón) en el celular", async () => {
+    const P = await import("../../core/protocol");
+    for (const d of ["bajo", "alto"] as const) {
+      const pcol = partes("colono", d), pen = partes("enfermeria", d);
+      const contar = (con: boolean) => {
+        const e = new Escena(64, 64);
+        const cu: number[] = [];
+        for (let i = 0; i < 60; i++) e.colono(2 + (i % 12) * 4, 2 + Math.floor(i / 12) * 4, { act: i < 30 ? 0 : 2 });
+        for (let i = 0; i < 30; i++) cu.push(i, (i % 3 === 0 ? P.CUI_ACOSTADO : 0) | P.CUI_VENDA_PIERNA | P.CUI_TABLILLA_BRAZO | P.CUI_CABESTRILLO | P.CUI_FIEBRE, -1);
+        for (let i = 30; i < 60; i++) cu.push(i, P.CUI_ARRODILLA | ((1 + (i % 3)) << P.CUI_MANO_SHIFT), -1);
+        const camas: number[] = [];
+        for (let i = 0; i < 8; i++) camas.push(50, 2 + i * 2, 0, i % 4, i & 1, i === 3 ? 1 : 0);
+        if (con) e.enf3 = { camas, cuidado: cu, musgo: 1 };
+        if (con) e.push("vista", 21, 52, 20, 0);
+        const f = e.foto(1000, d);
+        let tris = 0;
+        const llamadas = new Set<string>();
+        const em = (clave: string, ps: ParteModelo[]): Emitir => (p) => {
+          tris += trisDe(ps[p].geometria);
+          llamadas.add(`${clave}${p}`);
+        };
+        MODELOS.find((m) => m.clave === "colono")!.instancias(f, em("c", pcol));
+        MODELOS.find((m) => m.clave === "enfermeria")!.instancias(f, em("e", pen));
+        return { tris, llamadas: llamadas.size };
+      };
+      const sin = contar(false), con = contar(true);
+      console.log(`[3D] E5 tras una batalla (${d}): ${con.llamadas} llamadas y ${con.tris} triángulos, contra ${sin.llamadas} y ${sin.tris} sin enfermería (+${con.llamadas - sin.llamadas}, +${con.tris - sin.tris})`);
+      if (d === "bajo") {
+        expect(con.llamadas - sin.llamadas).toBeLessThanOrEqual(16);
+        expect(con.tris - sin.tris).toBeLessThan(12000);
+      }
+    }
+  });
+
   it("8e (C2, vista de la crianza): peor caso: dos corrales, el velario con seis madejas, cinco criados y una doma", () => {
     for (const d of ["bajo", "alto"] as const) {
       const pc = partes("crianza", d);

@@ -17,6 +17,10 @@ import { HAND_NAMES } from "../../art/dwarf";
 import { SPECIES, NUM_SPECIES_BASE, NUM_SPECIES } from "../../core/systems/fauna";
 import { ESPECIES_3D } from "./fauna";
 import { FA_CRIADO } from "../../core/protocol";
+import {
+  CUI_ARRODILLA, CUI_CARGA, CUI_ACOSTADO, CUI_CARGADO, CUI_MANO_SHIFT, CUI_MANO_CUENCO, CUI_MANO_HILO, CUI_MANO_VARAS,
+  CUI_VENDA_CABEZA, CUI_VENDA_BRAZO, CUI_VENDA_PIERNA, CUI_TABLILLA_BRAZO, CUI_TABLILLA_PIERNA, CUI_CABESTRILLO, CUI_FIEBRE, CUI_EN_CAMA,
+} from "../../core/protocol";
 import { RASTROS, CUERPOS, PIELES, ARMAS, TAMANOS, TAMANO_LADO, type GrandeVista } from "../../core/criaturas/api";
 
 /** Escena de mentira: el mapa (un nivel) y las capas de la foto, para armar un `FotoModelos`. */
@@ -38,6 +42,8 @@ export class Escena {
   guerra3d: import("../../core/protocol").GuerraTres | undefined = undefined;
   /** 8e (C6): rastros, nidos y velos (de a su STRIDE) y Grandes, para `Snapshot.criaturas`. */
   cria: { rastros: number[]; nidos: number[]; velos: number[]; grandes: import("../../core/criaturas/api").GrandeVista[] } | null = null;
+  /** Enfermería E5: camas de curar y cuidado por colono (`Snapshot.enfermeria3d`). */
+  enf3: import("../../core/protocol").EnfermeriaTres | undefined = undefined;
   /** 8e (C2, vista de la crianza): corrales, velario, criados y domas (`Snapshot.criaturas.crianzaMapa`). */
   crianza: import("../../core/criaturas/api").CrianzaMapa | undefined = undefined;
   criar(): NonNullable<Escena["cria"]> {
@@ -77,6 +83,7 @@ export class Escena {
       slow: { visitors: this.visitors, trato: this.piedra ? { piedra: this.piedra } : null },
       zonas: this.zonas,
       guerra3d: this.guerra3d,
+      enfermeria3d: this.enf3,
       criaturas: this.cria || this.crianza ? { bestiario: [], grandes: this.cria?.grandes ?? [], rastros: Int16Array.from(this.cria?.rastros ?? []), nidos: Int16Array.from(this.cria?.nidos ?? []), velos: Int16Array.from(this.cria?.velos ?? []), rumores: [], ...(this.crianza ? { crianzaMapa: this.crianza } : {}) } : undefined,
     } as unknown as Snapshot;
     const tres = { bloques: new Uint32Array(0), agents: new Int16Array(0), pendientes: 0, tiles: new Uint8Array(0), mats: new Uint8Array(0), marks: new Uint8Array(0), agentZ: new Uint8Array(0), fauna: [], hearths: [hearths], ms: 0 } as TresFoto;
@@ -458,6 +465,42 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   for (const t of TAMANOS) grande(`tamaño: ${t}`, { cuerpo: "serpentina", piel: "pizarra", arma: "hiel", tamano: t });
   grande("herida vieja: le falta la pinza izquierda", { cuerpo: "coraza", piel: "vieja", arma: "cola", tamano: "enorme", herida: { texto: "le falta la pinza izquierda", lado: "izquierda" } });
   grande("herida vieja: le falta el ojo derecho", { cuerpo: "cresta", piel: "pizarra", arma: "mordida", tamano: "grande", herida: { texto: "le falta el ojo derecho", lado: "derecha" } });
+}
+
+// ---------------------------------------------------------------- enfermería, tramo E5
+// El rincón del curandero (vista tipo 21), la cama de curar con sus manchas y la manta tendida (enfermeria.ts) y el
+// cuidado de cada colono (colono.ts: arrodillado con lo que hace, al hombro, acostado, venda, tablilla, fiebre). Fichas
+// E-V1 a E-V5 y E5 de "Enfermería y zonas". La muleta y el parche son las de "Secuelas (9f, enfermería)".
+{
+  const EN = "Enfermería (E5)";
+  const e3 = (e: Escena) => (e.enf3 ??= { camas: [], cuidado: [], musgo: 1 });
+  add(EN, "Rincón del curandero", "banco, musgo colgado y cubo con agua", "enfermeria", "vista tipo 21", (e, x, y) => e.push("vista", 21, x, y, 0));
+  for (let m = 0; m <= 3; m++)
+    add(EN, "Cama de curar", ["limpia", "una mancha", "manchada", "muy manchada"][m], "enfermeria", "enfermeria3d.camas", (e, x, y) => void e3(e).camas.push(x, y, 0, m, 0, 0));
+  add(EN, "Cama de curar", "la lavaron hoy: la manta tendida", "enfermeria", "enfermeria3d.camas tendida", (e, x, y) => void e3(e).camas.push(x, y, 0, 0, 0, 1));
+  const cui = (estado: string, b: number, o: Partial<ColonoVista> = {}, cama = false) =>
+    add(EN, "Herido o curandero", estado, "colono", "enfermeria3d.cuidado", (e, x, y) => {
+      e.colono(x, y, o);
+      const a = e.colonos.length - 1;
+      if (cama) e3(e).camas.push(x, y, 0, 2, 1, 0);
+      e3(e).cuidado.push(a, b, -1);
+    });
+  cui("herido acostado en la cama de curar", CUI_ACOSTADO | CUI_EN_CAMA | CUI_VENDA_CABEZA, {}, true);
+  cui("caído en el suelo, con fiebre", CUI_ACOSTADO | CUI_FIEBRE);
+  cui("atiende: lava con el cuenco", CUI_ARRODILLA | (CUI_MANO_CUENCO << CUI_MANO_SHIFT), { act: 2 });
+  cui("atiende: cose con el hilo", CUI_ARRODILLA | (CUI_MANO_HILO << CUI_MANO_SHIFT), { act: 2 });
+  cui("atiende: entablilla con dos varas", CUI_ARRODILLA | (CUI_MANO_VARAS << CUI_MANO_SHIFT), { act: 2 });
+  cui("venda en el brazo", CUI_VENDA_BRAZO);
+  cui("venda en la pierna, con fiebre", CUI_VENDA_PIERNA | CUI_FIEBRE);
+  cui("tablilla en la pierna", CUI_TABLILLA_PIERNA);
+  cui("tablilla en el brazo, con cabestrillo", CUI_TABLILLA_BRAZO | CUI_CABESTRILLO);
+  add(EN, "Llevar al caído", "al hombro, caminando", "colono", "enfermeria3d.cuidado (lleva y llevado)", (e, x, y) => {
+    e.colono(x, y, { act: 1 });
+    const q = e.colonos.length - 1;
+    e.colono(x, y, { act: 1 });
+    const h = e.colonos.length - 1;
+    e3(e).cuidado.push(q, CUI_CARGA, h, h, CUI_CARGADO | CUI_VENDA_PIERNA, q);
+  });
 }
 
 // ---------------------------------------------------------------- 8e, tramo C2: domar y criar (vista)

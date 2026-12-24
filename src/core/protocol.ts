@@ -150,6 +150,8 @@ export type ToSim =
   | { type: "tres"; on: boolean; z0?: number; z1?: number; cx?: number; cy?: number }
   /** Fase 9a, `?demo=guerra`: la escalada con el clan más cercano ("afilan", "enviado" o "paz"; src/client/guerra-demo.ts). */
   | { type: "demo_guerra"; caso?: string }
+  /** Enfermería E5, `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts). */
+  | { type: "demo_enfermeria"; caso?: string }
   /** Fase 9, tramo 9c (src/core/elaboracion/armas.ts): "Armar a todos" (lo decide el jugador) o que solo se arme la guardia. */
   | { type: "armar"; on: boolean };
 
@@ -394,6 +396,8 @@ export interface TileMsg {
   dios?: string;
   /** Enfermería E1: el rincón del curandero, una cama de curar o lo pedido, con lo que se puede hacer (orden "enfermeria"). */
   enfermeria?: { titulo: string; texto: string; acciones: string[]; k: number };
+  /** Enfermería E5 (ficha E-V7): el cuarto de curar de la casilla con su grado, camas limpias y lo que le falta. */
+  cuartoCurar?: import("./enfermeria/api").CuartoCurarVista;
 }
 
 /** Respuesta a la vista previa del menú 🔨 (query "construir"): el rectángulo pedido y lo que pasaría. */
@@ -762,6 +766,12 @@ export interface Snapshot {
    * vistazo (quién pelea, quién cae y por qué). Lo dibujan src/tres/modelos/guerra.ts y el aviso del choque.
    */
   guerra3d?: GuerraTres;
+  /**
+   * Enfermería E5 (src/client/enfermeria-vista.ts, en cada foto mientras haya enfermería): las camas de curar con su
+   * mancha y el cuidado de cada colono (acostado, al hombro, arrodillado, venda, tablilla, fiebre). Lo dibujan
+   * src/tres/modelos/enfermeria.ts y las partes de la enfermería al final de colono.ts.
+   */
+  enfermeria3d?: EnfermeriaTres;
 }
 
 /**
@@ -1111,3 +1121,23 @@ export interface ChoqueVista {
   /** Por qué va como va: las causas del primer lance (fuerza, lugar, trampas, armas). */
   causas: string[];
 }
+
+/**
+ * Enfermería E5: lo que la vista 3D dibuja de la enfermería (`Snapshot.enfermeria3d`; lo arma src/client/enfermeria-vista.ts).
+ * `camas`, de a ENF3_CAMA: x, y, z, mancha (0 limpia … 3 muy manchada), ocupada (0/1) y tendida (1: la lavaron hoy y la
+ * manta se seca al lado). `cuidado`, de a ENF3_CUIDADO: agente, bits CUI_* y el otro agente (quien lo lleva o a quien
+ * lleva; −1). `musgo`: 1 si la colonia sabe la Hierba de la herida (los manojos del rincón, verdes; si no, secos).
+ */
+export interface EnfermeriaTres {
+  camas: number[];
+  cuidado: number[];
+  musgo: number;
+}
+export const ENF3_CAMA = 6, ENF3_CUIDADO = 3;
+/** La pose del cuidado (bits 0–2 de CUI): arrodillado atendiendo, cargando al hombro, acostado, llevado al hombro. */
+export const CUI_POSE = 7, CUI_ARRODILLA = 1, CUI_CARGA = 2, CUI_ACOSTADO = 3, CUI_CARGADO = 4;
+/** Lo que tiene en la mano quien atiende (bits 3–4): 1 cuenco (lavar), 2 hilo (coser), 3 dos varas (entablillar). */
+export const CUI_MANO_SHIFT = 3, CUI_MANO_CUENCO = 1, CUI_MANO_HILO = 2, CUI_MANO_VARAS = 3;
+/** Lo que se ve en el herido. */
+export const CUI_VENDA_CABEZA = 32, CUI_VENDA_BRAZO = 64, CUI_VENDA_PIERNA = 128, CUI_TABLILLA_BRAZO = 256, CUI_TABLILLA_PIERNA = 512,
+  CUI_CABESTRILLO = 1024, CUI_FIEBRE = 2048, CUI_EN_CAMA = 4096;

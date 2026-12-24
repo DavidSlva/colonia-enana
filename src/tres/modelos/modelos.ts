@@ -43,6 +43,11 @@ MODELOS.push(secuelas, guerra);
 import { criaturas } from "./criaturas";
 MODELOS.push(criaturas);
 
+// Enfermería E5: el rincón del curandero, la cama de curar y la manta tendida (src/tres/modelos/enfermeria.ts; el cuidado
+// de cada colono, arrodillado, al hombro, acostado, venda, tablilla y fiebre, son partes al final de colono.ts).
+import { enfermeria } from "./enfermeria";
+MODELOS.push(enfermeria);
+
 // 8e, tramo C2 (vista de la crianza): el corral, el velario, la doma en curso y la luz viva (src/tres/modelos/crianza.ts;
 // la cinta del criado con el color de su dueño la pone fauna.ts con `colorCinta`).
 import { crianza } from "./crianza";
