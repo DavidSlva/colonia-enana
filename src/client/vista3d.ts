@@ -134,7 +134,7 @@ export class Vista3DJuego {
         alNivel: (d) => this.j.setZ(this.j.viewZ() + d),
         alPerderContexto: (n) => this.contextoPerdido(n),
         camara2D: { get: () => this.j.cam, set: (cx, cy) => { this.j.cam.cx = cx; this.j.cam.cy = cy; } },
-        tecladoOcupado: () => !!document.querySelector("dialog[open]"),
+        tecladoOcupado: () => !!document.querySelector("dialog[open]:not(.columna)"), // tramo 3: la columna no para el mapa
         ocultarRect: () => !!this.j.ocultarRect?.(),
       });
       v.corte = this.j.viewZ();
