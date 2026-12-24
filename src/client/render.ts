@@ -1389,7 +1389,8 @@ export class Renderer {
       const sp = fa[k + F_SPECIES];
       const fierce = (flags & FA_DANGEROUS) !== 0;
       const px = ox + x * ts, py = oy + y * ts;
-      if (far) {
+      // 8e (C1): las criaturas fantásticas no tienen dibujo 2D (el 2D quedó congelado): se ven como en el zoom lejano.
+      if (far || sp >= CREATURE_KINDS) {
         // Zoom lejano: rombo (fiera) o círculo (mansa), con borde oscuro.
         const r = Math.max(2, ts * 0.38), cx = px + ts / 2, cy = py + ts / 2;
         ctx.beginPath();

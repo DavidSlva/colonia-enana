@@ -80,6 +80,8 @@ import { installCiudades, parseCiudadesBlob, CIUDADES_BLOB } from "../ciudades";
 import { CRONICA_BLOB } from "../cronica/api";
 import { installSociedad } from "../sociedad";
 import { IDIOMA_BLOB } from "../cronica/api";
+import { installFaunaFantastica, faunaFantasticaAlCargar, parseCriaturasBlob } from "../criaturas/fauna";
+import { CRIATURAS_BLOB } from "../criaturas/api";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
   MARK_SCAN_SLICES,
@@ -187,6 +189,8 @@ export interface RegisterOptions {
   dificultad?: DificultadId;
   /** Fase 8: false apaga el mundo exterior (rumores, huestes, refugiados). */
   exterior?: false;
+  /** Fase 8e (C1): false apaga la fauna fantástica (pruebas que miden la fauna de antes en un lugar del mundo). */
+  criaturas?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -225,6 +229,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[EXTERIOR_BLOB]) parseExteriorBlob(blobs[EXTERIOR_BLOB]);
     if (blobs?.[RUINAS_BLOB]) parseRuinasBlob(blobs[RUINAS_BLOB]);
     if (blobs?.[GUERRA_BLOB]) parseGuerraBlob(blobs[GUERRA_BLOB]);
+    if (blobs?.[CRIATURAS_BLOB]) parseCriaturasBlob(blobs[CRIATURAS_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -379,6 +384,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.world !== false && opts.exterior !== false) installExterior(sim, opts.dificultad);
   // Fase 9a (src/core/guerra): ganas de guerra, enviado, guerra y paz (bloque "guerra"). Después del mundo exterior.
   if (opts.world !== false && opts.exterior !== false) installGuerra(sim, st);
+  // Fase 8e, tramo C1 (src/core/criaturas/fauna.ts): la fauna fantástica, solo con mundo (bloque "criaturas").
+  if (opts.world !== false && opts.criaturas !== false) installFaunaFantastica(sim, st);
   // Estado vivo (vivo.ts): trabajos, caminos, cursores, cuadrilla… Guardar a mitad y seguir = no guardar.
   registerLiveState(sim, { st, assigner, flight, forager, reach, stone, crew });
   if (live) {
@@ -387,5 +394,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   }
   // Fase 6g: una partida vieja migra sus herramientas a piezas cuando ya está todo cargado (también el estado vivo).
   elaboracionOf(sim)?.alCargar();
+  // 8e (C1): la política de caza llega a todas las especies después de liveRestore (el bloque "vivo" la deja del largo guardado).
+  faunaFantasticaAlCargar(sim);
   return pf;
 }

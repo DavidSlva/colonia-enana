@@ -1,6 +1,6 @@
 /**
- * Fase 8e, tramo C0: el contrato de las criaturas. Las 14 especies están como datos al final de SPECIES y no cambian
- * ninguna partida (tope 0, sin flujos, política de caza del largo de antes), la tabla CRIATURA cumple la regla 1
+ * Fase 8e, tramo C0: el contrato de las criaturas. Las 14 especies están como datos al final de SPECIES (C1 las encendió
+ * en las partidas con mundo; sin mundo no cambian: sin flujos, política de caza del largo de antes), la tabla CRIATURA cumple la regla 1
  * (cada criatura es una pregunta), la escalera no baja en ninguna dificultad, y las fixtures tienen la forma del
  * contrato. Que la huella de partidas enteras (estrategia, mundo y los seis lugares reales) da los mismos valores que
  * antes de agregar las especies se comprobó contra main al escribir C0 (decisión "Fase 8e, tramo C0").
@@ -41,16 +41,16 @@ describe("criaturas, contrato C0", () => {
     }
   });
 
-  it("tope 0 en faunaPlan para las nuevas, en todo bioma y con cavernas", () => {
+  it("C1 las encendió en faunaPlan: cada bioma tiene alguna, y las de antes no cambian", () => {
     for (let biome = 0; biome < 7; biome++)
       for (const cavernDepths of [[], [2, 5, 8]]) {
         const plan = faunaPlan({ ...DEFAULT_SITE, biome, cavernDepths }, 30, 10);
         expect(plan.caps.length).toBe(NUM_SPECIES);
-        expect(plan.caps.slice(NUM_SPECIES_BASE).every((c) => c === 0)).toBe(true);
+        expect(plan.caps.slice(NUM_SPECIES_BASE).some((c) => c > 0)).toBe(true);
       }
     for (const name of Object.keys(REAL_CELLS)) {
       const plan = faunaPlan(realSite(name), 30, 10);
-      expect(plan.caps.slice(NUM_SPECIES_BASE)).toEqual(new Array(NUM_SPECIES - NUM_SPECIES_BASE).fill(0));
+      expect(plan.caps.slice(NUM_SPECIES_BASE).some((c) => c > 0)).toBe(true);
     }
   });
 

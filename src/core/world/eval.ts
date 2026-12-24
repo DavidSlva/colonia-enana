@@ -6,7 +6,7 @@
 import { Rng } from "../rng";
 import { Biome, Geology, waterLevel, windLevel, type SiteParams } from "./site";
 import { climateFor, pctOfPermille } from "../systems/clima";
-import { faunaPlan, SPECIES } from "../systems/fauna";
+import { faunaPlan, SPECIES, NUM_SPECIES_BASE } from "../systems/fauna";
 import { Water, type World, type ClanDef } from "./gen";
 import { hash3 } from "./noise";
 import {
@@ -148,7 +148,9 @@ function beastPressure(site: SiteParams): number {
   let p = 0;
   plan.caps.forEach((cap, sp) => {
     const d = SPECIES[sp];
-    if (cap <= 0 || !d.dangerous || d.cave) return;
+    // Las criaturas fantásticas (C1) no cuentan aquí: el ⚔ de la tarjeta nombrará la Grande y su escalón (V5, C3);
+    // así las sugerencias de lugar y la tarjeta quedan como antes.
+    if (sp >= NUM_SPECIES_BASE || cap <= 0 || !d.dangerous || d.cave) return;
     const months = d.seasons.filter(Boolean).length;
     p += months === 4 ? cap : (Math.min(cap, 2) * months) / 4;
   });

@@ -14,7 +14,7 @@ import { saveLegacy } from "./testing/guardado";
 import { stateHash } from "./hash";
 import { registerSystems, systemsState, stoneAgeOf } from "./systems";
 import { climateFor } from "./systems/clima";
-import { faunaPlan, SPECIES, SP_LANUDO, SP_CORZUELO, SP_TROTAHONGO, SP_OJOVERDE } from "./systems/fauna";
+import { faunaPlan, SPECIES, SP_LANUDO, SP_CORZUELO, SP_TROTAHONGO, SP_OJOVERDE, NUM_SPECIES_BASE } from "./systems/fauna";
 import { FORAGE_YIELD, WILD_REGROW_PCT, N1_GATHER_MILLI, WILD_CAP_PCT, FAUNA_ARRIVE_PCT } from "./systems/tuning";
 
 /** El generador de las fases 1 a 3, copiado tal cual, para comparar. */
@@ -210,7 +210,7 @@ describe("mapa local: clima y fauna", () => {
   it("la fauna depende del bioma, la vida y el peligro", () => {
     const def = faunaPlan(DEFAULT_SITE, FAUNA_ARRIVE_PCT, 10);
     expect(def.caps.slice(0, 4)).toEqual(SPECIES.slice(0, 4).map((s) => s.cap));
-    expect(def.caps.slice(4).every((c) => c === 0)).toBe(true);
+    expect(def.caps.slice(4, NUM_SPECIES_BASE).every((c) => c === 0)).toBe(true); // las criaturas (C1) van aparte
     expect(def.arrivePct).toBe(FAUNA_ARRIVE_PCT);
     const t = faunaPlan(TUNDRA, FAUNA_ARRIVE_PCT, 10);
     expect(t.grazer).toBe(SP_LANUDO);
