@@ -380,6 +380,8 @@ export interface TileMsg {
   ruina?: string;
   /** Ficha 15 (systems/plano.ts): la zona del plano de la colonia de la casilla (la pantalla la muestra con la capa 🗺). */
   plano?: PlanoTile;
+  /** "Magia y dioses" (MD1): lo que ofendería a un dios despierto tocar esta casilla (antes del toque), o ausente. */
+  dios?: string;
 }
 
 /** Respuesta a la vista previa del menú 🔨 (query "construir"): el rectángulo pedido y lo que pasaría. */
@@ -729,6 +731,10 @@ export interface Snapshot {
   guerra?: GuerraView;
   /** Fase 8e (criaturas, contrato C0): bestiario, Grandes, rastros, nidos y velos. Solo cuando cambia; nadie lo llena aún. */
   criaturas?: import("./criaturas/api").CriaturasVista;
+  /** Enfermería y zonas (contrato EZ0, zonas/api.ts): las zonas y destinos del jugador (lo llena Z1; lo dibuja Z2). */
+  zonas?: import("./zonas/api").ZonasView;
+  /** Enfermería y zonas (contrato EZ0, enfermeria/api.ts): heridos, cola y cuartos de curar (lo llena E1; lo dibuja E5). */
+  enfermeria?: import("./enfermeria/api").EnfermeriaView;
   /**
    * Fase 9, tramo 9b (`defensaOf(sim).capa(z)`): lo de la defensa en el nivel visible, de a seis valores (tipo, x, y,
    * a, b, c; tipos DEF_* de src/core/defensa): puerta, vigía, zanja, humo, techo suelto, poste de golpes, estandarte,
@@ -908,6 +914,18 @@ export interface PantheonMsg {
   espiritus: SpiritView[];
   creyentes: number;
   escepticos: number;
+  /** "Magia y dioses" (MD1): los dioses despiertos y lo que les falta a los que juntan días; sin dioses, ausente. */
+  dioses?: DiosesPanel;
+}
+
+type DiosesVistaP = import("./dioses/api").DiosesVista;
+
+/** MD1: lo que muestra el panel "Dioses y espíritus" (src/client/dioses-ui.ts). */
+export interface DiosesPanel extends DiosesVistaP {
+  /** Nombre de quien reza por todos ("" = nadie). */
+  rezaNombre: string;
+  /** Los espíritus de un credo que todavía no despiertan y lo que les falta. */
+  faltas: { espiritu: number; nombre: string; falta: string[]; dias: number }[];
 }
 
 /** Un difunto en la lista de colonos (REV3-03): sigue ahí después del entierro. */

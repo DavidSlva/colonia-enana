@@ -238,7 +238,8 @@ describe("el choque por lances (reglas 8 y 10)", () => {
   function duro(seed: number, dif: DificultadId, enfermeriaMata: boolean) {
     const sim = valle(seed, 16, dif);
     if (enfermeriaMata)
-      (systemsState(sim) as unknown as { enfermeria: unknown }).enfermeria = {
+      systemsState(sim)!.enfermeria = {
+        atencion: () => null,
         desenlace: () => ({ muere: true, secuela: null, causa: ["nadie lo atendió"] }),
         secuelaDe: (_p: number, s: string) => s,
       };

@@ -4617,6 +4617,17 @@ Los archivos compartidos (`events/state.ts`, `cronica/api.ts`, `dificultad.ts`, 
 
 MD0 y, encima, de MD1 solo el despertar, el poder en renglones, la ofensa de la doctrina con su aviso antes del toque y el castigo espejo de la piedra y del fuego; de MD5, el altar despierto y el panel. Con eso ya se juega la promesa: un dios que se ve despertar, que dice qué lo ofende y que avisa antes de cobrar.
 
+#### Ficha de vista MD1 · El panel "Dioses y espíritus" y el aviso de la tarjeta (2026-12-23)
+
+| | |
+|---|---|
+| Dónde | Menú → 🗿 (el mismo botón de "Espíritus"); el título cambia a **Dioses y espíritus** el día que despierta el primero. Se carga con `import()` (`src/client/dioses-ui.ts`, en `paneles.ts`). |
+| Qué se ve | Arriba "🙏 Reza por todos: {nombre}" (o "Nadie reza por todos…"). Una tarjeta por dios despierto, con borde de su tinta (la misma del mapa y la vista 3D): nombre, epíteto · despierto; **Lo ofende:** en una línea; la barra de favor de siempre con su palabra (▼▼ Enojado … ▲▲ Complacido); "Poder 47 · 👥 7 creyentes", que al tocarlo (44 px) abre los renglones del poder ("7 creyentes +22", "Altar +10", "Relatos… +6"); las ofensas pendientes en naranja con "castigo en N días" o "sin aviso todavía"; los votos con su plazo; lo último que dio y que cobró. Debajo, por cada espíritu que junta días, "Para despertar le faltan: …". Al final "Los que duermen": las tarjetas de siempre, sin los despiertos. |
+| Tarjeta de casilla | Antes de una orden que ofende, una franja naranja "⚠ Quitar este altar ofendería a {dios}…" o la ofensa de la piedra sobre lo pulido o grabado (`TileInfo.dios`, `place-ui.ts`). |
+| Sin dioses | El panel es el de hoy, igual, con el título "Espíritus". |
+| Capturas | Pixel 7 y 384 px (toques ≥ 44 px), en el scratchpad de la tarea (nunca en `docs/`). |
+| Vista 3D | MD5 dibuja `Snapshot.tres.dioses` (`DiosesFoto`): altares con su estado (dormido, despierto, enfriado, profanado), luces y el avatar. |
+
 ## Vista 3D: modelos (2026-12-23, tramo 2 del paso a 3D)
 
 **Qué es.** David decidió el paso a 3D (*"Quiero que hagamos que sea 3d. Ya no sera in pixelart y deberia ser jugable en un pc con gpu"*, *"Pc y celular siempre y cuando alcance el celu"*). Esta ficha es la de los **modelos**: cada cosa que hoy se dibuja en 2D (render.ts, hecho-aparte.ts, agua-aparte.ts y agua-ui.ts, sociedad-draw.ts, plano-draw.ts, construir-draw.ts, trato-draw.ts y src/art/) tiene su modelo 3D, hecho por código (low-poly, sin texturas ni modelos copiados), con el mismo estado que muestra la vista 2D. El motor (rama `tres-motor`) los dibuja con el contrato `src/tres/modelos/api.ts`.

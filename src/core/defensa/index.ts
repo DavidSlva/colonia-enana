@@ -27,7 +27,7 @@
  *    secuela (cojera, un ojo, la mano, la cara: se ve, pesa en el ánimo y da epíteto); la de muerte deja al herido
  *    caído de 6 a 24 horas con su carta (lo que ayuda: llevarlo adentro, un curandero, una hoguera) y el desenlace por
  *    `heridas.ts`; el DESENLACE lo pide a la enfermería (`st.enfermeria.desenlace`, tramo E3) y, mientras no esté,
- *    nadie muere por la herida de muerte en ninguna dificultad (ni en el acto): `ENFERMERIA_NULA_9B`.
+ *    nadie muere por la herida de muerte en ninguna dificultad (ni en el acto): `ENFERMERIA_NULA`.
  *  - LO QUE QUEDA: botín (lo que llevaban), caídos enemigos (carta: curarlos y devolverlos, que se queden hasta la paz
  *    o dejarlos ir), cautivos con nombre que vuelven con la paz (`liberarCautivos`), la piedra de los caídos (W14) y
  *    la crónica (familia "defensa:").
@@ -58,6 +58,7 @@ import { huertosOf } from "../systems/huertos";
 import { exteriorOf } from "../exterior";
 import { worldOf } from "../world";
 import { guerraOf } from "../guerra";
+import type { EnfermeriaHook } from "../enfermeria/api";
 import {
   DEFENSA_BLOB,
   FLUJO_CHOQUE,
@@ -209,19 +210,6 @@ export interface LlegadaOpts {
 const claveBando = (b: BandoId): string => (b.k === "colonia" || b.k === "hija" ? `${b.k}:${b.ciudad}` : b.k === "clan" ? `clan:${b.clan}` : `bestia:${b.id}`);
 const idiv = (a: number, b: number) => Math.trunc(a / b);
 
-/**
- * La costura con la enfermería (diseño "Enfermería y zonas": `EnfermeriaHook` de src/core/enfermeria/api.ts, que
- * todavía no está en main). Solo lo que la 9b llama, con la misma forma; cuando llegue, `st.enfermeria` lo cumple.
- */
-export interface EnfermeriaDesenlace {
-  desenlace(persona: number, de: string, horasPasadas: number): { muere: boolean; secuela: string | null; causa: string[] };
-  secuelaDe(persona: number, propuesta: string): string;
-}
-/** Sin enfermería: nadie muere por la herida de muerte; la secuela propuesta queda. */
-export const ENFERMERIA_NULA_9B: EnfermeriaDesenlace = {
-  desenlace: () => ({ muere: false, secuela: null, causa: [] }),
-  secuelaDe: (_p, propuesta) => propuesta,
-};
 
 export class Defensa {
   dif: DificultadId;
@@ -1168,9 +1156,9 @@ export class Defensa {
   }
 
   /** Vencen los plazos de las heridas de muerte: con lo que ayuda, vive o muere. */
-  /** La enfermería (tramo E3), si ya está: decide el desenlace. Sin ella, `ENFERMERIA_NULA_9B`: nadie muere. */
-  private enfermeria(): EnfermeriaDesenlace {
-    return (this.st as unknown as { enfermeria?: EnfermeriaDesenlace }).enfermeria ?? ENFERMERIA_NULA_9B;
+  /** La enfermería (contrato EZ0, `st.enfermeria`): decide el desenlace. Por defecto `ENFERMERIA_NULA`: nadie muere. */
+  private enfermeria(): EnfermeriaHook {
+    return this.st.enfermeria;
   }
 
   /**

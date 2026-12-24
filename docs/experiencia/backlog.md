@@ -1626,7 +1626,7 @@ Salen de `docs/revisiones/diseno-review-2026-12.md`. El código no se tocó en e
 Tramos de "Magia y dioses" en `docs/diseno.md`; cada uno trae sus pruebas (T1 a T9).
 
 - **MD0 · Contrato y contenido** · S · tipos de `dioses/api.ts` y `magia/api.ts`, `ArcanoGanchos` vacíos en `events/state.ts`, textos y campos de dificultad. **CA:** `npm test` igual que antes (T2) y T7.
-- **MD1 · Los que despiertan** · L · depende de MD0. **CA:** T1, T2, T6 y, en Actions, T3 y T5.
+- ✅ **MD1 · Los que despiertan** · L · depende de MD0. **CA:** T1, T2, T6 y, en Actions, T3 y T5. (Rama `magia-md1`; ver decisiones, "Magia y dioses, tramo MD1".)
 - **MD2 · Ruego, Marcas y Vigilia** · L · depende de MD0. **CA:** T1, T4 (en Actions), T6.
 - **MD3 · Profanación, maldiciones y reliquias** · M · depende de MD0 (y MD1 para lo real). **CA:** T3.
 - **MD4 · Mezcla y Callada** · M · depende de MD2 y del diseño de criaturas.
@@ -1645,7 +1645,7 @@ Tramos de "Magia y dioses" en `docs/diseno.md`; cada uno trae sus pruebas (T1 a 
 
 Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (1 a 10 de esa sección).
 
-- **EZ0 · Contrato** · S · `enfermeria/api.ts`, `zonas/api.ts`, textos, campos opcionales de `Injury`, `ENFERMERIA_NULA`. **CA:** `npm test` igual que antes (prueba 1).
+- ✅ (`4fb1f91`) **EZ0 · Contrato** · S · `enfermeria/api.ts`, `zonas/api.ts`, textos, campos opcionales de `Injury`, `ENFERMERIA_NULA`. **CA:** `npm test` igual que antes (prueba 1).
 - **Z1 · Zonas (núcleo)** · M · depende de EZ0. **CA:** prueba 8.
 - **Z2 · Zonas en pantalla y 3D** · M · depende de EZ0 (Z1 para lo real). **CA:** prueba 10 (tira, relleno de un toque, rectángulo con ✓ ✕).
 - **E1 · La enfermería** · L · depende de EZ0. **CA:** pruebas 1, 2, 4, 5 y 9.

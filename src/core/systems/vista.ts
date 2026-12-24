@@ -985,3 +985,10 @@ export function installVista(sim: Sim): Vista {
   sim.saveHooks.set(VISTA_BLOB, () => v.serialize());
   return v;
 }
+
+/**
+ * Enfermería (contrato EZ0, docs/diseno.md "Enfermería y zonas", E3 y ficha E-V1): el rincón del curandero (banco bajo
+ * con manojos de musgo y un cubo). Número reservado: nadie lo pone todavía. Quien lo ponga (E1) sube `OBJ_ULTIMO` para
+ * que se cargue, y lo suma a MUDAR y PLANO_TIPO. La cama de curar es una cama con bit, no un objeto.
+ */
+export const OBJ_CURA = 21;
