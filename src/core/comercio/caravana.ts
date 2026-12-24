@@ -61,6 +61,7 @@ import {
   DEUDA,
 } from "../../content/caravanas";
 import { listaNombres } from "../../content/ciudades";
+import { MATERIALES } from "../../content/formas";
 
 export const RUTAS_BLOB = "comercio-rutas";
 const FORMAT = 1;
@@ -284,7 +285,7 @@ export class Caravanas {
     let lleva: Linea[];
     if (k === 0) {
       const bioma = co.bioma(d);
-      lleva = co.damosPara(d, 1_000_000, co.fuente.existencias(), (cat) => tiene(bioma, cat), false).damos; // C5b: la materia de bestia no viaja en caravana
+      lleva = co.damosPara(d, 1_000_000, co.fuente.existencias(), (cat) => tiene(bioma, cat)).damos; // C5e: con la materia de bestia, a su precio de lo raro
     } else lleva = this.llevaCiudad(d);
     lleva = lleva.slice(0, VAN_MAX * CARGAS_POR_PERSONA);
     if (!lleva.length) return no(VAN.nada(this.destino(k, d)));
@@ -383,7 +384,7 @@ export class Caravanas {
   private salir(k: Tipo, d: number, p: Plan): void {
     const sim = this.sim;
     const co = this.co;
-    for (const l of p.lleva!) if (!(l.pz && co.fuente.sacarPieza ? co.fuente.sacarPieza(l.pz) : co.fuente.sacar(l.cat, l.n))) return sim.say(VAN.yaNo);
+    for (const l of p.lleva!) if (!(l.mt !== undefined ? !!co.fuente.sacarMateria?.(l.mt, l.n) : l.pz && co.fuente.sacarPieza ? co.fuente.sacarPieza(l.pz) : co.fuente.sacar(l.cat, l.n))) return sim.say(VAN.yaNo);
     sim.stock.food -= p.comida!;
     const cout = p.lleva!.filter((l) => l.cat === Cat.Comida).reduce((s, l) => s + l.n, 0);
     if (cout && k === 0) {
@@ -503,7 +504,7 @@ export class Caravanas {
     if (j >= 0) {
       const t = co.tabuDe(c, j);
       co.tab[c] |= 1 << j;
-      v.devuelto = v.lleva.filter((l) => TABUES[t].toca(bienDe(l.cat, l.pz)));
+      v.devuelto = v.lleva.filter((l) => TABUES[t].toca(bienDe(l.cat, l.pz, l.mt)));
       v.lleva = v.lleva.filter((l) => !v.devuelto.includes(l));
       v.cuentan.push(VUELTA.tabu(clan.name, TABUES[t].frase));
       co.agraviar(c, "tabu", TABUES[t].frase);
@@ -524,6 +525,12 @@ export class Caravanas {
       w.relate(c, 3);
       w.trades[c]++;
       co.stats.tratos++;
+      // C5e: lo raro de las bestias, contado al volver con su precio ("los X pagaron la piel blanca como cosa rara").
+      const raras = v.dado.filter((l) => l.mt !== undefined);
+      if (raras.length) {
+        const r = raras.reduce((a, b) => ((b.cl.find((q) => q.k === "rareza")?.p ?? 0) > (a.cl.find((q) => q.k === "rareza")?.p ?? 0) ? b : a));
+        v.cuentan.unshift(CUENTAN.rareza(clan.name, `${raras.filter((l) => l.mt === r.mt).reduce((s, l) => s + l.n, 0)} de ${MATERIALES[r.mt!]?.nombre ?? "lo de la bestia"}`, r.cl.find((q) => q.k === "rareza")?.p ?? 100));
+      }
       for (const l of v.dado) {
         const h = c * NUM_CATS + l.cat;
         co.hz[h] = Math.min(255, co.hz[h] + 1);
@@ -645,7 +652,8 @@ export class Caravanas {
     if (!vivos.length) trae = mula ? mitad(trae) : [];
     const año = Math.floor(sim.tick / TICKS_PER_YEAR) + 1;
     for (const l of trae) {
-      if (l.pz && co.fuente.ponerPiezas) {
+      if (l.mt !== undefined) co.fuente.ponerMateria?.(l.mt, l.n);
+      else if (l.pz && co.fuente.ponerPiezas) {
         co.fuente.ponerPiezas(l.pz, l.n);
         if (l.cat === Cat.Herramienta && v.k === 0) co.ajenas.push({ t: sim.tick, f: l.pz.f, m: l.pz.m, c: v.d, y: año, u: 0 });
       } else co.fuente.poner(l.cat, l.n);
@@ -856,7 +864,7 @@ export class Caravanas {
 
 /** Unidades de carga (lotes y piezas) de unas líneas. */
 function unidades(ls: readonly Linea[]): number {
-  return ls.reduce((s, l) => s + (l.pz ? l.n : Math.ceil(l.n / CATS[l.cat].lote)), 0);
+  return ls.reduce((s, l) => s + (l.pz || l.mt !== undefined ? l.n : Math.ceil(l.n / CATS[l.cat].lote)), 0);
 }
 
 /** Saca `n` unidades de carga de las últimas líneas (se pierden) y devuelve lo perdido. */
@@ -864,7 +872,7 @@ function perder(ls: Linea[], n: number): Linea[] {
   const out: Linea[] = [];
   while (n > 0 && ls.length) {
     const l = ls[ls.length - 1];
-    const lote = l.pz ? 1 : CATS[l.cat].lote;
+    const lote = l.pz || l.mt !== undefined ? 1 : CATS[l.cat].lote; // C5e: la materia de bestia va de a una
     const u = Math.ceil(l.n / lote);
     const k = Math.min(u, n);
     n -= k;
@@ -889,7 +897,7 @@ function recortar(l: Linea, n: number): Linea {
 function mitad(ls: readonly Linea[]): Linea[] {
   const out: Linea[] = [];
   for (const l of ls) {
-    const lote = l.pz ? 1 : CATS[l.cat].lote;
+    const lote = l.pz || l.mt !== undefined ? 1 : CATS[l.cat].lote; // C5e: la materia de bestia va de a una
     const u = Math.floor(l.n / lote / 2);
     if (u > 0) out.push(recortar(l, u * lote));
   }

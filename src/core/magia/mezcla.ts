@@ -22,7 +22,7 @@ import type { Magia } from "./index";
 import { BREBAJES, type BrebajeK } from "./api";
 import type { VasijaG } from "./estado";
 import { fill } from "./marcas";
-import { BREBAJES_DEF, MAGIA_MD4 } from "../../content/magia";
+import { BREBAJES_DEF, MAGIA_MD4, MAGIA_TROFEO } from "../../content/magia";
 import { MATERIALES } from "../../content/formas";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { SPECIES } from "../systems/fauna";
@@ -38,6 +38,7 @@ import { faunaFantasticaOf } from "../criaturas/fauna";
 import { stoneAgeOf } from "../systems/stoneage";
 import { rarezasOf } from "../events/rarezas";
 import { ganchoArcano } from "../events/rarezas/arcano";
+import { trofeosConEsencia, trofeoEsencia, rasparTrofeo } from "../criaturas/piezas";
 
 const T = MAGIA_MD4.mezcla;
 const D = MAGIA_MD4.desborde;
@@ -63,11 +64,19 @@ const HONDURA_BREBAJE = 10;
 export const BREBAJE_IDX = (k: BrebajeK): number => BREBAJES.indexOf(k);
 const gradoTxt = (g: number) => T.grado[Math.max(0, Math.min(4, g))];
 const nombreBrebaje = (k: BrebajeK) => BREBAJES_DEF[k].nombre;
+// C5e: un trofeo raspado entra como "trofeo:<pieza>" (criaturas/piezas.ts); su material es el del trofeo.
+const esTrofeo = (id: string) => id.startsWith("trofeo:");
 const matDef = (id: string) => MATERIALES.find((m) => m.id === id);
+const matDe = (mg: Magia, id: string) => matDef(esTrofeo(id) ? (trofeoEsencia(mg.sim, id)?.mat ?? "") : id);
+const matNombreDe = (mg: Magia, id: string) => (esTrofeo(id) ? (trofeoEsencia(mg.sim, id)?.nombre ?? "un trofeo") : matNombre(id));
 const matNombre = (id: string) => (id === "musgo" ? "musgo de la herida" : (matDef(id)?.nombre ?? id));
 
 /** La esencia de un material: la del gancho de las criaturas (C4) y, si no la da, la de la tabla de C5. */
 export function esenciaDe(mg: Magia, mat: string): { de: string; n: number } | null {
+  if (esTrofeo(mat)) {
+    const t = trofeoEsencia(mg.sim, mat);
+    return t ? { de: t.de, n: t.quedan } : null;
+  }
   const h = criaturasOf(mg.sim)?.magia.esencia(mat);
   if (h) return h;
   return matDef(mat)?.esencia ?? null;
@@ -78,8 +87,11 @@ function materia(mg: Magia): Map<string, number> {
   return crianzaOf(mg.sim)?.materia ?? new Map();
 }
 
-/** El material para un brebaje (el primero que tiene la esencia que pide), o "". */
-export function materialPara(mg: Magia, k: BrebajeK): string {
+/**
+ * El material para un brebaje (el primero que tiene la esencia que pide), o "". C5e: con `trofeos`, si ninguna materia
+ * la tiene, un trofeo de la repisa que se puede raspar (solo a pedido del jugador: la carta dice el precio antes).
+ */
+export function materialPara(mg: Magia, k: BrebajeK, trofeos = false): string {
   if (k === "unguento") {
     if ((materia(mg).get("musgo_vivo") ?? 0) > 0) return "musgo_vivo";
     return (enfermeriaOf(mg.sim)?.e2.musgo ?? 0) > 0 ? "musgo" : "";
@@ -90,16 +102,19 @@ export function materialPara(mg: Magia, k: BrebajeK): string {
     const e = esenciaDe(mg, mat);
     if (e && pide.includes(e.de)) return mat;
   }
+  if (trofeos) for (const t of trofeosConEsencia(mg.sim)) if (pide.includes(t.de)) return t.clave;
   return "";
 }
 
 /** ¿Hay en la colonia un material de criatura con esencia (lo que abre la olla)? */
 export function hayEsencia(mg: Magia): string {
   for (const [mat, n] of [...materia(mg)].sort((a, b) => (a[0] < b[0] ? -1 : 1))) if (n > 0 && esenciaDe(mg, mat)) return mat;
-  return "";
+  // C5e: un trofeo con esencia en la repisa también la abre (se mira, no se gasta).
+  return trofeosConEsencia(mg.sim)[0]?.mat ?? "";
 }
 
-function gastar(mg: Magia, mat: string): boolean {
+function gastar(mg: Magia, mat: string, quien = -1, para = ""): boolean {
+  if (esTrofeo(mat)) return rasparTrofeo(mg.sim, mat, quien, para);
   if (mat === "musgo") {
     const e2 = enfermeriaOf(mg.sim)?.e2;
     if (!e2 || e2.musgo <= 0) return false;
@@ -117,7 +132,7 @@ function puntos(mg: Magia, p: number, mat: string, k: BrebajeK): number {
   const pe = mg.people;
   if (!pe) return 0;
   const lv = pe.skillLevel(p, MEDICINA);
-  const m = matDef(mat)?.puntos ?? 0;
+  const m = matDe(mg, mat)?.puntos ?? 0;
   const sabe = k === "unguento" && IDX_HIERBA >= 0 && mg.saber?.knows(p, IDX_HIERBA) ? 2 : 0;
   return Math.min(20, lv) + m + sabe + puntosAnimo(pe.mood(p), false);
 }
@@ -130,19 +145,21 @@ export function cocinero(mg: Magia, sube = HONDURA_UNG): number {
 /** Una mezcla: gasta, sube la hondura, saca su grado, la cuenta y puede desbordarse. Devuelve el grado o -1. */
 function cocer(mg: Magia, p: number, k: BrebajeK, mat: string): number {
   const sim = mg.sim;
-  if (!gastar(mg, mat)) return -1;
+  const nom = matNombreDe(mg, mat); // antes de gastar: el trofeo raspado del todo ya no se nombra
+  const sp = matDe(mg, mat)?.sp ?? -1;
+  const pts = puntos(mg, p, mat, k);
+  if (!gastar(mg, mat, p, nombreBrebaje(k).toLowerCase())) return -1;
   mg.registrar();
   mg.usar(p, k === "unguento" ? HONDURA_UNG : HONDURA_BREBAJE, "mezcla", nombreBrebaje(k));
   const r = mg.rng;
-  const g = gradoDePuntos(puntos(mg, p, mat, k) + suerte(r.int(3), r.int(3)), mg.people?.skillLevel(p, MEDICINA) ?? 0);
+  const g = gradoDePuntos(pts + suerte(r.int(3), r.int(3)), mg.people?.skillLevel(p, MEDICINA) ?? 0);
   mg.st.stats.mezclas = (mg.st.stats.mezclas ?? 0) + 1;
   const N = mg.nombre(p);
-  const sp = matDef(mat)?.sp ?? -1;
   const de = sp >= 0 ? SPECIES[sp]?.name : "";
   const primeraCriatura = !!de && !mg.st.primeras.includes("magia:mezcla:criatura");
   const x = primeraCriatura
-    ? fill(T.cronicaCriatura, { "a.nombre": N, brebaje: nombreBrebaje(k).toLowerCase(), material: matNombre(mat), especie: de })
-    : fill(T.cronica, { "a.nombre": N, brebaje: nombreBrebaje(k).toLowerCase(), grado: gradoTxt(g), material: matNombre(mat) });
+    ? fill(T.cronicaCriatura, { "a.nombre": N, brebaje: nombreBrebaje(k).toLowerCase(), material: nom, especie: de })
+    : fill(T.cronica, { "a.nombre": N, brebaje: nombreBrebaje(k).toLowerCase(), grado: gradoTxt(g), material: nom });
   if (primeraCriatura) mg.st.primeras.push("magia:mezcla:criatura");
   sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: primeraCriatura ? 2 : 1, a: p, s: `magia:mezcla:${k}`, x: x.slice(0, 100) });
   mg.primera("magia:mezcla", T.primera, fill(T.primeraTexto, { "a.nombre": N, brebaje: nombreBrebaje(k).toLowerCase() }), p, ollaPos(mg));
@@ -236,7 +253,7 @@ export function brebajePosible(mg: Magia, p: number): { k: BrebajeK; mat: string
   if (autor < 0) return null;
   for (const k of BREBAJES) {
     if (k === "unguento") continue;
-    const mat = materialPara(mg, k);
+    const mat = materialPara(mg, k, true);
     if (mat) return { k, mat, autor };
   }
   return null;
@@ -249,9 +266,15 @@ export function pedirBrebaje(mg: Magia, p: number): boolean {
   const N = mg.nombre(p);
   const pide = mg.st.md4.ultimas.some((x) => x[0] === p);
   const texto =
-    fill(T.pedir, { "a.nombre": N, "b.nombre": mg.nombre(b.autor), brebaje: nombreBrebaje(b.k).toLowerCase(), material: matNombre(b.mat), efecto: BREBAJES_DEF[b.k].efecto, grado: gradoTxt(gradoEsperado(mg, b.autor, b.mat, b.k)) }) +
+    fill(T.pedir, { "a.nombre": N, "b.nombre": mg.nombre(b.autor), brebaje: nombreBrebaje(b.k).toLowerCase(), material: matNombreDe(mg, b.mat), efecto: BREBAJES_DEF[b.k].efecto, grado: gradoTxt(gradoEsperado(mg, b.autor, b.mat, b.k)) }) +
     (pide ? T.pedirPide : "");
-  const card = mg.sim.addCard({ title: fill(T.pedirTitulo, { "a.nombre": N }).slice(0, 32), text: texto.slice(0, 230), options: [T.si, T.no], auto: 1, gravity: "neutra", personId: p, source: "magia:brebaje" });
+  // C5e: el precio de raspar un trofeo, antes de decidir: en el texto si cabe, si no en la causa de la carta.
+  const precio = esTrofeo(b.mat) ? MAGIA_TROFEO.pedir(trofeoEsencia(mg.sim, b.mat)?.dueno ?? "") : "";
+  const cabe = texto.length + precio.length <= 230;
+  const card = mg.sim.addCard({
+    title: fill(T.pedirTitulo, { "a.nombre": N }).slice(0, 32), text: (cabe ? texto + precio : texto).slice(0, 230), options: [T.si, T.no], auto: 1, gravity: "neutra", personId: p, source: "magia:brebaje",
+    ...(precio && !cabe ? { cause: precio.trim().slice(0, 120) } : {}),
+  });
   mg.st.md4.pedidos.push({ card, p, k: b.k, mat: b.mat, autor: b.autor });
   mg.version++;
   return true;
@@ -314,7 +337,7 @@ function desbordeMezcla(mg: Magia, p: number, k: BrebajeK, mat: string, bebe: nu
   if (!pesa) return;
   const R = mg.rngDesborde;
   let kk = (["estalla", "muda", "plaga"] as const)[R.int(3)];
-  const sp = matDef(mat)?.sp ?? -1;
+  const sp = matDe(mg, mat)?.sp ?? -1;
   if (kk === "muda" && bebe < 0) kk = "estalla";
   if (kk === "plaga" && sp < 0) kk = "estalla";
   const st = mg.st.md4;
@@ -334,7 +357,7 @@ function desbordeMezcla(mg: Magia, p: number, k: BrebajeK, mat: string, bebe: nu
     // La plaga: el olor llama a la fauna (el cebo de C1 junto al fuego de arriba, cinco días).
     const fa = faunaFantasticaOf(mg.sim);
     if (fa && pos >= 0 && mg.sim.map.zOf(pos) === 0) fa.cebo = [pos, mg.sim.tick + 5 * DIA];
-    mg.contarDesborde("mezcla", "plaga", p, pos, fill(D.plaga, { material: matNombre(mat) }), pesa, undefined, "mala");
+    mg.contarDesborde("mezcla", "plaga", p, pos, fill(D.plaga, { material: matNombreDe(mg, mat) }), pesa, undefined, "mala");
   }
 }
 

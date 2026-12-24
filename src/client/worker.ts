@@ -467,6 +467,9 @@ function snapshot(): void {
   // Fase 8e, C5c: el abrigo blanco y las placas de escama o quitina sobre cada colono (src/core/criaturas/piezas.ts).
   const pc3 = piezasCriaturaFoto(sim);
   if (pc3) snap.piezasCriatura3d = pc3;
+  // Fase 8e, C5e: los trofeos colgados sobre la repisa del nivel que se mira (src/core/criaturas/piezas.ts).
+  const tro3 = trofeosFoto(sim, snap.z);
+  if (tro3) snap.trofeos3d = tro3;
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
@@ -2266,4 +2269,4 @@ function maldicionesPanel(s: Sim): { maldiciones?: import("../core/dioses/maldic
 }
 
 // Fase 8e, tramo C5c: las piezas de criatura sobre cada colono en la vista 3D.
-import { piezasCriaturaFoto } from "../core/criaturas/piezas";
+import { piezasCriaturaFoto, trofeosFoto } from "../core/criaturas/piezas";

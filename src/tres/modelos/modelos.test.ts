@@ -397,3 +397,48 @@ describe("8e (C5c): piezas de criatura sobre el colono", () => {
     }
   });
 });
+
+// Fase 8e, tramo C5e: los trofeos en la pared sobre la repisa (ficha V9 de "Criaturas fantásticas" en docs/diseno.md):
+// pocos triángulos por trofeo, una llamada por parte que se usa, y los de más de seis no se cuelgan.
+describe("8e (C5e): los trofeos colgados sobre la repisa", () => {
+  it("cada trofeo cuesta poco y seis en la pared suman pocas llamadas", async () => {
+    const { PARTES_TROFEOS, TROFEOS_MAX } = await import("./trofeos");
+    const { TRO_CUERNO, TRO_CRIN, TRO_GRANDE, TRO_CUERPO_SHIFT, TRO_PIEL_SHIFT, TRO_ARMA_SHIFT, TRO_TAMANO_SHIFT, TRO_HERIDA_SHIFT } = await import("../../core/protocol");
+    const { Tile } = await import("../../core/map");
+    const modelo = MODELOS.find((m) => m.clave === "trofeos")!;
+    for (const [d, tope] of [["alto", 400], ["bajo", 280]] as const) {
+      const ps = partes("trofeos", d);
+      const t = (n: string) => trisDe(ps[PARTES_TROFEOS.indexOf(n)].geometria);
+      // El más caro de los restos: el cráneo más caro, el arma más cara, la tira, la herida y tres raspaduras.
+      const craneo = Math.max(...CUERPOS.map((c) => t(`craneo_${c}`)));
+      const arma = Math.max(...ARMAS.map((a) => t(`arma_${a}`)));
+      const grande = t("tabla") + craneo + arma + t("pielTira") + t("herida") + 3 * t("raspa");
+      const cuerno = t("tabla") + t("cuerno") + 3 * t("raspa");
+      const crin = t("tabla") + t("crin") + 3 * t("raspa");
+      console.log(`[3D] C5e trofeo (${d}): restos ≤ ${grande}, cuerno ${cuerno}, crin ${crin} triángulos`);
+      expect(Math.max(grande, cuerno, crin), `trofeo ${d}`).toBeLessThanOrEqual(tope);
+      // Ocho trofeos en la pared: se cuelgan seis (la casilla de la repisa y la vecina), con su costo.
+      const e = new Escena(16, 16);
+      for (let x = 4; x <= 6; x++) e.casilla(x, 4, Tile.Rock);
+      e.push("vista", 9, 5, 5, 2);
+      const g = (c: number) => TRO_GRANDE | (c << TRO_CUERPO_SHIFT) | (1 << TRO_PIEL_SHIFT) | ((c + 1) << TRO_ARMA_SHIFT) | (2 << TRO_TAMANO_SHIFT) | (1 << TRO_HERIDA_SHIFT);
+      for (let j = 0; j < 8; j++) e.tro3.push(5, 5, j < 4 ? g(j) : j % 2 ? TRO_CRIN : TRO_CUERNO, j % 4);
+      const f = e.foto(1000, d);
+      let tris = 0, tablas = 0;
+      const llamadas = new Set<number>();
+      modelo.instancias(f, (p) => {
+        tris += trisDe(ps[p].geometria);
+        llamadas.add(p);
+        if (p === PARTES_TROFEOS.indexOf("tabla")) tablas++;
+      });
+      console.log(`[3D] C5e ocho trofeos (${d}): ${tablas} colgados, ${llamadas.size} llamadas, ${tris} triángulos`);
+      expect(tablas).toBe(TROFEOS_MAX);
+      expect(llamadas.size).toBeLessThanOrEqual(16);
+      expect(tris).toBeLessThan(6 * tope);
+      // Sin trofeos en la foto, nada.
+      let nada = 0;
+      modelo.instancias(new Escena(8, 8).foto(1000, d), () => nada++);
+      expect(nada).toBe(0);
+    }
+  });
+});

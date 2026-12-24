@@ -61,3 +61,7 @@ MODELOS.push(criaturasOficios);
 // (src/tres/modelos/dioses.ts; las poses de quien ruega, vela o graba son partes al final de colono.ts: `fuenteArcano`).
 import { dioses } from "./dioses";
 MODELOS.push(dioses);
+
+// 8e, tramo C5e: los trofeos colgados sobre la repisa (src/tres/modelos/trofeos.ts, `Snapshot.trofeos3d`).
+import { trofeos } from "./trofeos";
+MODELOS.push(trofeos);

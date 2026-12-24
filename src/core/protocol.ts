@@ -789,6 +789,12 @@ export interface Snapshot {
    * de a dos, agente y bits PC_*: el abrigo de piel blanca y las placas de la rodela y del casco. Lo dibuja colono.ts.
    */
   piezasCriatura3d?: Int32Array;
+  /**
+   * Fase 8e, tramo C5e (src/core/criaturas/piezas.ts, `trofeosFoto`, en cada foto, solo si hay trofeos en la repisa del
+   * nivel que se mira): de a cuatro, x e y de la repisa, la forma del trofeo (bits TRO_*) y sus raspaduras (0 a 3).
+   * Lo dibuja src/tres/modelos/trofeos.ts, colgados en la pared sobre la repisa.
+   */
+  trofeos3d?: Int32Array;
 }
 
 /**
@@ -1194,3 +1200,13 @@ export interface CavaPreviaMsg {
   antes: number[];
   antesZ: number;
 }
+
+/**
+ * Fase 8e, tramo C5e: la forma de un trofeo en `Snapshot.trofeos3d`. Bits 0–1: TRO_CUERNO, TRO_CRIN o TRO_GRANDE. Para
+ * los restos de una Grande: su cuerpo (bits 2–4, índice de CUERPOS), su piel (5–8, índice de PIELES + 1; 0 sin) y su
+ * arma (9–12, índice de ARMAS + 1; 0 sin) de src/core/criaturas/api.ts, su tamaño (13–14) y el lado de su herida vieja
+ * (15–16: 0 ninguna, 1 izquierda, 2 derecha).
+ */
+export const TRO_CUERNO = 0, TRO_CRIN = 1, TRO_GRANDE = 2, TRO_TIPO = 3;
+export const TRO_CUERPO_SHIFT = 2, TRO_PIEL_SHIFT = 5, TRO_ARMA_SHIFT = 9, TRO_TAMANO_SHIFT = 13, TRO_HERIDA_SHIFT = 15;
+export const TROFEO_STRIDE = 4;
