@@ -3343,6 +3343,49 @@ Lo que **sí** está bien y no se toca: todo dice por qué (la cláusula verdade
 
 **Pendiente.** La colonia sola todavía no respeta el lindero al cavar (solo deja de contar para el apetito); los apetitos ganado, metal y santuario esperan a C2 y la 6g; la magia de las criaturas es la nula.
 
+## 2026-12-24 · Fase 8e, tramo C2 (vista): corral, velario, cinta y doma en 3D
+
+**Duda.** Cómo se ve la crianza en el mapa (el corral, el velario, de quién es cada criado y la doma en curso) sin cargar el celular ni duplicar la tarjeta, y cómo se elige la galería de la brasilla y dónde va el velario con pocos toques.
+
+**Qué hacen DF y RimWorld.** Dwarf Fortress no dibuja el corral: es una zona de pasto pintada a mano, y el dueño de un animal solo se lee en su ficha. RimWorld dibuja el corral con su cerca (la construye el jugador, pieza por pieza) y muestra el amo en la ficha; el entrenamiento se ve solo como barra en la ficha. A los jugadores de los dos les cuesta saber, mirando el mapa, de quién es cada animal y cuál está a medio domar.
+
+**Qué decidimos.**
+- **El corral sale solo** de los `corrales` de `crianzaOf(sim)`: un cerco bajo de estacas de 7 × 7 casillas alrededor de la casa (cada tramo es una pieza con sus dos estacas y dos varas), con la puerta en el medio del lado sur y sin tramos sobre pared, agua u hoguera. En la casa, el comedero: lleno, o vacío si alguno de ese nivel lleva días sin comer (la causa del hambre se ve desde lejos).
+- **El velario**: dos postes, la cuerda a lo largo de la galería, tres telas que se mecen (color por instancia) y hasta seis madejas de seda al pie, una por cada una que espera.
+- **La cinta del criado** (la marca de C6) toma el color de la ropa de su dueño, el mismo `vivo(dwarfLook(persona).tunic)` del colono: se ve de quién es sin abrir nada. Gris si está arisco, ocre si es "de todos". La tarjeta muestra la misma muestra de color ("Su cinta · Guardián").
+- **La doma en curso**: el animal atado con una soga a una estaca, y un cuenco por día de comida pedida (lleno el día cumplido) cuando la doma pide más de un día (el cornamusgo, 3).
+- **La luz viva de la brasilla criada**: un aro tenue del radio de su luz (3), para que se vea por qué el tragaluz no entra.
+- **Botones** (sin duplicar los de C2 en main): en la tarjeta de una velatriz o brasilla de un nivel sin velario, "Armar velario aquí" (orden `velario` con `pos`), apagado con su porqué (`porQueNoVelario`: saber, nivel, luz); en la brasilla, "Criarla y elegir su galería" / "Llevarla a otra galería": el segundo toque en el mapa manda `criar` con `pos`. Con velario, la velatriz salvaje dice que llega sola (o que el velario está en otro nivel).
+- **Datos**: `CriaturasVista.crianzaMapa` (al final de `criaturas/api.ts`) con `crianzaOf(sim).vistaMapa(z)`, solo cuando cambia, como el resto de `Snapshot.criaturas`.
+
+**Por qué.** Cimiento 19 (lo nuevo se ve), 13 y 17 (la causa a la vista: hambre por el comedero vacío, de quién por la cinta, la doma por los cuencos), 2 (pocas piezas: el peor caso de la prueba, dos corrales, velario con seis madejas, cinco criados y una doma, cabe en 12 llamadas y 3254 triángulos en bajo).
+
+**Costo medido** (Playwright, demo `?demo=crianza`, misma cámara con y sin `crianzaMapa`): Pixel 7 en "baja", +9 llamadas de dibujo (45 → 54) y +2300 triángulos (33 886 → 36 182; con sombras); PC 1920 × 1080 en "alta", +17 llamadas (133 → 150) y +7200 triángulos (190 085 → 197 253). Prueba de costo en `modelos.test.ts` ("8e (C2, vista de la crianza)"): ≤ 16 llamadas, < 6000 triángulos en bajo.
+
+**Riesgos.** Con muchos corrales en un mismo nivel (hoy uno por nivel) el cerco crecería; la cinta usa el color de ropa, que puede parecerse entre dos dueños; la vista lee `cv.crianzaMapa` por identidad del objeto (main.ts vuelve a poner el último).
+
+## 2026-12-24 · Fase 8e, tramo C5: materiales, saber, oficios y sucesos raros de las criaturas
+
+**Duda.** Qué hace la colonia con lo que dejan las criaturas (seda, cera, lana, musgo, gastrolitos, hiel, hueso que suena…), qué saberes nuevos cambian cómo se convive con ellas y cómo entran al choque de la fase 9 y a los sucesos raros, sin micromanejo, sin muertes nuevas (David, 23-12: "Quiero que puedan morir, pero para eso tenemos que desarrollar todo el tema de enfermería") y con el contrato de la magia (las esencias de C0).
+
+**Qué hacen DF y RimWorld.** En Dwarf Fortress cada criatura deja partes con propiedades (seda de araña gigante que se teje en ropa y cuerda, huesos y cuernos para tallar, grasa para jabón) y las trampas de jaula y de pinchos se arman en los pasillos de entrada; su problema es que hay que fabricar y asignar todo a mano en talleres con colas de órdenes. RimWorld tiene productos animales (lana, leche, huevos) que caen solos de los animales criados y trampas de pinchos que se ven en el mapa; las trampas son a la vez lo más eficaz y lo más quejado (los propios colonos y los aliados caen; se abusa del laberinto de trampas).
+
+**Qué decidimos.**
+- **Materiales** al final de `MATERIALES` (`content/formas.ts`, índices 28 a 44, `MAT_CRIATURA_DESDE`), con `sp`, `conNombre` y la `esencia` de C0 (la magia los lee por su contrato). No salen de ninguna casilla; su causa es su uso que no tiene otro.
+- **La materia se junta sola** en `crianzaOf(sim).materia`: la caza (lo de `CRIATURA[sp].deja` que es de criatura), los criados (C2), el velo del dormitorio y el muro del nido frenado. Una línea del registro dice lo que trajo la caza.
+- **Oficios sin colas** (`criaturas/oficios.ts`, una pasada por día): la lana va al huso, la seda de velo a la cuerda (no se pudre), el musgo vivo a la tierra de los bancales, la hiel apura la tina dos días, cuatro gastrolitos se cuelgan una vez como pesas del telar (desde ahí el día que se teje ahorra un ovillo) y la cera de tambor sella dos vasijas por pan (+20 % de conserva sobre lo que cubren). Como los productos de RimWorld: caen solos, el registro lo cuenta la primera vez.
+- **Saberes**: "Rastreo" (toda fiera avisa un día más: `avisoExtraDias` de la escalera; el registro nombra a quien lee cada rastro fresco), "Trampa de foso" (pide Rastreo), "Cera de sello"; "Campana de hueso" (Bronce) y "Trato con bestias" (Hierro) en `SABER_FUTURO`, como datos, porque el motor del saber no tiene era. Los tres nuevos van en `FUERA_DE_HISTORIA` (la historia previa no los conoce) y suben el tope del Asentamiento en `saber.test.ts` de 38 a 41.
+- **Un foso, no un laberinto**: uno solo, junto a la boca principal, que la colonia cava sola con amenaza (hueste o rastro fresco de fiera). No hiere a los nuestros ni bloquea el paso: es un modificador del choque, con su causa ("Cayeron en el foso tapado junto a la boca"). Así se evita lo que frustra de RimWorld y el abuso de trampas.
+- **Costura con la 9**: `CriaturasChoqueHook` agregado AL FINAL de `guerra/api.ts` (`registrarCriaturasChoque`, `modsCriaturas` que descarta lo que llega sin causa), registro aparte como `registrarDefensa` para no cambiar `GanchosGuerra`, y una línea en `defensa/index.ts` que los suma junto a los de la magia. Foso (−10 % fuerza y −5 aguante al que ataca la casa), campana (+8 aguante, desde el Bronce) y brasilla criada cerca de la boca (+5 % de noche). Solo cuando la colonia defiende su casa.
+- **Sucesos raros con causa encadenada** (`src/content/rarezas-criaturas.ts`, al final de `RAREZAS`): cada uno nace de un gancho que `oficios.ts` pone y quita cada día según el estado (velo entero, cachorro criado, bramador rezagado, tocón de ofrendas, campana), con el tick verdadero de cuando empezó, así "Hace 31 días que la colonia deja baratijas en el tocón…" es verdad. Efecto nuevo `rz_materia`. Nada mata: el único que hace daño (la campana que suena sola) trae señal de 3–4 días con grietas en el mapa y deja una herida leve por `herida`/derrumbe.
+- **Desvío del plan**: un bloque chico propio, "criaturas-oficios" (JSON FORMAT 1: pesas, vasijas selladas, primeras veces), porque esas cuentas no son de ningún módulo; nace después de la crianza (lo que lo activa pide materia), así queda en el mismo lugar del archivo al cargar. Los objetos son el 41 (foso) y 42 (campana) en `OBJ_FUERA`, no el 17 que el plan proponía (ya era de los oficios). `{ oficiosCriaturas: false }` lo apaga.
+
+**Por qué.** Cimientos 13 y 17 (la colonia hace lo cotidiano: juntar seda y cera, leer rastros, cavar el foso), 16 (señal antes del daño; nadie muere), 19 (foso y campana con modelo 3D propio en `tres/modelos/criaturas-oficios.ts`, tarjeta y causa en el choque), 14 (sin el saber, el foso queda y no sirve, y la tarjeta lo dice) y 1 (una pasada por día).
+
+**Cambio de huella.** Cambia la de todas las partidas por los tres saberes nuevos al final de `DESCUBRIMIENTOS`, como C2 (comparado contra origin/main a los 12 días: sin mundo `bd5c0334` → `187168c2`, bosque `5fc94fbf` → `4a76f4c9`). El módulo solo, sin nada de criaturas, no cambia la huella (con y sin `oficiosCriaturas`, 30 días en sin mundo, bosque y selva: igual) ni crea bloque.
+
+**Costo medido.** La pasada del día: 0,003 a 0,012 ms (una vez por día: menos de 0,00001 ms por tick), con la máquina cargada. Bloque: unos 30 bytes.
+
 ## 2026-12-24 · Enfermería E3: la muerte que decide la atención
 
 - **Duda:** cómo encender la muerte por herida (la que pidió David: *"Quiero que puedan morir, pero para eso tenemos que desarrollar todo el tema de enfermería"*) sin muertes sin aviso ni sin causa, con calmo sin muertes y con clásico apagado hasta la pregunta 17; y qué hacer con la fiebre, que ya mataba con su propio texto.

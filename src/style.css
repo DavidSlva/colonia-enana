@@ -1120,3 +1120,7 @@ button.cr-act { width: 100%; min-height: 48px; margin: 6px 0 2px; font-weight: 7
 .cr-entrada[open] { padding-bottom: 8px; }
 /* 8e (C2): Criar apagado (con su porqué debajo). */
 button.cr-act:disabled { opacity: 0.45; cursor: default; }
+
+/* 8e, tramo C2 (vista de la crianza): el color del dueño, lo que falta y los botones Velario / Elegir su galería. */
+.crz-cinta { display: inline-block; width: 22px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 3px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
+.crz-mal { color: #e8a060; }

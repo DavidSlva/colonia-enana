@@ -502,6 +502,8 @@ export class Vista {
       const e = this.objeto(OBJ_ESTANTES)!;
       red += this.sitioMaloHook?.(OBJ_ESTANTES, e.pos) ? Math.floor(CONSERVA_DESPENSA / 2) : CONSERVA_DESPENSA;
     }
+    // 8e (C5, criaturas/oficios.ts): las vasijas selladas con cera de tambor guardan el doble.
+    if (this.conservaExtraHook && nv > 0) red += this.conservaExtraHook(raw, nv);
     return red;
   }
 
@@ -515,6 +517,11 @@ export class Vista {
 
   /** Enfermería (E1): la tarjeta del rincón del curandero (la arma src/core/enfermeria). */
   curaTarjetaHook: ((o: Objeto) => { titulo: string; texto: string } | null) | null = null;
+  /** 8e (C5, criaturas/oficios.ts): lo que suman las vasijas selladas a la conserva (%), la línea de su tarjeta y la
+   * tarjeta de los objetos que pone otro módulo (foso, campana). Sin el módulo, null: nada cambia. */
+  conservaExtraHook: ((raw: number, vasijas: number) => number) | null = null;
+  vasijasTarjetaHook: ((vasijas: number) => string | null) | null = null;
+  tarjetaExtraHook: ((o: Objeto) => { titulo: string; texto: string } | null) | null = null;
 
   /** El sitio ideal (sitio.ts): lo que suma o resta a un objeto de tipo `t` en la casilla `i` (olor de la tina, plano). */
   sitioHook: ((t: number, i: number) => number) | null = null;
@@ -767,7 +774,9 @@ export class Vista {
         const raw = Math.max(0, Math.floor(sim.stock.food - (st?.cooked ?? 0)));
         const nv = this.cuantas(o);
         const cubre = raw <= 0 ? 100 : Math.min(100, Math.floor((100 * nv * VASIJA_CAP) / raw));
-        const t = OBJETO.vasijas.texto(nv, VASIJA_CAP, cubre);
+        const t0 = OBJETO.vasijas.texto(nv, VASIJA_CAP, cubre);
+        const sello = this.vasijasTarjetaHook?.(nv); // 8e (C5): cuántas van selladas con cera
+        const t = sello ? `${t0} ${sello}` : t0;
         return { titulo: OBJETO.vasijas.titulo, texto: sim.saber?.unlocked("vasijas") === true ? t : `${t} ${OBJETO.vasijas.olvidado}` };
       }
       // VIS6-02: la tarjeta dice lo que el objeto hace hoy; olvidado el saber, lo dice ("nadie recuerda usarlo").
@@ -789,7 +798,8 @@ export class Vista {
           texto: conSitio(OBJETO.piedra.texto(o.p >= 0 ? (sim.names[o.p] ?? ALGUIEN) : ALGUIEN, SKILL_LABEL[SKILLS[o.n] ?? "mineria"].toLowerCase()), this.sitioTarjetaHook?.(o.t, o.pos)),
         };
     }
-    return null;
+    // 8e (C5): los objetos de otros módulos (el foso, la campana de hueso) dicen su tarjeta por su gancho.
+    return this.tarjetaExtraHook?.(o) ?? null;
   }
 
   /** Novedades del panel Saber: las primeras veces (las que salieron y las que esperan), de la más nueva a la más vieja. */
@@ -1012,3 +1022,10 @@ export const OBJ_CURA = 21;
 export const OBJ_ARMERO = 40;
 /** Objetos válidos al cargar fuera de OBJ_AHUMADERO..OBJ_ULTIMO (agregar aquí los de número alto). */
 export const OBJ_FUERA: number[] = [OBJ_ARMERO];
+
+/**
+ * Fase 8e, tramo C5 (src/core/criaturas/oficios.ts los pone): el foso tapado junto a la boca (n = cuántos cayeron
+ * en él, hasta 9) y la campana de hueso colgada de su poste (n = 1 si sonó hoy). Números altos, como el estante de armas.
+ */
+export const OBJ_FOSO = 41, OBJ_CAMPANA = 42;
+OBJ_FUERA.push(OBJ_FOSO, OBJ_CAMPANA);

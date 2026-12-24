@@ -113,3 +113,18 @@ export const CRIATURAS_UI = {
   sal: "Poner una piedra de sal aquí (1 🪨)",
   cebo: "Dejar un cebo de carne vieja aquí (2 🍖)",
 };
+
+/** C2 (vista de la crianza): la tarjeta del criado y los botones de criar en la tarjeta del animal (V1). */
+export const CRIANZA_UI = {
+  cinta: "Su cinta",
+  uso: {
+    guardian: "Guardián", carga: "Carga", leche: "Leche y lana", lana: "Lana", luz: "Luz viva", seda: "Seda",
+    arado: "Musgo vivo", calor: "Calor", pelea: "Pelea", ninguno: "Compañía",
+  } as Record<string, string>,
+  hambre: (d: number) => `Lleva ${d} ${d === 1 ? "día" : "días"} sin comer${d >= 2 ? ": mañana se va si nadie le da" : ""}`,
+  arisco: "Arisco: ya nadie sabe amansar. No trabaja ni se deja llevar.",
+  doma: (dias: number, de: number) => (de > 1 ? `La están amansando: día ${dias} de ${de} (come 2 🍖 por día).` : "La están amansando: alguien con Agricultura va a su lado."),
+  velario: "Armar velario aquí",
+  criarGaleria: "Criarla y elegir su galería",
+  otraGaleria: "Llevarla a otra galería",
+};

@@ -133,6 +133,13 @@ export interface MaterialObjeto {
   mat: number;
   /** Raro de por sí (no se gasta solo nunca): ninguno en el tramo 1 salvo los que el lugar hace raros. */
   escogido: boolean;
+  /**
+   * Fase 8e, tramo C5 (agregado opcional): los materiales de criatura dicen de qué especie salen (índice de SPECIES;
+   * −1 restos de una Grande), si son siempre pieza con nombre y su esencia para la magia (`MagiaCriaturasHook.esencia`).
+   */
+  sp?: number;
+  conNombre?: boolean;
+  esencia?: { de: string; n: number };
 }
 
 /** Materiales de objeto del tramo 1 (índice = id guardado). */
@@ -169,9 +176,31 @@ export const MATERIALES: readonly MaterialObjeto[] = [
   // Fase 9, tramo 9c (agregar al final): los metales de las armas de las eras siguientes (datos sin abrir hoy).
   { id: "bronce", nombre: "bronce", puntos: 2, causa: "bronce colado", tinte: 10 as Tinte, dura: 180, mat: Mat.None, escogido: false },
   { id: "acero", nombre: "acero de forja", puntos: 3, causa: "acero de forja templado en agua", tinte: 11 as Tinte, dura: 260, mat: Mat.None, escogido: false },
+  // Fase 8e, tramo C5 (agregar al final): los materiales de criatura, en el orden de MATERIALES_CRIATURA
+  // (src/content/criaturas.ts; la prueba de criaturas/oficios.test.ts los compara). La causa es su uso que no tiene otro;
+  // `sp` es el índice de SPECIES (8 a 21; −1 de una Grande). Ninguno sale de una casilla ni es "escogido" del lugar.
+  { id: "seda_velo", nombre: "seda de velo", puntos: 3, causa: "seda de velo, que no se pudre", tinte: Tinte.Fibra, dura: 240, mat: Mat.None, escogido: false, sp: 16 },
+  { id: "cera_tambor", nombre: "cera de tambor", puntos: 0, causa: "cera de tambor, que sella", tinte: Tinte.Barro, dura: 100, mat: Mat.None, escogido: false, sp: 17 },
+  { id: "quitina", nombre: "quitina", puntos: 2, causa: "placas de quitina, duras", tinte: Tinte.Cuero, dura: 200, mat: Mat.None, escogido: false, sp: 17 },
+  { id: "cuerno_capas", nombre: "cuerno en capas", puntos: 2, causa: "cuerno en capas, que se parte en láminas", tinte: Tinte.Hueso, dura: 140, mat: Mat.None, escogido: false, sp: 9 },
+  { id: "cuerno_arco", nombre: "cuerno en arco", puntos: 2, causa: "cuerno en arco, que se dobla sin quebrarse", tinte: Tinte.Hueso, dura: 160, mat: Mat.None, escogido: false, sp: 8 },
+  { id: "cuerno_raiz", nombre: "cuerno de raíz", puntos: 1, causa: "cuerno de raíz, que agarra", tinte: Tinte.Hueso, dura: 140, mat: Mat.None, escogido: false, sp: 14 },
+  { id: "piel_blanca", nombre: "piel blanca", puntos: 3, causa: "piel blanca de escarchón, la que más abriga", tinte: Tinte.Cuero, dura: 160, mat: Mat.None, escogido: false, sp: 10 },
+  { id: "escama_placa", nombre: "escama en placa", puntos: 2, causa: "escama en placa de bocalodo", tinte: Tinte.Cuero, dura: 220, mat: Mat.None, escogido: false, sp: 12 },
+  { id: "hiel", nombre: "hiel de bocalodo", puntos: 0, causa: "hiel de bocalodo, que apura la tina", tinte: Tinte.Ninguno, dura: 100, mat: Mat.None, escogido: false, sp: 12 },
+  { id: "gastrolito", nombre: "gastrolito", puntos: 2, causa: "gastrolito pulido en el buche", tinte: Tinte.Pulida, dura: 200, mat: Mat.None, escogido: false, sp: 18, esencia: { de: "piedra", n: 1 } },
+  { id: "hueso_suena", nombre: "hueso que suena", puntos: 3, causa: "hueso que suena, que avisa", tinte: Tinte.Hueso, dura: 120, mat: Mat.None, escogido: false, sp: 19, esencia: { de: "profundidad", n: 1 } },
+  { id: "escama_no_arde", nombre: "escama que no arde", puntos: 3, causa: "escama que no arde", tinte: Tinte.Obsidiana, dura: 260, mat: Mat.None, escogido: false, sp: 20, esencia: { de: "fuego", n: 1 } },
+  { id: "musgo_vivo", nombre: "musgo vivo", puntos: 0, causa: "musgo vivo de cornamusgo", tinte: Tinte.Fibra, dura: 100, mat: Mat.None, escogido: false, sp: 14 },
+  { id: "pluma", nombre: "pluma de zahorillo", puntos: 1, causa: "pluma de zahorillo, que guía la flecha", tinte: Tinte.Fibra, dura: 100, mat: Mat.None, escogido: false, sp: 11 },
+  { id: "cuerno_espiral", nombre: "cuerno espiral", puntos: 3, causa: "cuerno espiral de albadón", tinte: Tinte.Hueso, dura: 300, mat: Mat.None, escogido: false, sp: 21, conNombre: true, esencia: { de: "cielo", n: 2 } },
+  { id: "crin_blanca", nombre: "crin blanca", puntos: 3, causa: "crin blanca de albadón", tinte: Tinte.Fibra, dura: 200, mat: Mat.None, escogido: false, sp: 21, conNombre: true, esencia: { de: "cielo", n: 1 } },
+  { id: "restos_grande", nombre: "restos de una Grande", puntos: 3, causa: "restos de una Grande", tinte: Tinte.Hueso, dura: 300, mat: Mat.None, escogido: false, sp: -1, conNombre: true },
 ];
 export const MAT_PIEDRA = 0, MAT_HUESO = 16, MAT_FIBRA = 17, MAT_ARCILLA = 18, MAT_BARRO = 19, MAT_CHAMOTA = 20, MAT_PIEL = 21, MAT_MIMBRE = 22;
 export const MAT_CUERO = 23, MAT_MADERA = 24, MAT_TELA = 25;
+/** Fase 8e, tramo C5: el primer material de criatura (los 17 de MATERIALES_CRIATURA van de 28 a 44). */
+export const MAT_CRIATURA_DESDE = 28;
 
 /** Índice de material de objeto de una piedra del mapa (-1 si esa piedra no se talla). */
 export const MATERIAL_DE_MAT: Readonly<Record<number, number>> = Object.fromEntries(

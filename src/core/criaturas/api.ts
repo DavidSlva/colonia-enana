@@ -622,6 +622,8 @@ export interface CriaturasVista {
   version?: number;
   /** 8e (C2): la crianza de los animales del nivel visible que se pueden criar o ya son criados (por ranura). */
   crianza?: CrianzaAnimal[];
+  /** 8e (C2, vista en 3D, agregado opcional): corrales, velario, cintas, domas y "Armar velario". */
+  crianzaMapa?: CrianzaMapa;
 }
 
 /** 8e (C2): el botón de crianza de un animal ("Criar" o "Soltar", con su porqué si no se puede) y, si es criado, lo suyo. */
@@ -629,6 +631,20 @@ export interface CrianzaAnimal {
   id: number;
   vinculo: VinculoVista;
   criado?: { nombre: string; dueno: string; uso: UsoCriado; arisco: boolean; porque: string };
+}
+
+/** C2 (vista de la crianza en 3D): lo que va en el mapa. Todo es chico (≤ 6 criados, un corral por nivel, un velario). */
+export interface CrianzaMapa {
+  /** Corrales de todos los niveles, de a 3: x, y, z. */
+  corrales: number[];
+  /** El velario: x, y, z, madejas que esperan (vacío si no hay). */
+  velario: number[];
+  /** Los criados: su ranura (`F_ID`), especie, persona del dueño (−1 de todos: cinta ocre), arisco (cinta gris) y días sin comer. */
+  criados: { ranura: number; sp: number; persona: number; arisco: boolean; hambre: number }[];
+  /** Domas en curso: ranura, especie, días hechos y días que pide (el cornamusgo, tres). */
+  domas: { ranura: number; sp: number; dias: number; de: number }[];
+  /** "Armar velario" donde está cada velatriz (sin velario) o brasilla criada del nivel visible, con su porqué si no se puede. */
+  velarioAqui: { ranura: number; puede: boolean; porque?: string }[];
 }
 
 // ─── La orden del jugador ({ type: "criatura" }) ─────────────────────────────────────────────────────────────────

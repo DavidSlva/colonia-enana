@@ -42,3 +42,12 @@ MODELOS.push(secuelas, guerra);
 // 8e, tramo C6: rastros, nidos, velos y las Grandes armadas por piezas (src/tres/modelos/criaturas.ts).
 import { criaturas } from "./criaturas";
 MODELOS.push(criaturas);
+
+// 8e, tramo C2 (vista de la crianza): el corral, el velario, la doma en curso y la luz viva (src/tres/modelos/crianza.ts;
+// la cinta del criado con el color de su dueño la pone fauna.ts con `colorCinta`).
+import { crianza } from "./crianza";
+MODELOS.push(crianza);
+
+// 8e, tramo C5: el foso junto a la boca y la campana de hueso (src/tres/modelos/criaturas-oficios.ts).
+import { criaturasOficios } from "./criaturas-oficios";
+MODELOS.push(criaturasOficios);

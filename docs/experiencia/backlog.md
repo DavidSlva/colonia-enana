@@ -1670,3 +1670,10 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 
 - ✅ **9g · Sucesos raros de guerra y la crónica de la guerra** · M · **Hecho (2026-12-24, rama `fase9-g`).** Once sucesos con causa de la 9a, 9b, 9d, C1 y MD1 (`src/content/rarezas3.ts`, `src/core/events/rarezas/guerra.ts`), con cadenas que se guardan y entran en las ganas por `GanasRarasHook`; batallas con nombre en la lengua, epítetos y el capítulo de cada guerra (familia `guerra:`). Pruebas en `guerra.test.ts` (cada "¿Por qué?" se vuelve a evaluar al salir la carta).
 - **9g-2 · Pendiente:** "Los dos hermanos" y el momento "Hermano contra hermano" (esperan a 9e); "El jefe que huyó primero" (jefe de clan vivo); "La hoja que pidieron" (Hierro); "El estandarte en la ruina" (ruinas de la 8b); la huella con guerra de 100 semillas en `huella.slow.test.ts` (batería de Actions); captura de la carta en el celular cuando haya una demo de guerra con choque.
+
+## Criaturas fantásticas · tramo C5 (24 de diciembre de 2026)
+
+- ✅ (rama `criaturas-c5`) **C5 · Materiales, saber, oficios y sucesos raros** · M · materiales al final de `MATERIALES` con esencia, Rastreo / Trampa de foso / Cera de sello (y Campana de hueso, Trato con bestias en `SABER_FUTURO`), `criaturas/oficios.ts`, `CriaturasChoqueHook`, cinco sucesos raros con gancho. **CA:** `criaturas/oficios.test.ts`, la de `seVe` y la de los sucesos raros.
+- **C5b · El precio de lo raro** · S · cláusula en `comercio/valor.ts` para la materia de criatura (la seda, la cera, el cuerno espiral). Depende de C5.
+- **C5c · Piel blanca y escama en las piezas** · M · la piel blanca como abrigo de la 6g y la quitina y la escama en placa como armadura de la 9c (formas que acepten esos materiales). Depende de C5 y 9c.
+- **C5d · Piezas con nombre de criatura** · S · el cuerno espiral, la crin blanca y los restos de una Grande como piezas con nombre (`conNombre`) al cazarlas (C4).
