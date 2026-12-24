@@ -1040,3 +1040,17 @@ OBJ_FUERA.push(OBJ_FOSO, OBJ_CAMPANA);
  */
 export const OBJ_CARBONERA = 61, OBJ_HORNO_FUNDIR = 62, OBJ_MOLDE = 63, OBJ_FUELLE = 64, OBJ_ESCORIAL = 86;
 OBJ_FUERA.push(OBJ_CARBONERA, OBJ_HORNO_FUNDIR, OBJ_MOLDE, OBJ_FUELLE, OBJ_ESCORIAL);
+
+/**
+ * Fase 10, tramo 10a: el campo `primeraVez` de los saberes de las eras 3 a 6 ("{n}" = quien lo usa) llena su tira de
+ * primera vez sin escribirla en content/vista.ts (que va en el bundle de la pantalla y no debe cargar los saberes); la
+ * crónica es la misma frase con el nombre completo.
+ */
+for (const d of DESCUBRIMIENTOS) {
+  const t = d.primeraVez;
+  if (!t || PRIMERA_VEZ[d.id]) continue;
+  (PRIMERA_VEZ as Record<string, { tira: (a: string) => string; cronica: (a: string) => string }>)[d.id] = {
+    tira: (a) => t.replace("{n}", a),
+    cronica: (a) => `${t.replace("{n}", a)}.`,
+  };
+}

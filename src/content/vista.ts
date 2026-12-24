@@ -266,16 +266,3 @@ export const MUDAR_NO = {
   sinLugar: "No hay otro lugar libre junto al fuego para llevarlo.",
 } as const;
 
-/**
- * Fase 10, tramo 10a: el campo `primeraVez` de los saberes de las eras 3 a 6 ("{n}" = quien lo usa) llena su tira de
- * primera vez sin escribirla aquí; la crónica es la misma frase con el nombre completo.
- */
-import { DESCUBRIMIENTOS } from "./saber";
-for (const d of DESCUBRIMIENTOS) {
-  const t = d.primeraVez;
-  if (!t || PRIMERA_VEZ[d.id]) continue;
-  (PRIMERA_VEZ as Record<string, { tira: (a: string) => string; cronica: (a: string) => string }>)[d.id] = {
-    tira: (a) => t.replace("{n}", a),
-    cronica: (a) => `${t.replace("{n}", a)}.`,
-  };
-}

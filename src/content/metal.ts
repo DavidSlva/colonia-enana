@@ -242,7 +242,7 @@ export const METAL = {
   carbonera: {
     titulo: "Carbonera",
     texto: (humo: number, pct: number, quien: string, sinCuidarH: number) =>
-      `Humo ${HUMO_NOMBRE[humo]}: ${HUMO_DICE[humo]} Va ${pct} %.${quien ? ` La cuida ${quien}.` : ""}${sinCuidarH > 0 ? ` Lleva ${sinCuidarH} h sin que nadie abra y tape sus agujeros.` : ""}`,
+      `Humo ${HUMO_NOMBRE[humo]}. ${HUMO_DICE[humo]} Lleva el ${pct} % de la tanda.${quien ? ` La cuida ${quien}.` : ""}${sinCuidarH > 0 ? ` Lleva ${sinCuidarH} h sin que nadie abra y tape sus agujeros.` : ""}`,
     vacia: (leña: number, quiere: number) => `Apagada. Hay ${leña} de leña dormida guardada; la colonia quiere ${quiere}.`,
     olvidada: "Nadie recuerda cómo se duerme la leña: queda como una mancha negra en el suelo.",
     empieza: (quien: string) => `${quien} arma una carbonera: tapa la leña con tierra y deja agujeros para el humo.`,
@@ -267,7 +267,7 @@ export const METAL = {
       porque: "La colonia sabe fundir cobre, tiene mena y leña dormida, y no tiene horno.",
     },
     texto: (estado: string) => estado,
-    espera: (falta: string) => `Frío. ${falta}`,
+    espera: (falta: string) => `Frío: ${falta}`,
     funde: (metal: string, h: number, quien: string, sopla: string) => `Funde ${metal}: faltan ${h} h. Funde ${quien || "nadie todavía"}; sopla ${sopla || "nadie todavía"}.`,
     pide: (metal: string, falta: string) => `Listo para fundir ${metal}: ${falta}`,
     faltaFundidor: "falta quien sepa fundir.",

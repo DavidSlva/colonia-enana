@@ -1590,9 +1590,6 @@ export class SaberModule implements SaberApi {
     this.ensure(Math.max(this.people.count, p + 1));
     this.setKnown(p, d);
     this.seen[p] = 1;
-    // 10a: dado a mitad de la vuelta del día, que la cuenta lo vea (si no, el cierre del día lo da por perdido).
-    if (this.carriers[d] === 0) this.carriers[d] = 1;
-    if (this.accCarriers[d] === 0) this.accCarriers[d] = 1;
     if (this.state[d] !== SaberEstado.Sabido) {
       this.state[d] = SaberEstado.Sabido;
       this.recover[d] = 0;

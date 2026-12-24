@@ -41,6 +41,8 @@ function armar(sim: Sim, ids: string[], cobre = 20): void {
       if (d !== undefined) s.darSaber(ag.nameId[a], d);
     }
   }
+  // Una vuelta entera del saber ya: lo dado cuenta con sus portadores (si no, el cierre del día lo da por perdido).
+  s.run();
   const sa = stoneAgeOf(sim)!;
   sa.fuel = Math.max(sa.fuel, 60);
   // Una hoguera encendida (la carbonera y el horno se ponen a unos pasos del fuego más viejo).
@@ -89,7 +91,6 @@ describe("10a · el Bronce en el núcleo", () => {
 
   it("la carbonera humea blanco, gris y azulado, y da leña dormida", () => {
     const sim = nueva();
-    correr(sim, 1);
     armar(sim, [...BASE, "carbon_lena"]);
     const humos = new Set<number>();
     correr(sim, 6, (s) => {
@@ -111,7 +112,6 @@ describe("10a · el Bronce en el núcleo", () => {
 
   it("la carbonera sin cuidar echa humo negro y arde entera, con su causa", () => {
     const sim = nueva(2026, "caotico");
-    correr(sim, 1);
     armar(sim, [...BASE, "carbon_lena"]);
     const mo = metalOf(sim)!;
     // Nadie la cuida: el trabajo no hace nada.
@@ -130,7 +130,6 @@ describe("10a · el Bronce en el núcleo", () => {
 
   it("funde cobre con su carta y su humo; sin estaño el bronce no sirve todavía; con estaño sale el pico de bronce", () => {
     const sim = nueva();
-    correr(sim, 1);
     armar(sim, [...BASE, ...BRONCE, "bronce"]);
     const mo = metalOf(sim)!;
     mo.lenaDormida = 20;
@@ -193,12 +192,12 @@ describe("10a · el Bronce en el núcleo", () => {
 
   it("la carbonera se aprende ayudando (taller), no de maestro y aprendiz", () => {
     const sim = nueva(11);
-    correr(sim, 1);
     armar(sim, BASE);
     const s = saberOf(sim)!;
     const ag = sim.agents;
     const p0 = ag.nameId[0];
     s.darSaber(p0, IDX.get("carbon_lena")!);
+    s.run();
     const mo = metalOf(sim)!;
     let ayudas = 0;
     correr(sim, 10, () => {
@@ -212,7 +211,6 @@ describe("10a · el Bronce en el núcleo", () => {
 
   it("cuesta poco por tick", () => {
     const sim = nueva(99);
-    correr(sim, 1);
     armar(sim, [...BASE, ...BRONCE]);
     const mo = metalOf(sim)!;
     let ms = 0;
