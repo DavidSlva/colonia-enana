@@ -35,9 +35,9 @@ describe("se acomodan solos: la condición de la fase", () => {
   it("desde el día 10, sin órdenes, al menos 9 de cada 10 duermen en su propio lugar (varias semillas)", () => {
     const pct: string[] = [];
     // Un juego desquiciado (2026-12-24): en clásico llegan los rezagados y los forasteros aunque falte comida para el
-    // invierno, y los recién llegados duermen en el suelo hasta su jergón (89 % en estas semillas). La condición de la
-    // fase (9 de cada 10 con la misma gente) se mide en calmo; en clásico, con los que llegan, 8 de cada 10.
-    for (const [dif, min] of [["calmo", 9], ["clasico", 8]] as const)
+    // invierno; la colonia les tiende el jergón antes de su primera noche (`Motivo.Llegada`), así que la condición de
+    // la fase es la misma en las dos: 9 de cada 10. Calmo va como prueba aparte, con la misma gente de siempre.
+    for (const [dif, min] of [["calmo", 9], ["clasico", 9]] as const)
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10 });
       registerSystems(sim, { dificultad: dif });

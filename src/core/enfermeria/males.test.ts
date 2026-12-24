@@ -52,14 +52,14 @@ function brote(seed: number, dif: DificultadId, n: number, dias: number, o: { cu
   const aviso = new Map<number, number>();
   for (let k = 0; k < n; k++) enfermarDe(sim, sim.agents.nameId[k], "tos", "La trajo la caravana que volvió de los Durnak, donde hubo peste");
   let tope = 0;
-  let vivos = sim.agents.alive;
+  let sobra = -Infinity; // enfermos menos la mitad de la colonia de ese momento (≤ 0: nunca más de la mitad)
   for (let t = 0; t < dias * DIA; t++) {
     sim.step();
     for (const c of sim.cards) if (c.source === "herida:fiebre" && c.personId !== undefined && !aviso.has(c.personId)) aviso.set(c.personId, sim.tick);
     tope = Math.max(tope, e.males.e.size);
-    vivos = Math.max(vivos, sim.agents.alive);
+    sobra = Math.max(sobra, e.males.e.size - Math.floor(Math.max(8, sim.agents.alive) / 2));
   }
-  return { sim, e, muertos, aviso, tope, vivos };
+  return { sim, e, muertos, aviso, tope, sobra };
 }
 
 describe("enfermería E4: las enfermedades y aislar", () => {
@@ -77,8 +77,9 @@ describe("enfermería E4: las enfermedades y aislar", () => {
           expect(m.why).toMatch(/A su edad/);
         }
         for (let k = 1; k < r.muertos.length; k++) expect(r.muertos[k].t - r.muertos[k - 1].t).toBeGreaterThanOrEqual(DIA);
-        // La mitad de la colonia (en clásico llegan refugiados aunque haya hambre: la colonia puede pasar de 8).
-        expect(r.tope).toBeLessThanOrEqual(Math.floor(r.vivos / 2));
+        // Como antes, nunca más de 4 (la mitad de los 8 de partida); si la colonia creció (en clásico llegan refugiados
+        // aunque haya hambre), la mitad de la colonia de ese momento.
+        expect(r.sobra).toBeLessThanOrEqual(0);
         total += r.muertos.length;
       }
       res[dif] = total;

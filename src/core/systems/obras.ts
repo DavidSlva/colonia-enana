@@ -379,6 +379,9 @@ interface SavedBlock {
   slot: number[];
   suelo: number[];
   corro?: number[];
+  /** Un juego desquiciado (2026-12-24): ranuras de recién llegados sin lugar todavía, y el mayor nombre visto. */
+  nuevo?: number[];
+  pv?: number;
   prohibidas: number[];
   vetadas: [number, number][];
   propias: number;
@@ -568,6 +571,14 @@ export class Obras {
   slot = new Int32Array(0);
   suelo = new Uint8Array(0);
   corro = new Uint8Array(0);
+  /**
+   * Un juego desquiciado (2026-12-24): 1 = llegó a la colonia (forastero, rezagado, rescatado) y todavía no durmió en
+   * su lugar. Su hogar pide jergón esa misma tarde (como los fundadores, `Motivo.Llegada`) en vez de esperar dos noches
+   * en la piedra: en clásico llegan más, también en hambruna. `pidVisto` es el mayor nombre visto (al principio, todos
+   * los de la partida): un nombre nuevo es alguien que llegó o nació (los niños no piden: duermen con los suyos).
+   */
+  nuevo = new Uint8Array(0);
+  pidVisto = -1;
   /** Zonas "No aquí" (casillas) y casillas vetadas por Quitar hasta un tick. */
   prohibidas = new Set<number>();
   vetadas = new Map<number, number>();
@@ -697,6 +708,9 @@ export class Obras {
     const f = new Uint8Array(n);
     f.set(this.suelo);
     this.suelo = f;
+    const nv = new Uint8Array(n);
+    nv.set(this.nuevo.subarray(0, Math.min(this.nuevo.length, n)));
+    this.nuevo = nv;
     const r = new Uint8Array(n);
     r.set(this.corro);
     this.corro = r;
@@ -714,6 +728,11 @@ export class Obras {
     const pid = this.sim.agents.nameId[a];
     if (this.slot[a] !== pid) {
       this.slot[a] = pid;
+      // Los fundadores ya los cubre `LLEGADA.dias`; después, un nombre que nunca se vio es alguien que llegó.
+      // La primera vez cuentan como vistos todos los nombres de la partida (también los N1).
+      if (this.pidVisto < 0) this.pidVisto = this.sim.names.length - 1;
+      this.nuevo[a] = pid > this.pidVisto && this.sim.tick >= LLEGADA.dias * TICKS_PER_DAY ? 1 : 0;
+      if (pid > this.pidVisto) this.pidVisto = pid;
       this.cama[a] = -1;
       this.suelo[a] = 0;
       this.corro[a] = 0;
@@ -840,6 +859,7 @@ export class Obras {
     if (bed >= 0 && bed === sim.agents.pos[a]) {
       this.suelo[a] = 0;
       this.lejos[a] = 0;
+      this.nuevo[a] = 0;
       this.propias++;
       const o = this.byPos.get(this.cama[a]);
       const pid = sim.agents.nameId[a];
@@ -1916,13 +1936,18 @@ export class Obras {
       const l = owners.get(head);
       if (!l) {
         let quien = -1,
-          noches = 0;
-        for (let j = 0; j < nm; j++)
+          noches = 0,
+          llego = false;
+        for (let j = 0; j < nm; j++) {
           if (this.suelo[ms[j]] > noches) {
             noches = this.suelo[ms[j]];
             quien = ag.nameId[ms[j]];
           }
+          if (this.nuevo[ms[j]] === 1 && v.stg[ms[j]] !== 0) llego = true;
+        }
         if (noches >= NOCHES_SUELO) v.want.push({ head, quien, noches, elder, size, motivo: Motivo.Suelo, hi: i });
+        // Un juego desquiciado (2026-12-24): los que llegan después también tienen su jergón antes de la noche.
+        else if (llego) v.want.push({ head, quien: head, noches: nm, elder, size, motivo: Motivo.Llegada, hi: i });
         // Los fundadores llegaron sin lugar (REV6A-07): la primera tarde la colonia les tiende el corro, sin esperar a
         // que duerman dos noches en la piedra. La necesidad se mide igual: no tienen lugar y cae la noche.
         else if (this.sim.tick < LLEGADA.dias * TICKS_PER_DAY) v.want.push({ head, quien: head, noches: nm, elder, size, motivo: Motivo.Llegada, hi: i });
@@ -3905,6 +3930,8 @@ export class Obras {
       slot: Array.from(this.slot.subarray(0, n)),
       suelo: Array.from(this.suelo.subarray(0, n)),
       corro: Array.from(this.corro.subarray(0, n)),
+      ...(this.pidVisto >= 0 ? { pv: this.pidVisto } : {}),
+      ...(this.nuevo.subarray(0, n).some((x) => x === 1) ? { nuevo: Array.from(this.nuevo.subarray(0, n)) } : {}),
       prohibidas: Array.from(this.prohibidas).sort((x, y) => x - y),
       vetadas: Array.from(this.vetadas.entries())
         .filter(([, t]) => t > this.sim.tick)
@@ -3994,7 +4021,11 @@ export class Obras {
     this.corro = new Uint8Array(0);
     this.lejos = new Uint8Array(0);
     this.lejosF = new Uint8Array(0);
+    this.nuevo = new Uint8Array(0);
     this.ensure();
+    const nuevo = o.nuevo ?? [];
+    // Sin `pv` (partida de antes): el mayor nombre de las ranuras guardadas; nadie cuenta como recién llegado.
+    this.pidVisto = typeof o.pv === "number" ? o.pv | 0 : o.slot.reduce((m, x) => Math.max(m, x | 0), -1);
     const n = Math.min(o.cama.length, o.slot.length, o.suelo.length, this.cama.length);
     const corro = o.corro ?? [];
     for (let a = 0; a < n; a++) {
@@ -4002,6 +4033,7 @@ export class Obras {
       this.slot[a] = o.slot[a] | 0;
       this.suelo[a] = Math.max(0, Math.min(255, o.suelo[a] | 0));
       this.corro[a] = Math.max(0, Math.min(255, (corro[a] ?? 0) | 0));
+      this.nuevo[a] = (nuevo[a] ?? 0) === 1 ? 1 : 0;
     }
     this.prohibidas = new Set(o.prohibidas.filter(ok));
     this.vetadas = new Map(o.vetadas.filter((p) => Array.isArray(p) && ok(p[0])).map((p) => [p[0], p[1] | 0] as [number, number]));
@@ -4247,6 +4279,8 @@ export function parseObrasBlob(buf: ArrayBuffer): SavedBlock {
     slot: arr(o.slot),
     suelo: arr(o.suelo),
     corro: arr(o.corro),
+    ...(Array.isArray(o.nuevo) ? { nuevo: arr(o.nuevo) } : {}),
+    ...(typeof o.pv === "number" ? { pv: o.pv } : {}),
     prohibidas: arr(o.prohibidas),
     vetadas: Array.isArray(o.vetadas) ? (o.vetadas as [number, number][]) : [],
     propias: num(o.propias, 0),
