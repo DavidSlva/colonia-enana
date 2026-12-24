@@ -60,8 +60,12 @@ import {
   type TramoTriage,
   type Desenlace,
 } from "./api";
-import { atender, lineaAtencion, TRATAR_E1, type Lugar, type Mano, type Tratar } from "./atencion";
+import { atender, lineaAtencion, type Lugar, type Mano, type Tratar } from "./atencion";
 import { ordenarFila, type EnFila } from "./triage";
+import { Muertes } from "./muerte";
+import { Tratamientos, type Eleccion } from "./tratar";
+import type { Injury } from "../events/state";
+import type { ClaseHerida } from "./api";
 import * as T from "../../content/enfermeria";
 
 const DIA = TICKS_PER_DAY;
@@ -164,6 +168,10 @@ interface Saved {
   asino: number;
   noAntes: [number, number];
   dichos: number;
+  /** E3 (muerte.ts): heridas de muerte abiertas [persona, t0, hasta, de, propio, antes quien, antes a quién]. */
+  m?: unknown[];
+  /** E2 (tratar.ts): opcional; un bloque sin él empieza de cero. */
+  e2?: import("./tratar").GuardadoE2;
 }
 
 const modules = new WeakMap<Sim, Enfermeria>();
@@ -196,9 +204,13 @@ export class Enfermeria {
   version = 0;
   /** Las zonas del jugador (`zonasOf(sim)` de Z1, al instalar); sin ellas, todo deducido. */
   zonas: ZonasApi = ZONAS_NULA;
-  /** La costura con E2: qué tratamiento hace quien atiende. */
-  tratar: Tratar = TRATAR_E1;
+  /** E2 (tratar.ts): clases de herida, tratamientos, pilas de musgo y tablillas, secuelas y muletas. */
+  readonly e2: Tratamientos = new Tratamientos(this);
+  /** La costura con E2: qué tratamiento hace quien atiende (E2 por defecto; `TRATAR_E1` es lo de antes). */
+  tratar: Tratar = (q, clase, conHierba, lugar) => this.e2.tratar(q, clase, conHierba, lugar);
   readonly hook: EnfermeriaHook;
+  /** E3 (muerte.ts): el desenlace de la herida de muerte, su tramo del triage, desangrarse y la causa que se lee. */
+  readonly muerte: Muertes;
   private registrado = false;
   private camaEn = new Map<number, Cama>();
 
@@ -208,10 +220,21 @@ export class Enfermeria {
     readonly pf: PathFinder,
   ) {
     const self = this;
+    this.muerte = new Muertes(sim, {
+      rec: (p) => self.rec.get(p),
+      agente: (p) => self.agentOf(p),
+      sabenCurar: () => self.sabenCurar(),
+      hayCama: () => self.camas.length > 0,
+      activar: (p) => {
+        self.activar();
+        self.recDe(p);
+      },
+    });
     this.hook = {
       atencion: (p) => self.rec.get(p)?.a ?? null,
-      desenlace: (p, de, _h, propuesta) => self.desenlace(p, de, propuesta),
-      secuelaDe: (_p, propuesta) => propuesta,
+      desenlace: (p, de, h, propuesta, acompanan) => self.muerte.desenlace(p, de, h, propuesta, acompanan),
+      secuelaDe: (p, propuesta) => self.e2.secuelaDe(p, propuesta),
+      deMuerte: (p, de, hasta) => self.muerte.deMuerte(p, de, hasta),
     };
   }
 
@@ -334,7 +357,16 @@ export class Enfermeria {
     const [roll, pct, re] = r.cr;
     r.cr = null;
     if (re || !r.a) return true;
-    return roll < riesgoComplica(pct, r.a.puntos);
+    return roll < riesgoComplica(this.e2.pctAlMirar(p, pct), r.a.puntos);
+  }
+
+  /** E2: la clase de la herida recién hecha (heridas.ts, `anotarHerida`). */
+  anotar(p: number, inj: Injury, grave: boolean, nueva: boolean, clase: ClaseHerida | undefined, origen: string): void {
+    this.e2.anotar(p, inj, grave, nueva, clase, origen);
+  }
+  /** E2: la mordida se complica el doble. */
+  pctComplica(p: number, pct: number): number {
+    return this.e2.pctComplica(p, pct);
   }
 
   riesgoFiebre(p: number, hearth: boolean, elder: boolean): number {
@@ -367,7 +399,12 @@ export class Enfermeria {
     return [T.FALTO_MUERTE.torpe(primerNombre(this.sim, r.a.quien), T.GRADO_NOMBRE[r.a.grado], r.a.falto)];
   }
 
-  /** E1: el desenlace de la herida de muerte NO mata (eso es E3); dice qué se hizo, con cláusulas verdaderas. */
+  /** E3: la muerte por fiebre, con la misma frase que la herida de muerte (muerte.ts). */
+  porqueFiebre(p: number, origen: string, sinHoguera: boolean, anciano: boolean): string {
+    return this.muerte.porqueFiebre(p, origen, sinHoguera, anciano, this.rec.get(p)?.qf ?? -1);
+  }
+
+  /** E1 (lo de antes, sin matar): dice qué se hizo, con cláusulas verdaderas. El gancho usa el de E3 (`muerte`). */
   desenlace(p: number, de: string, propuesta?: string): Desenlace {
     const causa: string[] = [];
     if (de) causa.push(fmt(T.CARTA_MUERTE.hirio, { d: de }));
@@ -427,13 +464,16 @@ export class Enfermeria {
       const a = this.agentOf(p);
       if (a < 0 || ag.tier[a] !== Tier.Detailed) continue;
       this.activar();
-      this.recDe(p);
+      const rr = this.recDe(p);
+      this.e2.ver(p, i, rr.d);
       if (i.g >= 1 && !this.quiere) {
         this.quiere = true;
         this.version++;
       }
     }
     if (!this.act) return;
+    // E2: lo que sanó deja (o no) su secuela según cómo se trató.
+    this.e2.pasada();
     // Lo que sanó o murió se suelta.
     for (const [p, r] of this.rec) {
       const i = inj.get(p);
@@ -446,6 +486,7 @@ export class Enfermeria {
       if (this.primero === p) this.primero = -1;
       this.version++;
     }
+    this.muerte.pasada();
     this.validarEnvios();
     this.validarPedidos();
     if ((now % DIA) === DIA_TICK) this.delDia();
@@ -537,7 +578,8 @@ export class Enfermeria {
       const r = this.rec.get(p);
       if (!r || i.u <= now) continue;
       let tramo: TramoTriage | null = null;
-      if (i.g >= 2) tramo = "muerte";
+      const hm = this.muerte.horasDeMuerte(p);
+      if (i.g >= 2 || hm >= 0) tramo = "muerte";
       else if (i.f !== undefined && (r.qf < 0 || now - r.ta >= FIEBRE_OTRA)) tramo = "fiebre";
       else if (i.g === 1 && (!r.a || this.aLaCama(p, r))) tramo = "grave";
       else if (i.g === 0 && !r.a) tramo = "leve";
@@ -548,7 +590,7 @@ export class Enfermeria {
           const d = DESCUBRIMIENTOS.findIndex((x) => x.id === id);
           if (d >= 0 && sab.knows(p, d)) unico = true;
         }
-      out.push({ persona: p, tramo, horas: -1, nino: (people?.lifeStage?.(p) ?? 1) === 0, saberUnico: unico, orden: orden++, primero: this.primero === p });
+      out.push({ persona: p, tramo, horas: tramo === "muerte" ? hm : -1, nino: (people?.lifeStage?.(p) ?? 1) === 0, saberUnico: unico, orden: orden++, primero: this.primero === p });
     }
     return ordenarFila(out);
   }
@@ -691,7 +733,7 @@ export class Enfermeria {
     if (ag.hunger[a] >= HUNGER_EAT) animo -= 3;
     if (people.mood(quien) < -30) animo -= 5;
     const mano: Mano = { nombre: primerNombre(sim, quien), medicina: people.skillLevel(quien, SKILL_MEDICINA), animo };
-    const trat = this.tratar(quien, i.k ?? null, this.conHierba() && IDX_HIERBA >= 0 && (saberOf(sim)?.knows(quien, IDX_HIERBA) ?? false));
+    const trat = this.tratar(quien, i.k ?? null, this.conHierba() && IDX_HIERBA >= 0 && (saberOf(sim)?.knows(quien, IDX_HIERBA) ?? false), lugar);
     const suerte = sim.stream(FLUJO_ENFERMERIA).int(17) - 8;
     const at = atender(quien, Math.floor(sim.tick / DIA) + 1, mano, lugar, trat, suerte);
     r.a = at;
@@ -699,12 +741,14 @@ export class Enfermeria {
     if (i.f !== undefined) r.qf = Math.max(r.qf, at.puntos);
     i.q = at.puntos;
     i.t = sim.tick;
+    if ("gastaMusgo" in trat) this.e2.aplicar(p, i, at, trat as Eleccion, a);
     // La sangre ensucia la manta de la cama de curar donde se atendió una grave.
     const c = this.camaEn.get(t);
     if (c && i.g >= 1) c.mancha = Math.min(MANCHA_MAX, c.mancha + 1);
     // Una leve bien atendida sana antes (hasta un cuarto de lo que le quedaba).
     if (i.g === 0) i.u -= Math.floor(((i.u - sim.tick) * at.puntos) / 400);
     people.addXp(quien, SKILL_MEDICINA, XP_ATENCION);
+    this.muerte.alAtender(p, quien);
     if (this.primero === p) this.primero = -1;
     sim.say(T.DICE.atendio(mano.nombre, sim.names[p] ?? "alguien", T.GRADO_NOMBRE[at.grado]));
     this.version++;
@@ -809,6 +853,7 @@ export class Enfermeria {
   /** La pasada del día: lavar las mantas y pedir lo que falta. */
   private delDia(): void {
     const sim = this.sim;
+    this.e2.delDia(this.conHierba()); // E2: el musgo que se junta y las muletas
     for (const c of this.camas)
       if (c.mancha > 0 && c.ocupa < 0 && this.aguaCerca(c.pos, AGUA_R)) {
         c.mancha = 0;
@@ -1118,27 +1163,31 @@ export class Enfermeria {
     const a = r.a;
     const tramo: TramoTriage = k >= 0 ? fila[k].tramo : i.g >= 2 ? "muerte" : i.f !== undefined ? "fiebre" : i.g === 1 ? "grave" : "leve";
     let riesgo: string = T.RIESGO.sana;
-    if (i.f !== undefined) riesgo = T.RIESGO.fiebre;
+    const quedan = this.muerte.quedan(p);
+    if (quedan >= 0) riesgo = quedan <= 6 * HORA ? T.RIESGO.noche : T.RIESGO.horas.replace("{h}", String(Math.ceil(quedan / HORA)));
+    else if (i.f !== undefined) riesgo = T.RIESGO.fiebre;
     else if (i.w !== undefined) riesgo = T.RIESGO.vigilar;
     else if (i.g >= 1 && !a) riesgo = T.RIESGO.esta_mal;
     const causas = a ? [lineaAtencion(a)] : [r.qf < 0 && i.f !== undefined && r.ta >= 0 ? T.SIN_ATENDER_HOY : T.SIN_ATENDER];
+    const mi = this.e2.mirar(p, i, a);
     return {
       persona: p,
       nombre: sim.names[p] ?? "",
-      gravedad: (i.g >= 2 ? 2 : i.g) as 0 | 1 | 2,
+      gravedad: (i.g >= 2 || quedan >= 0 ? 2 : i.g) as 0 | 1 | 2,
       clase: i.k ?? null,
       mal: null,
       grado: a ? a.grado : null,
       causas,
       falto: a ? a.falto : "",
       riesgo,
-      pct: -1,
+      pct: mi ? mi.pct : -1,
       tramo,
       lugar: k,
       atiende: e ? sim.agents.nameId[e.a] : -1,
       primero: this.primero === p,
-      quedan: -1,
+      quedan,
       atiendeNombre: e ? primerNombre(sim, sim.agents.nameId[e.a]) : a ? primerNombre(sim, a.quien) : undefined,
+      pide: mi?.pide || undefined,
     };
   }
 
@@ -1148,7 +1197,8 @@ export class Enfermeria {
       const f = this.ficha(p);
       if (f) heridos.push(f);
     }
-    return { version: this.version, heridos, cuartos: this.cuartos() };
+    const sec = this.e2.vistaSecuelas();
+    return { version: this.version, heridos, cuartos: this.cuartos(), ...(sec.length ? { secuelas: sec } : {}) };
   }
 
   /** La tarjeta de la casilla: el rincón, una cama de curar o lo pedido (con lo que se puede hacer), o null. */
@@ -1186,6 +1236,9 @@ export class Enfermeria {
       asino: this.asino,
       noAntes: this.noAntes,
       dichos: this.dichos,
+      e2: this.e2.guardar(),
+      // E3: las heridas de muerte abiertas, solo si hay (sin ellas el bloque es el de E1 byte a byte).
+      ...(this.muerte.m.size ? { m: this.muerte.guardar() } : {}),
     };
     const u8 = new TextEncoder().encode(JSON.stringify(b));
     return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
@@ -1217,6 +1270,8 @@ export class Enfermeria {
     this.asino = n(o.asino) & 3;
     this.noAntes = [n(o.noAntes?.[0]), n(o.noAntes?.[1])];
     this.dichos = n(o.dichos);
+    this.muerte.cargar(o.m);
+    this.e2.cargar(o.e2);
     this.rehacerCamas();
     this.act = true;
     this.registrar();
@@ -1244,6 +1299,8 @@ export function parseEnfermeriaBlob(buf: ArrayBuffer): Saved {
     asino: typeof o.asino === "number" ? o.asino : 0,
     noAntes: Array.isArray(o.noAntes) ? (o.noAntes as [number, number]) : [0, 0],
     dichos: typeof o.dichos === "number" ? o.dichos : 0,
+    e2: o.e2,
+    ...(Array.isArray(o.m) ? { m: o.m } : {}),
   };
 }
 

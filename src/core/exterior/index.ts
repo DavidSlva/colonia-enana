@@ -644,7 +644,7 @@ export class Exterior {
       const a = this.primerAdulto();
       if (ev && a >= 0) {
         const p = sim.agents.nameId[a];
-        injure(ev.ctx, p, false, "hueste");
+        injure(ev.ctx, p, false, "hueste", "corte");
         line += ` ${HUESTE.herido(sim.names[p] ?? "Alguien")}`;
       }
     }

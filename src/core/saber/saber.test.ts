@@ -65,7 +65,7 @@ describe("saber: contenido", () => {
     const asent = DESCUBRIMIENTOS.filter((d) => d.era === "asentamiento");
     expect(asent.length).toBeGreaterThanOrEqual(12);
     // Fase 7b, tramo 2: 21 con "Marcha larga"; la 6g tramo 2 suma cinco (E1–E4, E9) y la 7c los suyos (diseño, "Comercio": C1 a C4). La 6g tramo 3 suma E10 y E17.
-    expect(asent.length).toBeLessThanOrEqual(41); // 8e C5: Rastreo, Trampa de foso, Cera de sello. 8e C2: Amansar, Velario, Seguir al zahorillo. 7c tramo 2: "Los que van" (C4); quedan C1 a C3. 6g tramo 3: E5 a E8
+    expect(asent.length).toBeLessThanOrEqual(45); // Enfermería E2: Hueso derecho, Hilo en la carne, Agua que hirvió y Mirar antes de tocar. 8e C5: Rastreo, Trampa de foso, Cera de sello. 8e C2: Amansar, Velario, Seguir al zahorillo. 7c tramo 2: "Los que van" (C4); quedan C1 a C3. 6g tramo 3: E5 a E8
     expect(new Set(asent.map((d) => d.domain)).size).toBeGreaterThanOrEqual(6);
     expect(asent.filter((d) => d.key).length).toBeGreaterThanOrEqual(6);
     expect(asent.some((d) => d.requires.some((g) => g.length > 1))).toBe(true); // rutas alternativas

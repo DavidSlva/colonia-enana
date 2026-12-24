@@ -231,3 +231,90 @@ export const FICHA = {
   espera: (k: number) => (k === 0 ? "Es el próximo en la fila" : `Hay ${k} antes en la fila`),
   primeroHecho: "Lo atienden primero: lo pediste tú",
 } as const;
+
+// ─── Tramo E3 (2026-12-24): la muerte que decide la atención ─────────────────────────────────────────────────────────
+
+/**
+ * Las cláusulas de la causa de una muerte por herida (herida de muerte o fiebre), todas verdaderas en el momento: qué lo
+ * hirió, qué se hizo (o que nadie llegó), qué faltó y a quién se atendió antes. Se unen con "; " en una sola frase que
+ * va tras "murió de sus heridas." en la carta y queda en la ficha y la crónica ("¿Por qué?").
+ */
+export const MUERTE = {
+  hirio: (d: string) => `Lo hirió ${d}`,
+  nadie: (cuanto: string) => `nadie llegó a atenderlo en ${cuanto}`,
+  atendio: (c: string, cuanto: string, hecho: string, g: string) => `${c} lo atendió a ${cuanto} (${hecho}; atención ${g})`,
+  campo: (c: string, g: string) => `${c} lo atendió en el camino (atención ${g})`,
+  campoNadie: "lejos de casa, nadie sabía curar",
+  faltaba: (x: string) => `faltaba ${x}`,
+  antes: (c: string, n: string) => `${c} estaba con ${n}`,
+  sinCurandero: "nadie en la colonia sabía curar",
+  sinCama: "no había cama de curar",
+  /** El origen dicho en una sola palabra (la vuelta de la marcha, la hueste). */
+  origenCorto: (o: string) => (o === "guerra" ? "Volvió herido de la guerra" : o === "hueste" ? "Lo hirió la hueste" : `Lo hirió ${o}`),
+  // La fiebre (heridas.ts): la misma frase, con lo que pasó en la herida.
+  fiebre: "la herida se le infectó y la fiebre no cedió",
+  fiebreAtendio: (c: string, g: string) => `${c} la atendió durante la fiebre (atención ${g})`,
+  fiebreAntes: (c: string, g: string) => `${c} la atendió al principio (atención ${g}), pero nadie durante la fiebre`,
+  fiebreNadie: (cuanto: string) => `nadie la atendió en ${cuanto}`,
+  sinHoguera: "no había una hoguera encendida",
+  anciano: "A su edad, las heridas sanan mal.",
+  /** "a las 3 horas", "en 9 horas", "en 3 días". */
+  horas: (h: number) => (h === 1 ? "1 hora" : `${h} horas`),
+  dias: (d: number) => (d === 1 ? "1 día" : `${d} días`),
+} as const;
+
+/** La carta del corte que se desangra (caótico, `Dificultad.desangra`): pasa a herida de muerte, con su aviso. */
+export const DESANGRA = {
+  titulo: (n: string) => `${n} se desangra`,
+  texto: (nombre: string, h: number) =>
+    `Nadie le apretó el corte a ${nombre} y no deja de sangrar. Le quedan unas ${h} horas: que lo atienda quien sea, aunque solo sepa lavar y apretar.`,
+  causa: "Un corte grave que nadie apretó en dos horas.",
+  dice: (n: string) => `${n} se desangra: nadie le apretó el corte.`,
+  salvado: (n: string) => `${n} dejó de sangrar y vive, pero queda grave.`,
+} as const;
+
+// ─── Tramo E2 (2026-12-24): tratamientos, saberes de curar y secuelas ────────────────────────────────────────────────
+
+/** Lo que pedía y no se supo hacer (va en "faltó alguien que supiera {x}"). */
+export const NO_SUPO: Readonly<Record<ClaseHerida, string>> = {
+  corte: "coser el corte",
+  hueso: "entablillar",
+  golpe: "",
+  quemadura: "curar la quemadura",
+  mordida: "lavar la mordida",
+  punta: "sacar la punta",
+};
+
+/** La barra, con los tratamientos nuevos. */
+export const DICE_E2 = {
+  musgo: (c: string, n: number) => `${c} juntó musgo de herida (${n} manojos en el rincón).`,
+  tablilla: (c: string, n: string) => `${c} le puso una tablilla a ${n}.`,
+  cosio: (c: string, n: string) => `${c} le cosió el corte a ${n}.`,
+  derecho: (n: string) => `El hueso de ${n} soldó derecho: no cojea.`,
+  muleta: (c: string, n: string) => `${c} talló una muleta para ${n}.`,
+} as const;
+
+/** Las secuelas que deja una herida según cómo se trató (E8), en la barra, la crónica y el pensamiento. */
+export const SECUELA_E2 = {
+  cojera: { dice: (n: string) => `${n} cojea: el hueso soldó torcido.`, pensamiento: "Cojea desde que se rompió el hueso" },
+  mano: { dice: (n: string) => `${n} quedó con la mano torpe: la mordida se le pudrió.`, pensamiento: "La mano no le responde" },
+  cara: { dice: (n: string) => `${n} lleva una cicatriz grande: nadie le cosió el corte.`, pensamiento: "Lleva una cicatriz grande" },
+  ojo: { dice: (n: string) => `${n} perdió un ojo.`, pensamiento: "Le falta un ojo" },
+} as const;
+
+/** La ficha de salud con Mirar antes de tocar: qué necesita y cuánto riesgo (E-V9). */
+export const MIRAR = {
+  pct: (p: number) => `Riesgo: ${p} de cada 100`,
+  sabe: (c: string) => `${c} sabe mirar la herida antes de tocarla`,
+} as const;
+
+/** Lo que dice la ficha de la secuela y de la muleta. */
+export const FICHA_E2 = {
+  conMuleta: (autor: string) => `Anda con la muleta que le talló ${autor}`,
+  sinMuleta: "Cojea: todavía no tiene muleta",
+} as const;
+
+/** Momentos y crónica de las primeras veces que no son de un saber (la primera muleta). */
+export const MOMENTO_E2 = {
+  muleta: { nombre: "La primera muleta", tira: (c: string, n: string) => `${c} talla la primera muleta, para ${n}` },
+} as const;

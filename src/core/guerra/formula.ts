@@ -8,7 +8,7 @@
  * Costo: todo es O(n) en los luchadores del frente (sin ordenar, sin caminos) más O(golpes), y los golpes de un lance
  * no pasan del frente del que los recibe.
  */
-import type { DificultadId } from "../../content/dificultad";
+import { dificultadDe, type DificultadId } from "../../content/dificultad";
 import {
   HORAS_HERIDA_MUERTE,
   LANCES,
@@ -158,7 +158,10 @@ export function herida(rng: Azar, grado: Grado, dificultad: DificultadId): Herid
   if (grado === "grave") return { grado, avisoHoras: 0, enElActo: false, secuela: rng.int(FORMULA.secuelaDe) === 0 };
   if (dificultad === "calmo") return { grado: "grave", avisoHoras: 0, enElActo: false, secuela: true };
   if (dificultad === "caotico" && rng.int(100) < FORMULA.enElActoPct) return { grado, avisoHoras: 0, enElActo: true, secuela: false };
-  const horas = HORAS_HERIDA_MUERTE.min + rng.int(HORAS_HERIDA_MUERTE.max - HORAS_HERIDA_MUERTE.min + 1);
+  // La tirada se hace siempre (mismo flujo); el plazo nunca baja del aviso mínimo de la dificultad (E3,
+  // `Dificultad.muerteAvisoMin`): en clásico, 24 horas (David, 2026-12-24: "Normal, deberian ser 24").
+  const tiro = HORAS_HERIDA_MUERTE.min + rng.int(HORAS_HERIDA_MUERTE.max - HORAS_HERIDA_MUERTE.min + 1);
+  const horas = Math.min(HORAS_HERIDA_MUERTE.max, Math.max(tiro, dificultadDe(dificultad).muerteAvisoMin));
   return { grado, avisoHoras: horas, enElActo: false, secuela: false };
 }
 

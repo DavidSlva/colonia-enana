@@ -19,7 +19,8 @@ import type { EventsCtx } from "./ctx";
 import { ROLE_INDEX, skillIndex } from "./conditions";
 import { fillText } from "./text";
 import { MAX_DYN_THOUGHTS, type Injury } from "./state";
-import { woundInflicted } from "./heridas";
+import { woundInflicted, anotarHerida } from "./heridas";
+import type { ClaseHerida } from "../enfermeria/api";
 import * as fx from "./mapfx";
 import { arrivalOrigin } from "../world";
 import { MIGRANTE_DE } from "../../content/mundo";
@@ -71,7 +72,7 @@ export function addMoodThought(ctx: EventsCtx, p: number, label: string, value: 
  * Hiere a `p`. Una grave puede complicarse con fiebre y, sin cuidados, matar (heridas.ts, REV3-07); `origen` es la
  * frase con lo que la causó, para la carta. Una segunda herida grave antes de sanar la complica siempre.
  */
-export function injure(ctx: EventsCtx, p: number, grave: boolean, origen = ""): void {
+export function injure(ctx: EventsCtx, p: number, grave: boolean, origen = "", clase?: ClaseHerida): void {
   if (grave && ctx.safetyNet) grave = false;
   const days = grave ? 4 : 2;
   const until = ctx.tick + days * TICKS_PER_DAY;
@@ -82,6 +83,7 @@ export function injure(ctx: EventsCtx, p: number, grave: boolean, origen = ""): 
   const next: Injury = reopened ? cur! : { g: grave ? 1 : 0, u: 0 };
   next.u = Math.max(until, active ? cur!.u : 0);
   ctx.st.injuries.set(p, next);
+  anotarHerida(ctx, p, next, grave, !reopened, clase, origen); // enfermería E2: la clase (sin ella, nada)
   if (grave) {
     ctx.st.dayLoss = true;
     ctx.st.adapt += Math.round(DIRECTOR_PRESETS.adaptacion.porHeridaGrave * 1000);
@@ -168,7 +170,7 @@ export function applyEffect(ctx: EventsCtx, e: Efecto, run: EffectRun): void {
       else if (e.cambio === "veta") r = fx.veta(ctx, a, e.radio, run.rng);
       else if (e.cambio === "hueco") r = fx.hueco(ctx, a, e.radio, run.rng);
       else r = fx.setas(ctx, e.radio, run.rng);
-      for (const p of r.trapped) if (!run.actors.includes(p)) injure(ctx, p, false);
+      for (const p of r.trapped) if (!run.actors.includes(p)) injure(ctx, p, false, "", e.cambio === "derrumbe" ? "hueso" : "golpe");
       run.vars.cantidad ??= String(r.tiles);
       break;
     }

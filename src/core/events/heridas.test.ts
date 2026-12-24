@@ -95,7 +95,10 @@ describe("heridas que se complican (REV3-07)", () => {
     expect(dead.length).toBeLessThan(8);
     const why = people.card(dead[0]).death!.why!;
     expect(why).toMatch(/garrón/);
-    expect(why).toMatch(/no había una hoguera encendida y nadie en la colonia sabía de medicina/);
+    // E3: con la enfermería, la misma frase que la herida de muerte (qué la hirió; qué pasó; quién la atendió o que
+    // nadie; qué faltó; la hoguera).
+    expect(why).toMatch(/la herida se le infectó y la fiebre no cedió; .*no había una hoguera encendida\./);
+    expect(why).toMatch(/nadie la atendió|la atendió/);
     const alive = [...Array(8).keys()].filter((p) => !dead.includes(p));
     for (const p of alive) expect(ev.state.injuries.get(p)?.f).toBeUndefined();
   });

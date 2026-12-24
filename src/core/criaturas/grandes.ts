@@ -70,6 +70,7 @@ import {
   type SitioParaGrande,
 } from "./grandes-gen";
 import { faunaFantasticaOf } from "./fauna";
+import { claseDeArmaGrande } from "../enfermeria/clases";
 
 export const GRANDES_FORMAT = 1;
 /** Celdas del mundo desde su guarida hasta donde mira la colonia (la historia: "salen a lo que tienen a 6 celdas"). */
@@ -878,7 +879,7 @@ export class Grandes implements CriaturasApi {
       const ag = sim.agents;
       for (let k = 0; k < ag.count; k++) if (ag.tier[k] === Tier.Detailed && ag.activity[k] !== Activity.Dead) sim.people?.addThought(ag.nameId[k], "nadie_durmio");
     }
-    if (mod) injure(mod.ctx, p, gp.grave, `Fue ${nombreCompleto(g)}. ${cause}`);
+    if (mod) injure(mod.ctx, p, gp.grave, `Fue ${nombreCompleto(g)}. ${cause}`, claseDeArmaGrande(g.arma));
     sim.people?.addThought(p, "susto_bestia");
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Ataque, i: gp.grave ? 2 : 1, a: p, s: B, n: gp.grave ? 1 : 0 });
     if (gp.grave)
@@ -1166,9 +1167,10 @@ export class Grandes implements CriaturasApi {
           continue;
         }
         this.hm.push([gp.persona, sim.tick + Math.max(6, gp.avisoHoras) * TICKS_POR_HORA, sim.tick, id]);
-        if (mod) injure(mod.ctx, gp.persona, true, de);
+        if (mod) injure(mod.ctx, gp.persona, true, de, claseDeArmaGrande(g.arma));
+        this.st.enfermeria.deMuerte?.(gp.persona, de, sim.tick + Math.max(6, gp.avisoHoras) * TICKS_POR_HORA); // E3: primero en el triage
         sim.addCard({ title: corto(`Herido de muerte`, 32), text: corto(GRANDE.heridaMuerte(this.persona(gp.persona), n), 230), options: [], personId: gp.persona, gravity: "mala", source: "herida:fiebre", cause: corto(de, 120) });
-      } else if (mod) injure(mod.ctx, gp.persona, gp.grado === "grave", de);
+      } else if (mod) injure(mod.ctx, gp.persona, gp.grado === "grave", de, claseDeArmaGrande(g.arma));
     }
     e.heridas += bajas;
     if (e.heridas >= VIDA[g.tamano]) {
@@ -1206,7 +1208,7 @@ export class Grandes implements CriaturasApi {
     const d = this.st.enfermeria.desenlace(p, de, horas, GRANDE.secuela);
     const a = (sim.people instanceof People ? sim.people.agentOf[p] : -1) ?? -1;
     if (d.muere && this.dif.grandeMata && a >= 0) {
-      kill(sim, this.st, a, "sus heridas", [de, ...d.causa].join(" "));
+      kill(sim, this.st, a, "sus heridas", d.porque || [de, ...d.causa].join(" "));
       return;
     }
     const mod = eventsOf(sim);

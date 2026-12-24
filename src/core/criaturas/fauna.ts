@@ -399,7 +399,7 @@ export class FaunaFantastica {
     const by = `${Art(def.name)} ${def.name}`;
     const cause = `${como} ${this.porque(sp)}`;
     const mod = eventsOf(sim);
-    if (mod) injure(mod.ctx, pid, grave, `Fue el ataque de ${by.toLowerCase()}. ${cause}`);
+    if (mod) injure(mod.ctx, pid, grave, `Fue el ataque de ${by.toLowerCase()}. ${cause}`, "mordida");
     sim.people?.addThought(pid, "ataque_fiera");
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Ataque, i: grave ? 2 : 1, a: pid, s: by, n: grave ? 1 : 0 });
     const s = this.stone;

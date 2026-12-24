@@ -101,3 +101,16 @@ export const secuelas: Modelo3D = {
     }
   },
 };
+
+// ─── Enfermería E2 (2026-12-24): las secuelas que dejó la enfermería (`Snapshot.enfermeria.secuelas`) ─────────────────
+// La vista de la enfermería llega solo con el resumen: se guarda la última que trajo algo. La de la 9b gana (va antes).
+let secEnf: readonly number[] = [];
+let secEnfVista: unknown = null;
+fuenteSecuelas((f, out) => {
+  const v = (f.snap as { enfermeria?: { secuelas?: number[] } }).enfermeria;
+  if (v && v !== secEnfVista) {
+    secEnfVista = v;
+    secEnf = v.secuelas ?? [];
+  }
+  for (let k = 0; k + 1 < secEnf.length; k += 2) if (!out.has(secEnf[k])) out.set(secEnf[k], secEnf[k + 1]);
+});

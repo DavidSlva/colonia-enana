@@ -160,8 +160,9 @@ describe("EZ0 · textos base", () => {
 });
 
 describe("EZ0 · dificultad y vista", () => {
-  it("la muerte por desatención: calmo no, clásico apagado hasta la pregunta 17, caótico sí", () => {
-    expect([dificultadDe("calmo"), dificultadDe("clasico"), dificultadDe("caotico")].map((d) => d.muerteDesatencion)).toEqual([false, false, true]);
+  it("la muerte por desatención: calmo no, clásico sí con 24 horas (pregunta 17, David 2026-12-24), caótico sí", () => {
+    expect([dificultadDe("calmo"), dificultadDe("clasico"), dificultadDe("caotico")].map((d) => d.muerteDesatencion)).toEqual([false, true, true]);
+    expect(dificultadDe("clasico").muerteAvisoMin).toBe(24);
     for (const d of DIFICULTADES) expect(typeof d.muerteDesatencion, d.id).toBe("boolean");
   });
 

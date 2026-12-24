@@ -94,6 +94,7 @@ import { lance, aguante, aguanteInicial, cede, cabezas, fuerzaLuchador } from ".
 import { DEFENSA_DIF, DEF, GUARDIA_DE, GUARDIA_NOMBRE, NIVELES_GUARDIA, OBRA_DEF, SECUELA, SECUELAS, type DefensaDif, type DefensaObraTipo, type NivelGuardia, type SecuelaTipo } from "../../content/defensa";
 import { DIFICULTAD_POR_DEFECTO, type DificultadId } from "../../content/dificultad";
 import { adultos, valentia, hijosChicos, nuestros, grupoEnemigo, esperar, lugarDe, ENEMIGO, type Espera } from "./choque";
+import { claseDeOrigen } from "../enfermeria/clases";
 import { FaseHostil, marchaDe, campDe, frenteDe, ticksAlCamp, posEnemigo, TICKS_POR_PASO, DIBUJA_MAX, type Hostil, type Marcha } from "./hostiles";
 
 export { FaseHostil, type Hostil } from "./hostiles";
@@ -1176,9 +1177,9 @@ export class Defensa {
       arm.salvo(a);
       gl = { ...gl, grado: "grave", avisoHoras: 0, enElActo: false };
     }
-    if (gl.grado === "leve") injure(ev, p, false, gl.de);
+    if (gl.grado === "leve") injure(ev, p, false, gl.de, claseDeOrigen(gl.de) ?? "golpe");
     else if (gl.grado === "grave") {
-      injure(ev, p, true, `Lo hirió ${gl.de} en el choque.`);
+      injure(ev, p, true, `Lo hirió ${gl.de} en el choque.`, claseDeOrigen(gl.de) ?? "golpe");
       sim.say(DEF.graveFiebre(this.nombreDe(p), gl.de));
       if (gl.secuela) this.secuela(p);
     } else {
@@ -1198,6 +1199,8 @@ export class Defensa {
         cause: DEF.muerteCausa(gl.de),
       });
       this.muertes.push({ p, a, t0: sim.tick, t: sim.tick + horas * HORA, de: gl.de, card });
+      // E3: desde aquí va primero en el triage de la enfermería (tramo "muerte").
+      this.enfermeria().deMuerte?.(p, gl.de, sim.tick + horas * HORA);
       // La familia va a su lado (pensamiento de los suyos).
       const lin = sim.people?.lineage?.(p);
       if (lin) for (const q of [lin.mother, lin.father, ...lin.children]) if (q >= 0) addMoodThought(ev, q, `${this.nombreDe(p).split(" ")[0]} está malherido`, -12, 2 * DAY);
@@ -1258,7 +1261,7 @@ export class Defensa {
         continue;
       }
       this.muertos++;
-      muerePorHerida(ev, a, x.p, DEF.muerteWhy(x.de, d.causa));
+      muerePorHerida(ev, a, x.p, d.porque || DEF.muerteWhy(x.de, d.causa));
     }
     this.muertes = quedan;
   }
