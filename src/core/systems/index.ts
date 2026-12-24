@@ -78,6 +78,7 @@ import { installCaravanas } from "../comercio/caravana";
 import { installCiudades, parseCiudadesBlob, CIUDADES_BLOB } from "../ciudades";
 import { CRONICA_BLOB } from "../cronica/api";
 import { installSociedad } from "../sociedad";
+import { installDioses } from "../dioses";
 import { IDIOMA_BLOB } from "../cronica/api";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
@@ -184,6 +185,8 @@ export interface RegisterOptions {
    * dureza del director si `events` no los trae; al cargar manda lo guardado. Sin ella, clásico (lo de antes).
    */
   dificultad?: DificultadId;
+  /** "Magia y dioses" (MD1): false = sin dioses (las pruebas que comparan con la partida de antes, T2). */
+  dioses?: boolean;
   /** Fase 8: false apaga el mundo exterior (rumores, huestes, refugiados). */
   exterior?: false;
 }
@@ -383,5 +386,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   }
   // Fase 6g: una partida vieja migra sus herramientas a piezas cuando ya está todo cargado (también el estado vivo).
   elaboracionOf(sim)?.alCargar();
+  // "Magia y dioses", MD1 (src/core/dioses): los espíritus que despiertan. Al final de todo (después del estado vivo):
+  // su bloque "dioses" nace solo cuando hay algo que guardar y así queda en el mismo lugar del archivo al cargarlo.
+  if (opts.events !== false && opts.dioses !== false) installDioses(sim, st, opts.dificultad);
   return pf;
 }

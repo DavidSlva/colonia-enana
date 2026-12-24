@@ -228,6 +228,8 @@ interface LejCtx {
   cuentas: Map<number, number>;
   /** Tramo 3: lo que la ley del rito resta (≤ 0). */
   ley: number;
+  /** "Magia y dioses" (MD1): el dios de la doctrina despierto ("su dios despertó", −10), o null. */
+  dios: { n: number; texto: string } | null;
 }
 
 interface Ronda {
@@ -407,6 +409,8 @@ export class Sociedad implements ObjetosConDueno {
   version = 0;
   /** Tramo 3: las leyes, las clases y el gobierno (src/core/sociedad/leyes.ts), o null. */
   leyHook: LeyGanchos | null = null;
+  /** "Magia y dioses" (MD1, src/core/dioses): lo que el dios despierto de un credo suma a la lejanía; null sin dioses. */
+  diosLejania: ((espiritu: number) => { n: number; texto: string } | null) | null = null;
 
   constructor(private readonly sim: Sim) {}
 
@@ -1525,6 +1529,7 @@ export class Sociedad implements ObjetosConDueno {
       exigidos: new Set(this.exigidos),
       cuentas: this.cuentas(adultos),
       ley: this.leyHook?.lejaniaLey() ?? 0,
+      dios: this.diosLejania?.(c0.e) ?? null,
     };
   }
 
@@ -1564,6 +1569,7 @@ export class Sociedad implements ObjetosConDueno {
     if (ctx.voz >= 0 && ctx.voz !== p && ctx.vozPat === pat && pat !== ctx.e) add(-15, () => FE.lejos.vozSuya);
     if (ctx.rito) add(-10, () => FE.lejos.rito);
     if (ctx.ley) add(ctx.ley, () => FE.lejos.ley);
+    if (ctx.dios) add(ctx.dios.n, () => ctx.dios!.texto);
   }
 
   /** Mito más contado de un espíritu (el que la gente sabe) y lo que manda su costumbre. */

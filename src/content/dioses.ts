@@ -215,3 +215,130 @@ export const PROFANACIONES = {
   vender: "Vender una reliquia consagrada ofende a {dios}.",
   sierva: "Es sierva de {dios}: matarla es profanación.",
 } as const;
+
+// ---------------------------------------------------------------------------------------------
+// MD1 (los dioses que despiertan, src/core/dioses/index.ts): lo que el motor dice además de lo de arriba.
+// Variables como arriba; {n} es un número, {res} una cosa ("5 de piedra").
+// ---------------------------------------------------------------------------------------------
+
+/** Lo que cuesta expiar, por esfera (lo que pide su ofrenda): recurso del almacén y cuánto. */
+export const EXPIAR_COSTO: Readonly<Record<Esfera, { recurso: "piedra" | "mineral" | "comida" | "lena" | "hueso" | "cuero"; n: number }>> = {
+  piedra: { recurso: "piedra", n: 6 },
+  fuego: { recurso: "lena", n: 6 },
+  muerte: { recurso: "comida", n: 4 },
+  profundidad: { recurso: "mineral", n: 3 },
+  agua: { recurso: "comida", n: 3 },
+  hongos: { recurso: "comida", n: 6 },
+  oscuridad: { recurso: "lena", n: 3 },
+  cielo: { recurso: "hueso", n: 2 },
+  montana: { recurso: "piedra", n: 4 },
+  sueno: { recurso: "cuero", n: 2 },
+};
+
+export const RECURSO_NOMBRE: Readonly<Record<string, string>> = {
+  piedra: "de piedra", mineral: "de mineral", comida: "raciones", lena: "de leña", hueso: "de hueso", cuero: "de cuero",
+};
+
+export const DIOSES_MD1 = {
+  /** Carta del aviso: las líneas de debajo (≤ causa). */
+  avisoCosto: "Expiar cuesta {res}. Arreglarlo es deshacer la causa. Dejarlo es aceptar el castigo.",
+  avisoSinCarta: "{dios} está ofendido: {ofensa}. Lo cobrará en {d} días.",
+  expiado: "Se ofrendó a {dios}: {res}. Dio la ofensa por saldada.",
+  expiarNo: "No alcanza para la ofrenda a {dios}: hace falta {res}.",
+  arreglando: "La colonia va a arreglarlo para {dios}: {arreglo}.",
+  arreglado: "{dios} vio que se arregló: {ofensa}",
+  sigue: "{dios} sigue ofendido: la causa sigue ahí.",
+  dejado: "Se dejó estar. {dios} cobrará lo suyo.",
+  /** Quién decidió la opción sola. */
+  decideReza: "{a.nombre}, que reza por todos, eligió expiar.",
+  decideVoz: "La Voz eligió por todos.",
+  decideConsejo: "El consejo de los mayores decidió la expiación.",
+  /** Señales con causa (≤ causa). */
+  contento: "{dios} está contento: {causa}.",
+  enojado: "{dios} está enojado: {causa}.",
+  /** Súplica: opciones (≤ opción) y lo que queda (≤ causa). */
+  suplicaSi: "Pedirle a {dios}",
+  suplicaNo: "No pedir",
+  suplicaPor: { hambre: "el hambre", peste: "la peste en los bancales", hueste: "la hueste a las puertas", sequia: "la sequía" } as Record<string, string>,
+  suplicaTexto: "Por {crisis}, la colonia puede pedirle a {dios} un milagro. El precio es un voto: {que}.",
+  suplicaDormido: "Por {crisis}, la colonia puede suplicarle a {dios}. Todavía duerme: la súplica lo acerca a despertar.",
+  suplicada: "La colonia le suplicó a {dios} por {crisis}.",
+  /** Votos (≤ causa). */
+  votoTemplo: "un templo en un año",
+  votoCosecha: "diez raciones de la primera cosecha",
+  votoCumplido: "Se cumplió la promesa a {dios}: {que}.",
+  /** El milagro (carta y crónica). */
+  milagroTexto: "{dios} respondió a la súplica: {milagro}",
+  /** Avatar. */
+  avatarTitulo: "{dios} anda entre nosotros",
+  avatarTexto: "{dios} tomó su forma, {forma}, y anduvo un día por la colonia. {que}",
+  avatarPor: { templo: "Lo llamó su primer templo.", profanado: "Vino por su templo profanado.", era: "Vino a ver el paso de era." } as Record<string, string>,
+  /** Lejanía de la fe (sociedad): "Su dios despertó" (≤ causa). */
+  lejosDespierto: "su dios despertó",
+  /** La línea honesta del evento natural (con un dios despierto). */
+  natural: "Causa natural. Los creyentes lo leen como señal de {dios}.",
+  /** Tomar partido: el ánimo (≤ etiquetaAnimo). */
+  animo: {
+    milagro: "Vio el milagro de {dios}",
+    pesadillas: "Pesadillas: los muertos inquietos",
+    sinSueno: "Noches sin sueño",
+    frio: "Se comió frío: el fuego no prende",
+    agrio: "El agua del pozo está agria",
+    rayo: "El rayo seco asustó a todos",
+    roca: "Teme que la roca se cierre",
+    favor: "Siente el favor de {dios}",
+    buenMorir: "El duelo pesa menos",
+    buenSueno: "Durmió con buenos sueños",
+    guardado: "Se siente guardado en lo oscuro",
+    canto: "Cantó para {dios}",
+    setas: "Setas en la cama",
+    piedraCanta: "La piedra cantó toda la noche",
+    polillas: "Lo siguen las polillas",
+    pozoColor: "El agua cambió de color",
+    celosNoche: "No durmió: celos de {dios}",
+    partidoSi: "{dios} estuvo de su lado",
+    partidoNo: "El dios estuvo del lado del otro",
+    dobleFilo: "Un regalo con su problema",
+    aire: "El aire pesa en la galería",
+  },
+  /** Descansos (rests): lo que dice la ficha mientras dura (≤ causa). */
+  descanso: { velar: "Vela para {dios}", perdido: "Se perdió en las galerías", aire: "Salió del aire viciado" },
+  /** El porqué de lo desquiciado (≤ causa). */
+  porqueAntojo: "{dios} es caprichoso: se le antojó.",
+  porqueCelos: "{dios} es celoso: le dieron a {otro}.",
+  porqueGeneroso: "{dios} es generoso: dio de más.",
+  porquePartido: "{dios} tiene fuerza para meterse: {a.nombre} es su devoto.",
+  porqueFe: "{a.nombre} es quien más le reza.",
+  /** El dios que se duerme y el que se pasa de credo (≤ causa). */
+  pasoCredo: "Se pasaron {n} del credo de {dios}.",
+  /** Lo que se ve en la luz (≤ causa): la veta que se muestra y lo de abajo. */
+  vetaVista: "La veta de mineral brilla a {n} casillas del altar.",
+  abajoVisto: "Abajo, a {n} casillas, se ve lo que esconde la roca.",
+  nadaVisto: "{dios} buscó qué mostrar y no halló nada cerca.",
+  /** "¿Por qué?" del despertar (≤ causa). */
+  porqueDespierta: [
+    "Es el de la doctrina: {credo}.",
+    "Tiene altar desde hace {n} días.",
+    "Lo sostienen {n} creyentes.",
+    "Su favor llegó a {n}.",
+    "La colonia le suplicó en la crisis.",
+  ],
+  /** El panel (≤ causa). */
+  panel: {
+    ofende: "Lo ofende",
+    dio: "Dio",
+    cobro: "Cobró",
+    votos: "Votos",
+    ofensas: "Ofensas pendientes",
+    avisoEn: "castigo en {d} días",
+    sinAviso: "sin aviso todavía",
+    poder: "Poder",
+    favor: "Favor",
+    creyentes: "Creyentes",
+    reza: "Reza por todos",
+    nadieReza: "Nadie reza por todos: sin ruego ni rito de perdón, solo ofrenda o arreglo.",
+    dormidos: "Los que duermen",
+    despierta: "Para despertar le faltan",
+    falta: { credo: "ser el de la doctrina o de un credo", altar: "altar desde hace un año", creyentes: "{n} creyentes", favor: "favor de 30 o una súplica", dias: "{n} días con todo junto" } as Record<string, string>,
+  },
+} as const;

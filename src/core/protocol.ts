@@ -370,6 +370,8 @@ export interface TileMsg {
   ruina?: string;
   /** Ficha 15 (systems/plano.ts): la zona del plano de la colonia de la casilla (la pantalla la muestra con la capa 🗺). */
   plano?: PlanoTile;
+  /** "Magia y dioses" (MD1): lo que ofendería a un dios despierto tocar esta casilla (antes del toque), o ausente. */
+  dios?: string;
 }
 
 /** Respuesta a la vista previa del menú 🔨 (query "construir"): el rectángulo pedido y lo que pasaría. */
@@ -889,6 +891,18 @@ export interface PantheonMsg {
   espiritus: SpiritView[];
   creyentes: number;
   escepticos: number;
+  /** "Magia y dioses" (MD1): los dioses despiertos y lo que les falta a los que juntan días; sin dioses, ausente. */
+  dioses?: DiosesPanel;
+}
+
+type DiosesVistaP = import("./dioses/api").DiosesVista;
+
+/** MD1: lo que muestra el panel "Dioses y espíritus" (src/client/dioses-ui.ts). */
+export interface DiosesPanel extends DiosesVistaP {
+  /** Nombre de quien reza por todos ("" = nadie). */
+  rezaNombre: string;
+  /** Los espíritus de un credo que todavía no despiertan y lo que les falta. */
+  faltas: { espiritu: number; nombre: string; falta: string[]; dias: number }[];
 }
 
 /** Un difunto en la lista de colonos (REV3-03): sigue ahí después del entierro. */

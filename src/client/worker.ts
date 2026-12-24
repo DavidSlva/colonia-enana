@@ -4,6 +4,7 @@
  */
 import { demoExterior } from "./exterior-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
+import { diosesOf } from "../core/dioses";
 import { sociedadOf } from "../core/sociedad";
 import { demoSociedad } from "./sociedad-demo";
 import { Sim, CARD_TIMEOUT, type SimEvent } from "../core/sim";
@@ -400,6 +401,8 @@ function snapshot(): void {
     const tz0 = Math.max(0, tres.z0), tz1 = Math.min(m.d - 1, tres.z1);
     const tAg = agentesEntre(tz0 * n, (tz1 + 1) * n);
     snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt);
+    const dz = diosesOf(sim!); // MD1 → MD5: altares, luces y avatar del nivel pedido
+    if (dz && dz.st.dioses.length) snap.tres.dioses = dz.foto(tz0, tz1);
   }
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
@@ -752,7 +755,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (msg.what === "hitos") post({ type: "hitos", list: hitosView(sim) });
       else if (msg.what === "tradition") post({ type: "tradition", ...traditionView(sim) });
       else if (msg.what === "sociedad") post({ type: "sociedad", view: sociedadOf(sim)?.view() ?? null });
-      else if (msg.what === "pantheon") post({ type: "pantheon", ...pantheonView(sim) });
+      else if (msg.what === "pantheon") post({ type: "pantheon", ...pantheonView(sim), ...diosesPanel(sim) });
       else if (msg.what === "graves") post({ type: "graves", list: gravesOf(sim) });
       else if (msg.what === "world") {
         const mod = worldOf(sim);
@@ -1498,6 +1501,8 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   if (sot) out.sociedad = sot;
   const plt = planoOf(s)?.tile(i); // ficha 15: la zona del plano
   if (plt) out.plano = plt;
+  const diosT = diosesOf(s)?.tarjeta(i); // MD1: lo que ofendería a un dios despierto, antes del toque
+  if (diosT) out.dios = diosT;
   const no = ob?.zonaProhibida(i);
   if (no) out.noObras = no;
   return out;
@@ -2026,4 +2031,15 @@ function addSaberEra(snap: Snapshot): void {
   const ch = saberFeed.next(sim!);
   if (ch.saber !== undefined) snap.saber = ch.saber;
   if (ch.era !== undefined) snap.era = ch.era;
+}
+
+// ---------------------------------------------------------------- "Magia y dioses" (MD1)
+
+/** El panel 🗿 con los dioses (solo si alguno junta días o despertó: si no, el panel es el de siempre). */
+function diosesPanel(s: Sim): { dioses?: import("../core/protocol").DiosesPanel } {
+  const mod = diosesOf(s);
+  if (!mod || (!mod.st.dioses.length && !mod.st.racha.length)) return {};
+  const v = mod.vista();
+  const r = v.rezaPorTodos;
+  return { dioses: { ...v, rezaNombre: r >= 0 ? (s.names[r] ?? "") : "", faltas: mod.faltas() } };
 }

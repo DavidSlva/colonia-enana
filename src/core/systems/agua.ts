@@ -79,6 +79,7 @@ const CUERDA_IDX = DESCUBRIMIENTOS.findIndex((d) => d.id === "trenzado");
 import { kill } from "./needs";
 import { TICKS_PER_DAY, dateOf } from "../calendar";
 import { HechoTipo } from "../cronica/api";
+import { eventsOf } from "../events";
 import { waterLevel } from "../world/site";
 import { FARM_WATER_RADIUS, FORAGE_SKILL_BONUS_LEVEL } from "./tuning";
 
@@ -873,6 +874,11 @@ export class Agua {
           if (b === n1Basin) delta -= n1Draw;
         }
         this.level[b] = clampInt(before + delta, 0, cap);
+        // "Magia y dioses": el agua que vuelve (un dios del agua): la cuenca no baja de su piso en la sequía.
+        if (delta < 0 && this.level[b] < before) {
+          const piso = this.arcanoPiso(b);
+          if (piso > 0) this.level[b] = Math.max(this.level[b], Math.min(before, piso));
+        }
       }
       this.lastLoss[b] = Math.max(0, before - this.level[b]);
       changed = this.dryCheck(b, before) || changed;
@@ -1012,6 +1018,11 @@ export class Agua {
   /** "la charca", "el río", "la bolsa de agua del nivel −2"… */
   nombre(b: number): string {
     return this.nameOf(b);
+  }
+
+  /** "Magia y dioses" (st.arcano de los eventos): el nivel mínimo de la cuenca en la sequía (0 sin nada). */
+  private arcanoPiso(b: number): number {
+    return eventsOf(this.sim)?.ctx.st.arcano.cuencaPiso(b) ?? 0;
   }
 
   private nameOf(b: number): string {
