@@ -285,16 +285,17 @@ describe("el choque por lances (reglas 8 y 10)", () => {
     return { muertes: ok.length, conAviso: ok.every(Boolean), cartas };
   }
 
-  it("muerte con aviso (prueba 4): sin enfermería nadie muere en ninguna dificultad; con ella, siempre 6 horas después de su carta", () => {
+  it("muerte con aviso (prueba 4): con la enfermería de E3, calmo y clásico (pregunta 17 sin contestar) no mueren; caótico, siempre 6 horas después de su carta", () => {
     let cartas = 0;
     for (const dif of ["calmo", "clasico", "caotico"] as const)
       for (const seed of [41, 42, 43]) {
         const r = duro(seed, dif, false);
-        expect(r.muertes, `${dif} ${seed}`).toBe(0);
+        if (dif === "caotico") expect(r.conAviso, `${dif} ${seed}`).toBe(true);
+        else expect(r.muertes, `${dif} ${seed}`).toBe(0);
         if (dif === "calmo") expect(r.cartas).toBe(0);
         cartas += r.cartas;
       }
-    expect(cartas).toBeGreaterThan(0); // hubo heridas de muerte, y ninguna mató
+    expect(cartas).toBeGreaterThan(0); // hubo heridas de muerte
     let muertes = 0;
     for (const seed of [41, 42, 43, 44]) {
       const r = duro(seed, "caotico", true);

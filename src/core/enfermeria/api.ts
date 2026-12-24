@@ -169,6 +169,12 @@ export interface Desenlace {
   muere: boolean;
   secuela: string | null;
   causa: string[];
+  /**
+   * E3: la causa entera en una frase, lista para ir tras "murió de sus heridas." en la carta, la ficha y la crónica
+   * ("Lo hirió X en el choque; nadie llegó a atenderlo en 9 horas; no había cama de curar."). Con ella, `causa` lleva
+   * las mismas cláusulas sin la primera (qué lo hirió, que quien llama ya dice). Opcional: la nula no la da.
+   */
+  porque?: string;
 }
 
 export interface EnfermeriaHook {
@@ -179,7 +185,13 @@ export interface EnfermeriaHook {
    * horas desde el golpe y `propuesta` la secuela que la 9b propone (si propone una). Nunca toca el estado del azar
    * fuera de FLUJO_ENFERMERIA.
    */
-  desenlace(persona: number, de: string, horasPasadas: number, propuesta?: string): Desenlace;
+  desenlace(persona: number, de: string, horasPasadas: number, propuesta?: string, acompanan?: readonly number[]): Desenlace;
+  /**
+   * E3 (opcional): la 9b y las Grandes avisan al dar una herida de muerte a `persona` en el mapa, con el tick en que
+   * vence su plazo. Desde ahí va primera en el triage (tramo "muerte", el de menos horas antes) hasta que la atiendan.
+   * `acompanan` de `desenlace`: quienes estaban con ella lejos del mapa (la marcha de la 9d), por si alguno sabe curar.
+   */
+  deMuerte?(persona: number, de: string, hasta: number): void;
   /** La 9b propone una secuela ("cojera", "mano torpe", "cicatriz"); la enfermería decide cuál queda. */
   secuelaDe(persona: number, propuesta: string): string;
 }

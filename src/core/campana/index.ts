@@ -659,7 +659,7 @@ export class Campana {
         if (m.graves.some((q) => q[0] === p) || m.muertos.some((q) => q[0] === p)) continue;
         if (g.enElActo) {
           // Caótico: el golpe que podría matar en el acto también lo decide la enfermería (sin E3, no mata).
-          const d = this.st.enfermeria.desenlace(p, g.de, 0, MARCHA.secuela);
+          const d = this.st.enfermeria.desenlace(p, g.de, 0, MARCHA.secuela, m.gente);
           if (d.muere) {
             m.muertos.push([p, conCausa(g.de, d.causa)]);
             m.percances.push(MARCHA.muerteActo(this.nombre(p), contraNombre, g.de));
@@ -759,7 +759,7 @@ export class Campana {
     m.graves = m.graves.filter((q) => {
       if (!todas && now < q[1]) return true;
       const [p, , golpe, de] = q;
-      const d = this.st.enfermeria.desenlace(p, de, Math.floor((now - golpe) / TICKS_POR_HORA), MARCHA.secuela);
+      const d = this.st.enfermeria.desenlace(p, de, Math.floor((now - golpe) / TICKS_POR_HORA), MARCHA.secuela, m.gente);
       if (d.muere) {
         m.muertos.push([p, conCausa(de, d.causa)]);
         m.percances.push(MARCHA.murioAlla(this.nombre(p)));

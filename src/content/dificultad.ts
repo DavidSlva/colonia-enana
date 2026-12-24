@@ -83,9 +83,18 @@ export interface Dificultad {
   /**
    * Enfermería (contrato EZ0; docs/diseno.md, "Cómo esto habilita la muerte", y pregunta abierta 17): ¿la herida de
    * muerte mata a quien nadie atendió a tiempo? Calmo nunca; caótico sí; clásico APAGADO hasta que David responda la
-   * pregunta 17 (si dice que sí, se cambia aquí y no el código). Lo lee E3; hoy nada (y `ENFERMERIA_NULA` no mata).
+   * pregunta 17 (si dice que sí, se cambia aquí y no el código). Lo lee E3 (`enfermeria/muerte.ts`): apagado, la
+   * herida de muerte no mata ni entra en el tramo "muerte" del triage (todo como antes); `ENFERMERIA_NULA` nunca mata.
    */
   muerteDesatencion: boolean;
+  /**
+   * Tramo E3 (src/core/enfermeria/muerte.ts; "Cómo esto habilita la muerte"). Horas que tienen que pasar como mínimo
+   * desde el golpe (con su carta) antes de que una herida de muerte pueda matar: el plazo de la 9b/9d es de 6 a 24 horas
+   * y nunca se muere antes (tampoco "en el acto"): el aviso deja tiempo para salvarlo o despedirlo (cimiento 16).
+   */
+  muerteAvisoMin: number;
+  /** E3: ¿un corte grave que nadie apretó en 2 horas pasa a herida de muerte (con su carta y su plazo)? Solo caótico. */
+  desangra: boolean;
 }
 
 export const DIFICULTADES: readonly Dificultad[] = [
@@ -120,6 +129,8 @@ export const DIFICULTADES: readonly Dificultad[] = [
     escaleraPct: 150,
     grandeMata: false,
     muerteDesatencion: false,
+    muerteAvisoMin: 24,
+    desangra: false,
   },
   {
     id: "clasico",
@@ -152,6 +163,8 @@ export const DIFICULTADES: readonly Dificultad[] = [
     escaleraPct: 100,
     grandeMata: true,
     muerteDesatencion: false,
+    muerteAvisoMin: 6,
+    desangra: false,
   },
   {
     id: "caotico",
@@ -184,6 +197,8 @@ export const DIFICULTADES: readonly Dificultad[] = [
     escaleraPct: 100,
     grandeMata: true,
     muerteDesatencion: true,
+    muerteAvisoMin: 6,
+    desangra: true,
   },
 ];
 
