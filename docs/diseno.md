@@ -6146,6 +6146,43 @@ La fase 10 queda **lista** cuando: (1) cada tramo cumple su "Lista cuando" de la
 2. **¿El horno alto que no se apaga?** Apagarlo lo arruina y se come el bosque. *Recomendación:* sí, como la decisión trascendental de los Gremios: una de las pocas cosas que el jugador enciende sabiendo que no puede volver atrás sin perder.
 3. **¿Conquista con la fase 10?** (era la pregunta 12). *Recomendación:* no todavía; el vasallaje desde el Hierro alcanza para la red de ciudades y la conquista puede ir con la fase 11.
 
+## La colonia que cae y la ruina que queda (2026-12-24, pedido "caos", parte C; ficha de vista, cimiento 19)
+
+David aprobó la pregunta 3 de "Propuesta: un juego desquiciado": una colonia puede caer entera (*Losing is fun*) y queda como ruina en el mundo para otra partida. Es también el desastre 11 de la propuesta: en otra partida alguien encuentra la jarra de Orla entre la ceniza. Código en `src/core/historia/caida.ts`, textos en `src/content/caida.ts`, pantalla en `src/client/caida-ui.ts`. La decisión, con lo que hacen Dwarf Fortress y RimWorld, está en `docs/decisiones.md` ("La colonia que cae").
+
+### Cuándo cae
+
+- **No queda nadie vivo** en la ciudad mirada. Si hay otras ciudades vivas (7b), la partida no termina: sigue en la más poblada (pausada, con la carta "Cayó X") y la caída queda como ruina del mundo. Una ciudad dormida que se queda sin gente sale del pueblo igual (carta, crónica y ruina).
+- **Los vivos se van**: Menú → "🚶 Dejar la colonia" con confirmación (cuántos se van). Solo con una ciudad. La partida termina: no se puede quitar la pausa.
+
+### Lo que ve el jugador al caer (pantalla de la caída, en `#dlg-chapter`)
+
+1. **Título**: "Cayó X" (o "Dejaron X"), año, glosa del nombre. Debajo, quién fue el último y de qué murió ("Erza Raíz fue el último: murió de hambre"), o cuántos se fueron.
+2. **"El último año, en orden"**: como mucho 7 eslabones con icono (🔥 fuego, 🍂 hambre, ⚔ hueste, 🐉 una Grande, 🗣 cisma…), cuándo, cuántos hechos y cuántos murieron, y la frase de la crónica en cursiva. El eslabón que más pesó va en otro color. Las muertes por "sus heridas" o "un accidente" van al fuego, la hueste o la Grande que pasó hasta 3 días antes; si no hubo nada, quedan como heridas o accidente. **Ninguna culpa inventada**: un eslabón sale solo de un hecho anotado o de una muerte con su causa. Si no hubo nada que contar: "No hubo nada grande: se fue apagando".
+3. **"Lo que más pesó"**: "El hambre: 5 de los 7 muertos del último año".
+4. **"Lo que queda"**: la ruina con su causa en una frase ("aldea que se apagó con el hambre y el fuego"), las piezas con nombre (hasta 4 a la vista, con autor), las tumbas y el altar si lo hubo.
+5. "Otra colonia en este mundo la encontrará" y los botones de siempre ("Otra colonia en esta montaña", "Otra montaña"), de 48 px de alto.
+
+### Lo que queda en el mundo y cómo se guarda
+
+- La caída se arma con `caidaDe(sim, como)` (solo lee: `stateHash` igual) y es un JSON chico (`Caida`, `CAIDA_FORMAT` 1) con su legado (`legadoDe` con piezas: hasta 8 con nombre, forma y material; autores como figuras; el sitio con `caida`: frase, líneas, tumbas, si hubo fuego).
+- La pantalla la guarda en IndexedDB por mundo (`caidas:<semilla del mundo>`, las 6 últimas). Viaja al worker con `caida_mundo` antes de elegir lugar, de "Lo de antes" y de la partida nueva. Una partida guardada no lo necesita: lleva su historia en el bloque "historia".
+- Dentro de una partida (varias ciudades), las caídas van en el bloque "caidas" (FORMAT 1), del pueblo, solo desde la primera.
+
+### Otra partida en el mismo mundo
+
+- La historia del mundo suma la caída 30 años después (`ANIOS_DESPUES`): la colonia nueva desciende de la caída (su pueblo es el propio), así que la ruina se sabe al llegar y se ve en el mapa del mundo (también al elegir lugar). Sin caídas, la historia es la misma de siempre (mismas partidas, mismos hashes).
+- En el mapa local, la ruina está donde estaba (en la misma celda, a pocos pasos) con muros, hogar, tumbas y **ceniza en el suelo si hubo fuego**.
+- Se halla como toda ruina: carta "Ruinas de X" con "Hace 30 años se apagó con…" y "Se cuenta que cayó así:" con la cadena. Al estudiarla sueltan sus piezas: "Entre la ceniza de X apareció Duvagul («la jarra del alba»), vasija de arcilla que hizo Orla hace 31 años". La pieza vuelve con su forma y material.
+
+### Costo y pruebas
+
+`caidaDe` recorre la crónica del último año y a la gente una vez (pocos milisegundos; prueba con tope). Pruebas en `src/core/historia/caida.test.ts`: cadena sin culpas inventadas, JSON de ida y vuelta, historia igual sin caídas, otra partida que halla la ruina y la jarra, dejar la colonia con guardar y seguir igual, y las dos caídas con varias ciudades. `?demo=caida` → `demoCaida()` (fuego, heridas y hambre de verdad) y `demoCaida("estudiar")`.
+
+### Lo que todavía no entra
+
+Fantasmas de los no enterrados; llevarse lo de la ruina a mano (hoy se estudia y suelta las piezas); la caída de otra colonia del jugador en la vista 3D con un modelo propio (usa los restos de siempre).
+
 ## Orden de implementación por fases
 
 El orden propuesto parte de lo que el repositorio ya tiene (colonia bajo tierra, piedra, huertos de hongos y guardado automático) y deja la Era de la Piedra Viva jugable y profunda antes de sumar eras. Cada fase termina con algo jugable y con una condición para darla por cerrada.

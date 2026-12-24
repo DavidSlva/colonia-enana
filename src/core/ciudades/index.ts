@@ -49,7 +49,7 @@ import { DIALECTO_BASE } from "../idioma";
 import { puebloDe } from "../eras/meters";
 import { siteAt, canSettle, cellDistance, dangerAt, aspectLevels } from "../world/eval";
 import { saveSim, loadSim, LoadError, NEWER_SAVE, DAMAGED_SAVE } from "../save";
-import { historiaOf, conRuinas } from "../historia";
+import { historiaOf, conRuinas, HISTORIA_BLOB } from "../historia";
 import { RUINAS } from "../../content/historia";
 import { MATERIAL_DEFS } from "../materials";
 import { releaseJob } from "../systems/jobs";
@@ -473,7 +473,12 @@ export class CiudadesModule {
       for (const c of this.ciudades) if (c.id !== 0) this.diaHija(c);
     }
     this.entregarNoticias();
+    // La colonia que cae (historia/caida.ts): una dormida que se quedó sin nadie queda como ruina y sale del pueblo.
+    if (this.caeHook) for (const c of this.ciudades.slice()) if (c.id !== this.actual && c.res && c.res.pop <= 0) this.caeHook(c);
   }
+
+  /** La colonia que cae (historia/caida.ts): lo llama `run` con cada dormida que llegó a 0. */
+  caeHook?: (c: Ciudad) => void;
 
   /** Lo que aprendió la despierta (si su historia es corta, lo de antes o lo prestado de la principal). */
   tasasDe(c: Ciudad): Tasas {
@@ -1294,7 +1299,9 @@ export class CiudadesModule {
     const nombre = rec?.nombre || nom?.word || site.placeName || `la aldea ${id}`;
     const glosa = rec ? rec.glosa : (nom?.gloss ?? "");
     const era = erasOf(sim)?.st.era ?? 0;
-    const blob = crearHija(this.register, { id, seed, site, tick: sim.tick, gente: e.gente, comida: e.comida, piedra: e.piedra, era, nombre, w: sim.map.w, h: sim.map.h, d: sim.map.d });
+    // La hija lleva la misma historia que la madre (con su largo y las colonias que cayeron en el mundo: historia/caida.ts).
+    const historia = sim.saveHooks.get(HISTORIA_BLOB)?.();
+    const blob = crearHija(this.register, { id, seed, site, tick: sim.tick, gente: e.gente, comida: e.comida, piedra: e.piedra, era, nombre, w: sim.map.w, h: sim.map.h, d: sim.map.d, historia });
     const madre = this.tasasDe(this.entry(this.actual)!);
     const res = nuevoResumen({ pop: e.gente.length, food: e.comida, stone: e.piedra, saber: new Set(e.gente.flatMap((f) => f.saber)).size }, prestar(madre, e.comida, e.gente.length));
     const c = nuevaCiudad({ id, nombre, glosa, x: e.x, y: e.y, seed, fundada: sim.tick, durmio: sim.tick, res, rng: [...new Rng(seed, `ciudad:${id}`).s], tasas: res.tasas, hist: null, blob });
@@ -1566,6 +1573,8 @@ interface Hija {
   w: number;
   h: number;
   d: number;
+  /** El bloque "historia" de la madre (la misma historia previa; historia/caida.ts). */
+  historia?: ArrayBuffer;
 }
 
 /** El bloque "ciudades" de una partida dormida: solo quién es. */
@@ -1589,7 +1598,7 @@ function crearHija(register: RegisterFn, h: Hija): Uint8Array {
   b.tick = h.tick;
   const spots = b.freeSpotsNear(h.w >> 1, h.h >> 1, 0, h.gente.length);
   for (let k = 0; k < h.gente.length; k++) b.spawn(spots[k % Math.max(1, spots.length)], Tier.Detailed, h.gente[k].name);
-  b.restoreBlobs = { [CIUDADES_BLOB]: stubBlob(h.id) };
+  b.restoreBlobs = { [CIUDADES_BLOB]: stubBlob(h.id), ...(h.historia ? { [HISTORIA_BLOB]: h.historia } : {}) };
   register(b);
   const sab = saberOf(b);
   if (sab) sab.known.fill(0);

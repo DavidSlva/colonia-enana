@@ -160,6 +160,10 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     case "sociedad":
       w.demoSociedad = () => send({ type: "demo_sociedad" });
       break;
+    // La colonia que cae: demoCaida() tumba la colonia (fuego, heridas y hambre) para ver la pantalla de la caída.
+    case "caida":
+      w.demoCaida = (caso?: string) => send({ type: "demo_caida", caso });
+      break;
     // Fase 9a: demoGuerra("afilan" | "enviado" | "paz"): la escalada con el clan más cercano.
     case "guerra":
       w.demoGuerra = (caso?: string) => send({ type: "demo_guerra", caso });

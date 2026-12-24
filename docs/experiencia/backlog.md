@@ -1727,3 +1727,7 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - Pendiente **F10D-02 · P1 · M**: dibujar ruedas y aspas que giran al % de su red, ejes, acueducto con agua y presa (de `Fuerza.foto()` a `EdadesFoto`; 10i).
 - Pendiente **F10D-03 · P2 · S**: la herrería (10a) y el horno alto leen el fuelle y el martillo por `ganchosEdades(sim).fuerza.redes()`; hoy el martillo dice "No hay herrería que lo use todavía".
 - Pendiente **F10D-04 · P2 · S**: una prueba en una partida con río del mundo (selva) de que la colonia levanta la rueda caminando hasta la orilla (hoy las pruebas terminan los trabajos sin caminar).
+
+### CAOS-C · Una colonia puede caer entera y quedar como ruina (pedido de David, 2026-12-24, pregunta 3 y desastre 11) · P1 · M
+- ✅ (rama `caos-c`, commit dad366e) La pantalla de la caída (el último año en orden, lo que más pesó, lo que queda), "🚶 Dejar la colonia", la caída guardada por mundo y sumada a la historia 30 años después, la ruina en el mapa del mundo y en el local (ceniza si hubo fuego), la jarra entre la ceniza al estudiarla, y con varias ciudades la partida sigue. Ficha "La colonia que cae y la ruina que queda" en `docs/diseno.md`; decisión "La colonia que cae".
+- Pendiente: **CAOS-C2** fantasmas de los no enterrados de una colonia caída; **CAOS-C3** llevarse a mano lo que quedó en la ruina (hoy se estudia y suelta las piezas); **CAOS-C4** un modelo 3D propio de la ruina de una colonia del jugador.
