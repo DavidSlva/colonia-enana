@@ -236,7 +236,7 @@ describe("10b · con el saber", () => {
         cantera(sim);
       },
     });
-    expect(r.diverged).toBeNull();
+    expect(r.diverged, JSON.stringify(r.diverged)).toBeNull();
     expect(carrosOf(r.reference)!.traidas).toBeGreaterThan(0);
   }, 240_000);
 
