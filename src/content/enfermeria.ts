@@ -265,6 +265,47 @@ export const CUARTO_CURAR_TARJETA = {
   tuyo: "Lo marcaste tú",
 } as const;
 
+// ─── Tramo E3 (2026-12-24): la muerte que decide la atención ─────────────────────────────────────────────────────────
+
+/**
+ * Las cláusulas de la causa de una muerte por herida (herida de muerte o fiebre), todas verdaderas en el momento: qué lo
+ * hirió, qué se hizo (o que nadie llegó), qué faltó y a quién se atendió antes. Se unen con "; " en una sola frase que
+ * va tras "murió de sus heridas." en la carta y queda en la ficha y la crónica ("¿Por qué?").
+ */
+export const MUERTE = {
+  hirio: (d: string) => `Lo hirió ${d}`,
+  nadie: (cuanto: string) => `nadie llegó a atenderlo en ${cuanto}`,
+  atendio: (c: string, cuanto: string, hecho: string, g: string) => `${c} lo atendió a ${cuanto} (${hecho}; atención ${g})`,
+  campo: (c: string, g: string) => `${c} lo atendió en el camino (atención ${g})`,
+  campoNadie: "lejos de casa, nadie sabía curar",
+  faltaba: (x: string) => `faltaba ${x}`,
+  antes: (c: string, n: string) => `${c} estaba con ${n}`,
+  sinCurandero: "nadie en la colonia sabía curar",
+  sinCama: "no había cama de curar",
+  /** El origen dicho en una sola palabra (la vuelta de la marcha, la hueste). */
+  origenCorto: (o: string) => (o === "guerra" ? "Volvió herido de la guerra" : o === "hueste" ? "Lo hirió la hueste" : `Lo hirió ${o}`),
+  // La fiebre (heridas.ts): la misma frase, con lo que pasó en la herida.
+  fiebre: "la herida se le infectó y la fiebre no cedió",
+  fiebreAtendio: (c: string, g: string) => `${c} la atendió durante la fiebre (atención ${g})`,
+  fiebreAntes: (c: string, g: string) => `${c} la atendió al principio (atención ${g}), pero nadie durante la fiebre`,
+  fiebreNadie: (cuanto: string) => `nadie la atendió en ${cuanto}`,
+  sinHoguera: "no había una hoguera encendida",
+  anciano: "A su edad, las heridas sanan mal.",
+  /** "a las 3 horas", "en 9 horas", "en 3 días". */
+  horas: (h: number) => (h === 1 ? "1 hora" : `${h} horas`),
+  dias: (d: number) => (d === 1 ? "1 día" : `${d} días`),
+} as const;
+
+/** La carta del corte que se desangra (caótico, `Dificultad.desangra`): pasa a herida de muerte, con su aviso. */
+export const DESANGRA = {
+  titulo: (n: string) => `${n} se desangra`,
+  texto: (nombre: string, h: number) =>
+    `Nadie le apretó el corte a ${nombre} y no deja de sangrar. Le quedan unas ${h} horas: que lo atienda quien sea, aunque solo sepa lavar y apretar.`,
+  causa: "Un corte grave que nadie apretó en dos horas.",
+  dice: (n: string) => `${n} se desangra: nadie le apretó el corte.`,
+  salvado: (n: string) => `${n} dejó de sangrar y vive, pero queda grave.`,
+} as const;
+
 // ─── Tramo E2 (2026-12-24): tratamientos, saberes de curar y secuelas ────────────────────────────────────────────────
 
 /** Lo que pedía y no se supo hacer (va en "faltó alguien que supiera {x}"). */

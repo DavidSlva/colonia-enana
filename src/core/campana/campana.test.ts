@@ -137,7 +137,7 @@ describe("la guerra en el mundo y los que marchan (9d)", () => {
     expect(worldOf(sim)!.relation[c]).toBeLessThan(100);
   });
 
-  it("muerte con aviso: la herida de muerte de los que marchan la decide la enfermería; sin E3 (gancho nulo) nadie muere; con un gancho que mata, la carta va antes (≥ 6 h) y la causa sale bien", () => {
+  it("muerte con aviso: la herida de muerte de los que marchan la decide la enfermería; con E3 en calmo nadie muere y en las otras solo con carta antes y causa; con un gancho que mata, la carta va antes (≥ 6 h) y la causa sale bien", () => {
     const mata = { atencion: () => null, desenlace: () => ({ muere: true, secuela: null, causa: ["nadie lo cosió en el camino"] }), secuelaDe: (_p: number, q: string) => q };
     let cartas = 0;
     let conMuerte = 0;
@@ -159,16 +159,30 @@ describe("la guerra en el mundo y los que marchan (9d)", () => {
           ca.enviar(7, { k: "colonia", ciudad: 0 }, { k: "clan", clan: c }, "escarmentar", p.gente!, p.comida!);
           const m = ca.marchas[0];
           let cartaMuerte = -1;
+          // E3 + E2: al volver, un corte grave sin apretar en caótico se desangra (carta "herida:muerte" en casa).
+          const enCasa = new Map<number, number>();
           for (let d = 0; d < 2 * m.dias + 3; d++) {
             days(sim, 1);
             const k = sim.cards.find((x) => x.source === "campana:herida_muerte");
             if (k && cartaMuerte < 0) cartaMuerte = k.tick;
+            for (const x of sim.cards) if (x.source === "herida:muerte" && x.personId !== undefined && !enCasa.has(x.personId)) enCasa.set(x.personId, x.tick);
           }
           if (cartaMuerte >= 0) cartas++;
           const pe = sim.people as People;
           const muertos = p.gente!.filter((q) => pe.dead[q]);
-          if (gancho === "nulo" || dificultad === "calmo") {
+          if (dificultad === "calmo") {
             expect(muertos, `${gancho} ${dificultad} ${seed}`).toEqual([]);
+            continue;
+          }
+          if (gancho === "nulo") {
+            // La enfermería de verdad (E3): solo mueren con la carta antes (6 horas como mínimo) y con su causa.
+            for (const q of muertos) {
+              const aviso = enCasa.get(q) ?? cartaMuerte;
+              const muere = pe.deathTick[q] - 1;
+              expect(aviso, `${dificultad} ${seed}`).toBeGreaterThanOrEqual(0);
+              expect(muere - aviso).toBeGreaterThanOrEqual(300);
+              expect(eventsOf(sim)!.state.deathWhy.get(q) ?? "").toMatch(/; /);
+            }
             continue;
           }
           if (!muertos.length || dificultad !== "clasico") continue;

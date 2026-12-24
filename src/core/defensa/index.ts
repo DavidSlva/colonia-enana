@@ -1199,6 +1199,8 @@ export class Defensa {
         cause: DEF.muerteCausa(gl.de),
       });
       this.muertes.push({ p, a, t0: sim.tick, t: sim.tick + horas * HORA, de: gl.de, card });
+      // E3: desde aquí va primero en el triage de la enfermería (tramo "muerte").
+      this.enfermeria().deMuerte?.(p, gl.de, sim.tick + horas * HORA);
       // La familia va a su lado (pensamiento de los suyos).
       const lin = sim.people?.lineage?.(p);
       if (lin) for (const q of [lin.mother, lin.father, ...lin.children]) if (q >= 0) addMoodThought(ev, q, `${this.nombreDe(p).split(" ")[0]} está malherido`, -12, 2 * DAY);
@@ -1259,7 +1261,7 @@ export class Defensa {
         continue;
       }
       this.muertos++;
-      muerePorHerida(ev, a, x.p, DEF.muerteWhy(x.de, d.causa));
+      muerePorHerida(ev, a, x.p, d.porque || DEF.muerteWhy(x.de, d.causa));
     }
     this.muertes = quedan;
   }

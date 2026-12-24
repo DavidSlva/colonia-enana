@@ -1168,6 +1168,7 @@ export class Grandes implements CriaturasApi {
         }
         this.hm.push([gp.persona, sim.tick + Math.max(6, gp.avisoHoras) * TICKS_POR_HORA, sim.tick, id]);
         if (mod) injure(mod.ctx, gp.persona, true, de, claseDeArmaGrande(g.arma));
+        this.st.enfermeria.deMuerte?.(gp.persona, de, sim.tick + Math.max(6, gp.avisoHoras) * TICKS_POR_HORA); // E3: primero en el triage
         sim.addCard({ title: corto(`Herido de muerte`, 32), text: corto(GRANDE.heridaMuerte(this.persona(gp.persona), n), 230), options: [], personId: gp.persona, gravity: "mala", source: "herida:fiebre", cause: corto(de, 120) });
       } else if (mod) injure(mod.ctx, gp.persona, gp.grado === "grave", de, claseDeArmaGrande(g.arma));
     }
@@ -1207,7 +1208,7 @@ export class Grandes implements CriaturasApi {
     const d = this.st.enfermeria.desenlace(p, de, horas, GRANDE.secuela);
     const a = (sim.people instanceof People ? sim.people.agentOf[p] : -1) ?? -1;
     if (d.muere && this.dif.grandeMata && a >= 0) {
-      kill(sim, this.st, a, "sus heridas", [de, ...d.causa].join(" "));
+      kill(sim, this.st, a, "sus heridas", d.porque || [de, ...d.causa].join(" "));
       return;
     }
     const mod = eventsOf(sim);

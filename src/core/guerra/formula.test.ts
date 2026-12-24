@@ -127,18 +127,17 @@ describe("fuerza: monotonía", () => {
 });
 
 describe("heridas: muerte con aviso (regla 10, prueba 4)", () => {
-  it("en clásico la herida de muerte deja de 6 a 24 horas de aviso y nunca mata en el acto", () => {
+  it("en clásico la herida de muerte deja 24 horas de aviso (David, 2026-12-24) y nunca mata en el acto", () => {
     const rng = new Rng(1, "choque");
     const vistas = new Set<number>();
     for (let i = 0; i < 3000; i++) {
       const h = herida(rng, "muerte", "clasico");
       expect(h.grado).toBe("muerte");
       expect(h.enElActo).toBe(false);
-      expect(h.avisoHoras).toBeGreaterThanOrEqual(HORAS_HERIDA_MUERTE.min);
-      expect(h.avisoHoras).toBeLessThanOrEqual(HORAS_HERIDA_MUERTE.max);
+      expect(h.avisoHoras).toBe(HORAS_HERIDA_MUERTE.max);
       vistas.add(h.avisoHoras);
     }
-    expect(vistas.has(6) && vistas.has(24)).toBe(true);
+    expect([...vistas]).toEqual([24]);
   });
 
   it("en calmo nadie muere: el golpe de muerte deja secuela", () => {
@@ -156,7 +155,10 @@ describe("heridas: muerte con aviso (regla 10, prueba 4)", () => {
     for (let i = 0; i < 2000; i++) {
       const h = herida(rng, "muerte", "caotico");
       if (h.enElActo) acto++;
-      else expect(h.avisoHoras).toBeGreaterThanOrEqual(6);
+      else {
+        expect(h.avisoHoras).toBeGreaterThanOrEqual(HORAS_HERIDA_MUERTE.min);
+        expect(h.avisoHoras).toBeLessThanOrEqual(HORAS_HERIDA_MUERTE.max);
+      }
     }
     expect(acto).toBeGreaterThan(0);
     expect(acto).toBeLessThan(2000);

@@ -1636,7 +1636,7 @@ Tramos de "Magia y dioses" en `docs/diseno.md`; cada uno trae sus pruebas (T1 a 
 ## Fase 9 · tramo 9b: la defensa y el choque en la ciudad
 
 - ✅ **9b · Defensa y choque en la ciudad** · L · **Hecho (2026-12-23, rama `fase9-b`, commits 6466b65 y el de unión con la 9a).** Guardia con ajuste de tres niveles, defensa que se prepara sola con amenaza, postura con "lo que se espera", choque por lances, trampas recordadas, heridas, secuelas, botín y cautivos; panel 🛡 Defensa y capa 3D `Snapshot.defensa`. Pruebas 4, 5, 7, 9 y 10 del diseño en `src/core/defensa/defensa.test.ts`. La herida de muerte no mata hasta la enfermería (E3).
-- **9b-2 · Pendiente:** caminar de verdad al frente (hoy se ponen en su sitio); cautivos nuestros que se llevan ellos; el humo que ahoga a los propios sin chimenea; enchufar `st.enfermeria` cuando E3 esté (la costura ya llama `desenlace` y `secuelaDe`).
+- **9b-2 · Pendiente:** caminar de verdad al frente (hoy se ponen en su sitio); cautivos nuestros que se llevan ellos; el humo que ahoga a los propios sin chimenea; enchufar `st.enfermeria` cuando E3 esté (la costura ya llama `desenlace` y `secuelaDe`; ✅ E3: `desenlace` decide y `deMuerte` pone al caído primero en el triage).
 
 ## Fase 9 · tramo 9f: la vista 3D y la pantalla de la guerra
 
@@ -1657,7 +1657,7 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - ✅ (`eef0892`, rama `zonas-z1`) **Z1 · Zonas (núcleo)** · M · depende de EZ0. **CA:** prueba 8.
 - ✅ (rama `zonas-z2`) **Z2 · Zonas en pantalla y 3D** · M · depende de EZ0 (Z1 para lo real). **CA:** prueba 10 (tira, relleno de un toque, rectángulo con ✓ ✕).
 - ✅ **E2 · Tratamientos y saberes** · M · depende de E1. **CA:** prueba 6. (rama `enfermeria-e2`; pruebas en `src/core/enfermeria/tratar.test.ts`. Pendiente para E5: la tablilla en la pierna, el hilo y las dos varas en la mano; para E6: Cuchillo limpio, sangría, amputar y prótesis, hoy datos en `SABER_FUTURO`)
-- **E3 · La muerte habilitada** · M · depende de E1 y de la 9b. **CA:** pruebas 3 y 4.
+- ✅ **E3 · La muerte habilitada** · M · depende de E1 y de la 9b. **CA:** pruebas 3 y 4. (rama `enfermeria-e3`; `enfermeria/muerte.ts`, pruebas en `enfermeria/muerte.test.ts`; clásico encendido con 24 horas de aviso por la pregunta 17)
 - **E4 · Enfermedades y aislar** · M · depende de E1. **CA:** prueba 7.
 - ✅ (rama `enfermeria-e5`) **E5 · Vista 3D y pantalla de la enfermería** · L · depende de EZ0. **CA cumplido:** capturas en PC 1920 × 1080 (alta), Pixel 7 y 384 px (baja); toques de 44 px o más; +7 llamadas y +356 triángulos en baja con cuatro heridos y un curandero, cero en paz.
 - **E5-2 · Pendiente:** la captura en el juego del caído al hombro (la galería y la prueba lo muestran; la demo en el navegador no siempre lo encuentra); el plazo de la herida de muerte en horas cuando llegue E3 (`plazoHoras`); la secuela que va a quedar en la ficha (`HeridoVista.secuela`) si E2 la adelanta.

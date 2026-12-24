@@ -225,10 +225,11 @@ export function runWounds(ctx: EventsCtx): void {
     const fm = enf ? enf.faltoMuerte(p) : [];
     if (fm.length) missing.push(...fm);
     else if (r.healer < 0) missing.push("nadie en la colonia sabía de medicina");
-    const why =
-      `${from ? `${from} ` : ""}La herida se le infectó y la fiebre no cedió` +
-      (missing.length ? `: ${missing.join(" y ")}.` : ", aun con fuego y cuidados.") +
-      (r.elder ? " A su edad, las heridas sanan mal." : "");
+    const why = enf?.porqueFiebre
+      ? enf.porqueFiebre(p, from, !r.hearth, r.elder)
+      : `${from ? `${from} ` : ""}La herida se le infectó y la fiebre no cedió` +
+        (missing.length ? `: ${missing.join(" y ")}.` : ", aun con fuego y cuidados.") +
+        (r.elder ? " A su edad, las heridas sanan mal." : "");
     st.injuries.delete(p);
     ctx.hooks.kill(a, "sus heridas", why);
   }
@@ -299,6 +300,8 @@ export interface HeridasEnfermeria {
   lineaFiebre(p: number): string;
   /** Lo que faltó en la atención (vacío: lo de hoy, "nadie sabía de medicina" si no hay curandero). */
   faltoMuerte(p: number): string[];
+  /** E3: la causa entera de la muerte por fiebre, con la misma frase que la herida de muerte (opcional). */
+  porqueFiebre?(p: number, origen: string, sinHoguera: boolean, anciano: boolean): string;
   /** E2: anota la clase de la herida recién hecha (`clase` del que hiere o, si no, la del origen dicho). */
   anotar?(p: number, inj: Injury, grave: boolean, nueva: boolean, clase: ClaseHerida | undefined, origen: string): void;
   /** E2: el % de complicarse de una herida recién hecha, según su clase (la mordida, el doble). */
