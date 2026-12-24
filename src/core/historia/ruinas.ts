@@ -17,6 +17,7 @@
  * Determinismo: colonos en orden de ranura, ruinas en orden; azar solo de sim.stream("ruinas"). Bloque "ruinas".
  */
 import type { Sim } from "../sim";
+import { tumboFrase } from "../criaturas/grandes-gen";
 import { Activity, Tier } from "../agents";
 import { HechoTipo } from "../cronica/api";
 import { TICKS_PER_DAY } from "../calendar";
@@ -201,7 +202,11 @@ export class RuinasModule {
   /** Qué fue la ruina, en una línea (la de la ficha del mapa del mundo). */
   lineaSitio(s: SitioPrevio): string {
     const tipo = TIPO_SITIO[s.tipo];
-    return `${tipo[0].toUpperCase()}${tipo.slice(1)} de los ${this.P(s.pueblo)}; hace ${-(s.cae ?? 0)} años ${caidaFrase(s.causa ?? "abandono", s.por >= 0 ? this.P(s.por) : null)}.`;
+    const h = this.mod.h;
+    // 8e (historia v2): la que cayó por una Grande la nombra ("lo arrasó Ulvarak, la que bebe el río").
+    const e = s.causa === "bestia" ? h.sucesos.find((x) => x.k === "cae" && x.s === s.id) : undefined;
+    const causa = e ? tumboFrase(h, e) : caidaFrase(s.causa ?? "abandono", s.por >= 0 ? this.P(s.por) : null);
+    return `${tipo[0].toUpperCase()}${tipo.slice(1)} de los ${this.P(s.pueblo)}; hace ${-(s.cae ?? 0)} años ${causa}.`;
   }
 
   /** Ruina (índice local) de la casilla (x, y) del nivel 0, o −1. */
