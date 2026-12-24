@@ -32,7 +32,7 @@ import { heridaDeMuerte, salvadoDeMuerte } from "../events/heridas";
 import { exteriorOf } from "../exterior";
 import { SKILL_MEDICINA } from "../systems/worktypes";
 import { DIFICULTADES, dificultadDe, type Dificultad } from "../../content/dificultad";
-import { FLUJO_ENFERMERIA, PUNTOS, gradoDe, riesgoHeridaMuerte, type Atencion, type Desenlace } from "./api";
+import { FLUJO_ENFERMERIA, PUNTOS, gradoDe, riesgoHeridaMuerte, riesgoMal, type Atencion, type Desenlace } from "./api";
 import * as T from "../../content/enfermeria";
 
 const DIA = TICKS_PER_DAY;
@@ -248,6 +248,16 @@ export class Muertes {
       if (a < 0) continue;
       this.desangra(p, d.muerteAvisoMin);
     }
+  }
+
+  /**
+   * E4 (males.ts): el desenlace de un mal agravado de alguien débil, por la misma vía que la herida de muerte: solo si
+   * la dificultad mata (`muerteDesatencion`), pasó el aviso mínimo (`horas` desde la carta del agravado ≥
+   * `muerteAvisoMin`) y la red de seguridad y la dureza dejan; con `riesgoMal(atención)`. En calmo no se tira nada.
+   */
+  desenlaceMal(horas: number, atencion: number | null): boolean {
+    if (!this.puedeMatar(horas)) return false;
+    return this.sim.stream(FLUJO_ENFERMERIA).int(100) < riesgoMal(atencion);
   }
 
   private desangra(p: number, horas: number): void {

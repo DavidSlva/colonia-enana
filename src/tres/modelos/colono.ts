@@ -28,7 +28,7 @@ import { CLAN } from "./defensa";
 import { sin9f } from "./guerra";
 import {
   CUI_POSE, CUI_ARRODILLA, CUI_CARGA, CUI_ACOSTADO, CUI_CARGADO, CUI_MANO_SHIFT, CUI_MANO_CUENCO, CUI_MANO_HILO, CUI_MANO_VARAS,
-  CUI_VENDA_CABEZA, CUI_VENDA_BRAZO, CUI_VENDA_PIERNA, CUI_TABLILLA_BRAZO, CUI_TABLILLA_PIERNA, CUI_CABESTRILLO, CUI_FIEBRE, CUI_EN_CAMA,
+  CUI_VENDA_CABEZA, CUI_VENDA_BRAZO, CUI_VENDA_PIERNA, CUI_TABLILLA_BRAZO, CUI_TABLILLA_PIERNA, CUI_CABESTRILLO, CUI_FIEBRE, CUI_EN_CAMA, CUI_TOS, CUI_MANTA,
 } from "../../core/protocol";
 import { giroContraPared } from "./comun";
 
@@ -67,9 +67,11 @@ const P = {
   // Enfermería E5 (agregadas al final): la venda donde está la herida, la tablilla, el cabestrillo, lo que tiene en la
   // mano quien atiende (cuenco, hilo, vara) y el sudor de la fiebre.
   vendaBrazo: 60, vendaPierna: 61, tablillaPierna: 62, tablillaBrazo: 63, cabestrillo: 64, cuenco: 65, hilo: 66, varaCura: 67, sudor: 68,
+  // Enfermería E4 (agregadas al final): la manta parda sobre los hombros del enfermo y el soplo de la tos.
+  mantaHombros: 69, soplo: 70,
   // "Magia y dioses", MD5 (agregadas al final): el halo de quien vela, el cincel de quien graba, el temblor de luz en
   // los ojos de lo muy hondo (y los ojos claros del brebaje de MD4) y el cuenco del brebaje.
-  halo: 69, cincel: 70, ojosClaros: 71, brebaje: 72,
+  halo: 71, cincel: 72, ojosClaros: 73, brebaje: 74,
 } as const;
 export const PARTES_COLONO = Object.keys(P);
 
@@ -730,7 +732,7 @@ function emitirEnviado(e: { clan: number; de: [number, number]; a: [number, numb
  * cabecera); la venda donde está la herida, la tablilla, el cabestrillo y la fiebre (cara pálida y, en alto, una gota que
  * brilla). Las partes no tienen instancias si no hay heridos: en paz no cuestan llamadas.
  */
-const PALIDO = 0xeee8de, VENDA = 0xf2ecdf, MADERA_CURA = 0x8a6236, TELA_CURA = 0xd9cdb0;
+const PALIDO = 0xeee8de, VENDA = 0xf2ecdf, MADERA_CURA = 0x8a6236, TELA_CURA = 0xd9cdb0, MANTA_MAL = 0x7d5f42;
 function partesEnfermeria(d: Detalle, out: ParteModelo[]): void {
   const fijo = { colorPorInstancia: false, sombra: false };
   const N = 64;
@@ -765,6 +767,16 @@ function partesEnfermeria(d: Detalle, out: ParteModelo[]): void {
     k.bola(0.018, 0xe8f6ff, { x: 0.05, y: 0.23, z: 0.12, det: 0, ao: false });
     k.bola(0.013, 0xe8f6ff, { x: -0.06, y: 0.2, z: 0.125, det: 0, ao: false, soloAlto: true });
   }, { mat: "brillo", colorPorInstancia: false });
+  // E4: la manta parda sobre los hombros (cae por la espalda) y el soplo de la tos (dos bolitas frente a la boca).
+  out[P.mantaHombros] = parte(d, 83, N, (k) => {
+    k.caja(0.44, 0.07, 0.3, MANTA_MAL, { y: 0.47, z: -0.02, ao: false });
+    k.caja(0.42, 0.3, 0.05, MANTA_MAL, { y: 0.32, z: -0.15, ao: false });
+    k.caja(0.08, 0.22, 0.05, 0x6e5238, { x: 0.17, y: 0.34, z: 0.12, ao: false, soloAlto: true }); // la punta que cae al frente
+  }, fijo);
+  out[P.soplo] = parte(d, 84, N, (k) => {
+    k.bola(0.03, 0xf4f4ee, { y: 0.1, z: 0.24, det: 0, ao: false });
+    k.bola(0.022, 0xf4f4ee, { x: 0.03, y: 0.12, z: 0.3, det: 0, ao: false, soloAlto: true });
+  }, fijo);
 }
 
 /** Lo del cuidado del colono que se está dibujando (0: nada). */
@@ -805,6 +817,9 @@ function emitirCuidado(emitir: Emitir, t: number, fase: number, alto: boolean, c
   if (cuid & CUI_TABLILLA_PIERNA) m.poner(emitir, P.tablillaPierna, -CADERA_X, CADERA_Y, 0, pose.piernaI);
   if (cuid & CUI_TABLILLA_BRAZO) m.poner(emitir, P.tablillaBrazo, -HOMBRO_X, HOMBRO_Y, 0, pose.brazoI);
   if (cuid & CUI_CABESTRILLO && (cuid & CUI_POSE) !== CUI_ACOSTADO) m.poner(emitir, P.cabestrillo, 0, 0, 0);
+  // E4: el enfermo con su manta (de pie o sentado) y la tos a golpes, cada tanto.
+  if (cuid & CUI_MANTA && (cuid & CUI_POSE) !== CUI_ACOSTADO) m.poner(emitir, P.mantaHombros, 0, 0, 0);
+  if (cuid & CUI_TOS && Math.sin(t * 2.3 + fase) > 0.82) m.aqui(emitir, P.soplo, cab, undefined, undefined, ec);
   if ((cuid & CUI_POSE) !== CUI_ARRODILLA) return;
   const mano = (cuid >> CUI_MANO_SHIFT) & 3;
   if (mano === CUI_MANO_CUENCO) {
@@ -887,15 +902,15 @@ let arc = 0;
 
 function partesArcano(d: Detalle, out: ParteModelo[]): void {
   const N = 64;
-  out[P.halo] = parte(d, 83, N, (k) => k.aro(0.15, 0.012, 0xfff2c8, { ao: false, vari: 0 }), { mat: "brilloSuave", colorPorInstancia: false });
-  out[P.cincel] = parte(d, 84, N, (k) => {
+  out[P.halo] = parte(d, 85, N, (k) => k.aro(0.15, 0.012, 0xfff2c8, { ao: false, vari: 0 }), { mat: "brilloSuave", colorPorInstancia: false });
+  out[P.cincel] = parte(d, 86, N, (k) => {
     k.caja(0.022, 0.16, 0.022, 0x8a6236, { y: -0.04, ao: false });
     k.caja(0.016, 0.06, 0.03, 0xc8c4bc, { y: 0.12, ao: false, vari: 0 });
   }, { colorPorInstancia: false, sombra: true });
-  out[P.ojosClaros] = parte(d, 85, N, (k) => {
+  out[P.ojosClaros] = parte(d, 87, N, (k) => {
     for (const x of [-0.05, 0.05]) k.caja(0.036, 0.032, 0.02, 0xffffff, { x, y: 0.16, z: 0.122, ao: false, vari: 0 });
   }, { mat: "brillo" });
-  out[P.brebaje] = parte(d, 86, N, (k) => {
+  out[P.brebaje] = parte(d, 88, N, (k) => {
     k.cil(0.07, 0.045, 0.06, 0x6a4a3a, { ao: false, lados: d === "alto" ? 9 : 6 });
     k.cil(0.058, 0.058, 0.01, 0x8fdc78, { y: 0.05, ao: false, vari: 0 });
   }, { colorPorInstancia: false });

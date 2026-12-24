@@ -156,6 +156,8 @@ export type Efecto =
   | { tipo: "relacion"; a: Rol; b: Rol; cambio: number }
   /** El colono deja de trabajar unos días (descanso, encierro, convalecencia). */
   | { tipo: "pausa"; a: Rol; dias: number; motivo: string }
+  /** Enfermería E4: `a` enferma de un mal con su causa en una frase (sin la enfermería, nada). */
+  | { tipo: "mal"; a: Rol; mal: "tos" | "charca" | "tripa"; causa: string }
   | { tipo: "crisis"; a: Rol }
   /** Cambios en el mapa, siempre cerca de una causa real. */
   | { tipo: "mapa"; cambio: "derrumbe" | "inundacion" | "veta" | "hueco" | "setas"; radio: number }

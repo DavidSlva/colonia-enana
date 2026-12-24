@@ -1144,6 +1144,8 @@ export interface EnfermeriaTres {
   camas: number[];
   cuidado: number[];
   musgo: number;
+  /** E4: la cortina en la boca de cada lugar de aislar ocupado (de a 3: x, y, z). Solo si hay aislados. */
+  cortinas?: number[];
 }
 export const ENF3_CAMA = 6, ENF3_CUIDADO = 3;
 /** La pose del cuidado (bits 0–2 de CUI): arrodillado atendiendo, cargando al hombro, acostado, llevado al hombro. */
@@ -1153,3 +1155,5 @@ export const CUI_MANO_SHIFT = 3, CUI_MANO_CUENCO = 1, CUI_MANO_HILO = 2, CUI_MAN
 /** Lo que se ve en el herido. */
 export const CUI_VENDA_CABEZA = 32, CUI_VENDA_BRAZO = 64, CUI_VENDA_PIERNA = 128, CUI_TABLILLA_BRAZO = 256, CUI_TABLILLA_PIERNA = 512,
   CUI_CABESTRILLO = 1024, CUI_FIEBRE = 2048, CUI_EN_CAMA = 4096;
+/** E4 (males.ts): tose (soplos al toser) y lleva la manta parda sobre los hombros (con un mal, mientras no sana). */
+export const CUI_TOS = 8192, CUI_MANTA = 16384;

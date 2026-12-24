@@ -18,6 +18,8 @@ export interface EnFila {
   /** Orden del mapa de heridas (0 el primero). */
   orden: number;
   primero: boolean;
+  /** E4: espera atención por un mal (no por una herida). */
+  mal?: boolean;
 }
 
 export function ordenarFila(fila: EnFila[]): EnFila[] {
