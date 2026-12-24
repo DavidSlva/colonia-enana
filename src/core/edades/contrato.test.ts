@@ -84,13 +84,16 @@ describe("10·0 · nombres reservados (nada corre todavía)", () => {
   it("objetos del 60 al 89, sin repetir y sin chocar con los de vista.ts", () => {
     const ns = Object.values(OBJ_EDADES);
     expect(new Set(ns).size).toBe(ns.length);
+    // Los tramos ya hechos ponen sus objetos en vista.ts (10b: torno y rueda rajada); los demás siguen sin usar.
+    const hechos = new Set(["10b"]);
+    const libres = Object.entries(OBJ_EDADES).filter(([k]) => !hechos.has(OBJ_EDADES_TRAMO[k as keyof typeof OBJ_EDADES])).map(([, v]) => v);
     for (const n of ns) {
       expect(n).toBeGreaterThanOrEqual(OBJ_EDADES_DESDE);
       expect(n).toBeLessThanOrEqual(OBJ_EDADES_HASTA);
-      expect(Vista.OBJ_FUERA).not.toContain(n);
     }
+    for (const n of libres) expect(Vista.OBJ_FUERA).not.toContain(n);
     const usados = Object.entries(Vista).filter(([k, v]) => k.startsWith("OBJ_") && typeof v === "number").map(([, v]) => v as number);
-    for (const n of ns) expect(usados).not.toContain(n);
+    for (const n of libres) expect(usados).not.toContain(n);
     expect(Object.keys(OBJ_EDADES_TRAMO).sort()).toEqual(Object.keys(OBJ_EDADES).sort());
   });
 

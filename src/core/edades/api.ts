@@ -430,4 +430,14 @@ export interface EdadesFoto {
   redes?: { id: number; da: number; pide: number; causa: string }[];
   /** 10f: primer nivel del Mar de Brasa abierto (-1 si no). */
   marDeBrasa?: number;
+  /** 10b (agregado): de a dos: casilla, tipo (CAMINO_TIPO de src/core/carros: allanado, tablones, rampa, vía, montón, fantasma). */
+  caminos?: Int32Array;
+}
+
+/**
+ * 10b (agregado): el `CarrosHook` de la partida sin crear su registro (n1.ts lo lee en cada pasada: sin carros, null y
+ * la cuadrilla va como siempre). `CarrosHook.enBarrio` recibe la casilla del frente y la lleva a su barrio de 16 × 16.
+ */
+export function carrosDe(sim: Sim | object): CarrosHook | null {
+  return registro.get(sim)?.carros ?? null;
 }

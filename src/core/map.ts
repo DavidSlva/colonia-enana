@@ -49,6 +49,15 @@ export const enum Mark {
   Suelo = 6,
   /** Grabar una pared o un suelo pulidos con un tema de la tradición o la crónica. */
   Grabar = 7,
+  /**
+   * Fase 10, tramo 10b (src/core/carros; números de `MARCA_EDADES` de edades/api.ts): el trazo pendiente de un camino
+   * allanado, una rampa de carro, tablones en el barro y una vía. Las pone y las borra el módulo de carros junto con su
+   * trabajo (el barrido de marcas no las crea: sin trabajo en la casilla, se borran).
+   */
+  Allanar = 20,
+  Rampa = 21,
+  Tablones = 22,
+  Via = 23,
 }
 
 /** Tamaño (potencia de 2) del registro de cambios de caminabilidad de GameMap. */

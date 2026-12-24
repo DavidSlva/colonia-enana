@@ -189,5 +189,10 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
         c.goTile(i % s.w, Math.floor((i % pl) / s.w), Math.floor(i / pl));
       };
       break;
+    // Fase 10, tramo 10b: demoCarros() / demoCarros("carro" | "juguete" | "cuna"): rueda, carro, cantera y la carta del
+    // caso, de verdad (src/client/carros-demo.ts).
+    case "carros":
+      w.demoCarros = (caso?: string) => send({ type: "demo_carros", caso });
+      break;
   }
 }

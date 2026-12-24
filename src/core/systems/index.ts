@@ -28,6 +28,7 @@
  * Determinismo: colonos y trabajos siempre en orden de id; azar solo del flujo sim.stream("trabajos");
  * aritmética entera.
  */
+import { installCarros } from "../carros";
 import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
 import { installGuerra, GUERRA_BLOB, parseGuerraBlob } from "../guerra";
 import { installEnfermeria, parseEnfermeriaBlob } from "../enfermeria";
@@ -185,6 +186,8 @@ export function restoreSystems(sim: Sim, buf: ArrayBuffer): void {
 }
 
 export interface RegisterOptions {
+  /** false: sin el tramo 10b (src/core/carros; para comparar la huella con y sin él). */
+  carros?: false;
   /** false: no instala el módulo de personas (pruebas con un módulo simulado o sin personas). */
   installPeople?: boolean;
   /** false: sin módulo de eventos (director, encargos). Un objeto elige ritmo, dureza o apaga partes. */
@@ -474,5 +477,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 8e, tramos C5b, C5c y C5d (src/core/criaturas/piezas.ts): la materia de criatura en el trato, el abrigo y las
   // armaduras, y los trofeos con nombre. Sin bloque propio; sin crianza no hace nada.
   if (opts.criaturas !== false) installPiezasCriatura(sim);
+  // Fase 10, tramo 10b (src/core/carros): rueda, carro y caminos. Al final de todo: su bloque "carros" nace con el primer
+  // saber del tramo y así queda en el mismo lugar del archivo al cargarlo. Sin ese saber no corre, no guarda ni toca nada.
+  if (opts.carros !== false) installCarros(sim, st, opts.dificultad);
   return pf;
 }

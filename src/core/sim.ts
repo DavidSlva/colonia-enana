@@ -195,7 +195,9 @@ export type Command =
    * consagrar) o pedir sacar la reliquia `pieza` (id estable de la elaboración; sale la carta del aviso).
    */
   | { type: "reliquia"; act: "proponer"; dios: number }
-  | { type: "reliquia"; act: "sacar"; pieza: number };
+  | { type: "reliquia"; act: "sacar"; pieza: number }
+  /** Fase 10, tramo 10b (src/core/carros): trazar en L un camino allanado o una vía, hacer rampa una escalera, o quitar. */
+  | { type: "carros"; act: "allanar" | "via" | "rampa" | "quitar"; x0: number; y0: number; x1: number; y1: number; z: number };
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;

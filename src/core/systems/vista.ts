@@ -1032,3 +1032,7 @@ export const OBJ_FUERA: number[] = [OBJ_ARMERO];
  */
 export const OBJ_FOSO = 41, OBJ_CAMPANA = 42;
 OBJ_FUERA.push(OBJ_FOSO, OBJ_CAMPANA);
+
+/** Fase 10, tramo 10b (src/core/carros los pone): el torno junto a la fosa y la rueda rajada junto a la cochera (OBJ_EDADES 60 y 85). */
+export const OBJ_TORNO = 60, OBJ_RUEDA_ROTA = 85;
+OBJ_FUERA.push(OBJ_TORNO, OBJ_RUEDA_ROTA);
