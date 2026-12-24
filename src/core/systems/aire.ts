@@ -138,6 +138,8 @@ export class Aire {
   chim: Chimenea[] = [];
   /** Casillas donde el jugador quitó una chimenea que la colonia abrió sola: no se repite en ese cuarto. */
   veto = new Set<number>();
+  /** Fase 10, tramo 10a: más fuentes de humo de esta hora (la carbonera, el horno de fundir, el fuego contra la roca). Sin guardar. */
+  fuentesExtra: (() => [number, number][]) | null = null;
   card = -1;
   cardPos = -1;
   firsts = 0;
@@ -294,6 +296,7 @@ export class Aire {
         else if (o.t === OBJ_HORNO && vi.hornoCerca(o.pos)) out.push([o.pos, HUMO_HORNO]);
         else if (o.t === OBJ_AHUMADERO && vi.humea()) out.push([o.pos, HUMO_AHUMADERO]);
       }
+    if (this.fuentesExtra) for (const f of this.fuentesExtra()) if (f[0] >= plane) out.push(f);
     return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   }
 

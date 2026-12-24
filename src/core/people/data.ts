@@ -496,6 +496,11 @@ export const THOUGHTS = [
   { id: "le_robaron", label: "Robaron de la despensa de todos", mood: -4, duration: D * 2, stack: 1, stackPct: 0, memory: null },
   { id: "castigado", label: "Lo castigaron por robar", mood: -10, duration: D * 5, stack: 1, stackPct: 0, memory: "El día que lo castigaron" },
   { id: "perdonado", label: "Lo perdonaron por robar", mood: 4, duration: D * 3, stack: 1, stackPct: 0, memory: null },
+  // Fase 10, tramo 10a (src/core/metal): la carbonera, la fundición y el bronce.
+  { id: "vio_correr_cobre", label: "Vio correr el cobre del horno", mood: 6, duration: D * 3, stack: 1, stackPct: 0, memory: "El primer cobre" },
+  { id: "quemo_colada", label: "Se quemó las manos con la colada", mood: -6, duration: D * 3, stack: 1, stackPct: 0, memory: "La colada que saltó" },
+  { id: "carbonera_ardio", label: "Se le quemó la carbonera", mood: -3, duration: D, stack: 1, stackPct: 0, memory: null },
+  { id: "manos_tiemblan", label: "Le tiemblan las manos por el humo blanco", mood: -4, duration: D * 6, stack: 1, stackPct: 0, memory: "El humo que huele a ajo" },
   // Fase 10, tramo 10d (src/core/fuerza): quien duerme cerca del martillo del río.
   { id: "martillo_noche", label: "Durmió con el golpe del martillo del río", mood: -3, duration: D / 2, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];

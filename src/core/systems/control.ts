@@ -13,7 +13,7 @@ import type { Sim, Command } from "../sim";
 import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
 import { canWorkFrom, releaseJob, validMark } from "./jobs";
-import { NUM_SKILLS, JOB_BURY, JOB_FORAGE } from "./worktypes";
+import { NUM_SKILLS, JOB_BURY, JOB_FORAGE, jobDeMarca } from "./worktypes";
 import { DEFAULT_PRIORITY, BEST_SKILL_PRIORITY, BEST_SKILL_COUNT, BEST_SKILL_MARGIN, HUNGER_EAT } from "./tuning";
 
 // ------------------------------------------------------------------ prioridades
@@ -152,7 +152,7 @@ function orderJob(sim: Sim, st: SystemsState, pf: PathFinder, a: number, pos: nu
   }
   let id = jobs.jobAt[pos];
   // Casilla marcada que el barrido todavía no convirtió en trabajo.
-  if (id < 0 && m.marks[pos] !== Mark.None && validMark(m, pos, m.marks[pos], st)) id = jobs.create(pos, m.marks[pos]);
+  if (id < 0 && m.marks[pos] !== Mark.None && validMark(m, pos, m.marks[pos], st)) id = jobs.create(pos, jobDeMarca(m.marks[pos]));
   if (id < 0) {
     sim.say("No hay trabajo en esa casilla.");
     return;

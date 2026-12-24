@@ -436,6 +436,12 @@ export class Elaboracion {
   /** Fase 9, tramo 9c (armas.ts): el módulo de las armas, el nivel de su reserva y "Armar a todos" (lo decide el jugador). */
   armas: ArmasElab | null = null;
   /**
+   * Fase 10, tramo 10a (src/core/metal): las herramientas de metal. `tomar(f)` gasta un lingote para la forma `f` y
+   * devuelve su material (índice de MATERIALES) o -1 (se hace de piedra, como siempre); `refundir` recibe la que se
+   * rompió; `extra` es la línea de su tarjeta. null (sin la fase 10): todo igual que antes.
+   */
+  metal: { tomar(f: number): number; refundir(mat: number, k: number): void; extra(mat: number): string | null; esMetal(mat: number): boolean } | null = null;
+  /**
    * Fase 8e, tramo C5c (lo pone src/core/criaturas/piezas.ts): la materia de criatura guardada (`crianzaOf(sim).materia`)
    * por id de MATERIALES. Nulo sin las criaturas: entonces el abrigo y las armas salen de lo de siempre.
    */
@@ -803,7 +809,8 @@ export class Elaboracion {
       if (this.autor[k] >= 0 && this.autor[k] !== dueno && this.hechasDe(this.autor[k]) < 60) sim.people?.addThought(this.autor[k], "pieza_perdida");
     }
     // Resto (G2): la piedra vuelve como lascas al rincón (se ven en el suelo); la fibra y el cuero se deshacen.
-    if (MATERIALES[this.mat[k]] && FORMAS[this.forma[k]].clase === "piedra") this.lascas = Math.min(99, this.lascas + 2);
+    if (MATERIALES[this.mat[k]] && FORMAS[this.forma[k]].clase === "piedra" && !this.metal?.esMetal(this.mat[k])) this.lascas = Math.min(99, this.lascas + 2);
+    this.metal?.refundir(this.mat[k], k); // 10a: la de metal vuelve al horno (nada se tira)
     this.quitar(k);
   }
 
@@ -1146,6 +1153,8 @@ export class Elaboracion {
       sim.stock.stone -= BANCO_PIEDRA;
       if (MATERIALES[mat].mat) this.usado[MATERIALES[mat].mat] += BANCO_PIEDRA;
       flags |= FL_PULIDA;
+    } else if (this.metal && (mat = this.metal.tomar(f)) >= 0) {
+      // Fase 10, tramo 10a: la herramienta de metal se cuela de un lingote (el metal la elige y la gasta).
     } else {
       const bone = sa ? sa.bone : 0;
       const pulir = (f === Forma.Pico || f === Forma.Azada) && sim.saber?.unlocked("herramienta_dura") === true;
@@ -2383,6 +2392,8 @@ export class Elaboracion {
       if (es && r > 0) out.extra = TROFEO_RASPA.tarjeta(r, Math.max(0, es.n - r));
     } else if (f === Forma.Abrigo && this.mat[k] === MAT_PIEL_BLANCA) out.extra = PIEZAS_CRIATURA.abrigoBlanco;
     else if ((f === Arma.Escudo || f === Arma.Casco) && placaVista(this.mat[k])) out.extra = PIEZAS_CRIATURA.placas(MATERIALES[this.mat[k]].nombre);
+    const mx = this.metal?.extra(this.mat[k]); // 10a: de qué metal y por qué dura más
+    if (mx) out.extra = out.extra ? `${mx} ${out.extra}` : mx;
     return out;
   }
 

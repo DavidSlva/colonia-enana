@@ -265,3 +265,4 @@ export const MUDAR_NO = {
   piedra: "Es la piedra de una tumba: no se toca.",
   sinLugar: "No hay otro lugar libre junto al fuego para llevarlo.",
 } as const;
+

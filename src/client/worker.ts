@@ -1438,6 +1438,16 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ ...msg, type: "criatura" });
       afterCommand();
       break;
+    case "demo_metal": {
+      // Fase 10, tramo 10a, solo con `?demo=metal`: el Bronce a mano, carbonera y horno de verdad (metal-demo.ts).
+      if (!sim) break;
+      const r = demoMetal(sim, typeof msg.caso === "string" ? msg.caso : "");
+      sim.say(r.dice);
+      post({ type: "demo_agua", look: r.look });
+      dirty = true;
+      lastSnap = 0;
+      break;
+    }
     case "demo_crianza": {
       // 8e (C2, vista), solo con `?demo=crianza`: una crianza de verdad para revisar el 3D y la tarjeta (crianza-demo.ts).
       if (!sim) break;
@@ -2405,6 +2415,9 @@ function maldicionesPanel(s: Sim): { maldiciones?: import("../core/dioses/maldic
 // Fase 8e, tramo C5c: las piezas de criatura sobre cada colono en la vista 3D.
 import { piezasCriaturaFoto, trofeosFoto } from "../core/criaturas/piezas";
 import { caosFoto } from "../core/caos";
+
+// --- Fase 10, tramo 10a: `?demo=metal` ---
+import { demoMetal } from "./metal-demo";
 
 // --- Fase 10, tramo 10b: la foto de los carros y caminos para la vista (Snapshot.edades) y `?demo=carros` ---
 import { demoCarros } from "./carros-demo";
