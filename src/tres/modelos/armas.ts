@@ -3,7 +3,7 @@
  * Es el objeto OBJ_ARMERO (40) de core/systems/vista.ts, en `Snapshot.vista` (tipo, x, y, n); lo pone
  * src/core/elaboracion/armas.ts junto a la repisa cuando hay alguna arma. Su número dice lo que cuelga: lanzas de
  * guerra (bits 0–1, hasta 3), mazas (2–3), rodelas (4–5), cascos (6–7), una honda (8) y el material de la mejor rodela
- * (9–10) y del mejor casco (11–12). Lo que falta no se dibuja: un estante vacío es un estante con las clavijas libres.
+ * (9–10) y del mejor casco (11–12); fase 8e, C5c: la placa de criatura de la mejor rodela (13–14, PLACA_COL). Lo que falta no se dibuja: un estante vacío es un estante con las clavijas libres.
  * Silueta propia: dos postes con travesaño contra la pared, las lanzas paradas con su tira del color de la colonia, las
  * rodelas colgadas en fila y los cascos sobre el travesaño.
  */
@@ -58,7 +58,7 @@ export function emitirArmero(emitir: Emitir, x: number, y: number, Y: number, n:
   const tira = estilo >= 0 ? parseInt(ESTILO_COLORES[estilo % ESTILO_COLORES.length].slice(1), 16) : 0xb03a2e;
   en(0, 0, 0, I.marco);
   const lanzas = n & 3, mazas = (n >> 2) & 3, rodelas = (n >> 4) & 3, cascos = (n >> 6) & 3, honda = (n >> 8) & 1;
-  const rodCol = RODELA_COL[(n >> 9) & 3] || RODELA_COL[1], casCol = CASCO_COL[(n >> 11) & 3] || CASCO_COL[1];
+  const rodCol = PLACA_COL[(n >> 13) & 3] || RODELA_COL[(n >> 9) & 3] || RODELA_COL[1], casCol = CASCO_COL[(n >> 11) & 3] || CASCO_COL[1];
   // Las lanzas paradas a la izquierda, apoyadas en el travesaño.
   for (let j = 0; j < lanzas; j++) {
     en(-0.3 + j * 0.09, 0.12, -0.2, I.lanza, 0, 1, undefined, -0.12);
@@ -89,3 +89,6 @@ export const armas: Modelo3D = {
     });
   },
 };
+
+// Fase 8e, tramo C5c: la rodela de placas de quitina o de escama cuelga con su color (bits 13–14 del número).
+import { PLACA_COL } from "./colono";

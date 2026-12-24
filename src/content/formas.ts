@@ -89,6 +89,8 @@ export const FORMAS: readonly FormaDef[] = [
   // enfermería en pilas (src/core/enfermeria/tratar.ts), no los arreglos de piezas de la elaboración.
   { id: "tablilla", nombre: "tablilla", plural: "tablillas", art: "la", clase: "madera", fam: 0, clave: "entablillar", uso: "sostiene el hueso derecho" },
   { id: "muleta", nombre: "muleta", plural: "muletas", art: "la", clase: "madera", fam: 0, clave: "entablillar", uso: "sostiene al cojo" },
+  // Fase 8e, tramo C5d (agregar al final): el trofeo de caza (FORMA_TROFEO). No se hace: se trae de una bestia.
+  { id: "trofeo", nombre: "trofeo", plural: "trofeos", art: "el", clase: "hueso", fam: 3, clave: "", uso: "se mira" },
 ];
 /** Las formas de la enfermería (E2): índices de FORMAS. */
 export const FORMA_TABLILLA = 22, FORMA_MULETA = 23;
@@ -207,6 +209,8 @@ export const MAT_PIEDRA = 0, MAT_HUESO = 16, MAT_FIBRA = 17, MAT_ARCILLA = 18, M
 export const MAT_CUERO = 23, MAT_MADERA = 24, MAT_TELA = 25;
 /** Fase 8e, tramo C5: el primer material de criatura (los 17 de MATERIALES_CRIATURA van de 28 a 44). */
 export const MAT_CRIATURA_DESDE = 28;
+/** Fase 8e, tramo C5c/C5d: los materiales de criatura que entran a las piezas (índices de MATERIALES). */
+export const MAT_QUITINA = 30, MAT_PIEL_BLANCA = 34, MAT_ESCAMA_PLACA = 35, MAT_CUERNO_ESPIRAL = 42, MAT_CRIN_BLANCA = 43, MAT_RESTOS_GRANDE = 44;
 
 /** Índice de material de objeto de una piedra del mapa (-1 si esa piedra no se talla). */
 export const MATERIAL_DE_MAT: Readonly<Record<number, number>> = Object.fromEntries(
@@ -573,15 +577,15 @@ export const ARMAS: readonly ArmaDef[] = [
 export const armaDe = (f: number): ArmaDef | undefined => (f >= ARMAS_DESDE ? ARMAS[f - ARMAS_DESDE] : undefined);
 
 /** Defensa del escudo y del casco según su material (rodela de mimbre, de piel, de cuero curtido, de bronce). */
-export const DEFENSA_MAT: Readonly<Record<number, number>> = { [MAT_FIBRA]: 5, [MAT_MIMBRE]: 6, [MAT_PIEL]: 7, [MAT_CUERO]: 9, [MAT_BRONCE]: 12 };
-export const DEFENSA_CASCO: Readonly<Record<number, number>> = { [MAT_PIEL]: 3, [MAT_CUERO]: 4, [MAT_BRONCE]: 7, [MAT_ACERO]: 8 };
+export const DEFENSA_MAT: Readonly<Record<number, number>> = { [MAT_FIBRA]: 5, [MAT_MIMBRE]: 6, [MAT_PIEL]: 7, [MAT_CUERO]: 9, [MAT_BRONCE]: 12, [MAT_QUITINA]: 10, [MAT_ESCAMA_PLACA]: 11 };
+export const DEFENSA_CASCO: Readonly<Record<number, number>> = { [MAT_PIEL]: 3, [MAT_CUERO]: 4, [MAT_BRONCE]: 7, [MAT_ACERO]: 8, [MAT_QUITINA]: 5, [MAT_ESCAMA_PLACA]: 6 };
 /** Lo que vale como arma la herramienta del trabajo, sin arma de verdad (forma → puntos). */
 export const HERR_COMO_ARMA: Readonly<Record<number, number>> = { [Forma.Lanza]: 4, [Forma.Arpon]: 3, [Forma.Pico]: 3, [Forma.Percutor]: 2, [Forma.Hoz]: 2, [Forma.Azada]: 1 };
 
 /** Escudo y casco en A_GEAR cuando la mano es un arma (bits 10–11 y 12–13): 0 nada, 1 mimbre o fibra, 2 piel o cuero, 3 bronce. */
-export const escudoVista = (mat: number): number => (mat === MAT_BRONCE ? 3 : mat === MAT_PIEL || mat === MAT_CUERO ? 2 : 1);
-/** Casco: 1 piel, 2 cuero curtido, 3 metal. */
-export const cascoVista = (mat: number): number => (mat === MAT_BRONCE || mat === MAT_ACERO ? 3 : mat === MAT_CUERO ? 2 : 1);
+export const escudoVista = (mat: number): number => (mat === MAT_BRONCE ? 3 : mat === MAT_PIEL || mat === MAT_CUERO || mat >= MAT_CRIATURA_DESDE ? 2 : 1);
+/** Casco: 1 piel, 2 cuero curtido, 3 metal (C5c: la quitina y la escama, como el cuero; su color lo da `placaVista`). */
+export const cascoVista = (mat: number): number => (mat === MAT_BRONCE || mat === MAT_ACERO ? 3 : mat === MAT_CUERO || mat >= MAT_CRIATURA_DESDE ? 2 : 1);
 
 /**
  * "Armar a todos" (regla 7 y regla 15 de la elaboración): lo decide el jugador. Sube la fuerza, la tensión y los
@@ -624,4 +628,47 @@ export const ARMAS_TXT = {
   momentoSalvo: (n: string) => `${n} para el golpe con la rodela`,
   cronicaSalvo: (n: string, pieza: string, w: string) => `La rodela de ${n} paró un golpe de muerte: ${pieza}, que desde entonces llaman ${w}.`,
   momentoPrimera: (a: string, arma: string) => `${a} termina ${arma}`,
+};
+
+// ─── Fase 8e, tramos C5c y C5d: lo de las criaturas en las piezas (decisión "C5b, C5c y C5d" del 2026-12-24) ───────
+
+/**
+ * C5c: el abrigo de piel blanca de escarchón (dos pieles, como el de piel) suma estos puntos de material a los suyos
+ * (+3): en la tabla "Materiales de criatura" es "+1 grado". Se dicen como la causa del material.
+ */
+export const ABRIGO_BLANCO_PTS = 5;
+/** C5c: pieles blancas que pide un abrigo; placas que pide una rodela o un casco de quitina o de escama. */
+export const ABRIGO_BLANCO_PIELES = 2, PLACAS_PIEZA = 1;
+/** C5c: la vista de una placa de criatura en la rodela o el casco (0 ninguna, 1 quitina, 2 escama en placa). */
+export const placaVista = (mat: number): number => (mat === MAT_QUITINA ? 1 : mat === MAT_ESCAMA_PLACA ? 2 : 0);
+
+/**
+ * C5d: el trofeo de caza (forma al final de FORMAS: 24). Lo que se trae de una bestia y es siempre pieza con nombre
+ * (`conNombre`: el cuerno espiral y la crin blanca del albadón, los restos de una Grande). Queda EXPUESTO en la repisa:
+ * no se usa, no se gasta ni se da; tiene dueño (quien la cazó) y se hereda.
+ */
+export const FORMA_TROFEO = 24;
+
+export const PIEZAS_CRIATURA = {
+  /** La causa que se lee en la tarjeta del abrigo de piel blanca (en lugar de la de la piel ahumada). */
+  abrigoBlanco: "Abriga más que ninguno: piel blanca de escarchón.",
+  /** La línea de la ficha del colono cuando la rodela o el casco es de placas de criatura. */
+  placas: (mat: string) => `Placas de ${mat}: paran más que el cuero.`,
+  /** Primera vez (registro). */
+  primerAbrigo: (quien: string) => `${quien} cosió el primer abrigo de piel blanca: es el que más abriga.`,
+  primeraPlaca: (quien: string, pieza: string) => `${quien} armó ${pieza}: placas que paran más que el cuero.`,
+  /** El trofeo (tarjeta, crónica ≤ 100, registro, momento ≤ 60). */
+  trofeoExtra: (quien: string, de: string, año: number) => `Lo trajo ${quien} de ${de}, el año ${año}. No se usa ni se da: se mira.`,
+  cronicaTrofeo: (quien: string, pieza: string, de: string, w: string) => `${quien} trajo de ${de} ${pieza}: la colonia lo llamó ${w}.`,
+  cronicaRestos: (quien: string, pieza: string, w: string) => `${quien} dio el golpe y la colonia guardó ${pieza}: los llamó ${w}.`,
+  registroTrofeo: (quien: string, pieza: string, w: string) => `${quien} cuelga en la repisa ${pieza}: lo llaman ${w}.`,
+  momentoTrofeo: (quien: string) => `${quien} trae su trofeo`,
+  deAlbadon: "la caza de un albadón",
+  deGrande: (n: string) => `la caída de ${n}`,
+  /** Lo que quiere decir el nombre de los restos de una Grande (y de donde la tarjeta saca a quién fueron). */
+  huesosDe: (n: string) => `los huesos de ${n}`,
+  HUESOS: "los huesos de ",
+  /** El trofeo dicho en la crónica y el registro: "el cuerno espiral", "la crin blanca", "los restos de Zadriyi". */
+  dicho: (id: string, grande?: string) =>
+    id === "cuerno_espiral" ? "el cuerno espiral" : id === "crin_blanca" ? "la crin blanca" : `los restos de ${grande ?? "una Grande"}`,
 };

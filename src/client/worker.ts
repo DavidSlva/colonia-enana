@@ -462,6 +462,9 @@ function snapshot(): void {
   // Enfermería E5: camas de curar y cuidado de cada colono para el 3D (src/client/enfermeria-vista.ts), en cada foto.
   const e3 = enfermeriaTres(sim);
   if (e3) snap.enfermeria3d = e3;
+  // Fase 8e, C5c: el abrigo blanco y las placas de escama o quitina sobre cada colono (src/core/criaturas/piezas.ts).
+  const pc3 = piezasCriaturaFoto(sim);
+  if (pc3) snap.piezasCriatura3d = pc3;
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
@@ -2240,3 +2243,6 @@ function maldicionesPanel(s: Sim): { maldiciones?: import("../core/dioses/maldic
   const p = maldicionesOf(s)?.panel();
   return p ? { maldiciones: p } : {};
 }
+
+// Fase 8e, tramo C5c: las piezas de criatura sobre cada colono en la vista 3D.
+import { piezasCriaturaFoto } from "../core/criaturas/piezas";

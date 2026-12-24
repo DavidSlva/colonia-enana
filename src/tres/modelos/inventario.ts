@@ -44,6 +44,8 @@ export class Escena {
   cria: { rastros: number[]; nidos: number[]; velos: number[]; grandes: import("../../core/criaturas/api").GrandeVista[] } | null = null;
   /** Enfermería E5: camas de curar y cuidado por colono (`Snapshot.enfermeria3d`). */
   enf3: import("../../core/protocol").EnfermeriaTres | undefined = undefined;
+  /** 8e (C5c): de a dos, agente y bits PC_* (`Snapshot.piezasCriatura3d`). */
+  pc3: number[] = [];
   /** 8e (C2, vista de la crianza): corrales, velario, criados y domas (`Snapshot.criaturas.crianzaMapa`). */
   crianza: import("../../core/criaturas/api").CrianzaMapa | undefined = undefined;
   /** "Magia y dioses" (MD5): lo que va en `tres.dioses` y `tres.magia` (de a su paso; casillas i = y·w + x del nivel 0). */
@@ -89,6 +91,7 @@ export class Escena {
       zonas: this.zonas,
       guerra3d: this.guerra3d,
       enfermeria3d: this.enf3,
+      ...(this.pc3.length ? { piezasCriatura3d: Int32Array.from(this.pc3) } : {}),
       criaturas: this.cria || this.crianza ? { bestiario: [], grandes: this.cria?.grandes ?? [], rastros: Int16Array.from(this.cria?.rastros ?? []), nidos: Int16Array.from(this.cria?.nidos ?? []), velos: Int16Array.from(this.cria?.velos ?? []), rumores: [], ...(this.crianza ? { crianzaMapa: this.crianza } : {}) } : undefined,
     } as unknown as Snapshot;
     const tres = { bloques: new Uint32Array(0), agents: new Int16Array(0), pendientes: 0, tiles: new Uint8Array(0), mats: new Uint8Array(0), marks: new Uint8Array(0), agentZ: new Uint8Array(0), fauna: [], hearths: [hearths], ms: 0 } as TresFoto;
@@ -677,4 +680,24 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
     e.push("vista", 20, x, y, 0);
     e.arcanos().callados.push(i(e, x, y), -1, 99);
   });
+}
+
+// ---------------------------------------------------------------- 8e, tramo C5c: piezas de criatura
+// El abrigo de piel blanca de escarchón y las placas de quitina y de escama en la rodela y el casco
+// (`Snapshot.piezasCriatura3d`, bits PC_* de protocol.ts; ficha V8 de "Criaturas fantásticas" en docs/diseno.md), y el estante con la rodela de
+// escama (bits 13–14 del número del estante).
+{
+  const CP = "Piezas de criatura";
+  const pc = (estado: string, bits: number, o: Partial<ColonoVista>) =>
+    add(CP, "Colono", estado, "colono", `piezasCriatura3d ${bits}`, (e, x, y) => {
+      e.colono(x, y, o);
+      e.pc3.push(e.colonos.length - 1, bits);
+    });
+  pc("abrigo de piel blanca de escarchón", 1, { flags: FLAG_ABRIGO });
+  pc("abrigo blanco, caminando", 1, { flags: FLAG_ABRIGO, act: 1 });
+  pc("rodela y casco de escama en placa", (2 << 1) | (2 << 3), { flags: FLAG_DRAFTED, gear: gearArma(MANO_ARMA.lanzaGuerra, 3, 2, 2, false) });
+  pc("rodela y casco de quitina", (1 << 1) | (1 << 3), { flags: FLAG_DRAFTED, gear: gearArma(MANO_ARMA.maza, 3, 2, 2, false) });
+  pc("abrigo blanco y rodela de escama", 1 | (2 << 1), { flags: FLAG_ABRIGO | FLAG_DRAFTED, gear: gearArma(MANO_ARMA.lanzaGuerra, 3, 2, 0, false) });
+  add(CP, "Estante de armas", "2 rodelas de escama en placa, 1 casco", "armas", "vista tipo 40 bits 13–14", (e, x, y) =>
+    e.push("vista", 40, x, y, 2 | (2 << 4) | (1 << 6) | (2 << 9) | (2 << 11) | (2 << 13)));
 }

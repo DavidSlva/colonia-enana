@@ -284,7 +284,7 @@ export class Caravanas {
     let lleva: Linea[];
     if (k === 0) {
       const bioma = co.bioma(d);
-      lleva = co.damosPara(d, 1_000_000, co.fuente.existencias(), (cat) => tiene(bioma, cat)).damos;
+      lleva = co.damosPara(d, 1_000_000, co.fuente.existencias(), (cat) => tiene(bioma, cat), false).damos; // C5b: la materia de bestia no viaja en caravana
     } else lleva = this.llevaCiudad(d);
     lleva = lleva.slice(0, VAN_MAX * CARGAS_POR_PERSONA);
     if (!lleva.length) return no(VAN.nada(this.destino(k, d)));

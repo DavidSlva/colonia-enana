@@ -498,7 +498,7 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   if (c.flags & FLAG_ODRE) m.poner(emitir, P.odre, 0.2, 0.3, 0.05);
   const abrigo = (c.flags & FLAG_ABRIGO) !== 0 && !duerme;
   if (abrigo) {
-    const col = c.flags & FLAG_TELA ? TELA : c.flags & FLAG_ABARCAS ? CUERO : PIEL;
+    const col = pc & PC_ABRIGO_BLANCO ? PIEL_BLANCA : c.flags & FLAG_TELA ? TELA : c.flags & FLAG_ABARCAS ? CUERO : PIEL; // C5c: la piel blanca
     m.poner(emitir, P.abrigo, 0, 0, 0, 0, apaga(col));
     if (alto && estilo >= 0) m.poner(emitir, P.motivo, 0, 0, 0, 0, parseInt(ESTILO_COLORES[estilo % ESTILO_COLORES.length].slice(1), 16));
   }
@@ -525,7 +525,7 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   const rodela = armado ? escudoDeGear(gear) : 0, casco = armado ? cascoDeGear(gear) : 0;
   if (rodela && !duerme) {
     m.extremo(-HOMBRO_X - 0.03, HOMBRO_Y, 0, BRAZO * 0.6, pose.brazoI);
-    m.aqui(emitir, P.rodela, pose.brazoI * 0.3, apaga(RODELA_COL[rodela]));
+    m.aqui(emitir, P.rodela, pose.brazoI * 0.3, apaga(PLACA_COL[(pc >> PC_RODELA_SHIFT) & PC_PLACA] || RODELA_COL[rodela]));
   } else if (recluta && !armado) {
     m.extremo(-HOMBRO_X - 0.03, HOMBRO_Y, 0, BRAZO * 0.6, pose.brazoI);
     m.aqui(emitir, P.escudo, pose.brazoI * 0.3, l.gorro);
@@ -555,7 +555,7 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   m.poner(emitir, P.cabeza, 0, CUELLO_Y, 0, cab, piel, id, ec);
   m.aqui(emitir, P.pelo, cab, pelo, undefined, ec);
   if (!nino) m.aqui(emitir, BARBA[l.barba] ?? P.barbaLarga, cab, pelo, undefined, ec);
-  if (casco) m.aqui(emitir, P.cascoPieza, cab, apaga(CASCO_COL[casco]), undefined, ec);
+  if (casco) m.aqui(emitir, P.cascoPieza, cab, apaga(PLACA_COL[(pc >> PC_CASCO_SHIFT) & PC_PLACA] || CASCO_COL[casco]), undefined, ec);
   else if (recluta && !armado) m.aqui(emitir, P.casco, cab, undefined, undefined, ec);
   else if (l.gorroEstilo === 0) m.aqui(emitir, P.capucha, cab, apaga(l.gorro), undefined, ec);
   else if (l.gorroEstilo === 1) m.aqui(emitir, P.gorro, cab, apaga(l.gorro), undefined, ec);
@@ -635,12 +635,14 @@ export const colono: Modelo3D = {
     cojosAhora = secuelasDe(f);
     const cu = cuidadoDe(f);
     const ar = arcanoDe(f);
+    const pcs = piezasCriaturaDe(f);
     const g3 = f.snap.guerra3d;
     prendas.clear();
     if (g3) for (const p of g3.prendas) prendas.set(p.persona, p);
     for (const c0 of f.colonos) {
       if (c0.z < f.corte || c0.z > f.hasta) continue;
       arc = ar.size ? (ar.get(c0.id) ?? 0) : 0;
+      pc = pcs.size ? (pcs.get(c0.id) ?? 0) : 0;
       if (arc & ARC_MUDADO) continue; // MD3: el Mudado en su noche anda como criatura (lo dibuja fauna.ts)
       malK = arc & ARC_MALDITO ? (malditoK.get(c0.id) ?? 0) : 0;
       const c = arc & ARC_DESVELADO && c0.act === SLEEP ? despierto(c0) : c0; // MD3: el desvelado no se acuesta
@@ -656,6 +658,7 @@ export const colono: Modelo3D = {
       else emitirColono(c, t, f.detalle, estilo, emitir);
     }
     arc = 0;
+    pc = 0;
     cojosAhora = null;
     if (g3 && f.corte === 0 && !sin9f()) for (const e of g3.enviados) emitirEnviado(e, t, f.detalle, emitir);
     // Los visitantes acampados (superficie): enanos de afuera, con el banderín de su tienda a la espalda.
@@ -1043,3 +1046,30 @@ export function emitirColonoArcano(c: ColonoVista, bits: number, t: number, deta
   arc = 0;
   malK = 0;
 }
+
+// --------------------------------------------------------------------------------------------- C5c: piezas de criatura
+
+/**
+ * Fase 8e, tramo C5c (ficha V8 de "Criaturas fantásticas" en docs/diseno.md): el abrigo de piel blanca de escarchón (casi blanco, se lee contra
+ * la piel parda y la tela cruda) y las placas de la rodela y del casco: quitina parda verdosa y escama en placa gris
+ * azulada (PLACA_COL por `placaVista`: 0 nada, 1 quitina, 2 escama). Sin piezas de criatura no se pinta nada distinto.
+ */
+const PIEL_BLANCA = 0xeeeadf;
+export const PLACA_COL = [0, 0x6e6a3c, 0x5e7480];
+/** Las piezas de criatura del colono que se dibuja (bits PC_* de protocol.ts; 0 nada). */
+let pc = 0;
+const pcMapa = new Map<number, number>();
+/** Agente → bits PC_* de `Snapshot.piezasCriatura3d` (vacío si nadie lleva ninguna). */
+function piezasCriaturaDe(f: FotoModelos): ReadonlyMap<number, number> {
+  pcMapa.clear();
+  const v = f.snap.piezasCriatura3d;
+  if (v) for (let i = 0; i + 1 < v.length; i += 2) pcMapa.set(v[i], v[i + 1]);
+  return pcMapa;
+}
+/** Emite un colono con sus piezas de criatura dadas (para la galería y las medidas). */
+export function emitirColonoCriatura(c: ColonoVista, bits: number, t: number, detalle: Detalle, emitir: Emitir): void {
+  pc = bits;
+  emitirColono(c, t, detalle, 1, emitir);
+  pc = 0;
+}
+import { PC_ABRIGO_BLANCO, PC_RODELA_SHIFT, PC_CASCO_SHIFT, PC_PLACA } from "../../core/protocol";

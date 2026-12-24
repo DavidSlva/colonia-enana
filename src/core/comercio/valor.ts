@@ -39,6 +39,11 @@ import {
   AGRAVIO_PIDE_TOPE,
   MUDO_DEJAMOS,
   ESTACION_PCT,
+  APRECIAN_VIEJOS,
+  TABUES,
+  TABUES_VIEJOS,
+  MATERIA_LOTE,
+  rarezaDe,
   type Bien,
   type Clausula,
   type PideClausula,
@@ -58,6 +63,8 @@ export interface Linea {
   cl: Clausula[];
   /** Tramo 1: la pieza (o las piezas iguales) de la elaboración que es esta línea. */
   pz?: PiezaBien;
+  /** Fase 8e, tramo C5b: la materia de criatura (índice de MATERIALES) que es esta línea, de a `n` unidades. */
+  mt?: number;
 }
 
 /**
@@ -87,10 +94,13 @@ export interface Cultura {
   tabues: readonly number[];
 }
 
-/** El bien de una línea para mirar gustos y tabúes. */
-export function bienDe(cat: Cat, pz?: PiezaBien): Bien {
+/** El bien de una línea para mirar gustos y tabúes (`mt`: la materia de criatura de la línea, C5b). */
+export function bienDe(cat: Cat, pz?: PiezaBien, mt?: number): Bien {
+  if (mt !== undefined) return { cat, forma: -1, mat: mt, pulida: false };
   return pz ? { cat, forma: pz.f, mat: pz.m, pulida: pz.p === 1 } : { cat, forma: -1, mat: -1, pulida: false };
 }
+/** El bien de una línea ya armada. */
+export const bienDeLinea = (l: Linea): Bien => bienDe(l.cat, l.pz, l.mt);
 
 /** Lo que aprecian, si la cosa es de eso (el primero que toca). */
 export function aprecian(cul: Cultura | undefined, b: Bien): Clausula | null {
@@ -108,8 +118,11 @@ export function autor(fama: number): Clausula | null {
 /** Lo que la pieza es: trabajo (base, por `n` piezas iguales), material, grado y desgaste. */
 function loQueEs(pz: PiezaBien, n: number): Clausula[] {
   const cl: Clausula[] = [{ k: "base", p: n * (TRABAJO[pz.f] ?? CATS[pz.cat].valor) }];
+  // C5b: la materia de criatura dice lo raro en lugar de lo escogido.
+  const rz = rareza(pz.m);
   const mv = materialValor(pz.m);
-  if (mv !== 100) cl.push({ k: "material", p: mv, n: pz.m });
+  if (rz) cl.push(rz);
+  else if (mv !== 100) cl.push({ k: "material", p: mv, n: pz.m });
   const gv = GRADOS[pz.g]?.valor ?? 100;
   if (gv !== 100) cl.push({ k: "grado", p: gv, n: pz.g });
   const dv = DESGASTE_VALOR[pz.w] ?? 100;
@@ -249,4 +262,44 @@ export function meta(cl: readonly PideClausula[]): number {
     else s += c.p;
   }
   return Math.max(PIDE_MIN, Math.min(PIDE_MAX, s)) + amigos;
+}
+
+// ------------------------------------------------------------------ fase 8e, tramo C5b: el precio de lo raro
+
+/** Lo raro de la materia de criatura: ninguna tierra la da (null si el material no es de criatura). */
+export function rareza(mat: number): Clausula | null {
+  const r = rarezaDe(mat);
+  return r ? { k: "rareza", p: r.pct, n: mat } : null;
+}
+
+/**
+ * Lo que un clan aprecia de las bestias y el tabú que les tiene (índices de APRECIAN y TABUES desde los de antes; −1
+ * nada), de sus valores y una suerte fija `h` (la del clan). No se guarda: sale igual cada vez, y no toca los dos
+ * gustos y los tabúes de siempre (así la cultura de un clan sin bestias no cambia).
+ */
+export function gustoBestia(values: readonly number[], h: number): { aprecia: number; tabu: number } {
+  let aprecia = -1, wa = 0;
+  for (let i = APRECIAN_VIEJOS; i < APRECIAN.length; i++) {
+    const p = APRECIAN[i].peso(values);
+    const w = p * 4 + ((h >>> ((i - APRECIAN_VIEJOS) * 4)) & 15);
+    if (p > 0 && w > wa) (aprecia = i), (wa = w);
+  }
+  let tabu = -1, wt = 0;
+  for (let i = TABUES_VIEJOS; i < TABUES.length; i++) {
+    const p = TABUES[i].peso(values);
+    const w = p * 4 + ((h >>> (16 + (i - TABUES_VIEJOS) * 4)) & 15);
+    if (p > 0 && w > wt) (tabu = i), (wt = w);
+  }
+  if (tabu >= 0 && aprecia >= 0 && TABUES[tabu].id === "bestia") aprecia = -1; // no aprecian lo que les da miedo
+  return { aprecia, tabu };
+}
+
+/**
+ * Lo que vale para el clan `n` unidades de materia de criatura que le damos: lo común de su categoría, lo raro (ninguna
+ * tierra la da), lo que aprecian, el gusto de su cultura y el hartazgo. Sin escasez ni sobra: su tierra no la da.
+ */
+export function lineaMateria(mt: number, cat: Cat, values: readonly number[], h: number, m = 0, cul?: Cultura, n = MATERIA_LOTE): Linea {
+  const cl: Clausula[] = [base(cat, n)];
+  for (const c of [rareza(mt), aprecian(cul, bienDe(cat, undefined, mt)), gusto(values, cat), hartazgo(h, m)]) if (c) cl.push(c);
+  return { cat, n, v: aplicar(cl), cl, mt };
 }

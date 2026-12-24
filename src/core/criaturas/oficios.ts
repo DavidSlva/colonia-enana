@@ -60,6 +60,7 @@ export const FOSO_FUERZA = -10, FOSO_AGUANTE = -5, CAMPANA_AGUANTE = 8, BRASILLA
 
 const IDS_CRIATURA = new Set(MATERIALES_CRIATURA.map((m) => m.id));
 const NOMBRE_MAT = new Map(MATERIALES_CRIATURA.map((m) => [m.id, m.nombre]));
+const CON_NOMBRE = new Set(MATERIALES_CRIATURA.filter((m) => m.conNombre).map((m) => m.id));
 const IDX_SABER = new Map(DESCUBRIMIENTOS.map((d, i) => [d.id, i]));
 
 /** Primeras veces que se dicen en el registro (bits del bloque). */
@@ -78,6 +79,8 @@ export class OficiosCriaturas {
   selladas = 0;
   pr = 0;
   activa = false;
+  /** C5d: lo que es siempre pieza con nombre se vuelve trofeo (lo pone criaturas/piezas.ts; true si lo hizo). */
+  trofeoHook: ((mat: string, sp: number, a: number) => boolean) | null = null;
   /** Tick del último choque en que se contó a los que cayeron en el foso. */
   private fosoTick = -1;
 
@@ -117,6 +120,9 @@ export class OficiosCriaturas {
     const partes: string[] = [];
     for (const d of def.deja) {
       if (!IDS_CRIATURA.has(d.mat) || d.n <= 0) continue;
+      // C5d (criaturas/piezas.ts): lo que es siempre pieza con nombre (el cuerno espiral, la crin blanca) va a la
+      // repisa como trofeo de quien la cazó, no a la materia. Sin el gancho (sin elaboración), a la materia como antes.
+      if (CON_NOMBRE.has(d.mat) && this.trofeoHook?.(d.mat, sp, a)) continue;
       cr.activar();
       cr.sumar(d.mat, d.n);
       partes.push(`${d.n} de ${NOMBRE_MAT.get(d.mat)}`);

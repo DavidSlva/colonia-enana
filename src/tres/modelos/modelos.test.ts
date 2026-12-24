@@ -369,3 +369,31 @@ describe("vista 3D: modelos", () => {
     }
   });
 });
+
+// Fase 8e, tramo C5c: el abrigo blanco y las placas de escama o quitina cambian solo el color: ni una instancia ni un
+// triángulo más por colono, y el color de la placa es el suyo (ficha V8 de "Criaturas fantásticas" en docs/diseno.md).
+describe("8e (C5c): piezas de criatura sobre el colono", () => {
+  it("el abrigo blanco y las placas no suman instancias ni triángulos; cambian el color", async () => {
+    const { emitirColonoCriatura, PLACA_COL } = await import("./colono");
+    const { gearArma, MANO_ARMA, FLAG_ABRIGO, FLAG_DRAFTED } = await import("../../core/protocol");
+    for (const d of ["alto", "bajo"] as const) {
+      const lista = partes("colono", d);
+      const medir = (bits: number) => {
+        let tris = 0, inst = 0;
+        const cols: number[] = [];
+        const emitir: Emitir = (p, _x, _y, _z, _g, _e, col) => { tris += trisDe(lista[p].geometria); inst++; if (col !== undefined) cols.push(col); };
+        const t0 = performance.now();
+        for (let i = 0; i < 500; i++)
+          emitirColonoCriatura({ id: i, person: i * 7, x: i % 25, y: (i / 25) | 0, z: 0, yaw: i, act: i % 4, flags: FLAG_ABRIGO | FLAG_DRAFTED, gear: gearArma(MANO_ARMA.lanzaGuerra, 3, 2, 2, false), mood: 0, hunger: 0 }, bits, 1.5, d, emitir);
+        return { tris, inst, cols, ms: performance.now() - t0 };
+      };
+      const sin = medir(0), con = medir(1 | (2 << 1) | (2 << 3));
+      console.log(`[3D] C5c 500 colonos (${d}): ${con.tris} triángulos, ${con.inst} instancias (sin piezas: ${sin.tris}, ${sin.inst}), ${con.ms.toFixed(2)} ms`);
+      expect(con.inst).toBe(sin.inst);
+      expect(con.tris).toBe(sin.tris);
+      expect(con.cols).toContain(PLACA_COL[2]);
+      expect(con.cols).toContain(0xeeeadf);
+      expect(sin.cols).not.toContain(PLACA_COL[2]);
+    }
+  });
+});

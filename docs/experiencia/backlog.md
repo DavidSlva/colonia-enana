@@ -1683,9 +1683,9 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 ## Criaturas fantásticas · tramo C5 (24 de diciembre de 2026)
 
 - ✅ (rama `criaturas-c5`) **C5 · Materiales, saber, oficios y sucesos raros** · M · materiales al final de `MATERIALES` con esencia, Rastreo / Trampa de foso / Cera de sello (y Campana de hueso, Trato con bestias en `SABER_FUTURO`), `criaturas/oficios.ts`, `CriaturasChoqueHook`, cinco sucesos raros con gancho. **CA:** `criaturas/oficios.test.ts`, la de `seVe` y la de los sucesos raros.
-- **C5b · El precio de lo raro** · S · cláusula en `comercio/valor.ts` para la materia de criatura (la seda, la cera, el cuerno espiral). Depende de C5.
-- **C5c · Piel blanca y escama en las piezas** · M · la piel blanca como abrigo de la 6g y la quitina y la escama en placa como armadura de la 9c (formas que acepten esos materiales). Depende de C5 y 9c.
-- **C5d · Piezas con nombre de criatura** · S · el cuerno espiral, la crin blanca y los restos de una Grande como piezas con nombre (`conNombre`) al cazarlas (C4).
+- ✅ (rama `criaturas-c5bcd`) **C5b · El precio de lo raro** · S · cláusula en `comercio/valor.ts` para la materia de criatura (la seda, la cera, el cuerno espiral). Depende de C5.
+- ✅ (rama `criaturas-c5bcd`) **C5c · Piel blanca y escama en las piezas** · M · la piel blanca como abrigo de la 6g y la quitina y la escama en placa como armadura de la 9c (formas que acepten esos materiales). Depende de C5 y 9c.
+- ✅ (rama `criaturas-c5bcd`) **C5d · Piezas con nombre de criatura** · S · el cuerno espiral, la crin blanca y los restos de una Grande como piezas con nombre (`conNombre`) al cazarlas (C4).
 
 ### CAVA-01 · La colonia baja y abre sus salas sola (pedido de David, 2026-12-24) · P1 · M
 - David: *"siento que los aldeanos no toman la iniciativa solos de comenzar a construir en un nivel abajo cuando por ejemplo estamos arriba al iniciar partida nueva, debo construir yo escaleras para que inicien?"* → "Sí, que excaven solos".

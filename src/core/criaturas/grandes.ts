@@ -390,6 +390,8 @@ export class Grandes implements CriaturasApi {
       }
     }
   }
+  /** C5d: los restos que la colonia guarda (reliquia o piezas) dejan un trofeo con nombre (lo pone criaturas/piezas.ts). */
+  restosHook: ((g: GrandeDef, persona: number, nombre: string) => void) | null = null;
   /** Gancho de la caza (StoneAgeSystem.abatidaHook, encadenado con C1). */
   cazada(pos: number): void {
     this.caz.push(this.sim.tick, pos);
@@ -1267,6 +1269,8 @@ export class Grandes implements CriaturasApi {
       s.hide += 4 * L;
       this.sim.say(GRANDE.restos.pieza(n, 10 * L, 4 * L));
     } else this.sim.say(op === 0 ? GRANDE.restos.reliquia(n) : op === 2 ? GRANDE.restos.venta(n) : GRANDE.restos.nunca(n));
+    // C5d (criaturas/piezas.ts): la reliquia y las piezas dejan un trofeo con nombre, de quien dio el golpe.
+    if (op === 0 || op === 1) this.restosHook?.(g, e.mato, n);
     this.hecho("restos", op === 0 ? GRANDE.restos.reliquia(n) : op === 1 ? GRANDE.restos.pieza(n, 10 * L, 4 * L) : op === 2 ? GRANDE.restos.venta(n) : GRANDE.restos.nunca(n));
     e.mato = -2; // ya se decidió
   }

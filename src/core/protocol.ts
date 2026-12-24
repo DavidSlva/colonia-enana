@@ -780,6 +780,11 @@ export interface Snapshot {
    * src/tres/modelos/enfermeria.ts y las partes de la enfermería al final de colono.ts.
    */
   enfermeria3d?: EnfermeriaTres;
+  /**
+   * Fase 8e, tramo C5c (src/core/criaturas/piezas.ts, `piezasCriaturaFoto`, en cada foto, solo si alguien lleva una):
+   * de a dos, agente y bits PC_*: el abrigo de piel blanca y las placas de la rodela y del casco. Lo dibuja colono.ts.
+   */
+  piezasCriatura3d?: Int32Array;
 }
 
 /**
@@ -1163,3 +1168,9 @@ export const CUI_VENDA_CABEZA = 32, CUI_VENDA_BRAZO = 64, CUI_VENDA_PIERNA = 128
   CUI_CABESTRILLO = 1024, CUI_FIEBRE = 2048, CUI_EN_CAMA = 4096;
 /** E4 (males.ts): tose (soplos al toser) y lleva la manta parda sobre los hombros (con un mal, mientras no sana). */
 export const CUI_TOS = 8192, CUI_MANTA = 16384;
+
+/**
+ * Fase 8e, tramo C5c: bits de `Snapshot.piezasCriatura3d`. PC_ABRIGO_BLANCO: el abrigo de piel blanca de escarchón; la
+ * placa de la rodela (bits 1–2) y del casco (bits 3–4): 1 quitina, 2 escama en placa (`placaVista` de content/formas.ts).
+ */
+export const PC_ABRIGO_BLANCO = 1, PC_RODELA_SHIFT = 1, PC_CASCO_SHIFT = 3, PC_PLACA = 3;

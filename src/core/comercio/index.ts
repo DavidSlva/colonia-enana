@@ -41,7 +41,7 @@ import { HechoTipo } from "../cronica/api";
 import { worldOf, type WorldModule, type Visitor, type ClanDef } from "../world";
 import { relacionLabel } from "../../content/mundo";
 import { elaboracionOf, FL_AJENA, FL_PULIDA } from "../elaboracion";
-import { Forma, Grado, NUM_FORMAS, MAT_HUESO, MAT_FIBRA, MAT_ARCILLA, MAT_PIEDRA, GRADOS, nombrePieza, gradoDe } from "../../content/formas";
+import { Forma, Grado, NUM_FORMAS, MAT_HUESO, MAT_FIBRA, MAT_ARCILLA, MAT_PIEDRA, GRADOS, MATERIALES, nombrePieza, gradoDe } from "../../content/formas";
 import { stoneAgeOf, stoneAgeSystemOf } from "../systems/stoneage";
 import { obrasOf } from "../systems/obras";
 import { vistaOf } from "../systems/vista";
@@ -70,6 +70,8 @@ import {
   balanzaTexto,
   APRECIAN,
   TABUES,
+  APRECIAN_VIEJOS,
+  TABUES_VIEJOS,
   TABU_OJO,
   cuantosTabues,
   AGRAVIO_PESO,
@@ -83,6 +85,9 @@ import {
   TRATO1,
   MAT_OBSIDIANA,
   MAT_CUARCITA,
+  RAREZA,
+  rarezaDe,
+  MATERIA_LOTE,
   type AgravioK,
   type PideClausula,
   type PiezaTexto,
@@ -97,6 +102,9 @@ import {
   meta,
   tiene,
   bienDe,
+  bienDeLinea,
+  gustoBestia,
+  lineaMateria,
   type Linea,
   type PiezaBien,
   type Cultura,
@@ -146,6 +154,12 @@ export interface FuenteBienes {
   sacarPieza?(pz: PiezaBien): boolean;
   /** Pone `n` piezas iguales de afuera (se hacen ajenas en la repisa o en la pila). */
   ponerPiezas?(pz: PiezaBien, n: number): boolean;
+  /**
+   * Fase 8e, tramo C5b: la materia de criatura que se puede dar (índice de MATERIALES y unidades sobre lo que guardan
+   * los oficios). Vacío sin las criaturas.
+   */
+  materia?(): { mt: number; n: number }[];
+  sacarMateria?(mt: number, n: number): boolean;
 }
 
 export interface PiezasDe {
@@ -274,6 +288,29 @@ export class AlmacenHoy implements FuenteBienes {
     if (pz.cat === Cat.Vasija) el.ponerVasijas(pz.g, n);
     else for (let j = 0; j < n; j++) el.ponerAjena(pz.f, pz.m, pz.g);
     return true;
+  }
+
+  /** C5b (lo pone criaturas/piezas.ts): la materia de criatura de la crianza, por id. Nulo sin las criaturas. */
+  materiaCriatura: { hay(id: string): number; tomar(id: string, n: number): number } | null = null;
+
+  materia(): { mt: number; n: number }[] {
+    const mc = this.materiaCriatura;
+    if (!mc) return [];
+    const out: { mt: number; n: number }[] = [];
+    for (let mt = 0; mt < MATERIALES.length; mt++) {
+      const r = rarezaDe(mt);
+      if (!r || !r.daSe) continue;
+      const n = mc.hay(MATERIALES[mt].id) - r.guarda;
+      if (n > 0) out.push({ mt, n });
+    }
+    return out;
+  }
+
+  sacarMateria(mt: number, n: number): boolean {
+    const mc = this.materiaCriatura;
+    const id = MATERIALES[mt]?.id;
+    if (!mc || !id || mc.hay(id) < n) return false;
+    return mc.tomar(id, n) === n;
   }
 
   sacar(cat: Cat, n: number): boolean {
@@ -504,12 +541,12 @@ export class Comercio {
     for (const cl of w.clans) {
       const hc = mix((w.seed ^ Math.imul(cl.id + 1, 0x9e3779b1)) >>> 0);
       const hf = mix((w.seed ^ Math.imul(cl.lang + 1, 0x27d4eb2f) ^ 0x7c1) >>> 0);
-      const tabs = TABUES.map((t, i) => ({ i, p: t.peso(cl.values), w: t.peso(cl.values) * 4 + ((hf >>> (i * 5)) & 31) }))
+      const tabs = TABUES.slice(0, TABUES_VIEJOS).map((t, i) => ({ i, p: t.peso(cl.values), w: t.peso(cl.values) * 4 + ((hf >>> (i * 5)) & 31) }))
         .filter((x) => x.p > 0)
         .sort((a, b) => b.w - a.w || a.i - b.i)
         .slice(0, cuantosTabues(cl.values, hc));
       const ids = new Set(tabs.map((x) => TABUES[x.i].id));
-      const aps = APRECIAN.map((t, i) => ({ i, p: t.peso(cl.values), w: t.peso(cl.values) * 4 + ((hc >>> (i * 4)) & 15) }))
+      const aps = APRECIAN.slice(0, APRECIAN_VIEJOS).map((t, i) => ({ i, p: t.peso(cl.values), w: t.peso(cl.values) * 4 + ((hc >>> (i * 4)) & 15) }))
         .filter((x) => x.p > 0 && !ids.has(APRECIAN[x.i].id))
         .sort((a, b) => b.w - a.w || a.i - b.i)
         .slice(0, 2);
@@ -523,15 +560,32 @@ export class Comercio {
     return { aprecian: [a[0], a[1]].filter((x) => x >= 0), tabues: [a[2], a[3]].filter((x) => x >= 0) };
   }
 
-  /** Índice del tabú de la casilla `j` (0 o 1) del clan, o −1. */
+  /**
+   * Fase 8e, tramo C5b: lo que el clan aprecia de las bestias y su tabú de bestias (la tercera casilla). Sale de sus
+   * valores y una suerte fija; no se guarda. Solo pesa con materia de criatura en el trato.
+   */
+  bestia(c: number): { aprecia: number; tabu: number } {
+    const w = this.world.world;
+    const cl = w.clans[c];
+    if (!cl) return { aprecia: -1, tabu: -1 };
+    return gustoBestia(cl.values, mix((w.seed ^ Math.imul(cl.id + 1, 0x85ebca6b) ^ 0xb35) >>> 0));
+  }
+
+  /** ¿La colonia tiene materia de criatura que dar? (sin ella, la tercera casilla de tabúes ni se mira). */
+  private hayBestia(): boolean {
+    return (this.fuente.materia?.().length ?? 0) > 0;
+  }
+
+  /** Índice del tabú de la casilla `j` (0 o 1; 2 el de las bestias, C5b) del clan, o −1. */
   tabuDe(c: number, j: number): number {
+    if (j === 2) return this.bestia(c).tabu;
     return this.cul[c * 4 + 2 + j];
   }
 
   /** ¿El bien toca un tabú que la colonia ya sabe? (entonces nunca entra en una propuesta). */
-  tabuConocido(c: number, cat: Cat, pz?: PiezaBien): boolean {
-    const b = bienDe(cat, pz);
-    for (let j = 0; j < 2; j++) {
+  tabuConocido(c: number, cat: Cat, pz?: PiezaBien, mt?: number): boolean {
+    const b = bienDe(cat, pz, mt);
+    for (let j = 0; j < 3; j++) {
       const t = this.tabuDe(c, j);
       if (t >= 0 && this.tab[c] & (1 << j) && TABUES[t].toca(b)) return true;
     }
@@ -540,10 +594,10 @@ export class Comercio {
 
   /** La casilla del primer tabú no sabido que toca algo de lo que damos, o −1. */
   tabuRoto(c: number, damos: readonly Linea[]): number {
-    for (let j = 0; j < 2; j++) {
+    for (let j = 0; j < 3; j++) {
       const t = this.tabuDe(c, j);
       if (t < 0 || this.tab[c] & (1 << j)) continue;
-      if (damos.some((l) => TABUES[t].toca(bienDe(l.cat, l.pz)))) return j;
+      if (damos.some((l) => TABUES[t].toca(bienDeLinea(l)))) return j;
     }
     return -1;
   }
@@ -762,7 +816,7 @@ export class Comercio {
    * la que más vale; nunca lo de la lista Nunca ni lo que toca un tabú que ya sabemos. Las herramientas y las vasijas
    * son piezas, con su valor por partes (tramo 1).
    */
-  damosPara(c: number, quiere: number, ex: Existencia[], excluir: (cat: Cat) => boolean): { damos: Linea[]; D: number } {
+  damosPara(c: number, quiere: number, ex: Existencia[], excluir: (cat: Cat) => boolean, conMateria = true): { damos: Linea[]; D: number } {
     const clan = this.world.world.clans[c];
     const bioma = this.bioma(c);
     const cul = this.cultura(c);
@@ -787,6 +841,14 @@ export class Comercio {
       return f;
     };
     const est = this.estacion();
+    // C5b: la materia de criatura que sobra de lo que guardan los oficios, de a una línea (respeta Nunca y los tabúes sabidos).
+    const materia = (conMateria ? (this.fuente.materia?.() ?? []) : []).filter((x) => {
+      const cat = RAREZA[MATERIALES[x.mt].id].cat;
+      return !excluir(cat) && !(this.nunca & (1 << cat)) && !this.tabuConocido(c, cat, undefined, x.mt);
+    });
+    const usoMt = new Map<number, number>();
+    const bB = this.bestia(c);
+    const culB: Cultura = { aprecian: bB.aprecia >= 0 ? [bB.aprecia] : [], tabues: [] };
     const usoPz = piezas.map((q) => new Array<number>(q.pd.pz.length).fill(0));
     const usoGr = piezas.map((q) => new Array<number>(q.pd.max.length).fill(0));
     const damos: Linea[] = [];
@@ -813,10 +875,16 @@ export class Comercio {
           mira(lineaPieza(pz, clan, bioma, cul, famaDe(pz.a), this.hz[c * NUM_CATS + cat], u), cat * 1000 + i + 1, q, i);
         }
       });
+      for (const x of materia) {
+        if ((usoMt.get(x.mt) ?? 0) + MATERIA_LOTE > x.n) continue;
+        const cat = RAREZA[MATERIALES[x.mt].id].cat;
+        mira(lineaMateria(x.mt, cat, clan.values, this.hz[c * NUM_CATS + cat], usados.get(cat) ?? 0, culB), 9000 + x.mt, -2, x.mt);
+      }
       const pick = (alcanza ?? mejor) as { l: Linea; o: number; q: number; i: number } | null;
       if (!pick) break;
       damos.push(pick.l);
       usados.set(pick.l.cat, (usados.get(pick.l.cat) ?? 0) + 1);
+      if (pick.q === -2) usoMt.set(pick.i, (usoMt.get(pick.i) ?? 0) + pick.l.n);
       if (pick.q >= 0) {
         usoPz[pick.q][pick.i]++;
         usoGr[pick.q][piezas[pick.q].pd.grupo[pick.i]]++;
@@ -830,10 +898,19 @@ export class Comercio {
   disponible(damos: readonly Linea[]): boolean {
     const ex = this.fuente.existencias();
     const pide = new Map<Cat, number>();
-    for (const l of damos) pide.set(l.cat, (pide.get(l.cat) ?? 0) + 1);
+    const pideMt = new Map<number, number>();
+    for (const l of damos) {
+      if (l.mt !== undefined) pideMt.set(l.mt, (pideMt.get(l.mt) ?? 0) + l.n);
+      else pide.set(l.cat, (pide.get(l.cat) ?? 0) + 1);
+    }
     for (const [cat, lotes] of pide) {
       const e = ex.find((q) => q.cat === cat);
       if (!e || this.apartado(e) < lotes) return false;
+    }
+    // C5b: la materia de criatura, sobre lo que guardan los oficios.
+    if (pideMt.size) {
+      const hay = this.fuente.materia?.() ?? [];
+      for (const [mt, n] of pideMt) if ((hay.find((x) => x.mt === mt)?.n ?? 0) < n) return false;
     }
     // Las piezas, por su firma y sin pasar el tope de su grupo.
     const por = new Map<Cat, PiezasDe | null>();
@@ -876,7 +953,8 @@ export class Comercio {
     const quien = this.deEseClan(c);
     const out: string[] = [];
     const frases: string[] = [];
-    for (let j = 0; j < 2; j++) {
+    const nj = this.hayBestia() ? 3 : 2; // C5b: el de las bestias, solo con materia de criatura que dar
+    for (let j = 0; j < nj; j++) {
       const t = this.tabuDe(c, j);
       if (t < 0 || this.tab[c] & (1 << j)) continue;
       if (quien < 0 && voz.nivel < TABU_OJO) continue;
@@ -1002,7 +1080,7 @@ export class Comercio {
     const frase = TABUES[t].frase;
     const clan = this.world.world.clans[tr.c].name;
     this.tab[tr.c] |= 1 << j;
-    const que = lista(p.damos.filter((l) => TABUES[t].toca(bienDe(l.cat, l.pz))));
+    const que = lista(p.damos.filter((l) => TABUES[t].toca(bienDeLinea(l))));
     sim.addCard({ title: TRATO1.ofendidosTitulo(clan), text: TRATO1.ofendidos(clan, frase), options: [], gravity: "mala", cause: TRATO1.ofendidosCausa(que), source: "mundo:comerciantes" });
     sim.say(TRATO1.ofendidos(clan, frase));
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: tr.voz, s: "trato:tabu", x: TRATO1.cronicaTabu(clan, frase, que) });
@@ -1015,7 +1093,7 @@ export class Comercio {
     // Lo que se da tiene que estar todavía (y fuera de Nunca y de la reserva; cada pieza en su lugar).
     if (!this.disponible(p.damos)) return false;
     for (const l of p.damos) {
-      if (!(l.pz && this.fuente.sacarPieza ? this.fuente.sacarPieza(l.pz) : this.fuente.sacar(l.cat, l.n))) return false;
+      if (!(l.mt !== undefined ? !!this.fuente.sacarMateria?.(l.mt, l.n) : l.pz && this.fuente.sacarPieza ? this.fuente.sacarPieza(l.pz) : this.fuente.sacar(l.cat, l.n))) return false;
       const h = tr.c * NUM_CATS + l.cat;
       this.hz[h] = Math.min(255, this.hz[h] + 1);
       this.stats.dados[l.cat] = (this.stats.dados[l.cat] ?? 0) + 1;
@@ -1121,7 +1199,7 @@ export class Comercio {
     // Si ya no está lo que se iba a dar, el pedido queda para la próxima estación (sin agravio).
     if (!this.disponible(q.damos)) return;
     for (const l of q.damos) {
-      if (!(l.pz && this.fuente.sacarPieza ? this.fuente.sacarPieza(l.pz) : this.fuente.sacar(l.cat, l.n))) break;
+      if (!(l.mt !== undefined ? !!this.fuente.sacarMateria?.(l.mt, l.n) : l.pz && this.fuente.sacarPieza ? this.fuente.sacarPieza(l.pz) : this.fuente.sacar(l.cat, l.n))) break;
       const h = q.c * NUM_CATS + l.cat;
       this.hz[h] = Math.min(255, this.hz[h] + 1);
     }
@@ -1365,7 +1443,7 @@ export class Comercio {
     const linea = (l: Linea): TratoLineaView => {
       const z = l.pz;
       const autor = z && !z.aj && z.a >= 0 ? this.nombre(z.a) : "";
-      const pt: PiezaTexto | undefined = z ? { forma: z.f, nombre: nombrePieza(z.f, z.m, z.p === 1), autor } : undefined;
+      const pt: PiezaTexto | undefined = z ? { forma: z.f, nombre: nombrePieza(z.f, z.m, z.p === 1), autor } : l.mt !== undefined ? { forma: -1, nombre: MATERIALES[l.mt]?.nombre ?? "", autor: "" } : undefined;
       const porque = l.cl.map((c) => clausulaTexto(c, l.cat, clan.name, pt));
       porque.push(`= ${l.v}`);
       const texto = textoLinea(l) + (autor ? `, de ${autor}` : z?.aj ? `, de los ${clan.name}` : "");
@@ -1440,12 +1518,15 @@ export class Comercio {
   fichaDe(c: number): { aprecian: string[]; tabues: string[]; agravios: string[]; mudo: boolean } {
     const cul = this.cultura(c);
     const tabues: string[] = [];
-    for (let j = 0; j < 2; j++) {
+    for (let j = 0; j < 3; j++) {
       const t = this.tabuDe(c, j);
       if (t >= 0 && this.tab[c] & (1 << j)) tabues.push(TABUES[t].frase);
     }
+    // C5b: lo que aprecian de las bestias se dice solo si la colonia tiene materia de criatura que dar.
+    const bA = this.bestia(c).aprecia;
+    const ap = this.hayBestia() && bA >= 0 ? [...cul.aprecian, bA] : cul.aprecian;
     return {
-      aprecian: this.world.trades[c] > 0 ? cul.aprecian.map((i) => APRECIAN[i].frase) : [],
+      aprecian: this.world.trades[c] > 0 ? ap.map((i) => APRECIAN[i].frase) : [],
       tabues,
       agravios: this.agr[c].map((a) => `${agravioFrase(a.k, a.x)} (año ${Math.floor(a.t / TICKS_PER_YEAR) + 1})`),
       mudo: this.esMudo(c),
@@ -1522,6 +1603,7 @@ const TIENE_DE = (bioma: number): readonly Cat[] => TIENE[bioma] ?? [];
 
 /** Lo que es una línea en palabras: "10 de piedra", "pico de cuarcita bueno", "2 × vasija de arcilla". */
 function textoLinea(l: Linea): string {
+  if (l.mt !== undefined) return `${l.n} de ${MATERIALES[l.mt]?.nombre ?? "materia de bestia"}`;
   const z = l.pz;
   if (!z) return cantidad(l.cat, l.n);
   const nombre = nombrePieza(z.f, z.m, z.p === 1);
@@ -1534,7 +1616,7 @@ export function lista(ls: readonly Linea[]): string {
   const por = new Map<Cat, number>();
   const pzs: string[] = [];
   for (const l of ls) {
-    if (l.pz) pzs.push(textoLinea(l));
+    if (l.pz || l.mt !== undefined) pzs.push(textoLinea(l));
     else por.set(l.cat, (por.get(l.cat) ?? 0) + l.n);
   }
   const t = [...[...por].map(([cat, n]) => cantidad(cat, n)), ...pzs];

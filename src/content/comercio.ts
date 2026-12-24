@@ -9,7 +9,7 @@
  * Tramo 1 (al final del archivo): el valor de las piezas de la 6g (trabajo, material, grado, desgaste, autor), lo que
  * cada clan aprecia y sus tabúes (por su cultura y su familia de lengua), los agravios y el depósito mudo.
  */
-import { MATERIALES, GRADOS, TRAMOS, Forma, MAT_HUESO } from "./formas";
+import { MATERIALES, GRADOS, TRAMOS, Forma, MAT_HUESO, MAT_CRIATURA_DESDE } from "./formas";
 
 /** Categorías comerciales del tramo 0 (lo que hay hoy en el almacén). El orden se guarda: agregar al final. */
 export const enum Cat {
@@ -139,7 +139,9 @@ export type ClausulaK =
   | "tradicion"
   | "aprecian"
   // Fase 7c, tramo 2: el precio de la estación (comida, leña y cuero).
-  | "estacion";
+  | "estacion"
+  // Fase 8e, tramo C5b: lo raro de la materia de criatura (ninguna tierra la da).
+  | "rareza";
 
 /** Una cláusula: un porcentaje (o el valor base) y el dato del estado que la explica. */
 export interface Clausula {
@@ -178,6 +180,7 @@ export interface PiezaTexto {
 export function clausulaTexto(c: Clausula, cat: Cat, clan: string, pz?: PiezaTexto): string {
   switch (c.k) {
     case "base":
+      if (pz && pz.forma < 0) return `${cap(pz.nombre)}: ${c.p} (${MATERIA_BASE_TEXTO})`;
       if (pz) return `${cap(pz.nombre)}: ${c.p} (${TRABAJO_TEXTO[pz.forma] ?? CATS[cat].porque})`;
       return `${CATS[cat].titulo}: ${c.p} (${CATS[cat].porque})`;
     case "material":
@@ -212,6 +215,8 @@ export function clausulaTexto(c: Clausula, cat: Cat, clan: string, pz?: PiezaTex
       return `Lo cargaron ${c.n === 1 ? "1 día" : `${c.n} días`} de camino (${signo(c.p)})`;
     case "estacion":
       return `${ESTACION_TEXTO[cat]?.[c.n ?? 0] ?? "Por la estación"} (${por(c.p)})`;
+    case "rareza":
+      return `${cap(MATERIALES[c.n ?? 0]?.nombre ?? "materia de bestia")}: ${rarezaPorque(c.n ?? 0)} (${por(c.p)})`;
   }
 }
 
@@ -432,7 +437,15 @@ export const APRECIAN: readonly GustoDef[] = [
   { id: "hueso", frase: "el hueso tallado", toca: (b) => b.cat === Cat.Hueso || b.mat === MAT_HUESO, peso: (v) => 20 + (v[V_FE] >> 1) },
   { id: "mena", frase: "el mineral de veta", toca: (b) => b.cat === Cat.Mena, peso: (v) => 20 + (v[V_RIQUEZA] >> 1) },
   { id: "cestos", frase: "los cestos bien trenzados", toca: (b) => b.forma === Forma.Cesto, peso: (v) => 20 + (v[V_TRABAJO] >> 1) },
+  // Fase 8e, tramo C5b (agregar al final): lo que aprecian de las bestias. NO entran al sorteo de los dos de siempre
+  // (APRECIAN_VIEJOS): cada clan tiene a lo sumo uno de estos aparte (`gustoBestia` de comercio/valor.ts).
+  { id: "bestia_piel", frase: "las pieles y escamas de bestia", toca: (b) => esBestia(b.mat) && rarezaDe(b.mat)?.cat === Cat.Cuero, peso: (v) => 20 - (v[V_NATURALEZA] >> 1) + (v[V_RIQUEZA] >> 1) },
+  { id: "bestia_cuerno", frase: "el cuerno y el hueso de bestia", toca: (b) => esBestia(b.mat) && rarezaDe(b.mat)?.cat === Cat.Hueso, peso: (v) => 20 + (v[V_FE] >> 1) },
+  { id: "seda", frase: "la seda de velo, que no se pudre", toca: (b) => b.mat === MAT_SEDA, peso: (v) => 20 + (v[V_ARTESANIA] >> 1) },
+  { id: "cera", frase: "la cera que alumbra sin humo", toca: (b) => b.mat === MAT_CERA, peso: (v) => 20 + (v[V_FAMILIA] >> 1) },
 ];
+/** Lo que se sortea entre los dos de cada clan (los de antes de C5b: así no cambia la cultura de ningún clan). */
+export const APRECIAN_VIEJOS = 8;
 
 /** Tabúes posibles (de 0 a 2 por clan, de su fe, su tradición, su paz y su amor por lo que crece). Agregar al final. */
 export const TABUES: readonly GustoDef[] = [
@@ -441,7 +454,12 @@ export const TABUES: readonly GustoDef[] = [
   { id: "obsidiana", frase: "la piedra negra guarda la mala suerte", toca: (b) => b.mat === MAT_OBSIDIANA, peso: (v) => v[V_FE] + (v[V_TRADICION] >> 1) },
   { id: "matar", frase: "lo que sirve para matar no se cambia", toca: (b) => b.forma === Forma.Lanza || b.forma === Forma.Arpon, peso: (v) => v[V_PAZ] },
   { id: "piel", frase: "la piel es del animal que la llevó", toca: (b) => b.cat === Cat.Cuero, peso: (v) => v[V_NATURALEZA] },
+  // Fase 8e, tramo C5b (agregar al final): tabúes de las bestias, aparte de los de siempre (TABUES_VIEJOS); a lo sumo
+  // uno por clan (`gustoBestia`), en la tercera casilla.
+  { id: "bestia", frase: "lo que fue de una bestia rara trae su enojo", toca: (b) => esBestia(b.mat), peso: (v) => v[V_FE] + (v[V_NATURALEZA] >> 1) - 15 },
+  { id: "velo", frase: "la seda de velo enreda la suerte de quien la toca", toca: (b) => b.mat === MAT_SEDA, peso: (v) => v[V_FE] - v[V_SABER] - 10 },
 ];
+export const TABUES_VIEJOS = 5;
 
 /** Nivel de Trato social desde el que la voz nota los tabúes de un clan antes de romperlos (regla 7). */
 export const TABU_OJO = 5;
@@ -529,3 +547,74 @@ const ESTACION_TEXTO: Readonly<Partial<Record<Cat, readonly [string, string, str
   [Cat.Combustible]: ["", "Es verano: nadie necesita leña", "", "Es invierno: todos queman leña"],
   [Cat.Cuero]: ["", "Es verano: nadie busca abrigo", "", "Es invierno: todos quieren abrigo"],
 };
+
+// ------------------------------------------------------------------ fase 8e, tramo C5b: el precio de lo raro
+
+/** Materiales de objeto (índices de MATERIALES) de la seda de velo y la cera de tambor. */
+const MAT_SEDA = MAT_CRIATURA_DESDE, MAT_CERA = MAT_CRIATURA_DESDE + 1;
+/** ¿Es materia de criatura (de C5)? */
+export const esBestia = (mat: number): boolean => mat >= MAT_CRIATURA_DESDE && mat < MATERIALES.length;
+
+/**
+ * Lo raro de cada materia de criatura (por id de MATERIALES): cuánto más vale que lo común de su categoría (%), en
+ * qué categoría entra (lo que pesa el hartazgo y lo que cubre la lista Nunca), cuánta guarda la colonia para sus
+ * oficios y si se da. Lo que es siempre pieza con nombre (el albadón, las Grandes) no se da nunca, pero tiene su precio
+ * para la tarjeta. La hiel y el musgo vivo no viajan (se echan a perder o se van a los bancales).
+ */
+export interface Rareza {
+  pct: number;
+  cat: Cat;
+  guarda: number;
+  daSe: boolean;
+}
+export const RAREZA: Readonly<Record<string, Rareza>> = {
+  seda_velo: { pct: 250, cat: Cat.Cuero, guarda: 1, daSe: true },
+  cera_tambor: { pct: 200, cat: Cat.Combustible, guarda: 2, daSe: true },
+  quitina: { pct: 200, cat: Cat.Hueso, guarda: 2, daSe: true },
+  cuerno_capas: { pct: 150, cat: Cat.Hueso, guarda: 0, daSe: true },
+  cuerno_arco: { pct: 175, cat: Cat.Hueso, guarda: 0, daSe: true },
+  cuerno_raiz: { pct: 150, cat: Cat.Hueso, guarda: 0, daSe: true },
+  piel_blanca: { pct: 300, cat: Cat.Cuero, guarda: 2, daSe: true },
+  escama_placa: { pct: 225, cat: Cat.Cuero, guarda: 2, daSe: true },
+  hiel: { pct: 150, cat: Cat.Cuero, guarda: 0, daSe: false },
+  gastrolito: { pct: 175, cat: Cat.Piedra, guarda: 4, daSe: true },
+  hueso_suena: { pct: 300, cat: Cat.Hueso, guarda: 1, daSe: true },
+  escama_no_arde: { pct: 400, cat: Cat.Cuero, guarda: 1, daSe: true },
+  musgo_vivo: { pct: 125, cat: Cat.Comida, guarda: 0, daSe: false },
+  pluma: { pct: 175, cat: Cat.Cuero, guarda: 0, daSe: true },
+  cuerno_espiral: { pct: 600, cat: Cat.Hueso, guarda: 0, daSe: false },
+  crin_blanca: { pct: 500, cat: Cat.Cuero, guarda: 0, daSe: false },
+  restos_grande: { pct: 600, cat: Cat.Hueso, guarda: 0, daSe: false },
+};
+export function rarezaDe(mat: number): Rareza | undefined {
+  return esBestia(mat) ? RAREZA[MATERIALES[mat].id] : undefined;
+}
+/** Por qué vale más: ninguna tierra la da, y su uso que no tiene otro (la tabla de C5). */
+export function rarezaPorque(mat: number): string {
+  const m = MATERIALES[mat];
+  const uso = USO_BESTIA[m?.id ?? ""];
+  return `ninguna tierra la da, sale de una bestia${uso ? `; ${uso}` : ""}`;
+}
+const USO_BESTIA: Readonly<Record<string, string>> = {
+  seda_velo: "no se pudre",
+  cera_tambor: "sella y alumbra sin humo",
+  quitina: "placas duras",
+  cuerno_capas: "se parte en láminas",
+  cuerno_arco: "se dobla sin quebrarse",
+  cuerno_raiz: "agarra",
+  piel_blanca: "la que más abriga",
+  escama_placa: "para el golpe",
+  hiel: "apura el curtido",
+  gastrolito: "pulido en el buche",
+  hueso_suena: "suena antes de que algo llegue",
+  escama_no_arde: "no arde",
+  musgo_vivo: "rehace la tierra",
+  pluma: "guía la flecha",
+  cuerno_espiral: "uno por albadón",
+  crin_blanca: "una por albadón",
+  restos_grande: "de una sola bestia en el mundo",
+};
+/** La base de una línea de materia de criatura (la línea dice su nombre). */
+export const MATERIA_BASE_TEXTO = "lo que vale lo común de su clase";
+/** Unidades por línea de materia de criatura (es rara: va de a una). */
+export const MATERIA_LOTE = 1;

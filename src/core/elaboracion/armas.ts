@@ -40,7 +40,8 @@ import { TOOL_STONE } from "../systems/tuning";
 import { gearArma, MANO_ARMA } from "../protocol";
 import {
   ARMAS, ARMAS_DESDE, ARMAS_TXT, ARMAR_FRENOS, Arma, DEFENSA_CASCO, DEFENSA_MAT, FORMAS, GRADOS, HERR_COMO_ARMA, MATERIALES,
-  MAT_CUERO, MAT_FIBRA, MAT_MIMBRE, MAT_PIEL, Tinte, armaDe, cascoVista, escudoVista, gradoDe, nombrePieza, tramoDe,
+  MAT_CUERO, MAT_FIBRA, MAT_MIMBRE, MAT_PIEL, Tinte, armaDe, cascoVista, escudoVista, placaVista, gradoDe, nombrePieza, tramoDe,
+  MAT_ESCAMA_PLACA, MAT_QUITINA, PLACAS_PIEZA,
 } from "../../content/formas";
 import type { ArmasElab, Elaboracion, ElabTarjeta } from "./index";
 
@@ -86,7 +87,7 @@ export class Armas implements ArmasElab, ArmasHook {
 
   esArma(k: number): boolean {
     const e = this.e;
-    return k >= 0 && k < e.n && !(e.flags[k] & FL_LIBRE) && e.forma[k] >= ARMAS_DESDE;
+    return k >= 0 && k < e.n && !(e.flags[k] & FL_LIBRE) && e.forma[k] >= ARMAS_DESDE && e.forma[k] < ARMAS_DESDE + NA;
   }
 
   /** Puntos de la pieza (0..30): su ataque o su defensa por material, grado y desgaste. */
@@ -244,9 +245,9 @@ export class Armas implements ArmasElab, ArmasHook {
       case Arma.Honda:
         return e.cuerda >= 1 || fuel >= 4;
       case Arma.Escudo:
-        return (e.sabe("cestos") && fuel >= 4) || e.of.cuero >= 1 || hide >= 1 + e.pielPiso();
+        return this.placa() >= 0 || (e.sabe("cestos") && fuel >= 4) || e.of.cuero >= 1 || hide >= 1 + e.pielPiso();
       case Arma.Casco:
-        return e.of.cuero >= 1 || hide >= 1 + e.pielPiso();
+        return this.placa() >= 0 || e.of.cuero >= 1 || hide >= 1 + e.pielPiso();
     }
     return false;
   }
@@ -272,6 +273,7 @@ export class Armas implements ArmasElab, ArmasHook {
         else sa.fuel -= 2;
         return MAT_FIBRA;
       case Arma.Escudo:
+        if (this.tomarPlaca()) return this.ultimaPlaca;
         if (e.of.cuero >= 1) {
           e.of.cuero--;
           return MAT_CUERO;
@@ -283,6 +285,7 @@ export class Armas implements ArmasElab, ArmasHook {
         sa.hide--;
         return MAT_PIEL;
       case Arma.Casco:
+        if (this.tomarPlaca()) return this.ultimaPlaca;
         if (e.of.cuero >= 1) {
           e.of.cuero--;
           return MAT_CUERO;
@@ -291,6 +294,26 @@ export class Armas implements ArmasElab, ArmasHook {
         return MAT_PIEL;
     }
     return -1;
+  }
+
+  /**
+   * Fase 8e, tramo C5c: la placa de criatura que hay para una rodela o un casco (la escama en placa del bocalodo
+   * primero, que para más; después la quitina del tamborilero), o -1. Sin las criaturas (`e.materiaCriatura` nulo),
+   * -1 siempre: la economía de la 9c no cambia.
+   */
+  placa(): number {
+    const mc = this.e.materiaCriatura;
+    if (!mc) return -1;
+    for (const m of [MAT_ESCAMA_PLACA, MAT_QUITINA]) if (mc.hay(MATERIALES[m].id) >= PLACAS_PIEZA) return m;
+    return -1;
+  }
+  private ultimaPlaca = -1;
+  private tomarPlaca(): boolean {
+    const m = this.placa();
+    const mc = this.e.materiaCriatura;
+    if (m < 0 || !mc || mc.tomar(MATERIALES[m].id, PLACAS_PIEZA) < PLACAS_PIEZA) return false;
+    this.ultimaPlaca = m;
+    return true;
   }
 
   // ---------------------------------------------------------------- quién lleva qué
@@ -514,16 +537,17 @@ export class Armas implements ArmasElab, ArmasHook {
     }
     const c = this.cuenta(this.cTmp, true);
     const m3 = (x: number) => Math.min(3, x);
-    let esc = 0, cas = 0, escV = -1, casV = -1;
+    let esc = 0, cas = 0, escV = -1, casV = -1, pla = 0;
     for (let k = 0; k < e.n; k++) {
       if (!this.esArma(k) || e.holder[k] !== ARMERO) continue;
       const v = this.puntos(k);
-      if (e.forma[k] === Arma.Escudo && v > escV) (escV = v), (esc = escudoVista(e.mat[k]));
+      if (e.forma[k] === Arma.Escudo && v > escV) (escV = v), (esc = escudoVista(e.mat[k])), (pla = placaVista(e.mat[k]));
       if (e.forma[k] === Arma.Casco && v > casV) (casV = v), (cas = cascoVista(e.mat[k]));
     }
     const n =
       m3(c[Arma.LanzaGuerra - ARMAS_DESDE]) | (m3(c[Arma.Maza - ARMAS_DESDE]) << 2) | (m3(c[Arma.Escudo - ARMAS_DESDE]) << 4) |
-      (m3(c[Arma.Casco - ARMAS_DESDE]) << 6) | ((c[Arma.Honda - ARMAS_DESDE] > 0 ? 1 : 0) << 8) | (esc << 9) | (cas << 11);
+      (m3(c[Arma.Casco - ARMAS_DESDE]) << 6) | ((c[Arma.Honda - ARMAS_DESDE] > 0 ? 1 : 0) << 8) | (esc << 9) | (cas << 11) |
+      (pla << 13); // C5c: la placa de la mejor rodela (1 quitina, 2 escama; 0 sin placa: el número de siempre)
     vi.ponerN(o, n);
   }
 

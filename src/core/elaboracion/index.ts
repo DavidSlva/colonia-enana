@@ -55,7 +55,7 @@ import {
 } from "../../content/formas";
 import { gradoDe6, porque, puntosAnimo, puntosCostumbre, suerte, type CausaCtx } from "./calidad";
 import { EstadoOficios, oficiosDia, responderMaterial, mueblesDe, cuadrarMantas, TINA_DIAS } from "./oficios";
-import { ARMAS_DESDE, armaDe } from "../../content/formas";
+import { ARMAS_DESDE, Arma, placaVista, armaDe, ABRIGO_BLANCO_PIELES, ABRIGO_BLANCO_PTS, FORMA_TROFEO, MAT_PIEL_BLANCA, MAT_RESTOS_GRANDE, PIEZAS_CRIATURA } from "../../content/formas";
 import { instalarArmas, ARMERO, FAM_ARMAS } from "./armas";
 import { OBJ_ARMERO } from "../systems/vista";
 
@@ -435,6 +435,11 @@ export class Elaboracion {
   of = new EstadoOficios();
   /** Fase 9, tramo 9c (armas.ts): el módulo de las armas, el nivel de su reserva y "Armar a todos" (lo decide el jugador). */
   armas: ArmasElab | null = null;
+  /**
+   * Fase 8e, tramo C5c (lo pone src/core/criaturas/piezas.ts): la materia de criatura guardada (`crianzaOf(sim).materia`)
+   * por id de MATERIALES. Nulo sin las criaturas: entonces el abrigo y las armas salen de lo de siempre.
+   */
+  materiaCriatura: { hay(id: string): number; tomar(id: string, n: number): number } | null = null;
   nivelArmas = 1;
   armarTodos = false;
   /** Sube cuando cambia algo que la pantalla muestra. */
@@ -887,7 +892,7 @@ export class Elaboracion {
     if (f === Forma.Cesto) return fuel >= 1 && (sim.saber?.unlocked("tallar") ?? true);
     if (f === Forma.Arpon) return bone >= 2 || (bone >= 1 && stone >= 1);
     if (f === Forma.Odre) return (this.of.cuero >= 1 || hide >= 1 + this.pielPiso()) && this.sabe("odre");
-    if (f === Forma.Abrigo) return (this.of.cuero >= 2 || this.telaParaRopa() || hide >= 2 + this.pielPiso()) && this.sabe("ropa_cosida");
+    if (f === Forma.Abrigo) return (this.pielBlanca() || this.of.cuero >= 2 || this.telaParaRopa() || hide >= 2 + this.pielPiso()) && this.sabe("ropa_cosida");
     if (f === Forma.Banco) return stone >= BANCO_PIEDRA + PIEDRA_PISO && this.sabe("herramienta_dura");
     return stone >= TOOL_STONE || (stone >= 1 && bone >= 1);
   }
@@ -896,6 +901,11 @@ export class Elaboracion {
    * Ficha G32: ¿hay tela para un abrigo? Dos telas sueltas y todas las camas con su manta (las mantas van primero).
    * La tela abriga como la piel: solo ahorra pieles crudas.
    */
+  /** C5c: ¿hay piel blanca de escarchón para un abrigo? (sin las criaturas, nunca). */
+  pielBlanca(): boolean {
+    return (this.materiaCriatura?.hay(MATERIALES[MAT_PIEL_BLANCA].id) ?? 0) >= ABRIGO_BLANCO_PIELES;
+  }
+
   telaParaRopa(): boolean {
     return this.of.tela >= ROPA_TELAS && this.of.mantas >= (obrasOf(this.sim)?.lugaresDormir() ?? 0);
   }
@@ -1115,8 +1125,10 @@ export class Elaboracion {
       mat = MAT_HUESO;
     } else if (f === Forma.Odre || f === Forma.Abrigo) {
       const need = f === Forma.Odre ? 1 : 2;
-      // E5: con cuero de la tina, sale de cuero curtido (dura más y suma dos puntos de material).
-      if (this.of.cuero >= need) {
+      // C5c: la piel blanca de escarchón va primero al abrigo (es la que más abriga; no la da ninguna otra cosa).
+      if (f === Forma.Abrigo && this.pielBlanca() && this.materiaCriatura!.tomar(MATERIALES[MAT_PIEL_BLANCA].id, ABRIGO_BLANCO_PIELES) === ABRIGO_BLANCO_PIELES) {
+        mat = MAT_PIEL_BLANCA;
+      } else if (this.of.cuero >= need) {
         this.of.cuero -= need;
         mat = MAT_CUERO;
       } else if (f === Forma.Abrigo && this.telaParaRopa()) {
@@ -1163,7 +1175,8 @@ export class Elaboracion {
     const lugar = tl && pos === tl.pos ? tl.lugar : stoneAgeSystemOf(sim)?.hearthBesideAny?.(pos) ? -1 : -2;
     const herr = f === Forma.Odre || f === Forma.Abrigo || (f >= ARMAS_DESDE && FORMAS[f].clase === "cuero") ? (sa && sa.bone >= 0 && this.sabe("aguja") ? 0 : SIN_HERR) : herrG < 0 ? SIN_HERR : HERR_PUNTOS[herrG];
     const fam = FORMAS[f].fam;
-    const pts = this.puntos(pid, herr, lugar, MATERIALES[mat].puntos, fam);
+    // C5c: la piel blanca abriga un grado más ("Materiales de criatura"): más puntos de material, que se dicen.
+    const pts = this.puntos(pid, herr, lugar, MATERIALES[mat].puntos + (f === Forma.Abrigo && mat === MAT_PIEL_BLANCA ? ABRIGO_BLANCO_PTS : 0), fam);
     // Tramo 3: la mano encendida suma +3 (un punto más que se dice) en sus próximas tres piezas, y la que llega a "de
     // maestro" con ella es OBRA (regla 6). "Lo mejor que se pueda" del encargo no cambia la cuenta: escoge la piedra
     // buena aunque sea rara (arriba) y la talla en el rincón si lo hay.
@@ -1308,7 +1321,7 @@ export class Elaboracion {
       try {
         const nm = L.fresh(0, "obra", hashString(`pieza:${id}:${pid}:${f}`));
         w = nm.word;
-        gl = nm.spanish ?? nm.gloss ?? "";
+        gl = gl || (nm.spanish ?? nm.gloss ?? ""); // C5d: el trofeo de una Grande ya trae lo que quiere decir
       } catch {
         /* sin lengua: la pieza queda sin palabra */
       }
@@ -1319,7 +1332,7 @@ export class Elaboracion {
     const full = pid >= 0 ? (sim.names[pid] ?? "Alguien") : "Alguien";
     // La obra del arrebato ya tiene su hecho (el del director); la de la mano encendida, el suyo (más importante).
     if (por === "obra") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, a: pid >= 0 ? pid : undefined, s: `pieza:obra:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaObraMano(full, pieza, w, gl || w) });
-    else if (por !== "arrebato" && por !== "hallada") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid >= 0 ? pid : undefined, s: `pieza:nombre:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaNombre(full, pieza, w, gl || w) });
+    else if (por !== "arrebato" && por !== "hallada" && por !== "trofeo") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid >= 0 ? pid : undefined, s: `pieza:nombre:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaNombre(full, pieza, w, gl || w) });
     if (por === "primera" && !this.primeros.has(f)) this.primeros.set(f, { autor: pid, tick: sim.tick, w, g: gl || w });
     // La primera de cada forma es de la colonia (queda en la repisa para todos, como "el Primer Horno"); la de maestro
     // es de su autor y la del encargo, de para quien se hizo: esas entran en lo suyo de la sociedad y se heredan.
@@ -1937,7 +1950,7 @@ export class Elaboracion {
             continue;
           }
           if (this.tramo(k) !== t0) this.version++;
-          pp?.addThought(pid, this.tramo(k) >= 2 ? "abrigo_raido" : "abrigado");
+          pp?.addThought(pid, this.tramo(k) >= 2 ? "abrigo_raido" : this.mat[k] === MAT_PIEL_BLANCA ? "abrigo_blanco" : "abrigado");
           // Ficha G32: el abrigo de cuero curtido trae abarcas: pies secos en la helada.
           if (this.mat[k] === MAT_CUERO) pp?.addThought(pid, "pies_secos");
         } else {
@@ -2357,7 +2370,36 @@ export class Elaboracion {
     if (!ajena) out.estilo = ELAB.estilo(this.motivo());
     if (f < MANO_HASTA && f !== Forma.Cesto) out.extra = this.flags[k] & FL_RESINA ? ELAB.resina : ELAB.sinResina;
     if (this.holder[k] === EXPUESTA) out.extra = nm0?.por === "prueba" ? ELAB.prueba : ELAB.expuesta;
+    // C5d: el trofeo no lo hizo nadie: lo trajo quien cazó la bestia.
+    if (f === FORMA_TROFEO) {
+      const gr = nm0?.g?.startsWith(PIEZAS_CRIATURA.HUESOS) ? nm0.g.slice(PIEZAS_CRIATURA.HUESOS.length) : "una Grande";
+      const de = this.mat[k] === MAT_RESTOS_GRANDE ? PIEZAS_CRIATURA.deGrande(gr) : PIEZAS_CRIATURA.deAlbadon;
+      out.hecho = PIEZAS_CRIATURA.trofeoExtra(autor || "alguien", de, anio);
+      out.porque = `${gradoDe(f, g)[0].toUpperCase()}${gradoDe(f, g).slice(1)}: ${MATERIALES[this.mat[k]]?.causa ?? "de una bestia"}; no lo hizo la mano.`;
+      delete out.extra;
+    } else if (f === Forma.Abrigo && this.mat[k] === MAT_PIEL_BLANCA) out.extra = PIEZAS_CRIATURA.abrigoBlanco;
+    else if ((f === Arma.Escudo || f === Arma.Casco) && placaVista(this.mat[k])) out.extra = PIEZAS_CRIATURA.placas(MATERIALES[this.mat[k]].nombre);
     return out;
+  }
+
+  /**
+   * Fase 8e, tramo C5d: el trofeo de una bestia (el cuerno espiral o la crin blanca del albadón, los restos de una
+   * Grande) en la repisa, EXPUESTO: con nombre en la lengua, de quien la cazó (`pid`, la sociedad lo hereda) y su hecho
+   * en la crónica. `gloss`: lo que quiere decir su nombre, si se sabe (los restos de la Grande). Devuelve su índice.
+   */
+  ponerTrofeo(mat: number, pid: number, de: string, gloss?: string): number {
+    const sim = this.sim;
+    const k = this.nueva(FORMA_TROFEO, mat, Grado.Fino, null, pid, 0, -1);
+    this.holder[k] = EXPUESTA;
+    this.nombrar(k, "trofeo", pid, gloss ? { w: "", g: gloss } : undefined);
+    const nm = this.nombres.get(this.nid[k]);
+    const w = nm?.w ?? "";
+    const gr = gloss?.startsWith(PIEZAS_CRIATURA.HUESOS) ? gloss.slice(PIEZAS_CRIATURA.HUESOS.length) : undefined;
+    const pieza = PIEZAS_CRIATURA.dicho(MATERIALES[mat]?.id ?? "", gr);
+    const full = pid >= 0 ? (sim.names[pid] ?? "Alguien") : "Alguien";
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, a: pid >= 0 ? pid : undefined, s: `pieza:trofeo:${MATERIALES[mat]?.id ?? "bestia"}`, s2: w, x: mat === MAT_RESTOS_GRANDE ? PIEZAS_CRIATURA.cronicaRestos(full, pieza, w) : PIEZAS_CRIATURA.cronicaTrofeo(full, pieza, de, w) });
+    sim.say(PIEZAS_CRIATURA.registroTrofeo(pid >= 0 ? firstName(sim, pid) : "La colonia", pieza, w));
+    return k;
   }
 
   /** El motivo del estilo de la colonia (regla 9): sale de la semilla de su lengua. */
@@ -2947,7 +2989,8 @@ export class Elaboracion {
       this.nid[k] = Array.isArray(x) ? Math.max(0, int(x[1])) : 0;
       const hu = this.hueco(f);
       // Fase 9, tramo 9c: las armas no van en la mano de trabajo: en quien se arma o en el estante.
-      if (f >= ARMAS_DESDE) this.holder[k] = h >= 0 && h < ag.capacity ? h : ARMERO;
+      if (f === FORMA_TROFEO) this.holder[k] = EXPUESTA; // C5d: el trofeo siempre está a la vista
+      else if (f >= ARMAS_DESDE) this.holder[k] = h >= 0 && h < ag.capacity ? h : ARMERO;
       else if (h === MUEBLE && (f === Forma.Banco || f >= Forma.Mesa)) this.holder[k] = MUEBLE; // (los muebles de E7 también: antes volvían a la repisa al cargar)
       else if (h === EXPUESTA) this.holder[k] = EXPUESTA;
       else if (h >= 0 && h < hu.length && hu[h] < 0) {

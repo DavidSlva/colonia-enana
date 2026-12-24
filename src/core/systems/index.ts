@@ -96,6 +96,7 @@ import { installFaunaFantastica, faunaFantasticaAlCargar, parseCriaturasBlob } f
 import { CRIATURAS_BLOB, GRANDES_BLOB } from "../criaturas/api";
 import { installGrandes, parseGrandesBlob } from "../criaturas/grandes";
 import { installCrianza } from "../criaturas/crianza";
+import { installPiezasCriatura } from "../criaturas/piezas";
 import { installOficiosCriaturas } from "../criaturas/oficios";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
@@ -470,5 +471,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // las criaturas. Después de la crianza (encadena su abatidaHook; sin crianza no hay materia, lo demás corre); su
   // bloque nace con lo primero que guarda.
   if (opts.criaturas !== false && opts.oficiosCriaturas !== false) installOficiosCriaturas(sim);
+  // Fase 8e, tramos C5b, C5c y C5d (src/core/criaturas/piezas.ts): la materia de criatura en el trato, el abrigo y las
+  // armaduras, y los trofeos con nombre. Sin bloque propio; sin crianza no hace nada.
+  if (opts.criaturas !== false) installPiezasCriatura(sim);
   return pf;
 }
