@@ -31,7 +31,7 @@ const DIA = TICKS_PER_DAY;
 function partida(seed: number, register: Parameters<typeof registerSystems>[1] = {}) {
   const c = worldCase(seed, 0, []);
   const sim = new Sim(c.sim);
-  registerSystems(sim, { ...c.register, ...register });
+  registerSystems(sim, { ...c.register, cava: false, ...register }); // sin las salas solas (2026-12-24): el maldito cambia de nivel al dormir abajo y la foto mira el de antes
   const st = c.newState?.();
   return {
     sim,

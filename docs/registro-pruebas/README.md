@@ -2,11 +2,12 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (9)
+## Fallan ahora (10)
 
 - ⚡ las Grandes en la historia (C3) > la historia v1 sale exactamente igual que antes de la 8e · `core/criaturas/grandes-gen.test.ts` · desde 2026-12-24
 - ⚡ las Grandes en la historia (C3) > bestiario por mundo: en 20 mundos, de 4 a 10 Grandes con nombre, guarida que les va, apetito y leyenda · `core/criaturas/grandes-gen.test.ts` · desde 2026-12-24
-- ⚡ fase 7, tramo 2: guardar y seguir, costo > con 500 adultos creyentes, la pasada del día sigue costando poco · `core/sociedad/sociedad2.test.ts` · desde 2026-12-24
+- ⚡ MD3 · las tres maldiciones > el Mudado anda como criatura en las noches de su dios (sin criaturas, una fiera), nadie muere · `core/dioses/maldiciones.test.ts` · desde 2026-12-24
+- ⚡ MD3 · reliquias > consagrar con tres toques: a la vista, +5 de poder; sacarla avisa, maldice al dueño; devolverla la levanta · `core/dioses/maldiciones.test.ts` · desde 2026-12-24
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -18,6 +19,7 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-24 05:51](corridas/2026-12-24_055148_rapidas.md) | ⚡ rápidas | 71ee6cd | 1391 / **4** | 8 min 10 s | 2 fallas nuevas, 1 arregladas, +3 % |
 | [12-24 05:42](corridas/2026-12-24_054202_rapidas.md) | ⚡ rápidas | a2d104e* | 1380 / **3** | 7 min 55 s | 4 arregladas, −0 % |
 | [12-24 05:26](corridas/2026-12-24_052627_rapidas.md) | ⚡ rápidas | a2d104e | 1376 / **7** | 7 min 56 s | 7 fallas nuevas, 1 arregladas, +16 % |
 | [12-24 05:07](corridas/2026-12-24_050710_rapidas-parcial.md) | ⚡ rápidas (parcial) | 36ac4cd | 134 / 0 | 5 min 29 s | — |
