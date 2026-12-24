@@ -19,7 +19,8 @@ import type { Esfera } from "../../content/types";
 
 /** Bloque de la magia (MD2; MD4 lo sube a FORMAT 2), JSON. */
 export const MAGIA_BLOB = "magia";
-export const MAGIA_FORMAT = 1;
+/** MD4 la sube a 2 (la Mezcla y la Callada); un bloque 1 de MD2 carga igual. */
+export const MAGIA_FORMAT = 2;
 /** Usos, marcas, vigilias (MD2; la Mezcla y la Callada de MD4). */
 export const MAGIA_STREAM = "magia";
 /** Los desbordes, aparte para que su riesgo (`Dificultad.desbordePct`) no mueva lo demás. */

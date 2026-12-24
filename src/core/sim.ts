@@ -185,7 +185,11 @@ export type Command =
    */
   | { type: "magia"; act: "ajuste"; n: number }
   | { type: "magia"; act: "borrar"; pos: number }
-  | { type: "magia"; act: "vigilia"; persona: number };
+  | { type: "magia"; act: "vigilia"; persona: number }
+  /** MD4: "Darle un brebaje" a `persona` (sale su carta), hablar con el muerto de la tumba de `pos` (sale su carta) y apartar la olla que silba. */
+  | { type: "magia"; act: "brebaje"; persona: number }
+  | { type: "magia"; act: "callada"; pos: number }
+  | { type: "magia"; act: "apartar" };
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;

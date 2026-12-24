@@ -1106,6 +1106,46 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
       pendiente: "Las runas en el umbral, el dormitorio y la mina (MD5); se abre con la era del Bronce.",
     },
   },
+  // "Magia y dioses", tramo MD4 (2026-12-24): la Mezcla y la Callada, del dominio "arcano", con la misma regla de MD2
+  // (no se indagan hasta que la colonia las ve; ningún fundador las sabe; ninguna es clave; fuera de la historia previa).
+  {
+    id: "olla_que_cura",
+    name: "La olla que cura",
+    domain: "arcano",
+    era: "asentamiento",
+    requires: [["barro"]],
+    skill: "medicina",
+    minLevel: 1,
+    cost: 12,
+    unlocks: ["unguento", "brebaje"],
+    text: "Lo que dan los cuerpos raros y el musgo, cocido en barro: ungüento para las heridas y brebajes de unos días.",
+    rare: true,
+    why: ["{n} dejó el musgo hervir en la vasija y la herida se cerró más limpia."],
+    seVe: {
+      vista: "La tarjeta de la hoguera dice cuántas vasijas de ungüento hay y de qué grado; la ficha, el brebaje que obra y si ya lo piden; la carta del brebaje dice su grado y su riesgo antes.",
+      donde: ["interfaz"],
+      pendiente: "La vasija humeante de su color sobre el fuego y los ojos claros del que tomó el brebaje del ojo (MD5).",
+    },
+  },
+  {
+    id: "dicen_los_callados",
+    name: "Lo que dicen los callados",
+    domain: "arcano",
+    era: "asentamiento",
+    requires: [],
+    skill: "social",
+    minLevel: 2,
+    cost: 16,
+    unlocks: ["callada"],
+    text: "Hablar con un muerto en su tumba: devuelve a medias lo que sabía, lo que quiso dejar o lo que vio. Cuesta años.",
+    rare: true,
+    why: ["{n} soñó que un dios de la muerte le enseñaba a escuchar debajo de la tierra."],
+    seVe: {
+      vista: "La tarjeta de la tumba dice qué sabía el muerto que se perdió y ofrece hablarle; la carta dice todo el precio antes del toque; la ficha, lo que se sabe a medias.",
+      donde: ["interfaz"],
+      pendiente: "La niebla fría sobre la tumba y el muerto translúcido sentado frente a quien habla (MD5).",
+    },
+  },
 ];
 
 /**
@@ -1238,4 +1278,6 @@ export const FUERA_DE_HISTORIA: ReadonlySet<string> = new Set([
   "hueso_derecho", "hilo_carne", "agua_hervida", "mirar_antes",
   // "Magia y dioses", MD2: lo arcano.
   "palabra_que_pide", "velar", "marca_tallada", "runas_sostienen",
+  // "Magia y dioses", MD4: la Mezcla y la Callada.
+  "olla_que_cura", "dicen_los_callados",
 ]);

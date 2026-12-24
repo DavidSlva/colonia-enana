@@ -4,7 +4,7 @@
  * El bloque existe solo desde el primer uso de lo arcano (una exposición que abre una técnica, el ajuste tocado por el
  * jugador): mientras tanto la partida es la de antes. Todo en enteros; días de la partida (1 = primero).
  */
-import { MAGIA_FORMAT, type AjusteArcano, type Marca, type LugarPoderK, type DesbordeK, type Escuela } from "./api";
+import { MAGIA_FORMAT, type AjusteArcano, type Marca, type LugarPoderK, type DesbordeK, type Escuela, type BrebajeK } from "./api";
 import type { Eslabon } from "../dioses/api";
 
 /** Lo que se guarda de quien usa lo arcano: hondura y lo que la subió (para la causa de la ficha). */
@@ -75,6 +75,67 @@ export interface DesbordeG {
 }
 export const DESBORDES_LOG = 40;
 
+/** MD4: una vasija hecha (ungüento guardado): clase, grado (0 tosco..4 maestro), autor, día y material. */
+export interface VasijaG {
+  k: BrebajeK;
+  g: number;
+  autor: number;
+  dia: number;
+  mat: string;
+}
+/** MD4: un brebaje que obra en `p` hasta el día `hasta`. */
+export interface TomaG {
+  p: number;
+  k: BrebajeK;
+  g: number;
+  autor: number;
+  hasta: number;
+}
+/** MD4: la olla que silba (señal del desborde "estalla"): estalla el día `dia` si nadie la aparta. */
+export interface OllaG {
+  autor: number;
+  pos: number;
+  dia: number;
+  k: BrebajeK;
+}
+/** MD4: la carta de un brebaje pedido, o la de una Callada. */
+export interface PedidoG {
+  card: number;
+  p: number;
+  k: BrebajeK;
+  mat: string;
+  autor: number;
+}
+export interface CharlaG {
+  card: number;
+  h: number;
+  m: number;
+  pos: number;
+  /** "saber:{id}" | "dejar" | "vio" | "no". */
+  ops: string[];
+}
+/** MD4: lo que se guarda de la Mezcla y la Callada (todo opcional en el bloque: sin uso, no se escribe). */
+export interface Md4G {
+  vasijas: VasijaG[];
+  tomas: TomaG[];
+  /** Días en que tomó un brebaje cada persona (los últimos), [p, día]. */
+  ultimas: [number, number][];
+  /** Lo piden: [p, hasta]. Mudados por un desborde: [p, hasta]. */
+  piden: [number, number][];
+  mudados: [number, number][];
+  olla: OllaG | null;
+  pedidos: PedidoG[];
+  charlas: CharlaG[];
+  /** Muertos con quienes se habló: [muerto, día]. Muertos que no se van: [muerto, casilla, hasta]. */
+  hablaron: [number, number][];
+  noSeVan: [number, number, number][];
+  /** Años que envejeció cada quien por hablar: [p, años]. */
+  envejecio: [number, number][];
+}
+export function md4Vacio(): Md4G {
+  return { vasijas: [], tomas: [], ultimas: [], piden: [], mudados: [], olla: null, pedidos: [], charlas: [], hablaron: [], noSeVan: [], envejecio: [] };
+}
+
 export interface StatsMagia {
   ruegos: number;
   respondidos: number;
@@ -86,6 +147,11 @@ export interface StatsMagia {
   desbordes: number;
   /** Lo que la magia ahorró (T4): comida que no se pudrió, derrumbes que no cayeron. */
   ahorroComida: number;
+  /** MD4: mezclas hechas, ungüentos usados, brebajes tomados y Calladas. */
+  mezclas?: number;
+  unguentos?: number;
+  brebajes?: number;
+  calladas?: number;
 }
 
 export function statsVacias(): StatsMagia {
@@ -114,6 +180,8 @@ export class MagiaEstado {
   desbordes: DesbordeG[] = [];
   nextId = 1;
   stats: StatsMagia = statsVacias();
+  /** MD4 (FORMAT 2). */
+  md4: Md4G = md4Vacio();
 
   serialize(): ArrayBuffer {
     const o = {
@@ -134,13 +202,15 @@ export class MagiaEstado {
       de: this.desbordes,
       id: this.nextId,
       st: this.stats,
+      ...(Object.values(this.md4).some((v) => (Array.isArray(v) ? v.length > 0 : v !== null)) ? { m4: this.md4 } : {}),
     };
     return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
   }
 
   static deserialize(buf: ArrayBuffer): MagiaEstado {
     const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as Record<string, unknown>;
-    if (o.f !== MAGIA_FORMAT) throw new Error(`magia: formato ${String(o.f)} desconocido`);
+    // FORMAT 1 (MD2) carga: no trae la Mezcla ni la Callada.
+    if (o.f !== MAGIA_FORMAT && o.f !== 1) throw new Error(`magia: formato ${String(o.f)} desconocido`);
     const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
     const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
     const s = new MagiaEstado();
@@ -160,6 +230,21 @@ export class MagiaEstado {
     s.desbordes = arr<DesbordeG>(o.de);
     s.nextId = num(o.id, 1);
     s.stats = { ...statsVacias(), ...((o.st as StatsMagia) ?? {}) };
+    const m4 = (o.m4 ?? {}) as Partial<Md4G>;
+    const v = md4Vacio();
+    s.md4 = {
+      vasijas: arr<VasijaG>(m4.vasijas),
+      tomas: arr<TomaG>(m4.tomas),
+      ultimas: arr<[number, number]>(m4.ultimas),
+      piden: arr<[number, number]>(m4.piden),
+      mudados: arr<[number, number]>(m4.mudados),
+      olla: m4.olla && typeof m4.olla === "object" ? m4.olla : v.olla,
+      pedidos: arr<PedidoG>(m4.pedidos),
+      charlas: arr<CharlaG>(m4.charlas),
+      hablaron: arr<[number, number]>(m4.hablaron),
+      noSeVan: arr<[number, number, number]>(m4.noSeVan),
+      envejecio: arr<[number, number]>(m4.envejecio),
+    };
     return s;
   }
 }

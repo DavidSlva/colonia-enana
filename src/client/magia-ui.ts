@@ -7,7 +7,7 @@
  * Se carga con `import()` (reexportado en paneles.ts por people-ui, place-ui y dioses-ui).
  */
 import type { PersonMsg, TileMsg, PantheonMsg } from "../core/protocol";
-import { MAGIA_MD2, AJUSTE_ARCANO, MARCAS_DEF } from "../content/magia";
+import { MAGIA_MD2, MAGIA_MD4, AJUSTE_ARCANO, MARCAS_DEF } from "../content/magia";
 import { HONDURA_PESA, HONDURA_CRISIS } from "../core/magia/api";
 import { esc } from "./colony-ui";
 
@@ -27,6 +27,9 @@ export function magiaFichaHtml(m: NonNullable<PersonMsg["magia"]>, persona: numb
   }
   if (m.sabe.length) h += `<p class="hint">${esc(fill(F.sabe, { lista: m.sabe.join(", ") }))}</p>`;
   if (m.velar) h += `<button class="magia-btn" data-magia="${dato({ type: "magia", act: "vigilia", persona })}">🕯 ${esc(F.velar)}</button>`;
+  // MD4: lo que obra (brebaje, si lo piden, lo que sabe a medias, los años) y "Darle un brebaje".
+  for (const l of m.obra ?? []) h += `<p class="hint${l.startsWith("Pide") ? " warn" : ""}">${esc(l)}</p>`;
+  if (m.brebaje) h += `<button class="magia-btn" data-magia="${dato({ type: "magia", act: "brebaje", persona })}">${esc(MAGIA_MD4.mezcla.darle)}</button>`;
   return h + `</div>`;
 }
 
@@ -35,6 +38,8 @@ export function magiaTileHtml(t: NonNullable<TileMsg["magia"]>, pos: number): st
   let h = `<div class="magia-tarjeta">`;
   for (const l of t.lineas) h += `<p class="card-text">✶ ${esc(l)}</p>`;
   if (t.marca) h += `<button class="magia-btn" data-magia="${dato({ type: "magia", act: "borrar", pos })}">${esc(MAGIA_MD2.marca.borrar)}</button>`;
+  if (t.apartar) h += `<button class="magia-btn" data-magia="${dato({ type: "magia", act: "apartar" })}">${esc(MAGIA_MD4.mezcla.apartar)}</button>`;
+  if (t.hablar !== undefined) h += `<button class="magia-btn" data-magia="${dato({ type: "magia", act: "callada", pos })}">${esc(fill(MAGIA_MD4.callada.hablar, { "b.nombre": t.hablar.split(" ")[0] }))}</button>`;
   return h + `</div>`;
 }
 

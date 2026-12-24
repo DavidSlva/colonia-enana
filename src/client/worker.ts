@@ -854,6 +854,9 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (msg.act === "ajuste" && Number.isInteger(msg.n)) sim.apply({ type: "magia", act: "ajuste", n: msg.n });
       else if (msg.act === "borrar" && Number.isInteger(msg.pos)) sim.apply({ type: "magia", act: "borrar", pos: msg.pos });
       else if (msg.act === "vigilia" && Number.isInteger(msg.persona)) sim.apply({ type: "magia", act: "vigilia", persona: msg.persona });
+      else if (msg.act === "brebaje" && Number.isInteger(msg.persona)) sim.apply({ type: "magia", act: "brebaje", persona: msg.persona }); // MD4
+      else if (msg.act === "callada" && Number.isInteger(msg.pos)) sim.apply({ type: "magia", act: "callada", pos: msg.pos }); // MD4
+      else if (msg.act === "apartar") sim.apply({ type: "magia", act: "apartar" }); // MD4
       afterCommand();
       if (inspected !== null) sendPerson();
       break;
@@ -1642,7 +1645,10 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   if (diosT) out.dios = diosT;
   const mgT = magiaOf(s); // MD2: la marca y el lugar de poder de la casilla
   const mgL = mgT?.tarjeta(i);
-  if (mgL?.length) out.magia = { lineas: mgL, marca: mgT!.st.marcas.some((x) => x.i === i), pos: i };
+  if (mgL?.length) {
+    const md4 = mgT!.tarjetaMd4(i); // MD4: la olla que silba y la tumba con quien hablar
+    out.magia = { lineas: mgL, marca: mgT!.st.marcas.some((x) => x.i === i), pos: i, ...(md4.apartar ? { apartar: true } : {}), ...(md4.hablar >= 0 ? { hablar: s.names[md4.hablar] ?? "" } : {}) };
+  }
   const enfT = enfermeriaOf(s)?.tarjetaEn(i); // enfermería E1: la cama de curar o lo pedido
   if (enfT) out.enfermeria = enfT;
   // Enfermería E5 (E-V7): el cuarto de curar de la casilla, con su grado y lo que le falta.
