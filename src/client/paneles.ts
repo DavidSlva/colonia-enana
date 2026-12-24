@@ -18,3 +18,5 @@ export { saberPanelHtml, candidatesHtml, learnersHtml, learnerOptions, teacherOf
 export { eraPanelHtml, eraMomentHtml } from "./eras-ui";
 export { hechoStoreHtml, bindHechoStore } from "./hecho-ui";
 export { renderDioses, tituloDioses } from "./dioses-ui"; // "Magia y dioses", MD1: el panel 🗿 con los dioses
+export { bestiarioHtml, tarjetaCriaturaHtml, grandeHtml, sabeDe } from "./criaturas-ui"; // 8e (C6): Bestiario y tarjeta de criatura
+export { defensaHtml } from "./defensa-ui";

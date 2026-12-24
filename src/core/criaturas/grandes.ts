@@ -54,7 +54,7 @@ import { Mark } from "../map";
 import { worldOf, type WorldModule } from "../world";
 import { peligroBestia } from "../ciudades/caravanas";
 import {
-  AVISO_BESTIA_MIN_TICKS, TICKS_POR_HORA, armasDe, ganchosDe,
+  AVISO_BESTIA_MIN_TICKS, TICKS_POR_HORA, armasDe, defensaDe, ganchosDe,
   type AmenazaBestia, type ChoqueEntrada, type Luchador, type Modificador,
 } from "../guerra/api";
 import { bajaDe, resolverResumido } from "../guerra/formula";
@@ -828,7 +828,9 @@ export class Grandes implements CriaturasApi {
         this.version++;
       } else en.camino = [];
     }
-    // Las personas: la primera vez no, salvo que la ataquen; con refugio, nadie está afuera.
+    // Las personas: la primera vez no, salvo que la ataquen; con refugio, nadie está afuera. Con la defensa de la 9b
+    // instalada, el choque con la gente lo lleva ella (toma la llegada por `AmenazaHook`): aquí solo las cosas.
+    if (defensaDe(sim)) return;
     if (en.refugio || en.golpes >= GOLPES_MAX || t < en.cd || (e.visitas === 0 && !en.atacada)) return;
     const a = this.cercano(en.pos, lado);
     if (a < 0) return;
@@ -1366,7 +1368,22 @@ export class Grandes implements CriaturasApi {
       ...(e.sabe !== "nada" && cheb(g.x, g.y, this.w.x, this.w.y) <= ALCANCE + 2 ? { guarida: { x: g.x, y: g.y } } : {}),
       ...(e.vida === "ronda" || e.vida === "hambrienta" ? { radio: e.radio } : {}),
       ...(dios && g.origen !== "natural" && e.sabe !== "nada" ? { dios: g.origen === "sierva" ? `Es sierva de ${dios}` : `La hizo ${dios}` } : {}),
+      // C6: para armarla en 3D (piel, arma y la herida vieja con su lado) y dónde está si está en el mapa.
+      piel: g.piel,
+      arma: g.arma,
+      ...(g.herida ? { herida: { texto: g.herida.texto, lado: g.herida.lado } } : {}),
+      ...(this.ent && this.ent.g === e.id ? { local: this.localDe(g) } : {}),
     };
+  }
+  /** La esquina (menor x e y) de su lado × lado, su nivel y hacia dónde mira (a lo que va), para la pantalla. */
+  private localDe(g: GrandeDef): { x: number; y: number; z: number; yaw: number } {
+    const en = this.ent!;
+    const L = this.lado(g);
+    const x = Math.max(0, Math.min(this.W - L, this.xi(en.pos) - (L >> 1)));
+    const y = Math.max(0, Math.min(this.H - L, this.yi(en.pos) - (L >> 1)));
+    const sig = en.camino[0] ?? en.obj;
+    const yaw = Math.atan2(this.yi(sig) - this.yi(en.pos), this.xi(sig) - this.xi(en.pos));
+    return { x, y, z: this.zi(en.pos), yaw };
   }
   vista(): CriaturasVista {
     return this.vistaNivel(0);
@@ -1400,7 +1417,6 @@ export class Grandes implements CriaturasApi {
         peligro = { grande: e.id, linea: `⚔ peligro: ${nombreCompleto(this.defs[e.id])} ${e.vida === "dormida" ? "duerme" : e.escalon === "sabe" ? "está despierta" : "mira hacia acá"}` };
       }
     }
-    const en = this.ent;
     return {
       bestiario,
       grandes: conocidas.map((e) => this.grandeVista(e)),
@@ -1409,9 +1425,6 @@ export class Grandes implements CriaturasApi {
       velos: niv.velos,
       rumores,
       ...(peligro ? { peligro } : {}),
-      ...(en && this.zi(en.pos) === z
-        ? { local: { grande: en.g, x: this.xi(en.pos), y: this.yi(en.pos), z, lado: this.lado(this.defs[en.g]), sale: en.sale } }
-        : {}),
       version: this.version,
     };
   }

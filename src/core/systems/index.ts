@@ -31,6 +31,7 @@
 import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
 import { installGuerra, GUERRA_BLOB, parseGuerraBlob } from "../guerra";
 import { installCampana } from "../campana";
+import { installDefensa } from "../defensa";
 import { dificultadDe, type DificultadId } from "../../content/dificultad";
 import type { Sim } from "../sim";
 import { PathFinder } from "../path";
@@ -406,6 +407,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.world !== false && opts.criaturas !== false) installFaunaFantastica(sim, st);
   // Fase 8e, tramo C4 (src/core/criaturas/grandes.ts): las Grandes en la partida (bloque y flujo "grandes" solo si las hay).
   if (opts.world !== false && opts.criaturas !== false && opts.grandes !== false) installGrandes(sim, st);
+  // Fase 9, tramo 9b (src/core/defensa): la guardia, la defensa que se prepara sola y el choque en la ciudad (bloque
+  // "defensa", flujo "choque"). Antes del estado vivo: su trabajo JOB_DEFENSA tiene que existir al restaurarlo.
+  installDefensa(sim, st);
   // Estado vivo (vivo.ts): trabajos, caminos, cursores, cuadrilla… Guardar a mitad y seguir = no guardar.
   registerLiveState(sim, { st, assigner, flight, forager, reach, stone, crew });
   if (live) {

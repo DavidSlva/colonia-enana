@@ -43,6 +43,7 @@ const POR_MAT: Record<number, C3> = {
   32: [130, 108, 62], // hojarasca
   33: [96, 70, 44], // árbol (tronco)
   34: [88, 120, 60], // matorral
+  49: [184, 170, 142], // 8e (C6): marcas de garras (suelo arañado de la ruina, Mat.Garras)
 };
 const POR_CLASE: Record<string, C3> = {
   ninguno: [128, 120, 112], roca: [140, 132, 124], mineral: [120, 110, 100], gema: [150, 120, 150], carbon: [40, 38, 38],

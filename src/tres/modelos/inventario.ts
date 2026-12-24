@@ -14,8 +14,10 @@ import {
 } from "../../core/protocol";
 import { Tile, Mark } from "../../core/map";
 import { HAND_NAMES } from "../../art/dwarf";
-import { SPECIES } from "../../core/systems/fauna";
+import { SPECIES, NUM_SPECIES_BASE, NUM_SPECIES } from "../../core/systems/fauna";
 import { ESPECIES_3D } from "./fauna";
+import { FA_CRIADO } from "../../core/protocol";
+import { RASTROS, CUERPOS, PIELES, ARMAS, TAMANOS, TAMANO_LADO, type GrandeVista } from "../../core/criaturas/api";
 
 /** Escena de mentira: el mapa (un nivel) y las capas de la foto, para armar un `FotoModelos`. */
 export class Escena {
@@ -32,6 +34,11 @@ export class Escena {
   estilo = 2;
   /** Z2: las zonas del jugador (`Snapshot.zonas`). */
   zonas: import("../../core/zonas/api").ZonasView | undefined = undefined;
+  /** 8e (C6): rastros, nidos y velos (de a su STRIDE) y Grandes, para `Snapshot.criaturas`. */
+  cria: { rastros: number[]; nidos: number[]; velos: number[]; grandes: import("../../core/criaturas/api").GrandeVista[] } | null = null;
+  criar(): NonNullable<Escena["cria"]> {
+    return (this.cria ??= { rastros: [], nidos: [], velos: [], grandes: [] });
+  }
   constructor(w: number, h: number) {
     this.w = w;
     this.h = h;
@@ -61,10 +68,11 @@ export class Escena {
       type: "snapshot", tick: 1000, w: this.w, h: this.h, d: 2, z: 0, tiles: this.mapa.tiles.subarray(0, this.w * this.h), marks: this.mapa.marks.subarray(0, this.w * this.h),
       agents: new Int16Array(0), estilo: this.estilo, hearths,
       vista: I16("vista"), oficios: I16("oficios"), aguaObj: I16("aguaObj"), pulidas: I16("pulidas"), sociedad: I16("sociedad"), plano: I16("plano"),
-      obras: I16("obras"), noObras: I16("noObras"), rarezas: I16("rarezas"), plots: c.plots ? Int32Array.from(c.plots) : undefined,
+      obras: I16("obras"), noObras: I16("noObras"), rarezas: I16("rarezas"), defensa: I16("defensa"), plots: c.plots ? Int32Array.from(c.plots) : undefined,
       semillero: c.semillero ? Int32Array.from(c.semillero) : undefined, waterState: this.waterState,
       slow: { visitors: this.visitors, trato: this.piedra ? { piedra: this.piedra } : null },
       zonas: this.zonas,
+      criaturas: this.cria ? { bestiario: [], grandes: this.cria.grandes, rastros: Int16Array.from(this.cria.rastros), nidos: Int16Array.from(this.cria.nidos), velos: Int16Array.from(this.cria.velos), rumores: [] } : undefined,
     } as unknown as Snapshot;
     const tres = { bloques: new Uint32Array(0), agents: new Int16Array(0), pendientes: 0, tiles: new Uint8Array(0), mats: new Uint8Array(0), marks: new Uint8Array(0), agentZ: new Uint8Array(0), fauna: [], hearths: [hearths], ms: 0 } as TresFoto;
     return { snap, tres, mapa: this.mapa, corte: 0, hasta: 0, colonos: this.colonos, animales: this.animales, ahora, noche: 0, detalle };
@@ -81,6 +89,8 @@ export interface Muestra {
   modelo: string;
   /** De dónde sale en la foto (para la tabla). */
   fuente: string;
+  /** Casillas que ocupa de ancho en la galería (por defecto 1: las Grandes ocupan su lado). */
+  ancho?: number;
   poner(e: Escena, x: number, y: number): void;
 }
 
@@ -122,7 +132,7 @@ add(COL, "Visitantes (comerciantes)", "acampados con su tienda", "colono", "slow
 
 // ---------------------------------------------------------------- fauna
 SPECIES.forEach((s, sp) => {
-  if (sp >= ESPECIES_3D.length) return; // 8e: las criaturas fantásticas suman su modelo en el tramo C6
+  if (sp >= NUM_SPECIES_BASE) return; // 8e: las criaturas fantásticas van en su grupo (abajo)
   add("Fauna", s.name, s.dangerous ? "fiera (ojos rojos)" : "", "fauna", "fauna / tres.fauna", (e, x, y) => e.animales.push({ id: sp, sp, x, y, z: 0, yaw: 0.6, flags: s.dangerous ? FA_DANGEROUS : 0 }));
 });
 add("Fauna", "corzuelo", "cría", "fauna", "FA_YOUNG", (e, x, y) => e.animales.push({ id: 50, sp: 0, x, y, z: 0, yaw: 0.6, flags: FA_YOUNG }));
@@ -283,6 +293,40 @@ pieza("Escalera", "", "escalera", Tile.Stair, 7);
 pieza("Ruina: muro de mampuesto", "mat 41", "mampuesto", Tile.Rock, 41);
 const RESTO = ["tiestos", "escoria", "pesas de telar", "tabla de muescas", "huesos", "tumba", "ceniza"];
 RESTO.forEach((n, j) => pieza(`Ruina: ${n}`, `mat ${42 + j}`, "restos", Tile.Open, 42 + j));
+pieza("Ruina: marcas de garras", "mat 49 (8e: la bestia que la hizo caer)", "restos", Tile.Open, 49);
+
+// ---------------------------------------------------------------- defensa (fase 9, tramo 9b)
+const DF = "Defensa (fase 9b)";
+const dfs = (nombre: string, estado: string, ...r: number[]) => add(DF, nombre, estado, "defensa", `defensa tipo ${r[0]}`, (e, x, y) => e.push("defensa", r[0], x, y, ...r.slice(1)));
+dfs("Puerta de la boca", "fantasma", 1, 0, 0, 100);
+dfs("Puerta de la boca", "hecha, con la tranca", 1, 2, 1, 100);
+dfs("Puerta de la boca", "golpeada (40 %)", 1, 2, 1, 40);
+dfs("Barricada", "boca cerrada sin puerta", 1, 3, 1, 70);
+dfs("Mojón del vigía", "de noche, con amenaza", 2, 2, 1, 1);
+dfs("Mojón del vigía", "fantasma", 2, 0, 0, 0);
+dfs("Zanja de puntas", "escondida", 3, 2, 0, 0);
+dfs("Zanja de puntas", "recordada (estacas al aire)", 3, 2, 1, 0);
+dfs("Humo en la boca", "ramas listas", 4, 2, 0, 0);
+dfs("Techo suelto", "puntales", 5, 2, 0, 0);
+dfs("Poste de golpes", "", 6, 2, 0, 0);
+dfs("Estandarte", "", 7, 2, 0, 0);
+dfs("Piedra de los caídos", "4 muescas", 8, 2, 4, 0);
+dfs("Tienda enemiga", "la del jefe", 9, 2, 1, 0);
+dfs("Tienda enemiga", "", 9, 1, 0, 0);
+dfs("Fogata del campamento", "", 10, 1, 0, 0);
+dfs("Enemigo", "con lanza", 11, 2, 0, (3 << 5) | (2 << 1));
+dfs("Enemigo", "el jefe (cresta)", 11, 2, 1, 2 << 1);
+dfs("Bestia", "", 11, 7, 0, (1 << 5) | (2 << 1) | 1);
+dfs("Cautivo", "sentado con la soga", 15, 0, 2, 0);
+const dfc = (nombre: string, estado: string, tipo: number, b: number, c: number) =>
+  add(DF, nombre, estado, "defensa", `defensa tipo ${tipo} (por agente)`, (e, x, y) => { e.colono(x, y, {}); e.push("defensa", tipo, 0, 0, e.colonos.length - 1, b, c); });
+dfc("Guardia", "escudo de madera", 12, 0, 0);
+dfc("Guardia", "escudo de bronce y casco", 12, 2, 1);
+dfc("Caído con herida de muerte", "manta roja y la marca", 13, 0, 0);
+dfc("Secuela", "cojera (muleta)", 14, 0, 0);
+dfc("Secuela", "un ojo (parche)", 14, 1, 0);
+dfc("Secuela", "la mano", 14, 2, 0);
+dfc("Secuela", "la cara (cicatriz)", 14, 3, 0);
 
 export const MUESTRAS: readonly Muestra[] = M;
 /** Los grupos en orden (es una vista de M: incluye las muestras que se agregan más abajo, fase 9 en adelante). */
@@ -330,4 +374,53 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   zona("Adentro", "adentro");
   zona("Cuarto para curar", "curar", true);
   zona("Cuarto para dormir", "dormir", true);
+}
+
+// ---------------------------------------------------------------- 8e, tramo C6: criaturas fantásticas
+// Las 14 especies (fichas "En 3D" de "Criaturas fantásticas") con sus estados, lo que dejan en el mapa (V2) y las
+// Grandes armadas por piezas (V7): una por cuerpo, una por piel, una por arma, los tres tamaños y la herida vieja.
+{
+  const CR = "Criaturas fantásticas";
+  for (let sp = NUM_SPECIES_BASE; sp < NUM_SPECIES; sp++) {
+    const s = SPECIES[sp];
+    add(CR, s.name, s.dangerous ? "fiera (ojos que brillan)" : "quieta", "fauna", `fauna sp ${sp}`, (e, x, y) =>
+      e.animales.push({ id: 200 + sp, sp, x, y, z: 0, yaw: 0.6, flags: s.dangerous ? FA_DANGEROUS : 0 }));
+  }
+  const animal = (sp: number, estado: string, flags: number, fuente: string) =>
+    add(CR, SPECIES[sp].name, estado, "fauna", fuente, (e, x, y) => e.animales.push({ id: 300 + sp + flags, sp, x, y, z: 0, yaw: 0.6, flags }));
+  animal(8, "cría", FA_YOUNG, "FA_YOUNG");
+  animal(14, "criado, con su marca", FA_CRIADO, "FA_CRIADO");
+  animal(15, "criada (luz viva), con su marca", FA_CRIADO, "FA_CRIADO");
+  animal(21, "marcado para cazar", FA_MARKED, "FA_MARKED");
+  void ESPECIES_3D;
+
+  const RA = "Rastros, nidos y velos";
+  const SP_DE: Partial<Record<(typeof RASTROS)[number], number>> = { huellas: 10, tunel_nieve: 10, burbujas: 12, raspadura: 18, piedra_caliente: 20, eco: 19, tamborileo: 17, polvo: 8, pasto_aplastado: 8, piedras_sueltas: 9, velo: 16, muda: -1, presa: 10, arboles_tumbados: -1 };
+  RASTROS.forEach((k, i) => add(RA, `Rastro: ${k.replace(/_/g, " ")}`, "", "criaturas", `criaturas.rastros ${i}`, (e, x, y) => e.criar().rastros.push(x, y, i, SP_DE[k] ?? -1, 0)));
+  add(RA, "Rastro: huellas", "de una Grande", "criaturas", "criaturas.rastros 0 sp -1", (e, x, y) => e.criar().rastros.push(x, y, 0, -1, 1));
+  for (let t = 0; t < 3; t++) add(RA, "Nido de tamborileros", ["chico", "mediano", "grande"][t], "criaturas", `criaturas.nidos tamaño ${t}`, (e, x, y) => e.criar().nidos.push(x, y, 17, t, 0));
+  add(RA, "Velo de velatriz", "tendido", "criaturas", "criaturas.velos", (e, x, y) => e.criar().velos.push(x - 1, y, x + 1, y, 0));
+  add(RA, "Velo de velatriz", "roto", "criaturas", "criaturas.velos roto", (e, x, y) => e.criar().velos.push(x, y - 1, x, y + 1, 1));
+
+  const GR = "Grandes";
+  let gid = 0;
+  const grande = (estado: string, g: Partial<GrandeVista> & Pick<GrandeVista, "cuerpo" | "tamano">) => {
+    const id = gid++;
+    const lado = TAMANO_LADO[g.tamano];
+    M.push({
+      grupo: GR, nombre: `Grande: ${g.cuerpo.replace(/_/g, " ")}`, estado, modelo: "criaturas", fuente: `criaturas.grandes ${g.cuerpo} ${g.piel ?? ""} ${g.arma ?? ""} ${g.tamano}`, ancho: lado,
+      poner: (e, x, y) => e.criar().grandes.push({
+        id, nombre: "", glosa: "", epiteto: "", otros: [], texto: "", escalon: "llegada", vida: "ronda", sabe: "vista", dicen: false,
+        apetito: null, aleja: null, leyenda: [], ...g, local: { x: x + 0.5 - lado / 2, y: y + 0.5 - lado / 2, z: 0, yaw: 0.5 },
+      }),
+    });
+  };
+  const PIEL_DE: Record<string, (typeof PIELES)[number]> = { serpentina: "pizarra", mole: "dormidora", alada: "trepadora", coraza: "cavadora", gusano: "olfato_sangre", seis_patas: "muchos_ojos", raigambre: "con_crias", cresta: "luz_propia" };
+  const ARMA_DE: Record<string, (typeof ARMAS)[number]> = { serpentina: "hiel", mole: "pisoton", alada: "chillido", coraza: "cola", gusano: "mordida", seis_patas: "espinas", raigambre: "abrazo", cresta: "polvo" };
+  for (const c of CUERPOS) grande(`${PIEL_DE[c]}, ${ARMA_DE[c]}`, { cuerpo: c, piel: PIEL_DE[c], arma: ARMA_DE[c], tamano: "grande" });
+  for (const p of PIELES) grande(`piel: ${p.replace(/_/g, " ")}`, { cuerpo: "mole", piel: p, tamano: "grande" });
+  for (const a of ARMAS) grande(`arma: ${a}`, { cuerpo: "seis_patas", arma: a, tamano: "grande" });
+  for (const t of TAMANOS) grande(`tamaño: ${t}`, { cuerpo: "serpentina", piel: "pizarra", arma: "hiel", tamano: t });
+  grande("herida vieja: le falta la pinza izquierda", { cuerpo: "coraza", piel: "vieja", arma: "cola", tamano: "enorme", herida: { texto: "le falta la pinza izquierda", lado: "izquierda" } });
+  grande("herida vieja: le falta el ojo derecho", { cuerpo: "cresta", piel: "pizarra", arma: "mordida", tamano: "grande", herida: { texto: "le falta el ojo derecho", lado: "derecha" } });
 }

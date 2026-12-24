@@ -3,6 +3,7 @@
  * nada sin causa ni sin aviso (la hueste se sabe al menos AVISO_MIN_DIAS antes), rumores tardíos con quién los trajo,
  * la dificultad que se elige y el costo.
  */
+import { registrarDefensa } from "../guerra/api";
 import { describe, it, expect } from "vitest";
 import { Sim } from "../sim";
 import { registerSystems } from "../systems";
@@ -213,6 +214,7 @@ describe("mundo exterior (fase 8)", () => {
       sim.stock.stone = 300;
       sim.stock.ore = 90;
       const foodAntes = sim.stock.food;
+      registrarDefensa(sim, null); // el choque por defecto (sin la 9b, que se registra al instalarse)
       sim.apply({ type: "choose", card: card.id, option: 1 });
       expect(sim.stock.stone).toBeLessThan(300);
       expect(sim.stock.food).toBe(foodAntes);

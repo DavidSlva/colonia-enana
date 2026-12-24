@@ -249,7 +249,7 @@ describe("las Grandes en la partida (C4)", () => {
       saves: [1 * D + 1000, 2 * D + 1100],
       every: 300,
     });
-    expect(r.diverged).toBeNull();
+    expect(r.diverged, JSON.stringify(r.diverged)).toBeNull();
     const g = criaturasOf(r.reference)!;
     expect(g.e[id].visitas + (g.ent ? 1 : 0)).toBeGreaterThan(0);
   }, 240_000);
@@ -275,6 +275,7 @@ describe("las Grandes en la partida (C4)", () => {
     expect(a.h).toBe(b.h);
     expect(a.b).toEqual(b.b);
     expect(a.visitas).toBe(1);
+    console.log(`C4 costo: ${(a.ms / a.ticks).toFixed(5)} ms por tick de media; bloque ${a.b.length} bytes`);
     // Diseño: ≤ 0,005 ms por tick de media (con una visita entera en la ventana, que es lo caro).
     expect(a.ms / a.ticks).toBeLessThan(perfLimit(0.005, 6));
   }, 120_000);

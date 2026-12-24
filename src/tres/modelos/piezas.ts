@@ -16,6 +16,8 @@ import { colorDe, type C3 } from "../colores";
 const ARBOL = 33, MATORRAL = 34;
 const BAYAS = 36, LIQUEN = 37, CARDO = 38, HONGO_LADERA = 40;
 const MAMPUESTO = 41, TIESTOS = 42, ESCORIA = 43, PESAS = 44, MUESCAS = 45, HUESOS = 46, TUMBA = 47, CENIZA = 48;
+/** 8e (C3/C6): marcas de garras de la bestia que hizo caer el lugar (Mat.Garras). */
+const GARRAS = 49;
 
 const cl = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
 const col = (c: C3, f: number): C3 => [cl(c[0] * f), cl(c[1] * f), cl(c[2] * f)];
@@ -234,7 +236,7 @@ const restos: PiezaMalla = {
   clave: "restos",
   tiles: [Tile.Open],
   mallar(c, a) {
-    if (c.mat < TIESTOS || c.mat > CENIZA) return false;
+    if ((c.mat < TIESTOS || c.mat > CENIZA) && c.mat !== GARRAS) return false;
     const Y = c.piso, n = alto(c) ? 1 : 0.5;
     const pon = (k: number, w: number, h: number, d: number, col3: C3, osc = 0.75) =>
       cajaG(a, c.x + 0.2 + c.ruido(k) * 0.6, Y, c.y + 0.2 + c.ruido(k + 50) * 0.6, w, h, d, c.ruido(k + 90) * 3, vari(c, k, col3, 0.25), osc);
@@ -257,6 +259,12 @@ const restos: PiezaMalla = {
       case TUMBA:
         cajaG(a, c.x + 0.5, Y, c.y + 0.55, 0.5, 0.12, 0.7, c.ruido(1) * 0.4, [110, 92, 70], 0.8);
         cajaG(a, c.x + 0.5, Y, c.y + 0.18, 0.34, 0.5, 0.1, c.ruido(1) * 0.4, vari(c, 2, [140, 134, 124]), 0.75);
+        break;
+      case GARRAS:
+        // Tres surcos hondos en diagonal y un hueso largo.
+        for (let k = 0; k < 3; k++) cajaG(a, c.x + 0.3 + k * 0.18, Y, c.y + 0.5, 0.05, 0.012, 0.8, 0.6, [74, 62, 50], 1);
+        cajaG(a, c.x + 0.5, Y, c.y + 0.2, 0.6, 0.05, 0.06, c.ruido(3) * 0.6, [226, 216, 190], 0.85);
+        if (alto(c)) cajaG(a, c.x + 0.78, Y, c.y + 0.22, 0.1, 0.08, 0.1, 0.2, [216, 206, 180], 0.85);
         break;
       case CENIZA:
         cajaG(a, c.x + 0.5, Y, c.y + 0.5, 0.8, 0.015, 0.7, c.ruido(1) * 3, [92, 88, 84], 1);

@@ -180,6 +180,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     }
     if (!measuring) renderer.setSnapshot(m);
     if (!centered) centerOnColony(m);
+    criaturasFoto(m); // 8e (C6): la última vista de criaturas (llega solo cuando cambia), para el 3D y el Bestiario
     zonasFoto(m); // Z2: las zonas del jugador (antes del 3D: con ?demo=zonas les pone las de ejemplo)
     vista3d.foto(m); // vista 3D (src/client/vista3d.ts): elige la calidad con la primera foto
     updateHud(m);
@@ -832,7 +833,7 @@ const ficha = (): Ficha => (fichaReal ??= paneles.m ? new paneles.m.Sheet(sheetC
 
 /** Dónde se leía la crónica (pestaña, capítulo, párrafo y desplazamiento), para volver a ese punto (REV6-13). */
 interface ReaderSpot {
-  tab: "relato" | "registro" | "leyendas";
+  tab: ReaderTab;
   chapter: number | null;
   para: number;
   top: number;
@@ -2650,6 +2651,7 @@ function refreshThing(): void {
       },
       policy: (level) => setPolicy(th.species, level),
     });
+    if (th.species >= SP_CRIATURA0) criaturaEnTarjeta(th.species, a); // 8e (C6): lo que se sabe, vínculos y "¿Por qué?"
   } else {
     const th = thing;
     const h = snap.z === th.z ? hearthAt(snap, th.x, th.y) : null;
@@ -3804,7 +3806,7 @@ function sendCronica(m: CronicaReq): void {
 const dlgCronica = $<HTMLDialogElement>("dlg-cronica");
 const cronBody = $("cronica-body");
 const glossEl = $("gloss");
-type ReaderTab = "relato" | "registro" | "leyendas";
+type ReaderTab = "relato" | "registro" | "leyendas" | "bestiario"; // 8e (C6): + Bestiario
 /** Estado del lector: se conserva al cerrarlo, así al volver sigue donde estaba. */
 const reader = {
   tab: "relato" as ReaderTab,
@@ -3965,6 +3967,9 @@ function showReaderTab(request: boolean): void {
   } else if (reader.tab === "registro") {
     drawRegistro();
     if (request) sendCronica(P().pedidoRegistro(reader.filter, reader.reg, reader.regV));
+  } else if (reader.tab === "bestiario") {
+    cronBody.innerHTML = P().bestiarioHtml(criaturasUltima); // 8e (C6): V3, con lo que trajo la última foto
+    cronBody.scrollTop = 0;
   } else {
     cronBody.innerHTML = reader.myths ? P().mitosHtml(reader.myths) : `<p class="empty">Cargando…</p>`;
     cronBody.scrollTop = 0;
@@ -4236,6 +4241,29 @@ const vista3d = new Vista3DJuego({
 });
 (window as unknown as { vista3d: Vista3DJuego }).vista3d = vista3d;
 
+// Fase 9, tramo 9b: el panel 🛡 Defensa (src/client/defensa-ui.ts, cargado con import()). Datos en `slow.defensa`.
+const dlgDefensa = $("dlg-defensa") as HTMLDialogElement;
+function openDefensa(): void {
+  if (!paneles.m) return conModulo(paneles, () => openDefensa());
+  $("defensa-body").innerHTML = P().defensaHtml(slow?.defensa);
+  if (!dlgDefensa.open) dlgDefensa.showModal();
+  feedback.emit("ui.tap", {});
+}
+$("m-defensa").addEventListener("click", () => {
+  menu.close();
+  openDefensa();
+});
+dlgDefensa.querySelector(".close")?.addEventListener("click", () => dlgDefensa.close());
+$("defensa-body").addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-defensa]");
+  if (!t) return;
+  const act = t.dataset.defensa as "nivel" | "armar" | "guardia" | "quitar" | "noaqui" | "techo" | "vega";
+  const num = (k: string) => (t.dataset[k] !== undefined ? Number(t.dataset[k]) : undefined);
+  send({ type: "defensa", act, n: num("n"), on: act === "armar" ? t.dataset.on === "1" : act === "guardia" ? false : undefined, p: num("p"), pos: num("pos") });
+  feedback.emit("ui.tap", {});
+  // Se rearma con la próxima foto lenta.
+  setTimeout(() => dlgDefensa.open && openDefensa(), 600);
+});
 // --- Z2: zonas en pantalla y en 3D (src/client/zonas-ui.ts con import(); 🔨 → 🗺 Zonas, tecla N) ---
 const zonasUi = perezoso(() => import("./client/zonas-ui"));
 const DEMO_ZONAS = DEMO_PEDIDA === "zonas";
@@ -4282,3 +4310,33 @@ addEventListener("keydown", (e) => {
   if ((t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) || document.querySelector("dialog[open]")) return;
   zonasAbrir();
 });
+
+// --- 8e, tramo C6: criaturas en pantalla (src/client/criaturas-ui.ts, en paneles.ts; datos de criaturas-data.ts) ---
+/** Primer índice de las criaturas fantásticas en SPECIES (NUM_SPECIES_BASE de core/systems/fauna.ts; el núcleo no va en el bundle). */
+const SP_CRIATURA0 = 8;
+let criaturasUltima: Snapshot["criaturas"];
+/** El worker manda `criaturas` solo cuando cambia: cada foto lleva la última (el modelo 3D la lee de la foto). */
+function criaturasFoto(m: Snapshot): void {
+  if (m.criaturas) criaturasUltima = m.criaturas;
+  else if (criaturasUltima) m.criaturas = criaturasUltima;
+}
+/** `?demo=criaturas` (demos.ts) pone la vista de ejemplo. */
+(window as unknown as { ponerCriaturas: (v: Snapshot["criaturas"]) => void }).ponerCriaturas = (v) => {
+  criaturasUltima = v;
+  if (snap) snap.criaturas = v;
+  if (dlgCronica.open && reader.tab === "bestiario") showReaderTab(false);
+};
+/** Suma a la tarjeta de animal lo de la criatura (V1) y engancha sus botones (órdenes de la fauna fantástica). */
+function criaturaEnTarjeta(sp: number, a: AnimalAt | null): void {
+  thingBody.insertAdjacentHTML("beforeend", P().tarjetaCriaturaHtml(sp, P().sabeDe(criaturasUltima, sp), !!a));
+  thingBody.querySelectorAll<HTMLButtonElement>("[data-cr-act]").forEach((b) =>
+    b.addEventListener("click", () => {
+      if (!a || !snap) return;
+      const act = b.dataset.crAct as "quemar" | "toco" | "sal" | "cebo";
+      send({ type: "criatura", act, pos: (viewZ * snap.h + a.y) * snap.w + a.x });
+      feedback.emit("ui.tap", {});
+      toast(({ quemar: "🔥 Se echará humo a lo de alrededor.", toco: "🪵 Baratijas en el tocón.", sal: "🧂 Piedra de sal puesta.", cebo: "🍖 Cebo de carne vieja puesto." } as const)[act]);
+      dlgThing.close();
+    }),
+  );
+}
