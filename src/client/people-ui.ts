@@ -2,11 +2,11 @@
  * Interfaz de la fase 2 ("enanos como personas"): ficha del colono (hoja inferior con pestañas),
  * lista de colonos, tabla de prioridades y cartas de evento. Solo DOM; los datos llegan del worker.
  */
-import { FICHA, CLASE_NOMBRE, TRIAGE, MIRAR } from "../content/enfermeria";
+import { FICHA, CLASE_NOMBRE, CLASE_PIDE, TRIAGE, GRADO_NOMBRE, SALUD } from "../content/enfermeria";
 import { personSaberesHtml } from "./saber-ui";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
 import type { ColonistSummary, PersonMsg, UICard } from "../core/protocol";
-import { formatDate, dateOf, SEASONS } from "../core/calendar";
+import { formatDate, dateOf, SEASONS, TICKS_PER_DAY } from "../core/calendar";
 import { moodColor } from "./render";
 import { ACTIVE_SKILLS } from "../core/systems/worktypes";
 import { ageLine, familyHtml, storiesHtml, spiritLine } from "./lore-ui";
@@ -78,21 +78,52 @@ export interface SheetCallbacks {
   primero?(person: number): void;
 }
 
-/** Enfermería E1 (ficha E-V9, mínima; la completa es E5): la herida, cómo la atendieron, el riesgo y la fila. */
+/**
+ * La ficha de salud (E-V9; E1 la dejó mínima y E5 la completa): la herida con su clase y lo que pide, lo que se hizo, la
+ * atención con su grado (etiqueta de color) y sus dos causas, lo que faltó, la secuela que va a quedar (E2), el riesgo
+ * en palabras (con el porcentaje solo si se sabe), el plazo de la herida de muerte (E3) y el lugar en la fila con
+ * "Primero a {n}". Lo que no viene (clase, tratamiento, secuela, plazo) no se muestra.
+ */
 export function saludHtml(v: NonNullable<PersonMsg["salud"]>): string {
   const que = v.tramo === "muerte" ? FICHA.muerte : v.tramo === "fiebre" ? FICHA.fiebre : v.gravedad >= 1 ? FICHA.grave : FICHA.leve;
   const clase = v.clase ? ` · ${CLASE_NOMBRE[v.clase]}` : "";
-  let h = `<div class="salud"><b>🩹 ${esc(que)}${esc(clase)}</b>`;
-  for (const c of v.causas) h += `<p class="card-text">${esc(c)}</p>`;
-  h += `<p class="hint">${esc(v.riesgo)}${v.pct >= 0 ? ` · ${esc(MIRAR.pct(v.pct))}` : ""}</p>`;
+  let h = `<div class="salud salud-${v.tramo}"><b>🩹 ${esc(que)}${esc(clase)}</b>`;
+  if (v.clase) h += `<p class="hint">${esc(CLASE_PIDE[v.clase])}.</p>`;
+  if (v.hecho?.length) h += `<p class="card-text">${esc(SALUD.hecho(juntarY(v.hecho)))}.</p>`;
+  // La atención: el grado como etiqueta y sus dos causas (sin repetir el grado ni lo que faltó, que va en su línea).
+  h += `<p class="salud-at"><span class="grado ${v.grado ? `grado-${v.grado}` : "grado-nada"}">${esc(v.grado ? SALUD.atencion(GRADO_NOMBRE[v.grado]) : SALUD.sinAtencion)}</span>`;
+  const causas = v.causas.map((c) => causaSola(c)).filter(Boolean);
+  if (causas.length) h += ` ${causas.map(esc).join(" · ")}`;
+  h += `</p>`;
+  if (v.falto) h += `<p class="card-text salud-falto"><b>${esc(SALUD.falto)}:</b> ${esc(v.falto)}</p>`;
+  if (v.secuela) h += `<p class="hint">${esc(SALUD.secuela(v.secuela))}</p>`;
+  const riesgo = v.pct >= 0 ? `${v.riesgo} (${SALUD.pct(v.pct)})` : v.riesgo;
+  h += `<p class="hint salud-riesgo">${esc(riesgo)}</p>`;
+  const horas = v.plazoHoras ?? (v.quedan >= 0 ? Math.max(0, Math.round(v.quedan / TICKS_HORA)) : -1);
+  if (horas >= 0) h += `<p class="card-text salud-plazo">⏳ ${esc(SALUD.plazo(horas))}</p>`;
   if (v.pide) h += `<p class="hint">${esc(v.pide)}</p>`; // E2: con Mirar antes de tocar
   if (v.atiende >= 0 && v.atiendeNombre) h += `<p class="hint">${esc(FICHA.atiende(v.atiendeNombre))}</p>`;
   else if (v.primero) h += `<p class="hint">${esc(FICHA.primeroHecho)}</p>`;
   else if (v.lugar >= 0) {
-    h += `<p class="hint">${esc(FICHA.espera(v.lugar))}</p>`;
+    h += `<p class="hint">${esc(TRIAGE[v.tramo])} · ${esc(FICHA.espera(v.lugar))}</p>`;
     if (v.lugar > 0) h += `<button class="lugar" data-primero="${v.persona}">${esc(TRIAGE.primero.replace("{n}", v.nombre.split(" ")[0]))}</button>`;
   }
   return h + `</div>`;
+}
+
+/** Horas de juego en ticks (la ficha dice el plazo en horas). */
+const TICKS_HORA = TICKS_PER_DAY / 24;
+/** "lavó, apretó y puso musgo". */
+export function juntarY(xs: readonly string[]): string {
+  return xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`;
+}
+/** La causa sin el "Atención {g}: " del principio ni el "; faltó …" del final (los dos ya tienen su lugar). */
+export function causaSola(c: string): string {
+  let x = c;
+  if (x.startsWith("Atención ") && x.includes(": ")) x = x.slice(x.indexOf(": ") + 2);
+  const k = x.indexOf("; faltó ");
+  if (k >= 0) x = x.slice(0, k);
+  return x ? x[0].toUpperCase() + x.slice(1) : x;
 }
 
 /** Hoja inferior con la ficha de un colono. Se arrastra entre plegada, media y completa. */

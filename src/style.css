@@ -1121,6 +1121,31 @@ button.cr-act { width: 100%; min-height: 48px; margin: 6px 0 2px; font-weight: 7
 /* 8e (C2): Criar apagado (con su porqué debajo). */
 button.cr-act:disabled { opacity: 0.45; cursor: default; }
 
+/* Enfermería E5: el botón 🩹 Heridos (en la barra de la izquierda), la lista del triage y la franja Salud completa. */
+#heridos.urge { box-shadow: 0 0 0 2px #e0533d, 0 2px 8px #0006; }
+#heridos.urge .badge { background: #e0533d; color: #fff; }
+.grado { display: inline-block; font-style: normal; font-weight: 700; font-size: 12px; padding: 1px 8px; border-radius: 9px; background: #4a3d30; color: #f4e6c8; }
+.grado-torpe { background: #7a2e22; color: #fff; }
+.grado-sencilla { background: #6a5a2a; color: #fff6dc; }
+.grado-buena { background: #3c6a32; color: #f2ffe8; }
+.grado-maestro { background: #2e5a7a; color: #eef8ff; }
+.grado-nada { background: #3a3430; color: #d8cfc0; }
+.salud-muerte { border-color: #e0533d; }
+.salud-fiebre { border-color: #e8b04a; }
+.salud-falto b, .salud-plazo { color: #ffb347; }
+.salud .lugar { min-height: 44px; margin-top: 4px; }
+.heridos { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.herido { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #2b231d; border-left: 5px solid #6a5a48; }
+.herido.tramo-muerte { border-left-color: #e0533d; }
+.herido.tramo-fiebre { border-left-color: #ffb347; }
+.herido.tramo-grave { border-left-color: #e8b04a; }
+.herido-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.herido-txt b { font-size: 15px; }
+.herido-txt small { font-size: 12px; opacity: .85; }
+.herido-btns { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+.herido-btns button { min-height: 44px; min-width: 88px; padding: 4px 10px; font-size: 13px; }
+.cuarto-curar .fv.warn { color: #ffb347; }
+
 /* 8e, tramo C2 (vista de la crianza): el color del dueño, lo que falta y los botones Velario / Elegir su galería. */
 .crz-cinta { display: inline-block; width: 22px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 3px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
 .crz-mal { color: #e8a060; }

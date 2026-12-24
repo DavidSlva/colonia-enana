@@ -26,6 +26,11 @@ import { vivo } from "../aspecto";
 import { secuelasDe, esCojo } from "./secuelas";
 import { CLAN } from "./defensa";
 import { sin9f } from "./guerra";
+import {
+  CUI_POSE, CUI_ARRODILLA, CUI_CARGA, CUI_ACOSTADO, CUI_CARGADO, CUI_MANO_SHIFT, CUI_MANO_CUENCO, CUI_MANO_HILO, CUI_MANO_VARAS,
+  CUI_VENDA_CABEZA, CUI_VENDA_BRAZO, CUI_VENDA_PIERNA, CUI_TABLILLA_BRAZO, CUI_TABLILLA_PIERNA, CUI_CABESTRILLO, CUI_FIEBRE, CUI_EN_CAMA,
+} from "../../core/protocol";
+import { giroContraPared } from "./comun";
 
 const MAX = 1024;
 const PI = Math.PI;
@@ -59,6 +64,9 @@ const P = {
   rodela: 46, cascoPieza: 47, astaGuerra: 48, tiraGuerra: 49, puntaGuerra: 50, cabMaza: 51, honda: 52, bolsaPiedras: 53, hojaHacha: 54, hojaDura: 55, filo: 56,
   // Fase 9, tramo 9f (agregadas al final): la vara del enviado con sus cintas (W11) y la faja de la prenda (W12).
   vara: 57, cintas: 58, faja: 59,
+  // Enfermería E5 (agregadas al final): la venda donde está la herida, la tablilla, el cabestrillo, lo que tiene en la
+  // mano quien atiende (cuenco, hilo, vara) y el sudor de la fiebre.
+  vendaBrazo: 60, vendaPierna: 61, tablillaPierna: 62, tablillaBrazo: 63, cabestrillo: 64, cuenco: 65, hilo: 66, varaCura: 67, sudor: 68,
 } as const;
 export const PARTES_COLONO = Object.keys(P);
 
@@ -252,6 +260,7 @@ function partesColono(d: Detalle): ParteModelo[] {
   }, {});
   partesArmas(d, out);
   partesGuerra(d, out);
+  partesEnfermeria(d, out);
   return out;
 }
 
@@ -340,6 +349,7 @@ function posar(c: ColonoVista, mano: number, t: number, fase: number, anda: bool
     p.inc = PI / 2; p.dy = 0.13; p.brazoI = -2.9; p.brazoD = -2.9;
     return;
   }
+  if (cuid && poseCuidado(p, t, fase)) return; // Enfermería E5: arrodillado, acostado o llevado al hombro
   if (act === SLEEP) {
     // Acostado boca arriba; sin cama, encogido (rodillas arriba) y con los brazos cruzados.
     p.inc = -PI / 2; p.dy = c.flags & FLAG_BED ? 0.2 : 0.14;
@@ -370,6 +380,8 @@ function posar(c: ColonoVista, mano: number, t: number, fase: number, anda: bool
     p.cabeza = 0.25 + 0.08 * Math.sin(t * 5 + fase);
     return;
   }
+  if ((cuid & CUI_POSE) === CUI_CARGA) { p.brazoI = -2.6; p.brazoD = -0.95; p.inc += 0.12; return; } // E5: lleva al hombro
+  if (cuid & CUI_CABESTRILLO) p.brazoI = -1.05; // E5: el brazo entablillado, en el cabestrillo
   if (act === EAT) {
     // Sentado en el suelo, la mano derecha a la boca de vez en cuando.
     p.dy = -0.17; p.piernaI = -1.4; p.piernaD = -1.35; p.brazoI = -0.6;
@@ -445,8 +457,9 @@ export const ESCALA_COLONO = 1.2;
 const HOMBRO_X = 0.215, HOMBRO_Y = 0.56, BRAZO = 0.24, CADERA_X = 0.085, CADERA_Y = 0.27, CUELLO_Y = 0.6;
 
 /** Emite un colono. Exportada para la galería y las medidas. */
-export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo: number, emitir: Emitir, tunicaDe?: number, faja?: number): void {
+export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo: number, emitir: Emitir, tunicaDe?: number, faja?: number, cuidado = 0): void {
   const alto = detalle === "alto";
+  cuid = cuidado;
   estiloColor = estilo >= 0 ? parseInt(ESTILO_COLORES[estilo % ESTILO_COLORES.length].slice(1), 16) : 0xb03a2e;
   const nino = (c.flags & FLAG_CHILD) !== 0, viejo = (c.flags & FLAG_ELDER) !== 0;
   const muerto = c.act === DEAD, duerme = c.act === SLEEP;
@@ -459,7 +472,7 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   posar(c, mano, t, fase, false);
   const l = lookDe(c.person);
   const apaga = (col: number) => (muerto ? mezcla(col, 0x8a8a8a, 0.6) : col);
-  const tunica = apaga(tunicaDe === undefined ? l.tunica : tunicaDe), piel = apaga(l.piel), pelo = apaga(viejo ? mezcla(l.pelo, CANAS, 0.75) : l.pelo);
+  const tunica = apaga(tunicaDe === undefined ? l.tunica : tunicaDe), piel = apaga(cuid & CUI_FIEBRE ? mezcla(l.piel, PALIDO, 0.42) : l.piel), pelo = apaga(viejo ? mezcla(l.pelo, CANAS, 0.75) : l.pelo);
   const s = (nino ? 0.72 : 1) * ESCALA_COLONO;
   m.fijar(c.x + 0.5, -c.z + pose.dy * s, c.y + 0.5, c.yaw, pose.inc, s);
   const id = c.id;
@@ -537,7 +550,8 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   else if (recluta && !armado) m.aqui(emitir, P.casco, cab, undefined, undefined, ec);
   else if (l.gorroEstilo === 0) m.aqui(emitir, P.capucha, cab, apaga(l.gorro), undefined, ec);
   else if (l.gorroEstilo === 1) m.aqui(emitir, P.gorro, cab, apaga(l.gorro), undefined, ec);
-  if (c.flags & FLAG_VENDA) m.aqui(emitir, P.venda, cab, undefined, undefined, ec * 1.02);
+  if (c.flags & FLAG_VENDA || cuid & CUI_VENDA_CABEZA) m.aqui(emitir, P.venda, cab, undefined, undefined, ec * 1.02);
+  if (cuid) emitirCuidado(emitir, t, fase, alto, cab, ec);
 }
 
 function herramienta(c: ColonoVista, mano: number, gear: number, emitir: Emitir, t: number, fase: number, alto: boolean): void {
@@ -609,12 +623,20 @@ export const colono: Modelo3D = {
     const estilo = f.snap.estilo ?? -1;
     // Fase 9f: quién cojea (secuelas.ts) y las prendas de otro pueblo (W12: su ropa se va pareciendo a la nuestra).
     cojosAhora = secuelasDe(f);
+    const cu = cuidadoDe(f);
     const g3 = f.snap.guerra3d;
     prendas.clear();
     if (g3) for (const p of g3.prendas) prendas.set(p.persona, p);
     for (const c of f.colonos) {
       if (c.z < f.corte || c.z > f.hasta) continue;
       const pr = prendas.size ? prendas.get(c.person) : undefined;
+      let k = cu.size ? (cu.get(c.id) ?? 0) : 0;
+      if ((k & CUI_POSE) === CUI_CARGADO && !porId.has(cuidOtro.get(c.id) ?? -1)) k &= ~CUI_POSE; // sin quien lo lleve a la vista
+      if (k) {
+        const tu = pr ? mezcla(tono(CLAN[pr.clan & 7], 0.8), lookDe(c.person).tunica, pr.mezcla) : undefined;
+        emitirColono(colocarCuidado(f, c, k), t, f.detalle, estilo, emitir, tu, pr ? mezcla(CLAN[pr.clan & 7], 0xf4e6c8, 0.45) : undefined, k);
+        continue;
+      }
       if (pr) emitirColono(c, t, f.detalle, estilo, emitir, mezcla(tono(CLAN[pr.clan & 7], 0.8), lookDe(c.person).tunica, pr.mezcla), mezcla(CLAN[pr.clan & 7], 0xf4e6c8, 0.45));
       else emitirColono(c, t, f.detalle, estilo, emitir);
     }
@@ -687,4 +709,153 @@ function emitirEnviado(e: { clan: number; de: [number, number]; a: [number, numb
   const paso = enviado.act === WALK ? Math.abs(Math.sin(t * 9)) * 0.03 : 0;
   emitir(P.vara, m.px, m.py + paso, m.pz, enviado.yaw, s);
   emitir(P.cintas, m.px, m.py + paso, m.pz, enviado.yaw + 0.25 * Math.sin(t * 2.2), s, mezcla(col, 0xffffff, 0.25));
+}
+
+// --------------------------------------------------------------------------------------------- enfermería, tramo E5
+
+/**
+ * E-V3 a E-V5 (ficha E5 de "Enfermería y zonas"): el cuidado de cada colono (bits CUI_* de protocol.ts). Quien atiende,
+ * arrodillado con el cuenco, el hilo o las dos varas; quien lleva, con un brazo arriba sosteniendo al llevado, que va
+ * cruzado sobre su hombro; el herido grave quieto, acostado (en la cama de curar, derecho y con la cabeza en la
+ * cabecera); la venda donde está la herida, la tablilla, el cabestrillo y la fiebre (cara pálida y, en alto, una gota que
+ * brilla). Las partes no tienen instancias si no hay heridos: en paz no cuestan llamadas.
+ */
+const PALIDO = 0xeee8de, VENDA = 0xf2ecdf, MADERA_CURA = 0x8a6236, TELA_CURA = 0xd9cdb0;
+function partesEnfermeria(d: Detalle, out: ParteModelo[]): void {
+  const fijo = { colorPorInstancia: false, sombra: false };
+  const N = 64;
+  out[P.vendaBrazo] = parte(d, 74, N, (k) => {
+    k.caja(0.11, 0.09, 0.12, VENDA, { y: -0.16, ao: false });
+    k.caja(0.112, 0.018, 0.122, 0xd8cdb4, { y: -0.13, ao: false, vari: 0, soloAlto: true });
+  }, fijo);
+  out[P.vendaPierna] = parte(d, 75, N, (k) => {
+    k.caja(0.14, 0.08, 0.15, VENDA, { y: -0.13, ao: false });
+    k.caja(0.142, 0.018, 0.152, 0xd8cdb4, { y: -0.1, ao: false, vari: 0, soloAlto: true });
+  }, fijo);
+  const tablilla = (ancho: number) => (k: import("./geo").Forja) => {
+    for (const x of [-ancho, ancho]) k.caja(0.022, 0.25, 0.026, MADERA_CURA, { x, y: -0.15, ao: false });
+    for (const y of [-0.07, -0.22]) k.caja(ancho * 2 + 0.03, 0.022, 0.03, VENDA, { y, ao: false, vari: 0 });
+  };
+  out[P.tablillaPierna] = parte(d, 76, N, tablilla(0.075), fijo);
+  out[P.tablillaBrazo] = parte(d, 77, N, tablilla(0.058), fijo);
+  out[P.cabestrillo] = parte(d, 78, N, (k) => {
+    k.caja(0.06, 0.46, 0.018, TELA_CURA, { x: 0.02, y: 0.44, z: 0.2, rz: -0.62, ao: false, vari: 0 }); // la banda al hombro
+    k.caja(0.2, 0.08, 0.1, TELA_CURA, { x: -0.12, y: 0.34, z: 0.17, ao: false }); // donde descansa el brazo
+  }, fijo);
+  out[P.cuenco] = parte(d, 79, N, (k) => {
+    k.cil(0.075, 0.05, 0.06, 0xa8603e, { ao: false, lados: d === "alto" ? 9 : 6 });
+    k.cil(0.062, 0.062, 0.01, 0x7fb4c8, { y: 0.05, ao: false, vari: 0 }); // el agua
+  }, fijo);
+  out[P.hilo] = parte(d, 80, N, (k) => {
+    k.caja(0.006, 0.2, 0.006, 0xf6efdc, { y: -0.1, ao: false, vari: 0 });
+    k.caja(0.01, 0.05, 0.01, 0xefe4c8, { y: -0.22, ao: false, vari: 0 }); // la aguja de hueso
+  }, fijo);
+  out[P.varaCura] = parte(d, 81, N * 2, (k) => k.caja(0.024, 0.3, 0.024, MADERA_CURA, { ao: false }), fijo);
+  out[P.sudor] = parte(d, 82, N, (k) => {
+    k.bola(0.018, 0xe8f6ff, { x: 0.05, y: 0.23, z: 0.12, det: 0, ao: false });
+    k.bola(0.013, 0xe8f6ff, { x: -0.06, y: 0.2, z: 0.125, det: 0, ao: false, soloAlto: true });
+  }, { mat: "brillo", colorPorInstancia: false });
+}
+
+/** Lo del cuidado del colono que se está dibujando (0: nada). */
+let cuid = 0;
+
+/** La pose del cuidado (antes de la de cada actividad): true si la deja completa. */
+function poseCuidado(p: Pose, t: number, fase: number): boolean {
+  const k = cuid & CUI_POSE;
+  if (k === CUI_ACOSTADO) {
+    // Boca arriba; en la cama de curar, derecho; en el suelo, con las rodillas un poco arriba.
+    p.inc = -PI / 2; p.dy = cuid & CUI_EN_CAMA ? 0.24 : 0.13;
+    if (!(cuid & CUI_EN_CAMA)) { p.piernaI = -0.35; p.piernaD = -0.15; }
+    p.brazoI = -0.2; p.brazoD = -0.25; p.cabeza = 0.04 * Math.sin(t * 1.1 + fase);
+    return true;
+  }
+  if (k === CUI_CARGADO) {
+    // Cruzado sobre el hombro de quien lo lleva, boca abajo, brazos y piernas colgando.
+    p.inc = PI / 2; p.dy = 0.6;
+    p.piernaI = -1.25 + 0.06 * Math.sin(t * 9 + fase); p.piernaD = -1.35;
+    p.brazoI = -1.45 + 0.1 * Math.sin(t * 9 + fase); p.brazoD = -1.4; p.cabeza = -0.3;
+    return true;
+  }
+  if (k === CUI_ARRODILLA) {
+    // De rodillas junto al herido, inclinado, las manos trabajando sobre la herida.
+    const s = Math.sin(t * 3.1 + fase);
+    p.dy = -0.16; p.piernaI = -1.45; p.piernaD = -1.45; p.inc = 0.42;
+    p.brazoI = -1.05 - 0.12 * s; p.brazoD = -1.2 + 0.22 * s; p.cabeza = 0.3;
+    return true;
+  }
+  return false;
+}
+
+/** Las partes del cuidado sobre el cuerpo ya posado (el marco `m` sigue en el cuerpo). */
+function emitirCuidado(emitir: Emitir, t: number, fase: number, alto: boolean, cab: number, ec: number): void {
+  if (cuid & CUI_FIEBRE && alto && Math.sin(t * 1.7 + fase) > -0.2) m.aqui(emitir, P.sudor, cab, undefined, undefined, ec);
+  if (cuid & CUI_VENDA_BRAZO) m.poner(emitir, P.vendaBrazo, -HOMBRO_X, HOMBRO_Y, 0, pose.brazoI);
+  if (cuid & CUI_VENDA_PIERNA) m.poner(emitir, P.vendaPierna, -CADERA_X, CADERA_Y, 0, pose.piernaI);
+  if (cuid & CUI_TABLILLA_PIERNA) m.poner(emitir, P.tablillaPierna, -CADERA_X, CADERA_Y, 0, pose.piernaI);
+  if (cuid & CUI_TABLILLA_BRAZO) m.poner(emitir, P.tablillaBrazo, -HOMBRO_X, HOMBRO_Y, 0, pose.brazoI);
+  if (cuid & CUI_CABESTRILLO && (cuid & CUI_POSE) !== CUI_ACOSTADO) m.poner(emitir, P.cabestrillo, 0, 0, 0);
+  if ((cuid & CUI_POSE) !== CUI_ARRODILLA) return;
+  const mano = (cuid >> CUI_MANO_SHIFT) & 3;
+  if (mano === CUI_MANO_CUENCO) {
+    m.extremo(-HOMBRO_X, HOMBRO_Y, 0.03, BRAZO + 0.06, pose.brazoI);
+    m.aqui(emitir, P.cuenco, 0);
+  } else if (mano === CUI_MANO_HILO) {
+    m.extremo(HOMBRO_X, HOMBRO_Y, 0.02, BRAZO + 0.05, pose.brazoD);
+    m.aqui(emitir, P.hilo, -pose.inc);
+  } else if (mano === CUI_MANO_VARAS) {
+    for (const [lado, a] of [[-1, pose.brazoI], [1, pose.brazoD]] as const) {
+      m.extremo(lado * HOMBRO_X, HOMBRO_Y, 0.02, BRAZO + 0.05, a);
+      m.aqui(emitir, P.varaCura, a + PI / 2);
+    }
+  }
+}
+
+/** Otra fuente del cuidado (la enfermería, `src/tres/modelos/enfermeria.ts`): agente → bits CUI_*, y el otro agente. */
+export type FuenteCuidado = (f: FotoModelos, bits: Map<number, number>, otro: Map<number, number>) => void;
+const fuentesCuidado: FuenteCuidado[] = [];
+export function fuenteCuidado(fu: FuenteCuidado): void {
+  fuentesCuidado.push(fu);
+}
+const cuidBits = new Map<number, number>();
+const cuidOtro = new Map<number, number>();
+const porId = new Map<number, ColonoVista>();
+function cuidadoDe(f: FotoModelos): ReadonlyMap<number, number> {
+  cuidBits.clear();
+  cuidOtro.clear();
+  for (const fu of fuentesCuidado) fu(f, cuidBits, cuidOtro);
+  porId.clear();
+  if (cuidOtro.size) for (const c of f.colonos) porId.set(c.id, c);
+  return cuidBits;
+}
+
+const llevado: ColonoVista = { id: -1, person: 0, x: 0, y: 0, z: 0, yaw: 0, act: IDLE, flags: 0, gear: 0, mood: 0, hunger: 0 };
+/** El colono tal como se dibuja con su cuidado: el llevado, sobre el hombro de quien lo lleva; el de la cama, derecho en ella. */
+function colocarCuidado(f: FotoModelos, c: ColonoVista, k: number): ColonoVista {
+  const pz = k & CUI_POSE;
+  if (pz === CUI_CARGADO) {
+    const q = porId.get(cuidOtro.get(c.id) ?? -1);
+    if (!q) return c;
+    Object.assign(llevado, c);
+    const g = q.yaw + PI / 2;
+    // El cuerpo va de la cadera (origen) hacia la cabeza por (sin g, cos g): la cintura queda sobre el hombro.
+    const s = ESCALA_COLONO * 0.3;
+    llevado.x = q.x - Math.sin(g) * s;
+    llevado.y = q.y - Math.cos(g) * s;
+    llevado.z = q.z;
+    llevado.yaw = g;
+    llevado.act = IDLE;
+    return llevado;
+  }
+  if (pz === CUI_ACOSTADO && k & CUI_EN_CAMA) {
+    Object.assign(llevado, c);
+    const x = Math.round(c.x), y = Math.round(c.y);
+    const g = giroContraPared(f.mapa, x, y, c.z);
+    // Boca arriba la cabeza va hacia −Z local: hacia la cabecera, contra la pared.
+    llevado.x = x + Math.sin(g) * 0.38;
+    llevado.y = y + Math.cos(g) * 0.38;
+    llevado.yaw = g;
+    return llevado;
+  }
+  return c;
 }

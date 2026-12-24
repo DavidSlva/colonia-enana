@@ -23,6 +23,12 @@ function obraTag(o: ObraInfo): string {
   return o.pide ? "Te lo piden" : o.estado === "fantasma" ? "Lo harán solos" : o.estado === "en obra" ? "Lo están haciendo solos" : "Lo hicieron solos";
 }
 
+/**
+ * Los cuartos que no son para dormir (su efecto se lee como "Para qué", no "Al dormir"): taller, cocina, despensa y
+ * los de Z1 (E5): curar y aislar (`CuartoFn` de content/obras.ts).
+ */
+const PARA_QUE: ReadonlySet<number> = new Set([4, 6, 7, 8, 9]);
+
 /** El cuarto deducido: nombre, por qué se llama así y qué da dormir ahí (cimiento 13d). */
 export function cuartoHtml(c: CuartoInfo): string {
   const q = c.calidad;
@@ -30,7 +36,7 @@ export function cuartoHtml(c: CuartoInfo): string {
   let h =
     `<div class="cuarto"><p class="cuarto-nombre">🚪 <b>${esc(c.nombre)}</b>${tramo}</p>` +
     `<ul class="family tile-facts"><li><span class="fk">¿Por qué?</span><span class="fv">${esc(c.porque)}</span></li>` +
-    `<li><span class="fk">${c.fn === 4 || c.fn === 6 || c.fn === 7 || c.fn === 8 ? "Para qué" : "Al dormir"}</span><span class="fv">${esc(c.efecto)}</span></li>`;
+    `<li><span class="fk">${PARA_QUE.has(c.fn) ? "Para qué" : "Al dormir"}</span><span class="fv">${esc(c.efecto)}</span></li>`;
   // Fase 6a, tramo 2: el tramo de calidad con lo que sumó y restó, lo que falta para subir y lo que da al despertar.
   if (q) {
     const extra = [q.sube, q.efecto].filter(Boolean).map(esc).join(" ");

@@ -2,8 +2,9 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (6)
+## Fallan ahora (7)
 
+- ⚡ mundo exterior (fase 8) > en clásico, mientras no pasa nada fuera, la partida es la misma que sin mundo exterior · `core/exterior/exterior.test.ts` · desde 2026-12-24
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -15,6 +16,8 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-24 03:33](corridas/2026-12-24_033341_rapidas-parcial.md) | ⚡ rápidas (parcial) | cc208d4* | 0 / **1** | 4.9 s | — |
+| [12-24 03:32](corridas/2026-12-24_033257_rapidas.md) | ⚡ rápidas | cc208d4* | 1317 / **1** | 6 min 31 s | 1 fallas nuevas, 5 arregladas, −50 % |
 | [12-24 03:07](corridas/2026-12-24_030738_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9bbc140* | 11 / 0 | 10.4 s | — |
 | [12-24 03:05](corridas/2026-12-24_030542_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9bbc140* | 225 / 0 | 2 min 32 s | — |
 | [12-24 02:48](corridas/2026-12-24_024837_rapidas-parcial.md) | ⚡ rápidas (parcial) | b1adfe5 | 136 / 0 | 1 min 13 s | — |
@@ -24,7 +27,6 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-24 02:28](corridas/2026-12-24_022836_rapidas-parcial.md) | ⚡ rápidas (parcial) | 31bdedd* | 77 / 0 | 1 min 55 s | — |
 | [12-24 02:18](corridas/2026-12-24_021848_rapidas-parcial.md) | ⚡ rápidas (parcial) | e4c5dd5* | 183 / 0 | 4 min 4 s | — |
 | [12-24 02:08](corridas/2026-12-24_020808_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9c6c0e9* | 238 / 0 | 36.9 s | — |
-| [12-24 01:44](corridas/2026-12-24_014402_rapidas-parcial.md) | ⚡ rápidas (parcial) | ab1e8af | 155 / 0 | 3 min 17 s | — |
 | [12-24 01:02](corridas/2026-12-24_010222_rapidas.md) | ⚡ rápidas | 507d189 | 1167 / **6** | 8 min 58 s | 5 fallas nuevas, 1 arregladas, +26 % |
 | [12-23 23:08](corridas/2026-12-23_230841_rapidas.md) | ⚡ rápidas | 63168ed* | 1046 / **3** | 7 min 35 s | 3 fallas nuevas, +4 % |
 | [12-23 22:46](corridas/2026-12-23_224640_rapidas.md) | ⚡ rápidas | 08f072b | 1035 / 0 | 7 min 19 s | 2 arregladas, −12 % |

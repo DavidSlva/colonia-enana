@@ -208,6 +208,8 @@ export class Enfermeria {
   readonly hook: EnfermeriaHook;
   private registrado = false;
   private camaEn = new Map<number, Cama>();
+  /** E5: quién lleva a cada herido a la cama de curar (persona → agente). Solo para la vista 3D: no se guarda ni entra al hash. */
+  lleva = new Map<number, number>();
 
   constructor(
     readonly sim: Sim,
@@ -462,6 +464,7 @@ export class Enfermeria {
         if (c && c.ocupa === p) c.ocupa = -1;
       }
       this.rec.delete(p);
+      this.lleva.delete(p);
       if (this.primero === p) this.primero = -1;
       this.version++;
     }
@@ -756,6 +759,7 @@ export class Enfermeria {
     c.ocupa = e.p;
     r.cama = c.pos;
     r.lt = sim.tick;
+    this.lleva.set(e.p, a); // E5: quién lo lleva al hombro (solo para la vista; no se guarda)
     sim.say(T.DICE.lleva(primerNombre(sim, ag.nameId[a]), sim.names[e.p] ?? "alguien"));
     this.version++;
   }
@@ -1161,6 +1165,7 @@ export class Enfermeria {
       primero: this.primero === p,
       quedan: -1,
       atiendeNombre: e ? primerNombre(sim, sim.agents.nameId[e.a]) : a ? primerNombre(sim, a.quien) : undefined,
+      hecho: a && a.hecho.length ? a.hecho : undefined, // E5: lo que se hizo, para la ficha
       pide: mi?.pide || undefined,
     };
   }
@@ -1183,10 +1188,13 @@ export class Enfermeria {
       const que = pd.k === K_RINCON ? T.QUE.rincon : T.QUE.cama;
       const causa = fmt(pd.k === K_RINCON ? T.PIDE_RINCON : T.PIDE_CAMA, { c: primerNombre(sim, pd.quien), n: primerNombre(sim, pd.herido) });
       const texto = `${T.TARJETA.fantasma(que)} ${causa}.${pd.pide ? ` ${T.TARJETA.espera}` : ""}`;
-      return { titulo: pd.k === K_RINCON ? T.NOMBRE.rincon : T.NOMBRE.cama, texto, acciones: pd.pide ? ["si", "no", "noaqui"] : ["quitar", "noaqui", "asino"], k: pd.k };
+      return { titulo: pd.k === K_RINCON ? T.NOMBRE.rincon : T.NOMBRE.cama, texto, acciones: pd.pide ? ["si", "mover", "no", "noaqui"] : ["mover", "quitar", "noaqui", "asino"], k: pd.k };
     }
     const c = this.camaEn.get(i);
-    if (c) return { titulo: T.NOMBRE.cama, texto: T.TARJETA.cama(primerNombre(sim, c.autor), c.mancha, c.ocupa >= 0 ? (sim.names[c.ocupa] ?? "") : ""), acciones: ["quitar", "noaqui"], k: K_CAMA };
+    if (c) return { titulo: T.NOMBRE.cama, texto: T.TARJETA.cama(primerNombre(sim, c.autor), c.mancha, c.ocupa >= 0 ? (sim.names[c.ocupa] ?? "") : ""), acciones: c.ocupa >= 0 ? ["quitar", "noaqui"] : ["mover", "quitar", "noaqui"], k: K_CAMA };
+    // E5: el rincón del curandero con Mover, Quitar y No aquí (su texto es el de la vista: tarjetaRincon).
+    const rin = vistaOf(sim)?.objeto(OBJ_CURA);
+    if (rin && rin.pos === i) return { ...this.tarjetaRincon(rin), acciones: ["mover", "quitar", "noaqui"], k: K_RINCON };
     return null;
   }
 
