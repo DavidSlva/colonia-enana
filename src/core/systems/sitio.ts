@@ -620,6 +620,11 @@ export class SitioIdeal {
   lleva: Lleva[] = [];
   llevados = new Set<number>();
   pf: PathFinder | null = null;
+  /**
+   * CAVA-03 (cava.ts): el lugar libre de un cementerio cavado alcanzable desde `desde` (−1: ninguno). Con uno, el
+   * difunto va allá aunque donde está la tumba no quedara mal (el cementerio reemplaza el montículo). No se guarda.
+   */
+  cementerioHook: ((desde: number) => number) | null = null;
   constructor(private readonly sim: Sim) {}
 
   /** Una vez por día: la tina junto a camas y la hoguera que quedó en mal sitio. */
@@ -762,10 +767,15 @@ export class SitioIdeal {
     const pf = this.pf;
     const nid = ag.nameId[body];
     if (!st || !pf || this.llevados.has(nid)) return false;
-    const aqui = evaluarSitio(sim, "tumba", pos, true);
-    if (!aqui.bloqueo && !aqui.malas.length) return false;
     const from = ag.pos[digger];
-    const to = mejorSitioTumba(sim, pos, (i) => i !== pos && st.jobs.jobAt[i] < 0 && pf.reachable(from, i));
+    const cem = this.cementerioHook?.(from) ?? -1;
+    let to = cem >= 0 && cem !== pos ? cem : -1;
+    if (cem >= 0 && cem === pos) return false;
+    if (to < 0) {
+      const aqui = evaluarSitio(sim, "tumba", pos, true);
+      if (!aqui.bloqueo && !aqui.malas.length) return false;
+      to = mejorSitioTumba(sim, pos, (i) => i !== pos && st.jobs.jobAt[i] < 0 && pf.reachable(from, i));
+    }
     if (to < 0) return false;
     const p = pf.path(from, to, 8000);
     if (!p) return false;

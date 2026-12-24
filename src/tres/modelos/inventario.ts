@@ -199,6 +199,7 @@ obj("Montón de leña", "lleno", 19, 27);
 obj("Montón de leña", "casi vacío", 19, 4);
 obj("Montón de leña", "vacío", 19, 0);
 obj("Tumba sin piedra", "montículo de tierra", 20, 0);
+obj("Tumba cavada", "losa del cementerio cavado (CAVA-03)", 20, 1);
 add(OB, "Manta doblada sobre la cama", "", "objetos", "oficios 17", (e, x, y) => e.push("oficios", x, y, 17));
 add(OB, "Tablas secándose", "", "objetos", "oficios 18", (e, x, y) => e.push("oficios", x, y, 18));
 add(OB, "Humo del ahumadero, horno, fosa y tina", "partículas", "humo", "vista n > 0", (e, x, y) => e.push("vista", 13, x, y, 1));

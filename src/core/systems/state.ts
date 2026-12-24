@@ -305,6 +305,12 @@ export class SystemsState {
    * se guarda (es un gancho; el estado vive en el bloque "enfermeria").
    */
   enfermeria: EnfermeriaHook = ENFERMERIA_NULA;
+  /**
+   * CAVA-03 (cava.ts, ficha 16b): comerHook: el colono `a` tiene hambre; true si se fue caminando al comedor (todavía
+   * no come). comioHook: acaba de comer (el pensamiento del comedor y la cuenta de comidas al raso).
+   */
+  comerHook: ((a: number) => boolean) | null = null;
+  comioHook: ((a: number) => void) | null = null;
 
   constructor(map: GameMap, agents: Agents) {
     this.jobs = new JobBoard(map);

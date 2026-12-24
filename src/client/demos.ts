@@ -79,6 +79,15 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
         if (tarjeta && c.snap()) c.verTarjeta(x, y, z);
       };
       break;
+    // CAVA-02/03 (ficha 16b): demoCava("mover" | "comedor" | "cementerio") juega hasta el caso y lleva la cámara;
+    // verCasilla(x, y, z, tarjeta) como en las obras.
+    case "cava":
+      w.demoCava = (caso: string) => send({ type: "demo_cava", caso });
+      w.verCasilla = (x: number, y: number, z: number, tarjeta?: boolean) => {
+        c.goTile(x, y, z);
+        if (tarjeta && c.snap()) c.verTarjeta(x, y, z);
+      };
+      break;
     // Fase 6f: demoHuertos(): diez bancales en estados distintos en el nivel 1, con la cámara encima
     // (src/client/huertos-demo.ts); verBancal(k) abre la tarjeta del bancal k (0 a 9). CIE6-04: huertos-demo arrastra
     // el núcleo de la simulación, que no va en el bundle de la pantalla (scripts/revisar-bundle.mjs).

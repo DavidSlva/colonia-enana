@@ -55,6 +55,8 @@ import { planoOf } from "../core/systems/plano";
 import { vistaGanchos } from "../core/systems/vista-ganchos";
 import { demoAgua } from "./agua-demo";
 import { obrasOf } from "../core/systems/obras";
+import { cavaOf } from "../core/systems/cava";
+import { demoCava } from "./cava-demo";
 import { construirOf, ACTS_CONSTRUIR } from "../core/systems/construir";
 import { demoObras } from "./obras-demo";
 import { rarezasGuerraOf } from "../core/events/rarezas/guerra";
@@ -830,6 +832,17 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
         if (!c || ![msg.x0, msg.y0, msg.x1, msg.y1, msg.z].every(Number.isInteger) || !ACTS_CONSTRUIR.includes(msg.act)) break;
         const p = c.orden(msg.act, msg.x0, msg.y0, msg.x1, msg.y1, msg.z, Number.isInteger(msg.mat) ? msg.mat : undefined, false);
         post({ type: "construir_previa", ...p, x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z });
+      } else if (msg.what === "cava_mover") {
+        // CAVA-02: la prueba de Mover una sala (lo valida systems/cava.ts; no cambia la partida).
+        const r = Number.isInteger(msg.pos) && Number.isInteger(msg.to) ? cavaOf(sim)?.probarMover(msg.pos, msg.to) : null;
+        if (!r) break;
+        const xy: number[] = [];
+        for (const c of r.celdas) xy.push(sim.map.xOf(c), sim.map.yOf(c));
+        const sala = cavaOf(sim)?.salaEn(msg.pos);
+        const antes: number[] = [];
+        for (const c of sala?.celdas ?? []) antes.push(sim.map.xOf(c), sim.map.yOf(c));
+        post({ type: "cava_previa", pos: msg.pos, to: msg.to, ok: r.ok, z: r.z, celdas: xy, texto: r.texto, antes, antesZ: sala ? sala.z : -1 });
+        dirty = true;
       } else if (msg.what === "tile") {
         const t = tileInfo(msg.x, msg.y, msg.z);
         if (t) post(t);
@@ -1004,7 +1017,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     case "obra":
       // Fase 6a: No aquí o Permitir sobre una obra sola o una zona (lo valida systems/obras.ts). Quitarla es 🗑 Demoler.
-      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["noaqui", "permitir", "si", "no", "mover", "asino", "solos"].includes(msg.act)) break;
+      if (!sim || !Number.isInteger(msg.pos) || msg.pos < 0 || msg.pos >= sim.map.size || !["noaqui", "permitir", "si", "no", "mover", "asino", "solos", "quitar"].includes(msg.act)) break;
       if (msg.act === "mover" && !(Number.isInteger(msg.to) && msg.to! >= 0 && msg.to! < sim.map.size)) break;
       // "solos" desde el ajuste: `to` es el tipo de obra (lo valida systems/obras.ts).
       if (msg.act === "solos" && msg.to !== undefined && !(Number.isInteger(msg.to) && msg.to! >= 0 && msg.to! < 8)) break;
@@ -1233,6 +1246,14 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       // Solo con `?demo=obras` (main.ts): arma el caso para revisar la pantalla sin jugar días (obras-demo.ts).
       if (!sim) break;
       demoObras(sim, msg.caso);
+      dirty = true;
+      lastSnap = 0;
+      break;
+    }
+    case "demo_cava": {
+      // Solo con `?demo=cava` (main.ts): juega hasta el caso (client/cava-demo.ts) y dice dónde mirar. No es parte del juego.
+      if (!sim) break;
+      post({ type: "demo_agua", look: demoCava(sim, String(msg.caso)) });
       dirty = true;
       lastSnap = 0;
       break;

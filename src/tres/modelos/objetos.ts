@@ -9,7 +9,7 @@
  *  11 banco de piedra pulida (grado ≥ 3: brillo) · 12 lascas · 13 tina de curtir (pieles colgadas) · 14 telar de pesas
  *  (teje: los hilos se mueven) · 15 mueble (mesa, arcón o estante; con su grado) · 16 nicho con la pieza de prueba ·
  *  17 manta doblada · 18 tablas secándose · 19 montón de leña (más troncos cuanto más combustible guardado; vacío: la
- *  base de piedras) · 20 tumba sin piedra (montículo de tierra con piedritas; cabos de la fase 8, sitio.ts). El motivo de la cultura (`Snapshot.estilo`) va en vasijas, banco, telar,
+ *  base de piedras) · 20 tumba sin piedra (montículo de tierra con piedritas; cabos de la fase 8, sitio.ts; con n = 1, la tumba cavada del cementerio: losa plana, CAVA-03). El motivo de la cultura (`Snapshot.estilo`) va en vasijas, banco, telar,
  *  muebles y manta. Lo que va contra la pared le da la espalda.
  */
 import type { Emitir, FotoModelos, Modelo3D } from "./api";
@@ -166,6 +166,12 @@ const J = juego(5, 256, {
     k.bola(0.04, 0x9a948a, { x: 0.1, y: 0.1, z: -0.12, s: [1, 0.6, 1], det: 0, soloAlto: true });
     k.bola(0.06, PIEDRA, { x: 0.02, y: 0.04, z: 0.46, s: [1.2, 0.7, 1], det: 0 }); // la piedra de la cabecera
   }, { max: 512 }],
+  // CAVA-03 (ficha 16b): la tumba del cementerio cavado, una losa plana hundida en el piso con su piedrita a la cabecera.
+  tumbaCavada: [(k) => {
+    k.caja(0.62, 0.05, 0.86, 0x7d776e, { y: 0, vari: 0.08 });
+    k.caja(0.5, 0.012, 0.72, 0x8e887e, { y: 0.05, ao: false, soloAlto: true });
+    k.caja(0.3, 0.22, 0.08, 0x9a948a, { y: 0.05, z: -0.42 }); // la piedrita de la cabecera
+  }, { max: 512 }],
   tablas: [(k) => {
     for (let j = 0; j < 3; j++) {
       for (const x of [-0.26, 0.26]) k.caja(0.05, 0.04, 0.5, MADERA_OSC, { x, y: j * 0.09, z: 0 });
@@ -311,7 +317,7 @@ export function emitirObjeto(emitir: Emitir, tipo: number, x: number, y: number,
       }
       return;
     }
-    case 20: en(0, 0, 0, I.tumba); return;
+    case 20: en(0, 0, 0, n === 1 ? I.tumbaCavada : I.tumba); return;
   }
 }
 

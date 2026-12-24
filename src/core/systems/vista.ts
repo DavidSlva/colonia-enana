@@ -529,6 +529,8 @@ export class Vista {
   sitioTarjetaHook: ((t: number, i: number) => string | null) | null = null;
   /** El sitio ideal: ¿el sitio lo daña? (la despensa húmeda o pegada al fuego conserva la mitad; la leña mojada se pudre) */
   sitioMaloHook: ((t: number, i: number) => boolean) | null = null;
+  /** CAVA-03 (cava.ts): ¿la casilla es de un cementerio cavado? Ahí la tumba es cavada (n = 1), no un montículo. */
+  tumbaCavadaHook: ((i: number) => boolean) | null = null;
 
   /** El sitio ideal: el mejor lugar para el objeto de tipo `t` (su radio de siempre junto al fuego más viejo), o -1. */
   buscarLugar(t: number): number {
@@ -730,7 +732,7 @@ export class Vista {
     if (sim.saber?.unlocked("ritos") !== true) {
       // Cabos de la fase 8: sin el rito, la tumba es un montículo de tierra (se ve dónde quedó; sitio.ts lo aparta).
       if (i >= 0) {
-        this.poner(OBJ_TUMBA, i, 0, person);
+        this.poner(OBJ_TUMBA, i, this.tumbaCavadaHook?.(i) ? 1 : 0, person);
         this.podarTumbas();
       }
       return false;
@@ -787,6 +789,7 @@ export class Vista {
       case OBJ_LENA:
         return { titulo: OBJETO.lena.titulo, texto: conSitio(OBJETO.lena.texto(o.n), this.sitioTarjetaHook?.(o.t, o.pos)) };
       case OBJ_TUMBA:
+        if (o.n === 1) return { titulo: OBJETO.tumbaCavada.titulo, texto: OBJETO.tumbaCavada.texto(o.p >= 0 ? (sim.names[o.p] ?? ALGUIEN) : ALGUIEN) };
         return { titulo: OBJETO.tumba.titulo, texto: conSitio(OBJETO.tumba.texto(o.p >= 0 ? (sim.names[o.p] ?? ALGUIEN) : ALGUIEN), this.sitioTarjetaHook?.(o.t, o.pos)) };
       case OBJ_CURA:
         return this.curaTarjetaHook?.(o) ?? null;

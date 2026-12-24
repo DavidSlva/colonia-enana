@@ -186,12 +186,14 @@ export function needsDetailed(sim: Sim, st: SystemsState): void {
     if (act === Activity.Eating) continue;
     const drafted = ex.drafted[a] === 1;
     if (h >= (drafted ? DRAFTED_HUNGER_EAT : HUNGER_EAT) && sim.stock.food > 0) {
+      if (!drafted && st.comerHook?.(a)) continue; // CAVA-03: va caminando al comedor
       sim.stock.food--;
       ag.hunger[a] = 0;
       ag.activity[a] = Activity.Eating; // conserva trabajo y camino; los retoma al terminar
       ex.busyUntil[a] = sim.tick + EAT_TICKS;
       // Con el módulo de la Piedra Viva, la ración puede ser cocinada (rinde más y alegra más).
       people?.addThought(pid, st.eatHook?.(a) ? "comio_cocinado" : "comio_bien");
+      st.comioHook?.(a);
       continue;
     }
     if (ag.fatigue[a] >= (drafted ? DRAFTED_FATIGUE_SLEEP : FATIGUE_SLEEP)) {
