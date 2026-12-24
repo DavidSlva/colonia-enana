@@ -38,6 +38,7 @@ export function moveAndWork(sim: Sim, st: SystemsState, pf: PathFinder): void {
   const jobs = st.jobs;
   const m = sim.map;
   const tick = sim.tick;
+  const paso = PASO_CARROS.get(sim);
   ag.tierLists();
   const n0 = ag.n0;
   for (let q = 0, n = ag.n0Count; q < n; q++) {
@@ -57,9 +58,19 @@ export function moveAndWork(sim: Sim, st: SystemsState, pf: PathFinder): void {
         replan(sim, st, pf, a);
         continue;
       }
+      // 10b (src/core/carros): quien lleva un carro va a su paso (0 = espera este tick); en camino allanado, un paso más.
+      const r = paso ? paso(a, next) : 1;
+      if (r === 0) {
+        ag.activity[a] = Activity.Walking;
+        continue;
+      }
       ag.pos[a] = next;
       ex.pathIdx[a] = k + 1;
       ag.activity[a] = Activity.Walking;
+      if (r === 2 && k + 1 < ex.pathLen[a] && m.walkable(ex.paths[a][k + 1]) && paso!(a, ex.paths[a][k + 1]) === 2) {
+        ag.pos[a] = ex.paths[a][k + 1];
+        ex.pathIdx[a] = k + 2;
+      }
       continue;
     }
 
@@ -97,3 +108,10 @@ export function moveAndWork(sim: Sim, st: SystemsState, pf: PathFinder): void {
     }
   }
 }
+
+/**
+ * Fase 10, tramo 10b (src/core/carros): el paso de cada N0 cuando la partida tiene carros o caminos (sin ellos no hay
+ * entrada y nada cambia). Devuelve 0 si espera este tick, 1 si da su paso y 2 si da su paso y puede dar otro (camino
+ * allanado). No se guarda: lo pone el módulo de carros al encenderse.
+ */
+export const PASO_CARROS = new WeakMap<Sim, (a: number, next: number) => number>();

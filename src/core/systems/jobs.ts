@@ -68,6 +68,7 @@ export function validMark(m: GameMap, i: number, mark: number, st?: SystemsState
   if (mark === Mark.Dig) return info.solid && info.digTime > 0;
   if (mark === Mark.Stair) return info.solid ? info.digTime > 0 : t === Tile.Open;
   if (mark >= Mark.Quitar && mark <= Mark.Grabar) return !!st?.markOk?.(i, mark);
+  if (mark === Mark.FuegoRoca) return info.solid && info.digTime > 0; // 10a: excavar con fuego (src/core/metal)
   return false;
 }
 

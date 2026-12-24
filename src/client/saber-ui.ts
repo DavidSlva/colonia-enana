@@ -70,6 +70,10 @@ export function knownHtml(s: SaberUI): string {
   if (s.risk > 0) h += `<p class="rt">${esc(riskPhrase(s))}</p>`;
   if (s.text) h += `<p class="st">${esc(s.text)}</p>`;
   if (s.falta) h += `<p class="st pf">⏳ ${esc(s.falta)}</p>`;
+  // Fase 10 (10a): el nombre en la lengua, "no sirve todavía" con su causa y cómo se aprende lo de taller.
+  if (s.lengua) h += `<p class="st">🗣 ${esc(s.lengua)}</p>`;
+  if (s.noSirve) h += `<p class="st pf">⛔ No sirve todavía: ${esc(s.noSirve)}</p>`;
+  if (s.taller) h += `<p class="st">🔨 Se aprende ayudando a quien lo sabe en su obra.</p>`;
   if (s.risk > 0 && s.lossText) h += `<p class="st loss">Si se pierde: ${esc(s.lossText)}</p>`;
   const people: string[] = s.carriers.map((c, i) => {
     const a = s.carrierAgents?.[i] ?? -1;

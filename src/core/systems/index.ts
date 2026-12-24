@@ -29,6 +29,7 @@
  * aritmética entera.
  */
 import { installCaos } from "../caos";
+import { installCarros } from "../carros";
 import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
 import { installGuerra, GUERRA_BLOB, parseGuerraBlob } from "../guerra";
 import { installEnfermeria, parseEnfermeriaBlob } from "../enfermeria";
@@ -99,6 +100,7 @@ import { CRIATURAS_BLOB, GRANDES_BLOB } from "../criaturas/api";
 import { installGrandes, parseGrandesBlob } from "../criaturas/grandes";
 import { installCrianza } from "../criaturas/crianza";
 import { installPiezasCriatura } from "../criaturas/piezas";
+import { installMetal } from "../metal";
 import { installRarezasEdades } from "../edades/rarezas";
 import { installFuerza } from "../fuerza/index";
 import { installOficiosCriaturas } from "../criaturas/oficios";
@@ -191,6 +193,8 @@ export function restoreSystems(sim: Sim, buf: ArrayBuffer): void {
 }
 
 export interface RegisterOptions {
+  /** false: sin el tramo 10b (src/core/carros; para comparar la huella con y sin él). */
+  carros?: false;
   /** false: no instala el módulo de personas (pruebas con un módulo simulado o sin personas). */
   installPeople?: boolean;
   /** false: sin módulo de eventos (director, encargos). Un objeto elige ritmo, dureza o apaga partes. */
@@ -209,6 +213,8 @@ export interface RegisterOptions {
    * dureza del director si `events` no los trae; al cargar manda lo guardado. Sin ella, clásico (lo de antes).
    */
   dificultad?: DificultadId;
+  /** Fase 10, tramo 10a: `false` apaga el metal (src/core/metal). */
+  metal?: boolean;
   /** "Magia y dioses" (MD1): false = sin dioses (las pruebas que comparan con la partida de antes, T2). */
   dioses?: boolean;
   /** "Magia y dioses" (MD2): false = sin magia (la prueba de que, sin uso, la partida es la de antes). */
@@ -490,6 +496,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 8e, tramos C5b, C5c y C5d (src/core/criaturas/piezas.ts): la materia de criatura en el trato, el abrigo y las
   // armaduras, y los trofeos con nombre. Sin bloque propio; sin crianza no hace nada.
   if (opts.criaturas !== false) installPiezasCriatura(sim);
+  // Fase 10, tramo 10a (src/core/metal): carbonera, fundición, bronce y fuego contra la roca. Al final, después de la
+  // crianza y de los oficios de las criaturas; su bloque "metal" nace con lo primero que la colonia sabe del Bronce.
+  if (opts.metal !== false) installMetal(sim, st, opts.dificultad);
   // Fase 10, tramo 10c (src/core/escrito): runas, archivo, saber dormido y libros. Sin runas sabidas no hace nada ni
   // guarda; su bloque "escrito" nace con la primera piedra. Orden de la fase 10: metal, carros, escrito, fuerza…
   if (opts.escrito !== false) installEscrito(sim);
@@ -506,6 +515,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Las cadenas entre sistemas (src/core/caos, 2026-12-24): fuego que se propaga, crisis que hacen cosas, comida que se
   // pudre y llama, robo y criados sueltos. Al final: lee a casi todos; su bloque "caos" nace con la primera cadena.
   if (opts.caos !== false) installCaos(sim, st, pf);
+  // Fase 10, tramo 10b (src/core/carros): rueda, carro y caminos. Al final, antes de 10h (que oye lo que publica): su bloque "carros" nace con el primer
+  // saber del tramo y así queda en el mismo lugar del archivo al cargarlo. Sin ese saber no corre, no guarda ni toca nada.
+  if (opts.carros !== false) installCarros(sim, st, opts.dificultad);
   // Fase 10, tramo 10h (src/core/edades/rarezas.ts): sucesos raros y cadenas de las eras. Al final de todo: solo oye lo
   // que publican los tramos 10a a 10g (`oirEdades`); su bloque "edades-rarezas" nace con el primer hecho oído.
   if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);
