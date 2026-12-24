@@ -4315,3 +4315,16 @@ David aprobó la alternativa A con las cuatro respuestas recomendadas (*"Sí, co
 **Por qué.** Lo principal es el enano, y se pidió no empeorar el resto: la escena, el suelo y las otras cosas no cambian. El costo en el celular es una suma y un producto por píxel del enano. Los triángulos, las instancias y los topes quedan igual.
 
 **Capturas.** En `/tmp/claude-0/s/548215010341/scratchpad/enanos-luz/`, antes y después, en Pixel 7, 384 px y PC: juego de día, de noche y bajo tierra, y galería de día, de noche y a la distancia del juego.
+## 2026-12-24 · ECON-01: el jugador normal de playEcon responde «¿Nos asentamos?», y la crisis del paso que nadie responde no gasta comida a ciegas
+
+**Duda.** Con el paso de era con sentido, la carta «¿Nos asentamos?» elige sola «Todavía no» si nadie la responde. `playEras` la respondía (`strategyPaso`), pero `playEcon` no: el jugador "normal" de ECON-01 pagaba el precio de no asentarse (se fueron tres adultos jóvenes y los vecinos crecieron dos pasos) y en la semilla 2 la despensa quedó en 63,2 días por cabeza en el año 5 (más de 60).
+
+**Qué hacen los dos juegos.** En Dwarf Fortress y en RimWorld las pruebas con jugador guionado (y los jugadores atentos) responden lo que el juego pregunta; lo que pasa cuando nadie responde es la suerte del descuidado. En RimWorld la carta que nadie responde sigue su opción por defecto, que es la menos dañina cuando la hay.
+
+**Qué decidimos.**
+- El jugador normal de `playEcon` responde la carta con la misma regla que `playEras`: la primera forma (los surcos con dueño). `strategyPaso` vive ahora en `testing/estrategia.ts` y `testing/eras.ts` la reexporta. El descuidado sigue sin responder: «Todavía no» es cosa suya. No se toca ningún tope ni ninguna semilla.
+- Al responder, la semilla 2 normal pasa por la transición y bajó a 9,9 días por cabeza en el otoño del año 2 (piso 10). La causa en el juego: las crisis del paso que nadie responde elegían siempre la primera opción, y la del saber en pocas manos («Darle aprendices y ración extra») gasta 10 de comida justo antes de las semanas flacas, aunque la colonia no lo necesite. Ahora la crisis del paso que nadie responde elige sola la opción que deja más lejos de su piso al medidor más apretado (empate, la primera), como quien lee los efectos (REV5-07): `autoCuidaSalud` en `src/core/eras/index.ts`. Con eso la semilla 2 queda en 31,7 10,6 30,2 40,7 38,1.
+
+**Por qué.** Las dos estrategias de prueba deben jugar igual lo mismo, o una prueba mide el precio de un descuido que no es suyo. Y la opción que se elige sola debe ser la que menos daña lo que ya está flojo: elegir la primera a ciegas era un sesgo del orden de las opciones, no una decisión del clan.
+
+**Añadido (misma fecha).** En la batería sobre la rama, el relato del siglo de la semilla 2026 cambió (las crisis del paso eligen otra opción) y "# y # se hicieron pareja." salió 8 veces en 385 frases (2,08 %, la prueba pide menos del 2 %). No es la estrategia: en un siglo hay unas treinta parejas y `F_PAREJA` tenía cinco frases, así que la más usada rozaba el límite en cualquier semilla (la 7 ya iba en 7 de 377). Se añaden tres frases a `F_PAREJA` (`src/content/cronica.ts`); con eso la más repetida queda en 6 de 385 (2026) y 6 de 377 (7). No se toca el umbral.

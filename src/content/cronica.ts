@@ -114,6 +114,10 @@ export const F_PAREJA = [
   "{a} eligió a {b} para compartir el fuego.",
   "{a} y {b} se juntaron, y ya no se separaron.",
   "{a} y {b} empezaron a dormir junto a la misma brasa.",
+  // 2026-12-24: en un siglo hay unas treinta parejas; con cinco frases una salía 8 veces en 385 (más del 2 %).
+  "{a} y {b} se buscaron, y se quedaron juntos.",
+  "Entre {a} y {b} nació algo que duró.",
+  "Desde entonces {a} y {b} compartieron el mismo rincón.",
 ] as const;
 export const F_PAREJAS_VARIAS = ["Se formaron parejas nuevas: {lista}.", "Hubo amores nuevos: {lista}."] as const;
 
