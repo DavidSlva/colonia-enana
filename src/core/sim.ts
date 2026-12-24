@@ -163,7 +163,9 @@ export type Command =
   /** Fase 8e (src/core/criaturas/api.ts): cazar, criar, lindero, ofrenda, cacería… (contrato C0, sin manejador aún). */
   | import("./criaturas/api").CriaturaCommand
   /** Fase 9, tramo 9c (src/core/elaboracion/armas.ts): "Armar a todos" (on) o que solo se arme la guardia. */
-  | { type: "armar"; on: boolean };
+  | { type: "armar"; on: boolean }
+  /** "Enfermería y zonas", tramo Z1 (src/core/zonas): poner, recortar, mover, agrandar, quitar o copiar abajo una zona del jugador, o el destino de un cuarto. */
+  | import("./zonas/api").OrdenZona;
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;

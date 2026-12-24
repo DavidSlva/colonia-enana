@@ -260,6 +260,10 @@ export const enum CuartoFn {
   Cocina = 6,
   /** Fase 6a, tramo 2: cuarto cerrado sin camas ni fuego con estantes o vasijas: donde se guarda la comida. */
   Despensa = 7,
+  /** Z1 ("Enfermería y zonas"): el cuarto de curar (hoy solo por el destino del jugador; E1 lo deduce de sus camas). */
+  Curar = 8,
+  /** Z1: el cuarto aislado (solo por el destino del jugador; el contagio lo corta E4). */
+  Aislar = 9,
 }
 
 /** Casillas de suelo que puede tener un cuarto (el relleno se corta ahí: más grande es una galería abierta). */
@@ -291,7 +295,7 @@ export const CUARTO = {
   efNinguno: "Quien duerme aquí: «Durmió en su jergón» (+2), menos que en un cuarto propio.",
   efTaller: "Aquí talla quien lo pidió; los demás tallan en el borde del fuego.",
   /** Para "Su lugar" de la ficha: "en el dormitorio común", "en el corro del fuego". */
-  en: ["en su jergón, al raso", "en su dormitorio", "en el dormitorio común", "en el corro del fuego", "en el taller", "en un cuarto revuelto", "en la cocina", "en la despensa"] as readonly string[],
+  en: ["en su jergón, al raso", "en su dormitorio", "en el dormitorio común", "en el corro del fuego", "en el taller", "en un cuarto revuelto", "en la cocina", "en la despensa", "en el cuarto de curar", "en el cuarto aislado"] as readonly string[],
   cocina: "Cocina",
   despensa: "Despensa",
   porCocina: "Cuarto cerrado con la hoguera adentro y sin camas: aquí se cocina.",
@@ -531,4 +535,13 @@ export const DORMIA = {
   enrollan: (a: string, b: string) => `Enrollaron el jergón de ${a}; ${b} sigue durmiendo a su lado.`,
   bio: (a: string, que: string, b: string | null, cavado: boolean) =>
     b ? `${a} dormía en el ${que} que ${cavado ? "cavó" : "tendió"} ${b}.` : `${a} dormía en su ${que}.`,
+} as const;
+
+/** Z1 ("Enfermería y zonas"): los cuartos que existen por el destino que les dio el jugador. Porqué y efecto ≤ 120. */
+export const CUARTO_Z1 = {
+  curar: "Cuarto de curar",
+  aislar: "Cuarto aislado",
+  porTuyo: "Lo marcaste tú: manda aunque le falte algo.",
+  efCurar: "Aquí se atiende a los heridos (las camas de curar las pone la colonia cuando sepa).",
+  efAislar: "Aquí se aparta al enfermo para que no contagie.",
 } as const;

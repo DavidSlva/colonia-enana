@@ -78,6 +78,7 @@ import { oficiosNivel, vestido } from "../core/elaboracion/oficios";
 import { Forma, Grado } from "../content/formas";
 import { DiagWorker } from "./diag";
 import { historiaVista, historiaDe, conRuinas, ruinasOf, linajeDe, resumenAntes } from "../core/historia";
+import { zonasOf, ordenZonaValida } from "../core/zonas";
 
 
 // Tipos mínimos del ámbito del worker (tsconfig usa la librería DOM, no "webworker").
@@ -166,6 +167,8 @@ function start(s: Sim, registered?: PathFinder, dificultad?: DificultadId): void
   sociedadKey = "";
   planoKey = "";
   plotsKey = "";
+  zonasKey = "";
+  zonasJs = "";
   ff = null;
   idleSince.clear();
   doneSeen = eventsOf(s)?.state.done.length ?? 0;
@@ -406,6 +409,18 @@ function snapshot(): void {
     snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt);
     const dz = diosesOf(sim!); // MD1 → MD5: altares, luces y avatar del nivel pedido
     if (dz && dz.st.dioses.length) snap.tres.dioses = dz.foto(tz0, tz1);
+  }
+  // Z1 ("Enfermería y zonas"): las zonas y destinos del jugador (lo dibuja Z2), solo cuando cambian.
+  const zon = zonasOf(sim);
+  const zoKey = zon ? `${zon.version()}|${ob?.version ?? 0}|${Math.floor(sim.tick / 100)}` : "-";
+  if (zon && zoKey !== zonasKey) {
+    zonasKey = zoKey;
+    const zv = zon.vista();
+    const js = JSON.stringify(zv.zonas);
+    if (js !== zonasJs) {
+      zonasJs = js;
+      snap.zonas = { version: ++zonasSeq, zonas: zv.zonas };
+    }
   }
   // Fase 9a: guerra y paz para el panel ⚔ (lo dibuja 9f), con el resumen.
   const gu = withSummary ? guerraOf(sim) : undefined;
@@ -947,6 +962,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "bancal", pos: msg.pos, crop: msg.crop, ...(msg.fallow !== undefined ? { fallow: !!msg.fallow } : {}) });
       afterCommand();
       break;
+    case "zona":
+      // Z1 ("Enfermería y zonas"): zonas del jugador y destinos de cuarto (lo valida src/core/zonas).
+      if (!sim || !ordenZonaValida(msg, sim.map)) break;
+      sim.apply(msg);
+      afterCommand();
+      break;
     case "armar":
       // Fase 9, tramo 9c: "Armar a todos" del estante de armas (src/core/elaboracion/armas.ts).
       if (!sim) break;
@@ -1437,6 +1458,10 @@ let sociedadKey = "";
 let planoKey = "";
 /** Fase 6f: clave de los bancales enviados (nivel, versión de los huertos, cambios de casillas de huerto). */
 let plotsKey = "";
+/** Z1: la clave de la última vista de zonas, lo que se mandó y su versión (sube cuando cambia lo que se manda). */
+let zonasKey = "";
+let zonasJs = "";
+let zonasSeq = 0;
 
 /** Casillas del nivel z con agua a FARM_WATER_RADIUS o menos (farm-water.ts, la misma regla que farms.ts waterNear). */
 function farmWaterMask(z: number): Uint8Array {

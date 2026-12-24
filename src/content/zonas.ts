@@ -58,3 +58,27 @@ export const ZONAS_LINEA = {
   tope: "Ya hay muchas zonas: quita una antes de marcar otra",
   pisada: "Ahí ya hay una zona tuya",
 } as const;
+
+/** Z1: lo que le falta a un cuarto con destino (la tarjeta: "falta: agua cerca"), por destino. */
+export const ZONAS_FALTA = {
+  camas: "camas",
+  agua: "agua cerca",
+  luz: "luz",
+  guarda: "estantes o vasijas",
+  oficio: "un rincón de oficio",
+  fuego: "fuego adentro",
+  cama: "una cama",
+} as const;
+
+/** Z1: las líneas de las órdenes (barra) y la causa de una obra que siguió un destino. */
+export const ZONAS_Z1 = {
+  puesta: (n: string) => `Marcaste ${n}.`,
+  quitadaZona: (n: string) => `Quitaste ${n}.`,
+  destino: (d: string) => `Este cuarto es para ${d}.`,
+  sinDestino: "El cuarto vuelve a ser lo que deduce la colonia.",
+  causa: (d: string) => `Lo marcaste tú: cuarto para ${d}`,
+  /** "Hoy es: …" cuando la colonia no deduce nada. */
+  nada: "un cuarto sin uso",
+  /** Sin lugar (rectángulo fuera del mapa o vacío). */
+  fuera: "Ahí no hay dónde marcar",
+} as const;

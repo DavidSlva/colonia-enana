@@ -1220,6 +1220,7 @@ export class Renderer {
     if (ov.plano && ov.plano.length && PLANO.f) PLANO.f(this.ctx, ov.plano, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, far); // ficha 15
     if (!far && ov.sociedad && ov.sociedad.length) drawSociedad(this.ctx, ov.sociedad, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, ov.still ? 0 : ov.time);
     this.drawRarezas(tx0, ty0, tx1, ty1, ov);
+    if (ZONAS2D.f) ZONAS2D.f(this.ctx, this.ts, this.ox, this.oy, tx0, ty0, tx1, ty1, far, ov.time); // Z2: zonas del jugador
 
     // Recolección automática (sin marca del jugador): un punto discreto en la esquina de la casilla.
     const fo = s.forage;
@@ -1741,3 +1742,6 @@ export class Renderer {
     }
   }
 }
+
+/** Z2: las zonas del jugador en el 2D de respaldo; las pone client/zonas-ui.ts al cargar (con `import()`, por el tope). */
+export const ZONAS2D: { f?: (ctx: CanvasRenderingContext2D, ts: number, ox: number, oy: number, tx0: number, ty0: number, tx1: number, ty1: number, far: boolean, time: number) => void } = {};

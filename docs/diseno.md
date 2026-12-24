@@ -5498,6 +5498,8 @@ En el menú 🔨, una fila **🗺 Zonas** (junto a la capa 🗺 Plano de hoy, qu
 
 Ningún gesto pinta casillas sueltas. Lo más fino que se marca es un rectángulo de 1 × 1, que en el celular se hace con un toque (sin arrastrar) y la confirmación.
 
+*Ficha Z2 (2026-12-24, al hacerlo):* la tecla de la tira es **N** (la `Z` inclina la cámara 3D); con **Cuarto** elegido un dedo mueve la vista y el toque rellena; un toque en suelo libre deja un 1 × 1 con ✓ ✕; la tira va sobre la barra (a su derecha en apaisado), la hoja y la tarjeta sobre la tira, y ✓ ✕ (52 px) junto a la esquina de abajo a la derecha del rectángulo, siguiéndolo si se mueve la vista. `?demo=zonas` → `demoZonas()` y `demoZonas("cuarto")`. Decisión "Zonas en pantalla y en 3D (tramo Z2)".
+
 ### Cómo se ven en 3D
 
 - **Capa cerrada (lo normal):** las zonas no se ven salvo por su **poste**: una estaca baja de madera con una tablilla del color de la zona y su ícono tallado, en la boca del cuarto o en la esquina del rectángulo (un modelo instanciado por zona, `poste_zona`). El cuarto de curar se reconoce además por lo que tiene (camas claras, cubo, manojos colgados: fichas E5 a E7). "No pasar" lleva siempre su borde de piedras pintadas de rojo apagado en el suelo: es un peligro y se ve sin capas.

@@ -59,6 +59,8 @@ import { installElaboracion, parseElabBlob, ELAB_BLOB, elaboracionOf } from "../
 import { installConstruir, parseConstruirBlob, CONSTRUIR_BLOB } from "./construir";
 import { installAire, parseAireBlob, AIRE_BLOB } from "./aire";
 import { installSitio, parseSitioBlob, SITIO_BLOB } from "./sitio";
+import { installZonas, parseZonasBlob } from "../zonas";
+import { ZONAS_BLOB } from "../zonas/api";
 import { installPlano, parsePlanoBlob, PLANO_BLOB } from "./plano";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
@@ -229,6 +231,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[AIRE_BLOB]) parseAireBlob(blobs[AIRE_BLOB]);
     if (blobs?.[SITIO_BLOB]) parseSitioBlob(blobs[SITIO_BLOB]);
     if (blobs?.[PLANO_BLOB]) parsePlanoBlob(blobs[PLANO_BLOB]);
+    if (blobs?.[ZONAS_BLOB]) parseZonasBlob(blobs[ZONAS_BLOB]);
     if (blobs?.[CIUDADES_BLOB]) parseCiudadesBlob(blobs[CIUDADES_BLOB]);
     if (blobs?.[HISTORIA_BLOB]) parseHistoriaBlob(blobs[HISTORIA_BLOB]);
     if (blobs?.[HISTORIA_SABE_BLOB]) parseSabeBlob(blobs[HISTORIA_SABE_BLOB]);
@@ -324,6 +327,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   installSitio(sim, st, pf);
   // El plano de la colonia (plano.ts, ficha 15 de Construcción): zonas que crecen con las condiciones (bloque "plano").
   installPlano(sim, st);
+  // "Enfermería y zonas", Z1 (src/core/zonas): zonas y destinos del jugador, que el plano, las obras y los caminos
+  // respetan. Después del plano y las obras (les pone sus ganchos); su bloque "zonas" nace con la primera zona.
+  installZonas(sim, st, pf);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];
