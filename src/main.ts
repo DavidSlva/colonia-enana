@@ -132,7 +132,7 @@ let watch = new SnapshotWatcher(feel);
 /** Piedra por casilla de huerto (FARM_COST de systems/tuning.ts; REV6C-02: también el texto del menú). */
 const FARM_STONE = FARM_COST;
 $("farm-cost").textContent = farmCostLabel();
-const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0", wall: "#c9b49a", polish: "#e8f4ff", demolish: "#ff6f4f", floor: "#d8c9a8", chimney: "#b9b4ac", cistern: "#c98a5a" };
+const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0", wall: "#c9b49a", polish: "#e8f4ff", demolish: "#ff6f4f", floor: "#d8c9a8", chimney: "#b9b4ac", cistern: "#c98a5a", zona: "#d09a3a" };
 
 // --- Mensajes de la simulación ---
 worker.onmessage = (e: MessageEvent<FromSim>) => {
@@ -180,6 +180,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     }
     if (!measuring) renderer.setSnapshot(m);
     if (!centered) centerOnColony(m);
+    zonasFoto(m); // Z2: las zonas del jugador (antes del 3D: con ?demo=zonas les pone las de ejemplo)
     vista3d.foto(m); // vista 3D (src/client/vista3d.ts): elige la calidad con la primera foto
     updateHud(m);
     if (m.colonists) setColonists(m.colonists);
@@ -234,7 +235,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
   } else if (m.type === "antes") {
     onAntes(m);
   } else if (m.type === "tile") {
-    onTileInfo(m);
+    if (!zonasUi.m?.alTile(m)) onTileInfo(m); // Z2: la hoja del cuarto pide lo deducido de la casilla tocada
   } else if (m.type === "construir_previa") {
     onPrevia(m);
   } else if (m.type === "demo_agua") {
@@ -689,6 +690,7 @@ hud.speed.addEventListener("click", () => {
 /** Marcar con la herramienta (el arrastre del 2D y el del 3D). */
 const designar = {
   preview: (r: Rect | null) => {
+    if (tool === "zona") return zonasUi.m?.previa(r); // Z2: la vista previa la dibuja zonas-ui.ts
     // Cada casilla nueva al arrastrar suena (el sonido tiene enfriamiento propio).
     if (r && (!selection || selection.x1 !== r.x1 || selection.y1 !== r.y1) && tool !== "cancel" && tool !== "select")
       feedback.emit("designate", { x: r.x1, y: r.y1, z: viewZ });
@@ -697,6 +699,7 @@ const designar = {
   },
   commit: (r: Rect) => {
     if (!snap) return;
+    if (tool === "zona") return zonasUi.m?.confirmar(r); // Z2
     const c = clampRect(r.x0, r.y0, r.x1, r.y1, snap.w, snap.h);
     if (!c) return;
     if (tool === "canal") {
@@ -724,6 +727,7 @@ attachInput(canvas, cam, {
   ...designar,
   changed: () => (needsDraw = true),
   tap: (sx, sy) => onMapTap(sx, sy),
+  tapMode: () => tool === "zona" && !zonasUi.m?.arrastra(), // Z2: 🗺 Zonas → Cuarto es de un toque
   zoomEnd: (sx, sy) => {
     snapZoom(cam, renderer.dpr, sx, sy);
     needsDraw = true;
@@ -1059,6 +1063,7 @@ function onMapTapEn(t: { x: number; y: number }, colono: () => number | null, r:
     return;
   }
   if (tool === "hearth") return placeHearth(x, y, inside);
+  if (tool === "zona") return void (inside && zonasUi.m?.toque(x, y, viewZ)); // Z2
   // Fase 6b-3: chimenea y cisterna, de un toque (el núcleo dice por qué no, si no se puede).
   if (tool === "chimney" || tool === "cistern") {
     if (!inside) return;
@@ -4189,6 +4194,7 @@ function onResumen(facts: HechoView[]): void {
 /** Un toque en el 3D: en el nivel visible hace lo mismo que el del 2D; en un nivel de abajo abre la casilla de ese nivel. */
 function tocar3D(t: Toque): void {
   if (!snap) return;
+  if (tool === "zona") return void (mapTapAt = performance.now(), zonasUi.m?.toque(t.x, t.y, viewZ)); // Z2
   if (t.z === viewZ) return onMapTapEn({ x: t.x + 0.5, y: t.y + 0.5 }, () => t.agente, 0.6);
   mapTapAt = performance.now();
   if (t.agente !== null) return select(t.agente);
@@ -4203,7 +4209,8 @@ const vista3d = new Vista3DJuego({
   viewZ: () => viewZ,
   setZ,
   tocar: tocar3D,
-  herramienta: () => !orderMode && tool !== "select" && tool !== "hearth" && tool !== "chimney" && tool !== "cistern",
+  herramienta: () => (tool === "zona" ? !!zonasUi.m?.arrastra() : !orderMode && tool !== "select" && tool !== "hearth" && tool !== "chimney" && tool !== "cistern"),
+  ocultarRect: () => tool === "zona" && !!zonasUi.m?.ocultaRect(),
   colorHerramienta: () => TOOL_COLOR[tool],
   previa: (r) => designar.preview(r),
   confirmar: (r) => designar.commit(r),
@@ -4215,3 +4222,46 @@ const vista3d = new Vista3DJuego({
   cambio: () => (needsDraw = true),
 });
 (window as unknown as { vista3d: Vista3DJuego }).vista3d = vista3d;
+
+// --- Z2: zonas en pantalla y en 3D (src/client/zonas-ui.ts con import(); 🔨 → 🗺 Zonas, tecla N) ---
+const zonasUi = perezoso(() => import("./client/zonas-ui"));
+const DEMO_ZONAS = DEMO_PEDIDA === "zonas";
+function zonasInstalar(m: typeof import("./client/zonas-ui")): typeof import("./client/zonas-ui") {
+  m.instalar({
+    snap: () => snap,
+    viewZ: () => viewZ,
+    tool: () => tool,
+    setTool,
+    send: (o) => send(o as unknown as ToSim), // la orden "zona" la atiende el worker desde Z1 (antes, nadie)
+    toast,
+    redibujar: () => (needsDraw = true),
+    vista3D: () => vista3d.vista,
+    cam,
+    canvas,
+    canvas3D: $<HTMLCanvasElement>("game3d"),
+    demo: DEMO_ZONAS,
+    sonar: (t) => feedback.emit(t === "tap" ? "ui.tap" : "ui.denied", {}),
+  });
+  return m;
+}
+/** Cada foto: si trae zonas (o es la demo), carga la parte para dibujar sus postes; si ya está, se la pasa. */
+function zonasFoto(m: Snapshot): void {
+  if (zonasUi.m) return zonasUi.m.foto(m);
+  if ((m.zonas && m.zonas.zonas.length) || DEMO_ZONAS) void zonasUi.cargar().then(zonasInstalar).then((z) => snap && z.foto(snap));
+}
+function zonasAbrir(): void {
+  showBuildMenu(false);
+  if (selected !== null) select(null);
+  conModulo(zonasUi, (m) => zonasInstalar(m).abrir());
+}
+$<HTMLButtonElement>("b-zonas").addEventListener("click", () => {
+  feedback.emit("ui.tap", {});
+  zonasAbrir();
+});
+// N abre la tira aunque la parte no haya llegado (después la atiende zonas-ui.ts).
+addEventListener("keydown", (e) => {
+  if (zonasUi.m || e.ctrlKey || e.metaKey || e.altKey || (e.key !== "n" && e.key !== "N")) return;
+  const t = e.target as HTMLElement | null;
+  if ((t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) || document.querySelector("dialog[open]")) return;
+  zonasAbrir();
+});

@@ -67,6 +67,8 @@ export interface OpcionesVista {
   camara2D?: { get(): { cx: number; cy: number }; set(cx: number, cy: number): void };
   /** No atender el teclado (un diálogo abierto, un campo de texto). */
   tecladoOcupado?(): boolean;
+  /** Z2: no mostrar el rectángulo del arrastre (la pantalla dibuja otra vista previa: mover o agrandar una zona). */
+  ocultarRect?(): boolean;
 }
 
 interface Lote3 { opaca: THREE.Mesh | null; agua: THREE.Mesh | null; tapa: THREE.Mesh | null; arriba: THREE.Mesh | null; tris: number; bytes: number }
@@ -992,7 +994,7 @@ export class Vista3D {
     this.rect.position.set(x0, -this.corte - 0.02, y0);
     this.rect.scale.set(x1 - x0 + 1, 1.06, y1 - y0 + 1);
     (this.rect.material as THREE.MeshBasicMaterial).color.set(this.o.colorHerramienta?.() ?? "#ffd36b");
-    this.rect.visible = true;
+    this.rect.visible = !this.o.ocultarRect?.();
     this.o.alPrevia?.({ x0: a.x0, y0: a.y0, x1: a.x1, y1: a.y1 });
   }
 
@@ -1094,6 +1096,20 @@ export class Vista3D {
       a ??= anguloDeTexto(localStorage.getItem(Vista3D.CLAVE_ANGULO));
     } catch { /* sin almacenamiento */ }
     if (a) this.controls.ponerAngulo(a);
+  }
+
+  // --- Z2 (zonas): de la pantalla al nivel del corte y del mundo a la pantalla ---
+
+  /** La casilla del nivel del corte bajo un punto de la pantalla (px de cliente), o null. */
+  casillaEn(cx: number, cy: number): { x: number; y: number } | null {
+    return this.enPlano(cx, cy);
+  }
+  /** Dónde cae en la pantalla (px de cliente) el punto del mundo X, Y, Z; null si queda detrás de la cámara. */
+  aPantalla(X: number, Y: number, Z: number): { x: number; y: number } | null {
+    const v = new THREE.Vector3(X, Y, Z).project(this.camera);
+    if (v.z > 1 || v.z < -1) return null;
+    const r = this.o.canvas.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }
 
   destruir(): void {
