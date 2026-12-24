@@ -200,7 +200,8 @@ export interface Peticion {
 
 export interface SucesoDormido {
   t: number;
-  tipo: "fiera" | "derrumbe" | "crecida";
+  /** "asedio": fase 9, tramo 9d (una hueste del mundo, src/core/campana). */
+  tipo: "fiera" | "derrumbe" | "crecida" | "asedio";
   muertos: number;
   comida: number;
   texto: string;
