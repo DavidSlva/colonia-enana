@@ -254,6 +254,13 @@ export interface DiosesFoto {
   luces: Int32Array;
   /** Avatar que anda (uno a la vez): casilla, tinta, forma (índice en ESFERAS_DEF.forma de su esfera); vacío sin avatar. */
   avatar: Int32Array;
+  /**
+   * MD3: los malditos del nivel, de a tres: agente, maldición (índice de MALDICIONES) y la especie en que anda el
+   * Mudado esta noche (−1 si no; `SPECIES` de systems/fauna.ts). Ausente sin malditos.
+   */
+  malditos?: Int32Array;
+  /** MD3: reliquias por altar, de a tres: casilla del altar, tinta y cuántas. Ausente sin reliquias. */
+  reliquias?: Int32Array;
 }
 
 /**

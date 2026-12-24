@@ -342,3 +342,82 @@ export const DIOSES_MD1 = {
     falta: { credo: "ser el de la doctrina o de un credo", altar: "altar desde hace un año", creyentes: "{n} creyentes", favor: "favor de 30 o una súplica", dias: "{n} días con todo junto" } as Record<string, string>,
   },
 } as const;
+
+// ---------------------------------------------------------------------------------------------
+// MD3 (profanación, maldiciones y reliquias: src/core/dioses/maldiciones.ts y reliquias.ts). Variables como arriba;
+// {mal} es el nombre de la maldición ("El Desvelado"), {pieza} el de la reliquia.
+// ---------------------------------------------------------------------------------------------
+
+/** Qué maldición echa cada esfera, la que más le cuadra (el flujo "maldicion" elige otra una vez de cada tres). */
+export const MALDICION_DE_ESFERA: Readonly<Record<Esfera, "desvelado" | "seco" | "mudado">> = {
+  piedra: "mudado", fuego: "seco", muerte: "desvelado", profundidad: "mudado", agua: "seco",
+  hongos: "seco", oscuridad: "desvelado", cielo: "desvelado", montana: "mudado", sueno: "desvelado",
+};
+
+export const MALDICIONES_MD3 = {
+  /** La franja de la tarjeta, después de la ofensa de MD1 (≤ causa con ella). */
+  tarjeta: "Caerá una maldición sobre quien lo haga.",
+  /** Profanaciones (≤ causa). */
+  profanaAltar: "Quitó el altar de {dios} sin rito de despedida.",
+  profanaReliquia: "Sacó {pieza} del altar de {dios}.",
+  ordenTuya: "Lo hizo por orden tuya.",
+  avisada: "Se avisó antes: lo ofendía.",
+  /** Carta de la maldición (título ≤ 32; texto ≤ 230; opciones ≤ 40). */
+  cartaTitulo: "Maldición: {mal}",
+  cartaTexto: "{dios} maldijo a {a.nombre}: {causa} {efecto} Se levanta: {levantar}",
+  prometer: "Prometerle una reliquia",
+  dejar: "Dejarlo así",
+  /** Cómo se levanta, según la causa (≤ causa). */
+  levantaAltar: "rehacer el altar de {dios} o un voto.",
+  levantaReliquia: "devolver {pieza} al altar o un voto.",
+  levantaLinaje: "un voto a {dios}.",
+  votoReliquia: "una reliquia consagrada en un año",
+  levantada: "{dios} levantó la maldición de {a.nombre}: {por}",
+  levantadaTitulo: "Se levantó la maldición",
+  porVoto: "se le prometió una reliquia.",
+  porAltar: "se rehízo su altar.",
+  porReliquia: "volvió la reliquia a su altar.",
+  /** Lo que la colonia ve (≤ causa) y su carta. */
+  sabidaTitulo: "La colonia lo sabe",
+  sabidaTexto: "Ya no es un secreto: {a.nombre} es {mal}. {seVio} ¿Qué hace la colonia?",
+  seVio: { desvelado: "Tres noches sin pegar un ojo.", seco: "Dos guisos agrios de su mano.", mudado: "Lo vieron cambiar de cuerpo en la noche." } as Record<string, string>,
+  apartar: "Apartarlo",
+  queSiga: "Que siga entre todos",
+  apartadoSeco: "Lo apartan de la cocina y los huertos.",
+  apartadoDuerme: "Duerme aparte, lejos de las camas.",
+  /** Lo que se nota (ánimo ≤ etiquetaAnimo). */
+  animo: {
+    desvelado: "No pega un ojo: está maldito",
+    malDormir: "Durmió mal: alguien no duerme",
+    agrio: "El guiso salió agrio",
+    mudado: "Despertó lejos, con tierra en las uñas",
+    anduvo: "Algo anduvo entre las camas",
+    teme: "Teme a quien está maldito",
+    apartado: "Lo apartaron por la maldición",
+    reliquia: "Vio la reliquia en el altar",
+    maldito: "Lleva una maldición",
+  },
+  /** El Mudado: en qué se vuelve (≤ causa). */
+  muda: "{a.nombre} se volvió {cuerpo} en la noche de {dios}.",
+  fiera: "una fiera",
+  /** La muerte de quien muere maldito (≤ cronica). */
+  murio: "{a.nombre} murió maldito, sin rito: dicen que no descansa.",
+  /** Linaje (Caótico; ≤ título y texto). */
+  linajeTitulo: "Nació con la maldición",
+  linajeTexto: "{a.nombre} nació con {mal}, la de su {padre}: la maldición de {dios} pasa a los hijos. Se levanta: {levantar}",
+  /** Reliquias: la carta de consagrar (tres toques) y la de sacarla (el aviso). */
+  consagrarTitulo: "Consagrar a {dios}",
+  consagrarTexto: "Pondrían {pieza} en el altar de {dios}: sube su poder 5 y los creyentes se alegran al verla. Ya no se usa ni se da.",
+  consagrarla: "Consagrarla",
+  otra: "Otra pieza",
+  ahoraNo: "Ahora no",
+  consagrada: "{pieza} quedó consagrada a {dios}.",
+  sacarTitulo: "Sacar la reliquia",
+  sacarTexto: "Sacar {pieza} del altar ofende a {dios}: es profanación, y caerá una maldición sobre quien la saque ({a.nombre}).",
+  sacarla: "Sacarla",
+  dejarla: "Dejarla",
+  perdida: "{pieza} ya no está en el altar de {dios}.",
+  /** El panel y la ficha (≤ causa). */
+  panel: { reliquias: "Reliquias", malditos: "Malditos", proponer: "✦ Proponer una reliquia", sacar: "Sacar", poder: "+5 de poder", levanta: "Se levanta", sabe: "La colonia lo sabe", apartado: "Apartado" },
+  ficha: { maldito: "Maldito: {mal}" },
+} as const;

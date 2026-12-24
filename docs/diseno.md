@@ -4677,6 +4677,17 @@ MD0 y, encima, de MD1 solo el despertar, el poder en renglones, la ofensa de la 
 | Desbordes con señal | Lo que daña avisa antes: "La olla silba" (la señal, con "Apartar la olla") el día anterior a que **estalle** (quemadura leve al que cuece; nunca mata); la **plaga** dice "Huele a {material}: algo lo olió" cuando la fauna empieza a acercarse. Lo que no daña (el brebaje que **muda**, el muerto que **no se va**, el que **dice de más**, **otro muerto** que contesta) se dice cuando pasa, con su causa. Los muertos hablan, pero **nunca se levantan** (pregunta abierta a David). |
 | Capturas | Pixel 7 y 384 px (toques ≥ 44 px), en el scratchpad de la tarea. |
 | Vista 3D | MD5 lee en `MagiaFoto` tres arreglos más: `ollas` (casilla de la hoguera, brebaje, silba 0/1), `ojos` (colono que ve en lo oscuro o mudado: ojos claros) y `callados` (casilla de la tumba, colono que habla, persona del muerto; "no se va" = colono −1): la niebla y el muerto translúcido sentado. |
+#### Ficha de vista MD3 · Maldiciones y reliquias en la ficha, la tarjeta, las cartas y el panel 🗿 (2026-12-24)
+
+| | |
+|---|---|
+| Dónde | Lo que ya existe, nada nuevo en la barra: la pestaña Ánimo de la ficha (debajo de lo arcano de MD2), la franja naranja de la tarjeta de casilla (la de MD1), las cartas y el panel 🗿 (debajo de cada dios despierto). Todo en `src/client/maldiciones-ui.ts`, que se carga con los paneles (`import()`). Sin maldiciones ni reliquias no aparece nada. |
+| Ficha | Franja "☾ Maldito: El Desvelado" con el porqué en una línea ("Quitó el altar de Bruma sin rito de despedida, por orden tuya.") y "Se levanta: …" (lo que la levanta en su caso: rehacer el altar, devolver la reliquia o un voto). Si la colonia ya lo sabe: "La colonia lo sabe" y, si lo apartaron, "Apartado". |
+| Tarjeta de casilla | En el altar de un dios despierto, la franja naranja de MD1 suma: "Caerá una maldición sobre quien lo haga." (antes del toque). |
+| Cartas | **Maldición** (título "Maldición: El Seco"; quién, qué dios, por qué, "por orden tuya" si lo fue, qué hace y cómo se levanta; opciones "Prometer una reliquia" / "Dejarlo así"). **La colonia lo sabe** (tres noches de Desvelado, dos guisos agrios o dos noches del Mudado: "Apartarlo" / "Que siga entre todos"). **Consagrar** (tres toques: "Consagrarla" / "Otra pieza" / "Ahora no"). **Sacar la reliquia** (el aviso antes de la profanación: "Sacarla" / "Dejarla"). **Se levantó la maldición** (informativa). En Caótico, **nació con la maldición** (al nacer). |
+| Panel 🗿 | Debajo de cada dios despierto: "Reliquias" (nombre de la pieza, +5 de poder cada una, botón "Sacar" de 44 px que abre la carta del aviso) y el botón "✦ Proponer una reliquia" si hay una pieza con nombre libre; al final "☾ Malditos" (quién, cuál, qué dios, cómo se levanta). |
+| Capturas | Pixel 7 y 384 px (toques ≥ 44 px, sin desplazamiento horizontal), en el scratchpad de la tarea (nunca en `docs/`). |
+| Vista 3D | MD5 lee en `Snapshot.tres.dioses` (`DiosesFoto`) dos campos nuevos y opcionales: `malditos` (colono, maldición 0..2, especie del Mudado esta noche o −1: siempre de pie, manos grises, el cuerpo de la criatura) y `reliquias` (casilla del altar, tinta, cuántas: nichos con brillo). |
 
 ## Vista 3D: modelos (2026-12-23, tramo 2 del paso a 3D)
 
