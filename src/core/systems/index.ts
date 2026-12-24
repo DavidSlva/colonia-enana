@@ -81,6 +81,7 @@ import { installLengua, parseIdiomaBlob } from "../idioma";
 import { installCronica, parseCronicaBlob } from "../cronica";
 import { installCaravanas } from "../comercio/caravana";
 import { installCiudades, parseCiudadesBlob, CIUDADES_BLOB } from "../ciudades";
+import { installIndependencia } from "../ciudades/independencia";
 import { CRONICA_BLOB } from "../cronica/api";
 import { installSociedad } from "../sociedad";
 import { installDioses } from "../dioses";
@@ -417,5 +418,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // "Magia y dioses", MD1 (src/core/dioses): los espíritus que despiertan. Al final de todo (después del estado vivo):
   // su bloque "dioses" nace solo cuando hay algo que guardar y así queda en el mismo lugar del archivo al cargarlo.
   if (opts.events !== false && opts.dioses !== false) installDioses(sim, st, opts.dificultad);
+  // Fase 9, tramo 9e (src/core/ciudades/independencia.ts): la independencia de las hijas y la guerra civil. Al final:
+  // envuelve el enlace de la campaña; su bloque "independencia" nace con la primera declaración.
+  installIndependencia(sim, st);
   return pf;
 }

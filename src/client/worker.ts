@@ -69,6 +69,7 @@ import { crisisOptionNotes } from "./crisis-notes";
 import { erasOf } from "../core/eras";
 import { ciudadesOf, irA, alAlba, puedeIr } from "../core/ciudades";
 import { armarPueblo } from "./pueblo-demo";
+import { armarIndependencia } from "./independencia-demo";
 import type { CronicaApi } from "../core/cronica/api";
 import { cronicaOf } from "../core/cronica";
 import { answerCronica } from "./cronica-data";
@@ -1051,7 +1052,8 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       // Solo con `?demo=pueblo` (main.ts): la principal lista para fundar, o con la aldea ya fundada.
       try {
         paused = true;
-        const d = armarPueblo(msg.caso);
+        // Fase 9e: los casos "indep…" (la independencia de una hija) se arman aparte.
+        const d = msg.caso.startsWith("indep") ? armarIndependencia(msg.caso) : armarPueblo(msg.caso);
         // armarPueblo ya instaló los sistemas: se adopta con su buscador de caminos rehecho al cargarla.
         const again = loadSim(saveSim(d));
         start(again);

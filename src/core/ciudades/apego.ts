@@ -64,8 +64,10 @@ export function distanciaCultura(a: readonly number[], b: readonly number[]): nu
 }
 
 /** Las causas del apego de hoy (sin las que valen 0), de la que más pesa a la que menos. */
-export function causasApego(e: EntradaApego): CausaApego[] {
+export function causasApego(e: EntradaApego, extra: readonly CausaApego[] = []): CausaApego[] {
   const out: CausaApego[] = [];
+  // Fase 9e: lo que suma otro módulo (el rencor de una guerra civil), con su etiqueta.
+  for (const x of extra) if (x.v !== 0) out.push({ ...x });
   const add = (k: CausaApego["k"], label: string, v: number) => {
     if (v !== 0) out.push({ k, label, v });
   };

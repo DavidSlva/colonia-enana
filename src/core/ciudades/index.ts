@@ -305,6 +305,8 @@ export interface CiudadFila {
   /** Fase 7c, tramo 2: ¿se le puede mandar una caravana a tratar desde la que miras? */
   trato?: { ok: boolean; causa: string };
   pide?: string;
+  /** Fase 9e: en qué anda su independencia (declarada, lo prometido, guerra civil), si anda en algo. */
+  indep?: string;
 }
 
 export interface LugarAldea {
@@ -331,6 +333,8 @@ export interface PuebloView {
   cronica?: string[];
   /** Comida y piedra que tiene la ciudad que miras (para los envíos). */
   aqui?: { comida: number; piedra: number };
+  /** Fase 9e: las hijas que se fueron y son clanes (una línea cada una). */
+  idas?: string[];
 }
 
 export class CiudadesModule {
@@ -365,6 +369,16 @@ export class CiudadesModule {
   noticias: [number, string, string, string][] = [];
   /** Fase 7c, tramo 2 (src/core/comercio/caravana.ts): las caravanas de trato a otra ciudad (sin él, no hay botón). */
   tratoHook: { puede(a: number): { ok: boolean; causa: string }; ir(a: number): void } | null = null;
+  /**
+   * Fase 9, tramo 9e (src/core/ciudades/independencia.ts): causas del apego que no son de la 7b (el rencor de una
+   * guerra civil), la línea de la fila del 🏘 Pueblo, lo que se suma a la vista y por qué no se puede ir a mirar.
+   */
+  indepHook: {
+    causas(c: Ciudad): CausaApego[];
+    fila(c: Ciudad): string | null;
+    vista(v: PuebloView): void;
+    noIr(id: number): string | null;
+  } | null = null;
 
   constructor(
     readonly sim: Sim,
@@ -846,7 +860,7 @@ export class CiudadesModule {
       parientes: c.parientes,
       favor: c.favor,
       leyes: leyesDistintas(c.leyes, this.entry(0)?.leyes),
-    });
+    }, this.indepHook?.causas(c));
   }
 
   /** Un día de una ciudad hija: el apego se mueve hacia su meta, la lengua deriva, y si está tibia, pide. */
@@ -1348,6 +1362,13 @@ export class CiudadesModule {
         if (c.gob >= 0) f.gobernador = c.nombrados[c.gob]?.nombre;
         if (c.dialecto) f.dialecto = c.dialecto.word;
         if (c.pet) f.pide = T.pide[c.pet.tipo].corto;
+        const ind = this.indepHook?.fila(c);
+        if (ind) f.indep = ind;
+        const no = f.puedeIr ? this.indepHook?.noIr(c.id) : null;
+        if (no) {
+          f.puedeIr = false;
+          f.porQueNo = no;
+        }
       }
       return f;
     });
@@ -1361,10 +1382,12 @@ export class CiudadesModule {
       linea: T.caravanaFila(T.tipoCaravana[c.tipo], this.entry(c.de)?.nombre ?? "?", this.entry(c.a)?.nombre ?? "?", T.carga(c.comida, c.piedra, c.gente.length), Math.max(1, Math.ceil((c.llega - sim.tick) / TICKS_PER_DAY))),
     }));
     const cronica = this.cron.slice(-6).reverse().map((h) => `${fechaCorta(h.t)} · ${h.x}`);
-    return {
+    const v: PuebloView = {
       actual: this.actual, tope: this.tope(), ciudades: filas, fundar: { ok: ok.ok, causa: ok.causa, lugares: ok.ok ? this.lugares() : [] },
       caravanas, cronica, aqui: { comida: Math.floor(sim.stock.food), piedra: Math.floor(sim.stock.stone) },
     };
+    this.indepHook?.vista(v);
+    return v;
   }
 
   // ------------------------------------------------------------------ bloque
@@ -1687,6 +1710,8 @@ export function puedeIr(sim: Sim, id: number): { ok: boolean; causa: string } {
   if (id === m.actual) return { ok: false, causa: "Ya estás ahí." };
   if (!c.blob || !c.res) return { ok: false, causa: DAMAGED_SAVE };
   if (sim.tick - c.durmio < DESPIERTA_MIN_TICKS) return { ok: false, causa: T.muyPronto };
+  const no = m.indepHook?.noIr(id);
+  if (no) return { ok: false, causa: no };
   return { ok: true, causa: "" };
 }
 
@@ -1699,6 +1724,7 @@ export function ensayoSueno(sim: Sim, dias: number, cadaDia?: (r: Resumen) => vo
   const e = m.entry(m.actual)!;
   const tasas = m.tasasDe(e);
   const res = nuevoResumen({ pop: sim.agents.alive, food: sim.stock.food, stone: sim.stock.stone, saber: sim.saber?.counts().known ?? 0 }, tasas);
+  const viajan = bloquesDelPueblo(sim);
   m.durmiendo = true;
   const blob = saveSim(sim);
   m.durmiendo = false;
@@ -1709,7 +1735,7 @@ export function ensayoSueno(sim: Sim, dias: number, cadaDia?: (r: Resumen) => vo
   const pueblo = m.serialize();
   const b = loadSim(blob);
   b.tick = sim.tick + dias * TICKS_PER_DAY;
-  b.restoreBlobs = { ...(b.restoreBlobs ?? {}), [CIUDADES_BLOB]: pueblo };
+  b.restoreBlobs = { ...(b.restoreBlobs ?? {}), [CIUDADES_BLOB]: pueblo, ...viajan };
   m.register(b);
   aplicarSueno(b, res);
   return b;
@@ -1739,6 +1765,7 @@ export function irA(simA: Sim, id: number): { sim: Sim; pf: PathFinder } {
     const mundoA = simA.saveHooks.get(WORLD_BLOB)?.();
     const idiomaA = simA.saveHooks.get(IDIOMA_BLOB)?.();
     const exteriorA = simA.saveHooks.get(EXTERIOR_BLOB)?.();
+    const viajan = bloquesDelPueblo(simA);
     mA.durmiendo = true;
     eA.blob = new Uint8Array(saveSim(simA));
     mA.durmiendo = false;
@@ -1762,6 +1789,7 @@ export function irA(simA: Sim, id: number): { sim: Sim; pf: PathFinder } {
     // Fase 8: lo que se sabe de fuera también es del pueblo (src/core/exterior).
     const ext = exteriorA ? mezclarExterior(exteriorA, rb[EXTERIOR_BLOB]) : undefined;
     if (ext) rb[EXTERIOR_BLOB] = ext;
+    Object.assign(rb, viajan);
     const pf = mA.register(b);
     aplicarSueno(b, res);
     return { sim: b, pf };
@@ -1809,6 +1837,9 @@ function mezclarMundo(a: ArrayBuffer, b: ArrayBuffer): ArrayBuffer {
     const db = JSON.parse(new TextDecoder().decode(new Uint8Array(b)));
     if (da.seed !== db.seed || da.g !== db.g || da.w !== db.w || da.h !== db.h) return b;
     const out = { ...db, names: da.names, pop: da.pop, rel: da.rel, mig: da.mig, tr: da.tr, gone: da.gone };
+    // Fase 9e: los clanes nuevos (hijas que se fueron) también son del pueblo.
+    if (da.extra) out.extra = da.extra;
+    else delete out.extra;
     return new TextEncoder().encode(JSON.stringify(out)).buffer as ArrayBuffer;
   } catch {
     return b;
@@ -2030,3 +2061,20 @@ function bancalesSueno(b: Sim, n: number): number {
 
 /** Orden del jugador de la 7b (tipo "ciudad"). */
 export type CiudadCommand = Extract<Command, { type: "ciudad" }>;
+
+// ─── Fase 9, tramo 9e: bloques que son del pueblo y viajan con la ciudad despierta ─────────────────────────────────
+
+/**
+ * Bloques de otros módulos que son del pueblo entero (como el de las ciudades): al dormirse una ciudad se guardan como
+ * un esbozo, y al despertar otra se le pasan los de la que miraba. Hoy: "independencia" (9e).
+ */
+export const BLOQUES_DEL_PUEBLO = new Set<string>();
+
+function bloquesDelPueblo(sim: Sim): Record<string, ArrayBuffer> {
+  const out: Record<string, ArrayBuffer> = {};
+  for (const k of BLOQUES_DEL_PUEBLO) {
+    const h = sim.saveHooks.get(k);
+    if (h) out[k] = h();
+  }
+  return out;
+}

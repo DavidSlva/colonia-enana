@@ -836,8 +836,9 @@ export class Caravanas {
     this.viajes = Array.isArray(d.v) ? d.v : [];
     this.pedidos = Array.isArray(d.p) ? d.p : [];
     this.rutas = Array.isArray(d.r) ? d.r : [];
-    if (Array.isArray(d.fi) && d.fi.length === this.fiador.length) this.fiador = d.fi;
-    if (Array.isArray(d.he) && d.he.length === this.heredo.length) this.heredo = d.he;
+    // Fase 9e: un bloque de antes de sumarse un clan trae menos; lo del clan nuevo queda en cero.
+    if (Array.isArray(d.fi) && d.fi.length <= this.fiador.length) this.fiador = [...d.fi, ...new Array(this.fiador.length - d.fi.length).fill(0)];
+    if (Array.isArray(d.he) && d.he.length <= this.heredo.length) this.heredo = [...d.he, ...new Array(this.heredo.length - d.he.length).fill(0)];
   }
 }
 
@@ -937,4 +938,11 @@ export function installCaravanas(sim: Sim, st: SystemsState): Caravanas | null {
   sim.addSystem({ name: "caravanas", period: PERIOD, offset: OFFSET, run: () => mod.run() });
   sim.saveHooks.set(RUTAS_BLOB, () => mod.serialize());
   return mod;
+}
+
+/** Fase 9e: lo que se guarda por clan crece hasta el largo de `world.clans` (después de `world.sumarClan`). */
+export function crecerClanesCaravanas(car: Caravanas): void {
+  const n = car.co.world.world.clans.length;
+  while (car.fiador.length < n) car.fiador.push(0);
+  while (car.heredo.length < n) car.heredo.push(0);
 }
