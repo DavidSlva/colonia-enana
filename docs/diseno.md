@@ -6031,6 +6031,58 @@ noSirve(sim, id) → causa | null;  dormido(sim, id);  fuerzaPorEnano(sim);  pub
 
 **Orden y choques.** El 10·0 ya está. **Se pueden lanzar ya, en paralelo:** 10a, 10b, 10c, 10d, 10e, 10h e 10i (con datos de ejemplo). **Esperan algo:** 10f espera la 6c-3 para lo que va en el mapa (puede empezar el contenido); 10g espera a 10a para la fundición y la revisión del paso de era para tocar `ERAS`; MD7 y E6 esperan la era real (la revisión) y E6 además a 10a y 10c. Archivos compartidos, con cambios chicos y al final: `saber/index.ts` (solo 10a), `saber/api.ts` (solo 10g, `ERAS`), `map.ts` (`Mark` 20 a 28 y `Tile.Brasa`: cada tramo su número reservado), `systems/vista.ts` (`OBJ_FUERA.push` de sus números), `systems/agua.ts` y `agua-obras.ts` (solo 10d), `elaboracion/index.ts` (10a y después 10g), `ciudades/apego.ts`, `ciudades/caravanas.ts` y `comercio/valor.ts` (solo 10e), `cronica/texto.ts` (solo 10c), `systems/index.ts` (instalar `metal`, `carros`, `escrito`, `fuerza`, `mercado`, `hondo`, `gremios` y al final `edades/rarezas`, en ese orden, después de la crianza y los oficios de las criaturas), `protocol.ts` y `worker.ts` (solo 10i). Ningún tramo importa a otro: se hablan por `ganchosEdades(sim)` y `publicarEdad`.
 
+### Ficha 10d · Fuerza y agua: lo que se ve (cimiento 19, 24 de diciembre de 2026, antes del código)
+
+*Tramo 10d (`src/core/fuerza/`). Decisión "Fase 10, tramo 10d: fuerza y agua" en `docs/decisiones.md`. Lo que dibuja la vista 3D y la pantalla de verdad es de 10i (modelos de `OBJ_EDADES` 67 y 70 a 78, la barra en la tarjeta); este tramo deja el estado, los textos y la foto (`EdadesFoto.maquinas`, `redes` y, agregado al final, `trazos`), y una tira de prueba en `?demo=fuerza` para la captura. Las fichas de H5, H6, H7, H8, G1, G2, G6 y P3 están arriba en "Eras futuras"; aquí van las tres que faltaban (tornillo, acueducto, presa) con la misma plantilla y lo común a todas.*
+
+**Lo común: obra, red y barra.**
+- *Cómo se pone:* toda obra de fuerza la decide el jugador (cimiento 13: es trascendental, cambia dónde se vive): tocar una casilla con el saber abierto muestra primero la **prueba** en una línea ("Aquí rinde poco: lo tapa la ladera", "Ya hay una rueda en este tramo: las dos darán la mitad", "El martillo quedaría a 4 casillas de 3 camas") y después **Poner**. Cuesta piedra y un trabajo de construcción; mientras se hace es un fantasma (marca o casilla con su obra a medias). Las líneas de ejes, el acueducto y la presa se **trazan con el dedo** en L como la acequia (marcas 25, 26 y 27 mientras se hacen; hechas quedan en la foto, no en las marcas).
+- *La red:* una fuente (noria, rueda, molino de aspas) mueve las máquinas que están a 2 casillas o unidas por una línea de ejes hecha; se arma de nuevo solo al poner o quitar algo, y el balance va una vez por hora. **La barra** de cada red: "Fuerza 40/60: la rueda va floja, el río está bajo". Si falta, **todo va más lento en proporción**: la muela muele más despacio, el tornillo moja menos, la bomba saca menos; nada pierde lo que llevaba hecho. Si sobra: "Fuerza 100/60: sobra fuerza para otra máquina".
+- *Las causas de la barra* (la de la fuente que más falta): "el río está bajo", "el río está helado", "la rueda está fuera del agua", "dos ruedas en el mismo tramo se quitan agua", "hay poco viento hoy", "las velas están recogidas", "un aspa está rota", "las aspas están heladas", "no hay animal que tire", "el animal descansa", "esa agua está quieta: la rueda pide agua que corre".
+- *Sin movimiento perpetuo:* la rueda solo cuenta agua de un río (cuenca con caudal); lo que suben el tornillo, la noria y el cigoñal moja huertos y nunca vuelve a una cuenca, y lo que saca la bomba se va. Una bomba que llena el agua de su propia rueda no da nada (prueba).
+- *Tarjeta de cada obra* (para 10i): nombre, de quién es (quien la levantó), su red con la barra y lo propio (la muela: sacos molidos y los de la maquila; el tornillo: cuántos bancales moja; la bomba: "saca 2 casillas por hora, entran 1 cada 8 horas"; el molino de aspas: "rinde bien / regular / poco aquí"). Un botón por obra: ✕ Quitar, y los propios (⤒ Sacar la rueda / Volver a ponerla, ⛵ Recoger las velas / Soltarlas, ▤ Abrir o cerrar la compuerta). Todos de 44 px o más.
+- *Crónica y momentos:* la primera vez que gira cada cosa sale su momento (como mucho uno por día, por `momentoOtro` de la 6e) y queda un hecho `edad:fuerza:…` en la crónica; la rueda que se lleva el río queda como hecho importante con su causa.
+
+**Tornillo de agua** (`tornillo_agua`, Hierro)
+- *Vista:* un tubo de madera inclinado que gira, con el agua que sale arriba a una canaleta corta; gira al ritmo de su red (la foto lleva su %).
+- *Mecánica:* máquina de la red (pide 20) que sube agua **un nivel**: se pone en una casilla con agua viva justo debajo (o al lado, un nivel más abajo) y moja los bancales de su nivel a 3 casillas, gastando de esa cuenca como cualquier riego. Con la red floja **moja menos**: el radio baja con el % (a 60 %, 2 casillas; a 30 %, 1), y la tarjeta lo dice. Quieto, no moja.
+- *Reemplaza:* el cigoñal y la noria para subir agua donde hay rueda o molino; el cigoñal sigue en los huertos chicos.
+- *Historia:* crónica "El agua subió sola por el tornillo de {lugar}"; gancho: el niño que se metió en el tubo.
+- *Momento:* "El agua sube girando por el tornillo".
+- *Dibujos:* tubo (objeto 74, 1 × 2, 4 cuadros de giro), canaleta.
+- *Costo:* una máquina en la red; el riego se calcula con el de siempre (sin cuenta nueva por día).
+
+**Acueducto** (`acueducto`, Hierro)
+- *Vista:* un canal de piedra sobre arcos bajos que cruza galerías y salas **por encima**: se camina por debajo; lleva agua azul cuando su punta toca agua.
+- *Mecánica:* se traza en L con el dedo sobre suelo libre (marca 26) y se levanta casilla por casilla desde la punta. Lleva agua si su primera casilla está junto a agua viva de su nivel o del nivel de arriba (baja un nivel) o junto a un tornillo, noria o cigoñal que suben agua; moja los bancales a 3 casillas de lo hecho, como la acequia, **sin cavar** y sin cortar caminos. El agua corre hasta la primera casilla sin hacer.
+- *Reemplaza:* la acequia cavada donde cruzarla cortaría un pasillo; la acequia sigue donde se puede cavar.
+- *Historia:* concepto "río en alto"; crónica "El agua cruzó la sala por el aire"; mito del río que aprendió a caminar sobre piedras.
+- *Momento:* "El agua cruza la galería por el acueducto".
+- *Dibujos:* tramo de canal sobre arco (autoconexión recta y curva), agua dentro; los arcos dejan pasar.
+- *Costo:* una lista de casillas; el mapa de lo mojado se rehace solo al cambiar algo.
+
+**Presa de piedra** (`presa`, Hierro)
+- *Vista:* un muro de piedra pegado a la orilla de un río o una charca, con el **agua quieta detrás** que sube y baja: alta después de las lluvias y la crecida, baja al final del verano (tres alturas, de la foto).
+- *Mecánica:* se traza en L sobre suelo junto al agua (marca 27); cada casilla hecha guarda una parte de la cuenca (10 % de su capacidad). Se llena cuando la cuenca está llena (lluvias, crecida) y **suelta en la sequía** hasta dejar la cuenca en 60 % mientras le quede: el río bajo del verano se aguanta unos días más y la rueda no afloja. La tarjeta dice "Guarda 140 %: aguanta ~7 días de sequía". No inunda nada: el muro no corta el paso más que su propia casilla.
+- *Reemplaza:* nada: es la respuesta a la barra "el río está bajo" (antes solo quedaba esperar).
+- *Historia:* crónica "Se cerró la presa de {lugar}: el agua de la primavera se quedó"; nace la pregunta de quién abre la presa en la sequía (crisis `era4_agua`, cuando la revisión del paso de era lo permita).
+- *Momento:* "La presa guarda su primera agua".
+- *Dibujos:* muro (autoconexión), agua detrás en tres alturas.
+- *Costo:* un número por cuenca con presa, una vez por día dentro de la pasada del agua.
+
+**Cigoñal, noria, rueda, muela, martillo, aspas, fuelle, compuerta y bomba en este tramo** (lo que agrega a sus fichas de arriba):
+- *Cigoñal:* junto a un pozo hecho o a agua un nivel abajo; **alguien tira de él cada día** (trabajo de campo de la mañana) y mientras tanto moja los bancales a 3 casillas (el pozo solo, a 1). Sin quien tire: "Nadie tiró hoy del cigoñal".
+- *Noria de tiro:* fuente de 40 si hay un animal de carga o de arado de la crianza; **un animal tira medio día** (de 6 a 18) y con dos, todo el día: la decisión de cuántos tiran se ve en la barra ("el animal descansa"). También sube agua como el cigoñal, sin manos.
+- *Rueda del agua:* sobre agua de río, en la orilla; da `fuerzaRueda` del nivel del río (40 en el verano seco, 0 helado); dos a 6 casillas en el mismo río dan la mitad cada una, dicho antes de ponerla. **La crecida:** días antes (5 en calmo, 3 en clásico, 1 en caótico) sale la carta "El río viene crecido: sacar la rueda" con ⤒ Sacar (un trabajo) o Dejarla; si nadie la saca, el río se la lleva (hecho `rueda:crecida`, crónica con la causa) y hay que volver a hacerla; sacada, vuelve sola a su sitio cuando baja el agua.
+- *Muela del río:* máquina (pide 20); cada tanda a pleno tarda 6 horas, toma 10 de comida del almacén y devuelve 12 (la harina rinde y dura); **el dueño** (quien la levantó) se queda un saco de cada diez (la **maquila**, contada en su tarjeta). Con la red floja la tanda tarda más, nunca se pierde.
+- *Martillo del río:* máquina (pide 40); golpea al ritmo de su red y quien **duerme a 6 casillas** se despierta mal (pensamiento "Durmió con el golpe del martillo"); la prueba al ponerlo dice cuántas camas alcanza. Lo que martilla (la esponja de hierro) es de 10g: hasta entonces su tarjeta dice "No hay herrería que lo use todavía".
+- *Brazos del aire:* solo en la superficie; rinde según lo que lo tapa alrededor (bueno, regular, poco, dicho al ponerlo); quieto en la helada; **tormenta** con aviso el día antes ("Viene tormenta: recoger las velas"); si se queda con las velas puestas se rompe un aspa (`molino:tormenta`) y hasta que alguien la arregla no gira. En calmo las recoge sola; en los demás, sola solo con "¿Cuánto hacen solos?" en Mucho.
+- *Fuelle de rueda:* máquina (pide 30) junto a un horno; mientras su red da fuerza el horno "sopla solo" (lo lee 10a/10g por `ganchosEdades(sim).fuerza.redes()`); sin horno, "No hay horno que soplar".
+- *Compuerta:* sobre una casilla de acequia hecha; ▤ con un toque la cierra o la abre; cerrada, la acequia lleva agua solo hasta ella.
+- *Bomba de émbolo:* máquina (pide 30) junto a una galería anegada por una filtración; saca hasta 2 casillas por hora a pleno (menos con la red floja) y la galería se seca. Si lo que saca es menos de lo que entra, **la mina se anega de a poco** y sale el aviso "La bomba no da abasto: la mina se anega" (hecho `mina:acuifero`) con la causa de la barra.
+
+**Lista cuando (la de la tabla de tramos) se prueba con una partida armada** (`fuerza/testkit.ts`) que da los saberes de este tramo, porque sus eras no existen todavía en `ERAS`.
+
 ### Sucesos raros y cadenas de la fase 10 (lo desquiciado, con causa)
 
 Cada tramo **publica** lo que pasa (la señal en el mundo: humo negro, la roca que cruje, el molde mojado) y 10h arma con eso los sucesos y las **cadenas**: el desenlace de uno sube la exposición de otro, como en Dwarf Fortress, donde el caos casi nunca es un evento sino un efecto que cae en otro sistema. Ejemplos que 10h debe poder contar entero en su "¿Por qué?":

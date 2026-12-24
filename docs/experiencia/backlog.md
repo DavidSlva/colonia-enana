@@ -1721,3 +1721,9 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - ✅ **D5 · Hambre que se vuelve robo** · S · Hecho (rama `caos-b`). Pendiente: que la ley nazca del robo repetido (`sociedad/leyes.ts`).
 - ✅ **D8 · Criados sin corral que se multiplican** · S · Hecho (rama `caos-b`).
 - **D4, D6, D7, D10** · pendientes (diseno.md, "Las cadenas entre sistemas"). D9 (la tos del humo) ya existe en `enfermeria/males.ts`.
+## Fase 10 · tramo 10d: fuerza y agua (24 de diciembre de 2026)
+- ✅ **10d** (rama `fase10d`): obras de fuerza, trazos (ejes, acueducto, presa), redes con su barra y causa, crecida con ⤒ Sacar la rueda, tormenta del molino, bomba de la mina, sin movimiento perpetuo (decisión "Fase 10, tramo 10d: fuerza y agua", ficha 10d).
+- Pendiente **F10D-01 · P1 · M**: el menú para poner obras de fuerza y trazar con el dedo en la pantalla (hoy solo la orden `{type:"fuerza"}` y `?demo=fuerza`), con la prueba antes de Poner (`Fuerza.probar`) en la tira; la tarjeta de la casilla con `Fuerza.tarjeta(pos)` (va con 10i, la vista).
+- Pendiente **F10D-02 · P1 · M**: dibujar ruedas y aspas que giran al % de su red, ejes, acueducto con agua y presa (de `Fuerza.foto()` a `EdadesFoto`; 10i).
+- Pendiente **F10D-03 · P2 · S**: la herrería (10a) y el horno alto leen el fuelle y el martillo por `ganchosEdades(sim).fuerza.redes()`; hoy el martillo dice "No hay herrería que lo use todavía".
+- Pendiente **F10D-04 · P2 · S**: una prueba en una partida con río del mundo (selva) de que la colonia levanta la rueda caminando hasta la orilla (hoy las pruebas terminan los trabajos sin caminar).
