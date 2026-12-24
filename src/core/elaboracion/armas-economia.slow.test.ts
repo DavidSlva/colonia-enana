@@ -1,7 +1,10 @@
 /**
  * Fase 9, tramo 9c: las armas no rompen la economía. Con la partida del teléfono (playEcon: lugar sugerido, 128×128×10,
  * 7 fundadores, estrategia normal) jugada 2 años, tres variantes por semilla:
- *  - "paz": como siempre (ningún arma: nadie se arma);
+ *  - "paz": como siempre pero sin las Grandes de C4 (ningún arma: nadie se arma). Una Grande que ronda es una amenaza
+ *    de verdad (la semilla 2 trae una "por la luz en lo oscuro" el día 34) y con ella la defensa 9b arma una guardia
+ *    "Pocos", como debe; la variante de paz las deja dormidas toda la partida para medir la economía sin amenaza
+ *    (docs/decisiones.md, "Arreglos de la batería lenta: la paz de 9c sin Grandes");
  *  - "guardia": tres de guardia armados desde el día 1 (lo que hará 9b), reserva en "Lo justo";
  *  - "todos": "Armar a todos" desde el día 1 (lo más caro que puede pedir el jugador).
  * En las tres, la comida por cabeza de cada otoño queda sobre el piso de ECON-01 (10 días), nadie muere de hambre y
@@ -18,6 +21,7 @@ import { elaboracionOf } from ".";
 import { Activity } from "../agents";
 import type { Sim } from "../sim";
 import { ARMAS_DESDE } from "../../content/formas";
+import { criaturasOf } from "../criaturas/grandes";
 
 const SEEDS = [1, 2, 3];
 const YEARS = 2;
@@ -29,6 +33,15 @@ const guardia = (sim: Sim) => {
     for (let a = 0; a < sim.agents.count && out.length < 3; a++) if (sim.agents.activity[a] !== Activity.Dead && (sim.people?.lifeStage?.(sim.agents.nameId[a]) ?? 1) !== 0) out.push(a);
     return out;
   };
+};
+
+/** La paz de verdad: las Grandes duermen toda la partida (sin despertar, ni rondar ni bajar a comer). */
+const sinGrandes = (sim: Sim) => {
+  for (const e of criaturasOf(sim)?.e ?? []) {
+    if (e.vida === "muerta") continue;
+    e.vida = "dormida";
+    e.hasta = -1;
+  }
 };
 
 function medir(r: EconRun, nombre: string, seed: number): { dias: number; vivos: number; armas: number } {
@@ -43,7 +56,7 @@ function medir(r: EconRun, nombre: string, seed: number): { dias: number; vivos:
 describe("9c · las armas no rompen la economía", () => {
   for (const seed of parte("semilla", SEEDS)) {
     it(`semilla ${seed}`, () => {
-      const paz = medir(playEcon(seed, YEARS), "paz", seed);
+      const paz = medir(playEcon(seed, YEARS, false, sinGrandes), "paz", seed);
       const g = playEcon(seed, YEARS, false, guardia);
       const gu = medir(g, "guardia", seed);
       const to = playEcon(seed, YEARS, false, (s) => s.apply({ type: "armar", on: true }));

@@ -277,7 +277,17 @@ interface Chapter extends CapituloView {
 interface Repeticiones {
   own: Map<string, number>;
   fold: Map<string, number[]>;
+  /** Saberes nuevos contados con frase propia en el capítulo, y los que pasaron el tope y se juntan al final. */
+  saberes: number;
+  saberFold: number[];
 }
+/**
+ * Saberes nuevos con frase propia por capítulo; los demás se juntan en una frase al final. Con cuatro variantes por
+ * lista (F_DESCUBRIMIENTO y F_DESCUBRIMIENTO_DOS; seis F_DESCUBRIMIENTO_PORQUE) y el elegidor que rota las menos
+ * usadas, doce no repiten ninguna frase más de tres veces en el capítulo (AUD6-02; docs/decisiones.md, "Arreglos de la
+ * batería lenta: los saberes de un capítulo se juntan").
+ */
+const SABERES_POR_CAPITULO = 12;
 /** Tipos que se juntan cuando se repiten. */
 const GROUPED = new Set<number>([HechoTipo.Carta, HechoTipo.Otro, HechoTipo.Espiritu, HechoTipo.Encargo, HechoTipo.Hito, HechoTipo.Lugar]);
 /** Veces que una misma cosa puede contarse como frase propia en todo el libro; después, solo junta (AUD6-02). */
@@ -1045,7 +1055,7 @@ export class Lector {
     let prevYear = -10;
     let quiet = 0;
     const hungerWindows = this.hungerWindows(ch.r0, ch.r1);
-    const rep: Repeticiones = { own: new Map(), fold: new Map() };
+    const rep: Repeticiones = { own: new Map(), fold: new Map(), saberes: 0, saberFold: [] };
     for (let yy = y0; yy <= y1; yy++) {
       const ra = Math.max(ch.r0, st.lowerBound(yy * Y));
       const rb = Math.min(ch.r1, st.lowerBound((yy + 1) * Y));
@@ -1244,7 +1254,12 @@ export class Lector {
     }
     // Lo mismo otra vez (la sala que se derrumba, los heridos que vuelven): a lo sumo dos veces como frase propia en el
     // capítulo y solo las primeras veces de la historia; lo demás se junta al final del capítulo (AUD6-02).
+    const saberNuevo = (r: number) => st.k[r] === HechoTipo.Descubrimiento && st.n[r] !== 1;
     const own = (r: number): number => {
+      if (saberNuevo(r) && rep.saberes >= SABERES_POR_CAPITULO) {
+        rep.saberFold.push(r);
+        return -1;
+      }
       if (!GROUPED.has(st.k[r])) return 0;
       const key = this.sameKey(r);
       const told = rep.own.get(key) ?? 0;
@@ -1277,6 +1292,7 @@ export class Lector {
           rep.own.set(key, o + 1);
           if (o === 1) again.add(r);
         }
+        if (saberNuevo(r)) rep.saberes++;
         into.push(r);
       }
     };
@@ -1401,6 +1417,32 @@ export class Lector {
     const st = this.st;
     const keys = [...rep.fold.entries()].sort((x, y) => y[1].length - x[1].length || x[1][0] - y[1][0]).slice(0, 4);
     const out: TB[] = [];
+    // Los saberes nuevos que pasaron el tope del capítulo, en una frase con quienes los trajeron.
+    const sf = rep.saberFold;
+    if (sf.length) {
+      const saberes: Piece[] = [];
+      const vistos = new Set<string>();
+      for (const r of sf) {
+        const id = st.getStr(st.s[r]) ?? "";
+        if (vistos.has(id)) continue;
+        vistos.add(id);
+        saberes.push(this.saber(id || undefined));
+      }
+      const people: number[] = [];
+      for (const r of sf) {
+        const p = st.a[r];
+        if (p >= 0 && !people.includes(p)) people.push(p);
+      }
+      const uno = saberes.length === 1;
+      let con: Piece = "";
+      if (people.length) {
+        const shown: Piece[] = people.slice(0, 4).map((p) => this.person(p, cx));
+        const lista: Piece = people.length > 4 ? [...shown.slice(0, 3), `${cuenta(people.length - 3)} más`] : shown;
+        con = new TB().add(uno ? "; lo trajo " : people.length === 1 ? "; los trajo " : "; los trajeron ").add(lista);
+      }
+      const lista: Piece = saberes.length > 6 ? [...saberes.slice(0, 5), `${cuenta(saberes.length - 5)} más`] : saberes;
+      out.push(fill(cx.ch.pick(uno ? C.F_SABERES_JUNTOS_UNO : C.F_SABERES_JUNTOS, sf[0]), { n: cuenta(saberes.length), lista, con }));
+    }
     // Lo que ya se repitió muchas veces en el libro (HABITUAL) va en una sola frase, sin nombres (AUD6-02).
     const habitual: string[] = [];
     for (const [, rows] of keys) {

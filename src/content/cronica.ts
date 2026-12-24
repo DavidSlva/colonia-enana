@@ -146,6 +146,17 @@ export const F_DESCUBRIMIENTO_PORQUE = [
   "{porque} Desde entonces el clan tiene un saber más: {saber}.",
   "{porque} Lo que {a} aprendió ese día tiene nombre: {saber}.",
 ] as const;
+/**
+ * Los saberes nuevos de un capítulo que pasaron el tope de frases propias (SABERES_POR_CAPITULO en cronica/texto.ts),
+ * juntos al final. {lista}: los saberes; {n}: cuántos, en letras; {con}: "; los trajeron A, B y C" o "".
+ */
+export const F_SABERES_JUNTOS = [
+  "En esos años el clan sumó además {n} saberes: {lista}{con}.",
+  "No fueron los únicos hallazgos: llegaron también {lista}{con}.",
+  "La lista de lo aprendido siguió creciendo con {lista}{con}.",
+  "Hubo más saberes nuevos en esos años: {lista}{con}.",
+] as const;
+export const F_SABERES_JUNTOS_UNO = ["Hubo todavía otro saber nuevo en esos años: {lista}{con}.", "Y aún llegó un saber más: {lista}{con}."] as const;
 export const F_RECUERDO = ["{a} recordó un saber que el clan había olvidado: {saber}.", "{a} volvió a dar con algo perdido hacía tiempo: {saber}."] as const;
 /** Sin una muerte justo antes (REV6-06: no se inventa la causa; para eso está F_SABER_PERDIDO_TRAS). */
 export const F_SABER_PERDIDO = [
