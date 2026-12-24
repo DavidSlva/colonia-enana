@@ -4167,19 +4167,6 @@ David aprobó la alternativa A con las cuatro respuestas recomendadas (*"Sí, co
 
 **Pendiente.** Los modelos 3D (10i, con `Snapshot.edades.vehiculos` y `caminos`), el efecto del carro de guerra en la campaña (hoy `carrosDeGuerra` solo los cuenta), el atropello y el descarrilamiento de la vagoneta, la narria como vehículo (sigue el +10 % de construir), quién tira en la tarjeta del corral y la herramienta de trazar en la pantalla.
 
-<<<<<<< HEAD
-## 2026-12-24 · ECON-01: el jugador normal de playEcon responde «¿Nos asentamos?», y la crisis del paso que nadie responde no gasta comida a ciegas
-
-**Duda.** Con el paso de era con sentido, la carta «¿Nos asentamos?» elige sola «Todavía no» si nadie la responde. `playEras` la respondía (`strategyPaso`), pero `playEcon` no: el jugador "normal" de ECON-01 pagaba el precio de no asentarse (se fueron tres adultos jóvenes y los vecinos crecieron dos pasos) y en la semilla 2 la despensa quedó en 63,2 días por cabeza en el año 5 (más de 60).
-
-**Qué hacen los dos juegos.** En Dwarf Fortress y en RimWorld las pruebas con jugador guionado (y los jugadores atentos) responden lo que el juego pregunta; lo que pasa cuando nadie responde es la suerte del descuidado. En RimWorld la carta que nadie responde sigue su opción por defecto, que es la menos dañina cuando la hay.
-
-**Qué decidimos.**
-- El jugador normal de `playEcon` responde la carta con la misma regla que `playEras`: la primera forma (los surcos con dueño). `strategyPaso` vive ahora en `testing/estrategia.ts` y `testing/eras.ts` la reexporta. El descuidado sigue sin responder: «Todavía no» es cosa suya. No se toca ningún tope ni ninguna semilla.
-- Al responder, la semilla 2 normal pasa por la transición y bajó a 9,9 días por cabeza en el otoño del año 2 (piso 10). La causa en el juego: las crisis del paso que nadie responde elegían siempre la primera opción, y la del saber en pocas manos («Darle aprendices y ración extra») gasta 10 de comida justo antes de las semanas flacas, aunque la colonia no lo necesite. Ahora la crisis del paso que nadie responde elige sola la opción que deja más lejos de su piso al medidor más apretado (empate, la primera), como quien lee los efectos (REV5-07): `autoCuidaSalud` en `src/core/eras/index.ts`. Con eso la semilla 2 queda en 31,7 10,6 30,2 40,7 38,1.
-
-**Por qué.** Las dos estrategias de prueba deben jugar igual lo mismo, o una prueba mide el precio de un descuido que no es suyo. Y la opción que se elige sola debe ser la que menos daña lo que ya está flojo: elegir la primera a ciegas era un sesgo del orden de las opciones, no una decisión del clan.
-=======
 ## 2026-12-24 · Enanos más bonitos (cara, barba, gorro y cuerpo con forma)
 
 **Duda.** David pidió: "Me gustaría que los enanos tengan un diseño más bonito". Juega casi siempre en el celular (detalle bajo) y a veces en una PC con tarjeta de video (alto). El enano 3D era de cajas y conos: la cara casi no se leía a la distancia del celular, la barba era una cuña, el gorro un cono y no había cinturón, botas ni manos unidas al brazo.
@@ -4220,4 +4207,15 @@ David aprobó la alternativa A con las cuatro respuestas recomendadas (*"Sí, co
   - Foto de las piezas en la prueba: 4 a 12,6 µs → ~3 µs (tope 10); caliente 1,5 → 0,8 µs. Materia del trato: 4 a 8 µs → 1 a 4 µs.
 - **Igual que antes:** la salida de `generar()` (el bloque serializado tras cada pasada) y el `stateHash` comparados entre la versión de main y la nueva: la escena de la prueba de costo con cuatro semillas, marcas que pisan y que no, prohibidas, un ⊘ Aquí no, agua nueva y ↺ Rehacer (30 pasadas cada una); mapas de 48 y 64 (la ventana sale del mapa por los cuatro lados); zonas del jugador (Aquí no, No pasar, Huerto); y seis partidas generadas (8 a 40 días): 301 líneas idénticas. Mutaciones a propósito (contar las marcas que no pisan, mover la luz, olvidar la veda) sí cambian la salida, así que la comparación las ve. La foto nueva contra la vieja en 5000 estados al azar de las piezas: idénticas.
 - **Pruebas:** la de costo de `plano.test.ts` queda igual (escena, tope y 12 llamadas). Nueva, más estricta y fiel al juego: `src/core/plano-frio.test.ts`, en su propio archivo (un proceso aparte, nada calentó el plano): la PRIMERA pasada < `perfLimit(12)` (30 ms en `npm test`) y la media de las cuatro siguientes < `perfLimit(4)`. Con la versión de antes falla (primera 16 a 38 ms, siguientes 12 a 14 ms); con la nueva, 8 a 14 ms y 2 a 4 ms.
->>>>>>> origin/main
+
+## 2026-12-24 · ECON-01: el jugador normal de playEcon responde «¿Nos asentamos?», y la crisis del paso que nadie responde no gasta comida a ciegas
+
+**Duda.** Con el paso de era con sentido, la carta «¿Nos asentamos?» elige sola «Todavía no» si nadie la responde. `playEras` la respondía (`strategyPaso`), pero `playEcon` no: el jugador "normal" de ECON-01 pagaba el precio de no asentarse (se fueron tres adultos jóvenes y los vecinos crecieron dos pasos) y en la semilla 2 la despensa quedó en 63,2 días por cabeza en el año 5 (más de 60).
+
+**Qué hacen los dos juegos.** En Dwarf Fortress y en RimWorld las pruebas con jugador guionado (y los jugadores atentos) responden lo que el juego pregunta; lo que pasa cuando nadie responde es la suerte del descuidado. En RimWorld la carta que nadie responde sigue su opción por defecto, que es la menos dañina cuando la hay.
+
+**Qué decidimos.**
+- El jugador normal de `playEcon` responde la carta con la misma regla que `playEras`: la primera forma (los surcos con dueño). `strategyPaso` vive ahora en `testing/estrategia.ts` y `testing/eras.ts` la reexporta. El descuidado sigue sin responder: «Todavía no» es cosa suya. No se toca ningún tope ni ninguna semilla.
+- Al responder, la semilla 2 normal pasa por la transición y bajó a 9,9 días por cabeza en el otoño del año 2 (piso 10). La causa en el juego: las crisis del paso que nadie responde elegían siempre la primera opción, y la del saber en pocas manos («Darle aprendices y ración extra») gasta 10 de comida justo antes de las semanas flacas, aunque la colonia no lo necesite. Ahora la crisis del paso que nadie responde elige sola la opción que deja más lejos de su piso al medidor más apretado (empate, la primera), como quien lee los efectos (REV5-07): `autoCuidaSalud` en `src/core/eras/index.ts`. Con eso la semilla 2 queda en 31,7 10,6 30,2 40,7 38,1.
+
+**Por qué.** Las dos estrategias de prueba deben jugar igual lo mismo, o una prueba mide el precio de un descuido que no es suyo. Y la opción que se elige sola debe ser la que menos daña lo que ya está flojo: elegir la primera a ciegas era un sesgo del orden de las opciones, no una decisión del clan.
