@@ -174,8 +174,9 @@ export type Command =
    * Enfermería, tramo E1 (src/core/enfermeria): "Primero a {n}" (`persona`), y sobre el rincón del curandero o una cama
    * de curar en `pos` (hecha o pedida): Quitar, No aquí, Mover (a `to`), Así no, Sí y No; "solos" (con `pos` = 0 el
    * rincón, 1 la cama) vuelve a armarlos solos.
+   * E4: "aislar" y "noaislar" (persona): "Aislar a {n}" y "Dejar de aislar".
    */
-  | { type: "enfermeria"; act: "primero" | "quitar" | "noaqui" | "mover" | "asino" | "solos" | "si" | "no"; pos?: number; to?: number; persona?: number }
+  | { type: "enfermeria"; act: "primero" | "quitar" | "noaqui" | "mover" | "asino" | "solos" | "si" | "no" | "aislar" | "noaislar"; pos?: number; to?: number; persona?: number }
   /** "Enfermería y zonas", tramo Z1 (src/core/zonas): poner, recortar, mover, agrandar, quitar o copiar abajo una zona del jugador, o el destino de un cuarto. */
   | import("./zonas/api").OrdenZona
   /**

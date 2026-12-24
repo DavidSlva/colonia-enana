@@ -831,6 +831,11 @@ const sheetCb: SheetCallbacks = {
     feedback.emit("ui.tap", {});
     send({ type: "enfermeria", act: "primero", persona: person });
   },
+  // Enfermería E4: "Aislar a {n}" y "Dejar de aislar" desde la ficha de salud.
+  aislar: (person, si) => {
+    feedback.emit("ui.tap", {});
+    send({ type: "enfermeria", act: si ? "aislar" : "noaislar", persona: person });
+  },
 };
 /** La ficha (people-ui.ts) llega con los paneles (import()); hasta entonces, una ficha cerrada que no hace nada. */
 type Ficha = Pick<Sheet, "name" | "drafted" | "isOpen" | "open" | "close" | "collapse" | "update" | "setBio" | "showTab" | "targetRect" | "snap">;

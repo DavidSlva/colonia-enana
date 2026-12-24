@@ -810,6 +810,7 @@ const TRAMO1: readonly Detonante[] = [
         texto: "Los que comieron de la carne con manchas pasan la noche con fiebre y retorcijones. {a.nombre} no puede ni pararse.",
         efectos: [
           { tipo: "pausa", a: "a", dias: 2, motivo: "Enfermo por la carne mala" },
+          { tipo: "mal", a: "a", mal: "tripa", causa: "Comió de la carne cruda con manchas verdes" },
           { tipo: "animo", a: "todos", etiqueta: "Comió carne mala", valor: -4, dias: 3 },
         ],
         cronica: "La carne cruda con manchas enfermó a medio clan; {a.nombre} pasó dos días sin pararse.",
