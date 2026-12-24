@@ -68,7 +68,7 @@ export class Escena {
       type: "snapshot", tick: 1000, w: this.w, h: this.h, d: 2, z: 0, tiles: this.mapa.tiles.subarray(0, this.w * this.h), marks: this.mapa.marks.subarray(0, this.w * this.h),
       agents: new Int16Array(0), estilo: this.estilo, hearths,
       vista: I16("vista"), oficios: I16("oficios"), aguaObj: I16("aguaObj"), pulidas: I16("pulidas"), sociedad: I16("sociedad"), plano: I16("plano"),
-      obras: I16("obras"), noObras: I16("noObras"), rarezas: I16("rarezas"), plots: c.plots ? Int32Array.from(c.plots) : undefined,
+      obras: I16("obras"), noObras: I16("noObras"), rarezas: I16("rarezas"), defensa: I16("defensa"), plots: c.plots ? Int32Array.from(c.plots) : undefined,
       semillero: c.semillero ? Int32Array.from(c.semillero) : undefined, waterState: this.waterState,
       slow: { visitors: this.visitors, trato: this.piedra ? { piedra: this.piedra } : null },
       zonas: this.zonas,
@@ -294,6 +294,39 @@ pieza("Ruina: muro de mampuesto", "mat 41", "mampuesto", Tile.Rock, 41);
 const RESTO = ["tiestos", "escoria", "pesas de telar", "tabla de muescas", "huesos", "tumba", "ceniza"];
 RESTO.forEach((n, j) => pieza(`Ruina: ${n}`, `mat ${42 + j}`, "restos", Tile.Open, 42 + j));
 pieza("Ruina: marcas de garras", "mat 49 (8e: la bestia que la hizo caer)", "restos", Tile.Open, 49);
+
+// ---------------------------------------------------------------- defensa (fase 9, tramo 9b)
+const DF = "Defensa (fase 9b)";
+const dfs = (nombre: string, estado: string, ...r: number[]) => add(DF, nombre, estado, "defensa", `defensa tipo ${r[0]}`, (e, x, y) => e.push("defensa", r[0], x, y, ...r.slice(1)));
+dfs("Puerta de la boca", "fantasma", 1, 0, 0, 100);
+dfs("Puerta de la boca", "hecha, con la tranca", 1, 2, 1, 100);
+dfs("Puerta de la boca", "golpeada (40 %)", 1, 2, 1, 40);
+dfs("Barricada", "boca cerrada sin puerta", 1, 3, 1, 70);
+dfs("Mojón del vigía", "de noche, con amenaza", 2, 2, 1, 1);
+dfs("Mojón del vigía", "fantasma", 2, 0, 0, 0);
+dfs("Zanja de puntas", "escondida", 3, 2, 0, 0);
+dfs("Zanja de puntas", "recordada (estacas al aire)", 3, 2, 1, 0);
+dfs("Humo en la boca", "ramas listas", 4, 2, 0, 0);
+dfs("Techo suelto", "puntales", 5, 2, 0, 0);
+dfs("Poste de golpes", "", 6, 2, 0, 0);
+dfs("Estandarte", "", 7, 2, 0, 0);
+dfs("Piedra de los caídos", "4 muescas", 8, 2, 4, 0);
+dfs("Tienda enemiga", "la del jefe", 9, 2, 1, 0);
+dfs("Tienda enemiga", "", 9, 1, 0, 0);
+dfs("Fogata del campamento", "", 10, 1, 0, 0);
+dfs("Enemigo", "con lanza", 11, 2, 0, (3 << 5) | (2 << 1));
+dfs("Enemigo", "el jefe (cresta)", 11, 2, 1, 2 << 1);
+dfs("Bestia", "", 11, 7, 0, (1 << 5) | (2 << 1) | 1);
+dfs("Cautivo", "sentado con la soga", 15, 0, 2, 0);
+const dfc = (nombre: string, estado: string, tipo: number, b: number, c: number) =>
+  add(DF, nombre, estado, "defensa", `defensa tipo ${tipo} (por agente)`, (e, x, y) => { e.colono(x, y, {}); e.push("defensa", tipo, 0, 0, e.colonos.length - 1, b, c); });
+dfc("Guardia", "escudo de madera", 12, 0, 0);
+dfc("Guardia", "escudo de bronce y casco", 12, 2, 1);
+dfc("Caído con herida de muerte", "manta roja y la marca", 13, 0, 0);
+dfc("Secuela", "cojera (muleta)", 14, 0, 0);
+dfc("Secuela", "un ojo (parche)", 14, 1, 0);
+dfc("Secuela", "la mano", 14, 2, 0);
+dfc("Secuela", "la cara (cicatriz)", 14, 3, 0);
 
 export const MUESTRAS: readonly Muestra[] = M;
 /** Los grupos en orden (es una vista de M: incluye las muestras que se agregan más abajo, fase 9 en adelante). */

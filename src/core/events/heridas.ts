@@ -251,3 +251,46 @@ export function exposeCold(ctx: EventsCtx, p: number, agent: number, exposed: bo
     );
   }
 }
+
+// ------------------------------------------------------------------ fase 9, tramo 9b: la herida de muerte del choque
+// (docs/diseno.md, "Fase 9", regla 10). El plazo, la carta y el desenlace los lleva src/core/defensa (bloque "defensa");
+// aquí queda lo que toca el estado de las heridas, para que la ficha, el ánimo y el reposo sean los de siempre.
+
+/** Días de reposo de una herida de muerte que se pasa (y de la que se sale con vida). */
+export const HERIDA_MUERTE_DIAS = 8;
+
+/**
+ * El golpe de muerte deja al herido caído: herida grave sin la tirada de fiebre (su desenlace es el plazo de la
+ * defensa, no la fiebre) y con el origen dicho. Nunca dentro de la red de seguridad (ahí queda en grave común).
+ */
+export function heridaDeMuerte(ctx: EventsCtx, p: number, origen: string): void {
+  const now = ctx.tick;
+  const cur = ctx.st.injuries.get(p);
+  const inj = cur && cur.u > now ? cur : { g: 1, u: 0 };
+  inj.g = 1;
+  inj.u = Math.max(inj.u, now + HERIDA_MUERTE_DIAS * DAY);
+  inj.o = origen;
+  delete inj.w;
+  delete inj.f;
+  ctx.st.injuries.set(p, inj);
+  ctx.st.dayLoss = true;
+}
+
+/** Lo que ayuda a quien tiene una herida de muerte: hoguera encendida y el mejor curandero (−1 si no hay). */
+export function ayudaHerida(ctx: EventsCtx, p: number): { hoguera: boolean; curandero: number } {
+  ctx.metrics.refresh();
+  return { hoguera: !!ctx.hooks.litHearth?.(), curandero: healer(ctx, p) };
+}
+
+/** Pasó el plazo y vive: la herida queda en grave común (reposo) y se dice. */
+export function salvadoDeMuerte(ctx: EventsCtx, p: number): void {
+  const inj = ctx.st.injuries.get(p);
+  if (inj) inj.u = Math.max(inj.u, ctx.tick + 3 * DAY);
+}
+
+/** Muere de la herida del choque (causa "sus heridas", con lo que la dio y lo que faltó). */
+export function muerePorHerida(ctx: EventsCtx, agent: number, p: number, why: string): void {
+  if (!ctx.hooks.kill) return;
+  ctx.st.injuries.delete(p);
+  ctx.hooks.kill(agent, "sus heridas", why);
+}

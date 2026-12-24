@@ -52,7 +52,7 @@ export const modeOf = (s: AutoPauseSettings): PauseMode => (s.modo === "todo" ? 
  * Cartas sin opciones ni color rojo que igual son de vida o muerte (su `source`): el frío y la fiebre que matan si
  * nadie hace nada (events/heridas.ts) y el ataque de una fiera que deja a alguien malherido (systems/stoneage.ts).
  */
-export const DANGER_SOURCES: ReadonlySet<string> = new Set(["herida:frio", "herida:fiebre", "fauna:ataque", "criatura:albadon"]);
+export const DANGER_SOURCES: ReadonlySet<string> = new Set(["herida:frio", "herida:fiebre", "fauna:ataque", "criatura:albadon", "herida:muerte"]);
 
 /** La era: empieza el paso, se gana, fracasa o se pierde (eras/index.ts). Las crisis del paso son `era_crisis_*`. */
 export const ERA_SOURCES: ReadonlySet<string> = new Set(["era_transicion_inicio", "era_cambio", "era_fracaso", "era_retroceso"]);

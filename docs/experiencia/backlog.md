@@ -1633,6 +1633,11 @@ Tramos de "Magia y dioses" en `docs/diseno.md`; cada uno trae sus pruebas (T1 a 
 - **MD5 · Vista 3D y pantalla** · L · depende de MD0. **CA:** T9 con capturas en PC y Pixel 7.
 - **MD6 · El mundo** · M · depende de MD0 y MD1. **CA:** T8.
 
+## Fase 9 · tramo 9b: la defensa y el choque en la ciudad
+
+- ✅ **9b · Defensa y choque en la ciudad** · L · **Hecho (2026-12-23, rama `fase9-b`, commits 6466b65 y el de unión con la 9a).** Guardia con ajuste de tres niveles, defensa que se prepara sola con amenaza, postura con "lo que se espera", choque por lances, trampas recordadas, heridas, secuelas, botín y cautivos; panel 🛡 Defensa y capa 3D `Snapshot.defensa`. Pruebas 4, 5, 7, 9 y 10 del diseño en `src/core/defensa/defensa.test.ts`. La herida de muerte no mata hasta la enfermería (E3).
+- **9b-2 · Pendiente:** caminar de verdad al frente (hoy se ponen en su sitio); cautivos nuestros que se llevan ellos; el humo que ahoga a los propios sin chimenea; enchufar `st.enfermeria` cuando E3 esté (la costura ya llama `desenlace` y `secuelaDe`).
+
 ### ERAS-EXC · El panel dice cómo se cuentan los años con excedente · P2 · S (2026-12-23)
 - ✅ **Hecho (rama `cabos-8`, commit d52795c).** Nota bajo "años con excedente": se cuentan al cerrar cada año, con 10 raciones por enano, las de hoy y los días que faltan (`NOTA_EXCEDENTE`); prueba en `eras.test.ts`.
 
