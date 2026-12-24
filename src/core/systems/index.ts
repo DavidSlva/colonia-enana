@@ -80,6 +80,7 @@ import { registerLiveState } from "./vivo";
 import { installEvents, parseEventsBlob, parseLoreBlob, eventsOf, EVENTS_BLOB, LORE_BLOB, type EventsOptions } from "../events";
 import { installRarezas, parseRarezasBlob, RAREZAS_BLOB } from "../events/rarezas";
 import { installSaber, parseSaberBlob, SABER_BLOB } from "../saber";
+import { installEscrito } from "../escrito";
 import { installEras, parseErasBlob, type ErasOptions } from "../eras";
 import { ERAS_BLOB } from "../saber/api";
 import { installLengua, parseIdiomaBlob } from "../idioma";
@@ -99,6 +100,7 @@ import { CRIATURAS_BLOB, GRANDES_BLOB } from "../criaturas/api";
 import { installGrandes, parseGrandesBlob } from "../criaturas/grandes";
 import { installCrianza } from "../criaturas/crianza";
 import { installPiezasCriatura } from "../criaturas/piezas";
+import { installRarezasEdades } from "../edades/rarezas";
 import { installOficiosCriaturas } from "../criaturas/oficios";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
@@ -229,6 +231,10 @@ export interface RegisterOptions {
   oficiosCriaturas?: false;
   /** La colonia que cava sola (cava.ts, 2026-12-24): false = no baja ni abre salas sola (pruebas que miden lo de antes). */
   cava?: false;
+  /** Fase 10, tramo 10h: false apaga los sucesos raros y las cadenas de las eras (la prueba de que sin ellos la huella es la misma). */
+  rarezasEdades?: false;
+  /** Fase 10, tramo 10c: false no instala el escrito (src/core/escrito; las pruebas de la huella lo comparan). */
+  escrito?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -480,9 +486,15 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 8e, tramos C5b, C5c y C5d (src/core/criaturas/piezas.ts): la materia de criatura en el trato, el abrigo y las
   // armaduras, y los trofeos con nombre. Sin bloque propio; sin crianza no hace nada.
   if (opts.criaturas !== false) installPiezasCriatura(sim);
+  // Fase 10, tramo 10c (src/core/escrito): runas, archivo, saber dormido y libros. Sin runas sabidas no hace nada ni
+  // guarda; su bloque "escrito" nace con la primera piedra. Orden de la fase 10: metal, carros, escrito, fuerza…
+  if (opts.escrito !== false) installEscrito(sim);
   // Las cadenas entre sistemas (src/core/caos, 2026-12-24): fuego que se propaga, crisis que hacen cosas, comida que se
   // pudre y llama, robo y criados sueltos. Al final: lee a casi todos; su bloque "caos" nace con la primera cadena.
   if (opts.caos !== false) installCaos(sim, st, pf);
+  // Fase 10, tramo 10h (src/core/edades/rarezas.ts): sucesos raros y cadenas de las eras. Al final de todo: solo oye lo
+  // que publican los tramos 10a a 10g (`oirEdades`); su bloque "edades-rarezas" nace con el primer hecho oído.
+  if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);
   // Fase 10, tramo 10b (src/core/carros): rueda, carro y caminos. Al final de todo: su bloque "carros" nace con el primer
   // saber del tramo y así queda en el mismo lugar del archivo al cargarlo. Sin ese saber no corre, no guarda ni toca nada.
   if (opts.carros !== false) installCarros(sim, st, opts.dificultad);
