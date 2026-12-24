@@ -588,8 +588,11 @@ export class Enfermeria {
       const r = this.rec.get(p)!;
       const h = this.agentOf(p);
       if (h < 0 || this.env.some((e) => e.p === p)) continue;
-      // Llevarlo a la cama de curar primero (si hay una libre y no está en ella).
-      if (i.g >= 1 && f.tramo !== "muerte") {
+      // Llevarlo a la cama de curar primero (si hay una libre y no está en ella). El corte grave que nadie apretó se
+      // aprieta donde cayó antes de cargarlo (si no, en caótico se desangra en el camino; con la enfermería temprana la
+      // cama ya está antes del primer herido).
+      const apretar = i.k === "corte" && !r.a;
+      if (i.g >= 1 && f.tramo !== "muerte" && !apretar) {
         if (r.cama >= 0 && ag.pos[h] !== r.cama && now - r.lt < ESPERA_CAMA) continue; // va camino a la cama
         if (r.cama < 0 && r.lt < 0) {
           const c = this.camaLibre(ag.pos[h]);
