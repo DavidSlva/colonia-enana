@@ -43,9 +43,10 @@ describe("REV3-08: menos repetición", () => {
   });
 });
 
-describe("REV3-09: hambruna", () => {
+describe("REV3-09: hambruna (en calmo; un juego desquiciado, 2026-12-24: clásico y Desquiciado no frenan)", () => {
   it("con comida de sobra la respuesta automática es la primera; en hambruna, la que menos comida cuesta", () => {
     const { sim, ev } = colony(200);
+    ev.ctx.st.dureza = "refugio";
     const card = ev.director.trigger("social_forastero");
     expect(card).toBeGreaterThan(0);
     expect(ev.director.autoOption(card)).toBe(0); // Recibirlo
@@ -56,6 +57,7 @@ describe("REV3-09: hambruna", () => {
 
   it("en hambruna no llega nadie, y la carta sin respuesta no gasta comida si hay una opción gratis", () => {
     const { sim, ev } = colony(5);
+    ev.ctx.st.dureza = "refugio";
     expect(ev.director.candidate(TEMPLATES.get("social_forastero")!)).toBe(false);
     for (const id of ["social_migrantes"]) expect(ev.director.candidate(TEMPLATES.get(id)!)).toBe(false);
     // Toda carta con opciones que gastan comida: la elegida sola no gasta (si alguna opción no gasta).
@@ -70,5 +72,22 @@ describe("REV3-09: hambruna", () => {
       expect(spends(k), `${t.id}: elige «${ops[k].texto}»`).toBe(false);
     }
     void sim;
+  });
+
+  it("C3 en clásico: en hambruna la carta sola elige la primera (la prudente) aunque gaste comida", () => {
+    const { ev } = colony(5);
+    expect(ev.ctx.frenos.hambreFrena).toBe(false);
+    let vistas = 0;
+    for (const t of TEMPLATES.values()) {
+      const ops = t.opciones ?? [];
+      const spends = (k: number) => (ops[k]?.efectos ?? []).some((e) => e.tipo === "recurso" && e.recurso === "comida" && e.cantidad < 0);
+      if (!ops.length || !spends(0) || ops.every((_, k) => spends(k))) continue;
+      const pend = ev.ctx.st.pending;
+      const id = 900000 + pend.size;
+      pend.set(id, { t: t.id, a: [], o: ops.map((_, k) => k) } as never);
+      expect(ev.director.autoOption(id), t.id).toBe(0);
+      vistas++;
+    }
+    expect(vistas).toBeGreaterThan(0);
   });
 });

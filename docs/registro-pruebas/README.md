@@ -2,18 +2,35 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (5)
+## Fallan ahora (33)
 
-- 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
-- 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
-- 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
-- 🐢 ciudad dormida: fidelidad (lento) > semilla 13: un año dormida se parece a jugarlo (gente, y comida contra la persistencia) · `core/ciudades/partes/ciudades.semilla-13.slow.test.ts` · desde 2026-12-19
-- 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida se parece a jugarlo (gente, y comida contra la persistencia) · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
+- ⚡ la colonia baja y abre sus salas (cava.ts) > partida nueva arriba, sin órdenes: en 6 días hay bajada y un dormitorio bajo la roca donde duerme alguien · `core/cava.test.ts` · desde 2026-12-24
+- ⚡ la colonia baja y abre sus salas (cava.ts) > nunca juntan una sala grande (el derrumbe): bajo tierra, ningún suelo conexo de más de 24 casillas · `core/cava.test.ts` · desde 2026-12-24
+- ⚡ CAVA-03: el comedor y el cementerio cavados > partidas nuevas: el comedor sale solo cuando todos comen al raso, bajan a comer ahí y alegra; nunca más de 24 casillas juntas · `core/cava2.test.ts` · desde 2026-12-24
+- ⚡ CAVA-03: el comedor y el cementerio cavados > guardar y seguir es igual a no guardar (con comedor, cementerio, comidas e intentos de ir a comer) · `core/cava2.test.ts` · desde 2026-12-24
+- ⚡ CAVA-03: el comedor y el cementerio cavados > costo (cimiento 7): ir a comer y buscar la tumba caben con 500 enanos · `core/cava2.test.ts` · desde 2026-12-24
+- ⚡ calidad de los cuartos (regla 6) > cuesta poco: la calidad de un cuarto de 64 casillas, con caché de su geometría · `core/obras-talleres.test.ts` · desde 2026-12-24
+- ⚡ se acomodan solos: la condición de la fase > desde el día 10, sin órdenes, al menos 9 de cada 10 duermen en su propio lugar (varias semillas) · `core/obras.test.ts` · desde 2026-12-24
+- ⚡ la brasa dormida alumbra el corro (AUD6A-03) > con «Fuego lento», de noche, todas las camas del corro quedan en la luz · `core/obras.test.ts` · desde 2026-12-24
+- ⚡ el plano de la colonia (ficha 15) > costo (cimiento 7): con 500 enanos y la ventana más grande, la pasada del día cabe en la meta · `core/plano.test.ts` · desde 2026-12-24
+- ⚡ la independencia de una hija (regla 14) > dejarla ir: un clan N2 con su gente, la lengua de la familia, parientes y la confianza que tenía; guardar y seguir igual · `core/ciudades/independencia.test.ts` · desde 2026-12-24
+- ⚡ la independencia de una hija (regla 14) > volver por diplomacia: con confianza alta el clan pide volver y la ciudad vuelve a dormir en el pueblo · `core/ciudades/independencia.test.ts` · desde 2026-12-24
+- ⚡ la independencia de una hija (regla 14) > sofocarla: la guerra civil por los que marchan; el resultado deja a la hija sometida o ida, y nadie muere · `core/ciudades/independencia.test.ts` · desde 2026-12-24
+- ⚡ la independencia de una hija (regla 14) > los dos desenlaces del choque civil dan su estado (ganamos: sometida; perdemos: se va con rencor grande) · `core/ciudades/independencia.test.ts` · desde 2026-12-24
+- ⚡ las Grandes en la partida (C4) > la escalera sube con sus mínimos y cada escalón avisa con su causa (clasico) · `core/criaturas/grandes.test.ts` · desde 2026-12-24
+- ⚡ las Grandes en la partida (C4) > la escalera sube con sus mínimos y cada escalón avisa con su causa (caotico) · `core/criaturas/grandes.test.ts` · desde 2026-12-24
+- ⚡ cierre de la fase 6: lo que pidieron la revisión y la auditoría > (AUD6-03) la misma carta de importancia 3 dos veces en poco tiempo: la segunda baja a 2 · `core/cronica/cronica.test.ts` · desde 2026-12-24
+- ⚡ el choque por lances (reglas 8 y 10) > muerte con aviso (prueba 4): con la enfermería de E3, calmo no muere; clásico (24 horas, pregunta 17) y caótico, siempre después de su carta · `core/defensa/defensa.test.ts` · desde 2026-12-24
+- ⚡ MD0 · dificultad > los avisos que la propuesta del caos podría aflojar siguen todos puestos (cimientos 16 y 18) · `core/dioses/contrato.test.ts` · desde 2026-12-24
+- ⚡ E1 · atender, armar y llevar > el curandero va, atiende con causa; la colonia pide y arma el rincón y la cama; el herido va a la cama · `core/enfermeria/enfermeria.test.ts` · desde 2026-12-24
+- ⚡ E1 · atender, armar y llevar > el fantasma: Así no pide permiso, Sí lo arma, No aquí veta la casilla y Quitar espera un año · `core/enfermeria/enfermeria.test.ts` · desde 2026-12-24
+- … y 13 más
 
 ## Corridas
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-24 14:08](corridas/2026-12-24_140827_rapidas.md) | ⚡ rápidas | ed703c9* | 1388 / **28** | 16 min 4 s | 28 fallas nuevas, +118 % |
 | [12-24 12:31](corridas/2026-12-24_123106_rapidas.md) | ⚡ rápidas | 94fdf3e | 1416 / 0 | 7 min 22 s | 1 arregladas, −6 % |
 | [12-24 11:13](corridas/2026-12-24_111329_rapidas-parcial.md) | ⚡ rápidas (parcial) | 951b0a3 | 0 / **1** | 731 ms | — |
 | [12-24 11:11](corridas/2026-12-24_111100_rapidas.md) | ⚡ rápidas | 951b0a3 | 1415 / **1** | 7 min 52 s | 1 fallas nuevas, −0 % |
@@ -63,6 +80,5 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 | [12-19 05:07](corridas/2026-12-19_050729_rapidas.md) | ⚡ rápidas | 088bd3c* | 862 / 0 | 2 min 57 s | +3 % |
 | [12-19 04:53](corridas/2026-12-19_045325_rapidas.md) | ⚡ rápidas | a5b9e63 | 851 / 0 | 2 min 52 s | 1 arregladas, +11 % |
 | [12-19 04:41](corridas/2026-12-19_044102_rapidas.md) | ⚡ rápidas | 4727f1b | 844 / **1** | 2 min 35 s | 1 fallas nuevas, 1 arregladas, −53 % |
-| [12-19 04:33](corridas/2026-12-19_043344_rapidas.md) | ⚡ rápidas | d42a943 | 806 / **1** | 4 min 33 s | 2 arregladas, −44 % |
 
 `*` = con cambios sin commit. Tiempos medidos en la máquina de la sesión (ver «Máquina» en cada detalle): compara solo corridas de la misma máquina.

@@ -113,7 +113,7 @@ describe("mundo exterior (fase 8)", () => {
     expect(saberOf(c)!.recuerdoPiso).toBe(50);
     const k = game(7, { dificultad: "caotico" });
     expect(eventsOf(k)!.ctx.ritmo.id).toBe("hueso_loco");
-    expect(eventsOf(k)!.ctx.dureza.id).toBe("leyenda");
+    expect(eventsOf(k)!.ctx.dureza.id).toBe("polvo_y_ceniza"); // Montaña Hambrienta (un juego desquiciado, 2026-12-24)
     // Se guarda con la partida.
     const back = loadSim(saveSim(c));
     registerSystems(back);

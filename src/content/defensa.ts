@@ -3,8 +3,9 @@
  * y 10; decisión "Fase 9b: la defensa y el choque en la ciudad" en docs/decisiones.md). Solo datos y textos: los lee
  * src/core/defensa. Textos propios; las cartas siguen los topes de siempre (título 32, texto 230, causa 120 letras).
  *
- * TODO aviso y freno de este tramo es un número de `DEFENSA_DIF` por dificultad (la propuesta "un juego desquiciado"
- * no está decidida: así se puede aflojar o apretar después sin reescribir nada).
+ * TODO aviso y freno de este tramo es un número de `DEFENSA_DIF` por dificultad. Un juego desquiciado (2026-12-24): la
+ * carta de la postura sigue siendo el aviso (amenaza que pausa); en Desquiciado dice además que se puede morir en el
+ * lance (`DEF.muerteEnLance`, `Dificultad.muerteEnLance`).
  */
 import type { DificultadId } from "./dificultad";
 
@@ -97,6 +98,8 @@ export const DEF = {
     `Salir: ${nos} con armas contra unos ${ellos}; ganamos ${gana} de 5. De ${h0} a ${h1} heridos${muere ? " y puede morir alguno" : ""}.`,
   esperaTratar: (piden: string, alcanza: boolean) => (piden ? `Tratar: dar ${piden}${alcanza ? "" : " (no alcanza)"}.` : "Tratar: no quieren hablar."),
   porDefecto: "Nadie eligió: cerraron la boca.",
+  /** Desquiciado: lo que la carta de la postura agrega (el aviso de la muerte en el lance). */
+  muerteEnLance: " Aquí se puede morir en el lance.",
   // Hostiles.
   aLaVista: (quien: string, n: number) => `Una hueste de ${quien} (unos ${n}) entra por el borde del valle.`,
   aLaVistaVigia: (quien: string, n: number) => `📯 El vigía tocó el cuerno: unos ${n} de ${quien} bajan al valle.`,

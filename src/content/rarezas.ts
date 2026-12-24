@@ -19,6 +19,7 @@
 import type { Condicion, Efecto, FiltroActor, Gravedad, Op, Rol, Tono, Esfera, Actor } from "./types";
 import { RAREZAS_TRAMO2 } from "./rarezas2";
 import { RAREZAS_CRIATURAS } from "./rarezas-criaturas";
+import type { DificultadId } from "./dificultad";
 
 export type Grado = "poco_comun" | "raro" | "rarisimo" | "prodigio";
 export type Familia = "natural" | "subsuelo" | "animal" | "salud" | "social" | "hallazgo" | "prodigio";
@@ -240,6 +241,46 @@ export const PRESUPUESTO = {
   /** Por debajo de esta probabilidad por año (%), la carta lleva sello de suerte. */
   suertePctAnio: 5,
 } as const;
+
+/**
+ * Un juego desquiciado (C5; David, 2026-12-24: "aumenta lo de los sucesos raros"). Lo que cambia del presupuesto por
+ * dificultad; lo demás de `PRESUPUESTO` vale en las tres. Calmo es el presupuesto de antes (con la espera de 3 años de
+ * lo curioso, FX3). En clásico y Desquiciado:
+ *  - `ritmo`: ×4 en clásico (16) y ×8 en Desquiciado (32) sobre el 4 de antes;
+ *  - `entreSucesos`: 4 días entre dos sucesos raros cualesquiera (12 en calmo);
+ *  - `diasEntreCuriosos`: 0 (la espera de 3 años de lo curioso desaparece: se puso para el tope viejo de 2 por década);
+ *  - `aniosPorPersona`: 2 años en que nadie protagoniza otro (10 en calmo);
+ *  - `aniosPorDetonante`: años antes de que el mismo detonante (no peligro) vuelva, con otro desenlace (30 en calmo).
+ *    Medido: con 30 años, el ritmo ×4 no pasaba de 2,1 por década en clásico porque cada lugar tiene una docena de
+ *    detonantes posibles y en 30 años salían todos una vez (el catálogo se agotaba). Las firmas siguen sin repetirse:
+ *    vuelve el detonante, con un desenlace que no salió.
+ *  - `aniosPorPeligro`: años antes de que el mismo peligro vuelva (3 en calmo). Los peligros sí repiten firma (citan
+ *    al anterior): son lo que sigue pasando cuando el catálogo de lo curioso ya salió.
+ *  - `cadenaPct` y `cadenaDias`: CADENAS. Durante `cadenaDias` después de un suceso raro, los detonantes de su misma
+ *    familia o de su mismo lugar tienen la exposición × `cadenaPct` / 100 (0: sin cadenas). La carta lo dice en su
+ *    "¿Por qué?" ("Hace N días pasó «…», y eso lo hizo más probable"). Los ganchos de siempre (`rz_gancho`) siguen
+ *    despertando a sus detonantes.
+ * La meta de cada dificultad (sucesos por década) está en docs/diseno.md, "Sucesos raros", y la miden
+ * `huella.slow.test.ts` (clásico) y `rarezas.slow.test.ts`.
+ */
+export interface PresupuestoDificultad {
+  ritmo: number;
+  entreSucesos: number;
+  diasEntreCuriosos: number;
+  aniosPorPersona: number;
+  aniosPorDetonante: number;
+  aniosPorPeligro: number;
+  cadenaPct: number;
+  cadenaDias: number;
+}
+export const PRESUPUESTO_POR_DIFICULTAD: Readonly<Record<DificultadId, PresupuestoDificultad>> = {
+  calmo: { ritmo: PRESUPUESTO.ritmo, entreSucesos: PRESUPUESTO.entreSucesos, diasEntreCuriosos: PRESUPUESTO.diasEntreCuriosos, aniosPorPersona: PRESUPUESTO.aniosPorPersona, aniosPorDetonante: PRESUPUESTO.aniosPorDetonante, aniosPorPeligro: PRESUPUESTO.aniosPorPeligro, cadenaPct: 0, cadenaDias: 0 },
+  clasico: { ritmo: 16, entreSucesos: 4, diasEntreCuriosos: 0, aniosPorPersona: 2, aniosPorDetonante: 6, aniosPorPeligro: 2, cadenaPct: 200, cadenaDias: 60 },
+  caotico: { ritmo: 32, entreSucesos: 4, diasEntreCuriosos: 0, aniosPorPersona: 2, aniosPorDetonante: 2, aniosPorPeligro: 1, cadenaPct: 300, cadenaDias: 90 },
+};
+
+/** La cláusula de la cadena en el "¿Por qué?". */
+export const CADENA_TEXTO = (dias: number, nombre: string) => `Hace ${dias} ${dias === 1 ? "día" : "días"} pasó «${nombre}», y eso lo hizo más probable.`;
 
 const ADULTO: FiltroActor = { edad: { op: ">=", v: 12 } };
 const NINO: FiltroActor = { edad: { op: "<", v: 12 }, disponible: false };

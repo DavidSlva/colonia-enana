@@ -232,8 +232,12 @@ describe("relaciones de guerra en una partida (fase 9a)", () => {
       const r = escalada(seed, dif);
       const tag = `semilla ${seed} ${dif}`;
       expect(r.afilan, `${tag}: afilan`).toBeGreaterThanOrEqual(0);
-      expect(r.enviado, `${tag}: enviado`).toBeGreaterThan(r.afilan);
-      expect(r.declara, `${tag}: declara`).toBeGreaterThanOrEqual(r.enviado);
+      // Un juego desquiciado (2026-12-24): en clásico, como en Desquiciado, el clan mudo declara sin enviado; el aviso
+      // ("afilan hachas") y su mínimo siguen valiendo.
+      const mudo = comercioOf(r.sim)?.esMudo(r.c) ?? false;
+      if (mudo) expect(r.enviado, `${tag}: el clan mudo no manda enviado`).toBe(-1);
+      else expect(r.enviado, `${tag}: enviado`).toBeGreaterThan(r.afilan);
+      expect(r.declara, `${tag}: declara`).toBeGreaterThanOrEqual(Math.max(r.enviado, r.afilan));
       expect(r.razonOk, `${tag}: razón verdadera el día en que se dijo`).toBe(true);
       expect(r.llega, `${tag}: la hueste llega`).toBeGreaterThan(0);
       expect(r.llega - r.afilan, tag).toBeGreaterThanOrEqual(DIAS_AVISO_MIN[dif] * TICKS_PER_DAY);

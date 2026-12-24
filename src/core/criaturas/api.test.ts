@@ -101,10 +101,11 @@ describe("criaturas, contrato C0", () => {
     for (const d of DIFICULTADES) {
       expect(d.escaleraPct).toBeGreaterThanOrEqual(ESCALERA_PCT_MIN);
       for (const e of ESCALONES) expect(diasMinimos(e, d)).toBeGreaterThanOrEqual(ESCALON_MIN_DIAS[e]);
-      expect(escalonesDe(d)).toEqual(ESCALONES);
+      // Un juego desquiciado (2026-12-24): calmo los cinco, clásico tres, Desquiciado dos; "sabe" y "llegada" siempre.
+      expect(escalonesDe(d)).toEqual(d.id === "calmo" ? ESCALONES : d.id === "clasico" ? ["sabe", "rastro", "llegada"] : ["sabe", "llegada"]);
     }
     expect(diasMinimos("desperto", { escaleraPct: 10 })).toBe(10); // el piso manda
-    expect(escalonesDe({ escalera: ["sabe", "llegada"] })).toEqual(ESCALONES); // hoy se ignora: puerta abierta, no decidida
+    expect(escalonesDe({ escalera: ["rastro"] })).toEqual(["sabe", "rastro", "llegada"]); // sabe y llegada no se quitan
     expect(DIFICULTADES.find((d) => d.id === "calmo")!.grandeMata).toBe(false);
   });
 

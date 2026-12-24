@@ -12,7 +12,7 @@
  * Órdenes: "choose" (respuesta a una carta del director), "discard_goal" (descartar un encargo),
  * "farm" (solo marca el mapa como cambiado para las métricas).
  *
- * Determinismo: azar solo de sim.stream("director") y sim.stream("encargos"); colonos en orden de id;
+ * Determinismo: azar solo de sim.stream("director"), sim.stream("director-dado") (clásico y Desquiciado) y sim.stream("encargos"); colonos en orden de id;
  * enteros. El estado completo entra en el guardado (bloque "eventos") y en stateHash.
  */
 import type { Sim } from "../sim";

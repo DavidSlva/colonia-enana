@@ -308,8 +308,9 @@ describe("contenido: cada evento puede dispararse", () => {
 });
 
 describe("director", () => {
-  it("con ánimo medio bajo −25 no salen malas personales ni sociales", () => {
+  it("con ánimo medio bajo −25 no salen malas personales ni sociales (calmo: el antiespiral de antes)", () => {
     const { ev, people } = armed();
+    ev.ctx.st.dureza = "refugio"; // calmo (un juego desquiciado, 2026-12-24: el antiespiral corta solo en calmo)
     for (let p = 0; p < 8; p++) people.moodV[p] = -60;
     ev.ctx.st.lastBad = -1e9;
     ev.ctx.metrics.refresh(true);
@@ -319,6 +320,23 @@ describe("director", () => {
     people.moodV[5] = -20;
     ev.ctx.metrics.refresh(true);
     expect(ev.director.candidate(EVENTOS_ERA1.find((t) => t.id === "personal_rencilla")!)).toBe(true);
+  });
+
+  it("un juego desquiciado (C2): en clásico el ánimo bajo pesa la mitad en vez de cortar; en Desquiciado no frena", () => {
+    const { ev, people } = armed();
+    ev.ctx.st.lastBad = -1e9;
+    const t = EVENTOS_ERA1.find((x) => x.id === "personal_rencilla")!;
+    for (let p = 0; p < 8; p++) people.moodV[p] = -10;
+    people.moodV[5] = -20;
+    ev.ctx.metrics.refresh(true);
+    const w0 = ev.director.weightOf(t);
+    for (let p = 0; p < 8; p++) people.moodV[p] = -60;
+    ev.ctx.metrics.refresh(true);
+    expect(ev.director.candidate(t)).toBe(true);
+    expect(ev.director.weightOf(t)).toBe(Math.max(1, Math.trunc(w0 / 2)));
+    ev.ctx.st.dureza = "polvo_y_ceniza"; // Desquiciado
+    expect(ev.director.candidate(t)).toBe(true);
+    expect(ev.director.weightOf(t)).toBe(w0);
   });
 
   it("es determinista: misma semilla, mismos eventos y misma huella", () => {

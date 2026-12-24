@@ -3,7 +3,8 @@
  * 13; ficha "9d · La guerra en el mapa del mundo"). Números y textos de src/core/campana/. Solo datos.
  *
  * Todo freno y todo aviso va por dificultad en `CAMPANA_DIF` (no en src/content/dificultad.ts, para no pisar a 9a y
- * 9b): así se puede aflojar o apretar después sin reescribir (la propuesta "un juego desquiciado" no está decidida).
+ * 9b). Un juego desquiciado (2026-12-24) no cambia estos números: la marcha ya era más dura en el tercer nivel, y la
+ * muerte en el lance de Desquiciado la decide `Dificultad.muerteEnLance` con la enfermería.
  */
 import type { DificultadId } from "./dificultad";
 import type { Objetivo } from "../core/guerra/api";
@@ -157,6 +158,8 @@ export const NO_VA = {
 };
 
 export const MARCHA = {
+  /** Desquiciado (2026-12-24): el aviso de la muerte en el lance, al empezar la carta de la marcha. */
+  muerteEnLance: "Aquí se puede morir en el lance.",
   boton: "⚔ Marchar contra ellos",
   sinGuerra: "No estamos en guerra con ellos.",
   sinEra: "Marchar a la guerra pide el Asentamiento.",

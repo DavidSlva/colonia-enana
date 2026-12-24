@@ -31,7 +31,7 @@ import { eventsOf } from "../events";
 import { heridaDeMuerte, salvadoDeMuerte } from "../events/heridas";
 import { exteriorOf } from "../exterior";
 import { SKILL_MEDICINA } from "../systems/worktypes";
-import { DIFICULTADES, dificultadDe, type Dificultad } from "../../content/dificultad";
+import { dificultadDe, dificultadDeDureza, type Dificultad } from "../../content/dificultad";
 import { FLUJO_ENFERMERIA, PUNTOS, gradoDe, riesgoHeridaMuerte, riesgoMal, type Atencion, type Desenlace } from "./api";
 import * as T from "../../content/enfermeria";
 
@@ -80,8 +80,7 @@ function aLas(ticks: number): string {
 export function dificultadDeSim(sim: Sim): Dificultad {
   const ex = exteriorOf(sim)?.dif;
   if (ex) return ex;
-  const dur = eventsOf(sim)?.ctx.dureza.id;
-  return DIFICULTADES.find((d) => d.dureza === dur) ?? dificultadDe(undefined);
+  return dificultadDe(dificultadDeDureza(eventsOf(sim)?.ctx.dureza.id));
 }
 
 export class Muertes {
@@ -178,16 +177,20 @@ export class Muertes {
     return { pts: null, dicho: out };
   }
 
-  /** ¿La dificultad deja que una herida de muerte mate ahora, pasado el aviso? */
-  puedeMatar(horas: number): boolean {
+  /**
+   * ¿La dificultad deja que una herida de muerte mate ahora, pasado el aviso? `enLance`: el golpe "en el acto" de un
+   * choque cuya carta dijo antes que se podía morir; solo Desquiciado (`muerteEnLance`, 2026-12-24) lo deja sin plazo.
+   */
+  puedeMatar(horas: number, enLance = false): boolean {
     const d = this.dif();
     const ctx = eventsOf(this.sim)?.ctx;
-    return d.muerteDesatencion && horas >= d.muerteAvisoMin && !!ctx && !ctx.safetyNet && ctx.dureza.eventosMatan;
+    const plazo = horas >= d.muerteAvisoMin || (enLance && d.muerteEnLance);
+    return d.muerteDesatencion && plazo && !!ctx && !ctx.safetyNet && ctx.dureza.eventosMatan;
   }
 
   // ---------------------------------------------------------------- el desenlace
 
-  desenlace(p: number, de: string, horas: number, propuesta?: string, acompanan?: readonly number[]): Desenlace {
+  desenlace(p: number, de: string, horas: number, propuesta?: string, acompanan?: readonly number[], enLance = false): Desenlace {
     const hirio = p >= 0 ? this.hirio(p, de) : de ? T.MUERTE.hirio(sinPunto(de)) : "";
     const at = p >= 0 ? this.atencion(p, horas, acompanan) : { pts: null, dicho: [] as string[] };
     const causa = at.dicho;
@@ -196,7 +199,7 @@ export class Muertes {
     const out: Desenlace = { muere: false, secuela: propuesta ?? null, causa, porque };
     const propio = this.m.get(p)?.propio ?? false;
     if (p >= 0 && !propio) this.m.delete(p);
-    if (p < 0 || !this.puedeMatar(horas)) return out;
+    if (p < 0 || !this.puedeMatar(horas, enLance)) return out;
     const pct = at.pts === null ? 100 : riesgoHeridaMuerte(at.pts);
     out.muere = pct >= 100 || this.sim.stream(FLUJO_ENFERMERIA).int(100) < pct;
     if (out.muere) out.secuela = null;

@@ -185,9 +185,9 @@ export function partesFrase(ps: readonly string[]): string {
 
 /**
  * Lo que cambia por dificultad (tabla "La dificultad" de la fase 9): cuántos días de ruptura hacen falta para declarar
- * (calmo: dos estaciones; clásico y caótico: una), si la hija puede atacar primero (caótico: con un gobernador muy
- * ambicioso, "No ceder" ya es la guerra), el plazo de las promesas y el de la guerra civil. Todo aviso y freno vive
- * aquí para poder aflojarlo (propuesta "un juego desquiciado", no decidida) sin reescribir el módulo.
+ * (calmo: dos estaciones; clásico y Desquiciado: una), si la hija puede atacar primero (con un gobernador muy
+ * ambicioso, "No ceder" ya es la guerra), el plazo de las promesas y el de la guerra civil. Un juego desquiciado
+ * (2026-12-24): en clásico también la hija se rebela primero, pero solo con un gobernador muy ambicioso (85).
  */
 export interface IndependenciaDif {
   diasRuptura: number;
@@ -207,7 +207,7 @@ export interface IndependenciaDif {
 
 export const INDEPENDENCIA_DIF: Record<"calmo" | "clasico" | "caotico", IndependenciaDif> = {
   calmo: { diasRuptura: 30, atacaPrimero: false, ambEmpuje: 50, ambFaccion: 70, ambAtaca: 101, plazoPromesa: 20, plazoCivil: 30, calmaDias: 90 },
-  clasico: { diasRuptura: 15, atacaPrimero: false, ambEmpuje: 50, ambFaccion: 70, ambAtaca: 101, plazoPromesa: 15, plazoCivil: 30, calmaDias: 60 },
+  clasico: { diasRuptura: 15, atacaPrimero: true, ambEmpuje: 50, ambFaccion: 70, ambAtaca: 85, plazoPromesa: 15, plazoCivil: 30, calmaDias: 60 },
   caotico: { diasRuptura: 15, atacaPrimero: true, ambEmpuje: 45, ambFaccion: 65, ambAtaca: 70, plazoPromesa: 12, plazoCivil: 20, calmaDias: 45 },
 };
 

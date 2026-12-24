@@ -60,7 +60,7 @@ import {
 import { bajaDe, resolverResumido } from "../guerra/formula";
 import {
   ALEJAS_GRANDE, ESCALONES, FLUJO_GRANDES, GRANDES_BLOB, GRANDES_MUNDO_MAX, MAGIA_CRIATURAS_NULA,
-  PREFIJO_BESTIA, RASTROS, TAMANO_LADO, ticksMinimos,
+  PREFIJO_BESTIA, RASTROS, TAMANO_LADO, escalonesDe, ticksMinimos,
   type AlejaGrande, type Apetito, type Conocimiento, type CriaturaCommand, type CriaturasApi, type CriaturasVista,
   type Escalon, type GrandeDef, type GrandeEstado, type GrandeVista, type LugarDeMuerte, type MagiaCriaturasHook,
   type Muerto, type Ofrenda, type VidaGrande, type EntradaBestiario,
@@ -617,21 +617,32 @@ export class Grandes implements CriaturasApi {
       if (e.escalon === "sabe") {
         if (this.rng.int(10000) < MIRA_PCT_DIA * dif.bestiasPct) this.despertar(e, g, a);
       } else if (e.escalon === "desperto") {
-        if (pasado >= ticksMinimos("desperto", dif) && (activa < 0 || activa === this.e.indexOf(e))) {
+        if (pasado >= this.minimo("desperto") && (activa < 0 || activa === this.e.indexOf(e))) {
           activa = this.e.indexOf(e);
           this.aRastro(e, g);
         }
       } else if (e.escalon === "rastro") {
         if (this.rng.int(2) === 0) this.ponerRastro(g);
-        if (pasado >= ticksMinimos("rastro", dif)) this.aRonda(e, g, a);
+        if (pasado >= this.minimo("rastro")) this.aRonda(e, g, a);
       } else if (e.escalon === "ronda") {
         this.llevarse(g, false);
-        if (pasado >= ticksMinimos("ronda", dif) && t - e.rondaT >= Math.max(ticksMinimos("ronda", dif), AVISO_BESTIA_MIN_TICKS) && !this.ent) this.aLlegada(e, g, a);
+        if (pasado >= this.minimo("ronda") && t - e.rondaT >= Math.max(this.minimo("ronda"), AVISO_BESTIA_MIN_TICKS) && !this.ent) this.aLlegada(e, g, a);
       }
     }
     this.mu = [];
   }
 
+  /**
+   * Un juego desquiciado (2026-12-24): ¿este escalón pasa sin carta? (los que no están en `escalonesDe`: en clásico
+   * despertó y ronda; en Desquiciado también el rastro). Pasan igual, con su señal en el mundo y sin días mínimos; la
+   * ronda conserva el aviso de la amenaza (`AVISO_BESTIA_MIN_TICKS`) para que la defensa se prepare.
+   */
+  private calla(es: Escalon): boolean {
+    return !escalonesDe(this.dif).includes(es);
+  }
+  private minimo(es: Escalon): number {
+    return this.calla(es) ? 0 : ticksMinimos(es, this.dif);
+  }
   private subir(e: EstadoGrande, a: Escalon): void {
     e.escalon = a;
     e.desde = this.sim.tick;
@@ -652,7 +663,7 @@ export class Grandes implements CriaturasApi {
     this.creer(e, g);
     const n = nombreCompleto(g);
     const trae = this.traeTexto(e, g, a);
-    this.carta({
+    if (!this.calla("desperto")) this.carta({
       title: GRANDE.despertoTitulo(this.nombre(g.id)),
       text: GRANDE.despertoTexto(n, SENAL_DESPERTO[g.guarida], trae),
       options: [],
@@ -668,7 +679,7 @@ export class Grandes implements CriaturasApi {
     const n = this.cercano(pos, 60);
     const quien = n >= 0 ? (this.sim.names[this.sim.agents.nameId[n]] ?? "Alguien") : "Alguien";
     if (n >= 0) this.sim.people?.addThought(this.sim.agents.nameId[n], "huella_enorme");
-    this.carta({
+    if (!this.calla("rastro")) this.carta({
       title: GRANDE.rastroTitulo(this.nombre(g.id)),
       text: GRANDE.rastroTexto(quien, RASTRO_GRANDE[g.cuerpo].frase, this.donde(pos)),
       options: [],
@@ -699,6 +710,12 @@ export class Grandes implements CriaturasApi {
     const llevo = this.llevarse(g, true);
     const trae = this.traeTexto(e, g, a);
     this.quitarCarta(0);
+    if (this.calla("ronda")) {
+      // Sin carta: lo que se llevó de noche es la señal (dicho en la barra).
+      this.sim.say(corto(`${this.nombre(g.id)}: ${llevo}`, 120));
+      this.hecho("ronda", GRANDE.cronica.ronda(this.nombre(g.id)), 2);
+      return;
+    }
     const ops = this.opcionesRonda(e, g);
     this.ca[0] = this.carta({
       title: GRANDE.rondaTitulo(this.nombre(g.id)),
@@ -748,7 +765,7 @@ export class Grandes implements CriaturasApi {
     const primera = e.visitas === 0;
     this.ca[1] = this.carta({
       title: GRANDE.llegadaTitulo(this.nombre(g.id)),
-      text: GRANDE.llegada(nombreCompleto(g), this.donde(boca), primera),
+      text: GRANDE.llegada(nombreCompleto(g), this.donde(boca), primera && !this.dif.primeraVisitaHiere), // la carta no promete lo que la dificultad no cumple
       options: [GRANDE.opRefugio, GRANDE.opOfrenda(OFRENDA_POR_LADO * this.lado(g)), GRANDE.opCazar],
       auto: 0,
       gravity: "amenaza",
@@ -834,7 +851,8 @@ export class Grandes implements CriaturasApi {
     // Las personas: la primera vez no, salvo que la ataquen; con refugio, nadie está afuera. Con la defensa de la 9b
     // instalada, el choque con la gente lo lleva ella (toma la llegada por `AmenazaHook`): aquí solo las cosas.
     if (defensaDe(sim)) return;
-    if (en.refugio || en.golpes >= GOLPES_MAX || t < en.cd || (e.visitas === 0 && !en.atacada)) return;
+    // Un juego desquiciado (2026-12-24): en clásico y Desquiciado la primera visita también hiere (nunca mata en el acto).
+    if (en.refugio || en.golpes >= GOLPES_MAX || t < en.cd || (e.visitas === 0 && !en.atacada && !this.dif.primeraVisitaHiere)) return;
     const a = this.cercano(en.pos, lado);
     if (a < 0) return;
     en.cd = t + 2 * TICKS_POR_HORA;
@@ -1296,7 +1314,7 @@ export class Grandes implements CriaturasApi {
       const g = this.defs[e.id];
       const a = this.apetitoHoy(g) ?? g.apetito[0];
       const trae = apetitoTexto({ apetito: [a] });
-      const llega = e.escalon === "llegada" ? e.desde : Math.max(t, e.rondaT + Math.max(ticksMinimos("ronda", this.dif), AVISO_BESTIA_MIN_TICKS));
+      const llega = e.escalon === "llegada" ? e.desde : Math.max(t, e.rondaT + Math.max(this.minimo("ronda"), AVISO_BESTIA_MIN_TICKS));
       out.push({
         bando: { k: "bestia", id: e.id },
         objetivo: "comer",

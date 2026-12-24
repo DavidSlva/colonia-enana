@@ -92,7 +92,7 @@ import {
 } from "../guerra/api";
 import { lance, aguante, aguanteInicial, cede, cabezas, fuerzaLuchador } from "../guerra/formula";
 import { DEFENSA_DIF, DEF, GUARDIA_DE, GUARDIA_NOMBRE, NIVELES_GUARDIA, OBRA_DEF, SECUELA, SECUELAS, type DefensaDif, type DefensaObraTipo, type NivelGuardia, type SecuelaTipo } from "../../content/defensa";
-import { DIFICULTAD_POR_DEFECTO, type DificultadId } from "../../content/dificultad";
+import { DIFICULTAD_POR_DEFECTO, dificultadDe, type DificultadId } from "../../content/dificultad";
 import { adultos, valentia, hijosChicos, nuestros, grupoEnemigo, esperar, lugarDe, ENEMIGO, type Espera } from "./choque";
 import { claseDeOrigen } from "../enfermeria/clases";
 import { FaseHostil, marchaDe, campDe, frenteDe, ticksAlCamp, posEnemigo, TICKS_POR_PASO, DIBUJA_MAX, type Hostil, type Marcha } from "./hostiles";
@@ -770,7 +770,8 @@ export class Defensa {
     const esp = this.espera(h);
     const ops = this.opciones(h);
     const mag = magiaConocida(ganchosDe(this.sim), h.bando);
-    const caotico = "";
+    // Desquiciado (2026-12-24, `muerteEnLance`): la carta lo dice antes; así el golpe en el acto tiene su aviso.
+    const caotico = dificultadDe(this.dif).muerteEnLance ? DEF.muerteEnLance : "";
     h.card = this.sim.addCard({
       title: DEF.posturaTitulo(h.nombre),
       text: DEF.posturaTexto(h.nombre, h.grupo.n, this.piden(h), esp.salir + caotico),
@@ -1184,7 +1185,17 @@ export class Defensa {
       if (gl.secuela) this.secuela(p);
     } else {
       if (this.muertes.some((x) => x.p === p)) return;
-      // "En el acto" (caótico) también deja su plazo: nadie muere sin aviso hasta que la enfermería decida (E3).
+      // Desquiciado (`muerteEnLance`): el golpe en el acto mata en el lance si la enfermería lo decide; la carta de la
+      // postura ya lo dijo. La causa se lee en la crónica y en la lápida (`porque`).
+      if (gl.enElActo && dificultadDe(this.dif).muerteEnLance && a >= 0) {
+        const d = this.enfermeria().desenlace(p, `Lo hirió ${gl.de} en el choque.`, 0, undefined, undefined, true);
+        if (d.muere && !ev.safetyNet && ev.dureza.eventosMatan) {
+          this.muertos++;
+          muerePorHerida(ev, a, p, d.porque || DEF.muerteWhy(gl.de, d.causa));
+          return;
+        }
+      }
+      // "En el acto" en las demás también deja su plazo: nadie muere sin aviso hasta que la enfermería decida (E3).
       const horas = Math.max(HORAS_HERIDA_MUERTE.min, gl.avisoHoras);
       heridaDeMuerte(ev, p, `Lo hirió ${gl.de} en el choque.`);
       const ay = ayudaHerida(ev, p);

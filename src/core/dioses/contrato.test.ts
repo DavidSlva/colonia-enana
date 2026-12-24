@@ -129,10 +129,17 @@ describe("MD0 · dificultad", () => {
     expect([t("calmo").antojosAnio, t("clasico").antojosAnio, t("caotico").antojosAnio]).toEqual([1, 1, 2]);
   });
 
-  it("los avisos que la propuesta del caos podría aflojar siguen todos puestos (cimientos 16 y 18)", () => {
+  it("los avisos aflojables (un juego desquiciado, 2026-12-24): calmo los guarda todos, clásico afloja lo que se ve, Desquiciado los quita", () => {
+    const quiere: Record<string, boolean[]> = {
+      calmo: [true, true, true, true],
+      // El castigo de un dios no se ve: avisa (cimiento 16); la barra de hondura de la ficha ya es la señal.
+      clasico: [true, true, false, true],
+      caotico: [false, false, false, false],
+    };
     for (const d of DIFICULTADES) {
       expect(d.diosAvisoDias, d.id).toBeGreaterThanOrEqual(2);
-      expect([d.avisoCastigo, d.cartaMaldicion, d.cartaHondura, d.avisoLinaje], d.id).toEqual([true, true, true, true]);
+      expect([d.avisoCastigo, d.cartaMaldicion, d.cartaHondura, d.avisoLinaje], d.id).toEqual(quiere[d.id]);
+      // Un desborde todavía no mata en ninguna (MD2 y MD4: hiere como mucho).
       expect(d.desbordeMata, d.id).toBe(false);
     }
   });

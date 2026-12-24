@@ -55,7 +55,7 @@ import { DESCUBRIMIENTOS } from "../../content/saber";
 import { Clase } from "../../content/exterior";
 import { CAMINO_DESDE } from "../../content/caravanas";
 import { listaNombres } from "../../content/ciudades";
-import type { DificultadId } from "../../content/dificultad";
+import { dificultadDe, type DificultadId } from "../../content/dificultad";
 import {
   CAMPANA_BLOB,
   FLUJO_CAMPANA,
@@ -456,6 +456,8 @@ export class Campana {
     const [f, g] = p.fuerza!;
     const r = g > 0 ? idiv(f * 100, g) : 999;
     let text = MARCHA.texto(listaCampana(nombres, 5), OBJETIVO_TEXTO[objetivo] ?? objetivo, p.comida!, 2 * p.dias! + 1, p.noVan!.length ? listaCampana(p.noVan!, 3) : "");
+    // Desquiciado (2026-12-24, `muerteEnLance`): la carta dice antes que se puede morir en el lance.
+    if (dificultadDe(this.difId).muerteEnLance) text = `${MARCHA.muerteEnLance} ${text}`;
     return { text: corto(text, TEXTO_MAX), cause: corto(MARCHA.causa(nombres.length, f, p.ellos!, g, espera(r)), CAUSA_MAX) };
   }
 
@@ -659,7 +661,7 @@ export class Campana {
         if (m.graves.some((q) => q[0] === p) || m.muertos.some((q) => q[0] === p)) continue;
         if (g.enElActo) {
           // Caótico: el golpe que podría matar en el acto también lo decide la enfermería (sin E3, no mata).
-          const d = this.st.enfermeria.desenlace(p, g.de, 0, MARCHA.secuela, m.gente);
+          const d = this.st.enfermeria.desenlace(p, g.de, 0, MARCHA.secuela, m.gente, true);
           if (d.muere) {
             m.muertos.push([p, conCausa(g.de, d.causa)]);
             m.percances.push(MARCHA.muerteActo(this.nombre(p), contraNombre, g.de));

@@ -17,6 +17,7 @@
  */
 import { Sim } from "../sim";
 import { registerSystems } from "../systems";
+import type { DificultadId } from "../../content/dificultad";
 import { TICKS_PER_DAY, TICKS_PER_YEAR, dateOf } from "../calendar";
 import { newStrategy, strategyDay } from "./estrategia";
 import { CONTRAST_SITES } from "./lugares";
@@ -49,15 +50,18 @@ function edadClase(edad: number): string {
   return edad < 12 ? "niño" : edad < 60 ? "adulto" : "mayor";
 }
 
-/** Juega una semilla con la estrategia de las pruebas largas y saca su huella. */
-export function jugarHuella(seed: number, anios: number): PartidaHuella {
+/**
+ * Juega una semilla con la estrategia de las pruebas largas y saca su huella. Sin `dificultad`, la de fábrica (clásico:
+ * el director y el presupuesto de los sucesos raros de clásico, que son los de la crónica por defecto).
+ */
+export function jugarHuella(seed: number, anios: number, dificultad?: DificultadId): PartidaHuella {
   const t0 = performance.now();
   const lugares = Object.entries(CONTRAST_SITES);
   const [lugar, site] = lugares[seed % lugares.length];
   // En la mitad de las semillas el jugador responde "seguir igual" a cada señal (para que el daño llegue).
   const sigue = (seed >> 2) % 2 === 1;
   const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10, site });
-  registerSystems(sim);
+  registerSystems(sim, dificultad ? { dificultad } : {});
   const rz = rarezasOf(sim)!;
   const mentiras: string[] = [];
   const cartas: RegistroCarta[] = [];

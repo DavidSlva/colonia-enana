@@ -203,8 +203,8 @@ export const ESCALON_MIN_DIAS: Readonly<Record<Escalon, number>> = { sabe: 0, de
 /** Fauna fiera: al menos un día entre la primera señal y el primer ataque. */
 export const FAUNA_AVISO_MIN_DIAS = 1;
 /**
- * Piso de `Dificultad.escaleraPct`: los mínimos no bajan en ninguna dificultad (diseño de criaturas). Si David decide
- * la propuesta "un juego desquiciado" (docs/decisiones.md, aún sin decidir), se cambia aquí y en `escalonesDe`.
+ * Piso de `Dificultad.escaleraPct`: los mínimos de los escalones que avisan no bajan en ninguna dificultad (diseño de
+ * criaturas). Un juego desquiciado (2026-12-24) no baja los días: quita escalones con carta (`escalonesDe`).
  */
 export const ESCALERA_PCT_MIN = 100;
 
@@ -220,14 +220,15 @@ export function ticksMinimos(e: Escalon, dif: Pick<Dificultad, "escaleraPct">): 
 }
 
 /**
- * Los escalones que usa la dificultad, en orden. Hoy, los cinco siempre; `Dificultad.escalera` (opcional) deja la
- * puerta abierta a menos escalones si se decide la propuesta del juego desquiciado, pero "sabe" y "llegada" no se
- * quitan nunca (la carta que pausa) y por ahora se ignora cualquier lista que no los traiga todos.
+ * Los escalones que AVISAN con carta en la dificultad, en orden (un juego desquiciado, 2026-12-24: clásico sabe,
+ * rastro y llegada; Desquiciado sabe y llegada; calmo los cinco). Los demás pasan igual en `grandes.ts`, sin carta y sin
+ * sus días mínimos: su señal es el mundo (el rastro en el mapa, lo que se lleva de noche). "sabe" y "llegada" no se
+ * quitan nunca (la carta de la llegada pausa); sin lista, los cinco.
  */
 export function escalonesDe(dif: Pick<Dificultad, "escalera">): readonly Escalon[] {
   const l = dif.escalera;
-  if (!l || l.length < ESCALONES.length) return ESCALONES;
-  return ESCALONES.filter((e) => l.includes(e));
+  if (!l) return ESCALONES;
+  return ESCALONES.filter((e) => e === "sabe" || e === "llegada" || l.includes(e));
 }
 
 export const CUERPOS = ["serpentina", "mole", "alada", "coraza", "gusano", "seis_patas", "raigambre", "cresta"] as const;

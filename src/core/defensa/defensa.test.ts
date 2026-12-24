@@ -19,6 +19,7 @@ import { armasOf } from "../elaboracion/armas";
 import { elaboracionOf } from "../elaboracion";
 import { perfLimit } from "../testing/perf";
 import type { DificultadId } from "../../content/dificultad";
+import { DEF } from "../../content/defensa";
 
 const DAY = TICKS_PER_DAY;
 
@@ -268,12 +269,17 @@ describe("el choque por lances (reglas 8 y 10)", () => {
       // Las de la fiebre (heridas.ts, con su propia carta "herida:fiebre") no son las de la herida de muerte.
       if (cause === "sus heridas" && !why.includes("fiebre")) {
         const t = avisos.get(p);
-        ok.push(t !== undefined && sim.tick - t >= (dif === "clasico" ? 24 : 6) * TICKS_POR_HORA);
+        // Desquiciado (un juego desquiciado, 2026-12-24, `muerteEnLance`): también en el lance, si la carta de la
+        // postura lo dijo antes.
+        const enLance = dif === "caotico" && postura >= 0 && postura <= sim.tick;
+        ok.push((t !== undefined && sim.tick - t >= (dif === "clasico" ? 24 : 6) * TICKS_POR_HORA) || enLance);
       }
       kill(a, cause, why);
     };
     const add = sim.addCard.bind(sim);
+    let postura = -1;
     sim.addCard = (c) => {
+      if (c.source === "defensa:postura" && c.text.includes(DEF.muerteEnLance.trim()) && postura < 0) postura = sim.tick;
       if (c.source === "herida:muerte" && c.personId !== undefined) {
         avisos.set(c.personId, sim.tick);
         cartas++;

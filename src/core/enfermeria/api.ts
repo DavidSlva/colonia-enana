@@ -185,7 +185,7 @@ export interface EnfermeriaHook {
    * horas desde el golpe y `propuesta` la secuela que la 9b propone (si propone una). Nunca toca el estado del azar
    * fuera de FLUJO_ENFERMERIA.
    */
-  desenlace(persona: number, de: string, horasPasadas: number, propuesta?: string, acompanan?: readonly number[]): Desenlace;
+  desenlace(persona: number, de: string, horasPasadas: number, propuesta?: string, acompanan?: readonly number[], enLance?: boolean): Desenlace;
   /**
    * E3 (opcional): la 9b y las Grandes avisan al dar una herida de muerte a `persona` en el mapa, con el tick en que
    * vence su plazo. Desde ahí va primera en el triage (tramo "muerte", el de menos horas antes) hasta que la atiendan.

@@ -6,7 +6,8 @@
  *    de cada diez pares (los del mismo lugar con la misma estrategia), y parecido medio (Jaccard) ≤ 0,25;
  *  - ninguna mentira en el "¿Por qué?" (el verificador de testkit.ts, carta por carta, en el momento en que se arma);
  *  - toda carta con daño tiene antes su señal, del mismo suceso, al menos 3 días antes, y solo si se eligió seguir;
- *  - cuántos hay: ni ninguno ni una lluvia (entre 0,8 y 12 cada 10 años en promedio).
+ *  - cuántos hay: ni ninguno ni una lluvia (entre 3 y 12 cada 10 años en promedio; corre en clásico, cuya meta es 3 a 8
+ *    desde "El juego desquiciado", 2026-12-24: antes, 0,8 a 12 con la meta de 0,5 a 2).
  * Es pesada (8 partidas de 30 años): corre en GitHub Actions con la batería lenta, no en la máquina de los agentes.
  */
 import { describe, it, expect } from "vitest";
@@ -122,8 +123,8 @@ describe(`sucesos raros: ${ANIOS} años en los lugares de contraste`, () => {
       expect(malos.length, malos.join(" · ")).toBeLessThanOrEqual(Math.floor(pares / 10));
       // La meta del diseño para la huella (6d): parecido medio ≤ 0,25.
       expect(media).toBeLessThanOrEqual(0.25);
-      // Tramo 1 (16 detonantes, cada uno una vez por generación): ni ninguno ni una lluvia.
-      expect(porDecada).toBeGreaterThanOrEqual(0.8);
+      // Ni ninguno ni una lluvia: el piso es la meta de clásico (3 por década; un juego desquiciado, 2026-12-24).
+      expect(porDecada).toBeGreaterThanOrEqual(3);
       expect(porDecada).toBeLessThanOrEqual(12);
       expect(distintas).toBeGreaterThanOrEqual(10);
     }, 40 * 60_000);

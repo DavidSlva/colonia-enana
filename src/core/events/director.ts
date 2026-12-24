@@ -29,6 +29,7 @@ import { applyEffects } from "./effects";
 import { baseVars, fillText } from "./text";
 import { MAX_CHRONICLE, NEVER } from "./state";
 import { HechoTipo } from "../cronica/api";
+import { isNightTick } from "../systems/tuning";
 
 /**
  * Plantillas que salen por sorteo, de todas las eras: cada una dice en cuáles (`eras`) y el director compara con la
@@ -238,8 +239,23 @@ export class Director {
     if (BRINGS_PEOPLE.has(t.id) && ctx.metrics.get("poblacion") < ARRIVALS_SMALL_POP) flavor = Math.max(flavor, 100);
     w = idiv(w * flavor, 100);
     w = idiv(w * this.novelty(t), 100);
+    // Antiespiral aflojado (C2, clásico): con el ánimo bajo, lo personal y social malo pesa la mitad en vez de cortar.
+    const fr = ctx.frenos;
+    if (fr.espiralPct > 0 && fr.espiralPct < 100 && this.espiral(t)) w = idiv(w * fr.espiralPct, 100);
     return Math.max(1, w);
   }
+
+  /** ¿Es un evento personal o social malo con el ánimo medio bajo el umbral? (C2) */
+  private espiral(t: EventoPlantilla): boolean {
+    const bad = t.gravedad === "mala" || t.gravedad === "amenaza";
+    return bad && (t.familia === "personal" || t.familia === "social") && this.ctx.metrics.get("animo_medio") < P.animoEspiral;
+  }
+
+  /**
+   * C1 (clásico y Desquiciado): el dado de esta pasada sobre el presupuesto de amenaza, de 50 a 150 % (como el
+   * narrador al azar de RimWorld). 100 en calmo (sin tirada: su azar queda como antes).
+   */
+  private dado = 100;
 
   /** Pasada del director (cada periodoTicks). */
   run(): void {
@@ -250,6 +266,9 @@ export class Director {
     this.fireChains();
     if (this.safetyFood()) return;
     if (this.promisedArrival()) return;
+    // Flujo propio ("director-dado"): tirar el dado no corre el azar del director (las cartas de antes salen igual
+    // mientras los golpes no cambien) y calmo ni lo crea.
+    this.dado = ctx.frenos.dados ? 50 + ctx.sim.stream("director-dado").int(101) : 100;
     const { fase } = phaseOf(ctx, ctx.day);
     if (this.rng.int(1000) >= Math.round(fase.eventosPorDia * 250)) return;
     const g = this.pickGravity(fase);
@@ -322,7 +341,8 @@ export class Director {
   /** Red de seguridad de comida (jugabilidad.md §2.4): sin una ración por colono, setas. */
   private safetyFood(): boolean {
     const ctx = this.ctx;
-    if (!ctx.safetyNet) return false;
+    // C3: la red de setas solo en calmo.
+    if (!ctx.safetyNet || !ctx.frenos.setas) return false;
     const pop = ctx.metrics.get("poblacion");
     if (pop === 0 || ctx.metrics.get("comida") >= pop) return false;
     const t = TEMPLATES.get(SAFETY_FOOD_EVENT);
@@ -350,11 +370,17 @@ export class Director {
     const r = ctx.ritmo;
     const now = ctx.tick;
     const tension = ctx.metrics.get("tension");
+    const fr = ctx.frenos;
     const w: Record<Gravedad, number> = { ...fase.pesos };
     const firstThreat = Math.max(r.primeraAmenaza, ctx.dureza.redSeguridad + 1);
-    if (ctx.day < firstThreat || now - ctx.st.lastThreat < r.minEntreAmenazas * TICKS_PER_DAY || tension >= P.tensionSinAmenazas) w.amenaza = 0;
-    // Fase 5: una crisis de cambio de era espera su turno (src/core/eras): no se le amontonan malas ni amenazas.
-    if (now - ctx.st.lastBad < r.minEntreMalas * TICKS_PER_DAY || tension >= P.tensionSoloBuenas || ctx.flag(BANDERA_CRISIS_CERCA)) {
+    // C1 (un juego desquiciado): umbrales de tensión y separación entre golpes por dificultad (calmo: los de antes;
+    // clásico 70/85 y la mitad de la separación; Desquiciado sin respiros: pueden llegar juntos).
+    const sepAmenaza = (r.minEntreAmenazas * TICKS_PER_DAY * fr.separacionPct) / 100;
+    const sepMala = (r.minEntreMalas * TICKS_PER_DAY * fr.separacionPct) / 100;
+    const crisis = ctx.flag(BANDERA_CRISIS_CERCA);
+    if (ctx.day < firstThreat || now - ctx.st.lastThreat < sepAmenaza || tension >= fr.tensionSinAmenazas || (crisis && fr.eraFrenaAmenazas)) w.amenaza = 0;
+    // Fase 5: una crisis de cambio de era espera su turno (src/core/eras). C4: en clásico solo frena las amenazas.
+    if (now - ctx.st.lastBad < sepMala || tension >= fr.tensionSoloBuenas || (crisis && fr.eraFrenaMalas)) {
       w.mala = 0;
       w.amenaza = 0;
     }
@@ -378,12 +404,14 @@ export class Director {
     if (last !== undefined && now - last < t.enfriamiento * TICKS_PER_DAY) return false;
     const bad = t.gravedad === "mala" || t.gravedad === "amenaza";
     if (!ignoreGlobal) {
-      if (BRINGS_PEOPLE.has(t.id) && (this.famine() || ctx.hooks.winterShort?.(true))) return false;
+      // C3: en clásico y Desquiciado llegan aunque haya hambre (los que llegan en la peor estación).
+      if (BRINGS_PEOPLE.has(t.id) && ctx.frenos.hambreFrena && (this.famine() || ctx.hooks.winterShort?.(true))) return false;
       const lf = st.lastFamily.get(t.familia);
       if (lf !== undefined && now - lf < P.enfriamientoFamilia * TICKS_PER_DAY) return false;
       if (pauses(t) && now - st.lastPause < P.minEntreCartasConPausa * TICKS_PER_DAY) return false;
-      if (bad && t.costo > budget(ctx)) return false;
-      if (bad && (t.familia === "personal" || t.familia === "social") && ctx.metrics.get("animo_medio") < P.animoEspiral) return false;
+      if (bad && t.costo > idiv(budget(ctx) * this.dado, 100)) return false;
+      // C2: el antiespiral corta solo en calmo (en clásico pesa la mitad: weightOf; en Desquiciado no existe).
+      if (ctx.frenos.espiralPct === 0 && this.espiral(t)) return false;
       if (t.gravedad === "amenaza" && ctx.safetyNet) return false;
     }
     if (!cumpleTodas(t.condiciones, ctx)) return false;
@@ -444,7 +472,8 @@ export class Director {
     const t = pend ? TEMPLATES.get(pend.t) : undefined;
     if (!pend || !t?.opciones || pend.o.length === 0) return 0;
     const cost = (k: number) => foodCost(t.opciones![pend.o[k]]?.efectos);
-    if (cost(0) === 0) return 0;
+    // C3: en clásico y Desquiciado la respuesta sola es la prudente aunque gaste comida.
+    if (cost(0) === 0 || !this.ctx.frenos.hambreFrena) return 0;
     if (refresh) this.ctx.metrics.refresh();
     if (!this.famine()) return 0;
     let best = 0;
@@ -508,8 +537,10 @@ export class Director {
     // Los efectos directos van antes de armar los textos ({cantidad} sale de ellos).
     if (!t.opciones) applyEffects(ctx, t.efectos, run);
     const fill = (s: string) => fillText(ctx, s, actors!, vars, t.actores);
+    const junta = this.juntaCon(t);
     const cardId = sim.addCard({
-      title: fill(titulo),
+      title: junta === undefined ? fill(titulo) : this.malaNoche(fill(titulo)),
+      ...(junta !== undefined ? { junta } : {}),
       text: fill(texto),
       options: t.opciones ? optIdx.map((k) => fill(t.opciones![k].texto)) : [],
       personId: actors[0] >= 0 ? actors[0] : undefined,
@@ -532,6 +563,33 @@ export class Director {
     if (!t.opciones) sim.say(line);
     ctx.metrics.refresh(true);
     return true;
+  }
+
+  /**
+   * "Mala noche" (un juego desquiciado, 2026-12-24): sin separación entre golpes pueden llegar dos en pocas horas. Si
+   * esta carta es un golpe (mala o amenaza) y hay otro golpe del director de menos de `agruparHoras` todavía en la
+   * lista, va pegada a él: título "Mala noche: …" y sin pausa propia ("Solo lo importante pausa": la meta de 6 pausas
+   * por hora). Devuelve el id de la carta a la que se junta.
+   */
+  private juntaCon(t: EventoPlantilla): number | undefined {
+    const h = this.ctx.frenos.agruparHoras;
+    if (h <= 0 || (t.gravedad !== "mala" && t.gravedad !== "amenaza")) return undefined;
+    const desde = this.ctx.tick - Math.round((h * TICKS_PER_DAY) / 24);
+    const cards = this.ctx.sim.cards;
+    for (let k = cards.length - 1; k >= 0; k--) {
+      const c = cards[k];
+      if (c.tick < desde) break;
+      if (c.junta !== undefined || c.read || (c.gravity !== "mala" && c.gravity !== "amenaza")) continue;
+      if (c.source && TEMPLATES.has(c.source)) return c.id;
+    }
+    return undefined;
+  }
+
+  /** "Mala noche: …" de noche (`isNightTick`) y "Mal día: …" de día, dentro de las 32 letras del título. */
+  private malaNoche(titulo: string): string {
+    const pre = isNightTick(this.ctx.tick) ? "Mala noche: " : "Mal día: ";
+    const s = pre + titulo.charAt(0).toLowerCase() + titulo.slice(1);
+    return s.length <= 32 ? s : `${s.slice(0, 31)}…`;
   }
 
   /** Espíritu de la carta: el dueño de la esfera si es una señal; si no, el nombrado en {espiritu}. */

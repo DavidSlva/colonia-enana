@@ -1,8 +1,14 @@
 /**
  * Fase 8: los niveles de dificultad (docs/diseno.md, "Fase 8: mundo exterior y director", regla 7; decisión "Fase 8:
  * mundo exterior, rumores, huestes y dificultad"). Se eligen al crear la partida y se guardan con ella (bloque
- * "exterior"). Clásico es exactamente lo de antes: el ritmo y la dureza por defecto del director.
- * Solo datos: lo importan el núcleo (worker) y la pantalla de elegir lugar (world-ui.ts, que se carga con import()).
+ * "exterior"). Solo datos: lo importan el núcleo (worker) y la pantalla de elegir lugar (world-ui.ts, que se carga con
+ * import()).
+ *
+ * "Un juego desquiciado" (David, 2026-12-24: "Sí, a las 3 y aumenta lo de los sucesos raros"; decisión "El juego
+ * desquiciado: clásico sin frenos de calma y Desquiciado", docs/decisiones.md): clásico pasa a ser el juego desquiciado
+ * (frenos aflojados, avisos solo para lo invisible); el tercer nivel se muestra "Desquiciado" (sin respiros ni red,
+ * Montaña Hambrienta, muertes sin aviso con su causa después); calmo queda como el refugio de antes. Los ids no
+ * cambian ("calmo" | "clasico" | "caotico") para no romper las partidas guardadas.
  */
 export type DificultadId = "calmo" | "clasico" | "caotico";
 
@@ -50,8 +56,8 @@ export interface Dificultad {
   /** Antojos del dios caprichoso por año. */
   antojosAnio: number;
   /**
-   * Los avisos que la propuesta "un juego desquiciado" (docs/decisiones.md, no decidida) podría aflojar. Hoy todos
-   * valen en los tres niveles (cimientos 16 y 18): si David la acepta, se cambia el valor aquí y no el código.
+   * Los avisos que "un juego desquiciado" afloja (decidido el 2026-12-24; cimiento 16: el aviso antes es para lo que
+   * no se ve; lo que nace de algo a la vista tiene su señal en el mundo). Calmo los conserva todos.
    *  - avisoCastigo: carta de aviso con sus días antes de un castigo (si no: el castigo puede llegar sin carta, solo
    *    con una ofensa pendiente que ya se veía en el panel).
    *  - cartaMaldicion: carta de la maldición en el momento (si no: el jugador se entera cuando la colonia lo ve).
@@ -76,8 +82,10 @@ export interface Dificultad {
   /** ¿Una Grande puede matar en el acto? (calmo: no; deja heridos graves con fiebre). */
   grandeMata: boolean;
   /**
-   * Escalones de la escalera de una Grande que usa esta dificultad (sin él, los cinco). Puerta abierta para la
-   * propuesta "un juego desquiciado" (sin decidir): hoy `escalonesDe` exige los cinco.
+   * Escalones de la escalera de una Grande que AVISAN con carta (sin él, los cinco). Los que faltan pasan igual, sin
+   * carta y sin sus días mínimos (su señal es el mundo: el rastro en el mapa, lo que se lleva de noche); "sabe" y
+   * "llegada" están siempre (`escalonesDe` de criaturas/api.ts). Clásico: sabe, rastro y llegada; Desquiciado: sabe y
+   * llegada (decisión del 2026-12-24).
    */
   escalera?: readonly import("../core/criaturas/api").Escalon[];
   /**
@@ -96,6 +104,18 @@ export interface Dificultad {
   muerteAvisoMin: number;
   /** E3: ¿un corte grave que nadie apretó en 2 horas pasa a herida de muerte (con su carta y su plazo)? Solo caótico. */
   desangra: boolean;
+  /**
+   * Un juego desquiciado (2026-12-24). ¿La primera visita de una Grande puede herir a quien esté en su camino (herida
+   * grave con fiebre, nunca la muerte en el acto)? Calmo: no (como antes, solo desde la segunda visita).
+   */
+  primeraVisitaHiere: boolean;
+  /**
+   * ¿Se puede morir en el lance (el golpe "en el acto" de guerra/formula.ts), sin el plazo de `muerteAvisoMin`? Solo
+   * Desquiciado, y solo si la carta del choque lo dijo antes (la postura de la 9b, la marcha de la 9d, la gran cacería).
+   * Pregunta 2 de la propuesta: "muertes sin aviso solo en Desquiciado"; en clásico la muerte pasa siempre por la
+   * herida con plazo o la fiebre.
+   */
+  muerteEnLance: boolean;
 }
 
 export const DIFICULTADES: readonly Dificultad[] = [
@@ -132,12 +152,14 @@ export const DIFICULTADES: readonly Dificultad[] = [
     muerteDesatencion: false,
     muerteAvisoMin: 24,
     desangra: false,
+    primeraVisitaHiere: false,
+    muerteEnLance: false,
   },
   {
     id: "clasico",
     nombre: "Clásico",
     icono: "⚒",
-    lema: "Duro pero justo: golpe y respiro. Lo pensado para el juego.",
+    lema: "Pasa lo inesperado: golpes que se juntan y cadenas que se encienden. Todo dice por qué, después.",
     ritmo: "viejo_martillo",
     dureza: "cronica",
     mundoPct: 100,
@@ -145,7 +167,7 @@ export const DIFICULTADES: readonly Dificultad[] = [
     codicia: true,
     diasPorCelda: 2,
     tomaPct: 33,
-    hiere: false,
+    hiere: true,
     rumorMenos: 0,
     saberPiso: 0,
     diosAvisoDias: 3,
@@ -155,25 +177,28 @@ export const DIFICULTADES: readonly Dificultad[] = [
     maldicionLinaje: false,
     desbordePct: 100,
     antojosAnio: 1,
-    avisoCastigo: true,
+    avisoCastigo: true, // el enojo de un dios no se ve: su castigo avisa (lo invisible, cimiento 16)
     cartaMaldicion: true,
-    cartaHondura: true,
+    cartaHondura: false, // la barra de hondura de la ficha es la señal
     avisoLinaje: true,
-    desbordeMata: false,
+    desbordeMata: false, // en clásico se muere solo por herida con plazo o fiebre
     bestiasPct: 100,
     escaleraPct: 100,
+    escalera: ["sabe", "rastro", "llegada"],
     grandeMata: true,
     muerteDesatencion: true, // pregunta 17, David (2026-12-24): "Normal, deberian ser 24"
     muerteAvisoMin: 24,
     desangra: false,
+    primeraVisitaHiere: true,
+    muerteEnLance: false,
   },
   {
     id: "caotico",
-    nombre: "Caótico",
-    icono: "🎲",
-    lema: "Sin ciclo: el mundo se revuelve, los rumores mienten más y nadie avisa dos veces.",
+    nombre: "Desquiciado",
+    icono: "🌀",
+    lema: "Sin respiro ni red: todo puede pasar junto y se muere sin aviso. La causa se lee después.",
     ritmo: "hueso_loco",
-    dureza: "leyenda",
+    dureza: "polvo_y_ceniza",
     mundoPct: 160,
     huestePct: 160,
     codicia: true,
@@ -189,17 +214,20 @@ export const DIFICULTADES: readonly Dificultad[] = [
     maldicionLinaje: true,
     desbordePct: 200,
     antojosAnio: 2,
-    avisoCastigo: true,
-    cartaMaldicion: true,
-    cartaHondura: true,
-    avisoLinaje: true,
+    avisoCastigo: false, // el castigo puede llegar sin carta: la ofensa pendiente se ve en el panel 🗿
+    cartaMaldicion: false,
+    cartaHondura: false,
+    avisoLinaje: false,
     desbordeMata: false,
     bestiasPct: 200,
     escaleraPct: 100,
+    escalera: ["sabe", "llegada"],
     grandeMata: true,
     muerteDesatencion: true,
     muerteAvisoMin: 6,
     desangra: true,
+    primeraVisitaHiere: true,
+    muerteEnLance: true,
   },
 ];
 
@@ -210,9 +238,55 @@ export function dificultadDe(id: string | undefined): Dificultad {
 }
 
 /**
+ * La dificultad que corresponde a la dureza del director (lo que guarda el bloque "eventos"): refugio → calmo,
+ * crónica → clásico, Montaña Hambrienta → Desquiciado. "leyenda" era la dureza del caótico hasta el 2026-12-24: las
+ * partidas guardadas con ella siguen siendo del tercer nivel. Una dureza desconocida es clásico.
+ */
+export function dificultadDeDureza(dureza: string | undefined): DificultadId {
+  if (dureza === "leyenda") return "caotico";
+  return DIFICULTADES.find((d) => d.dureza === dureza)?.id ?? DIFICULTAD_POR_DEFECTO;
+}
+
+/**
+ * Los frenos del director por dificultad ("un juego desquiciado", apartado C de la propuesta, decidido el 2026-12-24).
+ * Calmo es el director de antes; clásico los afloja; Desquiciado los quita. Lo lee src/core/events/director.ts.
+ *  - `tensionSinAmenazas` / `tensionSoloBuenas`: tensión (0..100) desde la que no salen amenazas / tampoco malas
+ *    (C1; 101 = nunca).
+ *  - `separacionPct`: % de la separación mínima del ritmo entre malas y entre amenazas (C1; 0 = pueden llegar juntas).
+ *  - `dados`: cada pasada tira un factor de 50 a 150 % sobre el presupuesto de amenaza (C1, como el narrador al azar de
+ *    RimWorld: a veces llega lo que la colonia "no podía pagar", a veces nada).
+ *  - `espiralPct`: % del peso de los eventos personales y sociales malos con el ánimo medio bajo −25 (C2; 0 = cortan,
+ *    como antes; 100 = no existe el freno).
+ *  - `setas`: la red de setas de los días de red de la dureza (C3): solo en calmo.
+ *  - `hambreFrena`: en una hambruna no llega nadie y la respuesta sola no gasta comida (C3).
+ *  - `eraFrenaMalas` / `eraFrenaAmenazas`: durante la crisis de cambio de era no salen malas / amenazas (C4).
+ *  - `agruparHoras`: dos golpes que pausan en menos de estas horas van en una sola pausa: el segundo sale como
+ *    "Mala noche: …" y no vuelve a parar el juego ("Solo lo importante pausa", meta de 6 pausas por hora).
+ */
+export interface DirectorDificultad {
+  tensionSinAmenazas: number;
+  tensionSoloBuenas: number;
+  separacionPct: number;
+  dados: boolean;
+  espiralPct: number;
+  setas: boolean;
+  hambreFrena: boolean;
+  eraFrenaMalas: boolean;
+  eraFrenaAmenazas: boolean;
+  agruparHoras: number;
+}
+
+export const DIRECTOR_POR_DIFICULTAD: Readonly<Record<DificultadId, DirectorDificultad>> = {
+  calmo: { tensionSinAmenazas: 40, tensionSoloBuenas: 60, separacionPct: 100, dados: false, espiralPct: 0, setas: true, hambreFrena: true, eraFrenaMalas: true, eraFrenaAmenazas: true, agruparHoras: 0 },
+  clasico: { tensionSinAmenazas: 70, tensionSoloBuenas: 85, separacionPct: 50, dados: true, espiralPct: 50, setas: false, hambreFrena: false, eraFrenaMalas: false, eraFrenaAmenazas: true, agruparHoras: 6 },
+  caotico: { tensionSinAmenazas: 101, tensionSoloBuenas: 101, separacionPct: 0, dados: true, espiralPct: 100, setas: false, hambreFrena: false, eraFrenaMalas: false, eraFrenaAmenazas: false, agruparHoras: 6 },
+};
+
+/**
  * Fase 9a (src/core/guerra): los avisos y frenos de la guerra por dificultad (tabla "La dificultad" de la fase 9 en
- * docs/diseno.md). Todo número que avisa o frena está aquí para poder aflojarlo después sin reescribir el sistema (la
- * propuesta "un juego desquiciado" de docs/decisiones.md no está decidida: estos son los valores del diseño).
+ * docs/diseno.md). Todo número que avisa o frena está aquí. Un juego desquiciado (2026-12-24): el enviado sigue siendo
+ * la regla (es diplomacia), pero en clásico también el clan mudo da su golpe de mano sin enviado (chico y con su agravio
+ * legible), como ya pasaba en Desquiciado.
  */
 export interface GuerraDificultad {
   /** % con que suben las ganas cada día hacia su meta (calmo: a la mitad). */
@@ -234,15 +308,17 @@ export interface GuerraDificultad {
 
 export const GUERRA_POR_DIFICULTAD: Readonly<Record<DificultadId, GuerraDificultad>> = {
   calmo: { subePct: 50, codiciaPct: 25, ocasionPct: 50, pesoPct: 200, avisoDias: 15, mudoSinEnviado: false, esperaEnviado: 3, receloCada: 30 },
-  clasico: { subePct: 100, codiciaPct: 100, ocasionPct: 100, pesoPct: 100, avisoDias: 10, mudoSinEnviado: false, esperaEnviado: 3, receloCada: 30 },
+  clasico: { subePct: 100, codiciaPct: 100, ocasionPct: 100, pesoPct: 100, avisoDias: 10, mudoSinEnviado: true, esperaEnviado: 3, receloCada: 30 },
   caotico: { subePct: 100, codiciaPct: 200, ocasionPct: 200, pesoPct: 50, avisoDias: 6, mudoSinEnviado: true, esperaEnviado: 3, receloCada: 20 },
 };
 
 /**
- * Agregado del tramo 9g (sucesos raros de guerra, `src/content/rarezas3.ts`): el ritmo y los frenos por dificultad,
- * aparte para poder aflojarlos si se decide "un juego desquiciado" sin reescribir nada. Los mínimos de aviso de la
- * guerra no se tocan (siguen en `GUERRA_POR_DIFICULTAD`).
- *  - `ritmoPct`: multiplica la probabilidad de cada suceso (por día o por choque).
+ * Agregado del tramo 9g (sucesos raros de guerra, `src/content/rarezas3.ts`): el ritmo y los frenos por dificultad.
+ * Un juego desquiciado (2026-12-24): el doble en clásico y el cuádruple en Desquiciado, más juntos; la señal antes de
+ * la tranca abierta no se toca (lo que hace daño avisa). Los mínimos de aviso de la guerra siguen en
+ * `GUERRA_POR_DIFICULTAD`.
+ *  - `ritmoPct`: multiplica la probabilidad de cada suceso por día (los de un choque guardan la suya: ya suben con los
+ *    choques).
  *  - `entreDias`: días mínimos entre dos sucesos raros de guerra.
  *  - `senalDias`: días de señal antes de que alguien abra la tranca (lo que hace daño avisa antes).
  */
@@ -253,6 +329,6 @@ export interface RarezasGuerraDificultad {
 }
 export const RAREZAS_GUERRA_POR_DIFICULTAD: Readonly<Record<DificultadId, RarezasGuerraDificultad>> = {
   calmo: { ritmoPct: 50, entreDias: 20, senalDias: 4 },
-  clasico: { ritmoPct: 100, entreDias: 10, senalDias: 3 },
-  caotico: { ritmoPct: 200, entreDias: 4, senalDias: 3 },
+  clasico: { ritmoPct: 200, entreDias: 5, senalDias: 3 },
+  caotico: { ritmoPct: 400, entreDias: 2, senalDias: 3 },
 };

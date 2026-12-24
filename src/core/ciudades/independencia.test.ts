@@ -35,8 +35,11 @@ function hastaCarta(sim: Sim, src: string, max = 40): number {
   return k ? k.id : -1;
 }
 
-/** La hija en ruptura con un gobernador que la empuja (todo lo que la 7b ya mide, puesto a mano). */
-function forzarRuptura(h: Ciudad, amb = 90): void {
+/**
+ * La hija en ruptura con un gobernador que la empuja (todo lo que la 7b ya mide, puesto a mano). Ambición 80: empuja
+ * (≥ 50) pero no ataca primero en clásico (un juego desquiciado, 2026-12-24: desde 85, `INDEPENDENCIA_DIF.clasico`).
+ */
+function forzarRuptura(h: Ciudad, amb = 80): void {
   h.apego = 0;
   h.ruptura = 20;
   h.tributo = 2;
