@@ -1380,7 +1380,7 @@ function onTileInfo(t: TileMsg): void {
   // Fase 6a: No aquí sobre una obra sola, y Permitir en una zona "No aquí" (quitarla es 🗑 Demoler, arriba).
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="obra"]').forEach((b) =>
     b.addEventListener("click", () => {
-      const act = b.dataset.do as "noaqui" | "permitir" | "si" | "no" | "mover" | "asino" | "solos";
+      const act = b.dataset.do as "noaqui" | "permitir" | "si" | "no" | "mover" | "asino" | "solos" | "quitar";
       const s = snap;
       if (!s) return;
       const pos = (t.z * s.h + t.y) * s.w + t.x;
@@ -1397,7 +1397,9 @@ function onTileInfo(t: TileMsg): void {
               ? "Sí: lo empiezan en un rato."
               : act === "no"
                 ? "No: no lo harán."
-                : "Aquí pueden volver a hacer obras solas.",
+                : act === "quitar"
+                  ? "✕ Quitado: no cavarán ahí en un año."
+                  : "Aquí pueden volver a hacer obras solas.",
       );
     }),
   );

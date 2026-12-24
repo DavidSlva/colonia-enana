@@ -25,7 +25,7 @@ function game(seed = 31) {
   const world = generateWorld(seed);
   const s = suggestSites(world)[0];
   const sim = new Sim({ w: 48, h: 48, d: 4, seed, colonists: 14, site: siteAt(world, s.x, s.y) });
-  registerSystems(sim);
+  registerSystems(sim, { cava: false }); // la piedra de las salas que cavan solos pagaría las deudas que se miden
   const co = comercioOf(sim)!;
   co.mudos.fill(MUDO_TRATOS);
   return { sim, co, car: caravanasOf(sim)! };
@@ -165,9 +165,9 @@ describe("Los que van: la caravana propia", () => {
     expect(car.viajes.length).toBe(1);
     const buf = saveSim(sim);
     const b = loadSim(buf);
-    registerSystems(b);
+    registerSystems(b, { cava: false });
     const c = loadSim(buf);
-    registerSystems(c);
+    registerSystems(c, { cava: false });
     const blob = (s: Sim) => Array.from(new Uint8Array(s.saveHooks.get(RUTAS_BLOB)!()));
     expect(blob(b)).toEqual(blob(sim));
     expect(caravanasOf(b)!.viajes.length).toBe(1);

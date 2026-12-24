@@ -88,8 +88,9 @@ function huecoHondo(sim: Sim): number {
 describe("MD2 · sin uso, la partida es la de antes", () => {
   for (const seed of [1, 2026])
     it(`semilla ${seed}: 60 días con y sin el módulo dan las mismas partes, sin bloque ni flujos`, () => {
-      const a = partida(seed);
-      const b = partida(seed, { magia: false });
+      // Sin las salas solas (2026-12-24): al cavar hallan un lugar de la semilla y alguien con don aprende a velar.
+      const a = partida(seed, { cava: false });
+      const b = partida(seed, { magia: false, cava: false });
       a.step(60);
       b.step(60);
       expect(hashParts(a.sim)).toEqual(hashParts(b.sim));

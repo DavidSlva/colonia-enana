@@ -65,6 +65,7 @@ import { installSitio, parseSitioBlob, SITIO_BLOB } from "./sitio";
 import { installZonas, parseZonasBlob } from "../zonas";
 import { ZONAS_BLOB } from "../zonas/api";
 import { installPlano, parsePlanoBlob, PLANO_BLOB } from "./plano";
+import { installCava, parseCavaBlob, CAVA_BLOB } from "./cava";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
 import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
@@ -219,6 +220,8 @@ export interface RegisterOptions {
   crianza?: false;
   /** Fase 8e (C5): false apaga los oficios, el foso y los ganchos de sucesos raros de las criaturas. */
   oficiosCriaturas?: false;
+  /** La colonia que cava sola (cava.ts, 2026-12-24): false = no baja ni abre salas sola (pruebas que miden lo de antes). */
+  cava?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -251,6 +254,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[AIRE_BLOB]) parseAireBlob(blobs[AIRE_BLOB]);
     if (blobs?.[SITIO_BLOB]) parseSitioBlob(blobs[SITIO_BLOB]);
     if (blobs?.[PLANO_BLOB]) parsePlanoBlob(blobs[PLANO_BLOB]);
+    if (blobs?.[CAVA_BLOB]) parseCavaBlob(blobs[CAVA_BLOB]);
     if (blobs?.[ZONAS_BLOB]) parseZonasBlob(blobs[ZONAS_BLOB]);
     if (blobs?.[CIUDADES_BLOB]) parseCiudadesBlob(blobs[CIUDADES_BLOB]);
     if (blobs?.[HISTORIA_BLOB]) parseHistoriaBlob(blobs[HISTORIA_BLOB]);
@@ -352,6 +356,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // "Enfermería y zonas", Z1 (src/core/zonas): zonas y destinos del jugador, que el plano, las obras y los caminos
   // respetan. Después del plano y las obras (les pone sus ganchos); su bloque "zonas" nace con la primera zona.
   installZonas(sim, st, pf);
+  // La colonia baja y abre sus salas (cava.ts, decisión del 2026-12-24): la bajada y las salas del plano, con fantasma,
+  // causa y veto (bloque "cava"). Después del plano, las obras y las zonas (las lee todas). `{ cava: false }` la apaga.
+  if (opts.cava !== false) installCava(sim, st, pf);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];

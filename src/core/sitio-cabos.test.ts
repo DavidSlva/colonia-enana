@@ -39,7 +39,7 @@ function campo(seed = 3, colonists = 4): Sim {
   const m = sim.map;
   for (let z = 0; z < m.d; z++) for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) m.tiles[m.idx(x, y, z)] = z === 0 ? Tile.Open : Tile.Rock;
   m.version++;
-  registerSystems(sim, { events: false });
+  registerSystems(sim, { events: false, cava: false }); // sin las salas solas: la hoguera de abajo gastaría la leña
   grant(sim, ["hogueras"]);
   for (let a = 0; a < sim.agents.count; a++) sim.agents.pos[a] = m.idx(18 + a, 22, 0);
   sim.stock.stone = 50;
@@ -131,7 +131,7 @@ describe("las tumbas apartadas", () => {
     // Guardar a mitad del camino y seguir da lo mismo.
     days(sim, 1);
     const b = loadSim(buf!);
-    registerSystems(b, { events: false });
+    registerSystems(b, { events: false, cava: false });
     grant(b, ["hogueras"]);
     for (let t = 0; t < 2 * TICKS_PER_DAY && b.agents.tier[0] !== Tier.Free; t++) b.step();
     expect(b.agents.tier[0]).toBe(Tier.Free);
@@ -189,7 +189,7 @@ describe("la hoguera que quedó en mal sitio", () => {
     expect(m.tiles[a]).toBe(Tile.Hearth);
     days(sim, 1);
     const b = loadSim(buf);
-    registerSystems(b, { events: false });
+    registerSystems(b, { events: false, cava: false });
     grant(b, ["hogueras"]);
     b.apply({ type: "choose", card: card!.id, option: 0 });
     days(b, 1);
