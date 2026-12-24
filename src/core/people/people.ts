@@ -134,6 +134,13 @@ export const MAX_MEMORIES = 8;
 export const MAX_RELATIONS = 16;
 /** Distancia (Chebyshev, mismo z) para charlar. */
 export const SOCIAL_RANGE = 3;
+/**
+ * Una de cada CHARLA_BUSCA charlas va a quien más aprecia de los que tiene cerca, fuera de su familia (la otra vez, a
+ * cualquiera). Batería lenta del 2026-12-24 (decisión "Se busca a los suyos para charlar"): con el comedor cavado
+ * (CAVA-03) casi todas las charlas pasaban ahí con cualquiera, ninguna opinión llegaba al cortejo antes de enfriarse y
+ * la colonia dejaba de formar parejas.
+ */
+export const CHARLA_BUSCA = 3;
 /** Distancia a la que se ve un cadáver. */
 export const CORPSE_RANGE = 3;
 const CELL_SHIFT = 2; // celdas de 4×4 para la rejilla social
@@ -1275,7 +1282,18 @@ export class People implements PeopleAPI {
       if (company) this.need[sk] = Math.min(NEED_MAX, this.need[sk] + 6);
       else if (this.fear[p] === FEAR.soledad) this.thought(p, "miedo_soledad");
       if (!wantsChat || n === 0) continue;
-      const q = cand[r.int(n)];
+      // Se busca a los suyos (CHARLA_BUSCA): a veces charla con quien más aprecia de los de cerca, fuera de la familia.
+      let q = cand[r.int(n)];
+      if (!raging && n > 1 && r.int(CHARLA_BUSCA) === 0) {
+        let bv = this.isKin(p, q) ? -1000 : this.opinion(p, q);
+        for (let k = 0; k < n; k++) {
+          const o = this.isKin(p, cand[k]) ? -1000 : this.opinion(p, cand[k]);
+          if (o > bv) {
+            bv = o;
+            q = cand[k];
+          }
+        }
+      }
       if (raging) this.insult(p, q, true);
       else this.chat(p, q, r);
     }
