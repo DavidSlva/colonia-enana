@@ -71,6 +71,11 @@ export const enum Mat {
   Ceniza = 48,
   // Fase 8e (C3): lo que deja una Grande en el lugar que hizo caer (solo en ruinas de historias v2).
   Garras = 49,
+  // Fase 10, tramo 10·0 (contrato en src/core/edades/api.ts): menas y rocas de las eras 3 a 6. Ningún generador las
+  // pone todavía: la veta gris y la piedra imán las pone 10a/10g; la roca de brasa, 10f sobre el Mar de Brasa.
+  CobreGris = 50,
+  RocaBrasa = 51,
+  PiedraIman = 52,
 }
 
 export type MatKind = "ninguno" | "roca" | "mineral" | "gema" | "carbon" | "tierra" | "cubierta" | "planta" | "comida" | "resto";
@@ -143,6 +148,9 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   D("tumba vieja", "resto", 100, "Una losa plana sobre un muerto de los de antes."),
   D("ceniza de un hogar", "resto", 100, "Un hogar frío: piedras ennegrecidas y ceniza apretada."),
   D("marcas de garras", "resto", 100, "Surcos hondos en la piedra y un hueso más largo que un enano: aquí pasó una Grande."),
+  D("cobre gris", "mineral", 100, "Veta gris de cobre que huele a ajo al fundirla: el metal sale duro y el humo enferma.", 1),
+  D("roca de brasa", "roca", 170, "Roca negra y tibia que cruje: debajo, la piedra corre como agua."),
+  D("piedra imán", "mineral", 115, "Mena negra de hierro que atrae a las agujas.", 1),
 ];
 
 export const NUM_MATERIALS = MATERIAL_DEFS.length;
