@@ -1659,3 +1659,8 @@ Tramos de "Enfermería y zonas" en `docs/diseno.md`; cada uno trae sus pruebas (
 - **E4 · Enfermedades y aislar** · M · depende de E1. **CA:** prueba 7.
 - **E5 · Vista 3D y pantalla de la enfermería** · L · depende de EZ0. **CA:** prueba 10 con capturas en PC, Pixel 7 y 384 px.
 - **E6 · Por era** · con la fase 10.
+
+## Fase 9 · tramo 9g: sucesos raros de guerra
+
+- ✅ **9g · Sucesos raros de guerra y la crónica de la guerra** · M · **Hecho (2026-12-24, rama `fase9-g`).** Once sucesos con causa de la 9a, 9b, 9d, C1 y MD1 (`src/content/rarezas3.ts`, `src/core/events/rarezas/guerra.ts`), con cadenas que se guardan y entran en las ganas por `GanasRarasHook`; batallas con nombre en la lengua, epítetos y el capítulo de cada guerra (familia `guerra:`). Pruebas en `guerra.test.ts` (cada "¿Por qué?" se vuelve a evaluar al salir la carta).
+- **9g-2 · Pendiente:** "Los dos hermanos" y el momento "Hermano contra hermano" (esperan a 9e); "El jefe que huyó primero" (jefe de clan vivo); "La hoja que pidieron" (Hierro); "El estandarte en la ruina" (ruinas de la 8b); la huella con guerra de 100 semillas en `huella.slow.test.ts` (batería de Actions); captura de la carta en el celular cuando haya una demo de guerra con choque.

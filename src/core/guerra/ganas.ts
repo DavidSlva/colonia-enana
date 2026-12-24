@@ -77,6 +77,8 @@ export interface EntornoClan {
   ajena: string | null;
   /** Lo que resta todavía la paz que se compró (0..). */
   compra: number;
+  /** Agregado 9g: partes que dejan los sucesos raros de guerra (espía, batalla de los dos, nieve…). */
+  raras?: { k: ParteK; p: number; frase: string; t: number }[];
 }
 
 const idiv = (a: number, b: number) => Math.trunc(a / b);
@@ -122,6 +124,8 @@ export function partesDe(e: EntornoClan, dif: GuerraDificultad): Parte[] {
   if (e.peso > 0) add("peso", -idiv(e.peso, 2), PARTE.peso);
   if (e.ajena) add("ajena", -GANAS.ajena, PARTE.ajena(e.ajena));
   if (e.compra > 0) add("compra", -e.compra, PARTE.compra);
+  // Agregado 9g: lo que dejaron los sucesos raros de guerra, cada uno con su frase.
+  for (const r of e.raras ?? []) add(r.k, r.p, r.frase, r.t);
   return out;
 }
 

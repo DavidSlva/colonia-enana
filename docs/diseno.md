@@ -5380,6 +5380,15 @@ Con el motor de los sucesos raros (detonante real × lugar × persona × objeto 
 | **La hoja que pidieron** | Raro (Hierro) | Una hoja de filo duro con nombre que un clan vio | La piden como término de paz |
 | **El estandarte en la ruina** | Raro | Una ruina de la 8b con una guerra antigua | Aparece el estandarte de un pueblo que ya no existe; un clan pariente lo reclama |
 
+#### Ficha 9g · Lo que se ve de los sucesos raros de guerra (cimiento 19, 24 de diciembre de 2026, antes del código)
+
+Decisión: "Fase 9, tramo 9g" en `docs/decisiones.md`. Código en `src/core/events/rarezas/guerra.ts`, catálogo en `src/content/rarezas3.ts`.
+
+- **No hay objeto 3D nuevo:** todo se ve en lo que ya existe. La **carta** de suceso raro de siempre (título, texto, grado y la línea de cuán raro es, "¿Por qué?" con una cláusula por eslabón de la cadena, hasta dos botones de 44 px) y la **marca** del lugar no cambian; la hueste que pierde gente en la nieve se ve en el mapa del mundo con su número menor (9d); el campamento que pisó la manada o del que se fueron los que temen al dios, con menos enemigos dibujados (9b, W10); la tranca abierta, en la boca que vuelve a estar abierta.
+- **La crónica**: cada choque contra un clan en la ciudad queda con **nombre en la lengua** y su forma en castellano ("Udra Kesh, la Puerta del Frío"), por el lugar (puerta, boca, campo) y lo que pasó (invierno, parejo, sangre, hambre, noche, victoria, derrota); con el mismo nombre otra vez, su ordinal ("… II"). Quien sostuvo la boca en una victoria larga y el que huyó ganan **epíteto** en la lengua. Al terminar una guerra queda su **capítulo** (causa, choques con nombre, términos o paz blanca). Familia `guerra:` (`batalla`, `epiteto:heroe`, `epiteto:cobarde`, `capitulo`); los sucesos, `rareza:<suceso>:<desenlace>`.
+- **Las ganas**: lo que deja un eslabón (el espía que contó, la batalla que los dos cuentan como suya, el que no dejamos volver, el caído que ahora los guía, la nieve) aparece en el "¿Por qué 62?" del clan como una parte más, con su frase y su año, mientras dura.
+- **Mecánica e historia:** el suceso cambia a alguien con nombre (sale del mapa, vuelve, gana un rencor, un epíteto o una pareja que se queda), a la hueste (gente, comida) o a las ganas, y siempre dice por qué. Nadie muere por esto. Entra en este tramo: la hueste en la nieve, el cuerno que sonó solo (con su segunda vez y la vez que era verdad), la prenda que no quiso volver, el forastero que pregunta mucho, la batalla que ganaron los dos, el que huyó y el que volvió, el caído que curamos, el que abre la puerta (con señal), y dos cruces con otros sistemas: la manada de bramadores que pisa el campamento (C1) y el dios despierto que asusta a los sitiadores (MD1). Quedan para después: "Los dos hermanos" (espera a 9e), "El jefe que huyó primero" (no hay jefe vivo de clan), "La hoja que pidieron" (Hierro) y "El estandarte en la ruina".
+
 ### La dificultad
 
 | | Calmo | Clásico | Caótico |
