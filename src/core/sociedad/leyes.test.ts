@@ -24,7 +24,7 @@ import { Forma, Grado, MAT_PIEDRA } from "../../content/formas";
 
 function partida(seed = 3, colonists = 10): { sim: Sim; so: Sociedad; le: Leyes; pe: People } {
   const sim = new Sim({ w: 48, h: 48, d: 3, seed, colonists });
-  registerSystems(sim, { events: { director: false } });
+  registerSystems(sim, { events: { director: false }, cava: false }); // sin las salas solas: los índices de piezas que se miden
   sim.stock.food = 500;
   return { sim, so: sociedadOf(sim)!, le: leyesOf(sim)!, pe: sim.people as People };
 }
