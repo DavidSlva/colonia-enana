@@ -634,14 +634,16 @@ export class Grandes implements CriaturasApi {
 
   /**
    * Un juego desquiciado (2026-12-24): ¿este escalón pasa sin carta? (los que no están en `escalonesDe`: en clásico
-   * despertó y ronda; en Desquiciado también el rastro). Pasan igual, con su señal en el mundo y sin días mínimos; la
-   * ronda conserva el aviso de la amenaza (`AVISO_BESTIA_MIN_TICKS`) para que la defensa se prepare.
+   * despertó y ronda; en Desquiciado también el rastro). Pasan igual, con su señal en el mundo y con sus días: la
+   * Grande tarda lo mismo en subir, solo calla la carta (sin los días llegaba unos 9 días antes y una colonia joven pasaba
+   * hambre antes de la primera cosecha: ECON-01, semilla 2). La ronda conserva el aviso de la amenaza
+   * (`AVISO_BESTIA_MIN_TICKS`) para que la defensa se prepare.
    */
   private calla(es: Escalon): boolean {
     return !escalonesDe(this.dif).includes(es);
   }
   private minimo(es: Escalon): number {
-    return this.calla(es) ? 0 : ticksMinimos(es, this.dif);
+    return ticksMinimos(es, this.dif);
   }
   private subir(e: EstadoGrande, a: Escalon): void {
     e.escalon = a;

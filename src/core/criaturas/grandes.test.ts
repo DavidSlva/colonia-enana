@@ -102,10 +102,10 @@ describe("las Grandes en la partida (C4)", () => {
       }
       expect(e.visitas).toBe(1);
       const dif2 = dificultadDe(dif);
-      // Un juego desquiciado (2026-12-24): los escalones que no avisan con carta (escalonesDe) pasan sin sus días
-      // mínimos; los que avisan los respetan. La ronda guarda siempre el aviso de la amenaza (2 días).
+      // Un juego desquiciado (2026-12-24): los escalones que no avisan con carta (escalonesDe) pasan sin carta pero con
+      // sus días mínimos (la Grande tarda lo mismo). La ronda guarda siempre el aviso de la amenaza (2 días).
       const avisa = escalonesDe(dif2);
-      const min = (k: Escalon) => (avisa.includes(k) ? ticksMinimos(k, dif2) : 0);
+      const min = (k: Escalon) => ticksMinimos(k, dif2);
       expect(cuando.rastro! - cuando.desperto!).toBeGreaterThanOrEqual(min("desperto"));
       expect(cuando.ronda! - cuando.rastro!).toBeGreaterThanOrEqual(min("rastro"));
       expect(cuando.llegada! - cuando.ronda!).toBeGreaterThanOrEqual(Math.max(min("ronda"), 2 * TICKS_PER_DAY));
