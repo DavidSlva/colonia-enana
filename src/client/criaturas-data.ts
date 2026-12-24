@@ -2,13 +2,14 @@
  * Fase 8e, tramo C6: lo que viaja de las criaturas a la pantalla (`Snapshot.criaturas`), armado en el worker con la
  * API del núcleo y mandado solo cuando cambia (como las zonas). Hoy lo llena la fauna fantástica de C1
  * (`faunaFantasticaOf(sim)`: rastros, nidos y velos del nivel visible y el Bestiario de la fauna vista); las Grandes,
- * sus rumores y el peligro del lugar los sumará C4 (`criaturasOf(sim).vista()`) cuando una. Sin DOM.
+ * sus rumores, sus rastros y el peligro del lugar los suma C4 (`criaturasOf(sim).vistaNivel(z)`). Sin DOM.
  * C2: `crianza` (Criar / Soltar y lo del criado, `crianzaOf(sim).vistaAnimales(z)`) y, para el 3D, `crianzaMapa`
  * (corrales, velario, cintas, domas y "Armar velario", `vistaMapa(z)`, solo desde que la crianza se activó).
  */
 import type { Sim } from "../core/sim";
 import type { CriaturasVista } from "../core/criaturas/api";
 import { faunaFantasticaOf } from "../core/criaturas/fauna";
+import { criaturasOf } from "../core/criaturas/grandes";
 import { crianzaOf } from "../core/criaturas/crianza";
 
 export class CriaturasFeed {
@@ -23,6 +24,16 @@ export class CriaturasFeed {
     const mapa = cr ? cr.vistaMapa(z) : undefined;
     const conMapa = !!mapa && (cr!.activa || mapa.velarioAqui.length > 0);
     const cc = (crianza.length ? JSON.stringify(crianza) : "") + (conMapa ? JSON.stringify(mapa) : "");
+    const extra = { ...(crianza.length ? { crianza } : {}), ...(conMapa ? { crianzaMapa: mapa } : {}) };
+    // C4: con Grandes, su vista ya trae lo de C1 (bestiario, rastros, nidos, velos) más las Grandes; sube `version`
+    // cuando algo de ellas cambia (y una vez por día, por lo de C1).
+    const gr = criaturasOf(sim);
+    if (gr) {
+      const c = `g|${z}|${gr.version}|${Math.floor(sim.tick / 1200)}|${cc}`;
+      if (c === this.clave) return undefined;
+      this.clave = c;
+      return { ...gr.vistaNivel(z), ...extra };
+    }
     if (!ff && !cc) return undefined;
     const vacio = new Int16Array(0);
     const n = ff ? ff.vistaNivel(z) : { rastros: vacio, nidos: vacio, velos: vacio };
@@ -32,7 +43,7 @@ export class CriaturasFeed {
     this.clave = clave;
     return {
       bestiario, grandes: [], rastros: n.rastros, nidos: n.nidos, velos: n.velos, rumores: [],
-      ...(crianza.length ? { crianza } : {}), ...(conMapa ? { crianzaMapa: mapa } : {}),
+      ...extra,
     };
   }
   /** Al empezar o cargar otra partida. */

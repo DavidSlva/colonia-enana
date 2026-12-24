@@ -185,11 +185,12 @@ export function pasoDormido(r: Resumen, tick: number, encargo = 0): void {
   // Una estación por debajo de la media del año no se repite: despierta, un bajón (una peste, un otoño flaco) hace
   // sembrar más y se recupera, y al año siguiente cae en otro lado (REV7B-01, decisión "Fidelidad de la ciudad
   // dormida: contra varias partidas"). Luego, mitad la de su estación y mitad la del año: un solo año de historia es
-  // poco para fiarse de cada estación.
+  // poco para fiarse de cada estación. La mitad "del año" es la media de verdad del año (2026-12-24, decisión "La
+  // ciudad dormida sin el sesgo hacia arriba"): antes se sacaba de las estaciones ya subidas al piso, así que el bajón
+  // se borraba dos veces y la dormida guardaba más comida que la despierta en 11 de 14 partidas del panel.
   const media = idiv(t.perfil[0] + t.perfil[1] + t.perfil[2] + t.perfil[3], 4);
-  const pm = t.perfil.map((p) => Math.max(p, media));
-  const anual = idiv(pm[0] + pm[1] + pm[2] + pm[3], 4);
-  const target = idiv(Math.max(0, idiv(pm[s] + anual, 2)) * pF, 100) * r.pop;
+  const est = Math.max(t.perfil[s], media);
+  const target = idiv(Math.max(0, idiv(est + media, 2)) * pF, 100) * r.pop;
   const step = idiv(target - r.foodM, ACERCA_DIAS);
   r.foodM = Math.max(0, r.foodM + step);
   if (r.foodM < 1000 && step <= 0) r.foodM = 0; // menos de una ración: se acabó

@@ -221,3 +221,22 @@ export const GUERRA_POR_DIFICULTAD: Readonly<Record<DificultadId, GuerraDificult
   clasico: { subePct: 100, codiciaPct: 100, ocasionPct: 100, pesoPct: 100, avisoDias: 10, mudoSinEnviado: false, esperaEnviado: 3, receloCada: 30 },
   caotico: { subePct: 100, codiciaPct: 200, ocasionPct: 200, pesoPct: 50, avisoDias: 6, mudoSinEnviado: true, esperaEnviado: 3, receloCada: 20 },
 };
+
+/**
+ * Agregado del tramo 9g (sucesos raros de guerra, `src/content/rarezas3.ts`): el ritmo y los frenos por dificultad,
+ * aparte para poder aflojarlos si se decide "un juego desquiciado" sin reescribir nada. Los mínimos de aviso de la
+ * guerra no se tocan (siguen en `GUERRA_POR_DIFICULTAD`).
+ *  - `ritmoPct`: multiplica la probabilidad de cada suceso (por día o por choque).
+ *  - `entreDias`: días mínimos entre dos sucesos raros de guerra.
+ *  - `senalDias`: días de señal antes de que alguien abra la tranca (lo que hace daño avisa antes).
+ */
+export interface RarezasGuerraDificultad {
+  ritmoPct: number;
+  entreDias: number;
+  senalDias: number;
+}
+export const RAREZAS_GUERRA_POR_DIFICULTAD: Readonly<Record<DificultadId, RarezasGuerraDificultad>> = {
+  calmo: { ritmoPct: 50, entreDias: 20, senalDias: 4 },
+  clasico: { ritmoPct: 100, entreDias: 10, senalDias: 3 },
+  caotico: { ritmoPct: 200, entreDias: 4, senalDias: 3 },
+};

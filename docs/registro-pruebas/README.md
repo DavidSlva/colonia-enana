@@ -2,9 +2,8 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (7)
+## Fallan ahora (6)
 
-- ⚡ vida: un siglo > 100 años sin pantalla: no se cuelga, tarda < 60 s y deja una población plausible · `core/people/life.test.ts` · desde 2026-12-24
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -16,11 +15,11 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
-| [12-24 02:41](corridas/2026-12-24_024113_rapidas-parcial.md) | ⚡ rápidas (parcial) | cbcafb4* | 230 / 0 | 34.6 s | — |
-| [12-24 02:36](corridas/2026-12-24_023602_rapidas-parcial.md) | ⚡ rápidas (parcial) | cbcafb4* | 8 / 0 | 13.3 s | — |
-| [12-24 02:14](corridas/2026-12-24_021427_rapidas-parcial.md) | ⚡ rápidas (parcial) | cbcafb4* | 8 / 0 | 13.7 s | — |
-| [12-24 02:14](corridas/2026-12-24_021401_rapidas-parcial.md) | ⚡ rápidas (parcial) | cbcafb4* | 2 / 0 | 42.1 s | — |
-| [12-24 02:05](corridas/2026-12-24_020522_rapidas-parcial.md) | ⚡ rápidas (parcial) | aef1140* | 20 / 0 | 58.3 s | — |
+| [12-24 02:43](corridas/2026-12-24_024325_rapidas-parcial.md) | ⚡ rápidas (parcial) | c04074e* | 244 / 0 | 1 min 6 s | — |
+| [12-24 02:31](corridas/2026-12-24_023141_rapidas-parcial.md) | ⚡ rápidas (parcial) | c15d9b5* | 33 / 0 | 50.5 s | — |
+| [12-24 02:28](corridas/2026-12-24_022836_rapidas-parcial.md) | ⚡ rápidas (parcial) | 31bdedd* | 77 / 0 | 1 min 55 s | — |
+| [12-24 02:18](corridas/2026-12-24_021848_rapidas-parcial.md) | ⚡ rápidas (parcial) | e4c5dd5* | 183 / 0 | 4 min 4 s | — |
+| [12-24 02:08](corridas/2026-12-24_020808_rapidas-parcial.md) | ⚡ rápidas (parcial) | 9c6c0e9* | 238 / 0 | 36.9 s | — |
 | [12-24 01:44](corridas/2026-12-24_014402_rapidas-parcial.md) | ⚡ rápidas (parcial) | ab1e8af | 155 / 0 | 3 min 17 s | — |
 | [12-24 01:39](corridas/2026-12-24_013955_rapidas-parcial.md) | ⚡ rápidas (parcial) | 8af5100* | 216 / 0 | 1 min 6 s | — |
 | [12-24 01:15](corridas/2026-12-24_011559_rapidas-parcial.md) | ⚡ rápidas (parcial) | 3be052f | 118 / 0 | 1 min 23 s | — |

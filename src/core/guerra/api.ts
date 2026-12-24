@@ -352,8 +352,8 @@ export interface AmenazaBestia {
   /** El escalón de la escalera de avisos de las criaturas ("rastro", "ronda", "llegada"…), si lo dan. */
   escalon?: string;
 }
-/** Aviso mínimo de una bestia: un día (provisional hasta el diseño de criaturas). */
-export const AVISO_BESTIA_MIN_TICKS = TICKS_PER_DAY;
+/** Aviso mínimo de una bestia: dos días (C4: la ronda de una Grande dura al menos 2 días, decisión "Fase 8e, tramo C4"). */
+export const AVISO_BESTIA_MIN_TICKS = 2 * TICKS_PER_DAY;
 
 export interface AmenazaHook {
   pendientes(): AmenazaBestia[];
@@ -515,4 +515,32 @@ export function registrarDefensa(sim: Sim | object, h: DefensaHook | null): void
 }
 export function defensaDe(sim: Sim | object): DefensaHook | null {
   return defensas.get(sim) ?? null;
+}
+
+// ─── Agregado del tramo 9g: lo que los sucesos raros de guerra dejan en las ganas ─────────────────────────────────────
+/**
+ * Una parte de las ganas que deja un suceso raro de guerra (9g, `events/rarezas/guerra.ts`): el espía que contó lo que
+ * guardamos (codicia), la batalla que los dos cuentan como suya (rencor), el que no dejamos volver y les dice por dónde
+ * entrar (ocasión), la hueste que la nieve se comió (peso, resta). Cada una con su frase y el tick del hecho; dura lo
+ * que diga su eslabón y sale del estado guardado de los sucesos raros, así el "¿Por qué 62?" la vuelve a armar igual.
+ */
+export interface ParteRara {
+  k: "codicia" | "rencor" | "ocasion" | "peso";
+  p: number;
+  frase: string;
+  t: number;
+}
+export interface GanasRarasHook {
+  partes(clan: number): ParteRara[];
+}
+const ganasRaras = new WeakMap<object, GanasRarasHook>();
+export function registrarGanasRaras(sim: Sim | object, h: GanasRarasHook | null): void {
+  if (h) ganasRaras.set(sim, h);
+  else ganasRaras.delete(sim);
+}
+/** Las partes raras de un clan (las que llegan sin frase o en 0 se descartan). Sin gancho, ninguna. */
+export function partesRaras(sim: Sim | object, clan: number): ParteRara[] {
+  const h = ganasRaras.get(sim);
+  if (!h) return [];
+  return h.partes(clan).filter((p) => conTexto(p.frase) && p.p !== 0);
 }

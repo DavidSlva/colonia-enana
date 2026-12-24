@@ -232,6 +232,8 @@ export interface HeridoVista {
   primero: boolean;
   /** Ticks que le quedan a una herida de muerte (−1 si no es de muerte). */
   quedan: number;
+  /** E1: el nombre de quien lo atiende ahora (o de quien lo atendió la última vez), para la ficha. */
+  atiendeNombre?: string;
 }
 
 /** Un cuarto de curar (E-V7). `llave`: la casilla llave del cuarto; `falta`: las condiciones que no cumple. */

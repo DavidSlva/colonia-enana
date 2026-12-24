@@ -34,6 +34,8 @@ export type PlayerCommand =
       Command,
       { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" | "plano" | "campana" }
     >
+  /** Enfermería E1 (src/core/enfermeria): "Primero a {n}" y Quitar, No aquí, Así no… del rincón y la cama de curar. */
+  | Extract<Command, { type: "enfermeria" }>
   | SaberCommand
   /** Fase 9a (src/core/guerra): comprar la paz, pedirla, ofrecer una prenda o una boda (lo valida guerra/index.ts). */
   | Extract<Command, { type: "guerra" }>
@@ -390,6 +392,8 @@ export interface TileMsg {
   plano?: PlanoTile;
   /** "Magia y dioses" (MD1): lo que ofendería a un dios despierto tocar esta casilla (antes del toque), o ausente. */
   dios?: string;
+  /** Enfermería E1: el rincón del curandero, una cama de curar o lo pedido, con lo que se puede hacer (orden "enfermeria"). */
+  enfermeria?: { titulo: string; texto: string; acciones: string[]; k: number };
 }
 
 /** Respuesta a la vista previa del menú 🔨 (query "construir"): el rectángulo pedido y lo que pasaría. */
@@ -752,6 +756,12 @@ export interface Snapshot {
    * los caídos y las secuelas. Solo viene si hay algo.
    */
   defensa?: Int16Array;
+  /**
+   * Fase 9, tramo 9f (src/client/guerra-vista.ts, en cada foto, solo si hay algo): el enviado que camina a la piedra
+   * con su vara (W11), las prendas de otro pueblo que viven aquí (W12) y el choque en curso para que se lea de un
+   * vistazo (quién pelea, quién cae y por qué). Lo dibujan src/tres/modelos/guerra.ts y el aviso del choque.
+   */
+  guerra3d?: GuerraTres;
 }
 
 /**
@@ -873,6 +883,8 @@ export interface PersonMsg {
   manos2?: { cinto?: string; ropa?: string; titulo?: string; mano?: string };
   /** Fase 8d (V8D-1): de qué figura del pasado desciende ("Nieta de …, que fundó …"), o null. */
   linaje?: string | null;
+  /** Enfermería E1: la ficha de salud (herida, quién la atendió y cómo, riesgo, lugar en la fila) o ausente si está sano. */
+  salud?: import("./enfermeria/api").HeridoVista;
 }
 
 /** Fase 6g: la tarjeta de una pieza (src/core/elaboracion `piezaVista`). */
@@ -1069,3 +1081,33 @@ export const gearArma = (mano: number, tinte: number, escudo: number, casco: num
 export const escudoDeGear = (g: number): number => ((g & 63) >= MANO_ARMA_DESDE ? (g >> 10) & 3 : 0);
 export const cascoDeGear = (g: number): number => ((g & 63) >= MANO_ARMA_DESDE ? (g >> 12) & 3 : 0);
 
+/** Fase 9, tramo 9f: lo de la guerra que ve la pantalla en cada foto (`Snapshot.guerra3d`; lo arma src/client/guerra-vista.ts). */
+export interface GuerraTres {
+  /** Enviados (W11): del borde (`de`) a la piedra del trato (`a`); `p` lo hecho del camino (1 = esperando la respuesta). */
+  enviados: { clan: number; nombre: string; de: [number, number]; a: [number, number]; p: number }[];
+  /** Prendas de otro pueblo que viven aquí (W12): persona, clan y cuánto se parece ya su ropa a la nuestra (0..1). */
+  prendas: { persona: number; clan: number; mezcla: number }[];
+  choque: ChoqueVista | null;
+}
+
+/** Un choque en la ciudad mirada, para leerlo de un vistazo (aviso arriba y marcas en 3D). */
+export interface ChoqueVista {
+  /** Para rearmar el aviso solo si cambió. */
+  clave: string;
+  donde: "campo" | "boca" | "puerta";
+  lance: number;
+  max: number;
+  /** Los de enfrente: nombre ("los Rok"), clan (para el color; 7 sin clan), cuántos quedan de pie y cuántos cayeron. */
+  ellos: { nombre: string; clan: number; n: number; bajas: number; bestia: boolean };
+  /** Aguante de cada lado (0..100: a 0 cede). */
+  aguante: [number, number];
+  /** Los nuestros en el frente (agentes) y los que cayeron (agentes). */
+  nos: number[];
+  caidos: number[];
+  /** Dónde está el frente (casilla x, y, z). */
+  frente: [number, number, number];
+  /** Los golpes del último lance (los nuestros con nombre; los suyos, con quién los dio). */
+  golpes: { a: number; bando: 0 | 1; grado: "leve" | "grave" | "muerte"; nombre: string; de: string }[];
+  /** Por qué va como va: las causas del primer lance (fuerza, lugar, trampas, armas). */
+  causas: string[];
+}

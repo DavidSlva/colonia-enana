@@ -2,6 +2,7 @@
  * Interfaz de la fase 2 ("enanos como personas"): ficha del colono (hoja inferior con pestañas),
  * lista de colonos, tabla de prioridades y cartas de evento. Solo DOM; los datos llegan del worker.
  */
+import { FICHA, CLASE_NOMBRE, TRIAGE } from "../content/enfermeria";
 import { personSaberesHtml } from "./saber-ui";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
 import type { ColonistSummary, PersonMsg, UICard } from "../core/protocol";
@@ -73,6 +74,24 @@ export interface SheetCallbacks {
   ref(el: HTMLElement): void;
   /** Fase 6a: tocar "Su lugar" lleva la cámara a su jergón. */
   place?(x: number, y: number, z: number): void;
+  /** Enfermería E1: "Primero a {n}" (orden "enfermeria"). */
+  primero?(person: number): void;
+}
+
+/** Enfermería E1 (ficha E-V9, mínima; la completa es E5): la herida, cómo la atendieron, el riesgo y la fila. */
+export function saludHtml(v: NonNullable<PersonMsg["salud"]>): string {
+  const que = v.tramo === "muerte" ? FICHA.muerte : v.tramo === "fiebre" ? FICHA.fiebre : v.gravedad >= 1 ? FICHA.grave : FICHA.leve;
+  const clase = v.clase ? ` · ${CLASE_NOMBRE[v.clase]}` : "";
+  let h = `<div class="salud"><b>🩹 ${esc(que)}${esc(clase)}</b>`;
+  for (const c of v.causas) h += `<p class="card-text">${esc(c)}</p>`;
+  h += `<p class="hint">${esc(v.riesgo)}</p>`;
+  if (v.atiende >= 0 && v.atiendeNombre) h += `<p class="hint">${esc(FICHA.atiende(v.atiendeNombre))}</p>`;
+  else if (v.primero) h += `<p class="hint">${esc(FICHA.primeroHecho)}</p>`;
+  else if (v.lugar >= 0) {
+    h += `<p class="hint">${esc(FICHA.espera(v.lugar))}</p>`;
+    if (v.lugar > 0) h += `<button class="lugar" data-primero="${v.persona}">${esc(TRIAGE.primero.replace("{n}", v.nombre.split(" ")[0]))}</button>`;
+  }
+  return h + `</div>`;
 }
 
 /** Hoja inferior con la ficha de un colono. Se arrastra entre plegada, media y completa. */
@@ -110,8 +129,9 @@ export class Sheet {
       // REV6-12: las referencias de la biografía con su área de 44 px (la más cercana al toque).
       const ref = refFromTap(this.body, e);
       if (ref) return cb.ref(ref);
-      const t = (e.target as HTMLElement).closest<HTMLElement>("[data-skill],[data-person],[data-agent],[data-grave],[data-ref],[data-bio-registro],[data-lugar]");
+      const t = (e.target as HTMLElement).closest<HTMLElement>("[data-skill],[data-person],[data-agent],[data-grave],[data-ref],[data-bio-registro],[data-lugar],[data-primero]");
       if (!t) return;
+      if (t.dataset.primero !== undefined) return cb.primero?.(Number(t.dataset.primero));
       if (t.dataset.lugar !== undefined) {
         const [x, y, z] = t.dataset.lugar.split(",").map(Number);
         return cb.place?.(x, y, z);
@@ -253,6 +273,7 @@ export class Sheet {
           return `<div class="crisis">🪦 ${esc(c.death?.text ?? m.task)}</div>`;
         }
         if (c.breakState) h += `<div class="crisis">💢 En crisis: <b>${esc(c.breakState)}</b>. No acepta trabajos.</div>`;
+        if (m.salud) h += saludHtml(m.salud); // enfermería E1: la ficha de salud y "Primero a"
         // Fase 6a: su lugar para dormir (tocarlo lleva la cámara al jergón).
         const lg = m.lugar;
         if (lg)

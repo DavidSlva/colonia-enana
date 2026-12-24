@@ -77,7 +77,8 @@ export const OBJ_TINA = 13, OBJ_TELAR = 14, OBJ_MUEBLE = 15, OBJ_NICHO = 16;
 export const OBJ_LENA = 19, OBJ_TUMBA = 20;
 /** Cada cuántos días se pudre 1 de la leña mojada. */
 export const LENA_PUDRE_DIAS = 10;
-const OBJ_ULTIMO = OBJ_TUMBA;
+/** El último objeto de número bajo que se carga (enfermería E1: el rincón del curandero, `OBJ_CURA` 21). */
+const OBJ_ULTIMO = 21;
 /** Una marca de Demoler o Pulir no muda el objeto: lo lleva (o lo deja) un colono (systems/construir.ts). */
 const espera = (mk: number): boolean => mk === Mark.Quitar || mk === Mark.Pulir || mk === Mark.Grabar;
 /** Menú 🔨, Demoler: dónde busca otro lugar cada objeto (entre rmin y rmax casillas del fuego; contra la roca). */
@@ -95,6 +96,8 @@ const MUDAR: Readonly<Record<number, [number, number, boolean]>> = {
   [OBJ_MUEBLE]: [1, 3, true],
   [OBJ_NICHO]: [1, 3, true],
   [OBJ_LENA]: [2, 3, true],
+  /** Enfermería (E1): el rincón del curandero, contra la roca (OBJ_CURA, abajo). */
+  21: [2, 6, true],
 };
 /** Ficha 15: qué tipo de obra es cada objeto para el plano de la colonia (`planoHook` de plano.ts). */
 const PLANO_TIPO: Readonly<Record<number, string>> = {
@@ -112,6 +115,7 @@ const PLANO_TIPO: Readonly<Record<number, string>> = {
   [OBJ_TINA]: "tina",
   [OBJ_TELAR]: "telar",
   [OBJ_LENA]: "lena",
+  21: "rincon_cura",
 };
 /** Comida cruda que guarda cada vasija; cuántas se hacen como mucho; una de cada VASIJA_ROMPE se rompe por día. */
 export const VASIJA_CAP = 25;
@@ -509,6 +513,9 @@ export class Vista {
     return !!this.objeto(OBJ_ESTANTES) && this.sim.saber?.unlocked("almacen") === true;
   }
 
+  /** Enfermería (E1): la tarjeta del rincón del curandero (la arma src/core/enfermeria). */
+  curaTarjetaHook: ((o: Objeto) => { titulo: string; texto: string } | null) | null = null;
+
   /** El sitio ideal (sitio.ts): lo que suma o resta a un objeto de tipo `t` en la casilla `i` (olor de la tina, plano). */
   sitioHook: ((t: number, i: number) => number) | null = null;
   /** El sitio ideal: la línea de la tarjeta (lo que le falta o lo que cumple) de la despensa, la leña y las tumbas. */
@@ -772,6 +779,8 @@ export class Vista {
         return { titulo: OBJETO.lena.titulo, texto: conSitio(OBJETO.lena.texto(o.n), this.sitioTarjetaHook?.(o.t, o.pos)) };
       case OBJ_TUMBA:
         return { titulo: OBJETO.tumba.titulo, texto: conSitio(OBJETO.tumba.texto(o.p >= 0 ? (sim.names[o.p] ?? ALGUIEN) : ALGUIEN), this.sitioTarjetaHook?.(o.t, o.pos)) };
+      case OBJ_CURA:
+        return this.curaTarjetaHook?.(o) ?? null;
       case OBJ_CIRCULO:
         return { titulo: OBJETO.circulo.titulo, texto: sim.saber?.unlocked("consejo") === true ? OBJETO.circulo.texto : OBJETO.circulo.olvidado };
       case OBJ_PIEDRA:
@@ -990,8 +999,8 @@ export function installVista(sim: Sim): Vista {
 
 /**
  * Enfermería (contrato EZ0, docs/diseno.md "Enfermería y zonas", E3 y ficha E-V1): el rincón del curandero (banco bajo
- * con manojos de musgo y un cubo). Número reservado: nadie lo pone todavía. Quien lo ponga (E1) sube `OBJ_ULTIMO` para
- * que se cargue, y lo suma a MUDAR y PLANO_TIPO. La cama de curar es una cama con bit, no un objeto.
+ * con manojos de musgo y un cubo). Lo pone la enfermería (E1, src/core/enfermeria) cuando lo arman; `OBJ_ULTIMO` lo
+ * incluye para que se cargue y está en MUDAR y PLANO_TIPO. La cama de curar es de la enfermería, no un objeto.
  */
 export const OBJ_CURA = 21;
 

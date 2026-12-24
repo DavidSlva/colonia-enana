@@ -170,6 +170,12 @@ export type Command =
   | import("./criaturas/api").CriaturaCommand
   /** Fase 9, tramo 9c (src/core/elaboracion/armas.ts): "Armar a todos" (on) o que solo se arme la guardia. */
   | { type: "armar"; on: boolean }
+  /**
+   * Enfermería, tramo E1 (src/core/enfermeria): "Primero a {n}" (`persona`), y sobre el rincón del curandero o una cama
+   * de curar en `pos` (hecha o pedida): Quitar, No aquí, Mover (a `to`), Así no, Sí y No; "solos" (con `pos` = 0 el
+   * rincón, 1 la cama) vuelve a armarlos solos.
+   */
+  | { type: "enfermeria"; act: "primero" | "quitar" | "noaqui" | "mover" | "asino" | "solos" | "si" | "no"; pos?: number; to?: number; persona?: number }
   /** "Enfermería y zonas", tramo Z1 (src/core/zonas): poner, recortar, mover, agrandar, quitar o copiar abajo una zona del jugador, o el destino de un cuarto. */
   | import("./zonas/api").OrdenZona;
 

@@ -21,3 +21,4 @@ export { renderDioses, tituloDioses } from "./dioses-ui"; // "Magia y dioses", M
 export { bestiarioHtml, tarjetaCriaturaHtml, grandeHtml, sabeDe, crianzaHtml } from "./criaturas-ui"; // 8e (C6): Bestiario y tarjeta de criatura
 export { defensaHtml } from "./defensa-ui";
 export { crianzaMasHtml } from "./criaturas-ui"; // 8e (C2, vista): dueño, hambre, doma, Armar velario y la galería de la brasilla
+export { guerraHtml, choqueHtml } from "./guerra-ui"; // Fase 9, tramo 9f: panel ⚔ Guerra y paz y el aviso del choque

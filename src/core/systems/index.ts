@@ -30,6 +30,8 @@
  */
 import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
 import { installGuerra, GUERRA_BLOB, parseGuerraBlob } from "../guerra";
+import { installEnfermeria, parseEnfermeriaBlob } from "../enfermeria";
+import { ENFERMERIA_BLOB } from "../enfermeria/api";
 import { installCampana } from "../campana";
 import { installDefensa } from "../defensa";
 import { dificultadDe, type DificultadId } from "../../content/dificultad";
@@ -84,9 +86,11 @@ import { installCiudades, parseCiudadesBlob, CIUDADES_BLOB } from "../ciudades";
 import { CRONICA_BLOB } from "../cronica/api";
 import { installSociedad } from "../sociedad";
 import { installDioses } from "../dioses";
+import { installRarezasGuerra } from "../events/rarezas/guerra";
 import { IDIOMA_BLOB } from "../cronica/api";
 import { installFaunaFantastica, faunaFantasticaAlCargar, parseCriaturasBlob } from "../criaturas/fauna";
-import { CRIATURAS_BLOB } from "../criaturas/api";
+import { CRIATURAS_BLOB, GRANDES_BLOB } from "../criaturas/api";
+import { installGrandes, parseGrandesBlob } from "../criaturas/grandes";
 import { installCrianza } from "../criaturas/crianza";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
@@ -197,10 +201,14 @@ export interface RegisterOptions {
   dioses?: boolean;
   /** Fase 8: false apaga el mundo exterior (rumores, huestes, refugiados). */
   exterior?: false;
+  /** Enfermería E1 (src/core/enfermeria): false = sin enfermería (las heridas como antes: la prueba "sin enfermería, nada cambia"). */
+  enfermeria?: false;
   /** Fase 9, tramo 9d: false apaga la campaña (huestes del mundo y los que marchan; las pruebas que comparan sin ella). */
   campana?: false;
   /** Fase 8e (C1): false apaga la fauna fantástica (pruebas que miden la fauna de antes en un lugar del mundo). */
   criaturas?: false;
+  /** Fase 8e (C4): false apaga las Grandes en la partida (con `criaturas: false` también se apagan). */
+  grandes?: false;
   /** Fase 8e (C2): false apaga la crianza (la prueba de que sin criados la huella es la de antes). */
   crianza?: false;
 }
@@ -242,7 +250,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     if (blobs?.[EXTERIOR_BLOB]) parseExteriorBlob(blobs[EXTERIOR_BLOB]);
     if (blobs?.[RUINAS_BLOB]) parseRuinasBlob(blobs[RUINAS_BLOB]);
     if (blobs?.[GUERRA_BLOB]) parseGuerraBlob(blobs[GUERRA_BLOB]);
+    if (blobs?.[ENFERMERIA_BLOB] && opts.enfermeria !== false) parseEnfermeriaBlob(blobs[ENFERMERIA_BLOB]);
     if (blobs?.[CRIATURAS_BLOB]) parseCriaturasBlob(blobs[CRIATURAS_BLOB]);
+    if (blobs?.[GRANDES_BLOB]) parseGrandesBlob(blobs[GRANDES_BLOB]);
   } catch (err) {
     throw friendlyLoadError(err);
   }
@@ -398,12 +408,18 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.world !== false) installHistoria(sim);
   // Fase 8 (src/core/exterior): lo que pasa fuera, los rumores, las huestes y la dificultad (bloque "exterior").
   if (opts.world !== false && opts.exterior !== false) installExterior(sim, opts.dificultad);
+  // Enfermería E1 (src/core/enfermeria): atender y llevar, el rincón y la cama de curar, la atención en los dos momentos
+  // de las heridas, el triage y la ficha de salud (bloque "enfermeria", solo desde la primera herida). Después de obras,
+  // vista, plano y eventos; antes de la guerra (que le pide el desenlace) y del estado vivo (sus trabajos).
+  if (opts.enfermeria !== false && opts.events !== false) installEnfermeria(sim, st, pf);
   // Fase 9a (src/core/guerra): ganas de guerra, enviado, guerra y paz (bloque "guerra"). Después del mundo exterior.
   if (opts.world !== false && opts.exterior !== false) installGuerra(sim, st);
   // Fase 9, tramo 9d (src/core/campana): huestes del mundo, los que marchan y el choque resumido (bloque "campana").
   if (opts.world !== false && opts.exterior !== false && opts.campana !== false) installCampana(sim, st);
   // Fase 8e, tramo C1 (src/core/criaturas/fauna.ts): la fauna fantástica, solo con mundo (bloque "criaturas").
   if (opts.world !== false && opts.criaturas !== false) installFaunaFantastica(sim, st);
+  // Fase 8e, tramo C4 (src/core/criaturas/grandes.ts): las Grandes en la partida (bloque y flujo "grandes" solo si las hay).
+  if (opts.world !== false && opts.criaturas !== false && opts.grandes !== false) installGrandes(sim, st);
   // Fase 9, tramo 9b (src/core/defensa): la guardia, la defensa que se prepara sola y el choque en la ciudad (bloque
   // "defensa", flujo "choque"). Antes del estado vivo: su trabajo JOB_DEFENSA tiene que existir al restaurarlo.
   installDefensa(sim, st);
@@ -423,5 +439,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 8e, tramo C2 (src/core/criaturas/crianza.ts): domar y criar. Al final de todo: su bloque "crianza" nace con el
   // primer criado y así queda en el mismo lugar del archivo al cargarlo. Sin criados no corre ni se guarda.
   if (opts.criaturas !== false && opts.crianza !== false) installCrianza(sim, st);
+  // Fase 9, tramo 9g (src/core/events/rarezas/guerra.ts): sucesos raros de guerra y la crónica de la guerra. Al final:
+  // lee la guerra, la defensa, la campaña, la fauna y los dioses; su estado va dentro del bloque "rarezas".
+  installRarezasGuerra(sim, st);
   return pf;
 }

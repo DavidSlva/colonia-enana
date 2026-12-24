@@ -95,6 +95,16 @@ export const isFarmJob = (kind: number): boolean => kind >= JOB_SEMBRAR && kind 
  * salir lejos). Número alto: 60 a 62 son de aire y agua-obras.
  */
 export const JOB_EXPLORAR = 63;
+/**
+ * Enfermería, tramo E1 (src/core/enfermeria, 2026-12-24): atender a un herido (medicina; se trabaja desde una vecina de
+ * la casilla del herido), llevar a un herido grave a la cama de curar (lo da la enfermería a quien acompaña; desde una
+ * vecina) y armar el rincón del curandero o una cama de curar (construcción, parado sobre la casilla). Números altos
+ * para no chocar con los tramos en paralelo. Los crea y valida la enfermería.
+ */
+export const JOB_ATENDER = 70;
+export const JOB_LLEVAR = 71;
+export const JOB_ARMAR_CURA = 72;
+export const SKILL_MEDICINA = skillIndex("medicina");
 /** Distancia (Chebyshev, mismo nivel) desde la que se puede cazar: lanza o piedra con honda. */
 export const HUNT_RANGE = 3;
 
@@ -117,7 +127,7 @@ export interface CustomJob {
 
 /** ¿El trabajo se hace parado sobre su casilla (entierro, cocinar, tallar)? */
 export function worksOnTile(kind: number): boolean {
-  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_COCER || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO || isFarmJob(kind);
+  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_COCER || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO || kind === JOB_ARMAR_CURA || isFarmJob(kind);
 }
 
 /** ¿El trabajo sale de una marca del mapa (Mark.Dig … Mark.Grabar) y depende de ella? */
@@ -137,6 +147,8 @@ export function onOrBeside(kind: number): boolean {
 export function skillOfMark(mark: Mark | number): number {
   if (mark === Mark.Quitar || mark === Mark.Muro || mark === Mark.Suelo) return SKILL_CONSTRUCCION;
   if (mark === Mark.Pulir || mark === Mark.Grabar) return SKILL_ARTESANIA;
+  if (mark === JOB_ATENDER) return SKILL_MEDICINA;
+  if (mark === JOB_LLEVAR || mark === JOB_ARMAR_CURA) return SKILL_CONSTRUCCION;
   if (mark === JOB_DEFENSA) return SKILL_CONSTRUCCION;
   if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO || mark === JOB_TAPAR) return SKILL_CONSTRUCCION;
   if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH || mark === JOB_NASA || isFarmJob(mark)) return SKILL_AGRICULTURA;
@@ -152,7 +164,7 @@ export function skillOfMark(mark: Mark | number): number {
  * para estos (decisión 2026-12-18 en docs/decisiones.md); al agregar un trabajo de otro oficio, hay que
  * sumarlo aquí y su columna aparece sola.
  */
-export const ACTIVE_SKILLS: readonly number[] = [SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, SKILL_COCINA, SKILL_ARTESANIA, SKILL_COMBATE];
+export const ACTIVE_SKILLS: readonly number[] = [SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, SKILL_COCINA, SKILL_ARTESANIA, SKILL_COMBATE, SKILL_MEDICINA];
 
 /**
  * Fase 8e, tramo C2 (criaturas/crianza.ts): domar y criar. Agricultura (el cuidado de los animales es oficio de campo).

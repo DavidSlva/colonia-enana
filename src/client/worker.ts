@@ -5,6 +5,8 @@
 import { demoExterior } from "./exterior-demo";
 import { demoGuerra, lugarDemo } from "./guerra-demo";
 import { guerraOf } from "../core/guerra";
+import { enfermeriaOf } from "../core/enfermeria";
+import { guerraTres } from "./guerra-vista";
 import { demoCampana } from "./campana-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
 import { diosesOf } from "../core/dioses";
@@ -50,6 +52,7 @@ import { demoAgua } from "./agua-demo";
 import { obrasOf } from "../core/systems/obras";
 import { construirOf, ACTS_CONSTRUIR } from "../core/systems/construir";
 import { demoObras } from "./obras-demo";
+import { rarezasGuerraOf } from "../core/events/rarezas/guerra";
 import { rarezasOf } from "../core/events/rarezas";
 import { demoHuertos } from "./huertos-demo";
 import { demoHecho } from "./hecho-demo";
@@ -435,6 +438,12 @@ function snapshot(): void {
   // Fase 9a: guerra y paz para el panel ⚔ (lo dibuja 9f), con el resumen.
   const gu = withSummary ? guerraOf(sim) : undefined;
   if (gu) snap.guerra = gu.vista();
+  // Enfermería E1: heridos, fila y cuartos de curar (solo desde la primera herida atendible).
+  const enf = withSummary && sim ? enfermeriaOf(sim) : undefined;
+  if (enf?.act) snap.enfermeria = enf.vista();
+  // Fase 9, tramo 9f: el enviado, las prendas y el choque en curso, en cada foto (src/client/guerra-vista.ts).
+  const g3 = guerraTres(sim);
+  if (g3) snap.guerra3d = g3;
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
@@ -830,6 +839,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "guerra", act: msg.act, clan: msg.clan });
       afterCommand();
       break;
+    case "enfermeria":
+      // Enfermería E1: "Primero a {n}" y Quitar, No aquí, Así no, Sí y No del rincón y la cama de curar (lo valida el núcleo).
+      if (!sim || typeof msg.act !== "string") break;
+      sim.apply({ type: "enfermeria", act: msg.act, pos: msg.pos, to: msg.to, persona: msg.persona });
+      afterCommand();
+      if (inspected !== null) sendPerson();
+      break;
     case "tres":
       // Vista 3D: "tres" otra vez con on solo cambia los niveles pedidos y el centro (no vuelve a mandar todo).
       if (!msg.on) tres = null;
@@ -1117,6 +1133,12 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       // Solo con `?demo=rarezas` (main.ts): no es parte del juego.
       const rz = sim && rarezasOf(sim);
       if (!sim || !rz) break;
+      // 9g: demoRareza("guerra") arma un choque parejo, uno perdido y el que volvió (events/rarezas/guerra.ts).
+      if (msg.caso === "guerra") {
+        rarezasGuerraOf(sim)?.demo();
+        afterCommand();
+        break;
+      }
       const mat = msg.caso === "gas" ? Mat.Hulla : msg.caso === "iman" ? Mat.Hierro : -1;
       if (mat >= 0 && sim.agents.count) {
         const m = sim.map, p0 = sim.agents.pos[0];
@@ -1222,7 +1244,8 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       break;
     }
     case "criatura":
-      // Fase 8e (C1 y C2): lo que se decide de las criaturas (tocón, sal, cebo, quemar, criar, soltar, velario…).
+      // Fase 8e (C1, C2 y C4): lo que se decide de las criaturas (tocón, sal, cebo, quemar, criar, soltar, velario…,
+      // y de las Grandes: lindero, ofrenda, ahuyentar, cacería, restos y nido).
       if (!sim || !ordenCriaturaValida(msg as unknown as Record<string, unknown>)) break;
       sim.apply({ ...msg, type: "criatura" });
       afterCommand();
@@ -1593,6 +1616,8 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   if (plt) out.plano = plt;
   const diosT = diosesOf(s)?.tarjeta(i); // MD1: lo que ofendería a un dios despierto, antes del toque
   if (diosT) out.dios = diosT;
+  const enfT = enfermeriaOf(s)?.tarjetaEn(i); // enfermería E1: la cama de curar o lo pedido
+  if (enfT) out.enfermeria = enfT;
   const no = ob?.zonaProhibida(i);
   if (no) out.noObras = no;
   return out;
@@ -1971,6 +1996,7 @@ function sendPerson(): void {
     lleva: dead ? null : (elaboracionOf(sim!)?.piezaVista(elaboracionOf(sim!)!.piezaDe(agent)) ?? null),
     manos2: dead ? undefined : elaboracionOf(sim!)?.fichaTramo2(agent), // fase 6g, tramo 2
     linaje: linajeDe(sim, person), // fase 8d
+    salud: dead ? undefined : (enfermeriaOf(sim)?.ficha(person) ?? undefined), // enfermería E1
   });
 }
 
