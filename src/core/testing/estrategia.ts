@@ -38,6 +38,7 @@ import { CULTIVOS } from "../../content/huertos";
 import { newWorldChoice, siteAt } from "../world";
 import { historiaDe, conRuinas } from "../historia";
 import { HechoTipo } from "../cronica/api";
+import { erasOf } from "../eras";
 
 /**
  * Techo de la comida guardada (decisión "El lugar aprieta"): un año por enano con lo que se pudre sin ayuda. El saber
@@ -822,6 +823,9 @@ export function playEcon(seed: number, years: number, careless = false, alEmpeza
   const days = years * (TICKS_PER_YEAR / TICKS_PER_DAY);
   for (let d = 0; d < days; d++) {
     strategyDay(sim, s);
+    // Decisión del 2026-12-24 (ECON-01 y el paso de era): el jugador normal responde "¿Nos asentamos?" con la misma
+    // regla que playEras; que se elija sola "Todavía no" es cosa del descuidado.
+    if (!careless) strategyPaso(sim);
     for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
     if (sim.tick % TICKS_PER_YEAR === (3 * TICKS_PER_YEAR) / 4) {
       const alive = sim.agents.alive;
@@ -840,4 +844,17 @@ export function playEcon(seed: number, years: number, careless = false, alEmpeza
   for (const r of log) if (r.brote >= 0) minWarn = Math.min(minWarn, r.brote - r.senal);
   const brotes = log.filter((r) => r.brote >= 0).length;
   return { sim, autumns, hungerDeaths, famines, alive: sim.agents.alive, ms: performance.now() - t0, pests: log.length, brotes, minWarn };
+}
+
+/**
+ * Paso de era (2026-12-24): responde la carta de la pregunta con la forma pedida (o la primera); "no" dice "Todavía
+ * no". La usan playEras (cuando indaga o con `forma`) y playEcon (el jugador normal), para que sean coherentes.
+ */
+export function strategyPaso(sim: Sim, _eras?: unknown, forma?: string): void {
+  const eras = erasOf(sim);
+  const c = eras ? sim.cards.find((x) => x.id === eras.st.pideCard) : undefined;
+  const nx = eras?.nextDef;
+  if (!eras || !c || !nx) return;
+  const k = forma === "no" ? nx.formas.length : Math.max(0, nx.formas.findIndex((f) => f.id === forma));
+  sim.apply({ type: "choose", card: c.id, option: k });
 }

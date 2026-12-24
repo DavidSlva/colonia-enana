@@ -7,7 +7,7 @@ import { registerSystems, type RegisterOptions } from "../systems";
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { erasOf, type ErasModule } from "../eras";
 import { chronicleOf } from "../events";
-import { newStrategy, strategyDay, strategyInquiries, SMALL_SITE, ROOM, type SiteSize, type StrategyState } from "./estrategia";
+import { newStrategy, strategyDay, strategyInquiries, strategyPaso, SMALL_SITE, ROOM, type SiteSize, type StrategyState } from "./estrategia";
 import { Tile } from "../map";
 import type { SiteParams } from "../world/site";
 
@@ -127,11 +127,5 @@ export function strategyCrisis(sim: Sim, eras: ErasModule): void {
   }
 }
 
-/** Responde la carta de la pregunta del paso de era: la forma pedida (o la primera); "no" dice "Todavía no". */
-export function strategyPaso(sim: Sim, eras: ErasModule, forma?: string): void {
-  const c = sim.cards.find((x) => x.id === eras.st.pideCard);
-  const nx = eras.nextDef;
-  if (!c || !nx) return;
-  const k = forma === "no" ? nx.formas.length : Math.max(0, nx.formas.findIndex((f) => f.id === forma));
-  sim.apply({ type: "choose", card: c.id, option: k });
-}
+/** La regla vive en estrategia.ts (la usan playEras y playEcon); aquí se reexporta para las pruebas de las eras. */
+export { strategyPaso } from "./estrategia";

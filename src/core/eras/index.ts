@@ -770,11 +770,38 @@ export class ErasModule implements ErasApi {
       const t = TEMPLATES.get(c.id);
       if (!t || !cumpleTodas(t.condiciones, this.ctx)) continue;
       if (director.fire(t, null, true)) {
+        this.autoCuidaSalud(c.id);
         st.trUsed.push(c.id);
         this.ctx.st.flags.delete(BANDERA_CRISIS_CERCA);
         return;
       }
     }
+  }
+
+  /**
+   * Lo que se elige solo en una crisis del paso (decisión del 2026-12-24, ECON-01): si nadie responde, la opción que
+   * deja más lejos de su piso al medidor más apretado, como juega quien lee los efectos (REV5-07); empate, la primera.
+   * Antes se elegía siempre la primera, aunque gastara comida justo antes de las semanas flacas.
+   */
+  private autoCuidaSalud(source: string): void {
+    const card = [...this.sim.cards].reverse().find((x) => x.source === source && x.options.length > 0);
+    const ms = this.cache?.meters;
+    if (!card?.optionEffects || !ms) return;
+    let best = 0;
+    let bestV = -Infinity;
+    card.optionEffects.forEach((list, k) => {
+      let worst = Infinity;
+      for (const m of ms) {
+        let v = m.value - m.floor;
+        for (const e of list) if (e.meter === m.id) v += e.value;
+        worst = Math.min(worst, v);
+      }
+      if (worst > bestV) {
+        bestV = worst;
+        best = k;
+      }
+    });
+    card.auto = best;
   }
 
   private failTransition(under: MedidorView[], razon?: string): void {
