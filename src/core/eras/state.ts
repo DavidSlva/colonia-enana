@@ -89,6 +89,10 @@ export class ErasState {
   /** Lo que rompe la forma a mitad del paso: 0 nada, 1 avisado (calmo), 2 hecho; y quiénes (personas). */
   caos = 0;
   caosQuien: number[] = [];
+  /** Jóvenes que se fueron por "Todavía no" (tope PRECIO_NO.seVanTope). */
+  seVan = 0;
+  /** Adultos en el mapa al empezar el paso (si quedan menos del PASO_PARTE_PCT %, el clan se partió). */
+  trAdultos = 0;
   /** Forma de cada era alcanzada (índice = era; la Piedra Viva no tiene: ""). */
   formas: string[] = [""];
   /** 1 si vino de un bloque sin formas y hay que contarlo en la historia al primer día. */

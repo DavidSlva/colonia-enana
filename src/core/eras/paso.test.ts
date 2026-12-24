@@ -10,7 +10,8 @@ import { stateHash } from "../hash";
 import { TICKS_PER_DAY } from "../calendar";
 import { chronicleOf, eventsOf } from "../events";
 import { ERAS_BLOB, EraFase, MEDIDORES, type MedidorView } from "../saber/api";
-import { CAOS_PASO, EFECTO_FORMA, ERAS_DEF, PRECIO_NO, TODAVIA_NO } from "../../content/eras";
+import { CAOS_PASO, EFECTO_FORMA, ERAS_DEF, PASO_TX, PRECIO_NO, TODAVIA_NO } from "../../content/eras";
+import { Activity } from "../agents";
 import { erasOf, ErasState, formaDe, tieneForma, type ErasOptions } from ".";
 import { newStrategy, strategyDay } from "../testing/estrategia";
 import { checkSaveResume, strategyCase } from "../testing/guardado";
@@ -164,6 +165,33 @@ describe("paso de era: lo que rompe cada forma", () => {
       } else expect(forma).toBe("surcos");
       expect(eras.st.caos).toBe(2);
     }, 120_000);
+});
+
+describe("paso de era: el clan que se parte y el tope de los que se van", () => {
+  it("si muere más de un tercio de los adultos en el paso, el clan se parte y el paso fracasa con esa causa", () => {
+    const { sim, eras, day } = partida({ hechos: true, forma: "comun" });
+    for (let d = 0; d < 5 && eras.st.phase !== EraFase.Transicion; d++) day();
+    expect(eras.st.phase).toBe(EraFase.Transicion);
+    const kill = eventsOf(sim)!.ctx.hooks.kill!;
+    const ag = sim.agents;
+    const vivos = () => [...Array(ag.count).keys()].filter((a) => ag.activity[a] !== Activity.Dead && ag.tier[a] !== 0);
+    const n = Math.ceil(eras.st.trAdultos / 2);
+    for (const a of vivos().slice(0, n)) kill(a, "un accidente", "Murió en el derrumbe de la galería vieja.");
+    day();
+    day();
+    expect(eras.st.phase).toBe(EraFase.Estable);
+    expect(eras.current()).toBe("piedra_viva");
+    expect(sim.cards.find((c) => c.source === "era_fracaso")?.text).toContain(PASO_TX.parte);
+  }, 60_000);
+
+  it("«Todavía no» para siempre: se van como mucho unos pocos; después solo crecen los vecinos", () => {
+    const { eras, day } = partida({ hechos: true, forma: "no", seed: 3 });
+    eras.st.seVan = PRECIO_NO.seVanTope; // ya se fueron los que se iban a ir
+    const vivos0 = eras.st.seVan;
+    for (let d = 0; d < PRECIO_NO.primero + 2; d++) day();
+    expect(eras.st.seVan).toBe(vivos0);
+    expect(eras.st.vecinos).toBe(1);
+  }, 60_000);
 });
 
 describe("paso de era: la forma que queda", () => {

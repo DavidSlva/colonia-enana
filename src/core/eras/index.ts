@@ -56,7 +56,7 @@ import { SKILLS } from "../people/api";
 import { NUM_SKILLS } from "../systems/worktypes";
 import { HechoTipo } from "../cronica/api";
 import { DESCUBRIMIENTOS } from "../../content/saber";
-import { CAOS_PASO, CAOS_TX, FORMA_POR_DEFECTO, PASO_TX, PRECIO_NO, RACIONES_EXCEDENTE as RACIONES, TODAVIA_NO } from "../../content/eras";
+import { CAOS_PASO, CAOS_TX, FORMA_POR_DEFECTO, PASO_PARTE_PCT, PASO_TX, PRECIO_NO, RACIONES_EXCEDENTE as RACIONES, TODAVIA_NO } from "../../content/eras";
 import { DIFICULTADES } from "../../content/dificultad";
 import { medirPruebaGancho, type FormaDef, type PruebaDef, type PruebaMedida } from "../edades/api";
 import { ponerFormas } from "./forma";
@@ -417,7 +417,7 @@ export class ErasModule implements ErasApi {
       personId: p >= 0 ? p : undefined,
     });
     this.sim.say(`${nombre} pregunta: ${nx.pregunta.titulo}`);
-    this.note(`${nombre} preguntó: ${nx.pregunta.titulo}`, 2, "era_paso");
+    this.note(`${nombre} preguntó: ${nx.pregunta.titulo}`, st.noVeces > 0 ? 1 : 2, "era_paso");
     this.version++;
   }
 
@@ -438,11 +438,12 @@ export class ErasModule implements ErasApi {
     const now = this.sim.tick;
     st.noVeces++;
     if (st.noDesde === NEVER) st.noDesde = now;
-    st.noProx = now + PRECIO_NO.repregunta * DAY;
+    st.noProx = now + PRECIO_NO.repregunta * Math.min(st.noVeces, PRECIO_NO.repreguntaTope) * DAY;
     if (st.noPrecio === NEVER) st.noPrecio = now + PRECIO_NO.primero * DAY;
     const quien = this.nombre(st.pideQuien);
     this.sim.addCard({ title: PASO_TX.noTitulo, text: PASO_TX.noTexto(quien, st.noVeces), options: [], gravity: "neutra", source: "era_paso_no", cause: PASO_TX.noCausa });
-    this.note(st.noVeces > 1 ? `La colonia volvió a decir «${TODAVIA_NO}» a la ${nx.name}.` : `La colonia dijo «${TODAVIA_NO}» a la ${nx.name}: siguió como siempre.`, 2, "era_paso_no");
+    // La primera vez es un hecho de la historia; las siguientes, menores (no llenan la crónica de un siglo).
+    this.note(st.noVeces > 1 ? `La colonia volvió a decir «${TODAVIA_NO}» a la ${nx.name}.` : `La colonia dijo «${TODAVIA_NO}» a la ${nx.name}: siguió como siempre.`, st.noVeces > 1 ? 1 : 2, "era_paso_no");
   }
 
   /** El precio de "Todavía no": cada año un joven se va con un clan que se asentó y los vecinos se arman más. */
@@ -450,7 +451,7 @@ export class ErasModule implements ErasApi {
     const st = this.st;
     const now = this.sim.tick;
     const calmo = this.dificultad() === "calmo";
-    if (calmo && !st.noAviso && now >= st.noPrecio - PRECIO_NO.avisoCalmo * DAY) {
+    if (calmo && !st.noAviso && st.seVan < PRECIO_NO.seVanTope && now >= st.noPrecio - PRECIO_NO.avisoCalmo * DAY) {
       const p = this.joven();
       if (p >= 0) {
         st.noAviso = 1;
@@ -471,9 +472,10 @@ export class ErasModule implements ErasApi {
       st.vecinos++;
       this.note(PASO_TX.vecinosCronica(cap(destino.nombre)), 2, "era_vecinos");
     }
-    if (p < 0 || this.adultos() <= PRECIO_NO.quedanAdultos) return;
+    if (p < 0 || st.seVan >= PRECIO_NO.seVanTope || this.adultos() <= PRECIO_NO.quedanAdultos) return;
     const n = this.nombre(p);
     if (!this.sacar(p, destino.c, 1)) return;
+    st.seVan++;
     this.card("mala", PASO_TX.seVaTitulo(n), PASO_TX.seVaTexto(n, destino.nombre), "era_paso_se_va", PASO_TX.seVaCausa, p);
     this.note(`${n} se fue con ${destino.nombre}: la colonia no se asentaba.`, 2, "era_paso_se_va");
   }
@@ -656,6 +658,7 @@ export class ErasModule implements ErasApi {
     st.elegida = forma;
     st.caos = 0;
     st.caosQuien = [];
+    st.trAdultos = this.adultos();
     st.phase = EraFase.Transicion;
     st.trStart = now;
     st.trStage = 0;
@@ -706,6 +709,9 @@ export class ErasModule implements ErasApi {
       } else this.ctx.st.flags.set(BANDERA_CRISIS_CERCA, now + 2 * DAY); // sigue esperando su turno
     }
     this.caosDia(d);
+    // El clan se parte (lo que dice la propuesta: el paso fracasa si se pierde lo que la forma rompe): con menos del
+    // PASO_PARTE_PCT % de los adultos que lo empezaron, se cae.
+    if (st.trAdultos > 0 && this.adultos() * 100 < st.trAdultos * PASO_PARTE_PCT) return this.failTransition([], PASO_TX.parte);
     // ¿Flaquea? Algún medidor bajo el piso de la era nueva: aviso el primer día, fracaso a los R.flaquea días seguidos.
     const under = meters.filter((m) => m.value < m.floor);
     if (under.length > 0) {
@@ -768,7 +774,7 @@ export class ErasModule implements ErasApi {
     }
   }
 
-  private failTransition(under: MedidorView[]): void {
+  private failTransition(under: MedidorView[], razon?: string): void {
     const st = this.st;
     const now = this.sim.tick;
     st.phase = EraFase.Estable;
@@ -784,8 +790,9 @@ export class ErasModule implements ErasApi {
     const names = listEs(under.map((m) => m.label.toLowerCase()));
     // REV5-10 y REV5-12: lo olvidado va en esta carta (el saber no saca otra) y dice qué pasó de verdad.
     const lostText = lost.length ? ` Con el cambio fallido, el clan dejó de practicar ${listEs(lost.map((x) => x.toLowerCase()))} y se olvidó: vuelve como idea, a mitad de esfuerzo.` : "";
-    this.card("mala", "El cambio de era fracasó", `${cap(names)} no se ${plural(under.length, "sostuvo", "sostuvieron")}. La colonia sigue en la ${this.def.name}.${lostText} Podrá intentarlo de nuevo en ${R.enfriamiento} días.`, "era_fracaso");
-    this.note(`Fracasó el paso a la ${ERAS_DEF[st.era + 1].name}: ${names} no se ${plural(under.length, "sostuvo", "sostuvieron")}.`, 3, "era_fracaso");
+    const porque = razon ?? `${cap(names)} no se ${plural(under.length, "sostuvo", "sostuvieron")}.`;
+    this.card("mala", "El cambio de era fracasó", `${porque} La colonia sigue en la ${this.def.name}.${lostText} Podrá intentarlo de nuevo en ${R.enfriamiento} días.`, "era_fracaso");
+    this.note(`Fracasó el paso a la ${ERAS_DEF[st.era + 1].name}: ${razon ? razon.charAt(0).toLowerCase() + razon.slice(1, -1) : `${names} no se ${plural(under.length, "sostuvo", "sostuvieron")}`}.`, 3, "era_fracaso");
   }
 
   private completeTransition(meters: MedidorView[]): void {

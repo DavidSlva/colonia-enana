@@ -731,9 +731,18 @@ export const PRECIO_NO = {
   quedanAdultos: 6,
   /** Escalones de armas que ganan los clanes vecinos que se asientan sin nosotros (tope). */
   vecinosTope: 2,
-  /** Días hasta que la Voz vuelve a preguntar. */
+  /** Días hasta que la Voz vuelve a preguntar (la primera vez; después, ×2, ×3… hasta `repreguntaTope` veces). */
   repregunta: 60,
+  repreguntaTope: 4,
+  /**
+   * "Algunos jóvenes se van" (respuesta 3 de David): como mucho estos se van por "Todavía no" en toda la partida; después
+   * solo crecen los vecinos. Sin tope, una colonia que nunca responde perdía un adulto por año durante un siglo.
+   */
+  seVanTope: 3,
 } as const;
+
+/** El paso fracasa si el clan se parte: quedan menos de estos adultos (en %) de los que había al empezarlo. */
+export const PASO_PARTE_PCT = 67;
 
 /** Lo que la forma rompe a mitad del paso: día de la transición en que pasa y días de aviso en calmo. */
 export const CAOS_PASO = { dia: 16, avisoCalmo: 5 } as const;
@@ -761,6 +770,7 @@ export const PASO_TX = {
   /** "Ahora somos alguien": la escalada de los clanes, dicha al llegar (y su causa en el choque). */
   nosMiran: (clanes: string[]) => (clanes.length ? `Ahora somos alguien: ${clanes.join(" y ")} nos miran y se arman como un pueblo asentado.` : "Ahora somos alguien: los clanes de la región nos miran y se arman como un pueblo asentado."),
   armados: (escalon: number) => (escalon >= 2 ? "armados como una ciudad" : "armados como un pueblo asentado"),
+  parte: "El clan se partió: se fue o murió más de un tercio de los adultos que empezaron el paso.",
   migrada: (forma: string) => `La colonia se había asentado antes de que se eligiera cómo: quedó con ${forma}.`,
 } as const;
 
