@@ -86,6 +86,7 @@ import { installDioses } from "../dioses";
 import { IDIOMA_BLOB } from "../cronica/api";
 import { installFaunaFantastica, faunaFantasticaAlCargar, parseCriaturasBlob } from "../criaturas/fauna";
 import { CRIATURAS_BLOB } from "../criaturas/api";
+import { installCrianza } from "../criaturas/crianza";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
   MARK_SCAN_SLICES,
@@ -199,6 +200,8 @@ export interface RegisterOptions {
   campana?: false;
   /** Fase 8e (C1): false apaga la fauna fantástica (pruebas que miden la fauna de antes en un lugar del mundo). */
   criaturas?: false;
+  /** Fase 8e (C2): false apaga la crianza (la prueba de que sin criados la huella es la de antes). */
+  crianza?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -413,5 +416,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // "Magia y dioses", MD1 (src/core/dioses): los espíritus que despiertan. Al final de todo (después del estado vivo):
   // su bloque "dioses" nace solo cuando hay algo que guardar y así queda en el mismo lugar del archivo al cargarlo.
   if (opts.events !== false && opts.dioses !== false) installDioses(sim, st, opts.dificultad);
+  // Fase 8e, tramo C2 (src/core/criaturas/crianza.ts): domar y criar. Al final de todo: su bloque "crianza" nace con el
+  // primer criado y así queda en el mismo lugar del archivo al cargarlo. Sin criados no corre ni se guarda.
+  if (opts.criaturas !== false && opts.crianza !== false) installCrianza(sim, st);
   return pf;
 }

@@ -3165,3 +3165,24 @@ Lo que **sí** está bien y no se toca: todo dice por qué (la cláusula verdade
 **Por qué.** Lo del jugador manda (cimiento 13), pero sin encerrar ni matar a nadie: el costo de RimWorld por casilla y sus áreas que encierran son lo que más frustra; los rectángulos con índice por página cuestan como nada con 500 enanos (tick medio igual con y sin 60 zonas, medido alternado en la misma máquina).
 
 **Riesgos.** El cambio toca el bucle caliente del A* (una lectura más por vecino solo con No pasar). Las órdenes ⊘ del plano y No aquí de obra ahora crean zonas (cambia lo que se guarda tras usarlas). `obras-ui.ts` todavía dice "Al dormir" para los cuartos de curar y aislados (texto de pantalla, para E1/E5).
+
+## 2026-12-24 · Fase 8e, tramo C2: domar y criar
+
+**Duda.** Cómo criar criaturas (brasilla, velatriz, riscón, rumiapiedra, cornamusgo, bramador, el garrón de cachorro) con un efecto que se vea, sin micromanejo en el celular, sin muertes nuevas de personas (David: "Quiero que puedan morir, pero para eso tenemos que desarrollar todo el tema de enfermería") y sin cambiar las partidas que no crían.
+
+**Qué hacen DF y RimWorld.** En Dwarf Fortress se domestica al animal entrenándolo (y las crías nacidas en la fortaleza salen mansas); si nadie lo entrena, se vuelve salvaje de nuevo; los animales pastan o comen solos y el corral es una zona de pasto que hay que asignar a mano a cada animal, lo que los jugadores encuentran tedioso. RimWorld tiene "Domar" como orden sobre el animal salvaje con un colono con habilidad de Animales, vínculo con un dueño, entrenamiento por niveles (guardia, rescate, carga) que se pierde si no se repasa, comida de la despensa y zonas de animales; lo que más frustra es el repaso del entrenamiento y la zona por animal. Ambos le dan nombre y dueño, y eso es lo que más gusta.
+
+**Qué decidimos.**
+- **El criado es un animal de los arreglos de siempre** (ranura de `Fauna`) marcado en `criaturas/crianza.ts`: dueño, nombre en la lengua de la colonia, uso y casa. stoneage.ts y criaturas/fauna.ts lo saltan (`criadoHook`): no migra, no se caza, no huye. Tope `CRIADOS_MAX` = 6 (con las domas).
+- **Un toque por animal** ("Criar"); lo demás lo hace la colonia sola: amansar (`JOB_AMANSAR`, agricultura, junto al animal quieto), llevarlo a casa y cuidar (`JOB_CUIDAR`: comida cada dos días de la despensa, leche, seda). Corral automático por nivel junto al fuego (como RimWorld, sin pintar zonas). La brasilla elige su galería con el segundo toque.
+- **Cada especie con su manera** (`CRIANZA_DEFS` en `content/criaturas.ts`): riscón y rumiapiedra apartan una cría; el garrón solo de cachorro, y al abatir una garrona sale la carta de la cría huérfana; el bramador, el rezagado del paso; el cornamusgo, tres días de comida; la brasilla, sin saber; la velatriz llega sola al velario (con saber y luz). La ascuana espera al Bronce; las monturas también (recomendación del diseño: monturas desde el Bronce).
+- **Efectos que se ven**: luz viva (el tragaluz y lo tímido no entran a 3 casillas de una brasilla criada), guardián (ninguna fiera ataca a 6 casillas del garrón; ladra), carga (+10 % al construir en su nivel), leche, lana, musgo vivo, gastrolitos y seda (`materia`, para C5), y `LuchadoresHook` para la 9 con causa.
+- **El saber manda** (cimiento 14): sin "Amansar" los criados se vuelven ariscos (no dan nada; carta Esperar / Soltarlos), sin repaso de entrenamiento como RimWorld. "Seguir al zahorillo" hace que el corro diga a cuántos niveles está el agua.
+- **Nadie muere por esto**: los criados no hieren; los animales mueren de viejos (crónica) o se van si pasan tres días sin comer (carta con causa).
+- **Perezoso**: bloque "crianza" JSON FORMAT 1 y flujo "crianza" solo desde la primera doma, criado, velario o carta; instalado al final de `registerSystems` (después de dioses) para que el bloque nazca en el mismo lugar del archivo al cargar.
+
+**Por qué.** El vínculo con nombre es lo que gusta de los dos; la zona por animal y el repaso del entrenamiento es lo que frustra, y en el celular pesa más. Cimientos 1 (≤ 6 criados, una pasada cada 10 ticks), 13 y 17 (lo decide el jugador, con su porqué y su crónica), 14, 15 y 20 (la comida sale de la despensa).
+
+**Cambio de huella.** Sin criados, `stateHash` y los bytes del archivo son los de antes del módulo (probado con y sin mundo, `crianza.test.ts`, y a 12 y 120 días contra main a5b3cdb con el saber de antes). Lo que sí cambia la huella de todas las partidas son los tres saberes nuevos al final de `DESCUBRIMIENTOS` (el saber guarda y sortea por descubrimiento), como cualquier saber agregado.
+
+**Costo medido.** Seis criados con 500 colonos: 0,002 a 0,007 ms/tick con la máquina cargada (carga ≈ 11); el gancho de luz viva o guarda, ≈ 0,26 µs por consulta. Bloque con cinco criados, una doma y el velario: 371 bytes.
