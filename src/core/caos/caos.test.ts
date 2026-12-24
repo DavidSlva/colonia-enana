@@ -10,7 +10,7 @@ import { Tile } from "../map";
 import { Activity } from "../agents";
 import { registerSystems } from "../systems";
 import { stoneAgeSystemOf } from "../systems/stoneage";
-import { vistaOf, OBJ_ESTANTES } from "../systems/vista";
+import { vistaOf, OBJ_ESTANTES, OBJ_REPISA, OBJ_MUEBLE } from "../systems/vista";
 import { elaboracionOf } from "../elaboracion";
 import { Forma, Grado } from "../../content/formas";
 import { People } from "../people";
@@ -240,6 +240,29 @@ describe("D1: esquivar el fuego y salir a apagarlo (Ficha 19b)", () => {
     const b = corre(true);
     expect(b.ar).toEqual(a.ar);
     expect(b.h).toBe(a.h);
+  });
+});
+
+describe("lo que arde no queda pegado a la hoguera (repisa y muebles)", () => {
+  it("la repisa y el mueble nacen a 2 o 3 de la hoguera; la repisa pegada se aparta al día con su línea", () => {
+    const sim = campo();
+    const m = sim.map;
+    const vi = vistaOf(sim)!;
+    sim.stock.stone = 50;
+    sim.apply({ type: "hearth", x: 10, y: 10, z: 0 });
+    const h = m.idx(10, 10, 0);
+    const pegada = (i: number) => Math.max(Math.abs(m.xOf(i) - 10), Math.abs(m.yOf(i) - 10)) <= 1 && m.zOf(i) === 0;
+    const rep = vi.ponerCerca(OBJ_REPISA, 1, 3, true, h)!;
+    expect(rep).toBeTruthy();
+    expect(pegada(rep.pos)).toBe(false);
+    const mu = vi.ponerCerca(OBJ_MUEBLE, 1, 3, true, m.idx(11, 11, 0))!;
+    expect(pegada(mu.pos)).toBe(false);
+    // Una repisa de antes, pegada: al día siguiente se aparta.
+    expect(vi.moverObjeto(rep, m.idx(11, 10, 0))).toBe(true);
+    pasos(sim, TICKS_PER_DAY + 5);
+    const r2 = vi.objs.find((o) => o.t === OBJ_REPISA)!;
+    expect(pegada(r2.pos)).toBe(false);
+    expect(sim.log.some((l) => l.includes("Apartaron la repisa"))).toBe(true);
   });
 });
 

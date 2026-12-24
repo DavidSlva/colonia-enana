@@ -49,8 +49,8 @@ import { Esquivar } from "./esquivar";
 import { JOB_APAGAR } from "../systems/worktypes";
 
 export const CAOS_BLOB = "caos";
-/** 2: el incendio lleva quién salió, quién dejó lo suyo y quiénes apagaron (Ficha 19b); el 1 carga. */
-const FORMAT = 2;
+/** 1 (Ficha 19b agrega al incendio campos opcionales `es`, `dj`, `qa`, `qc`, `hq`: sin incendio, el bloque es el de antes). */
+const FORMAT = 1;
 /** Casillas encendidas a la vez como mucho. */
 export const FUEGO_MAX = 256;
 /** Manchas de ceniza a la vez y cuánto duran. */
@@ -86,7 +86,7 @@ export interface Incendio {
   ap: string;
   /** Dueños de las camas quemadas. */
   cd: number[];
-  /** Ficha 19b (FORMAT 2): quien salía de junto a la llama, de a dos [persona, desde dónde]; quienes dejaron su
+  /** Ficha 19b (opcionales, sin cambiar el FORMAT): quien salía de junto a la llama, de a dos [persona, desde dónde]; quienes dejaron su
    *  trabajo; quienes apagaron y con qué el primero; quienes se quemaron apagando. */
   es?: number[];
   dj?: number[];
@@ -118,7 +118,7 @@ interface CaosBlob {
 
 export function parseCaosBlob(buf: ArrayBuffer): CaosBlob | null {
   const d = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as CaosBlob;
-  if (d.f !== FORMAT && d.f !== 1) return null;
+  if (d.f !== FORMAT) return null;
   const ints = (v: unknown) => Array.isArray(v) && v.every((x) => Number.isInteger(x));
   if (![d.ar, d.ce, d.vi, d.fu, d.ro, d.ol, d.be, d.rc, d.su].every(ints) || d.ar.length % 2 || d.ce.length % 2 || d.vi.length % 2 || d.fu.length % 3 || d.su.length % 2 || d.be.length % 2)
     throw new Error("caos: bloque dañado");

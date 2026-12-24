@@ -42,7 +42,7 @@ import { obrasOf } from "./obras";
 import { saberOf } from "../saber";
 import { SKILLS } from "../people/api";
 import { ponerVistaGanchos } from "./vista-ganchos";
-import { FALTA_VERSE, OBJETO, TABLA, MUDAR_NO } from "../../content/vista";
+import { FALTA_VERSE, OBJETO, TABLA, MUDAR_NO, LEJOS_DEL_FUEGO } from "../../content/vista";
 import { SITIO2 } from "../../content/sitio";
 import { SKILL_LABEL } from "../people/api";
 
@@ -99,6 +99,9 @@ const MUDAR: Readonly<Record<number, [number, number, boolean]>> = {
   /** Enfermería (E1): el rincón del curandero, contra la roca (OBJ_CURA, abajo). */
   21: [2, 6, true],
 };
+/** Lo que arde y la colonia pone sola: no queda pegado a una hoguera si hay otro sitio (caos-b2). Cuánto resta. */
+const ARDE_JUNTO: ReadonlySet<number> = new Set([OBJ_REPISA, OBJ_MUEBLE]);
+const PEGADA_FUEGO = 1000;
 /** Ficha 15: qué tipo de obra es cada objeto para el plano de la colonia (`planoHook` de plano.ts). */
 const PLANO_TIPO: Readonly<Record<number, string>> = {
   [OBJ_TABLA]: "tabla",
@@ -651,6 +654,24 @@ export class Vista {
       this.rehacerOcupadas();
       this.version++;
     }
+    // La repisa que quedó pegada a una hoguera (puesta antes de esta regla, o la hoguera llegó después) se aparta si hay
+    // otro sitio. Los muebles no se mudan (la elaboración guarda su casilla): solo nacen lejos.
+    const hs = stoneAgeOf(sim)?.hearthPos ?? [];
+    if (hs.length)
+      for (const o of this.objs) {
+        if (o.t !== OBJ_REPISA || !this.pegadaAHoguera(o.pos, hs)) continue;
+        this.ocupadas.delete(o.pos);
+        const [rmin, rmax, wall] = MUDAR[o.t];
+        const to = this.lugar(hp >= 0 ? hp : o.pos, rmin, rmax, wall, o.t);
+        if (to < 0 || this.pegadaAHoguera(to, hs)) {
+          this.ocupadas.add(o.pos);
+          continue;
+        }
+        o.pos = to;
+        this.rehacerOcupadas();
+        this.version++;
+        sim.say(LEJOS_DEL_FUEGO.repisa);
+      }
     if (hp < 0) return; // sin fuego encendido no se arma nada nuevo (todo nace junto a la hoguera más vieja)
     const nuevo = (t: number, key: string, id: string, rmin: number, rmax: number, wall: boolean) => {
       if (this.objeto(t) || sab?.unlocked(key) !== true) return;
@@ -844,6 +865,7 @@ export class Vista {
    * para el sitio ideal (`sitioHook`: la tina lejos de las camas, el plano).
    */
   private lugar(hp: number, rmin: number, rmax: number, wall: boolean, t = 0): number {
+    const arde = ARDE_JUNTO.has(t) ? (stoneAgeOf(this.sim)?.hearthPos ?? []) : null;
     const tipo = PLANO_TIPO[t];
     const plano = tipo ? this.planoHook : null;
     const m = this.sim.map;
@@ -867,12 +889,26 @@ export class Vista {
         let score = (wall ? (walls > 0 ? 100 : 0) + Math.min(walls, 3) : walls === 0 ? 100 : 0) + (rmax - r) * 10 + (plano ? Math.trunc(plano(tipo, i) / 2) : 0);
         // El sitio ideal (sitio.ts): lo que el objeto necesita del sitio (la tina lejos de las camas); el plano va arriba, una vez.
         if (this.sitioHook) score += this.sitioHook(t, i);
+        // Lo que arde (la repisa, los muebles) no queda pegado a una hoguera si hay otro sitio: la chispa lo prende.
+        if (arde && this.pegadaAHoguera(i, arde)) score -= PEGADA_FUEGO;
         if (score > bestScore) {
           bestScore = score;
           best = i;
         }
       }
     return best;
+  }
+
+  /** ¿La casilla está pegada (a 1, mismo nivel) a alguna de las hogueras `hs`? */
+  private pegadaAHoguera(i: number, hs: readonly number[]): boolean {
+    const m = this.sim.map;
+    const plane = m.w * m.h;
+    const x = i % m.w, y = Math.floor((i % plane) / m.w), z = Math.floor(i / plane);
+    for (const h of hs) {
+      if (Math.floor(h / plane) !== z) continue;
+      if (Math.max(Math.abs((h % m.w) - x), Math.abs(Math.floor((h % plane) / m.w) - y)) <= 1) return true;
+    }
+    return false;
   }
 
   /**

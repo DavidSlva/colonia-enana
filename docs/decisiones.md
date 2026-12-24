@@ -4040,9 +4040,21 @@ Gestos con toques reales de dos dedos (CDP) en Pixel 7 y 384 px, en 3D y 2D: toq
 
 **Por qué.** El castigo queda con causa (cimiento 16): se quema quien se metió a apagar o quien no tenía por dónde salir, y la carta lo nombra. Mejor que RimWorld: no hay que dibujar una zona de la casa para que apaguen, y el que apaga necesita algo que se ve (el odre, el cántaro, la charca), así que el agua cerca de lo que arde es una decisión de dónde construir. Mejor que DF: la colonia no mira arder lo suyo ni camina hacia la llama.
 
-**Cambio de huella (`stateHash`).** Igual en partidas sin fuego (la capa y el gancho del paso son null, el gancho del sueño responde lo mismo, el trabajo de apagar no existe). Cambia solo con un incendio activo. El bloque "caos" pasa a FORMAT 2 (el incendio lleva `es`, `dj`, `qa`, `qc`, `hq`); el 1 carga. Guardar mientras apagan es igual a no guardar (prueba en `caos/caos.test.ts`).
+**Cambio de huella (`stateHash`).** Igual en partidas sin fuego (la capa y el gancho del paso son null, el gancho del sueño responde lo mismo, el trabajo de apagar no existe). Cambia solo con un incendio activo. El bloque "caos" sigue en FORMAT 1: el incendio lleva campos opcionales (`es`, `dj`, `qa`, `qc`, `hq`) que solo existen durante un fuego, así que una partida con el bloque y sin fuego guarda lo mismo que antes. El gancho del paso no entra al estado vivo (`skip` de "sistemas" en `systems/vivo.ts`): es un gancho y se rehace desde el bloque. Comprobado: `stateHash` a 20 días, semillas 2026, 7 y 31 (128 × 128 × 10, 7 colonos, clásico), igual que `origin/main` (4288519948, 538374398, 2141519673). Guardar mientras apagan es igual a no guardar (prueba en `caos/caos.test.ts`).
 
 **Costo.** La capa se rehace al cambiar la lista (≤ 256 casillas, ≤ 2304 con el anillo) por páginas; el paso mira la capa solo con fuego; la pasada de cada hora revisa hasta 200 pasos del camino de cada colono despierto y busca a quien apaga.
+
+## 2026-12-24 · Lo que arde no queda pegado a la hoguera: la repisa y los muebles (con D1)
+
+**Duda.** La colonia pone sola la repisa (`ponerCerca(OBJ_REPISA, 1, 3, …)` de la elaboración, `MUDAR` [1, 3] de `vista.ts`) y los muebles (junto a las camas, [1, 3]) a una casilla de la hoguera, y desde D1 la chispa los prende cada pocas semanas sin que el jugador los haya puesto ahí: en la tundra, 7 incendios de repisa en 4 años. El diseño ya pide la leña y los jergones "no pegados" a la hoguera (`docs/diseno.md`, construcción y sitio ideal). ¿Qué hacemos con la repisa y los muebles?
+
+**Qué hacen los dos juegos.** *RimWorld:* las chispas de una fogata solo prenden lo inflamable de alrededor y el jugador decide dónde va cada mueble; la comunidad aprende a no poner la fogata junto a la madera. *Dwarf Fortress:* el jugador coloca los muebles; el fuego que se come una sala de madera es casi siempre culpa de una colocación del jugador. En los dos, quien pone lo que arde junto al fuego es el jugador, y el castigo se lee como suyo.
+
+**Qué decidimos.** La misma regla que la leña y los jergones: lo que arde y la colonia pone sola (la repisa y los muebles) no queda a 1 casilla de una hoguera si hay otro sitio a 2 o 3 (en `Vista.lugar`, una casilla pegada a cualquier hoguera resta 1000 al puntaje: solo se elige si no hay otra). La repisa que ya quedó pegada (puesta antes de esta regla, o porque la hoguera se armó después) se aparta en la pasada del día con su línea en la barra ("Apartaron la repisa de la hoguera: pegada a ella, las chispas la prendían"). Los muebles solo nacen lejos: no se mudan solos porque la elaboración guarda su casilla (queda pendiente). Lo que el jugador mueve a mano (Mover del sitio ideal, `moverObjeto`) no cambia. La chispa de D1 sigue igual: si el jugador pega algo a la hoguera, arde, con su causa.
+
+**Por qué.** Cimiento 16 (ningún castigo sin causa propia): un incendio que nace de un lugar que eligió la colonia sin preguntar no es una decisión del jugador. Con la regla, el fuego de la repisa queda para cuando no hay otro sitio (la carta lo dice igual) o para lo que el jugador puso.
+
+**Cambio de huella.** Cambia en las partidas con repisa o muebles junto a una hoguera (lugar distinto desde que se ponen, y la repisa pegada se aparta). Sin ellos, igual. Las semillas 2026, 7 y 31 a 20 días dan la misma huella que `origin/main`.
 
 ## 2026-12-24 · Fase 10, tramo 10d: fuerza y agua
 
