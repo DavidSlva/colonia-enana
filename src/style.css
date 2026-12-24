@@ -1056,6 +1056,8 @@ article.spirit.dios { background: #33291f; }
 .salud { background: #2b231d; border: 1px solid #6a4a3a; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
 .salud .card-text, .salud .hint { margin: 4px 0; }
 
+/* Fase 9e: en qué anda la independencia de una hija (fila del 🏘 Pueblo). */
+.pb-indep { display: block; color: #e8a060; font-weight: 600; }
 /* Fase 9, tramo 9f: el aviso del choque (src/client/guerra-ui.ts, choqueHtml) y el panel ⚔ Guerra y paz. */
 #choque { position: fixed; left: calc(var(--sal) + 76px); right: calc(var(--sar) + 8px); top: calc(var(--hud-b) + 60px); z-index: 4; max-width: 420px;
   background: rgba(30, 18, 14, 0.97); border: 2px solid #b8402e; border-radius: 12px; padding: 6px 10px 8px; font-size: 13px; color: #f4ead8; }

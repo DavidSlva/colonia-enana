@@ -83,6 +83,7 @@ import { installLengua, parseIdiomaBlob } from "../idioma";
 import { installCronica, parseCronicaBlob } from "../cronica";
 import { installCaravanas } from "../comercio/caravana";
 import { installCiudades, parseCiudadesBlob, CIUDADES_BLOB } from "../ciudades";
+import { installIndependencia } from "../ciudades/independencia";
 import { CRONICA_BLOB } from "../cronica/api";
 import { installSociedad } from "../sociedad";
 import { installDioses } from "../dioses";
@@ -442,5 +443,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 9, tramo 9g (src/core/events/rarezas/guerra.ts): sucesos raros de guerra y la crónica de la guerra. Al final:
   // lee la guerra, la defensa, la campaña, la fauna y los dioses; su estado va dentro del bloque "rarezas".
   installRarezasGuerra(sim, st);
+  // Fase 9, tramo 9e (src/core/ciudades/independencia.ts): la independencia de las hijas y la guerra civil. Al final:
+  // envuelve el enlace de la campaña; su bloque "independencia" nace con la primera declaración.
+  installIndependencia(sim, st);
   return pf;
 }

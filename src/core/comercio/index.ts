@@ -1491,6 +1491,8 @@ export class Comercio {
     const n = this.fav.length;
     // El formato 1 (tramo 0) tenía 7 categorías: el hartazgo se pasa con la de vasijas en cero.
     const cats = d.f === 1 ? 7 : NUM_CATS;
+    // Fase 9e: un bloque de antes de que se sumara un clan (una ciudad que dormía): lo de los clanes nuevos, en cero.
+    if (Array.isArray(d.fav) && d.fav.length > 0 && d.fav.length < n) rellenarClanes(d, d.fav.length, n, cats, this.cul);
     if (d.fav?.length !== n || d.hz?.length !== n * cats || d.reg?.length !== n) return;
     this.fav.set(d.fav);
     for (let c = 0; c < n; c++) for (let k = 0; k < cats; k++) this.hz[c * NUM_CATS + k] = d.hz[c * cats + k];
@@ -1640,4 +1642,51 @@ export function installComercio(sim: Sim, invierno: () => number, fuente?: Fuent
 /** Tramo 2: la carta de lo que se debe dice a quién se lo piden (deuda heredada), si cabe en la carta. */
 function conPide(texto: string, pide: string): string {
   return texto.length + pide.length <= 230 ? texto + pide : texto;
+}
+
+// ─── Fase 9, tramo 9e: clanes que se suman a mitad de partida (una hija que se fue, `world.sumarClan`) ─────────────
+
+/**
+ * Hace crecer lo que el comercio guarda por clan hasta el largo de `world.clans` (después de `sumarClan`): cuentas y
+ * hartazgo en cero, sin regalo de bienvenida, y la cultura del clan nuevo generada como la de los demás (la de los
+ * viejos queda la guardada).
+ */
+export function crecerClanesComercio(co: Comercio): void {
+  const n = co.world.world.clans.length;
+  const m = co.fav.length;
+  if (n <= m) return;
+  const viejaCul = co.cul.slice();
+  const x = co as unknown as { fav: Int32Array; hz: Uint8Array; reg: Uint8Array; cul: Int8Array; tab: Uint8Array; mudos: Uint8Array; generarCultura(): void };
+  const crece = <T extends Int32Array | Uint8Array | Int8Array>(a: T, len: number, relleno = 0): T => {
+    const b = new (a.constructor as { new (n: number): T })(len);
+    if (relleno) b.fill(relleno);
+    b.set(a);
+    return b;
+  };
+  x.fav = crece(co.fav, n);
+  x.hz = crece(co.hz, n * NUM_CATS);
+  x.reg = crece(co.reg, n);
+  x.cul = crece(co.cul, n * 4, -1);
+  x.tab = crece(co.tab, n);
+  x.mudos = crece(co.mudos, n);
+  while (co.agr.length < n) co.agr.push([]);
+  x.generarCultura();
+  co.cul.set(viejaCul);
+  co.version++;
+}
+
+/** Rellena un bloque guardado con `m` clanes hasta `n` (la cultura nueva, la generada en `cul`). */
+function rellenarClanes(d: Record<string, unknown>, m: number, n: number, cats: number, cul: Int8Array): void {
+  const pad = (k: string, por: number, v: number | ((i: number) => number)) => {
+    const a = d[k];
+    if (!Array.isArray(a) || a.length !== m * por) return;
+    for (let i = m * por; i < n * por; i++) a.push(typeof v === "number" ? v : v(i));
+  };
+  pad("fav", 1, 0);
+  pad("hz", cats, 0);
+  pad("reg", 1, 0);
+  pad("cul", 4, (i) => cul[i]);
+  pad("tab", 1, 0);
+  pad("mu", 1, 0);
+  if (Array.isArray(d.agr) && d.agr.length === m) for (let i = m; i < n; i++) (d.agr as unknown[]).push([]);
 }
