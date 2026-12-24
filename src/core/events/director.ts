@@ -472,8 +472,9 @@ export class Director {
     const t = pend ? TEMPLATES.get(pend.t) : undefined;
     if (!pend || !t?.opciones || pend.o.length === 0) return 0;
     const cost = (k: number) => foodCost(t.opciones![pend.o[k]]?.efectos);
-    // C3: en clásico y Desquiciado la respuesta sola es la prudente aunque gaste comida.
-    if (cost(0) === 0 || !this.ctx.frenos.hambreFrena) return 0;
+    // C3 (un juego desquiciado): en clásico y Desquiciado llegan aunque haya hambre, pero la respuesta sola sigue siendo
+    // la prudente en las tres: la que menos comida cuesta (no recibir una boca más en plena hambruna).
+    if (cost(0) === 0) return 0;
     if (refresh) this.ctx.metrics.refresh();
     if (!this.famine()) return 0;
     let best = 0;

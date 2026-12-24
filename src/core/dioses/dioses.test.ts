@@ -146,6 +146,9 @@ describe("MD1 · la escalera: aviso con sus días, castigo espejo, expiar (T3 co
     sp.fa = FAVOR_ENOJADO + 5;
     mod.ofender("muerte", "Kud lleva cuatro días sin tumba.", -1);
     expect(sp.fa).toBeLessThanOrEqual(FAVOR_ENOJADO);
+    // Margen: una señal buena ese mismo día (una bandada que los devotos leen como su mano) no debe contentarlo antes
+    // del aviso; con el director de clásico de un juego desquiciado (2026-12-24) la semilla 8 la tiene ese día.
+    sp.fa = Math.min(sp.fa, FAVOR_ENOJADO - 25);
     step(1);
     const aviso = sim.cards.find((c) => c.source === "dios:aviso:muerte");
     expect(aviso).toBeDefined();

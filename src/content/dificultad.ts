@@ -258,7 +258,8 @@ export function dificultadDeDureza(dureza: string | undefined): DificultadId {
  *  - `espiralPct`: % del peso de los eventos personales y sociales malos con el ánimo medio bajo −25 (C2; 0 = cortan,
  *    como antes; 100 = no existe el freno).
  *  - `setas`: la red de setas de los días de red de la dureza (C3): solo en calmo.
- *  - `hambreFrena`: en una hambruna no llega nadie y la respuesta sola no gasta comida (C3).
+ *  - `hambreFrena`: en una hambruna (o sin comida para el invierno) no llega nadie (C3). La respuesta sola de una carta
+ *    es en las tres la que menos comida cuesta (la prudente: no recibir una boca más en plena hambruna).
  *  - `eraFrenaMalas` / `eraFrenaAmenazas`: durante la crisis de cambio de era no salen malas / amenazas (C4).
  *  - `agruparHoras`: dos golpes que pausan en menos de estas horas van en una sola pausa: el segundo sale como
  *    "Mala noche: …" y no vuelve a parar el juego ("Solo lo importante pausa", meta de 6 pausas por hora).

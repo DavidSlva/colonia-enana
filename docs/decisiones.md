@@ -3844,7 +3844,8 @@ Gestos con toques reales de dos dedos (CDP) en Pixel 7 y 384 px, en 3D y 2D: toq
      | Dado por golpe (presupuesto ×0,5 a ×1,5, flujo del director) | no | sí | sí |
      | Ánimo medio < −25 (antiespiral) | corta malas personales y sociales | pesan la mitad | nada |
      | Red de setas en los días de red | sí | no | no (ni días de red) |
-     | En hambruna nadie llega; la carta sola no gasta comida | sí | no | no |
+     | En hambruna (o sin comida para el invierno) nadie llega | sí | no | no |
+     | En hambruna, la carta sin respuesta elige la que menos comida cuesta (la prudente) | sí | sí | sí |
      | Crisis de era frena | malas y amenazas | solo amenazas | nada |
      | Golpes juntos en una carta ("Mala noche: …", "Mal día: …") | no | 6 h | 6 h |
 
@@ -3885,7 +3886,7 @@ Gestos con toques reales de dos dedos (CDP) en Pixel 7 y 384 px, en 3D y 2D: toq
   6. **Lo que no cambia:** toda causa se lee después (la carta y la crónica), `MAX_PER_YEAR` (variedad), lo determinista (los dados salen del flujo del director) y el costo (el agrupar mira solo las cartas abiertas).
 - **Pruebas cuya meta era del diseño viejo** (reescritas con la regla nueva, una por una):
   - `events.test.ts`, antiespiral: corre en calmo; nueva prueba de clásico (pesa la mitad) y Desquiciado (no frena).
-  - `repeticion.test.ts`, REV3-09 hambruna: corre en calmo; nueva prueba de que en clásico llegan y la carta sola no frena.
+  - `repeticion.test.ts`, REV3-09 hambruna: la parte de "en hambruna no llega nadie" corre en calmo; en clásico la carta sola sigue eligiendo la que menos comida cuesta. *Primero probé que en clásico la carta sola eligiera la primera opción ("Recibirlos") aunque hubiera hambre; la batería lenta (run 51621619512, ECON-01 semilla 2: 3 muertes de hambre y 2 hambrunas) mostró que eso no es "la prudente" de la propuesta, sino recibir bocas en plena hambruna: volvió a la regla de antes.*
   - `exterior.test.ts`: la dureza del tercer nivel es `polvo_y_ceniza`.
   - `dioses/contrato.test.ts`, MD0: los avisos aflojables por dificultad (antes, todos puestos).
   - `criaturas/api.test.ts` y `grandes.test.ts`: los escalones con carta por dificultad; los callados no esperan sus mínimos.

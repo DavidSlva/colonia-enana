@@ -74,20 +74,14 @@ describe("REV3-09: hambruna (en calmo; un juego desquiciado, 2026-12-24: clásic
     void sim;
   });
 
-  it("C3 en clásico: en hambruna la carta sola elige la primera (la prudente) aunque gaste comida", () => {
-    const { ev } = colony(5);
+  it("C3 en clásico: en hambruna la carta sola sigue siendo la prudente (la que menos comida cuesta)", () => {
+    const { sim, ev } = colony(5);
     expect(ev.ctx.frenos.hambreFrena).toBe(false);
-    let vistas = 0;
-    for (const t of TEMPLATES.values()) {
-      const ops = t.opciones ?? [];
-      const spends = (k: number) => (ops[k]?.efectos ?? []).some((e) => e.tipo === "recurso" && e.recurso === "comida" && e.cantidad < 0);
-      if (!ops.length || !spends(0) || ops.every((_, k) => spends(k))) continue;
-      const pend = ev.ctx.st.pending;
-      const id = 900000 + pend.size;
-      pend.set(id, { t: t.id, a: [], o: ops.map((_, k) => k) } as never);
-      expect(ev.director.autoOption(id), t.id).toBe(0);
-      vistas++;
-    }
-    expect(vistas).toBeGreaterThan(0);
+    const t = TEMPLATES.get("social_migrantes")!;
+    const pend = ev.ctx.st.pending;
+    const id = 900000 + pend.size;
+    pend.set(id, { t: t.id, a: [], o: t.opciones!.map((_, k) => k) } as never);
+    sim.tick++;
+    expect(ev.director.autoOption(id)).toBe(1); // "Que sigan su camino"
   });
 });
