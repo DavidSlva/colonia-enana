@@ -289,6 +289,12 @@ export class SaberModule implements SaberApi {
    * descubrimientos; el avance de cada aprendiz se ve al cerrar el día). La pantalla rearma sus datos solo si cambió (AUD5-01). No se guarda ni entra en la huella.
    */
   version = 0;
+  /**
+   * "Magia y dioses", MD2: lo arcano (dominio "arcano") no se indaga ni lo saben los fundadores hasta que la colonia lo
+   * vio (la magia lo abre al exponerlo: un dios que despierta, un lugar que habla, un grabado de alguien con don). Sin
+   * el módulo de la magia, nunca. No se guarda (lo guarda la magia).
+   */
+  arcanoAbre: ((id: string) => boolean) | null = null;
 
   constructor(sim: Sim, people: People) {
     this.sim = sim;
@@ -558,7 +564,7 @@ export class SaberModule implements SaberApi {
     }
     for (let d = 0; d < D; d++) {
       const def = DEFS[d];
-      if (def.era !== "piedra_viva") continue;
+      if (def.era !== "piedra_viva" || def.domain === "arcano") continue; // MD2: lo arcano no lo trae nadie
       const adults = living.filter((p) => pe.ageOf(p) >= ADULT_AGE);
       if (def.common) for (const p of living) {
         if (pe.ageOf(p) >= COMMON_LEARN_AGE) this.setKnown(p, d);
@@ -1036,6 +1042,7 @@ export class SaberModule implements SaberApi {
   available(d: number): boolean {
     const st = this.state[d];
     if (st === SaberEstado.Sabido) return false;
+    if (DEFS[d].domain === "arcano" && !this.arcanoAbre?.(DEFS[d].id)) return false; // MD2: hasta que la colonia lo vio
     for (const g of REQ[d]) {
       let ok = g.length === 0;
       for (const r of g) if (this.state[r] === SaberEstado.Sabido) ok = true;

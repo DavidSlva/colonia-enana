@@ -12,6 +12,7 @@ import { elabUi } from "./elab-lazy";
 import { CONSTRUIR } from "../content/construir";
 import { sociedadTileHtml } from "./sociedad-ui";
 import { diosTileHtml } from "./dioses-ui";
+import { magiaTileHtml } from "./magia-ui";
 import { cuartoCurarHtml } from "./enfermeria-ui"; // Enfermería E5
 
 /** Color de la lente 🌱 según el % (el mismo que `lensColor` de render.ts, sin cargar el dibujante). */
@@ -87,6 +88,7 @@ export function tileCardHtml(t: TileMsg): string {
   if (t.dios) h += diosTileHtml(t.dios); // MD1: lo que ofendería a un dios despierto, antes del toque
   if (t.enfermeria) h += enfermeriaTileHtml(t.enfermeria); // enfermería E1
   if (t.cuartoCurar) h += cuartoCurarHtml(t.cuartoCurar); // enfermería E5 (E-V7): el cuarto de curar
+  if (t.magia) h += magiaTileHtml(t.magia, t.magia.pos); // MD2: la marca y el lugar de poder
   return h;
 }
 

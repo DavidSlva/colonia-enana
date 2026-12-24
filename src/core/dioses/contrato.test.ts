@@ -183,9 +183,12 @@ describe("MD0 · ganchos vacíos y funciones puras", () => {
     for (const g of GANCHOS_ARCANOS) expect(PREFIJOS_ARCANOS.some((p) => (g + ":").startsWith(p)), g).toBe(true);
   });
 
-  it("el dominio arcano está al final de DOMINIOS y ningún saber lo usa todavía", () => {
+  it("el dominio arcano está al final de DOMINIOS y sus saberes (MD2) son raros y quedan fuera de la historia", () => {
     expect(DOMINIOS[DOMINIOS.length - 1]).toBe(DOMINIO_ARCANO);
-    expect(DESCUBRIMIENTOS.some((d) => d.domain === DOMINIO_ARCANO)).toBe(false);
+    // MD2 los usa: La palabra que pide, Velar, La marca tallada y Las runas que sostienen, siempre raros.
+    const arc = DESCUBRIMIENTOS.filter((d) => d.domain === DOMINIO_ARCANO);
+    expect(arc.map((d) => d.id)).toEqual(["palabra_que_pide", "velar", "marca_tallada", "runas_sostienen"]);
+    for (const d of arc) expect(d.rare, d.id).toBe(true);
   });
 });
 

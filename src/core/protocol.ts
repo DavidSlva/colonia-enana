@@ -44,7 +44,9 @@ export type PlayerCommand =
   /** "Enfermería y zonas", Z1 (src/core/zonas): las órdenes de zonas y destinos (las valida `ordenZonaValida`). */
   | import("./zonas/api").OrdenZona
   /** Fase 9, tramo 9b: el panel 🛡 Defensa. */
-  | Extract<Command, { type: "defensa" }>;
+  | Extract<Command, { type: "defensa" }>
+  /** "Magia y dioses", MD2: el ajuste de lo arcano, borrar una marca, "Que vele". */
+  | Extract<Command, { type: "magia" }>;
 
 export type ToSim =
   /**
@@ -398,6 +400,8 @@ export interface TileMsg {
   enfermeria?: { titulo: string; texto: string; acciones: string[]; k: number };
   /** Enfermería E5 (ficha E-V7): el cuarto de curar de la casilla con su grado, camas limpias y lo que le falta. */
   cuartoCurar?: import("./enfermeria/api").CuartoCurarVista;
+  /** "Magia y dioses", MD2: las marcas y el lugar de poder de la casilla, en líneas; `marca` si hay una que se puede borrar. */
+  magia?: { lineas: string[]; marca: boolean; pos: number };
 }
 
 /** Respuesta a la vista previa del menú 🔨 (query "construir"): el rectángulo pedido y lo que pasaría. */
@@ -895,6 +899,8 @@ export interface PersonMsg {
   linaje?: string | null;
   /** Enfermería E1: la ficha de salud (herida, quién la atendió y cómo, riesgo, lugar en la fila) o ausente si está sano. */
   salud?: import("./enfermeria/api").HeridoVista;
+  /** "Magia y dioses", MD2: el don, la hondura con su causa, lo arcano que sabe y si se le puede pedir que vele. */
+  magia?: import("./magia").MagiaFicha;
 }
 
 /** Fase 6g: la tarjeta de una pieza (src/core/elaboracion `piezaVista`). */
@@ -950,6 +956,8 @@ export interface PantheonMsg {
   escepticos: number;
   /** "Magia y dioses" (MD1): los dioses despiertos y lo que les falta a los que juntan días; sin dioses, ausente. */
   dioses?: DiosesPanel;
+  /** "Magia y dioses", MD2: lo arcano (ajuste, quienes lo usan, marcas, lugares), solo desde el primer uso. */
+  magia?: import("./magia").MagiaPanel;
 }
 
 type DiosesVistaP = import("./dioses/api").DiosesVista;
@@ -1076,6 +1084,8 @@ export interface TresFoto {
   ms: number;
   /** "Magia y dioses" (MD5): altares, luces y avatar de los niveles pedidos. Ausente hasta MD1/MD5. */
   dioses?: import("./dioses/api").DiosesFoto;
+  /** "Magia y dioses" (MD2 → MD5): marcas, lugares de poder y quienes usan lo arcano de los niveles pedidos. */
+  magia?: import("./magia").MagiaFoto;
 }
 
 /**

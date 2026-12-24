@@ -12,6 +12,7 @@ import { guerraTres } from "./guerra-vista";
 import { demoCampana } from "./campana-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
 import { diosesOf } from "../core/dioses";
+import { magiaOf } from "../core/magia";
 import { sociedadOf } from "../core/sociedad";
 import { demoSociedad } from "./sociedad-demo";
 import { Sim, CARD_TIMEOUT, type SimEvent } from "../core/sim";
@@ -422,6 +423,8 @@ function snapshot(): void {
     snap.tres = tresFoto(tres, m, (id) => sim!.agents.pos[id], tAg, AGENT_STRIDE, A_ID, faunaAt, hearthsAt);
     const dz = diosesOf(sim!); // MD1 → MD5: altares, luces y avatar del nivel pedido
     if (dz && dz.st.dioses.length) snap.tres.dioses = dz.foto(tz0, tz1);
+    const mgz = magiaOf(sim!); // MD2 → MD5: marcas, lugares de poder y quienes usan lo arcano
+    if (mgz?.activo) snap.tres.magia = mgz.foto(tz0, tz1);
   }
   // Z1 ("Enfermería y zonas"): las zonas y destinos del jugador (lo dibuja Z2), solo cuando cambian.
   const zon = zonasOf(sim);
@@ -802,7 +805,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (msg.what === "hitos") post({ type: "hitos", list: hitosView(sim) });
       else if (msg.what === "tradition") post({ type: "tradition", ...traditionView(sim) });
       else if (msg.what === "sociedad") post({ type: "sociedad", view: sociedadOf(sim)?.view() ?? null });
-      else if (msg.what === "pantheon") post({ type: "pantheon", ...pantheonView(sim), ...diosesPanel(sim) });
+      else if (msg.what === "pantheon") post({ type: "pantheon", ...pantheonView(sim), ...diosesPanel(sim), ...(magiaOf(sim)?.activo ? { magia: magiaOf(sim)!.vista() } : {}) });
       else if (msg.what === "graves") post({ type: "graves", list: gravesOf(sim) });
       else if (msg.what === "world") {
         const mod = worldOf(sim);
@@ -844,6 +847,15 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (!sim || !["comprar", "paz", "prenda", "boda"].includes(msg.act) || !Number.isInteger(msg.clan)) break;
       sim.apply({ type: "guerra", act: msg.act, clan: msg.clan });
       afterCommand();
+      break;
+    case "magia":
+      // "Magia y dioses", MD2: el ajuste de lo arcano, borrar una marca, "Que vele" (lo valida src/core/magia).
+      if (!sim) break;
+      if (msg.act === "ajuste" && Number.isInteger(msg.n)) sim.apply({ type: "magia", act: "ajuste", n: msg.n });
+      else if (msg.act === "borrar" && Number.isInteger(msg.pos)) sim.apply({ type: "magia", act: "borrar", pos: msg.pos });
+      else if (msg.act === "vigilia" && Number.isInteger(msg.persona)) sim.apply({ type: "magia", act: "vigilia", persona: msg.persona });
+      afterCommand();
+      if (inspected !== null) sendPerson();
       break;
     case "demo_enfermeria":
       // Enfermería E5, solo con `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts).
@@ -1628,6 +1640,9 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   if (plt) out.plano = plt;
   const diosT = diosesOf(s)?.tarjeta(i); // MD1: lo que ofendería a un dios despierto, antes del toque
   if (diosT) out.dios = diosT;
+  const mgT = magiaOf(s); // MD2: la marca y el lugar de poder de la casilla
+  const mgL = mgT?.tarjeta(i);
+  if (mgL?.length) out.magia = { lineas: mgL, marca: mgT!.st.marcas.some((x) => x.i === i), pos: i };
   const enfT = enfermeriaOf(s)?.tarjetaEn(i); // enfermería E1: la cama de curar o lo pedido
   if (enfT) out.enfermeria = enfT;
   // Enfermería E5 (E-V7): el cuarto de curar de la casilla, con su grado y lo que le falta.
@@ -2016,6 +2031,7 @@ function sendPerson(): void {
     manos2: dead ? undefined : elaboracionOf(sim!)?.fichaTramo2(agent), // fase 6g, tramo 2
     linaje: linajeDe(sim, person), // fase 8d
     salud: dead ? undefined : (enfermeriaOf(sim)?.ficha(person) ?? undefined), // enfermería E1
+    magia: dead ? undefined : (magiaOf(sim)?.ficha(person) ?? undefined), // MD2: don, hondura y "Que vele"
   });
 }
 

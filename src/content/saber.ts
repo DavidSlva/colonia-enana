@@ -1026,6 +1026,86 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
       donde: ["interfaz"],
     },
   },
+  // "Magia y dioses", tramo MD2 (2026-12-24): las técnicas del Ruego, las Marcas y la Vigilia, del dominio "arcano".
+  // Ninguna se indaga sola mientras la colonia no la vio (`Saber.arcanoAbre` las cierra hasta su exposición: un dios
+  // que despierta, un lugar de poder que alguien con don oye, un grabado de alguien con don); ningún fundador las sabe;
+  // ninguna es clave. Fuera de la historia previa (FUERA_DE_HISTORIA).
+  {
+    id: "palabra_que_pide",
+    name: "La palabra que pide",
+    domain: "arcano",
+    era: "piedra_viva",
+    requires: [],
+    skill: "social",
+    minLevel: 1,
+    cost: 10,
+    unlocks: ["ruego"],
+    text: "Cómo pedirle a un dios despierto lo que hace falta, en su altar y con sus palabras.",
+    rare: true,
+    why: ["{n} se quedó en el altar hasta que el dios pareció escuchar."],
+    seVe: {
+      vista: "Quien la sabe y tiene don ruega solo en el altar cuando hace falta: la carta y la crónica dicen qué pidió y si el dios respondió; la ficha muestra su hondura.",
+      donde: ["interfaz"],
+      pendiente: "Los brazos alzados en el altar y la columna de luz del color del dios (MD5).",
+    },
+  },
+  {
+    id: "velar",
+    name: "Velar",
+    domain: "arcano",
+    era: "piedra_viva",
+    requires: [],
+    skill: "social",
+    minLevel: 0,
+    cost: 8,
+    unlocks: ["vigilia"],
+    text: "Pasar la noche despierto en un lugar que habla: lo que se piensa allí avanza.",
+    rare: true,
+    why: ["{n} volvió de una noche junto al lugar con la cabeza llena de ideas."],
+    seVe: {
+      vista: "La tarjeta del lugar de poder dice qué es y quién veló; la ficha, la hondura del que vela; la vigilia larga se pide desde la ficha (\"Que vele\").",
+      donde: ["interfaz"],
+      pendiente: "El que vela sentado con su halo y la partícula del lugar (MD5).",
+    },
+  },
+  {
+    id: "marca_tallada",
+    name: "La marca tallada",
+    domain: "arcano",
+    era: "asentamiento",
+    requires: [["piedra_pulida"], ["muescas"]],
+    skill: "artesania",
+    minLevel: 2,
+    cost: 14,
+    unlocks: ["marca_firmeza", "marca_frescor"],
+    text: "Un surco grabado que sostiene el techo o guarda fresca la despensa mientras dura.",
+    rare: true,
+    why: ["{n} grabó una muesca en la pared de la galería y el polvo dejó de caer."],
+    seVe: {
+      vista: "La colonia propone marcas con su carta; la tarjeta de la casilla dice qué marca es, quién la grabó, su tramo de desgaste y si late al revés.",
+      donde: ["interfaz"],
+      pendiente: "El surco que brilla en la pared del color de su marca (MD5).",
+    },
+  },
+  {
+    id: "runas_sostienen",
+    name: "Las runas que sostienen",
+    domain: "arcano",
+    era: "bronce_runas",
+    requires: [["marca_tallada"]],
+    skill: "artesania",
+    minLevel: 4,
+    cost: 20,
+    unlocks: ["marca_guarda", "marca_calma", "marca_hallazgo"],
+    text: "Las runas guardan el umbral, calman el sueño y muestran la veta.",
+    rare: true,
+    why: ["{n} juntó tres marcas en una y la piedra contestó."],
+    seVe: {
+      vista: "Las marcas de guarda, calma y hallazgo con su tarjeta; la de hallazgo dice a cuántos pasos está la veta.",
+      donde: ["interfaz"],
+      pendiente: "Las runas en el umbral, el dormitorio y la mina (MD5); se abre con la era del Bronce.",
+    },
+  },
 ];
 
 /**
@@ -1156,4 +1236,6 @@ export const FUERA_DE_HISTORIA: ReadonlySet<string> = new Set([
   "mano_que_para", "brazo_largo", "amansar", "velario", "seguir_zahorillo", "rastreo", "trampa_foso", "cera_sello",
   // "Enfermería y zonas", tramo E2: los saberes de curar.
   "hueso_derecho", "hilo_carne", "agua_hervida", "mirar_antes",
+  // "Magia y dioses", MD2: lo arcano.
+  "palabra_que_pide", "velar", "marca_tallada", "runas_sostienen",
 ]);

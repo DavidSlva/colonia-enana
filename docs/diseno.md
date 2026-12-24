@@ -4628,6 +4628,18 @@ MD0 y, encima, de MD1 solo el despertar, el poder en renglones, la ofensa de la 
 | Capturas | Pixel 7 y 384 px (toques ≥ 44 px), en el scratchpad de la tarea (nunca en `docs/`). |
 | Vista 3D | MD5 dibuja `Snapshot.tres.dioses` (`DiosesFoto`): altares con su estado (dormido, despierto, enfriado, profanado), luces y el avatar. |
 
+#### Ficha de vista MD2 · Lo arcano en la ficha, la tarjeta y el panel 🗿 (2026-12-22)
+
+| | |
+|---|---|
+| Dónde | Tres lugares que ya existen, nada nuevo en la barra: la pestaña Ánimo de la ficha (debajo de la salud), la tarjeta de casilla y el panel 🗿 (arriba de los espíritus). Todo en `src/client/magia-ui.ts`, que se carga con los paneles (`import()`). Antes del primer uso de lo arcano no aparece nada. |
+| Ficha | Franja "✶ Lo arcano · Don 72 (tiene don)", solo para quien tiene don, sabe algo arcano o lo usó. Si usó algo: la barra de hondura con su número (azul hasta 60, naranja hasta 85, rojo después), la causa en una línea ("Rogó a Brasaúna hace 2 días. Descansar en cama la baja 5 por noche.") y, pasado 60, "Le pesa lo hondo". "Sabe: La palabra que pide, Velar". Botón "🕯 Que vele" (44 px) si sabe velar y hay un lugar de poder hallado: saca la carta de la vigilia larga, que dice con qué hondura sale y su riesgo (`cartaHondura`). |
+| Tarjeta de casilla | "✶ Marca de firmeza · Marcada por Hilda, año 1 · Tramo 2 de 4"; si late al revés, la línea de lo que hará y el botón "🧽 Borrar la marca" (44 px). En un lugar de poder hallado: su nombre y lo que hace, y "cansado" o "apagado" si toca. |
+| Panel 🗿 | "✶ ¿Cuánto usan lo arcano?" con tres botones (Nada / Lo de siempre / Cuando aprieta, el elegido con borde) y su frase; debajo quienes lo usan (hondura y causa), las marcas (en naranja las que laten al revés) y los lugares de poder. |
+| Cartas | "Proponen una marca" (Grabarla / Aquí no / Ahora no), la marca que se gasta sin quien la repase, "Una marca late al revés" (la señal, días antes del daño), "Lo arcano se desbordó" con "Pesó: hondura 60, mano torpe…", "{dios} no responde" con el porqué. |
+| Capturas | Pixel 7 y 384 px (toques ≥ 44 px, sin desplazamiento horizontal), en el scratchpad de la tarea (nunca en `docs/`). |
+| Vista 3D | MD5 dibuja `Snapshot.tres.magia` (`MagiaFoto`): marcas (casilla, clase, tramo, invertida), lugares de poder (casilla, clase, vivo/cansado/apagado) y quien usa lo arcano hoy (colono, hondura, pose: ruega, vela o marca). |
+
 ## Vista 3D: modelos (2026-12-23, tramo 2 del paso a 3D)
 
 **Qué es.** David decidió el paso a 3D (*"Quiero que hagamos que sea 3d. Ya no sera in pixelart y deberia ser jugable en un pc con gpu"*, *"Pc y celular siempre y cuando alcance el celu"*). Esta ficha es la de los **modelos**: cada cosa que hoy se dibuja en 2D (render.ts, hecho-aparte.ts, agua-aparte.ts y agua-ui.ts, sociedad-draw.ts, plano-draw.ts, construir-draw.ts, trato-draw.ts y src/art/) tiene su modelo 3D, hecho por código (low-poly, sin texturas ni modelos copiados), con el mismo estado que muestra la vista 2D. El motor (rama `tres-motor`) los dibuja con el contrato `src/tres/modelos/api.ts`.
