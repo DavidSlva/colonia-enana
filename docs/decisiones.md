@@ -4167,6 +4167,7 @@ David aprobó la alternativa A con las cuatro respuestas recomendadas (*"Sí, co
 
 **Pendiente.** Los modelos 3D (10i, con `Snapshot.edades.vehiculos` y `caminos`), el efecto del carro de guerra en la campaña (hoy `carrosDeGuerra` solo los cuenta), el atropello y el descarrilamiento de la vagoneta, la narria como vehículo (sigue el +10 % de construir), quién tira en la tarjeta del corral y la herramienta de trazar en la pantalla.
 
+<<<<<<< HEAD
 ## 2026-12-24 · ECON-01: el jugador normal de playEcon responde «¿Nos asentamos?», y la crisis del paso que nadie responde no gasta comida a ciegas
 
 **Duda.** Con el paso de era con sentido, la carta «¿Nos asentamos?» elige sola «Todavía no» si nadie la responde. `playEras` la respondía (`strategyPaso`), pero `playEcon` no: el jugador "normal" de ECON-01 pagaba el precio de no asentarse (se fueron tres adultos jóvenes y los vecinos crecieron dos pasos) y en la semilla 2 la despensa quedó en 63,2 días por cabeza en el año 5 (más de 60).
@@ -4178,3 +4179,45 @@ David aprobó la alternativa A con las cuatro respuestas recomendadas (*"Sí, co
 - Al responder, la semilla 2 normal pasa por la transición y bajó a 9,9 días por cabeza en el otoño del año 2 (piso 10). La causa en el juego: las crisis del paso que nadie responde elegían siempre la primera opción, y la del saber en pocas manos («Darle aprendices y ración extra») gasta 10 de comida justo antes de las semanas flacas, aunque la colonia no lo necesite. Ahora la crisis del paso que nadie responde elige sola la opción que deja más lejos de su piso al medidor más apretado (empate, la primera), como quien lee los efectos (REV5-07): `autoCuidaSalud` en `src/core/eras/index.ts`. Con eso la semilla 2 queda en 31,7 10,6 30,2 40,7 38,1.
 
 **Por qué.** Las dos estrategias de prueba deben jugar igual lo mismo, o una prueba mide el precio de un descuido que no es suyo. Y la opción que se elige sola debe ser la que menos daña lo que ya está flojo: elegir la primera a ciegas era un sesgo del orden de las opciones, no una decisión del clan.
+=======
+## 2026-12-24 · Enanos más bonitos (cara, barba, gorro y cuerpo con forma)
+
+**Duda.** David pidió: "Me gustaría que los enanos tengan un diseño más bonito". Juega casi siempre en el celular (detalle bajo) y a veces en una PC con tarjeta de video (alto). El enano 3D era de cajas y conos: la cara casi no se leía a la distancia del celular, la barba era una cuña, el gorro un cono y no había cinturón, botas ni manos unidas al brazo.
+
+**Qué hacen los dos juegos.** *Dwarf Fortress:* letras o mosaicos de 2D; el enano se distingue por su descripción, no por su dibujo. *RimWorld:* cabeza y cuerpo de 2D vistos desde arriba, con ropa y pelo pintados encima. Ninguno resuelve lo nuestro (3D de pocas caras visto de lejos en un teléfono), así que el diseño es propio y no copia nada de ellos.
+
+**Qué decidimos** (`src/tres/modelos/colono.ts`, con tres primitivas nuevas en `geo.ts`: `torno`, `globo` y `placa`, y el cilindro `abierto`):
+1. **Proporciones de enano:** cabeza grande y redonda (esfera de pocas caras), tronco de torno ancho y bajo que se angosta hacia los hombros, piernas cortas.
+2. **Cara legible de lejos:** dos ojos oscuros y dos cejas del color de la barba (placas de 2 triángulos), nariz de papa color piel más rosada, orejas y bigote de dos puntas.
+3. **Barba con volumen:** un "manguito" de barba que abraza la quijada y, encima, la forma de cada persona según `dwarfLook`: larga (torno en punta), corta (mentón redondo), en horca (dos puntas) o en trenzas (dos trenzas con su cuenta).
+4. **Extremidades con forma:** brazos y piernas más gruesos arriba, botas con puntera (alto), manos siempre unidas al brazo (también en bajo), puño de manga en alto.
+5. **Gorro o capucha con borla:** el gorro de lana tiene banda, copa y borla; la capucha cae hacia atrás con su punta, su borla y una caperuza sobre los hombros. El pelo se ve solo cuando la cabeza está descubierta.
+6. **Ropa con cinturón y hebilla**, y calzas de un color propio de cada persona.
+7. **Variedad:** además de lo de `dwarfLook` (que no cambia: el 2D queda igual), cada persona tiene su ancho de hombros, su panza y su color de calzas (salen del id, deterministas).
+8. **Lo que va encima sigue en su lugar:** el esqueleto (hombros, caderas, cuello, `MANO_ARMA`) no cambió; se movieron el casco, la venda, la faja, el sudor, los ojos claros y las secuelas (parche, su cinta y la cicatriz) a la cara nueva, que quedó más adelante.
+
+**Presupuesto** (prueba "500 colonos" de `modelos.test.ts`, sin tocar sus topes de 900 alto y 450 bajo por colono):
+- antes: 600 por colono en alto y 304 en bajo;
+- ahora: unos 742 en alto y 369 en bajo. Un enano quieto típico usa de 295 a 365 triángulos en bajo (antes 220 a 342) y de 594 a 736 en alto (antes 464 a 604).
+- Para quedar bajo el tope se sacaron en alto el ruedo de la túnica, la suela, el pulgar y las bandas de las trenzas, y en bajo se usan ojos y cejas planos, puntas en vez de bolas y menos lados. Lo que no se ve a la distancia del celular (puntera de la bota, puño de manga, hebilla con volumen, lóbulo de la barba larga) va solo en alto.
+- Galería con 200 colonos: de 79 000 a 92 000 triángulos dibujados en bajo.
+
+**Por qué.** David quiere enanos con más carácter, y la cara es lo que da carácter. Se gastan unos 65 triángulos más por enano en el celular porque a la distancia del juego (unos 10 píxeles por enano) lo que se lee es la silueta del gorro, el color y la barba; los ojos y las cejas se ven al acercar la cámara. El tope del celular sigue con margen (369 de 450).
+
+**Registro de pruebas.** En la corrida de `src/tres` y `src/client` se pusieron más lentas pruebas de la interfaz que no dibujan enanos (MD5, E5, 9f, 7c, saber-data). La máquina estaba con carga 12 a 16 en 4 núcleos; corridas solas bajan (MD5 3,7 s, E5 2,2 s). "500 colonos" tardó 93 ms.
+
+## 2026-12-24 · El plano en frío (y la foto de las piezas de criatura)
+
+- **Duda:** la prueba "costo (cimiento 7)" de `plano.test.ts` fallaba a ratos en Actions (una de cada ocho corridas, sin cambios de código), y `piezas.test.ts` › "cuesta poco: la foto 3D y la materia del trato" falló en el deploy 51644253444 (a7e2beb) con 0,01265 ms contra 0,0100. ¿Costo real o medición en frío? (No es una duda de mecánica: Dwarf Fortress y RimWorld no aplican.)
+- **Causa, el plano:** `generar()` corre una vez por día, así que en el juego casi siempre corre sin optimizar. Medido en un proceso nuevo (primera llamada; `--trace-opt`, marcas de tiempo por tramo y solo el intérprete con `--no-opt --no-sparkplug --no-maglev`): `resumir` era una función grande con el bucle de las ~47 000 casillas de los tres niveles adentro; corría en el intérprete mientras el compilador de fondo la compilaba (13 a 25 ms en otro hilo, dos veces: una OSR y otra entera), y la máquina cargada le quitaba CPU. Después, `nota` (un `switch` con los siete tipos y un `add` por término) se compilaba con lo visto de los primeros tipos y se desoptimizaba al llegar a otro ("insufficient type feedback", y `vecinas` con "wrong call target" por recibir una función distinta cada vez). El costo caliente nunca cambió (~0,5 ms): lo que pagaba el juego era la primera pasada, de 15 a 35 ms con la máquina cargada.
+- **Causa, la foto de las piezas:** también en frío (los primeros 400 de los 2000 llamados medidos cuestan 5 a 40 µs cada uno; después, ~1,5 µs), agravada por lo que cada llamada creaba (un `Map`, el arreglo de pares, `sort` con closure). La materia del trato recorría los ~70 materiales en cada consulta.
+- **Qué cambió (el resultado es idéntico):**
+  - `systems/plano.ts`: las cuentas por parcela salen de un núcleo chico y monomórfico (`contarNivel`: una tabla de clases de casilla, un búfer `Int32Array` reusado entre niveles y días, la marca que pisa por tabla); las prohibidas de las obras, el cierre del resumen, la luz, el agua cerca y el humo van en funciones chicas del módulo, y el agua a 2 casillas no se mira si el nivel no tiene agua. El puntaje es una función por tipo en el módulo, sin closures ni objetos por parcela; `vecinas` usa una máscara de bits en vez de una función; la búsqueda solo suma y las dos causas se calculan solo para la parcela elegida (`causasDe`: la nota es función de la parcela y sus cuatro vecinas, y cada cambio rehace la de la parcela y sus vecinas, así que da lo mismo que guardarlas); la roca maciza sin suelo, escalera, huerto, agua ni zona vecina se descarta sin llamar a la nota.
+  - `criaturas/piezas.ts` (`piezasCriaturaFoto`): bits por agente en un búfer del módulo y los agentes tocados ordenados con el orden nativo del `Int32Array`, sin `Map` ni closure. `comercio/index.ts` (`AlmacenHoy.materia`): la lista de la materia que se da (dato fijo) se arma una vez.
+- **Medido** (máquina de los agentes con carga 10 a 14 en 4 núcleos; corridas intercaladas, 20 procesos por versión, escena de la prueba de costo: 500 enanos, R = 12):
+  - Primera pasada en frío: mediana 24 → 15 ms (mínimo 15 → 10); solo intérprete 11,0 → 8,4 ms; la suma de los tramos sin esperas, ~6 ms. CPU del proceso en la primera pasada (con el compilador de fondo) 23 → 14 ms.
+  - Lo que mide la prueba de siempre (mediana de las llamadas 2 a 13): 2,3 → 1,05 ms (peor de 20 procesos: 5,2 → 2,0 ms). Caliente (llamadas 25 a 30): igual, ~0,55 ms.
+  - Foto de las piezas en la prueba: 4 a 12,6 µs → ~3 µs (tope 10); caliente 1,5 → 0,8 µs. Materia del trato: 4 a 8 µs → 1 a 4 µs.
+- **Igual que antes:** la salida de `generar()` (el bloque serializado tras cada pasada) y el `stateHash` comparados entre la versión de main y la nueva: la escena de la prueba de costo con cuatro semillas, marcas que pisan y que no, prohibidas, un ⊘ Aquí no, agua nueva y ↺ Rehacer (30 pasadas cada una); mapas de 48 y 64 (la ventana sale del mapa por los cuatro lados); zonas del jugador (Aquí no, No pasar, Huerto); y seis partidas generadas (8 a 40 días): 301 líneas idénticas. Mutaciones a propósito (contar las marcas que no pisan, mover la luz, olvidar la veda) sí cambian la salida, así que la comparación las ve. La foto nueva contra la vieja en 5000 estados al azar de las piezas: idénticas.
+- **Pruebas:** la de costo de `plano.test.ts` queda igual (escena, tope y 12 llamadas). Nueva, más estricta y fiel al juego: `src/core/plano-frio.test.ts`, en su propio archivo (un proceso aparte, nada calentó el plano): la PRIMERA pasada < `perfLimit(12)` (30 ms en `npm test`) y la media de las cuatro siguientes < `perfLimit(4)`. Con la versión de antes falla (primera 16 a 38 ms, siguientes 12 a 14 ms); con la nueva, 8 a 14 ms y 2 a 4 ms.
+>>>>>>> origin/main
