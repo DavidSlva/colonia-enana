@@ -1181,3 +1181,7 @@ dl.atajos dt { font-weight: 700; color: #ffd36b; white-space: nowrap; }
   body.pc-col.sheet-open dialog.panel.columna { top: 50%; height: 50dvh; border-top: 2px solid #5a4a36; }
   body.pc-col.sheet-open:has(dialog.panel.columna[open]) #sheet { bottom: 50%; }
 }
+/* "Magia y dioses", MD3: el maldito en la ficha y las reliquias del panel 🗿. */
+.maldicion-ficha { border-left-color: #b48ad8; background: rgba(180, 138, 216, 0.08); }
+.maldiciones-panel { border-left-color: #e0a458; }
+.maldiciones-panel li.reliquia { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

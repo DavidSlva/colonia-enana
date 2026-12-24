@@ -4651,6 +4651,18 @@ MD0 y, encima, de MD1 solo el despertar, el poder en renglones, la ofensa de la 
 | Capturas | Pixel 7 y 384 px (toques ≥ 44 px, sin desplazamiento horizontal), en el scratchpad de la tarea (nunca en `docs/`). |
 | Vista 3D | MD5 dibuja `Snapshot.tres.magia` (`MagiaFoto`): marcas (casilla, clase, tramo, invertida), lugares de poder (casilla, clase, vivo/cansado/apagado) y quien usa lo arcano hoy (colono, hondura, pose: ruega, vela o marca). |
 
+#### Ficha de vista MD3 · Maldiciones y reliquias en la ficha, la tarjeta, las cartas y el panel 🗿 (2026-12-24)
+
+| | |
+|---|---|
+| Dónde | Lo que ya existe, nada nuevo en la barra: la pestaña Ánimo de la ficha (debajo de lo arcano de MD2), la franja naranja de la tarjeta de casilla (la de MD1), las cartas y el panel 🗿 (debajo de cada dios despierto). Todo en `src/client/maldiciones-ui.ts`, que se carga con los paneles (`import()`). Sin maldiciones ni reliquias no aparece nada. |
+| Ficha | Franja "☾ Maldito: El Desvelado" con el porqué en una línea ("Quitó el altar de Bruma sin rito de despedida, por orden tuya.") y "Se levanta: …" (lo que la levanta en su caso: rehacer el altar, devolver la reliquia o un voto). Si la colonia ya lo sabe: "La colonia lo sabe" y, si lo apartaron, "Apartado". |
+| Tarjeta de casilla | En el altar de un dios despierto, la franja naranja de MD1 suma: "Caerá una maldición sobre quien lo haga." (antes del toque). |
+| Cartas | **Maldición** (título "Maldición: El Seco"; quién, qué dios, por qué, "por orden tuya" si lo fue, qué hace y cómo se levanta; opciones "Prometer una reliquia" / "Dejarlo así"). **La colonia lo sabe** (tres noches de Desvelado, dos guisos agrios o dos noches del Mudado: "Apartarlo" / "Que siga entre todos"). **Consagrar** (tres toques: "Consagrarla" / "Otra pieza" / "Ahora no"). **Sacar la reliquia** (el aviso antes de la profanación: "Sacarla" / "Dejarla"). **Se levantó la maldición** (informativa). En Caótico, **nació con la maldición** (al nacer). |
+| Panel 🗿 | Debajo de cada dios despierto: "Reliquias" (nombre de la pieza, +5 de poder cada una, botón "Sacar" de 44 px que abre la carta del aviso) y el botón "✦ Proponer una reliquia" si hay una pieza con nombre libre; al final "☾ Malditos" (quién, cuál, qué dios, cómo se levanta). |
+| Capturas | Pixel 7 y 384 px (toques ≥ 44 px, sin desplazamiento horizontal), en el scratchpad de la tarea (nunca en `docs/`). |
+| Vista 3D | MD5 lee en `Snapshot.tres.dioses` (`DiosesFoto`) dos campos nuevos y opcionales: `malditos` (colono, maldición 0..2, especie del Mudado esta noche o −1: siempre de pie, manos grises, el cuerpo de la criatura) y `reliquias` (casilla del altar, tinta, cuántas: nichos con brillo). |
+
 ## Vista 3D: modelos (2026-12-23, tramo 2 del paso a 3D)
 
 **Qué es.** David decidió el paso a 3D (*"Quiero que hagamos que sea 3d. Ya no sera in pixelart y deberia ser jugable en un pc con gpu"*, *"Pc y celular siempre y cuando alcance el celu"*). Esta ficha es la de los **modelos**: cada cosa que hoy se dibuja en 2D (render.ts, hecho-aparte.ts, agua-aparte.ts y agua-ui.ts, sociedad-draw.ts, plano-draw.ts, construir-draw.ts, trato-draw.ts y src/art/) tiene su modelo 3D, hecho por código (low-poly, sin texturas ni modelos copiados), con el mismo estado que muestra la vista 2D. El motor (rama `tres-motor`) los dibuja con el contrato `src/tres/modelos/api.ts`.

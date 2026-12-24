@@ -46,7 +46,9 @@ export type PlayerCommand =
   /** Fase 9, tramo 9b: el panel 🛡 Defensa. */
   | Extract<Command, { type: "defensa" }>
   /** "Magia y dioses", MD2: el ajuste de lo arcano, borrar una marca, "Que vele". */
-  | Extract<Command, { type: "magia" }>;
+  | Extract<Command, { type: "magia" }>
+  /** "Magia y dioses", MD3: proponer una reliquia, pedir sacarla (la carta del aviso). */
+  | Extract<Command, { type: "reliquia" }>;
 
 export type ToSim =
   /**
@@ -901,6 +903,8 @@ export interface PersonMsg {
   salud?: import("./enfermeria/api").HeridoVista;
   /** "Magia y dioses", MD2: el don, la hondura con su causa, lo arcano que sabe y si se le puede pedir que vele. */
   magia?: import("./magia").MagiaFicha;
+  /** "Magia y dioses", MD3: "Maldito: {nombre}", por qué y cómo se levanta; ausente si no. */
+  maldicion?: import("./dioses/maldiciones").MaldicionFicha;
 }
 
 /** Fase 6g: la tarjeta de una pieza (src/core/elaboracion `piezaVista`). */
@@ -958,6 +962,8 @@ export interface PantheonMsg {
   dioses?: DiosesPanel;
   /** "Magia y dioses", MD2: lo arcano (ajuste, quienes lo usan, marcas, lugares), solo desde el primer uso. */
   magia?: import("./magia").MagiaPanel;
+  /** "Magia y dioses", MD3: malditos, reliquias y a quién se le puede proponer una; ausente sin nada de eso. */
+  maldiciones?: import("./dioses/maldiciones").MaldicionesPanel;
 }
 
 type DiosesVistaP = import("./dioses/api").DiosesVista;

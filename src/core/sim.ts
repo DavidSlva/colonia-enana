@@ -184,7 +184,13 @@ export type Command =
    */
   | { type: "magia"; act: "ajuste"; n: number }
   | { type: "magia"; act: "borrar"; pos: number }
-  | { type: "magia"; act: "vigilia"; persona: number };
+  | { type: "magia"; act: "vigilia"; persona: number }
+  /**
+   * "Magia y dioses", MD3 (src/core/dioses/reliquias.ts): proponer una reliquia al dios `dios` (sale la carta de
+   * consagrar) o pedir sacar la reliquia `pieza` (id estable de la elaboración; sale la carta del aviso).
+   */
+  | { type: "reliquia"; act: "proponer"; dios: number }
+  | { type: "reliquia"; act: "sacar"; pieza: number };
 
 /** Manejador de una orden, registrado por un módulo (sistemas, personas, eventos…). */
 export type CommandHandler = (sim: Sim, cmd: Command) => void;

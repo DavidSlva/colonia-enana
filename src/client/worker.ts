@@ -13,6 +13,7 @@ import { demoCampana } from "./campana-demo";
 import { DIFICULTADES, type DificultadId } from "../content/dificultad";
 import { diosesOf } from "../core/dioses";
 import { magiaOf } from "../core/magia";
+import { maldicionesOf } from "../core/dioses/maldiciones";
 import { sociedadOf } from "../core/sociedad";
 import { demoSociedad } from "./sociedad-demo";
 import { Sim, CARD_TIMEOUT, type SimEvent } from "../core/sim";
@@ -805,7 +806,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (msg.what === "hitos") post({ type: "hitos", list: hitosView(sim) });
       else if (msg.what === "tradition") post({ type: "tradition", ...traditionView(sim) });
       else if (msg.what === "sociedad") post({ type: "sociedad", view: sociedadOf(sim)?.view() ?? null });
-      else if (msg.what === "pantheon") post({ type: "pantheon", ...pantheonView(sim), ...diosesPanel(sim), ...(magiaOf(sim)?.activo ? { magia: magiaOf(sim)!.vista() } : {}) });
+      else if (msg.what === "pantheon") post({ type: "pantheon", ...pantheonView(sim), ...diosesPanel(sim), ...(magiaOf(sim)?.activo ? { magia: magiaOf(sim)!.vista() } : {}), ...maldicionesPanel(sim) });
       else if (msg.what === "graves") post({ type: "graves", list: gravesOf(sim) });
       else if (msg.what === "world") {
         const mod = worldOf(sim);
@@ -856,6 +857,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       else if (msg.act === "vigilia" && Number.isInteger(msg.persona)) sim.apply({ type: "magia", act: "vigilia", persona: msg.persona });
       afterCommand();
       if (inspected !== null) sendPerson();
+      break;
+    case "reliquia":
+      // "Magia y dioses", MD3: proponer una reliquia o pedir sacarla (lo valida src/core/dioses/reliquias.ts).
+      if (!sim) break;
+      if (msg.act === "proponer" && Number.isInteger(msg.dios)) sim.apply({ type: "reliquia", act: "proponer", dios: msg.dios });
+      else if (msg.act === "sacar" && Number.isInteger(msg.pieza)) sim.apply({ type: "reliquia", act: "sacar", pieza: msg.pieza });
+      afterCommand();
       break;
     case "demo_enfermeria":
       // Enfermería E5, solo con `?demo=enfermeria`: cuatro heridos de verdad con un curandero (src/client/enfermeria-demo.ts).
@@ -2032,6 +2040,7 @@ function sendPerson(): void {
     linaje: linajeDe(sim, person), // fase 8d
     salud: dead ? undefined : (enfermeriaOf(sim)?.ficha(person) ?? undefined), // enfermería E1
     magia: dead ? undefined : (magiaOf(sim)?.ficha(person) ?? undefined), // MD2: don, hondura y "Que vele"
+    maldicion: dead ? undefined : (maldicionesOf(sim)?.ficha(person) ?? undefined), // MD3: maldito, por qué y cómo se levanta
   });
 }
 
@@ -2202,3 +2211,9 @@ const criaturasFeed = new CriaturasFeed();
 
 // --- 8e, tramo C2 (vista de la crianza): `?demo=crianza` ---
 import { demoCrianza } from "./crianza-demo";
+
+/** "Magia y dioses", MD3: malditos y reliquias en el panel 🗿 (ausente sin nada de eso). */
+function maldicionesPanel(s: Sim): { maldiciones?: import("../core/dioses/maldiciones").MaldicionesPanel } {
+  const p = maldicionesOf(s)?.panel();
+  return p ? { maldiciones: p } : {};
+}
