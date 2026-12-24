@@ -15,7 +15,9 @@ const primer = (n: string) => n.split(" ")[0] ?? n;
 
 /** Lo que tiene, en pocas palabras: "Herida grave · Hueso roto". */
 export function queTiene(v: HeridoVista): string {
-  const que = v.mal ? MAL_NOMBRE[v.mal] : v.tramo === "muerte" ? FICHA.muerte : v.tramo === "fiebre" ? FICHA.fiebre : v.gravedad >= 1 ? FICHA.grave : FICHA.leve;
+  const herida = v.tramo === "muerte" ? FICHA.muerte : v.tramo === "fiebre" ? FICHA.fiebre : v.gravedad >= 1 ? FICHA.grave : FICHA.leve;
+  // E4: quien solo tiene un mal dice el mal; herido y enfermo, las dos cosas.
+  const que = v.mal ? (v.soloMal || v.enfermo === undefined ? MAL_NOMBRE[v.mal] : `${herida} · ${MAL_NOMBRE[v.mal]}`) : herida;
   return v.clase ? `${que} · ${CLASE_NOMBRE[v.clase]}` : que;
 }
 

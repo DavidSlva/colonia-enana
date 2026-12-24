@@ -141,6 +141,8 @@ export const MOMENTO = {
 
 /** El pedido de la colonia (E3): fantasma con su causa. */
 export const PIDE_RINCON = "{c} pidió un rincón para curar: {n} se hirió y no había dónde atenderlo";
+/** La enfermería temprana (2026-12-24): pedido antes del primer herido. */
+export const PIDE_RINCON_ANTES = "{c} pidió un rincón para curar: ya hay techo y comida, y mejor tenerlo listo antes del primer herido";
 
 /** Nombres de los objetos y del cuarto (E-V1, E-V2, E-V7). */
 export const NOMBRE = {
@@ -170,6 +172,7 @@ export const DICE = {
   rincon: (c: string) => `${c} armó el rincón del curandero: cuelga el primer musgo.`,
   cama: (c: string) => `${c} tendió una cama de curar, con la manta clara.`,
   lavada: "Lavaron la manta de la cama de curar.",
+  temprano: "Ya hay techo y comida: la colonia quiere un rincón para curar antes del primer herido.",
   primero: (n: string) => `Atenderán primero a ${n}.`,
   quitado: (que: string) => `Quitaron ${que}.`,
   noaqui: (que: string) => `⊘ Aquí no: ${que} irá a otro lado.`,
@@ -180,6 +183,7 @@ export const DICE = {
 
 /** Lo que se pide (E3) con su causa: el fantasma la dice en su tarjeta. */
 export const PIDE_CAMA = "{c} pidió una cama de curar: {n} se hirió y no había dónde tenderlo";
+export const PIDE_CAMA_ANTES = "{c} pidió una cama de curar junto al rincón, para tener dónde tender al primer herido";
 export const QUE = { rincon: "el rincón del curandero", cama: "una cama de curar" } as const;
 
 /** La tarjeta del rincón, de la cama y de su fantasma. */

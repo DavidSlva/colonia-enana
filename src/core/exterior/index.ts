@@ -224,6 +224,14 @@ export class Exterior {
   rencoresHook: RencoresHook | null = null;
   /** Desde qué tick llegan refugiados (el primer año, no: la colonia es nueva). No se guarda; las pruebas lo bajan. */
   refugioDesde = TICKS_PER_YEAR;
+  /** Enfermería E4: llegaron a quedarse personas del clan `clan` (los refugiados recibidos). Sin guardar. */
+  llegadaHook: ((pids: readonly number[], clan: number) => void) | null = null;
+
+  /** Enfermería E4: ¿hubo peste en el clan `c` en el último medio año? (solo mira) */
+  pesteReciente(c: number): boolean {
+    const now = this.sim.tick;
+    return this.hechos.some((h) => h.k === Clase.Peste && h.a === c && now - h.t <= 2 * TICKS_PER_SEASON);
+  }
   /**
    * Fase 9a (src/core/guerra): con la guerra instalada, la hueste sale solo si su clan está en guerra con nosotros
    * (`gate`, ninguna guerra sin la razón dicha y sin enviado), "No darles nada" llama al choque (`negar` devuelve true si
@@ -247,7 +255,7 @@ export class Exterior {
     return this.w.world.clans[c];
   }
 
-  private nombre(c: number): string {
+  nombre(c: number): string {
     return c < 0 ? "" : (this.w.world.clans[c]?.name ?? "?");
   }
 
@@ -890,6 +898,7 @@ export class Exterior {
       const spots = sim.freeSpotsNear(sim.map.w >> 1, 1, 0, o.n);
       const cl = this.clan(o.c);
       let n = 0;
+      const llegan: number[] = [];
       for (const pos of spots) {
         if (this.w.pop[o.c * 3 + 1] <= 0) break;
         if (people) people.newcomer(pos, { surname: cl.name, values: cl.values });
@@ -897,8 +906,10 @@ export class Exterior {
         this.w.pop[o.c * 3 + 1]--;
         this.w.migrants[o.c]++;
         sim.cronica?.record({ t: sim.tick, k: HechoTipo.Llegada, i: 1, a: sim.names.length - 1, s: cl.name });
+        llegan.push(sim.names.length - 1);
         n++;
       }
+      this.llegadaHook?.(llegan, o.c); // enfermería E4: los de un clan con peste pueden traer la tos
       this.w.relate(o.c, 8);
       const de = h ? huyenDe(h.k, this.nombre(h.a)) : "";
       const line = REFUGIO.cronica(n, clan, de);

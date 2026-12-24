@@ -19,7 +19,7 @@ import type { EventsCtx } from "./ctx";
 import { ROLE_INDEX, skillIndex } from "./conditions";
 import { fillText } from "./text";
 import { MAX_DYN_THOUGHTS, type Injury } from "./state";
-import { woundInflicted, anotarHerida } from "./heridas";
+import { woundInflicted, anotarHerida, enfermarDe } from "./heridas";
 import type { ClaseHerida } from "../enfermeria/api";
 import * as fx from "./mapfx";
 import { arrivalOrigin } from "../world";
@@ -155,6 +155,12 @@ export function applyEffect(ctx: EventsCtx, e: Efecto, run: EffectRun): void {
     case "pausa": {
       const p = role(e.a);
       if (p >= 0) st.rests.set(p, { u: ctx.tick + Math.round(e.dias * TICKS_PER_DAY), m: e.motivo });
+      break;
+    }
+    case "mal": {
+      // Enfermería E4: el mal con su causa (sin la enfermería, solo lo que ya hacía la plantilla).
+      const p = role(e.a);
+      if (p >= 0) enfermarDe(ctx.sim, p, e.mal, fillText(ctx, e.causa, run.actors, run.vars));
       break;
     }
     case "crisis": {
