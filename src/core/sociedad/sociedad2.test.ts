@@ -9,6 +9,7 @@ import { Sim } from "../sim";
 import { Tile } from "../map";
 import { registerSystems } from "../systems";
 import { People } from "../people/people";
+import { SKILLS } from "../people/api";
 import { F, V, NUM_FACETS, NUM_VALUES } from "../people/data";
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { HechoTipo } from "../cronica/api";
@@ -337,7 +338,7 @@ describe("fase 7, tramo 2: guardar y seguir, costo", () => {
         const pe = sim.people as People;
         if (day === 2)
           for (const p of ad) {
-            pe.skill[p * 8] = 20;
+            pe.skill[p * SKILLS.length] = 20;
             lo.setDevotion(p, 80);
           }
         if (day === 11) {
@@ -347,8 +348,8 @@ describe("fase 7, tramo 2: guardar y seguir, costo", () => {
           const fiel = ad.find((q) => q !== so.voz && !grupo.includes(q));
           for (const p of ad) {
             if (grupo.includes(p)) {
-              pe.skill[p * 8] = 0;
-              pe.skill[p * 8 + k2] = 20;
+              pe.skill[p * SKILLS.length] = 0;
+              pe.skill[p * SKILLS.length + k2] = 20;
             }
             lo.setDevotion(p, grupo.includes(p) ? 100 : p === so.voz || p === fiel ? 80 : 0);
           }
