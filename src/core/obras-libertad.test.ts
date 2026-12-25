@@ -60,7 +60,8 @@ describe("autonomía, tramo 7: Máxima libertad", () => {
       delJugador = 0,
       carta = false;
     const out: number[] = [];
-    for (let d = 0; d < 45; d++) {
+    // Hasta ver todo (el primer año como mucho): la grande espera a que haya piedra y manos.
+    for (let d = 0; d < 60 && !(aviso && fantasma && grande); d++) {
       dias(sim, 1);
       if (sim.cards.some((c) => c.source === "obra-larga:carta")) carta = true;
       for (const o of og.obras) {

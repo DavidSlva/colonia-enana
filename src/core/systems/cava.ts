@@ -688,7 +688,8 @@ export class Cava {
     }
     // Autonomía, tramo 7: en Máxima libertad, primero la cantera grande por el vano; si no cabe, la de siempre (y la
     // chica): nunca se baja de nivel por la grande.
-    if (t === SalaTipo.Cantera && !this.canteraGrande && !this.canteraChica && this.autonomia() >= Autonomia.Libertad) {
+    // Con hambre o sed, nunca la grande: esas manos van a la comida (semilla 5 de la prueba de 20 partidas).
+    if (t === SalaTipo.Cantera && !this.canteraGrande && !this.canteraChica && this.autonomia() >= Autonomia.Libertad && !this.frenada()) {
       this.canteraGrande = true;
       try {
         const g = this.buscarSala1(t, pie, abierto, mucho);
@@ -1469,7 +1470,7 @@ export class Cava {
     let aComer: boolean | undefined;
     const bajaAComer = () => {
       if (aComer === undefined) {
-        const ped = nivel === Autonomia.Mucho ? (this.pedirSala?.() ?? null) : null;
+        const ped = nivel >= Autonomia.Mucho ? (this.pedirSala?.() ?? null) : null;
         aComer = !!ped && PARA_COMER.has(ped.t) && !this.abierta(ped.t);
       }
       return aComer;
