@@ -306,8 +306,11 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // arcón), y al despertar en un dormitorio cavado manda su confort (lo vacío no castiga), así que la partida cambia a
     // propósito otra vez; detalle en docs/decisiones.md, entrada de la parte 2. Unida con guardar-salas (las hogueras del
     // día de las Grandes y las ranuras libres de la elaboración se guardan), cambian los bytes de esos bloques.
+    // Taller y despensa completos (2026-12-25, rama taller-despensa): el bloque "salas" pasa a FORMAT 3 (las piezas pueden
+    // ser tajos y anaqueles, formas que una versión anterior no conoce). En "Lo básico solos" no se equipan el taller ni
+    // la despensa, así que la partida es la misma: con FORMAT 2 la huella da los valores de antes; cambia solo ese byte.
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [2557990049, 1885406393, 1622715668];
+const HASHES_DE_HOY = [2696678544, 2468342552, 1227928405];

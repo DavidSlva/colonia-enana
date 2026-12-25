@@ -219,6 +219,8 @@ obj("Sala: mesa de piedra", "buena", 46, 11 * 8 + 2);
 obj("Sala: banco de piedra", "común", 46, 25 * 8 + 1);
 obj("Sala: lámpara de piedra", "fina", 46, 26 * 8 + 3);
 obj("Sala: arcón de piedra", "bueno", 46, 12 * 8 + 2);
+obj("Sala: tajo de piedra del taller", "común", 46, 27 * 8 + 1);
+obj("Sala: anaquel de piedra de la despensa", "fino", 46, 28 * 8 + 3);
 obj("Nicho con pieza de prueba", "vasija", 16, 7);
 obj("Montón de leña", "lleno", 19, 27);
 obj("Montón de leña", "casi vacío", 19, 4);

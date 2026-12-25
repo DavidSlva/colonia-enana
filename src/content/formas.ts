@@ -96,6 +96,12 @@ export const FORMAS: readonly FormaDef[] = [
   // FORMA_LAMPARA, abajo, con sus escalones en ESCALONES).
   { id: "asiento", nombre: "banco", plural: "bancos", art: "el", clase: "piedra", fam: 3, clave: "", uso: "se sientan a la mesa" },
   { id: "lampara", nombre: "lámpara", plural: "lámparas", art: "la", clase: "piedra", fam: 3, clave: "", uso: "alumbra la sala" },
+  // Taller y despensa completos (2026-12-25, systems/salas.ts; agregar al final): el tajo de piedra donde se apoya la
+  // pieza al tallar (lo hace la sala sin saber pulir; el banco de piedra pulida de la elaboración cuenta igual) y el
+  // anaquel de la despensa (losas sobre pilares que alejan la comida del suelo húmedo). Como el banco y la lámpara de
+  // las salas, no van a la repisa ni a la mano (FORMA_TAJO y FORMA_ANAQUEL, abajo).
+  { id: "tajo", nombre: "tajo", plural: "tajos", art: "el", clase: "piedra", fam: 3, clave: "", uso: "sostiene la pieza al tallar" },
+  { id: "anaquel", nombre: "anaquel", plural: "anaqueles", art: "el", clase: "piedra", fam: 3, clave: "", uso: "guarda la comida lejos del suelo" },
 ];
 /** Las formas de la enfermería (E2): índices de FORMAS. */
 export const FORMA_TABLILLA = 22, FORMA_MULETA = 23;
@@ -709,6 +715,8 @@ export const TROFEO_RASPA = {
 
 /** Las formas nuevas de las salas (índices de FORMAS): el banco para sentarse y la lámpara. */
 export const FORMA_ASIENTO = 25, FORMA_LAMPARA = 26;
+/** Taller y despensa completos (2026-12-25): el tajo del taller y el anaquel de la despensa. */
+export const FORMA_TAJO = 27, FORMA_ANAQUEL = 28;
 
 /** La clase de un material de objeto (lo que dice en qué escalón está una pieza). */
 export function claseDeMat(mat: number): FormaDef["clase"] {
@@ -747,6 +755,11 @@ export const ESCALONES: Readonly<Record<number, readonly EscalonDef[]>> = {
     { clase: "madera", saber: "muebles_madera", nombre: "de madera" },
   ],
   [FORMA_LAMPARA]: [{ clase: "piedra", saber: "", nombre: "cuenco de piedra" }],
+  [FORMA_TAJO]: [{ clase: "piedra", saber: "", nombre: "de piedra" }],
+  [FORMA_ANAQUEL]: [
+    { clase: "piedra", saber: "", nombre: "de piedra" },
+    { clase: "madera", saber: "muebles_madera", nombre: "de madera" },
+  ],
 };
 
 /** El escalón de una pieza por su forma y material (0 si la forma no tiene escalones o el material no está). */

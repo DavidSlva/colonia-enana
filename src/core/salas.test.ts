@@ -14,7 +14,7 @@ import { salasOf, SALAS_BLOB } from "./systems/salas";
 import { obrasOf } from "./systems/obras";
 import { autonomiaOf } from "./systems/autonomia";
 import { construirOf } from "./systems/construir";
-import { vistaOf, OBJ_SALA, OBJ_TUMBA, OBJ_VASIJAS } from "./systems/vista";
+import { vistaOf, OBJ_SALA, OBJ_TUMBA, OBJ_VASIJAS, OBJ_BANCO, OBJ_REPISA } from "./systems/vista";
 import { quehaceresOf } from "./systems/quehaceres";
 import { enfermeriaOf } from "./enfermeria";
 import { People } from "./people/people";
@@ -29,8 +29,9 @@ import { THOUGHT_INDEX } from "./people/data";
 import { MAX_THOUGHTS } from "./people/people";
 import { SalaTipo } from "../content/cava";
 import { Autonomia, CuartoFn, Tramo } from "../content/obras";
-import { Forma, FORMA_ASIENTO, FORMA_LAMPARA, Grado, comparaPieza, escalonDe, mejorEscalon, MAT_PIEDRA, MAT_MADERA } from "../content/formas";
-import { EQUIPO, PIEZAS_POR_SALA, ORDEN_SALAS, SUCIA_BAJO, CARACTER_SUYO } from "../content/salas";
+import { Forma, FORMA_ASIENTO, FORMA_LAMPARA, FORMA_TAJO, FORMA_ANAQUEL, Grado, comparaPieza, escalonDe, mejorEscalon, MAT_PIEDRA, MAT_MADERA } from "../content/formas";
+import { EQUIPO, PIEZAS_POR_SALA, ORDEN_SALAS, SUCIA_BAJO, CARACTER_SUYO, MUDA_TAMBIEN, CONSERVA_ANAQUELES } from "../content/salas";
+import { TallerTipo, TallerGrado } from "../content/obras";
 import { bloquesConocidos } from "./marco/remapeo-bloques";
 
 const run = (sim: Sim, n: number) => {
@@ -333,7 +334,10 @@ describe("salas equipadas, parte 2: las otras cuatro salas", () => {
     return sim;
   }
 
-  it("datos: el equipo de las cinco salas (como mucho cuatro, 10 piedras), el orden y lo que se muda", () => {
+  // Taller y despensa completos (2026-12-25): cambió el diseño, no lo que se exige del resto. El taller talla un tajo (2
+  // piedras) en vez de esperar el banco pulido y la despensa tiene dos anaqueles (1 piedra cada uno) en vez de esperar
+  // las vasijas: 14 piedras para las cinco salas (antes 10); las vasijas se siguen mudando a la despensa.
+  it("datos: el equipo de las cinco salas (como mucho cuatro, 14 piedras), el orden y lo que se muda", () => {
     let piedra = 0;
     for (const t of [SalaTipo.Comedor, SalaTipo.Dormir, SalaTipo.Taller, SalaTipo.Curar, SalaTipo.Despensa]) {
       const eq = EQUIPO[t]!;
@@ -341,9 +345,11 @@ describe("salas equipadas, parte 2: las otras cuatro salas", () => {
       expect(eq.reduce((n, d) => n + d.n, 0)).toBeLessThanOrEqual(PIEZAS_POR_SALA);
       piedra += eq.reduce((n, d) => n + d.n * d.piedra, 0);
     }
-    expect(piedra).toBe(10);
+    expect(piedra).toBe(14);
     expect(EQUIPO[SalaTipo.Dormir]!.map((d) => d.f)).toEqual([FORMA_LAMPARA, Forma.Arcon]);
-    expect(EQUIPO[SalaTipo.Despensa]!.map((d) => d.obj)).toEqual([OBJ_VASIJAS]);
+    expect(EQUIPO[SalaTipo.Despensa]!.map((d) => d.f)).toEqual([FORMA_ANAQUEL]);
+    expect(MUDA_TAMBIEN[SalaTipo.Despensa]).toContain(OBJ_VASIJAS);
+    expect(EQUIPO[SalaTipo.Taller]!.find((d) => d.f === FORMA_TAJO)?.tambien).toBe(OBJ_BANCO);
     expect(EQUIPO[SalaTipo.Curar]!.some((d) => d.cama)).toBe(true);
     expect(ORDEN_SALAS.slice(0, 2)).toEqual([SalaTipo.Comedor, SalaTipo.Dormir]);
   });
@@ -458,6 +464,10 @@ describe("salas equipadas, parte 2: las otras cuatro salas", () => {
       dentro = cv.hechaEn(vi.objeto(OBJ_VASIJAS)!.pos)?.t === SalaTipo.Despensa;
     }
     expect(dentro).toBe(true);
+    // Taller y despensa completos: la despensa queda cuidada con sus dos anaqueles (las vasijas se mudan, no bastan).
+    for (let k = 0; k < 10 * 24 && sa.piezasDe(desp.id).filter((p) => p.f === FORMA_ANAQUEL).length < 2; k++) run(sim, 50);
+    expect(sa.piezasDe(desp.id).filter((p) => p.f === FORMA_ANAQUEL).length).toBe(2);
+    expect(cv.hechaEn(vi.objeto(OBJ_VASIJAS)!.pos)?.t).toBe(SalaTipo.Despensa);
     quehaceresOf(sim)?.polvo.clear(); // el polvo de la cava baja un paso (otra prueba)
     expect(sa.confort(desp, false).tramo, sa.confort(desp, true).causas.join(" | ")).toBeGreaterThanOrEqual(Tramo.Cuidado);
     // La lámpara de una sala cuenta como luz (obras y enfermería la leen por el gancho).
@@ -562,4 +572,89 @@ describe("salas con hambre: primero la comida", () => {
     }
     expect(empezo).toBe(true);
   }, 180_000);
+});
+
+describe("taller y despensa completos (2026-12-25)", () => {
+  it("«Hacen mucho»: el taller talla su tajo (es la pieza del taller) y la despensa sus anaqueles (conservan); guardar y seguir", () => {
+    const w = generateWorld(5);
+    const sg = suggestSites(w)[0];
+    const sim = new Sim({ w: 128, h: 128, d: 10, colonists: 7, seed: 5, site: siteAt(w, sg.x, sg.y) });
+    registerSystems(sim, {});
+    run(sim, 12 * TICKS_PER_DAY);
+    sim.apply({ type: "autonomia", nivel: Autonomia.Mucho });
+    const cv = cavaOf(sim)!;
+    const sa = salasOf(sim)!;
+    const ob = obrasOf(sim)!;
+    const vi = vistaOf(sim)!;
+    sinFreno(sim);
+    const tajo = () => sa.piezas.find((p) => p.f === FORMA_TAJO);
+    const anaqueles = () => sa.piezas.filter((p) => p.f === FORMA_ANAQUEL).length;
+    for (let k = 0; k < 50 * 24 && !(tajo() && anaqueles() >= 2); k++) {
+      sim.stock.stone = Math.max(sim.stock.stone, 40);
+      run(sim, 50);
+    }
+    const tj = tajo();
+    expect(tj, "el tajo del taller").toBeTruthy();
+    expect(anaqueles()).toBe(2);
+    // Guardar y seguir con tajos y anaqueles puestos (antes de mirar: limpiar el polvo a mano no es del juego).
+    const b = loadSim(saveSim(sim));
+    registerSystems(b, {});
+    sinFreno(b);
+    expect(stateHash(b)).toBe(stateHash(sim));
+    run(sim, 2 * TICKS_PER_DAY);
+    run(b, 2 * TICKS_PER_DAY);
+    expect(stateHash(b)).toBe(stateHash(sim));
+    const tl = cv.hechaEn(tj!.pos)!;
+    expect(tl.t).toBe(SalaTipo.Taller);
+    // El tajo es la pieza del taller deducido (no un banco: el banco pulido se sigue pidiendo por su carta).
+    expect(ob.tajoHook?.(Int32Array.of(tj!.pos))).toBe(true);
+    const tt = ob.tallerDeOficio(TallerTipo.Tallado);
+    if (tt && cv.hechaEn(tt.pos)?.id === tl.id) {
+      expect(tt.pieza).toBe(true);
+      expect(tt.banco).toBe(false);
+      expect(tt.grado).toBeGreaterThanOrEqual(TallerGrado.Taller);
+    }
+    // La tarjeta del taller nombra el tajo; con la repisa (llega con el rincón) queda cuidado.
+    expect(sa.tarjeta(tl)!.tiene.join(" ")).toMatch(/tajo/);
+    if (vi.objs.some((o) => o.t === OBJ_REPISA && tl.celdas.includes(o.pos))) {
+      quehaceresOf(sim)?.polvo.clear();
+      expect(sa.confort(tl, false).tramo, sa.confort(tl, true).causas.join(" | ")).toBeGreaterThanOrEqual(Tramo.Cuidado);
+    }
+    // La despensa cuidada conserva: su gancho suma CONSERVA_ANAQUELES a lo que deja de pudrirse.
+    const desp = cv.hechas(SalaTipo.Despensa)[0];
+    quehaceresOf(sim)?.polvo.clear();
+    expect(sa.confort(desp, false).tramo, sa.confort(desp, true).causas.join(" | ")).toBeGreaterThanOrEqual(Tramo.Cuidado);
+    expect(sa.conservaSala()).toBe(CONSERVA_ANAQUELES);
+    const con = vi.conserva(0);
+    const gancho = vi.conservaSalaHook;
+    vi.conservaSalaHook = null;
+    expect(con - vi.conserva(0)).toBe(CONSERVA_ANAQUELES);
+    vi.conservaSalaHook = gancho;
+  }, 300_000);
+
+  it("el banco pulido que ya está en el taller vale por el tajo (no tallan otro) y la tarjeta lo nombra", () => {
+    const w = generateWorld(5);
+    const sg = suggestSites(w)[0];
+    const sim = new Sim({ w: 128, h: 128, d: 10, colonists: 7, seed: 5, site: siteAt(w, sg.x, sg.y) });
+    registerSystems(sim, {});
+    run(sim, 12 * TICKS_PER_DAY);
+    sim.apply({ type: "autonomia", nivel: Autonomia.Mucho });
+    const cv = cavaOf(sim)!;
+    const sa = salasOf(sim)!;
+    const vi = vistaOf(sim)!;
+    for (let d = 0; d < 40 && !cv.hechas(SalaTipo.Taller).length; d++) run(sim, TICKS_PER_DAY);
+    const tl = cv.hechas(SalaTipo.Taller)[0];
+    expect(tl).toBeTruthy();
+    const faltan = () => (sa as unknown as { faltanDe(s: unknown): number[] }).faltanDe(tl);
+    // Parar la fila cancela las tallas en marcha: lo que falta se mira sin el tajo a medio hacer.
+    sa.pararFila(true);
+    if (!sa.piezasDe(tl.id).some((p) => p.f === FORMA_TAJO)) {
+      expect(faltan()).toContain(FORMA_TAJO);
+      const libre = sa.destino(tl, -1);
+      expect(libre).toBeGreaterThanOrEqual(0);
+      expect(vi.ponerEn(OBJ_BANCO, libre, 2)).toBeTruthy();
+      expect(faltan()).not.toContain(FORMA_TAJO);
+    }
+    expect(sa.tarjeta(tl)!.tiene.join(" ")).toMatch(/banco de trabajo|tajo/);
+  }, 240_000);
 });

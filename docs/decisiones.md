@@ -5789,3 +5789,23 @@ Con el caos y las salas (parte 1) juntos en main, `mercado.test.ts` "guardar y s
 ## 2026-12-25 · El tope de 48 frena solo la obra larga (David)
 
 Con el tope de 48, contando salas, bajadas y canteras, cada adulto termina con unas 51 casillas cavadas (7 de 10 colonias pasan de 48). David decidió dejarlo así ("Sí, déjalo así"): el tope sigue frenando solo la obra larga, sin límite al total cavado por adulto.
+## 2026-12-25 · Taller y despensa completos (salas equipadas)
+
+**La duda.** David aprobó ("Las tres") subir el trabajo diario en "Hacen mucho" (meta 60 %). Una parte: a los 120 días ningún taller tenía su banco (la repisa sí llega con el rincón: en las siete semillas con taller ya estaba adentro) y la despensa esperaba a las vasijas de la alfarería (días 37 a 102). Medido en main antes del cambio: el banco de piedra pulida pide saber pulir (`herramienta_dura`), y a los 120 días solo 2 de 10 colonias lo sabían; ninguna lo tenía. ¿Qué equipo propio, sin depender de otro saber, y que sirva de verdad?
+
+**Qué hacen los dos juegos.**
+- **Dwarf Fortress**: el taller es un edificio que se construye con un bloque o una piedra cualquiera, sin saber previo; la comida se guarda en barriles y vasijas grandes, y lo que queda en el suelo lo come la alimaña. Los jugadores sufren que todo hay que pedirlo a mano.
+- **RimWorld**: el banco de trabajo se hace con madera o piedra desde el principio; el armario de herramientas suma velocidad a los bancos vecinos; los estantes ordenan y la comida se pudre salvo con frío. La queja: los muebles que mejoran no se ponen solos.
+
+**Qué decidimos.**
+1. **El taller talla su tajo**: un bloque de piedra (2 piedras, `FORMA_TAJO` 27) donde se apoya la pieza; no pide saber. Es la pieza del taller deducido (`Obras.tajoHook`): con la lámpara de la sala y la piedra a mano, el taller queda completo (+2 de lugar al tallar en vez de +1), que es lo que su tarjeta ya prometía. El banco de piedra pulida sigue siendo otra cosa: la elaboración lo pide por su carta mirando solo el banco de verdad (`TallerInfo.banco`), y si existe vale por el tajo en el equipo (`EquipoDef.tambien`) y se muda al taller.
+2. **La despensa tiene equipo propio**: dos anaqueles de piedra (losas sobre pilares, 1 piedra cada uno, `FORMA_ANAQUEL` 28). Las vasijas y los estantes se siguen mudando a la despensa (y la tarjeta los nombra), pero no hacen falta. Una despensa cuidada o digna conserva un 10 % más (`CONSERVA_ANAQUELES`, por `Vista.conservaSalaHook`): la comida no está en el suelo húmedo.
+3. Todo con los frenos de siempre: piedra que sobra de la reserva, `Salas.frenada()` (primero la comida), una pieza a la vez por cada cuatro adultos, como mucho cuatro por sala. En total 14 piedras para las cinco salas (antes 10). Nombres, textos y arte propios (3D, 2D e inventario).
+
+**Estado.** Bloque "salas" FORMAT 3: mismas filas, pero las piezas pueden ser formas que una versión anterior no conoce (el 1 y el 2 cargan igual; sin cambios en el remapeo). Guardar y seguir con tajos y anaqueles puestos da lo mismo (prueba nueva).
+
+**Pruebas que cambian (ninguna afloja lo que pide).** `salas.test`: los datos del equipo (14 piedras; la despensa con anaqueles; el tajo vale por el banco) y "lo que quedó afuera se muda": las vasijas se mudan igual, y la despensa queda cuidada cuando tiene sus dos anaqueles. Dos pruebas nuevas: el tajo y los anaqueles (pieza del taller, conserva, guardar y seguir) y el banco pulido que vale por el tajo. `eras-jugables`, huella antes del Bronce: cambia solo el byte del FORMAT (con FORMAT 2 da los valores de antes: en "Lo básico solos" no se equipan taller ni despensa).
+
+**Medido** ("Hacen mucho", semillas 1 a 10, días 30 a 120, partidas de `testing/trabajo.ts`, sobre main con el tope de 48): trabajo, mediana **43,6 %** de 10 colonias vivas (main sin este cambio: 42,0 %). El taller queda cuidado entre los días 25 y 53 (siete semillas; antes nunca pasaba de sencillo) y la despensa entre el 21 y el 38 (siete semillas; antes, entre el 37 y el 102, con las vasijas). Las semillas 5 y 9 no tienen taller ni despensa equipables (sin salas cavadas, o sin piedra que sobre) y la 7 abre la despensa sin piedra que sobre.
+
+**Por qué.** Lo que funciona en los dos juegos (el banco de trabajo y el lugar para la comida no esperan un saber avanzado; lo que guarda la comida sirve de verdad) sin lo que frustra (pedirlo a mano). El banco pulido y la alfarería siguen dando lo suyo, pero ya no traban la sala.

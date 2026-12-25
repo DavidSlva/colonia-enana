@@ -546,6 +546,8 @@ export interface TallerInfo {
   luz: boolean;
   material: boolean;
   pieza: boolean;
+  /** Tallado: si la pieza es el banco de la elaboración (sin él, `pieza` puede ser el tajo de la sala cavada). */
+  banco: boolean;
   /** Quién es su dueño (el rincón de tallado es de quien lo pidió) o -1. */
   dueno: number;
   cuarto: CuartoFn;
@@ -1403,6 +1405,8 @@ export class Obras {
   despertarHook: ((pid: number, bed: number) => boolean) | null = null;
   /** Salas equipadas, parte 2: ¿hay una lámpara de sala en estas casillas? (cuenta como luz). */
   luzHook: ((tiles: Int32Array) => boolean) | null = null;
+  /** Taller y despensa completos (2026-12-25): ¿hay un tajo de sala en estas casillas? (es la pieza del taller). */
+  tajoHook: ((tiles: Int32Array) => boolean) | null = null;
   /** Salas equipadas, parte 2: dónde va un rincón de tallado nuevo en el taller cavado con su lámpara (−1: lo de siempre). */
   rinconSalaHook: (() => number) | null = null;
   /** Salas equipadas, parte 2: la tarjeta de la sala equipada que contiene la casilla (la cama de un dormitorio). */
@@ -1532,10 +1536,13 @@ export class Obras {
     const propio = tipo === TallerTipo.Tallado ? fn === CuartoFn.Taller : fn === CuartoFn.Cocina;
     const luz = m.zOf(p) === 0 || tipo === TallerTipo.Cocina || (g !== null && (g.cerrado ? this.luzDe(g) > 0 : this.esCorro(p) || this.luzCerca(p)));
     const material = tipo === TallerTipo.Tallado ? this.piedraAMano() : this.crudoAMano();
-    let pieza = false;
+    let pieza = false,
+      banco = false;
     if (g && g.cerrado) {
-      if (tipo === TallerTipo.Tallado) pieza = this.bancoHook?.(g.tiles) ?? false;
-      else {
+      if (tipo === TallerTipo.Tallado) {
+        banco = this.bancoHook?.(g.tiles) ?? false;
+        pieza = banco || (this.tajoHook?.(g.tiles) ?? false);
+      } else {
         const vi = vistaOf(sim);
         if (vi) for (let k = 0; k < g.tiles.length && !pieza; k++) pieza = vi.objetoEn(g.tiles[k])?.t === OBJ_HORNO;
       }
@@ -1553,7 +1560,7 @@ export class Obras {
     if (dueno >= 0 && grado !== TallerGrado.Aire) nombre += ` ${TALLER.de(firstName(sim, dueno))}`;
     const texto = borde ? TALLER.borde : fn === CuartoFn.Revuelto || fn === CuartoFn.Comun || fn === CuartoFn.Familia ? TALLER.revuelto : "";
     const faltaTxt = falta.length ? TALLER.falta(joinY(falta.map((c) => def.cosas[c]))) : TALLER.completo;
-    return { tipo, pos: p, grado, lugar, falta, luz, material, pieza, dueno, cuarto: fn, nombre, texto, faltaTxt, lugarTxt: TALLER.lugar(lugar) };
+    return { tipo, pos: p, grado, lugar, falta, luz, material, pieza, banco, dueno, cuarto: fn, nombre, texto, faltaTxt, lugarTxt: TALLER.lugar(lugar) };
   }
 
   /** ¿Le llega a la casilla la luz de una hoguera encendida (HEARTH_RADIUS, mismo nivel)? */

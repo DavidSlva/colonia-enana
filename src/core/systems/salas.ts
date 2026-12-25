@@ -47,17 +47,21 @@ import { Autonomia, CALIDAD, CuartoFn, ObraTipo, Tramo, TallerTipo } from "../..
 import { SalaTipo, SALA_NOMBRE } from "../../content/cava";
 import {
   FORMAS, GRADOS, Grado, MATERIALES, MATERIAL_DE_MAT, MAT_PIEDRA, NUM_PTS, PTS_ANIMO, PTS_COSTUMBRE, PTS_HERR, PTS_LUGAR,
-  PTS_MAT, PTS_NIVEL, PTS_SUERTE, comparaPieza, escalonDe, gradoDe, ESCALONES, Forma, FORMA_LAMPARA,
+  PTS_MAT, PTS_NIVEL, PTS_SUERTE, comparaPieza, escalonDe, gradoDe, ESCALONES, Forma, FORMA_LAMPARA, FORMA_TAJO, FORMA_ANAQUEL,
 } from "../../content/formas";
 import { SKILL_ARTESANIA } from "./worktypes";
 import {
-  ADULTOS_POR_PIEZA, CARACTER_SUYO, CLASES_QUE_SE_HACEN, EQUIPO, ESPERA_MEJOR, FALTA_EQUIPO, GRADOS_PARA_CAMBIAR, MUDA_TAMBIEN, NO_TICKS,
+  ADULTOS_POR_PIEZA, CARACTER_SUYO, CLASES_QUE_SE_HACEN, CONSERVA_ANAQUELES, EQUIPO, NOM_MUDA, ESPERA_MEJOR, FALTA_EQUIPO, GRADOS_PARA_CAMBIAR, MUDA_TAMBIEN, NO_TICKS,
   ORDEN_SALAS, PIEZAS_POR_SALA, PONER_TICKS, SALAS, SUCIA_BAJO, type EquipoDef,
 } from "../../content/salas";
 
 export const SALAS_BLOB = "salas";
-/** FORMAT 2 (parte 2): la pieza guarda quién la hizo a su gusto (`suyo`) y la tarea, la mudanza (k 2) y su `suyo`. */
-const FORMAT = 2;
+/**
+ * FORMAT 2 (parte 2): la pieza guarda quién la hizo a su gusto (`suyo`) y la tarea, la mudanza (k 2) y su `suyo`.
+ * FORMAT 3 (taller y despensa completos, 2026-12-25): mismas filas; las piezas pueden ser tajos y anaqueles (formas 27 y
+ * 28), que una versión anterior no conoce. El 2 y el 1 cargan igual.
+ */
+const FORMAT = 3;
 /** Mudanzas (tarea k 2): `f` es el tipo de objeto de vista.ts, o una de estas. */
 const MUDA_CAMA = -2,
   MUDA_RINCON = -3;
@@ -214,8 +218,19 @@ export class Salas {
     } else if (d.cama) {
       const en = enfermeriaOf(this.sim);
       if (en) for (const c of en.camasPos()) if (s.celdas.includes(c)) n++;
-    } else for (const p of ps) if (p.f === d.f && p.suyo < 0) n++;
+    } else {
+      for (const p of ps) if (p.f === d.f && p.suyo < 0) n++;
+      if (d.tambien !== undefined) n += this.objsEn(s, d.tambien);
+    }
     return Math.min(d.n, n);
+  }
+
+  /** Cuántos objetos de vista.ts del tipo `t` hay en la sala. */
+  private objsEn(s: Sala, t: number): number {
+    const vi = vistaOf(this.sim);
+    let n = 0;
+    if (vi) for (const o of vi.objs) if (o.t === t && s.celdas.includes(o.pos)) n++;
+    return n;
   }
 
   /** Cuánto del equipo tiene la sala (lo hecho a gusto de alguien no cuenta: es de más). */
@@ -239,6 +254,33 @@ export class Salas {
       for (let k = 0; k < tiles.length; k++) if (tiles[k] === p.pos) return true;
     }
     return false;
+  }
+
+  /**
+   * Taller y despensa completos: ¿hay un tajo de sala en estas casillas? Para el taller deducido de obras.ts es su pieza
+   * (como el banco pulido): con la lámpara y la piedra a mano, el taller queda completo y suma al tallar.
+   */
+  tajoEn(tiles: ArrayLike<number>): boolean {
+    for (const p of this.piezas) {
+      if (p.f !== FORMA_TAJO) continue;
+      for (let k = 0; k < tiles.length; k++) if (tiles[k] === p.pos) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Taller y despensa completos: lo que deja de pudrirse (%) con una despensa cuidada o digna (sus anaqueles alejan la
+   * comida del suelo). Se mira cada vez (vista.ts lo suma a lo que conserva): nada guardado aparte.
+   */
+  conservaSala(): number {
+    const cv = cavaOf(this.sim);
+    if (!cv || !this.piezas.length) return 0;
+    for (const s of cv.salas) {
+      if (s.t !== SalaTipo.Despensa || cv.estadoSala(s.id) !== "hecha") continue;
+      if (!this.piezas.some((p) => p.sala === s.id && p.f === FORMA_ANAQUEL)) continue;
+      if (this.confort(s, false).tramo >= Tramo.Cuidado) return CONSERVA_ANAQUELES;
+    }
+    return 0;
   }
 
   /** El escalón más alto de la forma que la colonia sabe hacer y este módulo hace (parte 1: la piedra). */
@@ -421,6 +463,15 @@ export class Salas {
       const n = this.cuentaDef(s, d, ps);
       if (n > 0) tiene.push(SALAS.cuantos(n, this.nomDe(d).nombre, this.nomDe(d).plural, this.nomDe(d).art));
     }
+    // Taller y despensa completos: lo que se mudó sin ser del equipo (el banco pulido, los estantes, las vasijas).
+    const otros: number[] = [];
+    for (const d of this.equipoDe(s)) if (d.tambien !== undefined) otros.push(d.tambien);
+    for (const t of MUDA_TAMBIEN[s.t] ?? []) otros.push(t);
+    for (const t of otros) {
+      const n = this.objsEn(s, t);
+      const nm = NOM_MUDA[t];
+      if (n > 0 && nm) tiene.push(t === OBJ_ESTANTES ? `${nm.art === "la" ? "las" : "los"} ${nm.nombre}` : SALAS.cuantos(n, nm.nombre, nm.plural, nm.art));
+    }
     const falta = c.tramo >= Tramo.Digno ? [] : this.falta(s, ps, c.total, c.alDia, c.bello, c.mol);
     return { tramo: c.tramo, nombre: CALIDAD.tramo[c.tramo], tiene: tiene.length ? tiene : [SALAS.nada], falta, da: c.efecto };
   }
@@ -580,9 +631,12 @@ export class Salas {
     const nueva = (t: Tarea) => t.sala === s.id && t.k !== 2 && t.swap < 0;
     let hay = ps.length + this.tareas.filter(nueva).length;
     for (const d of this.equipoDe(s)) if (d.obj !== undefined || d.cama) hay += this.cuentaDef(s, d, ps);
+    // Taller y despensa completos: el banco pulido que ya está en el taller vale por el tajo (no se talla otro).
+    for (const d of this.equipoDe(s)) if (d.tambien !== undefined) hay += Math.min(d.n, this.objsEn(s, d.tambien));
     for (const d of this.equipoDe(s)) {
       if (d.obj !== undefined || d.cama) continue;
-      const ya = ps.filter((p) => p.f === d.f && p.suyo < 0).length + this.tareas.filter((t) => nueva(t) && t.f === d.f && t.suyo < 0).length;
+      const otros = d.tambien !== undefined ? this.objsEn(s, d.tambien) : 0;
+      const ya = otros + ps.filter((p) => p.f === d.f && p.suyo < 0).length + this.tareas.filter((t) => nueva(t) && t.f === d.f && t.suyo < 0).length;
       for (let j = ya; j < d.n && hay < PIEZAS_POR_SALA; j++, hay++) out.push(d.f);
     }
     return out;
@@ -612,6 +666,7 @@ export class Salas {
     }
     const objs: number[] = [];
     for (const d of this.equipoDe(s)) if (d.obj !== undefined) objs.push(d.obj);
+    for (const d of this.equipoDe(s)) if (d.tambien !== undefined) objs.push(d.tambien);
     for (const t of MUDA_TAMBIEN[s.t] ?? []) objs.push(t);
     for (const t of objs) {
       if (yaVa(t)) continue;
@@ -760,7 +815,9 @@ export class Salas {
     if (f === MUDA_RINCON) return `${SALAS.rincon.art} ${SALAS.rincon.nombre}`;
     for (const eq of Object.values(EQUIPO))
       for (const d of eq ?? []) if ((f === MUDA_CAMA && d.cama) || (f >= 0 && d.obj === f)) return `${d.nom?.art ?? "el"} ${d.nom?.nombre ?? "equipo"}`;
-    return f === OBJ_ESTANTES ? "los estantes" : "lo suyo";
+    if (f === OBJ_ESTANTES) return "los estantes";
+    const nm = f >= 0 ? NOM_MUDA[f] : undefined;
+    return nm ? `${nm.art} ${nm.nombre}` : "lo suyo";
   }
 
   /** Una vez por estación por sala, completa, sin hambre y sin nadie sin cama: la pieza que más mejora. */
@@ -1268,7 +1325,7 @@ export class Salas {
     if (o.t !== OBJ_SALA) {
       const s = cavaOf(this.sim)?.hechaEn(o.pos);
       if (!s || !EQUIPO[s.t]) return -1;
-      const es = this.equipoDe(s).some((d) => d.obj === o.t) || (MUDA_TAMBIEN[s.t] ?? []).includes(o.t);
+      const es = this.equipoDe(s).some((d) => d.obj === o.t || d.tambien === o.t) || (MUDA_TAMBIEN[s.t] ?? []).includes(o.t);
       return es ? this.destino(s, -1) : -1;
     }
     const p = this.piezas.find((x) => x.pos === o.pos);
@@ -1408,6 +1465,8 @@ export function installSalas(sim: Sim, st: SystemsState, pf: PathFinder): Salas 
     // Parte 2: el despertar en el dormitorio, la lámpara que alumbra y el rincón de tallado nuevo en el taller cavado.
     ob.despertarHook = (pid, bed) => sa.despertar(pid, bed);
     ob.luzHook = (tiles) => sa.luzEn(tiles);
+    // Taller y despensa completos: el tajo de la sala es la pieza del taller deducido (como el banco pulido).
+    ob.tajoHook = (tiles) => sa.tajoEn(tiles);
     ob.rinconSalaHook = () => sa.lugarRincon();
   }
   // Parte 2: la suciedad baja un paso (barrer sirve): la limpieza de los quehaceres, si están (se instalan después).
@@ -1439,6 +1498,8 @@ export function installSalas(sim: Sim, st: SystemsState, pf: PathFinder): Salas 
       sa.movido(o, desde);
       prevV?.(o, desde);
     };
+    // Taller y despensa completos: la despensa cuidada (sus anaqueles) conserva un poco más.
+    vi.conservaSalaHook = () => sa.conservaSala();
     const prevT = vi.tarjetaExtraHook;
     vi.tarjetaExtraHook = (o) => sa.tarjetaObj(o) ?? prevT?.(o) ?? null;
   }

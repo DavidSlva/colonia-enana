@@ -143,6 +143,21 @@ const J = juego(5, 256, {
     k.caja(0.78, 0.07, 0.46, 0xa8a296, { y: 0.36, z: -0.12 });
     k.caja(0.76, 0.05, 0.02, 0xd0cabe, { y: 0.2, z: 0.1, soloAlto: true, ao: false });
   }],
+  // Taller y despensa completos (2026-12-25): el tajo del taller (bloque bajo y ancho con la cara de arriba gastada y una
+  // muesca) y el anaquel de la despensa (dos losas sobre tres pilares contra la pared, con fardos y un cuenco).
+  tajoPiedra: [(k) => {
+    k.caja(0.56, 0.42, 0.5, PIEDRA, { vari: 0.08 });
+    k.caja(0.6, 0.06, 0.54, 0xa8a296, { y: 0.42 });
+    k.caja(0.5, 0.012, 0.44, 0xd0cabe, { y: 0.48, soloAlto: true, ao: false });
+    k.caja(0.12, 0.08, 0.2, 0x6e6a62, { x: 0.22, y: 0.44, z: 0.14, soloAlto: true, ao: false });
+  }],
+  anaquelPiedra: [(k) => {
+    for (const x of [-0.38, 0, 0.38]) k.caja(0.1, 0.74, 0.22, PIEDRA, { x, z: -0.32 });
+    for (const y of [0.28, 0.72]) k.caja(0.9, 0.06, 0.28, 0xa8a296, { y, z: -0.32 });
+    k.bola(0.1, 0xb89a62, { x: -0.2, y: 0.4, z: -0.32, s: [1.2, 0.8, 1], det: 0 });
+    k.bola(0.09, 0x8e7a4e, { x: 0.2, y: 0.39, z: -0.32, s: [1.1, 0.8, 1], det: 0, soloAlto: true });
+    k.cil(0.09, 0.06, 0.08, BARRO, { x: 0.18, y: 0.78, z: -0.32, lados: k.alto ? 8 : 5 });
+  }],
   llama: [(k) => k.cono(0.06, 0.14, 0xffb050, { ao: false, vari: 0 }), { mat: "brillo", sombra: false, max: 512 }],
   arcon: [(k) => {
     k.caja(0.76, 0.4, 0.44, MADERA, { z: -0.1 });
@@ -318,13 +333,14 @@ export function emitirObjeto(emitir: Emitir, tipo: number, x: number, y: number,
       return;
     }
     case 46: {
-      // Salas equipadas: n = tinte × 256 + forma × 8 + grado (mesa 11, arcón 12, banco 25, lámpara 26).
+      // Salas equipadas: n = tinte × 256 + forma × 8 + grado (mesa 11, arcón 12, banco 25, lámpara 26, tajo 27,
+      // anaquel 28).
       const f = (n >> 3) & 31, g = n & 7;
       if (f === 26) {
         en(0, 0, 0, I.lamparaPiedra);
         en(0, 0.62 + (alto ? Math.sin(t * 7 + x) * 0.015 : 0), -0.3, I.llama);
-      } else en(0, 0, 0, f === 11 ? I.mesaPiedra : f === 12 ? I.arconPiedra : I.asientoPiedra);
-      if (g >= 3 && alto && Math.sin(t * 1.5 + y) > 0.3) en(0.3, f === 11 ? 0.52 : 0.34, 0.1, I.brillo);
+      } else en(0, 0, 0, f === 11 ? I.mesaPiedra : f === 12 ? I.arconPiedra : f === 27 ? I.tajoPiedra : f === 28 ? I.anaquelPiedra : I.asientoPiedra);
+      if (g >= 3 && alto && Math.sin(t * 1.5 + y) > 0.3) en(0.3, f === 11 ? 0.52 : f === 28 ? 0.78 : f === 27 ? 0.5 : 0.34, 0.1, I.brillo);
       return;
     }
     case 16:

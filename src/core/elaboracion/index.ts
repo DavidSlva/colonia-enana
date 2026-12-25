@@ -992,7 +992,8 @@ export class Elaboracion {
   private quiereBanco(): boolean {
     if (!this.bancoSi) return false;
     const tl = obrasOf(this.sim)?.tallerDeOficio(TallerTipo.Tallado);
-    return !!tl && tl.grado >= TallerGrado.Taller && !tl.pieza;
+    // Taller y despensa completos: el tajo de la sala cavada no es un banco; el banco pulido se sigue pidiendo.
+    return !!tl && tl.grado >= TallerGrado.Taller && !tl.banco;
   }
 
   /**
@@ -1202,7 +1203,7 @@ export class Elaboracion {
     this.aprendiz(a, pid);
     this.hechas++;
     sim.people?.addThought(pid, "creo_algo");
-    if (tl && tl.grado >= TallerGrado.Taller && !tl.pieza && pos === tl.pos) this.sinBanco++;
+    if (tl && tl.grado >= TallerGrado.Taller && !tl.banco && pos === tl.pos) this.sinBanco++;
     if (f === Forma.Banco) this.ponerBanco(k, tl);
     if (enc) this.terminarEncargo(k, enc);
     // E17: la próxima pieza de quien pidió su prueba (de cualquier familia) es la pieza de prueba.
@@ -2139,7 +2140,7 @@ export class Elaboracion {
     }
     if (this.bancoSi || sim.tick < this.bancoNo || this.sinBanco < BANCO_PIDE || !this.sabe("herramienta_dura")) return;
     const tl = obrasOf(sim)?.tallerDeOficio(TallerTipo.Tallado);
-    if (!tl || tl.grado < TallerGrado.Taller || tl.pieza) return;
+    if (!tl || tl.grado < TallerGrado.Taller || tl.banco) return;
     const who = tl.dueno >= 0 ? tl.dueno : -1;
     const a = who >= 0 ? firstName(sim, who) : "Quien talla";
     this.bancoCard = sim.addCard({
