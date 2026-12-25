@@ -314,7 +314,9 @@ export function saveSim(sim: Sim): ArrayBuffer {
     "meta",
     enc.encode(JSON.stringify({ names: sim.names, log: sim.log, rngs: [...sim.rngs].map(([k, r]) => [k, r.getState()]), commandLog: sim.commandLog, cards: sim.cards, nextCardId: sim.nextCardId })),
   ]);
-  for (const [k, hook] of sim.saveHooks) parts.push([`b:${k}`, new Uint8Array(hook())]);
+  // En orden de nombre, como los recorre stateHash: un bloque que se registra a mitad de partida (los dioses desde MD7)
+  // queda en otro lugar del Map al cargar, y guardar y seguir debe dar el mismo archivo.
+  for (const k of [...sim.saveHooks.keys()].sort()) parts.push([`b:${k}`, new Uint8Array(sim.saveHooks.get(k)!())]);
   for (const p of mapParts(sim.map, baseOf(sim))) parts.push(p);
 
   // Cada parte comprimida aparte (y las largas, en trozos): el teléfono reescribe solo las que cambian.

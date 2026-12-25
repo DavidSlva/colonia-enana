@@ -375,7 +375,7 @@ export const THOUGHTS = [
   { id: "comio_bien", label: "Comió algo decente", mood: 3, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "comio_favorita", label: "Comió su plato favorito", mood: 8, duration: D, stack: 1, stackPct: 0, memory: null, pending: "comida variada (cocina)" },
   { id: "sin_comida", label: "No había nada que comer", mood: -8, duration: D, stack: 2, stackPct: 50, memory: "Los días de hambre", shift: [[F.generosidad, -2]] },
-  { id: "comio_mal", label: "Tuvo que comer algo asqueroso", mood: -4, duration: D, stack: 2, stackPct: 50, memory: null, pending: "comida variada (cocina)" },
+  { id: "comio_mal", label: "Tuvo que comer algo asqueroso", mood: -4, duration: D, stack: 2, stackPct: 50, memory: null },
   { id: "durmio_en_el_suelo", label: "Durmió en el suelo, sin lugar propio", mood: -4, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "durmio_bien", label: "Durmió en una buena cama", mood: 3, duration: D, stack: 1, stackPct: 0, memory: null },
   // Trabajo

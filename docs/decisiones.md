@@ -4745,6 +4745,15 @@ El salto del desierto entra con `caos-a` (dfa8965, «Un juego desquiciado»). Pe
 - **Queda:** la fuerza por enano desde el Hierro (la otra mitad de la regla 12) no entra en el medidor; el director casi no tiene sucesos normales desde el Bronce (sus plantillas son de las eras 1 y 2), así que en las eras 4 a 9 la vida diaria la llevan los tramos y sus sucesos raros.
 
 
+## 2026-12-25 · La publicación de la página fallaba: tres pruebas rotas en main
+
+**Duda:** "Publicar en GitHub Pages" corre `npm test` entero antes de publicar y falló en main desde los merges del 25 (MD7 en adelante): la página no mostraba lo nuevo. Fallaban tres pruebas; ninguna se aflojó.
+- **Guardar y seguir del metal (10a):** desde MD7 el bloque "dioses" puede registrarse a mitad de partida (al nacer el espíritu de la fragua). `saveSim` escribía los bloques en el orden del `Map` de `saveHooks`, y una partida cargada lo registra al instalar: mismo `stateHash` (que ya los recorre ordenados), distinto archivo. Arreglo de fondo: `saveSim` escribe los bloques en orden de nombre, como `stateHash`. La carga los lee por nombre, así que las partidas guardadas siguen cargando.
+- **AUD6-06 (crónica):** 11g mata con la causa "falta de aire", que no estaba en `DEATH_CAUSES`. Se agrega al final (los índices guardados no cambian), con sus frases en `F_MUERTE` y como muerte violenta en la crónica.
+- **#11 de personas:** el pensamiento "comio_mal" estaba marcado como pendiente y 11d ya lo emite (obreros sin comedor). Se le quita la marca y la prueba ya no lo espera en la lista de pendientes.
+
+**Lección para integrar:** la publicación depende de `npm test` completo. Antes de empujar a main hay que correr la suite rápida completa (o al menos las pruebas de auditoría que leen todo el código: `cronica.test.ts`, `people/auditoria.test.ts`, `saber.test.ts`, `src/content`) además de las del tramo.
+
 ## 2026-12-25 · Autonomía, tramo 1 "Destrabar": de quién es cada marca, la marca imposible, la comida y el rato libre
 
 **Duda:** el tramo 1 del diseño "Enanos que trabajan solos" (aprobado por David el 25 dic) pide que una marca tuya que nadie alcanza deje de congelar a la colonia, que la comida no trabe la cava y que la ficha muestre lo que hacen en el rato libre. Para eso cada marca tiene que saber de quién es: hoy una orden puesta por un sistema (la colonia que cava, el camino al agua, la mina de un gremio, las setas que trae la lluvia) contaba como tuya en `Cava.frenada`.
