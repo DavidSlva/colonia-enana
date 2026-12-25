@@ -38,7 +38,7 @@ function partida(o: { hechos?: boolean; forma?: string; dificultad?: DificultadI
 }
 
 describe("paso de era: datos", () => {
-  it("el Asentamiento pide 4 hechos y tiene 3 formas con lo que abren, cuestan y pierden; el Bronce se juega y es la última era (sin salida)", () => {
+  it("el Asentamiento pide 4 hechos y tiene 3 formas con lo que abren, cuestan y pierden; el Bronce se juega y tiene salida; la última es la de las Estrellas Profundas", () => {
     const a = ERAS_DEF[1];
     expect(a.pruebas.length).toBe(4);
     expect(a.formas.map((f) => f.id)).toEqual(["surcos", "comun", "mayores"]);
@@ -52,7 +52,9 @@ describe("paso de era: datos", () => {
     expect(b.pruebas.length).toBeGreaterThanOrEqual(3);
     expect(b.formas.length).toBeGreaterThanOrEqual(2);
     expect(b.pruebas.some((p) => p.medida.k === "gancho")).toBe(true);
-    expect(b.salida).toBe(false); // el Hierro todavía no está en ERAS
+    // Eras jugables (2026-12-25): el Hierro y las que siguen están en ERAS; la última era (sin salida) es la novena.
+    expect(b.salida).toBe(true);
+    expect(ERAS_DEF.map((e) => e.salida)).toEqual([true, true, true, true, true, true, true, true, false]);
   });
 });
 

@@ -31,9 +31,9 @@ import { THIRST_CARD_SOURCE } from "../systems/agua";
 import { climateOf } from "../systems/clima";
 import { HUNT_ALWAYS } from "../systems/stoneage";
 import { spoilageOf, keepPct } from "../systems/lugar";
-import { huertosOf, BOLLO } from "../systems/huertos";
+import { huertosOf, BOLLO, BARBA } from "../systems/huertos";
 import { aguaOf } from "../systems/agua";
-import { REGAR_LEJOS } from "../systems/tuning";
+import { REGAR_LEJOS, COLD_MAX_Z } from "../systems/tuning";
 import { CULTIVOS } from "../../content/huertos";
 import { newWorldChoice, siteAt } from "../world";
 import { historiaDe, conRuinas } from "../historia";
@@ -82,6 +82,13 @@ export interface StrategyState {
    * agua cerca, como contaba la estrategia simple antes de la fase 6f.
    */
   naive?: boolean;
+  /**
+   * Adaptada en una tierra de helada larga (❄ 3 de la tarjeta: "la roca de los dos primeros niveles hiela en otoño e
+   * invierno: más hondo crece entero"): el nivel donde planta, debajo de la roca que hiela (COLD_MAX_Z + 1); 0 = no
+   * baja. Decisión de David del 2026-12-25 ("Vamos con la 1 y la 3"), en docs/decisiones.md: es la estrategia de
+   * prueba la que lee la tarjeta, no un cambio del juego.
+   */
+  deep?: number;
 }
 
 export function newStrategy(adapted = false): StrategyState {
@@ -182,14 +189,16 @@ function nextRoom(sim: Sim, s: StrategyState): [number, number] | null {
   return best;
 }
 
-function digRoom(sim: Sim, x0: number, y0: number): void {
+/** Cava una sala en el nivel −1 y, si la adaptada planta hondo (`deep`), la misma sala en ese nivel. */
+function digRoom(sim: Sim, x0: number, y0: number, s?: StrategyState): void {
   sim.apply({ type: "designate", x0, y0, x1: x0 + ROOM - 1, y1: y0 + ROOM - 1, z: 1, mark: Mark.Dig });
+  if (s?.deep) sim.apply({ type: "designate", x0, y0, x1: x0 + ROOM - 1, y1: y0 + ROOM - 1, z: s.deep, mark: Mark.Dig });
 }
 
 function ensureStair(sim: Sim, s: StrategyState): void {
   const m = sim.map;
   const [x, y] = s.stair;
-  for (const z of [0, 1]) {
+  for (let z = 0; z <= Math.max(1, s.deep ?? 0); z++) {
     const i = m.idx(x, y, z);
     if (m.tiles[i] !== Tile.Stair && m.marks[i] !== Mark.Stair)
       sim.apply({ type: "designate", x0: x, y0: y, x1: x, y1: y, z, mark: Mark.Stair });
@@ -267,6 +276,26 @@ function adaptedFarms(sim: Sim, s: StrategyState, alive: number): void {
   // Con poca comida guardada pide más huerto, como la simple (FARM_TARGET_SHORT): quien lee la tarjeta del lugar
   // también lee la despensa (batería lenta del 2026-12-24, decisión "La barba vuelve a aguantar lo árido").
   const target = alive > 0 && sim.stock.food / alive < FOOD_SHORT ? FARM_TARGET_SHORT : FARM_TARGET;
+  // ❄ 3 (`deep`): primero en las salas de abajo, donde la roca no hiela y el bancal crece entero todo el año; lo de
+  // arriba (la huerta junto al agua, las salas del nivel −1) solo mientras abajo no haya lugar cavado.
+  if (s.deep) {
+    const z = s.deep;
+    const barba = h ? h.seeds[BARBA] > 0 : false;
+    for (const [x0, y0] of s.rooms)
+      for (let y = y0; y < y0 + ROOM; y++)
+        for (let x = x0; x < x0 + ROOM; x++) {
+          if (food >= alive * target || sim.stock.stone < FARM_COST || seedTiles <= 0) return;
+          const i = m.idx(x, y, z);
+          if (m.tiles[i] !== Tile.Open || m.marks[i] !== Mark.None) continue;
+          if (Math.max(Math.abs(x - sx), Math.abs(y - sy)) <= 1) continue;
+          sim.apply({ type: "farm", x0: x, y0: y, x1: x, y1: y, z });
+          if ((m.tiles[i] as Tile) === Tile.Farm) {
+            // Sin agua cerca elige la barba, que aguanta lo seco (75 %); con agua, entero.
+            food += tileFood(wetNear(sim, i) ? 100 : barba ? Math.max(dryPct, CULTIVOS[BARBA].aguaMin) : dryPct);
+            seedTiles--;
+          }
+        }
+  }
   const areas: [number, number, number, number][] = [...s.gardens, ...s.rooms.map(([x0, y0]) => [x0, y0, x0 + ROOM - 1, y0 + ROOM - 1] as [number, number, number, number])];
   for (const pass of [100, 75, 0]) {
     if (pass === 0 && s.gardens.length > 0) return;
@@ -388,11 +417,14 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
     const cx = m.w >> 1;
     const cy = m.h >> 1;
     const clim = climateOf(sim);
+    // Adaptada, con ❄ 3 en la tarjeta (la roca somera hiela): la escalera baja hasta debajo de esa roca y cada sala se
+    // cava también allí, para plantar donde no hiela.
+    s.deep = s.adapted && clim.rocaHiela && COLD_MAX_Z + 1 < m.d ? COLD_MAX_Z + 1 : 0;
     // Adaptada: sin huerto arriba donde hiela medio año o falta el agua (la piedra rinde más abajo).
     if (!s.adapted || (clim.dryFarmPct >= 100 && !clim.cold[2]))
       sim.apply({ type: "farm", x0: cx - 6, y0: cy - 6, x1: cx - 1, y1: cy - 5, z: 0 });
     ensureStair(sim, s);
-    digRoom(sim, r[0], r[1]);
+    digRoom(sim, r[0], r[1], s);
     // La presa del lugar (fase 4): corzuelo en la montaña de siempre, lanudo en la tundra, saltarena en el desierto.
     // Adaptada: donde hace frío se caza siempre (carne para el invierno y pieles que abrigan).
     sim.apply({ type: "hunt_species", species: faunaPlan(sim.site, 0, m.d).grazer, level: s.adapted && clim.cold[2] ? HUNT_ALWAYS : 1 });
@@ -406,7 +438,7 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
   if (s.adapted) moveStairIfFlooded(sim, s);
   ensureStair(sim, s);
   if (s.adapted) rerouteGardens(sim, s, day);
-  if (day % 5 === 0) for (const [x0, y0] of s.rooms) digRoom(sim, x0, y0);
+  if (day % 5 === 0) for (const [x0, y0] of s.rooms) digRoom(sim, x0, y0, s);
   // Fase 6b: también el pasillo hasta el agua (un derrumbe en él deja a la colonia con sed).
   if (day % 5 === 0) for (const [x0, y0, x1, y1] of s.paths ?? []) sim.apply({ type: "designate", x0, y0, x1, y1, z: 1, mark: Mark.Dig });
   if (day % 5 === 0) for (const [x0, y0, x1, y1] of s.gardens) sim.apply({ type: "designate", x0, y0, x1, y1, z: 1, mark: Mark.Dig });
@@ -504,7 +536,7 @@ function addRoom(sim: Sim, s: StrategyState): void {
   const r = left < 10 ? nextRoom(sim, s) : null;
   if (r) {
     s.rooms.push(r);
-    digRoom(sim, r[0], r[1]);
+    digRoom(sim, r[0], r[1], s);
   }
 }
 

@@ -15,6 +15,9 @@
 import type { EventoPlantilla } from "./types";
 import type { EraId, Medidor } from "../core/saber/api";
 import type { EraFutura, FormaDef, PasoDeEra, PruebaDef } from "../core/edades/api";
+import type { RawState } from "../core/eras/meters";
+import { armarCrisis, faltaComida, lim, type ActorCrisis, type CaosDef, type CrisisDef } from "./eras-crisis";
+import { CAOS_7_9, CRISIS_7_9, ERAS_DEF_7_9 } from "./eras-industria";
 
 /** Metas de normalización de una era: lo que vale "lleno" en cada parte de cada medidor. */
 export interface MetasEra {
@@ -36,6 +39,11 @@ export interface MetasEra {
   saberInstitucional: number;
   /** Estabilidad: días sin hambre que valen "lleno". */
   diasSinHambre: number;
+  /**
+   * Eras jugables (regla 12 de "Agua, viento y energía"): desde el Vapor, la potencia de la red por enano que vale
+   * "lleno" en el medidor de energía (`potenciaDe(sim)` de industria/api.ts; una rueda del agua a pleno = 100).
+   */
+  potenciaPorEnano?: number;
 }
 
 /**
@@ -140,10 +148,55 @@ export const ERAS_DEF: readonly EraDef[] = [
       saberInstitucional: 10,
       diasSinHambre: 40,
     },
-    // La era del Hierro todavía no está en ERAS (10g): el Bronce es la última era de esta versión.
-    salida: false,
+    // Eras jugables (2026-12-25): el Hierro está en ERAS; el paso se juega (10g, 10d y las ciudades miden sus pruebas).
+    salida: true,
     ...PASO_BRONCE(),
   },
+  // ------------------------------------------------------------------------------------------
+  // Eras jugables (2026-12-25, rama `eras-jugables`): las eras 4 a 6 (`ERAS_FUTURAS`) con su paso de `PASOS_FUTUROS`
+  // y las 7 a 9 (`ERAS_INDUSTRIA`) con el suyo de `PASOS_INDUSTRIA` (src/content/eras-industria.ts). Cada una pide un
+  // poco más que la anterior; el piso queda en 30 como en el Bronce (el paso pide salud, no perfección).
+  // ------------------------------------------------------------------------------------------
+  {
+    id: "hierro_reinos",
+    name: "Era del Hierro y los Reinos",
+    text: "Esponja y yunque, el río que trabaja y ciudades que se juntan o se mandan.",
+    umbral: M5(80),
+    piso: M5(30),
+    metas: {
+      diasComida: 60, enanosPorHoguera: 5, combustiblePorEnano: 6, aniosExcedente: 6, poblacion: 160, nacidos: 40,
+      claves: { bronce_runas: 50, hierro_reinos: 50 }, maestros: 18, especialistasPct: 55, relatos: 20, saberInstitucional: 5, diasSinHambre: 40,
+    },
+    salida: true,
+    ...pasosFuturos().hierro_reinos,
+  },
+  {
+    id: "gremios",
+    name: "Era de los Gremios",
+    text: "Talleres con secreto, el viento que muele, el horno que no duerme y el monte por turnos.",
+    umbral: M5(80),
+    piso: M5(30),
+    metas: {
+      diasComida: 60, enanosPorHoguera: 5, combustiblePorEnano: 7, aniosExcedente: 7, poblacion: 220, nacidos: 60,
+      claves: { hierro_reinos: 50, gremios: 50 }, maestros: 22, especialistasPct: 60, relatos: 22, saberInstitucional: 5, diasSinHambre: 45,
+    },
+    salida: true,
+    ...pasosFuturos().gremios,
+  },
+  {
+    id: "polvora_imprenta",
+    name: "Era de la Pólvora y la Imprenta",
+    text: "Libros que enseñan sin maestro, hojas con su sesgo y la roca que truena.",
+    umbral: M5(80),
+    piso: M5(30),
+    metas: {
+      diasComida: 60, enanosPorHoguera: 6, combustiblePorEnano: 8, aniosExcedente: 7, poblacion: 300, nacidos: 80,
+      claves: { gremios: 50, polvora_imprenta: 50 }, maestros: 26, especialistasPct: 60, relatos: 25, saberInstitucional: 5, diasSinHambre: 45,
+    },
+    salida: true,
+    ...pasosFuturos().polvora_imprenta,
+  },
+  ...ERAS_DEF_7_9,
 ];
 
 /**
@@ -177,6 +230,13 @@ export interface Modificador {
   valor: number;
   etiqueta: string;
 }
+
+/**
+ * Eras jugables: las crisis del paso a las eras 4 a 9, armadas (plantillas, modificadores, etapa y gravedad) desde sus
+ * datos: las de 4 a 6 al final de este archivo y las de 7 a 9 en eras-industria.ts. El número es el índice en `ERAS`
+ * de la era a la que se va (el `eras` de la plantilla: la era del director durante esa transición).
+ */
+const C_MAS = [armarCrisis(CRISIS_HIERRO(), 3), armarCrisis(CRISIS_GREMIOS(), 4), armarCrisis(CRISIS_POLVORA(), 5), ...CRISIS_7_9];
 
 export const MODIFICADORES: readonly Modificador[] = [
   // Hambre de los que ya no cazan
@@ -263,6 +323,8 @@ export const MODIFICADORES: readonly Modificador[] = [
   { bandera: "era3_templo_manda", medidor: "estabilidad", valor: -8, etiqueta: "celos entre altares" },
   { bandera: "era3_tablillas_todos", medidor: "conocimiento", valor: 6, etiqueta: "las tablillas, fuera del templo" },
   { bandera: "era3_tablillas_todos", medidor: "instituciones", valor: -6, etiqueta: "el templo, ofendido" },
+  // Eras jugables: las de las crisis de las eras 4 a 9 (cada opción dice lo suyo en su dato).
+  ...C_MAS.flatMap((c) => c.modificadores),
 ];
 
 /**
@@ -284,7 +346,12 @@ export const CRISIS_ETAPA: Readonly<Record<string, number>> = {
   era3_crisis_precio: 2,
   era3_crisis_celos: 2,
   era3_crisis_voz: 3,
+  // Eras jugables: las de las eras 4 a 9.
+  ...Object.assign({}, ...C_MAS.map((c) => c.etapas)),
 };
+
+/** Eras jugables: cuánto aprieta cada crisis de las eras 4 a 9 (lo lee `crisisSeverity` de src/core/eras/index.ts). */
+export const CRISIS_GRAVEDAD: Readonly<Record<string, (r: RawState, g: MetasEra) => number>> = Object.assign({}, ...C_MAS.map((c) => c.gravedad));
 
 const ERAS_E = [1, 2];
 /** Las del paso al Bronce: salen en la transición desde el Asentamiento (era 2 del director). */
@@ -793,6 +860,8 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
     ],
     cronica: "Las runas del templo despertaron celos entre los altares, y {a.nombre} habló por el dios olvidado.",
   }),
+  // Eras jugables (2026-12-25): las del paso a las eras 4 a 9 (datos en este archivo y en eras-industria.ts).
+  ...C_MAS.flatMap((c) => c.plantillas),
 ];
 
 
@@ -945,7 +1014,10 @@ function PASO_BRONCE(): PasoDeEra {
  * El paso de las eras 4 a 6, listo para cuando 10g las agregue a `ERAS` (en el orden de `ERAS_FUTURAS`). Sus pruebas
  * las miden los tramos con `ganchosEdades(sim).pruebas` (salvo las ciudades). Solo datos: nada los lee todavía.
  */
-export const PASOS_FUTUROS: Readonly<Record<EraFutura, PasoDeEra>> = {
+export const PASOS_FUTUROS: Readonly<Record<EraFutura, PasoDeEra>> = pasosFuturos();
+/** Como función (eras jugables): `ERAS_DEF`, más arriba, la llama al cargarse el módulo. */
+function pasosFuturos(): Record<EraFutura, PasoDeEra> {
+  return {
   hierro_reinos: {
     pruebas: [
       prueba("hierro", "Hierro en esponja, o la ruta del estaño cortada", { k: "gancho", tramo: "10g" }),
@@ -990,7 +1062,8 @@ export const PASOS_FUTUROS: Readonly<Record<EraFutura, PasoDeEra>> = {
     abre: ["libros que enseñan sin maestro", "hojas de noticias con el sesgo de quien imprime", "hasta diez ciudades"],
     pierde: ["los copistas sin pan"],
   },
-};
+  };
+}
 
 function forma(id: string, nombre: string, abre: string, cuesta: string, pierde: string, crisis: FormaDef["crisis"], caos: string): FormaDef {
   return { id, nombre, abre, cuesta, pierde, crisis, caos };
@@ -1090,4 +1163,367 @@ export const CAOS_TX: Readonly<Record<string, { aviso: (n: string) => string; ti
     texto: (n, clan) => `${n} juntó lo de su altar y se fue con ${clan}, donde su dios no le pide permiso al templo.`,
     causa: "Se eligió que el templo guarde las runas: los otros altares quedaron de lado.",
   },
+  // Eras jugables: lo que rompen las formas de las eras 4 a 9.
+  ...CAOS_MAS(),
 };
+
+/** Eras jugables: lo que rompe cada forma de las eras 4 a 9, con quién se va (lo lee `quienesCaos` de eras/index.ts). */
+function CAOS_MAS(): Record<string, CaosDef> {
+  return { ...CAOS_ERAS_4_6(), ...CAOS_7_9 };
+}
+export const CAOS_QUIEN: Readonly<Record<string, ActorCrisis>> = Object.fromEntries(Object.entries(CAOS_MAS()).map(([k, v]) => [k, v.quien]));
+
+// ---------------------------------------------------------------------------------------------
+// Eras jugables (2026-12-25, rama `eras-jugables`): las crisis del paso a las eras 4 a 6 y lo que rompe cada forma.
+// Como funciones (no constantes): `C_MAS`, más arriba, las arma al cargarse el módulo. Formato en eras-crisis.ts.
+// ---------------------------------------------------------------------------------------------
+
+/** Las del paso al Hierro (las ponen las formas Reino y Liga de `PASOS_FUTUROS.hierro_reinos`). */
+function CRISIS_HIERRO(): CrisisDef[] {
+  return [
+    {
+      id: "era4_crisis_tributo",
+      etapa: 1,
+      actor: { elegir: "mas_habil", oficio: "social" },
+      titulo: "El tributo de las hijas",
+      texto: "La ciudad que manda pide a las otras su parte de grano y de hierro. {a.nombre}, que lleva las cuentas, dice que las hijas pagan tarde y de mala gana.",
+      causa: "Se eligió el reino: una ciudad manda y las demás le deben tributo.",
+      cronica: "Las ciudades hijas pagaron su primer tributo, y lo pagaron de mala gana.",
+      opciones: [
+        { texto: "Cobrar todo, a tiempo", bandera: "era4_cobra", dias: 25, mods: [["energia", 8, "el tributo llega entero"], ["estabilidad", -8, "las hijas pagan con rabia"]], resultado: "El grano llega a tiempo. En las hijas se habla mal de la ciudad que manda.", cronica: "Se cobró todo el tributo a tiempo y las hijas hablaron mal de la ciudad que mandaba." },
+        { texto: "Perdonar la mitad este año", bandera: "era4_perdona", dias: 25, mods: [["energia", -6, "medio tributo"], ["estabilidad", 6, "las hijas agradecen"]], resultado: "Llega la mitad. Las hijas lo recuerdan y pagan sin quejarse.", cronica: "Se perdonó la mitad del tributo y las hijas lo agradecieron." },
+        { texto: "Que paguen en gente, no en grano", bandera: "era4_paga_gente", dias: 25, mods: [["poblacion", 6, "vienen brazos de las hijas"], ["instituciones", -4, "el tributo sin cuenta"]], mas: [{ tipo: "tension", cambio: 3 }], resultado: "Vienen jóvenes de las hijas a trabajar un tiempo. Algunos no querían venir.", cronica: "Las hijas pagaron con brazos: vinieron jóvenes a trabajar, y no todos de buena gana." },
+      ],
+      grave: (r, g) => lim(15 + faltaComida(r, g, 25) + Math.min(20, (r.pueblo?.ciudades ?? 0) * 5)),
+    },
+    {
+      id: "era4_crisis_hija",
+      etapa: 2,
+      actor: { elegir: "mas_joven" },
+      titulo: "La hija que no se arrodilla",
+      texto: "Una ciudad hija dice que no es vasalla de nadie. {a.nombre} trae su mensaje: quieren su propio consejo y no pagar más que los demás.",
+      causa: "En un reino una ciudad manda, y las hijas que crecen lo sienten como un yugo.",
+      cronica: "Una ciudad hija dijo que no se arrodillaba ante nadie.",
+      opciones: [
+        { texto: "Darle su consejo", bandera: "era4_hija_consejo", dias: 30, mods: [["instituciones", 6, "cada ciudad con su consejo"], ["energia", -4, "menos tributo de la hija"]], resultado: "La hija tiene su consejo. Paga menos, pero ya no grita.", cronica: "A la hija díscola se le dio su propio consejo y dejó de gritar." },
+        { texto: "Mandar a la guardia", bandera: "era4_hija_guardia", dias: 30, mods: [["instituciones", 8, "la ciudad que manda, manda"], ["estabilidad", -10, "guardias en la hija"]], mas: [{ tipo: "tension", cambio: 6 }], resultado: "La guardia llega a la hija. Callan, pero no olvidan.", cronica: "La guardia fue a la ciudad hija; callaron, pero no lo olvidaron." },
+        { texto: "Casar a sus hijos con los nuestros", bandera: "era4_hija_bodas", dias: 30, mods: [["estabilidad", 6, "bodas entre ciudades"], ["poblacion", -4, "se van a la hija"]], resultado: "Hay bodas entre las dos ciudades. Algunos de aquí se van a vivir allá.", cronica: "Se casaron hijos de las dos ciudades y algunos se fueron a vivir a la hija." },
+      ],
+      grave: (r) => lim(10 + Math.min(30, (r.pueblo?.ciudades ?? 0) * 8) + Math.min(15, Math.floor(r.adults / 10))),
+    },
+    {
+      id: "era4_crisis_bronce",
+      etapa: 3,
+      actor: { elegir: "mas_habil", oficio: "artesania" },
+      titulo: "El bronce ya no vale",
+      texto: "Con el hierro de todos, nadie quiere pagar por una hoja de bronce. {a.nombre}, el mejor broncista, dice que su oficio se muere y que los suyos no tienen qué hacer.",
+      causa: "El hierro se hace sin estaño y en cualquier casa: el bronce deja de ser prestigio.",
+      cronica: "Los broncistas vieron que su oficio ya no valía lo que antes.",
+      opciones: [
+        { texto: "Que aprendan el hierro", bandera: "era4_broncistas_hierro", dias: 25, mods: [["conocimiento", 6, "los broncistas aprenden el hierro"], ["estabilidad", -4, "el orgullo herido"]], mas: [{ tipo: "pausa", a: "a", dias: 6, motivo: "Aprende a martillar el hierro" }], resultado: "{a.nombre} se pone delante del yunque como un aprendiz. Le cuesta.", cronica: "{a.nombre} aprendió el hierro como un aprendiz, y le costó." },
+        { texto: "El bronce para los ritos", bandera: "era4_bronce_rito", dias: 30, mods: [["instituciones", 6, "el bronce de los ritos"], ["energia", -4, "metal para el templo"]], resultado: "El bronce queda para las campanas y los altares. Los broncistas tienen trabajo, poco.", cronica: "El bronce quedó para las campanas y los altares." },
+        { texto: "Que se las arreglen", bandera: "era4_broncistas_solos", dias: 25, mods: [["estabilidad", -8, "broncistas sin oficio"], ["energia", 4, "nadie pierde tiempo en el bronce"]], mas: [{ tipo: "animo", a: "a", etiqueta: "Su oficio ya no vale nada", valor: -8, dias: 10 }], resultado: "{a.nombre} guarda sus moldes en un rincón y no vuelve a hablar del bronce.", cronica: "{a.nombre} guardó sus moldes en un rincón y nadie le pidió más bronce." },
+      ],
+      grave: (r) => lim(15 + Math.min(30, r.specialists * 2) + Math.min(10, r.elders * 2)),
+    },
+    {
+      id: "era4_crisis_voto",
+      etapa: 1,
+      actor: { elegir: "mas_habil", oficio: "social" },
+      titulo: "Un voto por ciudad",
+      texto: "En la junta de la liga, la ciudad más rica pide que su voto valga el doble. {a.nombre}, que habla por nosotros, dice que si no se lo dan se irá de la liga.",
+      causa: "Se eligió la liga: ciudades iguales, y la más rica no se siente igual.",
+      cronica: "La ciudad más rica de la liga pidió que su voto valiera el doble.",
+      opciones: [
+        { texto: "Un voto por ciudad, siempre", bandera: "era4_voto_igual", dias: 25, mods: [["estabilidad", 6, "todas votan igual"], ["energia", -6, "la rica comercia menos"]], resultado: "La rica se queda, pero manda menos grano a la junta.", cronica: "Se sostuvo un voto por ciudad y la rica mandó menos grano a la junta." },
+        { texto: "Que valga por lo que paga", bandera: "era4_voto_rico", dias: 25, mods: [["energia", 6, "la rica pone más"], ["estabilidad", -8, "las pobres se sienten de menos"]], resultado: "La rica vota doble y paga doble. Las pequeñas murmuran.", cronica: "El voto pasó a valer por lo que cada ciudad pagaba, y las pequeñas murmuraron." },
+        { texto: "Turnarse para presidir", bandera: "era4_voto_turno", dias: 30, mods: [["instituciones", 8, "la junta se turna"], ["conocimiento", -4, "cada año otra mano"]], resultado: "Cada año preside otra ciudad. Lo que una empieza, la otra lo deja.", cronica: "Las ciudades se turnaron para presidir la junta de la liga." },
+      ],
+      grave: (r) => lim(15 + Math.min(30, (r.pueblo?.ciudades ?? 0) * 7)),
+    },
+    {
+      id: "era4_crisis_camino",
+      etapa: 2,
+      actor: { elegir: "mas_habil", oficio: "construccion" },
+      titulo: "El camino de todos",
+      texto: "La liga quiere un camino de túnel entre las ciudades, pero ninguna quiere poner la gente. {a.nombre}, que sabe trazar, dice que sin camino la liga es de palabra.",
+      causa: "En la liga todo se decide entre todos, y lo de todos tarda.",
+      cronica: "La liga discutió quién ponía la gente para el camino de túnel.",
+      opciones: [
+        { texto: "Lo ponemos nosotros", bandera: "era4_camino_nuestro", dias: 25, mods: [["instituciones", 6, "el camino es obra nuestra"], ["energia", -8, "brazos al camino"]], mas: [{ tipo: "recurso", recurso: "piedra", cantidad: -10 }], resultado: "Nuestra gente cava el túnel. Las otras ciudades lo usan sin dar las gracias.", cronica: "Nuestra gente cavó el camino de túnel y las otras ciudades lo usaron." },
+        { texto: "Cada ciudad su tramo", bandera: "era4_camino_tramos", dias: 30, mods: [["instituciones", 4, "cada una su tramo"], ["estabilidad", -4, "tramos a medio hacer"]], resultado: "Cada ciudad cava lo suyo. Hay tramos buenos y tramos que se caen.", cronica: "Cada ciudad cavó su tramo del camino, unos buenos y otros que se cayeron." },
+        { texto: "Sin camino, por ahora", bandera: "era4_sin_camino", dias: 25, mods: [["energia", 4, "nadie se va a cavar"], ["instituciones", -6, "la liga, de palabra"]], resultado: "No se cava nada. Las caravanas siguen tardando lo de siempre.", cronica: "La liga no cavó su camino y las caravanas siguieron tardando." },
+      ],
+      grave: (r) => lim(15 + Math.min(20, (r.pueblo?.ciudades ?? 0) * 5) + (r.free < 3 ? 10 : 0)),
+    },
+  ];
+}
+
+/** Las del paso a los Gremios (formas cerrados, abiertos y señorío de `PASOS_FUTUROS.gremios`). */
+function CRISIS_GREMIOS(): CrisisDef[] {
+  return [
+    {
+      id: "era5_crisis_secreto",
+      etapa: 1,
+      actor: { elegir: "mas_habil", oficio: "artesania" },
+      titulo: "El secreto del gremio",
+      texto: "El gremio no quiere enseñar su temple a nadie de afuera. {a.nombre}, maestro del gremio, dice que el secreto es lo único que los hace distintos.",
+      causa: "Se eligieron los gremios cerrados: los maestros guardan su secreto.",
+      cronica: "El gremio se negó a enseñar su secreto a los de afuera.",
+      opciones: [
+        { texto: "Respetar el secreto", bandera: "era5_secreto_guardado", dias: 30, mods: [["instituciones", 8, "el gremio guarda lo suyo"], ["conocimiento", -6, "el saber en pocas manos"]], resultado: "El secreto queda en el gremio. Si sus maestros mueren, se pierde con ellos.", cronica: "El secreto quedó en el gremio, en pocas manos." },
+        { texto: "Que lo escriban en el archivo", bandera: "era5_secreto_escrito", dias: 30, mods: [["conocimiento", 6, "el secreto, escrito"], ["estabilidad", -6, "el gremio, ofendido"]], resultado: "{a.nombre} lo escribe de mala gana. Queda en una tablilla bajo llave.", cronica: "{a.nombre} escribió el secreto en una tablilla, de mala gana." },
+        { texto: "Un aprendiz de afuera por año", bandera: "era5_secreto_aprendiz", dias: 30, mods: [["conocimiento", 4, "un aprendiz de afuera"], ["instituciones", 2, "el gremio pone la regla"]], resultado: "El gremio acepta un aprendiz de afuera por año, elegido por ellos.", cronica: "El gremio aceptó un aprendiz de afuera por año, elegido por sus maestros." },
+      ],
+      grave: (r) => lim(15 + Math.min(30, r.fragile * 10) + Math.min(10, r.specialists)),
+    },
+    {
+      id: "era5_crisis_maestro",
+      etapa: 2,
+      actor: { elegir: "mas_viejo" },
+      titulo: "La pieza del maestro",
+      texto: "{a.nombre} presentó su pieza para ser maestro y el gremio dice que no alcanza. Los suyos dicen que es la mejor que se vio en años y que la rechazan por envidia.",
+      causa: "Con el gremio, ser maestro lo decide la mesa del oficio, no el pueblo.",
+      cronica: "La mesa del oficio rechazó la pieza de {a.nombre} y los suyos lo tomaron como envidia.",
+      opciones: [
+        { texto: "Lo que diga la mesa", bandera: "era5_mesa_manda", dias: 25, mods: [["instituciones", 6, "la mesa del oficio decide"], ["estabilidad", -6, "un rechazo que duele"]], mas: [{ tipo: "animo", a: "a", etiqueta: "Le rechazaron la pieza", valor: -8, dias: 10 }], resultado: "{a.nombre} vuelve a su banco sin el título. Lo intentará otra vez, dice.", cronica: "{a.nombre} volvió a su banco sin el título de maestro." },
+        { texto: "Que lo juzgue el pueblo", bandera: "era5_pueblo_juzga", dias: 25, mods: [["estabilidad", 6, "el pueblo juzga la pieza"], ["instituciones", -6, "la mesa desautorizada"]], resultado: "La pieza se expone en la plaza y el pueblo la aplaude. La mesa se ofende.", cronica: "La pieza se expuso en la plaza, el pueblo la aplaudió y la mesa se ofendió." },
+        { texto: "Otra prueba, más dura", bandera: "era5_otra_prueba", dias: 30, mods: [["conocimiento", 6, "la vara del maestro, alta"], ["energia", -4, "material para pruebas"]], mas: [{ tipo: "pausa", a: "a", dias: 6, motivo: "Prepara otra pieza de prueba" }], resultado: "{a.nombre} se encierra a hacer otra pieza. Esta vez nadie podrá decir que no.", cronica: "{a.nombre} hizo otra pieza de prueba, más dura que la primera." },
+      ],
+      grave: (r) => lim(15 + Math.min(30, r.specialists * 2)),
+    },
+    {
+      id: "era5_crisis_monte",
+      etapa: 3,
+      actor: { elegir: "mas_habil", oficio: "agricultura" },
+      titulo: "El monte ya no alcanza",
+      texto: "Los hornos se comen el bosque más rápido de lo que crece. {a.nombre}, que cuida el monte, dice que en pocos años no habrá leña para nadie.",
+      causa: "Los hornos que no duermen comen leña día y noche: el monte se ralea.",
+      cronica: "La colonia vio que sus hornos se comían el monte más rápido de lo que crecía.",
+      opciones: [
+        { texto: "Monte por turnos, sin excepción", bandera: "era5_turnos", dias: 30, mods: [["estabilidad", 4, "el monte se cuida"], ["energia", -8, "menos leña por ahora"]], resultado: "Se corta solo la parcela de turno. Los hornos trabajan a medias un tiempo.", cronica: "Se cortó solo la parcela de turno y los hornos trabajaron a medias." },
+        { texto: "Traer leña de afuera", bandera: "era5_lena_afuera", dias: 25, mods: [["energia", 6, "leña de otras tierras"], ["instituciones", -4, "dependemos del trato"]], mas: [{ tipo: "recurso", recurso: "comida", cantidad: -15 }], resultado: "La leña llega en carros de otras tierras, a cambio de grano.", cronica: "La leña llegó en carros de otras tierras, pagada con grano." },
+        { texto: "Que los hornos no paren", bandera: "era5_hornos_siguen", dias: 25, mods: [["energia", 8, "los hornos no paran"], ["estabilidad", -10, "el monte pelado"]], resultado: "Los hornos siguen. Donde había bosque quedan tocones.", cronica: "Los hornos siguieron y donde había bosque quedaron tocones." },
+      ],
+      grave: (r, g) => lim(15 + Math.max(0, 20 - Math.floor((r.fuel * 20) / Math.max(1, r.pop * g.combustiblePorEnano)))),
+    },
+    {
+      id: "era5_crisis_huelga",
+      etapa: 1,
+      actor: { elegir: "mas_habil", oficio: "artesania" },
+      titulo: "Los maestros paran",
+      texto: "Con los gremios abiertos cualquiera aprende ayudando, y los maestros dicen que así su oficio no vale nada. {a.nombre} anuncia que paran los talleres.",
+      causa: "Se eligieron los gremios abiertos: aprende quien ayuda, y los maestros pierden su orgullo.",
+      cronica: "Los maestros pararon los talleres porque cualquiera aprendía su oficio.",
+      opciones: [
+        { texto: "Pagarles más", bandera: "era5_paga_maestros", dias: 25, mods: [["instituciones", 4, "los maestros, mejor pagados"], ["energia", -8, "raciones para los maestros"]], mas: [{ tipo: "recurso", recurso: "comida", cantidad: -15 }], resultado: "Los maestros vuelven con ración doble. Los aprendices miran.", cronica: "Los maestros volvieron a los talleres con ración doble." },
+        { texto: "Un título para los mejores", bandera: "era5_titulo", dias: 30, mods: [["instituciones", 6, "el título del maestro"], ["conocimiento", -4, "se enseña menos"]], resultado: "Los mejores llevan un título y una marca. Enseñan un poco menos.", cronica: "Los mejores maestros recibieron un título y una marca propia." },
+        { texto: "Que paren: aprenderemos solos", bandera: "era5_sin_maestros", dias: 25, mods: [["conocimiento", -8, "los talleres sin maestro"], ["estabilidad", -4, "talleres vacíos"]], mas: [{ tipo: "tension", cambio: 5 }], resultado: "Los talleres siguen con los que quedan. Sale peor, pero sale.", cronica: "Los talleres siguieron sin sus maestros: salió peor, pero salió." },
+      ],
+      grave: (r) => lim(15 + Math.min(30, r.specialists * 2)),
+    },
+    {
+      id: "era5_crisis_tributo",
+      etapa: 1,
+      actor: { elegir: "mas_habil", oficio: "social" },
+      titulo: "Lo que pide el señor",
+      texto: "El señor pide a cada gremio una parte de lo que hace. {a.nombre}, que habla por los talleres, dice que con lo que queda no les alcanza para el material.",
+      causa: "Se eligió el señorío: el señor manda y los gremios pagan.",
+      cronica: "El señor pidió a cada gremio una parte de lo que hacía.",
+      opciones: [
+        { texto: "Pagar lo que pide", bandera: "era5_pagan_senor", dias: 25, mods: [["instituciones", 8, "el señor recibe lo suyo"], ["estabilidad", -6, "los talleres ahogados"]], resultado: "Los gremios pagan. Hacen menos, y más barato.", cronica: "Los gremios pagaron lo que pedía el señor e hicieron menos." },
+        { texto: "Pagar en obras, no en piezas", bandera: "era5_obras_senor", dias: 25, mods: [["instituciones", 4, "obras para el señor"], ["energia", -4, "manos en las obras"]], mas: [{ tipo: "recurso", recurso: "piedra", cantidad: -10 }], resultado: "Los gremios levantan una obra para el señor en vez de darle piezas.", cronica: "Los gremios levantaron una obra para el señor en lugar de darle piezas." },
+        { texto: "Rebajar el tributo", bandera: "era5_rebaja", dias: 25, mods: [["estabilidad", 6, "el tributo rebajado"], ["instituciones", -6, "el señor, burlado"]], mas: [{ tipo: "tension", cambio: 4 }], resultado: "El señor acepta menos, pero se lo anota.", cronica: "El señor aceptó menos tributo, y se lo anotó." },
+      ],
+      grave: (r, g) => lim(15 + faltaComida(r, g, 20) + Math.min(15, r.specialists)),
+    },
+    {
+      id: "era5_crisis_revuelta",
+      etapa: 2,
+      actor: { elegir: "mas_joven" },
+      titulo: "Los talleres se alzan",
+      texto: "Los aprendices de los talleres cierran la calle del señor. {a.nombre} grita que trabajan para que otro coma y que no vuelven sin una voz en el consejo.",
+      causa: "En el señorío los talleres pagan y no deciden: la rabia se junta.",
+      cronica: "Los aprendices cerraron la calle del señor y pidieron una voz en el consejo.",
+      opciones: [
+        { texto: "Darles una voz", bandera: "era5_voz_talleres", dias: 30, mods: [["estabilidad", 8, "los talleres tienen voz"], ["instituciones", -6, "el señor manda menos"]], resultado: "Un maestro de los talleres se sienta en el consejo. El señor lo mira de reojo.", cronica: "Un maestro de los talleres se sentó en el consejo del señor." },
+        { texto: "La guardia despeja la calle", bandera: "era5_guardia_calle", dias: 30, mods: [["instituciones", 6, "el orden del señor"], ["estabilidad", -12, "la calle despejada a palos"]], mas: [{ tipo: "herida", a: "a", gravedad: "leve" }], resultado: "La guardia despeja la calle. {a.nombre} vuelve a casa con un golpe en la cabeza.", cronica: "La guardia despejó la calle y {a.nombre} volvió a casa golpeado." },
+        { texto: "Prometer y esperar", bandera: "era5_promesa", dias: 25, mods: [["estabilidad", 4, "una promesa"], ["instituciones", -4, "nadie cree al señor"]], mas: [{ tipo: "tension", cambio: 4 }], resultado: "Se promete una voz para el año que viene. Los aprendices vuelven, desconfiados.", cronica: "Se les prometió una voz para el año siguiente y volvieron desconfiados." },
+      ],
+      grave: (r) => lim(10 + Math.min(30, Math.max(0, -r.mood) * 2) + Math.min(15, r.crisis * 5)),
+    },
+  ];
+}
+
+/** Las del paso a la Pólvora (formas imprenta libre, del templo o del señor, y solo copistas de `PASOS_FUTUROS.polvora_imprenta`). */
+function CRISIS_POLVORA(): CrisisDef[] {
+  return [
+    {
+      id: "era6_crisis_hoja",
+      etapa: 1,
+      actor: { elegir: "mas_habil", oficio: "social" },
+      titulo: "La hoja contra el que manda",
+      texto: "Aparece pegada en las paredes una hoja que se burla de quien gobierna. {a.nombre} la trae arrancada y pregunta qué se hace con quien la imprimió.",
+      causa: "Se eligió la imprenta libre: todo se dice, también contra el que manda.",
+      cronica: "Una hoja impresa se burló de quien gobernaba, pegada en todas las paredes.",
+      opciones: [
+        { texto: "Que se diga: es libre", bandera: "era6_hoja_libre", dias: 25, mods: [["conocimiento", 6, "se lee de todo"], ["instituciones", -6, "el que manda, burlado"]], resultado: "La hoja sigue en las paredes. Al que manda le cuesta más que lo obedezcan.", cronica: "La hoja siguió en las paredes y al que mandaba le costó más que lo obedecieran." },
+        { texto: "Responder con otra hoja", bandera: "era6_hoja_responde", dias: 25, mods: [["instituciones", 4, "el que manda responde"], ["energia", -4, "papel para responder"]], resultado: "El que manda imprime su respuesta. La gente lee las dos y discute.", cronica: "El que mandaba imprimió su respuesta y la gente leyó las dos." },
+        { texto: "Buscar al que la imprimió", bandera: "era6_hoja_busca", dias: 25, mods: [["instituciones", 6, "nadie se burla del que manda"], ["estabilidad", -8, "se busca al impresor"]], mas: [{ tipo: "tension", cambio: 5 }], resultado: "Se busca al impresor casa por casa. Nadie dice nada.", cronica: "Se buscó al impresor casa por casa y nadie dijo nada." },
+      ],
+      grave: (r) => lim(15 + Math.min(30, r.stories) + Math.min(10, r.crisis * 3)),
+    },
+    {
+      id: "era6_crisis_copistas",
+      etapa: 2,
+      actor: { elegir: "mas_viejo" },
+      titulo: "Los copistas sin pan",
+      texto: "Con la prensa, los copistas ya no tienen qué copiar. {a.nombre}, que copió tablillas toda la vida, pide que se le dé otro trabajo o una ración.",
+      causa: "La prensa hace en un día lo que un copista en un año.",
+      cronica: "Los copistas se quedaron sin qué copiar cuando llegó la prensa.",
+      opciones: [
+        { texto: "Que enseñen a leer", bandera: "era6_copistas_ensenan", dias: 30, mods: [["conocimiento", 6, "los copistas enseñan a leer"], ["energia", -4, "raciones para maestros"]], resultado: "Los copistas enseñan a leer a los niños. Les cuesta, pero tienen pan.", cronica: "Los copistas enseñaron a leer a los niños y tuvieron su pan." },
+        { texto: "Una ración por lo que hicieron", bandera: "era6_copistas_racion", dias: 25, mods: [["estabilidad", 6, "nadie queda sin pan"], ["energia", -6, "raciones sin trabajo"]], mas: [{ tipo: "recurso", recurso: "comida", cantidad: -10 }], resultado: "Los copistas reciben su ración. Algunos dicen que es caridad.", cronica: "Los copistas recibieron una ración por lo que habían hecho." },
+        { texto: "Que busquen otro oficio", bandera: "era6_copistas_solos", dias: 25, mods: [["estabilidad", -8, "copistas sin pan"], ["energia", 4, "nadie mantiene a nadie"]], mas: [{ tipo: "animo", a: "a", etiqueta: "Su oficio ya no sirve", valor: -8, dias: 10 }], resultado: "{a.nombre} deja sus plumas en un cajón y va a ver si sirve para otra cosa.", cronica: "{a.nombre} dejó sus plumas en un cajón y buscó otro oficio." },
+      ],
+      grave: (r) => lim(15 + Math.min(30, r.elders * 6)),
+    },
+    {
+      id: "era6_crisis_errata",
+      etapa: 3,
+      actor: { elegir: "mas_habil", oficio: "artesania" },
+      titulo: "La errata",
+      texto: "Mil hojas salieron con un error: la dosis del remedio dice diez donde debía decir uno. {a.nombre}, el impresor, lo vio tarde y las hojas ya corren por la ciudad.",
+      causa: "Lo impreso llega a todos a la vez, y su error también.",
+      cronica: "Mil hojas salieron con un error en la dosis de un remedio.",
+      opciones: [
+        { texto: "Recogerlas casa por casa", bandera: "era6_errata_recoge", dias: 20, mods: [["estabilidad", 4, "las hojas malas, recogidas"], ["energia", -6, "días recogiendo hojas"]], resultado: "Se recogen casa por casa. Algunas no aparecen.", cronica: "Se recogieron las hojas malas casa por casa, y algunas no aparecieron." },
+        { texto: "Imprimir la corrección", bandera: "era6_errata_corrige", dias: 20, mods: [["conocimiento", 4, "la corrección impresa"], ["instituciones", -4, "lo impreso puede mentir"]], resultado: "Sale una hoja que corrige la otra. Ahora nadie sabe cuál creer.", cronica: "Salió una hoja que corregía la otra, y no todos supieron cuál creer." },
+        { texto: "Que el impresor responda", bandera: "era6_errata_castigo", dias: 25, mods: [["instituciones", 6, "el impresor responde"], ["conocimiento", -6, "la prensa con miedo"]], mas: [{ tipo: "animo", a: "a", etiqueta: "Lo culparon de la errata", valor: -10, dias: 10 }], resultado: "{a.nombre} paga la errata. Los demás impresores miran cada letra tres veces.", cronica: "{a.nombre} pagó la errata y los impresores miraron cada letra tres veces." },
+      ],
+      grave: (r) => lim(15 + Math.min(20, r.specialists) + Math.min(15, r.fragile * 5)),
+    },
+    {
+      id: "era6_crisis_prohibido",
+      etapa: 1,
+      actor: { elegir: "mas_joven" },
+      titulo: "El libro prohibido",
+      texto: "Circula un libro que no aprobó nadie. {a.nombre} lo tiene escondido bajo la cama y lo presta de noche. Dicen que enseña lo que el templo calla.",
+      causa: "Se eligió la imprenta del templo o del señor: lo que no se aprueba circula igual.",
+      cronica: "Circuló de noche un libro que nadie había aprobado.",
+      opciones: [
+        { texto: "Quemar los que aparezcan", bandera: "era6_quema", dias: 25, mods: [["instituciones", 6, "lo aprobado manda"], ["conocimiento", -8, "libros quemados"]], resultado: "Se queman los que aparecen. Los que no aparecen se leen con más ganas.", cronica: "Se quemaron los libros prohibidos que aparecieron; los otros se leyeron con más ganas." },
+        { texto: "Aprobarlo, con cambios", bandera: "era6_aprobado", dias: 25, mods: [["conocimiento", 4, "el libro, aprobado"], ["instituciones", -4, "el censor cede"]], resultado: "El libro sale aprobado, sin sus páginas más duras.", cronica: "El libro salió aprobado, sin sus páginas más duras." },
+        { texto: "Mirar para otro lado", bandera: "era6_otro_lado", dias: 25, mods: [["estabilidad", 4, "nadie busca libros"], ["instituciones", -6, "la censura, de palabra"]], resultado: "Nadie busca el libro. Todos saben que nadie lo busca.", cronica: "Nadie buscó el libro, y todos supieron que nadie lo buscaba." },
+      ],
+      grave: (r) => lim(15 + Math.min(30, r.stories)),
+    },
+    {
+      id: "era6_crisis_lento",
+      etapa: 1,
+      actor: { elegir: "mas_habil", oficio: "social" },
+      titulo: "Lo nuevo llega tarde",
+      texto: "Una ciudad vecina ya tiene libros de todo y nosotros seguimos copiando a mano. {a.nombre} dice que los jóvenes se van a leer allá.",
+      causa: "Se eligió quedarse con los copistas: el saber sigue en los maestros y lo nuevo tarda.",
+      cronica: "Los jóvenes miraron los libros de la ciudad vecina mientras aquí se copiaba a mano.",
+      opciones: [
+        { texto: "Comprar sus libros", bandera: "era6_compra_libros", dias: 25, mods: [["conocimiento", 6, "libros de afuera"], ["energia", -6, "lo que cuestan"]], mas: [{ tipo: "recurso", recurso: "comida", cantidad: -10 }], resultado: "Llegan libros de la vecina, caros. Los copistas los copian.", cronica: "Llegaron libros de la ciudad vecina, caros, y los copistas los copiaron." },
+        { texto: "Más copistas", bandera: "era6_mas_copistas", dias: 30, mods: [["instituciones", 4, "más copistas"], ["energia", -4, "manos en la copia"]], resultado: "Más manos copian. Lo nuevo sigue llegando tarde, pero llega.", cronica: "Más manos se pusieron a copiar, y lo nuevo llegó tarde pero llegó." },
+        { texto: "Que se vayan si quieren", bandera: "era6_se_van", dias: 25, mods: [["poblacion", -6, "jóvenes que se van a leer"], ["estabilidad", 4, "la costumbre se queda"]], resultado: "Algunos jóvenes se van a leer a la vecina. Los viejos asienten.", cronica: "Algunos jóvenes se fueron a leer a la ciudad vecina." },
+      ],
+      grave: (r) => lim(15 + Math.min(30, Math.floor(r.adults / 5))),
+    },
+    {
+      id: "era6_crisis_vecino",
+      etapa: 2,
+      actor: { elegir: "mas_habil", oficio: "combate" },
+      titulo: "El vecino imprime",
+      texto: "El clan vecino imprime hojas que dicen que somos atrasados y que nuestras ciudades le deberían pagar. {a.nombre} dice que las leen hasta en nuestras calles.",
+      causa: "Quien no imprime deja que otro cuente su historia.",
+      cronica: "El clan vecino imprimió hojas que decían que éramos atrasados.",
+      opciones: [
+        { texto: "Contestar a mano", bandera: "era6_contesta", dias: 25, mods: [["instituciones", 4, "contestamos como podemos"], ["energia", -4, "copistas contestando"]], resultado: "Se contesta con copias a mano. Llegan a pocos.", cronica: "Se contestó con copias a mano, que llegaron a pocos." },
+        { texto: "Prohibir sus hojas", bandera: "era6_prohibe_vecino", dias: 25, mods: [["instituciones", 6, "sus hojas, prohibidas"], ["estabilidad", -6, "se esconden hojas"]], mas: [{ tipo: "tension", cambio: 4 }], resultado: "Sus hojas se prohíben. Se leen escondidas.", cronica: "Las hojas del vecino se prohibieron y se leyeron escondidas." },
+        { texto: "Ignorarlas", bandera: "era6_ignora", dias: 25, mods: [["estabilidad", -4, "dudas de lo propio"], ["energia", 2, "nadie pierde tiempo"]], resultado: "Nadie contesta. Algunos empiezan a creerles.", cronica: "Nadie contestó las hojas del vecino y algunos empezaron a creerles." },
+      ],
+      grave: (r) => lim(15 + Math.min(20, r.stories) + Math.min(15, r.recentDeaths * 5)),
+    },
+    {
+      id: "era6_crisis_saber",
+      etapa: 3,
+      actor: { elegir: "mas_viejo" },
+      titulo: "El maestro que se apaga",
+      texto: "{a.nombre} es el único que sabe lo que sabe, y está viejo. Sin libros, lo suyo se va con él.",
+      causa: "Con solo copistas el saber sigue en los maestros, y los maestros mueren.",
+      cronica: "La colonia vio que lo que sabía {a.nombre} se iría con él.",
+      opciones: [
+        { texto: "Que dicte todo a un copista", bandera: "era6_dicta", dias: 30, mods: [["conocimiento", 8, "el maestro dicta"], ["energia", -4, "días de dictado"]], mas: [{ tipo: "pausa", a: "a", dias: 6, motivo: "Dicta lo que sabe a un copista" }], resultado: "{a.nombre} dicta lo que sabe durante días. Queda escrito, a mano.", cronica: "{a.nombre} dictó lo que sabía durante días y quedó escrito a mano." },
+        { texto: "Dos aprendices a su lado", bandera: "era6_dos_aprendices", dias: 30, mods: [["conocimiento", 6, "dos aprendices"], ["energia", -4, "manos que aprenden"]], resultado: "Dos jóvenes siguen a {a.nombre} a todas partes.", cronica: "Dos jóvenes siguieron a {a.nombre} a todas partes para aprender." },
+        { texto: "Lo que se pierda, se pierde", bandera: "era6_se_pierde", dias: 25, mods: [["conocimiento", -8, "el saber se apaga"], ["estabilidad", 4, "se respeta su descanso"]], resultado: "Se deja descansar a {a.nombre}. Lo que sabe, lo sabe solo.", cronica: "Se dejó descansar a {a.nombre}, y lo que sabía lo siguió sabiendo solo." },
+      ],
+      grave: (r) => (r.fragile > 0 ? lim(15 + r.fragile * 15) : 5),
+    },
+  ];
+}
+
+/** Lo que rompe cada forma de las eras 4 a 6 a mitad del paso (texto de `CAOS_TX` y quién se va). */
+function CAOS_ERAS_4_6(): Record<string, CaosDef> {
+  return {
+    hija_rebelde: {
+      aviso: (n) => `${n} dice que la ciudad que manda los trata como siervos y que, si sigue así, se irá a otra tierra.`,
+      titulo: "Se fue el de la hija",
+      texto: (n, clan) => `${n} no quiso ser vasallo de nadie y se fue a vivir con ${clan}.`,
+      causa: "Se eligió el reino: las ciudades hijas sienten el yugo.",
+      quien: { elegir: "mas_joven" },
+    },
+    rica_pide: {
+      aviso: (n) => `${n}, que trata con la ciudad más rica, dice que allá le dan más voto y que se irá con ellos.`,
+      titulo: "El tratante se fue",
+      texto: (n, clan) => `${n} se cansó de las juntas y se fue a tratar con ${clan}.`,
+      causa: "Se eligió la liga: la ciudad más rica pide más voto y se lleva a los suyos.",
+      quien: { elegir: "mas_habil", oficio: "social" },
+    },
+    secreto_perdido: {
+      aviso: (n) => `${n} dice que el gremio no le enseña nada y que, si sigue así, se irá a aprender a otra parte.`,
+      titulo: "El aprendiz se fue",
+      texto: (n, clan) => `${n} se cansó de esperar que el gremio le enseñara y se fue con ${clan}.`,
+      causa: "Se eligieron los gremios cerrados: el aprendiz que no entra se va.",
+      quien: { elegir: "mas_joven" },
+    },
+    huelga: {
+      aviso: (n) => `${n} dice que si cualquiera aprende su oficio, se irá a donde lo respeten.`,
+      titulo: "El maestro se fue",
+      texto: (n, clan) => `${n} no quiso enseñar a cualquiera y se fue a trabajar con ${clan}.`,
+      causa: "Se eligieron los gremios abiertos: los maestros pierden su orgullo.",
+      quien: { elegir: "mas_habil", oficio: "artesania" },
+    },
+    revuelta_talleres: {
+      aviso: (n) => `${n} dice que trabaja para que el señor coma y que, si sigue así, se irá.`,
+      titulo: "El del taller se fue",
+      texto: (n, clan) => `${n} se cansó de pagarle al señor y se fue a vivir con ${clan}.`,
+      causa: "Se eligió el señorío: los talleres pagan y no deciden.",
+      quien: { elegir: "mas_habil", oficio: "construccion" },
+    },
+    hoja_contra: {
+      aviso: (n) => `${n} dice que las hojas se burlan de todos y que, si sigue así, se irá a vivir tranquilo.`,
+      titulo: "El viejo se fue",
+      texto: (n, clan) => `${n} no aguantó las hojas que se burlaban de todo y se fue con ${clan}.`,
+      causa: "Se eligió la imprenta libre: todo se dice, y no a todos les gusta.",
+      quien: { elegir: "mas_viejo" },
+    },
+    libro_prohibido: {
+      aviso: (n) => `${n} dice que aquí no se puede leer lo que uno quiere y que se irá a donde se pueda.`,
+      titulo: "La lectora se fue",
+      texto: (n, clan) => `${n} se llevó sus libros escondidos y se fue a vivir con ${clan}.`,
+      causa: "Se eligió la imprenta del templo o del señor: quien quiere leer lo prohibido se va.",
+      quien: { elegir: "mas_joven" },
+    },
+    vecino_imprime: {
+      aviso: (n) => `${n} dice que el vecino tiene libros de todo y que se irá a leer allá.`,
+      titulo: "El curioso se fue",
+      texto: (n, clan) => `${n} se fue a leer los libros de ${clan}.`,
+      causa: "Se eligió quedarse con los copistas: lo nuevo está en otra parte.",
+      quien: { elegir: "mas_joven" },
+    },
+  };
+}

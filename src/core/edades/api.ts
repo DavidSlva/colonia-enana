@@ -38,6 +38,7 @@
  */
 import type { Sim } from "../sim";
 import type { Eslabon } from "../dioses/api";
+import type { TramoIndustria } from "../industria/api";
 
 // ---------------------------------------------------------------------------------------------
 // Las eras que vienen (los nombres) y cómo se pasa de una a otra
@@ -108,8 +109,8 @@ export type MedidaPrueba =
   | { k: "ciudades"; n: number }
   /** Cuántos de estos saberes sabe la colonia. */
   | { k: "saber"; ids: readonly string[]; n: number }
-  /** Lo mide un tramo de la fase 10. */
-  | { k: "gancho"; tramo: Tramo };
+  /** Lo mide un tramo de la fase 10 (o de la 11, desde 11h: `TramoIndustria`). */
+  | { k: "gancho"; tramo: Tramo | TramoIndustria };
 
 /** Lo que dice una prueba medida: si está hecha y su línea ("hoy 6 de 10 raciones por enano"). */
 export interface PruebaMedida {

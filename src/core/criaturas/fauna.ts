@@ -137,7 +137,17 @@ export class FaunaFantastica {
   readonly W: number;
   readonly H: number;
   readonly plane: number;
-  readonly plan: FaunaPlan;
+  private planC: FaunaPlan | null = null;
+  private planD = -1;
+  /** La fauna del lugar según su hondura; se rehace si el mapa creció hacia abajo (6c-3, src/core/marco). Pura. */
+  get plan(): FaunaPlan {
+    const d = this.sim.map.d;
+    if (!this.planC || this.planD !== d) {
+      this.planC = faunaPlan(this.sim.site, FAUNA_ARRIVE_PCT, d, this.salvaje);
+      this.planD = d;
+    }
+    return this.planC;
+  }
   readonly rng: Rng;
   /** Por ranura de Fauna: tick de la primera señal (−1: nadie avisó) y casilla meta de su conducta (−1). */
   aviso: number[];
@@ -197,7 +207,6 @@ export class FaunaFantastica {
     this.W = sim.map.w;
     this.H = sim.map.h;
     this.plane = this.W * this.H;
-    this.plan = faunaPlan(sim.site, FAUNA_ARRIVE_PCT, sim.map.d, salvaje);
     this.rng = sim.stream(FLUJO_CRIATURAS);
     const cap = stone.fauna.cap;
     this.aviso = new Array<number>(cap).fill(-1);
@@ -306,6 +315,8 @@ export class FaunaFantastica {
       this.dZ = new Int32Array(n);
       this.sig = new Int32Array(n);
     }
+    // Fase 6c-3: el mapa creció hacia abajo (src/core/marco).
+    if (this.cub.length < this.CW * this.CH * this.sim.map.d) this.cub = new Int32Array(this.CW * this.CH * this.sim.map.d);
     this.cub.fill(-1);
     const CW = this.CW, CH = this.CH, cub = this.cub, sig = this.sig;
     const W = this.W, H = this.H, plane = this.plane;

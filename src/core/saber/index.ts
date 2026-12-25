@@ -58,6 +58,7 @@ import { lenguaOf } from "../idioma";
 import { hashString } from "../rng";
 import { dormido, noSirve, TALLER_VECES } from "../edades/api";
 import { METAL, SABER_METAL, PIDE_LA_FUNDICION } from "../../content/metal";
+import { PIDE_EL_PASO } from "../../content/saber-eras";
 import type { SystemsState } from "../systems/state";
 import { DESCUBRIMIENTOS, LOSS_TEXT } from "../../content/saber";
 import {
@@ -170,7 +171,8 @@ const SIRVE = DEFS.map((d) => parseWhen(d.sirve));
  * content/metal.ts) se indaga desde la era anterior: la prueba es un hecho del Asentamiento.
  */
 const ERA_PUESTA = DEFS.map((_d, i) => i >= D_LEGADO);
-const UNA_ERA_ANTES = DEFS.map((d) => PIDE_LA_FUNDICION.includes(d.id));
+const UNA_ERA_ANTES = DEFS.map((d) => PIDE_LA_FUNDICION.includes(d.id) || PIDE_EL_PASO.includes(d.id)); // eras jugables: lo que pide cada paso
+
 
 const cmp = (a: number, op: Op, b: number) => (op === "<" ? a < b : op === "<=" ? a <= b : op === ">" ? a > b : op === ">=" ? a >= b : a === b);
 const idiv = (a: number, b: number) => Math.floor(a / b);
@@ -1526,8 +1528,9 @@ export class SaberModule implements SaberApi {
 
   /** Vuelta guardada (formato 2, con los mismos descubrimientos); false si hay que recontar. */
   private restoreCycle(c: CycleBlob | undefined, nd = D): boolean {
-    const nw = nd === D ? W : W_LEGADO;
-    if (!c || (nd !== D && nd !== D_LEGADO) || c.car.length !== nd || c.order.length !== nd || c.ow.length !== nw || c.pool.length !== nd) return false;
+    // Eras jugables: también un bloque escrito con menos descubrimientos que hoy (de antes de que entraran las eras 4 a 9).
+    const nw = nd === D ? W : Math.max(1, Math.ceil(nd / 32));
+    if (!c || nd < D_LEGADO || nd > D || c.car.length !== nd || c.order.length !== nd || c.ow.length !== nw || c.pool.length !== nd) return false;
     if (nd < D) {
       // 10a: un bloque sin los descubrimientos de las eras (sin tocar): se completan vacíos y al final del orden.
       const z = (a: number[], v = 0) => [...a, ...new Array<number>(D - nd).fill(v)];
@@ -1596,7 +1599,7 @@ export class SaberModule implements SaberApi {
     if (Array.isArray(b.me)) for (let k = 0; k + 1 < b.me.length; k += 2) if (Number.isInteger(b.me[k]) && b.me[k] < D) this.medias.push([b.me[k], b.me[k + 1]]);
     this.refreshUnlocked();
     this.restaurarEdades(b);
-    return (b.state.length === D || b.state.length === D_LEGADO) && this.restoreCycle(b.cyc, b.state.length);
+    return b.state.length >= D_LEGADO && b.state.length <= D && this.restoreCycle(b.cyc, b.state.length);
   }
 
   // ------------------------------------------------------------------ fase 7b: varias ciudades (src/core/ciudades)

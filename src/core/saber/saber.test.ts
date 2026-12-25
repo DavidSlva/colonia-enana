@@ -356,10 +356,16 @@ describe("saber: auditoría de la fase 5", () => {
     const effect: string[] = [];
     const meterOnly: string[] = [];
     const orphans: string[] = [];
+    // Eras jugables (2026-12-25): los tramos de las fases 10 y 11 miran el saber por su id, con las tablas de su
+    // contenido (`saber: "id"` o una lista `SABERES_*` que lee su módulo). Un saber que no tiene otra clave lleva la
+    // suya: cuenta como leída si una de esas tablas la nombra.
+    const tablas = Object.entries(import.meta.glob<string>(["../../content/*.ts", "!../../content/saber.ts", "!../../content/saber-eras.ts", "!../../content/industria.ts", "!../../content/*.test.ts"], { query: "?raw", import: "default", eager: true })).map(([, t]) => t);
+    const ids = new Set(DESCUBRIMIENTOS.map((d) => d.id));
+    const porTabla = (key: string) => ids.has(key) && tablas.some((t) => t.includes(`saber: "${key}"`) || new RegExp(`export const SABERES_\\w+ = \\[[^\\]]*"${key}"`).test(t));
     for (const key of new Set(DESCUBRIMIENTOS.flatMap((d) => d.unlocks))) {
       const where = src.filter(([, t]) => t.includes(`"${key}"`)).map(([f]) => f);
       const systems = where.filter((f) => !f.endsWith("eras/meters.ts"));
-      if (systems.length) effect.push(key);
+      if (systems.length || porTabla(key)) effect.push(key);
       else if (where.length) meterOnly.push(key);
       else orphans.push(key);
     }

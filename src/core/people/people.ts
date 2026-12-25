@@ -1255,6 +1255,11 @@ export class People implements PeopleAPI {
     const cw = (m.w + 3) >> CELL_SHIFT;
     const ch = (m.h + 3) >> CELL_SHIFT;
     const plane = m.w * m.h;
+    // Fase 6c-3: el mapa creció hacia abajo (src/core/marco): la rejilla se agranda y se vacía entera.
+    if (this.cellHead.length < cw * ch * m.d) {
+      this.cellHead = new Int32Array(cw * ch * m.d).fill(-1);
+      this.cellUsedN = 0;
+    }
     const head = this.cellHead;
     // Fase 6c (PERF-MAPA-03): solo se vacían las celdas que se usaron la vez anterior (la rejilla entera son 2 MB en
     // 384 × 384 × 56). Toda celda escrita queda en `cellUsed`.

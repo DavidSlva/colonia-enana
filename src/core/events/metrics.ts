@@ -330,6 +330,39 @@ export class ColonyMetrics {
     st.adapt += Math.round(DIRECTOR_PRESETS.adaptacion.porMuerte * 1000);
   }
 
+  /** Fase 6c-3: el mapa creció hacia abajo (src/core/marco): las cuentas por bloque y por nivel se agrandan y se rehacen. */
+  private crecer(d: number): void {
+    const nc = this.cw * this.ch * d;
+    const u16 = (a: Uint16Array) => {
+      const b = new Uint16Array(nc);
+      b.set(a.subarray(0, Math.min(a.length, nc)));
+      return b;
+    };
+    const i32 = (a: Int32Array, fill = 0) => {
+      const b = new Int32Array(d).fill(fill);
+      b.set(a.subarray(0, Math.min(a.length, d)));
+      return b;
+    };
+    this.cFarm = u16(this.cFarm);
+    this.cStair = u16(this.cStair);
+    this.cDug = u16(this.cDug);
+    this.cExposed = u16(this.cExposed);
+    this.cFloor = u16(this.cFloor);
+    this.cDirty = new Uint8Array(nc);
+    this.dirtyN = 0;
+    this.recountAll = true;
+    const dl = new Uint8Array(d);
+    dl.set(this.dirtyLevels.subarray(0, Math.min(d, this.dirtyLevels.length)));
+    this.dirtyLevels = dl;
+    this.lvDug = i32(this.lvDug);
+    this.lvFarm = i32(this.lvFarm);
+    this.lvStair = i32(this.lvStair);
+    this.lvExposed = i32(this.lvExposed);
+    this.lvBest = i32(this.lvBest);
+    this.lvSeed = i32(this.lvSeed, -1);
+    this.dirtyAll = true;
+  }
+
   /** Lee el registro de casillas tocadas del mapa y marca sus bloques (y los de al lado: el agua expuesta mira vecinos). */
   private drainTileLog(): void {
     const map = this.sim.map as { tileLog?: Int32Array; tileSeq?: number } & Sim["map"];
@@ -448,6 +481,7 @@ export class ColonyMetrics {
     const map = sim.map;
     const plane = map.w * map.h;
     const d = map.d;
+    if (this.lvDug.length !== d || this.cFarm.length !== this.cw * this.ch * d) this.crecer(d);
     const log = (map as { changeLog?: Int32Array }).changeLog;
     const seq = (map as { changeSeq?: number }).changeSeq;
     let all = this.dirtyAll || this.lastSeq < 0 || !log || seq === undefined;
