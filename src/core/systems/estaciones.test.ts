@@ -35,6 +35,8 @@ function colony(seed: number, days: number, farm: boolean) {
   }
   const cards: { title: string; gravity?: string; text: string; cause?: string; tick: number }[] = [];
   const deaths: number[] = [];
+  /** La comida al terminar cada día (índice: días enteros corridos). */
+  const foodByDay: number[] = [];
   let atWinter = -1;
   for (let t = 0; t < days * TICKS_PER_DAY; t++) {
     const id0 = sim.nextCardId;
@@ -43,9 +45,10 @@ function colony(seed: number, days: number, farm: boolean) {
     for (const e of sim.events) if (e.type === "death") deaths.push(sim.tick);
     sim.events.length = 0;
     if (sim.tick === 3 * TICKS_PER_SEASON) atWinter = sim.stock.food;
+    if (sim.tick % TICKS_PER_DAY === 0) foodByDay[sim.tick / TICKS_PER_DAY] = sim.stock.food;
     if (sim.agents.alive === 0) break;
   }
-  return { sim, cards, deaths, atWinter };
+  return { sim, cards, deaths, atWinter, foodByDay };
 }
 
 describe("estaciones: sin órdenes se sufre, pero con aviso", () => {
@@ -76,13 +79,19 @@ describe("estaciones: sin órdenes se sufre, pero con aviso", () => {
 
   it("con un huerto (lo que alcanza la piedra) no hay aviso y nadie muere en un año", () => {
     for (const seed of [2026, 11, 7, 42]) {
-      const { sim, cards } = colony(seed, 60, true);
+      const { sim, cards, foodByDay } = colony(seed, 60, true);
       expect(sim.agents.alive).toBe(10);
       expect(cards.some((c) => c.title === "Se acerca el invierno" || c.title === "El invierno está cerca")).toBe(false);
-      // Un huerto deja holgura: más de 18 días de comida para los 10 el día 60 (fase 6f: 431–483). Si baja de ahí, algo
-      // gasta comida sin que se vea (como el descanso extra de la 6a: ver "Cierre de la fase 6a" en decisiones.md).
-      expect(sim.stock.food, `semilla ${seed}`).toBeGreaterThan(180);
       expect(winterOutlookOf(sim)!.enough).toBe(true);
+      // Un huerto deja holgura: más de 18 días de comida para los 10 hacia el día 60 (fase 6f: 431–483). Si baja de ahí,
+      // algo gasta comida sin que se vea (como el descanso extra de la 6a: ver "Cierre de la fase 6a" en decisiones.md).
+      // Se mide lo más alto entre los días 58 y 62, ambos incluidos (David, 2026-12-25: la gran cosecha puede caer un día
+      // antes o después del 60; ver "Autonomía, tramo 1" en decisiones.md).
+      for (let d = 61; d <= 62; d++) {
+        run(sim, TICKS_PER_DAY);
+        foodByDay[d] = sim.stock.food;
+      }
+      expect(Math.max(...foodByDay.slice(58, 63)), `semilla ${seed}`).toBeGreaterThan(180);
     }
   }, 120_000);
 });
