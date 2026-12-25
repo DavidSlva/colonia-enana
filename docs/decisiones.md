@@ -5817,3 +5817,16 @@ Con el tope de 48, contando salas, bajadas y canteras, cada adulto termina con u
 **Qué vimos.** El cambio se decide en la estación 0 (día 14) y termina justo en el tick 18 000, primer tick de la estación 1. No es competencia por la piedra (la que sobra nunca bajó de 23), ni freno (`frenada()` siempre falso), ni los ganchos `gastadoHook`/`tajoHook`: hay más piezas que faltan (el anaquel de la despensa, la mesa de otro comedor) y, por diseño, lo que falta va antes que mejorar; con eso el cambio se corre un día y cae en el borde. Cada rama sola lo terminaba en el día 12 o 13.
 
 **Qué decidimos.** Es la premisa de la prueba, no el código: "una vez por estación" cuenta la estación en que se **decide** el cambio. La prueba guarda el `desde` de la tarea con `swap` y exige que `cam` sea esa estación (y, si todavía es la misma, la de hoy, como antes). Siguen igual la semilla, los 6 días de tope y lo demás que pide. Sin cambios en el juego (DF y RimWorld no aplican: es una prueba).
+
+## 2026-12-25 · Medida con las tres juntas (tope de 48, obras sin piedra, taller y despensa)
+
+Solo medida, sin cambios en el juego: main ee6d807, `testing/trabajo.ts`, "Hacen mucho", lugar sugerido, sin órdenes, semillas 1 a 10, días 30 a 120, con nice.
+
+| Semilla | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Clásico | 51,1 | muere día 24 | 64,2 | 62,4 | 17,8 | 60,3 | 66,7 | 62,1 | 39,8 | 58,5 |
+| Calmo | 60,9 | 60,4 | 64,1 | 62,8 | 24,6 | 61,6 | 65,1 | 58,2 | 50,5 | 65,5 |
+
+- **Clásico:** mediana 60,3 % de 9 vivas; 5 pasan el 60 %. La semilla 2 muere de hambre el día 24, como con los cuidados solos.
+- **Calmo:** mediana 61,2 % de 10 vivas; 7 pasan el 60 %.
+- Siguen bajas la 5 (17,8 y 24,6 %) y la 9 (39,8 y 50,5 %), por lo de siempre (la 5 sin salas cavadas, la 9 trabada).
