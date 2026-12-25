@@ -24,6 +24,7 @@ import { FAUNA_GROWN_TICKS } from "../systems/tuning";
 import { SP_BRASILLA, SP_RISCON, SP_GARRON, SP_VELATRIZ, SP_TRAGALUZ, SP_CORNAMUSGO, SPECIES } from "../systems/fauna";
 import { ganchosDe, luchadoresExtra } from "../guerra/api";
 import { CRIANZA_BLOB } from "./api";
+import { obrasOf } from "../systems/obras";
 import { crianzaOf, CRIADOS_MAX, LUZ_VIVA_R, GUARDA_R } from "./crianza";
 
 const AMANSAR = DESCUBRIMIENTOS.findIndex((d) => d.id === "amansar");
@@ -197,6 +198,11 @@ describe("crianza (C2): criar", () => {
 
   it("comen de la despensa; si nadie les da, avisan y se van; con la comida, el cuidador los alimenta", () => {
     const sim = partida(7);
+    // (Caos en tres) La colonia ahora pide sola su primera hoguera y, sin respuesta, la arma. Con fuego entra más
+    // comida a media hora y el cuidador alcanza a pagarle al garrón con lo recién traído, así que "sin comida" deja
+    // de serlo. Se veta la hoguera pedida al empezar (como el No de la carta; igual que obras, enfermeria y salas):
+    // la prueba pide lo mismo de antes, sin tocar topes ni semilla.
+    obrasOf(sim)!.hogNo = 2_000_000_000;
     ensenar(sim, AMANSAR);
     const cr = crianzaOf(sim)!;
     const p = hueco(sim, 0, 5);

@@ -15,6 +15,7 @@ import { HechoStore } from "./store";
 import { cronicaOf } from ".";
 import { HechoTipo } from "./api";
 import { caidaDe } from "../historia/caida";
+import { obrasOf } from "../systems/obras";
 
 function partida(seed = 7): Sim {
   const sim = new Sim({ w: 48, h: 48, d: 4, seed, colonists: 8 });
@@ -97,6 +98,11 @@ describe("la causa de cada hecho", () => {
 describe("contar por hilos", () => {
   it("la bestia que entra muchas veces y mata es un hilo: se nombra, se cuenta y se dice por qué vino", () => {
     const sim = partida(5);
+    // (Caos en tres) La colonia ahora pide sola su primera hoguera: la carta y su hecho son una entrada más en la
+    // crónica, y el índice del hecho (la clave con que se elige la entrada de la causa en H_CAUSA) se corre. Con eso
+    // salía "La causa: la trajo…", en minúscula. Se veta la hoguera pedida al empezar (como el No de la carta; igual
+    // que obras, enfermeria y salas): la prueba pide la misma frase de antes, sin tocar la semilla.
+    obrasOf(sim)!.hogNo = 2_000_000_000;
     const cr = cronicaOf(sim)!;
     dias(sim, 3);
     cr.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "bestia:desperto", x: "Gojok despertó y miró hacia la colonia." });
