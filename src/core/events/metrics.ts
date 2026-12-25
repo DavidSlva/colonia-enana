@@ -385,6 +385,8 @@ export class ColonyMetrics {
     this.lvExposed = i32(this.lvExposed);
     this.lvBest = i32(this.lvBest);
     this.lvSeed = i32(this.lvSeed, -1);
+    this.lvVano = i32(this.lvVano);
+    this.lvVanoSeed = i32(this.lvVanoSeed, -1);
     this.dirtyAll = true;
   }
 

@@ -285,9 +285,12 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
       }
       return stateHash(sim);
     };
-    // Valores de main (6bcda9c) antes de esta rama, con la misma partida.
+    // Valores de main (6bcda9c) antes de esta rama, con la misma partida. Autonomía, tramo 2 (2026-12-25, columnas):
+    // el estado de las métricas lleva el vano y "construir" pasa a FORMAT 3, así que cambian los bytes (2026 y 31 solo
+    // difieren de main 003df98 en los bloques "eventos", "construir" y "vivo"); en la 7, el día 24 la cava pide
+    // columnas para un techo de 31 casillas sin apoyo (diseño del tramo) y la partida sigue otra.
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [3886146533, 773842771, 2765809381];
+const HASHES_DE_HOY = [3912120121, 1609833657, 1194034889];

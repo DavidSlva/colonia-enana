@@ -157,7 +157,15 @@ describe("MD3 · las tres maldiciones", () => {
     const { sim, e, md, step } = conDios(25, "piedra");
     const p = sociedadOf(sim)!.adultos()[0];
     md.maldecir(p, e, "altar", "Prueba.", false, 0, -1, "", "mudado");
-    const vivos = sim.agents.alive;
+    // "Nadie muere": cada uno de los que viven ahora sigue vivo al final (con el derrumbe en el vano, de las columnas,
+    // la partida cambia y puede llegar alguien: contar cabezas ya no dice si alguien murió).
+    const vivosDe = () => {
+      const out: number[] = [];
+      for (let a = 0; a < sim.agents.count; a++) if (sim.agents.activity[a] !== Activity.Dead) out.push(sim.agents.nameId[a]);
+      return out;
+    };
+    const vivos = vivosDe();
+    expect(vivos.length).toBe(sim.agents.alive);
     let especie = -2;
     for (let d = 0; d < 15; d++)
       step(1, (s) => {
@@ -173,7 +181,8 @@ describe("MD3 · las tres maldiciones", () => {
     especie = f[i + 2];
     expect(especie).toBe(md.cuerpo(m));
     expect(especie).toBeGreaterThanOrEqual(0);
-    expect(sim.agents.alive).toBe(vivos);
+    const ahora = vivosDe();
+    for (const q of vivos) expect(ahora, `persona ${q}`).toContain(q);
     expect(m.sabida).toBe(true);
   }, 180_000);
 });
