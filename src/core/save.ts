@@ -47,6 +47,8 @@ import { Sim } from "./sim";
 import { Activity, Agents } from "./agents";
 import { GameMap } from "./map";
 import { LOCAL_GEN_VERSION, MISMO_GEN, generateMap, repairMaterials } from "./worldgen";
+import { mapaBase } from "./worldgen-hondo";
+import { NIVELES_HOY } from "../content/hondo";
 import { SITE_BLOB, decodeSiteBlob } from "./lugar";
 import { DEFAULT_SITE, type SiteParams } from "./world/site";
 import { DEFLATE_CODEC, type SaveCodec } from "./deflate";
@@ -116,9 +118,10 @@ interface BaseMap {
 const baseMaps = new WeakMap<Sim, BaseMap>();
 function baseOf(sim: Sim): BaseMap {
   let b = baseMaps.get(sim);
-  if (!b) {
+  // Fase 6c-3: si el mapa creció hacia abajo (src/core/marco), la base se rehace con el alto nuevo.
+  if (!b || b.tiles.length !== sim.map.size) {
     const m = sim.map;
-    const g = generateMap(m.w, m.h, m.d, sim.seed, sim.site);
+    const g = mapaBase(m.w, m.h, m.d, sim.seed, sim.site);
     b = { tiles: g.tiles, mats: g.mats };
     baseMaps.set(sim, b);
   }
@@ -611,7 +614,8 @@ function readV6(buf: ArrayBuffer, hd: SaveHeader, size: number): Sim {
   for (const name of byName.keys()) if (name.startsWith("b:")) blobs[name.slice(2)] = whole(name)!.slice().buffer;
 
   const place = takeSite(blobs);
-  const base = generateMap(hd.w, hd.h, hd.d, hd.seed, place?.site ?? DEFAULT_SITE);
+  // Fase 6c-3: con el generador 4, lo de debajo del nivel 10 sale de lo hondo (`mapaBase`); con el 2 o el 3, el de antes.
+  const base = mapaBase(hd.w, hd.h, hd.d, hd.seed, place?.site ?? DEFAULT_SITE, gen);
   const tiles = base.tiles.slice();
   const marks = new Uint8Array(size);
   const mats = base.mats.slice();
@@ -621,7 +625,9 @@ function readV6(buf: ArrayBuffer, hd: SaveHeader, size: number): Sim {
     if (!Number.isInteger(id)) throw new LoadError(DAMAGED_SAVE, `parte ${name}`);
     applyMapPart(id, whole(name)!, hd.w, hd.h, hd.d, tiles, marks, mats);
   }
-  return buildSim(hd, { mapVersion, stock, tiles, marks, agents, meta, blobs }, mats, place, { tiles: base.tiles, mats: base.mats });
+  // La base sirve para el próximo guardado solo si es la del generador de hoy (un mapa hondo del generador 3 no).
+  const mismaBase = hd.d <= NIVELES_HOY || gen >= 4;
+  return buildSim(hd, { mapVersion, stock, tiles, marks, agents, meta, blobs }, mats, place, mismaBase ? { tiles: base.tiles, mats: base.mats } : null);
 }
 
 /**

@@ -12,28 +12,42 @@ const PAGE_MASK = PAGE - 1;
 
 export class PagedI32 {
   /** Página → posición de su primera casilla en `pool` (0 = la página de fondo, compartida). */
-  private readonly off: Int32Array;
+  private off: Int32Array;
   private pool: Int32Array;
   /** Casillas usadas del depósito (múltiplo de PAGE; la primera página es la de fondo). */
   private used = PAGE;
 
-  constructor(readonly size: number, readonly fill: number) {
+  constructor(public size: number, readonly fill: number) {
     this.off = new Int32Array((size + PAGE - 1) >>> PAGE_SHIFT);
     this.pool = new Int32Array(PAGE * 4).fill(fill);
   }
 
   get(i: number): number {
-    return this.pool[this.off[i >>> PAGE_SHIFT] + (i & PAGE_MASK)];
+    // `| 0`: una casilla más allá del tamaño (el mapa creció, 6c-3) lee el fondo.
+    return this.pool[(this.off[i >>> PAGE_SHIFT] | 0) + (i & PAGE_MASK)];
   }
 
   set(i: number, v: number): void {
     const p = i >>> PAGE_SHIFT;
+    if (p >= this.off.length) {
+      if (v === this.fill) return;
+      this.crecer((p + 1) << PAGE_SHIFT);
+    }
     let o = this.off[p];
     if (o === 0) {
       if (v === this.fill) return;
       o = this.alloc(p);
     }
     this.pool[o + (i & PAGE_MASK)] = v;
+  }
+
+  /** Fase 6c-3: el mapa creció (GameMap.crecer); las casillas nuevas valen el fondo. */
+  crecer(size: number): void {
+    if (size <= this.size) return;
+    const off = new Int32Array((size + PAGE - 1) >>> PAGE_SHIFT);
+    off.set(this.off);
+    this.off = off;
+    this.size = size;
   }
 
   /** Todas las casillas vuelven al valor de fondo (se sueltan las páginas). */

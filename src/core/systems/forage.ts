@@ -81,13 +81,12 @@ export class Forager {
     const m = sim.map;
     const W = m.w;
     const H = m.h;
-    const tiles = m.tiles;
-    const marks = m.marks;
-    const jobAt = st.jobs.jobAt;
+    const jobs = st.jobs;
     const self = this;
     const plane = W * H;
+    // Las capas y el tablero se leen en cada llamada: el mapa puede crecer hacia abajo (6c-3, src/core/marco).
     const ok = (j: number): boolean => {
-      if (tiles[j] !== Tile.Fungus || marks[j] !== Mark.None || jobAt[j] >= 0) return false;
+      if (m.tiles[j] !== Tile.Fungus || m.marks[j] !== Mark.None || jobs.jobAt[j] >= 0) return false;
       if (self.frozen && j < plane) return false;
       self.found = j;
       return true;

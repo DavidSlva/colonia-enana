@@ -71,8 +71,6 @@ export class Assigner {
     const W = m.w;
     const H = m.h;
     const plane = W * H;
-    const size = m.size;
-    const tiles = m.tiles;
     const jobs = st.jobs;
     const self = this;
     const check = (j: number, stairOnly: boolean): boolean => {
@@ -93,9 +91,10 @@ export class Assigner {
       if (x < W - 1 && check(i + 1, false)) return true;
       if (y > 0 && check(i - W, false)) return true;
       if (y < H - 1 && check(i + W, false)) return true;
-      if (tiles[i] === Tile.Stair) {
+      // El mapa puede crecer hacia abajo (6c-3, src/core/marco): capas y tamaño se leen en cada llamada.
+      if (m.tiles[i] === Tile.Stair) {
         if (i >= plane && check(i - plane, true)) return true;
-        if (i + plane < size && check(i + plane, true)) return true;
+        if (i + plane < m.size && check(i + plane, true)) return true;
       }
       return false;
     };

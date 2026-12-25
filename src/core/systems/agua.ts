@@ -340,6 +340,7 @@ export class Agua {
     const m = this.sim.map;
     const tiles = m.tiles;
     const WATER: number = Tile.Water;
+    if (this.basinOf.length !== m.size) this.basinOf = new Uint16Array(m.size); // el mapa creció (6c-3)
     const bo = this.basinOf;
     bo.fill(0);
     const members: number[] = [];
@@ -426,7 +427,8 @@ export class Agua {
   private rebuildPartial(seq0: number, seq1: number): boolean {
     const m = this.sim.map;
     const log = (m as { waterLog?: Int32Array }).waterLog;
-    if (!log || seq1 - seq0 > WATER_LOG_SIZE || seq1 < seq0 || this.memStart.length !== this.n + 1) return false;
+    // Fase 6c-3: si el mapa creció (src/core/marco), índice entero.
+    if (!log || seq1 - seq0 > WATER_LOG_SIZE || seq1 < seq0 || this.memStart.length !== this.n + 1 || this.basinOf.length !== m.size) return false;
     const { w, h } = m;
     const tiles = m.tiles;
     const WATER: number = Tile.Water;

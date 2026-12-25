@@ -23,13 +23,18 @@ import { dibujarRuinas } from "./world/ruinas-mapa";
 
 /**
  * Versión del generador del mapa local. 1: fase 4 con ruido en flotantes y Math.sin en el río; 2: ruido entero
- * (AUD4-11); 3: las ruinas de la historia previa (fase 8b, `site.ruinas`, world/ruinas-mapa.ts). Sin `site.ruinas` la
+ * (AUD4-11); 3: las ruinas de la historia previa (fase 8b, `site.ruinas`, world/ruinas-mapa.ts); 4: lo hondo debajo del
+ * nivel 10 (fase 6c-3, `mapaBase` de worldgen-hondo.ts; un mapa de 10 niveles o menos es el de la 3). Sin `site.ruinas` la
  * 3 da exactamente el mapa de la 2, así que el guardado las trata como el mismo generador (`MISMO_GEN`). El guardado v5 la anota: con otra versión, los materiales se rehacen con este generador y se corrigen
  * según el tipo de casilla guardado (`repairMaterials`).
  */
-export const LOCAL_GEN_VERSION = 3;
-/** Versiones del generador que dan el mismo mapa que la actual para un lugar sin ruinas (las partidas de antes). */
-export const MISMO_GEN: readonly number[] = [2, 3];
+export const LOCAL_GEN_VERSION = 4;
+/**
+ * Versiones del generador que dan el mismo mapa que la actual para un lugar sin ruinas (las partidas de antes). La 4
+ * (fase 6c-3, "el fondo se abre al bajar") genera los niveles de debajo del 10 con lo hondo de 10f
+ * (worldgen-hondo.ts, `mapaBase`); hasta el nivel 10 es la 3 sin cambios.
+ */
+export const MISMO_GEN: readonly number[] = [2, 3, 4];
 
 /** Superficie según el bioma. Densidades por casilla; bosquecillos por cada 1024 casillas de la superficie. */
 interface BiomeDef {
