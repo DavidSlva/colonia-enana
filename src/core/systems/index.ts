@@ -69,6 +69,7 @@ import { ZONAS_BLOB } from "../zonas/api";
 import { installPlano, parsePlanoBlob, PLANO_BLOB } from "./plano";
 import { installCava, parseCavaBlob, CAVA_BLOB } from "./cava";
 import { installAutonomia } from "./autonomia";
+import { installObrasGrandes } from "./obras-grandes";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
 import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
@@ -207,6 +208,8 @@ export function restoreSystems(sim: Sim, buf: ArrayBuffer): void {
 export interface RegisterOptions {
   /** false: sin la autonomía del tramo 3 (systems/autonomia.ts: comer y sacar piedra solos): todo como antes. */
   autonomia?: false;
+  /** Autonomía, tramo 6 (obras-grandes.ts): la obra larga desde "Hacen mucho". `false` la apaga. */
+  obrasGrandes?: false;
   /** false: sin el marco de la 6c-3 (src/core/marco): el mapa no crece hacia abajo. */
   marco?: false;
   /** false: sin el tramo 10b (src/core/carros; para comparar la huella con y sin él). */
@@ -411,6 +414,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Autonomía, tramo 3 (autonomia.ts): comer y sacar piedra solos desde "Hacen mucho" (la sala del huerto y la cantera
   // las cava la cava; la siembra, buildFarm). Después de la cava (le pone `pedirSala`). `{ autonomia: false }` lo apaga.
   if (opts.autonomia !== false) installAutonomia(sim, st, opts.dificultad);
+  // Autonomía, tramo 6 (obras-grandes.ts): el motor de obras (la obra larga; Máxima libertad, el tramo 7). Después de
+  // la cava, construir y la autonomía (envuelve sus trabajos y ganchos). `{ obrasGrandes: false }` lo apaga.
+  if (opts.autonomia !== false && opts.obrasGrandes !== false && opts.cava !== false) installObrasGrandes(sim, st);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];

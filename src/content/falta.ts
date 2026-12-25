@@ -15,6 +15,8 @@ export const FILA: Readonly<Record<FilaId, { icono: string; nombre: string; bien
   defensa: { icono: "🛡", nombre: "Defensa", bien: "defensa" },
   crecer: { icono: "⛏", nombre: "Crecer", bien: "lugar para crecer" },
   cuidar: { icono: "🕯", nombre: "Cuidar", bien: "heridos y muertos" },
+  // Autonomía, tramo 6: la obra larga (no entra en el pie "…: bien": no es una necesidad).
+  obra: { icono: "🧱", nombre: "Obra larga", bien: "obra larga" },
 };
 
 const nivel = (z: number) => (z === 0 ? "la superficie" : `el nivel −${z}`);
@@ -22,6 +24,7 @@ const s = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : va
 
 export const FALTA = {
   causa: {
+    obra: "Lo que sobra de manos, en la obra que eligieron esta estación",
     comida: (dias: number, meta: number) => `Hay para ${s(dias, "día", "días")} (quieren ${meta})`,
     huertos: (rinde: number, vivos: number) => `Los huertos dan ${rinde.toFixed(1).replace(".", ",")} al día en invierno y son ${vivos}`,
     comidaBien: (dias: number) => `Hay para ${s(dias, "día", "días")}`,
@@ -40,6 +43,7 @@ export const FALTA = {
     jergones: (n: number) => `Tienden ${s(n, "cama", "camas")}`,
     mas: (n: number) => ` y ${n} más`,
     defensa: "Preparan la defensa solos",
+    obra: (nombre: string, etapa: string, pct: number) => `${nombre}: ${etapa} (${pct} %)`,
   },
   nota: {
     mucho: "Con «Hacen mucho» lo hacen solos.",

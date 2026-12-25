@@ -71,9 +71,19 @@ const PCT_SOL = 25;
 export const AUTONOMIA_PERIODO = 50;
 
 /** Tramo 4: las filas de la hoja "Lo que falta", en el orden de siempre (el de la tabla del diseño). */
-export const FILAS: readonly FilaId[] = ["comer", "beber", "dormir", "piedra", "defensa", "crecer", "cuidar"];
+export const FILAS: readonly FilaId[] = ["comer", "beber", "dormir", "piedra", "defensa", "crecer", "cuidar", "obra"];
 /** Las que se pueden parar (Beber y Defensa no: cavar hacia el agua es tuyo y defenderse lo hacen siempre). */
-export const PARABLES: ReadonlySet<FilaId> = new Set<FilaId>(["comer", "dormir", "piedra", "crecer", "cuidar"]);
+export const PARABLES: ReadonlySet<FilaId> = new Set<FilaId>(["comer", "dormir", "piedra", "crecer", "cuidar", "obra"]);
+
+/**
+ * Autonomía, tramo 6: lo que la hoja lee de la obra larga (lo pone systems/obras-grandes.ts al instalarse; sin él, la
+ * fila "Obra larga" no aparece): lo que hacen, dónde, sus casillas y Parar.
+ */
+export interface ObraLargaHoja {
+  hacen(): { texto: string; pos: number } | null;
+  casillas(): number[];
+  parar(on: boolean): void;
+}
 
 /** Una fila de la hoja "Lo que falta" (Snapshot de la consulta "falta"; solo lee). */
 export interface FilaVista {
@@ -126,6 +136,8 @@ export class Autonomia3 {
   cantera = 0;
   /** Tramo 4: las filas paradas y las subidas con Primero (la última tocada, primero). */
   paradas = new Set<FilaId>();
+  /** Autonomía, tramo 6: la obra larga en la hoja (sin guardar). */
+  obraHoja: ObraLargaHoja | null = null;
   subidas: FilaId[] = [];
   private guardado = false;
 
@@ -364,6 +376,7 @@ export class Autonomia3 {
     this.paradas.add(f);
     cavaOf(this.sim)?.pararFila(f);
     if (f === "dormir") obrasOf(this.sim)?.soltarCamas();
+    if (f === "obra") this.obraHoja?.parar(true);
     this.registrarGuardado();
     this.sim.say(FALTA.toast.parar(FILA[f].nombre));
     return true;
@@ -371,6 +384,7 @@ export class Autonomia3 {
 
   soltar(f: FilaId): boolean {
     if (!this.paradas.delete(f)) return false;
+    if (f === "obra") this.obraHoja?.parar(false);
     this.sim.say(FALTA.toast.soltar(FILA[f].nombre));
     return true;
   }
@@ -418,6 +432,7 @@ export class Autonomia3 {
     const cv = cavaOf(this.sim);
     if (cv) for (const s of cv.abiertasDe(f)) out.push(...s.celdas);
     if (f === "dormir") out.push(...(obrasOf(this.sim)?.camasEnObra() ?? []));
+    if (f === "obra") out.push(...(this.obraHoja?.casillas() ?? []));
     return out;
   }
 
@@ -487,6 +502,15 @@ export class Autonomia3 {
           causa = FALTA.causa.sed(q.sed, q.vivos);
           nota = FALTA.nota.agua;
         }
+      } else if (f === "obra") {
+        // Autonomía, tramo 6: la obra larga no es una necesidad (nunca "falta"); la fila sale mientras hay obra.
+        if (!this.obraHoja) continue;
+        const h = this.obraHoja.hacen();
+        if (h) {
+          causa = FALTA.causa.obra;
+          hacen = h.texto;
+          if (h.pos >= 0) donde = { x: m.xOf(h.pos), y: m.yOf(h.pos), z: m.zOf(h.pos) };
+        }
       } else if (f === "defensa") {
         const quien = defensaOf(sim)?.amenaza() ?? null;
         falta = quien !== null;
@@ -529,7 +553,7 @@ export class Autonomia3 {
       }
       const parada = this.paradas.has(f);
       if (!falta && !hacen && !parada) {
-        bien.push(f);
+        if (f !== "obra") bien.push(f);
         continue;
       }
       filas.push({

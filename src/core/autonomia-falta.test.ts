@@ -18,6 +18,7 @@ import { Activity } from "./agents";
 import { registerSystems } from "./systems";
 import { cavaOf, filaDeSala, type FilaId } from "./systems/cava";
 import { obrasOf, ObraEstado } from "./systems/obras";
+import { obrasGrandesOf } from "./systems/obras-grandes";
 import { aguaOf } from "./systems/agua";
 import { huertosOf } from "./systems/huertos";
 import { partidaNueva, autonomiaOf, AUTONOMIA_BLOB, COMIDA_DIAS, PIEDRA_RESERVA, PARABLES, type FaltaVista } from "./systems/autonomia";
@@ -59,6 +60,8 @@ function casillas(sim: Sim, f: FilaId): Set<number> {
   const out = new Set<number>();
   for (const s of cavaOf(sim)!.salas) if (s.estado !== 2 && filaDeSala(s.t, s.r1, s.r2) === f) for (const c of s.celdas) out.add(c);
   if (f === "dormir") for (const t of obrasOf(sim)!.camasEnObra()) out.add(t);
+  // Autonomía, tramo 6: la fila de la obra larga cuenta también las marcas de sus obras (losas, pulido, grabado).
+  if (f === "obra") for (const o of obrasGrandesOf(sim)?.obras ?? []) for (const c of o.marcadas) out.add(c);
   return out;
 }
 function trabajanEn(sim: Sim, tiles: Set<number>, kinds?: Set<number>): number {
