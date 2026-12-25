@@ -1756,7 +1756,7 @@ export class SaberModule implements SaberApi {
     if (d === undefined || !SIRVE[d].length) return null;
     const ev = eventsOf(this.sim);
     const m = ev?.ctx.metrics as unknown as { get(k: string): number } | undefined;
-    for (const k of SIRVE[d]) if (!cmp(this.metricaExtra.get(k.m)?.() ?? m?.get(k.m) ?? 0, k.op, k.v)) return `Falta: ${k.m.replace(/_/g, " ")}.`;
+    for (const k of SIRVE[d]) if (!cmp(this.metricaExtra.get(k.m)?.() ?? m?.get(k.m) ?? 0, k.op, k.v)) return `Falta: ${METAL.noSirve.metrica[k.m] ?? k.m.replace(/_/g, " ")}.`;
     return null;
   }
 

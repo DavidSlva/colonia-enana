@@ -9,6 +9,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { Sim } from "../sim";
+import { GameMap, Mark, Tile } from "../map";
 import { registerSystems } from "../systems";
 import { stateHash } from "../hash";
 import { saveSim, loadSim } from "../save";
@@ -48,7 +49,6 @@ import { defensaOf } from "../defensa";
 import { crianzaOf } from "../criaturas/crianza";
 import { zonasOf } from "../zonas";
 import { construirOf } from "../systems/construir";
-import { Tile } from "../map";
 
 const registrar = (s: Sim): PathFinder => registerSystems(s);
 
@@ -84,7 +84,11 @@ function armada(seed = 11): Sim {
   sim.apply({ type: "fuerza", act: "poner", k: "rueda", pos: m.idx(x0 - 3, y0 + 2, 0) } as never);
   ponerSellado(sim, "sello", m.idx(x0 + 2, y0 - 3, 0));
   sim.apply({ type: "rayo", act: "poner", k: "caseta", pos: m.idx(x0 + 4, y0, 0) } as never);
-  sim.apply({ type: "gremios", act: "carga", x0: x0 + 5, y0: y0 + 5, x1: x0 + 6, y1: y0 + 6, z: 1 } as never);
+  // La carga va en roca cerrada: el primer cuadro de 2 × 2 con roca alrededor desde (x0 + 5, y0 + 5) en el nivel −1, para
+  // que espere su trabajo como las demás cosas puestas. Desde la autonomía (tramo 1) la colonia vive otra partida: ese
+  // cuadro justo puede estar cavado y, si se alcanza, los colonos libres la hacen tronar antes de renacer.
+  const [cx, cy] = rocaCerca(m, x0 + 5, y0 + 5, 1);
+  sim.apply({ type: "gremios", act: "carga", x0: cx, y0: cy, x1: cx + 1, y1: cy + 1, z: 1 } as never);
   trazar(sim, x0 - 8, y0 - 8, x0 + 8, y0 + 8, "casas" as never);
   ponerFumarola(sim, m.idx(x0 + 7, y0 + 1, 1));
   humear(sim, m.idx(x0 + 1, y0 + 6, 0));
@@ -95,6 +99,25 @@ function armada(seed = 11): Sim {
   expect(construirOf(sim)!.colMarca.has(m.idx(x0 - 6, y0 + 5, 1))).toBe(true);
   for (let t = 0; t < 2 * TICKS_PER_DAY; t++) sim.step();
   return sim;
+}
+
+/** El primer cuadro de 2 × 2 de roca (o mena) sin marca y con roca en todo su borde, por anillos desde (x, y) en z. */
+function rocaCerca(m: GameMap, x: number, y: number, z: number): [number, number] {
+  const roca = (a: number, b: number) => {
+    if (a < 0 || b < 0 || a >= m.w || b >= m.h) return false;
+    const i = m.idx(a, b, z);
+    return (m.tiles[i] === Tile.Rock || m.tiles[i] === Tile.Ore) && m.marks[i] === Mark.None;
+  };
+  for (let r = 0; r < 16; r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const a = x + dx, b = y + dy;
+        let ok = true;
+        for (let yy = b - 1; ok && yy <= b + 2; yy++) for (let xx = a - 1; ok && xx <= a + 2; xx++) ok = roca(xx, yy);
+        if (ok) return [a, b];
+      }
+  throw new Error("sin roca cerca para la carga");
 }
 
 /** Lo puesto por casilla, como x, y, z (lo que tiene que seguir en su lugar). */

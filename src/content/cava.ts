@@ -109,7 +109,7 @@ export const CAVA = {
   muda: (quien: string) => `${quien} se muda al dormitorio bajo la roca: allí no llueve ni entran las fieras.`,
   mudan: (n: number) => `${n} se mudan al dormitorio bajo la roca: allí no llueve ni entran las fieras.`,
   pausa: "Paran de cavar sus salas: primero la comida y el agua.",
-  esperan: "Tus excavaciones (y la del agua) van primero: sus salas esperan.",
+  esperan: "Tus excavaciones ocupan todas las manos: sus salas esperan.",
   quitada: (t: number) => `Quitaron ${SALA_EL[t] ?? "la sala"}: no ${t === 8 ? "las pondrán" : "cavarán"} ahí en un año.`,
   dejan: (t: number, por: string) => `Dejan de ${t === 8 ? "levantar" : "cavar"} ${SALA_EL[t] ?? "la sala"}: ${por}.`,
   porJugador: "lo marcaste tú",
@@ -198,4 +198,13 @@ export const CAVA_COL = {
   texto: "La colonia las levanta sola donde el techo queda lejos de toda pared. ✕ Quitar las deshace (lo levantado queda), ⊘ No aquí veda el lugar y Así no hace que te las pidan.",
   porSuelta: "ahí ya no queda suelo libre alrededor",
   faltaPiedra: "Las columnas esperan piedra: excava roca o deja de gastarla.",
+};
+
+/**
+ * Autonomía, tramo 1 ("Destrabar", docs/diseno.md "Enanos que trabajan solos"): lo que marcaste y nadie alcanza no frena
+ * a la colonia, y a los 2 días se quita con su causa (≤ 160).
+ */
+export const CAVA_TUYAS = {
+  quitadas: (n: number, z: number) =>
+    `Se quitó lo que marcaste para cavar en ${z === 0 ? "la superficie" : `el nivel −${z}`} (${n} ${n === 1 ? "casilla" : "casillas"}): en 2 días nadie pudo llegar. Falta una escalera o un paso.`,
 };

@@ -15,7 +15,7 @@ import { checkSaveResume } from "../testing/guardado";
 import { SKILL_MEDICINA, NUM_SKILLS } from "../systems/worktypes";
 import { dificultadDe, type DificultadId } from "../../content/dificultad";
 import { enfermeriaOf, parseEnfermeriaBlob } from ".";
-import { ENFERMERIA_BLOB, riesgoMal } from "./api";
+import { ENFERMERIA_BLOB, FLUJO_ENFERMERIA, riesgoMal } from "./api";
 import { enfermarDe } from "../events/heridas";
 
 const DIA = TICKS_PER_DAY;
@@ -108,8 +108,14 @@ describe("enfermería E4: las enfermedades y aislar", () => {
   }, 120_000);
 
   it("aislado no contagia: el mismo brote se pega menos", () => {
+    // Se mide la exposición, no la suerte: cada tirada de contagio es un sano al lado de un enfermo que la pega (los
+    // candidatos de `contagio`). Se cuentan sin tocar el azar (la partida es la misma) y, aparte, los contagios que
+    // prendieron. Aislado, ni una tirada ni un contagio; sin aislar, el mismo brote en las mismas seis partidas expone a
+    // alguien. (Antes se pedía un contagio que prendiera sin aislar: dependía de los dados de seis semillas. Decisión de
+    // David del 25 dic, autonomía tramo 1, en docs/decisiones.md.)
     const pega = (aislar: boolean) => {
-      let n = 0;
+      let n = 0,
+        tiradas = 0;
       for (const seed of [61, 62, 63, 64, 65, 66]) {
         const sim = partida(seed, "calmo");
         correr(sim, DIAS_RED * DIA);
@@ -117,19 +123,40 @@ describe("enfermería E4: las enfermedades y aislar", () => {
         const p = sim.agents.nameId[0];
         enfermarDe(sim, p, "tos", "Se enfrió durmiendo a la intemperie en pleno invierno");
         if (aislar) Object.assign(e.males.e.get(p)!, { ais: sim.agents.pos[0], pide: true }); // aislado donde está (la prueba no arma el cuarto)
-        const orig = e.males.enfermar.bind(e.males);
-        e.males.enfermar = (q, mal, causa, de = -1) => {
+        const males = e.males as unknown as { contagio(): void; enfermar: typeof e.males.enfermar };
+        let enContagio = false;
+        const orig = males.enfermar.bind(e.males);
+        males.enfermar = (q, mal, causa, de = -1) => {
+          const antes = enContagio;
+          enContagio = false; // lo que enfermar sortee no es una tirada de contagio
           const ok = orig(q, mal, causa, de);
+          enContagio = antes;
           if (ok && de >= 0) n++;
           return ok;
         };
+        const origContagio = males.contagio.bind(e.males);
+        males.contagio = () => {
+          enContagio = true;
+          try {
+            origContagio();
+          } finally {
+            enContagio = false;
+          }
+        };
+        const rng = sim.stream(FLUJO_ENFERMERIA);
+        const origInt = rng.int.bind(rng);
+        rng.int = (k: number) => {
+          if (enContagio && k === 100) tiradas++;
+          return origInt(k);
+        };
         correr(sim, 5 * DIA);
       }
-      return n;
+      return { n, tiradas };
     };
     const sin = pega(false);
-    expect(pega(true)).toBe(0);
-    expect(sin).toBeGreaterThan(0);
+    const con = pega(true);
+    expect(con).toEqual({ n: 0, tiradas: 0 });
+    expect(sin.tiradas).toBeGreaterThan(0);
   }, 300_000);
 
   it("guardar a mitad y seguir = no guardar, con enfermos de tos y uno agravado", () => {

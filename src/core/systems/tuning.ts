@@ -163,6 +163,17 @@ export const FORAGE_TARGET_DAYS = 1.5;
  * invierno, y la carta "Se acerca el invierno" lo avisa con tiempo. Se usa en lugar de FORAGE_TARGET_DAYS.
  */
 export const FORAGE_TARGET_BY_SEASON: readonly number[] = [1.5, 5, 8, 1.5];
+/**
+ * Autonomía, tramo 1 (decisión "Destrabar: la comida no traba la cava" en docs/decisiones.md): la colonia deja de cavar
+ * sus salas con la comida por debajo de HUNT_FOOD_DAYS días, como antes, pero nunca por encima de lo que la recolección
+ * busca tener en la estación menos este margen (`cavaFoodDays` en cava.ts). En primavera e invierno la recolección para
+ * en 1,5 días: con el freno en 3, la colonia sin huerto vivía por debajo del freno y no cavaba nunca. El margen es lo
+ * que tarda una recolección en volver con lo juntado: más abajo es que la recolección no da abasto (invierno, ladera
+ * pelada) y ahí la comida va primero. En verano y otoño (5 y 8 días) el freno sigue en 3.
+ */
+export const CAVA_FOOD_MARGIN = 0.25;
+/** Ticks seguidos en que nadie alcanza una marca tuya de excavar antes de quitarla (2 días). */
+export const TUYA_SIN_LLEGAR_TICKS = 2 * TICKS_PER_DAY;
 /** Con la comida por debajo de FORAGE_URGENT_DAYS días, recolectar pasa a prioridad 1 para quien la tenga activada. */
 export const FORAGE_URGENT_DAYS = 0.5;
 /** Recolecciones abiertas a la vez como máximo: 1 por cada FORAGE_JOBS_PER colonos vivos (al menos 1). */

@@ -7,11 +7,11 @@
  * nivel −N: falta una escalera." (y lo repite como mucho cada REACH_WARN_REPEAT ticks mientras dure).
  *
  * Un nivel con al menos un trabajo alcanzable o reclamado no cuenta: las casillas interiores de una sala se
- * vuelven accesibles a medida que se cava. Nada de esto se guarda (se vuelve a medir tras cargar).
+ * vuelven accesibles a medida que se cava. Su estado va en el bloque "vivo" ("acceso", systems/vivo.ts).
  * Determinista: colonos y trabajos en orden de id; `reachable` es O(1).
  */
 import { Activity, Tier } from "../agents";
-import { Mark, Tile } from "../map";
+import { Mark, Tile, type GameMap } from "../map";
 import type { Sim } from "../sim";
 import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
@@ -27,6 +27,52 @@ const REACH_WARN_REPEAT = 2 * TICKS_PER_DAY;
 /** Nombre del nivel para los textos: "la superficie" o "el nivel −3". */
 function levelName(z: number): string {
   return z === 0 ? "la superficie" : `el nivel −${z}`;
+}
+
+/** Casilla caminable desde la que se trabaja la marca `t` de tipo `kind` (la misma regla que la asignación), o -1. */
+export function accesoMarca(m: GameMap, t: number, kind: number): number {
+  const W = m.w;
+  const plane = W * m.h;
+  const x = t % W;
+  const y = ((t - x) / W) % m.h;
+  if (x > 0 && m.walkable(t - 1)) return t - 1;
+  if (x < W - 1 && m.walkable(t + 1)) return t + 1;
+  if (y > 0 && m.walkable(t - W)) return t - W;
+  if (y < m.h - 1 && m.walkable(t + W)) return t + W;
+  if (kind === Mark.Stair) {
+    if (t >= plane && m.tiles[t - plane] === Tile.Stair) return t - plane;
+    if (t + plane < m.size && m.tiles[t + plane] === Tile.Stair) return t + plane;
+  }
+  if (onOrBeside(kind) && m.walkable(t)) return t;
+  return -1;
+}
+
+/**
+ * Quiénes pueden llegar a dónde, armado una vez por pasada (autonomía, tramo 1: las marcas tuyas que nadie alcanza no
+ * frenan a la colonia y a los 2 días se quitan; systems/cava.ts). Junta las componentes del buscador de caminos donde hay
+ * un colono N0 vivo; el que está sobre una casilla no caminable (se le cerró encima) se prueba aparte con `reachable`.
+ */
+export class Alcance {
+  private readonly comps = new Set<number>();
+  private readonly sueltos: number[] = [];
+  constructor(private readonly sim: Sim, private readonly pf: PathFinder) {
+    const ag = sim.agents;
+    for (let a = 0; a < ag.count; a++) {
+      if (ag.tier[a] !== Tier.Detailed || ag.activity[a] === Activity.Dead) continue;
+      const c = pf.componentOf(ag.pos[a]);
+      if (c >= 0) this.comps.add(c);
+      else this.sueltos.push(ag.pos[a]);
+    }
+  }
+
+  /** ¿Algún colono vivo llega a trabajar la marca `t` de tipo `kind`? */
+  marca(t: number, kind: number): boolean {
+    const acc = accesoMarca(this.sim.map, t, kind);
+    if (acc < 0) return false;
+    if (this.comps.has(this.pf.componentOf(acc))) return true;
+    for (const p of this.sueltos) if (this.pf.reachable(p, acc)) return true;
+    return false;
+  }
 }
 
 export class ReachWatch {
@@ -51,21 +97,7 @@ export class ReachWatch {
 
   /** Casilla caminable desde la que se trabaja la marca `t` (la misma regla que la asignación), o -1. */
   private access(t: number, kind: number): number {
-    const m = this.sim.map;
-    const W = m.w;
-    const plane = W * m.h;
-    const x = t % W;
-    const y = ((t - x) / W) % m.h;
-    if (x > 0 && m.walkable(t - 1)) return t - 1;
-    if (x < W - 1 && m.walkable(t + 1)) return t + 1;
-    if (y > 0 && m.walkable(t - W)) return t - W;
-    if (y < m.h - 1 && m.walkable(t + W)) return t + W;
-    if (kind === Mark.Stair) {
-      if (t >= plane && m.tiles[t - plane] === Tile.Stair) return t - plane;
-      if (t + plane < m.size && m.tiles[t + plane] === Tile.Stair) return t + plane;
-    }
-    if (onOrBeside(kind) && m.walkable(t)) return t;
-    return -1;
+    return accesoMarca(this.sim.map, t, kind);
   }
 
   /**

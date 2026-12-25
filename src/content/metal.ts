@@ -306,6 +306,8 @@ export const METAL = {
     fundicion: "Saben fundir, pero no hay mena de cobre picada.",
     cartaTitulo: (nombre: string) => `${nombre}: no sirve todavía`,
     cartaTexto: (nombre: string, causa: string) => `La colonia sabe ${nombre.toLowerCase()}, pero todavía no le sirve. ${causa}`,
+    /** El nombre en pantalla de una métrica de `sirve` (la clave va sin tildes ni eñes: "estano"). Sin entrada, la clave con espacios. */
+    metrica: { estano: "estaño" } as Record<string, string>,
   },
   pieza: {
     extra: (metal: string, refunde: boolean) => `De ${metal}: dura más que la piedra${refunde ? " y, rota, se refunde (nada se tira)" : ""}.`,

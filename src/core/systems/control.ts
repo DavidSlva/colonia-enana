@@ -271,6 +271,9 @@ export function taskLabel(sim: Sim, st: SystemsState, a: number): string {
   const inquiry = sim.saber?.inquiryOf?.(ag.nameId[a]);
   if (inquiry) return `Indagando: ${inquiry.charAt(0).toLowerCase()}${inquiry.slice(1)}`;
   if (act === Activity.Walking) return "Paseando";
+  // Autonomía, tramo 1: en el rato libre, lo que people/ ya calcula (charla, rezo, tallar) en vez de "Sin hacer nada".
+  const ocio = act === Activity.Idle ? people?.ocio?.(ag.nameId[a]) : null;
+  if (ocio) return ocio;
   return "Sin hacer nada";
 }
 

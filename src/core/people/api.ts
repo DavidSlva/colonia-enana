@@ -108,6 +108,8 @@ export interface PeopleAPI {
   recordDeath?(id: number, cause: string): string[];
   /** Motivo por el que no acepta trabajos (pausa de un evento, herida) o null. Opcional. */
   resting?(id: number): string | null;
+  /** Qué hace en su rato libre si se ve ("Rezando", "Charlando con Ana", "Tallando una figurita") o null. Solo lee. */
+  ocio?(id: number): string | null;
   // --- Fase 3: vida (opcionales) ---
   /** Etapa de la vida: 0 niño, 1 adulto, 2 anciano. */
   lifeStage?(id: number): number;

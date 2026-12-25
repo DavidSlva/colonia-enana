@@ -105,7 +105,8 @@ d2("guardado de cartas y carga limpia (AUD2-01, AUD2 #4)", () => {
       e2(() => registerSystems(loaded), bad).toThrow();
       e2(loaded.systemCount, bad).toBe(0);
       e2(loaded.people, bad).toBeNull();
-      e2([...loaded.saveHooks.keys()], bad).toEqual(["sitio"]); // solo el lugar, que es de la Sim (fase 4)
+      // Solo lo que es de la Sim: el lugar (fase 4) y de quién es cada marca (autonomía, tramo 1).
+      e2([...loaded.saveHooks.keys()], bad).toEqual(["sitio", "marcas"]);
     }
   });
 });

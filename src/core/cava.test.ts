@@ -165,8 +165,11 @@ describe("la colonia baja y abre sus salas (cava.ts)", () => {
     sim.apply({ type: "zona", act: "poner", k: "noaqui", z: 1, rect: { x0: 2, y0: 2, x1: c - 1, y1: m.h - 3 } });
     expect(zonasOf(sim)!.zonaEn(m.idx(5, c, 1))).toBe("noaqui");
     run(sim, 2 * TICKS_PER_DAY + 400);
-    // Una excavación tuya pendiente: la colonia no pone marcas nuevas mientras tanto.
-    sim.apply({ type: "designate", x0: c + 14, y0: c + 14, x1: c + 16, y1: c + 16, z: 1, mark: Mark.Dig });
+    // Una excavación tuya pendiente que ocupa todas las manos (nueve escaleras desde la superficie, que se alcanzan):
+    // la colonia no pone marcas nuevas mientras tanto. (Autonomía, tramo 1: antes servía una marca que nadie
+    // alcanzaba; ahora esa no frena a nadie, ver cava-destrabar.test.ts.)
+    sim.apply({ type: "designate", x0: c + 14, y0: c + 14, x1: c + 16, y1: c + 16, z: 0, mark: Mark.Stair });
+    run(sim, 100); // la cuenta de lo tuyo (cada 100 ticks)
     const antes = new Set(cv.marcadas);
     run(sim, 30);
     for (const x of cv.marcadas) expect(antes.has(x)).toBe(true);

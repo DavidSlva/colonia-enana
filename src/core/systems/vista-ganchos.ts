@@ -15,6 +15,12 @@ export interface VistaGanchos {
   tumba(pos: number, person: number, digger: number): boolean;
   /** La primera vez que se usa un saber (Vista.usar). */
   usar(id: string, agent: number, pos: number): void;
+  /**
+   * ¿Hay un objeto del saber en la casilla? (la tabla no: se muda sola). Lo pregunta lo que cambia una casilla de suelo
+   * sin que nadie lo decida, como las setas de la lluvia (events/mapfx.ts): un objeto pisado que deja de estar sobre
+   * suelo se pierde.
+   */
+  hayObjeto(i: number): boolean;
 }
 
 const ganchos = new WeakMap<object, VistaGanchos>();

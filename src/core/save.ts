@@ -45,7 +45,7 @@
  */
 import { Sim, type SimRestoreData } from "./sim";
 import { Activity, Agents } from "./agents";
-import { GameMap } from "./map";
+import { GameMap, MARCAS_BLOB } from "./map";
 import { LOCAL_GEN_VERSION, MISMO_GEN, generateMap, repairMaterials } from "./worldgen";
 import { cavernasHondas } from "./worldgen-hondo";
 import { mapaBaseAncho, naceDe, naceDelBlob, ponerNace } from "./marco/afuera";
@@ -560,6 +560,7 @@ function buildSim(hd: SaveHeader, p: Omit<Parsed, "gen">, mats: Uint8Array, plac
     },
   });
   if (base) baseMaps.set(sim, base);
+  leerDuenos(sim, p.blobs);
 
   sim.commandLog = p.meta.commandLog ?? [];
   sim.cards = p.meta.cards ?? [];
@@ -752,8 +753,24 @@ export function colonosComoAlCargar(a: Agents): Agents {
   return readAgentColumns(agentColumns(a));
 }
 
+/**
+ * De quién es cada marca (autonomía, tramo 1): lee el bloque "marcas" y lo saca de los bloques. Sin bloque (partida
+ * anterior), todas son del jugador, como antes. Lo usan la carga y el renacer de "tomar tierra" (`simComoAlCargar`).
+ */
+function leerDuenos(sim: Sim, blobs: Record<string, ArrayBuffer>): void {
+  const duenos = blobs[MARCAS_BLOB];
+  if (!duenos) return;
+  try {
+    sim.map.restoreDuenos(duenos);
+  } catch {
+    throw new LoadError(DAMAGED_SAVE, "bloque de marcas");
+  }
+  delete blobs[MARCAS_BLOB];
+}
+
 export function simComoAlCargar(restore: SimRestoreData, meta: { commandLog: Sim["commandLog"]; cards: Sim["cards"]; nextCardId: number }, blobs: Record<string, ArrayBuffer>): Sim {
   const sim = new Sim({ restore });
+  leerDuenos(sim, blobs);
   sim.commandLog = meta.commandLog;
   sim.cards = meta.cards;
   sim.nextCardId = Math.max(meta.nextCardId, ...sim.cards.map((c) => c.id + 1));
