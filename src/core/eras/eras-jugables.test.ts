@@ -298,8 +298,12 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // Una sola voz y la historia por hilos (2026-12-25): cambian solo textos guardados (crónica, cartas, eras, eventos,
     // construir) y la crónica pasa a FORMAT 2 con la causa de cada hecho; la partida es la misma (comparado por partes en
     // la rama historia-voz; detalle en docs/decisiones.md, entradas de las dos mejoras). Valores de las tres ramas unidas.
+    // Salas equipadas, parte 1, unida con caos en tres (2026-12-25, rama salas-caos): desde "Lo básico solos" la colonia
+    // equipa el comedor cavado (tallas, piezas, bloque y flujo "salas") y pide sola la primera hoguera, así que la partida
+    // cambia a propósito (por partes con main: el mapa, los colonos, las reservas, el azar y casi todos los bloques). La
+    // huella ya cambiaba en salas-1-fix sin caos en tres; detalle en docs/decisiones.md, entrada "salas-caos".
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [531895794, 1800221421, 2796494744];
+const HASHES_DE_HOY = [2793081185, 1693281419, 4085537329];

@@ -5605,3 +5605,16 @@ Con una sola orden (encender la primera hoguera), en las semillas 1 a 10 de Desq
 **Qué decidimos.** (1) `tallado()` busca el destino antes de pasar la tarea a "llevar". (2) `pasar()` solo empieza una pieza que falta si `destino()` le encuentra lugar en la sala: sin lugar no se gasta piedra en algo que se desarmaría. La prueba y la semilla no cambian. Con el arreglo, la semilla 1 hace 5 tallas, completa el comedor (4 piezas), termina con 34 piedras y Doran con artesanía 6; la prueba da 796/851 = 0,935 y no sale ninguna carta.
 
 **Por qué.** El bucle gastaba la piedra que sobra y entrenaba a un solo artesano a la fuerza, en contra de "las salas se equipan con lo que sobra".
+
+## 2026-12-25 · salas-caos: salas equipadas (parte 1) unidas con caos en tres; las tres pruebas que fallaban
+
+**La duda.** Al unir `salas-1-fix` con main (caos en tres: la colonia pide sola la primera hoguera) fallaban tres pruebas: la partida del mundo de 120 días de `marco/tierra.test.ts` (renacer al sur y guardar a mitad), la carta de «Preguntan todo» de `salas.test.ts` y la huella «antes del Bronce» de `eras/eras-jugables.test.ts`.
+
+**Qué hacen los dos juegos.** No aplica: no es una duda de diseño.
+
+**Qué encontramos.**
+1. **Tierra (120 días): no es un error de guardar ni de renacer.** La partida guardada y la que sigue son iguales bloque por bloque y en el `stateHash` hasta el renacer, después del renacer (con `settleHooks` en las dos) y tres días más si nadie da órdenes. La prueba solo llama `strategyDay` sobre la partida que no se guardó (`a`) en esos tres días; antes la estrategia no daba ninguna orden allí. Con las salas la despensa termina en 30,5 días de comida por enano (main: 29,6) y pasa el umbral `FOOD_FULL` (30) de la estrategia, que deja un bancal vacío («Dejar vacío») solo en `a`. Si la misma estrategia (una copia de su estado) se aplica también a `b`, la prueba pasa: guardar y seguir sigue siendo igual. La falla ya estaba en `origin/salas-1-fix` sin caos en tres. No se cambió el código para bajar la comida (sería acomodar la partida a la prueba) ni la prueba (la orden fue no tocarla): **queda pendiente** decidir si la prueba aplica la estrategia a las dos partidas (más exigente, no menos).
+2. **Salas, «Preguntan todo»: no es un error.** La carta de la primera hoguera vence en Sí y la hoguera gasta la piedra que sobraba (20 → 10), así que pasada la estación la sala no tiene con qué preguntar de nuevo. La prueba mira la carta de la sala: el jugador le dice No a la hoguera desde el principio (`hogNo`, como en las otras pruebas de antes de caos en tres). Ni topes ni semilla cambian.
+3. **Huella «antes del Bronce»: cambio esperado.** La partida cambia a propósito porque desde «Lo básico solos» la colonia equipa el comedor (bloque y flujo «salas»); la huella ya cambiaba en `salas-1-fix` sin caos en tres. Valores nuevos `[2793081185, 1693281419, 4085537329]`, con su comentario.
+
+**Por qué.** Ninguna prueba se afloja: la de las salas exige lo mismo sin la carta de otra cosa en medio, y la huella es la de la partida nueva por diseño.
