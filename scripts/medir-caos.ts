@@ -121,6 +121,8 @@ const diag = {
   ganasMax: 0, metaMax: 0, metaRazonMax: 0,
   /** Las partes de la meta más alta (k:p), para ver qué empuja las ganas. */
   partesMax: "" as string,
+  /** La riqueza más alta que vieron los clanes (la métrica "riqueza" del director). */
+  riquezaMax: 0,
 };
 const ppAny = pe as unknown as {
   count: number; dead: Uint8Array; facet: Uint8Array; stressOf(p: number): number; opinion(a: number, b: number): number;
@@ -184,6 +186,7 @@ function mirarDia(): void {
       if (h.w !== undefined && !vistos.has(`w${p}:${h.w}`)) (vistos.add(`w${p}:${h.w}`), diag.fiebres++);
     }
   const g = guerraOf(sim) as unknown as { esc: { g: number }[]; partes: Map<number, { k: string; p: number }[]> } | undefined;
+  diag.riquezaMax = Math.max(diag.riquezaMax, eventsOf(sim)?.ctx.metrics.get("riqueza") ?? 0);
   if (g) {
     for (const e of g.esc) diag.ganasMax = Math.max(diag.ganasMax, e.g);
     for (const ps of g.partes.values()) {

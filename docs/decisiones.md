@@ -5283,3 +5283,48 @@ Con una sola orden (encender la primera hoguera), en las semillas 1 a 10 de Desq
 - Con la primera hoguera, 3 a 5 enanos por partida se van con el paso de era (`eras/index.ts`).
 
 **Pruebas.** No hay prueba nueva porque no hubo arreglo. El juego no cambió: el `stateHash` de toda partida es el de antes. Corridos: `npx tsc --noEmit`, `npm run build` y la medición (clásico y Desquiciado, 20 semillas, 3 años, con `nice`).
+
+## 2026-12-25 · Caos en tres: la primera hoguera sola, la guerra en Desquiciado y las heridas que matan
+
+**Pedido.** Tras la medición "Caos medido", David aprobó tres cambios: *"Vamos con las 3"*. Y después agregó al tercero: *"Sí, me interesa que tambien pueda matar"* (un mal sin atender también puede llevarse a un adulto sano, solo en Desquiciado). Quedan fuera la furia, el hambre más lenta y los saberes.
+
+**Lo que hacen los dos juegos.**
+- *RimWorld*: los colonos no ponen fuego por su cuenta; lo construye el jugador. El tamaño de las incursiones sale de la **riqueza** de la colonia (los "puntos de incursión"): una colonia rica atrae ataques más grandes, y el jugador lo entiende como "vieron lo que tenemos". Una mordida sin tratar se **infecta** y la infección puede matar a cualquiera, sano o no. La medicina herbal **mejora** la atención pero no la vuelve perfecta: es una fracción, no un descuento fijo. Las enfermedades (gripe, peste) son una carrera contra la inmunidad, y sin atención matan también a colonos sanos.
+- *Dwarf Fortress*: los enanos no levantan obras sin una orden. Los asedios llegan por la riqueza exportada y creada y por la población (los "disparadores de asedio"). Las heridas sin tratar se infectan y matan, y la enfermedad mata a cualquiera sin cuidados.
+
+**Lo que decidimos y por qué.**
+1. **La primera hoguera la pide la colonia, con carta.** `Obras.contarFrio` solo pedía "otra hoguera" si ya había una encendida, así que una partida sin órdenes no tenía fuego nunca (10 de 10 en la medición de antes). Ahora, si nadie tiene fuego (ni hoguera puesta) y al menos 3 adultos duermen así 3 noches seguidas (los mismos `minimo` y `noches` de `PROPUESTA_HOGUERA`), sale la misma carta que para la segunda: *"{nombre} pide el primer fuego"*, con su causa (*"{n} durmieron {d} noches seguidas sin ningún fuego encendido en la colonia."*). La carta es "buena", no pausa en "Solo lo importante", y si nadie contesta se elige Sí. Si hay hogueras pero todas apagadas, no se pide otra: falta combustible, no fuego. **Desde qué nivel**: carta en Preguntan todo, Lo básico solos y Hacen mucho; en Máxima libertad la arman solos, con una línea en la barra que dice la causa y un día de fantasma antes de empezar, como dice la tabla "Pozo, corral, puerta, otra hoguera" del diseño (en Libertad esto vale también para la segunda hoguera). Es un cambio en todas las partidas sin órdenes, aprobado.
+2. **Guerra en Desquiciado: lo que vieron cuenta más.** La palanca es `GuerraDificultad.riquezaMax`: el tope de la codicia por riqueza pasa de 20 a **40** puntos solo en Desquiciado (calmo y clásico siguen en 20). Medido antes: la meta más alta era 52 (semilla 8, riqueza 7696, partes `codicia 40, carácter 16, confianza 9, parientes −10, fuerza −3`), y la codicia ya estaba en su tope (20 × 2). Subir `codiciaPct` a 300 la dejaba en ~72 (corto); el hambre como ocasión no sirve, porque la ocasión no es una razón para el enviado y una colonia con fuego casi no pasa hambre. Con el tope, una colonia rica sigue dando ganas al crecer, que es la regla de RimWorld y DF, y la razón se lee sola: "Vieron lo que tenemos". Empezamos con 35; la medición dio la meta en 73 en la semilla 8 (riqueza 8168, fuerza vista −11), a dos de la puerta (75), y la subimos a 40.
+3. **Heridas en Desquiciado** (`Dificultad.mordidaMata`, `hierbaEnProporcion`; falsos en calmo y clásico):
+   - La **mordida grave que nadie atendió en 4 horas** (`MORDIDA_HORAS`) pasa a herida de muerte por el mismo camino que desangrarse (`enfermeria/muerte.ts`): carta *"La mordida de {nombre} empeora"* con su causa (*"Una mordida grave que nadie atendió en {h} horas."*) y el plazo de siempre (`muerteAvisoMin`, 6 horas en Desquiciado) para atenderla.
+   - La **Hierba de la herida resta en proporción**: la mitad de la probabilidad de complicarse, como mucho 10 puntos (`HIERBA_HERIDA`, `conHierba`). Antes era −10 fijo, y como la base es 6, la complicación desaparecía siempre (máx(0, 6 − 10) = 0). Ahora 6 → 3 y un anciano, 26 → 16. En calmo y clásico sigue el −10 fijo.
+   - **Un mal sin atender puede matar a un adulto sano** (`malMataSano`): antes solo a los débiles (anciano, niño o herido). Va por el mismo camino (`Muertes.desenlaceMal`) y con el mismo riesgo de la tirada; solo cuando **nadie lo cuidó** (calidad negativa), con el aviso de la carta del agravado (*"puede morir (si nadie lo cuida)"*) y la causa en la muerte (*"Era fuerte, pero sin nadie que lo cuidara el mal pudo más."*).
+
+**Medición** (`scripts/medir-caos.ts`, semillas 1 a 10, 3 años, sin órdenes; "antes" es main con caos-errores, sin estos cambios):
+
+| | Caen | Muertes por causa | Se van | Sin hoguera |
+| --- | --- | --- | --- | --- |
+| Clásico antes | 1 (s2, día 23) | hambre 87, sed 1 | 0 | 10 |
+| Clásico después | 2 (s2, día 25; s5, día 381) | hambre 34, sus heridas 4 | 27 | 0 |
+| Desquiciado antes | 4 (s1, día 717; s2, 26; s5, 22; s6, 1066) | hambre 92, un accidente 19, sus heridas 1 | 4 | 10 |
+| Desquiciado después | 1 (s5, día 23) | sus heridas 36, un accidente 19, hambre 8, enfermedad 2 | 32 | 0 |
+
+- Las 10 colonias de cada modo piden y arman su primer fuego. El hambre baja mucho; con más gente viva hay más choques con criaturas (las muertes "sus heridas" son de criaturas en el choque, ya atendidas casi todas, como en la medición con una orden).
+- **Guerra en Desquiciado**: antes, la meta más alta era 47 y no hubo guerra; después, la semilla 8 llega a la puerta (meta 100, riqueza 7663): 9 declaraciones, huestes que llegan y 9 paces en 3 años. Con el tope en 35 solo había "afilan" (4) y nada más.
+- **Mordidas**: 48 cartas "La mordida de … empeora" en 3 partidas; ninguna muerte, porque todas se atendieron a tiempo (la carta avisa y el plazo alcanza).
+- **Mal en un adulto sano**: 1 muerte (semilla 8, mal de tripa por comida podrida, nadie lo cuidó).
+- Clásico s5 cae el día 381: una hambruna temprana (día 21 y 22) la deja chica, y después se va gente por el "Todavía no" del paso de era. Las idas suben en los dos modos (0 → 27 y 4 → 32) porque ahora más colonias llegan vivas al paso de era. Es caos del diseño, no un error.
+
+**Pruebas que cambiaron por el punto 1** (ningún tope, semilla ni umbral cambia). Estas pruebas tienen premisas sin fuego, o el fuego no tiene que ver con lo que prueban, y ahora la colonia lo pide sola. Se veta la hoguera pedida al empezar (`obrasOf(sim).hogNo`, como el No de la carta):
+- `obras.test.ts` "en la superficie sin hoguera nadie duerme «en el corro»" (la premisa es no tener hoguera).
+- `enfermeria/enfermeria.test.ts` "enfermería temprana" (el fuego gasta comida y piedra y retrasaba la cama de curar: día 11,35 contra el tope de 11).
+- `enfermeria/eras.test.ts` "pata de roble" y "mano de bronce".
+- `guerra/guerra.test.ts` `escalada` (la semilla 5 clásico ya no declaraba en 160 días y cambiaba la partida de "guardar a mitad de la escalada").
+- `ocurrencias-caverna.test.ts` "salen las criaturas de caverna": la línea del daño salía de las 8 de la barra porque ahora se dicen más cosas. Se anota todo lo dicho con un envoltorio de `sim.say`, y se pide lo mismo.
+
+**Quedan pendientes para David**, porque arreglarlas cambiaría la estrategia de una prueba cuyo tema es justo la partida sin órdenes:
+- `obras-libertad.test.ts:81` "sin carta: eligen solos…": la obra grande aparece el día 67 (antes, el 19) y el bucle es de 60 días, aunque el comentario dice "el primer año como mucho". La piedra va a dos hogueras en la primera semana.
+- `obras-grandes.test.ts:121` "partida nueva sin órdenes…": la primera obra larga empieza a avanzar el día 18 (antes, el 11) y en 20 días no se ve la casilla a medias ni "Terminaron".
+- `cava2.test.ts:182` "partidas nuevas: el comedor sale solo…", semilla 4: un suelo de 27 casillas juntas (tope 24). Un dormitorio, la sala de curar y 5 casillas abiertas que no son de ninguna sala se juntan en el nivel 1. Es un caso real de la cava que esta partida, ahora distinta, destapa; no viene de estos cambios.
+
+(`obras-grandes.test.ts` "costo… por debajo de 0,2 ms" falla también sin estos cambios: es la máquina cargada.)
