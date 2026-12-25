@@ -5711,3 +5711,34 @@ Con el caos y las salas (parte 1) juntos en main, `mercado.test.ts` "guardar y s
 2. **dioses (cambió la premisa).** La prueba pone el favor del espíritu en 0 y deja correr 35 días, dando por hecho que el favor no sube solo. Con las salas, la partida de la semilla 4 tiene otros sucesos: una geoda y dos subidas más llevan el favor de la piedra a 33 hacia el día 10, y el espíritu empieza a juntar días. Es el juego (caos), no un error de las salas. Ahora la prueba sostiene «sin favor»: cada día, si el favor pasó de 0, vuelve a 0. Exige lo mismo: no despierta y no nace el bloque. La semilla no cambia.
 
 **Pruebas.** `tsc` sin errores. Pasan las tres pruebas, `salas` (17) y el barrido de las carpetas rápidas que no estaban cubiertas (ver el informe de la rama).
+
+## 2026-12-25 · Tope de 48: la obra larga cava hasta 48 casillas por adulto (decisión de David)
+
+**La duda.** En "Trabajo diario" se midió que el tope de 32 casillas por adulto de la obra larga frena las dos canteras, y que con 48 "Hacen mucho" trabajaría unos 7 puntos más. David aprobó subirlo de 32 a 48.
+
+**Qué hacen los dos juegos.** Ya estaba en las decisiones del tramo 6 y de "Trabajo diario": ni Dwarf Fortress ni RimWorld ponen un tope a lo que se cava; lo pone el jugador con sus órdenes. El tope es nuestro, para que la colonia sola no agujeree el mapa.
+
+**Qué decidimos.**
+1. `CAVADAS_OBRA_POR_ADULTO` = 48 (`systems/obras-grandes.ts`): la obra larga se permite 48 casillas excavadas en la partida por adulto, contando lo que falta picar de las canteras abiertas, como antes. `CAVADAS_POR_ADULTO` (el tope de "Hacen mucho", que solo nombra el comentario) pasa también a 48: la obra ya no se queda con una parte de 40. El tope de las canteras de la autonomía (`CANTERA_POR_ADULTO` = 40, cuenta solo sus canteras) no cambia, ni la reserva de piedra (10), ni Máxima libertad (un cuarto de cada nivel abierto).
+2. **La meta del diseño cambia:** "no pasan de 40 casillas cavadas por persona" pasa a 48 en `docs/diseno.md` (tabla de la autonomía y tramo 6) y en `obra-larga-econ.slow.test.ts` (`CAVADAS_MAX`). Esa prueba ya fallaba antes por el trabajo (lejos de 60 %) y por lo excavado (ver abajo); sigue fallando.
+
+**Cómo quedó** (`testing/trabajo.ts`, semillas 1 a 10, lugar sugerido, 128×128×10, sin órdenes, "Hacen mucho", días 30 a 120, con nice; % de trabajo de los despiertos y casillas excavadas por adulto vivo al día 120):
+
+| Semilla | Clásico antes → después | Cavadas/adulto | Calmo antes → después |
+| --- | --- | --- | --- |
+| 1 | 34,7 → 42,6 % | 40,6 → 58,5 | 32,2 → 35,2 % |
+| 2 | 44,6 → 41,6 % | 51,1 → 45,5 | 39,3 → 46,0 % |
+| 3 | 38,2 → 44,6 % | 43,1 → 51,5 | 35,8 → 41,9 % |
+| 4 | 42,0 → 46,7 % | 44,3 → 50,8 | 27,9 → 35,1 % |
+| 5 | 9,5 → 9,5 % | 18,9 → 18,9 | 14,9 → 14,9 % |
+| 6 | 35,7 → 42,3 % | 40,2 → 51,3 | 34,5 → 44,0 % |
+| 7 | 35,2 → 46,3 % | 34,6 → 53,9 | 37,9 → 45,4 % |
+| 8 | 37,1 → 40,8 % | 38,6 → 52,2 | 36,5 → 42,5 % |
+| 9 | 23,9 → 22,6 % | 36,0 → 38,6 | 19,1 → 20,9 % |
+| 10 | 37,1 → 38,9 % | 43,4 → 53,7 | 33,7 → 38,3 % |
+| Mediana | 36,4 → 42,0 % | 40,4 → 51,4 | 34,1 → 40,1 % |
+
+- **Clásico sube 5,6 puntos de mediana (36,4 → 42,0 %); calmo, 6,0.** Cerca de los 7 estimados. Viven todas las colonias en los dos modos, antes y después (de 8 a 12 adultos). Las semillas 5 y 9 no cambian: no las frena el tope (la 5 casi no cava y queda "Sin hacer nada"; la 9 es la traba ya anotada).
+- **Lo excavado por adulto pasa de 48 en 7 de 10 colonias (51 a 59).** Ya pasaba de 40 en 6 de 10 antes del cambio: la medida cuenta todo lo excavado (salas, bajadas, las canteras de la autonomía con su propio tope de 40) sobre los adultos vivos al final, y el tope de la obra solo frena a la obra. No lo arreglé (sería otro cambio de diseño); queda anotado para David.
+
+**Pruebas.** `tsc` sin errores; `npm run build`; pasan `cava`, `cava2`, `cava-destrabar`, `autonomia-comer`, `autonomia-falta`, `autonomia-puestos`, `obras-grandes` (su tope se lee de la constante), `obras-libertad`, `quehaceres`, `zonas/cantera`, `salas`, `eras/eras-jugables` y `mercado/mercado`. Ninguna huella cambió. No corrí `obra-larga-econ` (lenta).

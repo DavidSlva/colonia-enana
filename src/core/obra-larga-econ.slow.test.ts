@@ -1,7 +1,7 @@
 /**
  * Autonomía, tramo 6 ("La obra larga"; diseño "Enanos que trabajan solos (autonomía)" de docs/diseno.md, decisión
  * "Autonomía, tramo 6" del 2026-12-25 en docs/decisiones.md): "Se comprueba que del día 30 al 120 trabajan de 60 a 75 %
- * del tiempo despiertos, nadie dice 'Sin hacer nada' y no pasan de 40 casillas cavadas por persona."
+ * del tiempo despiertos, nadie dice 'Sin hacer nada' y no pasan de 48 casillas cavadas por persona" (eran 40; David lo subió a 48).
  *  - 10 semillas (1 a 10), el lugar sugerido del mundo, 128×128×10, 7 fundadores, clásico, sin órdenes (la partida
  *    nueva del juego: "Hacen mucho").
  *  - La medida es la de `src/core/testing/trabajo.ts`: adultos N0 despiertos, sin reclutar y fuera de crisis, mirados
@@ -27,7 +27,8 @@ const HASTA = 120;
 /** Lo que pide el diseño. */
 const TRABAJO_MIN = 60;
 const TRABAJO_MAX = 75;
-const CAVADAS_MAX = 40;
+/** El tope de lo excavado por persona: 48 desde que David lo subió (era 40; decisión "Tope de 48" en docs/decisiones.md). */
+const CAVADAS_MAX = 48;
 
 interface Medida {
   adultos: number;
@@ -57,7 +58,7 @@ function jugar(seed: number): Medida {
   return r;
 }
 
-describe("Autonomía, tramo 6: del día 30 al 120 trabajan de 60 a 75 %, nadie sin hacer nada, hasta 40 casillas", () => {
+describe("Autonomía, tramo 6: del día 30 al 120 trabajan de 60 a 75 %, nadie sin hacer nada, hasta 48 casillas", () => {
   const got = new Map<number, Medida>();
   for (const seed of parte("semilla", SEEDS)) {
     it(`semilla ${seed}`, () => {
