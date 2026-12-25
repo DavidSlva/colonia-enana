@@ -67,7 +67,7 @@ import { NUM_SKILLS, skillOfMark } from "./worktypes";
 import { zonasOf } from "../zonas";
 import { HechoTipo } from "../cronica/api";
 import { Autonomia, ObraTipo } from "../../content/obras";
-import { SalaTipo, SalaRegla, SALA_NOMBRE, SALA_PLANO, SALA_REGLA, CAVA, CAVA2, CAVA_COL, CAVA_TUYAS } from "../../content/cava";
+import { SalaTipo, SalaRegla, SALA_NOMBRE, SALA_PLANO, SALA_REGLA, CAVA, CAVA2, CAVA3, CAVA_COL, CAVA_TUYAS } from "../../content/cava";
 import { columnasPara, vanoDe, type Rejilla, type Vano } from "./columnas";
 import { MURO_COST } from "./tuning";
 
@@ -1151,9 +1151,10 @@ export class Cava {
     };
     if (sb && (quiere === null || rango(sb.fila) < rango(filaDeSala(quiere)))) pr(sb);
     else if (quiere !== null) {
-      // Con un pedido, el dormitorio va antes (como siempre).
+      // Con un pedido, el dormitorio va antes (como siempre), salvo con el freno de la comida y un pedido para comer: el
+      // dormitorio esperaría al freno sin picar y le quitaría el turno (o el sitio) a la sala del huerto o la cantera.
       const dorm = cs.find((c) => c.t === SalaTipo.Dormir) ?? null;
-      if (dorm) pr(dorm);
+      if (dorm && !(PARA_COMER.has(quiere) && this.frenada() === "comida")) pr(dorm);
     } else pr(cs[0] ?? null);
     // Autonomía, tramo 6 (systems/obras-grandes.ts): cuando no falta nada más, lo que pide la obra larga.
     let obraPed: PedidoSala | null = null;
@@ -1171,6 +1172,9 @@ export class Cava {
     // Autonomía, tramo 3: lo pedido por lo que falta puede ir al pie de otra bajada (la más honda primero) si el de
     // más abajo no da sitio (agua cerca, nivel lleno); la sala del huerto, nunca más arriba de su nivel.
     if (!b && ped && ped.t === quiere) b = this.enOtroPie(quiere, pie, ped.z);
+    // Autonomía, tramo 3: con hambre, lo que espera al freno de la comida sin haber picado nada no le guarda el sitio
+    // a la sala para comer (si no, la sala del huerto no cabe nunca y la colonia muere esperando).
+    if (!b && ped && ped.t === quiere && PARA_COMER.has(quiere)) b = this.soltarPorComida(quiere, pie, abierto);
     // Autonomía, tramo 6: lo de la obra larga, al pie de cualquier bajada (la más honda primero).
     if (!b && obraPed) b = this.enOtroPie(quiere, pie, 0);
     if (!b && ped && ped.t === quiere) {
@@ -1211,6 +1215,42 @@ export class Cava {
     const [top, bot] = cands[0];
     this.poner(SalaTipo.Escalera, [top, bot], SalaRegla.CercaBajada, SalaRegla.RocaSana, CAVA.causa.hondo, false);
     this.anunciar(CAVA.vamos(SalaTipo.Escalera, CAVA.causa.hondo), top);
+  }
+
+  /**
+   * Autonomía, tramo 3 (con hambre, la cava sigue con lo que sirve para comer): las salas del nivel del pie que esperan
+   * al freno de la comida sin haber picado nada (no las tuyas por pedir, no las de una fila parada, ni bajadas ni
+   * columnas) cuentan como suelo que se va a abrir y pueden dejar sin sitio a la sala para comer por el tope de 24
+   * casillas juntas. Si sin ellas la sala `t` cabe, se dejan (sin veto: la cadena las vuelve a pedir cuando haya comida)
+   * y se devuelve su sitio; si no, nada cambia.
+   */
+  private soltarPorComida(t: SalaTipo, pie: number, abierto: (i: number) => boolean): { celdas: number[]; r1: SalaRegla; r2: SalaRegla } | null {
+    if (this.frenada() !== "comida") return null;
+    const z = this.sim.map.zOf(pie);
+    const quietas = this.salas.filter(
+      (s) =>
+        s.z === z &&
+        s.estado !== Estado.Hecha &&
+        !s.pide &&
+        !PARA_COMER.has(s.t) &&
+        s.t !== SalaTipo.Escalera &&
+        s.t !== SalaTipo.Columnas &&
+        !this.paradaSala(s) &&
+        s.celdas.every((c) => !this.cavada(s, c)),
+    );
+    if (!quietas.length) return null;
+    const todas = this.salas;
+    this.salas = todas.filter((s) => !quietas.includes(s));
+    this.reindex();
+    const b = this.buscarSala(t, pie, abierto, true);
+    this.salas = todas;
+    this.reindex();
+    if (!b) return null;
+    for (const s of quietas) {
+      this.sim.say(CAVA.dejan(s.t, CAVA3.porComer));
+      this.dejar(s, false);
+    }
+    return b;
   }
 
   /** Con la lista llena, se olvidan las salas hechas más viejas (su cuarto sigue en el mapa: lo deduce obras.ts). */
@@ -1396,6 +1436,16 @@ export class Cava {
     const nivel = this.autonomia();
     let freno: ReturnType<Cava["frenada"]> | undefined;
     const frenoHoy = () => (freno === undefined ? (freno = this.frenada()) : freno);
+    // ¿La colonia espera una sala para comer (la del huerto o la cantera) que todavía no está abierta? (solo con
+    // "Hacen mucho", como el pedido de `planear`; se pregunta una vez por pasada y solo con el freno de la comida)
+    let aComer: boolean | undefined;
+    const bajaAComer = () => {
+      if (aComer === undefined) {
+        const ped = nivel === Autonomia.Mucho ? (this.pedirSala?.() ?? null) : null;
+        aComer = !!ped && PARA_COMER.has(ped.t) && !this.abierta(ped.t);
+      }
+      return aComer;
+    };
     let cambio = false;
     for (const s of this.salas.slice()) {
       if (s.estado === Estado.Hecha) continue;
@@ -1476,8 +1526,9 @@ export class Cava {
       const max = s.t === SalaTipo.Escalera ? 1 : nivel === Autonomia.Mucho ? 3 : 2;
       if (puestas >= max) continue;
       const f = frenoHoy();
-      // Autonomía, tramo 3: con hambre se sigue con lo que sirve para comer.
-      if (f && !(f === "comida" && (PARA_COMER.has(s.t) || s.r2 === SalaRegla.SinHelada))) {
+      // Autonomía, tramo 3: con hambre se sigue con lo que sirve para comer. Una bajada abierta también, si la colonia
+      // espera una sala para comer (mientras hay una bajada abierta la cava no abre otra sala: la bajada es su camino).
+      if (f && !(f === "comida" && (PARA_COMER.has(s.t) || s.r2 === SalaRegla.SinHelada || (s.t === SalaTipo.Escalera && bajaAComer())))) {
         const bit = f === "comida" ? D_PAUSA : D_ESPERA;
         if (!(this.dichos & bit)) {
           this.dichos |= bit;

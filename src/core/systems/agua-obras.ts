@@ -198,6 +198,8 @@ interface Brecha {
   ph?: number;
   mx?: number;
   fj?: number;
+  /** 1: la fuente está en el mismo nivel (la abrió otro sistema, `abrirFiltracion`): cada casilla anegada sale de ella. */
+  lv?: number;
 }
 interface Crecida {
   year: number;
@@ -502,6 +504,7 @@ export class AguaObras {
    * casilla de agua `src` SIN la carta "Detrás hay agua" (la roca que suda y revienta, la gran crecida que baja por la
    * boca; sirve para cualquier agua que reviente, como una caverna que se anega). La brecha es la de siempre (sale la
    * gente, "Tapar la grieta", desagüe), con su carta y su "¿Por qué?" dados. `porHora` 0 = gotea como el acuífero.
+   * Hermana de `abrirFiltracion` (la caverna del mirador): esta además abre la pared sólida, fija ritmo y tope.
    * `fija`: la fuente no es una cuenca (agua de la crecida): solo cuenta que siga siendo agua. Null si no hay cómo.
    */
   reventar(
@@ -534,6 +537,26 @@ export class AguaObras {
     this.version++;
     this.flood(br, 1);
     return br;
+  }
+
+  /**
+   * Una filtración que abre otro sistema (autonomía, tramo 8: la caverna que abrió un mirador en Desquiciado, ver
+   * systems/ocurrencias.ts): el agua de la cuenca de `src` entra por la casilla abierta `pos` y avanza como la de una
+   * grieta confirmada (por horas, con "Tapar la grieta"; sin respuesta, la tapan). La fuente puede estar en el mismo
+   * nivel: cada casilla anegada sale de ella, así una charca deja de entrar al quedar a la mitad. La carta (título,
+   * texto, causa y "¿Por qué?") la da quien la abre; la crónica también. Devuelve la carta, o −1 si no hay agua que entre.
+   */
+  abrirFiltracion(pos: number, src: number, carta: { title: string; text: string; cause: string; porque?: string[]; source: string; personId?: number }): number {
+    const m = this.m;
+    if (pos < 0 || pos >= m.size || src < 0 || src >= m.size || m.tiles[src] !== Tile.Water || m.tiles[pos] !== Tile.Open) return -1;
+    const b = this.aq.basinAt(src);
+    if (b < 0 || this.aq.dry[b]) return -1;
+    const br: Brecha = { pos, src, kind: this.aq.kind[b], flooded: [], active: 1, tapar: 0, acc: 0, card: -1, lv: 1 };
+    this.brechas.push(br);
+    br.card = this.sim.addCard({ ...carta, options: FLOOD_OPTIONS.slice(), auto: 0, gravity: "amenaza", lugar: pos });
+    this.version++;
+    this.flood(br, 1);
+    return br.card;
   }
 
   /** Una vez por hora: el agua de cada filtración avanza. */
@@ -584,7 +607,7 @@ export class AguaObras {
       const t = this.nextFlood(br);
       if (t < 0) return this.stop(br, br.flooded.length > 0 ? `El agua llenó lo que podía de la galería (${br.flooded.length} casillas) y se quedó quieta.` : "");
       if (br.flooded.length >= (br.mx ?? FLOOD_MAX)) return this.stop(br, `El agua cubrió ${br.flooded.length} casillas y se quedó quieta.`);
-      if (finite && m.zOf(t) !== m.zOf(br.src)) aq.level[b] = Math.max(0, aq.level[b] - WATER_UNITS);
+      if (finite && (br.lv || m.zOf(t) !== m.zOf(br.src))) aq.level[b] = Math.max(0, aq.level[b] - WATER_UNITS);
       m.setTile(t, Tile.Water);
       br.flooded.push(t);
       this.sacar(t);
@@ -1610,6 +1633,7 @@ export class AguaObras {
         ...(b.ph !== undefined ? { ph: Math.max(0, b.ph | 0) } : {}),
         ...(b.mx !== undefined ? { mx: Math.max(1, b.mx | 0) } : {}),
         ...(b.fj ? { fj: 1 } : {}),
+        ...(b.lv ? { lv: 1 } : {}),
       }));
     const c = o.crecida;
     this.crecida = { year: c.year | 0, day: c.day | 0, state: c.state | 0, tiles: (c.tiles ?? []).filter(okI), prev: (c.prev ?? []).map((v) => v | 0), ...(c.g ? { g: 1 } : {}) };

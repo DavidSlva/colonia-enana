@@ -78,7 +78,7 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
   // Autonomía, tramo 8 (systems/ocurrencias.ts): la ocurrencia en curso y las de la carta de calmo (lugar, casillas
   // marcadas y el hueco del mirador); los daños y quién protagonizó no guardan casillas.
   ocurrencias: {
-    claves: ["v", "est", "act", "pend", "mem", "dn", "n"],
+    claves: ["v", "est", "act", "pend", "mem", "dn", "n", "cv"],
     f: (r, o) => {
       const PROP = ["k", "p", "l", "c", "cav"];
       r.obj(o.act, ["l", "cav"], ["c"], [...PROP, "t", "mal", "ru", "por"], "act.");
@@ -87,6 +87,8 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
         r.claves(pend, ["card", "ops"], "pend.");
         r.objs(pend.ops, ["l", "cav"], ["c"], PROP, "pend.ops.");
       }
+      // Lo que espera detrás de la caverna abierta (Desquiciado): el hueco, la boca y la charca.
+      r.obj(o.cv, ["cav", "boca", "src"], [], ["t", "k", "p", "cav", "boca", "src", "sp"], "cv.");
     },
   },
   caos: {
@@ -287,6 +289,14 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
         v.anchor = r.i(v.anchor);
         r.filas(v.cands, [0]);
       }
+    },
+  },
+  // Autonomía, tramo 5 (systems/puestos.ts): el lugar de reunión del rato libre es una casilla; los puestos van por
+  // colono (índice), no por casilla.
+  puestos: {
+    claves: ["v", "d", "p", "c", "r", "l"],
+    f: (r, o) => {
+      o.r = r.i(o.r);
     },
   },
   plano: {
