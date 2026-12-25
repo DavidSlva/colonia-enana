@@ -268,8 +268,15 @@ describe("salas equipadas, parte 1: el comedor con mesa", () => {
     au.comer = () => ({ vivos: 7, dias: 30, rinde: 9, falta: false, plantar: false, faltan: 0 });
     au.sinCama = () => 0;
     let nueva = null as (typeof sa.piezas)[number] | null;
+    // El tick en que deciden el cambio (la tarea con `swap`): la estación que cuenta es la de esa decisión, no la del
+    // final del bucle. Con el tajo, los anaqueles y las obras sin piedra hay más piezas que faltan antes (van primero)
+    // y el cambio puede quedar en el último día de la estación y terminar ya en la siguiente (2026-12-25, cuidados-taller).
+    let desde = -1;
     for (let d = 0; d < 6 && !nueva; d++) {
-      run(sim, TICKS_PER_DAY);
+      for (let i = 0; i < TICKS_PER_DAY; i++) {
+        sim.step();
+        if (desde < 0) desde = sa.tareas.find((t) => t.sala === com.id && t.swap === mesa.id)?.desde ?? -1;
+      }
       nueva = sa.piezasDe(com.id).find((p) => p.f === Forma.Mesa && p.id !== mesa.id) ?? null;
     }
     expect(nueva, JSON.stringify(sa.tareas)).toBeTruthy();
@@ -278,7 +285,10 @@ describe("salas equipadas, parte 1: el comedor con mesa", () => {
     expect(sa.piezas.find((p) => p.id === mesa.id)).toBeUndefined();
     expect(sa.piezasDe(com.id).length).toBe(PIEZAS_POR_SALA);
     // Una vez por estación: no vuelven a cambiar enseguida.
-    expect(sa.cam.get(com.id)).toBe(Math.floor(sim.tick / TICKS_PER_SEASON));
+    expect(desde).toBeGreaterThanOrEqual(0);
+    expect(sa.cam.get(com.id)).toBe(Math.floor(desde / TICKS_PER_SEASON));
+    // Y si todavía es esa estación, la marca es la de hoy (lo que pedía antes, sin depender del borde).
+    if (Math.floor(sim.tick / TICKS_PER_SEASON) === Math.floor(desde / TICKS_PER_SEASON)) expect(sa.cam.get(com.id)).toBe(Math.floor(sim.tick / TICKS_PER_SEASON));
   }, 180_000);
 
   it("la columna dentro de un cuarto ya no lo parte en bocas (con el módulo; sin él, como antes)", () => {

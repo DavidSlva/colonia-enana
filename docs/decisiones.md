@@ -5809,3 +5809,11 @@ Con el tope de 48, contando salas, bajadas y canteras, cada adulto termina con u
 **Medido** ("Hacen mucho", semillas 1 a 10, días 30 a 120, partidas de `testing/trabajo.ts`, sobre main con el tope de 48): trabajo, mediana **43,6 %** de 10 colonias vivas (main sin este cambio: 42,0 %). El taller queda cuidado entre los días 25 y 53 (siete semillas; antes nunca pasaba de sencillo) y la despensa entre el 21 y el 38 (siete semillas; antes, entre el 37 y el 102, con las vasijas). Las semillas 5 y 9 no tienen taller ni despensa equipables (sin salas cavadas, o sin piedra que sobre) y la 7 abre la despensa sin piedra que sobre.
 
 **Por qué.** Lo que funciona en los dos juegos (el banco de trabajo y el lugar para la comida no esperan un saber avanzado; lo que guarda la comida sirve de verdad) sin lo que frustra (pedirlo a mano). El banco pulido y la alfarería siguen dando lo suyo, pero ya no traban la sala.
+
+### 2026-12-25 — cuidados-taller: el cambio de mesa que cae en el borde de la estación
+
+**Duda.** Al unir main (obras sin piedra, `systems/cuidados.ts`) con taller-despensa (tajo y anaqueles), falla `salas.test` › "una vez por estación cambian la mesa tosca por una buena": `cam` marca la estación 0 y la prueba esperaba la 1. ¿Error de código o cambio de premisa?
+
+**Qué vimos.** El cambio se decide en la estación 0 (día 14) y termina justo en el tick 18 000, primer tick de la estación 1. No es competencia por la piedra (la que sobra nunca bajó de 23), ni freno (`frenada()` siempre falso), ni los ganchos `gastadoHook`/`tajoHook`: hay más piezas que faltan (el anaquel de la despensa, la mesa de otro comedor) y, por diseño, lo que falta va antes que mejorar; con eso el cambio se corre un día y cae en el borde. Cada rama sola lo terminaba en el día 12 o 13.
+
+**Qué decidimos.** Es la premisa de la prueba, no el código: "una vez por estación" cuenta la estación en que se **decide** el cambio. La prueba guarda el `desde` de la tarea con `swap` y exige que `cam` sea esa estación (y, si todavía es la misma, la de hoy, como antes). Siguen igual la semilla, los 6 días de tope y lo demás que pide. Sin cambios en el juego (DF y RimWorld no aplican: es una prueba).
