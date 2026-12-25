@@ -39,6 +39,7 @@ import { TICKS_PER_DAY, dateOf } from "../calendar";
 import { climateOf } from "./clima";
 import { aguaOf } from "./agua";
 import { waterNear } from "./farms";
+import { aguaCerca, pctHuerto } from "./sitio-huerto";
 import { LIMO_NUM, LIMO_DEN } from "./agua-obras";
 import { cancelJob } from "./jobs";
 import { JOB_SEMBRAR, JOB_COSECHAR, JOB_ESCARDAR, JOB_CAMA, JOB_REGAR, isFarmJob, SKILL_AGRICULTURA } from "./worktypes";
@@ -1409,21 +1410,15 @@ export class Huertos {
    * aquí"), con el cuidado que la colonia da sola, y lo que da una entera (con agua, bajo tierra).
    */
   expectTile(i: number, season: number): { perDay: number; full: number; water: boolean } {
-    const sim = this.sim;
-    const m = sim.map;
     const c = CULTIVOS[BOLLO];
     const full = (c.rinde - 1 / SEMILLA_CASILLAS) / c.ciclo;
-    const aq = aguaOf(sim);
-    const water = aq ? aq.farmBasin(i) !== -1 : waterNear(m, i);
-    const clim = climateOf(sim);
-    let pct = water ? 100 : Math.max(75, sim.saber?.unlocked("huerto_riego") ? clim.dryFarmPct + Math.floor((100 - clim.dryFarmPct) / 2) : clim.dryFarmPct);
-    if (i < m.w * m.h) {
-      pct = Math.min(pct, 50);
-      const e = clim.farmSurfaceEvery[season] ?? 1;
-      pct = Math.min(pct, e === 0 ? 0 : Math.floor(100 / e));
-    }
+    // Autonomía, tramo 3: el mismo evaluador que la colonia que planta sola y la estrategia de las pruebas
+    // (systems/sitio-huerto.ts); además de antes, dice que la roca somera hiela (❄ 3).
+    const water = aguaCerca(this.sim, i);
+    const pct = pctHuerto(this.sim, i, season, water);
     return { perDay: (full * pct) / 100, full, water };
   }
+
 
   /**
    * Comida por día que se espera de un bancal en la estación (rinde menos la semilla, por su % y su ciclo), con el

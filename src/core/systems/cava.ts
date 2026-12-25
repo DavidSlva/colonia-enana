@@ -53,6 +53,7 @@ import { releaseJob } from "./jobs";
 import { CAMA_NODOS, CAVA_FOOD_MARGIN, HUNT_FOOD_DAYS, TUYA_SIN_LLEGAR_TICKS } from "./tuning";
 import { forageTargetDays } from "./forage";
 import { climateOf } from "./clima";
+import { aguaCerca, pctHuertoAnio } from "./sitio-huerto";
 import { dateOf } from "../calendar";
 import { Alcance, REACH_CHECK_PERIOD } from "./reach";
 import { NUM_SKILLS, skillOfMark } from "./worktypes";
@@ -96,7 +97,25 @@ const MEDIDA: Readonly<Record<number, readonly [number, number]>> = {
   [SalaTipo.Curar]: [3, 3],
   [SalaTipo.Comedor]: [4, 3],
   [SalaTipo.Cementerio]: [3, 3],
+  // Autonomía, tramo 3: 12 casillas de huerto; la cantera, 12 de roca y su puerta (cabe donde cabe una sala chica).
+  [SalaTipo.Huerto]: [4, 3],
+  [SalaTipo.Cantera]: [4, 3],
 };
+/** Autonomía, tramo 3: lo que sirve para comer sigue picándose con hambre (la sala del huerto, su bajada, la cantera). */
+const PARA_COMER: ReadonlySet<number> = new Set([SalaTipo.Huerto, SalaTipo.Cantera]);
+
+/**
+ * Autonomía, tramo 3 (systems/autonomia.ts decide; la cava ejecuta): la sala que la colonia pide por lo que falta, con
+ * su causa. `z` > 0: el nivel más alto donde la quiere (si el pie está más arriba, primero bajan con `causaBajada`).
+ * `puesta` se llama con las casillas de la sala cuando el fantasma se pone.
+ */
+export interface PedidoSala {
+  t: SalaTipo;
+  causa: string;
+  z: number;
+  causaBajada?: string;
+  puesta?: (casillas: number) => void;
+}
 /** CAVA-03: ir a comer al comedor si está a lo sumo a estos pasos; un intento por agente cada COMER_REINTENTO ticks. */
 const COMER_PASOS = 40;
 const COMER_REINTENTO = 200;
@@ -213,6 +232,8 @@ export class Cava {
    */
   sinLlegar = new Map<number, number>();
   tuyas = 0;
+  /** Autonomía, tramo 3: lo que pide `systems/autonomia.ts` (sin guardar: sale del estado de hoy al preguntar). */
+  pedirSala: (() => PedidoSala | null) | null = null;
   /** Sube cuando cambia algo que la pantalla dibuja. */
   version = 0;
   private porCelda = new Map<number, Sala>();
@@ -229,6 +250,11 @@ export class Cava {
   ) {}
 
   // ---------------------------------------------------------------- lectura
+
+  /** Autonomía, tramo 3: ¿hay una sala de tipo `t` puesta y sin terminar? */
+  abierta(t: SalaTipo): boolean {
+    return this.salas.some((s) => s.t === t && s.estado !== Estado.Hecha);
+  }
 
   /** La sala de la casilla (cualquier celda), o undefined. */
   salaEn(i: number): Sala | undefined {
@@ -543,6 +569,13 @@ export class Cava {
             let s = t === SalaTipo.Cementerio ? 1000 + 4 * dist : 1000 - 8 * dist;
             const pv = pl ? pl.valor(SALA_PLANO[t], centro) : 0;
             s += pv;
+            // Autonomía, tramo 3: la sala del huerto donde crece mejor en el año (el evaluador de sitio-huerto.ts:
+            // agua a 3 casillas, sin helada); la cantera, donde hay más roca (el suelo blando no da piedra).
+            let agua = false;
+            if (t === SalaTipo.Huerto) {
+              agua = aguaCerca(sim, centro);
+              s += pctHuertoAnio(sim, centro);
+            } else if (t === SalaTipo.Cantera) for (const c of celdas) if (m.tiles[c] === Tile.Rock) s += 6;
             let lejos = true;
             const ruido = t === SalaTipo.Dormir ? talleres : t === SalaTipo.Taller ? dormir : [];
             for (const r of ruido) {
@@ -552,7 +585,7 @@ export class Cava {
             if (!lejos) s -= 40;
             if (s > bs) {
               bs = s;
-              const r2 = pv > 0 ? SalaRegla.Plano : lejos && ruido.length ? SalaRegla.LejosTaller : SalaRegla.RocaSana;
+              const r2 = agua ? SalaRegla.AguaCerca : pv > 0 ? SalaRegla.Plano : lejos && ruido.length ? SalaRegla.LejosTaller : SalaRegla.RocaSana;
               best = t === SalaTipo.Cementerio ? { celdas: celdas.slice(), r1: SalaRegla.Apartado, r2: pv > 0 ? SalaRegla.Plano : SalaRegla.RocaSana } : { celdas: celdas.slice(), r1: SalaRegla.CercaBajada, r2 };
             }
           }
@@ -630,6 +663,20 @@ export class Cava {
       }
     out.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
     return out.map((r) => [r[1], r[2]]);
+  }
+
+  /** Autonomía, tramo 3: la sala `t` al pie de otra bajada hecha (de nivel ≥ `zMin`, la más honda primero), o null. */
+  private enOtroPie(t: SalaTipo, pie: number, zMin: number): { celdas: number[]; r1: SalaRegla; r2: SalaRegla } | null {
+    const m = this.sim.map;
+    const pies = this.hechas(SalaTipo.Escalera)
+      .map((s) => s.celdas[1])
+      .filter((c) => c !== pie && m.tiles[c] === Tile.Stair && m.zOf(c) >= zMin && this.pf.reachable(pie, c))
+      .sort((a, b) => m.zOf(b) - m.zOf(a) || a - b);
+    for (const p of pies) {
+      const b = this.buscarSala(t, p, (i) => m.walkable(i) && this.pf.reachable(p, i), true);
+      if (b) return b;
+    }
+    return null;
   }
 
   /** El pie de la bajada más honda que ya existe (alcanzable desde el núcleo), o -1. */
@@ -774,7 +821,24 @@ export class Cava {
     let quiere: SalaTipo | null = null;
     let causa = "";
     const abiertaDe = (t: SalaTipo) => abiertas.some((s) => s.t === t);
-    if (pl.pideCurar() && !hay(SalaTipo.Curar)) {
+    // Autonomía, tramo 3 (systems/autonomia.ts): la sala del huerto o la cantera, cuando falta comida o piedra. La
+    // comida va primero; si la quiere más abajo, primero la bajada (sin helada).
+    const ped = nivel === Autonomia.Mucho ? (this.pedirSala?.() ?? null) : null;
+    if (ped && !abiertaDe(ped.t)) {
+      if (ped.z > zs) {
+        const bc = this.bajadas(pie, true);
+        if (bc.length) {
+          const [top, bot] = bc[0];
+          const cb = ped.causaBajada ?? CAVA.causa.hondo;
+          this.poner(SalaTipo.Escalera, [top, bot], SalaRegla.CercaBajada, SalaRegla.SinHelada, cb, false);
+          this.anunciar(CAVA.vamos(SalaTipo.Escalera, cb), top);
+          return;
+        }
+      }
+      quiere = ped.t;
+      causa = ped.causa;
+    }
+    if (quiere === null && pl.pideCurar() && !hay(SalaTipo.Curar)) {
       quiere = SalaTipo.Curar;
       causa = CAVA.causa.curar;
     } else if (g.arriba > 0 && sim.tick >= TICKS_PER_DAY && lleno()) {
@@ -816,9 +880,13 @@ export class Cava {
     if (quiere === null) return;
     const pideAqui = nivel === Autonomia.Preguntan || this.asiNo.has(quiere);
     const abierto = (i: number) => m.walkable(i) && this.pf.reachable(pie, i);
-    const b = this.buscarSala(quiere, pie, abierto, nivel === Autonomia.Mucho);
+    let b = this.buscarSala(quiere, pie, abierto, nivel === Autonomia.Mucho);
+    // Autonomía, tramo 3: lo pedido por lo que falta puede ir al pie de otra bajada (la más honda primero) si el de
+    // más abajo no da sitio (agua cerca, nivel lleno); la sala del huerto, nunca más arriba de su nivel.
+    if (!b && ped && ped.t === quiere) b = this.enOtroPie(quiere, pie, ped.z);
     if (b) {
       const s = this.poner(quiere, b.celdas, b.r1, b.r2, causa, pideAqui);
+      if (ped && ped.t === quiere) ped.puesta?.(s.celdas.length);
       this.anunciar(pideAqui ? CAVA.piden(quiere, causa) : CAVA.vamos(quiere, causa), s.celdas[0]);
       return;
     }
@@ -1078,7 +1146,8 @@ export class Cava {
       const max = s.t === SalaTipo.Escalera ? 1 : nivel === Autonomia.Mucho ? 3 : 2;
       if (puestas >= max) continue;
       const f = frenoHoy();
-      if (f) {
+      // Autonomía, tramo 3: con hambre se sigue con lo que sirve para comer.
+      if (f && !(f === "comida" && (PARA_COMER.has(s.t) || s.r2 === SalaRegla.SinHelada))) {
         const bit = f === "comida" ? D_PAUSA : D_ESPERA;
         if (!(this.dichos & bit)) {
           this.dichos |= bit;
@@ -1467,7 +1536,7 @@ export class Cava {
       if (!Array.isArray(r) || r.length < 11) continue;
       const t = int(r[1]);
       const celdas = Array.isArray(r[10]) ? (r[10] as unknown[]).filter(ok) : [];
-      if (t < SalaTipo.Escalera || t > SalaTipo.Cementerio || !celdas.length) continue;
+      if (!SALA_NOMBRE[t] || !celdas.length) continue;
       const e = int(r[3]);
       this.salas.push({ id: int(r[0]), t, z: int(r[2]), estado: (e >= 0 && e <= 2 ? e : 0) as Estado, dia: int(r[4]), inicio: int(r[5]), pide: r[6] === 1 ? 1 : 0, r1: int(r[7]) as SalaRegla, r2: int(r[8]) as SalaRegla, causa: typeof r[9] === "string" ? r[9] : "", celdas });
     }

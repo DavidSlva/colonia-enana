@@ -28,6 +28,7 @@ import { DEFAULT_AUTOPAUSE, cardPauses, decidePause, esCrisisDeEra, type AutoPau
 import {
   eventsOf, goalsView, hitosView, colonyMetrics, METAS, storiesOf, beliefOf, traditionView, pantheonView, loreOf,
 } from "../core/events";
+import { partidaNueva } from "../core/systems/autonomia";
 import {
   registerSystems, prioritiesOf, isDrafted, currentTaskLabel, unreachableLevels, foodLowForHunt, Beast, systemsState, JOB_FORAGE,
   stoneAgeOf, stoneAgeSystemOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf, vistaOf,
@@ -785,7 +786,11 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       choice = null;
       // Fase 8: la dificultad elegida en la pantalla de elegir lugar (sin ella, clásico).
       const dif = DIFICULTADES.some((d) => d.id === msg.dificultad) ? msg.dificultad : undefined;
-      start(new Sim({ w: 128, h: 128, d: 10, colonists: FOUNDERS, seed: msg.seed >>> 0, site }), undefined, dif);
+      // Autonomía, tramo 3: las partidas nuevas empiezan en "Hacen mucho" (una guardada conserva su ajuste).
+      const nueva = new Sim({ w: 128, h: 128, d: 10, colonists: FOUNDERS, seed: msg.seed >>> 0, site });
+      const pfNueva = registerSystems(nueva, dif ? { dificultad: dif } : {});
+      partidaNueva(nueva);
+      start(nueva, pfNueva, dif);
       break;
     }
     case "world": {

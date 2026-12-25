@@ -33,8 +33,9 @@ import { HUNT_ALWAYS } from "../systems/stoneage";
 import { spoilageOf, keepPct } from "../systems/lugar";
 import { huertosOf, BOLLO, BARBA } from "../systems/huertos";
 import { aguaOf } from "../systems/agua";
-import { REGAR_LEJOS, COLD_MAX_Z } from "../systems/tuning";
+import { REGAR_LEJOS } from "../systems/tuning";
 import { CULTIVOS } from "../../content/huertos";
+import { nivelSinHelada } from "../systems/sitio-huerto";
 import { newWorldChoice, siteAt } from "../world";
 import { historiaDe, conRuinas } from "../historia";
 import { HechoTipo } from "../cronica/api";
@@ -419,7 +420,7 @@ export function strategyDay(sim: Sim, s: StrategyState): void {
     const clim = climateOf(sim);
     // Adaptada, con ❄ 3 en la tarjeta (la roca somera hiela): la escalera baja hasta debajo de esa roca y cada sala se
     // cava también allí, para plantar donde no hiela.
-    s.deep = s.adapted && clim.rocaHiela && COLD_MAX_Z + 1 < m.d ? COLD_MAX_Z + 1 : 0;
+    s.deep = s.adapted ? nivelSinHelada(sim) : 0; // el evaluador del sitio del huerto (systems/sitio-huerto.ts)
     // Adaptada: sin huerto arriba donde hiela medio año o falta el agua (la piedra rinde más abajo).
     if (!s.adapted || (clim.dryFarmPct >= 100 && !clim.cold[2]))
       sim.apply({ type: "farm", x0: cx - 6, y0: cy - 6, x1: cx - 1, y1: cy - 5, z: 0 });

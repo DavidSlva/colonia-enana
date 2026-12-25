@@ -26,6 +26,8 @@ export const SIN_CASILLAS: readonly string[] = [
   "mundo", "historia", "historia-sabe", "exterior", "guerra", "campana", "comercio-rutas",
   // Las eras: entre ciudades, clanes, personas, saberes y años (leídos en su serialize: ninguno guarda casillas).
   "mercado", "liga", "tren", "escrito", "conquista", "independencia", "caidas", "maldiciones", "criaturas-oficios",
+  // Autonomía, tramo 3 (systems/autonomia.ts): solo cuenta las casillas de cantera puestas, no cuáles.
+  "autonomia",
 ];
 
 /** Los sucesos raros de las eras (edades/rarezas.ts y industria/rarezas.ts, el mismo estado): la casilla del hecho. */

@@ -15,6 +15,11 @@ export const enum SalaTipo {
   Comedor = 6,
   /** CAVA-03: el cementerio cavado, apartado. */
   Cementerio = 7,
+  // 8 queda para las columnas (autonomía, tramo 2, rama paralela).
+  /** Autonomía, tramo 3: la sala donde plantan para comer (se cava y se siembra su suelo). */
+  Huerto = 9,
+  /** Autonomía, tramo 3: la cantera, roca que se pica solo por la piedra. */
+  Cantera = 10,
 }
 
 /** Nombre de la sala (la tarjeta) y "el dormitorio" (la barra: "Vamos a abrir el dormitorio aquí"). */
@@ -26,6 +31,8 @@ export const SALA_NOMBRE: Readonly<Record<number, string>> = {
   5: "Cuarto de curar",
   6: "Comedor bajo la roca",
   7: "Cementerio bajo la roca",
+  9: "Sala del huerto",
+  10: "Cantera",
 };
 export const SALA_EL: Readonly<Record<number, string>> = {
   1: "la bajada",
@@ -35,6 +42,8 @@ export const SALA_EL: Readonly<Record<number, string>> = {
   5: "el cuarto de curar",
   6: "el comedor",
   7: "el cementerio",
+  9: "la sala del huerto",
+  10: "la cantera",
 };
 /** Para "Así no": qué deja de hacerse solo. */
 export const SALA_PLURAL: Readonly<Record<number, string>> = {
@@ -45,6 +54,8 @@ export const SALA_PLURAL: Readonly<Record<number, string>> = {
   5: "cuartos de curar",
   6: "comedores",
   7: "cementerios",
+  9: "salas de huerto",
+  10: "canteras",
 };
 /** El tipo de sala como lo lee el plano (`planoHook(tipo, i)`). */
 export const SALA_PLANO: Readonly<Record<number, string>> = {
@@ -55,6 +66,8 @@ export const SALA_PLANO: Readonly<Record<number, string>> = {
   5: "curar",
   6: "comedor",
   7: "tumba",
+  9: "huerto",
+  10: "",
 };
 
 /** Por qué ahí (las dos que más pesaron, en la tarjeta). Se guardan por número: agregar al final. */
@@ -71,6 +84,11 @@ export const enum SalaRegla {
   Jugador = 8,
   /** CAVA-03: el cementerio, lejos de donde duermen y comen. */
   Apartado = 9,
+  // 10 queda para las columnas (autonomía, tramo 2, rama paralela).
+  /** Autonomía, tramo 3: la bajada y la sala del huerto, debajo de la roca que hiela. */
+  SinHelada = 11,
+  /** Autonomía, tramo 3: la sala del huerto, con agua a 3 casillas (sin pasar la regla de las 2). */
+  AguaCerca = 12,
 }
 export const SALA_REGLA: readonly string[] = [
   "",
@@ -83,6 +101,9 @@ export const SALA_REGLA: readonly string[] = [
   "Roca sana alrededor, sin agua encima",
   "Donde la pusiste tú",
   "Apartado de donde duermen y comen",
+  "",
+  "Debajo de la roca que hiela: el huerto crece entero",
+  "Con agua cerca: el huerto crece entero",
 ];
 
 /** La causa después de dos puntos, con minúscula. */
@@ -185,4 +206,20 @@ export const CAVA2 = {
 export const CAVA_TUYAS = {
   quitadas: (n: number, z: number) =>
     `Se quitó lo que marcaste para cavar en ${z === 0 ? "la superficie" : `el nivel −${z}`} (${n} ${n === 1 ? "casilla" : "casillas"}): en 2 días nadie pudo llegar. Falta una escalera o un paso.`,
+};
+
+/** Autonomía, tramo 3 ("Comer y sacar piedra solos"): las causas de la sala del huerto y la cantera (≤ 120). */
+export const CAVA3 = {
+  causa: {
+    comida: (dias: number) => `Hay comida para ${dias === 1 ? "un día" : `${dias} días`} y ningún lugar bajo la roca donde plantar.`,
+    huertos: "Los huertos dan menos de lo que comen y no queda suelo donde plantar.",
+    sinHelada: "La roca de arriba hiela en otoño e invierno: bajan uno más para que el huerto crezca entero.",
+    piedra: (hay: number, falta: number) => `Hay ${hay} 🪨 y hacen falta ${falta} para los huertos, las hogueras y las herramientas.`,
+  },
+  /** La barra al plantar solos. */
+  plantan: (n: number, donde: string, causa: string) => `Plantan ${n === 1 ? "una casilla" : `${n} casillas`} de huerto ${donde}: ${causa}`,
+  enSala: "en la sala del huerto",
+  arriba: "al sol, junto al fuego",
+  porComida: (dias: number) => `hay comida para ${dias === 1 ? "un día" : `${dias} días`}.`,
+  porHuertos: "los huertos dan menos de lo que comen.",
 };
