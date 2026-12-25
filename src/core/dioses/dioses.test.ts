@@ -117,7 +117,13 @@ describe("MD1 · despertar, poder y la API", () => {
     expect(diosesOf(p.sim)!.despierto(e)).toBe(false);
     const q = partida(4);
     const e2 = prepararDios(q.sim, { esfera: "piedra", favor: 0 });
-    q.step(35, () => {});
+    // «Sin favor» se sostiene: el favor no pasa de 0 en los 35 días. Con las salas (2026-12-25) la partida cambia y
+    // los sucesos del año (una geoda, ofrendas) subían solos el favor de la piedra a más de 30 hacia el día 10; eso
+    // ya no es «sin favor». Exige lo mismo: sin favor no despierta ni junta días (no nace el bloque).
+    q.step(35, (s) => {
+      const sp = loreOf(s)!.st.spirits[e2];
+      if (sp.fa > 0) sp.fa = 0;
+    });
     expect(diosesOf(q.sim)!.despierto(e2)).toBe(false);
     expect(q.sim.saveHooks.has(DIOSES_BLOB)).toBe(false);
   }, 120_000);

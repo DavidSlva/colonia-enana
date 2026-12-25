@@ -5699,3 +5699,15 @@ Con el caos y las salas (parte 1) juntos en main, `mercado.test.ts` "guardar y s
 4. **salas.test (cambió la premisa, por el freno nuevo).** Tres pruebas que miran cómo se equipa (la carta de «Preguntan todo», las vasijas que se mudan, el arcón de Máxima libertad) daban por hecho que había comida. Ahora lo dicen con `sinFreno(sim)`, que apaga solo el freno de las salas. Darles comida de sobra no servía: les cambiaba la obra larga y la piedra. Exigen lo mismo que antes. Se agregó la prueba «el freno de la comida»: con la despensa vacía no empieza ninguna pieza en el comedor recién abierto, y sin el freno vuelven a equipar.
 
 **Pruebas.** `tsc` sin errores. Pasan `caos-tres`, `cronica/voz`, `systems/revision2`, `salas` (17), `quehaceres` y `eras/eras-jugables`.
+
+## 2026-12-25 · salas-fix3: tres pruebas rápidas que fallaban con las salas en main
+
+**La duda.** Con las salas equipadas (partes 1 y 2) en main (280b450) fallaban tres pruebas rápidas que en fb0b103 pasaban: `auditoria4` (MAPA-05: el aviso de la caverna ya no estaba en la barra), `events` (encargos: «un encargo por día» ya no estaba en la barra) y `dioses` (MD1: «sin favor no despierta», nacía el bloque "dioses").
+
+**Qué hacen los dos juegos.** Dwarf Fortress trae apagados de fábrica los avisos de trabajos (empezar o dejar una tarea): la barra de anuncios guarda lo que importa y lo rutinario queda en la ficha de cada enano. RimWorld no avisa nada al construir o mover un mueble; los mensajes son para sucesos.
+
+**Qué encontramos y qué decidimos.**
+1. **auditoria4 y events (error del código: la barra se llenaba).** La barra guarda 8 líneas y las salas decían tres por pieza: «X talla…», «X lleva…» y «… ya está en…» (y dos por mudanza). En un día, dos piezas sacaban de la barra el aviso de la caverna recién abierta o el del encargo. Ya en salas-integ esos avisos habían sacado el de la comida. Ahora solo va a la barra el resultado («ya está en…», «dejó… tallado a su gusto», «no salió mejor», «no alcanzó la piedra», «se mudó»). Empezar a tallar, llevar una pieza o empezar una mudanza ya no se avisa: se lee en la ficha de quien lo hace («Talla una pieza para una sala»). Se quitaron los textos `tallando`, `lleva`, `muda` y `suyo` (y `aLa`) de `content/salas.ts`. Las pruebas no se tocaron.
+2. **dioses (cambió la premisa).** La prueba pone el favor del espíritu en 0 y deja correr 35 días, dando por hecho que el favor no sube solo. Con las salas, la partida de la semilla 4 tiene otros sucesos: una geoda y dos subidas más llevan el favor de la piedra a 33 hacia el día 10, y el espíritu empieza a juntar días. Es el juego (caos), no un error de las salas. Ahora la prueba sostiene «sin favor»: cada día, si el favor pasó de 0, vuelve a 0. Exige lo mismo: no despierta y no nace el bloque. La semilla no cambia.
+
+**Pruebas.** `tsc` sin errores. Pasan las tres pruebas, `salas` (17) y el barrido de las carpetas rápidas que no estaban cubiertas (ver el informe de la rama).
