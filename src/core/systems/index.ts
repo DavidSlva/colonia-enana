@@ -122,6 +122,7 @@ import { installMercado } from "../mercado";
 import { installHondo } from "../hondo";
 import { installLiga } from "../mercado/liga";
 import { installTren } from "../tren";
+import { installBarrios } from "../barrios";
 export { SystemsState } from "./state";
 export { SYSTEMS_SAVE_VERSION } from "./control";
 export { NUM_SKILLS, SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, ACTIVE_SKILLS, JOB_BURY, JOB_FORAGE, skillOfMark } from "./worktypes";
@@ -257,6 +258,8 @@ export interface RegisterOptions {
   hondo?: false;
   /** Fase 10, tramo 10g (src/core/gremios): false apaga el hierro, los gremios, el horno alto, el monte y el polvo. */
   gremios?: false;
+  /** Fase 11, tramo 11d (src/core/barrios): false apaga los barrios y servicios (pruebas que miden la huella de antes). */
+  barrios?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -546,5 +549,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.world !== false && opts.exterior !== false) installConquista(sim, st);
   // Fase 11, tramo 11a (src/core/vapor): calderas, bomba de fuego, coque, torno, gran rueda, boca de vapor; perezoso. `{ vapor: false }` lo apaga.
   if ((opts as { vapor?: false }).vapor !== false) installVapor(sim, st, opts.dificultad);
+  // Fase 11 (en el orden vapor, sucio, rayo, barrios, tren, conquista, sellado, rarezas), 11d: barrios y servicios (src/core/barrios); perezoso.
+  if (opts.barrios !== false) installBarrios(sim, st);
   return pf;
 }
