@@ -60,10 +60,10 @@ export { BARRIOS_BLOB };
 
 /**
  * Trabajo de levantar una obra de barrio (fuente, escuela, fábrica). No está en systems/worktypes.ts (archivo de otro
- * dueño en esta fase): número alto (140) para no chocar con los de la fase 10 (110..126) ni con los de otros tramos
+ * dueño en esta fase): número alto (141; el 140 es JOB_VAPOR de 11a) para no chocar con los de la fase 10 (110..126) ni con los de otros tramos
  * de la fase 11; se trabaja desde una vecina; la cuadrilla N1 también lo toma.
  */
-export const JOB_BARRIO = 140;
+export const JOB_BARRIO = 141;
 /** Tope de barrios por ciudad (costo: `barrio(i)` recorre la lista). */
 export const BARRIOS_TOPE = 32;
 /** Lado mínimo de un barrio. */

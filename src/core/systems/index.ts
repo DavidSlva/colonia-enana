@@ -542,14 +542,14 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 10, tramo 10h (src/core/edades/rarezas.ts): sucesos raros y cadenas de las eras. Al final de todo: solo oye lo
   // que publican los tramos 10a a 10g (`oirEdades`); su bloque "edades-rarezas" nace con el primer hecho oído.
   if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);
-  // Fase 11, tramo 11e (src/core/tren): tren, túneles de vapor y telégrafo; encadena los ganchos de la liga. Bloque "tren" solo con su saber.
+  // Fase 11, tramo 11a (src/core/vapor): calderas, bomba de fuego, coque, torno, gran rueda, boca de vapor; perezoso. `{ vapor: false }` lo apaga.
+  if ((opts as { vapor?: false }).vapor !== false) installVapor(sim, st, opts.dificultad);
   installSucio(sim, st, opts.dificultad); // Fase 11, tramo 11b (src/core/sucio): humo y agua sucia; perezoso, sin bloque hasta un saber o un hecho de 11a
+  // Fase 11 (en el orden vapor, sucio, rayo, barrios, tren, conquista, sellado, rarezas), 11d: barrios y servicios (src/core/barrios); perezoso.
+  if (opts.barrios !== false) installBarrios(sim, st);
+  // Fase 11, tramo 11e (src/core/tren): tren, túneles de vapor y telégrafo; encadena los ganchos de la liga. Bloque "tren" solo con su saber.
   if (opts.tren !== false) installTren(sim);
   // Fase 11, tramo 11f (src/core/conquista): tomar, ocupar y sostener la ciudad de un clan; desde el Vapor (o `darConquista`), si no, ni bloque ni flujo.
   if (opts.world !== false && opts.exterior !== false) installConquista(sim, st);
-  // Fase 11, tramo 11a (src/core/vapor): calderas, bomba de fuego, coque, torno, gran rueda, boca de vapor; perezoso. `{ vapor: false }` lo apaga.
-  if ((opts as { vapor?: false }).vapor !== false) installVapor(sim, st, opts.dificultad);
-  // Fase 11 (en el orden vapor, sucio, rayo, barrios, tren, conquista, sellado, rarezas), 11d: barrios y servicios (src/core/barrios); perezoso.
-  if (opts.barrios !== false) installBarrios(sim, st);
   return pf;
 }
