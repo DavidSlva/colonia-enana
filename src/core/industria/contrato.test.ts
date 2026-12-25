@@ -110,7 +110,8 @@ describe("11·0 · nombres reservados (nada corre todavía)", () => {
     const correr = (consultar: boolean) => {
       const c = worldCase(2026, 0, []);
       const sim = new Sim(c.sim);
-      registerSystems(sim, c.register);
+      // Con 11i instalado, lo publicado se oye (y crea su bloque: rarezas.test.ts); aquí se mide el contrato sin oyentes.
+      registerSystems(sim, consultar ? { ...(c.register ?? {}), industriaRarezas: false } : c.register);
       const st = c.newState?.();
       for (let t = 0; t < 20 * TICKS_PER_DAY; t++) {
         if (sim.tick % TICKS_PER_DAY === 0) {

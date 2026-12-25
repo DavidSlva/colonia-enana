@@ -109,6 +109,7 @@ import { installGremios } from "../gremios/index";
 import { installVapor } from "../vapor/index";
 import { installSellado } from "../sellado/index";
 import { installOficiosCriaturas } from "../criaturas/oficios";
+import { installRarezasIndustria } from "../industria/rarezas";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
   MARK_SCAN_SLICES,
@@ -261,6 +262,8 @@ export interface RegisterOptions {
   gremios?: false;
   /** Fase 11, tramo 11d (src/core/barrios): false apaga los barrios y servicios (pruebas que miden la huella de antes). */
   barrios?: false;
+  /** Fase 11, tramo 11i (src/core/industria/rarezas.ts): false apaga los sucesos raros y las cadenas de las eras 7 a 9. */
+  industriaRarezas?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -554,5 +557,8 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.world !== false && opts.exterior !== false) installConquista(sim, st);
   // Fase 11, tramo 11g (src/core/sellado): cuartos sellados, aire, agua cerrada, tanques, pozo de calor y sol de abajo; perezoso. `{ sellado: false }` lo apaga.
   if ((opts as { sellado?: false }).sellado !== false) installSellado(sim, st, opts.dificultad);
+  // Fase 11, tramo 11i (src/core/industria/rarezas.ts): sucesos raros y cadenas de las eras 7 a 9. Al final de todo: solo
+  // oye lo que publican 11a a 11g (`oirIndustria`); su bloque "industria-rarezas" nace con el primer hecho oído.
+  if (opts.events !== false && opts.industriaRarezas !== false) installRarezasIndustria(sim, opts.dificultad);
   return pf;
 }

@@ -43,6 +43,8 @@ jobs:
             filtro: "rarezas/"
           - grupo: criaturas
             filtro: "criaturas/"
+          - grupo: industria
+            filtro: "industria/"
     steps:
       - uses: actions/checkout@v4
         with:
