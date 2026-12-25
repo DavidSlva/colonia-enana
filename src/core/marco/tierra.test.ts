@@ -218,8 +218,12 @@ describe("tomar tierra (6c-3, tajada 3)", () => {
       if (k === "vivo" || k === "ciudades" || k === "piedra" || k === "personas" || k === "sistemas") continue;
       expect(dec.decode(new Uint8Array(a.saveHooks.get(k)!())), k).toBe(dec.decode(new Uint8Array(buf)));
     }
+    // La misma estrategia en las dos partidas (una copia para b): antes solo se aplicaba a `a`, que era igual mientras la
+    // estrategia no daba órdenes en esos días; con las salas da una (decisión "salas-caos"). Exige más, no menos.
+    const eb = structuredClone(e);
     for (let d = 0; d < 3; d++) {
       strategyDay(a, e);
+      strategyDay(b, eb);
       for (let t = 0; t < TICKS_PER_DAY; t++) {
         a.step();
         b.step();

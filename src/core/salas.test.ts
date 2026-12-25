@@ -188,6 +188,10 @@ describe("salas equipadas, parte 1: el comedor con mesa", () => {
 
   it("«Preguntan todo» pide el sí una vez por sala; «Todavía no» espera; con el sí la equipan", () => {
     const sim = partidaNueva(5);
+    // Caos en tres (2026-12-25): la colonia pide sola la primera hoguera, y su carta vence en Sí y gasta la piedra que
+    // sobraba para la segunda pregunta. Esta prueba mira la carta de la sala: el jugador le dice No a la hoguera desde el
+    // principio (como en las otras pruebas de antes, con hogNo). Ni topes ni semilla cambian.
+    obrasOf(sim)!.hogNo = 2_000_000_000;
     sim.apply({ type: "falta", fila: "equipar", act: "parar" });
     const cv = cavaOf(sim)!;
     for (let d = 0; d < 20 && !cv.hechas(SalaTipo.Comedor).length; d++) run(sim, TICKS_PER_DAY);
