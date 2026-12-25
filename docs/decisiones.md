@@ -5785,3 +5785,7 @@ Con el caos y las salas (parte 1) juntos en main, `mercado.test.ts` "guardar y s
 **Pruebas.** `tsc` sin errores; `npm run build` (bundle 257,5 KB; los cuidados no entran en él). Pasan `cuidados` (nueva, 6), `salas` (17), `quehaceres`, `orden-guardado`, `mercado`, `marco/tierra`, `eras/eras-jugables` (huella sin cambio), `elaboracion`, `caos-tres` y `guardar-seguir`.
 
 **Por qué.** Es lo que funciona de RimWorld (reponer solo, sin material, lo que se usa) con el desgaste a la vista de Dwarf Fortress, sin lo que frustra: nunca le quita manos a la comida, no hay área ni prioridades que ajustar, y lo descuidado tiene un efecto chico que se lee (la sala baja un paso, alguien tropieza). Nombres y textos propios.
+
+## 2026-12-25 · El tope de 48 frena solo la obra larga (David)
+
+Con el tope de 48, contando salas, bajadas y canteras, cada adulto termina con unas 51 casillas cavadas (7 de 10 colonias pasan de 48). David decidió dejarlo así ("Sí, déjalo así"): el tope sigue frenando solo la obra larga, sin límite al total cavado por adulto.
