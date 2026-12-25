@@ -282,6 +282,14 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       }
     },
   },
+  // Autonomía, tramo 5 (systems/puestos.ts): el lugar de reunión del rato libre es una casilla; los puestos van por
+  // colono (índice), no por casilla.
+  puestos: {
+    claves: ["v", "d", "p", "c", "r", "l"],
+    f: (r, o) => {
+      o.r = r.i(o.r);
+    },
+  },
   plano: {
     claves: ["v", "nucleo", "fuego", "zonas", "vetos", "card", "cardPos", "noNucleo", "hitos", "niveles"],
     f: (r, o) => {
