@@ -75,7 +75,7 @@ import { installPescaSola } from "./pesca-sola";
 import { installPuestos } from "./puestos";
 import { installQuehaceres } from "./quehaceres";
 import { installObrasGrandes } from "./obras-grandes";
-import { installSalas } from "./salas";
+import { installSalas, salasOf } from "./salas";
 import { installOcurrencias } from "./ocurrencias";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
@@ -519,6 +519,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // de las heridas, el triage y la ficha de salud (bloque "enfermeria", solo desde la primera herida). Después de obras,
   // vista, plano y eventos; antes de la guerra (que le pide el desenlace) y del estado vivo (sus trabajos).
   if (opts.enfermeria !== false && opts.events !== false) installEnfermeria(sim, st, pf);
+  salasOf(sim)?.engancharEnfermeria(); // salas equipadas, parte 2: la lámpara del cuarto de curar y su sala
   // Fase 9a (src/core/guerra): ganas de guerra, enviado, guerra y paz (bloque "guerra"). Después del mundo exterior.
   if (opts.world !== false && opts.exterior !== false) installGuerra(sim, st);
   // Fase 9, tramo 9d (src/core/campana): huestes del mundo, los que marchan y el choque resumido (bloque "campana").

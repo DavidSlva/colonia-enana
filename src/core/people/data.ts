@@ -507,6 +507,9 @@ export const THOUGHTS = [
   // comedor cuidado o digno (sobre el +3 de comio_en_comedor; cuenta solo la mejor sala del día).
   { id: "comio_a_la_mesa", label: "Comió sentado a la mesa, con luz", mood: 1, duration: D, stack: 1, stackPct: 0, memory: null },
   { id: "comio_en_sala_digna", label: "Comió en un comedor digno de los ancestros", mood: 3, duration: D, stack: 1, stackPct: 0, memory: null },
+  // Salas equipadas, parte 2 (2026-12-25): despertar en un dormitorio cuidado (+2; en uno digno, el lugar_hermoso de
+  // siempre, +5). Cuenta solo la mejor sala del día (comedor o dormitorio).
+  { id: "desperto_en_cuarto_cuidado", label: "Despertó en un dormitorio cuidado, con su lámpara", mood: 2, duration: D / 2, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

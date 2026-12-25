@@ -8,18 +8,31 @@
 import { SalaTipo } from "./cava";
 import { Forma, FORMA_ASIENTO, FORMA_LAMPARA } from "./formas";
 
-/** Una cosa del equipo de una sala: la forma, cuántas, la piedra que lleva cada una y los ticks de tallarla (al 100 %). */
+/**
+ * Una cosa del equipo de una sala: la forma, cuántas, la piedra que lleva cada una y los ticks de tallarla (al 100 %).
+ * Parte 2: lo que ya existe en el juego no se talla, se muda a su sala: `obj` es el tipo de objeto de `vista.ts` (las
+ * vasijas, el banco de trabajo, la repisa, el rincón del curandero) y `cama`, las camas de curar de la enfermería. Su
+ * nombre va en `nom` (no son formas de la sala).
+ */
 export interface EquipoDef {
   f: number;
   n: number;
   piedra: number;
   ticks: number;
+  obj?: number;
+  cama?: boolean;
+  nom?: { nombre: string; plural: string; art: "el" | "la" };
 }
 
+/** Tipos de objeto de vista.ts que el equipo usa (los números de vista.ts; aquí sin importar el núcleo). */
+export const OBJ_EQ = { vasijas: 3, estantes: 5, repisa: 9, banco: 11, cura: 21 } as const;
+
 /**
- * El equipo corto de cada sala (tabla "Qué hace cómoda a cada sala"), en el orden en que se hace. Parte 1: solo el
- * comedor (mesa, una lámpara y dos bancos: cuatro piezas, el tope por sala; 5 piedras). Las otras cuatro salas llegan
- * en la parte 2.
+ * El equipo corto de cada sala (tabla "Qué hace cómoda a cada sala"), en el orden en que se hace. Parte 1: el comedor
+ * (mesa, una lámpara y dos bancos: cuatro piezas, el tope por sala; 5 piedras). Parte 2: el dormitorio (lámpara y
+ * arcón de piedra: 3 piedras), el taller (lámpara tallada; el banco de trabajo y la repisa que ya hay se mudan), el
+ * cuarto de curar (lámpara tallada; el rincón del curandero y una cama de curar se mudan) y la despensa (las vasijas se
+ * mudan). En total, 10 piedras para las cinco salas (el diseño estimó unas 13).
  */
 export const EQUIPO: Readonly<Partial<Record<number, readonly EquipoDef[]>>> = {
   [SalaTipo.Comedor]: [
@@ -27,7 +40,34 @@ export const EQUIPO: Readonly<Partial<Record<number, readonly EquipoDef[]>>> = {
     { f: FORMA_LAMPARA, n: 1, piedra: 1, ticks: 180 },
     { f: FORMA_ASIENTO, n: 2, piedra: 1, ticks: 180 },
   ],
+  [SalaTipo.Dormir]: [
+    { f: FORMA_LAMPARA, n: 1, piedra: 1, ticks: 180 },
+    { f: Forma.Arcon, n: 1, piedra: 2, ticks: 300 },
+  ],
+  [SalaTipo.Taller]: [
+    { f: FORMA_LAMPARA, n: 1, piedra: 1, ticks: 180 },
+    { f: Forma.Banco, n: 1, piedra: 0, ticks: 0, obj: OBJ_EQ.banco, nom: { nombre: "banco de trabajo", plural: "bancos de trabajo", art: "el" } },
+    { f: -1, n: 1, piedra: 0, ticks: 0, obj: OBJ_EQ.repisa, nom: { nombre: "repisa", plural: "repisas", art: "la" } },
+  ],
+  [SalaTipo.Curar]: [
+    { f: FORMA_LAMPARA, n: 1, piedra: 1, ticks: 180 },
+    { f: -1, n: 1, piedra: 0, ticks: 0, obj: OBJ_EQ.cura, nom: { nombre: "rincón del curandero", plural: "rincones del curandero", art: "el" } },
+    { f: -1, n: 1, piedra: 0, ticks: 0, cama: true, nom: { nombre: "cama de curar", plural: "camas de curar", art: "la" } },
+  ],
+  [SalaTipo.Despensa]: [{ f: Forma.Vasija, n: 1, piedra: 0, ticks: 0, obj: OBJ_EQ.vasijas, nom: { nombre: "fila de vasijas", plural: "filas de vasijas", art: "la" } }],
 };
+
+/** Lo que se muda solo a la sala aunque no sea de su equipo (la despensa: también los estantes). */
+export const MUDA_TAMBIEN: Readonly<Partial<Record<number, readonly number[]>>> = {
+  [SalaTipo.Despensa]: [OBJ_EQ.estantes],
+};
+
+/** Orden de las salas al equipar: primero el comedor, después el dormitorio; con heridos, el cuarto de curar adelante. */
+export const ORDEN_SALAS: readonly number[] = [SalaTipo.Comedor, SalaTipo.Dormir, SalaTipo.Curar, SalaTipo.Taller, SalaTipo.Despensa];
+/** Bajo esta limpieza (0 a 100, `Quehaceres.limpieza`) la sala está sucia: una molestia (baja un paso). */
+export const SUCIA_BAJO = 50;
+/** Máxima libertad: faceta (0 a 100) de imaginación desde la que alguien agrega algo suyo a su dormitorio. */
+export const CARACTER_SUYO = 70;
 
 /** Las clases de material que este módulo talla hoy (parte 1: la piedra; madera y barro cocido, en la parte 3). */
 export const CLASES_QUE_SE_HACEN: readonly string[] = ["piedra"];
@@ -50,6 +90,10 @@ export const SALAS = {
   /** Lo que da cada tramo del comedor (la línea "Da"). */
   da: {
     comedor: ["Nada todavía: comen de pie.", "Nada todavía: le falta su equipo.", "Comen más contentos (+1).", "Comen mucho más contentos (+3)."] as const,
+    dormir: ["Nada todavía: duermen a oscuras.", "Nada todavía: le falta su equipo.", "Despiertan más contentos (+2).", "Despiertan mucho más contentos (+5)."] as const,
+    taller: ["Tallan como en cualquier rincón.", "Le falta su equipo para tallar mejor.", "Piezas mejores: el taller completo suma al tallar.", "Piezas mejores: el taller completo suma al tallar."] as const,
+    curar: ["Curan como en cualquier rincón.", "Le falta su equipo para curar mejor.", "Atención mejor: luz, agua y cama a mano.", "Atención mejor: luz, agua y cama a mano."] as const,
+    despensa: ["La comida se pudre como afuera.", "La comida se pudre como afuera.", "La comida dura más: las vasijas en su despensa.", "La comida dura más: las vasijas en su despensa."] as const,
   },
   tiene: "Tiene",
   faltaDigno: "Le falta para digno",
@@ -66,7 +110,7 @@ export const SALAS = {
   molestia: {
     humo: "sacar el humo",
     agua: "secar la pared que rezuma",
-    apretados: "otro comedor: comen muy apretados",
+    apretados: "más lugar: están muy apretados",
     tumba: "sacar la tumba",
     sucio: "barrerlo",
   },
@@ -98,13 +142,35 @@ export const SALAS = {
     titulo: (sala: string) => `¿Equipan ${sala}?`,
     texto: (que: string, piedra: number) => `Quieren tallar ${que} en piedra, con lo que sobra de la reserva (${piedra} piedras). Lo harán de a una pieza.`,
     opciones: ["Sí, que lo equipen", "Todavía no"] as const,
-    causa: (sala: string) => `${sala[0].toUpperCase()}${sala.slice(1)} está vacío: comen de pie y a oscuras.`,
+    causa: (sala: string) => `${sala[0].toUpperCase()}${sala.slice(1)} está ${sala.startsWith("la ") ? "vacía" : "vacío"}: le falta su equipo.`,
     si: (sala: string) => `Van a equipar ${sala}.`,
     no: (sala: string) => `${sala[0].toUpperCase()}${sala.slice(1)} queda como está; lo vuelven a pedir en una estación.`,
   },
   /** La sala por su tipo, con artículo ("el comedor"). */
-  el: { [SalaTipo.Comedor]: "el comedor" } as Readonly<Partial<Record<number, string>>>,
-  nombre: { [SalaTipo.Comedor]: "Comedor" } as Readonly<Partial<Record<number, string>>>,
+  el: {
+    [SalaTipo.Comedor]: "el comedor",
+    [SalaTipo.Dormir]: "el dormitorio",
+    [SalaTipo.Taller]: "el taller",
+    [SalaTipo.Curar]: "el cuarto de curar",
+    [SalaTipo.Despensa]: "la despensa",
+  } as Readonly<Partial<Record<number, string>>>,
+  nombre: {
+    [SalaTipo.Comedor]: "Comedor",
+    [SalaTipo.Dormir]: "Dormitorio",
+    [SalaTipo.Taller]: "Taller",
+    [SalaTipo.Curar]: "Cuarto de curar",
+    [SalaTipo.Despensa]: "Despensa",
+  } as Readonly<Partial<Record<number, string>>>,
+  /** Lo que queda afuera y se muda a su sala (parte 2). */
+  muda: (quien: string, que: string, sala: string) => `${quien} lleva ${que} a ${sala}.`,
+  mudada: (que: string, sala: string) => `${que} ya está en ${sala}.`,
+  labelMudar: (w: boolean) => (w ? "Acomoda lo suyo en su sala" : "Lleva algo a su sala"),
+  /** El rincón de tallado que se muda al taller con su lámpara. */
+  rincon: { nombre: "rincón de tallado", art: "el" as const },
+  /** Máxima libertad: alguien con carácter agrega algo suyo ("un arcón tallado"). */
+  suyo: (quien: string, que: string) => `${quien} talla ${que} a su gusto para su dormitorio.`,
+  suyoPuesto: (quien: string, que: string) => `${quien} dejó ${que}, tallado a su gusto, en su dormitorio.`,
+  suyoTarjeta: (quien: string) => `tallado a gusto de ${quien}`,
 };
 
 /** La fila "Equipar" de la hoja "Lo que falta". */
@@ -112,9 +178,10 @@ export const FALTA_EQUIPO = {
   causa: (sala: string, que: string) => `${sala[0].toUpperCase()}${sala.slice(1)} no tiene ${que}`,
   hacen: (que: string, n: number, total: number) => `Tallan ${que} (${n} de ${total})`,
   llevan: (que: string) => `Llevan ${que} a su sala`,
+  mudan: (que: string) => `Mudan ${que} a su sala`,
   espera: "Esperan piedra que sobre de la reserva",
   pide: "Esperan tu sí (la carta de la sala)",
-  nota: "«Lo básico solos» equipa el comedor; «Preguntan todo» te pide el sí.",
+  nota: "«Lo básico solos» equipa el comedor y el dormitorio; «Preguntan todo» te pide el sí.",
 };
 
 /** El cuarto del comedor cavado (la tarjeta del cuarto: `Obras.cuarto`). */

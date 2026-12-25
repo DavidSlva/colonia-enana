@@ -869,7 +869,9 @@ export class Obras {
       // Fase 6a, tramo 2: la calidad del cuarto pesa al despertar (solo los tramos de las puntas, y moderado).
       if (o && fn !== CuartoFn.Corro && fn !== CuartoFn.Ninguno) {
         const g = this.geometria(bed);
-        if (g.cerrado) {
+        // Salas equipadas, parte 2: en un dormitorio cavado manda su confort (+2 cuidado, +5 digno, la mejor sala del
+        // día; lo vacío no castiga). Sin el gancho, o en otro cuarto, como siempre.
+        if (g.cerrado && !this.despertarHook?.(pid, g.tiles)) {
           const tr = this.calidadDe(g, false).tramo;
           if (tr === Tramo.Digno) sim.people?.addThought(pid, "lugar_hermoso");
           else if (tr === Tramo.Pelado) sim.people?.addThought(pid, "lugar_feo");
@@ -1213,6 +1215,8 @@ export class Obras {
         if (Math.max(dx, dy) <= HEARTH_RADIUS) cerca = true;
       }
     if (cerca) return 1;
+    // Salas equipadas, parte 2: la lámpara de la sala cuenta como luz (la del taller y la del cuarto de curar).
+    if (this.luzHook?.(g.tiles)) return 1;
     const hu = huertosOf(sim);
     if (hu) for (let k = 0; k < g.tiles.length; k++) if (m.tiles[g.tiles[k]] === Tile.Farm && hu.luzFriaEn(g.tiles[k])) return 3;
     return 0;
@@ -1392,6 +1396,12 @@ export class Obras {
    */
   salaHook: ((pos: number) => { t: number; celdas: readonly number[]; fn: number } | null) | null = null;
   confortHook: ((tiles: Int32Array, texto: boolean) => CalidadInfo | null) | null = null;
+  /** Salas equipadas, parte 2: el despertar en un dormitorio cavado (true si la sala lo resolvió). */
+  despertarHook: ((pid: number, tiles: Int32Array) => boolean) | null = null;
+  /** Salas equipadas, parte 2: ¿hay una lámpara de sala en estas casillas? (cuenta como luz). */
+  luzHook: ((tiles: Int32Array) => boolean) | null = null;
+  /** Salas equipadas, parte 2: dónde va un rincón de tallado nuevo en el taller cavado con su lámpara (−1: lo de siempre). */
+  rinconSalaHook: (() => number) | null = null;
   columnaHook: ((i: number) => boolean) | null = null;
   /**
    * Fase 7, tramo 2 (src/core/sociedad): rango de una persona en el reparto del alba (mayor, antes). Sin gancho, todos 0.
@@ -1442,6 +1452,30 @@ export class Obras {
     const sa = stoneAgeOf(this.sim);
     const h = sa ? sa.hearthPos.indexOf(pos) : -1;
     return h >= 0 && sa!.hearthFuel[h] > 0 ? pos : -1;
+  }
+
+  /** Salas equipadas, parte 2: la casilla del rincón de tallado hecho (−1 si no hay). */
+  rinconPos(): number {
+    return this.tallado() ? this.tall!.pos : -1;
+  }
+
+  /**
+   * Salas equipadas, parte 2: el rincón de tallado hecho se muda a `to` (el taller cavado con su lámpara), si nadie
+   * talla en él ahora. El dueño y lo hecho siguen igual. ¿Se mudó?
+   */
+  mudarRincon(to: number): boolean {
+    const o = this.tall;
+    const m = this.sim.map;
+    if (!o || !this.tallado() || to < 0 || to >= m.size || m.tiles[to] !== Tile.Open || this.st.jobs.jobAt[o.pos] >= 0 || this.st.jobs.jobAt[to] >= 0) return false;
+    const x = this.byPos.get(to);
+    if (x && x !== o) return false;
+    this.unindex(o);
+    o.pos = to;
+    o.camas = [to];
+    this.index(o);
+    this.geo.clear();
+    this.version++;
+    return true;
   }
 
   /** ¿El rincón de tallado está hecho (y es suelo)? */
@@ -3530,6 +3564,9 @@ export class Obras {
     const m = sim.map;
     const sa = stoneAgeOf(sim);
     if (!sa || a < 0) return -1;
+    // Salas equipadas, parte 2: con un taller cavado y su lámpara, el rincón va adentro (la lámpara le da la luz).
+    const enSala = this.rinconSalaHook?.() ?? -1;
+    if (enSala >= 0) return enSala;
     const pos = sim.agents.pos[a];
     let hp = -1,
       bd = 1 << 30;

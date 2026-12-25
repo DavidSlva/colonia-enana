@@ -334,6 +334,8 @@ export class Enfermeria {
   }
 
   private luzEn(i: number, tiles: Int32Array | null): boolean {
+    // Salas equipadas, parte 2: la lámpara del cuarto de curar cuenta como luz.
+    if (tiles && this.luzHook?.(tiles)) return true;
     const sa = stoneAgeOf(this.sim);
     if (!sa) return false;
     const m = this.sim.map;
@@ -1085,6 +1087,7 @@ export class Enfermeria {
         if (this.luzEn(i, tiles)) s += 15;
         if (this.sucio(i)) s -= 40;
         if (this.zonas.destinoDe(i) === "curar") s += 300;
+        s += this.sitioSalaHook?.(i) ?? 0; // salas equipadas, parte 2: el cuarto de curar cavado
         if (this.paso(i)) s -= 30;
         let walls = 0;
         for (const [ex, ey] of [[0, -1], [-1, 0], [1, 0], [0, 1]])
@@ -1093,6 +1096,34 @@ export class Enfermeria {
         if (s > bs) (bs = s), (best = i);
       }
     return best;
+  }
+
+  /** Salas equipadas, parte 2: la lámpara de sala en estas casillas (luz) y lo que suma una casilla del cuarto de curar cavado. */
+  luzHook: ((tiles: Int32Array) => boolean) | null = null;
+  sitioSalaHook: ((i: number) => number) | null = null;
+
+  /** Las casillas de las camas de curar. */
+  camasPos(): number[] {
+    return this.camas.map((c) => c.pos);
+  }
+
+  /** ¿La cama de curar de `pos` está libre (nadie en ella ni asignado)? */
+  camaSinNadie(pos: number): boolean {
+    const c = this.camaEn.get(pos);
+    if (!c || c.ocupa >= 0) return false;
+    for (const r of this.rec.values()) if (r.cama === pos) return false;
+    return true;
+  }
+
+  /** Salas equipadas, parte 2: una cama de curar libre (nadie en ella) se muda a `to`. ¿Se mudó? */
+  moverCama(desde: number, to: number): boolean {
+    const c = this.camaEn.get(desde);
+    if (!c || c.ocupa >= 0 || to < 0 || to >= this.sim.map.size || !this.libre(to)) return false;
+    for (const r of this.rec.values()) if (r.cama === desde) return false;
+    c.pos = to;
+    this.rehacerCamas();
+    this.version++;
+    return true;
   }
 
   /** ¿Suelo libre para armar? (sin marca, obra, objeto, trabajo, cama ni pedido, y no vetado) */
