@@ -510,6 +510,8 @@ export const THOUGHTS = [
   // Salas equipadas, parte 2 (2026-12-25): despertar en un dormitorio cuidado (+2; en uno digno, el lugar_hermoso de
   // siempre, +5). Cuenta solo la mejor sala del día (comedor o dormitorio).
   { id: "desperto_en_cuarto_cuidado", label: "Despertó en un dormitorio cuidado, con su lámpara", mood: 2, duration: D / 2, stack: 1, stackPct: 0, memory: null },
+  // Obras sin piedra (2026-12-25, systems/cuidados.ts): pisar una losa floja o un pasillo ahondado que nadie repuso.
+  { id: "tropezo_en_lo_gastado", label: "Tropezó en un paso gastado que nadie repuso", mood: -1, duration: D / 4, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

@@ -134,6 +134,7 @@ export interface CustomJob {
 /** ¿El trabajo se hace parado sobre su casilla (entierro, cocinar, tallar)? */
 export function worksOnTile(kind: number): boolean {
   if (kind >= JOB_ALLANAR && kind <= JOB_ARREGLAR) return true; // 10b: carros y caminos, parados sobre la casilla
+  if (kind >= JOB_ASENTAR && kind <= JOB_AFILAR) return true; // obras sin piedra (cuidados.ts)
   return kind === JOB_TALLAR_PIEZA || kind === JOB_PONER_PIEZA || kind === JOB_BURY || kind === JOB_BARRER || kind === JOB_ORDENAR || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_COCER || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO || kind === JOB_ARMAR_CURA || isFarmJob(kind);
 }
 
@@ -159,6 +160,7 @@ export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_LLEVAR || mark === JOB_ARMAR_CURA) return SKILL_CONSTRUCCION;
   if (mark === JOB_DEFENSA) return SKILL_CONSTRUCCION;
   if (mark === JOB_BARRER || mark === JOB_ORDENAR) return SKILL_CONSTRUCCION; // los quehaceres: cuidar lo hecho
+  if (mark >= JOB_ASENTAR && mark <= JOB_AFILAR) return SKILL_CONSTRUCCION; // obras sin piedra (cuidados.ts)
   if (mark === JOB_CARBONERA) return SKILL_CONSTRUCCION; // 10a: cuidar la carbonera
   if (mark === JOB_FUNDIR || mark === JOB_SOPLAR) return SKILL_ARTESANIA; // 10a: fundir y soplar el fuelle
   if (mark === JOB_FUERZA) return SKILL_CONSTRUCCION;
@@ -275,3 +277,13 @@ export const JOB_PONER_PIEZA = 157;
  */
 export const JOB_BARRER = 165;
 export const JOB_ORDENAR = 166;
+
+/**
+ * Obras sin piedra (systems/cuidados.ts; decisión "Obras sin piedra" del 2026-12-25): asentar una losa o apisonar el
+ * suelo gastado, repasar una pieza de sala, mullir un jergón y repasar el filo de la herramienta propia. Obras
+ * (construcción: cuidar lo hecho); parados sobre la casilla. Números altos (los demás agregan en paralelo).
+ */
+export const JOB_ASENTAR = 175;
+export const JOB_REPASAR = 176;
+export const JOB_MULLIR = 177;
+export const JOB_AFILAR = 178;

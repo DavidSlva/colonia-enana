@@ -39,7 +39,7 @@ import { puestosOf } from "./puestos";
 import { obrasGrandesOf } from "./obras-grandes";
 import { zonasOf } from "../zonas";
 import { cancelJob } from "./jobs";
-import { JOB_BARRER, JOB_ORDENAR } from "./worktypes";
+import { JOB_AFILAR, JOB_ASENTAR, JOB_BARRER, JOB_MULLIR, JOB_ORDENAR, JOB_REPASAR } from "./worktypes";
 import { Autonomia } from "../../content/obras";
 import { SalaTipo } from "../../content/cava";
 import {
@@ -66,6 +66,14 @@ export const QUEHACERES_PERIODO = 25;
 const SE_BARREN: readonly SalaTipo[] = [SalaTipo.Dormir, SalaTipo.Despensa, SalaTipo.Taller, SalaTipo.Curar, SalaTipo.Comedor, SalaTipo.GranSala, SalaTipo.Templo];
 
 const modules = new WeakMap<Sim, Quehaceres>();
+
+/**
+ * ¿Es un quehacer (de quien está libre)? Barrer y ordenar, y los cuidados de `cuidados.ts` (obras sin piedra): todos
+ * comparten el cupo de quien está libre.
+ */
+export function esQuehacer(k: number): boolean {
+  return k === JOB_BARRER || k === JOB_ORDENAR || k === JOB_ASENTAR || k === JOB_REPASAR || k === JOB_MULLIR || k === JOB_AFILAR;
+}
 
 export function quehaceresOf(sim: Sim): Quehaceres | undefined {
   return modules.get(sim);
@@ -221,7 +229,7 @@ export class Quehaceres {
   }
 
   /** Adultos N0 que están libres ahora (despiertos, sin trabajo, sin comer, fuera del rato libre, sin reclutar). */
-  private libres(): number {
+  libres(): number {
     const sim = this.sim;
     const ag = sim.agents;
     const ex = this.st.extra;
@@ -250,7 +258,12 @@ export class Quehaceres {
       const t = jobs.target[id];
       if (t < 0) continue;
       const k = jobs.kind[id];
-      if (k !== JOB_BARRER && k !== JOB_ORDENAR) continue;
+      if (!esQuehacer(k)) continue;
+      // Los cuidados (cuidados.ts) los valida su módulo; aquí solo cuentan para el cupo.
+      if (k !== JOB_BARRER && k !== JOB_ORDENAR) {
+        if (jobs.claim[id] < 0) sueltos++;
+        continue;
+      }
       // Bajaron de "Hacen mucho", o la casilla dejó de servir (la marcaste, la vedaste, se llenó): se suelta.
       if (!activo || (k === JOB_BARRER && !this.barrible(t)) || (k === JOB_ORDENAR && (sim.map.marks[t] !== Mark.None || !sim.map.walkable(t)))) {
         cancelJob(sim, this.st, id);

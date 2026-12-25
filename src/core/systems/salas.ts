@@ -181,6 +181,11 @@ export class Salas {
     return s ? { t: s.t, celdas: s.celdas, fn: RECONOCIDAS[s.t]! } : null;
   }
 
+  /** La pieza con ese id, o undefined (systems/cuidados.ts lleva su desgaste por id). */
+  piezaPorId(id: number): Pieza | undefined {
+    return this.piezas.find((p) => p.id === id);
+  }
+
   piezasDe(sala: number): Pieza[] {
     return this.piezas.filter((p) => p.sala === sala);
   }
@@ -329,6 +334,7 @@ export class Salas {
         }
       }
     if (this.suciedadHook?.(tiles)) out.push("sucio");
+    if (this.gastadoHook?.(s, tiles)) out.push("gastado");
     return out;
   }
 
@@ -448,6 +454,8 @@ export class Salas {
 
   /** ¿La sala está sucia? (la limpieza de los quehaceres bajo SUCIA_BAJO; sin ellos, null). */
   suciedadHook: ((tiles: readonly number[]) => boolean) | null = null;
+  /** Obras sin piedra (systems/cuidados.ts): la sala se ve descuidada (piezas gastadas, suelo flojo, jergón aplastado). */
+  gastadoHook: ((s: Sala, tiles: readonly number[]) => boolean) | null = null;
 
   // ---------------------------------------------------------------- comer
 

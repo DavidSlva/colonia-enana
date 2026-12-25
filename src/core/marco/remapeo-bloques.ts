@@ -329,6 +329,15 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       r.filas(o.p, [0]);
     },
   },
+  // Obras sin piedra (systems/cuidados.ts): el desgaste del suelo [casilla, n] y de las camas [casilla, n]; las piezas
+  // van por id de salas.ts, los filos por índice de la elaboración y las salas avisadas por id: no son casillas.
+  cuidados: {
+    claves: ["v", "s", "p", "c", "f", "a"],
+    f: (r, o) => {
+      r.filas(o.s, [0]);
+      r.filas(o.c, [0]);
+    },
+  },
   // Autonomía, tramo 5 (systems/puestos.ts): el lugar de reunión del rato libre es una casilla; los puestos van por
   // colono (índice), no por casilla.
   puestos: {

@@ -65,6 +65,10 @@ const TRABAJOS_FIJOS: Record<string, number> = {
   JOB_APAGAR: 88,
   JOB_BARRER: 165,
   JOB_ORDENAR: 166,
+  JOB_ASENTAR: 175,
+  JOB_REPASAR: 176,
+  JOB_MULLIR: 177,
+  JOB_AFILAR: 178,
 };
 
 /** La lista actual empieza con la fija, en el mismo orden. Devuelve el primer índice distinto (-1 si calza). */
