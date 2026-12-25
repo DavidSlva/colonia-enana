@@ -611,6 +611,11 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
       { tipo: "contarRelatos", a: "a" },
     ],
     cronica: "{a.nombre} contó la historia del viejo clan junto al fuego.",
+    sinFuego: {
+      titulo: "Cuentos en la oscuridad",
+      texto: "Con la panza llena, {a.nombre} contó cómo era la vieja casa del clan. No había fuego, pero nadie se fue a dormir hasta muy entrada la noche.",
+      cronica: "{a.nombre} contó a oscuras la historia del viejo clan.",
+    },
     importancia: 1,
   },
   {
@@ -749,6 +754,11 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
       },
     ],
     cronica: "Un forastero llegó siguiendo el humo.",
+    sinFuego: {
+      texto: "Alguien sube la ladera con un bulto al hombro: un enano solo, flaco y cansado. Vio gente trabajando la roca y pide un lugar entre ellos.",
+      causa: "Desde lejos se ve gente en la roca y la colonia tiene comida de sobra.",
+      cronica: "Un forastero subió la ladera y pidió un lugar.",
+    },
     importancia: 2,
   },
   {
