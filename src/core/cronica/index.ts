@@ -36,8 +36,7 @@ import { erasOf } from "../eras";
 import { ERAS_DEF } from "../../content/eras";
 import { CRONICA_BLOB, HechoTipo, type BiografiaView, type CapituloView, type ConsultaHechos, type CronicaApi, type Hecho, type HechoView, type LenguaApi, type MitoView, type RelatoView } from "./api";
 import { HechoStore, NONE, STORE_FORMAT, type StoreBlob } from "./store";
-import { ELEGIR_LEYENDAS, Lector, type ElegirLeyendas } from "./texto";
-export { LEYENDAS_TOPE, type ElegirLeyendas } from "./texto";
+import { Lector } from "./texto";
 
 export { HechoStore } from "./store";
 /** 2 (2026-12-25, hilos): el registro guarda la causa de cada hecho (StoreBlob.w). El 1 carga sin causas. */
@@ -360,11 +359,6 @@ export class Cronica implements CronicaApi {
     return this.lector.contados(chapterId);
   }
 
-  /** Las leyendas se rearman la próxima vez (cambió la forma de elegirlas). */
-  olvidarMitos(): void {
-    this.lector.olvidarMitos();
-  }
-
   myths(): MitoView[] {
     this.version();
     return this.lector.myths();
@@ -595,12 +589,3 @@ function countFounders(pe: People): number {
   return n;
 }
 
-/**
- * El punto donde se enchufa la forma de elegir las leyendas de una partida ("olvidar como un pueblo", de `lore/`).
- * Sin enchufe, un tope simple (`LEYENDAS_TOPE` de `texto.ts`). `null` vuelve al tope. Leer no cambia la partida.
- */
-export function setElegirLeyendas(sim: Sim, fn: ElegirLeyendas | null): void {
-  if (fn) ELEGIR_LEYENDAS.set(sim, fn);
-  else ELEGIR_LEYENDAS.delete(sim);
-  cronicaOf(sim)?.olvidarMitos();
-}

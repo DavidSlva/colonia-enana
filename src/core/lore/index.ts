@@ -43,7 +43,6 @@ import {
   ESFERA_LABEL,
   ETAPAS,
   EXAGERACION,
-  MITO,
   NUM_ESPIRITUS,
   PENSAMIENTO_RELATO,
   SENALES,
@@ -60,8 +59,10 @@ import { METAS } from "../events/goals";
 import { addMoodThought, targets, type EffectRun } from "../events/effects";
 import { LoreState, type Spirit, type Story } from "./state";
 import { HechoTipo } from "../cronica/api";
+import { espirituDe, mitoEnMemoria } from "./mitos";
 
 export { LoreState, LORE_FORMAT, type Spirit, type Story } from "./state";
+export { mitoDe, mitoEnMemoria, espirituDe, temaDe, pesoDeLeyenda, esLeyenda, leyendas, UMBRAL_LEYENDA, memoriaDelPueblo, parteDe, heroeDelOrigen, TOPE_PARTE, type Mito, type MemoriaDelPueblo, type ParteLeyenda } from "./mitos";
 
 export const LORE_BLOB = "tradicion";
 /** Cada cuarto de día, dos ticks después del director (que corre cuando tick % 300 === 1). */
@@ -324,8 +325,10 @@ export class Lore {
   storyText(s: Story, fid: number): string {
     if (s.m) return s.x;
     const tono = TONOS[s.to];
-    const e = this.st.spirits[s.s]?.n ?? "la montaña";
     const stage = this.stageOf(fid);
+    // Desde la etapa confusa, el espíritu es el del tema del hecho (mejora 2 de "Pulir la historia"): no el guardado en `s`,
+    // que solo pesa en el credo y los dioses y no cambia.
+    const e = stage >= 2 ? this.st.spirits[espirituDe(this, s)]?.n ?? "la montaña" : "";
     if (stage === 0) return s.x;
     if (stage === 1) return `${s.x} ${pick(EXAGERACION[tono], s.id)}`;
     if (stage === 2) {
@@ -337,8 +340,9 @@ export class Lore {
       }
       return `${upperFirst(x)} ${pick(ATRIBUCION, s.id, 2).replace("{e}", e)}`;
     }
-    if (s.my) return `En los tiempos de antes, ${s.my}.`;
-    return `En los tiempos de antes, ${pick(MITO[tono], s.id, 3).replace("{e}", e)}.`;
+    // El mito recuerda algo: un detalle verdadero y otro torcido (src/core/lore/mitos.ts). Las frases fijas de MITO quedan
+    // solo para medir que ya no salen.
+    return mitoEnMemoria(this, s)?.texto ?? s.x;
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -1025,7 +1029,7 @@ function storyView(l: Lore, s: Story, fid: number): StoryView {
     saben: s.k.length,
     ensena: s.v >= 0 ? VALUES[s.v].pos : null,
     enPeligro: l.inDanger(s),
-    espiritu: stage >= 2 ? l.st.spirits[s.s]?.n ?? null : null,
+    espiritu: stage >= 2 ? l.st.spirits[espirituDe(l, s)]?.n ?? null : null,
   };
 }
 

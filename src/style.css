@@ -797,6 +797,7 @@ dialog #gloss { position: absolute; }
 .chron .link { min-height: 44px; font-size: 14px; }
 /* Leyendas */
 .rd-myth { padding: 14px 0 10px; border-bottom: 1px solid #3a3128; }
+.rd-parte { max-width: 34em; margin: 18px auto 0; font-family: var(--rd-serif); font-size: calc(var(--rd-size) * 1.1); color: #c9b48a; font-weight: 600; letter-spacing: 0.02em; }
 .rd-myth .rd-p { font-style: italic; }
 .rd-truth { margin-top: 4px; background: #2e271f; border-radius: 10px; padding: 0 12px; font-family: system-ui, sans-serif; }
 .rd-truth summary { min-height: 48px; display: flex; align-items: center; font-size: 15px; cursor: pointer; color: #ffd36b; }

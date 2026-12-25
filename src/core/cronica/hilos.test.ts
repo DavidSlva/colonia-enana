@@ -2,7 +2,7 @@
  * La historia por hilos (mejoras 1 y 3 de "pulir la historia", 2026-12-25): la causa de cada hecho guardada desde su
  * carta (bloque FORMAT 2, el 1 carga), la bestia que vuelve contada como un solo hilo con su causa y su conteo, lo de
  * importancia máxima nunca fuera del Relato, la caída como último hilo (sin capítulo de cero almas ni hito celebrado)
- * y el enchufe de las leyendas. Lo de las semillas reales está en hilos.slow.test.ts.
+ * y los sucesos que abren y cierran. Lo de las semillas reales está en hilos.slow.test.ts.
  */
 import { describe, it, expect } from "vitest";
 import { Sim } from "../sim";
@@ -12,7 +12,7 @@ import { stateHash } from "../hash";
 import { TICKS_PER_DAY } from "../calendar";
 import { People } from "../people/people";
 import { HechoStore } from "./store";
-import { cronicaOf, setElegirLeyendas, LEYENDAS_TOPE } from ".";
+import { cronicaOf } from ".";
 import { HechoTipo } from "./api";
 import { caidaDe } from "../historia/caida";
 
@@ -171,16 +171,6 @@ describe("contar por hilos", () => {
     expect(conNombre).toBeGreaterThan(0);
   });
 
-  it("el punto de las leyendas: un tope simple que se puede reemplazar", () => {
-    const sim = partida(4);
-    dias(sim, 2);
-    const cr = cronicaOf(sim)!;
-    expect(cr.myths().length).toBeLessThanOrEqual(LEYENDAS_TOPE);
-    setElegirLeyendas(sim, (relatos, espiritus) => espiritus.slice(0, 1));
-    expect(cr.myths().length).toBe(Math.min(1, cr.myths().length));
-    setElegirLeyendas(sim, null);
-    expect(cr.myths().length).toBeGreaterThan(0);
-  });
 });
 
 describe("la caída", () => {

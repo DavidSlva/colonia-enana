@@ -659,6 +659,9 @@ export class Comercio {
   }
 
   /** Suma un agravio (como mucho 4: se olvida el más liviano), baja la confianza y lo anota en la crónica. */
+  /** D6 (caos/sorpresas.ts): una pieza nuestra salió en un trato hacia el clan `c` (para que pueda volver). Null: nadie la recuerda. */
+  piezaDadaHook: ((c: number, pz: PiezaBien) => void) | null = null;
+
   agraviar(c: number, k: AgravioK, x = ""): void {
     const l = this.agr[c];
     l.push({ k, t: this.sim.tick, p: AGRAVIO_PESO[k], x });
@@ -1117,6 +1120,7 @@ export class Comercio {
     if (!this.disponible(p.damos)) return false;
     for (const l of p.damos) {
       if (!(l.mt !== undefined ? !!this.fuente.sacarMateria?.(l.mt, l.n) : l.pz && this.fuente.sacarPieza ? this.fuente.sacarPieza(l.pz) : this.fuente.sacar(l.cat, l.n))) return false;
+      if (l.pz) this.piezaDadaHook?.(tr.c, l.pz);
       const h = tr.c * NUM_CATS + l.cat;
       this.hz[h] = Math.min(255, this.hz[h] + 1);
       this.stats.dados[l.cat] = (this.stats.dados[l.cat] ?? 0) + 1;

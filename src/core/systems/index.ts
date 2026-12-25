@@ -29,6 +29,7 @@
  * aritmética entera.
  */
 import { installCaos } from "../caos";
+import { installSorpresas } from "../caos/sorpresas";
 import { installCarros } from "../carros";
 import { installExterior, EXTERIOR_BLOB, parseExteriorBlob } from "../exterior";
 import { installGuerra, GUERRA_BLOB, parseGuerraBlob } from "../guerra";
@@ -256,6 +257,8 @@ export interface RegisterOptions {
   crianza?: false;
   /** Las cadenas entre sistemas (src/core/caos): false las apaga (todo como antes). */
   caos?: false;
+  /** Las sorpresas del agua y del comercio (caos/sorpresas.ts, D4 y D6): false las apaga (la prueba de "sin ellas, la de hoy"). */
+  caosSorpresas?: false;
   /** Fase 8e (C5): false apaga los oficios, el foso y los ganchos de sucesos raros de las criaturas. */
   oficiosCriaturas?: false;
   /** La colonia que cava sola (cava.ts, 2026-12-24): false = no baja ni abre salas sola (pruebas que miden lo de antes). */
@@ -565,6 +568,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Las cadenas entre sistemas (src/core/caos, 2026-12-24): fuego que se propaga, crisis que hacen cosas, comida que se
   // pudre y llama, robo y criados sueltos. Al final: lee a casi todos; su bloque "caos" nace con la primera cadena.
   if (opts.caos !== false) installCaos(sim, st, pf);
+  // D4 y D6 (caos/sorpresas.ts, 2026-12-25): el agua que revienta, la gran crecida, la caravana atacada y la pieza que
+  // vuelve. Después del caos: envuelve el dig, la crecida, las visitas, los tratos y las huestes; bloque desde el primer uso.
+  if (opts.caos !== false && opts.caosSorpresas !== false) installSorpresas(sim, st);
   // Fase 10, tramo 10b (src/core/carros): rueda, carro y caminos. Al final, antes de 10h (que oye lo que publica): su bloque "carros" nace con el primer
   // saber del tramo y así queda en el mismo lugar del archivo al cargarlo. Sin ese saber no corre, no guarda ni toca nada.
   if (opts.carros !== false) installCarros(sim, st, opts.dificultad);
