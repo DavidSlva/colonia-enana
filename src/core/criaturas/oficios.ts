@@ -429,7 +429,9 @@ export function installOficiosCriaturas(sim: Sim): OficiosCriaturas | null {
   if (vi) {
     vi.conservaExtraHook = (raw, nv) => oc.conserva(raw, nv);
     vi.vasijasTarjetaHook = () => (oc.selladas > 0 && sim.saber?.unlocked("cera_sello") === true ? T.vasijas(oc.selladas) : null);
-    vi.tarjetaExtraHook = (o) => oc.tarjeta(o);
+    // Encadenado (salas equipadas, 2026-12-25): antes pisaba las tarjetas de los demás módulos.
+    const prevT = vi.tarjetaExtraHook;
+    vi.tarjetaExtraHook = (o) => oc.tarjeta(o) ?? prevT?.(o) ?? null;
   }
   const rz = rarezasOf(sim);
   if (rz) {

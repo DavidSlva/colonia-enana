@@ -75,6 +75,7 @@ import { installPescaSola } from "./pesca-sola";
 import { installPuestos } from "./puestos";
 import { installQuehaceres } from "./quehaceres";
 import { installObrasGrandes } from "./obras-grandes";
+import { installSalas } from "./salas";
 import { installOcurrencias } from "./ocurrencias";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
@@ -220,6 +221,8 @@ export interface RegisterOptions {
   obrasGrandes?: false;
   /** La pesca por su cuenta (pesca-sola.ts): eligen solos dónde pescar desde "Hacen mucho". `false` la apaga. */
   pescaSola?: false;
+  /** Salas equipadas, parte 1 (systems/salas.ts): el comedor con mesa y el confort. false lo apaga. */
+  salas?: false;
   /** false: sin el marco de la 6c-3 (src/core/marco): el mapa no crece hacia abajo. */
   marco?: false;
   /** false: sin el tramo 10b (src/core/carros; para comparar la huella con y sin él). */
@@ -444,6 +447,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Zona de cantera (zonas/cantera.ts, 2026-12-25): la cantera que abren solos va en tu zona de cantera y la piedra se
   // lleva a la despensa. Después de la cava y construir (encadena el digHook). Sin zona de cantera no hace nada.
   if (opts.cava !== false && opts.canteraZona !== false) installCanteraZona(sim, st, pf);
+  if (opts.salas !== false && opts.cava !== false) installSalas(sim, st, pf);
   // Trabajo diario (quehaceres.ts, 2026-12-25): barrer el polvo de las salas y las losas y ordenar el almacén, desde
   // "Hacen mucho" y solo para quien está libre. Después de la cava, construir y los puestos (encadena el digHook).
   if (opts.autonomia !== false && opts.quehaceres !== false && opts.cava !== false) installQuehaceres(sim, st);
