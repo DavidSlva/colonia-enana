@@ -16,6 +16,7 @@ import { hashString } from "../rng";
 import { loreOf, spiritFem } from "../lore";
 import { ETAPAS } from "../../content/tradicion";
 import { DESCUBRIMIENTOS } from "../../content/saber";
+import { edadEnAnios } from "../../content/voz";
 import { ERAS_DEF } from "../../content/eras";
 import * as C from "../../content/cronica";
 import { ANIO_ESCRITO } from "../../content/escrito";
@@ -1695,7 +1696,7 @@ export class Lector {
         p3.push(fill(pick(C.BIO_MURIO), { causa: CAUSAS[pe!.deathCause[p]] ?? CAUSAS[0], fecha, edad: String(pe!.ageOf(p)) }));
         const why = pe!.deathWhyHook?.(p);
         if (why) p3.push(new TB().add(why));
-      } else p3.push(fill(pick(C.BIO_VIVE), { edad: String(pe!.ageOf(p)) }));
+      } else p3.push(fill(pick(C.BIO_VIVE), { edad: edadEnAnios(pe!.ageOf(p)) }));
     }
     const lore = loreOf(this.sim);
     if (lore) {

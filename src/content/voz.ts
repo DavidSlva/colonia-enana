@@ -90,3 +90,8 @@ export function cabe(max: number, ...opciones: string[]): string {
   const k = corte.lastIndexOf(" ");
   return `${(k > max / 2 ? corte.slice(0, k) : corte).replace(/[\s,;:«(]+$/, "")}…`;
 }
+
+/** La edad con su palabra: "menos de un año", "un año", "7 años". */
+export function edadEnAnios(n: number): string {
+  return n < 1 ? "menos de un año" : n === 1 ? "un año" : `${n} años`;
+}

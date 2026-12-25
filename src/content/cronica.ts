@@ -442,7 +442,8 @@ export const OFICIO: Readonly<Record<string, readonly [string, string]>> = {
 export const BIO_REPITE = [", y pasó {n}.", ", y no fue la única vez: pasó {n}."] as const;
 export const BIO_PAREJA = ["En {fecha}, se unió a {b}.", "Compartió el fuego con {b} desde {fecha}."] as const;
 export const BIO_HIJOS = ["Tuvo {n} {hijos}: {lista}.", "Dejó {n} {hijos}: {lista}."] as const;
-export const BIO_VIVE = ["Hoy tiene {edad} años y sigue en la colonia.", "Vive todavía, con {edad} años."] as const;
+/** {edad} ya trae "años" ("un año", "menos de un año": `edadEnAnios` de voz.ts). */
+export const BIO_VIVE = ["Hoy tiene {edad} y sigue en la colonia.", "Vive todavía, con {edad}."] as const;
 export const BIO_MURIO = ["Murió de {causa} en {fecha}, a los {edad} años.", "Su vida terminó en {fecha}: murió de {causa} a los {edad} años."] as const;
 export const BIO_RELATOS = ["De {el_ella} se cuenta {lista}.", "Su nombre vive en {lista}."] as const;
 

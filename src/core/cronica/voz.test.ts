@@ -13,7 +13,7 @@ import { newStrategy, strategyDay } from "../testing/estrategia";
 import { revisarVoz, repetidosPegados, type Falta, type Sexos, type Superficie } from "../testing/voz";
 import type { DificultadId } from "../../content/dificultad";
 import { DESCUBRIMIENTOS } from "../../content/saber";
-import { aPasado, aPreterito, cabe, enLetras, sinNombre, tituloSinDatos } from "../../content/voz";
+import { aPasado, aPreterito, cabe, edadEnAnios, enLetras, sinNombre, tituloSinDatos } from "../../content/voz";
 import { CISMA, FALSO, HERENCIA, PIDE, VOZ } from "../../content/sociedad";
 import { CONQUISTA_TXT } from "../../content/conquista";
 import { GRANDE } from "../../content/grandes-cartas";
@@ -193,6 +193,7 @@ describe("una sola voz: las frases que rompían la voz", () => {
     expect(tituloSinDatos("La montaña se sacude (Doran, año 3)")).toBe("La montaña se sacude");
     expect(sinNombre("pico de obsidiana «Gorum» («el duro»)")).toBe("pico de obsidiana");
     expect(cabe(10, "una frase larguísima", "corta")).toBe("corta");
+    expect([edadEnAnios(0), edadEnAnios(1), edadEnAnios(7)]).toEqual(["menos de un año", "un año", "7 años"]);
   });
 
   it("los títulos de carta y las líneas largas no se cortan a la mitad de unas comillas", () => {
