@@ -9,7 +9,10 @@
  *    en `danos`.
  * Las cinco de la Piedra Viva (src/content/ocurrencias.ts) usan lo que ya existe: marcas de excavar del sistema (el
  * mirador), losas y columna de construir.ts, pensamientos y opiniones de people/, `injure` y la crónica. Las que
- * levantan una obra grande esperan a `motorObras` (gancho del tramo 6; hoy nulo).
+ * levantan una obra grande (la torre, el monumento) esperan a `motorObras`: el motor del tramo 6
+ * (`systems/obras-grandes.ts`) ya existe, pero abre obras solo desde su carta de la estación y esas dos son entradas
+ * de "Máxima libertad" (nivel 3, tramo 7). Con el motor se convive así: una ocurrencia nunca elige ni quita una
+ * casilla marcada por una obra larga (`ajenas`).
  *
  * PELEAS POR UN LUGAR: si otro adulto con otra ocurrencia quiere el mismo lugar, `decidirDisputa` (pura) dice qué
  * pasa en cada modo; `Ocurrencias.disputa` es también el gancho para las obras grandes del tramo 7 en Desquiciado.
@@ -36,6 +39,7 @@ import { stoneAgeOf } from "./stoneage";
 import { vistaOf } from "./vista";
 import { planoOf } from "./plano";
 import { zonasOf } from "../zonas";
+import { obrasGrandesOf } from "./obras-grandes";
 import { defensaOf } from "../defensa";
 import { dificultadDeSim } from "../enfermeria/muerte";
 import { Autonomia } from "../../content/obras";
@@ -168,12 +172,15 @@ export class Ocurrencias {
   /** Cuántas hubo. */
   n = 0;
   /**
-   * Gancho del motor de obras (tramo 6): recibe una ocurrencia de obra grande (OCURRENCIAS_OBRA_GRANDE) y dice si la
-   * tomó. Nulo hoy: esas ocurrencias no salen.
+   * Gancho hacia el motor de obras (tramo 6, `obrasGrandesOf`): recibe una ocurrencia de obra grande
+   * (OCURRENCIAS_OBRA_GRANDE) y dice si la tomó. Nulo hasta que el tramo 7 sume esas obras al catálogo con una entrada
+   * para abrir una pedida (hoy el motor solo abre desde su carta): mientras, esas ocurrencias no salen.
    */
   motorObras: ((pedido: { id: string; p: number; motivo: string }) => boolean) | null = null;
   /** Solo pruebas: % por día en lugar de PCT_DIA (no cambia nada más). */
   pctDia = PCT_DIA;
+  /** Lo marcado por las obras largas, leído al proponer (sin guardar: se rearma cada vez). */
+  private obraLarga: Set<number> = new Set();
   private activa = false;
 
   constructor(
@@ -265,6 +272,14 @@ export class Ocurrencias {
   }
 
   /** ¿Se puede cavar la casilla para el mirador? (roca, tierra o mena; sin marca, trabajo, veto, sala, obra ni agua) */
+  /**
+   * Las casillas de las obras largas abiertas (tramo 6, `systems/obras-grandes.ts`): una ocurrencia nunca las elige ni
+   * quita sus marcas. Se pide una vez por día (una lista corta: lo marcado de cada obra).
+   */
+  private ajenas(): Set<number> {
+    return new Set(obrasGrandesOf(this.sim)?.casillas() ?? []);
+  }
+
   private cavable(i: number): boolean {
     const sim = this.sim;
     const m = sim.map;
@@ -274,6 +289,7 @@ export class Ocurrencias {
     if (t !== Tile.Rock && t !== Tile.Soil && t !== Tile.Ore) return false;
     if (m.marks[i] !== Mark.None || this.st.jobs.jobAt[i] >= 0) return false;
     if (cavaOf(sim)?.salaEn(i)) return false;
+    if (this.obraLarga.has(i)) return false;
     const ob = obrasOf(sim);
     if (ob && (ob.zonaProhibida(i) !== null || ob.obraAt(i))) return false;
     const zk = zonasOf(sim)?.zonaEn(i) ?? null;
@@ -409,7 +425,7 @@ export class Ocurrencias {
       const c: number[] = [];
       for (const i of s.celdas) {
         if (c.length >= LOSAS_MAX) break;
-        if (m.marks[i] === Mark.None && !co.queSuelo(i)) c.push(i);
+        if (m.marks[i] === Mark.None && !co.queSuelo(i) && !this.obraLarga.has(i)) c.push(i);
       }
       if (c.length >= 2 && this.sim.stock.stone >= RESERVA + c.length) return { k: "losas", p, l: c[0], c, cav: -1 };
     }
@@ -431,7 +447,7 @@ export class Ocurrencias {
           for (let dx = -r; dx <= r; dx++)
             if ((Math.abs(dx) === r || Math.abs(dy) === r) && m.inBounds(nx + dx, ny + dy, nz)) cand.push(m.idx(nx + dx, ny + dy, nz));
     }
-    for (const i of cand) if (m.marks[i] === Mark.None && !co.queColumna(i)) return { k: "piedra", p, l: i, c: [i], cav: -1 };
+    for (const i of cand) if (m.marks[i] === Mark.None && !co.queColumna(i) && !this.obraLarga.has(i)) return { k: "piedra", p, l: i, c: [i], cav: -1 };
     return null;
   }
 
@@ -456,6 +472,7 @@ export class Ocurrencias {
 
   /** La ocurrencia `k` de `p`, lista para hacerse (o null si hoy no se puede). */
   proponer(k: OcurrenciaId, p: number, haciaHueco = false): Prop | null {
+    this.obraLarga = this.ajenas();
     switch (k) {
       case "mirador":
         return this.mirador(p, haciaHueco);
@@ -748,7 +765,8 @@ export class Ocurrencias {
     // La pelea deja la obra a medias: la otra mitad de las marcas se quita.
     if (act.ru && act.c.length > 1) {
       const keep = Math.ceil(act.c.length / 2);
-      for (const i of act.c.slice(keep)) if (m.marks[i] !== Mark.None && m.deSistema.has(i)) m.clearMark(i);
+      const ajenas = this.ajenas();
+      for (const i of act.c.slice(keep)) if (m.marks[i] !== Mark.None && m.deSistema.has(i) && !ajenas.has(i)) m.clearMark(i);
       act.c = act.c.slice(0, keep);
     }
     if (!aceptada) {
@@ -802,7 +820,8 @@ export class Ocurrencias {
     }
     if (sim.tick - a.t >= DIAS_MAX * TICKS_PER_DAY) {
       this.act = null;
-      for (const i of a.c) if (!this.hecha(a.k, i) && m.marks[i] !== Mark.None && m.deSistema.has(i)) m.clearMark(i);
+      const ajenas = this.ajenas();
+      for (const i of a.c) if (!this.hecha(a.k, i) && m.marks[i] !== Mark.None && m.deSistema.has(i) && !ajenas.has(i)) m.clearMark(i);
       sim.say(OCU.deja.nadie(n));
     }
   }
