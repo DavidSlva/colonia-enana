@@ -5742,3 +5742,46 @@ Con el caos y las salas (parte 1) juntos en main, `mercado.test.ts` "guardar y s
 - **Lo excavado por adulto pasa de 48 en 7 de 10 colonias (51 a 59).** Ya pasaba de 40 en 6 de 10 antes del cambio: la medida cuenta todo lo excavado (salas, bajadas, las canteras de la autonomía con su propio tope de 40) sobre los adultos vivos al final, y el tope de la obra solo frena a la obra. No lo arreglé (sería otro cambio de diseño); queda anotado para David.
 
 **Pruebas.** `tsc` sin errores; `npm run build`; pasan `cava`, `cava2`, `cava-destrabar`, `autonomia-comer`, `autonomia-falta`, `autonomia-puestos`, `obras-grandes` (su tope se lee de la constante), `obras-libertad`, `quehaceres`, `zonas/cantera`, `salas`, `eras/eras-jugables` y `mercado/mercado`. Ninguna huella cambió. No corrí `obra-larga-econ` (lenta).
+
+## 2026-12-25 · Obras sin piedra: caminos, salas y lo gastado (rama obras-sin-piedra; David: "Las tres")
+
+**La duda.** David aprobó subir el trabajo diario en "Hacen mucho" (meta 60 a 75 % del tiempo despierto; hoy ~36 %, ~42 % con el tope de 48). Esta parte son las obras que no piden piedra: cuidar los caminos (que se gasten con el paso y se repongan), mantener las salas (sus piezas se gastan y se repasan) y reparar lo gastado (herramientas, muebles, jergones). Dudas: qué se gasta, con qué, qué pasa si nadie lo cuida, quién lo hace y cómo no le quita manos a la comida.
+
+**Qué hacen los dos juegos.**
+- **RimWorld** ([Construction](https://rimworldwiki.com/wiki/Construction), [Deterioration](https://rimworldwiki.com/wiki/Deterioration)): los constructores reparan solos lo dañado dentro del área de la casa, sin material, y su habilidad decide la velocidad; las cosas a la intemperie se deterioran. Lo que funciona: siempre hay algo chico que reponer y se hace solo. Lo que frustra: el área de la casa grande da trabajo sin fin y las reparaciones le quitan manos a lo urgente si no se ajustan prioridades.
+- **Dwarf Fortress** ([Wear](https://dwarffortresswiki.org/index.php/DF2014:Wear); la wiki respondió "demasiadas consultas" al revisarla hoy, así que va de lo sabido): la ropa y las armas se gastan con el uso (marcas x, X, XX) hasta deshacerse, sin reparación en el juego base; las construcciones y los suelos no se gastan; las designaciones de tránsito solo cambian por dónde van. Lo que frustra: lo gastado solo se reemplaza, y la ropa vieja se acumula.
+- **Para el celular:** nada que configurar. Lo gastado se ve en la ficha (qué y por qué), lo repone quien está libre, y si nadie tuvo tiempo (por el hambre) la sala lo muestra en su tarjeta.
+
+**Qué decidimos** (`systems/cuidados.ts`, números y textos en `content/cuidados.ts`; solo desde "Hacen mucho"):
+1. **Suelos que se gastan.** Las losas (caminos, plaza, salas enlosadas), los pasillos cavados (suelo abierto bajo tierra) y el suelo de las salas de vivir se gastan con el paso (cada 25 ticks, quien está despierto en una casilla le deja 1). Desde 6 piden que la asienten (losa) o la apisonen (tierra): `JOB_ASENTAR` 175, 100 ticks, parado sobre ella, sin piedra (se acuña con lo que hay). Desde 48 está floja: quien pasa fuera de una sala tropieza (`tropezo_en_lo_gastado`, −1 por un cuarto de día) y una sala con un tercio de su suelo flojo se ve descuidada. No se apisonan bancales, camas ni casillas con objeto encima.
+2. **Las piezas de las salas** (`salas.ts`) se gastan con la gente que pasa el día allí (cada mirada, cada persona despierta en la sala le suma 1 a cada pieza). Desde 16 piden un repaso (`JOB_REPASAR` 176, 120 ticks; la lámpara se limpia de hollín); desde 120 la sala se ve descuidada.
+3. **Los jergones y nichos** se aplastan de dormir (1 por mirada a quien duerme en la cama): desde 24 se mullen (`JOB_MULLIR` 177, 80 ticks); aplastados (120), el dormitorio se ve descuidado.
+4. **Las herramientas** en el tramo "gastado" de la elaboración (de 15 a 40 %): quien está libre repasa el filo de la suya donde está (`JOB_AFILAR` 178, 90 ticks, mandado a esa persona): vuelve al 55 % y lo que dura como máximo baja al 94 %, como mucho tres veces por herramienta. Atar lo que está por romperse sigue siendo de quien talla (elaboración, sin cambios). Los muebles de madera de los oficios no se tocan aquí (los lleva otro tramo); sus piezas de sala sí.
+5. **Descuidada** es una molestia nueva del confort de las salas (`Salas.gastadoHook`, "repasar lo gastado"): baja un paso, como lo sucio. La barra lo dice una vez por sala ("En el comedor se nota el descuido: nadie tuvo tiempo de repasar lo gastado."), sin números; la causa en la tarjeta es "descuido".
+6. **Primero la comida.** Los cuidados comparten con los quehaceres el cupo de quien está libre (`esQuehacer`, `Quehaceres.libres()` ahora público, tope de 12) y el freno de `Salas.frenada()` (hambre, fuego, heridos, ataque o la comida bajo la meta). El desgaste sigue en el hambre: lo que no se cuida se ve después, con su causa (así el hambre deja huella en el confort sin matar a nadie).
+7. **Estado y huella.** Bloque "cuidados" (JSON, FORMAT 1: suelo [casilla, n], piezas [id, n], camas [casilla, n], filos [índice, forma, veces], salas avisadas) solo desde lo primero que guarda; casillas anotadas en `marco/remapeo-bloques.ts`. Por debajo de "Hacen mucho" no hace nada: mismo `stateHash` con y sin el módulo en "Lo básico solos" (prueba). `{ cuidados: false }` lo apaga. La huella de `eras-jugables` no cambió. Pensamiento nuevo al final de `THOUGHTS`; trabajos 175 a 178 en `orden-guardado.test.ts`.
+
+**Lo que ajusté al medir** (regla de David: sin bajar exigencias): los umbrales empezaron en 16, 40 y 40 y los ticks en 60, 80, 50 y 60; con eso la mediana era 48 %. Los dejé en 6, 16, 24 y 100, 120, 80, 90 ticks: más allá, lo que queda libre es el rato libre del tramo 5 (13 a 19 % de las miradas), que se respeta.
+
+**Medido** (`testing/trabajo.ts`, clásico, sin órdenes, la partida nueva, semillas 1 a 10, días 30 a 120, sobre main con el tope de 48; con nice y la máquina compartida):
+
+| Semilla | main (tope 48) | con los cuidados |
+| --- | --- | --- |
+| 1 | 42,6 % | 47,3 % |
+| 2 | 41,6 % | muere el día 25 (hambre) |
+| 3 | 44,6 % | 57,1 % |
+| 4 | 46,7 % | 61,7 % |
+| 5 | 9,5 % | 17,8 % |
+| 6 | 42,3 % | 60,9 % |
+| 7 | 46,3 % | 64,6 % |
+| 8 | 40,8 % | 62,6 % |
+| 9 | 22,6 % | 39,8 % |
+| 10 | 38,9 % | 58,1 % |
+| Mediana (vivas) | 42,0 % (10) | 58,1 % (9) |
+
+- **Sube 16 puntos; 4 de 9 colonias vivas pasan el 60 %** y otras dos quedan en 57 y 58. Las semillas 5 y 9 siguen bajas por lo de siempre (la 5 sin salas cavadas, la 9 trabada): sin salas ni pasillos hay poco que gastar.
+- **La semilla 2 muere de hambre el día 25** con los cuidados (sin ellos pierde dos y sigue). En los días 5 a 15 cuidaron 51 cosas, con la comida sobre la meta; del 15 al 25 estaban frenados. Para ver si era sistemático corrí 20 semillas a 90 días en clásico: vivos 206 sin los cuidados y 210 con ellos (la 2 cae, la 17 se salva; las demás quedan igual o a uno o dos). En calmo, 10 semillas: 106 sin, 110 con, ninguna cae. Lo tomo como caos de la partida (una divergencia temprana), no como un error: no hay mano que le quiten a la comida (trabajar no da más hambre y el freno corta antes). Queda anotado.
+
+**Pruebas.** `tsc` sin errores; `npm run build` (bundle 257,5 KB; los cuidados no entran en él). Pasan `cuidados` (nueva, 6), `salas` (17), `quehaceres`, `orden-guardado`, `mercado`, `marco/tierra`, `eras/eras-jugables` (huella sin cambio), `elaboracion`, `caos-tres` y `guardar-seguir`.
+
+**Por qué.** Es lo que funciona de RimWorld (reponer solo, sin material, lo que se usa) con el desgaste a la vista de Dwarf Fortress, sin lo que frustra: nunca le quita manos a la comida, no hay área ni prioridades que ajustar, y lo descuidado tiene un efecto chico que se lee (la sala baja un paso, alguien tropieza). Nombres y textos propios.

@@ -121,7 +121,7 @@ export const SALAS = {
     apretados: "muy apretados",
     tumba: "una tumba adentro",
     sucio: "sucio",
-    gastado: "descuidada",
+    gastado: "descuido",
   },
   /** La causa del tramo en la tarjeta del cuarto ("−1 humo"). */
   causaEquipo: (tiene: number, total: number) => `equipo: ${tiene} de ${total}`,

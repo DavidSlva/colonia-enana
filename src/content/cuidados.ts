@@ -73,5 +73,5 @@ export const CUIDADOS = {
   mullir: (trabajando: boolean) => (trabajando ? "Mullendo un jergón: quedó aplastado de dormir" : "Va a mullir un jergón"),
   afilar: (trabajando: boolean) => (trabajando ? "Repasa el filo de su herramienta: estaba gastada" : "Va a repasar el filo"),
   /** La barra, una vez por sala que se descuida (sin números). */
-  descuidada: (sala: string) => `${sala[0].toUpperCase()}${sala.slice(1)} se ve descuidada: nadie tuvo tiempo de repasarla.`,
+  descuidada: (sala: string) => `En ${sala} se nota el descuido: nadie tuvo tiempo de repasar lo gastado.`,
 };
