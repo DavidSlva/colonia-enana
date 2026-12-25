@@ -21,7 +21,7 @@ import { newWorldChoice, siteAt } from "./world";
 import { historiaDe, conRuinas } from "./historia";
 import { REAL_SITE } from "./testing/estrategia";
 import { Autonomia } from "../content/obras";
-import { Tile } from "./map";
+import { Tile, Mark } from "./map";
 import { ocurrenciasOf } from "./systems/ocurrencias";
 
 const dias = (sim: Sim, n: number) => {
@@ -98,10 +98,14 @@ describe("autonomía, tramo 7: Máxima libertad", () => {
     const oc = ocurrenciasOf(sim)!;
     expect(oc.motorObras).not.toBeNull();
     expect(oc.motorPuede).not.toBeNull();
-    dias(sim, 20);
+    // El motor la toma cuando hay manos (sin hambre ni sed, con lugar en el cupo) y sitio arriba.
     const p = og.adultos()[0];
-    expect(og.puedePedir("torre")).toBe(true);
-    expect(oc.motorObras!({ id: "torre", p, motivo: "miedo" })).toBe(true);
+    let tomo = false;
+    for (let d = 0; d < 60 && !tomo; d++) {
+      dias(sim, 1);
+      tomo = og.puedePedir("torre") && oc.motorObras!({ id: "torre", p, motivo: "miedo" });
+    }
+    expect(tomo).toBe(true);
     const o = og.obras.find((x) => x.def === "torre")!;
     expect(o.quien).toBe(p);
     expect(o.muros.length).toBe(4);
@@ -134,6 +138,15 @@ describe("autonomía, tramo 7: Máxima libertad", () => {
     m.setTile(m.idx(cx + 4, cy + 1, z), Tile.Open);
     m.setTile(m.idx(cx + 4, cy, z), Tile.Open);
     expect(og.cortaria(m.idx(cx + 4, cy - 1, z))).toBe(false);
+    // Una casilla ya marcada para muro entre dos rocas: si el muro de al lado la deja sin vecina libre, no va (quien
+    // esté parado ahí quedaría encerrado; la prueba de 20 partidas lo vio).
+    const qx = 40,
+      qy = 40;
+    for (let y = qy - 3; y <= qy + 3; y++) for (let x = qx - 2; x <= qx + 2; x++) m.setTile(m.idx(x, y, z), Tile.Rock);
+    for (let y = qy - 3; y <= qy + 3; y++) m.setTile(m.idx(qx, y, z), Tile.Open);
+    m.setTile(m.idx(qx, qy + 1, z), Tile.Rock);
+    m.setMark(m.idx(qx, qy, z), Mark.Muro);
+    expect(og.cortaria(m.idx(qx, qy - 1, z))).toBe(true);
   }, 60_000);
 
   it("guardar y seguir es igual a no guardar, con muros y aviso en el bloque", () => {

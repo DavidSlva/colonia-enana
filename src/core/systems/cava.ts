@@ -313,6 +313,8 @@ export class Cava {
   parada: ((f: FilaId) => boolean) | null = null;
   rango: ((f: FilaId) => number) | null = null;
   private canteraChica = false;
+  /** Autonomía, tramo 7: se busca la cantera que pidió una obra en Máxima libertad (más grande, por el vano). */
+  private canteraObra = false;
   private largoGaleria = GALERIA_LARGO;
   /** Sube cuando cambia algo que la pantalla dibuja. */
   version = 0;
@@ -580,7 +582,7 @@ export class Cava {
   private medida(t: SalaTipo, mucho: boolean): readonly [number, number] {
     if (t === SalaTipo.Cantera && this.canteraChica) return CANTERA_CHICA;
     // Autonomía, tramo 7: en Máxima libertad la cantera va por el vano (no por las 24 juntas): sale más grande.
-    if (t === SalaTipo.Cantera && this.autonomia() >= Autonomia.Libertad) return CANTERA_LIBRE;
+    if (t === SalaTipo.Cantera && this.canteraObra) return CANTERA_LIBRE;
     if (t === SalaTipo.Galeria) return [this.largoGaleria, 1];
     return t === SalaTipo.Dormir && mucho ? MEDIDA_MUCHO_DORMIR : MEDIDA[t];
   }
@@ -705,7 +707,7 @@ export class Cava {
     const px = pie % W,
       py = Math.floor((pie % plane) / W);
     const [L, A] = this.medida(t, mucho);
-    const libertad = this.autonomia() >= Autonomia.Libertad;
+    const libertad = this.canteraObra;
     const pl = planoOf(sim);
     const talleres = this.salas.filter((s) => s.t === SalaTipo.Taller && s.z === z);
     const dormir = this.salas.filter((s) => s.t === SalaTipo.Dormir && s.z === z);
@@ -1182,7 +1184,15 @@ export class Cava {
     if (quiere === null) return;
     const pideAqui = nivel === Autonomia.Preguntan || this.asiNo.has(quiere);
     const abierto = (i: number) => m.walkable(i) && this.pf.reachable(pie, i);
-    let b = this.buscarSala(quiere, pie, abierto, nivel >= Autonomia.Mucho);
+    // Tramo 7: la cantera de una obra en Máxima libertad va por el vano y más grande; si no cabe, la de siempre.
+    this.canteraObra = !!obraPed && obraPed.t === SalaTipo.Cantera && nivel >= Autonomia.Libertad;
+    let b: { celdas: number[]; r1: SalaRegla; r2: SalaRegla } | null = null;
+    try {
+      if (this.canteraObra) b = this.buscarSala(quiere, pie, abierto, true) ?? this.enOtroPie(quiere, pie, 0);
+    } finally {
+      this.canteraObra = false;
+    }
+    b ??= this.buscarSala(quiere, pie, abierto, nivel >= Autonomia.Mucho);
     // Autonomía, tramo 3: lo pedido por lo que falta puede ir al pie de otra bajada (la más honda primero) si el de
     // más abajo no da sitio (agua cerca, nivel lleno); la sala del huerto, nunca más arriba de su nivel.
     if (!b && ped && ped.t === quiere) b = this.enOtroPie(quiere, pie, ped.z);

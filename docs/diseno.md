@@ -7107,7 +7107,7 @@ Para la sesión de desarrollo. Leído en `main`, commit `e212174`.
 - **Con las ocurrencias (tramo 8):** en Máxima libertad, un valiente puede levantar la torre del paso y un vanidoso el monumento (`pedirObra`, por `Ocurrencias.motorObras`); si dos ideas empatan, `Ocurrencias.disputa` decide quién cede o si se pelean.
 - **Nadie encerrado, nada tuyo:** un muro que cerraría un bolsón no se marca ni se levanta (`cortaria`); ninguna casa ni muro a menos de 3 casillas del centro; solo sobre suelo libre, nunca sobre lo tuyo.
 - **Código:** `Autonomia.Libertad` (3) en `content/obras.ts`; obras nuevas en `content/obras-grandes.ts` (`porSala`, `margen`, `paso`, `porAdultos`, orden "muro"); sitios `caminos`, `plaza`, `casa`, `muralla`, `templo` y el aviso en `systems/obras-grandes.ts`; `SalaTipo.Templo` (13) y la cantera por el vano en Máxima libertad en `systems/cava.ts`; muros y aviso en el bloque "obras-grandes" (FORMAT 1, campos al final) y en `marco/remapeo-bloques.ts`. Pruebas en `src/core/obras-libertad.test.ts` y `autonomia-libertad-econ.slow.test.ts` (20 semillas, partes en `src/core/partes/`).
-- **Lo medido** (semillas 1, 3 y 4 aquí, 120 días): Máxima libertad, 48–53 % el segundo año (meta 60); Hacen mucho, 19–25 % los días 30 a 120 (meta 60–75). Causas y opciones en docs/decisiones.md.
+- **Lo medido** (120 días): Máxima libertad, de 43 a 66 % el segundo año en las colonias que avanzan (meta 60; 5 de 20 llegan), viven las mismas que en Hacen mucho; Hacen mucho, de 12 a 39 % los días 30 a 120 (meta 60–75). Causas y opciones en docs/decisiones.md.
 
 #### Tramo 8 en el código: ocurrencias y modos (2026-12-25)
 

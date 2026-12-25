@@ -770,7 +770,8 @@ export class ObrasGrandes {
 
   /**
    * ¿Levantar un muro en `i` dejaría a alguien sin salida? Sus vecinas pisables (4 direcciones) tienen que seguir unidas
-   * sin `i`, contando como muro los que las obras ya marcaron. Búsqueda acotada en el nivel: una vecina que llega a
+   * sin `i`, contando como muro los que las obras ya marcaron, y ninguna vecina marcada (todavía pisable) puede quedar
+   * sin una vecina libre. Búsqueda acotada en el nivel: una vecina que llega a
    * CORTA_BUSCA casillas o a una escalera está afuera; la que se agota antes sin tocar a las demás queda encerrada.
    */
   cortaria(i: number): boolean {
@@ -785,6 +786,10 @@ export class ObrasGrandes {
         y = Math.floor((c % plane) / W);
       return [x > 0 ? c - 1 : -1, x < W - 1 ? c + 1 : -1, y > 0 ? c - W : -1, y < H - 1 ? c + W : -1].filter((v) => v >= 0 && Math.floor(v / plane) === z);
     };
+    // Una vecina ya marcada para muro, todavía pisable, se queda sin ninguna vecina libre: quien esté ahí parado (o
+    // quien deba levantarla) quedaría encerrado entre muros (lo vio la prueba de 20 partidas, semilla 7).
+    for (const v of vecinas(i))
+      if (v !== i && m.marks[v] === Mark.Muro && m.walkable(v) && !vecinas(v).some((u) => !tapada(u))) return true;
     const vs = vecinas(i).filter((v) => !tapada(v));
     if (vs.length <= 1) return false;
     const unidas = new Set<number>();
