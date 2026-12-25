@@ -78,6 +78,7 @@ export interface ConsultaHechos {
    *                ("exterior:hueste:aviso", ":llega", ":regalo", ":tributo", ":saqueo"), refugio y ayuda;
    *  - "criatura:" fauna fantástica y crianza (fase 8e, criaturas/): "criatura:<especie>:<qué>";
    *  - "bestia:"   las Grandes (fase 8e, criaturas/grandes.ts): escalones, ofrenda, cacería, restos;
+   *  - "ocurrencia:" ocurrencias de la autonomía (systems/ocurrencias.ts): "ocurrencia:<id>", ":hecha", ":mal", disputa, pelea;
    *  - "campana:"  la guerra en el mundo y los que marchan (fase 9, tramo 9d, campana/): marcha, choque, vuelta,
    *                mundo (choque entre clanes), rodeo, peaje, ayuda, ayuda_negada.
    *  - "guerra:"   la crónica de la guerra (9g, events/rarezas/guerra): "guerra:batalla" (cada choque con nombre),
