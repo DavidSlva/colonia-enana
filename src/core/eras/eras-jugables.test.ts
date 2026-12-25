@@ -302,4 +302,6 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [531895794, 1800221421, 2796494744];
+// guardar-salas (2026-12-25): "grandes" guarda las hogueras del día (`lt`) y "elaboracion" sus ranuras libres (`lib`);
+// la partida es la misma, el bloque lleva un dato más (detalle en docs/decisiones.md).
+const HASHES_DE_HOY = [1760403084, 3959411346, 2370359341];
