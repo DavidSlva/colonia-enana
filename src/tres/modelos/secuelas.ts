@@ -18,6 +18,8 @@ const ESCALA = 1.2;
 
 /** Tipos de secuela (el orden de SECUELAS de src/core/defensa: cojera, ojo, mano, cara). */
 export const SEC_MULETA = 0, SEC_PARCHE = 1, SEC_MANO = 2, SEC_CICATRIZ = 3;
+/** E6 (los de `SEC_PATA`/`SEC_MANO_BRONCE` de core/enfermeria/tratar.ts): la pata de roble y la mano de bronce. */
+export const SEC_PATA = 4, SEC_MANO_BRONCE = 5;
 const T_SECUELA = 14, STRIDE = 6;
 
 const MADERA = 0x8a5a2b, MADERA_OSC = 0x5e3d1c;
@@ -34,6 +36,12 @@ const manoVendada = (k: Forja) => {
   k.bola(0.065, 0xf4f0e8, { s: [1, 1.25, 1], det: 0, ao: false });
   k.cil(0.05, 0.05, 0.04, 0xd8cfb8, { y: 0.06, ao: false, lados: 6, soloAlto: true }); // la vuelta de la muñeca
 };
+// E6 (enfermería por era): la pata de roble bajo la rodilla derecha y la mano de bronce con brillo cálido.
+const pata = (k: Forja) => {
+  k.cil(0.03, 0.022, 0.2, 0x7a4a22, { y: 0, lados: 6 }); // la pata, más fina abajo
+  k.cil(0.055, 0.05, 0.05, MADERA_OSC, { y: 0.2, lados: 6 }); // la copa donde encaja
+};
+const manoBronce = (k: Forja) => k.bola(0.06, 0xc8893a, { s: [1, 1.2, 0.9], det: 0 });
 const cicatriz = (k: Forja) => k.caja(0.022, 0.12, 0.014, 0xf6e2d0, { x: 0.075, y: 0.01, z: 0.133, rz: 0.5, ao: false, vari: 0 });
 
 const J = juego(19, 128, {
@@ -41,6 +49,8 @@ const J = juego(19, 128, {
   parche: [parche, { colorPorInstancia: false }],
   manoVendada: [manoVendada, { colorPorInstancia: false }],
   cicatriz: [cicatriz, { colorPorInstancia: false }],
+  pata: [pata, { sombra: true, colorPorInstancia: false }],
+  manoBronce: [manoBronce, { colorPorInstancia: false }],
 });
 const I = J.I;
 export const PARTES_SECUELAS = J.nombres;
@@ -85,6 +95,8 @@ export function emitirSecuela(c: ColonoVista, tipo: number, t: number, emitir: E
   } else if (tipo === SEC_PARCHE) m.poner(emitir, I.parche, 0, 0.73, 0);
   else if (tipo === SEC_MANO) m.poner(emitir, I.manoVendada, -0.225, 0.3, 0.02);
   else if (tipo === SEC_CICATRIZ) m.poner(emitir, I.cicatriz, 0, 0.73, 0);
+  else if (tipo === SEC_PATA) m.poner(emitir, I.pata, 0.08, 0, 0);
+  else if (tipo === SEC_MANO_BRONCE) m.poner(emitir, I.manoBronce, -0.225, 0.3, 0.02);
 }
 
 export const secuelas: Modelo3D = {

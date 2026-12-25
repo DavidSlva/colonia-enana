@@ -55,7 +55,10 @@ describe("E2 · contenido", () => {
       expect(d.skill).toBe("medicina");
       expect(FUERA_DE_HISTORIA.has(id)).toBe(true);
     }
-    for (const id of ["cuchillo_limpio", "sangria", "pata_roble", "mano_bronce"]) {
+    // E6 (2026-12-25, decisión "Enfermería E6: la medicina por era"): los del Bronce (cuchillo limpio, la sangría y la
+    // pata de roble) se abrieron al final de DESCUBRIMIENTOS, indagables solo en su era (eras.test.ts lo prueba); los de
+    // las eras 4 a 6 siguen siendo datos hasta que su era esté en ERAS.
+    for (const id of ["mano_bronce", "casa_curar", "libro_cura"]) {
       expect(SABER_FUTURO.some((s) => s.id === id), id).toBe(true);
       expect(idx(id), `${id} no se indaga todavía`).toBe(-1);
     }

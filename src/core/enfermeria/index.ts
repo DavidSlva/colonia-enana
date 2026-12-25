@@ -64,6 +64,7 @@ import {
 } from "./api";
 import { atender, lineaAtencion, type Lugar, type Mano, type Tratar } from "./atencion";
 import { ordenarFila, type EnFila } from "./triage";
+import { ErasE6, instalarErasE6, type GuardadoE6 } from "./eras";
 import { Muertes } from "./muerte";
 import { Tratamientos, ABRE_DIAGNOSTICO, type Eleccion } from "./tratar";
 import { Males, type GuardadoE4 } from "./males";
@@ -179,6 +180,8 @@ interface Saved {
   e2?: import("./tratar").GuardadoE2;
   /** E4 (males.ts): los enfermos, lo inmune y los brotes; solo si hubo un mal (sin él, el bloque es el de antes). */
   e4?: GuardadoE4;
+  /** E6 (eras.ts): lo que la medicina gana con las eras; solo si hay algo (sin ello, el bloque es el de antes). */
+  e6?: GuardadoE6;
 }
 
 const modules = new WeakMap<Sim, Enfermeria>();
@@ -220,7 +223,9 @@ export class Enfermeria {
   /** E2 (tratar.ts): clases de herida, tratamientos, pilas de musgo y tablillas, secuelas y muletas. */
   readonly e2: Tratamientos = new Tratamientos(this);
   /** La costura con E2: qué tratamiento hace quien atiende (E2 por defecto; `TRATAR_E1` es lo de antes). */
-  tratar: Tratar = (q, clase, conHierba, lugar) => this.e2.tratar(q, clase, conHierba, lugar);
+  tratar: Tratar = (q, clase, conHierba, lugar) => this.e6.tratar(q, clase, this.e2.tratar(q, clase, conHierba, lugar));
+  /** E6 (eras.ts): cuchillo limpio y la carta de cortar, la sangría y su desmentida, prótesis, casa de curar y libro. */
+  readonly e6: ErasE6 = new ErasE6(this);
   readonly hook: EnfermeriaHook;
   /** E3 (muerte.ts): el desenlace de la herida de muerte, su tramo del triage, desangrarse y la causa que se lee. */
   readonly muerte: Muertes;
@@ -534,6 +539,7 @@ export class Enfermeria {
     }
     this.muerte.pasada();
     this.males.pasada(); // E4: los dos momentos de cada mal y el aislado
+    this.e6.pasada(); // E6: la carta de cortar y la cuenta de los sangrados
     this.validarEnvios();
     this.validarPedidos();
     if ((now % DIA) === DIA_TICK) this.delDia();
@@ -814,6 +820,7 @@ export class Enfermeria {
     i.q = at.puntos;
     i.t = sim.tick;
     if ("gastaMusgo" in trat) this.e2.aplicar(p, i, at, trat as Eleccion, a);
+    this.e6.atendido(p, i, r, at, trat, a); // E6: el jabón, la primera punta sacada y la sangría
     // La sangre ensucia la manta de la cama de curar donde se atendió una grave.
     const c = this.camaEn.get(t);
     if (c && i.g >= 1) c.mancha = Math.min(MANCHA_MAX, c.mancha + 1);
@@ -927,6 +934,7 @@ export class Enfermeria {
   private delDia(): void {
     const sim = this.sim;
     this.e2.delDia(this.conHierba()); // E2: el musgo que se junta y las muletas
+    this.e6.delDia(); // E6: pata de roble, mano de bronce, jabón y el libro
     for (const c of this.camas)
       if (c.mancha > 0 && c.ocupa < 0 && this.aguaCerca(c.pos, AGUA_R)) {
         c.mancha = 0;
@@ -943,7 +951,7 @@ export class Enfermeria {
       return; // la cama, mañana (junto al rincón)
     }
     const pop = Math.max(1, sim.agents.alive);
-    const quieren = Math.max(1, Math.floor(pop / ENANOS_POR_CAMA));
+    const quieren = Math.max(1, Math.floor(pop / this.e6.enanosPorCama(ENANOS_POR_CAMA)));
     if (hayRincon && now >= this.noAntes[K_CAMA] && this.camas.length + this.ped.filter((x) => x.k === K_CAMA).length < quieren) this.pedir(K_CAMA);
   }
 
@@ -1346,7 +1354,7 @@ export class Enfermeria {
       const f = this.ficha(p);
       if (f) heridos.push(f);
     }
-    const sec = this.e2.vistaSecuelas();
+    const sec = this.e6.secuelasVista(this.e2.vistaSecuelas());
     return { version: this.version, heridos, cuartos: this.cuartos(), ...(sec.length ? { secuelas: sec } : {}) };
   }
 
@@ -1395,6 +1403,8 @@ export class Enfermeria {
       ...(this.muerte.m.size ? { m: this.muerte.guardar() } : {}),
       // E4: los males, solo si hubo alguno (sin ellos el bloque es el de antes byte a byte).
       ...(this.males.hay() ? { e4: this.males.guardar() } : {}),
+      // E6: solo si hay algo (sin ello el bloque es el de antes byte a byte).
+      ...(this.e6.hay() ? { e6: this.e6.guardar() } : {}),
     };
     const u8 = new TextEncoder().encode(JSON.stringify(b));
     return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
@@ -1430,6 +1440,7 @@ export class Enfermeria {
     this.muerte.cargar(o.m);
     this.e2.cargar(o.e2);
     this.males.cargar(o.e4);
+    this.e6.cargar(o.e6);
     this.rehacerCamas();
     this.act = true;
     this.registrar();
@@ -1460,6 +1471,7 @@ export function parseEnfermeriaBlob(buf: ArrayBuffer): Saved {
     e2: o.e2,
     ...(Array.isArray(o.m) ? { m: o.m } : {}),
     ...(o.e4 && typeof o.e4 === "object" ? { e4: o.e4 } : {}),
+    ...(o.e6 && typeof o.e6 === "object" ? { e6: o.e6 } : {}),
   };
 }
 
@@ -1519,6 +1531,7 @@ export function installEnfermeria(sim: Sim, st: SystemsState, pf: PathFinder): E
     if (c.type === "enfermeria") e.orden(c);
   });
   sim.addSystem({ name: "enfermeria", period: ENF_PERIOD, offset: ENF_OFFSET, run: () => e.pasada() });
+  instalarErasE6(sim, e.e6); // E6: la carta de cortar y la métrica de los sangrados muertos
   return e;
 }
 
