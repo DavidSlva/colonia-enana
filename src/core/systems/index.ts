@@ -71,6 +71,7 @@ import { installCava, parseCavaBlob, CAVA_BLOB } from "./cava";
 import { installAutonomia } from "./autonomia";
 import { installPuestos } from "./puestos";
 import { installObrasGrandes } from "./obras-grandes";
+import { installOcurrencias } from "./ocurrencias";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
 import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
@@ -277,6 +278,8 @@ export interface RegisterOptions {
   barrios?: false;
   /** Fase 11, tramo 11i (src/core/industria/rarezas.ts): false apaga los sucesos raros y las cadenas de las eras 7 a 9. */
   industriaRarezas?: false;
+  /** Autonomía, tramo 8 (systems/ocurrencias.ts): false no instala las ocurrencias (la partida es la de antes). */
+  ocurrencias?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -586,5 +589,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 11, tramo 11i (src/core/industria/rarezas.ts): sucesos raros y cadenas de las eras 7 a 9. Al final de todo: solo
   // oye lo que publican 11a a 11g (`oirIndustria`); su bloque "industria-rarezas" nace con el primer hecho oído.
   if (opts.events !== false && opts.industriaRarezas !== false) installRarezasIndustria(sim, opts.dificultad);
+  // Autonomía, tramo 8 (systems/ocurrencias.ts): alguien con carácter empieza algo sin preguntar (calmo lo propone,
+  // clásico sin daño, Desquiciado puede salir mal) y las peleas por un lugar. Al final de todo: lee la cava, construir,
+  // la defensa y las personas; su bloque "ocurrencias" nace con la primera. `{ ocurrencias: false }` lo apaga.
+  if (opts.ocurrencias !== false) installOcurrencias(sim, st, pf);
   return pf;
 }
