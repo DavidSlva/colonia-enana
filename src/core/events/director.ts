@@ -28,6 +28,7 @@ import { cumpleTodas, elegirActores, hayActores, pesoCon } from "./conditions";
 import { applyEffects } from "./effects";
 import { baseVars, fillText } from "./text";
 import { MAX_CHRONICLE, NEVER } from "./state";
+import { conCita } from "../people/citas";
 import { HechoTipo } from "../cronica/api";
 import { isNightTick } from "../systems/tuning";
 
@@ -547,6 +548,8 @@ export class Director {
       personId: actors[0] >= 0 ? actors[0] : undefined,
       gravity: t.gravedad,
       cause: fill(t.causa),
+      // Historia entre dos: con dos actores, la cita real de lo que pasó entre ellos va después de la causa.
+      ...(actors.length >= 2 && actors[0] >= 0 && actors[1] >= 0 ? conCita(sim, actors[0], actors[1], fill(t.causa), undefined, false) : {}),
       source: t.id,
       spiritId: this.spiritOf(t, vars),
       optionEffects: t.opciones ? meterEffects(t, optIdx) : undefined,
