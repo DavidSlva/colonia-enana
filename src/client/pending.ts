@@ -190,14 +190,12 @@ export function buildPending(p: PendingInput): PendingItem[] {
     const g = s.growth;
     if (g?.short && g.alive > 0 && (p.day ?? GROWTH_FROM_DAY) >= GROWTH_FROM_DAY)
       out.push({ rank: 7, key: "growth", icon: "👶", text: g.short, action: { kind: "store" } });
-    // Ociosos: si no hay nada marcado, la solución es marcar (⛏); si hay trabajo, son sus prioridades (📋).
-    if (s.idle.length) {
+    // Ociosos con trabajo abierto: lo que los frena son tus prioridades (📋), y eso lo decides tú. Sin trabajo abierto
+    // ya no entra (autonomía, tramo 1: "marca qué excavar" pasaba a ti lo que la colonia se da sola; en Pendientes
+    // solo entra lo que de verdad necesita que decidas).
+    if (s.idle.length && s.openJobs > 0) {
       const who = s.idle.length === 1 ? s.idle[0].name : `${s.idle.length} colonos`;
-      out.push(
-        s.openJobs > 0
-          ? { rank: 7, key: "idle", icon: "💤", text: `${who} sin trabajo: revisa 📋`, action: { kind: "work" } }
-          : { rank: 7, key: "idle", icon: "💤", text: `${who} sin trabajo: marca qué excavar`, action: { kind: "dig" } },
-      );
+      out.push({ rank: 7, key: "idle", icon: "💤", text: `${who} sin trabajo: revisa 📋`, action: { kind: "work" } });
     }
   }
   // "Solo lo importante pausa": lo que se eligió solo queda para revisarlo sin pausar.

@@ -45,7 +45,7 @@
  */
 import { Sim } from "./sim";
 import { Activity, Agents } from "./agents";
-import { GameMap } from "./map";
+import { GameMap, MARCAS_BLOB } from "./map";
 import { LOCAL_GEN_VERSION, MISMO_GEN, generateMap, repairMaterials } from "./worldgen";
 import { SITE_BLOB, decodeSiteBlob } from "./lugar";
 import { DEFAULT_SITE, type SiteParams } from "./world/site";
@@ -552,6 +552,16 @@ function buildSim(hd: SaveHeader, p: Omit<Parsed, "gen">, mats: Uint8Array, plac
     },
   });
   if (base) baseMaps.set(sim, base);
+  // De quién es cada marca (autonomía, tramo 1). Sin bloque (partida anterior), todas son del jugador, como antes.
+  const duenos = p.blobs[MARCAS_BLOB];
+  if (duenos) {
+    try {
+      sim.map.restoreDuenos(duenos);
+    } catch {
+      throw new LoadError(DAMAGED_SAVE, "bloque de marcas");
+    }
+    delete p.blobs[MARCAS_BLOB];
+  }
 
   sim.commandLog = p.meta.commandLog ?? [];
   sim.cards = p.meta.cards ?? [];

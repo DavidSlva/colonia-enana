@@ -154,6 +154,10 @@ export const BREAK_COOLDOWN = TICKS_PER_DAY * 2;
 export const INSPIRED_SPEED_PCT = 25;
 /** Hasta dónde llenan la necesidad de crear los ratos libres; al llegar, "Creó algo con sus propias manos". */
 export const CREATE_SATISFIED = 500;
+/** Ticks que la ficha sigue diciendo "Charlando" después de una charla (tres pasadas sociales). */
+const CHARLA_SE_VE = 60;
+/** Lo que dice la ficha en el rato libre (`ocio`). */
+const OCIO = { charla: "Charlando", reza: "Rezando", crea: "Tallando una figurita" } as const;
 /** Distancia a la que la compañía de otros llena un poco la necesidad social. */
 export const COMPANY_RANGE = 6;
 /** Cada cuántas pasadas de habilidades (200 ticks) las opiniones tibias se acercan 1 punto a 0. */
@@ -352,6 +356,12 @@ export class People implements PeopleAPI {
 
   /** Colono de cada persona (-1 = ninguno). Se reconstruye en cada pasada (va en el bloque "vivo"). */
   agentOf = new Int32Array(0);
+  /**
+   * Autonomía, tramo 1: tick de la última charla de cada persona y con quién (solo para la ficha, `ocio`: no cambia la
+   * partida, no se guarda ni entra en la huella; al cargar se olvida la charla en curso).
+   */
+  private charlaTick = new Int32Array(0);
+  private charlaCon = new Int32Array(0);
   private cellHead: Int32Array;
   private cellNext = new Int32Array(0);
   /** Celdas de `cellHead` escritas en la última pasada social (las únicas que hay que vaciar en la siguiente). */
@@ -387,6 +397,12 @@ export class People implements PeopleAPI {
     const ag = new Int32Array(n).fill(-1);
     ag.set(this.agentOf);
     this.agentOf = ag;
+    const ct = new Int32Array(n).fill(-CHARLA_SE_VE);
+    ct.set(this.charlaTick);
+    this.charlaTick = ct;
+    const cc = new Int32Array(n).fill(-1);
+    cc.set(this.charlaCon);
+    this.charlaCon = cc;
     this.cellNext = new Int32Array(n);
     const used = new Int32Array(n);
     used.set(this.cellUsed.subarray(0, this.cellUsedN)); // las celdas escritas siguen por vaciar
@@ -681,6 +697,24 @@ export class People implements PeopleAPI {
   /** ¿Tiene un ánimo creativo (inspiración)? Es un estado bueno: trabaja, obedece y no cuenta como crisis. */
   inspired(id: number): boolean {
     return this.valid(id) && this.brk[id] === Break.Creativo;
+  }
+
+  /**
+   * Qué hace en su rato libre, si se ve (autonomía, tramo 1: la ficha decía "Sin hacer nada"): charla con alguien (la
+   * charla de hace menos de CHARLA_SE_VE ticks), reza (devoto con la fe por llenar: `updateNeeds` la llena así) o talla
+   * una figurita (con ganas de crear por llenar). Lo pregunta la ficha solo de quien está quieto y sin trabajo. Solo lee.
+   */
+  ocio(id: number): string | null {
+    if (!this.valid(id) || this.dead[id]) return null;
+    if (this.sim.tick - this.charlaTick[id] < CHARLA_SE_VE) {
+      const q = this.charlaCon[id];
+      const n = q >= 0 ? (this.sim.names[q] ?? "").split(" ")[0] : "";
+      return n ? `${OCIO.charla} con ${n}` : OCIO.charla;
+    }
+    const nb = id * NUM_NEEDS;
+    if (this.needRate[nb + N.fe] > 0 && this.need[nb + N.fe] < 500) return OCIO.reza;
+    if (this.needRate[nb + N.crear] > 0 && this.need[nb + N.crear] < CREATE_SATISFIED) return OCIO.crea;
+    return null;
   }
 
   /** Motivo por el que no trabaja (pausa por un evento, herida), o null. */
@@ -1322,6 +1356,9 @@ export class People implements PeopleAPI {
       idiv(this.facet[fp + F.humor] - 50, 10) +
       idiv(this.opinion(p, q) + this.opinion(q, p), 10);
     for (const x of [p, q]) this.need[x * NUM_NEEDS + N.social] = Math.min(NEED_MAX, this.need[x * NUM_NEEDS + N.social] + 300);
+    this.charlaTick[p] = this.charlaTick[q] = this.sim.tick;
+    this.charlaCon[p] = q;
+    this.charlaCon[q] = p;
     this.addXp(p, SKILL_SOCIAL, 4);
     if (quality < 10 && this.facet[fp + F.colera] >= 60) {
       this.insult(p, q, false);

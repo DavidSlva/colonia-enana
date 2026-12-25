@@ -1,4 +1,4 @@
-import { GameMap, Tile, TILE_INFO, Mark } from "./map";
+import { GameMap, Tile, TILE_INFO, Mark, MARCAS_BLOB } from "./map";
 import { Agents, Tier } from "./agents";
 import { Rng } from "./rng";
 import { coverOf, generateMap } from "./worldgen";
@@ -333,6 +333,7 @@ export class Sim {
     this.seed = seed;
     this.site = cleanSite(r ? r.site : (opts.site ?? DEFAULT_SITE));
     this.saveHooks.set(SITE_BLOB, () => encodeSiteBlob(this.site, this.mined));
+    this.saveHooks.set(MARCAS_BLOB, () => this.map.serializeDuenos());
     const general = this.stream("general");
     this.random = () => general.float();
     if (r) {
@@ -494,7 +495,13 @@ export class Sim {
   apply(cmd: Command): void {
     if (!this.validArea(cmd)) return; // AUD3-14: una zona fuera del mapa no se aplica ni se registra
     this.commandLog.push({ tick: this.tick, cmd });
-    this.resolve(cmd);
+    // Las marcas que deja esta orden (y lo que sus módulos hacen al recibirla) son del jugador (GameMap.deSistema).
+    this.map.porJugador = true;
+    try {
+      this.resolve(cmd);
+    } finally {
+      this.map.porJugador = false;
+    }
     for (const f of this.settleHooks) f();
   }
 

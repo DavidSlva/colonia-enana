@@ -85,6 +85,10 @@ export const enum Mark {
   Sello = 33,
 }
 
+/** Bloque de guardado de quién puso cada marca (`GameMap.deSistema`). */
+export const MARCAS_BLOB = "marcas";
+const MARCAS_FORMAT = 1;
+
 /** Tamaño (potencia de 2) del registro de cambios de caminabilidad de GameMap. */
 export const CHANGE_LOG_SIZE = 1024;
 /** Tamaño (potencia de 2) del registro de todas las casillas que cambió `setTile` (métricas por bloque). */
@@ -157,6 +161,17 @@ export class GameMap {
    * `setMark`, nunca escribiendo `marks` directamente (lo vigila mapa-grande.test.ts); borrar sí se puede escribir directo.
    */
   readonly markHint: Uint8Array;
+  /**
+   * De quién es cada marca (autonomía, tramo 1; decisión "De quién es cada marca" en docs/decisiones.md): las casillas
+   * cuya marca puso un sistema (la colonia que cava, el agua, los gremios, la lluvia…). Lo que no está aquí es del
+   * jugador, así que una partida vieja, que no lo guardaba, sigue tratando todas sus marcas como del jugador (como
+   * antes). `setMark` lo lleva según `porJugador`. Puede quedar alguna casilla sin marca (las que se borran escribiendo
+   * `marks` directo): no importa, porque solo cuenta junto con una marca puesta (`marcaDelJugador`) y cualquier marca
+   * nueva vuelve a decidir. Se guarda en el bloque "marcas" de la Sim (solo las casillas con marca, en orden).
+   */
+  readonly deSistema = new Set<number>();
+  /** Lo sube la Sim mientras aplica una orden del jugador (`Sim.apply`): las marcas puestas entonces son suyas. */
+  porJugador = false;
   /** Huertos por página (null hasta la primera consulta: `farmPages`). */
   private farmPg: Uint16Array | null = null;
 
@@ -189,10 +204,35 @@ export class GameMap {
   /** Pone la marca de la casilla i (Mark.None la borra) y avisa al barrido de marcas. */
   setMark(i: number, mark: Mark): void {
     if (mark !== Mark.None) this.markHint[i >>> TILE_PAGE_SHIFT] = 1;
+    // De quién es: la del jugador es suya aunque repita la marca; un sistema que pone una marca nueva, del sistema (si
+    // repite la que ya estaba, no se la quita a nadie).
+    if (mark === Mark.None || this.porJugador) this.deSistema.delete(i);
+    else if (this.marks[i] !== mark) this.deSistema.add(i);
     if (this.marks[i] === mark) return;
     this.marks[i] = mark;
     this.vistaLog[this.vistaSeq & (VISTA_LOG_SIZE - 1)] = i;
     this.vistaSeq++;
+  }
+
+  /** ¿La casilla tiene una marca y la puso el jugador? (las de una partida vieja cuentan como suyas) */
+  marcaDelJugador(i: number): boolean {
+    return this.marks[i] !== Mark.None && !this.deSistema.has(i);
+  }
+
+  /** Bloque "marcas": las casillas marcadas por un sistema, en orden (JSON, FORMAT 1). */
+  serializeDuenos(): ArrayBuffer {
+    const s: number[] = [];
+    for (const i of this.deSistema) if (this.marks[i] !== Mark.None) s.push(i);
+    s.sort((a, b) => a - b);
+    return new TextEncoder().encode(JSON.stringify({ v: MARCAS_FORMAT, s })).buffer as ArrayBuffer;
+  }
+
+  /** Lee el bloque "marcas" (lanza si está dañado). Sin bloque (partida vieja), todas las marcas son del jugador. */
+  restoreDuenos(buf: ArrayBuffer): void {
+    const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as { v?: number; s?: unknown };
+    if (!o || o.v !== MARCAS_FORMAT || !Array.isArray(o.s)) throw new Error("bloque de marcas inválido");
+    this.deSistema.clear();
+    for (const i of o.s) if (Number.isInteger(i) && i >= 0 && i < this.size && this.marks[i] !== Mark.None) this.deSistema.add(i);
   }
 
   /** Borra la marca de la casilla i (igual que `setMark(i, Mark.None)`). */

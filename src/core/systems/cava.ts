@@ -44,21 +44,29 @@ import { TICKS_PER_DAY } from "../calendar";
 import { FANTASMA_TICKS, VETO_TICKS } from "./tuning";
 import { obrasOf, ObraEstado, type ObraInfo } from "./obras";
 import { planoOf } from "./plano";
-import { stoneAgeOf, foodLowForHunt } from "./stoneage";
+import { stoneAgeOf } from "./stoneage";
 import { aguaOf } from "./agua";
 import { construirOf } from "./construir";
 import { vistaOf, OBJ_TUMBA, OBJ_PIEDRA } from "./vista";
 import { sitioOf } from "./sitio";
 import { releaseJob } from "./jobs";
-import { CAMA_NODOS } from "./tuning";
+import { CAMA_NODOS, CAVA_FOOD_MARGIN, HUNT_FOOD_DAYS, TUYA_SIN_LLEGAR_TICKS } from "./tuning";
+import { forageTargetDays } from "./forage";
+import { climateOf } from "./clima";
+import { dateOf } from "../calendar";
+import { Alcance, REACH_CHECK_PERIOD } from "./reach";
+import { NUM_SKILLS, skillOfMark } from "./worktypes";
 import { zonasOf } from "../zonas";
 import { HechoTipo } from "../cronica/api";
 import { Autonomia, ObraTipo } from "../../content/obras";
-import { SalaTipo, SalaRegla, SALA_NOMBRE, SALA_PLANO, SALA_REGLA, CAVA, CAVA2 } from "../../content/cava";
+import { SalaTipo, SalaRegla, SALA_NOMBRE, SALA_PLANO, SALA_REGLA, CAVA, CAVA2, CAVA_TUYAS } from "../../content/cava";
 
 export const CAVA_BLOB = "cava";
-/** FORMAT 2 (CAVA-03): suma las comidas de hoy y de ayer y los intentos de ir a comer (el 1 carga). */
-const FORMAT = 2;
+/**
+ * FORMAT 2 (CAVA-03): suma las comidas de hoy y de ayer y los intentos de ir a comer. FORMAT 3 (autonomía, tramo 1):
+ * suma las marcas tuyas que nadie alcanza (desde cuándo) y cuántas tuyas alcanzables piden manos. El 1 y el 2 cargan.
+ */
+const FORMAT = 3;
 /** Hora del día de la pasada (después de la del plano, tick 150). */
 const CAVA_TICK = 170;
 /** Cada cuánto se miran las salas abiertas (validez, marcas, fin). */
@@ -148,6 +156,9 @@ interface SavedBlock {
   fueraAyer?: number;
   enComedor?: number;
   intentos?: [number, number][];
+  /** FORMAT 3: marcas tuyas de excavar que nadie alcanza [casilla, desde el tick] y las tuyas alcanzables. */
+  sinLlegar?: [number, number][];
+  tuyas?: number;
 }
 
 /** Lo que bloquea una sala en un sitio (CAVA2.por). */
@@ -194,6 +205,14 @@ export class Cava {
   fueraAyer = 0;
   enComedor = 0;
   intentos = new Map<number, number>();
+  /**
+   * Autonomía, tramo 1 ("Destrabar"): tus marcas de excavar o escalera que nadie alcanza, con el tick desde el que
+   * nadie llega (a los TUYA_SIN_LLEGAR_TICKS se quitan), y cuántas tuyas sí se alcanzan (las manos que piden).
+   * Las rehace `revisarTuyas` cada REACH_CHECK_PERIOD ticks; se guardan (lo que frena a la colonia no puede cambiar
+   * al cargar).
+   */
+  sinLlegar = new Map<number, number>();
+  tuyas = 0;
   /** Sube cuando cambia algo que la pantalla dibuja. */
   version = 0;
   private porCelda = new Map<number, Sala>();
@@ -876,7 +895,8 @@ export class Cava {
   /** ¿Por qué no ponen marcas nuevas ahora? (null: pueden) */
   private frenada(): "comida" | "tuyas" | null {
     const sim = this.sim;
-    if (foodLowForHunt(sim)) return "comida";
+    // Con hambre, la comida va primero (`cavaFoodDays`: nunca por encima de lo que la recolección busca tener).
+    if (sim.stock.food < sim.agents.livingDetailed() * cavaFoodDays(sim)) return "comida";
     const aq = aguaOf(sim);
     if (aq) {
       const ag = sim.agents;
@@ -889,15 +909,71 @@ export class Cava {
       }
       if (vivos > 0 && sed * 3 > vivos) return "comida";
     }
-    // Lo tuyo va primero: con excavaciones tuyas pendientes, no ponen marcas nuevas.
+    // Lo tuyo va primero, con las manos que necesite: tus excavaciones alcanzables (las cuenta `revisarTuyas`) frenan
+    // a la colonia solo si ocupan a todos los que pueden cavar. Una que nadie alcanza no frena a nadie.
+    if (this.tuyas > 0 && this.tuyas >= this.manos()) return "tuyas";
+    return null;
+  }
+
+  /** Cuántos pueden cavar: adultos N0 vivos, sin reclutar, sin crisis y con el oficio de excavar encendido. */
+  private manos(): number {
+    const sim = this.sim;
+    const ag = sim.agents;
+    const ex = this.st.extra;
+    const people = sim.people;
+    const skill = skillOfMark(Mark.Dig);
+    let n = 0;
+    for (let a = 0; a < ag.count; a++) {
+      if (ag.tier[a] !== Tier.Detailed || ag.activity[a] === Activity.Dead) continue;
+      const pid = ag.nameId[a];
+      if (people?.lifeStage?.(pid) === 0 || people?.inBreak(pid)) continue;
+      if (a < ex.capacity) {
+        if (ex.drafted[a] === 1) continue;
+        if (ex.prioName[a] === pid && ex.prio[a * NUM_SKILLS + skill] === 0) continue;
+      }
+      n++;
+    }
+    return n;
+  }
+
+  /**
+   * Cada REACH_CHECK_PERIOD ticks: cuenta tus marcas de excavar o escalera que alguien alcanza (las manos que piden) y
+   * quita las que nadie alcanza desde hace TUYA_SIN_LLEGAR_TICKS, con su causa en la barra (una línea por nivel). Las
+   * marcas de los sistemas (GameMap.deSistema) y las de la colonia (`marcadas`) no cuentan; las setas que trajo la
+   * lluvia tampoco. Costo: un recorrido del tablero de trabajos y una consulta O(1) de componente por marca tuya.
+   */
+  revisarTuyas(): void {
+    const sim = this.sim;
+    const m = sim.map;
     const jobs = this.st.jobs;
+    let alcance: Alcance | null = null;
+    let tuyas = 0;
+    const antes = this.sinLlegar;
+    const ahora = new Map<number, number>();
+    let quitar: number[] | null = null;
     for (let id = 0; id < jobs.high; id++) {
       const k = jobs.kind[id];
       const t = jobs.target[id];
-      // Las setas que trajo la lluvia (se marcan solas para juntarlas) no son excavaciones.
-      if ((k === Mark.Dig || k === Mark.Stair) && t >= 0 && !this.marcadas.has(t) && this.sim.map.tiles[t] !== Tile.Fungus) return "tuyas";
+      if ((k !== Mark.Dig && k !== Mark.Stair) || t < 0 || this.marcadas.has(t) || m.tiles[t] === Tile.Fungus || !m.marcaDelJugador(t)) continue;
+      if (jobs.claim[id] >= 0 || (alcance ??= new Alcance(sim, this.pf)).marca(t, k)) {
+        tuyas++;
+        continue;
+      }
+      const desde = antes.get(t) ?? sim.tick;
+      if (sim.tick - desde >= TUYA_SIN_LLEGAR_TICKS) (quitar ??= []).push(t);
+      else ahora.set(t, desde);
     }
-    return null;
+    this.sinLlegar = ahora;
+    this.tuyas = tuyas;
+    if (!quitar) return;
+    const plane = m.w * m.h;
+    const porNivel = new Map<number, number>();
+    for (const t of quitar) {
+      m.clearMark(t);
+      const z = (t / plane) | 0;
+      porNivel.set(z, (porNivel.get(z) ?? 0) + 1);
+    }
+    for (const [z, n] of [...porNivel].sort((a, b) => a[0] - b[0])) sim.say(CAVA_TUYAS.quitadas(n, z));
   }
 
   /** Deja la sala: borra sus marcas (las de la colonia) y la saca; `veto`, sus casillas no se cavan en un año. */
@@ -1374,6 +1450,8 @@ export class Cava {
       fueraAyer: this.fueraAyer,
       enComedor: this.enComedor,
       intentos: [...this.intentos].sort((a, b) => a[0] - b[0]),
+      sinLlegar: [...this.sinLlegar].sort((a, b) => a[0] - b[0]),
+      tuyas: this.tuyas,
     };
     const u8 = new TextEncoder().encode(JSON.stringify(o));
     return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
@@ -1405,14 +1483,25 @@ export class Cava {
     this.fueraAyer = (o.fueraAyer ?? 0) | 0;
     this.enComedor = (o.enComedor ?? 0) | 0;
     this.intentos = new Map((o.intentos ?? []).filter((v) => Array.isArray(v) && Number.isInteger(v[0]) && v[0] >= 0 && Number.isInteger(v[1])));
+    this.sinLlegar = new Map((o.sinLlegar ?? []).filter((v) => Array.isArray(v) && ok(v[0]) && Number.isInteger(v[1])));
+    this.tuyas = Math.max(0, (o.tuyas ?? 0) | 0);
     this.reindex();
   }
+}
+
+/**
+ * Días de comida por debajo de los que la colonia deja de cavar sus salas: los HUNT_FOOD_DAYS de siempre, pero nunca por
+ * encima de lo que la recolección busca tener en la estación (menos CAVA_FOOD_MARGIN). Así la recolección nunca se
+ * detiene por debajo de lo que destraba la cava (autonomía, tramo 1).
+ */
+export function cavaFoodDays(sim: Sim): number {
+  return Math.min(HUNT_FOOD_DAYS, forageTargetDays(dateOf(sim.tick).season, climateOf(sim)) - CAVA_FOOD_MARGIN);
 }
 
 /** Valida un bloque "cava" (lanza si está dañado). */
 export function parseCavaBlob(buf: ArrayBuffer): SavedBlock {
   const o = JSON.parse(new TextDecoder().decode(new Uint8Array(buf))) as Partial<SavedBlock>;
-  if (!o || typeof o !== "object" || (o.v !== FORMAT && o.v !== 1)) throw new Error("bloque de la colonia que cava inválido");
+  if (!o || typeof o !== "object" || (o.v !== FORMAT && o.v !== 1 && o.v !== 2)) throw new Error("bloque de la colonia que cava inválido");
   const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
   const num = (v: unknown, d: number) => (typeof v === "number" ? v : d);
   return {
@@ -1430,6 +1519,8 @@ export function parseCavaBlob(buf: ArrayBuffer): SavedBlock {
     fueraAyer: num(o.fueraAyer, 0),
     enComedor: num(o.enComedor, 0),
     intentos: arr<[number, number]>(o.intentos),
+    sinLlegar: arr<[number, number]>(o.sinLlegar),
+    tuyas: num(o.tuyas, 0),
   };
 }
 
@@ -1463,6 +1554,7 @@ export function installCava(sim: Sim, st: SystemsState, pf: PathFinder): Cava {
   if (vi) vi.tumbaCavadaHook = (i) => cv.enCementerio(i);
   sim.addSystem({ name: "cava", period: TICKS_PER_DAY, offset: (TICKS_PER_DAY - CAVA_TICK) % TICKS_PER_DAY, run: () => cv.planear() });
   sim.addSystem({ name: "cava-validar", period: CAVA_VALIDAR, offset: 17, run: () => cv.validar() });
+  sim.addSystem({ name: "cava-tuyas", period: REACH_CHECK_PERIOD, offset: 13, run: () => cv.revisarTuyas() });
   sim.saveHooks.set(CAVA_BLOB, () => cv.serialize());
   return cv;
 }

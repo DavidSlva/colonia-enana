@@ -60,14 +60,19 @@ describe("Pendientes (EXP-04)", () => {
       base({
         colonists: [col(0, { dead: true }), col(1, { dead: true })],
         newDeaths: new Set([1]),
-        slow: { goals: [], canDiscard: true, metrics: {}, injured: [{ agent: 2, name: "Ana" }], idle: [{ agent: 3, name: "Bo" }], openJobs: 0, unreachable: [{ z: 2, x: 5, y: 6 }] },
+        slow: { goals: [], canDiscard: true, metrics: {}, injured: [{ agent: 2, name: "Ana" }], idle: [{ agent: 3, name: "Bo" }], openJobs: 2, unreachable: [{ z: 2, x: 5, y: 6 }] },
         goalsDone: ["Un huerto"],
       }),
     );
     expect(l.map((p) => [p.rank, p.key])).toEqual([[2, "d1"], [4, "h2"], [6, "u2"], [7, "idle"], [8, "goals"]]);
     expect(l[2].action).toEqual({ kind: "level", z: 2, x: 5, y: 6 });
     expect(l[2].text).toBe("Nadie llega al nivel −2");
-    expect(l[3].action).toEqual({ kind: "dig" });
+    expect(l[3].action).toEqual({ kind: "work" });
+  });
+  it("autonomía, tramo 1: sin trabajo abierto, los ociosos no entran en Pendientes (ya no piden \"marca qué excavar\")", () => {
+    const l = buildPending(base({ slow: { goals: [], canDiscard: true, metrics: {}, injured: [], idle: [{ agent: 3, name: "Bo" }], openJobs: 0, unreachable: [] } }));
+    expect(l.some((p) => p.key === "idle")).toBe(false);
+    expect(l.some((p) => p.text.includes("marca qué excavar"))).toBe(false);
   });
   it("REV6C-09: \"herida grave\" con una persona femenina", () => {
     const l = buildPending(

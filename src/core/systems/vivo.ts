@@ -42,8 +42,9 @@ export function registerLiveState(sim: Sim, p: LiveParts): void {
   // del lugar y `matsVersion` es solo para la pantalla.
   // Fase 6c: los registros de casillas tocadas y de agua, la pista de marcas y los huertos por página son derivados (los
   // que los leen rehacen todo al cargar; la pista nace en 1 y los huertos por página se cuentan de nuevo). Vista 3D: el
-  // registro de marcas y materiales (`vistaLog`, `vistaSeq`) es solo para la pantalla.
-  liveRegister(sim, "mapa", sim.map, { skip: ["tiles", "marks", "mats", "cover", "matsVersion", "tileLog", "waterLog", "markHint", "farmPg", "vistaLog", "vistaSeq"] });
+  // registro de marcas y materiales (`vistaLog`, `vistaSeq`) es solo para la pantalla. De quién es cada marca
+  // (`deSistema`) va en su propio bloque "marcas" (sim.ts) y `porJugador` solo vale mientras se aplica una orden.
+  liveRegister(sim, "mapa", sim.map, { skip: ["tiles", "marks", "mats", "deSistema", "porJugador", "cover", "matsVersion", "tileLog", "waterLog", "markHint", "farmPg", "vistaLog", "vistaSeq"] });
   const st = p.st;
   liveRegister(
     sim,
@@ -72,7 +73,7 @@ export function registerLiveState(sim: Sim, p: LiveParts): void {
   // Personas: lo que no está en su bloque "personas" (cachés por día, la grilla de vecinos, nacimientos en curso).
   // Las columnas y la capacidad van en su bloque; la caché de nombres de pila es por tick y largo exacto.
   if (sim.people instanceof People)
-    liveRegister(sim, "personas", sim.people, { refs: ["sim"], skip: [...SAVED_COLUMNS, "capacity", "culture", "count", "firstCache", "firstTick", "firstLen"] });
+    liveRegister(sim, "personas", sim.people, { refs: ["sim"], skip: [...SAVED_COLUMNS, "capacity", "culture", "count", "firstCache", "firstTick", "firstLen", "charlaTick", "charlaCon"] });
   // Eventos: métricas con sus recuentos por nivel (se recalculan solo los niveles que cambiaron) y el censo del director.
   const ev = eventsOf(sim);
   if (ev) {
