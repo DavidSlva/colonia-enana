@@ -31,13 +31,13 @@ function levelName(z: number): string {
 
 export class ReachWatch {
   /** Por nivel: tick desde el que está sin acceso (-1 = tiene acceso o no hay marcas). */
-  readonly since: Int32Array;
+  since: Int32Array;
   /** Por nivel: tick del último aviso. */
-  readonly warned: Int32Array;
+  warned: Int32Array;
   /** Por nivel: una casilla marcada (la del primer trabajo de marca), para llevar la cámara; -1 sin marcas. */
-  readonly sample: Int32Array;
-  private readonly hasJobs: Uint8Array;
-  private readonly reach: Uint8Array;
+  sample: Int32Array;
+  private hasJobs: Uint8Array;
+  private reach: Uint8Array;
   private readonly alive: number[] = [];
 
   constructor(private readonly sim: Sim, private readonly st: SystemsState, private readonly pf: PathFinder) {
@@ -81,11 +81,26 @@ export class ReachWatch {
     return out;
   }
 
+  /** Fase 6c-3: el mapa creció hacia abajo (src/core/marco); los niveles nuevos empiezan sin marcas. */
+  private crecer(d: number): void {
+    const g = <T extends Int32Array | Uint8Array>(a: T, fill: number): T => {
+      const b = new (a.constructor as { new (n: number): T })(d).fill(fill) as T;
+      b.set(a);
+      return b;
+    };
+    this.since = g(this.since, -1);
+    this.warned = g(this.warned, -1_000_000);
+    this.sample = g(this.sample, -1);
+    this.hasJobs = g(this.hasJobs, 0);
+    this.reach = g(this.reach, 0);
+  }
+
   run(): void {
     const sim = this.sim;
     const ag = sim.agents;
     const jobs = this.st.jobs;
     const m = sim.map;
+    if (this.since.length < m.d) this.crecer(m.d);
     const plane = m.w * m.h;
     const alive = this.alive;
     alive.length = 0;

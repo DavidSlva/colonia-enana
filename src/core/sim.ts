@@ -1,7 +1,8 @@
 import { GameMap, Tile, TILE_INFO, Mark } from "./map";
 import { Agents, Tier } from "./agents";
 import { Rng } from "./rng";
-import { coverOf, generateMap } from "./worldgen";
+import { coverOf } from "./worldgen";
+import { mapaBase } from "./worldgen-hondo";
 import type { PeopleAPI, EventCard } from "./people/api";
 import type { SaberApi, SaberCommand } from "./saber/api";
 import type { Lengua } from "./idioma/lengua";
@@ -353,7 +354,8 @@ export class Sim {
       for (const [k, st] of r.rngs) this.stream(k).setState(st);
       return;
     }
-    this.map = generateMap(w, h, d, seed, this.site);
+    // Generador 4 (6c-3): con más de NIVELES_HOY niveles, lo de abajo es lo hondo de 10f (lo mismo que rehace el guardado).
+    this.map = mapaBase(w, h, d, seed, this.site);
     this.agents = new Agents(Math.max(64, colonists * 2));
     const spots = this.freeSpotsNear(w >> 1, h >> 1, 0, colonists);
     for (const p of spots) this.spawn(p);
