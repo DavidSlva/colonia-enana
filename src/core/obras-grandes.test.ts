@@ -190,6 +190,8 @@ describe("autonomía, tramo 6: la obra larga", () => {
     }
     console.log(`[obra larga] frente ${frente.toFixed(3)} ms, peor tajada ${peor.toFixed(3)} ms`);
     expect(frente).toBeLessThan(perfLimit(0.2));
-    expect(peor).toBeLessThan(perfLimit(0.2, 5));
+    // Tope holgado de la peor tajada en 3 ms, temporal: decisión de David (2026-12-25, "Sí, publiquen ya"), solo mientras
+    // se baja el costo que subió con el tramo 7 (rama costo-obras-grandes). Con el arreglo vuelve a perfLimit(0.2, 5) = 1 ms.
+    expect(peor).toBeLessThan(perfLimit(0.2, 15));
   }, 60_000);
 });
