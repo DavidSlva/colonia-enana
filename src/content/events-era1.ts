@@ -34,7 +34,7 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
       { tipo: "animo", a: "a", etiqueta: "Talló algo propio", valor: 6, dias: 2 },
       { tipo: "animo", a: "otros", etiqueta: "Vio la figura de {a.nombre}", valor: 2, dias: 1 },
     ],
-    cronica: "{a.nombre} talló otra figura; ya hay varias mirando desde los nichos.",
+    cronica: "{a.nombre} talló otra figura; ya había varias mirando desde los nichos.",
     importancia: 1,
     primeraVez: { cronica: "{a.nombre} talló la primera figura de la colonia." },
   },

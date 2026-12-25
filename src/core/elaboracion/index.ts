@@ -1338,10 +1338,11 @@ export class Elaboracion {
     if (!w) w = `${FORMAS[f].nombre} ${id}`;
     this.nombres.set(id, { w, g: gl, por });
     const pieza = nombrePieza(f, this.mat[k], (this.flags[k] & FL_PULIDA) !== 0);
+    const unaPieza = `${FORMAS[f].art === "la" ? "una" : "un"} ${pieza}`; // en la crónica, con su artículo
     const full = pid >= 0 ? (sim.names[pid] ?? "Alguien") : "Alguien";
     // La obra del arrebato ya tiene su hecho (el del director); la de la mano encendida, el suyo (más importante).
-    if (por === "obra") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, a: pid >= 0 ? pid : undefined, s: `pieza:obra:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaObraMano(full, pieza, w, gl || w) });
-    else if (por !== "arrebato" && por !== "hallada" && por !== "trofeo") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid >= 0 ? pid : undefined, s: `pieza:nombre:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaNombre(full, pieza, w, gl || w) });
+    if (por === "obra") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, a: pid >= 0 ? pid : undefined, s: `pieza:obra:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaObraMano(full, unaPieza, w, gl || w) });
+    else if (por !== "arrebato" && por !== "hallada" && por !== "trofeo") sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, a: pid >= 0 ? pid : undefined, s: `pieza:nombre:${FORMAS[f].id}`, s2: w, x: ELAB.cronicaNombre(full, unaPieza, w, gl || w) });
     if (por === "primera" && !this.primeros.has(f)) this.primeros.set(f, { autor: pid, tick: sim.tick, w, g: gl || w });
     // La primera de cada forma es de la colonia (queda en la repisa para todos, como "el Primer Horno"); la de maestro
     // es de su autor y la del encargo, de para quien se hizo: esas entran en lo suyo de la sociedad y se heredan.

@@ -52,6 +52,7 @@ import { zonasOf } from "../zonas";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { MAL_NOMBRE, GRADO_NOMBRE } from "../../content/enfermeria";
 import { MAL_DEF, MAL_CAUSA_DE, MALES_T as T, MAL_ART } from "../../content/males";
+import { aPasado } from "../../content/voz";
 import { FLUJO_ENFERMERIA, PUNTOS, MALES, riesgoComplica, riesgoMal, type Atencion, type Mal, type FaseMal, type EnfermoVista, type TramoTriage } from "./api";
 import { atender, lineaAtencion, type Lugar, type Tratamiento0 } from "./atencion";
 import type { Muertes } from "./muerte";
@@ -203,7 +204,7 @@ export class Males {
         source: "enfermeria:mal",
         cause: `${causa}.`.slice(0, 120),
       });
-      sim.cronica?.record({ t: now, k: HechoTipo.Otro, i: 2, a: p, s: `enfermeria:mal:${mal}`, x: `${mayus(T.brote(MAL_ART[mal], b.anio))} empezó con ${n}: ${minus(causa)}.` });
+      sim.cronica?.record({ t: now, k: HechoTipo.Otro, i: 2, a: p, s: `enfermeria:mal:${mal}`, x: `${mayus(T.brote(MAL_ART[mal], b.anio))} empezó con ${n}: ${aPasado(minus(causa))}.` });
     }
     b.n++;
     sim.say(T.dice[mal](n));

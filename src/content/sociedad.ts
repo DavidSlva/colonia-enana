@@ -5,6 +5,7 @@
  * Toda frase dice solo lo que la simulación hizo o calculó: cada causa del respaldo sale de un dato del estado y las
  * pruebas la vuelven a sumar (sociedad.test.ts). `{n}` = nombre de pila; los nombres completos van como `N`.
  */
+import { aPasado, cabe, sinNombre } from "./voz";
 
 /** Tipos de cosa con dueño. El orden se guarda: agregar al final. */
 export const enum CosaTipo {
@@ -74,10 +75,10 @@ export const VOZ = {
   vacante: "Se disputa quién habla: la carta espera.",
   desde: (fecha: string) => `Habla por todos desde ${fecha}.`,
   barra: (n: string) => `${n} habla por todos: es a quien más escuchan.`,
-  cronicaPrimera: (N: string, porque: string) => `${N} empezó a hablar por todos: lo escuchan por ${porque}.`,
-  cronicaSucede: (N: string, muerto: string) => `Muerto ${muerto}, ahora habla ${N}.`,
-  cronicaVacante: (N: string) => `Nadie hablaba por todos; ahora habla ${N}.`,
-  cronicaDisputa: (muerto: string, A: string, B: string, gano: string) => `Muerto ${muerto}, ${A} y ${B} se disputaron la voz; ganó ${gano}.`,
+  cronicaPrimera: (N: string, porque: string) => `${N} empezó a hablar por todos: le valió ${aPasado(porque)}.`,
+  cronicaSucede: (N: string, muerto: string) => `Tras la muerte de ${muerto}, pasó a hablar ${N}.`,
+  cronicaVacante: (N: string) => `Nadie hablaba por todos, hasta que empezó a hacerlo ${N}.`,
+  cronicaDisputa: (muerto: string, A: string, B: string, gano: string) => `Tras la muerte de ${muerto}, ${A} y ${B} se disputaron la voz; ganó ${gano}.`,
   cronicaDesafio: (A: string, B: string, gano: string) => `${B} le disputó la voz a ${A}; ganó ${gano}.`,
   porque: { respeto: "el respeto que le tienen", trato: "su buen trato", años: "sus años", valores: "pensar como el clan" } as const,
   cartaTitulo: "¿Quién habla ahora?",
@@ -140,7 +141,7 @@ export const HERENCIA = {
   cronicaHereda: (A: string, cosa: string, N: string) => `${A} heredó ${cosa} de ${N}.`,
   cronicaTodos: (cosa: string, N: string) => `Nadie heredó ${cosa} de ${N}: ahora es de todos.`,
   cronicaPleito: (A: string, B: string, cosa: string, N: string, gano: string) => `${A} y ${B} pleitearon por ${cosa} de ${N}: se le dio a ${gano}.`,
-  cartaTitulo: (cosa: string) => `Pleito por ${cosa}`.slice(0, 32),
+  cartaTitulo: (cosa: string) => cabe(32, `Pleito por ${cosa}`, `Pleito por ${sinNombre(cosa)}`, "Un pleito por una herencia"),
   cartaTexto: (N: string, cosa: string, A: string, ca: string, B: string, cb: string, voz: string | null) =>
     `Murió ${N} y ${cosa} queda sin dueño. ${A} lo pide (${ca}); ${B} también (${cb}). ` + (voz ? `Si no eliges, decide ${voz}.` : "Si no eliges, se lo queda el de sangre."),
   cartaCausa: "Dos tienen causa sobre lo mismo: nadie lo armó.",
@@ -263,7 +264,7 @@ export const FE = {
   promete: (m: string) => `Dicen que ${m}.`,
   creyentes: (n: number, lejos: number) => `${n} ${n === 1 ? "cree" : "creen"}${lejos ? `; ${lejos} ${lejos === 1 ? "se aleja" : "se alejan"}` : ""}.`,
   suProfeta: "su profeta",
-  cronicaNace: (fuente: string, e: string, manda: string) => `De «${fuente}» nació la doctrina de ${e}: ${manda}.`.slice(0, 100),
+  cronicaNace: (fuente: string, e: string, manda: string) => `De «${fuente}» nació la doctrina de ${e}: ${manda}.`,
   barraNace: (e: string) => `Los creyentes ya tienen doctrina: la de ${e}.`,
   cree: (e: string) => `🕯 Cree en ${e}`,
   sigue: (e: string) => `🕯 Sigue la palabra de ${e}`,
@@ -289,7 +290,7 @@ export const CISMA = {
     `${p} y ${n - 1} más ya no rezan como manda la doctrina de ${e0}: siguen la palabra de ${e}. Causa: ${causa}. Si no eliges, decide quien habla.`,
   cartaCausa: "Se alejaron solos: nadie lo armó.",
   opciones: ["Que cada cual rece a quien quiera", "Que vuelvan a la doctrina"] as const,
-  cronica: (p: string, e0: string, e: string, causa: string) => `${p} y los suyos se apartaron de la doctrina de ${e0}: siguen la palabra de ${e} (${causa}).`.slice(0, 100),
+  cronica: (p: string, e0: string, e: string, causa: string) => `${p} y los suyos se apartaron de la doctrina de ${e0} por la palabra de ${e}. Pesó que ${aPasado(causa)}.`,
   barra: (p: string, e: string) => `${p} y los suyos se apartan: siguen la palabra de ${e}.`,
   vuelven: (e: string) => `Los de la palabra de ${e} volvieron a la doctrina.`,
   bando: (e: string) => `Los de ${e}`,
@@ -349,12 +350,12 @@ export const FALSO = {
     let t = f(cosa);
     if (t.length > 100) t = f(cosa.replace(/\s*\(«[^»]*»\)/g, ""));
     if (t.length > 100) t = f(cosa.replace(/\s*\(«[^»]*»\)/g, "").replace(/\s*«[^»]*»/g, ""));
-    return t.slice(0, 100);
+    return t; // sin cortar: una línea larga se lee; una cortada, no (Una sola voz)
   },
 } as const;
 
 export const PIDE = {
-  titulo: (n: string, cosa: string) => `${n} pide ${cosa}`.slice(0, 32),
+  titulo: (n: string, cosa: string) => cabe(32, `${n} pide ${cosa}`, `${n} pide ${sinNombre(cosa)}`, `${n} pide algo de todos`),
   texto: (n: string, cosa: string, porque: string, voz: string | null) =>
     `${n} pide ${cosa}, que es de todos: ${porque}. ` + (voz ? `Si no eliges, decide ${voz}.` : "Si no eliges, sigue de todos."),
   porque: { avaro: "lo suyo es suyo", ambicioso: "quiere más", riqueza: "ansía tener" } as const,

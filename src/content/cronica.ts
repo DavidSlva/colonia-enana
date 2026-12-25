@@ -145,6 +145,8 @@ export const F_LLEGADA_GRUPO = [
   "{lista} vinieron del clan {clan} y se quedaron.",
 ] as const;
 export const F_VISITA = ["Pasaron {n} {quienes} del clan {clan}.", "Unos {quienes} del clan {clan} pararon en la colonia."] as const;
+/** Uno solo de paso ("Una sola voz": no "Pasaron 1 viajeros"). */
+export const F_VISITA_UNO = ["Pasó por la colonia uno de los {quienes} del clan {clan}."] as const;
 export const F_VISITA_SE_VAN = ["Los {quienes} del clan {clan} siguieron su camino."] as const;
 
 /** Saber. {porque} es la chispa ("Hilda vio humear un tronco…"). */
@@ -280,6 +282,11 @@ export const REPETIDO: Readonly<Record<string, string>> = {
   asent_lindes: "dos vecinos se disputaron un surco",
   asent_lo_guardado: "se volvió a discutir de quién es lo guardado",
   arrebato_vision: "alguien quiso tallar la cara de un espíritu",
+  // "Una sola voz" (2026-12-25): las que llevan un nivel, para no decir "en el nivel algo".
+  subsuelo_filtracion: "el agua se filtró en las galerías",
+  subsuelo_crecida: "la crecida inundó un nivel",
+  subsuelo_caverna_hallada: "la colonia descubrió otra caverna",
+  enc_bajar_un_nivel: "la colonia bajó un nivel más",
 };
 
 /** Conectores al principio de una frase. Vacío = ninguno. */
@@ -435,7 +442,8 @@ export const OFICIO: Readonly<Record<string, readonly [string, string]>> = {
 export const BIO_REPITE = [", y pasó {n}.", ", y no fue la única vez: pasó {n}."] as const;
 export const BIO_PAREJA = ["En {fecha}, se unió a {b}.", "Compartió el fuego con {b} desde {fecha}."] as const;
 export const BIO_HIJOS = ["Tuvo {n} {hijos}: {lista}.", "Dejó {n} {hijos}: {lista}."] as const;
-export const BIO_VIVE = ["Hoy tiene {edad} años y sigue en la colonia.", "Vive todavía, con {edad} años."] as const;
+/** {edad} ya trae "años" ("un año", "menos de un año": `edadEnAnios` de voz.ts). */
+export const BIO_VIVE = ["Hoy tiene {edad} y sigue en la colonia.", "Vive todavía, con {edad}."] as const;
 export const BIO_MURIO = ["Murió de {causa} en {fecha}, a los {edad} años.", "Su vida terminó en {fecha}: murió de {causa} a los {edad} años."] as const;
 export const BIO_RELATOS = ["De {el_ella} se cuenta {lista}.", "Su nombre vive en {lista}."] as const;
 

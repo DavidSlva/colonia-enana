@@ -3,6 +3,7 @@
  * la declaración, los términos de paz, la paz que se compra, las prendas de paz y el matrimonio entre linajes. Solo
  * datos y frases (cimiento 3: propios). Las cartas respetan los topes de siempre: título 32, texto 230, causa 120.
  */
+import { aPasado } from "./voz";
 
 /** Números de las ganas (regla 1). Las partes que suman y las que restan. */
 export const GANAS = {
@@ -46,12 +47,14 @@ export const GANAS = {
 } as const;
 
 const anio = (y: number) => `año ${y}`;
+/** "a, b y c". */
+const enLista = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
 
 /** La frase de cada parte (lo que dice el "¿Por qué?"). */
 export const PARTE = {
   agravio: (x: string, y: number) => `Por el agravio del ${anio(y)}: ${x}`,
   rencor: (cx: string) => `Nos guardan rencor: ${cx}`,
-  vieron: (r: number) => `Vieron lo que tenemos (riqueza ${r})`,
+  vieron: (_r: number) => "Vieron lo que tenemos",
   leFalta: (x: string) => `Les falta ${x} y vieron que tenemos`,
   apinado: "Están apiñados en su tierra",
   belicoso: "Su gente admira la guerra",
@@ -83,13 +86,15 @@ export const TRAMO_NOMBRE = { calma: "En calma", recelo: "Recelo", afilan: "Afil
 /** Cartas de la escalada. */
 export const RECELO = {
   titulo: (c: string) => `Los ${c} nos miran mal`,
-  texto: (c: string, causa: string, g: number) => `Los ${c} nos miran mal (ganas de guerra ${g}). ${causa}.`,
+  texto: (c: string, causa: string, _g: number) => `Los ${c} nos miran mal. ${causa}.`,
   causa: (tres: string) => `Lo que más pesa: ${tres}`,
 } as const;
 
 export const AFILAN = {
   titulo: (c: string) => `Los ${c} afilan hachas`,
-  texto: (c: string, g: number, tres: string, baja: string) => `Cuentan que los ${c} afilan hachas (ganas ${g}). ${tres}. ${baja}`,
+  texto: (c: string, _g: number, tres: string, baja: string) => `Cuentan que los ${c} afilan hachas. ${tres}. ${baja}`,
+  /** En la crónica, en pasado ("Una sola voz"). */
+  cronica: (c: string, tres: string) => `Se supo que los ${c} afilaban hachas${tres ? `: ${aPasado(enLista(tres.split("; ").map((x) => x[0].toLowerCase() + x.slice(1))))}` : ""}.`,
   regalo: (de: number, a: number) => `Mandar un regalo (${de} → ${a})`,
   esperar: "Esperar",
   noAlcanza: (c: string) => `No alcanza para un regalo que calme a los ${c}.`,
@@ -108,7 +113,7 @@ export const ENVIADO = {
   darPrenda: "Dar una prenda de paz",
   otra: "Ofrecer otra cosa",
   no: "No",
-  causa: (frase: string, g: number) => `${frase} (ganas ${g}).`,
+  causa: (frase: string, _g: number) => `${frase}.`,
   dado: (c: string) => `Le dimos al enviado lo que pedían. Los ${c} vuelven a su tierra.`,
   noAlcanza: (c: string) => `No tenemos lo que piden los ${c}: el enviado se va con lo que había.`,
   otraBasta: (c: string, voz: string) => `${voz} habló con el enviado: a los ${c} les basta lo que ofrecimos.`,

@@ -3,6 +3,7 @@
  * decisión "2026-12-24 · Cadenas entre sistemas" en docs/decisiones.md). Los números de cada dificultad (por su id
  * interno: "caotico" es el Desquiciado) y los textos. Solo datos: lo importa src/core/caos.
  */
+import { cuantos } from "./voz";
 import type { DificultadId } from "./dificultad";
 
 export interface CaosDif {
@@ -170,7 +171,7 @@ export const CAOS_TEXTO = {
     noche: (cosa: string, n: number) => `La noche de las ${cosa} rotas: las rabietas rompieron ${n} piezas en un día.`,
     furiaTitulo: (n: string) => `La furia de ${n}`,
     furiaTexto: (n: string, otro: string) => `${n} perdió el juicio y va a buscar a ${otro}. Sepáralos o deja que pase: la furia dura medio día.`,
-    furiaCausa: (n: string, otro: string, op: number) => `${n} es colérico, estaba al borde y odia a ${otro} (opinión ${op}).`,
+    furiaCausa: (n: string, otro: string, _op: number) => `${n} tiene mal genio, estaba al borde y no soporta a ${otro}.`,
     furiaGolpe: (n: string, otro: string) => `${n}, en su furia, alcanzó a ${otro} y lo dejó malherido.`,
     furiaOrigen: (n: string) => `Lo golpeó ${n} en su furia.`,
     furiaMata: (n: string, otro: string) => `${n}, en su furia, mató a ${otro}.`,
@@ -195,11 +196,11 @@ export const CAOS_TEXTO = {
     titulo: (n: string) => `${n} robó de la despensa`,
     texto: (n: string, cuanto: number, testigo: string) =>
       `${n} tenía hambre y se llevó ${cuanto} ${cuanto === 1 ? "ración" : "raciones"} de la despensa común${testigo ? `; lo vio ${testigo}` : ""}. La colonia lo sabe. ¿Qué hacen con ${n}?`,
-    causa: (porBoca: string, gen: number) => `Hay ${porBoca} de comida por boca y es avaro (generosidad ${gen}): el hambre pudo más.`,
+    causa: (porBoca: string, _gen: number) => `Hay ${porBoca} de comida por boca y le cuesta compartir: el hambre pudo más.`,
     opciones: ["Perdonarlo", "Castigarlo"] as const,
     perdonado: (n: string) => `Perdonaron a ${n}; los avaros se lo guardan.`,
     castigado: (n: string) => `Castigaron a ${n}: una semana con la vergüenza.`,
-    cronica: (n: string, cuanto: number) => `${n} robó ${cuanto} de la despensa en tiempo de hambre.`,
+    cronica: (n: string, cuanto: number) => `${n} robó ${cuantos(cuanto, "ración", "raciones", true)} de la despensa en tiempo de hambre.`,
   },
   sueltos: {
     titulo: "Las crías nacen sueltas",

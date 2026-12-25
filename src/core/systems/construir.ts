@@ -52,6 +52,7 @@ import { cancelJob } from "./jobs";
 import { isFarmJob, JOB_FUEL } from "./worktypes";
 import { FARM_COST, HEARTH_COST, MURO_COST, MURO_TICKS, PULIR_TICKS, DEMOLER_TICKS, SUELO_COST, SUELO_TICKS, GRABAR_TICKS, FUEL_TICKS } from "./tuning";
 import { CONSTRUIR as T, COSA } from "../../content/construir";
+import { tituloSinDatos } from "../../content/voz";
 import { storiesOf } from "../lore";
 import { sinApoyo, APOYO_PASOS } from "./columnas";
 
@@ -824,7 +825,7 @@ export class Construir {
     const { tema, de } = this.tema(a);
     this.grabados.set(i, { t: m.tiles[i], tema, de, autor: sim.agents.nameId[a], tick: sim.tick });
     this.version++;
-    sim.say(T.hecho.grabo(this.nombre(a), TILE_INFO[m.tiles[i]].solid ? "la pared" : "el suelo", de === TemaDe.Vetas ? T.grabado.vetas : `«${tema}»`));
+    sim.say(T.hecho.grabo(this.nombre(a), TILE_INFO[m.tiles[i]].solid ? "la pared" : "el suelo", de === TemaDe.Vetas ? T.grabado.vetas : `«${tituloSinDatos(tema)}»`));
     sim.people?.addThought(sim.agents.nameId[a], "termino_trabajo");
   }
 

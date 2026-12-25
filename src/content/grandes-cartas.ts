@@ -7,6 +7,7 @@
  * (pregunta 2); la sierva de un dios "entiende" las ofrendas, nada más.
  * Topes de las cartas: título 32, texto 230, causa 120 letras (los corta `corto` del núcleo si hiciera falta).
  */
+import { vecesEnLetras } from "./voz";
 import type { Arma, Cuerpo, Guarida } from "../core/criaturas/api";
 
 /** La señal de "despertó" según su guarida (lo que se ve u oye en el lugar). */
@@ -162,7 +163,7 @@ export const GRANDE = {
     desperto: (n: string) => `${n} despertó y miró hacia la colonia.`,
     rastro: (n: string, quien: string) => `${quien} halló el rastro de ${n}.`,
     ronda: (n: string) => `${n} rondó la colonia.`,
-    llegada: (n: string, k: number) => (k <= 1 ? `${n} entró en la colonia por primera vez.` : `${n} volvió a entrar en la colonia (vez ${k}).`),
+    llegada: (n: string, k: number) => (k <= 1 ? `${n} entró en la colonia por primera vez.` : `${n} volvió a entrar en la colonia; ya iban ${vecesEnLetras(k)}.`),
     ofrenda: (n: string, q: number) => `Le dimos ${q} raciones a ${n}.`,
     lindero: (n: string) => `Trazamos un lindero por ${n}.`,
     ahuyento: (n: string, con: string) => `Ahuyentamos a ${n} con ${con}.`,

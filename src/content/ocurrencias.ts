@@ -5,6 +5,7 @@
  *
  * Los textos reciben el nombre de pila (`n`) y, si hace falta, el de otra persona (`o`), el nivel (`z`) o cantidades.
  */
+import { cuantos } from "./voz";
 import { F } from "../core/people/data";
 
 /** Las ocurrencias de la Piedra Viva (orden estable: se guarda por nombre, no por índice). */
@@ -86,7 +87,7 @@ export const OCU = {
     losas: (n: string, k: number) => `${n} enlosó ${k} casillas de la sala.`,
     piedra: (n: string) => `${n} levantó una piedra con su nombre en la sala.`,
     fogata: (n: string, k: number) => `${n} juntó a ${k} junto al fuego: una noche de cuentos.`,
-    vigilia: (n: string, k: number) => `${n} veló toda la noche con ${k} devotos.`,
+    vigilia: (n: string, k: number) => `${n} veló toda la noche con ${cuantos(k, "devoto", "devotos")}.`,
     medias: (n: string) => `El mirador de ${n} quedó a medias después de la pelea.`,
   } as Record<string, (n: string, k: number) => string>,
   /** Lo que salió mal (Desquiciado), con su causa. */
@@ -139,7 +140,7 @@ export const OCU = {
     },
     vigilia: {
       titulo: (n: string) => `Nadie durmió en la vigilia de ${n}`,
-      texto: (n: string, k: number) => `${n} y ${k} devotos velaron hasta el amanecer. Hoy trabajan cansados.`,
+      texto: (n: string, k: number) => `${n} y ${cuantos(k, "devoto", "devotos")} velaron hasta el amanecer. Hoy trabajan cansados.`,
       causa: (n: string) => `${n} no quiso cortar la vigilia y los demás no se atrevieron a irse.`,
     },
   },

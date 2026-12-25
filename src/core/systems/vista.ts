@@ -37,6 +37,7 @@ import { HechoTipo } from "../cronica/api";
 import { TICKS_PER_DAY } from "../calendar";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { ALGUIEN, PRIMERA_VEZ } from "../../content/vista";
+import { aPreterito } from "../../content/voz";
 import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
 import { obrasOf } from "./obras";
 import { saberOf } from "../saber";
@@ -1088,7 +1089,7 @@ for (const d of DESCUBRIMIENTOS) {
   if (!t || PRIMERA_VEZ[d.id]) continue;
   (PRIMERA_VEZ as Record<string, { tira: (a: string) => string; cronica: (a: string) => string }>)[d.id] = {
     tira: (a) => t.replace("{n}", a),
-    cronica: (a) => `${t.replace("{n}", a)}.`,
+    cronica: (a) => `${aPreterito(t).replace("{n}", a)}.`, // en la crónica, en pasado (Una sola voz)
   };
 }
 /**

@@ -3,6 +3,7 @@
  * los refugiados y los pedidos de ayuda. Diseño: docs/diseno.md, "Fase 8: mundo exterior y director". Textos propios.
  * Topes de las cartas: título 32, texto 230, causa 120 letras.
  */
+import { aPasado } from "./voz";
 
 /** Clases de hecho de fuera (se guardan: agregar al final). */
 export const enum Clase {
@@ -105,7 +106,7 @@ export const RUMOR = {
   /** Registro: una línea corta al oír algo nuevo. */
   oido: (que: string, portador: string) => `Se dice que ${que} (lo trajeron ${portador}).`,
   mejor: (que: string) => `Se supo mejor: ${que}.`,
-  cronica: (que: string, portador: string) => `Llegó el rumor de que ${que}; lo trajeron ${portador}.`,
+  cronica: (que: string, portador: string) => `Llegó el rumor de que ${aPasado(que)}; lo trajeron ${portador}.`,
   caravana: (que: string) => `Vimos que ${que}.`,
 };
 
