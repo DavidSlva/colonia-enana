@@ -5015,3 +5015,15 @@ Lo que se ajustó al medir, sin cambiar el diseño (lo decido y registro, regla 
 | 10 | 22,9 % / 24,9 % | 21 441 / 30 | puesto 38 %, comedor 15 % |
 
 Las semillas 2 y 5 no llegan con adultos al día 120 en las dos variantes. El % de trabajo queda igual (12 a 33 %, mediana ≈ 21 %, contra 12 a 28 %, mediana ≈ 23 %): el rato libre no es lo que lo limita, sino que no hay trabajo (lo dice el tramo 6). Lo que cambia es la ficha: "Sin hacer nada" pasa de la mitad de las miradas a casi ninguna (las que quedan son de antes del primer reparto del día o de quien no tiene oficio con trabajos), y se ve el puesto de cada uno ("Sin trabajo en su puesto: pica") y el rato libre en el comedor o con los suyos. La meta de 60 a 75 % sigue dependiendo de lo que el tramo 6 dejó para David (A y B).
+
+**El siglo en Actions** (parejas / hijos / saberes, suma de las semillas 2026, 11, 7, 1 y 2; `siglo-ocio.slow.test.ts`):
+
+| Corrida (commit) | Sin el tramo | Con el tramo | Prueba |
+| --- | --- | --- | --- |
+| 51791332693 (136a513, primera versión) | 301 / 910 / 250 | 366 / 1047 / 250 | pasa |
+| 51796827377 (0c85ff0, con el corte por poca comida) | 301 / 910 / 250 | 358 / 994 / 247 | falla en saberes (la semilla 1 se queda en 17 vivos y 47 saberes) |
+| 51804841921 (e976998, con el tramo 6 unido) | 275 / 894 / 255 | 283 / 962 / 253 | falla en saberes (la semilla 1: 41 vivos y 49 saberes, contra 70 y 51 sin el tramo) |
+
+Parejas e hijos suben siempre con el tramo. Los saberes llegan a 50 o 51 (el tope de las dos primeras eras) en todas las semillas menos la 1, una colonia que crece lento en las dos variantes y en la que los últimos saberes se cuelgan de muy poco: aquí, con el tramo 8 unido (2cfcb3e), la misma semilla 1 con el tramo termina el siglo con 60 vivos y 51 saberes (49 hasta el año 95). No aflojé la prueba ni cambié semillas: la última corrida en Actions (sobre la unión con el tramo 8) dice si pasa; si no, queda para David la decisión de si "al menos tantos saberes" se mide en la suma o por semilla con margen, porque con el tope de 51 una sola colonia chica decide la suma.
+
+**Prueba de la ocupación del tramo 3** (`autonomia-comida.slow.test.ts`): 14 de 20 sin el tramo, 13 con la primera versión, 14 con el corte por poca comida y 15 con el tramo 6 unido. La del tramo 6 (`obra-larga-econ.slow.test.ts`) da en Actions lo mismo que la medida de arriba (falla la meta de 60 a 75 %, como en main, y ya no por "Sin hacer nada" masivo sino por 16 a 93 miradas). `mapa-local` falla igual en main (no se toca).
