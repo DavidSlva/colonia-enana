@@ -5383,6 +5383,12 @@ Parejas e hijos suben siempre con el tramo. Los saberes llegan a 50 o 51 (el top
 - **Huella:** la partida sigue igual (mismo azar, mismos efectos). En una colonia sin hoguera cambian cadenas que se guardan: la etiqueta del ánimo del relato, los textos de la carta y la crónica, y la marca `n` de las llegadas; con eso cambia el `stateHash` de esas partidas, lo que el arreglo exige (el texto tiene que saber si había fuego cuando pasó). Con hoguera, nada cambia salvo las cuatro frases de la crónica que se cambiaron para todas y que se arman al leer (no se guardan).
 - **Pendiente (no se tocó):** los sucesos raros (`rarezas.ts`, `rarezas2.ts`, `rarezas-edades.ts`, `rarezas-criaturas.ts`: "junto al fuego", "toda la hoguera") tienen su propio tipo (`Desenlace`) y su motor; necesitarían un `sinFuego` igual en el desenlace. Tampoco: la fundación de la crónica ("encendieron el primer fuego", "una brasa guardada", el capítulo "El primer fuego"), los marcos de los mitos ("Así se cuenta junto al fuego"), el discurso de la elección de era (`eras.ts`, "junta a la colonia junto al fuego", sale tras un año con el fuego en el mismo lugar) y la opción de la visita "Un lugar junto al fuego" (`VISITA_VIAJERO`, con prueba propia en `pausas.test.ts`).
 
+## 2026-12-25 · Tope temporal de 3 ms en el costo de la obra larga
+
+**Duda:** la prueba "costo: el frente y la tajada del día" de `obras-grandes.test.ts` frena la publicación: la peor tajada da 1,9 ms en GitHub Actions contra un tope holgado de 1 ms, y es el código (subió con el tramo 7), no la máquina.
+
+**Decisión de David** ("Sí, publiquen ya"): subir el tope holgado de esa sola medida a 3 ms solo mientras se baja el costo (rama `costo-obras-grandes`); con el arreglo vuelve a 1 ms. El tope estricto (`PERF=1`) sigue en 0,2 ms.
+
 ## 2026-12-25 · COSTO-02: la peor tajada de la obra larga (la página no se publicaba)
 
 **La duda.** `obras-grandes.test.ts` › "costo: el frente y la tajada del día" falló en Actions: peor tajada 1,89 ms contra el tope holgado de 1 ms (`perfLimit(0.2, 5)`). ¿Ruido o algo que se encareció?
