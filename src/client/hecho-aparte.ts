@@ -319,6 +319,24 @@ export function objeto(ctx: CanvasRenderingContext2D, tipo: number, px: number, 
       ctx.fillRect(px + 3.5 * u, py + 3 * u, 5 * u, 1.5 * u);
       ctx.fillStyle = (Math.floor(time / 220) & 1) ? "#ffc060" : "#ff9a3a";
       ctx.fillRect(px + 5.2 * u, py + 1.4 * u, 1.6 * u, 1.6 * u);
+    } else if (f === 27) {
+      // Taller y despensa completos: el tajo del taller (bloque bajo, cara clara y una muesca).
+      ctx.fillRect(px + 2.5 * u, py + 5.5 * u, 7 * u, 5 * u);
+      ctx.fillStyle = "#d0cabe";
+      ctx.fillRect(px + 2 * u, py + 4.6 * u, 8 * u, 1.2 * u);
+      ctx.fillStyle = "#6e6a62";
+      ctx.fillRect(px + 7.2 * u, py + 4.6 * u, 1.4 * u, 0.8 * u);
+    } else if (f === 28) {
+      // El anaquel de la despensa: dos losas sobre pilares, con un fardo y un cuenco.
+      ctx.fillRect(px + 1.5 * u, py + 3 * u, u, 7.5 * u);
+      ctx.fillRect(px + 9.5 * u, py + 3 * u, u, 7.5 * u);
+      ctx.fillStyle = "#d0cabe";
+      ctx.fillRect(px + 1 * u, py + 3.5 * u, 10 * u, u);
+      ctx.fillRect(px + 1 * u, py + 7.5 * u, 10 * u, u);
+      ctx.fillStyle = "#b89a62";
+      ctx.fillRect(px + 3 * u, py + 5.6 * u, 2.5 * u, 1.9 * u);
+      ctx.fillStyle = "#b0683a";
+      ctx.fillRect(px + 6.5 * u, py + 1.8 * u, 2 * u, 1.7 * u);
     } else if (f === 12) {
       // Parte 2: el arcón de piedra del dormitorio.
       ctx.fillRect(px + 2 * u, py + 5 * u, 8 * u, 5 * u);

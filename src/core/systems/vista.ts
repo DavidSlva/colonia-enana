@@ -510,6 +510,8 @@ export class Vista {
     }
     // 8e (C5, criaturas/oficios.ts): las vasijas selladas con cera de tambor guardan el doble.
     if (this.conservaExtraHook && nv > 0) red += this.conservaExtraHook(raw, nv);
+    // Taller y despensa completos (systems/salas.ts): la despensa cuidada, con sus anaqueles.
+    if (this.conservaSalaHook) red += this.conservaSalaHook();
     return red;
   }
 
@@ -526,6 +528,8 @@ export class Vista {
   /** 8e (C5, criaturas/oficios.ts): lo que suman las vasijas selladas a la conserva (%), la línea de su tarjeta y la
    * tarjeta de los objetos que pone otro módulo (foso, campana). Sin el módulo, null: nada cambia. */
   conservaExtraHook: ((raw: number, vasijas: number) => number) | null = null;
+  /** Taller y despensa completos (systems/salas.ts): lo que suma la despensa cuidada (%). Sin el módulo, null. */
+  conservaSalaHook: (() => number) | null = null;
   vasijasTarjetaHook: ((vasijas: number) => string | null) | null = null;
   tarjetaExtraHook: ((o: Objeto) => { titulo: string; texto: string } | null) | null = null;
 

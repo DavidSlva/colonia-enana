@@ -6,7 +6,7 @@
  * Límites: línea de la tarjeta ≤ 80 letras; aviso de la barra ≤ 120; etiqueta de la ficha ≤ 40.
  */
 import { SalaTipo } from "./cava";
-import { Forma, FORMA_ASIENTO, FORMA_LAMPARA } from "./formas";
+import { Forma, FORMA_ANAQUEL, FORMA_ASIENTO, FORMA_LAMPARA, FORMA_TAJO } from "./formas";
 
 /**
  * Una cosa del equipo de una sala: la forma, cuántas, la piedra que lleva cada una y los ticks de tallarla (al 100 %).
@@ -22,6 +22,11 @@ export interface EquipoDef {
   obj?: number;
   cama?: boolean;
   nom?: { nombre: string; plural: string; art: "el" | "la" };
+  /**
+   * Taller y despensa completos (2026-12-25): lo que se talla pero también cuenta si ya existe este objeto de vista.ts en
+   * la sala (el tajo del taller vale lo mismo que el banco de piedra pulida de la elaboración, que se muda si está afuera).
+   */
+  tambien?: number;
 }
 
 /** Tipos de objeto de vista.ts que el equipo usa (los números de vista.ts; aquí sin importar el núcleo). */
@@ -33,6 +38,11 @@ export const OBJ_EQ = { vasijas: 3, estantes: 5, repisa: 9, banco: 11, cura: 21 
  * arcón de piedra: 3 piedras), el taller (lámpara tallada; el banco de trabajo y la repisa que ya hay se mudan), el
  * cuarto de curar (lámpara tallada; el rincón del curandero y una cama de curar se mudan) y la despensa (las vasijas se
  * mudan). En total, 10 piedras para las cinco salas (el diseño estimó unas 13).
+ *
+ * Taller y despensa completos (2026-12-25, decisión del mismo nombre): el banco del taller ya no espera a que alguien
+ * sepa pulir la piedra: la sala talla un tajo de piedra (2 piedras; el banco pulido, si existe, cuenta igual y se muda),
+ * y la repisa llega con el rincón. La despensa tiene su equipo propio, dos anaqueles de piedra (1 piedra cada uno), y
+ * ya no espera a la alfarería: las vasijas y los estantes se mudan igual, pero no hacen falta. En total, 14 piedras.
  */
 export const EQUIPO: Readonly<Partial<Record<number, readonly EquipoDef[]>>> = {
   [SalaTipo.Comedor]: [
@@ -46,7 +56,7 @@ export const EQUIPO: Readonly<Partial<Record<number, readonly EquipoDef[]>>> = {
   ],
   [SalaTipo.Taller]: [
     { f: FORMA_LAMPARA, n: 1, piedra: 1, ticks: 180 },
-    { f: Forma.Banco, n: 1, piedra: 0, ticks: 0, obj: OBJ_EQ.banco, nom: { nombre: "banco de trabajo", plural: "bancos de trabajo", art: "el" } },
+    { f: FORMA_TAJO, n: 1, piedra: 2, ticks: 300, tambien: OBJ_EQ.banco },
     { f: -1, n: 1, piedra: 0, ticks: 0, obj: OBJ_EQ.repisa, nom: { nombre: "repisa", plural: "repisas", art: "la" } },
   ],
   [SalaTipo.Curar]: [
@@ -54,13 +64,21 @@ export const EQUIPO: Readonly<Partial<Record<number, readonly EquipoDef[]>>> = {
     { f: -1, n: 1, piedra: 0, ticks: 0, obj: OBJ_EQ.cura, nom: { nombre: "rincón del curandero", plural: "rincones del curandero", art: "el" } },
     { f: -1, n: 1, piedra: 0, ticks: 0, cama: true, nom: { nombre: "cama de curar", plural: "camas de curar", art: "la" } },
   ],
-  [SalaTipo.Despensa]: [{ f: Forma.Vasija, n: 1, piedra: 0, ticks: 0, obj: OBJ_EQ.vasijas, nom: { nombre: "fila de vasijas", plural: "filas de vasijas", art: "la" } }],
+  [SalaTipo.Despensa]: [{ f: FORMA_ANAQUEL, n: 2, piedra: 1, ticks: 240 }],
 };
 
-/** Lo que se muda solo a la sala aunque no sea de su equipo (la despensa: también los estantes). */
+/** Lo que se muda solo a la sala aunque no sea de su equipo (la despensa: los estantes y las vasijas, cuando las hay). */
 export const MUDA_TAMBIEN: Readonly<Partial<Record<number, readonly number[]>>> = {
-  [SalaTipo.Despensa]: [OBJ_EQ.estantes],
+  [SalaTipo.Despensa]: [OBJ_EQ.estantes, OBJ_EQ.vasijas],
 };
+/** El nombre de lo que se muda sin ser del equipo (para la tarjeta y la ficha). */
+export const NOM_MUDA: Readonly<Record<number, { nombre: string; plural: string; art: "el" | "la" }>> = {
+  [OBJ_EQ.estantes]: { nombre: "estantes", plural: "estantes", art: "el" },
+  [OBJ_EQ.vasijas]: { nombre: "fila de vasijas", plural: "filas de vasijas", art: "la" },
+  [OBJ_EQ.banco]: { nombre: "banco de trabajo", plural: "bancos de trabajo", art: "el" },
+};
+/** % de lo que se pudre que deja de pudrirse con una despensa cuidada o digna (sus anaqueles; vista.ts lo suma). */
+export const CONSERVA_ANAQUELES = 10;
 
 /** Orden de las salas al equipar: primero el comedor, después el dormitorio; con heridos, el cuarto de curar adelante. */
 export const ORDEN_SALAS: readonly number[] = [SalaTipo.Comedor, SalaTipo.Dormir, SalaTipo.Curar, SalaTipo.Taller, SalaTipo.Despensa];
@@ -93,7 +111,7 @@ export const SALAS = {
     dormir: ["Nada todavía: duermen a oscuras.", "Nada todavía: le falta su equipo.", "Despiertan más contentos (+2).", "Despiertan mucho más contentos (+5)."] as const,
     taller: ["Tallan como en cualquier rincón.", "Le falta su equipo para tallar mejor.", "Piezas mejores: el taller completo suma al tallar.", "Piezas mejores: el taller completo suma al tallar."] as const,
     curar: ["Curan como en cualquier rincón.", "Le falta su equipo para curar mejor.", "Atención mejor: luz, agua y cama a mano.", "Atención mejor: luz, agua y cama a mano."] as const,
-    despensa: ["Nada todavía: las vasijas no están aquí.", "Nada todavía: las vasijas no están aquí.", "La comida dura más: las vasijas en su despensa.", "La comida dura más: las vasijas en su despensa."] as const,
+    despensa: ["Nada todavía: la comida está en el suelo.", "Nada todavía: le faltan sus anaqueles.", "La comida dura más: en anaqueles, lejos del suelo.", "La comida dura más: en anaqueles, lejos del suelo."] as const,
   },
   tiene: "Tiene",
   faltaDigno: "Le falta para digno",
