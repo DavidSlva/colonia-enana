@@ -2266,6 +2266,12 @@ function inBreak(person: number): boolean {
 function drafted(agent: number): boolean {
   return isDrafted(sim!, agent);
 }
+/** Nivel y pasión por oficio para la tabla de prioridades (solo lee: no toca el estado ni el stateHash). */
+function oficiosDe(person: number): { levels?: number[]; passion?: number[] } {
+  const pp = sim?.people;
+  if (!pp) return {};
+  return { levels: SKILLS.map((_, i) => pp.skillLevel(person, i)), passion: SKILLS.map((_, i) => pp.passionOf?.(person, i) ?? 0) };
+}
 function priorities(agent: number): number[] {
   return prioritiesOf(sim!, agent).slice(0, SKILLS.length);
 }
@@ -2310,6 +2316,7 @@ function colonists(): ColonistSummary[] {
       priorities: priorities(i),
       stage: stageOf(person) ?? undefined,
       age: ageOf(person),
+      ...oficiosDe(person),
     });
   }
   return out;

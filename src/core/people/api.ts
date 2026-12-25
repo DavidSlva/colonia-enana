@@ -83,6 +83,8 @@ export interface PeopleAPI {
   create(id: number): void;
   /** Nivel de habilidad 0..20. */
   skillLevel(id: number, skill: number): number;
+  /** Pasión por un oficio: 0 ninguna, 1 menor, 2 mayor (la tabla de prioridades la muestra). Opcional, solo lee. */
+  passionOf?(id: number, skill: number): number;
   /** Suma experiencia (puede subir de nivel y avisar con sim.say). */
   addXp(id: number, skill: number, xp: number): void;
   /** Multiplicador de velocidad de trabajo en porcentaje entero (50..250), según habilidad, ánimo e inspiración. */
