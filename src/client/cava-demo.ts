@@ -2,7 +2,7 @@
  * CAVA-02 y CAVA-03 (ficha 16b): `?demo=cava` → `demoCava(caso)` en la consola, para revisar la pantalla sin jugar a
  * mano. Corre la partida de verdad en el worker y devuelve dónde mirar. Casos: "mover" (el fantasma del primer
  * dormitorio, antes de picar), "comedor" (el comedor abierto con gente comiendo), "cementerio" (dos muertes: la segunda
- * va a una tumba cavada), "salas" (salas equipadas: el comedor con su mesa, su lámpara y sus bancos). No es parte del juego.
+ * va a una tumba cavada). No es parte del juego.
  */
 import type { Sim } from "../core/sim";
 import { TICKS_PER_DAY } from "../core/calendar";
@@ -12,7 +12,6 @@ import { kill } from "../core/systems/needs";
 import { vistaOf, OBJ_TUMBA } from "../core/systems/vista";
 import { Activity } from "../core/agents";
 import { SalaTipo } from "../content/cava";
-import { salasOf } from "../core/systems/salas";
 
 const hasta = (sim: Sim, tick: number, alto?: () => boolean) => {
   while (sim.tick < tick && !(alto && alto())) sim.step();
@@ -30,16 +29,6 @@ export function demoCava(sim: Sim, caso: string): [number, number, number] | nul
   }
   if (caso === "comedor") {
     hasta(sim, sim.tick + 30 * TICKS_PER_DAY, () => cv.hechas(SalaTipo.Comedor).length > 0 && cv.enComedor >= 2);
-    const s = cv.hechas(SalaTipo.Comedor)[0];
-    return s ? mira(s.celdas[2]) : null;
-  }
-  // Salas equipadas, parte 1: el comedor con su mesa, su lámpara y sus bancos (toca la sala para ver su tarjeta).
-  if (caso === "salas") {
-    const sa = salasOf(sim);
-    hasta(sim, sim.tick + 40 * TICKS_PER_DAY, () => {
-      const s = cv.hechas(SalaTipo.Comedor)[0];
-      return !!s && !!sa && sa.piezasDe(s.id).length >= 4;
-    });
     const s = cv.hechas(SalaTipo.Comedor)[0];
     return s ? mira(s.celdas[2]) : null;
   }

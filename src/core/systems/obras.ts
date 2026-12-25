@@ -128,7 +128,6 @@ import {
   CUARTO_Z1,
 } from "../../content/obras";
 import { CUARTO_CURAR } from "../../content/enfermeria";
-import { CUARTO_COMEDOR } from "../../content/salas";
 import { huertosOf } from "./huertos";
 import { sitioCama, mejorSitioHoguera, porqueHoguera, evaluarSitio, salidaParaHoguera, abrirSalidaHoguera } from "./sitio";
 import type { Destino } from "../zonas/api";
@@ -437,8 +436,6 @@ export interface ObraInfo {
   asiNo?: "poner" | "quitar";
   /** La colonia cava (cava.ts): una sala que abren solos (la tarjeta lleva ✕ Quitar en vez de Demoler). */
   cava?: boolean;
-  /** Salas equipadas (systems/salas.ts): el tramo de la sala, lo que tiene, lo que le falta para digno y lo que da. */
-  sala?: { tramo: number; nombre: string; tiene: string[]; falta: string[]; da: string };
 }
 
 /** El pendiente de "no hay sitio" (Pendientes): la causa y dónde mirar. */
@@ -911,49 +908,12 @@ export class Obras {
    * el mapa se escribió a mano): es una función del mapa, así que con caché o sin ella da lo mismo.
    */
   private geometria(pos: number): Geo {
-    // Salas equipadas (systems/salas.ts): una sala cavada sin camas es su rectángulo (sus celdas sin la puerta), no lo
-    // que dé el relleno (una columna o un pasillo pegado no la parten ni la abren). Sin el gancho, como siempre.
-    const sh = this.salaHook;
-    if (sh) {
-      const sg = this.geoSala(pos, sh);
-      if (sg) return sg;
-    }
     const g0 = this.geo.get(pos);
     if (g0 && this.geoVale(g0)) return g0;
     const g = this.medir(pos);
     if (this.geo.size > 4 * (this.obras.length + 16)) this.geo.clear();
     this.geo.set(pos, g);
     return g;
-  }
-
-  /** La geometría de la sala cavada de la casilla `pos` (null si no es de una sala de las que se reconocen). */
-  private geoSala(pos: number, sh: (pos: number) => { t: number; celdas: readonly number[] } | null): Geo | null {
-    const s = sh(pos);
-    if (!s) return null;
-    const m = this.sim.map;
-    const W = m.w,
-      plane = W * m.h;
-    const z = Math.floor(pos / plane);
-    const tiles: number[] = [];
-    let fuego = false;
-    let x0 = W,
-      y0 = m.h,
-      x1 = -1,
-      y1 = -1;
-    for (let k = 1; k < s.celdas.length; k++) {
-      const c = s.celdas[k];
-      if (!m.walkable(c)) continue;
-      tiles.push(c);
-      if (m.tiles[c] === Tile.Hearth) fuego = true;
-      const x = c % W,
-        y = Math.floor((c % plane) / W);
-      if (x < x0) x0 = x;
-      if (x > x1) x1 = x;
-      if (y < y0) y0 = y;
-      if (y > y1) y1 = y;
-    }
-    if (!tiles.length) return null;
-    return { seq: m.tileSeq, ver: m.version, cseq: m.changeSeq, cerrado: true, tiles: Int32Array.from(tiles), bocas: 1, fuego, z, x0, y0, x1, y1 };
   }
 
   private geoVale(g: Geo): boolean {
@@ -984,13 +944,10 @@ export class Obras {
       plane = W * H;
     const x = i % W,
       y = Math.floor((i % plane) / W);
-    // Salas equipadas: una columna dentro de un cuarto no hace bocas a su lado (se pasa alrededor de ella).
-    const col = this.columnaHook;
-    const pasa = col ? (j: number) => m.walkable(j) || col(j) : (j: number) => m.walkable(j);
-    const n = y > 0 && pasa(i - W),
-      s = y < H - 1 && pasa(i + W),
-      w = x > 0 && pasa(i - 1),
-      e = x < W - 1 && pasa(i + 1);
+    const n = y > 0 && m.walkable(i - W),
+      s = y < H - 1 && m.walkable(i + W),
+      w = x > 0 && m.walkable(i - 1),
+      e = x < W - 1 && m.walkable(i + 1);
     return (n && s && !w && !e) || (w && e && !n && !s);
   }
 
@@ -1095,9 +1052,6 @@ export class Obras {
     if (!camas) {
       if (tall) return CuartoFn.Taller;
       if (g.fuego) return CuartoFn.Cocina;
-      // Salas equipadas: la sala que cavó la colonia dice para qué es (comedor, despensa, taller, curar).
-      const sf = this.salaHook?.(pos)?.fn;
-      if (sf !== undefined && sf !== CuartoFn.Ninguno) return sf as CuartoFn;
       // Enfermería (E1): con una cama de curar adentro, cuarto de curar.
       const cura = this.curaHook;
       if (cura) for (let k = 0; k < t.length; k++) if (cura(t[k])) return CuartoFn.Curar;
@@ -1138,7 +1092,6 @@ export class Obras {
       const d = this.tall && this.tall.dueno >= 0 ? firstName(sim, this.tall.dueno) : "la colonia";
       return mas({ fn, nombre: CUARTO.taller(d), porque: CUARTO.porTaller, efecto: CUARTO.efTaller });
     }
-    if (fn === CuartoFn.Comedor) return mas({ fn, nombre: CUARTO_COMEDOR.nombre, porque: CUARTO_COMEDOR.porque, efecto: CUARTO_COMEDOR.efecto });
     if (fn === CuartoFn.Cocina) return mas({ fn, nombre: CUARTO.cocina, porque: CUARTO.porCocina, efecto: CUARTO.efCocina });
     if (fn === CuartoFn.Despensa) return mas({ fn, nombre: CUARTO.despensa, porque: CUARTO.porDespensa(this.objetosEn(g.tiles) || "estantes"), efecto: CUARTO.efDespensa });
     if (fn === CuartoFn.Revuelto) return mas({ fn, nombre: CUARTO.revuelto, porque: CUARTO.porRevuelto, efecto: CUARTO.efComun });
@@ -1223,10 +1176,6 @@ export class Obras {
    * las causas y lo que falta (la tarjeta); sin él, solo el tramo (al despertar). Sin crear objetos sin texto.
    */
   private calidadDe(g: Geo, texto: boolean): CalidadInfo {
-    // Salas equipadas (systems/salas.ts): en las salas que se equipan, el confort (equipo, belleza y molestias) reemplaza
-    // a esta suma, con los mismos cuatro nombres. Sin el gancho (o en otro cuarto), como siempre.
-    const cf = this.confortHook?.(g.tiles, texto);
-    if (cf) return cf;
     const sim = this.sim;
     const m = sim.map;
     const W = m.w,
@@ -1385,14 +1334,6 @@ export class Obras {
   grabadoHook: ((i: number) => string | null) | null = null;
   /** Fase 6b-3 (aire.ts): cuánto resta el humo del cuarto de la casilla (0, 1 o 2). Sin él, no hay humo. */
   humoHook: ((i: number) => number) | null = null;
-  /**
-   * Salas equipadas, parte 1 (systems/salas.ts, 2026-12-25): la sala cavada sin camas de la casilla (su tipo de la cava,
-   * sus celdas con la puerta primero y la función que da), el confort que reemplaza a la calidad en las salas que se
-   * equipan, y si la casilla es una columna (no hace bocas). Sin el módulo, null: todo como antes.
-   */
-  salaHook: ((pos: number) => { t: number; celdas: readonly number[]; fn: number } | null) | null = null;
-  confortHook: ((tiles: Int32Array, texto: boolean) => CalidadInfo | null) | null = null;
-  columnaHook: ((i: number) => boolean) | null = null;
   /**
    * Fase 7, tramo 2 (src/core/sociedad): rango de una persona en el reparto del alba (mayor, antes). Sin gancho, todos 0.
    * Y deseos de otros módulos para Pendientes (el lugar del rito que piden los creyentes).

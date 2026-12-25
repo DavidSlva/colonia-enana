@@ -503,10 +503,6 @@ export const THOUGHTS = [
   { id: "manos_tiemblan", label: "Le tiemblan las manos por el humo blanco", mood: -4, duration: D * 6, stack: 1, stackPct: 0, memory: "El humo que huele a ajo" },
   // Fase 10, tramo 10d (src/core/fuerza): quien duerme cerca del martillo del río.
   { id: "martillo_noche", label: "Durmió con el golpe del martillo del río", mood: -3, duration: D / 2, stack: 1, stackPct: 0, memory: null },
-  // Salas equipadas, parte 1 (systems/salas.ts, 2026-12-25; agregados al final: el orden se guarda): comer en un
-  // comedor cuidado o digno (sobre el +3 de comio_en_comedor; cuenta solo la mejor sala del día).
-  { id: "comio_a_la_mesa", label: "Comió sentado a la mesa, con luz", mood: 1, duration: D, stack: 1, stackPct: 0, memory: null },
-  { id: "comio_en_sala_digna", label: "Comió en un comedor digno de los ancestros", mood: 3, duration: D, stack: 1, stackPct: 0, memory: null },
 ] as const satisfies readonly ThoughtDef[];
 
 export type ThoughtId = (typeof THOUGHTS)[number]["id"];

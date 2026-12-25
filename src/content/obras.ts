@@ -267,8 +267,6 @@ export const enum CuartoFn {
   Curar = 8,
   /** Z1: el cuarto aislado (solo por el destino del jugador; el contagio lo corta E4). */
   Aislar = 9,
-  /** Salas equipadas, parte 1 (2026-12-25): el comedor que cavó la colonia (cava.ts), sin camas. */
-  Comedor = 10,
 }
 
 /** Casillas de suelo que puede tener un cuarto (el relleno se corta ahí: más grande es una galería abierta). */
@@ -300,7 +298,7 @@ export const CUARTO = {
   efNinguno: "Quien duerme aquí: «Durmió en su jergón» (+2), menos que en un cuarto propio.",
   efTaller: "Aquí talla quien lo pidió; los demás tallan en el borde del fuego.",
   /** Para "Su lugar" de la ficha: "en el dormitorio común", "en el corro del fuego". */
-  en: ["en su jergón, al raso", "en su dormitorio", "en el dormitorio común", "en el corro del fuego", "en el taller", "en un cuarto revuelto", "en la cocina", "en la despensa", "en el cuarto de curar", "en el cuarto aislado", "en el comedor"] as readonly string[],
+  en: ["en su jergón, al raso", "en su dormitorio", "en el dormitorio común", "en el corro del fuego", "en el taller", "en un cuarto revuelto", "en la cocina", "en la despensa", "en el cuarto de curar", "en el cuarto aislado"] as readonly string[],
   cocina: "Cocina",
   despensa: "Despensa",
   porCocina: "Cuarto cerrado con la hoguera adentro y sin camas: aquí se cocina.",
@@ -556,12 +554,4 @@ export const CUARTO_Z1 = {
   porTuyo: "Lo marcaste tú: manda aunque le falte algo.",
   efCurar: "Aquí se atiende a los heridos (las camas de curar las pone la colonia cuando sepa).",
   efAislar: "Aquí se aparta al enfermo para que no contagie.",
-} as const;
-
-/** Salas equipadas, parte 1 (systems/salas.ts): las líneas de la tarjeta de una sala equipada. */
-export const SALA_TARJETA = {
-  tiene: "Tiene",
-  falta: "Le falta para digno",
-  da: "Da",
-  completo: "Nada: es digno.",
 } as const;

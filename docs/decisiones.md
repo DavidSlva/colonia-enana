@@ -5634,3 +5634,7 @@ Con una sola orden (encender la primera hoguera), en las semillas 1 a 10 de Desq
 **Qué decidimos.** Las dos son premisas que cambiaron (b), no errores. Se veta la hoguera pedida al empezar (`obrasOf(sim).hogNo = 2_000_000_000`, como el No de la carta), igual que `obras`, `enfermeria`, `eras`, `guerra` y `salas`, con un comentario en cada prueba. Las pruebas piden exactamente lo mismo; ningún tope, umbral ni semilla cambia, y no se toca código del juego.
 
 **Pruebas.** `tsc` sin errores; pasan `crianza`, `hilos`, `caos-tres` y `salas`.
+
+## 2026-12-25 · Cada cosa se publica por separado; el comedor sale de main por ahora
+
+Con el caos y las salas (parte 1) juntos en main, `mercado.test.ts` "guardar y seguir es igual a no guardar" falla (cada uno por separado pasa): es un error del juego y se arregla en la rama `guardar-salas`. David decidió ("Sí, por separado") sacar por ahora de main la parte 1 de las salas, publicar solo el caos (con los ajustes de las pruebas de crianza, hilos y tierra), y publicar desde ahora cada cosa por separado para que una no frene a la otra. El código de las salas sigue en sus ramas (`salas-1-fix`, `salas-caos-2`) y vuelve a main cuando esté el arreglo. Las entradas de las salas de más arriba siguen valiendo para cuando vuelva.

@@ -8,7 +8,7 @@
  * hacen solos; con obra, la tarjeta se titula con la obra (REV6A-11, el título lo pone place-ui.ts).
  */
 import type { ObraInfo, CuartoInfo, TallerInfo } from "../core/systems/obras";
-import { AUTONOMIA, AUTONOMIA_TITULO, PIDEN, ASI_NO, SALA_TARJETA } from "../content/obras";
+import { AUTONOMIA, AUTONOMIA_TITULO, PIDEN, ASI_NO } from "../content/obras";
 import { esc } from "./colony-ui";
 import { autonomiaIcon } from "./obras-hud";
 export { autonomiaIcon };
@@ -27,7 +27,7 @@ function obraTag(o: ObraInfo): string {
  * Los cuartos que no son para dormir (su efecto se lee como "Para qué", no "Al dormir"): taller, cocina, despensa y
  * los de Z1 (E5): curar y aislar (`CuartoFn` de content/obras.ts).
  */
-const PARA_QUE: ReadonlySet<number> = new Set([4, 6, 7, 8, 9, 10]);
+const PARA_QUE: ReadonlySet<number> = new Set([4, 6, 7, 8, 9]);
 
 /** El cuarto deducido: nombre, por qué se llama así y qué da dormir ahí (cimiento 13d). */
 export function cuartoHtml(c: CuartoInfo): string {
@@ -74,15 +74,6 @@ export function obraHtml(o: ObraInfo, conTitulo = false): string {
   h += `</ul>`;
   h += `<p class="hint">${esc(o.texto)}${o.nota ? ` ${esc(o.nota)}` : ""}</p>`;
   if (o.cuarto) h += cuartoHtml(o.cuarto);
-  // Salas equipadas (systems/salas.ts): el tramo de la sala, lo que tiene, lo que le falta para digno y lo que da.
-  if (o.sala) {
-    const sa = o.sala;
-    h +=
-      `<div class="cuarto sala-eq"><p class="cuarto-nombre">🪑 <b>${esc(o.nombre)}</b> <span class="tramo tramo-${sa.tramo}">· ${esc(sa.nombre)}</span></p>` +
-      `<ul class="family tile-facts"><li><span class="fk">${SALA_TARJETA.tiene}</span><span class="fv">${sa.tiene.map(esc).join("<br>")}</span></li>` +
-      `<li><span class="fk">${SALA_TARJETA.falta}</span><span class="fv">${sa.falta.length ? sa.falta.map(esc).join("<br>") : SALA_TARJETA.completo}</span></li>` +
-      `<li><span class="fk">${SALA_TARJETA.da}</span><span class="fv">${esc(sa.da)}</span></li></ul></div>`;
-  }
   const mover = o.mover || o.moverTxt ? `<button data-act="obra" data-do="mover">↔ Mover</button>` : "";
   if (o.pide)
     h +=

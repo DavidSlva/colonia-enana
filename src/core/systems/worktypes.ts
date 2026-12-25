@@ -134,7 +134,7 @@ export interface CustomJob {
 /** ¿El trabajo se hace parado sobre su casilla (entierro, cocinar, tallar)? */
 export function worksOnTile(kind: number): boolean {
   if (kind >= JOB_ALLANAR && kind <= JOB_ARREGLAR) return true; // 10b: carros y caminos, parados sobre la casilla
-  return kind === JOB_TALLAR_PIEZA || kind === JOB_PONER_PIEZA || kind === JOB_BURY || kind === JOB_BARRER || kind === JOB_ORDENAR || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_COCER || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO || kind === JOB_ARMAR_CURA || isFarmJob(kind);
+  return kind === JOB_BURY || kind === JOB_BARRER || kind === JOB_ORDENAR || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_COCER || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO || kind === JOB_ARMAR_CURA || isFarmJob(kind);
 }
 
 /** ¿El trabajo sale de una marca del mapa (Mark.Dig … Mark.Grabar) y depende de ella? */
@@ -171,8 +171,7 @@ export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_HUNT || mark === JOB_EXPLORAR) return SKILL_COMBATE;
   if (mark === JOB_AMANSAR || mark === JOB_CUIDAR) return SKILL_AGRICULTURA; // 8e (C2): criar es oficio de campo
   if (mark === JOB_COOK) return SKILL_COCINA;
-  if (mark === JOB_CARVE || mark === JOB_COCER || mark === JOB_TALLAR_PIEZA) return SKILL_ARTESANIA;
-  if (mark === JOB_PONER_PIEZA) return SKILL_CONSTRUCCION;
+  if (mark === JOB_CARVE || mark === JOB_COCER) return SKILL_ARTESANIA;
   return SKILL_MINERIA;
 }
 
@@ -259,15 +258,6 @@ export const JOB_OBRA_GREMIO = 133;
  * cantera para quien picó la roca. Número alto (los demás tramos agregan trabajos en paralelo).
  */
 export const JOB_ACARREO = 150;
-
-/**
- * Salas equipadas, parte 1 (systems/salas.ts, 2026-12-25): tallar una pieza de sala (mesa, banco, lámpara) en su
- * puesto, parado sobre la casilla (artesanía), y llevarla a su sala y dejarla, parado sobre la casilla donde queda
- * (construcción). Números altos para no chocar con los demás tramos (140 a 143 son de la fase 11).
- */
-export const JOB_TALLAR_PIEZA = 156;
-export const JOB_PONER_PIEZA = 157;
-
 /**
  * Los quehaceres (systems/quehaceres.ts; decisión "Trabajo diario: dos canteras y los quehaceres" del 2026-12-25):
  * barrer una casilla de sala o de losa con polvo y ordenar el almacén. Obras (construcción: cuidar lo hecho); parados

@@ -106,8 +106,6 @@ export interface PeopleAPI {
   inspired?(id: number): boolean;
   /** Registra un recuerdo/pensamiento que afecta el ánimo (por id de plantilla de people/data). */
   addThought(id: number, thought: string, otherId?: number): void;
-  /** Salas equipadas (2026-12-25): olvida ya un pensamiento (cuenta solo la mejor sala del día). Opcional. */
-  olvidarThought?(id: number, thought: string): void;
   /** ¿Es `name` (nombre de material de src/core/materials.ts, "granito") su material favorito? Opcional (fase 4). */
   likesMaterial?(id: number, name: string): boolean;
   /** Ánimo actual -100..100. */

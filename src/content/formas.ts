@@ -91,11 +91,6 @@ export const FORMAS: readonly FormaDef[] = [
   { id: "muleta", nombre: "muleta", plural: "muletas", art: "la", clase: "madera", fam: 0, clave: "entablillar", uso: "sostiene al cojo" },
   // Fase 8e, tramo C5d (agregar al final): el trofeo de caza (FORMA_TROFEO). No se hace: se trae de una bestia.
   { id: "trofeo", nombre: "trofeo", plural: "trofeos", art: "el", clase: "hueso", fam: 3, clave: "", uso: "se mira" },
-  // Salas equipadas, parte 1 (2026-12-25, src/core/systems/salas.ts; agregar al final): el banco para sentarse y la
-  // lámpara. No son piezas de la elaboración (no van a la repisa ni a la mano): las guarda la sala (FORMA_ASIENTO y
-  // FORMA_LAMPARA, abajo, con sus escalones en ESCALONES).
-  { id: "asiento", nombre: "banco", plural: "bancos", art: "el", clase: "piedra", fam: 3, clave: "", uso: "se sientan a la mesa" },
-  { id: "lampara", nombre: "lámpara", plural: "lámparas", art: "la", clase: "piedra", fam: 3, clave: "", uso: "alumbra la sala" },
 ];
 /** Las formas de la enfermería (E2): índices de FORMAS. */
 export const FORMA_TABLILLA = 22, FORMA_MULETA = 23;
@@ -704,73 +699,3 @@ export const TROFEO_RASPA = {
   /** Lo que la olla saca del trofeo: "raspadura del cuerno espiral Xyz". */
   material: (dicho: string, w: string) => `raspadura de${dicho.startsWith("el ") ? "l " + dicho.slice(3) : " " + dicho}${w ? ` ${w}` : ""}`,
 };
-
-// ------------------------------------------------------------------ salas equipadas (parte 1, 2026-12-25)
-
-/** Las formas nuevas de las salas (índices de FORMAS): el banco para sentarse y la lámpara. */
-export const FORMA_ASIENTO = 25, FORMA_LAMPARA = 26;
-
-/** La clase de un material de objeto (lo que dice en qué escalón está una pieza). */
-export function claseDeMat(mat: number): FormaDef["clase"] {
-  if (mat >= 0 && mat <= 15) return "piedra";
-  if (mat === MAT_HUESO) return "hueso";
-  if (mat === MAT_FIBRA || mat === MAT_MIMBRE || mat === MAT_TELA) return "fibra";
-  if (mat === MAT_ARCILLA || mat === MAT_BARRO || mat === MAT_CHAMOTA) return "arcilla";
-  if (mat === MAT_PIEL || mat === MAT_CUERO) return "cuero";
-  if (mat === MAT_MADERA) return "madera";
-  return mat >= MAT_CRIATURA_DESDE && mat < MAT_CRIATURA_HASTA ? "hueso" : "metal";
-}
-
-/** Un escalón de una pieza de sala: la clase de su material, el saber que lo abre ("" = desde el principio) y su nombre. */
-export interface EscalonDef {
-  clase: FormaDef["clase"];
-  saber: string;
-  nombre: string;
-}
-
-/**
- * Los escalones de lo que equipa las salas (docs: "Colonia Enana: salas equipadas y confort", tabla "Los escalones de
- * cada cosa"). Tres como mucho; subir depende de lo que la colonia sabe, no del nombre de la era. La parte 1 solo hace
- * el primero (piedra); los de madera y barro cocido son de la parte 3 y quedan aquí como datos.
- */
-export const ESCALONES: Readonly<Record<number, readonly EscalonDef[]>> = {
-  [Forma.Mesa]: [
-    { clase: "piedra", saber: "", nombre: "de piedra" },
-    { clase: "madera", saber: "muebles_madera", nombre: "de madera" },
-  ],
-  [Forma.Arcon]: [
-    { clase: "piedra", saber: "", nombre: "de piedra" },
-    { clase: "madera", saber: "muebles_madera", nombre: "de madera" },
-  ],
-  [FORMA_ASIENTO]: [
-    { clase: "piedra", saber: "", nombre: "de piedra" },
-    { clase: "madera", saber: "muebles_madera", nombre: "de madera" },
-  ],
-  [FORMA_LAMPARA]: [{ clase: "piedra", saber: "", nombre: "cuenco de piedra" }],
-};
-
-/** El escalón de una pieza por su forma y material (0 si la forma no tiene escalones o el material no está). */
-export function escalonDe(f: number, mat: number): number {
-  const es = ESCALONES[f];
-  if (!es) return 0;
-  const c = claseDeMat(mat);
-  const k = es.findIndex((e) => e.clase === c);
-  return k < 0 ? 0 : k;
-}
-
-/** El escalón más alto que la colonia sabe hacer de la forma `f` (`sabe(clave)` del saber). */
-export function mejorEscalon(f: number, sabe: (clave: string) => boolean): number {
-  const es = ESCALONES[f];
-  if (!es) return 0;
-  let k = 0;
-  for (let j = 1; j < es.length; j++) if (es[j].saber && sabe(es[j].saber)) k = j;
-  return k;
-}
-
-/**
- * El único comparador de piezas de sala: escalón primero, grado después. > 0 si `a` es mejor que `b`, 0 si iguales.
- * Lo usan la sala (¿cambiar esta por la nueva?) y el confort (¿al día con lo que saben hacer?).
- */
-export function comparaPieza(a: { esc: number; g: number }, b: { esc: number; g: number }): number {
-  return a.esc !== b.esc ? a.esc - b.esc : a.g - b.g;
-}
