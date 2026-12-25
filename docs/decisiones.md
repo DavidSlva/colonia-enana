@@ -5047,3 +5047,9 @@ No se aflojó nada ni se tocó la prueba (tiene una decisión pendiente de David
 5. **Datos:** `ColonistSummary` trae `levels` y `passion` por oficio (dos listas de ocho números). Solo lee (`skillLevel` y `passionOf`, que pasa a la `PeopleAPI` como opcional): no cambia el estado ni el `stateHash`, ni el guardado.
 
 **Por qué.** Es lo que David pidió (ver el nivel "de manera ordenada" para reorganizar), con lo mejor de los dos juegos (el nivel y la pasión en la misma casilla; ordenar por columna) y sin lo que frustra en un teléfono (nada depende del ratón ni del color solo). Que el orden se fije al tocar evita que una fila salte bajo el dedo mientras se cambian prioridades.
+
+## 2026-12-25 · El tope de la prueba de costo de la sociedad sube a 10 ms
+
+**Duda:** la prueba "con 500 adultos creyentes, la pasada del día sigue costando poco" (`sociedad/sociedad2.test.ts`) frenaba la publicación en GitHub Pages: medía 5,13 y 5,64 ms de mediana en la máquina de Actions contra un tope holgado de 5 ms.
+
+**Decisión de David:** "Dejemos la velocidad máxima en 10ms". El tope holgado de la mediana pasa de 5 a 10 ms (`perfLimit(2, 5)`). El estricto (`PERF=1`) sigue en 2 ms y el de la peor pasada sigue en 20 ms. Solo cambia esta prueba: las demás pruebas de tiempo conservan su tope. Si la sociedad de verdad se puso más lenta, lo sigue investigando la rama `costo-sociedad` y se le cuenta a David.
