@@ -173,7 +173,7 @@ export interface CanteraZonaHook {
  * sala que la cava abre va a una sola fila; Parar la deja quieta y Primero adelanta lo que pide la fila.
  */
 // Autonomía, tramo 6: "obra" es la obra larga (systems/obras-grandes.ts): sus salas y sus marcas.
-export type FilaId = "comer" | "beber" | "dormir" | "piedra" | "defensa" | "crecer" | "cuidar" | "obra";
+export type FilaId = "comer" | "beber" | "dormir" | "piedra" | "defensa" | "crecer" | "cuidar" | "obra" | "equipar";
 /** La fila de una sala (o de lo que se pide): la bajada según por qué se abre. */
 export function filaDeSala(t: SalaTipo, r1: SalaRegla = SalaRegla.Ninguna, r2: SalaRegla = SalaRegla.Ninguna): FilaId {
   switch (t) {
@@ -207,7 +207,7 @@ const COMER_REINTENTO = 200;
 /** Tope de caminos al comedor por tick (como el de las camas). */
 const COMER_CAMINOS_TICK = 4;
 /** Un comedor más cuando son más que esto por comedor abierto. */
-const COMEDOR_POR = 12;
+export const COMEDOR_POR = 12;
 /** El cementerio, a más de esto (Chebyshev, mismo nivel) de dormitorios, comedores, despensas y cuartos de curar. */
 const APARTADO = 4;
 /** Lo que pide estar lejos del cementerio. */
@@ -344,6 +344,14 @@ export class Cava {
   /** Comedores y cementerios abiertos, por casilla (su tarjeta y quién come ahí). */
   private hechaPorCelda = new Map<number, Sala>();
   private comedorCeldas = new Set<number>();
+  /** Salas equipadas (systems/salas.ts): toda sala hecha por casilla (las que se equipan y su confort). */
+  private todasHechas = new Map<number, Sala>();
+  /**
+   * Salas equipadas: lo que pasa al comer en un comedor (el ánimo de la mesa) y lo que suma su tarjeta (Tiene, Le
+   * falta, Da). Sin el módulo, null.
+   */
+  comioHook: ((a: number, s: Sala) => void) | null = null;
+  salaInfoHook: ((s: Sala) => ObraInfo["sala"] | null) | null = null;
   private camTick = -1;
   private camN = 0;
 
@@ -383,11 +391,18 @@ export class Cava {
     return this.porCelda.get(i);
   }
 
+  /** Salas equipadas: la sala hecha de la casilla (cualquier celda), o undefined. */
+  hechaEn(i: number): Sala | undefined {
+    return this.todasHechas.get(i);
+  }
+
   private reindex(): void {
     this.porCelda.clear();
     this.hechaPorCelda.clear();
     this.comedorCeldas.clear();
+    this.todasHechas.clear();
     for (const s of this.salas) {
+      if (s.estado === Estado.Hecha && s.t !== SalaTipo.Escalera) for (const c of s.celdas) this.todasHechas.set(c, s);
       if (s.estado !== Estado.Hecha) for (const c of s.celdas) this.porCelda.set(c, s);
       else if (s.t === SalaTipo.Comedor || s.t === SalaTipo.Cementerio)
         for (const c of s.celdas) {
@@ -534,6 +549,7 @@ export class Cava {
       nota: "",
       icono: cem ? "⚱" : "🍲",
       cava: true,
+      ...(!cem && this.salaInfoHook ? { sala: this.salaInfoHook(s) ?? undefined } : {}),
     };
   }
 
@@ -2167,6 +2183,7 @@ export class Cava {
     people.addThought(pid, "comio_en_comedor");
     if (!s) return;
     this.enComedor++;
+    this.comioHook?.(a, s);
     const celdas = new Set(s.celdas);
     // Sin `tierLists`: lo llaman desde el bucle de necesidades, que recorre esa lista.
     for (let b = 0; b < ag.count; b++) {

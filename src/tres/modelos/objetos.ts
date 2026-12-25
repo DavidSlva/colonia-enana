@@ -123,6 +123,21 @@ const J = juego(5, 256, {
     k.caja(0.84, 0.06, 0.56, MADERA, { y: 0.44 });
     for (const [x, z] of [[-0.36, -0.22], [0.36, -0.22], [-0.36, 0.22], [0.36, 0.22]]) k.caja(0.06, 0.44, 0.06, MADERA_OSC, { x, z });
   }],
+  // Salas equipadas, parte 1 (systems/salas.ts, objeto 46): la mesa, el banco y la lámpara de piedra del comedor.
+  mesaPiedra: [(k) => {
+    k.caja(0.86, 0.1, 0.58, 0xa8a296, { y: 0.4 });
+    k.caja(0.86, 0.015, 0.58, 0xd0cabe, { y: 0.5, soloAlto: true, ao: false });
+    for (const x of [-0.3, 0.3]) k.caja(0.16, 0.4, 0.4, PIEDRA, { x });
+  }],
+  asientoPiedra: [(k) => {
+    k.caja(0.7, 0.08, 0.3, 0xa8a296, { y: 0.24, z: -0.08 });
+    for (const x of [-0.24, 0.24]) k.caja(0.14, 0.24, 0.24, PIEDRA, { x, z: -0.08 });
+  }],
+  lamparaPiedra: [(k) => {
+    k.cil(0.08, 0.1, 0.5, PIEDRA, { y: 0, z: -0.3, lados: k.alto ? 8 : 5 });
+    k.cil(0.17, 0.1, 0.12, 0xa8a296, { y: 0.5, z: -0.3, lados: k.alto ? 10 : 6 });
+  }],
+  llama: [(k) => k.cono(0.06, 0.14, 0xffb050, { ao: false, vari: 0 }), { mat: "brillo", sombra: false, max: 512 }],
   arcon: [(k) => {
     k.caja(0.76, 0.4, 0.44, MADERA, { z: -0.1 });
     k.caja(0.78, 0.06, 0.46, MADERA_OSC, { y: 0.4, z: -0.1 });
@@ -296,6 +311,16 @@ export function emitirObjeto(emitir: Emitir, tipo: number, x: number, y: number,
       if (g >= 3 && alto && Math.sin(t * 1.5 + x) > 0.3) en(0.34, f === 11 ? 0.5 : 0.48, 0.1, I.brillo);
       return;
     }
+    case 46: {
+      // Salas equipadas: n = tinte × 256 + forma × 8 + grado (mesa 11, banco 25, lámpara 26).
+      const f = (n >> 3) & 31, g = n & 7;
+      if (f === 26) {
+        en(0, 0, 0, I.lamparaPiedra);
+        en(0, 0.62 + (alto ? Math.sin(t * 7 + x) * 0.015 : 0), -0.3, I.llama);
+      } else en(0, 0, 0, f === 11 ? I.mesaPiedra : I.asientoPiedra);
+      if (g >= 3 && alto && Math.sin(t * 1.5 + y) > 0.3) en(0.3, f === 11 ? 0.52 : 0.34, 0.1, I.brillo);
+      return;
+    }
     case 16:
       en(0, 0, 0, I.nicho);
       en(0, 0.31, -0.4, I.piezaNicho, 0, 1, PIEZA_NICHO[n] ?? 0xaaa398);
@@ -322,7 +347,7 @@ export function emitirObjeto(emitir: Emitir, tipo: number, x: number, y: number,
 }
 
 /** Los tipos que van contra la pared. */
-const CONTRA = new Set([5, 9, 13, 14, 15, 16, 19]);
+const CONTRA = new Set([5, 9, 13, 14, 15, 16, 19, 46]);
 
 export const objetos: Modelo3D = {
   clave: "objetos",

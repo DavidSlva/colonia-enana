@@ -95,6 +95,8 @@ const MUDAR: Readonly<Record<number, [number, number, boolean]>> = {
   [OBJ_TINA]: [6, 10, false],
   [OBJ_TELAR]: [2, 5, true],
   [OBJ_MUEBLE]: [1, 3, true],
+  /** Salas equipadas: la pieza de una sala (si no hay gancho, como un mueble). */
+  46: [1, 3, true],
   [OBJ_NICHO]: [1, 3, true],
   [OBJ_LENA]: [2, 3, true],
   /** Enfermería (E1): el rincón del curandero, contra la roca (OBJ_CURA, abajo). */
@@ -527,6 +529,25 @@ export class Vista {
   vasijasTarjetaHook: ((vasijas: number) => string | null) | null = null;
   tarjetaExtraHook: ((o: Objeto) => { titulo: string; texto: string } | null) | null = null;
 
+  /**
+   * Salas equipadas (systems/salas.ts): a dónde se muda un objeto que quedó tapado (la pieza de una sala se corre
+   * dentro de su sala, no junto al fuego), −1 para lo de siempre; y el aviso de que un objeto cambió de casilla (la
+   * sala y la elaboración siguen a su pieza). Sin el módulo, null: nada cambia.
+   */
+  mudarHook: ((o: Objeto) => number) | null = null;
+  movidoHook: ((o: Objeto, desde: number) => void) | null = null;
+
+  /** Salas equipadas: pone un objeto en la casilla `pos` si está libre (la pieza que se deja en su sala). */
+  ponerEn(t: number, pos: number, n: number, p = -1): Objeto | null {
+    if (pos < 0 || pos >= this.sim.map.size || !this.libreObj(pos)) return null;
+    return this.poner(t, pos, n, p);
+  }
+
+  /** Salas equipadas: quita el objeto (la pieza vieja que se desarma). */
+  quitarObjeto(o: Objeto): void {
+    this.quitar(o);
+  }
+
   /** El sitio ideal (sitio.ts): lo que suma o resta a un objeto de tipo `t` en la casilla `i` (olor de la tina, plano). */
   sitioHook: ((t: number, i: number) => number) | null = null;
   /** El sitio ideal: la línea de la tarjeta (lo que le falta o lo que cumple) de la despensa, la leña y las tumbas. */
@@ -547,9 +568,11 @@ export class Vista {
   /** El sitio ideal: lleva el objeto a `to` si está libre. ¿Se movió? */
   moverObjeto(o: Objeto, to: number): boolean {
     if (to < 0 || to >= this.sim.map.size || !this.libreObj(to) || !this.objs.includes(o)) return false;
+    const desde = o.pos;
     o.pos = to;
     this.rehacerOcupadas();
     this.version++;
+    this.movidoHook?.(o, desde);
     return true;
   }
 
@@ -597,13 +620,16 @@ export class Vista {
     const hp = this.hogueraVieja();
     const near = hp >= 0 ? hp : i;
     const [rmin, rmax, wall] = o ? (MUDAR[o.t] ?? [2, TABLA_R, true]) : [2, TABLA_R, true];
-    // La casilla de hoy sigue ocupada mientras se busca: el lugar nuevo es otro.
-    const to = this.lugar(near, rmin, rmax, wall, o ? o.t : OBJ_TABLA);
+    // La casilla de hoy sigue ocupada mientras se busca: el lugar nuevo es otro. La pieza de una sala, en su sala.
+    const propio = o && this.mudarHook ? this.mudarHook(o) : -1;
+    const to = propio >= 0 ? propio : this.lugar(near, rmin, rmax, wall, o ? o.t : OBJ_TABLA);
     if (to < 0) return MUDAR_NO.sinLugar;
     if (probar) return null;
     if (o) {
+      const desde = o.pos;
       o.pos = to;
       this.rehacerOcupadas();
+      this.movidoHook?.(o, desde);
     } else this.tabla = to;
     this.version++;
     return null;
@@ -646,14 +672,17 @@ export class Vista {
       if (o.t === OBJ_PIEDRA || o.t === OBJ_TUMBA || this.libre(o.pos) || espera(m.marks[o.pos])) continue;
       const near = hp >= 0 ? hp : o.pos;
       this.ocupadas.delete(o.pos);
-      const to = o.t === OBJ_ESTANTES ? this.lugar(near, 3, 6, true, o.t) : this.lugar(near, 2, TABLA_R, o.t !== OBJ_HORNO, o.t);
+      const propio = this.mudarHook ? this.mudarHook(o) : -1;
+      const to = propio >= 0 ? propio : o.t === OBJ_ESTANTES ? this.lugar(near, 3, 6, true, o.t) : this.lugar(near, 2, TABLA_R, o.t !== OBJ_HORNO, o.t);
       if (to < 0) {
         this.ocupadas.add(o.pos);
         continue;
       }
+      const desde = o.pos;
       o.pos = to;
       this.rehacerOcupadas();
       this.version++;
+      this.movidoHook?.(o, desde);
     }
     // La repisa que quedó pegada a una hoguera (puesta antes de esta regla, o la hoguera llegó después) se aparta si hay
     // otro sitio. Los muebles no se mudan (la elaboración guarda su casilla): solo nacen lejos.
@@ -1115,3 +1144,11 @@ OBJ_FUERA.push(90, 91, 92, 93, 94, 95, 96);
 OBJ_FUERA.push(112, 113, 114, 115, 116, 117);
 /** Fase 11, tramo 11c (src/core/rayo los pone; `OBJ_INDUSTRIA` 100 a 104): dinamo (n = 1 si da), jarras, caseta, lámpara y ventilador (n = 1 encendidos). */
 OBJ_FUERA.push(100, 101, 102, 103, 104);
+
+/**
+ * Salas equipadas, parte 1 (2026-12-25, src/core/systems/salas.ts la pone): una pieza de sala (mesa, banco, lámpara;
+ * n = tinte × 256 + forma × 8 + grado; p = su autor). Se muda dentro de su sala (`mudarHook`) y la sala la sigue
+ * (`movidoHook`). Número alto, como el estante de armas.
+ */
+export const OBJ_SALA = 46;
+OBJ_FUERA.push(OBJ_SALA);

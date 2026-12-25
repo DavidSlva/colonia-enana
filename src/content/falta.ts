@@ -17,6 +17,8 @@ export const FILA: Readonly<Record<FilaId, { icono: string; nombre: string; bien
   cuidar: { icono: "🕯", nombre: "Cuidar", bien: "heridos y muertos" },
   // Autonomía, tramo 6: la obra larga (no entra en el pie "…: bien": no es una necesidad).
   obra: { icono: "🧱", nombre: "Obra larga", bien: "obra larga" },
+  // Salas equipadas, parte 1 (systems/salas.ts): equipar las salas cavadas (no entra en el pie: no es una necesidad).
+  equipar: { icono: "🪑", nombre: "Equipar", bien: "salas equipadas" },
 };
 
 const nivel = (z: number) => (z === 0 ? "la superficie" : `el nivel −${z}`);

@@ -71,9 +71,19 @@ const PCT_SOL = 25;
 export const AUTONOMIA_PERIODO = 50;
 
 /** Tramo 4: las filas de la hoja "Lo que falta", en el orden de siempre (el de la tabla del diseño). */
-export const FILAS: readonly FilaId[] = ["comer", "beber", "dormir", "piedra", "defensa", "crecer", "cuidar", "obra"];
+export const FILAS: readonly FilaId[] = ["comer", "beber", "dormir", "piedra", "defensa", "crecer", "cuidar", "obra", "equipar"];
 /** Las que se pueden parar (Beber y Defensa no: cavar hacia el agua es tuyo y defenderse lo hacen siempre). */
-export const PARABLES: ReadonlySet<FilaId> = new Set<FilaId>(["comer", "dormir", "piedra", "crecer", "cuidar", "obra"]);
+export const PARABLES: ReadonlySet<FilaId> = new Set<FilaId>(["comer", "dormir", "piedra", "crecer", "cuidar", "obra", "equipar"]);
+
+/**
+ * Salas equipadas, parte 1 (systems/salas.ts la pone al instalarse; sin ella, la fila "Equipar" no aparece): la causa,
+ * lo que hacen, dónde, sus casillas y Parar.
+ */
+export interface EquiparHoja {
+  fila(): { falta: boolean; causa: string; hacen: string; nota: string; pos: number } | null;
+  casillas(): number[];
+  parar(on: boolean): void;
+}
 
 /**
  * Autonomía, tramo 6: lo que la hoja lee de la obra larga (lo pone systems/obras-grandes.ts al instalarse; sin él, la
@@ -140,6 +150,8 @@ export class Autonomia3 {
   obraHoja: ObraLargaHoja | null = null;
   /** La pesca por su cuenta (systems/pesca-sola.ts): dónde pescan solos, para la fila Comer (sin guardar). */
   pescaHoja: (() => { texto: string; pos: number } | null) | null = null;
+  /** Salas equipadas: la fila "Equipar" (sin guardar). */
+  salasHoja: EquiparHoja | null = null;
   subidas: FilaId[] = [];
   private guardado = false;
 
@@ -379,6 +391,7 @@ export class Autonomia3 {
     cavaOf(this.sim)?.pararFila(f);
     if (f === "dormir") obrasOf(this.sim)?.soltarCamas();
     if (f === "obra") this.obraHoja?.parar(true);
+    if (f === "equipar") this.salasHoja?.parar(true);
     this.registrarGuardado();
     this.sim.say(FALTA.toast.parar(FILA[f].nombre));
     return true;
@@ -387,6 +400,7 @@ export class Autonomia3 {
   soltar(f: FilaId): boolean {
     if (!this.paradas.delete(f)) return false;
     if (f === "obra") this.obraHoja?.parar(false);
+    if (f === "equipar") this.salasHoja?.parar(false);
     this.sim.say(FALTA.toast.soltar(FILA[f].nombre));
     return true;
   }
@@ -435,6 +449,7 @@ export class Autonomia3 {
     if (cv) for (const s of cv.abiertasDe(f)) out.push(...s.celdas);
     if (f === "dormir") out.push(...(obrasOf(this.sim)?.camasEnObra() ?? []));
     if (f === "obra") out.push(...(this.obraHoja?.casillas() ?? []));
+    if (f === "equipar") out.push(...(this.salasHoja?.casillas() ?? []));
     return out;
   }
 
@@ -516,6 +531,17 @@ export class Autonomia3 {
           hacen = h.texto;
           if (h.pos >= 0) donde = { x: m.xOf(h.pos), y: m.yOf(h.pos), z: m.zOf(h.pos) };
         }
+      } else if (f === "equipar") {
+        // Salas equipadas: como la obra larga, sale solo con el módulo y mientras hay algo que decir.
+        if (!this.salasHoja) continue;
+        const h = this.salasHoja.fila();
+        if (h) {
+          falta = h.falta;
+          causa = h.causa;
+          hacen = h.hacen;
+          nota = h.nota;
+          if (h.pos >= 0) donde = { x: m.xOf(h.pos), y: m.yOf(h.pos), z: m.zOf(h.pos) };
+        }
       } else if (f === "defensa") {
         const quien = defensaOf(sim)?.amenaza() ?? null;
         falta = quien !== null;
@@ -564,7 +590,7 @@ export class Autonomia3 {
       }
       const parada = this.paradas.has(f);
       if (!falta && !hacen && !parada) {
-        if (f !== "obra") bien.push(f);
+        if (f !== "obra" && f !== "equipar") bien.push(f);
         continue;
       }
       filas.push({
