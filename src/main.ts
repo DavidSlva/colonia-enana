@@ -1330,6 +1330,15 @@ function onTileInfo(t: TileMsg): void {
     toast(on ? "🎣 Puesto de pesca: se pesca cuando falta comida." : "Se quitó el puesto de pesca.");
     dlgThing.close();
   });
+  // La pesca por su cuenta: ✕ Quitar, ⊘ No aquí y Permitir sobre un puesto que eligieron ellos.
+  thingBody.querySelectorAll<HTMLButtonElement>('[data-act="pesca-sola"]').forEach((b) =>
+    b.addEventListener("click", () => {
+      const act = b.dataset.do as "quitar" | "noaqui" | "permitir";
+      send({ type: "fish", x: t.x, y: t.y, z: t.z, on: false, act });
+      feedback.emit("ui.tap", {});
+      dlgThing.close();
+    }),
+  );
   // Fase 6b, segunda parte: nasa, pozo, picar con agua detrás, tapar la grieta, quitar o trazar una acequia.
   thingBody.querySelectorAll<HTMLButtonElement>('[data-act="agua"]').forEach((b) =>
     b.addEventListener("click", () => {

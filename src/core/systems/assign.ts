@@ -28,7 +28,7 @@ import type { Sim } from "../sim";
 import type { PathFinder } from "../path";
 import type { Rng } from "../rng";
 import type { SystemsState } from "./state";
-import { NUM_SKILLS, SKILL_AGRICULTURA, worksOnTile, onOrBeside } from "./worktypes";
+import { NUM_SKILLS, SKILL_AGRICULTURA, SKILL_PESCA, worksOnTile, onOrBeside } from "./worktypes";
 import { refreshSpeed } from "./control";
 import { FOLLOW_RANGE } from "../people/life";
 import {
@@ -219,7 +219,8 @@ export class Assigner {
     const open = this.st.jobs.openBySkill;
     const row = a * NUM_SKILLS;
     let any = false;
-    // Comida casi agotada (forage.ts): recolectar vale como prioridad 1 para quien tenga agricultura activada.
+    // Comida casi agotada (forage.ts): recolectar vale como prioridad 1 para quien tenga agricultura activada (y pescar,
+    // para quien tenga la pesca: antes era de la agricultura).
     const urgent = this.st.forageUrgent;
     // Autonomía, tramo 5 (puestos.ts): el oficio del puesto del día vale como prioridad 1; si el jugador le puso un 1 a
     // algún oficio, sus unos ganan y el puesto vale 2. Con 0 no se toca.
@@ -228,7 +229,7 @@ export class Assigner {
     if (pu >= 0) for (let s = 0; s < NUM_SKILLS; s++) if (prio[row + s] === 1) uno = true;
     for (let s = 0; s < NUM_SKILLS; s++) {
       let p = prio[row + s];
-      if (urgent && s === SKILL_AGRICULTURA && p > 0) p = 1;
+      if (urgent && (s === SKILL_AGRICULTURA || s === SKILL_PESCA) && p > 0) p = 1;
       if (s === pu && p > 1) p = uno ? Math.min(p, 2) : 1;
       const ok = open[s] > 0 && (level === 0 ? p > 0 : p === level) && (!people?.canWork || people.canWork(pid, s));
       this.mask[s] = ok ? 1 : 0;

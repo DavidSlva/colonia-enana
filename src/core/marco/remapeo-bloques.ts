@@ -54,6 +54,18 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       r.lista(o.route);
     },
   },
+  // La pesca por su cuenta (systems/pesca-sola.ts): fantasmas [casilla, tick, causa], suyos [casilla, causa], orillas
+  // [casilla, cansancio, descansa], centros vedados y quitados [casilla, día].
+  "pesca-sola": {
+    claves: ["v", "f", "s", "o", "n", "q", "d"],
+    f: (r, o) => {
+      r.filas(o.f, [0]);
+      r.filas(o.s, [0]);
+      r.filas(o.o, [0]);
+      r.lista(o.n);
+      r.filas(o.q, [0]);
+    },
+  },
   "agua-obras": {
     claves: ["v", "nasas", "pozos", "acequias", "brechas", "crecida", "limo", "ask", "askCard", "ok", "firsts", "cisternas"],
     f: (r, o) => {

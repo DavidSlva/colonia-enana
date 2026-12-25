@@ -437,6 +437,7 @@ export const OFICIO: Readonly<Record<string, readonly [string, string]>> = {
   combate: ["guerrero", "guerrera"],
   social: ["hombre de palabra", "mujer de palabra"],
   medicina: ["curandero", "curandera"],
+  pesca: ["pescador", "pescadora"],
 };
 /** Lo mismo que ya se contó volvió a pasar (al final de la frase): {n} "otra vez", "tres veces más". */
 export const BIO_REPITE = [", y pasó {n}.", ", y no fue la única vez: pasó {n}."] as const;

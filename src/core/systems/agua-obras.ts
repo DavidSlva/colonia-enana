@@ -1474,7 +1474,10 @@ export class AguaObras {
     const add = (tipo: number, i: number, e: number) => {
       if (m.zOf(i) === z) out.push(tipo, m.xOf(i), m.yOf(i), e);
     };
-    for (const p of aq.posts) add(AguaObj.Puesto, p, 0);
+    // La pesca por su cuenta (pesca-sola.ts): estado 1 = fantasma (mañana pescan), 2 = la orilla descansa.
+    const ps = aq.pescaHook;
+    for (const p of aq.posts) add(AguaObj.Puesto, p, ps ? ps.estado(p) : 0);
+    if (ps) for (const p of ps.fantasmas()) add(AguaObj.Puesto, p, 1);
     for (const n of this.nasas) add(AguaObj.Nasa, n.pos, !n.built ? 0 : n.fish > 0 ? 2 : 1);
     const sabe = !this.sim.saber || this.sim.saber.has("acequia");
     // Fase 6g, tramo 3: el pozal (1 colgado, 2 sin pozal) en los bits de arriba del estado.

@@ -66,7 +66,7 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
         }
       };
       break;
-    // Fase 6b: demoAgua(caso) ("obras", "aviso", "crecida" o "dia") para revisar el agua.
+    // Fase 6b: demoAgua(caso) ("obras", "aviso", "crecida", "dia", "pesca" o "pesca2") para revisar el agua.
     case "agua":
       w.demoAgua = (caso: string) => send({ type: "demo_agua", caso });
       break;

@@ -582,7 +582,8 @@ export function renderPriorities(
   const conNivel = alive.some((c) => c.levels);
   const table = document.createElement("table");
   if (conNivel) table.className = "niveles";
-  const cols = SKILLS.map((k, i) => [k, i] as const).filter(([, i]) => ACTIVE.has(i));
+  // En el orden de ACTIVE_SKILLS: la pesca (al final de SKILLS) va junto a la agricultura.
+  const cols = ACTIVE_SKILLS.map((i) => [SKILLS[i], i] as const);
   const thead = document.createElement("thead");
   const hr = document.createElement("tr");
   const corner = document.createElement("th");

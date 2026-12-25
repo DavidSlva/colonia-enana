@@ -70,7 +70,8 @@ describe("prioridades", () => {
     people.levels.set(0, [8, 2, 9, 0, 0, 0, 0, 0]);
     const b = smallSim(1, people);
     b.sim.step();
-    expect(prioritiesOf(b.sim, 0)).toEqual([2, 3, 2, 3, 3, 3, 3, 3]);
+    // La pesca (al final) va con la agricultura y no compite por los mejores oficios (decisión "La pesca por su cuenta").
+    expect(prioritiesOf(b.sim, 0)).toEqual([2, 3, 2, 3, 3, 3, 3, 3, 3]);
   });
 
   it("con minería desactivada no excava; al activarla, sí", () => {

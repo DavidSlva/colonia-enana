@@ -1035,7 +1035,7 @@ const OLD_AGE_CAUSE = (DEATH_CAUSES as readonly string[]).indexOf("vejez");
 const CRISIS_ETAPA_BONO = 10;
 const SABER_NAME = new Map(DESCUBRIMIENTOS.map((d) => [d.id, d.name]));
 /** Oficios que dan comida (el artesano que se va con "Lo de todos" es el mejor en otro oficio). */
-const FOOD_SKILLS = new Set(["agricultura", "cocina", "combate"].map((x) => (SKILLS as readonly string[]).indexOf(x)));
+const FOOD_SKILLS = new Set(["agricultura", "cocina", "combate", "pesca"].map((x) => (SKILLS as readonly string[]).indexOf(x)));
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function causeOf(source: string): string {
