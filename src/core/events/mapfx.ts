@@ -9,6 +9,7 @@ import { Mark, Tile, TILE_INFO } from "../map";
 import { Activity } from "../agents";
 import type { Rng } from "../rng";
 import type { EventsCtx } from "./ctx";
+import { vistaGanchos } from "../systems/vista-ganchos";
 
 /** Casillas que pasaron a ser sólidas: mueve a los colonos que estaban ahí. Devuelve las personas movidas. */
 export function evacuate(ctx: EventsCtx, changed: Set<number>): number[] {
@@ -259,7 +260,11 @@ export function hueco(ctx: EventsCtx, actor: number, r: number, rng: Rng): MapFx
   return { tiles: opened, trapped: [] };
 }
 
-/** Setas: hasta 12 matas de hongos en la superficie, cerca de la llegada, ya marcadas para cosechar. */
+/**
+ * Setas: hasta 12 matas de hongos en la superficie, cerca de la llegada, ya marcadas para cosechar. Nunca en la casilla de
+ * un objeto del saber (vista.ts): al dejar de ser suelo el objeto se perdía (decisión de David del 25 dic, autonomía
+ * tramo 1, en docs/decisiones.md). Se pregunta por el gancho de vista, sin importarla (ciclo de imports).
+ */
 const SETAS_MAX = 12;
 export function setas(ctx: EventsCtx, r: number, rng: Rng): MapFxResult {
   const sim = ctx.sim;
@@ -268,12 +273,13 @@ export function setas(ctx: EventsCtx, r: number, rng: Rng): MapFxResult {
   const cy = map.h >> 1;
   const occupied = new Set<number>();
   for (let a = 0; a < sim.agents.count; a++) if (sim.agents.tier[a] !== 0) occupied.add(sim.agents.pos[a]);
+  const vg = vistaGanchos(sim);
   const cand: number[] = [];
   for (let y = cy - r; y <= cy + r; y++)
     for (let x = cx - r; x <= cx + r; x++) {
       if (!map.inBounds(x, y, 0) || (x - cx) ** 2 + (y - cy) ** 2 > r * r) continue;
       const i = map.idx(x, y, 0);
-      if (map.tiles[i] === Tile.Open && map.marks[i] === Mark.None && !occupied.has(i) && map.tiles[i + map.w * map.h] !== Tile.Stair) cand.push(i);
+      if (map.tiles[i] === Tile.Open && map.marks[i] === Mark.None && !occupied.has(i) && map.tiles[i + map.w * map.h] !== Tile.Stair && !vg?.hayObjeto(i)) cand.push(i);
     }
   let n = 0;
   while (n < SETAS_MAX && cand.length > 0) {

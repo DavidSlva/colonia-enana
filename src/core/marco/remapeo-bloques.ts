@@ -88,11 +88,24 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
     },
   },
   cava: {
-    claves: ["v", "salas", "marcadas", "vetadas", "asiNo", "hitos", "dichos", "nextId", "mudaDia", "arriba", "fuera", "fueraAyer", "enComedor", "intentos"],
+    claves: [
+      "v", "salas", "marcadas", "vetadas", "asiNo", "hitos", "dichos", "nextId", "mudaDia", "arriba", "fuera", "fueraAyer", "enComedor", "intentos",
+      "sinLlegar", "tuyas",
+    ],
     f: (r, o) => {
       r.filas(o.salas, [], [10], 11, "salas");
       r.lista(o.marcadas);
       r.filas(o.vetadas, [0]);
+      // Autonomía, tramo 1: las marcas tuyas que nadie alcanza [casilla, desde el tick]; `tuyas` es una cuenta.
+      r.filas(o.sinLlegar, [0]);
+    },
+  },
+  // De quién es cada marca (autonomía, tramo 1; `GameMap.deSistema`, sim.ts): las casillas marcadas por un sistema, en
+  // orden. Renumerar conserva el orden (z, y, x), y al leerlo es un conjunto.
+  marcas: {
+    claves: ["v", "s"],
+    f: (r, o) => {
+      r.lista(o.s);
     },
   },
   comercio: {

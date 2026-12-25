@@ -151,10 +151,16 @@ describe("10a · el Bronce en el núcleo", () => {
     // Llega estaño: la próxima tanda es de bronce y la herramienta sale de bronce.
     sim.apply({ type: "metal", op: "estano", n: 4 });
     mo.lingotes.cobre = 0;
+    // Con estaño sirve: se mira justo después de la primera tanda de bronce, mientras queda estaño (si la fundición lo
+    // gasta todo en los tres días, sin estaño el bronce vuelve a decir lo que falta; eso es otra pregunta).
+    let conEstano: { estano: number; noSirve: string | undefined } | null = null;
     correr(sim, 3, () => {
       mo.lenaDormida = Math.max(mo.lenaDormida, 4);
+      if (!conEstano && mo.estanoUsado > 0) conEstano = { estano: mo.estano(), noSirve: s.views().known.find((k) => k.id === "bronce")!.noSirve };
     });
-    expect(s.views().known.find((k) => k.id === "bronce")!.noSirve).toBeUndefined();
+    expect(conEstano).not.toBeNull();
+    expect(conEstano!.estano).toBeGreaterThanOrEqual(1);
+    expect(conEstano!.noSirve).toBeUndefined();
     expect(mo.lingotes.bronce + (elaboracionOf(sim)!.n > 0 ? 1 : 0)).toBeGreaterThan(0);
     const el = elaboracionOf(sim)!;
     mo.lingotes.bronce = Math.max(1, mo.lingotes.bronce);
@@ -167,6 +173,12 @@ describe("10a · el Bronce en el núcleo", () => {
     expect(pv.extra).toMatch(/bronce/);
     expect(pv.extra).toMatch(/dura más que la piedra/);
     expect(MATERIALES[MAT_BRONCE].dura).toBeGreaterThan(MATERIALES[0].dura);
+    // Sin estaño y con lingotes de bronce, lo que diga que falta va en palabras de pantalla ("estaño", no la clave).
+    mo.estanoUsado = mo.estanoTraido + (sim.mined[Mat.Estano] ?? 0);
+    mo.lingotes.bronce = 1;
+    expect(mo.estano()).toBe(0);
+    const causa = s.sirveCausa("bronce");
+    expect(causa ?? "").not.toMatch(/estano/);
   }, 180_000);
 
   it("guardar y seguir es igual a no guardar con el metal andando", () => {

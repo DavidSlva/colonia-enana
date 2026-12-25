@@ -1036,6 +1036,7 @@ export function installVista(sim: Sim): Vista {
     circulo: () => v.objeto(OBJ_CIRCULO)?.pos ?? -1,
     tumba: (pos, person, digger) => v.tumba(pos, person, digger),
     usar: (id, a, pos) => v.usar(id, a, pos),
+    hayObjeto: (i) => v.objetoEn(i) !== undefined,
   });
   sim.onCommand("brasa", (_s, c: Command) => {
     if (c.type !== "brasa" || !Number.isInteger(c.pos) || c.pos < 0 || c.pos >= sim.map.size) return;
