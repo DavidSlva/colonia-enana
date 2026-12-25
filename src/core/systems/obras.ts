@@ -1850,7 +1850,10 @@ export class Obras {
 
   /**
    * La necesidad de la carta de la hoguera: cuántos adultos duermen en cada nivel (en su lugar o, sin él, donde están)
-   * y, en los niveles sin hoguera encendida, cuántos días seguidos van así (una cuenta por día, al alba).
+   * y, en los niveles sin hoguera encendida, cuántos días seguidos van así (una cuenta por día, al alba). Caos en tres
+   * (David, 2026-12-25, "Vamos con las 3"): también sin ninguna hoguera en la colonia, así la primera la pide la colonia
+   * por la misma carta (antes solo "otra hoguera"; la primera era siempre del jugador). Con hogueras armadas pero todas
+   * apagadas no se pide otra: lo que falta es leña ("El fuego se apagó").
    */
   private contarFrio(v: Vuelta): void {
     const sim = this.sim;
@@ -1863,7 +1866,7 @@ export class Obras {
     const lit = new Set<number>();
     if (sa) for (let h = 0; h < sa.hearthPos.length; h++) if (sa.hearthFuel[h] > 0) lit.add(m.zOf(sa.hearthPos[h]));
     const porZ = new Map<number, number>();
-    if (lit.size)
+    if (lit.size || !sa || sa.hearthPos.length === 0)
       for (let i = 0; i < v.nh; i++) {
         const nm = this.vivos(v, i);
         for (let j = 0; j < nm; j++) {
@@ -2680,7 +2683,7 @@ export class Obras {
     if (hog) {
       // La hoguera aceptada se arma en cuanto hay piedra; la que alguien pisó (una marca, "No aquí") se va.
       if (this.pisada(hog) >= 0 || sim.map.tiles[hog.pos] !== Tile.Open) this.quitarObra(hog);
-      else if (!hog.pide) this.armarHoguera();
+      else if (!hog.pide && sim.tick >= hog.inicio) this.armarHoguera();
     }
     const parado = this.paradoHook?.() ?? false;
     if (parado) this.soltarCamas();
@@ -3258,6 +3261,11 @@ export class Obras {
    * PROPUESTA_HOGUERA.minimo adultos o más sin hoguera encendida, PROPUESTA_HOGUERA.noches días seguidos, pide fuego el
    * mayor de ellos (o el de id menor). El fantasma va en suelo libre cerca de donde duermen. Sí la arma (si hay piedra);
    * Mover elige otro sitio; No: no la piden en un año.
+   *
+   * Caos en tres (2026-12-25): también la PRIMERA (sin ninguna hoguera en la colonia), con su causa propia. Las dos
+   * respetan "¿Cuánto hacen solos?" como dice la tabla "Qué hacen solos" ("otra hoguera": tú o carta hasta Hacen mucho;
+   * solos en Máxima libertad): carta sin pausa (buena, con Sí por defecto) en Preguntan todo, Lo básico y Hacen mucho;
+   * en Máxima libertad, sin carta, una línea en la barra y un día de fantasma antes de armarla.
    */
   private proponerHoguera(): boolean {
     const sim = this.sim;
@@ -3296,6 +3304,9 @@ export class Obras {
     if (who < 0 || n < PROPUESTA_HOGUERA.minimo) return false;
     const cx = Math.floor(sx / n),
       cy = Math.floor(sy / n);
+    let primera = true;
+    for (let h = 0; h < sa.hearthPos.length; h++) if (sa.hearthFuel[h] > 0) primera = false;
+    const solos = this.autonomia === Autonomia.Libertad;
     // El sitio ideal (sitio.ts, Ficha 14): el mejor del cuadrado de 13 × 13 alrededor de sus camas, con el humo, las
     // chispas, el dormitorio, la luz sobre las camas, el abrigo y el plano; aquí solo lo que obras.ts sabe (vetos, alcance).
     const desde = ag.pos[this.n0Of(who)];
@@ -3309,7 +3320,7 @@ export class Obras {
       dueno: who,
       autor: -1,
       dia: sim.tick,
-      inicio: sim.tick,
+      inicio: solos ? sim.tick + FANTASMA_TICKS : sim.tick,
       r1: Regla.Abrigo,
       r2: Regla.Agua,
       quien: who,
@@ -3320,7 +3331,7 @@ export class Obras {
       camas: [at],
       vacia: 0,
       difunto: -1,
-      pide: true,
+      pide: !solos,
       rollo: [],
       ocup: [],
     };
@@ -3329,16 +3340,21 @@ export class Obras {
     this.version++;
     const a = firstName(sim, who);
     const nivel = PROPUESTA_HOGUERA.nivel(z);
+    const causa = primera ? PROPUESTA_HOGUERA.causaPrimera(n, noches) : PROPUESTA_HOGUERA.causa(n, nivel, noches);
+    if (solos) {
+      this.anunciar(PROPUESTA_HOGUERA.solos(a, nivel, causa), at);
+      return true;
+    }
     const pie = !(this.hitos & HITO_CARTA);
     this.hitos |= HITO_CARTA;
     this.hogCard = sim.addCard({
-      title: PROPUESTA_HOGUERA.titulo(a),
-      text: PROPUESTA_HOGUERA.texto(a, nivel, n),
+      title: primera ? PROPUESTA_HOGUERA.tituloPrimera(a) : PROPUESTA_HOGUERA.titulo(a),
+      text: primera ? PROPUESTA_HOGUERA.textoPrimera(a, nivel, n) : PROPUESTA_HOGUERA.texto(a, nivel, n),
       options: PROPUESTA_HOGUERA.opciones.slice(),
       personId: who,
       gravity: "buena",
-      cause: PROPUESTA_HOGUERA.causa(n, nivel, noches),
-      porque: [PROPUESTA_HOGUERA.causa(n, nivel, noches), ...porqueHoguera(elegido.sitio)],
+      cause: causa,
+      porque: [causa, ...porqueHoguera(elegido.sitio)],
       source: "obras:hoguera",
       auto: 0,
       lugar: at,

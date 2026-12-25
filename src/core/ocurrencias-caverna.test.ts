@@ -122,6 +122,11 @@ describe("autonomía, tramo 8: la caverna que abre el mirador (Desquiciado)", ()
 
   it("salen las criaturas de caverna del lugar, con señal dos días antes y su causa", () => {
     const sim = partida(7, "caotico");
+    // La barra guarda solo las últimas 8 líneas: se anota todo lo dicho (caos en tres, 2026-12-25: con la primera
+    // hoguera pedida se dicen más cosas y la línea del daño salía de las 8). Lo que se pide es lo mismo: que se dijo.
+    const dicho: string[] = [];
+    const say = sim.say.bind(sim);
+    sim.say = (t: string) => (dicho.push(t), say(t));
     const o = ocurrenciasOf(sim)!;
     o.pctCav = [0, 100];
     const { act } = escenario(sim);
@@ -141,7 +146,7 @@ describe("autonomía, tramo 8: la caverna que abre el mirador (Desquiciado)", ()
     expect(carta.porque!.join(" ")).toMatch(/rascaban/);
     expect(carta.porque!.join(" ")).toMatch(/Desquiciado/);
     const d = o.danos.find((x) => x.k === "caverna:bichos")!;
-    expect(sim.log.some((l) => l.includes(d.c))).toBe(true);
+    expect(dicho.some((l) => l.includes(d.c))).toBe(true);
     expect(sim.cronica!.facts({ prefijo: "ocurrencia:caverna:bichos" }).length).toBe(1);
     // Llegaron de verdad (aunque después la fauna de siempre las mueva, las cace o se vayan a su grieta).
     expect(carta.text).toMatch(/salió lo que vivía en la caverna/);
