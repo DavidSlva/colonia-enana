@@ -68,6 +68,8 @@ export interface Caida {
   frase: string;
   cadena: Eslabon[];
   lineas: string[];
+  /** (2026-12-25) La caída contada como el último hilo de la crónica; la ruina la cuenta así en la partida siguiente. */
+  relato?: string;
   principal: EslabonK | null;
   ultimo: { nombre: string; causa: string } | null;
   muertosAnio: number;
@@ -225,7 +227,9 @@ export function caidaDe(sim: Sim, como: Caida["como"] = "murieron"): Caida {
       if (dt > ut || (dt === ut && ultimo === null)) (ut = dt), (ultimo = { nombre: sim.names[q] ?? "Alguien", causa: DEATH_CAUSES[p.deathCause[q]] ?? DEATH_CAUSES[0] });
     }
   if (como === "se_fueron") ultimo = null;
-  const legado = legadoDe(sim, causa, { frase, lineas, tumbas, como, ...(cadena.some((e) => e.k === "fuego") ? { fuego: true as const } : {}) }, true);
+  const relatoL = como === "murieron" ? cronicaOf(sim)?.caida() : null;
+  const relato = relatoL && relatoL.length ? relatoL.join(" ") : undefined;
+  const legado = legadoDe(sim, causa, { frase, lineas, tumbas, como, ...(cadena.some((e) => e.k === "fuego") ? { fuego: true as const } : {}), ...(relato ? { relato } : {}) }, true);
   const mundo = worldOf(sim);
   const ciu = ciudadesOf(sim);
   const ciudad = ciu && ciu.ciudades.length > 1 ? ciu.actual : undefined;
@@ -249,6 +253,7 @@ export function caidaDe(sim: Sim, como: Caida["como"] = "murieron"): Caida {
     frase,
     cadena,
     lineas,
+    ...(relato ? { relato } : {}),
     principal,
     ultimo,
     muertosAnio,
@@ -341,7 +346,7 @@ export class CaidasModule {
       glosa: c.glosa,
       linea: `Ciudad de los nuestros; ${c.frase} en el año ${c.anio}.`,
       propio: true,
-      restos: c.lineas.join(" "),
+      restos: c.relato ?? c.lineas.join(" "),
       saber: [],
     }));
   }

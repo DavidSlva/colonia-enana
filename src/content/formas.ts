@@ -375,8 +375,8 @@ export const ELAB = {
   momentoMaestro: (a: string) => `${a} hace la primera pieza de maestro de la colonia`,
   cronicaFina: (a: string, pieza: string) => `${a} talló la primera pieza fina de la colonia: ${pieza}.`,
   cronicaMaestro: (a: string, pieza: string) => `${a} hizo la primera pieza de maestro de la colonia: ${pieza}.`,
-  cronicaPrimera: (a: string, forma: string, nombre: string, trad: string) => `${a} hizo ${forma}: la llamaron ${nombre} («${trad}»).`,
-  cronicaFalta: (estacion: string, que: string) => `El ${estacion} sin ${que}: la repisa estuvo vacía diez días.`,
+  cronicaPrimera: (a: string, forma: string, nombre: string, trad: string) => `${a} hizo ${forma}, y le pusieron por nombre ${nombre} («${trad}»).`,
+  cronicaFalta: (estacion: string, que: string) => `${estacion === "primavera" ? "La" : "El"} ${estacion} sin ${que}: la repisa estuvo vacía diez días.`,
   cronicaRotaMaestro: (a: string, pieza: string) => `Se rompió ${pieza} de ${a}, una pieza de maestro.`,
 
   // ------------------------------------------------------------------ tramo 2 y pendientes del tramo 1
@@ -420,7 +420,7 @@ export const ELAB = {
   marca: "Lleva la marca de su autor en el fondo.",
   estilo: (motivo: string) => `Estilo de la colonia: ${motivo}.`,
   dueno: (who: string) => `Es de ${who}.`,
-  cronicaNombre: (a: string, pieza: string, word: string, trad: string) => `${a} hizo ${pieza}: la llamaron ${word} («${trad}»).`,
+  cronicaNombre: (a: string, pieza: string, word: string, trad: string) => `${a} hizo ${pieza}, y le pusieron por nombre ${word} («${trad}»).`,
   cronicaNombreRota: (pieza: string, word: string) => `Se rompió ${word}, ${pieza}.`,
   // Encargo (S5).
   encargo: (pieza: string, para: string, mejor: boolean) => `${pieza}${para ? ` para ${para}` : ""}${mejor ? " (lo mejor que se pueda)" : ""}`,
@@ -466,7 +466,7 @@ export const ELAB = {
   cronicaPruebaMal: (a: string, grado: string) => `La pieza de prueba de ${a} salió ${grado}; todavía no tiene el título de maestría.`,
   maestroTitulo: (t: string) => `Maestra ${t}`.replace("Maestra tallador", "Maestro tallador").replace("Maestra alfarero", "Maestro alfarero").replace("Maestra costurero", "Maestro costurero").replace("Maestra picapedrero", "Maestro picapedrero"),
   prueba: "Pieza de prueba: queda en el taller con su nombre.",
-  cronicaObraMano: (a: string, pieza: string, word: string, trad: string) => `Con la mano encendida, ${a} hizo ${pieza} y la llamaron ${word} («${trad}»): una obra.`,
+  cronicaObraMano: (a: string, pieza: string, word: string, trad: string) => `Con la mano encendida, ${a} hizo ${pieza}, y le pusieron por nombre ${word} («${trad}»): una obra.`,
   // La obra del arrebato (regla 6): una forma de su familia, con el material de su oficio.
   obraArrebato: (pieza: string) => `Obra de un arrebato: ${pieza}.`,
   expuesta: "Está a la vista en el taller: no se gasta ni se presta.",

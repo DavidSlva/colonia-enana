@@ -11,6 +11,8 @@ import { TICKS_PER_DAY, DAYS_PER_SEASON } from "../core/calendar";
 import { CRECIDA_AVISO, CISTERNA_CAP } from "../core/systems/agua-obras";
 import { aireOf } from "../core/systems/aire";
 import { stoneAgeOf } from "../core/systems/stoneage";
+import { pescaSolaOf } from "../core/systems/pesca-sola";
+import { partidaNueva } from "../core/systems/autonomia";
 
 /** Devuelve [x, y, z] donde mirar (o null). */
 export function demoAgua(sim: Sim, caso: string): [number, number, number] | null {
@@ -85,6 +87,23 @@ export function demoAgua(sim: Sim, caso: string): [number, number, number] | nul
     (ob as unknown as { crecidaDay(today: number, year: number): void }).crecidaDay(today, year);
     const v = cr.tiles[0];
     return v === undefined ? null : [m.xOf(v), m.yOf(v), 0];
+  }
+  // La pesca por su cuenta: una charca de 6 × 5 junto al primer colono, "Hacen mucho" y sin comida: eligen la orilla
+  // (un día de fantasma con su causa). Con "pesca2", un día después: ya es su puesto.
+  if (caso === "pesca" || caso === "pesca2") {
+    const ps = pescaSolaOf(sim);
+    if (!ps) return null;
+    for (let y = y0 + 3; y < y0 + 8; y++) for (let x = x0 - 3; x < x0 + 3; x++) if (m.inBounds(x, y, 0)) m.setTile(m.idx(x, y, 0), Tile.Water);
+    partidaNueva(sim);
+    if (sab) {
+      const un = sab.unlocked.bind(sab);
+      sab.unlocked = (k: string) => k === "caza" || un(k);
+    }
+    sim.stock.food = 0;
+    for (let n = 0; n < 150; n++) sim.step();
+    if (caso === "pesca2") for (let n = 0; n < TICKS_PER_DAY; n++) sim.step();
+    const g = ps.fantasmas()[0] ?? [...ps.suyos.keys()][0];
+    return g === undefined ? null : [m.xOf(g), m.yOf(g), 0];
   }
   if (caso === "dia") for (let n = 0; n < TICKS_PER_DAY; n++) sim.step();
   // Fase 6b-3: "aire" (cuarto con humo, chimenea en obra y otra tirando), "cisterna" (llena, a medias y vacía), "baja"

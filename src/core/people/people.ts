@@ -21,7 +21,8 @@ import { Tile, TILE_INFO, CHANGE_LOG_SIZE } from "../map";
 import { nameIndex, firstNameOf } from "../names";
 import type { Rng } from "../rng";
 import { TICKS_PER_DAY, TICKS_PER_YEAR, dateOf, SEASONS } from "../calendar";
-import { SKILLS, SKILL_LABEL, type PeopleAPI, type PersonCard, type Reason, type EventCard, type KinRef, type Lineage } from "./api";
+import { SKILLS, SKILLS_BASE, SKILL_LABEL, type PeopleAPI, type PersonCard, type Reason, type EventCard, type KinRef, type Lineage } from "./api";
+import { conCita } from "./citas";
 import {
   ADULT_AGE,
   BIRTH_SPACING_TICKS,
@@ -146,6 +147,23 @@ export const CORPSE_RANGE = 3;
 const CELL_SHIFT = 2; // celdas de 4×4 para la rejilla social
 const SKILL_SOCIAL = SKILLS.indexOf("social");
 const SKILL_FARM = SKILLS.indexOf("agricultura");
+const SKILL_PESCA = SKILLS.indexOf("pesca");
+/** Columnas con un dato por oficio (se ensancharon al agregar la pesca: formato 4). */
+const SKILL_COLUMNS = new Set(["skill", "xp", "passion", "used"]);
+
+/**
+ * La pesca nace de la agricultura (decisión "La pesca por su cuenta", 2026-12-25): mismo nivel, experiencia, gusto y
+ * último uso. Para quien se crea o nace (sin tirar azar) y para las partidas guardadas antes de que la pesca fuera
+ * oficio (ahí pescar sumaba a la agricultura: lo que sabían de pescar está en ella).
+ */
+function pescaDeCampo(pp: { skill: Uint8Array; xp: Uint32Array; passion: Uint8Array; used: Int32Array }, p: number): void {
+  const a = p * NUM_SKILLS + SKILL_FARM;
+  const b = p * NUM_SKILLS + SKILL_PESCA;
+  pp.skill[b] = pp.skill[a];
+  pp.xp[b] = pp.xp[a];
+  pp.passion[b] = pp.passion[a];
+  pp.used[b] = pp.used[a];
+}
 /** Por debajo de este ánimo se acumula estrés. */
 export const STRESS_MOOD = -10;
 /** Ticks tras una crisis en los que no puede empezar otra. */
@@ -225,7 +243,8 @@ const FORMAT3_COLUMNS = new Set(["sex", "mother", "father", "gen", "pregUntil", 
 export const DEATH_CAUSES = ["causas desconocidas", "hambre", "sus heridas", "un accidente", "vejez", "enfermedad", "frío", "una prueba", "sed", "falta de aire"] as const;
 
 const SAVE_MAGIC = 0x314c5050; // "PPL1"
-const SAVE_FORMAT = 3;
+/** 4: las columnas por oficio llevan la pesca (el 3 y anteriores se leen con SKILLS_BASE oficios). */
+const SAVE_FORMAT = 4;
 const HEADER = 24;
 
 /**
@@ -489,19 +508,22 @@ export class People implements PeopleAPI {
     this.fear[p] = r.int(100) < idiv(110 - brave, 2) ? r.int(FEARS.length) : NO_FEAR;
 
     // Habilidades y pasiones: una pasión mayor, una o dos menores.
+    // Solo los oficios de antes de la pesca tiran el azar (SKILLS_BASE): la pesca nace de la agricultura (mismo nivel,
+    // experiencia y gusto: antes pescar era trabajo de campo), así una partida de siempre sale igual.
     const sb = p * NUM_SKILLS;
-    this.passion[sb + r.int(NUM_SKILLS)] = 2;
+    this.passion[sb + r.int(SKILLS_BASE)] = 2;
     for (let k = 1 + r.int(2); k > 0; k--) {
-      const s = r.int(NUM_SKILLS);
+      const s = r.int(SKILLS_BASE);
       if (this.passion[sb + s] === 0) this.passion[sb + s] = 1;
     }
     const yearsBonus = idiv(this.age0[p] - 20, 15);
-    for (let s = 0; s < NUM_SKILLS; s++) {
+    for (let s = 0; s < SKILLS_BASE; s++) {
       const lv = r.int(3) + (r.int(3) === 0 ? yearsBonus : 0) + this.passion[sb + s] * (1 + r.int(3));
       this.skill[sb + s] = Math.min(12, lv);
       this.xp[sb + s] = r.int(xpForLevel(this.skill[sb + s])) * 100;
       this.used[sb + s] = sim.tick;
     }
+    pescaDeCampo(this, p);
 
     // Meta de vida, ponderada por valores y rasgos. Sin metas que ya llega cumplidas (REV2-07).
     this.goal[p] = this.pickGoal(p, r, this.skill[sb + SKILL_FARM] >= GOAL_FARM_LEVEL ? "tierra" : null);
@@ -1423,7 +1445,7 @@ export class People implements PeopleAPI {
     const sim = this.sim;
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Pareja, i: 1, a: Math.min(p, q), b: Math.max(p, q) });
     if (sim.agents.alive <= CARD_POP_LIMIT)
-      sim.addCard({ title: "Nueva pareja", text: `${sim.names[p]} y ${sim.names[q]} se buscan a todas horas. Ahora son pareja.`, options: [], personId: p, gravity: "buena" });
+      sim.addCard({ title: "Nueva pareja", text: `${sim.names[p]} y ${sim.names[q]} se buscan a todas horas. Ahora son pareja.`, options: [], personId: p, gravity: "buena", ...conCita(sim, p, q, undefined, undefined, false) });
     sim.say(`${sim.names[p]} y ${sim.names[q]} son pareja.`);
     for (const x of [p, q]) if (GOALS[this.goal[x]].check === "pareja") this.completeGoal(x);
   }
@@ -1549,7 +1571,7 @@ export class People implements PeopleAPI {
     if (!this.valid(id)) return true;
     const age = this.ageOf(id);
     if (age >= ADULT_AGE) return true;
-    return age >= CHILD_WORK_AGE && skill === SKILL_FARM;
+    return age >= CHILD_WORK_AGE && (skill === SKILL_FARM || skill === SKILL_PESCA);
   }
 
   /** Pareja viva (persona) o -1. */
@@ -2219,7 +2241,7 @@ export class People implements PeopleAPI {
     // Pasiones: cada pasión de un padre pasa con 40 %; si no queda ninguna mayor, nace una propia.
     const sb = p * NUM_SKILLS;
     let major = false;
-    for (let s = 0; s < NUM_SKILLS; s++) {
+    for (let s = 0; s < SKILLS_BASE; s++) {
       const inh = Math.max(this.passion[m * NUM_SKILLS + s], this.passion[fa * NUM_SKILLS + s]);
       this.passion[sb + s] = inh > 0 && r.int(100) < 40 ? (r.int(100) < 40 ? inh : 1) : 0;
       if (this.passion[sb + s] === 2) major = true;
@@ -2227,7 +2249,8 @@ export class People implements PeopleAPI {
       this.xp[sb + s] = 0;
       this.used[sb + s] = tick;
     }
-    if (!major) this.passion[sb + r.int(NUM_SKILLS)] = 2;
+    if (!major) this.passion[sb + r.int(SKILLS_BASE)] = 2;
+    pescaDeCampo(this, p);
 
     this.goal[p] = this.pickGoal(p, r, null);
     this.goalDone[p] = 0;
@@ -2302,7 +2325,8 @@ export class People implements PeopleAPI {
       if (near.length === 0) continue;
       let mainTeacher = -1;
       let mainGain = 0;
-      for (let s = 0; s < NUM_SKILLS; s++) {
+      // La pesca no se enseña de oído: se aprende pescando (y así los niños crecen igual que antes de ser oficio).
+      for (let s = 0; s < SKILLS_BASE; s++) {
         let best = -1;
         let bl = 0;
         for (const q of near) {
@@ -2521,7 +2545,7 @@ export class People implements PeopleAPI {
   /**
    * Formato PPL1 (cabecera little-endian; las columnas se copian con el orden de bytes de la
    * plataforma, little-endian en todos los teléfonos y PC actuales):
-   *   u32 magia "PPL1" · u32 formato (3; el 2 se lee sin las columnas de vida y el 1 además sin las de muerte) · u32 count · i8[12] cultura (10 + relleno)
+   *   u32 magia "PPL1" · u32 formato (4; el 3 se lee con las columnas por oficio sin la pesca, el 2 además sin las columnas de vida y el 1 además sin las de muerte) · u32 count · i8[12] cultura (10 + relleno)
    *   por cada columna de COLUMNS, en orden: u32 bytes · datos (count × paso × tamaño) · relleno a 4
    * El azar ("personas") vive en sim.rngs y lo guarda save.ts. agentOf y la rejilla se reconstruyen.
    */
@@ -2566,10 +2590,18 @@ export class People implements PeopleAPI {
       if (fmt < 3 && FORMAT3_COLUMNS.has(name)) continue; // sin datos de vida: se deducen abajo
       const bytes = dv.getUint32(o, true);
       o += 4;
-      if (bytes !== count * stride * Ctor.BYTES_PER_ELEMENT || o + bytes > buf.byteLength) throw new Error("Datos de personas dañados.");
-      new Uint8Array(self[name].buffer, 0, bytes).set(new Uint8Array(buf, o, bytes));
+      // Formato 3 o anterior: las columnas por oficio tienen SKILLS_BASE datos por persona (sin la pesca).
+      const viejo = fmt < 4 && SKILL_COLUMNS.has(name);
+      const paso = viejo ? SKILLS_BASE : stride;
+      if (bytes !== count * paso * Ctor.BYTES_PER_ELEMENT || o + bytes > buf.byteLength) throw new Error("Datos de personas dañados.");
+      if (viejo) {
+        const src = new (Ctor as unknown as { new (b: ArrayBuffer): Arr })(buf.slice(o, o + bytes));
+        const dst = self[name];
+        for (let p = 0; p < count; p++) for (let s = 0; s < SKILLS_BASE; s++) dst[p * stride + s] = src[p * SKILLS_BASE + s];
+      } else new Uint8Array(self[name].buffer, 0, bytes).set(new Uint8Array(buf, o, bytes));
       o += (bytes + 3) & ~3;
     }
+    if (fmt < 4) for (let p = 0; p < count; p++) pescaDeCampo(pp, p);
     if (fmt < 3) {
       // Partida de antes de la fase 3: todos son fundadores; el sexo sale del nombre (o de la paridad del id)
       // y la etapa actual se toma como ya anunciada.
@@ -2611,6 +2643,8 @@ export class People implements PeopleAPI {
       if (!arr || !v) continue;
       const stride = arr.length / this.capacity;
       for (let i = 0; i < Math.min(stride, v.length); i++) arr[p * stride + i] = v[i];
+      // Quien viajó guardado antes de que la pesca fuera oficio: su pesca nace de su agricultura.
+      if (SKILL_COLUMNS.has(c) && v.length === SKILLS_BASE && stride === NUM_SKILLS) arr[p * stride + SKILL_PESCA] = v[SKILL_FARM];
     }
   }
 

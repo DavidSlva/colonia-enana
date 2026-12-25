@@ -34,7 +34,7 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
       { tipo: "animo", a: "a", etiqueta: "Talló algo propio", valor: 6, dias: 2 },
       { tipo: "animo", a: "otros", etiqueta: "Vio la figura de {a.nombre}", valor: 2, dias: 1 },
     ],
-    cronica: "{a.nombre} talló otra figura; ya hay varias mirando desde los nichos.",
+    cronica: "{a.nombre} talló otra figura; ya había varias mirando desde los nichos.",
     importancia: 1,
     primeraVez: { cronica: "{a.nombre} talló la primera figura de la colonia." },
   },
@@ -109,6 +109,9 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     titulo: "Palabras de más",
     texto: "{a.nombre} acusa a {b.nombre} de comer más de su parte. Se gritan junto al fuego y los demás no saben a quién mirar.",
     causa: "{a.nombre} anda con el ánimo por el suelo y busca a quién culpar.",
+    sinFuego: {
+      texto: "{a.nombre} acusa a {b.nombre} de comer más de su parte. Se gritan en medio de la galería y los demás no saben a quién mirar.",
+    },
     opciones: [
       {
         texto: "Que {c.nombre} medie",
@@ -536,6 +539,14 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     titulo: "Huesos de piedra",
     texto: "En la roca partida aparece el dibujo de un animal que nadie conoce, enroscado como si durmiera. {a.nombre} no puede dejar de mirarlo.",
     causa: "La roca de este nivel es muy vieja y guarda formas de otros tiempos.",
+    sinFuego: {
+      opciones: {
+        0: {
+          resultado: "La piedra quedó en un rincón de la casa. Algunos ya le hablan.",
+          cronica: "La piedra quedó en un rincón de la casa, y algunos empezaron a hablarle.",
+        },
+      },
+    },
     opciones: [
       {
         texto: "Guardarlo como reliquia",
@@ -568,6 +579,9 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     titulo: "Poco para tantos",
     texto: "Queda comida para muy pocos días. Alrededor del fuego, todos miran la olla y nadie quiere servirse primero.",
     causa: "Hay menos de dos raciones por colono y los huertos no alcanzan.",
+    sinFuego: {
+      texto: "Queda comida para muy pocos días. Alrededor de la olla, todos miran y nadie quiere servirse primero.",
+    },
     opciones: [
       {
         texto: "Partes iguales",
@@ -611,6 +625,11 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
       { tipo: "contarRelatos", a: "a" },
     ],
     cronica: "{a.nombre} contó la historia del viejo clan junto al fuego.",
+    sinFuego: {
+      titulo: "Cuentos en la oscuridad",
+      texto: "Con la panza llena, {a.nombre} contó cómo era la vieja casa del clan. No había fuego, pero nadie se fue a dormir hasta muy entrada la noche.",
+      cronica: "{a.nombre} contó a oscuras la historia del viejo clan.",
+    },
     importancia: 1,
   },
   {
@@ -659,6 +678,10 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     titulo: "El consejo del fuego",
     texto: "{a.nombre}, la voz más vieja de la colonia, junta a todos. «¿Qué queremos ser aquí?», pregunta, y espera.",
     causa: "La colonia ya pasó sus primeros días y quiere un rumbo.",
+    sinFuego: {
+      titulo: "El consejo de la roca",
+      cronica: "En el consejo de la roca, la colonia eligió su rumbo.",
+    },
     opciones: [
       {
         texto: "Cavar más hondo",
@@ -694,6 +717,14 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     titulo: "La primera tumba",
     texto: "Es la primera muerte de la colonia. Nadie sabe bien qué hacer con el cuerpo, y todos miran a todos.",
     causa: "Murió alguien y la colonia todavía no tiene costumbres para despedir.",
+    sinFuego: {
+      opciones: {
+        2: {
+          resultado: "Desde hoy, la ceniza de los muertos se guarda en una vasija, en lo hondo de la casa.",
+          cronica: "Desde entonces, la ceniza de los muertos se guarda en una vasija, en lo hondo de la casa.",
+        },
+      },
+    },
     opciones: [
       {
         texto: "Enterrar en la roca",
@@ -749,6 +780,11 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
       },
     ],
     cronica: "Un forastero llegó siguiendo el humo.",
+    sinFuego: {
+      texto: "Alguien sube la ladera con un bulto al hombro: un enano solo, flaco y cansado. Vio gente trabajando la roca y pide un lugar entre ellos.",
+      causa: "Desde lejos se ve gente en la roca y la colonia tiene comida de sobra.",
+      cronica: "Un forastero subió la ladera y pidió un lugar.",
+    },
     importancia: 2,
   },
   {
@@ -813,6 +849,15 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     titulo: "Gente de otro clan",
     texto: "Por el camino del valle sube un grupo de un clan vecino: su veta se agotó. Vieron el humo, saben que aquí sobra comida y preguntan si hay lugar para ellos.",
     causa: "La colonia prospera, tiene lugar libre y le faltan familias jóvenes que la hagan crecer.",
+    sinFuego: {
+      texto: "Por el camino del valle sube un grupo de un clan vecino: su veta se agotó. Oyeron que aquí sobra comida y preguntan si hay lugar para ellos.",
+      opciones: {
+        0: {
+          resultado: "{llegaron} del clan vecino. Esta noche hay caras nuevas en la colonia.",
+          cronica: "La colonia les abrió la puerta, y esa noche hubo caras nuevas en la casa.",
+        },
+      },
+    },
     opciones: [
       {
         texto: "Recibirlos",
@@ -938,6 +983,11 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     titulo: "La voz de los viejos",
     texto: "Cuando baja el fuego, {a.nombre} cuenta otra vez {relato}. Los jóvenes ya se lo saben de memoria y lo corrigen en cada detalle.",
     causa: "{a.nombre} es de los mayores y sabe ese relato mejor que nadie.",
+    sinFuego: {
+      texto: "Cuando cae la noche, {a.nombre} cuenta otra vez {relato}. Los jóvenes ya se lo saben de memoria y lo corrigen en cada detalle.",
+      cronica: "{a.nombre} contó {relato} a los más jóvenes.",
+      etiquetas: { "Escuchó a los viejos junto al fuego": "Escuchó a los viejos contar" },
+    },
     efectos: [
       { tipo: "contarRelatos", a: "a" },
       { tipo: "experiencia", a: "a", oficio: "social", xp: 150 },
@@ -1150,6 +1200,9 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     titulo: "El enojo de {espiritu}",
     texto: "Los creyentes cuchichean: las últimas desgracias son obra de {espiritu}. {a.nombre} ya no duerme y pide un rito antes de que pase algo peor.",
     causa: "Hubo malas señales seguidas y los creyentes se las atribuyen a {espiritu}.",
+    sinFuego: {
+      opciones: { 0: { resultado: "Todos se juntaron a oscuras para el rito. Los creyentes durmieron en paz." } },
+    },
     opciones: [
       {
         texto: "Hacer un rito (−4 comida)",
@@ -1217,6 +1270,9 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     titulo: "Un sueño con dueño",
     texto: "{a.nombre} despertó contando que {espiritu} le habló en sueños. Repite cada palabra en voz alta para no olvidarla.",
     causa: "{a.nombre} tiene una imaginación inquieta y anoche durmió mal.",
+    sinFuego: {
+      opciones: { 0: { texto: "Escucharlo entre todos" } },
+    },
     opciones: [
       {
         texto: "Escucharlo junto al fuego",
@@ -1388,6 +1444,9 @@ export const EVENTOS_ERA1: readonly EventoPlantilla[] = [
     titulo: "Una piedra hueca",
     texto: "{a.nombre} partió una roca redonda y adentro había cristales. La pasa de mano en mano y la luz del fuego se mete en ella.",
     causa: "En la roca de este nivel se forman huecos con cristales.",
+    sinFuego: {
+      texto: "{a.nombre} partió una roca redonda y adentro había cristales. La pasa de mano en mano y la poca luz que hay se mete en ella.",
+    },
     opciones: [
       {
         texto: "Dejarla para {espiritu}",

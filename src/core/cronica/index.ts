@@ -34,12 +34,13 @@ import { METAS } from "../events/goals";
 import { loreOf } from "../lore";
 import { erasOf } from "../eras";
 import { ERAS_DEF } from "../../content/eras";
-import { CRONICA_BLOB, HechoTipo, type BiografiaView, type CapituloView, type ConsultaHechos, type CronicaApi, type Hecho, type HechoView, type LenguaApi, type MitoView, type RelatoView } from "./api";
+import { CRONICA_BLOB, HechoTipo, LLEGADA_SIN_FUEGO, type BiografiaView, type CapituloView, type ConsultaHechos, type CronicaApi, type Hecho, type HechoView, type LenguaApi, type MitoView, type RelatoView } from "./api";
 import { HechoStore, NONE, STORE_FORMAT, type StoreBlob } from "./store";
 import { Lector } from "./texto";
 
 export { HechoStore } from "./store";
-export const CRONICA_FORMAT = 1;
+/** 2 (2026-12-25, hilos): el registro guarda la causa de cada hecho (StoreBlob.w). El 1 carga sin causas. */
+export const CRONICA_FORMAT = 2;
 /** Causas de muerte (n de un hecho Muerte): las mismas de People, en el mismo orden. */
 export const CAUSAS = DEATH_CAUSES;
 /** Colonia chica: hasta aquí, cada nacimiento, pareja, llegada o muerte es notable (2). */
@@ -175,6 +176,9 @@ export class Cronica implements CronicaApi {
     const sim = this.sim;
     if (h.t === undefined || h.t === null) h = { ...h, t: sim.tick };
     if (h.c === undefined && this.ciudad > 0) h = { ...h, c: this.ciudad };
+    // Cimiento 16: quien llega ahora sin ninguna hoguera encendida no llegó "siguiendo el humo" (solo lee el gancho).
+    if (h.k === HechoTipo.Llegada && h.a !== undefined && h.a >= 0 && h.n === undefined && h.t === sim.tick && eventsOf(sim)?.ctx.hooks.litHearth?.() === false)
+      h = { ...h, n: LLEGADA_SIN_FUEGO };
     let i: number = h.i;
     const small = sim.agents.alive <= SMALL_COLONY;
     const pe = this.people;
@@ -220,7 +224,8 @@ export class Cronica implements CronicaApi {
         }
     }
     if (i !== h.i) h = { ...h, i: Math.max(1, i) as 1 | 2 | 3 };
-    this.store.push(h);
+    const row = this.store.push(h);
+    if (h.w === undefined) this.causaPendiente(row, h);
     if (h.i >= 2) {
       this.markNotable(h.a ?? -1, h.b ?? -1);
       this.nver++;
@@ -243,6 +248,53 @@ export class Cronica implements CronicaApi {
     if (ps.length > 1) h.b = ps[1];
     classify(this.sim, id, text, h);
     this.record(h);
+  }
+
+  // ------------------------------------------------------------------ causas (hilos, 2026-12-25)
+
+  /** Cartas con causa mostradas en este tick que todavía no encontraron su hecho. Derivado del momento: no se guarda. */
+  private cartas: { t: number; p: number; src: string; w: string }[] = [];
+  /** Las cartas que esperan su hecho no pasan de un tick (ni de una orden): así guardar y seguir es igual. */
+  soltarCartas(): void {
+    if (this.cartas.length) this.cartas.length = 0;
+  }
+
+  /**
+   * Una carta con "¿Por qué?" se mostró: su causa va al hecho del mismo tick que la explica (la misma persona, o la misma
+   * plantilla del director). Si el hecho todavía no se anotó, queda esperando hasta que pase el tick. Solo texto: la
+   * partida no cambia.
+   */
+  cartaMostrada(card: { cause?: string; personId?: number; source?: string }): void {
+    const w = card.cause?.trim();
+    if (!w) return;
+    const t = this.sim.tick;
+    const p = card.personId ?? -1;
+    const src = card.source ?? "";
+    const st = this.store;
+    for (let r = st.len - 1; r >= 0 && st.t[r] === t; r--) if (st.w[r] < 0 && this.calza(r, p, src)) {
+      if (st.setCause(r, w)) this.ver++;
+      return;
+    }
+    this.cartas = this.cartas.filter((c) => c.t === t);
+    this.cartas.push({ t, p, src, w });
+  }
+
+  private calza(r: number, p: number, src: string): boolean {
+    const st = this.store;
+    if (src && st.s[r] >= 0 && st.getStr(st.s[r]) === src) return true;
+    return p >= 0 && (st.a[r] === p || st.b[r] === p) && st.k[r] !== HechoTipo.Nacimiento;
+  }
+
+  private causaPendiente(r: number, h: Hecho): void {
+    if (!this.cartas.length) return;
+    if (this.cartas[0].t !== h.t) {
+      this.cartas = this.cartas.filter((c) => c.t === h.t);
+      if (!this.cartas.length) return;
+    }
+    const j = this.cartas.findIndex((c) => this.calza(r, c.p, c.src));
+    if (j < 0) return;
+    this.store.setCause(r, this.cartas[j].w);
+    this.cartas.splice(j, 1);
   }
 
   // ------------------------------------------------------------------ sistema diario
@@ -297,6 +349,19 @@ export class Cronica implements CronicaApi {
     this.version();
     return this.lector.biography(person);
   }
+  /**
+   * (Caída, 2026-12-25) El último hilo de una colonia caída en frases: de dónde venían, qué se decidió, quién cayó
+   * primero y quién fue el último, y qué queda en pie. null si queda alguien vivo. Solo lee.
+   */
+  caida(): string[] | null {
+    return this.lector.caidaTexto();
+  }
+
+  /** (Hilos) Filas que el Relato de ese capítulo cuenta con frase propia: para medir que lo importante no quede fuera. */
+  contados(chapterId: number): Set<number> {
+    return this.lector.contados(chapterId);
+  }
+
   myths(): MitoView[] {
     this.version();
     return this.lector.myths();
@@ -413,7 +478,7 @@ export function parseCronicaBlob(buf: ArrayBuffer): { w: Watch; store: HechoStor
   }
   if (o && typeof o.f === "number" && o.f > CRONICA_FORMAT) throw new LoadError(NEWER_SAVE, `crónica: formato ${o.f}, este usa el ${CRONICA_FORMAT}`);
   if (o?.h && typeof o.h.f === "number" && o.h.f > STORE_FORMAT) throw new LoadError(NEWER_SAVE, `crónica: registro ${o.h.f}`);
-  if (!o || o.f !== CRONICA_FORMAT || !o.h || !o.w) throw new Error(`Bloque de la crónica de otro formato (${String(o?.f)}).`);
+  if (!o || (o.f !== CRONICA_FORMAT && o.f !== 1) || !o.h || !o.w) throw new Error(`Bloque de la crónica de otro formato (${String(o?.f)}).`);
   return { w: { ...newWatch(), ...o.w }, store: HechoStore.fromBlob(o.h) };
 }
 
@@ -431,6 +496,14 @@ export function installCronica(sim: Sim): Cronica {
   }
   modules.set(sim, mod);
   sim.cronica = mod;
+  // La causa que ya sabe la carta (hilos): se envuelve addCard de esta partida, sin tocar lo que hace.
+  const addCard = sim.addCard.bind(sim);
+  sim.addCard = (card) => {
+    const id = addCard(card);
+    mod.cartaMostrada(card);
+    return id;
+  };
+  sim.settleHooks.push(() => mod.soltarCartas());
   sim.addSystem({ name: "cronica", period: TICKS_PER_DAY, offset: SYSTEM_OFFSET, run: () => mod.daily() });
   sim.saveHooks.set(CRONICA_BLOB, () => mod.serialize());
   return mod;
@@ -518,3 +591,4 @@ function countFounders(pe: People): number {
   for (let p = 0; p < pe.count; p++) if (pe.mother[p] === 0 && pe.born[p] <= 0) n++;
   return n;
 }
+

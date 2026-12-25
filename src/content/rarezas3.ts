@@ -314,7 +314,7 @@ export const TX = {
   huyo: {
     causaCede: (b: string) => `En ${b} los nuestros cedieron.`,
     causaGuardia: (n: string) => `${n} estaba en la guardia, en el frente.`,
-    causaMiedo: (n: string, v: number) => `${n} es temeroso (valentía ${v} de 100).`,
+    causaMiedo: (n: string, _v: number) => `A ${n} le falta valor: se asusta con poco.`,
     titulo: (n: string) => `${n} huyó`,
     texto: (n: string, ep: string) =>
       `Cuando el frente se rompió, ${n} no corrió a la boca: corrió al monte. No volvió con los demás. Ya le dicen ${ep}.`,
@@ -341,7 +341,7 @@ export const TX = {
   // ------------------------------------------------------------------ el caído que curamos
   caido: {
     causaCurados: (n: number, c: string, y: number) => `En el ${anio(y)} curamos a ${n} caídos de los ${c} y los devolvimos.`,
-    causaPaz: (c: string, g: number) => `Hoy los ${c} no están en guerra con nosotros (ganas ${g}).`,
+    causaPaz: (c: string, _g: number) => `Hoy los ${c} no están en guerra con nosotros.`,
     causaGuerra: (c: string) => `Hoy los ${c} están en guerra con nosotros.`,
     causaGanas: (c: string, g: number) => `Los ${c} afilan hachas: sus ganas están en ${g}.`,
     tituloRegalo: "El caído que curamos",

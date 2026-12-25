@@ -84,7 +84,7 @@ describe("auditoría fase 2: entierros (#8)", () => {
   });
 
   it("los oficios activos son minería, agricultura (recolección, REV2-01), construcción y los de la fase 3 (cocina, artesanía, combate)", () => {
-    expect([...ACTIVE_SKILLS].sort()).toEqual([SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, 3, 4, 5, 7].sort()); // 7: medicina (enfermería E1)
+    expect([...ACTIVE_SKILLS].sort()).toEqual([SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, 3, 4, 5, 7, 8].sort()); // 7: medicina (enfermería E1); 8: pesca (oficio propio desde "La pesca por su cuenta")
   });
 
   it("entierro determinista: misma semilla, mismo resultado", () => {

@@ -10,6 +10,8 @@ import { METRIC_CHUNK_FIELDS } from "../events/metrics";
 import type { Sim } from "../sim";
 import { liveRegister } from "../vivo";
 import type { SystemsState } from "./state";
+import { NUM_SKILLS, SKILL_AGRICULTURA, SKILL_PESCA, skillOfMark } from "./worktypes";
+import { SKILLS_BASE } from "../people/api";
 import type { Assigner } from "./assign";
 import type { Flight } from "./flight";
 import type { Forager } from "./forage";
@@ -62,9 +64,15 @@ export function registerLiveState(sim: Sim, p: LiveParts): void {
       j.jobAt.fill(-1);
       for (let id = 0; id < j.high; id++) if (j.target[id] >= 0) j.jobAt[j.target[id]] = id;
       st.syncedTierVersion = -1;
+      pescaEnLoViejo(st);
     },
   );
-  liveRegister(sim, "asignacion", p.assigner, { refs: MODULE_REFS });
+  liveRegister(sim, "asignacion", p.assigner, { refs: MODULE_REFS }, () => {
+    // La pesca por su cuenta: la máscara por oficio de una partida de antes de la pesca es más corta (se rehace en cada
+    // búsqueda: basta con el largo).
+    const as = p.assigner as unknown as { mask: Uint8Array };
+    if (as.mask.length < NUM_SKILLS) as.mask = new Uint8Array(NUM_SKILLS);
+  });
   liveRegister(sim, "huida", p.flight, { refs: MODULE_REFS });
   liveRegister(sim, "recoleccion", p.forager, { refs: MODULE_REFS });
   liveRegister(sim, "acceso", p.reach, { refs: MODULE_REFS });
@@ -88,5 +96,32 @@ export function registerLiveState(sim: Sim, p: LiveParts): void {
     );
     liveRegister(sim, "eventos.director", ev.director, { refs: ["ctx", "rng"], skip: ["yearTick", "yearLen", "yearCount"] });
     liveRegister(sim, "eventos.encargos", ev.goals, { refs: ["ctx", "rng"] });
+  }
+}
+
+/**
+ * La pesca por su cuenta (2026-12-25): una partida guardada antes de que la pesca fuera oficio trae las prioridades y
+ * los trabajos abiertos por oficio con SKILLS_BASE columnas. Las prioridades se ensanchan (la pesca, con la de la
+ * agricultura, como en el bloque "sistemas") y los trabajos de pescar y de la nasa pasan a la pesca.
+ */
+function pescaEnLoViejo(st: SystemsState): void {
+  const ex = st.extra;
+  if (ex.capacity > 0 && ex.prio.length === ex.capacity * SKILLS_BASE) {
+    const prio = new Uint8Array(ex.capacity * NUM_SKILLS);
+    for (let a = 0; a < ex.capacity; a++) {
+      prio.set(ex.prio.subarray(a * SKILLS_BASE, (a + 1) * SKILLS_BASE), a * NUM_SKILLS);
+      prio[a * NUM_SKILLS + SKILL_PESCA] = prio[a * NUM_SKILLS + SKILL_AGRICULTURA];
+    }
+    ex.prio = prio;
+  }
+  const j = st.jobs;
+  if (j.openBySkill.length < NUM_SKILLS) {
+    const open = new Int32Array(NUM_SKILLS);
+    for (let id = 0; id < j.high; id++) {
+      if (j.target[id] < 0) continue;
+      j.skill[id] = skillOfMark(j.kind[id]);
+      if (j.claim[id] < 0) open[j.skill[id]]++;
+    }
+    (j as { openBySkill: Int32Array }).openBySkill = open;
   }
 }

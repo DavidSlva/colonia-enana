@@ -90,8 +90,11 @@ export type Command =
   | { type: "hunt_species"; species: number; level: number }
   /** Hoguera (systems/stoneage.ts): construir sobre suelo libre (cuesta piedra) o quitarla (remove). */
   | { type: "hearth"; x: number; y: number; z: number; remove?: boolean }
-  /** Pesca (systems/agua.ts, fase 6b): poner (on) o quitar un puesto de pesca en una casilla de agua. */
-  | { type: "fish"; x: number; y: number; z: number; on: boolean }
+  /**
+   * Pesca (systems/agua.ts, fase 6b): poner (on) o quitar un puesto de pesca en una casilla de agua. Con `act`, sobre un
+   * puesto que eligieron ellos (systems/pesca-sola.ts): Quitar, No aquí (no pescan solos cerca) o Permitir.
+   */
+  | { type: "fish"; x: number; y: number; z: number; on: boolean; act?: "quitar" | "noaqui" | "permitir" }
   /**
    * Fase 6a (systems/obras.ts): sobre una obra que la colonia hizo sola, Quitar; "No aquí" prohíbe obras solas alrededor
    * de la casilla y "Permitir" lo deshace. `pos` es el índice 3D de la casilla.

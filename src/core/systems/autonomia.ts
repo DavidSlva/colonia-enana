@@ -148,6 +148,8 @@ export class Autonomia3 {
   paradas = new Set<FilaId>();
   /** Autonomía, tramo 6: la obra larga en la hoja (sin guardar). */
   obraHoja: ObraLargaHoja | null = null;
+  /** La pesca por su cuenta (systems/pesca-sola.ts): dónde pescan solos, para la fila Comer (sin guardar). */
+  pescaHoja: (() => { texto: string; pos: number } | null) | null = null;
   /** Salas equipadas: la fila "Equipar" (sin guardar). */
   salasHoja: EquiparHoja | null = null;
   subidas: FilaId[] = [];
@@ -220,7 +222,7 @@ export class Autonomia3 {
     if (ob && (ob.obraAt(i) || ob.zonaProhibida(i) !== null)) return false;
     if (vistaOf(sim)?.ocupa(i)) return false;
     const zk = zonasOf(sim)?.zonaEn(i) ?? null;
-    if (zk === "noaqui" || zk === "nopasar") return false;
+    if (zk === "noaqui" || zk === "nopasar" || zk === "cantera") return false;
     return true;
   }
 
@@ -506,6 +508,9 @@ export class Autonomia3 {
         falta = hay < need;
         causa = FALTA.causa.piedra(hay, need);
         if (falta && !mucho) nota = FALTA.nota.mucho;
+        // Zona de cantera: tu zona no da hoy (con su causa); sacan la piedra junto a la escalera, como antes.
+        const zc = cv?.canteraZona?.avisoTexto() ?? null;
+        if (zc && mucho) nota = zc;
       } else if (f === "dormir") {
         const n = this.sinCama();
         falta = n > 0;
@@ -568,6 +573,12 @@ export class Autonomia3 {
         donde = { x: m.xOf(i), y: m.yOf(i), z: m.zOf(i) };
       }
       if (f === "comer" && (falta || hacen) && this.contar(f).juntan > 0) hacen = hacen ? `${hacen} · ${FALTA.hacen.juntan}` : FALTA.hacen.juntan;
+      // La pesca por su cuenta: el puesto que eligieron (o el fantasma de mañana), con Ver hasta él.
+      const pesca = f === "comer" && (falta || hacen) ? (this.pescaHoja?.() ?? null) : null;
+      if (pesca) {
+        hacen = hacen ? `${hacen} · ${pesca.texto}` : pesca.texto;
+        if (!donde) donde = { x: m.xOf(pesca.pos), y: m.yOf(pesca.pos), z: m.zOf(pesca.pos) };
+      }
       if (f === "dormir" && ob) {
         const camas = ob.camasEnObra();
         const n = ob.obras.filter((o) => o.estado !== ObraEstado.Hecha && !o.pide).length;

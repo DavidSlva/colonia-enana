@@ -688,6 +688,11 @@ export interface SiteRun {
   ore: number;
   /** Comida guardada más baja vista al final de cada día de invierno (la estrechez del año). */
   minWinterFood: number;
+  /**
+   * Comida guardada por cabeza más baja vista al final de un día de invierno, con los vivos de ese mismo día (decisión
+   * de David del 2026-12-25: cada invierno se mide con sus vivos, no con los del final).
+   */
+  minWinterPerHead: number;
   /** Comida al final de cada año. */
   foodByYear: number[];
   /** Casillas excavadas por material (nombre → cuenta). */
@@ -710,9 +715,13 @@ export interface SiteRun {
 /** Muertes de hambre de una corrida de playSite. */
 export const hungerDeaths = (r: SiteRun): number => r.deaths["hambre"] ?? 0;
 
-/** Pasó hambre: muertes de hambre, días sin comida o un invierno con menos de 5 días de comida guardada. */
+/**
+ * Pasó hambre: muertes de hambre, días sin comida o un invierno con menos de 5 días de comida guardada por cabeza.
+ * Cada día de invierno se compara con los vivos de ese día (decisión de David del 2026-12-25, "Lo de la prueba del
+ * bosque tambien arreglemoslo"); antes, la peor comida de invierno con los vivos del final de la partida.
+ */
 export function suffered(r: SiteRun): boolean {
-  return hungerDeaths(r) > 0 || r.famineDays > 0 || r.minWinterFood < 5 * Math.max(1, r.alive);
+  return hungerDeaths(r) > 0 || r.famineDays > 0 || r.minWinterPerHead < 5;
 }
 
 /**
@@ -749,6 +758,7 @@ export function playSite(
   s.naive = !adapted;
   const days = years * (TICKS_PER_YEAR / TICKS_PER_DAY);
   let minWinterFood = Infinity;
+  let minWinterPerHead = Infinity;
   const foodByYear: number[] = [];
   let extinctAt: number | null = null;
   let famineDays = 0;
@@ -776,7 +786,10 @@ export function playSite(
     keep = Math.min(keep, keepPct(sim));
     if (sim.tick > TICKS_PER_YEAR && sim.stock.food < sim.agents.alive) famineDays++;
     const inYear = sim.tick % TICKS_PER_YEAR;
-    if (inYear > (3 * TICKS_PER_YEAR) / 4 || inYear === 0) minWinterFood = Math.min(minWinterFood, Math.floor(sim.stock.food));
+    if (inYear > (3 * TICKS_PER_YEAR) / 4 || inYear === 0) {
+      minWinterFood = Math.min(minWinterFood, Math.floor(sim.stock.food));
+      minWinterPerHead = Math.min(minWinterPerHead, Math.floor(sim.stock.food) / Math.max(1, sim.agents.alive));
+    }
     if (inYear === 0) foodByYear.push(Math.floor(sim.stock.food));
     if (sim.agents.alive === 0) {
       extinctAt = sim.tick / TICKS_PER_YEAR;
@@ -804,6 +817,7 @@ export function playSite(
     stone: Math.floor(sim.stock.stone),
     ore: Math.floor(sim.stock.ore),
     minWinterFood: minWinterFood === Infinity ? 0 : minWinterFood,
+    minWinterPerHead: minWinterPerHead === Infinity ? 0 : minWinterPerHead,
     foodByYear,
     mined,
     famineDays,

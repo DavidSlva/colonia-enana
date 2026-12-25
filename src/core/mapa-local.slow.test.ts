@@ -43,7 +43,7 @@ const runs = new Map<string, Runs>();
 function line(name: string, kind: string, seed: number, r: SiteRun): string {
   return (
     `${name.padEnd(14)} ${kind} semilla ${String(seed).padStart(4)}: ${r.alive} vivos, ${r.births} nacidos, muertes ${JSON.stringify(r.deaths)}, ` +
-    `comida ${r.food} (por año ${r.foodByYear.join("/")}; mínima en invierno ${r.minWinterFood}; días sin comida ${r.famineDays}; se pudrió ${r.spoiled}), ` +
+    `comida ${r.food} (por año ${r.foodByYear.join("/")}; mínima en invierno ${r.minWinterFood} (por cabeza ${r.minWinterPerHead.toFixed(1)}); días sin comida ${r.famineDays}; se pudrió ${r.spoiled}), ` +
     `huertos ${r.farms} (${r.farmsDry} secos), zarpazos ${r.attacks}, piedra ${r.stone}, mineral ${r.ore}, ` +
     `excavado ${JSON.stringify(r.mined)}${r.extinctAt !== null ? `, EXTINTA en el año ${r.extinctAt.toFixed(2)}` : ""} (${Math.round(r.ms / 1000)} s)`
   );

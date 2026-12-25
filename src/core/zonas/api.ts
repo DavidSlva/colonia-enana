@@ -16,9 +16,13 @@
 export const ZONAS_BLOB = "zonas";
 export const BLOQUES_ZONAS = [ZONAS_BLOB] as const;
 
-/** Las cuatro zonas de suelo del jugador: Huerto (bancales), Aquí no, No pasar (peligro) y Adentro (refugio). */
-export type ZonaK = "huerto" | "noaqui" | "nopasar" | "adentro";
-export const ZONAS_K: readonly ZonaK[] = ["huerto", "noaqui", "nopasar", "adentro"];
+/**
+ * Las zonas de suelo del jugador: Huerto (bancales), Aquí no, No pasar (peligro), Adentro (refugio) y Cantera (la
+ * piedra que la colonia saca sola sale de ahí; zonas/cantera.ts, decisión "Zona de cantera" del 2026-12-25). Se guardan
+ * por su índice en ZONAS_K: lo nuevo va al final (una partida vieja carga igual).
+ */
+export type ZonaK = "huerto" | "noaqui" | "nopasar" | "adentro" | "cantera";
+export const ZONAS_K: readonly ZonaK[] = ["huerto", "noaqui", "nopasar", "adentro", "cantera"];
 
 /** Los destinos de un cuarto ("Este cuarto es para…"). */
 export type Destino = "dormir" | "curar" | "guardar" | "trabajar" | "comer" | "aislar";

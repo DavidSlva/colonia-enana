@@ -352,7 +352,7 @@ export const METAS_ERA1: readonly MetaPlantilla[] = [
     titulo: "Años de abundancia",
     descripcion: "Cierra 3 años seguidos con 10 raciones por colono.",
     recompensa: [],
-    cronica: "Tres años de abundancia: la colonia ya no vive al día.",
+    cronica: "Tres años de abundancia: la colonia ya no vivía al día.",
   },
   {
     id: "hito_hogar_fijo",

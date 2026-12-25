@@ -212,6 +212,7 @@ export const ESFERA_DE_OFICIO: Readonly<Record<string, Esfera>> = {
   combate: "muerte",
   social: "sueno",
   medicina: "agua",
+  pesca: "agua",
 };
 
 export const TONOS: readonly Tono[] = ["orgullo", "miedo", "pena", "asombro"];

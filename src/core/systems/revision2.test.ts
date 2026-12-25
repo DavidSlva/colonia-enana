@@ -13,6 +13,7 @@ import { lowerFirst } from "../people/people";
 import { registerSystems, systemsState, currentTaskLabel, JOB_FORAGE, SKILL_AGRICULTURA, SKILL_MINERIA, tuning } from "./index";
 import { kill } from "./needs";
 import { TICKS_PER_DAY } from "../calendar";
+import { personasFormato3 } from "../testing/personas-viejas";
 
 const run = (sim: Sim, n: number) => {
   for (let i = 0; i < n; i++) sim.step();
@@ -236,7 +237,9 @@ describe("REV2-05: carta y ficha de muerte", () => {
     const sim = new Sim({ w: 32, h: 32, d: 2, seed: 7, colonists: 2 });
     registerSystems(sim, { events: false });
     const people = sim.people as People;
-    const buf = people.serialize();
+    // Desde la pesca (personas FORMAT 4) las columnas por oficio llevan un dato más: se arma primero el de formato 3,
+    // con las columnas de antes, y de ahí el de formato 1 (decisión "La pesca por su cuenta").
+    const buf = personasFormato3(people.serialize());
     // Formato 1: sin las dos últimas columnas (deathTick i32, deathCause u8), cada una con su largo y relleno.
     const n = people.count;
     const cut = 4 + ((n * 4 + 3) & ~3) + 4 + ((n + 3) & ~3);

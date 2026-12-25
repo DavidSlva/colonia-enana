@@ -2,7 +2,7 @@
  * Z2, solo con `?demo=zonas`: zonas de ejemplo para revisar la tira, la capa, los postes, la tarjeta, el relleno del
  * cuarto y el rectángulo con ✓ ✕ sin el núcleo (Z1). Las órdenes se aplican a esta vista en `zonas-vista.ts`
  * (`aplicarOrden`). En la consola:
- *  - `demoZonas()`: cuatro zonas de suelo en la superficie, junto al primer colono (una con dos rectángulos).
+ *  - `demoZonas()`: cinco zonas de suelo en la superficie (la Cantera, con su aviso), junto al primer colono (una con dos rectángulos).
  *  - `demoZonas("cuarto")`: además, el cuarto de 7 × 5 de `?demo=construir` un nivel abajo, para tocarlo.
  *  - `zonaEjemplo()`: la vista de ejemplo de ahora.
  */
@@ -10,6 +10,7 @@ import type { Snapshot, ToSim } from "../core/protocol";
 import { AGENT_STRIDE, A_X, A_Y } from "../core/protocol";
 import type { ZonaVista, ZonasView } from "../core/zonas/api";
 import { ZV, posteDe } from "./zonas-vista";
+import { CANTERA_ZONA } from "../content/zonas";
 
 export function zonasDeEjemplo(ax: number, ay: number, w: number, h: number): ZonasView {
   const rec = (x0: number, y0: number, x1: number, y1: number) => ({ x0: Math.max(0, ax + x0), y0: Math.max(0, ay + y0), x1: Math.min(w - 1, ax + x1), y1: Math.min(h - 1, ay + y1) });
@@ -21,6 +22,7 @@ export function zonasDeEjemplo(ax: number, ay: number, w: number, h: number): Zo
       z(2, "noaqui", [rec(-10, -5, -5, -1)]),
       z(3, "nopasar", [rec(-3, 4, 2, 6)]),
       z(4, "adentro", [rec(4, 2, 8, 4), rec(6, 5, 8, 7)]),
+      { ...z(5, "cantera", [rec(-4, -11, 2, -8)]), falta: [CANTERA_ZONA.aviso("camino")] },
     ],
   };
 }
