@@ -1099,3 +1099,6 @@ OBJ_FUERA.push(65, 66);
 /** Fase 10, tramo 10b (src/core/carros los pone): el torno junto a la fosa y la rueda rajada junto a la cochera (OBJ_EDADES 60 y 85). */
 export const OBJ_TORNO = 60, OBJ_RUEDA_ROTA = 85;
 OBJ_FUERA.push(OBJ_TORNO, OBJ_RUEDA_ROTA);
+
+/** Fase 11, tramo 11a (src/core/vapor los pone): caldera, balancín, horno de coque, torno de cable, gran rueda, boca de vapor y máquina de vapor (OBJ_INDUSTRIA 90 a 96; n = 0 quieta, 1 trabaja, 2 silba o tiembla, 3 rota). */
+OBJ_FUERA.push(90, 91, 92, 93, 94, 95, 96);

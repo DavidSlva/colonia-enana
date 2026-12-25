@@ -68,6 +68,8 @@ export const enum Mark {
   Ejes = 25,
   Acueducto = 26,
   Presa = 27,
+  /** Fase 11, tramo 11a (src/core/vapor): la línea de vapor que espera su trabajo (MARCA_INDUSTRIA.lineaVapor). */
+  LineaVapor = 30,
 }
 
 /** Tamaño (potencia de 2) del registro de cambios de caminabilidad de GameMap. */

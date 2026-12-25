@@ -103,6 +103,7 @@ import { installPiezasCriatura } from "../criaturas/piezas";
 import { installMetal } from "../metal";
 import { installRarezasEdades } from "../edades/rarezas";
 import { installFuerza } from "../fuerza/index";
+import { installVapor } from "../vapor/index";
 import { installOficiosCriaturas } from "../criaturas/oficios";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
@@ -521,5 +522,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 10, tramo 10h (src/core/edades/rarezas.ts): sucesos raros y cadenas de las eras. Al final de todo: solo oye lo
   // que publican los tramos 10a a 10g (`oirEdades`); su bloque "edades-rarezas" nace con el primer hecho oído.
   if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);
+  // Fase 11, tramo 11a (src/core/vapor): calderas, bomba de fuego, coque, torno, gran rueda, boca de vapor; perezoso. `{ vapor: false }` lo apaga.
+  if ((opts as { vapor?: false }).vapor !== false) installVapor(sim, st, opts.dificultad);
   return pf;
 }
