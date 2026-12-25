@@ -256,7 +256,7 @@ export function taskLabel(sim: Sim, st: SystemsState, a: number): string {
     if (st.jobs.kind[id] === JOB_BURY) return act === Activity.Working ? "Cavando una tumba" : (st.llevaLabel?.(a) ?? "Caminando hacia el difunto");
     if (st.jobs.kind[id] === JOB_FORAGE) return act === Activity.Working ? "Recolectando hongos silvestres" : "Buscando comida";
     const custom = st.jobs.custom[st.jobs.kind[id]];
-    if (custom) return custom.label(act === Activity.Working);
+    if (custom) return custom.labelAt ? custom.labelAt(act === Activity.Working, st.jobs.target[id]) : custom.label(act === Activity.Working);
     const name = TILE_INFO[sim.map.tiles[st.jobs.target[id]]].name;
     const stair = st.jobs.kind[id] === Mark.Stair;
     if (act === Activity.Working && !stair) {

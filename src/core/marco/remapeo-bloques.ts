@@ -317,6 +317,14 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       }
     },
   },
+  // Trabajo diario (systems/quehaceres.ts): el polvo por casilla [casilla, polvo, causa]; el desorden y lo último visto
+  // del almacén son cuentas.
+  quehaceres: {
+    claves: ["v", "p", "d", "s", "f"],
+    f: (r, o) => {
+      r.filas(o.p, [0]);
+    },
+  },
   // Autonomía, tramo 5 (systems/puestos.ts): el lugar de reunión del rato libre es una casilla; los puestos van por
   // colono (índice), no por casilla.
   puestos: {

@@ -73,6 +73,7 @@ import { installCava, parseCavaBlob, CAVA_BLOB } from "./cava";
 import { installAutonomia } from "./autonomia";
 import { installPescaSola } from "./pesca-sola";
 import { installPuestos } from "./puestos";
+import { installQuehaceres } from "./quehaceres";
 import { installObrasGrandes } from "./obras-grandes";
 import { installSalas } from "./salas";
 import { installOcurrencias } from "./ocurrencias";
@@ -272,6 +273,8 @@ export interface RegisterOptions {
   cava?: false;
   /** Zona de cantera (zonas/cantera.ts): false no la instala (la prueba de "sin zona, la partida de hoy" lo compara). */
   canteraZona?: false;
+  /** Los quehaceres (quehaceres.ts, trabajo diario): false no los instala (barrer y ordenar desde "Hacen mucho"). */
+  quehaceres?: false;
   /** Fase 11, tramo 11e: false no instala el tren ni el telégrafo (src/core/tren; la prueba de la huella lo compara). */
   tren?: false;
   /** Fase 10, tramo 10e: false apaga la moneda, los mercaderes y la liga (la prueba de que sin ellos la huella es la de antes). */
@@ -445,6 +448,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // lleva a la despensa. Después de la cava y construir (encadena el digHook). Sin zona de cantera no hace nada.
   if (opts.cava !== false && opts.canteraZona !== false) installCanteraZona(sim, st, pf);
   if (opts.salas !== false && opts.cava !== false) installSalas(sim, st, pf);
+  // Trabajo diario (quehaceres.ts, 2026-12-25): barrer el polvo de las salas y las losas y ordenar el almacén, desde
+  // "Hacen mucho" y solo para quien está libre. Después de la cava, construir y los puestos (encadena el digHook).
+  if (opts.autonomia !== false && opts.quehaceres !== false && opts.cava !== false) installQuehaceres(sim, st);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];

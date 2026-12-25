@@ -135,6 +135,10 @@ const CANTERA_LIBRE: readonly [number, number] = [6, 4];
 const MARCAS_LIBRE = 5;
 /** Zona de cantera: casillas de una cantera en tu zona como mucho (las de la sala de siempre más su puerta). */
 const CANTERA_ZONA_MAX = 13;
+/** Trabajo diario (David, 25 dic: "dos canteras a la vez"): canteras abiertas a la vez desde "Hacen mucho". */
+export const CANTERAS_MAX = 2;
+/** La segunda cantera abre solo si llega a la cantera chica (3 × 3); si no, la roca que queda espera a la próxima. */
+const CANTERA_SEGUNDA_MIN = 9;
 const PARA_COMER: ReadonlySet<number> = new Set([SalaTipo.Huerto, SalaTipo.Cantera]);
 
 /**
@@ -362,6 +366,17 @@ export class Cava {
   /** Autonomía, tramo 3: ¿hay una sala de tipo `t` puesta y sin terminar? */
   abierta(t: SalaTipo): boolean {
     return this.salas.some((s) => s.t === t && s.estado !== Estado.Hecha);
+  }
+
+  /**
+   * Trabajo diario (decisión "Trabajo diario: dos canteras y los quehaceres", David, 25 dic): desde "Hacen mucho", hasta
+   * CANTERAS_MAX canteras abiertas a la vez (por debajo, una). ¿Ya están todas las que caben?
+   */
+  canteraLlena(): boolean {
+    const max = this.autonomia() >= Autonomia.Mucho ? CANTERAS_MAX : 1;
+    let n = 0;
+    for (const s of this.salas) if (s.t === SalaTipo.Cantera && s.estado !== Estado.Hecha) n++;
+    return n >= max;
   }
 
   /** Autonomía, tramo 6: en qué va la sala `id` (null si ya no está: la quitaron, se dejó o se olvidó hecha). */
@@ -1159,6 +1174,39 @@ export class Cava {
     }
   }
 
+  /**
+   * Trabajo diario (David, 25 dic: "dos canteras a la vez"): recién puesta una cantera, desde "Hacen mucho", si quien
+   * la pidió (la reserva de piedra o una obra que espera piedra) quiere otra y su tope la deja, la segunda va en la misma
+   * pasada (en tu zona de cantera si da; si no, donde va la de siempre), si llega al tamaño de la cantera chica. Así las
+   * dos se pican a la vez.
+   */
+  private otraCantera(pie: number): void {
+    if (this.autonomia() < Autonomia.Mucho || this.canteraLlena()) return;
+    const m = this.sim.map;
+    let p = this.pedirSala?.() ?? null;
+    if (!p || p.t !== SalaTipo.Cantera) p = this.pedirObra?.() ?? null;
+    if (!p || p.t !== SalaTipo.Cantera || p.z > m.zOf(pie)) return;
+    const pide = this.asiNo.has(SalaTipo.Cantera);
+    let causa = p.causa;
+    let b: { celdas: number[]; r1: SalaRegla; r2: SalaRegla } | null = null;
+    const ez = this.salaEnZona(pie);
+    this.canteraZona?.aviso(ez && "por" in ez ? ez.por : null);
+    if (ez && "celdas" in ez) {
+      b = { celdas: ez.celdas, r1: SalaRegla.Zona, r2: SalaRegla.Ninguna };
+      causa = CANTERA_ZONA.causa(causa);
+    } else {
+      const abierto = (i: number) => m.walkable(i) && this.pf.reachable(pie, i);
+      b = this.buscarSala(SalaTipo.Cantera, pie, abierto, true) ?? this.enOtroPie(SalaTipo.Cantera, pie, p.z);
+    }
+    // Una segunda cantera que no llega a la chica (la roca que le queda a tu zona) no se abre de una: queda para la
+    // próxima, que la toma sola cuando haga falta.
+    if (!b || b.celdas.length < CANTERA_SEGUNDA_MIN) return;
+    const s = this.poner(SalaTipo.Cantera, b.celdas, b.r1, b.r2, causa, pide);
+    p.puesta?.(s.celdas.length);
+    p.sala?.(s.id, s.celdas);
+    if (b.r1 === SalaRegla.Zona) this.canteraZona?.puesta();
+  }
+
   /** La pasada del día: la mudanza al dormitorio y, si hace falta, la próxima bajada o sala. */
   planear(): void {
     const sim = this.sim;
@@ -1178,7 +1226,10 @@ export class Cava {
     const filaOk = (f: FilaId) => !this.parada?.(f);
     // Autonomía, tramo 7: en Máxima libertad, una sala más a la vez (la cantera de las obras grandes no espera a las otras).
     const tope = nivel >= Autonomia.Libertad ? 3 : nivel >= Autonomia.Mucho ? 2 : 1;
-    if (abiertas.filter((s) => !s.pide).length >= tope) return;
+    // Trabajo diario: la segunda cantera no ocupa el lugar de otra sala (es "más piedra", no otra obra).
+    let canteras = 0;
+    for (const s of abiertas) if (s.t === SalaTipo.Cantera && !s.pide) canteras++;
+    if (abiertas.filter((s) => !s.pide).length - Math.max(0, canteras - 1) >= tope) return;
     if (abiertas.some((s) => s.pide)) return; // lo que espera tu sí, primero (no se llena de pedidos)
     const pie = this.pie();
     const nz = m.zOf(pl.nucleo);
@@ -1244,6 +1295,8 @@ export class Cava {
     let quiere: SalaTipo | null = null;
     let causa = "";
     const abiertaDe = (t: SalaTipo) => abiertas.some((s) => s.t === t);
+    // Trabajo diario: la cantera cuenta como "ya abierta" solo cuando están todas las que caben (dos desde Hacen mucho).
+    const llena = (t: SalaTipo) => (t === SalaTipo.Cantera ? this.canteraLlena() : abiertaDe(t));
     // Lo que pide cada fila hoy, en el orden de siempre (tramo 4: sin filas paradas; Primero reordena). Con un pedido
     // de la autonomía, el dormitorio va antes (como siempre); sin él, el cuarto de curar.
     type Cand = { t: SalaTipo; causa: string; fila: FilaId };
@@ -1284,12 +1337,15 @@ export class Cava {
     // fila parada.)
     let ped = nivel >= Autonomia.Mucho ? (this.pedirSala?.() ?? null) : null;
     let cs: Cand[] | null = null;
+    // Trabajo diario: la segunda cantera (ya hay una abierta) no le quita el turno a otra sala que haga falta.
+    const segunda = abiertaDe(SalaTipo.Cantera);
+    if (ped && ped.t === SalaTipo.Cantera && segunda && (cs = cadena()).length) ped = null;
     // Primero (tramo 4): lo que pide una fila subida va antes que el pedido de la autonomía, si su fila va más arriba.
-    if (ped && !abiertaDe(ped.t)) {
+    if (ped && !llena(ped.t)) {
       const sb = subida((cs = cadena()));
       if (sb && rango(sb.fila) < rango(filaDeSala(ped.t))) ped = null;
     }
-    if (ped && ped.z > zs && !abiertaDe(ped.t)) {
+    if (ped && ped.z > zs && !llena(ped.t)) {
       const bc = this.bajadas(pie, true);
       if (bc.length) {
         const [top, bot] = bc[0];
@@ -1302,7 +1358,7 @@ export class Cava {
       ped = ped.antes?.() ?? null;
       if (ped && ped.z > zs) ped = null;
     }
-    if (ped && !abiertaDe(ped.t)) {
+    if (ped && !llena(ped.t)) {
       quiere = ped.t;
       causa = ped.causa;
     }
@@ -1324,7 +1380,7 @@ export class Cava {
     let obraPed: PedidoSala | null = null;
     if (quiere === null && nivel >= Autonomia.Mucho && this.pedirObra) {
       obraPed = this.pedirObra();
-      if (obraPed && !abiertaDe(obraPed.t)) {
+      if (obraPed && !llena(obraPed.t)) {
         quiere = obraPed.t;
         causa = obraPed.causa;
       } else obraPed = null;
@@ -1336,12 +1392,15 @@ export class Cava {
     if (quiere === SalaTipo.Cantera) {
       const ez = this.salaEnZona(pie);
       this.canteraZona?.aviso(ez && "por" in ez ? ez.por : null);
+      // Trabajo diario: una segunda cantera que no llega a la chica (lo que le queda a tu zona) espera a la próxima.
+      if (ez && "celdas" in ez && segunda && ez.celdas.length < CANTERA_SEGUNDA_MIN) return;
       if (ez && "celdas" in ez) {
         const cz = CANTERA_ZONA.causa(causa);
         const s = this.poner(quiere, ez.celdas, SalaRegla.Zona, SalaRegla.Ninguna, cz, pideAqui);
         if (ped && ped.t === quiere) ped.puesta?.(s.celdas.length);
         this.canteraZona?.puesta();
         this.anunciar(pideAqui ? CAVA.piden(quiere, cz) : CAVA.vamos(quiere, cz), s.celdas[0]);
+        this.otraCantera(pie);
         return;
       }
     }
@@ -1359,7 +1418,7 @@ export class Cava {
       // Sin sitio para lo pedido: lo que abre el nivel (la cantera), si cabe; la sala del huerto, nunca arriba de la roca
       // que hiela.
       const an = ped.antes?.() ?? null;
-      const ba = an && !abiertaDe(an.t) ? this.buscarSala(an.t, pie, abierto, true) ?? this.enOtroPie(an.t, pie, an.z) : null;
+      const ba = an && !llena(an.t) ? this.buscarSala(an.t, pie, abierto, true) ?? this.enOtroPie(an.t, pie, an.z) : null;
       if (an && ba) {
         const s = this.poner(an.t, ba.celdas, ba.r1, ba.r2, an.causa, this.asiNo.has(an.t));
         an.puesta?.(s.celdas.length);
@@ -1373,6 +1432,7 @@ export class Cava {
       if (ped && ped.t === quiere) ped.puesta?.(s.celdas.length);
       obraPed?.sala?.(s.id, s.celdas);
       this.anunciar(pideAqui ? CAVA.piden(quiere, causa) : CAVA.vamos(quiere, causa), s.celdas[0]);
+      if (quiere === SalaTipo.Cantera) this.otraCantera(pie);
       return;
     }
     // El nivel ya no da más salas secas (o juntaría una sala grande que se derrumba): otra bajada, desde lo cavado.
@@ -1382,7 +1442,7 @@ export class Cava {
     if (!cands.length) {
       // Autonomía, tramo 6: lo que falta no tiene dónde ni se puede bajar; la obra larga no espera a eso.
       const op = nivel >= Autonomia.Mucho && this.pedirObra ? this.pedirObra() : null;
-      if (!op || abiertaDe(op.t) || op.t === quiere) return;
+      if (!op || llena(op.t) || op.t === quiere) return;
       const bo = this.buscarSala(op.t, pie, abierto, true) ?? this.enOtroPie(op.t, pie, 0);
       if (!bo) return;
       const s = this.poner(op.t, bo.celdas, bo.r1, bo.r2, op.causa, this.asiNo.has(op.t));
