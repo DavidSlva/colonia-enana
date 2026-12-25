@@ -100,6 +100,8 @@ worker.addEventListener("messageerror", () => registro.error("worker", "Un mensa
 const send = (m: ToSim, transfer: Transferable[] = []) => worker.postMessage(m, transfer);
 
 let snap: Snapshot | null = null;
+/** 10i: la última `Snapshot.edades` (la foto la trae solo cuando cambia; `{}` la borra). */
+let edadesUltima: Snapshot["edades"];
 let viewZ = 0;
 let tool: Tool = "select";
 /** La partida siempre abre en pausa (EXP-01): se sigue desde el resumen o la carta de llegada. */
@@ -187,6 +189,8 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (!measuring) renderer.setSnapshot(m);
     if (!centered) centerOnColony(m);
     criaturasFoto(m); // 8e (C6): la última vista de criaturas (llega solo cuando cambia), para el 3D y el Bestiario
+    if (m.edades) edadesUltima = m.edades; // 10i: lo de las eras llega solo cuando cambia: cada foto lleva la última
+    else if (edadesUltima) m.edades = edadesUltima;
     pcUi.m?.foto(m); // Vista 3D, tramo 3: lo de PC (la línea del ratón lee la foto)
     zonasFoto(m); // Z2: las zonas del jugador (antes del 3D: con ?demo=zonas les pone las de ejemplo)
     vista3d.foto(m); // vista 3D (src/client/vista3d.ts): elige la calidad con la primera foto
@@ -1261,7 +1265,7 @@ function onTileInfo(t: TileMsg): void {
   // Ficha 15: la zona del plano solo se cuenta con la capa 🗺 prendida (si no, la tarjeta de la casilla no cambia).
   if (!planoVisible) delete t.plano;
   // Suelo sin material ni nada que contar: no vale una tarjeta.
-  if (t.tile === Tile.Open && !t.plano && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto && !t.agua && !t.taller && !t.sociedad && !t.construir?.marca && t.construir?.demoler !== null) return;
+  if (t.tile === Tile.Open && !t.plano && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto && !t.agua && !t.taller && !t.sociedad && !t.construir?.marca && t.construir?.demoler !== null && !t.edades) return;
   closeDialogs();
   thing = { kind: "tile", x: t.x, y: t.y, z: t.z };
   const cu = t.cuarto ?? t.obra?.cuarto;
@@ -1269,7 +1273,8 @@ function onTileInfo(t: TileMsg): void {
   cuartoTint = cu?.tiles ? { z: t.z, tiles: cu.tiles, tramo: cu.calidad?.tramo ?? 1 } : null;
   needsDraw = true;
   thingKey = "";
-  thingBody.innerHTML = P().tileCardHtml(t);
+  thingBody.innerHTML = P().tileCardHtml(t) + P().edadesTarjetaHtml(t.edades); // 10i: lo de las eras al pie
+  P().enlazarEdades(thingBody, send, () => dlgThing.close());
   // Fase 6b: "Pescar aquí" / "Dejar de pescar aquí" en la tarjeta del agua.
   thingBody.querySelector<HTMLButtonElement>('[data-act="fish"]')?.addEventListener("click", (e) => {
     const on = (e.currentTarget as HTMLButtonElement).dataset.on === "1";

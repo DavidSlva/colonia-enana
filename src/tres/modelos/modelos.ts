@@ -69,3 +69,8 @@ MODELOS.push(caos);
 // 8e, tramo C5e: los trofeos colgados sobre la repisa (src/tres/modelos/trofeos.ts, `Snapshot.trofeos3d`).
 import { trofeos } from "./trofeos";
 MODELOS.push(trofeos);
+// Fase 10, tramo 10i: lo de las eras 3 a 6 que ya existe en el núcleo: torno, carbonera con sus humos, horno de
+// fundir, molde, fuelle, escorial, piedra rúnica, archivo, las obras de la fuerza con sus trazos, los vehículos con sus
+// caminos y el puesto del mercado (src/tres/modelos/edades.ts; las manos y sus poses, al final de colono.ts).
+import { edades } from "./edades";
+MODELOS.push(edades);

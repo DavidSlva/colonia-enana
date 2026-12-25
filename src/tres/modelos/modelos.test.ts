@@ -13,6 +13,7 @@ import { trisEspecie } from "./fauna";
 import { armarGrande, GRANDE_TRIS, criaturas } from "./criaturas";
 import { RASTROS, CUERPOS, PIELES, ARMAS, TAMANOS, RASTROS_MAX, VELOS_MAX } from "../../core/criaturas/api";
 import { FA_DANGEROUS } from "../../core/protocol";
+import { perfLimit } from "../../core/testing/perf";
 
 const DETALLES: Detalle[] = ["alto", "bajo", "minimo"];
 const partesDe = new Map<string, ParteModelo[]>();
@@ -439,6 +440,101 @@ describe("8e (C5e): los trofeos colgados sobre la repisa", () => {
       let nada = 0;
       modelo.instancias(new Escena(8, 8).foto(1000, d), () => nada++);
       expect(nada).toBe(0);
+    }
+  });
+});
+
+// Fase 10, tramo 10i: lo de las eras 3 a 6 (ficha 10i de docs/diseno.md): cada cosa con su tope de triángulos en alto
+// y en bajo, todo lo del núcleo con su muestra, y el costo de dibujo de una colonia de las eras en el celular.
+describe("10i: las eras en 3D", () => {
+  const TOPE = { alto: 700, bajo: 400 } as const;
+  const deEras = () => MUESTRAS.filter((m) => m.grupo.startsWith("Eras:"));
+  it("cada cosa de las eras cabe en su tope de triángulos (alto y bajo) y el bajo pone menos", () => {
+    const medir = (mu: (typeof MUESTRAS)[number], d: Detalle) => {
+      const e = new Escena(8, 8);
+      e.push("vista"); // la capa vacía: si no, vale la de la escena anterior (las capas viajan solo cuando cambian)
+      mu.poner(e, 3, 3);
+      const ps = partes(mu.modelo, d);
+      let tris = 0;
+      MODELOS.find((x) => x.clave === mu.modelo)!.instancias(e.foto(1234, d), (p) => (tris += trisDe(ps[p].geometria)));
+      return tris;
+    };
+    const filas: string[] = [];
+    for (const mu of deEras()) {
+      if (mu.modelo !== "edades") continue;
+      const a = medir(mu, "alto"), b = medir(mu, "bajo");
+      filas.push(`${mu.nombre} (${mu.estado}): ${a}/${b}`);
+      expect(a, `${mu.nombre} ${mu.estado} alto`).toBeLessThanOrEqual(TOPE.alto);
+      expect(b, `${mu.nombre} ${mu.estado} bajo`).toBeLessThanOrEqual(TOPE.bajo);
+      expect(b, `${mu.nombre} ${mu.estado}`).toBeLessThanOrEqual(a);
+    }
+    console.log(`[3D] 10i triángulos alto/bajo:\n  ${filas.join("\n  ")}`);
+  });
+
+  it("todo lo de las eras que pone el núcleo tiene su muestra", async () => {
+    const { OBJ_EDADES, VEHICULOS } = await import("../../core/edades/api");
+    const fuentes = deEras().map((m) => m.fuente).join(" | ");
+    for (const t of [OBJ_EDADES.torno, OBJ_EDADES.hornoFundir, OBJ_EDADES.molde, OBJ_EDADES.ruedaRota]) expect(fuentes).toContain(`vista tipo ${t} `);
+    for (let n = 0; n <= 4; n++) expect(fuentes).toContain(`vista tipo ${OBJ_EDADES.carbonera} n ${n}`);
+    for (const t of [OBJ_EDADES.fuelle, OBJ_EDADES.piedraRunica, OBJ_EDADES.archivo, OBJ_EDADES.escorial]) expect(fuentes).toContain(`vista tipo ${t} `);
+    for (const o of [67, 70, 71, 72, 73, 74, 75, 76, 64, 78]) expect(fuentes).toContain(`edades.maquinas ${o} `);
+    for (let k = 0; k < 3; k++) expect(fuentes).toContain(`edades.trazos ${k} `);
+    for (let k = 0; k < VEHICULOS.length; k++) expect(fuentes).toContain(`edades.vehiculos ${k} `);
+    for (const t of [1, 2, 3, 4, 8, 9]) expect(fuentes).toContain(`edades.caminos ${t}`);
+    for (const o of [81, 82, 83, 84]) expect(fuentes).toContain(`edades.mercado ${o}`);
+    for (let p = 1; p <= 4; p++) expect(fuentes).toContain(`edades.poses ${p}`);
+    for (const t of [10, 12, 13, 14]) expect(fuentes).toContain(`A_GEAR tinte ${t}`);
+  });
+
+  it("las poses y los tintes de metal: la pala y el martillo en la mano, el tinte del metal en la herramienta", async () => {
+    const { emitirColonoEdad, TINTE, PARTES_COLONO } = await import("./colono");
+    expect(TINTE[12]).toBeDefined();
+    expect(TINTE[14]).toBeDefined();
+    const pala = PARTES_COLONO.indexOf("palaHoja"), martillo = PARTES_COLONO.indexOf("martilloCab");
+    const usa = (p: number, gear = 0) => {
+      const vistas = new Set<number>(), cols: number[] = [];
+      emitirColonoEdad({ id: 1, person: 7, x: 2, y: 2, z: 0, yaw: 0, act: 2, flags: 0, gear, mood: 0, hunger: 0 }, p, 1.3, "bajo", (q, _x, _y, _z, _g, _e, c) => { vistas.add(q); if (c !== undefined) cols.push(c); });
+      return { vistas, cols };
+    };
+    expect(usa(2).vistas.has(pala)).toBe(true);
+    const mart = usa(3, 13 | (12 << 6));
+    expect(mart.vistas.has(martillo)).toBe(true);
+    expect(mart.cols).toContain(TINTE[12]);
+    expect(usa(1).vistas.has(pala)).toBe(false);
+  });
+
+  it("una colonia de las eras en el celular: todo junto cuesta menos de 0,1 ms por cuadro", () => {
+    const modelo = MODELOS.find((m) => m.clave === "edades")!;
+    const e = new Escena(48, 48);
+    let x = 1, y = 1;
+    for (const mu of deEras()) {
+      if (mu.modelo !== "edades") continue;
+      mu.poner(e, x, y);
+      x += 3;
+      if (x > 44) { x = 1; y += 3; }
+    }
+    // Una colonia de las eras bien armada: además, 40 casillas de camino, 12 vehículos y 20 tramos de eje.
+    const ed = e.eds();
+    for (let j = 0; j < 40; j++) ed.caminos.push(46 * 48 + j, j % 4 + 1);
+    for (let j = 0; j < 12; j++) ed.vehiculos.push(5000 + j, j % 6, 44 * 48 + j * 3, j % 2);
+    for (let j = 0; j < 20; j++) ed.trazos.push(42 * 48 + j, 0, 1, 0);
+    for (const d of ["alto", "bajo"] as const) {
+      const ps = partes("edades", d);
+      const f = e.foto(1000, d);
+      let tris = 0, inst = 0;
+      const usadas = new Set<number>();
+      const emitir: Emitir = (p) => { tris += trisDe(ps[p].geometria); inst++; usadas.add(p); };
+      for (let k = 0; k < 30; k++) modelo.instancias({ ...f, ahora: 1000 + k * 16 }, () => {});
+      const N = 300, t0 = performance.now();
+      for (let k = 0; k < N; k++) modelo.instancias({ ...f, ahora: 1000 + k * 16 }, k === 0 ? emitir : () => {});
+      const ms = (performance.now() - t0) / N;
+      console.log(`[3D] 10i colonia de las eras (${d}): ${inst} instancias, ${usadas.size} llamadas, ${tris} triángulos, ${ms.toFixed(4)} ms por cuadro`);
+      // Cada parte cabe en sus instancias (el motor no dibuja más de `max`).
+      const cuenta = new Map<number, number>();
+      modelo.instancias(f, (p) => cuenta.set(p, (cuenta.get(p) ?? 0) + 1));
+      for (const [p, n] of cuenta) expect(n, `parte ${p}`).toBeLessThanOrEqual(ps[p].max);
+      expect(ms, d).toBeLessThan(perfLimit(0.1)); // 0,1 ms con PERF=1 (holgado con la máquina cargada)
+      expect(tris, d).toBeLessThan(d === "bajo" ? 20000 : 30000);
     }
   });
 });

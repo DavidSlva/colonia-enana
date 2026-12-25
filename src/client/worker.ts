@@ -169,6 +169,7 @@ function start(s: Sim, registered?: PathFinder, dificultad?: DificultadId): void
   const p = registered ?? registerSystems(s, dificultad ? { dificultad } : {});
   sim = s;
   pf = p;
+  edadesOlvidar(); // 10i: la foto de las eras viaja entera en la partida nueva
   diag.partidaNueva();
   diagEra = erasOf(s)?.current() ?? "";
   diagAgents = s.agents.count;
@@ -483,8 +484,9 @@ function snapshot(): void {
   const tro3 = trofeosFoto(sim, snap.z);
   if (tro3) snap.trofeos3d = tro3;
   // Fase 10, tramo 10b: vehículos, caminos, montones y el trazo que propone la carta (src/core/carros; null sin el tramo).
-  const ed = carrosFoto(sim);
-  if (ed) snap.edades = { ...snap.edades, ...ed };
+  // Fase 10, tramo 10i: todo lo de las eras para la vista (src/client/edades-vista.ts), solo cuando cambia.
+  const ed = edadesFoto(sim);
+  if (ed) snap.edades = ed;
   post(snap, [
     ...(snap.tres ? [snap.tres.bloques.buffer, snap.tres.tiles.buffer, snap.tres.mats.buffer, snap.tres.marks.buffer, snap.tres.agentZ.buffer, snap.tres.agents.buffer] : []),
     snap.tiles.buffer, snap.marks.buffer, snap.above.buffer, snap.below.buffer, snap.agents.buffer, snap.forage!.buffer,
@@ -1473,6 +1475,22 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       sim.apply({ type: "carros", act: msg.act, x0: msg.x0, y0: msg.y0, x1: msg.x1, y1: msg.y1, z: msg.z });
       afterCommand();
       break;
+    case "fuerza":
+      // Fase 10, tramo 10i: las órdenes de la tarjeta de una obra de fuerza (las valida src/core/fuerza).
+      if (!sim || !Number.isInteger((msg as { pos?: number }).pos)) break;
+      sim.apply(msg);
+      afterCommand();
+      break;
+    case "demo_edades": {
+      // 10i, solo con `?demo=edades`: una muestra de cada cosa de las eras junto al fuego (src/client/edades-demo.ts).
+      if (!sim) break;
+      const r = demoEdades(sim, typeof msg.caso === "string" ? msg.caso : "");
+      sim.say(r.dice);
+      if (r.look) post({ type: "demo_agua", look: r.look });
+      dirty = true;
+      lastSnap = 0;
+      break;
+    }
     case "demo_carros": {
       // 10b, solo con `?demo=carros`: carros, cantera y la carta del caso (src/client/carros-demo.ts).
       if (!sim) break;
@@ -1856,6 +1874,8 @@ function tileInfo(x: number, y: number, z: number): TileMsg | null {
   }
   const no = ob?.zonaProhibida(i);
   if (no) out.noObras = no;
+  const edT = edadesTarjeta(s, i); // 10i: la obra de fuerza con su barra, el camino, los vehículos y el mercado
+  if (edT) out.edades = edT;
   return out;
 }
 
@@ -2421,4 +2441,7 @@ import { demoMetal } from "./metal-demo";
 
 // --- Fase 10, tramo 10b: la foto de los carros y caminos para la vista (Snapshot.edades) y `?demo=carros` ---
 import { demoCarros } from "./carros-demo";
-import { carrosFoto } from "../core/carros";
+
+// --- Fase 10, tramo 10i: la foto y la tarjeta de las eras (src/client/edades-vista.ts) y `?demo=edades` ---
+import { edadesFoto, edadesTarjeta, edadesOlvidar } from "./edades-vista";
+import { demoEdades } from "./edades-demo";

@@ -50,7 +50,9 @@ const H = {
 } as const;
 
 /** Tinte de la cabeza de la herramienta por material (Tinte de content/formas.ts; los de art/dwarf.ts, el claro). */
-export const TINTE = [0xa8a298, 0x3c3848, 0xd6d4ce, 0xaaa398, 0x8e7c66, 0xefe4c8, 0xd8d4ca, 0xe2c25a, 0xa8603e, 0x9a6a40, 0xc8903c, 0xd0d8e0];
+export const TINTE = [0xa8a298, 0x3c3848, 0xd6d4ce, 0xaaa398, 0x8e7c66, 0xefe4c8, 0xd8d4ca, 0xe2c25a, 0xa8603e, 0x9a6a40, 0xc8903c, 0xd0d8e0,
+  // Fase 10, tramo 10i (agregados al final): cobre rojizo (12), hierro gris azulado (13) y hierro colado oscuro (14).
+  0xc4673a, 0x7c8494, 0x4a4c52];
 /** Fase 9, tramo 9c: color de la rodela y del casco por material (escudoDeGear / cascoDeGear de protocol.ts). */
 export const RODELA_COL = [0, 0xd8c078, 0x8a5a32, 0xc8903c];
 export const CASCO_COL = [0, 0x7a5232, 0x9a6a40, 0x9aa0a8];
@@ -89,6 +91,8 @@ const P = {
   // Rediseño 2026-12-24 (agregada al final): las cejas de quien no tiene barba (los niños; los adultos las llevan con
   // la barba, del color del pelo).
   cejas: 77,
+  // Fase 10, tramo 10i (agregadas al final): la pala de quien palea la carbonera y el martillo de quien rompe el molde.
+  palaHoja: 78, martilloCab: 79,
 } as const;
 export const PARTES_COLONO = Object.keys(P);
 
@@ -327,6 +331,7 @@ function partesColono(d: Detalle): ParteModelo[] {
   partesGuerra(d, out);
   partesEnfermeria(d, out);
   partesArcano(d, out);
+  partesEdad(d, out);
   return out;
 }
 
@@ -417,6 +422,7 @@ function posar(c: ColonoVista, mano: number, t: number, fase: number, anda: bool
   }
   if (cuid && poseCuidado(p, t, fase)) return; // Enfermería E5: arrodillado, acostado o llevado al hombro
   if (arc && poseArcana(p, t, fase, act === WALK || anda)) return; // MD5: ruega, vela o graba (y la espalda curva de lo hondo)
+  if (edad && poseEdad(p, t, fase, act === WALK || anda)) return; // 10i: sopla, palea, martilla o empuja la carretilla
   if (act === SLEEP) {
     // Acostado boca arriba; sin cama, encogido (rodillas arriba) y con los brazos cruzados.
     p.inc = -PI / 2; p.dy = c.flags & FLAG_BED ? 0.2 : 0.14;
@@ -616,7 +622,7 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
     m.aqui(emitir, P.juguete);
   }
   // La herramienta de la mano derecha.
-  if (!muerto && !duerme && !(c.flags & FLAG_HILA && c.act === IDLE)) herramienta(c, mano, gear, emitir, t, fase, alto);
+  if (!muerto && !duerme && !(c.flags & FLAG_HILA && c.act === IDLE) && !edadConHerramienta(c.act === WALK)) herramienta(c, mano, gear, emitir, t, fase, alto);
   // Cabeza (del cuello) con pelo, barba y lo que lleva encima.
   const ec = nino ? 1.2 : 1;
   const cab = pose.cabeza;
@@ -633,6 +639,7 @@ export function emitirColono(c: ColonoVista, t: number, detalle: Detalle, estilo
   if (c.flags & FLAG_VENDA || cuid & CUI_VENDA_CABEZA) m.aqui(emitir, P.venda, cab, undefined, undefined, ec * 1.02);
   if (cuid) emitirCuidado(emitir, t, fase, alto, cab, ec);
   if (arc && !muerto) emitirArcano(emitir, t, fase, alto, cab, ec, c.act === WALK);
+  if (edad && !muerto && !duerme) emitirEdad(emitir, c.act === WALK, gear);
 }
 
 function herramienta(c: ColonoVista, mano: number, gear: number, emitir: Emitir, t: number, fase: number, alto: boolean): void {
@@ -706,6 +713,7 @@ export const colono: Modelo3D = {
     cojosAhora = secuelasDe(f);
     const cu = cuidadoDe(f);
     const ar = arcanoDe(f);
+    const ed = edadDe(f);
     const pcs = piezasCriaturaDe(f);
     const g3 = f.snap.guerra3d;
     prendas.clear();
@@ -713,6 +721,7 @@ export const colono: Modelo3D = {
     for (const c0 of f.colonos) {
       if (c0.z < f.corte || c0.z > f.hasta) continue;
       arc = ar.size ? (ar.get(c0.id) ?? 0) : 0;
+      edad = ed.size ? (ed.get(c0.id) ?? 0) : 0;
       pc = pcs.size ? (pcs.get(c0.id) ?? 0) : 0;
       if (arc & ARC_MUDADO) continue; // MD3: el Mudado en su noche anda como criatura (lo dibuja fauna.ts)
       malK = arc & ARC_MALDITO ? (malditoK.get(c0.id) ?? 0) : 0;
@@ -729,6 +738,7 @@ export const colono: Modelo3D = {
       else emitirColono(c, t, f.detalle, estilo, emitir);
     }
     arc = 0;
+    edad = 0;
     pc = 0;
     cojosAhora = null;
     if (g3 && f.corte === 0 && !sin9f()) for (const e of g3.enviados) emitirEnviado(e, t, f.detalle, emitir);
@@ -1144,3 +1154,97 @@ export function emitirColonoCriatura(c: ColonoVista, bits: number, t: number, de
   pc = 0;
 }
 import { PC_ABRIGO_BLANCO, PC_RODELA_SHIFT, PC_CASCO_SHIFT, PC_PLACA } from "../../core/protocol";
+
+// --------------------------------------------------------------------------------------------- 10i: las manos de las eras
+
+/**
+ * Fase 10, tramo 10i ("Ficha 10i · Vista 3D y pantalla de las eras" de docs/diseno.md): la pose de quien trabaja en lo
+ * de las eras, de `Snapshot.edades.poses` (agente → `POSE_EDAD` de protocol.ts, por `fuenteEdad` de edades.ts): pisa el
+ * fuelle de olla (soplar), echa tierra a la carbonera con la pala (palear), rompe el molde con el martillo (martillar)
+ * y empuja la carretilla (empujar: inclinado, los brazos abajo y adelante en las varas). Los tintes de metal de la
+ * herramienta (10 bronce, 12 cobre, 13 hierro, 14 hierro colado) van en `TINTE`.
+ */
+const EDAD_SOPLAR = 1, EDAD_PALEAR = 2, EDAD_MARTILLAR = 3, EDAD_EMPUJAR = 4;
+/** La pose de las eras del colono que se dibuja (0: ninguna). */
+let edad = 0;
+
+function partesEdad(d: Detalle, out: ParteModelo[]): void {
+  const N = 64;
+  out[P.palaHoja] = parte(d, 92, N, (k) => k.caja(0.13, 0.02, 0.16, 0x5a5e66, { y: 0.42, z: 0.05, rx: 0.2, ao: false }), { colorPorInstancia: false });
+  out[P.martilloCab] = parte(d, 93, N, (k) => k.caja(0.06, 0.06, 0.13, 0xffffff, { y: 0.24, ao: false }), {});
+}
+
+/** La pose de las eras (después de la arcana): true si la deja completa. Andando solo empuja la carretilla. */
+function poseEdad(p: Pose, t: number, fase: number, andando: boolean): boolean {
+  if (edad === EDAD_EMPUJAR) {
+    // Inclinado sobre las varas: los brazos abajo y adelante, quietos; las piernas siguen el paso que ya llevan.
+    p.inc += 0.32; p.brazoI = -0.75; p.brazoD = -0.75; p.cabeza = -0.15;
+    return !andando;
+  }
+  if (andando) return false;
+  if (edad === EDAD_SOPLAR) {
+    // Pisa los dos odres por turno: sube una rodilla y baja la otra, los brazos abiertos para el equilibrio.
+    const s = Math.sin(t * 6 + fase);
+    p.piernaI = -0.7 * Math.max(0, s); p.piernaD = -0.7 * Math.max(0, -s);
+    p.dy = 0.04 * Math.abs(s); p.brazoI = -0.5; p.brazoD = -0.5; p.cabeza = 0.15;
+    return true;
+  }
+  if (edad === EDAD_PALEAR) {
+    // Clava la pala abajo y la sube a la carbonera (vaivén lento, el cuerpo acompaña).
+    const k = 0.5 + 0.5 * Math.sin(t * 2.6 + fase);
+    p.inc += 0.25 + 0.2 * (1 - k); p.brazoD = -0.6 - 1.0 * k; p.brazoI = -0.4 - 0.9 * k; p.piernaI = -0.2; p.piernaD = 0.15;
+    p.herr = PI / 2 + 0.4;
+    return true;
+  }
+  if (edad === EDAD_MARTILLAR) {
+    // De rodillas junto al molde: golpes cortos y secos.
+    const f = ((t * 3.2 + fase) / (2 * PI)) % 1;
+    const k = f < 0.75 ? f / 0.75 : 1 - (f - 0.75) / 0.25;
+    p.dy = -0.16; p.piernaI = -1.45; p.piernaD = -1.45; p.inc = 0.3;
+    p.brazoD = -0.6 - 1.6 * k; p.brazoI = -0.9; p.cabeza = 0.25;
+    return true;
+  }
+  return false;
+}
+
+/** ¿La pose de las eras reemplaza la herramienta de siempre? (pala y martillo van en su lugar). */
+function edadConHerramienta(andando: boolean): boolean {
+  return !andando && (edad === EDAD_PALEAR || edad === EDAD_MARTILLAR);
+}
+
+/** La pala o el martillo en la mano derecha (el martillo con el tinte de la herramienta que lleva: metal si es de metal). */
+function emitirEdad(emitir: Emitir, andando: boolean, gear: number): void {
+  if (andando) return;
+  if (edad === EDAD_PALEAR) {
+    m.extremo(HOMBRO_X, HOMBRO_Y, 0.02, BRAZO + 0.04, pose.brazoD);
+    const inc = pose.brazoD + pose.herr;
+    m.aqui(emitir, P.mangoLargo, inc);
+    m.aqui(emitir, P.palaHoja, inc);
+  } else if (edad === EDAD_MARTILLAR) {
+    m.extremo(HOMBRO_X, HOMBRO_Y, 0.02, BRAZO + 0.04, pose.brazoD);
+    const inc = pose.brazoD + PI / 2;
+    const ti = (gear >> 6) & 15;
+    m.aqui(emitir, P.mangoCorto, inc);
+    m.aqui(emitir, P.martilloCab, inc, TINTE[ti >= 10 ? ti : 13] ?? TINTE[13]);
+  }
+}
+
+/** Otra fuente de las poses de las eras (edades.ts): agente → `POSE_EDAD`. */
+export type FuenteEdad = (f: FotoModelos, poses: Map<number, number>) => void;
+const fuentesEdad: FuenteEdad[] = [];
+export function fuenteEdad(fu: FuenteEdad): void {
+  fuentesEdad.push(fu);
+}
+const edPoses = new Map<number, number>();
+function edadDe(f: FotoModelos): ReadonlyMap<number, number> {
+  edPoses.clear();
+  for (const fu of fuentesEdad) fu(f, edPoses);
+  return edPoses;
+}
+
+/** Emite un colono con la pose de las eras dada (para la galería y las medidas). */
+export function emitirColonoEdad(c: ColonoVista, poseEdad: number, t: number, detalle: Detalle, emitir: Emitir): void {
+  edad = poseEdad;
+  emitirColono(c, t, detalle, 1, emitir);
+  edad = 0;
+}

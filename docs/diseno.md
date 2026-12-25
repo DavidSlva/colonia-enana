@@ -6247,6 +6247,58 @@ Qué no se ve todavía (deuda, de otros tramos): la señal misma en el mapa (hum
 | **Cartas rúnicas** (Bronce, con 10c) | La causa "Las cartas rúnicas acortan el camino" (+) junto a la distancia en el "¿Por qué?" del apego | Achica a la mitad lo que resta la distancia |
 | **Tope de ciudades** | La causa de "Fundar" en el 🏘 Pueblo | "El pueblo ya tiene 6 ciudades: en la Era del Hierro no se sostienen más. Con los Gremios, hasta 8." (lee `topesDeEra` de la era real) |
 
+### Ficha 10i · Vista 3D y pantalla de las eras (cimiento 19, 25 de diciembre de 2026, antes del código del tramo)
+
+*Tramo 10i. Decisión "Fase 10, tramo 10i: vista 3D y pantalla de las eras" en `docs/decisiones.md`. Dibuja **lo que ya existe en el núcleo** (10a, 10b, 10c, 10d, 10e; los sucesos de 10h no tienen objeto propio): lo del Mar de Brasa y lo hondo (10f) y el hierro, el yunque, el horno bajo y alto, la prensa, la tina y los gremios (10g) quedan para cuando esos tramos existan (sus números de `OBJ_EDADES` se saltan). Sin texturas, color por vértice, una silueta propia por cosa; detalle alto (PC) y bajo (celular) con topes de triángulos en `modelos.test.ts`.*
+
+**De dónde sale cada cosa.** Lo que el núcleo pone como objeto de casilla llega en la capa `vista` de siempre (60 torno, 61 carbonera, 62 horno de fundir, 63 molde, 64 fuelle de olla, 65 piedra rúnica, 66 archivo, 85 rueda rajada, 86 escorial). Lo demás llega en `Snapshot.edades` (`EdadesFoto` y lo que agrega 10i al final en `protocol.ts`), que arma `src/client/edades-vista.ts` en el worker **solo cuando cambia**: `maquinas` y `trazos` (10d), `vehiculos` y `caminos` (10b), y de 10i el puesto del mercado (`mercado`: balanza, puesto, peaje y ceca, junto al fuego más viejo, solo lo que la colonia ya usa), el archivo por dentro (`archivo`: crudas, cocidas y libros) y quién hace qué con las manos (`poses`).
+
+| Cosa | Silueta (lo que la separa de lo demás) | Estados que se ven | Lo que se mueve |
+| --- | --- | --- | --- |
+| **Torno** (60) | Rueda baja de piedra sobre un eje, con un cuenco de barro encima | — | La rueda gira despacio |
+| **Carbonera** (61) | Cúpula de tierra parda de 2 × 2 con agujeros, la pila de leña asomando | Humo blanco (0), gris (1), azulado (2: lista), negro y espeso (3: sin cuidar, la señal antes del daño); apagada (4): la cúpula abierta, carbón negro | Tres o cuatro bocanadas que suben y se abren, del color del estado |
+| **Horno de fundir** (62) | Torre corta de barro con boca baja y crisol arriba, más alta que el horno de pan | Frío; fundiendo (n = 1): boca naranja y luz | Resplandor que late |
+| **Molde** (63) | Losa de piedra con la forma del pico hundida | — | — |
+| **Fuelle de olla** (64) | Dos odres de cuero en el suelo con su caño hacia el horno | Pisado (n = 1): se inflan y desinflan | El cuero sube y baja |
+| **Escorial** (86) | Montón de terrones negros vidriosos | Crece con las tandas (3 tamaños) | — |
+| **Piedra rúnica** (65) | Laja alta y angosta con las marcas claras en la cara | La primera (n = 0) más alta; las de tumba, más bajas | — |
+| **Archivo** (66) | Estante de tres baldas contra la roca, con tablillas paradas | 4 grados de lleno; las crudas pardo claro, las cocidas rojizas; los libros, lomos oscuros | — |
+| **Rueda rajada** (85) | Rueda maciza de madera tirada de canto, con la raja | — | — |
+| **Cigoñal** (67) | Poste con la pértiga larga, piedra de contrapeso en un extremo y el balde en el otro | Tirando hoy (100) o quieto | La pértiga sube y baja |
+| **Noria de tiro** (70) | Rueda horizontal con su viga y el camino circular del animal | Con fuerza o quieta | La viga gira al ritmo de su red |
+| **Rueda del agua** (71) | Rueda vertical grande de paletas sobre la orilla, con su eje | Gira; quieta en obra o helada | Gira al % de su red |
+| **Muela del río** (72) | Caseta baja de piedra con la muela redonda encima y sacos al lado | — | La muela gira |
+| **Martinete** (73) | Viga larga con el mazo en la punta sobre un tronco | — | El mazo sube y cae |
+| **Tornillo** (74) | Tubo de madera inclinado con la canaleta arriba | Moja (gira) o quieto | La espiral gira |
+| **Compuerta** (75) | Dos postes y una tabla sobre la acequia | Abierta (tabla arriba) o cerrada (abajo) | — |
+| **Molino de aspas** (76) | Torre de piedra con techo cónico y cuatro aspas en cruz | Velas puestas o recogidas (aspas desnudas) | Las aspas giran al % |
+| **Fuelle de rueda** (64 en `maquinas`) | El fuelle grande de cuero con su biela | — | Sube y baja al % |
+| **Bomba** (78) | Caja de madera con la palanca y el caño que echa agua | — | La palanca sube y baja |
+| **Obra a medio hacer** (`maquinas` −1) | La misma silueta en fantasma | — | — |
+| **Ejes, acueducto, presa** (`trazos`) | Ejes: vara de madera baja sobre caballetes; acueducto: canal de piedra sobre un arco (se camina por debajo), con agua azul si lleva; presa: muro de piedra con el agua quieta detrás en tres alturas | Trazado (fantasma) o hecho | Los ejes giran |
+| **Carro, carro ligero, carro de guerra** | Caja de tablas sobre dos ruedas macizas (ligero: ruedas de rayos; guerra: el ligero con un escudo al frente) y la lanza | Vacío o con su carga de piedra | Las ruedas giran mientras va |
+| **Narria** | Dos palos que arrastran con la red | Vacía o cargada | — |
+| **Carretilla** | Una rueda adelante, la caja y dos varas | Vacía o cargada | — |
+| **Vagoneta** | Caja de madera con borde de hierro sobre cuatro ruedas chicas | Vacía o cargada | — |
+| **Camino allanado, tablones, rampa, vía** (`caminos`) | Piso de tierra apisonada más clara; tablones cruzados; rampa de tablas; dos rieles de madera sobre traviesas | — | — |
+| **Montón de la cantera** (`caminos` 8) | Pila de piedras sueltas | — | — |
+| **Camino propuesto por la carta** (`caminos` 9) | El piso del camino en fantasma | — | — |
+| **Balanza, puesto, peaje, ceca** (`mercado`) | Balanza de brazos con dos platillos; puesto con toldo de tela y mostrador; peaje: poste con la barra cruzada; ceca: yunque chico con el martillo y la pila de discos | Se ven solo cuando la colonia usa eso (balanza o patio sabidos, moneda acuñada, peaje decidido) | La balanza se mece |
+
+**Las manos (colono.ts).** Los tintes de metal en la cabeza de la herramienta: 10 bronce, 12 cobre (rojizo), 13 hierro (gris azulado oscuro), 14 hierro colado (más oscuro y mate). Cuatro poses nuevas, por `poses` (agente → pose), solo para quien de verdad lo hace a la vista: **soplar** (quien pisa el fuelle: de pie, alterna las piernas sobre los odres), **palear** (el carbonero junto a su carbonera: la pala que entra y tira tierra), **martillar** (quien funde, junto al horno o el molde: el martillo de metal sube y cae) y **empujar** (quien lleva la carretilla: inclinado adelante, los dos brazos bajos). La pala y el martillo de la pose son partes propias.
+
+**Pantalla (edades-ui.ts, cargado con `import()` desde `paneles.ts`).** En la tarjeta de la casilla (la de siempre, hoja en el celular y columna en PC):
+- *Obra de fuerza:* nombre, de quién es, sus líneas y **la barra de su red**: "Fuerza 60/100: el río está bajo" con una barra llena al % (verde si alcanza, ámbar si no); sus botones (✕ Quitar, ⤒ Sacar la rueda / Volver a ponerla, ⛵ Recoger las velas / Soltarlas, ▤ Abrir / Cerrar) de 48 px de alto.
+- *Camino y vehículos:* qué piso es (allanado, tablones, rampa, vía, montón, propuesto) y los vehículos de la casilla (cuál, vacío o con carga).
+- *Mercado* (al tocar la balanza, el puesto, el peaje o la ceca): la moneda con su ley (y si es liviana, la causa en una línea), monedas guardadas, deudas en barro por clan con sus días, el peaje, los últimos mercaderes, lo que llevaron entre ciudades y la hoja de precios si existe. Una lista corta, sin tablas; en 384 px una columna.
+- Lo demás (carbonera, horno, molde, escorial, piedra rúnica, archivo, torno, rueda rajada) ya trae su tarjeta del núcleo (`objeto`), que no cambia.
+
+**Lo que no se ve todavía (deuda declarada):** el animal de la noria y del carro (lo dibuja la fauna donde está; el arnés en círculo no), el trazo con el dedo de caminos, ejes, acueducto y presa (las órdenes existen; hoy salen de la carta), los carteles de sala en la lengua y el escriba con punzón, el humo blanco de la veta gris y lo de 10f y 10g.
+
+**Costo.** Un modelo (`edades`) con unas 45 partes de como mucho 64 a 256 instancias; solo se dibuja lo que está en los niveles visibles. Medido: emitir una escena llena (todas las muestras a la vez) cuesta menos de 0,1 ms por cuadro; `Snapshot.edades` viaja solo cuando cambia.
+
+**Verificación.** Galería (`tres.html?galeria=1`, grupo "Eras: …") y `?demo=edades` → `demoEdades()` (da los saberes de los tramos con sus testkits y pone una muestra de cada cosa junto al fuego); capturas en PC, Pixel 7 y 384 px.
+
 ### Lista cuando (la fase entera)
 
 La fase 10 queda **lista** cuando: (1) cada tramo cumple su "Lista cuando" de la tabla; (2) con la forma de pasar de era que decida la revisión, **se puede llegar a la Era de la Pólvora en una partida larga y la mayoría no llega** (lo que ya pedía el orden de fases): medido en Actions con 20 semillas de 100 años, al menos una llega a la Pólvora y menos de la mitad pasa del Hierro; (3) cada saber de las eras 3 a 6 tiene su `seVe` y algo que se ve en una captura (deuda de vista ≤ la de hoy); (4) en el mapa de la Pólvora (384 × 384 × 56) con 500 N0 + 10 000 N1, media ≤ 0,5 ms y máximo ≤ 4 ms por tick, lo nuevo de cada era suma menos de 0,02 ms por tick y 0,1 ms por cuadro, medido en `bench.html` en el teléfono de David; (5) guardar a mitad y seguir es igual a no guardar con todo lo nuevo; (6) en 20 partidas, cada una cuenta al menos una cadena de las eras de dos eslabones o más con su "¿Por qué?" verdadero; (7) ninguna máquina falla sin causa y no hay movimiento perpetuo.

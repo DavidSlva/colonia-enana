@@ -51,6 +51,11 @@ export class Escena {
   tro3: number[] = [];
   /** 8e (C2, vista de la crianza): corrales, velario, criados y domas (`Snapshot.criaturas.crianzaMapa`). */
   crianza: import("../../core/criaturas/api").CrianzaMapa | undefined = undefined;
+  /** Fase 10i: lo de las eras (`Snapshot.edades`; casillas i = y·w + x del nivel 0). Va siempre (`{}` sin nada). */
+  ed: { maquinas: number[]; trazos: number[]; vehiculos: number[]; caminos: number[]; mercado: number[]; archivo: number[]; poses: number[] } | null = null;
+  eds(): NonNullable<Escena["ed"]> {
+    return (this.ed ??= { maquinas: [], trazos: [], vehiculos: [], caminos: [], mercado: [], archivo: [], poses: [] });
+  }
   /** "Magia y dioses" (MD5): lo que va en `tres.dioses` y `tres.magia` (de a su paso; casillas i = y·w + x del nivel 0). */
   arcano: { altares: number[]; luces: number[]; avatar: number[]; marcas: number[]; lugares: number[]; lanzadores: number[]; desbordes: number[]; reliquias: number[]; malditos: number[]; ollas: number[]; ojos: number[]; callados: number[] } | null = null;
   arcanos(): NonNullable<Escena["arcano"]> {
@@ -96,6 +101,7 @@ export class Escena {
       enfermeria3d: this.enf3,
       ...(this.pc3.length ? { piezasCriatura3d: Int32Array.from(this.pc3) } : {}),
       ...(this.tro3.length ? { trofeos3d: Int32Array.from(this.tro3) } : {}),
+      edades: this.ed ? Object.fromEntries(Object.entries(this.ed).filter(([, v]) => v.length).map(([k, v]) => [k, Int32Array.from(v)])) : {},
       criaturas: this.cria || this.crianza ? { bestiario: [], grandes: this.cria?.grandes ?? [], rastros: Int16Array.from(this.cria?.rastros ?? []), nidos: Int16Array.from(this.cria?.nidos ?? []), velos: Int16Array.from(this.cria?.velos ?? []), rumores: [], ...(this.crianza ? { crianzaMapa: this.crianza } : {}) } : undefined,
     } as unknown as Snapshot;
     const tres = { bloques: new Uint32Array(0), agents: new Int16Array(0), pendientes: 0, tiles: new Uint8Array(0), mats: new Uint8Array(0), marks: new Uint8Array(0), agentZ: new Uint8Array(0), fauna: [], hearths: [hearths], ms: 0 } as TresFoto;
@@ -743,4 +749,114 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
     e.casilla(x + 1, y - 1, Tile.Rock, MURO);
     poner(e, x, y);
   };
+}
+
+// ---------------------------------------------------------------- fase 10, tramo 10i: las eras 3 a 6
+// Ficha 10i de docs/diseno.md. Los objetos de casilla en la capa `vista` (OBJ_EDADES 60–66, 85, 86); lo demás en
+// `Snapshot.edades` (casillas i = y·w + x del nivel 0): máquinas de la fuerza, trazos, vehículos, caminos, mercado,
+// archivo y las poses de las manos.
+{
+  const i = (e: Escena, x: number, y: number) => y * e.w + x;
+  const ER = "Eras: metal y escrito";
+  const obj = (nombre: string, estado: string, tipo: number, n: number, mas?: (e: Escena, x: number, y: number) => void) =>
+    add(ER, nombre, estado, "edades", `vista tipo ${tipo} n ${n}`, (e, x, y) => {
+      e.push("vista", tipo, x, y, n);
+      mas?.(e, x, y);
+    });
+  obj("Torno de alfarero", "girando", 60, 0);
+  obj("Rueda rajada", "junto a la fosa", 85, 0);
+  for (const [n, s] of [[0, "humo blanco (seca)"], [1, "humo gris"], [2, "humo azulado (lista)"], [3, "humo negro (arde)"], [4, "abierta (carbón)"]] as const) obj("Carbonera", s, 61, n);
+  obj("Horno de fundir", "frío", 62, 0);
+  obj("Horno de fundir", "fundiendo (boca encendida)", 62, 1);
+  obj("Molde", "de piedra, con la forma", 63, 0);
+  obj("Fuelle de olla", "quieto", 64, 0);
+  obj("Fuelle de olla", "lo pisan", 64, 1);
+  obj("Escorial", "chico (1 tanda)", 86, 1);
+  obj("Escorial", "mediano (4 tandas)", 86, 4);
+  obj("Escorial", "grande (8 tandas)", 86, 8);
+  obj("Piedra rúnica", "la primera", 65, 0);
+  obj("Piedra rúnica", "de tumba", 65, 1);
+  for (const [cr, co, li, s] of [[0, 0, 0, "vacío"], [4, 0, 0, "tablillas crudas"], [3, 6, 0, "crudas y cocidas"], [2, 12, 4, "lleno, con libros"]] as const)
+    obj("Archivo", s, 66, cr + co + li, (e, x, y) => e.eds().archivo.push(i(e, x, y), cr, co, li));
+  const pose = (estado: string, p: number, gear = 0) =>
+    add(ER, "Colono", estado, "colono", `edades.poses ${p}`, (e, x, y) => {
+      e.eds().poses.push(e.colonos.length, p);
+      e.colono(x, y, { act: 2, gear });
+    });
+  pose("sopla el fuelle (pisa los odres)", 1);
+  pose("palea tierra a la carbonera", 2);
+  pose("martilla el molde (martillo de bronce)", 3, 13 | (10 << 6));
+  add(ER, "Colono", "empuja la carretilla", "colono", "edades.poses 4", (e, x, y) => {
+    e.eds().poses.push(e.colonos.length, 4);
+    e.colono(x, y, { act: 1 });
+    e.eds().vehiculos.push(900 + e.colonos.length, 3, i(e, x, y + 1), 1);
+  });
+  for (const [t, s] of [[10, "bronce"], [12, "cobre"], [13, "hierro"], [14, "hierro colado"]] as const)
+    col(`pico de ${s} en la mano`, { act: 0, gear: 2 | (t << 6) }, `A_GEAR tinte ${t}`);
+  // La muestra de los tintes va en Colonos (col) pero se agregó aquí: la regrupo con lo de las eras.
+  for (const mu of M.slice(-4)) mu.grupo = ER;
+
+  const FU = "Eras: fuerza y agua";
+  const maq = (nombre: string, estado: string, o: number, pct: number, mas?: (e: Escena, x: number, y: number) => void) =>
+    add(FU, nombre, estado, "edades", `edades.maquinas ${o} ${pct}`, (e, x, y) => {
+      e.eds().maquinas.push(i(e, x, y), o, pct);
+      mas?.(e, x, y);
+    });
+  const rio = (e: Escena, x: number, y: number) => {
+    e.casilla(x, y + 1, Tile.Water);
+    e.waterState[(y + 1) * e.w + x] = 2; // el río bajo: se ve la rueda
+  };
+  maq("Cigoñal", "quieto", 67, 0);
+  maq("Cigoñal", "alguien tira hoy", 67, 100);
+  maq("Noria de tiro", "girando", 70, 80);
+  maq("Rueda del agua", "girando en el río", 71, 100, rio);
+  maq("Rueda del agua", "sacada (quieta)", 71, 0, rio);
+  maq("Muela", "moliendo", 72, 100);
+  maq("Martinete", "golpeando", 73, 70);
+  maq("Tornillo", "subiendo agua", 74, 60);
+  maq("Compuerta", "cerrada", 75, 0, rio);
+  maq("Compuerta", "abierta", 75, 100, rio);
+  maq("Molino de aspas", "con viento", 76, 90);
+  maq("Molino de aspas", "velas recogidas", 76, 0);
+  maq("Fuelle de rueda", "soplando", 64, 80);
+  maq("Bomba de émbolo", "sacando agua", 78, 70);
+  maq("Obra de fuerza", "en obra (andamio)", 72, -1);
+  const tramo = (nombre: string, estado: string, k: number, hecha: number, agua: number) =>
+    add(FU, nombre, estado, "edades", `edades.trazos ${k} ${hecha} ${agua}`, (e, x, y) => {
+      e.eds().trazos.push(i(e, x, y), k, hecha, agua, i(e, x + 1, y), k, hecha, agua);
+    });
+  tramo("Ejes", "hechos (giran)", 0, 1, 0);
+  tramo("Ejes", "trazados (fantasma)", 0, 0, 0);
+  tramo("Acueducto", "con agua", 1, 1, 1);
+  tramo("Acueducto", "seco", 1, 1, 0);
+  tramo("Presa", "agua alta", 2, 1, 2);
+  tramo("Presa", "trazada (fantasma)", 2, 0, 0);
+  for (const mu of M.slice(-6)) mu.ancho = 2;
+
+  const CA = "Eras: carros y caminos";
+  const veh = (nombre: string, estado: string, k: number, cargado: number) =>
+    add(CA, nombre, estado, "edades", `edades.vehiculos ${k} ${cargado}`, (e, x, y) => e.eds().vehiculos.push(800 + M.length + x * 7 + y, k, i(e, x, y), cargado));
+  veh("Narria", "vacía", 0, 0);
+  veh("Narria", "cargada de piedra", 0, 1);
+  veh("Carro", "ruedas macizas, cargado", 1, 1);
+  veh("Carro ligero", "ruedas de rayos", 2, 0);
+  veh("Carretilla", "cargada", 3, 1);
+  veh("Vagoneta", "en su vía, cargada", 4, 1);
+  veh("Carro de guerra", "con su escudo", 5, 0);
+  const piso = (nombre: string, estado: string, t: number) =>
+    add(CA, nombre, estado, "edades", `edades.caminos ${t}`, (e, x, y) => e.eds().caminos.push(i(e, x, y), t, i(e, x, y + 1), t));
+  piso("Camino", "allanado", 1);
+  piso("Camino", "de tablones", 2);
+  piso("Camino", "rampa", 3);
+  piso("Camino", "vía", 4);
+  piso("Montón de cantera", "piedra que espera carro", 8);
+  piso("Camino", "propuesto (fantasma)", 9);
+
+  const ME = "Eras: mercado";
+  const pue = (nombre: string, estado: string, o: number) =>
+    add(ME, nombre, estado, "edades", `edades.mercado ${o}`, (e, x, y) => e.eds().mercado.push(i(e, x, y), o));
+  pue("Balanza", "al peso (se mece)", 81);
+  pue("Puesto", "el patio de los mercaderes", 82);
+  pue("Peaje", "la barra del camino", 83);
+  pue("Ceca", "donde se acuña", 84);
 }
