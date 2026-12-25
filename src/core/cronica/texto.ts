@@ -13,7 +13,7 @@ import { METAS } from "../events/goals";
 import { ADULT_AGE, CHILD_GROWTH } from "../people/life";
 import { SEASONS, TICKS_PER_DAY, TICKS_PER_YEAR, dateOf, formatDate } from "../calendar";
 import { hashString } from "../rng";
-import { loreOf, spiritFem } from "../lore";
+import { loreOf, spiritFem, memoriaDelPueblo, mitoEnMemoria } from "../lore";
 import { ETAPAS } from "../../content/tradicion";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { edadEnAnios } from "../../content/voz";
@@ -1734,18 +1734,27 @@ export class Lector {
     if (!lore) return (this.mythsCache = out);
     const st = this.st;
     // Los relatos que nacieron como mito (el de cada espíritu) van con su espíritu, más abajo.
-    const deformed = lore.st.stories
-      .filter((s) => !s.m)
-      .map((s) => ({ s, fid: lore.maxFidelity(s) }))
-      .map((e) => ({ ...e, stage: lore.stageOf(e.fid, e.s) }))
-      .filter((e) => e.stage >= 1)
-      .sort((x, y) => y.stage - x.stage || x.s.t - y.s.t || x.s.id - y.s.id);
+    // Solo lo que pesó de verdad se vuelve leyenda, y el pueblo recuerda como recuerda un pueblo sin escritura: el origen,
+    // lo que vieron los vivos y, de lo de en medio, poco y atribuido al héroe del origen (`memoriaDelPueblo` de
+    // lore/mitos.ts: la misma regla que usan los hilos del relato). Unas ocho, en ese orden.
+    const memoria = memoriaDelPueblo(lore);
+    const deformed = (["origen", "vivos", "olvidando"] as const).flatMap((parte) =>
+      memoria[parte].map((s) => {
+        const fid = lore.maxFidelity(s);
+        // Lo que se está olvidando ya solo se cuenta como mito (sin la versión fiel ni la exagerada).
+        return { s, fid: parte === "olvidando" ? 0 : fid, stage: parte === "olvidando" ? ETAPAS.length - 1 : lore.stageOf(fid, s), parte };
+      }),
+    );
     // En una colonia joven todavía no hay viejos que lo cuenten (REV6-10).
     const joven = this.sim.tick < C.MITO_JOVEN_ANIOS * Y;
     const titles = new Map<string, number>();
-    for (const { s, fid, stage } of deformed) {
+    const dichos = new Set<string>();
+    for (const { s, fid, stage, parte } of deformed) {
       const cx = new Ctx(new Chooser(`m${s.id}`));
       let texto = cleanTitles(lore.storyText(s, fid));
+      // Dos leyendas de la misma colonia no cuentan lo mismo con las mismas palabras: otra frase del tema.
+      for (let v = 1; v < 4 && stage === ETAPAS.length - 1 && dichos.has(texto); v++) texto = cleanTitles(mitoEnMemoria(lore, s, v)?.texto ?? texto);
+      dichos.add(texto);
       if (joven) texto = texto.replace(/Los viejos juran que lo vieron/g, "Hay quien jura haberlo visto").replace(/Los viejos juran/g, "Hay quien jura");
       const tpl = cx.ch.pick(joven ? C.MITO_MARCO_JOVEN : C.MITO_MARCO, s.id);
       const framed = /^(Dicen|Cuentan|En los tiempos)/.test(texto);
@@ -1775,7 +1784,7 @@ export class Lector {
       const seen = titles.get(base) ?? 0;
       titles.set(base, seen + 1);
       const title = seen === 0 ? base : `${base} (${OTRA_VEZ_N[seen] ?? `vez ${seen + 1}`})`;
-      const mv: MitoView = { id: `relato:${s.id}`, title, paragraphs: paras };
+      const mv: MitoView = { id: `relato:${s.id}`, title, paragraphs: paras, parte };
       // El hecho real: el del registro con el mismo texto y tick.
       const r0 = st.lowerBound(s.t);
       for (let r = r0; r < st.len && st.t[r] === s.t; r++) {
@@ -1789,6 +1798,9 @@ export class Lector {
         const r = this.st.len ? this.findDeath(p) : -1;
         if (r >= 0) mv.origin = this.view(r);
       }
+      // La verdad siempre al lado (el mito puede decir lo contrario): sin hecho en el registro, el texto que guardó el relato.
+      if (!mv.origin && s.x)
+        mv.origin = { tick: s.t, date: formatDate(s.t), kind: s.e === "muerte" ? HechoTipo.Muerte : HechoTipo.Otro, importance: (s.i >= 3 ? 3 : 2) as 2 | 3, text: new TB().add(s.x).para(s.t) };
       out.push(mv);
     }
     // Los espíritus: su mito de origen.

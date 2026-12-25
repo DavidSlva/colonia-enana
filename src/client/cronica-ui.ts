@@ -307,6 +307,14 @@ export function registroHtml(f: FiltroRegistro, facts: readonly HechoView[] | nu
 
 // --- Leyendas ---
 
+/** Las partes de Leyendas: cómo recuerda un pueblo sin escritura (lore/mitos.ts, `memoriaDelPueblo`). */
+const PARTE_LEYENDA: Readonly<Record<string, string>> = {
+  origen: "Los orígenes",
+  vivos: "Lo que recuerdan los vivos",
+  olvidando: "Lo que se está olvidando",
+  espiritus: "Los espíritus",
+};
+
 export function mitosHtml(list: readonly MitoView[]): string {
   if (!list.length)
     return `<p class="empty">Todavía no hay leyendas. Los relatos que se cuentan por generaciones se vuelven mito.</p>`;
@@ -314,7 +322,8 @@ export function mitosHtml(list: readonly MitoView[]): string {
     `<p class="hint">Lo que se cuenta junto al fuego. Con los años, el relato se aleja de lo que pasó.</p>` +
     list
       .map(
-        (m) =>
+        (m, i) =>
+          (m.parte !== list[i - 1]?.parte ? `<h2 class="rd-parte">${esc(PARTE_LEYENDA[m.parte ?? "espiritus"])}</h2>` : "") +
           `<article class="rd-myth"><h3 class="rd-title">${esc(m.title)}</h3>` +
           m.paragraphs.map((p) => parrafoHtml(p, "p", "rd-p")).join("") +
           (m.origin
