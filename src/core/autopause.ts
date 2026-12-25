@@ -57,6 +57,11 @@ export const DANGER_SOURCES: ReadonlySet<string> = new Set(["herida:frio", "heri
 /** La era: empieza el paso, se gana, fracasa o se pierde (eras/index.ts). Las crisis del paso son `era_crisis_*`. */
 export const ERA_SOURCES: ReadonlySet<string> = new Set(["era_transicion_inicio", "era_cambio", "era_fracaso", "era_retroceso"]);
 
+/** ¿Es una crisis del paso de era? `era_crisis_*` (al Asentamiento) y `era3_crisis_*`… (las de las eras 3 a 6, Bronce jugable). */
+export function esCrisisDeEra(src: string | undefined): boolean {
+  return !!src && (src.startsWith("era_crisis") || /^era\d+_crisis_/.test(src));
+}
+
 /** Por qué una carta pausa en "Solo lo importante" (null: no pausa). Es la lista que se lee en decisiones.md. */
 export type ImportantWhy = "amenaza" | "peligro" | "era" | "crisis_era";
 
@@ -66,7 +71,7 @@ export type ImportantWhy = "amenaza" | "peligro" | "era" | "crisis_era";
  *     pierde, "Fin de un capítulo": un ataque o la última comida o el último agua;
  *  2. peligro de muerte inminente o un ataque que deja a alguien malherido (DANGER_SOURCES);
  *  3. la era: empieza el paso, se gana, fracasa o se pierde (ERA_SOURCES);
- *  4. las crisis del paso de era (`era_crisis_*`): deciden si la colonia pasa o no, y su opción por defecto no
+ *  4. las crisis del paso de era (`era_crisis_*`, `era3_crisis_*`…): deciden si la colonia pasa o no, y su opción por defecto no
  *     mira los medidores, así que no se eligen solas sin preguntar.
  * Todo lo demás tiene una opción por defecto sensata (content.test.ts lo revisa) y se resuelve sola.
  */
@@ -75,7 +80,7 @@ export function importantCard(c: Pick<EventCard, "gravity" | "source" | "options
   const src = c.source ?? "";
   if (DANGER_SOURCES.has(src)) return "peligro";
   if (ERA_SOURCES.has(src)) return "era";
-  if (src.startsWith("era_crisis")) return "crisis_era";
+  if (esCrisisDeEra(src)) return "crisis_era";
   return null;
 }
 

@@ -57,7 +57,7 @@ import { erasOf } from "../eras";
 import { lenguaOf } from "../idioma";
 import { hashString } from "../rng";
 import { dormido, noSirve, TALLER_VECES } from "../edades/api";
-import { METAL, SABER_METAL } from "../../content/metal";
+import { METAL, SABER_METAL, PIDE_LA_FUNDICION } from "../../content/metal";
 import type { SystemsState } from "../systems/state";
 import { DESCUBRIMIENTOS, LOSS_TEXT } from "../../content/saber";
 import {
@@ -164,8 +164,13 @@ const TALLER = DEFS.map((d) => d.ensena === "taller");
 /** Saber de las eras 3 a 6: no se indaga hasta que la colonia llega a su era. */
 const EDAD10 = DEFS.map((d) => d.ensena !== undefined);
 const SIRVE = DEFS.map((d) => parseWhen(d.sirve));
-/** Los del 10a no se indagan antes de su era (puesta a mano hasta la revisión del paso de era); runas y tablillas siguen su `when`. */
-const ERA_PUESTA = DEFS.map((d) => SABER_METAL_IDS.has(d.id));
+/**
+ * Los del 10a y los que entraron después (Bronce jugable: 10b, 10d y 10e) no se indagan antes de su era; runas y
+ * tablillas siguen su `when`. Lo que pide la prueba de la fundición del paso al Bronce (`PIDE_LA_FUNDICION` de
+ * content/metal.ts) se indaga desde la era anterior: la prueba es un hecho del Asentamiento.
+ */
+const ERA_PUESTA = DEFS.map((_d, i) => i >= D_LEGADO);
+const UNA_ERA_ANTES = DEFS.map((d) => PIDE_LA_FUNDICION.includes(d.id));
 
 const cmp = (a: number, op: Op, b: number) => (op === "<" ? a < b : op === "<=" ? a <= b : op === ">" ? a > b : op === ">=" ? a >= b : a === b);
 const idiv = (a: number, b: number) => Math.floor(a / b);
@@ -1085,7 +1090,7 @@ export class SaberModule implements SaberApi {
     const st = this.state[d];
     if (st === SaberEstado.Sabido) return false;
     if (DEFS[d].domain === "arcano" && !this.arcanoAbre?.(DEFS[d].id)) return false; // MD2: hasta que la colonia lo vio
-    if (ERA_PUESTA[d] && !this.enSuEra(d)) return false; // 10a: lo del tramo, solo desde su era (el 10c decide lo suyo)
+    if (ERA_PUESTA[d] && !this.enSuEra(d)) return false; // fase 10: solo desde su era (la fundición, desde la anterior; el 10c decide lo suyo)
     for (const g of REQ[d]) {
       let ok = g.length === 0;
       for (const r of g) if (this.state[r] === SaberEstado.Sabido) ok = true;
@@ -1695,7 +1700,7 @@ export class SaberModule implements SaberApi {
   /** ¿La colonia llegó a la era del descubrimiento `d`? (las eras 3 a 6 se ponen a mano en las pruebas hasta la revisión del paso de era). */
   private enSuEra(d: number): boolean {
     const e = erasOf(this.sim)?.st.era ?? 0;
-    return e >= Math.max(0, (ERAS as readonly string[]).indexOf(DEFS[d].era));
+    return e >= Math.max(0, (ERAS as readonly string[]).indexOf(DEFS[d].era) - (UNA_ERA_ANTES[d] ? 1 : 0));
   }
 
   /** Cuántos descubrimientos escribe el bloque: D, o D_LEGADO si ninguno de las eras 3 a 6 se tocó (mismo bloque que antes). */

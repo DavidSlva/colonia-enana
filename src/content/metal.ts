@@ -16,6 +16,13 @@ import type { DescubrimientoDef } from "../core/saber/api";
 /** Pendiente común de lo que se ve: los modelos de la vista 3D los trae el tramo de la vista (10i). */
 const MODELO = "El modelo en la vista 3D (tramo 10i, encargo de dibujos de las eras 3 a 7).";
 
+/**
+ * Bronce jugable (2026-12-25): lo que pide la prueba "fundicion" del paso al Bronce (`PASO_BRONCE` de content/eras.ts)
+ * se indaga desde el Asentamiento, una era antes que el resto del tramo: la fundición es un hecho que abre la era, no
+ * algo que ella trae. El resto (fuego contra la roca, cobre que huele a ajo, bronce) sigue esperando el Bronce.
+ */
+export const PIDE_LA_FUNDICION: readonly string[] = ["cobre_frio", "fuelle", "carbon_lena", "fundicion"];
+
 export const SABER_METAL: readonly DescubrimientoDef[] = [
   {
     id: "carbon_lena",
@@ -321,4 +328,15 @@ export const METAL = {
     aprendio: (quien: string, saber: string, de: string) => `${quien} aprendió ${saber.toLowerCase()} ayudando a ${de}.`,
   },
   nombreLengua: (palabra: string, concepto: string) => `${palabra}, «${concepto}»`,
+  // La prueba "fundicion" del paso al Bronce (PASO_BRONCE de content/eras.ts: "Mena de cobre vista y una fundición").
+  prueba: {
+    hecha: (tandas: number) => (tandas > 0 ? `El horno de fundir está levantado: ${tandas} ${tandas === 1 ? "tanda" : "tandas"} de cobre.` : "El horno de fundir está levantado y hay mena de cobre picada."),
+    falta: (partes: string[]) => `Falta ${partes.join("; ")}.`,
+    sinMena: "picar mena de cobre (la piedra verde de la veta)",
+    noSaben: (faltan: string[]) => `que alguien sepa fundir (falta${faltan.length > 1 ? "n" : ""} ${faltan.map((n) => `«${n}»`).join(", ")})`,
+    sinHorno: "levantar el horno de fundir (la colonia lo propone con su carta cuando hay quien sepa y mena picada)",
+    dijeronNo: "levantar el horno de fundir (se dijo que no: lo volverán a proponer)",
+    // Paso a la era del Hierro (PASOS_FUTUROS): la mide 10a, pero el hierro todavía no se juega.
+    hierro: "Todavía no: el hierro en esponja llega con la era del Hierro, que esta versión no juega todavía.",
+  },
 } as const;

@@ -24,7 +24,7 @@ import { saveSim, loadSim } from "../core/save";
 import { People } from "../core/people";
 import { formatDate, dateOf, TICKS_PER_DAY } from "../core/calendar";
 import { SKILLS, SKILL_LABEL, type PersonCard, type EventCard } from "../core/people/api";
-import { DEFAULT_AUTOPAUSE, cardPauses, decidePause, type AutoPauseSettings } from "../core/autopause";
+import { DEFAULT_AUTOPAUSE, cardPauses, decidePause, esCrisisDeEra, type AutoPauseSettings } from "../core/autopause";
 import {
   eventsOf, goalsView, hitosView, colonyMetrics, METAS, storiesOf, beliefOf, traditionView, pantheonView, loreOf,
 } from "../core/events";
@@ -2371,7 +2371,7 @@ function uiCard(c: EventCard): UICard {
     out.porDefecto = c.auto ?? eventsOf(sim!)?.director.autoOption(c.id, false) ?? 0;
     out.vence = c.tick + CARD_TIMEOUT;
   }
-  if (c.options.length && c.source?.startsWith("era_crisis")) {
+  if (c.options.length && esCrisisDeEra(c.source)) {
     const notes = crisisOptionNotes(c.source, c.options.length, erasOf(sim!)?.view().meters);
     if (notes) out.optionNotes = notes;
   }

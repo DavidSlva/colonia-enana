@@ -56,7 +56,7 @@ export interface EraDef extends PasoDeEra {
   /** Piso: por debajo, retroceso (desde la segunda era). El de la era siguiente es la salud que pide su paso. */
   piso: Record<Medidor, number>;
   metas: MetasEra;
-  /** ¿Se puede pasar de esta era a la siguiente en esta versión? (la Era del Bronce aún no se juega). */
+  /** ¿Se puede pasar de esta era a la siguiente en esta versión? (desde el Bronce todavía no: el Hierro no está en ERAS). */
   salida: boolean;
 }
 
@@ -116,8 +116,8 @@ export const ERAS_DEF: readonly EraDef[] = [
       saberInstitucional: 5,
       diasSinHambre: 30,
     },
-    // La Era del Bronce todavía no se juega: sus pruebas piden la fundición (10a) y lo escrito (10c). Su paso está listo.
-    salida: false,
+    // Bronce jugable (2026-12-25): 10a mide la fundición y 10c lo escrito (`ganchosEdades(sim).pruebas`); el paso se juega.
+    salida: true,
     ...PASO_ASENTAMIENTO(),
   },
   {
@@ -140,6 +140,7 @@ export const ERAS_DEF: readonly EraDef[] = [
       saberInstitucional: 10,
       diasSinHambre: 40,
     },
+    // La era del Hierro todavía no está en ERAS (10g): el Bronce es la última era de esta versión.
     salida: false,
     ...PASO_BRONCE(),
   },
@@ -219,6 +220,49 @@ export const MODIFICADORES: readonly Modificador[] = [
   // en la era con esa forma y quita si la era se pierde. Lo mismo que dice la carta de la forma.
   { bandera: "era_forma_surcos", medidor: "estabilidad", valor: -5, etiqueta: "rencillas por las lindes" },
   { bandera: "era_forma_mayores", medidor: "instituciones", valor: 6, etiqueta: "el consejo de los mayores manda" },
+  // Crisis del paso al Bronce (Bronce jugable, 2026-12-25): las de lo que rompe cada forma de PASO_BRONCE.
+  // El humo que huele a ajo (Metal propio)
+  { bandera: "era3_horno_afuera", medidor: "energia", valor: -6, etiqueta: "el horno lejos, al viento" },
+  { bandera: "era3_horno_afuera", medidor: "estabilidad", valor: 6, etiqueta: "el humo ya no entra" },
+  { bandera: "era3_fundidor_descansa", medidor: "conocimiento", valor: -4, etiqueta: "el fundidor descansa" },
+  { bandera: "era3_fundidor_descansa", medidor: "estabilidad", valor: 4, etiqueta: "se cuidó al que funde" },
+  { bandera: "era3_humo", medidor: "energia", valor: 6, etiqueta: "el horno no para" },
+  { bandera: "era3_humo", medidor: "estabilidad", valor: -10, etiqueta: "humo del horno en las galerías" },
+  // Algo huele la cantera (Metal propio)
+  { bandera: "era3_tapiada", medidor: "energia", valor: -6, etiqueta: "la veta honda quedó tapiada" },
+  { bandera: "era3_tapiada", medidor: "estabilidad", valor: 6, etiqueta: "la roca, cerrada" },
+  { bandera: "era3_guardia", medidor: "energia", valor: 4, etiqueta: "la veta sigue dando" },
+  { bandera: "era3_guardia", medidor: "estabilidad", valor: -6, etiqueta: "picar con miedo" },
+  { bandera: "era3_ofrenda_roca", medidor: "estabilidad", valor: 8, etiqueta: "se le dejó lo suyo a la roca" },
+  { bandera: "era3_ofrenda_roca", medidor: "energia", valor: -4, etiqueta: "metal dado a la roca" },
+  // La Voz y la ley escrita (las tres formas)
+  { bandera: "era3_voz_lee", medidor: "instituciones", valor: 6, etiqueta: "la Voz lee la ley" },
+  { bandera: "era3_voz_lee", medidor: "conocimiento", valor: -4, etiqueta: "lo escrito pasa por una boca" },
+  { bandera: "era3_ley", medidor: "instituciones", valor: 10, etiqueta: "la ley escrita manda" },
+  { bandera: "era3_ley", medidor: "estabilidad", valor: -8, etiqueta: "la Voz, ofendida" },
+  { bandera: "era3_voz_escribe", medidor: "instituciones", valor: 4, etiqueta: "la Voz escribe la ley" },
+  { bandera: "era3_voz_escribe", medidor: "estabilidad", valor: 4, etiqueta: "nadie quedó afuera" },
+  // La caravana no volvió (Estaño del trato)
+  { bandera: "era3_estano_guardado", medidor: "energia", valor: -4, etiqueta: "el estaño, bajo llave" },
+  { bandera: "era3_estano_guardado", medidor: "estabilidad", valor: 4, etiqueta: "queda reserva de estaño" },
+  { bandera: "era3_otra_ruta", medidor: "instituciones", valor: 6, etiqueta: "se busca otro paso" },
+  { bandera: "era3_otra_ruta", medidor: "energia", valor: -4, etiqueta: "comida para el viaje" },
+  { bandera: "era3_veta_gris", medidor: "energia", valor: 6, etiqueta: "la veta gris en vez del estaño" },
+  { bandera: "era3_veta_gris", medidor: "estabilidad", valor: -6, etiqueta: "humo blanco en el horno" },
+  // Lo que pide el clan (Estaño del trato)
+  { bandera: "era3_paga", medidor: "energia", valor: -6, etiqueta: "el estaño se paga al doble" },
+  { bandera: "era3_paga", medidor: "estabilidad", valor: 4, etiqueta: "el estaño sigue llegando" },
+  { bandera: "era3_ensena_clan", medidor: "conocimiento", valor: -6, etiqueta: "el mejor artesano, lejos" },
+  { bandera: "era3_ensena_clan", medidor: "instituciones", valor: 6, etiqueta: "un trato con el clan" },
+  { bandera: "era3_no_paga", medidor: "energia", valor: -10, etiqueta: "el estaño dejó de llegar" },
+  { bandera: "era3_no_paga", medidor: "estabilidad", valor: 6, etiqueta: "nadie nos pone precio" },
+  // Los celos de un dios (Las runas del templo)
+  { bandera: "era3_dos_altares", medidor: "estabilidad", valor: 6, etiqueta: "dos altares, dos dioses" },
+  { bandera: "era3_dos_altares", medidor: "instituciones", valor: -4, etiqueta: "el templo comparte" },
+  { bandera: "era3_templo_manda", medidor: "instituciones", valor: 8, etiqueta: "el templo guarda las runas" },
+  { bandera: "era3_templo_manda", medidor: "estabilidad", valor: -8, etiqueta: "celos entre altares" },
+  { bandera: "era3_tablillas_todos", medidor: "conocimiento", valor: 6, etiqueta: "las tablillas, fuera del templo" },
+  { bandera: "era3_tablillas_todos", medidor: "instituciones", valor: -6, etiqueta: "el templo, ofendido" },
 ];
 
 /**
@@ -233,9 +277,23 @@ export const CRISIS_ETAPA: Readonly<Record<string, number>> = {
   era_crisis_densidad: 2,
   era_crisis_viejos: 3,
   era_crisis_saber: 3,
+  // Del paso al Bronce (las ponen las formas de PASO_BRONCE).
+  era3_crisis_humo: 1,
+  era3_crisis_ruta: 1,
+  era3_crisis_cantera: 2,
+  era3_crisis_precio: 2,
+  era3_crisis_celos: 2,
+  era3_crisis_voz: 3,
 };
 
 const ERAS_E = [1, 2];
+/** Las del paso al Bronce: salen en la transición desde el Asentamiento (era 2 del director). */
+const ERAS_E3 = [2];
+
+/** Una crisis del paso (solo encadenada, sin costo de amenaza: la pone el módulo de eras). */
+function crisisPaso(c: Pick<EventoPlantilla, "id" | "titulo" | "texto" | "causa" | "opciones" | "cronica" | "actores">): EventoPlantilla {
+  return { familia: "social", gravedad: "mala", eras: ERAS_E3, peso: 1, soloEncadenado: true, condiciones: [], enfriamiento: 0, costo: 0, importancia: 2, ...c };
+}
 
 export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
   {
@@ -516,6 +574,225 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
     cronica: "La colonia descubrió que su saber colgaba de pocas cabezas, como la de {a.nombre}.",
     importancia: 2,
   },
+  // ------------------------------------------------------------------------------------------
+  // El paso al Bronce (Bronce jugable, 2026-12-25): lo que rompe cada forma de PASO_BRONCE.
+  // ------------------------------------------------------------------------------------------
+  crisisPaso({
+    id: "era3_crisis_humo",
+    actores: [{ rol: "a", filtro: { disponible: false }, elegir: "mas_habil", oficioClave: "artesania" }],
+    titulo: "El humo que huele a ajo",
+    texto: "El horno de fundir echa un humo blanco que huele a ajo. {a.nombre}, que funde, tiene las manos temblando, y en las galerías de al lado se tose de noche.",
+    causa: "Se eligió el metal propio: la fundición en casa echa su humo donde vive la colonia.",
+    opciones: [
+      {
+        texto: "Llevar el horno afuera, al viento",
+        efectos: [
+          { tipo: "bandera", nombre: "era3_horno_afuera", valor: true, dias: 20 },
+          { tipo: "animo", a: "todos", etiqueta: "Cargó mena hasta el horno de afuera", valor: -2, dias: 4 },
+        ],
+        resultado: "El horno se alza afuera, donde el viento se lleva el humo. Cargar la mena hasta allá cansa.",
+        cronica: "El horno se alzó afuera, donde el viento se llevaba el humo; cargar la mena hasta allá cansó.",
+      },
+      {
+        texto: "Que {a.nombre} descanse y otro funda",
+        efectos: [
+          { tipo: "pausa", a: "a", dias: 4, motivo: "Descansa del humo del horno" },
+          { tipo: "bandera", nombre: "era3_fundidor_descansa", valor: true, dias: 15 },
+        ],
+        resultado: "{a.nombre} deja el horno unos días y las manos se le calman. Otro funde, más despacio.",
+        cronica: "{a.nombre} dejó el horno unos días y las manos se le calmaron; otro fundió, más despacio.",
+      },
+      {
+        texto: "El metal no espera",
+        efectos: [
+          { tipo: "mal", a: "a", mal: "tos", causa: "Respiró días enteros el humo del horno de fundir." },
+          { tipo: "bandera", nombre: "era3_humo", valor: true, dias: 15 },
+        ],
+        resultado: "El horno no para. {a.nombre} tose, y no es el único.",
+        cronica: "El horno no paró; {a.nombre} tosió, y no fue el único.",
+      },
+    ],
+    cronica: "El humo del horno de fundir enfermó las galerías, y a {a.nombre} le temblaron las manos.",
+  }),
+  crisisPaso({
+    id: "era3_crisis_cantera",
+    actores: [{ rol: "a", filtro: { disponible: false }, elegir: "mas_habil", oficioClave: "mineria" }],
+    titulo: "Algo huele la cantera",
+    texto: "Desde que se pica la veta y se funde de noche, algo grande escarba al otro lado de la roca de la cantera. {a.nombre} lo oyó de cerca y no quiere volver a bajar.",
+    causa: "Se eligió el metal propio: la mina honda y el humo de la fundición se huelen desde lo hondo.",
+    opciones: [
+      {
+        texto: "Tapiar la galería honda",
+        efectos: [
+          { tipo: "recurso", recurso: "piedra", cantidad: -6 },
+          { tipo: "bandera", nombre: "era3_tapiada", valor: true, dias: 30 },
+        ],
+        resultado: "Se tapia la galería con piedra. Lo que escarbaba calla; la mejor veta queda del otro lado.",
+        cronica: "Se tapió la galería honda; lo que escarbaba calló, y la mejor veta quedó del otro lado.",
+      },
+      {
+        texto: "Picar con guardia y antorchas",
+        efectos: [
+          { tipo: "animo", a: "a", etiqueta: "Picó con el miedo en la nuca", valor: -5, dias: 6 },
+          { tipo: "bandera", nombre: "era3_guardia", valor: true, dias: 20 },
+        ],
+        resultado: "Se pica con dos de guardia y fuego en la boca. {a.nombre} baja, pero no pega un ojo.",
+        cronica: "Se picó con dos de guardia y fuego en la boca; {a.nombre} bajó, pero no pegó un ojo.",
+      },
+      {
+        texto: "Dejarle metal a la roca",
+        efectos: [
+          { tipo: "recurso", recurso: "mineral", cantidad: -3 },
+          { tipo: "bandera", nombre: "era3_ofrenda_roca", valor: true, dias: 20 },
+        ],
+        resultado: "Se deja metal fundido en la grieta. El escarbar se aleja, y la colonia respira.",
+        cronica: "Se dejó metal fundido en la grieta; el escarbar se alejó, y la colonia respiró.",
+      },
+    ],
+    cronica: "Algo grande escarbó junto a la cantera, y la colonia tuvo que decidir si seguía picando.",
+  }),
+  crisisPaso({
+    id: "era3_crisis_voz",
+    actores: [{ rol: "a", filtro: { disponible: false }, elegir: "mas_habil", oficioClave: "social" }],
+    titulo: "La palabra y el barro",
+    texto: "{a.nombre} habló por todos desde siempre. Ahora lo que se decide queda en barro y lo puede leer cualquiera que sepa runas. Dice que una piedra no sabe escuchar.",
+    causa: "La era del Bronce trae la ley escrita: la palabra de quien habla por todos ya no es la última.",
+    opciones: [
+      {
+        texto: "Que {a.nombre} lea la ley en voz alta",
+        efectos: [
+          { tipo: "animo", a: "a", etiqueta: "Sigue hablando por todos", valor: 4, dias: 6 },
+          { tipo: "bandera", nombre: "era3_voz_lee", valor: true, dias: 30 },
+        ],
+        resultado: "{a.nombre} lee en voz alta lo que dice el barro. La ley es escrita; la voz, suya.",
+        cronica: "{a.nombre} leyó en voz alta lo que decía el barro: la ley fue escrita, y la voz, suya.",
+      },
+      {
+        texto: "La ley manda, y basta",
+        efectos: [
+          { tipo: "animo", a: "a", etiqueta: "Lo dejaron sin palabra", valor: -10, dias: 10 },
+          { tipo: "bandera", nombre: "era3_ley", valor: true, dias: 30 },
+        ],
+        resultado: "Lo escrito manda. {a.nombre} calla en las juntas y mira el barro de reojo.",
+        cronica: "Lo escrito mandó; {a.nombre} calló en las juntas y miró el barro de reojo.",
+      },
+      {
+        texto: "Que {a.nombre} escriba la ley",
+        efectos: [
+          { tipo: "pausa", a: "a", dias: 3, motivo: "Escribe la ley con los escribas" },
+          { tipo: "bandera", nombre: "era3_voz_escribe", valor: true, dias: 30 },
+        ],
+        resultado: "{a.nombre} pasa días con los escribas, y la ley sale con sus palabras.",
+        cronica: "{a.nombre} pasó días con los escribas, y la ley salió con sus palabras.",
+      },
+    ],
+    cronica: "{a.nombre}, que hablaba por todos, se enfrentó a la ley escrita.",
+  }),
+  crisisPaso({
+    id: "era3_crisis_ruta",
+    actores: [{ rol: "a", filtro: { disponible: false }, elegir: "mas_habil", oficioClave: "artesania" }],
+    titulo: "La caravana no volvió",
+    texto: "La caravana del estaño tenía que estar de vuelta hace diez días. Del camino llegan noticias de un paso cerrado. Sin estaño no hay bronce, y {a.nombre} ya mira la veta gris.",
+    causa: "Se eligió el estaño del trato: el bronce depende de una ruta que otros pueden cortar.",
+    opciones: [
+      {
+        texto: "Guardar el estaño que queda",
+        efectos: [{ tipo: "bandera", nombre: "era3_estano_guardado", valor: true, dias: 20 }],
+        resultado: "Lo que queda de estaño se guarda bajo llave. Se cuela menos, pero se cuela.",
+        cronica: "Lo que quedaba de estaño se guardó bajo llave; se coló menos, pero se coló.",
+      },
+      {
+        texto: "Mandar a buscar otro paso",
+        efectos: [
+          { tipo: "recurso", recurso: "comida", cantidad: -10 },
+          { tipo: "bandera", nombre: "era3_otra_ruta", valor: true, dias: 25 },
+        ],
+        resultado: "Dos salen con comida para un mes a buscar otro paso hacia el estaño.",
+        cronica: "Dos salieron con comida para un mes a buscar otro paso hacia el estaño.",
+      },
+      {
+        texto: "Probar la veta gris",
+        efectos: [
+          { tipo: "mal", a: "a", mal: "tos", causa: "Fundió la veta gris sin estaño: humo blanco con ajo." },
+          { tipo: "bandera", nombre: "era3_veta_gris", valor: true, dias: 15 },
+        ],
+        resultado: "{a.nombre} funde la veta gris. Sale metal, y un humo blanco que hace toser.",
+        cronica: "{a.nombre} fundió la veta gris; salió metal, y un humo blanco que hizo toser.",
+      },
+    ],
+    cronica: "La caravana del estaño no volvió a tiempo, y la colonia supo de quién dependía.",
+  }),
+  crisisPaso({
+    id: "era3_crisis_precio",
+    actores: [{ rol: "a", filtro: { disponible: false }, elegir: "mas_habil", oficioClave: "artesania" }],
+    titulo: "Lo que pide el clan",
+    texto: "El clan que trae el estaño manda decir que el precio sube: quieren el doble de comida, y que {a.nombre}, quien mejor trabaja con las manos, les enseñe su oficio.",
+    causa: "Se eligió el estaño del trato: quien tiene lo que falta pone el precio.",
+    opciones: [
+      {
+        texto: "Pagar el doble",
+        efectos: [
+          { tipo: "recurso", recurso: "comida", cantidad: -20 },
+          { tipo: "bandera", nombre: "era3_paga", valor: true, dias: 20 },
+        ],
+        resultado: "Se paga el doble. Los fardos de estaño siguen llegando, y la despensa lo nota.",
+        cronica: "Se pagó el doble; los fardos de estaño siguieron llegando, y la despensa lo notó.",
+      },
+      {
+        texto: "Que {a.nombre} vaya a enseñarles",
+        efectos: [
+          { tipo: "pausa", a: "a", dias: 8, motivo: "Enseña su oficio al clan del estaño" },
+          { tipo: "bandera", nombre: "era3_ensena_clan", valor: true, dias: 30 },
+        ],
+        resultado: "{a.nombre} parte a enseñar al clan del estaño. Los talleres lo extrañan.",
+        cronica: "{a.nombre} partió a enseñar al clan del estaño, y los talleres lo extrañaron.",
+      },
+      {
+        texto: "Decir que no",
+        efectos: [
+          { tipo: "tension", cambio: 5 },
+          { tipo: "bandera", nombre: "era3_no_paga", valor: true, dias: 20 },
+        ],
+        resultado: "Nadie nos pone precio. Los fardos de estaño dejan de llegar.",
+        cronica: "Se dijo que no al clan del estaño, y los fardos dejaron de llegar.",
+      },
+    ],
+    cronica: "El clan del estaño subió el precio, y la colonia tuvo que pagarlo de algún modo.",
+  }),
+  crisisPaso({
+    id: "era3_crisis_celos",
+    actores: [{ rol: "a", filtro: { disponible: false }, elegir: "mas_viejo" }],
+    titulo: "Los celos de un dios",
+    texto: "Las runas se guardan en el templo y su dios crece. {a.nombre}, que sirve a otro altar, dice que el suyo se enfrió y que las tablillas no son de nadie.",
+    causa: "Se eligió que el templo guarde las runas: un dios gana poder y los otros lo sienten.",
+    opciones: [
+      {
+        texto: "Un altar también para el otro dios",
+        efectos: [
+          { tipo: "recurso", recurso: "piedra", cantidad: -8 },
+          { tipo: "bandera", nombre: "era3_dos_altares", valor: true, dias: 30 },
+        ],
+        resultado: "Se levanta otro altar junto al templo. Dos dioses, dos humos, y menos rencor.",
+        cronica: "Se levantó otro altar junto al templo: dos dioses, dos humos, y menos rencor.",
+      },
+      {
+        texto: "El templo guarda las runas",
+        efectos: [
+          { tipo: "animo", a: "a", etiqueta: "Su dios quedó de lado", valor: -8, dias: 8 },
+          { tipo: "bandera", nombre: "era3_templo_manda", valor: true, dias: 30 },
+        ],
+        resultado: "El templo guarda lo escrito. {a.nombre} reza solo, y el rencor crece.",
+        cronica: "El templo guardó lo escrito; {a.nombre} rezó solo, y el rencor creció.",
+      },
+      {
+        texto: "Las tablillas, para quien sepa leer",
+        efectos: [{ tipo: "bandera", nombre: "era3_tablillas_todos", valor: true, dias: 30 }],
+        resultado: "Las tablillas salen del templo: las lee quien sabe. Los del templo no lo perdonan.",
+        cronica: "Las tablillas salieron del templo y las leyó quien sabía; los del templo no lo perdonaron.",
+      },
+    ],
+    cronica: "Las runas del templo despertaron celos entre los altares, y {a.nombre} habló por el dios olvidado.",
+  }),
 ];
 
 
@@ -609,7 +886,7 @@ function PASO_ASENTAMIENTO(): PasoDeEra {
   };
 }
 
-/** Entrar en la Era del Bronce y las Runas (desde el Asentamiento). Listo, sin salida todavía (piden 10a y 10c). */
+/** Entrar en la Era del Bronce y las Runas (desde el Asentamiento). Se juega desde el 2026-12-25 (Bronce jugable). */
 function PASO_BRONCE(): PasoDeEra {
   return {
     pruebas: [
@@ -793,5 +1070,24 @@ export const CAOS_TX: Readonly<Record<string, { aviso: (n: string) => string; ti
     titulo: "Un joven se fue",
     texto: (n, clan) => `${n} se cansó de esperar su turno para hablar y se fue con ${clan}, donde los jóvenes también deciden.`,
     causa: "Se eligió «La casa de los mayores»: lo nuevo va lento y los jóvenes con ganas no tienen voz.",
+  },
+  // El paso al Bronce (Bronce jugable, 2026-12-25).
+  humo_enferma: {
+    aviso: (n) => `${n} tose desde que funde el horno y dice que, si sigue el humo, se irá a respirar a otra parte.`,
+    titulo: "El fundidor se fue",
+    texto: (n, clan) => `${n} no aguantó más el humo con ajo del horno y se fue a vivir con ${clan}, lejos de la fundición.`,
+    causa: "Se eligió el metal propio: la fundición en casa enferma a quien la trabaja.",
+  },
+  ruta_cortada: {
+    aviso: (n) => `${n}, que trata con el clan del estaño, dice que allá lo quieren y que, si la ruta se corta, se irá con ellos.`,
+    titulo: "Quien trataba se fue",
+    texto: (n, clan) => `${n} se fue a vivir con ${clan}: lo que pedían por abrir el camino del estaño era una persona, y fue quien mejor trataba.`,
+    causa: "Se eligió el estaño del trato: lo que pidan, hay que darlo.",
+  },
+  celos_de_dios: {
+    aviso: (n) => `${n} dice que el templo dejó solo a su dios y que, si sigue así, se irá a servirlo a otra parte.`,
+    titulo: "El del altar viejo se fue",
+    texto: (n, clan) => `${n} juntó lo de su altar y se fue con ${clan}, donde su dios no le pide permiso al templo.`,
+    causa: "Se eligió que el templo guarde las runas: los otros altares quedaron de lado.",
   },
 };

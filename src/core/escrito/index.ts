@@ -38,9 +38,10 @@ import { saberOf, type SaberModule } from "../saber";
 import { SaberEstado } from "../saber/api";
 import { vistaOf, OBJ_HORNO, type Objeto } from "../systems/vista";
 import { vistaGanchos, ponerVistaGanchos } from "../systems/vista-ganchos";
-import { ESCRITO_BLOB, EDADES_FORMAT, OBJ_EDADES, ganchosEdades, publicarEdad, type EscritoHook, type SaberEdadesHook } from "../edades/api";
+import { ESCRITO_BLOB, EDADES_FORMAT, OBJ_EDADES, ganchosEdades, publicarEdad, type EscritoHook, type SaberEdadesHook, type PruebaMedida } from "../edades/api";
+import { eventsOf } from "../events";
 import { DESCUBRIMIENTOS } from "../../content/saber";
-import { ESCRITO_TXT as T, TABLILLA_DIAS, TABLILLAS_TOPE, HUMEDAD_DIAS, PIEDRAS_RUNICAS_TOPE, LIBRO_DIAS } from "../../content/escrito";
+import { ESCRITO_TXT as T, TABLILLA_DIAS, TABLILLAS_TOPE, HUMEDAD_DIAS, PIEDRAS_RUNICAS_TOPE, LIBRO_DIAS, PRUEBA_MUESCAS } from "../../content/escrito";
 import { ESCRIBIBLES, ADELANTO_DORMIDO, LIBRO_RITMO, aguaCerca } from "./archivo";
 
 export const OBJ_PIEDRA_RUNICA = OBJ_EDADES.piedraRunica;
@@ -51,6 +52,8 @@ const DIA_OFFSET = 37;
 
 const INDEX = new Map(DESCUBRIMIENTOS.map((d, i) => [d.id, i]));
 const nombre = (d: number) => DESCUBRIMIENTOS[d].name;
+/** Las almas que pide "Muesca que habla" (su `when`), para decir cuántas faltan en la prueba del paso. */
+const RUNAS_ALMAS = Number(/poblacion>=(\d+)/.exec(DESCUBRIMIENTOS.find((d) => d.id === "runas")?.when ?? "")?.[1] ?? 0);
 
 /** Una tablilla del archivo: saber (índice), autor (persona), día, cocida. */
 export interface Tablilla { d: number; a: number; dia: number; c: boolean }
@@ -129,6 +132,23 @@ export class Escrito implements SaberEdadesHook, EscritoHook {
   }
   leen(): number {
     return this.lectores().length;
+  }
+
+  /**
+   * "Una tablilla o veinte muescas" (`PASO_BRONCE`): una tablilla en el archivo, o PRUEBA_MUESCAS muescas en la tabla
+   * y alguien vivo que lea runas. Si falta, la línea dice qué, en palabras. Solo lee.
+   */
+  pruebaEscrito(): PruebaMedida {
+    const P = T.prueba;
+    if (this.tab.length > 0) return { ok: true, linea: P.tablillas(this.tab.length) };
+    const n = vistaOf(this.sim)?.tablaN ?? 0;
+    const lect = this.lectores();
+    if (n >= PRUEBA_MUESCAS && lect.length > 0) return { ok: true, linea: P.muescas(n, this.primero(lect[0])) };
+    const pob = Math.max(0, Math.floor(eventsOf(this.sim)?.ctx.metrics.get("poblacion") ?? 0));
+    return {
+      ok: false,
+      linea: P.falta([P.sinTablilla(this.saber?.has("tablillas") === true, !!vistaOf(this.sim)?.objeto(OBJ_ARCHIVO)), P.sinMuescas(n, lect.length > 0, this.saber?.has("runas") ? 0 : Math.max(0, RUNAS_ALMAS - pob))]),
+    };
   }
 
   imprime(): boolean {
@@ -474,6 +494,7 @@ export function installEscrito(sim: Sim): Escrito | null {
   const g = ganchosEdades(sim);
   g.saber.push(e);
   g.escrito = e;
+  g.pruebas.set("escrito", () => e.pruebaEscrito());
   const prevT = vi.tarjetaExtraHook;
   vi.tarjetaExtraHook = (o) => e.tarjeta(o) ?? prevT?.(o) ?? null;
   const vg = vistaGanchos(sim);

@@ -205,9 +205,12 @@ function demoPaso(v: EraView, kind: "faltan" | "carta"): void {
     v.forma = { id: f.id, nombre: f.nombre, abre: f.abre, cuesta: f.cuesta, pierde: f.pierde };
     v.abre = a.abre.slice();
     v.nosMiran = PASO_TX.nosMiran(["los Brasaltos", "los Hondarra"]);
-    delete v.pruebas;
-    delete v.next;
-    v.paso = { estado: "sin_salida", texto: "La Edad del Bronce todavía no se juega: su paso está listo y espera lo que traen sus saberes." };
+    // Bronce jugable (2026-12-25): desde el Asentamiento se ven las pruebas del Bronce, como las manda el núcleo.
+    const b = ERAS_DEF[2];
+    const lb = ["1 de 1 viaje de ida y vuelta.", "Falta levantar el horno de fundir (la colonia lo propone con su carta cuando hay quien sepa y mena picada).", "Una tablilla guardada en el archivo.", "1 de 2 ciudades."];
+    v.next = { era: b.id, name: b.name, salida: true };
+    v.pruebas = b.pruebas.map((p, k) => ({ id: p.id, texto: p.texto, ok: k === 0 || k === 2, linea: lb[k] }));
+    v.paso = { estado: "faltan", texto: `Faltan 2 hechos para que alguien pida el paso a la ${b.name}.` };
   }
 }
 
