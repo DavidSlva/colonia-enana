@@ -8,12 +8,13 @@ import type { Vehiculo } from "../core/edades/api";
 /**
  * Los saberes del tramo y la clave que abre cada uno (la que el núcleo pregunta con `sim.saber.unlocked`). Hasta que la
  * revisión del paso de era los pase a DESCUBRIMIENTOS siguen en SABER_FUTURO, y el tramo se enciende solo en las
- * partidas armadas que los dan (`abrirCarros` de src/core/carros).
+ * partidas armadas que los dan (`abrirCarros` de src/core/carros). Desde "Bronce jugable" (2026-12-25) torno, rueda y
+ * allanar ya se indagan en el Bronce; rueda de rayos, carretilla y vías siguen en SABER_FUTURO.
  */
 export const SABERES_CARROS: Readonly<Record<string, string>> = {
   torno: "torno",
   rueda: "carro",
-  allanar: "camino_carro",
+  allanar: "allanar",
   rueda_rayos: "rueda_rayos",
   carretilla: "carretilla",
   vias: "via",

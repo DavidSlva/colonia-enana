@@ -38,7 +38,7 @@ function partida(o: { hechos?: boolean; forma?: string; dificultad?: DificultadI
 }
 
 describe("paso de era: datos", () => {
-  it("el Asentamiento pide 4 hechos y tiene 3 formas con lo que abren, cuestan y pierden; el Bronce queda listo sin salida", () => {
+  it("el Asentamiento pide 4 hechos y tiene 3 formas con lo que abren, cuestan y pierden; el Bronce se juega y es la última era (sin salida)", () => {
     const a = ERAS_DEF[1];
     expect(a.pruebas.length).toBe(4);
     expect(a.formas.map((f) => f.id)).toEqual(["surcos", "comun", "mayores"]);
@@ -47,11 +47,12 @@ describe("paso de era: datos", () => {
       expect(f.crisis.length).toBe(3);
     }
     expect(a.pregunta.titulo).toBe("¿Nos asentamos?");
-    expect(a.salida).toBe(false); // la Edad del Bronce no se juega todavía (10a y 10c)
+    expect(a.salida).toBe(true); // Bronce jugable (2026-12-25): 10a y 10c miden sus pruebas
     const b = ERAS_DEF[2];
     expect(b.pruebas.length).toBeGreaterThanOrEqual(3);
     expect(b.formas.length).toBeGreaterThanOrEqual(2);
     expect(b.pruebas.some((p) => p.medida.k === "gancho")).toBe(true);
+    expect(b.salida).toBe(false); // el Hierro todavía no está en ERAS
   });
 });
 

@@ -654,7 +654,7 @@ export function renderCard(
     (personName !== null ? `<button class="link person">👤 Ver ficha de ${esc(personName)}</button>` : "") +
     // Fase 5: las cartas del saber y de la era llevan a su panel.
     (card.source?.startsWith("saber:") ? `<button class="link" data-open-saber="1">💭 Ver en Saber</button>` : "") +
-    (card.source?.startsWith("era_") ? `<button class="link" data-open-era="1">⏳ Ver la era y sus medidores</button>` : "") +
+    (/^era\d*_/.test(card.source ?? "") ? `<button class="link" data-open-era="1">⏳ Ver la era y sus medidores</button>` : "") +
     // Fase 6a: la carta de propuesta muestra dónde (sin mover la cámara a la fuerza) y la primera lleva el ajuste al pie.
     ((card as UICard).donde ? `<button class="link" data-obra-ver="1">👁 Ver dónde</button>` : "") +
     `<div class="card-opts">${opts.map((o, i) => `<button data-opt="${i}">${esc(o)}${notes?.[i] ? `<small class="opt-note">${esc(notes[i])}</small>` : ""}${card.options.length && i === def ? `<small class="opt-note">por defecto</small>` : ""}</button>`).join("")}</div>` +

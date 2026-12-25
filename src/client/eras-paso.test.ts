@@ -33,7 +33,11 @@ describe("paso de era en la pantalla", () => {
     const p = eraPanelHtml(v);
     expect(p).toContain("Cómo vivimos");
     expect(p).toContain("Lo de todos");
-    expect(p).toContain("Bronce todavía no se juega");
+    // Bronce jugable (2026-12-25): desde el Asentamiento se ven las pruebas del Bronce con su línea.
+    expect(p).not.toContain("todavía no se juega");
+    expect(p).toContain("Para la Era del Bronce y las Runas");
+    for (const pr of ERAS_DEF[2].pruebas) expect(p).toContain(pr.texto);
+    expect(p).toContain("horno de fundir");
     const m = eraMomentHtml(v, "cambio");
     expect(m).toContain("Con");
     expect(m).toContain("Ahora se puede");

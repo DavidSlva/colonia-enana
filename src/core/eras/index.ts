@@ -601,6 +601,13 @@ export class ErasModule implements ErasApi {
       const j = this.joven();
       return j >= 0 && pe.lifeStage(j) !== 2 ? [j] : [];
     }
+    // El paso al Bronce: el que más funde (el humo), el que mejor trata (la ruta) y el más viejo (el altar viejo).
+    if (caos === "humo_enferma" || caos === "ruta_cortada") {
+      const sk = SKILLS.indexOf(caos === "humo_enferma" ? "artesania" : "social");
+      const a = this.adultosPor((p) => -pe.skillLevel(p, sk))[0];
+      return a !== undefined ? [a] : [];
+    }
+    if (caos === "celos_de_dios") return this.adultosPor((p) => -pe.ageOf(p)).slice(0, 1);
     return [];
   }
 
@@ -751,6 +758,7 @@ export class ErasModule implements ErasApi {
     for (const t of EVENTOS_ERAS) {
       if (!(t.id in CRISIS_ETAPA)) continue; // el paso de era agrega otras plantillas: solo las crisis
       if (st.trUsed.includes(t.id)) continue;
+      if (!lista?.length && !t.eras.includes(st.era + 1)) continue; // sin forma, solo las de este paso (las del Bronce, no antes)
       if (lista && lista.length && !lista.includes(t.id)) continue;
       const sev = crisisSeverity(t.id, raw, this.def);
       cands.push({ id: t.id, w: sev > 0 ? sev + (CRISIS_ETAPA[t.id] === st.trStage ? CRISIS_ETAPA_BONO : 0) : 0 });
@@ -1055,6 +1063,20 @@ export function crisisSeverity(id: string, raw: RawState, def: EraDef): number {
       return raw.elders > 0 ? lim(Math.min(45, raw.elders * 15) + Math.min(15, raw.stories)) : lim(Math.min(6, raw.stories));
     case "era_crisis_saber":
       return raw.fragile > 0 ? lim(15 + raw.fragile * 15) : 3;
+    // Las del paso al Bronce (Bronce jugable): cada forma pone las suyas; donde comparten etapa con una de siempre, el
+    // estado decide. El humo aprieta en galerías llenas; la ruta, con la despensa flaca; las demás, con quién hay.
+    case "era3_crisis_humo":
+      return lim(15 + (raw.free < 3 ? 20 : 0) + Math.min(20, Math.floor(raw.pop / 3)));
+    case "era3_crisis_ruta":
+      return lim(15 + ((g.diasComida - raw.food / pop) * 30) / g.diasComida);
+    case "era3_crisis_cantera":
+      return lim(20 + Math.min(20, raw.recentDeaths * 10));
+    case "era3_crisis_precio":
+      return lim(15 + Math.min(30, raw.specialists * 2));
+    case "era3_crisis_celos":
+      return lim(15 + Math.min(30, raw.stories));
+    case "era3_crisis_voz":
+      return lim(15 + Math.min(45, raw.elders * 10));
     default:
       return 0;
   }

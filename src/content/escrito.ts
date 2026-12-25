@@ -86,7 +86,20 @@ export const ESCRITO_TXT = {
   momentoLibro: (n: string) => `${n} saca el primer libro de la prensa`.slice(0, 60),
   primerLibro: (n: string, saber: string) => `${n} imprimió el primer libro, el de ${saber.toLowerCase()}: desde aquí el saber se aprende sin maestro.`,
   aprendioLibro: (n: string, saber: string) => `${n} aprendió ${saber.toLowerCase()} de un libro, sin maestro.`,
+  // --- la prueba "escrito" del paso al Bronce (PASO_BRONCE de content/eras.ts: "Una tablilla o veinte muescas")
+  prueba: {
+    tablillas: (n: number) => `${n === 1 ? "Una tablilla guardada" : `${n} tablillas guardadas`} en el archivo.`,
+    muescas: (n: number, lee: string) => `${n} muescas en la tabla, y ${lee} las sabe leer.`,
+    falta: (partes: string[]) => `Falta ${partes.join(", o ")}.`,
+    sinTablilla: (sabe: boolean, archivo: boolean) =>
+      sabe ? (archivo ? "que el escriba termine la primera tablilla" : "que alguien abra el archivo junto al fuego") : "una tablilla (nadie sabe «Barro que recuerda»: pide «Muesca que habla» y el barro)",
+    sinMuescas: (n: number, lee: boolean, faltaGente: number) =>
+      `veinte muescas que alguien lea (hoy ${n} en la tabla${lee ? "" : `; nadie sabe «Muesca que habla»${faltaGente > 0 ? `, que pide ${faltaGente} almas más` : ""}`})`,
+  },
 } as const;
+
+/** Muescas de la tabla que valen como "lo escrito" si alguien sabe leer runas (prueba del paso al Bronce). */
+export const PRUEBA_MUESCAS = 20;
 
 /**
  * La voz de la crónica después de lo escrito (B11: "antes, relatos que se deforman; después, registro con fechas").

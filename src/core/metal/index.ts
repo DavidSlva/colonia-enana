@@ -18,7 +18,7 @@ import { Mat, MATERIAL_DEFS } from "../materials";
 import { Mark, Tile, TILE_INFO } from "../map";
 import { TICKS_PER_DAY } from "../calendar";
 import { TICKS_POR_HORA } from "../guerra/api";
-import { METAL_BLOB, EDADES_FORMAT, ganchosEdades, publicarEdad, type HechoEdad } from "../edades/api";
+import { METAL_BLOB, EDADES_FORMAT, ganchosEdades, publicarEdad, type HechoEdad, type PruebaMedida } from "../edades/api";
 import { saberOf } from "../saber";
 import { stoneAgeOf } from "../systems/stoneage";
 import { vistaOf, OBJ_CARBONERA, OBJ_HORNO_FUNDIR, OBJ_MOLDE, OBJ_FUELLE, OBJ_ESCORIAL, type Objeto } from "../systems/vista";
@@ -29,11 +29,11 @@ import { completeJob, cancelJob } from "../systems/jobs";
 import { HechoTipo } from "../cronica/api";
 import { firstNameOf } from "../names";
 import { edadesDe, type EdadesDificultad } from "../../content/edades";
-import { DESCUBRIMIENTOS } from "../../content/saber";
+import { DESCUBRIMIENTOS, SABER_FUTURO } from "../../content/saber";
 import { MATERIALES, MAT_BRONCE, MAT_COBRE, MAT_BRONCE_GRIS, Forma } from "../../content/formas";
 import {
   METAL, CUENTAS_CADA, CUENTAS_MAX, FUEGO_ROCA_PCT, ROCA_DURA, FUEGO_ROCA_LENA, FUEGO_ROCA_HUMEA_H, HUMO_FUEGO_ROCA,
-  TANDA_MENA, REFUNDE_MITADES,
+  TANDA_MENA, REFUNDE_MITADES, PIDE_LA_FUNDICION,
 } from "../../content/metal";
 import { carboneraHora, carboneraDia, carboneraTerminar, carboneraTarjeta, carboneraHumo } from "./carbonera";
 import { fundirHora, fundirTerminar, soplarTerminar, fundirTarjeta, fundirHumo, fundirElegir } from "./fundir";
@@ -368,6 +368,24 @@ export class MetalModule {
     return null;
   }
 
+  // ---------------------------------------------------------------- prueba del paso al Bronce
+
+  /**
+   * "Mena de cobre vista y una fundición" (`PASO_BRONCE`): alguna vez se picó mena de cobre y el horno de fundir está
+   * levantado (o ya fundió). Si falta, la línea dice qué, en palabras. Solo lee.
+   */
+  pruebaFundicion(): PruebaMedida {
+    const P = METAL.prueba;
+    const vista = (this.sim.mined[Mat.Cobre] ?? 0) + (this.sim.mined[Mat.CobreGris] ?? 0) > 0;
+    const horno = this.horno >= 0 || this.tandas > 0;
+    if (vista && horno) return { ok: true, linea: P.hecha(this.tandas) };
+    const falta: string[] = [];
+    if (!vista) falta.push(P.sinMena);
+    if (!this.sabe("fundicion")) falta.push(P.noSaben(PIDE_LA_FUNDICION.filter((id) => this.saber()?.has(id) !== true).map((id) => DESCUBRIMIENTOS[IDX.get(id)!].name)));
+    else if (!horno) falta.push(this.sim.tick < this.cartaHasta ? P.dijeronNo : P.sinHorno);
+    return { ok: false, linea: P.falta(falta) };
+  }
+
   // ---------------------------------------------------------------- tarjetas (vista.ts)
 
   tarjeta(o: Objeto): { titulo: string; texto: string } | null {
@@ -506,6 +524,10 @@ export function installMetal(sim: Sim, st: SystemsState, dificultad?: string): M
     s.metricaExtra.set("sin_estano", () => (mo.tandas > 0 && mo.estano() === 0 ? 1 : 0));
   }
   ganchosEdades(sim).saber.push({ sirve: (id) => mo.sirve(id), dormido: () => false });
+  // Paso de era (PASO_BRONCE y PASOS_FUTUROS): las pruebas que mide este tramo. Solo leen.
+  const pr = ganchosEdades(sim).pruebas;
+  pr.set("fundicion", () => mo.pruebaFundicion());
+  if (SABER_FUTURO.some((d) => d.id === "hierro")) pr.set("hierro", () => ({ ok: false, linea: METAL.prueba.hierro }));
   // La tarjeta de sus objetos: encadena con la que ya hubiera (criaturas/oficios.ts).
   const vi = vistaOf(sim);
   if (vi) {
