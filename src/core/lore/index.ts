@@ -34,7 +34,7 @@ import { SEASONS, TICKS_PER_DAY, TICKS_PER_YEAR, dateOf } from "../calendar";
 import { SKILLS } from "../people/api";
 import { F, N, NEED_MAX, NUM_FACETS, NUM_NEEDS, NUM_VALUES, V, VALUES } from "../people/data";
 import type { Efecto, EventoPlantilla, Esfera, Gravedad, Tono } from "../../content/types";
-import { ESFERAS } from "../../content/types";
+import { ESFERAS, ESFERAS_DE_SIEMPRE } from "../../content/types";
 import {
   ANONIMOS,
   ATRIBUCION,
@@ -133,7 +133,7 @@ export function generateSpirits(
   count = NUM_ESPIRITUS,
   namer?: (index: number, accept: (n: { word: string; spanish?: string }) => boolean) => { word: string; spanish?: string },
 ): Spirit[] {
-  const order = ESFERAS.map((_, i) => i);
+  const order = ESFERAS_DE_SIEMPRE.map((_, i) => i); // MD7: solo las diez de siempre (las de las eras nacen con su era)
   for (let i = order.length - 1; i > 0; i--) {
     const j = r.int(i + 1);
     const t = order[i];

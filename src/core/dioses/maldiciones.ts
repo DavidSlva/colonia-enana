@@ -81,6 +81,8 @@ const PROFANA_LOG = 32;
 export const CUERPO_DE_ESFERA: Readonly<Record<Esfera, number>> = {
   piedra: SP_RUMIAPIEDRA, fuego: SP_ASCUANA, muerte: SP_ESCARCHON, profundidad: SP_OYELEJOS, agua: SP_BOCALODO,
   hongos: SP_CORNAMUSGO, oscuridad: SP_MANOSO, cielo: SP_ALBADON, montana: SP_RISCON, sueno: SP_TAMBORILERO,
+  // MD7: las esferas de las eras toman el cuerpo de la vieja que más se les parece.
+  fragua: SP_ASCUANA, juramento: SP_ESCARCHON, oficio: SP_RUMIAPIEDRA, letra: SP_MANOSO,
 };
 
 const fill = (s: string, v: Record<string, string | number>): string => s.replace(/\{([a-z.]+)\}/g, (m, k) => (k in v ? String(v[k]) : m));

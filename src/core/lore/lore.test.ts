@@ -7,7 +7,7 @@ import { NUM_NEEDS, NUM_VALUES, N, V } from "../people/data";
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { stateHash } from "../hash";
 import { saveSim, loadSim } from "../save";
-import { ESFERAS, LIMITES } from "../../content/types";
+import { ESFERAS_DE_SIEMPRE, LIMITES } from "../../content/types";
 import { ETAPAS } from "../../content/tradicion";
 import { eventsOf, cumple, applyEffect } from "../events";
 import { chronicle } from "../events/director";
@@ -35,7 +35,7 @@ describe("espíritus de la roca", () => {
       expect(a).toEqual(b);
       expect(a).toHaveLength(3);
       expect(new Set(a.map((s) => s.n)).size).toBe(3);
-      expect(a.flatMap((s) => s.es).sort((x, y) => x - y)).toEqual(ESFERAS.map((_, i) => i));
+      expect(a.flatMap((s) => s.es).sort((x, y) => x - y)).toEqual(ESFERAS_DE_SIEMPRE.map((_, i) => i)); // MD7: las diez de siempre; las de las eras nacen con su era
       for (const s of a) {
         expect(s.n).toMatch(/^[A-Z][a-z]+$/);
         expect(s.mi.length).toBeLessThanOrEqual(LIMITES.texto);

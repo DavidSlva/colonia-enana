@@ -17,6 +17,10 @@ export const MILAGRO_BATALLA: Readonly<Record<Esfera, string>> = {
   cielo: "mandó una niebla que los escondió",
   montana: "soltó una ladera sobre el camino enemigo",
   sueno: "les dio el sueño a los centinelas del otro lado",
+  fragua: "les forjó armas en una noche",
+  juramento: "hizo que el enemigo cumpliera su palabra",
+  oficio: "les dio la mano firme en la pelea",
+  letra: "les escribió en el cielo dónde atacar",
 };
 
 export const MILAGRO_SABER: Readonly<Record<Esfera, string>> = {
@@ -30,6 +34,10 @@ export const MILAGRO_SABER: Readonly<Record<Esfera, string>> = {
   cielo: "lo dibujó con un rayo",
   montana: "se lo enseñó con un temblor",
   sueno: "se lo dio en un sueño",
+  fragua: "se lo enseñó en las chispas del horno",
+  juramento: "se lo hizo jurar antes de dárselo",
+  oficio: "se lo pasó de maestro a aprendiz",
+  letra: "se lo dejó escrito en una piedra",
 };
 
 /** Lo que un dios despierto de un clan hace hoy (rumores de la 8c). Castigo: a quien su clan guarda rencor. */
@@ -44,6 +52,10 @@ export const CASTIGO_CLAN: Readonly<Record<Esfera, string>> = {
   cielo: "les mandó granizo",
   montana: "les tiró una ladera encima del camino",
   sueno: "no los deja dormir",
+  fragua: "les rajó los hornos",
+  juramento: "les hizo romper sus tratos",
+  oficio: "les quebró las herramientas",
+  letra: "les borró lo escrito",
 };
 
 export const BENDICION_CLAN: Readonly<Record<Esfera, string>> = {
@@ -57,6 +69,10 @@ export const BENDICION_CLAN: Readonly<Record<Esfera, string>> = {
   cielo: "les trajo lluvia a tiempo",
   montana: "les calmó la montaña",
   sueno: "les mandó sueños que dicen dónde cazar",
+  fragua: "les dio metal limpio",
+  juramento: "les sostuvo los tratos",
+  oficio: "les dio buenos maestros",
+  letra: "les dio quien lea",
 };
 
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);

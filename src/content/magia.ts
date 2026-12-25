@@ -61,6 +61,11 @@ export const DONES: Readonly<Record<Esfera, { id: string; nombre: string; golpe:
   cielo: { id: "vuelo_corto", nombre: "Vuelo corto", golpe: "Salta por encima de los muros bajos.", aviso: "Una sombra pasa por el suelo.", remedio: "Techos y muros altos en las bocas." },
   montana: { id: "temblor_pisa", nombre: "Temblor al pisar", golpe: "Donde pisa, la roca tiembla.", aviso: "El polvo cae del techo.", remedio: "Galerías anchas y puntales." },
   sueno: { id: "sueno_llama", nombre: "Sueño que llama", golpe: "Llama en sueños y alguien sale a buscarla.", aviso: "Varios sueñan lo mismo.", remedio: "Que alguien vele de noche." },
+  // MD7: las esferas de las eras.
+  fragua: { id: "piel_metal", nombre: "Piel de metal", golpe: "Su cuero es duro como una hoja martillada.", aviso: "Suena a campana cuando choca.", remedio: "Mazas, no filos." },
+  juramento: { id: "voz_ata", nombre: "Voz que ata", golpe: "Lo que dice cerca de alguien lo deja quieto.", aviso: "Repite lo que oye.", remedio: "Taparse los oídos con cera." },
+  oficio: { id: "mano_hace", nombre: "Mano que hace", golpe: "Arma trampas con lo que encuentra.", aviso: "Aparecen nudos y palos atados.", remedio: "Revisar el camino antes de pasar." },
+  letra: { id: "marca_borra", nombre: "Marca que borra", golpe: "Donde pasa, las marcas y las runas se borran.", aviso: "Las runas se ven gastadas.", remedio: "Grabar hondo y vigilar los umbrales." },
 };
 
 /** Las maldiciones (MD3): nombre (≤ título), lo que hace y cómo se ve (≤ causa), cómo se levanta (≤ texto). */

@@ -32,6 +32,7 @@ import {
   type Sustantivo,
 } from "../../content/mundo";
 import { ESFERAS_DEF, SILABAS } from "../../content/tradicion";
+import { ESFERAS_BASE } from "../../content/types";
 import { NUM_VALUES, V } from "../people/data";
 import { Lenguas } from "../idioma/lengua";
 import { NUM_FAMILIAS } from "../idioma/gen";
@@ -694,7 +695,7 @@ function placeClans(W: World, names: Namer, r: Rng): void {
       for (const [v, d] of tilt[W.biome[c.i]] ?? []) values[v] = clamp(values[v] + d, -50, 50);
       const own = r.int(NUM_VALUES);
       values[own] = clamp(values[own] + (r.int(2) ? 25 : -25), -50, 50);
-      const sph = ESFERAS_DEF[r.int(ESFERAS_DEF.length)];
+      const sph = ESFERAS_DEF[r.int(ESFERAS_BASE)]; // MD7: las de las eras no tienen clanes de antes
       const spirit = { name: W.naming >= 1 ? "" : names.spirit(), epithet: `${sph.epiteto[r.int(sph.epiteto.length)]} ${sph.epitetoFin[r.int(sph.epitetoFin.length)]}` };
       const life = W.life[c.i];
       const adults = 30 + (life >> 1) + r.int(40);

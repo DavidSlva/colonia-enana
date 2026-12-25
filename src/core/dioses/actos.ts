@@ -14,6 +14,7 @@ import { ANTOJOS, DIOSES_MD1, DIOS_ESFERAS } from "../../content/dioses";
 import type { Eslabon } from "./api";
 import type { DiosG, OfensaG } from "./estado";
 import type { Dioses } from "./index";
+import { esEsferaDeEra, favorEra, castigoEra, milagroEra } from "./eras";
 import { eventsOf } from "../events";
 import { addMoodThought } from "../events/effects";
 import { evacuate } from "../events/mapfx";
@@ -202,6 +203,7 @@ export function aplicarFavor(mod: Dioses, d: DiosG, esf: Esfera, mult: number, q
   const T = DIOSES_MD1.animo;
   const dur = TICKS_PER_SEASON * mult;
   void quien;
+  if (esEsferaDeEra(esf)) return favorEra(mod, d, esf, mult); // MD7
   switch (esf) {
     case "piedra":
       return mostrar(mod, d, false);
@@ -265,6 +267,7 @@ export function aplicarCastigo(mod: Dioses, d: DiosG, esf: Esfera, o: OfensaG, p
   const todos = vivos(sim);
   const dias = (n: number) => escala(n, pct) * DIA;
   const lugar0 = o.casilla !== undefined && o.casilla >= 0 ? o.casilla : lugarDe(mod, d);
+  if (esEsferaDeEra(esf)) return castigoEra(mod, d, esf, o, pct); // MD7
   switch (esf) {
     case "piedra":
     case "montana": {
@@ -323,6 +326,7 @@ export function aplicarMilagro(mod: Dioses, d: DiosG, esf: Esfera): string {
   const N = mod.nombre(d.espiritu);
   const def = DIOS_ESFERAS[esf];
   animo(mod, vivos(sim), fill(DIOSES_MD1.animo.milagro, { dios: N }), 4, 5 * DIA);
+  if (esEsferaDeEra(esf)) return milagroEra(mod, d, esf); // MD7
   switch (esf) {
     case "piedra":
       mod.efecto("derrumbe", d.espiritu, DIA, `${def.milagro.nombre}: ${N} sostuvo la roca.`);

@@ -17,7 +17,7 @@ import { Biome } from "../world/site";
 import type { World } from "../world/gen";
 import { Lenguas } from "../idioma/lengua";
 import { esferaDeClan } from "../criaturas/grandes-gen";
-import { ESFERAS, type Esfera } from "../../content/types";
+import { ESFERAS_DE_SIEMPRE, type Esfera } from "../../content/types";
 import { ESFERAS_DEF, ESFERA_LABEL } from "../../content/tradicion";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { DIOSES_ANTES as T, MILAGRO_BATALLA, MILAGRO_SABER } from "../../content/historia-dioses";
@@ -57,12 +57,12 @@ export function generarDioses(W: World, h: HistoriaPrevia): DiosPrevio[] {
     let nombre: string;
     let epiteto: string;
     if (clan) {
-      esfera = esferaDeClan(W, clan.id) ?? pick(r, ESFERAS);
+      esfera = esferaDeClan(W, clan.id) ?? pick(r, ESFERAS_DE_SIEMPRE);
       nombre = clan.spirit.name || lenguas.name(p.cultura, "espiritu", r.nextU32()).word;
       epiteto = clan.spirit.epithet;
     } else {
       const b = W.biome[p.y * W.w + p.x];
-      esfera = r.int(3) ? pick(r, ESFERAS_BIOMA[b] ?? ESFERAS) : pick(r, ESFERAS);
+      esfera = r.int(3) ? pick(r, ESFERAS_BIOMA[b] ?? ESFERAS_DE_SIEMPRE) : pick(r, ESFERAS_DE_SIEMPRE);
       let n = lenguas.name(p.cultura, "espiritu", r.nextU32());
       for (let k = 0; k < 12 && usados.has(n.word.toLowerCase()); k++) n = lenguas.name(p.cultura, "espiritu", r.nextU32());
       nombre = n.word;

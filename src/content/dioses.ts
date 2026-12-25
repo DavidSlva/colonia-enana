@@ -5,7 +5,7 @@
  * dios". Límites de LIMITES (content/types.ts); variables: {dios} (nombre), {d} (días), {ofensa}, {castigo},
  * {a.nombre} (quien lo hizo o lo pidió), {lugar}.
  */
-import type { Esfera } from "./types";
+import type { Esfera, EsferaDeEra, EsferaDeSiempre } from "./types";
 
 export interface DiosEsferaDef {
   esfera: Esfera;
@@ -28,7 +28,8 @@ export interface DiosEsferaDef {
   dobleFilo: string;
 }
 
-export const DIOS_ESFERAS: Readonly<Record<Esfera, DiosEsferaDef>> = {
+/** Las diez de siempre; con las de las eras (MD7, al final del archivo) forman `DIOS_ESFERAS`. */
+const DIOS_ESFERAS_DIEZ: Readonly<Record<EsferaDeSiempre, DiosEsferaDef>> = {
   piedra: {
     esfera: "piedra",
     ofensa: "Que se demuela lo pulido o lo grabado.",
@@ -222,7 +223,9 @@ export const PROFANACIONES = {
 // ---------------------------------------------------------------------------------------------
 
 /** Lo que cuesta expiar, por esfera (lo que pide su ofrenda): recurso del almacén y cuánto. */
-export const EXPIAR_COSTO: Readonly<Record<Esfera, { recurso: "piedra" | "mineral" | "comida" | "lena" | "hueso" | "cuero"; n: number }>> = {
+type CostoExpiar = { recurso: "piedra" | "mineral" | "comida" | "lena" | "hueso" | "cuero"; n: number };
+/** Las diez de siempre; con las de las eras (MD7, al final) forman `EXPIAR_COSTO`. */
+const EXPIAR_COSTO_DIEZ: Readonly<Record<EsferaDeSiempre, CostoExpiar>> = {
   piedra: { recurso: "piedra", n: 6 },
   fuego: { recurso: "lena", n: 6 },
   muerte: { recurso: "comida", n: 4 },
@@ -349,7 +352,7 @@ export const DIOSES_MD1 = {
 // ---------------------------------------------------------------------------------------------
 
 /** Qué maldición echa cada esfera, la que más le cuadra (el flujo "maldicion" elige otra una vez de cada tres). */
-export const MALDICION_DE_ESFERA: Readonly<Record<Esfera, "desvelado" | "seco" | "mudado">> = {
+const MALDICION_DE_ESFERA_DIEZ: Readonly<Record<EsferaDeSiempre, "desvelado" | "seco" | "mudado">> = {
   piedra: "mudado", fuego: "seco", muerte: "desvelado", profundidad: "mudado", agua: "seco",
   hongos: "seco", oscuridad: "desvelado", cielo: "desvelado", montana: "mudado", sueno: "desvelado",
 };
@@ -420,4 +423,120 @@ export const MALDICIONES_MD3 = {
   /** El panel y la ficha (≤ causa). */
   panel: { reliquias: "Reliquias", malditos: "Malditos", proponer: "✦ Proponer una reliquia", sacar: "Sacar", poder: "+5 de poder", levanta: "Se levanta", sabe: "La colonia lo sabe", apartado: "Apartado" },
   ficha: { maldito: "Maldito: {mal}" },
+} as const;
+
+// ---------------------------------------------------------------------------------------------
+// MD7 (esferas por era: src/core/dioses/eras.ts). Las cuatro esferas nuevas como dios, lo que se dice cuando nace un
+// espíritu de una era, cuando despierta junto a su obra y cuando vuelve uno que dormía. Variables como arriba; {era}
+// es el nombre de la era, {obra} lo que lo ancla ("el horno de fundir"), {anio} un año de la partida.
+// ---------------------------------------------------------------------------------------------
+
+/** Las esferas de las eras como dios (misma ficha que las diez de siempre; ofensas medidas por lo que publican las eras). */
+export const DIOS_ESFERAS_MD7: Readonly<Record<EsferaDeEra, DiosEsferaDef>> = {
+  fragua: {
+    esfera: "fragua",
+    ofensa: "Que se cuele en un molde mojado o se deje arder la carbonera.",
+    ofensaTarjeta: "Ofende a {dios}: el molde de la fragua está mojado.",
+    favor: { nombre: "La colada limpia", texto: "Los que funden y soplan trabajan contentos una estación." },
+    castigo: { nombre: "El horno que muerde", texto: "Quien ofendió a la fragua descansa un día con las manos quemadas, y los del metal andan de mal ánimo.", aviso: "el horno le morderá las manos a quien lo ofendió" },
+    senal: "Suben chispas del horno frío.",
+    milagro: { nombre: "El fuego que funde", texto: "Las hogueras aguantan un día entero sin leña, como si las soplara la fragua." },
+    expiar: "Ofrendar mineral",
+    arreglar: "Secar los moldes",
+    dobleFilo: "El fundidor no quiere dejar el horno ni para dormir.",
+  },
+  juramento: {
+    esfera: "juramento",
+    ofensa: "Que se rompa una promesa hecha ante un dios.",
+    ofensaTarjeta: "Ofende a {dios}: rompería una promesa.",
+    favor: { nombre: "La palabra que sostiene", texto: "Una estación en que todos confían en lo prometido: el ánimo sube en toda la colonia." },
+    castigo: { nombre: "La palabra que pesa", texto: "Nadie le cree a nadie: tres días de mal ánimo en toda la colonia.", aviso: "nadie le creerá a nadie" },
+    senal: "Se oye una voz que repite la última promesa.",
+    milagro: { nombre: "El plazo que se estira", texto: "Las promesas pendientes a los dioses ganan una estación más de plazo." },
+    expiar: "Ofrendar hueso tallado",
+    arreglar: "Cumplir lo prometido",
+    dobleFilo: "Todos prometen de más: ya no saben a quién le deben.",
+  },
+  oficio: {
+    esfera: "oficio",
+    ofensa: "Que muera un maestro sin pasar el secreto de su oficio.",
+    ofensaTarjeta: "Ofende a {dios}: el secreto del oficio se perdería.",
+    favor: { nombre: "La mano firme", texto: "Los del oficio trabajan contentos una estación, con la mano del santo." },
+    castigo: { nombre: "La mano que tiembla", texto: "Los del oficio andan de mal ánimo tres días: dicen que el santo les mira las manos.", aviso: "les temblará la mano a los del oficio" },
+    senal: "Las herramientas del taller tintinean solas.",
+    milagro: { nombre: "El maestro que vuelve", texto: "Una estación entera los del oficio sueñan con su maestro y trabajan contentos." },
+    expiar: "Ofrendar cuero curtido",
+    arreglar: "Enseñar a un aprendiz",
+    dobleFilo: "Tan contentos con su oficio, no quieren hacer otra cosa.",
+  },
+  letra: {
+    esfera: "letra",
+    ofensa: "Que se moje o se queme lo escrito.",
+    ofensaTarjeta: "Ofende a {dios}: se perdería lo escrito.",
+    favor: { nombre: "Lo escrito que queda", texto: "Los que leen andan contentos una estación: dicen que las letras les hablan." },
+    castigo: { nombre: "Las letras que se borran", texto: "Quien dejó perder lo escrito no duerme tranquilo, y los que leen andan de mal ánimo tres días.", aviso: "las letras se borrarán de la memoria de los que leen" },
+    senal: "Las hojas del archivo se mueven sin viento.",
+    milagro: { nombre: "La palabra que avisa", texto: "Durante una estación, lo grande que viene se sabe antes, como si estuviera escrito." },
+    expiar: "Ofrendar piedra para tablillas",
+    arreglar: "Poner lo escrito a resguardo",
+    dobleFilo: "Todos quieren leer y nadie quiere cavar.",
+  },
+};
+
+export const DIOS_ESFERAS: Readonly<Record<Esfera, DiosEsferaDef>> = { ...DIOS_ESFERAS_DIEZ, ...DIOS_ESFERAS_MD7 };
+export const EXPIAR_COSTO: Readonly<Record<Esfera, CostoExpiar>> = {
+  ...EXPIAR_COSTO_DIEZ,
+  fragua: { recurso: "mineral", n: 3 },
+  juramento: { recurso: "hueso", n: 2 },
+  oficio: { recurso: "cuero", n: 3 },
+  letra: { recurso: "piedra", n: 4 },
+};
+export const MALDICION_DE_ESFERA: Readonly<Record<Esfera, "desvelado" | "seco" | "mudado">> = {
+  ...MALDICION_DE_ESFERA_DIEZ, fragua: "seco", juramento: "desvelado", oficio: "seco", letra: "desvelado",
+};
+
+export const DIOSES_MD7 = {
+  /** Nombre de cada era por su índice (ERA_INDICE de edades/api.ts), para los renglones del poder y las cartas. */
+  eras: ["la Piedra Viva", "el Asentamiento", "el Bronce", "el Hierro", "los Gremios", "la Pólvora"] as readonly string[],
+  /** Lo mismo, sin artículo (para "Era: {era}"). */
+  erasCorto: ["Piedra Viva", "Asentamiento", "Bronce", "Hierro", "Gremios", "Pólvora"] as readonly string[],
+  /** Lo que ancla a cada esfera nueva en el mundo (su "altar"), por esfera. */
+  obra: { fragua: "el horno de fundir", juramento: "la piedra de las leyes", oficio: "el yunque del taller", letra: "el archivo de lo escrito" } as Record<EsferaDeEra, string>,
+  /** Quienes lo veneran, por esfera (≤ causa). */
+  fieles: { fragua: "los que trabajan el metal", juramento: "los que hablan y juran", oficio: "los del oficio", letra: "los que leen y curan" } as Record<EsferaDeEra, string>,
+  /** Renglón del poder por la era alcanzada (≤ causa). */
+  poderEra: "Era: {era}",
+  /** Renglón de la obra que lo ancla (≤ causa). */
+  poderObra: "{obra}",
+  /** Nace un espíritu de una era (carta: título ≤ 32, texto ≤ 230; crónica ≤ 100; barra ≤ 120). */
+  naceTitulo: "Nace un espíritu",
+  naceTexto: "Con {era} y {obra}, la colonia empezó a hablar de {dios}, {ep}: el espíritu de {esfera}. Si lo sostienen {fieles}, puede despertar.",
+  naceCronica: "Con {obra} nació un espíritu: {dios}, {ep}.",
+  naceBarra: "Nace un espíritu: {dios}, el de {esfera}.",
+  /** Por qué despierta uno de una era (≤ causa cada línea). */
+  porque: [
+    "Nació con {era}: {obra}.",
+    "{obra} sigue en pie desde hace {n} días.",
+    "Lo veneran {n} creyentes: {fieles}.",
+    "Favor {n}: la obra lo sostiene.",
+  ] as readonly string[],
+  /** Un dios que dormía vuelve a despertar (no muere: se duerme y puede volver). */
+  vuelveTitulo: "{dios} vuelve",
+  vuelveTexto: "{dios} dormía desde el año {anio}. Lo vuelven a sostener sus creyentes y despierta otra vez. Lo ofende: {ofensa}",
+  vuelveCronica: "{dios} volvió a despertar; dormía desde el año {anio}.",
+  vuelvePorque: "Dormía desde el año {anio}: un dios no muere, se duerme.",
+  /** Para el panel: lo que le falta a uno de una era (≤ causa). */
+  falta: { obra: "{obra} en pie", creyentes: "{n} creyentes entre {fieles}", dias: "{n} días con todo junto" } as Record<string, string>,
+  /** Ánimo de los fieles en los actos de las esferas nuevas (≤ etiquetaAnimo). */
+  animo: {
+    colada: "La colada salió limpia",
+    horno: "El horno muerde",
+    palabra: "Lo prometido se cumple",
+    pesa: "Nadie le cree a nadie",
+    mano: "La mano del santo",
+    tiembla: "Le tiembla la mano",
+    letras: "Las letras le hablan",
+    borran: "Se borran las letras",
+  },
+  descanso: { quemado: "Se quemó las manos en el horno de la fragua." },
 } as const;
