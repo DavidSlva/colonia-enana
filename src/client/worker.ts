@@ -28,7 +28,7 @@ import { DEFAULT_AUTOPAUSE, cardPauses, decidePause, esCrisisDeEra, type AutoPau
 import {
   eventsOf, goalsView, hitosView, colonyMetrics, METAS, storiesOf, beliefOf, traditionView, pantheonView, loreOf,
 } from "../core/events";
-import { partidaNueva } from "../core/systems/autonomia";
+import { partidaNueva, autonomiaOf } from "../core/systems/autonomia";
 import {
   registerSystems, prioritiesOf, isDrafted, currentTaskLabel, unreachableLevels, foodLowForHunt, Beast, systemsState, JOB_FORAGE,
   stoneAgeOf, stoneAgeSystemOf, SPECIES, NUM_SPECIES, tuning, winterOutlookOf, vistaOf,
@@ -945,6 +945,7 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (msg.what === "hitos") post({ type: "hitos", list: hitosView(sim) });
       else if (msg.what === "tradition") post({ type: "tradition", ...traditionView(sim) });
       else if (msg.what === "sociedad") post({ type: "sociedad", view: sociedadOf(sim)?.view() ?? null });
+      else if (msg.what === "falta") post({ type: "falta", vista: autonomiaOf(sim)?.vista() ?? null });
       else if (msg.what === "pantheon") post({ type: "pantheon", ...pantheonView(sim), ...diosesPanel(sim), ...(magiaOf(sim)?.activo ? { magia: magiaOf(sim)!.vista() } : {}), ...maldicionesPanel(sim) });
       else if (msg.what === "graves") post({ type: "graves", list: gravesOf(sim) });
       else if (msg.what === "world") {
@@ -1236,6 +1237,13 @@ scope.onmessage = (e: MessageEvent<ToSim>) => {
       if (!sim || !Number.isInteger(msg.nivel)) break;
       sim.apply({ type: "autonomia", nivel: msg.nivel });
       afterCommand();
+      break;
+    case "falta":
+      // Autonomía, tramo 4: Parar, Soltar o Primero de una fila de "Lo que falta" (lo valida systems/autonomia.ts).
+      if (!sim || typeof msg.fila !== "string" || (msg.act !== "parar" && msg.act !== "soltar" && msg.act !== "primero")) break;
+      sim.apply({ type: "falta", act: msg.act, fila: msg.fila });
+      afterCommand();
+      post({ type: "falta", vista: autonomiaOf(sim)?.vista() ?? null });
       break;
     case "demo_vista": {
       if (!sim) break;
