@@ -18,9 +18,9 @@ import { causas } from "./calidad";
 import { Forma, Grado, MANO_PIEZAS, MANO_PTS, MAT_PIEDRA, NUM_PTS, PTS_MANO } from "../../content/formas";
 import { checkSaveResume } from "../testing/guardado";
 
-function chica(seed = 5, colonists = 4, events = false): Sim {
+function chica(seed = 5, colonists = 4, events = false, mas: Parameters<typeof registerSystems>[1] = {}): Sim {
   const sim = new Sim({ w: 40, h: 40, d: 4, seed, colonists });
-  registerSystems(sim, events ? {} : { events: false });
+  registerSystems(sim, events ? { ...mas } : { events: false, ...mas });
   sim.step();
   sim.stock.stone = 80;
   const sa = stoneAgeOf(sim)!;
@@ -275,7 +275,9 @@ describe("aprendiz formal (E10) y niños que juegan a hacer", () => {
   }, 60_000);
 
   it("el niño de un artesano juega a hacer: su ficha lo dice y gana costumbre hasta el tope", () => {
-    const sim = chica(13, 4);
+    // El "niño" es un adulto con la etapa cambiada solo en la prueba: sin las salas equipadas (que con 80 piedras tallan
+    // muebles y cambian quién hace qué), lo único que le suma costumbre es jugar. Se pide lo mismo: el tope de 20.
+    const sim = chica(13, 4, false, { salas: false });
     sabeTodo(sim);
     const e = elaboracionOf(sim)!;
     const pp = sim.people!;

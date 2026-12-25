@@ -14,7 +14,11 @@ import { salasOf, SALAS_BLOB } from "./systems/salas";
 import { obrasOf } from "./systems/obras";
 import { autonomiaOf } from "./systems/autonomia";
 import { construirOf } from "./systems/construir";
-import { vistaOf, OBJ_SALA, OBJ_TUMBA } from "./systems/vista";
+import { vistaOf, OBJ_SALA, OBJ_TUMBA, OBJ_VASIJAS } from "./systems/vista";
+import { quehaceresOf } from "./systems/quehaceres";
+import { enfermeriaOf } from "./enfermeria";
+import { People } from "./people/people";
+import { F, NUM_FACETS } from "./people/data";
 import { SKILL_ARTESANIA, NUM_SKILLS, JOB_TALLAR_PIEZA } from "./systems/worktypes";
 import { stateHash } from "./hash";
 import { saveSim, loadSim } from "./save";
@@ -26,7 +30,7 @@ import { MAX_THOUGHTS } from "./people/people";
 import { SalaTipo } from "../content/cava";
 import { Autonomia, CuartoFn, Tramo } from "../content/obras";
 import { Forma, FORMA_ASIENTO, FORMA_LAMPARA, Grado, comparaPieza, escalonDe, mejorEscalon, MAT_PIEDRA, MAT_MADERA } from "../content/formas";
-import { EQUIPO, PIEZAS_POR_SALA } from "../content/salas";
+import { EQUIPO, PIEZAS_POR_SALA, ORDEN_SALAS, SUCIA_BAJO, CARACTER_SUYO } from "../content/salas";
 import { bloquesConocidos } from "./marco/remapeo-bloques";
 
 const run = (sim: Sim, n: number) => {
@@ -177,7 +181,11 @@ describe("salas equipadas, parte 1: el comedor con mesa", () => {
     expect(sa.piezas.length + sa.tareas.length).toBeLessThanOrEqual(n0);
     sim.apply({ type: "falta", fila: "equipar", act: "soltar" });
     run(sim, 4 * TICKS_PER_DAY);
-    expect(sa.piezas.length).toBe(PIEZAS_POR_SALA);
+    // Parte 2: "Lo básico solos" equipa también el dormitorio (en la semilla 5 se abre antes que el comedor y se equipa
+    // primero). Lo de antes se pide igual: cuatro piezas puestas como mínimo, y el comedor completo, la última en camino.
+    expect(sa.piezas.length).toBeGreaterThanOrEqual(PIEZAS_POR_SALA);
+    const com = cavaOf(sim)!.hechas(SalaTipo.Comedor)[0];
+    expect(sa.piezasDe(com.id).length + sa.tareas.filter((t) => t.k === 1 && t.sala === com.id).length).toBe(PIEZAS_POR_SALA);
   }, 120_000);
 
   it("«Preguntan todo» pide el sí una vez por sala; «Todavía no» espera; con el sí la equipan", () => {
@@ -202,18 +210,29 @@ describe("salas equipadas, parte 1: el comedor con mesa", () => {
     run(sim, 200);
     expect(sim.cards.filter((c) => c.source === "salas:equipar").length).toBe(1);
     expect(sa.tareas.length).toBe(0);
+    const comId = sa.carta![1];
     sim.apply({ type: "choose", card: card.id, option: 1 });
     expect(sa.no.size).toBe(1);
-    run(sim, TICKS_PER_DAY);
-    expect(sa.carta).toBeNull();
+    // Parte 2: una carta por sala; si sale la de otra sala (el dormitorio), también "Todavía no".
+    const noAOtras = () => {
+      if (sa.carta && sa.carta[1] !== comId) sim.apply({ type: "choose", card: sa.carta[0], option: 1 });
+    };
+    for (let k = 0; k < 24; k++) {
+      run(sim, 50);
+      noAOtras();
+    }
+    expect(sa.carta?.[1] ?? -1).not.toBe(comId);
     expect(sa.tareas.length).toBe(0);
     // Pasada la estación vuelve a preguntar; con el sí, la equipan.
     run(sim, TICKS_PER_SEASON);
-    for (let k = 0; k < 40 && !sa.carta; k++) run(sim, 50);
-    expect(sa.carta).toBeTruthy();
+    for (let k = 0; k < 80 && !(sa.carta && sa.carta[1] === comId); k++) {
+      noAOtras();
+      run(sim, 50);
+    }
+    expect(sa.carta?.[1]).toBe(comId);
     sim.apply({ type: "choose", card: sa.carta![0], option: 0 });
     run(sim, 5 * TICKS_PER_DAY);
-    expect(sa.piezas.length).toBeGreaterThan(0);
+    expect(sa.piezasDe(comId).length).toBeGreaterThan(0);
   }, 180_000);
 
   it("desde «Hacen mucho», una vez por estación cambian la mesa tosca por una buena (vuelve la mitad de la piedra)", () => {
@@ -293,4 +312,204 @@ describe("salas equipadas, parte 1: el comedor con mesa", () => {
     expect(bloquesConocidos()).toContain(SALAS_BLOB);
     expect(JOB_TALLAR_PIEZA).toBe(156);
   }, 120_000);
+});
+
+describe("salas equipadas, parte 2: las otras cuatro salas", () => {
+  /** Lo básico: el comedor y el dormitorio de la semilla 5, equipados. */
+  function basico(dias = 20): Sim {
+    const sim = partidaNueva(5);
+    run(sim, dias * TICKS_PER_DAY);
+    return sim;
+  }
+
+  it("datos: el equipo de las cinco salas (como mucho cuatro, 10 piedras), el orden y lo que se muda", () => {
+    let piedra = 0;
+    for (const t of [SalaTipo.Comedor, SalaTipo.Dormir, SalaTipo.Taller, SalaTipo.Curar, SalaTipo.Despensa]) {
+      const eq = EQUIPO[t]!;
+      expect(eq.length).toBeGreaterThan(0);
+      expect(eq.reduce((n, d) => n + d.n, 0)).toBeLessThanOrEqual(PIEZAS_POR_SALA);
+      piedra += eq.reduce((n, d) => n + d.n * d.piedra, 0);
+    }
+    expect(piedra).toBe(10);
+    expect(EQUIPO[SalaTipo.Dormir]!.map((d) => d.f)).toEqual([FORMA_LAMPARA, Forma.Arcon]);
+    expect(EQUIPO[SalaTipo.Despensa]!.map((d) => d.obj)).toEqual([OBJ_VASIJAS]);
+    expect(EQUIPO[SalaTipo.Curar]!.some((d) => d.cama)).toBe(true);
+    expect(ORDEN_SALAS.slice(0, 2)).toEqual([SalaTipo.Comedor, SalaTipo.Dormir]);
+  });
+
+  it("«Lo básico solos» equipa el comedor y después el dormitorio (lámpara y arcón de piedra); el taller no", () => {
+    const sim = basico();
+    const cv = cavaOf(sim)!;
+    const sa = salasOf(sim)!;
+    const com = cv.hechas(SalaTipo.Comedor)[0];
+    const dorm = cv.hechas(SalaTipo.Dormir).find((s) => sa.piezasDe(s.id).length > 0);
+    expect(sa.piezasDe(com.id).length).toBe(PIEZAS_POR_SALA);
+    expect(dorm).toBeTruthy();
+    const ps = sa.piezasDe(dorm!.id);
+    expect(ps.map((p) => p.f).sort((a, b) => a - b)).toEqual([Forma.Arcon, FORMA_LAMPARA].sort((a, b) => a - b));
+    // Ninguna pieza sobre una cama; la tarjeta del dormitorio.
+    const ob = obrasOf(sim)!;
+    for (const p of ps) expect(ob.obraAt(p.pos)).toBeFalsy();
+    const inf = dorm!.celdas.map((c) => cv.info(c)?.sala).find((x) => x)!;
+    expect(inf.nombre).toBe("cuidado");
+    expect(inf.da).toMatch(/\+2/);
+    // Lo básico no equipa el taller.
+    for (const s of cv.hechas(SalaTipo.Taller)) expect(sa.piezasDe(s.id).length).toBe(0);
+  }, 180_000);
+
+  it("el despertar: +2 en un dormitorio cuidado, +5 en uno digno, la mejor sala del día; lo vacío no castiga", () => {
+    const sim = basico();
+    const cv = cavaOf(sim)!;
+    const sa = salasOf(sim)!;
+    const dorm = cv.hechas(SalaTipo.Dormir).find((s) => sa.piezasDe(s.id).length >= 2)!;
+    const cama = dorm.celdas[1]; // una casilla del dormitorio (el gancho mira la sala de la cama)
+    const pid = sim.agents.nameId[0];
+    const tiene = (id: string) => {
+      const thT = (sim.people as unknown as { thT: Uint16Array; thUntil: Int32Array }).thT;
+      const until = (sim.people as unknown as { thUntil: Int32Array }).thUntil;
+      const t = THOUGHT_INDEX.get(id)! + 1;
+      for (let k = pid * MAX_THOUGHTS; k < (pid + 1) * MAX_THOUGHTS; k++) if (thT[k] === t && until[k] > sim.tick) return true;
+      return false;
+    };
+    const olvidar = (id: string) => (sim.people as People).olvidarThought(pid, id);
+    for (const id of ["desperto_en_cuarto_cuidado", "lugar_hermoso", "lugar_feo", "comio_a_la_mesa"]) olvidar(id);
+    sa.me.clear();
+    expect(sa.confort(dorm, false).tramo).toBe(Tramo.Cuidado);
+    expect(sa.despertar(pid, cama)).toBe(true);
+    expect(tiene("desperto_en_cuarto_cuidado")).toBe(true);
+    // Digno (una pieza fina): el +5 de siempre reemplaza al +2 del mismo día.
+    const p = sa.piezasDe(dorm.id)[0];
+    const g0 = p.g;
+    p.g = Grado.Fino;
+    expect(sa.despertar(pid, cama)).toBe(true);
+    expect(tiene("lugar_hermoso")).toBe(true);
+    expect(tiene("desperto_en_cuarto_cuidado")).toBe(false);
+    p.g = g0;
+    // Lo vacío no castiga: sin piezas es pelado y nadie despierta pensando mal.
+    olvidar("lugar_hermoso");
+    sa.me.clear();
+    const guard = sa.piezas;
+    sa.piezas = guard.filter((x) => x.sala !== dorm.id);
+    expect(sa.confort(dorm, false).tramo).toBe(Tramo.Pelado);
+    sa.despertar(pid, cama);
+    expect(tiene("lugar_feo")).toBe(false);
+    expect(tiene("lugar_hermoso") || tiene("desperto_en_cuarto_cuidado")).toBe(false);
+    sa.piezas = guard;
+    // Una casilla que no es de un dormitorio: lo de siempre.
+    const com = cv.hechas(SalaTipo.Comedor)[0];
+    expect(sa.despertar(pid, com.celdas[1])).toBe(false);
+  }, 180_000);
+
+  it("la suciedad baja un paso (barrer sirve): la limpieza de los quehaceres", () => {
+    const sim = basico();
+    sim.apply({ type: "autonomia", nivel: Autonomia.Mucho });
+    const cv = cavaOf(sim)!;
+    const sa = salasOf(sim)!;
+    const q = quehaceresOf(sim)!;
+    const com = cv.hechas(SalaTipo.Comedor)[0];
+    const tiles = com.celdas.slice(1).filter((c) => sim.map.walkable(c));
+    q.polvo.clear();
+    const base = sa.confort(com, true).tramo;
+    expect(base).toBeGreaterThanOrEqual(Tramo.Cuidado);
+    for (const c of tiles) q.polvo.set(c, 30);
+    expect(q.limpieza(tiles)).toBeLessThan(SUCIA_BAJO);
+    const c = sa.confort(com, true);
+    expect(c.tramo).toBe(base - 1);
+    expect(c.causas.join(" ")).toMatch(/sucio/);
+    q.polvo.clear();
+    expect(sa.confort(com, true).tramo).toBe(base);
+  }, 180_000);
+
+  it("«Hacen mucho»: lo que quedó afuera se muda a su sala (las vasijas a la despensa) y la lámpara alumbra", () => {
+    const sim = basico(12);
+    sim.apply({ type: "autonomia", nivel: Autonomia.Mucho });
+    const cv = cavaOf(sim)!;
+    const sa = salasOf(sim)!;
+    const vi = vistaOf(sim)!;
+    for (let d = 0; d < 30 && !cv.hechas(SalaTipo.Despensa).length; d++) run(sim, TICKS_PER_DAY);
+    const desp = cv.hechas(SalaTipo.Despensa)[0];
+    expect(desp).toBeTruthy();
+    // Unas vasijas junto al fuego, fuera de la despensa.
+    let v = vi.objeto(OBJ_VASIJAS);
+    if (!v) {
+      const z = sim.map.zOf(desp.celdas[0]);
+      for (let i = 0; i < sim.map.size && !v; i++)
+        if (sim.map.zOf(i) === z && sim.map.walkable(i) && cv.hechaEn(i)?.t !== SalaTipo.Despensa && !obrasOf(sim)!.obraAt(i)) v = vi.ponerEn(OBJ_VASIJAS, i, 2) ?? undefined;
+    }
+    expect(v).toBeTruthy();
+    if (!v) return;
+    expect(cv.hechaEn(v.pos)?.t).not.toBe(SalaTipo.Despensa);
+    sim.stock.stone += 10;
+    let dentro = false;
+    for (let k = 0; k < 10 * 24 && !dentro; k++) {
+      run(sim, 50);
+      dentro = cv.hechaEn(vi.objeto(OBJ_VASIJAS)!.pos)?.t === SalaTipo.Despensa;
+    }
+    expect(dentro).toBe(true);
+    quehaceresOf(sim)?.polvo.clear(); // el polvo de la cava baja un paso (otra prueba)
+    expect(sa.confort(desp, false).tramo, sa.confort(desp, true).causas.join(" | ")).toBeGreaterThanOrEqual(Tramo.Cuidado);
+    // La lámpara de una sala cuenta como luz (obras y enfermería la leen por el gancho).
+    const lamp = sa.piezas.find((p) => p.f === FORMA_LAMPARA)!;
+    expect(sa.luzEn([lamp.pos])).toBe(true);
+    expect(enfermeriaOf(sim)?.luzHook?.(Int32Array.of(lamp.pos))).toBe(true);
+  }, 240_000);
+
+  it("«Máxima libertad»: alguien con carácter agrega a su dormitorio un arcón tallado a su gusto", () => {
+    const sim = basico();
+    sim.apply({ type: "autonomia", nivel: Autonomia.Libertad });
+    const cv = cavaOf(sim)!;
+    const sa = salasOf(sim)!;
+    const ob = obrasOf(sim)!;
+    const pe = sim.people as People;
+    // Quien duerme en un dormitorio completo, soñador.
+    let quien = -1;
+    for (let a = 0; a < sim.agents.count && quien < 0; a++) {
+      const s = cv.hechaEn(ob.puestoDe(a));
+      if (s && s.t === SalaTipo.Dormir && sa.piezasDe(s.id).length >= 2) quien = a;
+    }
+    expect(quien).toBeGreaterThanOrEqual(0);
+    const pid = sim.agents.nameId[quien];
+    for (let p = 0; p < pe.facet.length / NUM_FACETS; p++) pe.facet[p * NUM_FACETS + F.imaginacion] = 20;
+    pe.facet[pid * NUM_FACETS + F.imaginacion] = 95;
+    sim.stock.stone += 10;
+    const au = autonomiaOf(sim)!;
+    au.comer = () => ({ vivos: 7, dias: 30, rinde: 9, falta: false, plantar: false, faltan: 0 });
+    au.sinCama = () => 0;
+    let suyo = null as (typeof sa.piezas)[number] | null;
+    for (let d = 0; d < 20 && !suyo; d++) {
+      run(sim, TICKS_PER_DAY);
+      suyo = sa.piezas.find((p) => p.suyo >= 0) ?? null;
+    }
+    expect(suyo, JSON.stringify(sa.tareas)).toBeTruthy();
+    // Es de alguien con carácter (el soñador o alguien que llegó después con imaginación alta). Lo empieza él; si lo
+    // deja (hambre, sueño), otro lo termina y la tarjeta dice quién lo hizo.
+    expect(suyo!.suyo === pid || pe.facet[suyo!.suyo * NUM_FACETS + F.imaginacion] >= CARACTER_SUYO).toBe(true);
+    expect(suyo!.autor).toBeGreaterThanOrEqual(0);
+    expect(suyo!.f).toBe(Forma.Arcon);
+    expect(cv.hechaEn(suyo!.pos)?.t).toBe(SalaTipo.Dormir);
+    // Es de más: no cuenta para el equipo, y la tarjeta lo dice.
+    const s = cv.hechaEn(suyo!.pos)!;
+    const inf = s.celdas.map((c) => cv.info(c)?.sala).find((x) => x);
+    expect(inf!.tiene.join(" ")).toMatch(/a gusto de/);
+  }, 240_000);
+
+  it("guardar y seguir en «Hacen mucho» (mudanzas y salas nuevas); el bloque de formato 1 carga", () => {
+    const sim = basico(12);
+    sim.apply({ type: "autonomia", nivel: Autonomia.Mucho });
+    const sa = salasOf(sim)!;
+    for (let k = 0; k < 20 * 24 && !(sa.tareas.length > 0 && sa.piezas.length > 4); k++) run(sim, 50);
+    const b = loadSim(saveSim(sim));
+    registerSystems(b, {});
+    expect(stateHash(b)).toBe(stateHash(sim));
+    run(sim, 3 * TICKS_PER_DAY);
+    run(b, 3 * TICKS_PER_DAY);
+    expect(stateHash(b)).toBe(stateHash(sim));
+    // Un bloque de la parte 1 (FORMAT 1, filas sin "suyo") carga: lo suyo queda en −1.
+    const v1 = { v: 1, n: 3, h: 1, pz: [[1, 7, Forma.Mesa, MAT_PIEDRA, 2, 0, 0, 10, 123]], tr: [[0, 7, FORMA_LAMPARA, 456, -1, 100, -1, 0, 0, -1, 0]] };
+    const c = partidaNueva(5);
+    const sc = salasOf(c)!;
+    sc.restore(new TextEncoder().encode(JSON.stringify(v1)).buffer as ArrayBuffer);
+    expect(sc.piezas[0].suyo).toBe(-1);
+    expect(sc.tareas[0].suyo).toBe(-1);
+  }, 240_000);
 });

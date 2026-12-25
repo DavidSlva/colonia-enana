@@ -298,10 +298,16 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // Una sola voz y la historia por hilos (2026-12-25): cambian solo textos guardados (crónica, cartas, eras, eventos,
     // construir) y la crónica pasa a FORMAT 2 con la causa de cada hecho; la partida es la misma (comparado por partes en
     // la rama historia-voz; detalle en docs/decisiones.md, entradas de las dos mejoras). Valores de las tres ramas unidas.
+    // Salas equipadas, parte 1, unida con caos en tres (2026-12-25, rama salas-caos): desde "Lo básico solos" la colonia
+    // equipa el comedor cavado (tallas, piezas, bloque y flujo "salas") y pide sola la primera hoguera, así que la partida
+    // cambia a propósito (por partes con main: el mapa, los colonos, las reservas, el azar y casi todos los bloques). La
+    // huella ya cambiaba en salas-1-fix sin caos en tres; detalle en docs/decisiones.md, entrada "salas-caos".
+    // Salas equipadas, parte 2 (2026-12-25, rama salas-2): "Lo básico solos" equipa también el dormitorio (lámpara y
+    // arcón), y al despertar en un dormitorio cavado manda su confort (lo vacío no castiga), así que la partida cambia a
+    // propósito otra vez; detalle en docs/decisiones.md, entrada de la parte 2. Unida con guardar-salas (las hogueras del
+    // día de las Grandes y las ranuras libres de la elaboración se guardan), cambian los bytes de esos bloques.
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-// guardar-salas (2026-12-25): "grandes" guarda las hogueras del día (`lt`) y "elaboracion" sus ranuras libres (`lib`);
-// la partida es la misma, el bloque lleva un dato más (detalle en docs/decisiones.md).
-const HASHES_DE_HOY = [1760403084, 3959411346, 2370359341];
+const HASHES_DE_HOY = [2557990049, 1885406393, 1622715668];

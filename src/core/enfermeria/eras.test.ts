@@ -328,9 +328,15 @@ describe("E6 · prótesis, casa de curar y libro", () => {
     };
     const antes = cuenta();
     darE6(sim, ["libro_cura"]);
-    correr(sim, DIA + 10);
+    // La barra guarda solo las últimas 8 líneas: se mira lo que se dijo en cada tick (con las salas equipadas hay más
+    // que decir en esos días y la línea del libro puede salir antes del final; se pide lo mismo: que se dijo).
+    const dicho = new Set<string>();
+    for (let t = 0; t < DIA + 10; t++) {
+      sim.step();
+      for (const l of sim.log) dicho.add(l);
+    }
     expect(cuenta()).toBe(antes + 1); // uno por cada vuelta del libro, sin maestro
-    expect(sim.log.some((l) => l.includes("libro"))).toBe(true);
+    expect([...dicho].some((l) => l.includes("libro"))).toBe(true);
     expect(sim.cronica?.facts({ prefijo: "enfermeria:libro" }).length ?? 0).toBe(1);
   }, 60_000);
 });

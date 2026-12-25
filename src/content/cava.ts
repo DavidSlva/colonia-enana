@@ -224,6 +224,8 @@ export const CAVA2 = {
   cementerioHoy: (n: number, de: number) =>
     n === 0 ? `Ya está abierto: caben ${de} tumbas y nadie descansa aquí todavía.` : `Ya está abierto: ${n === 1 ? "una tumba ocupada" : `${n} tumbas ocupadas`} de ${de}.`,
   textoHecha: "La colonia la abrió sola siguiendo el plano. ✕ Quitar hace que dejen de usarla (lo cavado queda), ⊘ No aquí veda el lugar.",
+  /** Salas equipadas, parte 2: la tarjeta de un dormitorio, un taller, un cuarto de curar o una despensa (sin Quitar). */
+  textoEquipada: "La colonia la abrió sola siguiendo el plano y la equipa con lo que sobra. ⊘ No aquí veda el lugar.",
   quitadaHecha: (t: number) => `Dejan de usar ${SALA_EL[t] ?? "la sala"}: lo cavado queda como hueco.`,
   /** Lo que se dice al bajar a comer, una vez (la primera). */
   primeraComida: (quien: string) => `${quien} baja a comer al comedor: bajo la roca y con los suyos.`,

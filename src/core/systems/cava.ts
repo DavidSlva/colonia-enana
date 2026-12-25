@@ -525,10 +525,34 @@ export class Cava {
 
   // ---------------------------------------------------------------- reglas de sitio
 
+  /**
+   * Salas equipadas, parte 2: la tarjeta de un dormitorio, un taller, un cuarto de curar o una despensa ya abiertos (su
+   * confort, lo que tiene y lo que le falta). Sin ✕ Quitar: dejar de usarlas es cosa de sus camas y sus objetos.
+   */
+  private infoEquipada(pos: number): ObraInfo | null {
+    const s = this.todasHechas.get(pos);
+    const sala = s && this.salaInfoHook ? this.salaInfoHook(s) : null;
+    if (!s || !sala) return null;
+    return {
+      nombre: SALA_NOMBRE[s.t] ?? "Sala",
+      estado: "hecha",
+      para: CAVA.tarjeta.para,
+      texto: CAVA2.textoEquipada,
+      porque: [s.r1, s.r2].filter((r) => r > 0).map((r) => SALA_REGLA[r] ?? ""),
+      causa: s.causa,
+      cuando: "",
+      nota: "",
+      icono: "🪑",
+      cava: true,
+      sinQuitar: true,
+      sala,
+    };
+  }
+
   /** La tarjeta de un comedor o un cementerio ya abiertos (su uso de hoy, ✕ Quitar y ⊘ No aquí). */
   private infoHecha(pos: number): ObraInfo | null {
     const s = this.hechaPorCelda.get(pos);
-    if (!s) return null;
+    if (!s) return this.infoEquipada(pos);
     const cem = s.t === SalaTipo.Cementerio;
     let tumbas = 0;
     if (cem) {

@@ -438,7 +438,9 @@ export interface ObraInfo {
   /** La colonia cava (cava.ts): una sala que abren solos (la tarjeta lleva ✕ Quitar en vez de Demoler). */
   cava?: boolean;
   /** Salas equipadas (systems/salas.ts): el tramo de la sala, lo que tiene, lo que le falta para digno y lo que da. */
-  sala?: { tramo: number; nombre: string; tiene: string[]; falta: string[]; da: string };
+  sala?: { tramo: number; nombre: string; tiene: string[]; falta: string[]; da: string; titulo?: string };
+  /** Salas equipadas, parte 2: la tarjeta de una sala que la cava no deja quitar (dormitorio, taller, curar, despensa). */
+  sinQuitar?: true;
 }
 
 /** El pendiente de "no hay sitio" (Pendientes): la causa y dónde mirar. */
@@ -866,8 +868,11 @@ export class Obras {
       // hogar es un dormitorio; un cuarto con varios hogares o con el fuego adentro, común; el corro, al raso junto al
       // fuego (REV6A-06: un jergón lejos del fuego es "su jergón" y no cuenta para que la pareja pida nicho).
       const fn = o ? this.funcion(bed) : CuartoFn.Familia;
+      // Salas equipadas, parte 2: la cama de un dormitorio cavado despierta con el confort de su sala (+2 cuidado, +5
+      // digno, la mejor sala del día; lo vacío no castiga). Se mira por la sala de la cama, no por el cuarto deducido.
+      const enSala = !!o && !!this.despertarHook?.(pid, bed);
       // Fase 6a, tramo 2: la calidad del cuarto pesa al despertar (solo los tramos de las puntas, y moderado).
-      if (o && fn !== CuartoFn.Corro && fn !== CuartoFn.Ninguno) {
+      if (o && !enSala && fn !== CuartoFn.Corro && fn !== CuartoFn.Ninguno) {
         const g = this.geometria(bed);
         if (g.cerrado) {
           const tr = this.calidadDe(g, false).tramo;
@@ -1213,6 +1218,8 @@ export class Obras {
         if (Math.max(dx, dy) <= HEARTH_RADIUS) cerca = true;
       }
     if (cerca) return 1;
+    // Salas equipadas, parte 2: la lámpara de la sala cuenta como luz (la del taller y la del cuarto de curar).
+    if (this.luzHook?.(g.tiles)) return 1;
     const hu = huertosOf(sim);
     if (hu) for (let k = 0; k < g.tiles.length; k++) if (m.tiles[g.tiles[k]] === Tile.Farm && hu.luzFriaEn(g.tiles[k])) return 3;
     return 0;
@@ -1392,6 +1399,14 @@ export class Obras {
    */
   salaHook: ((pos: number) => { t: number; celdas: readonly number[]; fn: number } | null) | null = null;
   confortHook: ((tiles: Int32Array, texto: boolean) => CalidadInfo | null) | null = null;
+  /** Salas equipadas, parte 2: el despertar en un dormitorio cavado (true si la sala lo resolvió). */
+  despertarHook: ((pid: number, bed: number) => boolean) | null = null;
+  /** Salas equipadas, parte 2: ¿hay una lámpara de sala en estas casillas? (cuenta como luz). */
+  luzHook: ((tiles: Int32Array) => boolean) | null = null;
+  /** Salas equipadas, parte 2: dónde va un rincón de tallado nuevo en el taller cavado con su lámpara (−1: lo de siempre). */
+  rinconSalaHook: (() => number) | null = null;
+  /** Salas equipadas, parte 2: la tarjeta de la sala equipada que contiene la casilla (la cama de un dormitorio). */
+  salaTarjetaHook: ((pos: number) => ObraInfo["sala"] | null) | null = null;
   columnaHook: ((i: number) => boolean) | null = null;
   /**
    * Fase 7, tramo 2 (src/core/sociedad): rango de una persona en el reparto del alba (mayor, antes). Sin gancho, todos 0.
@@ -1442,6 +1457,30 @@ export class Obras {
     const sa = stoneAgeOf(this.sim);
     const h = sa ? sa.hearthPos.indexOf(pos) : -1;
     return h >= 0 && sa!.hearthFuel[h] > 0 ? pos : -1;
+  }
+
+  /** Salas equipadas, parte 2: la casilla del rincón de tallado hecho (−1 si no hay). */
+  rinconPos(): number {
+    return this.tallado() ? this.tall!.pos : -1;
+  }
+
+  /**
+   * Salas equipadas, parte 2: el rincón de tallado hecho se muda a `to` (el taller cavado con su lámpara), si nadie
+   * talla en él ahora. El dueño y lo hecho siguen igual. ¿Se mudó?
+   */
+  mudarRincon(to: number): boolean {
+    const o = this.tall;
+    const m = this.sim.map;
+    if (!o || !this.tallado() || to < 0 || to >= m.size || m.tiles[to] !== Tile.Open || this.st.jobs.jobAt[o.pos] >= 0 || this.st.jobs.jobAt[to] >= 0) return false;
+    const x = this.byPos.get(to);
+    if (x && x !== o) return false;
+    this.unindex(o);
+    o.pos = to;
+    o.camas = [to];
+    this.index(o);
+    this.geo.clear();
+    this.version++;
+    return true;
   }
 
   /** ¿El rincón de tallado está hecho (y es suelo)? */
@@ -3548,6 +3587,9 @@ export class Obras {
     const m = sim.map;
     const sa = stoneAgeOf(sim);
     if (!sa || a < 0) return -1;
+    // Salas equipadas, parte 2: con un taller cavado y su lámpara, el rincón va adentro (la lámpara le da la luz).
+    const enSala = this.rinconSalaHook?.() ?? -1;
+    if (enSala >= 0) return enSala;
     const pos = sim.agents.pos[a];
     let hp = -1,
       bd = 1 << 30;
@@ -3764,10 +3806,13 @@ export class Obras {
     const asi = ASI_NO.plural[o.tipo] ?? "";
     if (o.pide) nota = this.asiNo.has(o.tipo) ? ASI_NO.tarjeta(asi) : PIDEN.tarjeta;
     const cuarto = o.estado === ObraEstado.Hecha ? this.cuarto(pos) : null;
+    // Salas equipadas, parte 2: la cama dentro de un dormitorio (o de un cuarto de curar) cavado muestra su sala.
+    const salaEq = o.estado === ObraEstado.Hecha ? (this.salaTarjetaHook?.(pos) ?? null) : null;
     const movible = !vacia && (o.tipo === ObraTipo.Jergon || (o.estado !== ObraEstado.Hecha && !this.empezado(o)));
     return {
       ...(o.pide ? { pide: true } : {}),
       ...(cuarto ? { cuarto } : {}),
+      ...(salaEq ? { sala: salaEq } : {}),
       ...(movible ? { moverTxt: o.tipo === ObraTipo.Jergon ? MOVER.ayudaJergon : MOVER.ayudaNicho } : {}),
       asiNo: this.asiNo.has(o.tipo) ? "quitar" : "poner",
       tipo: o.tipo,

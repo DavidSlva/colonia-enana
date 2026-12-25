@@ -29,35 +29,48 @@ import { refreshSpeed } from "./control";
 import { JOB_PONER_PIEZA, JOB_TALLAR_PIEZA } from "./worktypes";
 import { TICKS_PER_DAY, TICKS_PER_SEASON } from "../calendar";
 import { Tile } from "../map";
-import { obrasOf, type CalidadInfo, type ObraInfo } from "./obras";
+import { obrasOf, ObraEstado, type CalidadInfo, type ObraInfo } from "./obras";
 import { cavaOf, COMEDOR_POR, type Sala } from "./cava";
+import { obrasGrandesOf } from "./obras-grandes";
 import { autonomiaOf, PIEDRA_RESERVA } from "./autonomia";
 import { construirOf } from "./construir";
 import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
-import { vistaOf, OBJ_SALA, OBJ_PIEDRA, OBJ_TUMBA, OBJ_MUEBLE, type Objeto } from "./vista";
+import { vistaOf, OBJ_SALA, OBJ_PIEDRA, OBJ_TUMBA, OBJ_MUEBLE, OBJ_BANCO, OBJ_REPISA, OBJ_ESTANTES, type Objeto } from "./vista";
 import { elaboracionOf, MUEBLE } from "../elaboracion";
+import { enfermeriaOf } from "../enfermeria";
+import { quehaceresOf } from "./quehaceres";
+import { People } from "../people/people";
+import { F, NUM_FACETS } from "../people/data";
 import { gradoDe6, gradoDePuntos, puntosAnimo, puntosCostumbre, suerte } from "../elaboracion/calidad";
-import { Autonomia, CALIDAD, CuartoFn, Tramo, TallerTipo } from "../../content/obras";
-import { SalaTipo } from "../../content/cava";
+import { Autonomia, CALIDAD, CuartoFn, ObraTipo, Tramo, TallerTipo } from "../../content/obras";
+import { SalaTipo, SALA_NOMBRE } from "../../content/cava";
 import {
   FORMAS, GRADOS, Grado, MATERIALES, MATERIAL_DE_MAT, MAT_PIEDRA, NUM_PTS, PTS_ANIMO, PTS_COSTUMBRE, PTS_HERR, PTS_LUGAR,
-  PTS_MAT, PTS_NIVEL, PTS_SUERTE, comparaPieza, escalonDe, gradoDe, ESCALONES,
+  PTS_MAT, PTS_NIVEL, PTS_SUERTE, comparaPieza, escalonDe, gradoDe, ESCALONES, Forma, FORMA_LAMPARA,
 } from "../../content/formas";
 import { SKILL_ARTESANIA } from "./worktypes";
 import {
-  ADULTOS_POR_PIEZA, CLASES_QUE_SE_HACEN, EQUIPO, ESPERA_MEJOR, FALTA_EQUIPO, GRADOS_PARA_CAMBIAR, NO_TICKS, PIEZAS_POR_SALA,
-  PONER_TICKS, SALAS, type EquipoDef,
+  ADULTOS_POR_PIEZA, CARACTER_SUYO, CLASES_QUE_SE_HACEN, EQUIPO, ESPERA_MEJOR, FALTA_EQUIPO, GRADOS_PARA_CAMBIAR, MUDA_TAMBIEN, NO_TICKS,
+  ORDEN_SALAS, PIEZAS_POR_SALA, PONER_TICKS, SALAS, SUCIA_BAJO, type EquipoDef,
 } from "../../content/salas";
 
 export const SALAS_BLOB = "salas";
-const FORMAT = 1;
+/** FORMAT 2 (parte 2): la pieza guarda quién la hizo a su gusto (`suyo`) y la tarea, la mudanza (k 2) y su `suyo`. */
+const FORMAT = 2;
+/** Mudanzas (tarea k 2): `f` es el tipo de objeto de vista.ts, o una de estas. */
+const MUDA_CAMA = -2,
+  MUDA_RINCON = -3;
 /** Cada cuánto se mira qué tallar y se cuidan los trabajos (ticks). */
 export const SALAS_PERIODO = 50;
 /** Nodos de búsqueda al mandar a alguien (como la enfermería). */
 const NODOS = 6000;
-/** Tipos de sala que se reconocen por su tipo (sin camas: para dormir manda lo de siempre hasta la parte 2). */
+/**
+ * Tipos de sala que se reconocen por su tipo. El dormitorio (parte 2) da su rectángulo, pero su función la siguen
+ * diciendo sus camas (sin camas, Ninguno, como siempre).
+ */
 const RECONOCIDAS: Readonly<Partial<Record<number, CuartoFn>>> = {
   [SalaTipo.Comedor]: CuartoFn.Comedor,
+  [SalaTipo.Dormir]: CuartoFn.Ninguno,
   [SalaTipo.Despensa]: CuartoFn.Despensa,
   [SalaTipo.Taller]: CuartoFn.Taller,
   [SalaTipo.Curar]: CuartoFn.Curar,
@@ -76,11 +89,16 @@ export interface Pieza {
   autor: number;
   dia: number;
   pos: number;
+  /** Máxima libertad: la persona que la talló a su gusto para su dormitorio (−1: del equipo). */
+  suyo: number;
 }
 
-/** Lo que está en marcha: tallar (k 0, en el puesto `t`) o llevar (k 1, a la casilla `t` de la sala). */
+/**
+ * Lo que está en marcha: tallar (k 0, en el puesto `t`), llevar (k 1, a la casilla `t` de la sala) o mudar a la sala
+ * lo que quedó afuera (k 2: `f` es el objeto, o MUDA_CAMA / MUDA_RINCON; `t`, la casilla de la sala).
+ */
 interface Tarea {
-  k: 0 | 1;
+  k: 0 | 1 | 2;
   sala: number;
   f: number;
   t: number;
@@ -93,6 +111,8 @@ interface Tarea {
   esc: number;
   autor: number;
   dia: number;
+  /** Máxima libertad: lo talla a su gusto esta persona (−1: del equipo). */
+  suyo: number;
 }
 
 interface Saved {
@@ -174,6 +194,47 @@ export class Salas {
     return Math.min(PIEZAS_POR_SALA, n);
   }
 
+  /** ¿La casilla es de una sala hecha del tipo `t`? */
+  private enSalaDe(i: number, t: number): boolean {
+    return i >= 0 && cavaOf(this.sim)?.hechaEn(i)?.t === t;
+  }
+
+  /** Cuántas de una cosa del equipo tiene la sala: piezas talladas, objetos que ya existían o camas de curar. */
+  private cuentaDef(s: Sala, d: EquipoDef, ps: readonly Pieza[]): number {
+    let n = 0;
+    if (d.obj !== undefined) {
+      const vi = vistaOf(this.sim);
+      if (vi) for (const o of vi.objs) if (o.t === d.obj && s.celdas.includes(o.pos)) n++;
+    } else if (d.cama) {
+      const en = enfermeriaOf(this.sim);
+      if (en) for (const c of en.camasPos()) if (s.celdas.includes(c)) n++;
+    } else for (const p of ps) if (p.f === d.f && p.suyo < 0) n++;
+    return Math.min(d.n, n);
+  }
+
+  /** Cuánto del equipo tiene la sala (lo hecho a gusto de alguien no cuenta: es de más). */
+  private tieneDe(s: Sala, ps: readonly Pieza[]): number {
+    let n = 0;
+    for (const d of this.equipoDe(s)) n += this.cuentaDef(s, d, ps);
+    return Math.min(this.totalDe(s), n);
+  }
+
+  /** El nombre de una cosa del equipo (su forma, o el nombre propio de lo que se muda). */
+  private nomDe(d: EquipoDef): { nombre: string; plural: string; art: "el" | "la" } {
+    if (d.nom) return d.nom;
+    const fd = FORMAS[d.f];
+    return { nombre: fd?.nombre ?? "pieza", plural: fd?.plural ?? "piezas", art: fd?.art === "la" ? "la" : "el" };
+  }
+
+  /** ¿Hay una lámpara de sala en estas casillas? (cuenta como luz en el taller y el cuarto de curar) */
+  luzEn(tiles: ArrayLike<number>): boolean {
+    for (const p of this.piezas) {
+      if (p.f !== FORMA_LAMPARA) continue;
+      for (let k = 0; k < tiles.length; k++) if (tiles[k] === p.pos) return true;
+    }
+    return false;
+  }
+
   /** El escalón más alto de la forma que la colonia sabe hacer y este módulo hace (parte 1: la piedra). */
   private mejorHacible(f: number): number {
     const es = ESCALONES[f];
@@ -247,6 +308,15 @@ export class Salas {
     if (s.t === SalaTipo.Comedor) {
       const n = cavaOf(sim)?.hechas(SalaTipo.Comedor).length ?? 1;
       if (sim.agents.alive > COMEDOR_POR * Math.max(1, n)) out.push("apretados");
+    } else if (s.t === SalaTipo.Dormir) {
+      // Parte 2: muy apretados si hay más de una cama por cada dos casillas (y al menos tres).
+      let camas = 0;
+      for (const i of tiles) {
+        const o = ob?.obraAt(i);
+        // Solo camas de verdad (jergones y nichos hechos): ni la hoguera pedida ni el rincón de tallado.
+        if (o && (o.tipo === ObraTipo.Jergon || o.tipo === ObraTipo.Nicho) && o.estado === ObraEstado.Hecha && o.camas.includes(i)) camas++;
+      }
+      if (camas >= 3 && camas * 2 > tiles.length) out.push("apretados");
     }
     const vi = vistaOf(sim);
     if (vi)
@@ -269,7 +339,7 @@ export class Salas {
     const ts = tiles ?? s.celdas.slice(1).filter((c) => this.sim.map.walkable(c));
     const ps = this.piezasDe(s.id);
     const total = this.totalDe(s);
-    const tiene = Math.min(total, ps.length);
+    const tiene = this.tieneDe(s, ps);
     let alDia = true;
     for (const p of ps) if (p.esc < this.mejorHacible(p.f)) alDia = false;
     const bello = tiene >= total ? this.bello(s, ts) : "";
@@ -294,7 +364,7 @@ export class Salas {
       puntos: tramo,
       causas,
       sube,
-      efecto: s.t === SalaTipo.Comedor ? SALAS.da.comedor[tramo] : CALIDAD.efecto[tramo],
+      efecto: this.daDe(s.t, tramo),
       alDia,
       bello,
       mol,
@@ -303,14 +373,23 @@ export class Salas {
     };
   }
 
+  /** La línea "Da" de la sala por su tipo y su tramo. */
+  private daDe(t: number, tramo: Tramo): string {
+    const da = SALAS.da;
+    const l =
+      t === SalaTipo.Comedor ? da.comedor : t === SalaTipo.Dormir ? da.dormir : t === SalaTipo.Taller ? da.taller : t === SalaTipo.Curar ? da.curar : t === SalaTipo.Despensa ? da.despensa : null;
+    return l ? l[tramo] : CALIDAD.efecto[tramo];
+  }
+
   /** Lo que le falta a la sala para digno, en orden (las molestias primero). */
   private falta(s: Sala, ps: Pieza[], total: number, alDia: boolean, bello: string, mol: (keyof typeof SALAS.molestia)[]): string[] {
     const out: string[] = mol.map((k) => SALAS.molestia[k]);
-    if (ps.length < total) {
+    if (this.tieneDe(s, ps) < total) {
       const faltan: string[] = [];
       for (const d of this.equipoDe(s)) {
-        const n = d.n - ps.filter((p) => p.f === d.f).length;
-        if (n > 0) faltan.push(SALAS.cuantos(n, FORMAS[d.f].nombre, FORMAS[d.f].plural, FORMAS[d.f].art));
+        const n = d.n - this.cuentaDef(s, d, ps);
+        const nm = this.nomDe(d);
+        if (n > 0) faltan.push(SALAS.cuantos(n, nm.nombre, nm.plural, nm.art));
       }
       if (faltan.length) out.push(juntarY(faltan));
     } else {
@@ -326,7 +405,15 @@ export class Salas {
     const c = this.confort(s, true);
     const ps = this.piezasDe(s.id);
     const nm = (id: number) => (id >= 0 ? (this.sim.names[id] ?? "").split(" ")[0] : "");
-    const tiene = ps.map((p) => SALAS.pieza(FORMAS[p.f].nombre, MATERIALES[p.mat]?.nombre ?? "piedra", gradoDe(p.f, p.g), nm(p.autor)));
+    const tiene = ps.map(
+      (p) => SALAS.pieza(FORMAS[p.f].nombre, MATERIALES[p.mat]?.nombre ?? "piedra", gradoDe(p.f, p.g), nm(p.autor)) + (p.suyo >= 0 ? `, ${SALAS.suyoTarjeta(nm(p.suyo))}` : ""),
+    );
+    // Lo que se mudó a la sala (vasijas, banco, repisa, rincón del curandero, camas de curar).
+    for (const d of this.equipoDe(s)) {
+      if (d.obj === undefined && !d.cama) continue;
+      const n = this.cuentaDef(s, d, ps);
+      if (n > 0) tiene.push(SALAS.cuantos(n, this.nomDe(d).nombre, this.nomDe(d).plural, this.nomDe(d).art));
+    }
     const falta = c.tramo >= Tramo.Digno ? [] : this.falta(s, ps, c.total, c.alDia, c.bello, c.mol);
     return { tramo: c.tramo, nombre: CALIDAD.tramo[c.tramo], tiene: tiene.length ? tiene : [SALAS.nada], falta, da: c.efecto };
   }
@@ -340,7 +427,25 @@ export class Salas {
     return { tramo: c.tramo, nombre: c.nombre, puntos: c.puntos, causas: c.causas, sube: c.sube, efecto: c.efecto };
   }
 
-  /** Fase 2 de la limpieza (barrer, tramo "trabajo-diario"): ¿la sala está sucia? Hasta que exista, null. */
+  /** Parte 2: dónde va un rincón de tallado nuevo: el taller cavado que ya tiene su lámpara (−1 si ninguno). */
+  lugarRincon(): number {
+    for (const s of this.salasEnOrden()) {
+      if (s.t !== SalaTipo.Taller || !this.piezasDe(s.id).some((p) => p.f === FORMA_LAMPARA)) continue;
+      const to = this.destino(s, -1);
+      if (to >= 0) return to;
+    }
+    return -1;
+  }
+
+  /** Parte 2: la enfermería (se instala después) ve la lámpara del cuarto de curar como luz y prefiere esa sala. */
+  engancharEnfermeria(): void {
+    const en = enfermeriaOf(this.sim);
+    if (!en) return;
+    en.luzHook = (tiles) => this.luzEn(tiles);
+    en.sitioSalaHook = (i) => (this.enSalaDe(i, SalaTipo.Curar) ? 200 : 0);
+  }
+
+  /** ¿La sala está sucia? (la limpieza de los quehaceres bajo SUCIA_BAJO; sin ellos, null). */
   suciedadHook: ((tiles: readonly number[]) => boolean) | null = null;
 
   // ---------------------------------------------------------------- comer
@@ -352,16 +457,39 @@ export class Salas {
     if (!pp || !EQUIPO[s.t]) return;
     const t = this.confort(s, false).tramo;
     if (t < Tramo.Cuidado) return;
-    const pid = sim.agents.nameId[a];
-    const dia = Math.floor(sim.tick / TICKS_PER_DAY);
+    this.premiar(sim.agents.nameId[a], t, "comio_a_la_mesa", "comio_en_sala_digna");
+  }
+
+  /**
+   * El pensamiento de la mejor sala del día (comedor o dormitorio): si hoy ya tuvo uno igual o mejor, nada; si este es
+   * mejor, se olvidan los de cuidado y queda el digno.
+   */
+  private premiar(pid: number, t: number, cuidado: string, digno: string): void {
+    const pp = this.sim.people;
+    if (!pp) return;
+    const dia = Math.floor(this.sim.tick / TICKS_PER_DAY);
     const prev = this.me.get(pid);
     if (prev !== undefined && Math.floor(prev / 4) === dia && prev % 4 >= t) return;
     if (t >= Tramo.Digno) {
       pp.olvidarThought?.(pid, "comio_a_la_mesa");
-      pp.addThought(pid, "comio_en_sala_digna");
-    } else pp.addThought(pid, "comio_a_la_mesa");
+      pp.olvidarThought?.(pid, "desperto_en_cuarto_cuidado");
+      pp.addThought(pid, digno);
+    } else pp.addThought(pid, cuidado);
     this.me.set(pid, dia * 4 + t);
     this.registrar();
+  }
+
+  /**
+   * Gancho del despertar (obras.ts): en un dormitorio cavado, +2 si está cuidado y +5 si es digno (la mejor sala del
+   * día). Lo vacío no castiga: solo una molestia que lo deja pelado pesa (−4, como siempre). true si es un dormitorio.
+   */
+  despertar(pid: number, bed: number): boolean {
+    const s = cavaOf(this.sim)?.hechaEn(bed);
+    if (!s || s.t !== SalaTipo.Dormir || !EQUIPO[s.t]) return false;
+    const c = this.confort(s, false);
+    if (c.tramo >= Tramo.Cuidado) this.premiar(pid, c.tramo, "desperto_en_cuarto_cuidado", "lugar_hermoso");
+    else if (c.tramo === Tramo.Pelado && c.mol.length) this.sim.people?.addThought(pid, "lugar_feo");
+    return true;
   }
 
   // ---------------------------------------------------------------- decidir y despachar
@@ -370,12 +498,25 @@ export class Salas {
     return obrasOf(this.sim)?.autonomia ?? Autonomia.Basico;
   }
 
-  /** ¿Se equipa esta sala solo? (Preguntan: con el sí; Básico: el comedor; Mucho: todo). */
+  /** ¿Se equipa esta sala solo? (Preguntan: con el sí; Básico: el comedor y el dormitorio; Mucho: las cinco). */
   private puede(s: Sala): boolean {
     const n = this.nivel();
     if (n >= Autonomia.Mucho) return true;
-    if (n >= Autonomia.Basico) return s.t === SalaTipo.Comedor;
+    if (n >= Autonomia.Basico) return s.t === SalaTipo.Comedor || s.t === SalaTipo.Dormir;
     return this.ok.has(s.id);
+  }
+
+  /**
+   * Las salas hechas que se equipan, en el orden en que se atienden: primero el comedor, después el dormitorio, el
+   * cuarto de curar, el taller y la despensa; con heridos en la fila de la enfermería, el cuarto de curar adelante.
+   */
+  private salasEnOrden(): Sala[] {
+    const cv = cavaOf(this.sim);
+    if (!cv) return [];
+    const en = enfermeriaOf(this.sim);
+    const heridos = !!en && en.act && en.fila().length > 0;
+    const rango = (t: number) => (heridos && t === SalaTipo.Curar ? -1 : ORDEN_SALAS.indexOf(t));
+    return cv.salas.filter((s) => cv.estadoSala(s.id) === "hecha" && EQUIPO[s.t]).sort((a, b) => rango(a.t) - rango(b.t) || a.id - b.id);
   }
 
   /** Adultos vivos de la ciudad (los que pueden tallar). */
@@ -406,7 +547,9 @@ export class Salas {
     const need = au ? (au.activo() ? au.piedraFalta() : PIEDRA_RESERVA) : PIEDRA_RESERVA;
     let pend = 0;
     for (const t of this.tareas) if (t.k === 0) pend += this.defDe(t.sala, t.f)?.piedra ?? 0;
-    return Math.floor(sim.stock.stone) - need - pend;
+    // Parte 2: la piedra de lo que la obra larga ya marcó (sus losas y muros) no sobra: lo elegido de la estación va primero.
+    const obra = obrasGrandesOf(sim)?.piedraPrometida() ?? 0;
+    return Math.floor(sim.stock.stone) - need - pend - obra;
   }
 
   private defDe(sala: number, f: number): EquipoDef | undefined {
@@ -418,36 +561,123 @@ export class Salas {
     return cavaOf(this.sim)?.salas.find((s) => s.id === id);
   }
 
-  /** Lo que falta en la sala (formas), en el orden del equipo, sin contar lo que ya se talla o se lleva. */
+  /**
+   * Lo que falta tallar en la sala (formas), en el orden del equipo, sin contar lo que ya se talla o se lleva. Lo que
+   * se muda (objetos y camas) no se talla. El tope de cuatro cuenta todo lo de la sala.
+   */
   private faltanDe(s: Sala): number[] {
     const out: number[] = [];
     const ps = this.piezasDe(s.id);
-    let hay = ps.length + this.tareas.filter((t) => t.sala === s.id && t.swap < 0).length;
+    const nueva = (t: Tarea) => t.sala === s.id && t.k !== 2 && t.swap < 0;
+    let hay = ps.length + this.tareas.filter(nueva).length;
+    for (const d of this.equipoDe(s)) if (d.obj !== undefined || d.cama) hay += this.cuentaDef(s, d, ps);
     for (const d of this.equipoDe(s)) {
-      const ya = ps.filter((p) => p.f === d.f).length + this.tareas.filter((t) => t.sala === s.id && t.f === d.f && t.swap < 0).length;
+      if (d.obj !== undefined || d.cama) continue;
+      const ya = ps.filter((p) => p.f === d.f && p.suyo < 0).length + this.tareas.filter((t) => nueva(t) && t.f === d.f && t.suyo < 0).length;
       for (let j = ya; j < d.n && hay < PIEZAS_POR_SALA; j++, hay++) out.push(d.f);
     }
     return out;
   }
 
-  /** La pasada: cuida lo que está en marcha y, si hay lugar, empieza otra pieza. */
+  /**
+   * Lo que quedó afuera y va a esta sala (parte 2): el objeto (vasijas, estantes, banco, repisa, rincón del curandero),
+   * una cama de curar libre o el rincón de tallado (al taller, cuando tiene su lámpara: le da la luz; el banco y la
+   * repisa van con él). Una mudanza a la vez por sala. null si nada.
+   */
+  private mudanzaDe(s: Sala): { f: number; t: number } | null {
+    if (this.tareas.some((t) => t.sala === s.id && t.k === 2)) return null;
+    const sim = this.sim;
+    const vi = vistaOf(sim);
+    if (!vi) return null;
+    const ob = obrasOf(sim);
+    const ps = this.piezasDe(s.id);
+    const yaVa = (f: number) => this.tareas.some((t) => t.k === 2 && t.f === f);
+    if (s.t === SalaTipo.Taller && ob) {
+      const r = ob.rinconPos();
+      if (r >= 0 && !this.enSalaDe(r, SalaTipo.Taller)) {
+        // El rincón espera la lámpara (sin ella el taller cavado estaría a oscuras); el banco y la repisa, al rincón.
+        if (!ps.some((p) => p.f === FORMA_LAMPARA) || yaVa(MUDA_RINCON)) return null;
+        const to = this.destino(s, -1);
+        return to >= 0 ? { f: MUDA_RINCON, t: to } : null;
+      }
+    }
+    const objs: number[] = [];
+    for (const d of this.equipoDe(s)) if (d.obj !== undefined) objs.push(d.obj);
+    for (const t of MUDA_TAMBIEN[s.t] ?? []) objs.push(t);
+    for (const t of objs) {
+      if (yaVa(t)) continue;
+      const o = vi.objs.find((x) => x.t === t && !this.enSalaDe(x.pos, s.t));
+      if (!o) continue;
+      const to = this.destino(s, -1);
+      if (to < 0) return null;
+      if (t === OBJ_ESTANTES && vi.sitioMaloHook?.(OBJ_ESTANTES, to)) continue;
+      return { f: t, t: to };
+    }
+    if (this.equipoDe(s).some((d) => d.cama) && !yaVa(MUDA_CAMA)) {
+      const en = enfermeriaOf(sim);
+      const libre = en?.camasPos().find((c) => !this.enSalaDe(c, s.t) && en.camaSinNadie(c));
+      if (libre !== undefined) {
+        const to = this.destino(s, -1);
+        if (to >= 0) return { f: MUDA_CAMA, t: to };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Máxima libertad: alguien con carácter (mucha imaginación) agrega algo suyo a su dormitorio completo, un arcón
+   * tallado a su gusto, una vez. null si nadie o no hay lugar.
+   */
+  private suyoDe(salas: Sala[], ads: number[]): { s: Sala; f: number; a: number } | null {
+    const sim = this.sim;
+    const pe = sim.people;
+    const ob = obrasOf(sim);
+    if (!(pe instanceof People) || !ob) return null;
+    let best = -1,
+      bf = CARACTER_SUYO - 1;
+    for (const a of ads) {
+      const pid = sim.agents.nameId[a];
+      const f = pe.facet[pid * NUM_FACETS + F.imaginacion];
+      if (f <= bf || this.piezas.some((p) => p.suyo === pid) || this.tareas.some((t) => t.suyo === pid)) continue;
+      const cama = ob.puestoDe(a);
+      const s = cama >= 0 ? cavaOf(sim)?.hechaEn(cama) : undefined;
+      if (!s || s.t !== SalaTipo.Dormir || !salas.includes(s)) continue;
+      const ps = this.piezasDe(s.id);
+      if (this.tieneDe(s, ps) < this.totalDe(s) || ps.length >= PIEZAS_POR_SALA || ps.some((p) => p.suyo >= 0)) continue;
+      if (this.tareas.some((t) => t.sala === s.id) || this.destino(s, Forma.Arcon) < 0) continue;
+      best = a;
+      bf = f;
+    }
+    if (best < 0) return null;
+    const cama = ob.puestoDe(best);
+    const s = cavaOf(sim)!.hechaEn(cama)!;
+    return { s, f: Forma.Arcon, a: best };
+  }
+
+  /** La pasada: cuida lo que está en marcha y, si hay lugar, empieza otra pieza (o muda lo que quedó afuera). */
   pasar(): void {
     const sim = this.sim;
     const cv = cavaOf(sim);
     if (!cv) return;
     this.cuidar();
     if (this.parada) return;
-    const salas = cv.salas.filter((s) => cv.estadoSala(s.id) === "hecha" && EQUIPO[s.t]);
+    const salas = this.salasEnOrden();
     if (!salas.length) return;
     // Preguntan todo: una carta por sala.
     if (this.nivel() < Autonomia.Basico) this.preguntar(salas);
     const ads = this.adultos();
     const cupo = Math.max(1, Math.floor(ads.length / ADULTOS_POR_PIEZA));
     if (this.tareas.length >= cupo) return;
-    // Lo que se hace: la primera pieza que falta de la primera sala que se puede; si nada falta, mejorar.
-    let pick: { s: Sala; f: number; swap: number } | null = null;
+    // Lo que se hace: en la primera sala que se puede, mudar lo que quedó afuera o tallar la primera pieza que falta;
+    // si nada falta, mejorar (desde "Hacen mucho") o, en Máxima libertad, lo que alguien agrega a su gusto.
+    let pick: { s: Sala; f: number; swap: number; suyo?: number } | null = null;
     for (const s of salas) {
       if (!this.puede(s)) continue;
+      const mu = this.mudanzaDe(s);
+      if (mu) {
+        this.mudanza(s, mu.f, mu.t, ads);
+        return;
+      }
       // Solo se talla lo que tiene dónde ir: sin lugar en la sala, no se gasta piedra en una pieza que se desarmaría.
       const f = this.faltanDe(s).find((x) => this.destino(s, x) >= 0);
       if (f !== undefined) {
@@ -456,20 +686,59 @@ export class Salas {
       }
     }
     if (!pick && this.nivel() >= Autonomia.Mucho) pick = this.mejorar(salas, ads);
+    if (!pick && this.nivel() >= Autonomia.Libertad) {
+      const su = this.suyoDe(salas, ads);
+      if (su) pick = { s: su.s, f: su.f, swap: -1, suyo: su.a };
+    }
     if (!pick) return;
     const d = this.defDe(pick.s.id, pick.f);
     if (!d || this.sobra() < d.piedra) return;
-    const a = this.quien(ads);
+    const a = pick.suyo !== undefined ? this.libreYa(pick.suyo) : this.quien(ads);
     if (a < 0) return;
     const spot = this.puesto(a);
     if (spot < 0) return;
     if (!this.mandar(a, spot, JOB_TALLAR_PIEZA)) return;
-    this.espera = -1;
-    this.tareas.push({ k: 0, sala: pick.s.id, f: pick.f, t: spot, swap: pick.swap, desde: sim.tick, mat: -1, g: 0, esc: 0, autor: -1, dia: 0 });
+    if (pick.suyo === undefined) this.espera = -1;
+    const suyo = pick.suyo !== undefined ? sim.agents.nameId[a] : -1;
+    this.tareas.push({ k: 0, sala: pick.s.id, f: pick.f, t: spot, swap: pick.swap, desde: sim.tick, mat: -1, g: 0, esc: 0, autor: -1, dia: 0, suyo });
     if (pick.swap >= 0) this.cam.set(pick.s.id, Math.floor(sim.tick / TICKS_PER_SEASON));
-    sim.say(SALAS.tallando(this.nombre(a), this.conArt(pick.f), SALAS.el[pick.s.t] ?? "la sala"));
+    if (suyo >= 0) sim.say(SALAS.suyo(this.nombre(a), `${FORMAS[pick.f].art === "la" ? "una" : "un"} ${FORMAS[pick.f].nombre}`));
+    else sim.say(SALAS.tallando(this.nombre(a), this.conArt(pick.f), SALAS.el[pick.s.t] ?? "la sala"));
     this.version++;
     this.registrar();
+  }
+
+  /** `a` si está libre ahora (despierto, sin trabajo, fuera del rato libre), o −1. */
+  private libreYa(a: number): number {
+    const ag = this.sim.agents;
+    return ag.job[a] < 0 && ag.activity[a] === Activity.Idle && !this.sim.people?.inBreak(ag.nameId[a]) ? a : -1;
+  }
+
+  /** Manda a alguien libre (el más cerca) a mudar `f` a la casilla `t` de la sala `s`. */
+  private mudanza(s: Sala, f: number, t: number, ads: number[]): void {
+    const sim = this.sim;
+    const m = sim.map;
+    let a = -1,
+      bd = Infinity;
+    for (const x of ads) {
+      if (this.libreYa(x) < 0) continue;
+      const p = sim.agents.pos[x];
+      const d = Math.abs(m.xOf(p) - m.xOf(t)) + Math.abs(m.yOf(p) - m.yOf(t)) + Math.abs(m.zOf(p) - m.zOf(t)) * 32;
+      if (d < bd) (bd = d), (a = x);
+    }
+    if (a < 0 || !this.mandar(a, t, JOB_PONER_PIEZA)) return;
+    this.tareas.push({ k: 2, sala: s.id, f, t, swap: -1, desde: sim.tick, mat: -1, g: 0, esc: 0, autor: -1, dia: 0, suyo: -1 });
+    sim.say(SALAS.muda(this.nombre(a), this.queMuda(f), SALAS.el[s.t] ?? "la sala"));
+    this.version++;
+    this.registrar();
+  }
+
+  /** "las vasijas", "el rincón de tallado": lo que se muda, con su artículo. */
+  private queMuda(f: number): string {
+    if (f === MUDA_RINCON) return `${SALAS.rincon.art} ${SALAS.rincon.nombre}`;
+    for (const eq of Object.values(EQUIPO))
+      for (const d of eq ?? []) if ((f === MUDA_CAMA && d.cama) || (f >= 0 && d.obj === f)) return `${d.nom?.art ?? "el"} ${d.nom?.nombre ?? "equipo"}`;
+    return f === OBJ_ESTANTES ? "los estantes" : "lo suyo";
   }
 
   /** Una vez por estación por sala, completa, sin hambre y sin nadie sin cama: la pieza que más mejora. */
@@ -483,8 +752,10 @@ export class Salas {
     if (best < 0) return null;
     for (const s of salas) {
       if (this.cam.get(s.id) === est) continue;
-      const ps = this.piezasDe(s.id);
-      if (ps.length < this.totalDe(s) || this.tareas.some((t) => t.sala === s.id)) continue;
+      const todas = this.piezasDe(s.id);
+      if (this.tieneDe(s, todas) < this.totalDe(s) || this.tareas.some((t) => t.sala === s.id)) continue;
+      // Lo hecho a gusto de alguien es suyo: no se cambia.
+      const ps = todas.filter((p) => p.suyo < 0);
       // La que más ganaría: escalón primero, grado después (el mismo comparador).
       let peor: Pieza | null = null;
       for (const p of ps) if (!peor || comparaPieza(p, peor) < 0) peor = p;
@@ -614,6 +885,12 @@ export class Salas {
       const kind = t.k === 0 ? JOB_TALLAR_PIEZA : JOB_PONER_PIEZA;
       const id = jobs.jobAt[t.t];
       if (id >= 0 && jobs.kind[id] === kind) continue;
+      if (t.k === 2) {
+        // La mudanza se perdió (quien iba la dejó): se vuelve a ver en la pasada.
+        this.quitarTarea(t);
+        cambio = true;
+        continue;
+      }
       const s = this.salaPorId(t.sala);
       if (t.k === 0 || !s) {
         this.quitarTarea(t);
@@ -655,8 +932,13 @@ export class Salas {
     const celdas = s.celdas.slice(1).filter((c) => m.walkable(c));
     const tapado = new Set<number>();
     for (const p of this.piezasDe(s.id)) tapado.add(p.pos);
-    for (const t of this.tareas) if (t.sala === s.id && t.k === 1) tapado.add(t.t);
-    if (tapado.size >= PIEZAS_POR_SALA) return -1;
+    for (const t of this.tareas) if (t.sala === s.id && t.k !== 0) tapado.add(t.t);
+    if (f >= 0 && tapado.size >= PIEZAS_POR_SALA) return -1;
+    // Parte 2: lo que ya está en la sala (objetos, el rincón de tallado, camas de curar) tampoco se pasa por encima.
+    const ob = obrasOf(sim);
+    const en = enfermeriaOf(sim);
+    const camasCura = new Set(en?.camasPos() ?? []);
+    for (const c of celdas) if ((vi && vi.objetoEn(c)) || camasCura.has(c) || (ob?.obraAt(c) && !ob.obraAt(c)!.camas.includes(c))) tapado.add(c);
     const enSala = new Set(celdas);
     const vecinoPuerta = (c: number) => {
       const dx = Math.abs((c % W) - (puerta % W)),
@@ -667,7 +949,7 @@ export class Salas {
     let best = -1,
       bs = -Infinity;
     for (const c of celdas) {
-      if (tapado.has(c) || vecinoPuerta(c) || (vi && (vi.objetoEn(c) || c === vi.tabla)) || this.st.jobs.jobAt[c] >= 0) continue;
+      if (tapado.has(c) || vecinoPuerta(c) || (vi && (vi.objetoEn(c) || c === vi.tabla)) || this.st.jobs.jobAt[c] >= 0 || ob?.obraAt(c) || camasCura.has(c)) continue;
       if (!this.dejaPasar(celdas, enSala, tapado, c, puerta)) continue;
       let pared = 0;
       const x = c % W,
@@ -776,6 +1058,8 @@ export class Salas {
   /** La dejó en `t`: queda puesta (o cambia la vieja si salió mejor; si no, la nueva se desarma). */
   puesto_(t: number, a: number): void {
     const sim = this.sim;
+    const mu = this.tareas.find((x) => x.k === 2 && x.t === t);
+    if (mu) return this.mudado(mu);
     const ta = this.tareas.find((x) => x.k === 1 && x.t === t);
     if (!ta) return;
     this.quitarTarea(ta);
@@ -808,10 +1092,11 @@ export class Salas {
       this.version++;
       return;
     }
-    const p: Pieza = { id: this.nextId++, sala: s.id, f: ta.f, mat: ta.mat, g: ta.g, esc: ta.esc, autor: ta.autor, dia: ta.dia, pos: t };
+    const p: Pieza = { id: this.nextId++, sala: s.id, f: ta.f, mat: ta.mat, g: ta.g, esc: ta.esc, autor: ta.autor, dia: ta.dia, pos: t, suyo: ta.suyo };
     this.piezas.push(p);
     const c = this.confort(s, false);
-    if (ta.swap < 0) sim.say(SALAS.puesta(cap(que), SALAS.el[s.t] ?? "la sala", CALIDAD.tramo[c.tramo].toLowerCase()));
+    if (ta.suyo >= 0) sim.say(SALAS.suyoPuesto(this.nombrePid(ta.suyo), `${que} ${gradoDe(ta.f, ta.g)}`));
+    else if (ta.swap < 0) sim.say(SALAS.puesta(cap(que), SALAS.el[s.t] ?? "la sala", CALIDAD.tramo[c.tramo].toLowerCase()));
     if (!(this.hitos & H_MESA) && FORMAS[ta.f]?.id === "mesa") {
       this.hitos |= H_MESA;
       vi.momentoOtro("primera_mesa", SALAS.momentoNombre, SALAS.momento(this.nombre(a)), ta.autor, t);
@@ -822,13 +1107,46 @@ export class Salas {
     this.registrar();
   }
 
+  /** La mudanza llegó: el objeto (o la cama, o el rincón con su banco y su repisa) queda en la sala. */
+  private mudado(ta: Tarea): void {
+    const sim = this.sim;
+    this.quitarTarea(ta);
+    this.version++;
+    const s = this.salaPorId(ta.sala);
+    const vi = vistaOf(sim);
+    if (!s || !vi) return;
+    let ok = false;
+    if (ta.f === MUDA_RINCON) {
+      const ob = obrasOf(sim);
+      ok = !!ob && ob.mudarRincon(ta.t);
+      if (ok)
+        for (const t of [OBJ_BANCO, OBJ_REPISA]) {
+          const o = vi.objs.find((x) => x.t === t && !this.enSalaDe(x.pos, s.t));
+          const to = o ? this.destino(s, -1) : -1;
+          if (o && to >= 0) vi.moverObjeto(o, to);
+        }
+    } else if (ta.f === MUDA_CAMA) {
+      const en = enfermeriaOf(sim);
+      const c = en?.camasPos().find((x) => !this.enSalaDe(x, s.t) && en.camaSinNadie(x));
+      ok = c !== undefined && !!en && en.moverCama(c, ta.t);
+    } else {
+      const o = vi.objs.find((x) => x.t === ta.f && !this.enSalaDe(x.pos, s.t));
+      ok = !!o && vi.moverObjeto(o, ta.t);
+    }
+    if (!ok) return;
+    sim.say(SALAS.mudada(cap(this.queMuda(ta.f)), SALAS.el[s.t] ?? "la sala"));
+    const ob = obrasOf(sim);
+    if (ob) ob.version++;
+    this.registrar();
+  }
+
   // ---------------------------------------------------------------- Preguntan todo
 
   private preguntar(salas: Sala[]): void {
     const sim = this.sim;
     if (this.carta) return;
     for (const s of salas) {
-      if (this.ok.has(s.id) || this.piezasDe(s.id).length >= this.totalDe(s)) continue;
+      if (this.ok.has(s.id) || this.tieneDe(s, this.piezasDe(s.id)) >= this.totalDe(s)) continue;
       const hasta = this.no.get(s.id);
       if (hasta !== undefined && hasta > sim.tick) continue;
       if (this.sobra() < (this.equipoDe(s)[0]?.piedra ?? 1)) continue;
@@ -837,7 +1155,8 @@ export class Salas {
       const que: string[] = [];
       for (const d of this.equipoDe(s)) {
         piedra += d.piedra * d.n;
-        que.push(SALAS.cuantos(d.n, FORMAS[d.f].nombre, FORMAS[d.f].plural, FORMAS[d.f].art));
+        const nm = this.nomDe(d);
+        que.push(SALAS.cuantos(d.n, nm.nombre, nm.plural, nm.art));
       }
       const id = sim.addCard({
         title: SALAS.carta.titulo(el),
@@ -878,12 +1197,13 @@ export class Salas {
     const sim = this.sim;
     const cv = cavaOf(sim);
     if (!cv) return null;
-    const salas = cv.salas.filter((s) => cv.estadoSala(s.id) === "hecha" && EQUIPO[s.t]);
-    for (const s of salas) {
+    for (const s of this.salasEnOrden()) {
       const ps = this.piezasDe(s.id);
       const total = this.totalDe(s);
       const ts = this.tareas.filter((t) => t.sala === s.id);
-      if (ps.length >= total && !ts.length) continue;
+      if (this.tieneDe(s, ps) >= total && !ts.length) continue;
+      // Lo que este nivel no equipa no se lista (salvo en Preguntan todo, que pide el sí por carta).
+      if (!ts.length && !this.puede(s) && this.nivel() >= Autonomia.Basico) continue;
       const el = SALAS.el[s.t] ?? "la sala";
       const faltan = this.falta(s, ps, total, true, "x", []);
       const causa = FALTA_EQUIPO.causa(el, faltan[0] ?? SALAS.nada);
@@ -891,7 +1211,8 @@ export class Salas {
       let pos = s.celdas[1] ?? s.celdas[0];
       const t0 = ts[0];
       if (t0) {
-        hacen = t0.k === 0 ? FALTA_EQUIPO.hacen(this.conArt(t0.f), ps.length + 1, total) : FALTA_EQUIPO.llevan(this.conArt(t0.f));
+        hacen =
+          t0.k === 2 ? FALTA_EQUIPO.mudan(this.queMuda(t0.f)) : t0.k === 0 ? FALTA_EQUIPO.hacen(this.conArt(t0.f), this.tieneDe(s, ps) + 1, total) : FALTA_EQUIPO.llevan(this.conArt(t0.f));
         pos = t0.t;
       } else if (!this.puede(s)) hacen = this.carta ? FALTA_EQUIPO.pide : "";
       else if (this.sobra() < (this.equipoDe(s)[0]?.piedra ?? 1)) hacen = FALTA_EQUIPO.espera;
@@ -920,9 +1241,14 @@ export class Salas {
 
   // ---------------------------------------------------------------- objetos
 
-  /** Una pieza tapada se corre dentro de su sala. */
+  /** Una pieza tapada se corre dentro de su sala (y lo que se mudó a una sala, dentro de ella). */
   mudar(o: Objeto): number {
-    if (o.t !== OBJ_SALA) return -1;
+    if (o.t !== OBJ_SALA) {
+      const s = cavaOf(this.sim)?.hechaEn(o.pos);
+      if (!s || !EQUIPO[s.t]) return -1;
+      const es = this.equipoDe(s).some((d) => d.obj === o.t) || (MUDA_TAMBIEN[s.t] ?? []).includes(o.t);
+      return es ? this.destino(s, -1) : -1;
+    }
     const p = this.piezas.find((x) => x.pos === o.pos);
     const s = p ? this.salaPorId(p.sala) : undefined;
     if (!p || !s) return -1;
@@ -943,10 +1269,11 @@ export class Salas {
       }
       return;
     }
-    // Arreglo (salas equipadas, parte 1): el mueble de madera que se muda lleva su casilla en la elaboración.
-    if (o.t === OBJ_MUEBLE) {
+    // Arreglo (salas equipadas, parte 1): el mueble de madera que se muda lleva su casilla en la elaboración. Parte 2:
+    // también el banco de trabajo que se muda al taller (el taller lo busca por su casilla).
+    if (o.t === OBJ_MUEBLE || o.t === OBJ_BANCO) {
       const e = elaboracionOf(this.sim);
-      if (e) for (let k = 0; k < e.n; k++) if (e.holder[k] === MUEBLE && e.sitio[k] === desde) e.sitio[k] = o.pos;
+      if (e) for (let k = 0; k < e.n; k++) if (e.holder[k] === MUEBLE && e.sitio[k] === desde && (o.t === OBJ_MUEBLE || e.forma[k] === Forma.Banco)) e.sitio[k] = o.pos;
     }
   }
 
@@ -968,7 +1295,11 @@ export class Salas {
   // ---------------------------------------------------------------- ayudas
 
   private nombre(a: number): string {
-    return (this.sim.names[this.sim.agents.nameId[a]] ?? "Alguien").split(" ")[0];
+    return this.nombrePid(this.sim.agents.nameId[a]);
+  }
+
+  private nombrePid(pid: number): string {
+    return (this.sim.names[pid] ?? "Alguien").split(" ")[0];
   }
 
   private conArt(f: number): string {
@@ -997,8 +1328,8 @@ export class Salas {
 
   serialize(): ArrayBuffer {
     const o: Saved = { v: FORMAT, n: this.nextId, h: this.hitos };
-    if (this.piezas.length) o.pz = this.piezas.map((p) => [p.id, p.sala, p.f, p.mat, p.g, p.esc, p.autor, p.dia, p.pos]);
-    if (this.tareas.length) o.tr = this.tareas.map((t) => [t.k, t.sala, t.f, t.t, t.swap, t.desde, t.mat, t.g, t.esc, t.autor, t.dia]);
+    if (this.piezas.length) o.pz = this.piezas.map((p) => [p.id, p.sala, p.f, p.mat, p.g, p.esc, p.autor, p.dia, p.pos, p.suyo]);
+    if (this.tareas.length) o.tr = this.tareas.map((t) => [t.k, t.sala, t.f, t.t, t.swap, t.desde, t.mat, t.g, t.esc, t.autor, t.dia, t.suyo]);
     if (this.ok.size) o.ok = [...this.ok];
     if (this.no.size) o.no = [...this.no];
     if (this.cam.size) o.cam = [...this.cam];
@@ -1017,10 +1348,10 @@ export class Salas {
     this.hitos = num(o.h);
     this.piezas = filas(o.pz)
       .filter((r) => r.length >= 9)
-      .map((r) => ({ id: num(r[0]), sala: num(r[1]), f: num(r[2]), mat: num(r[3]), g: num(r[4]), esc: num(r[5]), autor: num(r[6], -1), dia: num(r[7]), pos: num(r[8], -1) }));
+      .map((r) => ({ id: num(r[0]), sala: num(r[1]), f: num(r[2]), mat: num(r[3]), g: num(r[4]), esc: num(r[5]), autor: num(r[6], -1), dia: num(r[7]), pos: num(r[8], -1), suyo: num(r[9], -1) }));
     this.tareas = filas(o.tr)
       .filter((r) => r.length >= 11)
-      .map((r) => ({ k: (r[0] === 1 ? 1 : 0) as 0 | 1, sala: num(r[1]), f: num(r[2]), t: num(r[3], -1), swap: num(r[4], -1), desde: num(r[5]), mat: num(r[6]), g: num(r[7]), esc: num(r[8]), autor: num(r[9], -1), dia: num(r[10]) }));
+      .map((r) => ({ k: (r[0] === 1 ? 1 : r[0] === 2 ? 2 : 0) as 0 | 1 | 2, sala: num(r[1]), f: num(r[2]), t: num(r[3], -1), swap: num(r[4], -1), desde: num(r[5]), mat: num(r[6]), g: num(r[7]), esc: num(r[8]), autor: num(r[9], -1), dia: num(r[10]), suyo: num(r[11], -1) }));
     this.ok = new Set(Array.isArray(o.ok) ? o.ok.filter((x) => typeof x === "number") : []);
     this.no = new Map(filas(o.no).map((r) => [num(r[0]), num(r[1])] as [number, number]));
     this.cam = new Map(filas(o.cam).map((r) => [num(r[0]), num(r[1])] as [number, number]));
@@ -1052,10 +1383,24 @@ export function installSalas(sim: Sim, st: SystemsState, pf: PathFinder): Salas 
     ob.salaHook = (pos) => sa.geoDe(pos);
     ob.confortHook = (tiles, texto) => sa.confortDe(tiles, texto);
     ob.columnaHook = (i) => construirOf(sim)?.esColumna(i) ?? false;
+    // Parte 2: el despertar en el dormitorio, la lámpara que alumbra y el rincón de tallado nuevo en el taller cavado.
+    ob.despertarHook = (pid, bed) => sa.despertar(pid, bed);
+    ob.luzHook = (tiles) => sa.luzEn(tiles);
+    ob.rinconSalaHook = () => sa.lugarRincon();
   }
+  // Parte 2: la suciedad baja un paso (barrer sirve): la limpieza de los quehaceres, si están (se instalan después).
+  sa.suciedadHook = (tiles) => {
+    const q = quehaceresOf(sim);
+    return !!q && q.limpieza(tiles) < SUCIA_BAJO;
+  };
   const cv = cavaOf(sim);
   if (cv) {
     cv.comioHook = (a, s) => sa.comio(a, s);
+    if (ob) ob.salaTarjetaHook = (pos) => {
+      const s = cv.hechaEn(pos);
+      const t = s ? sa.tarjeta(s) : null;
+      return s && t ? { ...t, titulo: SALA_NOMBRE[s.t] ?? "Sala" } : null;
+    };
     cv.salaInfoHook = (s) => sa.tarjeta(s);
   }
   const au = autonomiaOf(sim);

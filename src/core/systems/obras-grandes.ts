@@ -415,12 +415,18 @@ export class ObrasGrandes {
     return false;
   }
 
-  /** ¿Sobra piedra para `n` más? (la reserva de la colonia y lo que piden los huertos no se tocan) */
-  hayPiedra(n: number): boolean {
+  /** La piedra de las marcas que la obra ya puso (losas y muros por hacer): las salas equipadas tampoco la toman. */
+  piedraPrometida(): number {
     let prometida = 0;
     const m = this.sim.map;
     for (const o of this.obras)
       for (const i of o.marcadas) prometida += m.marks[i] === Mark.Suelo ? SUELO_COST : m.marks[i] === Mark.Muro ? MURO_COST : 0;
+    return prometida;
+  }
+
+  /** ¿Sobra piedra para `n` más? (la reserva de la colonia y lo que piden los huertos no se tocan) */
+  hayPiedra(n: number): boolean {
+    const prometida = this.piedraPrometida();
     const c = autonomiaOf(this.sim)?.comer();
     const huertos = c && c.plantar ? FARM_COST * c.faltan : 0;
     // La ocurrencia de la estación (systems/ocurrencias.ts) tiene su poco de piedra guardada, como los huertos.
