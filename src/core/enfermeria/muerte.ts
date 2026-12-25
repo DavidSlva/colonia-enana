@@ -18,6 +18,8 @@
  *    en calmo el triage y el `stateHash` son los de antes.
  *  - DESANGRARSE (solo caótico, `desangra`): un corte grave (`Injury.k === "corte"`, la clase que pone E2) que nadie
  *    apretó en dos horas pasa a herida de muerte con su carta y su plazo; aquí mismo se decide al vencer.
+ *  - LA MORDIDA QUE EMPEORA (solo Desquiciado, `mordidaMata`; caos en tres, 2026-12-25): igual, una mordida grave que
+ *    nadie atendió en `MORDIDA_HORAS`.
  *
  * Determinismo: la tirada del desenlace sale del flujo "enfermeria" y solo cuando la dificultad puede matar (en calmo no
  * se tira nada). Lo que se recuerda (las heridas de muerte abiertas) va en el bloque
@@ -39,6 +41,11 @@ const DIA = TICKS_PER_DAY;
 const HORA = DIA / 24;
 /** Horas sin apretar tras las que un corte grave se desangra (caótico). */
 export const DESANGRA_HORAS = 2;
+/**
+ * Horas sin atender tras las que una mordida grave pasa a herida de muerte (Desquiciado, `mordidaMata`; caos en tres,
+ * 2026-12-25). Más que el corte: la mordida no se vacía de sangre, se ensucia y se hincha.
+ */
+export const MORDIDA_HORAS = 4;
 
 /** Una herida de muerte abierta: desde cuándo, hasta cuándo, qué la dio, si el plazo lo lleva la enfermería (desangrarse)
  *  y con quién estaba el que cura mientras tanto (quien cura, a quién atendió). */
@@ -240,16 +247,18 @@ export class Muertes {
       if (!i || i.u <= now || this.e.agente(p) < 0) this.m.delete(p);
       else if (x.propio && now >= x.hasta) this.vencer(p, x);
     }
-    // Caótico: el corte grave que nadie apretó en dos horas se desangra.
+    // Caótico: el corte grave que nadie apretó en dos horas se desangra; la mordida grave sin atender, en cuatro.
     const d = this.dif();
-    if (!d.desangra || inj.size === 0 || !this.puedeMatar(d.muerteAvisoMin)) return;
+    if ((!d.desangra && !d.mordidaMata) || inj.size === 0 || !this.puedeMatar(d.muerteAvisoMin)) return;
     for (const [p, i] of inj) {
-      if (i.k !== "corte" || i.g !== 1 || i.u <= now || this.m.has(p)) continue;
+      if (i.g !== 1 || i.u <= now || this.m.has(p)) continue;
+      const corte = i.k === "corte" && d.desangra;
+      if (!corte && !(i.k === "mordida" && d.mordidaMata)) continue;
       const r = this.e.rec(p);
-      if (!r || r.ta >= r.d || now - r.d < DESANGRA_HORAS * HORA) continue;
+      if (!r || r.ta >= r.d || now - r.d < (corte ? DESANGRA_HORAS : MORDIDA_HORAS) * HORA) continue;
       const a = this.e.agente(p);
       if (a < 0) continue;
-      this.desangra(p, d.muerteAvisoMin);
+      this.desangra(p, d.muerteAvisoMin, !corte);
     }
   }
 
@@ -263,25 +272,28 @@ export class Muertes {
     return this.sim.stream(FLUJO_ENFERMERIA).int(100) < riesgoMal(atencion);
   }
 
-  private desangra(p: number, horas: number): void {
+  /** El corte que se desangra o, con `mordida`, la mordida que empeora: herida de muerte con su carta y su plazo. */
+  private desangra(p: number, horas: number, mordida = false): void {
     const sim = this.sim;
     const ev = eventsOf(sim);
     if (!ev) return;
     const inj = ev.state.injuries.get(p);
-    const origen = inj?.o ?? T.DESANGRA.causa;
+    const causa = mordida ? T.MORDIDA_MUERTE.causa(MORDIDA_HORAS) : T.DESANGRA.causa;
+    const origen = inj?.o ?? causa;
     heridaDeMuerte(ev.ctx, p, origen);
     this.deMuerte(p, origen, sim.tick + horas * HORA, true);
     const n = sim.names[p] ?? "Alguien";
+    const t = mordida ? T.MORDIDA_MUERTE : T.DESANGRA;
     sim.addCard({
-      title: T.DESANGRA.titulo(primerNombre(sim, p)),
-      text: T.DESANGRA.texto(n, horas),
+      title: t.titulo(primerNombre(sim, p)),
+      text: t.texto(n, horas),
       options: [],
       personId: p,
       gravity: "mala",
       source: "herida:muerte", // de vida o muerte: pausa en "Solo lo importante"
-      cause: T.DESANGRA.causa,
+      cause: causa,
     });
-    sim.say(T.DESANGRA.dice(n));
+    sim.say(t.dice(n));
   }
 
   /** Vence el plazo de una herida de muerte que lleva la enfermería (desangrarse). */
@@ -293,8 +305,9 @@ export class Muertes {
     const a = this.e.agente(p);
     const d = this.desenlace(p, x.de, Math.round((sim.tick - x.t0) / HORA));
     if (!d.muere || a < 0 || !ev.ctx.hooks.kill) {
+      const mordida = ev.state.injuries.get(p)?.k === "mordida";
       salvadoDeMuerte(ev.ctx, p);
-      sim.say(T.DESANGRA.salvado(sim.names[p] ?? "Alguien"));
+      sim.say((mordida ? T.MORDIDA_MUERTE : T.DESANGRA).salvado(sim.names[p] ?? "Alguien"));
       return;
     }
     ev.state.injuries.delete(p);

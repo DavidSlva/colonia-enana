@@ -408,6 +408,10 @@ export class Enfermeria {
   pctComplica(p: number, pct: number): number {
     return this.e2.pctComplica(p, pct);
   }
+  /** Caos en tres: la Hierba de la herida resta en proporción (solo Desquiciado). */
+  hierbaEnProporcion(): boolean {
+    return this.muerte.dif().hierbaEnProporcion;
+  }
 
   riesgoFiebre(p: number, hearth: boolean, elder: boolean): number {
     const r = this.rec.get(p);

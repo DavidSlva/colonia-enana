@@ -310,6 +310,19 @@ export const DESANGRA = {
   salvado: (n: string) => `${n} dejó de sangrar y vive, pero queda grave.`,
 } as const;
 
+/**
+ * La carta de la mordida grave que nadie atendió (Desquiciado, `Dificultad.mordidaMata`; caos en tres, 2026-12-25): pasa a
+ * herida de muerte, con su aviso. Título ≤ 32, texto ≤ 230, causa ≤ 120.
+ */
+export const MORDIDA_MUERTE = {
+  titulo: (n: string) => `La mordida de ${n} empeora`,
+  texto: (nombre: string, h: number) =>
+    `Nadie le lavó ni le vendó la mordida a ${nombre}: se hinchó y le sube la fiebre. Le quedan unas ${h} horas: que lo atienda quien sea, aunque solo sepa lavar y apretar.`,
+  causa: (h: number) => `Una mordida grave que nadie atendió en ${h} horas.`,
+  dice: (n: string) => `La mordida de ${n} empeora: nadie se la lavó.`,
+  salvado: (n: string) => `${n} pasó lo peor de la mordida y vive, pero queda grave.`,
+} as const;
+
 // ─── Tramo E2 (2026-12-24): tratamientos, saberes de curar y secuelas ────────────────────────────────────────────────
 
 /** Lo que pedía y no se supo hacer (va en "faltó alguien que supiera {x}"). */

@@ -12,6 +12,8 @@
  *    agravado guarda cama (People.restHook), avisa con carta y su plazo, y al vencer muere SOLO por la vía de E3
  *    (`Muertes.desenlaceMal`: `muerteDesatencion` y `muerteAvisoMin` de la dificultad, la red de seguridad y la dureza),
  *    solo si es débil (mayor, niño chico o herido), con `riesgoMal(atención)` y nunca más de una muerte por mal al día.
+ *    Caos en tres (2026-12-25, solo Desquiciado, `malMataSano`): también un adulto sano si NADIE lo atendió (`riesgoMal`
+ *    sin atención, 40 %); la carta del agravado lo dice antes. En calmo y clásico, como antes.
  *  - CUIDADOS EN LA COLA DEL TRIAGE: el agravado sin atender hoy va en el tramo de la fiebre; el que tiene síntomas sin
  *    atender, como leve. Atender un mal es `JOB_ATENDER` (envío k = 2 de E1) con la misma cuenta de la atención (E5) y
  *    su saber (Hierba de la herida para la tos y la charca, Agua que hirvió para la tripa) y remedio (musgo, agua hervida).
@@ -291,7 +293,9 @@ export class Males {
     x.tc = now;
     x.hasta = now + dias * DIA;
     const ctx = eventsOf(sim)?.ctx;
-    const puede = !!deb && dif.muerteDesatencion && !!ctx && !ctx.safetyNet && ctx.dureza.eventosMatan;
+    // Caos en tres (Desquiciado, `malMataSano`): sin atender, también puede llevarse a un adulto sano; la carta lo dice.
+    const sano = !deb && dif.malMataSano && x.q < 0;
+    const puede = (!!deb || sano) && dif.muerteDesatencion && !!ctx && !ctx.safetyNet && ctx.dureza.eventosMatan;
     const a = this.c.agente(p);
     if (a >= 0 && sim.agents.job[a] >= 0) {
       releaseJob(sim, this.c.st, a);
@@ -300,7 +304,7 @@ export class Males {
     }
     sim.addCard({
       title: T.agravaTitulo(primer(sim, p)).slice(0, 32),
-      text: T.agravaTexto(primer(sim, p), MAL_NOMBRE[x.mal], dias, puede, deb ? T.debil[deb as "anciano"] : "").slice(0, 230),
+      text: T.agravaTexto(primer(sim, p), MAL_NOMBRE[x.mal], dias, puede, deb ? T.debil[deb as "anciano"] : sano ? T.sinCuidar : "").slice(0, 230),
       options: [],
       personId: p,
       gravity: "mala",
@@ -318,7 +322,8 @@ export class Males {
     const horas = Math.round((now - x.tc) / HORA);
     const ev = eventsOf(sim);
     let muere = false;
-    if (deb && now - this.ultMuerte >= DIA && ev?.ctx.hooks.kill) muere = this.c.muerte.desenlaceMal(horas, x.q >= 0 ? x.q : null);
+    const sano = !deb && x.q < 0 && this.c.muerte.dif().malMataSano;
+    if ((deb || sano) && now - this.ultMuerte >= DIA && ev?.ctx.hooks.kill) muere = this.c.muerte.desenlaceMal(horas, x.q >= 0 ? x.q : null);
     if (!muere || !ev?.ctx.hooks.kill) {
       x.fase = 2;
       x.hasta = now + 2 * DIA;
@@ -344,7 +349,7 @@ export class Males {
     } else partes.push(T.muerte.nadie);
     if (MAL_DEF[x.mal].contagia && x.ais < 0) partes.push(T.muerte.sinAislar);
     const b = this.brotes.get(x.mal);
-    const fin = deb === "anciano" ? T.muerte.edad : deb === "nino" ? T.muerte.nino : T.muerte.herido;
+    const fin = deb === "anciano" ? T.muerte.edad : deb === "nino" ? T.muerte.nino : deb === "herido" ? T.muerte.herido : T.muerte.sano;
     return `${mayus(partes.join("; "))}${b ? ` (${T.brote(MAL_ART[x.mal], b.anio)})` : ""}. ${fin}`;
   }
 
@@ -694,7 +699,7 @@ export class Males {
     const sim = this.sim;
     const d = MAL_DEF[x.mal];
     const dif = this.c.muerte.dif();
-    const puede = !!this.debil(p) && dif.muerteDesatencion;
+    const puede = (!!this.debil(p) || (dif.malMataSano && x.q < 0)) && dif.muerteDesatencion;
     const dias = Math.max(1, Math.ceil((x.hasta - sim.tick) / DIA));
     const como = x.fase === 0 ? T.como.tose(dias) : x.fase === 1 ? (puede ? T.como.camaMorir : T.como.cama) : T.como.sana;
     const contagia = d.contagia && x.fase < 2;
@@ -729,7 +734,10 @@ export class Males {
     const x = this.e.get(p);
     if (!x) return -1;
     if (x.fase === 0) return riesgoComplica(Math.min(100, MAL_DEF[x.mal].agravaPct + (this.debil(p) ? MAL_DEF[x.mal].debilPct : 0)), x.q >= 0 ? x.q : null);
-    if (x.fase === 1) return this.debil(p) && this.c.muerte.dif().muerteDesatencion ? riesgoMal(x.q >= 0 ? x.q : null) : 0;
+    if (x.fase === 1) {
+      const d = this.c.muerte.dif();
+      return (this.debil(p) || (d.malMataSano && x.q < 0)) && d.muerteDesatencion ? riesgoMal(x.q >= 0 ? x.q : null) : 0;
+    }
     return 0;
   }
 

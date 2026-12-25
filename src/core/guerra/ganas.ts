@@ -102,7 +102,7 @@ export function partesDe(e: EntornoClan, dif: GuerraDificultad): Parte[] {
   if (e.sangre && e.sangre.p > 0) add("sangre", tope(e.sangre.p, GANAS.sangreMax), e.sangre.x, e.sangre.t);
   if (e.rencor && e.rencor.p > 0) add("rencor", tope(e.rencor.p >> 1, GANAS.rencorMax), PARTE.rencor(e.rencor.cx));
   const cod = (v: number) => idiv(v * dif.codiciaPct, 100);
-  if (e.contacto && e.riqueza > 0) add("codicia", cod(tope(idiv(e.riqueza, GANAS.riquezaPorPunto), GANAS.riquezaMax)), PARTE.vieron(e.riqueza));
+  if (e.contacto && e.riqueza > 0) add("codicia", cod(tope(idiv(e.riqueza, GANAS.riquezaPorPunto), dif.riquezaMax ?? GANAS.riquezaMax)), PARTE.vieron(e.riqueza));
   if (e.contacto && e.leFalta) add("codicia", cod(GANAS.leFalta), PARTE.leFalta(e.leFalta));
   if (e.apinado) add("codicia", cod(GANAS.apinado), PARTE.apinado);
   if (e.belicoso) add("caracter", GANAS.belicoso + tope(idiv(-e.paz - 15, 5), 8), PARTE.belicoso);
