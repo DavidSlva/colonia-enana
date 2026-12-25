@@ -5401,3 +5401,7 @@ Parejas e hijos suben siempre con el tramo. Los saberes llegan a 50 o 51 (el top
 - La prueba usa `mejorDe` (COSTO-01); cada corrida arma su partida porque la pasada abre una obra. **Topes y medida iguales**: el frente contra `perfLimit(0.2)` y la peor tajada contra `perfLimit(0.2, 5)` = 1 ms. Se quita el tope temporal de 3 ms (`perfLimit(0.2, 15)`) que David aprobó para publicar mientras tanto.
 
 **Resultado.** Peor tajada 0,17 a 0,23 ms aquí con la máquina cargada (una corrida suelta dio 3,2 ms por la carga: para eso es `mejorDe`); pasa incluso el estricto de `PERF=1`. **El `stateHash` no cambia**: semillas 1, 2, 3, 4 y 7, en "Hacen mucho" y en "Máxima libertad", 60 días, hash cada 10 días: idénticos a origin/main.
+
+## 2026-12-25 · Dos pruebas viejas al día con la pesca como oficio
+
+La pesca pasó a ser el noveno oficio (personas FORMAT 4) y dos pruebas de antes lo notaron en el despliegue. `auditoria.test.ts` lista los oficios activos y ahora suma la pesca (8). `revision2.test.ts` armaba un guardado de personas de formato 1 recortando el de hoy; ahora lo arma desde el de formato 3 (`personasFormato3`), con las columnas por oficio de antes. Exigen lo mismo; el cargador no cambió.
