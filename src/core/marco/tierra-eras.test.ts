@@ -47,6 +47,8 @@ import { magiaOf } from "../magia";
 import { defensaOf } from "../defensa";
 import { crianzaOf } from "../criaturas/crianza";
 import { zonasOf } from "../zonas";
+import { construirOf } from "../systems/construir";
+import { Tile } from "../map";
 
 const registrar = (s: Sim): PathFinder => registerSystems(s);
 
@@ -87,6 +89,10 @@ function armada(seed = 11): Sim {
   ponerFumarola(sim, m.idx(x0 + 7, y0 + 1, 1));
   humear(sim, m.idx(x0 + 1, y0 + 6, 0));
   sim.apply({ type: "zona", act: "destino", llave: c, d: "curar" } as never);
+  // Autonomía, tramo 2: un salón de 5 × 5 en z 1 (su centro queda sin apoyo: vano 1) y una columna en el centro.
+  for (let y = y0 + 3; y <= y0 + 7; y++) for (let x = x0 - 8; x <= x0 - 4; x++) m.setTile(m.idx(x, y, 1), Tile.Open);
+  sim.apply({ type: "construir", act: "columna", x0: x0 - 6, y0: y0 + 5, x1: x0 - 6, y1: y0 + 5, z: 1 });
+  expect(construirOf(sim)!.colMarca.has(m.idx(x0 - 6, y0 + 5, 1))).toBe(true);
   for (let t = 0; t < 2 * TICKS_PER_DAY; t++) sim.step();
   return sim;
 }
@@ -108,6 +114,9 @@ function lugares(sim: Sim): string[] {
   xyz("despensa", carrosOf(sim)!.dep);
   for (const d of zonasOf(sim)!.destinos) xyz("destino", d.llave);
   for (const o of defensaOf(sim)!.obras) xyz("defensa", o.pos);
+  const co = construirOf(sim)!;
+  for (const i of co.columnas) xyz("columna", i);
+  for (const i of co.colMarca) xyz("columna marcada", i);
   for (let a = 0; a < sim.agents.count; a++) xyz("colono", sim.agents.pos[a]);
   return out;
 }
