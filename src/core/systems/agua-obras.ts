@@ -190,6 +190,14 @@ interface Brecha {
   /** Horas acumuladas (goteo del acuífero). */
   acc: number;
   card: number;
+  /**
+   * D4 (caos/sorpresas.ts, 2026-12-25; opcionales, el FORMAT 1 sin ellos carga igual): la brecha que REVIENTA sin la
+   * carta "Detrás hay agua" (`reventar`). `ph`: casillas por hora (0 = gotea como el acuífero); `mx`: tope de casillas;
+   * `fj`: la fuente es agua que no es cuenca (la crecida sobre la boca): solo se mira que siga siendo agua.
+   */
+  ph?: number;
+  mx?: number;
+  fj?: number;
 }
 interface Crecida {
   year: number;
@@ -198,6 +206,27 @@ interface Crecida {
   state: number; // 0 nada, 1 avisada, 2 cubierta
   tiles: number[];
   prev: number[];
+  /** D4 (caos/sorpresas.ts; opcional): 1 = este año es la gran crecida (la vega se mide con `granDist`). */
+  g?: number;
+}
+
+/**
+ * D4 (caos/sorpresas.ts, 2026-12-25): la gran crecida y la roca que suda. Sin gancho (o con `granDe` falso), la
+ * crecida y la vista son las de siempre.
+ */
+export interface SorpresasAguaHook {
+  /** ¿Es la grande la crecida de este año? (puro: semilla, año y dificultad). */
+  granDe(year: number): boolean;
+  /** Distancia del río que cubre la grande. */
+  granDist(): number;
+  /** Abre su carta en lugar de la de siempre (las casillas ya marcadas). */
+  granAviso(tiles: readonly number[], dias: number): void;
+  /** El agua llegó: antes de cubrir y sacar a la gente de las casillas (para saber quién estaba). */
+  granLlega(tiles: readonly number[]): void;
+  /** Gotas extra en el mapa del nivel z (la roca que suda). */
+  gotas(z: number, add: (i: number) => void): void;
+  /** La tarjeta de una casilla que suda (o null). */
+  aviso(i: number): string | null;
 }
 
 interface SavedBlock {
@@ -267,6 +296,8 @@ export class AguaObras {
   version = 0;
   /** Fase 10, tramo 10d (src/core/fuerza): ¿hay una compuerta cerrada en esta casilla de acequia? Null sin compuertas. */
   compuertaHook: ((t: number) => boolean) | null = null;
+  /** D4 (caos/sorpresas.ts): la gran crecida y la roca que suda. Null: lo de siempre. */
+  sorpresasHook: SorpresasAguaHook | null = null;
   /** Casilla de acequia con agua → cuenca (derivado). */
   private wet = new Map<number, number>();
   private wetKey = "";
@@ -466,6 +497,45 @@ export class AguaObras {
     this.flood(br, 1);
   }
 
+  /**
+   * D4 (caos/sorpresas.ts, 2026-12-25), el mecanismo común del agua que sorprende: abre una brecha en `pos` desde la
+   * casilla de agua `src` SIN la carta "Detrás hay agua" (la roca que suda y revienta, la gran crecida que baja por la
+   * boca; sirve para cualquier agua que reviente, como una caverna que se anega). La brecha es la de siempre (sale la
+   * gente, "Tapar la grieta", desagüe), con su carta y su "¿Por qué?" dados. `porHora` 0 = gotea como el acuífero.
+   * `fija`: la fuente no es una cuenca (agua de la crecida): solo cuenta que siga siendo agua. Null si no hay cómo.
+   */
+  reventar(
+    pos: number,
+    src: number,
+    o: { porHora: number; max: number; fija?: boolean; titulo: string; texto: string; causa: string; porque?: string[]; personId?: number; gravity?: "mala" | "amenaza" },
+  ): Brecha | null {
+    const m = this.m;
+    if (pos < 0 || pos >= m.size || src < 0 || src >= m.size || m.tiles[src] !== Tile.Water) return null;
+    if (this.brechaEn(pos)) return null;
+    const b = this.aq.basinAt(src);
+    if (!o.fija && b < 0) return null;
+    if (TILE_INFO[m.tiles[pos]].solid) m.setTile(pos, Tile.Open);
+    const br: Brecha = { pos, src, kind: o.fija || b < 0 ? BasinKind.Charca : this.aq.kind[b], flooded: [], active: 1, tapar: 0, acc: 0, card: -1, ph: Math.max(0, o.porHora | 0), mx: Math.max(1, o.max | 0) };
+    if (o.fija) br.fj = 1;
+    if (!br.ph) br.kind = BasinKind.Acuifero; // gotea
+    this.brechas.push(br);
+    br.card = this.sim.addCard({
+      title: o.titulo,
+      text: o.texto,
+      options: FLOOD_OPTIONS.slice(),
+      auto: 0,
+      gravity: o.gravity ?? "amenaza",
+      cause: o.causa,
+      ...(o.porque ? { porque: o.porque } : {}),
+      ...(o.personId !== undefined ? { personId: o.personId } : {}),
+      source: FLOOD_CARD_SOURCE,
+      lugar: pos,
+    });
+    this.version++;
+    this.flood(br, 1);
+    return br;
+  }
+
   /** Una vez por hora: el agua de cada filtración avanza. */
   hora(): void {
     if (this.brechas.length === 0) return;
@@ -476,12 +546,12 @@ export class AguaObras {
         continue;
       }
       if (!br.active) continue;
-      if (br.kind === BasinKind.Acuifero) {
+      if (br.kind === BasinKind.Acuifero && !br.ph) {
         br.acc++;
         if (br.acc < AQUIFER_DRIP_HOURS) continue;
         br.acc = 0;
         this.flood(br, 1);
-      } else this.flood(br, br.kind === BasinKind.Rio ? FLOOD_RIVER_PER_HOUR : FLOOD_BASIN_PER_HOUR);
+      } else this.flood(br, br.ph !== undefined ? br.ph : br.kind === BasinKind.Rio ? FLOOD_RIVER_PER_HOUR : FLOOD_BASIN_PER_HOUR);
       any = true;
     }
     if (any) this.version++;
@@ -499,13 +569,21 @@ export class AguaObras {
     for (let k = 0; k < n && br.active; k++) {
       // La fuente: ¿sigue siendo agua con agua? (una cuenca que baja a la mitad deja de entrar)
       if (m.tiles[br.src] !== Tile.Water) return this.stop(br, "La fuente se cerró: ya no entra agua.");
+      if (br.fj) {
+        const t = this.nextFlood(br);
+        if (t < 0 || br.flooded.length >= (br.mx ?? FLOOD_MAX)) return this.stop(br, br.flooded.length > 0 ? `El agua cubrió ${br.flooded.length} casillas y se quedó quieta.` : "");
+        m.setTile(t, Tile.Water);
+        br.flooded.push(t);
+        this.sacar(t);
+        continue;
+      }
       const b = aq.basinAt(br.src);
       if (b < 0 || aq.dry[b]) return this.stop(br, "La fuente se secó: ya no entra agua.");
       const finite = aq.kind[b] !== BasinKind.Rio && aq.kind[b] !== BasinKind.Acuifero;
       if (finite && aq.level[b] * 100 < aq.cap[b] * FLOOD_STOP_PCT) return this.stop(br, `${cap0(aq.nombre(b))} bajó a la mitad: el agua dejó de entrar.`);
       const t = this.nextFlood(br);
       if (t < 0) return this.stop(br, br.flooded.length > 0 ? `El agua llenó lo que podía de la galería (${br.flooded.length} casillas) y se quedó quieta.` : "");
-      if (br.flooded.length >= FLOOD_MAX) return this.stop(br, `El agua cubrió ${br.flooded.length} casillas y se quedó quieta.`);
+      if (br.flooded.length >= (br.mx ?? FLOOD_MAX)) return this.stop(br, `El agua cubrió ${br.flooded.length} casillas y se quedó quieta.`);
       if (finite && m.zOf(t) !== m.zOf(br.src)) aq.level[b] = Math.max(0, aq.level[b] - WATER_UNITS);
       m.setTile(t, Tile.Water);
       br.flooded.push(t);
@@ -1181,7 +1259,7 @@ export class AguaObras {
   // ---------------------------------------------------------------- crecida de la vega
 
   /** Casillas de la vega hoy: suelo libre o huerto de la superficie a VEGA_DIST casillas del río. */
-  vega(): number[] {
+  vega(dist: number = VEGA_DIST): number[] {
     const m = this.m;
     const aq = this.aq;
     aq.ensure();
@@ -1194,8 +1272,8 @@ export class AguaObras {
       for (const j of aq.casillas(b)) {
         if (j >= plane) continue;
         const x = j % m.w, y = (j - x) / m.w;
-        for (let yy = Math.max(0, y - VEGA_DIST); yy <= Math.min(m.h - 1, y + VEGA_DIST); yy++)
-          for (let xx = Math.max(0, x - VEGA_DIST); xx <= Math.min(m.w - 1, x + VEGA_DIST); xx++) {
+        for (let yy = Math.max(0, y - dist); yy <= Math.min(m.h - 1, y + dist); yy++)
+          for (let xx = Math.max(0, x - dist); xx <= Math.min(m.w - 1, x + dist); xx++) {
             const i = yy * m.w + xx;
             if (seen[i]) continue;
             seen[i] = 1;
@@ -1229,13 +1307,21 @@ export class AguaObras {
     }
     if (cr.day < 0) return;
     if (cr.state === 0 && today === cr.day - CRECIDA_AVISO) {
-      const v = this.vega();
+      const gh = this.sorpresasHook;
+      const gran = !!gh && gh.granDe(year);
+      const v = gran ? this.vega(gh!.granDist()) : this.vega();
       if (v.length === 0) {
         cr.day = -1;
         return;
       }
       cr.state = 1;
       cr.tiles = v;
+      if (gran) {
+        cr.g = 1;
+        gh!.granAviso(v, CRECIDA_AVISO);
+        this.version++;
+        return;
+      }
       let farms = 0;
       for (const i of v) if (this.m.tiles[i] === Tile.Farm) farms++;
       const first = !(this.firsts & FIRST_CRECIDA);
@@ -1261,8 +1347,9 @@ export class AguaObras {
         if ((t !== Tile.Open && t !== Tile.Farm) || m.marks[i] !== Mark.None) continue;
         tiles.push(i);
         prev.push(t);
-        m.setTile(i, Tile.Water);
       }
+      if (cr.g) this.sorpresasHook?.granLlega(tiles);
+      for (const i of tiles) m.setTile(i, Tile.Water);
       this.sacar(tiles);
       cr.tiles = tiles;
       cr.prev = prev;
@@ -1286,6 +1373,7 @@ export class AguaObras {
       cr.state = 0;
       cr.tiles = [];
       cr.prev = [];
+      delete cr.g;
       sim.say(`El río volvió a su cauce y dejó limo en la vega (${back} casillas${farms ? `; ${farms} de bancal rendirán la mitad más al cosecharlas` : ""}).`);
       this.version++;
     }
@@ -1377,6 +1465,7 @@ export class AguaObras {
         add(AguaObj.Acequia, t, (!c.built[k] ? (sabe ? 0 : 3) : this.wet.has(t) ? 1 : 2) + dir * 8);
       }
     for (const [i] of this.ask) add(AguaObj.Gota, i, 0);
+    this.sorpresasHook?.gotas(z, (i) => add(AguaObj.Gota, i, 0));
     // Marcadas con "Picar igual": la gota sigue, más chica, sobre la marca (el agua entrará al picarlas).
     for (const i of this.ok) if (m.marks[i] !== Mark.None) add(AguaObj.Gota, i, 1);
     if (this.crecida.state === 1) for (const i of this.crecida.tiles) add(AguaObj.Vega, i, 0);
@@ -1471,6 +1560,8 @@ export class AguaObras {
       if (this.limo(i)) out.vega = `Limo de la crecida: ${t === Tile.Farm ? "este bancal rinde" : "un bancal aquí rendiría"} la mitad más al cosecharlo, hasta el fin del año que viene.`;
       else if (this.crecida.state === 1 && this.crecida.tiles.includes(i)) out.vega = "Vega del río: en unos días la cubrirá la crecida.";
     }
+    const suda = this.sorpresasHook?.aviso(i);
+    if (suda) out.aviso = out.aviso ? { ...out.aviso, text: `${suda} ${out.aviso.text}` } : { riesgo: "acuifero", text: suda, confirmable: false, confirmada: false };
     return Object.keys(out).length ? out : null;
   }
 
@@ -1516,9 +1607,12 @@ export class AguaObras {
         acc: b.acc | 0,
         card: typeof b.card === "number" ? b.card : -1,
         ...(b.drain ? { drain: b.drain | 0, ...(okI(b.drainAt) ? { drainAt: b.drainAt } : {}) } : {}),
+        ...(b.ph !== undefined ? { ph: Math.max(0, b.ph | 0) } : {}),
+        ...(b.mx !== undefined ? { mx: Math.max(1, b.mx | 0) } : {}),
+        ...(b.fj ? { fj: 1 } : {}),
       }));
     const c = o.crecida;
-    this.crecida = { year: c.year | 0, day: c.day | 0, state: c.state | 0, tiles: (c.tiles ?? []).filter(okI), prev: (c.prev ?? []).map((v) => v | 0) };
+    this.crecida = { year: c.year | 0, day: c.day | 0, state: c.state | 0, tiles: (c.tiles ?? []).filter(okI), prev: (c.prev ?? []).map((v) => v | 0), ...(c.g ? { g: 1 } : {}) };
     this.limoUntil = new Map(o.limo.filter((p) => okI(p[0])).map(([i, u]) => [i, u | 0]));
     this.ask = o.ask.filter((p) => okI(p[0])).map(([i, k]) => [i, k | 0]);
     this.askCard = o.askCard;
@@ -1599,7 +1693,7 @@ export function parseAguaObrasBlob(buf: ArrayBuffer): SavedBlock {
     pozos: arr<Pozo>(o.pozos).filter((p) => p && typeof p === "object"),
     acequias: arr<Acequia>(o.acequias).filter((c) => c && Array.isArray(c.tiles)).map((c) => ({ tiles: c.tiles, built: arr<number>(c.built), ...(typeof c.barro === "number" && c.barro > 0 ? { barro: c.barro } : {}) })),
     brechas: arr<Brecha>(o.brechas).filter((b) => b && typeof b === "object"),
-    crecida: { year: typeof cr.year === "number" ? cr.year : -1, day: typeof cr.day === "number" ? cr.day : -1, state: typeof cr.state === "number" ? cr.state : 0, tiles: arr<number>(cr.tiles), prev: arr<number>(cr.prev) },
+    crecida: { year: typeof cr.year === "number" ? cr.year : -1, day: typeof cr.day === "number" ? cr.day : -1, state: typeof cr.state === "number" ? cr.state : 0, tiles: arr<number>(cr.tiles), prev: arr<number>(cr.prev), ...(cr.g ? { g: 1 } : {}) },
     limo: arr<[number, number]>(o.limo).filter((p) => Array.isArray(p) && p.length === 2),
     ask: arr<[number, number]>(o.ask).filter((p) => Array.isArray(p) && p.length === 2),
     askCard: typeof o.askCard === "number" ? o.askCard : -1,

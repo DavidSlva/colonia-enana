@@ -5987,7 +5987,16 @@ Cirugía fina por parte del cuerpo (DF), embarazo y parto con partera (va con la
 - **El robo.** Carta "<nombre> robó de la despensa" con cuánto, el hambre y la escasez que lo empujaron y quién lo vio, y dos botones de 44 px: **Perdonarlo** (se le pasa antes; los avaros se lo guardan) y **Castigarlo** (una semana con la vergüenza; los demás quedan conformes). Sin respuesta, a los dos días se perdona. Crónica "caos:robo".
 - **Los sueltos.** Carta la primera vez "Las crías nacen sueltas" (por qué: el corral ya tiene seis criados) y una línea cada estación con cuántos hay y cuánto comen; los sueltos se ven como cualquier animal de su especie (sin cinta de criado) y se cazan con la política de caza (la palanca).
 - **Qué cuesta.** El fuego: una pasada por hora sobre la lista (≤ 256) y las hogueras; las crisis: una pasada cada 50 ticks por quien está en crisis; la despensa, el robo y los sueltos: una vez por día. Bloque "caos" (JSON, FORMAT 1) solo desde la primera cadena; capturas Playwright (Pixel 7 y 384 px) del incendio en 3D y 2D con `?demo=caos`.
-- **Lo que queda pendiente de D** (no entra aquí): D4 el agua que sorprende (acuífero que revienta al cavar, anegar la despensa: la despensa anegada ya entra en D3 si el agua llega), D6 la pieza vendida que vuelve en la hueste y la caravana atacada en nuestro camino, D7 el desastre leído como castigo del espíritu (necesita a los dioses de MD1 con una puerta para el incendio), D9 la peste que viaja (la tos de la caravana y de los refugiados ya existe en `enfermeria/males.ts` con contagio por cuarto: basta como está), D10 lo escondido entre nosotros (magia).
+- **Lo que queda pendiente de D** (no entra aquí): D4 y D6 entraron el 2026-12-25 (Ficha 19c, abajo), D7 el desastre leído como castigo del espíritu (necesita a los dioses de MD1 con una puerta para el incendio), D9 la peste que viaja (la tos de la caravana y de los refugiados ya existe en `enfermeria/males.ts` con contagio por cuarto: basta como está), D10 lo escondido entre nosotros (magia).
+
+### Ficha 19c · El agua que revienta, la gran crecida, la caravana atacada y la pieza que vuelve (25 de diciembre de 2026)
+
+D4 y D6 del juego desquiciado, en `src/core/caos/sorpresas.ts` (decisión del mismo día en `docs/decisiones.md`). Lo que se ve, suceso por suceso:
+- **La roca suda:** gota sobre la pared (la de "Detrás hay agua"), su línea en la tarjeta ("La roca suda: hay agua detrás"), carta de dos opciones y barra; al reventar, la grieta y el agua que avanza por horas como las filtraciones de siempre, con su carta "¡Reventó el agua!" y "Tapar la grieta".
+- **La gran crecida:** la vega marcada más ancha (la marca de la crecida de siempre) con su carta de tres días; el día que llega, carta con lo que cubrió, quién quedó, la comida perdida y el agua que bajó por la boca.
+- **La fiera en el camino:** la fiera ya se ve en el mapa; la carta dice qué fiera y cuántos días faltan; al llegar, la carta del ataque o de la escolta.
+- **La pieza que vuelve:** carta con el aviso de la hueste ("Traen la lanza de obsidiana") y, tras el choque, la carta con quién la hizo, a quién se la vendimos y a quién hirió.
+Nada nuevo en 3D: todo se apoya en marcas, cartas y la crónica, con un hilo por suceso (`caos:suda`, `caos:gran`, `caos:caravana`, `caos:pieza`, que se cierran con `:cierra`).
 
 ### Ficha 19b · Esquivar el fuego y salir a apagarlo (cimiento 19, 24 de diciembre de 2026, antes del código; rama caos-b2)
 
