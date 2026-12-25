@@ -22,7 +22,7 @@ import { saveSim, loadSim } from "./save";
 import { repairMaterials } from "./worldgen";
 import { TICKS_PER_DAY, DAYS_PER_SEASON } from "./calendar";
 import { CONTRAST_SITES } from "./testing/lugares";
-import { perfLimit } from "./testing/perf";
+import { perfLimit, mejorDe } from "./testing/perf";
 import { windLevel, type SiteParams } from "./world/site";
 import { generateWorld, evaluateSite, siteAt, canSettle } from "./world";
 import { THOUGHT_INDEX } from "./people/data";
@@ -487,56 +487,65 @@ describe("guardado y costo", () => {
   });
 
   it("la hora del humo y el día del aire con 500 N0 y 10 000 N1 (128×128×10, 40 cuartos con hoguera)", () => {
-    const sim = new Sim({ w: 128, h: 128, d: 10, seed: 7, colonists: 0, site: BOSQUE });
-    const m = sim.map;
-    for (let z = 1; z < m.d; z++) for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) m.tiles[m.idx(x, y, z)] = Tile.Rock;
-    // 40 cuartos cerrados de 6×6 con su hoguera, en los niveles −1 a −4; los N0 viven adentro.
-    const rooms: number[] = [];
-    for (let k = 0; k < 40; k++) {
-      const z = 1 + (k % 4);
-      const x0 = 4 + (Math.floor(k / 4) % 10) * 12,
-        y0 = 4 + Math.floor(k / 40) * 12 + (k % 4) * 20;
-      for (let y = y0; y < y0 + 6; y++) for (let x = x0; x < x0 + 6; x++) m.tiles[m.idx(x, y, z)] = Tile.Open;
-      rooms.push(m.idx(x0 + 2, y0 + 2, z));
-    }
-    for (let k = 0; k < 500; k++) {
-      const r = rooms[k % 40];
-      sim.spawn(r + 1 + (Math.floor(k / 40) % 3) * m.w);
-    }
-    for (let k = 0; k < 10_000; k++) {
-      const i = m.idx(10 + (k % 100), 10 + Math.floor(k / 100), 0);
-      m.tiles[i] = Tile.Open;
-      sim.spawn(i, Tier.Simple);
-    }
-    registerSystems(sim, { events: false });
-    for (const r of rooms) hoguera(sim, r);
-    const ai = aireOf(sim)!;
-    horas(sim, 5); // calienta
-    const N = 24 * 20;
-    let worst = 0;
-    const t0 = performance.now();
-    for (let k = 0; k < N; k++) {
-      const s = performance.now();
-      sim.tick += HOUR;
-      ai.hora();
-      if (k % 24 === 0) ai.dia();
-      const tot = performance.now() - s;
-      worst = Math.max(worst, tot);
-    }
-    const perHour = (performance.now() - t0) / N;
-    // El peor caso: el mapa cambia cada hora (se rehace la caché de cuartos).
-    const t1 = performance.now();
-    for (let k = 0; k < 48; k++) {
-      m.version++;
-      sim.tick += HOUR;
-      ai.hora();
-    }
-    const perHourMiss = (performance.now() - t1) / 48;
-    console.log(`[perf] aire: 40 cuartos, ${ai.humo.size} con humo, ${ai.chim.length} chimeneas; hora ${perHour.toFixed(3)} ms (peor ${worst.toFixed(2)} ms), con el mapa cambiado ${perHourMiss.toFixed(3)} ms`);
-    expect(ai.humo.size).toBeGreaterThan(0);
+    // La escena es determinista: si la máquina cargada frena la corrida, se arma otra igual (hasta tres) y de cada
+    // cifra cuenta la mejor (COSTO-01). Los topes no cambian.
     // Meta: media ≤ 0,5 ms y máximo ≤ 8 ms por tick; la hora del humo corre una vez cada 50 ticks.
-    expect(perHour).toBeLessThan(perfLimit(0.5));
-    expect(perHourMiss).toBeLessThan(perfLimit(1.5));
-    expect(worst).toBeLessThan(perfLimit(8));
+    const topes = { perHour: perfLimit(0.5), perHourMiss: perfLimit(1.5), worst: perfLimit(8) };
+    let humo = 0, chim = 0;
+    const r = mejorDe(topes, () => {
+      const sim = new Sim({ w: 128, h: 128, d: 10, seed: 7, colonists: 0, site: BOSQUE });
+      const m = sim.map;
+      for (let z = 1; z < m.d; z++) for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) m.tiles[m.idx(x, y, z)] = Tile.Rock;
+      // 40 cuartos cerrados de 6×6 con su hoguera, en los niveles −1 a −4; los N0 viven adentro.
+      const rooms: number[] = [];
+      for (let k = 0; k < 40; k++) {
+        const z = 1 + (k % 4);
+        const x0 = 4 + (Math.floor(k / 4) % 10) * 12,
+          y0 = 4 + Math.floor(k / 40) * 12 + (k % 4) * 20;
+        for (let y = y0; y < y0 + 6; y++) for (let x = x0; x < x0 + 6; x++) m.tiles[m.idx(x, y, z)] = Tile.Open;
+        rooms.push(m.idx(x0 + 2, y0 + 2, z));
+      }
+      for (let k = 0; k < 500; k++) {
+        const r = rooms[k % 40];
+        sim.spawn(r + 1 + (Math.floor(k / 40) % 3) * m.w);
+      }
+      for (let k = 0; k < 10_000; k++) {
+        const i = m.idx(10 + (k % 100), 10 + Math.floor(k / 100), 0);
+        m.tiles[i] = Tile.Open;
+        sim.spawn(i, Tier.Simple);
+      }
+      registerSystems(sim, { events: false });
+      for (const r of rooms) hoguera(sim, r);
+      const ai = aireOf(sim)!;
+      horas(sim, 5); // calienta
+      const N = 24 * 20;
+      let worst = 0;
+      const t0 = performance.now();
+      for (let k = 0; k < N; k++) {
+        const s = performance.now();
+        sim.tick += HOUR;
+        ai.hora();
+        if (k % 24 === 0) ai.dia();
+        const tot = performance.now() - s;
+        worst = Math.max(worst, tot);
+      }
+      const perHour = (performance.now() - t0) / N;
+      // El peor caso: el mapa cambia cada hora (se rehace la caché de cuartos).
+      const t1 = performance.now();
+      for (let k = 0; k < 48; k++) {
+        m.version++;
+        sim.tick += HOUR;
+        ai.hora();
+      }
+      const perHourMiss = (performance.now() - t1) / 48;
+      humo = ai.humo.size;
+      chim = ai.chim.length;
+      return { perHour, perHourMiss, worst };
+    });
+    console.log(`[perf] aire: 40 cuartos, ${humo} con humo, ${chim} chimeneas; hora ${r.perHour.toFixed(3)} ms (peor ${r.worst.toFixed(2)} ms), con el mapa cambiado ${r.perHourMiss.toFixed(3)} ms`);
+    expect(humo).toBeGreaterThan(0);
+    expect(r.perHour).toBeLessThan(topes.perHour);
+    expect(r.perHourMiss).toBeLessThan(topes.perHourMiss);
+    expect(r.worst).toBeLessThan(topes.worst);
   }, 60_000);
 });

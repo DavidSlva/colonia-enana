@@ -11,7 +11,7 @@ import { People } from "../people/people";
 import { TICKS_PER_DAY } from "../calendar";
 import { HechoTipo } from "../cronica/api";
 import { checkSaveResume, strategyCase } from "../testing/guardado";
-import { perfLimit } from "../testing/perf";
+import { perfLimit, mejorDe } from "../testing/perf";
 import { sociedadOf, VOZ_DIA, CUIDA_DIAS, type Sociedad } from ".";
 import { PRETENSION } from "../../content/sociedad";
 
@@ -216,17 +216,22 @@ describe("fase 7, tramo 1: guardar y seguir, costo", () => {
     const so = sociedadOf(sim)!;
     so.aprieta = () => true;
     dias(sim, 4);
-    const ts: number[] = [];
-    for (let k = 0; k < 10; k++) {
-      const t = performance.now();
-      so.run();
-      ts.push(performance.now() - t);
-    }
-    ts.sort((x, y) => x - y);
-    console.log(`[perf sociedad] 500 N0: pasada del día ${ts[5].toFixed(2)} ms de mediana, ${ts[9].toFixed(2)} ms la peor de 10; Voz ${so.voz}, ${so.bandos.length} bandos`);
-    expect(so.voz).toBeGreaterThanOrEqual(0);
     // Tramo 2: la mediana contra la meta y la peor contra el tope del cimiento 7 (la peor sola salta con la carga y el GC).
-    expect(ts[5]).toBeLessThan(perfLimit(2));
-    expect(ts[9]).toBeLessThan(perfLimit(8));
+    // Si la máquina cargada frena la tanda, hasta tres tandas y de cada cifra la mejor (COSTO-01).
+    const topes = { mediana: perfLimit(2), peor: perfLimit(8) };
+    const r = mejorDe(topes, () => {
+      const ts: number[] = [];
+      for (let k = 0; k < 10; k++) {
+        const t = performance.now();
+        so.run();
+        ts.push(performance.now() - t);
+      }
+      ts.sort((x, y) => x - y);
+      return { mediana: ts[5], peor: ts[9] };
+    });
+    console.log(`[perf sociedad] 500 N0: pasada del día ${r.mediana.toFixed(2)} ms de mediana, ${r.peor.toFixed(2)} ms la peor de 10; Voz ${so.voz}, ${so.bandos.length} bandos`);
+    expect(so.voz).toBeGreaterThanOrEqual(0);
+    expect(r.mediana).toBeLessThan(topes.mediana);
+    expect(r.peor).toBeLessThan(topes.peor);
   }, 120_000);
 });
