@@ -14,7 +14,7 @@
  */
 import { TICKS_PER_DAY, DAYS_PER_SEASON } from "../calendar";
 import type { Rng } from "../rng";
-import type { EventoPlantilla, Gravedad } from "../../content/types";
+import type { Efecto, EventoPlantilla, Gravedad } from "../../content/types";
 import { EVENTOS_ERA1 } from "../../content/events-era1";
 import { EVENTOS_ASENTAMIENTO } from "../../content/asentamiento";
 import { EVENTOS_ERAS, BANDERA_CRISIS_CERCA, MODIFICADORES, RACIONES_EXCEDENTE } from "../../content/eras";
@@ -539,14 +539,14 @@ export class Director {
     });
     if (t.opciones && optIdx.length === 0) optIdx.push(t.opciones.length - 1);
     // Los efectos directos van antes de armar los textos ({cantidad} sale de ellos).
-    if (!t.opciones) applyEffects(ctx, t.efectos, run);
+    if (!t.opciones) applyEffects(ctx, sinFuegoEtiquetas(t.efectos, sf), run);
     const fill = (s: string) => fillText(ctx, s, actors!, vars, t.actores);
     const junta = this.juntaCon(t);
     const cardId = sim.addCard({
       title: junta === undefined ? fill(titulo) : this.malaNoche(fill(titulo)),
       ...(junta !== undefined ? { junta } : {}),
       text: fill(texto),
-      options: t.opciones ? optIdx.map((k) => fill(t.opciones![k].texto)) : [],
+      options: t.opciones ? optIdx.map((k) => fill(sf?.opciones?.[k]?.texto ?? t.opciones![k].texto)) : [],
       personId: actors[0] >= 0 ? actors[0] : undefined,
       gravity: t.gravedad,
       cause: fill(causa),
@@ -619,12 +619,16 @@ export class Director {
     if (!opt) return;
     ctx.metrics.refresh(true);
     const vars = { ...pend.v };
-    applyEffects(ctx, opt.efectos, { actors: pend.a, vars, rng: this.rng });
-    const result = fillText(ctx, opt.resultado, pend.a, vars, t.actores);
+    // Sin hoguera encendida al elegir, el resultado que no habla de fuego (cimiento 16).
+    const sf = t.sinFuego && !ctx.hooks.litHearth?.() ? t.sinFuego : undefined;
+    const so = sf?.opciones?.[orig];
+    applyEffects(ctx, sinFuegoEtiquetas(opt.efectos, sf), { actors: pend.a, vars, rng: this.rng });
+    const result = fillText(ctx, so?.resultado ?? opt.resultado, pend.a, vars, t.actores);
     ctx.sim.say(result);
     // La crónica (fase 6): lo que se eligió, pegado a la carta (Carta con n = opción), en pasado (REV6-07).
     const [ca, cb] = pend.a.filter((p) => p >= 0);
-    const past = opt.cronica ? fillText(ctx, opt.cronica, pend.a, vars, t.actores) : result;
+    const cron = so?.cronica ?? opt.cronica;
+    const past = cron ? fillText(ctx, cron, pend.a, vars, t.actores) : result;
     ctx.sim.cronica?.record({ t: ctx.tick, k: HechoTipo.Carta, i: t.importancia, s: t.id, n: orig, a: ca, b: cb, x: past });
     ctx.metrics.refresh(true);
   }
@@ -646,6 +650,16 @@ export class Director {
 }
 
 export { NEVER };
+
+/**
+ * Cimiento 16: los ánimos de la plantilla con la etiqueta de `sinFuego.etiquetas` (sin hoguera). Mismo efecto, misma
+ * cifra y días; solo cambia el texto. Sin nada que cambiar devuelve la lista tal cual.
+ */
+export function sinFuegoEtiquetas(efectos: readonly Efecto[] | undefined, sf: EventoPlantilla["sinFuego"] | undefined): readonly Efecto[] | undefined {
+  const et = sf?.etiquetas;
+  if (!efectos || !et || !efectos.some((e) => e.tipo === "animo" && et[e.etiqueta] !== undefined)) return efectos;
+  return efectos.map((e) => (e.tipo === "animo" && et[e.etiqueta] !== undefined ? { ...e, etiqueta: et[e.etiqueta] } : e));
+}
 
 /**
  * REV5-07: lo que cada opción visible hace a los medidores de la era (sus banderas en MODIFICADORES, con sus días).

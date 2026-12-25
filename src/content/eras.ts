@@ -376,6 +376,9 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
     titulo: "El hambre de los que no cazan",
     texto: "Ahora hay quien talla, cava o cuida el fuego todo el día y no sale a buscar comida. Los que sí salen dicen que cargan con bocas ajenas.",
     causa: "La colonia cambia: cada vez más enanos tienen oficio y no producen comida.",
+    sinFuego: {
+      texto: "Ahora hay quien talla, cava o cuida la casa todo el día y no sale a buscar comida. Los que sí salen dicen que cargan con bocas ajenas.",
+    },
     opciones: [
       {
         texto: "Racionar para todos por igual",
@@ -565,6 +568,9 @@ export const EVENTOS_ERAS: readonly EventoPlantilla[] = [
     titulo: "Los viejos no quieren",
     texto: "{a.nombre} reúne a los mayores junto al fuego: dicen que el clan siempre anduvo, cazó y contó sus relatos, y que quedarse quietos lo va a ablandar.",
     causa: "La forma de vivir cambia y los mayores defienden la de siempre.",
+    sinFuego: {
+      texto: "{a.nombre} reúne a los mayores: dicen que el clan siempre anduvo, cazó y contó sus relatos, y que quedarse quietos lo va a ablandar.",
+    },
     opciones: [
       {
         texto: "Escuchar a los viejos",

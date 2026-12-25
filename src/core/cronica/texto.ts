@@ -21,6 +21,7 @@ import * as C from "../../content/cronica";
 import { ANIO_ESCRITO } from "../../content/escrito";
 import {
   HechoTipo,
+  LLEGADA_SIN_FUEGO,
   type BiografiaView,
   type CapituloView,
   type ClaseNombre,
@@ -516,7 +517,11 @@ export class Lector {
         return fill(ch.pick(C.F_PAREJA, r), { a: this.person(a, cx), b: this.person(b, cx) });
       case HechoTipo.Llegada: {
         if (a < 0) return fill(ch.pick(C.F_VISITA, r), { n: String(n !== NONE ? n : 2), quienes: s2 ?? "viajeros", clan: s ?? "lejano" });
-        return s ? fill(ch.pick(C.F_LLEGADA, r), { a: this.person(a, cx, true), clan: s }) : fill(ch.pick(C.F_LLEGADA_SIN_CLAN, r), { ...gender, a: this.person(a, cx, true) });
+        // Cimiento 16: si al llegar no había hoguera encendida, las frases que no hablan de fuego.
+        const sinFuego = n === LLEGADA_SIN_FUEGO;
+        return s
+          ? fill(ch.pick(sinFuego ? C.F_LLEGADA_SIN_FUEGO : C.F_LLEGADA, r), { a: this.person(a, cx, true), clan: s })
+          : fill(ch.pick(sinFuego ? C.F_LLEGADA_SIN_CLAN_SIN_FUEGO : C.F_LLEGADA_SIN_CLAN, r), { ...gender, a: this.person(a, cx, true) });
       }
       case HechoTipo.Partida:
         return fill(ch.pick(C.F_VISITA_SE_VAN, r), { quienes: s2 ?? "viajeros", clan: s ?? "lejano" });

@@ -34,7 +34,7 @@ import { METAS } from "../events/goals";
 import { loreOf } from "../lore";
 import { erasOf } from "../eras";
 import { ERAS_DEF } from "../../content/eras";
-import { CRONICA_BLOB, HechoTipo, type BiografiaView, type CapituloView, type ConsultaHechos, type CronicaApi, type Hecho, type HechoView, type LenguaApi, type MitoView, type RelatoView } from "./api";
+import { CRONICA_BLOB, HechoTipo, LLEGADA_SIN_FUEGO, type BiografiaView, type CapituloView, type ConsultaHechos, type CronicaApi, type Hecho, type HechoView, type LenguaApi, type MitoView, type RelatoView } from "./api";
 import { HechoStore, NONE, STORE_FORMAT, type StoreBlob } from "./store";
 import { Lector } from "./texto";
 
@@ -175,6 +175,9 @@ export class Cronica implements CronicaApi {
     const sim = this.sim;
     if (h.t === undefined || h.t === null) h = { ...h, t: sim.tick };
     if (h.c === undefined && this.ciudad > 0) h = { ...h, c: this.ciudad };
+    // Cimiento 16: quien llega ahora sin ninguna hoguera encendida no llegó "siguiendo el humo" (solo lee el gancho).
+    if (h.k === HechoTipo.Llegada && h.a !== undefined && h.a >= 0 && h.n === undefined && h.t === sim.tick && eventsOf(sim)?.ctx.hooks.litHearth?.() === false)
+      h = { ...h, n: LLEGADA_SIN_FUEGO };
     let i: number = h.i;
     const small = sim.agents.alive <= SMALL_COLONY;
     const pe = this.people;
