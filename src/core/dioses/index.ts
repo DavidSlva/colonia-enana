@@ -30,7 +30,7 @@ import type { Rng } from "../rng";
 import { TICKS_PER_DAY, TICKS_PER_YEAR, DAYS_PER_SEASON, dateOf } from "../calendar";
 import { ESFERAS, type Esfera } from "../../content/types";
 import { TEMPERAMENTOS } from "../../content/tradicion";
-import { DIOS_ESFERAS, CARTAS_DIOSES, PODER_TEXTOS, PROFANACIONES, DIOSES_MD1, EXPIAR_COSTO, RECURSO_NOMBRE } from "../../content/dioses";
+import { DIOS_ESFERAS, CARTAS_DIOSES, PODER_TEXTOS, PROFANACIONES, DIOSES_MD1, DIOSES_MD7, EXPIAR_COSTO, RECURSO_NOMBRE } from "../../content/dioses";
 import { dificultadDe, type Dificultad, type DificultadId } from "../../content/dificultad";
 import {
   DIOSES_BLOB, DIOSES_ACTOS_STREAM, DIOSES_ANTOJO_STREAM, DESPIERTA_DIAS, DESPIERTA_ALTAR_ANIOS, DESPIERTA_CREYENTES,
@@ -55,6 +55,7 @@ import { erasOf } from "../eras";
 import { People } from "../people";
 import type { SystemsState } from "../systems/state";
 import { instalarOfensas, causaSigue } from "./ofensas";
+import { instalarEras } from "./eras";
 import { aplicarFavor, aplicarCastigo, aplicarMilagro, aplicarAntojo, aplicarDobleFilo, crisisDe, type Crisis } from "./actos";
 
 export { DiosesEstado } from "./estado";
@@ -84,6 +85,25 @@ const AVATAR_CADA_ANIOS = 10;
 const DOBLE_FILO_DE = 3;
 const PARTIDO_DE = 2;
 
+/**
+ * MD7: lo que las esferas de las eras (dioses/eras.ts) le suman a los dioses. Un espíritu de una era no es de un credo:
+ * su "altar" es la obra que lo ancla (el horno de fundir para la fragua) y sus creyentes, los de su oficio.
+ */
+export interface DiosesErasHook {
+  /** La obra que ancla a un espíritu de una era (null si no es de una era o no hay obra). */
+  altar(e: number): { pos: number; desde: number; templo: boolean; texto: string } | null;
+  /** Los creyentes de un espíritu de una era (null si no es de una era). */
+  fieles(e: number, adultos: number[]): number[] | null;
+  /** El renglón del poder por la era alcanzada (null antes del Bronce: cerca al principio). */
+  poderEra(): PoderRenglon | null;
+  /** Una vez por día, después de los despertares de los credos: nacen y despiertan los de las eras. */
+  dia(adultos: number[]): void;
+  /** Lo que le falta a cada espíritu de una era para despertar (panel). */
+  faltas(adultos: number[]): { espiritu: number; nombre: string; falta: string[]; dias: number }[];
+  /** Índice de esfera que dibuja la vista (las de las eras usan la de siempre que más se les parece). */
+  vista(esfera: number): number;
+}
+
 const fill = (s: string, v: Record<string, string | number>): string => s.replace(/\{([a-z.]+)\}/g, (m, k) => (k in v ? String(v[k]) : m));
 const nombre1 = (sim: Sim, p: number): string => (p >= 0 ? (sim.names[p] ?? "Alguien").split(" ")[0] : "la colonia");
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -95,6 +115,8 @@ export class Dioses implements DiosesApi {
   readonly dif: Dificultad;
   /** MD3: reliquias consagradas por dios (para el poder). Sin MD3, ninguna. No se guarda. */
   reliquiasHook: ((espiritu: number) => number) | null = null;
+  /** MD7 (dioses/eras.ts): las esferas de las eras. Sin él, todo como antes. No se guarda. */
+  erasHook: DiosesErasHook | null = null;
   private registrado = false;
   private poderCache = new Map<number, { dia: number; v: { total: number; causas: PoderRenglon[] } }>();
 
@@ -160,7 +182,7 @@ export class Dioses implements DiosesApi {
   /** El altar (lugar del rito) de su credo, o null. */
   altarDe(e: number): { pos: number; desde: number; templo: boolean } | null {
     const k = this.credoDe(e);
-    if (k < 0) return null;
+    if (k < 0) return this.erasHook?.altar(e) ?? null;
     return this.soc?.ritos.find((r) => r.k === k) ?? null;
   }
 
@@ -177,6 +199,10 @@ export class Dioses implements DiosesApi {
       return ad.filter((p) => set.has(p));
     }
     const m1 = new Set(c1?.m ?? []);
+    if (k < 0) {
+      const fe = this.erasHook?.fieles(e, ad);
+      if (fe) return fe;
+    }
     if (k === 0) return ad.filter((p) => lo.believer(p) && !m1.has(p));
     return ad.filter((p) => lo.believer(p) && !m1.has(p) && lo.patron(p) === e);
   }
@@ -206,13 +232,15 @@ export class Dioses implements DiosesApi {
     const nc = Math.min(60, Math.floor(dev / 25));
     causas.push({ texto: fill(PODER_TEXTOS.creyentes, { n: f.length }), n: nc });
     const al = this.altarDe(e);
-    if (al) causas.push(al.templo ? { texto: PODER_TEXTOS.templo, n: PODER_TEMPLO } : { texto: PODER_TEXTOS.altar, n: PODER_ALTAR });
+    if (al) causas.push(al.templo ? { texto: PODER_TEXTOS.templo, n: PODER_TEMPLO } : { texto: "texto" in al ? String(al.texto) : PODER_TEXTOS.altar, n: PODER_ALTAR });
     const rel = Math.min(PODER_RELIQUIAS_TOPE, Math.max(0, this.reliquiasHook?.(e) ?? 0));
     if (rel > 0) causas.push({ texto: PODER_TEXTOS.reliquias, n: rel });
     let rel2 = 0;
     for (const s of lo.st.stories) if (s.s === e && s.k.length > 0) rel2 += 2;
     rel2 = Math.min(10, rel2);
     if (rel2 > 0) causas.push({ texto: PODER_TEXTOS.relatos, n: rel2 });
+    const pe = this.erasHook?.poderEra();
+    if (pe) causas.push(pe);
     let total = 0;
     for (const r of causas) total += r.n;
     return { total: clamp(total, 0, 100), causas };
@@ -329,6 +357,7 @@ export class Dioses implements DiosesApi {
     if (!lo || !so || !lo.st.spirits.length) return;
     const adultos = so.adultos();
     this.despertares(adultos);
+    this.erasHook?.dia(adultos);
     if (!this.st.dioses.length) return;
     const dia = this.dia;
     // El paso de era (para el avatar).
@@ -401,15 +430,18 @@ export class Dioses implements DiosesApi {
     if (this.st.racha.some((x) => !vistos.has(x[0]))) this.st.racha = this.st.racha.filter((x) => vistos.has(x[0]));
   }
 
-  private despertar(e: number, creyentes: number, al: { pos: number; desde: number; templo: boolean }, suplico: boolean): void {
+  /** Despierta (o vuelve a despertar) un espíritu. MD7: `porque` trae la cadena de uno de una era (su origen es "nuevo"). */
+  despertar(e: number, creyentes: number, al: { pos: number; desde: number; templo: boolean }, suplico: boolean, porque?: Eslabon[]): void {
     const sim = this.sim;
     const sp = this.lore!.st.spirits[e];
     const dia = this.dia;
     this.registrar();
     let d = this.diosDe(e);
+    // MD7: un dios no muere; el que dormía vuelve, y la carta lo dice.
+    const dormia = d && d.dormido >= 0 ? d.dormido : -1;
     if (!d) {
       d = {
-        espiritu: e, origen: "propio", despierto: dia, dormido: -1, ofensas: [], votos: [], ultimoFavor: -1, ultimoMilagro: -1, tocado: -1,
+        espiritu: e, origen: porque ? "nuevo" : "propio", despierto: dia, dormido: -1, ofensas: [], votos: [], ultimoFavor: -1, ultimoMilagro: -1, tocado: -1,
         dio: "", cobro: "", pocos: -1, senal: -1, antojoAnio: 0, antojos: 0, avatar: -1, avatarHasta: -1, caida: 0, caidaDia: -1, templo: al.templo, suplica: -1,
       };
       this.st.dioses.push(d);
@@ -424,19 +456,22 @@ export class Dioses implements DiosesApi {
     const N = sp.n;
     const ofensa = DIOS_ESFERAS[this.esferaDe(e)].ofensa;
     const k = this.credoDe(e);
-    const porque = DIOSES_MD1.porqueDespierta;
-    const cadena: Eslabon[] = [
-      { hecho: this.soc?.credos[k]?.desde ?? sim.tick, causa: fill(porque[0], { credo: this.soc?.credos[k]?.manda ?? "" }).slice(0, 120) },
-      { hecho: al.desde, causa: fill(porque[1], { n: Math.floor((sim.tick - al.desde) / DIA) }) },
-      { hecho: sim.tick, causa: fill(porque[2], { n: creyentes }) },
-      { hecho: sim.tick, causa: suplico ? porque[4] : fill(porque[3], { n: sp.fa }) },
+    const pq = DIOSES_MD1.porqueDespierta;
+    const cadena: Eslabon[] = porque ? porque.slice() : [
+      { hecho: this.soc?.credos[k]?.desde ?? sim.tick, causa: fill(pq[0], { credo: this.soc?.credos[k]?.manda ?? "" }).slice(0, 120) },
+      { hecho: al.desde, causa: fill(pq[1], { n: Math.floor((sim.tick - al.desde) / DIA) }) },
+      { hecho: sim.tick, causa: fill(pq[2], { n: creyentes }) },
+      { hecho: sim.tick, causa: suplico ? pq[4] : fill(pq[3], { n: sp.fa }) },
     ];
-    this.log(e, "despierta", N, cadena);
-    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, s: "dios:despierta", x: `La roca latió: ${N}, ${sp.ep}, despertó.`.slice(0, 100) });
-    sim.say(`La roca late: ${N} despertó.`);
+    const anio = dormia >= 0 ? dateOf((dormia - 1) * DIA).year : 0;
+    if (dormia >= 0) cadena.unshift({ hecho: (dormia - 1) * DIA, causa: fill(DIOSES_MD7.vuelvePorque, { anio }) });
+    const cad = cadenaCorta(cadena);
+    this.log(e, "despierta", N, cad);
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 3, s: "dios:despierta", x: (dormia >= 0 ? fill(DIOSES_MD7.vuelveCronica, { dios: N, anio }) : `La roca latió: ${N}, ${sp.ep}, despertó.`).slice(0, 100) });
+    sim.say(dormia >= 0 ? `${fill(DIOSES_MD7.vuelveTitulo, { dios: N })}.` : `La roca late: ${N} despertó.`);
     sim.addCard({
-      title: CARTAS_DIOSES.despierta.titulo,
-      text: fill(CARTAS_DIOSES.despierta.texto, { dios: N, ofensa }).slice(0, 230),
+      title: (dormia >= 0 ? fill(DIOSES_MD7.vuelveTitulo, { dios: N }) : CARTAS_DIOSES.despierta.titulo).slice(0, 32),
+      text: fill(dormia >= 0 ? DIOSES_MD7.vuelveTexto : CARTAS_DIOSES.despierta.texto, { dios: N, ofensa, anio }).slice(0, 230),
       options: [],
       gravity: "buena",
       cause: cadena.map((c) => c.causa).join(" "),
@@ -1205,6 +1240,7 @@ export class Dioses implements DiosesApi {
       if (!falta.length) falta.push(fill(F.dias, { n: dias }));
       out.push({ espiritu: c.e, nombre: this.nombre(c.e), falta, dias });
     }
+    if (this.erasHook) for (const x of this.erasHook.faltas(ad)) if (!out.some((y) => y.espiritu === x.espiritu)) out.push(x);
     return out;
   }
 
@@ -1225,13 +1261,13 @@ export class Dioses implements DiosesApi {
       }
     for (const [pos, tinta] of this.st.profanados) if (enZ(pos)) alt.push(pos, tinta, 3);
     const lu: number[] = [];
-    for (const x of this.st.efectos) if (x.k === "luz" && enZ(x.i) && lu.length < 36) lu.push(x.i, tintaDe(this.nombre(x.dios)), x.e);
+    for (const x of this.st.efectos) if (x.k === "luz" && enZ(x.i) && lu.length < 36) lu.push(x.i, tintaDe(this.nombre(x.dios)), this.erasHook ? this.erasHook.vista(x.e) : x.e);
     const av: number[] = [];
     const t = this.sim.tick;
     for (const d of this.st.dioses)
       if (d.avatarHasta > t) {
         const al = this.altarDe(d.espiritu);
-        if (al && enZ(al.pos)) av.push(al.pos, tintaDe(this.nombre(d.espiritu)), this.lore?.st.spirits[d.espiritu]?.es[0] ?? 0);
+        if (al && enZ(al.pos)) av.push(al.pos, tintaDe(this.nombre(d.espiritu)), this.erasHook?.vista(this.lore?.st.spirits[d.espiritu]?.es[0] ?? 0) ?? this.lore?.st.spirits[d.espiritu]?.es[0] ?? 0);
         break;
       }
     return { altares: Int32Array.from(alt), luces: Int32Array.from(lu), avatar: Int32Array.from(av) };
@@ -1347,6 +1383,7 @@ export function installDioses(sim: Sim, sys: SystemsState | null, dificultad?: D
   };
   ganchosDe(sim).fe.push(fe);
   instalarOfensas(mod, sim, sys);
+  instalarEras(mod);
   return mod;
 }
 

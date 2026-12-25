@@ -243,6 +243,11 @@ export const DOCTRINA: readonly { permite: string; castiga: string; promete: str
   { permite: "salir bajo el cielo abierto", castiga: "señalar el rayo", promete: "el cielo avisa antes de la tormenta", valor: 8 }, // cielo · naturaleza
   { permite: "cavar de día", castiga: "saltar en las galerías", promete: "la montaña no tiembla con quien la cuida", valor: 1 }, // montaña · trabajo
   { permite: "contar los sueños", castiga: "despertar a quien habla dormido", promete: "los sueños dicen lo que viene", valor: 5 }, // sueño · fe
+  // MD7: las esferas de las eras (un espíritu nuevo puede llegar a ser el de un credo).
+  { permite: "fundir de noche si el horno lo pide", castiga: "colar en un molde mojado", promete: "el metal sale limpio para quien cuida el horno", valor: 7 }, // fragua · artesanía
+  { permite: "jurar ante la piedra", castiga: "romper una promesa", promete: "la palabra dada sostiene a quien la cumple", valor: 2 }, // juramento · ley
+  { permite: "guardar el secreto del oficio", castiga: "vender el secreto del gremio", promete: "la mano del maestro no tiembla", valor: 7 }, // oficio · artesanía
+  { permite: "leer lo que otros escribieron", castiga: "dejar que se pierda lo escrito", promete: "lo escrito no se olvida", valor: 4 }, // letra · saber
 ];
 
 export const FE = {

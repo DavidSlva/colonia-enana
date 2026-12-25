@@ -204,7 +204,7 @@ describe("MD0 · nombres reservados (T2: nada corre todavía)", () => {
 
   it("son los del diseño y no se repiten", () => {
     expect([...RESERVADOS.bloques].sort()).toEqual(["dioses", "magia", "maldiciones"]);
-    expect([...RESERVADOS.flujos].sort()).toEqual(["dioses", "dioses-actos", "dioses-antojo", "magia", "magia-desborde", "maldicion"]);
+    expect([...RESERVADOS.flujos].sort()).toEqual(["dioses", "dioses-actos", "dioses-antojo", "dioses-eras", "magia", "magia-desborde", "maldicion"]);
   });
 
   it("una partida con todo instalado no crea esos bloques ni esos flujos", () => {

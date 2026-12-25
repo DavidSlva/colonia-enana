@@ -117,6 +117,43 @@ export const ESFERAS_DEF: readonly EsferaDef[] = [
     origen: ["cosió los recuerdos de los muertos en los sueños de los vivos", "les contó a los primeros dónde cavar", "robó una noche entera y la escondió en una piedra"],
     costumbre: ["los sueños se cuentan antes del desayuno", "se deja una piedra junto a la cabeza al dormir", "nadie despierta a quien habla dormido"],
   },
+  // MD7: las esferas de las eras (no se reparten al nacer; cada una nace con su era: src/core/dioses/eras.ts).
+  {
+    id: "fragua",
+    label: "la fragua",
+    epiteto: ["el Herrero", "la Fundidora", "el Fuelle", "la Que Cuela"],
+    epitetoFin: ["del Yunque", "de la Colada", "del Metal Rojo", "de la Escoria"],
+    forma: ["un toro de bronce con los ojos encendidos", "un herrero de una sola mano", "una lengua de metal que corre"],
+    origen: ["sacó el primer cobre de la piedra verde", "le enseñó al fuego a comerse la roca", "martilló la primera hoja hasta que cantó"],
+    costumbre: ["el primer lingote no se cambia", "se le habla al horno antes de cerrarlo", "nadie escupe en el molde"],
+  },
+  {
+    id: "juramento",
+    label: "el juramento",
+    epiteto: ["el Testigo", "la Atadora", "el Que Oye", "la Mano Alzada"],
+    epitetoFin: ["de las Promesas", "del Pacto", "de la Palabra Dada", "de los Tratos"],
+    forma: ["un ojo de piedra que nunca se cierra", "dos manos que se aprietan", "un cuervo que repite lo que oye"],
+    origen: ["oyó la primera promesa y la guardó en una piedra", "ató a dos clanes con una cuerda que nadie ve", "castigó al primero que mintió"],
+    costumbre: ["lo prometido se dice tres veces", "se jura con la mano sobre la piedra", "nadie promete con la boca llena"],
+  },
+  {
+    id: "oficio",
+    label: "el oficio",
+    epiteto: ["el Maestro", "la Hilandera", "el Santo", "la Buena Mano"],
+    epitetoFin: ["del Taller", "de las Herramientas", "del Gremio", "de las Obras"],
+    forma: ["un martillo que trabaja solo", "una araña que teje hilos de oro", "un tejón con delantal de cuero"],
+    origen: ["enseñó a los primeros a hacer las cosas bien y despacio", "guardó el secreto de cada oficio en una caja de piedra", "trabajó cien años en una sola pieza"],
+    costumbre: ["el aprendiz besa la herramienta del maestro", "la primera pieza de cada uno se guarda", "nadie trabaja el día del santo"],
+  },
+  {
+    id: "letra",
+    label: "la letra",
+    epiteto: ["el Escriba", "la Lectora", "el Que Borra", "la Tinta"],
+    epitetoFin: ["de los Libros", "de las Hojas", "de las Runas", "de la Palabra Escrita"],
+    forma: ["un pájaro hecho de hojas", "una mano manchada de tinta", "un búho que lee en la oscuridad"],
+    origen: ["talló la primera runa para que los muertos no se olvidaran", "escondió todo lo sabido en un libro sin fin", "le enseñó a la piedra a hablar callada"],
+    costumbre: ["no se pisa una hoja escrita", "lo escrito no se quema", "se lee en voz alta el primer día del año"],
+  },
 ];
 
 export const ESFERA_LABEL: Readonly<Record<Esfera, string>> = Object.fromEntries(ESFERAS_DEF.map((e) => [e.id, e.label])) as Record<Esfera, string>;

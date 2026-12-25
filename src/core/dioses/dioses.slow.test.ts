@@ -16,7 +16,7 @@ import { newStrategy, strategyDay } from "../testing/estrategia";
 import { checkSaveResume } from "../testing/guardado";
 import { stateHash } from "../hash";
 import { parte } from "../testing/reparto";
-import { ESFERAS } from "../../content/types";
+import { ESFERAS_DE_SIEMPRE } from "../../content/types";
 import { LIMITES } from "../../content/types";
 import { CADENA_MAX, FLUJOS_DIOSES } from "./api";
 import { diosesOf } from "./index";
@@ -31,7 +31,7 @@ describe("MD1 · siglo con un dios despierto", () => {
     it(`semilla ${seed}: 30 años`, () => {
       const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: 10 });
       registerSystems(sim);
-      const esf = ESFERAS[seed % ESFERAS.length];
+      const esf = ESFERAS_DE_SIEMPRE[seed % ESFERAS_DE_SIEMPRE.length] /* MD7: las mismas diez de antes */;
       const e = prepararDios(sim, { esfera: esf });
       if (seed % 3 === 0) loreOf(sim)!.st.spirits[e].te = 2; // caprichoso
       const mod = diosesOf(sim)!;

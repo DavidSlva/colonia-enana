@@ -126,13 +126,19 @@ export class DiosesEstado {
   /** Era vista por última vez (para el avatar del paso de era). */
   era = -1;
   stats: StatsDioses = statsVacias();
+  /**
+   * MD7 (FORMAT 2): los espíritus de las eras nacidos: [esfera (índice de ESFERAS), espíritu, día en que nació, días
+   * seguidos con todo junto para despertar]. Vacía: el bloque se escribe como FORMAT 1, igual que antes de MD7.
+   */
+  nacidos: [number, number, number, number][] = [];
 
   vacio(): boolean {
-    return this.dioses.length === 0 && this.racha.length === 0;
+    return this.dioses.length === 0 && this.racha.length === 0 && this.nacidos.length === 0;
   }
 
   serialize(): ArrayBuffer {
-    const o = { f: DIOSES_FORMAT, ...this };
+    const o = { f: this.nacidos.length ? DIOSES_FORMAT : 1, ...this } as unknown as Record<string, unknown>;
+    if (!this.nacidos.length) delete o.nacidos;
     return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
   }
 
@@ -143,7 +149,7 @@ export class DiosesEstado {
     } catch {
       throw new Error("Bloque de los dioses dañado.");
     }
-    if (!o || o.f !== DIOSES_FORMAT) throw new Error(`Bloque de los dioses de otro formato (${String(o?.f)}).`);
+    if (!o || (o.f !== 1 && o.f !== DIOSES_FORMAT)) throw new Error(`Bloque de los dioses de otro formato (${String(o?.f)}).`);
     const s = new DiosesEstado();
     const self = s as unknown as Record<string, unknown>;
     for (const k of Object.keys(o)) if (k !== "f" && k in self) self[k] = o[k];

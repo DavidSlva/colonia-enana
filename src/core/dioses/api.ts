@@ -30,7 +30,8 @@ import type { Esfera } from "../../content/types";
 
 /** Bloque de los dioses despiertos (MD1), JSON. */
 export const DIOSES_BLOB = "dioses";
-export const DIOSES_FORMAT = 1;
+/** FORMAT 2 (MD7): la lista `nacidos` de los espíritus de las eras; un bloque sin ellos se escribe como 1, y el 1 carga. */
+export const DIOSES_FORMAT = 2;
 /** Bloque de las maldiciones y reliquias (MD3), JSON. */
 export const MALDICIONES_BLOB = "maldiciones";
 export const MALDICIONES_FORMAT = 1;
@@ -43,10 +44,12 @@ export const DIOSES_ACTOS_STREAM = "dioses-actos";
 export const DIOSES_ANTOJO_STREAM = "dioses-antojo";
 /** Maldiciones: a quién, cuál, linaje (MD3). */
 export const MALDICION_STREAM = "maldicion";
+/** El nacimiento de los espíritus de las eras (MD7): nombre, epíteto, forma, mito. Solo desde el primero. */
+export const DIOSES_ERAS_STREAM = "dioses-eras";
 
 /** Todos los nombres de bloque y de flujo de "Magia y dioses" (los de la magia, en magia/api.ts). */
 export const BLOQUES_DIOSES = [DIOSES_BLOB, MALDICIONES_BLOB] as const;
-export const FLUJOS_DIOSES = [DIOSES_STREAM, DIOSES_ACTOS_STREAM, DIOSES_ANTOJO_STREAM, MALDICION_STREAM] as const;
+export const FLUJOS_DIOSES = [DIOSES_STREAM, DIOSES_ACTOS_STREAM, DIOSES_ANTOJO_STREAM, MALDICION_STREAM, DIOSES_ERAS_STREAM] as const;
 
 // ---------------------------------------------------------------------------------------------
 // Umbrales del diseño (enteros)

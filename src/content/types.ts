@@ -194,8 +194,21 @@ export type Efecto =
 // ---------------------------------------------------------------------------------------------
 
 /** Dominios de los espíritus de la roca (datos y gramáticas en tradicion.ts). */
-export const ESFERAS = ["piedra", "fuego", "muerte", "profundidad", "agua", "hongos", "oscuridad", "cielo", "montana", "sueno"] as const;
+export const ESFERAS = ["piedra", "fuego", "muerte", "profundidad", "agua", "hongos", "oscuridad", "cielo", "montana", "sueno",
+  // MD7 (esferas por era): crecen al final, los índices viejos no cambian. No se reparten al nacer la colonia: cada
+  // una nace con su era (src/core/dioses/eras.ts), con su propio flujo de azar.
+  "fragua", "juramento", "oficio", "letra"] as const;
 export type Esfera = (typeof ESFERAS)[number];
+/**
+ * Cuántas esferas (las primeras de ESFERAS) se reparten al nacer la colonia, en la historia previa y en los clanes:
+ * las diez de siempre. Las demás son de las eras (MD7) y así la tradición de una semilla de hoy es la misma.
+ */
+export const ESFERAS_BASE = 10;
+/** Las esferas de las eras (MD7) y las de siempre, como tipos. */
+export type EsferaDeEra = "fragua" | "juramento" | "oficio" | "letra";
+export type EsferaDeSiempre = Exclude<Esfera, EsferaDeEra>;
+/** Las diez de siempre, en su orden (las que se reparten al nacer y las que sortean la historia previa y los clanes). */
+export const ESFERAS_DE_SIEMPRE: readonly Esfera[] = ESFERAS.slice(0, ESFERAS_BASE);
 
 /** Tono de un relato de la tradición oral: decide el pensamiento que deja y el valor que enseña. */
 export type Tono = "orgullo" | "miedo" | "pena" | "asombro";

@@ -210,7 +210,7 @@ export class Magia {
 
   /** ¿La colonia ya vio esta técnica? (lo consulta el saber para dejarla indagar). */
   abre(id: string): boolean {
-    if (id === "runas_sostienen") return this.st.abiertos.includes("marca_tallada") && erasOf(this.sim)?.current() === "bronce_runas";
+    if (id === "runas_sostienen") return this.st.abiertos.includes("marca_tallada") && (erasOf(this.sim)?.st.era ?? 0) >= 2 /* MD7: las runas siguen en las eras de después del Bronce */;
     return this.st.abiertos.includes(id);
   }
 
@@ -964,7 +964,7 @@ const TECNICA_CAUSA: Readonly<Record<Escuela, string>> = {
 };
 const OFICIOS = ["minería", "huertos", "obras", "cocina", "artesanía", "pelea", "trato", "curar"];
 function DIOS_FAVOR_NOMBRE(esf: Esfera): string {
-  return { hongos: "por los bancales", agua: "agua", oscuridad: "que los escondiera", fuego: "calor", muerte: "un buen morir", piedra: "la veta", profundidad: "lo de abajo", cielo: "aviso del cielo", montana: "la roca quieta", sueno: "un sueño" }[esf] ?? esf;
+  return { hongos: "por los bancales", agua: "agua", oscuridad: "que los escondiera", fuego: "calor", muerte: "un buen morir", piedra: "la veta", profundidad: "lo de abajo", cielo: "aviso del cielo", montana: "la roca quieta", sueno: "un sueño", fragua: "la colada limpia", juramento: "la palabra que sostiene", oficio: "la mano firme", letra: "lo escrito que queda" }[esf] ?? esf;
 }
 /** Las claves del saber que lee este módulo (AUD5-09: cada `unlocks` la lee alguien). */
 export const LLAVES_ARCANAS = ["ruego", "vigilia", ...Object.values(LLAVE_MARCA)] as const;
