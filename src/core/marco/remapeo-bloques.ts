@@ -75,6 +75,20 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       o.cardPos = r.i(o.cardPos);
     },
   },
+  // Autonomía, tramo 8 (systems/ocurrencias.ts): la ocurrencia en curso y las de la carta de calmo (lugar, casillas
+  // marcadas y el hueco del mirador); los daños y quién protagonizó no guardan casillas.
+  ocurrencias: {
+    claves: ["v", "est", "act", "pend", "mem", "dn", "n"],
+    f: (r, o) => {
+      const PROP = ["k", "p", "l", "c", "cav"];
+      r.obj(o.act, ["l", "cav"], ["c"], [...PROP, "t", "mal", "ru", "por"], "act.");
+      const pend = o.pend as O | null;
+      if (pend) {
+        r.claves(pend, ["card", "ops"], "pend.");
+        r.objs(pend.ops, ["l", "cav"], ["c"], PROP, "pend.ops.");
+      }
+    },
+  },
   caos: {
     claves: ["f", "ar", "ce", "inc", "vi", "fu", "ro", "rn", "hd", "ol", "ul", "be", "rc", "ru", "su", "sc", "se", "sd"],
     f: (r, o) => {
