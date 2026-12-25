@@ -295,8 +295,11 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // las prioridades y el estado vivo llevan una columna más. Comparado parte por parte con main (`hashParts`) en estas
     // tres semillas, solo difieren los bloques "personas", "sistemas" y "vivo": el mapa, los colonos, las reservas, el
     // azar y las cartas son los mismos (detalle en docs/decisiones.md, entrada de la pesca).
+    // Una sola voz y la historia por hilos (2026-12-25): cambian solo textos guardados (crónica, cartas, eras, eventos,
+    // construir) y la crónica pasa a FORMAT 2 con la causa de cada hecho; la partida es la misma (comparado por partes en
+    // la rama historia-voz; detalle en docs/decisiones.md, entradas de las dos mejoras). Valores de las tres ramas unidas.
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [3015656971, 3663022888, 3750062842];
+const HASHES_DE_HOY = [531895794, 1800221421, 2796494744];
