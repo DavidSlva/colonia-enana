@@ -130,6 +130,8 @@ export class WorldModule {
   /** 1 si el clan se dispersó. */
   readonly gone: Uint8Array;
   visitors: Visitor[] = [];
+  /** D6 (caos/sorpresas.ts): llegó una visita (comerciantes o viajeros), ya en `visitors`. Null: nada más. */
+  llegaHook: ((v: Visitor) => void) | null = null;
   /** Tick de la próxima visita, o −1. */
   nextVisit = -1;
 
@@ -259,6 +261,7 @@ export class WorldModule {
       this.visitors.push(v);
       v.card = this.trato.llegan(v, clan, stay, region);
       sim.cronica?.record({ t: sim.tick, k: HechoTipo.Llegada, i: 1, s: clan.name, s2: "comerciantes", n: v.n });
+      this.llegaHook?.(v);
       return;
     } else if (offer) {
       v.k = TRADER;
@@ -286,6 +289,7 @@ export class WorldModule {
     }
     this.visitors.push(v);
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Llegada, i: 1, s: clan.name, s2: v.k === TRADER ? "comerciantes" : "viajeros", n: v.n });
+    this.llegaHook?.(v);
   }
 
   /**

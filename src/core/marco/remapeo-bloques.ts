@@ -117,6 +117,15 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       r.paresPlanos(o.ol);
     },
   },
+  // D4 y D6 (caos/sorpresas.ts): la roca que suda (pared, agua detrás, casilla cavada) y lo que la gran crecida baja por
+  // la boca [galería, agua]; la fiera, las piezas vendidas y las huestes no guardan casillas.
+  "caos-sorpresas": {
+    claves: ["f", "su", "ul", "gr", "ro", "vd", "ph"],
+    f: (r, o) => {
+      r.obj(o.su, ["w", "s", "d"], [], ["w", "s", "d", "p", "t0", "t1", "card", "r", "o", "pg", "ag"], "su.");
+      r.obj(o.gr, [], ["baja"], ["card", "r", "t0", "baja", "por"], "gr.");
+    },
+  },
   cava: {
     claves: [
       "v", "salas", "marcadas", "vetadas", "asiNo", "hitos", "dichos", "nextId", "mudaDia", "arriba", "fuera", "fueraAyer", "enComedor", "intentos",
