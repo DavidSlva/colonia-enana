@@ -115,6 +115,7 @@ import {
 } from "./tuning";
 
 import { installMercado } from "../mercado";
+import { installHondo } from "../hondo";
 import { installLiga } from "../mercado/liga";
 export { SystemsState } from "./state";
 export { SYSTEMS_SAVE_VERSION } from "./control";
@@ -245,6 +246,8 @@ export interface RegisterOptions {
   escrito?: false;
   /** Fase 10, tramo 10d (src/core/fuerza): false apaga la fuerza y el agua (pruebas que miden la huella de antes). */
   fuerza?: false;
+  /** Fase 10, tramo 10f (src/core/hondo): false apaga lo hondo (sin niveles hondos en el mapa no se instala de todos modos). */
+  hondo?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -512,6 +515,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
     installMercado(sim);
     installLiga(sim);
   }
+  // Fase 10, tramo 10f (src/core/hondo): capas hondas, roca tibia, bocas del Mar de Brasa y la mina que cruje. En el
+  // orden de la fase 10, después del mercado. Perezoso: sin niveles hondos en el mapa (hoy 128 × 128 × 10) no se instala.
+  if (opts.hondo !== false) installHondo(sim, st, opts.dificultad);
   // Las cadenas entre sistemas (src/core/caos, 2026-12-24): fuego que se propaga, crisis que hacen cosas, comida que se
   // pudre y llama, robo y criados sueltos. Al final: lee a casi todos; su bloque "caos" nace con la primera cadena.
   if (opts.caos !== false) installCaos(sim, st, pf);

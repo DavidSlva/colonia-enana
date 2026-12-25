@@ -14,6 +14,11 @@ export const enum Tile {
   Farm = 6, // huerto: caminable
   Stair = 7, // escalera: caminable y conecta con z-1 y z+1 si allí también hay escalera
   Hearth = 8, // hoguera (systems/stoneage.ts): caminable; luz, calor, cocina y taller de tallado
+  /**
+   * Fase 10, tramo 10f (TILE_BRASA de edades/api.ts; src/core/hondo): roca fundida del Mar de Brasa. Sólida, no se
+   * cava ni se pisa. Solo la pone el generador hondo (worldgen-hondo.ts) y la boca que se abre al picar la roca tibia.
+   */
+  Brasa = 9,
 }
 
 export interface TileInfo {
@@ -32,6 +37,7 @@ export const TILE_INFO: readonly TileInfo[] = [
   { name: "huerto", solid: false, digTime: 0 },
   { name: "escalera", solid: false, digTime: 0 },
   { name: "hoguera", solid: false, digTime: 0 },
+  { name: "brasa", solid: true, digTime: 0 },
 ];
 
 /** Marcas de designación por casilla (bits). */
