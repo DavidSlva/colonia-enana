@@ -4604,3 +4604,18 @@ El salto del desierto entra con `caos-a` (dfa8965, «Un juego desquiciado»). Pe
 **Lo que cambia en las partidas.** Las partidas de la Piedra Viva no cambian: el `stateHash` de las semillas 2026, 7 y 31 a 40 días (128 × 128 × 10, 7 colonos) es el mismo que en main (2517484344, 1180893933, 2875068801), y moviendo solo los siete saberes también da igual la partida de `playEras` de 8 años en el Asentamiento. Lo que sí cambia es esa partida del Asentamiento cuando se llena `PIDE_LA_FUNDICION` (336626267 → 788429040): la colonia ahora indaga la cadena del cobre antes de cruzar, que es lo que se buscaba. No hay bloque nuevo; los bloques de 10a, 10c y del saber no cambian de `FORMAT`.
 
 **Por qué.** Cimientos 7 (el saber se aprende haciendo y la prueba pide hechos que se pueden alcanzar), 13 (la carta "¿Levantamos la ciudad?" es trascendental y dice lo que cuesta) y 18 (ningún callejón sin salida: una prueba imposible lo era). La prueba rápida `src/core/eras/bronce.test.ts` juega el camino entero: caravana, aldea, horno y tablilla; carta; el metal del clan; tres crisis `era3_*`; la llegada; y en el Bronce se indagan sus saberes y se abren la fundición, las runas, carros, fuerza y mercado. Con esto **MD7 (esferas por era) y E6 (enfermería por era) quedan desbloqueados**: esperaban la era real y E6 además a 10a y 10c.
+
+## 2026-12-25 · Fase 11: David aprueba las siete recomendaciones de gusto
+
+**Duda:** la pregunta 20 de "Preguntas abiertas para David" (conquista y eras 7 a 9).
+
+**Decidido por David** ("Me gustan todas"; confirmado: "Sí, las de la fase 11"): valen las siete recomendaciones tal como están escritas en "Fase 11: tramos paralelos y sus contratos":
+1. La gente de una ciudad tomada se queda, con su lengua, sus parientes y su rencor; las familias que quieran se van con su clan (`IRSE_PCT` en `src/content/conquista.ts`).
+2. No se arrasa una ciudad: tomar o dejar.
+3. Se conquista desde el Vapor (era 7; `ERA_CONQUISTA`); antes, el vasallaje del Hierro.
+4. El clan que pierde su última ciudad queda como pueblo sin tierra y puede volver (`SIN_CIUDAD = "sin_tierra"`).
+5. Las Estrellas Profundas son ciudades selladas en la roca o torres al cielo, sin naves; las máquinas que piensan son autómatas de piedra y rayo, no personas.
+6. La fase 11 trae solo la conquista; nada de gas ni de armas que maten a muchos de una vez (la artillería, si llega, en una fase aparte).
+7. La era 8 se llama "Era del Rayo".
+
+**Efecto:** ninguno en el código (11f y la sección de la fase 11 ya seguían estas recomendaciones); quedan como decisiones de David y no como propuestas.
