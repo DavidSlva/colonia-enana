@@ -516,6 +516,8 @@ export interface EdadesFoto {
   trazos?: Int32Array;
   /** 10b (agregado): de a dos: casilla, tipo (CAMINO_TIPO de src/core/carros: allanado, tablones, rampa, vía, montón, fantasma). */
   caminos?: Int32Array;
+  /** 10g (agregado): de a dos: casilla, edad de su parcela del monte de turnos (0 tocón, 1 rebrote, 2 monte joven, 3 listo). */
+  monte?: Int32Array;
 }
 
 /**

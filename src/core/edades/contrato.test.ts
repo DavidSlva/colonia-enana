@@ -35,6 +35,9 @@ const PUESTOS_F10 = new Set<number>([
   OBJ_EDADES.archivo,
   OBJ_EDADES.torno, // 10b
   OBJ_EDADES.ruedaRota, // 10b
+  OBJ_EDADES.yunque, // 10g
+  OBJ_EDADES.hornoBajo, // 10g
+  OBJ_EDADES.hornoAlto, // 10g
 ]);
 
 describe("10·0 · los saberes de las eras 3 a 6 (datos sin abrir)", () => {

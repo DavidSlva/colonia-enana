@@ -68,6 +68,11 @@ export const enum Mark {
   Ejes = 25,
   Acueducto = 26,
   Presa = 27,
+  /**
+   * Fase 10, tramo 10g (src/core/gremios; `MARCA_EDADES.carga`): la carga de polvo que truena puesta en la roca. Solo
+   * vive con su trabajo (`JOB_CARGA`); al estallar se abre todo el grupo de una vez y la marca se borra.
+   */
+  Carga = 28,
 }
 
 /** Tamaño (potencia de 2) del registro de cambios de caminabilidad de GameMap. */

@@ -3292,3 +3292,27 @@ export function installElaboracion(sim: Sim, st: SystemsState): Elaboracion | un
 }
 
 export { FL_PULIDA, FL_AJENA, FL_EXPEDICION, FL_RESINA, FL_FIRMA };
+
+/**
+ * Fase 10, tramo 10g (src/core/gremios): las herramientas de hierro y acero. El gancho `metal` es uno solo (lo pone
+ * 10a al activarse); este encadena uno propio delante: `tomar` pide primero al de 10g (acero, hierro) y si no da,
+ * al de antes (bronce, cobre); `refundir`, `extra` y `esMetal` preguntan a los dos. Se puede llamar de nuevo: si el
+ * gancho de hoy ya es la cadena de `propio`, no hace nada; si 10a lo pisó al activarse después, vuelve a encadenar.
+ */
+export type MetalElab = NonNullable<Elaboracion["metal"]>;
+const CADENA = new WeakMap<object, MetalElab>();
+export function encadenarMetal(e: Elaboracion, propio: MetalElab): void {
+  if (e.metal && CADENA.get(e.metal) === propio) return;
+  const antes = e.metal;
+  const cadena: MetalElab = {
+    tomar: (f) => {
+      const m = propio.tomar(f);
+      return m >= 0 ? m : antes ? antes.tomar(f) : -1;
+    },
+    refundir: (mat, k) => (propio.esMetal(mat) ? propio.refundir(mat, k) : antes?.refundir(mat, k)),
+    extra: (mat) => propio.extra(mat) ?? antes?.extra(mat) ?? null,
+    esMetal: (mat) => propio.esMetal(mat) || (antes?.esMetal(mat) ?? false),
+  };
+  CADENA.set(cadena, propio);
+  e.metal = cadena;
+}

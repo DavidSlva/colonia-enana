@@ -1099,3 +1099,11 @@ OBJ_FUERA.push(65, 66);
 /** Fase 10, tramo 10b (src/core/carros los pone): el torno junto a la fosa y la rueda rajada junto a la cochera (OBJ_EDADES 60 y 85). */
 export const OBJ_TORNO = 60, OBJ_RUEDA_ROTA = 85;
 OBJ_FUERA.push(OBJ_TORNO, OBJ_RUEDA_ROTA);
+
+/**
+ * Fase 10, tramo 10g (src/core/gremios los pone; `OBJ_EDADES` 68, 69 y 77): el yunque de la herrería (n = 1 si
+ * martillan), el horno bajo (n: 0 frío, 1 ardiendo, 2 boca rota) y la torre del horno que no duerme (n: 0 en obra,
+ * 1 fría, 2 encendida, 3 arruinada).
+ */
+export const OBJ_YUNQUE = 68, OBJ_HORNO_BAJO = 69, OBJ_HORNO_ALTO = 77;
+OBJ_FUERA.push(OBJ_YUNQUE, OBJ_HORNO_BAJO, OBJ_HORNO_ALTO);

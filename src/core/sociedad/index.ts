@@ -410,6 +410,11 @@ export class Sociedad implements ObjetosConDueno {
   version = 0;
   /** Tramo 3: las leyes, las clases y el gobierno (src/core/sociedad/leyes.ts), o null. */
   leyHook: LeyGanchos | null = null;
+  /**
+   * Fase 10, tramo 10g (src/core/gremios): el gremio como bando ("g{n}"). `bandos` dice los que hay con sus miembros;
+   * `nombre`, `porque` y `contra` (si está en contra de quien habla: le abrieron el secreto). null sin gremios.
+   */
+  gremiosHook: { bandos(adultos: number[]): { k: string; m: number[] }[]; nombre(k: string): string; porque(k: string): string; contra(k: string): boolean } | null = null;
   /** "Magia y dioses" (MD1, src/core/dioses): lo que el dios despierto de un credo suma a la lejanía; null sin dioses. */
   diosLejania: ((espiritu: number) => { n: number; texto: string } | null) | null = null;
 
@@ -1247,6 +1252,7 @@ export class Sociedad implements ObjetosConDueno {
   private enContra(b: Bando): boolean {
     if (this.voz < 0 || b.m.includes(this.voz)) return false;
     if (b.k.startsWith("s") || b.k === "c") return true;
+    if (b.k.startsWith("g")) return this.gremiosHook?.contra(b.k) ?? false;
     if (b.k === "m") return this.leyHook?.manoContra() ?? false;
     if (b.k === "a") return this.valor(this.voz, V.tradicion) < VALUE_SHOWN;
     const v = Number(b.k.slice(1, -1));
@@ -1256,6 +1262,7 @@ export class Sociedad implements ObjetosConDueno {
 
   bandoNombre(b: Bando): string {
     if (b.k.startsWith("s")) return BANDO.deNombre(first(this.name(Number(b.k.slice(1)))));
+    if (b.k.startsWith("g")) return this.gremiosHook?.nombre(b.k) ?? "Un gremio";
     if (b.k === "c") return CISMA.bando(this.espNombre(this.credos[1]?.e ?? 0));
     if (b.k === "a") return BANDO_ANTES.nombre;
     if (b.k === "m") return CLASES.bando;
@@ -1264,6 +1271,7 @@ export class Sociedad implements ObjetosConDueno {
   }
 
   bandoPorque(b: Bando): string {
+    if (b.k.startsWith("g")) return this.gremiosHook?.porque(b.k) ?? "Los del mismo oficio.";
     if (b.k.startsWith("s")) return BANDO.porqueSucesion(first(this.name(Number(b.k.slice(1)))), this.voz >= 0 ? first(this.name(this.voz)) : "quien habla");
     if (b.k === "c") return CISMA.porqueBando(this.espNombre(this.credos[1]?.e ?? 0), this.espNombre(this.credos[0]?.e ?? 0));
     if (b.k === "a") {
@@ -1319,6 +1327,8 @@ export class Sociedad implements ObjetosConDueno {
     // Tramo 3: los de a mano que envidian lo fino.
     const mano = this.leyHook?.bandoMano(adultos);
     if (mano) want.set("m", mano);
+    // Fase 10, tramo 10g: los gremios (solo con gremios formados).
+    for (const g of this.gremiosHook?.bandos(adultos) ?? []) if (g.m.length >= BANDO_MIN) want.set(g.k, g.m);
     // Como mucho tres de valor a la vez: los más grandes.
     const val = [...want.entries()].filter(([k]) => k.startsWith("v")).sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0]));
     const keep = new Set([...val.slice(0, 3).map(([k]) => k), ...[...want.keys()].filter((k) => !k.startsWith("v"))]);
