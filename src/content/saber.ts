@@ -18,6 +18,7 @@
  */
 import type { DescubrimientoDef } from "../core/saber/api";
 import { SABER_METAL } from "./metal";
+import { SABER_INDUSTRIA } from "./industria";
 
 /** Qué deja de andar si se pierde cada clave que habilita algo (para la vista y las cartas de aviso). */
 export const LOSS_TEXT: Readonly<Record<string, string>> = {
@@ -1744,6 +1745,8 @@ export const SABER_FUTURO: readonly SaberFuturo[] = [
     requires: ["prensa", "forja"],
     tramo: "10g",
   },
+  // Fase 11, tramo 11·0 (src/content/industria.ts): los saberes de las eras 7 a 9, al final y sin abrir.
+  ...SABER_INDUSTRIA,
 ];
 
 /**
