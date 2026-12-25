@@ -22,6 +22,7 @@ import { historiaDe, conRuinas } from "./historia";
 import { REAL_SITE } from "./testing/estrategia";
 import { Autonomia } from "../content/obras";
 import { Tile } from "./map";
+import { ocurrenciasOf } from "./systems/ocurrencias";
 
 const dias = (sim: Sim, n: number) => {
   for (let i = 0; i < n * TICKS_PER_DAY; i++) sim.step();
@@ -89,6 +90,27 @@ describe("autonomía, tramo 7: Máxima libertad", () => {
       dias(sim, 1);
       for (const o of og.obras) expect(["muro_piedra", "muralla", "templo"]).not.toContain(o.def);
     }
+  }, 120_000);
+
+  it("la torre y el monumento: los pide alguien con carácter (ocurrencias, tramo 8), solo en Máxima libertad", () => {
+    const sim = partida(4, Autonomia.Libertad);
+    const og = obrasGrandesOf(sim)!;
+    const oc = ocurrenciasOf(sim)!;
+    expect(oc.motorObras).not.toBeNull();
+    expect(oc.motorPuede).not.toBeNull();
+    dias(sim, 20);
+    const p = og.adultos()[0];
+    expect(og.puedePedir("torre")).toBe(true);
+    expect(oc.motorObras!({ id: "torre", p, motivo: "miedo" })).toBe(true);
+    const o = og.obras.find((x) => x.def === "torre")!;
+    expect(o.quien).toBe(p);
+    expect(o.muros.length).toBe(4);
+    // Ya abierta, no se pide otra; nunca desde la estación (solo pedida).
+    expect(og.puedePedir("torre")).toBe(false);
+    const mucho = partida(4, Autonomia.Mucho);
+    dias(mucho, 20);
+    expect(obrasGrandesOf(mucho)!.puedePedir("monumento")).toBe(false);
+    expect(obrasGrandesOf(mucho)!.pedirObra("monumento", obrasGrandesOf(mucho)!.adultos()[0], "orgullo")).toBe(false);
   }, 120_000);
 
   it("cortaria: un muro que cerraría un bolsón chico no se levanta; en campo abierto, sí", () => {

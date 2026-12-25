@@ -52,7 +52,7 @@ describe("autonomía, tramo 6: la obra larga", () => {
       ids.add(d.id);
       expect(d.nombre.length).toBeLessThanOrEqual(28);
       expect(d.porque.length).toBeLessThanOrEqual(120);
-      expect(["salas", "pie_bajada", "frente", "plaza", "caminos", "casa", "muralla", "templo"]).toContain(d.sitio);
+      expect(["salas", "pie_bajada", "frente", "plaza", "caminos", "casa", "muralla", "templo", "hito"]).toContain(d.sitio);
       expect(d.nivel).toBeGreaterThanOrEqual(Autonomia.Mucho);
       expect(d.dias).toBeGreaterThan(0);
       expect(d.etapas.length).toBeGreaterThan(0);
@@ -64,8 +64,8 @@ describe("autonomía, tramo 6: la obra larga", () => {
     }
     // La obra larga (tramo 6) más lo que embellece (decisión de David del 25 dic: caminos, plaza y casas), desde "Hacen
     // mucho"; las grandes del tramo 7 (muro, muralla, templo), solo en Máxima libertad.
-    expect([...ids].sort()).toEqual(["caminos", "casa", "galeria", "gran_sala", "muralla", "muro_piedra", "plaza", "templo", "terminar_salas"]);
-    for (const id of ["muro_piedra", "muralla", "templo"]) expect(OBRAS_GRANDES.find((d) => d.id === id)!.nivel).toBe(Autonomia.Libertad);
+    expect([...ids].sort()).toEqual(["caminos", "casa", "galeria", "gran_sala", "monumento", "muralla", "muro_piedra", "plaza", "templo", "terminar_salas", "torre"]);
+    for (const id of ["muro_piedra", "muralla", "templo", "torre", "monumento"]) expect(OBRAS_GRANDES.find((d) => d.id === id)!.nivel).toBe(Autonomia.Libertad);
     for (const id of ["caminos", "plaza", "casa", "terminar_salas", "gran_sala", "galeria"]) expect(OBRAS_GRANDES.find((d) => d.id === id)!.nivel).toBe(Autonomia.Mucho);
     expect(OBRA_LARGA.carta.titulo.length).toBeLessThanOrEqual(40);
   });

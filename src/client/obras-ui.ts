@@ -104,7 +104,7 @@ export function autonomiaHtml(nivel: number, asiNo: number[] = []): string {
   AUTONOMIA.forEach((a, i) => {
     h += `<button type="button" class="opt au-opt" data-autonomia="${i}" aria-pressed="${i === nivel}">${autonomiaIcon(i)}<span><b>${esc(a.nombre)}</b><small>${esc(a.linea)}</small></span></button>`;
   });
-  h += `</div><p class="hint">Lo grande lo decides siempre tú: ellos solo pueden pedirlo.</p>`;
+  h += `</div><p class="hint">La guerra, la era, las ciudades nuevas y las leyes las decides siempre tú.</p>`;
   if (asiNo.length) {
     h += `<h4>${esc(ASI_NO.lista)}</h4><ul class="family asino-list">`;
     for (const t of asiNo)

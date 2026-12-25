@@ -39,6 +39,7 @@ import type { SystemsState } from "./state";
 import { TICKS_PER_DAY, TICKS_PER_SEASON } from "../calendar";
 import { obrasOf, ObraEstado, type ObraInfo } from "./obras";
 import { stoneAgeOf } from "./stoneage";
+import { ocurrenciasOf } from "./ocurrencias";
 import { planoOf } from "./plano";
 import { cavaOf, cavaFoodDays, type PedidoSala } from "./cava";
 import { forageTargetDays } from "./forage";
@@ -108,6 +109,9 @@ const CAMINO_MAX = 48;
 /** Las casas: a qué distancia del fuego se buscan. */
 const CASA_DESDE = 4;
 const CASA_HASTA = 16;
+/** La torre y el monumento: entre cuántas casillas del centro de arriba. */
+const HITO_DESDE = 5;
+const HITO_HASTA = 14;
 /** Nada de muro a menos de esto del centro de arriba (la hoguera o el núcleo del plano). */
 const CENTRO_LIBRE = 2;
 /** La muralla: lo de arriba a menos de esto del fuego entra adentro; caja mínima; muros mínimos. */
@@ -265,6 +269,8 @@ const SITIOS: Record<SitioObra, (m: ObrasGrandes, d: ObraGrandeDef) => Sitio | n
   casa: (m, d) => m.sitioCasa(d),
   muralla: (m, d) => m.sitioMuralla(d),
   templo: (m, d) => m.salaNueva(d, 36),
+  // Tramo 7 con el 8: la torre y el monumento que pide alguien con carácter.
+  hito: (m, d) => m.sitioHito(d),
 };
 
 const modules = new WeakMap<Sim, ObrasGrandes>();
@@ -557,6 +563,46 @@ export class ObrasGrandes {
   }
 
   /**
+   * La torre y el monumento (tramo 7 con el 8): un bloque de `lado` × `lado` de muro con un anillo de losas alrededor, en
+   * suelo libre de arriba a HITO_DESDE..HITO_HASTA casillas del centro; el primero que cabe dando vueltas.
+   */
+  sitioHito(d: ObraGrandeDef): Sitio | null {
+    const f = this.fuego();
+    const co = construirOf(this.sim);
+    if (f < 0 || !co) return null;
+    const m = this.sim.map;
+    const fx = m.xOf(f),
+      fy = m.yOf(f);
+    const lado = Math.max(1, d.lado ?? 1);
+    const tam = lado + 2;
+    for (let r = HITO_DESDE; r <= HITO_HASTA; r++)
+      for (let k = 0; k < 8 * r; k++) {
+        const lado8 = Math.floor(k / (2 * r)),
+          t = (k % (2 * r)) - r;
+        const ox = lado8 === 0 ? t : lado8 === 1 ? r : lado8 === 2 ? -t : -r;
+        const oy = lado8 === 0 ? -r : lado8 === 1 ? t : lado8 === 2 ? r : -t;
+        const x0 = fx + ox,
+          y0 = fy + oy;
+        if (x0 < 2 || y0 < 2 || x0 + tam >= m.w - 1 || y0 + tam >= m.h - 1) continue;
+        const muros: number[] = [],
+          piso: number[] = [];
+        let ok = true;
+        for (let y = y0; y < y0 + tam && ok; y++)
+          for (let x = x0; x < x0 + tam; x++) {
+            const i = m.idx(x, y, 0);
+            const borde = x === x0 || y === y0 || x === x0 + tam - 1 || y === y0 + tam - 1;
+            if (!this.libreArriba(i) || (borde ? co.queSuelo(i) !== null : co.queMuro(i) !== null)) {
+              ok = false;
+              break;
+            }
+            (borde ? piso : muros).push(i);
+          }
+        if (ok) return { piso, paredes: [], muros };
+      }
+    return null;
+  }
+
+  /**
    * Los caminos: losas por el camino más corto desde la hoguera (arriba) o el pie de cada bajada (abajo) hasta las
    * puertas de las salas, las otras bajadas y el agua de arriba (búsqueda acotada por nivel, sin el pathfinder).
    */
@@ -808,16 +854,48 @@ export class ObrasGrandes {
 
   /** Las obras del catálogo que entran hoy (era, saber, nivel, una por era, sitio). */
   private candidatas(): ObraGrandeDef[] {
+    return OBRAS_GRANDES.filter((d) => !d.soloPedida && this.entra(d) && SITIOS[d.sitio](this, d) !== null);
+  }
+
+  /** ¿Entra hoy, sin mirar el sitio? (era, saber, nivel, espera, una por era) */
+  private entra(d: ObraGrandeDef): boolean {
     const era = this.era();
     const nivel = this.nivel();
-    return OBRAS_GRANDES.filter((d) => {
+    {
       if (d.nivel > nivel || era < d.era || (d.eraHasta !== undefined && era > d.eraHasta)) return false;
       if (d.saber && !this.sabe(d.saber)) return false;
       if (d.antesDe && this.sabe(d.antesDe)) return false;
       if ((this.espera.get(d.id) ?? 0) > this.sim.tick) return false;
       if (d.unaPorEra && (this.hechas.some(([id, e]) => id === d.id && e === era) || this.obras.some((o) => o.def === d.id))) return false;
-      return SITIOS[d.sitio](this, d) !== null;
-    });
+      return true;
+    }
+  }
+
+  /**
+   * Tramo 7 con el tramo 8: ¿puede abrir ya la obra `id` que pediría alguien con carácter (una ocurrencia)? Barato (sin
+   * buscar sitio): lo usa `Ocurrencias` para saber si la ofrece; por debajo de Máxima libertad, nunca.
+   */
+  puedePedir(id: string): boolean {
+    const d = obraGrandeDef(id);
+    if (!d || !this.activo() || this.parada() || this.frenada()) return false;
+    return this.entra(d) && !this.obras.some((o) => o.def === id) && this.obras.length <= this.cupo();
+  }
+
+  /**
+   * Tramo 7 con el tramo 8 (gancho `Ocurrencias.motorObras`): abre la obra `id` que pidió `p` sin preguntar, si entra y
+   * tiene sitio (una más sobre el cupo, como mucho). Devuelve si la abrió.
+   */
+  pedirObra(id: string, p: number, _motivo: string): boolean {
+    const d = obraGrandeDef(id);
+    if (!d || !this.puedePedir(id)) return false;
+    const sitio = SITIOS[d.sitio](this, d);
+    if (!sitio) return false;
+    if (this.estacion < 0) {
+      this.estacion = Math.floor(this.sim.tick / TICKS_PER_SEASON);
+      this.registrarGuardado();
+    }
+    this.abrirObra(d, sitio, p);
+    return true;
   }
 
   /** Quién la quiere más y cuántos la apoyan (por los rasgos que la empujan). */
@@ -861,10 +939,24 @@ export class ObrasGrandes {
     }
     // Máxima libertad (tramo 7): nadie te pide permiso; gana la idea con más gente detrás y la barra lo dice.
     if (this.nivel() >= Autonomia.Libertad) {
-      this.elegida = cands[0].d.id;
-      sim.say(T.eligen(cands[0].d.nombre, this.nombreDe(cands[0].quien)));
-      this.version++;
-      return;
+      const quiere = (d: ObraGrandeDef) => d.nombre.charAt(0).toLowerCase() + d.nombre.slice(1);
+      // Dos ideas con la misma gente detrás, de dos personas: es una pelea por el lugar (tramo 8, `Ocurrencias.disputa`).
+      // Clásico: gana el de más apoyo y el otro cede; Desquiciado: discuten y, si se pelean, esta estación ninguna de las
+      // dos (la del que ganó espera una estación); calmo: decides tú (la carta de siempre, más abajo).
+      const [a, b] = cands;
+      const oc = ocurrenciasOf(sim);
+      const pelean = !!oc && !!b && b.mas === a.mas && a.quien >= 0 && b.quien >= 0 && a.quien !== b.quien;
+      const r = pelean ? oc!.disputa(a.quien, b.quien, quiere(a.d), quiere(b.d), this.fuego()) : null;
+      if (!r || r.gana >= 0) {
+        const g = r && r.gana === 1 ? b : a;
+        if (r?.pelea) this.espera.set(g.d.id, sim.tick + TICKS_PER_SEASON);
+        else {
+          this.elegida = g.d.id;
+          sim.say(T.eligen(g.d.nombre, this.nombreDe(g.quien)));
+        }
+        this.version++;
+        return;
+      }
     }
     const id = sim.addCard({
       title: T.carta.titulo,
@@ -909,7 +1001,6 @@ export class ObrasGrandes {
   /** Abre la próxima obra si hay cupo: la elegida primero, luego las otras de la carta, luego el catálogo. */
   private abrir(): void {
     if (!this.activo() || this.parada() || this.estacion < 0 || this.carta || this.obras.length >= this.cupo()) return;
-    const sim = this.sim;
     const cands = this.candidatas();
     if (!cands.length) return;
     const orden = (d: ObraGrandeDef) => (d.id === this.elegida ? 0 : 1);
@@ -922,6 +1013,11 @@ export class ObrasGrandes {
     if (!d) return;
     const sitio = SITIOS[d.sitio](this, d);
     if (!sitio) return;
+    this.abrirObra(d, sitio, this.quienes(d).quien);
+  }
+
+  private abrirObra(d: ObraGrandeDef, sitio: Sitio, quien: number): void {
+    const sim = this.sim;
     const etapas = d.etapas.map((e, k) => (e.saber && !this.sabe(e.saber) ? -1 : k)).filter((k) => k >= 0);
     const muros = "piso" in sitio ? (sitio.muros ?? []) : [];
     // Tramo 7: lo de Máxima libertad que va arriba avisa un día antes (el plano punteado y quién la quiere).
@@ -929,7 +1025,7 @@ export class ObrasGrandes {
     const o: Obra = {
       id: this.nextId++,
       def: d.id,
-      quien: this.quienes(d).quien,
+      quien,
       etapas,
       e: 0,
       sala: "pedir" in sitio ? -2 : -1,

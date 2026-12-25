@@ -32,7 +32,7 @@ export type QuienPide = readonly ("estetica" | "imaginacion" | "vanidad" | "ambi
 export type OrdenObra = "cavar" | "columna" | "suelo" | "pulir" | "grabar" | "muro";
 
 /** Reglas de sitio que sabe evaluar el motor (claves de `SITIOS`). */
-export type SitioObra = "salas" | "pie_bajada" | "frente" | "plaza" | "caminos" | "casa" | "muralla" | "templo";
+export type SitioObra = "salas" | "pie_bajada" | "frente" | "plaza" | "caminos" | "casa" | "muralla" | "templo" | "hito";
 
 export interface EtapaObra {
   nombre: string;
@@ -71,6 +71,10 @@ export interface ObraGrandeDef {
   paso?: number;
   /** Cuántas como mucho: una por cada `porAdultos` adultos (las casas). */
   porAdultos?: number;
+  /** "hito": lado del bloque de muro (la torre 2, el monumento 1), con un anillo de losas alrededor. */
+  lado?: number;
+  /** Solo la abre alguien con carácter (una ocurrencia del tramo 8, `ObrasGrandes.pedirObra`), nunca la estación. */
+  soloPedida?: boolean;
 }
 
 /** Peso por casilla de cada orden (cuánto del costo se lleva una casilla); cavar va aparte (su ritmo de siempre). */
@@ -222,6 +226,41 @@ export const OBRAS_GRANDES: readonly ObraGrandeDef[] = [
     nivel: 3,
     unaPorEra: true,
     porque: "No hay un lugar para lo que creemos: un templo hondo, lejos del ruido de todos los días.",
+  },
+  // Las que pide alguien con carácter (ocurrencias del tramo 8, `OCURRENCIAS_OBRA_GRANDE`), solo en Máxima libertad.
+  {
+    id: "torre",
+    nombre: "La torre del paso",
+    era: 0,
+    motivo: "miedo",
+    pide: ["valentia"],
+    sitio: "hito",
+    etapas: [
+      { nombre: "torre", ordenes: ["muro"] },
+      { nombre: "pie", ordenes: ["suelo"] },
+    ],
+    dias: 40,
+    nivel: 3,
+    lado: 2,
+    soloPedida: true,
+    porque: "Desde abajo no se ve quién viene: una torre de piedra junto al paso, para vigilar.",
+  },
+  {
+    id: "monumento",
+    nombre: "El monumento",
+    era: 0,
+    motivo: "orgullo",
+    pide: ["vanidad"],
+    sitio: "hito",
+    etapas: [
+      { nombre: "piedra", ordenes: ["muro"] },
+      { nombre: "pie", ordenes: ["suelo"] },
+    ],
+    dias: 40,
+    nivel: 3,
+    lado: 1,
+    soloPedida: true,
+    porque: "Que se acuerden de nosotros: una piedra alta con un pie de losas, donde todos la vean.",
   },
 ];
 
