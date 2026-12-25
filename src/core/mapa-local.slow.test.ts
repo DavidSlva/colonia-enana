@@ -2,12 +2,15 @@
  * Prueba lenta (`npm run test:lento`): el lugar cambia de verdad qué se puede hacer (condición de la fase 4).
  *
  * Diez lugares (cuatro armados a mano y seis celdas de mundos generados, src/core/testing/lugares.ts), jugados 5 años
- * con dos semillas por la estrategia simple y por la adaptada al lugar (src/core/testing/estrategia.ts). Se exige:
- *  - que los lugares difieran de forma clara (qué se excava, mineral, cuánto aprieta el invierno, qué se pudre);
+ * con ocho semillas por la estrategia simple y por la adaptada al lugar (src/core/testing/estrategia.ts). Se exige:
+ *  - que los lugares difieran de forma clara (qué se excava, mineral, cuánto aprieta el invierno, qué se pudre), con
+ *    las dos semillas de siempre;
  *  - que la estrategia simple sufra justo donde la tarjeta del lugar avisa agua escasa o frío largo, y viva holgada
- *    donde no (fase 6f: "sufre" es `squeezed` de testing/estrategia.ts: hambre, sed, o el invierno con la mitad o
- *    menos de lo que guarda la adaptada);
- *  - que la adaptada viva en todos, sin hambre;
+ *    donde no. Donde avisa se mide con la suma de las ocho semillas (decisión de David del 2026-12-25, "Vamos con la 1
+ *    y la 3"; docs/decisiones.md): hambre o sed en la mitad de las semillas o más, o el invierno de la simple con la
+ *    mitad o menos de lo que guarda la adaptada, sumando todas (la regla de `squeezed` de testing/estrategia.ts sobre
+ *    el agregado), y la simple con menos que la adaptada en la suma. Donde no avisa, en ninguna semilla pasa hambre;
+ *  - que la adaptada viva en todos, sin hambre, en cada semilla;
  *  - que la comida tenga techo (un año de comida por enano, más lo que el saber deja de pudrir: foodCeiling);
  *  - que la tarjeta diga lo que pasa: más zarpazos donde marca más peligro, y lo que se pudre donde avisa calor y humedad.
  * Los números de una corrida están en docs/decisiones.md ("Mapa local según el lugar" y "El lugar aprieta"). La versión
@@ -21,7 +24,14 @@ import { aspectLevels } from "./world";
 import type { SiteParams } from "./world/site";
 import { parte, principal, compartir, tomar } from "./testing/reparto";
 
+/** Las semillas de siempre (cada lugar en su parte del grupo "lugar"; las usan también las pruebas que comparan lugares). */
 const SEEDS = [5, 2026];
+/**
+ * Seis semillas más por lugar (grupo "mas", una parte por lugar), para medir "la simple sufre donde la tarjeta avisa"
+ * con la suma de las ocho y no semilla por semilla (decisión de David del 2026-12-25: con dos semillas la montaña caía
+ * en el borde de "la mitad o menos" en una de cada tres o cuatro corridas, y el desierto por un día).
+ */
+const MAS_SEEDS = [1, 2, 3, 4, 6, 7];
 const YEARS = 5;
 interface Runs {
   site: SiteParams;
@@ -78,33 +88,88 @@ function playRuns(name: string): Runs {
   return r;
 }
 
+/** Las seis semillas más de un lugar (grupo "mas"): las de este archivo, o las que dejó su parte. */
+const masRuns = new Map<string, Runs>();
+function masOf(name: string): Runs {
+  const done = masRuns.get(name);
+  if (done) return done;
+  const r = tomar("mas", name, () => {
+    const site = SITES.find(([n]) => n === name)![1]();
+    const out: Runs = { site, simple: [], adapted: [] };
+    for (const seed of MAS_SEEDS) {
+      const s = playSite(seed, site, YEARS, false);
+      const a = playSite(seed, site, YEARS, true);
+      console.log(`${line(name, "simple  ", seed, s)}\n${line(name, "adaptada", seed, a)}`);
+      out.simple.push(s);
+      out.adapted.push(a);
+    }
+    return out;
+  });
+  compartir("mas", name, r);
+  masRuns.set(name, r);
+  return r;
+}
+
+/** ¿La tarjeta avisa agua escasa o frío largo? */
+function isHard(site: SiteParams): boolean {
+  const lv = aspectLevels(site);
+  return lv.agua <= 1 || lv.frio === 3;
+}
+
+/**
+ * Lo que se pide en cada semilla: la adaptada vive, sin hambre y con 10 o más; la comida no pasa su techo; la adaptada
+ * no sufre; donde la tarjeta no avisa, la simple tampoco.
+ */
+function checkSeeds(name: string, r: Runs, seeds: number[]): void {
+  seeds.forEach((seed, i) => {
+    const a = r.adapted[i];
+    expect(a.extinctAt, `${name} semilla ${seed}`).toBeNull();
+    expect(hunger(a), `${name} semilla ${seed}`).toBe(0);
+    expect(a.alive, `${name} semilla ${seed}`).toBeGreaterThanOrEqual(10);
+    // Techo de la comida: un año por enano, subido por lo que el saber deja de pudrir (foodCeiling).
+    for (const x of [r.simple[i], a]) expect(x.food, `${name} semilla ${seed}, keepPct ${x.keep}`).toBeLessThanOrEqual(foodCeiling(x.alive, x.keep));
+  });
+  if (!isHard(r.site)) expect(r.simple.map(suffered), `simple en ${name}`).toEqual(seeds.map(() => false));
+  expect(r.adapted.map(suffered), `adaptada en ${name}`).toEqual(seeds.map(() => false));
+}
+
 describe("el lugar cambia qué se puede hacer (5 años, estrategia simple y adaptada)", () => {
   for (const [name] of parte("lugar", SITES, ([n]) => n))
-    it(`${name}: la adaptada vive; la simple sufre solo donde la tarjeta avisa`, () => {
+    it(`${name}: la adaptada vive; la simple sufre solo donde la tarjeta avisa (semillas ${SEEDS.join(" y ")})`, () => {
       const r = runsOf(name);
-      const lv = aspectLevels(r.site);
-      const hard = lv.agua <= 1 || lv.frio === 3;
-      SEEDS.forEach((seed, i) => {
-        const a = r.adapted[i];
-        expect(a.extinctAt, `${name} semilla ${seed}`).toBeNull();
-        expect(hunger(a)).toBe(0);
-        expect(a.alive).toBeGreaterThanOrEqual(10);
-        // Techo de la comida: un año por enano, subido por lo que el saber deja de pudrir (foodCeiling).
-        for (const x of [r.simple[i], a]) expect(x.food, `${name} semilla ${seed}, keepPct ${x.keep}`).toBeLessThanOrEqual(foodCeiling(x.alive, x.keep));
-      });
-      console.log(`${name}: tarjeta ${JSON.stringify(lv)} → ${hard ? "duro" : "holgado"}`);
-      // La simple sufre donde la tarjeta avisa (en al menos una semilla, y con menos comida en invierno que la
-      // adaptada en todas), y en ninguna donde no. Pedir las dos semillas quedaba en el borde: en la pradera seca,
-      // semilla 2026, la mínima de invierno sale 42–73 según cualquier cambio del saber, con el corte en 70.
-      // Fase 6f (decisión "Huertos vivos: la prueba del lugar con huertos de trabajo"): "sufre" es `squeezed`, la regla
-      // de lugar-aprieta.test.ts (hambre, sed, o el invierno con la mitad o menos que la adaptada).
-      if (hard) {
-        console.log(`${name}: simple / adaptada, mínima en invierno ${SEEDS.map((_, i) => `${r.simple[i].minWinterFood}/${r.adapted[i].minWinterFood}`).join(", ")}`);
-        expect(SEEDS.some((_, i) => squeezed(r.simple[i], r.adapted[i])), `simple en ${name}`).toBe(true);
-        SEEDS.forEach((_, i) => expect(r.simple[i].minWinterFood).toBeLessThan(r.adapted[i].minWinterFood));
-      } else expect(r.simple.map(suffered), `simple en ${name}`).toEqual(SEEDS.map(() => false));
-      expect(r.adapted.map(suffered), `adaptada en ${name}`).toEqual(SEEDS.map(() => false));
+      console.log(`${name}: tarjeta ${JSON.stringify(aspectLevels(r.site))} → ${isHard(r.site) ? "duro" : "holgado"}`);
+      checkSeeds(name, r, SEEDS);
     }, 900_000);
+
+  for (const [name] of parte("mas", SITES, ([n]) => n))
+    it(`${name}: lo mismo en ${MAS_SEEDS.length} semillas más (${MAS_SEEDS.join(", ")})`, () => {
+      checkSeeds(name, masOf(name), MAS_SEEDS);
+    }, 1_800_000);
+
+  // Donde la tarjeta avisa, la simple sufre, con las ocho semillas juntas (decisión de David del 2026-12-25, "Vamos con
+  // la 1 y la 3"). Antes se pedía en una de dos semillas, y "menos que la adaptada" en cada una: la montaña quedaba en
+  // 0,51 de media frente a "la mitad o menos" y fallaba en una de cada tres o cuatro corridas, y el desierto, semilla 5,
+  // por 132 contra 130 un solo día. El umbral no cambia: la mitad o menos, ahora sobre la suma; y hambre o sed en la
+  // mitad de las semillas o más (antes, una de dos).
+  if (principal())
+    for (const [name] of SITES)
+      it(`${name}: donde la tarjeta avisa, la simple sufre (suma de ${SEEDS.length + MAS_SEEDS.length} semillas)`, () => {
+        const o = runsOf(name);
+        const m = masOf(name);
+        if (!isHard(o.site)) return;
+        const simple = [...o.simple, ...m.simple];
+        const adapted = [...o.adapted, ...m.adapted];
+        const sMin = sum(simple, (x) => x.minWinterFood);
+        const aMin = sum(adapted, (x) => x.minWinterFood);
+        // Hambre, o sed (lo que la tarjeta avisa con agua escasa), en cada semilla.
+        const hurt = simple.filter((x) => suffered(x) || (x.deaths["sed"] ?? 0) > 0).length;
+        console.log(
+          `${name}: simple / adaptada, mínima en invierno ${simple.map((x, i) => `${x.minWinterFood}/${adapted[i].minWinterFood}`).join(", ")}; ` +
+            `suma ${sMin}/${aMin} = ${(sMin / Math.max(1, aMin)).toFixed(2)}; con hambre o sed ${hurt} de ${simple.length}`,
+        );
+        expect(hurt * 2 >= simple.length || sMin * 2 <= aMin, `simple en ${name}: ${hurt} de ${simple.length} con hambre o sed, invierno ${sMin}/${aMin}`).toBe(true);
+        expect(sMin, `simple en ${name}, suma de la mínima en invierno`).toBeLessThan(aMin);
+      }, 2_400_000);
 
   if (principal()) it("los lugares difieren de forma significativa", () => {
     const g = (n: string) => runsOf(`a mano: ${n}`).simple;
