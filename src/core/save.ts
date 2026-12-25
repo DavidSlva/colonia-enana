@@ -43,11 +43,12 @@
  *
  * Si cambia el formato, sube SAVE_VERSION. Se leen también las de MIN_SAVE_VERSION en adelante.
  */
-import { Sim } from "./sim";
+import { Sim, type SimRestoreData } from "./sim";
 import { Activity, Agents } from "./agents";
 import { GameMap } from "./map";
 import { LOCAL_GEN_VERSION, MISMO_GEN, generateMap, repairMaterials } from "./worldgen";
-import { mapaBase } from "./worldgen-hondo";
+import { cavernasHondas } from "./worldgen-hondo";
+import { mapaBaseAncho, naceDe, naceDelBlob, ponerNace } from "./marco/afuera";
 import { NIVELES_HOY } from "../content/hondo";
 import { SITE_BLOB, decodeSiteBlob } from "./lugar";
 import { DEFAULT_SITE, type SiteParams } from "./world/site";
@@ -118,10 +119,12 @@ interface BaseMap {
 const baseMaps = new WeakMap<Sim, BaseMap>();
 function baseOf(sim: Sim): BaseMap {
   let b = baseMaps.get(sim);
-  // Fase 6c-3: si el mapa creció hacia abajo (src/core/marco), la base se rehace con el alto nuevo.
+  // Fase 6c-3: si el mapa creció hacia abajo o a lo ancho (src/core/marco), la base se rehace con el tamaño nuevo
+  // (lo nacido más lo de afuera, `mapaBaseAncho`).
   if (!b || b.tiles.length !== sim.map.size) {
     const m = sim.map;
-    const g = mapaBase(m.w, m.h, m.d, sim.seed, sim.site);
+    const [w0, h0] = naceDe(sim);
+    const g = mapaBaseAncho(m.w, m.h, m.d, w0, h0, sim.seed, sim.site);
     b = { tiles: g.tiles, mats: g.mats };
     baseMaps.set(sim, b);
   }
@@ -615,7 +618,9 @@ function readV6(buf: ArrayBuffer, hd: SaveHeader, size: number): Sim {
 
   const place = takeSite(blobs);
   // Fase 6c-3: con el generador 4, lo de debajo del nivel 10 sale de lo hondo (`mapaBase`); con el 2 o el 3, el de antes.
-  const base = mapaBase(hd.w, hd.h, hd.d, hd.seed, place?.site ?? DEFAULT_SITE, gen);
+  // Tajada 3: un mapa crecido a lo ancho trae en el bloque "marco" el tamaño con que nació (lo de afuera, por posición).
+  const nace = naceDelBlob(blobs["marco"]) ?? [hd.w, hd.h];
+  const base = mapaBaseAncho(hd.w, hd.h, hd.d, nace[0], nace[1], hd.seed, place?.site ?? DEFAULT_SITE, gen);
   const tiles = base.tiles.slice();
   const marks = new Uint8Array(size);
   const mats = base.mats.slice();
@@ -625,9 +630,13 @@ function readV6(buf: ArrayBuffer, hd: SaveHeader, size: number): Sim {
     if (!Number.isInteger(id)) throw new LoadError(DAMAGED_SAVE, `parte ${name}`);
     applyMapPart(id, whole(name)!, hd.w, hd.h, hd.d, tiles, marks, mats);
   }
-  // La base sirve para el próximo guardado solo si es la del generador de hoy (un mapa hondo del generador 3 no).
-  const mismaBase = hd.d <= NIVELES_HOY || gen >= 4;
-  return buildSim(hd, { mapVersion, stock, tiles, marks, agents, meta, blobs }, mats, place, mismaBase ? { tiles: base.tiles, mats: base.mats } : null);
+  // La base sirve para el próximo guardado solo si es la del generador de hoy (un mapa hondo del generador 3 no; uno del
+  // 4 solo si el lugar no tiene celda del mundo: con ella, el 5 talla lo hondo según la celda).
+  const site = place?.site ?? DEFAULT_SITE;
+  const mismaBase = hd.d <= NIVELES_HOY || gen >= LOCAL_GEN_VERSION || (gen === 4 && cavernasHondas(site, 4) === cavernasHondas(site));
+  const sim = buildSim(hd, { mapVersion, stock, tiles, marks, agents, meta, blobs }, mats, place, mismaBase ? { tiles: base.tiles, mats: base.mats } : null);
+  ponerNace(sim, nace[0], nace[1]);
+  return sim;
 }
 
 /**
@@ -731,4 +740,21 @@ function fromBase64(b64: string): ArrayBuffer {
   const u = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
   return u.buffer;
+}
+
+/**
+ * Fase 6c-3, tajada 3 ("tomar tierra", marco/renacer.ts): los colonos como quedan al guardar y cargar (la misma copia
+ * que hace el guardado), y la Sim armada con lo que lee una carga (cartas, órdenes y bloques), sin generar nada.
+ */
+export function colonosComoAlCargar(a: Agents): Agents {
+  return readAgentColumns(agentColumns(a));
+}
+
+export function simComoAlCargar(restore: SimRestoreData, meta: { commandLog: Sim["commandLog"]; cards: Sim["cards"]; nextCardId: number }, blobs: Record<string, ArrayBuffer>): Sim {
+  const sim = new Sim({ restore });
+  sim.commandLog = meta.commandLog;
+  sim.cards = meta.cards;
+  sim.nextCardId = Math.max(meta.nextCardId, ...sim.cards.map((c) => c.id + 1));
+  sim.restoreBlobs = blobs;
+  return sim;
 }

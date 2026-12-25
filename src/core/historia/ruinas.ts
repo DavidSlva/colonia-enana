@@ -16,6 +16,7 @@
  * se llevó cerca (o un pueblo que fundía cerca), al bajar una crecida (agua-obras.ts), una vez.
  * Determinismo: colonos en orden de ranura, ruinas en orden; azar solo de sim.stream("ruinas"). Bloque "ruinas".
  */
+import { naceDe } from "../marco/afuera";
 import type { Sim } from "../sim";
 import { tumboFrase } from "../criaturas/grandes-gen";
 import { Activity, Tier } from "../agents";
@@ -190,7 +191,9 @@ export class RuinasModule {
     readonly mod: HistoriaModule,
   ) {
     this.ruinas = sim.site.ruinas ?? [];
-    this.cajas = cajasRuinas(sim.map.w, sim.map.h, this.ruinas);
+    // Tajada 3 de la 6c-3: las ruinas se dibujaron en el mapa nacido (si creció a lo ancho, siguen donde estaban).
+    const [w0, h0] = naceDe(sim);
+    this.cajas = cajasRuinas(w0, h0, this.ruinas);
     this.est = this.ruinas.map(() => ({ v: -1, e: 0, u: 0 }));
     this.hoy = this.ruinas.map(() => 0);
     this.intentos = this.ruinas.map(() => 0);
