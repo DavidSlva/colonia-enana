@@ -4992,3 +4992,31 @@ Lo que se ajustó al medir, sin cambiar el diseño (lo decido y registro, regla 
 5. **Datos:** `ColonistSummary` trae `levels` y `passion` por oficio (dos listas de ocho números). Solo lee (`skillLevel` y `passionOf`, que pasa a la `PeopleAPI` como opcional): no cambia el estado ni el `stateHash`, ni el guardado.
 
 **Por qué.** Es lo que David pidió (ver el nivel "de manera ordenada" para reorganizar), con lo mejor de los dos juegos (el nivel y la pasión en la misma casilla; ordenar por columna) y sin lo que frustra en un teléfono (nada depende del ratón ni del color solo). Que el orden se fije al tocar evita que una fila salte bajo el dedo mientras se cambian prioridades.
+
+## 2026-12-25 · COSTO-01: las pruebas de costo y la máquina cargada (la página no se publicaba)
+
+**La duda.** El despliegue "Publicar en GitHub Pages" (run 51805667275) falló solo por `sociedad2.test.ts` › "con 500 adultos creyentes, la pasada del día sigue costando poco": 5,64 ms de mediana contra el tope holgado de 5 (2 ms con `PERF=1`, ×2,5 en `npm test`). ¿Se puso más lenta la pasada del día, o es ruido de la máquina?
+
+**Lo que medimos.**
+- **El código de la sociedad no cambió** desde 382e568: `git diff 382e568 HEAD -- src/core/sociedad src/core/lore src/core/dioses` solo toca una prueba de maldiciones.
+- **La misma escena de la prueba, 300 pasadas por corrida** (con `gc()` cada 10), en 382e568, 8e79929, af39dc8 y la cabeza de main (883ce4e), intercaladas, 3 rondas (la máquina con carga 16 a 19 en 4 núcleos por otros agentes): la más rápida 1,12 a 1,72 ms y el 10 % más rápido 1,42 a 2,06 ms **en los cuatro commits por igual**; la mediana salta de 2,4 a 6 ms en cualquiera de ellos según la ronda. No hay un commit más caro.
+- **Los runs de Pages de hoy** (13 runs, 382e568 a 883ce4e) imprimieron 2,08 a 5,64 ms de mediana en esta prueba, sin tendencia: 4,60 en 382e568, 2,08 en af39dc8, 4,03 en 883ce4e (que pasó). La prueba vecina sin creyentes da 1,13 a 1,68 ms en los mismos runs.
+- El registro (`docs/registro-pruebas/`) guarda la duración de cada prueba, no sus cifras; la última corrida completa (12-25 00:56) la pasó.
+
+**Conclusión:** no se encareció; es una sola tanda de 10 pasadas medida en una máquina compartida, y una tanda lenta basta para fallar.
+
+**Qué hicimos (sin aflojar nada).** `testing/perf.ts` suma `mejorDe(topes, medir, veces = 3)`: corre la medida, y si alguna cifra queda sobre su tope la repite (hasta tres corridas iguales) y de cada cifra se queda con la menor. Es el patrón que ya usaban `obras.test.ts` (AUD6A-04: "de cada muestra cuenta la más rápida de 3 corridas iguales") y `sitio.test.ts` (mínimo de 5), puesto en una sola función:
+- **Los topes no cambian** (el mismo `perfLimit` de antes, y el 0,02 fijo de sellado sigue fijo) **ni lo que se mide** (las mismas pasadas, la misma escena, la misma semilla, la misma mediana y la misma peor de cada tanda). Las escenas son deterministas: entre corridas cambia cuánta CPU dejó la máquina, no el sistema.
+- **Es más estricto que el de obras:** obras toma la menor por muestra y después el máximo; aquí la peor de una corrida entera tiene que quedar bajo el tope (mínimo de los máximos ≥ máximo de los mínimos).
+- **Parar en cuanto pasa no afloja:** pasar con "hasta 3, parando al primero bajo el tope" es lo mismo que pasar con la menor de 3 siempre; en una máquina quieta cuesta lo mismo que antes (una corrida).
+- Una recolección menor (`gcMinor`, `--expose-gc`) antes de cada corrida, fuera de la medida (como AUD6A-04).
+
+**Dónde:** las pruebas de costo de una sola medición que fallan con carga: `sociedad.test.ts` y `sociedad2.test.ts` (la tanda de 10 pasadas del mismo día se repite sobre la misma sociedad), `aire.test.ts`, `huertos.test.ts`, `events/perf.test.ts`, `mapa-grande.test.ts` (sus dos medidas y el guardado, en la misma partida), `sellado.test.ts` y el costo de comer y la tumba en `cava2.test.ts` (cada corrida arma otra escena igual), `cava2.test.ts` "probar Mover" (no guarda nada entre llamadas: se repite la llamada), `obras-talleres.test.ts` y las dos de cuadros por segundo de `tres/modelos/modelos.test.ts` (se repite la tanda). A las que arman otra escena se les dio tiempo de prueba propio (60 s) donde usaban el de vitest (5 s): es el reloj de la prueba, no una medida.
+
+**Las que no se tocaron, y por qué:**
+- `plano-frio.test.ts` mide la **primera** pasada en frío, con el código aún sin compilar; repetirla en el mismo proceso la mediría compilada, es decir, otra cosa (más barata). Se queda con una medición.
+- `sitio.test.ts` ya toma la menor de 5 (y de 3 la búsqueda).
+- `people/life.test.ts` ("100 años, < 60 s") es un siglo entero de 30 a 60 s: repetirlo no cabe en el tiempo de la prueba; su tope de 60 s ya es una salvaguarda de cuelgue, no una meta fina.
+- `obras.test.ts` ya tiene su propio mínimo de 3.
+
+**Por qué.** La regla de David: ajustes de pruebas que no bajen la exigencia se deciden y se registran; nunca subir un umbral ni cambiar semillas. Esto mide el costo del sistema con menos ruido de la máquina y deja la página publicándose sin depender de que la máquina de Actions esté quieta en el segundo justo. No es una duda de diseño del juego: no hay comparación con Dwarf Fortress ni RimWorld.
