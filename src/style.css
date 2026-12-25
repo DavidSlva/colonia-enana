@@ -866,6 +866,23 @@ ul.libro .why { font-style: italic; opacity: .85; }
 .au-opt small { font-size: 13px; opacity: .85; }
 .au-opt[aria-pressed="true"] { outline: 2px solid #c9a55a; }
 .au-title { display: flex; align-items: center; gap: 6px; }
+/* Autonomía, tramo 4: la hoja "Lo que falta" (src/client/falta-ui.ts). */
+.lf-sub { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 13px; opacity: .85; }
+.lf-niveles { display: flex; gap: 6px; }
+.lf-niveles .opt { flex: 1; min-height: 44px; padding: 4px; font-size: 13px; line-height: 1.15; }
+.lf-niveles .opt[aria-pressed="true"] { outline: 2px solid #c9a55a; }
+.lf-linea { margin: 4px 0 10px; }
+.lf-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lf-fila { border: 1px solid #5a4a32; border-radius: 6px; padding: 8px; background: rgba(0, 0, 0, .18); }
+.lf-fila.lf-falta { border-left: 4px solid #e0a04a; }
+.lf-fila.lf-parada { opacity: .8; border-style: dashed; }
+.lf-causa, .lf-hacen { margin: 0 0 4px; font-size: 14px; }
+.lf-hacen { font-size: 13px; opacity: .9; }
+.lf-manos { color: #ffd27a; }
+.lf-nota { margin: 0 0 4px; }
+.lf-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.lf-btns button { min-height: 44px; min-width: 64px; flex: 1; }
+.lf-bien { margin: 10px 0; font-size: 13px; opacity: .85; }
 .card-pie { display: flex; align-items: center; gap: 6px; margin-top: 10px; min-height: 44px; }
 
 /* Fase 7c: la carta de trato (cabe en 384 px sin desplazar), "Para tratar" del almacén y la lista Nunca. */
