@@ -566,7 +566,7 @@ function conCaidasVista(view: WorldView, w: World): WorldView {
   const h = historiaDe(w);
   const ruinas = h.sitios
     .filter((s) => s.caida && s.cae !== null)
-    .map((s) => ({ id: s.id, x: s.x, y: s.y, nombre: s.nombre, glosa: s.glosa, linea: `Los nuestros; hace ${-(s.cae ?? 0)} años ${s.caida!.frase}.`, propio: true, restos: s.caida!.lineas.join(" "), saber: [] as string[] }));
+    .map((s) => ({ id: s.id, x: s.x, y: s.y, nombre: s.nombre, glosa: s.glosa, linea: `Los nuestros; hace ${-(s.cae ?? 0)} años ${s.caida!.frase}.`, propio: true, restos: s.caida!.relato ?? s.caida!.lineas.join(" "), saber: [] as string[] }));
   if (!ruinas.length) return view;
   return { ...view, historia: { anios: h.anios, ruinas, siglos: [], pueblos: [], rencores: [], perdido: [], figuras: [], faltan: 0, sabidos: 0, total: 0 } };
 }

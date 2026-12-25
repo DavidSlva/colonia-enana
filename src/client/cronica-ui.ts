@@ -274,7 +274,9 @@ export function hechoHtml(h: HechoView): string {
   const d = dateOf(Math.max(0, h.tick));
   const grave = h.grave !== undefined ? `<button class="link" data-grave="${h.grave}">🪦 Lápida</button>` : "";
   const star = h.importance >= 3 ? `<span class="rd-star" aria-label="Muy importante">★</span>` : "";
-  return `<div class="chron i${h.importance}"><small>Día ${d.day}</small><div>${star}${parrafoHtml(h.text, "span")}${grave}</div></div>`;
+  // (Hilos, 2026-12-25) La causa que la carta ya conocía, plegada: un toque la abre.
+  const porque = h.causa ? `<details class="rd-porque"><summary>¿Por qué?</summary>${esc(h.causa)}</details>` : "";
+  return `<div class="chron i${h.importance}"><small>Día ${d.day}</small><div>${star}${parrafoHtml(h.text, "span")}${grave}${porque}</div></div>`;
 }
 
 /** Lista de hechos con un título por estación (cambia al cambiar la estación, en el orden que vengan). */

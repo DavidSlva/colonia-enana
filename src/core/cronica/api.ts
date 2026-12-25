@@ -47,6 +47,11 @@ export interface Hecho {
   x?: string;
   /** Ciudad donde pasó (varias ciudades, docs/diseno.md). Ausente = la principal o la única. Se guarda solo si aparece. */
   c?: number;
+  /**
+   * (Hilos, 2026-12-25) La causa: el "¿Por qué?" que ya sabía la carta del mismo momento (la crónica la toma sola al
+   * mostrarse la carta), o la que escribe quien anota. Texto para leer; no cambia la partida. Bloque "cronica" FORMAT 2.
+   */
+  w?: string;
 }
 
 /** Consulta de hechos. Todo opcional; se combinan con Y. */
@@ -125,6 +130,12 @@ export interface HechoView {
   text: Parrafo;
   /** Lápida si es una muerte con tumba. */
   grave?: number;
+  /** (Hilos) La causa guardada con el hecho (o, en una muerte, la que dejó su herida), si se sabe. */
+  causa?: string;
+  /** (Hilos) Quiénes estaban: las personas del hecho (a, b, el padre de un nacimiento, los muertos de una hambruna). */
+  personas?: number[];
+  /** (Hilos) El hilo al que pertenece ("bestia:Gojok", "persona:12", "hambre:3", "clan:Doku"…), deducido al leer. */
+  hilo?: string;
 }
 
 /** Capítulo del relato: un tramo de la historia con título propio (por era, generación o gran suceso). */
@@ -171,6 +182,8 @@ export interface CronicaApi {
   relato(chapterId: number): RelatoView;
   biography(person: number): BiografiaView;
   myths(): MitoView[];
+  /** (Caída, 2026-12-25) El último hilo de una colonia que cayó, en frases; null si queda alguien vivo. */
+  caida?(): string[] | null;
   /** Sube cuando cambia algo legible (para que el worker no rearme vistas sin necesidad). */
   version(): number;
   /**

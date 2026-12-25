@@ -117,7 +117,8 @@ export interface SitioPrevio {
    * (Opcional, la colonia que cayó: historia/caida.ts) Lo que se sabe de su caída: la frase de cómo cayó (reemplaza a la
    * genérica de `caidaFrase`), la crónica del último año en líneas, cuántas tumbas dejó y si murieron o se fueron.
    */
-  caida?: { frase: string; lineas: string[]; tumbas: number; como: "murieron" | "se_fueron"; fuego?: true };
+  /** `relato` (2026-12-25): la caída contada como el último hilo de su crónica, si la había. */
+  caida?: { frase: string; lineas: string[]; tumbas: number; como: "murieron" | "se_fueron"; fuego?: true; relato?: string };
 }
 
 export type PapelFigura = "jefe" | "heroe" | "sabio" | "artesano" | "fundador";
