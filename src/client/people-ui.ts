@@ -537,19 +537,95 @@ export function renderColonistList(el: HTMLElement, list: ColonistSummary[], onP
 
 // --- Tabla de prioridades ---
 
+/**
+ * Orden de la tabla (decisión 2026-12-25 "Prioridades con nivel"): al tocar un oficio se fija una vez el orden del
+ * mejor al peor en ese oficio y se guarda como lista de agentes; no se recalcula aunque suban niveles o lleguen fotos,
+ * para que las filas no salten bajo el dedo. `skill` -1 es el orden de siempre. Quien llama lo vacía al cerrar.
+ */
+export interface PrioOrden {
+  skill: number;
+  orden: number[];
+}
+
+const pasionTxt = (p: number | undefined) => (p === 2 ? "🔥<i>🔥</i>" : p === 1 ? "🔥" : "");
+
+/** Contenido de una casilla: la prioridad grande al centro; el nivel chico arriba, la pasión y la barra del nivel abajo. */
+function prioCelda(p: number, lvl: number | undefined, pas: number | undefined): string {
+  if (lvl === undefined) return prioText(p);
+  const w = Math.round((Math.max(0, Math.min(20, lvl)) / 20) * 100);
+  return `<span class="niv">${lvl}</span><span class="fl">${pasionTxt(pas)}</span><span class="pv">${prioText(p)}</span><span class="nb" style="width:${w}%"></span>`;
+}
+
+/** Del mejor al peor en un oficio: nivel, luego pasión; el empate conserva el orden de la colonia. */
+function ordenPorOficio(list: ColonistSummary[], skill: number): number[] {
+  return list
+    .map((c, idx) => ({ c, idx }))
+    .sort((a, b) => (b.c.levels?.[skill] ?? 0) - (a.c.levels?.[skill] ?? 0) || (b.c.passion?.[skill] ?? 0) - (a.c.passion?.[skill] ?? 0) || a.idx - b.idx)
+    .map(({ c }) => c.agent);
+}
+
 export function renderPriorities(
   el: HTMLElement,
   list: ColonistSummary[],
   onSet: (c: ColonistSummary, skill: number, level: number) => void,
   onName: (c: ColonistSummary) => void,
+  orden: PrioOrden = { skill: -1, orden: [] },
 ): void {
   // Los niños no tienen prioridades (no trabajan; los de 6 a 11 solo recolectan solos): no van en la tabla.
-  const alive = list.filter((c) => !c.dead && c.stage !== 0);
+  let alive = list.filter((c) => !c.dead && c.stage !== 0);
   const kids = list.filter((c) => !c.dead && c.stage === 0).length;
+  if (orden.skill >= 0) {
+    // El orden fijado al tocar; quien llegó después va al final, en el orden de la colonia.
+    const pos = new Map(orden.orden.map((a, i) => [a, i]));
+    alive = alive.map((c, idx) => ({ c, idx })).sort((a, b) => (pos.get(a.c.agent) ?? 1e9 + a.idx) - (pos.get(b.c.agent) ?? 1e9 + b.idx)).map(({ c }) => c);
+  }
+  const conNivel = alive.some((c) => c.levels);
   const table = document.createElement("table");
+  if (conNivel) table.className = "niveles";
   const cols = SKILLS.map((k, i) => [k, i] as const).filter(([, i]) => ACTIVE.has(i));
-  const head = `<thead><tr><th class="corner">Enano</th>${cols.map(([k]) => `<th><span>${esc(SKILL_LABEL[k])}</span></th>`).join("")}</tr></thead>`;
-  table.innerHTML = head;
+  const thead = document.createElement("thead");
+  const hr = document.createElement("tr");
+  const corner = document.createElement("th");
+  corner.className = "corner";
+  if (conNivel) {
+    const cb = document.createElement("button");
+    cb.className = "orden";
+    cb.textContent = "Enano";
+    cb.setAttribute("aria-label", "Orden de siempre");
+    cb.addEventListener("click", () => {
+      orden.skill = -1;
+      orden.orden = [];
+      renderPriorities(el, list, onSet, onName, orden);
+    });
+    corner.append(cb);
+  } else corner.textContent = "Enano";
+  hr.append(corner);
+  for (const [k, i] of cols) {
+    const th = document.createElement("th");
+    if (conNivel) {
+      const b = document.createElement("button");
+      const on = orden.skill === i;
+      b.className = "orden" + (on ? " on" : "");
+      b.dataset.sort = String(i);
+      b.innerHTML = `<span>${esc(SKILL_LABEL[k])}</span>${on ? `<b class="flecha" aria-hidden="true">▼</b>` : ""}`;
+      b.setAttribute("aria-label", on ? `${SKILL_LABEL[k]}: ordenado del mejor al peor; toca para volver al orden de siempre` : `Ordenar por ${SKILL_LABEL[k]}, del mejor al peor`);
+      b.addEventListener("click", () => {
+        // Tocar el oficio ya ordenado vuelve al orden de siempre.
+        if (orden.skill === i) {
+          orden.skill = -1;
+          orden.orden = [];
+        } else {
+          orden.skill = i;
+          orden.orden = ordenPorOficio(list.filter((c) => !c.dead && c.stage !== 0), i);
+        }
+        renderPriorities(el, list, onSet, onName, orden);
+      });
+      th.append(b);
+    } else th.innerHTML = `<span>${esc(SKILL_LABEL[k])}</span>`;
+    hr.append(th);
+  }
+  thead.append(hr);
+  table.append(thead);
   const tb = document.createElement("tbody");
   for (const c of alive) {
     const tr = document.createElement("tr");
@@ -564,17 +640,24 @@ export function renderPriorities(
     tr.append(th);
     cols.forEach(([k, i]) => {
       const td = document.createElement("td");
+      if (orden.skill === i) td.className = "ord";
       const b = document.createElement("button");
       const p = c.priorities[i] ?? 3;
+      const lvl = c.levels?.[i];
+      const pas = c.passion?.[i];
+      const label = (pr: number) =>
+        `${c.name}, ${SKILL_LABEL[k]}: prioridad ${pr === 0 ? "no lo hace" : pr}` +
+        (lvl === undefined ? "" : `, nivel ${lvl}${pas === 2 ? ", pasión mayor" : pas === 1 ? ", pasión" : ""}`);
       b.className = prioClass(p);
-      b.textContent = prioText(p);
-      b.setAttribute("aria-label", `${c.name}, ${SKILL_LABEL[k]}`);
+      b.innerHTML = prioCelda(p, lvl, pas);
+      b.setAttribute("aria-label", label(p));
       b.addEventListener("click", () => {
-        const lvl = nextPriority(c.priorities[i] ?? 3);
-        c.priorities[i] = lvl;
-        b.className = prioClass(lvl);
-        b.textContent = prioText(lvl);
-        onSet(c, i, lvl);
+        const nv = nextPriority(c.priorities[i] ?? 3);
+        c.priorities[i] = nv;
+        b.className = prioClass(nv);
+        b.innerHTML = prioCelda(nv, lvl, pas);
+        b.setAttribute("aria-label", label(nv));
+        onSet(c, i, nv);
       });
       td.append(b);
       tr.append(td);
