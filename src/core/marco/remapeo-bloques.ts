@@ -135,11 +135,12 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
   // El motor de obras (autonomía, tramo 6, systems/obras-grandes.ts): los vetos [casilla, hasta] y cada obra abierta
   // [id, def, quien, etapas, e, sala, piso, paredes, unidad, hecho, total, avance, inicio, rc, rt, rk, fuera, marcadas,
   // parada, cavadas, dicha]: piso, paredes, las casillas de lo que falta (rc, en el orden de rt y rk), fuera y marcadas.
+  // Tramo 7: al final de la fila, muros (casillas) y aviso (un tick); "cu" son cuentas por obra, sin casillas.
   "obras-grandes": {
-    claves: ["v", "n", "es", "el", "ca", "he", "ve", "tj", "eg", "ob"],
+    claves: ["v", "n", "es", "el", "ca", "he", "ve", "tj", "eg", "ob", "cu"],
     f: (r, o) => {
       r.filas(o.ve, [0]);
-      r.filas(o.ob, [], [6, 7, 13, 16, 17], 21, "ob");
+      r.filas(o.ob, [], [6, 7, 13, 16, 17, 21], 23, "ob");
     },
   },
   // De quién es cada marca (autonomía, tramo 1; `GameMap.deSistema`, sim.ts): las casillas marcadas por un sistema, en
