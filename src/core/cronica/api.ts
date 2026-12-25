@@ -15,7 +15,7 @@ export const enum HechoTipo {
   Fundacion = 0,
   Nacimiento = 1, // a = criatura; b = madre; n = padre (-1 si no se sabe)
   Muerte = 2, // a = difunto; n = causa (índice en CAUSAS de la crónica); b = responsable si hay
-  Llegada = 3, // migrante o visitante que se queda: a, s = clan. Sin a: visita de paso (s = clan, s2 = quiénes, n = cuántos)
+  Llegada = 3, // migrante o visitante que se queda: a, s = clan, n = LLEGADA_SIN_FUEGO si no había hoguera. Sin a: visita de paso (s = clan, s2 = quiénes, n = cuántos)
   Partida = 4, // visita que se va: s = clan, s2 = quiénes
   Pareja = 5, // a y b; n = 0 si ya llegaron juntos (fundadores)
   Descubrimiento = 6, // a = quien terminó la línea; b = quien tuvo la chispa si es otra persona; s = id del saber; s2 = la chispa (el porqué, escrita con el nombre de b o, si falta, de a); n = 1 si se recordó algo olvidado
@@ -34,6 +34,13 @@ export const enum HechoTipo {
 }
 
 /** Un hecho de la historia. Compacto: los textos se arman al leer, con la lengua y las gramáticas. */
+/**
+ * Cimiento 16: en una llegada de quien se queda (con `a`), `n` vale esto si al anotarla no había ninguna hoguera
+ * encendida; la frase entonces no dice "siguiendo el humo" ni "junto al fuego". Sin `n` (o en una partida vieja), como
+ * siempre.
+ */
+export const LLEGADA_SIN_FUEGO = 0;
+
 export interface Hecho {
   t: number; // tick
   k: HechoTipo;

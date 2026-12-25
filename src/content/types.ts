@@ -275,9 +275,18 @@ export interface EventoPlantilla {
   primeraVez?: { titulo?: string; texto?: string; cronica?: string };
   /**
    * Textos para cuando la colonia no tiene ninguna hoguera encendida (cimiento 16: el texto no habla de un fuego que no
-   * existe). Lo que falte, igual que siempre. `primeraVez` manda sobre esto.
+   * existe). Lo que falte, igual que siempre. `primeraVez` manda sobre esto. `opciones`, por índice de la opción en
+   * `opciones` (su texto se elige al salir la carta; su resultado y su crónica, al elegirla, con la hoguera de ese
+   * momento). `etiquetas`: el ánimo que dice "junto al fuego" cambia de etiqueta (misma cifra y días: solo el texto).
    */
-  sinFuego?: { titulo?: string; texto?: string; causa?: string; cronica?: string };
+  sinFuego?: {
+    titulo?: string;
+    texto?: string;
+    causa?: string;
+    cronica?: string;
+    opciones?: Readonly<Record<number, { texto?: string; resultado?: string; cronica?: string }>>;
+    etiquetas?: Readonly<Record<string, string>>;
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -126,6 +126,51 @@ describe("contenido: eventos de la era 1", () => {
     for (const e of EVENTOS_ERA1) expect(e.id).toMatch(/^[a-z0-9_]+$/);
   });
 
+  /**
+   * Cimiento 16 (ramas fuego-texto y fuego-texto-2): una plantilla que puede salir sin hoguera encendida no habla de un
+   * fuego que no existe. Se arma lo que la colonia leería sin hoguera (primeraVez, si no sinFuego, si no lo de siempre;
+   * opciones, resultados, crónicas y etiquetas de ánimo) y nada nombra el fuego. Las que pueden salir en la era 1 (las del
+   * paso al Bronce salen con el horno de fundir ya en pie: su humo existe).
+   */
+  it("cimiento 16: sin hoguera encendida, ninguna plantilla habla de fuego", () => {
+    const FUEGO_RE = /\b(fuegos?|hogueras?|humos?|brasas?|lumbre|fogatas?|rescoldos?)\b/i;
+    // Donde el fuego es metáfora o es el tema mismo de la carta (no "un fuego que no existe").
+    const PERMITIDO: Readonly<Record<string, readonly string[]>> = {
+      arrebato_inicio: ["Un fuego en las manos"], // el arrebato del artista
+      era_crisis_fuego: ["*"], // la crisis es que el combustible no alcanza: el fuego es el tema
+      // "No había fuego" lo dice justamente sin él.
+      social_noche_de_cuentos: ["No había fuego"],
+    };
+    const errs: string[] = [];
+    const todas = [...EVENTOS_ERA1, ...ERAS_CONTENT.EVENTOS_ERAS.filter((e) => e.eras.includes(1))];
+    for (const e of todas) {
+      const ok = PERMITIDO[e.id] ?? [];
+      if (ok.includes("*")) continue;
+      const sf = e.sinFuego;
+      const pv = e.primeraVez;
+      const et = (l: string) => sf?.etiquetas?.[l] ?? l;
+      const textos: [string, string][] = [
+        ["título", sf?.titulo ?? e.titulo],
+        ["texto", sf?.texto ?? e.texto],
+        ["causa", sf?.causa ?? e.causa],
+        ["crónica", sf?.cronica ?? e.cronica],
+        ...((pv ? [["título 1.ª", pv.titulo ?? ""], ["texto 1.ª", pv.texto ?? ""], ["crónica 1.ª", pv.cronica ?? ""]] : []) as [string, string][]),
+        ...(e.efectos ?? []).flatMap((f): [string, string][] => (f.tipo === "animo" ? [["ánimo", et(f.etiqueta)]] : [])),
+      ];
+      for (const [i, o] of (e.opciones ?? []).entries()) {
+        const so = sf?.opciones?.[i];
+        textos.push([`opción ${i}`, so?.texto ?? o.texto], [`resultado ${i}`, so?.resultado ?? o.resultado], [`crónica ${i}`, so?.cronica ?? o.cronica ?? ""]);
+        for (const f of o.efectos) if (f.tipo === "animo") textos.push([`ánimo ${i}`, et(f.etiqueta)]);
+      }
+      for (const [k, t] of textos) {
+        let limpio = t;
+        for (const x of ok) limpio = limpio.split(x).join("");
+        if (FUEGO_RE.test(limpio)) errs.push(`${e.id} ${k}: «${t}»`);
+      }
+    }
+    expect(errs).toEqual([]);
+  });
+
   it("textos dentro de los límites y variables bien formadas", () => {
     const errs: string[] = [];
     for (const e of EVENTOS_ERA1) {
@@ -150,6 +195,16 @@ describe("contenido: eventos de la era 1", () => {
             errs.push(...lengthError(t, lim, `${w} ${k} (sin fuego)`), ...variableErrors(t, roles, `${w} ${k} sin fuego`));
             if (/fuego|hoguera|humo|brasa/i.test(t.replace("No había fuego", ""))) errs.push(`${w}: el texto sin fuego habla de fuego: «${t}»`);
           }
+        for (const [k, so] of Object.entries(sf.opciones ?? {})) {
+          if (!e.opciones?.[Number(k)]) errs.push(`${w}: sinFuego.opciones[${k}] no es una opción`);
+          if (so.texto) errs.push(...lengthError(so.texto, LIMITES.opcion, `${w} opción ${k} (sin fuego)`), ...variableErrors(so.texto, roles, `${w} opción ${k} sin fuego`));
+          for (const t of [so.resultado, so.cronica]) if (t) errs.push(...lengthError(t, LIMITES.resultado, `${w} resultado ${k} (sin fuego)`), ...variableErrors(t, roles, `${w} resultado ${k} sin fuego`));
+        }
+        const animos = [...(e.efectos ?? []), ...(e.opciones ?? []).flatMap((o) => o.efectos)].flatMap((f) => (f.tipo === "animo" ? [f.etiqueta] : []));
+        for (const [de, a] of Object.entries(sf.etiquetas ?? {})) {
+          if (!animos.includes(de)) errs.push(`${w}: sinFuego.etiquetas «${de}» no es la etiqueta de ningún ánimo`);
+          errs.push(...lengthError(a, LIMITES.etiquetaAnimo, `${w} etiqueta (sin fuego)`));
+        }
       }
       // Lo que se repite no dice "primera": eso va en primeraVez (REV-P2).
       if (e.enfriamiento > 0 && !e.condiciones.some((c) => "noOcurrio" in c && c.dias === undefined && c.noOcurrio === e.id))
