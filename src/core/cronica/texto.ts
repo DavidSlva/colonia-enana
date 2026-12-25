@@ -2155,6 +2155,7 @@ export class Lector {
         : h.k === "clan" ? (abierto ? H.H_CLAN_SIGUE : H.H_CLAN_FIN)
         : h.k === "desgracia" ? (abierto ? H.H_DESGRACIA_SIGUE : H.H_DESGRACIA_FIN)
         : h.k === "sociedad" ? (abierto ? H.H_SOCIEDAD_SIGUE : H.H_SOCIEDAD_FIN)
+        : h.k === "caos" ? (abierto ? H.H_DESGRACIA_SIGUE : null)
         : abierto ? H.H_PERSONA_SIGUE : H.H_PERSONA_FIN;
       if (L) out.push(fill(pick(L), v));
     }

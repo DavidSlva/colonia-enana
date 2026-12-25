@@ -34,7 +34,7 @@ export const HILOS_POR_CAPITULO = 3;
 /** Peso mínimo de un hilo menor (un par de hechos notables). */
 const PESO_MENOR = 60;
 
-export type HiloK = "bestia" | "persona" | "hambre" | "clan" | "desgracia" | "sociedad";
+export type HiloK = "bestia" | "persona" | "hambre" | "clan" | "desgracia" | "sociedad" | "caos";
 
 export interface ContextoHilos {
   /** Hambrunas: desde, hasta (Infinity si sigue) y su clave. */
@@ -201,6 +201,9 @@ export function clavesDe(st: HechoStore, cx: ContextoHilos, r: number): string[]
       if (s) out.push(`clan:${s}`);
       break;
     default: {
+      // Los sucesos que abren y cierran (caos/sorpresas.ts): s = "caos:<familia>[:cierra]", n = tick de apertura.
+      const sorpresa = /^caos:(suda|gran|caravana|pieza)(?::|$)/.exec(s);
+      if (sorpresa && st.n[r] !== NONE) out.push(`caos:${sorpresa[1]}:${st.n[r]}`);
       if (s.startsWith("bestia:")) {
         const n = bestiaEn(cx, x);
         if (n) out.push(`bestia:${n}`);
@@ -297,7 +300,7 @@ export function hilosDelCapitulo(
       // Una persona es hilo solo si muere en el capítulo (por algo que no es el hambre: esa la cuenta su hambruna);
       // tres cosas sueltas de alguien no hacen una historia. Lo demás, con dos hechos.
       if (k === "persona" && !muertoEn(key, rows)) continue;
-      if (k !== "persona" && rows.length < 2) continue;
+      if (k !== "persona" && k !== "caos" && rows.length < 2) continue;
       // Lo mismo muchas veces (cien llegadas, cien tratos) pesa poco más que dos: pesa la variedad y la sangre.
       let w = 0;
       const veces = new Map<string, number>();
@@ -349,7 +352,8 @@ export function hilosDelCapitulo(
     const cerrado =
       (k === "persona" && muertoEn(best, rows)) ||
       (k === "hambre" && rows.some((r) => st.k[r] === HechoTipo.Hambre && st.n[r] > 0)) ||
-      (k === "bestia" && rows.some((r) => /^bestia:(muere|restos|caza)/.test(st.getStr(st.s[r]) ?? "")));
+      (k === "bestia" && rows.some((r) => /^bestia:(muere|restos|caza)/.test(st.getStr(st.s[r]) ?? ""))) ||
+      (k === "caos" && rows.some((r) => (st.getStr(st.s[r]) ?? "").endsWith(":cierra")));
     out.push({ key: best, k, quien, p, rows, antes: antesN, despues, peso: bw, cerrado });
   }
   return out;

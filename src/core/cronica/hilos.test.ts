@@ -122,6 +122,25 @@ describe("contar por hilos", () => {
     expect(txt).toMatch(/volvería|seguía rondando|cuándo volvería|todavía andaba cerca/);
   });
 
+  it("los sucesos que abren y cierran (caos/sorpresas.ts) se cuentan juntos, de la apertura al cierre", () => {
+    const sim = partida(6);
+    const cr = cronicaOf(sim)!;
+    dias(sim, 2);
+    const t0 = sim.tick;
+    cr.record({ t: t0, k: HechoTipo.Otro, i: 2, s: "caos:suda", n: t0, x: "La pared del nivel 2 empezó a sudar." });
+    dias(sim, 4);
+    cr.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "prueba:otra", x: "Algo sin relación pasó en la boca." });
+    dias(sim, 4);
+    cr.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "caos:suda:cierra", n: t0, x: "La pared reventó y el agua bajó." });
+    dias(sim, 1);
+    const ch = cr.chapters().at(-1)!;
+    const ps = cr.relato(ch.id).paragraphs.map((p) => p.text);
+    const p = ps.find((q) => q.includes("empezó a sudar"));
+    expect(p).toBeDefined();
+    expect(p).toContain("reventó");
+    expect(p).not.toContain("sin relación");
+  });
+
   it("lo de importancia máxima nunca queda fuera del Relato, aunque el año esté lleno", () => {
     const sim = partida(3);
     const cr = cronicaOf(sim)!;
