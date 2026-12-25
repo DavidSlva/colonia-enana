@@ -12,7 +12,7 @@ import { stoneAgeOf } from "./systems/stoneage";
 import { vistaOf, OBJ_ESTANTES, OBJ_VASIJAS, OBJ_HORNO } from "./systems/vista";
 import { stateHash } from "./hash";
 import { saveSim, loadSim } from "./save";
-import { perfLimit } from "./testing/perf";
+import { perfLimit, mejorDe } from "./testing/perf";
 
 type Ob = NonNullable<ReturnType<typeof obrasOf>>;
 const fresh = (ob: Ob, a: number) => (ob as unknown as { fresh(a: number): void }).fresh(a);
@@ -135,10 +135,14 @@ describe("calidad de los cuartos (regla 6)", () => {
     const pos = sim.map.idx(11, 11, 1);
     ob.calidad(pos);
     const N = 2000;
-    const t0 = performance.now();
-    for (let k = 0; k < N; k++) ob.calidad(pos);
-    const ms = (performance.now() - t0) / N;
-    expect(ms).toBeLessThan(perfLimit(0.05));
+    // Si la máquina cargada frena la tanda, hasta tres tandas iguales y cuenta la mejor media (COSTO-01).
+    const tope = perfLimit(0.05);
+    const { ms } = mejorDe({ ms: tope }, () => {
+      const t0 = performance.now();
+      for (let k = 0; k < N; k++) ob.calidad(pos);
+      return { ms: (performance.now() - t0) / N };
+    });
+    expect(ms).toBeLessThan(tope);
   });
 });
 
