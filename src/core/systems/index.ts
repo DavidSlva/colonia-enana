@@ -118,6 +118,7 @@ import {
 import { installMercado } from "../mercado";
 import { installHondo } from "../hondo";
 import { installLiga } from "../mercado/liga";
+import { installTren } from "../tren";
 export { SystemsState } from "./state";
 export { SYSTEMS_SAVE_VERSION } from "./control";
 export { NUM_SKILLS, SKILL_MINERIA, SKILL_AGRICULTURA, SKILL_CONSTRUCCION, ACTIVE_SKILLS, JOB_BURY, JOB_FORAGE, skillOfMark } from "./worktypes";
@@ -239,6 +240,8 @@ export interface RegisterOptions {
   oficiosCriaturas?: false;
   /** La colonia que cava sola (cava.ts, 2026-12-24): false = no baja ni abre salas sola (pruebas que miden lo de antes). */
   cava?: false;
+  /** Fase 11, tramo 11e: false no instala el tren ni el telégrafo (src/core/tren; la prueba de la huella lo compara). */
+  tren?: false;
   /** Fase 10, tramo 10e: false apaga la moneda, los mercaderes y la liga (la prueba de que sin ellos la huella es la de antes). */
   mercado?: false;
   /** Fase 10, tramo 10h: false apaga los sucesos raros y las cadenas de las eras (la prueba de que sin ellos la huella es la misma). */
@@ -533,5 +536,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 10, tramo 10h (src/core/edades/rarezas.ts): sucesos raros y cadenas de las eras. Al final de todo: solo oye lo
   // que publican los tramos 10a a 10g (`oirEdades`); su bloque "edades-rarezas" nace con el primer hecho oído.
   if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);
+  // Fase 11, tramo 11e (src/core/tren): tren, túneles de vapor y telégrafo; encadena los ganchos de la liga. Bloque "tren" solo con su saber.
+  if (opts.tren !== false) installTren(sim);
   return pf;
 }

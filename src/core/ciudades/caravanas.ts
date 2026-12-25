@@ -68,3 +68,12 @@ export const caminoHook = new WeakMap<object, (a: number, b: number, dias: numbe
 export function diasPorTunel(dias: number): number {
   return Math.max(1, Math.ceil(dias / 2));
 }
+
+/**
+ * Fase 11, tramo 11e (src/core/tren): encadena otro gancho de días sobre el que ya hay (el de los caminos de túnel de
+ * la 10e), sin romperlo: `f` recibe los días crudos y lo que da el anterior (o los crudos si no hay ninguno).
+ */
+export function encadenarCamino(sim: object, f: (a: number, b: number, dias: number, antes: number) => number): void {
+  const base = caminoHook.get(sim);
+  caminoHook.set(sim, (a, b, d) => f(a, b, d, base ? base(a, b, d) : d));
+}

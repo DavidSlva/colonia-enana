@@ -146,3 +146,23 @@ export function causaCartas(dias: number, leen: boolean, label: string): CausaAp
   if (d <= 0) return null;
   return { k: "distancia", label, v: Math.min(d, Math.trunc(d / 2) + (leen ? 2 : 0)) };
 }
+
+/**
+ * Fase 11, tramo 11e (src/core/tren): encadena otras causas del apego sobre las que ya hay (las de la liga de la 10e),
+ * sin romperlas: `f` recibe las causas del anterior y devuelve las suyas, que se suman.
+ */
+export function encadenarApego(sim: object, f: (ciudad: number, dias: number, antes: readonly CausaApego[]) => CausaApego[]): void {
+  const base = apegoExtra.get(sim);
+  apegoExtra.set(sim, (c, dias) => {
+    const antes = base ? base(c, dias) : [];
+    return [...antes, ...f(c, dias, antes)];
+  });
+}
+
+/** El telégrafo devuelve lo que todavía resta la distancia (después de lo que ya devolvieron las cartas). */
+export function causaTelegrafo(dias: number, antes: readonly CausaApego[], label: string): CausaApego | null {
+  let ya = 0;
+  for (const x of antes) if (x.k === "distancia" && x.v > 0) ya += x.v;
+  const v = pesoDistancia(dias) - ya;
+  return v > 0 ? { k: "distancia", label, v } : null;
+}
