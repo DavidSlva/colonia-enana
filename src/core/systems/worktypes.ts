@@ -121,6 +121,8 @@ export interface CustomJob {
   complete(id: number, target: number, a: number): void;
   /** Etiqueta para la ficha: trabajando o caminando hacia el trabajo. */
   label(working: boolean): string;
+  /** Etiqueta según la casilla (los quehaceres: dónde barre y por qué); si falta, `label`. */
+  labelAt?(working: boolean, target: number): string;
   /** La cuadrilla N1 (n1.ts) también lo toma (sin esto, solo los N0: cazar, cocinar y lo de un módulo). */
   n1?: boolean;
 }
@@ -128,7 +130,7 @@ export interface CustomJob {
 /** ¿El trabajo se hace parado sobre su casilla (entierro, cocinar, tallar)? */
 export function worksOnTile(kind: number): boolean {
   if (kind >= JOB_ALLANAR && kind <= JOB_ARREGLAR) return true; // 10b: carros y caminos, parados sobre la casilla
-  return kind === JOB_BURY || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_COCER || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO || kind === JOB_ARMAR_CURA || isFarmJob(kind);
+  return kind === JOB_BURY || kind === JOB_BARRER || kind === JOB_ORDENAR || kind === JOB_COOK || kind === JOB_CARVE || kind === JOB_COCER || kind === JOB_FUEL || kind === JOB_JERGON || kind === JOB_TALLADO || kind === JOB_ARMAR_CURA || isFarmJob(kind);
 }
 
 /** ¿El trabajo sale de una marca del mapa (Mark.Dig … Mark.Grabar) y depende de ella? */
@@ -152,6 +154,7 @@ export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_ATENDER) return SKILL_MEDICINA;
   if (mark === JOB_LLEVAR || mark === JOB_ARMAR_CURA) return SKILL_CONSTRUCCION;
   if (mark === JOB_DEFENSA) return SKILL_CONSTRUCCION;
+  if (mark === JOB_BARRER || mark === JOB_ORDENAR) return SKILL_CONSTRUCCION; // los quehaceres: cuidar lo hecho
   if (mark === JOB_CARBONERA) return SKILL_CONSTRUCCION; // 10a: cuidar la carbonera
   if (mark === JOB_FUNDIR || mark === JOB_SOPLAR) return SKILL_ARTESANIA; // 10a: fundir y soplar el fuelle
   if (mark === JOB_FUERZA) return SKILL_CONSTRUCCION;
@@ -250,3 +253,10 @@ export const JOB_OBRA_GREMIO = 133;
  * cantera para quien picó la roca. Número alto (los demás tramos agregan trabajos en paralelo).
  */
 export const JOB_ACARREO = 150;
+/**
+ * Los quehaceres (systems/quehaceres.ts; decisión "Trabajo diario: dos canteras y los quehaceres" del 2026-12-25):
+ * barrer una casilla de sala o de losa con polvo y ordenar el almacén. Obras (construcción: cuidar lo hecho); parados
+ * sobre la casilla. Los crea y valida el módulo de los quehaceres. Números altos (los demás agregan en paralelo).
+ */
+export const JOB_BARRER = 165;
+export const JOB_ORDENAR = 166;

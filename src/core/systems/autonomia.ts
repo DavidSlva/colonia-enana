@@ -245,17 +245,17 @@ export class Autonomia3 {
     const c = this.comer();
     if (this.paradas.has("comer")) {
       // Tramo 4: Comer parada: ni sala del huerto ni su bajada; la cantera sigue por su cuenta.
-      if (cv?.abierta(SalaTipo.Cantera)) return null;
+      if (cv?.canteraLlena()) return null;
       return this.cantera3({ ...c, plantar: false, faltan: 0 }, false);
     }
     // Primero (tramo 4): Materiales subida por encima de Comer, y sin hambre, la cantera va antes que el huerto.
-    if (this.rango("piedra") < this.rango("comer") && c.dias * 2 >= this.metaDias() && !cv?.abierta(SalaTipo.Cantera)) {
+    if (this.rango("piedra") < this.rango("comer") && c.dias * 2 >= this.metaDias() && !cv?.canteraLlena()) {
       const ca = this.cantera3(c, false);
       if (ca) return ca;
     }
     const libres = c.plantar ? this.sueloDeSalas().length : 0;
     // Hay suelo del huerto esperando y no hay piedra para plantarlo: primero la cantera.
-    if (libres > 0 && Math.floor(sim.stock.stone) < FARM_COST * 2 && !cv?.abierta(SalaTipo.Cantera)) {
+    if (libres > 0 && Math.floor(sim.stock.stone) < FARM_COST * 2 && !cv?.canteraLlena()) {
       const ca = this.cantera3(c, false);
       if (ca) return ca;
     }
@@ -275,7 +275,7 @@ export class Autonomia3 {
         };
       }
     }
-    if (cv?.abierta(SalaTipo.Cantera)) return null;
+    if (cv?.canteraLlena()) return null;
     return this.cantera3(c, false);
   }
 
