@@ -85,9 +85,6 @@ export const NO_TICKS = 1200 * 15;
 export const GRADOS_PARA_CAMBIAR = 2;
 
 /** Textos de las salas equipadas. */
-/** "a" con el artículo de la sala: "al dormitorio", "a la despensa" (nunca "a el"). */
-const aLa = (sala: string): string => (sala.startsWith("el ") ? `al ${sala.slice(3)}` : `a ${sala}`);
-
 export const SALAS = {
   tramo: ["pelado", "sencillo", "cuidado", "digno"] as const,
   /** Lo que da cada tramo del comedor (la línea "Da"). */
@@ -132,8 +129,6 @@ export const SALAS = {
   causaViejo: "con cosas de antes",
   causaBello: (que: string) => `bello: ${que}`,
   // La barra y la ficha.
-  tallando: (quien: string, que: string, sala: string) => `${quien} talla ${que} para ${sala}.`,
-  lleva: (quien: string, que: string, sala: string) => `${quien} lleva ${que} ${aLa(sala)}.`,
   puesta: (que: string, sala: string, tramo: string) => `${que} ya está en ${sala}: queda ${tramo}.`,
   cambiada: (nueva: string, vieja: string) => `Cambian ${vieja} por ${nueva}; la vieja se desarma y vuelve la mitad de la piedra.`,
   noMejor: (que: string) => `${que} no salió mejor que la que hay: la desarman y vuelve la mitad de la piedra.`,
@@ -167,13 +162,11 @@ export const SALAS = {
     [SalaTipo.Despensa]: "Despensa",
   } as Readonly<Partial<Record<number, string>>>,
   /** Lo que queda afuera y se muda a su sala (parte 2). */
-  muda: (quien: string, que: string, sala: string) => `${quien} lleva ${que} ${aLa(sala)}.`,
   mudada: (que: string, sala: string) => `${que} ya está en ${sala}.`,
   labelMudar: (w: boolean) => (w ? "Acomoda lo suyo en su sala" : "Lleva algo a su sala"),
   /** El rincón de tallado que se muda al taller con su lámpara. */
   rincon: { nombre: "rincón de tallado", art: "el" as const },
   /** Máxima libertad: alguien con carácter agrega algo suyo ("un arcón tallado"). */
-  suyo: (quien: string, que: string) => `${quien} talla ${que} a su gusto para su dormitorio.`,
   suyoPuesto: (quien: string, que: string) => `${quien} dejó ${que}, tallado a su gusto, en su dormitorio.`,
   suyoTarjeta: (quien: string) => `tallado a gusto de ${quien}`,
 };
