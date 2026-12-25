@@ -116,6 +116,23 @@ export interface Dificultad {
    * herida con plazo o la fiebre.
    */
   muerteEnLance: boolean;
+  /**
+   * Caos en tres (David, 2026-12-25, "Vamos con las 3"). ¿Una mordida grave que nadie lavó ni atendió en
+   * `MORDIDA_HORAS` (enfermeria/muerte.ts) pasa a herida de muerte con su carta y su plazo, como el corte que se desangra?
+   * Solo Desquiciado.
+   */
+  mordidaMata: boolean;
+  /**
+   * Caos en tres: ¿la Hierba de la herida resta en proporción (la mitad del riesgo de complicarse) en lugar de 10 puntos
+   * fijos? Con 10 fijos, una herida grave de un adulto (6 %) nunca se complicaba. Solo Desquiciado.
+   */
+  hierbaEnProporcion: boolean;
+  /**
+   * Caos en tres (David, 2026-12-25, "Sí, me interesa que tambien pueda matar"): ¿un mal agravado que NADIE atendió puede
+   * matar también a un adulto sano (no solo al débil)? Misma vía (`Muertes.desenlaceMal`), con su aviso en la carta del
+   * agravado. Solo Desquiciado.
+   */
+  malMataSano: boolean;
 }
 
 export const DIFICULTADES: readonly Dificultad[] = [
@@ -154,6 +171,9 @@ export const DIFICULTADES: readonly Dificultad[] = [
     desangra: false,
     primeraVisitaHiere: false,
     muerteEnLance: false,
+    mordidaMata: false,
+    hierbaEnProporcion: false,
+    malMataSano: false,
   },
   {
     id: "clasico",
@@ -191,6 +211,9 @@ export const DIFICULTADES: readonly Dificultad[] = [
     desangra: false,
     primeraVisitaHiere: true,
     muerteEnLance: false,
+    mordidaMata: false,
+    hierbaEnProporcion: false,
+    malMataSano: false,
   },
   {
     id: "caotico",
@@ -228,6 +251,9 @@ export const DIFICULTADES: readonly Dificultad[] = [
     desangra: true,
     primeraVisitaHiere: true,
     muerteEnLance: true,
+    mordidaMata: true,
+    hierbaEnProporcion: true,
+    malMataSano: true,
   },
 ];
 
@@ -294,6 +320,12 @@ export interface GuerraDificultad {
   subePct: number;
   /** % con que pesan la codicia y la ocasión en la meta (calmo casi nada; caótico el doble). */
   codiciaPct: number;
+  /**
+   * Tope de la codicia por lo que vieron, en puntos antes de `codiciaPct` (riqueza / `GANAS.riquezaPorPunto`). Caos en
+   * tres (David, 2026-12-25): Desquiciado 40 (antes 20, como los otros), así una colonia rica sigue dando ganas al crecer y
+   * la guerra llega; calmo y clásico, 20 (`GANAS.riquezaMax`).
+   */
+  riquezaMax: number;
   ocasionPct: number;
   /** % con que crece el peso de la guerra (calmo rápido: paces pronto; caótico lento: guerras largas). */
   pesoPct: number;
@@ -308,9 +340,9 @@ export interface GuerraDificultad {
 }
 
 export const GUERRA_POR_DIFICULTAD: Readonly<Record<DificultadId, GuerraDificultad>> = {
-  calmo: { subePct: 50, codiciaPct: 25, ocasionPct: 50, pesoPct: 200, avisoDias: 15, mudoSinEnviado: false, esperaEnviado: 3, receloCada: 30 },
-  clasico: { subePct: 100, codiciaPct: 100, ocasionPct: 100, pesoPct: 100, avisoDias: 10, mudoSinEnviado: true, esperaEnviado: 3, receloCada: 30 },
-  caotico: { subePct: 100, codiciaPct: 200, ocasionPct: 200, pesoPct: 50, avisoDias: 6, mudoSinEnviado: true, esperaEnviado: 3, receloCada: 20 },
+  calmo: { subePct: 50, codiciaPct: 25, riquezaMax: 20, ocasionPct: 50, pesoPct: 200, avisoDias: 15, mudoSinEnviado: false, esperaEnviado: 3, receloCada: 30 },
+  clasico: { subePct: 100, codiciaPct: 100, riquezaMax: 20, ocasionPct: 100, pesoPct: 100, avisoDias: 10, mudoSinEnviado: true, esperaEnviado: 3, receloCada: 30 },
+  caotico: { subePct: 100, codiciaPct: 200, riquezaMax: 40, ocasionPct: 200, pesoPct: 50, avisoDias: 6, mudoSinEnviado: true, esperaEnviado: 3, receloCada: 20 },
 };
 
 /**

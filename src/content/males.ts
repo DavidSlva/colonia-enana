@@ -118,6 +118,8 @@ export const MALES_T = {
   reposo: { agravado: "Guarda cama por el mal", aislado: "Aislado para que no la pegue" },
   /** Por qué es débil (lo que dice la carta). */
   debil: { anciano: "es mayor", nino: "es muy chico", herido: "está herido" },
+  /** Desquiciado (caos en tres): el adulto sano que nadie atiende también puede morir; lo que dice la carta. */
+  sinCuidar: "si nadie lo cuida",
   /** La muerte: la frase entera, con cláusulas verdaderas. */
   muerte: {
     agravo: "el mal se le agravó y no cedió",
@@ -128,6 +130,7 @@ export const MALES_T = {
     edad: "A su edad, el mal pega más fuerte.",
     nino: "Era muy chico para aguantarlo.",
     herido: "Ya estaba herido y no tenía fuerzas.",
+    sano: "Era fuerte, pero sin nadie que lo cuidara el mal pudo más.",
   },
   brote: (malArt: string, anio: number) => `${malArt} del año ${anio}`,
   broteFin: (brote: string, n: number, muertos: number) =>

@@ -4,6 +4,7 @@
  * prenda de paz, la paz que se compra, lo que queda; guardar y seguir. Pruebas 1 (la razón es verdadera el día en que se
  * dice), 2 (lo que queda a 30 años), 3 (aviso y enviado antes del choque) y 6 (poco toque) del diseño, con semillas.
  */
+import { obrasOf } from "../systems/obras";
 import { describe, it, expect } from "vitest";
 import { Sim } from "../sim";
 import { registerSystems } from "../systems";
@@ -97,6 +98,9 @@ interface Corrida {
  */
 function escalada(seed: number, dif: DificultadId = "clasico", cut: number | null = null, max = 160): Corrida {
   let sim = game(seed, dif);
+  // Caos en tres (2026-12-25): la colonia pide sola la primera hoguera. Esta prueba es de antes y su partida no tenía
+  // fuego: el jugador le dice No (como el No de la carta, sin vencer en la prueba). Ni topes ni semilla cambian.
+  obrasOf(sim)!.hogNo = 2_000_000_000;
   days(sim, 6);
   const c = cercano(sim);
   agraviar(sim, c);

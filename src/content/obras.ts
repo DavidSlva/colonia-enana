@@ -518,6 +518,13 @@ export const PROPUESTA_HOGUERA = {
   texto: (a: string, nivel: string, n: number) =>
     `${a} y otros ${n - 1} duermen en ${nivel}, lejos de todo fuego. Quieren una hoguera ahí: calor y luz de noche. Cuesta piedra y hay que darle tallos cada día.`,
   causa: (n: number, nivel: string, d: number) => `${n} durmieron ${d} noches seguidas en ${nivel}, sin hoguera encendida ahí.`,
+  /** La primera (caos en tres, 2026-12-25): sin ningún fuego encendido en toda la colonia. */
+  tituloPrimera: (a: string) => `${a} pide el primer fuego`,
+  textoPrimera: (a: string, nivel: string, n: number) =>
+    `${a} y otros ${n - 1} pasan las noches en ${nivel} sin ningún fuego. Quieren una hoguera: calor, luz de noche y dónde guardar la comida cerca. Cuesta piedra y hay que darle tallos cada día.`,
+  causaPrimera: (n: number, d: number) => `${n} durmieron ${d} noches seguidas sin ningún fuego encendido en la colonia.`,
+  /** Máxima libertad: sin carta, la línea de la barra (la arman al día siguiente). */
+  solos: (a: string, nivel: string, causa: string) => `${a} pidió fuego para ${nivel}: mañana arman una hoguera. ${causa}`,
   opciones: ["Sí", "Mover", "No"] as readonly string[],
   si: (a: string) => `Arman la hoguera que pidió ${a}.`,
   sinPiedra: (n: number) => `Falta piedra para la hoguera: la arman cuando haya ${n}.`,

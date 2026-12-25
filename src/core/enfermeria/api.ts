@@ -53,6 +53,16 @@ export const PIDE: Readonly<Record<ClaseHerida, Tratamiento>> = {
 
 /** Una mordida sin lavar se complica el doble (E7): factor en % sobre `empeoraPct`. */
 export const MORDIDA_COMPLICA_PCT = 200;
+/**
+ * La Hierba de la herida sobre el % de complicarse de una herida grave (fase 5: "−10 complicaciones"). Caos en tres
+ * (2026-12-25, solo Desquiciado, `Dificultad.hierbaEnProporcion`): resta la mitad, como mucho los mismos 10 puntos, así la
+ * herida grave de un adulto (6 %) se complica todavía un 3 % (antes, 0) y la de un anciano no queda más a salvo que antes.
+ */
+export const HIERBA_HERIDA = { puntos: 10, proporcionPct: 50 } as const;
+export function conHierba(base: number, proporcion: boolean): number {
+  if (!proporcion) return Math.max(0, base - HIERBA_HERIDA.puntos);
+  return Math.max(0, base - Math.min(HIERBA_HERIDA.puntos, Math.floor((base * HIERBA_HERIDA.proporcionPct) / 100)));
+}
 /** Un hueso sin tablilla tarda el doble en sanar (E7), en %. */
 export const HUESO_SIN_TABLILLA_PCT = 200;
 

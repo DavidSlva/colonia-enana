@@ -27,7 +27,7 @@ import { EVENTOS_ERA1 } from "../../content/events-era1";
 import { EVENTOS_ASENTAMIENTO } from "../../content/asentamiento";
 import { vistaGanchos } from "../systems/vista-ganchos";
 import type { Injury } from "./state";
-import type { ClaseHerida } from "../enfermeria/api";
+import { conHierba, type ClaseHerida } from "../enfermeria/api";
 
 const CAUSAS = new Map([...EVENTOS_ERA1, ...EVENTOS_ASENTAMIENTO].map((t) => [t.id, t.causa]));
 
@@ -102,7 +102,9 @@ export function woundInflicted(ctx: EventsCtx, p: number, reopened: boolean, ori
     const a = ctx.agentOf(p);
     if (a >= 0) vistaGanchos(ctx.sim)?.usar("hierba_herida", -1, ctx.sim.agents.pos[a]);
   }
-  let pct = reopened ? 100 : Math.max(0, WOUND.empeoraPct + (elder(ctx, p) ? WOUND.empeoraAnciano : 0) - herb);
+  // Caos en tres (2026-12-25): en Desquiciado la hierba resta en proporción (`conHierba`; lo dice la enfermería).
+  const base = WOUND.empeoraPct + (elder(ctx, p) ? WOUND.empeoraAnciano : 0);
+  let pct = reopened ? 100 : herb ? conHierba(base, heridasEnf.get(ctx.sim)?.hierbaEnProporcion?.() ?? false) : base;
   // Enfermería E2 (al final del archivo): la mordida se complica el doble (sin enfermería, nada cambia).
   const e2 = heridasEnf.get(ctx.sim);
   if (!reopened && e2?.pctComplica) pct = Math.min(100, e2.pctComplica(p, pct));
@@ -306,6 +308,8 @@ export interface HeridasEnfermeria {
   anotar?(p: number, inj: Injury, grave: boolean, nueva: boolean, clase: ClaseHerida | undefined, origen: string): void;
   /** E2: el % de complicarse de una herida recién hecha, según su clase (la mordida, el doble). */
   pctComplica?(p: number, pct: number): number;
+  /** Caos en tres: ¿la Hierba de la herida resta en proporción (`Dificultad.hierbaEnProporcion`)? */
+  hierbaEnProporcion?(): boolean;
 }
 const heridasEnf = new WeakMap<object, HeridasEnfermeria>();
 /** Lo llama la enfermería al instalarse (una por partida). */

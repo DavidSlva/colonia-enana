@@ -996,6 +996,56 @@ export class Cava {
   }
 
   /**
+   * Gancho puro para el motor de obras (decisión "Lo que se cava junto a una sala no la agranda", 2026-12-25): ¿abrir
+   * `celdas` (un hueco que sale del suelo `g`, como el nicho de obras.ts) junta, con alguna sala de la colonia de ese
+   * suelo, más de CONEXA_MAX casillas? Cuenta el suelo conexo de `g` (hasta el tope), lo que ya se va a abrir en el
+   * nivel y el hueco, como `buscarSala1`. Un suelo que no toca ninguna sala (lo cavaste tú, una caverna) no es asunto
+   * de la cava: false. No cambia nada. Costo: un recorrido de 25 casillas como mucho y, solo si se pasa, las salas del
+   * nivel.
+   */
+  juntaDeMas(g: number, celdas: readonly number[]): boolean {
+    const m = this.sim.map;
+    const W = m.w,
+      plane = W * m.h;
+    const z = Math.floor(g / plane);
+    if (z < 1) return false;
+    const suelo = (i: number) => m.tiles[i] === Tile.Open || m.tiles[i] === Tile.Farm;
+    if (!suelo(g)) return false;
+    const visto = new Set<number>([g]);
+    const cola = [g];
+    for (let h = 0; h < cola.length && visto.size <= CONEXA_MAX; h++) {
+      const i = cola[h];
+      const x = i % W,
+        y = Math.floor((i % plane) / W);
+      for (let d = 0; d < 4; d++) {
+        const xx = x + DX[d],
+          yy = y + DY[d];
+        if (xx < 0 || yy < 0 || xx >= W || yy >= m.h) continue;
+        const j = z * plane + yy * W + xx;
+        if (visto.has(j) || !suelo(j)) continue;
+        visto.add(j);
+        cola.push(j);
+      }
+    }
+    if (visto.size + this.pendiente(z, null) + celdas.length <= CONEXA_MAX) return false;
+    // ¿Ese suelo es de una sala (o la puerta de una sala sin abrir da a él)? Solo las salas de la colonia, no la bajada.
+    const sala = new Set<number>();
+    for (const s of this.salas) if (s.z === z && s.t !== SalaTipo.Escalera) for (const c of s.celdas) sala.add(c);
+    if (!sala.size) return false;
+    for (const i of cola) {
+      if (sala.has(i)) return true;
+      const x = i % W,
+        y = Math.floor((i % plane) / W);
+      for (let d = 0; d < 4; d++) {
+        const xx = x + DX[d],
+          yy = y + DY[d];
+        if (xx >= 0 && yy >= 0 && xx < W && yy < m.h && sala.has(z * plane + yy * W + xx)) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Gancho puro para la cava y el motor de obras (autonomía, tramo 2): el vano sin apoyo que dejarían abiertas las
    * casillas `celdas` (índices del mapa, todas de un nivel), contando el suelo de hoy alrededor y las columnas que
    * se dejen (`columnas`). No cambia nada. `mayor` > 0 pide columnas (`columnasPara`); ≥ 30, el derrumbe puede caer.
@@ -2280,6 +2330,7 @@ export function installCava(sim: Sim, st: SystemsState, pf: PathFinder): Cava {
       nivel: (z, out) => cv.nivel(z, out),
       enMarcha: () => cv.enMarcha(),
       mover: (p, to) => cv.mover(p, to),
+      juntaDeMas: (g, celdas) => cv.juntaDeMas(g, celdas),
     };
   // CAVA-03: ir a comer al comedor, lo que alegra comer ahí, el cementerio para los entierros y la tumba cavada.
   st.comerHook = (a) => cv.irAComer(a);

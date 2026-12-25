@@ -44,9 +44,10 @@ import { SKILL_ARTESANIA } from "../systems/worktypes";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { SECUELAS, type SecuelaTipo } from "../../content/defensa";
 import { CLASE_PIDE, DICE_E2, E6, MOMENTO_E2, NO_SUPO, SECUELA_E2 } from "../../content/enfermeria";
-import { FLUJO_ENFERMERIA, HUESO_SIN_TABLILLA_PCT, MORDIDA_COMPLICA_PCT, PIDE, PUNTOS, riesgoComplica, gradoDe, type ClaseHerida, type GradoAtencion, type Atencion, type Tratamiento } from "./api";
+import { FLUJO_ENFERMERIA, HUESO_SIN_TABLILLA_PCT, MORDIDA_COMPLICA_PCT, PIDE, PUNTOS, riesgoComplica, conHierba, gradoDe, type ClaseHerida, type GradoAtencion, type Atencion, type Tratamiento } from "./api";
 import type { Lugar, Tratamiento0 } from "./atencion";
 import { claseDeOrigen } from "./clases";
+import { dificultadDeSim } from "./muerte";
 
 const DIA = TICKS_PER_DAY;
 
@@ -521,8 +522,8 @@ export class Tratamientos {
     if (i.f !== undefined && ev) pct = feverRisk(ev.ctx, p).pct;
     else if (i.g >= 1) {
       const viejo = (sim.people?.lifeStage?.(p) ?? 1) === 2;
-      let base = WOUND.empeoraPct + (viejo ? WOUND.empeoraAnciano : 0) - (sim.saber?.unlocked("curar") ? 10 : 0);
-      base = Math.max(0, base);
+      let base = WOUND.empeoraPct + (viejo ? WOUND.empeoraAnciano : 0);
+      if (sim.saber?.unlocked("curar")) base = conHierba(base, dificultadDeSim(sim).hierbaEnProporcion);
       if (i.k === "mordida") base = this.pctAlMirar(p, this.pctComplica(p, base));
       pct = riesgoComplica(base, a ? a.puntos : null);
     }

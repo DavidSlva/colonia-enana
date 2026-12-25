@@ -776,6 +776,9 @@ describe("el corro es junto al fuego; los textos dicen lo que hay (REV6A-06)", (
     const sim = new Sim({ w: 64, h: 64, d: 4, seed: 3, colonists: 10 });
     registerSystems(sim, { events: false });
     const ob = obrasOf(sim)!;
+    // Caos en tres (2026-12-25): la colonia pide sola la primera hoguera. Esta prueba es de antes y su partida no tenía
+    // fuego: el jugador le dice No (como el No de la carta, sin vencer en la prueba). Ni topes ni semilla cambian.
+    ob.hogNo = 2_000_000_000;
     const sa = stoneAgeOf(sim)!;
     expect(sa.hearthPos.length).toBe(0);
     const dijo = new Map<string, number>();

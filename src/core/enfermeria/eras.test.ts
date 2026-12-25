@@ -4,6 +4,7 @@
  * era no exista, la mano de bronce, la casa de curar y el libro del que cura. Guardar y seguir, determinismo y que sin
  * E6 en juego nada cambia.
  */
+import { obrasOf } from "../systems/obras";
 import { describe, expect, it } from "vitest";
 import { Sim } from "../sim";
 import { registerSystems } from "../systems";
@@ -253,6 +254,9 @@ describe("E6 · la sangría y su desmentida", () => {
 describe("E6 · prótesis, casa de curar y libro", () => {
   it("el cojo recibe su pata de roble y anda sin muleta (se ve)", () => {
     const sim = partida();
+    // Caos en tres (2026-12-25): la colonia pide sola la primera hoguera. Esta prueba es de antes y su partida no tenía
+    // fuego: el jugador le dice No (como el No de la carta, sin vencer en la prueba). Ni topes ni semilla cambian.
+    obrasOf(sim)!.hogNo = 2_000_000_000;
     correr(sim, DIAS_RED * DIA);
     const e = enfermeriaOf(sim)!;
     const p = sim.agents.nameId[0];
@@ -272,6 +276,9 @@ describe("E6 · prótesis, casa de curar y libro", () => {
 
   it("la mano de bronce (Hierro, dada): la cuela quien sabe fundir, de un lingote de bronce", () => {
     const sim = partida();
+    // Caos en tres (2026-12-25): la colonia pide sola la primera hoguera. Esta prueba es de antes y su partida no tenía
+    // fuego: el jugador le dice No (como el No de la carta, sin vencer en la prueba). Ni topes ni semilla cambian.
+    obrasOf(sim)!.hogNo = 2_000_000_000;
     correr(sim, DIAS_RED * DIA);
     const e = enfermeriaOf(sim)!;
     const p = sim.agents.nameId[0];

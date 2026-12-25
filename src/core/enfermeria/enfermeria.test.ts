@@ -257,6 +257,9 @@ describe("Enfermería temprana (David, 2026-12-24: \"No los veo construyendo enf
   it("con techo y comida, la colonia pide el rincón y la cama antes del primer herido, aunque nadie sepa curar", () => {
     for (const seed of [2026, 7]) {
       const sim = partida(seed);
+      // Caos en tres (2026-12-25): la colonia pide sola la primera hoguera. Esta prueba es de antes y su partida no tenía
+      // fuego: el jugador le dice No (como el No de la carta, sin vencer en la prueba). Ni topes ni semilla cambian.
+      obrasOf(sim)!.hogNo = 2_000_000_000;
       const e = enfermeriaOf(sim)!;
       correr(sim, TEMPRANO_DIA * DIA);
       expect(e.quiere, "no antes del día de la enfermería temprana").toBe(false);
