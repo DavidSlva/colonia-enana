@@ -997,7 +997,7 @@ export class Huertos {
     if (b.stage === Etapa.Pasado) f = f / 2;
     if (b.pest === Peste.Mosquilla && b.pStage === PesteEtapa.Brote) f = f / 2;
     if (green) f = (f * b.growth) / (2 * c.ciclo * 100);
-    const bonus = surcos(sim, sim.saber?.unlocked("huerto_rinde") ? 125 : 100);
+    const bonus = luzCultivo(sim, b.tiles[0], surcos(sim, sim.saber?.unlocked("huerto_rinde") ? 125 : 100));
     // CIE6-01: el limo de la crecida (agua-obras.ts) no da comida solo: la casilla con limo rinde la mitad más al
     // cosecharla. Solo en la vega (la superficie).
     const limo = this.limoTiles(b, b.reaped, b.reaped + n);
@@ -1860,4 +1860,14 @@ function surcos(sim: Sim, pct: number): number {
 export function ponerTanques(h: Huertos, comidaDia: () => number): void {
   const antes = h.foodPerDay.bind(h);
   h.foodPerDay = (season: number, withFallow = false, cared: Cuidado = true) => antes(season, withFallow, cared) + comidaDia();
+}
+
+/** Fase 11, tramo 11c (src/core/rayo): la lámpara de cultivo encendida junto al bancal (% de la cosecha; sin rayo, 100). */
+const luzCultivoHook = new WeakMap<Sim, (i: number) => number>();
+export function ponerLuzCultivo(sim: Sim, f: (i: number) => number): void {
+  luzCultivoHook.set(sim, f);
+}
+function luzCultivo(sim: Sim, i: number, pct: number): number {
+  const f = luzCultivoHook.get(sim);
+  return f && i !== undefined ? Math.floor((pct * f(i)) / 100) : pct;
 }

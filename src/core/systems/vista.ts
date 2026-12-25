@@ -1111,3 +1111,5 @@ OBJ_FUERA.push(OBJ_YUNQUE, OBJ_HORNO_BAJO, OBJ_HORNO_ALTO);
 OBJ_FUERA.push(90, 91, 92, 93, 94, 95, 96);
 /** Fase 11, tramo 11g (src/core/sellado los pone): tanque de agua (n = nivel 0..10), tanque de cultivo (n = cultivo, +4 enfermo), planta de aire (0 quieta, 1 trabaja, 2 cansada, 3 parada), puerta sellada (0 verde, 1 roja, 2 abierta), pozo de calor y sol de abajo (OBJ_INDUSTRIA 112 a 117). */
 OBJ_FUERA.push(112, 113, 114, 115, 116, 117);
+/** Fase 11, tramo 11c (src/core/rayo los pone; `OBJ_INDUSTRIA` 100 a 104): dinamo (n = 1 si da), jarras, caseta, lámpara y ventilador (n = 1 encendidos). */
+OBJ_FUERA.push(100, 101, 102, 103, 104);
