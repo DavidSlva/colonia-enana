@@ -304,9 +304,10 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // huella ya cambiaba en salas-1-fix sin caos en tres; detalle en docs/decisiones.md, entrada "salas-caos".
     // Salas equipadas, parte 2 (2026-12-25, rama salas-2): "Lo básico solos" equipa también el dormitorio (lámpara y
     // arcón), y al despertar en un dormitorio cavado manda su confort (lo vacío no castiga), así que la partida cambia a
-    // propósito otra vez; detalle en docs/decisiones.md, entrada de la parte 2.
+    // propósito otra vez; detalle en docs/decisiones.md, entrada de la parte 2. Unida con guardar-salas (las hogueras del
+    // día de las Grandes y las ranuras libres de la elaboración se guardan), cambian los bytes de esos bloques.
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [1692028501, 965466182, 3130850898];
+const HASHES_DE_HOY = [2557990049, 1885406393, 1622715668];
