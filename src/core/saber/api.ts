@@ -8,12 +8,19 @@
  * Todo en enteros. Los ids se guardan en partidas: agregar al final, nunca reordenar ni reutilizar.
  */
 
+import { ERAS_FUTURAS } from "../edades/api";
+import { ERAS_INDUSTRIA } from "../industria/api";
+
 /** Dominios del saber (docs/diseno.md, "Dominios"). */
 export const DOMINIOS = ["subsistencia", "materiales", "energia", "construccion", "salud", "transporte", "guerra", "instituciones", "pensamiento", "arcano"] as const;
 export type Dominio = (typeof DOMINIOS)[number];
 
-/** Eras. Solo las dos primeras se juegan en la fase 5. */
-export const ERAS = ["piedra_viva", "asentamiento", "bronce_runas"] as const;
+/**
+ * Eras, en orden. Las tres primeras desde la fase 5 y el Bronce jugable; crecen al final con las eras 4 a 6
+ * (`ERAS_FUTURAS` de edades/api.ts, tramo 10g) y las 7 a 9 (`ERAS_INDUSTRIA` de industria/api.ts, tramo 11h), rama
+ * `eras-jugables` (2026-12-25). Se guardan por índice: nunca se reordenan.
+ */
+export const ERAS = ["piedra_viva", "asentamiento", "bronce_runas", ...ERAS_FUTURAS, ...ERAS_INDUSTRIA] as const;
 export type EraId = (typeof ERAS)[number];
 
 /**

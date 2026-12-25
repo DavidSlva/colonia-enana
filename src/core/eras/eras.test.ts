@@ -21,10 +21,11 @@ import { newStrategy, strategyDay } from "../testing/estrategia";
 import { checkSaveResume, strategyCase } from "../testing/guardado";
 import { playEras, strategyPaso } from "../testing/eras";
 
+const CERO = Object.fromEntries(ERAS.map((e) => [e, 0])) as Record<EraId, number>;
 /** Doble simple del saber: cuenta claves por era y anota lo que se olvida. */
 class SaberDoble implements SaberApi {
-  known: Record<EraId, number> = { piedra_viva: 5, asentamiento: 4, bronce_runas: 0 };
-  total: Record<EraId, number> = { piedra_viva: 5, asentamiento: 10, bronce_runas: 6 };
+  known: Record<EraId, number> = { ...CERO, piedra_viva: 5, asentamiento: 4, bronce_runas: 0 };
+  total: Record<EraId, number> = { ...CERO, piedra_viva: 5, asentamiento: 10, bronce_runas: 6 };
   lost = 0;
   forgotten: { era: EraId; n: number }[] = [];
   has(): boolean {

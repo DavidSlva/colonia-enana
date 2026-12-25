@@ -28,26 +28,29 @@ import { TICKS_PER_DAY } from "../calendar";
 const SABERES_F11 = SABER_FUTURO.filter((s) => s.tramo?.startsWith("11"));
 
 describe("11·0 · los saberes de las eras 7 a 9 (datos sin abrir)", () => {
-  it("van al final de SABER_FUTURO, con ids únicos, ninguno indagable hoy, y lo que piden existe", () => {
-    expect(SABERES_F11.length).toBe(SABER_INDUSTRIA.length);
-    expect(SABERES_F11.length).toBeGreaterThanOrEqual(25);
-    expect(SABER_FUTURO.slice(SABER_FUTURO.length - SABER_INDUSTRIA.length)).toEqual(SABER_INDUSTRIA);
+  it("salieron de SABER_FUTURO al final de DESCUBRIMIENTOS (eras jugables), con ids únicos y lo que piden existe", () => {
+    // Eras jugables (2026-12-25, fila 11h): ya no son datos sin abrir; se indagan desde su era (lo del paso, una antes).
+    expect(SABERES_F11.length).toBe(0);
+    expect(SABER_INDUSTRIA.length).toBeGreaterThanOrEqual(25);
+    const ult = DESCUBRIMIENTOS.slice(DESCUBRIMIENTOS.length - SABER_INDUSTRIA.length);
+    expect(ult.map((d) => d.id)).toEqual(SABER_INDUSTRIA.map((s) => s.id));
     const hoy = new Set(DESCUBRIMIENTOS.map((d) => d.id));
-    const todos = new Set([...hoy, ...SABER_FUTURO.map((s) => s.id)]);
-    expect(todos.size).toBe(hoy.size + SABER_FUTURO.length);
-    for (const s of SABERES_F11) {
-      expect(hoy.has(s.id), s.id).toBe(false);
-      expect(ERA_DE_SABER_INDUSTRIA[s.era], s.id).toBeDefined();
+    expect(hoy.size).toBe(DESCUBRIMIENTOS.length);
+    for (const s of SABER_INDUSTRIA) {
+      expect(SABER_FUTURO.some((f) => f.id === s.id), s.id).toBe(false);
+      const d = DESCUBRIMIENTOS.find((x) => x.id === s.id)!;
+      expect(d.era, s.id).toBe(ERA_DE_SABER_INDUSTRIA[s.era]);
       expect(TRAMOS_INDUSTRIA).toContain(s.tramo);
-      expect(s.unlocks.length, s.id).toBeGreaterThan(0);
-      for (const r of s.requires ?? []) expect(todos.has(r), `${s.id} pide ${r}`).toBe(true);
+      // Las claves de la ficha que alguien lee (las otras, el tramo las mira por el id del saber: saber-eras.ts).
+      for (const k of d.unlocks) expect(s.unlocks.includes(k) || k === s.id, `${s.id}: ${k}`).toBe(true);
+      for (const r of s.requires ?? []) expect(hoy.has(r), `${s.id} pide ${r}`).toBe(true);
       expect(s.text.length, s.id).toBeLessThanOrEqual(120);
     }
   });
 
-  it("las eras 7 a 9 no están en ERAS y siguen a las de la fase 10", () => {
-    for (const e of ERAS_INDUSTRIA) expect((ERAS as readonly string[]).includes(e)).toBe(false);
+  it("las eras 7 a 9 están en ERAS (fila 11h) y siguen a las de la fase 10", () => {
     const ultimo = Math.max(...Object.values(ERA_INDICE));
+    for (const e of ERAS_INDUSTRIA) expect((ERAS as readonly string[]).indexOf(e)).toBe(ERA_INDICE_INDUSTRIA[e]);
     ERAS_INDUSTRIA.forEach((e, k) => expect(ERA_INDICE_INDUSTRIA[e]).toBe(ultimo + 1 + k));
     for (const e of ERAS_INDUSTRIA) expect(TOPE_POR_ERA[ERA_INDICE_INDUSTRIA[e]]).toBe(CIUDADES_TOPE_INDUSTRIA);
   });
