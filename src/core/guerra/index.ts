@@ -596,7 +596,7 @@ export class Relaciones {
         source: "guerra:afilan",
         auto: reg.baja > 0 ? 1 : 0,
       }, e, true);
-      sim.cronica?.record({ t: now, k: HechoTipo.Otro, i: 2, s: "guerra:afilan", x: AFILAN.texto(nombre, e.g, tresTxt, "") });
+      sim.cronica?.record({ t: now, k: HechoTipo.Otro, i: 2, s: "guerra:afilan", x: AFILAN.cronica(nombre, tresTxt) });
       return; // el enviado, si toca, otro día: primero se avisa
     }
     if (tr !== "puerta" || !razon) return;

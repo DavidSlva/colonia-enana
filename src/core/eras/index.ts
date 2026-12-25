@@ -366,7 +366,7 @@ export class ErasModule implements ErasApi {
     for (const p of nx.pruebas) {
       if (st.hechos.includes(p.id) || !this.medir(p).ok) continue;
       st.hechos.push(p.id);
-      this.note(`✓ ${p.texto}.`, 1, "era_prueba");
+      this.note(`Quedó cumplido lo que pedía la ${nx.name}: ${p.texto[0].toLowerCase()}${p.texto.slice(1)}.`, 1, "era_prueba"); // en la crónica, sin el ✓ de la pantalla
       this.sim.say(`Para la ${nx.name}: ✓ ${p.texto.toLowerCase()}.`);
     }
     if (st.noVeces > 0) this.precioNo();

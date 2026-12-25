@@ -515,7 +515,7 @@ export class Lector {
         if (n === 0) return fill("{a} y {b} ya llegaron como pareja.", { a: this.person(a, cx), b: this.person(b, cx) });
         return fill(ch.pick(C.F_PAREJA, r), { a: this.person(a, cx), b: this.person(b, cx) });
       case HechoTipo.Llegada: {
-        if (a < 0) return fill(ch.pick(C.F_VISITA, r), { n: String(n !== NONE ? n : 2), quienes: s2 ?? "viajeros", clan: s ?? "lejano" });
+        if (a < 0) return fill(ch.pick(n === 1 ? C.F_VISITA_UNO : C.F_VISITA, r), { n: cuenta(n !== NONE ? n : 2), quienes: s2 ?? "viajeros", clan: s ?? "lejano" }); // en letras (Una sola voz)
         return s ? fill(ch.pick(C.F_LLEGADA, r), { a: this.person(a, cx, true), clan: s }) : fill(ch.pick(C.F_LLEGADA_SIN_CLAN, r), { ...gender, a: this.person(a, cx, true) });
       }
       case HechoTipo.Partida:
@@ -1484,6 +1484,7 @@ export class Lector {
       let first = true;
       base = base
         .replace(/ en \{estacion\}/g, "")
+        .replace(/ (?:en|de|del)(?: las galerías del| el)? nivel \{[^{}]*\}/g, "") // sin "en el nivel algo" (Una sola voz)
         .replace(/\{[a-z]\.nombre\}/g, () => (first ? ((first = false), "alguien") : "otro"))
         .replace(/\{espiritu\}/g, "un espíritu")
         .replace(/\{relato\}/g, "un relato")

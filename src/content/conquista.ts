@@ -99,7 +99,7 @@ export const CONQUISTA_TXT = {
     rendicion: "por los términos de paz",
     asalto: "por asalto",
     causa: (c: string) => `Los ${c} perdieron la guerra. Todos los clanes lo sabrán.`,
-    cronica: (c: string, como: string, clan: string) => `${c} cae ${como}: la ciudad de los ${clan} queda ocupada por los nuestros.`,
+    cronica: (c: string, como: string, clan: string) => `${c} cayó ${como}: la ciudad de los ${clan} quedó ocupada por los nuestros.`,
     sinTierra: (clan: string) => `Los ${clan} quedan como pueblo sin tierra: viven entre otros y guardan el rencor.`,
     dispersa: (clan: string) => `Los ${clan}, sin su ciudad, se dispersan entre los demás clanes.`,
   },
@@ -123,7 +123,7 @@ export const CONQUISTA_TXT = {
   murmura: {
     titulo: (c: string) => `En ${c} murmuran`,
     texto: (c: string, ganas: number, dias: number, tres: string) =>
-      `Gente de ${c} se junta de noche (ganas de alzarse ${ganas}). Si nada cambia, en unos ${plural(dias, "día", "días")} se alzan. Pesa: ${tres}.`,
+      `Gente de ${c} se junta de noche. Si nada cambia, en unos ${plural(dias, "día", "días")} se alzan. Pesa: ${tres}.`,
     causa: (c: string) => `Es gente de otro pueblo: siempre se sabe antes. Las causas están en la fila de ${c}.`,
     opGuardia: "Mandar más guarnición",
     opDevolver: "Devolverla a los suyos",
@@ -142,13 +142,13 @@ export const CONQUISTA_TXT = {
   devuelta: {
     titulo: (c: string) => `${c} vuelve a los suyos`,
     texto: (c: string, clan: string) => `Devolvimos ${c} a los ${clan}. Se van los guardias y queda el mojón con nuestra marca.`,
-    cronica: (c: string, clan: string) => `${c} vuelve a los ${clan} por las buenas.`,
+    cronica: (c: string, clan: string) => `${c} volvió a los ${clan} por las buenas.`,
   },
   tomada: {
     titulo: (c: string) => `${c} es nuestra`,
     texto: (c: string, anios: number) => `${plural(anios, "año", "años")} sin alzarse: ${c} ya es una ciudad nuestra, díscola. "Nos tomaron" se dirá allí por generaciones, y su habla se mezcla despacio con la nuestra.`,
     causa: (parientes: number) => `Pasaron los años de la ocupación sin revuelta; hay ${plural(parientes, "pariente", "parientes")} entre los dos pueblos.`,
-    cronica: (c: string) => `${c} deja de ser ocupada: es nuestra.`,
+    cronica: (c: string) => `${c} dejó de ser ocupada: pasó a ser nuestra.`,
   },
   tributo: (c: string, n: number) => `${c} manda ${n} de piedra este año de tributo.`,
   fila: {

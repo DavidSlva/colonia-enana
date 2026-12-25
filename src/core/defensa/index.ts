@@ -706,8 +706,8 @@ export class Defensa {
     this.hostiles.push(h);
     this.version++;
     const vigia = this.obras.some((x) => x.k === "vigia" && x.e === ObraDefEstado.Hecha);
-    sim.say(vigia ? DEF.aLaVistaVigia(o.nombre, g.n) : DEF.aLaVista(o.nombre, g.n));
-    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:llegan", x: DEF.aLaVista(o.nombre, g.n) });
+    sim.say(vigia ? DEF.aLaVistaVigia(o.nombre, g.n, bando.k === "bestia") : DEF.aLaVista(o.nombre, g.n, bando.k === "bestia"));
+    sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:llegan", x: DEF.aLaVista(o.nombre, g.n, bando.k === "bestia") });
     return id;
   }
 
@@ -782,7 +782,7 @@ export class Defensa {
     const caotico = dificultadDe(this.dif).muerteEnLance ? DEF.muerteEnLance : "";
     h.card = this.sim.addCard({
       title: DEF.posturaTitulo(h.nombre),
-      text: DEF.posturaTexto(h.nombre, h.grupo.n, this.piden(h), esp.salir + caotico),
+      text: DEF.posturaTexto(h.nombre, h.grupo.n, this.piden(h), esp.salir + caotico, h.bando.k === "bestia"),
       options: ops.map((p) => DEF[p]),
       gravity: "amenaza", // la única carta de la guerra que pausa siempre (autopause: amenaza)
       cause: DEF.posturaCausa(h.razon),
@@ -812,8 +812,8 @@ export class Defensa {
       this.sim.cards = this.sim.cards.filter((c) => c.id !== h.card);
       h.card = -1;
     }
-    this.sim.say(DEF.seVan(h.nombre, por));
-    if (h.dias > 0) this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:asedio", x: DEF.cronicaAsedio(h.nombre, h.dias, por) });
+    this.sim.say(DEF.seVan(h.nombre, por, h.bando.k === "bestia"));
+    if (h.dias > 0) this.sim.cronica?.record({ t: this.sim.tick, k: HechoTipo.Otro, i: 2, s: "defensa:asedio", x: DEF.cronicaAsedio(h.nombre, h.dias, por, h.bando.k === "bestia") });
     if (!this.hostiles.some((x) => x !== h && (x.fase === FaseHostil.Asedian || x.fase === FaseHostil.Chocan))) this.abrirBocas();
     this.version++;
   }
@@ -932,7 +932,7 @@ export class Defensa {
     if (this.muertes.length) this.vencerMuertes();
     const bestias = ganchosDe(sim).amenazas.length ? amenazasValidas(ganchosDe(sim)) : [];
     for (const b of bestias) if (b.llegaTick <= sim.tick && !this.hostiles.some((h) => h.bando.k === "bestia" && h.bando.id === b.bando.id))
-      this.llega(b.bando, -1, b.grupo, { nombre: b.causa, razon: b.razon?.frase ?? b.causa });
+      this.llega(b.bando, -1, b.grupo, { nombre: b.grupo.causa ?? b.causa, razon: b.razon?.frase ?? b.causa }); // el nombre de la bestia, no su causa
     if (!this.hostiles.length) return;
     if (this.amenaza()) this.medirUso();
     const hora = Math.floor((sim.tick % DAY) / HORA);
@@ -943,7 +943,7 @@ export class Defensa {
           if (sim.tick >= h.tCamp) {
             h.fase = FaseHostil.Acampan;
             h.tFase = sim.tick;
-            sim.say(DEF.acampan(h.nombre));
+            sim.say(DEF.acampan(h.nombre, h.bando.k === "bestia"));
             this.cartaPostura(h);
             this.version++;
           }
@@ -1021,7 +1021,7 @@ export class Defensa {
     h.llevan.piedra += piedra;
     h.dias++;
     h.comida += comida >> 1; // comen de lo nuestro
-    if (comida || piedra) sim.say(DEF.saqueo(h.nombre, comida, piedra));
+    if (comida || piedra) sim.say(DEF.saqueo(h.nombre, comida, piedra, h.bando.k === "bestia"));
   }
 
   // ------------------------------------------------------------------ el choque por lances
@@ -1300,7 +1300,7 @@ export class Defensa {
     for (const g of cv.golpes) if (g.bando === 0) g.grado === "muerte" ? muertos++ : heridos++; // "muertos": caídos con herida de muerte
     let gano: string = DEF.parejo;
     if (quien === "ellos") {
-      gano = DEF.ganamos(h.nombre);
+      gano = DEF.ganamos(h.nombre, h.bando.k === "bestia");
       this.victoria = sim.tick;
       // Dejan lo que cargaban.
       sim.stock.food += h.llevan.comida;
@@ -1332,8 +1332,8 @@ export class Defensa {
         sim.stock.stone -= piedra;
         sim.stock.ore -= mineral;
         sim.stock.food -= comida;
-        sim.say(DEF.saqueo(h.nombre, comida, piedra));
-        this.irse(h, DEF.saqueo(h.nombre, comida, piedra));
+        sim.say(DEF.saqueo(h.nombre, comida, piedra, h.bando.k === "bestia"));
+        this.irse(h, DEF.saqueo(h.nombre, comida, piedra, h.bando.k === "bestia"));
       }
     } else if (cv.donde === "campo") {
       if (this.bocas().length) this.cerrarBocas();

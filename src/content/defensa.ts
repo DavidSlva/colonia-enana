@@ -7,6 +7,7 @@
  * carta de la postura sigue siendo el aviso (amenaza que pausa); en Desquiciado dice además que se puede morir en el
  * lance (`DEF.muerteEnLance`, `Dificultad.muerteEnLance`).
  */
+import { cuantos } from "./voz";
 import type { DificultadId } from "./dificultad";
 
 export type NivelGuardia = "pocos" | "justo" | "muchos";
@@ -82,11 +83,16 @@ export const SECUELA: Readonly<Record<SecuelaTipo, { nombre: string; epiteto: st
 
 const corto = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1)}…`);
 
-/** Textos de las cartas, la barra y la crónica. */
+const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+/**
+ * Textos de las cartas, la barra y la crónica. `uno`: quien llega es una sola bestia con su nombre (una Grande), no
+ * una hueste de un clan: los verbos van en singular ("Una sola voz", 2026-12-25).
+ */
 export const DEF = {
   // La postura (regla 8): la única carta de la guerra que pausa siempre.
   posturaTitulo: (quien: string) => corto(`${quien} a la boca`, 32),
-  posturaTexto: (quien: string, n: number, piden: string, esp: string) => corto(`Acampan unos ${n} de ${quien}${piden ? ` y piden ${piden}` : ""}. ${esp}`, 230),
+  posturaTexto: (quien: string, n: number, piden: string, esp: string, uno = false) => corto(`${uno ? `${quien} se echó frente a la boca` : `Acampan unos ${n} de ${quien}`}${piden ? ` y piden ${piden}` : ""}. ${esp}`, 230),
   posturaCausa: (razon: string) => corto(razon || "Vinieron con las armas en la mano.", 120),
   cerrar: "Cerrar la boca",
   salir: "Salir al paso",
@@ -101,14 +107,14 @@ export const DEF = {
   /** Desquiciado: lo que la carta de la postura agrega (el aviso de la muerte en el lance). */
   muerteEnLance: " Aquí se puede morir en el lance.",
   // Hostiles.
-  aLaVista: (quien: string, n: number) => `Una hueste de ${quien} (unos ${n}) entra por el borde del valle.`,
-  aLaVistaVigia: (quien: string, n: number) => `📯 El vigía tocó el cuerno: unos ${n} de ${quien} bajan al valle.`,
-  acampan: (quien: string) => `${quien} acampan frente a la boca.`,
-  seVan: (quien: string, por: string) => `${quien} levantan el campamento y se van: ${por}.`,
+  aLaVista: (quien: string, n: number, uno = false) => (uno ? `${quien} entra por el borde del valle.` : `Una hueste de ${quien} (unos ${n}) entra por el borde del valle.`),
+  aLaVistaVigia: (quien: string, n: number, uno = false) => `📯 El vigía tocó el cuerno: ${uno ? `${quien} baja` : `unos ${n} de ${quien} bajan`} al valle.`,
+  acampan: (quien: string, uno = false) => `${quien} ${uno ? "se echa" : "acampan"} frente a la boca.`,
+  seVan: (quien: string, por: string, uno = false) => (uno ? `${quien} se va: ${por}.` : `${quien} levantan el campamento y se van: ${por}.`),
   sinComida: "se les acabó la comida",
   cedieron: "cedieron en el choque",
   pagaron: "les dimos lo que pedían",
-  saqueo: (quien: string, comida: number, piedra: number) => `${quien} saquean lo de arriba: se llevan ${comida} de comida y ${piedra} de piedra.`,
+  saqueo: (quien: string, comida: number, piedra: number, uno = false) => `${quien} ${uno ? "saquea lo de arriba: se lleva" : "saquean lo de arriba: se llevan"} ${comida} de comida y ${piedra} de piedra.`,
   // Choque.
   choqueEmpieza: (donde: string) => `Empieza el choque ${donde}.`,
   enLaBoca: "en la boca",
@@ -116,7 +122,7 @@ export const DEF = {
   enLaPuerta: "contra la puerta",
   puertaCede: "¡La puerta cedió!",
   puertaAguanta: (hp: number) => `La puerta aguanta (le quedan ${hp}).`,
-  ganamos: (quien: string) => `${quien} ceden y huyen: dejan a sus caídos y lo que cargaban.`,
+  ganamos: (quien: string, uno = false) => (uno ? `${quien} cede y huye.` : `${quien} ceden y huyen: dejan a sus caídos y lo que cargaban.`),
   perdimos: "Los nuestros ceden y se repliegan; trancan la boca.",
   parejo: "El choque termina sin que nadie ceda.",
   trampa: (t: string) => `${t} saltó contra ellos.`,
@@ -168,8 +174,8 @@ export const DEF = {
   vegaNo: "No hay vega que anegar: hacen falta huertos arriba.",
   // Crónica.
   cronicaChoque: (quien: string, donde: string, gano: string, heridos: number, muertos: number) =>
-    `Choque con ${quien} ${donde}: ${gano}. ${heridos} heridos${muertos ? ` y ${muertos} caídos de muerte` : ""}.`,
-  cronicaAsedio: (quien: string, dias: number, por: string) => `${quien} asediaron la boca ${dias} días y se fueron: ${por}.`,
+    `Choque con ${quien} ${donde}: ${gano.replace(/\.$/, "")}. ${heridos ? upper(cuantos(heridos, "herido", "heridos")) : "Nadie quedó herido"}${muertos ? `, y ${cuantos(muertos, "caído", "caídos")} de muerte` : ""}.`,
+  cronicaAsedio: (quien: string, dias: number, por: string, uno = false) => `${quien} ${uno ? "rondó" : "asediaron"} la boca ${cuantos(dias, "día", "días")} y ${uno ? "se fue" : "se fueron"}: ${por}.`,
 } as const;
 
 /** Por qué no se proponen obras de defensa (Pendientes). */
