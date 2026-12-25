@@ -28,7 +28,7 @@ import type { ConstruirPreviaMsg } from "./core/protocol";
 import { Renderer, type Selection, FAR_TILE } from "./client/render";
 import { attachInput, type Tool, type Rect } from "./client/input";
 import { type Camera, clampRect, screenToTile, snapTile, snapZoom } from "./client/camera";
-import type { Sheet, SheetCallbacks, Tab } from "./client/people-ui";
+import type { PrioOrden, Sheet, SheetCallbacks, Tab } from "./client/people-ui";
 import {
   readSave, writeSave, clearSave, persistStorage, downloadFile, downloadText, pickFile, backupSave, readBackup, lastSavedAt, type Backup,
 } from "./client/storage";
@@ -1524,6 +1524,12 @@ $("b-colonists").addEventListener("click", () => {
 // Prioridades
 const dlgPrio = $<HTMLDialogElement>("dlg-prio");
 const prioEl = $("prio-table");
+/** El orden de la tabla (por oficio) se fija al tocar el encabezado y dura hasta cambiarlo o cerrar. */
+const prioOrden: PrioOrden = { skill: -1, orden: [] };
+dlgPrio.addEventListener("close", () => {
+  prioOrden.skill = -1;
+  prioOrden.orden = [];
+});
 const drawPrio = () =>
   P().renderPriorities(
     prioEl,
@@ -1533,6 +1539,7 @@ const drawPrio = () =>
       dlgPrio.close();
       pickColonist(c);
     },
+    prioOrden,
   );
 // ------------------------------------------------------------------ fase 7b: el pueblo (src/client/pueblo-ui.ts)
 const puebloBtn = $<HTMLButtonElement>("b-pueblo");
@@ -1706,8 +1713,8 @@ let seededDeaths = false;
 function setColonists(list: ColonistSummary[]): void {
   colonists = list;
   if (dlgColonists.open) drawColonistList();
-  // La tabla de prioridades solo se redibuja si cambió quién está (para no pisar toques en curso).
-  const key = list.filter((c) => !c.dead).map((c) => `${c.agent}:${c.priorities.join("")}:${c.inBreak}`).join("|");
+  // La tabla de prioridades solo se redibuja si cambió quién está, sus prioridades o sus niveles (para no pisar toques en curso; el orden fijado no cambia).
+  const key = list.filter((c) => !c.dead).map((c) => `${c.agent}:${c.priorities.join("")}:${c.inBreak}:${c.levels?.join(",")}:${c.passion?.join("")}`).join("|");
   if (dlgPrio.open && paneles.m && key !== prioDirtyKey) drawPrio();
   prioDirtyKey = key;
   for (const c of list)
