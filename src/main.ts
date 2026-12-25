@@ -40,7 +40,7 @@ import {
 } from "./client/stone-ui";
 import { FA_DANGEROUS } from "./core/protocol";
 import { winterChip } from "./client/lore-hud";
-import type { GraveSummary, VisitorCamp } from "./core/protocol";
+import type { GraveSummary, VisitorCamp, TierraVista } from "./core/protocol";
 import { Kind, terrainPalette, flatColor, toHex } from "./art";
 import type { WorldMap } from "./client/world-ui";
 import type { DificultadId } from "./content/dificultad";
@@ -229,6 +229,7 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     needsDraw = true;
   } else if (m.type === "pueblo") {
     puebloView = m.view;
+    tierraView = m.tierra;
     if (dlgPueblo.open && paneles.m) drawPueblo();
   } else if (m.type === "loaded" && m.tag === "ciudad") {
     // Fase 7b: otra ciudad (otro mapa y otra gente). Como al importar, pero sin "Mientras no estabas": la carta del
@@ -1517,6 +1518,8 @@ const drawPrio = () =>
 const puebloBtn = $<HTMLButtonElement>("b-pueblo");
 const dlgPueblo = $<HTMLDialogElement>("dlg-pueblo");
 let puebloView: PuebloView | null = null;
+/** Fase 6c-3, tajada 3: la tierra del valle (llega con el mensaje "pueblo"). */
+let tierraView: TierraVista | undefined;
 function onPueblo(m: Snapshot): void {
   const p = m.pueblo;
   puebloBtn.hidden = !p || !p.abre;
@@ -1538,7 +1541,8 @@ function drawPueblo(): void {
       dlgPueblo.close();
     },
     orden: (cmd) => send({ type: "ciudad_orden", cmd }),
-  });
+    tierra: (lado) => send({ type: "tierra", lado }),
+  }, tierraView);
 }
 puebloBtn.addEventListener("click", () => {
   if (!paneles.m) return conModulo(paneles, () => puebloBtn.click());

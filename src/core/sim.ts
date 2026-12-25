@@ -70,6 +70,8 @@ export type Command =
   | { type: "priority"; agent: number; skill: number; level: number }
   /** Orden directa: el colono va a hacer el trabajo de esa casilla ya. */
   | { type: "order"; agent: number; pos: number }
+  /** Fase 6c-3, tajada 3 (src/core/marco): tomar una franja de tierra al este o al sur. */
+  | { type: "tierra"; lado: "este" | "sur" }
   /** Reclutar / liberar: un colono reclutado no toma trabajos y obedece "move". */
   | { type: "draft"; agent: number; on: boolean }
   | { type: "move"; agent: number; pos: number }

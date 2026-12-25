@@ -90,6 +90,17 @@ export const HONDO_TXT = {
   derrumbeCronica: (z: number) => `La montaña cayó en el nivel ${z}, donde la roca había crujido.`,
   derrumbeSalvados: (n: number) => ` ${n === 1 ? "Uno estaba debajo y salió" : `${n} estaban debajo y salieron`} a tiempo.`,
 
+  // Las heridas de lo hondo (6c-3, tajada 3; punto 4 de "Lo que queda de 10f"): quien no salió de lo que se llena o cae.
+  bocaQuemados: (nombres: string) => ` La brasa alcanzó a ${nombres}.`,
+  bocaOrigen: (z: number) => `la brasa que subió por la boca del nivel ${z}`,
+  derrumbeHeridos: (nombres: string) => ` Las piedras alcanzaron a ${nombres}.`,
+  derrumbeOrigen: (z: number) => `el techo que cayó en el nivel ${z}`,
+  /** La cadena de lo que pasó (el hecho publicado: 10h la cuenta). */
+  cadenaAviso: (dias: number) => `Hubo ${dias === 1 ? "un día" : `${dias} días`} de aviso.`,
+  cadenaBoca: "Nadie tapó la boca.",
+  cadenaCruje: "Nadie apuntaló el vano.",
+  cadenaMuere: (n: string) => `${n} estaba justo ahí y no salió.`,
+
   // Las criaturas hondas en su capa.
   llegaOyelejos: (z: number) => `Algo responde al pico en la caverna honda, nivel ${z}.`,
   llegaAscuana: (z: number) => `Piedra caliente que humea en el nivel ${z}: algo busca el calor de la brasa.`,
