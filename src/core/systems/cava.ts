@@ -121,11 +121,17 @@ const MEDIDA: Readonly<Record<number, readonly [number, number]>> = {
   // Autonomía, tramo 6 (systems/obras-grandes.ts): la Gran Sala y la galería de exploración.
   [SalaTipo.GranSala]: [9, 7],
   [SalaTipo.Galeria]: [GALERIA_LARGO, 1],
+  // Autonomía, tramo 7: el templo de Máxima libertad (vano de 3 casillas con roca alrededor).
+  [SalaTipo.Templo]: [7, 5],
 };
 /** Autonomía, tramo 6: lo que la cava pide por la obra larga no mira el tope de 24 juntas sino el vano (o no lo deja). */
-const DE_OBRA: ReadonlySet<number> = new Set([SalaTipo.GranSala, SalaTipo.Galeria]);
+const DE_OBRA: ReadonlySet<number> = new Set([SalaTipo.GranSala, SalaTipo.Galeria, SalaTipo.Templo]);
 /** Autonomía, tramo 3: lo que sirve para comer sigue picándose con hambre (la sala del huerto, su bajada, la cantera). */
 const CANTERA_CHICA: readonly [number, number] = [3, 3];
+/** Autonomía, tramo 7: la cantera de Máxima libertad (24 de roca: sin vano con su anillo). */
+const CANTERA_LIBRE: readonly [number, number] = [6, 4];
+/** Autonomía, tramo 7: marcas a la vez en esas salas, en Máxima libertad. */
+const MARCAS_LIBRE = 5;
 const PARA_COMER: ReadonlySet<number> = new Set([SalaTipo.Huerto, SalaTipo.Cantera]);
 
 /**
@@ -167,6 +173,7 @@ export function filaDeSala(t: SalaTipo, r1: SalaRegla = SalaRegla.Ninguna, r2: S
       return "cuidar";
     case SalaTipo.GranSala:
     case SalaTipo.Galeria:
+    case SalaTipo.Templo:
       return "obra";
     case SalaTipo.Escalera:
       // La bajada hasta debajo de la roca que hiela es del huerto; la primera (duermen a la intemperie), de dormir.
@@ -572,6 +579,8 @@ export class Cava {
   /** Largo y ancho de la sala de tipo `t`. */
   private medida(t: SalaTipo, mucho: boolean): readonly [number, number] {
     if (t === SalaTipo.Cantera && this.canteraChica) return CANTERA_CHICA;
+    // Autonomía, tramo 7: en Máxima libertad la cantera va por el vano (no por las 24 juntas): sale más grande.
+    if (t === SalaTipo.Cantera && this.autonomia() >= Autonomia.Libertad) return CANTERA_LIBRE;
     if (t === SalaTipo.Galeria) return [this.largoGaleria, 1];
     return t === SalaTipo.Dormir && mucho ? MEDIDA_MUCHO_DORMIR : MEDIDA[t];
   }
@@ -696,6 +705,7 @@ export class Cava {
     const px = pie % W,
       py = Math.floor((pie % plane) / W);
     const [L, A] = this.medida(t, mucho);
+    const libertad = this.autonomia() >= Autonomia.Libertad;
     const pl = planoOf(sim);
     const talleres = this.salas.filter((s) => s.t === SalaTipo.Taller && s.z === z);
     const dormir = this.salas.filter((s) => s.t === SalaTipo.Dormir && s.z === z);
@@ -722,7 +732,10 @@ export class Cava {
             if (this.rect(z, x, y, d, off, L, A, celdas, null, true)) continue;
             // Autonomía, tramo 6: la Gran Sala mira el vano sin apoyo que deja (abajo, solo si ganaría), no el tope de
             // 24; la galería, de una casilla de ancho, no deja vano.
-            if (!DE_OBRA.has(t)) {
+            // Autonomía, tramo 7: en Máxima libertad la cantera tampoco mira el tope de 24 (el juego ya cuenta columnas):
+            // mira el vano, como la Gran Sala ("sacar piedra, lo que pida la obra").
+            const porVano = DE_OBRA.has(t) || (t === SalaTipo.Cantera && libertad);
+            if (!porVano) {
               if (junto < 0) junto = this.conexo(o, CONEXA_MAX + 1);
               if (junto + pendiente + celdas.length > CONEXA_MAX) continue;
             }
@@ -734,7 +747,8 @@ export class Cava {
             const centro = z * plane + cy * W + cx;
             const dist = Math.max(Math.abs(cx - px), Math.abs(cy - py));
             // La galería, como el cementerio, lo más lejos que se pueda: va hacia donde nadie fue.
-            let s = t === SalaTipo.Cementerio || t === SalaTipo.Galeria ? 1000 + 4 * dist : 1000 - 8 * dist;
+            // El templo (tramo 7), también: "lejos del ruido".
+            let s = t === SalaTipo.Cementerio || t === SalaTipo.Galeria || t === SalaTipo.Templo ? 1000 + 4 * dist : 1000 - 8 * dist;
             const pv = pl ? pl.valor(SALA_PLANO[t], centro) : 0;
             s += pv;
             // Autonomía, tramo 3: la sala del huerto donde crece mejor en el año (el evaluador de sitio-huerto.ts:
@@ -751,7 +765,7 @@ export class Cava {
               if (Math.max(Math.abs(m.xOf(c0) - cx), Math.abs(m.yOf(c0) - cy)) <= 6) lejos = false;
             }
             if (!lejos) s -= 40;
-            if (s > bs && t === SalaTipo.GranSala && this.vanoSala(celdas).mayor >= COLUMNAS_DESDE) continue;
+            if (s > bs && (t === SalaTipo.GranSala || (t === SalaTipo.Cantera && libertad)) && this.vanoSala(celdas).mayor >= COLUMNAS_DESDE) continue;
             if (s > bs) {
               bs = s;
               const r2 = agua ? SalaRegla.AguaCerca : pv > 0 ? SalaRegla.Plano : lejos && ruido.length ? SalaRegla.LejosTaller : SalaRegla.RocaSana;
@@ -1013,7 +1027,8 @@ export class Cava {
     // Tramo 4: una sala parada no ocupa el cupo (dos filas paradas no frenan todo lo demás).
     const abiertas = this.salas.filter((s) => s.estado !== Estado.Hecha && !this.paradaSala(s));
     const filaOk = (f: FilaId) => !this.parada?.(f);
-    const tope = nivel === Autonomia.Mucho ? 2 : 1;
+    // Autonomía, tramo 7: en Máxima libertad, una sala más a la vez (la cantera de las obras grandes no espera a las otras).
+    const tope = nivel >= Autonomia.Libertad ? 3 : nivel >= Autonomia.Mucho ? 2 : 1;
     if (abiertas.filter((s) => !s.pide).length >= tope) return;
     if (abiertas.some((s) => s.pide)) return; // lo que espera tu sí, primero (no se llena de pedidos)
     const pie = this.pie();
@@ -1031,7 +1046,7 @@ export class Cava {
       if (abiertas.some((s) => s.t === SalaTipo.Escalera)) return;
       const causa = CAVA.causa.arriba(g.arriba, g.pop);
       const cands = this.bajadas(pl.nucleo, false);
-      const mucho = nivel === Autonomia.Mucho;
+      const mucho = nivel >= Autonomia.Mucho;
       for (const [top, bot] of cands.slice(0, 16)) {
         // Con "Preguntan todo", solo la bajada; si no, la bajada y su dormitorio juntos (un solo fantasma).
         const dorm = nivel === Autonomia.Preguntan ? null : this.buscarSala(SalaTipo.Dormir, bot, null, mucho);
@@ -1118,7 +1133,7 @@ export class Cava {
     // Autonomía, tramo 3 (systems/autonomia.ts): la sala del huerto o la cantera, cuando falta comida o piedra. La
     // comida va primero; si la quiere más abajo, primero la bajada (sin helada). (La autonomía ya no pide lo de una
     // fila parada.)
-    let ped = nivel === Autonomia.Mucho ? (this.pedirSala?.() ?? null) : null;
+    let ped = nivel >= Autonomia.Mucho ? (this.pedirSala?.() ?? null) : null;
     let cs: Cand[] | null = null;
     // Primero (tramo 4): lo que pide una fila subida va antes que el pedido de la autonomía, si su fila va más arriba.
     if (ped && !abiertaDe(ped.t)) {
@@ -1167,7 +1182,7 @@ export class Cava {
     if (quiere === null) return;
     const pideAqui = nivel === Autonomia.Preguntan || this.asiNo.has(quiere);
     const abierto = (i: number) => m.walkable(i) && this.pf.reachable(pie, i);
-    let b = this.buscarSala(quiere, pie, abierto, nivel === Autonomia.Mucho);
+    let b = this.buscarSala(quiere, pie, abierto, nivel >= Autonomia.Mucho);
     // Autonomía, tramo 3: lo pedido por lo que falta puede ir al pie de otra bajada (la más honda primero) si el de
     // más abajo no da sitio (agua cerca, nivel lleno); la sala del huerto, nunca más arriba de su nivel.
     if (!b && ped && ped.t === quiere) b = this.enOtroPie(quiere, pie, ped.z);
@@ -1473,9 +1488,11 @@ export class Cava {
       // Las marcas: de a una (bajada) o dos (sala), donde ya se puede picar, solo sin freno.
       let puestas = 0;
       for (const c of s.celdas) if (this.marcadas.has(c) && !this.cavada(s, c)) puestas++;
-      const max = s.t === SalaTipo.Escalera ? 1 : nivel === Autonomia.Mucho ? 3 : 2;
-      if (puestas >= max) continue;
+      // Autonomía, tramo 7: en Máxima libertad la cantera y las salas de las obras grandes, con más manos a la vez.
+      // (Con hambre o sed, nunca: esas manos van a la comida.)
       const f = frenoHoy();
+      const max = s.t === SalaTipo.Escalera ? 1 : !f && nivel >= Autonomia.Libertad && (s.t === SalaTipo.Cantera || DE_OBRA.has(s.t)) ? MARCAS_LIBRE : nivel >= Autonomia.Mucho ? 3 : 2;
+      if (puestas >= max) continue;
       // Autonomía, tramo 3: con hambre se sigue con lo que sirve para comer.
       if (f && !(f === "comida" && (PARA_COMER.has(s.t) || s.r2 === SalaRegla.SinHelada))) {
         const bit = f === "comida" ? D_PAUSA : D_ESPERA;
@@ -1632,7 +1649,7 @@ export class Cava {
       plane = W * m.h;
     const tx = m.xOf(to),
       ty = m.yOf(to);
-    const [L, A] = this.medida(s.t, this.autonomia() === Autonomia.Mucho);
+    const [L, A] = this.medida(s.t, this.autonomia() >= Autonomia.Mucho);
     const pie = this.pie();
     const pl = planoOf(sim);
     const desde = pie >= 0 ? pie : pl && pl.nucleo >= 0 ? pl.nucleo : -1;

@@ -141,19 +141,22 @@ export function sinSitio(causa: number, bajo: boolean): string {
 }
 
 /**
- * El ajuste "¿Cuánto hacen solos?" (cimiento 13e, ficha 6 de la fase 6a): tres niveles con una línea cada uno. Se
+ * El ajuste "¿Cuánto hacen solos?" (cimiento 13e, ficha 6 de la fase 6a; cuatro desde el tramo 7 de la autonomía) con una línea cada uno. Se
  * guarda el índice en el bloque "obras" (agregar al final, nunca reordenar).
  */
 export const enum Autonomia {
   Preguntan = 0,
   Basico = 1,
   Mucho = 2,
+  /** Autonomía, tramo 7: además, las obras grandes por todo el terreno sin preguntar (systems/obras-grandes.ts). */
+  Libertad = 3,
 }
 export const AUTONOMIA_TITULO = "¿Cuánto hacen solos?";
 export const AUTONOMIA: readonly { nombre: string; linea: string }[] = [
   { nombre: "Preguntan todo", linea: "Reparan, entierran y tallan la bajada; las salas te las piden." },
   { nombre: "Lo básico solos", linea: "Se hacen sus camas, bajan y abren sus salas." },
-  { nombre: "Hacen mucho", linea: "También lo que nadie rechazó en un año, y salas más grandes." },
+  { nombre: "Hacen mucho", linea: "También lo que nadie rechazó en un año, salas más grandes, caminos, plaza y casas." },
+  { nombre: "Máxima libertad", linea: "Además, sin preguntar, muro de piedra, muralla y templo." },
 ];
 
 /**

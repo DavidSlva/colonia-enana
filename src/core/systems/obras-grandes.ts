@@ -37,7 +37,9 @@ import { Mark, Tile, TILE_INFO } from "../map";
 import type { Sim, Command } from "../sim";
 import type { SystemsState } from "./state";
 import { TICKS_PER_DAY, TICKS_PER_SEASON } from "../calendar";
-import { obrasOf, type ObraInfo } from "./obras";
+import { obrasOf, ObraEstado, type ObraInfo } from "./obras";
+import { stoneAgeOf } from "./stoneage";
+import { planoOf } from "./plano";
 import { cavaOf, cavaFoodDays, type PedidoSala } from "./cava";
 import { forageTargetDays } from "./forage";
 import { climateOf } from "./clima";
@@ -69,7 +71,7 @@ export const JORNADA = 600;
 const CAVAR_EST = 60;
 /** Una pasada (un trabajo de siempre) dura como mucho esto. */
 export const PASADA_MAX = 200;
-/** Casillas marcadas a la vez por obra (como la cava: de a pocas, donde ya se puede). */
+/** Casillas marcadas a la vez por obra (como la cava: de a pocas, donde ya se puede), al menos. */
 const FRENTE = 4;
 /** Cada cuánto se mira el frente de cada obra. */
 export const FRENTE_PERIODO = 50;
@@ -93,8 +95,27 @@ const COLUMNAS_SALA = 4;
 const APOYA = 65;
 /** Las salas que se terminan (las de vivir). */
 const PARA_TERMINAR: ReadonlySet<number> = new Set([SalaTipo.Dormir, SalaTipo.Despensa, SalaTipo.Taller, SalaTipo.Curar, SalaTipo.Comedor, SalaTipo.Cementerio, SalaTipo.GranSala]);
-/** Las órdenes en orden fijo (su número se guarda). */
-const ORDEN_LISTA: readonly OrdenObra[] = ["cavar", "columna", "suelo", "pulir", "grabar"];
+/** Las órdenes en orden fijo (su número se guarda; agregar al final). */
+const ORDEN_LISTA: readonly OrdenObra[] = ["cavar", "columna", "suelo", "pulir", "grabar", "muro"];
+/** La plaza: radio alrededor de la hoguera y casillas mínimas. */
+const PLAZA_R = 4;
+const PLAZA_MIN = 12;
+/** Los caminos: casillas que mira la búsqueda por nivel, largo de cada camino y losas por obra (mín y máx). */
+const CAMINO_BUSCA = 6000;
+const CAMINO_LARGO = 60;
+const CAMINO_MIN = 4;
+const CAMINO_MAX = 48;
+/** Las casas: a qué distancia del fuego se buscan. */
+const CASA_DESDE = 4;
+const CASA_HASTA = 16;
+/** Nada de muro a menos de esto del centro de arriba (la hoguera o el núcleo del plano). */
+const CENTRO_LIBRE = 2;
+/** La muralla: lo de arriba a menos de esto del fuego entra adentro; caja mínima; muros mínimos. */
+const MURALLA_MIRA = 16;
+const MURALLA_BASE = 5;
+const MURALLA_MIN = 20;
+/** `cortaria`: casillas que mira cada búsqueda antes de dar una vecina por "afuera". */
+const CORTA_BUSCA = 400;
 
 /** Una obra abierta. */
 interface Obra {
@@ -131,6 +152,10 @@ interface Obra {
   dicha: boolean;
   /** Lo cavado la última vez que se miró (para "cavar"). */
   cavadas: number;
+  /** Tramo 7: lo que será muro (casa, muralla), en el orden en que se levanta. */
+  muros: number[];
+  /** Tramo 7: hasta este tick es solo el plano punteado (avisan un día antes); 0, ya empezó. */
+  aviso: number;
 }
 
 /** Lo que ve la hoja "Lo que falta" (tramo 4) de cada obra abierta. */
@@ -160,6 +185,8 @@ interface EjecutorOrden {
   poner(m: ObrasGrandes, i: number): boolean;
   /** Piedra que promete una marca puesta. */
   piedra: number;
+  /** Tramo 7: la casilla no va nunca (un muro que dejaría a alguien sin salida): sale de la obra. */
+  nunca?(m: ObrasGrandes, i: number): boolean;
 }
 
 const ORDENES: Partial<Record<OrdenObra, EjecutorOrden>> = {
@@ -196,6 +223,21 @@ const ORDENES: Partial<Record<OrdenObra, EjecutorOrden>> = {
       return !!co && co.orden("pulir", mm.xOf(i), mm.yOf(i), mm.xOf(i), mm.yOf(i), mm.zOf(i), undefined, true).n > 0;
     },
   },
+  // Tramo 7: un muro (casa, muralla) con la orden Muro de siempre; nunca uno que encierre (`cortaria`).
+  muro: {
+    mark: Mark.Muro,
+    base: MURO_TICKS,
+    piedra: MURO_COST,
+    objetivos: (m, o) => o.muros.filter((i) => construirOf(m.sim)?.queMuro(i) === null),
+    hecha: (m, i) => construirOf(m.sim)?.esMuro(i) ?? false,
+    poner: (m, i) => {
+      const co = construirOf(m.sim);
+      if (!co || !m.hayPiedra(MURO_COST)) return false;
+      const mm = m.sim.map;
+      return co.orden("muro", mm.xOf(i), mm.yOf(i), mm.xOf(i), mm.yOf(i), mm.zOf(i), undefined, true).n > 0;
+    },
+    nunca: (m, i) => m.cortaria(i),
+  },
   grabar: {
     mark: Mark.Grabar,
     base: GRABAR_TICKS,
@@ -210,13 +252,19 @@ const ORDENES: Partial<Record<OrdenObra, EjecutorOrden>> = {
   },
 };
 
-/** Un sitio: el suelo y las paredes ya conocidos, o el pedido de una sala a la cava. */
-type Sitio = { piso: number[]; paredes: number[] } | { pedir: SalaTipo; casillas: number };
+/** Un sitio: el suelo y las paredes ya conocidos (y los muros por levantar), o el pedido de una sala a la cava. */
+type Sitio = { piso: number[]; paredes: number[]; muros?: number[]; salas?: number } | { pedir: SalaTipo; casillas: number };
 
 const SITIOS: Record<SitioObra, (m: ObrasGrandes, d: ObraGrandeDef) => Sitio | null> = {
   salas: (m) => m.salasSinTerminar(),
   pie_bajada: (m, d) => m.salaNueva(d, 63),
   frente: (m, d) => m.salaNueva(d, 16),
+  // Lo que embellece (decisión de David del 25 dic) y las grandes de Máxima libertad (tramo 7).
+  caminos: (m) => m.sitioCaminos(),
+  plaza: (m) => m.sitioPlaza(),
+  casa: (m, d) => m.sitioCasa(d),
+  muralla: (m, d) => m.sitioMuralla(d),
+  templo: (m, d) => m.salaNueva(d, 36),
 };
 
 const modules = new WeakMap<Sim, ObrasGrandes>();
@@ -239,6 +287,8 @@ export class ObrasGrandes {
   vetadas = new Map<number, number>();
   /** Obras del catálogo que esperan a la estación siguiente (se cerraron sin terminar): id → tick. */
   espera = new Map<string, number>();
+  /** Tramo 7: cuántas terminó de cada una (las casas: una por cada tres adultos). */
+  cuantas = new Map<string, number>();
   /** La pasada del día en tajadas (-1: ninguna). */
   tajada = -1;
   version = 0;
@@ -399,7 +449,7 @@ export class ObrasGrandes {
   // ---------------------------------------------------------------- sitios
 
   /** Hasta SALAS_POR_OBRA salas abiertas del mismo nivel con algo por terminar, que no estén en otra obra. */
-  salasSinTerminar(): { piso: number[]; paredes: number[] } | null {
+  salasSinTerminar(): { piso: number[]; paredes: number[]; salas: number } | null {
     const cv = cavaOf(this.sim);
     const co = construirOf(this.sim);
     if (!cv || !co) return null;
@@ -427,14 +477,294 @@ export class ObrasGrandes {
     if (!elegidas.length) return null;
     const piso: number[] = [];
     for (const x of elegidas) for (const c of x.celdas) if (m.tiles[c] === Tile.Open) piso.push(c);
-    return { piso, paredes: this.paredesDe(piso) };
+    return { piso, paredes: this.paredesDe(piso), salas: elegidas.length };
   }
 
-  /** Una sala nueva de la cava (Gran Sala, galería), si el tope de lo excavado la deja. */
+  /** Una sala nueva de la cava (Gran Sala, galería, templo), si el tope de lo excavado la deja. */
   salaNueva(d: ObraGrandeDef, casillas: number): Sitio | null {
     if (d.sala === undefined || !cavaOf(this.sim)) return null;
-    if (this.cavadasPartida() + casillas > CAVADAS_OBRA_POR_ADULTO * this.adultos().length) return null;
+    if (!this.cabeCavar(casillas)) return null;
     return { pedir: d.sala, casillas };
+  }
+
+  /**
+   * ¿Cabe cavar `n` casillas más? En "Hacen mucho", la obra se permite CAVADAS_OBRA_POR_ADULTO de las 40 por adulto. En
+   * Máxima libertad (tramo 7) no hay tope por adulto: "solo la forma de la obra y la piedra que pide, y nunca más de un
+   * cuarto de cada nivel abierto" (lo excavado de la partida, contra un cuarto del área de un nivel por cada nivel con
+   * salas de la colonia).
+   */
+  cabeCavar(n: number): boolean {
+    if (this.nivel() >= Autonomia.Libertad) {
+      const m = this.sim.map;
+      let niveles = 0;
+      for (const s of cavaOf(this.sim)?.salas ?? []) niveles = Math.max(niveles, s.z);
+      return this.cavadasPartida() + n <= Math.max(1, niveles) * Math.floor((m.w * m.h) / 4);
+    }
+    return this.cavadasPartida() + n <= CAVADAS_OBRA_POR_ADULTO * this.adultos().length;
+  }
+
+  // ---------------------------------------------------------------- sitios de arriba (tramo 7 y lo que embellece)
+
+  /**
+   * El centro de lo de arriba: la hoguera de la superficie; si no hay, el núcleo del plano (si está arriba) o la boca de
+   * la primera bajada. -1 si no hay nada arriba.
+   */
+  fuego(): number {
+    const m = this.sim.map;
+    for (const p of stoneAgeOf(this.sim)?.hearthPos ?? []) if (m.zOf(p) === 0 && m.tiles[p] === Tile.Hearth) return p;
+    const nu = planoOf(this.sim)?.nucleo ?? -1;
+    if (nu >= 0 && m.zOf(nu) === 0) return nu;
+    for (const s of cavaOf(this.sim)?.salas ?? []) if (s.t === SalaTipo.Escalera && s.celdas.length && m.zOf(s.celdas[0]) === 0) return s.celdas[0];
+    return -1;
+  }
+
+  /** ¿Suelo libre de la superficie donde puede ir algo de la obra? (ni junto a una escalera o el fuego, ni de otro) */
+  private libreArriba(i: number): boolean {
+    const m = this.sim.map;
+    if (m.tiles[i] !== Tile.Open || m.marks[i] !== Mark.None || this.st.jobs.jobAt[i] >= 0 || this.porCasilla.has(i) || this.vedada(i)) return false;
+    const W = m.w;
+    const x = m.xOf(i),
+      y = m.yOf(i);
+    const nu = planoOf(this.sim)?.nucleo ?? -1;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx,
+          yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= W || yy >= m.h) return false;
+        const t = m.tiles[i + dy * W + dx];
+        if (t === Tile.Stair || t === Tile.Hearth || i + dy * W + dx === nu) return false;
+      }
+    return true;
+  }
+
+  /** La plaza: losas alrededor de la hoguera de arriba (anillo de 1 a 4 casillas). */
+  sitioPlaza(): Sitio | null {
+    const f = this.fuego();
+    const co = construirOf(this.sim);
+    if (f < 0 || !co) return null;
+    const m = this.sim.map;
+    const fx = m.xOf(f),
+      fy = m.yOf(f);
+    const piso: number[] = [];
+    for (let y = fy - PLAZA_R; y <= fy + PLAZA_R; y++)
+      for (let x = fx - PLAZA_R; x <= fx + PLAZA_R; x++) {
+        if (x < 1 || y < 1 || x >= m.w - 1 || y >= m.h - 1) continue;
+        const i = m.idx(x, y, 0);
+        if (i === f || co.queSuelo(i) !== null || !this.libreArriba(i)) continue;
+        piso.push(i);
+      }
+    return piso.length >= PLAZA_MIN ? { piso, paredes: [] } : null;
+  }
+
+  /**
+   * Los caminos: losas por el camino más corto desde la hoguera (arriba) o el pie de cada bajada (abajo) hasta las
+   * puertas de las salas, las otras bajadas y el agua de arriba (búsqueda acotada por nivel, sin el pathfinder).
+   */
+  sitioCaminos(): Sitio | null {
+    const sim = this.sim;
+    const cv = cavaOf(sim);
+    const co = construirOf(sim);
+    if (!cv || !co) return null;
+    const m = sim.map;
+    const W = m.w,
+      plane = W * m.h;
+    // Fuentes y destinos por nivel.
+    const fuentes = new Map<number, number>();
+    const destinos = new Map<number, number[]>();
+    const f = this.fuego();
+    if (f >= 0) fuentes.set(0, f);
+    const add = (z: number, i: number) => {
+      const l = destinos.get(z) ?? [];
+      l.push(i);
+      destinos.set(z, l);
+    };
+    for (const s of cv.salas) {
+      if (cv.estadoSala(s.id) !== "hecha" || !s.celdas.length) continue;
+      if (s.t === SalaTipo.Escalera) {
+        const top = s.celdas[0],
+          bot = s.celdas[s.celdas.length - 1];
+        add(Math.floor(top / plane), top);
+        const zb = Math.floor(bot / plane);
+        if (!fuentes.has(zb)) fuentes.set(zb, bot);
+        else add(zb, bot);
+      } else if (s.t !== SalaTipo.Columnas) add(s.z, s.celdas[0]);
+    }
+    const piso: number[] = [];
+    const visto = new Set<number>();
+    for (const [z, src] of [...fuentes].sort((a, b) => a[0] - b[0])) {
+      const quiere = new Set(destinos.get(z) ?? []);
+      const padre = new Map<number, number>([[src, -1]]);
+      const cola = [src];
+      let agua = z === 0 ? -1 : -2;
+      for (let h = 0; h < cola.length && padre.size < CAMINO_BUSCA; h++) {
+        const i = cola[h];
+        const x = i % W,
+          y = Math.floor((i % plane) / W);
+        const vec = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < m.h - 1 ? i + W : -1];
+        for (const v of vec) {
+          if (v < 0 || padre.has(v)) continue;
+          if (agua === -1 && m.tiles[v] === Tile.Water) agua = i;
+          if (!m.walkable(v)) continue;
+          padre.set(v, i);
+          cola.push(v);
+        }
+      }
+      const fines = [...quiere].filter((q) => padre.has(q));
+      if (agua >= 0) fines.push(agua);
+      for (const fin of fines) {
+        for (let c = fin, n = 0; c >= 0 && n < CAMINO_LARGO; c = padre.get(c) ?? -1, n++) {
+          if (visto.has(c)) continue;
+          visto.add(c);
+          if (c === src || co.queSuelo(c) !== null || co.losa(c) || this.porCasilla.has(c) || this.vedada(c) || m.marks[c] !== Mark.None) continue;
+          piso.push(c);
+          if (piso.length >= CAMINO_MAX) break;
+        }
+        if (piso.length >= CAMINO_MAX) break;
+      }
+      if (piso.length >= CAMINO_MAX) break;
+    }
+    return piso.length >= CAMINO_MIN ? { piso, paredes: [] } : null;
+  }
+
+  /** Una casa de 5 × 5 cerca de la hoguera de arriba: 16 de muro menos la puerta (hacia el fuego) y 9 de losas. */
+  sitioCasa(d: ObraGrandeDef): Sitio | null {
+    const f = this.fuego();
+    if (f < 0) return null;
+    const max = Math.max(1, Math.floor(this.adultos().length / (d.porAdultos ?? 3)));
+    if ((this.cuantas.get(d.id) ?? 0) + this.obras.filter((o) => o.def === d.id).length >= max) return null;
+    const m = this.sim.map;
+    const fx = m.xOf(f),
+      fy = m.yOf(f);
+    // Anillos alrededor del fuego, en orden fijo: la primera esquina donde caben la casa y su calle.
+    for (let r = CASA_DESDE; r <= CASA_HASTA; r++)
+      for (let y0 = fy - r; y0 <= fy + r; y0++)
+        for (let x0 = fx - r; x0 <= fx + r; x0++) {
+          if (Math.max(Math.abs(x0 - fx), Math.abs(y0 - fy)) !== r) continue;
+          // La casa ocupa [x0, x0+4] × [y0, y0+4]; su calle, el anillo de alrededor.
+          if (x0 < 2 || y0 < 2 || x0 + 6 >= m.w || y0 + 6 >= m.h) continue;
+          // Ni la casa ni su calle tapan el centro (la hoguera o el núcleo del plano): a 3 casillas o más.
+          if (x0 - 1 <= fx + CENTRO_LIBRE && x0 + 5 >= fx - CENTRO_LIBRE && y0 - 1 <= fy + CENTRO_LIBRE && y0 + 5 >= fy - CENTRO_LIBRE) continue;
+          let ok = true;
+          for (let y = y0 - 1; y <= y0 + 5 && ok; y++)
+            for (let x = x0 - 1; x <= x0 + 5 && ok; x++) {
+              const i = m.idx(x, y, 0);
+              const calle = x === x0 - 1 || x === x0 + 5 || y === y0 - 1 || y === y0 + 5;
+              if (calle) ok = m.walkable(i) && m.tiles[i] !== Tile.Stair && !this.porCasilla.has(i) && !this.vedada(i);
+              else ok = this.libreArriba(i) && construirOf(this.sim)?.queMuro(i) === null;
+            }
+          if (!ok) continue;
+          // La puerta: el medio del lado que mira al fuego.
+          const cx = x0 + 2,
+            cy = y0 + 2;
+          const ddx = fx - cx,
+            ddy = fy - cy;
+          const puerta = Math.abs(ddx) >= Math.abs(ddy) ? m.idx(ddx < 0 ? x0 : x0 + 4, cy, 0) : m.idx(cx, ddy < 0 ? y0 : y0 + 4, 0);
+          const muros: number[] = [];
+          const piso: number[] = [];
+          for (let y = y0; y <= y0 + 4; y++)
+            for (let x = x0; x <= x0 + 4; x++) {
+              const i = m.idx(x, y, 0);
+              if (x === x0 || x === x0 + 4 || y === y0 || y === y0 + 4) {
+                if (i !== puerta) muros.push(i);
+              } else piso.push(i);
+            }
+          piso.push(puerta);
+          return { piso, paredes: [], muros };
+        }
+    return null;
+  }
+
+  /**
+   * El muro (o la muralla) alrededor de lo de arriba: un rectángulo `margen` casillas más allá del fuego, las bocas de
+   * las bajadas, los huertos y las casas de cerca, con un paso abierto de `paso` casillas en el medio de cada lado.
+   * Solo suelo libre (el agua, la roca y los huertos quedan como están: también son pasos).
+   */
+  sitioMuralla(d: ObraGrandeDef): Sitio | null {
+    const f = this.fuego();
+    const co = construirOf(this.sim);
+    if (f < 0 || !co) return null;
+    const m = this.sim.map;
+    const fx = m.xOf(f),
+      fy = m.yOf(f);
+    let x0 = fx - MURALLA_BASE,
+      x1 = fx + MURALLA_BASE,
+      y0 = fy - MURALLA_BASE,
+      y1 = fy + MURALLA_BASE;
+    for (let y = Math.max(0, fy - MURALLA_MIRA); y <= Math.min(m.h - 1, fy + MURALLA_MIRA); y++)
+      for (let x = Math.max(0, fx - MURALLA_MIRA); x <= Math.min(m.w - 1, fx + MURALLA_MIRA); x++) {
+        const i = m.idx(x, y, 0);
+        const t = m.tiles[i];
+        if (t === Tile.Stair || t === Tile.Farm || co.esMuro(i) || co.losa(i)) {
+          x0 = Math.min(x0, x);
+          x1 = Math.max(x1, x);
+          y0 = Math.min(y0, y);
+          y1 = Math.max(y1, y);
+        }
+      }
+    const mg = d.margen ?? 4;
+    x0 -= mg;
+    y0 -= mg;
+    x1 += mg;
+    y1 += mg;
+    if (x0 < 1 || y0 < 1 || x1 >= m.w - 1 || y1 >= m.h - 1) return null;
+    const paso = d.paso ?? 2;
+    const enPaso = (k: number, a: number, b: number) => {
+      const mid = (a + b) >> 1;
+      return k >= mid - (paso >> 1) && k < mid - (paso >> 1) + paso;
+    };
+    // El perímetro en orden (sentido horario desde la esquina de arriba a la izquierda): se levanta seguido.
+    const anillo: number[] = [];
+    for (let x = x0; x <= x1; x++) if (!enPaso(x, x0, x1)) anillo.push(m.idx(x, y0, 0));
+    for (let y = y0 + 1; y <= y1; y++) if (!enPaso(y, y0, y1)) anillo.push(m.idx(x1, y, 0));
+    for (let x = x1 - 1; x >= x0; x--) if (!enPaso(x, x0, x1)) anillo.push(m.idx(x, y1, 0));
+    for (let y = y1 - 1; y > y0; y--) if (!enPaso(y, y0, y1)) anillo.push(m.idx(x0, y, 0));
+    const muros = anillo.filter((i) => co.queMuro(i) === null && this.libreArriba(i));
+    return muros.length >= MURALLA_MIN ? { piso: [], paredes: [], muros } : null;
+  }
+
+  /**
+   * ¿Levantar un muro en `i` dejaría a alguien sin salida? Sus vecinas pisables (4 direcciones) tienen que seguir unidas
+   * sin `i`, contando como muro los que las obras ya marcaron. Búsqueda acotada en el nivel: una vecina que llega a
+   * CORTA_BUSCA casillas o a una escalera está afuera; la que se agota antes sin tocar a las demás queda encerrada.
+   */
+  cortaria(i: number): boolean {
+    const m = this.sim.map;
+    const W = m.w,
+      H = m.h,
+      plane = W * H;
+    const z = Math.floor(i / plane);
+    const tapada = (j: number) => j === i || !m.walkable(j) || m.marks[j] === Mark.Muro;
+    const vecinas = (c: number): number[] => {
+      const x = c % W,
+        y = Math.floor((c % plane) / W);
+      return [x > 0 ? c - 1 : -1, x < W - 1 ? c + 1 : -1, y > 0 ? c - W : -1, y < H - 1 ? c + W : -1].filter((v) => v >= 0 && Math.floor(v / plane) === z);
+    };
+    const vs = vecinas(i).filter((v) => !tapada(v));
+    if (vs.length <= 1) return false;
+    const unidas = new Set<number>();
+    for (const v0 of vs) {
+      if (unidas.has(v0)) continue;
+      const visto = new Set<number>([v0]);
+      const cola = [v0];
+      let afuera = false;
+      for (let h = 0; h < cola.length; h++) {
+        const c = cola[h];
+        if (m.tiles[c] === Tile.Stair || visto.size >= CORTA_BUSCA) {
+          afuera = true;
+          break;
+        }
+        for (const v of vecinas(c)) {
+          if (visto.has(v) || tapada(v)) continue;
+          visto.add(v);
+          cola.push(v);
+        }
+      }
+      const todas = vs.every((v) => visto.has(v));
+      if (todas) return false;
+      if (!afuera) return true; // un bolsón cerrado chico: alguien quedaría adentro
+      for (const v of vs) if (visto.has(v)) unidas.add(v);
+    }
+    return false;
   }
 
   /** Las paredes de roca de un suelo (sus vecinas en 4 direcciones), en orden. */
@@ -529,6 +859,13 @@ export class ObrasGrandes {
       this.elegir(cands[0].d.id);
       return;
     }
+    // Máxima libertad (tramo 7): nadie te pide permiso; gana la idea con más gente detrás y la barra lo dice.
+    if (this.nivel() >= Autonomia.Libertad) {
+      this.elegida = cands[0].d.id;
+      sim.say(T.eligen(cands[0].d.nombre, this.nombreDe(cands[0].quien)));
+      this.version++;
+      return;
+    }
     const id = sim.addCard({
       title: T.carta.titulo,
       text: T.carta.texto(cands.length),
@@ -560,6 +897,11 @@ export class ObrasGrandes {
 
   // ---------------------------------------------------------------- abrir, avanzar y cerrar
 
+  /** Marcas a la vez por obra: FRENTE, o las manos que le tocan a cada obra abierta y una más (que nadie espere). */
+  private frenteDe(): number {
+    return Math.max(FRENTE, Math.ceil(this.adultos().length / Math.max(1, this.obras.length)) + 1);
+  }
+
   private cupo(): number {
     return Math.max(1, Math.round(this.adultos().length / ADULTOS_POR_OBRA));
   }
@@ -571,7 +913,9 @@ export class ObrasGrandes {
     const cands = this.candidatas();
     if (!cands.length) return;
     const orden = (d: ObraGrandeDef) => (d.id === this.elegida ? 0 : 1);
-    cands.sort((a, b) => orden(a) - orden(b) || OBRAS_GRANDES.indexOf(a) - OBRAS_GRANDES.indexOf(b));
+    // Después de la elegida, la que menos veces hicieron (así se renuevan: la plaza, las casas, el muro, el templo…).
+    const veces = (d: ObraGrandeDef) => this.cuantas.get(d.id) ?? 0;
+    cands.sort((a, b) => orden(a) - orden(b) || veces(a) - veces(b) || OBRAS_GRANDES.indexOf(a) - OBRAS_GRANDES.indexOf(b));
     // No dos de la misma a la vez si hay otra que cabe (la elegida, sí: va primero).
     const abiertas = new Set(this.obras.map((o) => o.def));
     const d = cands.find((x) => !abiertas.has(x.id)) ?? (abiertas.has(this.elegida) ? null : cands[0]);
@@ -579,6 +923,9 @@ export class ObrasGrandes {
     const sitio = SITIOS[d.sitio](this, d);
     if (!sitio) return;
     const etapas = d.etapas.map((e, k) => (e.saber && !this.sabe(e.saber) ? -1 : k)).filter((k) => k >= 0);
+    const muros = "piso" in sitio ? (sitio.muros ?? []) : [];
+    // Tramo 7: lo de Máxima libertad que va arriba avisa un día antes (el plano punteado y quién la quiere).
+    const aviso = d.nivel >= Autonomia.Libertad && !("pedir" in sitio) ? sim.tick + TICKS_PER_DAY : 0;
     const o: Obra = {
       id: this.nextId++,
       def: d.id,
@@ -590,7 +937,7 @@ export class ObrasGrandes {
       paredes: "piso" in sitio ? sitio.paredes : [],
       unidad: 0,
       hecho: 0,
-      total: d.dias * JORNADA,
+      total: d.dias * JORNADA * (d.porSala && "piso" in sitio ? Math.max(1, sitio.salas ?? 1) : 1),
       avance: sim.tick,
       inicio: sim.tick,
       resta: new Map(),
@@ -599,6 +946,8 @@ export class ObrasGrandes {
       parada: false,
       dicha: !("pedir" in sitio),
       cavadas: 0,
+      muros,
+      aviso,
     };
     // El costo: lo cavado va a su ritmo; el resto se reparte por el peso de cada casilla (estimado al empezar).
     const nPiso = "piso" in sitio ? sitio.piso.length : sitio.casillas;
@@ -612,12 +961,14 @@ export class ObrasGrandes {
         else if (ord === "suelo") peso += PESO_ORDEN.suelo * nPiso;
         else if (ord === "pulir") peso += PESO_ORDEN.pulir * (nPiso + nPared);
         else if (ord === "grabar") peso += PESO_ORDEN.grabar * nPared;
+        else if (ord === "muro") peso += PESO_ORDEN.muro * muros.length;
       }
     o.unidad = peso > 0 ? Math.max(0, o.total - cavar * CAVAR_EST) / peso : 0;
     this.obras.push(o);
     this.reindex();
     this.empezarEtapa(o);
-    if (o.dicha) sim.say(T.empiezan(d.nombre, this.nombreDe(o.quien), d.porque));
+    if (o.aviso) sim.say(T.manana(d.nombre, this.nombreDe(o.quien), d.porque));
+    else if (o.dicha) sim.say(T.empiezan(d.nombre, this.nombreDe(o.quien), d.porque));
     this.version++;
   }
 
@@ -644,6 +995,11 @@ export class ObrasGrandes {
   /** Lo que la cava pide por la obra larga (el gancho `Cava.pedirObra`): la primera sala que espera. */
   pedirSala(): PedidoSala | null {
     if (!this.activo() || this.parada() || this.frenada()) return null;
+    // Máxima libertad: "sacar piedra, lo que pida la obra": la cantera de una obra sin piedra va antes que otra sala.
+    if (this.nivel() >= Autonomia.Libertad) {
+      const c = this.canteraPedida();
+      if (c) return c;
+    }
     for (const o of this.obras) {
       if (o.sala !== -2 || o.parada) continue;
       const d = this.def(o);
@@ -664,11 +1020,21 @@ export class ObrasGrandes {
         },
       };
     }
-    // Una obra que espera piedra: la cantera ("falta piedra para lo que viene"), dentro del tope de lo excavado.
+    return this.canteraPedida();
+  }
+
+  /** Una obra que espera piedra: la cantera ("falta piedra para lo que viene"), dentro del tope de lo excavado. */
+  private canteraPedida(): PedidoSala | null {
     const sinPiedra = this.obras.find((o) => !o.parada && !this.etapaCava(o) && this.pidePiedra(o));
-    if (sinPiedra && this.cavadasPartida() + CANTERA_CASILLAS <= CAVADAS_OBRA_POR_ADULTO * this.adultos().length)
+    if (sinPiedra && this.cabeCavar(CANTERA_CASILLAS))
       return { t: SalaTipo.Cantera, causa: T.cantera(this.def(sinPiedra).nombre), z: 0 };
     return null;
+  }
+
+  /** ¿La cava tiene una cantera sin terminar? */
+  private canteraAbierta(): boolean {
+    const cv = cavaOf(this.sim);
+    return !!cv && cv.salas.some((x) => x.t === SalaTipo.Cantera && cv.estadoSala(x.id) !== "hecha");
   }
 
   /** ¿La etapa en que va pide piedra y no queda que sobre? */
@@ -684,7 +1050,8 @@ export class ObrasGrandes {
   private revisar(o: Obra): void {
     const sim = this.sim;
     const d = this.def(o);
-    // Parada desde la hoja: queda como está (no se cierra por no avanzar).
+    // Parada desde la hoja: queda como está (no se cierra por no avanzar). El día del aviso tampoco cuenta.
+    if (o.aviso > sim.tick) o.avance = o.aviso;
     if (this.parada()) {
       o.avance = sim.tick;
       return;
@@ -712,6 +1079,8 @@ export class ObrasGrandes {
       o.avance = sim.tick;
       return;
     }
+    // Espera piedra mientras cavan una cantera ("lo que pida la obra"): eso también es avanzar.
+    if (this.pidePiedra(o) && this.canteraAbierta()) o.avance = sim.tick;
     if (sim.tick - o.avance > SIN_AVANCE_TICKS && !this.frenada()) {
       return this.cerrar(o, this.pidePiedra(o) ? T.por.piedra : T.por.llegan);
     }
@@ -736,6 +1105,7 @@ export class ObrasGrandes {
     this.quitarMarcas(o);
     this.obras.splice(this.obras.indexOf(o), 1);
     if (d.unaPorEra) this.hechas.push([d.id, this.era()]);
+    this.cuantas.set(d.id, (this.cuantas.get(d.id) ?? 0) + 1);
     const lengua = sim.lengua?.name(0, "obra", (sim.seed ^ Math.imul(o.id, 0x9e3779b1) ^ 0x6f62) >>> 0)?.word ?? "";
     sim.say(T.terminada(d.nombre, lengua));
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: "obra:larga", x: T.cronica(d.nombre, lengua, this.nombreDe(o.quien)), ...(o.quien >= 0 ? { a: o.quien } : {}) });
@@ -789,7 +1159,9 @@ export class ObrasGrandes {
     const sim = this.sim;
     const m = sim.map;
     let freno: boolean | undefined;
+    let frente: number | undefined;
     for (const o of this.obras) {
+      if (o.aviso > sim.tick) continue; // el día del plano punteado: todavía no se marca nada
       if (this.etapaCava(o)) {
         if (o.sala < 0) continue;
         let n = 0;
@@ -827,9 +1199,10 @@ export class ObrasGrandes {
         if (puestas) this.soltarLibres(o);
         continue;
       }
-      if (o.parada || puestas >= FRENTE) continue;
+      frente ??= this.frenteDe();
+      if (o.parada || puestas >= frente) continue;
       for (const [i, r] of o.resta) {
-        if (puestas >= FRENTE) break;
+        if (puestas >= frente) break;
         if (o.marcadas.has(i)) continue;
         const ex = ORDENES[ORDEN_LISTA[r[1]]]!;
         if (ex.hecha(this, i)) {
@@ -838,6 +1211,12 @@ export class ObrasGrandes {
         }
         if (m.marks[i] !== Mark.None || this.st.jobs.jobAt[i] >= 0 || this.vedada(i)) continue;
         if (!this.alcanzable(i)) continue;
+        if (ex.nunca?.(this, i)) {
+          // Tramo 7: un muro que dejaría a alguien sin salida no va; la casilla sale de la obra.
+          o.resta.delete(i);
+          o.fuera.add(i);
+          continue;
+        }
         if (!ex.poner(this, i)) {
           if (ex.piedra > 0) break; // sin piedra que sobre: esperan
           continue;
@@ -882,6 +1261,15 @@ export class ObrasGrandes {
     const t = this.trabajoEn(i, mark);
     if (!t) return false;
     const p = this.pasada(i, mark)!;
+    // Tramo 7: antes de levantar el último trabajo de un muro, otra vez: si ahora encerraría a alguien, no va.
+    if (t.r[0] - p <= 0 && ORDENES[ORDEN_LISTA[t.r[1]]]?.nunca?.(this, i)) {
+      t.o.resta.delete(i);
+      t.o.marcadas.delete(i);
+      t.o.fuera.add(i);
+      this.sim.map.clearMark(i);
+      this.version++;
+      return true;
+    }
     t.r[0] -= p;
     t.o.hecho += p;
     t.o.avance = this.sim.tick;
@@ -958,18 +1346,29 @@ export class ObrasGrandes {
     const d = this.def(o);
     const et = d.etapas[o.etapas[o.e]];
     const pct = Math.min(99, Math.floor((100 * o.hecho) / Math.max(1, o.total)));
+    const aviso = o.aviso > this.sim.tick;
     return {
       nombre: T.tarjeta.titulo(d.nombre),
-      estado: "en obra",
+      estado: aviso ? "fantasma" : "en obra",
       para: T.tarjeta.para,
-      texto: T.tarjeta.texto,
+      texto: d.nivel >= Autonomia.Libertad ? T.tarjeta.libertad : T.tarjeta.texto,
       porque: [d.porque],
       causa: T.tarjeta.causa(this.nombreDe(o.quien), d.porque),
-      cuando: this.frenada() ? T.tarjeta.espera : T.tarjeta.cuando(o.e + 1, o.etapas.length, et?.nombre ?? "", pct),
+      cuando: aviso ? T.tarjeta.manana : this.frenada() ? T.tarjeta.espera : T.tarjeta.cuando(o.e + 1, o.etapas.length, et?.nombre ?? "", pct),
       nota: "",
       icono: "🧱",
       cava: true,
     };
+  }
+
+  /** El plano punteado de las obras que avisan (tramo 7): [x, y, forma, estado]… como `Obras.nivel`. */
+  fantasma(z: number, out: number[]): void {
+    const m = this.sim.map;
+    for (const o of this.obras) {
+      if (o.aviso <= this.sim.tick) continue;
+      for (const c of o.muros) if (m.zOf(c) === z) out.push(m.xOf(c), m.yOf(c), 10, ObraEstado.Fantasma);
+      for (const c of o.piso) if (m.zOf(c) === z) out.push(m.xOf(c), m.yOf(c), 0, ObraEstado.Fantasma);
+    }
   }
 
   vista(): ObraGrandeVista[] {
@@ -984,7 +1383,7 @@ export class ObrasGrandes {
         nombreEtapa: d.etapas[o.etapas[o.e]]?.nombre ?? "",
         pct: Math.min(99, Math.floor((100 * o.hecho) / Math.max(1, o.total))),
         parada: o.parada,
-        pos: o.piso[0] ?? -1,
+        pos: o.piso[0] ?? o.muros[0] ?? -1,
       };
     });
   }
@@ -994,6 +1393,7 @@ export class ObrasGrandes {
     for (const o of this.obras) {
       for (const c of o.piso) this.porCasilla.set(c, o);
       for (const c of o.paredes) this.porCasilla.set(c, o);
+      for (const c of o.muros) this.porCasilla.set(c, o);
       for (const c of o.resta.keys()) this.porCasilla.set(c, o);
     }
     this.version++;
@@ -1018,12 +1418,19 @@ export class ObrasGrandes {
       ve: [...this.vetadas],
       tj: this.tajada,
       eg: [...this.espera],
-      // [id, def, quien, etapas, e, sala, piso, paredes, unidad, hecho, total, avance, inicio, rc, rt, rk, fuera, marcadas, parada, cavadas, dicha]
-      ob: this.obras.map((x) => [
-        x.id, x.def, x.quien, x.etapas, x.e, x.sala, x.piso, x.paredes, x.unidad, x.hecho, x.total, x.avance, x.inicio,
-        [...x.resta.keys()], [...x.resta.values()].map((r) => r[0]), [...x.resta.values()].map((r) => r[1]),
-        [...x.fuera], [...x.marcadas], x.parada ? 1 : 0, x.cavadas, x.dicha ? 1 : 0,
-      ]),
+      // Tramo 7 (al final, solo si hay algo: un bloque de antes carga igual): cuántas terminó de cada una.
+      ...(this.cuantas.size ? { cu: [...this.cuantas] } : {}),
+      // [id, def, quien, etapas, e, sala, piso, paredes, unidad, hecho, total, avance, inicio, rc, rt, rk, fuera, marcadas, parada, cavadas, dicha
+      //  (tramo 7, solo si los tiene:) muros, aviso]
+      ob: this.obras.map((x) => {
+        const f: unknown[] = [
+          x.id, x.def, x.quien, x.etapas, x.e, x.sala, x.piso, x.paredes, x.unidad, x.hecho, x.total, x.avance, x.inicio,
+          [...x.resta.keys()], [...x.resta.values()].map((r) => r[0]), [...x.resta.values()].map((r) => r[1]),
+          [...x.fuera], [...x.marcadas], x.parada ? 1 : 0, x.cavadas, x.dicha ? 1 : 0,
+        ];
+        if (x.muros.length || x.aviso) f.push(x.muros, x.aviso);
+        return f;
+      }),
     };
     return new TextEncoder().encode(JSON.stringify(o)).buffer as ArrayBuffer;
   }
@@ -1042,6 +1449,7 @@ export class ObrasGrandes {
     this.vetadas = new Map(Array.isArray(o.ve) ? (o.ve as unknown[]).filter((v): v is [number, number] => Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "number") : []);
     this.tajada = num(o.tj, -1);
     this.espera = new Map(Array.isArray(o.eg) ? (o.eg as unknown[]).filter((v): v is [string, number] => Array.isArray(v) && typeof v[0] === "string" && typeof v[1] === "number") : []);
+    this.cuantas = new Map(Array.isArray(o.cu) ? (o.cu as unknown[]).filter((v): v is [string, number] => Array.isArray(v) && typeof v[0] === "string" && typeof v[1] === "number") : []);
     this.obras = [];
     for (const f of Array.isArray(o.ob) ? (o.ob as unknown[][]) : []) {
       if (!Array.isArray(f) || typeof f[1] !== "string" || !obraGrandeDef(f[1])) continue;
@@ -1070,6 +1478,8 @@ export class ObrasGrandes {
         parada: f[18] === 1,
         cavadas: num(f[19]),
         dicha: f[20] !== 0,
+        muros: nums(f[21]),
+        aviso: num(f[22]),
       });
     }
     this.reindex();
@@ -1115,6 +1525,11 @@ export function installObrasGrandes(sim: Sim, st: SystemsState): ObrasGrandes {
     ob.cavaHook = {
       ...ch,
       info: (pos) => ch.info(pos) ?? og.info(pos),
+      // Tramo 7: el plano punteado del día del aviso (10: muro, como la columna; 0: suelo).
+      nivel: (z, out) => {
+        ch.nivel(z, out);
+        og.fantasma(z, out);
+      },
       quitar: (pos) => ch.quitar(pos) || og.quitar(pos),
       noAqui: (pos) => {
         const a = ch.noAqui(pos);

@@ -2862,7 +2862,7 @@ export class Obras {
 
   /** "¿Cuánto hacen solos?": al dejar "Preguntan todo", lo que esperaba tu sí empieza solo. */
   setAutonomia(n: number): void {
-    if (!Number.isInteger(n) || n < Autonomia.Preguntan || n > Autonomia.Mucho || n === this.autonomia) return;
+    if (!Number.isInteger(n) || n < Autonomia.Preguntan || n > Autonomia.Libertad || n === this.autonomia) return;
     this.autonomia = n;
     if (n !== Autonomia.Preguntan)
       for (const o of this.obras)
@@ -3224,7 +3224,7 @@ export class Obras {
       camas: [at],
       vacia: 0,
       difunto: -1,
-      pide: this.autonomia !== Autonomia.Mucho,
+      pide: this.autonomia < Autonomia.Mucho,
       rollo: [],
       ocup: [],
     };
@@ -3985,7 +3985,7 @@ export class Obras {
       this.tall.celdas = [];
       this.tall.camas = [this.tall.pos];
     }
-    this.autonomia = o.au === Autonomia.Preguntan || o.au === Autonomia.Mucho ? o.au : Autonomia.Basico;
+    this.autonomia = o.au === Autonomia.Preguntan || o.au === Autonomia.Mucho || o.au === Autonomia.Libertad ? o.au : Autonomia.Basico;
     this.tallCard = Number.isInteger(o.tallCard) && this.tall ? (o.tallCard as number) : -1;
     this.tallNo = int(o.tallNo);
     this.tallas = new Map();
