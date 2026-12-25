@@ -2,8 +2,9 @@
 
 Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota aquí sola. Lo último va arriba; toca la fecha para ver el detalle: cada prueba con su tiempo, por qué falló y qué cambió contra la anterior. `npm run test:fallidas` repite solo lo que falla. Ver CLAUDE.md, sección Desarrollo.
 
-## Fallan ahora (6)
+## Fallan ahora (7)
 
+- ⚡ 11f · la conquista > se alza con guarnición: solo el choque hiere; en calmo nadie muere · `core/conquista/conquista.test.ts` · desde 2026-12-25
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 2026: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-2026.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 42: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-42.slow.test.ts` · desde 2026-12-19
 - 🐢 ciudad dormida: fidelidad (lento) > semilla 7: un año dormida y uno despierta quedan a menos de 15 % en gente y comida · `core/ciudades/partes/ciudades.semilla-7.slow.test.ts` · desde 2026-12-19
@@ -15,18 +16,18 @@ Cada corrida de `npm test` (rápidas) y `npm run test:lento` (lentas) se anota a
 
 | Fecha (UTC) | Tipo | Commit | ✅ / ❌ | Tiempo | vs. anterior |
 |---|---|---|---|---:|---|
+| [12-25 00:56](corridas/2026-12-25_005610_rapidas-parcial.md) | ⚡ rápidas (parcial) | d289e4a* | 51 / 0 | 1 min 32 s | — |
+| [12-25 00:51](corridas/2026-12-25_005122_rapidas-parcial.md) | ⚡ rápidas (parcial) | d289e4a* | 11 / 0 | 18.4 s | — |
+| [12-25 00:50](corridas/2026-12-25_005053_rapidas-parcial.md) | ⚡ rápidas (parcial) | d289e4a* | 10 / **1** | 18.5 s | 1 fallas nuevas |
+| [12-25 00:50](corridas/2026-12-25_005018_rapidas-parcial.md) | ⚡ rápidas (parcial) | d289e4a* | 71 / **1** | 1 min 18 s | 1 fallas nuevas |
+| [12-25 00:48](corridas/2026-12-25_004850_rapidas-parcial.md) | ⚡ rápidas (parcial) | d289e4a* | 11 / 0 | 22.7 s | — |
+| [12-25 00:48](corridas/2026-12-25_004822_rapidas-parcial.md) | ⚡ rápidas (parcial) | d289e4a* | 10 / **1** | 14.5 s | 1 fallas nuevas |
+| [12-25 00:47](corridas/2026-12-25_004756_rapidas-parcial.md) | ⚡ rápidas (parcial) | d289e4a* | 10 / **1** | 22.6 s | 1 fallas nuevas |
+| [12-25 00:47](corridas/2026-12-25_004717_rapidas-parcial.md) | ⚡ rápidas (parcial) | d289e4a* | 8 / **3** | 19.3 s | 3 fallas nuevas |
+| [12-25 00:46](corridas/2026-12-25_004651_rapidas-parcial.md) | ⚡ rápidas (parcial) | d289e4a* | 7 / **4** | 21.1 s | 4 fallas nuevas |
 | [12-25 00:26](corridas/2026-12-25_002608_rapidas-parcial.md) | ⚡ rápidas (parcial) | 35002ab* | 30 / 0 | 15.9 s | — |
-| [12-25 00:20](corridas/2026-12-25_002046_rapidas-parcial.md) | ⚡ rápidas (parcial) | 35002ab* | 1 / 0 | 7.1 s | — |
-| [12-25 00:20](corridas/2026-12-25_002033_rapidas-parcial.md) | ⚡ rápidas (parcial) | 35002ab* | 66 / 0 | 26.2 s | — |
-| [12-25 00:15](corridas/2026-12-25_001528_rapidas-parcial.md) | ⚡ rápidas (parcial) | 35002ab* | 1 / 0 | 7.2 s | — |
 | [12-24 20:58](corridas/2026-12-24_205806_rapidas.md) | ⚡ rápidas | a0d92f9 | 1552 / 0 | 8 min 37 s | −14 % |
-| [12-24 20:48](corridas/2026-12-24_204826_rapidas-parcial.md) | ⚡ rápidas (parcial) | 01d76ed* | 36 / 0 | 18.5 s | — |
-| [12-24 20:48](corridas/2026-12-24_204801_lentas-parcial.md) | 🐢 lentas (parcial) | 01d76ed* | 2 / 0 | 3 min 18 s | — |
-| [12-24 20:47](corridas/2026-12-24_204715_rapidas-parcial.md) | ⚡ rápidas (parcial) | 24833bf* | 211 / 0 | 21.3 s | — |
 | [12-24 20:25](corridas/2026-12-24_202531_rapidas.md) | ⚡ rápidas | 01d76ed | 1550 / 0 | 10 min 2 s | 1 arregladas, +11 % |
-| [12-24 20:03](corridas/2026-12-24_200307_rapidas-parcial.md) | ⚡ rápidas (parcial) | e385e98 | 111 / 0 | 1 min 11 s | — |
-| [12-24 19:58](corridas/2026-12-24_195824_rapidas-parcial.md) | ⚡ rápidas (parcial) | 3604834 | 211 / 0 | 20.6 s | — |
-| [12-24 19:55](corridas/2026-12-24_195527_rapidas-parcial.md) | ⚡ rápidas (parcial) | a7658ca | 72 / 0 | 1 min 37 s | — |
 | [12-24 19:44](corridas/2026-12-24_194435_rapidas.md) | ⚡ rápidas | e3a24c0 | 1521 / **7** | 19 min 34 s | 3 fallas nuevas, 1 arregladas, +13 % |
 | [12-24 19:09](corridas/2026-12-24_190949_rapidas.md) | ⚡ rápidas | 44f0340 | 1495 / **5** | 17 min 22 s | 12 arregladas, −76 % |
 | [12-24 15:34](corridas/2026-12-24_153408_rapidas.md) | ⚡ rápidas | 6667acb | 1431 / **11** | 47 min 9 s | 1 fallas nuevas, 2 arregladas, +75 % |
