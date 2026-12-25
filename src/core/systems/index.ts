@@ -538,7 +538,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // que publican los tramos 10a a 10g (`oirEdades`); su bloque "edades-rarezas" nace con el primer hecho oído.
   if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);
   // Fase 11, tramo 11e (src/core/tren): tren, túneles de vapor y telégrafo; encadena los ganchos de la liga. Bloque "tren" solo con su saber.
-  if (opts.tren !== false) installTren(sim);
   installSucio(sim, st, opts.dificultad); // Fase 11, tramo 11b (src/core/sucio): humo y agua sucia; perezoso, sin bloque hasta un saber o un hecho de 11a
+  if (opts.tren !== false) installTren(sim);
   return pf;
 }
