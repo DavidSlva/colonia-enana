@@ -401,7 +401,8 @@ describe("fase 7, tramo 2: guardar y seguir, costo", () => {
     ts.sort((a, b) => a - b);
     console.log(`[perf sociedad t2] 500 N0 creyentes: pasada del día ${ts[5].toFixed(2)} ms de mediana, ${worst.toFixed(2)} ms la peor de 10; ${so.credos.length} credos`);
     expect(so.credos.length).toBe(1);
-    expect(ts[5]).toBeLessThan(perfLimit(2));
+    // Tope holgado de la mediana en 10 ms: decisión de David (2026-12-25, "Dejemos la velocidad máxima en 10ms"). El estricto (PERF=1) sigue en 2.
+    expect(ts[5]).toBeLessThan(perfLimit(2, 5));
     expect(worst).toBeLessThan(perfLimit(8));
   }, 120_000);
 });

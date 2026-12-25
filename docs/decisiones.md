@@ -5048,6 +5048,12 @@ No se aflojó nada ni se tocó la prueba (tiene una decisión pendiente de David
 
 **Por qué.** Es lo que David pidió (ver el nivel "de manera ordenada" para reorganizar), con lo mejor de los dos juegos (el nivel y la pasión en la misma casilla; ordenar por columna) y sin lo que frustra en un teléfono (nada depende del ratón ni del color solo). Que el orden se fije al tocar evita que una fila salte bajo el dedo mientras se cambian prioridades.
 
+## 2026-12-25 · El tope de la prueba de costo de la sociedad sube a 10 ms
+
+**Duda:** la prueba "con 500 adultos creyentes, la pasada del día sigue costando poco" (`sociedad/sociedad2.test.ts`) frenaba la publicación en GitHub Pages: medía 5,13 y 5,64 ms de mediana en la máquina de Actions contra un tope holgado de 5 ms.
+
+**Decisión de David:** "Dejemos la velocidad máxima en 10ms". El tope holgado de la mediana pasa de 5 a 10 ms (`perfLimit(2, 5)`). El estricto (`PERF=1`) sigue en 2 ms y el de la peor pasada sigue en 20 ms. Solo cambia esta prueba: las demás pruebas de tiempo conservan su tope. Si la sociedad de verdad se puso más lenta, lo sigue investigando la rama `costo-sociedad` y se le cuenta a David.
+
 ## 2026-12-25 · Autonomía, tramo 5 "Puesto del día y rato libre"
 
 **Duda:** el tramo 5 del diseño "Enanos que trabajan solos" (aprobado por David el 25 dic) pide que cada enano tenga lo suyo (un puesto por día según su oficio y su carácter) y que trabaje unas 3 de cada 4 horas despierto: el resto, el rato libre antes de dormir, en el que "los cansados se juntan". El detalle técnico fija lo grueso (un byte por N0; en `Assigner.setMask` el oficio del puesto vale como prioridad 1, igual que `forageUrgent`, y el 0 y el 1 del jugador ganan; el rato libre empieza entre 130 y 180 de cansancio según la laboriosidad y se duerme a los 200, sin estado nuevo; lo cortan hambre, fuego, heridos o un ataque). Quedan abiertos: cómo se reparte, qué quiere decir que "el 1 del jugador gana", adónde van los cansados, desde qué nivel de "¿Cuánto hacen solos?" vale, y cómo se comprueba que no se pierden parejas, hijos ni saberes (el riesgo principal: ya pasó con el comedor cavado).
