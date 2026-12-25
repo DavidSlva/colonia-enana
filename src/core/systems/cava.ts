@@ -117,6 +117,7 @@ const MEDIDA: Readonly<Record<number, readonly [number, number]>> = {
   [SalaTipo.Cantera]: [4, 3],
 };
 /** Autonomía, tramo 3: lo que sirve para comer sigue picándose con hambre (la sala del huerto, su bajada, la cantera). */
+const CANTERA_CHICA: readonly [number, number] = [3, 3];
 const PARA_COMER: ReadonlySet<number> = new Set([SalaTipo.Huerto, SalaTipo.Cantera]);
 
 /**
@@ -130,6 +131,8 @@ export interface PedidoSala {
   z: number;
   causaBajada?: string;
   puesta?: (casillas: number) => void;
+  /** Si hay que bajar y el nivel no tiene suelo de donde salga la bajada: lo que se cava antes ahí (la cantera). */
+  antes?: () => PedidoSala | null;
 }
 /** CAVA-03: ir a comer al comedor si está a lo sumo a estos pasos; un intento por agente cada COMER_REINTENTO ticks. */
 const COMER_PASOS = 40;
@@ -250,6 +253,7 @@ export class Cava {
   tuyas = 0;
   /** Autonomía, tramo 3: lo que pide `systems/autonomia.ts` (sin guardar: sale del estado de hoy al preguntar). */
   pedirSala: (() => PedidoSala | null) | null = null;
+  private canteraChica = false;
   /** Sube cuando cambia algo que la pantalla dibuja. */
   version = 0;
   private porCelda = new Map<number, Sala>();
@@ -456,6 +460,7 @@ export class Cava {
 
   /** Largo y ancho de la sala de tipo `t`. */
   private medida(t: SalaTipo, mucho: boolean): readonly [number, number] {
+    if (t === SalaTipo.Cantera && this.canteraChica) return CANTERA_CHICA;
     return t === SalaTipo.Dormir && mucho ? MEDIDA_MUCHO_DORMIR : MEDIDA[t];
   }
 
@@ -545,6 +550,18 @@ export class Cava {
    * cuenta como suelo de donde sale la puerta (en la primera bajada, el pie todavía es roca).
    */
   private buscarSala(t: SalaTipo, pie: number, abierto: ((i: number) => boolean) | null, mucho: boolean): { celdas: number[]; r1: SalaRegla; r2: SalaRegla } | null {
+    const b = this.buscarSala1(t, pie, abierto, mucho);
+    if (b || t !== SalaTipo.Cantera || this.canteraChica) return b;
+    // Autonomía, tramo 3: la cantera que no cabe entera sale chica (de una sala cavada, sin pasar las 24 juntas).
+    this.canteraChica = true;
+    try {
+      return this.buscarSala1(t, pie, abierto, mucho);
+    } finally {
+      this.canteraChica = false;
+    }
+  }
+
+  private buscarSala1(t: SalaTipo, pie: number, abierto: ((i: number) => boolean) | null, mucho: boolean): { celdas: number[]; r1: SalaRegla; r2: SalaRegla } | null {
     const sim = this.sim;
     const m = sim.map;
     const W = m.w,
@@ -931,18 +948,21 @@ export class Cava {
     const abiertaDe = (t: SalaTipo) => abiertas.some((s) => s.t === t);
     // Autonomía, tramo 3 (systems/autonomia.ts): la sala del huerto o la cantera, cuando falta comida o piedra. La
     // comida va primero; si la quiere más abajo, primero la bajada (sin helada).
-    const ped = nivel === Autonomia.Mucho ? (this.pedirSala?.() ?? null) : null;
-    if (ped && !abiertaDe(ped.t)) {
-      if (ped.z > zs) {
-        const bc = this.bajadas(pie, true);
-        if (bc.length) {
-          const [top, bot] = bc[0];
-          const cb = ped.causaBajada ?? CAVA.causa.hondo;
-          this.poner(SalaTipo.Escalera, [top, bot], SalaRegla.CercaBajada, SalaRegla.SinHelada, cb, false);
-          this.anunciar(CAVA.vamos(SalaTipo.Escalera, cb), top);
-          return;
-        }
+    let ped = nivel === Autonomia.Mucho ? (this.pedirSala?.() ?? null) : null;
+    if (ped && ped.z > zs && !abiertaDe(ped.t)) {
+      const bc = this.bajadas(pie, true);
+      if (bc.length) {
+        const [top, bot] = bc[0];
+        const cb = ped.causaBajada ?? CAVA.causa.hondo;
+        this.poner(SalaTipo.Escalera, [top, bot], SalaRegla.CercaBajada, SalaRegla.SinHelada, cb, false);
+        this.anunciar(CAVA.vamos(SalaTipo.Escalera, cb), top);
+        return;
       }
+      // Ni más arriba de su nivel (crecería a medias) ni sin suelo de donde bajar: primero lo que abre el nivel.
+      ped = ped.antes?.() ?? null;
+      if (ped && ped.z > zs) ped = null;
+    }
+    if (ped && !abiertaDe(ped.t)) {
       quiere = ped.t;
       causa = ped.causa;
     }
@@ -992,6 +1012,19 @@ export class Cava {
     // Autonomía, tramo 3: lo pedido por lo que falta puede ir al pie de otra bajada (la más honda primero) si el de
     // más abajo no da sitio (agua cerca, nivel lleno); la sala del huerto, nunca más arriba de su nivel.
     if (!b && ped && ped.t === quiere) b = this.enOtroPie(quiere, pie, ped.z);
+    if (!b && ped && ped.t === quiere) {
+      // Sin sitio para lo pedido: lo que abre el nivel (la cantera), si cabe; la sala del huerto, nunca arriba de la roca
+      // que hiela.
+      const an = ped.antes?.() ?? null;
+      const ba = an && !abiertaDe(an.t) ? this.buscarSala(an.t, pie, abierto, true) ?? this.enOtroPie(an.t, pie, an.z) : null;
+      if (an && ba) {
+        const s = this.poner(an.t, ba.celdas, ba.r1, ba.r2, an.causa, this.asiNo.has(an.t));
+        an.puesta?.(s.celdas.length);
+        this.anunciar(this.asiNo.has(an.t) ? CAVA.piden(an.t, an.causa) : CAVA.vamos(an.t, an.causa), s.celdas[0]);
+        return;
+      }
+      if (ped.z > zs) return;
+    }
     if (b) {
       const s = this.poner(quiere, b.celdas, b.r1, b.r2, causa, pideAqui);
       if (ped && ped.t === quiere) ped.puesta?.(s.celdas.length);

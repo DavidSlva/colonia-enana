@@ -191,18 +191,38 @@ export class Autonomia3 {
     const sim = this.sim;
     const cv = cavaOf(sim);
     const c = this.comer();
+    const libres = c.plantar ? this.sueloDeSalas().length : 0;
+    // Hay suelo del huerto esperando y no hay piedra para plantarlo: primero la cantera.
+    if (libres > 0 && Math.floor(sim.stock.stone) < FARM_COST * 2 && !cv?.abierta(SalaTipo.Cantera)) {
+      const ca = this.cantera3(c, false);
+      if (ca) return ca;
+    }
     if (c.plantar && !cv?.abierta(SalaTipo.Huerto)) {
-      const libres = this.sueloDeSalas().length;
       if (libres < Math.min(c.faltan, this.semillaCasillas())) {
-        const z = nivelSinHelada(sim);
-        return { t: SalaTipo.Huerto, causa: c.dias < this.metaDias() ? CAVA3.causa.comida(c.dias) : CAVA3.causa.huertos, z, causaBajada: CAVA3.causa.sinHelada };
+        // Con la comida bajo su meta, el nivel que haya (una sala a medias en invierno da hoy; bajar tarda días); si
+        // no, debajo de la roca que hiela (lo que falta es el invierno).
+        const z = c.dias < this.metaDias() ? 0 : nivelSinHelada(sim);
+        return {
+          t: SalaTipo.Huerto,
+          causa: c.dias < this.metaDias() ? CAVA3.causa.comida(c.dias) : CAVA3.causa.huertos,
+          z,
+          causaBajada: CAVA3.causa.sinHelada,
+          // Un nivel recién abierto no tiene suelo de donde salga la bajada siguiente, o no hay sitio para la sala: la
+          // cantera abre el nivel (y da piedra).
+          antes: () => (cv?.abierta(SalaTipo.Cantera) ? null : this.cantera3(c, true)),
+        };
       }
     }
     if (cv?.abierta(SalaTipo.Cantera)) return null;
+    return this.cantera3(c, false);
+  }
+
+  /** La cantera, si la piedra no alcanza (o `abrir`: para abrir el nivel) y el tope de "Hacen mucho" la deja. */
+  private cantera3(c: Comer, abrir: boolean): PedidoSala | null {
     const falta = PIEDRA_RESERVA + (c.plantar ? FARM_COST * c.faltan : 0);
-    const hay = Math.floor(sim.stock.stone);
-    if (hay < falta && this.cantera + CANTERA_CASILLAS <= CANTERA_POR_ADULTO * this.adultos())
-      return { t: SalaTipo.Cantera, causa: CAVA3.causa.piedra(hay, falta), z: 0, puesta: (n) => this.contarCantera(n) };
+    const hay = Math.floor(this.sim.stock.stone);
+    if ((abrir || hay < falta) && this.cantera + CANTERA_CASILLAS <= CANTERA_POR_ADULTO * this.adultos())
+      return { t: SalaTipo.Cantera, causa: abrir ? CAVA3.causa.abrir : CAVA3.causa.piedra(hay, falta), z: 0, puesta: (n) => this.contarCantera(n) };
     return null;
   }
 

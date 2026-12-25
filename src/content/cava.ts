@@ -233,6 +233,7 @@ export const CAVA3 = {
     comida: (dias: number) => `Hay comida para ${dias === 1 ? "un día" : `${dias} días`} y ningún lugar bajo la roca donde plantar.`,
     huertos: "Los huertos dan menos de lo que comen y no queda suelo donde plantar.",
     sinHelada: "La roca de arriba hiela en otoño e invierno: bajan uno más para que el huerto crezca entero.",
+    abrir: "Para bajar debajo de la roca que hiela hace falta abrir el nivel: la piedra queda para los huertos.",
     piedra: (hay: number, falta: number) => `Hay ${hay} 🪨 y hacen falta ${falta} para los huertos, las hogueras y las herramientas.`,
   },
   /** La barra al plantar solos. */
