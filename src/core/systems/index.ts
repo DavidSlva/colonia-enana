@@ -69,6 +69,7 @@ import { ZONAS_BLOB } from "../zonas/api";
 import { installPlano, parsePlanoBlob, PLANO_BLOB } from "./plano";
 import { installCava, parseCavaBlob, CAVA_BLOB } from "./cava";
 import { installAutonomia } from "./autonomia";
+import { installPuestos } from "./puestos";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
 import { releaseJob } from "./jobs";
 import { installWorld, parseWorldBlob, WORLD_BLOB, type WorldChoice } from "../world";
@@ -413,6 +414,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Autonomía, tramo 3 (autonomia.ts): comer y sacar piedra solos desde "Hacen mucho" (la sala del huerto y la cantera
   // las cava la cava; la siembra, buildFarm). Después de la cava (le pone `pedirSala`). `{ autonomia: false }` lo apaga.
   if (opts.autonomia !== false) installAutonomia(sim, st, opts.dificultad);
+  // Autonomía, tramo 5 (puestos.ts): el puesto del día y el rato libre desde "Hacen mucho" (ganchos de la asignación y
+  // de la ficha). `{ puestos: false }` (o `{ autonomia: false }`) lo apaga.
+  if (opts.autonomia !== false && opts.puestos !== false) installPuestos(sim, st, pf);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];

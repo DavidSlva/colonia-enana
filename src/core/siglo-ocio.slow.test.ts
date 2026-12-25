@@ -16,7 +16,7 @@ import { describe, it, expect } from "vitest";
 import { jugarSiglo, SEEDS, type Siglo, type Variante } from "./testing/siglo-ocio";
 import { parte, principal, compartir, tomar } from "./testing/reparto";
 
-const VARIANTES: Variante[] = ["sin"];
+const VARIANTES: Variante[] = ["sin", "con"];
 const CASOS = VARIANTES.flatMap((v) => SEEDS.map((s) => `${v}-${s}`));
 
 const deCaso = (caso: string): [Variante, number] => {
