@@ -767,6 +767,9 @@ export function playSite(
   let keep = 100;
   for (let d = 0; d < days; d++) {
     strategyDay(sim, s);
+    // Decisión de David del 2026-12-25 ("Sí, las dos"): la estrategia de mapa-local responde "¿Nos asentamos?" como
+    // playEcon (strategyPaso), la simple y la adaptada; que se elija sola "Todavía no" es cosa del descuidado.
+    strategyPaso(sim);
     spoiled += spoilageOf(sim).loss;
     for (let t = 0; t < TICKS_PER_DAY; t++) sim.step();
     respond?.(sim);
