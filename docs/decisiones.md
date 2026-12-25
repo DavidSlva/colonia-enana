@@ -5668,3 +5668,17 @@ Con una sola orden (encender la primera hoguera), en las semillas 1 a 10 de Desq
 **Qué decidimos.** Las dos son premisas que cambiaron (b), no errores. Se veta la hoguera pedida al empezar (`obrasOf(sim).hogNo = 2_000_000_000`, como el No de la carta), igual que `obras`, `enfermeria`, `eras`, `guerra` y `salas`, con un comentario en cada prueba. Las pruebas piden exactamente lo mismo; ningún tope, umbral ni semilla cambia, y no se toca código del juego.
 
 **Pruebas.** `tsc` sin errores; pasan `crianza`, `hilos`, `caos-tres` y `salas`.
+
+## 2026-12-25 · guardar-salas: guardar y seguir en la prueba de 10e (salas + caos en tres)
+
+**La duda.** `mercado.test.ts` › "10e · guardar y seguir es igual a no guardar" fallaba solo con las salas y caos en tres juntas. ¿Qué estado de las salas no se guardaba?
+
+**Qué hacen los dos juegos.** No aplica: no es una duda de diseño.
+
+**Qué encontramos** (comparando bloque por bloque, tick a tick, la partida que sigue con la que se guardó en el día 35, tick 51600). El bloque «salas» era igual antes y después; las salas solo cambian la partida lo justo para que aparecieran dos errores de guardado que ya estaban en otros módulos:
+1. **Grandes (`criaturas/grandes.ts`), tick 52190:** las hogueras encendidas medidas en la pasada del día (`lit`) no se guardaban. La defensa lee `pendientes()` → `apetitoHoy()` antes de la pasada siguiente; al cargar, `lit` quedaba vacío y la bestia «la traía el ruido de las canteras» en vez de «la luz en lo oscuro» (el texto de la causa de la obra de defensa difería).
+2. **Elaboración (`elaboracion/index.ts`), tick 52376:** el bloque compacta las piezas y pierde las ranuras libres entre piezas vivas. `nueva()` ocupa la primera ranura libre; sin guardar, la pieza tallada entraba en el medio de la lista; guardada, al final (otro orden en el bloque y otros índices).
+
+**Qué decidimos.** Guardar lo que faltaba, sin cambiar cómo juega nadie: «grandes» guarda `lt` (las hogueras de hoy) y «elaboracion» guarda `lib` (cuántas filas van antes de cada ranura libre), los dos solo si hay algo, opcionales (un bloque viejo carga como antes) y sin subir el FORMAT. `marco/remapeo-bloques.ts` conoce las dos claves (`lt` son casillas y se renumeran; `lib` no). La huella de una partida cambia solo cuando hay hogueras encendidas o huecos en la repisa (los bloques llevan un dato más); la simulación es la misma. No se tocó ninguna prueba.
+
+**Pruebas.** `tsc` sin errores; pasan `mercado`, `salas`, `caos-tres`, `guardar-seguir`, `save`, `marco/tierra` y `marco/tierra-eras`.
