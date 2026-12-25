@@ -102,6 +102,7 @@ import { installCrianza } from "../criaturas/crianza";
 import { installPiezasCriatura } from "../criaturas/piezas";
 import { installMetal } from "../metal";
 import { installRarezasEdades } from "../edades/rarezas";
+import { installSucio } from "../sucio";
 import { installFuerza } from "../fuerza/index";
 import { installOficiosCriaturas } from "../criaturas/oficios";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
@@ -521,5 +522,6 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 10, tramo 10h (src/core/edades/rarezas.ts): sucesos raros y cadenas de las eras. Al final de todo: solo oye lo
   // que publican los tramos 10a a 10g (`oirEdades`); su bloque "edades-rarezas" nace con el primer hecho oído.
   if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);
+  installSucio(sim, st, opts.dificultad); // Fase 11, tramo 11b (src/core/sucio): humo y agua sucia; perezoso, sin bloque hasta un saber o un hecho de 11a
   return pf;
 }

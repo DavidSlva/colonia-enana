@@ -804,6 +804,7 @@ export class Agua {
       const b = c >= 0 ? compBasin[c] : this.besideBasin(ag.pos[a], compBasin);
       if (b >= 0 || (b <= CISTERNA_CODE && this.obras.beberCisterna(CISTERNA_CODE - b))) {
         if (b >= 0) this.drinkers[b]++;
+        if (b >= 0) sucioAgua.get(this)?.bebio(a, b); // fase 11b: el agua sucia enferma a quien la bebe
         drank++;
         this.thirst[a] = 0;
         this.half[a] = 0;
@@ -1044,6 +1045,7 @@ export class Agua {
   private fishDay(b: number, cold: boolean): void {
     const max = this.fishMax[b];
     if (max <= 0 || this.dry[b]) return;
+    if (sucioAgua.get(this)?.peces(b)) return; // fase 11b: en el agua muy sucia los peces mueren y no se reponen
     if (cold && this.zOf[b] === 0) return; // helada: bajo el hielo no se reponen (y no se pesca)
     let add = Math.max(1, Math.floor((max * FISH_REGEN_PERMILLE) / 1000));
     if (this.level[b] * 100 < this.cap[b] * LOW_PCT) add = Math.max(1, add >> 1);
@@ -1653,4 +1655,20 @@ function installAguaObras(sim: Sim, st: SystemsState, aq: Agua): void {
   };
   sim.addSystem({ name: "filtracion", period: HOUR_TICKS, offset: 19, run: () => ob.hora() });
   sim.saveHooks.set(AGUA_OBRAS_BLOB, () => ob.serialize());
+}
+
+// ------------------------------------------------------------------ fase 11, tramo 11b (src/core/sucio)
+
+/**
+ * La suciedad por cuenca (diseño "Fase 11", fila 11b): el módulo del humo y el agua sucia se engancha aquí al abrirse.
+ * `bebio(a, b)`: el colono `a` bebió hoy de la cuenca `b` (enferma si está sucia). `peces(b)`: true si la cuenca está
+ * tan sucia que sus peces mueren (el gancho los baja; la pasada no los repone). Sin gancho, el agua de siempre.
+ */
+export interface SucioAguaHook {
+  bebio(a: number, b: number): void;
+  peces(b: number): boolean;
+}
+const sucioAgua = new WeakMap<Agua, SucioAguaHook>();
+export function ponerSucioAgua(agua: Agua, h: SucioAguaHook): void {
+  sucioAgua.set(agua, h);
 }
