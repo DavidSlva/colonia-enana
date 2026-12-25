@@ -653,6 +653,10 @@ export interface ColonistSummary {
   stage?: number;
   /** Edad en años, si se conoce. */
   age?: number;
+  /** Nivel por oficio (orden de SKILLS), 0..20: la tabla de prioridades lo muestra en cada casilla. Solo lee. */
+  levels?: number[];
+  /** Pasión por oficio (orden de SKILLS): 0 ninguna, 1 menor (🔥), 2 mayor (🔥🔥). */
+  passion?: number[];
 }
 
 /**
