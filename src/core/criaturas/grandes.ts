@@ -169,6 +169,8 @@ interface GrandesBlob {
   ra: number[];
   caz: number[];
   mu: number[];
+  /** Hogueras encendidas medidas hoy (`lit`); solo si hay alguna (guardar y seguir, 2026-12-25). */
+  lt?: number[];
   hm: number[][];
   lm: (number | string)[][];
   rn: number[][];
@@ -182,7 +184,7 @@ export function parseGrandesBlob(buf: ArrayBuffer): GrandesBlob | null {
   if (d.f !== GRANDES_FORMAT) return null;
   const ints = (v: unknown) => Array.isArray(v) && v.every((x) => Number.isInteger(x));
   const filas = (v: unknown) => Array.isArray(v) && v.every(ints);
-  if (![d.g, d.nac, d.of, d.li, d.hm, d.rn].every(filas) || ![d.ra, d.caz, d.mu, d.ca].every(ints)) throw new Error("grandes: bloque dañado");
+  if (![d.g, d.nac, d.of, d.li, d.hm, d.rn].every(filas) || ![d.ra, d.caz, d.mu, d.ca].every(ints) || (d.lt !== undefined && !ints(d.lt))) throw new Error("grandes: bloque dañado");
   if (!Array.isArray(d.nv) || !Array.isArray(d.lm) || !Array.isArray(d.en)) throw new Error("grandes: bloque dañado");
   if (d.g.some((r) => r.length !== 21) || d.ra.length % 4 !== 0 || d.caz.length % 2 !== 0) throw new Error("grandes: listas dañadas");
   return d;
@@ -224,7 +226,7 @@ export class Grandes implements CriaturasApi {
   private readonly W: number;
   private readonly H: number;
   private readonly plane: number;
-  // Lo medido en la pasada del día (no se guarda: se rehace en la misma pasada).
+  // Lo medido en la pasada del día; va en el bloque ("lt"): lo leen otros (la defensa) antes de la pasada siguiente.
   private lit: number[] = [];
 
   constructor(
@@ -1472,6 +1474,7 @@ export class Grandes implements CriaturasApi {
       ra: this.rastros,
       caz: this.caz,
       mu: this.mu,
+      ...(this.lit.length ? { lt: this.lit } : {}),
       hm: this.hm,
       lm: this.lugares.map(({ g, l }) => [g, l.t, l.ciudad, l.casilla, l.x, l.y, l.por, l.causa]),
       rn: this.rn,
@@ -1496,6 +1499,7 @@ export class Grandes implements CriaturasApi {
     this.rastros = d.ra;
     this.caz = d.caz;
     this.mu = d.mu;
+    this.lit = d.lt ?? [];
     this.hm = d.hm;
     this.lugares = d.lm.map((r) => ({ g: r[0] as number, l: { t: r[1] as number, ciudad: r[2] as number, casilla: r[3] as number, x: r[4] as number, y: r[5] as number, por: r[6] as number, causa: String(r[7]) } }));
     this.rn = d.rn;
@@ -1519,7 +1523,7 @@ export function mezclarGrandes(a: ArrayBuffer, b: ArrayBuffer | undefined): Arra
       r[18] = 0;
       r[19] = -1;
     }
-    return new TextEncoder().encode(JSON.stringify({ ...da, li: [], ra: [], caz: [], mu: [], hm: [], en: [], ca: [-1, -1, -1, -1, -1, -1, -1, -1] })).buffer as ArrayBuffer;
+    return new TextEncoder().encode(JSON.stringify({ ...da, lt: undefined, li: [], ra: [], caz: [], mu: [], hm: [], en: [], ca: [-1, -1, -1, -1, -1, -1, -1, -1] })).buffer as ArrayBuffer;
   }
   // Del mundo (de la que se duerme): vida, celda, hasta, crías, muerte, nuevas, nacimientos, renombre. De la ciudad: lo demás.
   const porId = new Map(db.g.map((r) => [r[0], r]));
