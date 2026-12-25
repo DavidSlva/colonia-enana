@@ -39,7 +39,9 @@ import { stoneAgeOf } from "../systems/stoneage";
 import { SPECIES, SP_OYELEJOS, SP_ASCUANA } from "../systems/fauna";
 import { FAUNA_GROWN_TICKS } from "../systems/tuning";
 import { CRIATURA } from "../../content/criaturas";
-import { edadesDe, type EdadesDificultad } from "../../content/edades";
+import { edadesDe, EDADES_POR_DIFICULTAD, type EdadesDificultad } from "../../content/edades";
+import { eventsOf } from "../events";
+import { injure } from "../events/effects";
 import {
   HONDO_BLOB, HONDO_STREAM, EDADES_FORMAT, ganchosEdades, publicarEdad, type HondoHook, type Capa, type HechoEdad,
 } from "../edades/api";
@@ -83,6 +85,8 @@ export class Hondo implements HondoHook {
   readonly sim: Sim;
   readonly mar: number;
   readonly dif: EdadesDificultad;
+  /** Calmo: las heridas de lo hondo son leves (6c-3, tajada 3). */
+  private readonly calmo: boolean;
   /** Nivel más hondo cavado por la colonia desde la roca media (−1 si todavía nada: lo de arriba es el mapa de hoy). */
   abierto = -1;
   /** Capas ya abiertas (bit por índice de CAPAS). */
@@ -105,6 +109,7 @@ export class Hondo implements HondoHook {
     this.sim = sim;
     this.mar = marDe(sim.site);
     this.dif = edadesDe(dificultad);
+    this.calmo = this.dif === EDADES_POR_DIFICULTAD.calmo;
   }
 
   private activar(): void {
@@ -367,8 +372,41 @@ export class Hondo implements HondoHook {
         m.clearMark(j);
         n++;
       }
-    sim.say(T.bocaSube(z, n) + (salvados ? T.bocaSalvados(salvados) : ""));
+    const heridos = this.herir(b.p, BOCA_R, "quemadura", T.bocaOrigen(z), [T.cadenaAviso(Math.max(1, this.dif.brasaAvisoDias)), T.cadenaBoca], "brasa:cerca");
+    sim.say(T.bocaSube(z, n) + (heridos ? T.bocaQuemados(heridos) : salvados ? T.bocaSalvados(salvados) : ""));
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: `${HECHO_HONDO}boca`, n, x: T.bocaCronica(z, n) });
+  }
+
+  /**
+   * Las heridas de lo hondo (6c-3, tajada 3; punto 4 de "Lo que queda de 10f"): quien quedó en el cuadrado de radio `r`
+   * alrededor de `c` (en su nivel) cuando la brasa sube o el techo cae se lleva su herida, con su clase (la enfermería
+   * la lee); grave salvo en calmo (la red de seguridad la baja como siempre). Con `hondoMata` (desquiciado), quien está
+   * en la casilla misma muere, sin azar, y el hecho publicado lleva la cadena. Devuelve los nombres ("" si nadie).
+   */
+  private herir(c: number, r: number, clase: "quemadura" | "hueso", origen: string, cadena: string[], hecho: HechoEdad): string {
+    const sim = this.sim;
+    const m = sim.map;
+    const ctx = eventsOf(sim)?.ctx;
+    const ag = sim.agents;
+    const x0 = m.xOf(c), y0 = m.yOf(c), z = m.zOf(c);
+    const nombres: string[] = [];
+    for (let a = 0; a < ag.count; a++) {
+      if (ag.tier[a] === 0 || ag.activity[a] === Activity.Dead) continue;
+      const p = ag.pos[a];
+      if (m.zOf(p) !== z || Math.abs(m.xOf(p) - x0) > r || Math.abs(m.yOf(p) - y0) > r) continue;
+      const persona = ag.nameId[a];
+      const nombre = sim.names[persona] ?? "alguien";
+      nombres.push(nombre);
+      if (!ctx) continue;
+      if (this.dif.hondoMata && !ctx.safetyNet && p === c && ctx.hooks.kill) {
+        ctx.hooks.kill(a, "un accidente", origen);
+        publicarEdad(sim, { k: hecho, tick: sim.tick, persona, casilla: c, ciudad: 0, causa: origen, cadena: [...cadena, T.cadenaMuere(nombre)].map((x) => ({ hecho: -1, causa: x })) });
+        continue;
+      }
+      injure(ctx, persona, !this.calmo, origen, clase);
+    }
+    if (!nombres.length) return "";
+    return nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
   }
 
   // ---------------------------------------------------------------- la mina que cruje
@@ -458,7 +496,8 @@ export class Hondo implements HondoHook {
         m.clearMark(j);
         n++;
       }
-    sim.say(T.derrumbe(z, n) + (salvados ? T.derrumbeSalvados(salvados) : ""));
+    const heridos = this.herir(cj.c, DERRUMBE_R, "hueso", T.derrumbeOrigen(z), [T.cadenaAviso(Math.max(1, this.dif.minaCrujeDias)), T.cadenaCruje], "mina:cruje");
+    sim.say(T.derrumbe(z, n) + (heridos ? T.derrumbeHeridos(heridos) : salvados ? T.derrumbeSalvados(salvados) : ""));
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Otro, i: 2, s: `${HECHO_HONDO}derrumbe`, n, x: T.derrumbeCronica(z) });
   }
 

@@ -111,6 +111,8 @@ export type ToSim =
   /** Fase 7b, tramo 2: una orden del pueblo (envío, fijo, mudanza, perillas); responde "pueblo" con la lista nueva. */
   | { type: "ciudad_orden"; cmd: Extract<Command, { type: "ciudad" }> }
   | { type: "pause"; paused: boolean }
+  /** Fase 6c-3, tajada 3: tomar una franja de tierra al este o al sur (src/core/marco). */
+  | { type: "tierra"; lado: "este" | "sur" }
   | { type: "speed"; ticksPerSecond: number }
   /** ⏩ "Hasta que pase algo" (EXP-05): corre a FAST_FORWARD_X y vuelve a pausa ante cualquier novedad o tras 2 días. */
   | { type: "fastforward"; on: boolean }
@@ -1102,7 +1104,7 @@ export type FromSim =
   | WorldMsg
   | { type: "site"; eval: SiteEval }
   /** Fase 7b: la lista de ciudades del pueblo y si se puede fundar (respuesta a "pueblo", "ciudad_exp" y "ciudad_ir"). */
-  | { type: "pueblo"; view: PuebloView | null }
+  | { type: "pueblo"; view: PuebloView | null; tierra?: TierraVista }
   | { type: "candidates"; line: string; list: Candidate[] }
   | TileMsg
   | ConstruirPreviaMsg
@@ -1346,4 +1348,13 @@ export interface IndustriaCiudad {
   barrios: { id: number; nombre: string; es: string; uso: number; prioridad: number; gente: number; falta: string[] }[];
   tren: string[];
   tomadas: { nombre: string; estatuto: "ocupada" | "tomada"; ganas: number; murmura: number; guardias: number }[];
+}
+
+/** Fase 6c-3, tajada 3: la tierra del valle en el panel 🏘 Pueblo (tamaño, por qué no de cada lado, avance de la franja o −1). */
+export interface TierraVista {
+  w: number;
+  h: number;
+  este: string;
+  sur: string;
+  pct: number;
 }

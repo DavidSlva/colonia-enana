@@ -8,12 +8,29 @@
  */
 import type { PuebloView, CiudadFila } from "../core/ciudades";
 import type { Command } from "../core/sim";
+import type { TierraVista } from "../core/protocol";
+import { MARCO_TXT } from "../content/marco";
 
 export interface PuebloAcciones {
   ir(id: number): void;
   fundar(x: number, y: number): void;
   /** Tramo 2: una orden del pueblo (envío, fijo, mudanza, perillas). */
   orden?(cmd: Extract<Command, { type: "ciudad" }>): void;
+  /** Fase 6c-3, tajada 3: tomar tierra al este o al sur. */
+  tierra?(lado: "este" | "sur"): void;
+}
+
+/** La sección "Tierra" (6c-3, tajada 3): el tamaño del valle y un botón por lado, gris con su causa si no se puede. */
+function tierraHtml(t: TierraVista | undefined): string {
+  if (!t) return "";
+  const lado = (l: "este" | "sur", no: string) =>
+    `<button type="button" class="pb-btn" data-tierra="${l}"${no ? " disabled" : ""}>${esc(MARCO_TXT.tierraBoton(l))}</button>`;
+  const causa = t.pct >= 0 ? MARCO_TXT.tierraMidiendo(t.pct) : t.este && t.este === t.sur ? t.este : [t.este, t.sur].filter(Boolean).join(" ");
+  return (
+    `<h3 class="pb-h">🗺 ${esc(MARCO_TXT.tierraTitulo)}</h3><p class="hint">${esc(MARCO_TXT.tierraMide(t.w, t.h))}</p>` +
+    (t.pct >= 0 ? "" : `<div class="pb-btns">${lado("este", t.este)}${lado("sur", t.sur)}</div>`) +
+    (causa ? `<p class="hint pb-causa">${esc(causa)}</p>` : "")
+  );
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -74,9 +91,19 @@ function detalle(c: CiudadFila, v: PuebloView): string {
   return partes.length ? `<div class="pb-det">${partes.join("")}</div>` : "";
 }
 
-export function renderPueblo(body: HTMLElement, v: PuebloView | null, on: PuebloAcciones): void {
+function enchufarTierra(body: HTMLElement, on: PuebloAcciones): void {
+  body.querySelectorAll<HTMLButtonElement>("[data-tierra]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const l = b.dataset.tierra;
+      if (l === "este" || l === "sur") on.tierra?.(l);
+    }),
+  );
+}
+
+export function renderPueblo(body: HTMLElement, v: PuebloView | null, on: PuebloAcciones, tierra?: TierraVista): void {
   if (!v) {
-    body.innerHTML = `<p class="hint">Esta partida no tiene pueblo.</p>`;
+    body.innerHTML = `<p class="hint">Esta partida no tiene pueblo.</p>` + tierraHtml(tierra);
+    enchufarTierra(body, on);
     return;
   }
   const varias = v.ciudades.filter((c) => c.estado !== "camino").length > 1;
@@ -120,7 +147,9 @@ export function renderPueblo(body: HTMLElement, v: PuebloView | null, on: Pueblo
     cron +
     `<h3 class="pb-h">🏕 Fundar una aldea <small>(${v.ciudades.filter((c) => c.estado !== "camino").length} de ${v.tope})</small></h3>` +
     (f.ok ? `<p class="hint">${esc(f.causa)} Al tocar un lugar llega la carta con quién va y qué lleva.</p>` : "") +
-    fundar;
+    fundar +
+    tierraHtml(tierra);
+  enchufarTierra(body, on);
   body.querySelectorAll<HTMLButtonElement>("[data-ir]").forEach((b) =>
     b.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -132,7 +161,7 @@ export function renderPueblo(body: HTMLElement, v: PuebloView | null, on: Pueblo
     const toggle = () => {
       const id = Number(el.dataset.abre);
       abierta = abierta === id ? null : id;
-      renderPueblo(body, v, on);
+      renderPueblo(body, v, on, tierra);
     };
     el.addEventListener("click", toggle);
     el.addEventListener("keydown", (e) => {

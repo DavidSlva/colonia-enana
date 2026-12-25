@@ -49,6 +49,7 @@ describe("auditoría fase 2: personas", () => {
       .map((t) => t.id)
       .sort();
     expect(unused).toEqual(pending);
-    expect(pending).toEqual(["comio_favorita", "comio_mal"]);
+    // "comio_mal" ya lo emite 11d (barrios: obreros sin comedor), así que dejó de estar pendiente (2026-12-25).
+    expect(pending).toEqual(["comio_favorita"]);
   });
 });

@@ -218,7 +218,7 @@ const FORMAT3_COLUMNS = new Set(["sex", "mother", "father", "gen", "pregUntil", 
  * Causas de muerte conocidas (el orden se guarda: agregar al final). Una causa que no está en la lista se
  * guarda como 0 y se muestra como "causas desconocidas".
  */
-export const DEATH_CAUSES = ["causas desconocidas", "hambre", "sus heridas", "un accidente", "vejez", "enfermedad", "frío", "una prueba", "sed"] as const;
+export const DEATH_CAUSES = ["causas desconocidas", "hambre", "sus heridas", "un accidente", "vejez", "enfermedad", "frío", "una prueba", "sed", "falta de aire"] as const;
 
 const SAVE_MAGIC = 0x314c5050; // "PPL1"
 const SAVE_FORMAT = 3;

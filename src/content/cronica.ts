@@ -93,6 +93,11 @@ export const F_MUERTE: Readonly<Record<string, readonly string[]>> = {
     "A {a} {lo} secó la sed, lejos de toda charca.",
     "{a} buscó agua hasta el final y no la halló.",
   ],
+  "falta de aire": [
+    "{a} murió sin aire, en un cuarto sellado.",
+    "Al cuarto sellado se le acabó el aire, y a {a} con él.",
+    "{a} se durmió en el aire viejo y no despertó, a los {edad} años.",
+  ],
   otra: ["Murió {a}, de {causa}.", "{a} murió de {causa}, a los {edad} años."],
 };
 

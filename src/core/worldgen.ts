@@ -24,17 +24,20 @@ import { dibujarRuinas } from "./world/ruinas-mapa";
 /**
  * Versión del generador del mapa local. 1: fase 4 con ruido en flotantes y Math.sin en el río; 2: ruido entero
  * (AUD4-11); 3: las ruinas de la historia previa (fase 8b, `site.ruinas`, world/ruinas-mapa.ts); 4: lo hondo debajo del
- * nivel 10 (fase 6c-3, `mapaBase` de worldgen-hondo.ts; un mapa de 10 niveles o menos es el de la 3). Sin `site.ruinas` la
+ * nivel 10 (fase 6c-3, `mapaBase` de worldgen-hondo.ts; un mapa de 10 niveles o menos es el de la 3); 5: lo hondo según la
+ * celda del mundo (cuántas cavernas hondas, 6c-3 tajada 3) y la tierra de afuera de un mapa crecido a lo ancho
+ * (marco/afuera.ts, `mapaBaseAncho`). Sin `site.ruinas` la
  * 3 da exactamente el mapa de la 2, así que el guardado las trata como el mismo generador (`MISMO_GEN`). El guardado v5 la anota: con otra versión, los materiales se rehacen con este generador y se corrigen
  * según el tipo de casilla guardado (`repairMaterials`).
  */
-export const LOCAL_GEN_VERSION = 4;
+export const LOCAL_GEN_VERSION = 5;
 /**
  * Versiones del generador que dan el mismo mapa que la actual para un lugar sin ruinas (las partidas de antes). La 4
  * (fase 6c-3, "el fondo se abre al bajar") genera los niveles de debajo del 10 con lo hondo de 10f
- * (worldgen-hondo.ts, `mapaBase`); hasta el nivel 10 es la 3 sin cambios.
+ * (worldgen-hondo.ts, `mapaBase`); hasta el nivel 10 es la 3 sin cambios. La 5 cambia solo lo hondo de un lugar con
+ * celda del mundo (y lo de afuera de un mapa crecido): `mapaBase` recibe la versión guardada.
  */
-export const MISMO_GEN: readonly number[] = [2, 3, 4];
+export const MISMO_GEN: readonly number[] = [2, 3, 4, 5];
 
 /** Superficie según el bioma. Densidades por casilla; bosquecillos por cada 1024 casillas de la superficie. */
 interface BiomeDef {
@@ -320,7 +323,7 @@ function aquifer(m: GameMap, z: number, seed: number, rainfall: number): void {
 }
 
 /** Plantas leñosas (bosquecillos y matorral), charcos y río, lejos del campamento. */
-function surface(m: GameMap, seed: number, site: SiteParams, bio: BiomeDef): void {
+function surface(m: GameMap, seed: number, site: SiteParams, bio: BiomeDef, rioOut?: { v?: Rio }): void {
   const r = rng(seed, "superficie");
   const { w, h } = m;
   const cx = w >> 1;
@@ -368,6 +371,7 @@ function surface(m: GameMap, seed: number, site: SiteParams, bio: BiomeDef): voi
     const phase = Math.floor(r() * RIVER_SWAY.length);
     const len = vertical ? h : w;
     const ford = 9 + Math.floor(r() * 6);
+    if (rioOut) rioOut.v = { vertical, base, phase, ford };
     for (let s = 0; s < len; s++) {
       if (s % ford === ford - 1) continue; // vado
       const c = base + RIVER_SWAY[(s + phase) % RIVER_SWAY.length];
@@ -378,4 +382,80 @@ function surface(m: GameMap, seed: number, site: SiteParams, bio: BiomeDef): voi
       }
     }
   }
+}
+
+/** El cauce del río de un mapa nacido (sale del flujo "superficie"): el lado, la línea, el vaivén y cada cuántas hay vado. */
+interface Rio {
+  vertical: boolean;
+  base: number;
+  phase: number;
+  ford: number;
+}
+
+/**
+ * Fase 6c-3, tajada 3 ("tomar tierra", marco/afuera.ts; `LOCAL_GEN_VERSION` 5): la tierra de afuera de un mapa nacido de
+ * `w0` × `h0`, por posición. Da el tipo y el material de la casilla (x, y, z) de los NIVELES de arriba (z < `dArriba`,
+ * los de `generateMap`) que cae fuera del mapa nacido (x ≥ w0 o y ≥ h0). Cada casilla sale solo de su posición, la
+ * semilla y el lugar (hash y ruido enteros; sin flujo de azar que recorra el mapa en orden): la superficie con la roca,
+ * los hongos, los bosquecillos, el matorral y los charcos del bioma, el río que sigue (el mismo cauce del mapa nacido),
+ * las capas de tierra, mineral y hongos de la geología, los estratos de cavernas de la celda y el acuífero de la caliza.
+ * Los materiales salen de la misma tabla que el mapa nacido. Lo nacido no cambia nunca.
+ */
+export function arribaAfuera(w0: number, h0: number, dArriba: number, seed: number, site: SiteParams = DEFAULT_SITE): (x: number, y: number, z: number) => [Tile, Mat] {
+  const bio = biomeOf(site);
+  const geo = GEOLOGY[site.geology] ?? GEOLOGY[Geology.Metamorfica];
+  const ms = mapSeed(seed, site);
+  const rockP = Math.max(0.01, bio.rock + (site.elevation - 50) / 1000);
+  const foodP = rockP + (bio.food * (site.life + 50)) / 100;
+  const lifeK = (site.life + 50) / 100;
+  // El río: el mismo flujo "superficie" del mapa nacido, repetido en un mapa de prueba (solo la superficie).
+  let rio: Rio | null = null;
+  if (site.surfaceWater) {
+    const out: { v?: Rio } = {};
+    surface(new GameMap(w0, h0, 1), ms, site, bio, out);
+    rio = out.v ?? null;
+  }
+  const matAt = materialPicker({ d: dArriba } as GameMap, ms, bio, geo);
+  const cav = new Map<number, number>();
+  for (const cz of site.cavernDepths) if (Number.isInteger(cz) && cz >= 1 && cz < dArriba) cav.set(cz, (rng(ms, `cavernas:${cz}`)() * 4294967296) >>> 0);
+  const acuifero = site.geology === Geology.Caliza && dArriba >= 4 && site.rainfall >= 40;
+  const sT = hash3(ms, 91, 17, 0x243f6a88);
+  const sG = hash3(ms, 92, 19, 0x85a308d3);
+  const sP = hash3(ms, 93, 23, 0x13198a2e);
+  const sA = hash3(ms, 11, 2, 0x3c6ef372);
+  // Cuánto cubren los bosquecillos y los charcos (los del mapa nacido, por casilla: ~9 casillas por bosquecillo, la mitad
+  // con árbol; ~7 por charco) pasado a un umbral de ruido.
+  const bosque = Math.min(0.45, ((bio.groves * lifeK) / 1024) * 9 * 2);
+  const charco = Math.min(0.3, (bio.puddles / 4096) * 7);
+  const umbralBosque = 255 - Math.round(bosque * 255);
+  const umbralCharco = 255 - Math.round(charco * 255);
+  const frac = (u: number) => (u >>> 8) / 16777216;
+  return (x, y, z) => {
+    const v = frac(hash3(sT, x, y, z));
+    if (z === 0) {
+      if (rio) {
+        const s = rio.vertical ? y : x;
+        const a = rio.vertical ? x : y;
+        const c = rio.base + RIVER_SWAY[(s + rio.phase) % RIVER_SWAY.length];
+        if (s % rio.ford !== rio.ford - 1 && (a === c || a === c + 1)) return [Tile.Water, Mat.None];
+      }
+      if (charco > 0 && valueNoise(sP, 0, x, y, 4) > umbralCharco) return [Tile.Water, Mat.None];
+      if (bosque > 0 && valueNoise(sG, 0, x, y, 5) > umbralBosque && frac(hash3(sG, x, y, 1)) < 0.55) return [Tile.Soil, Mat.Arbol];
+      if (frac(hash3(sG, x, y, 2)) < bio.shrub * lifeK) return [Tile.Soil, Mat.Matorral];
+      const t = v < rockP ? Tile.Rock : v < foodP ? Tile.Fungus : Tile.Open;
+      return [t, matAt(t, x, y, 0)];
+    }
+    const soilShare = Math.max(0, geo.soilBase - z * geo.soilSlope);
+    let t: Tile = Tile.Rock;
+    if (v < soilShare) t = Tile.Soil;
+    else if (v < soilShare + geo.oreBase + z * geo.oreSlope) t = Tile.Ore;
+    else if (v < soilShare + geo.fungTop + z * geo.oreSlope) t = Tile.Fungus;
+    const salt = cav.get(z);
+    if (salt !== undefined) {
+      const n = valueNoise(salt, z, x, y, 10) * 7 + valueNoise(salt ^ 0x68e31da4, z, x, y, 4) * 3;
+      if (n >= 1326) t = n > 2040 ? Tile.Water : frac(hash3(salt, x, y, z)) < 0.1 ? Tile.Fungus : Tile.Open;
+    }
+    if (acuifero && z === 2 && (t === Tile.Rock || t === Tile.Soil) && valueNoise(sA, z, x, y, 6) * 250 > (220 - site.rainfall) * 256) t = Tile.Water;
+    return [t, matAt(t, x, y, z)];
+  };
 }
