@@ -362,3 +362,75 @@ describe("huertos vivos: un bancal maduro que se parte (2026-12-22)", () => {
     expect(h.bancales.some((x) => x.stage === Etapa.Vacio)).toBe(true);
   });
 });
+
+describe("huertos vivos: el primer huerto de tierra seca, rápido (2026-12-25)", () => {
+  // Decisión "El primer huerto de tierra seca, rápido" (David: "Sí, cultivo rápido"): en un lugar seco, el primer
+  // bancal elige el cultivo que madura antes aquí, aunque rinda menos; los siguientes eligen como siempre.
+  /** Desierto, galería en el nivel 1; con `agua`, agua viva a 16 casillas del bancal (se riega a mano, no rinde sola). */
+  function seco(agua: boolean): Sim {
+    const sim = new Sim({ w: 40, h: 40, d: 3, seed: 5, colonists: 2, site: CONTRAST_SITES.desierto });
+    const m = sim.map;
+    for (let i = m.w * m.h; i < 2 * m.w * m.h; i++) m.tiles[i] = Tile.Rock;
+    for (let y = 15; y <= 23; y++) for (let x = 10; x <= 30; x++) m.tiles[m.idx(x, y, 1)] = Tile.Open;
+    if (agua) m.tiles[m.idx(30, 23, 1)] = Tile.Water;
+    registerSystems(sim, { events: false });
+    for (let a = 0; a < sim.agents.count; a++) sim.agents.pos[a] = m.idx(25 + a, 22, 1);
+    m.version++;
+    sim.stock.stone = 200;
+    return sim;
+  }
+  const cultivoEn = (sim: Sim, x: number, y: number) => {
+    const h = huertosOf(sim)!;
+    h.ensure();
+    return h.bancales.find((b) => b.tiles.includes(sim.map.idx(x, y, 1)))!.crop;
+  };
+
+  it("con agua para regar a mano, el primero es bollo (8 días al 75 %, antes que la barba); el segundo, barba", () => {
+    const sim = seco(true);
+    expect(climateOf(sim).dryFarmPct).toBeLessThan(75);
+    sim.apply({ type: "farm", x0: 12, y0: 16, x1: 14, y1: 17, z: 1 });
+    sim.step();
+    expect(cultivoEn(sim, 12, 16)).toBe(BOLLO);
+    sim.apply({ type: "farm", x0: 20, y0: 20, x1: 22, y1: 21, z: 1 });
+    sim.step();
+    expect(cultivoEn(sim, 20, 20)).toBe(BARBA);
+    // El primero conserva su cultivo al crecer.
+    sim.apply({ type: "farm", x0: 15, y0: 16, x1: 15, y1: 17, z: 1 });
+    sim.step();
+    expect(cultivoEn(sim, 15, 16)).toBe(BOLLO);
+  });
+
+  it("sin agua a mano el bollo crecería al 25 % (32 días): la barba (al 75 %, 19 días) sigue siendo la más rápida", () => {
+    const sim = seco(false);
+    sim.apply({ type: "farm", x0: 12, y0: 16, x1: 14, y1: 17, z: 1 });
+    sim.step();
+    expect(cultivoEn(sim, 12, 16)).toBe(BARBA);
+  });
+
+  it("guardar antes y después del primer bancal es igual a no guardar", () => {
+    const r = checkSaveResume({
+      sim: { w: 40, h: 40, d: 3, seed: 5, colonists: 3, site: CONTRAST_SITES.desierto },
+      register: { events: false as const },
+      setup: (sim: Sim) => {
+        const m = sim.map;
+        for (let i = m.w * m.h; i < 2 * m.w * m.h; i++) m.tiles[i] = Tile.Rock;
+        for (let y = 15; y <= 23; y++) for (let x = 10; x <= 30; x++) m.tiles[m.idx(x, y, 1)] = Tile.Open;
+        m.tiles[m.idx(30, 23, 1)] = Tile.Water;
+        for (let a = 0; a < sim.agents.count; a++) sim.agents.pos[a] = m.idx(20 + a, 22, 1);
+        m.version++;
+        sim.stock.stone = 200;
+      },
+      daily: (sim: Sim) => {
+        const d = Math.floor(sim.tick / TICKS_PER_DAY);
+        if (d === 1) sim.apply({ type: "farm", x0: 12, y0: 16, x1: 14, y1: 17, z: 1 });
+        if (d === 2) sim.apply({ type: "farm", x0: 20, y0: 20, x1: 22, y1: 21, z: 1 });
+      },
+      ticks: 4 * TICKS_PER_DAY,
+      saves: [TICKS_PER_DAY - 7, TICKS_PER_DAY + 400, 2 * TICKS_PER_DAY + 30],
+      every: 25,
+    });
+    expect(r.diverged).toBeNull();
+    const h = huertosOf(r.reference)!;
+    expect(h.bancales.map((b) => b.crop).sort()).toEqual([BOLLO, BARBA].sort());
+  }, 120_000);
+});

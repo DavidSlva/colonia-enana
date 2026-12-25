@@ -374,7 +374,10 @@ export class Huertos {
         const part = queue.slice(k, k + BANCAL_MAX);
         const idx = next.length;
         for (const i of part) by.set(i, idx);
-        next.push(this.inherit(part, old, oldBy));
+        // El primer huerto (decisión "El primer huerto de tierra seca, rápido", 2026-12-25): el primer bancal que nace
+        // en una colonia sin bancales ni siembra. Se deduce de lo que se guarda (los bancales y el hito H_BANCAL).
+        const primero = !old.length && !next.length && !(this.hitos & H_BANCAL);
+        next.push(this.inherit(part, old, oldBy, primero));
       }
     }
     // Trabajos en casillas que ya no son huerto: se cancelan.
@@ -418,7 +421,7 @@ export class Huertos {
   }
 
   /** Bancal nuevo con las casillas `part`: el estado del viejo con el que más comparte, o uno vacío. */
-  private inherit(part: number[], old: Bancal[], oldBy: Map<number, number>): Bancal {
+  private inherit(part: number[], old: Bancal[], oldBy: Map<number, number>, primero = false): Bancal {
     const m = this.sim.map;
     const plane = m.w * m.h;
     let best = -1;
@@ -465,7 +468,7 @@ export class Huertos {
       return b;
     }
     const b = fresh(part, z, x0, y0, x1, y1);
-    b.crop = this.bestCrop(b);
+    b.crop = primero && this.lugarSeco() ? this.fastCrop(b) : this.bestCrop(b);
     this.measure(b, dateOf(this.sim.tick).season);
     return b;
   }
@@ -480,6 +483,36 @@ export class Huertos {
     if (b.z === 0 || b.z > COLD_MAX_Z) return false;
     const clim = climateOf(this.sim);
     return clim.rocaHiela && clim.cold[season];
+  }
+
+  /** ¿Lugar seco? La humedad no llega a lo que aguanta la barba (lo mismo que hace traer barba a la expedición). */
+  private lugarSeco(): boolean {
+    return climateOf(this.sim).dryFarmPct < CULTIVOS[BARBA].aguaMin;
+  }
+
+  /**
+   * El primer huerto de un lugar seco (decisión "El primer huerto de tierra seca, rápido", 2026-12-25, de David: "Sí,
+   * cultivo rápido"): entre los cultivos con semilla, el que madura antes aquí (su ciclo al % al que crecería hoy, con
+   * el cuidado que la colonia da sola: riego a mano si hay agua viva a REGAR_LEJOS, escarda), aunque rinda menos. La
+   * barba aguanta lo seco pero tarda 14 días: la primera cosecha llegaba después del hambre. Empate o nada que crezca:
+   * lo de siempre (`bestCrop`).
+   */
+  private fastCrop(b: Bancal): number {
+    const def = this.bestCrop(b);
+    const season = dateOf(this.sim.tick).season;
+    b.fetch = this.waterTrip(b);
+    let best = def;
+    let bestPct = this.conditions(b, season, def, true)[0];
+    for (let c = 0; c < NC; c++) {
+      if (c === def || this.seeds[c] <= 0) continue;
+      const pct = this.conditions(b, season, c, true)[0];
+      // Madura antes: ciclo / % menor (en enteros: ciclo_c × pct_best < ciclo_best × pct_c).
+      if (pct > 0 && (bestPct <= 0 || CULTIVOS[c].ciclo * bestPct < CULTIVOS[best].ciclo * pct)) {
+        best = c;
+        bestPct = pct;
+      }
+    }
+    return best;
   }
 
   /** Lo que mejor crece aquí (cuando la colonia elige): la barba si falta el agua; el bollo si no. */
