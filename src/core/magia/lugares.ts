@@ -4,17 +4,22 @@
  * el mapa: así salen iguales al empezar y al cargar a mitad, sin guardarse hasta que la magia tenga bloque. Más en la
  * montaña y con cavernas, menos en el llano. Un lugar bajo tierra está escondido hasta que se cava a su lado (`hallado`,
  * puro sobre el mapa de hoy); el de la superficie (la piedra del rayo) se ve desde el primer día.
+ *
+ * El tamaño que se mide es el de nacimiento (`naceDe`, marco/afuera.ts) y a lo sumo NIVELES_HOY niveles: si el mapa
+ * toma tierra o abre el fondo (6c-3), los lugares no se mueven (la casilla sale con el ancho de hoy).
  */
 import type { Sim } from "../sim";
 import { Rng } from "../rng";
 import { LUGARES_TOPE, type LugarPoderK } from "./api";
+import { naceDe } from "../marco/afuera";
+import { NIVELES_HOY } from "../../content/hondo";
 
 export interface LugarSemilla {
   k: LugarPoderK;
   i: number;
 }
 
-/** La lista de la semilla. Pura: mismo mapa (tamaño) y misma semilla, misma lista. */
+/** La lista de la semilla. Pura: mismo tamaño de nacimiento y misma semilla, misma lista. */
 export function lugaresDeSemilla(sim: Sim): LugarSemilla[] {
   const m = sim.map;
   const site = sim.site;
@@ -25,8 +30,10 @@ export function lugaresDeSemilla(sim: Sim): LugarSemilla[] {
   n = Math.max(0, Math.min(LUGARES_TOPE, n));
   const out: LugarSemilla[] = [];
   const margen = 4;
-  const xy = () => [margen + r.int(Math.max(1, m.w - 2 * margen)), margen + r.int(Math.max(1, m.h - 2 * margen))];
-  const hondo = Math.max(1, m.d - 1);
+  const [w0, h0] = naceDe(sim);
+  const d0 = Math.min(m.d, NIVELES_HOY);
+  const xy = () => [margen + r.int(Math.max(1, w0 - 2 * margen)), margen + r.int(Math.max(1, h0 - 2 * margen))];
+  const hondo = Math.max(1, d0 - 1);
   const clases: LugarPoderK[] = ["veta_canta", "grieta_respira", "agua_honda", "piedra_rayo"];
   // La primera clase sale del lugar (con agua o cavernas: el agua honda; si no, la veta); las demás, del azar.
   const primera: LugarPoderK = site?.surfaceWater || cav.length ? "agua_honda" : "veta_canta";
@@ -34,7 +41,7 @@ export function lugaresDeSemilla(sim: Sim): LugarSemilla[] {
     const kind = k === 0 ? primera : clases[r.int(clases.length)];
     const [x, y] = xy();
     const z = kind === "piedra_rayo" ? 0 : kind === "grieta_respira" ? hondo : kind === "agua_honda" && cav.length ? Math.min(hondo, cav[0]) : 1 + r.int(hondo);
-    const i = m.idx(x, y, Math.max(0, Math.min(m.d - 1, z)));
+    const i = m.idx(x, y, Math.max(0, Math.min(d0 - 1, z)));
     if (out.some((o) => o.i === i)) continue;
     out.push({ k: kind, i });
   }

@@ -8,6 +8,8 @@
  * `remapeo-bloques.ts` no conoce lanza `NoSeMide`, y entonces no se toma tierra (la prueba de la lista lo dice).
  */
 
+import { BARRIO_LADO as BARRIO_64 } from "../industria/api";
+
 /** Lado del bloque de 16 × 16 × 1 (el de path/, el del guardado y el de las métricas). */
 const B = 16;
 
@@ -37,6 +39,8 @@ export class Renumera {
   bloque = "";
   /** La ciudad mirada (lo que es de otra ciudad no se renumera). */
   ciudad = 0;
+  /** Los bloques de la partida (lo que un bloque guarda puede depender de que otro exista: los barrios de 11d). */
+  hay: ReadonlySet<string> = new Set();
   constructor(readonly r: Remapeo) {
     this.size = r.w * r.h * r.d;
     this.nuevo = r.W * r.H * r.d;
@@ -64,6 +68,17 @@ export class Renumera {
     const by = q % bh;
     const z = (q - by) / bh;
     return (z * BH + by) * BW + bx;
+  };
+
+  /**
+   * Barrio de 64 × 64 de `barrioDe` (industria/api.ts): `fila · ceil(ancho / 64) + columna`. Al crecer el ancho cambia
+   * cuántos hay por fila; lo negativo queda igual.
+   */
+  b64 = (v: unknown): unknown => {
+    if (typeof v !== "number" || !Number.isInteger(v) || v < 0) return v;
+    const pf = Math.max(1, Math.ceil(this.r.w / BARRIO_64)), PF = Math.max(1, Math.ceil(this.r.W / BARRIO_64));
+    const x = v % pf;
+    return ((v - x) / pf) * PF + x;
   };
 
   falla(campo: string): never {
@@ -113,8 +128,13 @@ export class Renumera {
 
   /** Lista plana de pares [clave, valor, clave, valor…] con la clave casilla. */
   paresPlanos(a: unknown): void {
+    this.pasos(a, 0, 2);
+  }
+
+  /** Lista plana de a `paso`: la casilla va en la posición `desde` de cada grupo. */
+  pasos(a: unknown, desde: number, paso: number): void {
     if (!Array.isArray(a)) return;
-    for (let k = 0; k < a.length; k += 2) a[k] = this.i(a[k]);
+    for (let k = desde; k < a.length; k += paso) a[k] = this.i(a[k]);
   }
 
   /** Objeto cuyas claves son casillas (en texto): uno nuevo con las claves renumeradas, en el mismo orden. */

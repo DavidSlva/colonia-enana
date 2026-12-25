@@ -6,14 +6,15 @@
  *  - un bloque que no está en la lista (ni en `SIN_CASILLAS`) no deja tomar tierra;
  *  - en los bloques con casillas, una clave de arriba que la entrada no nombra tampoco (alguien agregó un campo: que lo
  *    anote aquí, con sus casillas si las tiene);
- *  - lo que la lista aún no sabe renumerar (un incendio en curso, un mal con brotes…) se pide vacío: mientras esté, la
- *    tierra espera al alba siguiente.
+ *  - nada se pide vacío: lo efímero (un incendio en curso, una Grande en el mapa) se renumera como lo demás
+ *    (decisión "Fase 6c-3, tajada 3: los bloques de las eras en la lista").
  *
- * Quien agregue un bloque o un campo con casillas lo agrega aquí; `remapeo.test.ts` corre una partida armada y falla si
- * algo de lo guardado no está en la lista.
+ * Quien agregue un bloque o un campo con casillas lo agrega aquí; `tierra.test.ts` y `tierra-eras.test.ts` corren
+ * partidas armadas y fallan si algo de lo guardado no está en la lista.
  */
 import { bytesJson, leerJson, type Renumera } from "./remapeo";
 import { liveTree, liveTreeBytes } from "../vivo";
+import { BARRIO_64 as BARRIO_64_RAYO } from "../../content/rayo";
 
 type R = Renumera;
 type O = Record<string, unknown>;
@@ -23,14 +24,19 @@ export const SIN_CASILLAS: readonly string[] = [
   "cronica", "eventos", "idioma", "saber", "sitio", "tradicion", "personas", "sistemas", "ciudades",
   // El mundo y lo de fuera: celdas del mundo, clanes y años, nunca casillas del mapa local.
   "mundo", "historia", "historia-sabe", "exterior", "guerra", "campana", "comercio-rutas",
+  // Las eras: entre ciudades, clanes, personas, saberes y años (leídos en su serialize: ninguno guarda casillas).
+  "mercado", "liga", "tren", "escrito", "conquista", "independencia", "caidas", "maldiciones", "criaturas-oficios",
 ];
 
-/** Pide que el campo esté vacío (lista vacía, null, ausente o −1). */
-function vacio(r: R, o: O, k: string): void {
-  const v = o[k];
-  if (v === undefined || v === null || v === -1) return;
-  if (Array.isArray(v) && v.length === 0) return;
-  r.falla(k);
+/** Los sucesos raros de las eras (edades/rarezas.ts y industria/rarezas.ts, el mismo estado): la casilla del hecho. */
+function rarezasEras(r: R, o: O): void {
+  // Lo oído: [n, hecho, tick, persona, casilla, ciudad, …]; solo se renumera lo de la ciudad que crece.
+  for (const e of (o.ex as O[]) ?? []) {
+    r.claves(e, ["n", "k", "t", "p", "i", "c", "x", "pc", "u"], "ex.");
+    if (e.c === r.ciudad) e.i = r.i(e.i);
+  }
+  // Lo visto guarda la casilla de lo oído o de la vista (su `c` es el clan): es del mapa de hoy.
+  r.objs(o.vis, ["i"], [], ["n", "id", "des", "t", "p", "i", "c", "x", "u"], "vis.");
 }
 
 /** Los bloques JSON: claves conocidas y cómo se renumeran. */
@@ -70,8 +76,12 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
   caos: {
     claves: ["f", "ar", "ce", "inc", "vi", "fu", "ro", "rn", "hd", "ol", "ul", "be", "rc", "ru", "su", "sc", "se", "sd"],
     f: (r, o) => {
-      // Un incendio en curso lleva su frente y su humo por casilla: se espera a que se apague.
-      vacio(r, o, "inc");
+      // El incendio en curso: dónde prendió y de a dos [persona, de dónde salía]; el frente va en `ar` (casilla, horas).
+      const inc = o.inc as O | null;
+      if (inc) {
+        r.obj(inc, ["pos"], [], ["t", "q", "pos", "por", "qm", "h", "mu", "ap", "cd", "es", "dj", "qa", "qc", "hq"], "inc.");
+        r.pasos(inc.es, 1, 2);
+      }
       r.paresPlanos(o.ar);
       r.paresPlanos(o.ce);
       r.paresPlanos(o.ol);
@@ -120,8 +130,13 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
   grandes: {
     claves: ["f", "g", "nv", "nac", "of", "li", "ra", "caz", "mu", "hm", "lm", "rn", "en", "ca"],
     f: (r, o) => {
-      // La Grande en el mapa lleva su camino casilla por casilla: se espera a que se vaya.
-      vacio(r, o, "en");
+      // La Grande en el mapa: [grande, casilla, boca, hasta, meta, cosas, golpes, cd, refugio, sale, atacada, meta del
+      // camino, ...camino casilla por casilla].
+      const en = o.en as unknown[];
+      if (Array.isArray(en) && en.length >= 12) {
+        for (const k of [1, 2, 4, 11]) en[k] = r.i(en[k]);
+        for (let k = 12; k < en.length; k++) en[k] = r.i(en[k]);
+      }
       const ra = o.ra as unknown[];
       if (Array.isArray(ra)) for (let k = 0; k < ra.length; k += 4) ra[k] = r.i(ra[k]);
       const caz = o.caz as unknown[];
@@ -231,7 +246,8 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
   rarezas: {
     claves: ["f", "cupo", "ultimo", "prodigio", "activos", "pend", "vistos", "personas", "ganchos", "g"],
     f: (r, o) => {
-      vacio(r, o, "g");
+      // Los de guerra (events/rarezas/guerra.ts): personas, clanes y ticks, ninguna casilla.
+      if (o.g) r.claves(o.g, ["f", "pend", "sen", "cad", "bat", "cap", "ult", "cai"], "g.");
       r.objs(o.activos, ["l"]);
       r.objs(o.pend, ["l"]);
       r.objs(o.ganchos, ["l"]);
@@ -267,6 +283,207 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       r.lista(o.velar);
       r.filas(o.usos, [3]);
       r.filas(o.objs, [1]);
+    },
+  },
+
+  // ---- Los tramos de las eras (2026-12-25, rama 6c3-remapeo): leídos en el serialize de cada módulo.
+  barrios: {
+    // barrios/index.ts: los barrios van por rectángulo (x, y: no cambian) y por id; obras [k, casilla, …] y cartas [carta, k, barrio, casilla, …].
+    claves: ["v", "dados", "forma", "nextId", "firsts", "barrios", "obras", "cartas"],
+    f: (r, o) => {
+      r.filas(o.obras, [1], [], 17, "obras");
+      r.filas(o.cartas, [3], [], 6, "cartas");
+    },
+  },
+  carros: {
+    // carros/index.ts: la despensa, los montones, los vehículos (casilla y destino), los caminos por casilla, las
+    // casillas de los atascos, las propuestas y las vías. Su barrio (`barrioDe` de caminos.ts) no depende del ancho.
+    claves: ["v", "ab", "dep", "mon", "veh", "next", "cam", "pend", "at", "atc", "prop", "hoy", "ayer", "hacer", "vias", "cr", "tr", "f", "nom", "dc", "ds"],
+    f: (r, o) => {
+      o.dep = r.i(o.dep);
+      r.filas(o.mon, [0], [], 4, "mon");
+      r.filas(o.veh, [2, 9], [], 17, "veh");
+      r.filas(o.cam, [0]);
+      r.filas(o.pend, [0]);
+      r.filas(o.atc, [], [1]);
+      r.filas(o.prop, [], [1]);
+      r.filas(o.vias, [], [0]);
+    },
+  },
+  crianza: {
+    // criaturas/crianza.ts: la casa de cada criado (col. 8), corrales de a dos [z, casilla], el velario [casilla, …],
+    // la casa pedida de la doma (col. 5), los trabajos de cuidar de a dos [casilla, id] y la carta de la cría [carta, casilla, persona].
+    claves: ["f", "cr", "nm", "co", "ve", "dm", "ll", "jc", "ma", "pr", "ca", "cg"],
+    f: (r, o) => {
+      r.filas(o.cr, [8], [], 12, "cr");
+      r.pasos(o.co, 1, 2);
+      r.filas([o.ve], [0]);
+      r.filas(o.dm, [5], [], 7, "dm");
+      r.pasos(o.jc, 0, 2);
+      r.filas([o.cg], [1]);
+    },
+  },
+  defensa: {
+    // defensa/index.ts (9b): obras, la boca, el campamento y el frente de cada hostil, la boca del choque en curso, las
+    // bocas cerradas y el uso de las bocas. El camino de marcha no se guarda: sale de la boca y el borde.
+    claves: [
+      "f", "dif", "nivel", "armar", "guardia", "fuera", "dentro", "obras", "vistas", "hostiles", "choque", "muertes", "cautivos", "secuelas", "cerradas",
+      "caidos", "uso", "usoDesde", "vetos", "victoria", "muertos", "vega", "sig", "hechas",
+    ],
+    f: (r, o) => {
+      r.objs(o.obras, ["pos"], [], ["id", "k", "pos", "e", "t", "card", "causa", "hp", "tranca", "n"], "obras.");
+      r.objs(o.hostiles, ["boca", "camp", "frente"], [], [
+        "id", "bando", "guerra", "nombre", "razon", "piedra", "mineral", "grupo", "comida", "fase", "t0", "tCamp", "tFase", "borde", "boca", "camp", "frente",
+        "card", "postura", "diaChoque", "choques", "dias", "bajas", "llevan", "bestia",
+      ], "hostiles.");
+      r.obj(o.choque, ["boca"], [], ["h", "lance", "max", "donde", "ag", "nos", "caidos", "golpes", "causas", "boca", "mods", "saltaron"], "choque.");
+      r.objs(o.cerradas, ["pos"], [], ["pos", "hp", "max", "tile"], "cerradas.");
+      r.filas(o.uso, [0]);
+    },
+  },
+  dioses: {
+    // dioses/estado.ts: la casilla de cada ofensa, la de los efectos (la luz) y los altares profanados [casilla, tinta, hasta].
+    claves: [
+      "f", "dioses", "racha", "pend", "efectos", "actos", "nextId", "fuegoAyer", "muertos", "apartados", "vistas", "profanados", "feClanes", "hondo", "noche",
+      "intemperie", "era", "stats", "nacidos",
+    ],
+    f: (r, o) => {
+      for (const d of (o.dioses as O[]) ?? []) {
+        r.claves(d, [
+          "espiritu", "origen", "despierto", "dormido", "ofensas", "votos", "ultimoFavor", "ultimoMilagro", "tocado", "dio", "cobro", "pocos", "senal",
+          "antojoAnio", "antojos", "avatar", "avatarHasta", "caida", "caidaDia", "templo", "suplica",
+        ], "dioses.");
+        r.objs(d.ofensas, ["casilla"], [], ["dios", "k", "causa", "dia", "avisoDia", "persona", "casilla", "orden", "id", "n", "arreglo", "card"], "dioses.ofensas.");
+      }
+      r.objs(o.efectos, ["i"], [], ["k", "dios", "hasta", "i", "e", "causa"], "efectos.");
+      r.filas(o.profanados, [0]);
+    },
+  },
+  "edades-rarezas": { claves: ["f", "nx", "ex", "pri", "vis", "sen", "pend", "cad", "hist", "ult", "reg"], f: rarezasEras },
+  "industria-rarezas": { claves: ["f", "nx", "ex", "pri", "vis", "sen", "pend", "cad", "hist", "ult", "reg"], f: rarezasEras },
+  fuerza: {
+    // fuerza/index.ts: obras [k, casilla, …], trazos [k, casillas, hechas, ancla (casilla de agua), guarda] y centros [casilla, r, b].
+    claves: ["v", "dados", "obras", "trazos", "centros", "firsts", "crecidaCard", "crecidaAviso", "crecidaLleva", "tormentaCard", "tormentaAviso"],
+    f: (r, o) => {
+      r.filas(o.obras, [1], [], 15, "obras");
+      r.filas(o.trazos, [3], [1], 5, "trazos");
+      r.filas(o.centros, [0], [], 3, "centros");
+    },
+  },
+  gremios: {
+    // gremios/index.ts: la torre del horno alto, los árboles del monte (el rectángulo va en x, y), la boca del muro con
+    // almenas [estado, casilla], la carga [casillas], la nube [casilla, hasta] y el derrumbe [casillas, tick, carta].
+    claves: ["v", "dados", "saben", "ayudas", "dicho", "firsts", "n", "alto", "monte", "gremios", "cartas", "almenas", "carga", "nube", "derrumbe", "oido"],
+    f: (r, o) => {
+      r.obj(o.alto, ["pos"], [], ["est", "pos", "desde", "horas", "hambre", "arboles0", "raleado"], "alto.");
+      r.obj(o.monte, [], ["arboles"], ["x0", "y0", "x1", "y1", "arboles", "edades", "cortando", "ultima", "cortes"], "monte.");
+      r.filas([o.almenas], [1]);
+      r.lista(o.carga);
+      r.filas([o.nube], [0]);
+      r.filas([o.derrumbe], [], [0]);
+    },
+  },
+  hondo: {
+    // hondo/index.ts: las casillas ya aceptadas, las que esperan la carta [casilla, marca], las bocas de brasa y los crujidos [casilla, …].
+    claves: ["v", "ab", "cap", "tib", "cr", "ok", "ask", "askCard", "bocas", "cruj"],
+    f: (r, o) => {
+      r.lista(o.ok);
+      r.filas(o.ask, [0]);
+      r.filas(o.bocas, [0]);
+      r.filas(o.cruj, [0]);
+    },
+  },
+  magia: {
+    // magia/estado.ts: las marcas y las propuestas por casilla, los "Aquí no" [casilla, día] y, de MD4, la olla, las
+    // charlas y los muertos que no se van [muerto, casilla, hasta]. Los lugares van por su índice en la lista de la semilla
+    // (lugares.ts los mide con el tamaño de nacimiento: no se mueven).
+    claves: ["f", "aj", "ab", "la", "ma", "lu", "pr", "vi", "na", "pd", "rd", "vd", "ef", "pm", "de", "id", "st", "m4"],
+    f: (r, o) => {
+      r.objs(o.ma, ["i"], [], ["k", "i", "c", "desgaste", "autor", "dia", "invertida", "id", "vuelta"], "ma.");
+      r.objs(o.pr, ["i"], [], ["card", "k", "i", "autor"], "pr.");
+      r.filas(o.na, [0]);
+      const m4 = o.m4 as O | undefined;
+      if (m4) {
+        r.claves(m4, ["vasijas", "tomas", "ultimas", "piden", "mudados", "olla", "pedidos", "charlas", "hablaron", "noSeVan", "envejecio"], "m4.");
+        r.obj(m4.olla, ["pos"], [], ["autor", "pos", "dia", "k"], "m4.olla.");
+        r.objs(m4.charlas, ["pos"], [], ["card", "h", "m", "pos", "ops"], "m4.charlas.");
+        r.filas(m4.noSeVan, [1]);
+      }
+    },
+  },
+  metal: {
+    // metal/index.ts: las carboneras, el horno de fundir y la roca que humea [casilla, hasta].
+    claves: [
+      "f", "carb", "lenaD", "ling", "mit", "menaU", "grisU", "estU", "estC", "horno", "tanda", "escoria", "tandas", "arb0", "talado", "ralea", "carta",
+      "cartaHasta", "gris", "roca", "cuentas", "dicho",
+    ],
+    f: (r, o) => {
+      r.objs(o.carb, ["i"], [], ["i", "inicio", "cuidadaHasta", "lena", "carbonero", "negro"], "carb.");
+      o.horno = r.i(o.horno);
+      r.filas(o.roca, [0]);
+    },
+  },
+  rayo: {
+    // rayo/index.ts: cosas [k, casilla, barrio, g, prio, ancla (casilla de agua), da, on] y las fuentes de cada red. Los
+    // barrios son los de 11d (su id) o, fuera de ellos, los de 64 × 64 desde BARRIO_64 (dependen del ancho).
+    claves: ["v", "dados", "cosas", "cortes", "avisos", "tormentas", "envidia", "luz", "oscuro", "firsts", "stats", "ultimoSabotaje", "guardadoAntes", "redesF"],
+    f: (r, o) => {
+      const b = (v: unknown) => (typeof v === "number" && v >= BARRIO_64_RAYO ? BARRIO_64_RAYO + (r.b64(v - BARRIO_64_RAYO) as number) : v);
+      r.filas(o.cosas, [1, 5], [], 8, "cosas");
+      for (const c of (o.cosas as unknown[][]) ?? []) if (Array.isArray(c)) c[2] = b(c[2]);
+      for (const k of ["cortes", "avisos", "oscuro"]) for (const f of (o[k] as unknown[][]) ?? []) if (Array.isArray(f)) f[0] = b(f[0]);
+      if (Array.isArray(o.luz)) o.luz = o.luz.map(b);
+      r.filas(o.redesF, [], [4]);
+    },
+  },
+  sellado: {
+    // sellado/index.ts: obras por casilla y cada cuarto por su casilla clave (al rehacer los cuartos, el estado sigue a la
+    // clave vieja que caiga dentro de uno nuevo).
+    claves: ["v", "dados", "obras", "cuartos", "desmayo", "firsts", "cardAire", "cardPlanta", "mejorAgua", "mejorAire"],
+    f: (r, o) => {
+      r.objs(o.obras, ["pos"], [], [
+        "k", "pos", "hecha", "tarea", "dueno", "dia", "pct", "abierta", "quien", "fiesta", "horas", "avisada", "cultivo", "enfermo", "sana", "baja", "sube", "on",
+        "guardia", "card", "vence", "arriesga",
+      ], "obras.");
+      r.filas(o.cuartos, [0]);
+    },
+  },
+  sucio: {
+    // sucio/index.ts: fuentes de humo y cuencas por casilla, chimeneas [casilla, barrio, hecha], filtros y jaulas, el gas
+    // por tramo de 16 × 16 (el bloque) y las vetas que arden. Los barrios: con los de 11d, su id; sin ellos, los de 64 × 64.
+    claves: ["v", "dados", "f", "c", "h", "ch", "fi", "ja", "g", "ve", "card", "cardB", "ped", "li", "agr"],
+    f: (r, o) => {
+      r.filas(o.f, [0]);
+      r.filas(o.c, [0]);
+      r.filas(o.ch, [0]);
+      r.lista(o.fi);
+      r.lista(o.ja);
+      for (const g of (o.g as unknown[][]) ?? []) if (Array.isArray(g)) g[0] = r.b(g[0]);
+      r.filas(o.ve, [0]);
+      if (!r.hay.has("barrios")) {
+        for (const k of ["h", "ped"]) for (const f of (o[k] as unknown[][]) ?? []) if (Array.isArray(f)) f[0] = r.b64(f[0]);
+        for (const c of (o.ch as unknown[][]) ?? []) if (Array.isArray(c)) c[1] = r.b64(c[1]);
+        o.cardB = r.b64(o.cardB);
+      }
+    },
+  },
+  vapor: {
+    // vapor/index.ts: obras por casilla, las líneas [casillas, hechas] y las fumarolas.
+    claves: ["v", "dados", "obras", "lineas", "horas", "fumarolas", "firsts", "hullaUsada", "hullaExtra", "coque", "humoDia"],
+    f: (r, o) => {
+      r.objs(o.obras, ["pos"], [], [
+        "k", "pos", "est", "tarea", "dueno", "dia", "pct", "p", "agua", "carga", "fuego", "oxido", "oxAcc", "valv", "silbaH", "fogonero", "aprendiz", "ult",
+        "ultSabe", "saca", "avisada", "cuidada", "acc", "sacadas", "marca", "tapada",
+      ], "obras.");
+      r.filas(o.lineas, [], [0]);
+      r.lista(o.fumarolas);
+    },
+  },
+  zonas: {
+    // zonas/index.ts: las zonas van por rectángulo (x, y); los destinos, por una casilla del cuarto (la llave).
+    claves: ["v", "n", "z", "d"],
+    f: (r, o) => {
+      r.filas(o.d, [1]);
     },
   },
 };
@@ -377,6 +594,7 @@ export const LO_HACE_EL_MARCO = "marco";
 export function renumerarBloques(r: R, blobs: Record<string, ArrayBuffer>): Record<string, ArrayBuffer> {
   const out: Record<string, ArrayBuffer> = {};
   r.ciudad = ciudadActual(blobs["ciudades"]);
+  r.hay = new Set(Object.keys(blobs));
   for (const name of Object.keys(blobs).sort()) {
     const buf = blobs[name];
     r.bloque = name;
