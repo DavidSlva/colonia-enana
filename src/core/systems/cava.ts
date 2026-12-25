@@ -537,7 +537,7 @@ export class Cava {
       nombre: SALA_NOMBRE[s.t] ?? "Sala",
       estado: "hecha",
       para: CAVA.tarjeta.para,
-      texto: CAVA2.textoHecha,
+      texto: CAVA2.textoEquipada,
       porque: [s.r1, s.r2].filter((r) => r > 0).map((r) => SALA_REGLA[r] ?? ""),
       causa: s.causa,
       cuando: "",
