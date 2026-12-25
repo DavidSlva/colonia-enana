@@ -186,7 +186,15 @@ export type ToSim =
   /** Fase 10, tramo 10i: las órdenes de una obra de fuerza desde su tarjeta (quitar, sacar la rueda, velas, compuerta; las valida src/core/fuerza). */
   | import("./fuerza").OrdenFuerza
   /** 10i, solo con `?demo=edades`: una muestra de cada cosa de las eras junto al fuego (src/client/edades-demo.ts). */
-  | { type: "demo_edades"; caso?: string };
+  | { type: "demo_edades"; caso?: string }
+  /** Fase 11, tramo 11j: las órdenes de las eras 7 a 9 desde la tarjeta y la lente de la ciudad (las valida cada tramo). */
+  | import("./vapor/index").OrdenVapor
+  | import("./sucio/index").OrdenSucio
+  | import("./rayo/index").OrdenRayo
+  | import("./barrios/index").OrdenBarrios
+  | import("./sellado/index").OrdenSellado
+  /** 11j, solo con `?demo=industria`: una muestra de cada cosa de las eras 7 a 9 junto al fuego (src/client/industria-demo.ts). */
+  | { type: "demo_industria"; caso?: string };
 
 /**
  * Fase 6, la crónica (contrato en src/core/cronica/api.ts). Todo bajo pedido y paginado (a lo sumo 50 hechos por
@@ -381,6 +389,8 @@ export interface TileMsg {
   type: "tile";
   /** Fase 10, tramo 10i: lo de las eras en la casilla (obra de fuerza con su barra, camino, vehículos, mercado). */
   edades?: EdadesTarjeta;
+  /** Fase 11, tramo 11j: lo de las eras 7 a 9 en la casilla (la obra con sus botones, la barra del rayo, humo, agua, barrio). */
+  industria?: IndustriaTarjeta;
   x: number;
   y: number;
   z: number;
@@ -831,6 +841,12 @@ export interface Snapshot {
    * viaja SOLO CUANDO CAMBIA (si falta, vale la última; `{}` borra todo). Lo agregado por 10i, en `EdadesPantalla`.
    */
   edades?: EdadesFoto & EdadesPantalla;
+  /**
+   * Fase 11, tramo 11j (Ficha 11j de docs/diseno.md): lo que la vista 3D dibuja de las eras 7 a 9 (`IndustriaFoto` del
+   * contrato y `IndustriaPantalla`). La arma src/client/industria-vista.ts y viaja SOLO CUANDO CAMBIA (si falta, vale
+   * la última; `{}` borra todo).
+   */
+  industria?: import("./industria/api").IndustriaFoto & IndustriaPantalla;
 }
 
 /**
@@ -1275,4 +1291,59 @@ export interface EdadesTarjeta {
   vehiculos?: string[];
   /** El mercado (al tocar la balanza, el puesto, el peaje o la ceca): `MercadoVista` de src/core/mercado. */
   mercado?: import("./mercado").MercadoVista & { umbral: number };
+}
+
+/**
+ * Fase 11, tramo 11j (Ficha 11j de docs/diseno.md): lo que `Snapshot.industria` agrega al `IndustriaFoto` del
+ * contrato. Lo arma src/client/industria-vista.ts en el worker (solo lee) y lo dibuja src/tres/modelos/industria.ts.
+ * Casillas como índice del mapa (i = (z·h + y)·w + x); rectángulos en x, y de la superficie (valen en todo nivel).
+ */
+export interface IndustriaPantalla {
+  /** 11a y 11g: de a dos, casilla y objeto (`OBJ_INDUSTRIA`) de lo que todavía está en obra (el andamio). */
+  enObra?: Int32Array;
+  /** 11a: la línea de vapor, de a dos: casilla, hecha (0/1). */
+  lineaVapor?: Int32Array;
+  /** 11b: el velo de humo, de a cinco: x0, y0, x1, y1 del barrio y su humo 0..100. */
+  velos?: Int32Array;
+  /** 11b: chimeneas altas (de a dos: casilla, hecha), filtros (casilla), jaulas (casilla, calla) y cuencas (casilla, suciedad). */
+  chimeneas?: Int32Array;
+  filtros?: Int32Array;
+  jaulas?: Int32Array;
+  cuencas?: Int32Array;
+  /** 11c: los barrios con red, de a seis: x0, y0, x1, y1, luz (0/1) y prioridad. */
+  oscuros?: Int32Array;
+  /** 11d: las obras de barrio, de a tres: casilla, objeto (105 fábrica, 106 fuente, 107 escuela), fantasma (0/1). */
+  obrasBarrio?: Int32Array;
+  /** 11d: los barrios trazados, de a seis: x0, y0, x1, y1, uso (índice de `USOS_BARRIO`) y lo que falta (bits de `SERVICIOS`). */
+  rects?: Int32Array;
+  /** 11e: de a dos, casilla y objeto (108 estación, 109 telégrafo, 110 boca del túnel), junto al fuego más viejo. */
+  tren?: Int32Array;
+  /** De a dos, agente y pose (`POSE_INDUSTRIA`): el fogonero que palea, mira el manómetro o golpea la llave; quien cierra la puerta. */
+  poses?: Int32Array;
+  /** Lo pone la pantalla (no el worker) mientras la lente de la ciudad está abierta: el 3D tiñe cada barrio. */
+  lente?: number;
+  /** La lente de la ciudad: cada barrio con su uso, prioridad, gente y lo que le falta; las líneas del tren; las tomadas. */
+  ciudad?: IndustriaCiudad;
+}
+/** Usos de un barrio en el orden de `IndustriaPantalla.rects` (los de `UsoBarrio` del contrato). */
+export const USOS_BARRIO = ["vivienda", "talleres", "almacenes", "fabricas", "mixto"] as const;
+/** Poses de las manos de las eras 7 a 9 (palear es la de la 10i). */
+export const POSE_INDUSTRIA = { palear: 2, manometro: 5, llave: 6, puerta: 7 } as const;
+/** Fase 11, tramo 11j: la tarjeta de lo de las eras 7 a 9 en una casilla (`TileMsg.industria`), la pinta src/client/industria-ui.ts. */
+export interface IndustriaTarjeta {
+  /** La obra de la casilla: de qué tramo es (para mandar la orden), título, líneas y botones (`act` del tramo). */
+  obra?: { de: "vapor" | "rayo" | "sellado" | "sucio" | "barrios"; titulo: string; lineas: string[]; botones: { act: string; label: string }[]; pos: number };
+  /** La barra de la red del rayo (`texto` "Rayo 160/200 · …", `pct` lo que se cubre de lo pedido). */
+  red?: { texto: string; pct: number };
+  /** El humo del barrio, el agua sucia y el gas de la galería (`Sucio.tarjeta`). */
+  sucio?: string[];
+  /** El barrio de la casilla (11d). */
+  barrio?: { id: number; nombre: string; es: string; uso: string; prioridad: number; falta: string[]; gente: number };
+}
+
+/** 11j: lo que lista la lente de la ciudad (viaja con `Snapshot.industria`, solo cuando cambia). */
+export interface IndustriaCiudad {
+  barrios: { id: number; nombre: string; es: string; uso: number; prioridad: number; gente: number; falta: string[] }[];
+  tren: string[];
+  tomadas: { nombre: string; estatuto: "ocupada" | "tomada"; ganas: number; murmura: number; guardias: number }[];
 }

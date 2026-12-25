@@ -232,5 +232,19 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
         c.goTile(i % s.w, Math.floor((i % pl) / s.w) + 2, Math.floor(i / pl));
       };
       break;
+    // Fase 11, tramo 11j: demoIndustria() / demoIndustria("noche"): una muestra de cada cosa de las eras 7 a 9 junto al
+    // fuego (src/client/industria-demo.ts), para ver su modelo 3D, la barra del rayo, la lente y tocar su tarjeta.
+    case "industria":
+      w.demoIndustria = (caso?: string) => send({ type: "demo_industria", caso });
+      w.verCasilla = (x: number, y: number, z: number) => c.verTarjeta(x, y, z);
+      // verIndustria() lleva la cámara a la primera cosa de las eras 7 a 9 de la foto (una caldera, una obra, la estación).
+      w.verIndustria = () => {
+        const s = c.snap(), e = s?.industria;
+        const i = e?.calderas?.[0] ?? e?.obrasBarrio?.[0] ?? e?.tren?.[0] ?? e?.enObra?.[0];
+        if (!s || i === undefined) return "Nada de las eras 7 a 9 a la vista.";
+        const pl = s.w * s.h;
+        c.goTile(i % s.w, Math.floor((i % pl) / s.w) + 2, Math.floor(i / pl));
+      };
+      break;
   }
 }

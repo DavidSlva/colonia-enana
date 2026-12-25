@@ -538,3 +538,107 @@ describe("10i: las eras en 3D", () => {
     }
   });
 });
+
+// Fase 11, tramo 11j: lo de las eras 7 a 9 (ficha 11j de docs/diseno.md): cada cosa con su tope de triángulos, todo lo
+// que pone el núcleo con su muestra, las poses de las manos y el costo de una ciudad industrial entera en el celular.
+describe("11j: las eras 7 a 9 en 3D", () => {
+  const TOPE = { alto: 900, bajo: 500 } as const;
+  const deIndustria = () => MUESTRAS.filter((m) => m.grupo.startsWith("Industria:"));
+  it("cada cosa de las eras 7 a 9 cabe en su tope de triángulos (alto y bajo) y el bajo pone menos", () => {
+    const medir = (mu: (typeof MUESTRAS)[number], d: Detalle) => {
+      const e = new Escena(8, 8);
+      e.push("vista");
+      mu.poner(e, 3, 3);
+      const ps = partes(mu.modelo, d);
+      let tris = 0;
+      MODELOS.find((x) => x.clave === mu.modelo)!.instancias(e.foto(1234, d), (p) => (tris += trisDe(ps[p].geometria)));
+      return tris;
+    };
+    const filas: string[] = [];
+    for (const mu of deIndustria()) {
+      if (mu.modelo !== "industria") continue;
+      const a = medir(mu, "alto"), b = medir(mu, "bajo");
+      filas.push(`${mu.nombre} (${mu.estado}): ${a}/${b}`);
+      expect(a, `${mu.nombre} ${mu.estado} alto`).toBeGreaterThan(0);
+      expect(a, `${mu.nombre} ${mu.estado} alto`).toBeLessThanOrEqual(TOPE.alto);
+      expect(b, `${mu.nombre} ${mu.estado} bajo`).toBeLessThanOrEqual(TOPE.bajo);
+      expect(b, `${mu.nombre} ${mu.estado}`).toBeLessThanOrEqual(a);
+    }
+    console.log(`[3D] 11j triángulos alto/bajo:\n  ${filas.join("\n  ")}`);
+  });
+
+  it("todo lo de las eras 7 a 9 que pone el núcleo tiene su muestra (90 a 117, del 105 al 111 por la foto)", async () => {
+    const { OBJ_INDUSTRIA: O } = await import("../../core/industria/api");
+    const fuentes = deIndustria().map((m) => m.fuente).join(" | ");
+    for (let n = 0; n <= 3; n++) expect(fuentes).toContain(`vista tipo ${O.caldera} n ${n}`);
+    for (let t = O.balancin; t <= O.maquinaVapor; t++) for (const n of [0, 1]) expect(fuentes).toContain(`vista tipo ${t} n ${n}`);
+    for (let t = O.dinamo; t <= O.ventilador; t++) for (const n of [0, 1]) expect(fuentes).toContain(`vista tipo ${t} n ${n}`);
+    for (const o of [O.fabrica, O.fuentePublica, O.escuela]) expect(fuentes).toContain(`industria.obrasBarrio ${o}`);
+    for (const o of [O.estacion, O.telegrafo, O.bocaTunel, O.mojonTomado]) expect(fuentes).toContain(`industria.tren ${o}`);
+    for (let t = O.tanqueAgua; t <= O.solDeAbajo; t++) expect(fuentes).toContain(`vista tipo ${t} `);
+    for (const k of ["enObra", "lineaVapor", "chimeneas", "filtros", "jaulas", "velos", "cuencas", "oscuros", "rects + lente"]) expect(fuentes).toContain(`industria.${k}`);
+    for (const p of [2, 5, 6, 7]) expect(fuentes).toContain(`industria.poses ${p}`);
+  });
+
+  it("las poses: la llave de hierro en la mano al golpear la válvula; mirar el manómetro y cerrar la puerta sin herramienta", async () => {
+    const { emitirColonoEdad, TINTE, PARTES_COLONO } = await import("./colono");
+    const martillo = PARTES_COLONO.indexOf("martilloCab");
+    const usa = (p: number) => {
+      const vistas = new Set<number>(), cols: number[] = [];
+      emitirColonoEdad({ id: 1, person: 7, x: 2, y: 2, z: 0, yaw: 0, act: 2, flags: 0, gear: 0, mood: 0, hunger: 0 }, p, 1.3, "bajo", (q, _x, _y, _z, _g, _e, c) => { vistas.add(q); if (c !== undefined) cols.push(c); });
+      return { vistas, cols };
+    };
+    const llave = usa(6);
+    expect(llave.vistas.has(martillo)).toBe(true);
+    expect(llave.cols).toContain(TINTE[13]);
+    expect(usa(5).vistas.has(martillo)).toBe(false);
+    expect(usa(7).vistas.has(martillo)).toBe(false);
+  });
+
+  it("sin `Snapshot.industria` ni objetos 90 a 119 no dibuja nada", () => {
+    const modelo = MODELOS.find((m) => m.clave === "industria")!;
+    const e = new Escena(8, 8);
+    e.push("vista", 61, 2, 2, 0); // una carbonera de la 10i: no es suya
+    let n = 0;
+    modelo.instancias(e.foto(1000, "alto"), () => n++);
+    expect(n).toBe(0);
+  });
+
+  it("una ciudad industrial en el celular: todo junto cuesta menos de 0,1 ms por cuadro", () => {
+    const modelo = MODELOS.find((m) => m.clave === "industria")!;
+    const e = new Escena(48, 48);
+    let x = 1, y = 1;
+    for (const mu of deIndustria()) {
+      if (mu.modelo !== "industria") continue;
+      mu.poner(e, x, y);
+      x += 3;
+      if (x > 44) { x = 1; y += 3; }
+    }
+    // Además: 40 casillas de línea de vapor, cuatro barrios grandes con humo y dos oscuros, con la lente abierta.
+    for (let j = 0; j < 40; j++) e.inds("lineaVapor").push(46 * 48 + j, j % 3 ? 1 : 0);
+    for (let b = 0; b < 4; b++) {
+      e.inds("velos").push(b * 12, 30, b * 12 + 11, 45, 20 + b * 20);
+      e.inds("rects").push(b * 12, 30, b * 12 + 11, 45, b, b & 1);
+    }
+    e.inds("oscuros").push(0, 30, 11, 45, 0, 0, 24, 30, 35, 45, 0, 1);
+    e.lente = 1;
+    for (const d of ["alto", "bajo"] as const) {
+      const ps = partes("industria", d);
+      const f = e.foto(1000, d);
+      let tris = 0, inst = 0;
+      const usadas = new Set<number>();
+      const emitir: Emitir = (p) => { tris += trisDe(ps[p].geometria); inst++; usadas.add(p); };
+      // Calentar más que la 10i: lo que se mide es el cuadro de régimen, no la compilación (la máquina compartida mete ruido).
+      for (let k = 0; k < 200; k++) modelo.instancias({ ...f, ahora: 1000 + k * 16 }, () => {});
+      const N = 600, t0 = performance.now();
+      for (let k = 0; k < N; k++) modelo.instancias({ ...f, ahora: 1000 + k * 16 }, k === 0 ? emitir : () => {});
+      const ms = (performance.now() - t0) / N;
+      console.log(`[3D] 11j ciudad industrial (${d}): ${inst} instancias, ${usadas.size} llamadas, ${tris} triángulos, ${ms.toFixed(4)} ms por cuadro`);
+      const cuenta = new Map<number, number>();
+      modelo.instancias(f, (p) => cuenta.set(p, (cuenta.get(p) ?? 0) + 1));
+      for (const [p, n] of cuenta) expect(n, `parte ${p}`).toBeLessThanOrEqual(ps[p].max);
+      expect(ms, d).toBeLessThan(perfLimit(0.1));
+      expect(tris, d).toBeLessThan(d === "bajo" ? 20000 : 30000);
+    }
+  });
+});

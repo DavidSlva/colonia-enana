@@ -102,6 +102,9 @@ const send = (m: ToSim, transfer: Transferable[] = []) => worker.postMessage(m, 
 let snap: Snapshot | null = null;
 /** 10i: la última `Snapshot.edades` (la foto la trae solo cuando cambia; `{}` la borra). */
 let edadesUltima: Snapshot["edades"];
+/** 11j: la última `Snapshot.industria` (llega solo cuando cambia) y si la lente de la ciudad está abierta (tiñe en 3D). */
+let industriaUltima: Snapshot["industria"];
+let lenteOn = 0;
 let viewZ = 0;
 let tool: Tool = "select";
 /** La partida siempre abre en pausa (EXP-01): se sigue desde el resumen o la carta de llegada. */
@@ -139,7 +142,7 @@ let watch = new SnapshotWatcher(feel);
 /** Piedra por casilla de huerto (FARM_COST de systems/tuning.ts; REV6C-02: también el texto del menú). */
 const FARM_STONE = FARM_COST;
 $("farm-cost").textContent = farmCostLabel();
-const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0", wall: "#c9b49a", polish: "#e8f4ff", demolish: "#ff6f4f", floor: "#d8c9a8", chimney: "#b9b4ac", cistern: "#c98a5a", zona: "#d09a3a" };
+const TOOL_COLOR: Record<Tool, string> = { select: "#f2e3c6", dig: "#ffd36b", stair: "#6bd3ff", farm: "#8fd16b", hearth: "#ffb347", cancel: "#ff7a66", canal: "#5fb4f0", wall: "#c9b49a", polish: "#e8f4ff", demolish: "#ff6f4f", floor: "#d8c9a8", chimney: "#b9b4ac", cistern: "#c98a5a", zona: "#d09a3a", barrio: "#8aa070" };
 
 // --- Mensajes de la simulación ---
 worker.onmessage = (e: MessageEvent<FromSim>) => {
@@ -191,6 +194,11 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     criaturasFoto(m); // 8e (C6): la última vista de criaturas (llega solo cuando cambia), para el 3D y el Bestiario
     if (m.edades) edadesUltima = m.edades; // 10i: lo de las eras llega solo cuando cambia: cada foto lleva la última
     else if (edadesUltima) m.edades = edadesUltima;
+    if (m.industria) {
+      industriaUltima = m.industria; // 11j: lo mismo para las eras 7 a 9; la lente la marca la pantalla
+      m.industria.lente = lenteOn;
+      if (paneles.m) P().refrescarLente(m.industria, send, ponerLente, trazarBarrio);
+    } else if (industriaUltima) m.industria = industriaUltima;
     pcUi.m?.foto(m); // Vista 3D, tramo 3: lo de PC (la línea del ratón lee la foto)
     zonasFoto(m); // Z2: las zonas del jugador (antes del 3D: con ?demo=zonas les pone las de ejemplo)
     vista3d.foto(m); // vista 3D (src/client/vista3d.ts): elige la calidad con la primera foto
@@ -419,6 +427,7 @@ const hud = {
   log: $("log"), zLabel: $("z-label"), zUp: $<HTMLButtonElement>("z-up"), zDown: $<HTMLButtonElement>("z-down"),
   pause: $("pause"), speed: $("speed"), pausedTag: $("paused-tag"), date: $("s-date"),
 };
+const ciudadChip = $<HTMLButtonElement>("s-ciudad");
 const obrasHud = { w: $<HTMLButtonElement>("s-obras-w"), n: $("s-obras"), ico: $("s-obras-ico") };
 let obrasNivel = -1;
 let obrasAsiNo = "";
@@ -448,6 +457,14 @@ function updateHud(s: Snapshot): void {
     if (dlgAutonomia.open) $("autonomia-body").innerHTML = autonomiaBody(nv, ob6?.asiNo);
   }
   obrasHud.w.hidden = !ob6;
+  // 11j: el chip de la ciudad (la barra del rayo si hay red, o 🏙 con barrios); tocarlo abre la lente.
+  const ri = s.industria?.redRayo, ct = ri && ri.pide > 0 ? `⚡<b>${Math.min(100, Math.floor((ri.da * 100) / ri.pide))}%</b>` : s.industria?.rects?.length ? "🏙" : "";
+  if (ciudadChip.innerHTML !== ct) {
+    ciudadChip.innerHTML = ct;
+    ciudadChip.title = ri && ri.pide > 0 ? `Rayo ${ri.da}/${ri.pide}: la ciudad` : "La ciudad";
+    ciudadChip.hidden = !ct;
+    ciudadChip.style.color = ri && ri.da < ri.pide ? "#e0a04a" : "";
+  }
   // Fecha corta (EXP: 384 px): "D4 · Prim. · A1"; la larga queda en el title y en el lector de pantalla.
   const dk = shortDate(s.tick);
   if (hud.date.textContent !== dk) {
@@ -724,7 +741,11 @@ const designar = {
     if (tool === "zona") return zonasUi.m?.confirmar(r); // Z2
     const c = clampRect(r.x0, r.y0, r.x1, r.y1, snap.w, snap.h);
     if (!c) return;
-    if (tool === "canal") {
+    if (tool === "barrio") {
+      // 11j: el barrio trazado desde la lente de la ciudad, con el uso elegido allí.
+      send({ type: "barrios", act: "trazar", ...c, uso: paneles.m ? P().usoDelTrazo() : "vivienda" });
+      setTool("select");
+    } else if (tool === "canal") {
       // Fase 6b: la acequia es un trazo en L desde donde empieza el dedo (r.x0, r.y0) hasta donde termina.
       send({ type: "canal", x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, z: viewZ });
     } else if (tool === "farm") {
@@ -991,6 +1012,10 @@ function updateHint(): void {
   } else if (tool === "wall") {
     const w = wallMatNow();
     hint.text.textContent = `🧱 Arrastra sobre suelo libre: cada muro lleva ${MURO_COST} 🪨 de ${w ? w.name : "piedra"}.`;
+    hint.btn.textContent = "Listo";
+    hint.el.hidden = false;
+  } else if (tool === "barrio") {
+    hint.text.textContent = "🏙 Arrastra un rectángulo sobre el mapa: ese será el barrio.";
     hint.btn.textContent = "Listo";
     hint.el.hidden = false;
   } else if (tool === "canal") {
@@ -1265,7 +1290,7 @@ function onTileInfo(t: TileMsg): void {
   // Ficha 15: la zona del plano solo se cuenta con la capa 🗺 prendida (si no, la tarjeta de la casilla no cambia).
   if (!planoVisible) delete t.plano;
   // Suelo sin material ni nada que contar: no vale una tarjeta.
-  if (t.tile === Tile.Open && !t.plano && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto && !t.agua && !t.taller && !t.sociedad && !t.construir?.marca && t.construir?.demoler !== null && !t.edades) return;
+  if (t.tile === Tile.Open && !t.plano && !t.mat && !(t.farm && t.farm.dryPct < 100) && !t.obra && !t.noObras && !t.cuarto && !t.agua && !t.taller && !t.sociedad && !t.construir?.marca && t.construir?.demoler !== null && !t.edades && !t.industria) return;
   closeDialogs();
   thing = { kind: "tile", x: t.x, y: t.y, z: t.z };
   const cu = t.cuarto ?? t.obra?.cuarto;
@@ -1273,8 +1298,9 @@ function onTileInfo(t: TileMsg): void {
   cuartoTint = cu?.tiles ? { z: t.z, tiles: cu.tiles, tramo: cu.calidad?.tramo ?? 1 } : null;
   needsDraw = true;
   thingKey = "";
-  thingBody.innerHTML = P().tileCardHtml(t) + P().edadesTarjetaHtml(t.edades); // 10i: lo de las eras al pie
+  thingBody.innerHTML = P().tileCardHtml(t) + P().edadesTarjetaHtml(t.edades) + P().industriaTarjetaHtml(t.industria); // 10i y 11j: lo de las eras al pie
   P().enlazarEdades(thingBody, send, () => dlgThing.close());
+  P().enlazarIndustria(thingBody, send, () => dlgThing.close(), abrirLente);
   // Fase 6b: "Pescar aquí" / "Dejar de pescar aquí" en la tarjeta del agua.
   thingBody.querySelector<HTMLButtonElement>('[data-act="fish"]')?.addEventListener("click", (e) => {
     const on = (e.currentTarget as HTMLButtonElement).dataset.on === "1";
@@ -3609,6 +3635,23 @@ function openAutonomia(): void {
   dlgAutonomia.showModal();
   feedback.emit("ui.tap", {});
 }
+// 11j: la lente de la ciudad (industria-ui.ts, con import()).
+function ponerLente(on: boolean): void {
+  lenteOn = on ? 1 : 0;
+  if (industriaUltima) industriaUltima.lente = lenteOn;
+  needsDraw = true;
+}
+function trazarBarrio(): void {
+  setTool("barrio");
+}
+function abrirLente(): void {
+  if (!paneles.m) return conModulo(paneles, abrirLente);
+  P().abrirLenteCiudad(industriaUltima, send, ponerLente, trazarBarrio);
+}
+ciudadChip.addEventListener("click", (e) => {
+  e.stopPropagation(); // está dentro del almacén de la barra
+  abrirLente();
+});
 obrasHud.w.addEventListener("click", (e) => {
   e.stopPropagation(); // está dentro del almacén de la barra
   openAutonomia();

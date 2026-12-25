@@ -1204,12 +1204,12 @@ function poseEdad(p: Pose, t: number, fase: number, andando: boolean): boolean {
     p.brazoD = -0.6 - 1.6 * k; p.brazoI = -0.9; p.cabeza = 0.25;
     return true;
   }
-  return false;
+  return poseIndustria(p, t, fase); // 11j: manómetro, llave y puerta (al final del archivo)
 }
 
 /** ¿La pose de las eras reemplaza la herramienta de siempre? (pala y martillo van en su lugar). */
 function edadConHerramienta(andando: boolean): boolean {
-  return !andando && (edad === EDAD_PALEAR || edad === EDAD_MARTILLAR);
+  return !andando && (edad === EDAD_PALEAR || edad === EDAD_MARTILLAR || edad === IND_LLAVE);
 }
 
 /** La pala o el martillo en la mano derecha (el martillo con el tinte de la herramienta que lleva: metal si es de metal). */
@@ -1226,7 +1226,7 @@ function emitirEdad(emitir: Emitir, andando: boolean, gear: number): void {
     const ti = (gear >> 6) & 15;
     m.aqui(emitir, P.mangoCorto, inc);
     m.aqui(emitir, P.martilloCab, inc, TINTE[ti >= 10 ? ti : 13] ?? TINTE[13]);
-  }
+  } else if (edad === IND_LLAVE) emitirIndustria(emitir);
 }
 
 /** Otra fuente de las poses de las eras (edades.ts): agente → `POSE_EDAD`. */
@@ -1247,4 +1247,39 @@ export function emitirColonoEdad(c: ColonoVista, poseEdad: number, t: number, de
   edad = poseEdad;
   emitirColono(c, t, detalle, 1, emitir);
   edad = 0;
+}
+
+/**
+ * Fase 11, tramo 11j ("Ficha 11j" de docs/diseno.md): las poses de las eras 7 a 9, de `Snapshot.industria.poses`
+ * (`POSE_INDUSTRIA` de protocol.ts, por `fuenteEdad` de industria.ts). El fogonero palea (la pose 2 de la 10i), mira
+ * el manómetro (5: la cabeza alta y una mano junto al reloj), golpea la válvula con la llave (6: golpes de pie, la
+ * llave de hierro) y quien pasa por la puerta del sello la cierra (7: los dos brazos adelante girando el volante).
+ */
+const IND_MANOMETRO = 5, IND_LLAVE = 6, IND_PUERTA = 7;
+
+function poseIndustria(p: Pose, t: number, fase: number): boolean {
+  if (edad === IND_MANOMETRO) {
+    p.cabeza = -0.3; p.brazoD = -1.25 + 0.06 * Math.sin(t * 1.3 + fase); p.brazoI = -0.2; p.inc += 0.08;
+    return true;
+  }
+  if (edad === IND_LLAVE) {
+    const f = ((t * 3.6 + fase) / (2 * PI)) % 1;
+    const k = f < 0.7 ? f / 0.7 : 1 - (f - 0.7) / 0.3;
+    p.inc += 0.15; p.brazoD = -0.9 - 1.3 * k; p.brazoI = -0.5; p.cabeza = 0.1; p.piernaI = -0.15; p.piernaD = 0.15;
+    return true;
+  }
+  if (edad === IND_PUERTA) {
+    const s = Math.sin(t * 2.2 + fase);
+    p.inc += 0.2; p.brazoI = -1.35 + 0.25 * s; p.brazoD = -1.35 - 0.25 * s; p.piernaI = -0.3; p.piernaD = 0.25;
+    return true;
+  }
+  return false;
+}
+
+/** La llave de hierro en la mano derecha (mango corto y cabeza teñida de hierro). */
+function emitirIndustria(emitir: Emitir): void {
+  m.extremo(HOMBRO_X, HOMBRO_Y, 0.02, BRAZO + 0.04, pose.brazoD);
+  const inc = pose.brazoD + PI / 2;
+  m.aqui(emitir, P.mangoCorto, inc);
+  m.aqui(emitir, P.martilloCab, inc, TINTE[13]);
 }

@@ -74,3 +74,7 @@ MODELOS.push(trofeos);
 // caminos y el puesto del mercado (src/tres/modelos/edades.ts; las manos y sus poses, al final de colono.ts).
 import { edades } from "./edades";
 MODELOS.push(edades);
+
+// Fase 11, tramo 11j: lo de las eras 7 a 9 (vapor, humo, rayo, barrios, tren, sellado).
+import { industria } from "./industria";
+MODELOS.push(industria);

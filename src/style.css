@@ -1290,3 +1290,6 @@ body.tira-gestos-on #log { display: none; }
 .forma .cuesta { color: #ffe0a0; }
 .forma .pierde { color: #ffb59e; }
 details.medidor.salud .mbar .thr.pide { background: #c9b46a; }
+
+/* 11j: el chip de la ciudad en la barra; en 384 px solo el rayo (el número va en la lente). */
+@media (max-width: 420px) { #s-ciudad b { display: none; } }

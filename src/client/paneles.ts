@@ -25,3 +25,4 @@ export { guerraHtml, choqueHtml } from "./guerra-ui"; // Fase 9, tramo 9f: panel
 export { heridosHtml, cuartoCurarHtml } from "./enfermeria-ui"; // Enfermería E5: la lista de heridos y el cuarto de curar
 export { caidaHtml } from "./caida-ui"; // La colonia que cae: la pantalla de la caída
 export { edadesTarjetaHtml, enlazarEdades } from "./edades-ui"; // 10i: la obra de fuerza, el camino, los vehículos y el mercado en la tarjeta de casilla
+export { industriaTarjetaHtml, enlazarIndustria, abrirLenteCiudad, refrescarLente, usoDelTrazo } from "./industria-ui"; // 11j: la obra de las eras 7 a 9 en la tarjeta y la lente de la ciudad

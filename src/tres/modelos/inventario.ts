@@ -53,6 +53,13 @@ export class Escena {
   crianza: import("../../core/criaturas/api").CrianzaMapa | undefined = undefined;
   /** Fase 10i: lo de las eras (`Snapshot.edades`; casillas i = y·w + x del nivel 0). Va siempre (`{}` sin nada). */
   ed: { maquinas: number[]; trazos: number[]; vehiculos: number[]; caminos: number[]; mercado: number[]; archivo: number[]; poses: number[] } | null = null;
+  /** Fase 11j: lo de las eras 7 a 9 (`Snapshot.industria`, campos de `IndustriaPantalla`; casillas i = y·w + x del nivel 0). Va siempre. */
+  ind: Record<string, number[]> = {};
+  /** 11j: la lente de la ciudad abierta (tiñe los barrios por su uso). */
+  lente = 0;
+  inds(k: string): number[] {
+    return (this.ind[k] ??= []);
+  }
   eds(): NonNullable<Escena["ed"]> {
     return (this.ed ??= { maquinas: [], trazos: [], vehiculos: [], caminos: [], mercado: [], archivo: [], poses: [] });
   }
@@ -101,6 +108,7 @@ export class Escena {
       enfermeria3d: this.enf3,
       ...(this.pc3.length ? { piezasCriatura3d: Int32Array.from(this.pc3) } : {}),
       ...(this.tro3.length ? { trofeos3d: Int32Array.from(this.tro3) } : {}),
+      industria: { ...Object.fromEntries(Object.entries(this.ind).filter(([, v]) => v.length).map(([k, v]) => [k, Int32Array.from(v)])), ...(this.lente ? { lente: 1 } : {}) },
       edades: this.ed ? Object.fromEntries(Object.entries(this.ed).filter(([, v]) => v.length).map(([k, v]) => [k, Int32Array.from(v)])) : {},
       criaturas: this.cria || this.crianza ? { bestiario: [], grandes: this.cria?.grandes ?? [], rastros: Int16Array.from(this.cria?.rastros ?? []), nidos: Int16Array.from(this.cria?.nidos ?? []), velos: Int16Array.from(this.cria?.velos ?? []), rumores: [], ...(this.crianza ? { crianzaMapa: this.crianza } : {}) } : undefined,
     } as unknown as Snapshot;
@@ -859,4 +867,83 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   pue("Puesto", "el patio de los mercaderes", 82);
   pue("Peaje", "la barra del camino", 83);
   pue("Ceca", "donde se acuña", 84);
+}
+
+// ---------------------------------------------------------------- fase 11, tramo 11j: las eras 7 a 9
+// Ficha 11j de docs/diseno.md. Los objetos de casilla en la capa `vista` (OBJ_INDUSTRIA 90–96, 100–104, 112–117); lo
+// demás en `Snapshot.industria` (casillas i = y·w + x del nivel 0): presión, en obra, línea de vapor, velo de humo,
+// chimenea, filtro, jaula, cuencas, barrios oscuros, obras de barrio, lente, tren, mojón y las poses de las manos.
+{
+  const i = (e: Escena, x: number, y: number) => y * e.w + x;
+  const obj = (g: string, nombre: string, estado: string, tipo: number, n: number, mas?: (e: Escena, x: number, y: number) => void) =>
+    add(g, nombre, estado, "industria", `vista tipo ${tipo} n ${n}`, (e, x, y) => {
+      e.push("vista", tipo, x, y, n);
+      mas?.(e, x, y);
+    });
+  const VA = "Industria: vapor";
+  const est = ["fría", "trabajando", "silba (la válvula suelta)", "rota"];
+  for (const n of [0, 1, 2, 3]) obj(VA, "Caldera", est[n], 90, n, n === 1 ? (e, x, y) => e.inds("calderas").push(i(e, x, y), 55, 0) : undefined);
+  obj(VA, "Caldera", "con 92 de presión (el reloj)", 90, 1, (e, x, y) => e.inds("calderas").push(i(e, x, y), 92, 0));
+  for (const [t, nom] of [[91, "Bomba de fuego (balancín)"], [92, "Horno de coque"], [93, "Torno de cable"], [94, "Gran rueda"], [95, "Boca de vapor"], [96, "Máquina de vapor"]] as const) {
+    obj(VA, nom, "quieta", t, 0);
+    obj(VA, nom, "trabajando", t, 1);
+  }
+  add(VA, "Obra", "en obra (andamio)", "industria", "industria.enObra", (e, x, y) => e.inds("enObra").push(i(e, x, y), 96));
+  add(VA, "Línea de vapor", "hecha y trazada (fantasma)", "industria", "industria.lineaVapor", (e, x, y) =>
+    e.inds("lineaVapor").push(i(e, x, y), 1, i(e, x + 1, y), 1, i(e, x + 2, y), 0));
+  const pose = (g: string, estado: string, p: number) =>
+    add(g, "Colono", estado, "colono", `industria.poses ${p}`, (e, x, y) => {
+      e.inds("poses").push(e.colonos.length, p);
+      e.colono(x, y, { act: 2 });
+    });
+  pose(VA, "el fogonero palea carbón", 2);
+  pose(VA, "mira el manómetro", 5);
+  pose(VA, "golpea la válvula con la llave", 6);
+
+  const HU = "Industria: humo y agua";
+  add(HU, "Chimenea alta", "hecha, con humo del barrio", "industria", "industria.chimeneas", (e, x, y) => {
+    e.inds("chimeneas").push(i(e, x, y), 1);
+    e.inds("velos").push(x, y, x, y, 45);
+  });
+  add(HU, "Chimenea alta", "en obra", "industria", "industria.chimeneas", (e, x, y) => e.inds("chimeneas").push(i(e, x, y), 0));
+  add(HU, "Filtro de arena", "junto al agua", "industria", "industria.filtros", (e, x, y) => e.inds("filtros").push(i(e, x, y)));
+  add(HU, "Jaula del pájaro", "canta", "industria", "industria.jaulas", (e, x, y) => e.inds("jaulas").push(i(e, x, y), 0));
+  add(HU, "Jaula del pájaro", "calla (hay gas)", "industria", "industria.jaulas", (e, x, y) => e.inds("jaulas").push(i(e, x, y), 1));
+  for (const [h, s] of [[20, "poco"], [45, "mucho"], [75, "negro"]] as const)
+    add(HU, "Velo de humo", `sobre un barrio (${s})`, "industria", `industria.velos ${h}`, (e, x, y) => e.inds("velos").push(x, y, x, y, h));
+  add(HU, "Cuenca turbia", "el agua sucia", "industria", "industria.cuencas", (e, x, y) => {
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (x + dx >= 0 && y + dy >= 0 && x + dx < e.w && y + dy < e.h) e.casilla(x + dx, y + dy, Tile.Water);
+    e.waterState.fill(7, i(e, Math.max(0, x - 1), Math.max(0, y - 1)), i(e, x + 1, y + 1) + 1);
+    e.inds("cuencas").push(i(e, x, y), 60);
+  });
+
+  const RA = "Industria: rayo";
+  for (const [t, nom] of [[100, "Dinamo"], [101, "Jarras de rayo"], [102, "Caseta del barrio"], [103, "Lámpara"], [104, "Ventilador"]] as const) {
+    obj(RA, nom, "apagada", t, 0);
+    obj(RA, nom, "encendida", t, 1);
+  }
+  add(RA, "Barrio oscuro", "con red y sin luz", "industria", "industria.oscuros", (e, x, y) => e.inds("oscuros").push(x, y, x, y, 0, 0));
+
+  const CI = "Industria: ciudad";
+  for (const [o, nom] of [[105, "Fábrica"], [106, "Fuente pública"], [107, "Escuela"]] as const) {
+    add(CI, nom, "hecha", "industria", `industria.obrasBarrio ${o}`, (e, x, y) => e.inds("obrasBarrio").push(i(e, x, y), o, 0));
+    add(CI, nom, "trazada (fantasma)", "industria", `industria.obrasBarrio ${o}`, (e, x, y) => e.inds("obrasBarrio").push(i(e, x, y), o, 1));
+  }
+  for (const [u, nom] of [[0, "vivienda"], [1, "talleres"], [3, "fábricas"]] as const)
+    add(CI, "Lente de la ciudad", `barrio de ${nom}${u === 3 ? ", le falta un servicio" : ""}`, "industria", "industria.rects + lente", (e, x, y) => {
+      e.lente = 1;
+      e.inds("rects").push(x, y, x, y, u, u === 3 ? 1 : 0);
+    });
+  for (const [o, nom] of [[108, "Estación (con el tren)"], [109, "Telégrafo"], [110, "Boca del túnel"], [111, "Mojón de la ciudad tomada"]] as const)
+    add(CI, nom, o === 111 ? "solo en la galería" : "junto al fuego", "industria", `industria.tren ${o}`, (e, x, y) => e.inds("tren").push(i(e, x, y), o));
+
+  const ES = "Industria: estrellas";
+  for (const n of [0, 5, 10]) obj(ES, "Tanque de agua", `nivel ${n}/10`, 112, n);
+  for (const [n, s] of [[0, "algas"], [1, "hongos"], [2, "peces"], [4, "algas enfermas"]] as const) obj(ES, "Tanque de cultivo", s, 113, n);
+  for (const [n, s] of [[0, "trabaja"], [2, "avisada (cansada)"], [3, "parada"]] as const) obj(ES, "Planta de aire", s, 114, n);
+  for (const [n, s] of [[0, "cerrada, aire bueno"], [1, "aire bajo (luz roja)"], [2, "abierta"]] as const) obj(ES, "Puerta del sello", s, 115, n);
+  obj(ES, "Pozo de calor", "tibio", 116, 1);
+  obj(ES, "Pozo de calor", "sube", 116, 2);
+  for (const [n, s] of [[0, "apagado"], [1, "encendido"], [2, "avisa"]] as const) obj(ES, "Sol de abajo", s, 117, n);
+  pose(ES, "cierra la puerta del sello", 7);
 }
