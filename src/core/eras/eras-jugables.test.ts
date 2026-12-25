@@ -291,8 +291,12 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // Autonomía, tramo 2 (2026-12-25, columnas): el estado de las métricas lleva el vano y "construir" pasa a FORMAT 3,
     // así que cambian los bytes de toda partida, y donde haya un techo ancho sin apoyo la cava pide columnas (diseño del
     // tramo): son los de la rama del tramo 2 unida con main (detalle en docs/decisiones.md, entrada del tramo 2).
+    // La pesca por su cuenta (2026-12-25): la pesca es un oficio más, así que las columnas por oficio de las personas,
+    // las prioridades y el estado vivo llevan una columna más. Comparado parte por parte con main (`hashParts`) en estas
+    // tres semillas, solo difieren los bloques "personas", "sistemas" y "vivo": el mapa, los colonos, las reservas, el
+    // azar y las cartas son los mismos (detalle en docs/decisiones.md, entrada de la pesca).
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [550935492, 1653718748, 3748099926];
+const HASHES_DE_HOY = [3015656971, 3663022888, 3750062842];
