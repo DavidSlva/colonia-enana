@@ -704,8 +704,9 @@ export class Salas {
     const suyo = pick.suyo !== undefined ? sim.agents.nameId[a] : -1;
     this.tareas.push({ k: 0, sala: pick.s.id, f: pick.f, t: spot, swap: pick.swap, desde: sim.tick, mat: -1, g: 0, esc: 0, autor: -1, dia: 0, suyo });
     if (pick.swap >= 0) this.cam.set(pick.s.id, Math.floor(sim.tick / TICKS_PER_SEASON));
-    if (suyo >= 0) sim.say(SALAS.suyo(this.nombre(a), `${FORMAS[pick.f].art === "la" ? "una" : "un"} ${FORMAS[pick.f].nombre}`));
-    else sim.say(SALAS.tallando(this.nombre(a), this.conArt(pick.f), SALAS.el[pick.s.t] ?? "la sala"));
+    // Empezar a tallar no va a la barra (2026-12-25, salas-fix3): solo el resultado («ya está en…», «dejó…»). Con
+    // tres avisos por pieza, la barra de 8 líneas perdía en un día lo que importa (una caverna, un encargo). Lo que
+    // hace cada uno se lee en su ficha («Talla una pieza para una sala»).
     this.version++;
     this.registrar();
   }
@@ -741,7 +742,7 @@ export class Salas {
     }
     if (a < 0 || !this.mandar(a, t, JOB_PONER_PIEZA)) return;
     this.tareas.push({ k: 2, sala: s.id, f, t, swap: -1, desde: sim.tick, mat: -1, g: 0, esc: 0, autor: -1, dia: 0, suyo: -1 });
-    sim.say(SALAS.muda(this.nombre(a), this.queMuda(f), SALAS.el[s.t] ?? "la sala"));
+    // Sin aviso al empezar la mudanza: solo cuando queda puesta (ver arriba, al tallar).
     this.version++;
     this.registrar();
   }
@@ -1055,7 +1056,7 @@ export class Salas {
       return;
     }
     ta.t = dest;
-    sim.say(SALAS.lleva(this.nombre(a), this.conArt(ta.f), SALAS.el[s.t] ?? "la sala"));
+    // Llevarla tampoco va a la barra: el aviso es «ya está en…», al ponerla.
     this.version++;
     this.registrar();
   }
