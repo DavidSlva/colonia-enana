@@ -10,7 +10,8 @@
  *    el puesto vale 2.
  *  - EL RATO LIBRE: desde un cansancio de 130 (perezoso) a 180 (laborioso) no toma trabajo nuevo y camina al lugar de
  *    reunión (el comedor cavado, si no la hoguera encendida más cerca del núcleo, si no el núcleo del plano); se duerme a
- *    los 200, como siempre. Sin estado por colono: sale del cansancio y del carácter. Lo cortan hambre (`forageUrgent`),
+ *    los 200, como siempre. Sin estado por colono: sale del cansancio y del carácter. Lo cortan hambre (`forageUrgent`, o
+ *    la comida bajo la mitad de la meta del modo, o el invierno que no alcanza),
  *    fuego (un incendio), heridos (la fila de la enfermería) o un ataque (una hueste en el mapa). Los niños no tienen.
  *
  * Solo desde "Hacen mucho" (como el tramo 3). Sin azar; nada del tamaño del mapa. Bloque "puestos" (JSON, FORMAT 1) solo
@@ -24,6 +25,8 @@ import type { PathFinder } from "../path";
 import type { SystemsState } from "./state";
 import { TICKS_PER_DAY } from "../calendar";
 import { obrasOf } from "./obras";
+import { winterShortNow } from "./seasons";
+import { autonomiaOf } from "./autonomia";
 import { cavaOf } from "./cava";
 import { planoOf } from "./plano";
 import { stoneAgeOf } from "./stoneage";
@@ -152,6 +155,13 @@ export class Puestos {
   hayCorte(): boolean {
     const sim = this.sim;
     if (this.st.forageUrgent) return true;
+    // Hambre: la comida guardada bajo la mitad de la meta del modo (calmo 5 días, clásico 3, Desquiciado 1,5), el mismo
+    // umbral con el que la autonomía manda al huerto hasta la piedra de la próxima hoguera.
+    const vivos = sim.agents.livingDetailed();
+    const au = autonomiaOf(sim);
+    if (au && vivos > 0 && sim.stock.food * 2 < au.metaDias() * vivos) return true;
+    // …o el invierno que no alcanza (el mismo pronóstico de la carta "Se acerca el invierno", desde el verano).
+    if (winterShortNow(sim, this.st)) return true;
     if (caosOf(sim)?.inc) return true;
     const en = enfermeriaOf(sim);
     if (en && en.act && en.fila().length > 0) return true;
