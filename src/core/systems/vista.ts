@@ -1109,3 +1109,5 @@ export const OBJ_YUNQUE = 68, OBJ_HORNO_BAJO = 69, OBJ_HORNO_ALTO = 77;
 OBJ_FUERA.push(OBJ_YUNQUE, OBJ_HORNO_BAJO, OBJ_HORNO_ALTO);
 /** Fase 11, tramo 11a (src/core/vapor los pone): caldera, balancín, horno de coque, torno de cable, gran rueda, boca de vapor y máquina de vapor (OBJ_INDUSTRIA 90 a 96; n = 0 quieta, 1 trabaja, 2 silba o tiembla, 3 rota). */
 OBJ_FUERA.push(90, 91, 92, 93, 94, 95, 96);
+/** Fase 11, tramo 11c (src/core/rayo los pone; `OBJ_INDUSTRIA` 100 a 104): dinamo (n = 1 si da), jarras, caseta, lámpara y ventilador (n = 1 encendidos). */
+OBJ_FUERA.push(100, 101, 102, 103, 104);

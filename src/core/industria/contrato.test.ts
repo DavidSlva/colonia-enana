@@ -79,8 +79,8 @@ describe("11·0 · nombres reservados (nada corre todavía)", () => {
     for (const n of ns) {
       expect(n).toBeGreaterThanOrEqual(OBJ_INDUSTRIA_DESDE);
       expect(n).toBeLessThanOrEqual(OBJ_INDUSTRIA_HASTA);
-      // Los del 11a ya los pone src/core/vapor (OBJ_FUERA.push al final de vista.ts); los demás, todavía nadie.
-      if (OBJ_INDUSTRIA_TRAMO[Object.entries(OBJ_INDUSTRIA).find(([, v]) => v === n)![0] as keyof typeof OBJ_INDUSTRIA] === "11a") expect(Vista.OBJ_FUERA).toContain(n);
+      // Los del 11a y el 11c ya los ponen src/core/vapor y src/core/rayo (OBJ_FUERA.push al final de vista.ts); los demás, todavía nadie.
+      if (["11a", "11c"].includes(OBJ_INDUSTRIA_TRAMO[Object.entries(OBJ_INDUSTRIA).find(([, v]) => v === n)![0] as keyof typeof OBJ_INDUSTRIA])) expect(Vista.OBJ_FUERA).toContain(n);
       else expect(Vista.OBJ_FUERA).not.toContain(n);
       expect(usados).not.toContain(n);
     }

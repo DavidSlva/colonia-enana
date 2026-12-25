@@ -105,6 +105,7 @@ import { installRarezasEdades } from "../edades/rarezas";
 import { installSucio } from "../sucio";
 import { installConquista } from "../conquista";
 import { installFuerza } from "../fuerza/index";
+import { installRayo } from "../rayo/index";
 import { installGremios } from "../gremios/index";
 import { installVapor } from "../vapor/index";
 import { installOficiosCriaturas } from "../criaturas/oficios";
@@ -545,6 +546,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 11, tramo 11a (src/core/vapor): calderas, bomba de fuego, coque, torno, gran rueda, boca de vapor; perezoso. `{ vapor: false }` lo apaga.
   if ((opts as { vapor?: false }).vapor !== false) installVapor(sim, st, opts.dificultad);
   installSucio(sim, st, opts.dificultad); // Fase 11, tramo 11b (src/core/sucio): humo y agua sucia; perezoso, sin bloque hasta un saber o un hecho de 11a
+  if ((opts as { rayo?: false }).rayo !== false) installRayo(sim, st, opts.dificultad); // Fase 11, tramo 11c (src/core/rayo): dinamo, barrios con luz, jarras, cortes con causa; perezoso
   // Fase 11 (en el orden vapor, sucio, rayo, barrios, tren, conquista, sellado, rarezas), 11d: barrios y servicios (src/core/barrios); perezoso.
   if (opts.barrios !== false) installBarrios(sim, st);
   // Fase 11, tramo 11e (src/core/tren): tren, túneles de vapor y telégrafo; encadena los ganchos de la liga. Bloque "tren" solo con su saber.
