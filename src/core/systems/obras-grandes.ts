@@ -434,7 +434,7 @@ export class ObrasGrandes {
     const ob = obrasOf(sim);
     if (ob && (ob.zonaProhibida(i) !== null || ob.obraAt(i))) return true;
     const zk = zonasOf(sim)?.zonaEn(i) ?? null;
-    if (zk === "noaqui" || zk === "nopasar" || zk === "huerto") return true;
+    if (zk === "noaqui" || zk === "nopasar" || zk === "huerto" || zk === "cantera") return true;
     if (vistaOf(sim)?.ocupa(i)) return true;
     return false;
   }

@@ -333,7 +333,7 @@ export class Ocurrencias {
     const ob = obrasOf(sim);
     if (ob && (ob.zonaProhibida(i) !== null || ob.obraAt(i))) return false;
     const zk = zonasOf(sim)?.zonaEn(i) ?? null;
-    if (zk === "noaqui" || zk === "nopasar" || zk === "huerto") return false;
+    if (zk === "noaqui" || zk === "nopasar" || zk === "huerto" || zk === "cantera") return false;
     const co = construirOf(sim);
     if (co && (co.pulida(i) || co.esMuro(i) || co.losa(i))) return false;
     if (vistaOf(sim)?.ocupa(i)) return false;

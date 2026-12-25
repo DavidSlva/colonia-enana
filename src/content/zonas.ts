@@ -14,12 +14,13 @@ export interface ZonaDef {
   ayuda: string;
 }
 
-/** Las cuatro zonas de suelo. */
+/** Las zonas de suelo. */
 export const ZONA_DEF: Readonly<Record<ZonaK, ZonaDef>> = {
   huerto: { nombre: "Huerto", icono: "🌱", color: 0x5f9a4a, ayuda: "Bancales: aquí se siembra" },
   noaqui: { nombre: "Aquí no", icono: "⊘", color: 0x8a8a8a, ayuda: "Ni el plano ni las obras solas ponen nada aquí" },
   nopasar: { nombre: "No pasar", icono: "⚠", color: 0xa24a3c, ayuda: "Peligro: la rodean salvo para huir o rescatar" },
   adentro: { nombre: "Adentro", icono: "🛖", color: 0xd09a3a, ayuda: "Aquí se refugian todos cuando suena la campana" },
+  cantera: { nombre: "Cantera", icono: "⛏", color: 0x6f8fb0, ayuda: "La piedra que sacan solos sale de aquí" },
 };
 
 /** Los seis destinos de cuarto (botones de la hoja "¿Para qué es este cuarto?"). Curar: blanco hueso con la cruz. */
@@ -81,4 +82,31 @@ export const ZONAS_Z1 = {
   nada: "un cuarto sin uso",
   /** Sin lugar (rectángulo fuera del mapa o vacío). */
   fuera: "Ahí no hay dónde marcar",
+} as const;
+
+/**
+ * Zona de cantera (zonas/cantera.ts; decisión "Zona de cantera" del 2026-12-25): la causa de lo que pican ahí, los
+ * avisos cuando la zona no da (con su causa, como en "Lo que falta") y el acarreo. Topes: causa 120 letras.
+ */
+export type PorCantera = "agotada" | "camino" | "agua" | "techo";
+export const CANTERA_ZONA = {
+  /** La causa de la sala que abren en la zona: la de siempre, dicha en tu zona. */
+  causa: (c: string) => `${c.replace(/\.$/, "")} (en tu zona de cantera).`,
+  /** Por qué la zona no da hoy (lo que sigue: la cantera de siempre, junto a la escalera). */
+  por: {
+    agotada: "Tu zona de cantera ya no tiene roca para picar",
+    camino: "Nadie llega a la roca de tu zona de cantera",
+    agua: "Tu zona de cantera tiene agua cerca: nunca pican hacia el agua",
+    techo: "Más hueco en tu zona de cantera dejaría el techo sin apoyo",
+  } satisfies Record<PorCantera, string>,
+  vuelven: "sacan la piedra junto a la escalera, como antes",
+  /** La línea de la barra y la nota de la fila Materiales. */
+  aviso: (por: PorCantera) => `${CANTERA_ZONA.por[por]}: ${CANTERA_ZONA.vuelven}.`,
+  /** La zona vuelve a dar. */
+  otraVez: "Vuelven a sacar la piedra de tu zona de cantera.",
+  /** ↔ Mover de una cantera de tu zona. */
+  noMover: "Es de tu zona de cantera: mueve la zona y la buscan ahí.",
+  /** El trabajo de llevar la piedra (la ficha del colono). */
+  lleva: "Lleva piedra a la despensa",
+  deja: "Deja la piedra",
 } as const;
