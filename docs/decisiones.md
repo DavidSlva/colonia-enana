@@ -4969,3 +4969,18 @@ Lo que se ajustó al medir, sin cambiar el diseño (lo decido y registro, regla 
 
 **Primera corrida con el tramo** (Actions, run 51791332693, commit 136a513): la prueba del tramo 3 (`autonomia-comida.slow.test.ts`, grupo "partidas-y-comida") bajó de 14 a 13 de 20 partidas que llegan al año: la semilla 15 (Fronda de las Raíces Viejas) pasó de 8 vivos a 0, y la 20 de 17 a 10. Se reprodujo aquí: con el tramo, entre los días 200 y 290 la comida se acaba y mueren de hambre; con solo el puesto (rato libre apagado a mano) sobreviven 8, igual que sin el tramo, y con solo el rato libre mueren todos. La causa: el rato libre resta horas de trabajo justo antes del invierno, y el corte por `forageUrgent` llega tarde (solo cuando ya no queda comida). **Arreglo (sin tocar la prueba):** el rato libre también se corta con la comida bajo la mitad de la meta del modo (`Autonomia3.metaDias()`: calmo 5 días, clásico 3, Desquiciado 1,5) y cuando el pronóstico del invierno no alcanza (`winterShortNow`, desde el verano, el mismo de la carta "Se acerca el invierno"). Es lo que hace RimWorld con la recreación (no se toma si el colono tiene una necesidad urgente) y lo que pide el diseño ("el hambre lo corta"): en una colonia que pasa justo no hay rato libre. Con el arreglo, en las mismas cinco semillas del tramo 3 que se miraron aquí (3, 10, 15, 19, 20): 15, 12, 7, 0, 13 vivos al día 365 (sin el tramo: 14, 12, 8, 0, 17). La comparación completa la da la siguiente corrida en Actions.
 
+
+**Con el tramo 6 encima** (main bafe5d6 unido; la medida de `src/core/testing/trabajo.ts`, 10 semillas, clásico, sin órdenes, días 30 a 120, medido aquí con y sin `{ puestos: false }` sobre el mismo árbol):
+
+| Semilla | Trabajan sin / con el tramo 5 | Miradas "Sin hacer nada" sin / con | Lo más dicho con el tramo 5 |
+| --- | --- | --- | --- |
+| 1 | 11,8 % / 19,4 % | 12 896 / 53 | Sin trabajo en su puesto 45 %, Descansa con los suyos 18 % |
+| 3 | 24,2 % / 20,9 % | 23 668 / 93 | puesto 37 %, Descansa en el comedor 16 % |
+| 4 | 25,5 % / 24,4 % | 26 992 / 56 | puesto 38 %, comedor 18 % |
+| 6 | 23,6 % / 20,5 % | 28 307 / 16 | puesto 41 %, comedor 19 % |
+| 7 | 27,7 % / 33,4 % | 19 458 / 33 | puesto 31 %, comedor 15 % |
+| 8 | 21,6 % / 20,9 % | 29 151 / 35 | puesto 42 %, comedor 17 % |
+| 9 | 14,4 % / 12,4 % | 31 409 / 48 | puesto 52 %, con los suyos 17 % |
+| 10 | 22,9 % / 24,9 % | 21 441 / 30 | puesto 38 %, comedor 15 % |
+
+Las semillas 2 y 5 no llegan con adultos al día 120 en las dos variantes. El % de trabajo queda igual (12 a 33 %, mediana ≈ 21 %, contra 12 a 28 %, mediana ≈ 23 %): el rato libre no es lo que lo limita, sino que no hay trabajo (lo dice el tramo 6). Lo que cambia es la ficha: "Sin hacer nada" pasa de la mitad de las miradas a casi ninguna (las que quedan son de antes del primer reparto del día o de quien no tiene oficio con trabajos), y se ve el puesto de cada uno ("Sin trabajo en su puesto: pica") y el rato libre en el comedor o con los suyos. La meta de 60 a 75 % sigue dependiendo de lo que el tramo 6 dejó para David (A y B).
