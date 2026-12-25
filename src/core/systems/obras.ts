@@ -2104,6 +2104,8 @@ export class Obras {
         if (!TILE_INFO[m.tiles[nb]].solid || this.byPos.has(nb) || m.marks[nb] !== Mark.None) return SinSitio.Lleno;
       }
     }
+    // El hueco no agranda una sala de la colonia por encima de las 24 casillas juntas (cava.ts, CONEXA_MAX).
+    if (this.cavaHook?.juntaDeMas?.(g, out)) return SinSitio.Lleno;
     return out;
   }
 
@@ -4446,4 +4448,9 @@ export interface CavaObras {
   enMarcha(): number;
   /** CAVA-02: Mover la sala de la casilla a donde cabe con `to` adentro (la barra dice por qué si no cabe). */
   mover(pos: number, to: number): boolean;
+  /**
+   * ¿El hueco `celdas` que sale del suelo `g` junta con una sala de la colonia más de 24 casillas de suelo? (decisión
+   * "Lo que se cava junto a una sala no la agranda", 2026-12-25; `Cava.juntaDeMas`). Sin cava, nunca.
+   */
+  juntaDeMas?(g: number, celdas: readonly number[]): boolean;
 }

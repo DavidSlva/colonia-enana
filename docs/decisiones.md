@@ -5554,3 +5554,18 @@ Con una sola orden (encender la primera hoguera), en las semillas 1 a 10 de Desq
 `obras-libertad.test.ts` "sin carta: eligen solos…" (la obra grande salía el día 67, con un bucle de 60) y `obras-grandes.test.ts` "partida nueva sin órdenes…" (la obra larga empezaba el día 18 y en 20 días no se veía avance) fallaban con estos cambios antes de unir main. Al unir origin/main (las dos canteras y los quehaceres, y la obra larga al día) pasan sin tocarlas.
 
 **Queda pendiente para David**: `cava2.test.ts:182` "partidas nuevas: el comedor sale solo…", semilla 4. Hay un suelo de 27 casillas juntas y el tope es 24: un dormitorio, la sala de curar y 5 casillas abiertas que no son de ninguna sala se juntan en el nivel 1. Es un caso real de la cava que esta partida, ahora distinta, destapa; no viene del código de estos cambios. Arreglarlo es tarea de la cava (que la sala no se pegue a un hueco abierto ajeno), no de esta prueba.
+(Resuelto el mismo día: ver "Lo que se cava junto a una sala no la agranda".)
+
+## 2026-12-25 · Lo que se cava junto a una sala no la agranda
+
+**Duda.** Con la partida de "Caos en tres", `cava2.test.ts` (semilla 4) junta 27 casillas de suelo en el nivel 1 y el tope de la cava es 24 (`CONEXA_MAX`). ¿Quién abre las 5 casillas sueltas y cómo se evita?
+
+**Qué pasaba.** La sala de curar tiene su puerta en el dormitorio (13 + 10 = 23 casillas juntas: dentro del tope, como siempre). Las 5 casillas sueltas no las picaba la cava: eran un **nicho de pareja** de `obras.ts` (boca y 2 × 2) que salía del suelo de la sala de curar. `Obras.forma` exige roca alrededor del hueco y una sola entrada, pero no miraba cuánto suelo junta con lo de al lado, así que abría el anillo de roca de la sala y el conjunto pasaba de 24. Antes no se veía porque la partida sin órdenes no llegaba a tener pareja con nicho junto a esas salas.
+
+**Qué hacen los dos juegos.** En Dwarf Fortress un cuarto es lo que marcan sus muebles y no hay tope de tamaño; solo se derrumba lo que queda sin ningún apoyo, así que los jugadores cavan salones enormes sin pensarlo. En RimWorld el techo se cae a más de 6 casillas de un apoyo (muro o columna), y el juego avisa al trazar: los cuartos grandes piden columnas o muros que los separen. Lo que frustra en los dos: el derrumbe sorpresa por algo que el jugador no hizo.
+
+**Qué decidimos.** La regla de la Ficha 16 ("salas chicas con roca alrededor, nunca una sala grande") vale también para lo que otro sistema cava pegado a una sala de la colonia. La cava da un gancho puro, `Cava.juntaDeMas(g, celdas)` (por `CavaObras.juntaDeMas`), que cuenta el suelo conexo desde donde sale el hueco, lo que ya se va a abrir en el nivel y el hueco, como hace `buscarSala1`; si se pasa de 24 y ese suelo toca una sala de la colonia (o la puerta de una sin abrir), el nicho no cabe ahí (`SinSitio.Lleno`) y se busca otro sitio. Un suelo que no toca ninguna sala (lo cavó el jugador, una caverna) no es asunto de la cava. No elegimos separar las salas entre sí (la sala de curar pegada al dormitorio está dentro del tope y es una suite razonable) ni pedir columnas o muro después (sería arreglar tarde lo que se puede no romper; las columnas del tramo 2 quedan para los vanos que la colonia no hizo).
+
+**Costo.** Un recorrido de 25 casillas como mucho por candidato de nicho y, solo si se pasa, las salas del nivel (≤ 48).
+
+**Efecto en las partidas.** Cambia solo dónde va un nicho que habría agrandado una sala por encima de 24: el `stateHash` de esas partidas cambia desde ese día. Ninguna prueba, tope ni semilla se aflojó; pasan `cava`, `cava2`, `cava-destrabar`, `columnas`, `autonomia-comer`, `zonas/cantera` y `caos-tres`.
