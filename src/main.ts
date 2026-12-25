@@ -288,6 +288,13 @@ worker.onmessage = (e: MessageEvent<FromSim>) => {
     if (infoKind === "hitos") renderHitos(infoBody, m.list);
   } else if (m.type === "tradition") {
     if (infoKind === "tradition") keepScroll(() => P().renderTradition(infoBody, m));
+  } else if (m.type === "falta") {
+    faltaUltima = m.vista;
+    if (dlgAutonomia.open && paneles.m) {
+      const b = $("autonomia-body"), top = b.scrollTop;
+      b.innerHTML = autonomiaBody(obrasNivel < 0 ? 1 : obrasNivel);
+      b.scrollTop = top;
+    }
   } else if (m.type === "sociedad") {
     if (infoKind === "sociedad") keepScroll(() => P().renderSociedad(infoBody, m.view));
   } else if (m.type === "pantheon") {
@@ -3642,16 +3649,20 @@ function setEra(v: EraView | null): void {
 // --- Fase 6a: el ajuste "¿Cuánto hacen solos?" (cimiento 13e) y mover la propuesta del rincón de tallado ---
 const dlgAutonomia = $<HTMLDialogElement>("dlg-autonomia");
 /** El panel de autonomía: cuánto hacen solos y, debajo, cuándo paran el juego (decisión "Solo lo importante pausa"). */
-function autonomiaBody(nivel: number, asiNo?: Parameters<typeof import("./client/obras-ui").autonomiaHtml>[1]): string {
-  return P().autonomiaHtml(nivel, asiNo) + pausaHtml(modeOf(autoPause));
+// Autonomía, tramo 4: el panel es la hoja "Lo que falta" (falta-ui.ts); se pide al worker cada segundo mientras está abierta.
+let faltaUltima: import("./core/systems/autonomia").FaltaVista | null = null;
+function autonomiaBody(nivel: number, asiNo: number[] | undefined = slow?.obras?.asiNo): string {
+  return P().faltaHtml(faltaUltima, nivel, asiNo) + pausaHtml(modeOf(autoPause));
 }
 function openAutonomia(): void {
   if (!paneles.m) return conModulo(paneles, () => openAutonomia());
   closeDialogs();
   $("autonomia-body").innerHTML = autonomiaBody(obrasNivel < 0 ? 1 : obrasNivel, slow?.obras?.asiNo);
   dlgAutonomia.showModal();
+  send({ type: "query", what: "falta" });
   feedback.emit("ui.tap", {});
 }
+setInterval(() => dlgAutonomia.open && send({ type: "query", what: "falta" }), 1000);
 // 11j: la lente de la ciudad (industria-ui.ts, con import()).
 function ponerLente(on: boolean): void {
   lenteOn = on ? 1 : 0;
@@ -3678,8 +3689,15 @@ $("m-autonomia").addEventListener("click", () => {
   openAutonomia();
 });
 document.addEventListener("click", (e) => {
-  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-autonomia],[data-autonomia-abrir],[data-obra-ver],[data-solos]");
+  const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-autonomia],[data-autonomia-abrir],[data-obra-ver],[data-solos],[data-falta]");
   if (!t) return;
+  if (t.dataset.falta !== undefined) {
+    const aviso = paneles.m ? P().faltaClic(t, faltaUltima, send, (x, y, z) => (dlgAutonomia.close(), goTile(x, y, z))) : null;
+    if (aviso === null) return;
+    feedback.emit("ui.tap", {});
+    if (aviso) toast(aviso);
+    return;
+  }
   if (t.dataset.autonomiaAbrir !== undefined) return openAutonomia();
   if (t.dataset.solos !== undefined) {
     // Fase 6a-2: "Que lo hagan solos" desde el ajuste (el tipo de obra va en `to`).

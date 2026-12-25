@@ -22,6 +22,7 @@ import type { GuerraView } from "./guerra/api";
 import type { SaberView, LineaView, EraView, SaberCommand } from "./saber/api";
 import type { BiografiaView, CapituloView, ConsultaHechos, HechoView, MitoView, RelatoView } from "./cronica/api";
 import type { EdadesFoto } from "./edades/api";
+import type { FaltaVista } from "./systems/autonomia";
 
 /** Ticks por segundo a velocidad 1x. */
 export const BASE_TPS = 10;
@@ -33,7 +34,7 @@ export const BASE_TPS = 10;
 export type PlayerCommand =
   | Extract<
       Command,
-      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" | "plano" | "campana" }
+      { type: "priority" | "order" | "draft" | "move" | "choose" | "read_card" | "discard_goal" | "hunt" | "hunt_species" | "hearth" | "fish" | "water_path" | "obra" | "brasa" | "autonomia" | "falta" | "trato" | "agua" | "canal" | "bancal" | "reserva" | "construir" | "sociedad" | "encargo" | "aire" | "plano" | "campana" }
     >
   /** Enfermería E1 (src/core/enfermeria): "Primero a {n}" y Quitar, No aquí, Así no… del rincón y la cama de curar. */
   | Extract<Command, { type: "enfermeria" }>
@@ -121,6 +122,8 @@ export type ToSim =
    * (responde "hitos", "tradition", "pantheon" o "graves"). La crónica va por CronicaReq.
    */
   | { type: "query"; what: "hitos" | "tradition" | "pantheon" | "graves" }
+  /** Autonomía, tramo 4: la hoja "Lo que falta" (responde "falta"). No cambia la partida. */
+  | { type: "query"; what: "falta" }
   /** Fase 7, tramo 1: quién habla por todos, su respaldo, la ronda del agua, los bandos y lo suyo (responde "sociedad"). */
   | { type: "query"; what: "sociedad" }
   /** Mapa del mundo durante la partida (MUNDO-02): responde "world" (purpose "game"), o "world" con view null sin mundo. */
@@ -1101,6 +1104,8 @@ export type FromSim =
   | PantheonMsg
   /** Fase 7, tramo 1 (Menú → Quién habla); view null sin el módulo. */
   | { type: "sociedad"; view: SociedadView | null }
+  /** Autonomía, tramo 4: la hoja "Lo que falta"; null sin el módulo. */
+  | { type: "falta"; vista: FaltaVista | null }
   | WorldMsg
   | { type: "site"; eval: SiteEval }
   /** Fase 7b: la lista de ciudades del pueblo y si se puede fundar (respuesta a "pueblo", "ciudad_exp" y "ciudad_ir"). */
