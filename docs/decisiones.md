@@ -5647,3 +5647,15 @@ Con una sola orden (encender la primera hoguera), en las semillas 1 a 10 de Desq
 ## 2026-12-25 · tierra (120 días): la estrategia en las dos partidas
 
 `marco/tierra.test.ts` compara la partida que sigue con la que se guardó, después de renacer, durante tres días en los que la estrategia da órdenes, pero solo se las daba a una. Antes de las salas no daba ninguna en esos días; con las salas la comida pasa el umbral y deja un bancal en una sola de las dos. Guardar y renacer no pierden nada (comparado bloque por bloque). Ahora la estrategia corre en las dos, con una copia de su estado: la prueba exige lo mismo y más (las dos deben responder igual a las mismas órdenes). Ajuste de prueba decidido sin preguntar, como permite la regla de David del 2026-12-25.
+
+## 2026-12-25 · Dos pruebas rápidas tras "Caos en tres": crianza y la causa en el hilo de la bestia
+
+**Duda.** Con la primera hoguera pedida sola ("Caos en tres", aprobado por David), fallaban en el despliegue `criaturas/crianza.test.ts` "comen de la despensa; si nadie les da, avisan y se van…" (el garrón seguía tras 6 días sin comida) y `cronica/hilos.test.ts` "la bestia que entra muchas veces y mata es un hilo…" (no aparecía "La trajo el humo de los hornos"). ¿Error de código o premisa de la prueba?
+
+**Qué pasaba.**
+- *Crianza*: la prueba deja la despensa en 0 antes de cada paso, pero durante el paso entra comida (lo que traen los colonos). Con fuego entra más (82 llegadas contra 68 en 6 días, semilla 7) y una cae justo cuando llega el cuidador: el día 8 le paga al garrón con lo recién traído (`cuidado`, `pago` 7), y no se va. Es lo que el código debe hacer: si hay comida, el cuidador la da. La hoguera no toca la crianza; cambia la premisa "nadie les da".
+- *Hilos*: la causa sí se cuenta ("La causa: la trajo el humo de los hornos."). La entrada de `H_CAUSA` se elige con el índice del hecho; la carta y el hecho de la hoguera pedida son una entrada más y el índice se corre, así que salió el prefijo "La causa: " (con la causa en minúscula) en vez del vacío. El texto es correcto; cambió la partida que la prueba usa de premisa.
+
+**Qué decidimos.** Las dos son premisas que cambiaron (b), no errores. Se veta la hoguera pedida al empezar (`obrasOf(sim).hogNo = 2_000_000_000`, como el No de la carta), igual que `obras`, `enfermeria`, `eras`, `guerra` y `salas`, con un comentario en cada prueba. Las pruebas piden exactamente lo mismo; ningún tope, umbral ni semilla cambia, y no se toca código del juego.
+
+**Pruebas.** `tsc` sin errores; pasan `crianza`, `hilos`, `caos-tres` y `salas`.
