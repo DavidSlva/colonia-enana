@@ -8,7 +8,10 @@ import { RITMO_ERAS } from "../content/eras-ritmo";
 /** Fases del contrato (EraFase es `const enum` en el núcleo; aquí sus valores). */
 export const ESTABLE = 0, TRANSICION = 1, RETROCESO = 2;
 
-export const ERA_ICON: Record<EraId, string> = { piedra_viva: "🪨", asentamiento: "🏘", bronce_runas: "🔔" };
+export const ERA_ICON: Record<EraId, string> = {
+  piedra_viva: "🪨", asentamiento: "🏘", bronce_runas: "🔔", hierro_reinos: "⚒", gremios: "🏛", polvora_imprenta: "📜",
+  vapor: "♨", rayo: "⚡", estrellas_profundas: "✦",
+};
 export const METER_ICON: Record<Medidor, string> = { energia: "🔥", poblacion: "👥", conocimiento: "💭", instituciones: "⚖", estabilidad: "🛡" };
 
 /** Cuántos medidores pasan el umbral para avisar "se acerca otra era" (de 5). */

@@ -511,7 +511,7 @@ export function installTren(sim: Sim): TrenModule | null {
   };
   g.pruebas.set("rayo_telegrafo", () => {
     const l = mod.lineas.find((x) => x.hilo);
-    return l ? { ok: true, linea: T.cronicaHilo(m.entry(l.a)?.nombre ?? "?", m.entry(l.b)?.nombre ?? "?") } : { ok: false, linea: "" };
+    return l ? { ok: true, linea: T.cronicaHilo(m.entry(l.a)?.nombre ?? "?", m.entry(l.b)?.nombre ?? "?") } : { ok: false, linea: "Ningún hilo de telégrafo une dos ciudades todavía." }; // eras jugables: la línea de lo que falta
   });
   sim.onCommand("choose", (_s, cmd: Command) => {
     if (cmd.type === "choose") mod.choose(cmd.card, cmd.option);
