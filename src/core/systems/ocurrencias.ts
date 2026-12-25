@@ -241,6 +241,17 @@ export class Ocurrencias {
   }
 
   /** ¿Corren? Desde "Hacen mucho". */
+  /**
+   * Piedra que las obras grandes dejan sin tocar para la ocurrencia de la estación (decisión "Ocurrencias: la piedra de
+   * la estación", docs/decisiones.md): mientras la estación no tuvo la suya, lo que piden las losas o la piedra con su
+   * nombre por encima de la reserva. Sin esto, desde que lo que embellece (caminos, plaza, casas) entra en "Hacen
+   * mucho", las obras dejan la piedra justo en la reserva y ninguna ocurrencia que pide piedra se puede proponer.
+   */
+  piedraGuardada(): number {
+    if (!this.enMarcha() || this.act || this.pend) return 0;
+    return this.est === Math.floor(this.sim.tick / TICKS_PER_SEASON) ? 0 : LOSAS_MAX;
+  }
+
   enMarcha(): boolean {
     return (obrasOf(this.sim)?.autonomia ?? Autonomia.Basico) >= Autonomia.Mucho;
   }
