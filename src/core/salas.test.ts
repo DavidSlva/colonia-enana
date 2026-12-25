@@ -45,6 +45,16 @@ function partidaNueva(seed: number, opts: Parameters<typeof registerSystems>[1] 
   return sim;
 }
 
+/**
+ * Sin el freno de la comida: las salas se equipan con lo que sobra (decisión "Salas con hambre", 2026-12-25), así que
+ * con hambre, el invierno que no alcanza o la comida bajo la meta de la recolección no empiezan otra pieza. Las pruebas
+ * que miran CÓMO se equipa (las mudanzas, lo suyo, la carta) ponen a la vista la premisa de una despensa que alcanza;
+ * lo que exigen no cambia. El freno lo prueban revision2 (REV2-01) y «el freno de la comida» abajo.
+ */
+function sinFreno(sim: Sim): void {
+  salasOf(sim)!.frenada = () => false;
+}
+
 function conPensamiento(sim: Sim, id: string): number {
   const thT = (sim.people as unknown as { thT: Uint16Array; thUntil: Int32Array }).thT;
   const until = (sim.people as unknown as { thUntil: Int32Array }).thUntil;
@@ -231,6 +241,7 @@ describe("salas equipadas, parte 1: el comedor con mesa", () => {
     }
     expect(sa.carta?.[1]).toBe(comId);
     sim.apply({ type: "choose", card: sa.carta![0], option: 0 });
+    sinFreno(sim);
     run(sim, 5 * TICKS_PER_DAY);
     expect(sa.piezasDe(comId).length).toBeGreaterThan(0);
   }, 180_000);
@@ -440,6 +451,7 @@ describe("salas equipadas, parte 2: las otras cuatro salas", () => {
     if (!v) return;
     expect(cv.hechaEn(v.pos)?.t).not.toBe(SalaTipo.Despensa);
     sim.stock.stone += 10;
+    sinFreno(sim);
     let dentro = false;
     for (let k = 0; k < 10 * 24 && !dentro; k++) {
       run(sim, 50);
@@ -472,6 +484,7 @@ describe("salas equipadas, parte 2: las otras cuatro salas", () => {
     for (let p = 0; p < pe.facet.length / NUM_FACETS; p++) pe.facet[p * NUM_FACETS + F.imaginacion] = 20;
     pe.facet[pid * NUM_FACETS + F.imaginacion] = 95;
     sim.stock.stone += 10;
+    sinFreno(sim);
     const au = autonomiaOf(sim)!;
     au.comer = () => ({ vivos: 7, dias: 30, rinde: 9, falta: false, plantar: false, faltan: 0 });
     au.sinCama = () => 0;
@@ -512,4 +525,41 @@ describe("salas equipadas, parte 2: las otras cuatro salas", () => {
     expect(sc.piezas[0].suyo).toBe(-1);
     expect(sc.tareas[0].suyo).toBe(-1);
   }, 240_000);
+});
+
+describe("salas con hambre: primero la comida", () => {
+  it("el freno de la comida: con la despensa vacía no empiezan otra pieza ni otra mudanza; sin el freno, sí", () => {
+    const sim = partidaNueva(5);
+    const cv = cavaOf(sim)!;
+    const sa = salasOf(sim)!;
+    // Desde que abren el comedor (vacío), sin comida y con piedra de sobra.
+    for (let k = 0; k < 12 * 24 && !cv.hechas(SalaTipo.Comedor).length; k++) run(sim, 50);
+    const com = cv.hechas(SalaTipo.Comedor)[0];
+    expect(com).toBeTruthy();
+    expect(sa.piezasDe(com.id).length).toBe(0);
+    const antes = sa.tareas.length;
+    let nuevas = 0;
+    for (let k = 0; k < 2 * 24; k++) {
+      sim.stock.stone = Math.max(sim.stock.stone, 60);
+      for (let t = 0; t < 50; t++) {
+        sim.stock.food = 0;
+        sim.step();
+      }
+      sim.stock.food = 0;
+      expect(sa.frenada()).toBe(true);
+      nuevas = Math.max(nuevas, sa.tareas.length - antes);
+    }
+    expect(nuevas).toBe(0);
+    expect(sa.piezasDe(com.id).length).toBe(0);
+    // La misma partida sin el freno (y la despensa que se llena de nuevo) vuelve a equipar: lo que paraba era el freno.
+    sinFreno(sim);
+    sim.stock.food = 60;
+    let empezo = false;
+    for (let k = 0; k < 3 * 24 && !empezo; k++) {
+      sim.stock.stone = Math.max(sim.stock.stone, 60);
+      run(sim, 50);
+      empezo = sa.tareas.length > antes;
+    }
+    expect(empezo).toBe(true);
+  }, 180_000);
 });

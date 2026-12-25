@@ -3,7 +3,7 @@
  * decisión "2026-12-24 · Cadenas entre sistemas" en docs/decisiones.md). Los números de cada dificultad (por su id
  * interno: "caotico" es el Desquiciado) y los textos. Solo datos: lo importa src/core/caos.
  */
-import { cuantos } from "./voz";
+import { cuantos, enLetras } from "./voz";
 import type { DificultadId } from "./dificultad";
 
 export interface CaosDif {
@@ -146,13 +146,14 @@ export const CAOS_TEXTO = {
     ahogado: (n: string) => `${n} murió ahogado por el humo mientras dormía.`,
     ahogadoPorque: (cuarto: string, empezo: string) => `Dormía en ${cuarto} cuando el humo del incendio lo llenó. ${empezo}`,
     cronica: (empezo: string, quemado: string) => `Hubo un incendio: empezó en ${empezo} y quemó ${quemado || "poco"}.`,
-    leña: (n: number) => plural(n, "de leña", "de leña"),
-    comida: (n: number) => `${n} de comida`,
-    camas: (n: number) => plural(n, "jergón", "jergones"),
-    muebles: (n: number) => plural(n, "mueble", "muebles"),
-    piezas: (n: number) => plural(n, "pieza de la repisa", "piezas de la repisa"),
-    huerto: (n: number) => plural(n, "casilla de huerto", "casillas de huerto"),
-    hongos: (n: number) => plural(n, "casilla de hongos", "casillas de hongos"),
+    // Sin cifras del sistema en lo narrado (voz.test): las cuentas van en letras con `cuantos` y `enLetras`.
+    leña: (n: number) => (n === 1 ? "un poco de leña" : `${enLetras(n)} de leña`),
+    comida: (n: number) => (n === 1 ? "un poco de comida" : `${enLetras(n)} de comida`),
+    camas: (n: number) => cuantos(n, "jergón", "jergones"),
+    muebles: (n: number) => cuantos(n, "mueble", "muebles"),
+    piezas: (n: number) => cuantos(n, "pieza de la repisa", "piezas de la repisa", true),
+    huerto: (n: number) => cuantos(n, "casilla de huerto", "casillas de huerto", true),
+    hongos: (n: number) => cuantos(n, "casilla de hongos", "casillas de hongos", true),
   },
   crisis: {
     rompe: (n: string, pieza: string) => `${n}, en plena rabieta, rompió ${pieza}.`,

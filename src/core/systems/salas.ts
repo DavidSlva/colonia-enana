@@ -39,6 +39,7 @@ import { vistaOf, OBJ_SALA, OBJ_PIEDRA, OBJ_TUMBA, OBJ_MUEBLE, OBJ_BANCO, OBJ_RE
 import { elaboracionOf, MUEBLE } from "../elaboracion";
 import { enfermeriaOf } from "../enfermeria";
 import { quehaceresOf } from "./quehaceres";
+import { puestosOf } from "./puestos";
 import { People } from "../people/people";
 import { F, NUM_FACETS } from "../people/data";
 import { gradoDe6, gradoDePuntos, puntosAnimo, puntosCostumbre, suerte } from "../elaboracion/calidad";
@@ -665,6 +666,7 @@ export class Salas {
     if (!salas.length) return;
     // Preguntan todo: una carta por sala.
     if (this.nivel() < Autonomia.Basico) this.preguntar(salas);
+    if (this.frenada()) return;
     const ads = this.adultos();
     const cupo = Math.max(1, Math.floor(ads.length / ADULTOS_POR_PIEZA));
     if (this.tareas.length >= cupo) return;
@@ -706,6 +708,17 @@ export class Salas {
     else sim.say(SALAS.tallando(this.nombre(a), this.conArt(pick.f), SALAS.el[pick.s.t] ?? "la sala"));
     this.version++;
     this.registrar();
+  }
+
+  /**
+   * Primero la comida: con hambre, fuego, heridos o un ataque (el corte del rato libre de `puestos.ts`, que también mira
+   * el invierno que no alcanza), o con la comida bajo la meta de la recolección (lo que espera la obra larga), no se
+   * empieza otra pieza ni otra mudanza; lo empezado sigue. El mismo freno de los quehaceres: las salas se equipan con
+   * lo que sobra, manos incluidas (decisión "Salas con hambre", 2026-12-25).
+   */
+  frenada(): boolean {
+    const sim = this.sim;
+    return this.st.forageUrgent || !!puestosOf(sim)?.hayCorte() || !!obrasGrandesOf(sim)?.frenada();
   }
 
   /** `a` si está libre ahora (despierto, sin trabajo, fuera del rato libre), o −1. */

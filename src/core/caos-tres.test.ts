@@ -287,6 +287,9 @@ describe("caos en tres · 3: heridas y males en Desquiciado", () => {
     const agravar = (e.males as unknown as { agravar(p: number, x: unknown, deb: string): void }).agravar.bind(e.males);
     for (const [p, x] of [...e.males.e]) agravar(p, x, "");
     for (let t = 0; t < 8 * DIA; t++) {
+      // "Nadie lo atendió" vale también para quien llega después (migrantes, con medicina 3 de fábrica): con las salas
+      // equipadas llegan antes y cuidaban a los agravados, lo que rompía la premisa, no el mal que mata.
+      if (!curar) sinCurar(sim);
       for (const c of sim.cards)
         if (c.source === "herida:fiebre" && c.personId !== undefined && !avisos.has(c.personId)) avisos.set(c.personId, { t: sim.tick, text: c.text });
       sim.step();
