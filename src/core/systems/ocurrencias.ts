@@ -9,9 +9,9 @@
  *    en `danos`.
  * Las cinco de la Piedra Viva (src/content/ocurrencias.ts) usan lo que ya existe: marcas de excavar del sistema (el
  * mirador), losas y columna de construir.ts, pensamientos y opiniones de people/, `injure` y la crónica. Las que
- * levantan una obra grande (la torre, el monumento) esperan a `motorObras`: el motor del tramo 6
- * (`systems/obras-grandes.ts`) ya existe, pero abre obras solo desde su carta de la estación y esas dos son entradas
- * de "Máxima libertad" (nivel 3, tramo 7). Con el motor se convive así: una ocurrencia nunca elige ni quita una
+ * levantan una obra grande (la torre, el monumento) van por `motorObras`, que conecta el tramo 7 al instalar: el motor
+ * (`systems/obras-grandes.ts`) las abre con `pedirObra` y solo en "Máxima libertad" (`motorPuede` dice si hoy las
+ * tomaría; por debajo, ni se ofrecen y la partida es la de antes). Con el motor se convive así: una ocurrencia nunca elige ni quita una
  * casilla marcada por una obra larga (`ajenas`).
  *
  * LA CAVERNA QUE ABRIÓ EL MIRADOR (solo Desquiciado; decisión "Autonomía, tramo 8: la caverna que abre el mirador tiene
@@ -56,7 +56,7 @@ import { COMIDA_DIAS } from "./autonomia";
 import { aguaOf } from "./agua";
 import { SPECIES, SP_TRAGALUZ, SP_TROTAHONGO, faunaPlan } from "./fauna";
 import { FAUNA_ARRIVE_PCT, FAUNA_GROWN_TICKS } from "./tuning";
-import { OCURRENCIAS, OCU, POR_RASGO, type OcurrenciaId, type OcurrenciaDef } from "../../content/ocurrencias";
+import { OCURRENCIAS, OCURRENCIAS_OBRA_GRANDE, OCU, POR_RASGO, type OcurrenciaId, type OcurrenciaDef } from "../../content/ocurrencias";
 import type { DificultadId } from "../../content/dificultad";
 
 export const OCURRENCIAS_BLOB = "ocurrencias";
@@ -209,10 +209,12 @@ export class Ocurrencias {
   cv: CavPend | null = null;
   /**
    * Gancho hacia el motor de obras (tramo 6, `obrasGrandesOf`): recibe una ocurrencia de obra grande
-   * (OCURRENCIAS_OBRA_GRANDE) y dice si la tomó. Nulo hasta que el tramo 7 sume esas obras al catálogo con una entrada
-   * para abrir una pedida (hoy el motor solo abre desde su carta): mientras, esas ocurrencias no salen.
+   * (OCURRENCIAS_OBRA_GRANDE) y dice si la tomó. Lo conecta el tramo 7 al instalar (`ObrasGrandes.pedirObra`, la
+   * torre y el monumento del catálogo, solo en Máxima libertad); sin motor, esas ocurrencias no salen.
    */
   motorObras: ((pedido: { id: string; p: number; motivo: string }) => boolean) | null = null;
+  /** Tramo 7: ¿el motor tomaría hoy la obra `id`? (barato, sin sitio: `ObrasGrandes.puedePedir`). */
+  motorPuede: ((id: string) => boolean) | null = null;
   /** Solo pruebas: % por día en lugar de PCT_DIA (no cambia nada más). */
   pctDia = PCT_DIA;
   /** Solo pruebas: [% agua, % criaturas] de la caverna abierta en lugar de PCT_CAV_AGUA y PCT_CAV_BICHOS. */
@@ -572,7 +574,19 @@ export class Ocurrencias {
         if (f >= 0) cand.push([p, d.id, this.rasgo(p, f) - RASGO_MIN + 1]);
       }
     }
-    if (!cand.length) return;
+    // Tramo 7: las obras grandes del carácter (la torre, el monumento), solo si el motor las tomaría hoy (Máxima libertad).
+    const grandes: { p: number; id: string; motivo: string; w: number }[] = [];
+    if (this.motorObras && this.motorPuede)
+      for (const g of OCURRENCIAS_OBRA_GRANDE) {
+        if (!this.motorPuede(g.id)) continue;
+        for (const [, p] of this.adultos()) {
+          if (this.reciente(p)) continue;
+          let v = -1;
+          for (const f of g.rasgos) v = Math.max(v, this.rasgo(p, f));
+          if (v >= RASGO_MIN) grandes.push({ p, id: g.id, motivo: g.motivo, w: v - RASGO_MIN + 1 });
+        }
+      }
+    if (!cand.length && !grandes.length) return;
     const rng = this.sim.stream(FLUJO);
     if (rng.int(100) >= this.pctDia) return;
     // Cada una que hoy se puede hacer, con su lugar; se sortea por cuánto se sale el rasgo.
@@ -581,17 +595,38 @@ export class Ocurrencias {
       const pr = this.proponer(k, p);
       if (pr) props.push({ pr, w });
     }
-    if (!props.length) return;
+    if (!props.length && !grandes.length) return;
     let tot = 0;
     for (const x of props) tot += x.w;
+    for (const g of grandes) tot += g.w;
     let r = rng.int(tot);
     let elegida = props[0];
+    let grande: (typeof grandes)[number] | null = null;
     for (const x of props) {
       if (r < x.w) {
         elegida = x;
+        r = -1;
         break;
       }
       r -= x.w;
+    }
+    if (r >= 0)
+      for (const g of grandes) {
+        if (r < g.w) {
+          grande = g;
+          break;
+        }
+        r -= g.w;
+      }
+    if (grande || !elegida) {
+      // La obra la abre y la anuncia el motor (con quién la quiere y por qué); aquí solo cuenta como la de la estación.
+      if (!grande || !this.motorObras!({ id: grande.id, p: grande.p, motivo: grande.motivo })) return;
+      this.activar();
+      this.est = est;
+      this.n++;
+      this.mem.push(grande.p, this.sim.tick);
+      this.podarMem();
+      return;
     }
     this.activar();
     this.est = est;
@@ -1119,5 +1154,11 @@ export function installOcurrencias(sim: Sim, st: SystemsState, pf: PathFinder): 
     if (cmd.type === "choose") o.elegir(cmd.card, cmd.option);
   });
   sim.addSystem({ name: "ocurrencias", period: TICKS_PER_DAY, offset: DIA_OFFSET, run: () => o.dia() });
+  // Tramo 7: el motor de obras toma la torre y el monumento (solo en Máxima libertad).
+  const og = obrasGrandesOf(sim);
+  if (og) {
+    o.motorObras = (pd) => og.pedirObra(pd.id, pd.p, pd.motivo);
+    o.motorPuede = (id) => og.puedePedir(id);
+  }
   return o;
 }

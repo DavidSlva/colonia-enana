@@ -811,7 +811,7 @@ export class Fuerza {
       const sueltas = aspas.filter((o) => !o.velas);
       if (sueltas.length) {
         this.tormentaAviso = hoy + 1;
-        if (this.dif.velasSolas || obrasOf(sim)?.autonomia === Autonomia.Mucho) {
+        if (this.dif.velasSolas || (obrasOf(sim)?.autonomia ?? 0) >= Autonomia.Mucho) {
           for (const o of sueltas) (o.velas = 1), (o.porTormenta = 1);
           sim.say(T.dicho.velasSolas);
         } else
