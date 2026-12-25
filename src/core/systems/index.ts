@@ -103,6 +103,7 @@ import { installPiezasCriatura } from "../criaturas/piezas";
 import { installMetal } from "../metal";
 import { installRarezasEdades } from "../edades/rarezas";
 import { installFuerza } from "../fuerza/index";
+import { installGremios } from "../gremios/index";
 import { installOficiosCriaturas } from "../criaturas/oficios";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
@@ -248,6 +249,8 @@ export interface RegisterOptions {
   fuerza?: false;
   /** Fase 10, tramo 10f (src/core/hondo): false apaga lo hondo (sin niveles hondos en el mapa no se instala de todos modos). */
   hondo?: false;
+  /** Fase 10, tramo 10g (src/core/gremios): false apaga el hierro, los gremios, el horno alto, el monte y el polvo. */
+  gremios?: false;
 }
 
 export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinder {
@@ -524,6 +527,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 10, tramo 10b (src/core/carros): rueda, carro y caminos. Al final, antes de 10h (que oye lo que publica): su bloque "carros" nace con el primer
   // saber del tramo y así queda en el mismo lugar del archivo al cargarlo. Sin ese saber no corre, no guarda ni toca nada.
   if (opts.carros !== false) installCarros(sim, st, opts.dificultad);
+  // Fase 10, tramo 10g (src/core/gremios): hierro, horno que no duerme, monte de turnos, gremios y secretos, polvo que
+  // truena. En el orden de la fase 10 (…, gremios, rarezas): sin un saber del tramo no guarda, no sortea ni toca nada.
+  if (opts.gremios !== false) installGremios(sim, st, opts.dificultad);
   // Fase 10, tramo 10h (src/core/edades/rarezas.ts): sucesos raros y cadenas de las eras. Al final de todo: solo oye lo
   // que publican los tramos 10a a 10g (`oirEdades`); su bloque "edades-rarezas" nace con el primer hecho oído.
   if (opts.events !== false && opts.rarezasEdades !== false) installRarezasEdades(sim, opts.dificultad);

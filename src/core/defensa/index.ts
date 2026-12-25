@@ -278,6 +278,8 @@ export class Defensa {
   ganasHook: (() => { nombre: string; afilan: boolean } | null) | null = null;
   /** Gancho de 9a para "Tratar" (la última oferta): true si se fueron. Sin él, se da lo que piden si alcanza. */
   tratarHook: ((h: Hostil) => boolean) | null = null;
+  /** Fase 10, tramo 10g (src/core/gremios): el muro de una boca (0 nada, 2 con almenas y torre: W18). null sin él. */
+  muroHook: ((boca: number) => 0 | 1 | 2) | null = null;
   /** Oyentes del resultado de cada choque (9a `registrarChoque`, 9g la crónica). */
   alChoque: ((r: ChoqueResultado, h: Hostil) => void)[] = [];
   private marchas = new Map<number, Marcha>();
@@ -733,8 +735,14 @@ export class Defensa {
     const noche = this.sim.tick % DAY >= (DAY * 19) / 24 || this.sim.tick % DAY < (DAY * 5) / 24;
     return {
       guerra: h.guerra, atacante: h.bando, defensor: { k: "colonia", ciudad: 0 }, nuestros: nos, ellos: h.grupo,
-      lugar: lugarDe(0, puerta, ancho, noche && donde !== "campo"), postura: (h.postura || "cerrar") as Postura, defiende: 0,
+      lugar: this.lugarBoca(donde === "campo" ? -1 : this.bocaPrincipal(), puerta, ancho, noche && donde !== "campo"), postura: (h.postura || "cerrar") as Postura, defiende: 0,
     };
+  }
+
+  /** 10g: el lugar del frente con el muro de la boca (W18: con almenas, ×1,5 y altura para los honderos). */
+  private lugarBoca(boca: number, puerta: number, ancho: number, noche: boolean): Lugar {
+    const muro = boca >= 0 && this.muroHook ? this.muroHook(boca) : 0;
+    return lugarDe(muro, puerta, ancho, noche, muro === 2);
   }
 
   /** Puerta (aguante) de la boca que se cerraría: la puerta hecha o una barricada. */
@@ -1091,7 +1099,7 @@ export class Defensa {
     const cer = cv.donde === "puerta" ? this.cerradas.find((c) => c.pos === cv.boca) : undefined;
     const puerta = cer ? cer.hp : 0;
     const trampas = this.trampas(h, cv, puerta);
-    const lugar: Lugar = lugarDe(0, puerta, cv.donde === "campo" ? 0 : 1, false);
+    const lugar: Lugar = this.lugarBoca(cv.donde === "campo" ? -1 : cv.boca, puerta, cv.donde === "campo" ? 0 : 1, false);
     lugar.trampas = trampas;
     const mods = cv.lance === 1 ? cv.mods : cv.mods.filter((m) => !m.causa.includes("con honda")).map((m) => ({ ...m, golpes: [], aguante: 0, puerta: 0 }));
     const r = lance(sim.stream(FLUJO_CHOQUE), nos, h.grupo, lugar, mods, { lance: cv.lance, defiende: 0, dificultad: this.dif, puerta });

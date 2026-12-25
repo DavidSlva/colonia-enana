@@ -155,6 +155,8 @@ export function skillOfMark(mark: Mark | number): number {
   if (mark === JOB_CARBONERA) return SKILL_CONSTRUCCION; // 10a: cuidar la carbonera
   if (mark === JOB_FUNDIR || mark === JOB_SOPLAR) return SKILL_ARTESANIA; // 10a: fundir y soplar el fuelle
   if (mark === JOB_FUERZA) return SKILL_CONSTRUCCION;
+  if (mark === JOB_HORNO_BAJO || mark === JOB_FORJA) return SKILL_ARTESANIA; // 10g: horno bajo y yunque
+  if (mark === JOB_OBRA_GREMIO) return SKILL_CONSTRUCCION; // 10g: torre del horno, muro con almenas
   if (mark === JOB_CIGONAL) return SKILL_AGRICULTURA;
   if (mark === JOB_BURY || mark === JOB_JERGON || mark === JOB_NICHO || mark === JOB_TALLADO || mark === JOB_TAPAR) return SKILL_CONSTRUCCION;
   if (mark === JOB_FORAGE || mark === JOB_FUEL || mark === JOB_FISH || mark === JOB_NASA || isFarmJob(mark)) return SKILL_AGRICULTURA;
@@ -231,3 +233,13 @@ export const JOB_VIA = 123;
 export const JOB_CARRO = 124;
 export const JOB_HACER_CARRO = 125;
 export const JOB_ARREGLAR = 126;
+
+/**
+ * Fase 10, tramo 10g (src/core/gremios): cargar el horno bajo y martillar en el yunque (artesanía, desde una vecina),
+ * poner la carga de polvo que truena (minería, desde una vecina) y levantar una obra del tramo (la torre del horno que
+ * no duerme, el muro con almenas: construcción). Números altos (130 a 133) para no chocar con los otros tramos.
+ */
+export const JOB_HORNO_BAJO = 130;
+export const JOB_FORJA = 131;
+export const JOB_CARGA = 132;
+export const JOB_OBRA_GREMIO = 133;
