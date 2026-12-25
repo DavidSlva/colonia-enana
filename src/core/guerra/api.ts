@@ -120,7 +120,7 @@ export interface Razon {
 }
 
 /** Lo que quiere quien declaró (o quien marcha). "someter" desde el Hierro; "comer" y "guarida", de las bestias. */
-export type Objetivo = "cobrar" | "escarmentar" | "tomar" | "liberar" | "tributo" | "someter" | "socorrer" | "comer" | "guarida";
+export type Objetivo = "cobrar" | "escarmentar" | "tomar" | "liberar" | "tributo" | "someter" | "socorrer" | "comer" | "guarida" | "tomar_ciudad";
 
 /** Lo que se da o se paga en una cláusula (ids de bienes del comercio: los arma la voz del trato, 7c). */
 export interface Bienes {
@@ -142,6 +142,7 @@ export type Clausula = { de: BandoId; a: BandoId; linea: string } & (
   | { k: "juramento"; dios: number }
   | { k: "vasallaje" }
   | { k: "matrimonio"; persona: number; con: number }
+  | { k: "ciudad"; clan: number }
 );
 export const MAX_CLAUSULAS = 4;
 
@@ -617,3 +618,12 @@ export function modsCriaturas(sim: Sim | object, entrada: ChoqueEntrada, bando: 
   if (!h) return [];
   return h.lance(entrada, bando).filter(modValido);
 }
+
+// ─── Agregado del tramo 11f (2026-12-25): la conquista (src/core/conquista) ─────────────────────────────────────────
+/**
+ * El objetivo "tomar_ciudad" (la marcha de la 9d que asalta la ciudad de un clan; en `Objetivo`) y la cláusula
+ * `{ k: "ciudad", clan }` de los términos de paz (en `Clausula`: `de` el clan entrega su ciudad a `a`, la colonia). La
+ * 9a la aplica sin hacer nada (su `default`): quien entrega y ocupa es 11f. Desde el Vapor (`ERA_CONQUISTA`).
+ */
+export const OBJETIVO_TOMAR_CIUDAD: Objetivo = "tomar_ciudad";
+export type ClausulaCiudad = Extract<Clausula, { k: "ciudad" }>;

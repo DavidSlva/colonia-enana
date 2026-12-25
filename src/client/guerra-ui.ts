@@ -28,6 +28,7 @@ const OBJETIVO: Record<Objetivo, string> = {
   socorrer: "socorrer a un aliado",
   comer: "comer",
   guarida: "hacer aquí su guarida",
+  tomar_ciudad: "tomar una ciudad",
 };
 const DONDE: Record<ChoqueVista["donde"], string> = { campo: "en el campo", boca: "en la boca", puerta: "en la puerta" };
 const GRADO: Record<"leve" | "grave" | "muerte", string> = { leve: "golpe leve", grave: "cae herido", muerte: "herida de muerte" };

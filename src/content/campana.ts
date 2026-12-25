@@ -136,6 +136,7 @@ export const OBJETIVO_TEXTO: Record<string, string> = {
   someter: "someterlos",
   tomar: "tomar un paso",
   tributo: "hacerles pagar tributo",
+  tomar_ciudad: "tomar su ciudad", // 11f (src/core/conquista): el asalto
 };
 
 /** Lo que se espera del choque, en palabras, por la razón de las fuerzas (nuestra × 100 / la suya). */
