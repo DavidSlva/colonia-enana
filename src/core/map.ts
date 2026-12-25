@@ -79,6 +79,8 @@ export const enum Mark {
    * vive con su trabajo (`JOB_CARGA`); al estallar se abre todo el grupo de una vez y la marca se borra.
    */
   Carga = 28,
+  /** Fase 11, tramo 11a (src/core/vapor): la línea de vapor que espera su trabajo (MARCA_INDUSTRIA.lineaVapor). */
+  LineaVapor = 30,
 }
 
 /** Tamaño (potencia de 2) del registro de cambios de caminabilidad de GameMap. */

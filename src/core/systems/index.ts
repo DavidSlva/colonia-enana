@@ -106,6 +106,7 @@ import { installSucio } from "../sucio";
 import { installConquista } from "../conquista";
 import { installFuerza } from "../fuerza/index";
 import { installGremios } from "../gremios/index";
+import { installVapor } from "../vapor/index";
 import { installOficiosCriaturas } from "../criaturas/oficios";
 import { installHistoria, parseHistoriaBlob, parseSabeBlob, HISTORIA_BLOB, HISTORIA_SABE_BLOB, parseRuinasBlob, RUINAS_BLOB } from "../historia";
 import {
@@ -543,5 +544,7 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   if (opts.tren !== false) installTren(sim);
   // Fase 11, tramo 11f (src/core/conquista): tomar, ocupar y sostener la ciudad de un clan; desde el Vapor (o `darConquista`), si no, ni bloque ni flujo.
   if (opts.world !== false && opts.exterior !== false) installConquista(sim, st);
+  // Fase 11, tramo 11a (src/core/vapor): calderas, bomba de fuego, coque, torno, gran rueda, boca de vapor; perezoso. `{ vapor: false }` lo apaga.
+  if ((opts as { vapor?: false }).vapor !== false) installVapor(sim, st, opts.dificultad);
   return pf;
 }
