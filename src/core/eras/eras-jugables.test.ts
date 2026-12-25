@@ -302,8 +302,11 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // equipa el comedor cavado (tallas, piezas, bloque y flujo "salas") y pide sola la primera hoguera, así que la partida
     // cambia a propósito (por partes con main: el mapa, los colonos, las reservas, el azar y casi todos los bloques). La
     // huella ya cambiaba en salas-1-fix sin caos en tres; detalle en docs/decisiones.md, entrada "salas-caos".
+    // Salas equipadas, parte 2 (2026-12-25, rama salas-2): "Lo básico solos" equipa también el dormitorio (lámpara y
+    // arcón), y al despertar en un dormitorio cavado manda su confort (lo vacío no castiga), así que la partida cambia a
+    // propósito otra vez; detalle en docs/decisiones.md, entrada de la parte 2.
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [2793081185, 1693281419, 4085537329];
+const HASHES_DE_HOY = [1692028501, 965466182, 3130850898];

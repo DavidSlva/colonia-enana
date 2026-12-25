@@ -868,12 +868,13 @@ export class Obras {
       // hogar es un dormitorio; un cuarto con varios hogares o con el fuego adentro, común; el corro, al raso junto al
       // fuego (REV6A-06: un jergón lejos del fuego es "su jergón" y no cuenta para que la pareja pida nicho).
       const fn = o ? this.funcion(bed) : CuartoFn.Familia;
+      // Salas equipadas, parte 2: la cama de un dormitorio cavado despierta con el confort de su sala (+2 cuidado, +5
+      // digno, la mejor sala del día; lo vacío no castiga). Se mira por la sala de la cama, no por el cuarto deducido.
+      const enSala = !!o && !!this.despertarHook?.(pid, bed);
       // Fase 6a, tramo 2: la calidad del cuarto pesa al despertar (solo los tramos de las puntas, y moderado).
-      if (o && fn !== CuartoFn.Corro && fn !== CuartoFn.Ninguno) {
+      if (o && !enSala && fn !== CuartoFn.Corro && fn !== CuartoFn.Ninguno) {
         const g = this.geometria(bed);
-        // Salas equipadas, parte 2: en un dormitorio cavado manda su confort (+2 cuidado, +5 digno, la mejor sala del
-        // día; lo vacío no castiga). Sin el gancho, o en otro cuarto, como siempre.
-        if (g.cerrado && !this.despertarHook?.(pid, g.tiles)) {
+        if (g.cerrado) {
           const tr = this.calidadDe(g, false).tramo;
           if (tr === Tramo.Digno) sim.people?.addThought(pid, "lugar_hermoso");
           else if (tr === Tramo.Pelado) sim.people?.addThought(pid, "lugar_feo");
@@ -1399,7 +1400,7 @@ export class Obras {
   salaHook: ((pos: number) => { t: number; celdas: readonly number[]; fn: number } | null) | null = null;
   confortHook: ((tiles: Int32Array, texto: boolean) => CalidadInfo | null) | null = null;
   /** Salas equipadas, parte 2: el despertar en un dormitorio cavado (true si la sala lo resolvió). */
-  despertarHook: ((pid: number, tiles: Int32Array) => boolean) | null = null;
+  despertarHook: ((pid: number, bed: number) => boolean) | null = null;
   /** Salas equipadas, parte 2: ¿hay una lámpara de sala en estas casillas? (cuenta como luz). */
   luzHook: ((tiles: Int32Array) => boolean) | null = null;
   /** Salas equipadas, parte 2: dónde va un rincón de tallado nuevo en el taller cavado con su lámpara (−1: lo de siempre). */

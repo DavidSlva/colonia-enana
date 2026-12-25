@@ -82,7 +82,11 @@ describe("autonomía, tramo 6: la obra larga", () => {
   }, 60_000);
 
   it("partida nueva sin órdenes: la carta de la estación, la obra elegida sola, marcas de la colonia y pasadas", () => {
-    const sim = partida(3);
+    // Salas equipadas, parte 2 (2026-12-25): con las cinco salas en "Hacen mucho", en la semilla 3 los dormitorios se
+    // equipan entre los días 15 y 17 y la partida cambia: la obra elegida (caminos de losas, de una pasada por casilla)
+    // espera piedra hasta el día 18 y no termina en 20 días. Esta prueba mira el motor de la obra larga; se corre sin las
+    // salas, con lo mismo que pedía (detalle en docs/decisiones.md, entrada de la parte 2).
+    const sim = partida(3, true, { salas: false });
     const og = obrasGrandesOf(sim)!;
     let carta: (typeof sim.cards)[number] | undefined;
     let pasadaVista = false;

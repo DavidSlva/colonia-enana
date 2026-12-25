@@ -29,8 +29,9 @@ import { refreshSpeed } from "./control";
 import { JOB_PONER_PIEZA, JOB_TALLAR_PIEZA } from "./worktypes";
 import { TICKS_PER_DAY, TICKS_PER_SEASON } from "../calendar";
 import { Tile } from "../map";
-import { obrasOf, type CalidadInfo, type ObraInfo } from "./obras";
+import { obrasOf, ObraEstado, type CalidadInfo, type ObraInfo } from "./obras";
 import { cavaOf, COMEDOR_POR, type Sala } from "./cava";
+import { obrasGrandesOf } from "./obras-grandes";
 import { autonomiaOf, PIEDRA_RESERVA } from "./autonomia";
 import { construirOf } from "./construir";
 import { stoneAgeOf, stoneAgeSystemOf } from "./stoneage";
@@ -41,7 +42,7 @@ import { quehaceresOf } from "./quehaceres";
 import { People } from "../people/people";
 import { F, NUM_FACETS } from "../people/data";
 import { gradoDe6, gradoDePuntos, puntosAnimo, puntosCostumbre, suerte } from "../elaboracion/calidad";
-import { Autonomia, CALIDAD, CuartoFn, Tramo, TallerTipo } from "../../content/obras";
+import { Autonomia, CALIDAD, CuartoFn, ObraTipo, Tramo, TallerTipo } from "../../content/obras";
 import { SalaTipo, SALA_NOMBRE } from "../../content/cava";
 import {
   FORMAS, GRADOS, Grado, MATERIALES, MATERIAL_DE_MAT, MAT_PIEDRA, NUM_PTS, PTS_ANIMO, PTS_COSTUMBRE, PTS_HERR, PTS_LUGAR,
@@ -310,7 +311,11 @@ export class Salas {
     } else if (s.t === SalaTipo.Dormir) {
       // Parte 2: muy apretados si hay más de una cama por cada dos casillas (y al menos tres).
       let camas = 0;
-      for (const i of tiles) if (ob?.obraAt(i)?.camas.includes(i)) camas++;
+      for (const i of tiles) {
+        const o = ob?.obraAt(i);
+        // Solo camas de verdad (jergones y nichos hechos): ni la hoguera pedida ni el rincón de tallado.
+        if (o && (o.tipo === ObraTipo.Jergon || o.tipo === ObraTipo.Nicho) && o.estado === ObraEstado.Hecha && o.camas.includes(i)) camas++;
+      }
       if (camas >= 3 && camas * 2 > tiles.length) out.push("apretados");
     }
     const vi = vistaOf(sim);
@@ -478,16 +483,10 @@ export class Salas {
    * Gancho del despertar (obras.ts): en un dormitorio cavado, +2 si está cuidado y +5 si es digno (la mejor sala del
    * día). Lo vacío no castiga: solo una molestia que lo deja pelado pesa (−4, como siempre). true si es un dormitorio.
    */
-  despertar(pid: number, tiles: Int32Array): boolean {
-    const cv = cavaOf(this.sim);
-    if (!cv || !tiles.length) return false;
-    let s: Sala | undefined;
-    for (let k = 0; k < tiles.length && !s; k++) {
-      const x = cv.hechaEn(tiles[k]);
-      if (x && x.t === SalaTipo.Dormir) s = x;
-    }
-    if (!s || !EQUIPO[s.t]) return false;
-    const c = this.confort(s, false, Array.from(tiles));
+  despertar(pid: number, bed: number): boolean {
+    const s = cavaOf(this.sim)?.hechaEn(bed);
+    if (!s || s.t !== SalaTipo.Dormir || !EQUIPO[s.t]) return false;
+    const c = this.confort(s, false);
     if (c.tramo >= Tramo.Cuidado) this.premiar(pid, c.tramo, "desperto_en_cuarto_cuidado", "lugar_hermoso");
     else if (c.tramo === Tramo.Pelado && c.mol.length) this.sim.people?.addThought(pid, "lugar_feo");
     return true;
@@ -548,7 +547,9 @@ export class Salas {
     const need = au ? (au.activo() ? au.piedraFalta() : PIEDRA_RESERVA) : PIEDRA_RESERVA;
     let pend = 0;
     for (const t of this.tareas) if (t.k === 0) pend += this.defDe(t.sala, t.f)?.piedra ?? 0;
-    return Math.floor(sim.stock.stone) - need - pend;
+    // Parte 2: la piedra de lo que la obra larga ya marcó (sus losas y muros) no sobra: lo elegido de la estación va primero.
+    const obra = obrasGrandesOf(sim)?.piedraPrometida() ?? 0;
+    return Math.floor(sim.stock.stone) - need - pend - obra;
   }
 
   private defDe(sala: number, f: number): EquipoDef | undefined {
@@ -1383,7 +1384,7 @@ export function installSalas(sim: Sim, st: SystemsState, pf: PathFinder): Salas 
     ob.confortHook = (tiles, texto) => sa.confortDe(tiles, texto);
     ob.columnaHook = (i) => construirOf(sim)?.esColumna(i) ?? false;
     // Parte 2: el despertar en el dormitorio, la lámpara que alumbra y el rincón de tallado nuevo en el taller cavado.
-    ob.despertarHook = (pid, tiles) => sa.despertar(pid, tiles);
+    ob.despertarHook = (pid, bed) => sa.despertar(pid, bed);
     ob.luzHook = (tiles) => sa.luzEn(tiles);
     ob.rinconSalaHook = () => sa.lugarRincon();
   }

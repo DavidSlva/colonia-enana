@@ -30,7 +30,7 @@ import { MAX_THOUGHTS } from "./people/people";
 import { SalaTipo } from "../content/cava";
 import { Autonomia, CuartoFn, Tramo } from "../content/obras";
 import { Forma, FORMA_ASIENTO, FORMA_LAMPARA, Grado, comparaPieza, escalonDe, mejorEscalon, MAT_PIEDRA, MAT_MADERA } from "../content/formas";
-import { EQUIPO, PIEZAS_POR_SALA, ORDEN_SALAS, SUCIA_BAJO } from "../content/salas";
+import { EQUIPO, PIEZAS_POR_SALA, ORDEN_SALAS, SUCIA_BAJO, CARACTER_SUYO } from "../content/salas";
 import { bloquesConocidos } from "./marco/remapeo-bloques";
 
 const run = (sim: Sim, n: number) => {
@@ -181,9 +181,11 @@ describe("salas equipadas, parte 1: el comedor con mesa", () => {
     expect(sa.piezas.length + sa.tareas.length).toBeLessThanOrEqual(n0);
     sim.apply({ type: "falta", fila: "equipar", act: "soltar" });
     run(sim, 4 * TICKS_PER_DAY);
-    // Parte 2: "Lo básico solos" equipa también el dormitorio; el comedor va primero y queda completo.
+    // Parte 2: "Lo básico solos" equipa también el dormitorio (en la semilla 5 se abre antes que el comedor y se equipa
+    // primero). Lo de antes se pide igual: cuatro piezas puestas como mínimo, y el comedor completo, la última en camino.
+    expect(sa.piezas.length).toBeGreaterThanOrEqual(PIEZAS_POR_SALA);
     const com = cavaOf(sim)!.hechas(SalaTipo.Comedor)[0];
-    expect(sa.piezasDe(com.id).length).toBe(PIEZAS_POR_SALA);
+    expect(sa.piezasDe(com.id).length + sa.tareas.filter((t) => t.k === 1 && t.sala === com.id).length).toBe(PIEZAS_POR_SALA);
   }, 120_000);
 
   it("«Preguntan todo» pide el sí una vez por sala; «Todavía no» espera; con el sí la equipan", () => {
@@ -360,7 +362,7 @@ describe("salas equipadas, parte 2: las otras cuatro salas", () => {
     const cv = cavaOf(sim)!;
     const sa = salasOf(sim)!;
     const dorm = cv.hechas(SalaTipo.Dormir).find((s) => sa.piezasDe(s.id).length >= 2)!;
-    const tiles = Int32Array.from(dorm.celdas.slice(1).filter((c) => sim.map.walkable(c)));
+    const cama = dorm.celdas[1]; // una casilla del dormitorio (el gancho mira la sala de la cama)
     const pid = sim.agents.nameId[0];
     const tiene = (id: string) => {
       const thT = (sim.people as unknown as { thT: Uint16Array; thUntil: Int32Array }).thT;
@@ -373,13 +375,13 @@ describe("salas equipadas, parte 2: las otras cuatro salas", () => {
     for (const id of ["desperto_en_cuarto_cuidado", "lugar_hermoso", "lugar_feo", "comio_a_la_mesa"]) olvidar(id);
     sa.me.clear();
     expect(sa.confort(dorm, false).tramo).toBe(Tramo.Cuidado);
-    expect(sa.despertar(pid, tiles)).toBe(true);
+    expect(sa.despertar(pid, cama)).toBe(true);
     expect(tiene("desperto_en_cuarto_cuidado")).toBe(true);
     // Digno (una pieza fina): el +5 de siempre reemplaza al +2 del mismo día.
     const p = sa.piezasDe(dorm.id)[0];
     const g0 = p.g;
     p.g = Grado.Fino;
-    expect(sa.despertar(pid, tiles)).toBe(true);
+    expect(sa.despertar(pid, cama)).toBe(true);
     expect(tiene("lugar_hermoso")).toBe(true);
     expect(tiene("desperto_en_cuarto_cuidado")).toBe(false);
     p.g = g0;
@@ -389,13 +391,13 @@ describe("salas equipadas, parte 2: las otras cuatro salas", () => {
     const guard = sa.piezas;
     sa.piezas = guard.filter((x) => x.sala !== dorm.id);
     expect(sa.confort(dorm, false).tramo).toBe(Tramo.Pelado);
-    sa.despertar(pid, tiles);
+    sa.despertar(pid, cama);
     expect(tiene("lugar_feo")).toBe(false);
     expect(tiene("lugar_hermoso") || tiene("desperto_en_cuarto_cuidado")).toBe(false);
     sa.piezas = guard;
     // Una casilla que no es de un dormitorio: lo de siempre.
     const com = cv.hechas(SalaTipo.Comedor)[0];
-    expect(sa.despertar(pid, Int32Array.from(com.celdas.slice(1)))).toBe(false);
+    expect(sa.despertar(pid, com.celdas[1])).toBe(false);
   }, 180_000);
 
   it("la suciedad baja un paso (barrer sirve): la limpieza de los quehaceres", () => {
@@ -479,8 +481,10 @@ describe("salas equipadas, parte 2: las otras cuatro salas", () => {
       suyo = sa.piezas.find((p) => p.suyo >= 0) ?? null;
     }
     expect(suyo, JSON.stringify(sa.tareas)).toBeTruthy();
-    expect(suyo!.suyo).toBe(pid);
-    expect(suyo!.autor).toBe(pid);
+    // Es de alguien con carácter (el soñador o alguien que llegó después con imaginación alta). Lo empieza él; si lo
+    // deja (hambre, sueño), otro lo termina y la tarjeta dice quién lo hizo.
+    expect(suyo!.suyo === pid || pe.facet[suyo!.suyo * NUM_FACETS + F.imaginacion] >= CARACTER_SUYO).toBe(true);
+    expect(suyo!.autor).toBeGreaterThanOrEqual(0);
     expect(suyo!.f).toBe(Forma.Arcon);
     expect(cv.hechaEn(suyo!.pos)?.t).toBe(SalaTipo.Dormir);
     // Es de más: no cuenta para el equipo, y la tarjeta lo dice.
