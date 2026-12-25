@@ -423,7 +423,9 @@ export class ObrasGrandes {
       for (const i of o.marcadas) prometida += m.marks[i] === Mark.Suelo ? SUELO_COST : m.marks[i] === Mark.Muro ? MURO_COST : 0;
     const c = autonomiaOf(this.sim)?.comer();
     const huertos = c && c.plantar ? FARM_COST * c.faltan : 0;
-    return Math.floor(this.sim.stock.stone) - prometida - n >= PIEDRA_RESERVA + huertos;
+    // La ocurrencia de la estación (systems/ocurrencias.ts) tiene su poco de piedra guardada, como los huertos.
+    const ocu = ocurrenciasOf(this.sim)?.piedraGuardada() ?? 0;
+    return Math.floor(this.sim.stock.stone) - prometida - n >= PIEDRA_RESERVA + huertos + ocu;
   }
 
   /** ¿Lo puso, lo vedó o lo ocupa otro? (tuyo, zona, obra, objeto, otra marca, quitado hace poco) */
