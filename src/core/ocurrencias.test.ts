@@ -137,10 +137,10 @@ describe("autonomía, tramo 8: ocurrencias y modos", () => {
       const sim = partida(seed, "caotico");
       const o = ocurrenciasOf(sim)!;
       o.pctDia = 100;
-      const cartas: { title: string; porque?: string[]; gravity?: string }[] = [];
+      const cartas: { id: number; title: string; porque?: string[]; gravity?: string }[] = [];
       const barra = new Set<string>();
       dias(sim, 60, () => {
-        for (const c of sim.cards) if (c.source?.startsWith("ocurrencia") && (/:mal$/.test(c.source) || c.source === "ocurrencia:pelea") && !cartas.some((k) => k.title === c.title)) cartas.push(c);
+        for (const c of sim.cards) if (c.source?.startsWith("ocurrencia") && (/:mal$/.test(c.source) || c.source === "ocurrencia:pelea") && !cartas.some((k) => k.id === c.id)) cartas.push(c);
         for (const l of sim.log) barra.add(l);
       });
       for (const d of o.danos) {
@@ -154,7 +154,8 @@ describe("autonomía, tramo 8: ocurrencias y modos", () => {
         expect((c.porque ?? []).length).toBeGreaterThanOrEqual(2);
         expect((c.porque ?? []).some((s) => /Desquiciado/.test(s))).toBe(true);
       }
-      const hechos = sim.cronica!.facts({ prefijo: "ocurrencia:", minImportance: 2 });
+      // Cada desenlace malo va a la crónica (la crónica baja un punto la misma plantilla repetida: se cuentan por familia).
+      const hechos = ["mirador", "losas", "piedra", "fogata", "vigilia"].flatMap((k) => sim.cronica!.facts({ prefijo: `ocurrencia:${k}:mal` })).concat(sim.cronica!.facts({ prefijo: "ocurrencia:pelea" }));
       expect(hechos.length).toBe(cartas.length);
       // Lo que salió mal (no las discusiones) tiene carta; la causa también va en la barra.
       for (const d of o.danos.filter((x) => x.k !== "disputa" && x.k !== "pelea")) expect([...barra].some((l) => l.includes(d.c))).toBe(true);
