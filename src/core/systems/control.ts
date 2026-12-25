@@ -6,6 +6,7 @@
  * Todo pasa por órdenes (`sim.apply`) para que la partida se pueda repetir. Las funciones de lectura
  * (`prioritiesOf`, `isDrafted`, `currentTaskLabel`) no cambian el estado.
  */
+import { PUESTOS } from "../../content/puestos";
 import { Activity, Tier } from "../agents";
 import { Mark, TILE_INFO } from "../map";
 import { MATERIAL_DEFS } from "../materials";
@@ -270,10 +271,17 @@ export function taskLabel(sim: Sim, st: SystemsState, a: number): string {
   // El saber (fase 5): quien está asignado a una línea, en sus ratos libres, indaga.
   const inquiry = sim.saber?.inquiryOf?.(ag.nameId[a]);
   if (inquiry) return `Indagando: ${inquiry.charAt(0).toLowerCase()}${inquiry.slice(1)}`;
+  // Autonomía, tramo 5 (puestos.ts): en el rato libre camina al lugar de reunión ("Rato libre: va al fuego").
+  const libre = st.libreLabelHook ? st.libreLabelHook(a, act === Activity.Walking) : null;
+  if (libre && act === Activity.Walking) return libre;
   if (act === Activity.Walking) return "Paseando";
   // Autonomía, tramo 1: en el rato libre, lo que people/ ya calcula (charla, rezo, tallar) en vez de "Sin hacer nada".
   const ocio = act === Activity.Idle ? people?.ocio?.(ag.nameId[a]) : null;
   if (ocio) return ocio;
+  if (libre) return libre;
+  // Tramo 5: quien tiene puesto y nada que hacer lo dice ("Sin trabajo en su puesto: obras").
+  const puesto = st.puestoNombreHook ? st.puestoNombreHook(a) : null;
+  if (puesto) return PUESTOS.sinTrabajo(puesto);
   return "Sin hacer nada";
 }
 

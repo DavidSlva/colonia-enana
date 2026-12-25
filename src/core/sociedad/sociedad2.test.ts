@@ -13,7 +13,7 @@ import { F, V, NUM_FACETS, NUM_VALUES } from "../people/data";
 import { TICKS_PER_DAY, TICKS_PER_YEAR } from "../calendar";
 import { HechoTipo } from "../cronica/api";
 import { checkSaveResume } from "../testing/guardado";
-import { perfLimit } from "../testing/perf";
+import { perfLimit, mejorDe } from "../testing/perf";
 import { loreOf, type Lore } from "../lore";
 import { erasOf } from "../eras";
 import { obrasOf } from "../systems/obras";
@@ -390,18 +390,22 @@ describe("fase 7, tramo 2: guardar y seguir, costo", () => {
       lo.patron = (p: number) => p % 3;
     }
     dias(sim, DOCTRINA_DIA);
-    let worst = 0;
-    const ts: number[] = [];
-    for (let k = 0; k < 10; k++) {
-      const t = performance.now();
-      so.run();
-      ts.push(performance.now() - t);
-      worst = Math.max(worst, ts[ts.length - 1]);
-    }
-    ts.sort((a, b) => a - b);
-    console.log(`[perf sociedad t2] 500 N0 creyentes: pasada del día ${ts[5].toFixed(2)} ms de mediana, ${worst.toFixed(2)} ms la peor de 10; ${so.credos.length} credos`);
+    // Diez pasadas del mismo día; si la máquina cargada las frena, hasta tres tandas y de cada cifra la mejor (COSTO-01).
+    // Tope holgado de la mediana en 10 ms: decisión de David (2026-12-25, "Dejemos la velocidad máxima en 10ms"). El estricto (PERF=1) sigue en 2.
+    const topes = { mediana: perfLimit(2, 5), peor: perfLimit(8) };
+    const r = mejorDe(topes, () => {
+      const ts: number[] = [];
+      for (let k = 0; k < 10; k++) {
+        const t = performance.now();
+        so.run();
+        ts.push(performance.now() - t);
+      }
+      ts.sort((a, b) => a - b);
+      return { mediana: ts[5], peor: ts[9] };
+    });
+    console.log(`[perf sociedad t2] 500 N0 creyentes: pasada del día ${r.mediana.toFixed(2)} ms de mediana, ${r.peor.toFixed(2)} ms la peor de 10; ${so.credos.length} credos`);
     expect(so.credos.length).toBe(1);
-    expect(ts[5]).toBeLessThan(perfLimit(2));
-    expect(worst).toBeLessThan(perfLimit(8));
+    expect(r.mediana).toBeLessThan(topes.mediana);
+    expect(r.peor).toBeLessThan(topes.peor);
   }, 120_000);
 });

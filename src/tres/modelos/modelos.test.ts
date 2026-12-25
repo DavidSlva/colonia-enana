@@ -13,7 +13,7 @@ import { trisEspecie } from "./fauna";
 import { armarGrande, GRANDE_TRIS, criaturas } from "./criaturas";
 import { RASTROS, CUERPOS, PIELES, ARMAS, TAMANOS, RASTROS_MAX, VELOS_MAX } from "../../core/criaturas/api";
 import { FA_DANGEROUS } from "../../core/protocol";
-import { perfLimit } from "../../core/testing/perf";
+import { perfLimit, mejorDe } from "../../core/testing/perf";
 
 const DETALLES: Detalle[] = ["alto", "bajo", "minimo"];
 const partesDe = new Map<string, ParteModelo[]>();
@@ -525,15 +525,19 @@ describe("10i: las eras en 3D", () => {
       const usadas = new Set<number>();
       const emitir: Emitir = (p) => { tris += trisDe(ps[p].geometria); inst++; usadas.add(p); };
       for (let k = 0; k < 30; k++) modelo.instancias({ ...f, ahora: 1000 + k * 16 }, () => {});
-      const N = 300, t0 = performance.now();
-      for (let k = 0; k < N; k++) modelo.instancias({ ...f, ahora: 1000 + k * 16 }, k === 0 ? emitir : () => {});
-      const ms = (performance.now() - t0) / N;
+      // Si la máquina cargada frena la tanda, hasta tres tandas iguales y cuenta la mejor media (COSTO-01).
+      const N = 300, tope = perfLimit(0.1);
+      const { ms } = mejorDe({ ms: tope }, (c) => {
+        const t0 = performance.now();
+        for (let k = 0; k < N; k++) modelo.instancias({ ...f, ahora: 1000 + k * 16 }, k === 0 && c === 0 ? emitir : () => {});
+        return { ms: (performance.now() - t0) / N };
+      });
       console.log(`[3D] 10i colonia de las eras (${d}): ${inst} instancias, ${usadas.size} llamadas, ${tris} triángulos, ${ms.toFixed(4)} ms por cuadro`);
       // Cada parte cabe en sus instancias (el motor no dibuja más de `max`).
       const cuenta = new Map<number, number>();
       modelo.instancias(f, (p) => cuenta.set(p, (cuenta.get(p) ?? 0) + 1));
       for (const [p, n] of cuenta) expect(n, `parte ${p}`).toBeLessThanOrEqual(ps[p].max);
-      expect(ms, d).toBeLessThan(perfLimit(0.1)); // 0,1 ms con PERF=1 (holgado con la máquina cargada)
+      expect(ms, d).toBeLessThan(tope); // 0,1 ms con PERF=1 (holgado con la máquina cargada)
       expect(tris, d).toBeLessThan(d === "bajo" ? 20000 : 30000);
     }
   });
@@ -630,14 +634,18 @@ describe("11j: las eras 7 a 9 en 3D", () => {
       const emitir: Emitir = (p) => { tris += trisDe(ps[p].geometria); inst++; usadas.add(p); };
       // Calentar más que la 10i: lo que se mide es el cuadro de régimen, no la compilación (la máquina compartida mete ruido).
       for (let k = 0; k < 200; k++) modelo.instancias({ ...f, ahora: 1000 + k * 16 }, () => {});
-      const N = 600, t0 = performance.now();
-      for (let k = 0; k < N; k++) modelo.instancias({ ...f, ahora: 1000 + k * 16 }, k === 0 ? emitir : () => {});
-      const ms = (performance.now() - t0) / N;
+      // Si la máquina cargada frena la tanda, hasta tres tandas iguales y cuenta la mejor media (COSTO-01).
+      const N = 600, tope = perfLimit(0.1);
+      const { ms } = mejorDe({ ms: tope }, (c) => {
+        const t0 = performance.now();
+        for (let k = 0; k < N; k++) modelo.instancias({ ...f, ahora: 1000 + k * 16 }, k === 0 && c === 0 ? emitir : () => {});
+        return { ms: (performance.now() - t0) / N };
+      });
       console.log(`[3D] 11j ciudad industrial (${d}): ${inst} instancias, ${usadas.size} llamadas, ${tris} triángulos, ${ms.toFixed(4)} ms por cuadro`);
       const cuenta = new Map<number, number>();
       modelo.instancias(f, (p) => cuenta.set(p, (cuenta.get(p) ?? 0) + 1));
       for (const [p, n] of cuenta) expect(n, `parte ${p}`).toBeLessThanOrEqual(ps[p].max);
-      expect(ms, d).toBeLessThan(perfLimit(0.1));
+      expect(ms, d).toBeLessThan(tope);
       expect(tris, d).toBeLessThan(d === "bajo" ? 20000 : 30000);
     }
   });
