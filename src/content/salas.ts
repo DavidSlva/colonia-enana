@@ -93,7 +93,7 @@ export const SALAS = {
     dormir: ["Nada todavía: duermen a oscuras.", "Nada todavía: le falta su equipo.", "Despiertan más contentos (+2).", "Despiertan mucho más contentos (+5)."] as const,
     taller: ["Tallan como en cualquier rincón.", "Le falta su equipo para tallar mejor.", "Piezas mejores: el taller completo suma al tallar.", "Piezas mejores: el taller completo suma al tallar."] as const,
     curar: ["Curan como en cualquier rincón.", "Le falta su equipo para curar mejor.", "Atención mejor: luz, agua y cama a mano.", "Atención mejor: luz, agua y cama a mano."] as const,
-    despensa: ["La comida se pudre como afuera.", "La comida se pudre como afuera.", "La comida dura más: las vasijas en su despensa.", "La comida dura más: las vasijas en su despensa."] as const,
+    despensa: ["Nada todavía: las vasijas no están aquí.", "Nada todavía: las vasijas no están aquí.", "La comida dura más: las vasijas en su despensa.", "La comida dura más: las vasijas en su despensa."] as const,
   },
   tiene: "Tiene",
   faltaDigno: "Le falta para digno",

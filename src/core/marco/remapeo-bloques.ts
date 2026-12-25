@@ -157,12 +157,14 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
   },
   // Salas equipadas, parte 1 (systems/salas.ts): las piezas puestas [id, sala, forma, material, grado, escalón, autor,
   // día, casilla] y lo que está en marcha [k, sala, forma, casilla, cambia, desde, material, grado, escalón, autor, día].
-  // ok, no, cam y me son salas, ticks, estaciones y personas; ca es [carta, sala]; es, un tick.
+  // ok, no, cam y me son salas, ticks, estaciones y personas; ca es [carta, sala]; es, un tick. Parte 2 (FORMAT 2): las
+  // dos filas suman al final quién la hizo a su gusto (una persona); la mudanza (k 2) guarda en `forma` el tipo de
+  // objeto y en la casilla, adónde va (lo de antes se busca por tipo: no guarda su casilla de origen).
   salas: {
     claves: ["v", "n", "h", "pz", "tr", "ok", "no", "cam", "me", "ca", "es"],
     f: (r, o) => {
-      r.filas(o.pz, [8], [], 9, "pz");
-      r.filas(o.tr, [3], [], 11, "tr");
+      r.filas(o.pz, [8], [], 10, "pz");
+      r.filas(o.tr, [3], [], 12, "tr");
     },
   },
   // De quién es cada marca (autonomía, tramo 1; `GameMap.deSistema`, sim.ts): las casillas marcadas por un sistema, en

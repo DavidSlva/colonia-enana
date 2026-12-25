@@ -319,6 +319,13 @@ export function objeto(ctx: CanvasRenderingContext2D, tipo: number, px: number, 
       ctx.fillRect(px + 3.5 * u, py + 3 * u, 5 * u, 1.5 * u);
       ctx.fillStyle = (Math.floor(time / 220) & 1) ? "#ffc060" : "#ff9a3a";
       ctx.fillRect(px + 5.2 * u, py + 1.4 * u, 1.6 * u, 1.6 * u);
+    } else if (f === 12) {
+      // Parte 2: el arcón de piedra del dormitorio.
+      ctx.fillRect(px + 2 * u, py + 5 * u, 8 * u, 5 * u);
+      ctx.fillStyle = "#d0cabe";
+      ctx.fillRect(px + 1.6 * u, py + 4.2 * u, 8.8 * u, 1.2 * u);
+      ctx.fillStyle = "#7a746a";
+      ctx.fillRect(px + 5.4 * u, py + 6.4 * u, 1.2 * u, 1.2 * u);
     } else if (f === 11) {
       ctx.fillRect(px + 1 * u, py + 4.5 * u, 10 * u, 2 * u);
       ctx.fillStyle = "#7a746a";

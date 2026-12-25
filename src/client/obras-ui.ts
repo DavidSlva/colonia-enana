@@ -78,7 +78,7 @@ export function obraHtml(o: ObraInfo, conTitulo = false): string {
   if (o.sala) {
     const sa = o.sala;
     h +=
-      `<div class="cuarto sala-eq"><p class="cuarto-nombre">🪑 <b>${esc(o.nombre)}</b> <span class="tramo tramo-${sa.tramo}">· ${esc(sa.nombre)}</span></p>` +
+      `<div class="cuarto sala-eq"><p class="cuarto-nombre">🪑 <b>${esc(sa.titulo ?? o.nombre)}</b> <span class="tramo tramo-${sa.tramo}">· ${esc(sa.nombre)}</span></p>` +
       `<ul class="family tile-facts"><li><span class="fk">${SALA_TARJETA.tiene}</span><span class="fv">${sa.tiene.map(esc).join("<br>")}</span></li>` +
       `<li><span class="fk">${SALA_TARJETA.falta}</span><span class="fv">${sa.falta.length ? sa.falta.map(esc).join("<br>") : SALA_TARJETA.completo}</span></li>` +
       `<li><span class="fk">${SALA_TARJETA.da}</span><span class="fv">${esc(sa.da)}</span></li></ul></div>`;
@@ -92,7 +92,7 @@ export function obraHtml(o: ObraInfo, conTitulo = false): string {
   else
     h +=
       `<div class="card-opts obra-opts">${mover}` +
-      (o.cava ? `<button data-act="obra" data-do="quitar" class="secondary">✕ Quitar</button>` : `<button data-act="construir" data-do="demoler" class="secondary">🗑 Demoler</button>`) +
+      (o.sinQuitar ? "" : o.cava ? `<button data-act="obra" data-do="quitar" class="secondary">✕ Quitar</button>` : `<button data-act="construir" data-do="demoler" class="secondary">🗑 Demoler</button>`) +
       `<button data-act="obra" data-do="noaqui" class="secondary">⊘ No aquí</button></div>`;
   if (o.asiNo === "poner")
     h += `<div class="card-opts obra-asino"><button data-act="obra" data-do="asino" class="secondary">${esc(ASI_NO.boton)}<span class="opt-note">${esc(ASI_NO.ayuda(ASI_NO.plural[o.tipo ?? 0] ?? ""))}</span></button></div>`;

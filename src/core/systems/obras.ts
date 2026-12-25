@@ -438,7 +438,9 @@ export interface ObraInfo {
   /** La colonia cava (cava.ts): una sala que abren solos (la tarjeta lleva ✕ Quitar en vez de Demoler). */
   cava?: boolean;
   /** Salas equipadas (systems/salas.ts): el tramo de la sala, lo que tiene, lo que le falta para digno y lo que da. */
-  sala?: { tramo: number; nombre: string; tiene: string[]; falta: string[]; da: string };
+  sala?: { tramo: number; nombre: string; tiene: string[]; falta: string[]; da: string; titulo?: string };
+  /** Salas equipadas, parte 2: la tarjeta de una sala que la cava no deja quitar (dormitorio, taller, curar, despensa). */
+  sinQuitar?: true;
 }
 
 /** El pendiente de "no hay sitio" (Pendientes): la causa y dónde mirar. */
@@ -1402,6 +1404,8 @@ export class Obras {
   luzHook: ((tiles: Int32Array) => boolean) | null = null;
   /** Salas equipadas, parte 2: dónde va un rincón de tallado nuevo en el taller cavado con su lámpara (−1: lo de siempre). */
   rinconSalaHook: (() => number) | null = null;
+  /** Salas equipadas, parte 2: la tarjeta de la sala equipada que contiene la casilla (la cama de un dormitorio). */
+  salaTarjetaHook: ((pos: number) => ObraInfo["sala"] | null) | null = null;
   columnaHook: ((i: number) => boolean) | null = null;
   /**
    * Fase 7, tramo 2 (src/core/sociedad): rango de una persona en el reparto del alba (mayor, antes). Sin gancho, todos 0.
@@ -3783,10 +3787,13 @@ export class Obras {
     const asi = ASI_NO.plural[o.tipo] ?? "";
     if (o.pide) nota = this.asiNo.has(o.tipo) ? ASI_NO.tarjeta(asi) : PIDEN.tarjeta;
     const cuarto = o.estado === ObraEstado.Hecha ? this.cuarto(pos) : null;
+    // Salas equipadas, parte 2: la cama dentro de un dormitorio (o de un cuarto de curar) cavado muestra su sala.
+    const salaEq = o.estado === ObraEstado.Hecha ? (this.salaTarjetaHook?.(pos) ?? null) : null;
     const movible = !vacia && (o.tipo === ObraTipo.Jergon || (o.estado !== ObraEstado.Hecha && !this.empezado(o)));
     return {
       ...(o.pide ? { pide: true } : {}),
       ...(cuarto ? { cuarto } : {}),
+      ...(salaEq ? { sala: salaEq } : {}),
       ...(movible ? { moverTxt: o.tipo === ObraTipo.Jergon ? MOVER.ayudaJergon : MOVER.ayudaNicho } : {}),
       asiNo: this.asiNo.has(o.tipo) ? "quitar" : "poner",
       tipo: o.tipo,

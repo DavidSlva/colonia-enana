@@ -42,7 +42,7 @@ import { People } from "../people/people";
 import { F, NUM_FACETS } from "../people/data";
 import { gradoDe6, gradoDePuntos, puntosAnimo, puntosCostumbre, suerte } from "../elaboracion/calidad";
 import { Autonomia, CALIDAD, CuartoFn, Tramo, TallerTipo } from "../../content/obras";
-import { SalaTipo } from "../../content/cava";
+import { SalaTipo, SALA_NOMBRE } from "../../content/cava";
 import {
   FORMAS, GRADOS, Grado, MATERIALES, MATERIAL_DE_MAT, MAT_PIEDRA, NUM_PTS, PTS_ANIMO, PTS_COSTUMBRE, PTS_HERR, PTS_LUGAR,
   PTS_MAT, PTS_NIVEL, PTS_SUERTE, comparaPieza, escalonDe, gradoDe, ESCALONES, Forma, FORMA_LAMPARA,
@@ -643,7 +643,7 @@ export class Salas {
       if (!s || s.t !== SalaTipo.Dormir || !salas.includes(s)) continue;
       const ps = this.piezasDe(s.id);
       if (this.tieneDe(s, ps) < this.totalDe(s) || ps.length >= PIEZAS_POR_SALA || ps.some((p) => p.suyo >= 0)) continue;
-      if (this.tareas.some((t) => t.sala === s.id)) continue;
+      if (this.tareas.some((t) => t.sala === s.id) || this.destino(s, Forma.Arcon) < 0) continue;
       best = a;
       bf = f;
     }
@@ -1395,6 +1395,11 @@ export function installSalas(sim: Sim, st: SystemsState, pf: PathFinder): Salas 
   const cv = cavaOf(sim);
   if (cv) {
     cv.comioHook = (a, s) => sa.comio(a, s);
+    if (ob) ob.salaTarjetaHook = (pos) => {
+      const s = cv.hechaEn(pos);
+      const t = s ? sa.tarjeta(s) : null;
+      return s && t ? { ...t, titulo: SALA_NOMBRE[s.t] ?? "Sala" } : null;
+    };
     cv.salaInfoHook = (s) => sa.tarjeta(s);
   }
   const au = autonomiaOf(sim);

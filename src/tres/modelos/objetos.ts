@@ -137,6 +137,12 @@ const J = juego(5, 256, {
     k.cil(0.08, 0.1, 0.5, PIEDRA, { y: 0, z: -0.3, lados: k.alto ? 8 : 5 });
     k.cil(0.17, 0.1, 0.12, 0xa8a296, { y: 0.5, z: -0.3, lados: k.alto ? 10 : 6 });
   }],
+  // Salas equipadas, parte 2: el arcón de piedra del dormitorio (caja baja con tapa más clara y una banda).
+  arconPiedra: [(k) => {
+    k.caja(0.74, 0.36, 0.42, PIEDRA, { z: -0.12 });
+    k.caja(0.78, 0.07, 0.46, 0xa8a296, { y: 0.36, z: -0.12 });
+    k.caja(0.76, 0.05, 0.02, 0xd0cabe, { y: 0.2, z: 0.1, soloAlto: true, ao: false });
+  }],
   llama: [(k) => k.cono(0.06, 0.14, 0xffb050, { ao: false, vari: 0 }), { mat: "brillo", sombra: false, max: 512 }],
   arcon: [(k) => {
     k.caja(0.76, 0.4, 0.44, MADERA, { z: -0.1 });
@@ -312,12 +318,12 @@ export function emitirObjeto(emitir: Emitir, tipo: number, x: number, y: number,
       return;
     }
     case 46: {
-      // Salas equipadas: n = tinte × 256 + forma × 8 + grado (mesa 11, banco 25, lámpara 26).
+      // Salas equipadas: n = tinte × 256 + forma × 8 + grado (mesa 11, arcón 12, banco 25, lámpara 26).
       const f = (n >> 3) & 31, g = n & 7;
       if (f === 26) {
         en(0, 0, 0, I.lamparaPiedra);
         en(0, 0.62 + (alto ? Math.sin(t * 7 + x) * 0.015 : 0), -0.3, I.llama);
-      } else en(0, 0, 0, f === 11 ? I.mesaPiedra : I.asientoPiedra);
+      } else en(0, 0, 0, f === 11 ? I.mesaPiedra : f === 12 ? I.arconPiedra : I.asientoPiedra);
       if (g >= 3 && alto && Math.sin(t * 1.5 + y) > 0.3) en(0.3, f === 11 ? 0.52 : 0.34, 0.1, I.brillo);
       return;
     }
