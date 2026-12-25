@@ -32,8 +32,8 @@ const DE_CIEN = /\b\d+ de 100\b/;
 /** En la voz del que cuenta tampoco van los niveles de oficio ("(atención 3)") ni cifras con coma ("2,5 de comida"). */
 const OFICIO = /\((?:atención|agricultura|artesanía|combate|nivel|minería|social) \d+\)/i;
 const DECIMAL = /\b\d+,\d+\b/;
-/** Una cuenta de uno en cifras ("enfermaron 1", "robó 1"): en un relato se escribe en letras. */
-const UNO_EN_CIFRA = /(?:^|[^\d.,−-])1 (?!de |%)(?=[a-záéíóúñ])/;
+/** Una cuenta de uno en cifras ("enfermaron 1", "robó 1"): en un relato se escribe en letras (el año, el nivel o el día, no). */
+const UNO_EN_CIFRA = /(?<!\b(?:año|nivel|día))(?:^|[^\d.,−-])1 (?!de |%)(?=[a-záéíóúñ])/;
 /** Los datos de desempate de un título ("«La montaña se sacude (año 3)»"): solo el título. */
 const TITULO_CON_DATOS = /«[^«»]*\((?:[^()«»]*?, )?(?:(?:primavera|verano|otoño|invierno) del )?año \d+\)(?: · \d+)?»/;
 /** Lo que el código no llenó. */

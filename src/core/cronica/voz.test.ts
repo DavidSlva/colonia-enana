@@ -214,6 +214,7 @@ describe("una sola voz: la revisión encuentra lo que rompe la voz", () => {
     expect(reglas("Vieron lo que tenemos (riqueza 3641).", "barra")).toContain("numero");
     expect(reglas("Gojok volvió a entrar en la colonia (vez 4).")).toContain("numero");
     expect(reglas("Terminó el mal: enfermaron 1 y nadie murió.")).toContain("numero");
+    expect(reglas("El mal de tripa del año 1 empezó con Ingo.")).toEqual([]); // el año, el nivel o el día van en cifras
     expect(reglas("En el año 3 llegaron unos 30 viajeros.")).toEqual([]);
   });
 
