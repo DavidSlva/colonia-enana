@@ -24,17 +24,20 @@ import { dibujarRuinas } from "./world/ruinas-mapa";
 /**
  * Versión del generador del mapa local. 1: fase 4 con ruido en flotantes y Math.sin en el río; 2: ruido entero
  * (AUD4-11); 3: las ruinas de la historia previa (fase 8b, `site.ruinas`, world/ruinas-mapa.ts); 4: lo hondo debajo del
- * nivel 10 (fase 6c-3, `mapaBase` de worldgen-hondo.ts; un mapa de 10 niveles o menos es el de la 3). Sin `site.ruinas` la
+ * nivel 10 (fase 6c-3, `mapaBase` de worldgen-hondo.ts; un mapa de 10 niveles o menos es el de la 3); 5: lo hondo según la
+ * celda del mundo (cuántas cavernas hondas, 6c-3 tajada 3) y la tierra de afuera de un mapa crecido a lo ancho
+ * (marco/afuera.ts, `mapaBaseAncho`). Sin `site.ruinas` la
  * 3 da exactamente el mapa de la 2, así que el guardado las trata como el mismo generador (`MISMO_GEN`). El guardado v5 la anota: con otra versión, los materiales se rehacen con este generador y se corrigen
  * según el tipo de casilla guardado (`repairMaterials`).
  */
-export const LOCAL_GEN_VERSION = 4;
+export const LOCAL_GEN_VERSION = 5;
 /**
  * Versiones del generador que dan el mismo mapa que la actual para un lugar sin ruinas (las partidas de antes). La 4
  * (fase 6c-3, "el fondo se abre al bajar") genera los niveles de debajo del 10 con lo hondo de 10f
- * (worldgen-hondo.ts, `mapaBase`); hasta el nivel 10 es la 3 sin cambios.
+ * (worldgen-hondo.ts, `mapaBase`); hasta el nivel 10 es la 3 sin cambios. La 5 cambia solo lo hondo de un lugar con
+ * celda del mundo (y lo de afuera de un mapa crecido): `mapaBase` recibe la versión guardada.
  */
-export const MISMO_GEN: readonly number[] = [2, 3, 4];
+export const MISMO_GEN: readonly number[] = [2, 3, 4, 5];
 
 /** Superficie según el bioma. Densidades por casilla; bosquecillos por cada 1024 casillas de la superficie. */
 interface BiomeDef {

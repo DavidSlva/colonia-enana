@@ -53,10 +53,28 @@ export interface GenHondo {
   w: number;
   h: number;
   d: number;
+  /**
+   * Fase 6c-3, tajada 3 (punto 3 de "Lo que queda de 10f"): cuántos estratos de cavernas tiene la celda del mundo
+   * (`site.cavernDepths`, 0 a 3), que deciden también lo hondo: 0, roca maciza; 1, la caverna media; 2, la media y la
+   * honda; 3, las dos más abiertas. −1 = sin celda (partida sin mundo, mapas de prueba) o generador de antes de la 5: las
+   * dos, como siempre.
+   */
+  cav: number;
 }
 
-export function genHondo(w: number, h: number, d: number, seed: number, site: SiteParams = DEFAULT_SITE): GenHondo {
-  return { semilla: semillaMapa(seed, site), site, mar: marDe(site), w, h, d };
+/** Estratos de cavernas de la celda que cuentan para lo hondo (−1 = sin celda o generador viejo: las dos cavernas). */
+export function cavernasHondas(site: SiteParams, gen = LOCAL_GEN_VERSION): number {
+  return gen >= 5 && site.worldX >= 0 ? Math.min(3, site.cavernDepths.length) : -1;
+}
+
+export function genHondo(w: number, h: number, d: number, seed: number, site: SiteParams = DEFAULT_SITE, gen = LOCAL_GEN_VERSION): GenHondo {
+  return { semilla: semillaMapa(seed, site), site, mar: marDe(site), w, h, d, cav: cavernasHondas(site, gen) };
+}
+
+/** Si la celda tiene la caverna de esa capa (la alta sale de worldgen.ts, no de aquí). */
+function hayCaverna(capa: Capa, g: GenHondo): boolean {
+  if (g.cav < 0) return true;
+  return capa === "caverna_media" ? g.cav >= 1 : capa === "caverna_honda" ? g.cav >= 2 : true;
 }
 
 /** Cuán abierta está la caverna en el nivel z: 0 = nada; más cerca del nivel central, más abierta (umbral 0..2550). */
@@ -67,7 +85,8 @@ function umbralCaverna(capa: Capa, z: number, g: GenHondo): number {
   const lejos = Math.abs(z - centro);
   // Umbral del ruido (2 octavas, 0..2550): bajo = más abierto. Honda: ~50 % en el centro; media: ~35 %.
   const base = capa === "caverna_honda" ? 1250 : capa === "caverna_media" ? 1420 : 1500;
-  return base + lejos * 110;
+  // Una celda con tres estratos tiene lo hondo más hueco (6c-3, tajada 3).
+  return base + lejos * 110 - (g.cav >= 3 ? 80 : 0);
 }
 
 /**
@@ -90,7 +109,7 @@ export function casillaHonda(g: GenHondo, x: number, y: number, z: number): [Til
   }
   const roca = rocaDe(capa, g.site.geology);
   const borde = x === 0 || y === 0 || x === g.w - 1 || y === g.h - 1;
-  if (esCaverna(capa) && !borde) {
+  if (esCaverna(capa) && !borde && hayCaverna(capa, g)) {
     const salt = hash3(s, 24, z, 0x510e527f);
     const n = valueNoise(salt, z, x, y, 11) * 7 + valueNoise(salt ^ 0x68e31da4, z, x, y, 4) * 3;
     const umbral = umbralCaverna(capa, z, g);
@@ -123,14 +142,14 @@ export function generarBloqueHondo(m: GameMap, g: GenHondo, x0: number, y0: numb
  * Mapa entero con lo hondo: los NIVELES_HOY de arriba como hoy y el resto por capa. Para las pruebas (un mapa de
  * prueba hondo, p. ej. 64 × 64 × 56) y, cuando llegue la 6c-3, como referencia de su generador por bloque.
  */
-export function generarMapaHondo(w: number, h: number, d: number, seed: number, site: SiteParams = DEFAULT_SITE): GameMap {
+export function generarMapaHondo(w: number, h: number, d: number, seed: number, site: SiteParams = DEFAULT_SITE, gen = LOCAL_GEN_VERSION): GameMap {
   const arriba = generateMap(w, h, Math.min(d, NIVELES_HOY), seed, site);
   if (d <= NIVELES_HOY) return arriba;
   const m = new GameMap(w, h, d);
   m.cover = arriba.cover;
   m.tiles.set(arriba.tiles);
   m.mats.set(arriba.mats);
-  const g = genHondo(w, h, d, seed, site);
+  const g = genHondo(w, h, d, seed, site, gen);
   for (let z = NIVELES_HOY; z < d; z++) generarBloqueHondo(m, g, 0, 0, w, h, z);
   return m;
 }
@@ -140,5 +159,5 @@ export function generarMapaHondo(w: number, h: number, d: number, seed: number, 
  * NIVELES_HOY niveles, o con un generador de antes de la 4, el de siempre (`generateMap`); con más, lo hondo.
  */
 export function mapaBase(w: number, h: number, d: number, seed: number, site: SiteParams = DEFAULT_SITE, gen = LOCAL_GEN_VERSION): GameMap {
-  return d <= NIVELES_HOY || gen < 4 ? generateMap(w, h, d, seed, site) : generarMapaHondo(w, h, d, seed, site);
+  return d <= NIVELES_HOY || gen < 4 ? generateMap(w, h, d, seed, site) : generarMapaHondo(w, h, d, seed, site, gen);
 }
