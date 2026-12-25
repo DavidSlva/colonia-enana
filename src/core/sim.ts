@@ -104,6 +104,8 @@ export type Command =
   | { type: "encargo"; f: number; mat: number; para: number; mejor: boolean; quitar?: number }
   /** Fase 6a: el ajuste "¿Cuánto hacen solos?" (0 preguntan todo, 1 lo básico solos, 2 hacen mucho). */
   | { type: "autonomia"; nivel: number }
+  /** Autonomía, tramo 4: la hoja "Lo que falta": parar, soltar o subir una fila (systems/autonomia.ts). */
+  | { type: "falta"; act: "parar" | "soltar" | "primero"; fila: string }
   /**
    * Fase 6e, brasa dormida (systems/vista.ts): `luz` = la hoguera en `pos` (índice 3D) alumbra entera toda la noche
    * (gasta más); false = de noche duerme con la brasa tapada. `todas`: lo mismo para todas las hogueras.

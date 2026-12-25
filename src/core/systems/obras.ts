@@ -2283,6 +2283,7 @@ export class Obras {
 
   /** Crea los fantasmas del día: a cada hogar que pidió, la mejor candidata que le cabe (con tope). */
   private crear(v: Vuelta, parte: number): void {
+    if (this.paradoHook?.()) return; // tramo 4: Dormir parada
     const sim = this.sim;
     const ag = sim.agents;
     const day = Math.floor(sim.tick / TICKS_PER_DAY);
@@ -2681,6 +2682,8 @@ export class Obras {
       if (this.pisada(hog) >= 0 || sim.map.tiles[hog.pos] !== Tile.Open) this.quitarObra(hog);
       else if (!hog.pide) this.armarHoguera();
     }
+    const parado = this.paradoHook?.() ?? false;
+    if (parado) this.soltarCamas();
     for (let k = this.obras.length - 1; k >= 0; k--) {
       const o = this.obras[k];
       if (!this.valida(o)) {
@@ -2691,6 +2694,7 @@ export class Obras {
       }
       if (o.estado === ObraEstado.Hecha || o.pide) continue;
       if (o.estado === ObraEstado.Fantasma && sim.tick < o.inicio) continue;
+      if (parado) continue; // tramo 4: Dormir parada (sus trabajos ya se cancelaron al pararla)
       let target = o.pos;
       if (o.tipo === ObraTipo.Nicho) {
         let cavan = false;
@@ -4055,6 +4059,27 @@ export class Obras {
   zonasHook: ZonasObras | null = null;
   /** La colonia cava sola (cava.ts, decisión "La colonia baja y abre sus salas"): tarjeta, Quitar, No aquí, Así no y el fantasma de sus salas. No se guarda. */
   cavaHook: CavaObras | null = null;
+  /** Autonomía, tramo 4 (lo pone systems/autonomia.ts): la fila Dormir está parada (no se tienden jergones ni nichos). */
+  paradoHook: (() => boolean) | null = null;
+
+  /** Tramo 4, Parar Dormir: cancela ya los trabajos de los jergones y nichos sin terminar (lo hecho queda). */
+  soltarCamas(): void {
+    const jobs = this.st.jobs;
+    for (const o of this.obras) {
+      if (o.estado === ObraEstado.Hecha) continue;
+      for (const t of this.tilesOf(o)) {
+        const id = jobs.jobAt[t];
+        if (id >= 0 && (jobs.kind[id] === JOB_JERGON || jobs.kind[id] === JOB_NICHO)) cancelJob(this.sim, this.st, id);
+      }
+    }
+  }
+
+  /** Las casillas de los jergones y nichos sin terminar (la fila Dormir de la hoja "Lo que falta"). */
+  camasEnObra(): number[] {
+    const out: number[] = [];
+    for (const o of this.obras) if (o.estado !== ObraEstado.Hecha && !o.pide) for (const t of this.tilesOf(o)) out.push(t);
+    return out;
+  }
 
   /**
    * La colonia cava (cava.ts): el jergón hecho de `pos` pasa a `to` (el dormitorio que abrieron bajo la roca); quien
