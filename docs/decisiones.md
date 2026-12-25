@@ -4677,3 +4677,15 @@ El salto del desierto entra con `caos-a` (dfa8965, «Un juego desquiciado»). Pe
 **Por qué.** Cimiento 19 (lo nuevo se ve: cada estado con su silueta, su luz y su movimiento), cimiento 2 (en el celular, un chip y un panel, nada que tape el mapa) y cimiento 20 (avisos y causas: la barra del rayo siempre con su causa en palabras). Lo que frustra en RimWorld (el apagón que se descubre tarde) se ataca con el chip siempre a la vista; lo que falta en DF (ver qué le falta a cada parte de la ciudad) es la lente.
 
 **Deuda.** El mojón en el mapa (cuando la ciudad tomada pueda mirarse), el tren que se mueve por la red, los cables (no hay: barrios enteros), el trazo con el dedo de la línea de vapor desde la pantalla (la orden `trazar` existe; falta su herramienta), la nube de gas de la galería, el humo propio de cada fábrica, el 2D de respaldo (congelado). El texto del humo de 11b dice "de el barrio 2" (su tarjeta usa el número del cuadro): lo arregla 11b.
+
+## 2026-12-25 · Enanos que trabajan solos: David aprueba el diseño de la autonomía
+
+**Duda:** David pidió (25 dic): *"Quiero que los enanos sean mas independientes tambien, que siempre estén trabajando, construyendo, minando, plantando si es necesario, construyendo, bajando, etc etc / Quiero que elaboramos un avanzado sistema de autonomía que deberíamos diseñar primero"*. El diseño se armó aparte (Claude Doc "Colonia Enana: enanos que trabajan solos") y David lo aprobó: *"Sí, pásalo a desarrollo"*, con Máxima libertad.
+
+**Lo que hacen los otros juegos:** RimWorld ordena con prioridades 1–4 pero no decide qué falta (mods como Colony Manager ponen metas por recurso); en Dwarf Fortress lo suplen herramientas de la comunidad (autofarm, idle-crafting). En ambos el descanso pesa: sin él caen el ánimo y la vida social.
+
+**Decidido (las siete recomendaciones del Doc):** cuarto nivel "Máxima libertad" (valor 3, al final) que elige el jugador; partidas nuevas en "Hacen mucho"; en Máxima libertad siguen siendo del jugador guerra y paz, paso de era, otra ciudad y leyes (por carta), comer la semilla y cavar hacia el agua, y derribar o mover lo suyo; las obras grandes toman unas cuatro veces más trabajo; trabajan unas 3 de cada 4 horas despiertos y el rato libre se respeta en todos los niveles; sin jugador suelen pasar el primer año en calmo y clásico y nunca cambian de era solos; ocurrencias propuestas en calmo, sin daño en clásico, pueden salir mal en Desquiciado.
+
+**Cambia:** los cimientos 13 (nuevo punto (h): minas y siembra para comer ya no son solo del jugador) y 20 (plantar para comer, solos desde Hacen mucho), y la regla de que templos, murallas y barrios son siempre del jugador (solo en Máxima libertad). Diseño completo y tramos 1 a 9 en diseno.md, "Enanos que trabajan solos (autonomía)".
+
+**Por qué:** hoy pasan ~7 de cada 10 horas sin hacer nada porque la lista de trabajos se acaba; el cimiento 17 (poco toque) pide que lo cotidiano se resuelva solo.

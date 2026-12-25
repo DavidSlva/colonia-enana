@@ -6756,3 +6756,324 @@ Estas decisiones cambian el diseño de fondo y son tuyas; la propuesta de arriba
 **Magia y dioses** (23 de diciembre de 2026). Leídas: RimWorld Wiki, [Psycasts](https://rimworldwiki.com/wiki/Psycasts) y [Anomaly](https://rimworldwiki.com/wiki/Anomaly); PC Gamer, [Tarn Adams sobre el sistema de magia](https://www.pcgamer.com/dwarf-fortress-creator-tarn-adams-talks-about-simulating-the-most-complex-magic-system-ever) y [la actualización de mito y magia](https://www.pcgamer.com/games/sim/holy-crap-its-happening-dwarf-fortress-gets-its-first-myth-and-magic-update-later-this-year-bringing-each-players-world-its-own-procedural-magic-system/). La wiki de Dwarf Fortress respondió 429 (demasiados pedidos): lo de dioses, templos, profanación, vampiros, licántropos, nigromantes y artefactos sale de lo que ya sabíamos y de las páginas citadas en la fase 3 ([deidades](https://dwarffortresswiki.org/Deity), [templos](https://dwarffortresswiki.org/Temple), [criaturas nocturnas](https://dwarffortresswiki.org/Night_creature)).
 
 **Enfermería y zonas** (23 de diciembre de 2026). Leídas: RimWorld Wiki, [Medicine](https://rimworldwiki.com/wiki/Medicine), [Doctoring](https://rimworldwiki.com/wiki/Doctoring) y [Zones](https://rimworldwiki.com/wiki/Zones). La wiki de Dwarf Fortress respondió 429 en [Hospital](https://dwarffortresswiki.org/Hospital) y [Health care](https://dwarffortresswiki.org/index.php/Talk:Health_care); se usaron los fragmentos de una búsqueda sobre esas páginas, [Bone doctor](https://dwarffortresswiki.org/index.php/Bone_doctor) y [Cast](https://dwarffortresswiki.org/index.php/Cast).
+
+
+## Enanos que trabajan solos (autonomía)
+
+*Diseño aprobado por David el 25 de diciembre de 2026 ("Sí, pásalo a desarrollo"), con las siete recomendaciones de "Lo que decides tú". Copiado del Claude Doc "Colonia Enana: enanos que trabajan solos" (https://claude.ai/artifact/Qht8NWQUXaordgTtiTZzUm); los gráficos y diagramas del Doc no se copian. Código leído en e212174. Cambia los cimientos 13 (h) y 20.*
+
+Hoy los enanos pasan unas 7 de cada 10 horas sin hacer nada, porque nadie les da trabajo. Este diseño hace que la colonia se lo dé a sí misma. En su nivel más alto, Máxima libertad, también levantan solos murallas, templos, grandes salas y máquinas.
+
+### La idea
+
+- **Lo que falta:** la colonia lleva una lista corta de lo que necesita (comer, beber, dormir, materiales, defensa, crecer). Cuando algo baja de su meta, abre una obra y dice por qué.
+- **La obra larga:** cuando no falta nada, las manos libres van a una obra grande que ellos proponen cada estación.
+- **El puesto del día:** cada enano recibe uno según su oficio y su carácter. Trabaja unas 3 de cada 4 horas que está despierto, y en el resto hace algo que se ve.
+
+La meta es que nadie vuelva a aparecer “Sin hacer nada”. Para eso se mueve un límite que habías puesto antes: plantar, sacar piedra y picar vetas dejan de ser solo tuyos. En Máxima libertad, las obras grandes tampoco lo son.
+
+### Lo que decides tú
+
+1. **¿Agrego un cuarto nivel, “Máxima libertad”?** Recomiendo que sí. Así tienes lo que pediste con un toque, y “Hacen mucho” sigue preguntándote lo importante.
+2. **¿Qué queda tuyo en Máxima libertad?** Recomiendo solo cinco cosas: la guerra, el paso de era, fundar otra ciudad y las leyes, lo que puede matar a la colonia en días, y derribar lo tuyo.
+3. **¿Las obras grandes pueden tomar más trabajo?** Recomiendo unas cuatro veces más que hoy. Al ritmo actual, 4 de 7 colonias terminaron 18 obras grandes en un mes y volvieron a quedarse quietas.
+4. **¿Con qué ajuste empieza una partida nueva?** Recomiendo “Hacen mucho”, y que Máxima libertad la elijas tú. Hoy empieza en “Lo básico solos”.
+5. **¿Cuánto descansan?** Recomiendo que trabajen 3 de cada 4 horas despiertos. Si no paran nunca, se quedan sin charlas, rezos ni ideas nuevas, y con las charlas se van las parejas y los hijos.
+6. **¿Una colonia sin jugador debe sobrevivir?** Recomiendo que pase el primer año casi siempre en calmo y clásico. Solo en Máxima libertad también prospera, y nunca cambia de era sola. En Desquiciado puede caer.
+7. **¿Pueden tener ocurrencias?** Alguien con carácter empieza algo sin preguntar. Recomiendo que en calmo solo lo proponga, que en clásico lo haga sin daño y que en Desquiciado le pueda salir mal.
+
+### Máxima libertad
+
+En este nivel nadie te pide permiso para construir. Eligen, hacen y terminan obras grandes por todo el terreno, y tú ves cómo cambia la montaña.
+
+#### Qué construyen en cada era
+
+| Era | Afuera | Adentro |
+| --- | --- | --- |
+| Piedra Viva | Plaza de losas alrededor del fuego, caminos al agua y al bosque, huertos por todo el valle, muro de piedra, monumento a los caídos | Gran sala con columnas, comedor, galerías para explorar, cementerio, paredes grabadas |
+| Asentamiento | Muralla con puerta, casas de piedra, corral, pozo, acequia, cisterna | Templo, cocina con horno, despensa honda, talleres, gran cuarto de curar |
+| Bronce y Runas | Carboneras, hornos de fundir, rampas y caminos para carros, primera torre | Taller del metal, archivo de tablillas, santuario hondo, mina de cobre y estaño |
+| Hierro y Reinos | Muro con almenas y torre, rueda del agua, molino, presa, puente | Acueducto, herrería, salas de los gremios, barrio de viviendas |
+| Gremios, Pólvora e Imprenta | Molino de viento, horno alto, mercado, compuertas | Casa de estudio, bombas para sacar agua, galerías abiertas con pólvora |
+| Vapor y Rayo | Fábricas, vías de tren, gran rueda, represa con luz | Máquinas de vapor, barrios con fuente y escuela, luz y ventiladores |
+| Estrellas Profundas | Entradas selladas | Planta de aire, tanques de agua y cultivo, el sol de abajo |
+
+Casi todo existe ya en el juego, pero hoy lo ordenas tú. Falta crear columnas que sostengan el techo, casas con techo en la superficie, monumentos, puentes y una torre suelta. También una muralla que rodee todo: hoy el muro con almenas solo cubre una entrada.
+
+#### Quién la empuja y dónde la pone
+
+| Motivo | Quién la pide | Qué hacen | Dónde |
+| --- | --- | --- | --- |
+| Miedo | La guardia o quien perdió a alguien | Muralla, torre, puerta | En el paso por donde llegaron |
+| Fe | Los creyentes de un dios | Templo, santuario | Donde pasó el milagro, lejos del ruido |
+| Orgullo | El líder, un vanidoso o un artista | Gran sala, monumento, grabados | En el centro, donde todos pasan |
+| Duelo | La familia del muerto | Tumba, monumento | Junto al cementerio |
+| Oficio | El mejor artesano o su gremio | Taller, horno, molino, camino | Cerca de su material |
+| Familia | Una pareja con hijos | Casa o dormitorio propio | Cerca de los suyos |
+| Curiosidad | Un aventurero | Galería, mirador, puente | Hacia lo que nadie ha visto |
+
+#### Cómo la llevan hasta el final
+
+1. **Eligen:** compiten hasta tres ideas y gana la que tiene más gente detrás. Trabajan en una obra por cada 3 o 4 adultos.
+2. **Buscan el lugar:** tienen que poder llegar, no pisa nada tuyo, no corta caminos y nadie queda encerrado.
+3. **Avisan:** se ve el dibujo punteado un día antes, con el nombre de quien la quiere y por qué.
+4. **Avanzan por etapas:** base, cuerpo, terminaciones y grabado. Cada etapa ya sirve, así que una obra a medias no estorba.
+5. **La terminan:** le ponen nombre, queda en la crónica y se juntan a celebrarla. Después eligen otra.
+
+Si falta comida o atacan, la obra espera. Si pasan tres días sin avanzar, cambian el lugar o la dejan, y la ficha dice por qué. En Desquiciado, dos grupos pueden pelearse por el mismo lugar y dejar una ruina.
+
+#### Lo que sigue siendo tuyo
+
+- **Empezar una guerra o firmar la paz:** arriesga a todos y no se deshace. Defenderse sí lo hacen solos.
+- **Pasar de era:** cambia todo el juego.
+- **Fundar otra ciudad y las leyes:** se va gente para siempre o cambia cómo viven. Te lo piden por carta.
+- **Comer la semilla y cavar hacia el agua:** pueden matar a la colonia en días.
+- **Derribar o mover lo que hiciste tú:** lo tuyo no se toca.
+
+#### Cómo la miras, la paras y la deshaces
+
+- **Ver:** la hoja “Lo que falta” suma cada obra grande, quién la pidió y en qué etapa va. Un toque te lleva al lugar.
+- **Parar:** queda como está hasta que la sueltes.
+- **Deshacer:** la desarman ellos y vuelve la mitad de la piedra o más. Lo cavado se puede rellenar con muro.
+- **Proteger un lugar:** “Aquí no” sigue mandando, también en este nivel.
+- **Bajar el nivel:** terminan la etapa en la que van y no empiezan otra sin preguntarte.
+
+#### ¿Llena el día?
+
+*Chart: Las obras grandes llenan el primer año, pero todavía no el segundo (Partidas simuladas el 25 de diciembre · 7 enanos al empezar, clásico, 2 años · promedio de las 7 colonias que sobrevivieron, de 8)*
+
+De cada 100 horas despiertos, cuántas trabajan\
+Meta: 60\
+Termina el primer año\
+18 obras, al ritmo de hoy\
+Más obras, con 4 veces más trabajo
+
+Probé una versión rústica con plaza, muralla, caminos, torre, casas y grandes salas. Mientras hay obras, trabajan. El problema es que las acaban muy rápido: levantaron una muralla de 140 casillas en menos de tres días.
+
+Con más obras y cuatro veces más trabajo en cada una, el primer año trabajaron 64 de cada 100 horas despiertos. El segundo bajaron a 30, en parte porque mi prueba repetía casas y se trababa en lugares sin acceso. Por eso las obras tienen que renovarse con las eras y los motivos, y falta comprobar el segundo año.
+
+- **Hambre:** 7 de 8 colonias llegaron a los dos años. La octava murió de hambre el día 27 en un lugar muy duro, antes de terminar ninguna obra.
+- **Derrumbes:** hubo 20 en esas 7 colonias, cada uno con un herido grave. El juego suma todo el suelo abierto y no reconoce columnas. Hay que cambiar eso antes de dejarlos cavar en grande.
+- **Descanso:** las ganas de distraerse bajaron cerca del límite en algunas colonias. El rato libre también se respeta en este nivel.
+
+### Por qué hoy se quedan quietos
+
+*Chart: Cubrir lo necesario no llena el día: 2 de cada 3 horas siguen vacías (Partidas simuladas el 24 de diciembre con el código de ese día · 7 enanos al empezar, clásico, 8 semillas · % de todo el tiempo de los adultos)*
+
+Cuando un enano está libre, casi siempre es porque la lista de trabajos está vacía. Encontré cinco causas:
+
+1. **La lista se acaba:** solo abren la bajada y unas pocas salas, y cuando están listas no piden nada más. El propio juego te lo pasa a ti: “7 colonos sin trabajo: marca qué excavar”.
+2. **Nadie planta:** el huerto solo lo pones tú. Sin órdenes, 5 de 8 colonias murieron de hambre antes de cumplir un año (60 días).
+3. **La comida los traba:** en primavera juntan hongos hasta tener para un día y medio, pero para cavar sus salas piden tener para tres.
+4. **Una marca tuya los congela:** si marcas una casilla que nadie alcanza, dejan de cavar lo suyo. Con una sola marca así no abrieron ninguna sala en 30 días; sin ella abrieron de 6 a 9.
+5. **Su vida no se ve:** en esos ratos algunos rezan, charlan o tallan una figurita, pero la ficha dice “Sin hacer nada”.
+
+Las dos pruebas muestran el problema de fondo. Atender lo necesario ocupa menos de una de cada diez horas. Excavar sin tope sí los ocupa, pero vaciaron entre 1.600 y 3.800 casillas en un año. Por eso hace falta la obra larga.
+
+### Cómo decide la colonia
+
+*Diagram: Siempre hay algo que hacer: lo que falta o la obra larga (Cómo decide la colonia cada día)*
+
+Cuentas del día · comida, camas, piedra, agua, peligro\
+¿Falta algo?\
+sí\
+no\
+Obra con su causa · se ve un día antes, se puede quitar\
+Obra larga · una por estación, propuesta por ellos\
+Puesto del día para cada enano · según oficio, carácter y tus prioridades\
+Trabajan y descansan · al día siguiente, cuentas de nuevo
+
+La colonia revisa sus cuentas una vez al día, y también cuando pasa algo grave. Atiende primero lo que está más arriba en esta tabla:
+
+| Falta | Se activa cuando | Qué hacen solos |
+| --- | --- | --- |
+| Comer | Hay menos de 6 días guardados, o los huertos dan menos de lo que comen | Juntan, cazan y pescan; plantan cerca del agua o más abajo |
+| Beber | Un tercio tiene sed o no hay agua a mano | Abren un camino seguro al agua |
+| Dormir | Alguien duerme afuera o quedan menos de 2 camas libres | Tienden jergones y abren dormitorios |
+| Materiales | Falta piedra, leña o herramientas para lo que viene | Abren una cantera, tallan y juntan leña |
+| Defensa | Se sabe de una amenaza | Lo que ya hacen hoy: mojón, poste y cartas para lo demás |
+| Crecer | El nivel se llenó | Bajan uno más |
+
+#### La obra larga
+
+Es lo que llena el día cuando no falta nada. Cada estación llega una carta que no pausa el juego: “¿En qué ponemos las manos libres?”, con tres opciones y quién quiere cada una. Si no contestas, eligen ellos.
+
+- **Terminar las salas:** losas, paredes pulidas y grabados con su historia. Terminar bien una sala toma unas diez veces más trabajo que cavarla, y no vacía la montaña.
+- **La Gran Sala:** una sala con columnas, distinta en cada era.
+- **Galería de exploración:** un pasillo angosto para ver qué hay más allá.
+- **Pasillos y caminos:** ensanchar los pasos donde se chocan y allanar caminos.
+
+Esta es la parte más incierta del diseño. Los enanos trabajan rápido y una colonia chica termina sus obras en pocas semanas. Por eso propongo que las obras grandes tomen unas cuatro veces más trabajo, y no inventar tareas falsas.
+
+### Cómo decide cada enano
+
+Cada día la colonia reparte puestos: comida, cantera, obras, oficio o guardia. Le toca a quien mejor calza por oficio, carácter y cercanía. Tus prioridades de 📋 mandan siempre, y un oficio apagado nunca se asigna.
+
+- **Laborioso o perezoso:** el laborioso descansa cerca de 1 de cada 10 horas despierto; el perezoso, 1 de cada 3.
+- **Curioso o aventurero:** prefiere la galería y las ruinas.
+- **Soñador o esteta:** prefiere pulir y grabar.
+- **Ordenado:** repara lo roto antes de empezar algo nuevo.
+- **Gregario o solitario:** uno va donde ya hay gente y el otro busca el frente vacío.
+- **Terco:** termina lo que empezó aunque cambie el puesto.
+
+**El rato libre** es el último tramo antes de dormir. Ahí charlan en el comedor, rezan, enseñan, indagan una idea, tallan una figurita, juegan con los niños o visitan una tumba. La ficha dice cuál, y se los ve caminar hasta el lugar. Hambre, fuego, heridos o un ataque lo cortan.
+
+Los niños no trabajan. Quien está herido o en crisis tampoco.
+
+### Qué hacen solos y qué sigue siendo tuyo
+
+| Cosa | Hoy | Hacen mucho | Máxima libertad |
+| --- | --- | --- | --- |
+| Plantar para comer | Tú | Solos | Solos |
+| Otro cultivo o plantar de más | Tú | Tú | Solos |
+| Sacar piedra | Tú | Solos, con tope | Solos, lo que pida la obra |
+| Picar mena | Tú | Solos, si se ve y sirve | Solos, también la buscan |
+| Bajar de nivel | Solos | Solos | Solos |
+| Losas, pulir y grabar | Tú | Solos | Solos |
+| Gran sala o mina larga | Tú | Carta | Solos |
+| Abrir una caverna | Tú | Carta | Solos; en calmo, carta |
+| Pozo, corral, puerta, otra hoguera | Tú o carta | Igual | Solos |
+| Casas, caminos, muralla, templo | Tú | Tú | Solos |
+| Máquinas y barrios | Tú | Tú | Solos |
+| Expedición, otra ciudad, leyes | Tú | Tú | Te lo piden por carta |
+| Guerra y paso de era | Tú | Tú | Tú |
+| Comer la semilla, cavar hacia el agua | Tú | Tú | Tú |
+| Derribar o mover lo tuyo | Tú | Tú | Tú |
+
+El ajuste “¿Cuánto hacen solos?” pasa de tres a cuatro niveles:
+
+- **Preguntan todo:** cada obra espera tu sí, salvo reparar, enterrar y la primera bajada.
+- **Lo básico solos:** comer, beber, dormir y materiales.
+- **Hacen mucho:** además, vetas, obra larga y ocurrencias.
+- **Máxima libertad:** además, obras grandes por todo el terreno, sin preguntar.
+
+Esto cambia dos bases escritas del juego: la 13, que dejaba las minas para ti, y la 20, que te dejaba decidir qué y dónde sembrar. También cambia la regla de que templos, murallas y barrios los decides siempre tú, pero solo en Máxima libertad. Si lo apruebas, se corrigen primero ahí.
+
+### Cómo se ve y se frena desde el celular
+
+*Diagram: La hoja Lo que falta en el celular (Boceto de la hoja, con datos de ejemplo)*
+
+Lo que falta\
+Preguntan todo · Lo básico · Hacen mucho · Máxima libertad\
+🍄 Comer: hay para 2 días · Plantan 12 casillas junto a la charca · 3 manos · Ver · Primero · Parar\
+🪨 Piedra: 14 de 60 · Abren una cantera en el nivel −1 · 2 manos · Ver · Primero · Parar\
+🧱 Obra grande: la muralla del paso · La pidió Mirta por el ataque · etapa 2 de 4 · Ver · Cambiar · Parar\
+Camas, agua y defensa: bien
+
+- **Dónde se abre:** en el ícono de obras que ya está en la barra. No hay botones nuevos sobre el mapa.
+- **Primero** sube esa fila en la lista. **Parar** la detiene hasta que la sueltes; lo que ya cavaron queda.
+- **La ficha de cada enano** dice qué hace y por qué: “Pica en la cantera: a la colonia le faltan 46 piedras y es su mejor minero”.
+- **Un aviso al día** resume lo que empezaron, y al volver al juego ves lo que hicieron.
+- **El aviso “7 colonos sin trabajo”** desaparece. En Pendientes solo entra lo que de verdad necesita que decidas.
+- **En el mapa** siguen el dibujo punteado un día antes, Quitar, Mover, No aquí y Así no.
+
+### Cómo evita daños
+
+| Riesgo | Freno |
+| --- | --- |
+| Hambre | La comida siempre va primero. Con hambre se detiene toda obra que no sirva para comer |
+| Quedarse sin semilla | La semilla para volver a sembrar no se toca |
+| Derrumbe | El juego aprende a contar columnas. Mientras no las cuente, ninguna sala ni cantera suya junta más de 24 casillas, como hoy |
+| Agua | Nunca a 2 casillas del agua ni debajo de ella, como hoy |
+| Excavar sin fin | En Hacen mucho, tope de unas 40 casillas por persona. En Máxima libertad, solo la forma de la obra y la piedra que pide, y nunca más de un cuarto de cada nivel abierto |
+| Gastar los materiales | Una obra grande solo usa lo que sobra de la reserva |
+| Dejar a alguien encerrado | Antes de poner el último muro se comprueba que quedan dos salidas |
+| Obras a medias por todos lados | Una obra por cada 3 o 4 adultos. No abren otra hasta cerrar la que tienen |
+| Trabajar hasta enfermar | El rato libre se respeta en todos los niveles |
+| Acabar con hongos o presas | Dejan matas para que rebroten y nunca cazan la última pareja |
+| Pisar lo tuyo | Tus marcas van primero, con las manos que necesiten. Una que nadie alcanza ya no frena al resto |
+| Cambiar de idea a cada rato | Empiezan cuando falta mucho y paran al llegar a la meta |
+
+### Modos y eras
+
+Las ocurrencias son la parte caótica: nacen del carácter de alguien, como mucho una por estación, y quedan en la crónica con su nombre.
+
+|  | Calmo | Clásico | Desquiciado |
+| --- | --- | --- | --- |
+| Comida que guardan | 10 días | 6 días | 3 días |
+| Ocurrencias | Las proponen | Las hacen, sin daño | Pueden salir mal |
+| Ejemplo | “Ovo quiere cavar un mirador” | Ovo cava su mirador | El mirador abre una caverna |
+| Llegan al año sin jugador (meta) | 9 de 10 | 7 de 10 | Sin meta |
+| Obras grandes en Máxima libertad | Avisan un día antes | Avisan un día antes | Avisan, y pueden pelearse por el lugar |
+
+En clásico hoy llegan al año 3 de 8. Ni en Desquiciado cavan hacia el agua por su cuenta.
+
+Con las eras cambia a quién le toca decidir:
+
+- **Piedra Viva y Asentamiento:** cada enano, como en este documento.
+- **Bronce:** entran a la lista los oficios del metal: carbón, mena, horno y carros.
+- **Hierro a Pólvora:** cada gremio lleva su propia lista y pelea por las manos. Tú marcas los barrios, salvo en Máxima libertad.
+- **Vapor en adelante:** la lista es por barrio y sigue tu plan de ciudad. Los enanos con nombre siguen teniendo puesto y ocurrencias.
+- **Ciudades dormidas:** usan la misma lista resumida, según el encargo y el carácter de su gobernador.
+
+### Tramos de desarrollo
+
+1. **Destrabar.** Se nota que siguen cavando aunque dejes una marca imposible, y la ficha dice “Rezando” o “Charlando”. Se comprueba que con esa marca abren igual de 6 a 9 salas en 30 días.
+2. **Columnas que sostienen.** Se nota que una sala grande con columnas ya no se cae. Se comprueba que una sala de 100 casillas con columnas no se derrumba y que una sin ellas sí puede caer. Va antes de la cantera, porque sus pasillos también cuentan como sala.
+3. **Comer y sacar piedra solos.** Se nota un huerto y una cantera en los primeros días. Se comprueba en 20 partidas sin órdenes: en clásico, 7 de 10 llegan al año. Van juntos: con huerto pero sin cantera se quedaron sin piedra, y 3 de 8 colonias murieron.
+4. **La hoja “Lo que falta”.** Se nota al abrirla y al tocar Parar. Se comprueba que cada causa que muestra es cierta y que Parar detiene todo lo de esa fila en menos de un segundo a velocidad normal.
+5. **Puesto del día y rato libre.** Se nota que cada uno tiene lo suyo y que los cansados se juntan antes de dormir. Se comprueba que en 100 años hay al menos tantas parejas, hijos y saberes como hoy.
+6. **La obra larga.** Se nota la carta de la estación y la base cada vez más terminada. Se comprueba que del día 30 al 120 trabajan de 60 a 75 % del tiempo despiertos, nadie dice “Sin hacer nada” y no pasan de 40 casillas cavadas por persona.
+7. **Máxima libertad en las dos primeras eras.** Se nota al elegirla: aparecen plaza, muralla, casas, templo y gran sala sin que toques nada. Se comprueba en 20 partidas de dos años que trabajan al menos 60 de cada 100 horas despiertos también el segundo año, que sobreviven igual que en Hacen mucho y que ninguna obra encierra a nadie ni pisa lo tuyo.
+8. **Ocurrencias y modos.** Se notan las historias nuevas y las peleas por un lugar. Se comprueba que en calmo nunca hacen daño y que toda la que sale mal dice su causa.
+9. **Obras grandes de las demás eras, ciudades y colonias grandes.** Se nota que un gremio o un barrio levanta su molino o su fábrica solo. Se comprueba con 500 enanos detallados y 10.000 resumidos.
+
+Los tramos 1 y 2 sirven aunque cambies el resto y pueden ir a la vez. Los tramos 4 y 5 también, después del 3. La obra larga y Máxima libertad usan el mismo motor de obras, así que no se hace dos veces.
+
+### Detalle técnico
+
+Para la sesión de desarrollo. Leído en `main`, commit `e212174`.
+
+**Dónde están las causas**
+
+- `Cava.frenada` (`systems/cava.ts`) devuelve “tuyas” con cualquier trabajo de Excavar o Escalera del jugador, sin mirar si se alcanza. Debe contar solo los alcanzables (`reach.ts`) y solo las manos que piden.
+- `FORAGE_TARGET_BY_SEASON[0]` es 1,5 días y `frenada` usa `foodLowForHunt`, que pide `HUNT_FOOD_DAYS` = 3. La recolección se detiene por debajo del mínimo que destraba la cava.
+- `planear` termina en el taller: después solo pide más dormitorios, comedores o cementerios.
+- `taskLabel` (`control.ts`) no muestra rezo, creación ni charla, que `people.ts` ya calcula en el tiempo ocioso.
+- `pending.ts`, línea 199: “sin trabajo: marca qué excavar”.
+
+**Qué se agrega y qué se reutiliza**
+
+- Un módulo nuevo, `systems/autonomia.ts`, que solo decide. Ejecutan los de siempre: `cava`, `obras`, `huertos`, `forage`, `stoneage`, `construir`, `agua-obras`, `defensa` y `elaboracion`.
+- Las cuentas ya existen: `huertos.foodPerDay`, `winterOutlook`, `foodLowForHunt`, la sed de `agua`, las camas de `obras` y las reservas de `elaboracion`. No se guardan copias.
+- El sitio del huerto sale de `planoHook`, `waterNear` y la helada somera. Es la misma regla que plantar más hondo donde la roca hiela, que ya está en desarrollo: conviene un solo evaluador.
+- **Puesto del día:** un byte por N0. En `Assigner.setMask`, el oficio del puesto vale como prioridad 1, igual que hoy `forageUrgent`. El 0 y el 1 del jugador ganan. La búsqueda no cambia.
+- **Rato libre:** empieza al pasar un cansancio entre 130 y 180 según laboriosidad, y se duerme a los 200, como hoy. No necesita estado nuevo.
+- **Obra larga:** marcas de Suelo, Pulir y Grabar, y salas de la cava. Pulir sigue pidiendo el saber “Piedra pulida”; antes de tenerlo hay losas, galería y Gran Sala.
+
+**Máxima libertad**
+
+- `Autonomia` suma un valor al final (3). Hoy `setAutonomia` rechaza lo que pasa de `Mucho`. Una partida guardada conserva el suyo.
+- Un catálogo de datos, `content/obras-grandes.ts`: era, saber, motivo, quién la pide, regla de sitio, etapas, costo en días de trabajo y órdenes que usa. Un ejecutor común lee ese catálogo y llama a lo que ya existe: `construir`, `designate`, `agua`, `carros`, `defensa`, `fuerza`, `gremios`, `metal`, `barrios`, `vapor` y `rayo`.
+- Cada marca guarda de quién es. Hoy una orden puesta por el sistema contaría como tuya y `Cava.frenada` detendría las salas.
+- La métrica `sala_mayor` suma el suelo conexo del nivel, y las columnas no la parten. El suceso `subsuelo_derrumbe` se activa desde 30 casillas. Propuesta: contar solo el suelo que queda a más de 2 pasos de roca, muro o columna.
+- Costo por obra en días de trabajo de un enano: chica 10, mediana 40, grande 150 o más. Con 7 adultos, una grande toma unas tres semanas.
+- Una marca que nadie alcanza en 2 días se quita. Una obra sin avance en 3 días cambia de sitio o se cierra con su causa.
+- La superficie es un solo nivel: una torre se dibuja alta, pero no tiene pisos por dentro.
+
+**Costo, guardado y determinismo**
+
+- Una pasada por día en tajadas: hasta 0,2 ms por tajada y 2 ms por día con 500 N0 y 10.000 N1. Sin recorrer el mapa.
+- El costo real a vigilar es la asignación con todos trabajando. En mi prueba, con 7 a 12 enanos, el tick medio pasó de unos 0,03 a 0,05 ms. Falta medirlo con 500 en `bench.html` y en el celular.
+- Bloque “autonomia” (JSON, FORMAT 1): filas paradas, orden, obra larga, puestos y vetos. Una partida vieja sin bloque conserva su ajuste y arma la lista al día siguiente.
+- Orden fijo y empates por índice. Azar solo en las ocurrencias, con su propio flujo. Guardar y seguir debe dar lo mismo que no guardar.
+- Cambia el `stateHash` de toda partida nueva. `registerSystems(sim, { autonomia: false })` debe dejar todo como hoy para las pruebas que dependen de eso.
+
+**Lo que no se agrega, por redundante**
+
+- Un botón de alto general: “Preguntan todo” y Parar ya lo cubren.
+- Otra herramienta de zonas: ya están Huerto, Aquí no, No pasar y Adentro.
+- Acarreo a mano para llenar el día: ya se descartó porque es lo que más cansa en los otros dos juegos.
+
+**Riesgo principal:** menos ocio cambia charlas, parejas, fe y saber. Ya pasó con el comedor cavado, que dejó a la colonia sin parejas. La prueba de un siglo tiene que correr en GitHub Actions antes de cerrar el tramo 5.
+
+### Qué hacen los otros juegos y límites de lo medido
+
+- **RimWorld** ordena el trabajo con [prioridades de 1 a 4](https://rimworldwiki.com/wiki/Work), pero no decide qué falta. Los jugadores se quejan de que [no hay un trabajo que nunca se acabe](https://steamcommunity.com/app/294100/discussions/0/1639794651173623337/?ctp=2) y piden [una colonia que se maneje sola](https://steamcommunity.com/app/294100/discussions/0/3199241242401323564/).
+- **Colony Manager**, un mod de RimWorld, trabaja con [metas por recurso](https://top-mods.com/mods/rimworld/gameplay/14142-colony-manager-redux.html): cuánta carne, madera o piedra tener. De ahí sale la idea de las metas.
+- **Dwarf Fortress** depende de herramientas de la comunidad como [autofarm](https://docs.dfhack.org/en/stable/docs/tools/autofarm.html), que elige qué sembrar según lo que falta, e [idle-crafting](https://docs.dfhack.org/en/stable/docs/tools/idle-crafting.html), que deja tallar en el rato libre a quien lo necesita.
+- **El descanso pesa en los dos.** En RimWorld, quien no se distrae [pierde hasta 20 de ánimo](https://rimworldwiki.com/wiki/Recreation). En Dwarf Fortress, un jugador explica así que [los enanos dejen de trabajar](https://steamcommunity.com/app/975370/discussions/0/3814033389535499713/): les falta vida social.
+
+**Lo mejor para el celular:** las metas vienen puestas y se explican en una línea, sin tablas ni mods, y el carácter de cada enano decide cómo se cumplen.
+
+**Límites:** medí 8 semillas con 7 enanos, en clásico y sin contestar cartas. Las pruebas de comida, piedra, excavación y obras grandes son versiones rústicas para comparar, no el sistema diseñado. Las obras grandes solo las probé en las primeras eras, con 7 enanos y en 4 partidas con 20. No probé templos, máquinas, guerras ni los motivos de cada enano. No medí en un teléfono. La wiki de Dwarf Fortress no se dejó leer, así que ahí usé foros y la documentación de DFHack. Los números de las tablas (6 días, 40 casillas, metas por modo) son puntos de partida para ajustar al probar.
