@@ -876,7 +876,7 @@ Un sistema diario en 24 tajadas, como la vida y el saber: cada tajada mira unos 
 
 **Ganchos:** el agua de la 6b (cuencas que se secan en el verano seco), los huertos vivos de la 6f (cultivo que mejor crece aquí, barba en lugares secos), el comercio (escasez por región, cimiento 22), las peculiaridades del lugar de los sucesos raros (rumores al elegir: pendiente) y la fundación de ciudades hijas de la 7b, que usa la misma tarjeta.
 
-**Cómo se mide:** `mapa-local.slow.test.ts` y `lugar-aprieta.test.ts`: la estrategia simple sufre exactamente en los lugares que la tarjeta marca duros y la adaptada vive en todos.
+**Cómo se mide:** `mapa-local.slow.test.ts` y `lugar-aprieta.test.ts`: la estrategia simple sufre exactamente en los lugares que la tarjeta marca duros y la adaptada vive en todos. Desde el 2026-12-25 (decisión de David, "Vamos con la 1 y la 3"; en `docs/decisiones.md`) `mapa-local.slow.test.ts` juega ocho semillas por lugar (5 y 2026, y 1, 2, 3, 4, 6 y 7 en sus partes `partes/mapa-local.mas-*`) y mide "la simple sufre donde avisa" con la suma de las ocho, con el mismo umbral: hambre o sed en la mitad de las semillas o más, o la mínima de invierno sumada de la simple en la mitad o menos de la de la adaptada; y la simple con menos que la adaptada en la suma. La adaptada, con ❄ 3, planta bajo la roca que hiela (nivel `COLD_MAX_Z + 1`), como dice la tarjeta del bancal; es la estrategia de prueba, el juego no cambia.
 
 ## RNG con semilla y determinismo
 
