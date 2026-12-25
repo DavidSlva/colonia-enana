@@ -50,7 +50,7 @@ export const HUNGRY_FRACTION = 5;
 export const FAMINE_DAYS = 3;
 const SYSTEM_OFFSET = 1031;
 const HAMBRE = (DEATH_CAUSES as readonly string[]).indexOf("hambre");
-const VIOLENT = new Set(["hambre", "sus heridas", "un accidente", "frío", "enfermedad", "sed"].map((c) => (DEATH_CAUSES as readonly string[]).indexOf(c)));
+const VIOLENT = new Set(["hambre", "sus heridas", "un accidente", "frío", "enfermedad", "sed", "falta de aire"].map((c) => (DEATH_CAUSES as readonly string[]).indexOf(c)));
 
 /** Estado guardado del sistema diario (además de los hechos). */
 interface Watch {
