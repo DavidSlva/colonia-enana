@@ -260,4 +260,6 @@ export const CAVA3 = {
   arriba: "al sol, junto al fuego",
   porComida: (dias: number) => `hay comida para ${dias === 1 ? "un día" : `${dias} días`}.`,
   porHuertos: "los huertos dan menos de lo que comen.",
+  /** La sala que esperaba al freno de la comida sin picar nada y le guardaba el sitio a la del huerto (o la cantera). */
+  porComer: "hay hambre y su lugar hace falta para comer; la vuelven a pedir cuando haya comida",
 };
