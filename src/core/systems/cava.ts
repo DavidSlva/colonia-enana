@@ -104,6 +104,9 @@ const RADIO_VANO = 16;
 /** Columnas por vez (si no alcanza, al día siguiente se piden más). */
 const COLUMNAS_MAX = 6;
 
+/** Autonomía, tramo 6: largo de la galería de exploración (si no cabe, se prueba más corta). */
+export const GALERIA_LARGO = 16;
+const GALERIA_LARGOS = [GALERIA_LARGO, 12, 8];
 /** Largo (hacia adentro desde la puerta) y ancho de cada sala; con "Hacen mucho", el dormitorio crece. */
 const MEDIDA: Readonly<Record<number, readonly [number, number]>> = {
   [SalaTipo.Dormir]: [4, 3],
@@ -115,7 +118,12 @@ const MEDIDA: Readonly<Record<number, readonly [number, number]>> = {
   // Autonomía, tramo 3: 12 casillas de huerto; la cantera, 12 de roca y su puerta (cabe donde cabe una sala chica).
   [SalaTipo.Huerto]: [4, 3],
   [SalaTipo.Cantera]: [4, 3],
+  // Autonomía, tramo 6 (systems/obras-grandes.ts): la Gran Sala y la galería de exploración.
+  [SalaTipo.GranSala]: [9, 7],
+  [SalaTipo.Galeria]: [GALERIA_LARGO, 1],
 };
+/** Autonomía, tramo 6: lo que la cava pide por la obra larga no mira el tope de 24 juntas sino el vano (o no lo deja). */
+const DE_OBRA: ReadonlySet<number> = new Set([SalaTipo.GranSala, SalaTipo.Galeria]);
 /** Autonomía, tramo 3: lo que sirve para comer sigue picándose con hambre (la sala del huerto, su bajada, la cantera). */
 const CANTERA_CHICA: readonly [number, number] = [3, 3];
 const PARA_COMER: ReadonlySet<number> = new Set([SalaTipo.Huerto, SalaTipo.Cantera]);
@@ -133,6 +141,8 @@ export interface PedidoSala {
   puesta?: (casillas: number) => void;
   /** Si hay que bajar y el nivel no tiene suelo de donde salga la bajada: lo que se cava antes ahí (la cantera). */
   antes?: () => PedidoSala | null;
+  /** Autonomía, tramo 6: la sala puesta (su id y sus casillas), para quien la pidió (el motor de obras). */
+  sala?: (id: number, celdas: readonly number[]) => void;
 }
 /** CAVA-03: ir a comer al comedor si está a lo sumo a estos pasos; un intento por agente cada COMER_REINTENTO ticks. */
 const COMER_PASOS = 40;
@@ -253,7 +263,15 @@ export class Cava {
   tuyas = 0;
   /** Autonomía, tramo 3: lo que pide `systems/autonomia.ts` (sin guardar: sale del estado de hoy al preguntar). */
   pedirSala: (() => PedidoSala | null) | null = null;
+  /**
+   * Autonomía, tramo 6: lo que pide el motor de obras (systems/obras-grandes.ts) para la obra larga: la Gran Sala o una
+   * galería. Va al final, cuando no falta nada más; nunca con lo que espera tu sí.
+   */
+  pedirObra: (() => PedidoSala | null) | null = null;
+  /** Autonomía, tramo 6: ¿espera la obra larga? (sus salas no marcan nuevas casillas mientras tanto) */
+  obraEspera: (() => boolean) | null = null;
   private canteraChica = false;
+  private largoGaleria = GALERIA_LARGO;
   /** Sube cuando cambia algo que la pantalla dibuja. */
   version = 0;
   private porCelda = new Map<number, Sala>();
@@ -274,6 +292,13 @@ export class Cava {
   /** Autonomía, tramo 3: ¿hay una sala de tipo `t` puesta y sin terminar? */
   abierta(t: SalaTipo): boolean {
     return this.salas.some((s) => s.t === t && s.estado !== Estado.Hecha);
+  }
+
+  /** Autonomía, tramo 6: en qué va la sala `id` (null si ya no está: la quitaron, se dejó o se olvidó hecha). */
+  estadoSala(id: number): "fantasma" | "cavando" | "hecha" | null {
+    const s = this.salas.find((x) => x.id === id);
+    if (!s) return null;
+    return s.estado === Estado.Hecha ? "hecha" : s.estado === Estado.Cavando ? "cavando" : "fantasma";
   }
 
   /** La sala de la casilla (cualquier celda), o undefined. */
@@ -461,6 +486,7 @@ export class Cava {
   /** Largo y ancho de la sala de tipo `t`. */
   private medida(t: SalaTipo, mucho: boolean): readonly [number, number] {
     if (t === SalaTipo.Cantera && this.canteraChica) return CANTERA_CHICA;
+    if (t === SalaTipo.Galeria) return [this.largoGaleria, 1];
     return t === SalaTipo.Dormir && mucho ? MEDIDA_MUCHO_DORMIR : MEDIDA[t];
   }
 
@@ -550,6 +576,19 @@ export class Cava {
    * cuenta como suelo de donde sale la puerta (en la primera bajada, el pie todavía es roca).
    */
   private buscarSala(t: SalaTipo, pie: number, abierto: ((i: number) => boolean) | null, mucho: boolean): { celdas: number[]; r1: SalaRegla; r2: SalaRegla } | null {
+    if (t === SalaTipo.Galeria) {
+      // Autonomía, tramo 6: la galería que no cabe entera sale más corta.
+      try {
+        for (const L of GALERIA_LARGOS) {
+          this.largoGaleria = L;
+          const g = this.buscarSala1(t, pie, abierto, mucho);
+          if (g) return g;
+        }
+        return null;
+      } finally {
+        this.largoGaleria = GALERIA_LARGO;
+      }
+    }
     const b = this.buscarSala1(t, pie, abierto, mucho);
     if (b || t !== SalaTipo.Cantera || this.canteraChica) return b;
     // Autonomía, tramo 3: la cantera que no cabe entera sale chica (de una sala cavada, sin pasar las 24 juntas).
@@ -595,8 +634,12 @@ export class Cava {
           if (!this.cavable(o + dx + dy * W)) continue;
           for (const off of offs) {
             if (this.rect(z, x, y, d, off, L, A, celdas, null, true)) continue;
-            if (junto < 0) junto = this.conexo(o, CONEXA_MAX + 1);
-            if (junto + pendiente + celdas.length > CONEXA_MAX) continue;
+            // Autonomía, tramo 6: la Gran Sala mira el vano sin apoyo que deja (abajo, solo si ganaría), no el tope de
+            // 24; la galería, de una casilla de ancho, no deja vano.
+            if (!DE_OBRA.has(t)) {
+              if (junto < 0) junto = this.conexo(o, CONEXA_MAX + 1);
+              if (junto + pendiente + celdas.length > CONEXA_MAX) continue;
+            }
             if (!this.apartado(t, z, celdas, null)) continue;
             // Puntaje: cerca de la bajada, según el plano, lejos del ruido; empates por la puerta y el orden. El
             // cementerio, al revés: lo más lejos de la bajada que se pueda (apartado).
@@ -604,7 +647,8 @@ export class Cava {
               cy = y + dy * (1 + ((L + 1) >> 1)) + qy * (off + (A >> 1));
             const centro = z * plane + cy * W + cx;
             const dist = Math.max(Math.abs(cx - px), Math.abs(cy - py));
-            let s = t === SalaTipo.Cementerio ? 1000 + 4 * dist : 1000 - 8 * dist;
+            // La galería, como el cementerio, lo más lejos que se pueda: va hacia donde nadie fue.
+            let s = t === SalaTipo.Cementerio || t === SalaTipo.Galeria ? 1000 + 4 * dist : 1000 - 8 * dist;
             const pv = pl ? pl.valor(SALA_PLANO[t], centro) : 0;
             s += pv;
             // Autonomía, tramo 3: la sala del huerto donde crece mejor en el año (el evaluador de sitio-huerto.ts:
@@ -621,6 +665,7 @@ export class Cava {
               if (Math.max(Math.abs(m.xOf(c0) - cx), Math.abs(m.yOf(c0) - cy)) <= 6) lejos = false;
             }
             if (!lejos) s -= 40;
+            if (s > bs && t === SalaTipo.GranSala && this.vanoSala(celdas).mayor >= COLUMNAS_DESDE) continue;
             if (s > bs) {
               bs = s;
               const r2 = agua ? SalaRegla.AguaCerca : pv > 0 ? SalaRegla.Plano : lejos && ruido.length ? SalaRegla.LejosTaller : SalaRegla.RocaSana;
@@ -1005,6 +1050,15 @@ export class Cava {
         causa = CAVA.causa.taller(tallas);
       }
     }
+    // Autonomía, tramo 6 (systems/obras-grandes.ts): cuando no falta nada más, lo que pide la obra larga.
+    let obraPed: PedidoSala | null = null;
+    if (quiere === null && nivel >= Autonomia.Mucho && this.pedirObra) {
+      obraPed = this.pedirObra();
+      if (obraPed && !abiertaDe(obraPed.t)) {
+        quiere = obraPed.t;
+        causa = obraPed.causa;
+      } else obraPed = null;
+    }
     if (quiere === null) return;
     const pideAqui = nivel === Autonomia.Preguntan || this.asiNo.has(quiere);
     const abierto = (i: number) => m.walkable(i) && this.pf.reachable(pie, i);
@@ -1012,6 +1066,8 @@ export class Cava {
     // Autonomía, tramo 3: lo pedido por lo que falta puede ir al pie de otra bajada (la más honda primero) si el de
     // más abajo no da sitio (agua cerca, nivel lleno); la sala del huerto, nunca más arriba de su nivel.
     if (!b && ped && ped.t === quiere) b = this.enOtroPie(quiere, pie, ped.z);
+    // Autonomía, tramo 6: lo de la obra larga, al pie de cualquier bajada (la más honda primero).
+    if (!b && obraPed) b = this.enOtroPie(quiere, pie, 0);
     if (!b && ped && ped.t === quiere) {
       // Sin sitio para lo pedido: lo que abre el nivel (la cantera), si cabe; la sala del huerto, nunca arriba de la roca
       // que hiela.
@@ -1028,13 +1084,25 @@ export class Cava {
     if (b) {
       const s = this.poner(quiere, b.celdas, b.r1, b.r2, causa, pideAqui);
       if (ped && ped.t === quiere) ped.puesta?.(s.celdas.length);
+      obraPed?.sala?.(s.id, s.celdas);
       this.anunciar(pideAqui ? CAVA.piden(quiere, causa) : CAVA.vamos(quiere, causa), s.celdas[0]);
       return;
     }
     // El nivel ya no da más salas secas (o juntaría una sala grande que se derrumba): otra bajada, desde lo cavado.
-    if (nivel === Autonomia.Preguntan) return;
+    // Lo de la obra larga que no cabe no baja: el motor de obras busca otra cosa.
+    if (nivel === Autonomia.Preguntan || obraPed) return;
     const cands = this.bajadas(pie, true);
-    if (!cands.length) return;
+    if (!cands.length) {
+      // Autonomía, tramo 6: lo que falta no tiene dónde ni se puede bajar; la obra larga no espera a eso.
+      const op = nivel >= Autonomia.Mucho && this.pedirObra ? this.pedirObra() : null;
+      if (!op || abiertaDe(op.t) || op.t === quiere) return;
+      const bo = this.buscarSala(op.t, pie, abierto, true) ?? this.enOtroPie(op.t, pie, 0);
+      if (!bo) return;
+      const s = this.poner(op.t, bo.celdas, bo.r1, bo.r2, op.causa, this.asiNo.has(op.t));
+      op.sala?.(s.id, s.celdas);
+      this.anunciar(this.asiNo.has(op.t) ? CAVA.piden(op.t, op.causa) : CAVA.vamos(op.t, op.causa), s.celdas[0]);
+      return;
+    }
     const [top, bot] = cands[0];
     this.poner(SalaTipo.Escalera, [top, bot], SalaRegla.CercaBajada, SalaRegla.RocaSana, CAVA.causa.hondo, false);
     this.anunciar(CAVA.vamos(SalaTipo.Escalera, CAVA.causa.hondo), top);
@@ -1307,6 +1375,8 @@ export class Cava {
         }
         continue;
       }
+      // Autonomía, tramo 6: lo de la obra larga espera con el freno del motor de obras (la comida, antes que la cava).
+      if (DE_OBRA.has(s.t) && this.obraEspera?.()) continue;
       this.dichos &= D_PIEDRA;
       for (let k = 0; k < s.celdas.length && puestas < max; k++) {
         const c = s.celdas[k];

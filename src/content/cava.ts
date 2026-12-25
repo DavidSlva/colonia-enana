@@ -21,6 +21,10 @@ export const enum SalaTipo {
   Huerto = 9,
   /** Autonomía, tramo 3: la cantera, roca que se pica solo por la piedra. */
   Cantera = 10,
+  /** Autonomía, tramo 6: la Gran Sala de la obra larga (systems/obras-grandes.ts): 9 × 7, mira el vano y no el tope de 24. */
+  GranSala = 11,
+  /** Autonomía, tramo 6: la galería de exploración, un pasillo de una casilla de ancho con roca alrededor. */
+  Galeria = 12,
 }
 
 /** Nombre de la sala (la tarjeta) y "el dormitorio" (la barra: "Vamos a abrir el dormitorio aquí"). */
@@ -35,6 +39,8 @@ export const SALA_NOMBRE: Readonly<Record<number, string>> = {
   8: "Columnas para el techo",
   9: "Sala del huerto",
   10: "Cantera",
+  11: "Gran Sala",
+  12: "Galería de exploración",
 };
 export const SALA_EL: Readonly<Record<number, string>> = {
   1: "la bajada",
@@ -47,6 +53,8 @@ export const SALA_EL: Readonly<Record<number, string>> = {
   8: "las columnas",
   9: "la sala del huerto",
   10: "la cantera",
+  11: "la Gran Sala",
+  12: "la galería",
 };
 /** Para "Así no": qué deja de hacerse solo. */
 export const SALA_PLURAL: Readonly<Record<number, string>> = {
@@ -60,6 +68,8 @@ export const SALA_PLURAL: Readonly<Record<number, string>> = {
   8: "columnas",
   9: "salas de huerto",
   10: "canteras",
+  11: "grandes salas",
+  12: "galerías",
 };
 /** El tipo de sala como lo lee el plano (`planoHook(tipo, i)`). */
 export const SALA_PLANO: Readonly<Record<number, string>> = {
@@ -73,6 +83,8 @@ export const SALA_PLANO: Readonly<Record<number, string>> = {
   8: "",
   9: "huerto",
   10: "",
+  11: "",
+  12: "",
 };
 
 /** Por qué ahí (las dos que más pesaron, en la tarjeta). Se guardan por número: agregar al final. */
