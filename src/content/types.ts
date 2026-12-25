@@ -96,7 +96,7 @@ export const ROLES = ["a", "b", "c"] as const;
 export type Rol = (typeof ROLES)[number];
 
 /** Oficios: deben coincidir con SKILLS de src/core/people/api.ts (lo comprueba la prueba). */
-export type Oficio = "mineria" | "agricultura" | "construccion" | "cocina" | "artesania" | "combate" | "social" | "medicina";
+export type Oficio = "mineria" | "agricultura" | "construccion" | "cocina" | "artesania" | "combate" | "social" | "medicina" | "pesca";
 
 export interface FiltroActor {
   /** Nivel mínimo de un oficio (0..20). */
@@ -273,6 +273,20 @@ export interface EventoPlantilla {
    * los de siempre, que no deben decir "primera". Lo que falte, igual que siempre.
    */
   primeraVez?: { titulo?: string; texto?: string; cronica?: string };
+  /**
+   * Textos para cuando la colonia no tiene ninguna hoguera encendida (cimiento 16: el texto no habla de un fuego que no
+   * existe). Lo que falte, igual que siempre. `primeraVez` manda sobre esto. `opciones`, por índice de la opción en
+   * `opciones` (su texto se elige al salir la carta; su resultado y su crónica, al elegirla, con la hoguera de ese
+   * momento). `etiquetas`: el ánimo que dice "junto al fuego" cambia de etiqueta (misma cifra y días: solo el texto).
+   */
+  sinFuego?: {
+    titulo?: string;
+    texto?: string;
+    causa?: string;
+    cronica?: string;
+    opciones?: Readonly<Record<number, { texto?: string; resultado?: string; cronica?: string }>>;
+    etiquetas?: Readonly<Record<string, string>>;
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

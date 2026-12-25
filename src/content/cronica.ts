@@ -21,7 +21,7 @@ export const F_NACIMIENTO = [
   "En la colonia nació {a}; su madre era {b}.",
   "A {b} le nació {una_criatura}, {a}.",
   "La familia de {b} creció: nació {a}.",
-  "Hubo una cuna nueva junto al fuego: {a}, {hijo} de {b}.",
+  "Hubo una cuna nueva en la colonia: {a}, {hijo} de {b}.",
   "{a} llegó para {b}{p}.",
   "Se oyó llorar a {a}, {hijo} de {b}, por primera vez.",
 ] as const;
@@ -116,9 +116,9 @@ export const F_MUERTES_MUCHAS = [
 export const F_PAREJA = [
   "{a} y {b} se hicieron pareja.",
   "{a} y {b} unieron sus vidas.",
-  "{a} eligió a {b} para compartir el fuego.",
+  "{a} eligió a {b} para compartir el camino.",
   "{a} y {b} se juntaron, y ya no se separaron.",
-  "{a} y {b} empezaron a dormir junto a la misma brasa.",
+  "{a} y {b} empezaron a dormir bajo la misma manta.",
   // 2026-12-24: en un siglo hay unas treinta parejas; con cinco frases una salía 8 veces en 385 (más del 2 %).
   "{a} y {b} se buscaron, y se quedaron juntos.",
   "Entre {a} y {b} nació algo que duró.",
@@ -139,12 +139,30 @@ export const F_LLEGADA_SIN_CLAN = [
   "Golpeó la roca {a}, que venía con lo puesto; le abrieron.",
   "{a} subió por el valle buscando gente, y aquí se quedó.",
 ] as const;
+/**
+ * Las mismas cuando al llegar no había ninguna hoguera encendida (cimiento 16: nadie llega "siguiendo el humo" de un
+ * fuego que no existe). Mismo largo y orden que las de arriba: solo cambian las que hablan de fuego.
+ */
+export const F_LLEGADA_SIN_FUEGO = [
+  "{a} llegó del clan {clan} y se quedó.",
+  "{a}, del clan {clan}, pidió un lugar entre los de la colonia.",
+  "Del clan {clan} vino {a}, y se quedó para siempre.",
+] as const;
+export const F_LLEGADA_SIN_CLAN_SIN_FUEGO = [
+  "{a} vio gente trabajando la roca, subió y se quedó.",
+  "Un día apareció {a} en la ladera y se quedó.",
+  "{a} llegó de lejos, sin clan que {lo} reclamara, y encontró lugar entre los de la colonia.",
+  "Golpeó la roca {a}, que venía con lo puesto; le abrieron.",
+  "{a} subió por el valle buscando gente, y aquí se quedó.",
+] as const;
 export const F_LLEGADA_GRUPO = [
   "Del clan {clan} llegaron {lista}, y la colonia les hizo lugar.",
   "Llegaron {lista}, del clan {clan}, buscando dónde vivir.",
   "{lista} vinieron del clan {clan} y se quedaron.",
 ] as const;
 export const F_VISITA = ["Pasaron {n} {quienes} del clan {clan}.", "Unos {quienes} del clan {clan} pararon en la colonia."] as const;
+/** Uno solo de paso ("Una sola voz": no "Pasaron 1 viajeros"). */
+export const F_VISITA_UNO = ["Pasó por la colonia uno de los {quienes} del clan {clan}."] as const;
 export const F_VISITA_SE_VAN = ["Los {quienes} del clan {clan} siguieron su camino."] as const;
 
 /** Saber. {porque} es la chispa ("Hilda vio humear un tronco…"). */
@@ -203,7 +221,7 @@ export const F_ATAQUE_GRAVE = [
   "{a} quedó {malherido} después de que {fiera} {lo} atacara.",
   "Lejos de la luz del fuego, {fiera} hirió de gravedad a {a}.",
   "A {a} {lo} trajeron {malherido} después de cruzarse con {fiera}.",
-  "Hubo que cargar a {a} hasta el fuego: {fiera} {lo} había dejado {malherido}.",
+  "Hubo que cargar a {a} hasta la colonia: {fiera} {lo} había dejado {malherido}.",
   "{a} volvió {malherido}, con las marcas de {fiera} en el cuerpo.",
 ] as const;
 /** Ataques menores del año, de a varias personas distintas ({lista}: siempre más de una). */
@@ -261,7 +279,7 @@ export const F_REPETIDO = [
   "No fue la única vez: {que} {veces} más{con}.",
   "Y {que} {veces} más{con}.",
 ] as const;
-/** Lo que ya es costumbre en la colonia, todo junto ({lista}: "se contaron relatos junto al fuego (52 veces)"…). */
+/** Lo que ya es costumbre en la colonia, todo junto ({lista}: "los viejos contaron sus relatos (52 veces)"…). */
 export const F_HABITUAL = ["Y lo de siempre siguió pasando: {lista}.", "Lo de cada año no faltó: {lista}.", "La vida de todos los días siguió igual: {lista}."] as const;
 export const F_REPETIDO_UNA = ["Además, {que} una vez más{con}.", "Y {que} otra vez{con}."] as const;
 /** Qué pasó, por plantilla del director, para juntar las repeticiones (en pasado, sin punto). Si falta, se arma de la crónica de la plantilla. */
@@ -271,7 +289,10 @@ export const REPETIDO: Readonly<Record<string, string>> = {
   personal_amistad_de_pico: "nacieron amistades cavando",
   espiritu_ofrenda_pedida: "los espíritus pidieron ofrendas",
   personal_pesadilla: "alguien soñó que la roca respiraba",
-  tradicion_relato_al_fuego: "se contaron relatos junto al fuego",
+  tradicion_relato_al_fuego: "los viejos contaron sus relatos",
+  // Cimiento 16: las plantillas con texto `sinFuego` no se resumen con su crónica de fuego (pudo no haberlo).
+  social_noche_de_cuentos: "se contaron cuentos del viejo clan",
+  social_consejo_del_rumbo: "la colonia se juntó a elegir su rumbo",
   tradicion_relato_en_peligro: "un relato estuvo a punto de perderse",
   personal_figura_tallada: "salió una figura nueva de la piedra",
   espiritu_sueno_revelado: "alguien soñó con los espíritus",
@@ -280,6 +301,11 @@ export const REPETIDO: Readonly<Record<string, string>> = {
   asent_lindes: "dos vecinos se disputaron un surco",
   asent_lo_guardado: "se volvió a discutir de quién es lo guardado",
   arrebato_vision: "alguien quiso tallar la cara de un espíritu",
+  // "Una sola voz" (2026-12-25): las que llevan un nivel, para no decir "en el nivel algo".
+  subsuelo_filtracion: "el agua se filtró en las galerías",
+  subsuelo_crecida: "la crecida inundó un nivel",
+  subsuelo_caverna_hallada: "la colonia descubrió otra caverna",
+  enc_bajar_un_nivel: "la colonia bajó un nivel más",
 };
 
 /** Conectores al principio de una frase. Vacío = ninguno. */
@@ -430,12 +456,14 @@ export const OFICIO: Readonly<Record<string, readonly [string, string]>> = {
   combate: ["guerrero", "guerrera"],
   social: ["hombre de palabra", "mujer de palabra"],
   medicina: ["curandero", "curandera"],
+  pesca: ["pescador", "pescadora"],
 };
 /** Lo mismo que ya se contó volvió a pasar (al final de la frase): {n} "otra vez", "tres veces más". */
 export const BIO_REPITE = [", y pasó {n}.", ", y no fue la única vez: pasó {n}."] as const;
 export const BIO_PAREJA = ["En {fecha}, se unió a {b}.", "Compartió el fuego con {b} desde {fecha}."] as const;
 export const BIO_HIJOS = ["Tuvo {n} {hijos}: {lista}.", "Dejó {n} {hijos}: {lista}."] as const;
-export const BIO_VIVE = ["Hoy tiene {edad} años y sigue en la colonia.", "Vive todavía, con {edad} años."] as const;
+/** {edad} ya trae "años" ("un año", "menos de un año": `edadEnAnios` de voz.ts). */
+export const BIO_VIVE = ["Hoy tiene {edad} y sigue en la colonia.", "Vive todavía, con {edad}."] as const;
 export const BIO_MURIO = ["Murió de {causa} en {fecha}, a los {edad} años.", "Su vida terminó en {fecha}: murió de {causa} a los {edad} años."] as const;
 export const BIO_RELATOS = ["De {el_ella} se cuenta {lista}.", "Su nombre vive en {lista}."] as const;
 

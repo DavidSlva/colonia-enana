@@ -15,7 +15,7 @@ export const enum HechoTipo {
   Fundacion = 0,
   Nacimiento = 1, // a = criatura; b = madre; n = padre (-1 si no se sabe)
   Muerte = 2, // a = difunto; n = causa (índice en CAUSAS de la crónica); b = responsable si hay
-  Llegada = 3, // migrante o visitante que se queda: a, s = clan. Sin a: visita de paso (s = clan, s2 = quiénes, n = cuántos)
+  Llegada = 3, // migrante o visitante que se queda: a, s = clan, n = LLEGADA_SIN_FUEGO si no había hoguera. Sin a: visita de paso (s = clan, s2 = quiénes, n = cuántos)
   Partida = 4, // visita que se va: s = clan, s2 = quiénes
   Pareja = 5, // a y b; n = 0 si ya llegaron juntos (fundadores)
   Descubrimiento = 6, // a = quien terminó la línea; b = quien tuvo la chispa si es otra persona; s = id del saber; s2 = la chispa (el porqué, escrita con el nombre de b o, si falta, de a); n = 1 si se recordó algo olvidado
@@ -34,6 +34,13 @@ export const enum HechoTipo {
 }
 
 /** Un hecho de la historia. Compacto: los textos se arman al leer, con la lengua y las gramáticas. */
+/**
+ * Cimiento 16: en una llegada de quien se queda (con `a`), `n` vale esto si al anotarla no había ninguna hoguera
+ * encendida; la frase entonces no dice "siguiendo el humo" ni "junto al fuego". Sin `n` (o en una partida vieja), como
+ * siempre.
+ */
+export const LLEGADA_SIN_FUEGO = 0;
+
 export interface Hecho {
   t: number; // tick
   k: HechoTipo;
@@ -47,6 +54,11 @@ export interface Hecho {
   x?: string;
   /** Ciudad donde pasó (varias ciudades, docs/diseno.md). Ausente = la principal o la única. Se guarda solo si aparece. */
   c?: number;
+  /**
+   * (Hilos, 2026-12-25) La causa: el "¿Por qué?" que ya sabía la carta del mismo momento (la crónica la toma sola al
+   * mostrarse la carta), o la que escribe quien anota. Texto para leer; no cambia la partida. Bloque "cronica" FORMAT 2.
+   */
+  w?: string;
 }
 
 /** Consulta de hechos. Todo opcional; se combinan con Y. */
@@ -125,6 +137,12 @@ export interface HechoView {
   text: Parrafo;
   /** Lápida si es una muerte con tumba. */
   grave?: number;
+  /** (Hilos) La causa guardada con el hecho (o, en una muerte, la que dejó su herida), si se sabe. */
+  causa?: string;
+  /** (Hilos) Quiénes estaban: las personas del hecho (a, b, el padre de un nacimiento, los muertos de una hambruna). */
+  personas?: number[];
+  /** (Hilos) El hilo al que pertenece ("bestia:Gojok", "persona:12", "hambre:3", "clan:Doku"…), deducido al leer. */
+  hilo?: string;
 }
 
 /** Capítulo del relato: un tramo de la historia con título propio (por era, generación o gran suceso). */
@@ -176,6 +194,8 @@ export interface CronicaApi {
   relato(chapterId: number): RelatoView;
   biography(person: number): BiografiaView;
   myths(): MitoView[];
+  /** (Caída, 2026-12-25) El último hilo de una colonia que cayó, en frases; null si queda alguien vivo. */
+  caida?(): string[] | null;
   /** Sube cuando cambia algo legible (para que el worker no rearme vistas sin necesidad). */
   version(): number;
   /**

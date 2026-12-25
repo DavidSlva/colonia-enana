@@ -366,7 +366,7 @@ export class ErasModule implements ErasApi {
     for (const p of nx.pruebas) {
       if (st.hechos.includes(p.id) || !this.medir(p).ok) continue;
       st.hechos.push(p.id);
-      this.note(`✓ ${p.texto}.`, 1, "era_prueba");
+      this.note(`Quedó cumplido lo que pedía la ${nx.name}: ${p.texto[0].toLowerCase()}${p.texto.slice(1)}.`, 1, "era_prueba"); // en la crónica, sin el ✓ de la pantalla
       this.sim.say(`Para la ${nx.name}: ✓ ${p.texto.toLowerCase()}.`);
     }
     if (st.noVeces > 0) this.precioNo();
@@ -1035,7 +1035,7 @@ const OLD_AGE_CAUSE = (DEATH_CAUSES as readonly string[]).indexOf("vejez");
 const CRISIS_ETAPA_BONO = 10;
 const SABER_NAME = new Map(DESCUBRIMIENTOS.map((d) => [d.id, d.name]));
 /** Oficios que dan comida (el artesano que se va con "Lo de todos" es el mejor en otro oficio). */
-const FOOD_SKILLS = new Set(["agricultura", "cocina", "combate"].map((x) => (SKILLS as readonly string[]).indexOf(x)));
+const FOOD_SKILLS = new Set(["agricultura", "cocina", "combate", "pesca"].map((x) => (SKILLS as readonly string[]).indexOf(x)));
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function causeOf(source: string): string {

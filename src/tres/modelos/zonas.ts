@@ -10,7 +10,7 @@
  * Los nombres (12 px, de cara a la cámara) son HTML: los pone zonas-ui.ts.
  */
 import type { Emitir, FotoModelos, Modelo3D } from "./api";
-import { juego, ruidoCasilla } from "./comun";
+import { juego, ruidoCasilla, pared } from "./comun";
 import { ZV, defDe, esDestino, tomarVista, vistaActual } from "../../client/zonas-vista";
 import type { Rect } from "../../core/zonas/api";
 
@@ -41,6 +41,13 @@ const J = juego(31, 256, {
     k.caja(0.2, 0.035, 0.035, 0xe8e0cc, { y: 0.68, vari: 0.04 });
   }],
   icoPunto: [(k) => k.bola(0.035, TALLA, { y: 0.5, z: 0.02, s: [1, 1, 0.3], ao: false })],
+  // Zona de cantera: un pico tallado (mango y cabeza curva).
+  icoPico: [(k) => {
+    k.caja(0.025, 0.15, 0.01, TALLA, { y: 0.47, z: 0.02, ao: false, vari: 0 });
+    k.caja(0.15, 0.025, 0.01, TALLA, { y: 0.545, z: 0.02, rz: 0.12, ao: false, vari: 0 });
+  }],
+  // Zona de cantera: la tapa de cada casilla de roca de la zona, teñida (se ve sobre la roca que van a picar).
+  tapa: [(k) => k.losa(1, 1, 0xffffff, { ao: false, vari: 0 }), { mat: "tenue", colorPorInstancia: true, sombra: false, max: 2048 }],
   // El suelo y su borde (escalados al rectángulo: una instancia por rectángulo, cuatro barras por rectángulo).
   suelo: [(k) => k.losa(1, 1, 0xffffff, { ao: false, vari: 0 }), { mat: "tenue", colorPorInstancia: true, sombra: false, max: 1024 }],
   barra: [(k) => k.caja(1, 0.01, 0.05, 0xffffff, { ao: false, vari: 0 }), { colorPorInstancia: true, sombra: false, max: 4096 }],
@@ -51,7 +58,14 @@ const J = juego(31, 256, {
 const I = J.I;
 export const PARTES_ZONAS = J.nombres;
 
-const ICONO: Record<string, number> = { huerto: I.icoHoja, noaqui: I.icoAspa, nopasar: I.icoPunta, adentro: I.icoTecho, curar: I.icoCruz };
+const ICONO: Record<string, number> = { huerto: I.icoHoja, noaqui: I.icoAspa, nopasar: I.icoPunta, adentro: I.icoTecho, curar: I.icoCruz, cantera: I.icoPico };
+
+/** Zona de cantera: la roca de la zona, teñida encima (la tapa del corte), casilla por casilla hasta el tope de la parte. */
+function rocaTenida(emitir: Emitir, m: FotoModelos["mapa"], z: number, r: Rect, Y: number, col: number): void {
+  for (let y = r.y0; y <= r.y1; y++)
+    for (let x = r.x0; x <= r.x1; x++)
+      if (pared(m, x, y, z)) emitir(I.tapa, x + 0.5, Y + 1.02, y + 0.5, 0, 1, col);
+}
 
 function suelo(emitir: Emitir, p: number, r: Rect, Y: number, col: number): void {
   const w = r.x1 - r.x0 + 1, h = r.y1 - r.y0 + 1;
@@ -97,6 +111,7 @@ export const zonas: Modelo3D = {
           for (const r of zo.rects) {
             suelo(emitir, I.suelo, r, Y, col);
             borde(emitir, r, Y, col, alto);
+            if (zo.k === "cantera") rocaTenida(emitir, m, z, r, Y, col);
           }
         }
         if (zo.k === "nopasar") for (const r of zo.rects) piedras(emitir, r, Y);

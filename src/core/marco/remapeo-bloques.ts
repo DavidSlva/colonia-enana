@@ -28,6 +28,9 @@ export const SIN_CASILLAS: readonly string[] = [
   "mercado", "liga", "tren", "escrito", "conquista", "independencia", "caidas", "maldiciones", "criaturas-oficios",
   // Autonomía, tramo 3 (systems/autonomia.ts): solo cuenta las casillas de cantera puestas, no cuáles.
   "autonomia",
+  // Zona de cantera (zonas/cantera.ts): [agente, piedras, trabajo, montón] de lo que llevan en las manos y el aviso; la
+  // casilla del trabajo vive en el tablero (estado vivo) y las de la cantera en el bloque "cava".
+  "zona-cantera",
 ];
 
 /** Los sucesos raros de las eras (edades/rarezas.ts y industria/rarezas.ts, el mismo estado): la casilla del hecho. */
@@ -49,6 +52,18 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
       r.lista(o.rep);
       r.lista(o.posts);
       r.lista(o.route);
+    },
+  },
+  // La pesca por su cuenta (systems/pesca-sola.ts): fantasmas [casilla, tick, causa], suyos [casilla, causa], orillas
+  // [casilla, cansancio, descansa], centros vedados y quitados [casilla, día].
+  "pesca-sola": {
+    claves: ["v", "f", "s", "o", "n", "q", "d"],
+    f: (r, o) => {
+      r.filas(o.f, [0]);
+      r.filas(o.s, [0]);
+      r.filas(o.o, [0]);
+      r.lista(o.n);
+      r.filas(o.q, [0]);
     },
   },
   "agua-obras": {
@@ -290,6 +305,14 @@ const JSON_BLOQUES: Record<string, { claves: readonly string[]; f: (r: R, o: O) 
         v.anchor = r.i(v.anchor);
         r.filas(v.cands, [0]);
       }
+    },
+  },
+  // Trabajo diario (systems/quehaceres.ts): el polvo por casilla [casilla, polvo, causa]; el desorden y lo último visto
+  // del almacén son cuentas.
+  quehaceres: {
+    claves: ["v", "p", "d", "s", "f"],
+    f: (r, o) => {
+      r.filas(o.p, [0]);
     },
   },
   // Autonomía, tramo 5 (systems/puestos.ts): el lugar de reunión del rato libre es una casilla; los puestos van por

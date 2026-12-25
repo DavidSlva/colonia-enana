@@ -39,7 +39,9 @@ export function drawAguaObj(ctx: CanvasRenderingContext2D, o: Int16Array, ts: nu
     ctx.lineWidth = lw;
     switch (tipo) {
       case PUESTO: {
-        // Estaca en la orilla con un sedal y un corcho rojo que flota.
+        // Estaca en la orilla con un sedal y un corcho rojo que flota. La pesca por su cuenta: 1 = fantasma (mañana
+        // pescan: a medias), 2 = la orilla descansa (sin corcho).
+        if (e === 1) ctx.globalAlpha = 0.45;
         ctx.strokeStyle = "#5a3d22";
         ctx.beginPath();
         ctx.moveTo(px + ts * 0.18, py + ts * 0.85);
@@ -50,10 +52,12 @@ export function drawAguaObj(ctx: CanvasRenderingContext2D, o: Int16Array, ts: nu
         ctx.moveTo(px + ts * 0.3, py + ts * 0.2);
         ctx.quadraticCurveTo(px + ts * 0.6, py + ts * 0.3, px + ts * 0.65, py + ts * 0.6);
         ctx.stroke();
-        ctx.fillStyle = "#d94a3a";
-        ctx.beginPath();
-        ctx.arc(px + ts * 0.65, py + ts * 0.62 + Math.sin(time / 300) * ts * 0.03, Math.max(1.5, ts * 0.09), 0, Math.PI * 2);
-        ctx.fill();
+        if (e !== 2) {
+          ctx.fillStyle = "#d94a3a";
+          ctx.beginPath();
+          ctx.arc(px + ts * 0.65, py + ts * 0.62 + Math.sin(time / 300) * ts * 0.03, Math.max(1.5, ts * 0.09), 0, Math.PI * 2);
+          ctx.fill();
+        }
         break;
       }
       case NASA: {

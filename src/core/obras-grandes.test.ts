@@ -23,7 +23,7 @@ import { TICKS_PER_DAY } from "./calendar";
 import { newWorldChoice, siteAt } from "./world";
 import { historiaDe, conRuinas } from "./historia";
 import { REAL_SITE } from "./testing/estrategia";
-import { perfLimit } from "./testing/perf";
+import { perfLimit, mejorDe } from "./testing/perf";
 import { bloquesConocidos } from "./marco/remapeo-bloques";
 import { Autonomia } from "../content/obras";
 import { OBRAS_GRANDES, OBRA_LARGA, PESO_ORDEN } from "../content/obras-grandes";
@@ -173,23 +173,29 @@ describe("autonomía, tramo 6: la obra larga", () => {
   }, 120_000);
 
   it("costo: el frente y la tajada del día, por debajo de 0,2 ms", () => {
-    const sim = partida(3);
-    dias(sim, 18);
-    const og = obrasGrandesOf(sim)!;
-    expect(og.obras.length).toBeGreaterThan(0);
-    const N = 200;
-    let t0 = performance.now();
-    for (let k = 0; k < N; k++) og.frente();
-    const frente = (performance.now() - t0) / N;
-    let peor = 0;
-    og.dia();
-    for (let k = 0; k < 10 && og.tajada >= 0; k++) {
-      t0 = performance.now();
-      og.paso();
-      peor = Math.max(peor, performance.now() - t0);
-    }
+    // De cada cifra cuenta la menor de hasta 3 corridas iguales (COSTO-01, `mejorDe`): cada corrida arma su partida,
+    // porque la pasada del día cambia la partida (abre una obra). Los topes y lo que se mide no cambian.
+    const topes = { frente: perfLimit(0.2), peor: perfLimit(0.2, 5) };
+    const { frente, peor } = mejorDe(topes, () => {
+      const sim = partida(3);
+      dias(sim, 18);
+      const og = obrasGrandesOf(sim)!;
+      expect(og.obras.length).toBeGreaterThan(0);
+      const N = 200;
+      let t0 = performance.now();
+      for (let k = 0; k < N; k++) og.frente();
+      const frente = (performance.now() - t0) / N;
+      let peor = 0;
+      og.dia();
+      for (let k = 0; k < 10 && og.tajada >= 0; k++) {
+        t0 = performance.now();
+        og.paso();
+        peor = Math.max(peor, performance.now() - t0);
+      }
+      return { frente, peor };
+    });
     console.log(`[obra larga] frente ${frente.toFixed(3)} ms, peor tajada ${peor.toFixed(3)} ms`);
-    expect(frente).toBeLessThan(perfLimit(0.2));
-    expect(peor).toBeLessThan(perfLimit(0.2, 5));
+    expect(frente).toBeLessThan(topes.frente);
+    expect(peor).toBeLessThan(topes.peor);
   }, 60_000);
 });

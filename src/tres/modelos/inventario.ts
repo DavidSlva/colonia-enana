@@ -244,7 +244,9 @@ add(OS, "No aquí", "rayado ocre", "obras", "noObras", (e, x, y) => e.push("noOb
 // ---------------------------------------------------------------- agua y aire
 const AG = "Agua y aire";
 const ag = (nombre: string, estado: string, tipo: number, st: number) => add(AG, nombre, estado, "agua", `aguaObj tipo ${tipo}`, (e, x, y) => e.push("aguaObj", tipo, x, y, st));
-ag("Puesto de pesca", "", 1, 1);
+ag("Puesto de pesca", "", 1, 0);
+ag("Puesto de pesca", "fantasma (lo eligieron: mañana pescan)", 1, 1);
+ag("Puesto de pesca", "la orilla descansa", 1, 2);
 ag("Nasa", "con peces", 2, 2);
 ag("Nasa", "en obra", 2, 0);
 ag("Pozo", "con agua y pozal", 3, 1 | (1 << 4));
@@ -415,6 +417,7 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   zona("Aquí no", "noaqui");
   zona("No pasar (con su borde de piedras)", "nopasar");
   zona("Adentro", "adentro");
+  zona("Cantera (la roca de la zona, teñida)", "cantera");
   zona("Cuarto para curar", "curar", true);
   zona("Cuarto para dormir", "dormir", true);
 }

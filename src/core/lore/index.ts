@@ -59,6 +59,7 @@ import { METAS } from "../events/goals";
 import { addMoodThought, targets, type EffectRun } from "../events/effects";
 import { LoreState, type Spirit, type Story } from "./state";
 import { HechoTipo } from "../cronica/api";
+import { tituloSinDatos } from "../../content/voz";
 import { espirituDe, mitoEnMemoria } from "./mitos";
 
 export { LoreState, LORE_FORMAT, type Spirit, type Story } from "./state";
@@ -410,7 +411,7 @@ export class Lore {
     // Fase 8d: el relato de antes se anota solo en la crónica (no en la memoria del director, que elige los sucesos).
     if (s.a) this.sim.cronica?.record({ t: this.ctx.tick, k: HechoTipo.Otro, i: 2, s: "antes:olvido", x: `Ya nadie recuerda el relato «${s.ti}». Con él se fue lo que se sabía de los de antes.` });
     else chronicle(this.ctx, `Ya nadie recuerda el relato «${s.ti}».`, 1, "relato_perdido", []);
-    this.sim.say(`Ya nadie recuerda «${s.ti}».`);
+    this.sim.say(`Ya nadie recuerda «${tituloSinDatos(s.ti)}».`);
   }
 
   /** La crónica avisa cada línea nueva (director y encargos). */
@@ -613,7 +614,7 @@ export class Lore {
       const tono = TONOS[s.to];
       const id = s.m || s.fam === "mito" || this.maxFidelity(s) < ETAPAS[2].min ? "fe" : VALOR_DE_FAMILIA[s.fam]?.[tono] ?? VALOR_DE_TONO[tono];
       s.v = VALUE_INDEX.get(id) ?? V.tradicion;
-      this.sim.say(`«${s.ti}» ya es una enseñanza del clan.`);
+      this.sim.say(`«${tituloSinDatos(s.ti)}» ya es una enseñanza del clan.`);
     }
     if (!people) return;
     people.culture[s.v] = clamp(people.culture[s.v] + 1, -40, 40);
@@ -804,7 +805,7 @@ export class Lore {
       }
     }
     if (best) {
-      vars.relato = `«${best.ti}»`;
+      vars.relato = `«${tituloSinDatos(best.ti)}»`; // en la carta y la barra, sin los datos de desempate
       vars._rel = String(best.id);
     }
   }

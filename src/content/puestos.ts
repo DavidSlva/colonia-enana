@@ -8,6 +8,7 @@ import type { SkillName } from "../core/people/api";
 export const PUESTO_NOMBRE: Partial<Record<SkillName, string>> = {
   mineria: "pica",
   agricultura: "comida",
+  pesca: "pesca",
   construccion: "obras",
   cocina: "cocina",
   artesania: "oficio",

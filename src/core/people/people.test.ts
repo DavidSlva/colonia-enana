@@ -4,7 +4,7 @@ import { Activity } from "../agents";
 import { Tile } from "../map";
 import { installPeople, People, RelKind } from "./index";
 import { FACETS, GOALS, THOUGHTS, F, xpForLevel } from "./data";
-import { SKILLS } from "./api";
+import { SKILLS, SKILLS_BASE } from "./api";
 
 function colony(seed: number, colonists = 7) {
   const sim = new Sim({ w: 32, h: 32, d: 4, seed, colonists });
@@ -34,7 +34,11 @@ describe("personas: generación", () => {
       expect(c.age).toBeGreaterThanOrEqual(20);
       expect(c.likes.length).toBe(4);
       expect(c.skills.length).toBe(SKILLS.length);
-      expect(c.skills.filter((s) => s.passion === 2).length).toBe(1);
+      // Una pasión mayor entre los oficios de siempre; la pesca nace de la agricultura (decisión "La pesca por su cuenta").
+      expect(c.skills.slice(0, SKILLS_BASE).filter((s) => s.passion === 2).length).toBe(1);
+      const agri = c.skills[SKILLS.indexOf("agricultura")];
+      const pesca = c.skills[SKILLS.indexOf("pesca")];
+      expect([pesca.level, pesca.passion]).toEqual([agri.level, agri.passion]);
       expect(c.traits.length).toBeGreaterThan(0);
       expect(c.traits.length).toBeLessThan(10); // la mayoría de rasgos es neutra
       expect(GOALS.map((g) => g.label)).toContain(c.lifeGoal);

@@ -6,7 +6,8 @@
  *    por casilla. Huerto planta los bancales del rectángulo (como el 🌱 de siempre) y deja la zona; Aquí no es EL "Aquí
  *    no" (el ⊘ del plano y el "No aquí" de una obra escriben aquí: un solo concepto); No pasar se rodea (el buscador de
  *    caminos le suma COSTO_NOPASAR por casilla y la búsqueda de trabajos no entra desde afuera) salvo al huir; Adentro
- *    es el refugio (`refugio`), para la postura "Cerrar la boca" de la 9b.
+ *    es el refugio (`refugio`), para la postura "Cerrar la boca" de la 9b; Cantera es de donde sale la piedra que la
+ *    colonia saca sola (zonas/cantera.ts y la cava), y ahí no se pone nada solo.
  *  - DESTINOS DE CUARTO: "Este cuarto es para…" (dormir, curar, guardar, trabajar, comer, aislar) sobre un cuarto
  *    cerrado (la `geometria` de obras.ts); manda sobre lo deducido (`obras.funcion`). Si el cuarto deja de estar
  *    cerrado, el destino se quita solo con una línea (regla 5), en `sim.settleHooks`.
@@ -155,6 +156,8 @@ export class Zonas implements ZonasApi, ZonasObras, ZonasPlano {
   /** Las casillas del cuarto de cada destino (por id), para ver si el cuarto cambió. Derivado del mapa. */
   private dTiles = new Map<number, Int32Array>();
   private registrado = false;
+  /** Zona de cantera (zonas/cantera.ts): el aviso de hoy de las zonas de cantera, para su tarjeta (sin guardar). */
+  faltaCantera: (() => string | null) | null = null;
 
   constructor(
     private readonly sim: Sim,
@@ -185,6 +188,16 @@ export class Zonas implements ZonasApi, ZonasObras, ZonasPlano {
     return this.zonas.length > 0;
   }
 
+  /** Algo que la tarjeta muestra cambió (el aviso de la zona de cantera): la pantalla rearma. */
+  tocar(): void {
+    this.ver++;
+  }
+
+  /** Las zonas de cantera, en orden de id (zonas/cantera.ts y la cava las leen). */
+  canteras(): ZonaJugador[] {
+    return this.zonas.filter((z) => z.k === "cantera").sort((a, b) => a.id - b.id);
+  }
+
   /** La zona (o el destino) con ese id. */
   zona(id: number): ZonaJugador | undefined {
     return this.zonas.find((z) => z.id === id);
@@ -211,7 +224,7 @@ export class Zonas implements ZonasApi, ZonasObras, ZonasPlano {
     let p = 0;
     const zk = this.zonaEn(i);
     if (zk === "huerto") p += tipo === "huerto" ? PLANO_BONO : VEDA_PUNTOS;
-    else if (zk === "noaqui" || zk === "nopasar") p += VEDA_PUNTOS;
+    else if (zk === "noaqui" || zk === "nopasar" || zk === "cantera") p += VEDA_PUNTOS;
     const d = this.destinoDe(i);
     if (d !== null) {
       const w = TIPO_DESTINO[tipo];
@@ -240,8 +253,9 @@ export class Zonas implements ZonasApi, ZonasObras, ZonasPlano {
     const m = this.sim.map;
     const ob = obrasOf(this.sim);
     const out: ZonaVista[] = [];
+    const fc = this.faltaCantera?.() ?? null;
     for (const z of this.zonas)
-      out.push({ id: z.id, k: z.k, cuarto: false, z: z.z, rects: z.rects.map((r) => ({ ...r })), poste: m.idx(z.rects[0].x0, z.rects[0].y0, z.z), deducido: "", falta: [] });
+      out.push({ id: z.id, k: z.k, cuarto: false, z: z.z, rects: z.rects.map((r) => ({ ...r })), poste: m.idx(z.rects[0].x0, z.rects[0].y0, z.z), deducido: "", falta: z.k === "cantera" && fc ? [fc] : [] });
     for (const d of this.destinos) {
       const t = this.dTiles.get(d.id) ?? new Int32Array(0);
       const ded = ob?.cuartoDeducido(d.llave);

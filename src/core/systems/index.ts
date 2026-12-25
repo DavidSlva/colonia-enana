@@ -66,11 +66,14 @@ import { installConstruir, parseConstruirBlob, CONSTRUIR_BLOB } from "./construi
 import { installAire, parseAireBlob, AIRE_BLOB } from "./aire";
 import { installSitio, parseSitioBlob, SITIO_BLOB } from "./sitio";
 import { installZonas, parseZonasBlob } from "../zonas";
+import { installCanteraZona } from "../zonas/cantera";
 import { ZONAS_BLOB } from "../zonas/api";
 import { installPlano, parsePlanoBlob, PLANO_BLOB } from "./plano";
 import { installCava, parseCavaBlob, CAVA_BLOB } from "./cava";
 import { installAutonomia } from "./autonomia";
+import { installPescaSola } from "./pesca-sola";
 import { installPuestos } from "./puestos";
+import { installQuehaceres } from "./quehaceres";
 import { installObrasGrandes } from "./obras-grandes";
 import { installOcurrencias } from "./ocurrencias";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
@@ -215,6 +218,8 @@ export interface RegisterOptions {
   puestos?: false;
   /** Autonomía, tramo 6 (obras-grandes.ts): la obra larga desde "Hacen mucho". `false` la apaga. */
   obrasGrandes?: false;
+  /** La pesca por su cuenta (pesca-sola.ts): eligen solos dónde pescar desde "Hacen mucho". `false` la apaga. */
+  pescaSola?: false;
   /** false: sin el marco de la 6c-3 (src/core/marco): el mapa no crece hacia abajo. */
   marco?: false;
   /** false: sin el tramo 10b (src/core/carros; para comparar la huella con y sin él). */
@@ -263,6 +268,10 @@ export interface RegisterOptions {
   oficiosCriaturas?: false;
   /** La colonia que cava sola (cava.ts, 2026-12-24): false = no baja ni abre salas sola (pruebas que miden lo de antes). */
   cava?: false;
+  /** Zona de cantera (zonas/cantera.ts): false no la instala (la prueba de "sin zona, la partida de hoy" lo compara). */
+  canteraZona?: false;
+  /** Los quehaceres (quehaceres.ts, trabajo diario): false no los instala (barrer y ordenar desde "Hacen mucho"). */
+  quehaceres?: false;
   /** Fase 11, tramo 11e: false no instala el tren ni el telégrafo (src/core/tren; la prueba de la huella lo compara). */
   tren?: false;
   /** Fase 10, tramo 10e: false apaga la moneda, los mercaderes y la liga (la prueba de que sin ellos la huella es la de antes). */
@@ -423,12 +432,21 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Autonomía, tramo 3 (autonomia.ts): comer y sacar piedra solos desde "Hacen mucho" (la sala del huerto y la cantera
   // las cava la cava; la siembra, buildFarm). Después de la cava (le pone `pedirSala`). `{ autonomia: false }` lo apaga.
   if (opts.autonomia !== false) installAutonomia(sim, st, opts.dificultad);
+  // La pesca por su cuenta (pesca-sola.ts, 2026-12-25): desde "Hacen mucho" eligen dónde pescar, con fantasma, causa y
+  // veto, y la orilla pescada todos los días se cansa. Después de la autonomía (fila Comer). `{ pescaSola: false }`.
+  if (opts.autonomia !== false && opts.pescaSola !== false) installPescaSola(sim, pf);
   // Autonomía, tramo 5 (puestos.ts): el puesto del día y el rato libre desde "Hacen mucho" (ganchos de la asignación y
   // de la ficha). `{ puestos: false }` (o `{ autonomia: false }`) lo apaga.
   if (opts.autonomia !== false && opts.puestos !== false) installPuestos(sim, st, pf);
   // Autonomía, tramo 6 (obras-grandes.ts): el motor de obras (la obra larga; Máxima libertad, el tramo 7). Después de
   // la cava, construir y la autonomía (envuelve sus trabajos y ganchos). `{ obrasGrandes: false }` lo apaga.
   if (opts.autonomia !== false && opts.obrasGrandes !== false && opts.cava !== false) installObrasGrandes(sim, st);
+  // Zona de cantera (zonas/cantera.ts, 2026-12-25): la cantera que abren solos va en tu zona de cantera y la piedra se
+  // lleva a la despensa. Después de la cava y construir (encadena el digHook). Sin zona de cantera no hace nada.
+  if (opts.cava !== false && opts.canteraZona !== false) installCanteraZona(sim, st, pf);
+  // Trabajo diario (quehaceres.ts, 2026-12-25): barrer el polvo de las salas y las losas y ordenar el almacén, desde
+  // "Hacen mucho" y solo para quien está libre. Después de la cava, construir y los puestos (encadena el digHook).
+  if (opts.autonomia !== false && opts.quehaceres !== false && opts.cava !== false) installQuehaceres(sim, st);
   // Guardado: el bloque "sistemas" (prioridades, reclutados) entra en la partida.
   sim.saveHooks.set("sistemas", () => serialize(sim, st));
   const blob = sim.restoreBlobs?.["sistemas"];

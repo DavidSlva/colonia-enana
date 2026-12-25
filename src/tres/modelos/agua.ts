@@ -2,7 +2,7 @@
  * Vista 3D, modelos: lo del agua y del aire (`Snapshot.aguaObj`, de a cuatro: tipo, x, y, estado; AguaObj de
  * systems/agua-obras.ts y AireObj de systems/aire.ts) y el nivel de cada cuenca (`Snapshot.waterState`: 1 llena,
  * 2 baja, 3 seca):
- *  1 puesto de pesca (estaca, sedal y corcho que flota) · 2 nasa (cesto en embudo medio hundido; con peces, el brillo
+ *  1 puesto de pesca (estaca, sedal y corcho que flota; 1 fantasma, 2 la orilla descansa: sin corcho) · 2 nasa (cesto en embudo medio hundido; con peces, el brillo
  *  plateado; en obra, fantasma) · 3 pozo (brocal de piedra; con agua, el espejo oscuro; seco, barro; en obra, el hueco
  *  y piedras sueltas; el travesaño con el pozal de cuero colgado, o la cuerda abierta sin pozal) · 4 acequia (canal de
  *  piedra con agua que corre, seca o embarrada, unido a la casilla de donde viene) · 5 la gota de "Detrás hay agua" ·
@@ -135,6 +135,8 @@ const J = juego(8, 1024, {
     k.losa(1, 1, 0x7a6248, { y: 0.0, ao: false, vari: 0.1 });
     for (let j = 0; j < (k.alto ? 5 : 2); j++) k.caja(0.5, 0.008, 0.02, 0x3a2a1c, { x: (j - 2) * 0.15, y: 0.004, ry: j * 1.1, ao: false, vari: 0 });
   }, { sombra: false, max: 4096 }],
+  // La pesca por su cuenta: el puesto que eligieron, mañana (fantasma).
+  estacaF: [(k) => k.cil(0.02, 0.03, 0.7, 0x5a3d22, { x: -0.3, z: -0.3, rx: 0.2, lados: 4 }), { mat: "fantasma", sombra: false }],
 });
 const I = J.I;
 export const PARTES_AGUA = J.nombres;
@@ -145,8 +147,13 @@ export function emitirAgua(emitir: Emitir, tipo: number, x: number, y: number, Y
   const X = x + 0.5, Z = y + 0.5;
   switch (tipo) {
     case 1:
+      // La pesca por su cuenta: 1 = fantasma (mañana pescan ahí), 2 = la orilla descansa (sin corcho).
+      if (e === 1) {
+        emitir(I.estacaF, X, Y, Z, 0);
+        return;
+      }
       emitir(I.estaca, X, Y, Z, 0);
-      emitir(I.corcho, X + 0.05, Y + 0.12 + Math.sin(t * 3.3 + x) * 0.025, Z + 0.25, 0);
+      if (e !== 2) emitir(I.corcho, X + 0.05, Y + 0.12 + Math.sin(t * 3.3 + x) * 0.025, Z + 0.25, 0);
       return;
     case 2:
       emitir(e === 0 ? I.nasaF : I.nasa, X, Y - 0.05, Z, (ruidoCasilla(x, y, 1) - 0.5) * 1.2);

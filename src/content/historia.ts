@@ -141,7 +141,7 @@ export const RUINAS = {
     `${quien} dio con ${ruina} («${glosa}»). ${linea} Se ve: ${restos}. La gente la irá recorriendo en sus ratos.`,
   hallaCausa: "Andaba cerca y vio los restos. Es de la historia de antes: lo dice la página «Lo que pasó antes».",
   cronicaHalla: (quien: string, ruina: string, pueblo: string, hace: number) => `${quien} encontró las ruinas de ${ruina}, de los ${pueblo}, caídas hace ${hace} años.`,
-  cronicaEstudiada: (ruina: string) => `Se terminó de recorrer ${ruina}: ya no guarda nada que no se sepa.`,
+  cronicaEstudiada: (ruina: string) => `Se terminó de recorrer ${ruina}: ya no guardaba nada que no se supiera.`,
   // Cabos de la fase 8 (2026-12-23): el curioso que va a mirar una ruina de la que se sabía.
   sale: (quien: string, ruina: string) => `${quien} sale a mirar ${ruina}: lo que contaban al llegar le dio curiosidad.`,
   hallaCausaBuscada: "Fue a mirarla: se sabía de ella desde la llegada y le dio curiosidad. Es de la historia de antes: lo dice la página «Lo que pasó antes».",

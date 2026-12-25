@@ -58,6 +58,7 @@ import { SPECIES, SP_TRAGALUZ, SP_TROTAHONGO, faunaPlan } from "./fauna";
 import { FAUNA_ARRIVE_PCT, FAUNA_GROWN_TICKS } from "./tuning";
 import { OCURRENCIAS, OCURRENCIAS_OBRA_GRANDE, OCU, POR_RASGO, type OcurrenciaId, type OcurrenciaDef } from "../../content/ocurrencias";
 import type { DificultadId } from "../../content/dificultad";
+import { conCita } from "../people/citas";
 
 export const OCURRENCIAS_BLOB = "ocurrencias";
 const FORMAT = 1;
@@ -240,6 +241,17 @@ export class Ocurrencias {
   }
 
   /** ¿Corren? Desde "Hacen mucho". */
+  /**
+   * Piedra que las obras grandes dejan sin tocar para la ocurrencia de la estación (decisión "Ocurrencias: la piedra de
+   * la estación", docs/decisiones.md): mientras la estación no tuvo la suya, lo que piden las losas o la piedra con su
+   * nombre por encima de la reserva. Sin esto, desde que lo que embellece (caminos, plaza, casas) entra en "Hacen
+   * mucho", las obras dejan la piedra justo en la reserva y ninguna ocurrencia que pide piedra se puede proponer.
+   */
+  piedraGuardada(): number {
+    if (!this.enMarcha() || this.act || this.pend) return 0;
+    return this.est === Math.floor(this.sim.tick / TICKS_PER_SEASON) ? 0 : LOSAS_MAX;
+  }
+
   enMarcha(): boolean {
     return (obrasOf(this.sim)?.autonomia ?? Autonomia.Basico) >= Autonomia.Mucho;
   }
@@ -333,7 +345,7 @@ export class Ocurrencias {
     const ob = obrasOf(sim);
     if (ob && (ob.zonaProhibida(i) !== null || ob.obraAt(i))) return false;
     const zk = zonasOf(sim)?.zonaEn(i) ?? null;
-    if (zk === "noaqui" || zk === "nopasar" || zk === "huerto") return false;
+    if (zk === "noaqui" || zk === "nopasar" || zk === "huerto" || zk === "cantera") return false;
     const co = construirOf(sim);
     if (co && (co.pulida(i) || co.esMuro(i) || co.losa(i))) return false;
     if (vistaOf(sim)?.ocupa(i)) return false;
@@ -714,6 +726,7 @@ export class Ocurrencias {
       lugar: a.l,
       cause: porque.join(" "),
       porque,
+      ...conCita(this.sim, a.p, b.p, porque.join(" "), porque, true),
       source: "ocurrencia:disputa",
     });
     this.pend = { card, ops };
@@ -797,6 +810,7 @@ export class Ocurrencias {
       ...(lugar >= 0 ? { lugar } : {}),
       cause: porque.join(" "),
       porque,
+      ...conCita(sim, a, b, porque.join(" "), porque, true),
       source: "ocurrencia:pelea",
     });
     sim.say(OCU.disputa.pelea.titulo(this.nombre(a), this.nombre(b)));

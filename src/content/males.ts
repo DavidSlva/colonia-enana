@@ -3,6 +3,7 @@
  * decisión "Enfermería E4: las enfermedades y aislar"). Datos y textos propios; los usa src/core/enfermeria/males.ts.
  * Topes de las cartas: título 32, texto 230, causa 120 (LIMITES de content/types.ts).
  */
+import { enLetras } from "./voz";
 import type { Mal } from "../core/enfermeria/api";
 
 export interface MalDef {
@@ -79,7 +80,7 @@ export const MAL_CAUSA_DE = {
   contagio: (n: string) => `Se la pegó ${n}, que tose y duerme cerca`,
   frio: "Se enfrió durmiendo a la intemperie en pleno invierno",
   charca: (k: string) => `Duerme a dos pasos de ${k}, agua quieta que no corre`,
-  podrido: (n: number) => `Comió de lo crudo que se pudre en la despensa (hoy se perdieron ${n} raciones)`,
+  podrido: (_n: number) => "Comió de lo crudo que se pudría en la despensa",
   aguaBaja: (k: string) => `Bebió de ${k}, que está baja y turbia`,
 } as const;
 
@@ -133,7 +134,7 @@ export const MALES_T = {
   },
   brote: (malArt: string, anio: number) => `${malArt} del año ${anio}`,
   broteFin: (brote: string, n: number, muertos: number) =>
-    `Terminó ${brote}: enfermaron ${n}${muertos ? ` y murieron ${muertos}` : " y nadie murió"}.`,
+    `Terminó ${brote}: ${n === 1 ? "enfermó uno" : `enfermaron ${enLetras(n)}`}${muertos ? (muertos === 1 ? " y murió uno" : ` y murieron ${enLetras(muertos)}`) : " y nadie murió"}.`,
   botonAislar: (n: string) => `Aislar a ${n}`,
   botonSoltar: "Dejar de aislar",
 } as const;
