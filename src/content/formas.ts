@@ -102,6 +102,9 @@ export const FORMAS: readonly FormaDef[] = [
   // las salas, no van a la repisa ni a la mano (FORMA_TAJO y FORMA_ANAQUEL, abajo).
   { id: "tajo", nombre: "tajo", plural: "tajos", art: "el", clase: "piedra", fam: 3, clave: "", uso: "sostiene la pieza al tallar" },
   { id: "anaquel", nombre: "anaquel", plural: "anaqueles", art: "el", clase: "piedra", fam: 3, clave: "", uso: "guarda la comida lejos del suelo" },
+  // Salas equipadas, parte 3 (2026-12-25, systems/salas.ts; agregar al final): la cama de madera, el armazón que levanta
+  // el jergón del suelo (FORMA_CAMA, abajo). No es un objeto aparte: va debajo del jergón que ya existe.
+  { id: "cama", nombre: "cama", plural: "camas", art: "la", clase: "madera", fam: 3, clave: "muebles_madera", uso: "levanta el jergón del suelo" },
 ];
 /** Las formas de la enfermería (E2): índices de FORMAS. */
 export const FORMA_TABLILLA = 22, FORMA_MULETA = 23;
@@ -717,6 +720,8 @@ export const TROFEO_RASPA = {
 export const FORMA_ASIENTO = 25, FORMA_LAMPARA = 26;
 /** Taller y despensa completos (2026-12-25): el tajo del taller y el anaquel de la despensa. */
 export const FORMA_TAJO = 27, FORMA_ANAQUEL = 28;
+/** Salas equipadas, parte 3 (2026-12-25): la cama de madera (el armazón debajo del jergón). */
+export const FORMA_CAMA = 29;
 
 /** La clase de un material de objeto (lo que dice en qué escalón está una pieza). */
 export function claseDeMat(mat: number): FormaDef["clase"] {
@@ -738,8 +743,9 @@ export interface EscalonDef {
 
 /**
  * Los escalones de lo que equipa las salas (docs: "Colonia Enana: salas equipadas y confort", tabla "Los escalones de
- * cada cosa"). Tres como mucho; subir depende de lo que la colonia sabe, no del nombre de la era. La parte 1 solo hace
- * el primero (piedra); los de madera y barro cocido son de la parte 3 y quedan aquí como datos.
+ * cada cosa"). Tres como mucho; subir depende de lo que la colonia sabe, no del nombre de la era. La parte 1 solo hacía
+ * el primero (piedra); la parte 3 ("Mejorar hasta el Asentamiento", 2026-12-25) hace también la madera (con "Madera que
+ * encaja") y la lámpara de barro cocido (con "Barro cocido"), y la cama de madera debajo del jergón.
  */
 export const ESCALONES: Readonly<Record<number, readonly EscalonDef[]>> = {
   [Forma.Mesa]: [
@@ -754,10 +760,18 @@ export const ESCALONES: Readonly<Record<number, readonly EscalonDef[]>> = {
     { clase: "piedra", saber: "", nombre: "de piedra" },
     { clase: "madera", saber: "muebles_madera", nombre: "de madera" },
   ],
-  [FORMA_LAMPARA]: [{ clase: "piedra", saber: "", nombre: "cuenco de piedra" }],
+  [FORMA_LAMPARA]: [
+    { clase: "piedra", saber: "", nombre: "cuenco de piedra" },
+    { clase: "arcilla", saber: "vasijas", nombre: "de barro cocido" },
+  ],
   [FORMA_TAJO]: [{ clase: "piedra", saber: "", nombre: "de piedra" }],
   [FORMA_ANAQUEL]: [
     { clase: "piedra", saber: "", nombre: "de piedra" },
+    { clase: "madera", saber: "muebles_madera", nombre: "de madera" },
+  ],
+  // El jergón solo (o el nicho) es el primero; la cama de madera, el segundo.
+  [FORMA_CAMA]: [
+    { clase: "fibra", saber: "", nombre: "jergón en el suelo" },
     { clase: "madera", saber: "muebles_madera", nombre: "de madera" },
   ],
 };
@@ -786,4 +800,19 @@ export function mejorEscalon(f: number, sabe: (clave: string) => boolean): numbe
  */
 export function comparaPieza(a: { esc: number; g: number }, b: { esc: number; g: number }): number {
   return a.esc !== b.esc ? a.esc - b.esc : a.g - b.g;
+}
+
+/**
+ * Parte 3 ("Mejorar hasta el Asentamiento"): ¿vale cambiar `vieja` por `nueva`? Con el mismo comparador: un escalón más
+ * alto, o en el mismo escalón al menos `grados` mejor ("dos grados mejor, como de tosca a buena"; por una mejora chica
+ * no se cambia nada). Lo usan las salas (mesas, lámparas, camas) y las herramientas de la repisa.
+ */
+export function valeCambiar(nueva: { esc: number; g: number }, vieja: { esc: number; g: number }, grados = 2): boolean {
+  if (comparaPieza(nueva, vieja) <= 0) return false;
+  return nueva.esc > vieja.esc || nueva.g - vieja.g >= grados;
+}
+
+/** El escalón de una herramienta por su material (parte 3): el metal sobre la piedra, el hueso y la fibra. */
+export function escalonHerramienta(mat: number): number {
+  return claseDeMat(mat) === "metal" ? 1 : 0;
 }

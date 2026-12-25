@@ -6,7 +6,7 @@
  * Límites: línea de la tarjeta ≤ 80 letras; aviso de la barra ≤ 120; etiqueta de la ficha ≤ 40.
  */
 import { SalaTipo } from "./cava";
-import { Forma, FORMA_ANAQUEL, FORMA_ASIENTO, FORMA_LAMPARA, FORMA_TAJO } from "./formas";
+import { Forma, FORMA_ANAQUEL, FORMA_ASIENTO, FORMA_CAMA, FORMA_LAMPARA, FORMA_TAJO } from "./formas";
 
 /**
  * Una cosa del equipo de una sala: la forma, cuántas, la piedra que lleva cada una y los ticks de tallarla (al 100 %).
@@ -87,8 +87,28 @@ export const SUCIA_BAJO = 50;
 /** Máxima libertad: faceta (0 a 100) de imaginación desde la que alguien agrega algo suyo a su dormitorio. */
 export const CARACTER_SUYO = 70;
 
-/** Las clases de material que este módulo talla hoy (parte 1: la piedra; madera y barro cocido, en la parte 3). */
-export const CLASES_QUE_SE_HACEN: readonly string[] = ["piedra"];
+/**
+ * Las clases de material que este módulo hace: la piedra desde el principio; desde la parte 3 ("Mejorar hasta el
+ * Asentamiento", 2026-12-25), la madera (con "Madera que encaja") y el barro cocido de la lámpara (con "Barro cocido").
+ */
+export const CLASES_QUE_SE_HACEN: readonly string[] = ["piedra", "madera", "arcilla"];
+/**
+ * Parte 3: la leña que lleva cada pieza de madera (y la que cuece la lámpara de barro, que no gasta piedra). "Madera
+ * pidiendo menos leña": los muebles de los oficios esperan más de 33 de leña guardada y las colonias juntan unas 20; las
+ * salas piden solo la que sobra de LENA_RESERVA_SALAS (o de lo que guardan sus hogueras, si es más) más la pieza.
+ */
+export const LENA_PIEZA: Readonly<Record<number, number>> = {
+  [Forma.Mesa]: 3,
+  [Forma.Arcon]: 3,
+  [FORMA_ASIENTO]: 1,
+  [FORMA_ANAQUEL]: 1,
+  [FORMA_LAMPARA]: 1,
+  [FORMA_CAMA]: 2,
+};
+/** Parte 3: la leña que no se toca para las salas (las hogueras van primero). */
+export const LENA_RESERVA_SALAS = 10;
+/** Parte 3: cambios por estación por cada ADULTOS_POR_CAMBIOS adultos (dos por cada 20; al menos uno), y uno por sala. */
+export const CAMBIOS_POR_ESTACION = 2, ADULTOS_POR_CAMBIOS = 20;
 /** Tope de piezas por sala (freno del diseño). */
 export const PIEZAS_POR_SALA = 4;
 /** Adultos por cada pieza que se hace a la vez ("una pieza a la vez por cada cuatro adultos"). */
@@ -148,11 +168,20 @@ export const SALAS = {
   causaBello: (que: string) => `bello: ${que}`,
   // La barra y la ficha.
   puesta: (que: string, sala: string, tramo: string) => `${que} ya está en ${sala}: queda ${tramo}.`,
-  cambiada: (nueva: string, vieja: string) => `Cambian ${vieja} por ${nueva}; la vieja se desarma y vuelve la mitad de la piedra.`,
-  noMejor: (que: string) => `${que} no salió mejor que la que hay: la desarman y vuelve la mitad de la piedra.`,
+  cambiada: (nueva: string, vieja: string) => `Cambian ${vieja} por ${nueva}; ${vieja.startsWith("el ") ? "el viejo" : "la vieja"} se desarma y vuelve la mitad de lo que llevó.`,
+  /** Parte 3: lo viejo pasa a otra sala que no lo tiene o lo tiene peor. */
+  cambiadaPasa: (nueva: string, vieja: string, sala: string) => `Cambian ${vieja} por ${nueva}; ${vieja.startsWith("el ") ? "el viejo" : "la vieja"} pasa ${sala.startsWith("el ") ? `al ${sala.slice(3)}` : `a ${sala}`}.`,
+  /** Parte 3: la cama de madera debajo del jergón. */
+  camaPuesta: (quien: string, sala: string) => `${quien} armó una cama de madera en ${sala}: el jergón ya no toca el suelo.`,
+  camas: (n: number, total: number) => `camas de madera: ${n === 1 ? "una" : n} de ${total}`,
+  faltaCamas: (n: number) => (n === 1 ? "una cama de madera" : `${n} camas de madera`),
+  noMejor: (que: string) => `${que} no salió mejor que la que hay: la desarman y vuelve la mitad de lo que llevó.`,
   sinPiedra: (que: string) => `No alcanzó la piedra para ${que}: lo dejan para cuando sobre.`,
+  sinLena: (que: string) => `No alcanzó la leña para ${que}: lo dejan para cuando sobre.`,
   labelTallar: (w: boolean) => (w ? "Talla una pieza para una sala" : "Va a tallar una pieza para una sala"),
   labelLlevar: (w: boolean) => (w ? "Deja la pieza en su sala" : "Lleva una pieza a su sala"),
+  /** "mesa de madera", "lámpara de barro cocido" (el nombre del escalón, parte 3). */
+  conMaterial: (que: string, mat: string) => `${que} de ${mat}`,
   momento: (quien: string) => `${quien} deja la primera mesa en el comedor`,
   momentoNombre: "Primera mesa del comedor",
   // "Preguntan todo": una carta por sala, no por pieza.

@@ -33,6 +33,13 @@ import { Forma, FORMA_ASIENTO, FORMA_LAMPARA, FORMA_TAJO, FORMA_ANAQUEL, Grado, 
 import { EQUIPO, PIEZAS_POR_SALA, ORDEN_SALAS, SUCIA_BAJO, CARACTER_SUYO, MUDA_TAMBIEN, CONSERVA_ANAQUELES } from "../content/salas";
 import { TallerTipo, TallerGrado } from "../content/obras";
 import { bloquesConocidos } from "./marco/remapeo-bloques";
+import { saberOf } from "./saber";
+import { elaboracionOf } from "./elaboracion";
+import { stoneAgeOf } from "./systems/stoneage";
+import { Mark } from "./map";
+import { DESCUBRIMIENTOS } from "../content/saber";
+import { FORMA_CAMA, MAT_ARCILLA, MAT_BRONCE, valeCambiar } from "../content/formas";
+import { LENA_PIEZA, CLASES_QUE_SE_HACEN } from "../content/salas";
 
 const run = (sim: Sim, n: number) => {
   for (let i = 0; i < n; i++) sim.step();
@@ -667,4 +674,173 @@ describe("taller y despensa completos (2026-12-25)", () => {
     }
     expect(sa.tarjeta(tl)!.tiene.join(" ")).toMatch(/banco de trabajo|tajo/);
   }, 240_000);
+});
+
+/** La colonia sabe de verdad estos descubrimientos (todos sus vivos), como si los hubiera descubierto: se guarda. */
+function saben(sim: Sim, ids: string[]): void {
+  const sb = saberOf(sim)!;
+  for (const id of ids) {
+    const d = DESCUBRIMIENTOS.findIndex((x) => x.id === id);
+    expect(d, id).toBeGreaterThanOrEqual(0);
+    for (let a = 0; a < sim.agents.count; a++) sb.darSaber(sim.agents.nameId[a], d);
+  }
+}
+
+describe("salas equipadas, parte 3: mejorar hasta el Asentamiento (2026-12-25)", () => {
+  it("datos: la lámpara de barro cocido, la cama de madera, lo que vale cambiar y la leña de cada pieza", () => {
+    expect(escalonDe(FORMA_LAMPARA, MAT_ARCILLA)).toBe(1);
+    expect(mejorEscalon(FORMA_LAMPARA, (k) => k === "vasijas")).toBe(1);
+    expect(escalonDe(FORMA_CAMA, MAT_MADERA)).toBe(1);
+    expect(mejorEscalon(FORMA_CAMA, (k) => k === "muebles_madera")).toBe(1);
+    expect(CLASES_QUE_SE_HACEN).toEqual(expect.arrayContaining(["piedra", "madera", "arcilla"]));
+    // Un escalón más vale siempre; en el mismo escalón, dos grados (por una mejora chica no se cambia nada).
+    expect(valeCambiar({ esc: 1, g: Grado.Tosco }, { esc: 0, g: Grado.Fino })).toBe(true);
+    expect(valeCambiar({ esc: 0, g: Grado.Bueno }, { esc: 0, g: Grado.Tosco })).toBe(true);
+    expect(valeCambiar({ esc: 0, g: Grado.Comun }, { esc: 0, g: Grado.Tosco })).toBe(false);
+    expect(valeCambiar({ esc: 0, g: Grado.Maestro }, { esc: 1, g: Grado.Tosco })).toBe(false);
+    // "Madera pidiendo menos leña": ninguna pieza pide más de tres.
+    for (const f of [Forma.Mesa, Forma.Arcon, FORMA_ASIENTO, FORMA_ANAQUEL, FORMA_LAMPARA, FORMA_CAMA]) expect(LENA_PIEZA[f]).toBeLessThanOrEqual(3);
+  });
+
+  it("«Hacen mucho» con madera y barro: cambian la piedra por madera y barro cocido, lo viejo pasa a otra sala, camas de madera; guardar y seguir", () => {
+    const sim = partidaNueva(5);
+    run(sim, 12 * TICKS_PER_DAY);
+    sim.apply({ type: "autonomia", nivel: Autonomia.Mucho });
+    const cv = cavaOf(sim)!;
+    const sa = salasOf(sim)!;
+    const ob = obrasOf(sim)!;
+    const sa0 = stoneAgeOf(sim)!;
+    sinFreno(sim);
+    const au = autonomiaOf(sim)!;
+    // Sin hambre ni nadie sin cama (lo que pide mejorar): la prueba mira los cambios, no la comida.
+    au.comer = () => ({ vivos: 7, dias: 30, rinde: 9, falta: false, plantar: false, faltan: 0 });
+    au.sinCama = () => 0;
+    const dichos: string[] = [];
+    const say = sim.say.bind(sim);
+    sim.say = (t: string, ...r: unknown[]) => {
+      dichos.push(t);
+      return (say as (t: string, ...r: unknown[]) => unknown)(t, ...r) as never;
+    };
+    // Primero en piedra (sin saber la madera ni el barro): el comedor y un dormitorio completos.
+    const completo = (t: number) => cv.hechas(t).some((x) => sa.confort(x, false).tiene >= sa.confort(x, false).total);
+    for (let k = 0; k < 40 * 24 && !(completo(SalaTipo.Comedor) && completo(SalaTipo.Dormir)); k++) {
+      sim.stock.stone = Math.max(sim.stock.stone, 40);
+      run(sim, 50);
+    }
+    expect(completo(SalaTipo.Comedor) && completo(SalaTipo.Dormir)).toBe(true);
+    expect(sa.piezas.every((p) => p.mat !== MAT_MADERA && p.mat !== MAT_ARCILLA)).toBe(true);
+    const com = cv.hechas(SalaTipo.Comedor)[0];
+    // Para ver pasar lo viejo a otra sala: la lámpara del comedor es buena y la del dormitorio, tosca (el comedor va
+    // primero; su lámpara de piedra buena, al cambiarla por una de barro, le sirve al dormitorio).
+    const vi = vistaOf(sim)!;
+    const grado = (p: (typeof sa.piezas)[number], g: number) => {
+      p.g = g;
+      const o = vi.objetoEn(p.pos)!;
+      o.n = (o.n & ~7) | g;
+    };
+    const dor = cv.hechas(SalaTipo.Dormir).find((x) => sa.confort(x, false).tiene >= sa.confort(x, false).total)!;
+    grado(sa.piezasDe(com.id).find((p) => p.f === FORMA_LAMPARA)!, Grado.Bueno);
+    grado(sa.piezasDe(dor.id).find((p) => p.f === FORMA_LAMPARA)!, Grado.Tosco);
+    // Lo digno envejece: al saber hacer madera y barro cocido, lo de piedra ya no está al día.
+    saben(sim, ["carpinteria", "barro"]);
+    expect(sa.confort(com, false).alDia).toBe(false);
+    expect(sa.confort(com, true).sube + sa.tarjeta(com)!.falta.join(" ")).toMatch(/cambiar|madera|barro/);
+    // Con leña y piedra de sobra y sin esperar a la estación siguiente (la prueba quita el tope de la estación: mira
+    // QUÉ cambian, no cada cuánto), cambian lo que vale cambiar.
+    const lamparaBarro = () => sa.piezas.find((p) => p.f === FORMA_LAMPARA && p.mat === MAT_ARCILLA);
+    const mesaMadera = () => sa.piezasDe(com.id).find((p) => p.f === Forma.Mesa && p.mat === MAT_MADERA);
+    const cama = () => sa.piezas.find((p) => p.f === FORMA_CAMA);
+    for (let d = 0; d < 60 && !(lamparaBarro() && mesaMadera() && cama() && dichos.some((x) => /pasa a/.test(x))); d++) {
+      sa.cam.clear();
+      for (let k = 0; k < 24; k++) {
+        sim.stock.stone = Math.max(sim.stock.stone, 40);
+        sa0.fuel = Math.max(sa0.fuel, 40);
+        run(sim, 50);
+      }
+    }
+    expect(lamparaBarro(), "una lámpara de barro cocido").toBeTruthy();
+    expect(mesaMadera(), "la mesa de madera del comedor").toBeTruthy();
+    // La pieza de madera se ve de madera (tinte 7) y la lámpara de barro (tinte 8).
+    expect(vi.objetoEn(mesaMadera()!.pos)!.n >> 8).toBe(7);
+    expect(vi.objetoEn(lamparaBarro()!.pos)!.n >> 8).toBe(8);
+    // La cama de madera va debajo de un jergón hecho de un dormitorio, y el dibujo lo marca (+16).
+    const cm = cama();
+    expect(cm, "una cama de madera").toBeTruthy();
+    expect(cv.hechaEn(cm!.pos)?.t).toBe(SalaTipo.Dormir);
+    expect(sa.camaMaderaEn(cm!.pos)).toBe(true);
+    const lv = ob.nivel(sim.map.zOf(cm!.pos)).obras;
+    let marcado = false;
+    for (let k = 0; k + 3 < lv.length; k += 4) if (lv[k] === sim.map.xOf(cm!.pos) && lv[k + 1] === sim.map.yOf(cm!.pos) && lv[k + 2] & 16) marcado = true;
+    expect(marcado).toBe(true);
+    expect(sa.tarjeta(cv.hechaEn(cm!.pos)!)!.tiene.join(" ")).toMatch(/camas de madera/);
+    // Lo viejo pasó a otra sala (decisión 6), con su línea en la barra.
+    expect(dichos.some((x) => /pasa a/.test(x)), dichos.filter((x) => /Cambian/.test(x)).join(" | ")).toBe(true);
+    // Nunca más de cuatro piezas por sala, ni piezas de madera de más.
+    for (const s of cv.salas) expect(sa.piezasDe(s.id).length).toBeLessThanOrEqual(PIEZAS_POR_SALA);
+    // Guardar y seguir es igual a no guardar (con madera, barro, camas y traslados).
+    const b = loadSim(saveSim(sim));
+    registerSystems(b, {});
+    sinFreno(b);
+    const ab = autonomiaOf(b)!;
+    ab.comer = au.comer;
+    ab.sinCama = au.sinCama;
+    expect(stateHash(b)).toBe(stateHash(sim));
+    run(sim, 3 * TICKS_PER_DAY);
+    run(b, 3 * TICKS_PER_DAY);
+    expect(stateHash(b)).toBe(stateHash(sim));
+  }, 300_000);
+
+  it("los cambios por estación: dos por cada 20 adultos (al menos uno) y uno por sala", () => {
+    const sim = equipada();
+    sim.apply({ type: "autonomia", nivel: Autonomia.Mucho });
+    const sa = salasOf(sim)!;
+    const cv = cavaOf(sim)!;
+    const au = autonomiaOf(sim)!;
+    au.comer = () => ({ vivos: 7, dias: 30, rinde: 9, falta: false, plantar: false, faltan: 0 });
+    au.sinCama = () => 0;
+    const est = Math.floor(sim.tick / TICKS_PER_SEASON);
+    const salas = cv.salas.filter((s) => cv.estadoSala(s.id) === "hecha");
+    expect(salas.length).toBeGreaterThan(0);
+    // Con 7 adultos, uno por estación: si ya se cambió algo en esta estación, no se elige otro cambio.
+    sa.cam.clear();
+    sa.cam.set(-99, est);
+    const mejorar = (sa as unknown as { mejorar(s: unknown[], a: number[]): unknown }).mejorar.bind(sa);
+    const ads = (sa as unknown as { adultos(): number[] }).adultos();
+    expect(ads.length).toBeLessThan(20);
+    expect(mejorar(salas, ads)).toBeNull();
+  }, 120_000);
+
+  it("herramientas: desde «Hacen mucho» cada uno cambia la suya por una mejor de la repisa (escalón o dos grados); antes, no", () => {
+    const sim = partidaNueva(5);
+    run(sim, 2);
+    const e = elaboracionOf(sim)!;
+    const a = 0,
+      b = 1;
+    const k = e.dar(a, Forma.Pico, MAT_PIEDRA, Grado.Tosco);
+    const pone = (g: number, mat = MAT_PIEDRA) => {
+      const r = e.dar(b, Forma.Pico, mat, g);
+      e.holder[r] = -1;
+      e.mano[b] = -1;
+      return r;
+    };
+    const comun = pone(Grado.Comun);
+    // "Lo básico solos": la suya hasta que se rompa.
+    e.speed(a, Mark.Dig, 100);
+    expect(e.mano[a]).toBe(k);
+    sim.apply({ type: "autonomia", nivel: Autonomia.Mucho });
+    // Un grado no alcanza.
+    e.speed(a, Mark.Dig, 100);
+    expect(e.mano[a]).toBe(k);
+    // Dos grados sí: la vieja vuelve a la repisa.
+    const buena = pone(Grado.Bueno);
+    e.speed(a, Mark.Dig, 100);
+    expect(e.mano[a]).toBe(buena);
+    expect(e.holder[k]).toBe(-1);
+    expect(e.holder[comun]).toBe(-1);
+    // Un escalón más (el metal) vale aunque sea tosca.
+    const bronce = pone(Grado.Tosco, MAT_BRONCE);
+    e.speed(a, Mark.Dig, 100);
+    expect(e.mano[a]).toBe(bronce);
+    expect(e.holder[buena]).toBe(-1);
+  }, 120_000);
 });

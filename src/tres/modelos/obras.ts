@@ -1,7 +1,7 @@
 /**
  * Vista 3D, modelos: las obras solas (`Snapshot.obras`, de a cuatro: x, y, forma, estado; systems/obras.ts) y las
  * casillas "No aquí" (`Snapshot.noObras`). Formas: 0 hueco cavado, 1 jergón del corro, 2 jergón de rincón o nicho,
- * 3 jergón chico; +4 enrollado ("Aquí dormía"); 8 rincón de tallado; 9 hoguera propuesta; 10 columna que la cava va a
+ * 3 jergón chico; +4 enrollado ("Aquí dormía"); +16 sobre su cama de madera (salas, parte 3); 8 rincón de tallado; 9 hoguera propuesta; 10 columna que la cava va a
  * levantar (el fuste fantasma). Estado 0 fantasma, 1 en
  * obra, 2 hecha. Lo que todavía no está va al 40 % (material fantasma) con un contorno de puntos color hueso, más
  * tupido si ya trabajan, y la chispa de "obra sola" que flota en la esquina; el hueco por cavar es la sombra del hueco.
@@ -20,6 +20,13 @@ const jergon = (k: Forja, chico: boolean) => {
   k.cil(d / 2, d / 2, w, PAJA, { y: 0.05, rz: PI / 2, s: [1, 0.25, 1], soloAlto: true });
   for (let j = -1; j <= 1; j++) k.caja(w * 0.8, 0.012, 0.015, PAJA_CLARA, { y: 0.1, z: j * d * 0.25, ry: 0.05 * j, ao: false, soloAlto: true });
   k.caja(w * 0.3, 0.06, d * 0.7, 0xd8c08a, { y: 0.1, x: -w * 0.32 }); // almohada de paja
+};
+// Salas equipadas, parte 3: la cama de madera, un armazón bajo de tablas con cuatro patas y cabecera, debajo del jergón.
+const MADERA = 0x9a6a3a, MADERA_OSC = 0x5e3e20;
+const marcoCama = (k: Forja) => {
+  k.caja(0.86, 0.05, 0.58, MADERA, { y: 0.13 });
+  for (const x of [-0.4, 0.4]) for (const z of [-0.26, 0.26]) k.caja(0.06, 0.15, 0.06, MADERA_OSC, { x, z });
+  k.caja(0.06, 0.26, 0.58, MADERA_OSC, { x: -0.43, y: 0.12, soloAlto: true });
 };
 const enrollado = (k: Forja) => {
   k.cil(0.12, 0.12, 0.5, PAJA, { y: 0.12, rz: PI / 2 });
@@ -50,6 +57,7 @@ const contorno = (n: number) => (k: Forja) => {
 const J = juego(6, 512, {
   jergon: [(k) => jergon(k, false)],
   jergonChico: [(k) => jergon(k, true)],
+  marcoCama: [marcoCama],
   enrollado: [enrollado],
   tallado: [tallado],
   hueco: [(k) => k.losa(0.76, 0.76, 0x1c1814, { y: 0.012, ao: false, vari: 0 }), { sombra: false }],
@@ -92,7 +100,10 @@ export function emitirObra(emitir: Emitir, x: number, y: number, Y: number, form
   if (roll) emitir(I.enrollado, X - 0.18, Y, Z + 0.22, g);
   else if (f !== 0 && !tall && !hog) {
     const chico = f === 3;
-    emitir(ghost ? (chico ? I.jergonChicoF : I.jergonF) : chico ? I.jergonChico : I.jergon, X, Y, Z + 0.1, g);
+    // Parte 3: sobre su cama de madera, el jergón va levantado.
+    const cama = (forma & 16) !== 0 && !ghost;
+    if (cama) emitir(I.marcoCama, X, Y, Z + 0.1, g);
+    emitir(ghost ? (chico ? I.jergonChicoF : I.jergonF) : chico ? I.jergonChico : I.jergon, X, Y + (cama ? 0.16 : 0), Z + 0.1, g);
   }
   if (ghost) {
     emitir(estado === 1 ? I.puntosObra : I.puntos, X, Y, Z, 0, 1 + 0.02 * Math.sin(t * 2.4 + x * 0.7 + y * 0.3));

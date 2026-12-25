@@ -51,8 +51,9 @@ import {
   ELAB, FORMAS, Forma, GRADOS, Grado, HERR_PUNTOS, MATERIALES, MAT_ARCILLA, MAT_BARRO, MAT_CHAMOTA, MAT_FIBRA, MAT_HUESO,
   MAT_PIEDRA, MAT_PIEL, MAT_MIMBRE, MAT_CUERO, MAT_TELA, OFICIOS, NUM_FORMAS, NUM_PTS, NUM_FAM, PTS_ANIMO, PTS_COSTUMBRE, PTS_HERR, PTS_LUGAR, PTS_MAT,
   PTS_NIVEL, PTS_SUERTE, SIN_HERR, Tinte, TITULOS, COSTUMBRE_TITULO, MOTIVOS, MANO_HASTA, PTS_MANO, MANO_PTS, MANO_PIEZAS,
-  gradoDe, nombrePieza, tramoDe,
+  gradoDe, nombrePieza, tramoDe, valeCambiar, escalonHerramienta,
 } from "../../content/formas";
+import { Autonomia } from "../../content/obras";
 import { gradoDe6, porque, puntosAnimo, puntosCostumbre, suerte, type CausaCtx } from "./calidad";
 import { EstadoOficios, oficiosDia, responderMaterial, mueblesDe, cuadrarMantas, TINA_DIAS } from "./oficios";
 import { ARMAS_DESDE, Arma, placaVista, armaDe, ABRIGO_BLANCO_PIELES, ABRIGO_BLANCO_PTS, FORMA_TROFEO, MAT_PIEL_BLANCA, MAT_RESTOS_GRANDE, PIEZAS_CRIATURA, raspadurasDe, TROFEO_RASPA } from "../../content/formas";
@@ -694,6 +695,19 @@ export class Elaboracion {
       this.usa[a] |= 1 << f;
     }
     let k = this.mano[a];
+    // Salas equipadas, parte 3 ("Mejorar hasta el Asentamiento"): desde "Hacen mucho" cada uno cambia la suya por una
+    // mejor de la repisa (un escalón más, el metal, o dos grados mejor: `valeCambiar`), como las armas; la suya vuelve
+    // a la repisa para quien la necesite. En "Lo básico solos" se espera a que se rompa, como siempre.
+    if (k >= 0 && this.forma[k] === f && (obrasOf(sim)?.autonomia ?? 0) >= Autonomia.Mucho) {
+      const r = this.mejorRepisaPropia(f, ag.nameId[a]);
+      if (r >= 0 && this.tramo(r) < 3 && valeCambiar({ esc: escalonHerramienta(this.mat[r]), g: this.grado[r] }, { esc: escalonHerramienta(this.mat[k]), g: this.grado[k] })) {
+        this.holder[k] = -1;
+        this.holder[r] = a;
+        this.mano[a] = r;
+        k = r;
+        this.version++;
+      }
+    }
     if (k < 0 || this.forma[k] !== f) {
       const r = this.mejorEnRepisa(f, ag.nameId[a]);
       if (r >= 0) {
@@ -761,6 +775,29 @@ export class Elaboracion {
       if (best < 0 || this.grado[k] > this.grado[best] || (this.grado[k] === this.grado[best] && this.dur[k] > this.dur[best])) best = k;
     }
     return best >= 0 ? best : prestada;
+  }
+
+  /**
+   * Parte 3 de las salas: la mejor de la forma `f` en la repisa que `pid` puede tomar para quedársela (la suya con nombre
+   * o una sin dueño; nunca la con nombre de otro), por escalón y grado. -1 si no hay.
+   */
+  private mejorRepisaPropia(f: number, pid: number): number {
+    let best = -1;
+    const soc = sociedadOf(this.sim);
+    for (let k = 0; k < this.n; k++) {
+      if (this.flags[k] & FL_LIBRE || this.holder[k] !== -1 || this.forma[k] !== f) continue;
+      if (this.nid[k] && soc) {
+        const d = soc.duenoDe(this.nid[k]);
+        if (d >= 0 && d !== pid) continue;
+      }
+      if (best < 0) {
+        best = k;
+        continue;
+      }
+      const eb = escalonHerramienta(this.mat[best]), ek = escalonHerramienta(this.mat[k]);
+      if (ek > eb || (ek === eb && this.grado[k] > this.grado[best])) best = k;
+    }
+    return best;
   }
 
   /** ¿La casilla está junto al agua (una de sus cuatro vecinas es agua)? Lo que ya sabe la 6b de lo húmedo. */

@@ -158,6 +158,23 @@ const J = juego(5, 256, {
     k.bola(0.09, 0x8e7a4e, { x: 0.2, y: 0.39, z: -0.32, s: [1.1, 0.8, 1], det: 0, soloAlto: true });
     k.cil(0.09, 0.06, 0.08, BARRO, { x: 0.18, y: 0.78, z: -0.32, lados: k.alto ? 8 : 5 });
   }],
+  // Salas equipadas, parte 3 (2026-12-25): el banco y el anaquel de madera (la mesa y el arcón de madera son los de los
+  // oficios) y la lámpara de barro cocido (cuenco rojizo con pico, sobre un pie de barro).
+  asientoMadera: [(k) => {
+    k.caja(0.72, 0.05, 0.28, MADERA, { y: 0.26, z: -0.08 });
+    for (const x of [-0.28, 0.28]) for (const z of [-0.18, 0.02]) k.caja(0.05, 0.26, 0.05, MADERA_OSC, { x, z });
+  }],
+  anaquelMadera: [(k) => {
+    for (const x of [-0.4, 0.4]) k.caja(0.05, 0.78, 0.26, MADERA_OSC, { x, z: -0.32 });
+    for (const y of [0.26, 0.72]) k.caja(0.84, 0.04, 0.26, MADERA, { y, z: -0.32 });
+    k.bola(0.1, 0xb89a62, { x: -0.2, y: 0.37, z: -0.32, s: [1.2, 0.8, 1], det: 0 });
+    k.cil(0.09, 0.06, 0.08, BARRO, { x: 0.18, y: 0.78, z: -0.32, lados: k.alto ? 8 : 5 });
+  }],
+  lamparaBarro: [(k) => {
+    k.cil(0.07, 0.11, 0.5, BARRO_OSC, { y: 0, z: -0.3, lados: k.alto ? 8 : 5 });
+    k.cil(0.15, 0.08, 0.1, BARRO, { y: 0.5, z: -0.3, lados: k.alto ? 10 : 6 });
+    k.cono(0.04, 0.08, BARRO, { x: 0.15, y: 0.55, z: -0.3, rz: -PI / 2, lados: 4, soloAlto: true });
+  }],
   llama: [(k) => k.cono(0.06, 0.14, 0xffb050, { ao: false, vari: 0 }), { mat: "brillo", sombra: false, max: 512 }],
   arcon: [(k) => {
     k.caja(0.76, 0.4, 0.44, MADERA, { z: -0.1 });
@@ -334,12 +351,14 @@ export function emitirObjeto(emitir: Emitir, tipo: number, x: number, y: number,
     }
     case 46: {
       // Salas equipadas: n = tinte × 256 + forma × 8 + grado (mesa 11, arcón 12, banco 25, lámpara 26, tajo 27,
-      // anaquel 28).
-      const f = (n >> 3) & 31, g = n & 7;
+      // anaquel 28), de piedra, de madera o, la lámpara, de barro cocido.
+      // Parte 3: el tinte dice el material (7 madera, 8 barro cocido; lo demás, piedra).
+      const f = (n >> 3) & 31, g = n & 7, tinte = n >> 8, madera = tinte === 7;
       if (f === 26) {
-        en(0, 0, 0, I.lamparaPiedra);
+        en(0, 0, 0, tinte === 8 ? I.lamparaBarro : I.lamparaPiedra);
         en(0, 0.62 + (alto ? Math.sin(t * 7 + x) * 0.015 : 0), -0.3, I.llama);
-      } else en(0, 0, 0, f === 11 ? I.mesaPiedra : f === 12 ? I.arconPiedra : f === 27 ? I.tajoPiedra : f === 28 ? I.anaquelPiedra : I.asientoPiedra);
+      } else if (madera) en(0, 0, 0, f === 11 ? I.mesa : f === 12 ? I.arcon : f === 28 ? I.anaquelMadera : I.asientoMadera);
+      else en(0, 0, 0, f === 11 ? I.mesaPiedra : f === 12 ? I.arconPiedra : f === 27 ? I.tajoPiedra : f === 28 ? I.anaquelPiedra : I.asientoPiedra);
       if (g >= 3 && alto && Math.sin(t * 1.5 + y) > 0.3) en(0.3, f === 11 ? 0.52 : f === 28 ? 0.78 : f === 27 ? 0.5 : 0.34, 0.1, I.brillo);
       return;
     }

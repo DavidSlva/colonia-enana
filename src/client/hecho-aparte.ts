@@ -312,8 +312,10 @@ export function objeto(ctx: CanvasRenderingContext2D, tipo: number, px: number, 
     }
   } else if (tipo === 46) {
     // Salas equipadas (systems/salas.ts): la mesa, el banco y la lámpara de piedra (n = tinte × 256 + forma × 8 + grado).
-    const f = (n >> 3) & 31, g = n & 7;
-    ctx.fillStyle = "#a8a296";
+    // Parte 3: el tinte dice el material (7 madera, 8 barro cocido); las patas y sombras, del mismo tono más oscuro.
+    const f = (n >> 3) & 31, g = n & 7, tinte = n >> 8;
+    const base = tinte === 7 ? "#9a6a3a" : tinte === 8 ? "#b8683a" : "#a8a296";
+    ctx.fillStyle = base;
     if (f === 26) {
       ctx.fillRect(px + 5 * u, py + 4 * u, 2 * u, 6.5 * u);
       ctx.fillRect(px + 3.5 * u, py + 3 * u, 5 * u, 1.5 * u);
@@ -342,16 +344,16 @@ export function objeto(ctx: CanvasRenderingContext2D, tipo: number, px: number, 
       ctx.fillRect(px + 2 * u, py + 5 * u, 8 * u, 5 * u);
       ctx.fillStyle = "#d0cabe";
       ctx.fillRect(px + 1.6 * u, py + 4.2 * u, 8.8 * u, 1.2 * u);
-      ctx.fillStyle = "#7a746a";
+      ctx.fillStyle = tinte === 7 ? "#5e3e20" : tinte === 8 ? "#6e3a20" : "#7a746a";
       ctx.fillRect(px + 5.4 * u, py + 6.4 * u, 1.2 * u, 1.2 * u);
     } else if (f === 11) {
       ctx.fillRect(px + 1 * u, py + 4.5 * u, 10 * u, 2 * u);
-      ctx.fillStyle = "#7a746a";
+      ctx.fillStyle = tinte === 7 ? "#5e3e20" : tinte === 8 ? "#6e3a20" : "#7a746a";
       ctx.fillRect(px + 2 * u, py + 6.5 * u, 2 * u, 4 * u);
       ctx.fillRect(px + 8 * u, py + 6.5 * u, 2 * u, 4 * u);
     } else {
       ctx.fillRect(px + 2 * u, py + 6.5 * u, 8 * u, 1.5 * u);
-      ctx.fillStyle = "#7a746a";
+      ctx.fillStyle = tinte === 7 ? "#5e3e20" : tinte === 8 ? "#6e3a20" : "#7a746a";
       ctx.fillRect(px + 2.5 * u, py + 8 * u, 1.5 * u, 2.5 * u);
       ctx.fillRect(px + 8 * u, py + 8 * u, 1.5 * u, 2.5 * u);
     }

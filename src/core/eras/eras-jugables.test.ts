@@ -309,8 +309,12 @@ describe("Eras jugables: una partida de hoy no cambia", () => {
     // Taller y despensa completos (2026-12-25, rama taller-despensa): el bloque "salas" pasa a FORMAT 3 (las piezas pueden
     // ser tajos y anaqueles, formas que una versión anterior no conoce). En "Lo básico solos" no se equipan el taller ni
     // la despensa, así que la partida es la misma: con FORMAT 2 la huella da los valores de antes; cambia solo ese byte.
+    // Salas equipadas, parte 3 (2026-12-25, rama salas-3): el bloque "salas" pasa a FORMAT 4 (la tarea lleva `tr`, lo
+    // viejo que pasa a otra sala). "Lo básico solos" no cambia piezas (mejorar es desde "Hacen mucho") y estas partidas no
+    // saben aún la madera ni el barro cocido, así que la partida es la misma: con FORMAT 3 la huella da los valores de
+    // antes; cambia solo ese byte (decisión "Salas equipadas, parte 3" en docs/decisiones.md).
     expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
   }, 300_000);
 });
 
-const HASHES_DE_HOY = [2696678544, 2468342552, 1227928405];
+const HASHES_DE_HOY = [697022087, 313071935, 2920733458];

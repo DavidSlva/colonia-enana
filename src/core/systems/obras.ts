@@ -1407,6 +1407,8 @@ export class Obras {
   luzHook: ((tiles: Int32Array) => boolean) | null = null;
   /** Taller y despensa completos (2026-12-25): ¿hay un tajo de sala en estas casillas? (es la pieza del taller). */
   tajoHook: ((tiles: Int32Array) => boolean) | null = null;
+  /** Salas equipadas, parte 3 (systems/salas.ts): ¿el jergón de la casilla tiene debajo su cama de madera? (+16 en `nivel`) */
+  camaMaderaHook: ((i: number) => boolean) | null = null;
   /** Salas equipadas, parte 2: dónde va un rincón de tallado nuevo en el taller cavado con su lámpara (−1: lo de siempre). */
   rinconSalaHook: (() => number) | null = null;
   /** Salas equipadas, parte 2: la tarjeta de la sala equipada que contiene la casilla (la cama de un dormitorio). */
@@ -3691,7 +3693,8 @@ export class Obras {
   /**
    * Obras y zonas del nivel z para el dibujo: [x, y, forma, estado]… y [x, y]…. Forma: 0 hueco (casilla cavada sin
    * jergón), 1 jergón del corro, 2 jergón de un rincón o nicho, 3 jergón chico; +4 si está enrollado ("Aquí dormía");
-   * 8 el rincón de tallado; 9 la hoguera propuesta; 10 una columna que la cava va a levantar (cava.ts).
+   * 8 el rincón de tallado; 9 la hoguera propuesta; 10 una columna que la cava va a levantar (cava.ts); +16 si el jergón
+   * tiene su cama de madera (salas equipadas, parte 3).
    */
   nivel(z: number): { obras: Int16Array; zonas: Int16Array } {
     const m = this.sim.map;
@@ -3708,7 +3711,8 @@ export class Obras {
         const k = o.camas.indexOf(t);
         const f = k < 0 ? 0 : o.tipo === ObraTipo.Jergon ? 1 : k === 2 ? 3 : 2;
         const roll = all || (k >= 0 && o.rollo.length && this.enrollada(o, k)) ? 4 : 0;
-        out.push(m.xOf(t), m.yOf(t), f === 0 ? 0 : f + roll, o.estado);
+        const madera = f === 1 && this.camaMaderaHook?.(t) ? 16 : 0;
+        out.push(m.xOf(t), m.yOf(t), f === 0 ? 0 : f + roll + madera, o.estado);
       }
     }
     this.cavaHook?.nivel(z, out);

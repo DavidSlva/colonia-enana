@@ -5817,3 +5817,40 @@ Con el tope de 48, contando salas, bajadas y canteras, cada adulto termina con u
 **Qué vimos.** El cambio se decide en la estación 0 (día 14) y termina justo en el tick 18 000, primer tick de la estación 1. No es competencia por la piedra (la que sobra nunca bajó de 23), ni freno (`frenada()` siempre falso), ni los ganchos `gastadoHook`/`tajoHook`: hay más piezas que faltan (el anaquel de la despensa, la mesa de otro comedor) y, por diseño, lo que falta va antes que mejorar; con eso el cambio se corre un día y cae en el borde. Cada rama sola lo terminaba en el día 12 o 13.
 
 **Qué decidimos.** Es la premisa de la prueba, no el código: "una vez por estación" cuenta la estación en que se **decide** el cambio. La prueba guarda el `desde` de la tarea con `swap` y exige que `cam` sea esa estación (y, si todavía es la misma, la de hoy, como antes). Siguen igual la semilla, los 6 días de tope y lo demás que pide. Sin cambios en el juego (DF y RimWorld no aplican: es una prueba).
+
+## 2026-12-25 · Salas equipadas, parte 3: mejorar hasta el Asentamiento (rama salas-3; David: "Sí, que parta")
+
+**La duda.** La parte 3 del diseño aprobado ("salas equipadas y confort"): con los saberes del Asentamiento, cambiar la piedra por madera (pidiendo poca leña) y la lámpara por una de barro cocido, poner camas de madera, que las herramientas se cambien por la mejor y que lo viejo pase a otra sala (decisión 6: también camas y herramientas; fuera muros, hogueras y máquinas). Quedaba por decidir cuánta leña, cómo es una cama de madera en el mapa, cuántos cambios y cuándo vale cambiar una herramienta.
+
+**Qué hacen los dos juegos.**
+- **Dwarf Fortress**: los muebles (mesa, silla, arcón, cama) se hacen en el taller de madera o de piedra y se colocan uno por uno; nada se cambia solo por algo mejor: lo viejo queda o hay que desmontarlo y lo nuevo se pide a mano. Las herramientas y armas se toman del almacén por el uniforme, sin preferir lo mejor salvo que el jugador lo ordene. La queja de siempre: es mucho trabajo de gestión y una fortaleza vieja está llena de muebles malos.
+- **RimWorld**: se puede "reemplazar" un mueble por otro de mejor material (se desmonta el viejo y vuelve parte del material); las camas de madera, piedra o metal dan otro descanso y belleza; la ropa se cambia sola por otra mejor según la política del atuendo, pero no hay cambio solo de muebles. La queja: reemplazar todo a mano y que el material del viejo se pierde a medias.
+
+**Qué decidimos.**
+1. **Materiales y leña.** Mesa, bancos, arcón y anaquel de madera con "Madera que encaja" (clave `muebles_madera`); la lámpara de barro cocido con "Barro cocido" (clave `vasijas`). La madera y el barro gastan leña, poca: 3 la mesa y el arcón, 2 la cama, 1 el banco, el anaquel y la lámpara (`LENA_PIEZA`), solo de la que sobra sobre `LENA_RESERVA_SALAS` (10) o lo que piden las hogueras para 3 días, lo mayor, contando lo ya pedido. El tajo del taller sigue de piedra. Sin el módulo del saber nadie sabe los escalones nuevos (antes se tomaba como sabido: así una partida armada sin saber no cambia).
+2. **La cama de madera** es una pieza de sala (`FORMA_CAMA` 29) en la casilla del jergón hecho de un dormitorio: no es objeto de la vista (en las casillas de obra no van objetos), se dibuja como el jergón levantado sobre su armazón (+16 en la forma de `Obras.nivel`, en 3D `marcoCama` y en 2D un rectángulo debajo). No cuenta en el tope de cuatro piezas; un dormitorio que ya sabe camas de madera y no las tiene todas no está "al día" (lo digno envejece a cuidado), y la tarjeta dice "camas de madera: X de Y". Si el jergón se quita o se muda, la cama pasa a otro jergón sin cama o se desarma.
+3. **Cuándo y cuántos.** Desde "Hacen mucho", con el cambio por estación que ya existía y el comparador único `comparaPieza`: vale cambiar (`valeCambiar`) con un escalón más o dos grados mejor; una mejora chica no. Dos cambios por estación por cada 20 adultos (al menos uno) y uno por sala; antes, lo que falta en cualquier sala, la comida (`Salas.frenada()`) y la reserva. Las camas del dormitorio van primero entre los cambios.
+4. **Lo viejo pasa a otra sala** (`Salas.trasladar`): primero a una que no lo tiene y tiene lugar, si no a la que lo tiene peor (que a su vez sigue la misma regla); lo lleva cualquiera (tarea `k` 1 con `tr` = 1, sin línea en la barra salvo la del cambio: "…; la vieja pasa al dormitorio"). Si nadie lo necesita, se desarma y vuelve la mitad de lo que llevó (piedra o leña; el barro cocido no devuelve). Lo suyo (lo hecho a gusto de alguien) no se cambia.
+5. **Herramientas.** En `Elaboracion.speed`, desde "Hacen mucho", quien trabaja cambia la suya por la mejor de la repisa que puede tomar (sin dueño o suya) si `valeCambiar` (el metal es un escalón más; si no, dos grados), y la suya vuelve a la repisa para otro. "Lo básico solos" sigue esperando a que se rompa (el diseño: solo reponen lo roto).
+6. Calmo es refugio igual: nada de esto daña; el freno de la comida manda en los dos modos.
+
+**Fuera de esta parte** (queda para después): el botón "Dejar esta" y la línea de fin de estación de la tarjeta, la carta por escalón de "Preguntan todo" (hoy en "Preguntan todo" y "Lo básico" no se cambia nada) y los escalones del Bronce. `oficios.hacerMueble` sigue como estaba.
+
+**Estado.** Bloque "salas" FORMAT 4: la tarea suma al final `tr` (13 columnas; el remapeo de la tierra lo lee hasta 13) y las piezas pueden ser camas y de madera o barro (el material ya se guardaba); el 1, 2 y 3 cargan con `tr` = 0. Guardar y seguir con madera, barro, camas y traslados da lo mismo (prueba nueva).
+
+**Pruebas que cambian (ninguna afloja lo que pide).**
+- `eras-jugables` › "antes del Bronce el stateHash…": cambia solo el byte del FORMAT (con FORMAT 3 da los valores de antes: esas partidas no saben madera ni barro y "Lo básico" no cambia piezas); huella nueva con su comentario.
+- `elaboracion` › "con Barro cocido, la despensa tiene las vasijas que pide": la prueba da "vasijas" sabido desde el día 0 y con eso las salas cuecen sus lámparas con la leña que sobra; en la semilla 2 la comida baja en los días 30 a 38 y la despensa pide 3 con 7 hechas (0,67 < 0,8). La prueba mira la alfarería, no las salas: va con `{ salas: false }` como otras que miden un sistema solo; misma semilla y mismo umbral.
+- `salas.test`: cuatro pruebas nuevas (datos; "Hacen mucho" con madera y barro: lámpara de barro, mesa de madera, cama bajo el jergón y +16 en el dibujo, lo viejo que pasa a otra sala, tope de piezas, guardar y seguir; el tope de cambios por estación; las herramientas por escalón o dos grados, y no en "Lo básico").
+
+**Medido** ("Hacen mucho", lugar sugerido, sin órdenes, semillas 1 a 10, días 30 a 120, `testing/trabajo.ts`, con nice; la base es la entrada "Medida con las tres juntas", rama medida-tres):
+
+| Semilla | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Clásico | 51,1 | muere día 24 | 64,7 | 62,8 | 18,3 | 61,3 | 63,6 | 62,9 | 39,8 | 61,1 |
+| Calmo | 60,7 | 60,4 | 64,1 | 63,5 | 24,6 | 60,0 | 64,5 | 64,4 | 51,2 | 64,8 |
+
+- **Clásico:** mediana **61,3 %** de 9 vivas (antes 60,3 %); 6 pasan el 60 % (antes 5). **Calmo:** mediana **62,1 %** de 10 (antes 61,2 %); 8 pasan el 60 %.
+- En 120 días aparecen lámparas de barro cocido en cinco semillas; madera y camas todavía no (la carpintería pide el Asentamiento y 14 de población): lo de esta parte se nota más tarde en la partida. Siguen bajas la 5 y la 9, por lo de siempre.
+
+**Por qué.** Lo que funciona en los dos juegos (muebles de mejor material que se notan, el material que vuelve al desmontar) sin lo que frustra (pedir cada cambio a mano, llenar la fortaleza de muebles malos): cambian solos, pocos por estación, con la comida primero, y lo viejo no se tira mientras otra sala lo necesite.

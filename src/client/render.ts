@@ -925,7 +925,8 @@ export class Renderer {
     if (!ob || !ob.length) return;
     for (let k = 0; k + 3 < ob.length; k += 4) {
       // Forma (systems/obras.ts, `nivel`): 0 hueco cavado sin jergón, 1 jergón del corro, 2 jergón de rincón o nicho,
-      // 3 jergón chico; +4 enrollado ("Aquí dormía"); 8 rincón de tallado; 9 hoguera propuesta; 10 columna de la cava.
+      // 3 jergón chico; +4 enrollado ("Aquí dormía"); +16 sobre su cama de madera; 8 rincón de tallado; 9 hoguera
+      // propuesta; 10 columna de la cava.
       const col = ob[k + 2] === 10;
       const x = ob[k], y = ob[k + 1], tall = ob[k + 2] === 8, hog = ob[k + 2] === 9 || col, forma = ob[k + 2] & 3, roll = !hog && !tall && (ob[k + 2] & 4) !== 0, estado = ob[k + 3];
       if (x < tx0 || x >= tx1 || y < ty0 || y >= ty1) continue;
@@ -1005,6 +1006,13 @@ export class Renderer {
         // Jergón: óvalo bajo y ancho en la mitad de abajo, paja con tallos claros y borde oscuro (el chico, más chico).
         const small = forma === 3;
         const cx = px + ts / 2, cy = py + ts * (small ? 0.7 : 0.64), rx = ts * (small ? 0.26 : 0.4), ry = ts * (small ? 0.15 : 0.2);
+        if (ob[k + 2] & 16) {
+          // Salas, parte 3: la cama de madera debajo del jergón (tablas y cabecera).
+          ctx.fillStyle = "#9a6a3a";
+          ctx.fillRect(cx - rx * 1.1, cy - ry * 0.6, rx * 2.2, ry * 1.9);
+          ctx.fillStyle = "#5e3e20";
+          ctx.fillRect(cx - rx * 1.2, cy - ry * 1.3, rx * 0.25, ry * 2.6);
+        }
         ctx.fillStyle = "#c9a55a";
         ctx.strokeStyle = "#4a3518";
         ctx.lineWidth = Math.max(1, ts / 16);

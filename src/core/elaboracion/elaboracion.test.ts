@@ -24,11 +24,11 @@ import { Forma, Grado, MAT_PIEDRA, NUM_PTS, PTS_MANO, PTS_ANIMO, PTS_HERR, PTS_L
 import { checkSaveResume } from "../testing/guardado";
 
 /** Una partida en un lugar del mundo, con la estrategia de las pruebas largas (sin tocar la elaboración). */
-function partida(seed: number): Sim {
+function partida(seed: number, opts: Parameters<typeof registerSystems>[1] = {}): Sim {
   const ch = newWorldChoice(seed);
   const sg = ch.suggestions[seed % ch.suggestions.length];
   const sim = new Sim({ w: 128, h: 128, d: 10, colonists: 7, seed, site: siteAt(ch.world, sg.x, sg.y) });
-  registerSystems(sim);
+  registerSystems(sim, opts);
   return sim;
 }
 
@@ -161,7 +161,11 @@ describe("Listo cuando (tramo 1)", () => {
   it("con Barro cocido, la despensa tiene las vasijas que pide (±20 %) desde el día 30", () => {
     let dentro = 0, dias = 0;
     for (const seed of [1, 2]) {
-      const sim = partida(seed);
+      // Salas equipadas, parte 3 (2026-12-25): con "vasijas" sabido desde el día 0 (la premisa de la prueba), las salas
+      // hacen sus lámparas de barro cocido con la leña que sobra y la partida cambia (en la semilla 2 la comida baja en
+      // los días 30 a 38 y la despensa pide 3 con 7 hechas). La prueba mira la alfarería, no las salas: va sin ellas, como
+      // tramo3 y la obra larga; pide lo mismo (decisión "Salas equipadas, parte 3" en docs/decisiones.md).
+      const sim = partida(seed, { salas: false });
       const sab = sim.saber!;
       const u = sab.unlocked.bind(sab);
       sab.unlocked = (k: string) => k === "vasijas" || u(k);
