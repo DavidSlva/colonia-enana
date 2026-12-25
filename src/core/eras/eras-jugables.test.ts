@@ -1,0 +1,293 @@
+/**
+ * Eras jugables (2026-12-25, rama `eras-jugables`): las eras 4 a 9 en el juego. El Bronce tiene salida; cada paso
+ * (Bronce → Hierro → Gremios → Pólvora → Vapor → Rayo → Estrellas Profundas) tiene sus pruebas medidas por algún
+ * tramo, su carta con nombre y sus formas, las crisis de la forma y lo que rompe a mitad del paso. Los saberes de cada
+ * era se indagan desde su era (lo que pide el paso, una antes). Desde el Vapor la potencia de la red entra al medidor
+ * de energía. La cadena se prueba con las eras puestas a mano (como bronce.test.ts pone el Asentamiento).
+ */
+import { describe, it, expect } from "vitest";
+import { Sim } from "../sim";
+import { registerSystems } from "../systems";
+import { TICKS_PER_DAY } from "../calendar";
+import { Tier, Activity } from "../agents";
+import { saberOf } from "../saber";
+import { ERAS, EraFase, type MedidorView } from "../saber/api";
+import { stoneAgeOf } from "../systems/stoneage";
+import { generateWorld, suggestSites, siteAt } from "../world";
+import { TEMPLATES } from "../events/director";
+import { medirPruebaGancho } from "../edades/api";
+import { ganchosIndustria, medirPruebaIndustria } from "../industria/api";
+import { darGremios } from "../gremios/testkit";
+import { darFuerza } from "../fuerza/testkit";
+import { darVapor } from "../vapor/testkit";
+import { darRayo } from "../rayo/testkit";
+import { darSellado } from "../sellado/testkit";
+import { darSucio } from "../sucio/testkit";
+import { trenOf } from "../tren";
+import { escritoOf } from "../escrito";
+import { esCrisisDeEra } from "../autopause";
+import { stateHash } from "../hash";
+import { worldCase } from "../testing/guardado";
+import { erasOf, crisisSeverity } from ".";
+import { strategyPaso } from "../testing/eras";
+import { emptyRaw } from "./meters";
+import { CAOS_QUIEN, CAOS_TX, CRISIS_ETAPA, ERAS_DEF, EVENTOS_ERAS } from "../../content/eras";
+import { DESCUBRIMIENTOS, SABER_FUTURO } from "../../content/saber";
+import { IDS_SABER_ERAS, PIDE_EL_PASO } from "../../content/saber-eras";
+
+const IDX = new Map(DESCUBRIMIENTOS.map((d, i) => [d.id, i]));
+const DEF = new Map(DESCUBRIMIENTOS.map((d) => [d.id, d]));
+const eraDe = (id: string) => (ERAS as readonly string[]).indexOf(DEF.get(id)!.era);
+
+function vivosN0(sim: Sim): number[] {
+  const out: number[] = [];
+  for (let a = 0; a < sim.agents.count; a++) if (sim.agents.tier[a] === Tier.Detailed && sim.agents.activity[a] !== Activity.Dead) out.push(sim.agents.nameId[a]);
+  return out;
+}
+
+function dar(sim: Sim, ids: readonly string[]): void {
+  const s = saberOf(sim)!;
+  for (const p of vivosN0(sim)) for (const id of ids) s.darSaber(p, IDX.get(id)!);
+  s.run();
+}
+
+/** Todo lo que pide `id` (recursivo), sin él. */
+function cadena(id: string, out = new Set<string>()): Set<string> {
+  for (const g of DEF.get(id)!.requires) for (const r of g) if (!out.has(r)) {
+    out.add(r);
+    cadena(r, out);
+  }
+  return out;
+}
+
+/** Una colonia en el lugar de siempre con la salud alta (como `asentada` de bronce.test.ts), puesta en la era `era`. */
+function puesta(era: number, colonos = 16, seed = 3) {
+  const world = generateWorld(seed);
+  const s = suggestSites(world)[0];
+  const sim = new Sim({ w: 64, h: 64, d: 4, seed, colonists: colonos, site: siteAt(world, s.x, s.y) });
+  registerSystems(sim, { cava: false, eras: { adjust: (ms: MedidorView[]) => ms.forEach((m) => (m.value = Math.max(m.value, 90))) } });
+  const eras = erasOf(sim)!;
+  eras.st.era = era;
+  eras.st.formas = ERAS_DEF.slice(0, era + 1).map((d, k) => (k === 0 ? "" : d.formas[0].id));
+  sim.stock.food = 4000;
+  sim.stock.stone = 300;
+  return { sim, eras };
+}
+
+function dia(sim: Sim, forma?: string): void {
+  for (let t = 0; t < TICKS_PER_DAY; t++) {
+    if (sim.tick % 50 === 0) {
+      const sa = stoneAgeOf(sim);
+      if (sa && sa.fuel < 30) sa.fuel = 60;
+      // La comida se pudre y la colonia no cultiva sola: la despensa se repone (la prueba mide el paso, no el hambre).
+      if (sim.stock.food < 2000) sim.stock.food = 4000;
+      if (forma) strategyPaso(sim, erasOf(sim), forma);
+    }
+    sim.step();
+  }
+}
+
+describe("Eras jugables: los datos de las eras 4 a 9", () => {
+  it("nueve eras; solo la última sin salida; metas que suman y piso bajo el umbral", () => {
+    expect(ERAS_DEF.map((d) => d.id)).toEqual([...ERAS]);
+    expect(ERAS_DEF.filter((d) => !d.salida).map((d) => d.id)).toEqual(["estrellas_profundas"]);
+    for (const d of ERAS_DEF.slice(3)) {
+      expect(Object.values(d.metas.claves).reduce((a, b) => a + (b ?? 0), 0), d.id).toBe(100);
+      for (const m of Object.keys(d.piso) as (keyof typeof d.piso)[]) expect(d.piso[m]).toBeLessThan(d.umbral[m]);
+      expect(d.pruebas.length).toBeGreaterThanOrEqual(3);
+      expect(d.formas.length).toBeGreaterThanOrEqual(2);
+    }
+    // Desde el Vapor, la potencia por enano.
+    expect(ERAS_DEF.map((d) => !!d.metas.potenciaPorEnano)).toEqual([false, false, false, false, false, false, true, true, true]);
+  });
+
+  it("cada forma tiene sus crisis escritas, de su paso y con etapa y gravedad, y lo que rompe con quién se va", () => {
+    const raw = { ...emptyRaw(), pop: 30, adults: 20, specialists: 6, elders: 3, stories: 10, fuel: 10, food: 100 };
+    ERAS_DEF.forEach((d, k) => {
+      if (k < 3) return;
+      for (const f of d.formas) {
+        for (const etapa of f.crisis)
+          for (const id of etapa) {
+            const t = TEMPLATES.get(id);
+            expect(t, `${f.id}: ${id}`).toBeTruthy();
+            expect(t!.eras, id).toEqual([k]);
+            expect(t!.soloEncadenado, id).toBe(true);
+            expect(CRISIS_ETAPA[id], id).toBeGreaterThan(0);
+            expect(crisisSeverity(id, raw, ERAS_DEF[k - 1]), id).toBeGreaterThan(0);
+            expect(esCrisisDeEra(id), id).toBe(true);
+          }
+        expect(CAOS_TX[f.caos], f.caos).toBeDefined();
+        expect(CAOS_QUIEN[f.caos], f.caos).toBeDefined();
+      }
+    });
+    // Ninguna plantilla de crisis sin forma que la pida.
+    const pedidas = new Set(ERAS_DEF.flatMap((d) => d.formas.flatMap((f) => f.crisis.flat())));
+    for (const t of EVENTOS_ERAS) if (/^era[4-9]_/.test(t.id)) expect(pedidas.has(t.id), t.id).toBe(true);
+  });
+
+  it("los saberes de las eras 4 a 9 salieron de SABER_FUTURO; lo que piden las pruebas se indaga antes de cruzar", () => {
+    for (const id of IDS_SABER_ERAS) {
+      expect(DEF.has(id), id).toBe(true);
+      expect(SABER_FUTURO.some((s) => s.id === id), id).toBe(false);
+      expect(DEF.get(id)!.seVe?.vista, id).toBeTruthy();
+    }
+    // Lo que pide el paso: de la era de destino como mucho, y todo lo que necesita antes ya está a mano una era antes.
+    for (const id of PIDE_EL_PASO) {
+      const e = eraDe(id);
+      for (const r of cadena(id)) expect(eraDe(r) <= e - 1 || (PIDE_EL_PASO.includes(r) && eraDe(r) === e), `${id} pide ${r}`).toBe(true);
+    }
+    // Las pruebas de saber de cada paso: sabidos en la era de antes.
+    ERAS_DEF.forEach((d, k) => {
+      for (const p of d.pruebas) if (p.medida.k === "saber") for (const id of p.medida.ids) expect(eraDe(id) <= k - 1 || PIDE_EL_PASO.includes(id), `${d.id}: ${id}`).toBe(true);
+    });
+  });
+});
+
+describe("Eras jugables: cada prueba tiene quien la mida", () => {
+  it("con los tramos despiertos, toda prueba de gancho de las eras 4 a 9 la mide un tramo, con su línea", () => {
+    const { sim } = puesta(2, 12);
+    darGremios(sim);
+    darFuerza(sim);
+    darVapor(sim);
+    darRayo(sim);
+    darSellado(sim);
+    darSucio(sim);
+    expect(trenOf(sim)).toBeTruthy();
+    expect(escritoOf(sim)).toBeTruthy();
+    dia(sim);
+    const ids: string[] = [];
+    for (const d of ERAS_DEF.slice(3))
+      for (const p of d.pruebas) {
+        if (p.medida.k !== "gancho") continue;
+        const m = medirPruebaGancho(sim, p.id) ?? medirPruebaIndustria(sim, p.id);
+        expect(m, `${d.id}: ${p.id}`).toBeTruthy();
+        expect(m!.linea.length, p.id).toBeGreaterThan(0);
+        expect(m!.linea, p.id).not.toMatch(/Todavía no se puede|todavía no\.$/);
+        ids.push(p.id);
+      }
+    expect(ids).toEqual(expect.arrayContaining(["hierro", "rueda_agua", "gremio_archivo", "molino", "bosque", "prensa", "academia", "papel", "vapor_bestia", "rayo_dinamo", "rayo_telegrafo", "rayo_limpia", "estrellas_agua", "estrellas_aire"]));
+  }, 120_000);
+
+  it("el archivo de veinte tablillas vale la prueba del gremio (10c compone con 10g)", () => {
+    const { sim } = puesta(3, 12);
+    const e = escritoOf(sim)!;
+    const antes = medirPruebaGancho(sim, "gremio_archivo")!;
+    expect(antes.ok).toBe(false);
+    for (let k = 0; k < 20; k++) e.tab.push({ d: 0, a: 0, dia: 0, c: true } as (typeof e.tab)[number]);
+    const despues = medirPruebaGancho(sim, "gremio_archivo")!;
+    expect(despues.ok).toBe(true);
+    expect(despues.linea).toMatch(/20 tablillas/);
+  }, 60_000);
+});
+
+describe("Eras jugables: los saberes se indagan en su era", () => {
+  it("del Bronce al Vapor: lo del paso una era antes, lo demás solo en su era", () => {
+    const { sim, eras } = puesta(2, 12);
+    const s = saberOf(sim)!;
+    const ok = (id: string) => s.available(IDX.get(id)!);
+    // Todo lo de antes del Hierro (y lo que piden los del Hierro), sabido.
+    const hasta = (e: number) => DESCUBRIMIENTOS.filter((d) => (ERAS as readonly string[]).indexOf(d.era) <= e && d.domain !== "arcano").map((d) => d.id);
+    dar(sim, hasta(2));
+    expect(ok("hierro")).toBe(true); // lo pide el paso al Hierro
+    expect(ok("tonel")).toBe(false); // del Hierro, sin prueba
+    eras.st.era = 3;
+    dar(sim, hasta(3));
+    expect(ok("gremio")).toBe(true);
+    expect(ok("horno_alto")).toBe(false);
+    eras.st.era = 5;
+    dar(sim, hasta(5));
+    expect(ok("bomba_fuego")).toBe(true);
+    expect(ok("caldera")).toBe(false);
+    eras.st.era = 6;
+    dar(sim, ["bomba_fuego", "coque", "valvula"]);
+    expect(ok("caldera")).toBe(true);
+  }, 120_000);
+});
+
+describe("Eras jugables: de punta a punta, paso por paso", () => {
+  it("del Bronce a las Estrellas Profundas: pregunta con nombre, forma, sus crisis y la llegada", () => {
+    const { sim, eras } = puesta(2, 40);
+    for (let k = 2; k < 8; k++) {
+      const nx = ERAS_DEF[k + 1];
+      const forma = nx.formas[0];
+      expect(eras.current()).toBe(ERAS_DEF[k].id);
+      // Las pruebas, cumplidas a mano (los hechos quedan); la pregunta llega cuando la salud está sobre el piso.
+      eras.st.hechos = nx.pruebas.map((p) => p.id);
+      eras.st.coolUntil = 0;
+      eras.st.noProx = 0;
+      let titulo = "";
+      let opciones: string[] = [];
+      for (let d = 0; d < 10 && eras.st.pideCard < 0; d++) dia(sim);
+      expect(eras.st.pideCard, nx.id).toBeGreaterThanOrEqual(0);
+      const c = sim.cards.find((x) => x.id === eras.st.pideCard)!;
+      titulo = c.title;
+      opciones = c.options;
+      expect(titulo).toBe(nx.pregunta.titulo);
+      expect(opciones).toEqual([...nx.formas.map((f) => f.nombre), "Todavía no"]);
+      strategyPaso(sim, eras, forma.id);
+      expect(eras.st.phase, nx.id).toBe(EraFase.Transicion);
+      for (let d = 0; d < 45 && eras.current() !== nx.id; d++) dia(sim);
+      expect(eras.current(), eras.st.history.map((h) => h.x).join(" | ")).toBe(nx.id);
+      expect(eras.forma()).toBe(forma.id);
+      expect(eras.st.trUsed.length, nx.id).toBe(3);
+      eras.st.trUsed.forEach((id, j) => expect(forma.crisis[j], `${nx.id}: ${id}`).toContain(id));
+      const llegada = [...sim.cards].reverse().find((x) => x.source === "era_cambio")!;
+      expect(llegada.text).toContain(forma.abre);
+    }
+    expect(eras.current()).toBe("estrellas_profundas");
+    // La última era: no hay a dónde pasar.
+    expect(eras.view().next?.salida ?? false).toBe(false);
+  }, 600_000);
+
+  it("en la Pólvora se ven las pruebas del Vapor con su línea, y el Vapor pide «¿Encendemos las calderas?»", () => {
+    const { sim, eras } = puesta(5, 12);
+    dia(sim);
+    const v = eras.view();
+    expect(v.next?.era).toBe("vapor");
+    expect(v.pruebas?.map((p) => p.id)).toEqual(ERAS_DEF[6].pruebas.map((p) => p.id));
+    for (const p of v.pruebas!) {
+      expect(p.ok, p.id).toBe(false);
+      expect(p.linea.length, p.id).toBeGreaterThan(0);
+    }
+    expect(ERAS_DEF[6].pregunta.titulo).toBe("¿Encendemos las calderas?");
+  }, 60_000);
+});
+
+describe("Eras jugables: la potencia en el medidor de energía (regla 12)", () => {
+  it("desde el Vapor la red pesa en la energía con su causa; antes no aparece", () => {
+    const linea = (era: number, n: number) => {
+      const { sim, eras } = puesta(era, 12);
+      if (n > 0) ganchosIndustria(sim).potencia = { da: () => ({ n, causa: "la red de la fábrica" }) };
+      dia(sim);
+      const e = eras.view().meters.find((m) => m.id === "energia")!;
+      return e.reasons.find((r) => r.label.startsWith("potencia de la red"));
+    };
+    expect(linea(5, 0)).toBeUndefined();
+    const sin = linea(6, 0)!;
+    expect(sin.value).toBe(0);
+    expect(sin.max).toBe(20);
+    const con = linea(6, 10_000)!;
+    expect(con.value).toBe(20);
+    expect(con.label).toMatch(/la red de la fábrica/);
+  }, 120_000);
+});
+
+describe("Eras jugables: una partida de hoy no cambia", () => {
+  it("antes del Bronce el stateHash es el de antes de las eras 4 a 9", () => {
+    const hash = (seed: number) => {
+      const c = worldCase(seed, 0, []);
+      const sim = new Sim(c.sim);
+      registerSystems(sim, c.register);
+      const st = c.newState?.();
+      for (let t = 0; t < 30 * TICKS_PER_DAY; t++) {
+        if (sim.tick % TICKS_PER_DAY === 0) c.daily?.(sim, st);
+        sim.step();
+      }
+      return stateHash(sim);
+    };
+    // Valores de main (6bcda9c) antes de esta rama, con la misma partida.
+    expect([2026, 7, 31].map(hash)).toEqual(HASHES_DE_HOY);
+  }, 300_000);
+});
+
+const HASHES_DE_HOY = [3886146533, 773842771, 2765809381];

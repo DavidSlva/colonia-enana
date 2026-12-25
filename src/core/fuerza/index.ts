@@ -1073,6 +1073,18 @@ export function installFuerza(sim: Sim, st: SystemsState, dificultad?: string): 
   sim.onCommand("choose", (_s, c: Command) => {
     if (c.type === "choose" && f.activo) f.onChoose(c.card, c.option);
   });
+  // Eras jugables (2026-12-25): las pruebas del paso que mide este tramo (PASOS_FUTUROS: al Hierro, una rueda del
+  // agua; a los Gremios, un molino). Solo leen: sin obras dan su línea de "todavía no".
+  const pr = ganchosEdades(sim).pruebas;
+  const hechas = (ks: readonly string[]) => f.obras.filter((o) => ks.includes(OBRAS_FUERZA[o.k]) && o.est !== Est.EnObra).length;
+  pr.set("rueda_agua", () => {
+    const n = hechas(["rueda"]);
+    return n > 0 ? { ok: true, linea: `${n === 1 ? "Una rueda del agua gira" : `${n} ruedas del agua giran`} en el río.` } : { ok: false, linea: "Ninguna rueda del agua todavía: pide la rueda del río junto a un río." };
+  });
+  pr.set("molino", () => {
+    const n = hechas(["muela", "aspas"]);
+    return n > 0 ? { ok: true, linea: `${n === 1 ? "Un molino muele" : `${n} molinos muelen`}.` } : { ok: false, linea: "Ningún molino todavía: la muela del río o los brazos del aire." };
+  });
   sim.addSystem({ name: "fuerza", period: HORA_TICKS, offset: 23, run: () => f.horaPasa() });
   sim.addSystem({ name: "fuerza-dia", period: TICKS_PER_DAY, offset: 29, run: () => f.diaPasa() });
   return f;

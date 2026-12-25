@@ -5,15 +5,16 @@ import { hash3, valueNoise } from "./world/noise";
 import { generateMap } from "./worldgen";
 import { capaDe, esCaverna, marDe, nivelesDe, rocaDe, TIBIA_NIVELES, type Capa } from "./hondo/capas";
 import { NIVELES_HOY } from "../content/hondo";
+import { MARCO_NIVELES } from "../content/marco";
+import { LOCAL_GEN_VERSION } from "./worldgen";
 
 /**
  * Fase 10, tramo 10f, "Lo hondo": el generador por capa de los niveles de debajo del mapa de hoy (docs/diseno.md,
  * regla 8 de "Varias ciudades y mapas grandes" y fila 10f; decisión "Fase 10, tramo 10f" en docs/decisiones.md).
  *
- * NO está enchufado a la partida: `generateMap` (worldgen.ts, `LOCAL_GEN_VERSION` 3) sigue haciendo el mapa de
- * 128 × 128 × 10 de siempre y el guardado no cambia. Lo enchufa la 6c-3 cuando exista el marco de 384 × 384 × 64 con
- * los bloques que duermen ("el fondo se abre al bajar"): entonces sube `LOCAL_GEN_VERSION` a 4 conservando la 3 (los
- * diez niveles de arriba salen idénticos, ver abajo) y pide cada bloque con `generarBloqueHondo`.
+ * Enchufado en la 6c-3 ("el fondo se abre al bajar", src/core/marco): `LOCAL_GEN_VERSION` 4 conservando la 3 (los
+ * diez niveles de arriba salen idénticos, ver abajo). El marco pide cada bloque de los niveles que se abren con
+ * `generarBloqueHondo` (de a 2 por tick) y el guardado rehace lo virgen con `mapaBase`.
  *
  * Cómo:
  *  - Los NIVELES_HOY niveles de arriba son exactamente los de `generateMap(w, h, NIVELES_HOY, semilla, lugar)`: una
@@ -60,7 +61,8 @@ export function genHondo(w: number, h: number, d: number, seed: number, site: Si
 
 /** Cuán abierta está la caverna en el nivel z: 0 = nada; más cerca del nivel central, más abierta (umbral 0..2550). */
 function umbralCaverna(capa: Capa, z: number, g: GenHondo): number {
-  const [a, b] = nivelesDe(capa, g.mar, g.d);
+  // Con los niveles del marco (no los del mapa): una casilla sale igual se abra el fondo de una vez o de a 8 (6c-3).
+  const [a, b] = nivelesDe(capa, g.mar, Math.max(g.d, MARCO_NIVELES));
   const centro = (a + b) >> 1;
   const lejos = Math.abs(z - centro);
   // Umbral del ruido (2 octavas, 0..2550): bajo = más abierto. Honda: ~50 % en el centro; media: ~35 %.
@@ -131,4 +133,12 @@ export function generarMapaHondo(w: number, h: number, d: number, seed: number, 
   const g = genHondo(w, h, d, seed, site);
   for (let z = NIVELES_HOY; z < d; z++) generarBloqueHondo(m, g, 0, 0, w, h, z);
   return m;
+}
+
+/**
+ * Fase 6c-3: el mapa que da el generador local de la versión `gen` (lo virgen de una partida guardada). Hasta
+ * NIVELES_HOY niveles, o con un generador de antes de la 4, el de siempre (`generateMap`); con más, lo hondo.
+ */
+export function mapaBase(w: number, h: number, d: number, seed: number, site: SiteParams = DEFAULT_SITE, gen = LOCAL_GEN_VERSION): GameMap {
+  return d <= NIVELES_HOY || gen < 4 ? generateMap(w, h, d, seed, site) : generarMapaHondo(w, h, d, seed, site);
 }

@@ -611,29 +611,46 @@ export function hayHondo(sim: Sim): boolean {
 
 /**
  * Instala lo hondo (al final de registerSystems, en el orden de la fase 10: metal, carros, escrito, fuerza, mercado,
- * hondo, gremios, rarezas). Perezoso: sin niveles hondos en el mapa (la partida de hoy, 128 × 128 × 10) devuelve null y
- * no toca nada. Con ellos: encadena `st.digHook`, oye "designate" y "choose", pone `HondoHook` en `ganchosEdades(sim)`
+ * hondo, gremios, rarezas). Perezoso: sin niveles hondos en el mapa (la partida de hoy, 128 × 128 × 10) queda dormido
+ * (6c-3) y no toca nada hasta que se abre el fondo; en un mapa de menos niveles devuelve null. Con ellos: encadena `st.digHook`, oye "designate" y "choose", pone `HondoHook` en `ganchosEdades(sim)`
  * y una pasada por hora (marcas tibias, bocas, crujidos). El bloque nace con lo primero que guarda.
  */
 export function installHondo(sim: Sim, st: SystemsState, dificultad?: string): Hondo | null {
   const blob = sim.restoreBlobs?.[HONDO_BLOB];
   if (blob) delete sim.restoreBlobs![HONDO_BLOB];
-  if (!hayHondo(sim)) return null;
+  // Fase 6c-3: el mapa de hoy (10 niveles) puede crecer hacia abajo ("el fondo se abre al bajar", src/core/marco). Ahí
+  // se instala dormido, en su lugar de siempre (el mismo orden de sistemas que al cargar el mapa ya crecido): no hace
+  // nada, no guarda ni pone su gancho hasta que el marco lo despierta (`despertar`) al abrir el fondo.
+  if (!hayHondo(sim) && sim.map.d !== NIVELES_HOY) return null;
   const h = new Hondo(sim, dificultad);
   if (blob) h.restore(blob);
-  modulos.set(sim, h);
-  ganchosEdades(sim).hondo = h;
+  if (hayHondo(sim)) {
+    modulos.set(sim, h);
+    ganchosEdades(sim).hondo = h;
+  } else dormidos.set(sim, h);
   const prev = st.digHook;
   st.digHook = (t, a, i, mat) => {
     prev?.(t, a, i, mat);
-    h.dug(i, a);
+    if (hayHondo(sim)) h.dug(i, a);
   };
   sim.onCommand("designate", (_s, c: Command) => {
-    if (c.type === "designate") h.onDesignate(c);
+    if (c.type === "designate" && hayHondo(sim)) h.onDesignate(c);
   });
   sim.onCommand("choose", (_s, c: Command) => {
-    if (c.type === "choose") h.onChoose(c.card, c.option);
+    if (c.type === "choose" && hayHondo(sim)) h.onChoose(c.card, c.option);
   });
-  sim.addSystem({ name: "hondo", period: HORA, offset: HORA_OFFSET, run: () => h.hora() });
+  sim.addSystem({ name: "hondo", period: HORA, offset: HORA_OFFSET, run: () => (hayHondo(sim) ? h.hora() : undefined) });
   return h;
 }
+
+/** Fase 6c-3: el fondo se abrió debajo del nivel 10 (src/core/marco): lo hondo dormido se despierta y pone su gancho. */
+export function despertarHondo(sim: Sim): void {
+  const h = dormidos.get(sim);
+  if (!h || !hayHondo(sim)) return;
+  dormidos.delete(sim);
+  modulos.set(sim, h);
+  ganchosEdades(sim).hondo = h;
+}
+
+/** Lo hondo instalado dormido en un mapa de NIVELES_HOY niveles (6c-3): `hondoOf` no lo da hasta despertar. */
+const dormidos = new WeakMap<Sim, Hondo>();

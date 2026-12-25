@@ -44,7 +44,8 @@ function bloqueDe(st: TresEstado, m: GameMap, i: number): number {
 
 /** Pasa a "no al día" los bloques que tocaron los registros del mapa desde la última vez. */
 export function anotarCambios(st: TresEstado, m: GameMap): void {
-  if (st.mapa !== m) {
+  // Un mapa nuevo, o el mismo que creció hacia abajo (6c-3, src/core/marco): todo de nuevo.
+  if (st.mapa !== m || st.alDia.length !== st.bw * st.bh * m.d) {
     st.mapa = m;
     st.bw = Math.ceil(m.w / TRES_B);
     st.bh = Math.ceil(m.h / TRES_B);

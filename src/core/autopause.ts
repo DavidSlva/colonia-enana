@@ -57,9 +57,9 @@ export const DANGER_SOURCES: ReadonlySet<string> = new Set(["herida:frio", "heri
 /** La era: empieza el paso, se gana, fracasa o se pierde (eras/index.ts). Las crisis del paso son `era_crisis_*`. */
 export const ERA_SOURCES: ReadonlySet<string> = new Set(["era_transicion_inicio", "era_cambio", "era_fracaso", "era_retroceso"]);
 
-/** ¿Es una crisis del paso de era? `era_crisis_*` (al Asentamiento) y `era3_crisis_*`… (las de las eras 3 a 6, Bronce jugable). */
+/** ¿Es una crisis del paso de era? `era_crisis_*` (al Asentamiento), `era3_crisis_*`… (Bronce jugable) y `era7_*` a `era9_*` (eras jugables). */
 export function esCrisisDeEra(src: string | undefined): boolean {
-  return !!src && (src.startsWith("era_crisis") || /^era\d+_crisis_/.test(src));
+  return !!src && (src.startsWith("era_crisis") || /^era\d+_/.test(src));
 }
 
 /** Por qué una carta pausa en "Solo lo importante" (null: no pausa). Es la lista que se lee en decisiones.md. */

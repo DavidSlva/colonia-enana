@@ -100,16 +100,18 @@ export const VISTA_LOG_SIZE = 8192;
 export const TILE_PAGE_SHIFT = 8;
 
 export class GameMap {
-  readonly size: number;
-  readonly tiles: Uint8Array;
-  readonly marks: Uint8Array;
+  /** Casillas del mapa (w × h × d). Crece con `crecer` (fase 6c-3: "el fondo se abre al bajar"). */
+  size: number;
+  /** Las capas de casillas, marcas y materiales: `crecer` las cambia por otras más largas (nadie las guarda entre ticks). */
+  tiles: Uint8Array;
+  marks: Uint8Array;
   /**
    * Material de cada casilla (materials.ts: qué piedra, mena, tierra o cubierta; 0 = sin material). Lo pone
    * worldgen.ts. `setTile` lo conserva (lo excavado conserva su piedra), salvo en las plantas leñosas: un árbol o
    * matorral que deja de ser tierra (talado, o tapado por huerto, escalera, hongo u hoguera) pasa a `cover`
    * (AUD4-01). Un byte por casilla.
    */
-  readonly mats: Uint8Array;
+  mats: Uint8Array;
   /** Cubierta del suelo de la superficie según el bioma (worldgen.ts, `coverOf`): lo que queda al talar. */
   cover = 0;
   /** Sube cada vez que cambia un material después de generar el mapa (para reenviar la capa a la pantalla). */
@@ -156,11 +158,15 @@ export class GameMap {
    * encuentra vacía. Nace en 1 (un mapa cargado o generado se recorre una vez). Por eso toda marca nueva se pone con
    * `setMark`, nunca escribiendo `marks` directamente (lo vigila mapa-grande.test.ts); borrar sí se puede escribir directo.
    */
-  readonly markHint: Uint8Array;
+  markHint: Uint8Array;
   /** Huertos por página (null hasta la primera consulta: `farmPages`). */
   private farmPg: Uint16Array | null = null;
-
-  constructor(readonly w: number, readonly h: number, readonly d: number) {
+  /**
+   * `d`: niveles del mapa. Crece con `crecer` (fase 6c-3, "el fondo se abre al bajar"); ancho y alto no cambian nunca,
+   * así que ningún índice cambia de casilla. Quien guarde algo del tamaño del mapa entre ticks compara su largo con
+   * `size` o `d` y se agranda (y nadie guarda `tiles`, `marks` ni `mats` en un campo o un cierre: `crecer` los cambia).
+   */
+  constructor(readonly w: number, readonly h: number, public d: number) {
     this.size = w * h * d;
     this.tiles = new Uint8Array(this.size);
     this.marks = new Uint8Array(this.size);
@@ -179,6 +185,38 @@ export class GameMap {
     const tiles = this.tiles;
     for (let i = 0; i < tiles.length; i++) if (tiles[i] === Tile.Farm) pg[i >>> TILE_PAGE_SHIFT]++;
     return (this.farmPg = pg);
+  }
+
+  /**
+   * Fase 6c-3, "el fondo se abre al bajar" (src/core/marco): agrega niveles al fondo, con las casillas y materiales de
+   * `tiles` y `mats` (los niveles nuevos, en el orden del mapa). Como z es lo de afuera del índice, ninguna casilla de
+   * arriba cambia de número. Sube `version` sin anotarlo en el registro de cambios (los caminos se rehacen) y
+   * `waterSeq` (el índice de cuencas se rehace). Las casillas nuevas no entran en los registros de casillas tocadas.
+   */
+  crecer(tiles: Uint8Array, mats: Uint8Array): void {
+    const plane = this.w * this.h;
+    const extra = tiles.length / plane;
+    if (!(extra > 0) || !Number.isInteger(extra) || mats.length !== tiles.length) throw new Error("crecer: niveles incompletos");
+    const size = this.size + tiles.length;
+    const grow = (a: Uint8Array, rest?: Uint8Array) => {
+      const b = new Uint8Array(size);
+      b.set(a);
+      if (rest) b.set(rest, a.length);
+      return b;
+    };
+    this.tiles = grow(this.tiles, tiles);
+    this.mats = grow(this.mats, mats);
+    this.marks = grow(this.marks);
+    const hint = new Uint8Array((size + (1 << TILE_PAGE_SHIFT) - 1) >>> TILE_PAGE_SHIFT).fill(1);
+    hint.set(this.markHint);
+    this.markHint = hint;
+    this.farmPg = null;
+    this.size = size;
+    this.d += extra;
+    this.version++;
+    this.waterSeq++;
+    this.farmSeq++;
+    this.matsVersion++;
   }
 
   /** Olvida las cuentas por página (se rehacen en la próxima consulta). */

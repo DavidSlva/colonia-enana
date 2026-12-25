@@ -12,6 +12,7 @@ import {
 } from "./api";
 import { EDADES_POR_DIFICULTAD, edadesDe } from "../../content/edades";
 import { DESCUBRIMIENTOS, SABER_FUTURO } from "../../content/saber";
+import { IDS_SABER_ERAS } from "../../content/saber-eras";
 import { ERAS } from "../saber/api";
 import { MATERIALES, MAT_CRIATURA_DESDE, MAT_CRIATURA_HASTA, MAT_COBRE, MAT_BRONCE_GRIS, MAT_HIERRO, MAT_HIERRO_COLADO } from "../../content/formas";
 import { esBestia } from "../../content/comercio";
@@ -66,16 +67,20 @@ describe("10·0 · los saberes de las eras 3 a 6 (datos sin abrir)", () => {
       if (i < desde) for (const k of ["ensena", "escrito", "sirve", "concepto", "primeraVez"] as const) expect(d[k], `${d.id}.${k}`).toBeUndefined();
       else {
         expect(ABIERTOS_F10.has(d.id), d.id).toBe(true);
-        expect(d.era, d.id).toBe("bronce_runas");
+        // Eras jugables (2026-12-25): después de los del Bronce, los de las eras 4 a 9, en orden de era.
+        if (!IDS_SABER_ERAS.includes(d.id)) expect(d.era, d.id).toBe("bronce_runas");
       }
     });
     expect(PRIMERA_VEZ_MAX).toBe(60);
+    // Los de las eras 4 a 9 van al final, todos juntos.
+    const ult = DESCUBRIMIENTOS.slice(DESCUBRIMIENTOS.length - IDS_SABER_ERAS.length);
+    expect(ult.map((d) => d.id)).toEqual(IDS_SABER_ERAS);
+    for (const d of ult) expect(ERAS.indexOf(d.era), d.id).toBeGreaterThanOrEqual(3);
   });
 
-  it("las eras que vienen no están todavía en ERAS y siguen el orden del diseño", () => {
-    expect([...ERAS]).toEqual(["piedra_viva", "asentamiento", "bronce_runas"]);
-    for (const e of ERAS) expect(ERA_INDICE[e]).toBe(ERAS.indexOf(e));
-    ERAS_FUTURAS.forEach((e, k) => expect(ERA_INDICE[e]).toBe(ERAS.length + k));
+  it("las eras 4 a 6 ya están en ERAS (rama eras-jugables), en el orden del diseño", () => {
+    expect([...ERAS].slice(0, 6)).toEqual(["piedra_viva", "asentamiento", "bronce_runas", ...ERAS_FUTURAS]);
+    for (const [e, i] of Object.entries(ERA_INDICE)) expect(ERAS.indexOf(e as (typeof ERAS)[number])).toBe(i);
   });
 });
 

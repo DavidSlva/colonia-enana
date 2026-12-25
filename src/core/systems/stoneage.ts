@@ -471,7 +471,17 @@ class StoneAgeSystem {
   private readonly huntRng: Rng;
   private readonly fireRng: Rng;
   /** Fauna del lugar (fase 4): qué especies, cuántas y dónde están las cavernas. */
-  private readonly plan: FaunaPlan;
+  private planC: FaunaPlan | null = null;
+  private planD = -1;
+  /** La fauna del lugar según su hondura; se rehace si el mapa creció hacia abajo (6c-3, src/core/marco). Pura. */
+  private get plan(): FaunaPlan {
+    const d = this.sim.map.d;
+    if (!this.planC || this.planD !== d) {
+      this.planC = faunaPlan(this.sim.site ?? DEFAULT_SITE, FAUNA_ARRIVE_PCT, d);
+      this.planD = d;
+    }
+    return this.planC;
+  }
   /**
    * Fase 6e (systems/vista.ts los pone): ¿el jugador pidió luz toda la noche en esa hoguera? y la primera vez que se
    * usa un saber (id del descubrimiento, colono o -1, casilla). Sin vista.ts, ninguna vela y nada se anota.
@@ -533,7 +543,6 @@ class StoneAgeSystem {
     this.faunaRng = sim.stream("fauna");
     this.huntRng = sim.stream("caza");
     this.fireRng = sim.stream("fuego");
-    this.plan = faunaPlan(sim.site ?? DEFAULT_SITE, FAUNA_ARRIVE_PCT, sim.map.d);
   }
 
   private xOf(i: number): number {

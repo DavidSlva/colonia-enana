@@ -123,6 +123,7 @@ import {
 
 import { installMercado } from "../mercado";
 import { installHondo } from "../hondo";
+import { installMarco } from "../marco";
 import { installLiga } from "../mercado/liga";
 import { installTren } from "../tren";
 import { installBarrios } from "../barrios";
@@ -203,6 +204,8 @@ export function restoreSystems(sim: Sim, buf: ArrayBuffer): void {
 }
 
 export interface RegisterOptions {
+  /** false: sin el marco de la 6c-3 (src/core/marco): el mapa no crece hacia abajo. */
+  marco?: false;
   /** false: sin el tramo 10b (src/core/carros; para comparar la huella con y sin él). */
   carros?: false;
   /** false: no instala el módulo de personas (pruebas con un módulo simulado o sin personas). */
@@ -535,6 +538,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // Fase 10, tramo 10f (src/core/hondo): capas hondas, roca tibia, bocas del Mar de Brasa y la mina que cruje. En el
   // orden de la fase 10, después del mercado. Perezoso: sin niveles hondos en el mapa (hoy 128 × 128 × 10) no se instala.
   if (opts.hondo !== false) installHondo(sim, st, opts.dificultad);
+  // Fase 6c-3 (src/core/marco): "el fondo se abre al bajar" (la escalera que llega al último nivel abre 8 más si la era
+  // lo permite). Solo en mapas de 10 niveles o más; `{ marco: false }` lo apaga.
+  if (opts.marco !== false) installMarco(sim);
   // Las cadenas entre sistemas (src/core/caos, 2026-12-24): fuego que se propaga, crisis que hacen cosas, comida que se
   // pudre y llama, robo y criados sueltos. Al final: lee a casi todos; su bloque "caos" nace con la primera cadena.
   if (opts.caos !== false) installCaos(sim, st, pf);

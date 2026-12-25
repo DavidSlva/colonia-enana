@@ -90,7 +90,7 @@ export class PathFinder {
   // --- conectividad por bloques
   private readonly cw: number; // bloques a lo ancho
   private readonly ch: number; // bloques a lo alto
-  private readonly chunkCount: number;
+  private chunkCount: number;
   /** Región global (bloque * RMAX + local) por casilla; -1 si no es caminable. Por páginas. */
   private region: PagedI32;
   /** Regiones locales por bloque. */
@@ -240,6 +240,7 @@ export class PathFinder {
   private ensureComponents(): void {
     const m = this.map;
     if (this.compVersion === m.version) return;
+    if (this.region.size !== m.size) this.crecer();
     const t0 = now();
     const dv = m.version - this.compVersion;
     const ds = m.changeSeq - this.compSeq;
@@ -253,6 +254,62 @@ export class PathFinder {
     this.compVersion = m.version;
     this.compSeq = m.changeSeq;
     this.stats.lastRecomputeMs = now() - t0;
+  }
+
+  /**
+   * Fase 6c-3, "el fondo se abre al bajar" (GameMap.crecer, src/core/marco): agranda lo que va por bloque o por página
+   * con los niveles nuevos. Como z es lo de afuera del índice, los bloques y regiones de antes conservan su número. Si
+   * las componentes estaban al día justo antes de crecer (quien hace crecer el mapa llama a `componentCount` antes),
+   * arma solo los bloques nuevos y las aristas del último nivel de antes (las escaleras que bajan); si no, todo de nuevo
+   * en la próxima consulta. Mismos ids que el recálculo completo.
+   */
+  crecer(): void {
+    const m = this.map;
+    const n = m.size;
+    const pages = (n + PAGE - 1) >>> PAGE_SHIFT;
+    if (pages > this.pageSlot.length) {
+      const p = new Int32Array(pages).fill(-1);
+      p.set(this.pageSlot);
+      this.pageSlot = p;
+    }
+    this.region.crecer(n);
+    this.evitar?.crecer(n);
+    this.fuego?.crecer(n);
+    const old = this.chunkCount;
+    const nc = this.cw * this.ch * m.d;
+    if (nc <= old) return;
+    const g32 = (a: Int32Array, fill = 0) => {
+      const b = new Int32Array(nc);
+      if (fill) b.fill(fill);
+      b.set(a);
+      return b;
+    };
+    const gu32 = (a: Uint32Array) => {
+      const b = new Uint32Array(nc);
+      b.set(a);
+      return b;
+    };
+    this.regCount = g32(this.regCount);
+    this.regOff = g32(this.regOff, -1);
+    for (let c = old; c < nc; c++) this.edges.push(null);
+    this.edgeLen = g32(this.edgeLen);
+    this.denseBase = g32(this.denseBase);
+    this.chunkMark = gu32(this.chunkMark);
+    this.edgeMark = gu32(this.edgeMark);
+    this.dirty = g32(this.dirty);
+    this.edgeDirty = g32(this.edgeDirty);
+    this.chunkCount = nc;
+    // `crecer` del mapa sube la versión una vez sin anotarla en el registro de cambios.
+    if (this.compVersion !== m.version - 1 || this.compSeq !== m.changeSeq) {
+      this.compVersion = -1;
+      return;
+    }
+    const plane = this.cw * this.ch;
+    for (let c = old; c < nc; c++) this.buildChunk(c, false);
+    for (let c = Math.max(0, old - plane); c < nc; c++) this.buildEdges(c);
+    this.unionAll();
+    this.compVersion = m.version;
+    this.compSeq = m.changeSeq;
   }
 
   /** Recalcula todos los bloques, sus aristas y las componentes. */

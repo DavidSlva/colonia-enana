@@ -21,6 +21,7 @@ import { metalOf } from "../metal";
 import { DANGER_SOURCES } from "../autopause";
 import { dificultadDe } from "../../content/dificultad";
 import { DESCUBRIMIENTOS, FUERA_DE_HISTORIA, SABER_FUTURO } from "../../content/saber";
+import { IDS_SABER_ERAS } from "../../content/saber-eras";
 import { E6, SABER_CURAR_BRONCE } from "../../content/enfermeria";
 import { enfermeriaOf, parseEnfermeriaBlob } from ".";
 import { PUNTOS } from "./api";
@@ -69,7 +70,9 @@ describe("E6 · contenido", () => {
       expect(SABER_FUTURO.some((s) => s.id === d.id), d.id).toBe(false);
       expect(FUERA_DE_HISTORIA.has(d.id)).toBe(true);
     }
-    expect(DESCUBRIMIENTOS.slice(-SABER_CURAR_BRONCE.length).map((d) => d.id)).toEqual(SABER_CURAR_BRONCE.map((d) => d.id));
+    // Eras jugables (2026-12-25): después de ellos van los de las eras 4 a 9 (content/saber-eras.ts).
+    const fin = DESCUBRIMIENTOS.length - IDS_SABER_ERAS.length;
+    expect(DESCUBRIMIENTOS.slice(fin - SABER_CURAR_BRONCE.length, fin).map((d) => d.id)).toEqual(SABER_CURAR_BRONCE.map((d) => d.id));
     expect(DESCUBRIMIENTOS[idx("sangria")].rare).toBe(true);
     for (const id of ["mano_bronce", "casa_curar", "libro_cura"]) {
       expect(SABER_FUTURO.some((s) => s.id === id), id).toBe(true);
