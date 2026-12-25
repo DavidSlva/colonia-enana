@@ -222,9 +222,15 @@ export class Assigner {
     // Comida casi agotada (forage.ts): recolectar vale como prioridad 1 para quien tenga agricultura activada (y pescar,
     // para quien tenga la pesca: antes era de la agricultura).
     const urgent = this.st.forageUrgent;
+    // Autonomía, tramo 5 (puestos.ts): el oficio del puesto del día vale como prioridad 1; si el jugador le puso un 1 a
+    // algún oficio, sus unos ganan y el puesto vale 2. Con 0 no se toca.
+    const pu = this.st.puestoHook ? this.st.puestoHook(a) : -1;
+    let uno = false;
+    if (pu >= 0) for (let s = 0; s < NUM_SKILLS; s++) if (prio[row + s] === 1) uno = true;
     for (let s = 0; s < NUM_SKILLS; s++) {
       let p = prio[row + s];
       if (urgent && (s === SKILL_AGRICULTURA || s === SKILL_PESCA) && p > 0) p = 1;
+      if (s === pu && p > 1) p = uno ? Math.min(p, 2) : 1;
       const ok = open[s] > 0 && (level === 0 ? p > 0 : p === level) && (!people?.canWork || people.canWork(pid, s));
       this.mask[s] = ok ? 1 : 0;
       if (ok) any = true;
@@ -259,6 +265,8 @@ export class Assigner {
       if (ex.drafted[a] === 1) continue; // reclutado: ni trabaja ni deambula
       if (ag.fatigue[a] >= FATIGUE_SLEEP) continue; // con sueño no toma trabajo: va a dormir (fase 6a, obras.ts)
       if (people && (people.inBreak(ag.nameId[a]) || people.resting?.(ag.nameId[a]))) continue;
+      // Autonomía, tramo 5 (puestos.ts): en su rato libre no toma trabajo; camina al lugar de reunión y se queda ahí.
+      if (this.st.libreHook !== null && this.st.libreHook(a)) continue;
       // Fase 3: un niño lejos de quien lo cuida va a buscarlo (y así aprende de él: people/life.ts).
       if (people?.lifeStage?.(ag.nameId[a]) === 0 && this.follow(a)) continue;
       // Espera tras fallar; si el tablero cambió desde el fallo, solo la espera base.

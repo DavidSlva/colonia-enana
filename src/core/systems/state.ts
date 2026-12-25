@@ -316,6 +316,15 @@ export class SystemsState {
    * está (no se mete al fuego). null sin fuego: el paso de siempre. No se guarda (lo rehace caos desde su bloque).
    */
   pasoHook: ((a: number, desde: number, hacia: number) => boolean) | null = null;
+  /**
+   * Autonomía, tramo 5 (puestos.ts): el oficio del puesto de hoy del colono `a` (−1 sin puesto); ¿está en su rato libre?
+   * (true: no toma trabajo; si está lejos del lugar de reunión, ya le puso el camino); lo que dice la ficha en su rato
+   * libre; el nombre de su puesto. No se guardan (son ganchos; el estado va en el bloque "puestos").
+   */
+  puestoHook: ((a: number) => number) | null = null;
+  libreHook: ((a: number) => boolean) | null = null;
+  libreLabelHook: ((a: number, caminando: boolean) => string | null) | null = null;
+  puestoNombreHook: ((a: number) => string | null) | null = null;
 
   constructor(map: GameMap, agents: Agents) {
     this.jobs = new JobBoard(map);

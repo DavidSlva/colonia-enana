@@ -70,6 +70,7 @@ import { installPlano, parsePlanoBlob, PLANO_BLOB } from "./plano";
 import { installCava, parseCavaBlob, CAVA_BLOB } from "./cava";
 import { installAutonomia } from "./autonomia";
 import { installPescaSola } from "./pesca-sola";
+import { installPuestos } from "./puestos";
 import { installObrasGrandes } from "./obras-grandes";
 import { installOcurrencias } from "./ocurrencias";
 import { installCommands, syncAgents, readPriorities, taskLabel, serialize, restore, validateBlob } from "./control";
@@ -210,6 +211,8 @@ export function restoreSystems(sim: Sim, buf: ArrayBuffer): void {
 export interface RegisterOptions {
   /** false: sin la autonomía del tramo 3 (systems/autonomia.ts: comer y sacar piedra solos): todo como antes. */
   autonomia?: false;
+  /** false: sin el tramo 5 (systems/puestos.ts: puesto del día y rato libre): todo como antes. */
+  puestos?: false;
   /** Autonomía, tramo 6 (obras-grandes.ts): la obra larga desde "Hacen mucho". `false` la apaga. */
   obrasGrandes?: false;
   /** La pesca por su cuenta (pesca-sola.ts): eligen solos dónde pescar desde "Hacen mucho". `false` la apaga. */
@@ -423,6 +426,9 @@ export function registerSystems(sim: Sim, opts: RegisterOptions = {}): PathFinde
   // La pesca por su cuenta (pesca-sola.ts, 2026-12-25): desde "Hacen mucho" eligen dónde pescar, con fantasma, causa y
   // veto, y la orilla pescada todos los días se cansa. Después de la autonomía (fila Comer). `{ pescaSola: false }`.
   if (opts.autonomia !== false && opts.pescaSola !== false) installPescaSola(sim, pf);
+  // Autonomía, tramo 5 (puestos.ts): el puesto del día y el rato libre desde "Hacen mucho" (ganchos de la asignación y
+  // de la ficha). `{ puestos: false }` (o `{ autonomia: false }`) lo apaga.
+  if (opts.autonomia !== false && opts.puestos !== false) installPuestos(sim, st, pf);
   // Autonomía, tramo 6 (obras-grandes.ts): el motor de obras (la obra larga; Máxima libertad, el tramo 7). Después de
   // la cava, construir y la autonomía (envuelve sus trabajos y ganchos). `{ obrasGrandes: false }` lo apaga.
   if (opts.autonomia !== false && opts.obrasGrandes !== false && opts.cava !== false) installObrasGrandes(sim, st);
