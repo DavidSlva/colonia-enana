@@ -218,5 +218,19 @@ export function instalarDemos(demo: string, c: DemoCtx): void {
     case "carros":
       w.demoCarros = (caso?: string) => send({ type: "demo_carros", caso });
       break;
+    // Fase 10, tramo 10i: demoEdades() / demoEdades("noche"): una muestra de cada cosa de las eras junto al fuego, de
+    // verdad (src/client/edades-demo.ts), para ver su modelo 3D y tocar su tarjeta.
+    case "edades":
+      w.demoEdades = (caso?: string) => send({ type: "demo_edades", caso });
+      w.verCasilla = (x: number, y: number, z: number) => c.verTarjeta(x, y, z);
+      // verEdades() lleva la cámara a la primera obra de fuerza (o a la primera cosa de las eras) de la foto.
+      w.verEdades = () => {
+        const s = c.snap(), e = s?.edades;
+        const i = e?.maquinas?.[0] ?? e?.vehiculos?.[2] ?? e?.caminos?.[0];
+        if (!s || i === undefined) return "Nada de las eras a la vista.";
+        const pl = s.w * s.h;
+        c.goTile(i % s.w, Math.floor((i % pl) / s.w) + 2, Math.floor(i / pl));
+      };
+      break;
   }
 }

@@ -182,7 +182,11 @@ export type ToSim =
   /** Fase 10, tramo 10b (src/core/carros): trazar un camino, vía o rampa en L, o quitarlo (lo valida el núcleo). */
   | import("./carros").OrdenCarros
   /** 10b, solo con `?demo=carros`: juega hasta el caso (src/client/carros-demo.ts) y responde "demo_agua" con dónde mirar. */
-  | { type: "demo_carros"; caso?: string };
+  | { type: "demo_carros"; caso?: string }
+  /** Fase 10, tramo 10i: las órdenes de una obra de fuerza desde su tarjeta (quitar, sacar la rueda, velas, compuerta; las valida src/core/fuerza). */
+  | import("./fuerza").OrdenFuerza
+  /** 10i, solo con `?demo=edades`: una muestra de cada cosa de las eras junto al fuego (src/client/edades-demo.ts). */
+  | { type: "demo_edades"; caso?: string };
 
 /**
  * Fase 6, la crónica (contrato en src/core/cronica/api.ts). Todo bajo pedido y paginado (a lo sumo 50 hechos por
@@ -375,6 +379,8 @@ export interface DangerInfo {
 /** Qué es una casilla (MAPA-02) y, si es huerto o suelo libre, cuánto rendiría (LUGAR-02). */
 export interface TileMsg {
   type: "tile";
+  /** Fase 10, tramo 10i: lo de las eras en la casilla (obra de fuerza con su barra, camino, vehículos, mercado). */
+  edades?: EdadesTarjeta;
   x: number;
   y: number;
   z: number;
@@ -821,9 +827,10 @@ export interface Snapshot {
   trofeos3d?: Int32Array;
   /**
    * Fase 10, tramo 10·0 (contrato en src/core/edades/api.ts): lo que la vista 3D (10i) dibuja de las eras 3 a 6
-   * (carboneras, vehículos, máquinas y redes de fuerza, el Mar de Brasa). Hoy nadie lo manda.
+   * (carboneras, vehículos, máquinas y redes de fuerza, el Mar de Brasa). La arma src/client/edades-vista.ts (10i) y
+   * viaja SOLO CUANDO CAMBIA (si falta, vale la última; `{}` borra todo). Lo agregado por 10i, en `EdadesPantalla`.
    */
-  edades?: EdadesFoto;
+  edades?: EdadesFoto & EdadesPantalla;
 }
 
 /**
@@ -1244,3 +1251,28 @@ export interface CavaPreviaMsg {
 export const TRO_CUERNO = 0, TRO_CRIN = 1, TRO_GRANDE = 2, TRO_TIPO = 3;
 export const TRO_CUERPO_SHIFT = 2, TRO_PIEL_SHIFT = 5, TRO_ARMA_SHIFT = 9, TRO_TAMANO_SHIFT = 13, TRO_HERIDA_SHIFT = 15;
 export const TROFEO_STRIDE = 4;
+
+/**
+ * Fase 10, tramo 10i (Ficha 10i de docs/diseno.md): lo que `Snapshot.edades` agrega al `EdadesFoto` del contrato. Lo
+ * arma src/client/edades-vista.ts en el worker (solo lee) y lo dibuja src/tres/modelos/edades.ts.
+ */
+export interface EdadesPantalla {
+  /** 10e: de a dos, casilla y objeto (`OBJ_EDADES` 81 balanza, 82 puesto, 83 peaje, 84 ceca), junto al fuego más viejo. */
+  mercado?: Int32Array;
+  /** 10c: de a cuatro, casilla del archivo, tablillas crudas, cocidas y libros. */
+  archivo?: Int32Array;
+  /** De a dos, agente y pose de las manos (`POSE_EDAD`): quien sopla, palea, martilla o empuja, a la vista. */
+  poses?: Int32Array;
+}
+/** Poses de las manos de las eras (`EdadesPantalla.poses`): las dibuja colono.ts. */
+export const POSE_EDAD = { soplar: 1, palear: 2, martillar: 3, empujar: 4 } as const;
+/** Fase 10, tramo 10i: la tarjeta de lo de las eras en una casilla (`TileMsg.edades`), la pinta src/client/edades-ui.ts. */
+export interface EdadesTarjeta {
+  /** La obra de fuerza (src/core/fuerza `tarjeta`) con la barra de su red (`pct` 0..100, `texto` "Fuerza 60/100: …"). */
+  obra?: { titulo: string; lineas: string[]; botones: { act: string; label: string }[]; red: { texto: string; pct: number } | null; pos: number };
+  /** El piso de carro de la casilla y los vehículos que hay en ella. */
+  camino?: string;
+  vehiculos?: string[];
+  /** El mercado (al tocar la balanza, el puesto, el peaje o la ceca): `MercadoVista` de src/core/mercado. */
+  mercado?: import("./mercado").MercadoVista & { umbral: number };
+}

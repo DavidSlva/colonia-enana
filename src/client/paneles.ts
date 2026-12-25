@@ -24,3 +24,4 @@ export { crianzaMasHtml } from "./criaturas-ui"; // 8e (C2, vista): dueño, hamb
 export { guerraHtml, choqueHtml } from "./guerra-ui"; // Fase 9, tramo 9f: panel ⚔ Guerra y paz y el aviso del choque
 export { heridosHtml, cuartoCurarHtml } from "./enfermeria-ui"; // Enfermería E5: la lista de heridos y el cuarto de curar
 export { caidaHtml } from "./caida-ui"; // La colonia que cae: la pantalla de la caída
+export { edadesTarjetaHtml, enlazarEdades } from "./edades-ui"; // 10i: la obra de fuerza, el camino, los vehículos y el mercado en la tarjeta de casilla

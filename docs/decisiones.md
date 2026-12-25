@@ -4365,3 +4365,18 @@ El salto del desierto entra con `caos-a` (dfa8965, «Un juego desquiciado»). Pe
 3. *La estrategia adaptada:* hoy planta todo en el nivel 1, donde la roca hiela; quien lee la tarjeta ❄ 3 ("más hondo crece entero") plantaría más hondo y guardaría bastante más que el doble. No se hizo porque cambiar la estrategia para que pase está fuera de las reglas de esta tarea.
 
 **Por qué.** Cimiento 9: el lugar cambia qué se puede hacer, y los números de 16 semillas muestran que sigue cambiándolo igual que antes de `caos-a` (más en la tundra). Lo que falla es una prueba de dos semillas cuyas condiciones caen, por cómo se fijaron los números del juego, justo en la proporción que miden.
+
+## 2026-12-25 · Fase 10, tramo 10i: la vista 3D y la pantalla de las eras
+
+**Dudas.** (1) Dónde se ve la fuerza de una red y qué se toca para cambiarla; (2) dónde van la balanza, el puesto, el peaje y la ceca, que el núcleo de 10e no pone en el mapa; (3) cómo viaja lo de las eras a la pantalla sin pesar en cada foto; (4) cómo se ve quien trabaja en lo nuevo (fuelle, carbonera, molde, carretilla).
+
+**Lo que hacen los dos juegos.** *Dwarf Fortress*: la fuerza mecánica se lee en la ficha de cada máquina ("Power: produce / usa"), sin barra ni causa; los ejes se colocan pieza por pieza y el jugador adivina por qué una rueda no mueve nada (la wiki y los foros dedican páginas a eso). Los mercaderes llegan al depósito, un edificio que el jugador construye. *RimWorld*: la ficha del edificio dice "Energía: producida / consumida" de su red y hay una capa de la red eléctrica; un aviso arriba dice "Falta energía". Se lee bien, pero sin la causa (quién falta) y con números chicos para un celular.
+
+**Qué decidimos.**
+- **La barra de la red en la tarjeta de la obra** (`src/client/edades-ui.ts`): verde si da lo que pide, ámbar si falta, ladrillo si falta mucho, siempre con la causa en palabras de `fuerzaOf(sim).barraDe` debajo; los botones de la obra (Sacar la rueda, velas, compuerta, Quitar) de 48 px. Un toque en la obra basta: sin capa aparte (la pantalla chica no la sostiene con todo lo demás).
+- **El mercado se ve donde la colonia ya vive**: `edades-vista.ts` pone la balanza, el puesto, el peaje y la ceca (solo lo que la colonia ya usa) en el suelo libre más cercano al fuego más viejo, sin tocar otro objeto. Es pura vista, determinista y sin guardar (el núcleo de 10e no tiene casillas); tocarlos abre el panel del mercado (moneda y su ley, mercaderes, deudas en barro, peaje, precios).
+- **`Snapshot.edades` viaja solo cuando cambia** (clave barata en el worker; `{}` al empezar una partida borra lo anterior) y la pantalla pega la última a cada foto, como las criaturas. Sin ningún tramo de las eras, la foto está vacía y el `stateHash` no cambia (prueba en `edades-vista.test.ts`).
+- **Las manos**: las poses (soplar, palear, martillar, empujar la carretilla) llegan como `EdadesPantalla.poses` (agente → pose) que arma el worker leyendo la tanda de fundir, el carbonero y la carretilla; la pala y el martillo van en la mano, y los tintes de metal 12 a 14 (cobre, hierro, hierro colado) se suman a `TINTE` de `colono.ts`.
+- Costo medido en `modelos.test.ts`: cada cosa ≤ 700 triángulos en alto y ≤ 400 en bajo; una colonia de las eras entera (60 cosas, 40 caminos, 12 vehículos, 20 ejes) cuesta ~0,02–0,05 ms por cuadro en bajo (tope 0,1 ms).
+
+**Por qué.** Cimiento 19 (lo nuevo se ve) y cimiento de las causas: la red de DF sin causa frustra, la de RimWorld se lee pero no dice quién falta; aquí la causa va al lado de la barra. El mercado en el mapa (y no solo en un menú) hace que la era se note al mirar la colonia, sin pedir al núcleo casillas que no tiene.
