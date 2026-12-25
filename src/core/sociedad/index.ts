@@ -52,6 +52,7 @@ import { ESFERAS_DEF } from "../../content/tradicion";
 import { MK_HABLA, MK_RITO, MK_DISPUTA, MK_TURNO, MK_LEYES } from "./marcas";
 export { MK_HABLA, MK_RITO, MK_DISPUTA, MK_TURNO, MK_LEYES };
 import { installLeyes } from "./leyes";
+import { conCita } from "../people/citas";
 import { CLASES } from "../../content/leyes";
 import {
   CosaTipo,
@@ -773,6 +774,7 @@ export class Sociedad implements ObjetosConDueno {
         options: opts,
         gravity: "neutra",
         cause: HERENCIA.cartaCausa,
+        ...conCita(sim, a.id, b.id, HERENCIA.cartaCausa, undefined, true),
         source: "sociedad:pleito",
         personId: a.id,
         auto: cj || voz >= 0 ? 2 : 0,
@@ -803,6 +805,7 @@ export class Sociedad implements ObjetosConDueno {
         options: opts,
         gravity: "neutra",
         cause: HERENCIA.cartaCausa,
+        ...(a ? conCita(sim, f, a.id, HERENCIA.cartaCausa, undefined, true) : {}),
         source: "sociedad:falso",
         personId: f,
         auto: dec ? 2 : a ? 0 : 1,
@@ -1080,6 +1083,7 @@ export class Sociedad implements ObjetosConDueno {
       options: [VOZ.opcion(first(this.name(A.p)), ca), VOZ.opcion(first(this.name(B.p)), cb)],
       gravity: "neutra",
       cause: VOZ.cartaCausa,
+      ...conCita(sim, A.p, B.p, VOZ.cartaCausa, undefined, true),
       source: "sociedad:sucesion",
       personId: A.p,
       auto,
@@ -1206,6 +1210,7 @@ export class Sociedad implements ObjetosConDueno {
           options: [...CONSEJO.peleaOpciones],
           gravity: "neutra",
           cause: CONSEJO.peleaCausa,
+          ...conCita(sim, a, b, CONSEJO.peleaCausa, undefined, true),
           source: "sociedad:pelea",
           personId: a,
           auto: 0,

@@ -58,6 +58,7 @@ import { SPECIES, SP_TRAGALUZ, SP_TROTAHONGO, faunaPlan } from "./fauna";
 import { FAUNA_ARRIVE_PCT, FAUNA_GROWN_TICKS } from "./tuning";
 import { OCURRENCIAS, OCURRENCIAS_OBRA_GRANDE, OCU, POR_RASGO, type OcurrenciaId, type OcurrenciaDef } from "../../content/ocurrencias";
 import type { DificultadId } from "../../content/dificultad";
+import { conCita } from "../people/citas";
 
 export const OCURRENCIAS_BLOB = "ocurrencias";
 const FORMAT = 1;
@@ -714,6 +715,7 @@ export class Ocurrencias {
       lugar: a.l,
       cause: porque.join(" "),
       porque,
+      ...conCita(this.sim, a.p, b.p, porque.join(" "), porque, true),
       source: "ocurrencia:disputa",
     });
     this.pend = { card, ops };
@@ -797,6 +799,7 @@ export class Ocurrencias {
       ...(lugar >= 0 ? { lugar } : {}),
       cause: porque.join(" "),
       porque,
+      ...conCita(sim, a, b, porque.join(" "), porque, true),
       source: "ocurrencia:pelea",
     });
     sim.say(OCU.disputa.pelea.titulo(this.nombre(a), this.nombre(b)));

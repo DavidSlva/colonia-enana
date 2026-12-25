@@ -42,7 +42,8 @@ export function stateHash(sim: Sim): number {
     for (let i = 0; i < k.length; i++) mix(k.charCodeAt(i));
     arr(new Uint8Array(sim.saveHooks.get(k)!()));
   }
-  const cards = new TextEncoder().encode(JSON.stringify(sim.cards));
+  // La cita de las cartas entre dos (people/citas.ts) es texto de pantalla: no entra (la huella es la de antes).
+  const cards = new TextEncoder().encode(JSON.stringify(sim.cards, (k, v) => (k === "cita" ? undefined : v)));
   mix(sim.nextCardId);
   arr(cards);
   return h >>> 0;

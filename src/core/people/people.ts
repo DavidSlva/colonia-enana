@@ -22,6 +22,7 @@ import { nameIndex, firstNameOf } from "../names";
 import type { Rng } from "../rng";
 import { TICKS_PER_DAY, TICKS_PER_YEAR, dateOf, SEASONS } from "../calendar";
 import { SKILLS, SKILL_LABEL, type PeopleAPI, type PersonCard, type Reason, type EventCard, type KinRef, type Lineage } from "./api";
+import { conCita } from "./citas";
 import {
   ADULT_AGE,
   BIRTH_SPACING_TICKS,
@@ -1414,7 +1415,7 @@ export class People implements PeopleAPI {
     const sim = this.sim;
     sim.cronica?.record({ t: sim.tick, k: HechoTipo.Pareja, i: 1, a: Math.min(p, q), b: Math.max(p, q) });
     if (sim.agents.alive <= CARD_POP_LIMIT)
-      sim.addCard({ title: "Nueva pareja", text: `${sim.names[p]} y ${sim.names[q]} se buscan a todas horas. Ahora son pareja.`, options: [], personId: p, gravity: "buena" });
+      sim.addCard({ title: "Nueva pareja", text: `${sim.names[p]} y ${sim.names[q]} se buscan a todas horas. Ahora son pareja.`, options: [], personId: p, gravity: "buena", ...conCita(sim, p, q, undefined, undefined, false) });
     sim.say(`${sim.names[p]} y ${sim.names[q]} son pareja.`);
     for (const x of [p, q]) if (GOALS[this.goal[x]].check === "pareja") this.completeGoal(x);
   }

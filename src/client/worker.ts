@@ -2449,6 +2449,12 @@ function cardClan(c: EventCard): UICard["clan"] {
 /** Carta para la pantalla: con el espíritu al que se atribuye el hecho (F3-TRAD-04), si el evento fue una señal. */
 function uiCard(c: EventCard): UICard {
   const out: UICard = { ...c, options: c.options.slice() };
+  // Historia entre dos: la cita real va en lugar de la causa general (people/citas.ts).
+  if (c.cita) {
+    out.cause = c.cita.cause;
+    if (c.cita.porque) out.porque = c.cita.porque;
+    delete out.cita;
+  }
   const clan = cardClan(c);
   if (clan) out.clan = clan;
   if (c.lugar !== undefined && c.lugar >= 0) {
