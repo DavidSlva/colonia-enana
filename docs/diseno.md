@@ -6987,7 +6987,7 @@ Camas, agua y defensa: bien
 | Quedarse sin semilla | La semilla para volver a sembrar no se toca |
 | Derrumbe | El juego aprende a contar columnas. Mientras no las cuente, ninguna sala ni cantera suya junta más de 24 casillas, como hoy |
 | Agua | Nunca a 2 casillas del agua ni debajo de ella, como hoy |
-| Excavar sin fin | En Hacen mucho, tope de unas 40 casillas por persona. En Máxima libertad, solo la forma de la obra y la piedra que pide, y nunca más de un cuarto de cada nivel abierto |
+| Excavar sin fin | En Hacen mucho, tope de unas 48 casillas por persona (40 hasta la decisión "Tope de 48" de David). En Máxima libertad, solo la forma de la obra y la piedra que pide, y nunca más de un cuarto de cada nivel abierto |
 | Gastar los materiales | Una obra grande solo usa lo que sobra de la reserva |
 | Dejar a alguien encerrado | Antes de poner el último muro se comprueba que quedan dos salidas |
 | Obras a medias por todos lados | Una obra por cada 3 o 4 adultos. No abren otra hasta cerrar la que tienen |
@@ -7025,7 +7025,7 @@ Con las eras cambia a quién le toca decidir:
 3. **Comer y sacar piedra solos.** Se nota un huerto y una cantera en los primeros días. Se comprueba en 20 partidas sin órdenes: en clásico, 7 de 10 llegan al año. Van juntos: con huerto pero sin cantera se quedaron sin piedra, y 3 de 8 colonias murieron.
 4. **La hoja “Lo que falta”.** Se nota al abrirla y al tocar Parar. Se comprueba que cada causa que muestra es cierta y que Parar detiene todo lo de esa fila en menos de un segundo a velocidad normal.
 5. **Puesto del día y rato libre.** Se nota que cada uno tiene lo suyo y que los cansados se juntan antes de dormir. Se comprueba que en 100 años hay al menos tantas parejas, hijos y saberes como hoy.
-6. **La obra larga.** Se nota la carta de la estación y la base cada vez más terminada. Se comprueba que del día 30 al 120 trabajan de 60 a 75 % del tiempo despiertos, nadie dice “Sin hacer nada” y no pasan de 40 casillas cavadas por persona.
+6. **La obra larga.** Se nota la carta de la estación y la base cada vez más terminada. Se comprueba que del día 30 al 120 trabajan de 60 a 75 % del tiempo despiertos, nadie dice “Sin hacer nada” y no pasan de 48 casillas cavadas por persona (eran 40; David subió el tope a 48, ver "Tope de 48" en decisiones.md).
 7. **Máxima libertad en las dos primeras eras.** Se nota al elegirla: aparecen plaza, muralla, casas, templo y gran sala sin que toques nada. Se comprueba en 20 partidas de dos años que trabajan al menos 60 de cada 100 horas despiertos también el segundo año, que sobreviven igual que en Hacen mucho y que ninguna obra encierra a nadie ni pisa lo tuyo.
 8. **Ocurrencias y modos.** Se notan las historias nuevas y las peleas por un lugar. Se comprueba que en calmo nunca hacen daño y que toda la que sale mal dice su causa.
 9. **Obras grandes de las demás eras, ciudades y colonias grandes.** Se nota que un gremio o un barrio levanta su molino o su fábrica solo. Se comprueba con 500 enanos detallados y 10.000 resumidos.
