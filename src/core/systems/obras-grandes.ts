@@ -78,10 +78,10 @@ const FRENTE = 4;
 export const FRENTE_PERIODO = 50;
 /** Sin avanzar esto, la obra se cierra con su causa ("una obra sin avance en 3 días cambia de sitio o se cierra"). */
 export const SIN_AVANCE_TICKS = 3 * TICKS_PER_DAY;
-/** Tope de "Hacen mucho": casillas excavadas por adulto en toda la partida. */
-export const CAVADAS_POR_ADULTO = 40;
-/** Lo que la obra larga se permite de ese tope (el resto queda para lo que falta: salas, cantera, bajadas). */
-export const CAVADAS_OBRA_POR_ADULTO = 32;
+/** Tope de "Hacen mucho": casillas excavadas por adulto en toda la partida (48 desde la decisión "Tope de 48" de David). */
+export const CAVADAS_POR_ADULTO = 48;
+/** Lo que la obra larga se permite de ese tope: todo (antes 32 de 40; las canteras de la autonomía tienen su tope de 40 aparte). */
+export const CAVADAS_OBRA_POR_ADULTO = 48;
 /** Salas que entran juntas en "Terminar las salas". */
 const SALAS_POR_OBRA = 3;
 /** Casillas de una cantera (la de la cava, 4 × 3 y la puerta). */
@@ -502,7 +502,7 @@ export class ObrasGrandes {
   }
 
   /**
-   * ¿Cabe cavar `n` casillas más? En "Hacen mucho", la obra se permite CAVADAS_OBRA_POR_ADULTO de las 40 por adulto. En
+   * ¿Cabe cavar `n` casillas más? En "Hacen mucho", la obra se permite CAVADAS_OBRA_POR_ADULTO por adulto. En
    * Máxima libertad (tramo 7) no hay tope por adulto: "solo la forma de la obra y la piedra que pide, y nunca más de un
    * cuarto de cada nivel abierto" (lo excavado de la partida, contra un cuarto del área de un nivel por cada nivel con
    * salas de la colonia).
