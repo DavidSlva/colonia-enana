@@ -355,3 +355,185 @@ export const FICHA_E2 = {
 export const MOMENTO_E2 = {
   muleta: { nombre: "La primera muleta", tira: (c: string, n: string) => `${c} talla la primera muleta, para ${n}` },
 } as const;
+
+// ─── Tramo E6 (2026-12-25): la enfermería por era (src/core/enfermeria/eras.ts) ────────────────────────────────────────
+// Reglas E4, E8 y E9 de "Enfermería y zonas" y fila E6 de "Fase 10: tramos paralelos y sus contratos" (docs/diseno.md);
+// decisión "Enfermería E6: la medicina por era" (docs/decisiones.md). Textos propios.
+
+/**
+ * Los saberes de curar del Bronce, salidos de SABER_FUTURO (Bronce jugable ya abrió la era): Cuchillo limpio (sacar la
+ * punta y amputar con carta, aprobado por David el 24 de diciembre), Sacar la sangre mala (saber equivocado y raro,
+ * aprobado ese día), su desmentida "La sangre no se saca" y Pata de roble. `content/saber.ts` los suma al final de
+ * DESCUBRIMIENTOS: como los demás del Bronce, no se indagan antes de su era y, sin tocarse, el bloque del saber no los
+ * escribe. Ids y orden se guardan: agregar al final.
+ */
+export const SABER_CURAR_BRONCE: readonly import("../core/saber/api").DescubrimientoDef[] = [
+  {
+    id: "cuchillo_limpio",
+    name: "Cuchillo limpio",
+    domain: "salud",
+    era: "bronce_runas",
+    requires: [["agua_hervida"], ["fundicion"]],
+    skill: "medicina",
+    minLevel: 3,
+    cost: 16,
+    unlocks: ["sacar", "amputar"],
+    text: "Un filo de metal pasado por el fuego: se saca la punta clavada y, si la fiebre no cede, se corta para salvar.",
+    why: ["{n} vio que la punta de flecha que nadie sacó pudría la carne alrededor.", "{n} pasó el cuchillo de bronce por la brasa antes de abrir el absceso."],
+    seVe: {
+      vista: "Quien lo sabe saca la punta clavada (la ficha dice \"sacó la punta\"); con fiebre en un brazo o una pierna llega la carta de dos caminos con la cuenta de cada uno; el amputado anda con muleta o pata de roble.",
+      donde: ["interfaz", "mapa"],
+      pendiente: "El cuchillo de bronce en la mano del que corta y junto al rincón (vista 3D).",
+    },
+    ensena: "oficio",
+    escrito: true,
+    concepto: "filo que salva",
+    primeraVez: "{n} saca la primera punta con el cuchillo limpio",
+  },
+  {
+    id: "sangria",
+    name: "Sacar la sangre mala",
+    domain: "salud",
+    era: "bronce_runas",
+    requires: [["hierba_herida"], ["rito"]],
+    skill: "medicina",
+    minLevel: 1,
+    cost: 10,
+    unlocks: ["sangrar"],
+    text: "Creen que la fiebre es sangre mala y la sacan con un corte: en verdad debilita al febril.",
+    rare: true,
+    why: ["{n} soñó que los espíritus de la roca pedían la sangre del que ardía.", "{n} vio que el febril dormía después de sangrar y creyó que sanaba."],
+    seVe: {
+      vista: "A los febriles se les saca sangre: la ficha dice \"sangró\" y que se la sacaron; la atención baja un grado y la barra lo cuenta.",
+      donde: ["interfaz"],
+      pendiente: "El cuenco con la sangre junto al febril (vista 3D).",
+    },
+    ensena: "oficio",
+    concepto: "sangre mala",
+    primeraVez: "{n} le saca la sangre mala a un febril",
+  },
+  {
+    id: "sangre_no_se_saca",
+    name: "La sangre no se saca",
+    domain: "salud",
+    era: "bronce_runas",
+    requires: [["sangria"]],
+    when: "sangrados_muertos>=3",
+    skill: "medicina",
+    minLevel: 6,
+    cost: 10,
+    unlocks: ["sangre_limpia"],
+    text: "Un curandero que vio morir a los sangrados lo dice: la sangre no se saca. Nadie vuelve a sangrar al febril.",
+    why: ["{n} contó a los sangrados que murieron y a los que no, y los números no mentían."],
+    seVe: {
+      vista: "La carta y la crónica dicen quién la desmintió y a quiénes vio morir; desde ese día la ficha ya no dice \"sangró\".",
+      donde: ["interfaz"],
+    },
+    ensena: "oficio",
+    escrito: true,
+    concepto: "sangre que se queda",
+    primeraVez: "{n} dice que la sangre no se saca",
+  },
+  {
+    id: "pata_roble",
+    name: "Pata de roble",
+    domain: "salud",
+    era: "bronce_runas",
+    requires: [["carpinteria"]],
+    skill: "artesania",
+    minLevel: 3,
+    cost: 14,
+    unlocks: ["pata_roble"],
+    text: "Una pierna de madera que encaja en el muñón: el cojo vuelve a andar sin muleta.",
+    why: ["{n} talló una pata para la mesa coja y miró la pierna de su tío."],
+    seVe: {
+      vista: "El cojo anda con su pata de madera en lugar de la muleta; la barra y la crónica dicen quién se la talló.",
+      donde: ["mapa", "interfaz"],
+    },
+    ensena: "oficio",
+    escrito: true,
+    concepto: "pierna de roble",
+    primeraVez: "{n} talla la primera pata de roble",
+  },
+];
+
+/** Los saberes de curar de las eras 4 a 6 que siguen en SABER_FUTURO (la rama de las eras jugables los moverá). */
+export const SABER_CURAR_FUTURO: readonly string[] = ["mano_bronce", "casa_curar", "libro_cura"];
+
+/** La clave que abre cada saber de E6 (`sim.saber.unlocked`). */
+export const CLAVE_E6: Readonly<Record<string, string>> = {
+  cuchillo_limpio: "amputar",
+  sangria: "sangrar",
+  sangre_no_se_saca: "sangre_limpia",
+  pata_roble: "pata_roble",
+  mano_bronce: "mano_bronce",
+  casa_curar: "casa_curar",
+  libro_cura: "libro_cura",
+};
+
+/** Números del tramo E6 (enteros). */
+export const E6 = {
+  /** Horas de fiebre sin ceder antes de la carta de cortar (E9). */
+  ampEsperaHoras: 12,
+  /** Riesgo de morir del corte: base − atención × atencion / 100, con piso (calmo: 0). */
+  ampBase: 30,
+  ampAtencion: 25,
+  ampPiso: 3,
+  /** Días de reposo tras cortar. */
+  ampDias: 6,
+  /** Puntos que la sangría le quita a la atención (un grado) y días más de convalecencia. */
+  sangriaPena: 25,
+  sangriaDias: 1,
+  /** Sangrados muertos que hacen falta para la desmentida y medicina de quien la dice. */
+  desmentidaMuertos: 3,
+  desmentidaMedicina: 6,
+  /** % del camino que adelanta haberlo visto (abre la línea de "La sangre no se saca"). */
+  desmentidaExpone: 50,
+  /** Leña de una pata de roble; lingotes de una mano de bronce. */
+  pataLena: 2,
+  manoLingote: 1,
+  /** Casa de curar: jabón (pila), lo que suma al remedio, cuánto cuesta (leña para la ceniza y grasa de lo asado) y camas. */
+  jabonMax: 6,
+  jabonRemedio: 5,
+  enanosPorCama: 8,
+  /** El libro del que cura enseña un saber de curar cada tantos días. */
+  libroDias: 5,
+} as const;
+
+/** La carta de cortar para salvar (E9). Topes: título 32, texto 230, causa 120, opción 40. */
+export const AMPUTAR = {
+  titulo: (n: string, pierna: boolean) => `¿Cortarle ${pierna ? "la pierna" : "la mano"} a ${n}?`,
+  texto: (n: string, c: string, pierna: boolean, a: number, b: number) =>
+    `La fiebre de ${n} no cede. ${c} sabe cortar con el cuchillo limpio. Si se corta: ${a} de cada 100 mueren, y queda sin ${pierna ? "la pierna" : "la mano"}. ` +
+    (b > 0 ? `Si no: ${b} de cada 100 mueren de la fiebre.` : "Si no: la fiebre sigue, aunque aquí no mata."),
+  opciones: ["Cortar", "No cortar"] as const,
+  causa: "Una herida en un brazo o una pierna se pudrió y la fiebre no cede.",
+  corto: (c: string, n: string, pierna: boolean) => `${c} le cortó ${pierna ? "la pierna" : "la mano"} a ${n}: la fiebre se fue con ella.`,
+  murio: (c: string, pierna: boolean, g: string) =>
+    `La fiebre no cedía y se eligió cortar: ${c} le cortó ${pierna ? "la pierna" : "la mano"} (atención ${g}), y no resistió el corte.`,
+  noSe: (n: string) => `No se corta: ${n} pelea la fiebre como está.`,
+  tarde: (n: string) => `Ya no hace falta cortar: la fiebre de ${n} pasó.`,
+  sinQuien: (n: string) => `Nadie que sepa cortar puede atender a ${n} ahora.`,
+  pensamiento: (pierna: boolean) => (pierna ? "Le cortaron la pierna" : "Le cortaron la mano"),
+} as const;
+
+/** La sangría (saber equivocado) y su desmentida. */
+export const SANGRIA = {
+  causa: (c: string) => `${c} le sacó sangre`,
+  dice: (c: string, n: string) => `${c} le sacó la sangre mala a ${n}: dicen que así baja la fiebre.`,
+  desmentida: {
+    titulo: "La sangre no se saca",
+    texto: (c: string, ns: string) => `${c} vio morir a los sangrados (${ns}) y lo dijo delante de todos: la sangre no se saca. Desde hoy nadie sangra al febril.`,
+    causa: "Murieron tres a los que se les sacó sangre, y un curandero de mano larga contó por qué.",
+    porque: (ns: string) => `Murieron sangrados: ${ns}.`,
+  },
+} as const;
+
+/** Las prótesis (E8, E-V6) y la casa de curar y el libro (eras 4 a 6). */
+export const PROTESIS = {
+  pata: (c: string, n: string) => `${c} le talló a ${n} una pata de roble: vuelve a andar sin muleta.`,
+  mano: (c: string, n: string) => `${c} coló para ${n} una mano de bronce: la mano vuelve a cargar.`,
+  manoMomento: { nombre: "La primera mano de bronce", tira: (c: string, n: string) => `${c} cuela la primera mano de bronce, para ${n}` },
+  jabon: (n: number) => `En la casa de curar ya se hace jabón de ceniza y grasa (${n} en la repisa).`,
+  libro: (n: string, s: string) => `${n} aprendió «${s}» del libro del que cura, sin maestro.`,
+} as const;

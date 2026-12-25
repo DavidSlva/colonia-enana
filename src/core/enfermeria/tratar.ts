@@ -43,7 +43,7 @@ import { obrasOf } from "../systems/obras";
 import { SKILL_ARTESANIA } from "../systems/worktypes";
 import { DESCUBRIMIENTOS } from "../../content/saber";
 import { SECUELAS, type SecuelaTipo } from "../../content/defensa";
-import { CLASE_PIDE, DICE_E2, MOMENTO_E2, NO_SUPO, SECUELA_E2 } from "../../content/enfermeria";
+import { CLASE_PIDE, DICE_E2, E6, MOMENTO_E2, NO_SUPO, SECUELA_E2 } from "../../content/enfermeria";
 import { FLUJO_ENFERMERIA, HUESO_SIN_TABLILLA_PCT, MORDIDA_COMPLICA_PCT, PIDE, PUNTOS, riesgoComplica, gradoDe, type ClaseHerida, type GradoAtencion, type Atencion, type Tratamiento } from "./api";
 import type { Lugar, Tratamiento0 } from "./atencion";
 import { claseDeOrigen } from "./clases";
@@ -582,4 +582,57 @@ export class Tratamientos {
       }
     this.dichos = n(g.dichos);
   }
+}
+
+// ─── Tramo E6 (2026-12-25): lo que la medicina gana con las eras (puro; el estado y las cartas van en eras.ts) ─────────
+
+/** Tipos de secuela de la vista 3D que agrega E6 (después de muleta, parche, mano y cicatriz de tres/modelos/secuelas.ts). */
+export const SEC_PATA = 4,
+  SEC_MANO_BRONCE = 5;
+
+/** Cuchillo limpio: la punta clavada se saca (los 15 de saber y "sacar" en lo hecho; ya no falta quien sepa). Puro. */
+export function conCuchillo<T extends Tratamiento0>(el: T): T {
+  if (el.trat.includes("sacar")) return el;
+  return { ...el, saber: PUNTOS.saber, trat: [...el.trat, "sacar"], noSupo: "" };
+}
+
+/**
+ * ¿La herida está en una pierna (1), en un brazo (0) o en otro lado (−1)? La misma regla que la venda de la vista
+ * (client/enfermeria-vista.ts): el golpe va en la cabeza; la mordida, en la pierna; el hueso, en el brazo o la pierna
+ * según la persona (siempre lo mismo para la misma); el corte, la quemadura y la punta, en el brazo. Puro.
+ */
+export function enPierna(clase: ClaseHerida | null, p: number): number {
+  switch (clase) {
+    case "mordida":
+      return 1;
+    case "hueso":
+      return ((p * 2654435761) >>> 0) % 2 === 0 ? 0 : 1;
+    case "corte":
+    case "quemadura":
+    case "punta":
+      return 0;
+    default:
+      return -1;
+  }
+}
+
+/** Riesgo (%) de morir del corte (E9) con la atención de quien corta: base − atención × peso / 100, con su piso. Puro. */
+export function amputarRiesgo(atencion: number): number {
+  const a = Math.max(0, Math.min(100, atencion | 0));
+  return Math.max(E6_CORTE.piso, E6_CORTE.base - Math.floor((a * E6_CORTE.atencion) / 100));
+}
+const E6_CORTE = { base: E6.ampBase, atencion: E6.ampAtencion, piso: E6.ampPiso } as const;
+
+/** Las secuelas de la vista ([agente, tipo] por pares) con las prótesis puestas (agente → tipo nuevo). Puro. */
+export function secuelasConProtesis(base: readonly number[], protesis: ReadonlyMap<number, number>): number[] {
+  const out: number[] = [];
+  const hecho = new Set<number>();
+  for (let k = 0; k + 1 < base.length; k += 2) {
+    const a = base[k];
+    const t = protesis.get(a);
+    out.push(a, t ?? base[k + 1]);
+    if (t !== undefined) hecho.add(a);
+  }
+  for (const [a, t] of protesis) if (!hecho.has(a)) out.push(a, t);
+  return out;
 }

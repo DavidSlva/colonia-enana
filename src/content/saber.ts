@@ -18,6 +18,7 @@
  */
 import type { DescubrimientoDef } from "../core/saber/api";
 import { SABER_METAL } from "./metal";
+import { SABER_CURAR_BRONCE } from "./enfermeria";
 import { SABER_INDUSTRIA } from "./industria";
 
 /** Qué deja de andar si se pierde cada clave que habilita algo (para la vista y las cartas de aviso). */
@@ -1203,6 +1204,10 @@ export const DESCUBRIMIENTOS: readonly DescubrimientoDef[] = [
   // salen de SABER_FUTURO (sus módulos ya leían sus claves). Después de los del 10a: como ellos, no se indagan antes de
   // su era (`ERA_PUESTA` de saber/index.ts) y, sin tocarse, el bloque del saber no los escribe (D_LEGADO).
   ...SABER_BRONCE(),
+  // "Enfermería y zonas", tramo E6 (2026-12-25): los saberes de curar del Bronce salen de SABER_FUTURO (Cuchillo limpio,
+  // Sacar la sangre mala, su desmentida y Pata de roble; textos en content/enfermeria.ts). Como los de arriba, no se
+  // indagan antes de su era y, sin tocarse, el bloque del saber no los escribe (D_LEGADO).
+  ...SABER_CURAR_BRONCE,
 ];
 
 /** Los del Bronce de 10b, 10d y 10e (ver arriba). Función: DESCUBRIMIENTOS la llama al cargarse el módulo. */
@@ -1427,32 +1432,9 @@ export const SABER_FUTURO: readonly SaberFuturo[] = [
     text: "Acercarse sin cazar: el albadón que vuelve se queda, y la cría de una Grande se deja criar.",
     vista: "El albadón que se queda pastando cerca de la colonia y la cría de Grande en el corral, con su nombre.",
   },
-  // "Enfermería y zonas", tramo E2: los saberes de curar de las eras siguientes (regla E4), como datos sin abrir (E6, con
-  // la fase 10). La sangría y la amputación esperan las preguntas 18 y 19 de David: aquí solo están escritas.
-  {
-    id: "cuchillo_limpio",
-    name: "Cuchillo limpio",
-    era: "bronce",
-    unlocks: ["sacar", "amputar"],
-    text: "Abrir con un filo pasado por el fuego: se saca la punta, se abre el absceso y, si hay que salvar, se corta.",
-    vista: "El cuchillo de bronce junto al rincón y la carta de dos caminos de cortar para salvar (E9).",
-  },
-  {
-    id: "sangria",
-    name: "Sacar la sangre mala",
-    era: "bronce",
-    unlocks: ["sangrar"],
-    text: "Creen que la fiebre es sangre mala y la sacan: en verdad debilita al febril.",
-    vista: "El cuenco con la sangre junto al febril; lo desmiente \"La sangre no se saca\".",
-  },
-  {
-    id: "pata_roble",
-    name: "Pata de roble",
-    era: "bronce",
-    unlocks: ["pata_roble"],
-    text: "Una pierna de madera que encaja en el muñón: el cojo vuelve a andar sin muleta.",
-    vista: "El pie de madera bajo la pierna; a veces el epíteto (\"Pata-de-Roble\").",
-  },
+  // "Enfermería y zonas", tramo E2: los saberes de curar de las eras siguientes (regla E4), como datos sin abrir. El tramo
+  // E6 (2026-12-25) sacó los del Bronce (cuchillo limpio, sangría, pata de roble: al final de DESCUBRIMIENTOS); los de
+  // las eras 4 a 6 siguen aquí hasta que su era exista (enfermeria/eras.ts ya los lee; las pruebas los dan con `darE6`).
   {
     id: "mano_bronce",
     name: "Mano de bronce",
@@ -1917,4 +1899,6 @@ export const FUERA_DE_HISTORIA: ReadonlySet<string> = new Set([
   "runas", "tablillas",
   // Bronce jugable: los del Bronce de 10b, 10d y 10e.
   "torno", "rueda", "allanar", "cigonal", "balanza", "patio_forasteros", "deuda_barro",
+  // "Enfermería y zonas", tramo E6: los de curar del Bronce.
+  "cuchillo_limpio", "sangria", "sangre_no_se_saca", "pata_roble",
 ]);

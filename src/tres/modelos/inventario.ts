@@ -420,6 +420,8 @@ export const GRUPOS: readonly string[] = new Proxy([] as string[], {
   sec("un ojo (parche)", 1);
   sec("la mano vendada", 2);
   sec("la cara (cicatriz)", 3);
+  sec("pata de roble (E6)", 4, { act: 1 });
+  sec("mano de bronce (E6)", 5);
   const GG = "Guerra (9f)";
   const g3 = (e: Escena) => (e.guerra3d ??= { enviados: [], prendas: [], choque: null });
   add(GG, "Enviado", "camina con la vara y sus cintas", "colono", "guerra3d.enviados", (e, x, y) => g3(e).enviados.push({ clan: 2, nombre: "los Rok", de: [x, y - 3], a: [x, y + 3], p: 0.5 }));
